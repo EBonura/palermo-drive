@@ -7,12 +7,16 @@
 //   --cdn <dir>   serve cdn.jsdelivr.net/npm/three@X/... from <dir>/ (baseline uses the real r160 files)
 //   --query "debug&spot=2"   extra query string (default "debug", which exposes window.game)
 //   --out file.json          also write the report there
+//   --startup-only           skip post-load driving spot samples
 //
 // Sizes are wire bytes as sent by the local server with gzip level 6 (what Pages does within ~1%).
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 import puppeteer from 'puppeteer-core';
 import { startServer } from './serve.mjs';
+import { CHROME, GPU_ARGS } from './browser.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const ROOT = path.resolve(arg('root', '.'));
@@ -24,7 +28,7 @@ const CDN = arg('cdn', '');
 const QUERY = arg('query', 'debug&fixres');   // fixres: perf.js keeps the pixel ratio fixed, so runs are comparable
 const OUT = arg('out', '');
 const SETTLE = +arg('settle', 6000);
-const CHROME = (process.env.PD_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+const STARTUP_ONLY = process.argv.includes('--startup-only') || arg('startup-only', 'false') === 'true';
 
 const NETS = { // Lighthouse-style presets, bytes/s
   none: null,
@@ -37,8 +41,8 @@ const { server, stats, port: PORT } = URL_ARG ? { server: { close() {} }, stats:
 
 const browser = await puppeteer.launch({
   executablePath: CHROME, headless: true,
-  args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--hide-scrollbars', '--no-first-run', '--autoplay-policy=no-user-gesture-required',
-    '--disable-frame-rate-limit', '--disable-gpu-vsync', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
+  args: [...GPU_ARGS, '--hide-scrollbars', '--no-first-run', '--autoplay-policy=no-user-gesture-required',
+    '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
   defaultViewport: null,
 });
 const page = await browser.newPage();
@@ -62,17 +66,54 @@ page.on('console', m => { const t = m.text(); logs.push([Math.round(performance.
 page.on('pageerror', e => errors.push('pageerror: ' + String(e.message).slice(0, 300)));
 
 await page.evaluateOnNewDocument(() => {
-  window.__m = { t0: performance.now() };
+  const m = window.__m = { t0: performance.now(), events: Object.create(null) };
+  const mark = name => { if (m.events[name] == null) m.events[name] = performance.now(); };
+  mark('document-script-start');
+  document.addEventListener('DOMContentLoaded', () => mark('dom-content-loaded'), { once: true });
+  document.addEventListener('readystatechange', () => { if (document.readyState === 'interactive') mark('dom-interactive'); }, { once: true });
   new MutationObserver((_, ob) => {
-    if (!document.getElementById('loading') && document.getElementById('view') && window.__m.loadingGone == null && window.__m.sawLoading) { window.__m.loadingGone = performance.now(); ob.disconnect(); }
-    if (document.getElementById('loading')) window.__m.sawLoading = true;
+    if (document.getElementById('loading')) { m.sawLoading = true; mark('loading-visible'); }
+    else if (document.getElementById('view') && m.loadingGone == null && m.sawLoading) {
+      m.loadingGone = performance.now(); mark('loading-removed'); ob.disconnect();
+      requestAnimationFrame(() => mark('first-animation-frame-after-loading'));
+    }
   }).observe(document, { childList: true, subtree: true });
-  new PerformanceObserver(l => { for (const e of l.getEntries()) if (e.name === 'first-contentful-paint') window.__m.fcp = e.startTime; }).observe({ type: 'paint', buffered: true });
-  // first WebGL draw call = first frame on screen
-  for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
-    const orig = C.prototype.drawElements;
-    C.prototype.drawElements = function (...a) { if (window.__m.firstDraw == null && window.__m.loadingGone != null) window.__m.firstDraw = performance.now(); return orig.apply(this, a); };
+  new PerformanceObserver(l => { for (const e of l.getEntries()) if (e.name === 'first-contentful-paint') { m.fcp = e.startTime; mark('first-contentful-paint'); } }).observe({ type: 'paint', buffered: true });
+  const originalGetContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+    const webgl = /^webgl2?$/.test(String(type).toLowerCase());
+    if (webgl && m.webglContextStart == null) m.webglContextStart = performance.now();
+    const context = originalGetContext.call(this, type, ...args);
+    if (webgl && context && m.webglContextReady == null) { m.webglContextReady = performance.now(); mark('webgl-context-created'); }
+    return context;
+  };
+  const prototypes = new Set([window.WebGL2RenderingContext?.prototype, window.WebGLRenderingContext?.prototype].filter(Boolean));
+  for (const proto of prototypes) for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+    const original = proto[name];
+    if (typeof original !== 'function') continue;
+    try {
+      proto[name] = function (...args) {
+        if (m.firstGLCommand == null) { m.firstGLCommand = performance.now(); mark('first-webgl-draw-command'); }
+        if (m.loadingGone != null && m.firstGLCommandAfterLoading == null) {
+          m.firstGLCommandAfterLoading = performance.now(); mark('first-webgl-draw-command-after-loading');
+          if (window.game?.state === 'play') mark('first-draw-command-in-play-state');
+        }
+        return original.apply(this, args);
+      };
+    } catch { /* native prototype may be non-writable in this browser */ }
   }
+  // Poll the existing world diagnostics at 4 Hz. This is benchmark-only and does
+  // not add work to the game's animation callback.
+  const probeWorld = () => {
+    const w = window.game?.world;
+    if (!w || typeof w.visiblePending !== 'function' || typeof w.stats !== 'function') { setTimeout(probeWorld, 250); return; }
+    if (m.events['visible-tiles-complete'] == null && w.visiblePending() === 0) mark('visible-tiles-complete');
+    const s = w.stats(), quiet = s.queued === 0 && s.pending === 0 && s.inflight === 0;
+    if (quiet) { if (m.worldQuietStart == null) m.worldQuietStart = performance.now(); if (m.events['streaming-stable-2s'] == null && performance.now() - m.worldQuietStart >= 2000) mark('streaming-stable-2s'); }
+    else m.worldQuietStart = null;
+    setTimeout(probeWorld, 250);
+  };
+  setTimeout(probeWorld, 250);
 });
 
 const t0 = Date.now();
@@ -90,29 +131,78 @@ await new Promise(r => setTimeout(r, SETTLE)); // let async work (photo facades,
 const loadTiming = await page.evaluate(() => {
   const n = performance.getEntriesByType('navigation')[0];
   const m = window.__m;
-  return { dcl: Math.round(n.domContentLoadedEventEnd), loaded: Math.round(n.loadEventEnd), fcp: Math.round(m.fcp || 0), loadingGone: Math.round(m.loadingGone), firstDraw: Math.round(m.firstDraw || 0) };
+  const resources = performance.getEntriesByType('resource');
+  const ms = v => Number.isFinite(v) && v > 0 ? +v.toFixed(2) : null;
+  const nav = {
+    navigationStart: 0,
+    htmlRequestStart: ms(n.requestStart), htmlResponseStart: ms(n.responseStart), htmlResponseEnd: ms(n.responseEnd),
+    domInteractive: ms(n.domInteractive), domContentLoaded: ms(n.domContentLoadedEventEnd), loadEventEnd: ms(n.loadEventEnd),
+    firstContentfulPaint: ms(m.fcp),
+    webglContextStart: ms(m.webglContextStart), webglContextCreated: ms(m.webglContextReady),
+    firstWebGLDrawCommand: ms(m.firstGLCommand), firstWebGLDrawCommandAfterLoading: ms(m.firstGLCommandAfterLoading),
+    firstDrawCommandInPlayState: ms(m.events['first-draw-command-in-play-state']),
+    loadingVisible: ms(m.events['loading-visible']), loadingRemoved: ms(m.loadingGone),
+    firstAnimationFrameAfterLoading: ms(m.events['first-animation-frame-after-loading']),
+    visibleTilesComplete: ms(m.events['visible-tiles-complete']), streamingStable2s: ms(m.events['streaming-stable-2s']),
+    appBundle: null,
+  };
+  const app = resources.filter(e => /\/js\/app\.[^/]+\.js(?:\?|$)/.test(e.name)).sort((a, b) => a.startTime - b.startTime)[0];
+  if (app) nav.appBundle = { requestStart: ms(app.startTime), responseStart: ms(app.responseStart), responseEnd: ms(app.responseEnd), duration: ms(app.duration), transferBytes: app.transferSize || null, encodedBytes: app.encodedBodySize || null, decodedBytes: app.decodedBodySize || null, initiatorType: app.initiatorType };
+  const resourceTimeline = resources.map(e => {
+    const pathname = new URL(e.name).pathname;
+    const category = /\/world\/|\/data\//.test(pathname) ? 'geodata' : /\/js\//.test(pathname) ? 'javascript' : /\.(png|jpe?g|webp|svg)$/.test(pathname) ? 'image' : /\.(woff2?|ttf)$/.test(pathname) ? 'font' : 'other';
+    const nonMonotonic = (e.responseStart > 0 && e.responseStart < e.startTime) || (e.responseEnd > 0 && (e.responseEnd < e.startTime || (e.responseStart > 0 && e.responseEnd < e.responseStart)));
+    return { name: pathname, category, initiatorType: e.initiatorType, startTime: ms(e.startTime), responseStart: nonMonotonic ? null : ms(e.responseStart), responseEnd: nonMonotonic ? null : ms(e.responseEnd), duration: nonMonotonic ? null : ms(e.duration), timingNote: nonMonotonic ? 'browser returned non-monotonic Resource Timing values' : null, transferBytes: e.transferSize || null, encodedBytes: e.encodedBodySize || null, decodedBytes: e.decodedBodySize || null };
+  }).sort((a, b) => (a.startTime ?? 0) - (b.startTime ?? 0));
+  const geoEnd = resourceTimeline.reduce((last, r) => r.category === 'geodata' && r.responseEnd != null ? Math.max(last, r.responseEnd) : last, 0) || null;
+  // Keep the mandate's 22 phases as distinct records. Only attach a time when
+  // this harness directly observes that phase (or an explicitly named proxy).
+  const startupPhases = [
+    ['1. Navigation start', 0, 'navigationStart', 'navigation timing'],
+    ['2. HTML available', ms(n.responseEnd), 'navigation.responseEnd', 'HTML response end'],
+    ['3. Bundle download', ms(app?.responseEnd), 'appBundle.responseEnd', 'bundle response end'],
+    ['4. JavaScript parse and compile', null, null, 'not directly instrumented'],
+    ['5. Module evaluation', null, null, 'not directly instrumented'],
+    ['6. Three.js initialization', null, null, 'not directly instrumented'],
+    ['7. WebGL initialization', null, null, 'context creation is an observed auxiliary mark, not full initialization'],
+    ['8. Geographic data download', geoEnd, geoEnd == null ? null : 'last geodata resource responseEnd', geoEnd == null ? 'no geodata resource response end observed' : 'last geodata resource response end; overlapping requests retained below'],
+    ['9. Geographic data decoding', null, null, 'not directly instrumented'],
+    ['10. Material initialization', null, null, 'not directly instrumented'],
+    ['11. Texture generation', null, null, 'not directly instrumented'],
+    ['12. Building creation', null, null, 'not directly instrumented'],
+    ['13. Road creation', null, null, 'not directly instrumented'],
+    ['14. Terrain generation', null, null, 'not directly instrumented'],
+    ['15. Collision preparation', null, null, 'not directly instrumented'],
+    ['16. Shader compilation', null, null, 'not directly instrumented'],
+    ['17. First render command', ms(m.firstGLCommand), 'firstWebGLDrawCommand', 'first observed WebGL draw command; not proof of a presented frame'],
+    ['18. First frame actually drawn', null, null, 'display presentation is not observable by this harness'],
+    ['19. Loading screen removed', ms(m.loadingGone), 'loadingRemoved', 'loading element removal'],
+    ['20. First playable frame', null, null, 'playability / input response not directly instrumented'],
+    ['21. Initial visible tiles complete', ms(m.events['visible-tiles-complete']), 'visible-tiles-complete', 'visible tile queue completion event'],
+    ['22. Streaming stable', ms(m.events['streaming-stable-2s']), 'streaming-stable-2s', 'visible-pending stable for 2 seconds'],
+  ].map(([name, timeMs, source, note]) => ({ name, timeMs, measured: timeMs != null, source, note, clock: 'navigation-relative-ms' }));
+  return { navigation: nav, milestones: [
+    ['navigationStart', 0], ['htmlResponseStart', n.responseStart], ['htmlResponseEnd', n.responseEnd], ['domInteractive', n.domInteractive],
+    ['domContentLoaded', n.domContentLoadedEventEnd], ['appBundleResponseEnd', app?.responseEnd], ['firstContentfulPaint', m.fcp],
+    ['webglContextCreated', m.webglContextReady], ['firstWebGLDrawCommand', m.firstGLCommand], ['loadingRemoved', m.loadingGone],
+    ['firstAnimationFrameAfterLoading', m.events['first-animation-frame-after-loading']], ['firstDrawCommandInPlayState', m.events['first-draw-command-in-play-state']],
+    ['visibleTilesComplete', m.events['visible-tiles-complete']], ['streamingStable2s', m.events['streaming-stable-2s']],
+  ].map(([name, timeMs]) => ({ name, timeMs: name === 'navigationStart' && timeMs === 0 ? 0 : ms(timeMs), measured: Number.isFinite(timeMs), clock: 'navigation-relative-ms' })), startupPhases, resourceTimeline };
 });
 const netAtLoad = { requests: stats.requests, bytes: stats.bytes, rawBytes: stats.rawBytes };
 
 // ---- rendering samples at a few places (needs ?debug => window.game) ----
 const SPOTS = [['Quattro Canti', 38.115684, 13.361460], ['Teatro Massimo', 38.1199, 13.3573], ['La Cala', 38.1203, 13.3676], ['Stazione', 38.1092, 13.3655]];
 const samples = [];
-if (QUERY.includes('debug')) {
+if (QUERY.includes('debug') && !STARTUP_ONLY) {
   for (const [name, lat, lon] of SPOTS) {
     await page.evaluate((lat, lon) => { const g = window.game; g.placeAt(...g.proj(lat, lon)); }, lat, lon);
     await new Promise(r => setTimeout(r, 2500));
     const s = await page.evaluate(() => new Promise(resolve => {
       const g = window.game, r = g.renderer, info = r.info, rt = [], dts = [];
       const orig = r.render.bind(r);
-      // ground truth across three.js versions: count the GL draw calls / triangles of every pass (shadow pass included).
-      // (renderer.info.render left the shadow pass out in r160 and counts it from r18x on.)
-      const gl = r.getContext(); let glCalls = 0, glTris = 0; const glOrig = {};
-      const tri = (mode, n) => mode === 4 ? n / 3 : mode === 5 || mode === 6 ? Math.max(0, n - 2) : 0;
-      for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
-        glOrig[n] = gl[n]; const f = gl[n].bind(gl);
-        gl[n] = n.endsWith('Instanced') ? (mode, a, b, c, inst) => { glCalls++; glTris += tri(mode, n === 'drawElementsInstanced' ? a : b) * (n === 'drawElementsInstanced' ? inst : c); return f(mode, a, b, c, inst); }
-          : (mode, a, b, c) => { glCalls++; glTris += tri(mode, n === 'drawElements' ? a : b); return f(mode, a, b, c); };
-      }
+      // Three r187's renderer.info includes shadow passes. Wrapping the native WebGL
+      // methods here misses calls that Three cached during renderer creation.
       let calls = 0, tris = 0, lines = 0, points = 0, frames = 0;
       r.render = (s, c) => { const a = performance.now(); orig(s, c); rt.push(performance.now() - a); };
       let last = performance.now(); const end = last + 3000;
@@ -120,10 +210,10 @@ if (QUERY.includes('debug')) {
         dts.push(now - last); last = now;
         if (info.render.calls) { calls += info.render.calls; tris += info.render.triangles; lines += info.render.lines; points += info.render.points; frames++; }
         if (now < end) requestAnimationFrame(tick); else {
-          r.render = orig; for (const n in glOrig) gl[n] = glOrig[n];
+          r.render = orig;
           const med = a => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1] || 0; };
           const p95 = a => { const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length * 0.95)] || 0; };
-          resolve({ glCalls: Math.round(glCalls / frames), glTriangles: Math.round(glTris / frames), calls: Math.round(calls / frames), triangles: Math.round(tris / frames), lines: Math.round(lines / frames), points: Math.round(points / frames),
+          resolve({ calls: Math.round(calls / frames), triangles: Math.round(tris / frames), lines: Math.round(lines / frames), points: Math.round(points / frames),
             geometries: info.memory.geometries, textures: info.memory.textures, programs: info.programs ? info.programs.length : 0,
             cpuRenderMsMedian: +med(rt).toFixed(2), cpuRenderMsP95: +p95(rt).toFixed(2), frameMsMedian: +med(dts.slice(5)).toFixed(2), frameMsP95: +p95(dts.slice(5)).toFixed(2), fps: +(1000 / med(dts.slice(5))).toFixed(1),
             pixelRatio: r.getPixelRatio(), drawBuf: [r.domElement.width, r.domElement.height] });
@@ -135,14 +225,33 @@ if (QUERY.includes('debug')) {
 }
 const metrics = await page.metrics();
 const bld = await page.evaluate(() => window.__bld || null);
+const device = await page.evaluate(() => {
+  const g = window.game, gl = g?.renderer?.getContext(); let gpu = null, vendor = null, webgl = null, accelerated = null;
+  if (gl) {
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    gpu = gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+    vendor = gl.getParameter(dbg ? dbg.UNMASKED_VENDOR_WEBGL : gl.VENDOR);
+    webgl = gl.getParameter(gl.VERSION);
+    accelerated = !/swiftshader|llvmpipe|software|warp/i.test(gpu || '');
+  }
+  return { userAgent: navigator.userAgent, viewport: [innerWidth, innerHeight], devicePixelRatio,
+    renderer: gpu, vendor, webgl, gpuAcceleration: accelerated };
+});
+let three = null, commit = null;
+try { three = JSON.parse(fs.readFileSync(new URL('./node_modules/three/package.json', import.meta.url), 'utf8')).version; } catch { /* Three may be served from an external checkout. */ }
+try { commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { /* non-git artifact */ }
 
 const jsHeapMB = +(metrics.JSHeapUsedSize / 1048576).toFixed(1);
 const byKind = {};
 for (const [u, wire, raw] of stats.files) { const k = u.endsWith('.js') || u.endsWith('.mjs') ? 'js' : /\.(png|jpg|svg)$/.test(u) ? 'img' : /\.(woff2)$/.test(u) ? 'font' : /\.(wav|ogg|mp3)$/.test(u) ? 'audio' : u.endsWith('.html') ? 'html' : 'other'; (byKind[k] ||= { wire: 0, raw: 0, n: 0 }); byKind[k].wire += wire; byKind[k].raw += raw; byKind[k].n++; }
 const report = {
-  label: LABEL, root: path.relative(process.cwd(), ROOT) || '.', profile: PROFILE, net: NET, cpuThrottle: CPU, query: QUERY,
+  label: LABEL, root: path.relative(process.cwd(), ROOT) || '.', profile: PROFILE, net: NET, cpuThrottle: CPU, query: QUERY, startupOnly: STARTUP_ONLY,
+  environment: { os: `${os.platform()} ${os.release()} ${os.arch()}`, cpu: os.cpus()[0]?.model || null, logicalProcessors: os.cpus().length,
+    ramGB: +(os.totalmem() / 1073741824).toFixed(1), freeRamGBAtEnd: +(os.freemem() / 1073741824).toFixed(1), chrome: await browser.version(), three, commit, device },
   wire: { requests: stats.requests, bytes: stats.bytes, rawBytes: stats.rawBytes, atReady: netAtLoad, byKind },
-  timing: { ...loadTiming, readyWallMs: tReadyWall }, jsHeapMB, buildings: bld, samples, errors: errors.slice(0, 10),
+  timing: { ...loadTiming, readyWallMs: tReadyWall,
+    unavailable: { parseCompileMs: 'Not exposed separately by PerformanceResourceTiming; use the CDP CPU profile.', moduleEvaluationMs: 'No runtime hook in the protected app entry.', dataDecodeMs: 'No per-dataset marks in the current loader.', firstPresentedFrame: 'A WebGL draw command is observable; actual display presentation is not available here.', firstPlayableFrame: 'First draw command while ?debug sets the game state to play; normal title transition is not instrumented.', shaderCompileMs: 'CPU profile can attribute samples, but no span marks exist for individual links.' } },
+  jsHeapMB, buildings: bld, samples, errors: errors.slice(0, 10),
   notFound: stats.files.filter(f => f[2] === 404).map(f => f[0]),
   topFiles: stats.files.sort((a, b) => b[1] - a[1]).slice(0, 12),
   consoleTimeline: logs.filter(l => /\[/.test(l[1])).slice(0, 12),

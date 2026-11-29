@@ -1,0 +1,26 @@
+{
+  "format": "pdpe-desktop-startup-ab-pooled-v1",
+  "referenceCommit": "f29de8e2f82058768e08787eeba8d7745f035862",
+  "candidate": "isolated compileAsync + pd4atlaswait + pd4terrainwait + loaddraw=3000",
+  "pairedRuns": 20,
+  "baselineMedianReadyWallMs": 11368.5,
+  "candidateMedianReadyWallMs": 8017.5,
+  "changeOfArmMediansPercent": -29.48,
+  "medianPairedDeltaMs": -3310,
+  "medianPairedPercentChange": -28.97,
+  "pairedCandidateWins": 20,
+  "officialHistoricalBaselineMedianMs": 11980,
+  "candidateVsOfficialHistoricalBaselinePercent": -33.08,
+  "interpretation": "Candidate is over 30% faster than the recorded historical baseline, but the broader same-session paired estimate is just under 30%; do not claim a robust 30% matched improvement yet.",
+  "sourceBatches": [
+    "ab-initial-5pairs/summary.json",
+    "ab-final-5pairs/summary.json",
+    "ab-final-10pairs/summary.json"
+  ],
+  "caveats": [
+    "readyWallMs is a loading-cover-removal proxy, not presentation or playability.",
+    "Batches were separate sequential sessions, though hardware, build roots, query strings and harness settings matched.",
+    "A/B source modifications remain isolated in a temporary worktree and are not integrated.",
+    "Full terrain promise waiting produces tile-hash differences beyond the baseline control count; exact geometry parity is unresolved."
+  ]
+}

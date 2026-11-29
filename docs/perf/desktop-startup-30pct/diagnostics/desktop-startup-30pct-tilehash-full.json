@@ -1,0 +1,226 @@
+{
+  "format": "pdpe-tilehash-v1",
+  "a": "baseline build (source reference commit f29de8e)",
+  "b": "candidate build (isolated runtime patch on f29de8e)",
+  "c": "baseline build (source reference commit f29de8e)",
+  "qa": "loaddraw=3000",
+  "qb": "pd4atlaswait&pd4terrainwait&loaddraw=3000",
+  "only": [
+    "qc"
+  ],
+  "A": {
+    "qc": {
+      "-1_-1": {
+        "terrain": "1:1906229965",
+        "streets": "3:930568648",
+        "streetsHi": "4:2945075645",
+        "fences": "2:3621980996",
+        "bldFull": "42:548249710",
+        "lm:Teatro Massimo": "9:2508304351",
+        "mask_raised": 4083140708,
+        "mask_hard": 4101140395
+      },
+      "-1_0": {
+        "terrain": "1:1506254462",
+        "streets": "3:2379473826",
+        "streetsHi": "4:2126825418",
+        "fences": "2:4260908218",
+        "bldFull": "34:3702287693",
+        "lm:Cattedrale": "13:1752331601",
+        "mask_raised": 2988652252,
+        "mask_hard": 1888607464
+      },
+      "0_-1": {
+        "terrain": "1:3105796320",
+        "streets": "3:3475980368",
+        "streetsHi": "4:3548101445",
+        "quays": "3:677671051",
+        "fences": "2:2645962951",
+        "bldFull": "64:2291099597",
+        "mask_raised": 998087773,
+        "mask_hard": 1980428418
+      },
+      "0_0": {
+        "terrain": "1:3341428652",
+        "streets": "3:411494480",
+        "streetsHi": "4:2271192347",
+        "fences": "1:1705812239",
+        "bldFull": "66:3549932354",
+        "lm:Quattro Canti": "7:3363024829",
+        "lm:Fontana Pretoria": "3:1114184863",
+        "lm:Palazzo delle Aquile": "7:3027709071",
+        "lm:San Cataldo": "5:3815322288",
+        "lm:Santa Caterina": "5:1623993783",
+        "mask_raised": 2320665112,
+        "mask_hard": 4241349390
+      },
+      "props_0_-1": {
+        "all": "236:915337085"
+      },
+      "props_0_0": {
+        "all": "222:3386398673"
+      },
+      "props_-1_-1": {
+        "all": "217:2539105"
+      },
+      "props_-1_0": {
+        "all": "219:1555754960"
+      }
+    }
+  },
+  "B": {
+    "qc": {
+      "-1_-1": {
+        "terrain": "1:1906229965",
+        "streets": "3:930568648",
+        "streetsHi": "4:2945075645",
+        "fences": "2:3621980996",
+        "lm:Teatro Massimo": "9:2508304351",
+        "bldFull": "42:355994465",
+        "mask_raised": 4083140708,
+        "mask_hard": 4101140395
+      },
+      "-1_0": {
+        "terrain": "1:770004940",
+        "streets": "3:2379473826",
+        "streetsHi": "4:924559050",
+        "fences": "2:4260908218",
+        "bldFull": "34:2818717905",
+        "lm:Cattedrale": "13:3134554440",
+        "mask_raised": 2988652252,
+        "mask_hard": 1888607464
+      },
+      "0_-1": {
+        "terrain": "1:3854238815",
+        "streets": "3:3475980368",
+        "streetsHi": "4:2612147773",
+        "quays": "3:677671051",
+        "fences": "2:2645962951",
+        "bldFull": "64:2652498452",
+        "mask_raised": 998087773,
+        "mask_hard": 1980428418
+      },
+      "0_0": {
+        "terrain": "1:362809602",
+        "streets": "3:411494480",
+        "lm:Fontana Pretoria": "3:1114184863",
+        "lm:Palazzo delle Aquile": "7:3027709071",
+        "lm:San Cataldo": "5:3815322288",
+        "lm:Santa Caterina": "5:1623993783",
+        "streetsHi": "4:2131531172",
+        "fences": "1:1705812239",
+        "bldFull": "66:3619786434",
+        "lm:Quattro Canti": "7:3363024829",
+        "mask_raised": 2320665112,
+        "mask_hard": 4241349390
+      },
+      "props_0_-1": {
+        "all": "236:4249109423"
+      },
+      "props_0_0": {
+        "all": "222:3386398673"
+      },
+      "props_-1_-1": {
+        "all": "217:2539105"
+      },
+      "props_-1_0": {
+        "all": "218:1682554296"
+      }
+    }
+  },
+  "C": {
+    "qc": {
+      "-1_-1": {
+        "terrain": "1:1906229965",
+        "streets": "3:930568648",
+        "streetsHi": "4:2945075645",
+        "fences": "2:3621980996",
+        "bldFull": "42:548249710",
+        "lm:Teatro Massimo": "9:2508304351",
+        "mask_raised": 4083140708,
+        "mask_hard": 4101140395
+      },
+      "-1_0": {
+        "terrain": "1:1506254462",
+        "streets": "3:2379473826",
+        "streetsHi": "4:2126825418",
+        "fences": "2:4260908218",
+        "bldFull": "34:3702287693",
+        "lm:Cattedrale": "13:1752331601",
+        "mask_raised": 2988652252,
+        "mask_hard": 1888607464
+      },
+      "0_-1": {
+        "terrain": "1:3105796320",
+        "streets": "3:3475980368",
+        "streetsHi": "4:3548101445",
+        "quays": "3:677671051",
+        "fences": "2:2645962951",
+        "bldFull": "64:2291099597",
+        "mask_raised": 998087773,
+        "mask_hard": 1980428418
+      },
+      "0_0": {
+        "terrain": "1:2086970854",
+        "streets": "3:411494480",
+        "streetsHi": "4:2271192347",
+        "fences": "1:1705812239",
+        "bldFull": "66:2540845172",
+        "lm:Quattro Canti": "7:3363024829",
+        "lm:Fontana Pretoria": "3:1114184863",
+        "lm:Palazzo delle Aquile": "7:3027709071",
+        "lm:San Cataldo": "5:3815322288",
+        "lm:Santa Caterina": "5:1623993783",
+        "mask_raised": 2320665112,
+        "mask_hard": 4241349390
+      },
+      "props_0_-1": {
+        "all": "236:655008841"
+      },
+      "props_0_0": {
+        "all": "222:3386398673"
+      },
+      "props_-1_-1": {
+        "all": "217:2539105"
+      },
+      "props_-1_0": {
+        "all": "219:4293240540"
+      }
+    }
+  },
+  "comparisons": [
+    {
+      "label": "a against b:",
+      "same": 27,
+      "diff": 13,
+      "tilesOnlyInA": 0,
+      "firstDifferences": [
+        "qc -1_-1 bldFull",
+        "qc -1_0 terrain",
+        "qc -1_0 streetsHi",
+        "qc -1_0 bldFull",
+        "qc -1_0 lm:Cattedrale",
+        "qc 0_-1 terrain",
+        "qc 0_-1 streetsHi",
+        "qc 0_-1 bldFull",
+        "qc 0_0 terrain",
+        "qc 0_0 streetsHi",
+        "qc 0_0 bldFull",
+        "qc props_0_-1 all",
+        "qc props_-1_0 all"
+      ]
+    },
+    {
+      "label": "a against c (noise):",
+      "same": 36,
+      "diff": 4,
+      "tilesOnlyInA": 0,
+      "firstDifferences": [
+        "qc 0_0 terrain",
+        "qc 0_0 bldFull",
+        "qc props_0_-1 all",
+        "qc props_-1_0 all"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,229 @@
+{
+ "label": "baseline-win-desktop",
+ "root": "dist",
+ "profile": "desktop",
+ "net": "none",
+ "cpuThrottle": 1,
+ "query": "debug&fixres",
+ "environment": {
+  "os": "win32 10.0.26200 x64",
+  "cpu": "Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz",
+  "logicalProcessors": 12,
+  "ramGB": 32,
+  "freeRamGBAtEnd": 13.4,
+  "chrome": "Chrome/158.0.8127.37",
+  "three": "0.187.0",
+  "commit": "f29de8e2f82058768e08787eeba8d7745f035862",
+  "device": {
+   "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+   "viewport": [
+    1280,
+    720
+   ],
+   "devicePixelRatio": 1,
+   "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "vendor": "Google Inc. (NVIDIA)",
+   "webgl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+   "gpuAcceleration": true
+  }
+ },
+ "wire": {
+  "requests": 95,
+  "bytes": 6096932,
+  "rawBytes": 11500628,
+  "atReady": {
+   "requests": 50,
+   "bytes": 4631660,
+   "rawBytes": 9130843
+  },
+  "byKind": {
+   "html": {
+    "wire": 19153,
+    "raw": 93834,
+    "n": 1
+   },
+   "font": {
+    "wire": 92848,
+    "raw": 92848,
+    "n": 6
+   },
+   "js": {
+    "wire": 1527482,
+    "raw": 4331793,
+    "n": 6
+   },
+   "other": {
+    "wire": 3581451,
+    "raw": 6104817,
+    "n": 77
+   },
+   "img": {
+    "wire": 875998,
+    "raw": 877336,
+    "n": 5
+   }
+  }
+ },
+ "timing": {
+  "dcl": 385,
+  "loaded": 385,
+  "fcp": 924,
+  "loadingGone": 10713,
+  "firstDraw": 10770,
+  "readyWallMs": 10717
+ },
+ "jsHeapMB": 93.4,
+ "buildings": null,
+ "samples": [
+  {
+   "spot": "Quattro Canti",
+   "calls": 229,
+   "triangles": 756140,
+   "lines": 0,
+   "points": 0,
+   "geometries": 417,
+   "textures": 176,
+   "programs": 91,
+   "cpuRenderMsMedian": 3,
+   "cpuRenderMsP95": 4.1,
+   "frameMsMedian": 16.7,
+   "frameMsP95": 16.8,
+   "fps": 59.9,
+   "pixelRatio": 1,
+   "drawBuf": [
+    1280,
+    720
+   ]
+  },
+  {
+   "spot": "Teatro Massimo",
+   "calls": 228,
+   "triangles": 683992,
+   "lines": 0,
+   "points": 0,
+   "geometries": 410,
+   "textures": 195,
+   "programs": 91,
+   "cpuRenderMsMedian": 2.9,
+   "cpuRenderMsP95": 4.5,
+   "frameMsMedian": 16.7,
+   "frameMsP95": 16.8,
+   "fps": 59.9,
+   "pixelRatio": 1,
+   "drawBuf": [
+    1280,
+    720
+   ]
+  },
+  {
+   "spot": "La Cala",
+   "calls": 319,
+   "triangles": 1005986,
+   "lines": 0,
+   "points": 0,
+   "geometries": 585,
+   "textures": 242,
+   "programs": 94,
+   "cpuRenderMsMedian": 3.7,
+   "cpuRenderMsP95": 10,
+   "frameMsMedian": 16.7,
+   "frameMsP95": 16.8,
+   "fps": 59.9,
+   "pixelRatio": 1,
+   "drawBuf": [
+    1280,
+    720
+   ]
+  },
+  {
+   "spot": "Stazione",
+   "calls": 223,
+   "triangles": 457200,
+   "lines": 448,
+   "points": 0,
+   "geometries": 571,
+   "textures": 265,
+   "programs": 96,
+   "cpuRenderMsMedian": 2.8,
+   "cpuRenderMsP95": 5,
+   "frameMsMedian": 16.7,
+   "frameMsP95": 16.8,
+   "fps": 59.9,
+   "pixelRatio": 1,
+   "drawBuf": [
+    1280,
+    720
+   ]
+  }
+ ],
+ "errors": [],
+ "notFound": [],
+ "topFiles": [
+  [
+   "/js/app.7fbca7e91d.js",
+   1376672,
+   3823417
+  ],
+  [
+   "/assets/peds/lpc/atlas.png",
+   832841,
+   832841
+  ],
+  [
+   "/data/core.8eb33aa227.bin",
+   383392,
+   585160
+  ],
+  [
+   "/assets/world/hills.bin",
+   285367,
+   829302
+  ],
+  [
+   "/world/tiles/-1_0.bin",
+   76732,
+   116009
+  ],
+  [
+   "/world/tiles/-1_-3.bin",
+   73347,
+   114362
+  ],
+  [
+   "/world/tiles/-1_-1.bin",
+   73279,
+   109609
+  ],
+  [
+   "/world/manifest.bin",
+   71399,
+   120219
+  ],
+  [
+   "/world/tiles/0_0.bin",
+   70558,
+   108539
+  ],
+  [
+   "/world/tiles/0_0.bin",
+   70558,
+   108539
+  ],
+  [
+   "/world/tiles/0_-1.bin",
+   70343,
+   106697
+  ],
+  [
+   "/world/tiles/0_-1.bin",
+   70343,
+   106697
+  ]
+ ],
+ "consoleTimeline": [
+  [
+   24322,
+   "[suca] tile -1_-2: w1053273320:2 no longer on their walls (tiles rebaked? run node tools/suca-bake.mjs)"
+  ]
+ ]
+}

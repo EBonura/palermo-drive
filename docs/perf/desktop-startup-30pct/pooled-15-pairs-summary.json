@@ -1,0 +1,25 @@
+{
+  "format": "pdpe-desktop-startup-ab-pooled-v1",
+  "referenceCommit": "f29de8e2f82058768e08787eeba8d7745f035862",
+  "candidate": "isolated compileAsync + pd4atlaswait + pd4terrainwait + loaddraw=3000",
+  "pairedRuns": 15,
+  "baselineMedianReadyWallMs": 11439,
+  "candidateMedianReadyWallMs": 7993,
+  "changeOfArmMediansPercent": -30.13,
+  "medianPairedDeltaMs": -3255,
+  "medianPairedPercentChange": -28.54,
+  "pairedCandidateWins": 15,
+  "officialHistoricalBaselineMedianMs": 11980,
+  "candidateVsOfficialHistoricalBaselinePercent": -33.28,
+  "interpretation": "The pooled median-of-arms reduction just exceeds 30%; median paired percentage change does not. The result is borderline and requires owner review plus further confirmation.",
+  "sourceBatches": [
+    "ab-final-5pairs/summary.json",
+    "ab-final-10pairs/summary.json"
+  ],
+  "caveats": [
+    "readyWallMs is a loading-cover-removal proxy, not presentation or playability.",
+    "The historical five-run baseline and current paired A arms differ due run-to-run variation.",
+    "A/B source modifications remain isolated in a temporary worktree and are not integrated.",
+    "Full terrain promise waiting produces tile-hash differences beyond the baseline control count; exact geometry parity is unresolved."
+  ]
+}

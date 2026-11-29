@@ -1,0 +1,134 @@
+{
+  "format": "pdpe-desktop-startup-ab-v1",
+  "generatedAt": "2026-11-29T17:08:39.580Z",
+  "metric": "measure.mjs timing.readyWallMs; loading-cover removal proxy, not presented/playable frame",
+  "environment": {
+    "os": "win32 10.0.26200 x64",
+    "cpu": "Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz",
+    "logicalProcessors": 12,
+    "ramGB": 32,
+    "freeRamGBAtEnd": 16.2,
+    "chrome": "Chrome/158.0.8127.37",
+    "three": "0.187.0",
+    "commit": "f29de8e2f82058768e08787eeba8d7745f035862",
+    "device": {
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "viewport": [
+        1280,
+        720
+      ],
+      "devicePixelRatio": 1,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "vendor": "Google Inc. (NVIDIA)",
+      "webgl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "gpuAcceleration": true
+    }
+  },
+  "setup": {
+    "aRoot": "baseline build (source reference commit f29de8e)",
+    "bRoot": "candidate build (isolated runtime patch on f29de8e)",
+    "aQuery": "debug&fixres",
+    "bQuery": "debug&fixres&pd4atlaswait&pd4terrainwait&loaddraw=3000",
+    "profile": "desktop",
+    "cpu": 1,
+    "network": "none",
+    "settleMs": 0,
+    "pairs": 5,
+    "order": "AB, BA alternating"
+  },
+  "samples": {
+    "A": [
+      {
+        "label": "desktop-startup-ab-01-A",
+        "readyWallMs": 11443,
+        "loadingRemovedMs": 11374.6,
+        "firstDrawAfterLoadingMs": 11395,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-02-A",
+        "readyWallMs": 11706,
+        "loadingRemovedMs": 11605.8,
+        "firstDrawAfterLoadingMs": 11619.6,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-03-A",
+        "readyWallMs": 11703,
+        "loadingRemovedMs": 11011.4,
+        "firstDrawAfterLoadingMs": 11022,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-04-A",
+        "readyWallMs": 11457,
+        "loadingRemovedMs": 11431.1,
+        "firstDrawAfterLoadingMs": 11447,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-05-A",
+        "readyWallMs": 10739,
+        "loadingRemovedMs": 10645.2,
+        "firstDrawAfterLoadingMs": 10656.4,
+        "errors": []
+      }
+    ],
+    "B": [
+      {
+        "label": "desktop-startup-ab-01-B",
+        "readyWallMs": 8078,
+        "loadingRemovedMs": 7898.8,
+        "firstDrawAfterLoadingMs": 7929.2,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-02-B",
+        "readyWallMs": 8605,
+        "loadingRemovedMs": 8524.8,
+        "firstDrawAfterLoadingMs": 8538.6,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-03-B",
+        "readyWallMs": 7993,
+        "loadingRemovedMs": 7843.3,
+        "firstDrawAfterLoadingMs": 7865,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-04-B",
+        "readyWallMs": 7899,
+        "loadingRemovedMs": 7839.9,
+        "firstDrawAfterLoadingMs": 7853.7,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-05-B",
+        "readyWallMs": 7880,
+        "loadingRemovedMs": 7830.4,
+        "firstDrawAfterLoadingMs": 7848.7,
+        "errors": []
+      }
+    ]
+  },
+  "pairedDeltaBMinusA_ms": [
+    -3365,
+    -3101,
+    -3710,
+    -3558,
+    -2859
+  ],
+  "medianReadyWallMs": {
+    "A": 11457,
+    "B": 7993
+  },
+  "medianPairedDeltaBMinusA_ms": -3365,
+  "candidatePercentChange": -30.23,
+  "medianPairedPercentChange": -29.41,
+  "caveats": [
+    "Fresh Chrome process per arm; filesystem/GPU caches are not forcibly cleared.",
+    "Use identical build settings and the same source except for the candidate change.",
+    "A loading-removal proxy does not prove first presentation or playability; inspect first-draw and frame behavior separately."
+  ]
+}

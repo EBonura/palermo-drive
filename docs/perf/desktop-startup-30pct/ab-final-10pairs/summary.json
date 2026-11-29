@@ -1,0 +1,209 @@
+{
+  "format": "pdpe-desktop-startup-ab-v1",
+  "generatedAt": "2026-11-29T17:15:11.990Z",
+  "metric": "measure.mjs timing.readyWallMs; loading-cover removal proxy, not presented/playable frame",
+  "environment": {
+    "os": "win32 10.0.26200 x64",
+    "cpu": "Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz",
+    "logicalProcessors": 12,
+    "ramGB": 32,
+    "freeRamGBAtEnd": 16.2,
+    "chrome": "Chrome/158.0.8127.37",
+    "three": "0.187.0",
+    "commit": "f29de8e2f82058768e08787eeba8d7745f035862",
+    "device": {
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "viewport": [
+        1280,
+        720
+      ],
+      "devicePixelRatio": 1,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "vendor": "Google Inc. (NVIDIA)",
+      "webgl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "gpuAcceleration": true
+    }
+  },
+  "setup": {
+    "aRoot": "baseline build (source reference commit f29de8e)",
+    "bRoot": "candidate build (isolated runtime patch on f29de8e)",
+    "aQuery": "debug&fixres",
+    "bQuery": "debug&fixres&pd4atlaswait&pd4terrainwait&loaddraw=3000",
+    "profile": "desktop",
+    "cpu": 1,
+    "network": "none",
+    "settleMs": 0,
+    "pairs": 10,
+    "order": "AB, BA alternating"
+  },
+  "samples": {
+    "A": [
+      {
+        "label": "desktop-startup-ab-01-A",
+        "readyWallMs": 12164,
+        "loadingRemovedMs": 11145.3,
+        "firstDrawAfterLoadingMs": 11157.2,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-02-A",
+        "readyWallMs": 10890,
+        "loadingRemovedMs": 10885.6,
+        "firstDrawAfterLoadingMs": null,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-03-A",
+        "readyWallMs": 11633,
+        "loadingRemovedMs": 11449.4,
+        "firstDrawAfterLoadingMs": 11487.8,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-04-A",
+        "readyWallMs": 11439,
+        "loadingRemovedMs": 11326.3,
+        "firstDrawAfterLoadingMs": 11340.8,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-05-A",
+        "readyWallMs": 11011,
+        "loadingRemovedMs": 10984.9,
+        "firstDrawAfterLoadingMs": 11003.2,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-06-A",
+        "readyWallMs": 10787,
+        "loadingRemovedMs": 10598.6,
+        "firstDrawAfterLoadingMs": 10617.2,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-07-A",
+        "readyWallMs": 11298,
+        "loadingRemovedMs": 11153.2,
+        "firstDrawAfterLoadingMs": 11173.9,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-08-A",
+        "readyWallMs": 11227,
+        "loadingRemovedMs": 11222,
+        "firstDrawAfterLoadingMs": 11238.6,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-09-A",
+        "readyWallMs": 11480,
+        "loadingRemovedMs": 11407.7,
+        "firstDrawAfterLoadingMs": 11422.2,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-10-A",
+        "readyWallMs": 11050,
+        "loadingRemovedMs": 10924.1,
+        "firstDrawAfterLoadingMs": 10938.6,
+        "errors": []
+      }
+    ],
+    "B": [
+      {
+        "label": "desktop-startup-ab-01-B",
+        "readyWallMs": 8693,
+        "loadingRemovedMs": 8552.7,
+        "firstDrawAfterLoadingMs": 8575.6,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-02-B",
+        "readyWallMs": 8103,
+        "loadingRemovedMs": 8016.7,
+        "firstDrawAfterLoadingMs": 8038.4,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-03-B",
+        "readyWallMs": 8093,
+        "loadingRemovedMs": 7912,
+        "firstDrawAfterLoadingMs": 7926.8,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-04-B",
+        "readyWallMs": 7889,
+        "loadingRemovedMs": 7777.6,
+        "firstDrawAfterLoadingMs": 7793.7,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-05-B",
+        "readyWallMs": 7969,
+        "loadingRemovedMs": 7855.1,
+        "firstDrawAfterLoadingMs": 7870.2,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-06-B",
+        "readyWallMs": 7853,
+        "loadingRemovedMs": 7849.5,
+        "firstDrawAfterLoadingMs": null,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-07-B",
+        "readyWallMs": 8279,
+        "loadingRemovedMs": 8145.2,
+        "firstDrawAfterLoadingMs": 8157.4,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-08-B",
+        "readyWallMs": 8095,
+        "loadingRemovedMs": 7984.2,
+        "firstDrawAfterLoadingMs": 7998.5,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-09-B",
+        "readyWallMs": 7878,
+        "loadingRemovedMs": 7703.5,
+        "firstDrawAfterLoadingMs": 7719.9,
+        "errors": []
+      },
+      {
+        "label": "desktop-startup-ab-10-B",
+        "readyWallMs": 7795,
+        "loadingRemovedMs": 7790.8,
+        "firstDrawAfterLoadingMs": 7810.1,
+        "errors": []
+      }
+    ]
+  },
+  "pairedDeltaBMinusA_ms": [
+    -3471,
+    -2787,
+    -3540,
+    -3550,
+    -3042,
+    -2934,
+    -3019,
+    -3132,
+    -3602,
+    -3255
+  ],
+  "medianReadyWallMs": {
+    "A": 11262.5,
+    "B": 8031
+  },
+  "medianPairedDeltaBMinusA_ms": -3193.5,
+  "candidatePercentChange": -28.69,
+  "medianPairedPercentChange": -28.22,
+  "caveats": [
+    "Fresh Chrome process per arm; filesystem/GPU caches are not forcibly cleared.",
+    "Use identical build settings and the same source except for the candidate change.",
+    "A loading-removal proxy does not prove first presentation or playability; inspect first-draw and frame behavior separately."
+  ]
+}

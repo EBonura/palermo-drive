@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { startServer } from './serve.mjs';
+import { CHROME, GPU_ARGS } from './browser.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MODE = process.argv[2] || 'attrib';
@@ -29,11 +30,10 @@ const names = String(arg('spots', Object.keys(SPOTS).join(','))).split(',');
 const TIMES = String(arg('times', '8,12,16.5,19,23')).split(','), QA = arg('qa', 'engine=off');
 const median = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const CHROME = process.env.CHROME || (process.env.PD_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
 const THREE_DIR = path.join(fs.realpathSync(path.join(HERE, 'node_modules')), 'three');
 
 const opened = new Set();
-const launch = async () => { const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] }); opened.add(b); b.on('disconnected', () => console.log('  [browser disconnected]', new Date().toISOString(), 'pid', b.process()?.pid, 'exit', b.process()?.exitCode, b.process()?.signalCode)); return b; };
+const launch = async () => { const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: GPU_ARGS }); opened.add(b); b.on('disconnected', () => console.log('  [browser disconnected]', new Date().toISOString(), 'pid', b.process()?.pid, 'exit', b.process()?.exitCode, b.process()?.signalCode)); return b; };
 // a run that fails must not leave its browsers behind on a machine shared with other work
 process.on('uncaughtException', async e => { console.error(e); for (const b of opened) await b.close().catch(() => {}); process.exit(1); });
 process.on('unhandledRejection', async e => { console.error(e); for (const b of opened) await b.close().catch(() => {}); process.exit(1); });
