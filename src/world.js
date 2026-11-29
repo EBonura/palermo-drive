@@ -426,7 +426,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const k = nk(i, j); let t = tiles.get(k);
     if (!t) {
       t = { i, j, k, id: i + '_' + j, cx: (i + 0.5) * T, cz: (j + 0.5) * T, meta: M.tiles[i + '_' + j], want: 0, lod: 0, d: 1e9, data: null, nearS: null, parts: {}, tris: {}, task: null,
-        fetchP: null, fetchRes: null, failed: false, hasFull: false, vis: false, pd: 1e9, top: -1, raised: null, hard: undefined, shape: null, shaped: false, tint: null, dead: false, urban: 0 };
+        nb: null, masked: false, fetchP: null, fetchRes: null, failed: false, hasFull: false, vis: false, pd: 1e9, top: -1, raised: null, hard: undefined, shape: null, shaped: false, tint: null, dead: false, urban: 0 };
       tiles.set(k, t);
     }
     return t;
@@ -634,7 +634,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (lat) for (let j = 0; j < NL; j++) { for (let i = 0; i < NL; i++) lat[j * NL + i] = g(x0 + (i - 1) * step, z0 + (j - 1) * step); if (sliceOver()) yield; }
     // The vertices' number work (slope, normals, colours, weights) goes to the pool when there is one (src/terrain-task.js): the lattice of ground heights, the fields and the land cover are sent, the arrays come back.
     let pooled = lat !== null && workPool.usesWorkers(), pooledRes = null;
-    const nbData = pooled || TERRCHECK ? neighbourData(t) : null;   // fixed now, for the task and (?terrcheck) for the fields made here
+    const held = t.nb ? t.nb.map((d, q) => q === 4 ? t.data : d) : null, nbData = held || (pooled || TERRCHECK ? neighbourData(t) : null);   // the full detail's own (neighbourGround), else fixed now, for the task and (?terrcheck) for the fields made here
     if (pooled) {
       let lowY = null;
       if (lowEnv) { lowY = new Float64Array(nb); for (let j = 0; j < n; j++) { for (let i = 0; i < n; i++) { const x = x0 + i * step, z = z0 + j * step; let y = lat[(j + 1) * NL + i + 1]; for (let q = 0; q < 8; q++) { const a = q * 0.7853982, m = g(x + Math.cos(a) * 5, z + Math.sin(a) * 5); if (m < y) y = m; } lowY[j * n + i] = y; } if (sliceOver()) yield; } }
@@ -648,7 +648,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (res) { pvf = t.pvf = res.pvf; rdf = res.rdf; }
     }
     if (!pooled || TERRCHECK) {
-      const pv = yield* paveFieldIter(t, TERRCHECK && pooledRes ? nbData : undefined), rd = yield* roadFieldIter(t, TERRCHECK && pooledRes ? nbData : undefined);
+      const ds = held || (TERRCHECK && pooledRes ? nbData : undefined), pv = yield* paveFieldIter(t, ds), rd = yield* roadFieldIter(t, ds);
       if (TERRCHECK && pooledRes) {   // ?terrcheck: the pool's fields against these
         const eq = (A, B, ks) => A === null ? B === null : B !== null && ks.every(k => u32eq(A[k], B[k]) && A.x0 === B.x0 && A.z0 === B.z0 && A.n === B.n);
         const chk = window.__terrCheck || (window.__terrCheck = { tiles: 0, vertices: 0, bad: [] });
@@ -1409,6 +1409,33 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     yield fetchTile(t);
     return !!t.data;
   }
+  // What a tile's full detail takes from the eight tiles round it: their ground along the border and under whatever stands across it (a near grid once the tile's data is in, the city's coarse grid until
+  // then), and their buildings, pavements and roads for the paving and road fields of its terrain (their parsed data, which is parked in a list of CFG.keepData and dropped from it). Which of those were
+  // there hung on the order things had arrived in: two loads of one place came out with the border row of the terrain up to 5 m apart and with other paving along the border. So full detail waits for
+  // the data of the tiles round it and builds from that (t.nb, in neighbourData's order, held until the build is over). A tile outside the ring, or one whose file failed, counts as before: no data,
+  // the coarse grid.
+  // And the raised ground (pavements, medians) of the tiles round it that are getting their full detail as well: a tram rail, a kerb's lamp or a bin by the border stands 15 cm higher on a pavement of the
+  // next tile, which it only knew of if that tile's mask had been drawn first. Each tile draws its own mask, then waits here for the others': none of them waits before its own, so they cannot hold
+  // each other up, and the wait is looked at again whenever a mask is done, a tile goes or the budget is shared out anew.
+  let maskP = null, maskGo = null;
+  const maskKick = () => { if (maskGo) { const go = maskGo; maskP = maskGo = null; go(); } };
+  function* neighbourMasks(t) {
+    for (;;) {
+      let open = false;
+      for (let di = -1; di <= 1 && !open; di++) for (let dj = -1; dj <= 1; dj++) { const n = (di || dj) && tiles.get(nk(t.i + di, t.j + dj)); if (n && !n.dead && !n.failed && n.want === 2 && n.lod < 2 && !n.masked) { open = true; break; } }
+      if (!open || t.want < 2) return;
+      if (!maskP) maskP = new Promise(res => { maskGo = res; });
+      yield maskP;
+    }
+  }
+  function* neighbourGround(t) {
+    const ds = neighbourData(t), ns = [];   // what is here now is kept from here on: the list of parked data turns over while the rest is waited for
+    for (let di = -1, q = 0; di <= 1; di++) for (let dj = -1; dj <= 1; dj++, q++) { const n = (di || dj) && tiles.get(nk(t.i + di, t.j + dj)); if (n && !ds[q] && !n.dead && !n.failed && n.want !== 0) { ns.push([n, q]); fetchTile(n); } }   // all asked for at once
+    if (ns.length) pump();
+    for (const [n, q] of ns) { if (!n.dead && n.want !== 0) yield* ensureData(n); ds[q] = n.data || cache.get(n.k) || null; }   // (one that had its low detail already is parked again by ensureTask)
+    for (let q = 0; q < 9; q++) if (!ds[q]) { const n = tiles.get(nk(t.i + ((q / 3) | 0) - 1, t.j + q % 3 - 1)); ds[q] = (n && n.data) || null; }   // one that came in on its own meanwhile
+    ds[4] = null; t.nb = ds;   // (its own is t.data, see terrainMesh)
+  }
   function stash(t) { // park the parsed tile in the LRU instead of holding it
     if (!t.data) return;
     cache.delete(t.k); cache.set(t.k, t.data); t.data = null;
@@ -1435,7 +1462,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.hasFull = true;
     t.stage = 'physics'; yield* registerPhysics(t);
     if (t.want < 2) return;
-    t.stage = 'masks'; yield* buildRaised(t);
+    t.stage = 'masks'; yield* buildRaised(t); t.masked = true; maskKick();
+    if (t.want < 2) return;
+    t.stage = 'masksRound'; yield* neighbourMasks(t);
     if (t.want < 2) return;
     t.stage = 'terrainFull'; yield* place(t, 'terrain', yield* terrainMesh(t, 1));
     onTileFull(t.k);   // (the tunnels' walls and portals at once: this terrain is cut away under them)
@@ -1482,7 +1511,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     hooks.occ?.drop(t);
     onTileDrop(t.k); emit('drop', t);
     setPart(t, 'bldFull', null); setPart(t, 'quays', null); disposeQuayMeshes(t.k); setPart(t, 'fences', null); setPart(t, 'tram', null); dropFences(t.k); setPart(t, 'streetsHi', null); setPart(t, 'paint', null); setPart(t, 'tracks', null); setPart(t, 'trees', null);
-    unregisterPhysics(t); t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null; t.hasFull = false;
+    unregisterPhysics(t); t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null; t.hasFull = false; t.masked = false;
     if (t.lod === 2 || !t.parts.bldLow || t.parts.terrain?.userData.cut) {
       if (yield* ensureData(t)) {
         if (!t.parts.bldLow) yield* place(t, 'bldLow', yield* lowBuildings(t));
@@ -1499,7 +1528,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (const n of Object.keys(t.parts)) setPart(t, n, null);
     unregisterPhysics(t); t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null;
     stash(t);
-    t.dead = true; t.nearS = null; t.nearStep = 0; t.benched = false; t.lod = 0; t.hasFull = false;
+    t.dead = true; t.nearS = null; t.nearStep = 0; t.benched = false; t.lod = 0; t.hasFull = false; t.nb = null; t.masked = false; maskKick();
     tiles.delete(t.k);
     if (lastG === t) lastG = null; if (lastR === t) lastR = null;
     farHole(t, false);
@@ -1508,12 +1537,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function* process(t) {
     for (;;) {
       const want = t.want;
+      if (want !== 2) t.nb = null;
       if (want === 0 || t.lost) { release(t); return; }
       if (t.lod === want && !(want === 1 && t.hasFull)) { if (want === 1) stash(t); return; }
       if (!(yield* ensureData(t))) { if (t.want === 0) continue; return; }
       if (t.want !== want) continue;
-      if (t.lod === 0) { yield* buildLow(t); continue; }
-      if (want === 2 && t.lod < 2) { yield* buildFull(t); continue; }
+      if (want === 2 && !t.nb) { yield* neighbourGround(t); if (t.want !== want) { t.nb = null; continue; } }   // before the low detail too: its street layers stay under the full detail
+      if (t.lod === 0) { yield* buildLow(t); if (t.want !== 2) t.nb = null; continue; }
+      if (want === 2 && t.lod < 2) { yield* buildFull(t); t.nb = null; continue; }
       if (want === 1 && (t.lod === 2 || t.hasFull)) { yield* downgrade(t); continue; }
       return;
     }
@@ -1563,8 +1594,12 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (est + dl > CFG.triCap * (t.lod === 2 ? 1.08 : 1)) break;
       t.want = 2; est += dl;
     }
+    // The tiles round one that gets full detail get low detail whatever the budget says: its border is built from their ground and their data (neighbourGround). Settled, the budget gives them that
+    // anyway, being the nearest; while the first screen loads it could refuse one for a moment, and what the border came out as hung on that moment.
+    for (const t of list) if (t.want === 2) for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const n = (di || dj) && tiles.get(nk(t.i + di, t.j + dj)); if (n && n.want === 0 && inList.has(n)) { n.want = 1; est += estimate(n, 1) - estimate(n, 0); } }
     markView();
     for (const t of tiles.values()) ensureTask(t);
+    maskKick();
     ensureFarTask(fx, fz); ensureLmTask();
     pump();
     world.estTris = est;

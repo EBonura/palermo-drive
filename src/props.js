@@ -3208,8 +3208,10 @@ export function buildProps(ctx) {
   function tileSource(job) {
     const t = job.t, d = t.data, x0 = t.i * T, z0 = t.j * T, x1 = x0 + T, z1 = z0 + T;
     const nb = [], nroads = [], tram = (d.tram && d.tram.r ? d.tram.r.map(q => q.p) : []);
-    if (W) for (const o of W.tiles.values()) {
-      if (o === t || !o.data || Math.abs(o.i - t.i) > 1 || Math.abs(o.j - t.j) > 1) continue;
+    // the data of the tiles round it: the copy its full detail was built from (src/world.js neighbourGround), in the order the tiles are made in. Without one (a tile the world did not build that way), whatever
+    // of them happens to hold its data now, as before
+    const round = job.nb ? job.nb.filter((o, q) => o && q !== 4).map(data => ({ data })) : W ? [...W.tiles.values()].filter(o => o !== t && o.data && Math.abs(o.i - t.i) <= 1 && Math.abs(o.j - t.j) <= 1) : [];
+    for (const o of round) {
       for (const b of o.data.buildings) {   // neighbours' houses that reach over the border keep cars out of them
         const p = b.p; let a0 = 1e9, a1 = -1e9, c0 = 1e9, c1 = -1e9;
         for (let i = 0; i < p.length; i += 2) { if (p[i] < a0) a0 = p[i]; if (p[i] > a1) a1 = p[i]; if (p[i + 1] < c0) c0 = p[i + 1]; if (p[i + 1] > c1) c1 = p[i + 1]; }
@@ -3235,7 +3237,7 @@ export function buildProps(ctx) {
   const BUD = { t: 0, over: () => performance.now() > BUD.t };
   function stepJob(job) {   // true when finished
     if (job.phase === 0) {
-      job.S = tileSource(job); job.gen = generate(job.S, BUD); job.phase = 1;
+      job.S = tileSource(job); job.nb = null; job.gen = generate(job.S, BUD); job.phase = 1;
       if (BUD.over()) return false;
     }
     if (job.phase === 1) {
@@ -3285,7 +3287,7 @@ export function buildProps(ctx) {
   function startTile(t) {
     if (jobs.has(t.k) || !t.data) return;
     const group = new THREE.Group(); group.name = 'props_' + t.i + '_' + t.j; group.matrixAutoUpdate = false;   // at the origin for good: frozen, so the children are not forced to recompute their world matrices every frame
-    jobs.set(t.k, { t, k: t.k, phase: 0, group, cx: (t.i + 0.5) * T, cz: (t.j + 0.5) * T, t0: 0, lamps: false });
+    jobs.set(t.k, { t, k: t.k, nb: t.nb, phase: 0, group, cx: (t.i + 0.5) * T, cz: (t.j + 0.5) * T, t0: 0, lamps: false });
     tstats.tiles++;
   }
   function dropTile(t) {
