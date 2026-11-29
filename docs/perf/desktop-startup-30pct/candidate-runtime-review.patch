@@ -1,0 +1,78 @@
+diff --git a/src/buildings.js b/src/buildings.js
+index 96f630d..27a9fe9 100644
+--- a/src/buildings.js
++++ b/src/buildings.js
+@@ -47,0 +48 @@ const ATLAS_SLICE = 8;
++const asyncAtlasWait = new URLSearchParams(location.search).has('pd4atlaswait');
+@@ -49 +50 @@ function* paintAtlasInPool(data, mips) {
+-  let left = 0, failed = null; const mine = [];
++  let left = 0, failed = null; const mine = [], jobs = [];
+@@ -52 +53 @@ function* paintAtlasInPool(data, mips) {
+-    workPool.run('atlas', { from, to: Math.min(from + ATLAS_SLICE, LAYERS.length), mips: !!mips }).then(r => {
++    jobs.push(workPool.run('atlas', { from, to: Math.min(from + ATLAS_SLICE, LAYERS.length), mips: !!mips }).then(r => {
+@@ -55,2 +56 @@ function* paintAtlasInPool(data, mips) {
+-      left--;
+-    }, e => { failed = e; left--; });
++    }).catch(e => { failed = e; }).finally(() => { left--; }));
+@@ -58 +58,2 @@ function* paintAtlasInPool(data, mips) {
+-  while (left) yield;
++  if (asyncAtlasWait) yield Promise.all(jobs);
++  else while (left) yield;
+@@ -67 +68,6 @@ function* buildAtlasIter() {
+-  if (pooled) { let asked = false; workersDrawLikePage().then(v => { pooled = v; asked = true; }); while (!asked) yield; }   // do the workers' canvases draw what the page's draws? (src/probe.js)
++  if (pooled) {
++    let asked = false;
++    const probe = workersDrawLikePage().then(v => { pooled = v; }, () => { pooled = false; }).finally(() => { asked = true; });
++    if (asyncAtlasWait) yield probe;
++    else while (!asked) yield;
++  }   // do the workers' canvases draw what the page's draws? (src/probe.js)
+@@ -123 +129 @@ function atlasMaterial(tex, cutout) {
+-let SHARED = null, SHARING = false;
++let SHARED = null, SHARING = false, sharedWait = null;
+@@ -125,3 +131,17 @@ function* sharedIter() {
+-  if (!SHARED) {
+-    if (SHARING) { while (!SHARED) yield; } // another generator (the world warm-up) is already building it
+-    else { SHARING = true; const atlas = yield* buildAtlasIter(); SHARED = { atlas, matMain: atlasMaterial(atlas, false), matRail: atlasMaterial(atlas, true) }; }
++  while (!SHARED) {
++    if (SHARING) {
++      if (asyncAtlasWait) yield sharedWait;
++      else yield;
++    } else {
++      SHARING = true;
++      let wake;
++      if (asyncAtlasWait) sharedWait = new Promise(resolve => { wake = resolve; });
++      try {
++        const atlas = yield* buildAtlasIter();
++        SHARED = { atlas, matMain: atlasMaterial(atlas, false), matRail: atlasMaterial(atlas, true) };
++      } finally {
++        SHARING = false;
++        if (wake) wake();
++        sharedWait = null;
++      }
++    }
+@@ -406,0 +427 @@ export function buildBuildings(ctx, data = D) {
++  if (asyncAtlasWait && !SHARED) throw new Error('pd4atlaswait requires asynchronous atlas warm-up before buildBuildings');
+diff --git a/src/main.js b/src/main.js
+index 0f7131d..e68ce80 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -502 +502,5 @@ const lean = params.get('engine') !== 'off' ? createLeanEngine({ renderer, scene
+-renderer.compile(scene, camera); // [perf pass] issue every program link up front so the driver compiles them in parallel instead of one by one on first use
++let startupProgramsReady = false;
++renderer.compileAsync(scene, camera).catch(e => {
++  console.warn('[startup] async shader compilation failed; using synchronous fallback', e);
++  try { renderer.compile(scene, camera); } catch (fallbackError) { console.warn('[startup] synchronous shader compilation failed', fallbackError); }
++}).finally(() => { startupProgramsReady = true; });
+@@ -520 +524 @@ if (world) world.hurry = 2;   // 2: the long build budget of the first loading s
+-  calm = !world || world.visiblePending() === 0 ? calm + 1 : 0;
++  calm = (!world || world.visiblePending() === 0) && startupProgramsReady ? calm + 1 : 0;
+diff --git a/src/world.js b/src/world.js
+index 6a1e1e4..3011b8f 100644
+--- a/src/world.js
++++ b/src/world.js
+@@ -644,2 +644,3 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
+-      workPool.run('terrain', { n, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => { failed = true; });
+-      while (!res && !failed) yield;
++      const terrainWait = workPool.run('terrain', { n, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => { failed = true; });
++      if (Q.has('pd4terrainwait')) yield terrainWait;
++      else while (!res && !failed) yield;

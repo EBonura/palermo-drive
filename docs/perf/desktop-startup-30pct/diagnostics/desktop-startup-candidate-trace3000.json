@@ -1,0 +1,996 @@
+{
+  "format": "pdpe-loading-render-trace-v1",
+  "generatedAt": "2026-11-29T16:26:01.163Z",
+  "referenceCommit": "f29de8e2f82058768e08787eeba8d7745f035862",
+  "environment": {
+    "os": "win32 10.0.26200 x64",
+    "cpu": "Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz",
+    "logicalProcessors": 12,
+    "chrome": "Chrome/158.0.8127.37",
+    "profile": "desktop 1280x720 DPR1",
+    "cpuThrottle": 1,
+    "network": "none",
+    "root": "..\\..\\..\\AppData\\Local\\Temp\\opencode\\dist-compile-async-waits-candidate"
+  },
+  "sourceHashes": {
+    "src/main.js": "70ebecdb422a0f8d9312bfcafd2cec7f9f9194a1e3d138140e43e5d12dab0261",
+    "src/world.js": "92b5696be87e35ee8585f2907ea4da7f46b7d0347173fada3e607d48e0a4165d",
+    "src/perf.js": "b529fd877990860a5e4c21871659e34025599bc9ef5f6180eddf96e056efe24b",
+    "src/work-pool.js": "50d1edd1c02458c9201a93d82d2619fa10d3983cb33de51ff6e7b771d15dcb21",
+    "src/worker.js": "84312ccb4ffc6c7e986ba02d05a1865bfda64e7dcbfcadff0aa314aa113e6a7e"
+  },
+  "durationMs": 9426,
+  "instrumentedTrace": {
+    "loadingRemovedMs": 7927.10000000149,
+    "phases": {
+      "beforeLoading": {
+        "rafCallbacks": 0,
+        "rafIntervals": [],
+        "draws": 0,
+        "drawVertices": 0,
+        "triangleEstimate": 0,
+        "shaderCompileCalls": 0,
+        "shaderCompileCpuMs": 0,
+        "programLinkCalls": 0,
+        "programLinkCpuMs": 0,
+        "textureUploadCalls": 0,
+        "textureUploadBytes": 0,
+        "bufferUploadCalls": 0,
+        "bufferUploadBytes": 0,
+        "rafP95Ms": null
+      },
+      "coveredLoading": {
+        "rafCallbacks": 101,
+        "rafIntervals": [
+          2,
+          18.099999999999994,
+          688.1999999999999,
+          1846.7,
+          18.59999999999991,
+          35.59999999999991,
+          88.70000000000027,
+          18,
+          17.299999999999727,
+          17.40000000000009,
+          70.09999999999991,
+          122.60000000000036,
+          35.79999999999973,
+          247.30000000000018,
+          141.29999999999973,
+          35.5,
+          90.10000000000036,
+          53.29999999999973,
+          71.30000000000018,
+          52.59999999999991,
+          54.30000000000018,
+          106.39999999999964,
+          71.10000000000036,
+          35.5,
+          18,
+          18,
+          18.099999999999454,
+          18.100000000000364,
+          17.399999999999636,
+          18.100000000000364,
+          18.899999999999636,
+          17.300000000000182,
+          17.400000000000546,
+          17.5,
+          17.099999999999454,
+          17.5,
+          17.5,
+          17.400000000000546,
+          17.599999999999454,
+          17.100000000000364,
+          18,
+          17.300000000000182,
+          17.599999999999454,
+          17.300000000000182,
+          18.100000000000364,
+          17.099999999999454,
+          17.199999999999818,
+          17.600000000000364,
+          18,
+          18.100000000000364,
+          17.599999999999454,
+          35.100000000000364,
+          405.3000000000002,
+          53.099999999999454,
+          35.5,
+          52.900000000000546,
+          53.899999999999636,
+          35.30000000000018,
+          53,
+          35,
+          53.19999999999982,
+          35.19999999999982,
+          52.80000000000018,
+          36.69999999999982,
+          35.5,
+          53.5,
+          35.69999999999982,
+          35.30000000000018,
+          52.400000000000546,
+          35.599999999999454,
+          53.100000000000364,
+          36.099999999999454,
+          54.5,
+          54.30000000000018,
+          52.19999999999982,
+          88,
+          54.20000000000073,
+          88.89999999999964,
+          52.69999999999982,
+          70.40000000000055,
+          53.5,
+          34.29999999999927,
+          88.5,
+          53.70000000000073,
+          52.899999999999636,
+          54.19999999999982,
+          52.600000000000364,
+          52.30000000000018,
+          53.29999999999927,
+          70.80000000000018,
+          53,
+          70.19999999999982,
+          53.80000000000018,
+          53,
+          35.5,
+          70.90000000000055,
+          70.29999999999927,
+          283.2000000000007,
+          195.5,
+          53
+        ],
+        "draws": 1665,
+        "drawVertices": 11260413,
+        "triangleEstimate": 3753471,
+        "shaderCompileCalls": 172,
+        "shaderCompileCpuMs": 0.19999999925494194,
+        "programLinkCalls": 86,
+        "programLinkCpuMs": 0.3999999985098839,
+        "textureUploadCalls": 263,
+        "textureUploadBytes": 111699220,
+        "bufferUploadCalls": 1805,
+        "bufferUploadBytes": 66353654,
+        "rafP95Ms": 195.5
+      },
+      "afterLoading": {
+        "rafCallbacks": 29,
+        "rafIntervals": [
+          35.399999999999636,
+          18.100000000000364,
+          18,
+          17.599999999999454,
+          160.10000000000036,
+          299.6999999999998,
+          17.5,
+          35.600000000000364,
+          18.399999999999636,
+          18.200000000000728,
+          18.5,
+          17.599999999998545,
+          17.5,
+          36.600000000000364,
+          17.5,
+          17.30000000000109,
+          17.599999999998545,
+          17.600000000000364,
+          17.5,
+          17.600000000000364,
+          17.5,
+          18,
+          17.5,
+          18.200000000000728,
+          17.5,
+          17.599999999998545,
+          17.700000000000728,
+          17.700000000000728,
+          17.69999999999891
+        ],
+        "draws": 7569,
+        "drawVertices": 47548059,
+        "triangleEstimate": 15849353,
+        "shaderCompileCalls": 8,
+        "shaderCompileCpuMs": 0,
+        "programLinkCalls": 4,
+        "programLinkCpuMs": 0,
+        "textureUploadCalls": 13,
+        "textureUploadBytes": 262144,
+        "bufferUploadCalls": 900,
+        "bufferUploadBytes": 11819410,
+        "rafP95Ms": 160.10000000000036
+      }
+    },
+    "wrappers": {
+      "draw": 4,
+      "shader": 2,
+      "texture": 4,
+      "buffer": 2
+    },
+    "contextCount": 1,
+    "game": {
+      "state": null,
+      "rendererInfo": {
+        "calls": 221,
+        "triangles": 702040,
+        "textures": 143,
+        "geometries": 404
+      },
+      "world": {
+        "tiles": 25,
+        "lod0": 0,
+        "lod1": 21,
+        "lod2": 4,
+        "tris": 1239451,
+        "estTris": 1228594,
+        "queued": 0,
+        "pending": 0,
+        "inflight": 0,
+        "cache": 6,
+        "walls": 4909,
+        "roadVerts": 7112,
+        "frames": 124,
+        "work": 0.10000000149011612,
+        "workMax": 77.20000000111759,
+        "workSum": 2835.39999999851,
+        "hitches": 63,
+        "fetched": 29,
+        "bytes": 1385193,
+        "built": 25,
+        "errors": 0,
+        "parseMax": 0,
+        "slow": [
+          [
+            11.1,
+            "-1_-1",
+            "masks"
+          ],
+          [
+            12.8,
+            "1_0",
+            "bldLow"
+          ],
+          [
+            13.4,
+            "-1_-1",
+            "streetsHi"
+          ],
+          [
+            7.4,
+            "-1_-1",
+            "paint"
+          ],
+          [
+            40.2,
+            "-1_-1",
+            "bldFull"
+          ],
+          [
+            33.9,
+            "-1_-1",
+            "bldFull"
+          ],
+          [
+            10.4,
+            "-1_-1",
+            "bldFull"
+          ],
+          [
+            8.5,
+            "1_-1",
+            "streetsLow"
+          ],
+          [
+            11.5,
+            "0_-2",
+            "streetsLow"
+          ],
+          [
+            12.9,
+            "0_-2",
+            "bldLow"
+          ],
+          [
+            9.8,
+            "1_-2",
+            "streetsLow"
+          ],
+          [
+            6.4,
+            "2_0",
+            "streetsLow"
+          ],
+          [
+            11.8,
+            "2_1",
+            "streetsLow"
+          ],
+          [
+            8.2,
+            "0_1",
+            "streetsLow"
+          ],
+          [
+            12.5,
+            "0_1",
+            "bldLow"
+          ],
+          [
+            8.1,
+            "0_0",
+            "bldFull"
+          ],
+          [
+            7.7,
+            "0_0",
+            "bldFull"
+          ],
+          [
+            8.8,
+            "0_0",
+            "bldFull"
+          ],
+          [
+            7.9,
+            "0_0",
+            "bldFull"
+          ],
+          [
+            7.3,
+            "0_0",
+            "bldFull"
+          ],
+          [
+            17.2,
+            "0_0",
+            "bldFull"
+          ],
+          [
+            16,
+            "0_-1",
+            "bldFull"
+          ],
+          [
+            6.1,
+            "0_1",
+            "bldLow"
+          ],
+          [
+            11.5,
+            "-1_1",
+            "streetsLow"
+          ],
+          [
+            14.6,
+            "-1_1",
+            "bldLow"
+          ],
+          [
+            9.2,
+            "-2_0",
+            "streetsLow"
+          ],
+          [
+            14.4,
+            "-2_-1",
+            "streetsLow"
+          ],
+          [
+            6.4,
+            "-1_-2",
+            "streetsLow"
+          ],
+          [
+            6.1,
+            "-1_-2",
+            "streetsLow"
+          ],
+          [
+            7.5,
+            "-1_-2",
+            "bldLow"
+          ],
+          [
+            7.2,
+            "1_1",
+            "streetsLow"
+          ],
+          [
+            8,
+            "-2_1",
+            "streetsLow"
+          ],
+          [
+            9.6,
+            "-2_-2",
+            "bldLow"
+          ],
+          [
+            6.9,
+            "0_2",
+            "streetsLow"
+          ],
+          [
+            7.4,
+            "-1_2",
+            "streetsLow"
+          ],
+          [
+            6.2,
+            "-3_0",
+            "streetsLow"
+          ],
+          [
+            9.6,
+            "-1_-1",
+            "bldFull"
+          ],
+          [
+            13.5,
+            "-1_-1",
+            "bldFull"
+          ],
+          [
+            6.2,
+            "-3_0",
+            "bldLow"
+          ],
+          [
+            9.4,
+            "-1_-3",
+            "streetsLow"
+          ]
+        ],
+        "avgWork": 22.866129032246047,
+        "kbFetched": 1353,
+        "heapMB": 452,
+        "geometries": 404,
+        "textures": 143,
+        "drawCalls": 221,
+        "rendTris": 702040,
+        "far": {
+          "loaded": true,
+          "chunks": 11,
+          "built": 11,
+          "buildMs": 18,
+          "tris": 66320,
+          "boxes": 19902,
+          "tiles": 597
+        }
+      }
+    },
+    "navigation": {
+      "requestStart": 2,
+      "responseEnd": 8.900000000372529,
+      "domInteractive": 25.199999999254942
+    },
+    "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+  },
+  "errors": [],
+  "requests": [
+    [
+      "/index.html",
+      19153,
+      93834
+    ],
+    [
+      "/assets/ui/fonts/mr-dafoe-3GU3ZPBO.woff2",
+      17316,
+      17316
+    ],
+    [
+      "/assets/ui/fonts/racing-sans-one-UR2ITG4A.woff2",
+      14312,
+      14312
+    ],
+    [
+      "/assets/ui/fonts/barlow-condensed-600-L624AX7X.woff2",
+      14844,
+      14844
+    ],
+    [
+      "/assets/ui/fonts/barlow-condensed-700-IN7F6I6J.woff2",
+      14888,
+      14888
+    ],
+    [
+      "/",
+      19400,
+      19400
+    ],
+    [
+      "/assets/ui/fonts/barlow-400-MHMWYSEE.woff2",
+      15656,
+      15656
+    ],
+    [
+      "/assets/ui/fonts/barlow-600-MDE3SXUN.woff2",
+      15832,
+      15832
+    ],
+    [
+      "/js/app.0f70be0dc6.js",
+      1376856,
+      3823969
+    ],
+    [
+      "/data/core.8eb33aa227.bin",
+      383392,
+      585160
+    ],
+    [
+      "/js/tips.9762f6ba73.js",
+      2090,
+      4236
+    ],
+    [
+      "/manifest.webmanifest",
+      247,
+      520
+    ],
+    [
+      "/assets/ui/fonts/mr-dafoe-3GU3ZPBO.woff2",
+      17525,
+      17525
+    ],
+    [
+      "/assets/ui/fonts/racing-sans-one-UR2ITG4A.woff2",
+      14521,
+      14521
+    ],
+    [
+      "/assets/ui/fonts/barlow-condensed-600-L624AX7X.woff2",
+      15053,
+      15053
+    ],
+    [
+      "/assets/ui/fonts/barlow-condensed-700-IN7F6I6J.woff2",
+      15097,
+      15097
+    ],
+    [
+      "/assets/ui/fonts/barlow-400-MHMWYSEE.woff2",
+      15865,
+      15865
+    ],
+    [
+      "/assets/ui/fonts/barlow-600-MDE3SXUN.woff2",
+      16041,
+      16041
+    ],
+    [
+      "/data/core.8eb33aa227.bin",
+      383640,
+      383640
+    ],
+    [
+      "/js/tips.9762f6ba73.js",
+      2342,
+      2342
+    ],
+    [
+      "/manifest.webmanifest",
+      493,
+      493
+    ],
+    [
+      "/js/app.0f70be0dc6.js",
+      1377111,
+      1377111
+    ],
+    [
+      "/world/manifest.bin",
+      71399,
+      120219
+    ],
+    [
+      "/assets/peds/lpc/index.json",
+      8934,
+      31278
+    ],
+    [
+      "/version.json",
+      55,
+      35
+    ],
+    [
+      "/assets/ui/bonnie-studios.png",
+      35983,
+      35983
+    ],
+    [
+      "image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAAA6CAYAAAB79J21AAAOhElEQVR4Aezce4xdVRUG8F0SkBQooANOSaEtWN7vVwQCREAhhAgamogxERHR0JAgYgyJAdE/JCEVjcQQRIUEDQSCkBiChkYQsISHBeRRqLYd2tCCDS0tFATjeH57Zt2e3t7HOXfuTE07ZL7Za+/1POvbe98zMw07pMn/tukOTBK8TdOb0iTBkwRv4x3Yxh9v8gRPEryNd2Abf7x+nODhokeBQkwhx2htElupA2MhOBM4Y//90zHHnJaMxTMM7zEwkGXznadOLZYahJMnMcEd6JXgBpF77T4jLVvxcnp3/fqE0F2nTUvW4JCDjs9kI714LhuiGCb0S85mKOD/Cc31mavPGDDvCb0QnMlFpIzIJX+wcaNpJnf6zOnpX++sbMzpJ5jk3Ji4Wdwm8kNRVNYV49b+ynWoCdQI5KKwYYfFHMwL9PRVl+AGuU6ojMgjDwwO5hOM2FVDqzLRZDb07BRdzD1YMYzLl9jDQaz8bhaZ5AcNLNXBnnqikfuIPDVBuQD1QdTueQp9T7XWJTgpBmFOaZE0HXnkCYZ8RTvFoaMnO+EazUjRxnHCsIZphnzRnNn7Hpo3m1rkVb86moimmijk06mOqDESm+uh+qyFjecZXatNch2C866TGJxS5BoVoJGKIFtjg+Qo0pzMppBrF1r4dPrKtSHRhmIolzlZHcaY04FaoND1u54iZMuvTO7A4GA+EGooWyE35qHTV3UPDI7ckIW+Vq11CM6nF6lI1LQgUgHmigqZDsyt251FcfkaN/YRmVw51GVUo7xyWFOH+sjWgY7tKMGmE4KBwU3kRh0S60/UUiaaLhD6mFcZaxGscZoVYyTQvL8+viCtWb06v1HHuoaCB9FMDxG6fo5iy6GuyKEmOayrIeomx7qR72jjap0MvjWRT6/65FRX+MdazNWjlzE3hg1dMa9cay2Ci8D57VizyGXYdU9ff34yIjsarDBN9UAejL7sN0Y5n16x5VOXHC+88HQOa40QNdDbBK+8+sxmG3G0aUzHFfKoL5KoT+0xL+sGBkdOut7R03kOMcyrohbBGhcFSRyfdwiNhEEyW81UmN0YtgODg2Hal1F8jZJPDrnUaC4Bnc8xzVEzkgcGB/NGtMZmohCbW33qUovcnsEIzQSGrbFsx7YKmgju7CIJC43SHI0jKxyxdEDWaE3mMzC4qaHW2fQB+a1ZHBtM3KjDCZXXejSRHRv1kjWSvefopXFi1IWcfMrkmqsVyKAec/1law2sGeugEsEHTZ+V73zNAU2RnLxy6dKE0Oak1jR00aK/ZJWHW7dmTT45Zx00J0XMrBzDN7UgSgg5Y0SyRjnV6iSrQU3Ax9woBr/xQvlZ5bLp1CRfM4HqRGR5nb3nYK9eYzmmeTtUIjickak5iFKg+co7vx/qLcZ/3HpVomeXRv+77rxj0k2XHj86G9ugWSJ46CDXHMzVqmHsQg5SjXRG/nwmAnIGWWUSydCKXHU5UPzUa14VlQn++40XJeRoxn3zTk9IcxIv/tHdacnyN7bIZ40O+NkUxqNmTtvCtseFKWKC2lrFQLI66TQGyezVYUS8htOxmQhETrl8hDmd5BhDjrmDFECy/rOpisoEC3jh6QdnksnXfn5WWrH+o4znVgxtRjJyrYV+eIe1yabgN2fWPoZ+YUpxVbWMtef0AxIgH5lQNox1G6Bu08pxqsqRTy4kh1+QF3OjtRidaLLROn+xrFVBJYJfXbV8yoU/WbhZvKvvXpznRxw3LZHLxJGt0TEiGwNiiRnzsY42VDmGuZsD7n10cd5cmqI5NpqNyt5JNlpvt1Ho+4Fv3/bMFmHKRLt+nVokWi+PHOndQORWsay3QiWCOSIEMXc9u9Y0Dd38tfSfj72fFr34Zp63+kbHhi09XzHEMu8HxLrmvqHNQpm7PU4+6KPk9gglcm2+mMeIXHFi3u9RbPXEJrOhkBh5yD4qglQyXdmODGKIJSabbqhMsEAR9Pmh9abp/nlnZASBeXH0m7XQWwqfiGFtvFC+OdweZVKdbnmd7CeWvOttPk1ETXLY3N5bEBVALtmoroC5dwM6J9fIVwyxwq7bWIvg0w78xPAnd9uQNCYa1S0BPVs+fMWwNp6Im0MOG82oBiO44tSz6SRYHX8gRk4fDQgLRGakko2hi5EPXzHYVEUlgosrbBgx11x2ZPryWbulT+27Lv3i4TeSRpUb15yUjg1bPnzFEEvMZvuxzOUK/7g5glzrTjGQT5mza345JE8EPG/AJre5EOYjIwg0qsVYBhu2fPhGHCP7buhKMCI+c9h76We/uTql3Q5JM486N50/d276zjdmpAvP/KhBNCKbgVg2bPnwFUMsMcXuVmAVvV3tc9e128neJvBRoVn7TttxQq5mRBy63w7Jxg7oiRr0B4GAVG/6RrAGbNjyCX+jmGJ3el66rgTbNd+8/iq2afDwfTPyBNn7z24QrYBmIHZmYYNUPmV/McW23g8g2UucTYbI5pjWgly6h19dMsU4nkAAIjzr4EmfS6AXNrrewFvDQwluuXxWKsMasAE+fMUAMcWWo9MzdCTYCRMkAqx+cUWCmEsImcTG4oiQ14pNQD+ykrJv2V9sOUI/1hHJiLPrEV2GNSdBs2zEfubtVLebK/TlZ4++6FMnZF99zMJID0fFfJOG3G7sSLATdv45h29OzIZXtoxVFGCHlREPsJnxqK8HBbHl2MymD5MPh9/O7wmIBKTCjb++ZORjprhVxiNvuXQnyzuHNc8K5M1Q9K1ln8KojV4sYCaHXORW6EhwdpCEgJwCDzz0ollPyL5FjAQiRGxyn+BhPfTRB+6S4mQI7VqLppizmZBTHM8qaTvoQyu0s4/1CrG7Ejz0/IOpQUiNwGHaGJuLKeY5dsNg7ALCEJeJLV4G8+nQuDahx/sUq0NqzwnkfkAsECtykFuhI8Fvbtgt7T1lZnp/2X+z79DSZenl10dkC16ajJ1QtuErBnsxxZbDvB9AWH7gJlLdHI3Ta2MVz9GPfJ1ieC7PCGp67rX3UialyN/Jr6Ou8BVDLDHFBrna+XUkOJW8BFr1+p5JMA1zqjUNgVAyzaI1YMOWD18xxMpG4/GtRK78D9xzz6aXkaJBUmqQcbzhrV0Oz2tz/+7hDSlv8NE66DKa5xab14o5XzHEEpNZ5CC3QleCmwP4+fHPL+2SC7WbVi/8U34Jaw6OWDo2CuPDt2zXHLusG4uMWJC/OY5amtfGY+6N3o9t3t49505TPp7T2Fy5hoKwvFDlW2HLhy9zscQUWw65rLdCR4I5CiAY5+a/5bom8udcodTQMoqlRJdt8mTkW8QQU2w5RjT9+x6ba/4vV6Z5Z5818g5RapIXsP5lax/Js60o/qTqOVkhxukjI8zmd7uZt4Sai3cgtvR8xSCLKbYc5u3QkeBmJ7/q82s+6zf9PiXXbhSYmzr6czKZDR0btuZ8xSD3G16wfARc+YMHEyA3/uWI6+zJR9b1O2WleEEAMiCcbHyIebuRDYReDDCP2OR26EqwIHZLBPC31C8dt2dy3bp2r5y/LDe0sRtHd50m07FhD3wjjphix3wsI3IX3PiVdO9VJ6Uff3Fmri3I9RusiH3vgh2Tn71jPlGj54R/v79L8sudXvPyFUMsqBKnK8ERxJWqWYAoDdRMTQWnFKFAtgZBLB++IFbEHesY5K5d9c8cyg1x+Vn75H9hErnki99iZaPiW3yeFeJW+Yprt5G8OBhuvAYaipTfd0rTWmIlgu2WOx7/MP9hQbM0TpYTTzrVkIFMQpBOBsQa+fD1YiCWmNZ7xaw9DhsG/k8tfMyQIQ9BLkAs+I2WpsKdy+anp96cm15/a5DphOKR1w5PP/3D7KSGm5bekKqALR++dYutRHAEdfdrlsZpZJwaer/3Ra4TZB7wFx62fPiKEbpeR8TuPG3vNOOkH6YpO85O8ZckueSxieSCD/a/IYEmBTauXJA2vtPiV669FlTTb+ruh9T0SKkXH0lqEbzX0fPz31HvenZto6nIA8HKsAZha0SuGGW7XmUPPHX2jLTfeTckMcUPvL3TZzOpiG0X/4P1b6Xl615q/Reldk5jXJdP3l42Fx++YtQpoxbBAs/8wt25obsMnJs01OkB5Bn9kxIgAzsEAF8x+oGpM85shEG0+CAfRT6lTmoBc2isbcXTqw7ItSwb+b8gmLfDxsKGbTt9t/XKBNs5Kxdem+NpqAZrpiuy/GbnsxWs0WWH4hufYkhiiEXuF9Y8dkcO1a4R1oFRryeBbz/g2Z1EdahJ7ZlERDYh64oNypYP37o1VCY4AiuGjLCBU79K7Ag2bBmFL7mfsNnWvHRzenvFo13Ra6P6WS+i1BH12vStEHq2fHqpoT7BdlSx0yRDmM9CcivQsaEz2rHkXnHw4KxhCH8xyeJGEzSiG/hsbXSrsVnfa721CY5EjeZ2+DxztbAPW3KvQOwV37o4zTn21LTzzu/lq14s15idTp7Elh2oTTDSnJgI5eSE3DyWdXz4NtvUmf/8ltvTkr+N/MwbJCOXbMfXibW92NYiWCPnHD4jf87FZ4a1Vs21Rhd2iLjiktPz6avbXKf3tl9dl8ApBvJ3r5ybjjj52Lrhtiv7ygRrssZ+b94Z6c7fXt2AK5OuuWvW6Mq2R50wM4lB12zfbT77mIPTKedenC647OwM9uIZJ9G+A5UJFkJDNTpg7ZwTDzC0ROjC3ihGS+Mui8sWLU5vrHoy7TP909lSLELkIE9iyw5UItiJc/KiqRHGvBNhdGzC3mgulpjmVbB49fIpl379+nTmsRelJx68PSH7/lv/mJ5/eig99NTIHxmqxNkebSoRrDEXFFejsR/oJRaSAdHghQu8dFnvR13bYozKBDs1rscyNESzWzXYGh2bsg9ZLOu9QNxm9BJne/GpRLCGIuuQ6bNTGa5MunbNomNT9iGLRdfOb3K9fx2oRLB0CGkFuk5o5WOtk8+krn8dqExw/1JORprIDvwPAAD//2mKv1gAAAAGSURBVAMABeFTCy/Y9tQAAAAASUVORK5CYII=",
+      0,
+      0
+    ],
+    [
+      "/assets/ui/bonnie-studios.png",
+      36191,
+      36191
+    ],
+    [
+      "/assets/ui/favicon.svg",
+      461,
+      1130
+    ],
+    [
+      "/world/manifest.bin",
+      71646,
+      71646
+    ],
+    [
+      "/assets/peds/lpc/index.json",
+      9172,
+      9172
+    ],
+    [
+      "/version.json",
+      291,
+      291
+    ],
+    [
+      "/assets/ui/icon-192.png",
+      6252,
+      6252
+    ],
+    [
+      "/assets/world/hills.bin",
+      285367,
+      829302
+    ],
+    [
+      "/assets/world/far.bin",
+      63771,
+      143052
+    ],
+    [
+      "/assets/peds/lpc/atlas.png",
+      832841,
+      832841
+    ],
+    [
+      "/js/worker.97731dc73b.js",
+      37180,
+      126035
+    ],
+    [
+      "/assets/ui/icon-192.png",
+      6459,
+      6459
+    ],
+    [
+      "/assets/ui/favicon.svg",
+      695,
+      695
+    ],
+    [
+      "/world/tiles/0_0.bin",
+      70558,
+      108539
+    ],
+    [
+      "/world/tiles/-1_0.bin",
+      76732,
+      116009
+    ],
+    [
+      "/world/tiles/0_-1.bin",
+      70343,
+      106697
+    ],
+    [
+      "/assets/world/hills.bin",
+      285615,
+      285615
+    ],
+    [
+      "/assets/world/far.bin",
+      64018,
+      64018
+    ],
+    [
+      "/assets/peds/lpc/atlas.png",
+      833050,
+      833050
+    ],
+    [
+      "/world/tiles/0_0.bin",
+      70805,
+      70805
+    ],
+    [
+      "/world/tiles/-1_0.bin",
+      76979,
+      76979
+    ],
+    [
+      "/world/tiles/0_-1.bin",
+      70590,
+      70590
+    ],
+    [
+      "/world/tiles/-1_-1.bin",
+      73279,
+      109609
+    ],
+    [
+      "/world/tiles/1_0.bin",
+      48149,
+      74419
+    ],
+    [
+      "/js/worker.97731dc73b.js",
+      37180,
+      126035
+    ],
+    [
+      "/js/worker.97731dc73b.js",
+      37180,
+      126035
+    ],
+    [
+      "/world/tiles/1_-1.bin",
+      52627,
+      79480
+    ],
+    [
+      "/js/worker.97731dc73b.js",
+      37180,
+      126035
+    ],
+    [
+      "/world/tiles/-1_-1.bin",
+      73526,
+      73526
+    ],
+    [
+      "/world/tiles/1_0.bin",
+      48396,
+      48396
+    ],
+    [
+      "/world/tiles/0_-2.bin",
+      51227,
+      78647
+    ],
+    [
+      "/world/tiles/1_-2.bin",
+      24182,
+      42263
+    ],
+    [
+      "/world/tiles/1_-1.bin",
+      52874,
+      52874
+    ],
+    [
+      "/world/tiles/2_0.bin",
+      42201,
+      66534
+    ],
+    [
+      "/world/tiles/0_-2.bin",
+      51474,
+      51474
+    ],
+    [
+      "/world/tiles/1_-2.bin",
+      24429,
+      24429
+    ],
+    [
+      "/world/tiles/2_-1.bin",
+      14997,
+      30315
+    ],
+    [
+      "/world/tiles/0_-3.bin",
+      26395,
+      48712
+    ],
+    [
+      "/world/tiles/2_0.bin",
+      42448,
+      42448
+    ],
+    [
+      "/world/tiles/0_1.bin",
+      57630,
+      92547
+    ],
+    [
+      "/world/tiles/-1_1.bin",
+      61314,
+      90875
+    ],
+    [
+      "/world/tiles/-2_0.bin",
+      46897,
+      68520
+    ],
+    [
+      "/world/tiles/-2_-1.bin",
+      63782,
+      95107
+    ],
+    [
+      "/world/tiles/2_-1.bin",
+      15244,
+      15244
+    ],
+    [
+      "/world/tiles/0_-3.bin",
+      26642,
+      26642
+    ],
+    [
+      "/world/tiles/0_1.bin",
+      57877,
+      57877
+    ],
+    [
+      "/world/tiles/-1_1.bin",
+      61561,
+      61561
+    ],
+    [
+      "/world/tiles/-1_-2.bin",
+      57803,
+      92839
+    ],
+    [
+      "/world/tiles/-2_0.bin",
+      47144,
+      47144
+    ],
+    [
+      "/world/tiles/-2_-1.bin",
+      64029,
+      64029
+    ],
+    [
+      "/world/tiles/1_1.bin",
+      43448,
+      69185
+    ],
+    [
+      "/world/tiles/-2_1.bin",
+      51745,
+      76518
+    ],
+    [
+      "/world/tiles/-1_-2.bin",
+      58050,
+      58050
+    ],
+    [
+      "/world/tiles/1_1.bin",
+      43695,
+      43695
+    ],
+    [
+      "/world/tiles/-2_-2.bin",
+      51027,
+      78575
+    ],
+    [
+      "/world/tiles/-2_1.bin",
+      51992,
+      51992
+    ],
+    [
+      "/world/tiles/0_2.bin",
+      41472,
+      66268
+    ],
+    [
+      "/world/tiles/-2_-2.bin",
+      51274,
+      51274
+    ],
+    [
+      "/world/tiles/-1_2.bin",
+      43507,
+      65635
+    ],
+    [
+      "/world/tiles/-3_0.bin",
+      53940,
+      83257
+    ],
+    [
+      "/world/tiles/0_2.bin",
+      41719,
+      41719
+    ],
+    [
+      "/world/tiles/-1_2.bin",
+      43754,
+      43754
+    ],
+    [
+      "/world/tiles/-3_-1.bin",
+      48696,
+      76365
+    ],
+    [
+      "/world/tiles/-1_-3.bin",
+      73347,
+      114362
+    ],
+    [
+      "/world/tiles/1_2.bin",
+      32226,
+      53320
+    ],
+    [
+      "/world/tiles/-3_0.bin",
+      54187,
+      54187
+    ],
+    [
+      "/world/tiles/-3_-1.bin",
+      48943,
+      48943
+    ],
+    [
+      "/world/tiles/-2_2.bin",
+      48368,
+      66622
+    ],
+    [
+      "/world/tiles/-1_-3.bin",
+      73594,
+      73594
+    ],
+    [
+      "/world/tiles/1_2.bin",
+      32473,
+      32473
+    ],
+    [
+      "/world/tiles/-2_2.bin",
+      48615,
+      48615
+    ],
+    [
+      "/world/tiles/2_1.bin",
+      25951,
+      41999
+    ],
+    [
+      "/world/tiles/2_1.bin",
+      26198,
+      26198
+    ],
+    [
+      "/world/tiles/2_-2.bin",
+      1124,
+      12575
+    ],
+    [
+      "/world/tiles/2_-2.bin",
+      1370,
+      1370
+    ],
+    [
+      "/world/tiles/1_2.bin",
+      32226,
+      53320
+    ],
+    [
+      "/world/tiles/1_2.bin",
+      32473,
+      32473
+    ]
+  ],
+  "caveats": [
+    "Instrumentation patches WebGL methods and adds one requestAnimationFrame observer before renderer creation; its overhead is not subtracted.",
+    "Draw calls count WebGL draw submissions, not physical presentation; triangle counts estimate only triangle list/strip/fan topologies.",
+    "CPU timing around shader compile/link covers synchronous JavaScript and driver-call duration, not asynchronous GPU execution.",
+    "Texture upload byte counts include only typed-array arguments where byteLength is observable; DOM image uploads and opaque copies are not included.",
+    "Use this as a diagnostic view of work while loading, not as an uninstrumented performance baseline."
+  ]
+}

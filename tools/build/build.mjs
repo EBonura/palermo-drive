@@ -7,7 +7,7 @@
 //   - the other runtime assets copied (tooling and source-only files skipped)
 // The development tree and its import map / dev server are never touched.
 //
-// Flags: --data=bin|raw (default bin)   --no-prune (keep every context building)   --simplify=0.06 (metres, 0 = off)   --out=dist   --minify=false (readable bundle for profiling)   --online=false (leave out the multiplayer client)   --test-relay (let the page policy reach a relay on localhost, for tools/online)   --src=<project dir>
+// Flags: --data=bin|raw (default bin)   --no-prune (keep every context building)   --simplify=0.06 (metres, 0 = off)   --out=dist   --minify=false (readable bundle for profiling)   --sourcemap (diagnostic-only external source map for the app bundle)   --online=false (leave out the multiplayer client)   --test-relay (let the page policy reach a relay on localhost, for tools/online)   --src=<project dir>
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,6 +23,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const flag = (k, d) => { const a = process.argv.find(x => x === '--' + k || x.startsWith('--' + k + '=')); return a ? (a.includes('=') ? a.split('=')[1] : true) : d; };
 const ROOT = path.resolve(flag('src', path.resolve(HERE, '../..')));   // --src=<dir> builds another checkout of the project
 const DATA_MODE = flag('data', 'bin');
+const SMAP = flag('sourcemap', false);
+const DIAG_SOURCEMAP = SMAP === true || SMAP === 'true' || SMAP === 'external';
+const SPLIT = flag('split', false) === true || flag('split', false) === 'true';
 // the play log (src/playlog.js): the address in src/playlog-url.js, or --playlog=<url> for a local test build (which also lets it send from the test addresses and automated browsers)
 const PLAYLOG = flag('playlog', '') || PLAYLOG_URL;
 const OUT = path.resolve(ROOT, flag('out', 'dist'));
@@ -46,11 +49,15 @@ const entrySrc = DATA_MODE === 'bin'
   ? `import ${JSON.stringify('pd-boot-data')};\nimport ${JSON.stringify(path.join(ROOT, 'src/main.js'))};\n`
   : `import ${JSON.stringify(path.join(ROOT, 'src/main.js'))};\n`;
 
-// The benchmark (?bench, src/bench.js) and the stutter recorder (?rec, src/rec.js) are files of their own next to the bundle: main.js imports each only for its link, so players never download them. They have no imports, so nothing is bundled twice.
+// Optional diagnostics are emitted as separate files next to the app bundle. The
+// game imports them dynamically only for their query modes, so ordinary players
+// never download them and the application bundle does not absorb the dashboard.
 const sideFiles = {};
-for (const side of ['bench', 'rec']) {
-  if (!fs.existsSync(path.join(ROOT, `src/${side}.js`))) continue;
-  const code = esbuild.transformSync(fs.readFileSync(path.join(ROOT, `src/${side}.js`), 'utf8'), { minify: flag('minify', 'true') !== 'false', format: 'esm', target: ['chrome90', 'safari15', 'firefox90'], charset: 'utf8' }).code;
+const profilerIsImported = /import\(\s*['"]\.\/profiler\/profiler\.js['"]\s*\)/.test(fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8'));
+const sideEntries = { bench: 'src/bench.js', rec: 'src/rec.js', ...(profilerIsImported ? { profiler: 'src/profiler/profiler.js' } : {}) };
+for (const [side, rel] of Object.entries(sideEntries)) {
+  if (!fs.existsSync(path.join(ROOT, rel))) continue;
+  const code = esbuild.transformSync(fs.readFileSync(path.join(ROOT, rel), 'utf8'), { minify: flag('minify', 'true') !== 'false', format: 'esm', target: ['chrome90', 'safari15', 'firefox90'], charset: 'utf8' }).code;
   sideFiles[side] = `${side}.${hash(Buffer.from(code))}.js`; fs.writeFileSync(path.join(OUT, 'js', sideFiles[side]), code);
 }
 
@@ -61,7 +68,7 @@ const workerName = `worker.${hash(Buffer.from(workerCode))}.js`; fs.writeFileSyn
 const plugin = {
   name: 'pd',
   setup(b) {
-    b.onResolve({ filter: /\/(bench|rec)\.js$/ }, a => a.kind === 'dynamic-import' && sideFiles[path.basename(a.path, '.js')] ? { path: './' + sideFiles[path.basename(a.path, '.js')], external: true } : null);
+    b.onResolve({ filter: /\/(bench|rec|profiler\/profiler)\.js$/ }, a => a.kind === 'dynamic-import' && sideFiles[path.basename(a.path, '.js')] ? { path: './' + sideFiles[path.basename(a.path, '.js')], external: true } : null);
     b.onResolve({ filter: /^pd-boot-data$/ }, () => ({ path: 'pd-boot-data', namespace: 'pd' }));
     b.onLoad({ filter: /.*/, namespace: 'pd' }, () => ({
       contents: `import { loadBlobs } from ${JSON.stringify(path.join(HERE, 'runtime/loader.js'))};\n` +
@@ -79,19 +86,72 @@ const res = await esbuild.build({
   stdin: { contents: entrySrc, resolveDir: ROOT, sourcefile: 'entry.js' },
   bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'],
   minify: flag('minify', 'true') !== 'false', treeShaking: true, legalComments: 'external', charset: 'utf8',
+  sourcemap: DIAG_SOURCEMAP ? 'external' : false, sourcesContent: !!DIAG_SOURCEMAP,
+  splitting: SPLIT, chunkNames: 'chunks/[name]-[hash]',
   nodePaths: [...(flag('nodes', '') ? [path.resolve(flag('nodes', ''))] : []), path.join(HERE, 'node_modules')],   // --nodes=<dir>: try another three.js version
-  define: { __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false' }, entryNames: 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
+  define: { __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false' }, entryNames: SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
   plugins: [plugin],
 });
-let appJs = null;
-for (const f of res.outputFiles) {
-  if (f.path.endsWith('.js')) appJs = f;
-  else fs.writeFileSync(path.join(OUT, 'js', path.basename(f.path)), f.contents);
+const jsOut = path.join(OUT, 'js');
+const appJs = res.outputFiles.find(f => /[\\/]app(?:\.[^\\/]+|-\w+)\.js$/.test(f.path) || path.basename(f.path) === 'app.js');
+if (!appJs) throw new Error('esbuild output did not contain the app entry bundle');
+let appName;
+if (SPLIT) {
+  // Diagnostic experiment only. Preserve esbuild's relative chunk graph and
+  // generated paths so the module imports in the app keep resolving.
+  for (const f of res.outputFiles) {
+    const rel = path.relative(jsOut, f.path), dest = path.join(jsOut, rel);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    const body = DIAG_SOURCEMAP && f.path === appJs.path ? Buffer.concat([f.contents, Buffer.from(`\n//# sourceMappingURL=${path.basename(f.path)}.map\n`)]) : f.contents;
+    fs.writeFileSync(dest, body);
+  }
+  appName = path.relative(jsOut, appJs.path).split(path.sep).join('/');
+} else {
+  for (const f of res.outputFiles) {
+    if (f.path === appJs.path) continue;
+    const rel = path.relative(jsOut, f.path), dest = path.join(jsOut, rel);
+    fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, f.contents);
+  }
+  // Diagnostic source maps are external and opt-in; the default build retains
+  // the existing bundle content and path.
+  const appContents = DIAG_SOURCEMAP
+    ? Buffer.concat([appJs.contents, Buffer.from('\n//# sourceMappingURL=app.js.map\n')])
+    : appJs.contents;
+  appName = `app.${hash(appContents)}.js`;
+  fs.writeFileSync(path.join(jsOut, appName), appContents);
 }
-const appName = `app.${hash(appJs.contents)}.js`;
-fs.writeFileSync(path.join(OUT, 'js', appName), appJs.contents);
 if (flag('meta', false)) fs.writeFileSync(path.join(OUT, 'meta.json'), JSON.stringify(res.metafile));
-console.log(`bundle ${appName}: ${kb(appJs.contents.length)} raw, ${kb(zlib.gzipSync(appJs.contents, { level: 9 }).length)} gzip (${Date.now() - t0} ms)`);
+const appOutputFiles = res.outputFiles.filter(f => f.path.endsWith('.js'));
+const appRaw = SPLIT ? appOutputFiles.reduce((n, f) => n + f.contents.length, 0) : appJs.contents.length;
+const appGzip = SPLIT ? appOutputFiles.reduce((n, f) => n + zlib.gzipSync(f.contents, { level: 6 }).length, 0) : zlib.gzipSync(appJs.contents, { level: 9 }).length;
+console.log(`bundle ${appName}${SPLIT ? ` (+${appOutputFiles.length - 1} chunks)` : ''}: ${kb(appRaw)} raw, ${kb(appGzip)} gzip${SPLIT ? ' (sum of per-file gzip)' : ''} (${Date.now() - t0} ms)`);
+if (flag('meta', false)) {
+  const byInput = new Map(); let threeEmitted = 0, appEmitted = 0;
+  const isThree = file => /(^|[\\/])node_modules[\\/]three([\\/]|$)/i.test(file);
+  for (const [output, info] of Object.entries(res.metafile.outputs)) {
+    if (!output.endsWith('.js')) continue;
+    for (const [file, use] of Object.entries(info.inputs || {})) {
+      const old = byInput.get(file) || { file, rawSourceBytes: res.metafile.inputs[file]?.bytes || 0, emittedBytes: 0 };
+      old.emittedBytes += use.bytesInOutput || 0; byInput.set(file, old);
+      if (isThree(file)) threeEmitted += use.bytesInOutput || 0; else appEmitted += use.bytesInOutput || 0;
+    }
+  }
+  const codeEmitted = threeEmitted + appEmitted, gzipTotal = appOutputFiles.reduce((n, f) => n + zlib.gzipSync(f.contents, { level: 6 }).length, 0);
+  const threeShare = codeEmitted ? threeEmitted / codeEmitted : 0;
+  const sizeReport = {
+    format: 'pdpe-esbuild-size-v1', root: ROOT, split: SPLIT, diagnosticSourceMap: DIAG_SOURCEMAP,
+    appOutputs: appOutputFiles.map(f => ({ file: path.relative(jsOut, f.path).split(path.sep).join('/'), rawBytes: f.contents.length, gzipBytes: zlib.gzipSync(f.contents, { level: 6 }).length })),
+    total: { emittedRawBytes: appRaw, gzipBytes: gzipTotal },
+    groups: {
+      three: { rawSourceBytes: Object.entries(res.metafile.inputs).filter(([f]) => isThree(f)).reduce((n, [, v]) => n + v.bytes, 0), emittedBytes: threeEmitted, gzipContributionEstimateBytes: Math.round(gzipTotal * threeShare) },
+      applicationAndOther: { rawSourceBytes: Object.entries(res.metafile.inputs).filter(([f]) => !isThree(f)).reduce((n, [, v]) => n + v.bytes, 0), emittedBytes: appEmitted, gzipContributionEstimateBytes: Math.max(0, gzipTotal - Math.round(gzipTotal * threeShare)) },
+    },
+    modules: [...byInput.values()].sort((a, b) => b.emittedBytes - a.emittedBytes).slice(0, 100).map(m => ({ ...m, gzipContributionEstimateBytes: codeEmitted ? Math.round(gzipTotal * m.emittedBytes / codeEmitted) : 0 })),
+    gzipAllocation: 'The total is compressed exactly per emitted JS file at gzip level 6. Per-group and per-module gzip values are estimates allocated by emitted-byte share; compression is not additive across modules.',
+  };
+  fs.writeFileSync(path.join(OUT, 'bundle-size.json'), JSON.stringify(sizeReport, null, 2));
+  console.log(`  Three.js emitted ${kb(threeEmitted)} raw (~${kb(sizeReport.groups.three.gzipContributionEstimateBytes)} gzip estimated); app/other ${kb(appEmitted)} raw (~${kb(sizeReport.groups.applicationAndOther.gzipContributionEstimateBytes)} gzip estimated)`);
+}
 
 // ---------- 3. CSS (inlined into index.html) ----------
 const cssEntry = `@import ${JSON.stringify(path.join(ROOT, 'src/mobile.css'))};\n@import ${JSON.stringify(path.join(ROOT, 'src/ui.css'))};\n`;
