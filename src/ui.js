@@ -3,7 +3,7 @@
 // world keeps drawing behind the panel so option changes show at once. Menu to game, game to menu and a new start point all go through
 // transition() (src/transition.js), which stays covered until the world around the start has streamed in.
 // Change game.settings ({ volume: 0..1,
-// units: 'kmh'|'mph', camera: 0..3 }) and then call applySettings().
+// units: 'kmh'|'mph', camera: 0..5 }) and then call applySettings().
 //
 // Everything is created from JS (styles in ui.css). Debug/test links: ?ui=menu|options|credits|spots
 // opens that screen (?ui=missions the Missioni list, ?ui=none hides the shell, ?rs=PX pre-scrolls the credits), ?play&ui=pause opens the side menu (?ui=collections the Collezioni
@@ -69,7 +69,7 @@ const S = {
   camera: ['Camera', 'Camera'],
   physics: ['Guida', 'Handling'], phClassic: ['Classica', 'Classic'], phSphere: ['Arcade', 'Arcade'],
   fov: ['Campo visivo', 'Field of view'], mapPos: ['Minimappa', 'Minimap'], mapTop: ['In alto', 'Top'], mapBottom: ['In basso', 'Bottom'],
-  cam0: ['Dietro', 'Chase'], cam1: ['Alta', 'High'], cam2: ['Cabina', 'Cab'], cam3: ['Dall’alto', 'Top-down'],
+  cam0: ['Esterna', 'Chase'], cam1: ['Interna / distante', 'Cockpit / far'], cam2: ['Cofano', 'Hood'], cam3: ['Distante / dall’alto', 'Far / top-down'], cam4: ['Tablet', 'Tablet'], cam5: ['Specchi', 'Mirrors'], cam6: ['Dall’alto', 'Top-down'],
   language: ['Lingua', 'Language'],
   cloudH: ['Salvataggio cloud', 'Cloud save'],
   cloudNote: ['I tuoi progressi si salvano da soli sul nostro server (nell’UE) con questo codice casuale. Scrivilo da qualche parte: su un altro dispositivo, o se cancelli i dati del browser, serve per ritrovarli.', 'Your progress saves itself to our server (in the EU) under this random code. Write it down: on another device, or after you clear your browser data, you need it to get it back.'],
@@ -79,10 +79,15 @@ const S = {
   cloudAsk: ['Questo dispositivo ha più progressi del salvataggio cloud. Sostituirli?', 'This device has more progress than the cloud save. Replace it?'],
   nameLabel: ['Il tuo nome', 'Your name'], namePh: ['Nome', 'Name'], netOn: ['Online', 'Online'], netOff: ['Offline', 'Offline'],
   controls: ['Comandi', 'Controls'], ctlKb: ['Tastiera', 'Keyboard'], ctlPad: ['Controller', 'Gamepad'], ctlTouch: ['Schermo tattile', 'Touch screen'],
-  ctlDrive: ['Guida: gas, retro, sterzo', 'Drive: gas, reverse, steer'], ctlHand: ['Freno a mano', 'Handbrake'], ctlNitro: ['Nitro', 'Nitro'], ctlHorn: ['Clacson', 'Horn'],
+  ctlDrive: ['Guida: gas, retro, sterzo', 'Drive: gas, reverse, steer'], ctlHand: ['Freno a mano / salta a piedi', 'Handbrake / jump on foot'], ctlNitro: ['Nitro / Shift corre a piedi', 'Nitro / Shift runs on foot'], ctlFootJump: ['Nitro / salta a piedi', 'Nitro / jump on foot'], ctlHorn: ['Clacson', 'Horn'],
   ctlDrink: ['Bevi (alla porta di un pub o al rave, dopo il tramonto)', 'Drink (at a pub door or the rave, after dark)'],
-  ctlFly: ['Vola, tieni premuto per salire (con le ali del Garage)', 'Fly, hold to climb (with the wings from the Garage)'],
-  ctlSwap: ['Cambia mezzo', 'Swap vehicle'], ctlCam: ['Camera', 'Camera'], ctlReset: ['Torna in strada', 'Back on the road'],
+  ctlFly: ['Vola / F futti a lignati', 'Fly / F throw hands'],
+  ctlSwap: ['Cambia mezzo', 'Swap vehicle'], ctlCam: ['Cambia visuale / centra la camera a piedi', 'Change view / centre camera on foot'], ctlReset: ['Torna in strada', 'Back on the road'],
+  ctlExitCar: ['Scinni dalla macchina e cammina', 'Get out and walk'], ctlEnterCar: ['Acchiana nella tua macchina', 'Get into your car'], ctlStealCar: ['Futti a machina vicina', 'Steal a nearby car'], ctlWalk: ['Scinni / acchiana (pulsante sullo schermo)', 'Get out / get in (on-screen button)'],
+  ctlPadWalk: ['Muoviti a piedi con la levetta', 'Move on foot with the stick'], ctlPadRun: ['Corri a piedi', 'Run on foot'], ctlPadPunch: ['Futti a lignati a piedi', 'Throw hands on foot'],
+  ctlFootLook: ['Guarda attorno a piedi', 'Look around on foot'],
+  ctlPadEnter: ['Acchiana nel mezzo lasciato', 'Get back into your vehicle'],
+  ctlPadExit: ['Scinni / acchiana', 'Get out / get in'],
   ctlMap: ['Mappa grande, cambia posto (o clicca la minimappa)', 'Big map, change place (or click the minimap)'],
   ctlJump: ['Salta a un punto di partenza (1 è i Quattro Canti)', 'Jump to a starting point (1 is Quattro Canti)'],
   ctlNext: ['Brano dopo', 'Next track'], ctlStation: ['Cambia stazione radio', 'Change radio station'], ctlRadio: ['Radio accesa o spenta', 'Radio on or off'], ctlTalk: ['Parla con i giocatori vicini (online)', 'Talk to nearby players (online)'],
@@ -322,7 +327,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   st.musicVolume = Number.isFinite(saved.musicVolume) ? clamp(saved.musicVolume, 0, 1) : (st.musicVolume ?? 0.5); // car radio (src/radio.js)
   st.radio = 'on'; st.radioStation = STATIONS[0].id;   // every game starts with the radio on, on Radio Abbanniata (the owner's choice, 21 Nov 2026); Options and the bar change it for the session. src/radio.js reads both
   if (['kmh', 'mph'].includes(saved.units)) st.units = saved.units;
-  if (Number.isInteger(saved.camera) && saved.camera >= 0 && saved.camera <= 3) st.camera = saved.camera;
+  if (Number.isInteger(saved.camera) && saved.camera >= 0 && saved.camera <= 6) st.camera = saved.camera;
   st.coords = saved.coords === 'on' ? 'on' : 'off';
   st.fov = Number.isFinite(saved.fov) ? clamp(Math.round(saved.fov / 5) * 5, 50, 90) : 60; vehicle?.setFov?.(st.fov);   // the chase camera's field of view, degrees (src/vehicle.js)
   st.mapPos = saved.mapPos === 'bottom' ? 'bottom' : 'top'; document.documentElement.classList.toggle('pd-map-low', st.mapPos === 'bottom');   // where the map capsule stands (src/ui.css, .pd-map-low)
@@ -386,7 +391,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     { key: 'radio', tab: 'audio', label: 'radio', type: 'seg', vals: [['on', 'radioOn'], ['off', 'radioOff']] },
     { key: 'radioStation', tab: 'audio', label: 'station', type: 'seg', vals: STATIONS.map(x => [x.id, null, x.name.replace(/^Radio /, '')]) },
     { key: 'units', tab: 'drive', label: 'units', type: 'seg', vals: [['kmh', null, 'km/h'], ['mph', null, 'mph']] },
-    { key: 'camera', tab: 'drive', label: 'camera', type: 'seg', vals: [[0, 'cam0'], [1, 'cam1'], [2, 'cam2'], [3, 'cam3']] },
+    { key: 'camera', tab: 'drive', label: 'camera', type: 'seg', vals: [[0, 'cam0'], [1, 'cam1'], [2, 'cam2'], [3, 'cam3'], [4, 'cam4'], [5, 'cam5'], [6, 'cam6']] },
     { key: 'fov', tab: 'drive', label: 'fov', type: 'slider', min: 50, max: 90, step: 5, fmt: v => v + '°' },
     { key: 'mapPos', tab: 'drive', label: 'mapPos', type: 'seg', vals: [['top', 'mapTop'], ['bottom', 'mapBottom']] },
     { key: 'handling', tab: 'drive', label: 'physics', type: 'seg', vals: [['sphere', 'phSphere'], ['classic', 'phClassic']] },
@@ -807,7 +812,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       case 'radioNext': getRadio?.()?.next(); return;
       case 'radioStation': { const r = getRadio?.(); if (!r) return; r.unlock(); r.setStation(); return; }   // the next station; a radio not started yet starts on it
       case 'radioPower': { const r = getRadio?.(); if (!r) return; const first = idleAtDown; idleAtDown = false; if (first || r.view.mode === 'idle') r.unlock(); else r.toggle(); return; }   // the very first tap only starts the radio, it does not also switch it off
-      case 'qCam': vehicle.camState.mode = (vehicle.camState.mode + 1) % 4; vehicle.camState.init = false; return;
+      case 'qCam': vehicle.cycleCamera?.(); return;
       case 'qReset': return vehicle.placeAt(vehicle.car.x, vehicle.car.z);
       case 'qFull': return fullscreen();
     }
@@ -981,14 +986,14 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     const i = lang === 'it' ? 0 : 1, touchUI = root.classList.contains('touch');
     const sect = k => `<div class="pd-ctlh">${esc(S[k][i])}</div>`;
     const row = (keys, k) => `<div class="pd-ctlr"><span class="pd-ctlk">${keys.map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span><span class="pd-ctlt">${esc(S[k][i])}</span></div>`;
-    const kb = [[['W', 'A', 'S', 'D', '←↑↓→'], 'ctlDrive'], [['Space'], 'ctlHand'], [['Shift'], 'ctlNitro'], [['H'], 'ctlHorn'], [['B'], 'ctlDrink'], [['F'], 'ctlFly'], [['V'], 'ctlSwap'], [['C'], 'ctlCam'], [['R'], 'ctlReset'],
+    const kb = [[['W', 'A', 'S', 'D', '←↑↓→'], 'ctlDrive'], [['E'], 'ctlExitCar'], [['Q'], 'ctlEnterCar'], [['E'], 'ctlStealCar'], [['Space'], 'ctlHand'], [['Shift'], 'ctlNitro'], [['H'], 'ctlHorn'], [['B'], 'ctlDrink'], [['F'], 'ctlFly'], [['V'], 'ctlSwap'], [['C'], 'ctlCam'], [['Z', 'X'], 'ctlFootLook'], [['R'], 'ctlReset'],
       [['G'], 'ctlMap'], [['1 - 9'], 'ctlJump'], [['M'], 'ctlNext'], [['N'], 'ctlRadio'], [['K'], 'ctlStation'], [['T'], 'ctlTalk'], [['Esc', 'P'], 'ctlMenu'], [['?', 'F1'], 'ctlThis']];
-    const pad = [[['◎'], 'ctlPadSteer'], [['RT'], 'ctlPadGas'], [['LT'], 'ctlPadRev'], [['A'], 'ctlNitro'], [['B'], 'ctlHorn'], [['RB'], 'ctlFly'], [['Y'], 'ctlCam'], [['L3'], 'ctlReset'], [['R3'], 'ctlPadPlayers'], [['D-pad'], 'ctlPadMore'],
+    const pad = [[['◎'], 'ctlPadSteer'], [['◎'], 'ctlPadWalk'], [['RS'], 'ctlFootLook'], [['RT'], 'ctlPadGas'], [['RT'], 'ctlPadRun'], [['LT'], 'ctlPadRev'], [['A'], 'ctlFootJump'], [['X'], 'ctlPadPunch'], [['B'], 'ctlHorn'], [['LB'], 'ctlPadExit'], [['RB'], 'ctlFly'], [['RB'], 'ctlPadEnter'], [['Y'], 'ctlCam'], [['L3'], 'ctlReset'], [['R3'], 'ctlPadPlayers'], [['D-pad'], 'ctlPadMore'],
       [['Start'], 'ctlStart'], [['Select'], 'ctlSelect'], [['D-pad', '◎'], 'ctlMove'], [['A'], 'ctlOk'], [['B'], 'ctlBack'], [['Y'], 'ctlPadMap'], [['◎ L'], 'ctlPadPan'], [['◎ R', 'A'], 'ctlPadPoint'], [['LT', 'RT'], 'ctlPadZoom']];
     const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['RETRO'], 'ctlRev'], [['FRENO'], 'ctlHand'], [['NOS'], 'ctlNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
       [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink']];
     const hasPad = document.documentElement.classList.contains('pd-gp-seen') || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
-    ctlGrid.innerHTML = (touchUI ? sect('ctlTouch') + tc.map(r => row(...r)).join('') : sect('ctlKb') + kb.map(r => row(...r)).join('')) + (hasPad ? sect('ctlPad') + pad.map(r => row(...r)).join('') : '');
+    ctlGrid.innerHTML = (touchUI ? sect('ctlTouch') + tc.map(r => row(...r)).join('') + row([''], 'ctlWalk') : sect('ctlKb') + kb.map(r => row(...r)).join('')) + (hasPad ? sect('ctlPad') + pad.map(r => row(...r)).join('') : '');
     ctlGrid.scrollTop = 0; syncCtlRail();
   }
   addEventListener('pd-controls', () => { if (game.state === 'play' && !busy) { openPause(); go('controls', { push: true }); } });   // the ? key (src/main.js)
