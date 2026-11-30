@@ -43,19 +43,19 @@ function* paintAtlas(data, mips, only) {   // only: the numbers of the layers to
   }
   cv.width = cv.height = 0; releaseLayerCanvases();   // the painters' canvases: made again if a lost GL context paints the atlas again
 }
-// The same atlas painted by the work pool: slices of ATLAS_SLICE layers go to the idle workers and come back as finished pixels (and mip levels) to be copied into place; the main thread only waits (a slice a turn).
+// The same atlas painted by the work pool: slices of ATLAS_SLICE layers go to the idle workers and come back as finished pixels (and mip levels) to be copied into place; the main thread only waits.
+// It waits on the promise of the slices: handed that, the scheduler of the world leaves this task alone until they are back (src/world.js runTasks). Asking every turn whether they were back kept the
+// scheduler on this task for the whole of the building time of each frame, and the tiles behind it got none until the atlas was done.
 const ATLAS_SLICE = 8;
 function* paintAtlasInPool(data, mips) {
-  let left = 0, failed = null; const mine = [];
+  let failed = null; const mine = [], jobs = [];
   for (let from = 0; from < LAYERS.length; from += ATLAS_SLICE) {
-    left++;
-    workPool.run('atlas', { from, to: Math.min(from + ATLAS_SLICE, LAYERS.length), mips: !!mips }).then(r => {
+    jobs.push(workPool.run('atlas', { from, to: Math.min(from + ATLAS_SLICE, LAYERS.length), mips: !!mips }).then(r => {
       data.set(r.data, r.from * T * T * 4); mine.push(...r.left);
       if (mips) mips.forEach((m, l) => m.data.set(r.mips[l], r.from * m.w * m.w * 4));
-      left--;
-    }, e => { failed = e; left--; });
+    }).catch(e => { failed = e; }));
   }
-  while (left) yield;
+  yield Promise.all(jobs);
   if (failed) return false;
   if (mine.length) yield* paintAtlas(data, mips, mine.sort((a, c) => a - c));   // the layers a worker's canvas would not draw like the page's: text and clipping
   releaseLayerCanvases();   // the old-town renders the slices kept (one set for every slice: drawn from a fresh one they differ in WebKit)
@@ -64,7 +64,7 @@ function* paintAtlasInPool(data, mips) {
 function* buildAtlasIter() {
   const data = new Uint8Array(T * T * 4 * LAYERS.length); let mips = newMips(LAYERS.length);
   let pooled = workPool.usesWorkers() && !/[?&]atlas=1/.test(location.search);
-  if (pooled) { let asked = false; workersDrawLikePage().then(v => { pooled = v; asked = true; }); while (!asked) yield; }   // do the workers' canvases draw what the page's draws? (src/probe.js)
+  if (pooled) yield workersDrawLikePage().then(v => { pooled = v; }, () => { pooled = false; });   // do the workers' canvases draw what the page's draws? (src/probe.js)
   if (!(pooled && (yield* paintAtlasInPool(data, mips)))) yield* paintAtlas(data, mips);   // a slice that failed in a worker: all of it again here
   const tex = new THREE.DataArrayTexture(data, T, T, LAYERS.length);
   tex.format = THREE.RGBAFormat; tex.type = THREE.UnsignedByteType;
@@ -120,11 +120,13 @@ function atlasMaterial(tex, cutout) {
 }
 
 // Atlas and materials are built once and shared by every call (the centro and each streamed world tile).
-let SHARED = null, SHARING = false;
+let SHARED = null, sharing = null;   // sharing: a promise while one generator builds it
 function* sharedIter() {
-  if (!SHARED) {
-    if (SHARING) { while (!SHARED) yield; } // another generator (the world warm-up) is already building it
-    else { SHARING = true; const atlas = yield* buildAtlasIter(); SHARED = { atlas, matMain: atlasMaterial(atlas, false), matRail: atlasMaterial(atlas, true) }; }
+  while (!SHARED) {
+    if (sharing) { yield sharing; continue; }   // another generator (the world warm-up) is already building it: wait on that, as above
+    let done; sharing = new Promise(res => { done = res; });
+    try { const atlas = yield* buildAtlasIter(); SHARED = { atlas, matMain: atlasMaterial(atlas, false), matRail: atlasMaterial(atlas, true) }; }
+    finally { sharing = null; done(); }
   }
   return SHARED;
 }
