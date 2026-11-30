@@ -215,6 +215,8 @@ copyTree(path.join(ROOT, 'assets'), path.join(OUT, 'assets'));
 fs.copyFileSync(path.join(ROOT, 'manifest.webmanifest'), path.join(OUT, 'manifest.webmanifest'));
 // the files a search engine asks for at the site root
 for (const f of ['favicon.ico', 'robots.txt', 'sitemap.xml']) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
+// the static content pages (stampa, monumenti, radio, come-si-gioca, novita): plain HTML with their own images and the PDF, one stylesheet in assets/ui/pagine.css. They never load the game.
+for (const dir of ['stampa', 'monumenti', 'radio', 'come-si-gioca', 'novita']) fs.cpSync(path.join(ROOT, dir), path.join(OUT, dir), { recursive: true, filter: s => !path.basename(s).startsWith('.') });
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 if (DATA_MODE === 'raw') for (const f of ['palermo-data.js', 'props-data.js', 'context-data.js']) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
 
