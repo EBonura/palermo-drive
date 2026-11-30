@@ -9,6 +9,7 @@ Usage: python3 -I tools/props.py            (fetches, then bakes)
 import json
 import math
 import os
+import re
 import sys
 import time
 import urllib.parse
@@ -33,6 +34,7 @@ QUERY = f"""[out:json][timeout:120];
   node["barrier"~"^(bollard|cycle_barrier|gate|lift_gate|block)$"]({BB});
   way["barrier"~"^(fence|wall|guard_rail|handrail|bollard)$"]({BB});
   node["highway"~"^(crossing|bus_stop|traffic_signals|stop|give_way|speed_camera)$"]({BB});
+  node["traffic_sign"~"^IT:"]({BB});
   node["public_transport"~"^(platform|stop_position)$"]({BB});
   node["shop"]({BB});
   node["amenity"~"^(cafe|bar|restaurant|ice_cream|pub|fast_food)$"]({BB});
@@ -71,12 +73,91 @@ def fetch():
     raise SystemExit(f"Overpass failed: {last}")
 
 
+SIGN_CODES = {
+    "stop": ("priority.stop", None), "stop_sign": ("priority.stop", None),
+    "37": ("priority.stop", None), "ii_37": ("priority.stop", None), "fig_ii_37": ("priority.stop", None),
+    "give_way": ("priority.give-way", None), "giveway": ("priority.give-way", None), "yield": ("priority.give-way", None),
+    "36": ("priority.give-way", None), "ii_36": ("priority.give-way", None), "fig_ii_36": ("priority.give-way", None),
+    "no_entry": ("prohibition.no-entry", None), "noentry": ("prohibition.no-entry", None),
+    "divieto_di_accesso": ("prohibition.no-entry", None), "47": ("prohibition.no-entry", None), "ii_47": ("prohibition.no-entry", None),
+    "no_parking": ("prohibition.no-parking", None), "divieto_di_sosta": ("prohibition.no-parking", None),
+    "ii_74": ("prohibition.no-parking", None), "fig_ii_74": ("prohibition.no-parking", None),
+    "no_stopping": ("prohibition.no-stopping", None), "no_stop": ("prohibition.no-stopping", None),
+    "divieto_di_fermata": ("prohibition.no-stopping", None), "75": ("prohibition.no-stopping", None),
+    "ii_75": ("prohibition.no-stopping", None), "fig_ii_75": ("prohibition.no-stopping", None),
+    "no_vehicles": ("prohibition.no-vehicles", None), "vehicles_prohibited": ("prohibition.no-vehicles", None),
+    "divieto_di_transito": ("prohibition.no-vehicles", None), "46": ("prohibition.no-vehicles", None),
+    "ii_46": ("prohibition.no-vehicles", None), "fig_ii_46": ("prohibition.no-vehicles", None),
+    "no_overtaking": ("prohibition.no-overtaking", None), "overtaking_prohibited": ("prohibition.no-overtaking", None),
+    "48": ("prohibition.no-overtaking", None), "ii_48": ("prohibition.no-overtaking", None), "fig_ii_48": ("prohibition.no-overtaking", None),
+    "end_speed_limit": ("prohibition.end-speed-limit", None), "speed_limit_end": ("prohibition.end-speed-limit", None),
+    "end_of_speed_limit": ("prohibition.end-speed-limit", None), "fine_limite_velocita": ("prohibition.end-speed-limit", None),
+    "71": ("prohibition.end-speed-limit", None), "ii_71": ("prohibition.end-speed-limit", None), "fig_ii_71": ("prohibition.end-speed-limit", None),
+    "turn_left": ("mandatory.left", None), "mandatory_left": ("mandatory.left", None),
+    "turn_right": ("mandatory.right", None), "mandatory_right": ("mandatory.right", None),
+    "straight_ahead": ("mandatory.straight", None), "mandatory_straight": ("mandatory.straight", None),
+    "keep_left": ("mandatory.keep-left", None), "keep_right": ("mandatory.keep-right", None),
+    "roundabout": ("mandatory.roundabout", None), "rotatoria": ("mandatory.roundabout", None),
+    "pedestrian_crossing": ("warning.pedestrian-crossing", None), "attraversamento_pedonale": ("warning.pedestrian-crossing", None),
+    "ii_13": ("warning.pedestrian-crossing", None), "fig_ii_13": ("warning.pedestrian-crossing", None),
+    "parking": ("information.parking", None), "parking_sign": ("information.parking", None),
+    "bus_stop": ("information.bus-stop", None), "busstop": ("information.bus-stop", None),
+    "one_way": ("information.one-way", None), "oneway": ("information.one-way", None), "senso_unico": ("information.one-way", None),
+}
+
+PROP_TAGS = (("species", "sp"), ("genus", "ge"), ("leaf_type", "lt"), ("leaf_cycle", "lc"), ("height", "h"),
+             ("name", "n"), ("shop", "shop"), ("direction", "dir"), ("lamp_mount", "mount"), ("support", "support"),
+             ("denotation", "den"), ("crossing", "cr"), ("traffic_signals", "ts"), ("lamp_type", "ltype"),
+             ("waste", "waste"), ("backrest", "back"), ("seats", "seats"), ("capacity", "cap"),
+             ("artwork_type", "art"), ("amenity", "am"), ("outdoor_seating", "out"), ("memorial", "mem"),
+             ("tourism", "tour"), ("man_made", "mm"))
+
+
+def sign_data(tags):
+    """Return compact catalog/provenance fields for an explicitly mapped Italian sign node."""
+    highway = tags.get("highway")
+    sid = None
+    raw = ""
+    speed = None
+    value = tags.get("traffic_sign") or ""
+    raw = f"traffic_sign={value}" if value else ""
+    for token in value.split(";"):
+        code = token.strip()
+        if code[:3].upper() != "IT:":
+            continue
+        code = code[3:].lower()
+        normalized = re.sub(r"[^a-z0-9]+", "_", code).strip("_")
+        normalized = re.sub(r"^(?:figura_|fig_)", "", normalized)
+        match = re.fullmatch(r"(?:speed_limit_|limit_)?(\d{1,3})(?:_?kmh|_?km_h)?", normalized)
+        if match:
+            value = int(match.group(1))
+            if 5 <= value <= 150 and value % 5 == 0:
+                sid, speed = "prohibition.speed-limit", value
+                break
+        mapped = SIGN_CODES.get(normalized)
+        if mapped:
+            sid = mapped[0]
+            break
+    if not sid:
+        sid = {"stop": "priority.stop", "give_way": "priority.give-way"}.get(highway)
+        if sid:
+            raw = f"highway={highway}"
+    if not sid:
+        return None
+    out = {"sid": sid, "tag": raw, "prov": "mapped"}
+    if speed is not None:
+        out["v"] = speed
+    return out
+
+
 def kind_of(t):
     """Map OSM tags to one of our prop kinds, or None."""
     n = t.get("natural")
     if n == "tree":
         return "tree"
     h = t.get("highway")
+    if sign_data(t):
+        return "sign"
     if h == "street_lamp":
         return "lamp"
     if h == "crossing":
@@ -120,6 +201,49 @@ def kind_of(t):
     return None
 
 
+def node_item(e):
+    """Normalize one OSM node to the compact props-data/tile item schema."""
+    if e.get("type") != "node":
+        return None
+    tags = e.get("tags")
+    if not tags:
+        return None
+    kind = kind_of(tags)
+    if not kind:
+        return None
+    lat, lon = e.get("lat"), e.get("lon")
+    if lat is None or lon is None:
+        return None
+    x, z = proj(lat, lon)
+    item = {"k": kind, "x": x, "z": z}
+    for source, target in PROP_TAGS:
+        if tags.get(source):
+            item[target] = tags[source]
+    if kind == "sign":
+        sign = sign_data(tags)
+        oid = e.get("id")
+        if not sign or oid is None:
+            return None
+        item.update(sign)
+        item["oid"] = oid
+    return item
+
+
+def node_items(elements):
+    """Yield normalized nodes while keeping the first occurrence of each mapped OSM sign ID."""
+    seen_sign_ids = set()
+    for element in elements:
+        item = node_item(element)
+        if not item:
+            continue
+        if item["k"] == "sign":
+            oid = item["oid"]
+            if oid in seen_sign_ids:
+                continue
+            seen_sign_ids.add(oid)
+        yield item
+
+
 def main():
     if "--offline" not in sys.argv:
         fetch()
@@ -127,26 +251,15 @@ def main():
     nodes = {e["id"]: e for e in els if e["type"] == "node"}
     out = {"attribution": "Street furniture: OpenStreetMap contributors, ODbL", "items": [], "areas": [], "counts": {}}
     counts = out["counts"]
+    for it in node_items(els):
+        out["items"].append(it)
+        counts[it["k"]] = counts.get(it["k"], 0) + 1
+
     for e in els:
         t = e.get("tags")
         if not t:
             continue
-        if e["type"] == "node":
-            k = kind_of(t)
-            if not k:
-                continue
-            x, z = proj(e["lat"], e["lon"])
-            it = {"k": k, "x": x, "z": z}
-            for src, dst in (("species", "sp"), ("genus", "ge"), ("leaf_type", "lt"), ("leaf_cycle", "lc"), ("height", "h"),
-                             ("name", "n"), ("shop", "shop"), ("direction", "dir"), ("lamp_mount", "mount"), ("support", "support"),
-                             ("denotation", "den"), ("crossing", "cr"), ("traffic_signals", "ts"), ("lamp_type", "ltype"),
-                             ("waste", "waste"), ("backrest", "back"), ("seats", "seats"), ("capacity", "cap"),
-                             ("artwork_type", "art"), ("amenity", "am"), ("outdoor_seating", "out"), ("memorial", "mem"), ("tourism", "tour"), ("man_made", "mm")):
-                if t.get(src):
-                    it[dst] = t[src]
-            out["items"].append(it)
-            counts[k] = counts.get(k, 0) + 1
-        elif e["type"] == "way":
+        if e["type"] == "way":
             a = t.get("amenity")
             pts = [proj(nodes[n]["lat"], nodes[n]["lon"]) for n in e.get("nodes", []) if n in nodes]
             if len(pts) < 2:
