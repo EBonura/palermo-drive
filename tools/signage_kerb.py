@@ -15,7 +15,8 @@ DEFAULT_ROWS = ROOT / "tools" / "signage_amat_rows.json"
 ALIASES = {"piazza mordini": "piazza antonio mordini", "via petrarca": "via francesco petrarca",
            "via turati": "via filippo turati", "via xx settembre": "via venti settembre",
            "via xii gennaio": "via dodici gennaio", "via daniele manin": "via manin",
-           "via turrisi colonna": "via giuseppina turrisi colonna"}
+           "via turrisi colonna": "via giuseppina turrisi colonna",
+           "via cantieri finocchiaro": "via cantiere finocchiaro"}
 ROAD_CLASSES = {"primary", "secondary", "tertiary", "unclassified", "residential", "living_street",
                 "service", "primary_link", "secondary_link", "tertiary_link"}
 OBSTACLE_CLEARANCE = {"tree": 0.8, "lamp": 0.58, "bollard": 0.65, "monument": 1.4, "hydrant": 0.8,
