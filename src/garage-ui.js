@@ -327,7 +327,7 @@ let wantDriver = false;
     const my = ++D.ver;
     try {
       const out = await D.dc.compose(D.spec); if (my !== D.ver) return;
-      D.idle = out.idle; D.spec = out.spec; driver.set(out.sit, out.spec); drawPortrait();
+      D.idle = out.idle; D.spec = out.spec; driver.set(out.sit, out.spec, out.idle); drawPortrait();
     } catch (e) { console.warn('driver compose failed', e); }
   }
   async function toDriver() {
