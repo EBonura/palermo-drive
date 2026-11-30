@@ -213,6 +213,8 @@ function copyTree(src, dst) {
 }
 copyTree(path.join(ROOT, 'assets'), path.join(OUT, 'assets'));
 fs.copyFileSync(path.join(ROOT, 'manifest.webmanifest'), path.join(OUT, 'manifest.webmanifest'));
+// the files a search engine asks for at the site root
+for (const f of ['favicon.ico', 'robots.txt', 'sitemap.xml']) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 if (DATA_MODE === 'raw') for (const f of ['palermo-data.js', 'props-data.js', 'context-data.js']) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
 

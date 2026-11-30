@@ -13,27 +13,49 @@
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/ui/fonts/barlow-400.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/ui/fonts/barlow-condensed-700.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/ui/fonts/barlow-condensed-600.woff2">
-<title>Palermo Drive</title>
-<meta name="description" content="Palermo Drive: 3 ruote 2 frecce 1 clacson 0 dignità. Guida una lapa nel caos di Palermo.">
+<title>Palermo Drive - Il gioco gratis di Palermo in lapa</title>
+<meta name="description" content="Gira tutta Palermo in lapa: gioco gratis nel browser, da telefono o PC, senza scaricare niente. 3 ruote, 2 frecce, 1 clacson, 0 dignità.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Palermo Drive">
-<meta property="og:title" content="Palermo Drive">
-<meta property="og:description" content="3 ruote 2 frecce 1 clacson 0 dignità. Guida una lapa nel caos di Palermo. Drive a three-wheeled lapa through the chaos of Palermo.">
+<meta property="og:title" content="Palermo Drive - Il gioco gratis di Palermo in lapa">
+<meta property="og:description" content="Gira tutta Palermo in lapa: gioco gratis nel browser, da telefono o PC, senza scaricare niente. 3 ruote, 2 frecce, 1 clacson, 0 dignità.">
+<meta property="og:locale" content="it_IT">
 <meta property="og:url" content="https://palermo-drive.it/">
 <meta property="og:image" content="https://palermo-drive.it/assets/ui/cover.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Palermo Drive: a lapa in the Quattro Canti crossing among the crowd, under the game's logo">
+<meta property="og:image:alt" content="Palermo Drive: una lapa ai Quattro Canti in mezzo alla folla, sotto il logo del gioco">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Palermo Drive">
-<meta name="twitter:description" content="3 ruote 2 frecce 1 clacson 0 dignità. Drive a three-wheeled lapa through the chaos of Palermo.">
+<meta name="twitter:title" content="Palermo Drive - Il gioco gratis di Palermo in lapa">
+<meta name="twitter:description" content="Gira tutta Palermo in lapa: gioco gratis nel browser, da telefono o PC, senza scaricare niente. 3 ruote, 2 frecce, 1 clacson, 0 dignità.">
 <meta name="twitter:image" content="https://palermo-drive.it/assets/ui/cover.png">
-<meta name="twitter:image:alt" content="Palermo Drive: a lapa in the Quattro Canti crossing among the crowd, under the game's logo">
+<meta name="twitter:image:alt" content="Palermo Drive: una lapa ai Quattro Canti in mezzo alla folla, sotto il logo del gioco">
 <meta name="theme-color" content="#0b0709">
 <link rel="canonical" href="https://palermo-drive.it/">
 <link rel="icon" type="image/svg+xml" href="assets/ui/favicon.svg">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png">
 <link rel="apple-touch-icon" href="assets/ui/apple-touch-icon.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  "name": "Palermo Drive",
+  "url": "https://palermo-drive.it/",
+  "description": "Gira tutta Palermo in lapa: gioco gratis nel browser, da telefono o PC, senza scaricare niente. 3 ruote, 2 frecce, 1 clacson, 0 dignità.",
+  "inLanguage": "it",
+  "genre": "Guida",
+  "gamePlatform": "Web browser",
+  "applicationCategory": "Game",
+  "operatingSystem": "Any",
+  "image": "https://palermo-drive.it/assets/ui/cover.png",
+  "isAccessibleForFree": true,
+  "datePublished": "2026-11-20",
+  "author": { "@type": "Person", "name": "Emanuele Bonura" }, "publisher": { "@type": "Organization", "name": "Bonnie Studios" },
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
+}
+</script>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #cfd9e0; font-family: system-ui, -apple-system, sans-serif; }
   canvas#view { display: block; position: fixed; inset: 0; width: 100%; height: 100%; }
@@ -45,12 +67,15 @@
   #keyhint { padding: 6px 12px; border-radius: 8px; background: rgba(11,7,9,.8); border: 1px solid #e8559a; color: #fff; font: 600 13px system-ui, sans-serif; transition: opacity .6s; }
   #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 20px; color: #4a5560; text-shadow: none; transition: opacity .5s; }
   #loading.out { opacity: 0; }
+  /* The page text for search engines and screen readers: a clipped 1px box, out of the layout and out of reach of the pointer. */
+  .pd-sr { position: absolute; top: 0; left: 0; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; pointer-events: none; }
 </style>
 <link rel="stylesheet" href="src/mobile.css">
 <link rel="stylesheet" href="src/ui.css">
 </head>
 <body>
 <canvas id="view"></canvas>
+<div class="pd-sr"><h1>Palermo Drive</h1><p>Palermo Drive è un videogioco gratuito ambientato a Palermo: guidi una lapa per tutta la città, dai Quattro Canti a Mondello, tra missioni, monumenti, radio con musica palermitana e partite online. Si gioca nel browser, da telefono o da PC, senza installare niente.</p></div>
 <div class="hud" id="loading">Costruendo Palermo…<div id="tip"></div></div>   <!-- #tip: one tip at a time, src/loading-tips.js -->
 <div id="hud">   <!-- one place for each kind of message: src/hud.js -->
   <div class="hz hz-status"></div>
