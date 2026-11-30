@@ -53,8 +53,7 @@ const entrySrc = DATA_MODE === 'bin'
 // game imports them dynamically only for their query modes, so ordinary players
 // never download them and the application bundle does not absorb the dashboard.
 const sideFiles = {};
-const profilerIsImported = /import\(\s*['"]\.\/profiler\/profiler\.js['"]\s*\)/.test(fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8'));
-const sideEntries = { bench: 'src/bench.js', rec: 'src/rec.js', ...(profilerIsImported ? { profiler: 'src/profiler/profiler.js' } : {}) };
+const sideEntries = { bench: 'src/bench.js', rec: 'src/rec.js' };
 for (const [side, rel] of Object.entries(sideEntries)) {
   if (!fs.existsSync(path.join(ROOT, rel))) continue;
   const code = esbuild.transformSync(fs.readFileSync(path.join(ROOT, rel), 'utf8'), { minify: flag('minify', 'true') !== 'false', format: 'esm', target: ['chrome90', 'safari15', 'firefox90'], charset: 'utf8' }).code;
@@ -68,7 +67,7 @@ const workerName = `worker.${hash(Buffer.from(workerCode))}.js`; fs.writeFileSyn
 const plugin = {
   name: 'pd',
   setup(b) {
-    b.onResolve({ filter: /\/(bench|rec|profiler\/profiler)\.js$/ }, a => a.kind === 'dynamic-import' && sideFiles[path.basename(a.path, '.js')] ? { path: './' + sideFiles[path.basename(a.path, '.js')], external: true } : null);
+    b.onResolve({ filter: /\/(bench|rec)\.js$/ }, a => a.kind === 'dynamic-import' && sideFiles[path.basename(a.path, '.js')] ? { path: './' + sideFiles[path.basename(a.path, '.js')], external: true } : null);
     b.onResolve({ filter: /^pd-boot-data$/ }, () => ({ path: 'pd-boot-data', namespace: 'pd' }));
     b.onLoad({ filter: /.*/, namespace: 'pd' }, () => ({
       contents: `import { loadBlobs } from ${JSON.stringify(path.join(HERE, 'runtime/loader.js'))};\n` +
