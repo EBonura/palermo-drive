@@ -9,6 +9,7 @@
 //   --out file.json          also write the report there
 //   --startup-only           skip post-load driving spot samples
 //   --vsync                  keep Chrome's 60 fps frame cap (default is uncapped, so frame times show real cost)
+//   --gameplay-modes         sample walking and the cockpit at the starting point
 //
 // Sizes are wire bytes as sent by the local server with gzip level 6 (what Pages does within ~1%).
 import fs from 'node:fs';
@@ -26,7 +27,8 @@ const NET = arg('net', 'none');
 const CPU = +arg('cpu', PROFILE === 'phone' ? 4 : 1);
 const LABEL = arg('label', '');
 const CDN = arg('cdn', '');
-const QUERY = arg('query', 'debug&fixres');   // fixres: perf.js keeps the pixel ratio fixed, so runs are comparable
+const GAMEPLAY_MODES = process.argv.includes('--gameplay-modes');
+const QUERY = arg('query', 'debug&fixres') + (GAMEPLAY_MODES ? '&footperf' : '');   // fixres: keep DPR fixed for comparison
 const OUT = arg('out', '');
 const SETTLE = +arg('settle', 6000);
 const VSYNC = process.argv.includes('--vsync');
@@ -232,11 +234,27 @@ const netAtLoad = { requests: stats.requests, bytes: stats.bytes, rawBytes: stat
 const SPOTS = [['Quattro Canti', 38.115684, 13.361460], ['Teatro Massimo', 38.1199, 13.3573], ['La Cala', 38.1203, 13.3676], ['Stazione', 38.1092, 13.3655]];
 const samples = [];
 if (QUERY.includes('debug') && !STARTUP_ONLY) {
-  for (const [name, lat, lon] of SPOTS) {
-    await page.evaluate((lat, lon) => { const g = window.game; g.placeAt(...g.proj(lat, lon)); }, lat, lon);
+  const scenarios = GAMEPLAY_MODES ? [['A piedi'], ['Abitacolo']] : SPOTS;
+  let exitPosition;
+  for (const [name, lat, lon] of scenarios) {
+    if (name === 'A piedi') {
+      await page.keyboard.press('KeyE');
+      await page.waitForFunction(() => window.game?.pedestrianState?.onFoot, { timeout: 5000 });
+      exitPosition = await page.evaluate(() => ({ x: game.car.x, z: game.car.z, deck: game.car.deck }));
+    } else if (name === 'Abitacolo') {
+      await page.evaluate(p => Object.assign(game.car, p, { vx: 0, vz: 0 }), exitPosition);
+      await page.keyboard.press('KeyQ');
+      await page.waitForFunction(() => !window.game?.pedestrianState?.onFoot, { timeout: 5000 });
+      await page.evaluate(() => { game.vehicle.garage.setVehicle('tascia'); game.vehicle.camState.mode = 1; });
+      await page.waitForFunction(() => game.camera.near < 0.1, { timeout: 5000 });
+    } else {
+      await page.evaluate((lat, lon) => { const g = window.game; g.placeAt(...g.proj(lat, lon)); }, lat, lon);
+    }
     await new Promise(r => setTimeout(r, 2500));
+    if (name === 'A piedi') await page.keyboard.down('KeyW');
     const s = await page.evaluate(() => new Promise(resolve => {
       const g = window.game, r = g.renderer, info = r.info, rt = [], dts = [];
+      const foot = window.__footPerf, footBefore = { ...foot };
       const orig = r.render.bind(r);
       // ground truth: counted on the WebGL prototypes by the init script (window.__glCount), which also sees the engine's own bound draw calls
       const gc = window.__glCount, gc0 = { calls: gc.calls, tris: gc.tris };
@@ -250,14 +268,20 @@ if (QUERY.includes('debug') && !STARTUP_ONLY) {
         if (now < end) requestAnimationFrame(tick); else {
           r.render = orig;
           const med = a => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1] || 0; };
-          const p95 = a => { const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length * 0.95)] || 0; };
+          const percentile = (a, q) => { const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length * q)] || 0; };
+          const frameTimes = dts.slice(5);
+          const meanFrame = frameTimes.reduce((sum, dt) => sum + dt, 0) / frameTimes.length;
           resolve({ glCalls: Math.round((gc.calls - gc0.calls) / frames), glTriangles: Math.round((gc.tris - gc0.tris) / frames), calls: Math.round(calls / frames), triangles: Math.round(tris / frames), lines: Math.round(lines / frames), points: Math.round(points / frames),
             geometries: info.memory.geometries, textures: info.memory.textures, programs: info.programs ? info.programs.length : 0,
-            cpuRenderMsMedian: +med(rt).toFixed(2), cpuRenderMsP95: +p95(rt).toFixed(2), frameMsMedian: +med(dts.slice(5)).toFixed(2), frameMsP95: +p95(dts.slice(5)).toFixed(2), fps: +(1000 / med(dts.slice(5))).toFixed(1),
+            cpuRenderMsMedian: +med(rt).toFixed(2), cpuRenderMsP95: +percentile(rt, 0.95).toFixed(2), frameMsMedian: +med(frameTimes).toFixed(2), frameMsP95: +percentile(frameTimes, 0.95).toFixed(2), frameMsP99: +percentile(frameTimes, 0.99).toFixed(2), fps: meanFrame > 0 ? +(1000 / meanFrame).toFixed(1) : null,
+            trafficVehicles: g.traffic?.vehicles.length ?? null,
+            abandonedVehicles: g.pedestrianState?.abandoned.length ?? null,
+            footWork: foot ? Object.fromEntries(Object.entries(foot).map(([key, val]) => [key, val - footBefore[key]])) : null,
             pixelRatio: r.getPixelRatio(), drawBuf: [r.domElement.width, r.domElement.height] });
         }
       })(last);
     }));
+    if (name === 'A piedi') await page.keyboard.up('KeyW');
     samples.push({ spot: name, ...s });
   }
 }

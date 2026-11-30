@@ -16,7 +16,8 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '../..');
 const puppeteer = createRequire(path.join(REPO, 'tools/build/package.json'))('puppeteer-core');
-const { startServer } = await import(path.join(REPO, 'tools/build/serve.mjs'));
+const { startServer } = await import('../build/serve.mjs');
+const { CHROME, GPU_ARGS } = await import('../build/browser.mjs');
 
 // in the page: every result as { data, mips } flat arrays (the whole atlas), returned as base64 per layer would be huge, so it is hashed here and the layers compared inside the page
 const PAGE = async mode => {
@@ -56,7 +57,7 @@ const PAGE = async mode => {
 };
 
 const WEBKIT = process.argv.includes('--webkit');
-const CONFIGS = WEBKIT ? { 'WebKit': null } : { 'gpu canvas': ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'], 'software canvas': ['--mute-audio', '--disable-gpu'] };
+const CONFIGS = WEBKIT ? { 'WebKit': null } : { 'gpu canvas': GPU_ARGS, 'software canvas': ['--mute-audio', '--disable-gpu'] };
 const { server, port } = await startServer(REPO, REPO);
 // real WebKit: one wk process per run (wk.swift, built once by swiftc), the page script injected at document start; it posts the result as one line of JSON
 function runWebKit(mode, q) {
@@ -76,7 +77,7 @@ function runWebKit(mode, q) {
 }
 let bad = 0;
 for (const [label, args] of Object.entries(CONFIGS)) {
-  const browser = WEBKIT ? { close: async () => {} } : await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args });
+  const browser = WEBKIT ? { close: async () => {} } : await puppeteer.launch({ executablePath: CHROME, headless: 'new', args });
   const run = WEBKIT ? (mode, q = '', block = false) => block ? null : runWebKit(mode, q) : async (mode, q = '', block = false) => {
     const page = await browser.newPage();
     if (block) { await page.setRequestInterception(true); page.on('request', r => /\/src\/worker\.js/.test(r.url()) ? r.abort() : r.continue()); }
