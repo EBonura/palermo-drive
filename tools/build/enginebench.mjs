@@ -26,6 +26,7 @@ const SPOTS = {
   porto: ['the port (Via Crispi)', 91.6, -1300.1, -2.71],
   mondello: ['Mondello piazza', -3033.1, -10177.4, -1.07],
 };
+if (arg('places', '')) Object.assign(SPOTS, JSON.parse(fs.readFileSync(arg('places'), 'utf8')));
 const names = String(arg('spots', Object.keys(SPOTS).join(','))).split(',');
 const TIMES = String(arg('times', '8,12,16.5,19,23')).split(','), QA = arg('qa', 'engine=off');
 const median = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
@@ -249,7 +250,12 @@ async function driveRoute(seconds) {
   }; requestAnimationFrame(f); });
   r.render = orig;
   const pc = (a, p) => [...a].sort((x, y) => x - y)[Math.floor(a.length * p)];
-  return { frames: gaps.length, renderP50: +pc(rend, 0.5).toFixed(2), renderP95: +pc(rend, 0.95).toFixed(2), renderMax: +Math.max(...rend).toFixed(1), gapP95: +pc(gaps, 0.95).toFixed(1), gapMax: +Math.max(...gaps).toFixed(1), over33: gaps.filter(x => x > 33.4).length, over50: gaps.filter(x => x > 50).length, tris: Math.round(tris / gaps.length), calls: Math.round(calls / gaps.length), lean: g.lean ? { rebuilds: g.lean.stats().rebuilds, refreshes: g.lean.stats().refreshes, rasterMs: +g.lean.stats().rasterMs.toFixed(0) } : null };
+  return { frames: gaps.length, fps: +(gaps.length * 1000 / gaps.reduce((sum, gap) => sum + gap, 0)).toFixed(1),
+    renderP50: +pc(rend, 0.5).toFixed(2), renderP95: +pc(rend, 0.95).toFixed(2), renderMax: +Math.max(...rend).toFixed(1),
+    gapP50: +pc(gaps, 0.5).toFixed(1), gapP95: +pc(gaps, 0.95).toFixed(1), gapP99: +pc(gaps, 0.99).toFixed(1),
+    gapMax: +Math.max(...gaps).toFixed(1), over33: gaps.filter(x => x > 33.4).length, over50: gaps.filter(x => x > 50).length,
+    tris: Math.round(tris / gaps.length), calls: Math.round(calls / gaps.length),
+    lean: g.lean ? { rebuilds: g.lean.stats().rebuilds, refreshes: g.lean.stats().refreshes, rasterMs: +g.lean.stats().rasterMs.toFixed(0) } : null };
 }
 
 async function attrib(name, port) {
@@ -403,8 +409,8 @@ else if (MODE === 'look') {
 }
 else if (MODE === 'drive') {
   const A = await launch(), B = await launch(), rs = [];
-  const run = async (browser, extra) => {
-    const page = await open(browser, port, 'qc', extra); const cdp = await page.createCDPSession(); await cdp.send('Performance.enable'); await sleep(SETTLE);
+  const run = async (browser, sourcePort, extra) => {
+    const page = await open(browser, sourcePort, 'qc', extra); const cdp = await page.createCDPSession(); await cdp.send('Performance.enable'); await sleep(SETTLE);
     if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
     await sleep(3000);
     const metric = async m => (await cdp.send('Performance.getMetrics')).metrics.find(x => x.name === m).value;
@@ -413,7 +419,7 @@ else if (MODE === 'drive') {
     const t1 = await metric('TaskDuration'); await page.close();
     return { ...R, main: (t1 - t0) * 1000 / R.frames };
   };
-  for (let k = 0; k < RUNS; k++) { const [a, b] = await Promise.all([run(A, QA), run(B, Q)]); rs.push({ a, b }); console.log('run', k, 'before', JSON.stringify(a)); console.log('run', k, 'after ', JSON.stringify(b)); }
+  for (let k = 0; k < RUNS; k++) { const [a, b] = await Promise.all([run(A, port, QA), run(B, srvB ? srvB.port : port, Q)]); rs.push({ a, b }); console.log('run', k, 'before', JSON.stringify(a)); console.log('run', k, 'after ', JSON.stringify(b)); }
   await A.close(); await B.close();
 }
 else if (MODE === 'eval') {   // --file x.js holds an async function body, run in the page after the settle time; what it returns is printed as JSON
