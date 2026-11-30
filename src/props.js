@@ -3319,7 +3319,7 @@ export function buildProps(ctx) {
     phys.flush(cp); lamps.update();
     prev.call(this, r, sc, camera, ...rest);
   };
-  const api = { collidePlayer: phys.collidePlayer, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/markets.js
+  const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/markets.js
   api.grid = phys.grid;
   if (location.search.includes('debug')) { window.__props = Object.assign(api, { jobs, phys }); window.__signals = { clock: signalClock, lamps, light: signalLight }; }
   return api;

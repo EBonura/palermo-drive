@@ -513,7 +513,8 @@ if (params.has('rec')) import('./rec.js').then(m => { rec = m.startRec({ game, r
 // capped so a slow phone still gets in.
 let titleT0 = -1;
 // While the loading screen covers the canvas a drawn frame shows nobody anything, and drawing took a fifth of the load on a slow CPU: one frame in every LOAD_DRAW_MS is drawn (the draw is still what uploads
-// textures and buffers, links programs and gives the props' builders their turn, so it is not stopped), the rest of each frame goes to the streamer. ?loaddraw=0 draws every frame, as before.
+// textures and buffers and links programs, so it is not stopped; a longer gap made the load slower), the rest of each frame goes to the streamer, and the props builders, which take their turn in a draw, get it in every frame (drawing
+// every frame instead built them no sooner). ?loaddraw=0 draws every frame, as before.
 const LOAD_DRAW_MS = params.has('loaddraw') ? +params.get('loaddraw') : 250; let loadingUp = true, loadDrawn = -1e9;
 if (world) world.hurry = 2;   // 2: the long build budget of the first loading screen (src/world.js cfg.loadMs)
 (function waitForCity(t0 = performance.now(), calm = 0) {
@@ -628,6 +629,6 @@ function frame(now) {
   updateHud(dt);
   minimap.draw(dt);
   groundGuide?.update(dt);
-  if (loadingUp && LOAD_DRAW_MS > 0) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) return; loadDrawn = tn; }
+  if (loadingUp && LOAD_DRAW_MS > 0) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) { propsApi.pump?.(camera); return; } loadDrawn = tn; }
   if (!game.noRender) drunk.render(renderer, scene, camera, !!freeCam); // the start picker's map is opaque: nothing to draw under it; drunk.render is renderer.render when sober, and while drunk the wobble of the camera plus the screen shader (src/drunk.js)
 }
