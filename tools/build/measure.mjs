@@ -8,6 +8,7 @@
 //   --query "debug&spot=2"   extra query string (default "debug", which exposes window.game)
 //   --out file.json          also write the report there
 //   --startup-only           skip post-load driving spot samples
+//   --vsync                  keep Chrome's 60 fps frame cap (default is uncapped, so frame times show real cost)
 //
 // Sizes are wire bytes as sent by the local server with gzip level 6 (what Pages does within ~1%).
 import fs from 'node:fs';
@@ -28,6 +29,7 @@ const CDN = arg('cdn', '');
 const QUERY = arg('query', 'debug&fixres');   // fixres: perf.js keeps the pixel ratio fixed, so runs are comparable
 const OUT = arg('out', '');
 const SETTLE = +arg('settle', 6000);
+const VSYNC = process.argv.includes('--vsync');
 const STARTUP_ONLY = process.argv.includes('--startup-only') || arg('startup-only', 'false') === 'true';
 
 const NETS = { // Lighthouse-style presets, bytes/s
@@ -41,7 +43,7 @@ const { server, stats, port: PORT } = URL_ARG ? { server: { close() {} }, stats:
 
 const browser = await puppeteer.launch({
   executablePath: CHROME, headless: true,
-  args: [...GPU_ARGS, '--hide-scrollbars', '--no-first-run', '--autoplay-policy=no-user-gesture-required',
+  args: [...GPU_ARGS, ...(VSYNC ? [] : ['--disable-frame-rate-limit', '--disable-gpu-vsync']), '--hide-scrollbars', '--no-first-run', '--autoplay-policy=no-user-gesture-required',
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
   defaultViewport: null,
 });
@@ -87,12 +89,47 @@ await page.evaluateOnNewDocument(() => {
     if (webgl && context && m.webglContextReady == null) { m.webglContextReady = performance.now(); mark('webgl-context-created'); }
     return context;
   };
+  // Draw call ground truth. The counters sit on the prototypes, installed before the game runs, because the engine
+  // keeps its own bound copies of drawElements and friends (src/engine-lean.js) that skip any wrapper put on the context later.
+  const gl = window.__glCount = { calls: 0, tris: 0 };
+  const triOf = (mode, n) => mode === 4 ? n / 3 : mode === 5 || mode === 6 ? Math.max(0, n - 2) : 0;
+  const glCount = (name, a) => {
+    gl.calls++;
+    if (name === 'drawElements') gl.tris += triOf(a[0], a[1]);
+    else if (name === 'drawArrays') gl.tris += triOf(a[0], a[2]);
+    else if (name === 'drawElementsInstanced') gl.tris += triOf(a[0], a[1]) * a[4];
+    else if (name === 'drawArraysInstanced') gl.tris += triOf(a[0], a[2]) * a[3];
+  };
+  // The multi draw extension is one call to the driver for many draws: count each draw in it.
+  for (const proto of [window.WebGL2RenderingContext?.prototype, window.WebGLRenderingContext?.prototype].filter(Boolean)) {
+    const getExtension = proto.getExtension;
+    proto.getExtension = function (name) {
+      const ext = getExtension.call(this, name);
+      if (ext && name === 'WEBGL_multi_draw' && !ext.__counted) {
+        ext.__counted = true;
+        // multiDrawArraysWEBGL(mode, firsts, fo, counts, co, n); multiDrawElementsWEBGL(mode, counts, co, type, offsets, oo, n)
+        // (the instanced variants are not counted, the game does not use them)
+        const mk = (fn, countsArg, offArg) => {
+          const f = ext[fn]; if (typeof f !== 'function') return;
+          ext[fn] = function (...a) {
+            const cnt = a[countsArg], off = a[offArg], n = a[a.length - 1];
+            for (let i = 0; i < n; i++) { gl.calls++; gl.tris += triOf(a[0], cnt[off + i]); }
+            return f.apply(this, a);
+          };
+        };
+        mk('multiDrawArraysWEBGL', 3, 4);
+        mk('multiDrawElementsWEBGL', 1, 2);
+      }
+      return ext;
+    };
+  }
   const prototypes = new Set([window.WebGL2RenderingContext?.prototype, window.WebGLRenderingContext?.prototype].filter(Boolean));
   for (const proto of prototypes) for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
     const original = proto[name];
     if (typeof original !== 'function') continue;
     try {
       proto[name] = function (...args) {
+        glCount(name, args);
         if (m.firstGLCommand == null) { m.firstGLCommand = performance.now(); mark('first-webgl-draw-command'); }
         if (m.loadingGone != null && m.firstGLCommandAfterLoading == null) {
           m.firstGLCommandAfterLoading = performance.now(); mark('first-webgl-draw-command-after-loading');
@@ -201,19 +238,20 @@ if (QUERY.includes('debug') && !STARTUP_ONLY) {
     const s = await page.evaluate(() => new Promise(resolve => {
       const g = window.game, r = g.renderer, info = r.info, rt = [], dts = [];
       const orig = r.render.bind(r);
-      // Three r187's renderer.info includes shadow passes. Wrapping the native WebGL
-      // methods here misses calls that Three cached during renderer creation.
+      // ground truth: counted on the WebGL prototypes by the init script (window.__glCount), which also sees the engine's own bound draw calls
+      const gc = window.__glCount, gc0 = { calls: gc.calls, tris: gc.tris };
       let calls = 0, tris = 0, lines = 0, points = 0, frames = 0;
-      r.render = (s, c) => { const a = performance.now(); orig(s, c); rt.push(performance.now() - a); };
+      r.render = (s, c) => { const a = performance.now(); orig(s, c); rt.push(performance.now() - a);
+        // read renderer.info right after each render: on a tick that drew nothing it still holds the last render's numbers
+        if (info.render.calls) { calls += info.render.calls; tris += info.render.triangles; lines += info.render.lines; points += info.render.points; frames++; } };
       let last = performance.now(); const end = last + 3000;
       (function tick(now) {
         dts.push(now - last); last = now;
-        if (info.render.calls) { calls += info.render.calls; tris += info.render.triangles; lines += info.render.lines; points += info.render.points; frames++; }
         if (now < end) requestAnimationFrame(tick); else {
           r.render = orig;
           const med = a => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1] || 0; };
           const p95 = a => { const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length * 0.95)] || 0; };
-          resolve({ calls: Math.round(calls / frames), triangles: Math.round(tris / frames), lines: Math.round(lines / frames), points: Math.round(points / frames),
+          resolve({ glCalls: Math.round((gc.calls - gc0.calls) / frames), glTriangles: Math.round((gc.tris - gc0.tris) / frames), calls: Math.round(calls / frames), triangles: Math.round(tris / frames), lines: Math.round(lines / frames), points: Math.round(points / frames),
             geometries: info.memory.geometries, textures: info.memory.textures, programs: info.programs ? info.programs.length : 0,
             cpuRenderMsMedian: +med(rt).toFixed(2), cpuRenderMsP95: +p95(rt).toFixed(2), frameMsMedian: +med(dts.slice(5)).toFixed(2), frameMsP95: +p95(dts.slice(5)).toFixed(2), fps: +(1000 / med(dts.slice(5))).toFixed(1),
             pixelRatio: r.getPixelRatio(), drawBuf: [r.domElement.width, r.domElement.height] });

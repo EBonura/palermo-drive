@@ -630,8 +630,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const lowEnv = t.benched && stride > 1;
     // The ground is asked for the vertex and a step to each side of it: those are the grid's own points, so the grid (and one ring round it) is sampled once, a fifth of the calls. Exact only when the
     // steps add up without rounding (x0 and z0 are multiples of 500, so any step that is a multiple of 0.5 does): otherwise each point asks as before.
-    const NL = n + 2, lat = step * 2 === Math.round(step * 2) ? new Float64Array(NL * NL) : null;
-    if (lat) for (let j = 0; j < NL; j++) { for (let i = 0; i < NL; i++) lat[j * NL + i] = g(x0 + (i - 1) * step, z0 + (j - 1) * step); if (sliceOver()) yield; }
+    const NL = n + 2; let lat = step * 2 === Math.round(step * 2) ? new Float64Array(NL * NL) : null;
+    const fillLat = function* () { for (let j = 0; j < NL; j++) { for (let i = 0; i < NL; i++) lat[j * NL + i] = g(x0 + (i - 1) * step, z0 + (j - 1) * step); if (sliceOver()) yield; } };
+    if (lat) yield* fillLat();
     // The vertices' number work (slope, normals, colours, weights) goes to the pool when there is one (src/terrain-task.js): the lattice of ground heights, the fields and the land cover are sent, the arrays come back.
     let pooled = lat !== null && workPool.usesWorkers(), pooledRes = null;
     const held = t.nb ? t.nb.map((d, q) => q === 4 ? t.data : d) : null, nbData = held || (pooled || TERRCHECK ? neighbourData(t) : null);   // the full detail's own (neighbourGround), else fixed now, for the task and (?terrcheck) for the fields made here
@@ -643,6 +644,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const latSent = TERRCHECK ? lat.slice() : lat;
       yield workPool.run('terrain', { n, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings.js)
       if (res) { pos.set(res.pos); nor.set(res.nor); col.set(res.col); uv.set(res.uv); pav.set(res.pav); yar.set(res.yar); rda.set(res.rda); }
+      if (!res && !lat.length) { lat = new Float64Array(NL * NL); yield* fillLat(); }   // the task failed with the lattice already handed over to it (its buffer went with the message and is empty here): made again for the loop below, which read heights that were not numbers
       pooledRes = res; pooled = !!res;
       if (res) { pvf = t.pvf = res.pvf; rdf = res.rdf; }
     }
