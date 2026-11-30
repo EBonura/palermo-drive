@@ -58,6 +58,15 @@ Stu gioco è gratis e open source, si u pagaisti ti futtiaru i picciuli.
 | Horn | H | CLACSON |
 | Menu | Esc or P | the button top left |
 | Radio | M next track, N on/off | in the menu |
+| Switch driving view / centre the camera on foot | C | Camera in the menu |
+| Get out at low speed (**Scinni**) | E | Scinni button |
+| Get back in (**Acchiana**) | Q near the last vehicle | Acchiana button |
+| Take a nearby vehicle (**Futti a machina**) | E when the prompt appears, or click it | tap the prompt |
+| Walk / run on foot | WASD or arrow keys / hold Shift | movement pads |
+| Look around on foot | drag the scene with the mouse, or use Z / X | drag the scene |
+| Jump / punch (**Futti a lignati**) on foot | Space / F | jump / punch buttons |
+
+In a car, C cycles through chase, interior, bonnet, distant chase, interior with tablet, interior with mirrors, and overhead. See the [gameplay audit](docs/gameplay-piedi/AUDIT.md) for the controls and verification details.
 
 ## Run it locally
 

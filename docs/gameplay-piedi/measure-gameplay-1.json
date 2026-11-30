@@ -1,0 +1,1204 @@
+{
+ "label": "gameplay-1",
+ "root": "dist",
+ "profile": "desktop",
+ "net": "none",
+ "cpuThrottle": 1,
+ "query": "debug&fixres",
+ "startupOnly": false,
+ "environment": {
+  "os": "win32 10.0.26200 x64",
+  "cpu": "Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz",
+  "logicalProcessors": 12,
+  "ramGB": 32,
+  "freeRamGBAtEnd": 14.4,
+  "chrome": "Chrome/158.0.8127.37",
+  "three": "0.187.0",
+  "commit": "a8fcacc070a1cf69323dc0602f8986b7a072950d",
+  "device": {
+   "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+   "viewport": [
+    1280,
+    720
+   ],
+   "devicePixelRatio": 1,
+   "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "vendor": "Google Inc. (NVIDIA)",
+   "webgl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+   "gpuAcceleration": true
+  }
+ },
+ "wire": {
+  "requests": 114,
+  "bytes": 7405879,
+  "rawBytes": 13870997,
+  "atReady": {
+   "requests": 52,
+   "bytes": 5031271,
+   "rawBytes": 10073809
+  },
+  "byKind": {
+   "html": {
+    "wire": 20126,
+    "raw": 96668,
+    "n": 1
+   },
+   "font": {
+    "wire": 92848,
+    "raw": 92848,
+    "n": 6
+   },
+   "js": {
+    "wire": 1876628,
+    "raw": 5192728,
+    "n": 6
+   },
+   "other": {
+    "wire": 4534488,
+    "raw": 7606295,
+    "n": 96
+   },
+   "img": {
+    "wire": 881789,
+    "raw": 882458,
+    "n": 5
+   }
+  }
+ },
+ "timing": {
+  "navigation": {
+   "navigationStart": 0,
+   "htmlRequestStart": 3.2,
+   "htmlResponseStart": 9.8,
+   "htmlResponseEnd": 10.8,
+   "domInteractive": 36,
+   "domContentLoaded": 725.8,
+   "loadEventEnd": 726.2,
+   "firstContentfulPaint": 1444,
+   "webglContextStart": 1328.4,
+   "webglContextCreated": 1445.9,
+   "firstWebGLDrawCommand": 2086.2,
+   "firstWebGLDrawCommandAfterLoading": 15512.1,
+   "firstDrawCommandInPlayState": null,
+   "loadingVisible": 34.6,
+   "loadingRemoved": 15493.5,
+   "firstAnimationFrameAfterLoading": 15515.8,
+   "visibleTilesComplete": 14449.9,
+   "streamingStable2s": 18981.4,
+   "appBundle": {
+    "requestStart": 27.2,
+    "responseStart": 228.3,
+    "responseEnd": 367.5,
+    "duration": 340.3,
+    "transferBytes": 1726118,
+    "encodedBytes": 1725818,
+    "decodedBytes": 4684352,
+    "initiatorType": "script"
+   }
+  },
+  "milestones": [
+   {
+    "name": "navigationStart",
+    "timeMs": 0,
+    "measured": true,
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "htmlResponseStart",
+    "timeMs": 9.8,
+    "measured": true,
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "htmlResponseEnd",
+    "timeMs": 10.8,
+    "measured": true,
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "domInteractive",
+    "timeMs": 36,
+    "measured": true,
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "domContentLoaded",
+    "timeMs": 725.8,
+    "measured": true,
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "appBundleResponseEnd",
+    "timeMs": 367.5,
+    "measured": true,
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "firstContentfulPaint",
+    "timeMs": 1444,
+    "measured": true,
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "webglContextCreated",
+    "timeMs": 1445.9,
+    "measured": true,
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "firstWebGLDrawCommand",
+    "timeMs": 2086.2,
+    "measured": true,
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "loadingRemoved",
+    "timeMs": 15493.5,
+    "measured": true,
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "firstAnimationFrameAfterLoading",
+    "timeMs": 15515.8,
+    "measured": true,
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "firstDrawCommandInPlayState",
+    "timeMs": null,
+    "measured": false,
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "visibleTilesComplete",
+    "timeMs": 14449.9,
+    "measured": true,
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "streamingStable2s",
+    "timeMs": 18981.4,
+    "measured": true,
+    "clock": "navigation-relative-ms"
+   }
+  ],
+  "startupPhases": [
+   {
+    "name": "1. Navigation start",
+    "timeMs": 0,
+    "measured": true,
+    "source": "navigationStart",
+    "note": "navigation timing",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "2. HTML available",
+    "timeMs": 10.8,
+    "measured": true,
+    "source": "navigation.responseEnd",
+    "note": "HTML response end",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "3. Bundle download",
+    "timeMs": 367.5,
+    "measured": true,
+    "source": "appBundle.responseEnd",
+    "note": "bundle response end",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "4. JavaScript parse and compile",
+    "timeMs": null,
+    "measured": false,
+    "source": null,
+    "note": "not directly instrumented",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "5. Module evaluation",
+    "timeMs": null,
+    "measured": false,
+    "source": null,
+    "note": "not directly instrumented",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "6. Three.js initialization",
+    "timeMs": null,
+    "measured": false,
+    "source": null,
+    "note": "not directly instrumented",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "7. WebGL initialization",
+    "timeMs": null,
+    "measured": false,
+    "source": null,
+    "note": "context creation is an observed auxiliary mark, not full initialization",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "8. Geographic data download",
+    "timeMs": 6767.3,
+    "measured": true,
+    "source": "last geodata resource responseEnd",
+    "note": "last geodata resource response end; overlapping requests retained below",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "9. Geographic data decoding",
+    "timeMs": null,
+    "measured": false,
+    "source": null,
+    "note": "not directly instrumented",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "10. Material initialization",
+    "timeMs": null,
+    "measured": false,
+    "source": null,
+    "note": "not directly instrumented",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "11. Texture generation",
+    "timeMs": null,
+    "measured": false,
+    "source": null,
+    "note": "not directly instrumented",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "12. Building creation",
+    "timeMs": null,
+    "measured": false,
+    "source": null,
+    "note": "not directly instrumented",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "13. Road creation",
+    "timeMs": null,
+    "measured": false,
+    "source": null,
+    "note": "not directly instrumented",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "14. Terrain generation",
+    "timeMs": null,
+    "measured": false,
+    "source": null,
+    "note": "not directly instrumented",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "15. Collision preparation",
+    "timeMs": null,
+    "measured": false,
+    "source": null,
+    "note": "not directly instrumented",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "16. Shader compilation",
+    "timeMs": null,
+    "measured": false,
+    "source": null,
+    "note": "not directly instrumented",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "17. First render command",
+    "timeMs": 2086.2,
+    "measured": true,
+    "source": "firstWebGLDrawCommand",
+    "note": "first observed WebGL draw command; not proof of a presented frame",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "18. First frame actually drawn",
+    "timeMs": null,
+    "measured": false,
+    "source": null,
+    "note": "display presentation is not observable by this harness",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "19. Loading screen removed",
+    "timeMs": 15493.5,
+    "measured": true,
+    "source": "loadingRemoved",
+    "note": "loading element removal",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "20. First playable frame",
+    "timeMs": null,
+    "measured": false,
+    "source": null,
+    "note": "playability / input response not directly instrumented",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "21. Initial visible tiles complete",
+    "timeMs": 14449.9,
+    "measured": true,
+    "source": "visible-tiles-complete",
+    "note": "visible tile queue completion event",
+    "clock": "navigation-relative-ms"
+   },
+   {
+    "name": "22. Streaming stable",
+    "timeMs": 18981.4,
+    "measured": true,
+    "source": "streaming-stable-2s",
+    "note": "visible-pending stable for 2 seconds",
+    "clock": "navigation-relative-ms"
+   }
+  ],
+  "resourceTimeline": [
+   {
+    "name": "/assets/ui/fonts/mr-dafoe-3GU3ZPBO.woff2",
+    "category": "font",
+    "initiatorType": "link",
+    "startTime": 26.1,
+    "responseStart": 33.3,
+    "responseEnd": 34.4,
+    "duration": 8.3,
+    "timingNote": null,
+    "transferBytes": 17616,
+    "encodedBytes": 17316,
+    "decodedBytes": 17316
+   },
+   {
+    "name": "/assets/ui/fonts/racing-sans-one-UR2ITG4A.woff2",
+    "category": "font",
+    "initiatorType": "link",
+    "startTime": 26.6,
+    "responseStart": 34.6,
+    "responseEnd": 35.7,
+    "duration": 9.1,
+    "timingNote": null,
+    "transferBytes": 14612,
+    "encodedBytes": 14312,
+    "decodedBytes": 14312
+   },
+   {
+    "name": "/assets/ui/fonts/barlow-condensed-600-L624AX7X.woff2",
+    "category": "font",
+    "initiatorType": "link",
+    "startTime": 26.7,
+    "responseStart": 41.7,
+    "responseEnd": 43,
+    "duration": 16.3,
+    "timingNote": null,
+    "transferBytes": 15144,
+    "encodedBytes": 14844,
+    "decodedBytes": 14844
+   },
+   {
+    "name": "/assets/ui/fonts/barlow-condensed-700-IN7F6I6J.woff2",
+    "category": "font",
+    "initiatorType": "link",
+    "startTime": 26.9,
+    "responseStart": 42.1,
+    "responseEnd": 43.4,
+    "duration": 16.5,
+    "timingNote": null,
+    "transferBytes": 15188,
+    "encodedBytes": 14888,
+    "decodedBytes": 14888
+   },
+   {
+    "name": "/assets/ui/fonts/barlow-400-MHMWYSEE.woff2",
+    "category": "font",
+    "initiatorType": "link",
+    "startTime": 26.9,
+    "responseStart": 42.4,
+    "responseEnd": 43.5,
+    "duration": 16.6,
+    "timingNote": null,
+    "transferBytes": 15956,
+    "encodedBytes": 15656,
+    "decodedBytes": 15656
+   },
+   {
+    "name": "/assets/ui/fonts/barlow-600-MDE3SXUN.woff2",
+    "category": "font",
+    "initiatorType": "link",
+    "startTime": 27,
+    "responseStart": 43.7,
+    "responseEnd": 44.2,
+    "duration": 17.2,
+    "timingNote": null,
+    "transferBytes": 16132,
+    "encodedBytes": 15832,
+    "decodedBytes": 15832
+   },
+   {
+    "name": "/js/app.f7526d34d0.js",
+    "category": "javascript",
+    "initiatorType": "script",
+    "startTime": 27.2,
+    "responseStart": 228.3,
+    "responseEnd": 367.5,
+    "duration": 340.3,
+    "timingNote": null,
+    "transferBytes": 1726118,
+    "encodedBytes": 1725818,
+    "decodedBytes": 4684352
+   },
+   {
+    "name": "/data/core.8eb33aa227.bin",
+    "category": "geodata",
+    "initiatorType": "link",
+    "startTime": 27.3,
+    "responseStart": 267.6,
+    "responseEnd": 271.1,
+    "duration": 243.8,
+    "timingNote": null,
+    "transferBytes": 383692,
+    "encodedBytes": 383392,
+    "decodedBytes": 585160
+   },
+   {
+    "name": "/js/tips.9762f6ba73.js",
+    "category": "javascript",
+    "initiatorType": "script",
+    "startTime": 34.7,
+    "responseStart": 269.9,
+    "responseEnd": 270.7,
+    "duration": 236,
+    "timingNote": null,
+    "transferBytes": 2390,
+    "encodedBytes": 2090,
+    "decodedBytes": 4236
+   },
+   {
+    "name": "/manifest.webmanifest",
+    "category": "other",
+    "initiatorType": "link",
+    "startTime": 36.4,
+    "responseStart": 274.5,
+    "responseEnd": 275.1,
+    "duration": 238.7,
+    "timingNote": null,
+    "transferBytes": 547,
+    "encodedBytes": 247,
+    "decodedBytes": 520
+   },
+   {
+    "name": "/world/manifest.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 1530.8,
+    "responseStart": 1536.5,
+    "responseEnd": 1537.3,
+    "duration": 6.5,
+    "timingNote": null,
+    "transferBytes": 71699,
+    "encodedBytes": 71399,
+    "decodedBytes": 120219
+   },
+   {
+    "name": "/assets/peds/lpc/index.json",
+    "category": "other",
+    "initiatorType": "fetch",
+    "startTime": 1714.6,
+    "responseStart": 1718.3,
+    "responseEnd": 1719,
+    "duration": 4.4,
+    "timingNote": null,
+    "transferBytes": 9234,
+    "encodedBytes": 8934,
+    "decodedBytes": 31278
+   },
+   {
+    "name": "/version.json",
+    "category": "other",
+    "initiatorType": "fetch",
+    "startTime": 2037,
+    "responseStart": 2038.7,
+    "responseEnd": 2039.1,
+    "duration": 2.1,
+    "timingNote": null,
+    "transferBytes": 355,
+    "encodedBytes": 55,
+    "decodedBytes": 35
+   },
+   {
+    "name": "/assets/ui/bonnie-studios.png",
+    "category": "image",
+    "initiatorType": "img",
+    "startTime": 2625.2,
+    "responseStart": 3356.3,
+    "responseEnd": 3357.1,
+    "duration": 731.9,
+    "timingNote": null,
+    "transferBytes": 36283,
+    "encodedBytes": 35983,
+    "decodedBytes": 35983
+   },
+   {
+    "name": "/assets/ui/favicon.svg",
+    "category": "image",
+    "initiatorType": "other",
+    "startTime": 4249.7,
+    "responseStart": 4252,
+    "responseEnd": 4252.4,
+    "duration": 2.7,
+    "timingNote": null,
+    "transferBytes": 761,
+    "encodedBytes": 461,
+    "decodedBytes": 1130
+   },
+   {
+    "name": "/assets/ui/icon-192.png",
+    "category": "image",
+    "initiatorType": "other",
+    "startTime": 4252.3,
+    "responseStart": 4254.8,
+    "responseEnd": 4255.1,
+    "duration": 2.8,
+    "timingNote": null,
+    "transferBytes": 6552,
+    "encodedBytes": 6252,
+    "decodedBytes": 6252
+   },
+   {
+    "name": "/assets/world/hills.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 4332.8,
+    "responseStart": 4423.4,
+    "responseEnd": 4438.9,
+    "duration": 106.1,
+    "timingNote": null,
+    "transferBytes": 285667,
+    "encodedBytes": 285367,
+    "decodedBytes": 829302
+   },
+   {
+    "name": "/assets/world/far.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 4333.5,
+    "responseStart": 4435.8,
+    "responseEnd": 4437.5,
+    "duration": 104,
+    "timingNote": null,
+    "transferBytes": 64071,
+    "encodedBytes": 63771,
+    "decodedBytes": 143052
+   },
+   {
+    "name": "/assets/peds/lpc/atlas.png",
+    "category": "image",
+    "initiatorType": "fetch",
+    "startTime": 4335.7,
+    "responseStart": 4437.7,
+    "responseEnd": 4439.6,
+    "duration": 103.9,
+    "timingNote": null,
+    "transferBytes": 833141,
+    "encodedBytes": 832841,
+    "decodedBytes": 832841
+   },
+   {
+    "name": "/world/tiles/0_0.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 4479.4,
+    "responseStart": 4485.9,
+    "responseEnd": 4487,
+    "duration": 7.6,
+    "timingNote": null,
+    "transferBytes": 70858,
+    "encodedBytes": 70558,
+    "decodedBytes": 108539
+   },
+   {
+    "name": "/world/tiles/-1_0.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 4479.6,
+    "responseStart": 4491.6,
+    "responseEnd": 4492.4,
+    "duration": 12.8,
+    "timingNote": null,
+    "transferBytes": 77032,
+    "encodedBytes": 76732,
+    "decodedBytes": 116009
+   },
+   {
+    "name": "/world/tiles/0_-1.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 4479.7,
+    "responseStart": 4496.5,
+    "responseEnd": 4497.2,
+    "duration": 17.5,
+    "timingNote": null,
+    "transferBytes": 70643,
+    "encodedBytes": 70343,
+    "decodedBytes": 106697
+   },
+   {
+    "name": "/js/worker.97731dc73b.js",
+    "category": "javascript",
+    "initiatorType": "other",
+    "startTime": 4498.8,
+    "responseStart": null,
+    "responseEnd": null,
+    "duration": null,
+    "timingNote": "browser returned non-monotonic Resource Timing values",
+    "transferBytes": 37480,
+    "encodedBytes": 37180,
+    "decodedBytes": 126035
+   },
+   {
+    "name": "/world/tiles/-1_-1.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5114.3,
+    "responseStart": 5120.9,
+    "responseEnd": 5121.8,
+    "duration": 7.5,
+    "timingNote": null,
+    "transferBytes": 73579,
+    "encodedBytes": 73279,
+    "decodedBytes": 109609
+   },
+   {
+    "name": "/world/tiles/1_0.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5133,
+    "responseStart": 5137.8,
+    "responseEnd": 5138.5,
+    "duration": 5.5,
+    "timingNote": null,
+    "transferBytes": 48449,
+    "encodedBytes": 48149,
+    "decodedBytes": 74419
+   },
+   {
+    "name": "/world/tiles/1_-1.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5144.2,
+    "responseStart": 5152.8,
+    "responseEnd": 5153.6,
+    "duration": 9.4,
+    "timingNote": null,
+    "transferBytes": 52927,
+    "encodedBytes": 52627,
+    "decodedBytes": 79480
+   },
+   {
+    "name": "/world/tiles/0_-2.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5347.6,
+    "responseStart": 5352.3,
+    "responseEnd": 5353.1,
+    "duration": 5.5,
+    "timingNote": null,
+    "transferBytes": 51527,
+    "encodedBytes": 51227,
+    "decodedBytes": 78647
+   },
+   {
+    "name": "/world/tiles/1_-2.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5355.1,
+    "responseStart": 5358,
+    "responseEnd": 5358.6,
+    "duration": 3.5,
+    "timingNote": null,
+    "transferBytes": 24482,
+    "encodedBytes": 24182,
+    "decodedBytes": 42263
+   },
+   {
+    "name": "/world/tiles/2_0.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5361.7,
+    "responseStart": 5365.1,
+    "responseEnd": 5365.7,
+    "duration": 4,
+    "timingNote": null,
+    "transferBytes": 42501,
+    "encodedBytes": 42201,
+    "decodedBytes": 66534
+   },
+   {
+    "name": "/js/worker.97731dc73b.js",
+    "category": "javascript",
+    "initiatorType": "other",
+    "startTime": 5414.6,
+    "responseStart": null,
+    "responseEnd": null,
+    "duration": null,
+    "timingNote": "browser returned non-monotonic Resource Timing values",
+    "transferBytes": 37480,
+    "encodedBytes": 37180,
+    "decodedBytes": 126035
+   },
+   {
+    "name": "/js/worker.97731dc73b.js",
+    "category": "javascript",
+    "initiatorType": "other",
+    "startTime": 5415.2,
+    "responseStart": null,
+    "responseEnd": null,
+    "duration": null,
+    "timingNote": "browser returned non-monotonic Resource Timing values",
+    "transferBytes": 37480,
+    "encodedBytes": 37180,
+    "decodedBytes": 126035
+   },
+   {
+    "name": "/world/tiles/2_-1.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5422.8,
+    "responseStart": 5426.1,
+    "responseEnd": 5426.6,
+    "duration": 3.8,
+    "timingNote": null,
+    "transferBytes": 15297,
+    "encodedBytes": 14997,
+    "decodedBytes": 30315
+   },
+   {
+    "name": "/world/tiles/0_-3.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5426.9,
+    "responseStart": 5431.3,
+    "responseEnd": 5431.9,
+    "duration": 5,
+    "timingNote": null,
+    "transferBytes": 26695,
+    "encodedBytes": 26395,
+    "decodedBytes": 48712
+   },
+   {
+    "name": "/world/tiles/0_1.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5433.3,
+    "responseStart": 5440.4,
+    "responseEnd": 5441.1,
+    "duration": 7.8,
+    "timingNote": null,
+    "transferBytes": 57930,
+    "encodedBytes": 57630,
+    "decodedBytes": 92547
+   },
+   {
+    "name": "/world/tiles/-1_1.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5438.1,
+    "responseStart": 5445.8,
+    "responseEnd": 5446.8,
+    "duration": 8.7,
+    "timingNote": null,
+    "transferBytes": 61614,
+    "encodedBytes": 61314,
+    "decodedBytes": 90875
+   },
+   {
+    "name": "/world/tiles/-2_0.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5442.4,
+    "responseStart": 5458.1,
+    "responseEnd": 5458.8,
+    "duration": 16.4,
+    "timingNote": null,
+    "transferBytes": 47197,
+    "encodedBytes": 46897,
+    "decodedBytes": 68520
+   },
+   {
+    "name": "/world/tiles/-2_-1.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5454.9,
+    "responseStart": 5463.9,
+    "responseEnd": 5464.7,
+    "duration": 9.8,
+    "timingNote": null,
+    "transferBytes": 64082,
+    "encodedBytes": 63782,
+    "decodedBytes": 95107
+   },
+   {
+    "name": "/world/tiles/-1_-2.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5472.3,
+    "responseStart": 5479.3,
+    "responseEnd": 5480.6,
+    "duration": 8.3,
+    "timingNote": null,
+    "transferBytes": 58103,
+    "encodedBytes": 57803,
+    "decodedBytes": 92839
+   },
+   {
+    "name": "/world/tiles/1_1.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5490.5,
+    "responseStart": 5495.9,
+    "responseEnd": 5497,
+    "duration": 6.5,
+    "timingNote": null,
+    "transferBytes": 43748,
+    "encodedBytes": 43448,
+    "decodedBytes": 69185
+   },
+   {
+    "name": "/world/tiles/-2_1.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5507.7,
+    "responseStart": 5512.8,
+    "responseEnd": 5513.5,
+    "duration": 5.8,
+    "timingNote": null,
+    "transferBytes": 52045,
+    "encodedBytes": 51745,
+    "decodedBytes": 76518
+   },
+   {
+    "name": "/world/tiles/-2_-2.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5517.9,
+    "responseStart": 5522.7,
+    "responseEnd": 5523.3,
+    "duration": 5.4,
+    "timingNote": null,
+    "transferBytes": 51327,
+    "encodedBytes": 51027,
+    "decodedBytes": 78575
+   },
+   {
+    "name": "/world/tiles/0_2.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5524.2,
+    "responseStart": 5529.4,
+    "responseEnd": 5530.1,
+    "duration": 5.9,
+    "timingNote": null,
+    "transferBytes": 41772,
+    "encodedBytes": 41472,
+    "decodedBytes": 66268
+   },
+   {
+    "name": "/world/tiles/-1_2.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5531.6,
+    "responseStart": 5535.8,
+    "responseEnd": 5536.4,
+    "duration": 4.8,
+    "timingNote": null,
+    "transferBytes": 43807,
+    "encodedBytes": 43507,
+    "decodedBytes": 65635
+   },
+   {
+    "name": "/world/tiles/-3_0.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5537.7,
+    "responseStart": 5542.5,
+    "responseEnd": 5543.3,
+    "duration": 5.6,
+    "timingNote": null,
+    "transferBytes": 54240,
+    "encodedBytes": 53940,
+    "decodedBytes": 83257
+   },
+   {
+    "name": "/world/tiles/-3_-1.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5544.4,
+    "responseStart": 5549.6,
+    "responseEnd": 5550.3,
+    "duration": 5.9,
+    "timingNote": null,
+    "transferBytes": 48996,
+    "encodedBytes": 48696,
+    "decodedBytes": 76365
+   },
+   {
+    "name": "/world/tiles/-1_-3.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5548.7,
+    "responseStart": 5555,
+    "responseEnd": 5555.9,
+    "duration": 7.2,
+    "timingNote": null,
+    "transferBytes": 73647,
+    "encodedBytes": 73347,
+    "decodedBytes": 114362
+   },
+   {
+    "name": "/world/tiles/1_2.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5557,
+    "responseStart": 5561.5,
+    "responseEnd": 5562.3,
+    "duration": 5.3,
+    "timingNote": null,
+    "transferBytes": 32526,
+    "encodedBytes": 32226,
+    "decodedBytes": 53320
+   },
+   {
+    "name": "/world/tiles/-2_2.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 5566.7,
+    "responseStart": 5570.8,
+    "responseEnd": 5571.5,
+    "duration": 4.8,
+    "timingNote": null,
+    "transferBytes": 48668,
+    "encodedBytes": 48368,
+    "decodedBytes": 66622
+   },
+   {
+    "name": "/js/worker.97731dc73b.js",
+    "category": "javascript",
+    "initiatorType": "other",
+    "startTime": 5925.6,
+    "responseStart": null,
+    "responseEnd": null,
+    "duration": null,
+    "timingNote": "browser returned non-monotonic Resource Timing values",
+    "transferBytes": 37480,
+    "encodedBytes": 37180,
+    "decodedBytes": 126035
+   },
+   {
+    "name": "/world/tiles/2_-2.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 6545.5,
+    "responseStart": 6547.5,
+    "responseEnd": 6547.8,
+    "duration": 2.3,
+    "timingNote": null,
+    "transferBytes": 1424,
+    "encodedBytes": 1124,
+    "decodedBytes": 12575
+   },
+   {
+    "name": "/world/tiles/2_1.bin",
+    "category": "geodata",
+    "initiatorType": "fetch",
+    "startTime": 6763.3,
+    "responseStart": 6766.6,
+    "responseEnd": 6767.3,
+    "duration": 4,
+    "timingNote": null,
+    "transferBytes": 26251,
+    "encodedBytes": 25951,
+    "decodedBytes": 41999
+   }
+  ],
+  "readyWallMs": 15653,
+  "unavailable": {
+   "parseCompileMs": "Not exposed separately by PerformanceResourceTiming; use the CDP CPU profile.",
+   "moduleEvaluationMs": "No runtime hook in the protected app entry.",
+   "dataDecodeMs": "No per-dataset marks in the current loader.",
+   "firstPresentedFrame": "A WebGL draw command is observable; actual display presentation is not available here.",
+   "firstPlayableFrame": "First draw command while ?debug sets the game state to play; normal title transition is not instrumented.",
+   "shaderCompileMs": "CPU profile can attribute samples, but no span marks exist for individual links."
+  }
+ },
+ "jsHeapMB": 89.8,
+ "buildings": null,
+ "samples": [
+  {
+   "spot": "Quattro Canti",
+   "glCalls": 262,
+   "glTriangles": 418853,
+   "calls": 184,
+   "triangles": 601992,
+   "lines": 0,
+   "points": 0,
+   "geometries": 426,
+   "textures": 193,
+   "programs": 93,
+   "cpuRenderMsMedian": 4,
+   "cpuRenderMsP95": 5.5,
+   "frameMsMedian": 16.7,
+   "frameMsP95": 16.8,
+   "frameMsP99": 16.8,
+   "fps": 60,
+   "pixelRatio": 1,
+   "drawBuf": [
+    1280,
+    720
+   ]
+  },
+  {
+   "spot": "Teatro Massimo",
+   "glCalls": 294,
+   "glTriangles": 387496,
+   "calls": 170,
+   "triangles": 531619,
+   "lines": 0,
+   "points": 0,
+   "geometries": 412,
+   "textures": 216,
+   "programs": 93,
+   "cpuRenderMsMedian": 3.3,
+   "cpuRenderMsP95": 5.5,
+   "frameMsMedian": 16.7,
+   "frameMsP95": 16.8,
+   "frameMsP99": 16.8,
+   "fps": 60,
+   "pixelRatio": 1,
+   "drawBuf": [
+    1280,
+    720
+   ]
+  },
+  {
+   "spot": "La Cala",
+   "glCalls": 373,
+   "glTriangles": 547500,
+   "calls": 247,
+   "triangles": 748486,
+   "lines": 0,
+   "points": 0,
+   "geometries": 587,
+   "textures": 270,
+   "programs": 96,
+   "cpuRenderMsMedian": 4.8,
+   "cpuRenderMsP95": 10.2,
+   "frameMsMedian": 16.7,
+   "frameMsP95": 16.8,
+   "frameMsP99": 50,
+   "fps": 53.2,
+   "pixelRatio": 1,
+   "drawBuf": [
+    1280,
+    720
+   ]
+  },
+  {
+   "spot": "Stazione",
+   "glCalls": 222,
+   "glTriangles": 237575,
+   "calls": 163,
+   "triangles": 315948,
+   "lines": 344,
+   "points": 0,
+   "geometries": 665,
+   "textures": 294,
+   "programs": 98,
+   "cpuRenderMsMedian": 4.5,
+   "cpuRenderMsP95": 9.1,
+   "frameMsMedian": 16.7,
+   "frameMsP95": 16.8,
+   "frameMsP99": 33.2,
+   "fps": 59.3,
+   "pixelRatio": 1,
+   "drawBuf": [
+    1280,
+    720
+   ]
+  }
+ ],
+ "errors": [],
+ "notFound": [],
+ "topFiles": [
+  [
+   "/js/app.f7526d34d0.js",
+   1725818,
+   4684352
+  ],
+  [
+   "/assets/peds/lpc/atlas.png",
+   832841,
+   832841
+  ],
+  [
+   "/data/core.8eb33aa227.bin",
+   383392,
+   585160
+  ],
+  [
+   "/assets/world/hills.bin",
+   285367,
+   829302
+  ],
+  [
+   "/world/tiles/-1_0.bin",
+   76732,
+   116009
+  ],
+  [
+   "/world/tiles/-1_0.bin",
+   76732,
+   116009
+  ],
+  [
+   "/world/tiles/-1_0.bin",
+   76732,
+   116009
+  ],
+  [
+   "/world/tiles/-1_-3.bin",
+   73347,
+   114362
+  ],
+  [
+   "/world/tiles/-1_-3.bin",
+   73347,
+   114362
+  ],
+  [
+   "/world/tiles/-1_-1.bin",
+   73279,
+   109609
+  ],
+  [
+   "/world/tiles/-1_-1.bin",
+   73279,
+   109609
+  ],
+  [
+   "/world/manifest.bin",
+   71399,
+   120219
+  ]
+ ],
+ "consoleTimeline": [
+  [
+   29832,
+   "[suca] tile -1_-2: w1053273320:2 no longer on their walls (tiles rebaked? run node tools/suca-bake.mjs)"
+  ]
+ ]
+}
