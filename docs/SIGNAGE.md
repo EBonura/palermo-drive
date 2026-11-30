@@ -156,6 +156,14 @@ reserved lane markings also keep procedural parked cars clear.
 
 ### Politeama, Via Libertà and Via Dante
 
+A follow-up toward Piazza Virgilio and Stazione Lolli added 76 blue bays:
+10 on Via del Fervore, 13 on Via Giacomo Cusmano, 15 on Via Cantiere
+Finocchiaro and 38 on Via Giuseppina Turrisi Colonna. The curb overlay now
+contains 1,049 bays. The Piazza Virgilio and Via Francesco Ferrara rows
+could not be matched securely to their published endpoints. The repeated
+Via Giuseppe Piazzi entry with contradictory sides and the theatre-front
+row without a resolvable side were kept out of this pass.
+
 `tools/signage_amat_rows.json` retains the documented street, endpoints, side
 capacity and orientation from the [Zone B order](https://www.amat.pa.it/wp-content/uploads/2026/08/1462-Sosta-tariffata-Zona-B.pdf)
 and the [Zone C order](https://www.amat.pa.it/wp-content/uploads/2026/08/1463-Sosta-tariffata-Zona-C.pdf).

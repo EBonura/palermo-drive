@@ -490,5 +490,101 @@
     "carriageway": null,
     "fee": "yes",
     "source": "https://www.amat.pa.it/wp-content/uploads/2026/08/1463-Sosta-tariffata-Zona-C.pdf#page=9"
+  },
+  {
+    "street": "Via del Fervore",
+    "start": "Piazza Virgilio",
+    "end": "Via Sammartino",
+    "right": 0,
+    "left": 10,
+    "rightOrientation": null,
+    "leftOrientation": "parallel",
+    "carriageway": null,
+    "fee": "yes",
+    "source": "https://www.amat.pa.it/wp-content/uploads/2026/08/1463-Sosta-tariffata-Zona-C.pdf#page=8"
+  },
+  {
+    "street": "Piazza Virgilio",
+    "start": "Via Francesco Ferrara",
+    "end": "Via del Fervore",
+    "right": 0,
+    "left": 6,
+    "rightOrientation": null,
+    "leftOrientation": "parallel",
+    "carriageway": null,
+    "fee": "yes",
+    "source": "https://www.amat.pa.it/wp-content/uploads/2026/08/1463-Sosta-tariffata-Zona-C.pdf#page=8"
+  },
+  {
+    "street": "Via Francesco Ferrara",
+    "start": "Via Sammartino",
+    "end": "Piazza Virgilio",
+    "right": 0,
+    "left": 18,
+    "rightOrientation": null,
+    "leftOrientation": "parallel",
+    "carriageway": null,
+    "fee": "yes",
+    "source": "https://www.amat.pa.it/wp-content/uploads/2026/08/1463-Sosta-tariffata-Zona-C.pdf#page=9"
+  },
+  {
+    "street": "Via Giacomo Cusmano",
+    "start": "Via Turrisi Colonna",
+    "end": "Via Francesco Ferrara",
+    "right": 0,
+    "left": 17,
+    "rightOrientation": null,
+    "leftOrientation": "parallel",
+    "carriageway": null,
+    "fee": "yes",
+    "source": "https://www.amat.pa.it/wp-content/uploads/2026/08/1463-Sosta-tariffata-Zona-C.pdf#page=9"
+  },
+  {
+    "street": "Via Cantieri Finocchiaro",
+    "start": "Via Malaspina",
+    "end": "Via Giacomo Cusmano",
+    "right": 0,
+    "left": 15,
+    "rightOrientation": null,
+    "leftOrientation": "parallel",
+    "carriageway": null,
+    "fee": "yes",
+    "source": "https://www.amat.pa.it/wp-content/uploads/2026/08/1463-Sosta-tariffata-Zona-C.pdf#page=9"
+  },
+  {
+    "street": "Via Turrisi Colonna",
+    "start": "Via Giacomo Cusmano",
+    "end": "Via Sammartino",
+    "right": 0,
+    "left": 22,
+    "rightOrientation": null,
+    "leftOrientation": "parallel",
+    "carriageway": null,
+    "fee": "yes",
+    "source": "https://www.amat.pa.it/wp-content/uploads/2026/08/1463-Sosta-tariffata-Zona-C.pdf#page=9"
+  },
+  {
+    "street": "Via Turrisi Colonna",
+    "start": "Via Principe di Villafranca",
+    "end": "Via Sammartino",
+    "right": 0,
+    "left": 21,
+    "rightOrientation": null,
+    "leftOrientation": "parallel",
+    "carriageway": null,
+    "fee": "yes",
+    "source": "https://www.amat.pa.it/wp-content/uploads/2026/08/1463-Sosta-tariffata-Zona-C.pdf#page=9"
+  },
+  {
+    "street": "Piazza Virgilio",
+    "start": "Via Selinunte",
+    "end": "Via Segesta",
+    "right": 0,
+    "left": 2,
+    "rightOrientation": null,
+    "leftOrientation": "parallel",
+    "carriageway": null,
+    "fee": "yes",
+    "source": "https://www.amat.pa.it/wp-content/uploads/2026/08/1463-Sosta-tariffata-Zona-C.pdf#page=9"
   }
 ]
