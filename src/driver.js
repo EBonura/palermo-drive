@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { DEFAULT_DRIVER_PNG } from './driver-default.js';
 
-const KEY = 'pd.driver', CELL = { x: 12, y: 6, w: 40, h: 58 };   // the part of each 64x64 frame that is kept: x, y of the top left, size in pixels (fits every hat, hairdo and arm)
+const KEY = 'pd.driver', CELL = { x: 12, y: 6, w: 40, h: 58 }, FRAME = 64, SPRITE_CELLS = 15;   // idle front/side/back plus four walk frames in three directions
 const PX = 0.0215;                      // metres per pixel on the lapa's seat: a seated person is 0.8 m from the seat to the top of the head
 const SEAT_ROW = 47;                    // the row of the frame where the hips are in the seated pose
 const SEAT = { y: 1.06, z: 0.14 };      // the top of the seat cushion and where the driver sits (vehicle units of the lapa, before the Lapa 50's 0.86 scale)
@@ -23,6 +23,7 @@ const SPOT = {                          // where the bottom middle of the sprite
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _c = new THREE.Vector3(), _f = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0);
 let spec = null, made = false;
 const listeners = new Set();
+let spriteReady = false, spriteVersion = 0, spritePending = null;
 
 function makeTexture() {   // the three frames next to each other: front, left, back
   const canvas = document.createElement('canvas'); canvas.width = CELL.w * 3; canvas.height = CELL.h;
@@ -30,7 +31,20 @@ function makeTexture() {   // the three frames next to each other: front, left, 
   return { canvas, tex };
 }
 const mine = makeTexture(), stock = makeTexture();   // mine: the player's own vehicles (the default until they make a driver); stock: everyone else's, always the default
+const streetSprite = (() => {
+  const canvas = document.createElement('canvas'); canvas.width = FRAME * SPRITE_CELLS; canvas.height = FRAME;
+  const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+  return { canvas, tex };
+})();
 const draw = (t, img) => { const g = t.canvas.getContext('2d'); g.clearRect(0, 0, t.canvas.width, t.canvas.height); g.drawImage(img, 0, 0); t.tex.needsUpdate = true; };
+function paintStreetSprite(idle, walk, complete = Array.isArray(walk) && walk.length === 4) {
+  const c = streetSprite.canvas, g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
+  const dir = ['front', 'left', 'back'];
+  const put = (frame, cell) => { if (!frame) return; g.putImageData(new ImageData(new Uint8ClampedArray(frame), FRAME, FRAME), cell * FRAME, 0); };
+  dir.forEach((d, i) => put(idle && idle[d], i));
+  for (let phase = 0; phase < 4; phase++) dir.forEach((d, i) => put(walk && walk[phase] && walk[phase][d], 3 + phase * 3 + i));
+  streetSprite.tex.needsUpdate = true; spriteReady = complete; spriteVersion++;
+}
 let stockImg = null;   // the default driver's picture, once decoded
 { const img = new Image();   // a data URL of a few KB, decoded at once; the sprites are see-through until then
   img.onload = () => { stockImg = img; draw(stock, img); if (!made) draw(mine, img); };
@@ -43,14 +57,19 @@ function paint(frames) {
   g.putImageData(out, 0, 0); mine.tex.needsUpdate = true;
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ v: 1, spec, png: mine.canvas.toDataURL('image/png') })); } catch (e) { /* private window or full: the driver lasts until the page is closed */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ v: 2, spec, png: mine.canvas.toDataURL('image/png'), spritePng: spriteReady ? streetSprite.canvas.toDataURL('image/png') : undefined })); } catch (e) { /* private window or full: the driver lasts until the page is closed */ }
 }
 (function load() {   // a saved driver: its pictures come back from the data URL (a few KB), no layers are fetched
   let s = null; try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { return; }
-  if (!s || s.v !== 1 || !s.spec || typeof s.png !== 'string' || !s.png.startsWith('data:image/png;base64,')) return;   // only our own kind of picture: a tampered save cannot make the page fetch an address
+  if (!s || (s.v !== 1 && s.v !== 2) || !s.spec || typeof s.png !== 'string' || !s.png.startsWith('data:image/png;base64,')) return;   // only our own kind of picture: a tampered save cannot make the page fetch an address
   const img = new Image();
   img.onload = () => { if (made) return; spec = s.spec; made = true; draw(mine, img); for (const f of listeners) f(); };
   img.src = s.png;
+  if (typeof s.spritePng === 'string' && s.spritePng.startsWith('data:image/png;base64,')) {
+    const token = spriteVersion, spriteImage = new Image();
+    spriteImage.onload = () => { if (token !== spriteVersion) return; const g = streetSprite.canvas.getContext('2d'); g.clearRect(0, 0, streetSprite.canvas.width, FRAME); g.drawImage(spriteImage, 0, 0, streetSprite.canvas.width, FRAME); streetSprite.tex.needsUpdate = true; spriteReady = true; for (const f of listeners) f(); };
+    spriteImage.src = s.spritePng;
+  }
 })();
 
 // ---- the billboard in the seat
@@ -75,11 +94,44 @@ function dressTo(rig, own) {
   const od = rig.dispose; rig.dispose = () => { mesh.parent && mesh.parent.remove(mesh); geo.dispose(); mat.dispose(); od(); };   // the textures are shared and stay
 }
 
+async function ensureStreetSprite() {
+  if (spriteReady) return streetSprite.tex;
+  if (spritePending) return spritePending;
+  const version = ++spriteVersion;
+  const task = (async () => {
+    const composer = await import('./driver-compose.js');
+    // A saved driver spec is restored by driver.js without opening the Garage.
+    // In a fresh session the composer manifest is therefore still unloaded;
+    // compose() expects its palettes/options/layers to be initialized first.
+    await composer.loadManifest();
+    const look = composer.cleanSpec(spec || composer.defaultSpec());
+    const out = await composer.compose(look, { includeWalk: true });
+    if (version !== spriteVersion) return ensureStreetSprite();
+    paintStreetSprite(out.idle, out.walk);
+    if (made) save();
+    for (const f of listeners) f();
+    return streetSprite.tex;
+  })();
+  spritePending = task;
+  try { return await task; } finally { if (spritePending === task) spritePending = null; }
+}
+
 export const driver = {
   has: () => made,
   spec: () => spec,
-  set(frames, s) { spec = s; made = true; paint(frames); save(); for (const f of listeners) f(); },
-  clear() { spec = null; made = false; try { localStorage.removeItem(KEY); } catch (e) { /* nothing saved */ } if (stockImg) draw(mine, stockImg); for (const f of listeners) f(); },   // before the default has decoded, its onload fills mine
+  streetTexture: () => streetSprite.tex,
+  ensureStreetSprite,
+  set(frames, s, idle, walk) {
+    spec = s; made = true; paint(frames);
+    spriteVersion++; spritePending = null;
+    if (idle) paintStreetSprite(idle, walk || [], Array.isArray(walk) && walk.length === 4); else spriteReady = false;
+    save(); for (const f of listeners) f();
+  },
+  clear() {
+    spec = null; made = false; spriteVersion++; spritePending = null; spriteReady = false;
+    streetSprite.canvas.getContext('2d').clearRect(0, 0, streetSprite.canvas.width, FRAME); streetSprite.tex.needsUpdate = true;
+    try { localStorage.removeItem(KEY); } catch (e) { /* nothing saved */ } if (stockImg) draw(mine, stockImg); for (const f of listeners) f();
+  },   // before the default has decoded, its onload fills mine
   dress(rig, own = false) { if (rig) dressTo(rig, own); },
   onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 };
