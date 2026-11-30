@@ -36,6 +36,7 @@ sys.path.insert(0, HERE)
 from bake import (KX, KZ, LAT0, LON0, area, building_height, flat, hash01, lidar_shape,  # noqa: E402
                   load_terrarium, stitch, unproj)
 from despike import despike_grid  # noqa: E402
+from props import node_item as osm_node_item, sign_data as osm_sign_data  # noqa: E402
 
 CITY = os.path.join(ROOT, "data", "city")
 WORLD = os.path.join(ROOT, "world")
@@ -80,7 +81,8 @@ def query_for(cat, b):
                 f'motorcycle_parking|post_box|telephone|fuel|cafe|bar|restaurant|ice_cream|pub|fast_food)$"]({bb});'
                 f'way["amenity"~"^(parking|fountain|marketplace|bicycle_parking|motorcycle_parking)$"]({bb});'
                 f'node["barrier"~"^(bollard|cycle_barrier|lift_gate|block)$"]({bb});'
-                f'node["highway"~"^(crossing|bus_stop|traffic_signals)$"]({bb});'
+                f'node["highway"~"^(crossing|bus_stop|traffic_signals|stop|give_way)$"]({bb});'
+                f'node["traffic_sign"~"^IT:"]({bb});'
                 f'node["public_transport"="platform"]({bb});'
                 f'node["shop"]({bb});'
                 f'node["tourism"~"^(artwork|attraction|viewpoint)$"]({bb});node["memorial"]({bb});'
@@ -292,7 +294,7 @@ def _rel_cats(t):
 
 
 def _node_is_prop(t):
-    return bool(t.get("natural") == "tree" or t.get("highway") in ("street_lamp", "crossing", "bus_stop", "traffic_signals")
+    return bool(osm_sign_data(t) or t.get("natural") == "tree" or t.get("highway") in ("street_lamp", "crossing", "bus_stop", "traffic_signals")
                 or t.get("amenity") in _AMENITY_PROPS or t.get("barrier") in ("bollard", "cycle_barrier", "lift_gate", "block")
                 or t.get("public_transport") == "platform" or t.get("shop")
                 or t.get("tourism") in ("artwork", "attraction", "viewpoint") or t.get("memorial")
@@ -1051,15 +1053,9 @@ def parse_props(files):
         if not t:
             continue
         if e["type"] == "node":
-            k = prop_kind(t)
-            if not k:
-                continue
-            x, z = proj(e["lat"], e["lon"])
-            it = {"k": k, "x": x, "z": z}
-            for src, dst in PROP_TAGS:
-                if t.get(src):
-                    it[dst] = t[src]
-            items.append(it)
+            item = osm_node_item(e)
+            if item:
+                items.append(item)
         elif e["type"] == "way" and e.get("geometry"):
             pts = way_pts(e)
             if len(pts) < 2:
@@ -1080,62 +1076,6 @@ def parse_props(files):
             rec["_c"] = cx_cz(pts)
             areas.append(rec)
     return items, areas
-
-
-PROP_TAGS = (("species", "sp"), ("genus", "ge"), ("leaf_type", "lt"), ("leaf_cycle", "lc"), ("height", "h"),
-             ("name", "n"), ("shop", "shop"), ("direction", "dir"), ("lamp_mount", "mount"), ("support", "support"),
-             ("denotation", "den"), ("crossing", "cr"), ("traffic_signals", "ts"), ("lamp_type", "ltype"),
-             ("waste", "waste"), ("backrest", "back"), ("seats", "seats"), ("capacity", "cap"),
-             ("artwork_type", "art"), ("amenity", "am"), ("outdoor_seating", "out"), ("memorial", "mem"),
-             ("tourism", "tour"), ("man_made", "mm"))
-
-
-def prop_kind(t):
-    """Same mapping as tools/props.py kind_of (kept in sync by hand, props.js expects these kinds)."""
-    if t.get("natural") == "tree":
-        return "tree"
-    h = t.get("highway")
-    if h == "street_lamp":
-        return "lamp"
-    if h == "crossing":
-        return "crossing"
-    if h == "bus_stop" or t.get("public_transport") == "platform":
-        return "busstop"
-    if h == "traffic_signals":
-        return "signal"
-    a = t.get("amenity")
-    if a in ("waste_disposal", "recycling"):
-        return "bin_big"
-    if a == "waste_basket":
-        return "bin_small"
-    if a == "bench":
-        return "bench"
-    if a == "fountain":
-        return "fountain"
-    if a == "drinking_water":
-        return "water"
-    if a in ("bicycle_parking", "motorcycle_parking"):
-        return "bikepark"
-    if a in ("cafe", "bar", "restaurant", "ice_cream", "pub", "fast_food"):
-        return "cafe"
-    if a == "post_box":
-        return "postbox"
-    if a == "telephone":
-        return "phone"
-    if a == "fuel":
-        return "fuel"
-    if t.get("emergency") == "fire_hydrant":
-        return "hydrant"
-    if t.get("barrier") in ("bollard", "block", "cycle_barrier", "lift_gate"):
-        return "bollard"
-    if t.get("tourism") == "artwork" or t.get("memorial") or t.get("historic") in (
-            "memorial", "monument", "wayside_cross", "wayside_shrine"):
-        return "monument"
-    if t.get("man_made") in ("flagpole", "street_cabinet", "surveillance", "utility_pole", "pole"):
-        return t["man_made"]
-    if t.get("shop"):
-        return "shop"
-    return None
 
 
 # ----------------------------------------------------------------------------------------------
