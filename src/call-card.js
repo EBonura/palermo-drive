@@ -65,7 +65,7 @@ export function createCallCard({ T, eur }) {
   const touch = document.documentElement.classList.contains('touch') || !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
   const answer = () => { if (on && !said) said = 'yes'; };
   el.addEventListener('click', e => { e.stopPropagation(); answer(); });
-  addEventListener('keydown', e => { if (on && e.code === 'KeyQ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA/.test(e.target?.tagName || '')) answer(); });
+  addEventListener('keydown', e => { if (on && e.code === 'KeyQ' && !e.defaultPrevented && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA/.test(e.target?.tagName || '')) answer(); });
 
   // the faces: the atlas index, fetched once, the first time a call rings
   let index = null, asked = false, wantPed = null;
