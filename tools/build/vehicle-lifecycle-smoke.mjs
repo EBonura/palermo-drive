@@ -11,8 +11,10 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const checkCleanup = process.argv.includes('--cleanup');
 const checkContact = process.argv.includes('--contact');
 const checkEndurance = process.argv.includes('--endurance');
+const checkBusBike = process.argv.includes('--bus-bike');
+const touchControls = checkBusBike && process.argv.includes('--touch');
 page.on('pageerror', e => errors.push(e.message));
-await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1 });
+await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1, hasTouch: touchControls });
 await page.setRequestInterception(true);
 page.on('request', req => { const m = req.url().match(/^https:\/\/cdn\.jsdelivr\.net(\/npm\/.*)$/); if (m) req.continue({ url: `http://127.0.0.1:${port}/__cdn${m[1]}` }); else req.continue(); });
 async function findTraffic(excludeModel, category = 'cars') {
@@ -43,6 +45,81 @@ async function teleport(lat, lon) {
     const [x, z] = game.proj(lat, lon);
     return new Promise(resolve => game.world.teleport(x, z, () => { game.placeAt(x, z); resolve(); }));
   }, { lat, lon });
+}
+async function verifyBusBike() {
+  await teleport(38.1092, 13.3655);
+  await key('KeyE');
+  const bus = await findTraffic(null, 'bus');
+  await key('KeyE');
+  const driven = await state();
+  if (driven.foot || driven.street?.model !== bus.model || driven.street.color !== bus.color) throw new Error('Could not board the bus from traffic');
+  await key('KeyC');
+  const interior = await page.evaluate(() => {
+    const { car, camera, scene } = game, dx = camera.position.x - car.x, dz = camera.position.z - car.z;
+    return { visible: scene.getObjectByName('cockpit-bus-cabin')?.visible, shell: scene.getObjectByName('player-street-vehicle').visible,
+      gauge: scene.getObjectByName('cockpit-bus-instruments')?.material.map.version,
+      eyeHeight: camera.position.y - game.groundY(car.x, car.z) - (car.deck || 0),
+      eyeForward: dx * Math.sin(car.th) + dz * Math.cos(car.th) };
+  });
+  if (!interior.visible || interior.shell || !interior.gauge || interior.eyeHeight < 2 || interior.eyeForward < 4) throw new Error(`Wrong bus driver view: ${JSON.stringify(interior)}`);
+  const screenshot = name => page.screenshot({ path: path.join(process.env.TEMP || process.cwd(), `palermo-${name}${touchControls ? '-touch' : ''}.png`) });
+  await screenshot('bus-interior');
+  await page.keyboard.press('KeyC');
+  await page.waitForFunction(() => game.vehicle.camState.mode === 2 && game.camera.near === 0.5, { timeout: 5000 });
+  const front = await page.evaluate(() => {
+    const { car, camera, scene } = game, dx = camera.position.x - car.x, dz = camera.position.z - car.z;
+    return { visible: scene.getObjectByName('player-street-vehicle').visible, offset: dx * Math.sin(car.th) + dz * Math.cos(car.th), halfLength: game.vehicle.streetInfo().length / 2 };
+  });
+  if (!front.visible || front.offset <= front.halfLength) throw new Error('Bus front camera is behind the front panel');
+  for (let i = 0; i < 3; i++) await key('KeyC');
+  const displays = await page.evaluate(() => {
+    const { scene, renderer } = game;
+    const mirrors = scene.getObjectByName('cockpit-mirrors');
+    return { mirrors: mirrors?.visible && scene.getObjectByName('cockpit-bus-mirrors')?.visible, tablet: scene.getObjectByName('cockpit-radio-tablet')?.visible,
+      map: scene.getObjectByName('cockpit-navigation-phone')?.visible, targetRestored: renderer.getRenderTarget() === null };
+  });
+  if (Object.values(displays).some(value => !value)) throw new Error('Missing bus mirrors, tablet or navigation');
+  await screenshot('bus-mirrors');
+  await key('KeyE');
+  if (!(await state()).foot || await page.evaluate(() => game.scene.getObjectByName('player-cockpit').visible)) throw new Error('Bus cabin stayed visible on foot');
+  await key('KeyQ');
+  if ((await state()).street?.id !== driven.street.id || !await page.evaluate(() => game.scene.getObjectByName('player-cockpit').visible)) throw new Error('Bus cabin was not restored after reboarding');
+  await key('KeyE');
+  const bike = await findTraffic(null, 'moto');
+  await key('KeyE');
+  if ((await state()).street?.model !== bike.model) throw new Error('Could not board the traffic motorcycle');
+
+  // Keep the real physics and input enabled on the unobstructed stadium pitch.
+  const stadium = [38.1528194, 13.3420112];
+  await teleport(...stadium);
+  await page.evaluate(([lat, lon]) => {
+    game.placeAt(...game.proj(lat, lon), 0);
+    game.vehicle.camState.mode = 0;
+  }, stadium);
+  async function pressControl(code, selector) {
+    if (!touchControls) { await page.keyboard.down(code); return () => page.keyboard.up(code); }
+    const pad = await page.waitForSelector(selector, { visible: true });
+    const { x, y } = await pad.clickablePoint();
+    const touch = await page.touchscreen.touchStart(x, y);
+    return () => touch.end();
+  }
+  let releaseGas, releaseWheelie;
+  try {
+    await page.waitForFunction(isTouch => isTouch || (!!document.querySelector('.pd-wheelie-hint:not([hidden])') && document.querySelector('.pd-wheelie-hint').textContent.includes('W + X')), { timeout: 3000 }, touchControls);
+    const launchLift = await page.evaluate(() => game.car.wheelie);
+    releaseWheelie = await pressControl('KeyX', '.tc .p-wheelie');
+    releaseGas = await pressControl('KeyW', '.tc .p-gas');
+    await page.waitForFunction(() => game.car.wheelie > 0.6, { timeout: 4000 });
+    const lift = await page.evaluate(() => ({ angle: game.car.wheelie, meshPitch: game.scene.getObjectByName('player-street-vehicle').rotation.x }));
+    if (lift.angle <= launchLift + 0.3 || lift.meshPitch >= -0.58) throw new Error(`Traffic motorcycle did not visibly lift from launch: ${JSON.stringify(lift)}`);
+    await screenshot('motorcycle-wheelie');
+    await releaseWheelie(); releaseWheelie = null;
+    await page.waitForFunction(() => game.car.wheelie < 0.13, { timeout: 4000 });
+    return { bus: bus.model, interior, front, displays, bike: bike.model, controls: touchControls ? 'touch' : 'keyboard', launchLift, lift };
+  } finally {
+    await releaseWheelie?.();
+    await releaseGas?.();
+  }
 }
 async function verifyEndurance() {
   const areas = [[38.1157, 13.3612], [38.1092, 13.3655], [38.1315626, 13.3408256]];
@@ -234,9 +311,12 @@ async function returnTo(id) {
   throw new Error(`No accessible approach to abandoned vehicle ${id}`);
 }
 try {
-  await page.goto(`http://127.0.0.1:${port}/?debug&fixres`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.goto(`http://127.0.0.1:${port}/?debug&fixres${touchControls ? '&touch' : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => window.game?.car && !document.getElementById('loading'), { timeout: 90000 });
-  if (checkEndurance) {
+  if (checkBusBike) {
+    console.log(JSON.stringify({ result: await verifyBusBike(), errors }, null, 2));
+    if (errors.length) process.exitCode = 1;
+  } else if (checkEndurance) {
     const samples = await verifyEndurance();
     console.log(JSON.stringify({ samples, errors }, null, 2));
     if (errors.length) process.exitCode = 1;

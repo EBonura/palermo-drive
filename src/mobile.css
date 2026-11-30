@@ -43,6 +43,8 @@ html.touch .tc {
 .tc-steer .pad { bottom: var(--edge-b); width: calc(var(--pad) * 1.05); height: calc(var(--pad) * 1.3); }
 .tc-steer .p-left { left: var(--edge-l); }
 .tc-steer .p-right { left: calc(var(--edge-l) + var(--pad) * 1.05); }
+.tc .p-wheelie { display: none; }
+html.pd-bike:not(.pd-on-foot) .tc-steer .p-wheelie { display: flex; left: var(--edge-l); bottom: calc(var(--edge-b) + var(--pad) * 1.3); height: calc(var(--pad) * .68); }
 
 .tc-drive .p-gas { right: var(--edge-r); bottom: var(--edge-b); width: calc(var(--pad) * 1.05); height: calc(var(--pad) * 1.6); background-color: rgba(120,230,140,.14); }
 .tc-drive .p-gas.on { background-color: rgba(120,230,140,.42); }

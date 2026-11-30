@@ -80,6 +80,7 @@ const S = {
   nameLabel: ['Il tuo nome', 'Your name'], namePh: ['Nome', 'Name'], netOn: ['Online', 'Online'], netOff: ['Offline', 'Offline'],
   controls: ['Comandi', 'Controls'], ctlKb: ['Tastiera', 'Keyboard'], ctlPad: ['Controller', 'Gamepad'], ctlTouch: ['Schermo tattile', 'Touch screen'],
   ctlDrive: ['Guida: gas, retro, sterzo', 'Drive: gas, reverse, steer'], ctlHand: ['Freno a mano / salta a piedi', 'Handbrake / jump on foot'], ctlNitro: ['Nitro / Shift corre a piedi', 'Nitro / Shift runs on foot'], ctlFootJump: ['Nitro / salta a piedi', 'Nitro / jump on foot'], ctlHorn: ['Clacson', 'Horn'],
+  ctlWheelie: ['Tieni premuti W + X mentre acceleri in moto', 'Hold W + X while accelerating on a motorcycle'],
   ctlDrink: ['Bevi (alla porta di un pub o al rave, dopo il tramonto)', 'Drink (at a pub door or the rave, after dark)'],
   ctlFly: ['Vola / F futti a lignati', 'Fly / F throw hands'],
   ctlSwap: ['Cambia mezzo', 'Swap vehicle'], ctlCam: ['Cambia visuale / centra la camera a piedi', 'Change view / centre camera on foot'], ctlReset: ['Torna in strada', 'Back on the road'],
@@ -986,11 +987,11 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     const i = lang === 'it' ? 0 : 1, touchUI = root.classList.contains('touch');
     const sect = k => `<div class="pd-ctlh">${esc(S[k][i])}</div>`;
     const row = (keys, k) => `<div class="pd-ctlr"><span class="pd-ctlk">${keys.map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span><span class="pd-ctlt">${esc(S[k][i])}</span></div>`;
-    const kb = [[['W', 'A', 'S', 'D', '←↑↓→'], 'ctlDrive'], [['E'], 'ctlExitCar'], [['Q'], 'ctlEnterCar'], [['E'], 'ctlStealCar'], [['Space'], 'ctlHand'], [['Shift'], 'ctlNitro'], [['H'], 'ctlHorn'], [['B'], 'ctlDrink'], [['F'], 'ctlFly'], [['V'], 'ctlSwap'], [['C'], 'ctlCam'], [['Z', 'X'], 'ctlFootLook'], [['R'], 'ctlReset'],
+    const kb = [[['W', 'A', 'S', 'D', '←↑↓→'], 'ctlDrive'], [['W', '+', 'X'], 'ctlWheelie'], [['E'], 'ctlExitCar'], [['Q'], 'ctlEnterCar'], [['E'], 'ctlStealCar'], [['Space'], 'ctlHand'], [['Shift'], 'ctlNitro'], [['H'], 'ctlHorn'], [['B'], 'ctlDrink'], [['F'], 'ctlFly'], [['V'], 'ctlSwap'], [['C'], 'ctlCam'], [['Z', 'X'], 'ctlFootLook'], [['R'], 'ctlReset'],
       [['G'], 'ctlMap'], [['1 - 9'], 'ctlJump'], [['M'], 'ctlNext'], [['N'], 'ctlRadio'], [['K'], 'ctlStation'], [['T'], 'ctlTalk'], [['Esc', 'P'], 'ctlMenu'], [['?', 'F1'], 'ctlThis']];
-    const pad = [[['◎'], 'ctlPadSteer'], [['◎'], 'ctlPadWalk'], [['RS'], 'ctlFootLook'], [['RT'], 'ctlPadGas'], [['RT'], 'ctlPadRun'], [['LT'], 'ctlPadRev'], [['A'], 'ctlFootJump'], [['X'], 'ctlPadPunch'], [['B'], 'ctlHorn'], [['LB'], 'ctlPadExit'], [['RB'], 'ctlFly'], [['RB'], 'ctlPadEnter'], [['Y'], 'ctlCam'], [['L3'], 'ctlReset'], [['R3'], 'ctlPadPlayers'], [['D-pad'], 'ctlPadMore'],
+    const pad = [[['◎'], 'ctlPadSteer'], [['◎'], 'ctlPadWalk'], [['RS'], 'ctlFootLook'], [['RT', '+', 'RS ↓'], 'ctlWheelie'], [['RT'], 'ctlPadGas'], [['RT'], 'ctlPadRun'], [['LT'], 'ctlPadRev'], [['A'], 'ctlFootJump'], [['X'], 'ctlPadPunch'], [['B'], 'ctlHorn'], [['LB'], 'ctlPadExit'], [['RB'], 'ctlFly'], [['RB'], 'ctlPadEnter'], [['Y'], 'ctlCam'], [['L3'], 'ctlReset'], [['R3'], 'ctlPadPlayers'], [['D-pad'], 'ctlPadMore'],
       [['Start'], 'ctlStart'], [['Select'], 'ctlSelect'], [['D-pad', '◎'], 'ctlMove'], [['A'], 'ctlOk'], [['B'], 'ctlBack'], [['Y'], 'ctlPadMap'], [['◎ L'], 'ctlPadPan'], [['◎ R', 'A'], 'ctlPadPoint'], [['LT', 'RT'], 'ctlPadZoom']];
-    const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['RETRO'], 'ctlRev'], [['FRENO'], 'ctlHand'], [['NOS'], 'ctlNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
+    const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [[T('IMPENNA', 'WHEELIE')], 'ctlWheelie'], [['RETRO'], 'ctlRev'], [['FRENO'], 'ctlHand'], [['NOS'], 'ctlNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
       [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink']];
     const hasPad = document.documentElement.classList.contains('pd-gp-seen') || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
     ctlGrid.innerHTML = (touchUI ? sect('ctlTouch') + tc.map(r => row(...r)).join('') + row([''], 'ctlWalk') : sect('ctlKb') + kb.map(r => row(...r)).join('')) + (hasPad ? sect('ctlPad') + pad.map(r => row(...r)).join('') : '');

@@ -65,8 +65,9 @@ Stu gioco è gratis e open source, si u pagaisti ti futtiaru i picciuli.
 | Walk / run on foot | WASD or arrow keys / hold Shift | movement pads |
 | Look around on foot | drag the scene with the mouse, or use Z / X | drag the scene |
 | Jump / punch (**Futti a lignati**) on foot | Space / F | jump / punch buttons |
+| Wheelie on a motorcycle | Hold W + X while accelerating on a motorcycle, or hold RT and pull the right stick down on a controller | Hold Impenna while using Gas |
 
-In a car, C cycles through chase, interior, bonnet, distant chase, interior with tablet, interior with mirrors, and overhead. See the [gameplay audit](docs/gameplay-piedi/AUDIT.md) for the controls and verification details.
+In a car or bus, C cycles through chase, interior, bonnet or front, distant chase, interior with tablet, interior with mirrors, and overhead. See the [gameplay audit](docs/gameplay-piedi/AUDIT.md) for the controls and verification details.
 
 ## Run it locally
 

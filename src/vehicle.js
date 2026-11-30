@@ -16,7 +16,7 @@ import { D, groundY, hooks } from './core.js';
 import { garage, cleanLook, lookKey, LIVERIES as ALL_LIVERIES, VEHICLES } from './garage.js';
 import { buildVehicleModel, buildLocalRig, repaint, tickShared, geoKey } from './vehicle-models.js';
 import { createVehicleAudio } from './vehicle-audio.js';
-import { createRadioTablet, createNavigationPhone, createCockpitMirrors } from './cockpit-display.js';
+import { createRadioTablet, createNavigationPhone, createCockpitMirrors, createBusCabin } from './cockpit-display.js';
 import { createVehicleEvents } from './vehicle-events.js';
 import { createSphere } from './vehicle-sphere.js';
 import { createWater, WET_TOP, WET_GRIP } from './vehicle-water.js';   // floats: drive on the sea (src/vehicle-water.js)
@@ -113,6 +113,7 @@ export function createVehicle(env) {
     clearStreetVisual(); if (!data?.geometry || !data.material) return;
     streetData = data;
     const root = new THREE.Group(), mesh = new THREE.InstancedMesh(data.geometry, data.material, 1), m = new THREE.Matrix4();
+    root.name = 'player-street-vehicle';
     m.compose(new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(...(data.scale || [1, 1, 1])));
     mesh.setMatrixAt(0, m); mesh.setColorAt(0, data.color || new THREE.Color(0xffffff)); mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -374,7 +375,8 @@ export function createVehicle(env) {
       const v1 = Math.hypot(car.vx, car.vz);
       const delta = T.lock / (1 + (v1 / T.lockV) ** 2);
       const wCap = T.aGrip * 0.92 * (1 - T.tipGrip * car.tip) * (1 - 0.75 * car.gripLoss) / Math.max(Math.abs(vf), 3);
-      const wN = clamp(vf * Math.tan(delta * car.sIn) / T.L, -wCap, wCap) * (1 - 0.5 * car.wheelie / (T.wheelie || 1));
+      const wheelLift = T.bike ? Math.min(1, car.wheelie / T.wheelie) : 0;
+      const wN = clamp(vf * Math.tan(delta * car.sIn) / T.L, -wCap, wCap) * (1 - 0.5 * wheelLift);
       let wT = wN;
       if (d > 0.01) {
         const psiV = Math.atan2(car.vx, car.vz);
@@ -427,11 +429,17 @@ export function createVehicle(env) {
     const lx = cs, lz = -sn;
     const side = SPHERE ? sphere.state.side : (gB(car.x + lx * 0.8, car.z + lz * 0.8) - gB(car.x - lx * 0.8, car.z - lz * 0.8)) / 1.6;
     if (T.bike) {
-      // lean into the corner: a damped spring on the bank angle (so a pothole can kick it); wheelie from the throttle at low speed
+      // Lean into corners. Give a small lift on launch, with a larger lift on request.
       const bt = clamp(car.ay * T.bankGain, -T.bankMax, T.bankMax) * sstep(1.5, 5, Math.abs(vf));
       car.bankV += (-90 * (car.bank - bt) - 12 * car.bankV) * dt; car.bank += car.bankV * dt; car.bank = clamp(car.bank, -1.1, 1.1);
-      const wT = T.wheelie * Math.max(car.thr, car.nosAmt) * (car.gear <= 2 ? 1 : 0) * (1 - sstep(T.wheelV * 0.5, T.wheelV, vf)) * (vf > -0.5 && !car.braking ? 1 : 0) * (1 + 0.4 * car.nosAmt);
-      car.wheelie += (wT - car.wheelie) * Math.min(1, (wT > car.wheelie ? 4.5 : 2.5) * dt);
+      const canLift = !down && !hb && !car.braking && !flying && !jumping && wet < 0.05;
+      const automaticLift = T.wheelie * 0.3 * Math.max(car.thr, car.nosAmt) * (1 - sstep(T.wheelV * 0.5, T.wheelV, vf));
+      // Manual wheelies stay available while riding (not only in first/second gear),
+      // so X + throttle works from the launch through normal city speed.
+      const manualLift = Math.min(0.68, Math.max(0.62, T.wheelie * 1.85)) * (1 - sstep(T.wheelV * 0.9, T.wheelV * 1.8, vf));
+      let wT = 0;
+      if (canLift && vf > -0.5) wT = keys.KeyX && up && vf > 0.1 ? manualLift : automaticLift;
+      car.wheelie += (wT - car.wheelie) * Math.min(1, (wT > car.wheelie ? 9 : 2.5) * dt);
       // high-side: a big pothole hit (roadwear sets kickT) dips the bike, then flicks it hard to the other side; it never falls over
       car.hsCool -= dt;
       if (car.hsT > 0) {
@@ -440,7 +448,7 @@ export function createVehicle(env) {
       } else if (car.kickT > 0.3 && vf > 7 && car.hsCool <= 0) {
         car.hsT = 1.1; car.hsSgn = car.kickSgn || (Math.random() < 0.5 ? 1 : -1); car.hsCool = 2.5; car.bankV += car.hsSgn * 3.2;
       }
-      car.tip += (car.wheelie / T.wheelie - car.tip) * Math.min(1, 8 * dt);   // "two wheels" for the missions bonus is the wheelie
+      car.tip += (Math.min(1, car.wheelie / T.wheelie) - car.tip) * Math.min(1, 8 * dt);   // "two wheels" for the missions bonus is the wheelie
       car.lean = clamp(car.bank / T.bankMax, -1, 1);
     } else {
       const tipT = Math.max(clamp((Math.abs(car.ay) - T.tipA0) / T.tipA1, 0, 1) * sstep(7, 12, Math.abs(vf)) * (1 - 0.8 * d), car.kickT);
@@ -525,7 +533,7 @@ export function createVehicle(env) {
 
   // ---------- camera ----------
   const camState = { mode: 0, init: false, pos: new THREE.Vector3() };
-  let cockpit = null, cockpitWheel = null, tablet = null, phone = null, mirrors = null, lastCameraMode = null, interiorActive = false;
+  let cockpit = null, carCabin = null, cockpitWheel = null, busCabin = null, tablet = null, phone = null, mirrors = null, lastCameraMode = null, interiorActive = false;
   const carCameraNames = ['Esterna', 'Interna', 'Cofano', 'Distante', 'Interna con tablet', 'Interna con specchietti', 'Dall’alto'];
   const otherCameraNames = ['Esterna', 'Distante', 'Cofano', 'Dall’alto'];
   const carCameraEnglish = ['Chase', 'Cockpit', 'Hood', 'Far chase', 'Cockpit with tablet', 'Cockpit with mirrors', 'Top-down'];
@@ -533,16 +541,18 @@ export function createVehicle(env) {
   // Model-space driver eye, below the roof and behind the front glass.
   // The taxi and the two police models use the same sedan shell.
   const sedanEye = { x: 0.34, y: 1.24, z: -0.28 };
+  const busEye = { x: 0.64, y: 2.26, z: 4.62 };
   const streetCockpitEyes = new Map([
     ['panda', { x: 0.31, y: 1.33, z: -0.33 }],
     ['punto', { x: 0.32, y: 1.27, z: -0.22 }],
     ['smart', { x: 0.28, y: 1.34, z: 0.02 }],
     ['taxi', sedanEye], ['polizia', sedanEye], ['carab', sedanEye],
+    ['bus', busEye], ['teamBus', busEye],
   ]);
-  function isCameraCar() { return streetData && !previewing ? streetCockpitEyes.has(streetData.model) : !!rig?.A?.cockpitEye; }
-  function makeCockpit() {
+  function cockpitAnchor() { return streetData && !previewing ? streetCockpitEyes.get(streetData.model) : rig?.A?.cockpitEye; }
+  function makeCarCabin() {
     const root = new THREE.Group();
-    root.name = 'player-cockpit';
+    root.name = 'cockpit-car-cabin';
     const material = color => new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, transparent: true });
     const dark = material(0x34363c), trim = material(0x626267), rim = material(0x17181c);
     const box = (w, h, d, x, y, z, mat, order = 1000) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); mesh.position.set(x, y, z); mesh.renderOrder = order; root.add(mesh); return mesh; };
@@ -566,7 +576,7 @@ export function createVehicle(env) {
     const hub = new THREE.Mesh(new THREE.CircleGeometry(0.053, 16), rim);
     hub.position.z = 0.017; hub.renderOrder = 1005; wheel.add(hub);
     root.add(wheel);
-    root.frustumCulled = false; root.visible = false; scene.add(root); cockpitWheel = wheel; return root;
+    cockpit.add(root); cockpitWheel = wheel; return root;
   }
   const camClear = createCameraClear({ scene, groundY });
   const cam = { pull: 1, ang: 0, fov: baseFov, trauma: 0, kick: 0, mom: 0, nosEnv: 0, roll: 0, t: 0, lastNosId: 0, lastHit: 0, look: new THREE.Vector3(), up: new THREE.Vector3() };
@@ -590,7 +600,7 @@ export function createVehicle(env) {
   }
   function cycleCamera() {
     if (car.onFoot) { resetFootView(); return; }
-    const carViews = isCameraCar();
+    const carViews = !!cockpitAnchor();
     camState.mode = (normalizeCameraMode(camState.mode, carViews) + 1) % (carViews ? carCameraNames.length : otherCameraNames.length);
   }
   function resetFootView() {
@@ -602,8 +612,9 @@ export function createVehicle(env) {
     car.footViewHeading = wrap(car.footViewHeading + yaw);
     car.footViewPitch = clamp((car.footViewPitch || 0) + pitch, -0.3, 0.75);
   }
-  function drawCockpitDisplays(renderer, radioView, now, drawPedestrians, minimap, street) {
+  function drawCockpitDisplays(renderer, radioView, now, drawPedestrians, minimap, street, units) {
     if (!cockpit?.visible) return;
+    if (busCabin?.root.visible) busCabin.update(car, units);
     if (tablet?.root.visible) tablet.update(radioView);
     if (phone?.root.visible) phone.update(minimap, street, now);
     if (mirrors?.root.visible) mirrors.render(renderer, scene, camera, car, cockpit, now, drawPedestrians);
@@ -615,22 +626,25 @@ export function createVehicle(env) {
   function updateCamera(dt) {
     dt = clamp(dt, 0, 0.1);
     cam.t += dt;
-    const carViews = isCameraCar();
+    const anchor = cockpitAnchor(), carViews = !!anchor;
+    const busLength = anchor === busEye ? streetData.length : 0;
     const m = camState.mode = normalizeCameraMode(camState.mode, carViews);
     const walking = !!car.onFoot;
     const showMirrors = carViews && m === 5;
     const showDisplays = carViews && (m === 4 || showMirrors);
     const interior = !walking && carViews && (m === 1 || showDisplays);
     const overhead = !walking && m === (carViews ? 6 : 3);
-    if (interior !== interiorActive) { interiorActive = interior; applyVehicleVisibility(); }
+    const interiorChanged = interior !== interiorActive;
+    if (interiorChanged) { interiorActive = interior; applyVehicleVisibility(); }
     if (cockpit) cockpit.visible = interior;
     if (!walking && lastCameraMode !== m) {
       if (lastCameraMode !== null) {
         camState.pos.copy(camera.position);
-        camState.init = !overhead;
+        camState.init = !overhead && !(busLength && (interiorChanged || m === 2 || lastCameraMode === 2));
         const english = document.documentElement.lang === 'en';
         const names = carViews ? (english ? carCameraEnglish : carCameraNames) : (english ? otherCameraEnglish : otherCameraNames);
-        dispatchEvent(new CustomEvent('pd-toast', { detail: { text: names[m], ms: 1500 } }));
+        const label = busLength && m === 2 ? (english ? 'Front' : 'Frontale') : names[m];
+        dispatchEvent(new CustomEvent('pd-toast', { detail: { text: label, ms: 1500 } }));
       }
       lastCameraMode = m;
     }
@@ -665,31 +679,40 @@ export function createVehicle(env) {
     cam.roll += (rollT - cam.roll) * Math.min(1, 8 * dt);
 
     if (interior) {
-      if (!cockpit) cockpit = makeCockpit();
+      if (!cockpit) {
+        cockpit = new THREE.Group(); cockpit.name = 'player-cockpit'; scene.add(cockpit);
+      }
+      if (busLength && !busCabin) busCabin = createBusCabin(cockpit);
+      if (!busLength && !carCabin) carCabin = makeCarCabin();
+      if (busCabin) busCabin.root.visible = !!busLength;
+      if (carCabin) carCabin.visible = !busLength;
       if (showDisplays && !tablet) tablet = createRadioTablet(cockpit);
       if (!phone) phone = createNavigationPhone(cockpit);
       if (showMirrors && !mirrors) mirrors = createCockpitMirrors(cockpit);
       const horizontalScale = Math.min(1, camera.aspect / 1.55);
       cockpit.scale.x = horizontalScale;
-      if (tablet) { tablet.root.visible = showDisplays; tablet.root.position.set(0.34, -0.32, -1.32); }
-      phone.root.position.set(showDisplays ? 0.81 : 0.51, -0.31, -1.38);
+      if (tablet) { tablet.root.visible = showDisplays; tablet.root.position.set(0.34, busLength ? -0.42 : -0.32, -1.32); }
+      phone.root.position.set(showDisplays ? 0.81 : 0.51, busLength ? -0.34 : -0.31, -1.38);
       phone.root.rotation.z = -0.035;
-      if (mirrors) mirrors.root.visible = showMirrors;
+      if (mirrors) { mirrors.root.visible = showMirrors; if (showMirrors) mirrors.setBusLength(busLength); }
       const street = previewing ? null : streetData;
-      const anchor = street ? streetCockpitEyes.get(street.model) : rig.A.cockpitEye;
       const scale = street?.scale;
       const side = anchor.x * (scale?.[0] ?? 1), forward = anchor.z * (scale?.[2] ?? 1) - (showDisplays ? 0.18 : 0);
       const eye = anchor.y * (scale?.[1] ?? 1) + (showDisplays ? 0.06 : 0);
       _p.set(car.x + Math.cos(car.th) * side + f.x * forward, gy + eye, car.z - Math.sin(car.th) * side + f.z * forward);
       if (!camState.init) camState.pos.copy(_p); else camState.pos.lerp(_p, 1 - Math.exp(-12 * dt));
       camera.position.copy(camState.pos);
-      camera.lookAt(_p.x + f.x * 24, _p.y - (showDisplays ? 1.2 : 0), _p.z + f.z * 24);
+      const lookDown = busLength ? 2.1 : showDisplays ? 1.2 : 0;
+      camera.lookAt(_p.x + f.x * 24, _p.y - lookDown, _p.z + f.z * 24);
       setNear(0.08); cockpit.position.copy(camera.position); cockpit.quaternion.copy(camera.quaternion); cockpit.visible = true;
-      cockpitWheel.rotation.z = -car.steer * 1.5; camState.init = true;
+      if (!busLength) cockpitWheel.rotation.z = -car.steer * 1.5;
+      camState.init = true;
       return;
     }
     if (m === 2 && !walking) { // bonnet
-      _p.set(car.x + f.x * 0.3 + sx, gy0 + car.lift + car.hop * 0.7 + T.eye + sy, car.z + f.z * 0.3 + sz);
+      const front = busLength ? busLength / 2 + 0.15 : 0.3;
+      const eye = busLength ? busEye.y : T.eye;
+      _p.set(car.x + f.x * front + sx, gy0 + car.lift + car.hop * 0.7 + eye + sy, car.z + f.z * front + sz);
       if (!camState.init) camState.pos.copy(_p); else camState.pos.lerp(_p, 1 - Math.exp(-12 * dt));
       camera.position.copy(camState.pos);
       camera.lookAt(car.x + f.x * 20, gy + 1.2 + (groundY(car.x + f.x * 20, car.z + f.z * 20) - gy0), car.z + f.z * 20);
@@ -705,6 +728,7 @@ export function createVehicle(env) {
     else if (overhead) { dist0 = 3; h = 130; }
     else if (carViews && m === 3) { dist0 = 10 * T.camK; h = 5 * T.camK; }
     else if (!carViews && m === 1) { dist0 = 13 * T.camK; h = 7 * T.camK; }
+    if (busLength && !walking && !overhead) { dist0 += busLength * 0.29; h += 0.65; }
     const hi = car.flying ? sstep(0, 25, car.agl) : 0;   // up in the air the camera backs off a little, to show the city under the wings
     const chaseEffects = !walking && m < 2;
     const dist = dist0 + (chaseEffects ? sp01 * 1.8 + cam.nosEnv * 0.7 + hi * 3.5 + cam.mom * 7 : 0);   // cam.mom: a scripted moment (api.camMoment) backs the camera off
@@ -777,7 +801,9 @@ export function createVehicle(env) {
     if (prev) prev.dispose();
     rearZ = -Math.min(...rig.tpl.wheels.map(w => w.z)); rearTrack = A.rearTrack;
     car.wheelPts = rig.tpl.wheels.map(w => ({ lx: w.x, fz: w.z, side: Math.abs(w.x) < 0.05 ? 0 : Math.sign(w.x), pitch: w.z > 0 ? 1 : -1 }));
+    if (car.type !== look.type) car.wheelie = 0;
     car.type = look.type; car.kind = A.kind; car.livery = look.livery;
+    document.documentElement.classList.toggle('pd-bike', A.kind === 'bike');
     applyStrip();
     applyPreset(look.type);
     camState.init = false;
@@ -831,8 +857,21 @@ export function createVehicle(env) {
     const wv = car.wet || 0;   // floats: the body bobs and sways on the water
     const visualPose = parkedPose || car;
     g.position.set(visualPose.x, parkedPose ? (parkedPose.y ?? groundY(visualPose.x, visualPose.z)) : groundY(visualPose.x, visualPose.z) + car.lift + car.hop + wv * 0.07 * Math.sin(now * 2.3), visualPose.z); g.rotation.y = visualPose.th;
-    if (streetVisual) { streetVisual.position.copy(g.position); streetVisual.rotation.y = visualPose.th; }
-    const P = _pose; P.speed = Math.abs(car.vf); P.pitch = car.pitch + wv * 0.03 * Math.sin(now * 1.7); P.roll = car.roll + wv * 0.04 * Math.sin(now * 1.3 + 1); P.lean = car.lean; P.steer = car.steer; P.spin = car.spin; P.t = now; P.lockRear = !!keys.Space && Math.abs(car.vf) > 1;
+    if (streetVisual) {
+      streetVisual.position.copy(g.position);
+      const pitch = T.bike && !parkedPose && !previewing ? -car.wheelie : 0;
+      streetVisual.rotation.set(pitch, visualPose.th, 0, 'YXZ');
+      if (pitch) {
+        // The traffic mesh is baked as one piece. Rotate it about its rear tyre.
+        const rear = streetData.length * 0.32;
+        const longitudinal = rear * (Math.cos(pitch) - 1);
+        streetVisual.position.x += Math.sin(visualPose.th) * longitudinal;
+        streetVisual.position.y -= Math.sin(pitch) * rear;
+        streetVisual.position.z += Math.cos(visualPose.th) * longitudinal;
+      }
+    }
+    const parkedBike = parkedPose && T.bike;
+    const P = _pose; P.speed = Math.abs(car.vf); P.pitch = parkedBike ? 0 : car.pitch + wv * 0.03 * Math.sin(now * 1.7); P.roll = car.roll + wv * 0.04 * Math.sin(now * 1.3 + 1); P.lean = parkedBike ? 0 : car.lean; P.steer = car.steer; P.spin = car.spin; P.t = now; P.lockRear = !!keys.Space && Math.abs(car.vf) > 1;
     rig.pose(P);
     tickShared(now);
     brakeMat.opacity = active && (car.braking || keys.Space) ? 0.85 : (car.tailGlow || 0) * 0.45; const lit = brakeMat.opacity > 0; for (const m of brakeLamps) m.visible = lit; // tail lamps stay dimly lit at night (src/daynight.js sets car.tailGlow)

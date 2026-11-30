@@ -363,6 +363,9 @@ html.pd-map-low #hud { --gap: calc(calc(var(--rvw, 1vw) * 100) - 2 * (var(--bar-
 @media (prefers-reduced-motion: reduce) { .pd-context, .pd-context.is-visible { transition: none; } }
 .pd-act { border: 1px solid rgba(245,169,201,.72); border-radius: 999px; padding: 8px 16px; color: #fff; background: rgba(27,13,20,.92); box-shadow: 0 2px 10px rgba(0,0,0,.35); font: 800 13px/1 var(--pd-cond, system-ui, sans-serif); letter-spacing: .08em; cursor: pointer; touch-action: manipulation; }
 .pd-act[hidden] { display: none; }
+.pd-wheelie-hint { display: inline-flex; align-items: center; justify-content: center; padding: 10px 18px; border: 1px solid rgba(255,199,92,.85); border-radius: 999px; color: #fff5d8; background: linear-gradient(110deg, rgba(54,34,11,.96), rgba(25,17,14,.94)); box-shadow: 0 3px 18px rgba(255,178,42,.22); font: 850 14px/1 var(--pd-cond, system-ui, sans-serif); letter-spacing: .1em; text-shadow: 0 1px 5px #000; pointer-events: none; }
+.pd-wheelie-hint[hidden] { display: none; }
+.pd-wheelie-hint.is-active { color: #fff; border-color: #ffe28a; background: linear-gradient(110deg, rgba(130,73,9,.98), rgba(73,35,12,.96)); box-shadow: 0 0 24px rgba(255,194,61,.5); }
 html.touch .pd-act { min-height: 44px; }
 .hz-gauges { display: flex; align-items: center; gap: 16px; position: relative; padding: 8px 32px 22px; border-radius: 999px; background: var(--capsule); box-shadow: 0 2px 10px rgba(0,0,0,.3); }   /* one pill like the map capsule (#pd-card): wallet | speed | nitro (src/wallet-hud.js), phone and desktop */
 .hz-gauges #speed, .hz-gauges #pd-wallet { font-family: var(--pd-cond); font-weight: 700; font-size: 30px; letter-spacing: .01em; text-shadow: none; }   /* the condensed face of the map capsule's street name */

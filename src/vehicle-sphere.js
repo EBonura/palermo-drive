@@ -132,7 +132,8 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
     const aK = S.air ? 0.25 : 1;   // off the ground the wheels steer and grip very little: the lapa lands the way it took off
     const delta = T.lock / (1 + (v1 / T.lockV) ** 2) * aK;
     const wCap = T.aGrip * 0.95 * (1 - T.tipGrip * car.tip) * (1 - 0.75 * car.gripLoss) / Math.max(Math.abs(vf), 3);
-    const wN = clamp(vf * Math.tan(delta * car.sIn) / T.L * P.wMul, -wCap, wCap) * (1 - 0.5 * car.wheelie / (T.wheelie || 1));
+    const wheelLift = T.bike ? Math.min(1, car.wheelie / T.wheelie) : 0;
+    const wN = clamp(vf * Math.tan(delta * car.sIn) / T.L * P.wMul, -wCap, wCap) * (1 - 0.5 * wheelLift);
     let wT = wN;
     if (d > 0.01) {
       // drift: the steer asks for a yaw rate (not tied to speed); the nose is pulled back to the travel direction, more when hands-off

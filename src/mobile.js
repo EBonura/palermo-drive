@@ -17,7 +17,7 @@ export const QUALITY = { mobile: touch, pixelRatio: 2 };
 
 // Bulb-horn shape for the CLACSON pad.
 const HORN_ICON = '<svg viewBox="0 0 24 24"><path d="M3 10v4h3l7 5V5L6 10H3z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
-const KEYS = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'ShiftLeft', 'KeyH', 'KeyF'];
+const KEYS = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'ShiftLeft', 'KeyH', 'KeyF', 'KeyX'];
 
 const ICON = {
   left: '<svg viewBox="0 0 48 48"><path d="M28 10 14 24l14 14" /></svg>',
@@ -109,6 +109,15 @@ export function setupMobile({ keys, camState, renderer, camera }) {
   const pad = (cls, key, icon, label) => el('div', 'pad ' + cls, `<i>${icon}</i>${label ? `<b>${label}</b>` : ''}`, { 'data-key': key });
   const steer = el('div', 'tc-steer');
   steer.append(pad('p-left', 'KeyA', ICON.left), pad('p-right', 'KeyD', ICON.right));
+  const wheeliePad = pad('p-wheelie', 'KeyX', ICON.up, T('IMPENNA', 'WHEELIE'));
+  const wheelieLabel = wheeliePad.querySelector('b');
+  wheeliePad.setAttribute('aria-label', wheelieLabel.textContent);
+  onLang(() => {
+    const label = T('IMPENNA', 'WHEELIE');
+    wheelieLabel.textContent = label;
+    wheeliePad.setAttribute('aria-label', label);
+  });
+  steer.append(wheeliePad);
   const drive = el('div', 'tc-drive');
   drive.append(
     pad('p-hb', 'Space', ICON.brake, 'FRENO'),

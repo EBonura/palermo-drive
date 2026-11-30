@@ -432,7 +432,9 @@ function setOnFoot(on) {
   if (on && !exit) { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: car.x, z: car.z, text: T('Un c\u2019è spazio pi scinniri!', 'No room to get out!') } })); return; }
   onFoot = on;
   car.onFoot = on;
+  document.documentElement.classList.toggle('pd-on-foot', on);
   car.vx = car.vz = car.vf = 0;
+  car.wheelie = 0;
   footJump = footJumpV = 0;
   footFallVelocity = 0;
   footJumpHeld = !!keys.Space;
@@ -477,6 +479,14 @@ function updateFootButton() {
   if (actionButton.hidden !== actionHidden) actionButton.hidden = actionHidden;
   jumpButton.hidden = !onFoot || game.state !== 'play';
   punchButton.hidden = !onFoot || game.state !== 'play';
+  const wheelieHintVisible = !QUALITY.mobile && !onFoot && game.state === 'play' && car.kind === 'bike';
+  wheelieHint.hidden = !wheelieHintVisible;
+  if (wheelieHintVisible) {
+    const active = car.wheelie > 0.18;
+    const text = active ? T('IMPENNATA! · lascia X per scendere', 'WHEELIE! · release X to lower') : T('TIENI W + X · IMPENNA', 'HOLD W + X · WHEELIE');
+    if (wheelieHint.textContent !== text) wheelieHint.textContent = text;
+    wheelieHint.classList.toggle('is-active', active);
+  }
   updateStealPrompt();
 }
 addEventListener('pd-lang', updateFootButton);
@@ -627,6 +637,12 @@ jumpButton.type = 'button'; jumpButton.className = 'pd-act pd-jump'; jumpButton.
 jumpButton.setAttribute('aria-label', T('Salta', 'Jump'));
 jumpButton.addEventListener('click', () => { if (game.state === 'play' && onFoot) footJumpRequested = true; });
 zone('act').appendChild(jumpButton);
+const wheelieHint = document.createElement('div');
+wheelieHint.className = 'pd-wheelie-hint';
+wheelieHint.setAttribute('role', 'status');
+wheelieHint.setAttribute('aria-live', 'polite');
+wheelieHint.hidden = true;
+zone('act').appendChild(wheelieHint);
 function walkPhysics(dt) {
   const look = Number(!!keys.KeyX) - Number(!!keys.KeyZ);
   if (look) vehicle.turnFootView(look * 2.4 * dt);
@@ -1084,7 +1100,7 @@ function frame(now) {
   groundGuide?.update(dt);
   if (loadingUp && LOAD_DRAW_MS > 0) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) { propsApi.pump?.(camera); return; } loadDrawn = tn; }
   if (!game.noRender) {
-    vehicle.drawCockpitDisplays(renderer, radio?.view, now, pedestrians.draw, minimap, hudStreet || hudLand);
+    vehicle.drawCockpitDisplays(renderer, radio?.view, now, pedestrians.draw, minimap, hudStreet || hudLand, game.settings.units);
     drunk.render(renderer, scene, camera, !!freeCam);
   }
 }

@@ -7,17 +7,24 @@
 | E da fermo | **Scinni**, se c'è spazio per uscire |
 | Q vicino al mezzo appena lasciato | **Acchiana** |
 | E a piedi con il riquadro visibile | **Futti a machina** per un mezzo disponibile, **Acchiana** per uno usato in precedenza |
-| C alla guida (Y su controller) | Esterna → interna → cofano → distante → interna con tablet → interna con specchietti → dall'alto sulle auto. Sugli altri mezzi, esterna → distante → cofano → dall'alto |
+| C alla guida (Y su controller) | Esterna → interna → cofano o frontale → distante → interna con tablet → interna con specchietti → dall'alto su auto e bus. Sugli altri mezzi, esterna → distante → cofano → dall'alto |
 | C a piedi (Y su controller) | Ricentra la telecamera verso la direzione in cui guarda il personaggio |
 | Trascina la scena, Z / X, levetta destra | Guarda attorno a piedi con mouse, dito, tastiera o controller |
 | N / M | Accendi o spegni la radio / passa al brano successivo |
 | WASD o frecce, Shift, Spazio, F | Muoviti, corri, salta, **Futti a lignati** |
+| X in moto, levetta destra verso il basso, **Impenna** su touch | Tieni il comando mentre acceleri a bassa velocità per alzare la ruota anteriore |
 
 Il riquadro è interattivo anche con clic o tocco e compare solo vicino a un mezzo accessibile. Mostra il modello e l'azione, senza un selettore del colore. Prima di eseguire il comando, il gioco verifica nuovamente che sia ancora disponibile lo stesso mezzo mostrato. Il passaggio dal traffico al giocatore conserva l'aspetto originale. L'abitacolo mostra strada, volante e cruscotto. `?footdebug` rende visibili i collider e il bersaglio dell'interazione.
 
 Il tablet mostra titolo, artista, stazione e stato della radio di gioco. Si aggiorna agli eventi della radio e della lingua. Gli specchietti riprendono tre porzioni di una vista posteriore ribaltata, con una texture condivisa da 384 × 128 e fino a 15 aggiornamenti al secondo. Il passaggio extra gira soltanto nella visuale specchietti e riusa le ombre della vista principale.
 
 Lo smartphone è montato sul cruscotto nella visuale interna. Le visuali tablet e specchietti mostrano entrambi i dispositivi. Gli specchi laterali sono più in alto per lasciare liberi gli schermi. La mappa verticale usa le stesse tessere, icone di missione e tracciati della minimappa. La freccia del giocatore è più in basso per mostrare più strada davanti. Con un percorso attivo, la scheda indica la prossima curva o la destinazione e la distanza ricavata dal tracciato. In guida libera mostra la via, quando disponibile. Lo schermo viene aggiornato soltanto quando cambia la mappa o il testo, fino a 12 volte al secondo.
+
+L'autobus e il bus della squadra condividono un abitacolo dedicato. Il posto di guida è a 2,26 m dal piano stradale, vicino al parabrezza. Il cruscotto mostra la velocità nell'unità scelta e la direzione di marcia. Gli specchietti verticali condividono la texture della vista posteriore, ripresa da dietro la coda del bus. La visuale frontale è posizionata davanti alla carrozzeria.
+
+L'impennata usa il sollevamento già previsto nella fisica delle moto. Il comando aumenta l'inclinazione a bassa velocità e rilasciandolo la ruota torna a terra. La frenata e il fondo bagnato riducono il sollevamento. Le moto del traffico trasferite al giocatore ruotano intorno al contatto della ruota posteriore, conservando il modello preso.
+
+In Chrome, `node tools/build/vehicle-lifecycle-smoke.mjs --bus-bike` ha verificato l'ingresso e il rientro nel bus, la visuale frontale oltre il muso e il funzionamento di specchietti, tablet e mappa. La Vespa del traffico ha sollevato la ruota fino a circa 14° con la tastiera. La variante `--touch` ha usato due tocchi contemporanei. Un controller emulato ha verificato l'impennata dello Scooterone, la direzione dello sterzo durante la manovra e il rilascio dei comandi allo scollegamento.
 
 ## Stato iniziale dell'intervento
 
