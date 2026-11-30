@@ -17,9 +17,13 @@ import { prepareLandmarks } from './landmarks.js';   // the centro landmarks the
 import { buildContext } from './context.js';
 import { QUALITY, setupMobile } from './mobile.js';
 import { createVehicle } from './vehicle.js';
+import { driver } from './driver.js';
 import { setupUI } from './ui.js';
 import { setupGamepad } from './gamepad.js';   // a controller drives and navigates everything (src/gamepad.js)
 import { createTraffic } from './traffic.js';
+import { footBox, collideFootTraffic, FOOT_RADIUS } from './foot-collisions.js';
+import { createVehiclePrompt } from './vehicle-prompt.js';
+import { resolveParkedContact } from './vehicle-contact.js';
 import { createPedestrians } from './pedestrians.js';
 import { createDancers } from './dancers.js';
 import { createMissions } from './missions.js';
@@ -58,6 +62,7 @@ import { createPlayLog } from './playlog.js'; // anonymous play and performance 
 import { townAt } from './districts.js';   // (?rec names the district a stutter happened in)
 import { areaAt } from './danger.js';
 import { createLeanEngine, cutoutsLast } from './engine-lean.js'; // street-canyon culling, cached shadow map (docs/PERF-ENGINE.md); ?engine=off for comparing
+import { answerUp } from './answer.js';
 
 // Neighbourhoods for the start picker's second tab: OSM place=suburb/neighbourhood/quarter nodes inside the comune
 // (plus Noce and Zisa from Nominatim, which have no place node).
@@ -317,7 +322,7 @@ function closestOnSeg(px, pz, s) {
 const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
-  if (e.code === 'KeyC') camState.mode = (camState.mode + 1) % 4;
+  if (e.code === 'KeyC' && !e.repeat) vehicle.cycleCamera();
   if (e.code === 'KeyR') placeAt(car.x, car.z);
   if (e.code === 'Slash' || e.code === 'F1') { dispatchEvent(new Event('pd-controls')); e.preventDefault(); }   // the Controls screen of the menu (src/ui.js)
   const n = parseInt(e.key, 10);
@@ -334,6 +339,403 @@ const ramps = createRamps({ scene, camera, groundY, walls2d, raisedMask, CURB })
   parked.bump = (c, ...a) => c.ramp ? 1 : bump(c, ...a); }
 const vehicle = createVehicle({ rampAt: ramps.surfaceAt, scene, camera, keys, walls2d, closestOnSeg, raisedMask, CURB, roadVerts, viewBlock: propsApi.occlude, sea, world });   // sea, world: floats and wings (src/vehicle-water.js, src/vehicle-air.js)
 const { car, camState, placeAt, physics, updateCamera } = vehicle;
+let onFoot = false;
+let footDebug = null, footCollision = false;
+const footPerf = /[?&]footperf(?:&|$)/.test(location.search)
+  ? { collisionMs: 0, collisionSteps: 0, interactionMs: 0, interactionRefreshes: 0 } : null;
+if (footPerf) window.__footPerf = footPerf;
+let lastVehiclePose = null;
+let ownInteractionAt = 0, ownInteractionVisible = false;
+const abandonedVehicles = [];
+const drivenDimensions = {};
+function collideDrivenWithAbandoned() {
+  if (!abandonedVehicles.length) return;
+  const { length, width } = vehicle.getDimensions(drivenDimensions);
+  const y = groundY(car.x, car.z) + car.lift + car.hop;
+  for (const parkedVehicle of abandonedVehicles) {
+    if (resolveParkedContact(car, length, width, parkedVehicle, y)) {
+      car.vf = car.vx * Math.sin(car.th) + car.vz * Math.cos(car.th);
+    }
+  }
+}
+let abandonedCleanupAt = 0;
+const INTERACTION_REACH = 1.65, INTERACTION_KEEP = 1.95;
+const nearbyParkedVehicles = [];
+function insideVehicle(x, z, v, margin = 0) {
+  const p = v.pose || v, h = p.th ?? p.rot ?? p.h ?? 0, c = Math.cos(h), s = Math.sin(h);
+  const dx = x - p.x, dz = z - p.z, lx = dx * c - dz * s, lz = dx * s + dz * c;
+  return Math.abs(lx) < (v.width || v.sp?.W || v.ty?.W || 1.6) * 0.5 + margin && Math.abs(lz) < (v.length || v.sp?.L || v.ty?.L || 3.5) * 0.5 + margin;
+}
+// Test the approach to a door as a small capsule, excluding only the target.
+// This prevents using a vehicle through another car, a tree or a bollard.
+function clearVehicleApproach(x, z, target, kind) {
+  const approachY = groundY(car.x, car.z) + (car.deck || 0);
+  if (!vehicle.sightClear(car.x, car.z, x, z, approachY)) return false;
+  const dx = x - car.x, dz = z - car.z, steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.28));
+  const p = { x: 0, z: 0, footY: approachY }, radius = 0.16;
+  for (let i = 1; i <= steps; i++) {
+    p.x = car.x + dx * i / steps; p.z = car.z + dz * i / steps;
+    const level = hooks.level?.(p.x, p.z, approachY + 0.3);
+    p.footY = Number.isFinite(level) ? level : groundY(p.x, p.z);
+    if (propsApi.collideFoot?.(p, radius, true, kind === 'parked' ? target : null)) return false;
+    if (collideFootTraffic(p, traffic.vehicles, radius, true, traffic.vehicleY, target)) return false;
+    for (const v of abandonedVehicles) {
+      if (v === target || !v.root) continue;
+      if (Number.isFinite(v.pose.y) && Math.abs(v.pose.y - p.footY) > 2.6) continue;
+      if (footBox(p, v.pose.x, v.pose.z, v.pose.th, v.length, v.width, radius, true)) return false;
+    }
+    if (kind !== 'own' && lastVehiclePose && Math.abs(lastVehiclePose.y - p.footY) <= 2.6 && footBox(p, lastVehiclePose.x, lastVehiclePose.z, lastVehiclePose.th, lastVehiclePose.length, lastVehiclePose.width, radius, true)) return false;
+  }
+  return true;
+}
+function vehicleAccess(v, pose, length, width, reach, kind) {
+  const h = pose.th ?? pose.rot ?? pose.h ?? 0, c = Math.cos(h), s = Math.sin(h);
+  const dx = car.x - pose.x, dz = car.z - pose.z, lx = dx * c - dz * s, lz = dx * s + dz * c;
+  const doorZ = Math.max(-length * 0.3, Math.min(length * 0.3, lz));
+  let best = Infinity;
+  if (pose.exit) {
+    const d = Math.hypot(car.x - pose.exit.x, car.z - pose.exit.z);
+    if (d <= 0.6 && clearVehicleApproach(pose.exit.x, pose.exit.z, v, kind)) best = d;
+  }
+  for (const side of lx < 0 ? [-1, 1] : [1, -1]) {
+    const doorX = side * (width * 0.5 + 0.2), x = pose.x + doorX * c + doorZ * s, z = pose.z - doorX * s + doorZ * c;
+    const d = Math.hypot(car.x - x, car.z - z);
+    if (d <= reach && d < best && clearVehicleApproach(x, z, v, kind)) best = d;
+  }
+  // When both doors are blocked, getting out at a bumper must still let the
+  // player immediately return to the same vehicle from that safe point.
+  if ((kind === 'own' || kind === 'abandoned') && Math.abs(lz) >= length * 0.5) {
+    const endZ = Math.sign(lz) * (length * 0.5 + 0.2);
+    const endX = Math.max(-width * 0.5, Math.min(width * 0.5, lx));
+    const x = pose.x + endX * c + endZ * s, z = pose.z - endX * s + endZ * c;
+    const d = Math.hypot(car.x - x, car.z - z);
+    if (d <= reach && d < best && clearVehicleApproach(x, z, v, kind)) best = d;
+  }
+  return best;
+}
+function canEnterOwnVehicle() {
+  const v = lastVehiclePose;
+  if (!v) return false;
+  const playerY = groundY(car.x, car.z) + (car.deck || 0);
+  if (Math.abs(v.y - playerY) > 2.6) return false;
+  return Number.isFinite(vehicleAccess(v, v, v.length, v.width, INTERACTION_KEEP, 'own'));
+}
+function safeExitPoint() {
+  const dims = vehicle.getDimensions(), s = Math.sin(car.th), c = Math.cos(car.th), w = dims.width * 0.5 + FOOT_RADIUS + 0.3, l = dims.length * 0.5 + FOOT_RADIUS + 0.3;
+  for (const [side, forward] of [[w, 0], [-w, 0], [0, -l], [0, l]]) {
+    const x = car.x + c * side + s * forward, z = car.z - s * side + c * forward;
+    const bounds = hooks.bounds || D.bounds;
+    if (x < bounds[0] || x > bounds[2] || z < bounds[1] || z > bounds[3]) continue;
+    const here = groundY(car.x, car.z) + (car.deck || 0), surface = hooks.level?.(x, z, here + 0.3);
+    if (!Number.isFinite(surface) && world?.manifest && !world.isLand(x, z)) continue;
+    const floor = Number.isFinite(surface) ? surface : groundY(x, z);
+    if (Math.abs(floor - here) > 0.65) continue;
+    if (!clearVehicleApproach(x, z, null, 'own')) continue;
+    let blocked = false;
+    walls2d.query(x - FOOT_RADIUS, z - FOOT_RADIUS, x + FOOT_RADIUS, z + FOOT_RADIUS, wall => {
+      if (wall.lv !== undefined && Math.abs(here - wall.lv) > 2.6) return;
+      const q = closestOnSeg(x, z, wall); if (Math.hypot(q[0] - x, q[1] - z) < FOOT_RADIUS) blocked = true;
+    });
+    if (blocked || abandonedVehicles.some(v => (!Number.isFinite(v.pose.y) || Math.abs(v.pose.y - here) <= 2.6) && insideVehicle(x, z, v, FOOT_RADIUS))) continue;
+    const probe = { x, z, footY: floor };
+    if (collideFootTraffic(probe, traffic.vehicles, FOOT_RADIUS, true, traffic.vehicleY) || propsApi.collideFoot?.(probe, FOOT_RADIUS, true)) continue;
+    return { x, z, floor };
+  }
+  return null;
+}
+let footJump = 0, footJumpV = 0, footJumpHeld = false, footJumpRequested = false, footFallVelocity = 0;
+const pedestrian = (() => {
+  const geo = new THREE.PlaneGeometry(1.65, 1.65).translate(0, 0.825, 0), uv = geo.attributes.uv;
+  const mat = new THREE.MeshBasicMaterial({ map: driver.streetTexture(), transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
+  const sprite = new THREE.Mesh(geo, mat); sprite.frustumCulled = false; sprite.renderOrder = 3; sprite.visible = false; scene.add(sprite);
+  sprite.name = 'player-on-foot';
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.28, 14), new THREE.MeshBasicMaterial({ color: 0x17151a, transparent: true, opacity: 0.25, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.025; shadow.visible = false; shadow.renderOrder = 1; scene.add(shadow);
+  return { sprite, shadow, uv, t: 0, cell: -1, flip: null, ready: false };
+})();
+function setOnFoot(on) {
+  if (on === onFoot) return;
+  if (on && (car.flying || car.wet > 0.05 || car.agl > 2)) return;
+  if (on && Math.hypot(car.vx, car.vz) > 1) return;
+  const exit = on ? safeExitPoint() : null;
+  if (on && !exit) { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: car.x, z: car.z, text: T('Un c\u2019è spazio pi scinniri!', 'No room to get out!') } })); return; }
+  onFoot = on;
+  car.onFoot = on;
+  car.vx = car.vz = car.vf = 0;
+  footJump = footJumpV = 0;
+  footFallVelocity = 0;
+  footJumpHeld = !!keys.Space;
+  footJumpRequested = false;
+  if (on) {
+    const dimensions = vehicle.getDimensions();
+    lastVehiclePose = { x: car.x, z: car.z, y: groundY(car.x, car.z) + car.lift + car.hop, deck: car.deck || 0, th: car.th, exit, ...dimensions };
+    vehicle.parkAt(lastVehiclePose);
+    vehicle.resetFootView();
+    car.x = exit.x; car.z = exit.z;
+    car.deck = exit.floor - groundY(exit.x, exit.z);
+    car.lift = car.deck + (raisedMask(exit.x, exit.z) ? CURB : 0);
+    ownInteractionAt = 0;
+  } else {
+    vehicle.parkAt(null);
+  }
+  vehicle.setVehicleVisible(true);
+  pedestrian.sprite.visible = on && pedestrian.ready;
+  pedestrian.shadow.visible = on;
+  if (on) driver.ensureStreetSprite().then(() => { pedestrian.ready = true; if (onFoot) pedestrian.sprite.visible = true; }).catch(e => console.warn('[player] sprite composition failed', e));
+  camState.init = false;
+  updateFootButton();
+}
+function updateFootButton() {
+  const label = onFoot ? T('Q · ACCHIANA', 'Q · GET IN') : T('E · SCINNI', 'E · GET OUT');
+  const aria = onFoot ? T('Acchiana in auto', 'Get into a car') : T('Scinni dalla macchina', 'Get out of the car');
+  const disabled = !onFoot && (car.flying || car.wet > 0.05 || car.agl > 2 || Math.hypot(car.vx, car.vz) > 1);
+  if (actionButton.textContent !== label) actionButton.textContent = label;
+  if (actionButton.getAttribute('aria-label') !== aria) actionButton.setAttribute('aria-label', aria);
+  if (actionButton.disabled !== disabled) actionButton.disabled = disabled;
+  const title = disabled ? T('Aspetta di essere a terra', 'Wait until you are on the ground') : '';
+  if (actionButton.title !== title) actionButton.title = title;
+  if (onFoot) {
+    const now = performance.now();
+    if (now >= ownInteractionAt) {
+      ownInteractionAt = now + 120;
+      ownInteractionVisible = canEnterOwnVehicle();
+      if (footPerf) { footPerf.interactionMs += performance.now() - now; footPerf.interactionRefreshes++; }
+    }
+  }
+  const actionHidden = game.state !== 'play' || (onFoot && !ownInteractionVisible);
+  if (actionButton.hidden !== actionHidden) actionButton.hidden = actionHidden;
+  jumpButton.hidden = !onFoot || game.state !== 'play';
+  punchButton.hidden = !onFoot || game.state !== 'play';
+  updateStealPrompt();
+}
+addEventListener('pd-lang', updateFootButton);
+driver.onChange(() => {
+  if (!onFoot) return;
+  pedestrian.ready = false; pedestrian.sprite.visible = false;
+  driver.ensureStreetSprite().then(() => { pedestrian.ready = true; if (onFoot) pedestrian.sprite.visible = true; }).catch(e => console.warn('[player] sprite update failed', e));
+});
+let stealTarget = null, stealPromptInfo = null, stealCheckAt = 0;
+function closestParkedCar(radius = 3.1) {
+  const around = [], n = parked.near(car.x, car.z, radius, around);
+  let best = null, bd = 3.7 * 3.7;
+  bd = radius * radius;
+  for (let i = 0; i < n; i++) { const p = around[i], d = (p.x - car.x) ** 2 + (p.z - car.z) ** 2; if (d < bd) { bd = d; best = p; } }
+  return best;
+}
+function vehicleTypeForStreetModel(model) {
+  if (/^(vespa|vespaB)$/.test(model)) return 'vespa';
+  if (/motorino|monopattino/.test(model)) return 'motorino';
+  if (/scooter/.test(model)) return 'scooterone';
+  if (/^(ape|apetaxi|apePick|apeCrate|apeFrutta|apeSfincione|apeFood|apePol)$/.test(model)) return 'calessino';
+  if (/^(van|bus|teamBus)$/.test(model)) return 'lapa50';
+  return 'tascia';
+}
+function closestStealableVehicle(preferred = null) {
+  let best = null, bd = Infinity;
+  const playerY = groundY(car.x, car.z) + (car.deck || 0);
+  const consider = (kind, v, pose, length, width) => {
+    const reach = (length + width) * 0.5 + INTERACTION_KEEP + 0.2;
+    if (Math.abs(car.x - pose.x) > reach || Math.abs(car.z - pose.z) > reach) return;
+    const targetY = kind === 'traffic' ? traffic.vehicleY(v) : kind === 'parked' ? v.y0 : pose.y;
+    if (Number.isFinite(targetY) && Math.abs(targetY - playerY) > 2.6) return;
+    const keep = preferred?.kind === kind && preferred.vehicle === v;
+    const d = vehicleAccess(v, pose, length, width, keep ? INTERACTION_KEEP : INTERACTION_REACH, kind);
+    if (!Number.isFinite(d)) return;
+    const score = d - (keep ? 0.25 : 0);
+    if (score < bd) { bd = score; best = { kind, vehicle: v }; }
+  };
+  const pn = parked.near(car.x, car.z, 9, nearbyParkedVehicles);
+  for (let i = 0; i < pn; i++) {
+    const v = nearbyParkedVehicles[i]; if (!v || v.dead || v.ramp || v.sp?.kind !== 'park') continue;
+    consider('parked', v, v, (v.sp.L || 3.5) * (v.s || 1), (v.sp.W || 1.6) * (v.s || 1));
+  }
+  for (const v of traffic.vehicles) if (!v.dead && !v.fly && v.ty && Math.abs(v.v || 0) < 4) consider('traffic', v, v, v.ty.L, v.ty.W);
+  for (const v of abandonedVehicles) if (v.root) consider('abandoned', v, v.pose, v.length, v.width);
+  return best;
+}
+function updateStealPrompt() {
+  if (!onFoot || game.state !== 'play') { stealTarget = stealPromptInfo = null; vehiclePrompt.show(null); return; }
+  const now = performance.now();
+  if (now >= stealCheckAt) {
+    stealCheckAt = now + 120;
+    const previous = stealTarget;
+    stealTarget = closestStealableVehicle(stealTarget);
+    if (previous?.vehicle !== stealTarget?.vehicle || previous?.kind !== stealTarget?.kind) stealPromptInfo = describeStealTarget(stealTarget);
+    if (footPerf) { footPerf.interactionMs += performance.now() - now; footPerf.interactionRefreshes++; }
+  }
+  vehiclePrompt.show(stealPromptInfo);
+}
+function describeStealTarget(target) {
+  if (!target) return null;
+  const v = target.vehicle;
+  return { model: v.ty?.model || v.model || v.streetData?.model || v.look?.type, recover: target.kind === 'abandoned' };
+}
+function cleanupAbandonedVehicles() {
+  if (!abandonedVehicles.length) return;
+  if (performance.now() < abandonedCleanupAt) return;
+  const now = performance.now(); abandonedCleanupAt = now + 2000;
+  camera.updateMatrixWorld(true);
+  cleanupAbandonedVehicles.viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  cleanupAbandonedVehicles.frustum.setFromProjectionMatrix(cleanupAbandonedVehicles.viewProjection);
+  for (let i = abandonedVehicles.length - 1; i >= 0; i--) {
+    const v = abandonedVehicles[i], dx = v.pose.x - car.x, dz = v.pose.z - car.z;
+    cleanupAbandonedVehicles.sphere.center.set(v.pose.x, v.pose.y ?? groundY(v.pose.x, v.pose.z), v.pose.z);
+    cleanupAbandonedVehicles.sphere.radius = Math.hypot(v.length, v.width) * 0.5 + 1;
+    const visible = cleanupAbandonedVehicles.frustum.intersectsSphere(cleanupAbandonedVehicles.sphere);
+    const far = dx * dx + dz * dz > 180 * 180, expired = now - (v.abandonedAt || now) > 180000;
+    // Keep what remains in view. Age out distant offscreen clones, and apply a
+    // soft cap to bound geometry retained by repeated vehicle swaps.
+    if (visible || !far || (!expired && abandonedVehicles.length <= 12)) continue;
+    vehicle.disposeParked(v); abandonedVehicles.splice(i, 1);
+  }
+}
+cleanupAbandonedVehicles.viewProjection = new THREE.Matrix4();
+cleanupAbandonedVehicles.frustum = new THREE.Frustum();
+cleanupAbandonedVehicles.sphere = new THREE.Sphere(new THREE.Vector3(), 1);
+function stealNearbyCar() {
+  const expected = stealTarget;
+  if (!expected) return false;
+  const target = closestStealableVehicle(expected);
+  if (!target || target.kind !== expected.kind || target.vehicle !== expected.vehicle) return false;
+  const v = target.vehicle, street = target.kind === 'abandoned' ? null : target.kind === 'parked' ? parked.take(v) : traffic.takeVehicle(v);
+  if (target.kind !== 'abandoned' && !street) return false;
+  const old = lastVehiclePose && vehicle.detachParked(lastVehiclePose);
+  if (old) { old.abandonedAt = performance.now(); abandonedVehicles.push(old); }
+  const pose = target.kind === 'abandoned' ? v.pose : { x: street.x, z: street.z, y: street.y, deck: street.deck, th: street.rot };
+  if (target.kind === 'abandoned') { vehicle.attachParked(v); abandonedVehicles.splice(abandonedVehicles.indexOf(v), 1); }
+  else vehicle.takeStreetVehicle(vehicleTypeForStreetModel(street.model), street);
+  car.x = pose.x; car.z = pose.z; car.th = Number.isFinite(pose.th) ? pose.th : car.th;
+  car.deck = Number.isFinite(pose.deck) ? pose.deck : 0;
+  car.lift = Number.isFinite(pose.y) ? pose.y - groundY(car.x, car.z) : 0;
+  lastVehiclePose = null;
+  stealTarget = stealPromptInfo = null; vehiclePrompt.show(null);
+  setOnFoot(false);
+  return true;
+}
+function punchOnFoot() {
+  const fx = Math.sin(car.th), fz = Math.cos(car.th);
+  if (pedestrians.strikeNearest?.(car.x, car.z, fx, fz, 1.7)) return;
+  const target = closestParkedCar(1.9); if (!target) return;
+  const dx = car.x - target.x, dz = car.z - target.z, d = Math.hypot(dx, dz) || 1;
+  parked.bump(target, dx / d, dz / d, 0.24, 1.7, 0, 0, 8, false);
+}
+function enterOwnCar() {
+  if (!canEnterOwnVehicle()) return false;
+  car.x = lastVehiclePose.x; car.z = lastVehiclePose.z; car.th = lastVehiclePose.th;
+  car.deck = lastVehiclePose.deck || 0; car.lift = lastVehiclePose.y - groundY(car.x, car.z);
+  setOnFoot(false);
+  lastVehiclePose = null;
+  return true;
+}
+addEventListener('keydown', e => {
+  if (e.repeat || game.state !== 'play' || ((e.code === 'KeyE' || e.code === 'KeyQ') && answerUp()) || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '') || e.target?.isContentEditable) return;
+  if (!onFoot && e.code === 'KeyE' && !actionButton.disabled) { setOnFoot(true); e.preventDefault(); }
+  else if (onFoot && e.code === 'KeyE') { if (stealNearbyCar()) e.preventDefault(); }
+  else if (onFoot && e.code === 'KeyQ') { if (enterOwnCar()) e.preventDefault(); }
+  else if (onFoot && e.code === 'KeyF') { punchOnFoot(); e.preventDefault(); }
+  else if (onFoot && e.code === 'Space') { footJumpRequested = true; e.preventDefault(); }
+});
+const actionButton = document.createElement('button');
+actionButton.type = 'button'; actionButton.className = 'pd-act'; actionButton.textContent = 'E · SCINNI'; actionButton.hidden = true;
+actionButton.setAttribute('aria-label', 'Scinni dalla macchina');
+actionButton.addEventListener('click', () => { if (game.state !== 'play') return; if (onFoot) enterOwnCar(); else if (!actionButton.disabled) setOnFoot(true); });
+zone('act').appendChild(actionButton);
+const vehiclePrompt = createVehiclePrompt({
+  parent: zone('act'),
+  language: () => document.documentElement.lang,
+  isTouch: () => document.documentElement.classList.contains('touch'),
+  onUse: () => { if (game.state === 'play' && onFoot) stealNearbyCar(); },
+});
+const punchButton = document.createElement('button');
+  punchButton.type = 'button'; punchButton.className = 'pd-act'; punchButton.textContent = T('F · FUTTI A LIGNATI', 'F · THROW HANDS'); punchButton.hidden = true;
+  punchButton.setAttribute('aria-label', T('Futti a lignati', 'Throw hands'));
+punchButton.addEventListener('click', () => { if (game.state === 'play' && onFoot) punchOnFoot(); });
+zone('act').appendChild(punchButton);
+const jumpButton = document.createElement('button');
+jumpButton.type = 'button'; jumpButton.className = 'pd-act pd-jump'; jumpButton.textContent = T('SPACE · SALTA', 'SPACE · JUMP'); jumpButton.hidden = true;
+jumpButton.setAttribute('aria-label', T('Salta', 'Jump'));
+jumpButton.addEventListener('click', () => { if (game.state === 'play' && onFoot) footJumpRequested = true; });
+zone('act').appendChild(jumpButton);
+function walkPhysics(dt) {
+  const look = Number(!!keys.KeyX) - Number(!!keys.KeyZ);
+  if (look) vehicle.turnFootView(look * 2.4 * dt);
+  const forward = Number(!!(keys.KeyW || keys.ArrowUp)) - Number(!!(keys.KeyS || keys.ArrowDown));
+  const strafe = Number(!!(keys.KeyD || keys.ArrowRight)) - Number(!!(keys.KeyA || keys.ArrowLeft));
+  const moveLen = Math.hypot(forward, strafe), run = !!(keys.ShiftLeft || keys.ShiftRight);
+  const speed = run ? 6.2 : 1.55;
+  let targetX = 0, targetZ = 0;
+  if (moveLen > 0) {
+    // Move relative to the chase camera: W/S forward and A/D strafe, as expected on foot.
+    const viewAngle = filmCam || freeCam
+      ? Math.atan2(car.x - camera.position.x, car.z - camera.position.z)
+      : car.footViewHeading;
+    const f = forward / moveLen, s = strafe / moveLen;
+    const dx = Math.sin(viewAngle) * f + Math.cos(viewAngle) * s;
+    const dz = Math.cos(viewAngle) * f - Math.sin(viewAngle) * s;
+    car.th = Math.atan2(dx, dz);
+    targetX = dx * speed; targetZ = dz * speed;
+  }
+  const blend = 1 - Math.exp(-(moveLen ? 12 : 18) * dt);
+  car.vx += (targetX - car.vx) * blend; car.vz += (targetZ - car.vz) * blend;
+  const jumpDown = !!keys.Space;
+  if ((footJumpRequested || (jumpDown && !footJumpHeld)) && footJump <= 0.02 && footFallVelocity === 0) footJumpV = 5.2;
+  footJumpRequested = false;
+  footJumpHeld = jumpDown;
+  if (footJump > 0 || footJumpV > 0) {
+    footJump = Math.max(0, footJump + footJumpV * dt);
+    footJumpV -= 14 * dt;
+    if (footJump === 0) footJumpV = 0;
+  }
+  const intendedSpeed = Math.hypot(car.vx, car.vz);
+  const collisionStart = footPerf ? performance.now() : 0;
+  const ox = car.x, oz = car.z;
+  const oldFloor = groundY(ox, oz) + (car.deck || 0);
+  const nx = car.x + car.vx * dt, nz = car.z + car.vz * dt;
+  let px = nx, pz = nz;
+  walls2d.query(nx - 0.28, nz - 0.28, nx + 0.28, nz + 0.28, s => {
+    if (s.lv !== undefined && Math.abs(oldFloor - s.lv) > 2.6) return;
+    const [qx, qz] = closestOnSeg(px, pz, s), dx = px - qx, dz = pz - qz, d = Math.hypot(dx, dz);
+    if (d < 0.28) {
+      const ex = s[2] - s[0], ez = s[3] - s[1], el = Math.hypot(ex, ez) || 1;
+      const ux = d > 1e-4 ? dx / d : -ez / el, uz = d > 1e-4 ? dz / d : ex / el, push = 0.28 - d;
+      px += ux * push; pz += uz * push;
+    }
+  });
+  let leavingLand = false;
+  if (world?.manifest && !world.isLand(px, pz)) {
+    const level = hooks.level?.(px, pz, oldFloor + 0.3);
+    leavingLand = !Number.isFinite(level) || Math.abs(level - oldFloor) > 0.65;
+  }
+  const bounds = hooks.bounds || D.bounds;
+  if (!leavingLand && px >= bounds[0] && px <= bounds[2] && pz >= bounds[1] && pz <= bounds[3]) { car.x = px; car.z = pz; }
+  car.footY = oldFloor;
+  footCollision = !!propsApi.collideFoot?.(car);
+  if (lastVehiclePose && Math.abs(lastVehiclePose.y - car.footY) <= 2.6) footCollision = footBox(car, lastVehiclePose.x, lastVehiclePose.z, lastVehiclePose.th, lastVehiclePose.length, lastVehiclePose.width) || footCollision;
+  for (const v of abandonedVehicles) if (!Number.isFinite(v.pose.y) || Math.abs(v.pose.y - car.footY) <= 2.6) footCollision = footBox(car, v.pose.x, v.pose.z, v.pose.th, v.length, v.width) || footCollision;
+  footCollision = collideFootTraffic(car, traffic.vehicles, FOOT_RADIUS, false, traffic.vehicleY) || footCollision;
+  if (footPerf) { footPerf.collisionMs += performance.now() - collisionStart; footPerf.collisionSteps++; }
+  // Follow streamed bridge and tunnel levels; when leaving a deck, integrate
+  // the drop instead of carrying the old deck offset across the whole city.
+  const terrain = groundY(car.x, car.z);
+  const level = hooks.level ? hooks.level(car.x, car.z, oldFloor + 0.3) : NaN;
+  const destinationFloor = Number.isFinite(level) ? level : terrain;
+  if (destinationFloor > oldFloor + 0.65) {
+    car.x = ox; car.z = oz; footFallVelocity = 0;
+  } else {
+    let floor = destinationFloor;
+    if (destinationFloor < oldFloor - 0.04) {
+      footFallVelocity = Math.min(20, footFallVelocity + 18 * dt);
+      floor = Math.max(destinationFloor, oldFloor - footFallVelocity * dt);
+    } else footFallVelocity = 0;
+    car.deck = floor - terrain;
+    car.lift = car.deck + (raisedMask(car.x, car.z) ? CURB : 0);
+  }
+  car.vx = (car.x - ox) / dt; car.vz = (car.z - oz) / dt;
+  // A depenetration is positional correction, not a burst of walking speed.
+  const actualSpeed = Math.hypot(car.vx, car.vz), maxSpeed = intendedSpeed;
+  if (actualSpeed > maxSpeed && actualSpeed > 0) { car.vx *= maxSpeed / actualSpeed; car.vz *= maxSpeed / actualSpeed; }
+  car.vf = car.vx * Math.sin(car.th) + car.vz * Math.cos(car.th);
+}
 ramps.bindCar(car);   // the cones and the barrier boards of the work zones fly when the lapa hits them (src/ramps.js)
 zone('gauges').append(document.querySelector('.nosbar'));   // the nitro bar: inside the gauges pill, along its bottom edge (src/ui.css)
 const walletHud = createWalletHud({ garage: wallet });
@@ -352,7 +754,7 @@ let horn; // created once game settings exist (volume)
 let clouds = null, weather = null, cloudTier = 'medium'; // src/clouds.js, made after the day/night cycle; applyLevel may run first and only leaves the tier here
 const worldEnv = { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, shout: shouts.shout, world, sea }; // world: the tile streamer, see docs/TILES.md for onTile; sea: isWater and shoreAt (the police stay off the water, src/police.js)
 const stadium = createStadium({ ...worldEnv, vehicle });
-const traffic = createTraffic(worldEnv);
+const traffic = createTraffic({ ...worldEnv, abandonedVehicles, getLastVehiclePose: () => lastVehiclePose });
 const pedestrians = createPedestrians({ ...worldEnv, traffic, props: propsApi });   // props: the sunbeds and umbrellas, which the sunbathers keep off
 const carretto = createCarrettoProp({ ...worldEnv, proj }); carretto.bindPedestrians(pedestrians);
 const markets = createMarkets({ ...worldEnv, proj, props: propsApi }); markets.bindPedestrians(pedestrians);
@@ -378,6 +780,8 @@ let groundGuide = null;   // marks on the road along the route to the next objec
 const elStreet = document.getElementById('street'), elLand = document.getElementById('landmark'), elSpeed = document.getElementById('speed');
 let hudTimer = 0, hudSpd = -1, hudUnit = '', hudStreet = '', hudLand = '', hudGone = 0;
 function updateHud(dt) {
+  cleanupAbandonedVehicles();
+  updateFootButton();
   const v = Math.abs(car.vf || 0) * 3.6, mph = game.settings.units === 'mph', n = Math.round(mph ? v * 0.6214 : v), u = mph ? 'mph' : 'km/h';
   // [perf pass] text only when it changes: a DOM write every frame, even of the same string, restyles the page (about 0.4 ms a frame at 4x CPU)
   if (n !== hudSpd) { hudSpd = n; elSpeed.firstChild.nodeValue = n; }
@@ -409,7 +813,7 @@ placeAt(0, 0);
     placeAt(x, z); world?.teleport(x, z, () => { placeAt(x, z); if (turn) car.th += turn * Math.PI / 180; });
   }
   if (turn) car.th += turn * Math.PI / 180;
-  if (q.has('cam')) camState.mode = +q.get('cam') % 4;
+  if (q.has('cam')) camState.mode = +q.get('cam');
   // ?campos=x,y,z&look=x,y,z pins a free camera (for screenshots); proj() gives x,z from lat/lon.
   if (q.has('campos')) {
     const [p, l] = ['campos', 'look'].map(k => (q.get(k) || '0,0,0').split(',').map(Number));
@@ -423,14 +827,15 @@ placeAt(0, 0);
   // ?clean: the picture only, no HUD, menu, minimap or toasts (the share images, assets/ui/make-cover.sh)
   if (q.has('clean')) { const st = document.createElement('style'); st.textContent = 'body > :not(#view) { visibility: hidden !important; }'; document.head.appendChild(st); }
 }
-if (location.search.includes('debug')) window.game = { ramps, perf, world, car, keys, physics, renderer, scene, camera, placeAt, proj, updateCamera, groundY, walls2d, markets, shout: shouts.shout, props: propsApi, hooks, pedestrians, set filmCam(f) { filmCam = typeof f === 'function' ? f : null; } };   // props, hooks: tools/route-check reads the solid props and the bridge levels
+if (location.search.includes('debug')) window.game = { ramps, perf, world, car, keys, physics, renderer, scene, camera, placeAt, proj, updateCamera, groundY, walls2d, markets, shout: shouts.shout, props: propsApi, hooks, pedestrians, vehicle, get pedestrianState() { const target = stealTarget?.vehicle; let color = target?.col?.getHex?.() ?? null; if (stealTarget?.kind === 'parked' && target.im?.instanceColor) { const c = new THREE.Color(); target.im.getColorAt(target.i, c); color = c.getHex(); } return { onFoot, current: lastVehiclePose && { ...lastVehiclePose }, target: stealTarget?.kind || null, targetInfo: target ? { id: target.id ?? null, model: target.ty?.model || target.model || target.streetData?.model || target.look?.type, color } : null, abandoned: abandonedVehicles.map(v => ({ id: v.id, pose: { ...v.pose }, length: v.length, width: v.width, model: v.streetData?.model || v.look?.type })) }; }, set filmCam(f) { filmCam = typeof f === 'function' ? f : null; } };   // props, hooks: tools/route-check reads the solid props and the bridge levels
 // ---------- game state and settings (title screen, menus and options live in src/ui.js) ----------
+if (window.game) window.game.mapRoute = mapRoute;
 // state: 'title' (menus over a flyover, no driving), 'play', 'pause'. ui.js may set game.titleCam
 // to a function (camera, seconds) that moves the camera while not playing.
 const game = {
   state: 'title', titleCam: null, noRender: false, garage: null, // garage: set while the Garage is open (src/garage-scene.js): its own scene, the city is neither simulated nor drawn
   time: { hour: 16.5, isNight: false, night: 0, dusk: 0 }, // [day/night] filled in by src/daynight.js every frame; modules may also listen for 'pd-time'
-  settings: { quality: 'high', drawDistance: 1, volume: 0.8, units: 'kmh', camera: 1, ...{} },
+  settings: { quality: 'high', drawDistance: 1, volume: 0.8, units: 'kmh', camera: 0, ...{} },
   start() { this.state = 'play'; camState.mode = this.settings.camera; camState.init = false; showKeyHint(); },
   pause() { if (this.state === 'play') this.state = 'pause'; },
   resume() { if (this.state === 'pause') { this.state = 'play'; last = performance.now(); } },
@@ -475,6 +880,7 @@ function showKeyHint() {
   setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 700); }, 4500);
 }
 const params = new URLSearchParams(location.search);
+if (params.has('footdebug')) import('./foot-debug.js').then(m => { footDebug = m.createFootDebug({ scene, groundY, props: propsApi, camera }); }).catch(e => console.warn('[footdebug]', e));
 if (params.has('bench')) try { performance.setResourceTimingBufferSize(4000); } catch (e) { /* the default of 250 files then */ }   // the bench reads the browser's record of every file to say what the loading was spent on (src/bench.js)
 horn = createHorn({ keys, car, getVolume: () => game.settings.volume ?? 0.8 });
 // Game audio starts inside the user's tap: the shell dispatches 'pd-gesture' on the title tap, Drive and Resume (src/ui.js gesture(), which also calls vehicle.unlockAudio; the radio listens to the event too),
@@ -510,7 +916,25 @@ const placeStart = (x, z) => new Promise(done => {
 });
 const cloud = createCloudSave(); cloud.start();
 setupUI({ cloud, game, applySettings, missions, suca, tapes, mapMarkers, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, SPOTS, QUARTIERI, proj, groundY, D });
-setupGamepad({ game, car });
+setupGamepad({ game, car, turnFootView: vehicle.turnFootView });
+let footLookDrag = null;
+const canLookOnFoot = () => game.state === 'play' && !game.garage && car.onFoot && !freeCam && !filmCam;
+canvas.addEventListener('pointerdown', e => {
+  if (!canLookOnFoot() || footLookDrag || (e.button !== 0 && e.button !== 2)) return;
+  footLookDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  canvas.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+canvas.addEventListener('pointermove', e => {
+  if (!footLookDrag || footLookDrag.id !== e.pointerId || !canLookOnFoot()) return;
+  vehicle.turnFootView((e.clientX - footLookDrag.x) * 0.006, (e.clientY - footLookDrag.y) * 0.004);
+  footLookDrag.x = e.clientX;
+  footLookDrag.y = e.clientY;
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  canvas.addEventListener(type, e => { if (footLookDrag?.id === e.pointerId) footLookDrag = null; });
+}
+canvas.addEventListener('contextmenu', e => { if (canLookOnFoot()) e.preventDefault(); });
 radio = createRadio({ game }); // car radio (src/radio.js): starts on the first tap/key; its controls live in the side menu
 setSfxSource(() => radio);
 const ambience = createAmbience({ camera, car, game, traffic, groundY, getWorld: () => world });
@@ -611,12 +1035,23 @@ function frame(now) {
   if (game.state === 'play') {
     for (acc += dt; acc >= STEP; acc -= STEP) {
       savePose();
-      physics(STEP);
+      // The props solver assumes the player is the full size and mass of a car.
+      // Applying it to the pedestrian pushes the actor back from parked props
+      // every fixed step, which can cancel the small walking displacement.
+      // Foot movement already has its own wall and map-boundary collision in
+      // walkPhysics; keep the vehicle-only props response out of this branch.
+      if (onFoot) walkPhysics(STEP);
+      else physics(STEP);
       const high = car.agl > 3, wet = car.wet > 0.5;   // up in the air the street cannot touch the lapa (src/vehicle-air.js); on the water there are no potholes or sand
-      if (!high) { traffic.collidePlayer?.(car); pedestrians.collidePlayer?.(car); net.collidePlayer?.(car); }
-      if (!high && !wet) roadwear.collidePlayer?.(car, STEP);
-      if (!high) propsApi.collidePlayer?.(car, STEP);
-      if (!high && !wet) world?.drivePlayer(car, STEP); /* world: off-road grip and bumps */
+      if (!onFoot) {
+        if (!high) { traffic.collidePlayer?.(car); pedestrians.collidePlayer?.(car); net.collidePlayer?.(car); }
+        if (!high && !wet) roadwear.collidePlayer?.(car, STEP);
+        if (!high) {
+          propsApi.collidePlayer?.(car, STEP);
+          collideDrivenWithAbandoned();
+        }
+        if (!high && !wet) world?.drivePlayer(car, STEP); /* world: off-road grip and bumps */
+      }
     }
   } else acc = 0;
   if (game.state !== 'pause') { traffic.update?.(dt, camera); pedestrians.update?.(dt, camera); }
@@ -635,30 +1070,52 @@ function frame(now) {
   horn.update(dt, game.state === 'play');
   // sea.update animates the water; checkPlayer ends the run when the lapa drives into the sea.
   sea.update?.(dt, camera);
-  if (car.wet > 0.05 && game.state === 'play') sea.wake?.(car, dt);   // a lapa on floats: foam and spray (src/sea.js)
+  if (!onFoot && car.wet > 0.05 && game.state === 'play') sea.wake?.(car, dt);   // a lapa on floats: foam and spray (src/sea.js)
   // world: the baked coastline only covers the centro, so outside it the manifest's land polygon decides what is dry
-  if (game.state === 'play' && !(world && world.isLand(car.x, car.z))) sea.checkPlayer?.({ car, game, vehicle, placeAt, shout: shouts.shout });
+  if (!onFoot && game.state === 'play' && !(world && world.isLand(car.x, car.z))) sea.checkPlayer?.({ car, game, vehicle, placeAt, shout: shouts.shout });
 
   dayNight.update(dt); // advances the clock (play only) and relights everything; rewrites SUN_DIR
   drawBlend(true);
   const carPos = vehicle.updateVisual(dt);
+  if (onFoot) {
+    const floorY = groundY(car.x, car.z) + (car.deck || 0) + (raisedMask(car.x, car.z) ? CURB : 0), moving = Math.abs(car.vf) > 0.12;
+    pedestrian.t += dt * (moving ? Math.min(1.5, Math.abs(car.vf) / 1.45) : 0);
+    pedestrian.sprite.position.set(car.x, floorY + footJump, car.z);
+    pedestrian.shadow.position.set(car.x, floorY + 0.025, car.z);
+    const a = Math.atan2(camera.position.x - car.x, camera.position.z - car.z), rel = Math.atan2(Math.sin(a - car.th), Math.cos(a - car.th));
+    let dir = 1, flip = false;
+    if (Math.abs(rel) < Math.PI / 4) dir = 0;
+    else if (Math.abs(rel) > Math.PI * 3 / 4) dir = 2;
+    else { dir = 1; flip = rel > 0; }
+    const phase = Math.floor(pedestrian.t * 4) % 4, cell = moving ? 3 + phase * 3 + dir : dir;
+    if (cell !== pedestrian.cell || flip !== pedestrian.flip) {
+      const u0 = cell / 15, u1 = (cell + 1) / 15, l = flip ? u1 : u0, r = flip ? u0 : u1;
+      pedestrian.uv.setXY(0, l, 1); pedestrian.uv.setXY(1, r, 1); pedestrian.uv.setXY(2, l, 0); pedestrian.uv.setXY(3, r, 0); pedestrian.uv.needsUpdate = true;
+      pedestrian.cell = cell; pedestrian.flip = flip;
+    }
+    pedestrian.sprite.rotation.y = a;
+  }
+  if (footDebug) footDebug.update({ actor: car, onFoot, traffic: traffic.vehicles, abandoned: abandonedVehicles, current: onFoot ? lastVehiclePose : { x: car.x, z: car.z, th: car.th, ...vehicle.getDimensions() }, selected: stealTarget, interactionRadius: INTERACTION_REACH, collision: footCollision });
   const sunY = car.flying ? Math.min(carPos.y, groundY(car.x, car.z) + 25) : carPos.y;   // up in the air the shadows stay on the city below (the shadow box is 320 m wide)
   sun.position.set(carPos.x, sunY, carPos.z).addScaledVector(SUN_DIR, 300);
   sun.target.position.set(carPos.x, sunY, carPos.z);
 
-  if (freeCam) freeCam();
-  else if (filmCam && game.state === 'play') filmCam(camera, car, dt);
-  else if ((game.state === 'title' || game.state === 'pause') && game.titleCam) { if (camera.near !== 1.5) { camera.near = 1.5; camera.updateProjectionMatrix(); } game.titleCam(camera, titleT0 < 0 ? 0 : (now - titleT0) / 1000); }   // flyover on the title, the garage turntable from the side menu; high above the roofs, so a far near plane and a sharp depth buffer
+  if (freeCam) { vehicle.hideCockpit(); freeCam(); }
+  else if (filmCam && game.state === 'play') { vehicle.hideCockpit(); filmCam(camera, car, dt); }
+  else if ((game.state === 'title' || game.state === 'pause') && game.titleCam) { vehicle.hideCockpit(); if (camera.near !== 1.5) { camera.near = 1.5; camera.updateProjectionMatrix(); } game.titleCam(camera, titleT0 < 0 ? 0 : (now - titleT0) / 1000); }   // flyover on the title, the garage turntable from the side menu; high above the roofs, so a far near plane and a sharp depth buffer
   else updateCamera(game.state === 'pause' ? 0 : dt);   // paused, the lapa stands still but keeps its speed: with time going on the camera's buzz (it grows with speed) shook the whole picture
   drawBlend(false);
   if (world) world.overview = game.state === 'title';
   pedestrians.draw(camera); // the crowd's instances, for where the camera is now
-  traffic.draw?.(camera, SUN_DIR, drunk.level > 0.001 || drunk.post); // the same for the traffic pools: what neither the view nor the sun's shadow can show is left out (a wobbling camera keeps all)
+  traffic.draw?.(camera, SUN_DIR, (!game.noRender && vehicle.needsMirrorFrame(now)) || drunk.level > 0.001 || drunk.post); // keep rear traffic on frames that refresh the mirrors
   world?.update(dt, camera); // stream tiles around the camera
   clouds.update(dt); // after dayNight.update (it reads the lights and may thicken the fog inside a cloud) and once the camera is placed (the puffs face it and are sorted from it)
   updateHud(dt);
   minimap.draw(dt);
   groundGuide?.update(dt);
   if (loadingUp && LOAD_DRAW_MS > 0) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) { propsApi.pump?.(camera); return; } loadDrawn = tn; }
-  if (!game.noRender) drunk.render(renderer, scene, camera, !!freeCam); // the start picker's map is opaque: nothing to draw under it; drunk.render is renderer.render when sober, and while drunk the wobble of the camera plus the screen shader (src/drunk.js)
+  if (!game.noRender) {
+    vehicle.drawCockpitDisplays(renderer, radio?.view, now, pedestrians.draw, minimap, hudStreet || hudLand);
+    drunk.render(renderer, scene, camera, !!freeCam);
+  }
 }

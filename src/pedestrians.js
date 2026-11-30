@@ -928,15 +928,15 @@ export function createPedestrians(env) {
     if (VAR[i] === HEALV) { VAR[i] = WCV; ST[i] = IDLE; TMR[i] = rand(2, 5); V[i] = 0; HOP[i] = 0; }
   }
   const knockCbs = [];
-  function knock(i, nx, nz) {
+  function knock(i, nx, nz, punch = false) {
     for (const f of knockCbs) { try { f(X[i], Z[i], VAR[i]); } catch (e) { /* listener failed: keep playing */ } }
     if (VAR[i] === WCV) { heal(i, nx, nz); return; }
     sfx('bonk', 1);
     ST[i] = FLY; TMR[i] = 0; env.shout?.(X[i], Y[i] + 1.9, Z[i], Math.random() < 0.4 ? FLEW : undefined, (() => { const id = i; return () => ({ x: X[id], y: Y[id] + 1.9, z: Z[id] }); })());
     // launched like a yeeted car (src/traffic.js): high, far and spinning, scaled by the lapa's speed
     const sp = Math.min(hyp2(car.vx, car.vz), 22);
-    const vy = Math.min(12.5, Math.max(5.5, 4.5 + sp * 0.55));
-    VX[i] = car.vx * 0.9 + nx * 3; VZ[i] = car.vz * 0.9 + nz * 3; VY[i] = vy; TFLY[i] = 2 * vy / 12;
+    const vy = punch ? 1.4 : Math.min(12.5, Math.max(5.5, 4.5 + sp * 0.55));
+    VX[i] = punch ? nx * 1.6 : car.vx * 0.9 + nx * 3; VZ[i] = punch ? nz * 1.6 : car.vz * 0.9 + nz * 3; VY[i] = vy; TFLY[i] = 2 * vy / 12;
     RD[i] = (car.vx * nz - car.vz * nx) >= 0 ? 1 : -1; ROLL[i] = 0; HOP[i] = 0.05; V[i] = 0;
   }
 
@@ -1353,6 +1353,18 @@ export function createPedestrians(env) {
       }
     }
     return best;
+  function strikeNearest(x, z, fx, fz, r = 1.65) {
+    let best = -1, bd = r * r;
+    for (let i = 0; i < N.n; i++) {
+      if (ST[i] >= FLY) continue;
+      const dx = X[i] - x, dz = Z[i] - z, d2 = dx * dx + dz * dz;
+      if (d2 >= bd || dx * fx + dz * fz < 0.15) continue;
+      bd = d2; best = i;
+    }
+    if (best < 0) return false;
+    const dx = X[best] - x, dz = Z[best] - z, d = Math.hypot(dx, dz) || 1;
+    knock(best, dx / d, dz / d, true);
+    return true;
   }
   const attOut = { x: 0, y: 0, z: 0, th: 0 }, scriptOrder = [];
   function updateScripted(dt, cam) {
@@ -1649,7 +1661,7 @@ export function createPedestrians(env) {
       show(count) { g.instanceCount = count; mesh.visible = count > 0; p.needsUpdate = a.needsUpdate = b.needsUpdate = true; },
       dispose() { scene.remove(mesh); g.dispose(); } };
   }
-  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, spawnRider, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, pavementAt: (x, z) => cell(x, z) === 1, miracle, onKnock: f => { knockCbs.push(f); } };
+  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, spawnRider, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, pavementAt: (x, z) => cell(x, z) === 1, miracle, onKnock: f => { knockCbs.push(f); } };
   if (params.has('debug')) { window.__peds.beach = { bathers, splashes, beachAll, waterAt, nearBeach, sandDist, knockBather, k: () => beachK }; window.__peds.api = api; window.__peds.dbg = { sSprites, sPos, sA, sB, atlas, spriteMat, sprites }; }
   env.traffic?.bindPedestrians?.(api);   // police, lookouts, the team bus and the double-parking quarrels (src/police.js, src/gags.js) use this API
   return api;

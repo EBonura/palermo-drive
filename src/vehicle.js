@@ -16,6 +16,7 @@ import { D, groundY, hooks } from './core.js';
 import { garage, cleanLook, lookKey, LIVERIES as ALL_LIVERIES, VEHICLES } from './garage.js';
 import { buildVehicleModel, buildLocalRig, repaint, tickShared, geoKey } from './vehicle-models.js';
 import { createVehicleAudio } from './vehicle-audio.js';
+import { createRadioTablet, createNavigationPhone, createCockpitMirrors } from './cockpit-display.js';
 import { createVehicleEvents } from './vehicle-events.js';
 import { createSphere } from './vehicle-sphere.js';
 import { createWater, WET_TOP, WET_GRIP } from './vehicle-water.js';   // floats: drive on the sea (src/vehicle-water.js)
@@ -94,7 +95,42 @@ export function createVehicle(env) {
 
   // ---------- the rig: the vehicle model currently driven (rebuilt when the vehicle or a geometry part changes) ----------
   // rig.root (world position and yaw) > lean (tips or banks) > tilt (pitch, roll) > [driver, bar, wheels, parts]. See vehicle-models.js.
-  let rig = null, curLook = null, savedLook = null, previewing = false;
+  let rig = null, curLook = null, savedLook = null, previewing = false, vehicleVisible = true, streetVisual = null, streetData = null, parkedPose = null;
+  function applyVehicleVisibility() {
+    if (rig?.root) rig.root.visible = vehicleVisible && (!streetVisual || previewing) && !interiorActive;
+    if (streetVisual) streetVisual.visible = vehicleVisible && !previewing && !interiorActive;
+  }
+  function clearStreetVisual() {
+    if (!streetVisual) return;
+    scene.remove(streetVisual);
+    streetVisual.traverse(node => { if (node.isInstancedMesh) node.dispose(); });
+    for (const geometry of streetVisual.userData.ownedGeometries || []) geometry.dispose();
+    streetVisual = null;
+    streetData = null;
+    applyVehicleVisibility();
+  }
+  function setStreetVisual(data) {
+    clearStreetVisual(); if (!data?.geometry || !data.material) return;
+    streetData = data;
+    const root = new THREE.Group(), mesh = new THREE.InstancedMesh(data.geometry, data.material, 1), m = new THREE.Matrix4();
+    m.compose(new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(...(data.scale || [1, 1, 1])));
+    mesh.setMatrixAt(0, m); mesh.setColorAt(0, data.color || new THREE.Color(0xffffff)); mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.frustumCulled = false; root.add(mesh);
+    root.userData.ownedGeometries = [];
+    for (const part of data.extras || []) {
+      let geometry = part.geometry;
+      if (!geometry || !part.material) continue;
+      if (part.row !== undefined) {
+        geometry = geometry.clone();
+        geometry.setAttribute('row', new THREE.InstancedBufferAttribute(new Float32Array([part.row]), 1));
+        root.userData.ownedGeometries.push(geometry);
+      }
+      const extra = new THREE.InstancedMesh(geometry, part.material, 1);
+      extra.setMatrixAt(0, m); extra.instanceMatrix.needsUpdate = true; extra.frustumCulled = false; root.add(extra);
+    }
+    scene.add(root); streetVisual = root; applyVehicleVisibility();
+  }
   const flameOuter = new THREE.MeshBasicMaterial({ color: '#ff7a1a', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const flameInner = new THREE.MeshBasicMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const flameGeo = (r, h) => { const g = new THREE.ConeGeometry(r, h, 10, 1, true); g.translate(0, h / 2, 0); g.rotateX(-PI / 2); return g; };
@@ -489,6 +525,49 @@ export function createVehicle(env) {
 
   // ---------- camera ----------
   const camState = { mode: 0, init: false, pos: new THREE.Vector3(), lookY: 0, lookLag: false };
+  let cockpit = null, cockpitWheel = null, tablet = null, phone = null, mirrors = null, lastCameraMode = null, interiorActive = false;
+  const carCameraNames = ['Esterna', 'Interna', 'Cofano', 'Distante', 'Interna con tablet', 'Interna con specchietti', 'Dall’alto'];
+  const otherCameraNames = ['Esterna', 'Distante', 'Cofano', 'Dall’alto'];
+  const carCameraEnglish = ['Chase', 'Cockpit', 'Hood', 'Far chase', 'Cockpit with tablet', 'Cockpit with mirrors', 'Top-down'];
+  const otherCameraEnglish = ['Chase', 'Far chase', 'Hood', 'Top-down'];
+  // Model-space driver eye, below the roof and behind the front glass.
+  // The taxi and the two police models use the same sedan shell.
+  const sedanEye = { x: 0.34, y: 1.24, z: -0.28 };
+  const streetCockpitEyes = new Map([
+    ['panda', { x: 0.31, y: 1.33, z: -0.33 }],
+    ['punto', { x: 0.32, y: 1.27, z: -0.22 }],
+    ['smart', { x: 0.28, y: 1.34, z: 0.02 }],
+    ['taxi', sedanEye], ['polizia', sedanEye], ['carab', sedanEye],
+  ]);
+  function isCameraCar() { return streetData && !previewing ? streetCockpitEyes.has(streetData.model) : !!rig?.A?.cockpitEye; }
+  function makeCockpit() {
+    const root = new THREE.Group();
+    root.name = 'player-cockpit';
+    const material = color => new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, transparent: true });
+    const dark = material(0x34363c), trim = material(0x626267), rim = material(0x17181c);
+    const box = (w, h, d, x, y, z, mat, order = 1000) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); mesh.position.set(x, y, z); mesh.renderOrder = order; root.add(mesh); return mesh; };
+    // Positions are in camera space. Keeping the dashboard further away
+    // prevents perspective from cropping the wheel at common aspect ratios.
+    box(2.8, 0.35, 0.22, 0, -0.73, -1.65, dark);
+    box(2.8, 0.035, 0.18, 0, -0.55, -1.65, trim);
+    box(0.52, 0.23, 0.12, 0.29, -0.64, -1.53, rim, 1001);
+    for (const x of [0.17, 0.41]) {
+      box(0.18, 0.064, 0.02, x, -0.58, -1.455, dark, 1002);
+      box(0.14, 0.012, 0.015, x, -0.58, -1.438, trim, 1003);
+    }
+    box(0.055, 1.8, 0.045, -1.04, 0.0, -1.45, dark).rotation.z = -0.10;
+    box(0.055, 1.8, 0.045, 1.04, 0.0, -1.45, dark).rotation.z = 0.10;
+    box(0.48, 0.13, 0.05, -0.35, -0.52, -1.52, rim, 1001);
+    box(0.27, 0.025, 0.025, -0.35, -0.52, -1.48, trim, 1002);
+    const wheel = new THREE.Group(); wheel.position.set(-0.30, -0.38, -1.10); wheel.rotation.x = -0.15;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.018, 8, 24), rim); ring.renderOrder = 1003; wheel.add(ring);
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.025, 0.025), trim);
+    spoke.renderOrder = 1004; wheel.add(spoke);
+    const hub = new THREE.Mesh(new THREE.CircleGeometry(0.053, 16), rim);
+    hub.position.z = 0.017; hub.renderOrder = 1005; wheel.add(hub);
+    root.add(wheel);
+    root.frustumCulled = false; root.visible = false; scene.add(root); cockpitWheel = wheel; return root;
+  }
   const camClear = createCameraClear({ scene, groundY });
   const cam = { pull: 1, ang: 0, fov: baseFov, trauma: 0, kick: 0, mom: 0, nosEnv: 0, roll: 0, t: 0, lastNosId: 0, lastHit: 0, look: new THREE.Vector3(), up: new THREE.Vector3() };
   function wallHit(x0, z0, x1, z1) {
@@ -503,10 +582,58 @@ export function createVehicle(env) {
     return tMin;
   }
   const _p = new THREE.Vector3(), _c = new THREE.Vector3();
+  function normalizeCameraMode(mode, carViews) {
+    const index = Math.max(0, Math.trunc(mode) || 0);
+    if (carViews) return index % carCameraNames.length;
+    if (index === 6) return 3;
+    return index < otherCameraNames.length ? index : 0;
+  }
+  function cycleCamera() {
+    if (car.onFoot) { resetFootView(); return; }
+    const carViews = isCameraCar();
+    camState.mode = (normalizeCameraMode(camState.mode, carViews) + 1) % (carViews ? carCameraNames.length : otherCameraNames.length);
+  }
+  function resetFootView() {
+    car.footViewHeading = car.th;
+    car.footViewPitch = 0;
+    camState.init = false;
+  }
+  function turnFootView(yaw, pitch = 0) {
+    car.footViewHeading = wrap(car.footViewHeading + yaw);
+    car.footViewPitch = clamp((car.footViewPitch || 0) + pitch, -0.3, 0.75);
+  }
+  function drawCockpitDisplays(renderer, radioView, now, drawPedestrians, minimap, street) {
+    if (!cockpit?.visible) return;
+    if (tablet?.root.visible) tablet.update(radioView);
+    if (phone?.root.visible) phone.update(minimap, street, now);
+    if (mirrors?.root.visible) mirrors.render(renderer, scene, camera, car, cockpit, now, drawPedestrians);
+  }
+  function hideCockpit() {
+    if (cockpit) cockpit.visible = false;
+    if (interiorActive) { interiorActive = false; applyVehicleVisibility(); }
+  }
   function updateCamera(dt) {
     dt = clamp(dt, 0, 0.1);
     cam.t += dt;
-    const m = camState.mode;
+    const carViews = isCameraCar();
+    const m = camState.mode = normalizeCameraMode(camState.mode, carViews);
+    const walking = !!car.onFoot;
+    const showMirrors = carViews && m === 5;
+    const showDisplays = carViews && (m === 4 || showMirrors);
+    const interior = !walking && carViews && (m === 1 || showDisplays);
+    const overhead = !walking && m === (carViews ? 6 : 3);
+    if (interior !== interiorActive) { interiorActive = interior; applyVehicleVisibility(); }
+    if (cockpit) cockpit.visible = interior;
+    if (!walking && lastCameraMode !== m) {
+      if (lastCameraMode !== null) {
+        camState.pos.copy(camera.position);
+        camState.init = !overhead;
+        const english = document.documentElement.lang === 'en';
+        const names = carViews ? (english ? carCameraEnglish : carCameraNames) : (english ? otherCameraEnglish : otherCameraNames);
+        dispatchEvent(new CustomEvent('pd-toast', { detail: { text: names[m], ms: 1500 } }));
+      }
+      lastCameraMode = m;
+    }
     if (SIDECAM) { camera.position.set(car.x + Math.cos(car.th) * SIDECAM, groundY(car.x, car.z) + 0.9, car.z - Math.sin(car.th) * SIDECAM); camera.lookAt(car.x, groundY(car.x, car.z) + 0.8, car.z); camState.init = true; return; }
     const v = Math.hypot(car.vx, car.vz), sp01 = clamp(v / (32 * SS), 0, 1);
     if (hitId !== cam.lastHit) { cam.lastHit = hitId; cam.trauma = Math.max(cam.trauma, clamp(lastHitMag / 22, 0, 1) * 0.9); }
@@ -516,11 +643,11 @@ export function createVehicle(env) {
     cam.nosEnv += (car.nosAmt - cam.nosEnv) * Math.min(1, 6 * dt);
 
     // heading the camera follows: towards the direction of travel while sliding, lagging in turns
-    let hT = car.th;
-    if (car.vf > 0 && v > 4) hT = car.th + wrap(Math.atan2(car.vx, car.vz) - car.th) * 0.65 * sstep(4, 10, v);
-    if (!camState.init) cam.ang = car.th;
+    let hT = walking ? car.footViewHeading : car.th;
+    if (!walking && car.vf > 0 && v > 4) hT = car.th + wrap(Math.atan2(car.vx, car.vz) - car.th) * 0.65 * sstep(4, 10, v);
+    if (!camState.init) cam.ang = hT;
     cam.ang += wrap(hT - cam.ang) * (1 - Math.exp(-5 * dt));
-    const ca = m === 2 ? car.th : cam.ang;
+    const ca = (!walking && m === 2) || interior ? car.th : cam.ang;
     const f = _c.set(Math.sin(ca), 0, Math.cos(ca));
 
     const gy0 = groundY(car.x, car.z), gy = gy0 + (car.flying || car.jump || car.wet > 0.02 ? car.lift : car.deck || 0);   // car.deck: a bridge deck or tunnel floor under the car (src/bridges.js); in the air or on the water the body's own height
@@ -534,11 +661,37 @@ export function createVehicle(env) {
     const tt = cam.t;
     const sx = (Math.sin(tt * 41) + Math.sin(tt * 67 + 1.3)) * 0.5 * amp, sy = (Math.sin(tt * 53 + 2.1) + Math.sin(tt * 79)) * 0.5 * amp * 0.7;
     const sz = (Math.sin(tt * 47 + 0.7) + Math.sin(tt * 71 + 4)) * 0.5 * amp;
-    const rollT = m === 3 ? 0 : clamp(-car.w * 0.016, -0.05, 0.05) + (tr * tr) * Math.sin(tt * 33) * 0.03;
+    const rollT = overhead ? 0 : clamp(-car.w * 0.016, -0.05, 0.05) + (tr * tr) * Math.sin(tt * 33) * 0.03;
     cam.roll += (rollT - cam.roll) * Math.min(1, 8 * dt);
 
-    if (m === 2) { // bonnet
-      camera.position.set(car.x + f.x * 0.3 + sx, gy0 + car.lift + car.hop * 0.7 + T.eye + sy, car.z + f.z * 0.3 + sz);
+    if (interior) {
+      if (!cockpit) cockpit = makeCockpit();
+      if (showDisplays && !tablet) tablet = createRadioTablet(cockpit);
+      if (!phone) phone = createNavigationPhone(cockpit);
+      if (showMirrors && !mirrors) mirrors = createCockpitMirrors(cockpit);
+      const horizontalScale = Math.min(1, camera.aspect / 1.55);
+      cockpit.scale.x = horizontalScale;
+      if (tablet) { tablet.root.visible = showDisplays; tablet.root.position.set(0.34, -0.32, -1.32); }
+      phone.root.position.set(showDisplays ? 0.81 : 0.51, -0.31, -1.38);
+      phone.root.rotation.z = -0.035;
+      if (mirrors) mirrors.root.visible = showMirrors;
+      const street = previewing ? null : streetData;
+      const anchor = street ? streetCockpitEyes.get(street.model) : rig.A.cockpitEye;
+      const scale = street?.scale;
+      const side = anchor.x * (scale?.[0] ?? 1), forward = anchor.z * (scale?.[2] ?? 1) - (showDisplays ? 0.18 : 0);
+      const eye = anchor.y * (scale?.[1] ?? 1) + (showDisplays ? 0.06 : 0);
+      _p.set(car.x + Math.cos(car.th) * side + f.x * forward, gy + eye, car.z - Math.sin(car.th) * side + f.z * forward);
+      if (!camState.init) camState.pos.copy(_p); else camState.pos.lerp(_p, 1 - Math.exp(-12 * dt));
+      camera.position.copy(camState.pos);
+      camera.lookAt(_p.x + f.x * 24, _p.y - (showDisplays ? 1.2 : 0), _p.z + f.z * 24);
+      setNear(0.08); cockpit.position.copy(camera.position); cockpit.quaternion.copy(camera.quaternion); cockpit.visible = true;
+      cockpitWheel.rotation.z = -car.steer * 1.5; camState.init = true;
+      return;
+    }
+    if (m === 2 && !walking) { // bonnet
+      _p.set(car.x + f.x * 0.3 + sx, gy0 + car.lift + car.hop * 0.7 + T.eye + sy, car.z + f.z * 0.3 + sz);
+      if (!camState.init) camState.pos.copy(_p); else camState.pos.lerp(_p, 1 - Math.exp(-12 * dt));
+      camera.position.copy(camState.pos);
       camera.lookAt(car.x + f.x * 20, gy + 1.2 + (groundY(car.x + f.x * 20, car.z + f.z * 20) - gy0), car.z + f.z * 20);
       camera.rotateZ(cam.roll + car.roll * 0.5);
       setNear(0.5);   // the bonnet is right under the camera
@@ -546,38 +699,43 @@ export function createVehicle(env) {
       if (rig) rig.driver.visible = false;
       return;
     }
-    if (rig) rig.driver.visible = true;
-    const [dist0, h] = [[5.8 * T.camK, 2.7 * T.camK], [13 * T.camK, 7 * T.camK], null, [3, 130]][m];
+    if (rig) rig.driver.visible = !walking;
+    let dist0 = 5.8 * T.camK, h = 2.7 * T.camK;
+    if (walking) { dist0 = 4.2; h = 2.15 + (car.footViewPitch || 0) * 3; }
+    else if (overhead) { dist0 = 3; h = 130; }
+    else if (carViews && m === 3) { dist0 = 10 * T.camK; h = 5 * T.camK; }
+    else if (!carViews && m === 1) { dist0 = 13 * T.camK; h = 7 * T.camK; }
     const hi = car.flying ? sstep(0, 25, car.agl) : 0;   // up in the air the camera backs off a little, to show the city under the wings
-    const dist = dist0 + (m < 2 ? sp01 * 1.8 + cam.nosEnv * 0.7 + hi * 3.5 + cam.mom * 7 : 0);   // cam.mom: a scripted moment (api.camMoment) backs the camera off
-    const dx = car.x - f.x * dist, dz = car.z - f.z * dist, dy = gy + h + (m < 2 ? sp01 * 0.5 + hi * 1.6 + cam.mom * 4 : 0);
+    const chaseEffects = !walking && m < 2;
+    const dist = dist0 + (chaseEffects ? sp01 * 1.8 + cam.nosEnv * 0.7 + hi * 3.5 + cam.mom * 7 : 0);   // cam.mom: a scripted moment (api.camMoment) backs the camera off
+    const dx = car.x - f.x * dist, dz = car.z - f.z * dist, dy = gy + h + (chaseEffects ? sp01 * 0.5 + hi * 1.6 + cam.mom * 4 : 0);
     if (!camState.init) { camState.pos.set(dx, dy, dz); camState.lookY = gy + T.camH; camState.lookLag = false; camState.init = true; }
-    const kh = 1 - Math.exp(-(m === 3 ? 3 : 22) * dt), kv = 1 - Math.exp(-(m === 3 ? 3 : 6) * dt);
+    const kh = 1 - Math.exp(-(overhead ? 3 : 22) * dt), kv = 1 - Math.exp(-(overhead ? 3 : 6) * dt);
     camState.pos.x += (dx - camState.pos.x) * kh; camState.pos.z += (dz - camState.pos.z) * kh; camState.pos.y += (dy - camState.pos.y) * kv;
     // the height looked at: in the air it trails the climb as the camera's own height does, so a tap of VOLA moves the view up or down as a whole and does not tip it (the camera
     // lagging while the point it looks at jumped swung the view about 1 m and 4 degrees at each press or release, 2 Dec 2026); after landing it catches up the same way, then
     // follows the car at once on the ground as before
     const lyT = gy + T.camH;
-    if (car.flying && m !== 3) camState.lookLag = true; else if (Math.abs(lyT - camState.lookY) < 0.02 || m === 3) camState.lookLag = false;
+    if (car.flying && !overhead && !walking) camState.lookLag = true; else if (Math.abs(lyT - camState.lookY) < 0.02 || overhead || walking) camState.lookLag = false;
     camState.lookY = camState.lookLag ? camState.lookY + (lyT - camState.lookY) * kv : lyT;
     const p = _p.copy(camState.pos);
-    if (m !== 3 && !(car.flying && car.agl > 8)) {   // (up in the air the walls and trunks below do not matter)
+    if (!overhead && !(car.flying && car.agl > 8)) {   // (up in the air the walls and trunks below do not matter)
       let t = wallHit(car.x, car.z, p.x, p.z);
       if (viewBlock) t = Math.min(t, viewBlock(car.x, car.z, p.x, p.z));   // trunks, poles, kiosks: the same pull-in as a wall
       const kT = t < 1 ? Math.max(0.15, t * 0.85) : 1;
       cam.pull += (kT - cam.pull) * (kT < cam.pull ? 1 : Math.min(1, 5 * dt));   // in at once, back out over a fraction of a second: a pole going by is a nudge, not a jolt
       if (cam.pull < 0.995) { const k = cam.pull; p.x = car.x + (p.x - car.x) * k; p.z = car.z + (p.z - car.z) * k; p.y += (1 - k) * 2.5; }
     }
-    if (m !== 3 && !car.flying) camClear.apply(p, car, gy, dt, Math.abs(sy) + car.hop * 0.6);   // under the roof of a tunnel, a gate or a flyover (src/camera-clear.js)
+    if (!overhead && !car.flying) camClear.apply(p, car, gy, dt, Math.abs(sy) + car.hop * 0.6);   // under the roof of a tunnel, a gate or a flyover (src/camera-clear.js)
     const lvC = car.flying || !hooks.level ? NaN : hooks.level(p.x, p.z, gy + 1.2);   // the deck or tunnel floor under the camera itself: the car may be out of the tunnel while the camera is still in it, or the other way round
     p.y = Math.max(p.y, (lvC === lvC ? lvC : groundY(p.x, p.z) + (car.flying ? 0 : car.deck || 0)) + 1.2);   // (on a deck the camera stays above the deck, in a tunnel under the roof)
-    camera.position.set(p.x + sx, p.y + sy + (m === 3 ? 0 : car.hop * 0.6), p.z + sz);
-    const look = f.clone().multiplyScalar(m === 3 ? 0 : 3.5).add(_p.set(car.x, camState.lookY, car.z));
+    camera.position.set(p.x + sx, p.y + sy + (overhead ? 0 : car.hop * 0.6), p.z + sz);
+    const look = f.clone().multiplyScalar(walking ? 0.65 : overhead ? 0 : 3.5).add(_p.set(car.x, walking ? gy + 1.0 : camState.lookY, car.z));
     camera.lookAt(look);
     if (cam.roll) camera.rotateZ(cam.roll);
     // Near plane: depth precision far away grows with it, so it sits as far out as the view allows (0.5 m let distant walls fight on phones with a coarse
     // depth buffer). A third of the way to the car keeps the lapa whole when a wall pulls the camera in; overhead, nothing is close.
-    const cp = camera.position; setNear(m === 3 ? 10 : clamp(0.3 * Math.hypot(cp.x - car.x, cp.z - car.z, cp.y - gy), 0.5, 1.5));   // (p is the look-at point by now)
+    const cp = camera.position; setNear(overhead ? 10 : clamp(0.3 * Math.hypot(cp.x - car.x, cp.z - car.z, cp.y - gy), 0.5, 1.5));   // (p is the look-at point by now)
   }
   function setNear(n) { if (Math.abs(camera.near - n) > 0.05) { camera.near = n; camera.updateProjectionMatrix(); } }
 
@@ -608,6 +766,7 @@ export function createVehicle(env) {
     rig = buildLocalRig(look); rig.geo = geoKey(look); curLook = look;
     const tp = rig.tpl.spec.tiltPivot, A = rig.A;
     // brake lights glow over the tail lamps; nitro flames and glow at the exhaust
+    brakeLamps.length = 0;
     for (const [x, y, z] of A.tails) { const m = new THREE.Mesh(BRAKE_G, brakeMat); m.position.set(x - tp[0], y - tp[1], z - tp[2] - 0.02); m.visible = brakeMat.opacity > 0; rig.tilt.add(m); brakeLamps.push(m); }
     flames = [];
     const ex = A.kind === 'bike' ? A.exh.slice(0, 1) : A.exh;
@@ -620,6 +779,7 @@ export function createVehicle(env) {
     glow.position.set(0, ey - tp[1], ez - tp[2]); rig.tilt.add(glow);
     }
     scene.add(rig.root);
+    applyVehicleVisibility();
     if (prev) prev.dispose();
     rearZ = -Math.min(...rig.tpl.wheels.map(w => w.z)); rearTrack = A.rearTrack;
     car.wheelPts = rig.tpl.wheels.map(w => ({ lx: w.x, fz: w.z, side: Math.abs(w.x) < 0.05 ? 0 : Math.sign(w.x), pitch: w.z > 0 ? 1 : -1 }));
@@ -629,14 +789,20 @@ export function createVehicle(env) {
     camState.init = false;
   }
   function syncSaved() {
-    savedLook = garage.look(); if (!previewing) mount(savedLook);
+    const nextLook = garage.look();
+    // Cash and ownership changes also notify garage listeners. Only an actual
+    // change of the selected look should replace a stolen street vehicle.
+    const lookChanged = savedLook && JSON.stringify(savedLook) !== JSON.stringify(nextLook);
+    if (lookChanged) clearStreetVisual();
+    savedLook = nextLook; if (!previewing) mount(savedLook);
+    if (streetVisual) { applyVehicleVisibility(); return; }
     car.wings = !!savedLook.parts.fly; car.floats = !!savedLook.parts.swim;   // what the lapa on the road wears (not the look the Garage previews)
     document.documentElement.classList.toggle('pd-wings', car.wings);          // the touch pad VOLA shows only with wings (src/mobile.css)
     if (!car.wings) air.reset();
   }
   garage.onChange(syncSaved);
   // The garage shows unsaved looks while you browse (and unowned parts): preview(look) shows one, preview(null) goes back to the saved look.
-  function preview(look) { if (look) { previewing = true; mount(look); } else { previewing = false; mount(savedLook); } }
+  function preview(look) { if (look) { previewing = true; mount(look); } else { previewing = false; mount(savedLook); } applyVehicleVisibility(); }
 
   // The default horn lives in src/horn.js and polls keys.KeyH. When a bought horn is fitted this module plays it instead, so KeyH
   // reads false for the default horn while the real key state is kept here (the touch CLACSON pad and the keyboard both write keys.KeyH).
@@ -660,7 +826,7 @@ export function createVehicle(env) {
   addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && !e.metaKey) cycleVehicle(); });
 
   // ---------- visual ----------
-  const _pose = { speed: 0, pitch: 0, roll: 0, lean: 0, steer: 0, spin: 0, t: 0, lockRear: false }, _au = { rpm: 0, thr: 0, nosAmt: 0, active: false, vf: 0, slip: 0, drift: 0, hb: false, scrape: 0 };
+  const _pose = { speed: 0, pitch: 0, roll: 0, lean: 0, steer: 0, spin: 0, t: 0, lockRear: false }, _au = { rpm: 0, thr: 0, nosAmt: 0, active: false, vf: 0, slip: 0, drift: 0, hb: false, scrape: 0 }, _actorPosition = new THREE.Vector3();
   function updateVisual(dt) {
     // is the simulation running (not on the title screen or paused)?
     if (ticks !== seenTicks) { seenTicks = ticks; idleFrames = 0; } else idleFrames++;
@@ -669,7 +835,9 @@ export function createVehicle(env) {
 
     const g = rig.root, now = performance.now() / 1000;
     const wv = car.wet || 0;   // floats: the body bobs and sways on the water
-    g.position.set(car.x, groundY(car.x, car.z) + car.lift + car.hop + wv * 0.07 * Math.sin(now * 2.3), car.z); g.rotation.y = car.th;
+    const visualPose = parkedPose || car;
+    g.position.set(visualPose.x, parkedPose ? (parkedPose.y ?? groundY(visualPose.x, visualPose.z)) : groundY(visualPose.x, visualPose.z) + car.lift + car.hop + wv * 0.07 * Math.sin(now * 2.3), visualPose.z); g.rotation.y = visualPose.th;
+    if (streetVisual) { streetVisual.position.copy(g.position); streetVisual.rotation.y = visualPose.th; }
     const P = _pose; P.speed = Math.abs(car.vf); P.pitch = car.pitch + wv * 0.03 * Math.sin(now * 1.7); P.roll = car.roll + wv * 0.04 * Math.sin(now * 1.3 + 1); P.lean = car.lean; P.steer = car.steer; P.spin = car.spin; P.t = now; P.lockRear = !!keys.Space && Math.abs(car.vf) > 1;
     rig.pose(P);
     tickShared(now);
@@ -739,7 +907,7 @@ export function createVehicle(env) {
     nosEl.classList.toggle('on', car.nosAmt > 0.3);
     nosEl.classList.toggle('low', car.nos < 0.15 && car.nosAmt < 0.3);
     nosEl.classList.toggle('full', car.nos > 0.995);
-    return g.position;
+    return car.onFoot ? _actorPosition.set(car.x, groundY(car.x, car.z) + (car.deck || 0), car.z) : g.position;
   }
   let smokeAcc = 0;
 
@@ -753,7 +921,9 @@ export function createVehicle(env) {
   if (qs.has('strip')) stripped = true;   // test link: start stripped like after the ZEN
   syncSaved();
   const api = {
-    car, camState, placeAt, physics, updateVisual, updateCamera, setVolume, buildLapa, buildVehicleModel, bump,
+    car, camState, placeAt, physics, updateVisual, updateCamera, cycleCamera, resetFootView, turnFootView, drawCockpitDisplays, hideCockpit,
+    needsMirrorFrame(now) { return !!(cockpit?.visible && mirrors?.root.visible && mirrors.needsFrame(now)); },
+    setVolume, buildLapa, buildVehicleModel, bump,
     get LIVERIES() { return ALL_LIVERIES[curLook.type] || ALL_LIVERIES.calessino; },
     VEHICLES, setLivery: id => garage.setLivery(id), garage, preview, look: () => curLook,
     setShowcase: v => { showcase = !!v; },
@@ -761,16 +931,81 @@ export function createVehicle(env) {
     unlockAudio: audio.gesture,
     get rig() { return rig; }, get seats() { return rig.A.seats; }, audio,
   };
+  api.setVehicleVisible = visible => { vehicleVisible = !!visible; applyVehicleVisibility(); };
+  api.parkAt = pose => { parkedPose = pose; };
+  let parkedId = 1, activeVehicleId = 1;
+  api.activeVehicleId = () => activeVehicleId;
+  api.getDimensions = (out = {}) => {
+    out.length = streetData?.length || rig?.A?.len || 3.2;
+    out.width = streetData?.width || Math.max(1, (rig?.A?.track || 0.7) * 2.2);
+    return out;
+  };
+  api.streetInfo = () => streetData ? { id: activeVehicleId, model: streetData.model, color: streetData.color?.getHex?.() ?? null, ...api.getDimensions() } : null;
+  // An abandoned vehicle owns its visual separately from the active driving rig.
+  api.detachParked = pose => {
+    const look = cleanLook(curLook), data = streetData;
+    let root, parkedRig = null, ownedGeometries = [];
+    if (streetVisual) {
+      root = new THREE.Group();
+      for (const child of streetVisual.children) root.add(child.clone(true));
+      const originals = streetVisual.userData.ownedGeometries || [];
+      root.traverse(node => { if (node.isMesh && originals.includes(node.geometry)) { node.geometry = node.geometry.clone(); ownedGeometries.push(node.geometry); } });
+    } else {
+      parkedRig = buildVehicleModel(look, true); root = parkedRig.root;
+      parkedRig.setStripped(stripped);
+      if (parkedRig.driver) parkedRig.driver.visible = false;
+    }
+    root.position.set(pose.x, pose.y ?? groundY(pose.x, pose.z), pose.z); root.rotation.y = pose.th;
+    root.visible = true; scene.add(root);
+    const dimensions = api.getDimensions();
+    return { id: activeVehicleId, root, rig: parkedRig, ownedGeometries, look, streetData: data, stripped, pose: { ...pose }, ...dimensions };
+  };
+  api.disposeParked = record => {
+    if (!record?.root) return;
+    scene.remove(record.root);
+    if (record.rig) record.rig.dispose();
+    else record.root.traverse(node => { if (node.isInstancedMesh) node.dispose(); });
+    for (const geometry of record.ownedGeometries || []) geometry.dispose();
+    record.root = null;
+  };
+  api.attachParked = record => {
+    if (!record?.root) return false;
+    const look = record.look, data = record.streetData;
+    previewing = false; stripped = record.stripped; garage.setVehicle(look.type); mount(look);
+    setStreetVisual(data); parkedPose = null;
+    activeVehicleId = record.id;
+    api.disposeParked(record); applyVehicleVisibility();
+    return true;
+  };
+  api.takeStreetVehicle = (type, street = null) => {
+    if (!VEHICLES.some(v => v.id === type)) return false;
+    activeVehicleId = ++parkedId;
+    // A stolen street car becomes the active vehicle. Persist the selected base
+    // so a later sync (or re-entry after walking) cannot restore the old garage car.
+    previewing = false;
+    stripped = false;
+    garage.setVehicle(type);
+    if (curLook.type !== type) mount(cleanLook({ type, livery: ALL_LIVERIES[type]?.[0]?.id, parts: {} }));
+    applyStrip();
+    car.wings = false; car.floats = false; air.reset(); water.reset();
+    document.documentElement.classList.remove('pd-wings');
+    setStreetVisual(street);
+    applyVehicleVisibility();
+    return true;
+  };
   // used by src/vehicle-events.js (the ZEN gag and the night race)
   api.holdSim = b => { holdSimFlag = !!b; if (b) { car.vx = car.vz = 0; } };
   api.setStripped = b => { stripped = !!b; applyStrip(); };
   Object.defineProperty(api, 'stripped', { get: () => stripped });
   api.lockSwap = b => { swapLock = !!b; };
   // line of sight over the building footprints: the garage camera uses it to swing round walls instead of through them
-  api.sightClear = (ax, az, bx, bz) => {
+  api.sightClear = (ax, az, bx, bz, levelY = NaN) => {
     let ok = true;
     walls2d.query(Math.min(ax, bx) - 0.5, Math.min(az, bz) - 0.5, Math.max(ax, bx) + 0.5, Math.max(az, bz) + 0.5, s => {
       if (!ok) return;
+      // Walls are shared by stacked streets. A wall on another deck must not
+      // block pedestrian access or exits on this one.
+      if (Number.isFinite(levelY) && Number.isFinite(s.lv) && Math.abs(levelY - s.lv) > 2.6) return;
       const d1x = bx - ax, d1z = bz - az, d2x = s[2] - s[0], d2z = s[3] - s[1], den = d1x * d2z - d1z * d2x;
       if (Math.abs(den) < 1e-9) return;
       const ex = s[0] - ax, ez = s[1] - az, t = (ex * d2z - ez * d2x) / den, u = (ex * d1z - ez * d1x) / den;

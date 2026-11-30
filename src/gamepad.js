@@ -45,7 +45,7 @@ html.pd-gp .tc { display: none !important; }
 `;
 const ICON = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9.5 9h13a5 5 0 0 1 4.9 4l1.5 8a3.2 3.2 0 0 1-5.6 2.4L20 20.5h-8L8.2 23.4A3.2 3.2 0 0 1 2.6 21l1.5-8a5 5 0 0 1 4.9-4z"/><path d="M9 13v4M7 15h4"/><circle cx="21" cy="13.5" r=".8"/><circle cx="23.5" cy="16" r=".8"/></svg>';
 
-export function setupGamepad({ game, car }) {
+export function setupGamepad({ game, car, turnFootView }) {
   const css = document.createElement('style'); css.textContent = CSS; document.head.appendChild(css);
 
   // ---- the popup: a pad came, a pad went ----
@@ -149,14 +149,20 @@ export function setupGamepad({ game, car }) {
     const dUp = edge('du', b(12)), dDown = edge('dd', b(13)), dLeft = edge('dl', b(14)), dRight = edge('dr', b(15));
 
     if (c === 'drive') {
+      if (car?.onFoot) {
+        const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0;
+        const lookX = Math.abs(rx) > 0.18 ? rx : 0, lookY = Math.abs(ry) > 0.18 ? ry : 0;
+        if (lookX || lookY) turnFootView?.(lookX * dt * 2.7, lookY * dt * 1.5);
+      }
       hold('KeyA', ax < -0.3); hold('KeyD', ax > 0.3);
-      hold('KeyW', b(7)); hold('KeyS', b(6));   // RT gas, LT brake and reverse (the common racing-game layout)
+      hold('KeyW', car?.onFoot ? ay < -0.3 : b(7)); hold('KeyS', car?.onFoot ? ay > 0.3 : b(6));
       // LT is the brake, reverse from a stop, and the handbrake: held while turning hard at speed it also locks the rear wheels, to slide the corner
       slide = b(6) && car && car.vf > 7 && Math.abs(ax) > (slide ? 0.35 : 0.55);
-      hold('Space', slide);
-      hold('ShiftLeft', b(0)); hold('KeyH', b(1)); hold('KeyF', b(5));   // A nitro, B horn, RB fly
-      if (X) tap('KeyQ'); if (LB) tap('KeyE');   // X accepts and LB refuses a call or a tape offer (src/answer.js)
-      if (Y) tap('KeyC'); if (SEL) tap('KeyG'); if (START) tap('KeyP'); if (L3) tap('KeyR');
+      hold('Space', slide || (!!car?.onFoot && b(0)));
+      hold('ShiftLeft', car?.onFoot ? b(7) : b(0)); hold('KeyH', b(1)); hold('KeyF', b(5) && !car?.onFoot);   // RT runs on foot; A jumps
+      if (X) tap(car?.onFoot ? 'KeyF' : 'KeyQ');   // X punches on foot; while driving it answers a call
+      if (RB && car?.onFoot) tap('KeyQ'); // get back into the last vehicle
+      if (LB) tap('KeyE'); if (Y) tap('KeyC'); if (SEL) tap('KeyG'); if (START) tap('KeyP'); if (L3) tap('KeyR');
       if (R3) document.querySelector('.mpx.on .mpx-cap')?.click();
       if (dUp) tap('KeyT'); if (dDown) tap('KeyB'); if (dLeft) tap('KeyN'); if (dRight) tap('KeyM');
       return;

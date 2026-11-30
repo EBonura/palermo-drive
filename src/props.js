@@ -3,6 +3,7 @@
 // Owned by the props work. Everything is vertex-coloured low-poly in shared InstancedMeshes,
 // bucketed into 250 m cells so frustum culling still works.
 import * as THREE from 'three';
+import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from './foot-collisions.js';
 import { groundY, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas } from './core.js';
 import { paintAtlas, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS, DW as POSTER_DW, DH as POSTER_DH } from './adverts.js';   // the thirteen adverts on the billboards
 import { NIGHT } from './daynight.js';   // (read only: its shared night uniform lights the billboards)
@@ -956,6 +957,15 @@ function makePhysics(env) {
     }
     return out.length;
   };
+  parked.take = c => {
+    if (!c || c.dead || c.st !== 0 || c.sp?.kind !== 'park' || !c.im) return false;
+    const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), rotation = new THREE.Quaternion(), scale = new THREE.Vector3(), color = new THREE.Color(0xffffff);
+    c.im.getMatrixAt(c.i, matrix); matrix.decompose(position, rotation, scale); c.im.getColorAt(c.i, color);
+    const stolen = { model: c.model, x: c.x, y: c.y0, z: c.z, rot: c.rot, geometry: c.im.geometry, material: c.im.material, color, scale: [scale.x, scale.y, scale.z], length: c.sp.L * Math.abs(scale.z), width: c.sp.W * Math.abs(scale.x) };
+    PARKED_TAKEN.add(c.slot);
+    c.st = 'gone'; c.dead = true; gDel(c); poseInstance(c);
+    return stolen;
+  };
   parked.bump = (c, nx, nz, pen, rel, vx, vz, mv, quiet) => {
     if (c.st !== 0 || c.dead) return 0;
     if (rel * Math.min(1, mv / c.sp.m) >= (quiet ? 7 : c.sp.thr)) { launchParkV(c, nx, nz, rel, vx, vz, pen, quiet); return 2; }   // (a scooter does not launch a car, and a car scraping past one at walking speed only pushes it: it takes a ram, 7 m/s, to launch)
@@ -1301,7 +1311,63 @@ function makePhysics(env) {
     }
     return false;
   }
-  return { collidePlayer, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin };
+  // Reuses the prop collision grid and simplified circles; parked vehicles use
+  // their full footprint so the gaps between their vehicle collision circles
+  // cannot be walked through. `query` tests exit points without moving them.
+  function collideFoot(p, radius = FOOT_RADIUS, query = false, ignore = null) {
+    let hit = false;
+    const i0 = Math.floor((p.x - 4) / 8), i1 = Math.floor((p.x + 4) / 8), j0 = Math.floor((p.z - 4) / 8), j1 = Math.floor((p.z + 4) / 8);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const list = grid.get(cellIJ(i, j)); if (!list) continue;
+      for (const c of list) {
+        if (!c || c === ignore || !c.sp || !c.circ || c.dead || c.st === 'gone' || c.st === 'down' || c.st === 'fly' || c.st === 'pfly' || c.st === 'fall') continue;
+        // y0 is the ground position used by baseMatrix and updated when a
+        // parked vehicle is moved; a settled airborne prop instead uses py.
+        // Only apply the floor filter when the caller provides a known height.
+        const propY = c.st === 'rest' && Number.isFinite(c.py) ? c.py : c.y0;
+        if (Number.isFinite(p.footY) && Number.isFinite(propY) && Math.abs(p.footY - propY) > 2.6) continue;
+        const kind = c.sp.kind;
+        if (kind === 'soft' || kind === 'bags' || kind === 'board' || kind === 'bits') continue;
+        if (kind === 'park' && c.st === 0 && c.sp.L && c.sp.W) {
+          if (footBox(p, c.x, c.z, c.rot, c.sp.L * c.s, c.sp.W * c.s, radius, query)) { hit = true; if (query) return true; }
+          continue;
+        }
+        const cr = Math.cos(c.rot), sr = Math.sin(c.rot);
+        for (const [ox, oz, r0] of c.circ) {
+          const scale = c.st === 'rest' ? 0 : 1, wx = c.x + (ox * cr + oz * sr) * scale, wz = c.z + (-ox * sr + oz * cr) * scale;
+          const dx = p.x - wx, dz = p.z - wz, d = Math.hypot(dx, dz), r = radius + r0 * (SCALE_R.has(c.model) ? c.s : 1);
+          if (d < r) {
+            hit = true; if (query) return true;
+            const push = Math.min(r - d, FOOT_MAX_PUSH);
+            if (d > 1e-6) { p.x += dx / d * push; p.z += dz / d * push; }
+            else p.x += push;
+          }
+        }
+      }
+    }
+    return hit;
+  }
+  // Debug only: the callback receives the same simplified colliders as the
+  // pedestrian solver. No objects are collected or allocated during gameplay.
+  function debugFootNear(x, z, range, emit) {
+    const r2 = range * range;
+    for (let i = Math.floor((x - range - 4) / 8); i <= Math.floor((x + range + 4) / 8); i++) for (let j = Math.floor((z - range - 4) / 8); j <= Math.floor((z + range + 4) / 8); j++) {
+      const list = grid.get(cellIJ(i, j)); if (!list) continue;
+      for (const c of list) {
+        if (!c || !c.sp || !c.circ || c.dead || c.st === 'gone' || c.st === 'down' || c.st === 'fly' || c.st === 'pfly' || c.st === 'fall') continue;
+        const kind = c.sp.kind;
+        if (kind === 'soft' || kind === 'bags' || kind === 'board' || kind === 'bits') continue;
+        if ((c.x - x) ** 2 + (c.z - z) ** 2 > r2) continue;
+        if (kind === 'park' && c.st === 0 && c.sp.L && c.sp.W) {
+          emit('box', c.x, c.z, c.rot, c.sp.L * c.s, c.sp.W * c.s, c);
+          continue;
+        }
+        const cr = Math.cos(c.rot), sr = Math.sin(c.rot), k = c.st === 'rest' ? 0 : 1;
+        for (const [ox, oz, r0] of c.circ) emit('circle', c.x + (ox * cr + oz * sr) * k, c.z + (-ox * sr + oz * cr) * k, 0, SCALE_R.has(c.model) ? r0 * c.s : r0, 0, c);
+      }
+    }
+  }
+  return { collidePlayer, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin };
 }
 
 // ------------------------------------------------------------------ district tables (zones come from src/districts.js zoneAt)
@@ -1375,11 +1441,12 @@ const SHADOW_D = { panda: 60, punto: 60, smart: 60, van: 60,
   utility_pole: 60, bollard: 60, hydrant: 60, phone: 60, postbox: 60, cabinet: 60, bin_small: 60, fontanella: 60, litter0: 60, litter1: 60, litter_cafe: 60, cardboard: 60, mwaste0: 60, mwaste1: 60, mcrates: 60, busstop: 60,
   bag_pile0: 80, bag_pile1: 80, bag_pile2: 80, bag_pile3: 80, bin_big: 80, bin_over: 80, scooter: 80, cafe_set: 80, cafe_set_b: 80, bench: 80, stall_table: 80, planter0: 60, planter1: 60, planter2: 60, pot0: 50, pot1: 50, pot2: 60, pot3: 60 };
 const PARKED_MOVED = new Map();
+const PARKED_TAKEN = new Set();
 // The traffic's side (src/traffic.js): parked cars as obstacles beside its lanes, and what happens when a vehicle runs into one.
 //   near(x, z, r, out)  fills `out` (the caller's own scratch array) with the parked cars (standing, not flying) in the grid cells within r and returns how many: car.x, car.z, car.rot (nose direction), car.sp.L / W / m / c
 //   bump(car, nx, nz, pen, rel, vx, vz, mv, quiet)  a vehicle of mass mv overlaps `car` by pen, (nx, nz) pointing from the parked car to the vehicle, closing at rel m/s
 //     with velocity (vx, vz): 0 nothing, 1 the car was pushed (share of the overlap by mass), 2 it was launched (quiet: raises no police chaos)
-export const parked = { near() { return 0; }, bump() { return 0; } };
+export const parked = { near() { return 0; }, bump() { return 0; }, take() { return false; } };
 
 // ------------------------------------------------------------------ one source of props = one 500 m tile
 // generate() is a generator: it yields now and then so the caller can spread the work over frames (BUD.over()).
@@ -1402,6 +1469,7 @@ function* generate(S, BUD) {
   function put(model, x, y, z, rot = 0, s = 1, col = null) {
     const m = MODELS[model]; if (!m) return;
     const sp = SPECS[model], park = sp && sp.kind === 'park', slot = park ? S.tk + ':' + Math.round(x) + ',' + Math.round(z) : null;
+    if (park && PARKED_TAKEN.has(slot)) return;
     if (park) {   // a parked car the lapa knocked somewhere stays there for the session, also when its tile is built again
       const mv = PARKED_MOVED.get(slot), my = mv ? gy(mv.x, mv.z) : NaN;
       if (mv && my === my) { x = mv.x; z = mv.z; y = my; rot = mv.h; }
@@ -3324,6 +3392,7 @@ export function buildProps(ctx) {
   // Distance culling per cell mesh, decided before each render (shadow pass included); also where the tile jobs get their slice of time.
   const prev = scene.onBeforeRender;
   scene.onBeforeRender = function (r, sc, camera, ...rest) {
+    if (camera.userData.cockpitMirror) { prev.call(this, r, sc, camera, ...rest); return; }
     camera.getWorldPosition(cp);
     pump(performance.now());
     // [perf pass] sqrt instead of Math.hypot: hypot boxed a heap number per cell mesh per frame
@@ -3331,7 +3400,7 @@ export function buildProps(ctx) {
     phys.flush(cp); lamps.update();
     prev.call(this, r, sc, camera, ...rest);
   };
-  const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/markets.js
+  const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/markets.js
   api.grid = phys.grid;
   if (location.search.includes('debug')) { window.__props = Object.assign(api, { jobs, phys }); window.__signals = { clock: signalClock, lamps, light: signalLight }; }
   return api;
