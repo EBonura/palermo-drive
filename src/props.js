@@ -20,6 +20,12 @@ import { placed as rampZones } from './ramp-spots.js';   // the road works aroun
 import { signalSites, legPoint, signalMaterial, createSignalLamps, STOP_BACK, clock as signalClock, light as signalLight } from './signals.js';   // the traffic signals: where they stand, which road each head faces, the lamp it shows
 import { sfx } from './sfx.js';   // what a thing sounds like when the lapa knocks it over
 import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';   // the fast roads (the Viale's carriageways, and its lanes where nothing is built beside them): no parked cars, bins or crossings
+import { crossingHasPaint, paintZebraCrossing, zebraLengthForRoad } from './signage/markings.js';
+import { parkingBayFits, parkingBays, parkingLotBays } from './signage/parking.js';
+
+const signageParams = new URLSearchParams(location.search);
+const SIGNAGE_BAYS = signageParams.get('signageBays') !== 'off';
+const SIGNAGE_VERTICAL = signageParams.get('signageVertical') !== 'off';
 const BRONZES = [[-568.7, -974.6], [-560.7, -960.7], [-552.2, -943.8]];
 // monuments modelled in src/lmc-monuments.js (Vittorio Emanuele II, the Caduti, Garibaldi, the Immacolata, the two Capaci stelae) and OSM nodes that are not obelisks: the mural at the Cala,
 // beside the north-east bound stele at Capaci a plaque and a mural, the two artworks in the south pond of the Giardino Inglese (its bronze children are in src/lmc-g.js), the two statues in the
@@ -1509,11 +1515,12 @@ function* generate(S, BUD) {
     return null;
   }
   // nearest drivable centreline: {d, px, pz, tx, tz, road}
-  function nearRoad(x, z, maxd) {
+  function nearRoad(x, z, maxd, accept = null) {
     let best = null;
     for (let i = Math.floor((x - maxd) / RC); i <= Math.floor((x + maxd) / RC); i++) for (let j = Math.floor((z - maxd) / RC); j <= Math.floor((z + maxd) / RC); j++) {
       const a = rgrid.get(rkey(i, j)); if (!a) continue;
       for (const s of a) {
+        if (accept && !accept(S.roads[s[4]])) continue;
         const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz; if (l2 < 1e-6) continue;
         const t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / l2)), px = s[0] + dx * t, pz = s[1] + dz * t, d = hyp2(x - px, z - pz);
         if (d < maxd && (!best || d < best.d)) { const l = Math.sqrt(l2); best = { d, px, pz, tx: dx / l, tz: dz / l, road: S.roads[s[4]] }; }
@@ -1937,30 +1944,59 @@ function* generate(S, BUD) {
 
   // ---------- 3. zebra crossings (decals) from OSM nodes plus junction arms
   const zebras = [];   // where they are: no car parks on a crossing (6b)
+  const zebraFootprints = [];
   {
     const zb = new MB(), col = C('#d9d7cc'), colw = C('#bdbcb2');
-    let nz = 0; const done = [];
-    const zebra = (cx, cz, tx, tz, rnd = rand, ext = null) => {   // (rnd: the side-street zebras below draw from their own stream, so that adding them moves nothing else in the tile; ext: their measured width)
+    let nz = 0, mapped = 0; const done = [];
+    const paintable = (x, z) => road(x, z) && !raisedMask(x, z);
+    const crossingRoad = r => !r.br && !r.tn;
+    const zebra = (cx, cz, tx, tz, rnd = rand, ext = null, mappedRoad = null) => {   // (rnd: the side-street zebras below draw from their own stream, so that adding them moves nothing else in the tile; ext: their measured width)
       // stripes lie along the road (t) and are stacked across it (n)
       const nx = -tz, nzz = tx;
-      const e1 = ext ? ext.e1 : march(cx, cz, nx, nzz, 9, road), e2 = ext ? ext.e2 : march(cx, cz, -nx, -nzz, 9, road);
-      if (e1 + e2 < 4.5 || e1 + e2 > 16) return;
-      for (let u = -e2 + 0.45; u <= e1 - 0.45; u += 0.95) {
-        const k = rnd() < 0.2 ? 0.7 : 1, c = rnd() < 0.2 ? colw : col;
-        const hw = 0.25, hl = 1.6;
-        const q = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([a, b]) => { const x = cx + tx * a + nx * (u + b), z = cz + tz * a + nzz * (u + b); return [x, groundY(x, z) + 0.025, z]; });
-        zb.face(c, [q[0], q[3], q[2], q[1]], k); // CCW viewed from above
+      // Keep the old random draws so other sequentially seeded props retain their positions.
+      const wear = [];
+      let measured = true;
+      let e1 = ext ? ext.e1 : march(cx, cz, nx, nzz, 9, road), e2 = ext ? ext.e2 : march(cx, cz, -nx, -nzz, 9, road);
+      if (e1 + e2 >= 4.5 && e1 + e2 <= 16) {
+        for (let u = -e2 + 0.45; u <= e1 - 0.45; u += 0.95) wear.push([rnd() < 0.2 ? 0.79 : 1, rnd() < 0.2 ? colw : col]);
+      } else {
+        // A mapped crossing projected onto an island or a narrow street can lack a continuous
+        // asphalt span at its centre. Use only its road envelope, then clip every bar to the mask.
+        const roadWidth = mappedRoad?.cw || mappedRoad?.w;
+        if (!(roadWidth >= 3 && roadWidth <= 16)) return;
+        e1 = e2 = roadWidth / 2;
+        measured = false;
       }
-      nz++; done.push([cx, cz]); zebras.push([cx, cz]);
+      const length = zebraLengthForRoad(mappedRoad);
+      const fragments = [];
+      const emit = (corners, bar) => {
+        const [shade, color] = wear[bar] || [1, col];
+        zb.face(color, corners, shade);
+      };
+      const bars = paintZebraCrossing({ x: cx, z: cz, tx, tz, e1, e2 }, {
+        groundY, paintable, length,
+        emit: measured ? emit : (corners, bar, start, end) => fragments.push({ corners, bar, start, end }),
+      });
+      // When the real cross-section is unknown, two adjacent painted stripes must establish
+      // the crossing. An isolated stripe on each side of a pavement can look like lane paint.
+      const supported = measured || fragments.some(a => fragments.some(b =>
+        b.bar === a.bar + 1 && Math.min(a.end, b.end) - Math.max(a.start, b.start) >= 1.2));
+      if (bars && supported) {
+        if (!measured) for (const fragment of fragments) emit(fragment.corners, fragment.bar);
+        nz++;
+        if (mappedRoad) mapped++;
+        zebraFootprints.push({ x: cx, z: cz, tx, tz, e1, e2, length });
+      }
+      done.push([cx, cz]); zebras.push([cx, cz]);
     };
     for (const it of osm) {
       if (it.k !== 'crossing') continue;
       zebras.push([it.x, it.z]);   // marked or not: nobody parks on a crossing
-      if (it.cr === 'unmarked' || it.den === 'unmarked') continue;
+      if (!crossingHasPaint(it)) { done.push([it.x, it.z]); continue; }
       if (done.some(d => hyp2(d[0] - it.x, d[1] - it.z) < 10)) continue;
-      const nr = nearRoad(it.x, it.z, 5); if (!nr || !road(nr.px, nr.pz)) continue;
+      const nr = nearRoad(it.x, it.z, 5, crossingRoad); if (!nr) continue;
       if (nr.road.k === 'service' && rand() < 0.5 || fastAt(nr.road, nr.px, nr.pz)) continue;
-      zebra(nr.px, nr.pz, nr.tx, nr.tz);
+      zebra(nr.px, nr.pz, nr.tx, nr.tz, rand, null, nr.road);
     }
     // the mouth of a side street on a main road: a zebra across the side street just past the flare of its mouth (src/streets.js sideZebrasIter decides where, with the paint, which
     // leaves it clear); drawn here with the junction it belongs to, so the zebras placed after it see it as before
@@ -1972,7 +2008,7 @@ function* generate(S, BUD) {
       // junction arms on real streets
       if (j.roads.size < 3 && j.n < 3) continue;
       for (const ri of j.roads) {
-        const r = S.roads[ri]; if (!(r.k === 'primary' || r.k === 'secondary' || r.k === 'tertiary')) continue;
+        const r = S.roads[ri]; if (!crossingRoad(r) || !(r.k === 'primary' || r.k === 'secondary' || r.k === 'tertiary')) continue;
         const p = pairs(r.p); let idx = p.findIndex(v => Math.abs(v[0] - j.x) < 0.2 && Math.abs(v[1] - j.z) < 0.2); if (idx < 0) continue;
         const o = idx === 0 ? p[1] : idx === p.length - 1 ? p[p.length - 2] : p[idx + 1]; if (!o) continue;
         const L = hyp2(o[0] - j.x, o[1] - j.z); if (L < 14) continue;
@@ -1981,8 +2017,12 @@ function* generate(S, BUD) {
         zebra(cx, cz, tx, tz);
       }
     }
-    if (nz) res.decals.push(zb.geo());
-    stats.zebra_crossings = nz;;
+    if (nz) {
+      const geometry = zb.geo();
+      geometry.userData.crossings = { mapped, procedural: nz - mapped };
+      res.decals.push(geometry);
+    }
+    stats.zebra_crossings = nz;
   }
 
   const QC5 = proj(38.1151, 13.3622);
@@ -2146,14 +2186,60 @@ function* generate(S, BUD) {
 
   // ---------- 6. cars, cassonetti, market stalls along the carriageways
   let carCount = 0;
+  const parkingSurfaceAt = S.parkingSurfaceAt || ((x, z) => (road(x, z) || paving(x, z)) && !raisedMask(x, z) && !inB(x, z));
+  const mappedBays = parkingBays(SIGNAGE_BAYS ? S.signage?.bays : undefined)
+    .filter(bay => bay.provenance !== 'inferred' || parkingBayFits(bay, parkingSurfaceAt));
+  const nearbyBays = parkingBays(SIGNAGE_BAYS ? S.nearbyBays : undefined);
+  const inferredBays = parkingLotBays(SIGNAGE_BAYS ? S.signage?.lots : undefined, mappedBays.concat(nearbyBays), inPoly, parkingSurfaceAt);
+  const allBays = mappedBays.concat(inferredBays);
+  const reservedBayFootprints = allBays.concat(nearbyBays);
+  const mappedSignPosts = SIGNAGE_VERTICAL ? (S.signage?.signs || []).concat(S.nearbySigns || [])
+    .filter(sign => sign.mount !== 'wall' && Number.isFinite(sign.x) && Number.isFinite(sign.z)) : [];
+  const reservedLaneMarks = (SIGNAGE_BAYS ? S.signage?.laneMarks : undefined)
+    ?.filter(mark => mark.k === 'cycle' || mark.k === 'bus') || [];
+  const allowsBayCar = (x, z, hx, hz, spec, bay) => {
+    for (const end of [-1, 1]) for (const side of [-1, 1]) {
+      const px = x + hx * end * spec.L / 2 - hz * side * spec.W / 2;
+      const pz = z + hz * end * spec.L / 2 + hx * side * spec.W / 2;
+      if (!inPoly(bay.points, px, pz)) return false;
+    }
+    return true;
+  };
   // one car, footprint (body and four corners) wholly on asphalt, off the walls and the other props; (hx, hz) is where its nose points
   // (inset: the sides are tested that far inside the body; the asphalt mask has 0.5 m cells, and a car at the kerb has its wheels on the very edge of the asphalt)
-  const placeCar = (x, z, hx, hz, model = wpick(CARS), paint = null, inset = 0) => {
+  const placeCar = (x, z, hx, hz, model = wpick(CARS), paint = null, inset = 0, mappedBay = null) => {
     const sp = SPECS[model], L = sp.L, W = sp.W;
+    if (mappedBay && !allowsBayCar(x, z, hx, hz, sp, mappedBay)) return false;
+    for (const crossing of zebraFootprints) {
+      const dx = x - crossing.x, dz = z - crossing.z;
+      if (Math.abs(dx) > 15 || Math.abs(dz) > 15) continue;
+      const { tx, tz, e1, e2, length } = crossing;
+      const along = dx * tx + dz * tz, across = -dx * tz + dz * tx;
+      const alignment = Math.abs(hx * tx + hz * tz), perpendicular = Math.abs(-hx * tz + hz * tx);
+      const carAlong = (L * alignment + W * perpendicular) / 2;
+      const carAcross = (L * perpendicular + W * alignment) / 2;
+      if (Math.abs(along) < length / 2 + carAlong + 0.35 &&
+          across > -e2 - carAcross - 0.2 && across < e1 + carAcross + 0.2) return false;
+    }
+    for (const bay of mappedBay ? nearbyBays : reservedBayFootprints) {
+      if (Math.abs(bay.x - x) > 8 || Math.abs(bay.z - z) > 8) continue;
+      if (Math.hypot(bay.x - x, bay.z - z) < Math.hypot(bay.length, bay.width) / 2 + L / 2) return false;
+    }
+    for (const sign of mappedSignPosts) if (Math.abs(sign.x - x) < L && Math.abs(sign.z - z) < L) {
+      const dx = sign.x - x, dz = sign.z - z;
+      if (Math.abs(dx * hx + dz * hz) < L / 2 + 0.3 && Math.abs(-dx * hz + dz * hx) < W / 2 + 0.3) return false;
+    }
+    for (const mark of reservedLaneMarks) {
+      const dx = x - mark.x, dz = z - mark.z;
+      if (Math.abs(dx) > 10 || Math.abs(dz) > 10) continue;
+      if (Math.abs(dx * mark.dx + dz * mark.dz) < 6 + L / 2 &&
+          Math.abs(dx * mark.dz - dz * mark.dx) < (mark.k === 'bus' ? 1.6 : 0.75) + W / 2) return false;
+    }
     const fx = hx * L / 2, fz = hz * L / 2, wx = -hz * (W / 2 + 0.08 - inset), wz = hx * (W / 2 + 0.08 - inset);
     for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const px = x + fx * a + wx * b, pz = z + fz * a + wz * b;
-      if (!road(px, pz) || nearWall(px, pz, 0.12)) return false;
+      const supportedSurface = road(px, pz) || (mappedBay && paving(px, pz) && !raisedMask(px, pz) && !inB(px, pz));
+      if (!supportedSurface || nearWall(px, pz, 0.12)) return false;
     }
     if (occHit(x, z, L * 0.4) || occHit(x + hx * L * 0.3, z + hz * L * 0.3, 1) || occHit(x - hx * L * 0.3, z - hz * L * 0.3, 1)) return false;
     put(model, x, groundY(x, z), z, Math.atan2(hx, hz), 1, paint || burntCar(x, z) || carPaint(model));
@@ -2252,6 +2338,23 @@ function* generate(S, BUD) {
       }
       return false;
     };
+    let bayCars = 0;
+    for (const bay of allBays) {
+      if (BUD.over()) yield;
+      if (bay.reserved || !inBounds(bay.x, bay.z) || blocked(bay.x, bay.z, bay.hx, bay.hz, bay.length)) continue;
+      const random = rng(S.seed3 + Math.round(bay.x * 17 + bay.z * 41));
+      if (random() < 0.28) continue;
+      const model = bay.length >= 4.3 && random() < 0.6 ? 'punto' : bay.length >= 3.9 ? 'panda' : 'smart';
+      let direction = 1;
+      const street = bay.parallel ? nearRoad(bay.x, bay.z, 9) : null;
+      if (street) {
+        const side = Math.sign(-(bay.x - street.px) * street.tz + (bay.z - street.pz) * street.tx) || 1;
+        const flow = street.road.o || side;
+        if ((bay.hx * street.tx + bay.hz * street.tz) * flow < 0) direction = -1;
+      }
+      if (placeCar(bay.x, bay.z, bay.hx * direction, bay.hz * direction, model, paintBy(model, random(), random()), 0, bay)) bayCars++;
+    }
+    stats.cars_signage_bays = bayCars;
     // The tile's budget (PK_CAP) used to be spent in the order the roads come in the tile, so in a dense tile the last streets got no car at all (zs22: the cap of 900
     // was reached at road 84 of 92 and both kerbs of Via Guadagna stayed empty). A first pass adds up what the streets would ask for (occupancy x kerb length / a car's
     // pitch, both sides where the mapped carriageway is wide enough, PK_YIELD of the slots ending up as cars) and, when that is over the budget, every street's occupancy
@@ -3231,7 +3334,7 @@ function* instantiate(res, parent, BUD) {
     if (BUD.over()) yield;
   }
   for (const g of res.decals) {
-    const m = new THREE.Mesh(g, zebraMat()); m.matrixAutoUpdate = false; m.receiveShadow = true; parent.add(m); geos.push(g); tris += g.attributes.position.count / 3;
+    const m = new THREE.Mesh(g, zebraMat()); m.name = 'road_zebras'; m.matrixAutoUpdate = false; m.receiveShadow = true; parent.add(m); geos.push(g); tris += g.attributes.position.count / 3;
   }
   if (res.wires) {   // the wires between the poles of the tile: one mesh, culled by distance like the cells
     const w = new THREE.Mesh(res.wires, MATS.dbl); w.name = 'prop_wires'; w.matrixAutoUpdate = false; w.castShadow = false; w.receiveShadow = false;
@@ -3275,11 +3378,15 @@ export function buildProps(ctx) {
   const sandRings = d => { const a = (d.areas || []).filter(q => q.k === 'sand').map(q => q.p); return a.length ? a : ((d.streets && d.streets.sand) || []).map(p => p[0]); };
   function tileSource(job) {
     const t = job.t, d = t.data, x0 = t.i * T, z0 = t.j * T, x1 = x0 + T, z1 = z0 + T;
-    const nb = [], nroads = [], tram = (d.tram && d.tram.r ? d.tram.r.map(q => q.p) : []);
+    const nb = [], nroads = [], nearbyBays = [], nearbySigns = [], tram = (d.tram && d.tram.r ? d.tram.r.map(q => q.p) : []);
     // the data of the tiles round it: the copy its full detail was built from (src/world.js neighbourGround), in the order the tiles are made in. Without one (a tile the world did not build that way), whatever
     // of them happens to hold its data now, as before
     const round = job.nb ? job.nb.filter((o, q) => o && q !== 4).map(data => ({ data })) : W ? [...W.tiles.values()].filter(o => o !== t && o.data && Math.abs(o.i - t.i) <= 1 && Math.abs(o.j - t.j) <= 1) : [];
     for (const o of round) {
+      if (o.data.signage?.bays) nearbyBays.push(...o.data.signage.bays);
+      if (SIGNAGE_VERTICAL) for (const sign of o.data.signage?.signs || []) {
+        if (sign.x > x0 - 8 && sign.x < x1 + 8 && sign.z > z0 - 8 && sign.z < z1 + 8) nearbySigns.push(sign);
+      }
       for (const b of o.data.buildings) {   // neighbours' houses that reach over the border keep cars out of them
         const p = b.p; let a0 = 1e9, a1 = -1e9, c0 = 1e9, c1 = -1e9;
         for (let i = 0; i < p.length; i += 2) { if (p[i] < a0) a0 = p[i]; if (p[i] > a1) a1 = p[i]; if (p[i + 1] < c0) c0 = p[i + 1]; if (p[i + 1] > c1) c1 = p[i + 1]; }
@@ -3290,8 +3397,11 @@ export function buildProps(ctx) {
     }
     const k = t.i * 7919 + t.j * 104729, den = PDEN, blds = d.buildings.concat(nb);
     const st = d.streets || {};
+    const props = d.props || { items: [], areas: [], counts: {} };
+    const P = d.signage?.crossings?.length ? { ...props, items: props.items.concat(d.signage.crossings) } : props;
     return {
-      ctx, tk: t.k, tram, P: d.props || { items: [], areas: [], counts: {} }, seed: 1868 + k, seed2: 7011 + k, seed3: 4242 + k, cell: 250,
+      ctx, tk: t.k, tram, P, seed: 1868 + k, seed2: 7011 + k, seed3: 4242 + k, cell: 250,
+      signage: d.signage, nearbyBays, nearbySigns, parkingSurfaceAt: W?.parkingSurfaceAt,
       x0, z0, x1, z1, aoi: [x0, z0, x1, z1], inBounds: (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1,
       idx: makeIndex(blds), bdata: blds, ownCount: d.buildings.length,   // (bdata[i] is the building of idx.bl[i]: its name and heights)
       sideZebras: t.sideZebras || [],   // the zebras at the mouths of side streets (src/streets.js sideZebrasIter, made with the tile's paint)

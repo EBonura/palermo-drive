@@ -1294,6 +1294,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const t = pending.splice(bi, 1)[0]; inflight++;
       // (the production build serves the .bin twin through a fetch shim, tools/build/runtime/loader.js: always go through r.json())
       fetch(url('tiles/' + t.id + '.json')).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); stat.bytes += +r.headers.get('content-length') || 0; return r.json(); }).then(d => {
+        // Verified paved parking joins the existing street geometry and surface masks.
+        if (d.signage?.asphalt?.length && d.streets) {
+          d.streets.asphalt = (d.streets.asphalt || []).concat(d.signage.asphalt);
+        }
         t.data = d; stat.fetched++;
         dropTwins(d);   // before anything is built from it
         applyDistrictHeights(d); // low and full detail agree on storeys, no height pop on LOD swap
@@ -1477,7 +1481,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     yield* place(t, 'streetsHi', g);
     t.stage = 'paint'; {
       const aoi = D.streets && D.streets.aoi, inC = aoi ? (x, z) => x > aoi[0] && x < aoi[2] && z > aoi[1] && z < aoi[3] : null; // the centro's paint is src/roadwear.js
-      const items = (t.data.props || {}).items || [], crossings = items.filter(i => i.k === 'crossing');
+      const items = (t.data.props || {}).items || [];
+      const crossings = items.filter(i => i.k === 'crossing').concat(t.data.signage?.crossings || []);
       // the zebras at the mouths of side streets: decided before the paint, which leaves them clear; src/props.js draws them (its tile seed, seed3 + 4241)
       t.sideZebras = yield* sideZebrasIter(t.data.roads, { streets: t.data.streets, buildings: t.data.buildings, crossings, raised, seed: 4242 + t.i * 7919 + t.j * 104729 + 4241 });
       const mk = yield* roadMarksIter(t.data.roads, crossings, inC, { streets: t.data.streets, signals: items.filter(i => i.k === 'signal'), zebras: t.sideZebras });
@@ -1735,6 +1740,20 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
 
   // ---------- public ----------
   let binding = null, tele = null, overviewOn = false;
+  function streetSurfaceContains(x, z, layer) {
+    const key = nk(Math.floor(x / T), Math.floor(z / T));
+    const data = tiles.get(key)?.data || cache.get(key);
+    for (const polygon of data?.streets?.[layer] || []) {
+      if (!polygon.length || !inFlat(polygon[0], x, z)) continue;
+      let insideHole = false;
+      for (let i = 1; i < polygon.length; i++) {
+        if (inFlat(polygon[i], x, z)) { insideHole = true; break; }
+      }
+      if (!insideHole) return true;
+    }
+    return false;
+  }
+
   world = {
     manifest: null,
     estTris: 0,
@@ -1744,6 +1763,11 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     get farCity() { return farCity; },
     raised,
     drivePlayer, surfaceAt,
+    asphaltAt: (x, z) => streetSurfaceContains(x, z, 'asphalt'),
+    parkingSurfaceAt(x, z) {
+      return !raised(x, z) && !Number.isFinite(levelY(x, z, 1e9)) && !Number.isFinite(world.roofAt(x, z)) &&
+        (streetSurfaceContains(x, z, 'asphalt') || streetSurfaceContains(x, z, 'paving'));
+    },
     // For the flying lapa (src/vehicle-air.js). roofAt: height of the roof you can land on at (x, z) (the highest one, courtyards excluded), or NaN when there is none or the tile is not at full detail.
     // detailAt: 2 when the tile under (x, z) is at full detail with its walls registered (landing is safe there), else lower.
     roofAt(x, z) {
