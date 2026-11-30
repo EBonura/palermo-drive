@@ -90,6 +90,8 @@ The baked files are in the repo, so you only need the tools to change the map:
 
 The Python tools run in `tools/.venv`. Design notes, faithfulness reviews and performance rules are in `docs/`.
 
+For the whole path from map data to 3D buildings, including the hand-modelled landmarks, see [docs/HOW-THE-CITY-IS-MADE.md](docs/HOW-THE-CITY-IS-MADE.md).
+
 ## Credits and licences
 
 The game's code is under the MIT licence, see [LICENSE](LICENSE). That covers the source code, including `src/`, `tools/` and `relay/` and `relay-worker/`. It doesn't cover the assets and data listed below, which keep their own licences and terms. That includes the map data and the music used with permission. The two friends drawn as characters in the game are real people, so their sprites aren't covered either.
