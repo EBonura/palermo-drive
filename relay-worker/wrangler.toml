@@ -12,6 +12,12 @@ routes = [{ pattern = "relay.palermo-drive.it", custom_domain = true }]
 # Keeps what the relay logs (a refused or closed player and why) so that a report from a player can be checked afterwards.
 [observability]
 enabled = true
+# head_sampling_rate stays at its default of 1 on purpose (owner, 1 Dec 2026, after Cloudflare warned that 75% of a day's Workers Logs allowance was used): sampling is per request and
+# drops every console_log of an unsampled request, and the lines in src/glue.rs (a closed or refused player and why) are rare and are the only record for a player's report.
+# What is cut instead is the invocation log, the automatic line every invocation writes, which says nothing the relay needs. Documented keys:
+# https://developers.cloudflare.com/workers/observability/logs/workers-logs/ (checked 1 Dec 2026). If the volume is still high, lower head_sampling_rate (0 to 1) here.
+[observability.logs]
+invocation_logs = false
 
 [build]
 command = "worker-build --release"
