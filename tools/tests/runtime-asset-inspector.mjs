@@ -27,7 +27,7 @@ try {
   await page.click('#colliders');
   const info = await page.$eval('#metadata', element => element.textContent);
   assert.match(info, /meter \| \d+ vertices \| \d+ triangles/);
-  assert.match(info, /20 catalog geometries \/ 2 materials/);
+  assert.match(info, /29 catalog geometries \/ 2 materials/);
   const definition = JSON.parse(await page.$eval('#definition', element => element.textContent));
   assert.equal(definition.id, 'meter');
   assert.deepEqual(definition.collider.c, [[0, 0, 0.28]]);
@@ -43,6 +43,10 @@ try {
   await page.select('#asset', 'building-facade-profile');
   assert.match(await page.$eval('#metadata', element => element.textContent), /14 facade styles \| 5 palettes/);
   assert.equal(await page.$eval('#bounds', element => element.disabled), true);
+  await page.select('#asset', 'fence-profile');
+  assert.match(await page.$eval('#metadata', element => element.textContent), /13 wall types \| 5 panel styles/);
+  await page.select('#asset', 'landmark-footprints');
+  assert.match(await page.$eval('#metadata', element => element.textContent), /31 footprints \| 3 parametric churches/);
   assert.deepEqual(errors, []);
   console.log('Asset Inspector renders the catalog and exposes geometry and collision data.');
 } finally {

@@ -5,7 +5,7 @@ import {
   mul, tr, rotY, frame, pairsOf, centroid, obb, facing, groundRange, ringSegs, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG,
   balus, rail, statue, horse, palm, crenel, crag,
 } from './lmc-kit.js';
-import { FP } from './landmarks-city-data.js';
+import { FP } from './landmark-footprints.js';
 import { PITCH_Y } from './stadium-ground.js';
 import { buildCrowd } from './stadium-crowd.js';
 

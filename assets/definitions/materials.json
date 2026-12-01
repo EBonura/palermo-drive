@@ -22,5 +22,13 @@
     "generator": "prop-material",
     "doubleSided": false,
     "tint": true
+  },
+  {
+    "schemaVersion": 1,
+    "id": "prop-double-sided-tinted",
+    "category": "material",
+    "generator": "prop-material",
+    "doubleSided": true,
+    "tint": true
   }
 ]

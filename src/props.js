@@ -202,21 +202,6 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
   const hd = new MB(); hd.box(-1.5, 0, -0.45, 1.5, 1.1, 0.45, C('#3f6a30'), 0.6, 1); def('hedge', hd, { tint: true });
 }
 
-// Market stall: table, crates of produce, square umbrella, tilted canopy; front is +z
-{
-  const mb = new MB();
-  mb.box(-1.0, 0.7, -0.4, 1.0, 0.76, 0.4, C('#8b7455'), 0.9, 1);
-  for (const x of [-0.9, 0.9]) mb.box(x - 0.03, 0, -0.35, x + 0.03, 0.7, 0.35, C('#5a4a38'), 1, 1, false);
-  const prod = ['#d9701f', '#c0392b', '#7aa23a', '#e0c13a', '#8a2f5a', '#5d8a35'];
-  for (let i = 0; i < 4; i++) { const x = -0.75 + i * 0.5; mb.box(x - 0.2, 0.76, -0.3, x + 0.2, 0.9, 0.3, C('#a98a5a'), 0.9, 1, false); mb.frust(0.9, [x - 0.18, -0.26, x + 0.18, 0.26], 1.0, [x - 0.1, -0.2, x + 0.1, 0.2], C(prod[i]), 0.9, 1, false); }
-  mb.prism(-1.0, 0.0, 0, 2.6, 0.03, 0.03, 4, C('#6d6d6d'));
-  def('stall_table', mb);
-  const um = new MB();
-  um.prism(0, 0, 0, 2.5, 0.03, 0.03, 4, C('#6d6d6d'));
-  um.frust(2.4, [-1.4, -1.4, 1.4, 1.4], 2.9, [-0.05, -0.05, 0.05, 0.05], WHITE, 0.9, 1, false);
-  def('umbrella', um, { tint: true, dbl: true });
-}
-
 // Cafe set (front +z): a small square wooden table and wooden bentwood chairs, the way the bars of the centro put them on the pavement.
 // Photos: Piazza San Domenico from above (Wikimedia Commons "Vista Piazza San Domenico" family), Piazza Marina, Via Maqueda.
 // A chair is built in its own frame (seat faces +z, back at -z) and copied into the set with a turn: MB has no transforms, so the copy is done on the raw arrays.
@@ -253,48 +238,6 @@ function tableModel(top = WOOD_L, base = WOOD_D, r = 0.34) {
   addXf(m2, t2, 0, 0, 0); addXf(m2, c2, -0.58, 0.02, Math.PI / 2); addXf(m2, c2, 0.58, -0.02, -Math.PI / 2);
   def('cafe_set_b', m2);
 }
-
-// Rectangular planters (fioriere) and terracotta pots, the street dressing of the bars and the churches.
-// Photos: Via Maqueda (long dark-green concrete troughs with box and flowers down both sides, Commons "Via maqueda.JPG" and the Teatro Massimo view),
-// Piazza Marina (a row of terracotta pots on the cobbles), Piazza San Domenico (pots dotted round the benches), Sant'Anna (pots on the church step).
-// Planter along x, 1.1 x 0.42 m, 0.42 m high: a lipped trough, soil, then the plants. Pots stand 0.4 m high with a 0.45 m plant on top.
-const GREENS = ['#3f6b34', '#4a7a3a', '#35602e'];
-function planterModel(kind) {
-  const m = new MB(), body = C('#46504a'), rim = C('#5c665e'), soil = C('#3a2c20');
-  m.frust(0, [-0.54, -0.2, 0.54, 0.2], 0.4, [-0.55, -0.21, 0.55, 0.21], body, 0.75, 1, false);
-  m.box(-0.57, 0.4, -0.23, 0.57, 0.44, 0.23, rim, 0.9, 1);   // the lip
-  m.box(-0.5, 0.44, -0.17, 0.5, 0.45, 0.17, soil, 0.8, 0.9, false);
-  const g = C(GREENS[kind % 3]);
-  if (kind === 0) { for (const x of [-0.34, 0, 0.34]) m.lump(x, 0.62, 0, 0.2, 0.19, 0.17, g, 1, 0.14, 0.55, kind * 7 + x * 10); }                         // clipped box balls
-  else if (kind === 1) {                                                                                                                                  // geraniums: a green mound with red heads
-    for (const x of [-0.3, 0.05, 0.36]) m.lump(x, 0.57, 0, 0.19, 0.13, 0.15, g, 1, 0.12, 0.6, x * 9);
-    for (const [x, y, z] of [[-0.38, 0.7, 0.04], [-0.22, 0.68, -0.06], [-0.02, 0.72, 0.05], [0.14, 0.69, -0.05], [0.3, 0.71, 0.06], [0.42, 0.68, -0.03]]) m.lump(x, y, z, 0.07, 0.05, 0.07, C('#c42f33'), 0, 0.1, 0.8, x * 5);
-  } else {                                                                                                                                                // white marguerites among oleander-green
-    for (const x of [-0.3, 0.05, 0.36]) m.lump(x, 0.58, 0, 0.2, 0.14, 0.15, g, 1, 0.12, 0.6, x * 3);
-    for (const [x, y, z] of [[-0.34, 0.71, 0.03], [-0.12, 0.7, -0.05], [0.1, 0.73, 0.04], [0.28, 0.7, -0.03], [0.44, 0.69, 0.05]]) m.lump(x, y, z, 0.07, 0.05, 0.07, C('#f1eee2'), 0, 0.1, 0.85, x * 4);
-  }
-  return m;
-}
-function potModel(kind) {
-  const m = new MB(), clay = C('#b5653b'), clayD = C('#a15830'), soil = C('#3a2c20');
-  const big = kind >= 2, s = big ? 1.55 : 1.2;   // Piazza Marina: the pots are about 0.5 m high and as wide, with a dense shrub twice as wide as the rim
-  m.prism(0, 0, 0, 0.36 * s, 0.14 * s, 0.2 * s, 9, clay, { k0: 0.7 });
-  m.prism(0, 0, 0.36 * s, 0.42 * s, 0.215 * s, 0.215 * s, 9, clayD, { k0: 0.9 });   // the rolled rim
-  m.prism(0, 0, 0.42 * s, 0.43 * s, 0.18 * s, 0.18 * s, 9, soil);
-  if (kind === 0) { m.lump(0, 0.43 * s + 0.22, 0, 0.36, 0.28, 0.36, C(GREENS[0]), 1, 0.2, 0.55, 3); m.lump(0.12, 0.43 * s + 0.38, 0.08, 0.2, 0.17, 0.2, C(GREENS[2]), 1, 0.2, 0.6, 5); }                           // a leafy shrub
-  else if (kind === 1) { const y0 = 0.43 * s; m.lump(0, y0 + 0.17, 0, 0.3, 0.21, 0.3, C(GREENS[1]), 1, 0.15, 0.6, 9); for (const [x, y, z] of [[0.14, 0.2, 0.12], [-0.12, 0.17, 0.15], [0.03, 0.27, -0.14], [-0.2, 0.2, -0.05]]) m.lump(x, y0 + y + 0.1, z, 0.08, 0.06, 0.08, C('#d84a3a'), 0, 0.1, 0.8, x * 8); }   // geranium
-  else if (kind === 2) { m.prism(0, 0, 0.62, 1.02, 0.025, 0.02, 5, C('#5a4632'), { cap: false }); m.lump(0, 1.28, 0, 0.3, 0.28, 0.3, C('#2f5f2e'), 1, 0.1, 0.65, 21); }   // a clipped bay ball on a stem
-  else {   // an agave: a rosette of spear leaves leaning out (flat quads, drawn double sided)
-    for (let i = 0; i < 11; i++) {
-      const a = i * 2.4 + (i % 2) * 0.3, lean = 0.12 + (i % 3) * 0.09, len = 0.5 + (i % 4) * 0.07, wd = 0.045, col = C(i % 2 ? '#5f7f4c' : '#729160');
-      const ca = Math.cos(a), sa = Math.sin(a), px = -sa * wd, pz = ca * wd, b = 0.43 * s, tip = [ca * (lean + 0.18) * len * 1.2, b + len * (1 - lean * 0.5), sa * (lean + 0.18) * len * 1.2];
-      m.face(col, [[px, b, pz], [-px, b, -pz], [tip[0] * 0.5 - px * 1.6, b + (tip[1] - b) * 0.45, tip[2] * 0.5 - pz * 1.6], tip, [tip[0] * 0.5 + px * 1.6, b + (tip[1] - b) * 0.45, tip[2] * 0.5 + pz * 1.6]], 1);
-    }
-  }
-  return m;
-}
-for (let k = 0; k < 3; k++) def('planter' + k, planterModel(k));
-for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
 
 // Shop awning, wall at z=0 and out is +z; two-tone stripes via vertex colour
 {
@@ -561,17 +504,8 @@ const SPECS = {
   billboard: { kind: 'solid', c: [[-2.2, 0, 0.3], [2.2, 0, 0.3]] },
   signal: { kind: 'bend', c: [[0, 0, 0.2]], thr: 6.5, tilt: 1.1, H: 3.5 },
   signal_arm: { kind: 'bend', c: [[0, 0, 0.25]], thr: 8, tilt: 0.95, H: 5.5 },   // the mast arm: a taller, heavier pole
-  stall_table: { kind: 'object', c: [[-0.65, 0, 0.5], [0.65, 0, 0.5]], thr: 2.5, m: 0.8, he: [0.9, 0.45, 0.5], hc: 0.45, ghost: true },
   cafe_set: { kind: 'object', c: [[0, 0, 0.55]], thr: 2.2, m: 0.6, he: [0.7, 0.45, 0.7], hc: 0.45, ghost: true },     // table and wooden chairs
   cafe_set_b: { kind: 'object', c: [[0, 0, 0.55]], thr: 2.2, m: 0.6, he: [0.7, 0.45, 0.7], hc: 0.45, ghost: true },
-  planter0: { kind: 'object', c: [[-0.4, 0, 0.25], [0.4, 0, 0.25]], thr: 3.0, m: 1.0, he: [0.57, 0.3, 0.24], hc: 0.3, ghost: true },   // a trough of concrete and earth: heavy
-  planter1: { kind: 'object', c: [[-0.4, 0, 0.25], [0.4, 0, 0.25]], thr: 3.0, m: 1.0, he: [0.57, 0.3, 0.24], hc: 0.3, ghost: true },
-  planter2: { kind: 'object', c: [[-0.4, 0, 0.25], [0.4, 0, 0.25]], thr: 3.0, m: 1.0, he: [0.57, 0.3, 0.24], hc: 0.3, ghost: true },
-  pot0: { kind: 'object', c: [[0, 0, 0.22]], thr: 2.0, m: 0.25, he: [0.22, 0.3, 0.22], hc: 0.3, ghost: true },
-  pot1: { kind: 'object', c: [[0, 0, 0.22]], thr: 2.0, m: 0.25, he: [0.22, 0.3, 0.22], hc: 0.3, ghost: true },
-  pot2: { kind: 'object', c: [[0, 0, 0.3]], thr: 2.5, m: 0.5, he: [0.3, 0.5, 0.3], hc: 0.5, ghost: true },
-  pot3: { kind: 'object', c: [[0, 0, 0.3]], thr: 2.5, m: 0.5, he: [0.3, 0.5, 0.3], hc: 0.5, ghost: true },
-  umbrella: { kind: 'object', c: [[0, 0, 0.15]], thr: 2.2, m: 0.4, he: [0.5, 1.0, 0.5], hc: 1.0, ghost: true },       // sits over a cafe set or a stall table: they go together
   sunbed: { kind: 'object', c: [[0, 0, 0.5]], thr: 1.5, m: 0.4, he: [0.35, 0.25, 0.9], hc: 0.25, ghost: true },
   beach_umbrella: { kind: 'object', c: [[0, 0, 0.2]], thr: 2.5, m: 0.4, he: [0.5, 1.1, 0.5], hc: 1.1, ghost: true },
   shrub: { kind: 'soft', c: [[0, 0, 0.6]], thr: 2.5, H: 1.2, crown: 0.9 },       // a bush: the lapa goes through it, slowed, in a puff of leaves

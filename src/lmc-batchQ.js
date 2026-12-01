@@ -1,12 +1,12 @@
 // City landmarks, batch Q (five churches). Registered through BATCH_Q in src/landmarks-city.js.
 // Of the eleven churches that were still drawn by the generic builder, exterior photos were found for five: two on Wikimedia Commons (Oratorio di San Filippo Neri, San Nicolo di Bari)
-// and three only on Mapillary (Santissimo Salvatore, San Giovanni Bosco, Sant'Ernesto). Their generic rows are removed from src/lmc-churches-data.js.
+// and three only on Mapillary (Santissimo Salvatore, San Giovanni Bosco, Sant'Ernesto). Their generic rows are removed from assets/definitions/landmarks/footprints.json.
 // No usable photo was found then for the other six. Sacra Famiglia w81301748, Maria SS. Ausiliatrice w1160934383 and its unnamed second footprint w278478959 were built later (src/lmc-batchS.js).
 // Three stay generic: Annunciazione del Signore w71805652, ex chiesa dello Spirito Santo w143736594 (the Commons category Spirito Santo (Palermo) shows a 1938 brick church elsewhere)
 // and the unnamed low strip w278476174 beside the Chiesa di Terrasanta.
 //
 // Oratorio di San Filippo Neri (Piazza Olivella, next to Sant'Ignazio all'Olivella). The unnamed footprint w543069968 is this building: the Commons geosearch puts the oratorio category 8 m from the footprint's centre,
-// the front edge faces the piazza like the Sant'Ignazio front beside it, and the photos show Sant'Ignazio's big column on the left of the front. The generic church row for w543069968 is removed from src/lmc-churches-data.js.
+// the front edge faces the piazza like the Sant'Ignazio front beside it, and the photos show Sant'Ignazio's big column on the left of the front. The generic church row for w543069968 is removed from assets/definitions/landmarks/footprints.json.
 // Frame F: origin on the ground in the middle of the 8.1 m footprint edge, +z out of the front (west-north-west, onto the piazza), +x towards the south (to the right seen from the piazza).
 // Reference photos (Wikimedia Commons, looked at, nothing copied): Palermo - San Filippo Neri 0417.JPG; Oratorio di San Filippo (Palermo) 01.jpg; S. Ignazio all'Olivella - panoramio.jpg;
 // Sant'Ignazio all'Olivella (Palermo) 20 06 2026 01.jpg and 02.jpg. (The 09 07 2022 set of Sant'Ignazio shows the inside of the church, nothing of this front.)

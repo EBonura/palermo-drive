@@ -19,7 +19,13 @@ catalog.register(createMeshBuilder(THREE), hex => new THREE.Color(hex), (key, ge
   models.set(key, { geometry, material: materials.get(material.dbl) });
 });
 const generatedMs = performance.now() - generated;
-const inspectable = entries.filter(entry => ['prop', 'building'].includes(entry.definition.category));
+const profileSummaries = {
+  building: asset => asset.styles.length + ' facade styles | ' + asset.palettes.length + ' palettes',
+  fence: asset => Object.keys(asset.wallKinds).length + ' wall types | ' + asset.panelStyles.length + ' panel styles',
+  landmark: asset => Object.keys(asset.footprints).length + ' footprints | ' + asset.churches.length + ' parametric churches',
+};
+const inspectable = entries.filter(({ definition }) =>
+  definition.category === 'prop' || Object.prototype.hasOwnProperty.call(profileSummaries, definition.category));
 metadata.style.whiteSpace = 'pre-line';
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -64,10 +70,9 @@ function show() {
   el('bounds').disabled = asset.category !== 'prop';
   el('colliders').disabled = asset.category !== 'prop' || asset.collider === null;
   el('definition').textContent = JSON.stringify(asset, null, 2);
-  if (asset.category === 'building') {
+  if (asset.category !== 'prop') {
     metadata.textContent = [
-      source, key + ' | ' + asset.styles.length + ' facade styles | ' + asset.palettes.length + ' palettes',
-      'Applied to streamed building footprints',
+      source, key + ' | ' + profileSummaries[asset.category](asset),
       'Catalog ' + manifest.hash.slice(0, 12),
     ].join('\n');
     render();

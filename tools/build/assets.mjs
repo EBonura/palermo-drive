@@ -4,6 +4,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createFurnitureCatalog } from '../../src/props/street-furniture.js';
 import { BUILDING_PROFILE_ID } from '../../src/building-profile.js';
+import { FENCE_PROFILE_ID } from '../../src/fence-profile.js';
+import { LANDMARK_FOOTPRINT_ID } from '../../src/engine/assets/landmark-footprint-schema.js';
+
+const requiredProfiles = [
+  ['building-profile.js', 'building', BUILDING_PROFILE_ID],
+  ['fence-profile.js', 'fence', FENCE_PROFILE_ID],
+  ['landmark-footprints.js', 'landmark', LANDMARK_FOOTPRINT_ID],
+];
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 const order = (a, b) => a < b ? -1 : a > b ? 1 : 0;
@@ -42,9 +50,10 @@ export function compileAssets(root) {
   createFurnitureCatalog(entries);
   entries.sort((a, b) => order(a.definition.id, b.definition.id));
   const byId = new Map(entries.map(({ definition }) => [definition.id, definition]));
-  if (existsSync(path.join(root, 'src', 'building-profile.js')) &&
-      byId.get(BUILDING_PROFILE_ID)?.category !== 'building') {
-    throw new Error('assets/definitions: missing required building profile ' + BUILDING_PROFILE_ID);
+  for (const [file, category, id] of requiredProfiles) {
+    if (existsSync(path.join(root, 'src', file)) && byId.get(id)?.category !== category) {
+      throw new Error(`assets/definitions: missing required ${category} profile ${id}`);
+    }
   }
   const hashes = new Map();
   function hashAsset(id) {

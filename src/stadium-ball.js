@@ -7,7 +7,7 @@
 //   react (src/stadium.js, all optional): hit(speed) the lapa struck the ball, goal(side) side 0 = the +u end, 1 = the other, miss(kind) 'post', 'near' (hit the end line close to the posts), 'wide', 'bar' (over it).
 //   tension: 0..1, how close the ball is to a goal and how fast it is going there (the crowd's sound rises with it).
 import * as THREE from 'three';
-import { FP } from './landmarks-city-data.js';
+import { FP } from './landmark-footprints.js';
 import { PITCH_Y } from './stadium-ground.js';
 import { obb } from './lmc-kit.js';
 import { zone } from './hud.js';

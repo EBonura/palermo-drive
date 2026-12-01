@@ -106,3 +106,19 @@ The prop regression fixtures verify all 12 position, color and normal fingerprin
 The production build contains 24 definitions and validates the 24,025-byte compiled module before building the city. Compared with `4469e3b`, the 1,123 packed world files and core data digest match, and the app gzip size rises from 1,754,391 to 1,759,945 bytes. The two main subsystem files lose 155 lines combined.
 
 Night-time Chrome runs at Via Libertà and the Cathedral matched facade styles, reported heights and mesh vertex/index counts for 917 buildings across both builds and a baseline repeat. Via Libertà's latest baseline and migrated runs matched every sampled waste model's instance transforms and colors. Streamed prop totals and lamp placement summaries varied across baseline repeats, so the end-to-end timings and those counts are inconclusive as performance comparisons. Python, JavaScript and Chrome smoke suites passed, including prop collision, the inspector, walking, bridges, signage and AMAT parking.
+
+## Market, garden, barriers and landmark footprints
+
+`assets/definitions/props/market-and-garden.json` moves the market table, umbrella, three planters and four pots into the catalog. Placement still comes from the market and garden generators. The double-sided tinted policy shares the existing double-sided material and carries tint on the instance. The catalog now has 29 prop models and four material policies backed by two shared Three.js materials.
+
+`assets/definitions/infrastructure/fence-profile.json` defines 13 wall kinds, five ordered panel styles, terrain-conforming dimensions and breakage thresholds. Baked panel indices depend on that order. The wall grid, terrain queries, panel painters and debris simulation use the same render and collision paths. The fixture compares legacy panel paint calls, mesh buffers, instance transforms and wall collision records across the break thresholds.
+
+The facade profile now also holds named colors, historic and postwar selection settings, balconies, windows and ground-floor weights. The test captures both the original facade data and the extracted tuning. The window rules preserve the original random draw before selecting the authored tile.
+
+`assets/definitions/landmarks/footprints.json` combines 31 landmark footprints, two polylines and three parametric church rows derived from the baked OSM tiles. The data retains the original ring order, coordinates, heights, IDs, holes and fronts. Existing landmark builders and stadium consumers read it through `src/landmark-footprints.js`. Three JavaScript data files were removed. The Asset Inspector displays the fence, facade and landmark profiles, along with prop previews.
+
+The compiler checks required profiles when their consumer modules are present. A build launched with `--src` validates the target checkout with its own catalog compiler so its data schema and runtime stay in step.
+
+The production build contains 36 definitions in a 52,751-byte compiled module. The 1,123 packed world files and core data digest match `eee84a2`. The app gzip size rises from 1,759,945 to 1,764,817 bytes. `props.js`, `buildings.js` and `fences.js` lose 78 lines combined.
+
+Python, JavaScript and Chrome smoke suites passed. Production Chrome snapshots match the Politeama's 16 meshes, the three fence meshes in the Giardino Inglese sample and the reported facade records for 672 surrounding buildings. The prop fixtures match positions, colors, normals and colliders across all nine models. Three zero components in the pot variant differ only in sign.

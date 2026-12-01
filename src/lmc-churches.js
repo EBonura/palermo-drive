@@ -1,5 +1,5 @@
-// City landmarks: the churches of Palermo that have no model of their own yet, each built by one parametric builder (their rows are in src/lmc-churches-data.js; a church that gets its own model has its row removed). Registered in src/landmarks-city.js.
-// The data (src/lmc-churches-data.js, made by a script from the baked tiles) gives each church its footprint and its front: the edge that looks onto a road or open ground, with its outward
+// City landmarks: the churches of Palermo that have no model of their own yet, each built by one parametric builder (their rows are in assets/definitions/landmarks/footprints.json; a church that gets its own model has its row removed). Registered in src/landmarks-city.js.
+// The data (assets/definitions/landmarks/footprints.json, made by a script from the baked tiles) gives each church its footprint and its front: the edge that looks onto a road or open ground, with its outward
 // normal and length. Everything else follows from the footprint and the baked height: the body up to the eaves in the footprint (clipped so it never stands in front of the front), a nave
 // under a gable roof where a straight nave fits inside the footprint, a painted front drawn in one of three styles (baroque in two orders, Gothic with a pointed portal and a rose window,
 // plain parish with a pediment and an oculus), twin bell towers on wide baroque fronts, a lead dome with a lantern on the large baroque ones, a bell gable on the Gothic ones.
@@ -8,7 +8,7 @@
 // Sant'Agostino, Salvatore, Sant'Ignazio) are in their own files. Nothing here claims a detail of a real front: statues are stone silhouettes, no inscriptions.
 import * as THREE from 'three';
 import { PI, bx, lathe, sphere, panel, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, cyl } from './lmc-kit.js';
-import { CHURCH_DATA } from './lmc-churches-data.js';
+import { CHURCH_DATA } from './landmark-footprints.js';
 
 const GLASS = '#262f3a';
 const arch = (g, X, Y, sx, x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };

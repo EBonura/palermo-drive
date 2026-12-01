@@ -1,0 +1,53 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "fence-profile",
+    "category": "fence",
+    "generator": "fence-profile",
+    "wallKinds": {
+      "w": { "th": 0.35, "col": ["#d6caa8", "#cdbe98", "#c4b594", "#ddd2b6", "#c9bba0", "#d3c3a4"] },
+      "d": { "th": 0.55, "col": ["#b0a995", "#a39c88", "#b5ae98", "#9f9985"] },
+      "r": { "th": 0.5, "col": ["#b4afa2", "#a8a396", "#bcb6a6", "#a29d90"] },
+      "c": { "th": 1.3, "col": ["#d6bd8e", "#cdb486", "#dcc597"] },
+      "j": { "th": 0.55, "col": ["#c2c0b6", "#b8b6ac"] },
+      "h": { "th": 0.95, "col": ["#4c6b34", "#44622f", "#55723a", "#3e5c2d"] },
+      "x": { "th": 0.35, "col": ["#e2dccd", "#d6cdb6", "#cfc8b8", "#dcd0b4", "#c9c3b4", "#e6ddc8", "#d3bfa0"] },
+      "s": { "th": 0.5, "col": ["#bcb39d", "#c8bea5", "#aca38d", "#d0c7ae", "#b6a98d"] },
+      "q": { "th": 0.22, "col": ["#cbc8bd", "#bfbcb2", "#d2cfc4", "#b7b4aa"] },
+      "n": { "th": 0.3, "col": ["#ece6d6", "#e4dac0", "#e8d9c4", "#dcc9a8", "#e6d3cb", "#d8d4c4", "#e9dfa8"] },
+      "o": { "th": 0.5, "col": ["#d6d0bc", "#cdc7b2", "#ddd6c0", "#c6c1ae", "#d2c9b0"] },
+      "m": { "th": 0.3, "col": ["#d8d4c6", "#cfcab8", "#e0d9c4", "#c9c6ba"] },
+      "p": { "th": 0.1, "col": ["#8a9a86", "#b8b2a0", "#7f8c9a", "#a8654b", "#93928b", "#c9c1a8"] }
+    },
+    "layerAliases": { "s": "r", "q": "j" },
+    "panelStyles": [
+      { "name": "railing", "beams": 0 },
+      { "name": "wooden", "beams": 0 },
+      { "name": "mesh", "beams": 0 },
+      { "name": "wbeam", "beams": 1 },
+      { "name": "wbeam2", "beams": 2 }
+    ],
+    "dimensions": {
+      "panelLength": 2.5,
+      "panelMinLength": 0.6,
+      "panelSink": 0.04,
+      "wallPieceLength": 4,
+      "wallMinLength": 0.3,
+      "wallDepth": 0.45,
+      "post": { "inset": 0.04, "radius": 0.04, "height": 1.04 },
+      "railPost": { "inset": 0.06, "halfWidth": 0.05, "z": 0.02, "zMin": -0.05, "zMax": 0.09, "height": 0.92 },
+      "retaining": { "sampleOffset": 1.6, "baseDepth": 0.4, "capHeight": 0.3, "minHeight": 1.4 }
+    },
+    "breakage": {
+      "panel": 2.6,
+      "expressway": 5,
+      "guard": 15,
+      "fixed": { "h": 1.8, "d": 3.6, "j": 9 },
+      "garden": { "heights": [1.6, 2.2], "speeds": [4, 5.2, 6.6] },
+      "retaining": { "holds": 0.8, "speed": 5.4 },
+      "tallWallAt": 1.9,
+      "loss": { "hedge": 0.12, "low": 0.26, "wall": 0.38, "barrier": 0.5 }
+    },
+    "leafColors": ["#4a7a30", "#5f8a3a", "#7aa04a", "#3f6a2a"]
+  }
+]

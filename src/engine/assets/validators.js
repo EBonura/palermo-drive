@@ -1,5 +1,7 @@
 import { validatePrimitiveRecipe } from '../../geometry/primitive-model.js';
 import { validateBuildingProfile } from '../../building-profile.js';
+import { validateFenceProfile } from '../../fence-profile.js';
+import { validateLandmarkFootprints } from './landmark-footprint-schema.js';
 
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const positive = value => Number.isFinite(value) && value > 0;
@@ -40,6 +42,8 @@ function validatePlacement(p, dependencies, fail) {
 
 export const assetValidators = {
   building: validateBuildingProfile,
+  fence: validateFenceProfile,
+  landmark: validateLandmarkFootprints,
   material(def, fail) {
     fields(def, [...common, 'doubleSided', 'tint'], 'definition', fail);
     if (def.generator !== 'prop-material') fail('generator', 'expected prop-material');

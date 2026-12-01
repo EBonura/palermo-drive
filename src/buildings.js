@@ -19,7 +19,7 @@ import { entries as assetEntries } from './engine/assets/compiled.js';
 import { BUILDING_PROFILE_ID, prepareBuildingProfile } from './building-profile.js';
 const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' hand-built fronts (src/pub-fronts.js) doors: see pubSign below
 
-const RC = new THREE.Color(), ROOF_BASE_FLAT = new THREE.Color('#d3ccbf'), ROOF_BASE_TILE = new THREE.Color('#7d7f80');   // roof tints: the photo colour over the base colour of the roof texture
+const RC = new THREE.Color();   // the orthophoto color used to tint the roof texture
 const GRPV = Array.from({ length: 32 }, () => new THREE.Vector2(0, 1));
 GROUP_SPAN.forEach((s, i) => GRPV[i].set(s[0], s[1]));   // uGrp[index] = (first layer, count)
 // Build the 2D-array texture once (a generator that yields per layer, so the world streamer can warm it up in slices).
@@ -206,12 +206,16 @@ class GB {
 // Styles
 // =====================================================================================
 const C = c => new THREE.Color(c);
-const CANOPY_GLASS = C('#8aa1ac');   // the glass of an entrance canopy (ocanopy)
 const {
   palettes: PAL, styles: STYLES, styleOrder: STYLE_KEYS, oldPalette: OLD_PAL,
   postwarRails: PW_RAILS, historicGround: OLD_GROUND, townGround: TOWN_GROUND, repeatableGround: REPEATABLE,
+  tuning: {
+    historicZones: OLDZ, historicStyles: OLDSTY, postwarHeights: PWH, postwarWeights: PWB, namedColors: NAMED,
+    balconyHabits: { palazzi: HAB_P, houses: HAB_H }, streetGroundMix: SHOP_EXTRA, groundModes: GROUND_MODES,
+    windowProfiles: WINDOW_PROFILES,
+    surfaceColors: { canopyGlass: CANOPY_GLASS, flatRoof: ROOF_BASE_FLAT, tiledRoof: ROOF_BASE_TILE },
+  },
 } = prepareBuildingProfile(assetEntries.find(({ definition }) => definition.id === BUILDING_PROFILE_ID)?.definition, C);
-const OLDZ = new Set(['corso', 'roma', 'old', 'centro', 'kalsa', 'alberg', 'politeama', 'stazione']);
 const TPAL = new Map();   // the plaster palette of a town zone as colours, for the houses of a long street wall (oldHouses)
 
 // =====================================================================================
@@ -290,11 +294,6 @@ const ELIG = {
   bar: f => f <= 6, n19: f => f <= 6, res: f => f <= 5, pw: f => f >= 4, blk: f => f >= 5, pal: f => f >= 3 && f <= 7,
   ins: (f, a, Z) => f >= 3 && a > (Z.insArea || 300), lib: (f, a) => f <= 4 && a < 900, fish: f => f <= 2, ind: (f, a, Z) => Z.shed ? a > 180 : a > 500,
 };
-// Era. A 19th c. palazzo stops at about five storeys of 4 to 4.5 m; the 1950s to 70s blocks that replaced the bombed ones and filled the gaps are taller. PWH: the height (m) from which a
-// building in these old-prior zones is a post-war block (a ramp of 5 m starts 2 m below it); below it the zone gets no pw or blk, above it mostly pw. PWB: how the post-war styles share it.
-const PWH = { corso: 29, old: 27, kalsa: 26, alberg: 26, roma: 24, centro: 22, politeama: 22, stazione: 23, calat: 24, borgoV: 22, oreto: 21, porto: 22 };
-const PWB = { pw: .5, blk: .3, pal: .12 };
-const OLDSTY = new Set(['bar', 'n19', 'res', 'lib', 'fish']);
 function chooseStyle(b, H, area, zone, r, o = {}) {
   if (b.k === 'church' || b.t === 'church' || b.t === 'cathedral' || b.am === 'place_of_worship') return 'church';
   const Z = ZONES[zone] || ZONES.centro, name = b.n || '';
@@ -334,7 +333,6 @@ function chooseStyle(b, H, area, zone, r, o = {}) {
   for (const k of ['bar', 'n19', 'res', 'pw']) { t -= w[k]; if (t <= 0) { if (k !== 'pw' || !PWH[zone]) return k; const v = o.u2 * (w.bar + w.n19 + w.res); return v < w.bar ? 'bar' : v < w.bar + w.n19 ? 'n19' : 'res'; } }   // where a block would be drawn but the height says old: one of the old kinds
   return 'res';
 }
-const NAMED = { white: '#e6e3da', tan: '#c9ad82', beige: '#d6c9a8', yellow: '#dcc88a', red: '#b8705a', brown: '#9a7a5a', grey: '#b5b0a5', gray: '#b5b0a5', pink: '#d4a89a', orange: '#d49a6a' };
 function osmColour(v) { if (!v) return null; const c = NAMED[String(v).toLowerCase()] || v; try { return new THREE.Color(c); } catch (e) { return null; } }
 
 // =====================================================================================
@@ -904,7 +902,12 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       if (isStone && !S.church && S.up.length && key !== 'low') { const sh = r() < 0.6 ? 'g' : 'b'; B.up = old ? 'ost_up' : 'st_up_' + sh; if (old) B.nob = 'ost_nob'; }
       else if (old) { B.up = 'old_up'; B.nob = 'old_nob'; }
       if (!spec) { B.up = UPGRP[B.up] || B.up; if (B.nob) B.nob = UPGRP[B.nob] || B.nob; }
-      if (spec && spec.win && spec.win !== 'rect' && WIN_TILES[spec.win]) { const [u, n] = WIN_TILES[spec.win](isStone, r() < 0.6 ? 'g' : 'b'); B.up = u; B.nob = n; }
+      const windowProfile = spec && spec.win && spec.win !== 'rect' && WINDOW_PROFILES[spec.win];
+      if (windowProfile) {
+        const shade = r() < 0.6 ? 'green' : 'brown';
+        B.up = windowProfile[isStone ? 'stone' : shade];
+        B.nob = windowProfile.nobile;
+      }
       { const q = r(); B.terrLay = q < 0.16 ? LID.terrace_b : q < 0.27 ? LID.terrace_c : LID.terrace; }
       if (S.ind) { B.terrLay = LID.roof_metal; B.pitchLay = LID.roof_metal; } else if (S.ruin) B.terrLay = LID.rubble; else if (Z.beach) { B.terrLay = LID.deck; B.pitchLay = LID.deck; }
       const flatTint = 0.88 + 0.2 * r();
@@ -944,7 +947,6 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
 // An old-town street wall as a row of houses. Returns the houses (bays i0 to i1, their own look), the bays in all and where each starts along the wall (bts, as a share of the length).
 // All of it comes from hashes of the wall's position, so a rebuilt tile gets the same houses, and the first house keeps what the building itself drew (colour, storeys), which is the whole wall when it is short.
 const HGREY = new THREE.Color();
-const HAB_P = [['full', .38], ['nob', .3], ['mix', .22], ['none', .1]], HAB_H = [['full', .18], ['nob', .2], ['mix', .34], ['none', .28]];   // balcony habit of a house, palazzi and plain houses
 function oldHouses(E, B, S, len, nUp, Hu, nb0) {
   const { ax, az } = E, hu = (k, a, b) => hh(ax * a + k * 7.13 + 0.7, az * b + k * 3.31 + 1.9);
   const n = len < 15 ? 1 : Math.max(1, Math.round(len / (13 + 9 * hu(0, 0.61, 1.17)))), w = Array.from({ length: n }, (_, k) => 0.6 + 0.8 * hu(k, 1.31, 0.77)), ws = w.reduce((a, b) => a + b, 0);
@@ -980,12 +982,6 @@ const NOSPEC = {};
 // depends on the street the facade stands on: the market lanes get their open fronts (shutter up), the main commercial streets glazed shops, bars, a tabaccheria, a
 // chemist, a bakery, the side streets portoni and the odd bottega, the minor lanes hardly anything. One list per style and kind of street, built once.
 const MARKET_FRONT = /Ballar|Chiappara|Casa Professa|Maccheronai|Argenteria|Cassari|Materassai|Coltellieri|Chiavettieri|Garraffello|Caracciolo|Sant'Agostino|Beati Paoli|Cappuccinelle|Porta Carini/;
-const SHOP_EXTRA = {
-  market: { k: 0.2, sh: 0.3, add: [['g_mk_a', 3], ['g_mk_b', 2], ['g_mk_c', 1.6], ['g_bottega', 1.4], ['g_shop_o', 0.8], ['g_pane', 0.5], ['g_portone', 0.7], ['g_bar', 0.6]] },
-  main: { k: 0.8, sh: 0.55, add: [['pw_shop', 1.6], ['g_bar', 1.5], ['g_tabacchi', 0.8], ['g_farm', 0.6], ['g_pane', 0.55], ['g_portone', 1.1], ['g_shop_o', 0.6]] },
-  side: { k: 1, sh: 0.8, add: [['g_portone', 1.7], ['g_bar', 0.45], ['g_bottega', 0.7], ['g_pane', 0.35], ['g_tabacchi', 0.35], ['g_farm', 0.15]] },
-  minor: { k: 1, add: [['g_portone', 0.7], ['g_bottega', 0.3]] },
-};
 const MIX_CACHE = new WeakMap();   // (weak: the old town's houses each have a style of their own, and a Map kept them all for good, a few MB more with every tile)
 function groundMix(S, B) {
   if (S.church || S.ind || S.silo || S.ruin || S.noShops) return S.ground;
@@ -998,10 +994,3 @@ function groundMix(S, B) {
   const E = SHOP_EXTRA[ctx];
   return m[ctx] = [...S.ground.map(([l, w]) => [l, w * E.k * (l === 'g_shop_s' || l === 'g_garage' ? (E.sh ?? 1) : 1)]), ...E.add];   // the shutters-down shops thin out: it is daytime
 }
-const GROUND_MODES = {
-  shops: [['g_shop_s', 3], ['g_shop_o', 2]], arcade: [['g_arch', 1]], blind: [['blank_g', 3], ['g_win', 1]], rustic: [['g_rust_win', 1]],
-};
-const WIN_TILES = { // window type -> [upper tile(s), nobile tile]
-  arch: (stone, sh) => [stone ? 'st_arch_up' : sh === 'b' ? 'arch_up_b' : 'arch_up_g', 'bar_nob_seg'],
-  ped: () => ['ped_up', 'n19_nob'],
-};

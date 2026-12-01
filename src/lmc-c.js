@@ -7,7 +7,7 @@ import {
   mul, tr, rotY, frame, pairsOf, obb, facing, groundRange, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG,
   statue, palm, rail, balus, extrude,
 } from './lmc-kit.js';
-import { FP, LINES } from './landmarks-city-data.js';
+import { FP, LINES } from './landmark-footprints.js';
 import { TREE_CLEAR } from './tree-clear.js';
 
 const skirt = (key, M, w, d, lo, o = {}) => bx(key, M, -w / 2, w / 2, lo, 0.02, -d / 2, d / 2, o);

@@ -15,7 +15,6 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildDataBlobs } from './data.mjs';
-import { syncAssetModule } from './assets.mjs';
 import { RELAY_URL } from '../../src/online/relay-url.js';
 import { MUSIC_BASE } from '../../src/music-url.js';   // the music in a bucket: left out of the site, allowed by the policy
 import { PLAYLOG_URL } from '../../src/playlog-url.js';
@@ -36,6 +35,8 @@ const kb = n => (n / 1024).toFixed(1) + ' KB';
 if (fs.existsSync(path.join(ROOT, 'assets', 'definitions')) ||
     fs.existsSync(path.join(ROOT, 'src', 'engine', 'assets', 'compiled.js'))) {
   const started = performance.now();
+  const checkoutCompiler = path.join(ROOT, 'tools', 'build', 'assets.mjs');
+  const { syncAssetModule } = await import(fs.existsSync(checkoutCompiler) ? pathToFileURL(checkoutCompiler).href : './assets.mjs');
   const assets = syncAssetModule(ROOT, { check: true });
   console.log(`assets: ${assets.count} definitions, ${assets.sourceBytes} B source, ${assets.compiledBytes} B module (${(performance.now() - started).toFixed(1)} ms)`);
 }

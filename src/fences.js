@@ -26,32 +26,22 @@ import { dressWalls } from './wall-looks.js';
 import { expresswayRails, isFastRoad } from './expressway.js';
 import { buildSigns } from './direction-signs.js';
 import { sfx } from './sfx.js';
+import { entries as assetEntries } from './engine/assets/compiled.js';
+import { FENCE_PROFILE_ID, prepareFenceProfile } from './fence-profile.js';
 
-const BREAK_SPEED = 2.6, PANEL = 2.5, MAX_PANELS = 1400, MAX_RAILS = 2400, POOL = 10;
-const EX_BREAK = 5;       // m/s (effective): the rails the fast-road rule builds (src/expressway.js: the median and the sides of Viale Regione Siciliana and the like) give way to a firm push, so a player can cross from one carriageway to the other
-const GUARD_BREAK = 15;   // m/s (effective, see breakFence): a steel guard rail holds a scrape and a bump, and gives way to a car that hits it head on at about 55 km/h or more
-const KIND = {
-  w: { th: 0.35, col: ['#d6caa8', '#cdbe98', '#c4b594', '#ddd2b6', '#c9bba0', '#d3c3a4'] },
-  d: { th: 0.55, col: ['#b0a995', '#a39c88', '#b5ae98', '#9f9985'] },
-  r: { th: 0.5, col: ['#b4afa2', '#a8a396', '#bcb6a6', '#a29d90'] },
-  c: { th: 1.3, col: ['#d6bd8e', '#cdb486', '#dcc597'] },
-  j: { th: 0.55, col: ['#c2c0b6', '#b8b6ac'] },
-  h: { th: 0.95, col: ['#4c6b34', '#44622f', '#55723a', '#3e5c2d'] },   // hedges: leafy clumps (the texture), a green block
-  // the street walls that replace the mapped fences beside a carriageway (src/fence-walls.js); they carry `fence`, so they collide and break as the fence did
-  x: { th: 0.35, col: ['#e2dccd', '#d6cdb6', '#cfc8b8', '#dcd0b4', '#c9c3b4', '#e6ddc8', '#d3bfa0'] },        // worn plaster: patched, posters, tags
-  s: { th: 0.5, col: ['#bcb39d', '#c8bea5', '#aca38d', '#d0c7ae', '#b6a98d'] },                    // rough stone (the rubble layer, at any height)
-  q: { th: 0.22, col: ['#cbc8bd', '#bfbcb2', '#d2cfc4', '#b7b4aa'] },                              // precast concrete or bare block (the concrete layer)
-  n: { th: 0.3, col: ['#ece6d6', '#e4dac0', '#e8d9c4', '#dcc9a8', '#e6d3cb', '#d8d4c4', '#e9dfa8'] },        // lime wash, plain: village, garden and parapet walls (no fallen patch)
-  o: { th: 0.5, col: ['#d6d0bc', '#cdc7b2', '#ddd6c0', '#c6c1ae', '#d2c9b0'] },                    // old rubble grown over (moss and ivy are in the texture, so the colours stay near neutral)
-  m: { th: 0.3, col: ['#d8d4c6', '#cfcab8', '#e0d9c4', '#c9c6ba'] },                               // old render, grey and mossy
-  p: { th: 0.1, col: ['#8a9a86', '#b8b2a0', '#7f8c9a', '#a8654b', '#93928b', '#c9c1a8'] },       // hoarding: faded green, cream, blue-grey, rust, grey, beige
+const profile = prepareFenceProfile(assetEntries.find(({ definition }) => definition.id === FENCE_PROFILE_ID)?.definition);
+const { wallKinds: KIND, layers: LAYER_OF, dimensions, breakage } = profile;
+const { panelLength: PANEL, panelMinLength, panelSink, wallPieceLength, wallMinLength, wallDepth, retaining } = dimensions;
+const { panel: BREAK_SPEED, expressway: EX_BREAK, guard: GUARD_BREAK, loss: LOSS, tallWallAt } = breakage;
+const MAX_PANELS = 1400, MAX_RAILS = 2400, POOL = 10;
+
+// Thresholds are effective speed in m/s. City walls and retaining walls holding up ground stay solid.
+const { heights: gardenHeights, speeds: gardenSpeeds } = breakage.garden;
+const breakSpeed = (k, h, drop) => {
+  if (k === 'w') return gardenSpeeds[h < gardenHeights[0] ? 0 : h < gardenHeights[1] ? 1 : 2];
+  if (k === 'r') return drop < breakage.retaining.holds ? breakage.retaining.speed : 0;
+  return Object.prototype.hasOwnProperty.call(breakage.fixed, k) ? breakage.fixed[k] : 0;
 };
-const LAYER_OF = { s: LAYER.r, q: LAYER.j };   // kinds that borrow a texture layer
-// the speed (m/s, effective, see below) at which a piece breaks. Hedge lightest, dry-stone and a low wall next, a taller wall more, a concrete barrier the most; a retaining wall that holds up
-// real ground (a drop of 0.8 m or more between its two sides) and a city wall do not break at all (0)
-const breakSpeed = (k, h, drop) => k === 'h' ? 1.8 : k === 'd' ? 3.6 : k === 'w' ? (h < 1.6 ? 4.0 : h < 2.2 ? 5.2 : 6.6) : k === 'r' ? (drop < 0.8 ? 5.4 : 0) : k === 'j' ? 9.0 : 0;
-const HOLDS = 0.8;   // metres of ground between the two sides of a retaining wall that make it hold something up
-const LOSS = { hedge: 0.12, low: 0.26, wall: 0.38, barrier: 0.5 };            // share of the closing speed the car loses to a broken piece
 const rnd01 = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 
 let wallGrid = null, root = null;
@@ -59,14 +49,14 @@ const broken = new Set();          // ids of smashed panels, for the session
 export function initFences({ wall, scene }) { wallGrid = wall; root = scene; }
 
 // ---------- panel textures and geometry ----------
-const STYLE = [
-  { name: 'railing', draw: (g, W, H) => { g.fillStyle = '#2d2f2e'; for (let x = 6; x < W; x += 9) g.fillRect(x, 6, 3, H - 8); g.fillRect(0, 4, W, 5); g.fillRect(0, H * 0.55, W, 3); } },
-  { name: 'wooden', draw: (g, W, H) => { for (let x = 6; x < W; x += 15) { g.fillStyle = (x / 15 | 0) % 2 ? '#7d5c3b' : '#6e5033'; g.fillRect(x, 2, 11, H - 2); } g.fillStyle = '#5a4128'; g.fillRect(0, H * 0.25, W, 4); g.fillRect(0, H * 0.7, W, 4); } },
-  { name: 'mesh', draw: (g, W, H) => { g.strokeStyle = '#7d8286'; g.lineWidth = 1.6; for (let k = -H; k < W + H; k += 10) { g.beginPath(); g.moveTo(k, H); g.lineTo(k + H, 0); g.stroke(); g.beginPath(); g.moveTo(k, 0); g.lineTo(k + H, H); g.stroke(); } g.fillStyle = '#5b6064'; g.fillRect(0, 0, W, 4); g.fillRect(0, H - 3, W, 3); } },
-  // steel guard rails (kind g): a W-beam, single (slip roads, mapped rails) or double (the main carriageway and the median of the fast roads, src/expressway.js)
-  { name: 'wbeam', rail: 1, draw: (g, W, H) => wbeam(g, W, H, 1) },
-  { name: 'wbeam2', rail: 1, draw: (g, W, H) => wbeam(g, W, H, 2) },
-];
+const panelPainters = {
+  railing: (g, W, H) => { g.fillStyle = '#2d2f2e'; for (let x = 6; x < W; x += 9) g.fillRect(x, 6, 3, H - 8); g.fillRect(0, 4, W, 5); g.fillRect(0, H * 0.55, W, 3); },
+  wooden: (g, W, H) => { for (let x = 6; x < W; x += 15) { g.fillStyle = (x / 15 | 0) % 2 ? '#7d5c3b' : '#6e5033'; g.fillRect(x, 2, 11, H - 2); } g.fillStyle = '#5a4128'; g.fillRect(0, H * 0.25, W, 4); g.fillRect(0, H * 0.7, W, 4); },
+  mesh: (g, W, H) => { g.strokeStyle = '#7d8286'; g.lineWidth = 1.6; for (let k = -H; k < W + H; k += 10) { g.beginPath(); g.moveTo(k, H); g.lineTo(k + H, 0); g.stroke(); g.beginPath(); g.moveTo(k, 0); g.lineTo(k + H, H); g.stroke(); } g.fillStyle = '#5b6064'; g.fillRect(0, 0, W, 4); g.fillRect(0, H - 3, W, 3); },
+};
+const STYLE = profile.panelStyles.map(({ name, beams }) => ({
+  name, rail: !!beams, draw: beams ? (g, w, h) => wbeam(g, w, h, beams) : panelPainters[name],
+}));
 const STYLES = STYLE.length;
 // one galvanised beam: a lit top edge, two dark grooves of the corrugation, a pale lower edge; weathered by rust at the bottom and dust
 function wbeam(g, W, H, beams) {
@@ -94,9 +84,10 @@ function panelAssets() {
   const quad = (a, b, c, d, u) => { const o = p.length / 3; p.push(...a, ...b, ...c, ...d); uv.push(...u); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
   const h = PANEL / 2;
   quad([-h, 0, 0], [h, 0, 0], [h, 1, 0], [-h, 1, 0], [0.04, 0, 1, 0, 1, 1, 0.04, 1]);
-  for (const x of [-h + 0.04, h - 0.04]) {   // posts: two thin crossed slabs each
-    quad([x - 0.04, 0, 0], [x + 0.04, 0, 0], [x + 0.04, 1.04, 0], [x - 0.04, 1.04, 0], [0.01, 0.5, 0.01, 0.5, 0.01, 0.5, 0.01, 0.5]);
-    quad([x, 0, -0.04], [x, 0, 0.04], [x, 1.04, 0.04], [x, 1.04, -0.04], [0.01, 0.5, 0.01, 0.5, 0.01, 0.5, 0.01, 0.5]);
+  const { inset, radius, height } = dimensions.post;
+  for (const x of [-h + inset, h - inset]) {   // posts: two thin crossed slabs each
+    quad([x - radius, 0, 0], [x + radius, 0, 0], [x + radius, height, 0], [x - radius, height, 0], [0.01, 0.5, 0.01, 0.5, 0.01, 0.5, 0.01, 0.5]);
+    quad([x, 0, -radius], [x, 0, radius], [x, height, radius], [x, height, -radius], [0.01, 0.5, 0.01, 0.5, 0.01, 0.5, 0.01, 0.5]);
   }
   GEO = new THREE.BufferGeometry();
   GEO.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
@@ -106,9 +97,10 @@ function panelAssets() {
     const p = [], uv = [], idx = [];
     const quad = (a, b, c, d, u) => { const o = p.length / 3; p.push(...a, ...b, ...c, ...d); uv.push(...u); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
     quad([-h, 0, 0], [h, 0, 0], [h, 1, 0], [-h, 1, 0], [0.04, 0, 1, 0, 1, 1, 0.04, 1]);
-    const x = -h + 0.06;
-    quad([x - 0.05, 0, 0.02], [x + 0.05, 0, 0.02], [x + 0.05, 0.92, 0.02], [x - 0.05, 0.92, 0.02], [0.01, 0.5, 0.01, 0.5, 0.01, 0.5, 0.01, 0.5]);
-    quad([x, 0, -0.05], [x, 0, 0.09], [x, 0.92, 0.09], [x, 0.92, -0.05], [0.01, 0.5, 0.01, 0.5, 0.01, 0.5, 0.01, 0.5]);
+    const { inset, halfWidth, z, zMin, zMax, height } = dimensions.railPost;
+    const x = -h + inset;
+    quad([x - halfWidth, 0, z], [x + halfWidth, 0, z], [x + halfWidth, height, z], [x - halfWidth, height, z], [0.01, 0.5, 0.01, 0.5, 0.01, 0.5, 0.01, 0.5]);
+    quad([x, 0, zMin], [x, 0, zMax], [x, height, zMax], [x, height, zMin], [0.01, 0.5, 0.01, 0.5, 0.01, 0.5, 0.01, 0.5]);
     GEO_RAIL = new THREE.BufferGeometry();
     GEO_RAIL.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); GEO_RAIL.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     GEO_RAIL.setIndex(idx); GEO_RAIL.computeVertexNormals();
@@ -198,8 +190,8 @@ export function tickFences(dt) {
 }
 
 // a broken wall piece or hedge piece: the quads are collapsed in the tile mesh, chunks or leaves fly
-const LEAFCOL = ['#4a7a30', '#5f8a3a', '#7aa04a', '#3f6a2a'].map(h => new THREE.Color(h));
-const HEDGECOL = ['#4c6b34', '#44622f', '#55723a', '#3e5c2d'].map(h => new THREE.Color(h));   // the hedge's own greens, for the chunks (the leaf texture lightens them as on the wall)
+const LEAFCOL = profile.leafColors.map(h => new THREE.Color(h));
+const HEDGECOL = KIND.h.col.map(h => new THREE.Color(h));   // the hedge's own greens, for the chunks
 function breakWall(f, vs, nx, nz, car, vsIn) {
   f.gone = true; broken.add(f.id);
   const m = f.tile && f.tile.wall; if (m) { const pos = m.geometry.attributes.position; for (let i = f.v0; i < f.v1; i++) pos.setXYZ(i, f.x, f.y, f.z); pos.needsUpdate = true; }
@@ -208,13 +200,13 @@ function breakWall(f, vs, nx, nz, car, vsIn) {
   const k = 2 + vs * 0.45, hedge = f.kind === 'hedge', n = hedge ? 5 : 9;
   for (let q = 0; q < n; q++) {   // chunks (a hedge: green clumps of twigs)
     const t = (q + Math.random()) / n - 0.5, x = f.x + f.dx * t * f.len, z = f.z + f.dz * t * f.len, y = f.y + 0.2 + Math.random() * Math.max(0.5, f.h - 0.3), sz = hedge ? 0.5 + Math.random() * 0.5 : 0.22 + Math.random() * 0.4;
-    const col = (hedge ? HEDGECOL[(Math.random() * 4) | 0] : f.col).clone().multiplyScalar(0.85 + Math.random() * 0.25);
+    const col = (hedge ? HEDGECOL[(Math.random() * HEDGECOL.length) | 0] : f.col).clone().multiplyScalar(0.85 + Math.random() * 0.25);
     spawnChunk(x, y, z, -nx * k * (0.4 + Math.random() * 0.8) + car.vx * 0.35 + (Math.random() - 0.5) * 3, 2 + Math.random() * 4 + vs * 0.15, -nz * k * (0.4 + Math.random() * 0.8) + car.vz * 0.35 + (Math.random() - 0.5) * 3,
       sz * (0.8 + Math.random() * 0.6), sz * (0.6 + Math.random() * 0.6), sz * (0.8 + Math.random() * 0.6), col, hedge ? 3.2 + Math.random() * 1.5 : 3.8 + Math.random() * 2, f.layer);
   }
   if (hedge) for (let q = 0; q < 26; q++) {   // a puff of leaves
     const t = Math.random() - 0.5, x = f.x + f.dx * t * f.len, z = f.z + f.dz * t * f.len;
-    spawnLeaf(x, f.y + 0.3 + Math.random() * f.h, z, -nx * k * Math.random() * 0.7 + (Math.random() - 0.5) * 4, 1 + Math.random() * 3.5, -nz * k * Math.random() * 0.7 + (Math.random() - 0.5) * 4, 0.22 + Math.random() * 0.2, LEAFCOL[(Math.random() * 4) | 0], 2.4 + Math.random() * 2);
+    spawnLeaf(x, f.y + 0.3 + Math.random() * f.h, z, -nx * k * Math.random() * 0.7 + (Math.random() - 0.5) * 4, 1 + Math.random() * 3.5, -nz * k * Math.random() * 0.7 + (Math.random() - 0.5) * 4, 0.22 + Math.random() * 0.2, LEAFCOL[(Math.random() * LEAFCOL.length) | 0], 2.4 + Math.random() * 2);
   }
   else for (let q = 0; q < 8; q++) {   // and dust-coloured flakes
     spawnLeaf(f.x + (Math.random() - 0.5) * f.len, f.y + Math.random() * f.h, f.z + (Math.random() - 0.5) * f.len, -nx * k * Math.random() * 0.5 + (Math.random() - 0.5) * 3, 0.5 + Math.random() * 2.5, -nz * k * Math.random() * 0.5 + (Math.random() - 0.5) * 3, 0.14 + Math.random() * 0.14, f.col, 1.4 + Math.random());
@@ -265,7 +257,7 @@ function outOfCuts(r) {
   if (run.length >= 4) runs.push(run);
   return runs.map(p => ({ ...r, p }));
 }
-const stepOf = r => r.k === 'f' || r.k === 'g' || r.fence ? PANEL : 4;   // the length of the pieces a record is built in
+const stepOf = r => r.k === 'f' || r.k === 'g' || r.fence ? PANEL : wallPieceLength;
 function resample(p, step) { // flat polyline -> points about `step` apart (at most 20 % longer), keeping the corners
   const out = [[p[0], p[1]]];
   for (let k = 2; k < p.length; k += 2) {
@@ -362,10 +354,10 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
     if (r.k === 'f' || r.k === 'g') {
       const st = r.k === 'g' ? (r.s >= 3 ? r.s : 3) : r.s || 0, rail = r.k === 'g';   // a guard rail is a W-beam, single unless it says double
       for (let i = 0; i + 1 < pts.length && (rail ? nRail < MAX_RAILS : nPanels < MAX_PANELS); i++) {
-        const a = pts[i], b = pts[i + 1], len = hh(b[0] - a[0], b[1] - a[1]); if (len < 0.6) continue;
+        const a = pts[i], b = pts[i + 1], len = hh(b[0] - a[0], b[1] - a[1]); if (len < panelMinLength) continue;
         const id = key + ':' + li + ':' + i; if (broken.has(id)) continue;
         const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, yaw = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
-        const f = { id, st, x: mx, z: mz, y: groundY(mx, mz) - 0.04, yaw, len, h: r.h, i: panels[st].length, tile: null, gone: false };
+        const f = { id, st, x: mx, z: mz, y: groundY(mx, mz) - panelSink, yaw, len, h: r.h, i: panels[st].length, tile: null, gone: false };
         if (rail) { f.thr = r.ex ? EX_BREAK : GUARD_BREAK; nRail++; } else nPanels++;
         panels[st].push(f);
         addSeg(a[0], a[1], b[0], b[1], f);
@@ -381,8 +373,15 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = hh(dx, dz) || 1, nx = -dz / l, nz = dx / l;
       if (i) sAcc += hh(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]);
       const g = groundY(q[0], q[1]);
-      let y0 = g - 0.45, y1 = g + (L0 ? L0.h : r.vh ?? r.h), drop = 0;
-      if (r.k === 'r') { const gl = groundY(q[0] + nx * 1.6, q[1] + nz * 1.6), gr = groundY(q[0] - nx * 1.6, q[1] - nz * 1.6); drop = Math.abs(gl - gr); y0 = Math.min(gl, gr, g) - 0.4; if (!L0) { y1 = Math.max(gl, gr, g) + 0.3; if (y1 - y0 < 1.4) y1 = y0 + 1.4; } }
+      let y0 = g - wallDepth, y1 = g + (L0 ? L0.h : r.vh ?? r.h), drop = 0;
+      if (r.k === 'r') {
+        const { sampleOffset, baseDepth, capHeight, minHeight } = retaining;
+        const gl = groundY(q[0] + nx * sampleOffset, q[1] + nz * sampleOffset);
+        const gr = groundY(q[0] - nx * sampleOffset, q[1] - nz * sampleOffset);
+        drop = Math.abs(gl - gr);
+        y0 = Math.min(gl, gr, g) - baseDepth;
+        if (!L0) { y1 = Math.max(gl, gr, g) + capHeight; if (y1 - y0 < minHeight) y1 = y0 + minHeight; }
+      }
       return { x: q[0], z: q[1], nx, nz, y0, y1, s: sAcc, drop };
     });
     for (let i = 0; i + 1 < V.length; i++) {
@@ -410,16 +409,16 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
       }
       if (L0) dressing(wall, L0, a, b, i, V.length - 2, base);
       const len = hh(b.x - a.x, b.z - a.z);
-      if (len > 0.3) {
+      if (len > wallMinLength) {
         let fn = null, rails = null;
         const onTop = L0 ? L0.rail : r.rail;
         if (onTop && nPanels < MAX_PANELS) {   // a rail on the wall: a panel on top of this piece, gone with it
-          const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, st = onTop.s, rp = { id: wid + 'r', st, x: mx, z: mz, y: (a.y1 + b.y1) / 2 - 0.04 + (L0?.coping ? 0.13 : 0), yaw: Math.atan2(-(b.z - a.z), b.x - a.x), len, h: onTop.h, i: panels[st].length, tile: null, gone: false };
+          const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, st = onTop.s, rp = { id: wid + 'r', st, x: mx, z: mz, y: (a.y1 + b.y1) / 2 - panelSink + (L0?.coping ? 0.13 : 0), yaw: Math.atan2(-(b.z - a.z), b.x - a.x), len, h: onTop.h, i: panels[st].length, tile: null, gone: false };
           panels[st].push(rp); nPanels++; rails = [rp];
         }
         if (breakable) {
           const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, y0 = Math.min(a.y0, b.y0);
-          fn = { id: wid, wk: true, kind: r.k === 'h' ? 'hedge' : r.k === 'j' ? 'barrier' : (r.k === 'd' || r.k === 'r' || hgt < 1.9) ? 'low' : 'wall', fence: !!r.fence, rails, thr, layer: LY.i, v0: vStart, v1: wall.p.length / 3, x: mx, z: mz, y: y0 + 0.45, h: hgt, len, dx: (b.x - a.x) / len, dz: (b.z - a.z) / len, col: base, tile: null, gone: false };
+          fn = { id: wid, wk: true, kind: r.k === 'h' ? 'hedge' : r.k === 'j' ? 'barrier' : (r.k === 'd' || r.k === 'r' || hgt < tallWallAt) ? 'low' : 'wall', fence: !!r.fence, rails, thr, layer: LY.i, v0: vStart, v1: wall.p.length / 3, x: mx, z: mz, y: y0 + wallDepth, h: hgt, len, dx: (b.x - a.x) / len, dz: (b.z - a.z) / len, col: base, tile: null, gone: false };
           wallPieces.push(fn); nBreak += len;
         } else nSolid += len;
         addSeg(a.x, a.z, b.x, b.z, fn);

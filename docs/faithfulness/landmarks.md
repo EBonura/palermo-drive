@@ -1,6 +1,6 @@
 # Landmarks outside the centro: faithfulness notes
 
-Owner: city landmarks work (src/landmarks-city.js, landmarks-city-data*.js, lmc-kit.js, lmc-a..d.js).
+Owner: city landmarks work (src/landmarks-city.js, assets/definitions/landmarks/footprints.json, lmc-kit.js, lmc-a..d.js).
 Method: real references (Wikimedia Commons, Wikipedia, Google Maps satellite for looking only, never copied into the repo), then the same viewpoint in the real game with headless Chrome, list differences, fix, re-shoot.
 Reference and game screenshots live in /private/tmp/claude-501/lm (not in the repo).
 
@@ -34,7 +34,7 @@ Not done: the diagonal stair ramps on the exterior, the roofs of the curved ends
 
 Known gaps: Stazione Marittima in photos is a low warm-coloured arcaded station, ours is a tall pale block; Cuba and Eremiti want a closer pass (Commons category for the Cuba only returned interior shots); Palazzo dei Normanni front is a plain repeated bay; Fiera gate has no signage.
 
-## New places (src/lmc-d.js, footprints in landmarks-city-data2.js, all from the OSM footprints in world/tiles)
+## New places (src/lmc-d.js, footprints in assets/definitions/landmarks/footprints.json, all from the OSM footprints in world/tiles)
 
 Coordinates verified against Wikipedia or the local OSM extract (data/city/pbf_*.json.gz):
 - Palazzo di Giustizia, Piazza Vittorio Emanuele Orlando, 38.1186 N 13.3519 E (it.wikipedia) matches OSM relation r1241799 (-806, -330). Rationalist travertine block, 1938 to 1957. ~1.1k tris.

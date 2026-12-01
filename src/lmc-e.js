@@ -7,7 +7,7 @@ import {
   PI, bx, begin, end, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, prism, pyramid, shell,
   mul, tr, rotY, frame, pairsOf, centroid, obb, facing, groundRange, groundY, initShared, ensureTrunk, paintAshlar, noiseDots, streaks, palm, rail,
 } from './lmc-kit.js';
-import { FP } from './landmarks-city-data.js';
+import { FP } from './landmark-footprints.js';
 
 const TWO = PI * 2;
 const r1 = (v) => Math.round(v * 10) / 10;

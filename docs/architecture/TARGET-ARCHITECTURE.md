@@ -2,7 +2,7 @@
 
 Keep the current Three.js renderer, the baked world contract and the 500 m tile lifecycle. Separate the data that describes an object from the code that places it and owns its render resources. Migrate one family at a time through the existing build and gameplay paths.
 
-The shared catalog now registers 20 prop models and the building facade profile. The profile supplies style data to streamed buildings. Each subsystem owns its placement, rendering and collision decisions. See [Asset definitions and runtime ownership](ASSET-ENGINE.md) for the implemented interfaces and development workflow.
+The shared catalog now registers 29 prop models and the facade, fence and landmark footprint profiles. Streamed buildings and walls use the profiles to build their geometry from the existing geographic inputs. Each subsystem owns its placement, rendering and collision decisions. See [Asset definitions and runtime ownership](ASSET-ENGINE.md) for the implemented interfaces and development workflow.
 
 ## What Palermo Drive already provides
 

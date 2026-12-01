@@ -1,14 +1,14 @@
 // City landmarks, group D: signature places outside the centro that had only a generic extrusion before.
 // Albergo delle Povere, Palazzo di Giustizia, Villa Niscemi, Villa Castelnuovo with the Teatro di Verdura pavilion, Castello di Maredolce,
 // Tonnara Florio, Convento dei Cappuccini (catacombs) and its church. (Porta Felice is built by src/landmarks.js.)
-// Footprints come from src/landmarks-city-data2.js (world tiles, OSM); coordinates of the places were checked against Wikipedia (see docs/faithfulness/landmarks.md).
+// Footprints come from assets/definitions/landmarks/footprints.json (world tiles, OSM); coordinates of the places were checked against Wikipedia (see docs/faithfulness/landmarks.md).
 import * as THREE from 'three';
 import {
   PI, bx, begin, end, defMat, part, box, cyl, lathe, sphere, cone, panel, archBay, prism, extrude, gable,
   mul, tr, rotY, frame, pairsOf, centroid, obb, groundRange, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG,
   statue, palm, crenel, rail, balus,
 } from './lmc-kit.js';
-import { FP2 } from './landmarks-city-data2.js';
+import { FP } from './landmark-footprints.js';
 
 // ---------------------------------------------------------------------------------------------------
 // helpers
@@ -26,7 +26,7 @@ function rayFar(ring, cx, cz, dx, dz) {
 }
 // the footprint's front: the box axis closest to the direction of the nearest road, and the frame on the wall in that direction (local +z outward)
 function front(key) {
-  const f = FP2[key], pts = pairsOf(f.p), holes = (f.holes || []).map(pairsOf), ob = obb(pts), c = centroid(pts), fc = f.face || [0, 1];
+  const f = FP[key], pts = pairsOf(f.p), holes = (f.holes || []).map(pairsOf), ob = obb(pts), c = centroid(pts), fc = f.face || [0, 1];
   let n = null;
   for (const [nx, nz] of [[ob.ux, ob.uz], [-ob.ux, -ob.uz], [ob.vx, ob.vz], [-ob.vx, -ob.vz]]) { const d = nx * fc[0] + nz * fc[1]; if (!n || d > n.d) n = { nx, nz, d }; }
   // use the ray through the middle of the box on that side so that wings and notches do not mislead it
@@ -154,7 +154,7 @@ function buildPovere() {
   return end('Albergo delle Povere');
 }
 const AP_WALLS = (() => { const p = [[-2.75, 0], [-2.75, 1.1], [2.75, 1.1], [2.75, 0]].map(([x, z]) => apAt(x, z)); return p.slice(1).map((b, i) => [...p[i], ...b]); })();
-export const POVERE = { name: 'Albergo delle Povere', x: -1382, z: 633, radius: 130, skipIds: [FP2.povere.id], walls: AP_WALLS, build: buildPovere };
+export const POVERE = { name: 'Albergo delle Povere', x: -1382, z: 633, radius: 130, skipIds: [FP.povere.id], walls: AP_WALLS, build: buildPovere };
 
 // ====================================================================================================
 // Palazzo di Giustizia (Piazza Vittorio Emanuele Orlando; Ernesto and Gaetano Rapisardi, 1938 to 1957): pale travertine. The entrance front faces north over the square: the
@@ -219,7 +219,7 @@ function buildGiustizia() {
 }
 const PG_WALLS = (() => { const p = [[-PG_HW - 0.35, 0], [-PG_HW - 0.35, 1.7], [-5.3, 1.7], [-5.3, 3.5], [-3.35, 3.5], [-3.35, 5.6], [3.35, 5.6], [3.35, 3.5], [5.3, 3.5], [5.3, 1.7], [PG_HW + 0.35, 1.7], [PG_HW + 0.35, 0]].map(([x, z]) => [Math.round((PG_C[0] + x * PG_N[1] + z * PG_N[0]) * 10) / 10, Math.round((PG_C[1] - x * PG_N[0] + z * PG_N[1]) * 10) / 10]);
   return p.slice(1).map((b, i) => [p[i][0], p[i][1], b[0], b[1]]); })();
-export const GIUSTIZIA = { name: 'Palazzo di Giustizia', x: -806, z: -330, radius: 110, skipIds: [FP2.giustizia.id], walls: PG_WALLS, build: buildGiustizia };
+export const GIUSTIZIA = { name: 'Palazzo di Giustizia', x: -806, z: -330, radius: 110, skipIds: [FP.giustizia.id], walls: PG_WALLS, build: buildGiustizia };
 
 // ====================================================================================================
 // Villa Niscemi (Piana dei Colli): cream baroque villa with stone balconies, a low service wing with a balustraded terrace and orange pergola cloths.
@@ -242,7 +242,7 @@ function buildNiscemi() {
   palm(F.x + F.nx * 11 - F.nz * 10, groundY(F.x + F.nx * 11, F.z + F.nz * 11), F.z + F.nz * 11 + F.nx * 10, 12, { r: 2 });
   return end('Villa Niscemi');
 }
-export const NISCEMI = { name: 'Villa Niscemi', x: -2354, z: -5420, radius: 70, skipIds: [FP2.niscemi.id], build: buildNiscemi };
+export const NISCEMI = { name: 'Villa Niscemi', x: -2354, z: -5420, radius: 70, skipIds: [FP.niscemi.id], build: buildNiscemi };
 
 // ====================================================================================================
 // Villa Castelnuovo (the Istituto Agrario, the "Ginnasio Castelnuovo"): a low neoclassical building, one tall storey of pale plaster with brown shutters under a Doric frieze
@@ -294,7 +294,7 @@ function buildCastelnuovo() {
 }
 const CNU_WALLS = [-1, 1].flatMap((s) => { const p = [[-6.0, CNU_D / 2], [-6.0, CNU_D / 2 + 1.45], [6.0, CNU_D / 2 + 1.45], [6.0, CNU_D / 2]].map(([x, z]) => [Math.round((CNU_C[0] + s * (x * CNU_N[1] + z * CNU_N[0])) * 10) / 10, Math.round((CNU_C[1] + s * (-x * CNU_N[0] + z * CNU_N[1])) * 10) / 10]);
   return p.slice(1).map((b, i) => [p[i][0], p[i][1], b[0], b[1]]); });
-export const CASTELNUOVO = { name: 'Villa Castelnuovo', x: -2314, z: -4742, radius: 50, skipIds: [FP2.castelnuovo.id], walls: CNU_WALLS, build: buildCastelnuovo };
+export const CASTELNUOVO = { name: 'Villa Castelnuovo', x: -2314, z: -4742, radius: 50, skipIds: [FP.castelnuovo.id], walls: CNU_WALLS, build: buildCastelnuovo };
 
 // ====================================================================================================
 // The entrance pavilion of the Teatro di Verdura on Viale del Fante: a neoclassical pronaos with two herms under a pediment; the gate in front is flanked by stone sphinxes.
@@ -327,7 +327,7 @@ function buildVerdura() {
   rail(mul(MG, tr(-7.5, 0, 0)), 8.5, 1.6, { c: '#ffffff' }); rail(mul(MG, tr(7.5, 0, 0)), 8.5, 1.6, { c: '#ffffff' });
   return end('Teatro di Verdura (entrance)');
 }
-export const VERDURA = { name: 'Teatro di Verdura (entrance pavilion)', x: -2362, z: -4953, radius: 40, skipIds: [FP2.verdura.id], build: buildVerdura };
+export const VERDURA = { name: 'Teatro di Verdura (entrance pavilion)', x: -2362, z: -4953, radius: 40, skipIds: [FP.verdura.id], build: buildVerdura };
 
 // ====================================================================================================
 // Castello di Maredolce (Palazzo della Favara, Brancaccio): plain blocky sandstone Norman pleasure palace with tall blind pointed arches on the
@@ -360,7 +360,7 @@ function buildMaredolce() {
   cyl('flat', 3.1, 3.1, 0.5, 10, { p: [tx, gy + H + 5.0, tz], c: '#cdb98e' });
   return end('Castello di Maredolce');
 }
-export const MAREDOLCE = { name: 'Castello di Maredolce', x: 2288, z: 2587, radius: 50, skipIds: [FP2.maredolce.id], build: buildMaredolce };
+export const MAREDOLCE = { name: 'Castello di Maredolce', x: 2288, z: 2587, radius: 50, skipIds: [FP.maredolce.id], build: buildMaredolce };
 
 // ====================================================================================================
 // Tonnara Florio (Arenella): the long cream-plastered houses of the old tuna works round its court (two rows of windows with green shutters, arched doors, flat roofs), the
@@ -384,7 +384,7 @@ function paintQuattro(g, w, h) {   // one face, 9.2 m (stretched on the long sid
 function buildTonnara() {
   initShared();
   const keys = ['tonnara', 'tonnara2'];
-  const all = keys.map(k => pairsOf(FP2[k].p)), gr = groundRange([].concat(...all)), gy = gr.hi + 0.1;
+  const all = keys.map(k => pairsOf(FP[k].p)), gr = groundRange([].concat(...all)), gy = gr.hi + 0.1;
   begin(gy);
   defMat('tnWall', 384, 168, [16, 7], (g, w, h) => {
     const sx = w / 16, sy = h / 7, X = (s) => s * sx, Y = (y) => h - y * sy;
@@ -405,7 +405,7 @@ function buildTonnara() {
     for (let i = 0; i < pts.length; i++) { const A = pts[i], B = pts[(i + 1) % pts.length], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz); if (l < 1.2) continue; bx('flat', frame((A[0] + B[0]) / 2, gy + 6.9, (A[1] + B[1]) / 2, -dz / l, dx / l), -l / 2, l / 2, 0, 0.55, -0.22, 0.22, { c: '#e8d8b8' }); }
   }
   // the mill tower: round and tapering to the gallery, a narrower drum above under a flat cap
-  const mt = pairsOf(FP2.mulino.p), mc = centroid(mt), mg = groundY(mc[0], mc[1]), RED = '#c98c66';
+  const mt = pairsOf(FP.mulino.p), mc = centroid(mt), mg = groundY(mc[0], mc[1]), RED = '#c98c66';
   cyl('tufa', 3.7, 4.8, 10.5, 12, { p: [mc[0], mg - 1, mc[1]], c: RED });
   cyl('flat', 4.5, 4.0, 0.4, 12, { p: [mc[0], mg + 9.3, mc[1]], c: '#d8b896' });
   cyl('flat', 4.42, 4.42, 0.09, 12, { p: [mc[0], mg + 10.7, mc[1]], open: true, c: '#2c2a28', noao: true });
@@ -437,7 +437,7 @@ function buildTonnara() {
   }
   return end('Tonnara Florio');
 }
-export const TONNARA = { name: 'Tonnara Florio', x: 1162, z: -3971, radius: 90, skipIds: [FP2.tonnara.id, FP2.tonnara2.id, FP2.mulino.id, 'w278801120'], build: buildTonnara };
+export const TONNARA = { name: 'Tonnara Florio', x: 1162, z: -3971, radius: 90, skipIds: [FP.tonnara.id, FP.tonnara2.id, FP.mulino.id, 'w278801120'], build: buildTonnara };
 
 // ====================================================================================================
 // Convento dei Cappuccini (the catacombs): pale plastered convent round a cloister and its plain neoclassical church with a portico.
@@ -463,4 +463,4 @@ function buildCappuccini() {
   for (let i = 0; i < 4; i++) bx('stone', M, -PW / 2 + 0.4 - i * 0.2, PW / 2 - 0.4 + i * 0.2, 0, 0.5 - i * 0.12, 3.6 + i * 0.4, 4.0 + i * 0.4, { c: '#cfc7b4' });
   return end('Convento dei Cappuccini');
 }
-export const CAPPUCCINI = { name: 'Convento dei Cappuccini', x: -1898, z: 413, radius: 90, skipIds: [FP2.cappuccini.id, FP2.cappChiesa.id], build: buildCappuccini };
+export const CAPPUCCINI = { name: 'Convento dei Cappuccini', x: -1898, z: 413, radius: 90, skipIds: [FP.cappuccini.id, FP.cappChiesa.id], build: buildCappuccini };
