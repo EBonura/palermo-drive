@@ -926,7 +926,8 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     return save;
   }
   const saveName = bindNameInput(nameIn);
-  addEventListener('pd-name', () => { if (document.activeElement !== nameIn) nameIn.value = readName(); });
+  const syncName = () => { if (document.activeElement !== nameIn) nameIn.value = readName(); };
+  addEventListener('pd-name', syncName);
   // online or offline: online needs a name, so with none the box takes the focus and the toggle stays where it is
   const netBtns = [...screens.options.querySelectorAll('[data-net]')];
   const syncNet = () => { const on = !!net?.isOnline?.(); for (const b of netBtns) b.setAttribute('aria-pressed', String((b.dataset.net === 'on') === on)); };

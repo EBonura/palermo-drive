@@ -13,10 +13,13 @@ const sourceUrl = process.env.PD_TEST_SOURCE_URL;
 const requested = process.argv[2];
 const modes = requested ? [requested] : ['source', 'production'];
 const sourceDataPaths = [
-  '/assets/gameplay/danger-zones.json', '/assets/gameplay/economy.json', '/assets/gameplay/stadium-lines.json',
+  '/assets/gameplay/arrotino-routes.json', '/assets/gameplay/danger-zones.json', '/assets/gameplay/economy.json',
+  '/assets/gameplay/stadium-lines.json', '/assets/gameplay/start-points.json',
   '/assets/missions/collect-hunts.json',
-  '/assets/missions/event-places.json', '/assets/missions/friend-places.json', '/assets/missions/job-delivery.json',
+  '/assets/missions/event-places.json', '/assets/missions/event-routes.json',
+  '/assets/missions/friend-places.json', '/assets/missions/job-delivery.json',
   '/assets/missions/job-wanderer.json', '/assets/missions/lines.json', '/assets/missions/pub-places.json',
+  '/assets/missions/pub-routes.json', '/assets/missions/tapes.json',
   '/assets/online/endpoints.json', '/assets/online/phrases.json',
 ];
 const cdnRoot = path.resolve('tools/build/node_modules/three');
