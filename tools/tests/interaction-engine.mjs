@@ -226,4 +226,22 @@ for (const token of ['resolveVehiclePartTarget', 'getNearestPartPrompt', 'intera
   assert.ok(vehicleSource.includes(token), `vehicle.js must include ${token}`);
 }
 
-console.log('Interaction engine tests passed: definitions, registration, priority, state guards, dispatch re-validation, independent vehicle parts, dispose.');
+// 9. Verify main.js wires createInteractionEngine and vehicle exterior part prompts/interactions
+const mainPath = fileURLToPath(new URL('../../src/main.js', import.meta.url));
+const mainSource = readFileSync(mainPath, 'utf8');
+for (const token of [
+  'createInteractionEngine',
+  'getNearestPartPrompt',
+  'interactNearestPart',
+  'KeyO',
+  'Apri portiera',
+  'Chiudi portiera',
+  'Apri cofano',
+  'Chiudi cofano',
+  'Apri bagagliaio',
+  'Chiudi bagagliaio',
+]) {
+  assert.ok(mainSource.includes(token), `main.js must include ${token}`);
+}
+
+console.log('Interaction engine tests passed: definitions, registration, priority, state guards, dispatch re-validation, independent vehicle parts, main.js wiring, dispose.');

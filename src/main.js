@@ -23,6 +23,7 @@ import { setupGamepad } from './gamepad.js';   // a controller drives and naviga
 import { createTraffic } from './traffic.js';
 import { footBox, collideFootTraffic, FOOT_RADIUS } from './foot-collisions.js';
 import { createVehiclePrompt } from './vehicles/vehicle-prompt.js';
+import { createInteractionEngine } from './interaction-engine.js';
 import { resolveParkedContact } from './vehicles/vehicle-contact.js';
 import { createPedestrians } from './pedestrians.js';
 import { createMissions } from './missions.js';
@@ -409,7 +410,64 @@ driver.onChange(() => {
   pedestrian.ready = false; pedestrian.sprite.visible = false;
   driver.ensureStreetSprite().then(() => { pedestrian.ready = true; if (onFoot) pedestrian.sprite.visible = true; }).catch(e => console.warn('[player] sprite update failed', e));
 });
+const interactionEngine = createInteractionEngine();
+const PLAYER_VEHICLE_PART_TARGET = 'player-vehicle-part';
+const PART_PROMPT_LABELS = {
+  frontLeftDoor: {
+    openIt: 'Apri portiera', closeIt: 'Chiudi portiera',
+    openEn: 'Open door', closeEn: 'Close door',
+    subIt: 'Sportello sinistro', subEn: 'Left door',
+  },
+  frontRightDoor: {
+    openIt: 'Apri portiera', closeIt: 'Chiudi portiera',
+    openEn: 'Open door', closeEn: 'Close door',
+    subIt: 'Sportello destro', subEn: 'Right door',
+  },
+  hood: {
+    openIt: 'Apri cofano', closeIt: 'Chiudi cofano',
+    openEn: 'Open hood', closeEn: 'Close hood',
+    subIt: 'Cofano', subEn: 'Hood',
+  },
+  trunk: {
+    openIt: 'Apri bagagliaio', closeIt: 'Chiudi bagagliaio',
+    openEn: 'Open trunk', closeEn: 'Close trunk',
+    subIt: 'Bagagliaio', subEn: 'Trunk',
+  },
+};
+function getPlayerPartPos() {
+  return { x: car.x, y: groundY(car.x, car.z) + (car.lift || 0) + 0.78, z: car.z };
+}
+function getInteractionPlayerState() {
+  return {
+    onFoot,
+    inVehicle: !onFoot,
+    moving: Math.abs(car.vf || 0) >= 1.2,
+    inMenu: game.state !== 'play' || !!game.garage,
+  };
+}
+function describePartTarget(target) {
+  if (!target) return null;
+  const copy = PART_PROMPT_LABELS[target.partId];
+  if (!copy) return null;
+  return {
+    kind: 'vehicle-part',
+    partId: target.partId,
+    isOpen: !!target.isOpen,
+    keyLabel: 'O',
+    actionLabelIt: target.isOpen ? copy.closeIt : copy.openIt,
+    actionLabelEn: target.isOpen ? copy.closeEn : copy.openEn,
+    subtitleIt: target.labelIt || copy.subIt,
+    subtitleEn: target.labelEn || copy.subEn,
+  };
+}
+interactionEngine.registerAction('vehicle.part.toggle', ({ context }) => {
+  const pos = context?.playerPos || getPlayerPartPos();
+  return vehicle.interactNearestPart?.(pos) ?? null;
+});
+interactionEngine.registerAction('vehicle.enter', () => enterOwnCar());
+interactionEngine.registerAction('vehicle.steal', () => stealNearbyCar());
 let stealTarget = null, stealPromptInfo = null, stealCheckAt = 0;
+let partTarget = null, partPromptInfo = null;
 function closestParkedCar(radius = 3.1) {
   const around = [], n = parked.near(car.x, car.z, radius, around);
   let best = null, bd = 3.7 * 3.7;
@@ -449,16 +507,43 @@ function closestStealableVehicle(preferred = null) {
   return best;
 }
 function updateStealPrompt() {
-  if (!onFoot || game.state !== 'play') { stealTarget = stealPromptInfo = null; vehiclePrompt.show(null); return; }
+  if (!onFoot || game.state !== 'play') {
+    stealTarget = stealPromptInfo = null;
+    partTarget = partPromptInfo = null;
+    interactionEngine.unregisterTarget(PLAYER_VEHICLE_PART_TARGET);
+    vehiclePrompt.show(null);
+    return;
+  }
   const now = performance.now();
   if (now >= stealCheckAt) {
     stealCheckAt = now + 120;
     const previous = stealTarget;
     stealTarget = closestStealableVehicle(stealTarget);
     if (previous?.vehicle !== stealTarget?.vehicle || previous?.kind !== stealTarget?.kind) stealPromptInfo = describeStealTarget(stealTarget);
+    const playerPos = getPlayerPartPos();
+    const rawPart = vehicle.getNearestPartPrompt?.(playerPos) ?? null;
+    let nextPart = null;
+    if (rawPart) {
+      interactionEngine.registerTarget({
+        id: PLAYER_VEHICLE_PART_TARGET,
+        interactionId: rawPart.interactionId,
+        x: playerPos.x,
+        y: playerPos.y,
+        z: playerPos.z,
+        meta: rawPart,
+      });
+      const resolved = interactionEngine.findNearest(playerPos, getInteractionPlayerState());
+      if (resolved?.targetId === PLAYER_VEHICLE_PART_TARGET) nextPart = rawPart;
+    } else {
+      interactionEngine.unregisterTarget(PLAYER_VEHICLE_PART_TARGET);
+    }
+    if (partTarget?.partId !== nextPart?.partId || partTarget?.isOpen !== nextPart?.isOpen) {
+      partPromptInfo = describePartTarget(nextPart);
+    }
+    partTarget = nextPart;
     if (footPerf) { footPerf.interactionMs += performance.now() - now; footPerf.interactionRefreshes++; }
   }
-  vehiclePrompt.show(stealPromptInfo);
+  vehiclePrompt.show(stealPromptInfo || partPromptInfo);
 }
 function describeStealTarget(target) {
   if (!target) return null;
@@ -503,8 +588,40 @@ function stealNearbyCar() {
   car.deck = Number.isFinite(pose.deck) ? pose.deck : 0;
   car.lift = Number.isFinite(pose.y) ? pose.y - groundY(car.x, car.z) : 0;
   lastVehiclePose = null;
-  stealTarget = stealPromptInfo = null; vehiclePrompt.show(null);
+  stealTarget = stealPromptInfo = null;
+  partTarget = partPromptInfo = null;
+  interactionEngine.unregisterTarget(PLAYER_VEHICLE_PART_TARGET);
+  vehiclePrompt.show(null);
   setOnFoot(false);
+  return true;
+}
+function interactNearbyVehiclePart() {
+  if (!onFoot || game.state !== 'play' || game.garage) return false;
+  const playerPos = getPlayerPartPos();
+  const candidate = vehicle.getNearestPartPrompt?.(playerPos) ?? null;
+  if (!candidate) {
+    partTarget = partPromptInfo = null;
+    interactionEngine.unregisterTarget(PLAYER_VEHICLE_PART_TARGET);
+    vehiclePrompt.show(stealPromptInfo || null);
+    return false;
+  }
+  interactionEngine.registerTarget({
+    id: PLAYER_VEHICLE_PART_TARGET,
+    interactionId: candidate.interactionId,
+    x: playerPos.x,
+    y: playerPos.y,
+    z: playerPos.z,
+    meta: candidate,
+  });
+  const res = interactionEngine.dispatch(PLAYER_VEHICLE_PART_TARGET, {
+    playerPos,
+    playerState: getInteractionPlayerState(),
+  });
+  if (!res.ok || !res.result) return false;
+  partTarget = res.result;
+  partPromptInfo = describePartTarget(partTarget);
+  stealCheckAt = performance.now() + 120;
+  vehiclePrompt.show(stealPromptInfo || partPromptInfo);
   return true;
 }
 function punchOnFoot() {
@@ -527,6 +644,7 @@ addEventListener('keydown', e => {
   if (!onFoot && e.code === 'KeyE' && !actionButton.disabled) { setOnFoot(true); e.preventDefault(); }
   else if (onFoot && e.code === 'KeyE') { if (stealNearbyCar()) e.preventDefault(); }
   else if (onFoot && e.code === 'KeyQ') { if (enterOwnCar()) e.preventDefault(); }
+  else if (onFoot && e.code === 'KeyO') { if (interactNearbyVehiclePart()) e.preventDefault(); }
   else if (onFoot && e.code === 'KeyF') { punchOnFoot(); e.preventDefault(); }
   else if (onFoot && e.code === 'Space') { footJumpRequested = true; e.preventDefault(); }
 });
@@ -539,7 +657,11 @@ const vehiclePrompt = createVehiclePrompt({
   parent: zone('act'),
   language: () => document.documentElement.lang,
   isTouch: () => document.documentElement.classList.contains('touch'),
-  onUse: () => { if (game.state === 'play' && onFoot) stealNearbyCar(); },
+  onUse: info => {
+    if (game.state !== 'play' || !onFoot) return;
+    if (info?.kind === 'vehicle-part') interactNearbyVehiclePart();
+    else stealNearbyCar();
+  },
 });
 const punchButton = document.createElement('button');
   punchButton.type = 'button'; punchButton.className = 'pd-act'; punchButton.textContent = T('F · FUTTI A LIGNATI', 'F · THROW HANDS'); punchButton.hidden = true;

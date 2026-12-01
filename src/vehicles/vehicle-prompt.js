@@ -25,7 +25,7 @@ export function createVehiclePrompt({ parent, onUse, language, isTouch }) {
   const keyBadge = new Component(key);
 
   let previous = null, previousLanguage, previousTouch, pressed = null;
-  let lastVisible = false, lastLabel = '', lastModel = '', lastAriaLabel = '';
+  let lastVisible = false, lastLabel = '', lastModel = '', lastKeyLabel = 'E', lastAriaLabel = '';
 
   root
     .listen('pointerdown', () => { pressed = previous; })
@@ -33,7 +33,7 @@ export function createVehiclePrompt({ parent, onUse, language, isTouch }) {
     .listen('click', e => {
       const chosen = e.detail ? pressed : previous;
       pressed = null;
-      if (chosen && chosen === previous) onUse();
+      if (chosen && chosen === previous) onUse(chosen);
     })
     .mount(parent);
 
@@ -51,9 +51,14 @@ export function createVehiclePrompt({ parent, onUse, language, isTouch }) {
       }
       if (!visible) return;
 
-      const label = info.recover ? (english ? 'Get in' : 'Acchiana') : (english ? 'Steal vehicle' : 'Futti a machina');
-      const model = (english && ENGLISH[info.model]) || NAMES[info.model] || (info.model ? info.model.replace(/([a-z])([A-Z])/g, '$1 $2') : english ? 'Nearby vehicle' : 'Mezzo vicino');
-      const ariaLabel = `${label}: ${model}`;
+      const customAction = english ? (info.actionLabelEn ?? info.actionLabel) : (info.actionLabelIt ?? info.actionLabel);
+      const label = customAction || (info.recover ? (english ? 'Get in' : 'Acchiana') : (english ? 'Steal vehicle' : 'Futti a machina'));
+      const customSubtitle = english ? (info.subtitleEn ?? info.subtitle) : (info.subtitleIt ?? info.subtitle);
+      const model = customSubtitle !== undefined
+        ? customSubtitle
+        : ((english && ENGLISH[info.model]) || NAMES[info.model] || (info.model ? info.model.replace(/([a-z])([A-Z])/g, '$1 $2') : english ? 'Nearby vehicle' : 'Mezzo vicino'));
+      const keyText = info.keyLabel || 'E';
+      const ariaLabel = model ? `${label}: ${model}` : label;
 
       if (label !== lastLabel) {
         lastLabel = label;
@@ -62,6 +67,10 @@ export function createVehiclePrompt({ parent, onUse, language, isTouch }) {
       if (model !== lastModel) {
         lastModel = model;
         title.textContent = model;
+      }
+      if (keyText !== lastKeyLabel) {
+        lastKeyLabel = keyText;
+        key.textContent = keyText;
       }
       keyBadge.setVisible(!touch);
       if (ariaLabel !== lastAriaLabel) {
