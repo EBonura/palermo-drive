@@ -1,3 +1,4 @@
+import { menuMarkup } from './ui/menu.js';
 import { setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
 // game.state: 'title' | 'play' | 'pause'; call game.start(), game.pause(), game.resume(). 'pause' is the side menu: the simulation is stopped, the
@@ -379,11 +380,11 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   mk('menu', '', `<div class="pd-mbody"><div class="pd-mleft"><div class="pd-logo">${logoSVG('m')}</div>
       <div class="pd-msoc"><div class="pd-msh">${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="https://ig.me/m/izzy88izzy" target="_blank" rel="noopener noreferrer"><b>${NOTE}<span data-k="igHead"></span></b><span data-k="igMusic"></span></a></div></div>
     <nav class="pd-menu">
-      <button class="pd-btn drive" data-nav data-do="drive" type="button" style="font-size:clamp(22px,calc(var(--vh, 1vh) * 5.4),34px)">${two('drive')}${CHEV}</button>
-      <button class="pd-btn" data-nav data-do="garage" data-garage type="button" hidden>${two('garageName')}${CHEV}</button>
-      <button class="pd-btn" data-nav data-do="missions" type="button">${two('missions')}${CHEV}</button>
-      <button class="pd-btn" data-nav data-do="options" type="button">${two('options')}${CHEV}</button>
-      <button class="pd-btn" data-nav data-do="credits" type="button">${two('credits')}${CHEV}</button>
+      ${menuMarkup([
+        { action: 'drive', label: 'drive', className: 'drive', attributes: 'style="font-size:clamp(22px,calc(var(--vh, 1vh) * 5.4),34px)"' },
+        { action: 'garage', label: 'garageName', attributes: 'data-garage', hidden: true },
+        ...['missions', 'options', 'credits'].map(action => ({ action, label: action })),
+      ], { label: two, chevron: CHEV })}
     </nav></div>
     <div class="pd-mfoot"><div class="pd-vslot"></div></div>
 `);
@@ -471,12 +472,13 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
         <div class="pd-npt"><small class="pd-npl"></small><b class="pd-npn"></b><span class="pd-nps"></span></div>
       </div>
       <div class="pd-stack pd-sidelist">
-        ${actionMarkup('drive', 'data-do="resume"', two('toDrive') + CHEV)}
-        ${actionMarkup('', 'data-do="map"', two('openMap') + CHEV)}
-        <div class="pd-sidepair">${actionMarkup('', 'data-do="missions"', two('missions'))}${actionMarkup('', 'data-do="collections"', two('collections'))}</div>
-        ${actionMarkup('', 'data-do="garage"', two('garageName') + CHEV)}
-        ${actionMarkup('', 'data-do="controls"', two('controls') + CHEV)}
-        ${actionMarkup('', 'data-do="options"', two('options') + CHEV)}
+        ${menuMarkup([
+          { action: 'resume', label: 'toDrive', className: 'drive' },
+          { action: 'map', label: 'openMap' },
+          { className: 'pd-sidepair', entries: ['missions', 'collections'].map(action => ({ action, label: action, chevron: false })) },
+          { action: 'garage', label: 'garageName' },
+          ...['controls', 'options'].map(action => ({ action, label: action })),
+        ], { label: two, chevron: CHEV, compact: true })}
         <button class="pd-btn sm pd-grp pd-quit" data-nav data-do="quit" type="button"><span class="pd-in"><span class="pd-l1" data-k="quit"></span><span class="pd-l2 pd-quitsub" data-k="quitBusy" hidden></span></span>${CHEV}</button>
       </div>
       <div class="pd-quick">
