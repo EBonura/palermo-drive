@@ -192,7 +192,7 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
       if (!vertices.length) continue;
       let material = paintMaterials.get(kind);
       if (!material) {
-        material = new MeshStandardMaterial({ color: PAINT_COLORS[kind], roughness: 0.93, polygonOffset: true, polygonOffsetFactor: -1 });
+        material = new MeshStandardMaterial({ color: PAINT_COLORS[kind], roughness: 0.93, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
         paintMaterials.set(kind, material);
       }
       const geometry = new BufferGeometry();
