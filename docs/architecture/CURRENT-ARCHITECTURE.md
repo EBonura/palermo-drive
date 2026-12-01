@@ -114,3 +114,15 @@ The camera-space cabin and device layouts live in `assets/vehicles/cockpit-cabin
 The public-traffic profile defines three double-leaf doors on the right side, with boarding arrows on the front door and no-entry symbols on the other doors. The builder derives lower side panels, frames, signs and transparent door panes from one layout. The openings clear the unchanged wheel anchors; seat and handrail placement avoids the rear access. Yellow, orange, blue and black are selected once at spawn from the traffic preset. The team bus keeps its distinct palette.
 
 Bus wheel vertices carry local pivots and front-axle flags. The existing traffic material applies per-instance wheel spin and front steering in its vertex shader; body, tyres and rims remain in one opaque batch. Signed distance and physical radius drive spin. The street takeover uses its own instanced wheel attributes and preserves them when parked or reentered. These are visual-only changes: routes, collision circles and vehicle dimensions remain unchanged. The shadow depth material does not currently reproduce wheel deformation, and transparent sorting for overlapping buses still requires device testing.
+
+## Shared Gameplay Engines (Interaction, Mission, Audio Profiles)
+
+- **Interaction Engine** (`src/interaction-engine.js`, `assets/gameplay/interactions.json`):
+  - Declarative interaction definitions (`vehicle-enter`, `vehicle-exit`, `vehicle-steal`, `vehicle-door-fl`, `vehicle-door-fr`, `vehicle-hood`, `vehicle-trunk`, `character-talk`, `collectible-pickup`, `mission-start`, `garage-enter`) with priority, distance, required/forbidden state guards, and explicit action registry (no executable code in JSON).
+  - `resolveVehiclePartTarget(playerPos, vehiclePos, vehicleYaw, partsController)` enables independent exterior door, hood, and trunk interaction integrated into `src/vehicles/vehicle.js` (`api.getNearestPartPrompt`, `api.interactNearestPart`).
+- **Mission Engine** (`src/mission-engine.js`, `assets/gameplay/mission-objectives.json`):
+  - Shared state machine (`available → starting → active → paused → completed | failed | cancelled`), declarative objective types (`reach-location`, `collect-item`, `deliver-item`, `timed-objective`, `complete-interaction`, `return-to-start`), frame-rate independent countdown timers, and idempotent single-payout reward distribution.
+- **Audio Profiles & Scoped Handles** (`src/audio-profiles.js`, `assets/audio/profiles.json`):
+  - Deep-frozen static audio profiles for vehicle horns, sirens, interactions, and mission cues, paired with `createScopedAudioHandle(onStop)` for guaranteed cleanup on owner disposal.
+- **Contextual UI Consolidation** (`src/vehicles/vehicle-prompt.js`, `tools/ui-demo.html`):
+  - Vehicle interaction prompts now use `Component` from `src/ui/components.js` with targeted DOM updates; `tools/ui-demo.html` includes a Gameplay & Mission Preview section built with real `UI` components.
