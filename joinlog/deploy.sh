@@ -4,7 +4,7 @@
 #
 #   ./deploy.sh PROJECT_ID REGION ACCOUNT TABLE [BUDGET_GBP]
 #   ./deploy.sh palermo-drive-bonnie europe-west8 bonniestudiosdev@gmail.com events_test       # first against a test table
-#   ./deploy.sh palermo-drive-bonnie europe-west8 bonniestudiosdev@gmail.com events 2          # then the real one, with a 2 GBP budget that arms the kill switch
+#   ./deploy.sh palermo-drive-bonnie europe-west8 bonniestudiosdev@gmail.com events 5          # then the real one, with a 5 GBP budget that arms the kill switch
 #
 # What it creates (nothing else is touched): service account joinlog-run, custom role joinlogWriter, BigQuery dataset joinlog (in REGION) with the table and six views,
 # Cloud Run service joinlog, one log exclusion on the _Default sink, and with BUDGET_GBP one budget on the existing billing-budget-alerts topic (relay/killswitch.sh).
@@ -115,10 +115,11 @@ for i in 1 2 3 4 5 6; do   # a role created a moment ago can take a few seconds 
   [ "$i" = 6 ] && die "could not grant the role on the table"; sleep 10
 done
 
+# The daily caps default to 20000 rows and 60000 requests, and the budget in the usage line above is 5 GBP: the values the running service was set to by hand on 1 Dec 2026 (owner), so a redeploy keeps them.
 # Cloud Run: smallest practical size, one instance at most and none kept warm, request-based billing (no --no-cpu-throttling), a short timeout, public (the game is the caller; the service checks Origin itself).
 "${G[@]}" run deploy "$SERVICE" --source="$HERE" --region="$REGION" --service-account="$SA" --allow-unauthenticated \
   --execution-environment=gen1 --cpu=1 --memory=128Mi --concurrency=1 --min-instances=0 --max-instances=1 --timeout=15 --cpu-throttling \
-  --set-env-vars="^@^PROJECT=$PROJECT@DATASET=$DATASET@TABLE=$TABLE@LOCATION=$REGION@ORIGINS=$ORIGINS@DAILY_ROWS=${DAILY_ROWS:-3000}@DAILY_REQS=${DAILY_REQS:-20000}"   # (@ between the variables: ORIGINS holds commas)
+  --set-env-vars="^@^PROJECT=$PROJECT@DATASET=$DATASET@TABLE=$TABLE@LOCATION=$REGION@ORIGINS=$ORIGINS@DAILY_ROWS=${DAILY_ROWS:-20000}@DAILY_REQS=${DAILY_REQS:-60000}"   # (@ between the variables: ORIGINS holds commas)
 # Request logs hold the caller's address, so this service's logs are not kept at all.
 FILTER="resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"$SERVICE\""
 "${G[@]}" logging sinks describe _Default --format='value(exclusions.name)' | grep -q "$SERVICE" || "${G[@]}" logging sinks update _Default --add-exclusion="name=$SERVICE,filter=$FILTER,description=play log service: no request logs (they carry addresses)"
