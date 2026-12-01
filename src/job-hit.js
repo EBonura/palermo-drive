@@ -7,7 +7,7 @@
 //   and find returns null under CROWD_MIN, so the fast roads and the empty hills never ring this one.
 //   The leash (src/missions.js) must not fail it for driving round looking for people: the slot gives a leash of LEASH_R metres round where the lapa was when it started.
 // Nothing is built, drawn or listened to while the job is not running except one 'pd-chaos' listener that returns at once. The words are Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026.
-// setup(X): called once by src/jobs.js.
+// setup(X): called once by src/missions.js.
 import { esc } from './esc.js';
 
 const MIN_N = 5, MAX_N = 10;            // people to knock over

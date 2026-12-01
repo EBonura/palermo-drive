@@ -73,7 +73,7 @@ export async function buildRuntimePreview(definition) {
     return { root, tree: snapshotObject(root, definition.id), dispose: () => front.dispose(), walls: [] };
   }
   if (definition.generator === 'player-vehicle-rig') {
-    const { previewPlayerVehicleRig } = await import('../src/vehicle-models.js');
+    const { previewPlayerVehicleRig } = await import('../src/vehicles/vehicle-models.js');
     const rig = previewPlayerVehicleRig(definition);
     rig.root.updateMatrixWorld(true);
     const { classic } = getPlayerDrivingTuning(entries);

@@ -5,12 +5,12 @@
 // are in, the stage is "powered": louder, brighter, more people). Built when the lapa is near, thrown away when it is far; the beams are four to six additive meshes and the
 // crowd is the pedestrians' own scripted slots, so a night at the rave costs a few draws and a dozen scripted people. Only the stage is solid.
 // createRave(env) -> { update(dt), setPowered(on), site: { x, z } (the middle of the floor), stage: { x, z }, live(), powered() }
+import { clamp } from './math.js';
 import * as THREE from 'three';
 import { createRadio } from './radio.js';
 import { CURB } from './streets.js';
 import { FLOOR, FLOOR_R, TRACK } from './rave-ground.js';
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const BPM = 138, BUILD_R = 560, CROWD_R = 300, CROWD_DROP = 380, HEAR_R = 360, FAR = 1e7;
 const COLS = [0xff2fa0, 0x32e0ff, 0x7dff3a, 0xffb02e, 0xb16bff, 0xff4a3a];
 const TAU = Math.PI * 2;

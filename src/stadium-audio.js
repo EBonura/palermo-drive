@@ -7,7 +7,8 @@
 // createStadiumAudio({ getRadio }) -> { update(dt, att, hype, tension, inside), event(name, arg), analyser, active, debug() }
 //   att: 0..1 how loud the stadium is where the lapa is (1 on the pitch, falling away outside); hype: 0..1 how worked up the stands are; tension: 0..1 how close the ball is to a goal.
 //   event(): 'enter' (the referee blows, the stands boo), 'goal', 'groan' (arg true: a wide shot, with whistling), 'cheer' (arg 0..1), 'whistle' (arg: blasts), 'jeer'.
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+import { clamp } from './math.js';
+import { audioGain, audioFilter } from './sfx.js';
 const BPM = 112;
 const KICK = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];     // the big drum on every beat
 const CLAP = [1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 0];     // "ale ale ale ale ... ro-sa-ne-ro": eight hands' worth of claps in two groups
@@ -23,18 +24,16 @@ export function createStadiumAudio({ getRadio }) {
     if (!noiseBuf || noiseBuf.sampleRate !== ctx.sampleRate) {   // two seconds of white noise, shared by every noise voice
       noiseBuf = ctx.createBuffer(1, Math.round(ctx.sampleRate * 2), ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    const gain = v => { const x = ctx.createGain(); x.gain.value = v; return x; };
-    const filt = (type, f, q) => { const x = ctx.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; return x; };
     const osc = (type, f) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.start(); srcs.push(o); return o; };
     const noise = off => { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(0, off); srcs.push(s); return s; };
-    const lfo = (f, amt, param) => { const o = osc('sine', f), a = gain(amt); o.connect(a); a.connect(param); };
-    const mute = gain(0); mute.connect(ctx.destination);   // some browsers only run an analyser that reaches the output: this branch is silent
+    const lfo = (f, amt, param) => { const o = osc('sine', f), a = audioGain(ctx, amt); o.connect(a); a.connect(param); };
+    const mute = audioGain(ctx, 0); mute.connect(ctx.destination);   // some browsers only run an analyser that reaches the output: this branch is silent
 
     // the two channels: the stadium in the world (volume and distance) and the car radio (the crowd through a small speaker, music volume)
-    const bus = gain(1), wLP = filt('lowpass', 8000, 0.4), wG = gain(0), comp = ctx.createDynamicsCompressor();
+    const bus = audioGain(ctx, 1), wLP = audioFilter(ctx, 'lowpass', 8000, 0.4), wG = audioGain(ctx, 0), comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.01; comp.release.value = 0.25;
     bus.connect(wLP); wLP.connect(wG); wG.connect(comp); comp.connect(ctx.destination);
-    const rHP = filt('highpass', 380, 0.7), rLP = filt('lowpass', 3200, 0.7), rS = ctx.createWaveShaper(), rG = gain(0), an = ctx.createAnalyser();
+    const rHP = audioFilter(ctx, 'highpass', 380, 0.7), rLP = audioFilter(ctx, 'lowpass', 3200, 0.7), rS = ctx.createWaveShaper(), rG = audioGain(ctx, 0), an = ctx.createAnalyser();
     const curve = new Float32Array(256); for (let i = 0; i < 256; i++) curve[i] = Math.tanh((i / 127.5 - 1) * 2.4);
     rS.curve = curve; bus.connect(rHP); rHP.connect(rLP); rLP.connect(rS); rS.connect(rG); rG.connect(ctx.destination);
     an.fftSize = 256; an.smoothingTimeConstant = 0.6; rS.connect(an); an.connect(mute);   // the card's bars: a dead-end tap before the radio volume
@@ -43,15 +42,15 @@ export function createStadiumAudio({ getRadio }) {
 
     // the beds: a murmur that swells slowly, and a roar
     const nA = noise(0), nB = noise(0.9);
-    const bed = (src, f, q, top, mod, rate, amt) => { const bp = filt('bandpass', f, q), lp = filt('lowpass', top, 0.5), m = gain(mod), o = gain(0); src.connect(bp); bp.connect(lp); lp.connect(m); m.connect(o); o.connect(bus); lfo(rate, amt, m.gain); return { bp, o }; };
+    const bed = (src, f, q, top, mod, rate, amt) => { const bp = audioFilter(ctx, 'bandpass', f, q), lp = audioFilter(ctx, 'lowpass', top, 0.5), m = audioGain(ctx, mod), o = audioGain(ctx, 0); src.connect(bp); bp.connect(lp); lp.connect(m); m.connect(o); o.connect(bus); lfo(rate, amt, m.gain); return { bp, o }; };
     const mur = bed(nA, 420, 0.7, 1500, 0.8, 0.13, 0.22), roar = bed(nA, 800, 0.45, 3200, 0.85, 0.55, 0.14);
-    const bu = { bp: filt('bandpass', 700, 0.5), lp: filt('lowpass', 3600, 0.5), o: gain(0) };   // bursts: a cheer, a gasp
+    const bu = { bp: audioFilter(ctx, 'bandpass', 700, 0.5), lp: audioFilter(ctx, 'lowpass', 3600, 0.5), o: audioGain(ctx, 0) };   // bursts: a cheer, a gasp
     nA.connect(bu.bp); bu.bp.connect(bu.lp); bu.lp.connect(bu.o); bu.o.connect(bus);
-    const fz = { hp: filt('highpass', 3200, 0.5), o: gain(0) }; nB.connect(fz.hp); fz.hp.connect(fz.o); fz.o.connect(bus);   // the hiss of a big cheer
+    const fz = { hp: audioFilter(ctx, 'highpass', 3200, 0.5), o: audioGain(ctx, 0) }; nB.connect(fz.hp); fz.hp.connect(fz.o); fz.o.connect(bus);   // the hiss of a big cheer
 
     // a sung vowel: three detuned saws through two formants, with vibrato (the "ooh", the boos, the rising tension). Two voices: one for the tension, one for the events.
     const hum = () => {
-      const f1 = filt('bandpass', 520, 3.5), f2 = filt('bandpass', 1050, 4), o = gain(0), vib = osc('sine', 5.3), va = gain(4), ks = [0.988, 1, 1.013];
+      const f1 = audioFilter(ctx, 'bandpass', 520, 3.5), f2 = audioFilter(ctx, 'bandpass', 1050, 4), o = audioGain(ctx, 0), vib = osc('sine', 5.3), va = audioGain(ctx, 4), ks = [0.988, 1, 1.013];
       const os = ks.map(k => { const s = osc('sawtooth', 170 * k); s.connect(f1); s.connect(f2); va.connect(s.frequency); return s; });
       vib.connect(va); f1.connect(o); f2.connect(o); o.connect(bus);
       return { os, ks, f1, f2, o };
@@ -59,13 +58,13 @@ export function createStadiumAudio({ getRadio }) {
     const tens = hum(), vox = hum();
 
     // many hands: three clap voices in turn, a different band each time; the big drum
-    const claps = [0, 1, 2].map(i => { const bp = filt('bandpass', 1500 + i * 350, 1.1), o = gain(0); nB.connect(bp); bp.connect(o); o.connect(bus); return { bp, o }; });
-    const bo = osc('sine', 80), bg = gain(0); bo.connect(bg); bg.connect(bus);
+    const claps = [0, 1, 2].map(i => { const bp = audioFilter(ctx, 'bandpass', 1500 + i * 350, 1.1), o = audioGain(ctx, 0); nB.connect(bp); bp.connect(o); o.connect(bus); return { bp, o }; });
+    const bo = osc('sine', 80), bg = audioGain(ctx, 0); bo.connect(bg); bg.connect(bus);
     // air horns: B flat and F, a fifth apart; the referee's pea whistle (two tones with a fast tremolo); the crowd's catcalls, sliding whistles
-    const hLP = filt('lowpass', 2400, 0.7), hg = gain(0); for (const f of [233.08, 349.23]) osc('sawtooth', f).connect(hLP); hLP.connect(hg); hg.connect(bus);
-    const wMod = gain(0.55), wBP = filt('bandpass', 3000, 4), wV = gain(0); for (const f of [2860, 3140]) osc('sine', f).connect(wMod); wMod.connect(wBP); wBP.connect(wV); wV.connect(bus); lfo(34, 0.45, wMod.gain);
-    const cats = [2300, 2800].map(f => { const o = osc('sine', f), v = gain(0), l = osc('sine', 6.5), la = gain(60); l.connect(la); la.connect(o.frequency); o.connect(v); v.connect(bus); return { o, v, f }; });
-    const jo = osc('triangle', 660), jg = gain(0); jo.connect(jg); jg.connect(rHP);   // the radio's jingle: only on the radio channel
+    const hLP = audioFilter(ctx, 'lowpass', 2400, 0.7), hg = audioGain(ctx, 0); for (const f of [233.08, 349.23]) osc('sawtooth', f).connect(hLP); hLP.connect(hg); hg.connect(bus);
+    const wMod = audioGain(ctx, 0.55), wBP = audioFilter(ctx, 'bandpass', 3000, 4), wV = audioGain(ctx, 0); for (const f of [2860, 3140]) osc('sine', f).connect(wMod); wMod.connect(wBP); wBP.connect(wV); wV.connect(bus); lfo(34, 0.45, wMod.gain);
+    const cats = [2300, 2800].map(f => { const o = osc('sine', f), v = audioGain(ctx, 0), l = osc('sine', 6.5), la = audioGain(ctx, 60); l.connect(la); la.connect(o.frequency); o.connect(v); v.connect(bus); return { o, v, f }; });
+    const jo = osc('triangle', 660), jg = audioGain(ctx, 0); jo.connect(jg); jg.connect(rHP);   // the radio's jingle: only on the radio channel
 
     g = { bus, wLP, wG, comp, rG, an, wM, rM, mur, roar, bu, fz, tens, vox, claps, bo, bg, hg, wV, cats, jo, jg, mute };
     nextT = ctx.currentTime + 0.1; step = 0; applyT = 0; apply(); timer = setInterval(schedule, 40);

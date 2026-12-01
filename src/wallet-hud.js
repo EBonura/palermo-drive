@@ -4,6 +4,11 @@
 //   import { createWalletHud } from './wallet-hud.js';   const wallet = createWalletHud({ garage }); wallet.pop(0.25)
 import { zone } from './hud.js';
 
+export function formatWallet(value) {
+  const rounded = Math.round(Math.abs(value) * 2) / 2;
+  return (value < 0 ? '−€ ' : '€ ') + rounded.toString().replace('.', ',');
+}
+
 const CSS = `
 #pd-wallet { position: relative; transform-origin: 100% 50%; flex: none; min-width: 4.6ch; text-align: right; font-size: 30px; font-weight: 800; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; color: #f5d27a; pointer-events: none; transition: color .15s; }   /* the same type as #speed (index.html); min-width: the pill does not jump as the number grows */
 #pd-wallet .c { font-size: .62em; letter-spacing: 0; }   /* the cents, smaller, like the small digits on a price tag */

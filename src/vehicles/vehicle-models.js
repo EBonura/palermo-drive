@@ -2,45 +2,59 @@
 //   buildVehicleModel({ type, livery, parts }) -> a rig for one vehicle (used for the local car and for remote players, src/online/online.js)
 // A rig is { root, lean, tilt, bar, wheels, meshes, ... , pose(p), dispose() }, see instantiate() at the bottom.
 // Everything is built from boxes, cylinders and spheres in car-frame coordinates (origin on the ground under the middle of the
-// vehicle, +z forward, +x left, y up) by src/vehicle-kit.js, one merged mesh per material per group. A few thousand triangles each.
+// vehicle, +z forward, +x left, y up) by src/vehicles/vehicle-kit.js, one merged mesh per material per group. A few thousand triangles each.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit, box, cyl, cylX, cylZ, sph, tor, plane, hexa, prism, PI, TAU } from './vehicle-kit.js';
 import { MAT, colMat, paintedSet, paintSet, acquirePaintedSet, releasePaintedSet, neonMats, stkUV, plainMat, makePalette, dropPalette, paintMaterial } from './vehicle-art.js';
-import { cleanLook } from './garage.js';
-import { driver } from './driver.js';
-import { entries } from './engine/assets/compiled.js';
-import { validatePlayerVehicleRig, PLAYER_VEHICLE_RIG, PLAYER_VEHICLE_ASSEMBLY } from './vehicle-rig-data.js';
+import customization from '../../assets/vehicles/customization.json' with { type: 'json' };
+import wheelProfiles from '../../assets/vehicles/wheels.json' with { type: 'json' };
+import { cleanLook, partById } from '../garage.js';
+import { driver } from '../driver.js';
+import { entries } from '../engine/assets/compiled.js';
+import { validatePlayerVehicleRig, PLAYER_VEHICLE_RIG, PLAYER_VEHICLE_ASSEMBLY } from '../vehicle-rig-data.js';
 
 // ---------- shared assemblies ----------
 // One wheel: tyre + rim, in the wheel's own frame (the axle is the origin). style: 'lapa' whitewall, 'bike' alloy, 'car' flashy.
 function addWheel(K, W, style, rimOpt, M) {
-  const r = W.r, w = W.w, S = W.s, X = W.x;
-  if (style === 'cart') { // spoked wooden cart wheel: a painted rim ring, thin tyre band, four crossing spokes and a hub
-    S.add(M.trim, tor(r * 0.93, r * 0.055, 5, 24).clone().rotateY(PI / 2)); S.add(MAT.dark, tor(r * 0.995, r * 0.02, 4, 24).clone().rotateY(PI / 2));
-    for (let k = 0; k < 4; k++) S.add(MAT.wood, box(w * 0.7, r * 0.06, r * 1.86), 0, 0, 0, k * PI / 4);
-    S.add(M.trim, cylX(r * 0.12, r * 0.12, w + 0.05, 8)); return;
+  const { r, w, s: spin, x: spinner } = W;
+  const { stock, tyreSegments, rimRadius } = wheelProfiles.styles[style];
+  const material = key => key === 'pink' ? PINKM : key === 'trim' ? M.trim : MAT[key];
+  const rim = (group, { radius, extraWidth, segments, material: key }) =>
+    group.add(material(key), cylX(r * radius, r * radius, w + extraWidth, segments));
+  const spokes = (group, { count, length, width, extraWidth, material: key }, offset = 0) => {
+    for (let k = 0; k < count; k++) group.add(material(key), box(extraWidth, r * width, r * length), offset, 0, 0, k * PI / count);
+  };
+  if (!tyreSegments) {
+    for (const [radius, tube, radialSegments, segments, key] of stock.rings)
+      spin.add(material(key), tor(r * radius, r * tube, radialSegments, segments).clone().rotateY(PI / 2));
+    spokes(spin, { ...stock.spokes, extraWidth: w * stock.spokes.widthScale });
+    rim(spin, stock.hub);
+    return;
   }
-  S.add(MAT.tyre, cylX(r, r, w, style === 'bike' ? 14 : 16));
-  const rm = rimOpt === 'oro' ? MAT.gold : rimOpt === 'neri' ? MAT.black : (rimOpt === 'cromati' || rimOpt === 'spinner') ? MAT.chrome : rimOpt === 'rosa' ? PINKM : rimOpt === 'bianchi' ? MAT.white : null;
-  const spokes = (mat, n = 3, len = 1.3, wd = 0.12) => { for (let k = 0; k < n; k++) S.add(mat, box(w + 0.03, r * wd, r * len), 0, 0, 0, k * PI / n); };
-  if (rm) { // a chosen rim (a tuning part: it vanishes with the others when the vehicle is stripped, leaving the bare tyre)
+  spin.add(MAT.tyre, cylX(r, r, w, tyreSegments));
+  const finish = wheelProfiles.finishes[rimOpt];
+  if (finish) {
+    const { dish, hub, spokes: tunedSpokes, stripe } = wheelProfiles.tuned;
     K.stage = 1;
-    S.add(rimOpt === 'neri' ? MAT.dark : rm, cylX(r * (style === 'lapa' ? 0.78 : 0.72), r * (style === 'lapa' ? 0.78 : 0.72), w + 0.012, 14));
-    S.add(rimOpt === 'bianchi' ? MAT.chrome : rm, cylX(r * 0.22, r * 0.22, w + 0.034, 10)); spokes(rimOpt === 'bianchi' ? MAT.chrome : rm, 3, 1.36, 0.14);
-    if (rimOpt === 'neri') S.add(colMat('#f27aa8', 0.5, 0.2), tor(r * 0.7, r * 0.03, 4, 18).clone().rotateY(PI / 2), 0, 0, 0);
+    rim(spin, { ...dish, radius: rimRadius, material: finish.dish });
+    rim(spin, { ...hub, material: finish.hub });
+    spokes(spin, { ...tunedSpokes, material: finish.hub, extraWidth: w + tunedSpokes.extraWidth });
+    if (finish.stripe) spin.add(colMat(...stripe.color), tor(r * stripe.radius, r * stripe.tube, ...stripe.segments).clone().rotateY(PI / 2), 0, 0, 0);
     K.stage = null;
-  } else if (style === 'lapa') {
-    S.add(MAT.white, cylX(r * 0.78, r * 0.78, w + 0.012, 14)); S.add(MAT.chrome, cylX(r * 0.4, r * 0.4, w + 0.026, 10)); S.add(MAT.dark, box(w + 0.03, 0.03, r * 0.5));
-  } else if (style === 'bike') {
-    S.add(MAT.alu, cylX(r * 0.74, r * 0.74, w + 0.01, 14)); S.add(MAT.chrome, cylX(r * 0.2, r * 0.2, w + 0.03, 10)); spokes(MAT.dark, 3, 1.3, 0.1);
-  } else { // flashy stock rims of the tamarro car: dark dish, chrome star, gold hub
-    S.add(MAT.dark, cylX(r * 0.72, r * 0.72, w + 0.012, 16)); spokes(MAT.chrome, 3, 1.4, 0.15); S.add(MAT.gold, cylX(r * 0.2, r * 0.2, w + 0.036, 10));
+  } else {
+    for (const piece of stock) {
+      if (piece.count) spokes(spin, { ...piece, extraWidth: w + piece.extraWidth });
+      else if (piece.box) spin.add(material(piece.material), box(w + piece.extraWidth, piece.height, r * piece.length));
+      else rim(spin, piece);
+    }
   }
-  if (rimOpt === 'spinner') { K.stage = 1; // free-spinning blades on the outside (they keep turning when the wheel stops)
+  if (finish?.spinner) {
+    K.stage = 1;
+    const { blades, hub } = wheelProfiles.spinner;
     const sides = Math.abs(W.cx) < 0.02 ? [-1, 1] : [Math.sign(W.cx)];
-    for (const sd of sides) for (let k = 0; k < 3; k++) X.add(MAT.chrome, box(0.02, r * 0.17, r * 1.62), sd * (w / 2 + 0.02), 0, 0, k * PI / 3);
-    for (const sd of sides) X.add(MAT.gold, cylX(r * 0.16, r * 0.16, 0.04, 8), sd * (w / 2 + 0.03), 0, 0);
+    for (const side of sides) spokes(spinner, blades, side * (w / 2 + blades.offset));
+    for (const side of sides) spinner.add(material(hub.material), cylX(r * hub.radius, r * hub.radius, hub.width, hub.segments), side * (w / 2 + hub.offset), 0, 0);
     K.stage = null;
   }
 }
@@ -161,7 +175,7 @@ function addParts(K, M, P, A) {
   K.stage = 1;   // tuning parts vanish when the ZEN strips the vehicle
   const D = (key, cx, cy, cz, w, h, face, flip) => decalFlip(T, key, cx, cy, cz, w, h, face, flip);
   // --- suspension: the body sits lower or higher on its wheels (applied to the tilt group when the rig is built, see instantiate) ---
-  A.drop = P.stance ? (({ lapa: { basso: 0.05, raso: 0.1, alto: -0.08 }, car: { basso: 0.04, raso: 0.08, alto: -0.07 } })[A.kind] || {})[P.stance] || 0 : 0;
+  A.drop = customization.stance[A.kind]?.[P.stance] ?? 0;
   // --- spoiler (alettone) ---
   const S = A.spoil;
   if (P.spoiler && S) {
@@ -313,12 +327,12 @@ function addParts(K, M, P, A) {
     CN.add(MAT.dark, cylZ(cr, cr * 0.5, 0.07, 14, false), B.x, B.y, z0 - 0.02); CN.add(MAT.chrome, tor(cr, cr * 0.1, 4, 16), B.x, B.y, z0 - 0.052); CN.add(MAT.chrome, cylZ(cr * 0.28, cr * 0.28, 0.05, 8), B.x, B.y, z0 - 0.045);
   }
   // --- the two endgame upgrades: orange floats and an outboard (drive on the sea), feathered wings (fly) ---
-  if (P.swim && A.flank) addFloats(T, A);
-  if (P.fly && A.flank) addWings(T, M, A);
+  if (P.swim && A.flank) addFloats(K, T, A);
+  if (P.fly && A.flank) addWings(T, A);
   K.stage = null;
 }
 // Floats: a pontoon either side of the wheels on two struts, and a little outboard on the tail with its propeller just above the road (src/vehicle-water.js).
-function addFloats(T, A) {
+function addFloats(K, T, A) {
   const F = A.flank, bike = A.kind === 'bike', car = A.kind === 'car', r = bike ? 0.085 : car ? 0.17 : 0.15, xo = F.x + (bike ? 0.36 : 0.3), L = A.len * (bike ? 0.55 : 0.64), z0 = F.z * 0.45, y = 0.2;
   for (const sx of [-1, 1]) {
     T.add(MAT.orange, cylZ(r, r, L - 2 * r, 12), sx * xo, y, z0);
@@ -326,24 +340,21 @@ function addFloats(T, A) {
     T.add(MAT.white, tor(r * 1.02, r * 0.18, 5, 14), sx * xo, y, z0 + L * 0.16, 0, PI / 2, 0);
     for (const e of [-0.28, 0.3]) T.limb(MAT.chrome, [sx * (F.x - 0.04), y + 0.16, z0 + L * e], [sx * xo, y + 0.02, z0 + L * e], 0.022);
   }
-  const zr = (A.back ? A.back.z : -A.len / 2) - (bike ? 0.28 : 0.2), cow = colMat('#c9342a', 0.5), grey = colMat('#b9bec3', 0.45, 0.3);
-  T.add(grey, box(0.24, 0.3, 0.3), 0, 0.64, zr); T.add(cow, box(0.25, 0.1, 0.31), 0, 0.84, zr);
-  T.add(MAT.dark, box(0.05, 0.46, 0.1), 0, 0.38, zr - 0.04); T.add(MAT.dark, cyl(0.06, 0.06, 0.16, 8), 0, 0.2, zr - 0.04, 0, 0, PI / 2);
-  for (const sx of [-1, 1]) T.add(MAT.chrome, box(0.02, 0.04, 0.12), sx * 0.07, 0.2, zr - 0.04);
-  T.add(MAT.dark, box(0.04, 0.04, 0.3), 0, 0.88, zr - 0.2);   // the tiller
+  const rear = (A.back ? A.back.z : -A.len / 2) - (bike ? 0.28 : 0.2);
+  for (const piece of customization.outboard) addRigPiece(K, T, piece, null, null, rear);
 }
 // Wings: an angel's pair of five-feather fans on the shoulders, white with rosanero tips (src/vehicle-air.js).
-function addWings(T, M, A) {
+function addWings(T, A) {
   const F = A.flank, bike = A.kind === 'bike', car = A.kind === 'car', y0 = bike ? 1.2 : car ? 1.05 : F.y + 0.8, x0 = bike ? 0.12 : car ? F.x - 0.04 : F.x - 0.02, z0 = bike ? -0.36 : car ? -0.55 : F.z * 0.4, sc = bike ? 0.8 : 1;
-  const LEN = [0.7, 0.95, 1.1, 0.95, 0.72];   // the feathers, top to bottom, in metres
-  for (let i = 0; i < 5; i++) {
+  const LEN = customization.featherLengths;
+  for (let i = 0; i < LEN.length; i++) {
     const a = 0.95 - i * 0.34, len = LEN[i] * sc;
     for (const sx of [-1, 1]) T.add(i > 2 ? PINKM : MAT.white, box(len, 0.17 * sc, 0.022), sx * (x0 + Math.cos(a) * len / 2), y0 + Math.sin(a) * len / 2, z0 - 0.014 * i, 0, 0, sx * a);
   }
   for (const sx of [-1, 1]) T.add(MAT.dark, box(0.2, 0.16, 0.12), sx * (x0 - 0.02), y0 - 0.02, z0 + 0.04);   // the harness
   A.wing = { x: x0 + Math.cos(0.95 - 2 * 0.34) * LEN[2] * sc, y: y0 + Math.sin(0.95 - 2 * 0.34) * LEN[2] * sc, z: z0 - 0.028 };   // the tip of the longest feather (right wing, mirrored for the left): where src/vehicle-trails.js starts a ribbon
 }
-export const NEON = Object.fromEntries([['rosa', '#ff2f9e'], ['ciano', '#18e6ff'], ['verde', '#37ff6a'], ['viola', '#9b4dff'], ['ambra', '#ffb020'], ['arcobaleno', '#18e6ff']]);
+const NEON = Object.fromEntries(partById('neon').opts.map(({ id, color }) => [id, id === 'arcobaleno' ? '#18e6ff' : color]));
 
 // ===================================================================================================================
 // TEMPLATES AND RIGS
@@ -380,8 +391,7 @@ function buildTemplate(look, key, definition) {
   addParts(K, M, look.parts, A);
   A.type = look.type;
   const groups = K.finish(), pal = packPlain(groups);
-  const t = { key, type: look.type, A, groups, pal, wheels: K.wheels, anims: K.anims, spec: { wheelsIn: 'lean', leanMode: 'tip', len: A.len, ...K.spec }, users: 0, tris: 0 };
-  for (const name in t.groups) for (const b of t.groups[name]) t.tris += b.geom.attributes.position.count / 3;
+  const t = { key, type: look.type, A, groups, pal, wheels: K.wheels, anims: K.anims, spec: { wheelsIn: 'lean', leanMode: 'tip', len: A.len, ...K.spec }, users: 0 };
   return t;
 }
 
@@ -400,7 +410,6 @@ function template(look) {
   return t;
 }
 export const geoKey = l => tplKey(cleanLook(l));
-export const templateStats = look => { const t = template(cleanLook(look)); return { tris: Math.round(t.tris), meshes: Object.values(t.groups).reduce((s, g) => s + g.length, 0) }; };
 
 const _glowGeo = plane(1, 1).clone().rotateX(-PI / 2);
 const cl01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
@@ -514,4 +523,3 @@ export function previewPlayerVehicleRig(definition, look = {}) {
 }
 
 export function repaint(type, livery) { return paintSet(type, paintedSet(type), livery); }
-export { tickShared } from './vehicle-art.js';

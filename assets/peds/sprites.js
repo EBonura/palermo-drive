@@ -36,5 +36,4 @@ export const VARIANTS = [];
   }
 }
 export const ROWS = VARIANTS.length;
-export const variantIndex = id => VARIANTS.findIndex(v => v.id === id);
 export const variantsOf = id => { const r = []; for (let i = 0; i < VARIANTS.length; i++) if (VARIANTS[i].id === id) r.push(i); return r; };

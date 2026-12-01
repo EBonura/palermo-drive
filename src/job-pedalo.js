@@ -19,6 +19,8 @@
 // The shore frame: the beach runs along t (towards +z, a little east), the sea is out along n; u along the shore, v out to sea, from O (on the waterline by the Stabilimento Charleston).
 //   Test link: ?debug&pedalo=1 puts the lapa on the sand at the start and, with &auto, starts the race 3 s later (the boats also show by night then).
 //   Words are [Italian, English] pairs; the first is Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026 (the document "new mission lines to rewrite"); the countdown and result words are the land races' own.
+import { randomBetween } from './rng.js';
+import { clamp } from './math.js';
 import * as THREE from 'three';
 import { formatClock, showRaceResult } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -28,8 +30,6 @@ import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 
 const { PAY_X } = economyData;
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const rand = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2;
 
 // ---------------------------------------------------------------------------------------------------- the place
@@ -176,7 +176,7 @@ export default function setup(X) {
     boats.length = racers.length = 0;
     const used = [0, 0];
     const add = (slide, col, kind, u, v) => {
-      const k = slide ? 1 : 0, b = { m: k, i: used[k]++, kind, x: 0, z: 0, yaw: TH0 + (kind === 'bob' ? rand(-0.5, 0.5) : 0), ph: rand(0, TAU), f: rand(0.7, 1.3), vx: 0, vz: 0, s: 0, v: 0, lat: 0, wob: 0, vmax: 0, done: false, total: 0 };
+      const k = slide ? 1 : 0, b = { m: k, i: used[k]++, kind, x: 0, z: 0, yaw: TH0 + (kind === 'bob' ? randomBetween(-0.5, 0.5) : 0), ph: randomBetween(0, TAU), f: randomBetween(0.7, 1.3), vx: 0, vz: 0, s: 0, v: 0, lat: 0, wob: 0, vmax: 0, done: false, total: 0 };
       for (let t = 0; t < 6 && !isWater(...at(u, v)); t++) v += 8;
       [b.x, b.z] = at(u, v);
       meshes[k].count = used[k]; setCol(meshes[k], b.i, col); boats.push(b); return b;
@@ -184,7 +184,7 @@ export default function setup(X) {
     // four at the start line (they take their places on the grid in the race), three rocking near the sand, three drifting out to the west
     [[false, 0], [true, 1], [false, 2], [false, 3]].forEach(([s, c]) => racers.push(add(s, COLS[c], 'idle', 0, 0)));
     add(true, COLS[0], 'bob', -55, 14); add(false, COLS[1], 'bob', -90, 22); add(false, COLS[3], 'bob', 75, 9);
-    [[true, 2, -100, 60], [false, 0, -150, 90], [false, 1, -75, 105]].forEach(([s, c, u, v]) => { const b = add(s, COLS[c], 'drift', u, v), a = rand(0, TAU), sp = rand(0.15, 0.35); b.vx = Math.cos(a) * sp; b.vz = Math.sin(a) * sp; b.yaw = a; });
+    [[true, 2, -100, 60], [false, 0, -150, 90], [false, 1, -75, 105]].forEach(([s, c, u, v]) => { const b = add(s, COLS[c], 'drift', u, v), a = randomBetween(0, TAU), sp = randomBetween(0.15, 0.35); b.vx = Math.cos(a) * sp; b.vz = Math.sin(a) * sp; b.yaw = a; });
     BUOYS.forEach((b, i) => { buoyMesh.count = i + 1; setCol(buoyMesh, i, BUOY_COLS[i % 2]); _p.set(buoyW[i][0], SEA_Y + 0.1, buoyW[i][1]); buoyMesh.setMatrixAt(i, _m.compose(_p, _q.identity(), _s.setScalar(2.2))); });
     buoyMesh.instanceMatrix.needsUpdate = true;
     gridIdle();
@@ -241,10 +241,6 @@ export default function setup(X) {
   }
 
   // ---- the race
-  async function teleportTo(x, z, th) {
-    if (X.world) await new Promise(res => { const t = setTimeout(res, 9000); X.world.teleport(x, z, () => { clearTimeout(t); res(); }); });
-    vehicle.teleport(x, z, th);
-  }
   const floatY = () => SEA_Y + 0.1 - X.groundAt(car.x, car.z);
   function start(s) {
     if (R) return;
@@ -256,13 +252,13 @@ export default function setup(X) {
     X.setPhase('race'); ring.show(false); X.guide.path(flat, { fixed: true });
     markNext(0);
     R.k0 = Math.floor(Math.random() * (racers.length + 1));
-    let k = 0; racers.forEach(b => { if (k === R.k0) k++; gridPlace(k, _g); b.s = b.total = _g.s; b.lat = _g.lat; b.v = 0; b.done = false; b.vmax = VM * rand(0.93, 1.0); b.wob = rand(0, 6); b.kind = 'race'; k++; });
+    let k = 0; racers.forEach(b => { if (k === R.k0) k++; gridPlace(k, _g); b.s = b.total = _g.s; b.lat = _g.lat; b.v = 0; b.done = false; b.vmax = VM * randomBetween(0.93, 1.0); b.wob = randomBetween(0, 6); b.kind = 'race'; k++; });
     const g0 = gridPlace(R.k0, { s: 0, lat: 0 }); R.total = g0.s; R.prevS = 0;
     X.transition(async () => {
       if (!R || R.slot !== s) return;
       for (const b of racers) { const a = path.at(b.s); b.x = a.x - a.tz * b.lat; b.z = a.z + a.tx * b.lat; b.yaw = Math.atan2(a.tx, a.tz); }
       const a = path.at(g0.s);
-      await teleportTo(a.x - a.tz * g0.lat, a.z + a.tx * g0.lat, Math.atan2(a.tx, a.tz));
+      await X.teleportRaceStart(a.x - a.tz * g0.lat, a.z + a.tx * g0.lat, Math.atan2(a.tx, a.tz));
       if (!R || R.slot !== s) return;
       vehicle.holdSim(true); car.wet = 1; car.lift = floatY();
     }, { hold: 500 }).then(() => { if (R && R.slot === s) { R.state = 'count'; R.t = 0; } });
@@ -324,7 +320,7 @@ export default function setup(X) {
   }
   async function leave() {   // back to the sand with the lapa as it was
     const S = R; if (!S || S.leaving) return; S.leaving = true;
-    await X.transition(async () => { restore(); await teleportTo(START[0], START[1], TH0); }, { hold: 350 });
+    await X.transition(async () => { restore(); await X.teleportRaceStart(START[0], START[1], TH0); }, { hold: 350 });
     if (R === S) X.endEvent(true);
   }
   // everything the race borrowed goes back: the floats, the swap lock, the simulation. A lapa still on the water goes to the sand first, or it would drown the moment the floats go.

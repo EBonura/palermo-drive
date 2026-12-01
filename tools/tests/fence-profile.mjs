@@ -33,6 +33,8 @@ rejects(value => { value.breakage.loss.hedge = 1.1; }, /breakage\.loss\.hedge/);
 const core = read('src/core.js');
 const classes = core.slice(core.indexOf('export class Grow'), core.indexOf('// Buf without the garbage'));
 const { Buf, Grow } = new Function('THREE', classes.replace(/^export /gm, '') + '\nreturn { Buf, Grow };')(THREE);
+const resampleSource = core.slice(core.indexOf('export function resamplePolyline'), core.indexOf('export function boundedRing'));
+const resamplePolyline = new Function(resampleSource.replace(/^export /gm, '') + '\nreturn resamplePolyline;')();
 const paint = [];
 const context = new Proxy({}, {
   get: (_, name) => (...args) => paint.push([name, ...args]),
@@ -45,11 +47,11 @@ const wallMaterial = () => new THREE.MeshBasicMaterial();
 const dressWalls = list => list;
 const hooks = {};
 const build = new Function('THREE', 'Buf', 'Grow', 'document', 'groundY', 'hooks', 'sliceOver', 'wallTextureSteps',
-  'wallMaterial', 'LAYER', 'dressWalls', 'assetEntries', 'FENCE_PROFILE_ID', 'prepareFenceProfile',
+  'wallMaterial', 'LAYER', 'dressWalls', 'assetEntries', 'FENCE_PROFILE_ID', 'prepareFenceProfile', 'resamplePolyline',
   read('src/fences.js').replace(/^import .*$/gm, '').replace(/^export /gm, '') +
   '\nreturn { initFences, buildFences, breakSpeed, fenceStats };');
 const runtime = build(THREE, Buf, Grow, document, groundY, hooks, () => false, wallTextureSteps,
-  wallMaterial, LAYER, dressWalls, entries, FENCE_PROFILE_ID, prepareFenceProfile);
+  wallMaterial, LAYER, dressWalls, entries, FENCE_PROFILE_ID, prepareFenceProfile, resamplePolyline);
 
 const segments = [];
 const wall = { addSeg: (_, segment) => segments.push(segment) };

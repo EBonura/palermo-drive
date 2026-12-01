@@ -1,17 +1,16 @@
 // The people who call the lapa (free-roam events): a fare on the kerb, an urgent passenger, a food seller who lost the goods. Every event place is a
-// slot (src/missions.js builds them from assets/missions/event-places.json and the baked src/event-routes.js). A character is spawned only when the lapa is
+// slot (src/missions.js builds them from assets/missions/event-places.json and the baked assets/missions/event-routes.json). A character is spawned only when the lapa is
 // near, bounces and shouts from the kerb; stop next to them to accept. Races have no caller: src/races.js puts the racers at the start line.
 // The pen sellers (kind 'penna', src/event-penna.js) are three, and they do not wait for the lapa to stop: driving past them within PASS_R is enough, they step out and stop it.
 // A slot with `day` is there only by day, one with `night` only at night.
 // createCalls(X) -> { slots, setSlots(list), update(dt, allowed) -> accepted slot | null, release(slot), clear(), hideBeacon() }
+import { randomBetween, randomChoice } from './rng.js';
 import { ICON_COLOR } from './map-icons.js';
 import { PENNA_LOOKS } from './event-penna.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 
 const { CALL, FRIEND, NIGHT_CLIENTS, HORNS_LINES } = missionLinesData;
 
-const rand = (a, b) => a + Math.random() * (b - a);
-const pick = a => a[(Math.random() * a.length) | 0];
 const TOURIST_POOL = ['tourist', 'tourist2', 'tourist', 'tourist2', 'borsa', 'signora2', 'teen2', 'kid2'];
 const LOCAL_POOL = ['suit', 'suit2', 'signora', 'signora2', 'borsa', 'shopper', 'ragazzo', 'ragazzo2', 'nonno', 'coppola', 'teen'];
 const NIGHT_POOL = ['nightboy', 'nightgirl', 'nightboy2', 'nightgirl2', 'nightgirl3'];
@@ -42,15 +41,15 @@ export function createCalls(X) {
     if (s.kind === 'food') return OWNER_POOL[s.num % OWNER_POOL.length];
     if (s.kind === 'rave') return 'dj';
     if (s.kind === 'leaf') return 'nightboy2';
-    if (s.kind === 'horns') return pick(['nonno', 'coppola', 'shopper', 'suit']);
+    if (s.kind === 'horns') return randomChoice(['nonno', 'coppola', 'shopper', 'suit']);
     if (s.kind === 'dump') return 'tuta';
     if (s.ped) return s.ped;   // a fare spot whose story needs a look (assets/missions/event-places.json)
     if (s.nc) return NIGHT_CLIENTS[s.nc].ped || 'client';   // 'ped': a night client who also calls by day wears something else
-    if (s.kind === 'urgent') return pick(['suit', 'suit2', 'borsa', 'ragazzo', 'signora2']);
-    if (s.sub === 'pulle') return night ? 'client' : pick(TOURIST_POOL);
-    if (s.sub !== 'tourist' && Math.random() < FRIEND_CHANCE) return 'amico' + (1 + (Math.random() < 0.5 ? 0 : 1)) + '_' + pick(FRIEND_OUTFITS);
-    if (night && Math.random() < 0.7) return pick(NIGHT_POOL);
-    return s.sub === 'tourist' ? pick(TOURIST_POOL) : pick(LOCAL_POOL);
+    if (s.kind === 'urgent') return randomChoice(['suit', 'suit2', 'borsa', 'ragazzo', 'signora2']);
+    if (s.sub === 'pulle') return night ? 'client' : randomChoice(TOURIST_POOL);
+    if (s.sub !== 'tourist' && Math.random() < FRIEND_CHANCE) return 'amico' + (1 + (Math.random() < 0.5 ? 0 : 1)) + '_' + randomChoice(FRIEND_OUTFITS);
+    if (night && Math.random() < 0.7) return randomChoice(NIGHT_POOL);
+    return s.sub === 'tourist' ? randomChoice(TOURIST_POOL) : randomChoice(LOCAL_POOL);
   }
   function spawn(s) {
     if (!s.kerb) {
@@ -59,12 +58,12 @@ export function createCalls(X) {
     }
     if (s.kind === 'penna') {   // the three brothers in a row along the kerb, facing the road
       PENNA_LOOKS.forEach((v, k) => { const o = (k - 1) * 1.5, id = pedestrians.spawnScripted(v, s.kerb.x + s.dx * o, s.kerb.z + s.dz * o); if (id >= 0) { pedestrians.face(id, s.x + s.dx * o, s.z + s.dz * o); s.callers.push(id); } });
-      s.friend = null; s.shoutT = rand(1, 3); return;
+      s.friend = null; s.shoutT = randomBetween(1, 3); return;
     }
     const v = s.offerPed || variantFor(s), id = pedestrians.spawnScripted(s.offerPed && s.offerV >= 0 ? s.offerV : v, s.kerb.x, s.kerb.z); if (id < 0) return;   // offerPed, offerV: the very person whose face was on the call card (src/mission-director.js)
     s.friend = v.startsWith('amico') ? v.slice(0, 6) : null;   // 'amico1' / 'amico2': their own lines, here and in the ride (src/event-fares.js)
     pedestrians.face(id, s.x, s.z);
-    s.callers.push(id); s.shoutT = rand(1, 4);
+    s.callers.push(id); s.shoutT = randomBetween(1, 4);
   }
   function despawn(s) { for (const id of s.callers) pedestrians.remove(id); s.callers.length = 0; }
   function lineFor(s) {
@@ -75,7 +74,7 @@ export function createCalls(X) {
     return pickLine(L, s);
   }
   function pickLine(L, s) {
-    const l = pick(L), txt = Array.isArray(l) ? (X.lang() === 'en' && l[1] ? l[1] : l[0]) : l;
+    const l = randomChoice(L), txt = Array.isArray(l) ? (X.lang() === 'en' && l[1] ? l[1] : l[0]) : l;
     if (!s) return txt;
     return s.kind === 'food' ? txt.replace('{items}', X.ITEMS[s.item][X.lang()]) : txt;
   }
@@ -93,7 +92,7 @@ export function createCalls(X) {
         if (d > DROP_R) { despawn(s); continue; }
         for (const id of s.callers) pedestrians.setBounce(id, d < 130);
         s.shoutT -= dt;
-        if (s.shoutT <= 0 && d < 75) { s.shoutT = rand(6, 10); say(lineFor(s), X.charHead(s.callers[0]), 0); }
+        if (s.shoutT <= 0 && d < 75) { s.shoutT = randomBetween(6, 10); say(lineFor(s), X.charHead(s.callers[0]), 0); }
         if (d < nd) { nd = d; nearest = s; }
         if (s.kind === 'penna') { if (armed && X.held !== s && d < PASS_R && !(car.agl > 2)) accepted = s; }   // passing by is enough: they stop the lapa (src/event-penna.js)
         else if (holdToAccept(s, armed && X.held !== s && d < ACCEPT_R, speed, dt)) accepted = s;

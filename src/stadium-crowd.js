@@ -4,7 +4,7 @@
 // throw up their arms with the scarf (pose 1); while the lapa is on the pitch (crowdState.hype, set by src/stadium.js) they all jump and cheer. Lit like the rest of the scene (Lambert).
 import * as THREE from 'three';
 import { rng } from './rng.js';
-import { TIFOSI } from '../assets/peds/lpc/tifosi.js';
+import TIFOSI from '../assets/peds/lpc/tifosi.json' with { type: 'json' };
 
 export const crowdState = { hype: 0, seats: [] };   // seats: a few positions in the stands for the chant balloons (src/stadium.js)
 const URL_PNG = new URL('../assets/peds/lpc/tifosi.png', import.meta.url).href;

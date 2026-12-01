@@ -177,6 +177,25 @@ export function weld(g) {
 }
 
 export const pairs = flat => { const out = []; for (let i = 0; i < flat.length; i += 2) out.push([flat[i], flat[i + 1]]); return out; };
+
+export function resamplePolyline(p, step) { // flat polyline -> points about `step` apart, keeping the corners
+  const out = [[p[0], p[1]]];
+  for (let k = 2; k < p.length; k += 2) {
+    const ax = p[k - 2], az = p[k - 1], bx = p[k], bz = p[k + 1], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / step));
+    for (let i = 1; i <= n; i++) out.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]);
+  }
+  return out;
+}
+
+export function boundedRing(flat) {
+  const pts = pairs(flat);
+  let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+  for (const [x, z] of pts) {
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+    z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+  }
+  return { pts, x0, z0, x1, z1 };
+}
 export const signedArea = pts => { let a = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
 
 // Emit a horizontal triangle facing up regardless of input winding.

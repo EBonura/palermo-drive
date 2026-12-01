@@ -1,6 +1,6 @@
 // Route guidance: the pink line on the minimap and the big arrow over the lapa (src/missions.js wires it in).
 //
-// A route is a flat x,z polyline. Missions give it a baked one (guide.path(pts), src/event-routes.js) or just a place (guide.to(x, z), for the
+// A route is a flat x,z polyline. Missions give it a baked one (guide.path(pts), assets/missions/event-routes.json) or just a place (guide.to(x, z), for the
 // legs that have no baked route: bringing the food back to the vendor, a ride from anywhere, a delivery; a place beyond the loaded tiles is led towards, part by part). The guide tracks the car along it (s0 = metres driven, d = metres off it),
 // and when the car strays it computes a new way from where it is with the traffic graph (src/traffic-graph.js plan):
 //   - destination on a loaded tile: straight to it;
@@ -12,6 +12,7 @@
 // The minimap reads mapRoute (array of [x, z]) plus mapRoute.i0 (first vertex ahead of the car), .px/.pz (the car's projection on the route),
 // so only the part ahead is drawn, from the car. Nothing here allocates per frame (a reroute allocates its arrays, at most about once a second).
 
+import { clamp } from './math.js';
 export const GUIDE = {
   OFF_D: 35,        // m from the route that counts as off it ...
   OFF_T: 2,         // ... for this many seconds
@@ -30,7 +31,6 @@ export const GUIDE = {
   AHEAD: 32,        // m ahead of the car the arrow points
 };
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const mk = () => ({ pts: null, cum: null, len: 0, cursor: 0, s0: 0, d: 0, px: 0, pz: 0, dx: 0, dz: 1 });
 const SC = { d: 0, s: 0, i: 0, px: 0, pz: 0, dx: 0, dz: 1 };
 

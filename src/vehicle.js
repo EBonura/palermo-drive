@@ -1,6 +1,6 @@
 // Player vehicle: seven vehicles (three lape, three two-wheelers, a tamarro hatchback), handling with drift/nitro/two-wheel lift
 // for the lape, leaning and wheelies for the bikes, tamarro tuning parts, synthesised engines, collision response and chase camera.
-// Owned by the driving work. Models are built in src/vehicle-models.js, sound in src/vehicle-audio.js, the saved look and wallet in src/garage.js.
+// Owned by the driving work. Models are built in src/vehicles/vehicle-models.js, sound in src/vehicle-audio.js, the saved look and wallet in src/garage.js.
 // main.js owns input (env.keys), the world and the render loop; it calls physics(dt) at a fixed 120 Hz, then updateVisual(dt) and
 // updateCamera(dt) once per frame.
 //
@@ -17,7 +17,9 @@ import { getPlayerDrivingTuning } from './vehicle-tuning.js';
 import * as THREE from 'three';
 import { D, groundY, hooks } from './core.js';
 import { garage, cleanLook, lookKey, LIVERIES as ALL_LIVERIES, VEHICLES } from './garage.js';
-import { buildVehicleModel, buildLocalRig, repaint, tickShared, geoKey } from './vehicle-models.js';
+import { clamp, smoothstep as sstep } from './math.js';
+import { tickShared } from './vehicles/vehicle-art.js';
+import { buildVehicleModel, buildLocalRig, repaint, geoKey } from './vehicles/vehicle-models.js';
 import { createVehicleAudio } from './vehicle-audio.js';
 import { createRadioTablet, createNavigationPhone, createCockpitMirrors, createBusCabin } from './cockpit-display.js';
 import { createVehicleEvents } from './vehicle-events.js';
@@ -31,10 +33,8 @@ import { createCameraClear } from './camera-clear.js';   // the chase camera sta
 import { sfx } from './sfx.js';
 
 const PI = Math.PI, TAU = PI * 2;
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const lerp = (a, b, t) => a + (b - a) * t;
 const wrap = a => a - TAU * Math.floor((a + PI) / TAU);
-const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---------- tuning ----------
 // BASE is the Calessino. Each vehicle overrides what makes it feel different (see PRESET).
@@ -46,8 +46,6 @@ export const SPEED_SCALE = +new URLSearchParams(location.search).get('speed') ||
 const SS = SPEED_SCALE;
 const T = { ...BASE };
 const MODEL_LEN = 3.1;
-// the paint schemes of the current vehicle: [{ id, name_it, name_en, color }]; ui and net read this
-export const LIVERIES = ALL_LIVERIES.calessino;
 
 export function createVehicle(env) {
   const { scene, camera, keys, walls2d, closestOnSeg, raisedMask, CURB, roadVerts, viewBlock, sea, world } = env;   // viewBlock(x0, z0, x1, z1): where tall props hide the car from the chase camera (props.js occlude), optional
@@ -908,7 +906,7 @@ export function createVehicle(env) {
   function setVolume(v) { audio.setVolume(v); }
 
   // ---------- remote players (src/online/online.js) ----------
-  // buildVehicleModel({ type, livery, parts }) returns a rig for any vehicle (see src/vehicle-models.js): pose it with
+  // buildVehicleModel({ type, livery, parts }) returns a rig for any vehicle (see src/vehicles/vehicle-models.js): pose it with
   // rig.pose({ pitch, roll, lean, steer, spin, t }) and add it to the scene. buildLapa(liveryId) is the old Calessino-only call.
   const buildLapa = id => buildVehicleModel({ type: 'calessino', livery: id });
 

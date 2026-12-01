@@ -9,9 +9,8 @@ registerHooks({
   },
 });
 globalThis.location = { search: '' };
-const { buildModels, buildParkedModels, busSignGeometry, apePick, carrettoModel, carrettoDecalGeometry } =
+const { buildModels, buildParkedModels, busSignGeometry, apePick, carrettoModel, carrettoDecalGeometry, buildPoliceModels, makePoliceDecal, LIGHTBARS } =
   await import('../../assets/traffic/models.js');
-const { buildPoliceModels, makePoliceDecal, LIGHTBARS } = await import('../../assets/traffic/police-models.js');
 const THREE = await import(three.href);
 
 const hash = data => createHash('sha256').update(data).digest('hex');

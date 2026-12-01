@@ -1,14 +1,16 @@
 // Races of the free-roam events: one system for the sprint on Viale Regione Siciliana, the lap races at the University (Viale delle Scienze) and on
 // Viale dell'Olimpo, and the night "Corse clandestine" (horse and sulky, scooters escorting, a crowd). Tracks are racing lines baked from the road
-// data (src/event-routes.js TRACKS, made by assets/missions/snap-places.mjs); the definitions (name, opponents, prizes) are RACES in assets/missions/event-places.json.
+// data (assets/missions/event-routes.json TRACKS, made by assets/missions/snap-places.mjs); the definitions (name, opponents, prizes) are RACES in assets/missions/event-places.json.
 // Flow: racers wait at the start line (the call) -> stop at the line -> transition to the grid -> 3, 2, 1, VIA! -> checkpoints, positions, laps
 // -> finish, results, prize into the Garage wallet -> back to the line. Opponents are cheap: they follow the racing line at a speed capped by the
 // curvature, with a little rubber band, and never collide. Cars and lape are vehicle-models.js rigs (tamarro parts), scooters and the sulky too; the
 // carrozza (horse carriage) is the traffic model of assets/traffic/models.js.
 // createRaces(X) -> { slots, update(dt, allowed) -> slot to start | null, start(slot), stop(), active(), stageOf() }
+import { randomBetween, randomChoice } from './rng.js';
+import { clamp } from './math.js';
 import * as THREE from 'three';
 import { formatClock, showRaceResult } from './hud.js';
-import { Kit, box, sph } from './vehicle-kit.js';
+import { Kit, box, sph } from './vehicles/vehicle-kit.js';
 import { carriageModel, makeMaterial } from '../assets/traffic/models.js';
 import { SPEED_SCALE as SS } from './vehicle.js';   // the player's speed scale (?speed=): opponents' speeds and accelerations follow it
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
@@ -16,9 +18,6 @@ import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 const { PAY_X } = economyData;
 
 const PI = Math.PI;
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const rand = (a, b) => a + Math.random() * (b - a);
-const pick = a => a[(Math.random() * a.length) | 0];
 const STAGE_R = 230, UNSTAGE_R = 460, JOIN_R = 26, STEP = 5;
 
 // ------------------------------------------------------------------------------------------------ the racing line
@@ -115,7 +114,7 @@ export function createRaces(X) {
     const [kind, liv] = spec.split(':');
     if (kind === 'carrozza') { const m = carrozzaMesh(); scene.add(m); return { kind, root: m, mesh: m, pose() {}, dispose() { scene.remove(m); } }; }
     let look;
-    if (kind === 'car') look = { type: 'tascia', livery: liv, parts: pick(TUNED) };
+    if (kind === 'car') look = { type: 'tascia', livery: liv, parts: randomChoice(TUNED) };
     else if (kind === 'lapa') look = { type: 'calessino', livery: liv, parts: { exhaust: 'tromba', rims: 'cromati' } };
     else if (kind === 'sulky') look = { type: 'sulky', livery: liv, parts: {} };
     else look = { type: SCOOTER_TYPES[i % SCOOTER_TYPES.length], livery: liv, parts: {} };
@@ -125,7 +124,7 @@ export function createRaces(X) {
   function makeRivals(def) {
     return def.opp.map((spec, i) => {
       const kind = spec.split(':')[0], rig = rigFor(spec, i);
-      return { kind, rig, vmax: VMAX[kind] * rand(0.94, 1.02), s: 0, v: 0, spin: 0, lat: 0, wob: rand(0, 6), done: false, doneT: 0, honk: rand(0.5, 3), total: 0, i };
+      return { kind, rig, vmax: VMAX[kind] * randomBetween(0.94, 1.02), s: 0, v: 0, spin: 0, lat: 0, wob: randomBetween(0, 6), done: false, doneT: 0, honk: randomBetween(0.5, 3), total: 0, i };
     });
   }
   function disposeRivals(list) { for (const r of list) { if (r.rig.dispose) r.rig.dispose(); } list.length = 0; }
@@ -165,7 +164,7 @@ export function createRaces(X) {
     const ids = [], V = ['tifoso', 'tifosa', 'ragazzo', 'teen', 'motorino', 'tifoso_kid', 'skinny', 'teen2'];
     for (let k = 0; k < 8; k++) {
       const a = trk.at(-16 + k * 8 + Math.random() * 3), side = k % 2 ? 1 : -1, off = trk.w / 2 + 2.2 + Math.random() * 1.5, x = a.x - a.tz * side * off, z = a.z + a.tx * side * off;
-      const id = X.pedestrians.spawnScripted(pick(V), x, z); if (id < 0) continue;
+      const id = X.pedestrians.spawnScripted(randomChoice(V), x, z); if (id < 0) continue;
       X.pedestrians.face(id, a.x, a.z); X.pedestrians.setBounce(id, true); ids.push(id);
     }
     return ids;
@@ -221,7 +220,7 @@ export function createRaces(X) {
     for (const r of S.rivals) {
       r.rig.pose({ pitch: 0, roll: Math.sin(S.t * 31 + r.wob) * 0.01, lean: 0, steer: 0, spin: 0, t: S.t, speed: 0 });
       r.honk -= dt;
-      if (r.honk <= 0) { r.honk = rand(2.5, 7); if (audio && audio.honk && r.kind !== 'carrozza') audio.honk(clamp(1 - S.slot.dist / 90, 0, 1) * 0.6, 0.8 + Math.random() * 0.5); if (r.kind !== 'carrozza' && r.kind !== 'sulky') vehicle.puff(r.x, groundAt(r.x, r.z) + 0.5, r.z, 0, 0, 0.5); }
+      if (r.honk <= 0) { r.honk = randomBetween(2.5, 7); if (audio && audio.honk && r.kind !== 'carrozza') audio.honk(clamp(1 - S.slot.dist / 90, 0, 1) * 0.6, 0.8 + Math.random() * 0.5); if (r.kind !== 'carrozza' && r.kind !== 'sulky') vehicle.puff(r.x, groundAt(r.x, r.z) + 0.5, r.z, 0, 0, 0.5); }
     }
     const near = S.slot.dist < 70;
     if (near && allowed && X.now() >= S.slot.coolUntil) {
@@ -234,10 +233,6 @@ export function createRaces(X) {
   }
 
   // ---- the race
-  async function teleportTo(x, z, th) {
-    if (X.world) await new Promise(res => { const t = setTimeout(res, 9000); X.world.teleport(x, z, () => { clearTimeout(t); res(); }); });
-    vehicle.teleport(x, z, th);
-  }
   function start(slot) {
     if (stage && stage.slot !== slot) stageDown();
     if (!stage) stageUp(slot);
@@ -251,7 +246,7 @@ export function createRaces(X) {
     X.setPhase('race');
     X.calls.hideBeacon(); if (startRing) startRing.show(false);
     { const tp = X.TRACKS[def.id].pts; let gp = tp.slice(); for (let l = 1; l < R.laps; l++) gp = gp.concat(tp.slice(2)); X.guide.path(gp, { fixed: true }); }   // the guide arrow and the minimap follow the racing line
-    if (R.sulky) { vehicle.lockSwap(true); vehicle.preview({ type: 'sulky', livery: pick(['baio', 'sauro', 'morello', 'grigio']), parts: {} }); }
+    if (R.sulky) { vehicle.lockSwap(true); vehicle.preview({ type: 'sulky', livery: randomChoice(['baio', 'sauro', 'morello', 'grigio']), parts: {} }); }
     vehicle.holdSim(true);
     const k0 = Math.floor(Math.random() * (def.opp.length + 1)), g0 = gridSlot(k0, trk);
     R.gridK = k0;
@@ -261,7 +256,7 @@ export function createRaces(X) {
     X.transition(async () => {
       for (const r of R.rivals) place(r, r.s, r.lat);
       const a = trk.at(g0.s), x = a.x - a.tz * g0.lat, z = a.z + a.tx * g0.lat;
-      await teleportTo(x, z, Math.atan2(a.tx, a.tz));
+      await X.teleportRaceStart(x, z, Math.atan2(a.tx, a.tz));
       vehicle.holdSim(true);
     }, { hold: 500 }).then(() => { if (R) { R.state = 'count'; R.t = 0; R.lastCount = 4; } });
   }
@@ -357,7 +352,7 @@ export function createRaces(X) {
       if (S.sulky) { vehicle.lockSwap(false); vehicle.preview(null); }
       vehicle.holdSim(false);
       const a = S.trk.at(-12);
-      await teleportTo(a.x, a.z, Math.atan2(a.tx, a.tz));
+      await X.teleportRaceStart(a.x, a.z, Math.atan2(a.tx, a.tz));
       for (let i = 0; i < 8; i++) vehicle.puff(car.x + (Math.random() - 0.5) * 2, groundAt(car.x, car.z) + 0.5, car.z + (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, 0.8);
     }, { hold: 350 });
     S.slot.coolUntil = X.now() + 12;

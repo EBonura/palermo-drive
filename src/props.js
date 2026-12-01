@@ -1,4 +1,5 @@
 import { createMeshBuilder, hash3 } from './geometry/mesh-builder.js';
+import placement from '../assets/props/placement.json' with { type: 'json' };
 // Street props and vegetation for the whole city: real OSM street furniture (tile.data.props, baked by tools/tiles.py) plus procedural fill
 // along the tile's roads, curbs, buildings and areas, per district (zoneAt). Built per tile when it reaches full detail, disposed when it drops.
 // Owned by the props work. Everything is vertex-coloured low-poly in shared InstancedMeshes,
@@ -8,7 +9,7 @@ import { hyp2, makePhysics, PARKED_MOVED, PARKED_TAKEN } from './props/physics.j
 import { buildPropBatches, disposePropBatches } from './props/tile-batches.js';
 import { createFurnitureCatalog, createFurnitureMaterial } from './props/street-furniture.js';
 import { entries as assetEntries } from './engine/assets/compiled.js';
-import { groundY, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas } from './core.js';
+import { groundY, boundedRing, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas } from './core.js';
 import { paintAtlas, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS } from './adverts.js';   // the thirteen adverts on the billboards
 import { NIGHT } from './daynight.js';   // (read only: its shared night uniform lights the billboards)
 import { paintAtlas as paintSigns, COLS as SIGN_COLS, ROWS as SIGN_ROWS, CELL_W as SIGN_W, CELL_H as SIGN_H, BRANDS, brandOf } from './supermarkets.js';   // the supermarkets' parody signs
@@ -20,7 +21,7 @@ import { registerParkedVehicles } from './props/parked-vehicles.js';
 import { treeDetail } from './tree-detail.js';
 import { treeCleared, TREE_CLEAR } from './tree-clear.js';
 import { buildParkedModels, makeMaterial } from '../assets/traffic/models.js';   // the traffic cars' own models: parked cars are the same cars
-import { BUS_STOPS } from '../assets/traffic/bus-routes.js';
+import busData from '../assets/traffic/bus-routes.json' with { type: 'json' };
 import { placed as rampZones } from './ramps.js';   // no parked cars inside the work zones
 import { signalSites, legPoint, signalMaterial, createSignalLamps, STOP_BACK, clock as signalClock, light as signalLight } from './signals.js';   // the traffic signals: where they stand, which road each head faces, the lamp it shows
 import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';   // the fast roads (the Viale's carriageways, and its lanes where nothing is built beside them): no parked cars, bins or crossings
@@ -30,6 +31,7 @@ import { reservedCorridors, carIntersectsReservedCorridors } from './signage/res
 
 export { parked } from './props/physics.js';
 
+const { BUS_STOPS } = busData;
 const signageParams = new URLSearchParams(location.search);
 const SIGNAGE_BAYS = signageParams.get('signageBays') !== 'off';
 const SIGNAGE_VERTICAL = signageParams.get('signageVertical') !== 'off';
@@ -153,15 +155,8 @@ const SPECS = {
 };
 const SCALE_R = new Set(Object.keys(vegetationModels));
 
-// ------------------------------------------------------------------ district tables (zones come from src/districts.js zoneAt)
-// squalor 0..1 by zone where the centro's street-name rules do not apply
-const ZONE_SQ = { zen: 0.95, cep: 0.72, viaLib: 0.18, lido: 0.2, mondello: 0.25, sferra: 0.38, valdesi: 0.3, favorita: 0.3, rural: 0.3, brancaccio: 0.66, noce: 0.6, zisa: 0.6, borgoV: 0.7, villabate: 0.5, monrealeOld: 0.55, monreale: 0.4, isola: 0.45, bellolampo: 0.35, belmonte: 0.5, capaci: 0.45, borgata: 0.4, oreto: 0.65, porto: 0.7, brin: 0.6, corsoMille: 0.55 };
-// "effective distance from the old centre" (m) outside 1.1 km: drives how thickly cars, scooters and lanterns are set
-const ZONE_DIST = { viaLib: 850, sacco: 900, resut: 1000, fiera: 1000, politeama: 800, stazione: 900, noce: 1000, zisa: 1000, borgoV: 900, villabate: 1000, monrealeOld: 900, monreale: 1000, isola: 1100, bellolampo: 1700, belmonte: 1000, capaci: 1100, borgata: 1300, oreto: 1000, brancaccio: 1100, corsoMille: 1000, zen: 1000, cep: 1200, mondello: 1000, lido: 900, sferra: 1100,
-  valdesi: 1300, uditore: 1300, rigano: 1300, periph: 1400, rural: 3200, favorita: 2600, porto: 1800, brin: 1800, acquasanta: 1200, arenella: 1300, tn: 1300 };
-const ZONE_CARS = { rural: 0.3, favorita: 0.4, porto: 0.5, brin: 0.4, lido: 1.25, mondello: 1.25, viaLib: 1.3, sacco: 1.2, zen: 0.9, sferra: 1.1, villabate: 1.15, monrealeOld: 1.3, monreale: 1.2, isola: 1.0, bellolampo: 0.5, belmonte: 1.25, capaci: 1.1, borgata: 0.9 };
-const CAFE_OUT = { viaLib: 0.85, lido: 0.9, mondello: 0.9, politeama: 0.8, valdesi: 0.7, sferra: 0.7, villabate: 0.6, monrealeOld: 0.5, monreale: 0.4, isola: 0.6, bellolampo: 0.2, belmonte: 0.4, capaci: 0.5, borgata: 0.3 };   // share of cafes with tables outside
-const BEACH_UMB = ['#e8e4d8', '#2f6fb0', '#d9482a', '#e6c040', '#2a8a8a', '#f2f2ee', '#d9588a', '#1f4f8a'];
+// Placement weights and colours are shared by all tiles. Runtime rules own the random draws.
+const { districts, roadClasses, treeMixes, palettes, parking } = placement;
 
 // ------------------------------------------------------------------ building index (exact point test + nearest wall)
 function makeIndex(buildings) {
@@ -220,6 +215,19 @@ const CELL_OF = { panda: 100, punto: 100, smart: 100, van: 100 };
 // beyond this distance (m, to the cell's nearest instance) a mesh stops drawing into the shadow map (the shadow pass doubles what it draws). Parked cars at 60 m; [perf pass] so do the
 // things narrower than about a metre (their shadow is one to three texels of the 1024 map there, 0.31 m each, and the cell is still drawn), and the ones up to two metres at 80 m.
 
+function pickBy(items, fraction) {
+  let total = 0;
+  for (const [, weight] of items) total += weight;
+  let remaining = fraction * total;
+  for (const [value, weight] of items) if ((remaining -= weight) <= 0) return value;
+  return items[0][0];
+}
+
+function nearPoint(points, x, z, radius) {
+  for (const point of points) if (hyp2(point[0] - x, point[1] - z) < radius) return true;
+  return false;
+}
+
 // ------------------------------------------------------------------ one source of props = one 500 m tile
 // generate() is a generator: it yields now and then so the caller can spread the work over frames (BUD.over()).
 // S describes the tile: ctx, data layers (roads, curbs, asphalt, paving, sand, areas, P = OSM furniture), idx (building index), densities.
@@ -229,7 +237,7 @@ function* generate(S, BUD) {
   const rand = rng(S.seed);
   const R = (a, b) => a + rand() * (b - a);
   const pick = arr => arr[Math.floor(rand() * arr.length)];
-  const wpick = (items) => { let t = items.reduce((s, i) => s + i[1], 0), r = rand() * t; for (const [v, w] of items) { if ((r -= w) <= 0) return v; } return items[0][0]; };
+  const wpick = items => pickBy(items, rand());
   const inBounds = S.inBounds, DEN = S.den;
   const gy = (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0);
 
@@ -316,8 +324,8 @@ function* generate(S, BUD) {
     if (v === undefined) { const nr = nearRoad(x, z, 40); v = zoneAt(x, z, nr ? nr.road.n : '', nr ? Math.max(0, nr.d - nr.road.w / 2) : 99); zcache.set(k, v); }
     return v;
   }
-  const distEff = (x, z) => { const d = hyp2(x, z); return d < 1100 ? d : (ZONE_DIST[zoneOf(x, z)] ?? 1300); };   // beyond the centro the zone says how built-up it is
-  const zoneCars = r => ZONE_CARS[zoneOf(r.p[r.p.length >> 2 << 1], r.p[(r.p.length >> 2 << 1) + 1])] ?? 1;
+  const distEff = (x, z) => { const d = hyp2(x, z); return d < 1100 ? d : (districts.effectiveCenterDistance[zoneOf(x, z)] ?? 1300); };   // beyond the centro the zone says how built-up it is
+  const zoneCars = r => districts.parkingDensity[zoneOf(r.p[r.p.length >> 2 << 1], r.p[(r.p.length >> 2 << 1) + 1])] ?? 1;
   const burntCar = (x, z) => zoneOf(x, z) === 'zen' && rand() < 0.07 ? C(pick(['#2a2420', '#3a2a20', '#4a3022', '#241f1c'])) : null;
   // How built-up a spot is, 0 (open country) to 1 (a street of houses): the share of the 120 m square around it that is covered by buildings. The district seeds reach only so far;
   // a village or suburb street outside them is "rural" to the zone tables (a third of the cars) though the houses stand on both sides of it.
@@ -388,7 +396,6 @@ function* generate(S, BUD) {
     for (let i = 0; i < p.length - 1; i++) { const L = hyp2(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]); for (let s = 0; s <= L; s += 15) hotAdd(p[i][0] + (p[i + 1][0] - p[i][0]) * s / Math.max(L, 1e-6), p[i][1] + (p[i + 1][1] - p[i][1]) * s / Math.max(L, 1e-6), v); }
     hotAdd(p[p.length - 1][0], p[p.length - 1][1], v);
   }
-  const CLASS_SQ = { primary: 0.2, secondary: 0.3, tertiary: 0.5, unclassified: 0.55, residential: 0.65, living_street: 0.5, service: 0.75 };
   function squalor(x, z) {
     let best = 0;
     for (let i = Math.floor((x - 110) / 100); i <= Math.floor((x + 110) / 100); i++) for (let j = Math.floor((z - 110) / 100); j <= Math.floor((z + 110) / 100); j++) {
@@ -397,7 +404,7 @@ function* generate(S, BUD) {
     }
     if (best >= 0.8) return best;
     const nr = nearRoad(x, z, 18);
-    const base = nr ? (CLASS_SQ[nr.road.k] ?? 0.4) : 0.35, zs = ZONE_SQ[zoneOf(x, z)];
+    const base = nr ? (roadClasses.wear[nr.road.k] ?? 0.4) : 0.35, zs = districts.wear[zoneOf(x, z)];
     return Math.max(best, zs === undefined ? base : zs);
   }
   const binSites = [];
@@ -425,17 +432,11 @@ function* generate(S, BUD) {
     return null;
   }
 
-  const PAINT = [['#f4f2ec', 28], ['#c9cdd0', 20], ['#8d9296', 13], ['#2a2b2f', 11], ['#f0f0ea', 6], ['#a8181f', 6], ['#27456f', 6], ['#8eb4cf', 4], ['#cdbf9f', 3], ['#4a5b4a', 1], ['#d4a017', 1], ['#5a5d63', 4]];
-  const paint = () => C(wpick(PAINT)).multiplyScalar(R(0.92, 1.05));
+  const paint = () => C(wpick(palettes.streetFurniture)).multiplyScalar(R(0.92, 1.05));
   // the traffic's own cars and colours (src/traffic.js TYPES: panda, punto, smart, van)
-  const CARS = [['panda', 36], ['punto', 30], ['smart', 14], ['van', 8]];
-  const HATCH_COLS = [['#f2f2f0', 30], ['#c3c6cb', 22], ['#6e7378', 16], ['#1f2124', 12], ['#b3241e', 9], ['#8fb3cc', 6], ['#3d5a45', 3]];
-  const VAN_COLS = [['#f2f2f0', 70], ['#c3c6cb', 12], ['#8fb3cc', 8], ['#d8d2b8', 10]];
-  const carPaint = model => C(wpick(model === 'van' ? VAN_COLS : HATCH_COLS)).multiplyScalar(R(0.94, 1.04));
+  const carPaint = model => C(wpick(model === 'van' ? palettes.van : palettes.hatchback)).multiplyScalar(R(0.94, 1.04));
   // the same picks from given random numbers (0..1), for the cars that have to come out the same each time their tile is built
-  const pickBy = (list, u) => { let t = 0; for (const c of list) t += c[1]; u *= t; for (const [v, w] of list) { if ((u -= w) <= 0) return v; } return list[0][0]; };
-  const paintBy = (model, u, shade) => C(pickBy(model === 'van' ? VAN_COLS : HATCH_COLS, u)).multiplyScalar(0.94 + shade * 0.1);
-  const SCOOT = ['#e8e6dc', '#2c2d31', '#b9bec2', '#a2201f', '#27456f', '#e6c040', '#6b7a58', '#d9d9d6'];
+  const paintBy = (model, u, shade) => C(pickBy(model === 'van' ? palettes.van : palettes.hatchback, u)).multiplyScalar(0.94 + shade * 0.1);
 
   // ---------- 1. real OSM furniture
   const osm = P.items.filter(i => inBounds(i.x, i.z));
@@ -444,9 +445,9 @@ function* generate(S, BUD) {
   const lampsReal = [];
   // n4: the species of a tree from where it stands (src/species.js): explicit OSM / register species first, then the crown kind, then the mix of the place
   const landList = (S.areas || []).filter(a => a.k === 'orchard' || a.k === 'olive' || a.k === 'farm' || a.k === 'forest' || a.k === 'scrub').map(a => {
-    const pts = pairs(a.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-    for (const q of pts) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1]; }
-    return { k: a.k, pts, x0, z0, x1, z1 };
+    const ring = boundedRing(a.p);
+    ring.k = a.k;
+    return ring;
   });
   const landAt = (x, z) => { for (const a of landList) if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inPoly(a.pts, x, z)) return a.k; return ''; };
   const TINTS = {}, tintOf = hex => hex ? (TINTS[hex] ||= new THREE.Color(hex)) : null;
@@ -559,7 +560,7 @@ function* generate(S, BUD) {
     }
     if (k === 'bikepark') { // motorcycle / bicycle parking: a few scooters
       const nn = 3 + Math.floor(rand() * 3), a0 = R(0, Math.PI);
-      for (let i = 0; i < nn; i++) { const x = it.x + Math.cos(a0 + Math.PI / 2) * (i - nn / 2) * 0.8, z = it.z + Math.sin(a0 + Math.PI / 2) * (i - nn / 2) * 0.8; if (!inB(x, z)) put('scooter', x, gy(x, z), z, a0 + R(-0.25, 0.25), 1, C(pick(SCOOT))); }
+      for (let i = 0; i < nn; i++) { const x = it.x + Math.cos(a0 + Math.PI / 2) * (i - nn / 2) * 0.8, z = it.z + Math.sin(a0 + Math.PI / 2) * (i - nn / 2) * 0.8; if (!inB(x, z)) put('scooter', x, gy(x, z), z, a0 + R(-0.25, 0.25), 1, C(pick(palettes.scooter))); }
       continue;
     }
   }
@@ -974,7 +975,7 @@ function* generate(S, BUD) {
   };
   // one car, footprint (body and four corners) wholly on asphalt, off the walls and the other props; (hx, hz) is where its nose points
   // (inset: the sides are tested that far inside the body; the asphalt mask has 0.5 m cells, and a car at the kerb has its wheels on the very edge of the asphalt)
-  const placeCar = (x, z, hx, hz, model = wpick(CARS), paint = null, inset = 0, mappedBay = null) => {
+  const placeCar = (x, z, hx, hz, model = wpick(parking.models), paint = null, inset = 0, mappedBay = null) => {
     const sp = SPECS[model], L = sp.L, W = sp.W;
     if (mappedBay && !allowsBayCar(x, z, hx, hz, sp, mappedBay)) return false;
     if (laneCorridors.length && carIntersectsReservedCorridors(laneCorridors, x, z, hx, hz, L, W)) return false;
@@ -1016,11 +1017,10 @@ function* generate(S, BUD) {
   };
   const MARKET = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraffello|Cassari|Argenteria/;
   {
-    const CAR_CLASSES = { residential: 0.62, tertiary: 0.5, secondary: 0.38, unclassified: 0.6, service: 0.3, living_street: 0.28, primary: 0.3 };
     let bins = 0, stalls = 0;
     for (let ri = 0; ri < S.roads.length; ri++) {
       const r = S.roads[ri]; if (BUD.over()) yield;
-      const base = CAR_CLASSES[r.k] * zoneCars(r); if (!base) continue;
+      const base = roadClasses.parkedCarChance[r.k] * zoneCars(r); if (!base) continue;
       const market = MARKET.test(r.n || '');
       const p = pairs(r.p); let carry = R(0, 5);
       let binGap = R(10, 40);
@@ -1081,7 +1081,6 @@ function* generate(S, BUD) {
   // Outside the old centre the thinning follows the houses along the street (builtUp), not only the district seed that happens to be near: a village street no seed
   // reaches was counted as countryside (a third of the cars), and at the kerb a footprint that fits the asphalt by a hand's width often failed the 0.5 m cells of its mask.
   {
-    const PK_CLASS = { primary: 0.55, secondary: 0.72, tertiary: 0.82, unclassified: 0.78, residential: 0.9, living_street: 0.5, service: 0.35 };
     const PK_CAP = Math.round(900 * S.den / 0.8);
     const stops = P.items.filter(i => i.k === 'busstop').map(i => [i.x, i.z]);
     for (let i = 0; i + 1 < BUS_STOPS.length; i += 2) { const x = BUS_STOPS[i], z = BUS_STOPS[i + 1]; if (x > S.x0 - 40 && x < S.x1 + 40 && z > S.z0 - 40 && z < S.z1 + 40) stops.push([x, z]); }
@@ -1091,7 +1090,6 @@ function* generate(S, BUD) {
       if (Math.max(ax, bx) > S.x0 - 20 && Math.min(ax, bx) < S.x1 + 20 && Math.max(az, bz) > S.z0 - 20 && Math.min(az, bz) < S.z1 + 20) rails.push([ax, az, bx, bz]);
     }
     const RZ = rampZones(), inRampZone = (x, z) => { for (const q of RZ) if (hyp2(q.zx - x, q.zz - z) < q.zl / 2 + 4) return true; return false; };
-    const nearList = (list, x, z, r) => { for (const q of list) if (hyp2(q[0] - x, q[1] - z) < r) return true; return false; };
     const nearRail = (x, z, r) => {
       for (const q of rails) {
         const dx = q[2] - q[0], dz = q[3] - q[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - q[0]) * dx + (z - q[1]) * dz) / l2));
@@ -1102,7 +1100,7 @@ function* generate(S, BUD) {
     const blocked = (x, z, hx, hz, L) => {   // the car's centre and its two ends
       for (const k of [0, -0.45, 0.45]) {
         const px = x + hx * L * k, pz = z + hz * L * k;
-        if (nearJunction(px, pz, 6) || nearList(zebras, px, pz, 3.2) || nearList(stops, px, pz, 12) || inRampZone(px, pz) || (rails.length && nearRail(px, pz, 2.7))) return true;
+        if (nearJunction(px, pz, 6) || nearPoint(zebras, px, pz, 3.2) || nearPoint(stops, px, pz, 12) || inRampZone(px, pz) || (rails.length && nearRail(px, pz, 2.7))) return true;
       }
       return false;
     };
@@ -1131,7 +1129,7 @@ function* generate(S, BUD) {
     let want = 0;
     for (let ri = 0; ri < S.roads.length; ri++) {
       const r = S.roads[ri]; if ((ri & 63) === 63 && BUD.over()) yield;
-      const cls = PK_CLASS[r.k]; if (!cls || r.br || r.tn) { plan.push(null); continue; }
+      const cls = roadClasses.parallelParkingChance[r.k]; if (!cls || r.br || r.tn) { plan.push(null); continue; }
       const p = pairs(r.p); if (p.length < 2) { plan.push(null); continue; }
       const cum = [0]; for (let i = 1; i < p.length; i++) cum.push(cum[i - 1] + hyp2(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
       const len = cum[cum.length - 1]; if (len < 8) { plan.push(null); continue; }
@@ -1171,7 +1169,7 @@ function* generate(S, BUD) {
         let run = rs() < occ, s = 0.5 + rs() * 3.5;
         while (s < len - 2 && carCount < PK_CAP) {
           const rm = rs(), rrun = rs(), rflip = rs(), rgap = rs(), rcol = rs(), rshade = rs(), rburn = rs();
-          const model = pickBy(CARS, rm), sp = SPECS[model], L = sp.L, W = sp.W;
+          const model = pickBy(parking.models, rm), sp = SPECS[model], L = sp.L, W = sp.W;
           const pitch = mode === 'q' ? W + 0.8 : mode === 'd' ? (W + 0.7) * 1.41 : L + 0.4;
           const step = pitch + (mode === 'p' ? rgap * 0.5 : 0);
           const sc = s + pitch / 2; if (sc > len) break;
@@ -1212,7 +1210,7 @@ function* generate(S, BUD) {
         const u = (q - (count - 1) / 2) * 0.85 + R(-0.1, 0.1), px = x + ax * u, pz = z + az * u;
         if (inB(px, pz) || occHit(px, pz, 0.5) || nearWall(px, pz, 0.35)) continue;
         if (!(road(px, pz) || raisedMask(px, pz) || paving(px, pz))) continue;
-        put('scooter', px, gy(px, pz), pz, Math.atan2(-az, ax) + Math.PI / 2 + R(-0.35, 0.35) + (rand() < 0.5 ? Math.PI : 0), 1, C(pick(SCOOT)));
+        put('scooter', px, gy(px, pz), pz, Math.atan2(-az, ax) + Math.PI / 2 + R(-0.35, 0.35) + (rand() < 0.5 ? Math.PI : 0), 1, C(pick(palettes.scooter)));
         occAdd(px, pz, 0.5); n++;
       }
     };
@@ -1254,7 +1252,7 @@ function* generate(S, BUD) {
     const walkable = (x, z) => !inB(x, z) && (raisedMask(x, z) || paving(x, z));
     for (const it of osm) {
       if (it.k !== 'cafe') continue;
-      if (rand() > (it.out === 'yes' ? 1 : (CAFE_OUT[zoneOf(it.x, it.z)] ?? 0.9))) continue;
+      if (rand() > (it.out === 'yes' ? 1 : (districts.outdoorCafeChance[zoneOf(it.x, it.z)] ?? 0.9))) continue;
       const w = nearWall(it.x, it.z, 9); if (!w) continue;
       // A terrace as in the Piazza San Domenico photo: two rows of tables along the frontage (the second row only where the pavement allows it), an umbrella over most of them,
       // a planter closing each end and a bench against the wall beside it. Sets are skipped one by one where the ground is not walkable, so a narrow pavement gets a single row.
@@ -1381,7 +1379,7 @@ function* generate(S, BUD) {
         const rEmpty = rl(), rm = rl(), rcol = rl(), rshade = rl(), rf1 = rl(), rf2 = rl();
         const x = uu * ca - vv * sa, z = uu * sa + vv * ca;
         if (!inPoly(pts, x, z) || rEmpty < 0.28) continue;
-        const hx = wide ? -sa : ca, hz = wide ? ca : sa, model = pickBy(CARS, rm);
+        const hx = wide ? -sa : ca, hz = wide ? ca : sa, model = pickBy(parking.models, rm);
         placeCar(x, z, hx * (rf1 < 0.5 ? 1 : -1), hz * (rf2 < 0.5 ? 1 : -1), model, paintBy(model, rcol, rshade)) && n++;
       }
     });
@@ -1680,7 +1678,7 @@ function* generate(S, BUD) {
           const x = (alongX ? a : b) + RF(-0.4, 0.4), z = (alongX ? b : a) + RF(-0.4, 0.4);
           if (!inBounds(x, z) || !inPoly(pts, x, z) || inB(x, z) || asphalt(x, z) || occHit(x, z, 1.2)) continue;
           const y = groundY(x, z);
-          put('beach_umbrella', x, y, z, RF(0, TAU), RF(0.95, 1.12), C(pickF(BEACH_UMB))); st.umbrellas++;
+          put('beach_umbrella', x, y, z, RF(0, TAU), RF(0.95, 1.12), C(pickF(palettes.beachUmbrella))); st.umbrellas++;
           const base = alongX ? 0 : Math.PI / 2, sc = C(pickF(['#f1eee6', '#f1eee6', '#e6d9b8', '#cfe3ee']));
           for (const side of [-1, 1]) {
             const sx = x + (alongX ? 0 : side * 0.95), sz = z + (alongX ? side * 0.95 : 0);
@@ -1738,7 +1736,6 @@ function* generate(S, BUD) {
     // up to SEP_ONE m one row in the middle, wider strips (a lay-by, a garden) a row SEP_EDGE m in from each side. The two ways of a strip share its middle row: no tree within ROW_GAP m of another.
     {
       const VIALE = /Regione Siciliana/, VDRIVE = new Set(['primary', 'secondary', 'tertiary']), SEP_MIN = 2.4, SEP_RAIL = 6, SEP_ONE = 16, SEP_MAX = 34, SEP_EDGE = 3.2, ROW_STEP = 11, ROW_GAP = 8, ROW_RAIL = 0.7;
-      const near2 = (list, x, z, rr) => { for (const q of list) if (hyp2(q[0] - x, q[1] - z) < rr) return true; return false; };
       let sn = 0;
       for (const r of S.roads) {
         if (!VDRIVE.has(r.k) || r.o !== 1 || r.tn || r.br || r.j === 'roundabout' || !VIALE.test(r.n || '') || r.p.length < 4) continue;
@@ -1756,7 +1753,7 @@ function* generate(S, BUD) {
             const o = nearRoad(cx + nx * (e + g + 1.5), cz + nz * (e + g + 1.5), 6);
             if (!o || o.road === r || !VIALE.test(o.road.n || '') || Math.abs(o.tx * tx + o.tz * tz) < 0.8) continue;
             const d = g < SEP_RAIL ? e + g / 2 + ROW_RAIL : g <= SEP_ONE ? e + g / 2 : e + SEP_EDGE, x = cx + nx * d, z = cz + nz * d;
-            if (!inBounds(x, z) || near2(treePts, x, z, ROW_GAP) || nearJunction(x, z, 9)) continue;
+            if (!inBounds(x, z) || nearPoint(treePts, x, z, ROW_GAP) || nearJunction(x, z, 9)) continue;
             const u = hash3(x * 0.61, z * 0.37, 2.9), kind = u < 0.12 ? 'palm_fan_a' : u < 0.2 ? 'palm_date_a' : 'pine';
             if (placeTree(x, z, kind, kind === 'pine' ? 1.15 : 1.0, null)) sn++;
           }
@@ -1852,18 +1849,12 @@ function* generate(S, BUD) {
   // pines both sides of the fast roads. Every draw comes from a hash of the spot, so a tile built again plants the same trees; at most 160 a tile (the phone), thinned evenly over its roads.
   // Never: within 8 m of a junction, on a crossing, in front of a door (a wall within 1.7 m), on a slope or beside the sea, on the asphalt, nearer than 6 m to another tree.
   {
-    const STREET_TREE = { primary: [11, 0.75], secondary: [11, 0.75], tertiary: [11, 0.7], unclassified: [12, 0.5], residential: [12, 0.5], living_street: [14, 0.3], service: [18, 0.12] };   // [spacing in m, chance of a tree at a spot]
-    const MIX_MAIN = [['plane', 36], ['ficus', 22], ['carob', 16], ['stone', 8], ['holm', 6], ['canary', 6], ['wash', 6]];
-    const MIX_TOWN = [['ficus', 24], ['carob', 22], ['citrus', 22], ['plane', 14], ['olive', 8], ['wash', 5], ['canary', 5]];
-    const MIX_EDGE = [['plane', 14], ['carob', 22], ['stone', 16], ['aleppo', 14], ['olive', 14], ['ficus', 10], ['holm', 10]];
-    const MIX_OPEN = [['stone', 24], ['aleppo', 24], ['olive', 22], ['carob', 16], ['holm', 14]];
-    const MIX_FAST = [['stone', 70], ['aleppo', 12], ['holm', 8], ['carob', 10]];
-    const TREE_CAP = Math.round(200 * DEN), near2 = (list, x, z, r) => { for (const q of list) if (hyp2(q[0] - x, q[1] - z) < r) return true; return false; }, tspot = (x, z, k) => hash3(x * 0.37 + k, z * 0.53, k * 3.1);
+    const TREE_CAP = Math.round(200 * DEN), tspot = (x, z, k) => hash3(x * 0.37 + k, z * 0.53, k * 3.1);
     const spOf = (code, x, z) => { const [model, hex] = SP[code]; return { m: model === 'palm_date' ? 'palm_date_b' : model === 'palm_fan' ? (tspot(x, z, 1) < 0.5 ? 'palm_fan_a' : 'palm_fan_b') : model, t: tintOf(hex) }; };
     const eligible = [];
     let want = 0;   // the trees the whole tile would plant: to thin evenly when that is more than the cap
     for (const r of S.roads) {
-      const cl = STREET_TREE[r.k]; if (!cl || r.br || r.tn || r.j === 'roundabout' || r.p.length < 4) continue;
+      const cl = roadClasses.treeSpacingAndChance[r.k]; if (!cl || r.br || r.tn || r.j === 'roundabout' || r.p.length < 4) continue;
       if (BUD.over()) yield;
       const p = pairs(r.p); let L = 0; for (let i = 0; i < p.length - 1; i++) L += hyp2(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]);
       if (L < 16) continue;
@@ -1879,18 +1870,18 @@ function* generate(S, BUD) {
     for (const { r, p, f, fast, bu, cl } of eligible) {
       if (tn >= TREE_CAP) break;
       if (BUD.over()) yield;
-      const mix = fast ? MIX_FAST : bu > 0.5 ? (r.k === 'residential' || r.k === 'unclassified' || r.k === 'living_street' || r.k === 'service' ? MIX_TOWN : MIX_MAIN) : bu > 0.2 ? MIX_EDGE : MIX_OPEN;
+      const mix = fast ? treeMixes.fast : bu > 0.5 ? (r.k === 'residential' || r.k === 'unclassified' || r.k === 'living_street' || r.k === 'service' ? treeMixes.town : treeMixes.main) : bu > 0.2 ? treeMixes.edge : treeMixes.open;
       for (let i = 0; i < p.length - 1; i++) {
         const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 3) continue;
         const tx = dx / L, tz = dz / L;
         for (let s = cl[0] * (0.3 + 0.7 * tspot(a[0], a[1], 7)); s < L; s += cl[0]) {
           const cx = a[0] + tx * s, cz = a[1] + tz * s;
-          if (!inBounds(cx, cz) || nearJunction(cx, cz, 8) || near2(zebras, cx, cz, 5)) continue;
+          if (!inBounds(cx, cz) || nearJunction(cx, cz, 8) || nearPoint(zebras, cx, cz, 5)) continue;
           for (const sg of [1, -1]) {
             if (tspot(cx, cz, sg + 11) > cl[1] * f * scale) continue;
             const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) continue;
             const x = cx + nx * (e + (fast ? 3.5 : 1.7)), z = cz + nz * (e + (fast ? 3.5 : 1.7));
-            if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 1.7) || (!hushed(x, z) && treeCleared(x, z)) || nearJunction(x, z, 8) || near2(zebras, x, z, 4) || near2(treePts, x, z, 6) || lampNear(x, z, 2.5) || nearFence(x, z, 1.3) || nearBridge(x, z)) continue;
+            if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 1.7) || (!hushed(x, z) && treeCleared(x, z)) || nearJunction(x, z, 8) || nearPoint(zebras, x, z, 4) || nearPoint(treePts, x, z, 6) || lampNear(x, z, 2.5) || nearFence(x, z, 1.3) || nearBridge(x, z)) continue;
             const y = groundY(x, z); if (y < 1.0 || Math.abs(y - groundY(cx, cz)) > 1.5 || fall(x, z) > 0.3) continue;
             const sp = spOf(pickBy(mix, tspot(x, z, 5)), x, z);
             if (placeTree(x, z, sp.m, 1.05 + 0.25 * tspot(x, z, 9), sp.t)) tn++;
@@ -1908,7 +1899,6 @@ function* generate(S, BUD) {
   {
     const POLE_ROADS = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'service']);   // (half of the service lanes)
     const pspot = (x, z, k) => hash3(x * 0.41 + k, z * 0.29, k * 2.3);
-    const near2 = (list, x, z, r) => { for (const q of list) if (hyp2(q[0] - x, q[1] - z) < r) return true; return false; };
     // the tram avenues carry their own overhead lines: no pole row of this beside them (a tram rail within 35 m)
     const trams = [];
     for (const ln of S.tram || []) for (let i = 0; i + 3 < ln.length; i += 2) {
@@ -1959,7 +1949,7 @@ function* generate(S, BUD) {
         let s = carry;
         for (; s < L2; s += 38 + 8 * pspot(a[0] + s, a[1], 4)) {
           const cx = a[0] + tx * s, cz = a[1] + tz * s;
-          if (!inBounds(cx, cz) || nearJunction(cx, cz, 5) || near2(zebras, cx, cz, 3)) { prev = null; continue; }
+          if (!inBounds(cx, cz) || nearJunction(cx, cz, 5) || nearPoint(zebras, cx, cz, 3)) { prev = null; continue; }
           const e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) { prev = null; continue; }
           const x = cx + nx * (e + 1.0), z = cz + nz * (e + 1.0);
           if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 0.9) || occHit(x, z, 0.5) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z) || (trams.length && nearTram(x, z))) { prev = null; continue; }
@@ -1996,7 +1986,7 @@ function* generate(S, BUD) {
             if (!inBounds(cx, cz) || pspot(cx, cz, 12) > 0.5 + 0.5 * bu) continue;
             const e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) continue;
             const x = cx + nx * (e + 0.7), z = cz + nz * (e + 0.7);
-            if (!inBounds(x, z) || road(x, z) || raisedMask(x, z) || inB(x, z) || nearWall(x, z, 0.8) || nearJunction(x, z, 6) || near2(zebras, x, z, 3) || lampHere(x, z, 30) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z)) continue;
+            if (!inBounds(x, z) || road(x, z) || raisedMask(x, z) || inB(x, z) || nearWall(x, z, 0.8) || nearJunction(x, z, 6) || nearPoint(zebras, x, z, 3) || lampHere(x, z, 30) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z)) continue;
             const y = groundY(x, z); if (y < 0.8 || Math.abs(y - groundY(cx, cz)) > 1.8 || fall(x, z) > 0.4) continue;
             put('lamp_pole', x, y, z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5); nl++;
           }

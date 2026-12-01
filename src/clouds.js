@@ -27,12 +27,12 @@
 // The weather (src/weather.js, WX) sets how many there are: each cloud has a rank, and shows as the coverage passes it, growing as it fades in. The 84
 // as shipped are ranked 0 to 0.85 (the four over the mountains first: a clear day keeps a little build-up there), so coverage 1 is the sky as it was;
 // EXTRA more, ranked above 1, come in for an overcast or rainy sky, which also makes them bigger and greyer underneath.
+import { smoothstep } from './math.js';
 import * as THREE from 'three';
 import { groundY, rng } from './core.js';
 import { WX } from './weather.js';
 
 const { clamp, lerp } = THREE.MathUtils;
-const ss = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
 const SEED = 0x5a1e4d07;
 const TILE = 20000;                           // the wrapped field (m)
 const FADE0 = 8000, FADE1 = 9600;             // clouds fade out between these (horizontal distance), before the wrap at 10 km
@@ -81,7 +81,7 @@ function puffTexture() {
       const n1 = noise(px * 8 + 3.1 * v, py * 8), n2 = noise(px * 19 + 7, py * 19 + 5.3 * v);
       const h = sum / 0.32 + (n1 - 0.5) * 0.6 + (n2 - 0.5) * 0.35;   // the noise only frays the edges: nothing outside the lobes
       const rad = Math.sqrt(px * px + py * py);
-      const a = ss(0.1, 0.8, h) * ss(0, 0.05, sum) * ss(0.5, 0.36, rad);
+      const a = smoothstep(0.1, 0.8, h) * smoothstep(0, 0.05, sum) * smoothstep(0.5, 0.36, rad);
       // tilt the normal a little with the noise too, so the lit side is not a set of perfect domes
       const tx = nx * 0.85 + (n1 - 0.5) * 0.5, ty = ny * 0.85 + (n2 - 0.5) * 0.4, tl = Math.min(1, Math.sqrt(tx * tx + ty * ty));
       const kx = tl > 0.98 ? tx / tl * 0.98 : tx, ky = tl > 0.98 ? ty / tl * 0.98 : ty;
@@ -287,7 +287,7 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
       hi = Math.max(hi, y); sum += y;
     }
     const mean = sum / 5;
-    c.kT = mean < 2 ? 0.5 : 0.85 + 0.75 * ss(40, 700, mean);        // smaller over the sea, bigger over the mountains
+    c.kT = mean < 2 ? 0.5 : 0.85 + 0.75 * smoothstep(40, 700, mean);        // smaller over the sea, bigger over the mountains
     c.baseT = Math.max(c.base0, hi + 200 + 0.2 * c.H * (c.kT - 1));
     c.sx = c.x; c.sz = c.z;
   }
@@ -300,7 +300,7 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
     // -- colours, from what src/daynight.js put on the lights this frame (linear). The direct light is the sun by day and the moon at night (SUN_DIR).
     U.uL.value.copy(SUN_DIR);
     _c.copy(sun.color).multiplyScalar(sun.intensity * 0.55 * (1 - 0.55 * night));   // moonlit, but faint
-    const sat = lerp(0.35, 1, Math.max(ss(0.45, 0.1, SUN_DIR.y), night));   // the game's sun is golden all day: high up the clouds read white, low (morning, evening) they take its colour
+    const sat = lerp(0.35, 1, Math.max(smoothstep(0.45, 0.1, SUN_DIR.y), night));   // the game's sun is golden all day: high up the clouds read white, low (morning, evening) they take its colour
     const l = LUM(_c); _c.r = lerp(l, _c.r, sat); _c.g = lerp(l, _c.g, sat); _c.b = lerp(l, _c.b, sat);
     U.uSun.value.copy(_c);
     U.uSkyA.value.copy(hemi.color).multiplyScalar(hemi.intensity * 1.9);
@@ -324,9 +324,9 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
       let x = c.x0 - cam.x, z = c.z0 - cam.z;
       if (!c.fixed) { x += dx0; z += dz0; }
       x -= Math.round(x / TILE) * TILE; z -= Math.round(z / TILE) * TILE;
-      const dh = Math.sqrt(x * x + z * z), fade = 1 - ss(FADE0, FADE1, dh);
+      const dh = Math.sqrt(x * x + z * z), fade = 1 - smoothstep(FADE0, FADE1, dh);
       c.x = x + cam.x; c.z = z + cam.z;
-      c.a = ss(c.rank, c.rank + 0.12, WX.cov);   // the weather: shown as the coverage passes its rank, growing as it comes
+      c.a = smoothstep(c.rank, c.rank + 0.12, WX.cov);   // the weather: shown as the coverage passes its rank, growing as it comes
       if (fade <= 0 || c.a <= 0) { c.seen = false; continue; }
       c.g = WX.cSize * (0.55 + 0.45 * c.a);
       const jumped = Math.abs(c.x - c.sx) + Math.abs(c.z - c.sz) > 1500;   // first sight, a wrap or a teleport: read the ground and take it at once
@@ -337,7 +337,7 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
       }
       c.seen = true;
       const ck = c.k * c.g, H = c.H * c.k * (0.8 + 0.4 * c.k) * c.g, top = c.base + H * 1.05, alpha = fade * c.op * opK * c.a;   // over the mountains they also tower
-      const lod = lowTier ? 1 : ss(LOD0, LOD1, Math.sqrt(dh * dh + (c.base - cam.y) ** 2)), np = lod >= 1 ? c.keep : c.puffs.length;
+      const lod = lowTier ? 1 : smoothstep(LOD0, LOD1, Math.sqrt(dh * dh + (c.base - cam.y) ** 2)), np = lod >= 1 ? c.keep : c.puffs.length;
       const k = ck * (1 + 0.2 * lod);
       const cy = cam.y - c.base, cr = c.W * ck * 0.9;
       const close = dh < cr + 50 && cy > -100 && cy < H + 100;   // the camera may be in this one
@@ -349,7 +349,7 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
         const P = c.puffs[p], br = 1 + 0.05 * Math.sin(drift * 0.07 + P.seed * 40);   // puffs breathe a little
         const px = c.x + P.x * ck, py = c.base + P.y * H / c.H, pz = c.z + P.z * ck, r = P.r * k * br, pa = p < c.keep ? alpha : alpha * (1 - lod);
         const ex = px - cam.x, ey = py - cam.y, ez = pz - cam.z, d = Math.sqrt(ex * ex + ey * ey + ez * ez);
-        if (close) near = Math.max(near, 1 - ss(0.3 * r, 0.62 * r, d));
+        if (close) near = Math.max(near, 1 - smoothstep(0.3 * r, 0.62 * r, d));
         if (d < 0.19 * r || d - r > hidden || pa < 0.004) continue;   // faded out round the camera, lost in the fog, or gone: no quad to fill
         const o = n * STRIDE;
         stage[o] = px; stage[o + 1] = py; stage[o + 2] = pz; stage[o + 3] = r;
@@ -411,7 +411,7 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
   }
   function shPaint(c, buf) {   // one cloud's puffs (the body and the skirt: the towers stand over them), where they were at PIC.d0, projected onto sea level
     const cam = camera.position, dd = c.fixed ? 0 : drift - PIC.d0, x = c.x - WIND.x * dd, z = c.z - WIND.y * dd;
-    const a = (1 - ss(FADE0, FADE1, Math.hypot(x - cam.x, z - cam.z))) * c.op * c.a, ck = c.k * c.g;
+    const a = (1 - smoothstep(FADE0, FADE1, Math.hypot(x - cam.x, z - cam.z))) * c.op * c.a, ck = c.k * c.g;
     if (a < 0.01) return;
     const H = c.H * c.k * (0.8 + 0.4 * c.k) * c.g, mid = Math.min(255, Math.round((c.base + H * 0.5) / 8)), a2 = a * 255 * 2.5;   // 2.5: flat inside, a soft rim over the outer 60 %
     const { ax, az, ly, lx, lz, ox, oz } = PIC;
@@ -436,7 +436,7 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
   }
   function shadows(night) {
     // by day only: gone as the sun gets low (they stretch kilometres away from their clouds by then) and before the moon takes over the light
-    const k = SH_K * WX.shK * ss(0.07, 0.2, SUN_DIR.y) * ss(0.02, 0, night), L = CLOUD_U.uCloudL.value;   // (less sun under a grey sky: weaker patches, src/weather.js)
+    const k = SH_K * WX.shK * smoothstep(0.07, 0.2, SUN_DIR.y) * smoothstep(0.02, 0, night), L = CLOUD_U.uCloudL.value;   // (less sun under a grey sky: weaker patches, src/weather.js)
     if (k <= 0) { L.z = 0; shAll = true; return; }   // nothing to paint at night: a whole picture at once when the sun is back
     const cam = camera.position;
     if (Math.abs(cam.x - PIC.cx) + Math.abs(cam.z - PIC.cz) > 2000) shAll = true;   // a teleport: the picture round the old place is no use
@@ -466,7 +466,7 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
       const i = Math.floor((x - y * L.x - B.x) / TEX), j = Math.floor((z - y * L.y - B.y) / TEX);
       if (L.z <= 0 || i < 0 || j < 0 || i >= SS || j >= SS) return 1;
       const o = (j * SS + i) * 2, d = shBuf[front], mid = d[o + 1] * 8;
-      return 1 - L.z * d[o] / 255 * ss(mid + 60, mid - 60, y);
+      return 1 - L.z * d[o] / 255 * smoothstep(mid + 60, mid - 60, y);
     },
     setOn(v) { on = !!v; mesh.visible = on; if (skyCov) skyCov.value = on ? 0 : cov0; if (!on) CLOUD_U.uCloudL.value.z = 0; else shAll = true; },   // tests: off is the sky as it was before (same page, same tiles), shadows too
     setCull(v) { cull = !!v; },   // tests: every cloud written, in view or not (the picture must be the same)

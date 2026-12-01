@@ -1,8 +1,10 @@
 // Fares of the free-roam events: tourists (hungry, centro), regular taxi rides, "a pulle" (Viale Diana, day and night) and the urgent long runs.
 // A person on the kerb hailed the lapa (src/event-calls.js); this module takes over once the lapa stops: board, ride along the baked route
-// (src/event-routes.js) before the clock runs out, drop. Pay = fare by distance + a tip that grows with speed (time left) + small tips for
+// (assets/missions/event-routes.json) before the clock runs out, drop. Pay = fare by distance + a tip that grows with speed (time left) + small tips for
 // drifts, two wheels and close calls. Hitting pedestrians or cars costs nothing. Pay goes to the Garage wallet through 'pd-fare' (src/garage.js).
 // createFares(X) -> { start(slot), update(dt), stop(), active(), stigghiola() }; X is the context built in src/missions.js.
+import { randomBetween, randomChoice } from './rng.js';
+import { clamp } from './math.js';
 import { esc } from './esc.js';
 import { formatClock, missionDistance } from './hud.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
@@ -12,16 +14,11 @@ const { TOURIST, DRIVER, FAVORITA, NIGHT_CLIENTS, PULLE, URGENT_LINES, NATIONS, 
 const favoritaFor = id => FAVORITA_VARIANTS[id] ? { ...FAVORITA, client: { ...FAVORITA.client, ...FAVORITA_VARIANTS[id] } } : FAVORITA;
 const { PAY_X } = economyData;
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const rand = (a, b) => a + Math.random() * (b - a);
-const pick = a => a[(Math.random() * a.length) | 0];
 const TOURIST_POOL = ['tourist', 'tourist2', 'tourist', 'tourist2', 'borsa', 'signora2', 'teen2', 'suit2', 'kid2', 'teen'];
-const LOCAL_POOL = ['suit', 'suit2', 'signora', 'signora2', 'borsa', 'shopper', 'ragazzo', 'ragazzo2', 'nonno', 'coppola', 'teen'];
-const NIGHT_POOL = ['nightboy', 'nightgirl', 'nightboy2', 'nightgirl2', 'nightgirl3', 'tifoso'];
 const fmtTpl = (tpl, d) => tpl.replace('{place}', d.name).replace('{food_en}', d.food_en || '').replace('{food_de}', d.food_de || '').replace('{food_fr}', d.food_fr || '');
 
 export function createFares(X) {
-  const { car, pedestrians, groundAt, T, hud, eur, speed, say, driverPos, seatPos, seatFn, toast } = X;
+  const { car, pedestrians, T, hud, eur, speed, say, driverPos, seatPos, seatFn, toast } = X;
   let f = null, lastDest = null, pedHits = 0, prevScrape = 0, prevSpeed = 0, clockT = 0;
   if (pedestrians.onKnock) pedestrians.onKnock(() => { pedHits++; });
   const natPick = () => { let r = Math.random() * NATIONS.reduce((a, n) => a + n[1], 0); for (const [k, w] of NATIONS) if ((r -= w) <= 0) return k; return 'en'; };
@@ -30,18 +27,18 @@ export function createFares(X) {
     const SL = f.story && f.story[key];   // a fare with a story (STORIES in assets/missions/lines.json): its lines replace the usual ones for that key; 'ambient' ones come in order, then the usual random ones
     if (SL) {
       const L = Array.isArray(SL) ? SL : SL[f.nat] || SL.en;
-      if (key !== 'ambient') { say(pick(L), seatPos, delay); return; }
+      if (key !== 'ambient') { say(randomChoice(L), seatPos, delay); return; }
       if (f.storyN < L.length) { say(L[f.storyN++], seatPos, delay); return; }
     }
     const L = f.friend ? (FRIEND[f.friend][key] || null) : f.cl ? (f.cl.client[key] || f.cl.client.ambient) : f.urgent ? (URGENT_LINES[key] || []) : f.sub === 'tourist' || f.sub === 'pulle' ? (TOURIST[key] && (TOURIST[key][f.nat] || TOURIST[key].en)) : null;
     if (key === 'ambient' && f.cl && f.cl.seq) { if (f.seqN < L.length) say(L[f.seqN++], seatPos, delay); else f.seqDone = true; return; }   // a client whose lines come in order (U cuinnutu): none left, none said
-    if (L && L.length) say(pick(L), seatPos, delay);
+    if (L && L.length) say(randomChoice(L), seatPos, delay);
   };
   const dline = (key, delay = 1.4) => {
     if (key === 'ambient' && f && f.seqDone) return;   // his lines are over, so is the driver's answer
     if (f && f.story && f.sub === 'taxi' && (key === 'ambient' || key === 'arrive')) return;   // the usual driver lines are about a meal: a taxi passenger with a story is not going to one
     const L = f && f.cl ? f.cl.driver[key] : f && f.urgent && key === 'board' ? URGENT_LINES.driver : null;
-    const src = L || DRIVER[key]; if (src) say(pick(src), driverPos, delay);
+    const src = L || DRIVER[key]; if (src) say(randomChoice(src), driverPos, delay);
   };
   function tip(amount, label) { amount *= PAY_X; f.tips += amount; toast('+' + eur(amount), label); }
 
@@ -50,14 +47,14 @@ export function createFares(X) {
   // quote(slot): the ride is chosen before the passenger is met, so that a call (src/mission-director.js) can say where it goes and what it pays; start() then takes that very ride
   function quote(slot) {
     if (slot.street) { if (!slot.ride) return null; slot.quoted = slot.ride; }   // a ride from anywhere (src/fare-street.js): its destination and length are chosen there, and it has no baked route
-    else { const opts = routesOf(slot); if (!opts.length) return null; slot.quoted = pick(opts); }
+    else { const opts = routesOf(slot); if (!opts.length) return null; slot.quoted = randomChoice(opts); }
     return { pay: basePay(slot, slot.quoted[1]), dest: X.destInfo(slot.quoted[0]).name };
   }
   function start(slot) {
     const sub = slot.sub, urgent = slot.kind === 'urgent', night = X.isNight();
     const opts = routesOf(slot);
     if (!slot.quoted && !opts.length) { X.endEvent(false); return; }
-    const [destId, len, flat] = slot.quoted || pick(opts); lastDest = destId; slot.quoted = null;
+    const [destId, len, flat] = slot.quoted || randomChoice(opts); lastDest = destId; slot.quoted = null;
     const dest = X.destInfo(destId);
     const pts = flat;
     f = { slot, sub, urgent, friend: slot.friend || null, nat: natPick(), pulleNight: sub === 'pulle' && night, cl: slot.nc ? NIGHT_CLIENTS[slot.nc] : sub === 'pulle' && night ? favoritaFor(slot.id) : null, story: slot.kind === 'fare' && !slot.friend ? STORIES[slot.id.slice(5)] || null : null, storyN: 0, dest, len, pts, chars: slot.callers.slice().map((id, i) => ({ id, seated: false, slot: i, next: 0 })), phase: 'board', doorT: 0,
@@ -66,7 +63,7 @@ export function createFares(X) {
     // a second tourist sometimes
     if (sub === 'tourist' && f.chars.length === 1 && Math.random() < 0.4) {
       const i0 = pedestrians.info(f.chars[0].id);
-      if (i0) { const id = pedestrians.spawnScripted(pick(TOURIST_POOL), i0.x + 0.8, i0.z + 0.4); if (id >= 0) f.chars.push({ id, seated: false, slot: 1, next: 0 }); }
+      if (i0) { const id = pedestrians.spawnScripted(randomChoice(TOURIST_POOL), i0.x + 0.8, i0.z + 0.4); if (id >= 0) f.chars.push({ id, seated: false, slot: 1, next: 0 }); }
     }
     // pay and clock
     f.base = basePay(slot, len);
@@ -83,14 +80,14 @@ export function createFares(X) {
     X.calls.hideBeacon();
     if (f.pts) X.guide.path(f.pts); else X.guide.to(f.dest.x, f.dest.z);   // no baked route (a ride from anywhere): the guide finds the way
     X.destBeacon.set(f.dest.x, f.dest.z); X.destBeacon.show(true); X.destMarker = X.addMarker(f.dest.x, f.dest.z, '#ffd24a', 8, 'target');
-    if (f.urgent) { say(pick(X.URGENT_DEF[f.slot.id].say), seatPos, 0.2); tline('board', 2.2); dline('board', 3.6); }
+    if (f.urgent) { say(randomChoice(X.URGENT_DEF[f.slot.id].say), seatPos, 0.2); tline('board', 2.2); dline('board', 3.6); }
     else if (f.sub === 'pulle' || f.sub === 'nightc') {
-      if (f.cl) { say(pick(f.cl.client.ask), seatPos, 0.2); say(pick(f.cl.driver.ask), driverPos, 2.6); say(pick(f.cl.driver.depart), driverPos, 5); }
-      else { say(pick(PULLE.ask), seatPos, 0.2); say(pick(PULLE.driver), driverPos, 2.8); }
+      if (f.cl) { say(randomChoice(f.cl.client.ask), seatPos, 0.2); say(randomChoice(f.cl.driver.ask), driverPos, 2.6); say(randomChoice(f.cl.driver.depart), driverPos, 5); }
+      else { say(randomChoice(PULLE.ask), seatPos, 0.2); say(randomChoice(PULLE.driver), driverPos, 2.8); }
     } else if (f.sub === 'tourist') {
-      say(fmtTpl(pick(TOURIST.ask[f.nat] || TOURIST.ask.en), f.dest), seatPos, 0.2, 9);
-      say(pick(f.dest.meusa ? DRIVER.askMeusa : DRIVER.ask), driverPos, 1.8); say(pick(DRIVER.depart), driverPos, 3.6);
-    } else { say(T('Mi puaitti a ' + f.dest.name + ', per favore.', 'Take me to ' + f.dest.name + ', please.'), seatPos, 0.2, 9); say(pick(DRIVER.depart), driverPos, 2); }
+      say(fmtTpl(randomChoice(TOURIST.ask[f.nat] || TOURIST.ask.en), f.dest), seatPos, 0.2, 9);
+      say(randomChoice(f.dest.meusa ? DRIVER.askMeusa : DRIVER.ask), driverPos, 1.8); say(randomChoice(DRIVER.depart), driverPos, 3.6);
+    } else { say(T('Mi puaitti a ' + f.dest.name + ', per favore.', 'Take me to ' + f.dest.name + ', please.'), seatPos, 0.2, 9); say(randomChoice(DRIVER.depart), driverPos, 2); }
   }
 
   function updateBoard(dt) {
@@ -121,7 +118,7 @@ export function createFares(X) {
     if (f.sub === 'pulle' && !f.glam && Math.hypot(car.x - f.dest.x, car.z - f.dest.z) < 450) spawnGlam();
     f.left -= dt;
     for (const k in ev) if (ev[k] > 0) ev[k] = Math.max(0, ev[k] - dt);
-    ev.drift = ev.drift || 0; ev.wheels = ev.wheels || 0; ev.miss = ev.miss || 0; ev.wall = ev.wall || 0; ev.ped = ev.ped || 0; ev.fast = ev.fast || 0; ev.chat = ev.chat === undefined ? (f.story ? rand(16, 22) : rand(10, 18)) : ev.chat;   // a story's first line comes after the ask; this timer is counted down twice as fast (the loop over ev above takes it too), so 8 to 11 s
+    ev.drift = ev.drift || 0; ev.wheels = ev.wheels || 0; ev.miss = ev.miss || 0; ev.wall = ev.wall || 0; ev.ped = ev.ped || 0; ev.fast = ev.fast || 0; ev.chat = ev.chat === undefined ? (f.story ? randomBetween(16, 22) : randomBetween(10, 18)) : ev.chat;   // a story's first line comes after the ask; this timer is counted down twice as fast (the loop over ev above takes it too), so 8 to 11 s
     // small tips
     f.driftAcc = (car.drift > 0.55 && sp > 7) ? (f.driftAcc || 0) + dt : Math.max(0, (f.driftAcc || 0) - dt * 2);
     if (f.driftAcc >= 1) { f.driftAcc = 0; tip(1.5, T('Sciddicata!', 'Drift!')); if (Math.random() < 0.5) { tline('drift'); dline('drift'); } }
@@ -141,7 +138,7 @@ export function createFares(X) {
     prevScrape = car.scrape; prevSpeed = sp;
     if (pedHits > 0) { pedHits = 0; if (ev.ped <= 0) { ev.ped = 1.0; tline('hitPed'); dline('hitPed', 1.8); } }
     ev.chat -= dt;
-    if (ev.chat <= 0) { ev.chat = f.cl && f.cl.seq ? rand(28, 44) : rand(14, 24); if (!f.urgent) { tline('ambient'); dline('ambient', 1.8); } }
+    if (ev.chat <= 0) { ev.chat = f.cl && f.cl.seq ? randomBetween(28, 44) : randomBetween(14, 24); if (!f.urgent) { tline('ambient'); dline('ambient', 1.8); } }
     if (f.wantsStig && !f.sniffed) for (const v of X.vendors) if (v.kind === 'stigghiola' && v.cd <= 0 && Math.hypot(v.x - car.x, v.z - car.z) < 55) { f.sniffed = true; tline('smell'); toast(T('Chi prufumu!', 'What a smell!'), T('I turisti vonnu na stigghiola', 'The tourists want a stigghiola')); break; }
     if (f.left < 12 && !f.lateSaid) { f.lateSaid = true; tline('late'); dline('late'); }
     const d = Math.hypot(car.x - f.dest.x, car.z - f.dest.z);
@@ -172,7 +169,7 @@ export function createFares(X) {
     });
     if (!ok) {
       tline('fail'); dline('fail', 2.0);
-      if (f.sub === 'pulle' && !f.pulleNight) say(pick(PULLE.fail), seatPos, 0.5);
+      if (f.sub === 'pulle' && !f.pulleNight) say(randomChoice(PULLE.fail), seatPos, 0.5);
       hud.result(`<h3>${T('Tiempu scadutu!', 'Time is up!')}</h3><div class="row"><span>${T('I passiggeri scinnunu e un pàganu', 'The passengers get out and do not pay')}</span></div>`, 3);
       f.total = 0; return;
     }
@@ -184,10 +181,10 @@ export function createFares(X) {
     f.total = total; X.addFare(total);
     tline('arrive'); dline('arrive', 2.0);
     if (f.sub === 'pulle') {
-      say(pick(f.pulleNight ? f.cl.client.arrive : PULLE.arrive), seatPos, 0.8);
+      say(randomChoice(f.pulleNight ? f.cl.client.arrive : PULLE.arrive), seatPos, 0.8);
       const sorted = (f.glam || []).slice().sort((a, b) => Math.abs(a.along) - Math.abs(b.along));
       sorted.slice(0, 3).forEach((g, i) => say(FAVORITA.chorus[(i + (Math.random() < 0.5 ? 0 : 1)) % FAVORITA.chorus.length], X.charHead(g.id), 3.6 + i * 1.5));
-      if (f.pulleNight && sorted.length && f.chars[0]) say(pick(FAVORITA.client.caught), X.charHead(f.chars[0].id), 8);
+      if (f.pulleNight && sorted.length && f.chars[0]) say(randomChoice(FAVORITA.client.caught), X.charHead(f.chars[0].id), 8);
     }
     hud.result(`<h3>${esc(d.name)}</h3>
       <div class="row"><span>${T('Cuoisa', 'Fare')}</span><span>${eur(f.base)}</span></div>

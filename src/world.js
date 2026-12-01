@@ -16,10 +16,10 @@
 // close) are built before the rest of the ring, and visiblePending() counts what those tiles and the far city chunks in view still need,
 // so the loading screen and the start transition lift as soon as the view is complete instead of waiting for the whole ring.
 import * as THREE from 'three';
-import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, weld, SegmentBuckets } from './core.js';
+import { D, hooks, groundY, inNear, boundedRing, pairs, signedArea, inPoly, canvasTex, weld, SegmentBuckets } from './core.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from './streets.js';
 import * as workPool from './work-pool.js';
-import { PALETTE, terrainBuffers } from './terrain-task.js';
+import { PALETTE, PV_C, PV_M, RF_M, chamfer, inFlat, paintRoadEdge, pavingRaster, roadAt, sampleField, smooth, terrainBuffers, wallDensity } from './terrain-task.js';
 import { slice, sliceOver } from './slice.js';
 import { buildBuildingsIter, warmBuildings } from './buildings.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
@@ -36,13 +36,11 @@ import { pitchGround, pitchDepth } from './stadium-ground.js';
 import { dumpGround, dumpSurf } from './discarica-ground.js';   // the pit and the pad of the landfill mission (src/discarica.js)
 import { raveGround, raveSurf, raveWood, raveWoodTile } from './rave-ground.js';   // the dance floor of the rave in the woods of Monte Pellegrino and its track (src/rave.js)
 import { treeCleared } from './tree-clear.js';
-import { initQuays, registerQuays, unregisterQuays, carve as carveQuay, tileQuays, buildQuayMeshes, disposeQuayMeshes } from './quays.js';   // the harbour's quays (board item n10)
+import { initQuays, registerQuays, unregisterQuays, carve as carveQuay, tileQuays, buildQuayMeshes, clearQuayMeshRegistration } from './quays.js';   // the harbour's quays (board item n10)
 import { CENTRO_LANDMARKS } from './landmarks.js';   // the centro landmark models: built here, when the tiles under them have loaded
 
 const T = 500;
 const nk = (i, j) => (i + 200) * 1000 + (j + 200);
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-function inFlat(f, x, z) { let c = false; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) { const zi = f[i + 1], zj = f[j + 1]; if ((zi > z) !== (zj > z) && x < (f[j] - f[i]) * (z - zi) / (zj - zi) + f[i]) c = !c; } return c; }   // point in a flat [x, z, ...] ring, no allocation (roofAt)
 
 // ---------- configuration (URL overrides for tuning: rfull, rlow, tricap) ----------
 const Q = new URLSearchParams(location.search);
@@ -302,9 +300,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     hooks.bounds = [M.bbox[0], M.bbox[1], M.bbox[2], M.bbox[3]];
     hooks.ground = (x, z) => { const y = tileGround(x, z); return y === undefined ? y : dumpGround(x, z, raveGround(x, z, pitchGround(x, z, carveQuay(x, z, carve(x, z, y))))); }; // + the river trenches and tunnel cuttings (src/bridges.js), then the platform of the stadium's playing area (src/stadium-ground.js) and the dance floor of the rave (src/rave-ground.js), then the pad and the pit of the landfill (src/discarica-ground.js)
     hooks.level = levelY; hooks.fall = carTick; hooks.cutPieces = cutPieces; hooks.inCut = inCut;   // (the street layers and the fences split along / are cut short at the walls of a tunnel's cutting, src/streets.js, src/fences.js)
-    { const pts = pairs(M.land); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-      for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-      landPoly = { pts, x0, z0, x1, z1, islands: (M.islands || []).map(pairs) }; }
+    landPoly = boundedRing(M.land);
+    landPoly.islands = (M.islands || []).map(pairs);
     world.manifest = M;
   }).catch(e => console.error('[world] manifest failed', e));
 
@@ -494,72 +491,30 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // Where the tile data has no paving polygon, the terrain between blocks (a square, a courtyard, the yard of a housing estate) was drawn as the pale blotchy ground of the open country.
   // A 5 m field over the tile and 50 m beyond it (the neighbours' buildings count, so a tile border shows no seam) gives the distance to the nearest wall and how crowded the walls are
   // within 45 m; terrainMesh paves the ground that is both close to walls and in a built-up quarter, unless a land cover polygon (park, wood, sand, field) says otherwise.
-  const PV_C = 5, PV_M = 50, PV_N = Math.round((T + 2 * PV_M) / PV_C) + 1;
+  const PV_N = Math.round((T + 2 * PV_M) / PV_C) + 1;
   function* paveFieldIter(t, ds) {   // ds: the data of the tile and its eight neighbours (neighbourData), when the caller has fixed them
-    const x0 = t.i * T - PV_M, z0 = t.j * T - PV_M, n = PV_N, seed = new Uint8Array(n * n), seedR = new Uint8Array(n * n), x1 = x0 + (n - 1) * PV_C, z1 = z0 + (n - 1) * PV_C;   // seedR: the edges of the raised and paving polygons
-    let any = 0;
-    const mark = (ax, az, bx, bz, seed) => {
-      const len = Math.hypot(bx - ax, bz - az), k = Math.max(1, Math.ceil(len / (PV_C * 0.5)));
-      for (let q = 0; q <= k; q++) {
-        const x = ax + (bx - ax) * q / k, z = az + (bz - az) * q / k, i = Math.round((x - x0) / PV_C), j = Math.round((z - z0) / PV_C);
-        if (i >= 0 && j >= 0 && i < n && j < n) { seed[j * n + i] = 1; any++; }
-      }
-    };
-    const ring = (p, sd = seed) => {
-      const m = p.length >> 1; if (m < 3) return;
-      let lx = 1e9, hx = -1e9, lz = 1e9, hz = -1e9;
-      for (let q = 0; q < m; q++) { const x = p[2 * q], z = p[2 * q + 1]; if (x < lx) lx = x; if (x > hx) hx = x; if (z < lz) lz = z; if (z > hz) hz = z; }
-      if (hx < x0 || lx > x1 || hz < z0 || lz > z1) return;
-      for (let q = 0; q < m; q++) { const r = (q + 1) % m; mark(p[2 * q], p[2 * q + 1], p[2 * r], p[2 * r + 1], sd); }
-    };
+    const x0 = t.i * T - PV_M, z0 = t.j * T - PV_M, n = PV_N, seed = new Uint8Array(n * n), seedR = new Uint8Array(n * n);
+    const raster = pavingRaster(x0, z0, n);
+    const ring = (p, cells = seed) => raster.paintRing(p, 0, p.length, cells);
     for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
       const o = di === 0 && dj === 0 ? t : tiles.get(nk(t.i + di, t.j + dj)), d = ds ? ds[(di + 1) * 3 + dj + 1] : (o && o.data) || cache.get(nk(t.i + di, t.j + dj));
       if (d && d.buildings) for (const b of d.buildings) { if (b.yb) continue; ring(b.p); if (b.holes) for (const h of b.holes) ring(h); if (sliceOver()) yield; }
       if (d && d.streets) for (const l of ['raised', 'paving']) for (const poly of d.streets[l] || []) { ring(poly[0], seedR); if (sliceOver()) yield; }
     }
-    if (!any) return null;
-    // distance to the nearest wall cell, and to the nearest edge of a pavement or square polygon (chamfer, metres)
-    const D2 = PV_C * Math.SQRT2;
-    const chamfer = function* (sd) {
-      const dist = new Float32Array(n * n).fill(1e4);
-      for (let q = 0; q < n * n; q++) if (sd[q]) dist[q] = 0;
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        const q = j * n + i; let v = dist[q];
-        if (i > 0) v = Math.min(v, dist[q - 1] + PV_C); if (j > 0) { v = Math.min(v, dist[q - n] + PV_C); if (i > 0) v = Math.min(v, dist[q - n - 1] + D2); if (i < n - 1) v = Math.min(v, dist[q - n + 1] + D2); }
-        dist[q] = v;
-        if (i === 0 && sliceOver()) yield;
-      }
-      for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) {
-        const q = j * n + i; let v = dist[q];
-        if (i < n - 1) v = Math.min(v, dist[q + 1] + PV_C); if (j < n - 1) { v = Math.min(v, dist[q + n] + PV_C); if (i < n - 1) v = Math.min(v, dist[q + n + 1] + D2); if (i > 0) v = Math.min(v, dist[q + n - 1] + D2); }
-        dist[q] = v;
-        if (i === 0 && sliceOver()) yield;
-      }
-      return dist;
-    };
-    const dist = yield* chamfer(seed), dr = yield* chamfer(seedR);
-    // crowding: share of the cells within 45 m that hold a wall (summed-area table)
-    const S = new Int32Array((n + 1) * (n + 1)), dens = new Float32Array(n * n), R = 9;
-    for (let j = 0; j < n; j++) { let row = 0; for (let i = 0; i < n; i++) { row += seed[j * n + i]; S[(j + 1) * (n + 1) + i + 1] = S[j * (n + 1) + i + 1] + row; } }
-    for (let j = 0; j < n; j++) { for (let i = 0; i < n; i++) {
-      const a = Math.max(0, i - R), b = Math.min(n, i + R + 1), c = Math.max(0, j - R), e = Math.min(n, j + R + 1);
-      dens[j * n + i] = (S[e * (n + 1) + b] - S[c * (n + 1) + b] - S[e * (n + 1) + a] + S[c * (n + 1) + a]) / ((b - a) * (e - c));
-    } if (sliceOver()) yield; }
+    if (!raster.seeded) return null;
+    const dist = yield* chamfer(seed, n, null, sliceOver), dr = yield* chamfer(seedR, n, null, sliceOver);
+    const dens = yield* wallDensity(seed, n, sliceOver);
     return { x0, z0, n, dist, dens, dr };
   }
-  const paveAt = (f, a, x, z) => {   // bilinear sample of one of the field arrays
-    const fx = Math.min(f.n - 1.001, Math.max(0, (x - f.x0) / PV_C)), fz = Math.min(f.n - 1.001, Math.max(0, (z - f.z0) / PV_C)), i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, q = j * f.n + i;
-    return (a[q] * (1 - tx) + a[q + 1] * tx) * (1 - tz) + (a[q + f.n] * (1 - tx) + a[q + f.n + 1] * tx) * tz;
-  };
 
   // ---------- the ground beside a carriageway ----------
   // A 5 m field over the tile and 30 m beyond it: the distance (m) to the nearest drivable road centre line (bridges and tunnels do not count; the neighbours' roads do, so a tile border shows no seam).
   // terrainMesh paints the bank of a road bench as earth and scrub instead of limestone, and the first metres of flat ground beside the asphalt as a worn shoulder (photos of the outskirts: scrub,
   // dry grass and a hard shoulder up to the kerb, where the terrain was pale ochre limestone all the way).
-  const RF_M = 30, RF_N = Math.round((T + 2 * RF_M) / PV_C) + 1;
+  const RF_N = Math.round((T + 2 * RF_M) / PV_C) + 1;
   function* roadFieldIter(t, ds) {
     const x0 = t.i * T - RF_M, z0 = t.j * T - RF_M, n = RF_N, x1 = x0 + (n - 1) * PV_C, z1 = z0 + (n - 1) * PV_C, dist = new Float32Array(n * n).fill(1e4);
-    let any = 0;
+    let seeded = false;
     for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
       const o = di === 0 && dj === 0 ? t : tiles.get(nk(t.i + di, t.j + dj)), d = ds ? ds[(di + 1) * 3 + dj + 1] : (o && o.data) || cache.get(nk(t.i + di, t.j + dj));
       if (!d || !d.roads) continue;
@@ -567,38 +522,18 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         if (r.tn || r.br || !DRIVABLE.has(r.k) || r.k === 'service' || !r.p) continue;
         const p = r.p;
         for (let q = 0; q + 3 < p.length; q += 2) {
-          const ax = p[q], az = p[q + 1], bx = p[q + 2], bz = p[q + 3];
-          if (Math.max(ax, bx) < x0 || Math.min(ax, bx) > x1 || Math.max(az, bz) < z0 || Math.min(az, bz) > z1) continue;
-          const k = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / (PV_C * 0.5)));
-          for (let u = 0; u <= k; u++) { const i = Math.round((ax + (bx - ax) * u / k - x0) / PV_C), j = Math.round((az + (bz - az) * u / k - z0) / PV_C); if (i >= 0 && j >= 0 && i < n && j < n) { dist[j * n + i] = 0; any++; } }
+          if (paintRoadEdge(dist, x0, z0, x1, z1, n, p[q], p[q + 1], p[q + 2], p[q + 3])) seeded = true;
         }
         if (sliceOver()) yield;
       }
     }
-    if (!any) return null;
-    const D2 = PV_C * Math.SQRT2;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {   // chamfer, as paveField
-      const q = j * n + i; let v = dist[q];
-      if (i > 0) v = Math.min(v, dist[q - 1] + PV_C); if (j > 0) { v = Math.min(v, dist[q - n] + PV_C); if (i > 0) v = Math.min(v, dist[q - n - 1] + D2); if (i < n - 1) v = Math.min(v, dist[q - n + 1] + D2); }
-      dist[q] = v;
-      if (i === 0 && sliceOver()) yield;
-    }
-    for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) {
-      const q = j * n + i; let v = dist[q];
-      if (i < n - 1) v = Math.min(v, dist[q + 1] + PV_C); if (j < n - 1) { v = Math.min(v, dist[q + n] + PV_C); if (i < n - 1) v = Math.min(v, dist[q + n + 1] + D2); if (i > 0) v = Math.min(v, dist[q + n - 1] + D2); }
-      dist[q] = v;
-      if (i === 0 && sliceOver()) yield;
-    }
+    if (!seeded) return null;
+    yield* chamfer(null, n, dist, sliceOver);
     return { x0, z0, n, dist };
   }
-  const roadAt = (f, x, z) => {   // metres to the nearest road centre line (bilinear)
-    if (!f) return 1e4;
-    const fx = Math.min(f.n - 1.001, Math.max(0, (x - f.x0) / PV_C)), fz = Math.min(f.n - 1.001, Math.max(0, (z - f.z0) / PV_C)), i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, q = j * f.n + i, a = f.dist;
-    return (a[q] * (1 - tx) + a[q + 1] * tx) * (1 - tz) + (a[q + f.n] * (1 - tx) + a[q + f.n + 1] * tx) * tz;
-  };
 
   // how crowded with walls the ground is within 45 m (0 to 1), asked for by the street layers that may turn a wide pavement into a yard (src/streets.js); the field is the one terrainMesh has just made for this stage
-  const densOf = t => { const f = t.pvf; return (x, z) => f ? paveAt(f, f.dens, x, z) : 0; };
+  const densOf = t => { const f = t.pvf; return (x, z) => f ? sampleField(f, f.dens, x, z) : 0; };
 
   // ---------- terrain mesh of a tile ----------
   function* terrainMesh(t, stride) {
@@ -684,8 +619,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         for (const pz of PAVEZ) if (x > pz.x0 - step && x < pz.x1 + step && z > pz.z0 - step && z < pz.z1 + step && inPoly(pz.pts, x, z)) { zoned = true; break; }
         if (zoned) { pav[j * n + i] = 1; _c.lerp(C.pave, 0.9); }
         else if (pvf && !covered && y > 1.6 && !(x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1)) {   // built-up ground with no paving polygon and no land cover over it
-          const dw = paveAt(pvf, pvf.dist, x, z), dp = paveAt(pvf, pvf.dr, x, z);
-          const w = (1 - smooth(28, 70, dw)) * smooth(0.06, 0.16, paveAt(pvf, pvf.dens, x, z)) * (1 - smooth(0.16, 0.34, slope)), h = histW(x, z);
+          const dw = sampleField(pvf, pvf.dist, x, z), dp = sampleField(pvf, pvf.dr, x, z);
+          const w = (1 - smooth(28, 70, dw)) * smooth(0.06, 0.16, sampleField(pvf, pvf.dens, x, z)) * (1 - smooth(0.16, 0.34, slope)), h = histW(x, z);
           // the first 3 m of ground beside the edge of a pavement or square polygon with a wall near (the apron of a row of shops or garages) is part of that pavement wherever it is; open ground further out is not
           const sl = Math.max(h, (1 - smooth(2.5, 4.5, dp)) * (1 - smooth(5, 8, dw)));
           if (w * sl > 0.004) { pav[j * n + i] = w * sl; _c.lerp(C.pave, w * sl * 0.9); }   // old town, or a strip: stone slabs
@@ -1220,17 +1155,16 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   const hash2 = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
   function* buildTrees(t) {
     const d = t.data, areas = (d.areas || []).filter(a => a.k === 'forest' || a.k === 'green').map(a => {
-      const pts = pairs(a.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-      for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-      return { pts, x0, z0, x1, z1, p: a.k === 'forest' ? 0.72 : Math.min(x1 - x0, z1 - z0) > 400 ? 0.36 : 0 }; // only a really big park (the Favorita) is a wood; the town parks (Foro Italico, the villas) get their trees from src/props.js, by species (n4)
+      const bounds = boundedRing(a.p);
+      // The woods have their own trees. The town parks use the props species selection.
+      bounds.p = a.k === 'forest' ? 0.72 : Math.min(bounds.x1 - bounds.x0, bounds.z1 - bounds.z0) > 400 ? 0.36 : 0;
+      return bounds;
     });
     if (!areas.length) return null;
     // building footprints (bbox grid), so no tree grows through a house
     const BC = 30, bg = new Map();
     for (const b of d.buildings) {
-      const pts = pairs(b.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-      for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-      const e = { pts, x0, z0, x1, z1 };
+      const e = boundedRing(b.p), { x0, z0, x1, z1 } = e;
       for (let cx = Math.floor(x0 / BC); cx <= Math.floor(x1 / BC); cx++) for (let cz = Math.floor(z0 / BC); cz <= Math.floor(z1 / BC); cz++) { const k = cx * 100003 + cz; let l = bg.get(k); if (!l) bg.set(k, l = []); l.push(e); }
       if (sliceOver()) yield;
     }
@@ -1411,9 +1345,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.gt = d.gt ? { t: decodeTint(d.gt.t), a: decodeTint(d.gt.a) } : null;   // relative ground colours from the orthophotos (tools/colours.py)
     t.urban = Math.min(1, (d.buildings.length) / 160) * 0.8;
     t.tint = (d.areas || []).filter(a => COVER[a.k]).sort((a, b) => COVER[a.k][2] - COVER[b.k][2]).map(a => {
-      const pts = pairs(a.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-      for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-      return { pts, x0, z0, x1, z1, col: COVER[a.k][0], s: COVER[a.k][1], cover: a.k };
+      const bounds = boundedRing(a.p), cover = COVER[a.k];
+      bounds.col = cover[0]; bounds.s = cover[1]; bounds.cover = a.k;
+      return bounds;
     });
   }
   function* ensureData(t) {
@@ -1526,7 +1460,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function* downgrade(t) {
     hooks.occ?.drop(t);
     onTileDrop(t.k); emit('drop', t);
-    setPart(t, 'bldFull', null); setPart(t, 'quays', null); disposeQuayMeshes(t.k); setPart(t, 'fences', null); setPart(t, 'tram', null); dropFences(t.k); setPart(t, 'streetsHi', null); setPart(t, 'paint', null); setPart(t, 'tracks', null); setPart(t, 'trees', null);
+    setPart(t, 'bldFull', null); setPart(t, 'quays', null); clearQuayMeshRegistration(t.k); setPart(t, 'fences', null); setPart(t, 'tram', null); dropFences(t.k); setPart(t, 'streetsHi', null); setPart(t, 'paint', null); setPart(t, 'tracks', null); setPart(t, 'trees', null);
     unregisterPhysics(t); t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null; t.hasFull = false; t.masked = false;
     if (t.lod === 2 || !t.parts.bldLow || t.parts.terrain?.userData.cut) {
       if (yield* ensureData(t)) {

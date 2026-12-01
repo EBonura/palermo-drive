@@ -4,8 +4,10 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import eventPlaces from '../../assets/missions/event-places.json' with { type: 'json' };
 import pubPlaces from '../../assets/missions/pub-places.json' with { type: 'json' };
-import { HUNT, ROUTES, SNAP } from '../../src/event-routes.js';
-import { PUB_ROUTES } from '../../src/pub-routes.js';
+import eventRoutes from '../../assets/missions/event-routes.json' with { type: 'json' };
+import PUB_ROUTES from '../../assets/missions/pub-routes.json' with { type: 'json' };
+
+const { HUNT, ROUTES, SNAP } = eventRoutes;
 
 const three = new URL('../build/node_modules/three/', import.meta.url);
 registerHooks({

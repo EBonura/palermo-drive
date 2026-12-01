@@ -8,7 +8,8 @@
 //                    except at a slipway or the end of a pier, where there is no wall and the ground falls away: the sea module takes the lapa from there)
 //   freight          in the commercial port: gantry cranes on the long quays and container stacks on the apron (also collision)
 import * as THREE from 'three';
-import { Buf, detachOwnedGeometry, groundY, pairs, rng, TerrainBuckets } from './core.js';
+import { Buf, groundY, pairs, rng, TerrainBuckets } from './core.js';
+import { inFlat } from './terrain-task.js';
 import quay from '../assets/roads/quays.json' with { type: 'json' };
 
 const { blend: BLEND, dredge: DREDGE, seaFloor: SEA_FLOOR } = quay.ground;
@@ -22,14 +23,6 @@ const byTile = new Map();      // tile key -> { rings, wallSegs, data, group }
 const grid = new TerrainBuckets(CELL); // cells hold rings grown by the reach of the carve
 export function initQuays({ wallGrid }) { walls = wallGrid; }
 
-function inRing(p, x, z) {
-  let c = false;
-  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
-    const xi = p[i], zi = p[i + 1], xj = p[j], zj = p[j + 1];
-    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c;
-  }
-  return c;
-}
 export function registerQuays(d, key) {
   unregisterQuays(key);
   const q = d.quays; if (!q) return;
@@ -59,7 +52,7 @@ export function carve(x, z, y) {
   const a = grid.at(ix, iz); if (!a) return y;
   let inside = -1e9, best = 1e9, bw = false, bh = 0, bb = 0;
   for (const r of a) {
-    if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && inRing(r.p, x, z)) { if (r.h > inside) inside = r.h; continue; }
+    if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && inFlat(r.p, x, z)) { if (r.h > inside) inside = r.h; continue; }
     if (x < r.x0 - BLEND || x > r.x1 + BLEND || z < r.z0 - BLEND || z > r.z1 + BLEND) continue;
     const p = r.p, n = p.length;
     for (let i = 0; i < n; i += 2) {
@@ -74,7 +67,7 @@ export function carve(x, z, y) {
   if (bb) { const t = best / BLEND; return bh * (1 - t * t * (3 - 2 * t)) + y * (t * t * (3 - 2 * t)); }
   return y;
 }
-const landSide = (x, z) => { const a = grid.at(Math.floor(x / CELL), Math.floor(z / CELL)); if (!a) return false; for (const r of a) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && inRing(r.p, x, z)) return true; return false; };
+const landSide = (x, z) => { const a = grid.at(Math.floor(x / CELL), Math.floor(z / CELL)); if (!a) return false; for (const r of a) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && inFlat(r.p, x, z)) return true; return false; };
 
 // ---------- the meshes ----------
 let matDeck = null, matWall = null, matProp = null;
@@ -136,7 +129,7 @@ class QuayMesh extends Buf {
 }
 const inFreight = (x, z) => x > FREIGHT[0] && x < FREIGHT[2] && z > FREIGHT[1] && z < FREIGHT[3];
 
-export function buildQuayMeshes(key, tile) {
+export function buildQuayMeshes(key) {
   const t = byTile.get(key); if (!t) return null;
   if (t.group) return t.group;
   mats();
@@ -188,9 +181,9 @@ export function buildQuayMeshes(key, tile) {
   t.group = g;
   return g;
 }
-export function disposeQuayMeshes(key) {
+// World owns the attached mesh and disposes it when removing the tile part.
+export function clearQuayMeshRegistration(key) {
   const t = byTile.get(key); if (!t || !t.group) return;
-  detachOwnedGeometry(t.group);
   t.group = null;
   if (walls) walls.removeTile('q' + key + 'f'); t.freightWalls = false;
 }
@@ -203,7 +196,7 @@ function freight(key, t, prop) {
   const blds = (data.buildings || []).map(b => { const p = b.p; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); } return { p, x0, z0, x1, z1 }; });
   const roads = (data.roads || []).filter(r => r.k !== 'pier').map(r => ({ p: r.p, w: (r.w || 6) / 2 + 3 }));
   const free = (x, z, r) => {
-    for (const b of blds) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) { if (inRing(b.p, x, z) || inRing(b.p, x + r, z) || inRing(b.p, x - r, z) || inRing(b.p, x, z + r) || inRing(b.p, x, z - r)) return false; }
+    for (const b of blds) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) { if (inFlat(b.p, x, z) || inFlat(b.p, x + r, z) || inFlat(b.p, x - r, z) || inFlat(b.p, x, z + r) || inFlat(b.p, x, z - r)) return false; }
     for (const rd of roads) { const p = rd.p; for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], l2 = dx * dx + dz * dz || 1, tt = Math.max(0, Math.min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / l2)); if (hh(x - p[i] - dx * tt, z - p[i + 1] - dz * tt) < rd.w + r) return false; } }
     return true;
   };

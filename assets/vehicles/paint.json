@@ -1,0 +1,10 @@
+{
+  "cassone": {"verde": "#ece6d0", "azzurro": "#f1efe8", "giallo": "#2f2f33", "rosanero": "#17131a", "rosso": "#ece6d0", "arancio": "#2f2f33", "crema": "#7a2b2b"},
+  "lapa50": {"bianco": "#2a63b0", "rosso": "#f1efe8", "azzurro": "#f1efe8", "rosanero": "#17131a", "verde": "#f1efe8", "giallo": "#2a63b0", "nero": "#c9a23a"},
+  "vespa": {"menta": "#5a3d2b", "crema": "#7a2b2b", "rosso": "#222225", "azzurro": "#e8e2cc", "rosanero": "#17131a", "nero": "#c9a23a", "giallo": "#222225", "bianco": "#c42f2a"},
+  "scooterone": {"grigio": "#1b1b1e", "nero": "#1b1b1e", "perla": "#25252a", "rosso": "#1b1b1e", "rosanero": "#17131a", "blu": "#1b1b1e", "verde": "#d8d0b8", "oro": "#1b1b1e"},
+  "motorino": {"nero": "#c9a23a", "rosso": "#1f1f22", "arancio": "#1f1f22", "verde": "#1f1f22", "rosanero": "#17131a", "bianco": "#c42f2a", "blu": "#1f1f22", "viola": "#1f1f22"},
+  "sulky": {"baio": "#e04a2a", "sauro": "#f2c200", "morello": "#f27aa8", "grigio": "#1d6fd0"},
+  "tascia": {"viola": "#1b1320", "arancio": "#1b1b1e", "giallo": "#1b1b1e", "nero": "#c9a23a", "rosanero": "#17131a", "rosso": "#1b1b1e", "azzurro": "#1b1b20", "bianco": "#1b1b20"},
+  "calessino": {"blu": {"arch": "#1d4fd0", "roof": "#f3efe4", "door": "#f3efe4", "pillar": "#1d4fd0", "cab": "#1d4fd0", "rear": "wood"}, "bianco": {"arch": "#f1efe8", "roof": "#7a1830", "door": "#7a1830", "pillar": "#f1efe8", "cab": "#f1efe8", "rear": "wood"}, "carretto": {"arch": "#d42a1f", "roof": "#74182c", "door": "#74182c", "pillar": "check", "cab": "folk", "rear": "folk"}, "rosanero": {"arch": "#17131a", "roof": "#17131a", "door": "#17131a", "pillar": "#17131a", "cab": "#f08cb4", "rear": "wood"}, "verde": {"arch": "#2f7a52", "roof": "#f3efe4", "door": "#f3efe4", "pillar": "#2f7a52", "cab": "#2f7a52", "rear": "wood"}, "rosso": {"arch": "#c42f2a", "roof": "#f3efe4", "door": "#25262a", "pillar": "#c42f2a", "cab": "#c42f2a", "rear": "wood"}, "nero": {"arch": "#25262a", "roof": "#d8c28a", "door": "#d8c28a", "pillar": "#25262a", "cab": "#25262a", "rear": "wood"}}
+}

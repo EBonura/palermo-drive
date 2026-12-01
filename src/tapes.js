@@ -1,7 +1,7 @@
-// Cassette tapes: 31 collectible audio cassettes, one for each Sessanta SeCunti Short of Dario Cascio (The Sicilian Wanderer), placed at the place the Short talks about (src/tapes-data.js).
+// Cassette tapes: 31 collectible audio cassettes, one for each Sessanta SeCunti Short of Dario Cascio (The Sicilian Wanderer), placed at the place the Short talks about (assets/missions/tapes.json).
 // A tape floats a little over the road, turning slowly in a soft glow. Driving through it collects it: a chime, a short burst, the toast ("Cassetta", the title, n/31) and its audio plays on the
 // car radio (radio.playTape, src/radio.js). Collected tapes are saved in localStorage (palermoDrive.tapes.v1, a list of ids, also in the cloud save) and can be played again from the menu through play(id).
-// The place is a lat/lon, not a road point: tools/tapes-bake.mjs bakes the nearest drivable road point (x, z) of every tape into src/tapes-data.js, so everyone finds a tape in the same spot (never
+// The place is a lat/lon, not a road point: tools/tapes-bake.mjs bakes the nearest drivable road point (x, z) of every tape into assets/missions/tapes.json, so everyone finds a tape in the same spot (never
 // within 40 m of another tape); here only the ground height is read, once the ground is there. A tape is a landmark: a big cassette turning to face the lapa, with a tall soft beam of light over it.
 // Only an uncollected tape within SHOW_R has anything in the scene; one geometry, one canvas texture and one beam texture serve them all.
 // progress() is { found, total }; list() the tapes in order for the menu; the same picture on every device (no quality switch).
@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { zone } from './hud.js';
 import { freeCanvas } from './core.js';
 import { esc } from './esc.js';
-import { TAPES } from './tapes-data.js';
+import TAPES from '../assets/missions/tapes.json' with { type: 'json' };
 import { SESSANTA_BY } from './radio.js';
 
 const KEY = 'palermoDrive.tapes.v1';

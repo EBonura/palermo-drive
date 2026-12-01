@@ -1,7 +1,7 @@
 // Vehicle sound: synthesised engines (one voice per vehicle, louder with the exhaust parts), tyre skid, impacts, nitro whoosh,
 // the tamarro horns (original melodies) and the subwoofer beat. Owned by the driving work.
 // Web Audio starts on the first user gesture (start()). Everything is guarded so a missing or suspended context never throws.
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+import { clamp } from './math.js';
 
 // Loudness mix (owner: the engine covered everything). Engine sits ~9 dB under skids, impacts, horns and music.
 const ENGINE_MIX = 0.06;

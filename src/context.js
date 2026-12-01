@@ -23,10 +23,6 @@ function farSurface(F) {
   };
 }
 
-// The old context city (OSM buildings of the playable box, src/context-select.js) is gone: the far city covers the whole map. main.js still
-// calls this; it returns an empty group.
-export function buildContext() { const g = new THREE.Group(); g.name = 'context'; return g; }
-
 // root: where the chunk meshes go; F: the manifest's far grid; nk(i, j): the streamer's tile key; mat: a vertex-colour material
 export function createFarCity({ root, F, T, nk, url, mat, free }) {
   const ground = farSurface(F);

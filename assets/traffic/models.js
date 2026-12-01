@@ -4,14 +4,14 @@
 // `tint` attribute: 1 = multiplied by the per-instance colour (body paint), 0 = fixed colour.
 import * as THREE from 'three';
 import { entries } from '../../src/engine/assets/compiled.js';
-import { PUBLIC_TRAFFIC_BODIES_ID, TRAFFIC_CAR_BODIES_ID } from './car-body-schema.js';
+import { PUBLIC_TRAFFIC_BODIES_ID, SPECIAL_TRAFFIC_MODELS_ID, TRAFFIC_CAR_BODIES_ID } from './car-body-schema.js';
 import { SHARE } from '../../src/mat-share.js';
 
 const cc = new Map();
 const col = h => { let c = cc.get(h); if (!c) cc.set(h, c = new THREE.Color(h)); return c; };
 
 class MB {
-  constructor() { this.p = []; this.c = []; this.t = []; }
+  constructor(flatHubs = false) { this.p = []; this.c = []; this.t = []; this.flatHubs = flatHubs; }
   // Convex planar face given in boundary order; winding is corrected to face away from ctr.
   face(vs, ctr, c, tint) {
     let nx = 0, ny = 0, nz = 0;
@@ -69,22 +69,20 @@ class MB {
 const TYRE = col('#151517'), HUB = col('#a7aaae'), DARK = col('#222326'), GLASS = col('#27343d'), WHITE = col('#ffffff'),
   LAMP = col('#f1eedd'), TAIL = col('#9a1b1b'), SKIN = col('#c79a74'), BLACK = col('#161617');
 
-let LITE_WHEELS = false;   // parked cars (buildParkedModels): the hub is only the disc on the outer face, not a second cylinder
 function wheel(b, x, z, r, w = 0.2, seg = 8) {
-  if (LITE_WHEELS) {
-    b.cyl(x, r, z, r, w, TYRE, 0, seg);
+  b.cyl(x, r, z, r, w, TYRE, 0, seg);
+  if (b.flatHubs) { // parked hubs are outer discs
     const xo = x + Math.sign(x) * (w / 2 + 0.012), rr = r * 0.58, ring = [];
     for (let i = 0; i < seg; i++) { const a = (i / seg) * Math.PI * 2 + Math.PI / seg; ring.push([xo, r + Math.cos(a) * rr, z + Math.sin(a) * rr]); }
     b.face(ring, [x, r, z], HUB, 0);
     return;
   }
-  b.cyl(x, r, z, r, w, TYRE, 0, seg);
   b.cyl(x + Math.sign(x) * 0.012, r, z, r * 0.58, w, HUB, 0, seg);
 }
 
 // ---------- cars ----------
-function hatch(body) {
-  const b = new MB(), hw = body.width / 2, f = body.length / 2, belt = body.beltHeight, H = body.height, a = hw - 0.04;
+function hatch(body, flatHubs) {
+  const b = new MB(flatHubs), hw = body.width / 2, f = body.length / 2, belt = body.beltHeight, H = body.height, a = hw - 0.04;
   b.box(-hw + 0.1, hw - 0.1, 0.16, 0.36, -f + 0.2, f - 0.2, DARK);
   b.prism([-hw, hw, -f, f], 0.30, [-hw + 0.03, hw - 0.03, -f + 0.04, f - 0.04], belt, WHITE, 1);
   b.wedge(-a, a, belt, body.cabinFront, belt + 0.15, f - 0.04, belt + 0.05, WHITE, 1, 0.03);        // bonnet
@@ -120,7 +118,7 @@ const { panda: PANDA, punto: PUNTO, smart: SMART, sedan: SEDAN } = profile.model
 const { definition: { models: publicBodies, busSigns, scooter: scooterProfile, ape, horseDrawn } } = entries.find(({ definition }) =>
   definition.id === PUBLIC_TRAFFIC_BODIES_ID);
 
-export function emitTrafficParts(builder, parts, roofHeight, jacket) {
+function emitTrafficParts(builder, parts, roofHeight, jacket) {
   for (const piece of parts) {
     const { kind, tint } = piece;
     const color = piece.color === 'jacket' ? jacket : piece.color;
@@ -148,7 +146,7 @@ export function emitTrafficParts(builder, parts, roofHeight, jacket) {
 }
 
 const taxi = () => emitTrafficParts(hatch(SEDAN), publicBodies.taxi, SEDAN.height);
-const van = () => emitTrafficParts(new MB(), publicBodies.van);
+const van = flatHubs => emitTrafficParts(new MB(flatHubs), publicBodies.van);
 const bus = () => emitTrafficParts(new MB(), publicBodies.bus);
 
 // ---------- two and three wheelers ----------
@@ -158,7 +156,7 @@ function scooter(helmet) {
   return emitTrafficParts(builder, [head]);
 }
 
-function apePick(load) {
+export function apePick(load) {
   const builder = emitTrafficParts(new MB(), ape.cab);
   emitTrafficParts(builder, ape.pickup);
   return load === 'crates' || load === 'tarp' ? emitTrafficParts(builder, ape.loads[load]) : builder;
@@ -222,7 +220,7 @@ function carretto() {
   return builder.geometry().translate(0, 0, CT.SH);
 }
 // Where the painted boards go: the two sides, the dashboard facing the horse and the back board. uv rects (u0, v0, u1, v1) of the 512 x 256 texture, v up.
-export const CARRETTO_UV = { side: [0, 0.5, 1, 1], front: [0, 0, 0.5, 0.5], back: [0.5, 0, 1, 0.5] };
+const CARRETTO_UV = { side: [0, 0.5, 1, 1], front: [0, 0, 0.5, 0.5], back: [0.5, 0, 1, 0.5] };
 export function carrettoDecalGeometry() {
   const { y0, z0, z1, hw } = CT, p = [], uv = [], n = [];
   const quad = (a, bb, c, d, r, flip, nx, ny, nz) => {   // a b c d counter-clockwise seen from the normal side; uv from rect r (a bottom left, b bottom right ...)
@@ -241,25 +239,31 @@ export function carrettoDecalGeometry() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
   return g;
 }
-export const CARRETTO = CT;
 export const HORSE_DRAWN_SEATS = horseDrawn.seats;
 export const carrettoModel = () => carretto();   // the cart and its horse as one geometry (the standing one, src/carretto.js, uses it too)
 export const carriageModel = () => carrozza();
 
-export function buildModels() {
-  const g = b => b.geometry ? b.geometry() : b;
+// The same hatch and van builders produce moving and parked variants.
+export function buildParkedModels() {
+  return buildStreetCars(true);
+}
+
+function buildStreetCars(flatHubs) {
   return {
-    panda: g(hatch(PANDA)), punto: g(hatch(PUNTO)), smart: g(hatch(SMART)), taxi: g(taxi()), van: g(van()), bus: g(bus()),
-    vespa: g(scooter(true)), vespaB: g(scooter(false)),
-    apePick: g(apePick('')), apeCrate: g(apePick('crates')), apeFood: g(apeVendor('food')), apeFrutta: g(apeVendor('fruit')), apeSfincione: g(apeVendor('sfincione')),
-    carrozza: carriageModel(), carrozzaTour: carrozza(true), carretto: carretto(),
+    panda: hatch(PANDA, flatHubs).geometry(), punto: hatch(PUNTO, flatHubs).geometry(),
+    smart: hatch(SMART, flatHubs).geometry(), van: van(flatHubs).geometry(),
   };
 }
 
-// The four cars that also stand parked along the kerbs (src/props.js: hundreds of them), a fifth lighter in triangles (wheel hubs).
-export function buildParkedModels() {
-  LITE_WHEELS = true;
-  try { const g = b => b.geometry ? b.geometry() : b; return { panda: g(hatch(PANDA)), punto: g(hatch(PUNTO)), smart: g(hatch(SMART)), van: g(van()) }; } finally { LITE_WHEELS = false; }
+export function buildModels() {
+  const { panda, punto, smart, van } = buildStreetCars(false);
+  return {
+    panda, punto, smart, taxi: taxi().geometry(), van, bus: bus().geometry(),
+    vespa: scooter(true).geometry(), vespaB: scooter(false).geometry(),
+    apePick: apePick('').geometry(), apeCrate: apePick('crates').geometry(),
+    apeFood: apeVendor('food').geometry(), apeFrutta: apeVendor('fruit').geometry(), apeSfincione: apeVendor('sfincione').geometry(),
+    carrozza: carriageModel(), carrozzaTour: carrozza(true), carretto: carrettoModel(),
+  };
 }
 
 // One material for every vehicle. Vertex colour gives the fixed parts; the instance colour only
@@ -281,19 +285,71 @@ export function makeMaterial() {
   return m;
 }
 
-// LED destination displays for the bus: front, and both sides. Each quad has uv 0..1; the shader
-// picks the atlas row from the per-instance `row` attribute (see traffic.js).
-export function busSignGeometry() {
-  const p = [], uv = [];
-  const quad = (a, b, c, d) => { p.push(...a, ...b, ...c, ...a, ...c, ...d); uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); };
-  const { front: { halfWidth, height: [low, high], z }, sides: { x, height: [y0, y1], length: [z0, z1] } } = busSigns;
-  quad([-halfWidth, low, z], [halfWidth, low, z], [halfWidth, high, z], [-halfWidth, high, z]);
+// Two outward-facing side panels, optionally preceded by a front panel.
+function vehiclePanelGeometry({ x, height: [y0, y1], length: [z0, z1] }, front) {
+  const positions = [], uvs = [];
+  const quad = (a, b, c, d) => {
+    positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+    uvs.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
+  };
+  if (front) {
+    const { halfWidth, height: [low, high], z } = front;
+    quad([-halfWidth, low, z], [halfWidth, low, z], [halfWidth, high, z], [-halfWidth, high, z]);
+  }
   quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]);
   quad([-x, y0, z1], [-x, y0, z0], [-x, y1, z0], [-x, y1, z1]);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  return g;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  return geometry;
 }
 
-export { MB, col, wheel, hatch, bus, apePick, SEDAN, PUNTO, PANDA, DARK, GLASS, WHITE, BLACK, LAMP, TAIL, SKIN };
+// The shader selects the destination row from each bus instance's atlas index.
+export const busSignGeometry = () => vehiclePanelGeometry(busSigns.sides, busSigns.front);
+
+// Police variants and the team bus add parts to the same traffic bodies.
+const { definition: { lightbar, decal, models: specialModels } } = entries.find(({ definition }) => definition.id === SPECIAL_TRAFFIC_MODELS_ID);
+const baseModel = {
+  sedan: () => hatch(SEDAN),
+  pickup: () => apePick(''),
+  'stand-up-scooter': () => new MB(),
+  'city-bus': bus,
+};
+const heightAt = (height, roofRelative) => roofRelative ? SEDAN.height + height : height;
+export const LIGHTBARS = Object.fromEntries(specialModels.filter(model => model.lightbar).map(({ name, lightbar: { z, glow, roofRelative } }) =>
+  [name, { y: heightAt(glow.y, roofRelative), z, x: glow.x }]));
+
+function addLightbar(builder, { height, z, halfWidth, roofRelative }) {
+  const { base, left, right, edge, baseDepth, coverDepth, baseHeight, coverTop, middle } = lightbar;
+  const y = heightAt(height, roofRelative);
+  builder.box(-halfWidth - edge, halfWidth + edge, y, y + baseHeight, z - baseDepth, z + baseDepth, col(base));
+  builder.box(-halfWidth, -middle, y + baseHeight, y + coverTop, z - coverDepth, z + coverDepth, col(left));
+  builder.box(middle, halfWidth, y + baseHeight, y + coverTop, z - coverDepth, z + coverDepth, col(right));
+}
+
+function buildModel({ base, parts, lightbar }) {
+  const builder = baseModel[base]();
+  emitTrafficParts(builder, parts, SEDAN.height);
+  if (lightbar) addLightbar(builder, lightbar);
+  return builder.geometry();
+}
+
+export function buildPoliceModels() {
+  return Object.fromEntries(specialModels.map(model => [model.name, buildModel(model)]));
+}
+
+export function makePoliceDecal(model, cap) {
+  const { textureSize: [w, h], colors, border, label, labelY, font, roughness } = decal;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d');
+  g.fillStyle = colors.background; g.fillRect(0, 0, w, h);
+  g.fillStyle = colors.border; g.fillRect(0, 0, w, border); g.fillRect(0, h - border, w, border);
+  g.fillStyle = colors.text; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(label, w / 2, labelY);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const geometry = vehiclePanelGeometry({ x: decal.side, height: decal.heights, length: decal.length });
+  geometry.computeVertexNormals();
+  const m = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ map: tex, roughness, side: THREE.DoubleSide }), cap);
+  m.instanceMatrix = model.instanceMatrix; m.count = 0; m.frustumCulled = false;
+  return m;
+}

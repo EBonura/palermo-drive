@@ -1,4 +1,4 @@
-// Floats: driving on the sea. Owned by the driving work. Bought in the Garage (part "swim", src/garage.js), drawn by addFloats in src/vehicle-models.js.
+// Floats: driving on the sea. Owned by the driving work. Bought in the Garage (part "swim", src/garage.js), drawn by addFloats in src/vehicles/vehicle-models.js.
 //
 // With the upgrade fitted (car.floats) the lapa no longer drowns (src/sea.js checkPlayer lets it be): over water the ground under the ball is the
 // water's surface, so it rides on the sea instead of sinking, and car.wet (0..1, smoothed) says how much of it is in the water. vehicle.js reads

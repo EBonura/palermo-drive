@@ -13,7 +13,7 @@
 //   speed limit makes it slow and a mistake costs the pay and the quarter). Time limit: LIMIT_BASE seconds plus LIMIT_PER_M seconds a metre. The slot's leash covers the line from
 //   where it started to the place, with LEASH_R metres either side. Final euro, not multiplied by PAY_X.
 // Nothing is built or drawn while the job is not running (the one beacon is the missions' own destBeacon). The words are Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026.
-// setup(X): called once by src/jobs.js.
+// setup(X): called once by src/missions.js.
 import { dangerAt, areaAt } from './danger.js';
 import { esc } from './esc.js';
 

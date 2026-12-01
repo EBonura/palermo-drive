@@ -10,12 +10,33 @@
 // volume only (menus sound the same paused), 'world' also follows the radio's duck (quieter under the pause menu and the title).
 // No node is made per frame: a one-shot makes its few nodes when it plays and they end by themselves, a bed makes its nodes once and is unplugged
 // after two seconds at zero. Each cue has a minimum gap, so a pile of bins is a few clangs and not forty.
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+import { clamp } from './math.js';
 let getRadio = () => null, ctx = null, ui = null, world = null, noiseBuf = null, vol0 = -1, duck0 = -1;
 const lastAt = {}, beds = {};
 const notes = (out, t, fs, step, dur, g, type) => fs.forEach((f, i) => tone(out, t + i * step, f, dur, g, type));
 
 export function setSfxSource(fn) { getRadio = fn; }
+
+// Pan against the camera's right vector projected onto the ground.
+export function cameraPan(camera, x, z) {
+  const dx = x - camera.position.x, dz = z - camera.position.z;
+  const distance = Math.sqrt(dx * dx + dz * dz) || 1, axes = camera.matrixWorld.elements;
+  return clamp((dx * axes[0] + dz * axes[2]) / distance, -1, 1);
+}
+
+export function audioGain(context, value) {
+  const node = context.createGain();
+  node.gain.value = value;
+  return node;
+}
+
+export function audioFilter(context, type, frequency, q) {
+  const node = context.createBiquadFilter();
+  node.type = type;
+  node.frequency.value = frequency;
+  node.Q.value = q;
+  return node;
+}
 
 function ready() {
   const r = getRadio(), c = r && r.context; if (!c) return false;

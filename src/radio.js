@@ -102,7 +102,7 @@ const PALIFORNIA = [   // [id, title, artist]
   ['francesco-less-la-vampa', 'La Vampa', 'Francesco Less'],
   ['roofsize-manicomio', 'Manicomio', 'Roofsize'],
 ].map(([id, title, by]) => ({ id, title, by }));
-// The credit line of the tapes (src/tapes-data.js): the Sessanta SeCunti YouTube Shorts of Dario Cascio (The Sicilian Wanderer), used with his authorization (23 Nov 2026). Credits: assets/music/CREDITS.md.
+// The credit line of the tapes (assets/missions/tapes.json): the Sessanta SeCunti YouTube Shorts of Dario Cascio (The Sicilian Wanderer), used with his authorization (23 Nov 2026). Credits: assets/music/CREDITS.md.
 export const SESSANTA_BY = 'Dario Cascio - Sicilian Wanderer';
 // The stations, in the order the station button goes through them. name: what the bar and the menu panel show before a track starts.
 export const STATIONS = [

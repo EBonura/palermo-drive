@@ -1,4 +1,4 @@
-import { hasOwn, isFiniteTuple, isHexColor, isPositive, isRecord, isUnitInterval, optionalField, validateFields } from './validation.js';
+import { hasOwn, isBoolean, isFiniteTuple, isHexColor, isPositive, isRecord, isUnitInterval, optionalField, safeIntegerRange, validateFields } from './validation.js';
 
 export const SUPERMARKET_SIGNS_ID = 'supermarket-signs';
 export const supermarketSignOrder = ['conad', 'sisa', 'lidl', 'deco', 'ard', 'eurospin', 'famila', 'penny',
@@ -35,11 +35,12 @@ const pubFrontPainters = new Set([
 const frameKinds = /^pub-front-[a-z][a-z0-9]+$/;
 const positive = value => isPositive(value) && value <= 100;
 const angle = value => Number.isFinite(value) && Math.abs(value) <= Math.PI * 2;
-const segments = value => Number.isSafeInteger(value) && value >= 3 && value <= 64;
+const segments = safeIntegerRange(3, 64);
 const position = (value, dimensions) => isFiniteTuple(value, dimensions) && value.every(n => Math.abs(n) <= 100);
 const size = (value, dimensions) => position(value, dimensions) && value.every(positive);
 const common = { color: isHexColor, at: value => position(value, 3) };
 const optional = optionalField;
+const optionalBoolean = optional(isBoolean);
 const checks = {
   box: { ...common, size: value => size(value, 3) },
   cylinder: { ...common, radius: positive, height: positive, segments: optional(segments), topRadius: optional(positive) },
@@ -79,7 +80,7 @@ export function validatePubFront(definition, fail) {
     if (part.kind === 'quad' && part.options) {
       const { basic, alpha, rough, offset, glow, ry, name } = part.options;
       validateFields(part.options, ['basic', 'alpha', 'rough', 'offset', 'glow', 'ry', 'name'], path + '.options', fail);
-      if ([basic, alpha].some(value => value !== undefined && typeof value !== 'boolean') ||
+      if (![basic, alpha].every(optionalBoolean) ||
         [rough, glow].some(value => value !== undefined && !isUnitInterval(value)) ||
         (offset !== undefined && !positive(offset)) || (ry !== undefined && !angle(ry)) ||
         (name !== undefined && !['doorway', 'shutter'].includes(name))) fail(path + '.options', 'invalid material or placement options');

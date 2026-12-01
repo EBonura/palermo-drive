@@ -25,7 +25,7 @@ const requiredProfiles = [
   ['src/engine/assets/road-profile-schema.js', 'road', STREET_SURFACE_PROFILE_ID],
   ['assets/traffic/models.js', 'vehicle', TRAFFIC_CAR_BODIES_ID],
   ['assets/traffic/models.js', 'vehicle', PUBLIC_TRAFFIC_BODIES_ID],
-  ['assets/traffic/police-models.js', 'vehicle', SPECIAL_TRAFFIC_MODELS_ID],
+  ['assets/traffic/models.js', 'vehicle', SPECIAL_TRAFFIC_MODELS_ID],
   ['src/trams.js', 'vehicle', TRAM_VEHICLE_ID],
   ['assets/traffic/preset-schema.js', 'vehicle', TRAFFIC_PRESETS_ID],
   ['assets/traffic/garage-schema.js', 'vehicle', GARAGE_CATALOG_ID],

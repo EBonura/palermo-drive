@@ -4,6 +4,7 @@
 // A snapshot is { t (performance.now), x, z, th, v, steer, roll, lean, fl }: fl bit0 nitro. A snapshot with ts (the sender's own clock, ms) also has k (the curvature of its
 // path, 1/m) and a (its acceleration, m/s2): the sender sends it only when the car's path stops following predict() (src/predict.js, src/online/online.js), so the receiver draws it just behind
 // its latest snapshot, carried on by predict(), and its buffer follows the network's jitter, not the time between snapshots.
+import { clamp } from './math.js';
 import * as THREE from 'three';
 import { LIVERIES as ALL_LIVERIES } from './garage.js';
 import { predict } from './predict.js';
@@ -23,7 +24,6 @@ const PINK = '#ff6fae', PINK_D = '#e8559a';
 const PMQ = new URLSearchParams(location.search).get('pmark'), PMARK = PMQ === null ? 2 : +PMQ, PM_H = 7;
 export const PLAYER_DOT = '#00e1ff';   // other players on the maps: a cyan RING, a colour and a shape nothing else on the minimap or the big map uses (mission marks are filled green, orange, yellow, purple and pink discs, diamonds, triangles and crosses)
 
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const wrapPI = a => a - TAU * Math.floor((a + Math.PI) / TAU);
 
 

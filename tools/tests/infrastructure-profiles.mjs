@@ -46,7 +46,7 @@ globalThis.requestAnimationFrame = () => 0;
 globalThis.Math.random = rng(24190);
 
 const { Group } = await import('three');
-const { hooks } = await import('../../src/core.js');
+const { detachOwnedGeometry, hooks } = await import('../../src/core.js');
 const bridge = await import('../../src/bridges.js');
 const quay = await import('../../src/quays.js');
 const terrain = (x, z) => 11 + Math.sin(x / 87) * 3 + Math.cos(z / 67);
@@ -127,7 +127,11 @@ bridge.unregisterStructs(bridgeKeys[0]);
 assert.equal(bridge.dbgStruct('b81030481'), firstBridge, 'Bridge still owned by neighbouring tile');
 assert.ok(firstBridge.meshes?.parent === worldMesh, 'still visible while a neighbouring tile remains full');
 for (const key of bridgeKeys.slice(1)) { bridge.onTileDrop(key); bridge.unregisterStructs(key); }
-for (const key of quayKeys) { quay.disposeQuayMeshes(key); quay.unregisterQuays(key); }
+for (const [index, key] of quayKeys.entries()) {
+  detachOwnedGeometry(quays[index]);
+  quay.clearQuayMeshRegistration(key);
+  quay.unregisterQuays(key);
+}
 assert.deepEqual(bridge.structStats(), { n: 0, levels: 0, chans: 0 });
 assert.equal(worldMesh.children.length, 0);
 assert.equal(collisions.size, 0);

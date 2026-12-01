@@ -1,7 +1,7 @@
 // Baked map data -> binary blobs (see codec.mjs). Used by build.mjs.
 //   - every classic <script src="*-data.js"> in index.html (palermo-data.js, props-data.js, context-data.js, ...)
 //     is evaluated in a sandbox and its window.* globals go into one blob, data/core.<hash>.bin
-//   - assets/traffic/bus-routes.js (an ES module) goes in the same blob as window.PD_BUS_ROUTES
+//   - assets/traffic/bus-routes.json goes in the same blob as window.PD_BUS_ROUTES
 //   - world/manifest.json and world/tiles/*.json (the whole-city tiles) become world/manifest.bin and
 //     world/tiles/<id>.bin, decoded per tile by the fetch shim in runtime/loader.js
 // Content transforms before encoding (all optional, reported in the build log):
@@ -99,12 +99,14 @@ export async function buildDataBlobs({ ROOT, OUT, hash, prune = true, simplify =
     jsonBytes += raw.length; jsonGz += gz(raw);
     Object.assign(globals, sandboxLoad(file));
   }
-  // ES-module data
-  const busFile = path.join(ROOT, 'assets/traffic/bus-routes.js');
+  const busJson = path.join(ROOT, 'assets/traffic/bus-routes.json');
+  const legacyBusModule = path.join(ROOT, 'assets/traffic/bus-routes.js');
+  const busFile = fs.existsSync(busJson) ? busJson : legacyBusModule;
   if (fs.existsSync(busFile)) {
     const raw = fs.readFileSync(busFile); jsonBytes += raw.length; jsonGz += gz(raw);
-    const m = await import(pathToFileURL(busFile).href + '?t=' + Date.now());
-    globals.PD_BUS_ROUTES = { BUS_ROUTES: m.BUS_ROUTES, BUS_STOPS: m.BUS_STOPS };
+    const { BUS_ROUTES, BUS_STOPS } = busFile === busJson
+      ? JSON.parse(raw.toString('utf8')) : await import(pathToFileURL(busFile).href + '?t=' + Date.now());
+    globals.PD_BUS_ROUTES = { BUS_ROUTES, BUS_STOPS };
   }
   const st = { before: 0, after: 0 };
   if (globals.PALERMO_DATA) {

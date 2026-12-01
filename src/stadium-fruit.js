@@ -6,13 +6,13 @@
 // Cheap: one InstancedMesh of squashed or round spheres for the fruit, the flecks and the splats on the ground (one draw call, 92 instances, no shadows), one for the stains, parented to the lapa's rig
 // (one more, only while there are stains); nothing is made per frame; nothing runs, and nothing is drawn, while the lapa is away from the pitch.
 // createFruit({ scene, camera, car, groundY, getRadio, seats, vehicle, onHit }) -> { update(dt, on), anger(k), reset(), debug }   seats(): [[x, y, z], ...]; vehicle: src/vehicle.js (its rig, for the stains); onHit(): a fruit landed on the lapa
+import { clamp } from './math.js';
 import * as THREE from 'three';
 import { PITCH_Y } from './stadium-ground.js';
 
 const NF = 24, NK = 48, NG = 20, NS = 10, N = NF + NK + NG;   // fruit in the air, flecks of juice, splats on the grass, stains on the lapa
 const SURF = PITCH_Y + 0.2, G = 9.8, STAY_FULL = 80;           // the grass, gravity, seconds on the pitch until the stands are at full tilt
 const TOMATO = [0.74, 0.07, 0.05], ORANGE = [0.96, 0.48, 0.05];
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const UP = new THREE.Vector3(0, 1, 0);
 
 const CSS = `

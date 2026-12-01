@@ -1,5 +1,5 @@
 // "Bbaiecca 'a munnizza, e a chi ci sì bbaieccati puru tu": the landfill mission (docs/discarica.md), day or night. A caller on Via Bellolampo dares the player to throw the lapa into the
-// landfill: drive up the service road (the baked line, src/event-routes.js ROUTES.dump, lets the guide draw it), through the open gate of the yard (src/discarica.js), along the gravel
+// landfill: drive up the service road (the baked line, assets/missions/event-routes.json ROUTES.dump, lets the guide draw it), through the open gate of the yard (src/discarica.js), along the gravel
 // track to the pad and over the rim of the pit. It is a win the moment the lapa is in the pit, by a jump from speed, a slow roll or a drive over the edge at a crawl: the plunge itself is
 // the ball model's (hooks.plunge, src/discarica.js), this module watches the depth of the pit under the lapa (src/discarica-ground.js dumpDepth). Then the camera backs off for the fall,
 // the crash throws rubbish up (src/discarica.js), the lapa lands on the floor, the card pays, and the screen is covered while the lapa is put back on the service road (a lift, as the
@@ -7,17 +7,19 @@
 // not be left, and the leash and the clock end the mission like any other. The text is Palermitan written by an agent: it is all in assets/missions/lines.json (DUMP_LINES, CALL.dump) and in
 // the T(...) calls below, for the owner to correct; the title is the owner's.
 // createDumpEvents(X, dump) -> { start(slot), update(dt), stop(), leashed(), active() }
-import { SNAP } from './event-routes.js';
+import { randomChoice } from './rng.js';
+import { clamp } from './math.js';
+import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { formatClock, missionDistance } from './hud.js';
 import { PIT, YARD, FLOOR_D, dumpDepth } from './discarica-ground.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 
+const { SNAP } = eventRoutes;
+
 const { DUMP_LINES: DL } = missionLinesData;
 const { PAY_X } = economyData;
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const pick = a => a[(Math.random() * a.length) | 0];
 export const DUMP_TITLE = "Bbaiecca a munnizza, e a chi ci sì bbaieccati puru tu";   // the owner's title, exactly as written
 const GIVE_T = 3.4, MOMENT_T = 0.5, STAY_T = 1.3, FALL_MAX = 6.5, CARD_T = 4.6, JUMP_V = 8;   // JUMP_V: m/s at the rim from which it is a jump and not a roll
 
@@ -49,13 +51,13 @@ export function createDumpEvents(X, dump) {
     e.phase = 'fall'; e.fallT = 0; X.setPhase('done');   // 'done': no leash, no arrow
     X.destBeacon.show(false); if (X.destMarker) { X.dropMarker(X.destMarker); X.destMarker = null; } X.guide.off(); X.aim(0, 0, false);
     hud.toast(T('Bbaiecca!', 'Throw yourself!'), '');
-    say(pick(DL.fall), X.driverPos, 0.1);
+    say(randomChoice(DL.fall), X.driverPos, 0.1);
   }
   function updateE(dt) {
     e.t += dt;
     const F = dump.state;
     if (e.phase === 'give') {
-      if (!e.told && e.t > 0.3) { e.told = true; if (e.cit >= 0) { say(pick(DL.give), X.charHead(e.cit), 0); say(pick(DL.sendoff), X.charHead(e.cit), 2.2); } }
+      if (!e.told && e.t > 0.3) { e.told = true; if (e.cit >= 0) { say(randomChoice(DL.give), X.charHead(e.cit), 0); say(randomChoice(DL.sendoff), X.charHead(e.cit), 2.2); } }
       X.aim(0, 0, false);
       hud.set({ label: label(), title: T('Â discarica!', 'To the landfill!'), sub: '', time: '', frac: null, target: null });
       if (e.t > GIVE_T) begin();
@@ -65,7 +67,7 @@ export function createDumpEvents(X, dump) {
       e.left -= dt;
       const r = rim();
       if (dump.inPit()) { win(); return; }
-      if (!e.atYard && inYard()) { e.atYard = true; hud.toast(T('Bbaiecca!', 'Throw yourself in!'), T('Ddà ’n funnu', 'Down there')); say(pick(DL.rim), X.driverPos, 0.6); }
+      if (!e.atYard && inYard()) { e.atYard = true; hud.toast(T('Bbaiecca!', 'Throw yourself in!'), T('Ddà ’n funnu', 'Down there')); say(randomChoice(DL.rim), X.driverPos, 0.6); }
       if (e.left <= 0) { finish(false, 'late'); return; }
       if (e.atYard) X.aim(PIT.x, PIT.z, true); else X.aim(r.x, r.z, true);
       hud.set({ label: label(), title: e.atYard ? T('A vasca', 'The cell') : T('Discarica ri Bellolampo', 'Bellolampo landfill'), sub: dist(e.atYard ? PIT.x : r.x, e.atYard ? PIT.z : r.z), time: formatClock(Math.max(0, e.left)), low: e.left < 40, frac: e.left / e.limit, target: e.atYard ? { x: PIT.x, z: PIT.z } : r });
@@ -77,7 +79,7 @@ export function createDumpEvents(X, dump) {
       X.aim(0, 0, false);
       hud.set({ label: label(), title: T('Bbaiecca!', 'Throw yourself!'), sub: '', time: '', frac: null, target: null });
       const dep = dumpDepth(car.x, car.z), onFloor = dep >= FLOOR_D - 2 && !F.air;
-      if (onFloor) { e.floorT = (e.floorT || 0) + dt; if (!e.floorSaid) { e.floorSaid = true; say(pick(DL.land), X.driverPos, 0.7); } }
+      if (onFloor) { e.floorT = (e.floorT || 0) + dt; if (!e.floorSaid) { e.floorSaid = true; say(randomChoice(DL.land), X.driverPos, 0.7); } }
       if ((onFloor && e.floorT > STAY_T) || e.fallT > FALL_MAX || (e.fallT > 3.4 && !F.air && dep >= dump.IN_PIT)) finish(true);
       return;
     }
@@ -96,7 +98,7 @@ export function createDumpEvents(X, dump) {
     if (!ok) {
       e.thanks = 3.6;
       hud.result(`<h3>${T('Taiddu assai!', 'Far too late!')}</h3><div class="row"><span>${T('A munnizza s’a pigghiau n’autru', 'Somebody else took the rubbish')}</span></div>`, 3);
-      say(pick(DL.fail), X.driverPos, 0.4); return;
+      say(randomChoice(DL.fail), X.driverPos, 0.4); return;
     }
     const jumped = F.lip >= JUMP_V, base = (10 + Math.round(e.len / 500)) * PAY_X, bonus = Math.round(6 * PAY_X * clamp(e.left / e.limit, 0, 1) * 2) / 2, jump = jumped ? 3 * PAY_X : 0, total = base + bonus + jump;
     e.pay = total; e.thanks = CARD_T; e.base = base; e.bonus = bonus; e.jump = jump; X.addFare(total, 'food');

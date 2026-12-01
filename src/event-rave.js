@@ -2,12 +2,14 @@
 // (src/rave.js): a timed delivery of fragile cargo; every hard knock costs some of the speakers' health, at nothing left or with the clock out the rave is off; delivered, the
 // stage goes full power for the night (louder, brighter, more people) and the pay follows the health that is left and the time. "Fuogghi allegri": a friend at the rave sends you
 // to Via Cipressi (11.8 km away, back down the mountain) for the happy leaves: drive there, hunt them close by, hand them to a pal on the street. Same pieces as the other events: slots and callers from
-// src/missions.js and src/event-calls.js, baked routes and hunt items (src/event-routes.js, assets/missions/snap-places.mjs), the card, the arrow and the minimap of src/event-hud.js.
+// src/missions.js and src/event-calls.js, baked routes and hunt items (assets/missions/event-routes.json, assets/missions/snap-places.mjs), the card, the arrow and the minimap of src/event-hud.js.
 // The text is Palermitan, written by an agent: it is all in assets/missions/lines.json (RAVE_LINES, CALL.rave, CALL.leaf) and in the T(...) calls below, for the owner to correct.
 // createRaveEvents(X, rave) -> { start(slot), update(dt), stop(), active() }
+import { randomChoice } from './rng.js';
+import { clamp } from './math.js';
 import * as THREE from 'three';
 import { formatClock, missionDistance } from './hud.js';
-import { SNAP } from './event-routes.js';
+import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { leafArt } from './item-art.js';
 import { createHuntItems } from './event-hunts.js';
 import huntRules from '../assets/missions/collect-hunts.json' with { type: 'json' };
@@ -15,12 +17,12 @@ import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
 
+const { SNAP } = eventRoutes;
+
 const { PAY_X } = economyData;
 const { RAVE_LINES: RL } = missionLinesData;
 const { RAVE } = eventPlacesData;
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const pick = a => a[(Math.random() * a.length) | 0];
 const { handoffSpeed, leaf } = huntRules;
 const { count: LEAF_COUNT, huntSeconds: HUNT_TIME, handoffSeconds: HAND_TIME } = leaf;
 
@@ -60,7 +62,7 @@ export function createRaveEvents(X, rave) {
       const v = speed(), dv = e.prevV - v; e.prevV = v; placeCargo();
       if (e.cool <= 0 && dv > 4 && v < 0.75 * (v + dv)) {   // a knock: a sudden loss of speed
         e.integ = Math.max(0, e.integ - Math.min(34, dv * 3.4)); e.cool = 0.7;
-        hud.toast(T('Crac!', 'Crack!'), T('Attientu a i casse', 'Mind the speakers'), true); say(pick(RL.hit), X.driverPos, 0.2);
+        hud.toast(T('Crac!', 'Crack!'), T('Attientu a i casse', 'Mind the speakers'), true); say(randomChoice(RL.hit), X.driverPos, 0.2);
       }
       if (e.integ <= 0) { finish(false, 'broken'); return; }
       if (e.left <= 0) { finish(false, 'late'); return; }
@@ -79,11 +81,11 @@ export function createRaveEvents(X, rave) {
     e.phase = 'done'; e.thanks = ok ? 5.5 : 4; X.setPhase('done'); X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; X.guide.off(); e.cargo.visible = false;
     if (!ok) {
       hud.result(`<h3>${why === 'broken' ? T('Casse rutte!', 'Speakers broken!') : T('Taiddu assai!', 'Far too late!')}</h3><div class="row"><span>${why === 'broken' ? T('U rave un paiti', 'The rave is off') : T('A genti si ni iu', 'The people went home')}</span></div>`, 3.4);
-      say(pick(why === 'broken' ? RL.broken : RL.late), X.driverPos, 0.4); return;
+      say(randomChoice(why === 'broken' ? RL.broken : RL.late), X.driverPos, 0.4); return;
     }
     const base = Math.round((12 + e.len / 500) * PAY_X * 2) / 2, got = Math.round(base * e.integ / 100 * 2) / 2, bonus = Math.round(8 * PAY_X * clamp(e.left / e.limit, 0, 1) * 2) / 2, total = got + bonus;
     e.pay = total; X.addFare(total, 'food'); rave.setPowered(true);
-    say(pick(RL.thanks), headAt(rave.stage.x, rave.stage.z, 2.6), 0.8);
+    say(randomChoice(RL.thanks), headAt(rave.stage.x, rave.stage.z, 2.6), 0.8);
     hud.result(`<h3>${T('Rave ô Pellegrinu', 'The rave on Pellegrino')}</h3>
       <div class="row"><span>${T('Casse sani', 'Speakers intact')}</span><span>${Math.round(e.integ)}%</span></div>
       <div class="row"><span>${T('Paga', 'Pay')}</span><span>${eur(got)}</span></div>
@@ -104,7 +106,7 @@ export function createRaveEvents(X, rave) {
     X.calls.hideBeacon(); X.setPhase('board');
     hud.toast(T('Si paiti!', 'Off we go!'), T('I fuogghi allegri', 'The happy leaves'));
   }
-  function fsay(key, delay = 0) { const L = RL.friend[key]; if (e && e.fr && L && L.length) say(pick(L), seatPos, delay); }
+  function fsay(key, delay = 0) { const L = RL.friend[key]; if (e && e.fr && L && L.length) say(randomChoice(L), seatPos, delay); }
   function seatFriend() {
     const F = e.fr; F.seated = true; pedHit = false; pedestrians.attachTo(F.id, seatFn(0), { seated: true, blend: 0.4 });
     const R = X.ROUTES['rave:leaf'][0], L = SNAP['rave:leaf'];
@@ -195,10 +197,10 @@ export function createRaveEvents(X, rave) {
   }
   function finishLeaf(ok, why) {
     e.phase = 'done'; e.thanks = ok ? 5 : 3.6; X.setPhase('done'); X.guide.off(); X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; homeBeacon.show(false); X.dropMarker(e.homeMarker); e.homeMarker = null;
-    if (!ok) { friendOff(false); fsay('fail', 0.5); hud.result(`<h3>${why === 'none' ? T('Nianti da purtari', 'Nothing to bring') : T('Taiddu assai!', 'Far too late!')}</h3>`, 3); if (why === 'none') say(pick(RL.leafNone), X.driverPos, 2.6); return; }
+    if (!ok) { friendOff(false); fsay('fail', 0.5); hud.result(`<h3>${why === 'none' ? T('Nianti da purtari', 'Nothing to bring') : T('Taiddu assai!', 'Far too late!')}</h3>`, 3); if (why === 'none') say(randomChoice(RL.leafNone), X.driverPos, 2.6); return; }
     friendOff(true); fsay('off', 0.6);
     const L = SNAP['rave:leaf'], base = Math.round((6 + e.got * 3.5) * PAY_X * 2) / 2, bonus = e.got >= e.total ? 10 * PAY_X : 0, total = base + bonus; e.pay = total; X.addFare(total, 'food');
-    say(pick(RL.leafThanks), headAt(L[0], L[1], 2.4), 3);
+    say(randomChoice(RL.leafThanks), headAt(L[0], L[1], 2.4), 3);
     hud.result(`<h3>${T('Fuogghi allegri', 'Happy leaves')}</h3>
       <div class="row"><span>${T('Purtati', 'Brought')}</span><span>${e.got} / ${e.total}</span></div>
       <div class="row"><span>${T('Paga', 'Pay')}</span><span>${eur(base)}</span></div>

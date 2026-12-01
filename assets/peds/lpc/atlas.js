@@ -3,9 +3,11 @@
 // pixels are packed to 16-bit (RGB 5-5-5 + 1 bit alpha) on the GPU side like the generated atlas. LPC art is drawn for a pixel density of about 3.5 cm per pixel, the
 // same as the far cells of the generated atlas, so there is only one level of detail and no near atlas.
 import * as THREE from 'three';
+import { pack5551 } from '../raster.js';
+import { CELLS_PER_ENTRY } from '../sprites.js';
 
 export function createLpcAtlas(cast, base) {
-  const N = cast.length, CPE = 24;
+  const N = cast.length, CPE = CELLS_PER_ENTRY;
   const farSz = new THREE.Vector2(1, 1), farIdx = cast.map(() => new Int32Array(CPE).fill(-1)), farDone = new Uint8Array(N);
   const far = new THREE.DataTexture(new Uint16Array(1), 1, 1, THREE.RGBAFormat, THREE.UnsignedShort5551Type);
   far.colorSpace = THREE.NoColorSpace; far.unpackAlignment = 2; far.flipY = false; far.generateMipmaps = false; far.magFilter = THREE.NearestFilter; far.minFilter = THREE.NearestFilter; far.needsUpdate = true;
@@ -20,7 +22,7 @@ export function createLpcAtlas(cast, base) {
       const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
       const px = g.getImageData(0, 0, cv.width, cv.height).data, W = cv.width, H = cv.height, n = W * H, data = new Uint16Array(n);
       bmp.close(); cv.width = cv.height = 0;   // 24 MB of canvas that would wait for the collector (iOS counts it until then)
-      for (let i = 0, k = 0; i < n; i++, k += 4) data[i] = px[k + 3] > 127 ? ((px[k] >> 3) << 11) | ((px[k + 1] >> 3) << 6) | ((px[k + 2] >> 3) << 1) | 1 : (px[k] >> 6 << 11) | (px[k + 1] >> 6 << 6) | (px[k + 2] >> 6 << 1);
+      pack5551(px, data, n);
       [out.FCW, out.FCH] = index.cell; out.farCol = index.cols; out.farW = W; out.farH = H;
       index.entries.forEach((e, v) => { if (v >= N || e.id !== cast[v].id) return; for (const c of Object.keys(e.cells)) farIdx[v][+c] = e.cells[c]; farDone[v] = 1; });   // entries are in the order of the cast (assets/peds/sprites.js)
       far.dispose(); far.image = { data, width: W, height: H }; far.generateMipmaps = true; far.minFilter = THREE.LinearMipmapLinearFilter; far.onUpdate = () => { far.image.data = null; far.onUpdate = null; }; far.needsUpdate = true;

@@ -20,11 +20,11 @@
 //
 // Rain: streaks round the camera, one instanced draw compiled while loading (the drops wrap round the camera in the vertex shader: no work on the CPU),
 // and the ground goes darker and glossier while it is wet (a uniform in src/daynight.js's wash), drying slowly after a shower.
+import { smoothstep } from './math.js';
 import * as THREE from 'three';
 import { rng } from './rng.js';
 
 const { clamp, lerp } = THREE.MathUtils;
-const ss = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
 export const WEATHERS = ['clear', 'cumulus', 'overcast', 'scirocco', 'rain'];
 const NW = WEATHERS.length;
 
@@ -80,7 +80,7 @@ function showers(t) {
   for (let c = c0 - 1; c <= c0 + 1; c++) {
     if (hh(c, 7) > 0.7) continue;
     const mid = c * 2.5 + 0.3 + hh(c, 8) * 1.9, half = 0.42 + hh(c, 9) * 0.55;
-    s = Math.max(s, (0.6 + 0.4 * hh(c, 10)) * ss(half, half * 0.55, Math.abs(t - mid)));
+    s = Math.max(s, (0.6 + 0.4 * hh(c, 10)) * smoothstep(half, half * 0.55, Math.abs(t - mid)));
   }
   return s;
 }
@@ -88,8 +88,8 @@ function scheduled(t, w) {   // the states' weights at game hour t (counted from
   w.fill(0);
   const p = periodAt(t), [b0, w0] = startOf(p), [b1, w1] = startOf(p + 1), at = n => WEATHERS.indexOf(n);
   let a = stateOf(p), b = a, e = 0;
-  if (t < b0 + w0) { b = a; a = stateOf(p - 1); e = ss(b0 - w0, b0 + w0, t); }
-  else if (t > b1 - w1) { b = stateOf(p + 1); e = ss(b1 - w1, b1 + w1, t); }
+  if (t < b0 + w0) { b = a; a = stateOf(p - 1); e = smoothstep(b0 - w0, b0 + w0, t); }
+  else if (t > b1 - w1) { b = stateOf(p + 1); e = smoothstep(b1 - w1, b1 + w1, t); }
   w[at(a)] += 1 - e; w[at(b)] += e;
 }
 
@@ -165,7 +165,7 @@ export function createWeather({ scene, renderer, camera, game }) {
     let d = hour - last; d = ((d + 36) % 24) - 12; last = hour; abs += d;
     const held = fixed >= 0 || test;
     if (test && 'a' in test) { w.fill(0); w[test.a] += 1 - test.e; w[test.b] += test.e; }
-    else if (test) { test.t = Math.min(test.dur, test.t + dt); const e = test.dur > 0 ? ss(0, test.dur, test.t) : 1; for (let i = 0; i < NW; i++) w[i] = test.from[i] * (1 - e) + (i === test.to ? e : 0); }
+    else if (test) { test.t = Math.min(test.dur, test.t + dt); const e = test.dur > 0 ? smoothstep(0, test.dur, test.t) : 1; for (let i = 0; i < NW; i++) w[i] = test.from[i] * (1 - e) + (i === test.to ? e : 0); }
     else if (fixed >= 0) { w.fill(0); w[fixed] = 1; }
     else scheduled(abs, w);
     blend();
@@ -177,7 +177,7 @@ export function createWeather({ scene, renderer, camera, game }) {
 
     // -- the rain: gone above the clouds' bases, its colour the haze's, lightened
     rt = (rt + dt) % 1000;
-    const amt = WX.precip * ss(560, 380, camera.position.y);
+    const amt = WX.precip * smoothstep(560, 380, camera.position.y);
     if (amt > 0.01) {
       rain.visible = true;
       geo.instanceCount = Math.round(RN * (lowTier ? 0.5 : 1) * Math.min(1, 0.35 + amt));

@@ -1,5 +1,6 @@
 import { checkedFields, isHexColor as color, isNonnegative as measure,
-  isPositive as positive, isRecord as object, isUnitInterval as fraction } from '../engine/assets/validation.js';
+  isPositive as positive, isRecord as object, isUnitInterval as fraction,
+  safeIntegerRange as integral } from '../engine/assets/validation.js';
 export const SIGNAGE_CATALOG_ID = 'road-signage';
 
 const categories = ['priority', 'prohibition', 'mandatory', 'warning', 'information', 'supplementary'];
@@ -11,7 +12,6 @@ const dimensions = ['elevation', 'sample', 'dash', 'dashPeriod', 'edgeWidth', 'c
   'stopInset', 'parkingGap', 'parkingParallelLength', 'parkingPerpendicularLength', 'parkingDiagonalLength',
   'parkingDepth', 'controlSnap', 'crossingSnap'];
 const identifier = value => typeof value === 'string' && /^[a-z][a-z0-9]*(?:[-.][a-z0-9]+)*$/.test(value);
-const integral = (min, max) => value => Number.isSafeInteger(value) && value >= min && value <= max;
 const list = (value, limit) => Array.isArray(value) && value.length > 0 && value.length <= limit;
 const classList = value => list(value, 32) && value.every(kind => typeof kind === 'string' && /^[a-z_]+$/.test(kind))
   && new Set(value).size === value.length;

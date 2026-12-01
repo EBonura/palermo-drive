@@ -49,14 +49,19 @@ export function fastIndex(roads) {
     let best = 40; const ci = Math.floor(x / C), cj = Math.floor(z / C);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       const l = g.get((ci + a) * 100003 + cj + b); if (!l) continue;
-      for (const s of l) { const d = distSeg(x, z, { x0: s[0], z0: s[1], x1: s[2], z1: s[3] }) - s[4]; if (d < best) best = d; }
+      for (const s of l) { const d = distanceToSegment(x, z, s[0], s[1], s[2], s[3]) - s[4]; if (d < best) best = d; }
     }
     return best;
   };
   return { fast: (x, z) => gap(cells[0], x, z), other: (x, z) => gap(cells[1], x, z) };
 }
 
-const distSeg = (x, z, s) => { const dx = s.x1 - s.x0, dz = s.z1 - s.z0, l2 = dx * dx + dz * dz, t = l2 > 0 ? Math.max(0, Math.min(1, ((x - s.x0) * dx + (z - s.z0) * dz) / l2)) : 0; return hh(s.x0 + dx * t - x, s.z0 + dz * t - z); };
+function distanceToSegment(x, z, x0, z0, x1, z1) {
+  const dx = x1 - x0, dz = z1 - z0, length2 = dx * dx + dz * dz;
+  const t = length2 > 0 ? Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / length2)) : 0;
+  return hh(x0 + dx * t - x, z0 + dz * t - z);
+}
+const distSeg = (x, z, s) => distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1);
 
 export function expresswayRails(data, fences) {
   const roads = data && data.roads; if (OFF || !roads || !roads.length) return [];
@@ -75,7 +80,6 @@ export function expresswayRails(data, fences) {
     }
   });
   const near = (x, z) => { const r = [], ci = Math.floor(x / CELL), cj = Math.floor(z / CELL); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = grid.get((ci + a) * 100003 + cj + b); if (l) for (const s of l) if (!r.includes(s)) r.push(s); } return r; };
-  const distSeg = (x, z, s) => { const dx = s.x1 - s.x0, dz = s.z1 - s.z0, l2 = dx * dx + dz * dz, t = l2 > 0 ? Math.max(0, Math.min(1, ((x - s.x0) * dx + (z - s.z0) * dz) / l2)) : 0; return hh(s.x0 + dx * t - x, s.z0 + dz * t - z); };
   // links of Viale Regione Siciliana (primary_link) count when one end touches an expressway carriageway
   const linkOk = new Set(links.filter(id => { const p = roads[id].p; return [[p[0], p[1]], [p[p.length - 2], p[p.length - 1]]].some(([x, z]) => near(x, z).some(s => mains.includes(s.id) && distSeg(x, z, s) < 6)); }));
   const ids = mains.concat([...linkOk]), isMain = new Set(ids), stSegs = segs.filter(s => s.st);

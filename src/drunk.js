@@ -20,7 +20,7 @@ const PRICE = 2;            // euro per drink at a pub (garage.debit takes whole
 const COOL = 1.4;           // seconds before the next drink can be asked for
 const MAX = 6;              // drinks that can be stacked; the sixth and you pass out (src/vehicle-events.js)
 const WEAR = 75;            // seconds of play for one drink to wear off (a stack of three takes a bit under four minutes)
-// Where a pub pours: near its door (a little more than the 7 m of the 'pd-pub-stop' event of src/pubs.js) or near the road point that its errand ends at (src/pub-routes.js).
+// Where a pub pours: near its door (a little more than the 7 m of the 'pd-pub-stop' event of src/pubs.js) or near the road point that its errand ends at (assets/missions/pub-routes.json).
 // Some doors sit in pedestrian piazzas with buildings between them and the road, so the lapa gets only so close (measured by driving at each door from eight sides): they have a wider reach.
 const DOOR_R = 9, ROAD_R = 12, REACH = { taverna: 14, magione: 16, monkey: 16 };
 const RAVE_R = 55;          // metres from the middle of the dance floor: its rim is 15 m out, the place where the speakers are delivered 7 m, the track to it leaves the service road 38 m away

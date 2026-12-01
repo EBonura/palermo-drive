@@ -31,7 +31,11 @@ const HEX = /^[0-9a-f]{6}$/;
 export const isCustomLivery = id => typeof id === 'string' && /^c[0-9a-f]{6}(-[0-9a-f]{6})?$/.test(id);
 // '#rrggbb' pair of a custom id (trim may be null = the base's own), or null for a preset
 export const parseLivery = id => isCustomLivery(id) ? { body: '#' + id.slice(1, 7), trim: id.length > 8 ? '#' + id.slice(8, 14) : null } : null;
-export const customLivery = (body, trim) => 'c' + String(body).replace('#', '').toLowerCase() + (trim && HEX.test(String(trim).replace('#', '').toLowerCase()) ? '-' + String(trim).replace('#', '').toLowerCase() : '');
+const colorDigits = value => String(value).replace('#', '').toLowerCase();
+export function customLivery(body, trim) {
+  const base = colorDigits(body), digits = trim && colorDigits(trim);
+  return 'c' + base + (digits && HEX.test(digits) ? '-' + digits : '');
+}
 const validLivery = (type, id) => (LIVERIES[type] || LIVERIES.calessino).some(l => l.id === id) || (type !== 'sulky' && isCustomLivery(id));
 
 export const partById = id => PARTS.find(p => p.id === id);
@@ -104,6 +108,17 @@ const ownedKey = {
   v: id => 'v:' + id,
   p: (part, opt) => `p:${part}:${opt}`,
 };
+function persistChange() {
+  save();
+  emit();
+}
+function buy(key, price) {
+  if (st.cash < price) return false;
+  st.cash -= price;
+  st.owned[key] = 1;
+  persistChange();
+  return true;
+}
 export const garage = {
   get type() { return st.type; },
   get cash() { return st.cash; },
@@ -118,24 +133,21 @@ export const garage = {
   ownsPart(part, opt) { return !opt || !!st.owned[ownedKey.p(part, opt)]; },
   partPrice(part, opt) { const p = partById(part); const o = p && p.opts.find(x => x.id === opt); return o ? o.price : 0; },
   // everything below changes the saved state and notifies listeners
-  setVehicle(id) { if (!VEHICLES.some(v => v.id === id)) return; st.type = id; save(); emit(); },
-  setLivery(id, type = st.type) { if (!validLivery(type, id)) return; cfgOf(type).liv = id; save(); emit(); },
-  setPart(part, opt, type = st.type) { if (opt && partApplies(type, part, opt)) cfgOf(type).parts[part] = opt; else delete cfgOf(type).parts[part]; save(); emit(); },
+  setVehicle(id) { if (!VEHICLES.some(v => v.id === id)) return; st.type = id; persistChange(); },
+  setLivery(id, type = st.type) { if (!validLivery(type, id)) return; cfgOf(type).liv = id; persistChange(); },
+  setPart(part, opt, type = st.type) { if (opt && partApplies(type, part, opt)) cfgOf(type).parts[part] = opt; else delete cfgOf(type).parts[part]; persistChange(); },
   buyVehicle(id) {
     const v = vehicleById(id); if (this.ownsVehicle(id)) return true;
-    if (st.cash < v.price) return false;
-    st.cash -= v.price; st.owned[ownedKey.v(id)] = 1; save(); emit(); return true;
+    return buy(ownedKey.v(id), v.price);
   },
   buyPart(part, opt) {
-    if (this.ownsPart(part, opt)) return true;
-    const pr = this.partPrice(part, opt); if (st.cash < pr) return false;
-    st.cash -= pr; st.owned[ownedKey.p(part, opt)] = 1; save(); emit(); return true;
+    return this.ownsPart(part, opt) || buy(ownedKey.p(part, opt), this.partPrice(part, opt));
   },
   // Fines (src/police.js): takes at most what the wallet holds and returns what was actually taken.
-  debit(amount) { amount = Math.min(Math.max(0, Math.round(+amount) || 0), Math.max(0, st.cash)); if (amount > 0) { st.cash -= amount; save(); emit(); } return amount; },
+  debit(amount) { amount = Math.min(Math.max(0, Math.round(+amount) || 0), Math.max(0, st.cash)); if (amount > 0) { st.cash -= amount; persistChange(); } return amount; },
   // A price that is paid whatever the wallet holds (src/event-penna.js): the wallet may go below zero. Returns what was taken.
-  charge(amount) { amount = Math.max(0, Math.round(+amount) || 0); if (amount > 0) { st.cash -= amount; save(); emit(); } return amount; },
-  credit(amount) { if (amount > 0 && Number.isFinite(amount)) { st.cash += amount; save(); emit(); } },
+  charge(amount) { amount = Math.max(0, Math.round(+amount) || 0); if (amount > 0) { st.cash -= amount; persistChange(); } return amount; },
+  credit(amount) { if (amount > 0 && Number.isFinite(amount)) { st.cash += amount; persistChange(); } },
   onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   // which parts a look wears that the player does not own (test links and previews): used by the garage to warn
   forced: () => forced,

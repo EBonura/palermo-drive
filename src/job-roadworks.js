@@ -12,7 +12,7 @@
 // degree three or more) is liked best, because the cars turn off at the junction instead of queueing. It must have a detour (a bounded search over the graph from one end to the other without the
 // edge, both ways when the street is two-way, within 1600 m): never a dead end, never the only way in or out. It must be a street between walls: a ray across the road on either side of the works
 // finds a wall (long, not a breakable fence) within 15 m, and the barrier line is drawn and walled from wall to wall, so there is no pavement to slip along. Not within 45 m of a race track (src/
-// event-routes.js TRACKS: this does not need to know whether a race runs), nor within 70 m of a caller or a vendor, nor of where a running job is going.
+// assets/missions/event-routes.json TRACKS: this does not need to know whether a race runs), nor within 70 m of a caller or a vendor, nor of where a running job is going.
 //
 // How it blocks the lapa: two collision segments across the street (one at each barrier line, 3 m either side of the middle, so a lapa coming from either end stops at a barrier and never inside the
 // works) are added to walls2d and taken out again by name when the site goes (the Grid in src/main.js has no remove, so this file splices the segment out of the cells it was put in: walls2d.m,
@@ -41,9 +41,12 @@
 //
 // Test link: ?works=1 puts a site about 150 m ahead a few seconds into the drive. ?debug gives window.__works (the sites, the search state, the pool).
 // Words: the signs, as [italian, english] pairs, are plain Italian on purpose: they are road signs, and the real ones are in Italian (the owner passed them so on 22 Nov 2026).
+import { clamp } from './math.js';
 import * as THREE from 'three';
-import { rng } from './rng.js';
-import { TRACKS } from './event-routes.js';
+import { rng, randomBetween } from './rng.js';
+import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
+
+const { TRACKS } = eventRoutes;
 
 const MAX_AUTO = 2, POOL = 4;                 // automatic sites alive at once, and places in the pool (the rest for closeRoadAt)
 const FIRST = [70, 110], EVERY = [150, 270];  // seconds into the drive, then between two automatic sites
@@ -60,8 +63,6 @@ const TEXT = {   // road signs: Italian, like the real ones
 let api = null;   // the one instance (setup was called), for closeRoadAt
 export function closeRoadAt(x, z, opt) { return api ? api.close(x, z, opt || {}) : null; }
 
-const rand = (a, b) => a + Math.random() * (b - a);
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 export default function setup(X) {
   const { car, scene, camera, traffic, groundAt, walls2d, pedestrians, guide, params } = X;
@@ -360,7 +361,7 @@ export default function setup(X) {
   const sc = { e: null, t: 0, cx: 0, cz: 0, ax: 1, az: 0, vx: 0, vz: 1, hw: 0, lines: [{ aMin: 0, aMax: 0 }, { aMin: 0, aMax: 0 }] };
   // judge an edge (the dear checks): fills sc and returns true if a site can be made on it
   function judge(e, dmin, seen) {
-    const len = e.len, t = len < 34 ? len / 2 : len * rand(0.35, 0.65), cx = G.NX[e.a] + e.dx * t, cz = G.NZ[e.a] + e.dz * t, d = Math.hypot(cx - car.x, cz - car.z);
+    const len = e.len, t = len < 34 ? len / 2 : len * randomBetween(0.35, 0.65), cx = G.NX[e.a] + e.dx * t, cz = G.NZ[e.a] + e.dz * t, d = Math.hypot(cx - car.x, cz - car.z);
     if (d < dmin || placesNear(cx, cz) || tracksNear(cx, cz, TRACK_D)) return false;
     if (seen && d < SEEN_MIN && onScreen(cx, groundAt(cx, cz), cz)) return false;
     const ax = e.rx, az = e.rz, vx = e.dx, vz = e.dz;
@@ -389,7 +390,7 @@ export default function setup(X) {
     let tx, tz;
     const f = Math.hypot(car.vx, car.vz) > 2 ? [car.vx / Math.hypot(car.vx, car.vz), car.vz / Math.hypot(car.vx, car.vz)] : [Math.sin(car.th), Math.cos(car.th)], dist = (lo + hi) / 2;
     const rp = guide.has() && Math.random() < 0.3 ? guide.ahead(dist) : null;   // now and then on the way of a running job: the better surprise, but a detour on a timed ride can cost the pay, so not often
-    if (rp) { tx = rp.x; tz = rp.z; } else { const sd = rand(-0.35, 0.35); tx = car.x + (f[0] * Math.cos(sd) - f[1] * Math.sin(sd)) * dist; tz = car.z + (f[0] * Math.sin(sd) + f[1] * Math.cos(sd)) * dist; }
+    if (rp) { tx = rp.x; tz = rp.z; } else { const sd = randomBetween(-0.35, 0.35); tx = car.x + (f[0] * Math.cos(sd) - f[1] * Math.sin(sd)) * dist; tz = car.z + (f[0] * Math.sin(sd) + f[1] * Math.cos(sd)) * dist; }
     tgx = tx; tgz = tz;
     G.eachEdgeNear(tx, tz, 120, gather);
     const ord = candSc.map((s, i) => i).sort((a, b) => candSc[a] - candSc[b]), es = ord.map(i => cand[i]);
@@ -399,7 +400,7 @@ export default function setup(X) {
 
   // the state of the search, one step a frame
   const S = { mode: 'wait', at: 0, i: 0, tries: 0, auto: 0, firstDone: false };
-  let nextAt = now() + (force ? 3 : rand(FIRST[0], FIRST[1]));
+  let nextAt = now() + (force ? 3 : randomBetween(FIRST[0], FIRST[1]));
   function step(t) {
     if (S.mode === 'wait') {
       if (t < nextAt || Math.hypot(car.vx, car.vz) < 3 || car.flying) return;
@@ -415,7 +416,7 @@ export default function setup(X) {
       const e = cand[S.i++];
       if (!e.dead && judge(e, dmin, seenOn)) {
         const o = { cx: sc.cx, cz: sc.cz, ax: sc.ax, az: sc.az, vx: sc.vx, vz: sc.vz, hw: sc.hw, lines: [{ ...sc.lines[0] }, { ...sc.lines[1] }], edge: sc.e, auto: true, seconds: 0, workers: true };
-        if (openSite(o)) { S.auto++; S.firstDone = true; S.tries = 0; nextAt = t + rand(EVERY[0], EVERY[1]); S.mode = 'wait'; return; }
+        if (openSite(o)) { S.auto++; S.firstDone = true; S.tries = 0; nextAt = t + randomBetween(EVERY[0], EVERY[1]); S.mode = 'wait'; return; }
       }
     }
     if (S.i >= cand.length) { S.tries++; nextAt = t + (S.tries > 6 ? 40 : 8); S.mode = 'wait'; }

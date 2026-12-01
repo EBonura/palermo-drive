@@ -9,15 +9,19 @@
 // DELIVERY_SHOPS: the FOOD_PLACES that are delivery pickups. HUNT_PLACES (assets/missions/event-places.json): the ones that keep the lost food hunt (src/event-hunts.js); Rocky and Nino are both. The hunt used to be at 41
 // places and dominated the director; src/missions.js makes the hunt slots from HUNT_PLACES only. Nothing is built while the job is not running (setup makes plain slot records only).
 // Words are [italian, english] pairs; the first is Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026 (the document "new mission lines to rewrite").
+import { randomChoice } from './rng.js';
+import { clamp } from './math.js';
 import * as THREE from 'three';
 import { formatClock, missionDistance } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { JOBS, KIND_COLOR } from './event-calls.js';
-import { SNAP } from './event-routes.js';
+import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { esc } from './esc.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
 import profile from '../assets/missions/job-delivery.json' with { type: 'json' };
+
+const { SNAP } = eventRoutes;
 
 const { PAY_X } = economyData;
 const { FOOD_PLACES, TAXI_DESTS, ITEMS, HUNT_PLACES } = eventPlacesData;
@@ -34,8 +38,6 @@ const {
 export const DELIVERY_SHOPS = FOOD_PLACES.map(p => p.id).filter(id => !HUNT_PLACES.includes(id) || BOTH.includes(id));
 
 
-const pick = a => a[(Math.random() * a.length) | 0];
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const fill = (s, o) => s.replace('{items}', o.items).replace('{shop}', o.shop).replace('{dest}', o.dest);
 
 // the parcel: a Tekkamancia box with the place's own colours on it, one geometry, vertex colours (the shapes of src/event-hunts.js are not exported, so a box and a tray)
@@ -79,7 +81,7 @@ export default function setup(X) {
     if (s.item === 'meusa' && dt >= TRIB_MIN && dt <= TRIB_MAX && Math.random() < TRIB_P) return t;
     const c = []; for (const d of taxi) { const o = destOf(d), r = Math.hypot(o.x - s.x, o.z - s.z); if (r >= MIN_D && r <= MAX_D) c.push(o); }
     if (dt >= MIN_D && dt <= MAX_D) c.push(t);
-    return c.length ? pick(c) : null;
+    return c.length ? randomChoice(c) : null;
   }
   const pay = len => Math.round((4 + len / 110) * PAY_X * 2) / 2;   // the taxi fare of that length (src/event-fares.js basePay)
 
@@ -90,7 +92,7 @@ export default function setup(X) {
     const dest = customer(s), d = Math.hypot(dest.x - s.x, dest.z - s.z), len = d * ROAD_K, it = ITEMS[s.item];
     s.quoted = { dest, d, len, pay: pay(len) };
     const f = { items: X.lang() === 'en' ? it.en : it.it, shop: s.name, dest: dest.name };
-    return { slot: s, ped: X.director.face(s), col: COL, tag: tx(['Cunsigna', 'Delivery']), who: 'Tekkamancia', line: fill(tx(pick(CARD)), f), pay: s.quoted.pay, note: tx(L.note), where: '→ ' + dest.name, drop: () => { s.quoted = null; s.offerPed = null; s.offerV = -1; } };
+    return { slot: s, ped: X.director.face(s), col: COL, tag: tx(['Cunsigna', 'Delivery']), who: 'Tekkamancia', line: fill(tx(randomChoice(CARD)), f), pay: s.quoted.pay, note: tx(L.note), where: '→ ' + dest.name, drop: () => { s.quoted = null; s.offerPed = null; s.offerV = -1; } };
   });
 
   // ---- the event
@@ -106,7 +108,7 @@ export default function setup(X) {
       run.left = run.limit;
       X.calls.hideBeacon(); X.setPhase('board');
       for (const id of run.owner) pedestrians.face(id, car.x, car.z);
-      if (run.owner.length) say(tx(pick(HAND)), () => { const i = pedestrians.info(run.owner[0]); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: groundAt(car.x, car.z) + 2.4, z: car.z }; }, 0.2);
+      if (run.owner.length) say(tx(randomChoice(HAND)), () => { const i = pedestrians.info(run.owner[0]); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: groundAt(car.x, car.z) + 2.4, z: car.z }; }, 0.2);
       hud.toast(tx(L.loaded), run.dest.name);
     },
     update(dt) {
@@ -159,7 +161,7 @@ export default function setup(X) {
     const bonus = Math.round(r.base * 0.9 * clamp(r.left / r.limit, 0, 1) * 2) / 2, total = r.base + bonus; r.total = total; X.addFare(total);
     r.mesh.visible = false;
     const d = r.dest, sp = X.sideSpot({ x: d.x, z: d.z, dx: d.dx, dz: d.dz, w: d.w }, d.w / 2 + 1.5);   // the customer waits on the kerb and takes the parcel
-    if (sp) { r.customer = pedestrians.spawnScripted(pick(['suit', 'suit2', 'signora', 'ragazzo', 'shopper', 'nonno']), sp.x, sp.z); if (r.customer >= 0) { pedestrians.face(r.customer, car.x, car.z); say(tx(pick(THANKS)), X.charHead(r.customer), 0.4); } }
+    if (sp) { r.customer = pedestrians.spawnScripted(randomChoice(['suit', 'suit2', 'signora', 'ragazzo', 'shopper', 'nonno']), sp.x, sp.z); if (r.customer >= 0) { pedestrians.face(r.customer, car.x, car.z); say(tx(randomChoice(THANKS)), X.charHead(r.customer), 0.4); } }
     hud.result(`<h3>${esc(d.name)}</h3>
       <div class="row"><span>${esc(tx(L.base))}</span><span>${eur(r.base)}</span></div>
       <div class="row"><span>${esc(tx(L.bonus))}</span><span>+ ${eur(bonus)}</span></div>

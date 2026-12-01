@@ -1,4 +1,5 @@
 // Food and pub hunts share pickup, return and cleanup. Rave leaves reuse the pickups before a timed hand-off.
+import { randomChoice } from './rng.js';
 import * as THREE from 'three';
 import { formatClock } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -13,7 +14,6 @@ const { PAY_X } = economyData;
 const { FOOD } = missionLines;
 const { pickupRadius, handoffRadius, handoffSpeed, food, pub } = huntRules;
 const pickupDistanceSquared = pickupRadius ** 2;
-const pick = list => list[(Math.random() * list.length) | 0];
 
 const col = (g, hex) => { g = g.index ? g.toNonIndexed() : g; const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
 
@@ -177,7 +177,7 @@ function createReturnHunt(X, isPub) {
     X.calls.hideBeacon(); X.setPhase('hunt'); X.seek(e.items);
     if (isPub) {
       hud.toast(T(e.E.start[0], e.E.start[1]), subject.def.name);
-      say(pick(e.E.call), callerHead, 0);
+      say(randomChoice(e.E.call), callerHead, 0);
     } else hud.toast(T('Attruova ' + e.item.it + '!', 'Find the ' + e.item.en + '!'), subject.name);
   }
 
@@ -188,7 +188,7 @@ function createReturnHunt(X, isPub) {
     for (const it of e.items) it.got = true;
     pickups.updateMatrices(e);
     if (e.got === 0) {
-      say(isPub ? pick(e.E.none) : pick(FOOD.none)[0], callerHead, 0);
+      say(isPub ? randomChoice(e.E.none) : randomChoice(FOOD.none)[0], callerHead, 0);
       finish(false);
       return;
     }
@@ -206,7 +206,7 @@ function createReturnHunt(X, isPub) {
     const base = Math.round(e.got * rate * PAY_X * 2) / 2, bonus = e.got >= e.total ? allItemsBonus * PAY_X : 0;
     const total = base + bonus; e.pay = total;
     X.addFare(total, 'food');
-    say(isPub ? pick(e.E.thanks) : pick(FOOD.thanks)[0], callerHead, 0.6);
+    say(isPub ? randomChoice(e.E.thanks) : randomChoice(FOOD.thanks)[0], callerHead, 0.6);
     if (isPub) X.pubs?.cheer(e.venue);
     hud.result(`<h3>${esc(isPub ? e.venue.def.name : e.slot.name)}</h3>
       <div class="row"><span>${isPub ? T('Puaittati narrè', 'Brought back') : T('Attruvati', 'Found')} ${iname(e.item)}</span><span>${e.got} / ${e.total}</span></div>

@@ -18,7 +18,7 @@
 //     in a tile that had no panel of that style yet).
 // Everything is baked at full detail only (like the building walls); the draw cost is four calls per tile at most.
 import * as THREE from 'three';
-import { Buf, Grow, groundY, hooks, rasterMaskIter } from './core.js';
+import { Buf, Grow, groundY, hooks, rasterMaskIter, resamplePolyline } from './core.js';
 import { sliceOver } from './slice.js';
 import { wallMaterial, wallTextureSteps, LAYER } from './wall-tex.js';
 import { roadsideWalls } from './fence-walls.js';
@@ -251,22 +251,13 @@ const hh = Math.hypot;
 // a wall or fence that runs into a tunnel's open cutting (src/bridges.js) stood on the ground the cutting took away: it was drawn from the top of the
 // retaining wall down to the floor, a tilted slab. It keeps the parts outside the cutting.
 function outOfCuts(r) {
-  const pts = resample(r.p, 1), runs = []; let run = [];
+  const pts = resamplePolyline(r.p, 1), runs = []; let run = [];
   for (const q of pts) { if (hooks.inCut(q[0], q[1])) { if (run.length >= 4) runs.push(run); run = []; } else run.push(q[0], q[1]); }
   if (run.length === pts.length * 2) return [r];
   if (run.length >= 4) runs.push(run);
   return runs.map(p => ({ ...r, p }));
 }
 const stepOf = r => r.k === 'f' || r.k === 'g' || r.fence ? PANEL : wallPieceLength;
-function resample(p, step) { // flat polyline -> points about `step` apart (at most 20 % longer), keeping the corners
-  const out = [[p[0], p[1]]];
-  for (let k = 2; k < p.length; k += 2) {
-    const ax = p[k - 2], az = p[k - 1], bx = p[k], bz = p[k + 1], n = Math.max(1, Math.round(hh(bx - ax, bz - az) / step));
-    for (let i = 1; i <= n; i++) out.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]);
-  }
-  return out;
-}
-
 // the wall mesh: Buf plus a texture layer per vertex; uvs are in layer units (src/wall-tex.js), attributes aUv and aLayer
 class WBuf extends Buf {
   constructor() { super(); this.ly = new Grow(); this.layer = 0; }
@@ -340,7 +331,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
   if ((!list || !list.length) && !signs) return null;
   list = (list || []).map(lowPrecinct);
   if (hooks.inCut) list = list.flatMap(outOfCuts);
-  list = dressWalls(list, r => resample(r.p, stepOf(r)));   // the named stretches with their real look (src/wall-looks.js)
+  list = dressWalls(list, r => resamplePolyline(r.p, stepOf(r)));   // the named stretches with their real look (src/wall-looks.js)
   panelAssets();
   yield* wallTextureSteps();   // the wall textures, a layer per step, the first time only
   const group = new THREE.Group(); group.name = 'fences';
@@ -349,7 +340,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
   const tk = 'f' + key;
   const addSeg = (ax, az, bx, bz, fn) => { const s = [ax, az, bx, bz]; if (fn) s.fn = fn; wallGrid.addSeg(tk, s, ax, az, bx, bz); };
   for (let li = 0; li < list.length; li++) {
-    const r = list[li], pts = resample(r.p, stepOf(r));
+    const r = list[li], pts = resamplePolyline(r.p, stepOf(r));
     if (sliceOver()) yield;
     if (r.k === 'f' || r.k === 'g') {
       const st = r.k === 'g' ? (r.s >= 3 ? r.s : 3) : r.s || 0, rail = r.k === 'g';   // a guard rail is a W-beam, single unless it says double

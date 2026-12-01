@@ -57,7 +57,7 @@ async function loadRuntime(root, profile = '') {
     return { ...result, url: url.href };
   } });
   try {
-    const [factory, garage] = await Promise.all(['vehicle-models', 'garage'].map(name => {
+    const [factory, garage] = await Promise.all(['vehicles/vehicle-models', 'garage'].map(name => {
       const url = new URL('src/' + name + '.js', project);
       if (profile) url.searchParams.set('vehicle-fixture', profile);
       return import(url);

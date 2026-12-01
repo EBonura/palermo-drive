@@ -2,7 +2,7 @@
 // Monte Pellegrino and the night gags of src/missions-night.js. Owned by the missions work.
 //
 // There are no modes any more. Events start when people call the lapa: a character waves and shouts from the kerb (src/event-calls.js); stop next
-// to them to accept. Every event place is a slot built from assets/missions/event-places.json (lat/lon, owner-editable) and src/event-routes.js (baked by
+// to them to accept. Every event place is a slot built from assets/missions/event-places.json (lat/lon, owner-editable) and assets/missions/event-routes.json (baked by
 // assets/missions/snap-places.mjs: road points, taxi routes, hunt items, race tracks).
 //   fares (src/event-fares.js)  tourists in the centro, regular taxi rides, "a pulle" (Viale Diana, the old A Favorita), urgent long runs; timer + tip
 //   food (src/event-hunts.js)   "Benny ha perso le sue pizzette": hunt the items close by, bring them back; one event type for many places
@@ -18,6 +18,8 @@
 //   env: { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, shout, game, vehicle, pedestrians, traffic, mapMarkers, mapRoute, world, placeAt, proj }
 // Test links: ?event=food:benny | fare:qc | urgent:u-stadio | race:olimpo | penna:massimo puts the lapa at that event (add &auto to accept at once; race:corse forces night).
 // Speech uses env.shout (src/shouts.js). Lines live in assets/missions/lines.json (review copy: lines.md).
+import { randomBetween, randomChoice } from './rng.js';
+import { clamp } from './math.js';
 import { lifeFor } from './shouts.js';
 import * as THREE from 'three';
 import { SHARE } from './mat-share.js';
@@ -27,7 +29,6 @@ import { createEventHud } from './event-hud.js';
 import { createCalls, KIND_COLOR, JOBS } from './event-calls.js';
 import { createDirector } from './mission-director.js';
 import { createCallCard } from './call-card.js';
-import { loadJobs } from './jobs.js';
 import { createFares } from './event-fares.js';
 import { createFood } from './event-hunts.js';
 import { createRaces } from './races.js';
@@ -41,21 +42,31 @@ import { createDiscarica } from './discarica.js';
 import { createDumpEvents, DUMP_TITLE } from './event-dump.js';
 import { createPennaEvents, PENNA_TITLE, PENNA_COOL } from './event-penna.js';
 import { createAchievements } from './achievements.js';
-import { SNAP, ROUTES, HUNT, TRACKS } from './event-routes.js';
+import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { createGuide, GUIDE } from './route-guide.js';
 import { transition } from './transition.js';
 import { sfx } from './sfx.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
 
+const { SNAP, ROUTES, HUNT, TRACKS } = eventRoutes;
+
 const { DRIVER, VENDOR, VENDOR_SERVE, DESTS, VENDORS, STIGGHIOLA_FAR, POLLANCHE, GRANITA, FAVORITA } = missionLinesData;
 const { ITEMS, FOOD_PLACES, HUNT_PLACES: huntPlaces, TAXI_DESTS, FARE_SPOTS, PULLE_DEST, URGENT, RACES, RAVE, HORNS, DUMP, PENNA } = eventPlacesData;
 const HUNT_PLACES = new Set(huntPlaces);
 
+// Jobs register independently after the director is available.
+const jobModules = [
+  () => import('./job-hit.js'),         // hit so many people
+  () => import('./job-quiet.js'),       // the quiet job, by night in the worst quarters
+  () => import('./job-delivery.js'),    // Tekkamancia deliveries
+  () => import('./job-roadworks.js'),   // streets closed for works
+  () => import('./job-pedalo.js'),      // the pedalò of Mondello
+  () => import('./job-festino.js'),     // the Festino di Santa Rosalia
+  () => import('./job-wanderer.js'),    // the Sicilian Wanderer: a drive for his video, and back to do it again
+];
+
 const TAU = Math.PI * 2;
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const rand = (a, b) => a + Math.random() * (b - a);
-const pick = a => a[(Math.random() * a.length) | 0];
 const eur = v => (v < 0 ? '−€ ' : '€ ') + Math.abs(v).toFixed(2).replace('.', ',');   // below zero (a wallet in debt, src/event-penna.js): a minus sign in front
 const PROG_KEY = 'palermoDrive.events.v1';
 
@@ -214,7 +225,7 @@ function build(env) {
   }
 
   // ------------------------------------------------------------------------------------ guidance
-  // The route (a baked polyline from src/event-routes.js, or one worked out from the car's place, guide.to) is followed and, when the car
+  // The route (a baked polyline from assets/missions/event-routes.json, or one worked out from the car's place, guide.to) is followed and, when the car
   // strays, recalculated by src/route-guide.js. The big arrow over the lapa points GUIDE.AHEAD m ahead along it, so it turns with the streets,
   // and the minimap draws the part still to drive (mapRoute). Without a route the arrow points straight at the target.
   const guide = createGuide({ car, mapRoute, graph: () => traffic && traffic.graph });
@@ -379,7 +390,7 @@ function build(env) {
       const c = [W(lx[0], lz[0]), W(lx[1], lz[0]), W(lx[1], lz[1]), W(lx[0], lz[1])];
       for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; walls2d.addSeg([a[0], a[1], b[0], b[1]], a[0], a[1], b[0], b[1]); }
     }
-    const v = { o, pl, kind: kind || 'stigghiola', x: px, z: pz, gy, g, coal, glow, cid, cd: 0, ring: null, marker: null, shoutT: rand(2, 8), seed: Math.random() * 10 };
+    const v = { o, pl, kind: kind || 'stigghiola', x: px, z: pz, gy, g, coal, glow, cid, cd: 0, ring: null, marker: null, shoutT: randomBetween(2, 8), seed: Math.random() * 10 };
     v.ring = makeBeacon('#ff9d2e', 4.5, { beam: false }); v.ring.set(px + vx0 * 1.7, pz + vz0 * 1.7); v.ring.show(true);
     v.sx = px + vx0 * 1.7; v.sz = pz + vz0 * 1.7;
     v.marker = o.marker || addMarker(px, pz, '#ff7a1a', 4, undefined, 'grill');
@@ -450,7 +461,7 @@ function build(env) {
       const c = [wl(lx[0], lz[0]), wl(lx[1], lz[0]), wl(lx[1], lz[1]), wl(lx[0], lz[1])];
       for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; walls2d.addSeg([a[0], a[1], b[0], b[1]], a[0], a[1], b[0], b[1]); }
     }
-    const v = { o, pl: null, kind: 'granita', x: px, z: pz, gy, g, coal: null, glow: null, cid, cd: 0, ring: null, marker: o.marker || addMarker(px, pz, '#59c9e8', 5, 'triangle', 'granita'), shoutT: rand(2, 8), seed: Math.random() * 10, mkSeller, parts: { shutter, lamp: lampStrip }, vx0, vz0, wl };
+    const v = { o, pl: null, kind: 'granita', x: px, z: pz, gy, g, coal: null, glow: null, cid, cd: 0, ring: null, marker: o.marker || addMarker(px, pz, '#59c9e8', 5, 'triangle', 'granita'), shoutT: randomBetween(2, 8), seed: Math.random() * 10, mkSeller, parts: { shutter, lamp: lampStrip }, vx0, vz0, wl };
     v.sx = px + vx0 * 6.0; v.sz = pz + vz0 * 6.0;   // the stop: the carriageway edge in front of the counter
     v.ring = makeBeacon(o.ring || '#59c9e8', 4.5, { beam: false }); v.ring.set(v.sx, v.sz); v.ring.show(true);
     leanBox(g);
@@ -569,10 +580,10 @@ function build(env) {
     let best = null, bs = -Infinity;
     for (let k = 0; k < 48; k++) {
       let x, z;
-      if (ahead) { const d = rand(minD, maxD), lat = (Math.random() < 0.5 ? 1 : -1) * rand(3.5, 6.5); x = car.x + Math.sin(car.th) * d + Math.cos(car.th) * lat; z = car.z + Math.cos(car.th) * d - Math.sin(car.th) * lat; }   // beside the road ahead
-      else { const a = rand(0, TAU), d = rand(minD, maxD); x = car.x + Math.sin(a) * d; z = car.z + Math.cos(a) * d; }
+      if (ahead) { const d = randomBetween(minD, maxD), lat = (Math.random() < 0.5 ? 1 : -1) * randomBetween(3.5, 6.5); x = car.x + Math.sin(car.th) * d + Math.cos(car.th) * lat; z = car.z + Math.cos(car.th) * d - Math.sin(car.th) * lat; }   // beside the road ahead
+      else { const a = randomBetween(0, TAU), d = randomBetween(minD, maxD); x = car.x + Math.sin(a) * d; z = car.z + Math.cos(a) * d; }
       const wd = wallDist(x, z); if (wd < 0.9 || !pathClear(car.x, car.z, x, z)) continue;
-      const sc = (raisedMask(x, z) ? 3 : 0) + Math.min(wd, 2.5) + rand(0, 0.6);
+      const sc = (raisedMask(x, z) ? 3 : 0) + Math.min(wd, 2.5) + randomBetween(0, 0.6);
       if (sc > bs) { bs = sc; best = { x, z }; }
     }
     return best;
@@ -585,8 +596,15 @@ function build(env) {
   let session = 0;
   const S = { ev: null, phase: 'off', t: 0 };
   const speed = () => Math.hypot(car.vx, car.vz);
-  const dline = (key, delay = 1.4) => say(pick(DRIVER[key]), driverPos, delay);
+  const dline = (key, delay = 1.4) => say(randomChoice(DRIVER[key]), driverPos, delay);
   const charHead = id => () => { const i = pedestrians.info(id); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: groundAt(car.x, car.z) + 2.4, z: car.z }; };
+  async function teleportRaceStart(x, z, heading) {
+    if (env.world) await new Promise(resolve => {
+      const timeout = setTimeout(resolve, 9000);
+      env.world.teleport(x, z, () => { clearTimeout(timeout); resolve(); });
+    });
+    vehicle.teleport(x, z, heading);
+  }
   const SEAT_X = [-0.26, 0.26], SEAT_Z = -1.1, SEAT_Y = 1.04;
   const seatFn = i => out => {
     // Seats come from the vehicle being driven (src/vehicle.js: lape have two on the bench, bikes have one pillion seat); the constants are the fallback.
@@ -679,7 +697,7 @@ function build(env) {
     scene, camera, car, vehicle, pedestrians, traffic, params, world: env.world, groundAt, T, lang, now, isNight, hud, eur, speed, say, driverPos, seatPos, seatFn, toast,
     pins, makeBeacon, addMarker, dropMarker, guide, destBeacon, destMarker: null, vendors, charHead, ITEMS, ROUTES, HUNT, TRACKS, URGENT_DEF, destInfo, transition, phone: !!(window.matchMedia && matchMedia('(pointer: coarse)').matches),
     URGENT_TIGHT: Object.fromEntries(URGENT.map(u => ['urgent:' + u.id, u.tight])), FAVORITA_FLAG: FAVORITA.client.flag,
-    sideSpot, pathClear,
+    sideSpot, pathClear, teleportRaceStart,
     aim: (x, z, on) => { aim.x = x; aim.z = z; aim.on = on; },
     setPhase: p => { S.phase = p; },
     earned: () => session,
@@ -706,7 +724,9 @@ function build(env) {
   }));
   // Aliases share a controller. The first entry sets its update and cleanup order.
   const eventControllers = new Set(builtInEvents.values());
-  loadJobs(X);
+  for (const load of jobModules) load().then(module => module.default(X)).catch(error => {
+    if (X.params.has('debug')) console.warn('[missions] job module not loaded:', error && error.message);
+  });
   races.buildSlots(slots.filter(s => s.kind === 'race'));
   for (const s of slots) if (s.kind === 'race') s.coolUntil = 0;
 
@@ -743,7 +763,7 @@ function build(env) {
     v.cd = 50;
     car.nos = Math.min(car.nosMax, car.nos + 0.8); car.nosLock = false;   // a pollanche is 0.5 up to full
     toast(title, sub); burst(); sfx('treat');
-    say(pick(serve), () => ({ x: v.x, y: v.gy + 0.2, z: v.z }), 0);
+    say(randomChoice(serve), () => ({ x: v.x, y: v.gy + 0.2, z: v.z }), 0);
   }
   function eatStigghiola(v) {
     nitroTreat(v, 'STIGGHIOLA!', T('Nitro in più, anche oltre il pieno', 'Extra nitro, even past full'), VENDOR_SERVE);
@@ -752,13 +772,13 @@ function build(env) {
   }
   function eatGranita(v) {
     nitroTreat(v, 'GRANITA!', T(GRANITA.toast[0], GRANITA.toast[1]), GRANITA.serve);
-    say(pick(GRANITA.driver), driverPos, 2.0);
+    say(randomChoice(GRANITA.driver), driverPos, 2.0);
   }
   function eatPollanche(v) {   // a small bonus: half a tank of nitro
     v.cd = 45;
     car.nos = Math.min(1, car.nos + 0.5); car.nosLock = false;
     toast('POLLANCHE!', T('Un po\' di nitro', 'A bit of nitro')); sfx('treat');
-    say(pick(POLLANCHE.serve), () => ({ x: v.x, y: v.gy + 0.2, z: v.z }), 0);
+    say(randomChoice(POLLANCHE.serve), () => ({ x: v.x, y: v.gy + 0.2, z: v.z }), 0);
   }
   const KINDS = {   // what each kind of vendor does: the pin colour, how far its cries carry, and what you get
     stigghiola: { pin: '#ff7a1a', hear: 38, cry: VENDOR, eat: eatStigghiola },
@@ -779,7 +799,7 @@ function build(env) {
       if (v.cd <= 0 && d < 4.5 && sp < 2.2) K.eat(v);
       // street cries when the lapa is close
       v.shoutT -= dt;
-      if (v.shoutT <= 0 && d < K.hear) { v.shoutT = rand(7, 13); say(pick(K.cry), () => ({ x: v.x, y: v.gy + 0.3, z: v.z }), 0); }
+      if (v.shoutT <= 0 && d < K.hear) { v.shoutT = randomBetween(7, 13); say(randomChoice(K.cry), () => ({ x: v.x, y: v.gy + 0.3, z: v.z }), 0); }
     }
     coalPulse();
   }
@@ -806,7 +826,7 @@ function build(env) {
     const ev = S.ev; if (!ev || ev.failT > 0) return;
     ev.failT = 3.6; leash.t = LEASH_T; leash.out = false; hud.leash(false); aim.on = false; S.phase = 'done';
     hud.result(`<h3>${T('Finiu a missioni', 'Mission over')}</h3><div class="row"><span>${T("Ma runni stai iennu? Cos’inutili!", 'Where are you going? You useless thing!')}</span></div>`, 3.2);
-    say(pick(LEASH_LINES), driverPos, 0.2); raves.leashed(); horns.leashed(); dumps.leashed();   // a friend riding along (src/event-rave.js) gets out
+    say(randomChoice(LEASH_LINES), driverPos, 0.2); raves.leashed(); horns.leashed(); dumps.leashed();   // a friend riding along (src/event-rave.js) gets out
   }
   const LEASH_LINES = [['Unni stai iennu?! Era ri dda banna!', 'Where are you going?! It was somewhere else!'], ['Vabbè, lassamu piaiddiri. Un mi puazzu firari i nuddu.', 'Fine, I give up. You cannot count on anyone.']];
   function updateLeash(dt) {
@@ -866,7 +886,7 @@ function build(env) {
     director.cancel(); calls.clear(); guide.off(); aim.on = false; hud.clear(); talkQ.length = 0;
   }
 
-  const night = createNightLife({ env, say, groundAt, findSpot, isNight, worldOn, driverPos });
+  const night = createNightLife({ env, say, groundAt, findSpot, isNight, worldOn, driverPos, charHead });
   // Ganci, the shrines of Santa Rosalia and the night cornetto kiosks (src/friend-stops.js); they share the drawing helpers and the nitro treat of the vendors above
   const friend = worldOn() ? createFriendStops({ env, scene, car, game, pedestrians, walls2d, groundAt, hud, toast, burst, T, say, isNight, busy: () => !!S.ev, speed, driverPos, makeBeacon, addMarker, dropMarker, buildKiosk, nitroTreat, std, glowTex }) : null;
   const wanderer = worldOn() ? createWanderer({ env, car, pedestrians, params, scene }) : null;   // the Sicilian Wanderer, a likeness cameo standing in the Vucciria (src/wanderer.js)

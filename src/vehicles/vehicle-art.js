@@ -2,9 +2,10 @@
 // Everything is drawn in code (canvas), no external image. Shared materials are created once; the livery-dependent
 // ("painted") materials exist per vehicle type and are recoloured in place (local car) or cloned per livery (remote players).
 import * as THREE from 'three';
-import { freeCanvas } from './core.js';
+import { freeCanvas } from '../core.js';
 import { PI, TAU, MAT_STAGE } from './vehicle-kit.js';
-import { isCustomLivery, parseLivery } from './garage.js';
+import { isCustomLivery, LIVERIES, parseLivery } from '../garage.js';
+import paintProfiles from '../../assets/vehicles/paint.json' with { type: 'json' };
 
 // ---------- canvas textures ----------
 const rngOf = seed => { let s = seed >>> 0; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; };
@@ -63,15 +64,15 @@ function folkPanel(g, w, h, seed) {
     }
   }
 }
-export const T_FOLK_REAR = artTex(512, 200, (g, w, h) => folkPanel(g, w, h, 11));
-export const T_FOLK_CAB = artTex(384, 190, (g, w, h) => folkPanel(g, w, h, 29));
-export const T_CHECK = artTex(64, 64, g => { for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { g.fillStyle = (x + y) % 2 ? '#fdfbf2' : '#1c4fb8'; g.fillRect(x * 32, y * 32, 32, 32); } }, [1, 12]);
-export const T_CANVAS = artTex(128, 128, (g, w, h) => {
+const T_FOLK_REAR = artTex(512, 200, (g, w, h) => folkPanel(g, w, h, 11));
+const T_FOLK_CAB = artTex(384, 190, (g, w, h) => folkPanel(g, w, h, 29));
+const T_CHECK = artTex(64, 64, g => { for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { g.fillStyle = (x + y) % 2 ? '#fdfbf2' : '#1c4fb8'; g.fillRect(x * 32, y * 32, 32, 32); } }, [1, 12]);
+const T_CANVAS = artTex(128, 128, (g, w, h) => {
   const R = rngOf(5); g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < w; i += 3) { g.fillStyle = `rgba(0,0,0,${0.05 + R() * 0.05})`; g.fillRect(i, 0, 1, h); g.fillRect(0, i, w, 1); }
   for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(0,0,0,${R() * 0.06})`; g.fillRect(R() * w, R() * h, 2, 2); }
 }, [2, 2]);
-export const T_WOOD = artTex(256, 128, (g, w, h) => {
+const T_WOOD = artTex(256, 128, (g, w, h) => {
   const R = rngOf(3), n = 6, sh = h / n;
   for (let i = 0; i < n; i++) {
     const l = 36 + R() * 8; g.fillStyle = `hsl(28,62%,${l}%)`; g.fillRect(0, i * sh, w, sh);
@@ -83,7 +84,7 @@ export const T_WOOD = artTex(256, 128, (g, w, h) => {
 
 // ---------- sticker atlas (original designs) ----------
 // 1024 x 512. Rects in pixels: [x, y, w, h]. Alpha-tested decals, so the edges stay crisp (PS2 look).
-export const STK = {
+const STK = {
   palermo: [0, 0, 1024, 200],
   stripe: [0, 210, 1024, 110],
   sun: [0, 330, 256, 180],        // Trinacria-like generic sun: disc, rays, three bent legs
@@ -95,7 +96,7 @@ export const STK = {
 const ATLAS_H = 768;
 const PINK = '#f27aa8', PINK_D = '#b83a6e', INK = '#16101a';
 let _stk = null;
-export function stickerAtlas() {
+function stickerAtlas() {
   if (_stk) return _stk;
   _stk = artTex(1024, ATLAS_H, (g, W, H) => {
     g.clearRect(0, 0, W, H);
@@ -152,7 +153,7 @@ export function stickerAtlas() {
 export const stkUV = key => { const [x, y, w, h] = STK[key]; return [x / 1024, 1 - (y + h) / ATLAS_H, (x + w) / 1024, 1 - y / ATLAS_H]; };
 
 // soft rounded glow for the underglow decal on the road
-export const GLOW_TEX = (() => {
+const GLOW_TEX = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 8, 64, 64, 62);
   gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
@@ -186,7 +187,7 @@ export const colMat = (c, r = 0.8, m = 0) => { const k = `${c}|${r}|${m}`; let x
 // side, only colour, roughness, metalness and emissive differ) are drawn through one material per vehicle instance: each vertex carries the slot of its source
 // material (aPal), and the fragment shader reads the four values from a uniform array. The array is filled from the source materials once a frame (tickShared),
 // so whatever recolours them in place (the garage, liveries, the night lamps) keeps working. LAPAMAT is the old way (?lapamat=off), only to compare pictures.
-export const LAPAMAT = new URLSearchParams(location.search).get('lapamat') !== 'off';
+const LAPAMAT = new URLSearchParams(location.search).get('lapamat') !== 'off';
 const mapMats = new Set();   // the calessino's painted materials but its body: a livery gives them a texture or a second side later, so they never join
 const NOTEX = ['map', 'lightMap', 'aoMap', 'emissiveMap', 'bumpMap', 'normalMap', 'displacementMap', 'roughnessMap', 'metalnessMap', 'alphaMap', 'envMap'];
 export const plainMat = m => LAPAMAT && m.constructor === THREE.MeshStandardMaterial && !mapMats.has(m) && NOTEX.every(k => !m[k]) && !m.transparent && m.alphaTest === 0 && m.opacity === 1
@@ -224,45 +225,29 @@ export function paintMaterial(P) {
 }
 
 // neon: self-lit tube material per colour (toneMapped off so it stays saturated), plus the additive glow decal on the road
-const neonTube = new Map(), neonGlow = new Map();
-function neonColor(hex) { return new THREE.Color(hex); }
+const neon = new Map();
 export function neonMats(id, hex) {
-  let t = neonTube.get(id);
-  if (!t) {
-    t = tiny(new THREE.MeshBasicMaterial({ color: neonColor(hex), toneMapped: false }));
-    const g = new THREE.MeshBasicMaterial({ map: GLOW_TEX, color: neonColor(hex), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-    MAT_STAGE.set(t, 1);
-    neonTube.set(id, t); neonGlow.set(id, g);
+  let materials = neon.get(id);
+  if (!materials) {
+    const tube = tiny(new THREE.MeshBasicMaterial({ color: hex, toneMapped: false }));
+    const glow = new THREE.MeshBasicMaterial({ map: GLOW_TEX, color: hex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    MAT_STAGE.set(tube, 1);
+    materials = { tube, glow };
+    neon.set(id, materials);
   }
-  return { tube: t, glow: neonGlow.get(id) };
+  return materials;
 }
-// call once per frame: the rainbow neon walks round the hue wheel (shared by every vehicle wearing it)
+// Call once per frame to advance the hue shared by vehicles wearing rainbow neon.
 export function tickShared(t) {
   syncPalettes();
-  const n = neonTube.get('arcobaleno'); if (!n) return;
-  n.color.setHSL((t * 0.35) % 1, 1, 0.55); neonGlow.get('arcobaleno').color.copy(n.color);
+  const rainbow = neon.get('arcobaleno');
+  if (!rainbow) return;
+  rainbow.tube.color.setHSL((t * 0.35) % 1, 1, 0.55);
+  rainbow.glow.color.copy(rainbow.tube.color);
 }
 
 // ---------- paint ----------
 // Calessino: its seven painted materials (original liveries). Other vehicles: body + trim.
-const LIV_CAL = {
-  blu:      { body: '#1d4fd0', arch: '#1d4fd0', roof: '#f3efe4', door: '#f3efe4', pillar: '#1d4fd0', cab: '#1d4fd0', rear: 'wood' },
-  bianco:   { body: '#f1efe8', arch: '#f1efe8', roof: '#7a1830', door: '#7a1830', pillar: '#f1efe8', cab: '#f1efe8', rear: 'wood' },
-  carretto: { body: '#f0c000', arch: '#d42a1f', roof: '#74182c', door: '#74182c', pillar: 'check', cab: 'folk', rear: 'folk' },
-  rosanero: { body: '#f08cb4', arch: '#17131a', roof: '#17131a', door: '#17131a', pillar: '#17131a', cab: '#f08cb4', rear: 'wood' },
-  verde:    { body: '#2f7a52', arch: '#2f7a52', roof: '#f3efe4', door: '#f3efe4', pillar: '#2f7a52', cab: '#2f7a52', rear: 'wood' },
-  rosso:    { body: '#c42f2a', arch: '#c42f2a', roof: '#f3efe4', door: '#25262a', pillar: '#c42f2a', cab: '#c42f2a', rear: 'wood' },
-  nero:     { body: '#25262a', arch: '#25262a', roof: '#d8c28a', door: '#d8c28a', pillar: '#25262a', cab: '#25262a', rear: 'wood' },
-};
-const PAINT = {
-  cassone: { verde: ['#4f8a55', '#ece6d0'], azzurro: ['#6aa7d8', '#f1efe8'], giallo: ['#f0c92a', '#2f2f33'], rosanero: ['#f08cb4', '#17131a'], rosso: ['#c9342a', '#ece6d0'], arancio: ['#ee7a1e', '#2f2f33'], crema: ['#efe2bf', '#7a2b2b'] },
-  lapa50: { bianco: ['#f1efe8', '#2a63b0'], rosso: ['#c9342a', '#f1efe8'], azzurro: ['#6aa7d8', '#f1efe8'], rosanero: ['#f08cb4', '#17131a'], verde: ['#4f8a55', '#f1efe8'], giallo: ['#f0c92a', '#2a63b0'], nero: ['#25262a', '#c9a23a'] },
-  vespa: { menta: ['#8fd0b0', '#5a3d2b'], crema: ['#efe2bf', '#7a2b2b'], rosso: ['#c42f2a', '#222225'], azzurro: ['#5aa0d8', '#e8e2cc'], rosanero: ['#f08cb4', '#17131a'], nero: ['#25262a', '#c9a23a'], giallo: ['#f0c92a', '#222225'], bianco: ['#f2f0ea', '#c42f2a'] },
-  scooterone: { grigio: ['#8e949b', '#1b1b1e'], nero: ['#25262a', '#1b1b1e'], perla: ['#f2f0ea', '#25252a'], rosso: ['#c42f2a', '#1b1b1e'], rosanero: ['#f08cb4', '#17131a'], blu: ['#1d3f8a', '#1b1b1e'], verde: ['#2f6b4a', '#d8d0b8'], oro: ['#c9a23a', '#1b1b1e'] },
-  motorino: { nero: ['#2a2b2e', '#c9a23a'], rosso: ['#c42f2a', '#1f1f22'], arancio: ['#ee7a1e', '#1f1f22'], verde: ['#9ad12e', '#1f1f22'], rosanero: ['#f08cb4', '#17131a'], bianco: ['#f2f0ea', '#c42f2a'], blu: ['#1d4fd0', '#1f1f22'], viola: ['#7a3bc0', '#1f1f22'] },
-  sulky: { baio: ['#7a4a2a', '#e04a2a'], sauro: ['#a8582a', '#f2c200'], morello: ['#26262a', '#f27aa8'], grigio: ['#aaaaaa', '#1d6fd0'] },
-  tascia: { viola: ['#7a3bc0', '#1b1320'], arancio: ['#f07a14', '#1b1b1e'], giallo: ['#f2d020', '#1b1b1e'], nero: ['#1b1b20', '#c9a23a'], rosanero: ['#f08cb4', '#17131a'], rosso: ['#c9342a', '#1b1b1e'], azzurro: ['#2aa6e0', '#1b1b20'], bianco: ['#f2f0ea', '#1b1b20'] },
-};
 const makeSet = type => {
   if (type === 'calessino') {
     const m = { body: std('#1d4fd0', 0.32, 0.15), arch: std('#1d4fd0', 0.32, 0.15), cab: std('#1d4fd0', 0.32, 0.15), rear: std('#ffffff', 0.45), roof: std('#f3efe4', 0.9), door: std('#f3efe4', 0.9), pillar: std('#1d4fd0', 0.32, 0.15) };
@@ -274,20 +259,30 @@ const makeSet = type => {
 };
 const sets = {};
 export const paintedSet = type => { if (!sets[type]) { sets[type] = makeSet(type); for (const k in sets[type]) { MAT_STAGE.set(sets[type][k], 1); if (type === 'calessino' && k !== 'body') mapMats.add(sets[type][k]); } } return sets[type]; };
+function paintSurface(material, color, map = null) {
+  material.color.set(color);
+  if (material.map !== map) { material.map = map; material.needsUpdate = true; }
+}
 export function paintSet(type, set, id) {
   const cu = parseLivery(id);   // a custom colour: body and details picked in the garage
+  const palette = paintProfiles[type];
+  const body = cu?.body ?? LIVERIES[type]?.find(livery => livery.id === id)?.color;
+  if (!body) return false;
   if (type === 'calessino') {
-    const L = cu ? { body: cu.body, arch: cu.body, roof: cu.trim || '#f3efe4', door: cu.trim || '#f3efe4', pillar: cu.body, cab: cu.body, rear: 'wood' } : LIV_CAL[id]; if (!L) return false;
-    const paint = (m, c, map) => { m.color.set(map ? '#ffffff' : c); if (m.map !== (map || null)) { m.map = map || null; m.needsUpdate = true; } };
-    paint(set.body, L.body); paint(set.arch, L.arch);
-    paint(set.roof, L.roof, T_CANVAS); set.roof.color.set(L.roof); paint(set.door, L.door, T_CANVAS); set.door.color.set(L.door);
-    L.pillar === 'check' ? paint(set.pillar, null, T_CHECK) : paint(set.pillar, L.pillar);
-    L.cab === 'folk' ? paint(set.cab, null, T_FOLK_CAB) : paint(set.cab, L.cab);
-    paint(set.rear, null, L.rear === 'folk' ? T_FOLK_REAR : T_WOOD);
-    return true;
+    const colors = cu ? { arch: body, roof: cu.trim || '#f3efe4', door: cu.trim || '#f3efe4', pillar: body, cab: body, rear: 'wood' } : palette[id];
+    paintSurface(set.body, body);
+    paintSurface(set.arch, colors.arch);
+    paintSurface(set.roof, colors.roof, T_CANVAS);
+    paintSurface(set.door, colors.door, T_CANVAS);
+    if (colors.pillar === 'check') paintSurface(set.pillar, '#ffffff', T_CHECK);
+    else paintSurface(set.pillar, colors.pillar);
+    if (colors.cab === 'folk') paintSurface(set.cab, '#ffffff', T_FOLK_CAB);
+    else paintSurface(set.cab, colors.cab);
+    paintSurface(set.rear, '#ffffff', colors.rear === 'folk' ? T_FOLK_REAR : T_WOOD);
+  } else {
+    set.body.color.set(body);
+    set.trim.color.set(cu ? cu.trim || palette[LIVERIES[type][0].id] : palette[id]);
   }
-  const p = cu ? [cu.body, cu.trim || Object.values(PAINT[type] || {})[0][1]] : PAINT[type] && PAINT[type][id]; if (!p) return false;
-  set.body.color.set(p[0]); set.trim.color.set(p[1]);
   return true;
 }
 // Named liveries stay warm. Arbitrary custom colors are cached only while a rig uses them.

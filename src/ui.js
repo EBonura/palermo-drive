@@ -22,6 +22,7 @@ import { getLang, setLang } from './lang.js';   // the one language at a time (s
 import { sfx } from './sfx.js';
 import { STATIONS } from './radio.js';   // the radio's stations, for the Options row
 import { directionKeys, visibleControls } from './hud.js';
+import { formatWallet } from './wallet-hud.js';
 
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
 
@@ -372,7 +373,6 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
 `);
   // main menu
   const IG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg>';
-  const igLink = (h, k) => `<a class="pd-ig" href="https://www.instagram.com/${h}/" target="_blank" rel="noopener noreferrer"><b>@${h}</b><small data-k="${k}"></small></a>`;
   const igHandle = h => `<a href="https://www.instagram.com/${h}/" target="_blank" rel="noopener noreferrer">${IG}@${h}</a>`;   // the menu's neon handles
   const NOTE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.2l12-2.2v13.5a3 3 0 1 1-2-2.83V7.4L9 8.87z"/></svg>';
   mk('menu', '', `<div class="pd-mbody"><div class="pd-mleft"><div class="pd-logo">${logoSVG('m')}</div>
@@ -909,11 +909,24 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
 
   // ---- the player's name (Options): the same store as the Garage, and the button that opens the name card of src/online/online.js ----
   const nameIn = screens.options.querySelector('.pd-namein');
-  const syncName = () => { if (document.activeElement !== nameIn) nameIn.value = readName(); };
-  function saveName() { const n = cleanName(nameIn.value); if (n && n !== readName()) writeName(n); nameIn.value = readName(); }
-  nameIn.addEventListener('change', saveName);
-  nameIn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (e.key === 'Enter') saveName(); else nameIn.value = readName(); nameIn.blur(); } });   // the keys of a text field stay in the field (the shell's own handler skips inputs)
-  addEventListener('pd-name', syncName);
+  function bindNameInput(input) {
+    const save = () => {
+      const name = cleanName(input.value);
+      if (name && name !== readName()) writeName(name);
+      input.value = readName();
+    };
+    input.addEventListener('change', save);
+    input.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Enter') save(); else input.value = readName();
+      input.blur();
+    });
+    return save;
+  }
+  const saveName = bindNameInput(nameIn);
+  addEventListener('pd-name', () => { if (document.activeElement !== nameIn) nameIn.value = readName(); });
   // online or offline: online needs a name, so with none the box takes the focus and the toggle stays where it is
   const netBtns = [...screens.options.querySelectorAll('[data-net]')];
   const syncNet = () => { const on = !!net?.isOnline?.(); for (const b of netBtns) b.setAttribute('aria-pressed', String((b.dataset.net === 'on') === on)); };
@@ -950,10 +963,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
 
   // ---- the welcome screen: the same name store and online switch as Options, the wallet, the ride, and the next things money buys ----
   const W = screens.welcome, welName = W.querySelector('.pd-welname'), welNet = [...W.querySelectorAll('[data-wnet]')];
-  const welEur = v => (v < 0 ? '−€ ' : '€ ') + (Math.round(Math.abs(v) * 2) / 2).toString().replace('.', ',');   // as the Garage writes it
-  function welSaveName() { const n = cleanName(welName.value); if (n && n !== readName()) writeName(n); welName.value = readName(); }
-  welName.addEventListener('change', welSaveName);
-  welName.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (e.key === 'Enter') welSaveName(); else welName.value = readName(); welName.blur(); } });
+  const welSaveName = bindNameInput(welName);
   let welPick = null;   // what the player pressed on this screen in this visit; null: nothing yet, and Online shows as chosen
   function syncWelNet() {
     const on = welPick === null || !!net?.isOnline?.(), i = lang === 'it' ? 0 : 1;
@@ -981,7 +991,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   function renderWelcome() {
     const i = lang === 'it' ? 0 : 1, v = VEHICLES.find(x => x.id === garage.type) || VEHICLES[0];
     if (document.activeElement !== welName) welName.value = readName();
-    W.querySelector('.pd-welcash b').textContent = welEur(garage.cash);
+    W.querySelector('.pd-welcash b').textContent = formatWallet(garage.cash);
     W.querySelector('.pd-welveh').textContent = i ? v.name_en : v.name_it;
     const stn = STATIONS.find(x => x.id === st.radioStation) || STATIONS[0];   // the radio switch, and what the station is
     for (const b of W.querySelectorAll('.pd-welst3 button')) b.setAttribute('aria-pressed', String(b.dataset.st === stn.id));
@@ -1137,11 +1147,11 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     };
     // Mouse and pen grab the slider at once. A finger first has to prove it is going sideways: a vertical swipe is left to the browser
     // (the slider is touch-action: pan-y), so it scrolls the options list instead of moving the slider. A tap still sets the value.
-    let drag = false, id = -1, x0 = 0, y0 = 0, moved = false;
+    let drag = false, id = -1, x0 = 0, y0 = 0;
     sl.addEventListener('pointerdown', e => {
       sl.focus({ preventScroll: true });
       if (e.pointerType !== 'touch') { drag = true; sl.setPointerCapture(e.pointerId); fromEvent(e); e.preventDefault(); return; }
-      id = e.pointerId; x0 = e.clientX; y0 = e.clientY; moved = false;
+      id = e.pointerId; x0 = e.clientX; y0 = e.clientY;
     });
     sl.addEventListener('pointermove', e => {
       if (drag) return fromEvent(e);
@@ -1447,7 +1457,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   // the gamepad presses these same keys (src/gamepad.js)
 
   // ---- loop: state sync, gamepad, credits scroll ----
-  let lastT = now(), lastState = '', nextLivCheck = 0;
+  let lastT = now(), lastState = '';
   function tick(t) {
     const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
     if (game.state !== lastState) { lastState = game.state; syncState(); kickBars(); }

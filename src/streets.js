@@ -1,7 +1,6 @@
 // Street surfaces: asphalt, stone paving, raised sidewalks with curbs, road verges, grass, sand and water, draped on the terrain.
 // Moved out of main.js so the centro map (D.streets) and the streamed world tiles (src/world.js) build the same way.
-// buildStreets(streets, opts) returns a Group; streetsIter is the same thing as a generator that yields every few polygons,
-// so the world streamer can spread a tile over several frames.
+// The world streamer advances streetsIter over several frames.
 import * as THREE from 'three';
 import { groundY, FBuf, weld, pairs, canvasTex, rnd, rng, signedArea, speckle, rasterMaskIter, hooks } from './core.js';
 import { sliceOver } from './slice.js';
@@ -358,13 +357,6 @@ export function* streetsIter(streets, group, opts = {}) {
   }
   GROUND = groundY;
   group.userData.tris = (group.userData.tris || 0) + tris;
-  return group;
-}
-
-export function buildStreets(streets, opts) {
-  const group = new THREE.Group();
-  const it = streetsIter(streets, group, opts);
-  while (!it.next().done);
   return group;
 }
 

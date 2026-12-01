@@ -9,10 +9,11 @@
 // voices are made once, the parameters are set about ten times a second (setTargetAtTime, never an exponential ramp to 0), and a played clip makes one source node. The recordings are
 // decoded when first wanted: the horn clips with the voices, the arrotino when he first appears, the market when the lapa gets near one. Credits: assets/CREDITS.md.
 // createCityAudio({ scene, camera, car, game, traffic, getRadio, mapMarkers, groundY }) -> { update(dt, paused), debug() }
+import { clamp } from './math.js';
+import { audioGain, audioFilter, cameraPan } from './sfx.js';
 import { createNotes } from './pub-notes.js';
 import MARKETS from '../assets/commerce/markets.json' with { type: 'json' };
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const url = name => new URL('../assets/audio/' + name + '.m4a', import.meta.url).href;
 const HORN_CLIPS = { beep1: [0, 0.28], beep2: [0.53, 0.6], beep3: [1.38, 0.65], long: [2.28, 2.3], angry1: [4.83, 1.85], angry2: [6.93, 3.15], musical: [10.33, 2.9] };   // [start, seconds] in horns.m4a
 const CLIPS = ['beep2', 'beep3', 'long', 'angry1', 'angry2'];
@@ -26,16 +27,11 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
   let ctx = null, g = null, tick = 0, hornT = 3, fail = false;
   const buf = { horns: null, arrotino: null, mercato: null }, loading = {};
   const L = { traffic: 0, night: 0, arr: 0, arrVis: 0, market: 0 };
-  let yaw = [1, 0, 0, 0];   // the camera's right vector on the ground (x, z), and its position
   const notes = createNotes(scene, { glyphs: [3, 3, 3, 0] });   // sound lines (and the odd note) off the knife-grinder's loudspeaker
   const pins = traffic.arrotini.map(() => ({ x: 0, z: 0, color: '#5ad1ff', size: 4, icon: 'arrotino' })), pinned = traffic.arrotini.map(() => false);
   const speakers = [];   // the two loudspeakers: { m (its voice chain), src (the playing announcement), state, nextAt, e (the knife-grinder it belongs to), d (his distance) }
   let nearE = null;      // the nearest knife-grinder within earshot (the radio, the sound lines)
 
-  function pan(x, z) {   // -1 (left of the view) .. 1 (right), by the camera's own right-hand vector
-    const dx = x - camera.position.x, dz = z - camera.position.z, d = Math.sqrt(dx * dx + dz * dz) || 1, e = camera.matrixWorld.elements;
-    return clamp((dx * e[0] + dz * e[2]) / d, -1, 1);
-  }
   function load(key, file) {   // fetch and decode a recording once; the voices that need it simply wait for it
     if (buf[key] || loading[key] || !ctx) return;
     const c = ctx; loading[key] = true;
@@ -46,31 +42,29 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
   function build() {
     const r = getRadio(), c = r && r.context; if (!c || c.state !== 'running') return false;
     ctx = c;
-    const gain = v => { const x = ctx.createGain(); x.gain.value = v; return x; };
-    const filt = (type, f, q) => { const x = ctx.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; return x; };
     const panner = () => ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     const chain = (...all) => { const ns = all.filter(Boolean); for (let i = 0; i + 1 < ns.length; i++) ns[i].connect(ns[i + 1]); };   // a null (no stereo panner in this browser) is skipped
     const nb = ctx.createBuffer(1, Math.round(ctx.sampleRate * 2), ctx.sampleRate), nd = nb.getChannelData(0);   // two seconds of white noise, shared by every noise voice
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     const noise = () => { const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; s.start(0, Math.random() * 1.8); return s; };
-    const bus = gain(0), comp = ctx.createDynamicsCompressor();   // one gentle limiter for everything the city says at once
+    const bus = audioGain(ctx, 0), comp = ctx.createDynamicsCompressor();   // one gentle limiter for everything the city says at once
     comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.2;
     chain(bus, comp, ctx.destination);
-    let an = null; if (debugOn) { an = ctx.createAnalyser(); an.fftSize = 1024; comp.connect(an); const m = gain(0); an.connect(m); m.connect(ctx.destination); }
+    let an = null; if (debugOn) { an = ctx.createAnalyser(); an.fftSize = 1024; comp.connect(an); const m = audioGain(ctx, 0); an.connect(m); m.connect(ctx.destination); }
     // the rumble: low engines and the tyre hiss of traffic, with a slow swell
-    const rum = { lp: filt('lowpass', 170, 0.7), o: gain(0) }, his = { bp: filt('bandpass', 900, 0.6), o: gain(0) };
-    const swell = gain(0.8); chain(noise(), rum.lp, swell, rum.o, bus); chain(noise(), his.bp, his.o, bus);
-    const sw = ctx.createOscillator(), sa = gain(0.2); sw.frequency.value = 0.13; sw.connect(sa); sa.connect(swell.gain); sw.start();
+    const rum = { lp: audioFilter(ctx, 'lowpass', 170, 0.7), o: audioGain(ctx, 0) }, his = { bp: audioFilter(ctx, 'bandpass', 900, 0.6), o: audioGain(ctx, 0) };
+    const swell = audioGain(ctx, 0.8); chain(noise(), rum.lp, swell, rum.o, bus); chain(noise(), his.bp, his.o, bus);
+    const sw = ctx.createOscillator(), sa = audioGain(ctx, 0.2); sw.frequency.value = 0.13; sw.connect(sa); sa.connect(swell.gain); sw.start();
     // cars passing: noise through a band that follows the speed, plus a low engine tone
     const passes = Array.from({ length: PASSES }, () => {
-      const bp = filt('bandpass', 500, 0.8), ng = gain(1), os = ctx.createOscillator(), og = gain(0.0), lp = filt('lowpass', 420, 0.7), o = gain(0), p = panner();
+      const bp = audioFilter(ctx, 'bandpass', 500, 0.8), ng = audioGain(ctx, 1), os = ctx.createOscillator(), og = audioGain(ctx, 0.0), lp = audioFilter(ctx, 'lowpass', 420, 0.7), o = audioGain(ctx, 0), p = panner();
       os.type = 'sawtooth'; os.frequency.value = 70; os.start();
       chain(noise(), bp, ng, o); chain(os, lp, og, o); chain(o, p, bus);
       return { bp, os, og, o, p, vid: -1, v: null };
     });
     // horns: two square oscillators for a synthesised horn, an input for a recorded one, a lowpass that closes with distance, a gain and a pan
     const horns = Array.from({ length: HORNS }, () => {
-      const a = ctx.createOscillator(), b = ctx.createOscillator(), sg = gain(0), cg = gain(2.5), lp = filt('lowpass', 2400, 0.7), o = gain(0), p = panner();
+      const a = ctx.createOscillator(), b = ctx.createOscillator(), sg = audioGain(ctx, 0), cg = audioGain(ctx, 2.5), lp = audioFilter(ctx, 'lowpass', 2400, 0.7), o = audioGain(ctx, 0), p = panner();
       a.type = b.type = 'square'; a.start(); b.start();
       chain(a, sg, lp); chain(b, sg); chain(cg, lp); chain(lp, o, p, bus);
       return { a, b, sg, cg, lp, o, p, until: 0 };
@@ -78,13 +72,13 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
     // gli arrotini: a megaphone (band-limited, a presence peak, a touch of grit), then the distance (gain, closing lowpass) and the pan; one chain per loudspeaker, made once
     const curve = new Float32Array(256); for (let i = 0; i < 256; i++) curve[i] = Math.tanh((i / 127.5 - 1) * 1.8) / Math.tanh(1.8);
     const megaphone = () => {
-      const mega = { i: gain(1), hp: filt('highpass', 430, 0.7), pk: filt('peaking', 1700, 1.0), lp: filt('lowpass', 3600, 0.7), sh: ctx.createWaveShaper(), o: gain(0), dl: filt('lowpass', 3000, 0.5), p: panner() };
+      const mega = { i: audioGain(ctx, 1), hp: audioFilter(ctx, 'highpass', 430, 0.7), pk: audioFilter(ctx, 'peaking', 1700, 1.0), lp: audioFilter(ctx, 'lowpass', 3600, 0.7), sh: ctx.createWaveShaper(), o: audioGain(ctx, 0), dl: audioFilter(ctx, 'lowpass', 3000, 0.5), p: panner() };
       mega.pk.gain.value = 7; mega.sh.curve = curve;
       chain(mega.i, mega.hp, mega.pk, mega.lp, mega.sh, mega.dl, mega.o, mega.p, bus);
       return mega;
     };
     // the market quarter's voices
-    const mk = { lp: filt('lowpass', 5200, 0.5), o: gain(0), src: null }; chain(mk.lp, mk.o, bus);
+    const mk = { lp: audioFilter(ctx, 'lowpass', 5200, 0.5), o: audioGain(ctx, 0), src: null }; chain(mk.lp, mk.o, bus);
     g = { bus, comp, an, rum, his, passes, horns, mk, noise };
     for (let i = 0; i < SPEAKERS; i++) speakers.push({ m: megaphone(), src: null, state: 'gap', nextAt: 0, e: null, d: 0 });
     load('horns', 'horns');
@@ -99,7 +93,7 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
     const sc = v.ty.scooter ? 1.55 : v.ty.bus ? 0.55 : 0.92 + Math.random() * 0.2;
     h.o.gain.cancelScheduledValues(t); h.o.gain.setValueAtTime(MIX.horn * far * far, t);
     h.lp.frequency.cancelScheduledValues(t); h.lp.frequency.setValueAtTime(900 + 4800 * far * far, t);
-    if (h.p) { h.p.pan.cancelScheduledValues(t); h.p.pan.setValueAtTime(pan(v.x, v.z), t); }
+    if (h.p) { h.p.pan.cancelScheduledValues(t); h.p.pan.setValueAtTime(cameraPan(camera, v.x, v.z), t); }
     if (buf.horns && r > 0.5) {   // a recording of a real horn, a little off in pitch each time; the odd tune only when it is not far
       const name = r > 0.985 && d < 80 ? 'musical' : CLIPS[(Math.random() * CLIPS.length) | 0], [off, len] = HORN_CLIPS[name], rate = sc;
       const s = ctx.createBufferSource(); s.buffer = buf.horns; s.playbackRate.value = rate; s.connect(h.cg); s.onended = () => s.disconnect(); s.start(t, off, len);
@@ -133,7 +127,7 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
     g.rum.o.gain.setTargetAtTime(MIX.rumble * Math.pow(tf, 0.8), t, 0.4); g.his.o.gain.setTargetAtTime(MIX.hiss * tf * tf, t, 0.4);
     g.rum.lp.frequency.setTargetAtTime(130 + 110 * tf, t, 0.4); g.his.bp.frequency.setTargetAtTime(700 + 600 * tf, t, 0.4);
     // cars passing: the six nearest moving vehicles keep a voice
-    const pool = g.passes; let n = near.length >> 1;
+    const pool = g.passes;
     for (const p of pool) if (p.v && (p.v.dead || !near.includes(p.v))) { p.v = null; p.vid = -1; p.o.gain.setTargetAtTime(0, t, 0.12); }
     for (let k = 0; k < near.length; k += 2) {   // vehicles that have no voice yet take a free one, nearest first
       const v = near[k]; if (pool.some(p => p.v === v)) continue;
@@ -148,7 +142,7 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
       p.o.gain.setTargetAtTime(MIX.pass * (0.25 + 0.75 * sp) * (0.35 + 0.65 * (1 - night * 0.5)) / (1 + (d / 7) * (d / 7)) * clamp(1 - d / 45, 0, 1), t, 0.08);
       p.bp.frequency.setTargetAtTime((300 + v.v * 40) * kind * dop, t, 0.08);
       p.os.frequency.setTargetAtTime((52 + v.v * 4.2) * kind * dop, t, 0.08); p.og.gain.setTargetAtTime(0.5 * (v.ty.scooter ? 0.6 : 1), t, 0.2);
-      if (p.p) p.p.pan.setTargetAtTime(pan(v.x, v.z), t, 0.06);
+      if (p.p) p.p.pan.setTargetAtTime(cameraPan(camera, v.x, v.z), t, 0.06);
     }
     // horns all around: the busier the street (and the livelier the hour), the more often; from a vehicle 14 to 140 m away
     if (!paused && (hornT -= dt) <= 0) {
@@ -203,7 +197,7 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
       const playing = S.state === 'play';
       m.o.gain.setTargetAtTime(MIX.arrotino * lv * (1 - 0.3 * night), t, 0.1);
       m.dl.frequency.setTargetAtTime(1200 + 2600 * lv, t, 0.15);
-      if (m.p) m.p.pan.setTargetAtTime(pan(E.x, E.z), t, 0.08);
+      if (m.p) m.p.pan.setTargetAtTime(cameraPan(camera, E.x, E.z), t, 0.08);
       if (S.src) S.src.playbackRate.setTargetAtTime(E.v && E.v.fly ? 0.82 : 1, t, 0.1);   // knocked into the air, his voice sags
       if (E === a && playing) { duck = clamp((lv - 0.12) / 0.7, 0, 1); L.arr = lv; L.arrVis = clamp(1 - d / 220, 0, 1); }   // the radio goes down for the nearest only
       S.d = d;

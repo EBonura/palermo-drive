@@ -18,11 +18,16 @@ import { existsSync } from 'node:fs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export async function loadLegs(root = ROOT) {   // root: the source tree whose data is read (default: this one; another checkout compares an older state)
   const load = rel => import(pathToFileURL(path.join(root, rel)).href);
-  const placeFile = path.join(root, 'assets/missions/event-places.json');
-  const loadPlaces = existsSync(placeFile)
-    ? import(pathToFileURL(placeFile).href, { with: { type: 'json' } }).then(module => module.default)
-    : load('src/event-places.js');
-  const [{ SNAP, ROUTES, HUNT, TRACKS }, places, { PUB_ROUTES }] = await Promise.all([load('src/event-routes.js'), loadPlaces, load('src/pub-routes.js')]);
+  const loadData = (json, legacy, key) => {
+    const file = path.join(root, 'assets/missions', json + '.json');
+    if (existsSync(file)) return import(pathToFileURL(file).href, { with: { type: 'json' } }).then(module => module.default);
+    return load(legacy).then(module => key ? module[key] : module);
+  };
+  const [{ SNAP, ROUTES, HUNT, TRACKS }, places, PUB_ROUTES] = await Promise.all([
+    loadData('event-routes', 'src/event-routes.js'),
+    loadData('event-places', 'src/event-places.js'),
+    loadData('pub-routes', 'src/pub-routes.js', 'PUB_ROUTES'),
+  ]);
   const kindOfFare = Object.fromEntries(places.FARE_SPOTS.map(f => ['fare:' + f.id, f.kind]));
   const baked = [], returns = [];
   for (const [key, arr] of Object.entries(ROUTES)) {

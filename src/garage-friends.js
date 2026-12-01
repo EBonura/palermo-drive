@@ -3,7 +3,8 @@
 // door with an espresso. Each sprite always faces the camera, but shows the cell that matches how the person stands to it (front, side, back) as the view turns round the vehicle.
 // createFriends({ tint(x, z, out), day }) returns { group, update(sec), dispose() }; tint is the room's baked light at a spot, so the sprites sit in the room's lighting.
 import * as THREE from 'three';
-import { canvasTex, soft } from './garage-kit.js';
+import { canvasTex } from './vehicles/vehicle-art.js';
+import { soft } from './garage-kit.js';
 
 const BASE = new URL('../assets/peds/lpc/', import.meta.url).href;
 // x, z: where they stand; face: the way they look (radians from +z towards +x); beat(sec): which of the two poses is shown

@@ -6,10 +6,10 @@
 // alpha-tested mesh (balcony railings).
 import { sliceOver } from './slice.js';
 import * as THREE from 'three';
-import { D, HAS_NEAR, groundY, proj, pairs, signedArea, rng, inPoly } from './core.js';
+import { D, HAS_NEAR, groundY, proj, boundedRing, pairs, signedArea, rng, inPoly } from './core.js';
 import { NIGHT } from './daynight.js'; // [day/night] shared uniform: share of lit windows (0 by day)
 import { ZONES, zoneAt, floorsAt, applyDistrictHeights } from './districts.js';
-import { PUB_ROUTES } from './pub-routes.js';
+import PUB_ROUTES from '../assets/missions/pub-routes.json' with { type: 'json' };
 import { T, LAYERS, LID, GROUP_SPAN, GMAP, UPGRP, paintLayer, releaseLayerCanvases } from './atlas-layers.js';   // the painters of the wall atlas (they run in the work pool's workers too)
 import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
 import * as workPool from './work-pool.js';
@@ -222,12 +222,19 @@ const TPAL = new Map();   // the plaster palette of a town zone as colours, for 
 // =====================================================================================
 // Spatial lookups
 // =====================================================================================
+function segmentDistance(x, z, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, length2 = dx * dx + dz * dz;
+  const along = length2 > 0 ? ((x - ax) * dx + (z - az) * dz) / length2 : 0;
+  const t = along < 0 ? 0 : along > 1 ? 1 : along;
+  return Math.hypot(x - ax - dx * t, z - az - dz * t);
+}
+
 function* buildLookupsIter(data = D) {
   const BC = 30, bgrid = new Map(), binfo = [];
   for (let i = 0; i < data.buildings.length; i++) {
-    const b = data.buildings[i], pts = pairs(b.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-    for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-    binfo.push({ pts, x0, z0, x1, z1, b });
+    const b = data.buildings[i], bounds = boundedRing(b.p), { x0, z0, x1, z1 } = bounds;
+    bounds.b = b;
+    binfo.push(bounds);
     for (let cx = Math.floor(x0 / BC); cx <= Math.floor(x1 / BC); cx++) for (let cz = Math.floor(z0 / BC); cz <= Math.floor(z1 / BC); cz++) {
       const k = cx * 100003 + cz; let l = bgrid.get(k); if (!l) bgrid.set(k, l = []); l.push(i);
     }
@@ -256,9 +263,7 @@ function* buildLookupsIter(data = D) {
     const l = rgrid.get(Math.floor(x / RC) * 100003 + Math.floor(z / RC)); let best = 1e9, br = null;
     if (!l) return { d: best, r: br };
     for (const s of l) {
-      const dx = s.x2 - s.x1, dz = s.z2 - s.z1, L2 = dx * dx + dz * dz;
-      let t = L2 > 0 ? ((x - s.x1) * dx + (z - s.z1) * dz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
-      const d = Math.hypot(x - s.x1 - dx * t, z - s.z1 - dz * t) - s.hw;
+      const d = segmentDistance(x, z, s.x1, s.z1, s.x2, s.z2) - s.hw;
       if (d < best) { best = d; br = s.r; }
     }
     return { d: best, r: br };
@@ -390,9 +395,8 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
     const clear = (x, z) => {
       let m = 1e9;
       for (const ring of rings) for (let i = 0; i < ring.length; i++) {
-        const a = ring[i], b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz;
-        let t = L2 > 0 ? ((x - a[0]) * dx + (z - a[1]) * dz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
-        m = Math.min(m, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t));
+        const a = ring[i], b = ring[(i + 1) % ring.length];
+        m = Math.min(m, segmentDistance(x, z, a[0], a[1], b[0], b[1]));
       }
       return m;
     };

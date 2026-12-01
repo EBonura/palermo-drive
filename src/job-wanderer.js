@@ -6,7 +6,8 @@
 //   pay: a taxi ride of both legs (src/event-fares.js basePay: (4 + len / 110) * PAY_X, to the half euro) plus up to 40 percent for steady footage (5 bumps and it is gone). There is no clock, the leash
 //   (src/missions.js) is the only way to fail it. Nothing is built while the job is not running except the slot record; the name tag is src/wanderer.js's one sprite.
 // He is a scripted pedestrian that src/wanderer.js owns: grab() takes him, give() lets him go. The words are [italian, english] pairs, Palermitan rewritten by me on 23 Nov 2026 to match the spelling of assets/missions/lines.json and the owner's rulings (puaittari, biedda, ccà, Paliaimmu, tuinnari, ntô, ’nu, ’na, grazzi, accura, araciu): still a DRAFT for him to correct.
-// setup(X): called once by src/jobs.js.
+// setup(X): called once by src/missions.js.
+import { randomChoice } from './rng.js';
 import { WANDERER_NAME } from './wanderer.js';
 import { missionDistance } from './hud.js';
 import { esc } from './esc.js';
@@ -24,7 +25,6 @@ const {
   returnLines: HOME, labels,
 } = profile;
 const L = { label: [WANDERER_NAME, WANDERER_NAME], ...labels };
-const pick = a => a[(Math.random() * a.length) | 0];
 
 
 export default function setup(X) {
@@ -46,7 +46,7 @@ export default function setup(X) {
     if (Math.hypot(car.x - w.x, car.z - w.z) > far) return null;
     roads(); if (!dest || !home) return null;
     slot.x = home.x; slot.z = home.z;
-    return { slot, instant: true, ped: 'wanderer', col: COL, tag: tx(L.tag), who: WANDERER_NAME, line: tx(pick(CARD)), pay: quote(), note: tx(L.note), where: '→ ' + DEST.name, drop: () => {} };
+    return { slot, instant: true, ped: 'wanderer', col: COL, tag: tx(L.tag), who: WANDERER_NAME, line: tx(randomChoice(CARD)), pay: quote(), note: tx(L.note), where: '→ ' + DEST.name, drop: () => {} };
   });
 
   const hudO = { label: '', title: '', sub: '', time: '', low: false, frac: null, target: null, ledger: null };
@@ -71,7 +71,7 @@ export default function setup(X) {
       if (r.phase === 'goto') {
         const i = w.id() >= 0 ? pedestrians.info(w.id()) : null, dh = i ? Math.hypot(car.x - i.x, car.z - i.z) : d;
         hudO.title = tx(L.goto); hudO.sub = missionDistance(dh); hudO.target = home; hud.set(hudO); X.aim(home.x, home.z, true);
-        if (i && dh < 14 && speed() < 2.2) { r.hold += dt; if (r.hold > 0.35) { r.id = w.grab(); r.phase = 'board'; r.t = 0; X.setPhase('board'); X.guide.off(); unmark(r); X.aim(0, 0, false); pedestrians.face(r.id, car.x, car.z); say(tx(pick(GREET)), head(r.id), 0.2); } } else r.hold = 0;
+        if (i && dh < 14 && speed() < 2.2) { r.hold += dt; if (r.hold > 0.35) { r.id = w.grab(); r.phase = 'board'; r.t = 0; X.setPhase('board'); X.guide.off(); unmark(r); X.aim(0, 0, false); pedestrians.face(r.id, car.x, car.z); say(tx(randomChoice(GREET)), head(r.id), 0.2); } } else r.hold = 0;
         return;
       }
       if (r.phase === 'board') { board(r, dt); return; }
@@ -105,7 +105,7 @@ export default function setup(X) {
       pedestrians.attachTo(r.id, X.seatFn(0), { seated: true, blend: 0.4 });
       r.leg = r.leg === 0 ? 1 : 2; r.phase = 'ride'; X.setPhase('ride'); r.chat = 10; r.nx = 0;
       const p = target(r); X.guide.to(p.x, p.z); mark(r, p);
-      if (r.leg === 1) { say(tx(BOARD[0]), X.seatPos, 0.3, 9); hud.toast(tx(L.toast), DEST.name); } else say(tx(pick(AGAIN)), X.seatPos, 0.3, 9);
+      if (r.leg === 1) { say(tx(BOARD[0]), X.seatPos, 0.3, 9); hud.toast(tx(L.toast), DEST.name); } else say(tx(randomChoice(AGAIN)), X.seatPos, 0.3, 9);
       r.prevSp = speed();
     }
   }
@@ -114,8 +114,8 @@ export default function setup(X) {
     const sp = speed(); r.bumpCd -= dt; r.chat -= dt;
     const wall = car.scrape > 5 && r.prevScr <= 5 && r.prevSp > 5, hard = dt > 0 && r.prevSp > 6 && (r.prevSp - sp) / dt > BUMP_DECEL, ped = hits > 0;
     r.prevSp = sp; r.prevScr = car.scrape; hits = 0;
-    if ((wall || hard || ped) && r.bumpCd <= 0) { r.bumpCd = BUMP_CD; r.bumps++; say(tx(pick(BUMP)), X.seatPos, 0.15); hud.toast(tx(L.shaky), r.bumps + ' / 5'); }
-    if (r.chat <= 0) { r.chat = 16 + Math.random() * 10; say(tx(pick(AMBIENT)), X.seatPos, 0); }
+    if ((wall || hard || ped) && r.bumpCd <= 0) { r.bumpCd = BUMP_CD; r.bumps++; say(tx(randomChoice(BUMP)), X.seatPos, 0.15); hud.toast(tx(L.shaky), r.bumps + ' / 5'); }
+    if (r.chat <= 0) { r.chat = 16 + Math.random() * 10; say(tx(randomChoice(AMBIENT)), X.seatPos, 0); }
   }
   function arrive(r) {
     unmark(r); X.guide.off();

@@ -6,12 +6,13 @@
 //
 // GARAGES is the list of places. A new garage is one entry: an id, names, an unlock rule and a builder (see src/garage-officina.js for what the
 // builder returns). Only the officina exists so far. available() / select(id) are the stubs the unlock screen will use.
+import { clamp } from './math.js';
 import { vp } from './viewport.js';
 import * as THREE from 'three';
 import { garage } from './garage.js';
-import { tickShared } from './vehicle-models.js';
+import { canvasTex, tickShared } from './vehicles/vehicle-art.js';
 import { buildOfficina } from './garage-officina.js';
-import { canvasTex, soft } from './garage-kit.js';
+import { soft } from './garage-kit.js';
 
 export const GARAGES = [
   { id: 'officina', name_it: 'Officina ru ziu Turiddu', name_en: 'Uncle Turiddu\'s workshop', unlock: () => true, build: buildOfficina },
@@ -20,7 +21,6 @@ export const GARAGES = [
 export const availableGarages = () => GARAGES.filter(d => d.unlock(garage));
 
 const Q = new URLSearchParams(location.search);   // test links: ?garage=officina  ?gfix (no turning, no sway)  ?gnight / ?gday
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const wrapA = a => a - Math.PI * 2 * Math.floor((a + Math.PI) / (Math.PI * 2));
 const angTo = (from, to) => from + wrapA(to - from);
 // critically damped spring: x follows goal, v is kept between frames; exact for any dt

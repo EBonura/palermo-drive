@@ -5,13 +5,13 @@
 //     (st.w the half width of an island platform OSM maps as an area, else 1.3 m),
 //     the dark red catenary poles (instanced) and the wire (one line mesh). Catenary pole spacing is a design value (30 m): nothing says where the real
 //     poles stand.
-//   * the trams: assets/traffic/tram-lines.js has the seven line patterns (path along the OSM tracks, stops with their chainage, the timetable headway).
+//   * the trams: assets/traffic/tram-lines.json has the seven line patterns (path along the OSM tracks, stops with their chainage, the timetable headway).
 //     Every pattern gets a few trams (as many as the headway asks for, at most five), each of three articulated modules following the path; they
 //     slow to every stop, wait, and at the end of the line start on the other direction. They are solid: the lapa bounces off a module, and a tram
 //     stops for a car on the track ahead. Trams run from the physics step (hooks.tick) and collide from hooks.fall, wrapped here; the world draws them once a frame (drawTrams).
 import * as THREE from 'three';
 import { Buf, groundY, hooks } from './core.js';
-import { TRAM_PATTERNS } from '../assets/traffic/tram-lines.js';
+import TRAM_PATTERNS from '../assets/traffic/tram-lines.json' with { type: 'json' };
 import { entries } from './engine/assets/compiled.js';
 import { TRAM_VEHICLE_ID } from '../assets/traffic/car-body-schema.js';
 

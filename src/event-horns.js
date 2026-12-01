@@ -3,26 +3,28 @@
 // Maqueda side. The horns are obviously too wide: at the arch there is a big scrape, sparks, a comic screech and a line about scratching your head, and they squeeze through. Too careful (crawling)
 // or too careless (flat out) is funny and pays less (the horns even break off); the clock is generous. Day or night. The joke is the real saying that nobody passes under the arch of Cutò
 // without scratching their head, and no one is named or drawn; while the horns are on, the street shouts the bleeped line HORNS_LINES.bip: the lines are in assets/missions/lines.json (HORNS_LINES) and the T(...) calls below, Palermitan drafts for the owner to correct.
-// The arch itself is modelled by another agent (src/lmc-*.js): the trigger is a gate across Via Chiappara al Carmine at the road point baked in src/event-routes.js (SNAP['horns:arch']: x, z and
+// The arch itself is modelled by another agent (src/lmc-*.js): the trigger is a gate across Via Chiappara al Carmine at the road point baked in assets/missions/event-routes.json (SNAP['horns:arch']: x, z and
 // the direction of travel towards Ballarò), so it works with or without the model.
 // createHornsEvents(X, { game }) -> { start(slot), update(dt), stop(), leashed(), active() }
+import { randomChoice } from './rng.js';
+import { clamp } from './math.js';
 import * as THREE from 'three';
 import { formatClock, missionDistance } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SNAP } from './event-routes.js';
+import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { getLandmarkPackage } from './landmarks/package-builder.js';
 import { passageNavigation } from './landmarks/passage-parts.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
 
+const { SNAP } = eventRoutes;
+
 const { PAY_X } = economyData;
 const { HORNS_LINES: HL } = missionLinesData;
 const { HORNS } = eventPlacesData;
 const CUTO_PASSAGE = passageNavigation(getLandmarkPackage('landmark-arco-di-cuto').passage);
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const pick = a => a[(Math.random() * a.length) | 0];
 const GATE_HALF = 4.6, SLOW = 4, FAST = 13, GIVE_T = 4.4, PASS_T = 2.2, SPARKS = 56;
 
 // the horns: two big tapering curved horns and a leather plate, in one coloured geometry (cream at the root, darker at the tip); the whole is about 3.6 m wide, wider than any arch
@@ -153,8 +155,8 @@ export function createHornsEvents(X, opts = {}) {
   function updateE(dt) {
     e.t += dt;
     if (e.phase === 'give') {
-      if (!e.gave && e.t > 0.3) { e.gave = true; if (e.cit >= 0) { say(pick(HL.bip), X.charHead(e.cit), 0); beep(); say(pick(HL.give), X.charHead(e.cit), 1.6); say(pick(HL.notme), X.charHead(e.cit), 3.2); } }
-      if (!e.laughed && e.t > 2.2) { e.laughed = true; if (e.passer >= 0) { pedestrians.setBounce?.(e.passer, true); say(pick(HL.passers), X.charHead(e.passer), 0.2); } laugh(5, 0.1); }
+      if (!e.gave && e.t > 0.3) { e.gave = true; if (e.cit >= 0) { say(randomChoice(HL.bip), X.charHead(e.cit), 0); beep(); say(randomChoice(HL.give), X.charHead(e.cit), 1.6); say(randomChoice(HL.notme), X.charHead(e.cit), 3.2); } }
+      if (!e.laughed && e.t > 2.2) { e.laughed = true; if (e.passer >= 0) { pedestrians.setBounce?.(e.passer, true); say(randomChoice(HL.passers), X.charHead(e.passer), 0.2); } laugh(5, 0.1); }
       X.aim(0, 0, false);
       hud.set({ label: T('U Sinnacu a primavera', 'The Mayor in Spring'), title: T('Mittiti i cuainna', 'Put on the horns'), sub: '', time: '', frac: null, target: null });
       if (e.t > GIVE_T) begin();
@@ -174,7 +176,7 @@ export function createHornsEvents(X, opts = {}) {
       if ((e.bipT = (e.bipT ?? 0.8) - dt) <= 0) {
         e.bipT = 1.3 + Math.random() * 1.5;
         const p = pedestrians.personNear?.(car.x, car.z, 4, 34);
-        if (p) { say(pick(HL.bip), () => p, 0); if ((e.bipN = (e.bipN || 0) + 1) % 3 === 1) beep(); }
+        if (p) { say(randomChoice(HL.bip), () => p, 0); if ((e.bipN = (e.bipN || 0) + 1) % 3 === 1) beep(); }
       }
       if (e.left <= 0) { finish(false, 'late'); return; }
       X.aim(g.x, g.z, true);
@@ -185,8 +187,8 @@ export function createHornsEvents(X, opts = {}) {
       e.passT += dt; e.fx += dt * 30;
       const k = Math.floor(e.fx); if (k !== e.lastFx) { e.lastFx = k; const p = tipsAt(); burst(p[0], p[1], p[2], e.kind === 'careless' ? 6 : 4, 5); }
       rig_.rollV += (Math.sin(e.passT * 38) * 12) * dt;
-      if (e.passT > 0.1 && !e.said1) { e.said1 = true; say(pick(HL.scrape), X.driverPos, 0); }
-      if (e.passT > 1.0 && !e.said2) { e.said2 = true; say(pick(HL.head), X.driverPos, 0); }
+      if (e.passT > 0.1 && !e.said1) { e.said1 = true; say(randomChoice(HL.scrape), X.driverPos, 0); }
+      if (e.passT > 1.0 && !e.said2) { e.said2 = true; say(randomChoice(HL.head), X.driverPos, 0); }
       if (e.passT > PASS_T) finish(true);
       return;
     }
@@ -203,11 +205,11 @@ export function createHornsEvents(X, opts = {}) {
     screech(kind === 'careless' ? 0.8 : kind === 'careful' ? 1.9 : 1.3, kind !== 'careful');
     const p = tipsAt(); burst(p[0], p[1], p[2], 18, 7);
     rig_.rollV += 6; rig_.pitchV += 3;
-    if (kind === 'careless') { rig_.broken = 1; for (let i = 0; i < 24; i++) { const q = tipsAt(); burst(q[0], q[1], q[2], 1, 8); } hud.toast(T('Cuainna a pezzi!', 'Horns in pieces!'), T('Truappu prestu!', 'Far too fast!')); say(pick(HL.careless), X.driverPos, 1.4); }
-    else if (kind === 'careful') { hud.toast(T('Araciu araciu...', 'Slowly, slowly...'), ''); say(pick(HL.careful), X.driverPos, 1.4); }
+    if (kind === 'careless') { rig_.broken = 1; for (let i = 0; i < 24; i++) { const q = tipsAt(); burst(q[0], q[1], q[2], 1, 8); } hud.toast(T('Cuainna a pezzi!', 'Horns in pieces!'), T('Truappu prestu!', 'Far too fast!')); say(randomChoice(HL.careless), X.driverPos, 1.4); }
+    else if (kind === 'careful') { hud.toast(T('Araciu araciu...', 'Slowly, slowly...'), ''); say(randomChoice(HL.careful), X.driverPos, 1.4); }
     else hud.toast(T('Craaac!', 'Craaack!'), T('Gràttiti a testa!', 'Scratch your head!'));
     // the people beyond the arch
-    for (let i = 0; i < e.crowd.length; i++) { pedestrians.setBounce?.(e.crowd[i], true); say(pick(HL.passers), X.charHead(e.crowd[i]), 0.9 + i * 0.7); }
+    for (let i = 0; i < e.crowd.length; i++) { pedestrians.setBounce?.(e.crowd[i], true); say(randomChoice(HL.passers), X.charHead(e.crowd[i]), 0.9 + i * 0.7); }
     laugh(7, 0.9);
     X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; X.guide.off();
   }
@@ -216,7 +218,7 @@ export function createHornsEvents(X, opts = {}) {
     if (!ok) {
       e.thanks = 3.6; rig_.broken = 1; hornsMesh.visible = false; burst(car.x, groundAt(car.x, car.z) + roofY() + 0.6, car.z, 14, 4);
       hud.result(`<h3>${T('Taiddu assai!', 'Far too late!')}</h3><div class="row"><span>${T('I cuainna si li pigghiau n’autru', 'Somebody else took the horns')}</span></div>`, 3);
-      say(pick(HL.fail), X.driverPos, 0.4); return;
+      say(randomChoice(HL.fail), X.driverPos, 0.4); return;
     }
     const base = (e.kind === 'good' ? 10 : 7) * PAY_X, bonus = e.kind === 'good' ? Math.round(6 * PAY_X * clamp(e.left / e.limit, 0, 1) * 2) / 2 : 0, total = base + bonus;
     e.pay = total; e.thanks = 5; X.addFare(total, 'food');
@@ -244,6 +246,6 @@ export function createHornsEvents(X, opts = {}) {
     audioStop(); e = null;
   }
   // the leash ended the mission (src/missions.js failEvent): the horns come off at once
-  function leashed() { if (e && e.phase !== 'done') { rig_.broken = 1; hornsMesh.visible = false; burst(car.x, groundAt(car.x, car.z) + roofY() + 0.6, car.z, 12, 4); say(pick(HL.fail), X.driverPos, 0.3); } }
+  function leashed() { if (e && e.phase !== 'done') { rig_.broken = 1; hornsMesh.visible = false; burst(car.x, groundAt(car.x, car.z) + roofY() + 0.6, car.z, 12, 4); say(randomChoice(HL.fail), X.driverPos, 0.3); } }
   return { start, update, stop, leashed, active: () => !!e, shown: () => rig.visible && hornsMesh.visible, get state() { return e; } };
 }

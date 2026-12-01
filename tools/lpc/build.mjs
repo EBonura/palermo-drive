@@ -1,9 +1,9 @@
 // Builds the pedestrian atlas from LPC layers: node tools/lpc/build.mjs
 // For every entry of the cast (assets/peds/sprites.js) it picks a stack of LPC layers (cast.mjs), composes the walk, idle, run and sit sheets, paints our extras on top (extras.mjs),
-// crops all frames to one cell size and packs them into assets/peds/lpc/atlas.png (RGBA, alpha 0 or 255) with index.json (cell numbers), cast.js, CREDITS.json and CREDITS.md.
+// crops all frames to one cell size and packs them into assets/peds/lpc/atlas.png (RGBA, alpha 0 or 255) with index.json (cell numbers), metrics.json, CREDITS.json and CREDITS.md.
 import fs from 'fs'; import path from 'path';
 import { sharp, creditsOf, ROOT, HERE, CLONE, defFile, DEFS } from './lib.mjs';
-import { stackOf } from './cast.mjs'; import { personFrames, mergePair, swapPose } from './frames.mjs'; import { castJs } from './castjs.mjs';
+import { stackOf } from './cast.mjs'; import { personFrames, mergePair, swapPose } from './frames.mjs';
 const { VARIANTS } = await import(path.join(ROOT, 'assets/peds/sprites.js'));
 const OUT = process.argv[2] || path.join(ROOT, 'assets/peds/lpc'), ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null, DI = { front: 0, back: 1, left: 2 };
 const list = [], allUsed = [];
@@ -39,7 +39,8 @@ cells.forEach(([e, c, f], n) => {
 fs.mkdirSync(OUT, { recursive: true });
 await sharp(atlas, { raw: { width: W, height: H, channels: 4 } }).png({ compressionLevel: 9 }).toFile(path.join(OUT, 'atlas.png'));
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index));
-fs.writeFileSync(path.join(OUT, 'cast.js'), castJs(index, 0.0348, 20));
+const metrics = { cell: index.cell, ground: index.cell[1] - index.ground, metersPerPixel: 0.0348, hip: 20 };
+fs.writeFileSync(path.join(OUT, 'metrics.json'), JSON.stringify(metrics, null, 2) + '\n');
 const credits = creditsOf(allUsed); fs.writeFileSync(path.join(OUT, 'CREDITS.json'), JSON.stringify(credits, null, 1));
 // keep the sheet definitions and palettes the build used (data only) so it can be rerun without a clone of the generator
 if (CLONE && fs.existsSync(CLONE) && DEFS === CLONE) {

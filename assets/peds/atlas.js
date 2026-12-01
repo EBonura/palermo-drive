@@ -6,7 +6,7 @@
 // A cell is found by its top-left texel, which the CPU puts into the instance data, so the cells of an atlas need not sit in any order.
 // Only the left, front and back views are drawn: the right view is the left cell mirrored by the shader.
 import * as THREE from 'three';
-import { Cell, CELL_U } from './raster.js';
+import { Cell, CELL_U, pack5551 } from './raster.js';
 import { drawEntry } from './model.js';
 import { POSES, CELLS_PER_ENTRY as CPE } from './sprites.js';
 
@@ -16,9 +16,6 @@ const hasDrink = sp => !!sp.drink || (sp.pair && sp.pair.some(p => p.drink));
 // which (dir, pose) cells an entry has: 3 directions x poses 0..4, 5 (the drink) for the ones holding one, 6 and 7 (sitting on the ground, sipping) for the ones that can sit
 export const cellsOf = sp => { const l = []; for (let p = 0; p < POSES; p++) { if (p === 5 && !hasDrink(sp)) continue; if (p > 5 && !sp.sit) continue; for (let d = 0; d < 3; d++) l.push(d * POSES + p); } return l; };
 
-function pack5551(rgba, out, n) {
-  for (let i = 0, k = 0; i < n; i++, k += 4) out[i] = rgba[k + 3] > 127 ? ((rgba[k] >> 3) << 11) | ((rgba[k + 1] >> 3) << 6) | ((rgba[k + 2] >> 3) << 1) | 1 : (rgba[k] >> 6 << 11) | (rgba[k + 1] >> 6 << 6) | (rgba[k + 2] >> 6 << 1);
-}
 const mkTex = (w, h, mips) => {
   const t = new THREE.DataTexture(new Uint16Array(w * h), w, h, THREE.RGBAFormat, THREE.UnsignedShort5551Type);
   t.colorSpace = THREE.NoColorSpace; t.unpackAlignment = 2; t.flipY = false; t.generateMipmaps = mips;

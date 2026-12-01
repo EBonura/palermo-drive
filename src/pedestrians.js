@@ -23,6 +23,8 @@
 // - Clothing by place: WEAR below says how an area kind dresses (swimwear on the sand, summer clothes in the streets, jackets at the Teatro Massimo, rosanero shirts round the Barbera);
 //   PROFILES name their kind, and a district, a PLACES circle or the sand next to the sea (beaches, found from the tiles' sand polygons) picks the profile.
 // - Beaches: bathers wade, swim and chat in the shallows, sunbathers sit on towels on the sand (section "the beaches"). They share the crowd's sprite draw, and by day only.
+import { randomBetween } from './rng.js';
+import { clamp } from './math.js';
 import { FLEW, placeLine } from './shouts.js';
 import * as THREE from 'three';
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from './clouds.js';   // the clouds' shadows on the crowd
@@ -30,12 +32,14 @@ import { zoneAt as districtAt } from './districts.js';
 import { fastAt } from './road-class.js';
 import { pitchCentre } from './stadium-ground.js';
 import { inYard } from './discarica-ground.js';
-import { VARIANTS as ALL_VARIANTS, CELL_W as CELL_W0, CELL_H as CELL_H0, GROUND as GROUND0, POSES, CELLS_PER_ENTRY, POSE_SIT, POSE_SIT_SIP } from '../assets/peds/sprites.js';
-import { LPC_CELL, LPC_GROUND, LPC_PX, LPC_HIP } from '../assets/peds/lpc/cast.js';
+import { VARIANTS, variantsOf, CELL_W as CELL_W0, CELL_H as CELL_H0, GROUND as GROUND0, POSES, CELLS_PER_ENTRY, POSE_SIT, POSE_SIT_SIP } from '../assets/peds/sprites.js';
+import lpcMetrics from '../assets/peds/lpc/metrics.json' with { type: 'json' };
 import { createLpcAtlas } from '../assets/peds/lpc/atlas.js';
 import { createPedAtlas } from '../assets/peds/atlas.js';
 import { LK } from '../assets/peds/model.js';
 import { sfx } from './sfx.js';
+
+const { cell: LPC_CELL, ground: LPC_GROUND, metersPerPixel: LPC_PX, hip: LPC_HIP } = lpcMetrics;
 const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes a heap number per call; this runs thousands of times per frame
 
 const TAU = Math.PI * 2;
@@ -44,8 +48,6 @@ const PX0 = 0.0438;                                       // metres per design u
 const WALK = 0, IDLE = 1, WAIT = 2, DODGE = 3, FLY = 4, LIE = 5, GETUP = 6;
 const QUALITIES = { low: { cap: 240, R: 75 }, medium: { cap: 640, R: 100 }, high: { cap: 1000, R: 120 } };   // [crowd pass] was 100, 240 and 380: see docs/PERF.md (crowd)
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const rand = (a, b) => a + Math.random() * (b - a);
 const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; else if (d < -Math.PI) d += TAU; return d; };
 
 export function createPedestrians(env) {
@@ -55,8 +57,6 @@ export function createPedestrians(env) {
   // (assets/peds/lpc, credits in assets/peds/lpc/CREDITS.md). ?pedgen draws them with the generated renderer of assets/peds (raster.js, model.js, atlas.js) instead.
   const LPC = !params.has('pedgen');
   const PX = LPC ? LPC_PX : PX0, CELL_W = LPC ? LPC_CELL[0] : CELL_W0, CELL_H = LPC ? LPC_CELL[1] : CELL_H0, GROUND = LPC ? LPC_GROUND : GROUND0;
-  const VARIANTS = ALL_VARIANTS;
-  const variantsOf = id => { const r = []; for (let i = 0; i < VARIANTS.length; i++) if (VARIANTS[i].id === id) r.push(i); return r; };
   let quality = QUALITIES.medium; // the default tier on every device (main.js applySettings sets it from the options)
   if (params.has('peds')) quality = { cap: Math.max(0, +params.get('peds') | 0), R: quality.R };
   const CAP = 1000;
@@ -98,10 +98,14 @@ export function createPedestrians(env) {
     return best;
   };
   const sandDist = (b, x, z, far) => (x < b.a - far || x > b.c + far || z < b.b - far || z > b.d + far) ? 1e9 : inRing(b.ring, x, z) ? 0 : ringDist(b.ring, x, z);   // metres from a beach's sand (0 on it)
-  let nearRec = null;
-  const nearBeach = (x, z, maxD) => {   // the distance to the nearest coastal beach within maxD (1e9 when none); nearRec is that beach
-    let best = 1e9; nearRec = null;
-    for (let k = 0; k < beachAll.length; k++) { const b = beachAll[k]; if (b.coastal !== true) continue; const d = sandDist(b, x, z, maxD); if (d < best && d <= maxD) { best = d; nearRec = b; } }
+  const nearBeach = (x, z, maxD) => {   // distance to the nearest coastal beach within maxD, or 1e9 when none
+    let best = 1e9;
+    for (let i = 0; i < beachAll.length; i++) {
+      const beach = beachAll[i];
+      if (beach.coastal !== true) continue;
+      const distance = sandDist(beach, x, z, maxD);
+      if (distance < best && distance <= maxD) best = distance;
+    }
     return best;
   };
   const ringArea = r => { let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; return Math.abs(a) / 2; };
@@ -635,11 +639,11 @@ export function createPedestrians(env) {
   // ======================================================================== level of detail
   // The near atlas has three texels per design unit; it only helps when a near texel covers about a screen pixel or more, so the people close enough for that
   // (this depends on the screen: a phone at 1.25 pixel ratio gets about 8 m, a desktop at 1.5 about 17 m) ask for a near slot of their cast entry, and use it once built.
-  let lodX = 0, lodY = 0, lodSee = true, lodNear = false, lodK = 1, lodFrame = 0, lodClock = 0, lodFwdX = 0, lodFwdZ = 1, lodCx = 0, lodCz = 0;
+  let lodX = 0, lodY = 0, lodSee = true, lodNear = false, lodK = 1, lodFrame = 0, lodClock = 0;
   const NEAR_IN = 0.8, NEAR_OUT = 0.6;
   function lodBegin(cam) {
     const H = rendererRef ? rendererRef.domElement.height : innerHeight * devicePixelRatio;
-    lodK = H * 0.5 * cam.projectionMatrix.elements[5] * (PX / 3); lodFrame++; lodFwdX = camFwdX; lodFwdZ = camFwdZ; lodCx = cam.position.x; lodCz = cam.position.z;
+    lodK = H * 0.5 * cam.projectionMatrix.elements[5] * (PX / 3); lodFrame++;
   }
   function lodPick(v, dir, pose, dist, size, prevNear) {
     const m = dir === 3 ? 4096 : 0, c6 = dir === 3 ? 2 : dir; let cid = c6 * POSES + pose;
@@ -712,7 +716,6 @@ export function createPedestrians(env) {
 
   // ======================================================================== spawn / despawn
   let started0 = false, jumpedNow = false, cx = 0, cz = 0, camFwdX = 0, camFwdZ = -1, lastCx = 1e9, lastCz = 1e9, targetN = 0, targetT = 0, started = false, frameNo = 0;
-  const idleTmp = [];
   function spawn(initial) {
     if (N.n >= CAP) return false;
     const R = quality.R;
@@ -723,9 +726,9 @@ export function createPedestrians(env) {
     if (Math.random() < 0.28) {               // cluster around a cafe, bench or bus stop
       const arr = idleAt(x, z);
       if (arr) {
-        const it = arr[(Math.random() * arr.length) | 0], b = Math.random() * TAU, d = rand(1.2, 2.6);
+        const it = arr[(Math.random() * arr.length) | 0], b = Math.random() * TAU, d = randomBetween(1.2, 2.6);
         const nx = it.x + Math.cos(b) * d, nz = it.z + Math.sin(b) * d;
-        if (hyp2(nx - cx, nz - cz) < R && cell(nx, nz) === 1) { x = nx; z = nz; atIdle = true; bus = it.k === 'busstop'; face = Math.atan2(it.x - nx, it.z - nz) + rand(-0.6, 0.6); }
+        if (hyp2(nx - cx, nz - cz) < R && cell(nx, nz) === 1) { x = nx; z = nz; atIdle = true; bus = it.k === 'busstop'; face = Math.atan2(it.x - nx, it.z - nz) + randomBetween(-0.6, 0.6); }
       }
     }
     const cl = cell(x, z); if (!cl) return false;
@@ -740,15 +743,15 @@ export function createPedestrians(env) {
     for (let j = 0; j < N.n; j++) if (Math.abs(X[j] - x) < 0.5 && Math.abs(Z[j] - z) < 0.5) return false;
     const zn = zoneCode(x, z), chat = nightCrowd && zn === 5 && cl === 1 && !atIdle && Math.random() < 0.75;
     if (chat) { atIdle = true; face = Math.random() * TAU; }
-    if (addAgent(x, z, cl, zn, atIdle, face, chat ? rand(25, 90) : rand(6, 40)) < 0) return false;
+    if (addAgent(x, z, cl, zn, atIdle, face, chat ? randomBetween(25, 90) : randomBetween(6, 40)) < 0) return false;
     if (bus) BUS[N.n - 1] = 1;
     if (chat) {   // a few friends around, standing in a ring and chatting
       const k = 1 + ((Math.random() * 3) | 0);
       for (let m = 0; m < k && N.n < CAP; m++) {
-        const b = Math.random() * TAU, d = rand(0.8, 1.3), nx = x + Math.cos(b) * d, nz = z + Math.sin(b) * d;
+        const b = Math.random() * TAU, d = randomBetween(0.8, 1.3), nx = x + Math.cos(b) * d, nz = z + Math.sin(b) * d;
         if (cell(nx, nz) !== 1 || hyp2(nx - car.x, nz - car.z) < 3.5) continue;
         let ok = true; for (let j = 0; j < N.n; j++) if (Math.abs(X[j] - nx) < 0.5 && Math.abs(Z[j] - nz) < 0.5) { ok = false; break; }
-        if (ok) addAgent(nx, nz, 1, zn, true, Math.atan2(x - nx, z - nz) + rand(-0.4, 0.4), rand(25, 90));
+        if (ok) addAgent(nx, nz, 1, zn, true, Math.atan2(x - nx, z - nz) + randomBetween(-0.4, 0.4), randomBetween(25, 90));
       }
     }
     return true;
@@ -759,9 +762,9 @@ export function createPedestrians(env) {
     BUS[i] = 0;
     X[i] = x; Z[i] = z; Y[i] = groundY(x, z) + (raisedMask(x, z) ? CURB : 0); VAR[i] = vi; ZN[i] = zn; CLS[i] = cl; LEAVE[i] = -1; MIR[i] = 0;
     TH[i] = atIdle ? face : bestHeading(x, z, Math.random() * TAU, [0, 0.4, -0.4, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.1], 8, GP[zn]);
-    THT[i] = TH[i]; NUDGE[i] = 0; V[i] = 0; V0[i] = (v.speed || 1.1) * rand(0.85, 1.15); PH[i] = Math.random(); AGE[i] = !started || jumpedNow ? 5 : 0;
-    VX[i] = VZ[i] = VY[i] = HOP[i] = ROLL[i] = 0; RD[i] = 1; TMR[i] = atIdle ? tmr : 0; STEER[i] = Math.random() * 0.1; TRAV[i] = 0; NEXTT[i] = rand(10, 35);
-    SHC[i] = SHT[i] = inSun(x, z); BRI[i] = rand(0.92, 1.08); SIZE[i] = rand(0.96, 1.04); REACT[i] = -1; WAITT[i] = 0; TFLY[i] = 0;
+    THT[i] = TH[i]; NUDGE[i] = 0; V[i] = 0; V0[i] = (v.speed || 1.1) * randomBetween(0.85, 1.15); PH[i] = Math.random(); AGE[i] = !started || jumpedNow ? 5 : 0;
+    VX[i] = VZ[i] = VY[i] = HOP[i] = ROLL[i] = 0; RD[i] = 1; TMR[i] = atIdle ? tmr : 0; STEER[i] = Math.random() * 0.1; TRAV[i] = 0; NEXTT[i] = randomBetween(10, 35);
+    SHC[i] = SHT[i] = inSun(x, z); BRI[i] = randomBetween(0.92, 1.08); SIZE[i] = randomBetween(0.96, 1.04); REACT[i] = -1; WAITT[i] = 0; TFLY[i] = 0;
     ST[i] = atIdle ? IDLE : WALK; TICK[i] = (Math.random() * 5) | 0; ACC[i] = Math.random() * 0.1;
     if (!atIdle) V[i] = V0[i];
     return i;
@@ -796,8 +799,8 @@ export function createPedestrians(env) {
     const st = ST[i];
     if (st === IDLE) {
       TMR[i] -= dt10;
-      if (TMR[i] <= 0) { ST[i] = WALK; THT[i] = TH[i] + (Math.random() < 0.5 ? rand(-0.5, 0.5) : Math.PI + rand(-0.6, 0.6)); V0[i] = (VARIANTS[VAR[i]].speed || 1.1) * rand(0.85, 1.15); }
-      else if (Math.random() < 0.02) THT[i] = TH[i] + rand(-1.2, 1.2);
+      if (TMR[i] <= 0) { ST[i] = WALK; THT[i] = TH[i] + (Math.random() < 0.5 ? randomBetween(-0.5, 0.5) : Math.PI + randomBetween(-0.6, 0.6)); V0[i] = (VARIANTS[VAR[i]].speed || 1.1) * randomBetween(0.85, 1.15); }
+      else if (Math.random() < 0.02) THT[i] = TH[i] + randomBetween(-1.2, 1.2);
       return;
     }
     if (st === WAIT) {
@@ -807,23 +810,23 @@ export function createPedestrians(env) {
     }
     if (st !== WALK) return;
     // sometimes stop and look around
-    if (Math.random() < IDLE_RATE[ZN[i]] * dt10 && cl === 1 && VAR[i] !== HEALV) { ST[i] = IDLE; TMR[i] = ZN[i] === 5 ? rand(15, 60) : rand(3, 14); return; }
+    if (Math.random() < IDLE_RATE[ZN[i]] * dt10 && cl === 1 && VAR[i] !== HEALV) { ST[i] = IDLE; TMR[i] = ZN[i] === 5 ? randomBetween(15, 60) : randomBetween(3, 14); return; }
     const t = THT[i], ah = run(x, z, t, 3.2), pen = runPen;
     const ahead = cell(x + Math.sin(t) * 1.4, z + Math.cos(t) * 1.4);
     // about to step off the pavement onto a carriageway: wait for the traffic
     if (cl === 1 && (ahead === 3 || ahead === 2) && WAITT[i] >= 0 && trafficNear(x + Math.sin(t) * 3.5, z + Math.cos(t) * 3.5, 1.5)) { ST[i] = WAIT; WAITT[i] = 0; return; }
     if (WAITT[i] < 0) WAITT[i] = Math.min(0, WAITT[i] + dt10);
     const edge = ah < 2.2 || (cl === 1 && ahead === 2 && Math.random() < GE[ZN[i]]);
-    if (edge) { THT[i] = bestHeading(x, z, t, TURN_OFFS, 6, GP[ZN[i]]); TRAV[i] = 0; NEXTT[i] = rand(10, 35); NUDGE[i] = 0; return; }
+    if (edge) { THT[i] = bestHeading(x, z, t, TURN_OFFS, 6, GP[ZN[i]]); TRAV[i] = 0; NEXTT[i] = randomBetween(10, 35); NUDGE[i] = 0; return; }
     // random turn into a side street after a while
     if (TRAV[i] > NEXTT[i]) {
-      TRAV[i] = 0; NEXTT[i] = rand(10, 35);
+      TRAV[i] = 0; NEXTT[i] = randomBetween(10, 35);
       if (Math.random() < 0.65) { const s = Math.random() < 0.5 ? 1 : -1; if (run(x, z, t + s * 1.57, 7) >= 6) THT[i] = t + s * 1.57; else if (run(x, z, t - s * 1.57, 7) >= 6) THT[i] = t - s * 1.57; }
     }
     // keep off the walls: nudge away from a blocked side
     const px = Math.cos(t), pz = -Math.sin(t), l = cell(x + px * 0.95, z + pz * 0.95), r = cell(x - px * 0.95, z - pz * 0.95);
     NUDGE[i] = !l && r ? -0.4 : l && !r ? 0.4 : 0;
-    if (cl === 1 && pen === 0 && Math.random() < 0.02) THT[i] += rand(-0.3, 0.3);
+    if (cl === 1 && pen === 0 && Math.random() < 0.02) THT[i] += randomBetween(-0.3, 0.3);
   }
 
   const pushOut = (i, dx, dz, amt) => { // move a pedestrian along (dx,dz) if the ground allows it
@@ -859,7 +862,7 @@ export function createPedestrians(env) {
       if (Math.abs(lat) > 2.0) { if (REACT[i] > 0) REACT[i] = -1; continue; }
       if (REACT[i] === -2) continue;               // decided to stand its ground
       if (REACT[i] < 0) { // first notice
-        const v = VARIANTS[VAR[i]]; REACT[i] = Math.random() < (v.phone ? 0.55 : v.chair ? 0 : 0.18) ? -2 : rand(0.1, v.phone ? 0.5 : 0.35); continue;
+        const v = VARIANTS[VAR[i]]; REACT[i] = Math.random() < (v.phone ? 0.55 : v.chair ? 0 : 0.18) ? -2 : randomBetween(0.1, v.phone ? 0.5 : 0.35); continue;
       }
       REACT[i] -= dt; if (REACT[i] > 0) continue;
       // hop sideways, away from the car's line
@@ -925,7 +928,7 @@ export function createPedestrians(env) {
     return false;
   }
   function seatAgain(i) {
-    if (VAR[i] === HEALV) { VAR[i] = WCV; ST[i] = IDLE; TMR[i] = rand(2, 5); V[i] = 0; HOP[i] = 0; }
+    if (VAR[i] === HEALV) { VAR[i] = WCV; ST[i] = IDLE; TMR[i] = randomBetween(2, 5); V[i] = 0; HOP[i] = 0; }
   }
   const knockCbs = [];
   function knock(i, nx, nz, punch = false) {
@@ -972,14 +975,14 @@ export function createPedestrians(env) {
     if (gameRef?.state === 'play' && (busT -= dt) <= 0) {
       busT = 1.2; let best = -1, bd = 400;
       for (let i = 0; i < N.n; i++) if (BUS[i] && ST[i] === IDLE) { const d = (X[i] - cx) ** 2 + (Z[i] - cz) ** 2; if (d < bd) { bd = d; best = i; } }
-      if (best >= 0 && Math.random() < 0.35) { busT = rand(9, 16); const id = best; env.shout?.(X[id], Y[id] + 1.9, Z[id], BUS_LINES[(Math.random() * BUS_LINES.length) | 0], () => ({ x: X[id], y: Y[id] + 1.9, z: Z[id] })); }
+      if (best >= 0 && Math.random() < 0.35) { busT = randomBetween(9, 16); const id = best; env.shout?.(X[id], Y[id] + 1.9, Z[id], BUS_LINES[(Math.random() * BUS_LINES.length) | 0], () => ({ x: X[id], y: Y[id] + 1.9, z: Z[id] })); }
     }
     // in the ZEN, in the markets and on Mondello's sand by day someone near the lapa calls out now and then, the lines of the place (src/shouts.js)
     if (gameRef?.state === 'play' && (placeT -= dt) <= 0) {
       placeT = 2; let best = -1, bd = 1225;
       for (let i = 0; i < N.n; i++) if (ST[i] === IDLE || ST[i] === WALK) { const d = (X[i] - cx) ** 2 + (Z[i] - cz) ** 2; if (d > 25 && d < bd) { bd = d; best = i; } }
       if (best >= 0) { const id = best, line = placeLine(X[id], Z[id], distAt(X[id], Z[id]) === SHOREP);
-        if (line && Math.random() < 0.5) { placeT = rand(8, 18); env.shout?.(X[id], Y[id] + 1.9, Z[id], line, () => ({ x: X[id], y: Y[id] + 1.9, z: Z[id] })); } }
+        if (line && Math.random() < 0.5) { placeT = randomBetween(8, 18); env.shout?.(X[id], Y[id] + 1.9, Z[id], line, () => ({ x: X[id], y: Y[id] + 1.9, z: Z[id] })); } }
     }
     cam.getWorldDirection(camQ); const fl = hyp2(camQ.x, camQ.z); if (fl > 0.05) { camFwdX = camQ.x / fl; camFwdZ = camQ.z / fl; }
     const R = quality.R;
@@ -1099,7 +1102,7 @@ export function createPedestrians(env) {
         const nx = x + VX[i] * dti, nz = z + VZ[i] * dti;
         if (cell(nx, nz)) { X[i] = nx; Z[i] = nz; } else { VX[i] = VZ[i] = 0; }
         HOP[i] = 4 * 0.42 * Math.min(1, u) * (1 - Math.min(1, u));
-        if (u >= 1) { HOP[i] = 0; if (VAR[i] === HEALV) { ST[i] = WALK; V[i] = V0[i]; STEER[i] = 0; } else { ST[i] = IDLE; TMR[i] = rand(0.5, 1.1); THT[i] = TH[i] + rand(-0.7, 0.7); V[i] = 0; } }
+        if (u >= 1) { HOP[i] = 0; if (VAR[i] === HEALV) { ST[i] = WALK; V[i] = V0[i]; STEER[i] = 0; } else { ST[i] = IDLE; TMR[i] = randomBetween(0.5, 1.1); THT[i] = TH[i] + randomBetween(-0.7, 0.7); V[i] = 0; } }
       } else if (st === FLY) {
         TMR[i] += dti;
         const nx = x + VX[i] * dti, nz = z + VZ[i] * dti;
@@ -1110,7 +1113,7 @@ export function createPedestrians(env) {
         if (HOP[i] <= 0) {
           HOP[i] = 0;
           if (VY[i] < -2) { VY[i] = -VY[i] * 0.3; VX[i] *= 0.5; VZ[i] *= 0.5; } // a bounce or two
-          else { ST[i] = LIE; TMR[i] = rand(1.4, 2.4); ROLL[i] = RD[i] * Math.PI / 2; }
+          else { ST[i] = LIE; TMR[i] = randomBetween(1.4, 2.4); ROLL[i] = RD[i] * Math.PI / 2; }
         }
       } else if (st === LIE) {
         TMR[i] -= dti; const k = Math.exp(-5 * dti); VX[i] *= k; VZ[i] *= k;
@@ -1119,7 +1122,7 @@ export function createPedestrians(env) {
       } else if (st === GETUP) {
         TMR[i] += dti; const u = Math.min(1, TMR[i] / 0.45);
         ROLL[i] = RD[i] * Math.PI / 2 * (1 - u * u); HOP[i] = 0.25 * Math.sin(u * Math.PI);
-        if (u >= 1) { ST[i] = WALK; ROLL[i] = 0; HOP[i] = 0; REACT[i] = -1; THT[i] = TH[i] = rand(0, TAU); V0[i] = (VARIANTS[VAR[i]].speed || 1.1) * 1.15; V[i] = 0; STEER[i] = 0; }
+        if (u >= 1) { ST[i] = WALK; ROLL[i] = 0; HOP[i] = 0; REACT[i] = -1; THT[i] = TH[i] = randomBetween(0, TAU); V0[i] = (VARIANTS[VAR[i]].speed || 1.1) * 1.15; V[i] = 0; STEER[i] = 0; }
       }
 
       // ground height, eased so stepping onto a curb isn't a pop. Every other frame is plenty for the height (tile-aware groundY is the dearest call here), and someone standing still only looks now and then, for a tile that comes in under them
@@ -1247,7 +1250,6 @@ export function createPedestrians(env) {
       att: null, seated: false, blend: 0, bt: 0, from: null, hip: 0, bounce: false });
     return id;
   }
-  const scriptedGet = id => scripted.get(id);
   function walkTo(id, x, z, speed, cb) { const c = scripted.get(id); if (!c) return; c.state = 'walk'; c.tx = x; c.tz = z; c.speed = speed || (VARIANTS[c.v].speed || 1.1); c.cb = cb || null; }
   function face(id, x, z) { const c = scripted.get(id); if (c) c.th = Math.atan2(x - c.x, z - c.z); }
   function attachTo(id, fn, o) {
@@ -1392,7 +1394,7 @@ export function createPedestrians(env) {
   const splash = (x, z, r) => { if (splashes.length < 12) splashes.push({ x, z, t: 0, r }); if (r >= 1) sfx('splash', r * 0.5); };   // (the small rings of someone wading make no sound)
   // 0 stand, 1 wade, 2 swim, 3 sunbather; st: 0 as it is, 1 hopping aside, 2 flying, 3 lying, 4 getting up
   function addBather(x, z, kind, v, th, depth) {
-    bathers.push({ x, z, kind, v, th, tt: th, depth, st: 0, age: 0, leave: -1, hop: 0, vx: 0, vz: 0, vy: 0, roll: 0, rd: 1, tmr: 0, tf: 0, react: -1, ph: Math.random(), size: rand(0.97, 1.03), chk: Math.random() * 0.4, spl: rand(5, 18), jump: -1, bob: Math.random() * 6, y: 0, water: kind < 3, nr: false, chat: false, stall: 0, depthT: 0 });
+    bathers.push({ x, z, kind, v, th, tt: th, depth, st: 0, age: 0, leave: -1, hop: 0, vx: 0, vz: 0, vy: 0, roll: 0, rd: 1, tmr: 0, tf: 0, react: -1, ph: Math.random(), size: randomBetween(0.97, 1.03), chk: Math.random() * 0.4, spl: randomBetween(5, 18), jump: -1, bob: Math.random() * 6, y: 0, water: kind < 3, nr: false, chat: false, stall: 0, depthT: 0 });
   }
   const free = (x, z, r) => { for (const b of bathers) if ((b.x - x) ** 2 + (b.z - z) ** 2 < r * r) return false; return hyp2(x - car.x, z - car.z) > 3.5; };
   function spawnBather(cpx, cpz, needSun, needWater) {
@@ -1401,7 +1403,7 @@ export function createPedestrians(env) {
     if (!near) return false;
     const vi = pickSwimmer(); if (vi < 0) return false;
     const R = quality.R, ring = near.ring, i = ((Math.random() * ring.length / 2) | 0) * 2, wantSun = needSun && (!needWater || Math.random() < 0.4);
-    const a = Math.random() * TAU, d = wantSun ? rand(0, 22) : rand(3, 24);
+    const a = Math.random() * TAU, d = wantSun ? randomBetween(0, 22) : randomBetween(3, 24);
     const x = ring[i] + Math.cos(a) * d, z = ring[i + 1] + Math.sin(a) * d, dc = hyp2(x - cpx, z - cpz);
     if (dc > R * 0.95 || dc < 5) return false;
     if (wantSun) {   // on the sand: inside the polygon, where the crowd's mask says it is walkable and flat (class 2)
@@ -1414,14 +1416,14 @@ export function createPedestrians(env) {
     const sd = sandDist(near, x, z, BWATER + 2);
     if (sd > BWATER || !waterAt(x, z) || !free(x, z, 1.2)) return false;
     const r = Math.random(), mode = r < 0.3 ? 0 : r < 0.55 ? 1 : r < 0.75 ? 2 : 4;
-    const depth = mode === 2 ? rand(1.0, 1.1) : clamp(0.4 + sd * 0.03 + rand(0, 0.35), 0.4, 0.95);
+    const depth = mode === 2 ? randomBetween(1.0, 1.1) : clamp(0.4 + sd * 0.03 + randomBetween(0, 0.35), 0.4, 0.95);
     if (mode === 2 && sd < 6) return false;
     if (mode === 4) {   // two or three friends in a ring, up to the waist, chatting
       const k = 2 + ((Math.random() * 2) | 0), a0 = Math.random() * TAU; let placed = 0;
       for (let m = 0; m < k; m++) {
         const t = a0 + m * TAU / k, nx = x + Math.cos(t) * 0.95, nz = z + Math.sin(t) * 0.95, v2 = m ? pickSwimmer() : vi;
         if (v2 < 0 || !free(nx, nz, 0.7) || !waterAt(nx, nz)) continue;
-        addBather(nx, nz, 0, v2, Math.atan2(x - nx, z - nz) + rand(-0.4, 0.4), depth + rand(-0.1, 0.1)); bathers[bathers.length - 1].chat = true; placed++;
+        addBather(nx, nz, 0, v2, Math.atan2(x - nx, z - nz) + randomBetween(-0.4, 0.4), depth + randomBetween(-0.1, 0.1)); bathers[bathers.length - 1].chat = true; placed++;
       }
       return placed > 0;
     }
@@ -1438,7 +1440,7 @@ export function createPedestrians(env) {
       const along = rx * ux + rz * uz; if (along < 0.5 || along > cs * 1.7 + 4) { if (b.react > 0) b.react = -1; continue; }
       const lat = rx * uz - rz * ux; if (Math.abs(lat) > 2.2) { if (b.react > 0) b.react = -1; continue; }
       if (b.react === -2) continue;
-      if (b.react < 0) { b.react = Math.random() < 0.15 ? -2 : rand(0.1, 0.4); continue; }
+      if (b.react < 0) { b.react = Math.random() < 0.15 ? -2 : randomBetween(0.1, 0.4); continue; }
       b.react -= dt; if (b.react > 0) continue;
       const sg = lat >= 0 ? 1 : -1, px = uz * sg, pz = -ux * sg, ok = (dx, dz) => (b.water ? waterAt(b.x + dx * 1.3, b.z + dz * 1.3) && waterAt(b.x + dx * 2.5, b.z + dz * 2.5) : cell(b.x + dx * 1.3, b.z + dz * 1.3) > 0 && cell(b.x + dx * 2.5, b.z + dz * 2.5) > 0);
       let dx = px, dz = pz; if (!ok(dx, dz)) { dx = -px; dz = -pz; if (!ok(dx, dz)) { b.react = -2; continue; } }
@@ -1483,15 +1485,15 @@ export function createPedestrians(env) {
       if (b.leave >= 0 && (b.leave -= dt / 1.2) <= 0) { bathers.splice(i, 1); continue; }
       if (hyp2(b.x - cpx, b.z - cpz) > R + 14) { bathers.splice(i, 1); continue; }
       if (b.st === 0) {
-        if (b.kind === 3) { if (Math.random() < dt * 0.02) b.tt = b.th + rand(-0.4, 0.4); b.th += angDiff(b.tt, b.th) * Math.min(1, 2 * dt); }
+        if (b.kind === 3) { if (Math.random() < dt * 0.02) b.tt = b.th + randomBetween(-0.4, 0.4); b.th += angDiff(b.tt, b.th) * Math.min(1, 2 * dt); }
         else {
           // every quarter second or so: is the water still there one step ahead (and the beach near)? if not, turn round
           if ((b.chk -= dt) <= 0) {
             b.chk = 0.25 + Math.random() * 0.1;
             const sp = b.kind === 1 ? 0.55 : b.kind === 2 ? 0.45 : 0, ax = b.x + Math.sin(b.th) * (sp * 0.4 + 1), az = b.z + Math.cos(b.th) * (sp * 0.4 + 1);
             const sd = nearRecDist(ax, az);
-            if (sp > 0 && !(sd <= BWATER && waterAt(ax, az))) { b.tt = b.th + Math.PI + rand(-0.8, 0.8); b.th = b.tt; b.stall = 0.4; }
-            else if (!b.chat && Math.random() < 0.06) b.tt = b.th + rand(-1.2, 1.2);
+            if (sp > 0 && !(sd <= BWATER && waterAt(ax, az))) { b.tt = b.th + Math.PI + randomBetween(-0.8, 0.8); b.th = b.tt; b.stall = 0.4; }
+            else if (!b.chat && Math.random() < 0.06) b.tt = b.th + randomBetween(-1.2, 1.2);
             if (b.kind === 0 && !b.chat && Math.random() < 0.05) { b.kind = Math.random() < 0.5 ? 1 : 0; }
             b.depthT = b.kind === 2 ? clamp(sd > 6 ? 1.05 : 0.8, 0.8, 1.1) : clamp(0.4 + sd * 0.03, 0.4, 0.95);
           }
@@ -1500,7 +1502,7 @@ export function createPedestrians(env) {
           b.th += angDiff(b.tt, b.th) * Math.min(1, 2.5 * dt);
           if (mv > 0 && !(b.stall > 0)) { b.x += Math.sin(b.th) * mv * dt; b.z += Math.cos(b.th) * mv * dt; b.ph += mv * dt / 1.3; } else if (b.stall > 0) b.stall -= dt;
           // now and then a splash: two or three jumps with the arms up, and rings round the feet
-          if (b.kind <= 1 && !b.chat && b.jump < 0 && (b.spl -= dt) <= 0) { b.spl = rand(7, 22); b.jump = 0; }
+          if (b.kind <= 1 && !b.chat && b.jump < 0 && (b.spl -= dt) <= 0) { b.spl = randomBetween(7, 22); b.jump = 0; }
           if (b.jump >= 0) { b.jump += dt; const u = b.jump / 0.42; b.hop = 0.26 * Math.abs(Math.sin(u * Math.PI)); if (Math.floor(u) !== Math.floor(u - dt / 0.42)) splash(b.x, b.z, 0.8); if (u >= 3) { b.jump = -1; b.hop = 0; } }
           if (b.kind === 2 && (b.ph % 1) < 0.5 && Math.random() < dt * 0.9) splash(b.x + Math.sin(b.th) * 0.5, b.z + Math.cos(b.th) * 0.5, 0.5);
         }
@@ -1515,7 +1517,7 @@ export function createPedestrians(env) {
         if (b.hop <= 0) {
           b.hop = 0; b.water = waterAt(b.x, b.z); if (!b.water) b.y = groundY(b.x, b.z) + (raisedMask(b.x, b.z) ? CURB : 0);
           if (b.water) splash(b.x, b.z, b.vy < -2 ? 1.6 : 1.2);
-          if (b.vy < -2) { b.vy = -b.vy * 0.3; b.vx *= 0.5; b.vz *= 0.5; } else { b.st = 3; b.tmr = rand(1.4, 2.4); b.roll = b.rd * Math.PI / 2; }
+          if (b.vy < -2) { b.vy = -b.vy * 0.3; b.vx *= 0.5; b.vz *= 0.5; } else { b.st = 3; b.tmr = randomBetween(1.4, 2.4); b.roll = b.rd * Math.PI / 2; }
         }
       } else if (b.st === 3) {          // floating (or lying) on its side
         b.tmr -= dt; const kk = Math.exp(-5 * dt); b.vx *= kk; b.vz *= kk; const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt; if (flyOk(nx, nz)) { b.x = nx; b.z = nz; }

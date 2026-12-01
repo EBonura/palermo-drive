@@ -10,14 +10,13 @@
 // of snagging on it. The ball rolls on a smoothed surface (ground averaged over the footprint plus a kerb ramp), so kerbs, tile edges
 // and bumps become a soft rise of the body, never a stop. Steep ground acts like a wall (a slope limit) and the body is tilted to the
 // slope under its axles. The rest of the game still reads and writes the same car fields (x, z, vx, vz, th, w, vf, lift, ...).
+import { clamp, smoothstep as sstep } from './math.js';
 import { WET_GRIP } from './vehicle-water.js';
 import { entries } from './engine/assets/compiled.js';
 import { getPlayerDrivingTuning } from './vehicle-tuning.js';
 
 const PI = Math.PI;
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const wrap = a => a - 2 * PI * Math.floor((a + PI) / (2 * PI));
-const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // Per vehicle: kGrip / kSlide = sideways grip rate (1/s) normally and while drifting, wDrift = yaw rate a full steer asks for in a drift
 // (rad/s), hbKick = yaw flick when the handbrake goes on, keep / keepD = share of the removed sideways speed that turns into forward speed

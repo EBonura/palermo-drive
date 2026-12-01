@@ -1,7 +1,7 @@
 // The character model's parameters, their defaults, and the random generator that fills in a person from a type (nonna, vendor, tourist, metal...).
 // The same fields drive the Garage driver creator, so every field here is a plain value (numbers, hex strings, small option names).
 import { ci, mixc, lumi, hexOf } from './raster.js';
-import { isFiniteTuple, isHexColor, isNonnegative, isPositive, isRecord, isUnitInterval, validateFields } from '../../src/engine/assets/validation.js';
+import { isBoolean as boolean, isFiniteTuple, isHexColor, isNonnegative, isPositive, isRecord, isUnitInterval, validateFields } from '../../src/engine/assets/validation.js';
 import { rng } from '../../src/rng.js';
 import fallbackProfile from './fallback-profile.json' with { type: 'json' };
 
@@ -60,13 +60,8 @@ export function validateDriverProfile(definition, fail) {
 const { generation } = fallbackProfile;
 const { skins, eyes, hairGroups, stylesByAge: STYLES, tops, bottomColors, shoeColors } = generation;
 const { dark, brown, light, ginger, grey, dye } = hairGroups;
-export const SKINS = skins.map(([color]) => color);
-export const EYE_COLS = eyes.map(([color]) => color);
-export const {
-  hairPalette: HAIR_COLS, hairStyles: HAIR_STYLES, beardStyles: BEARDS,
-  glassesStyles: GLASSES, topStyles: TOP_TYPES,
-} = generation;
-export const FACE_RANGES = generation.face.options;
+const { hairStyles: HAIR_STYLES, beardStyles: BEARDS, glassesStyles: GLASSES } = generation;
+const FACE_RANGES = generation.face.options;
 const faceDefaults = {
   ...generation.face.defaults,
   ...Object.fromEntries(Object.entries(FACE_RANGES).map(([field, range]) => [field, range[2]])),
@@ -92,14 +87,12 @@ export function finalize(sp) {
 }
 
 // ---------- the generator ----------
-export const rngOf = seed => rng(seed >>> 0);
 export const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const pick = (r, a) => a[Math.floor(r() * a.length) % a.length];
 const wpick = (r, pairs) => { let t = 0; for (const p of pairs) t += p[1]; let x = r() * t; for (const p of pairs) if ((x -= p[1]) <= 0) return p[0]; return pairs[0][0]; };
 const rng2 = (r, a, b) => a + (b - a) * r();
 const castId = value => typeof value === 'string' && /^[a-z][a-z0-9_]*$/.test(value);
 const color = value => isHexColor(value) || typeof value === 'string' && /^#[\da-f]{3}$/i.test(value);
-const boolean = value => typeof value === 'boolean';
 const weights = (value, count) => isFiniteTuple(value, count) && value.every(isNonnegative);
 const fieldsOfType = (names, check) => Object.fromEntries(names.split(' ').map(name => [name, check]));
 const palette = value => Array.isArray(value) && value.length >= 1 && value.length <= 8 && value.every(color);
@@ -176,7 +169,7 @@ export function validatePedestrianCast(definition, fail) {
 
 // A person of a given type. t carries what the type fixes (the outfit, sometimes the hair); k is the entry number of this type: entry 0 keeps what the type says, the others vary it.
 export function makePerson(t, k, seed) {
-  const r = rngOf(seed), sex = t.sex || 'm', age = t.age || 'adult', sp = { ...t };
+  const r = rng(seed >>> 0), sex = t.sex || 'm', age = t.age || 'adult', sp = { ...t };
   const keep = k === 0 && !t.gen;
   // skin: Mediterranean spread, with a few darker and a few paler
   if (!keep || !sp.skin) sp.skin = wpick(r, skins);
@@ -187,7 +180,6 @@ export function makePerson(t, k, seed) {
     if (r() < (age === 'young' || age === 'teen' ? 0.035 : 0.01)) sp.hair = pick(r, dye);
   }
   if (!keep || !t.hairStyle) sp.hairStyle = t.styles ? wpick(r, t.styles) : wpick(r, STYLES[sex][age]);
-  if (sp.hat && !keep) { /* a hat or a scarf: the hair under it still varies */ }
   // face
   const fr = (key, bias = 0, spread = 0.5) => { const [a, b] = FACE_RANGES[key]; const u = Math.min(1, Math.max(0, 0.5 + bias + (r() + r() + r() - 1.5) * spread)); return a + (b - a) * u; };
   const kid = age === 'kid', f = {

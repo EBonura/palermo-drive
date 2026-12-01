@@ -84,9 +84,10 @@ const plugin = {
         `await loadBlobs(new URL('../', import.meta.url).href, ${JSON.stringify(dataBlobs)}, { tiles: ${hasTiles} });\n`,
       resolveDir: ROOT, loader: 'js',
     }));
-    // Baked data that modules import as ES modules (assets/traffic/bus-routes.js) comes out of the decoded blobs.
-    b.onResolve({ filter: /bus-routes\.js$/ }, a => DATA_MODE === 'bin' ? { path: path.resolve(a.resolveDir, a.path), namespace: 'pd-bus' } : null);
-    b.onLoad({ filter: /.*/, namespace: 'pd-bus' }, () => ({ contents: 'const B = window.PD_BUS_ROUTES; export const BUS_ROUTES = B.BUS_ROUTES, BUS_STOPS = B.BUS_STOPS;', loader: 'js' }));
+    // The binary build uses the decoded bus data instead of bundling a second copy.
+    b.onResolve({ filter: /bus-routes\.(?:json|js)$/ }, a => DATA_MODE === 'bin' ? { path: path.resolve(a.resolveDir, a.path), namespace: 'pd-bus' } : null);
+    b.onLoad({ filter: /\.json$/, namespace: 'pd-bus' }, () => ({ contents: 'export default window.PD_BUS_ROUTES;', loader: 'js' }));
+    b.onLoad({ filter: /\.js$/, namespace: 'pd-bus' }, () => ({ contents: 'const B = window.PD_BUS_ROUTES; export const BUS_ROUTES = B.BUS_ROUTES, BUS_STOPS = B.BUS_STOPS;', loader: 'js' }));
   },
 };
 

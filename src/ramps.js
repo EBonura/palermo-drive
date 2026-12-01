@@ -43,6 +43,26 @@ function deckHeight(profile, station) {
   return profile[profile.length - 1][1];
 }
 
+// Coloured roadwork surfaces share winding and the same open-bottom box.
+function rampSurface() {
+  const P = [], Cc = [];
+  const tri = (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) Cc.push(...col); };
+  const quad = (a, b, c, d, col) => { tri(a, b, c, col); tri(a, c, d, col); };
+  const box = (x0, x1, y0, y1, z0, z1, col) => {
+    quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col); quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col);
+    quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col); quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col);
+    quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], col);
+  };
+  function geometry() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
+    g.computeVertexNormals();
+    return g;
+  }
+  return { tri, quad, box, geometry };
+}
+
 export function createRamps(env) {
   const { scene, camera, groundY, walls2d, raisedMask, CURB } = env;   // raisedMask, CURB: a kerb or pavement is a little above the terrain (the cones stand on it)
   const zones = placed(), list = zones.map(p => ({ x: p.x, z: p.z, th: p.th, kind: p.kind }));
@@ -96,15 +116,9 @@ export function createRamps(env) {
   };
   mat.customProgramCacheKey = () => 'ramps-weathered';
   function geo(kind) {
-    const K = KINDS[kind], P = [], Cc = [], SG = [], SGU = [], NT = [], NTU = [], hw = K.w / 2, p = K.profile, L = p[p.length - 1][0], truck = kind === 'truck', hL = p[p.length - 1][1];
-    const tri = (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) Cc.push(...col); };
-    const quad = (a, b, c, d, col) => { tri(a, b, c, col); tri(a, c, d, col); };
+    const K = KINDS[kind], SG = [], SGU = [], NT = [], NTU = [], hw = K.w / 2, p = K.profile, L = p[p.length - 1][0], truck = kind === 'truck', hL = p[p.length - 1][1];
+    const { tri, quad, box, geometry } = rampSurface();
     const tri2 = (a, b, c, col) => { tri(a, b, c, col); tri(a, c, b, col); };   // seen from both sides (signs)
-    const box = (x0, x1, y0, y1, z0, z1, col) => {   // local x lateral, y up, z forward; closed
-      quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col); quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col);
-      quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col); quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col);
-      quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], col);
-    };
     const cyl = (cx, cy, cz, r, w, col, n = 10) => {   // a wheel with its axle along x
       for (let i = 0; i < n; i++) {
         const a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832, y0 = cy + Math.cos(a0) * r, z0 = cz + Math.sin(a0) * r, y1 = cy + Math.cos(a1) * r, z1 = cz + Math.sin(a1) * r;
@@ -196,11 +210,9 @@ export function createRamps(env) {
       signZ(R_BLUE, bx, 1.0, bs - 0.04, 0.8, 0.8);
     }
     sandbag(xT + 0.2, bx1 + 0.3, orangeBag); sandbag(xT + 0.2, bx1 + 0.45, orangeBag);
-    const g = new THREE.BufferGeometry();
+    const g = geometry();
     const uvg = (pos, uv) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); q.computeVertexNormals(); return q; };
     g.userData.signs = uvg(SG, SGU); g.userData.net = uvg(NT, NTU);
-    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
-    g.computeVertexNormals();
     return g;
   }
   // the sticker: white label, black letters, a red rule (a canvas texture, one for all the cones)
@@ -255,14 +267,7 @@ export function createRamps(env) {
   }
   // ----- the cones: one cone (with its square foot and the sticker) instanced for all of them, each standing on the ground under it, not on the ramp's base (a kerb or a camber would bury it) -----
   const coneGeos = (() => {
-    const P = [], Cc = [], SP = [], SU = [];
-    const tri = (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) Cc.push(...col); };
-    const quad = (a, b, c, d, col) => { tri(a, b, c, col); tri(a, c, d, col); };
-    const box = (x0, x1, y0, y1, z0, z1, col) => {
-      quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col); quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col);
-      quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col); quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col);
-      quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], col);
-    };
+    const SP = [], SU = [], { quad, box, geometry } = rampSurface();
     const x = 0, s = 0, n = 8, r0 = 0.15, r1 = 0.035, h = 0.7, y0 = 0.085, rr = y => r0 + (r1 - r0) * (y / h), band = [0.34, 0.5];
     box(x - 0.23, x + 0.23, 0, 0.02, s - 0.23, s + 0.23, [0.2, 0.2, 0.21]); box(x - 0.23, x + 0.23, 0.02, 0.055, s - 0.23, s + 0.23, C.dark); box(x - 0.2, x + 0.2, 0.055, y0, s - 0.2, s + 0.2, C.dark);   // the square rubber foot, in three steps
     const ring = (ya, yb, col) => { for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832, ra = rr(ya), rb = rr(yb);
@@ -270,7 +275,7 @@ export function createRamps(env) {
     ring(0, band[0], C.orange); ring(band[0], band[1], C.white); ring(band[1], h, C.orange);
     { const zz = -0.09, yc = y0 + 0.42, w = 0.07, hh = 0.045;   // the sticker on the white band, facing back along the ramp's direction, towards the traffic coming up the street (the easter egg: STICKER_TEXT)
       SP.push(x + w, yc - hh, zz, x - w, yc - hh, zz, x - w, yc + hh, zz, x + w, yc - hh, zz, x - w, yc + hh, zz, x + w, yc + hh, zz); SU.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.computeVertexNormals();
+    const g = geometry();
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(SU, 2)); sg.computeVertexNormals();
     return { g, sg };
   })();
@@ -290,14 +295,7 @@ export function createRamps(env) {
   // ----- the barrier boards: 2 m of striped board on its folding frame, each one its own instance, so the lapa can smash it; a lamp on the first and the last -----
   const PL = 2.0, BOARD_THR = 3.2;   // metres of board per piece; the speed into it (m/s) above which a piece breaks instead of being a wall
   const panelGeo = (() => {
-    const P = [], Cc = [];
-    const tri = (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) Cc.push(...col); };
-    const quad = (a, b, c, d, col) => { tri(a, b, c, col); tri(a, c, d, col); };
-    const box = (x0, x1, y0, y1, z0, z1, col) => {
-      quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col); quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col);
-      quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col); quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col);
-      quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], col);
-    };
+    const { quad, box, geometry } = rampSurface();
     const cl = v => Math.min(PL, Math.max(0, v)), white = C.white;
     for (let a = -0.5; a < PL; a += 0.5) {   // diagonal stripes: the bottom edge of a stripe is 0.45 m behind its top edge, clipped to the piece
       const col = Math.round(a / 0.5) % 2 ? white : C.red, b0 = cl(a), b1 = cl(a + 0.5), t0 = cl(a + 0.45), t1 = cl(a + 0.95);
@@ -307,19 +305,12 @@ export function createRamps(env) {
     box(-0.02, 0.04, 0.5, 1.0, 0, PL, [0.8, 0.8, 0.8]); box(-0.02, 0.05, 0.48, 0.5, 0, PL, C.dark); box(-0.02, 0.05, 1.0, 1.02, 0, PL, C.dark);   // the board behind the stripes and its rims
     for (const sg of [-0.28, 0.28]) box(-0.02, 0.02, 0, 0.55, 1.0 + sg, 1.0 + sg + 0.035, [0.55, 0.57, 0.6]);   // the folding frame: two legs ...
     box(-0.26, 0.26, 0, 0.03, 0.7, 1.3, [0.55, 0.57, 0.6]);                                                       // ... and a spreader foot
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.computeVertexNormals(); return g;
+    return geometry();
   })();
   const lampGeo = (() => {
-    const P = [], Cc = [];
-    const tri = (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) Cc.push(...col); };
-    const quad = (a, b, c, d, col) => { tri(a, b, c, col); tri(a, c, d, col); };
-    const box = (x0, x1, y0, y1, z0, z1, col) => {
-      quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col); quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col);
-      quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col); quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col);
-      quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], col);
-    };
+    const { box, geometry } = rampSurface();
     box(-0.09, 0.09, 1.0, 1.1, 0, 0.12, C.dark); box(-0.07, 0.07, 1.1, 1.22, 0.01, 0.11, C.amber);
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.computeVertexNormals(); return g;
+    return geometry();
   })();
 
   // ----- the pieces that can move: every cone and every board is a body. Standing it is static; a blow turns it into a flyer (gravity, spin, bounces), and after a few bounces it lies where it fell for the session -----

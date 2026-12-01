@@ -2,6 +2,7 @@
 // createEventHud({ camera, car, groundY }) -> { set(o), clear(), count(big, sub), toast(text, sub, neg), result(html, secs), burst(), update(dt) }
 //   set({ label, title, sub, time (string), low (bool), frac (0..1 or null), target ({x, z} for the arrow at the edge of the screen or null), ledger ([text or { t, neg }, ...]) })   neg: drawn red
 //   While there is a target that is behind the camera or off the screen, an arrow at the edge of the screen points the way to it, with the distance (.ev-edge).
+import { randomBetween } from './rng.js';
 import * as THREE from 'three';
 import { vp } from './viewport.js';
 import { esc } from './esc.js';
@@ -72,7 +73,6 @@ html.pd-title .ev-edge, html.pd-title .ev-count { display: none !important; }
 `;
 
 
-const rand = (a, b) => a + Math.random() * (b - a);
 
 export function createEventHud({ camera, car, groundY }) {
   const css = document.createElement('style'); css.textContent = CSS; document.head.appendChild(css);
@@ -156,9 +156,9 @@ export function createEventHud({ camera, car, groundY }) {
       sfx('win');
       const cols = ['#e8559a', '#f5a9c9', '#ffd24a', '#fff4e0', '#6bbf59', '#ff8a3a'];
       for (let i = 0; i < 30; i++) {
-        const e = mk('', '', conf, 'i'), a = rand(0, Math.PI * 2), d = rand(90, 260);
+        const e = mk('', '', conf, 'i'), a = randomBetween(0, Math.PI * 2), d = randomBetween(90, 260);
         e.style.background = cols[(Math.random() * cols.length) | 0];
-        e.style.setProperty('--dx', Math.cos(a) * d + 'px'); e.style.setProperty('--dy', (Math.sin(a) * d * 0.7 - 80) + 'px'); e.style.setProperty('--rot', rand(-540, 540) + 'deg');
+        e.style.setProperty('--dx', Math.cos(a) * d + 'px'); e.style.setProperty('--dy', (Math.sin(a) * d * 0.7 - 80) + 'px'); e.style.setProperty('--rot', randomBetween(-540, 540) + 'deg');
         setTimeout(() => e.remove(), 1300);
       }
       flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');

@@ -3,9 +3,6 @@
 // phone only pays for the vehicle). Bake collects boxes, cylinders and grids, lights every vertex with the room's own function and
 // merges them into one mesh per material.
 import * as THREE from 'three';
-import { canvasTex } from './vehicle-art.js';
-export { canvasTex };
-export { rng } from './core.js';
 
 const _p = new THREE.Vector3(), _n = new THREE.Vector3(), _s = new THREE.Vector3(), _pos = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _nm = new THREE.Matrix3();
 const _c = new THREE.Color(), _l = { r: 1, g: 1, b: 1 };
@@ -88,5 +85,3 @@ export const soft = (g, x, y, r, rgba0, rgba1 = 'rgba(0,0,0,0)') => {   // a sof
   const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rgba0); gr.addColorStop(1, rgba1);
   g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
 };
-export const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

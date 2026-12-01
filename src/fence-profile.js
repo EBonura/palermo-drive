@@ -1,5 +1,5 @@
 import { LAYER } from './wall-paint.js';
-import { hasOwn as own, isHexColor, isPositive as positive, isRecord } from './engine/assets/validation.js';
+import { hasOwn as own, isHexColor, isPositive as positive, validateFields } from './engine/assets/validation.js';
 
 export const FENCE_PROFILE_ID = 'fence-profile';
 const wallKinds = ['w', 'd', 'r', 'c', 'j', 'h', 'x', 's', 'q', 'n', 'o', 'm', 'p'];
@@ -8,8 +8,7 @@ const panelNames = ['railing', 'wooden', 'mesh', 'wbeam', 'wbeam2'];
 const colorList = value => Array.isArray(value) && value.length > 0 && value.every(isHexColor);
 
 function record(value, fields, field, fail) {
-  if (!isRecord(value)) fail(field, 'expected a record');
-  for (const key of Object.keys(value)) if (!fields.includes(key)) fail(field + '.' + key, 'unknown field');
+  validateFields(value, fields, field, fail, 'expected a record');
   for (const key of fields) if (!own(value, key)) fail(field + '.' + key, 'missing field');
 }
 

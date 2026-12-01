@@ -19,7 +19,9 @@
 // The job, kind 'festino': while it is on and the lapa is within CALL_R of the cart, a call rings: somebody in the crowd feels sick. The caller waits on a kerb 40 to 80 m from the cart (a side street, or
 // behind the procession); the sick person and a relative get in, then a timed run to the nearest hospital of the urgent runs (Civico, Policlinico or Villa Sofia, the ones the baked routes know), guided by
 // X.guide.to. Pay by distance times PAY_X and a tip by the time left, as the urgent runs (src/event-fares.js, whose state is private: this is a small ride of its own).
-// setup(X): called once by src/jobs.js. Words: [italian or palermitan, english]; the mayor's line is the owner's own, the rest is Palermitan in his spelling, drafted from his rulings and passed by him on 22 Nov 2026.
+// setup(X): called once by src/missions.js. Words: [italian or palermitan, english]; the mayor's line is the owner's own, the rest is Palermitan in his spelling, drafted from his rulings and passed by him on 22 Nov 2026.
+import { randomChoice } from './rng.js';
+import { clamp } from './math.js';
 import * as THREE from 'three';
 import { formatClock, missionDistance } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -66,9 +68,7 @@ const L = {
 };
 const LOOKS = ['nonno', 'signora', 'signora2', 'coppola', 'ragazzo', 'ragazzo2', 'borsa', 'shopper', 'teen'];   // who may be taken ill (cast ids of src/event-calls.js LOCAL_POOL)
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rnd = (a, b) => a + Math.random() * (b - a);
-const pick = a => a[(Math.random() * a.length) | 0];
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 
 export default function setup(X) {
@@ -443,7 +443,7 @@ export default function setup(X) {
     if (!on || !RX || !X.slots.includes(slot)) return null;
     if (Math.hypot(car.x - C.x, car.z - C.z) > CALL_R) return null;
     const sn = placeCall(), hs = hospitalFor(sn.x, sn.z); if (!hs) return null;
-    Object.assign(slot, { x: sn.x, z: sn.z, dx: sn.dx, dz: sn.dz, w: sn.w, kerb: null, coolUntil: 0, ped: pick(LOOKS), dest: hs.dest });
+    Object.assign(slot, { x: sn.x, z: sn.z, dx: sn.dx, dz: sn.dz, w: sn.w, kerb: null, coolUntil: 0, ped: randomChoice(LOOKS), dest: hs.dest });
     const len = hs.d * 1.35, pay = Math.round((8 + len / 90) * PAY_X * 2) / 2; slot.len = len; slot.pay = pay;
     return { slot, ped: X.director.face(slot), col: KIND_COLOR.festino, tag: T('Fistinu', 'Festino'), pay, note: T('cchiù i manci', 'plus tips'), where: '→ ' + hs.dest.name, who: tx(L.who), line: X.calls.lineFor(slot),
       drop: () => { slot.offerPed = null; slot.offerV = -1; } };
@@ -463,7 +463,7 @@ export default function setup(X) {
   const ride = () => {
     e.phase = 'ride'; X.calls.hideBeacon(); X.guide.to(e.dest.x, e.dest.z);
     X.destBeacon.set(e.dest.x, e.dest.z); X.destBeacon.show(true); X.destMarker = X.addMarker(e.dest.x, e.dest.z, '#ffd24a', 8, 'target');
-    X.say(tx(L.start), X.driverPos, 0.2); const s = pick(L.sick); X.say(tx(s), X.seatPos, 1.6);
+    X.say(tx(L.start), X.driverPos, 0.2); const s = randomChoice(L.sick); X.say(tx(s), X.seatPos, 1.6);
   };
   X.kinds.festino = {
     start(s) {
@@ -472,7 +472,7 @@ export default function setup(X) {
       e = { slot: s, dest, phase: 'board', chars: s.callers.slice().map((id, i) => ({ id, seated: false, slot: i, next: 0 })), base, tips: 0, limit: len / 12 + 25, left: 0, t: 0, talkT: rnd(9, 14), doorT: 0, total: 0, dropT: 0 };
       e.left = e.limit; s.callers = [];
       const i0 = e.chars[0] && pedestrians.info(e.chars[0].id);
-      if (i0) { const id = pedestrians.spawnScripted(pick(LOOKS), i0.x + 0.8, i0.z + 0.4); if (id >= 0) e.chars.push({ id, seated: false, slot: 1, next: 0 }); }
+      if (i0) { const id = pedestrians.spawnScripted(randomChoice(LOOKS), i0.x + 0.8, i0.z + 0.4); if (id >= 0) e.chars.push({ id, seated: false, slot: 1, next: 0 }); }
       hud.toast(tx(L.start), dest.name);
     },
     update(dt) {
@@ -493,7 +493,7 @@ export default function setup(X) {
         hud.set({ label: tx(L.label), title: e.dest.name, sub: tx(L.board), time: '', frac: null, target: null }); X.aim(0, 0, false);
       } else if (e.phase === 'ride') {
         e.left -= dt; e.t += dt; e.talkT -= dt;
-        if (e.talkT <= 0) { e.talkT = rnd(10, 16); X.say(tx(pick(Math.random() < 0.5 ? L.sick : L.kin)), X.seatPos, 0); }
+        if (e.talkT <= 0) { e.talkT = rnd(10, 16); X.say(tx(randomChoice(Math.random() < 0.5 ? L.sick : L.kin)), X.seatPos, 0); }
         const d = Math.hypot(car.x - e.dest.x, car.z - e.dest.z), m = Math.max(0, e.left), ds = missionDistance(d);
         hud.set({ label: tx(L.label), title: e.dest.name, sub: ds, time: formatClock(m), low: m < 12, frac: e.left / e.limit, target: e.dest, ledger: [tx(L.fare) + ' ' + eur(e.base + e.tips), ''] });
         X.aim(e.dest.x, e.dest.z, true);

@@ -1,4 +1,4 @@
-// Route check: can the car really drive the pink guidance line of every mission? (src/route-guide.js, src/event-routes.js)
+// Route check: can the car really drive the pink guidance line of every mission? (src/route-guide.js, assets/missions/event-routes.json)
 //
 //   /private/tmp/claude-501/withbrowser.sh node tools/route-check/check.mjs [--root dist] [--only <regexp on leg id>] [--drive N] [--drive-only <regexp>] [--src <checkout>] [--no-returns] [--no-replans] [--out dir]
 //

@@ -1,4 +1,4 @@
-// The knife-grinders (gli arrotini): several Apes with a loudspeaker, each going round a loop of his own in a quarter of the city (src/arrotino-routes.js: Kalsa, Zisa, Noce, Brancaccio, Mondello, Libertà; baked
+// The knife-grinders (gli arrotini): several Apes with a loudspeaker, each going round a loop of his own in a quarter of the city (assets/gameplay/arrotino-routes.json: Kalsa, Zisa, Noce, Brancaccio, Mondello, Libertà; baked
 // by tools/arrotino-routes.mjs), out and back to where he started, only by day (07:30 to 20:00 on the game's clock). Traffic only exists around the lapa and the road graph only where the tiles are, so a
 // knife-grinder is two things. Always he is a point on his loop: a distance s along it that moves at a steady pace with the clock (he is found where he should be when the lapa arrives, however long it
 // has been away), with a position for the minimap and the loudspeaker. When that point comes within about 200 m of the camera (and the road is there) he takes shape: an ordinary traffic vehicle
@@ -7,7 +7,7 @@
 // when he is out of sight (the loudspeaker is off); at 07:30 each one sets out from the start of his loop, a few minutes apart.
 // createArrotini(T, graph) -> { update(dt), guide(v, outs, ws), list, bindClock(time) }   T: the traffic's interface (src/traffic.js); graph: { NX, NZ, NOUT, nearestNode }
 //   list: one entry per knife-grinder { id, name, on (on duty), x, z, h (the loudspeaker's place and heading), v (his vehicle, or null) }, the same objects every frame (src/city-audio.js, src/minimap pins).
-import { ARROTINO_ROUTES } from './arrotino-routes.js';
+import ARROTINO_ROUTES from '../assets/gameplay/arrotino-routes.json' with { type: 'json' };
 
 const PACE = 4.6, ON_DUTY = 7.5, OFF_DUTY = 20, STAGGER = 240;   // metres per second along the loop (the real ones are slower at junctions and faster in the open), the hours, seconds
 const TAKE_SHAPE_MIN = 40, TAKE_SHAPE_MAX = 205;               // metres from the camera between which a knife-grinder gets a vehicle

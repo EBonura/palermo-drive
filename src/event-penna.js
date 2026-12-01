@@ -11,6 +11,8 @@
 // Every ending puts the slot on a COOL second cooldown, so passing the theatre again does not start it at once. The brothers walk back to the kerb and go when the lapa is far.
 // The text is Palermitan written by an agent (PENNA_LINES and CALL.penna in assets/missions/lines.json, and the T(...) calls below): drafts for the owner to correct.
 // createPennaEvents(X) -> { start(slot), update(dt), tick(dt), stop(), active(), state }   tick(dt) runs every frame, event or not (the brothers going home)
+import { randomBetween, randomChoice } from './rng.js';
+import { clamp } from './math.js';
 import { garage } from './garage.js';
 import { esc } from './esc.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
@@ -28,9 +30,6 @@ const TOUCH_R = 1.0, HALF_L = 1.2;                             // a touch: a bro
 const ESCAPE_D = 90, CHASE_T = 30;                             // metres from the nearest brother, seconds of chase
 const CAUGHT_HOLD = 3.2, CARD_T = 4.2, CRUMB_D = 2.5, HOME_R = 140;
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const rand = (a, b) => a + Math.random() * (b - a);
-const pick = a => a[(Math.random() * a.length) | 0];
 const priced = l => [l[0].replace('{price}', PRICE), l[1].replace('{price}', PRICE)];
 
 export function createPennaEvents(X) {
@@ -48,7 +47,7 @@ export function createPennaEvents(X) {
 
   function start(slot) {
     const ids = slot.callers.slice(); slot.callers = [];
-    for (let k = ids.length; k < PENNA_LOOKS.length; k++) { const id = pedestrians.spawnScripted(PENNA_LOOKS[k], car.x + rand(-3, 3), car.z + rand(-3, 3)); if (id >= 0) ids.push(id); }
+    for (let k = ids.length; k < PENNA_LOOKS.length; k++) { const id = pedestrians.spawnScripted(PENNA_LOOKS[k], car.x + randomBetween(-3, 3), car.z + randomBetween(-3, 3)); if (id >= 0) ids.push(id); }
     const ks = slot.kerb ? Math.sign((slot.kerb.x - car.x) * side()[0] + (slot.kerb.z - car.z) * side()[1]) || 1 : 1;   // which side of the lapa the pavement is on
     e = { slot, phase: 'stop', t: 0, ks, at: { x: car.x, z: car.z }, bros: ids.map((id, k) => ({ id, k, v: 0, crumb: 0, losT: 0, direct: false })), crumbs: [], chaseT: 0, shoutT: 0, endT: 0, ok: false };
     hold(true);
@@ -60,7 +59,7 @@ export function createPennaEvents(X) {
     e.bros.forEach((b, k) => { const [x, z] = at(spot[k % 3], ks); pedestrians.walkTo(b.id, x, z, k ? 4.5 : 7); });
     e.spot = at;
     X.calls.hideBeacon(); X.setPhase('stop');
-    if (e.bros[0]) say(pick(PL.stop), X.charHead(e.bros[0].id), 0.1);
+    if (e.bros[0]) say(randomChoice(PL.stop), X.charHead(e.bros[0].id), 0.1);
     hud.toast(T('Ti fiaimmaru!', 'They stopped you!'), PENNA_TITLE, true);
   }
 
@@ -78,8 +77,8 @@ export function createPennaEvents(X) {
   function pay() {
     e.phase = 'paid'; e.t = 0; X.setPhase('done');
     const took = garage.charge(PRICE);
-    if (e.bros[0]) say(pick(PL.paid), X.charHead(e.bros[0].id), 0.2);
-    say(pick(PL.driverPaid), X.driverPos, 2.4);
+    if (e.bros[0]) say(randomChoice(PL.paid), X.charHead(e.bros[0].id), 0.2);
+    say(randomChoice(PL.driverPaid), X.driverPos, 2.4);
     card(T('Na pinna', 'One pen'), took);
     e.endT = CARD_T + 0.6;
   }
@@ -101,7 +100,7 @@ export function createPennaEvents(X) {
   function escaped() {
     e.phase = 'escaped'; e.t = 0; e.ok = true; X.setPhase('done');
     let best = null, bd = 1e9; for (const b of e.bros) { const i = pedestrians.info(b.id); if (!i) continue; const d = Math.hypot(i.x - car.x, i.z - car.z); if (d < bd) { bd = d; best = b; } }
-    if (best && bd < 70) say(pick(PL.escaped), X.charHead(best.id), 0.1);
+    if (best && bd < 70) say(randomChoice(PL.escaped), X.charHead(best.id), 0.1);
     for (const b of e.bros) { const i = pedestrians.info(b.id); if (i) pedestrians.walkTo(b.id, i.x, i.z, 1); }   // they stop where they are, out of breath
     hud.toast(T('Scappasti!', 'You got away!'), T('A pinna arresta a iddi', 'They keep their pen'));
     hud.result(`<h3>${esc(T('Scappasti!', 'You got away!'))}</h3>
@@ -145,7 +144,7 @@ export function createPennaEvents(X) {
     e.t += dt;
     const sp = speed();
     if (e.phase === 'stop' || e.phase === 'ask') {
-      if (e.phase === 'stop' && e.t >= STOP_T) { e.phase = 'ask'; X.setPhase('ask'); if (e.bros[0]) { const [x, z] = e.spot([ASK_AT, -ASK_SIDE], e.ks); pedestrians.walkTo(e.bros[0].id, x, z, 2.5); say(priced(pick(PL.ask)), X.charHead(e.bros[0].id), 0.3); } }   // he walks up to the lapa to ask
+      if (e.phase === 'stop' && e.t >= STOP_T) { e.phase = 'ask'; X.setPhase('ask'); if (e.bros[0]) { const [x, z] = e.spot([ASK_AT, -ASK_SIDE], e.ks); pedestrians.walkTo(e.bros[0].id, x, z, 2.5); say(priced(randomChoice(PL.ask)), X.charHead(e.bros[0].id), 0.3); } }   // he walks up to the lapa to ask
       if (e.t >= ASK_T) { e.phase = 'choice'; e.t = 0; X.setPhase('choice'); hold(false); e.at = { x: car.x, z: car.z }; }
       hud.set({ label: PENNA_TITLE, title: eur(PRICE) + T(' pi na pinna', ' for a pen'), sub: '', time: '', frac: null, target: null, ledger: [wallet()] });
       X.aim(0, 0, false);
@@ -171,7 +170,7 @@ export function createPennaEvents(X) {
         const d = Math.hypot(i.x - car.x, i.z - car.z); if (d < near) { near = d; nb = b; }
         if (e.t >= REACT_T && lapaDist(i.x, i.z) < TOUCH_R) { caught(b); return; }
       }
-      if ((e.shoutT -= dt) <= 0 && e.t > 2 && nb && near < 70) { e.shoutT = rand(2.6, 4.2); say(pick(PL.chase), X.charHead(nb.id), 0); }
+      if ((e.shoutT -= dt) <= 0 && e.t > 2 && nb && near < 70) { e.shoutT = randomBetween(2.6, 4.2); say(randomChoice(PL.chase), X.charHead(nb.id), 0); }
       if (!nb || near > ESCAPE_D || e.chaseT > CHASE_T) { escaped(); return; }
       const left = Math.max(0, CHASE_T - e.chaseT);
       hud.set({ label: PENNA_TITLE, title: T('Scappa!', 'Get away!'), sub: T('U cchiù vicinu: ', 'Nearest: ') + Math.round(near) + ' m · ' + T('scappi a ', 'free at ') + ESCAPE_D + ' m', time: '0:' + String(Math.ceil(left)).padStart(2, '0'), low: near < 15, frac: clamp(near / ESCAPE_D, 0, 1), target: null, ledger: [wallet()] });

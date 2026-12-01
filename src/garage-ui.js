@@ -12,9 +12,7 @@ import { driver } from './driver.js';
 import { garage, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery } from './garage.js';
 import { esc } from './esc.js';
 import { sfx } from './sfx.js';
-
-
-const eur = v => (v < 0 ? '−€ ' : '€ ') + (Math.round(Math.abs(v) * 2) / 2).toString().replace('.', ',');   // a debt (src/garage.js charge) shows with a minus sign
+import { formatWallet } from './wallet-hud.js';
 
 const S = {
   pick: ['Scegli il mezzo', 'Choose your ride'], custom: ['Personalizza', 'Customise'], step: ['Passo', 'Step'],
@@ -232,7 +230,7 @@ let wantDriver = false;
   }
 
   // ---- small renderers ----
-  const priceTag = (owned, price) => owned ? '<span class="gx-tag">✓</span>' : `<span class="gx-tag">${eur(price)}</span>`;
+  const priceTag = (owned, price) => owned ? '<span class="gx-tag">✓</span>' : `<span class="gx-tag">${formatWallet(price)}</span>`;
   function keep(fn) {   // run a repaint and put the focus back on the same control
     const a = document.activeElement, fk = a && root.contains(a) ? a.dataset.gx : null, sc = elBody().querySelector('.gx-body') ? elBody().querySelector('.gx-body').scrollTop : 0;
     fn();
@@ -242,19 +240,19 @@ let wantDriver = false;
   function paintHead() {
     const v = vehicleById(sel);
     const crumb = popT > 0 ? `<span class="gx-crumb pop">${esc(popMsg)}</span>` : `<span class="gx-crumb">${step === 3 ? esc(tr('who')) : `${esc(tr('step'))} ${step} / 2`}</span>`;
-    elHead.innerHTML = `<div class="gx-ttl"><h2 class="pd-h">${esc(step === 1 ? tr('pick') : step === 3 ? tr('driver') : baseName(v))}</h2>${crumb}</div><div class="gx-cash${garage.cash < 0 ? ' neg' : ''}">${eur(garage.cash)}</div>`;
+    elHead.innerHTML = `<div class="gx-ttl"><h2 class="pd-h">${esc(step === 1 ? tr('pick') : step === 3 ? tr('driver') : baseName(v))}</h2>${crumb}</div><div class="gx-cash${garage.cash < 0 ? ' neg' : ''}">${formatWallet(garage.cash)}</div>`;
   }
   function paintBases() {
     elM1.innerHTML = `<div class="gx-bases">${ORDER.map(id => {
       const v = vehicleById(id), own = garage.ownsVehicle(id), use = garage.type === id;
-      return `<button class="pd-btn sm pd-liv gx-base${own ? '' : ' gx-lock'}" data-nav data-gx="base:${id}" aria-pressed="${sel === id}" type="button"><span class="pd-in"><span class="pd-l1">${esc(shortName(v))}</span><span class="gx-sub">${own ? (use ? '✓' : esc(tr('mine'))) : eur(v.price)}</span></span></button>`;
+      return `<button class="pd-btn sm pd-liv gx-base${own ? '' : ' gx-lock'}" data-nav data-gx="base:${id}" aria-pressed="${sel === id}" type="button"><span class="pd-in"><span class="pd-l1">${esc(shortName(v))}</span><span class="gx-sub">${own ? (use ? '✓' : esc(tr('mine'))) : formatWallet(v.price)}</span></span></button>`;
     }).join('')}</div><div class="gx-detail"></div>`;
     paintDetail();
   }
   function paintDetail() {
     const d = elM1.querySelector('.gx-detail'); if (!d) return;
     const v = vehicleById(sel), own = garage.ownsVehicle(sel);
-    const tag = own ? (garage.type === sel ? tr('inUse') + ' ✓' : tr('mine')) : eur(v.price);
+    const tag = own ? (garage.type === sel ? tr('inUse') + ' ✓' : tr('mine')) : formatWallet(v.price);
     const bar = n => `<span class="gx-bar">${Array.from({ length: 10 }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
     d.innerHTML = `<div class="gx-dh"><span class="gx-dname">${esc(baseName(v))}</span><span class="gx-dtag">${esc(tag)}</span></div>
       <div class="gx-ddesc">${esc(li() === 0 ? v.desc_it : v.desc_en)}</div>
@@ -364,12 +362,12 @@ let wantDriver = false;
     if (step === 1) {
       const v = vehicleById(sel);
       if (garage.ownsVehicle(sel)) main = `<button class="pd-btn sm drive gx-go" data-nav data-gx="next" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('next'))} ▶</span></span></button>`;
-      else if (garage.cash >= v.price) main = `<button class="pd-btn sm drive gx-go" data-nav data-gx="buyv" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('buy'))} · ${eur(v.price)}</span></span></button>`;
-      else main = `<div class="gx-need">${esc(tr('need'))}<b>${eur(v.price - garage.cash)}</b></div>`;
+      else if (garage.cash >= v.price) main = `<button class="pd-btn sm drive gx-go" data-nav data-gx="buyv" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('buy'))} · ${formatWallet(v.price)}</span></span></button>`;
+      else main = `<div class="gx-need">${esc(tr('need'))}<b>${formatWallet(v.price - garage.cash)}</b></div>`;
     } else if (pending) {
       const price = garage.partPrice(pending.part, pending.id);
-      if (garage.cash >= price) main = `<button class="pd-btn sm drive gx-go" data-nav data-gx="buyp" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('buy'))} · ${eur(price)}</span></span></button>`;
-      else main = `<div class="gx-need">${esc(tr('need'))}<b>${eur(price - garage.cash)}</b></div>`;
+      if (garage.cash >= price) main = `<button class="pd-btn sm drive gx-go" data-nav data-gx="buyp" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('buy'))} · ${formatWallet(price)}</span></span></button>`;
+      else main = `<div class="gx-need">${esc(tr('need'))}<b>${formatWallet(price - garage.cash)}</b></div>`;
     } else main = `<button class="pd-btn sm drive gx-go" data-nav data-gx="done" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('done'))} ✓</span></span></button>`;
     const rnd = `<button class="pd-btn sm" data-nav data-gx="rndlook" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('random'))}</span></span></button>`;
     elFoot.className = 'gx-foot f3'; elFoot.innerHTML = back + (step === 1 ? drv : rnd) + main;
@@ -449,13 +447,11 @@ let wantDriver = false;
     }
     pending = null; hv = null; sfx('tick'); paintAll(); showPreview();
   }
-  function pickBody(hex) {
-    const cu = parseLivery(garage.liveryOf(sel)); pickLiv(customLivery('#' + hex, cu && cu.trim ? cu.trim : null));
-  }
-  function pickTrim(hex) {
-    const cur = garage.liveryOf(sel), cu = parseLivery(cur);
-    const body = cu ? cu.body : ((LIVERIES[sel] || []).find(l => l.id === cur) || { color: '#f2f0ea' }).color;
-    pickLiv(customLivery(body, hex ? '#' + hex : null));
+  function swatchLivery(channel, hex) {
+    const current = garage.liveryOf(sel), custom = parseLivery(current);
+    if (channel === 'bd') return customLivery('#' + hex, custom?.trim);
+    const body = custom?.body ?? LIVERIES[sel]?.find(livery => livery.id === current)?.color ?? '#f2f0ea';
+    return customLivery(body, hex ? '#' + hex : null);
   }
   function click(e) {
     if (e.target.closest && e.target.closest('.gx-need')) return denyBuy();
@@ -465,8 +461,7 @@ let wantDriver = false;
     else if (k === 'tab') setCat(a);
     else if (k === 'opt') pickOpt(a, c || '');
     else if (k === 'liv') pickLiv(a);
-    else if (k === 'bd') pickBody(a);
-    else if (k === 'tr') pickTrim(a);
+    else if (k === 'bd' || k === 'tr') pickLiv(swatchLivery(k, a));
     else if (k === 'next') toStep(2);
     else if (k === 'driver') toDriver();
     else if (k === 'dtab') { D.tab = a; paintAll(); }
@@ -496,8 +491,7 @@ let wantDriver = false;
     const [k, a, c] = el.dataset.gx.split(':');
     if (k === 'opt') return { k: 'part', part: a, id: c || '' };
     if (k === 'liv') return { k: 'liv', id: a };
-    if (k === 'bd') { const cu = parseLivery(garage.liveryOf(sel)); return { k: 'liv', id: customLivery('#' + a, cu && cu.trim ? cu.trim : null) }; }
-    if (k === 'tr') { const cur = garage.liveryOf(sel), cu = parseLivery(cur), body = cu ? cu.body : ((LIVERIES[sel] || []).find(l => l.id === cur) || { color: '#f2f0ea' }).color; return { k: 'liv', id: customLivery(body, a ? '#' + a : null) }; }
+    if (k === 'bd' || k === 'tr') return { k: 'liv', id: swatchLivery(k, a) };
     return null;
   };
   root.addEventListener('click', click);

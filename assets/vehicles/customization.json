@@ -1,0 +1,16 @@
+{
+  "stance": {
+    "lapa": {"basso": 0.05, "raso": 0.1, "alto": -0.08},
+    "car": {"basso": 0.04, "raso": 0.08, "alto": -0.07}
+  },
+  "featherLengths": [0.7, 0.95, 1.1, 0.95, 0.72],
+  "outboard": [
+    {"kind": "mesh", "geometry": ["box", 0.24, 0.3, 0.3], "material": {"color": ["#b9bec3", 0.45, 0.3]}, "transform": [0, 0.64, 0], "tailOffset": 0},
+    {"kind": "mesh", "geometry": ["box", 0.25, 0.1, 0.31], "material": {"color": ["#c9342a", 0.5]}, "transform": [0, 0.84, 0], "tailOffset": 0},
+    {"kind": "mesh", "geometry": ["box", 0.05, 0.46, 0.1], "material": "stock:dark", "transform": [0, 0.38, 0], "tailOffset": -0.04},
+    {"kind": "mesh", "geometry": ["cylinder", 0.06, 0.06, 0.16, 8], "material": "stock:dark", "transform": [0, 0.2, 0, 0, 0, 1.5707963267948966], "tailOffset": -0.04},
+    {"kind": "mesh", "geometry": ["box", 0.02, 0.04, 0.12], "material": "stock:chrome", "transform": [-0.07, 0.2, 0], "tailOffset": -0.04},
+    {"kind": "mesh", "geometry": ["box", 0.02, 0.04, 0.12], "material": "stock:chrome", "transform": [0.07, 0.2, 0], "tailOffset": -0.04},
+    {"kind": "mesh", "geometry": ["box", 0.04, 0.04, 0.3], "material": "stock:dark", "transform": [0, 0.88, 0], "tailOffset": -0.2}
+  ]
+}

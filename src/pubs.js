@@ -1,14 +1,15 @@
 // The pubs of the night life: a drawn front on the real facade (src/pub-fronts.js), a crowd of fitting people in front (pedestrians.spawnCrowd), the
 // song of the house where there is one (Krust plays Terrorage), and the night errand each pub asks (src/event-hunts.js). Owned by the missions work.
 // Everything is built or spawned only when the lapa is near and goes away again when it is not; nothing is loaded for a venue that is far.
-//   venue: { def (assets/missions/pub-places.json), route (src/pub-routes.js), door {x,z}, n {x,z}, slot (the event slot), front, crowd [ids], caller id }
+//   venue: { def (assets/missions/pub-places.json), route (assets/missions/pub-routes.json), door {x,z}, n {x,z}, slot (the event slot), front, crowd [ids], caller id }
 // createPubs(X, { game }) -> { venues, slots, update(dt, idle) -> accepted slot | null, start(slot), updateEvent(dt), stop(), cheer(venue), music }
 //   Window event 'pd-pub-stop' { id, name, hour }: the lapa stood still at a pub's door after dark (src/achievements can listen).
 //   X is the helper object of src/missions.js. Test links: ?event=pub:krust (puts the lapa at the pub), &auto accepts at once.
+import { clamp } from './math.js';
 import { musicUrl, musicCross } from './music-url.js';
 import * as THREE from 'three';
 import { hooks } from './core.js';
-import { PUB_ROUTES } from './pub-routes.js';
+import PUB_ROUTES from '../assets/missions/pub-routes.json' with { type: 'json' };
 import { buildFrontIter } from './pub-fronts.js';
 import { createErrand } from './event-hunts.js';
 import { holdToAccept } from './event-calls.js';
@@ -24,7 +25,6 @@ const FRONT_MS = 2;                                               // what the bu
 const CROWD_R = 140, CROWD_DROP = 210;                            // people in front
 const OFFER_R = 150, ACCEPT_R = 11;                               // the caller appears, the lapa stops next to them
 const MUSIC_URL = id => musicUrl(id + '.m4a');   // src/music-url.js: next to the game, or a bucket
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const inHours = (h, [a, b]) => (a <= b ? h >= a && h < b : h >= a || h < b);
 
 // ------------------------------------------------------------------------------------------------ the house song

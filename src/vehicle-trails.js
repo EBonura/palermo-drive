@@ -1,11 +1,12 @@
 // Wing trails: two long ribbons of vapour from the wing tips while the lapa flies (src/vehicle-air.js). Owned by the driving work.
 //
 // createTrails({ scene }) -> { update(dt, car, rig, camera, onRoof), clear() }. update runs once per frame from updateVisual (src/vehicle.js), after the rig is posed: the tips are
-// A.wing of the template (addWings in src/vehicle-models.js, in model coordinates) carried to the world through the tilt group, so the ribbons follow the bank and the pitch.
+// A.wing of the template (addWings in src/vehicles/vehicle-models.js, in model coordinates) carried to the world through the tilt group, so the ribbons follow the bank and the pitch.
 // Each ribbon keeps the last R rows of its tip (one every STEP seconds, newest first, shifted along in fixed arrays) plus a live row on the wing itself; the rows are turned to face
 // the camera every frame (width = cross(tangent, to the camera)), so a trail reads from the chase camera, from the side and from above. One mesh, one draw call, two ribbons in one
 // fixed buffer, nothing allocated per frame, nothing drawn (mesh hidden) when there is nothing left to fade. The head of a ribbon is strongest, a row fades with its age; the vapour
 // is stronger and thicker the faster it flies and while it climbs. A jump of the tip (a teleport) or another rig clears the rows, so there is never a ribbon across the map.
+import { clamp, smoothstep as sstep } from './math.js';
 import * as THREE from 'three';
 
 const R = 56;                 // rows per ribbon: the live one plus 55 of history
@@ -13,8 +14,6 @@ const H = R - 1;              // history rows
 const STEP = 0.04;            // seconds between two history rows
 const LIFE = H * STEP;        // 2.2 s: a row is gone after this (at the 45 m/s cap the ribbon is a hundred metres long)
 const JUMP = 30;              // metres: a tip further than this from its last row has been teleported
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 const VERT = 'attribute vec3 aT; varying vec3 vT; void main(){ vT = aT; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }';   // aT: across (-1..1), age (0..1), strength
 const FRAG = [

@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { entries } from './engine/assets/compiled.js';
 import { resolveTrafficPresets, TRAFFIC_PRESETS_ID } from '../assets/traffic/preset-schema.js';
+import { clamp } from './math.js';
 import { proj, freeCanvas } from './core.js';
 import { topY } from './bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
 import { parked } from './props.js';   // the cars parked along the kerbs: obstacles to steer round, and to run into
@@ -20,9 +21,8 @@ import { footBlocksVehicleStep, FOOT_RADIUS } from './foot-collisions.js';
 import { resolveParkedContact } from './vehicle-contact.js';
 import { createGraph, CLASS } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
-import { buildModels, makeMaterial, busSignGeometry } from '../assets/traffic/models.js';
-import { BUS_ROUTES, BUS_STOPS } from '../assets/traffic/bus-routes.js';
-import { buildPoliceModels, makePoliceDecal } from '../assets/traffic/police-models.js';
+import { buildModels, makeMaterial, busSignGeometry, buildPoliceModels, makePoliceDecal } from '../assets/traffic/models.js';
+import busData from '../assets/traffic/bus-routes.json' with { type: 'json' };
 import { makeCarrettoDecal } from '../assets/traffic/carretto-art.js';   // the painted boards of the Sicilian cart
 import { createPolice, createBeacons } from './police.js';   // wanted system, police chase, siren, HUD
 import { createGags } from './gags.js';                         // lookouts, the team bus, double-parking quarrels
@@ -32,6 +32,7 @@ import { sfx } from './sfx.js';                                 // a hit car mak
 import { createArrotini } from './arrotini.js';             // the knife-grinders: several, each on a loop of his own in a quarter of the city, by day only
 
 // ---------- tuning ----------
+const { BUS_ROUTES, BUS_STOPS } = busData;
 const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes a heap number per call; this runs thousands of times per frame
 const R_SPAWN_MIN = 35, R_SPAWN_MAX = 215, R_FAR = 125, R_DESPAWN = 235, R_KEEP_UNSEEN = 150; // out of view: spawn within R_KEEP_UNSEEN, despawn beyond it
 const STEP = 1 / 30;
@@ -47,7 +48,6 @@ const pickW = list => {
   for (const e of list) if ((r -= e[1]) <= 0) return e[0];
   return list[0][0];
 };
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const wrapPi = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
 export function createTraffic(env) {
@@ -107,7 +107,7 @@ export function createTraffic(env) {
   const baseAllowed = G.baseAllowed;
   const addQ = [], building = new Set();   // tiles waiting for their roads / being built
   let graphDirty = false, dirtyAt = 0, stepping = null;
-  // ---------- AMAT bus lines (OSM route relations, baked in assets/traffic/bus-routes.js) ----------
+  // ---------- AMAT bus lines (OSM route relations, baked in assets/traffic/bus-routes.json) ----------
   // Each route piece is matched onto the graph into a plan: the directed edges in travel order, plus the stops that lie on it.
   // Buses only run these plans. Plans are rebuilt whenever tiles under the routes come or go; a route that runs into a tile that
   // is not loaded just ends there (the bus stops and is removed once nobody sees it). The routes are baked for the centro only.
@@ -179,7 +179,7 @@ export function createTraffic(env) {
 
   // ---------- instanced meshes ----------
   const MODELS = buildModels(), MAT = makeMaterial();
-Object.assign(MODELS, buildPoliceModels());
+  Object.assign(MODELS, buildPoliceModels());
   const CAP = MAXV + 16, MESH = {};
   for (const name of Object.keys(MODELS)) {
     const m = new THREE.InstancedMesh(MODELS[name], MAT, CAP);
@@ -232,8 +232,6 @@ Object.assign(MODELS, buildPoliceModels());
   const vs = [];
   let time = 0, nextCand = 0, candCum = [], candEdges = [], candX = 1e9, candZ = 1e9, frames = 0;
   const frustum = new THREE.Frustum(), fm = new THREE.Matrix4(), fs = new THREE.Sphere(new THREE.Vector3(), 5), inv = new THREE.Matrix4();
-  const SITES = [proj(38.1146, 13.3558), proj(38.1199, 13.3573), proj(38.115684, 13.361460)];
-  const nearSite = (x, z) => SITES.some(s => hyp2(s[0] - x, s[1] - z) < 280);
   const counts = {};
   let nextId = 0;
   const agentsOut = [];
@@ -332,18 +330,41 @@ Object.assign(MODELS, buildPoliceModels());
       return pickW([['apeCrate', 2], ['apeFrutta', 2], ['apePick', 2], ['van', 3], ['apeFood', 1.3], ['apeSfincione', 1.3], ['vespa', 2]]);
     }
     if (e.fast) return pickW([['panda', 24], ['punto', 22], ['smart', 4], ['taxi', 4], ['van', 8]]);
-    const near = nearSite(NX[e.a], NZ[e.a]);
     const opts = [['panda', 24], ['punto', 22], ['smart', 8], ['taxi', 5], ['van', e.w >= 3.5 ? 7 : 0], ['vespa', 14], ['vespaB', 7],
       ['apePick', 2.2], ['apeCrate', 1.4], ['apeFrutta', 1.6], ['apeFood', 1.1], ['apeSfincione', 1.1]];   // the carrozze are not here: they run their own loop (tourPlan below)
     return pickW(opts);
   }
   function inView(x, y, z, r) { fs.center.set(x, y, z); fs.radius = r; return frustum.intersectsSphere(fs); }
+  function pickCandidateEdge() {
+    let lo = 0, hi = candCum.length - 1;
+    const r = Math.random() * candCum[hi];
+    while (lo < hi) {
+      const m = (lo + hi) >> 1;
+      if (candCum[m] < r) lo = m + 1; else hi = m;
+    }
+    return candEdges[lo];
+  }
+  function createAgent(name, e, t, x, z, pref, driverBase, driverSpread) {
+    const ty = TYPES[name];
+    return {
+      id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
+      lat: 0, latT: 0, drv: driverBase + Math.random() * driverSpread, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false,
+      rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null,
+    };
+  }
+  function addAgent(v, name = v.name) {
+    vs.push(v);
+    counts[name] = (counts[name] || 0) + 1;
+    return v;
+  }
+  function planCandidate(e, cx, cz) {
+    if (e.dead || !(e.len > 14)) return false;
+    const dx = (NX[e.a] + NX[e.b]) / 2 - cx, dz = (NZ[e.a] + NZ[e.b]) / 2 - cz, d2 = dx * dx + dz * dz;
+    return d2 > R_SPAWN_MIN * R_SPAWN_MIN && d2 < R_SPAWN_MAX * R_SPAWN_MAX;
+  }
   function trySpawn() {
     if (!candEdges.length) return false;
-    const tot = candCum[candCum.length - 1];
-    let lo = 0, hi = candCum.length - 1; const r = Math.random() * tot;
-    while (lo < hi) { const m = (lo + hi) >> 1; if (candCum[m] < r) lo = m + 1; else hi = m; }
-    const e = candEdges[lo], name = chooseType(e), ty = TYPES[name];
+    const e = pickCandidateEdge(), name = chooseType(e), ty = TYPES[name];
     if (!allowed(e, ty)) return false;
     const t = Math.min(e.len - 0.5, ty.L * 0.5 + 0.5 + Math.random() * Math.max(0, e.len - ty.L - 1));
     const pref = Math.random() < 0.55 ? 1 : -1;
@@ -356,22 +377,19 @@ Object.assign(MODELS, buildPoliceModels());
     if (dc > R_KEEP_UNSEEN - 10 && !inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3)) return false; // would be culled at once
     if (hyp2(x - car.x, z - car.z) < 18) return false;
     for (const o of vs) if (Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14 && hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 4) return false;
-    const v = {
-      id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
-      lat: 0, latT: 0, drv: 0.88 + Math.random() * 0.26, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9,
-      yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null,
-    };
+    const v = createAgent(name, e, t, x, z, pref, 0.88, 0.26);
     extendRoute(v);
     if (v.route.length < 2 && e.len < 40) return false;
-    vs.push(v); counts[name] = (counts[name] || 0) + 1;
+    addAgent(v);
     return true;
   }
   let busCand = [], busStopCand = [], nextBus = 0, target = 30;
   function rebuildBusCandidates(cx, cz) {
     busCand.length = 0; busStopCand.length = 0;
     for (const pl of PLANS) for (let i = 0; i < pl.edges.length; i++) {
-      const e = pl.edges[i], dx = (NX[e.a] + NX[e.b]) / 2 - cx, dz = (NZ[e.a] + NZ[e.b]) / 2 - cz, d2 = dx * dx + dz * dz;
-      if (!e.dead && d2 > R_SPAWN_MIN * R_SPAWN_MIN && d2 < R_SPAWN_MAX * R_SPAWN_MAX && e.len > 14) { busCand.push([pl, i]); if (pl.stops.some(st => st.i > i && st.i <= i + 2)) busStopCand.push([pl, i]); }
+      if (!planCandidate(pl.edges[i], cx, cz)) continue;
+      busCand.push([pl, i]);
+      if (pl.stops.some(st => st.i > i && st.i <= i + 2)) busStopCand.push([pl, i]);
     }
   }
   function trySpawnBus(name = 'bus', cands = null) {   // cands: [plan, edge index] pairs to choose from instead of the bus lines (the tourist carrozze)
@@ -386,13 +404,10 @@ Object.assign(MODELS, buildPoliceModels());
     if (dc > R_KEEP_UNSEEN - 10 && !inView(x, groundY(x, z) + 1.5, z, 9)) return false;
     for (const o of vs) if (hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 5) return false;
     let si = 0; while (si < pl.stops.length && (pl.stops[si].i < i || (pl.stops[si].i === i && pl.stops[si].t < t + 8))) si++;
-    const v = {
-      id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref: 1,
-      lat: 0, latT: 0, drv: 0.92 + Math.random() * 0.16, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0,
-      col: pickW(ty.colObjs), age: 0, blocker: null, plan: pl, cur: i, pidx: i, si: name === 'bus' ? si : pl.stops.length, dwell: 0,
-    };
-    extendRoute(v); vs.push(v); counts[name] = (counts[name] || 0) + 1;
-    return v;
+    const v = createAgent(name, e, t, x, z, 1, 0.92, 0.16);
+    Object.assign(v, { plan: pl, cur: i, pidx: i, si: name === 'bus' ? si : pl.stops.length, dwell: 0 });
+    extendRoute(v);
+    return addAgent(v);
   }
   function removeAt(i) { const v = vs[i]; v.dead = true; counts[v.name]--; vs[i] = vs[vs.length - 1]; vs.pop(); }
 
@@ -1324,10 +1339,7 @@ Object.assign(MODELS, buildPoliceModels());
   function spawnTour(kind = 'carrozza') {   // a carrozza (or the Sicilian cart) on its loop, out of view
     const pl = tourPlan(kind); if (!pl) return null;
     const cands = [], cx = camera.position.x, cz = camera.position.z;
-    for (let i = 0; i < pl.edges.length; i++) {
-      const e = pl.edges[i], dx = (NX[e.a] + NX[e.b]) / 2 - cx, dz = (NZ[e.a] + NZ[e.b]) / 2 - cz, d2 = dx * dx + dz * dz;
-      if (!e.dead && e.len > 14 && d2 > R_SPAWN_MIN * R_SPAWN_MIN && d2 < R_SPAWN_MAX * R_SPAWN_MAX) cands.push([pl, i]);
-    }
+    for (let i = 0; i < pl.edges.length; i++) if (planCandidate(pl.edges[i], cx, cz)) cands.push([pl, i]);
     if (!cands.length) return null;
     for (let k = 0; k < 8; k++) { const v = trySpawnBus(kind, cands); if (v) { v.tour = true; return v; } }
     return null;
@@ -1337,11 +1349,9 @@ Object.assign(MODELS, buildPoliceModels());
   // ---------- police, lookouts, team bus, double parking: they steer ordinary vehicles through this small interface ----------
   function spawnOffscreen(name, dmin, dmax, edgeOk) { // a new vehicle out of view, dmin..dmax metres from the lapa, on an edge edgeOk(midX, midZ, edge) accepts
     if (!candEdges.length) return null;
-    const ty = TYPES[name], tot = candCum[candCum.length - 1];
+    const ty = TYPES[name];
     for (let k = 0; k < 40; k++) {
-      let lo = 0, hi = candCum.length - 1; const r = Math.random() * tot;
-      while (lo < hi) { const m = (lo + hi) >> 1; if (candCum[m] < r) lo = m + 1; else hi = m; }
-      const e = candEdges[lo]; if (!allowed(e, ty) || (ty.copV && e.ped)) continue;
+      const e = pickCandidateEdge(); if (!allowed(e, ty) || (ty.copV && e.ped)) continue;
       if (edgeOk && !edgeOk((NX[e.a] + NX[e.b]) / 2, (NZ[e.a] + NZ[e.b]) / 2, e)) continue;
       const t = Math.min(e.len - 0.5, ty.L * 0.5 + 0.5 + Math.random() * Math.max(0, e.len - ty.L - 1)), pref = Math.random() < 0.55 ? 1 : -1;
       const off = laneOff(e, { pref, ty }), x = NX[e.a] + e.dx * t + e.rx * off, z = NZ[e.a] + e.dz * t + e.rz * off;
@@ -1349,12 +1359,10 @@ Object.assign(MODELS, buildPoliceModels());
       if (hyp2(x - camera.position.x, z - camera.position.z) < R_SPAWN_MIN || inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3)) continue;
       let clear = true; for (const o of vs) if (hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 4) { clear = false; break; }
       if (!clear) continue;
-      const v = { id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
-        lat: 0, latT: 0, drv: 0.9 + Math.random() * 0.15, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null };
+      const v = createAgent(name, e, t, x, z, pref, 0.9, 0.15);
       extendRoute(v);
       if (v.route.length < 2 && e.len < 40) continue;
-      vs.push(v); counts[name] = (counts[name] || 0) + 1;
-      return v;
+      return addAgent(v);
     }
     return null;
   }
@@ -1364,11 +1372,10 @@ Object.assign(MODELS, buildPoliceModels());
     const dc = hyp2(x - camera.position.x, z - camera.position.z);
     if (dc < R_SPAWN_MIN || hyp2(x - car.x, z - car.z) < 18 || (dc < R_FAR && inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3))) return null;
     for (const o of vs) if (Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14 && hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 4) return null;
-    const v = { id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
-      lat: 0, latT: 0, drv: 0.9 + Math.random() * 0.15, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null };
+    const v = createAgent(name, e, t, x, z, pref, 0.9, 0.15);
     if (init) init(v);
-    extendRoute(v); vs.push(v); counts[name] = (counts[name] || 0) + 1;
-    return v;
+    extendRoute(v);
+    return addAgent(v, name);
   }
   // put a vehicle that left the graph (police boxing in) back on the nearest edge pointing its way
   function snap(v) {

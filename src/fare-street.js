@@ -8,8 +8,10 @@
 // createStreetFares(X) -> { taxi(), urgent() }: each returns a slot ready to be offered (the same shape as the slots of src/missions.js, with `street: true` and
 //   `ride: [destination id, length, null]` for fares.quote), or null when no street or no destination fits. One slot of each is kept and moved: they are in X.slots, so that
 //   src/event-calls.js puts the passenger on the kerb once the call is answered. They are not listed among the missions (src/missions.js events() leaves `street` slots out).
-import { SNAP } from './event-routes.js';
+import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
+
+const { SNAP } = eventRoutes;
 
 const { TAXI_DESTS, URGENT } = eventPlacesData;
 

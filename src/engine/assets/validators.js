@@ -20,7 +20,8 @@ import { validateDecoratedProp } from '../../props/decorated-props.js';
 import { PUB_FRONT_GENERATOR, validatePubFront, validateSupermarketSigns } from './commerce-schema.js';
 import { validateSignageProfile } from '../../signage/profile-schema.js';
 import { validateMarineFleet } from '../../sea-model-schema.js';
-import { isRecord as record, isPositive as positive, isCollisionCircle, hasOwn, isFiniteTuple, isHexColor, isNonnegative, validateFields as fields } from './validation.js';
+import { isRecord as record, isPositive as positive, isBoolean, isCollisionCircle, hasOwn, isFiniteTuple, isHexColor,
+  isNonnegative, isUnitInterval, validateFields as fields } from './validation.js';
 const common = ['schemaVersion', 'id', 'category', 'generator', 'dependencies'];
 const modelFields = ['geometry', 'components', 'parameters', 'anchors', 'material'];
 const anchors = ['outside-building', 'sidewalk', 'meter'];
@@ -76,7 +77,7 @@ function validateCollectiblePart(part, name, fail) {
   if (!hasOwn(collectibleShapes, part.shape)) fail(name + '.shape', 'unknown collectible primitive');
   const { shape, size, transform, color } = part;
   const checks = collectibleShapes[shape];
-  const extra = size?.length === 8 && shape === 'cylinder' ? [value => typeof value === 'boolean', Number.isFinite, tubeArc]
+  const extra = size?.length === 8 && shape === 'cylinder' ? [isBoolean, Number.isFinite, tubeArc]
     : size?.length === 5 && shape === 'torus' ? [tubeArc] : [];
   if (!Array.isArray(size) || size.length !== checks.length + extra.length || ![...checks, ...extra].every((check, index) => check(size[index]))) {
     fail(name + '.size', 'invalid collectible primitive dimensions');
@@ -163,7 +164,7 @@ export const assetValidators = {
     fields(def, [...common, 'doubleSided', 'tint'], 'definition', fail);
     if (def.generator !== 'prop-material') fail('generator', 'expected prop-material');
     for (const field of ['doubleSided', 'tint']) {
-      if (typeof def[field] !== 'boolean') fail(field, 'expected a boolean');
+      if (!isBoolean(def[field])) fail(field, 'expected a boolean');
     }
   },
   component(def, fail) {
@@ -188,8 +189,8 @@ export const assetValidators = {
     validatePlacement(def.placement, def.dependencies, fail);
     const c = def.collider;
     if (c === null) return;
-    if (!record(c) || !Object.prototype.hasOwnProperty.call(colliderFields, c.kind)) fail('collider.kind', 'unknown collision behavior');
-    const airborneBend = c.kind === 'bend' && flightFields.some(key => Object.prototype.hasOwnProperty.call(c, key));
+    if (!record(c) || !hasOwn(colliderFields, c.kind)) fail('collider.kind', 'unknown collision behavior');
+    const airborneBend = c.kind === 'bend' && flightFields.some(key => hasOwn(c, key));
     const parameters = airborneBend ? [...colliderFields.bend, ...flightFields] : colliderFields[c.kind];
     fields(c, ['kind', 'c', ...parameters], 'collider', fail);
     if (!Array.isArray(c.c) || !c.c.length || !c.c.every(isCollisionCircle)) {
@@ -199,10 +200,10 @@ export const assetValidators = {
       const value = c[key];
       if (value === undefined && ['bottles', 'remain', 'mega'].includes(key)) continue;
       const valid = key === 'he' ? Array.isArray(value) && value.length === 3 && value.every(positive)
-        : key === 'ghost' || key === 'mega' ? typeof value === 'boolean'
+        : key === 'ghost' || key === 'mega' ? isBoolean(value)
         : key === 'bags' || key === 'n' ? Number.isSafeInteger(value) && value >= 0
         : key === 'bottles' ? Number.isSafeInteger(value) && value > 0
-        : key === 'slow' || key === 'remain' ? Number.isFinite(value) && value >= 0 && value <= 1
+        : key === 'slow' || key === 'remain' ? isUnitInterval(value)
         : positive(value);
       if (!valid) fail('collider.' + key, 'invalid parameter for ' + c.kind);
     }
