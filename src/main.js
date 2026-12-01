@@ -271,7 +271,7 @@ for (const r of D.roads) {
 
 // ---------- world streaming (src/world.js) ----------
 // Streams the whole-city tiles around the camera: terrain, streets, buildings, per-tile walls/road names/road vertices.
-world = createWorld({ scene, camera, renderer, ctx, walls2d, streets, roadVerts, DRIVABLE, context: contextGroup });
+world = createWorld({ scene, camera, renderer, ctx, walls2d, streets, roadVerts, DRIVABLE, context: contextGroup, isViewHidden: () => game.noRender });
 propsApi.attachWorld?.(world); // street props are built per tile as it reaches full detail (src/props.js)
 
 function closestOnSeg(px, pz, s) {
@@ -941,8 +941,8 @@ if (params.has('bench')) import('./diagnostics/bench.js').then(m => m.runBench({
 // ?rec: the stutter recorder (docs/PERF.md). Also a file of its own that only this link fetches. `rec` stays null without the parameter: the loop below then does what it always did.
 let rec = null;
 if (params.has('rec')) import('./diagnostics/rec.js').then(m => { rec = m.startRec({ game, renderer, camera, vehicle, world, perf, T, district: (x, z) => townAt(x, z) || areaAt(x, z) || 'Palermo', sys: { traffic, pedestrians, world, dayNight, clouds, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }); });
-// The loading screen stays up until everything the first view can see is built (world.visiblePending() is 0 for two frames), so the title
-// never shows tiles popping in; the rest of the ring keeps building behind it. The flyover clock holds at 0 meanwhile (a moving camera
+// The loading screen waits for the painted 2D start map or everything the first 3D view can see (world.visiblePending() is 0 for two frames).
+// The flyover clock holds at 0 meanwhile (a moving camera
 // would bring new tiles into view), and world.hurry lets the streamer use most of each frame while the screen is covered. The wait is
 // capped so a slow phone still gets in.
 let titleT0 = -1;
@@ -952,7 +952,8 @@ let titleT0 = -1;
 const LOAD_DRAW_MS = params.has('loaddraw') ? +params.get('loaddraw') : 250; let loadingUp = true, loadDrawn = -1e9;
 if (world) world.hurry = 2;   // 2: the long build budget of the first loading screen (src/world.js cfg.loadMs)
 (function waitForCity(t0 = performance.now(), calm = 0) {
-  calm = !world || world.visiblePending() === 0 ? calm + 1 : 0;
+  const ready = game.noRender ? game.isStartMapPainted() : !world || world.visiblePending() === 0;
+  calm = ready ? calm + 1 : 0;
   if (calm < 2 && performance.now() - t0 < 25000) return requestAnimationFrame(() => waitForCity(t0, calm));
   if (world) world.hurry = false;
   const el = document.getElementById('loading');
@@ -1013,6 +1014,7 @@ function frame(now) {
   }
   // the "turn your phone" prompt covers the screen in portrait: the game waits behind it (paused, with no menu opened) and goes on when the phone is turned
   if (mobile.rotatePrompt()) { if (game.state === 'play') { game.pause(); rotHeld = true; } } else if (rotHeld) { rotHeld = false; game.resume(); }
+  if (game.noRender && game.state === 'title' && titleT0 >= 0) titleT0 += Math.max(0, away);
   if (game.state === 'play') {
     for (acc += dt; acc >= STEP; acc -= STEP) {
       savePose();

@@ -504,6 +504,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   }
 
   return {
+    get painted() { return shown && W > 0 && H > 0 && cv.style.opacity !== '0'; },
     show() {
       shown = true; closePop(); cv.style.opacity = '0';   // (again: the canvas was emptied by hide(); the next whole frame shows it)
       clearInterval(playersT); playersT = setInterval(() => { if (shown && getPlayers && getPlayers().length) mark(); }, 700);   // the others keep moving while this is open

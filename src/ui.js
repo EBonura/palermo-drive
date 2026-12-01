@@ -639,7 +639,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   }
   function goBack() {
     if (cur === 'garage') return leaveGarage();
-    if (stack.length) go(stack.pop(), { back: true });
+    if (stack.length) return revealCity(() => go(stack.pop(), { back: true }));
     else if (game.state === 'pause') closePause();   // the big map, opened from the minimap: straight back to the street
   }
   // The garage is a place of its own (src/garage-scene.js): in and out go through the checkerboard. While it is open main.js draws the garage
@@ -718,6 +718,13 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   }
   // The streamer gets most of every frame while the transition covers the screen (world.hurry): the hitches are not seen.
   const hurried = async work => { if (world) world.hurry = true; try { return await work(); } finally { if (world) world.hurry = false; } };
+  // A direct picker visit can leave before the 3D title has ever been built.
+  function revealCity(show) {
+    if (!game.noRender || !world || world.sceneryStarted) return show();
+    if (busy) return;
+    busy = true;
+    transition(() => hurried(async () => { show(); await settle(); })).catch(() => {}).then(() => { busy = false; });
+  }
   // Menu or picker to the game, or a new start point from the side menu: cover, place the lapa, wait for the world, reveal.
   // how (the Missioni list): { id: the mission to stand at (its caller is made ready), hour: jump the clock there first }; (a mission's pin on the big map): { ask: the mission }: stand at it, nothing starts until the answer
   function startAt(x, z, how = {}) {
@@ -799,7 +806,8 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
         return leaveWelcome();
       }
       case 'welDriver': garageUI.driverNext?.(); return enterGarage();
-      case 'viewMap': case 'viewList': { const v = name === 'viewMap' ? 'map' : 'list'; return v === startView ? undefined : setView(v); }
+      case 'viewMap': return startView === 'map' ? undefined : setView('map');
+      case 'viewList': return startView === 'list' ? undefined : revealCity(() => setView('list'));
       case 'mapgo': return startMap.startSelected();
       case 'options': return go('options', { push: true });
       case 'credits': return go('credits', { push: true });
@@ -1050,6 +1058,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     getEvents: () => fakeEvents || (missions?.events?.() || []).filter(e => !e.call),   // the jobs come as calls (src/mission-director.js): they have no pin
     onStart: (x, z, it) => it?.kind === 'event' && !it.ref.plain ? startAt(x, z, { ask: it.ref }) : it?.ref?.go ? startAt(it.ref.go[0], it.ref.go[1]) : startAt(x, z),
   });
+  game.isStartMapPainted = () => startMap.painted;
   if (params.has('mapdebug')) window.__pdMap = startMap;
   function setView(v) {
     startView = v;
@@ -1397,7 +1406,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     }
     e.stopImmediatePropagation(); // no driving shortcuts while a menu is up
     if (cur === 'start' && !busy) { // the picker: L swaps map and list; on the map arrows pan, +/- zoom, Tab walks the pins, E toggles events
-      if (e.code === 'KeyL') { e.preventDefault(); setKb(true); return setView(startView === 'map' ? 'list' : 'map'); }
+      if (e.code === 'KeyL') { e.preventDefault(); setKb(true); return act(startView === 'map' ? 'viewList' : 'viewMap'); }
       if (startView === 'map' && startMap.key(e.code, e.shiftKey)) { e.preventDefault(); setKb(true); return; }
     }
     if (e.code === 'Tab' || e.code.startsWith('F') && e.code.length <= 3) return;

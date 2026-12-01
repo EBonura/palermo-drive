@@ -268,7 +268,7 @@ const PLASTER = ['#dccfb2', '#d2c2a2', '#c9b79c', '#d0b49c', '#c4a288', '#e0d5bd
 const _lr = new THREE.Color();
 const ROOFS = ['#b4aa9c', '#a69d90', '#bdb4a4', '#9d958a'].map(c => new THREE.Color(c)), TERRACOTTA = new THREE.Color('#a8654c');
 
-export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, roadVerts, DRIVABLE }) {
+export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, roadVerts, DRIVABLE, isViewHidden }) {
   const root = new THREE.Group(); root.name = 'world'; scene.add(root);
   const tiles = new Map(), cache = new Map(); // tiles: nk -> Tile; cache: parsed JSON of tiles that are not resident (LRU by insertion)
   const wallGrid = new SegGrid(16), nameGrid = new SegGrid(30);
@@ -293,6 +293,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   const far = { chunks: new Map(), hidden: new Set(), holeVer: 0 };
   let hills = null, hillsVer = -1;
   const url = p => new URL(CFG.base + p, document.baseURI).href;
+  // The opaque 2D picker uses the manifest, while a covered spawn or context rebuild still needs the city.
+  const scenerySuspended = () => isViewHidden?.() && world.hurry !== true && !tele;
 
   fetch(url('manifest.json')).then(r => r.json()).then(m => {
     M = m;
@@ -300,10 +302,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     hooks.bounds = [M.bbox[0], M.bbox[1], M.bbox[2], M.bbox[3]];
     hooks.ground = (x, z) => { const y = tileGround(x, z); return y === undefined ? y : dumpGround(x, z, raveGround(x, z, pitchGround(x, z, carveQuay(x, z, carve(x, z, y))))); }; // + the river trenches and tunnel cuttings (src/bridges.js), then the platform of the stadium's playing area (src/stadium-ground.js) and the dance floor of the rave (src/rave-ground.js), then the pad and the pit of the landfill (src/discarica-ground.js)
     hooks.level = levelY; hooks.fall = carTick; hooks.cutPieces = cutPieces; hooks.inCut = inCut;   // (the street layers and the fences split along / are cut short at the walls of a tunnel's cutting, src/streets.js, src/fences.js)
-    initTrams({ raised: (x, z) => raised(x, z), scene: root });   // after hooks.fall: the trams wrap it
     { const pts = pairs(M.land); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
       landPoly = { pts, x0, z0, x1, z1, islands: (M.islands || []).map(pairs) }; }
+    world.manifest = M;
+  }).catch(e => console.error('[world] manifest failed', e));
+
+  function startScenery() {
+    initTrams({ raised: (x, z) => raised(x, z), scene: root });   // after hooks.fall: the trams wrap it
     buildFar();
     hills = createHills({ root, url: new URL('assets/world/hills.bin', document.baseURI).href, mat: getLowMats().far, farM, colour: hillColour, free: m => freeAfterUpload(m, true) }); hills.load();
     farCity = createFarCity({ root, F: M.far, T, nk, url: new URL('assets/world/far.bin', document.baseURI).href, mat: getLowMats().roof, free: m => freeAfterUpload(m, true) });
@@ -311,8 +317,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     // warm the facade atlas in slices while the first tiles download
     const warm = warmBuildings(); tasks.push({ t: { pd: -1 }, gen: warm, wait: null, name: 'atlas' });
     wantedTimer = 99;
-    world.manifest = M;
-  }).catch(e => console.error('[world] manifest failed', e));
+  }
 
   // ground: loaded tile near grid, else the manifest far grid; the centro keeps its baked grid until its tile is in
   let lastG = null;
@@ -1292,6 +1297,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     return t.fetchP;
   }
   function pump() {
+    if (scenerySuspended()) return;
     for (let i = pending.length - 1; i >= 0; i--) if (pending[i].want === 0) { const t = pending[i]; pending.splice(i, 1); t.fetchP = null; t.fetchRes(); }
     while (inflight < CFG.conc && pending.length) {
       let bi = 0; for (let i = 1; i < pending.length; i++) if (pending[i].pd < pending[bi].pd) bi = i;
@@ -1765,6 +1771,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     get overview() { return overviewOn; }, set overview(v) { if (v !== overviewOn) { overviewOn = v; wantedTimer = 99; } },
     hurry: 2,    // (from the start, 2: until main.js lifts the loading screen; true or 1 under the start transition) set while a loading screen or the start transition covers the game: the build budget goes up to cfg.hurryMs a frame
     get farCity() { return farCity; },
+    get sceneryStarted() { return farCity !== null; },
     raised,
     drivePlayer, surfaceAt,
     asphaltAt: (x, z) => streetSurfaceContains(x, z, 'asphalt'),
@@ -1816,12 +1823,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       }
       onGPU.length = 0; wantedTimer = 99;
       for (const c of far.chunks.values()) { root.remove(c.mesh); c.mesh.geometry.dispose(); }
-      far.chunks.clear(); if (M) buildFar();
+      far.chunks.clear(); if (farCity) buildFar();
       hills?.contextRestored(); farCity?.contextRestored();
     },
     update(dt, cam) {
+      if (scenerySuspended()) return;
       drawTrams();   // first, on the ground as the physics steps of this frame saw it
       if (!M) { if (tasks.length) runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs); return; }
+      if (!farCity) startScenery();
       const t0 = performance.now();
       const f = tele || cam.position;
       focus.x = f.x; focus.z = f.z;
