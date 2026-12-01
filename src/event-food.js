@@ -1,14 +1,17 @@
 // The food collect event: "Benny ha perso le sue pizzette! Aiutalo a ritrovarle". Phase 1, a timed hunt for ten items lying close together in the streets
 // round the place (positions baked in src/event-routes.js HUNT by assets/missions/snap-places.mjs). Phase 2, bring everything back to the place. (The runaway
-// scooter that used to drop the rest was taken out: it confused the players.) One event type, many places (src/event-places.js FOOD_PLACES), each with its
+// scooter that used to drop the rest was taken out: it confused the players.) One event type, many places (assets/missions/event-places.json FOOD_PLACES), each with its
 // own item. Items are one InstancedMesh with a light column each.
 // createFood(X) -> { start(slot), update(dt), stop(), active() }
 import * as THREE from 'three';
-import { PAY_X } from './economy.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FOOD } from '../assets/missions/lines.js';
 import { esc } from './esc.js';
 import { FOOD_ART } from './item-art.js';
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
+
+const { PAY_X } = economyData;
+const { FOOD } = missionLinesData;
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const pick = a => a[(Math.random() * a.length) | 0];

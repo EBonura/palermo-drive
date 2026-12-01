@@ -1,12 +1,14 @@
 // The people who call the lapa (free-roam events): a fare on the kerb, an urgent passenger, a food seller who lost the goods. Every event place is a
-// slot (src/missions.js builds them from src/event-places.js and the baked src/event-routes.js). A character is spawned only when the lapa is
+// slot (src/missions.js builds them from assets/missions/event-places.json and the baked src/event-routes.js). A character is spawned only when the lapa is
 // near, bounces and shouts from the kerb; stop next to them to accept. Races have no caller: src/races.js puts the racers at the start line.
 // The pen sellers (kind 'penna', src/event-penna.js) are three, and they do not wait for the lapa to stop: driving past them within PASS_R is enough, they step out and stop it.
 // A slot with `day` is there only by day, one with `night` only at night.
 // createCalls(X) -> { slots, setSlots(list), update(dt, allowed) -> accepted slot | null, release(slot), clear(), hideBeacon() }
 import { ICON_COLOR } from './map-icons.js';
-import { CALL, FRIEND, NIGHT_CLIENTS, HORNS_LINES } from '../assets/missions/lines.js';
 import { PENNA_LOOKS } from './event-penna.js';
+import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
+
+const { CALL, FRIEND, NIGHT_CLIENTS, HORNS_LINES } = missionLinesData;
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -37,7 +39,7 @@ export function createCalls(X) {
     if (s.kind === 'leaf') return 'nightboy2';
     if (s.kind === 'horns') return pick(['nonno', 'coppola', 'shopper', 'suit']);
     if (s.kind === 'dump') return 'tuta';
-    if (s.ped) return s.ped;   // a fare spot whose story needs a look (src/event-places.js)
+    if (s.ped) return s.ped;   // a fare spot whose story needs a look (assets/missions/event-places.json)
     if (s.nc) return NIGHT_CLIENTS[s.nc].ped || 'client';   // 'ped': a night client who also calls by day wears something else
     if (s.kind === 'urgent') return pick(['suit', 'suit2', 'borsa', 'ragazzo', 'signora2']);
     if (s.sub === 'pulle') return night ? 'client' : pick(TOURIST_POOL);

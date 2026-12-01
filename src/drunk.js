@@ -51,7 +51,7 @@ const BROKE = [
   ['Acqua rû rubinettu? Chidda è gratis.', 'Tap water? That one is free.'],
 ];
 const FREE = ['Gratis! I casse i puaittasti tu.', 'On the house! You brought the speakers.'];
-// A finished errand (src/event-pubs.js) pays in drinks too, as the thanks of the house promise (src/pub-places.js): how many are free for the rest of that night.
+// A finished errand (src/event-pubs.js) pays in drinks too, as the thanks of the house promise (assets/missions/pub-places.json): how many are free for the rest of that night.
 // Krust says the beer is free tonight; Whisky, Taverna, PunkFunk, Monkey, Sanlorenzo and Dal polacco promise one (a shot, a glass, the first round, a Paulaner, the first beer); Magione and Lizard promise none.
 const FREE_ROUND = { krust: Infinity, whisky: 1, taverna: 1, punkfunk: 1, monkey: 1, sanlorenzo: 1, polacco: 1, drunks: 1 };   // Drunks promises the first shot; Mind House free entry, not a drink
 const FREE_PUB = ['Offri a casa, comu ti rissi!', 'On the house, as I told you!'];

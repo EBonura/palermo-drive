@@ -114,7 +114,7 @@ export function loadNet(opts = {}) {   // opts.extra: a RegExp of street names t
 export function snap(net, x, z, opts = {}) {
   let best = null, bd = Infinity;
   for (const e of net.edges) {
-    if (!opts.anyComp && !net.main(e.a)) continue;   // opts.anyComp: also the roads of a piece of the network that the built roads cut off from the city (Via Bellolampo, src/event-places.js DUMP)
+    if (!opts.anyComp && !net.main(e.a)) continue;   // opts.anyComp: also the roads of a piece of the network that the built roads cut off from the city (Via Bellolampo, assets/missions/event-places.json DUMP)
     const nm = e.r.n || '';
     if (opts.name && !nm.includes(opts.name)) continue;
     const A = net.nodes[e.a], B = net.nodes[e.b], dx = B[0] - A[0], dz = B[1] - A[1], l2 = dx * dx + dz * dz;

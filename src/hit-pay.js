@@ -1,7 +1,9 @@
-// A little money for the chaos: a person knocked over or a car sent flying pays a few cents (amounts and the gap in src/economy.js). The police send 'pd-chaos' for each (src/police.js),
+// A little money for the chaos: a person knocked over or a car sent flying pays a few cents (amounts and the gap in assets/gameplay/economy.json). The police send 'pd-chaos' for each (src/police.js),
 // already thinned there; at most one reward every HIT_GAP seconds on top, so a crowd cannot be farmed (and every hit raises the police and gang heat).
-import { HIT, HIT_GAP } from './economy.js';
 
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+
+const { HIT, HIT_GAP } = economyData;
 export function createHitPay({ garage, onPay }) {
   let last = -1e9;
   addEventListener('pd-chaos', e => {

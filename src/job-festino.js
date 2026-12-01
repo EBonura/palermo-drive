@@ -24,8 +24,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D } from './core.js';
 import { JOBS, KIND_COLOR } from './event-calls.js';
-import { PAY_X } from './economy.js';
 import { esc } from './esc.js';
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+
+const { PAY_X } = economyData;
 
 const WALK = 1.2, PAUSE = 14, STEP = 2;            // m/s of the carro, seconds it waits at each end, metres between the resampled points of the route
 const BUILD_R = 500, DROP_R = 700, CALL_R = 1500, SKY_R = 2200;   // metres from the lapa: the cart and the crowd are built, dropped, a call may ring, the fireworks are drawn

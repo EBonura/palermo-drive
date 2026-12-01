@@ -3,9 +3,13 @@
 // (src/event-routes.js) before the clock runs out, drop. Pay = fare by distance + a tip that grows with speed (time left) + small tips for
 // drifts, two wheels and close calls. Hitting pedestrians or cars costs nothing. Pay goes to the Garage wallet through 'pd-fare' (src/garage.js).
 // createFares(X) -> { start(slot), update(dt), stop(), active(), stigghiola() }; X is the context built in src/missions.js.
-import { TOURIST, DRIVER, FAVORITA, NIGHT_CLIENTS, PULLE, URGENT_LINES, NATIONS, FRIEND, STORIES, favoritaFor } from '../assets/missions/lines.js';
-import { PAY_X } from './economy.js';
 import { esc } from './esc.js';
+import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+
+const { TOURIST, DRIVER, FAVORITA, NIGHT_CLIENTS, PULLE, URGENT_LINES, NATIONS, FRIEND, STORIES, FAVORITA_VARIANTS } = missionLinesData;
+const favoritaFor = id => FAVORITA_VARIANTS[id] ? { ...FAVORITA, client: { ...FAVORITA.client, ...FAVORITA_VARIANTS[id] } } : FAVORITA;
+const { PAY_X } = economyData;
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -22,7 +26,7 @@ export function createFares(X) {
   const natPick = () => { let r = Math.random() * NATIONS.reduce((a, n) => a + n[1], 0); for (const [k, w] of NATIONS) if ((r -= w) <= 0) return k; return 'en'; };
   const tline = (key, delay = 0) => {
     if (!f) return;
-    const SL = f.story && f.story[key];   // a fare with a story (STORIES in assets/missions/lines.js): its lines replace the usual ones for that key; 'ambient' ones come in order, then the usual random ones
+    const SL = f.story && f.story[key];   // a fare with a story (STORIES in assets/missions/lines.json): its lines replace the usual ones for that key; 'ambient' ones come in order, then the usual random ones
     if (SL) {
       const L = Array.isArray(SL) ? SL : SL[f.nat] || SL.en;
       if (key !== 'ambient') { say(pick(L), seatPos, delay); return; }

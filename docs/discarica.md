@@ -1,6 +1,6 @@
 # The landfill mission: sources and notes
 
-"Bbaiecca 'a munnizza, e a chi ci sì bbaieccati puru tu" (the owner's title, used exactly as written everywhere). Code: src/event-dump.js (the mission), src/discarica.js (the site as it is drawn, the plunge, the lift out of the pit), src/discarica-ground.js (the ground: the pad, the pit, the track), data in src/event-places.js `DUMP`, baked by assets/missions/snap-places.mjs. In the Missioni list it is in Maluchiffari, with the rave and the horns.
+"Bbaiecca 'a munnizza, e a chi ci sì bbaieccati puru tu" (the owner's title, used exactly as written everywhere). Code: src/event-dump.js (the mission), src/discarica.js (the site as it is drawn, the plunge, the lift out of the pit), src/discarica-ground.js (the ground: the pad, the pit, the track), data in assets/missions/event-places.json `DUMP`, baked by assets/missions/snap-places.mjs. In the Missioni list it is in Maluchiffari, with the rave and the horns.
 
 ## The real place
 
@@ -30,7 +30,7 @@ The pad is level at 442.2 m (the mean of the baked near grid, 435.6 to 448.4 m, 
 
 ## Lines for the owner to correct (Palermitan, written by an agent)
 
-Everything except the title is a draft. Spelling after the owner's: stressed o to uo/ua, stressed e to ie, r before a consonant to i. All in assets/missions/lines.js (`CALL.dump`, `DUMP_LINES`), in the T(...) calls of src/event-dump.js and in `describe()` of src/missions.js.
+Everything except the title is a draft. Spelling after the owner's: stressed o to uo/ua, stressed e to ie, r before a consonant to i. All in assets/missions/lines.json (`CALL.dump`, `DUMP_LINES`), in the T(...) calls of src/event-dump.js and in `describe()` of src/missions.js.
 
 | where | Palermitan | English |
 | --- | --- | --- |

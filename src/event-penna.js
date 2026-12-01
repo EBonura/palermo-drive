@@ -1,4 +1,4 @@
-// "Fratelli La Penna": three invented brothers who sell pens at a silly price on the pavement in front of the steps of the Teatro Massimo (src/event-places.js PENNA), by day only.
+// "Fratelli La Penna": three invented brothers who sell pens at a silly price on the pavement in front of the steps of the Teatro Massimo (assets/missions/event-places.json PENNA), by day only.
 // They are callers like the others (src/event-calls.js, kind 'penna'), but they do not wait for the lapa to stop: drive past within PASS_R of them and one steps into the road and stops it.
 // The lapa is held still (vehicle.holdSim) while he says stop and asks PRICE euro for one pen, then it is let go and the card says how to answer:
 //   stay put until the bar runs out: you pay. The wallet may go below zero (src/garage.js charge), and the HUD shows it in red with a minus sign.
@@ -9,11 +9,13 @@
 //   read; the numbers below are the place to change it.
 //   ESCAPE_D metres between the lapa and the nearest brother, or CHASE_T seconds without a touch (they run out of breath): you got away. That is the only ending the Missioni screen ticks.
 // Every ending puts the slot on a COOL second cooldown, so passing the theatre again does not start it at once. The brothers walk back to the kerb and go when the lapa is far.
-// The text is Palermitan written by an agent (PENNA_LINES and CALL.penna in assets/missions/lines.js, and the T(...) calls below): drafts for the owner to correct.
+// The text is Palermitan written by an agent (PENNA_LINES and CALL.penna in assets/missions/lines.json, and the T(...) calls below): drafts for the owner to correct.
 // createPennaEvents(X) -> { start(slot), update(dt), tick(dt), stop(), active(), state }   tick(dt) runs every frame, event or not (the brothers going home)
-import { PENNA_LINES as PL } from '../assets/missions/lines.js';
 import { garage } from './garage.js';
 import { esc } from './esc.js';
+import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
+
+const { PENNA_LINES: PL } = missionLinesData;
 
 export const PENNA_TITLE = 'Fratelli La Penna';
 export const PENNA_LOOKS = ['vendor', 'vendor', 'vendor'];   // three of a kind, so they read as brothers: the crowd's generic street seller (assets/peds/sprites.js, white shirt, red apron); the first one stops the lapa

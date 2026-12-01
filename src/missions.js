@@ -2,7 +2,7 @@
 // Monte Pellegrino and the night gags of src/missions-night.js. Owned by the missions work.
 //
 // There are no modes any more. Events start when people call the lapa: a character waves and shouts from the kerb (src/event-calls.js); stop next
-// to them to accept. Every event place is a slot built from src/event-places.js (lat/lon, owner-editable) and src/event-routes.js (baked by
+// to them to accept. Every event place is a slot built from assets/missions/event-places.json (lat/lon, owner-editable) and src/event-routes.js (baked by
 // assets/missions/snap-places.mjs: road points, taxi routes, hunt items, race tracks).
 //   fares (src/event-fares.js)  tourists in the centro, regular taxi rides, "a pulle" (Viale Diana, the old A Favorita), urgent long runs; timer + tip
 //   food (src/event-food.js)    "Benny ha perso le sue pizzette": hunt the items close by, bring them back; one event type for many places
@@ -17,11 +17,10 @@
 //   stand(id) -> [x, z, th]: the same spot, the caller there, but nothing starts: the big map (src/ui.js) asks first, ready(id) is the yes. arrive(): any other jump from the map, a caller next to it does not accept either
 //   env: { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, shout, game, vehicle, pedestrians, traffic, mapMarkers, mapRoute, world, placeAt, proj }
 // Test links: ?event=food:benny | fare:qc | urgent:u-stadio | race:olimpo | penna:massimo puts the lapa at that event (add &auto to accept at once; race:corse forces night).
-// Speech uses env.shout (src/shouts.js). Lines live in assets/missions/lines.js (review copy: lines.md).
+// Speech uses env.shout (src/shouts.js). Lines live in assets/missions/lines.json (review copy: lines.md).
 import { lifeFor } from './shouts.js';
 import * as THREE from 'three';
 import { SHARE } from './mat-share.js';
-import { DRIVER, VENDOR, VENDOR_SERVE, DESTS, VENDORS, STIGGHIOLA_FAR, POLLANCHE, GRANITA, FAVORITA } from '../assets/missions/lines.js';
 import { WORLD, hooks } from './core.js';
 import { createNightLife } from './missions-night.js';
 import { createEventHud } from './event-hud.js';
@@ -42,11 +41,16 @@ import { createDiscarica } from './discarica.js';
 import { createDumpEvents, DUMP_TITLE } from './event-dump.js';
 import { createPennaEvents, PENNA_TITLE, PENNA_COOL } from './event-penna.js';
 import { createAchievements } from './achievements.js';
-import { ITEMS, FOOD_PLACES, HUNT_PLACES, TAXI_DESTS, FARE_SPOTS, PULLE_DEST, URGENT, RACES, RAVE, HORNS, DUMP, PENNA } from './event-places.js';
 import { SNAP, ROUTES, HUNT, TRACKS } from './event-routes.js';
 import { createGuide, GUIDE } from './route-guide.js';
 import { transition } from './transition.js';
 import { sfx } from './sfx.js';
+import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
+import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
+
+const { DRIVER, VENDOR, VENDOR_SERVE, DESTS, VENDORS, STIGGHIOLA_FAR, POLLANCHE, GRANITA, FAVORITA } = missionLinesData;
+const { ITEMS, FOOD_PLACES, HUNT_PLACES: huntPlaces, TAXI_DESTS, FARE_SPOTS, PULLE_DEST, URGENT, RACES, RAVE, HORNS, DUMP, PENNA } = eventPlacesData;
+const HUNT_PLACES = new Set(huntPlaces);
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -384,7 +388,7 @@ function build(env) {
   }
   for (const o of VENDORS) { try { vendors.push(buildVendor(o)); } catch (e) { console.warn('[missions] vendor', o.id, e); } }
 
-  // U Barettu (Mondello), a small granita kiosk (sources, and the doubt about its exact spot: GRANITA in assets/missions/lines.js and places.md). Local frame like the carts:
+  // U Barettu (Mondello), a small granita kiosk (sources, and the doubt about its exact spot: GRANITA in assets/missions/lines.json and places.md). Local frame like the carts:
   // +x is the road side, z runs along the front. Boxes and cylinders, the sign is drawn on a canvas, nothing is a photo.
   function kioskSign(a = 'BARETTU', b = 'GRANITE', col = '#2358a8') {   // a: the name, b: what it sells (none: the name fills the board); col: the stripes and the name
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 80; const g = cv.getContext('2d');
@@ -604,7 +608,7 @@ function build(env) {
   const VM18 = params.has('vm18'), vm18 = o => o.kind === 'leaf' || o.sub === 'pulle' || (o.sub === 'nightc' && o.nc !== 'cuinnutu');
   const mkSlot = (o, key) => { if (!VM18 && vm18(o)) return; const s = SNAP[key]; if (!s) { console.warn('[missions] no road point for', key, '(run assets/missions/snap-places.mjs)'); return; } slots.push({ ...o, key, x: s[0], z: s[1], dx: s[2], dz: s[3], w: s[4], road: s[5], callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null }); };
   FOOD_PLACES.forEach((p, i) => HUNT_PLACES.has(p.id) && mkSlot({ id: 'food:' + p.id, kind: 'food', sub: 'food', num: i, item: p.item, who: p.who, g: p.g, name: p.name, food: p, pid: p.id }, 'food:' + p.id));
-  FARE_SPOTS.forEach(f => mkSlot({ id: 'fare:' + f.id, kind: 'fare', sub: f.kind, name: f.name, ...(f.title ? { title: f.title } : {}), ...(f.ped ? { ped: f.ped } : {}), ...(f.nc ? { nc: f.nc, night: !f.day } : {}) }, 'fare:' + f.id));   // nc: a night client (assets/missions/lines.js NIGHT_CLIENTS)
+  FARE_SPOTS.forEach(f => mkSlot({ id: 'fare:' + f.id, kind: 'fare', sub: f.kind, name: f.name, ...(f.title ? { title: f.title } : {}), ...(f.ped ? { ped: f.ped } : {}), ...(f.nc ? { nc: f.nc, night: !f.day } : {}) }, 'fare:' + f.id));   // nc: a night client (assets/missions/lines.json NIGHT_CLIENTS)
   URGENT.forEach(u => mkSlot({ id: 'urgent:' + u.id, kind: 'urgent', sub: 'urgent', name: u.name }, 'urgent:' + u.id));
   // the rave missions (night): the sound man at the centro sociale ExKarcere, and the friend at the rave (docs/rave.md). Each brings its own leash area: the line between its two places and a
   // radius wide enough for the baked road, which climbs and winds a long way from the straight line (the mountain road to the rave swings 1 km out to the east): the radius is the farthest

@@ -1,16 +1,18 @@
 // Races of the free-roam events: one system for the sprint on Viale Regione Siciliana, the lap races at the University (Viale delle Scienze) and on
 // Viale dell'Olimpo, and the night "Corse clandestine" (horse and sulky, scooters escorting, a crowd). Tracks are racing lines baked from the road
-// data (src/event-routes.js TRACKS, made by assets/missions/snap-places.mjs); the definitions (name, opponents, prizes) are RACES in src/event-places.js.
+// data (src/event-routes.js TRACKS, made by assets/missions/snap-places.mjs); the definitions (name, opponents, prizes) are RACES in assets/missions/event-places.json.
 // Flow: racers wait at the start line (the call) -> stop at the line -> transition to the grid -> 3, 2, 1, VIA! -> checkpoints, positions, laps
 // -> finish, results, prize into the Garage wallet -> back to the line. Opponents are cheap: they follow the racing line at a speed capped by the
 // curvature, with a little rubber band, and never collide. Cars and lape are vehicle-models.js rigs (tamarro parts), scooters and the sulky too; the
 // carrozza (horse carriage) is the traffic model of assets/traffic/models.js.
 // createRaces(X) -> { slots, update(dt, allowed) -> slot to start | null, start(slot), stop(), active(), stageOf() }
 import * as THREE from 'three';
-import { PAY_X } from './economy.js';
 import { Kit, box, sph } from './vehicle-kit.js';
 import { buildModels, makeMaterial } from '../assets/traffic/models.js';
 import { SPEED_SCALE as SS } from './vehicle.js';   // the player's speed scale (?speed=): opponents' speeds and accelerations follow it
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+
+const { PAY_X } = economyData;
 
 const PI = Math.PI;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;

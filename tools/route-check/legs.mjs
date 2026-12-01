@@ -13,11 +13,16 @@
 // The ride legs also have the line the guide computes when the car leaves it (replans): see check.mjs.
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { existsSync } from 'node:fs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export async function loadLegs(root = ROOT) {   // root: the source tree whose data is read (default: this one; another checkout compares an older state)
   const load = rel => import(pathToFileURL(path.join(root, rel)).href);
-  const [{ SNAP, ROUTES, HUNT, TRACKS }, places, { PUB_ROUTES }] = await Promise.all([load('src/event-routes.js'), load('src/event-places.js'), load('src/pub-routes.js')]);
+  const placeFile = path.join(root, 'assets/missions/event-places.json');
+  const loadPlaces = existsSync(placeFile)
+    ? import(pathToFileURL(placeFile).href, { with: { type: 'json' } }).then(module => module.default)
+    : load('src/event-places.js');
+  const [{ SNAP, ROUTES, HUNT, TRACKS }, places, { PUB_ROUTES }] = await Promise.all([load('src/event-routes.js'), loadPlaces, load('src/pub-routes.js')]);
   const kindOfFare = Object.fromEntries(places.FARE_SPOTS.map(f => ['fare:' + f.id, f.kind]));
   const baked = [], returns = [];
   for (const [key, arr] of Object.entries(ROUTES)) {

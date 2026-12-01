@@ -1,4 +1,4 @@
-// Rides from anywhere: a taxi passenger or an urgent run that does not wait on one of the fixed kerbs of src/event-places.js but is put on a road near the lapa, wherever it is.
+// Rides from anywhere: a taxi passenger or an urgent run that does not wait on one of the fixed kerbs of assets/missions/event-places.json but is put on a road near the lapa, wherever it is.
 // The fixed kerbs are few (18 taxi spots, 4 urgent ones) and most of the city has none within reach, so a call for a ride could only ring in the centre; with these the
 // director (src/mission-director.js) can ring one in any quarter. The ride itself is the usual one (src/event-fares.js): only the pick-up and the route are different.
 //   pick-up      a point on a street 180 to 420 m from the lapa, ahead of it when one is found there: an ordinary street (not a fast road, a bridge, a service road or a
@@ -8,8 +8,10 @@
 // createStreetFares(X) -> { taxi(), urgent() }: each returns a slot ready to be offered (the same shape as the slots of src/missions.js, with `street: true` and
 //   `ride: [destination id, length, null]` for fares.quote), or null when no street or no destination fits. One slot of each is kept and moved: they are in X.slots, so that
 //   src/event-calls.js puts the passenger on the kerb once the call is answered. They are not listed among the missions (src/missions.js events() leaves `street` slots out).
-import { TAXI_DESTS, URGENT } from './event-places.js';
 import { SNAP } from './event-routes.js';
+import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
+
+const { TAXI_DESTS, URGENT } = eventPlacesData;
 
 const NEAR = 180, FAR = 420, ROAD_K = 1.4;
 const RIDE = [700, 3800], URGENT_RIDE = [1200, 6500];   // metres, as the crow flies, from the pick-up to the destination

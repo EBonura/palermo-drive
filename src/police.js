@@ -9,13 +9,15 @@
 // plays the siren and shows the rosanero HUD.
 import * as THREE from 'three';
 import { garage } from './garage.js';
-import { FINE_PER_LEVEL } from './economy.js';
 import { dangerAt, areaId, covered, resetTrouble, trouble, gang } from './danger.js';
 import { createDangerHud, popPips } from './danger-hud.js';   // the area, its diamonds and the gang row, above the police row in the same capsule
 import { vp } from './viewport.js';
 import { zone } from './hud.js';
 import { li as langIdx } from './lang.js';   // one language at a time (src/lang.js)
 import { sfx } from './sfx.js';
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+
+const { FINE_PER_LEVEL } = economyData;
 
 const hyp = (a, b) => Math.sqrt(a * a + b * b);   // Math.hypot boxes a number per call (docs/PERF.md)
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;

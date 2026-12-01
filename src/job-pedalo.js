@@ -10,7 +10,7 @@
 // 2. The race. The start is a ring on the sand at the end of the beach (a pin on the minimap too). Stop in it for a second (or X.start(slot) with kind 'pedalo') and the lapa is put on the
 //    water at the grid, with the four pedalò, and the usual 3, 2, 1, VIA! The course is five buoys out in the bay and back (about 1.4 km, 60 to 90 s). The next buoy is pink and marked by a
 //    pillar of light from afar and a half hoop near (the same sign as the land races, src/races.js); a buoy is counted by the distance along the racing line, so passing beside counts too.
-//    The rivals follow a smooth line through the buoys at a capped speed with a little rubber band, never collide, and stop at the finish. First three are paid (RACES in src/event-places.js
+//    The rivals follow a smooth line through the buoys at a capped speed with a little rubber band, never collide, and stop at the finish. First three are paid (RACES in assets/missions/event-places.json
 //    for the scale, times PAY_X), the result is saved through X.addRaceResult('pedalo', won).
 // How the player moves on the water: the lapa itself, on its floats. src/vehicle-water.js already floats and drives the lapa when car.floats is set (the Garage part "swim": the sea does not
 //    drown it, it rides on the surface at 55% of its top speed and slides a little), so the race borrows that mode: start() sets car.floats, shows the floats with vehicle.preview (the way
@@ -21,9 +21,11 @@
 //   Words are [Italian, English] pairs; the first is Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026 (the document "new mission lines to rewrite"); the countdown and result words are the land races' own.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PAY_X } from './economy.js';
 import { SEA_Y } from './sea.js';
 import { SPEED_SCALE as SS } from './vehicle.js';
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+
+const { PAY_X } = economyData;
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rand = (a, b) => a + Math.random() * (b - a);

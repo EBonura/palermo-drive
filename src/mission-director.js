@@ -8,8 +8,10 @@
 //   X.offer is the slot whose call was answered: src/event-calls.js puts a caller on a job's kerb only for that one.
 // Test link: ?call rings 3 s after the start instead of FIRST (and ?call=<type> asks for that type first: food, fare, urgent or one a module added; &street makes every ride one from anywhere).
 import { JOBS, KIND_COLOR } from './event-calls.js';
-import { PAY_X } from './economy.js';
 import { createStreetFares } from './fare-street.js';
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+
+const { PAY_X } = economyData;
 
 const BEAT = 40, FIRST = 15, AFTER = 25;     // seconds of free driving before a call: the rule, the first one of a session, the one after a job
 const RING = 9;                              // seconds the card stays

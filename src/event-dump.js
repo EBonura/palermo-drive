@@ -4,13 +4,16 @@
 // the ball model's (hooks.plunge, src/discarica.js), this module watches the depth of the pit under the lapa (src/discarica-ground.js dumpDepth). Then the camera backs off for the fall,
 // the crash throws rubbish up (src/discarica.js), the lapa lands on the floor, the card pays, and the screen is covered while the lapa is put back on the service road (a lift, as the
 // owner would say) so nobody is left in the pit. A miss, a stop at the rim or a long wait cost nothing but the clock: the lapa can always back away, the pit is never a trap that can
-// not be left, and the leash and the clock end the mission like any other. The text is Palermitan written by an agent: it is all in assets/missions/lines.js (DUMP_LINES, CALL.dump) and in
+// not be left, and the leash and the clock end the mission like any other. The text is Palermitan written by an agent: it is all in assets/missions/lines.json (DUMP_LINES, CALL.dump) and in
 // the T(...) calls below, for the owner to correct; the title is the owner's.
 // createDumpEvents(X, dump) -> { start(slot), update(dt), stop(), leashed(), active() }
-import { DUMP_LINES as DL } from '../assets/missions/lines.js';
-import { PAY_X } from './economy.js';
 import { SNAP } from './event-routes.js';
 import { PIT, YARD, FLOOR_D, dumpDepth } from './discarica-ground.js';
+import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+
+const { DUMP_LINES: DL } = missionLinesData;
+const { PAY_X } = economyData;
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const pick = a => a[(Math.random() * a.length) | 0];

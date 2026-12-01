@@ -4,18 +4,21 @@
 //                                for PRAY_S seconds: the wanted level and the neighbourhood's trouble are wiped ('pd-blessed', src/police.js), then a shared cooldown of COOL_S seconds
 //   "Cornetto i menzannuatti"    two cornetto kiosks (the kiosk of U Barettu in src/missions.js, buildKiosk), shuttered by day, open from CORNETTO_HOURS[0] to [1]: seller, a small queue of night people,
 //                                a glow, a pin on the minimap and a nitro treat while open
-// Where each one stands and where that comes from: src/friend-places.js and docs/friend-places.md. The lines (all drafts): assets/missions/lines.js GANCI, PREGHIERA, CORNETTO.
+// Where each one stands and where that comes from: assets/missions/friend-places.json and docs/friend-places.md. The lines (all drafts): assets/missions/lines.json GANCI, PREGHIERA, CORNETTO.
 // Each kind of stop registers KIND[kind] = { build(s), update(s, dt) } below. A stop is built when the lapa comes within BUILD_R of it (they are all in the whole-city tiles); the pins are there from the
 // start. createFriendStops(h) -> { update(dt), stops, debug }
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GANCI } from '../assets/missions/lines.js';
-import { GANCI_SITES } from './friend-places.js';
-import { PREGHIERA } from '../assets/missions/lines.js';
-import { SANTUZZA, COOL_S, PRAY_S, CARRO } from './friend-places.js';
+
+
 import { trouble } from './danger.js';
-import { CORNETTO } from '../assets/missions/lines.js';
-import { CORNETTO_HOURS, CORNETTI } from './friend-places.js';
+import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
+import friendPlacesData from '../assets/missions/friend-places.json' with { type: 'json' };
+
+const { GANCI, PREGHIERA, CORNETTO } = missionLinesData;
+const { GANCI_SITES, SANTUZZA, COOL_S, PRAY_S, CARRO, CORNETTO_HOURS, CORNETTI } = friendPlacesData;
+
+
 
 const BUILD_R = 420;
 const rand = (a, b) => a + Math.random() * (b - a);

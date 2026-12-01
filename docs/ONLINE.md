@@ -13,7 +13,7 @@ Until 20 November 2026 this was peer to peer (Trystero over Nostr relays, WebRTC
 | `src/online/link.js` | The one WebSocket and its reconnecting (backoff with jitter). Knows nothing about the game. |
 | `src/online/status.js` | Why there is nobody (relay full, over for today, cannot be reached): asking `/status`, the local time of 00:00 UTC, and every line the player is told, in both languages. |
 | `src/online/relay-url.js` | The address of the relay, in one place. Empty means the game never connects. |
-| `src/online/panel.js`, `wheel.js`, `phrases.js` | The multiplayer section on the street, the talk wheel, the fixed list of phrases. |
+| `src/online/panel.js`, `wheel.js`, `assets/online/phrases.json` | The multiplayer section on the street, the talk wheel, the fixed list of phrases. |
 | `src/remotes.js`, `src/predict.js` | Other players' cars (smoothing, the jitter buffer) and the prediction shared by sender and receiver. |
 | `tools/online/` | The tests, and `relaysim.mjs`, a relay simulator for them (test tooling, not the relay). |
 
@@ -28,7 +28,7 @@ All frames are binary, little endian, the first byte is the type, at most 96 byt
 | 1 HELLO | `[1][3][want u8][info]` once, first. `want` is the number of players to receive (0: the relay's 32, at most 64). A page from before protocol 3 sent `[1][2][info]` and is still served exactly as it was |
 | 2 INFO | `[2][info]` the name, vehicle or livery changed (at most one every 2 s) |
 | 3 STATE | `[3][state]` the car; also the keepalive (every 1 s moving and 4 s still while somebody holds us, 4 s moving and 15 s still while nobody does) |
-| 4 SAY | `[4][phrase u8]` an index into `src/online/phrases.js` |
+| 4 SAY | `[4][phrase u8]` an index into `assets/online/phrases.json` |
 | 5 TO | `[5][handle u16][direct 1..8 bytes]` a drink offer or its answer |
 
 | From the relay | Layout |
@@ -133,7 +133,7 @@ The page's Content-Security-Policy allows one host for the game: the origin of `
 
 ## The talk wheel, drink offers, the rest of what the player gets
 
-- **Wheel.** The talk button of the multiplayer section (`src/online/panel.js`, the HUD zone `social` bottom left) or T opens it; categories first, then the phrases of one (keys 1 to 8, Escape closes, Backspace goes back). It is built from `src/online/phrases.js`, so what it can send is exactly what a receiver accepts; the drink wedges make an offer. It opens only when somebody is within 400 m (`DRAW_R`). The panel shows only while online; it says how many are connected and how many are within 400 m, and above it stand the last three things said, as `name rici “phrase”` (`name said` in English).
+- **Wheel.** The talk button of the multiplayer section (`src/online/panel.js`, the HUD zone `social` bottom left) or T opens it; categories first, then the phrases of one (keys 1 to 8, Escape closes, Backspace goes back). It is built from `assets/online/phrases.json`, so what it can send is exactly what a receiver accepts; the drink wedges make an offer. It opens only when somebody is within 400 m (`DRAW_R`). The panel shows only while online; it says how many are connected and how many are within 400 m, and above it stand the last three things said, as `name rici “phrase”` (`name said` in English).
 - **Offers.** The nearest player within 25 m gets an OFFER and a card (Accetta / Nun mi va, keys Y and N). Every outcome gives a line to the player it concerns: REPLY codes 0 no, 1 busy, 2 had enough, 3 too far, 4 cannot pay, 5 walked off, 6 on a mission. One card at a time, 10 s between offers, a player who said no is not shown another card from that giver for a minute. An offer to a player in a timed mission (`missions.busy()`, except the pub errand, the leaves and the rave) is held: the card shows 3 s after the mission ends, or the giver is told the player is busy after 120 s.
 - **Arrivals.** "X è vicino" at 60 m (again after 100 m), once a minute per player and once every 6 s overall; a small sound for a phrase and for an offer at the game's volume.
 - **Maps.** Other players are a cyan ring with a name on the minimap and the big map: the players of the set (inside 400 m, and the two nearest beyond it), and the ones that are held but not drawn. A player that is not a car is a ring and a name.

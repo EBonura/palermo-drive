@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Bake the danger-zone grid (src/danger-data.js) from the ISTAT UPL outlines.
+"""Bake assets/gameplay/danger-zones.json from the ISTAT UPL outlines.
 
-  python3 -I tools/danger.py PATH/Palermo.html            # -> src/danger-data.js
+  python3 -I tools/danger.py PATH/Palermo.html            # -> assets/gameplay/danger-zones.json
   python3 -I tools/danger.py PATH/Palermo.html --table    # also prints the markdown tables for docs/danger.md
 
 Input: Palermo.html from ISTAT's IDISE 2023 release (the leaflet map of Palermo, 3,600 census sections, each carrying the code of its
@@ -142,17 +142,13 @@ def main():
             if U[where[n]][1] != lv: bad.append(f'{n}: call {lv}, UPL {where[n]} {U[where[n]][0]} has {U[where[n]][1]}')
     print('quartieri whose call differs from their UPL level:', *bad, sep='\n  ', file=sys.stderr)
     names = [''] + [U[i][0] for i in range(1, 56)]; levels = [NODATA] + [U[i][1] for i in range(1, 56)]
-    js = f"""// Danger levels 1 to 5 per place, from the ISTAT UPL outlines. Baked by tools/danger.py (see docs/danger.md), never edit by hand.
-// GRID: {w} x {h} cells of {CELL} m from the origin ({x0}, {z0}) in game metres (x east, z south), row by row, run-length coded:
-// a symbol of ALPHA (the UPL index 0..55, 0 = no data) followed by the run length. NAMES and LEVELS are indexed by it.
-export const CELL = {CELL}, X0 = {x0}, Z0 = {z0}, W = {w}, H = {h}, NODATA = {NODATA};
-export const ALPHA = '{ALPHA}';
-export const NAMES = {json.dumps(names, ensure_ascii=False)};
-export const LEVELS = {json.dumps(levels)};
-export const GRID = '{rle(flat)}';
-"""
-    open(os.path.join(ROOT, 'src', 'danger-data.js'), 'w', encoding='utf8').write(js)
-    print(f'src/danger-data.js: {len(js)} bytes', file=sys.stderr)
+    definition = dict(CELL=CELL, X0=x0, Z0=z0, W=w, H=h, NODATA=NODATA,
+                      ALPHA=ALPHA, NAMES=names, LEVELS=levels, GRID=rle(flat))
+    output = 'assets/gameplay/danger-zones.json'
+    with open(os.path.join(ROOT, output), 'w', encoding='utf8', newline='\n') as written:
+        json.dump(definition, written, ensure_ascii=False, indent=2)
+        written.write('\n')
+    print(f'{output}: {os.stat(os.path.join(ROOT, output)).st_size} bytes', file=sys.stderr)
     if '--table' in sys.argv:
         cnt = {l: sum(1 for i in range(1, 56) if U[i][1] == l) for l in range(1, 6)}
         print('counts per level', cnt)

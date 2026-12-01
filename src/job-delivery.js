@@ -6,19 +6,22 @@
 //   pay: a taxi ride of the same length, plus a bonus for the time left (src/event-fares.js basePay and speedTip, without the small tips): base = (4 + len / 110) * PAY_X, to the half
 //   euro; bonus = base * 0.9 * (time left / time given). The card shows the base. Late is a clean failure: the food is cold, no pay.
 //   len is not baked for these rides (the baked routes are the fares'), so it is the straight line times ROAD_K, the same number gives the pay and the time (len / 8.4 + 25 seconds).
-// DELIVERY_SHOPS: the FOOD_PLACES that are delivery pickups. HUNT_PLACES (src/event-places.js): the ones that keep the lost food hunt (src/event-food.js); Rocky and Nino are both. The hunt used to be at 41
+// DELIVERY_SHOPS: the FOOD_PLACES that are delivery pickups. HUNT_PLACES (assets/missions/event-places.json): the ones that keep the lost food hunt (src/event-food.js); Rocky and Nino are both. The hunt used to be at 41
 // places and dominated the director; src/missions.js makes the hunt slots from HUNT_PLACES only. Nothing is built while the job is not running (setup makes plain slot records only).
 // Words are [italian, english] pairs; the first is Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026 (the document "new mission lines to rewrite").
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PAY_X } from './economy.js';
 import { JOBS, KIND_COLOR } from './event-calls.js';
-import { FOOD_PLACES, TAXI_DESTS, ITEMS, HUNT_PLACES } from './event-places.js';
 import { SNAP } from './event-routes.js';
 import { esc } from './esc.js';
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
+
+const { PAY_X } = economyData;
+const { FOOD_PLACES, TAXI_DESTS, ITEMS, HUNT_PLACES } = eventPlacesData;
 
 const BOTH = ['rocky', 'nino'];                                                                               // and these two are delivery shops as well (pani ca meusa: the signature run)
-export const DELIVERY_SHOPS = FOOD_PLACES.map(p => p.id).filter(id => !HUNT_PLACES.has(id) || BOTH.includes(id));
+export const DELIVERY_SHOPS = FOOD_PLACES.map(p => p.id).filter(id => !HUNT_PLACES.includes(id) || BOTH.includes(id));
 
 const COL = '#19d3b2';                              // Tekkamancia teal: the call card, the box, the poster
 const GIUSTIZIA = { id: 'giustizia', name: 'Palazzo di Giustizia', lat: 38.1186, lon: 13.3519 };   // Piazza Vittorio Emanuele Orlando, 38.1186 N 13.3519 E (it.wikipedia, docs/faithfulness/landmarks.md; OSM relation r1241799); its road point is found with X.snapRoad

@@ -8,8 +8,10 @@
 //   state  [time u16][position 5][heading u16][speed i16][steer i8][roll i8][lean i8][flags u8][curvature i16][accel i8][height u16]?   18 bytes, 20 with a height (flags bit 3)
 //          time: the sender's clock in ms mod 65536; position: x and z in 1/20 m, 20 bits each, offset by 2^19; heading in 1/65536 turn; speed in 1/100 m/s; flags: bit 0 nitro, 1 brake, 2 drift, 3 height follows
 //          (the other bits must be 0); curvature of the path in 1/10000 per metre; acceleration in 1/10 m/s2; height: tenths of a metre above the ground at x, z (a bridge deck, a roof, the air), sent only above 0.6 m
-import { PHRASES } from './phrases.js';
 
+import onlinePhrasesData from '../../assets/online/phrases.json' with { type: 'json' };
+
+const { PHRASES } = onlinePhrasesData;
 export const PROTOCOL = 3, MAX_FRAME = 96, MAX_BATCH = 16, MAX_BATCH_FRAME = 2 + MAX_BATCH * 22, MAX_SET = 64;   // MAX_FRAME is what the relay may send in one frame, a BATCH aside: it is what a client may send
 export const AUDIENCE_LOW = [Infinity, 0, 50, 100, 150, 250, 350, 600, 1200];   // by band: the distance the nearest holder is at least
 export const OUT = { HELLO: 1, INFO: 2, STATE: 3, SAY: 4, TO: 5, ROSTER: 6 };   // ROSTER [6]: who is online, all of them (protocol 3, at most every 3 s)

@@ -5,15 +5,17 @@
 //   Back at Piazza Garraffello he is happy this time, pays and walks back to his spot, filming again. A bump (a wall, a person, a hard stop) shakes his video: he complains, and the steady-footage bonus shrinks.
 //   pay: a taxi ride of both legs (src/event-fares.js basePay: (4 + len / 110) * PAY_X, to the half euro) plus up to 40 percent for steady footage (5 bumps and it is gone). There is no clock, the leash
 //   (src/missions.js) is the only way to fail it. Nothing is built while the job is not running except the slot record; the name tag is src/wanderer.js's one sprite.
-// He is a scripted pedestrian that src/wanderer.js owns: grab() takes him, give() lets him go. The words are [italian, english] pairs, Palermitan rewritten by me on 23 Nov 2026 to match the spelling of assets/missions/lines.js and the owner's rulings (puaittari, biedda, ccà, Paliaimmu, tuinnari, ntô, ’nu, ’na, grazzi, accura, araciu): still a DRAFT for him to correct.
+// He is a scripted pedestrian that src/wanderer.js owns: grab() takes him, give() lets him go. The words are [italian, english] pairs, Palermitan rewritten by me on 23 Nov 2026 to match the spelling of assets/missions/lines.json and the owner's rulings (puaittari, biedda, ccà, Paliaimmu, tuinnari, ntô, ’nu, ’na, grazzi, accura, araciu): still a DRAFT for him to correct.
 // setup(X): called once by src/jobs.js.
-import { PAY_X } from './economy.js';
 import { WANDERER_NAME } from './wanderer.js';
 import { esc } from './esc.js';
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+
+const { PAY_X } = economyData;
 
 const CHANNEL = 'https://www.youtube.com/@TheSicilianWanderer';
 const COL = '#e8a33d';                                  // his colour: the pill of the call card
-const DEST = { name: 'Castello della Zisa', lat: 38.1161147, lon: 13.3411786 };   // the same point as the 'zisa' of TAXI_DESTS (src/event-places.js), about 2 km from Piazza Garraffello; its road point is found with X.snapRoad
+const DEST = { name: 'Castello della Zisa', lat: 38.1161147, lon: 13.3411786 };   // the same point as the 'zisa' of TAXI_DESTS (assets/missions/event-places.json), about 2 km from Piazza Garraffello; its road point is found with X.snapRoad
 const ROAD_K = 1.45, BUMP_CD = 2.4, BUMP_DECEL = 14, DROP_T = 9, COOL = 420;   // the result card stays long enough to tap the channel link
 const pick = a => a[(Math.random() * a.length) | 0];
 

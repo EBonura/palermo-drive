@@ -1,13 +1,16 @@
 // The pub errand, a night event: the pub has lost its stock ("Mi hanno rubato le casse di Moretti!"). A timed hunt for the lost crates spread over the
 // streets around it (positions baked into src/pub-routes.js by assets/missions/snap-pubs.mjs), then bring them back to the door. Each venue has its own
-// item, caller lines and pay (src/pub-places.js). Offered by src/pubs.js (a caller outside the door, only in the venue's hours); the guide arrow, the
+// item, caller lines and pay (assets/missions/pub-places.json). Offered by src/pubs.js (a caller outside the door, only in the venue's hours); the guide arrow, the
 // minimap markers, the card and the toasts are the ones of the other events (src/missions.js X, src/event-hud.js).
 // createErrand(X) -> { start(venue), update(dt), stop(), active() }
 import * as THREE from 'three';
-import { PAY_X } from './economy.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ITEMS } from './pub-places.js';
 import { esc } from './esc.js';
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+import pubPlacesData from '../assets/missions/pub-places.json' with { type: 'json' };
+
+const { PAY_X } = economyData;
+const { ITEMS } = pubPlacesData;
 
 const R_PICK2 = 3.6 * 3.6;
 const pick = a => a[(Math.random() * a.length) | 0];

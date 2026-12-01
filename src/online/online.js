@@ -13,7 +13,6 @@
 import { createRemotes } from '../remotes.js';
 import { predict } from '../predict.js';
 import { getLang as lang } from '../lang.js';   // the language shown, 'it' | 'en' (src/lang.js)
-import { PHRASES, CATEGORIES } from './phrases.js';
 import { createWheel } from './wheel.js';
 import { createPanel } from './panel.js';
 import { zone } from '../hud.js';
@@ -28,6 +27,9 @@ import { areaAt } from '../danger.js';
 import { createBump, HIT as HIT_TYPE } from './bump.js';   // other players' cars bump ours (docs/ONLINE.md)
 import { sfx } from '../sfx.js';
 import { PLAYLOG_ON } from '../playlog.js';   // true once src/playlog-url.js has an address: the wording below then says what is saved
+import onlinePhrasesData from '../../assets/online/phrases.json' with { type: 'json' };
+
+const { PHRASES, CATEGORIES } = onlinePhrasesData;
 
 const TAU = Math.PI * 2;
 const TRACK_SLACK = 8;         // players held at once: what the relay said it sends (K) and this much more, the room for an ENTER that comes before the LEAVE that makes space for it (16 for a relay that said 8)
@@ -304,7 +306,7 @@ export function createOnline(env) {
     return true;
   }
   // the talk wheel (src/online/wheel.js): the talk button of the multiplayer section (src/online/panel.js) or the T key opens it; categories first, then the phrases of one. The wheel is built from the
-  // fixed lists in src/online/phrases.js, so what it can send is exactly what the receiver accepts.
+  // fixed lists in assets/online/phrases.json, so what it can send is exactly what the receiver accepts.
   const wheelLang = () => lang() === 'en' ? 'en' : 'it';
   const wheel = createWheel({
     categories: [],   // filled by buildWheel (the language and the offers are read when it opens)

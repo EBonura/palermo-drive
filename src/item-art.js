@@ -1,4 +1,4 @@
-// Art for the street collectibles that are not pub stock: the twelve foods of the food hunts (src/event-food.js, one shape per src/event-places.js ITEMS key) and the happy leaf of the rave
+// Art for the street collectibles that are not pub stock: the twelve foods of the food hunts (src/event-food.js, one shape per assets/missions/event-places.json ITEMS key) and the happy leaf of the rave
 // errand (src/event-rave.js). Same technique as the rest of the item art: one merged, vertex-coloured, non-indexed geometry per item, drawn unlit (MeshBasicMaterial) by an InstancedMesh, so a hunt costs
 // one draw call. Form comes from light baked into the vertex colours (bake()), because the material has no lighting. Each shape stays under about 550 triangles; every food sits on a pale plate or cup so
 // it stands out from the asphalt. FOOD_ART[key]() returns a fresh geometry about 1.5 m across.

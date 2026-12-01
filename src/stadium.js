@@ -1,6 +1,6 @@
 // The Barbera's crowd reacts to the lapa (the stands are src/lmc-a.js + src/stadium-crowd.js, the platform of the playing area src/stadium-ground.js): while the lapa is on the track or the
 // pitch, the stands jump and throw up their scarves (crowdState.hype, read by the crowd's shader), and they shout at it: a stream of small speech balloons from the seats in front of the
-// camera (src/stadium-lines.js: who is this guy, get off the grass, call the police), with bursts when it comes in, drives fast, hits the ball, spins, parks, scores or misses (at most
+// camera (assets/gameplay/stadium-lines.json: who is this guy, get off the grass, call the police), with bursts when it comes in, drives fast, hits the ball, spins, parks, scores or misses (at most
 // 8 at once, their own cap and element pool in src/shouts.js). The crowd is also heard (src/stadium-audio.js: loud inside, fading with distance outside, a roar for a goal, a groan for a
 // near miss, tension as the ball nears a goal), and the car radio card turns into "La partita" while the lapa is inside (radio.takeover, theme 'match'): the score of the goals and a line
 // of commentary about the lapa, the player's station ducked to silence and back when it leaves. The stands also throw tomatoes and oranges at the lapa (src/stadium-fruit.js; more the longer it stays, and after a doughnut or a kick of the ball). Created by src/main.js; update(dt) while playing. The chants are the stock ones of every
@@ -11,8 +11,10 @@ import { crowdState } from './stadium-crowd.js';
 import { createBall } from './stadium-ball.js';
 import { createFruit } from './stadium-fruit.js';
 import { createStadiumAudio } from './stadium-audio.js';
-import { FANS, COMMENT, SCORE } from './stadium-lines.js';
 import { getRadio } from './radio.js';
+import stadiumLinesData from '../assets/gameplay/stadium-lines.json' with { type: 'json' };
+
+const { FANS, COMMENT, SCORE } = stadiumLinesData;
 
 export const CHANTS = ['FORZA PALERMO!', 'Alé alé rosanero!', 'Palermo, Palermo, Palermo!', 'Sempre con te, Palermo!'];
 let R2 = 0; for (const p of pitchRing) R2 = Math.max(R2, (p[0] - pitchCentre.x) ** 2 + (p[1] - pitchCentre.z) ** 2); R2 = (Math.sqrt(R2) + 1) ** 2;

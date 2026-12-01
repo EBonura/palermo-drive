@@ -7,10 +7,12 @@
 //      nearby disturbs them (the rocking stops, the windows flash and somebody yells); the headlights do nothing. They need the whole-city
 //      tiles, so they are built only when the lapa gets near.
 // createNightLife(h) -> { update(dt, allowed), inZone() }. h = { env, say, groundAt, findSpot, isNight, worldOn, driverPos }
-// (helpers from src/missions.js). Lines and places: assets/missions/lines.js (SPACCIA, SPACCIA_ZONES, APPARTATI).
+// (helpers from src/missions.js). Lines and places: assets/missions/lines.json (SPACCIA, SPACCIA_ZONES, APPARTATI).
 import * as THREE from 'three';
 import { createNotes } from './pub-notes.js';
-import { SPACCIA, SPACCIA_ZONES, APPARTATI } from '../assets/missions/lines.js';
+import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
+
+const { SPACCIA, SPACCIA_ZONES, APPARTATI } = missionLinesData;
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;

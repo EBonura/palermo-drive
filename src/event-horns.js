@@ -2,17 +2,21 @@
 // sit on its roof (wobbling with the driving, on every vehicle), and the lapa must pass under the Arco di Cutò, the arch over Via Chiappara al Carmine at Via Maqueda 26, coming in from the
 // Maqueda side. The horns are obviously too wide: at the arch there is a big scrape, sparks, a comic screech and a line about scratching your head, and they squeeze through. Too careful (crawling)
 // or too careless (flat out) is funny and pays less (the horns even break off); the clock is generous. Day or night. The joke is the real saying that nobody passes under the arch of Cutò
-// without scratching their head, and no one is named or drawn; while the horns are on, the street shouts the bleeped line HORNS_LINES.bip: the lines are in assets/missions/lines.js (HORNS_LINES) and the T(...) calls below, Palermitan drafts for the owner to correct.
+// without scratching their head, and no one is named or drawn; while the horns are on, the street shouts the bleeped line HORNS_LINES.bip: the lines are in assets/missions/lines.json (HORNS_LINES) and the T(...) calls below, Palermitan drafts for the owner to correct.
 // The arch itself is modelled by another agent (src/lmc-*.js): the trigger is a gate across Via Chiappara al Carmine at the road point baked in src/event-routes.js (SNAP['horns:arch']: x, z and
 // the direction of travel towards Ballarò), so it works with or without the model.
 // createHornsEvents(X, { game }) -> { start(slot), update(dt), stop(), leashed(), active() }
 import * as THREE from 'three';
-import { PAY_X } from './economy.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { HORNS_LINES as HL } from '../assets/missions/lines.js';
-import { HORNS } from './event-places.js';
 import { SNAP } from './event-routes.js';
 import { CUTO_PASSAGE } from './lmc-cuto.js';   // the arch model's own axis: the gate sits in the middle of its passage
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
+import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
+
+const { PAY_X } = economyData;
+const { HORNS_LINES: HL } = missionLinesData;
+const { HORNS } = eventPlacesData;
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const pick = a => a[(Math.random() * a.length) | 0];

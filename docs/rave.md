@@ -1,6 +1,6 @@
 # The rave missions: sources and notes
 
-Two linked night missions (src/event-rave.js, src/rave.js; data in src/event-places.js `RAVE`, baked by assets/missions/snap-places.mjs).
+Two linked night missions (src/event-rave.js, src/rave.js; data in assets/missions/event-places.json `RAVE`, baked by assets/missions/snap-places.mjs).
 
 ## The real place
 
@@ -40,6 +40,6 @@ Two linked night missions (src/event-rave.js, src/rave.js; data in src/event-pla
 
 ## Lines for the owner to correct (Palermitan, written by an agent)
 
-All in assets/missions/lines.js (`CALL.rave`, `CALL.leaf`, `RAVE_LINES`) and in the `T(...)` calls of src/event-rave.js: the callers, the thanks, the "Crac!" on a knock, "Casse rutte!", "Taiddu assai!", "Attruova i fuogghi allegri!", "Portali ô cumpari". Spelling after the owner's: stressed o to uo/ua, stressed e to ie, r before a consonant to i.
+All in assets/missions/lines.json (`CALL.rave`, `CALL.leaf`, `RAVE_LINES`) and in the `T(...)` calls of src/event-rave.js: the callers, the thanks, the "Crac!" on a knock, "Casse rutte!", "Taiddu assai!", "Attruova i fuogghi allegri!", "Portali ô cumpari". Spelling after the owner's: stressed o to uo/ua, stressed e to ie, r before a consonant to i.
 
-Changed when the rave moved from the Favorita to the mountain (both are the old wording from before the Favorita, put back, not new Palermitan): the sound man's first line ("Puitali ’n cima ô Pellegrinu, ma araciu, ca sunnu dilicati!") and the result card title ("Rave ô Pellegrinu", "The rave on Pellegrino"); the mission description in src/missions.js says the same ("Carica i casse e puitali ’n cima ô Pellegrinu, ma araciu, ca sunnu dilicati."). The place's name in the HUD is "Rave sul Pellegrino" (src/event-places.js).
+Changed when the rave moved from the Favorita to the mountain (both are the old wording from before the Favorita, put back, not new Palermitan): the sound man's first line ("Puitali ’n cima ô Pellegrinu, ma araciu, ca sunnu dilicati!") and the result card title ("Rave ô Pellegrinu", "The rave on Pellegrino"); the mission description in src/missions.js says the same ("Carica i casse e puitali ’n cima ô Pellegrinu, ma araciu, ca sunnu dilicati."). The place's name in the HUD is "Rave sul Pellegrino" (assets/missions/event-places.json).

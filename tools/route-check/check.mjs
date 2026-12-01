@@ -46,7 +46,7 @@ export const CFG = {
 };
 
 const t0 = Date.now(), log = (...a) => console.error(((Date.now() - t0) / 1000).toFixed(0).padStart(5) + 's', ...a);
-const { baked, returns, SNAP } = await loadLegs(path.resolve(arg("src", REPO)));   // --src <checkout>: the data (event-routes.js, event-places.js, ...) of another source tree, with --root its dist
+const { baked, returns, SNAP } = await loadLegs(path.resolve(arg("src", REPO)));   // --src <checkout>: mission places and baked routes of another source tree, with --root its dist
 let legs = baked.filter(l => !ONLY || ONLY.test(l.id)), rets = flag('no-returns') ? [] : returns.filter(l => !ONLY || ONLY.test(l.id));
 
 // ---- sampling

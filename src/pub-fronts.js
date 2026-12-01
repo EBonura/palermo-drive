@@ -567,7 +567,7 @@ function* buildSanlorenzo() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------- Dal polacco
-// Via Corrado Lancia 40 (Olivuzza), invented on the owner's request (a friend's in-joke, src/pub-places.js): no photos, so it is drawn as the ground floor of the
+// Via Corrado Lancia 40 (Olivuzza), invented on the owner's request (a friend's in-joke, assets/missions/pub-places.json): no photos, so it is drawn as the ground floor of the
 // 1960s palazzine of the street, grey stone slabs to 1 m and pale render above, kept under the first-floor balconies of the tile building (about 3.8 m). The pub has one shop opening under a roller-shutter box,
 // a white board with DAL POLACCO in deep red over a red band (the Polish colours, the only nod), a glazed door and window on a warm room; on its left the portone of the
 // palazzo with the number 40 and the intercom (the friend lives upstairs), on its right a neighbour's grey garage shutter. White plastic tables, a chalkboard, crates.

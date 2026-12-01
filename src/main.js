@@ -44,12 +44,11 @@ import { createSuca } from './suca.js'; // SUCA wall tags to collect (src/suca.j
 import { createTapes } from './tapes.js'; // cassette tapes to collect, each plays a Short (src/tapes.js)
 import { createSea } from './sea.js';
 import { createRadio } from './radio.js';
-import { POI_SPOTS } from './pub-places.js';
-import { createCoords } from './diagnostics/coords.js'; // ?coords or Options: position on screen for bug reports (src/diagnostics/coords.js)
+import { createCoords } from './diagnostics/coords.js'; // ?coords or Options: position on screen for bug reports
 import { createWalletHud } from './wallet-hud.js'; // the money you hold, always on the street (src/wallet-hud.js)
 import { garage as wallet } from './garage.js';
 import { createHitPop } from './hit-pop.js'; // the reward floating up from the hit point (src/hit-pop.js)
-import { createHitPay } from './hit-pay.js'; // a few cents for a person knocked over or a car sent flying (src/hit-pay.js, numbers in src/economy.js)
+import { createHitPay } from './hit-pay.js'; // a few cents for a person knocked over or a car sent flying (src/hit-pay.js, numbers in assets/gameplay/economy.json)
 import { watchVersion } from './version.js'; // "new version" button on the title screen (src/version.js)
 import { createPerf } from './perf.js'; // Auto graphics: holds 60 fps on any device by moving resolution, draw distance, shadows and crowd (src/perf.js, docs/PERF.md)
 import { createClouds } from './clouds.js';   // 3D fair-weather cumulus round the camera, one draw (src/clouds.js)
@@ -62,6 +61,9 @@ import { createPlayLog } from './playlog.js'; // anonymous play and performance 
 import { townAt } from './districts.js';   // (?rec names the district a stutter happened in)
 import { areaAt } from './danger.js';
 import { createLeanEngine, cutoutsLast } from './engine-lean.js'; // street-canyon culling, cached shadow map (docs/PERF-ENGINE.md); ?engine=off for comparing
+import pubPlacesData from '../assets/missions/pub-places.json' with { type: 'json' };
+
+const { POI_SPOTS } = pubPlacesData;
 
 // Neighbourhoods for the start picker's second tab: OSM place=suburb/neighbourhood/quarter nodes inside the comune
 // (plus Noce and Zisa from Nominatim, which have no place node).
@@ -128,7 +130,7 @@ const SPOTS = [
   ['Piazza Noce', 38.1219451, 13.3329544],
   ['Ponte Corleone (Viale Regione Siciliana)', 38.090479, 13.343314],
 ];
-SPOTS.push(...POI_SPOTS); // points of interest from the pubs work (Piazza Magione), src/pub-places.js
+SPOTS.push(...POI_SPOTS); // points of interest from the pubs work (Piazza Magione), assets/missions/pub-places.json
 // One start in each town around Palermo, on a named drivable road of the world tiles (the street names are the tiles' own), after the points above so no earlier number moves.
 SPOTS.push(
   ['Bellolampo (Via Bellolampo)', 38.1365876, 13.2718908],
@@ -136,7 +138,7 @@ SPOTS.push(
   ['Monreale (Via Roma)', 38.0821593, 13.2909174],
   ['Villabate (Corso Vittorio Emanuele)', 38.0779382, 13.441592],
 );
-SPOTS.push(['Discarica di Bellolampo (la strada di servizio)', 38.1448135, 13.2798741]);   // the bend of the service road where the track to the pit of the landfill mission leaves it (src/event-places.js DUMP)
+SPOTS.push(['Discarica di Bellolampo (la strada di servizio)', 38.1448135, 13.2798741]);   // the bend of the service road where the track to the pit of the landfill mission leaves it (assets/missions/event-places.json DUMP)
 
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('view');
@@ -874,7 +876,7 @@ function showKeyHint() {
 }
 const params = new URLSearchParams(location.search);
 if (params.has('footdebug')) import('./foot-debug.js').then(m => { footDebug = m.createFootDebug({ scene, groundY, props: propsApi, camera }); }).catch(e => console.warn('[footdebug]', e));
-if (params.has('bench')) try { performance.setResourceTimingBufferSize(4000); } catch (e) { /* the default of 250 files then */ }   // the bench reads the browser's record of every file to say what the loading was spent on (src/diagnostics/bench.js)
+if (params.has('bench')) try { performance.setResourceTimingBufferSize(4000); } catch (e) { /* the default of 250 files then */ }   // the bench reads the browser's record of every file to say what the loading was spent on
 horn = createHorn({ keys, car, getVolume: () => game.settings.volume ?? 0.8 });
 // Game audio starts inside the user's tap: the shell dispatches 'pd-gesture' on the title tap, Drive and Resume (src/ui.js gesture(), which also calls vehicle.unlockAudio; the radio listens to the event too),
 // and the horn's own context is made here as well, so that the first honk does not create it outside a gesture.
@@ -947,9 +949,9 @@ const lean = params.get('engine') !== 'off' ? createLeanEngine({ renderer, scene
 renderer.compile(scene, camera); // [perf pass] issue every program link up front so the driver compiles them in parallel instead of one by one on first use
 // and the ones that arrive later (a tile's bridge or fence, a mission's beams, the shadow pass's depth programs, the drink shader) are linked when they join the scene, not at their first draw; ?warm=off for comparing
 if (params.get('warm') !== 'off') { const warm = createWarm({ renderer, scene, camera, prewash: dayNight.prewash }); warm.warmDepth(); warm.warmLate(); hooks.prep = warm.prepare; hooks.initTex = t => renderer.initTexture(t);   /* initTex: a texture sent to the GPU now, not at its first draw (src/pubs.js) */ drunk.warm(renderer); if (window.game) window.game.warm = warm; }
-// ?bench: the device measures itself and shows the numbers (src/diagnostics/bench.js, docs/PERF.md). A file of its own that only this link fetches: without the parameter nothing of it loads or runs.
+// ?bench: the device measures itself and shows the numbers (docs/PERF.md). A file of its own that only this link fetches: without the parameter nothing of it loads or runs.
 if (params.has('bench')) import('./diagnostics/bench.js').then(m => m.runBench({ game, renderer, scene, camera, vehicle, world, lean, cutoutsLast, canvasStats, roadVerts, CHUNKS0: SHADE && CHUNKS0, sys: { traffic, pedestrians, world, dayNight, clouds, weather, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }));
-// ?rec: the stutter recorder (src/diagnostics/rec.js, docs/PERF.md). Also a file of its own that only this link fetches. `rec` stays null without the parameter: the loop below then does what it always did.
+// ?rec: the stutter recorder (docs/PERF.md). Also a file of its own that only this link fetches. `rec` stays null without the parameter: the loop below then does what it always did.
 let rec = null;
 if (params.has('rec')) import('./diagnostics/rec.js').then(m => { rec = m.startRec({ game, renderer, camera, vehicle, world, perf, T, district: (x, z) => townAt(x, z) || areaAt(x, z) || 'Palermo', sys: { traffic, pedestrians, world, dayNight, clouds, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }); });
 // The loading screen stays up until everything the first view can see is built (world.visiblePending() is 0 for two frames), so the title
