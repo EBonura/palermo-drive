@@ -11,6 +11,12 @@ import economy from '../../assets/gameplay/economy.json' with { type: 'json' };
 const sourceUrl = process.env.PD_TEST_SOURCE_URL;
 const requested = process.argv[2];
 const modes = requested ? [requested] : ['source', 'production'];
+const sourceDataPaths = [
+  '/assets/gameplay/danger-zones.json', '/assets/gameplay/economy.json', '/assets/gameplay/stadium-lines.json',
+  '/assets/missions/event-places.json', '/assets/missions/friend-places.json', '/assets/missions/job-delivery.json',
+  '/assets/missions/job-wanderer.json', '/assets/missions/lines.json', '/assets/missions/pub-places.json',
+  '/assets/online/endpoints.json', '/assets/online/phrases.json',
+];
 const cdnRoot = path.resolve('tools/build/node_modules/three');
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: GPU_ARGS,
   defaultViewport: { width: 1280, height: 720 } });
@@ -43,6 +49,10 @@ try {
       await page.goto(base.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
       await page.waitForFunction(() => window.__missions?.slots?.length > 0 && !document.getElementById('loading'), { timeout: 120000, polling: 250 });
       if (mode === 'source') await page.evaluate(async () => { await import('/src/online/wire.js'); });
+      await page.waitForFunction(() => {
+        const kinds = window.__missions?.X?.kinds;
+        return kinds?.delivery && kinds?.wanderer;
+      }, { timeout: 15000 });
       const state = await page.evaluate(() => {
         const missions = window.__missions;
         const slot = missions.slots.find(item => item.id === 'fare:qc');
@@ -64,8 +74,7 @@ try {
       assert.equal(state.quote.pay, Math.round((4 + state.routeLength / 110) * economy.PAY_X * 2) / 2);
       assert.deepEqual(errors, []);
       if (mode === 'source') {
-        assert.equal(dataResponses.length, 8);
-        assert.equal(new Set(dataResponses.map(entry => entry.path)).size, 8);
+        assert.deepEqual(dataResponses.map(entry => entry.path).sort(), sourceDataPaths);
         assert.ok(dataResponses.every(entry => entry.status === 200 && entry.type?.startsWith('application/json')));
       } else {
         assert.deepEqual(dataResponses, [], 'production embeds gameplay JSON in the bundle');

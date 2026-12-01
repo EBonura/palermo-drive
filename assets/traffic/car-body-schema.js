@@ -3,6 +3,7 @@ import { isFiniteTuple, isHexColor, isNonnegative, isRecord as record, isPositiv
 
 export const TRAFFIC_CAR_BODIES_ID = 'traffic-car-bodies';
 export const SPECIAL_TRAFFIC_MODELS_ID = 'special-traffic-models';
+export const TRAM_VEHICLE_ID = 'tram-vehicle';
 
 const modelNames = ['panda', 'punto', 'smart', 'sedan'];
 const dimensions = ['length', 'width', 'height', 'beltHeight', 'roofInset', 'wheelOverhang', 'wheelRadius'];
@@ -105,4 +106,39 @@ export function validateSpecialTrafficModels(definition, fail) {
     }
   }
   if (knownSpecialModels.some(name => !names.has(name))) fail('models', 'missing a model required by traffic');
+}
+
+export function validateTramVehicle(definition, fail) {
+  validateFields(definition, ['schemaVersion', 'id', 'category', 'generator', 'dependencies', 'module', 'shell',
+    'material', 'motion', 'collision'], 'definition', fail);
+  if (definition.generator !== TRAM_VEHICLE_ID) fail('generator', 'expected a tram vehicle');
+  const { module, shell, material, motion, collision } = definition;
+  validateFields(module, ['count', 'length', 'gap', 'halfWidth'], 'module', fail);
+  if (!boundedInteger(module.count, 8) || !positive(module.length) || !isNonnegative(module.gap) ||
+    !positive(module.halfWidth)) fail('module', 'expected positive tram module dimensions');
+  const panelFields = {
+    body: [], windows: ['sideScale', 'frontOffset'], skirt: ['sideScale'], band: ['sideScale', 'brightness'],
+  };
+  validateFields(shell, [...Object.keys(panelFields), 'roof'], 'shell', fail);
+  for (const [name, extras] of Object.entries(panelFields)) {
+    const panel = shell[name], field = 'shell.' + name;
+    validateFields(panel, ['color', 'height', ...extras], field, fail);
+    if (!isHexColor(panel.color) || !ascending(panel.height) || panel.height[0] < 0 ||
+      (extras.includes('sideScale') && (!positive(panel.sideScale) || panel.sideScale <= 1)) ||
+      (extras.includes('frontOffset') && !positive(panel.frontOffset)) ||
+      (extras.includes('brightness') && !isUnitInterval(panel.brightness))) fail(field, 'invalid tram panel');
+  }
+  validateFields(shell.roof, ['color', 'frontTrimDepth'], 'shell.roof', fail);
+  if (!isHexColor(shell.roof.color) || !positive(shell.roof.frontTrimDepth) ||
+    shell.roof.frontTrimDepth >= module.length / 2) fail('shell.roof', 'invalid roof trim');
+  validateFields(material, ['roughness', 'metalness', 'lineFade'], 'material', fail);
+  if (![material.roughness, material.metalness, material.lineFade].every(isUnitInterval)) fail('material', 'invalid tram material');
+  validateFields(motion, ['speed', 'acceleration', 'deceleration', 'stopSeconds'], 'motion', fail);
+  if (![motion.speed, motion.acceleration, motion.deceleration, motion.stopSeconds].every(positive)) fail('motion', 'invalid tram motion');
+  validateFields(collision, ['carRadius', 'tramRadius', 'carOffsets', 'tramOffsets'], 'collision', fail);
+  const offsets = list => Array.isArray(list) && list.length >= 1 && list.length <= 8 && list.every(Number.isFinite);
+  if (![collision.carRadius, collision.tramRadius].every(positive) || !offsets(collision.carOffsets) ||
+    !offsets(collision.tramOffsets) || collision.tramOffsets.some(offset => Math.abs(offset) > module.length / 2)) {
+    fail('collision', 'invalid vehicle contact circles');
+  }
 }

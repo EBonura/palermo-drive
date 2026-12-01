@@ -1,0 +1,19 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "tram-vehicle",
+    "category": "vehicle",
+    "generator": "tram-vehicle",
+    "module": {"count":3,"length":8.6,"gap":0.4,"halfWidth":1.2},
+    "shell": {
+      "body": {"color":"#e9e8e2","height":[0.45,3.1]},
+      "windows": {"color":"#25292d","height":[1.25,2.55],"sideScale":1.01,"frontOffset":0.01},
+      "skirt": {"color":"#3a3d40","height":[0.45,0.9],"sideScale":1.005},
+      "band": {"color":"#ffffff","height":[0.9,1.25],"sideScale":1.003,"brightness":0.95},
+      "roof": {"color":"#8b8f92","frontTrimDepth":0.01}
+    },
+    "material": {"roughness":0.55,"metalness":0.15,"lineFade":0.82},
+    "motion": {"speed":9,"acceleration":0.9,"deceleration":1.1,"stopSeconds":9},
+    "collision": {"carRadius":0.78,"tramRadius":1.5,"carOffsets":[0.72,-0.72],"tramOffsets":[-3,0,3]}
+  }
+]

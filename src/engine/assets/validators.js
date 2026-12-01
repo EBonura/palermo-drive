@@ -6,7 +6,8 @@ import { validateLandmarkFootprints } from './landmark-footprint-schema.js';
 import { validateLandmarkPackage, linkLandmarkPackage } from '../../landmarks/package-schema.js';
 import { isArchitectureGenerator } from '../../architecture/generators.js';
 import { validateArchitectureMaterial } from '../../architecture/schema.js';
-import { SPECIAL_TRAFFIC_MODELS_ID, validateSpecialTrafficModels, validateTrafficCarBodies } from '../../../assets/traffic/car-body-schema.js';
+import { SPECIAL_TRAFFIC_MODELS_ID, TRAM_VEHICLE_ID, validateSpecialTrafficModels,
+  validateTrafficCarBodies, validateTramVehicle } from '../../../assets/traffic/car-body-schema.js';
 import { TRAFFIC_PRESETS_ID, validateTrafficPresets } from '../../../assets/traffic/preset-schema.js';
 import { GARAGE_CATALOG_ID, validateGarageCatalog } from '../../../assets/traffic/garage-schema.js';
 import { PLAYER_VEHICLE_RIG, PLAYER_VEHICLE_ASSEMBLY, validatePlayerVehicleRig, validatePlayerVehicleAssembly } from '../../vehicle-rig-data.js';
@@ -73,6 +74,7 @@ export const assetValidators = {
     else if (def.generator === PLAYER_VEHICLE_ASSEMBLY) validatePlayerVehicleAssembly(def, fail);
     else if (def.generator === PLAYER_DRIVING_TUNING_ID) validatePlayerDrivingTuning(def, fail);
     else if (def.generator === SPECIAL_TRAFFIC_MODELS_ID) validateSpecialTrafficModels(def, fail);
+    else if (def.generator === TRAM_VEHICLE_ID) validateTramVehicle(def, fail);
     else validateTrafficCarBodies(def, fail);
   },
   road(def, fail) {
