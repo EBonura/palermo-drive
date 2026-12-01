@@ -116,3 +116,18 @@ Each affected body is still one geometry using the existing traffic material; th
   - Smartphone navigation map upgraded to `448×832` (2x), radio tablet to `768×432`, mirrors target to `512×160` with `LinearFilter` and `generateMipmaps = false`.
   - Enriched car and bus cockpit cabins (rearview mirror, sun visors, resting wipers, center console, climate dials, gear shifter, column stalks, bus overhead mirror, switches, grab rail).
   - Asset Inspector interactive controls for wheel spin, steering angle, headlights, brake, reverse, and hazards.
+
+## Parametric Vehicle Families, Two-Wheelers & Appearance Engine (2026-12-02)
+
+- **6 New Parametric Civilian Car Families & 11 Rim Profiles** (`src/vehicles/parametric-vehicles.js`, `assets/vehicles/vehicle-families.json`):
+  - Families: `city-micro`, `modern-hatch`, `compact-suv`, `station-wagon`, `urban-coupe`, `delivery-minivan`, each with explicit capability flags (`hasDoors`, `hasHood`, `hasTrunk`, `hasEngine`, `supportsHorn`, `supportsHeadlights`, `hasCockpit`), tapered/chamfered low-poly bodies, independent component color slots (`frontLeftDoor`, `frontRightDoor`, `hood`, `trunk`, `frontBumper`, `rearBumper`, `roof`, `mirrors`), and ref-counted shared materials via `createMaterialRegistry`.
+  - 11 contoured 3D tire & rim profiles (`steel-standard`, `classic-hubcap`, `alloy-3-spoke`, `alloy-5-spoke`, `alloy-multi-spoke`, `sport-mesh`, `commercial-heavy`, `bus-heavy`, `moto-spoked`, `bicycle-spoked`, `kick-scooter`) using `LatheGeometry` shoulders, recessed barrels, spokes, and optional brake discs + stationary calipers.
+- **11 Parametric Two-Wheel Vehicles** (`src/vehicles/two-wheel-builder.js`, `assets/vehicles/two-wheelers.json`):
+  - **Scooters (3)**: `urban-scooter`, `sport-scooter`, `delivery-scooter`.
+  - **Motorcycles (3)**: `naked-moto`, `sport-moto`, `classic-moto`.
+  - **Bicycles (3)**: `city-bike`, `mountain-bike`, `trekking-bike` (crankset/pedals rotate only when `pedaling && speed > 0.1`, holding steady when coasting).
+  - **Electric Kick Scooters (2)**: `urban-e-scooter`, `commuter-e-scooter` (`posture: "standing-escooter"`, `supportsStanding: true`).
+- **Appearance, Weighted Colors, Rare Panels & Decals** (`src/vehicles/appearance-engine.js`, `assets/vehicles/appearance-palettes.json`, `tools/asset-inspector.js`):
+  - 25 named colors across 6 weighted palettes (`70/25/5%` civilian distribution verified at `69.6/25.1/5.3%` over 10,000 samples).
+  - Deterministic 0.5% rare mismatched body panel (`46/10,000` verified; strictly `0/1,000` on protected families `polizia`, `carab`, `taxi`, `bus`, `teamBus`, `player`).
+  - 8 declarative decals and 5 commercial van liveries with bounded LRU decal texture cache and flush parenting to moving parts, integrated into `tools/asset-inspector.js`.
