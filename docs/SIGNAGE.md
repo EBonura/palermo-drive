@@ -113,8 +113,8 @@ OSM way can appear in more than one tile, so road counts use different units.
 | Parking facilities | 422 | 367 parking areas | 64 explicit tariff lots |
 | Individual bays | 195 | 0 mapped individual bay records | 193 outlines |
 | Accessible parking | 7 | 0 accessible bay records | 5 individual outlines |
-| Parking lanes | 15 | 28 road records with side data | 973 additional reconstructed AMAT curb bays |
-| Paid parking | 72 | 0 explicitly classified painted bays | 22 paid lots, 42 free lots and 973 paid curb bays |
+| Parking lanes | 15 | 28 road records with side data | 1,049 additional reconstructed AMAT curb bays |
+| Paid parking | 72 | 0 explicitly classified painted bays | 22 paid lots, 42 free lots and 1,049 paid curb bays |
 | Bus lanes | 39 | No directly comparable field | 8 BUS anchors |
 | Cycleways | 337 | Geometry and routing tags with different units | 4 bicycle anchors |
 | Speed bumps | 7 | Generic road wear and map features without a matching field | Census |
@@ -153,6 +153,9 @@ checks for crossing, bus stop, wall, tram track and vehicle clearance.
 Turn arrows and BUS and bicycle markings derive from explicitly tagged layouts.
 The renderer clips their inferred positions to valid street surfaces. Nearby
 reserved lane markings also keep procedural parked cars clear.
+Paint conflicts use the marking footprint: give-way teeth use a 2.2 m clearance
+from crossings, while STOP and lane markings retain 3 m. This preserves the
+mapped give-way marking at Via Dante that clears its nearby zebra.
 
 ### Politeama, Via Libertà and Via Dante
 
@@ -172,8 +175,10 @@ side and capacity limits, and tests the surface, clear road width, crossings,
 junctions, buildings and other obstacles. The tariff comes from the order.
 The individual polygons are inferred from the game's road geometry.
 
-The 973 blue curb polygons include 204 on Via Libertà and 241 on the six
-streets approaching or crossing Via Dante. The Dante area added 98 on
+The 1,049 blue curb polygons include 204 of 326 documented places on Via
+Libertà and 241 of 291 on the six streets approaching or crossing Via Dante.
+The remaining reconstructed bays are withheld by surface, clearance, endpoint
+or obstruction checks. The Dante area added 98 on
 Garzilli, 54 on De Spuches, 43 on Sammartino, 41 on Villafranca, three
 on Piazzi and two on XX Settembre. The baker skipped the remaining stalls
 where the game geometry could not accommodate them safely.
@@ -182,12 +187,22 @@ On Via Dante itself, the route from Castelnuovo to Stazione Lolli has
 26 mapped crossing points and two signal sites within 16 m of the sampled
 corridor. The first zebra is just west of Piazza Castelnuovo. The next
 signals and stop paint are at Via Sammartino and Piazza Virgilio. The
-official paid annex lists nearby side streets and uses Via Dante as a
-boundary. Its separate non-tariffed rows on Dante do not identify
-individual white and yellow bays. The plan groups those colors together,
-so those records remain unclassified in the game. Existing white paint
-from an explicitly free lot is verified near Via Roma. The blue Noce lot
-and the two Via Folengo boards were verified in gameplay.
+2026 Zone C paid annex lists nearby side streets and uses Via Dante as a
+boundary, but does not allocate tariffed stalls to Via Dante itself. A live
+OSM check on 2026-11-30 of the four named Via Dante road ways in this corridor
+(including [way 683550692](https://www.openstreetmap.org/way/683550692) and
+[way 1011293940](https://www.openstreetmap.org/way/1011293940)) found no
+`parking:lane`, parking-side, or curb-fee tags. Therefore this bake has no
+source-supported blue curb bays on Via Dante; adding them would invent a paid
+allocation. The plan's separate non-tariffed rows on Dante do not identify
+individual white and yellow bays, so those remain unclassified too.
+
+The Zone C annex separately lists 12 tariffed spaces at Piazza Stazione Lolli
+in front of Teatro Dante, but reports 12 on the right and 0 on the left while
+describing perpendicular parking on both sides. That inconsistent layout is
+not inferred onto the Via Dante carriageway. Existing white paint from an
+explicitly free lot is verified near Via Roma. The blue Noce lot and the two
+Via Folengo boards were verified in gameplay.
 ([Palermo deliberation archive, D.G.C. 227/2026](https://servizionline.comune.palermo.it/portcitt/pu/push-tabella-delibere.do?SERCOD=6000&TD=DGC&nomeTabella=FO_SCEDELIBERE))
 
 ## Diagnostics and verification
