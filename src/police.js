@@ -8,7 +8,7 @@
 // Police are ordinary traffic vehicles (instanced, yeetable): this module only steers them, draws the light-bar glow,
 // plays the siren and shows the rosanero HUD.
 import * as THREE from 'three';
-import { garage } from './garage.js';
+import { garage } from './vehicles/garage.js';
 import { dangerAt, areaId, covered, resetTrouble, trouble, gang } from './danger.js';
 import { createDangerHud } from './danger-hud.js';
 import { vp } from './viewport.js';

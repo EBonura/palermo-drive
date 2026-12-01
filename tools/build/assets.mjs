@@ -13,7 +13,7 @@ import { TRAFFIC_PRESETS_ID } from '../../assets/traffic/preset-schema.js';
 import { GARAGE_CATALOG_ID } from '../../assets/traffic/garage-schema.js';
 import { SPECIES_DISTRIBUTION_ID } from '../../src/props/vegetation-schema.js';
 import { SUPERMARKET_SIGNS_ID } from '../../src/engine/assets/commerce-schema.js';
-import { PLAYER_DRIVING_TUNING_ID } from '../../src/vehicle-tuning.js';
+import { PLAYER_DRIVING_TUNING_ID } from '../../src/vehicles/vehicle-tuning.js';
 import { DRIVER_PROFILE_ID, PEDESTRIAN_CAST_ID } from '../../assets/peds/people.js';
 import { MARINE_FLEET_ID } from '../../src/sea-model-schema.js';
 
@@ -31,9 +31,9 @@ const requiredProfiles = [
   ['assets/traffic/garage-schema.js', 'vehicle', GARAGE_CATALOG_ID],
   ['src/props/vegetation-data.js', 'vegetation', SPECIES_DISTRIBUTION_ID],
   ['src/supermarkets.js', 'commerce', SUPERMARKET_SIGNS_ID],
-  ['src/vehicle-tuning.js', 'vehicle', PLAYER_DRIVING_TUNING_ID],
+  ['src/vehicles/vehicle-tuning.js', 'vehicle', PLAYER_DRIVING_TUNING_ID],
   ['assets/peds/sprites.js', 'character', PEDESTRIAN_CAST_ID],
-  ['src/driver.js', 'character', DRIVER_PROFILE_ID],
+  ['src/vehicles/driver.js', 'character', DRIVER_PROFILE_ID],
   ['src/signage/profile-schema.js', 'signage', SIGNAGE_CATALOG_ID],
   ['src/sea.js', 'marine', MARINE_FLEET_ID],
 ];

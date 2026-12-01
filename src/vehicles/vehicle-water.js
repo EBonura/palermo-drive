@@ -5,7 +5,7 @@
 // car.wet to make it slower (a lower top speed and a drag above it) and slippery (less grip), bobs the body, and src/sea.js draws the wake and the
 // splash. A beach or a low quay is just ground that rises under the ball: it drives out the way a lapa climbs a kerb, a quay too high for the
 // slope limit of the sphere model (0.8 m of rise per metre) stays a wall. Without floats nothing here is used and the sea is as before.
-import { SEA_Y } from './sea.js';
+import { SEA_Y } from '../sea.js';
 
 export const FLOAT_Y = SEA_Y + 0.1;   // where the ball rides: a hand above the surface, so the floats sit half under
 export const WET_TOP = 0.55;          // top speed on the water, as a share of the top speed on the road

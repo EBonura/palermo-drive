@@ -23,7 +23,7 @@ globalThis.document = { createElement: () => ({ getContext() {
   let image;
   return { drawImage(value) { image = value; }, getImageData() { return { data: image.data }; } };
 } }) };
-const composer = await import('../../src/driver-compose.js');
+const composer = await import('../../src/vehicles/driver-compose.js');
 await composer.loadManifest();
 const spec = composer.defaultSpec();
 const canonical = value => Array.isArray(value) ? value.map(canonical) :
@@ -67,7 +67,7 @@ globalThis.document = { createElement() {
   canvases.push(canvas);
   return canvas;
 } };
-const { driver } = await import('../../src/driver.js');
+const { driver } = await import('../../src/vehicles/driver.js');
 const { Group, PerspectiveCamera } = await import(three.href);
 driver.set(defaultFrames.sit, defaultFrames.spec, defaultFrames.idle, defaultFrames.walk);
 const frames = output.digest('hex');

@@ -10,8 +10,8 @@ import { PUBLIC_TRAFFIC_BODIES_ID, SPECIAL_TRAFFIC_MODELS_ID, TRAM_VEHICLE_ID, v
   validateTrafficCarBodies, validateTramVehicle } from '../../../assets/traffic/car-body-schema.js';
 import { TRAFFIC_PRESETS_ID, validateTrafficPresets } from '../../../assets/traffic/preset-schema.js';
 import { GARAGE_CATALOG_ID, validateGarageCatalog } from '../../../assets/traffic/garage-schema.js';
-import { PLAYER_VEHICLE_RIG, PLAYER_VEHICLE_ASSEMBLY, validatePlayerVehicleRig, validatePlayerVehicleAssembly } from '../../vehicle-rig-data.js';
-import { PLAYER_DRIVING_TUNING_ID, validatePlayerDrivingTuning, linkPlayerDrivingTuning } from '../../vehicle-tuning.js';
+import { PLAYER_VEHICLE_RIG, PLAYER_VEHICLE_ASSEMBLY, validatePlayerVehicleRig, validatePlayerVehicleAssembly } from '../../vehicles/vehicle-rig-data.js';
+import { PLAYER_DRIVING_TUNING_ID, validatePlayerDrivingTuning, linkPlayerDrivingTuning } from '../../vehicles/vehicle-tuning.js';
 import { validateCarriagewayWidths, STREET_SURFACE_PROFILE_ID, validateStreetSurfaceProfile, ROADWORK_RAMPS_ID, validateRoadworkRamps } from './road-profile-schema.js';
 import { validateSeededWaste } from '../../props/seeded-waste.js';
 import { validateVegetation, validateSpeciesDistribution } from '../../props/vegetation-schema.js';

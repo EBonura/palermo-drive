@@ -7,12 +7,12 @@
 //   Driver  "Il tuo autista" (from step 1): make the person who drives the lapa, from the Universal LPC layers (src/driver-compose.js, loaded when the screen opens); src/driver.js keeps and shows it.
 // Every base keeps its own setup (src/garage.js). Money comes from fares ("Turisti affamati" credits src/garage.js).
 // Test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon&gfix (still camera) &gnight / &gday (the workshop's light); &gstep=driver&gtab=clothes opens the driver screen (&gdrv=rnd: a random driver)
-import { vp } from './viewport.js';
+import { vp } from '../viewport.js';
 import { driver } from './driver.js';
 import { garage, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery } from './garage.js';
-import { esc } from './esc.js';
-import { sfx } from './sfx.js';
-import { formatWallet } from './wallet-hud.js';
+import { esc } from '../esc.js';
+import { sfx } from '../sfx.js';
+import { formatWallet } from '../wallet-hud.js';
 
 const S = {
   pick: ['Scegli il mezzo', 'Choose your ride'], custom: ['Personalizza', 'Customise'], step: ['Passo', 'Step'],

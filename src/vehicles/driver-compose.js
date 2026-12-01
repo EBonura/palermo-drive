@@ -6,12 +6,12 @@
 //   const M = await loadManifest();            M.options.hair ...: what the screen offers
 //   spec = cleanSpec(saved or {})              fills in and corrects every field; defaultSpec(), randomSpec()
 //   const out = await compose(spec);           { sit, idle, walk[4] }: front/side/back 64x64 RGBA frames for the seat, idle portrait and walk cycle
-import * as X from '../assets/peds/lpc/extras.js';
-import { setPalettes, ramp } from '../assets/peds/lpc/ramps.js';
-import { entries } from './engine/assets/compiled.js';
-import { readDriverProfile } from '../assets/peds/people.js';
+import * as X from '../../assets/peds/lpc/extras.js';
+import { setPalettes, ramp } from '../../assets/peds/lpc/ramps.js';
+import { entries } from '../engine/assets/compiled.js';
+import { readDriverProfile } from '../../assets/peds/people.js';
 
-const BASE = new URL('../assets/peds/lpc/driver/', import.meta.url).href;
+const BASE = new URL('../../assets/peds/lpc/driver/', import.meta.url).href;
 const { appearance, randomization, sprite } = readDriverProfile(entries);
 const { frameSize: FRAME, sourceRows: ROW, directions: DIRS, poses } = sprite;
 let manifest = null, loading = null;

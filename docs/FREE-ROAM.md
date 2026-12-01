@@ -32,7 +32,7 @@ waves or shouts from the kerb (Benny outside the pizzeria, racers revving at the
   Benny (Via Goethe), some famous real places taken from OpenStreetMap, and invented Palermitan-style places used to spread events evenly
   across the map. Each place has its own item (pizzette, arancine, panelle, cannoli...).
 - **Races**: grid start, 3/2/1/VIA!. Sprints A to B on Viale Regione Siciliana; lap races at the Universita and on Viale dell'Olimpo.
-  Opponents: tuned cars and lape, scooters, carrozze coi cavalli. The existing night "Corse clandestine" (src/vehicle-events.js) is rebuilt
+  Opponents: tuned cars and lape, scooters, carrozze coi cavalli. The existing night "Corse clandestine" (src/vehicles/vehicle-events.js) is rebuilt
   on the same race system, night only, where it is today.
 
 ## World fixes

@@ -1,7 +1,7 @@
 // Vehicle sound: synthesised engines (one voice per vehicle, louder with the exhaust parts), tyre skid, impacts, nitro whoosh,
 // the tamarro horns (original melodies) and the subwoofer beat. Owned by the driving work.
 // Web Audio starts on the first user gesture (start()). Everything is guarded so a missing or suspended context never throws.
-import { clamp } from './math.js';
+import { clamp } from '../math.js';
 
 // Loudness mix (owner: the engine covered everything). Engine sits ~9 dB under skids, impacts, horns and music.
 const ENGINE_MIX = 0.06;
@@ -65,7 +65,7 @@ export function createVehicleAudio(env) {
     a.master = ctx.createGain(); a.master.gain.value = a.vol * 0.9;
     a.muffle = ctx.createBiquadFilter(); a.muffle.type = 'lowpass'; a.muffle.frequency.value = 22000; a.muffle.Q.value = 0.5;   // the ZEN fade muffles the vehicle sounds
     a.master.connect(a.muffle); a.muffle.connect(ctx.destination);
-    const load = name => fetch(new URL(`../assets/audio/${name}.wav`, import.meta.url).href).then(r => r.arrayBuffer()).then(b => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)));
+    const load = name => fetch(new URL(`../../assets/audio/${name}.wav`, import.meta.url).href).then(r => r.arrayBuffer()).then(b => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)));
     Promise.all([load('skid'), load('impact')]).then(([skid, imp]) => {
       const loop = (buf, type, f0) => {
         const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;

@@ -10,10 +10,10 @@
 // card, ?ui=start the picker, &view=list its list), ?tt=SECONDS shifts the title flyover, ?lang=en|it, ?ui=garage (with ?fakeliv to stub vehicle.LIVERIES),
 // ?fakeevents stubs missions.events() with a few pins (and ?fakeprogress the progress calls, the Cassette list too) until the events work lands.
 
-import { setupGarageUI, cleanName, readName, writeName } from './garage-ui.js';
+import { setupGarageUI, cleanName, readName, writeName } from './vehicles/garage-ui.js';
 import { vp } from './viewport.js';   // the one measured size of the page (menus scale from it)
-import { garage, VEHICLES } from './garage.js';   // the welcome screen shows the wallet and the ride   // the Garage screen (vehicles, paint, tamarro parts) lives in its own module
-import { createGarageScene } from './garage-scene.js';   // the place it happens in: its own scene, not the street
+import { garage, VEHICLES } from './vehicles/garage.js';   // the welcome screen shows the wallet and the ride   // the Garage screen (vehicles, paint, tamarro parts) lives in its own module
+import { createGarageScene } from './vehicles/garage-scene.js';   // the place it happens in: its own scene, not the street
 import { transition } from './transition.js';     // rosanero squares + spinning lapa, covers loading
 import { createStartMap } from './startmap.js';   // the illustrated city map of the start picker
 import { esc } from './esc.js';
@@ -645,14 +645,11 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   // The garage is a place of its own (src/garage-scene.js): in and out go through the checkerboard. While it is open main.js draws the garage
   // instead of the city and does not simulate it, so the street (title flyover or driving, camera, position, heading) is exactly as it was on the way out.
   const garageFrames = n => new Promise(r => { const f = () => (--n > 0 ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); });   // a few drawn frames, so the garage's shaders and textures are up before the reveal
-  function enterGarage() {
+  // Both screens build the turntable room under the checkerboard before revealing it.
+  function enterTurntable(screen) {
     if (busy) return; busy = true; gesture();
-    transition(async () => { go('garage', { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
-  }
-  function enterWelcome() {   // through the checkerboard, as the Garage: the turntable's room is built and drawn under it
-    if (busy) return; busy = true; gesture();
-    welPick = null;   // every visit from the title starts on Online
-    transition(async () => { go('welcome', { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
+    if (screen === 'welcome') welPick = null;   // every visit from the title starts on Online
+    transition(async () => { go(screen, { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
   }
   function leaveWelcome() {
     if (busy) return; busy = true;
@@ -796,7 +793,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   function act(name, el) {
     switch (name) {
       case 'optTab': return setOptTab(el.dataset.tab);
-      case 'drive': return game.state === 'title' ? enterWelcome() : go('start', { push: true });
+      case 'drive': return game.state === 'title' ? enterTurntable('welcome') : go('start', { push: true });
       case 'welGo': {   // Online is the default here (the owner, 22 Nov 2026): Parti with it still on puts the player online, and online needs a name
         welSaveName();
         if (welPick === null && !net?.isOnline?.()) {
@@ -805,13 +802,13 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
         }
         return leaveWelcome();
       }
-      case 'welDriver': garageUI.driverNext?.(); return enterGarage();
+      case 'welDriver': garageUI.driverNext?.(); return enterTurntable('garage');
       case 'viewMap': return startView === 'map' ? undefined : setView('map');
       case 'viewList': return startView === 'list' ? undefined : revealCity(() => setView('list'));
       case 'mapgo': return startMap.startSelected();
       case 'options': return go('options', { push: true });
       case 'credits': return go('credits', { push: true });
-      case 'garage': return enterGarage();
+      case 'garage': return enterTurntable('garage');
       case 'collections': return go('collections', { push: true });
       case 'missions': return go('missions', { push: true });
       case 'back': return goBack();
@@ -1050,9 +1047,8 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   // ---- start picker ("Da dove parti?"): the city map or a list grouped by quartiere. Both start through startAt(). ----
   const QX = QUARTIERI.map(([name, la, lo]) => { const [x, z] = proj(la, lo); return { name, x, z }; });
   const SP = SPOTS.map(sp => { // each start point belongs to the nearest quartiere, unless it names its group (a 4th item: Politeama and Via della Libertà are 800 m and more from the Il Capo and Matteotti centres they would fall into)
-    const [x, z] = proj(sp[1], sp[2]); let q = null, bd = Infinity;
-    for (const c of QX) { const d = (c.x - x) * (c.x - x) + (c.z - z) * (c.z - z); if (d < bd) { bd = d; q = c; } }
-    return { name: sp[0], x, z, q: sp[3] && QX.some(c => c.name === sp[3]) ? sp[3] : q ? q.name : '' };
+    const [x, z] = proj(sp[1], sp[2]);
+    return { name: sp[0], x, z, q: sp[3] && QX.some(c => c.name === sp[3]) ? sp[3] : nearestQ(x, z) };
   });
   let startView = params.get('view') === 'list' ? 'list' : 'map', listDone = false;
   const startBox = screens.start.querySelector('.pd-startlist');

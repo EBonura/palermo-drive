@@ -16,14 +16,14 @@ import { buildProps, parked } from './props.js';
 import { createSignageEngine } from './signage/engine.js';
 import { prepareLandmarks } from './landmarks.js';   // the centro landmarks themselves are built by the streamer (world.js, CENTRO_LANDMARKS)
 import { QUALITY, setupMobile } from './mobile.js';
-import { createVehicle } from './vehicle.js';
-import { driver } from './driver.js';
+import { createVehicle } from './vehicles/vehicle.js';
+import { driver } from './vehicles/driver.js';
 import { setupUI } from './ui.js';
 import { setupGamepad } from './gamepad.js';   // a controller drives and navigates everything (src/gamepad.js)
 import { createTraffic } from './traffic.js';
 import { footBox, collideFootTraffic, FOOT_RADIUS } from './foot-collisions.js';
-import { createVehiclePrompt } from './vehicle-prompt.js';
-import { resolveParkedContact } from './vehicle-contact.js';
+import { createVehiclePrompt } from './vehicles/vehicle-prompt.js';
+import { resolveParkedContact } from './vehicles/vehicle-contact.js';
 import { createPedestrians } from './pedestrians.js';
 import { createMissions } from './missions.js';
 import { createWarm } from './warm.js';   // shader programs linked before the first draw that needs them (src/warm.js)
@@ -45,7 +45,7 @@ import { createSea } from './sea.js';
 import { createRadio } from './radio.js';
 import { createCoords } from './diagnostics/coords.js'; // ?coords or Options: position on screen for bug reports
 import { createWalletHud } from './wallet-hud.js'; // the money you hold, always on the street (src/wallet-hud.js)
-import { garage as wallet } from './garage.js';
+import { garage as wallet } from './vehicles/garage.js';
 import { createHitPop } from './hit-pop.js'; // the reward floating up from the hit point (src/hit-pop.js)
 import { createHitPay } from './hit-pay.js'; // a few cents for a person knocked over or a car sent flying (src/hit-pay.js, numbers in assets/gameplay/economy.json)
 import { watchVersion } from './version.js'; // "new version" button on the title screen (src/version.js)

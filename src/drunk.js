@@ -13,7 +13,7 @@
 //   Test links: ?debug puts it on window.game.drunk (setUnits(n) stacks n drinks at once). Reduced motion (prefers-reduced-motion) keeps a much gentler version: a slow soft blur and a slight, slow roll,
 //   with no rippling, no zoom, no sway and no double vision.
 import * as THREE from 'three';
-import { garage } from './garage.js';
+import { garage } from './vehicles/garage.js';
 import { zone } from './hud.js';
 
 const PRICE = 2;            // euro per drink at a pub (garage.debit takes whole euro)

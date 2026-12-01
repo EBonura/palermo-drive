@@ -1,4 +1,4 @@
-import { hasOwn, isNonnegative, isPositive, validateFields } from './engine/assets/validation.js';
+import { hasOwn, isNonnegative, isPositive, validateFields } from '../engine/assets/validation.js';
 
 export const PLAYER_DRIVING_TUNING_ID = 'player-driving-tuning';
 const classicFields = [

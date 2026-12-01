@@ -9,8 +9,8 @@
 // This module owns the vertical state while car.flying is set: car.fy is the height of the wheels (metres above the sea), car.fvy the climb rate, car.agl the
 // height above whatever is under the lapa (ground, deck or water) that the ground interactions of main.js and the walls of src/vehicle-sphere.js look at.
 // The sphere model (or classic, src/vehicle.js) reads car.fy for the height of the body and lets a wall stop the lapa only below its top (seg.top, src/world.js).
-import { clamp, smoothstep as sstep } from './math.js';
-import { SEA_Y } from './sea.js';
+import { clamp, smoothstep as sstep } from '../math.js';
+import { SEA_Y } from '../sea.js';
 import { FLOAT_Y } from './vehicle-water.js';
 
 export const CEIL = 700;        // metres above the sea: a hundred over the top of Monte Pellegrino (606 m), the climb eases off from CEIL - 80

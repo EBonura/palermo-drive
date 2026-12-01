@@ -6,7 +6,7 @@
 // the camera every frame (width = cross(tangent, to the camera)), so a trail reads from the chase camera, from the side and from above. One mesh, one draw call, two ribbons in one
 // fixed buffer, nothing allocated per frame, nothing drawn (mesh hidden) when there is nothing left to fade. The head of a ribbon is strongest, a row fades with its age; the vapour
 // is stronger and thicker the faster it flies and while it climbs. A jump of the tip (a teleport) or another rig clears the rows, so there is never a ribbon across the map.
-import { clamp, smoothstep as sstep } from './math.js';
+import { clamp, smoothstep as sstep } from '../math.js';
 import * as THREE from 'three';
 
 const R = 56;                 // rows per ribbon: the live one plus 55 of history

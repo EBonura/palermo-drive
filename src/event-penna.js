@@ -13,7 +13,7 @@
 // createPennaEvents(X) -> { start(slot), update(dt), tick(dt), stop(), active(), state }   tick(dt) runs every frame, event or not (the brothers going home)
 import { randomBetween, randomChoice } from './rng.js';
 import { clamp } from './math.js';
-import { garage } from './garage.js';
+import { garage } from './vehicles/garage.js';
 import { esc } from './esc.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 

@@ -10,9 +10,9 @@
 // The night "Corse clandestine" race moved to src/races.js (the shared race system of the free-roam events).
 // Test links: ?danger=5 (force the level), ?dangerscore=N (start with N points), ?dangerfast (a 5 s bar, fast sequence), ?dangerfreeze=fade|black|wake&dangerk=0.5.
 
-import { clamp } from './math.js';
+import { clamp } from '../math.js';
 import { garage } from './garage.js';
-import { createDanger, dangerAt, wakeSpot, cashLoss, toast, covered } from './danger.js';
+import { createDanger, dangerAt, wakeSpot, cashLoss, toast, covered } from '../danger.js';
 
 const Q = new URLSearchParams(location.search);
 

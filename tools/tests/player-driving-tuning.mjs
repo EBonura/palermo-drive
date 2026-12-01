@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { entries } from '../../src/engine/assets/compiled.js';
 import { AssetRegistry } from '../../src/engine/assets/registry.js';
 import { assetValidators } from '../../src/engine/assets/validators.js';
-import { getPlayerDrivingTuning } from '../../src/vehicle-tuning.js';
+import { getPlayerDrivingTuning } from '../../src/vehicles/vehicle-tuning.js';
 
 const profile = getPlayerDrivingTuning(entries);
 const canonical = value => {

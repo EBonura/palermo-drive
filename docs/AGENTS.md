@@ -17,14 +17,14 @@ Several agents work at once in this folder. Edit only the files you own.
 | `src/props.js`, `tools/props.py`, `data/props_osm.json`, `props-data.js` | props agent |
 | `src/landmarks.js` | landmarks agent |
 | `src/context.js`, `tools/context.py`, `data/context_osm.json`, `context-data.js` | context agent |
-| `src/vehicle.js`, `src/mobile.js`, `src/mobile.css`, `assets/cars/`, `assets/audio/` | driving agent |
+| `src/vehicles/vehicle.js`, `src/mobile.js`, `src/mobile.css`, `assets/cars/`, `assets/audio/` | driving agent |
 | `src/ui.js`, `src/ui.css`, `assets/ui/` | game-shell agent |
 | `src/hud.js` (the HUD's zones: one place for each kind of message; put a new message in a zone, don't position it yourself) | game-shell agent |
 | `src/traffic.js`, `assets/traffic/` | traffic agent |
 | `src/pedestrians.js`, `assets/peds/` (and removing the static pedestrians from `src/props.js`) | pedestrian agent |
 | `src/missions.js`, `assets/missions/`, plus small additions to `src/pedestrians.js` (scripted characters) and `src/ui.js` (menu entries, copy/tone) | missions agent |
-| `server/`, `src/online/`, plus a small model-builder export in `src/vehicle.js` | multiplayer agent |
-| `src/roadwear.js`, `assets/roadwear/`, plus small additions to `src/vehicle.js` (bump/jolt input, skid state) | road-wear agent |
+| `server/`, `src/online/`, plus a small model-builder export in `src/vehicles/vehicle.js` | multiplayer agent |
+| `src/roadwear.js`, `assets/roadwear/`, plus small additions to `src/vehicles/vehicle.js` (bump/jolt input, skid state) | road-wear agent |
 | `src/sea.js`, `assets/sea/` (water, shore, boats, drowning game over) | sea agent |
 | `src/horn.js`, `src/shouts.js` | lead |
 | `src/landmarks-city.js` (city-wide landmark models, instantiated per tile by world.js) | city landmarks agent |
@@ -32,7 +32,7 @@ Several agents work at once in this folder. Edit only the files you own.
 | `src/world.js`, `src/streets.js` | streaming agent |
 | `src/districts.js` | district agent |
 | `src/suca.js` (graffiti collectibles) | lead |
-| `src/vehicle-events.js` (ZEN gag, corse clandestine), `src/garage.js` | vehicles agent |
+| `src/vehicles/vehicle-events.js` (ZEN gag, corse clandestine), `src/vehicles/garage.js` | vehicles agent |
 | `assets/peds/px.js`, `assets/peds/head.js`, `assets/peds/figure.js` | sprites agent |
 | `src/daynight.js` (+ small hooks in props/buildings/vehicle/sea for night) | day/night agent |
 | `src/traffic.js`, `src/police.js`, `src/gags.js`, `src/carrozze.js`, `src/carretto.js`, `src/vendors.js`, `assets/traffic/models.js`, `assets/traffic/carretto-art.js` | police agent |

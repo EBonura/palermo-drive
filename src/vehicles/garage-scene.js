@@ -6,11 +6,11 @@
 //
 // GARAGES is the list of places. A new garage is one entry: an id, names, an unlock rule and a builder (see src/garage-officina.js for what the
 // builder returns). Only the officina exists so far. available() / select(id) are the stubs the unlock screen will use.
-import { clamp } from './math.js';
-import { vp } from './viewport.js';
+import { clamp } from '../math.js';
+import { vp } from '../viewport.js';
 import * as THREE from 'three';
 import { garage } from './garage.js';
-import { canvasTex, tickShared } from './vehicles/vehicle-art.js';
+import { canvasTex, tickShared } from './vehicle-art.js';
 import { buildOfficina } from './garage-officina.js';
 import { soft } from './garage-kit.js';
 

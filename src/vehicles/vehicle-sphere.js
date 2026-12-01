@@ -10,9 +10,9 @@
 // of snagging on it. The ball rolls on a smoothed surface (ground averaged over the footprint plus a kerb ramp), so kerbs, tile edges
 // and bumps become a soft rise of the body, never a stop. Steep ground acts like a wall (a slope limit) and the body is tilted to the
 // slope under its axles. The rest of the game still reads and writes the same car fields (x, z, vx, vz, th, w, vf, lift, ...).
-import { clamp, smoothstep as sstep } from './math.js';
+import { clamp, smoothstep as sstep } from '../math.js';
 import { WET_GRIP } from './vehicle-water.js';
-import { entries } from './engine/assets/compiled.js';
+import { entries } from '../engine/assets/compiled.js';
 import { getPlayerDrivingTuning } from './vehicle-tuning.js';
 
 const PI = Math.PI;

@@ -8,9 +8,9 @@
 //   group: the static room; turntable: a Group at the origin the scene turns, vehicle goes on its top (y = top); platform: the part of it the scene scales to the vehicle's size (radius is the size at scale 1);
 //   cam: { az } where the camera stands (angle from +z, radians); bounds: the box the camera stays in; lights: real lights for the vehicle.
 import * as THREE from 'three';
-import { canvasTex } from './vehicles/vehicle-art.js';
-import { rng } from './rng.js';
-import { clamp, smoothstep as smooth } from './math.js';
+import { canvasTex } from './vehicle-art.js';
+import { rng } from '../rng.js';
+import { clamp, smoothstep as smooth } from '../math.js';
 import { Bake, surface, disposeTree, blot, soft } from './garage-kit.js';
 import { createFriends } from './garage-friends.js';
 

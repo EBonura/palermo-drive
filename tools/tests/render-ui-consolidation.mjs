@@ -1,0 +1,53 @@
+﻿import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+// Reference traces describe the two independent implementations at 077719d.
+const daynight = readFileSync(new URL('../../src/daynight.js', import.meta.url), 'utf8');
+const discSource = daynight.match(/function paintLampDisc\(g, x, z, rad\) \{[\s\S]*?\n\}/)?.[0];
+assert.ok(discSource, 'lamp-disc painter');
+const disc = new Function(`${discSource}; return paintLampDisc;`)();
+function discTrace(args) {
+  const log = [], gradient = { addColorStop: (...v) => log.push(['stop', ...v]) };
+  const g = {
+    createRadialGradient: (...v) => (log.push(['gradient', ...v]), gradient),
+    set fillStyle(v) { log.push(['fillStyle', v === gradient]); },
+    fillRect: (...v) => log.push(['fillRect', ...v]),
+  };
+  disc(g, ...args);
+  return log;
+}
+for (const [x, z, r] of [[0, 0, 1], [9.33, -51.8, 13.2], [-239.12, 125.77, 0.5]]) {
+  assert.deepEqual(discTrace([x, z, r]), [
+    ['gradient', x, z, 0, x, z, r], ['stop', 0, 'rgba(255,0,0,0.5)'],
+    ['stop', 0.5, 'rgba(255,0,0,0.2)'], ['stop', 1, 'rgba(255,0,0,0)'],
+    ['fillStyle', true], ['fillRect', x - r, z - r, r * 2, r * 2],
+  ]);
+}
+
+const ui = readFileSync(new URL('../../src/ui.js', import.meta.url), 'utf8');
+const entrySource = ui.match(/  function enterTurntable\(screen\) \{[\s\S]*?\n  \}/)?.[0];
+assert.ok(entrySource, 'turntable entry');
+async function entryTrace(screen, initialBusy) {
+  const events = [];
+  const setup = new Function('events', `
+    let busy = ${initialBusy}, welPick = 'selected';
+    const gesture = () => events.push('gesture');
+    const go = (...args) => events.push(['go', ...args]);
+    const garageFrames = async n => events.push(['frames', n]);
+    const transition = f => (events.push('transition'), f());
+    ${entrySource}
+    return { run: screen => enterTurntable(screen), state: () => [busy, welPick] };
+  `);
+  const entry = setup(events);
+  entry.run(screen);
+  await new Promise(resolve => setImmediate(resolve));
+  return [events, entry.state()];
+}
+for (const screen of ['garage', 'welcome']) {
+  assert.deepEqual(await entryTrace(screen, true), [[], [true, 'selected']]);
+  assert.deepEqual(await entryTrace(screen, false), [
+    ['gesture', 'transition', ['go', screen, { push: true }], ['frames', 3]],
+    [false, screen === 'welcome' ? null : 'selected'],
+  ]);
+}
+console.log('Lamp-disc Canvas commands and turntable entry traces match 077719d.');

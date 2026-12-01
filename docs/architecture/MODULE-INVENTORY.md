@@ -160,7 +160,7 @@ The JSON retains every function and the first 20 entries of each ranking.
 | [`pedestrians.js:51` `createPedestrians`](../../src/pedestrians.js#L51) | 1,564 | 1,375 | 37 |
 | [`traffic.js:92` `createTraffic`](../../src/traffic.js#L92) | 1,400 | 1,297 | 10 |
 | [`ui.js:319` `setupUI`](../../src/ui.js#L319) | 1,161 | 1,045 | 63 |
-| [`vehicle.js:91` `createVehicle`](../../src/vehicle.js#L91) | 985 | 860 | 10 |
+| [`vehicle.js:91` `createVehicle`](../../src/vehicles/vehicle.js#L91) | 985 | 860 | 10 |
 
 | Highest function complexity | Complexity | Span |
 | --- | ---: | ---: |
@@ -170,7 +170,7 @@ The JSON retains every function and the first 20 entries of each ranking.
 | [`traffic.js:662` `control`](../../src/traffic.js#L662) | 188 | 192 |
 | [`pedestrians.js:961` `update`](../../src/pedestrians.js#L961) | 166 | 179 |
 | [`buildings.js:892` `run`](../../src/buildings.js#L892) | 164 | 110 |
-| [`vehicle.js:272` `physics`](../../src/vehicle.js#L272) | 164 | 220 |
+| [`vehicle.js:272` `physics`](../../src/vehicles/vehicle.js#L272) | 164 | 220 |
 
 ## Duplicate code verified at call sites
 

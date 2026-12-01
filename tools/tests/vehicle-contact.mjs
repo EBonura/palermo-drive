@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { resolveParkedContact } from '../../src/vehicle-contact.js';
+import { resolveParkedContact } from '../../src/vehicles/vehicle-contact.js';
 
 const parked = { pose: { x: 0, z: 0, th: 0, y: 10 }, length: 4, width: 2 };
 const driving = (x, z, th, vx, vz) => ({ x, z, th, vx, vz });

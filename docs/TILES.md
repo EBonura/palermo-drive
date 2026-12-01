@@ -266,7 +266,7 @@ Now (city-wide, from OSM `bridge=yes|viaduct|movable|aqueduct`, `tunnel=yes`, `l
   pour that drifts along the wall. The portals use the same concrete a little cleaner. One material for every tunnel (it replaced the flat one), so no draw call was added; the layer adds 1 MB
   to the array (1.3 with mips).
 - **Cars.** `car.deck` is the height of the deck or floor above the terrain (negative in a tunnel); `car.lift` includes it, so everything that adds `lift` to `groundY` (missions, mounts)
-  follows. Both driving models use it (`src/vehicle.js` classic, `src/vehicle-sphere.js`); driving off a deck is a free fall; the camera stays above the deck and under a tunnel roof.
+  follows. Both driving models use it (`src/vehicles/vehicle.js` classic, `src/vehicles/vehicle-sphere.js`); driving off a deck is a free fall; the camera stays above the deck and under a tunnel roof.
   Traffic on a road flagged `br` (graph edges carry it) is placed on the highest deck; pedestrians do not walk on decks (the street layers are cut there).
 - **Not done:** rail bridges (railways are not extracted), a `man_made=bridge` footprint, lamps and lane paint on tunnel floors, pedestrians on decks, tunnel portal frames,
   `layer` stacking beyond two levels at one point.
@@ -297,7 +297,7 @@ from the map; the Regione Siciliana CTR lines (`data/walls.json`) were prepared 
   thick (0.55 dry-stone, 0.5 retaining, 1.3 city wall); fences are 2.5 m panels with an alpha-tested texture: railing (dark bars), wooden, or mesh (OSM `fence_type` decides, else a hash).
 - **Runtime** (`src/fences.js`, wired in `src/world.js` buildFull and downgrade): per full tile one merged wall mesh plus at most three instanced fence meshes (at most 1,400 panels a
   tile, OSM first). All pieces go into the wall grid, so cars, traffic and pedestrians are stopped by walls and by intact fences. City walls (`c`) and retaining walls that hold up ground are solid at any speed, so are the walls of buildings and landmarks; the other walls break (below).
-- **Fences break.** The two collide() functions (`src/vehicle.js`, `src/vehicle-sphere.js`) ask `hooks.breakFence(seg, speedIntoIt, nx, nz, car)`: at 3 m/s and more the panel is smashed (it
+- **Fences break.** The two collide() functions (`src/vehicles/vehicle.js`, `src/vehicles/vehicle-sphere.js`) ask `hooks.breakFence(seg, speedIntoIt, nx, nz, car)`: at 3 m/s and more the panel is smashed (it
   flies off as a spinning piece, ten in the air at a time per fence style, gone after six seconds), the car loses a fifth of its speed into the fence, window event `pd-fence` fires, and the
   gap stays open for the session (`broken` ids survive a tile reloading). Slower, a fence is a wall. `hooks.tick` moves the flying pieces from the same physics step. `?nofences` hides
   all of it (debug).
@@ -375,7 +375,7 @@ Bridge decks, tunnel floors and the river trenches follow automatically (their e
 (the `track` strips, and every `path`, `footway`, `cycleway`, `bridleway` that is not beside a street (9 m) or among houses (28 m): the paths of the Favorita and the hills; `buildGravel`, per tile),
 2 grass (the `green` layer), 3 beach sand (the `sand` layer, a third channel of the 0.5 m surface mask: `t.sandb`), 4 rough ground (scrub, hillside, fields: everything else that is not surfaced).
 Each class has `[grip lost, drag per second, bump size, bump spacing]` in `SURF`: gravel 0.22 / 0.06, grass 0.38 / 0.14, sand 0.70 / 0.55, rough 0.50 / 0.20 (grip lost works like a pothole: `car.gripLoss` caps the cornering).
-`src/vehicle.js` (one line, in the longitudinal part shared with the sphere model): `aDrive *= 1 - 0.4 gripLoss`, `brakeA *= 1 - 0.5 gripLoss`, so the tyres spin and lock on loose ground (and a little after a pothole).
+`src/vehicles/vehicle.js` (one line, in the longitudinal part shared with the sphere model): `aDrive *= 1 - 0.4 gripLoss`, `brakeA *= 1 - 0.5 gripLoss`, so the tyres spin and lock on loose ground (and a little after a pothole).
 Measured on 55 m straights (full throttle 2.5 s, then full left at 14 m/s for 1.3 s): top speed 21.6 asphalt, 17.2 gravel, 17.7 grass, 9.6 sand; heading change in the carve 96, 85, 79, 75 degrees (before: 21.6, 17.4, 20.2, 18.8 and 95, 90, 84, 86).
 
 **Monte Pellegrino**: the OSM route from Via Isaac Rabin up Via Pietro Bonanno to the Santuario (9.3 km, 2,879 points every 3 m) and to the Castello Utveggio (6.9 km) is one connected drivable chain (unclassified, 6 m wide, then service roads of 4 m).

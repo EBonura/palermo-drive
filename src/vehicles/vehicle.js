@@ -11,26 +11,26 @@
 // Bikes bank into corners instead, pop wheelies on a launch and can be high-sided by a big pothole. The car just grips more.
 // The rolling-ball model in src/vehicle-sphere.js is the default for the yaw, grip, movement and wall part (same inputs and car fields); ?physics=classic gets the bicycle model.
 // ?speed=N scales every vehicle's speed and acceleration (default 1.5, 1 is the original feel); see SPEED_SCALE.
-import { entries } from './engine/assets/compiled.js';
+import { entries } from '../engine/assets/compiled.js';
 import { getPlayerDrivingTuning } from './vehicle-tuning.js';
 
 import * as THREE from 'three';
-import { D, groundY, hooks } from './core.js';
+import { D, groundY, hooks } from '../core.js';
 import { garage, cleanLook, lookKey, LIVERIES as ALL_LIVERIES, VEHICLES } from './garage.js';
-import { clamp, smoothstep as sstep } from './math.js';
-import { tickShared } from './vehicles/vehicle-art.js';
-import { buildVehicleModel, buildLocalRig, repaint, geoKey } from './vehicles/vehicle-models.js';
+import { clamp, smoothstep as sstep } from '../math.js';
+import { tickShared } from './vehicle-art.js';
+import { buildVehicleModel, buildLocalRig, repaint, geoKey } from './vehicle-models.js';
 import { createVehicleAudio } from './vehicle-audio.js';
-import { createRadioTablet, createNavigationPhone, createCockpitMirrors, createBusCabin } from './cockpit-display.js';
+import { createRadioTablet, createNavigationPhone, createCockpitMirrors, createBusCabin } from '../cockpit-display.js';
 import { createVehicleEvents } from './vehicle-events.js';
 import { createSphere } from './vehicle-sphere.js';
 import { createWater, WET_TOP, WET_GRIP } from './vehicle-water.js';   // floats: drive on the sea (src/vehicle-water.js)
 import { createAir, CAP as AIR_CAP } from './vehicle-air.js';   // wings: fly (src/vehicle-air.js)
 import { createTrails } from './vehicle-trails.js';   // vapour from the wing tips while flying (src/vehicle-trails.js)
-import { QUALITY } from './mobile.js';
-import { vp } from './viewport.js';
-import { createCameraClear } from './camera-clear.js';   // the chase camera stays under tunnel roofs, gate vaults and flyover decks
-import { sfx } from './sfx.js';
+import { QUALITY } from '../mobile.js';
+import { vp } from '../viewport.js';
+import { createCameraClear } from '../camera-clear.js';   // the chase camera stays under tunnel roofs, gate vaults and flyover decks
+import { sfx } from '../sfx.js';
 
 const PI = Math.PI, TAU = PI * 2;
 const lerp = (a, b, t) => a + (b - a) * t;

@@ -18,7 +18,7 @@ import { proj, freeCanvas } from './core.js';
 import { topY } from './bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
 import { parked } from './props.js';   // the cars parked along the kerbs: obstacles to steer round, and to run into
 import { footBlocksVehicleStep, FOOT_RADIUS } from './foot-collisions.js';
-import { resolveParkedContact } from './vehicle-contact.js';
+import { resolveParkedContact } from './vehicles/vehicle-contact.js';
 import { createGraph, CLASS } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
 import { buildModels, makeMaterial, busSignGeometry, buildPoliceModels, makePoliceDecal } from '../assets/traffic/models.js';

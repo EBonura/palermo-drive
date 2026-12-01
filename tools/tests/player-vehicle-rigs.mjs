@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import definitions from '../../assets/definitions/vehicles/player-rigs.json' with { type: 'json' };
 import sharedAssemblies from '../../assets/definitions/vehicles/ape-front.json' with { type: 'json' };
-import { validatePlayerVehicleRig, validatePlayerVehicleAssembly } from '../../src/vehicle-rig-data.js';
+import { validatePlayerVehicleRig, validatePlayerVehicleAssembly } from '../../src/vehicles/vehicle-rig-data.js';
 
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 const args = new Map(process.argv.slice(2).map(argument => argument.split('=')));
@@ -57,7 +57,7 @@ async function loadRuntime(root, profile = '') {
     return { ...result, url: url.href };
   } });
   try {
-    const [factory, garage] = await Promise.all(['vehicles/vehicle-models', 'garage'].map(name => {
+    const [factory, garage] = await Promise.all(['vehicles/vehicle-models', existsSync(path.join(root, 'src/vehicles/garage.js')) ? 'vehicles/garage' : 'garage'].map(name => {
       const url = new URL('src/' + name + '.js', project);
       if (profile) url.searchParams.set('vehicle-fixture', profile);
       return import(url);

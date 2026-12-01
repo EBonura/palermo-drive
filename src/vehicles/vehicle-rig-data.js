@@ -1,4 +1,4 @@
-import { isHexColor, isNonnegative, isPositive, isUnitInterval, validateFields } from './engine/assets/validation.js';
+import { isHexColor, isNonnegative, isPositive, isUnitInterval, validateFields } from '../engine/assets/validation.js';
 
 export const PLAYER_VEHICLE_RIG = 'player-vehicle-rig';
 export const PLAYER_VEHICLE_ASSEMBLY = 'player-vehicle-assembly';

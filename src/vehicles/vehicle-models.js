@@ -9,10 +9,10 @@ import { Kit, box, cyl, cylX, cylZ, sph, tor, plane, hexa, prism, PI, TAU } from
 import { MAT, colMat, paintedSet, paintSet, acquirePaintedSet, releasePaintedSet, neonMats, stkUV, plainMat, makePalette, dropPalette, paintMaterial } from './vehicle-art.js';
 import customization from '../../assets/vehicles/customization.json' with { type: 'json' };
 import wheelProfiles from '../../assets/vehicles/wheels.json' with { type: 'json' };
-import { cleanLook, partById } from '../garage.js';
-import { driver } from '../driver.js';
+import { cleanLook, partById } from './garage.js';
+import { driver } from './driver.js';
 import { entries } from '../engine/assets/compiled.js';
-import { validatePlayerVehicleRig, PLAYER_VEHICLE_RIG, PLAYER_VEHICLE_ASSEMBLY } from '../vehicle-rig-data.js';
+import { validatePlayerVehicleRig, PLAYER_VEHICLE_RIG, PLAYER_VEHICLE_ASSEMBLY } from './vehicle-rig-data.js';
 
 // ---------- shared assemblies ----------
 // One wheel: tyre + rim, in the wheel's own frame (the axle is the origin). style: 'lapa' whitewall, 'bike' alloy, 'car' flashy.
@@ -228,28 +228,31 @@ function addParts(K, M, P, A) {
   // --- stickers (original designs) ---
   const F = A.flank;
   if (P.stickers && F) {
+    const sides = (key, y, z, w, h, flip = false) => {
+      D(key, F.x, y, z, w, h, 'x+'); D(key, -F.x, y, z, w, h, 'x-', flip);
+    };
     const st = P.stickers;
     if (st === 'palermo') {
-      D('palermo', F.x, F.y, F.z, Math.min(F.l, F.h * 5), Math.min(F.l, F.h * 5) / 5.12, 'x+'); D('palermo', -F.x, F.y, F.z, Math.min(F.l, F.h * 5), Math.min(F.l, F.h * 5) / 5.12, 'x-');
+      sides('palermo', F.y, F.z, Math.min(F.l, F.h * 5), Math.min(F.l, F.h * 5) / 5.12);
       if (A.back) D('palermo', 0, A.back.y, A.back.z, A.back.w, A.back.w / 5.12, 'z-');
       if (A.top) D('palermo', 0, A.top.y, A.top.z, A.top.l, A.top.l / 5.12, 'y+z');
     } else if (st === 'rosanero' || st === 'scacchi') {
       const key = st === 'scacchi' ? 'chequer' : 'stripe', l = F.l, h = l / 9.3;
-      D(key, F.x, F.y - F.h * 0.1, F.z, l, h * 1.3, 'x+'); D(key, -F.x, F.y - F.h * 0.1, F.z, l, h * 1.3, 'x-');
-      D(key, F.x, F.y + F.h * 0.12, F.z, l, h * 0.8, 'x+'); D(key, -F.x, F.y + F.h * 0.12, F.z, l, h * 0.8, 'x-');
+      sides(key, F.y - F.h * 0.1, F.z, l, h * 1.3);
+      sides(key, F.y + F.h * 0.12, F.z, l, h * 0.8);
       if (A.top) for (const sx of [-0.14, 0.14]) D(key, sx, A.top.y, A.top.z, A.top.l, 0.12, 'y+z');
       if (A.hood) for (const sx of [-0.14, 0.14]) D(key, sx, A.hood.y, A.hood.z, A.hood.l, 0.12, 'y+z');
     } else if (st === 'trinacria') {
       const hh = Math.min(F.h * 1.05, F.l / 1.42), ww = hh * 1.42;
-      D('sun', F.x, F.y, F.z, ww, hh, 'x+'); D('sun', -F.x, F.y, F.z, ww, hh, 'x-');
+      sides('sun', F.y, F.z, ww, hh);
       if (A.hood) D('sun', 0, A.hood.y, A.hood.z, 0.7, 0.7 / 1.42, 'y+');
       if (A.front) D('sun', 0, A.front.y, A.front.z, A.front.w * 1.42, A.front.h, 'z+');
     } else if (st === 'fiamme') {
       const w = Math.min(F.l * 0.7, 1.3), hh = w * 0.24, z = F.z + F.l * 0.5 - w * 0.5 - 0.02;
-      D('flames', F.x, F.y - F.h * 0.1, z, w, hh, 'x+'); D('flames', -F.x, F.y - F.h * 0.1, z, w, hh, 'x-', true);
+      sides('flames', F.y - F.h * 0.1, z, w, hh, true);
     } else if (st === 'numero') {   // a race-number roundel on both flanks, the bonnet and the tail
       const d = Math.min(F.h * 1.35, F.l * 0.55, 0.5);
-      D('numero', F.x, F.y, F.z, d, d, 'x+'); D('numero', -F.x, F.y, F.z, d, d, 'x-');
+      sides('numero', F.y, F.z, d, d);
       if (A.hood) D('numero', 0, A.hood.y, A.hood.z, 0.5, 0.5, 'y+');
       if (A.back) D('numero', 0, A.back.y, A.back.z, Math.min(d, A.back.w * 0.5), Math.min(d, A.back.w * 0.5), 'z-');
     }

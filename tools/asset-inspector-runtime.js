@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { entries } from '../src/engine/assets/compiled.js';
-import { getPlayerDrivingTuning } from '../src/vehicle-tuning.js';
+import { getPlayerDrivingTuning } from '../src/vehicles/vehicle-tuning.js';
 
 function vehicleAnchors({ seats = [], exh = [], tails = [], ...anchors }) {
   const points = {};

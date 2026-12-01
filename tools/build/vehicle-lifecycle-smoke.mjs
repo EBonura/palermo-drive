@@ -232,7 +232,7 @@ async function verifyDrivenContact(id) {
 async function verifyTrafficContact(id) {
   await page.waitForFunction(() => game.traffic.vehicles.some(v => !v.dead && !v.fly && !v.cop && v.route[0] && !v.route[0].br), { timeout: 15000 });
   return page.evaluate(async id => {
-    const { resolveParkedContact } = await import('/src/vehicle-contact.js');
+    const { resolveParkedContact } = await import('/src/vehicles/vehicle-contact.js');
     const parked = game.pedestrianState.abandoned.find(v => v.id === id);
     const p = parked.pose;
     const v = game.traffic.vehicles.find(v => !v.dead && !v.fly && !v.cop && v.route[0] && !v.route[0].br);

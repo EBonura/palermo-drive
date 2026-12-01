@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { formatClock, showRaceResult } from './hud.js';
 import { Kit, box, sph } from './vehicles/vehicle-kit.js';
 import { carriageModel, makeMaterial } from '../assets/traffic/models.js';
-import { SPEED_SCALE as SS } from './vehicle.js';   // the player's speed scale (?speed=): opponents' speeds and accelerations follow it
+import { SPEED_SCALE as SS } from './vehicles/vehicle.js';   // the player's speed scale (?speed=): opponents' speeds and accelerations follow it
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 
 const { PAY_X } = economyData;

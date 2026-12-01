@@ -25,7 +25,7 @@ import * as THREE from 'three';
 import { formatClock, showRaceResult } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SEA_Y } from './sea.js';
-import { SPEED_SCALE as SS } from './vehicle.js';
+import { SPEED_SCALE as SS } from './vehicles/vehicle.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 
 const { PAY_X } = economyData;

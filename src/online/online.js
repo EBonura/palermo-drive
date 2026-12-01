@@ -20,7 +20,7 @@ import { createLink } from './link.js';
 import endpoints from '../../assets/online/endpoints.json' with { type: 'json' };
 import { createReach, describe, TEXT } from './status.js';   // why there is nobody: the relay is full, over for today, or cannot be reached
 import { IN, AUDIENCE_LOW, packInfo, helloFrame, infoFrame, sayFrame, toFrame, rosterFrame, stateFrame, readState, parseFrame, toBytes, cleanName as clean } from './wire.js';
-import { garage, VEHICLES, LIVERIES } from '../garage.js';
+import { garage, VEHICLES, LIVERIES } from '../vehicles/garage.js';
 import { townAt } from '../districts.js';
 import { createGuide } from '../route-guide.js';
 import { areaAt } from '../danger.js';

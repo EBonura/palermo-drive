@@ -36,7 +36,7 @@ fs.mkdirSync(OUT, { recursive: true });
 // ---- thresholds
 export const CFG = {
   STEP: 2,            // m between samples
-  CAR_R: 0.74,        // half width of the lapa (R in src/vehicle.js)
+  CAR_R: 0.74,        // half width of the lapa (R in src/vehicles/vehicle.js)
   MARGIN: 0.10,       // a wall closer than CAR_R + MARGIN to the line blocks it
   OFFROAD_RUN: 5,     // m of non-road before it counts
   LEVEL_STEP: 1.2,    // m of height change in one 2 m step (the car steps up onto a deck at most 1.2 m above it: hooks.level in src/bridges.js)

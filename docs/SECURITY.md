@@ -104,12 +104,12 @@ happens to them:
   the damage is misleading content and memory or CPU abuse (an enormous tile), not code execution. Fixed in `src/world.js` with this change on the `base` line:
   `base: (() => { const w = Q.get('worldurl'); try { const u = new URL(w, location.href); return w && (u.origin === location.origin || /^(localhost|127\.0\.0\.1)$/.test(u.hostname)) ? w : 'world/'; } catch (e) { return 'world/'; } })(),`
   (same site or a local server, for the dev workflow).
-- `src/vehicle.js` and `src/vehicle-sphere.js`: read; no network, storage or HTML use, nothing to list.
+- `src/vehicles/vehicle.js` and `src/vehicles/vehicle-sphere.js`: read; no network, storage or HTML use, nothing to list.
 - **`assets/ui/cover.html?mode=`** was written into `innerHTML` (`<img src="cover-src/bg-${mode}.jpg">`, `className = mode`): `?mode=x"onerror="…` was a DOM XSS. The build skips `*.html` under `assets/`, so it is not on the
   Pages site (checked in `dist/`), but it runs from the dev server. **Fixed**: `mode` is one of `landscape`, `portrait`, `logo`.
 - **`?debug`** exposes `window.game`, `window.__missions` and friends, and `?cash=`, `?own=all`, `?fakeprogress`, `?event=` change the player's own game. This is single-player and nothing is verified server-side, so
   it is cheating at worst (Info). The relay only relays positions.
-- **`src/driver.js`** (the saved driver): the saved picture was loaded with `img.src = s.png` for any string. **Fixed** (Low): only `data:image/png;base64,` is accepted.
+- **`src/vehicles/driver.js`** (the saved driver): the saved picture was loaded with `img.src = s.png` for any string. **Fixed** (Low): only `data:image/png;base64,` is accepted.
 
 ### 9. What the public Pages site exposes (Info, one fix)
 
@@ -252,4 +252,4 @@ Open:
 ## What changed in this audit (files)
 
 `.github/workflows/pages.yml`, `.github/dependabot.yml` (new), `.gitignore`, `tools/autopush.sh`, `tools/build/build.mjs` (CSP and referrer meta), `tools/context.py` (User-Agent), `src/buildings.js` (`?photomap=`),
-`src/driver.js` (saved picture), `assets/ui/cover.html` (`?mode=`), `docs/SECURITY.md` (this file). Not touched, listed above with lines: `src/world.js` 52 and 234. Local only: `data/mapillary_token` set to mode 600.
+`src/vehicles/driver.js` (saved picture), `assets/ui/cover.html` (`?mode=`), `docs/SECURITY.md` (this file). Not touched, listed above with lines: `src/world.js` 52 and 234. Local only: `data/mapillary_token` set to mode 600.

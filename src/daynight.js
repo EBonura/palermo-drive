@@ -185,6 +185,12 @@ function radial(stops, size = 64) {
   g.fillStyle = gr; g.fillRect(0, 0, size, size);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+// Both light fields paint the same lamp pool in their own pixel coordinates.
+function paintLampDisc(g, x, z, rad) {
+  const gr = g.createRadialGradient(x, z, 0, x, z, rad);
+  gr.addColorStop(0, 'rgba(255,0,0,0.5)'); gr.addColorStop(0.5, 'rgba(255,0,0,0.2)'); gr.addColorStop(1, 'rgba(255,0,0,0)');
+  g.fillStyle = gr; g.fillRect(x - rad, z - rad, rad * 2, rad * 2);
+}
 function beamTex() { // bright at the bottom (near the lamp), fading with distance and sideways
   const w = 64, h = 128, c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d'), img = g.createImageData(w, h);
@@ -528,9 +534,8 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
         const cv = document.createElement('canvas'); cv.width = Math.ceil(W * S); cv.height = Math.ceil(H * S);
         const g = cv.getContext('2d');
         const disc = (px, pz, pr) => {
-          const x = (px - X0) * S, z = (pz - Z0) * S, rad = pr * 1.1 * S, gr = g.createRadialGradient(x, z, 0, x, z, rad);
-          gr.addColorStop(0, 'rgba(255,0,0,0.5)'); gr.addColorStop(0.5, 'rgba(255,0,0,0.2)'); gr.addColorStop(1, 'rgba(255,0,0,0)');
-          g.fillStyle = gr; g.fillRect(x - rad, z - rad, rad * 2, rad * 2);
+          const x = (px - X0) * S, z = (pz - Z0) * S, rad = pr * 1.1 * S;
+          paintLampDisc(g, x, z, rad);
         };
         const paintField = () => {   // everything known so far: the first paint, and again on a restored GL context
           g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round';
@@ -644,9 +649,8 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     }
     const L = wLamps.get(ck(i, j));
     if (L) for (let k = 0; k < L.length; k += 3) {
-      const x = L[k] * WS, z = L[k + 1] * WS, rad = L[k + 2] * 1.1 * WS, gr = g.createRadialGradient(x, z, 0, x, z, rad);
-      gr.addColorStop(0, 'rgba(255,0,0,0.5)'); gr.addColorStop(0.5, 'rgba(255,0,0,0.2)'); gr.addColorStop(1, 'rgba(255,0,0,0)');
-      g.fillStyle = gr; g.fillRect(x - rad, z - rad, rad * 2, rad * 2); any = true;
+      const x = L[k] * WS, z = L[k + 1] * WS, rad = L[k + 2] * 1.1 * WS;
+      paintLampDisc(g, x, z, rad); any = true;
     }
     if (any || win.lit[s]) { renderer.copyTextureToTexture(win.src, win.tex, null, win.at.set((i & 15) * WC, (j & 15) * WC)); win.lit[s] = any ? 1 : 0; }   // (a cell with nothing on it is already black)
     win.painted++;

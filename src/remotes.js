@@ -6,7 +6,7 @@
 // its latest snapshot, carried on by predict(), and its buffer follows the network's jitter, not the time between snapshots.
 import { clamp } from './math.js';
 import * as THREE from 'three';
-import { LIVERIES as ALL_LIVERIES } from './garage.js';
+import { LIVERIES as ALL_LIVERIES } from './vehicles/garage.js';
 import { predict } from './predict.js';
 
 const DELAY = 150;             // interpolation buffer, ms: the least. Each remote's own buffer follows how often its snapshots really come (gap and jitter, below), so a car
