@@ -4,6 +4,7 @@
 // drifts, two wheels and close calls. Hitting pedestrians or cars costs nothing. Pay goes to the Garage wallet through 'pd-fare' (src/garage.js).
 // createFares(X) -> { start(slot), update(dt), stop(), active(), stigghiola() }; X is the context built in src/missions.js.
 import { esc } from './esc.js';
+import { formatClock, missionDistance } from './hud.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 
@@ -206,11 +207,11 @@ export function createFares(X) {
     else if (f.phase === 'drop') { f.dropT -= dt; if (f.dropT <= 0) { X.endEvent(f.total > 0); return; } }
     if (!f) return;
     // hud
-    const tgt = f.phase === 'ride' ? f.dest : f.slot, dist = Math.hypot(tgt.x - car.x, tgt.z - car.z), ds = dist >= 1000 ? (dist / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(dist / 5) * 5 + ' m';
+    const tgt = f.phase === 'ride' ? f.dest : f.slot, dist = Math.hypot(tgt.x - car.x, tgt.z - car.z), ds = missionDistance(dist);
     if (f.phase === 'ride') {
       const m = Math.max(0, f.left);
       hud.set({ label: f.slot.title || (f.urgent ? T('Uiginti!', 'Urgent!') : f.sub === 'tourist' ? T('Puaittali a manciari', 'Take them to eat') : f.sub === 'pulle' ? T('A pulle', 'A pulle') : f.sub === 'nightc' ? (f.cl && f.cl.label ? T(f.cl.label[0], f.cl.label[1]) : T('Cliente ri nuttata', 'Night client')) : T('Cuoisa in taxi', 'Taxi ride')),
-        title: f.dest.name, sub: (f.dest.addr ? f.dest.addr + '  ·  ' : '') + ds, time: Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0'), low: m < 12, frac: f.left / f.limit,
+        title: f.dest.name, sub: (f.dest.addr ? f.dest.addr + '  ·  ' : '') + ds, time: formatClock(m), low: m < 12, frac: f.left / f.limit,
         target: f.dest, ledger: [T('Cuoisa ', 'Fare ') + eur(f.base + f.tips), T('Ncassu ', 'Total ') + eur(X.earned())] });
       X.aim(f.dest.x, f.dest.z, true);
     } else if (f.phase === 'board') { hud.set({ label: f.slot.title || T('Acchianunu', 'Boarding'), title: f.dest.name, sub: '', time: '', frac: null, target: null }); X.aim(0, 0, false); }

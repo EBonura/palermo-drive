@@ -1,5 +1,6 @@
 // Food and pub hunts share pickup, return and cleanup. Rave leaves reuse the pickups before a timed hand-off.
 import * as THREE from 'three';
+import { formatClock } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { esc } from './esc.js';
 import { FOOD_ART } from './item-art.js';
@@ -230,7 +231,7 @@ function createReturnHunt(X, isPub) {
       const target = X.seekAt() || pickups.nearest(e.items, isPub ? slot : { x: slot.x, z: slot.z });
       X.aim(target.x, target.z, true);
       const remaining = Math.max(0, e.left), limit = isPub ? e.time : food.seconds, count = isPub ? e.total : food.count;
-      const time = Math.floor(remaining / 60) + ':' + String(Math.floor(remaining % 60)).padStart(2, '0');
+      const time = formatClock(remaining);
       hud.set({ label: T('Attruova ' + e.item.it, 'Find the ' + e.item.en), title: iname(e.item) + '  ' + e.got + ' / ' + count,
         sub: isPub ? who : slot.name, time, low: remaining < 15, frac: e.left / limit, target });
     } else if (e.phase === 'return') {

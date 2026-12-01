@@ -10,6 +10,7 @@
 // places and dominated the director; src/missions.js makes the hunt slots from HUNT_PLACES only. Nothing is built while the job is not running (setup makes plain slot records only).
 // Words are [italian, english] pairs; the first is Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026 (the document "new mission lines to rewrite").
 import * as THREE from 'three';
+import { formatClock, missionDistance } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { JOBS, KIND_COLOR } from './event-calls.js';
 import { SNAP } from './event-routes.js';
@@ -124,8 +125,8 @@ export default function setup(X) {
       if (r.phase === 'ride') {
         r.left -= dt;
         const d = Math.hypot(car.x - r.dest.x, car.z - r.dest.z), m = Math.max(0, r.left);
-        hudO.label = tx(L.label); hudO.title = r.dest.name; hudO.sub = ITEMS[r.slot.item][X.lang()] + '  ·  ' + (d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m');
-        hudO.time = Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0'); hudO.low = m < 12; hudO.frac = r.left / r.limit; hudO.target = r.dest; hudO.ledger = r.ledger; hud.set(hudO);
+        hudO.label = tx(L.label); hudO.title = r.dest.name; hudO.sub = ITEMS[r.slot.item][X.lang()] + '  ·  ' + missionDistance(d);
+        hudO.time = formatClock(m); hudO.low = m < 12; hudO.frac = r.left / r.limit; hudO.target = r.dest; hudO.ledger = r.ledger; hud.set(hudO);
         X.aim(r.dest.x, r.dest.z, true);
         if (d < beacon.R && speed() < 2.0) finish(r, true); else if (r.left <= 0) finish(r, false);
         return;
@@ -158,7 +159,7 @@ export default function setup(X) {
     const bonus = Math.round(r.base * 0.9 * clamp(r.left / r.limit, 0, 1) * 2) / 2, total = r.base + bonus; r.total = total; X.addFare(total);
     r.mesh.visible = false;
     const d = r.dest, sp = X.sideSpot({ x: d.x, z: d.z, dx: d.dx, dz: d.dz, w: d.w }, d.w / 2 + 1.5);   // the customer waits on the kerb and takes the parcel
-    if (sp) { r.customer = pedestrians.spawnScripted(pick(['suit', 'suit2', 'signora', 'ragazzo', 'shopper', 'nonno']), sp.x, sp.z); if (r.customer >= 0) { pedestrians.face(r.customer, car.x, car.z); say(tx(pick(THANKS)), () => { const i = pedestrians.info(r.customer); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: groundAt(car.x, car.z) + 2.4, z: car.z }; }, 0.4); } }
+    if (sp) { r.customer = pedestrians.spawnScripted(pick(['suit', 'suit2', 'signora', 'ragazzo', 'shopper', 'nonno']), sp.x, sp.z); if (r.customer >= 0) { pedestrians.face(r.customer, car.x, car.z); say(tx(pick(THANKS)), X.charHead(r.customer), 0.4); } }
     hud.result(`<h3>${esc(d.name)}</h3>
       <div class="row"><span>${esc(tx(L.base))}</span><span>${eur(r.base)}</span></div>
       <div class="row"><span>${esc(tx(L.bonus))}</span><span>+ ${eur(bonus)}</span></div>

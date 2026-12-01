@@ -6,6 +6,7 @@
 // The text is Palermitan, written by an agent: it is all in assets/missions/lines.json (RAVE_LINES, CALL.rave, CALL.leaf) and in the T(...) calls below, for the owner to correct.
 // createRaveEvents(X, rave) -> { start(slot), update(dt), stop(), active() }
 import * as THREE from 'three';
+import { formatClock, missionDistance } from './hud.js';
 import { SNAP } from './event-routes.js';
 import { leafArt } from './item-art.js';
 import { createHuntItems } from './event-hunts.js';
@@ -28,8 +29,7 @@ export function createRaveEvents(X, rave) {
   let e = null, pedHit = false;
   if (pedestrians.onKnock) pedestrians.onKnock(() => { pedHit = true; });
   const pickups = createHuntItems(X, '#7ad65a'), homeBeacon = pickups.home;
-  const mmss = m => Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0');
-  const dist = (x, z) => { const d = Math.hypot(x - car.x, z - car.z); return d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m'; };
+  const dist = (x, z) => missionDistance(Math.hypot(x - car.x, z - car.z));
   const headAt = (x, z, h = 2.4) => () => ({ x, y: groundAt(x, z) + h, z });
 
   // the two speaker stacks on the back of the lapa (they follow the vehicle's pose)
@@ -66,7 +66,7 @@ export function createRaveEvents(X, rave) {
       if (e.left <= 0) { finish(false, 'late'); return; }
       if (Math.hypot(car.x - e.dest.x, car.z - e.dest.z) < 12 && v < 7) { finish(true); return; }
       X.aim(e.dest.x, e.dest.z, true);
-      hud.set({ label: T('Casse pû rave', 'Speakers for the rave'), title: e.dest.name, sub: dist(e.dest.x, e.dest.z), time: mmss(Math.max(0, e.left)), low: e.left < 40, frac: e.left / e.limit, target: e.dest,
+      hud.set({ label: T('Casse pû rave', 'Speakers for the rave'), title: e.dest.name, sub: dist(e.dest.x, e.dest.z), time: formatClock(Math.max(0, e.left)), low: e.left < 40, frac: e.left / e.limit, target: e.dest,
         ledger: [T('Casse ', 'Speakers ') + Math.round(e.integ) + '%'] });
     } else {
       X.aim(0, 0, false);
@@ -171,17 +171,17 @@ export function createRaveEvents(X, rave) {
       e.left -= dt; X.aim(A.x, A.z, true);
       if (e.left <= 0) { finishLeaf(false, 'late'); return; }
       if (Math.hypot(car.x - A.x, car.z - A.z) < 140) { startHunt(); return; }
-      hud.set({ label: T('I fuogghi allegri', 'The happy leaves'), title: A.name, sub: dist(A.x, A.z), time: mmss(Math.max(0, e.left)), low: e.left < 40, frac: e.left / e.limit, target: A });
+      hud.set({ label: T('I fuogghi allegri', 'The happy leaves'), title: A.name, sub: dist(A.x, A.z), time: formatClock(Math.max(0, e.left)), low: e.left < 40, frac: e.left / e.limit, target: A });
     } else if (e.phase === 'hunt') {
       e.left -= dt; pickups.collect(e, tookLeaf, X.vehicle); pickups.updateMatrices(e);
       if (e.left <= 0 || e.got >= e.total) { if (e.got === 0) finishLeaf(false, 'none'); else startHand(); return; }
       const nl = X.seekAt() || pickups.nearest(e.items, e.anchor); X.aim(nl.x, nl.z, true);
-      hud.set({ label: T('Attruova i fuogghi allegri', 'Find the happy leaves'), title: T('Fuogghi ', 'Leaves ') + e.got + ' / ' + e.total, sub: A.name, time: mmss(Math.max(0, e.left)), low: e.left < 15, frac: e.left / HUNT_TIME, target: nl });
+      hud.set({ label: T('Attruova i fuogghi allegri', 'Find the happy leaves'), title: T('Fuogghi ', 'Leaves ') + e.got + ' / ' + e.total, sub: A.name, time: formatClock(Math.max(0, e.left)), low: e.left < 15, frac: e.left / HUNT_TIME, target: nl });
     } else if (e.phase === 'hand') {
       e.left -= dt; X.aim(A.x, A.z, true);
       if (Math.hypot(car.x - A.x, car.z - A.z) < homeBeacon.R && speed() < handoffSpeed) { finishLeaf(true); return; }
       if (e.left <= 0) { finishLeaf(false, 'late'); return; }
-      hud.set({ label: T('Puaittali ô cumpari', 'Take them to the pal'), title: A.name, sub: e.got + ' ' + T('fuogghi', 'leaves'), time: mmss(Math.max(0, e.left)), low: e.left < 15, frac: e.left / HAND_TIME, target: A });
+      hud.set({ label: T('Puaittali ô cumpari', 'Take them to the pal'), title: A.name, sub: e.got + ' ' + T('fuogghi', 'leaves'), time: formatClock(Math.max(0, e.left)), low: e.left < 15, frac: e.left / HAND_TIME, target: A });
     } else {
       X.aim(0, 0, false); hud.set({ label: e.pay > 0 ? T('Grazzi!', 'Thank you!') : T('Finiu', 'Over'), title: A.name, sub: '', time: '', frac: null, target: null });
       if (e.pay > 0 && !e.leave && e.thanks < 2.2) { e.leave = 1; leaveTogether(); }

@@ -15,6 +15,7 @@
 // The first press of a button on a page is what makes the browser announce a pad ('gamepadconnected'): the popup says so, and says so again when it goes.
 import { vp } from './viewport.js';
 import { T } from './lang.js';
+import { directionKeys, visibleControls } from './hud.js';
 
 const root = document.documentElement;
 const KEYNAME = { Enter: 'Enter', Escape: 'Escape', Backspace: 'Backspace', Tab: 'Tab', Space: ' ', Equal: '=', Minus: '-', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', ShiftLeft: 'Shift' };
@@ -103,8 +104,6 @@ export function setupGamepad({ game, car, turnFootView }) {
     const a = list.indexOf(document.activeElement), n = list[Math.max(0, Math.min(list.length - 1, a < 0 ? 0 : a + (d === 'up' || d === 'left' ? -1 : 1)))];
     if (n) { n.focus({ preventScroll: true }); n.scrollIntoView?.({ block: 'nearest' }); }
   }
-  const dlgItems = () => { const d = document.querySelector('[aria-modal="true"]'); return d ? [...d.querySelectorAll('button, input')].filter(e => e.offsetParent !== null && !e.disabled) : []; };
-  const listItems = () => [...document.querySelectorAll('.mpx-list .mpx-go')].filter(e => e.offsetParent !== null && !e.disabled);
   let wheelSel = -1;
   function wheelMark(i) {
     const s = wheelEl(); if (!s) { wheelSel = -1; return; }
@@ -169,8 +168,11 @@ export function setupGamepad({ game, car, turnFootView }) {
       if (dUp) tap('KeyT'); if (dDown) tap('KeyB'); if (dLeft) tap('KeyN'); if (dRight) tap('KeyM');
       return;
     }
-    if (c === 'offer') { if (A) tap('KeyY'); if (B) tap('KeyN'); return; }
-    if (c === 'arrive') { if (A) tap('Enter'); if (B) tap('Escape'); return; }
+    if (c === 'offer' || c === 'arrive') {
+      if (A) tap(c === 'offer' ? 'KeyY' : 'Enter');
+      if (B) tap(c === 'offer' ? 'KeyN' : 'Escape');
+      return;
+    }
     if (c === 'wheel') {
       const s = wheelEl(), n = s ? s.querySelectorAll('g[role=menuitem]').length : 0;
       const vx = (dir.right ? 1 : 0) - (dir.left ? 1 : 0) || (Math.abs(ax) > 0.5 ? ax : 0), vy = (dir.down ? 1 : 0) - (dir.up ? 1 : 0) || (Math.abs(ay) > 0.5 ? ay : 0);
@@ -180,11 +182,12 @@ export function setupGamepad({ game, car, turnFootView }) {
       return;
     }
     if (c === 'list' || c === 'dialog') {
-      const items = c === 'list' ? listItems() : dlgItems();
+      const container = c === 'list' ? document : document.querySelector('[aria-modal="true"]');
+      const items = container ? visibleControls(container, c === 'list' ? '.mpx-list .mpx-go' : 'button, input').filter(element => !element.disabled) : [];
       if (!items.includes(document.activeElement) && items.length && (dir.up || dir.down || dir.left || dir.right || A)) {   // the first touch lands on the first one
         items[0].focus({ preventScroll: true }); for (const d in dir) repeat('n' + d, dir[d], t, () => {}); return;
       }
-      for (const d of ['up', 'down', 'left', 'right']) repeat('n' + d, dir[d], t, () => { walk(items, d); });
+      for (const d in directionKeys) repeat('n' + d, dir[d], t, () => { walk(items, d); });
       if (A) { const a = document.activeElement; if (items.includes(a)) { if (a.tagName === 'INPUT') a.focus(); else a.click(); } }
       if (B || START) tap('Escape');
       return;
@@ -202,8 +205,7 @@ export function setupGamepad({ game, car, turnFootView }) {
       return;
     }
     // the menus, the Garage, the title: the keys of the keyboard
-    const K = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
-    for (const d in K) repeat('m' + d, dir[d], t, () => tap(K[d]));
+    for (const d in directionKeys) repeat('m' + d, dir[d], t, () => tap(directionKeys[d]));
     if (A) {   // on a vehicle in the Garage, A is the green button under the list (Personalizza, buy), as the focus has already chosen the vehicle
       const go = (document.activeElement?.dataset?.gx || '').startsWith('base:') && document.querySelector('[data-name=garage].on .gx-go, [data-name=garage].on .gx-need');   // (the "Servono altri" box answers with a no)
       if (go) go.click(); else tap('Enter');
@@ -215,7 +217,7 @@ export function setupGamepad({ game, car, turnFootView }) {
   // LB and RB turn the tabs of a screen (the Garage's categories and the driver's, the tabs of Options), as on a console
   function tabStep(d) {
     const sc = document.querySelector('.pd-screen.on'); if (!sc) return;
-    const tabs = [...sc.querySelectorAll('[data-gx^="tab:"], [data-gx^="dtab:"], .pd-otab')].filter(e => e.offsetParent !== null);
+    const tabs = visibleControls(sc, '[data-gx^="tab:"], [data-gx^="dtab:"], .pd-otab');
     if (tabs.length < 2) return;
     const at = tabs.findIndex(e => e.getAttribute('aria-pressed') === 'true' || e.getAttribute('aria-selected') === 'true');
     const n = tabs[(Math.max(0, at) + d + tabs.length) % tabs.length];

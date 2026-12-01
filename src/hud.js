@@ -15,4 +15,52 @@
 //   gauges   under it: the speed and the nitro bar, one compact row
 // Not in a zone: the big centre words (countdown, GOL, one at a time by nature), full-screen scenes (gang block, game over, transitions), and what belongs to the world:
 // the balloons (src/shouts.js) and the arrow to the target (event-hud edgeArrow), which keep inside the free part of the screen and go under the zones.
+import { sfx } from './sfx.js';
+
 export const zone = name => document.querySelector('#hud .hz-' + name);
+
+export const directionKeys = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+export const visibleControls = (root, selector) => [...root.querySelectorAll(selector)].filter(element => element.offsetParent !== null);
+
+export function formatClock(seconds, tenths = false) {
+  const clock = Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+  return tenths ? clock + '.' + String(Math.floor((seconds % 1) * 10)) : clock;
+}
+
+export function missionDistance(metres) {
+  return metres >= 1000 ? (metres / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(metres / 5) * 5 + ' m';
+}
+
+export function showRaceResult(state, label, finished, T, hud) {
+  const { place, prize, t } = state;
+  const title = finished ? T(place + '° posto!', 'Place ' + place + '!') : T('Tempo scaduto', 'Time is up');
+  const time = finished ? formatClock(t, true) : '';
+  state.hudO = { frac: null, target: null, label, title, sub: '', time };
+  hud.result(`<h3>${title}</h3>
+      <div class="row"><span>${T('Tempo', 'Time')}</span><span>${time || '-'}</span></div>
+      <div class="row tot"><span>${prize > 0 ? T('Premio', 'Prize') : T('Niente premio, ritenta', 'No prize, try again')}</span><span>${prize > 0 ? '€ ' + prize : ''}</span></div>`, 5.5, prize > 0 ? 'cash' : 'fail');
+  if (finished && place === 1) hud.burst();
+}
+
+let flash;
+export function createPipMeter(pips, colorFor, soundAt = 1) {
+  let filled = -1;
+  return count => {
+    if (count === filled) return;
+    if (filled >= 0 && count > filled) {
+      if (count >= soundAt) sfx('heat');
+      for (let i = filled; i < count; i++) {
+        const pip = pips[i];
+        if (!pip) continue;
+        pip.classList.remove('pd-pop'); void pip.offsetWidth; pip.classList.add('pd-pop');
+      }
+      if (!flash) {
+        flash = document.createElement('div'); flash.id = 'pd-pips-flash'; document.body.appendChild(flash);
+      }
+      flash.style.boxShadow = `inset 0 0 70px 14px ${colorFor(count)}`;
+      flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
+    }
+    filled = count;
+    pips.forEach((pip, i) => pip.classList.toggle('f', i < count));
+  };
+}

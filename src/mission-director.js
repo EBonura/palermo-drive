@@ -7,7 +7,7 @@
 //   A new job type is one module that calls director.add (and, when it runs its own event, sets X.kinds[kind] = { start(slot), update(dt), stop(), tick(dt) }): see docs/missions-director.md.
 //   X.offer is the slot whose call was answered: src/event-calls.js puts a caller on a job's kerb only for that one.
 // Test link: ?call rings 3 s after the start instead of FIRST (and ?call=<type> asks for that type first: food, fare, urgent or one a module added; &street makes every ride one from anywhere).
-import { JOBS, KIND_COLOR } from './event-calls.js';
+import { availableByTime, JOBS, KIND_COLOR } from './event-calls.js';
 import { createStreetFares } from './fare-street.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 import huntRules from '../assets/missions/collect-hunts.json' with { type: 'json' };
@@ -46,7 +46,7 @@ export function createDirector(X, { slots, fares, card }) {
   function place(kind, far = FAR, ok) {
     const t = X.now(), night = X.isNight(), fx = Math.sin(car.th), fz = Math.cos(car.th), c = [];
     for (const s of slots) {
-      if (s.kind !== kind || t < s.coolUntil || (s.night && !night) || (s.day && night) || (ok && !ok(s))) continue;
+      if (s.kind !== kind || t < s.coolUntil || !availableByTime(s, night) || (ok && !ok(s))) continue;
       const d = dist(s); if (d < NEAR || d > far) continue;
       c.push([Math.abs(d - BEST) + (((s.x - car.x) * fx + (s.z - car.z) * fz) < 0 ? 250 : 0), s]);
     }

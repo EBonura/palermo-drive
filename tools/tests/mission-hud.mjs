@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { createPipMeter, formatClock, missionDistance, showRaceResult } from '../../src/hud.js';
+
+const samples = [0, 0.1, 0.999, 1, 1.99, 14.99, 15, 59.99, 60, 61.25, 99.02, 5960.75];
+for (const seconds of samples) {
+  const baseline = Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+  assert.equal(formatClock(seconds), baseline);
+  assert.equal(formatClock(seconds, true), baseline + '.' + String(Math.floor((seconds % 1) * 10)));
+}
+assert.deepEqual([0, 2.499, 2.5, 987.5, 999, 1000, 1049, 1051, 11102].map(missionDistance),
+  ['0 m', '0 m', '5 m', '990 m', '1000 m', '1,0 km', '1,0 km', '1,1 km', '11,1 km']);
+
+const trace = [];
+const element = id => ({ id, style: {}, get offsetWidth() { trace.push([id, 'layout']); return 1; }, classList: {
+  toggle: (...args) => trace.push([id, 'toggle', ...args]),
+  add: css => trace.push([id, 'add', css]), remove: css => trace.push([id, 'remove', css]),
+} });
+const flash = element('flash');
+globalThis.document = { createElement: () => flash, body: { appendChild: node => trace.push([node.id, 'append']) } };
+const eyes = Array.from({ length: 5 }, (_, i) => element('eye' + i));
+const sirens = Array.from({ length: 5 }, (_, i) => element('siren' + i));
+const eyeCount = createPipMeter(eyes, count => count === 5 ? 'red' : 'orange', 3);
+const sirenCount = createPipMeter(sirens, () => 'pink');
+const fill = (prefix, count) => Array.from({ length: 5 }, (_, i) => [prefix + i, 'toggle', 'f', i < count]);
+const pop = id => [[id, 'remove', 'pd-pop'], [id, 'layout'], [id, 'add', 'pd-pop']];
+const flashSteps = [['flash', 'remove', 'on'], ['flash', 'layout'], ['flash', 'add', 'on']];
+
+eyeCount(0); eyeCount(0); sirenCount(1);
+assert.deepEqual(trace.splice(0), [...fill('eye', 0), ...fill('siren', 1)]);
+eyeCount(2);
+assert.deepEqual(trace.splice(0), [...pop('eye0'), ...pop('eye1'), ['pd-pips-flash', 'append'], ...flashSteps, ...fill('eye', 2)]);
+assert.match(flash.style.boxShadow, /orange$/);
+eyeCount(5);
+assert.deepEqual(trace.splice(0), [...pop('eye2'), ...pop('eye3'), ...pop('eye4'), ...flashSteps, ...fill('eye', 5)]);
+assert.match(flash.style.boxShadow, /red$/);
+eyeCount(1); sirenCount(2); sirenCount(2);
+assert.deepEqual(trace.splice(0), [...fill('eye', 1), ...pop('siren1'), ...flashSteps, ...fill('siren', 2)]);
+assert.match(flash.style.boxShadow, /pink$/);
+
+const T = (_it, en) => en, hud = { result: (...args) => trace.push(['result', ...args]), burst: () => trace.push(['burst']) };
+const win = { place: 1, prize: 165, t: 60.25 }, loss = { place: 5, prize: 0, t: 300 };
+showRaceResult(win, 'Pedalò race', true, T, hud);
+showRaceResult(loss, 'Sprint', false, T, hud);
+assert.deepEqual(win.hudO, { frac: null, target: null, label: 'Pedalò race', title: 'Place 1!', sub: '', time: '1:00.2' });
+assert.deepEqual(loss.hudO, { frac: null, target: null, label: 'Sprint', title: 'Time is up', sub: '', time: '' });
+assert.deepEqual(trace.splice(0), [
+  ['result', '<h3>Place 1!</h3>\n      <div class="row"><span>Time</span><span>1:00.2</span></div>\n      <div class="row tot"><span>Prize</span><span>€ 165</span></div>', 5.5, 'cash'],
+  ['burst'],
+  ['result', '<h3>Time is up</h3>\n      <div class="row"><span>Time</span><span>-</span></div>\n      <div class="row tot"><span>No prize, try again</span><span></span></div>', 5.5, 'fail'],
+]);
+
+const { availableByTime, holdToAccept } = await import('../../src/event-calls.js');
+const slot = { holdT: 0 };
+let reads = 0, velocity = 2.19;
+const speed = () => { reads++; return velocity; };
+assert.equal(holdToAccept(slot, true, speed, 0.35), false);
+assert.equal(holdToAccept(slot, true, speed, 0.001), true);
+assert.equal(holdToAccept(slot, false, speed, 1), false);
+assert.equal(reads, 2, 'unarmed or out-of-range does not request speed');
+assert.equal(slot.holdT, 0);
+velocity = 2.2;
+assert.equal(holdToAccept(slot, true, speed, 1), false);
+assert.equal(slot.holdT, 0);
+for (const night of [true, false]) {
+  assert.equal(availableByTime({}, night), true);
+  assert.equal(availableByTime({ night: true }, night), night);
+  assert.equal(availableByTime({ day: true }, night), !night);
+  assert.equal(availableByTime({ day: true, night: true }, night), false);
+}
+
+console.log('Mission clock, race results, caller thresholds and eye/siren animation match the legacy contract.');

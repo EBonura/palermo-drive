@@ -10,7 +10,6 @@ import missionLinesData from '../assets/missions/lines.json' with { type: 'json'
 
 const { CALL, FRIEND, NIGHT_CLIENTS, HORNS_LINES } = missionLinesData;
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[(Math.random() * a.length) | 0];
 const TOURIST_POOL = ['tourist', 'tourist2', 'tourist', 'tourist2', 'borsa', 'signora2', 'teen2', 'kid2'];
@@ -23,6 +22,13 @@ const SPAWN_R = 210, DROP_R = 330, MAX_CALLERS = 6, ACCEPT_R = 8, PASS_R = 13;  
 export const KIND_COLOR = COLORS;
 export const JOBS = new Set(['fare', 'urgent', 'food']);   // the jobs: they reach the lapa as a call wherever it is; every other kind is an encounter that waits at its place
 
+export const availableByTime = (slot, night) => (!slot.night || night) && (!slot.day || !night);
+
+export function holdToAccept(slot, nearAndArmed, speed, dt) {
+  slot.holdT = nearAndArmed && speed() < 2.2 ? (slot.holdT || 0) + dt : 0;
+  return slot.holdT > 0.35;
+}
+
 export function createCalls(X) {
   const { car, pedestrians, speed, say } = X;
   let slots = [], tcool = 0, markT = 0, armed = false;   // armed: the lapa has been driven since the last event (starting next to a caller does not accept at once)
@@ -30,7 +36,6 @@ export function createCalls(X) {
   callBeacon.beam.scale.set(0.15, 1, 0.15);   // a thin column: the lapa often starts right next to it
   let beaconSlot = null;
   const present = () => { let n = 0; for (const s of slots) n += s.callers.length; return n; };
-  const headOf = id => () => { const i = pedestrians.info(id); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: X.groundAt(car.x, car.z) + 2.4, z: car.z }; };
 
   function variantFor(s) {
     const night = X.isNight();
@@ -82,16 +87,16 @@ export function createCalls(X) {
     const t = X.now(), night = X.isNight();
     for (const s of slots) {
       if (s.kind === 'race') continue;
-      const d = Math.hypot(car.x - s.x, car.z - s.z), ready = allowed && t >= s.coolUntil && (!s.night || night) && (!s.day || !night) && (!JOBS.has(s.kind) || X.offer === s);   // a job has a caller only once its call was answered (src/mission-director.js)
+      const d = Math.hypot(car.x - s.x, car.z - s.z), ready = allowed && t >= s.coolUntil && availableByTime(s, night) && (!JOBS.has(s.kind) || X.offer === s);   // a job has a caller only once its call was answered (src/mission-director.js)
       if (!ready) { if (s.callers.length) despawn(s); continue; }
       if (s.callers.length) {
         if (d > DROP_R) { despawn(s); continue; }
         for (const id of s.callers) pedestrians.setBounce(id, d < 130);
         s.shoutT -= dt;
-        if (s.shoutT <= 0 && d < 75) { s.shoutT = rand(6, 10); say(lineFor(s), headOf(s.callers[0]), 0); }
+        if (s.shoutT <= 0 && d < 75) { s.shoutT = rand(6, 10); say(lineFor(s), X.charHead(s.callers[0]), 0); }
         if (d < nd) { nd = d; nearest = s; }
         if (s.kind === 'penna') { if (armed && X.held !== s && d < PASS_R && !(car.agl > 2)) accepted = s; }   // passing by is enough: they stop the lapa (src/event-penna.js)
-        else if (armed && X.held !== s && d < ACCEPT_R && speed() < 2.2) { s.holdT = (s.holdT || 0) + dt; if (s.holdT > 0.35) accepted = s; } else s.holdT = 0;
+        else if (holdToAccept(s, armed && X.held !== s && d < ACCEPT_R, speed, dt)) accepted = s;
       } else if (doSpawn && d < SPAWN_R && present() < MAX_CALLERS && car.type !== 'sulky') spawn(s);
     }
     // the nearest caller gets the pink ring
@@ -104,7 +109,7 @@ export function createCalls(X) {
     if (markT <= 0) {
       markT = 1;
       for (const s of slots) {
-        const d = Math.hypot(car.x - s.x, car.z - s.z), want = allowed && (JOBS.has(s.kind) ? X.offer === s : d < 750) && t >= s.coolUntil && (!s.night || night) && (!s.day || !night);
+        const d = Math.hypot(car.x - s.x, car.z - s.z), want = allowed && (JOBS.has(s.kind) ? X.offer === s : d < 750) && t >= s.coolUntil && availableByTime(s, night);
         if (want && !s.marker) s.marker = X.addMarker(s.x, s.z, COLORS[s.kind], 6, undefined, s.kind === 'festino' ? 'carro' : s.kind);
         else if (!want && s.marker) { X.dropMarker(s.marker); s.marker = null; }
       }

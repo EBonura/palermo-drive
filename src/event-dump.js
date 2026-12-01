@@ -8,6 +8,7 @@
 // the T(...) calls below, for the owner to correct; the title is the owner's.
 // createDumpEvents(X, dump) -> { start(slot), update(dt), stop(), leashed(), active() }
 import { SNAP } from './event-routes.js';
+import { formatClock, missionDistance } from './hud.js';
 import { PIT, YARD, FLOOR_D, dumpDepth } from './discarica-ground.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
@@ -23,9 +24,7 @@ const GIVE_T = 3.4, MOMENT_T = 0.5, STAY_T = 1.3, FALL_MAX = 6.5, CARD_T = 4.6, 
 export function createDumpEvents(X, dump) {
   const { car, pedestrians, T, hud, eur, speed, say, vehicle } = X;
   let e = null, token = 0;
-  const mmss = m => Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0');
-  const dist = (x, z) => { const d = Math.hypot(x - car.x, z - car.z); return d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m'; };
-  const headOf = id => () => { const i = pedestrians.info(id); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: X.groundAt(car.x, car.z) + 2.4, z: car.z }; };
+  const dist = (x, z) => missionDistance(Math.hypot(x - car.x, z - car.z));
   const rim = () => { const s = SNAP['dump:rim']; return s ? { x: s[0], z: s[1] } : { x: PIT.x - 48, z: PIT.z }; };
   const inYard = () => car.x > YARD.x0 - 6 && car.x < YARD.x1 + 6 && car.z > YARD.z0 - 6 && car.z < YARD.z1 + 6;
   const moment = k => { if (vehicle && vehicle.camMoment) vehicle.camMoment(k); };
@@ -56,7 +55,7 @@ export function createDumpEvents(X, dump) {
     e.t += dt;
     const F = dump.state;
     if (e.phase === 'give') {
-      if (!e.told && e.t > 0.3) { e.told = true; if (e.cit >= 0) { say(pick(DL.give), headOf(e.cit), 0); say(pick(DL.sendoff), headOf(e.cit), 2.2); } }
+      if (!e.told && e.t > 0.3) { e.told = true; if (e.cit >= 0) { say(pick(DL.give), X.charHead(e.cit), 0); say(pick(DL.sendoff), X.charHead(e.cit), 2.2); } }
       X.aim(0, 0, false);
       hud.set({ label: label(), title: T('Â discarica!', 'To the landfill!'), sub: '', time: '', frac: null, target: null });
       if (e.t > GIVE_T) begin();
@@ -69,7 +68,7 @@ export function createDumpEvents(X, dump) {
       if (!e.atYard && inYard()) { e.atYard = true; hud.toast(T('Bbaiecca!', 'Throw yourself in!'), T('Ddà ’n funnu', 'Down there')); say(pick(DL.rim), X.driverPos, 0.6); }
       if (e.left <= 0) { finish(false, 'late'); return; }
       if (e.atYard) X.aim(PIT.x, PIT.z, true); else X.aim(r.x, r.z, true);
-      hud.set({ label: label(), title: e.atYard ? T('A vasca', 'The cell') : T('Discarica ri Bellolampo', 'Bellolampo landfill'), sub: dist(e.atYard ? PIT.x : r.x, e.atYard ? PIT.z : r.z), time: mmss(Math.max(0, e.left)), low: e.left < 40, frac: e.left / e.limit, target: e.atYard ? { x: PIT.x, z: PIT.z } : r });
+      hud.set({ label: label(), title: e.atYard ? T('A vasca', 'The cell') : T('Discarica ri Bellolampo', 'Bellolampo landfill'), sub: dist(e.atYard ? PIT.x : r.x, e.atYard ? PIT.z : r.z), time: formatClock(Math.max(0, e.left)), low: e.left < 40, frac: e.left / e.limit, target: e.atYard ? { x: PIT.x, z: PIT.z } : r });
       return;
     }
     if (e.phase === 'fall') {

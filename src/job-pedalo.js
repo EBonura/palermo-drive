@@ -20,6 +20,7 @@
 //   Test link: ?debug&pedalo=1 puts the lapa on the sand at the start and, with &auto, starts the race 3 s later (the boats also show by night then).
 //   Words are [Italian, English] pairs; the first is Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026 (the document "new mission lines to rewrite"); the countdown and result words are the land races' own.
 import * as THREE from 'three';
+import { formatClock, showRaceResult } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SEA_Y } from './sea.js';
 import { SPEED_SCALE as SS } from './vehicle.js';
@@ -139,7 +140,6 @@ function makePath(ctrl) {
 export default function setup(X) {
   const { scene, car, vehicle, hud, T, params } = X;
   const water = vehicle.water, isWater = (x, z) => !!water && water.isWater(x, z);   // false until the coastline is in: nothing is built before that
-  const fmtT = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0') + '.' + String(Math.floor((t % 1) * 10));
   const DBG = params.has('pedalo'), VM = VMAX * SS / 1.5;
 
   // ---- the course, built once from the shore frame
@@ -287,7 +287,7 @@ export default function setup(X) {
       rivals(dt, true);
       if (S.state === 'race') {
         let rank = 1; for (const b of racers) if (b.done || b.total > S.total) rank++; S.rank = rank;
-        while (S.cpi < BUOYS.length && S.total >= cps[S.cpi]) { hud.toast(T('Boa ', 'Buoy ') + (S.cpi + 1) + '/' + BUOYS.length, fmtT(S.t)); S.cpi++; markNext(S.cpi < BUOYS.length ? S.cpi : -1); }
+        while (S.cpi < BUOYS.length && S.total >= cps[S.cpi]) { hud.toast(T('Boa ', 'Buoy ') + (S.cpi + 1) + '/' + BUOYS.length, formatClock(S.t, true)); S.cpi++; markNext(S.cpi < BUOYS.length ? S.cpi : -1); }
         if (S.total >= path.L - 6 || (S.cpi >= BUOYS.length && Math.hypot(car.x - path.x[path.N - 1], car.z - path.z[path.N - 1]) < 16)) endRace(true); else if (S.t > 50 + path.L / 6) endRace(false);
       } else if (S.state === 'finish') { S.resultT -= dt; if (S.resultT <= 0) leave(); }
     }
@@ -295,7 +295,7 @@ export default function setup(X) {
     const ci = Math.min(S.cpi, BUOYS.length), a = path.at(cps[ci]), tx = a.tx, tz = a.tz, px = ci < BUOYS.length ? buoyW[ci][0] : a.x, pz = ci < BUOYS.length ? buoyW[ci][1] : a.z;
     if ((S.hudT -= dt) <= 0 && S.state !== 'finish') {
       S.hudT = 0.1;
-      S.hudO = { label: T('Cuoisa ri pedalò', 'Pedalò race'), title: S.state === 'count' ? '' : S.rank + ' / ' + (racers.length + 1), sub: Math.round(Math.max(0, path.L - S.total)) + ' m', time: S.state === 'race' ? fmtT(S.t) : '', frac: clamp(S.total / path.L, 0, 1), target: { x: px, z: pz } };
+      S.hudO = { label: T('Cuoisa ri pedalò', 'Pedalò race'), title: S.state === 'count' ? '' : S.rank + ' / ' + (racers.length + 1), sub: Math.round(Math.max(0, path.L - S.total)) + ' m', time: S.state === 'race' ? formatClock(S.t, true) : '', frac: clamp(S.total / path.L, 0, 1), target: { x: px, z: pz } };
     }
     if (S.hudO) { hud.set(S.hudO); if (S.hudO.target) { S.hudO.target.x = px; S.hudO.target.z = pz; X.aim(px, pz, S.state === 'race'); beacon.set(px, pz); beacon.show(S.state === 'race'); hoopSet(px, pz, tx, tz, S.state === 'race'); } }
   }
@@ -319,11 +319,7 @@ export default function setup(X) {
     S.prize = finished ? (PRIZE[S.place - 1] || 0) * PAY_X : 0;
     if (S.prize > 0) { vehicle.garage.credit(S.prize); car.floats = true; }   // the wallet, as the land races do (it is not a fare); the credit makes the Garage re-read the saved look, which drops the floats at once
     X.addRaceResult('pedalo', finished && S.place === 1);
-    S.hudO = { frac: null, target: null, label: T('Cuoisa ri pedalò', 'Pedalò race'), title: finished ? T(S.place + '° posto!', 'Place ' + S.place + '!') : T('Tempo scaduto', 'Time is up'), sub: '', time: finished ? fmtT(S.t) : '' };
-    hud.result(`<h3>${finished ? T(S.place + '° posto!', 'Place ' + S.place + '!') : T('Tempo scaduto', 'Time is up')}</h3>
-      <div class="row"><span>${T('Tempo', 'Time')}</span><span>${finished ? fmtT(S.t) : '-'}</span></div>
-      <div class="row tot"><span>${S.prize > 0 ? T('Premio', 'Prize') : T('Niente premio, ritenta', 'No prize, try again')}</span><span>${S.prize > 0 ? '€ ' + S.prize : ''}</span></div>`, 5.5, S.prize > 0 ? 'cash' : 'fail');
-    if (finished && S.place === 1) hud.burst();
+    showRaceResult(S, T('Cuoisa ri pedalò', 'Pedalò race'), finished, T, hud);
     beacon.show(false); hoopSet(0, 0, 0, 1, false); markNext(-1);
   }
   async function leave() {   // back to the sand with the lapa as it was

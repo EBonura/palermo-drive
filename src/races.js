@@ -7,6 +7,7 @@
 // carrozza (horse carriage) is the traffic model of assets/traffic/models.js.
 // createRaces(X) -> { slots, update(dt, allowed) -> slot to start | null, start(slot), stop(), active(), stageOf() }
 import * as THREE from 'three';
+import { formatClock, showRaceResult } from './hud.js';
 import { Kit, box, sph } from './vehicle-kit.js';
 import { buildModels, makeMaterial } from '../assets/traffic/models.js';
 import { SPEED_SCALE as SS } from './vehicle.js';   // the player's speed scale (?speed=): opponents' speeds and accelerations follow it
@@ -233,7 +234,6 @@ export function createRaces(X) {
   }
 
   // ---- the race
-  const fmtT = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0') + '.' + String(Math.floor((t % 1) * 10));
   async function teleportTo(x, z, th) {
     if (X.world) await new Promise(res => { const t = setTimeout(res, 9000); X.world.teleport(x, z, () => { clearTimeout(t); res(); }); });
     vehicle.teleport(x, z, th);
@@ -288,7 +288,7 @@ export function createRaces(X) {
       rivalsUpdate(dt, true);
       if (S.state === 'race') {
         let rank = 1; for (const r of S.rivals) if (r.done || r.total > S.total) rank++; S.rank = rank;
-        while (S.cpi < S.cps.length - 1 && S.total >= S.cps[S.cpi]) { hud.toast(T('Checkpoint', 'Checkpoint'), fmtT(S.t)); S.cpi++; }
+        while (S.cpi < S.cps.length - 1 && S.total >= S.cps[S.cpi]) { hud.toast(T('Checkpoint', 'Checkpoint'), formatClock(S.t, true)); S.cpi++; }
         if (S.total >= S.finishS) endRace(true); else if (S.t > 40 + S.finishS / 9) endRace(false);
       } else if (S.state === 'finish') {
         S.resultT -= dt;
@@ -300,7 +300,7 @@ export function createRaces(X) {
     if ((S.hudT -= dt) <= 0 && S.state !== 'finish') {
       S.hudT = 0.1;
       const lap = S.laps > 1 ? clamp(Math.floor(Math.max(0, S.total) / trk.L) + 1, 1, S.laps) : 1, left = Math.max(0, S.finishS - S.total), n = S.rivals.length + 1;
-      S.hudO = { label: T(S.def.name, S.def.en), title: (S.state === 'count' ? '' : S.rank + ' / ' + n) + (S.laps > 1 ? '   ' + T('Giro ', 'Lap ') + lap + '/' + S.laps : ''), sub: Math.round(left) + ' m', time: S.state === 'race' ? fmtT(S.t) : '', frac: clamp(S.total / S.finishS, 0, 1), target: { x: ax, z: az } };
+      S.hudO = { label: T(S.def.name, S.def.en), title: (S.state === 'count' ? '' : S.rank + ' / ' + n) + (S.laps > 1 ? '   ' + T('Giro ', 'Lap ') + lap + '/' + S.laps : ''), sub: Math.round(left) + ' m', time: S.state === 'race' ? formatClock(S.t, true) : '', frac: clamp(S.total / S.finishS, 0, 1), target: { x: ax, z: az } };
     }
     if (S.hudO) { hud.set(S.hudO); if (S.hudO.target) { S.hudO.target.x = ax; S.hudO.target.z = az; X.aim(ax, az, S.state === 'race'); if (beacon) { beacon.set(ax, az); beacon.show(S.state === 'race'); hoopSet(ax, az, a.tx, a.tz, S.state === 'race'); } } }
   }
@@ -347,11 +347,7 @@ export function createRaces(X) {
     S.prize = finished ? (S.def.prize[S.place - 1] || 0) * PAY_X : 0;
     if (S.prize > 0) vehicle.garage.credit(S.prize);
     X.addRaceResult(S.def.id, finished && S.place === 1);
-    S.hudO = { frac: null, target: null, label: T(S.def.name, S.def.en), title: finished ? T(S.place + '° posto!', 'Place ' + S.place + '!') : T('Tempo scaduto', 'Time is up'), sub: '', time: finished ? fmtT(S.t) : '' };
-    hud.result(`<h3>${finished ? T(S.place + '° posto!', 'Place ' + S.place + '!') : T('Tempo scaduto', 'Time is up')}</h3>
-      <div class="row"><span>${T('Tempo', 'Time')}</span><span>${finished ? fmtT(S.t) : '-'}</span></div>
-      <div class="row tot"><span>${S.prize > 0 ? T('Premio', 'Prize') : T('Niente premio, ritenta', 'No prize, try again')}</span><span>${S.prize > 0 ? '€ ' + S.prize : ''}</span></div>`, 5.5, S.prize > 0 ? 'cash' : 'fail');
-    if (finished && S.place === 1) hud.burst();
+    showRaceResult(S, T(S.def.name, S.def.en), finished, T, hud);
     if (beacon) beacon.show(false); hoopSet(0, 0, 0, 1, false);
   }
   async function leave() {

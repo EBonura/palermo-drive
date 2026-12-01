@@ -11,6 +11,7 @@ import { hooks } from './core.js';
 import { PUB_ROUTES } from './pub-routes.js';
 import { buildFrontIter } from './pub-fronts.js';
 import { createErrand } from './event-hunts.js';
+import { holdToAccept } from './event-calls.js';
 import { createRadio } from './radio.js';
 import { createNotes } from './pub-notes.js';
 import { onAudioRecover } from './audio-recover.js';
@@ -186,7 +187,7 @@ export function createPubs(X, { game }) {
         if (dc < nd) { nd = dc; nearest = v; }
         // Taverna, Magione and Monkey have their door in a piazza 20 to 50 m from the road, which the lapa cannot reach from it: there the road point (the pin on the map, where the errand ends) counts too
         const here = dc < ACCEPT_R || (Math.hypot(v.kerb.x - v.slot.x, v.kerb.z - v.slot.z) > ACCEPT_R && Math.hypot(car.x - v.slot.x, car.z - v.slot.z) < ACCEPT_R);
-        if (armed && X.held !== v.slot && here && speed() < 2.2) { v.slot.holdT += dt; if (v.slot.holdT > 0.35) accepted = v.slot; } else v.slot.holdT = 0;
+        if (holdToAccept(v.slot, armed && X.held !== v.slot && here, speed, dt)) accepted = v.slot;
       } else if (slow && d < OFFER_R && car.type !== 'sulky') spawnCaller(v);
     }
     buildFronts();
@@ -217,7 +218,7 @@ export function createPubs(X, { game }) {
   function clear() { for (const v of venues) { dropCaller(v); dropCrowd(v); if (v.slot.marker) { X.dropMarker(v.slot.marker); v.slot.marker = null; } } }
   // the music of the houses that have one: made on first use, they load their file only when the lapa is close
   for (const v of venues) if (v.def.music) v.music = createMusic(v.def, v.door, game, car, X.camera);
-  const api = { get building() { return cur; }, venues, slots: venues.map(v => v.slot), update, start, updateEvent: dt => errand.update(dt), stop, clear, cheer, errand, arm: () => { armed = true; }, disarm: () => { armed = false; } };
+  const api = { get building() { return cur; }, venues, slots: venues.map(v => v.slot), update, start, updateEvent: errand.update, stop, clear, cheer, errand, arm: () => { armed = true; }, disarm: () => { armed = false; } };
   X.pubs = api;
   return api;
 }

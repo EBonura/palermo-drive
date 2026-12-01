@@ -10,9 +10,9 @@
 import * as THREE from 'three';
 import { garage } from './garage.js';
 import { dangerAt, areaId, covered, resetTrouble, trouble, gang } from './danger.js';
-import { createDangerHud, popPips } from './danger-hud.js';   // the area, its diamonds and the gang row, above the police row in the same capsule
+import { createDangerHud } from './danger-hud.js';
 import { vp } from './viewport.js';
-import { zone } from './hud.js';
+import { createPipMeter, zone } from './hud.js';
 import { li as langIdx } from './lang.js';   // one language at a time (src/lang.js)
 import { sfx } from './sfx.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
@@ -278,7 +278,8 @@ export function createPolice(env, T) {
   // the words of the police line: the one place to change them
   const WANTED_TEXT = { escaped: 'SEMINATI!', seen: 'SBIRRI!', alert: 'ACCURA…', hidden: 'RIESTA AMMUCCIATU…' };
   const elT = hud.querySelector('.pw-t'), pips = [...hud.querySelectorAll('.pw-pips i')], elBar = hud.querySelector('.pw-bar b');
-  let hLevel = -1, hSeen = null, hText = '', hBar = -1;
+  const fillPips = createPipMeter(pips, () => 'rgba(232,85,154,.55)');
+  let hSeen = null, hText = '', hBar = -1;
   function drawHud() {
     const lv = level(), shown = (lv > 0 || toastT > 0) && !covered();
     dangerHud.draw();
@@ -286,7 +287,7 @@ export function createPolice(env, T) {
     if (!shown) return;
     const txt = toastT > 0 && lv === 0 ? WANTED_TEXT.escaped : seen ? WANTED_TEXT.seen : startT > time && !pursuers().length ? WANTED_TEXT.alert : WANTED_TEXT.hidden;
     if (txt !== hText) { hText = txt; elT.textContent = txt; hud.classList.toggle('clear', toastT > 0 && lv === 0); }
-    if (lv !== hLevel) { if (lv > hLevel && hLevel >= 0) { sfx('heat'); popPips(pips, hLevel, lv, 'rgba(232,85,154,.55)'); } hLevel = lv; pips.forEach((p, i) => p.classList.toggle('f', i < lv)); }
+    fillPips(lv);
     const sn = seen && lv > 0;
     if (sn !== hSeen) { hSeen = sn; hud.classList.toggle('seen', sn); }
     const bar = Math.round(heat / 5 * 100);

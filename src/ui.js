@@ -21,6 +21,7 @@ import { KIND_COLOR } from './event-calls.js';   // the colour of each kind of m
 import { getLang, setLang } from './lang.js';   // the one language at a time (src/lang.js)
 import { sfx } from './sfx.js';
 import { STATIONS } from './radio.js';   // the radio's stations, for the Options row
+import { directionKeys, visibleControls } from './hud.js';
 
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
 
@@ -599,7 +600,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     ui.dataset.screen = cur || '';
     if (typeof kickBars === 'function') kickBars();   // the bar may have come on screen
   }
-  function focusables(name = cur) { return name ? [...screens[name].querySelectorAll('[data-nav]')].filter(e => e.offsetParent !== null) : []; }
+  function focusables(name = cur) { return name ? visibleControls(screens[name], '[data-nav]') : []; }
   function go(name, { push = false, back = false } = {}) {
     if (cur && push) stack.push(cur);
     if (!push && !back) stack = [];
@@ -1336,7 +1337,8 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
 
   // ---- input: keyboard, gamepad, pointer ----
   const setKb = on => root.classList.toggle('pd-kb', on);
-  const KEYMAP = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
+  const KEYMAP = { ...Object.fromEntries(Object.entries(directionKeys).map(([direction, key]) => [key, direction])),
+    KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
     Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyP: 'pause' };
   function move(dir) {
     if (cur === 'credits') { rollPause = now() + 3500; if (dir === 'up' || dir === 'down') { roll.scrollBy({ top: dir === 'up' ? -90 : 90 }); return; } }
@@ -1363,9 +1365,9 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   }
   // The side menu is one column (Up/Down walk it in order); the radio buttons on top, the Missions and Collections pair and the quick buttons are rows for Left/Right.
   function sideMove(dir, a) {
-    const side = screens.side, vis = list => list.filter(e => e.offsetParent !== null);
-    const col = vis([...side.querySelectorAll('.pd-bpow, .pd-sidelist > .pd-btn, .pd-sidepair > .pd-btn:first-child, .pd-qbtn:first-child')]);
-    const row = a.closest('.pd-quick') ? vis([...side.querySelectorAll('.pd-qbtn')]) : a.closest('.pd-np') ? [...side.querySelectorAll('.pd-np .pd-bbtn')] : a.closest('.pd-sidepair') ? [...a.parentNode.children] : null;
+    const side = screens.side;
+    const col = visibleControls(side, '.pd-bpow, .pd-sidelist > .pd-btn, .pd-sidepair > .pd-btn:first-child, .pd-qbtn:first-child');
+    const row = a.closest('.pd-quick') ? visibleControls(side, '.pd-qbtn') : a.closest('.pd-np') ? [...side.querySelectorAll('.pd-np .pd-bbtn')] : a.closest('.pd-sidepair') ? [...a.parentNode.children] : null;
     const i = row ? row.indexOf(a) : -1;
     if (dir === 'left' || dir === 'right') { if (row) row[clamp(i + (dir === 'left' ? -1 : 1), 0, row.length - 1)].focus({ preventScroll: true }); return true; }
     const at = a.closest('.pd-quick') ? col.length - 1 : a.closest('.pd-np') ? 0 : a.closest('.pd-sidepair') ? col.indexOf(a.parentNode.firstElementChild) : col.indexOf(a);
@@ -1381,9 +1383,8 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     if (a === 'pause' && game.state === 'pause') return closePause();
     if (a === 'back') { if (cur === 'garage' && garageUI.back()) return; if (cur === 'start' && startView === 'map' && startMap.closePop()) return; if (cur === 'missions' && closeAsk()) return; if (stack.length) goBack(); else if (game.state === 'pause') closePause(); return; }
     if (a === 'ok') { const el = document.activeElement; if (cur && screens[cur] && el && el.closest && screens[cur].contains(el)) el.click(); return; }
-    if (['up', 'down', 'left', 'right'].includes(a)) { if (cur === 'start' && startView === 'map') startMap.key(MAPKEY[a]); else move(a); }
+    if (Object.hasOwn(directionKeys, a)) { if (cur === 'start' && startView === 'map') startMap.key(directionKeys[a]); else move(a); }
   }
-  const MAPKEY = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
   addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return; // a text field (the driver's name in the Garage, the name card of src/online/online.js) types normally; it handles its own Enter and Escape
     if (e.ctrlKey || e.metaKey || e.altKey) return;

@@ -5,7 +5,7 @@
 // createDangerHud(car) -> { els: [hood, gang], draw() }; draw() every frame (it only touches the page when something changed). Same on a phone and a desktop.
 import { dangerAt, areaAt, covered, trouble, TUNE } from './danger.js';
 import { townAt } from './districts.js';
-import { sfx } from './sfx.js';
+import { createPipMeter } from './hud.js';
 
 const CSS = `
   /* one more eye or siren lit (the owner, 22 Nov 2026): the new pip pops and the screen's edge flashes in the row's colour */
@@ -57,13 +57,6 @@ const WORDS = {
 const HOOD_C = ['#9fd39a', '#f2d36b', '#f0a04b', '#ef6a4b', '#ff3b5c'];   // quiet green to ZEN red
 const EX_MS = 5000;   // "neighbourhood danger" is spelt out for this long after the area changes, then only the diamonds stay
 
-// the pop and the edge flash, shared with the police row (src/police.js)
-let flashEl = null;
-export function popPips(pips, from, to, color) {
-  for (let i = Math.max(0, from); i < to; i++) { const p = pips[i]; if (!p) continue; p.classList.remove('pd-pop'); void p.offsetWidth; p.classList.add('pd-pop'); }
-  if (!flashEl) { flashEl = document.createElement('div'); flashEl.id = 'pd-pips-flash'; document.body.appendChild(flashEl); }
-  flashEl.style.boxShadow = `inset 0 0 70px 14px ${color}`; flashEl.classList.remove('on'); void flashEl.offsetWidth; flashEl.classList.add('on');
-}
 export function createDangerHud(car) {
   const css = document.createElement('style'); css.textContent = CSS; document.head.appendChild(css);
   const hood = document.createElement('div'); hood.id = 'pd-hood';
@@ -72,7 +65,8 @@ export function createDangerHud(car) {
   gang.innerHTML = '<svg class="pg-ico" viewBox="0 0 24 24"><path d="M2 12c3-5 7-7 10-7s7 2 10 7c-3 5-7 7-10 7s-7-2-10-7z" fill="none" stroke="#ffc27a" stroke-width="1.8" stroke-linejoin="round"/><circle class="pu" cx="12" cy="12" r="3.2" fill="#ef6a4b"/></svg><div class="pg-t"></div><span class="pg-pips"><i></i><i></i><i></i><i></i><i></i></span><div class="pg-bar"><b></b></div>';
   const elN = hood.querySelector('.ph-n'), elLv = hood.querySelector('.ph-lv'), elT = hood.querySelector('.ph-t');
   const elG = gang.querySelector('.pg-t'), elBar = gang.querySelector('.pg-bar b'), pips = [...gang.querySelectorAll('.pg-pips i')];
-  let on = null, name = '', lv = -1, filled = -1, lang = '', ex = 0, gOn = false, gKey = '', gBar = -1;
+  const fillPips = createPipMeter(pips, count => count >= 5 ? 'rgba(255,59,43,.6)' : 'rgba(255,150,60,.5)', 3);
+  let on = null, name = '', lv = -1, lang = '', ex = 0, gOn = false, gKey = '', gBar = -1;
   function draw() {
     const shown = !covered();
     if (shown !== on) { on = shown; hood.classList.toggle('on', shown); }
@@ -85,7 +79,7 @@ export function createDangerHud(car) {
     if (l !== lv) { lv = l; elLv.textContent = l; hood.style.setProperty('--hc', HOOD_C[l - 1] || HOOD_C[0]); }
     // the eyes: 20 points each, so the first one opens with the first damage; the row shows from there, as the police row does from the first siren
     const f = tr.score > 0 ? Math.min(5, Math.ceil(tr.score / (TUNE.max / 5) - 1e-6)) : 0;
-    if (f !== filled) { if (f > filled && filled >= 0 && f >= 3) sfx('heat'); if (f > filled && filled >= 0) popPips(pips, filled, f, f >= 5 ? 'rgba(255,59,43,.6)' : 'rgba(255,150,60,.5)'); filled = f; pips.forEach((p, i) => p.classList.toggle('f', i < f)); }
+    fillPips(f);
     const safe = tr.stage < 3 && tr.safe > 0, row = safe ? 'safe' : f > 0 ? tr.stage : 0;
     if ((row !== 0) !== gOn) { gOn = row !== 0; gang.classList.toggle('on', gOn); }
     if (!gOn) { gKey = ''; return; }

@@ -699,6 +699,13 @@ function build(env) {
   X.kinds = {}; X.slots = slots; X.start = slot => startEvent(slot); X.snapRoad = snapRoad; X.findSpot = findSpot; X.walls2d = walls2d; X.game = game; X.proj = env.proj;   // for the job modules
   const director = X.director = createDirector(X, { slots, fares, card: createCallCard({ T, eur }) });   // the jobs come as calls (src/mission-director.js)
   pubs = createPubs(X, { game });
+  const builtInEvents = new Map(Object.entries({
+    fare: fares, urgent: fares, food,
+    pub: { start: pubs.start, update: pubs.updateEvent, stop: pubs.stop },
+    rave: raves, leaf: raves, horns, dump: dumps, penna: pennas,
+  }));
+  // Aliases share a controller. The first entry sets its update and cleanup order.
+  const eventControllers = new Set(builtInEvents.values());
   loadJobs(X);
   races.buildSlots(slots.filter(s => s.kind === 'race'));
   for (const s of slots) if (s.kind === 'race') s.coolUntil = 0;
@@ -711,20 +718,13 @@ function build(env) {
     sfx('start');
     dispatchEvent(new CustomEvent('pd-event-busy', { detail: true }));   // src/vehicle-events.js: the ZEN gag waits
     talkQ.length = 0;
-    if (slot.kind === 'fare' || slot.kind === 'urgent') fares.start(slot);
-    else if (slot.kind === 'food') food.start(slot);
-    else if (slot.kind === 'pub') pubs.start(slot);
-    else if (slot.kind === 'rave' || slot.kind === 'leaf') raves.start(slot);
-    else if (slot.kind === 'horns') horns.start(slot);
-    else if (slot.kind === 'dump') dumps.start(slot);
-    else if (slot.kind === 'penna') pennas.start(slot);
-    else if (X.kinds[slot.kind]) X.kinds[slot.kind].start(slot);   // a job module (src/mission-director.js)
-    else races.start(slot);
+    (builtInEvents.get(slot.kind) ?? X.kinds[slot.kind] ?? races).start(slot);
   }
   function endEvent(ok, aborted) {
     const ev = S.ev; if (!ev) return;
     seek(null);
-    fares.stop(); food.stop(); pubs.stop(); raves.stop(); horns.stop(); dumps.stop(); pennas.stop(); for (const k in X.kinds) X.kinds[k].stop?.();
+    for (const controller of eventControllers) controller.stop();
+    for (const k in X.kinds) X.kinds[k].stop?.();
     if (aborted && ev.slot.kind === 'race') races.stop();
     if (ev.slot.kind === 'food' && ok) { prog.food[ev.slot.pid] = 1; saveProg(); }
     if (ev.slot.kind === 'pub' && ok) { prog.pubs[ev.slot.id] = 1; saveProg(); }
@@ -846,7 +846,11 @@ function build(env) {
       else if (raceGo) startEvent(raceGo);
       else if (pubGo) startEvent(pubGo);
     } else if (S.ev.failT > 0) { if ((S.ev.failT -= dt) <= 0) endEvent(false, S.ev.slot.kind === 'race'); }
-    else { fares.update(dt); food.update(dt); pubs.updateEvent(dt); raves.update(dt); horns.update(dt); dumps.update(dt); pennas.update(dt); for (const k in X.kinds) X.kinds[k].update?.(dt); updateLeash(dt); }
+    else {
+      for (const controller of eventControllers) controller.update(dt);
+      for (const k in X.kinds) X.kinds[k].update?.(dt);
+      updateLeash(dt);
+    }
     updateTalk(dt);
     hud.update(dt);
     if (!hudUsed) hud.hide();

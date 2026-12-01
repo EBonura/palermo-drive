@@ -21,6 +21,7 @@
 // X.guide.to. Pay by distance times PAY_X and a tip by the time left, as the urgent runs (src/event-fares.js, whose state is private: this is a small ride of its own).
 // setup(X): called once by src/jobs.js. Words: [italian or palermitan, english]; the mayor's line is the owner's own, the rest is Palermitan in his spelling, drafted from his rulings and passed by him on 22 Nov 2026.
 import * as THREE from 'three';
+import { formatClock, missionDistance } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, rng } from './core.js';
 import { JOBS, KIND_COLOR } from './event-calls.js';
@@ -493,8 +494,8 @@ export default function setup(X) {
       } else if (e.phase === 'ride') {
         e.left -= dt; e.t += dt; e.talkT -= dt;
         if (e.talkT <= 0) { e.talkT = rnd(10, 16); X.say(tx(pick(Math.random() < 0.5 ? L.sick : L.kin)), X.seatPos, 0); }
-        const d = Math.hypot(car.x - e.dest.x, car.z - e.dest.z), m = Math.max(0, e.left), ds = d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m';
-        hud.set({ label: tx(L.label), title: e.dest.name, sub: ds, time: Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0'), low: m < 12, frac: e.left / e.limit, target: e.dest, ledger: [tx(L.fare) + ' ' + eur(e.base + e.tips), ''] });
+        const d = Math.hypot(car.x - e.dest.x, car.z - e.dest.z), m = Math.max(0, e.left), ds = missionDistance(d);
+        hud.set({ label: tx(L.label), title: e.dest.name, sub: ds, time: formatClock(m), low: m < 12, frac: e.left / e.limit, target: e.dest, ledger: [tx(L.fare) + ' ' + eur(e.base + e.tips), ''] });
         X.aim(e.dest.x, e.dest.z, true);
         if (d < X.destBeacon.R && X.speed() < 2.0) fin(true); else if (e.left <= 0) fin(false);
       } else if (e.phase === 'drop') { e.dropT -= dt; if (e.dropT <= 0) X.endEvent(e.total > 0); }

@@ -7,6 +7,7 @@
 // the direction of travel towards Ballarò), so it works with or without the model.
 // createHornsEvents(X, { game }) -> { start(slot), update(dt), stop(), leashed(), active() }
 import * as THREE from 'three';
+import { formatClock, missionDistance } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SNAP } from './event-routes.js';
 import { getLandmarkPackage } from './landmarks/package-builder.js';
@@ -52,9 +53,7 @@ export function createHornsEvents(X, opts = {}) {
   const sGeo = new THREE.BufferGeometry(); sGeo.setAttribute('position', new THREE.BufferAttribute(sp.pos, 3));
   const sparks = new THREE.Points(sGeo, new THREE.PointsMaterial({ color: 0xffd24a, size: 0.15, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending })); sparks.frustumCulled = false; sparks.visible = false; scene.add(sparks);
   sp.pos.fill(-9999);
-  const mmss = m => Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0');
-  const dist = (x, z) => { const d = Math.hypot(x - car.x, z - car.z); return d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m'; };
-  const headOf = id => () => { const i = pedestrians.info(id); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: groundAt(car.x, car.z) + 2.4, z: car.z }; };
+  const dist = (x, z) => missionDistance(Math.hypot(x - car.x, z - car.z));
 
   // ------------------------------------------------------------------ sound: a screech and a laugh, from Web Audio oscillators (nothing recorded)
   let ac = null, noise = null;
@@ -154,8 +153,8 @@ export function createHornsEvents(X, opts = {}) {
   function updateE(dt) {
     e.t += dt;
     if (e.phase === 'give') {
-      if (!e.gave && e.t > 0.3) { e.gave = true; if (e.cit >= 0) { say(pick(HL.bip), headOf(e.cit), 0); beep(); say(pick(HL.give), headOf(e.cit), 1.6); say(pick(HL.notme), headOf(e.cit), 3.2); } }
-      if (!e.laughed && e.t > 2.2) { e.laughed = true; if (e.passer >= 0) { pedestrians.setBounce?.(e.passer, true); say(pick(HL.passers), headOf(e.passer), 0.2); } laugh(5, 0.1); }
+      if (!e.gave && e.t > 0.3) { e.gave = true; if (e.cit >= 0) { say(pick(HL.bip), X.charHead(e.cit), 0); beep(); say(pick(HL.give), X.charHead(e.cit), 1.6); say(pick(HL.notme), X.charHead(e.cit), 3.2); } }
+      if (!e.laughed && e.t > 2.2) { e.laughed = true; if (e.passer >= 0) { pedestrians.setBounce?.(e.passer, true); say(pick(HL.passers), X.charHead(e.passer), 0.2); } laugh(5, 0.1); }
       X.aim(0, 0, false);
       hud.set({ label: T('U Sinnacu a primavera', 'The Mayor in Spring'), title: T('Mittiti i cuainna', 'Put on the horns'), sub: '', time: '', frac: null, target: null });
       if (e.t > GIVE_T) begin();
@@ -179,7 +178,7 @@ export function createHornsEvents(X, opts = {}) {
       }
       if (e.left <= 0) { finish(false, 'late'); return; }
       X.aim(g.x, g.z, true);
-      hud.set({ label: T('U Sinnacu a primavera', 'The Mayor in Spring'), title: T('Arcu ri Cutò', 'Arco di Cutò'), sub: dist(g.x, g.z), time: mmss(Math.max(0, e.left)), low: e.left < 40, frac: e.left / e.limit, target: g });
+      hud.set({ label: T('U Sinnacu a primavera', 'The Mayor in Spring'), title: T('Arcu ri Cutò', 'Arco di Cutò'), sub: dist(g.x, g.z), time: formatClock(Math.max(0, e.left)), low: e.left < 40, frac: e.left / e.limit, target: g });
       return;
     }
     if (e.phase === 'pass') {
@@ -208,7 +207,7 @@ export function createHornsEvents(X, opts = {}) {
     else if (kind === 'careful') { hud.toast(T('Araciu araciu...', 'Slowly, slowly...'), ''); say(pick(HL.careful), X.driverPos, 1.4); }
     else hud.toast(T('Craaac!', 'Craaack!'), T('Gràttiti a testa!', 'Scratch your head!'));
     // the people beyond the arch
-    for (let i = 0; i < e.crowd.length; i++) { pedestrians.setBounce?.(e.crowd[i], true); say(pick(HL.passers), headOf(e.crowd[i]), 0.9 + i * 0.7); }
+    for (let i = 0; i < e.crowd.length; i++) { pedestrians.setBounce?.(e.crowd[i], true); say(pick(HL.passers), X.charHead(e.crowd[i]), 0.9 + i * 0.7); }
     laugh(7, 0.9);
     X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; X.guide.off();
   }

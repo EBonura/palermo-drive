@@ -8,6 +8,7 @@
 // He is a scripted pedestrian that src/wanderer.js owns: grab() takes him, give() lets him go. The words are [italian, english] pairs, Palermitan rewritten by me on 23 Nov 2026 to match the spelling of assets/missions/lines.json and the owner's rulings (puaittari, biedda, ccà, Paliaimmu, tuinnari, ntô, ’nu, ’na, grazzi, accura, araciu): still a DRAFT for him to correct.
 // setup(X): called once by src/jobs.js.
 import { WANDERER_NAME } from './wanderer.js';
+import { missionDistance } from './hud.js';
 import { esc } from './esc.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 import profile from '../assets/missions/job-wanderer.json' with { type: 'json' };
@@ -49,7 +50,7 @@ export default function setup(X) {
   });
 
   const hudO = { label: '', title: '', sub: '', time: '', low: false, frac: null, target: null, ledger: null };
-  const head = id => X.charHead(id), km = d => d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m';
+  const head = X.charHead;
   const mark = (r, p) => { X.destBeacon.set(p.x, p.z); X.destBeacon.show(true); r.marker = X.addMarker(p.x, p.z, COL, 8, 'target'); };
   const unmark = r => { X.destBeacon.show(false); if (r.marker) { X.dropMarker(r.marker); r.marker = null; } };
   const target = r => r.leg === 0 ? home : r.leg === 1 ? dest : home;
@@ -69,13 +70,13 @@ export default function setup(X) {
       hudO.label = WANDERER_NAME; hudO.target = null; hudO.time = ''; hudO.frac = null; hudO.low = false; hudO.ledger = null;
       if (r.phase === 'goto') {
         const i = w.id() >= 0 ? pedestrians.info(w.id()) : null, dh = i ? Math.hypot(car.x - i.x, car.z - i.z) : d;
-        hudO.title = tx(L.goto); hudO.sub = km(dh); hudO.target = home; hud.set(hudO); X.aim(home.x, home.z, true);
+        hudO.title = tx(L.goto); hudO.sub = missionDistance(dh); hudO.target = home; hud.set(hudO); X.aim(home.x, home.z, true);
         if (i && dh < 14 && speed() < 2.2) { r.hold += dt; if (r.hold > 0.35) { r.id = w.grab(); r.phase = 'board'; r.t = 0; X.setPhase('board'); X.guide.off(); unmark(r); X.aim(0, 0, false); pedestrians.face(r.id, car.x, car.z); say(tx(pick(GREET)), head(r.id), 0.2); } } else r.hold = 0;
         return;
       }
       if (r.phase === 'board') { board(r, dt); return; }
       if (r.phase === 'ride') {
-        ride(r, dt); hudO.title = tgt.name; hudO.sub = (r.leg === 2 ? tx(L.back) + '  ·  ' : '') + km(d); hudO.target = tgt; hud.set(hudO); X.aim(tgt.x, tgt.z, true);
+        ride(r, dt); hudO.title = tgt.name; hudO.sub = (r.leg === 2 ? tx(L.back) + '  ·  ' : '') + missionDistance(d); hudO.target = tgt; hud.set(hudO); X.aim(tgt.x, tgt.z, true);
         if (d < X.destBeacon.R && speed() < 2.0) arrive(r);
         return;
       }
