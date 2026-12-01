@@ -13,6 +13,20 @@ registerHooks({
 });
 const THREE = await import('three');
 const [authored] = JSON.parse(readFileSync(new URL('../../assets/definitions/signage/road-signage.json', import.meta.url)));
+const { validateSignageProfile } = await import('../../src/signage/profile-schema.js');
+const rejectProfile = (edit, expected) => {
+  const profile = structuredClone(authored);
+  edit(profile);
+  assert.throws(() => validateSignageProfile(profile, (path, reason) => {
+    throw new TypeError(path + ': ' + reason);
+  }), expected);
+};
+rejectProfile(profile => { profile.visual = []; }, /definition\.visual: invalid signage catalog value/);
+rejectProfile(profile => { profile.visual.board.extra = true; }, /visual\.board\.extra: unknown field/);
+rejectProfile(profile => { delete profile.visual.board.color; }, /visual\.board\.color: invalid signage catalog value/);
+rejectProfile(profile => { profile.visual.board.color = '#abc'; }, /visual\.board\.color: invalid signage catalog value/);
+rejectProfile(profile => { profile.visual.board.roughness = 1.01; }, /visual\.board\.roughness: invalid signage catalog value/);
+rejectProfile(profile => { profile.markings.options.dash = Infinity; }, /markings\.options\.dash: invalid signage catalog value/);
 const attributes = geometry => Object.fromEntries(Object.entries(geometry.attributes).map(([name, attr]) => [
   name, [attr.count, attr.itemSize, digest(Buffer.from(attr.array.buffer, attr.array.byteOffset, attr.array.byteLength))],
 ]));

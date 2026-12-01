@@ -1,4 +1,5 @@
-import { hasOwn } from '../engine/assets/validation.js';
+import { checkedFields, isHexColor as color, isNonnegative as measure,
+  isPositive as positive, isRecord as object, isUnitInterval as fraction } from '../engine/assets/validation.js';
 export const SIGNAGE_CATALOG_ID = 'road-signage';
 
 const categories = ['priority', 'prohibition', 'mandatory', 'warning', 'information', 'supplementary'];
@@ -9,26 +10,13 @@ const dimensions = ['elevation', 'sample', 'dash', 'dashPeriod', 'edgeWidth', 'c
   'stopLineWidth', 'arrowLineWidth', 'parkingLineWidth', 'zebraStripeWidth', 'zebraGap', 'stopBack',
   'stopInset', 'parkingGap', 'parkingParallelLength', 'parkingPerpendicularLength', 'parkingDiagonalLength',
   'parkingDepth', 'controlSnap', 'crossingSnap'];
-const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-const measure = value => Number.isFinite(value) && value >= 0;
-const positive = value => measure(value) && value > 0;
-const fraction = value => measure(value) && value <= 1;
-const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 const identifier = value => typeof value === 'string' && /^[a-z][a-z0-9]*(?:[-.][a-z0-9]+)*$/.test(value);
 const integral = (min, max) => value => Number.isSafeInteger(value) && value >= min && value <= max;
 const list = (value, limit) => Array.isArray(value) && value.length > 0 && value.length <= limit;
 const classList = value => list(value, 32) && value.every(kind => typeof kind === 'string' && /^[a-z_]+$/.test(kind))
   && new Set(value).size === value.length;
 
-function validateFields(value, checks, path, fail) {
-  if (!object(value)) fail(path, 'expected an object');
-  for (const key of Object.keys(value)) {
-    if (!hasOwn(checks, key)) fail(path + '.' + key, 'unknown field');
-  }
-  for (const [key, valid] of Object.entries(checks)) {
-    if (!valid(value[key])) fail(path + '.' + key, 'invalid signage catalog value');
-  }
-}
+const validateFields = checkedFields('invalid signage catalog value');
 
 function validateVisual(visual, fail) {
   const material = { color, roughness: fraction, metalness: fraction };

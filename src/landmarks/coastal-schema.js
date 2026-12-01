@@ -1,7 +1,5 @@
-import { isHexColor, isPositive, isUnitInterval, validateFields } from '../engine/assets/validation.js';
+import { isAssetCoordinate as finite, isAssetCoordinateTuple as tuple, isHexColor, isPositive, isUnitInterval, validateFields } from '../engine/assets/validation.js';
 
-const finite = value => Number.isFinite(value) && Math.abs(value) <= 100000;
-const tuple = (value, n) => Array.isArray(value) && value.length === n && value.every(finite);
 const count = n => Number.isInteger(n) && n > 0 && n <= 128;
 const positiveArray = (value, n) => tuple(value, n) && value.every(isPositive);
 const interval = range => tuple(range, 2) && range[0] > 0 && range[1] >= 0;

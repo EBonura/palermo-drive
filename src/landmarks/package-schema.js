@@ -1,4 +1,4 @@
-import { isHexColor, isPositive, isUnitInterval, validateFields } from '../engine/assets/validation.js';
+import { isAssetCoordinate as finite, isAssetCoordinateTuple as vector, isHexColor, isPositive, isUnitInterval, validateFields } from '../engine/assets/validation.js';
 import { validateCentroPackage } from './centro-schema.js';
 import { coastalGroupKinds, validateCoastalGroup } from './coastal-schema.js';
 import { validatePaintedChurch, linkPaintedChurch } from './painted-church-schema.js';
@@ -7,8 +7,6 @@ import { sculpturalPartFields, validateSculpturalPart } from './sculptural-parts
 import { ruinedPartFields, validateRuinedPart } from './ruined-schema.js';
 import { linkPassageParts, passagePartFields, validatePassage, validatePassagePart } from './passage-schema.js';
 
-const finite = value => Number.isFinite(value) && Math.abs(value) <= 100000;
-const vector = (value, length) => Array.isArray(value) && value.length === length && value.every(finite);
 const pair = value => vector(value, 2);
 const ring = value => Array.isArray(value) && value.length >= 3 && value.length <= 128 && value.every(pair);
 const identifier = value => typeof value === 'string' && /^[a-z][a-z0-9-]*$/.test(value);

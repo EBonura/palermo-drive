@@ -27,3 +27,7 @@ export function validateFields(value, allowed, field, fail) {
     if (!allowed.includes(key)) fail(field + '.' + key, 'unknown field');
   }
 }
+
+export const isAssetCoordinate = value => Number.isFinite(value) && Math.abs(value) <= 100000;
+export const isAssetCoordinateTuple = (value, length) =>
+  Array.isArray(value) && value.length === length && value.every(isAssetCoordinate);

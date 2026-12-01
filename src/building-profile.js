@@ -1,16 +1,13 @@
 import { GMAP, LID } from './atlas-layers.js';
 import { ZONES } from './districts.js';
+import { hasOwn as own, isHexColor as hexColor, isNonnegative as nonnegative,
+  isPositive as positive, isUnitInterval as probability } from './engine/assets/validation.js';
 
 export const BUILDING_PROFILE_ID = 'building-facade-profile';
 
 const id = value => typeof value === 'string' && /^[a-z][a-z0-9_]*$/.test(value);
-const positive = value => Number.isFinite(value) && value > 0;
-const nonnegative = value => Number.isFinite(value) && value >= 0;
-const probability = value => nonnegative(value) && value <= 1;
-const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 const atlasTile = value => id(value) && own(LID, value);
 const groundTile = value => atlasTile(value) || (id(value) && own(GMAP, value) && atlasTile(GMAP[value]));
-const hexColor = color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
 const colorList = value => Array.isArray(value) && value.length > 0 && value.every(hexColor);
 const district = value => typeof value === 'string' && own(ZONES, value);
 const contexts = ['market', 'main', 'side', 'minor'];

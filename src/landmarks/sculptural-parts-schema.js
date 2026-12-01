@@ -1,3 +1,5 @@
+import { isAssetCoordinate as finite, isAssetCoordinateTuple as tuple } from '../engine/assets/validation.js';
+
 export const sculpturalPartFields = {
   taper: ['center', 'vertical', 'halfWidths'],
   limb: ['ends', 'radii', 'segments'],
@@ -8,8 +10,6 @@ export const sculpturalPartFields = {
   'extruded-polygon': ['at', 'outline', 'depth', 'segments', 'close', 'pitch', 'yaw', 'roll', 'archedHoles', 'keepUv', 'uvScale'],
 };
 
-const finite = value => Number.isFinite(value) && Math.abs(value) <= 100000;
-const tuple = (values, size) => Array.isArray(values) && values.length === size && values.every(finite);
 const dimension = value => finite(value) && value > 0;
 const count = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
 

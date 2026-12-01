@@ -1,20 +1,15 @@
 import { validatePrimitiveRecipe } from './primitive-model.js';
 import { isArchitectureGenerator } from '../architecture/generators.js';
 import { linkArchitectureMaterials, validateArchitecture } from '../architecture/schema.js';
+import { isFiniteTuple, isRecord as record, validateFields as fields } from '../engine/assets/validation.js';
 
 export const MAX_COMPONENT_DEPTH = 32;
 export const MAX_COMPONENT_COUNT = 10000;
 const MAX_REPEAT = 256;
 const namePattern = /^[a-z][a-z0-9_-]*$/i;
-const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const scalar = value => Number.isFinite(value) || typeof value === 'boolean' || typeof value === 'string';
-const vector = value => Array.isArray(value) && value.length === 3 && value.every(Number.isFinite);
+const vector = value => isFiniteTuple(value, 3);
 const name = value => typeof value === 'string' && namePattern.test(value);
-
-function fields(value, allowed, field, fail) {
-  if (!record(value)) fail(field, 'expected an object');
-  for (const key of Object.keys(value)) if (!allowed.includes(key)) fail(field + '.' + key, 'unknown field');
-}
 
 function substitute(value, parameters, field, fail, depth = 0) {
   if (depth > 4 * MAX_COMPONENT_DEPTH) fail(field, 'configuration nested too deeply');

@@ -1,7 +1,5 @@
-import { isPositive, validateFields } from '../engine/assets/validation.js';
+import { isAssetCoordinate as finite, isAssetCoordinateTuple as vector, isPositive, validateFields } from '../engine/assets/validation.js';
 
-const finite = value => Number.isFinite(value) && Math.abs(value) <= 100000;
-const vector = (value, n) => Array.isArray(value) && value.length === n && value.every(finite);
 const positiveInt = value => Number.isInteger(value) && value > 0 && value <= 128;
 const identifier = value => typeof value === 'string' && /^[a-z][a-z0-9-]*$/.test(value);
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);

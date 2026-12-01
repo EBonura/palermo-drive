@@ -1,7 +1,5 @@
-import { isHexColor, isPositive, validateFields } from '../engine/assets/validation.js';
+import { isAssetCoordinate as finite, isAssetCoordinateTuple as tuple, isHexColor, isPositive, validateFields } from '../engine/assets/validation.js';
 
-const finite = value => Number.isFinite(value) && Math.abs(value) <= 100000;
-const tuple = (value, n) => Array.isArray(value) && value.length === n && value.every(finite);
 const identifier = value => typeof value === 'string' && /^[a-z][a-z0-9-]*$/.test(value);
 const boundedCount = value => Number.isInteger(value) && value >= 1 && value <= 128;
 const arrayOf = (value, predicate, limit, minimum = 1) => Array.isArray(value) &&

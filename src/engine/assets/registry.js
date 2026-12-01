@@ -1,8 +1,7 @@
-import { isRecord } from './validation.js';
+import { hasOwn as own, isRecord } from './validation.js';
 
 const identifier = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/;
 const isId = value => typeof value === 'string' && identifier.test(value);
-const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 const compiledDefinitions = new WeakSet();
 
 /** Compiled modules own their literals. External authoring inputs remain caller-owned. */
