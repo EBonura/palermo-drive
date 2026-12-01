@@ -76,6 +76,7 @@ function sampleFrames({ milliseconds, drive, speed }) {
   const firstCalls = calls.calls;
   const firstTriangles = calls.tris;
   const intervals = [];
+  const sceneRenderIntervals = [];
   const submit = [];
   const reportedCalls = [];
   const reportedTriangles = [];
@@ -100,10 +101,15 @@ function sampleFrames({ milliseconds, drive, speed }) {
   let segment = 1;
   let distance = 0;
   let previousFrame = null;
+  let previousSceneRender = null;
   let maxPending = 0;
   let rendered = 0;
   r.render = function (...args) {
     const start = performance.now();
+    if (args[0] === g.scene && args[1] === g.camera) {
+      if (previousSceneRender !== null) sceneRenderIntervals.push(start - previousSceneRender);
+      previousSceneRender = start;
+    }
     try { return render.apply(this, args); }
     finally {
       submit.push(performance.now() - start);
@@ -120,6 +126,17 @@ function sampleFrames({ milliseconds, drive, speed }) {
     return { n: values.length, mean, p50: percentile(0.5), p95: percentile(0.95),
       p99: percentile(0.99), max: sorted.at(-1) };
   };
+  const cadence = values => {
+    const frameMs = distribution(values);
+    const worst = values.slice().sort((a, b) => b - a).slice(0, Math.ceil(values.length / 100));
+    const worstSum = worst.reduce((sum, ms) => sum + ms, 0);
+    return {
+      frameMs, fps: frameMs?.mean > 0 ? 1000 / frameMs.mean : null,
+      onePercentLowFps: worstSum > 0 ? 1000 * worst.length / worstSum : null,
+      over33ms: values.filter(ms => ms > 33.33).length,
+      over50ms: values.filter(ms => ms > 50).length,
+    };
+  };
   return new Promise((resolve, reject) => {
     let task;
     const timeout = setTimeout(() => finish(new Error('render sampling timed out')), milliseconds + 15000);
@@ -129,15 +146,10 @@ function sampleFrames({ milliseconds, drive, speed }) {
       r.render = render;
       unsubscribe?.();
       if (error) return reject(error);
-      const frames = distribution(intervals);
-      const worst = intervals.slice().sort((a, b) => b - a).slice(0, Math.ceil(intervals.length / 100));
       const stream = g.world.stats();
       resolve({
-        frameMs: frames, cpuRenderSubmitMs: distribution(submit),
-        fps: frames?.mean > 0 ? 1000 / frames.mean : null,
-        onePercentLowFps: worst.length ? 1000 * worst.length / worst.reduce((sum, ms) => sum + ms, 0) : null,
-        over33ms: intervals.filter(ms => ms > 33.33).length,
-        over50ms: intervals.filter(ms => ms > 50).length,
+        raf: cadence(intervals), sceneRender: cadence(sceneRenderIntervals),
+        cpuRenderSubmitMs: distribution(submit),
         renderedFrames: rendered, glCalls: rendered ? (calls.calls - firstCalls) / rendered : null,
         glTriangles: rendered ? (calls.tris - firstTriangles) / rendered : null,
         rendererCalls: distribution(reportedCalls), rendererTriangles: distribution(reportedTriangles),
@@ -382,7 +394,8 @@ export async function collectSceneSamples(page, cdp, { ids, milliseconds, cpuRat
 
 export function rankSceneSamples(samples) {
   const columns = {
-    frameP95: sample => sample.frameMs?.p95,
+    rafP95: sample => sample.raf?.frameMs?.p95,
+    sceneRenderP95: sample => sample.sceneRender?.frameMs?.p95,
     renderSubmitP95: sample => sample.cpuRenderSubmitMs?.p95,
     gpuRendererP50: sample => sample.gpuFullRenderer?.elapsedGpuMs?.p50,
     gpuShadowHookP50: sample => sample.gpuShadowHook?.elapsedGpuMs?.p50,

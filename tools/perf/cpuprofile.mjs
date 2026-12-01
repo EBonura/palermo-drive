@@ -1,6 +1,7 @@
 // Main-thread profile of the running game, the same way every time: five scenes on the phone profile (844x390 at DPR 3, touch UI, full graphics) at a 4x and a 6x CPU slowdown.
 //   cd tools/build && node build.mjs --minify=false --out=/some/dir            # a readable bundle: the tool maps it back to the source modules by esbuild's "// src/x.js" lines
 //   tools/release/withbrowser.sh node tools/perf/cpuprofile.mjs --root /some/dir [--scenes qc,maqueda,ballaro,viale,mondello] [--cpu 4,6] [--label base] [--out dir] [--secs 20] [--top 30] [--keep 1 saves the .cpuprofile] [--coldcpu 1 profiles the first pass]
+// Local investigation also accepts an unbundled source root, --seed, --settle (ms), --settle-throttled (ms), and --workers-stats 1 to observe dispatch and replies after the pool queue.
 // Per scene and slowdown one page load, settle, then three passes over the same stretch (a scripted driver with the real keys and the real physics; qc stands still):
 //   timing   frame interval and rAF work per frame (percentiles, worst), CDP TaskDuration per frame, a trace of every task on the main thread: long tasks, GC, style and layout. First pass, so cold tiles load in it.
 //   cpu      sampling profiler at 0.5 ms: self time by function and by module, inclusive time of each thing the main loop calls ("per system"), in ms per frame.
@@ -11,10 +12,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { CHROME, GPU_ARGS } from '../build/browser.mjs';
+import { startServer } from '../build/serve.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '../..');
 const puppeteer = createRequire(path.join(REPO, 'tools/build/package.json'))('puppeteer-core');
-const { startServer } = await import(path.join(REPO, 'tools/build/serve.mjs'));
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const ROOT = path.resolve(arg('root', path.join(REPO, 'dist'))), OUT = path.resolve(arg('out', '.')), LABEL = arg('label', 'run'), SECS = +arg('secs', 20), TOP = +arg('top', 30);
 const CPUS = String(arg('cpu', '4,6')).split(',').map(Number), TIME = arg('time', '13'), EXTRA = arg('query', '');
@@ -36,10 +38,11 @@ const SCENES = {
 const names = String(arg('scenes', Object.keys(SCENES).join(','))).split(',');
 
 // ---------- source map by hand: the unminified bundle says "// src/x.js" before each module
-const appFile = fs.readdirSync(path.join(ROOT, 'js')).find(f => /^app\..*\.js$/.test(f));
-const bundle = fs.readFileSync(path.join(ROOT, 'js', appFile), 'utf8').split('\n');
+const jsDir = path.join(ROOT, 'js'), sourceBuild = fs.existsSync(path.join(ROOT, 'src', 'main.js'));
+const appFile = sourceBuild ? null : fs.readdirSync(jsDir).find(f => /^app\..*\.js$/.test(f));
+const bundle = appFile ? fs.readFileSync(path.join(jsDir, appFile), 'utf8').split('\n') : [];
 const modStart = []; bundle.forEach((l, i) => { const m = l.match(/^\/\/ ((?:[^\s]+\/)?[^\s/]+\.m?js)$/); if (m) modStart.push([i, m[1].replace(/^.*node_modules\//, '').replace(/^.*?(?=(^|\/)src\/)\/?/, '').replace(/^(\.\.\/)+/, '')]); });
-if (modStart.length < 10) console.error('warning: no module markers in', appFile, '(build with --minify=false for readable names)');
+if (appFile && modStart.length < 10) console.error('warning: no module markers in', appFile, '(build with --minify=false for readable names)');
 const moduleAt = line => { let a = 0, b = modStart.length - 1, r = '?'; while (a <= b) { const m = (a + b) >> 1; if (modStart[m][0] <= line) { r = modStart[m]; a = m + 1; } else b = m - 1; } return r === '?' ? ['?', 0] : r; };
 const short = m => m.replace(/^src\//, '').replace(/^three\/build\/three\.(core|module)(\.min)?\.js$/, 'three').replace(/^three\/.*\//, 'three/');
 
@@ -49,13 +52,42 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const f1 = v => (+v).toFixed(1), f2 = v => (+v).toFixed(2);
 
 // ---------- page side: rAF timing and the driver
-const PAGE_EARLY = () => {
+const PAGE_EARLY = (seed, recordWorkers) => {
+  if (seed) Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const raf = window.requestAnimationFrame.bind(window), F = window.__ft = { on: false, work: [], gap: [], win: [], t: -1, cur: 0, last: 0 };
   window.requestAnimationFrame = cb => raf(t => {
     const a = performance.now(); cb(t); const b = performance.now();
     if (t !== F.t) { if (F.on && F.t >= 0) { F.work.push(F.cur); F.gap.push(a - F.last); F.win.push([F.last, F.cur]); } F.t = t; F.cur = 0; F.last = a; }
     F.cur += b - a;
   });
+  if (!recordWorkers || typeof Worker === 'undefined') return;
+  const W = window.__workerProfile = { calls: [], active: 0, peak: 0, workers: 0 };
+  const post = Worker.prototype.postMessage, pendingByWorker = new WeakMap();
+  Worker.prototype.postMessage = function (message, transfer) {
+    if (!message?.name || !Number.isInteger(message.id)) return post.apply(this, arguments);
+    let pending = pendingByWorker.get(this);
+    if (!pending) {
+      pendingByWorker.set(this, pending = new Map());
+      W.workers++;
+      this.addEventListener('message', ({ data }) => {
+        const call = pending.get(data?.id);
+        if (!call) return;
+        pending.delete(data.id);
+        if (!pending.size) W.active--;
+        call.roundTripMs = performance.now() - call.start;
+        call.failed = Boolean(data.error);
+      });
+    }
+    const bytesTransferred = Array.isArray(transfer) ? transfer.reduce((sum, item) => sum + (item.byteLength || 0), 0) : 0;
+    const start = performance.now();
+    const result = post.apply(this, arguments);
+    const entry = { task: message.name, start, dispatchMs: performance.now() - start, bytesTransferred };
+    if (!pending.size) W.active++;
+    pending.set(message.id, entry);
+    W.calls.push(entry);
+    W.peak = Math.max(W.peak, W.active);
+    return result;
+  };
 };
 const PAGE_DRIVER = () => {
   const G = window.game, keys = G.keys, car = G.car; let timer = null, S = null;
@@ -83,7 +115,7 @@ function analyseProfile(profile, frames, win, offset) {
   profile.samples.forEach((id, i) => { const d = (profile.timeDeltas[i] || 0) / 1000; total += d; self.set(id, (self.get(id) || 0) + d); });
   for (const n of profile.nodes) for (const c of n.children || []) nodes.get(c).parent = n;
   const memo = new Map(), incl = id => { if (memo.has(id)) return memo.get(id); const n = nodes.get(id); let t = self.get(id) || 0; for (const c of n.children || []) t += incl(c); memo.set(id, t); return t; };
-  const modOf = cf => cf.url && cf.url.includes(appFile) ? moduleAt(cf.lineNumber)[1] : (cf.url ? cf.url.replace(/^https?:\/\/[^/]+\//, '') : '(native)');
+  const modOf = cf => appFile && cf.url.includes(appFile) ? moduleAt(cf.lineNumber)[1] : (cf.url ? cf.url.replace(/^https?:\/\/[^/]+\//, '') : '(native)');
   const label = cf => `${cf.functionName || '(anon)'} [${short(modOf(cf))}]`;
   const byFn = new Map(), byMod = new Map(), bySys = new Map(), outside = new Map(); let loop = 0, loopSelf = 0;
   for (const n of profile.nodes) {
@@ -129,23 +161,32 @@ function analyseTrace(buf, frames) {
 }
 
 // ---------- one scene at one slowdown
-const { server, port } = await startServer(ROOT, '');
-const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const cdn = path.join(REPO, 'tools/build/node_modules/three');
+const { server, port } = await startServer(ROOT, cdn);
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: GPU_ARGS });
 async function scene(id, cpu) {
   const S = SCENES[id], line = S.line, at = S.at || [line[0], line[1], Math.atan2(line[2] - line[0], line[3] - line[1])];
   const page = await browser.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message.slice(0, 200)));
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
+  if (sourceBuild) {
+    await page.setRequestInterception(true);
+    page.on('request', request => {
+      const match = request.url().match(/^https:\/\/cdn\.jsdelivr\.net\/npm\/three@[^/]+\/(.*)$/);
+      return match ? request.respond({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' },
+        body: fs.readFileSync(path.join(cdn, match[1])) }) : request.continue();
+    });
+  }
   await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
   const cdp = await page.createCDPSession(); await cdp.send('Performance.enable');
-  await page.evaluateOnNewDocument(PAGE_EARLY);
+  await page.evaluateOnNewDocument(PAGE_EARLY, +arg('seed', 0), arg('workers-stats', '0') === '1');
   await page.goto(`http://127.0.0.1:${port}/?help=0&play&fixres&debug&time=${TIME}&at=${at.join(',')}${EXTRA ? '&' + EXTRA : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await page.waitForFunction(() => window.game && window.__missions && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
-  await wait(9000);
+  await page.waitForFunction(() => window.game && window.__missions && !document.getElementById('loading'), { timeout: +arg('ready-timeout', 300000), polling: 250 });
+  await wait(+arg('settle', 9000));
   await page.evaluate(PAGE_DRIVER);
   await page.evaluate(() => { const r = window.game.renderer, o = r.render.bind(r); window.__rt = { t: 0, n: 0 }; r.render = (a, c) => { const t0 = performance.now(); o(a, c); window.__rt.t += performance.now() - t0; window.__rt.n++; }; });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
-  await wait(4000);
+  await wait(+arg('settle-throttled', 4000));
   const metric = async n => (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === n).value;
   const go = async () => { if (!line) return; await page.evaluate((x, z, th) => window.__missions.X.vehicle.teleport(x, z, th), at[0], at[1], at[2]); await wait(1000); await page.evaluate((P, v) => window.__drv.start(P, v), line, S.v); };
   const end = async () => line ? page.evaluate(() => { const s = window.__drv.status(); window.__drv.stop(); return s; }) : null;
@@ -162,7 +203,7 @@ async function scene(id, cpu) {
   const fr = await page.evaluate(() => { const F = window.__ft; F.on = false; return { work: F.work, gap: F.gap, rms: window.__rt.t / Math.max(1, window.__rt.n), calls: window.game.renderer.info.render.calls }; });
   const trace = await page.tracing.stop(), n = fr.work.length;
   R.drive = await end();
-  R.crowd = await page.evaluate(() => { const X = window.__missions.X, p = X.pedestrians?.stats, t = window.game.traffic?.stats; return { peds: p?.count ?? null, pedMs: p?.avgMs ?? null, traffic: t?.count ?? t?.n ?? null, calls: window.game.renderer.info.render.calls }; });
+  R.crowd = await page.evaluate(() => { const p = window.game.pedestrians?.stats, t = window.pdTraffic; return { peds: p?.count ?? null, pedMs: p?.avgMs ?? null, traffic: t?.vehicles?.length ?? null, calls: window.game.renderer.info.render.calls }; });
   R.timing = { frames: n, fps: +(n / wall).toFixed(1), mainMsPerFrame: +((t1 - t0) * 1000 / n).toFixed(2), scriptMsPerFrame: +((s1 - s0) * 1000 / n).toFixed(2), renderMs: +fr.rms.toFixed(2),
     workP50: +median(fr.work).toFixed(1), workP95: +pct(fr.work, 0.95).toFixed(1), workP99: +pct(fr.work, 0.99).toFixed(1), workMax: +Math.max(0, ...fr.work).toFixed(1), workSpike: fr.work.filter(w => w > 2 * median(fr.work)).length,
     gapP50: +median(fr.gap).toFixed(1), gapP95: +pct(fr.gap, 0.95).toFixed(1), gapP99: +pct(fr.gap, 0.99).toFixed(1), gapMax: +Math.max(0, ...fr.gap).toFixed(1) };
@@ -194,11 +235,25 @@ async function scene(id, cpu) {
   const allocFrames = await page.evaluate(() => { const F = window.__ft; F.on = false; return F.work.length; });
   await end();
   const allocs = new Map(); let bytes = 0;
-  (function walk(n) { const cf = n.callFrame, k = `${cf.functionName || '(anon)'} [${short(cf.url && cf.url.includes(appFile) ? moduleAt(cf.lineNumber)[1] : (cf.url ? 'other' : '(native)'))}]:${cf.lineNumber + 1}`; allocs.set(k, (allocs.get(k) || 0) + n.selfSize); bytes += n.selfSize; n.children.forEach(walk); })(heap.head);
+  (function walk(n) { const cf = n.callFrame, k = `${cf.functionName || '(anon)'} [${short(appFile && cf.url.includes(appFile) ? moduleAt(cf.lineNumber)[1] : (cf.url ? cf.url.replace(/^https?:\/\/[^/]+\//, '') : '(native)'))}]:${cf.lineNumber + 1}`; allocs.set(k, (allocs.get(k) || 0) + n.selfSize); bytes += n.selfSize; n.children.forEach(walk); })(heap.head);
   R.alloc = { kbPerSec: +(bytes / 1024 / allocS).toFixed(0), kbPerFrame: +(bytes / 1024 / Math.max(1, allocFrames)).toFixed(1), top: [...allocs].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, v]) => [k, +(v / 1024 / allocS).toFixed(1)]) };
   // the tile build steps that took over 6 ms on the main thread, by stage (src/world.js keeps the last 40)
   R.slowSteps = await page.evaluate(() => { const m = {}; for (const [ms, , st] of window.game.world.stats().slow || []) { const q = m[st] || (m[st] = { n: 0, worst: 0 }); q.n++; if (ms > q.worst) q.worst = ms; } return m; });
   R.heapMB = await page.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null);
+  if (arg('workers-stats', '0') === '1') {
+    const W = await page.evaluate(() => window.__workerProfile);
+    if (W) {
+      const tasks = {};
+      for (const call of W.calls) (tasks[call.task] ||= []).push(call);
+      R.workers = { count: W.workers, peakInFlight: W.peak, tasks: {} };
+      for (const [task, calls] of Object.entries(tasks)) {
+        const done = calls.filter(call => call.roundTripMs !== undefined), dispatch = calls.map(call => call.dispatchMs), trip = done.map(call => call.roundTripMs);
+        R.workers.tasks[task] = { calls: calls.length, done: done.length, failures: done.filter(call => call.failed).length,
+          bytesTransferred: calls.reduce((sum, call) => sum + call.bytesTransferred, 0), dispatchP50: median(dispatch), dispatchP95: pct(dispatch, 0.95),
+          roundTripP50: median(trip), roundTripP95: pct(trip, 0.95) };
+      }
+    }
+  }
   R.errors = errs;
   await page.close();
   return R;
