@@ -40,16 +40,17 @@ try {
         game.placeAt(x, z);
         vehicle.teleport(x, z, heading);
         vehicle.holdSim(true);
+        window.__vespaTest = { rig: vehicle.rig, root: vehicle.rig.root, id: vehicle.activeVehicleId(), cameraFixed: false };
         game.filmCam = camera => {
           camera.position.set(x + 3, game.groundY(x, z) + 2.75, z + 6);
           camera.lookAt(x, game.groundY(x, z) + 0.6, z);
+          window.__vespaTest.cameraFixed = true;
         };
-        window.__vespaTest = { rig: vehicle.rig, root: vehicle.rig.root, id: vehicle.activeVehicleId() };
         if (car.x !== x || car.z !== z) throw new Error('Unexpected spawn pose');
       }, start);
       await page.waitForFunction(() => {
         const action = document.querySelector('.pd-act');
-        return action && !action.hidden && !action.disabled && action.textContent.startsWith('E');
+        return window.__vespaTest.cameraFixed && action && !action.hidden && !action.disabled && action.textContent.startsWith('E');
       }, interaction);
       const snap = () => page.evaluate(() => {
         const { car, vehicle, camera } = window.game;
