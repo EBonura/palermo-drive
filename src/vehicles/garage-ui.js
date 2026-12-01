@@ -7,6 +7,7 @@
 //   Driver  "Il tuo autista" (from step 1): make the person who drives the lapa, from the Universal LPC layers (src/driver-compose.js, loaded when the screen opens); src/driver.js keeps and shows it.
 // Every base keeps its own setup (src/garage.js). Money comes from fares ("Turisti affamati" credits src/garage.js).
 // Test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon&gfix (still camera) &gnight / &gday (the workshop's light); &gstep=driver&gtab=clothes opens the driver screen (&gdrv=rnd: a random driver)
+import { setPressed, buttonMarkup } from '../ui/components.js';
 import { vp } from '../viewport.js';
 import { driver } from './driver.js';
 import { garage, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery } from './garage.js';
@@ -257,7 +258,7 @@ let wantDriver = false;
     d.innerHTML = `<div class="gx-dh"><span class="gx-dname">${esc(baseName(v))}</span><span class="gx-dtag">${esc(tag)}</span></div>
       <div class="gx-ddesc">${esc(li() === 0 ? v.desc_it : v.desc_en)}</div>
       <div class="gx-stats">${[['speed', 0], ['accel', 1], ['grip', 2]].map(([k, i]) => `<div class="gx-stat"><span>${esc(tr(k))}</span>${bar(v.stats[i])}</div>`).join('')}</div>`;
-    for (const b of elM1.querySelectorAll('.gx-base')) b.setAttribute('aria-pressed', String(b.dataset.gx === 'base:' + sel));
+    for (const b of elM1.querySelectorAll('.gx-base')) setPressed(b, b.dataset.gx === 'base:' + sel);
   }
   const DTABS = [['body', 'tBody'], ['hair', 'tHair'], ['head', 'tHead'], ['clothes', 'tClothes']];
   function paintTabs() {
@@ -300,10 +301,11 @@ let wantDriver = false;
     if (!D.M || !D.spec) return `<div class="gx-wait">${esc(tr('loading'))}</div>`;
     const sp = D.spec, O = D.M.options, nameOf = o => o.name[li()], vis = list => list.filter(o => o.bodies.includes(sp.body));
     const chips = (field, list, cur) => `<div class="gx-chips">${list.map(o => `<button class="gx-chip" data-nav data-gx="dsp:${field}:${o.id}" data-name="${esc(nameOf(o))}" aria-pressed="${cur === o.id}" aria-label="${esc(nameOf(o))}" title="${esc(nameOf(o))}" style="--sw:${esc(o.sw)}" type="button"></button>`).join('')}</div>`;
-    const cards = (field, list, cur) => `<div class="gx-grid">${list.map(o => `<button class="pd-btn sm pd-liv gx-card" data-nav data-gx="dsp:${field}:${o.id}" aria-pressed="${cur === o.id}" type="button"><span class="pd-in"><span class="pd-l1">${esc(nameOf(o))}</span></span></button>`).join('')}</div>`;
+    const choice = (action, selected, label) => `<button class="pd-btn sm pd-liv gx-card" data-nav data-gx="${action}" aria-pressed="${selected}" type="button"><span class="pd-in"><span class="pd-l1">${esc(label)}</span></span></button>`;
+    const cards = (field, list, cur) => `<div class="gx-grid">${list.map(o => choice(`dsp:${field}:${o.id}`, cur === o.id, nameOf(o))).join('')}</div>`;
     const sec = (k, cur, list, body) => { const n = cur && list ? (list.find(o => o.id === cur) || { name: ['', ''] }).name[li()] : ''; return `<div class="gx-sec"><div class="gx-sh"><span class="gx-sn">${esc(tr(k))}${cur !== undefined ? `<small data-def="${esc(n)}">${esc(n)}</small>` : ''}</span></div>${body}</div>`; };
-    const toggle = (fx, on) => `<button class="pd-btn sm pd-liv gx-card" data-nav data-gx="dtg:${fx}" aria-pressed="${on}" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr(fx))}</span></span></button>`;
-    const two = (field, a, b, cur) => `<div class="gx-grid">${[a, b].map(([id, k]) => `<button class="pd-btn sm pd-liv gx-card" data-nav data-gx="dsp:${field}:${id}" aria-pressed="${cur === id}" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr(k))}</span></span></button>`).join('')}</div>`;
+    const toggle = (fx, on) => choice(`dtg:${fx}`, on, tr(fx));
+    const two = (field, a, b, cur) => `<div class="gx-grid">${[a, b].map(([id, k]) => choice(`dsp:${field}:${id}`, cur === id, tr(k))).join('')}</div>`;
     const hatTints = sp.hat === 'coppola' || sp.hat === 'cap';
     if (D.tab === 'body') return sec('sBody', undefined, null, two('body', ['male', 'man'], ['female', 'woman'], sp.body)) + sec('sAge', undefined, null, two('old', ['young', 'young'], ['old', 'older'], sp.old ? 'old' : 'young'))
       + sec('sSkin', sp.skin, O.skin, chips('skin', O.skin, sp.skin)) + sec('sEye', sp.eye, O.eye, chips('eye', O.eye, sp.eye));
@@ -352,24 +354,27 @@ let wantDriver = false;
     elM2.innerHTML = `<div class="gx-body">${c.paint ? paintColour() : paintParts(c)}</div>`;
   }
   function paintFoot() {
-    const back = `<button class="pd-btn sm" data-nav data-gx="back" type="button"><span class="pd-in"><span class="pd-l1">${esc(step === 1 ? tr('back') : '◀ ' + tr('vehicles'))}</span></span></button>`;
-    const drv = `<button class="pd-btn sm" data-nav data-gx="driver" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('driverBtn'))}</span></span></button>`;
+    const back = buttonMarkup(null, 'data-gx="back"', `${esc(step === 1 ? tr('back') : '◀ ' + tr('vehicles'))}`);
+    const drv = buttonMarkup(null, 'data-gx="driver"', esc(tr('driverBtn')));
     let main = '';
     if (step === 3) {
-      elFoot.className = 'gx-foot f3'; elFoot.innerHTML = back + `<button class="pd-btn sm" data-nav data-gx="drrnd" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('random'))}</span></span></button><button class="pd-btn sm" data-nav data-gx="drorig" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('orig'))}</span></span></button><button class="pd-btn sm drive gx-go" data-nav data-gx="done" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('done'))} ✓</span></span></button>`;
+      elFoot.className = 'gx-foot f3'; elFoot.innerHTML = back
+        + buttonMarkup(null, 'data-gx="drrnd"', esc(tr('random')))
+        + buttonMarkup(null, 'data-gx="drorig"', esc(tr('orig')))
+        + buttonMarkup('drive gx-go', 'data-gx="done"', `${esc(tr('done'))} ✓`);
       return;
     }
     if (step === 1) {
       const v = vehicleById(sel);
-      if (garage.ownsVehicle(sel)) main = `<button class="pd-btn sm drive gx-go" data-nav data-gx="next" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('next'))} ▶</span></span></button>`;
-      else if (garage.cash >= v.price) main = `<button class="pd-btn sm drive gx-go" data-nav data-gx="buyv" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('buy'))} · ${formatWallet(v.price)}</span></span></button>`;
+      if (garage.ownsVehicle(sel)) main = buttonMarkup('drive gx-go', 'data-gx="next"', `${esc(tr('next'))} ▶`);
+      else if (garage.cash >= v.price) main = buttonMarkup('drive gx-go', 'data-gx="buyv"', `${esc(tr('buy'))} · ${formatWallet(v.price)}`);
       else main = `<div class="gx-need">${esc(tr('need'))}<b>${formatWallet(v.price - garage.cash)}</b></div>`;
     } else if (pending) {
       const price = garage.partPrice(pending.part, pending.id);
-      if (garage.cash >= price) main = `<button class="pd-btn sm drive gx-go" data-nav data-gx="buyp" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('buy'))} · ${formatWallet(price)}</span></span></button>`;
+      if (garage.cash >= price) main = buttonMarkup('drive gx-go', 'data-gx="buyp"', `${esc(tr('buy'))} · ${formatWallet(price)}`);
       else main = `<div class="gx-need">${esc(tr('need'))}<b>${formatWallet(price - garage.cash)}</b></div>`;
-    } else main = `<button class="pd-btn sm drive gx-go" data-nav data-gx="done" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('done'))} ✓</span></span></button>`;
-    const rnd = `<button class="pd-btn sm" data-nav data-gx="rndlook" type="button"><span class="pd-in"><span class="pd-l1">${esc(tr('random'))}</span></span></button>`;
+    } else main = buttonMarkup('drive gx-go', 'data-gx="done"', `${esc(tr('done'))} ✓`);
+    const rnd = buttonMarkup(null, 'data-gx="rndlook"', `${esc(tr('random'))}`);
     elFoot.className = 'gx-foot f3'; elFoot.innerHTML = back + (step === 1 ? drv : rnd) + main;
   }
   function paintAll() {

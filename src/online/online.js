@@ -1,3 +1,4 @@
+import { Component } from '../ui/components.js';
 // Online multiplayer, on by default (?p2p=off turns it off; the ?p2p name is the test and debug switch, kept from the first version): one WebSocket to the game's relay (relay-worker/), nothing else.
 // The relay forwards each player's state to the players near them and tells us who they are (ENTER, LEAVE); players never learn each other's address.
 // Write-up, protocol and numbers: docs/ONLINE.md. Frames: src/online/wire.js. The socket and its reconnecting: src/online/link.js. The address of the relay: assets/online/endpoints.json.
@@ -629,11 +630,11 @@ export function createOnline(env) {
   const NAME_TXT = { it: { ask: 'Come ti chiami?', again: 'Online o da solo?', sub: 'Guida online con altri giocatori. Puoi cambiarlo quando vuoi.', edit: 'Il tuo nome', ph: 'Nome', join: 'Gioca online', save: 'Salva', close: 'Chiudi', solo: 'Gioca da solo', info: 'Privacy e dati', back: 'Arrieri' },
     en: { ask: "What's your name?", again: 'Online or solo?', sub: 'Drive online with other players. You can change it any time.', edit: 'Your name', ph: 'Name', join: 'Play online', save: 'Save', close: 'Close', solo: 'Play alone', info: 'Privacy and data', back: 'Back' } };
   const privParts = l => [KEPT[l], PLAYLOG_ON ? STATS[l] : NONE[l], WHO_SEES[l]];
-  let nameCard = null, submitName = null, closeName = null, nameFit = null;
+  let nameCard = null, submitName = null, closeName = null, nameFit = null, nameViewport = null;
   // The card sits in the middle of the screen with the game dimmed behind it. nameCard is that full-screen layer (it takes every touch, so nothing reaches the game
   // underneath), the dialog is its child. It follows the visible area (visualViewport) so an on-screen keyboard that does not resize the page cannot cover it.
   function dropName() {
-    if (nameFit && window.visualViewport) { visualViewport.removeEventListener('resize', nameFit); visualViewport.removeEventListener('scroll', nameFit); }
+    if (nameViewport) { nameViewport.destroy(); nameViewport = null; }
     nameFit = null; if (nameCard) nameCard.remove(); nameCard = null;
   }
   function openName() {
@@ -684,7 +685,7 @@ export function createOnline(env) {
     // keep the layer on the part of the page that can be seen
     const vv = window.visualViewport;
     nameFit = () => { if (!nameCard || !vv) return; const s = nameCard.style; s.inset = 'auto'; s.left = vv.offsetLeft + 'px'; s.top = vv.offsetTop + 'px'; s.width = vv.width + 'px'; s.height = vv.height + 'px'; };
-    if (vv) { vv.addEventListener('resize', nameFit); vv.addEventListener('scroll', nameFit); }
+    if (vv) nameViewport = new Component(vv).listen('resize', nameFit).listen('scroll', nameFit);
     document.body.appendChild(nameCard); if (window.matchMedia('(pointer:fine)').matches) input.focus();
   }
   // Typing a name must not drive the car or open the pause menu (P and Escape): the game's own key handler (src/ui.js) is a window capture listener

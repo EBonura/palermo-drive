@@ -1,3 +1,4 @@
+import { setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
 // game.state: 'title' | 'play' | 'pause'; call game.start(), game.pause(), game.resume(). 'pause' is the side menu: the simulation is stopped, the
 // world keeps drawing behind the panel so option changes show at once. Menu to game, game to menu and a new start point all go through
@@ -450,7 +451,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
         <div class="pd-rail" aria-hidden="true"><div class="pd-railthumb"></div></div>
         <button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>
       </div>
-      <div class="pd-actions"><button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button></div>
+      <div class="pd-actions">${actionMarkup('', 'data-do="back"', two('back'))}</div>
     </div>`);
   // the same two language buttons at the foot of the main menu's buttons, as wide as they are (the options screen, reached from the menu and from the side menu, has them too)
   { const btn = screens.options.querySelector('.pd-stinfo'), note = screens.options.querySelector('.pd-stnote');   // the (i) by Stazione: the music rights notice, short (the full one is in the credits)
@@ -459,7 +460,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   { const row = h('div', 'pd-menulang', rowHTML(LANG_OPT).replace('class="pd-row"', 'class="pd-row pd-lang"').replace(/<div class="pd-lab">.*?<\/div>/s, '')); screens.menu.querySelector('.pd-menu').append(row); }
   // credits
   mk('credits', '', `<div class="pd-roll"><div class="pd-rollin"></div></div>
-    <div class="pd-actions"><button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button></div>`);
+    <div class="pd-actions">${actionMarkup('', 'data-do="back"', two('back'))}</div>`);
   // in-game side menu: slides in from the right while the game keeps drawing behind it
   mk('side', '', `<div class="pd-side" role="dialog">
       <div class="pd-np">
@@ -470,12 +471,12 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
         <div class="pd-npt"><small class="pd-npl"></small><b class="pd-npn"></b><span class="pd-nps"></span></div>
       </div>
       <div class="pd-stack pd-sidelist">
-        <button class="pd-btn sm drive" data-nav data-do="resume" type="button">${two('toDrive')}${CHEV}</button>
-        <button class="pd-btn sm" data-nav data-do="map" type="button">${two('openMap')}${CHEV}</button>
-        <div class="pd-sidepair"><button class="pd-btn sm" data-nav data-do="missions" type="button">${two('missions')}</button><button class="pd-btn sm" data-nav data-do="collections" type="button">${two('collections')}</button></div>
-        <button class="pd-btn sm" data-nav data-do="garage" type="button">${two('garageName')}${CHEV}</button>
-        <button class="pd-btn sm" data-nav data-do="controls" type="button">${two('controls')}${CHEV}</button>
-        <button class="pd-btn sm" data-nav data-do="options" type="button">${two('options')}${CHEV}</button>
+        ${actionMarkup('drive', 'data-do="resume"', two('toDrive') + CHEV)}
+        ${actionMarkup('', 'data-do="map"', two('openMap') + CHEV)}
+        <div class="pd-sidepair">${actionMarkup('', 'data-do="missions"', two('missions'))}${actionMarkup('', 'data-do="collections"', two('collections'))}</div>
+        ${actionMarkup('', 'data-do="garage"', two('garageName') + CHEV)}
+        ${actionMarkup('', 'data-do="controls"', two('controls') + CHEV)}
+        ${actionMarkup('', 'data-do="options"', two('options') + CHEV)}
         <button class="pd-btn sm pd-grp pd-quit" data-nav data-do="quit" type="button"><span class="pd-in"><span class="pd-l1" data-k="quit"></span><span class="pd-l2 pd-quitsub" data-k="quitBusy" hidden></span></span>${CHEV}</button>
       </div>
       <div class="pd-quick">
@@ -488,7 +489,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   mk('collections', '', `<div class="pd-card narrow pd-coll">
       <h2 class="pd-h" data-k="collections" data-two></h2>
       <div class="pd-colrows"></div>
-      <div class="pd-actions"><button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button></div>
+      <div class="pd-actions">${actionMarkup('', 'data-do="back"', two('back'))}</div>
     </div>`);
 
   // missions: every mission of the game, grouped, each with a Vai button (the rows are made in renderMissions(), from missions.events())
@@ -512,7 +513,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
         <div class="pd-rail" aria-hidden="true"><div class="pd-railthumb"></div></div>
         <button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>
       </div>
-      <div class="pd-actions"><button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button></div>
+      <div class="pd-actions">${actionMarkup('', 'data-do="back"', two('back'))}</div>
     </div>`);
 
   mk('garage', '', `<div class="pd-card pd-garage">
@@ -550,7 +551,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   // start picker: the map fills the screen, or a list grouped by quartiere docks on the right
   mk('start', '', `<div class="pd-mp" data-view="map"></div>
     <div class="pd-sbar">
-      <button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button>
+      ${actionMarkup('', 'data-do="back"', two('back'))}
       <h2 class="pd-h" data-k="startQ" data-two></h2>
       <div class="pd-seg pd-starttabs"><button class="pd-segb" data-nav data-do="viewMap" aria-pressed="true" type="button"><span data-k="tabMap"></span></button><button class="pd-segb" data-nav data-do="viewList" aria-pressed="false" type="button"><span data-k="tabList"></span></button></div>
     </div>
@@ -851,7 +852,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     const mode = v ? v.mode : st.radio === 'off' ? 'off' : 'idle', playing = mode === 'on';
     const title = v ? v.title : '', label = v ? v.label : '', sub = v ? v.sub : '';
     for (const b of ui.querySelectorAll('.pd-bpow')) {
-      b.innerHTML = playing ? ICON_PAUSE : ICON_PLAY; b.setAttribute('aria-pressed', String(playing));
+      b.innerHTML = playing ? ICON_PAUSE : ICON_PLAY; setPressed(b, playing);
       b.setAttribute('aria-label', S.radioPower[i]); b.title = S.radioPower[i];
     }
     for (const b of ui.querySelectorAll('.pd-bnext')) { b.setAttribute('aria-label', S.radioNext[i]); b.title = S.radioNext[i]; }
@@ -927,7 +928,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   addEventListener('pd-name', syncName);
   // online or offline: online needs a name, so with none the box takes the focus and the toggle stays where it is
   const netBtns = [...screens.options.querySelectorAll('[data-net]')];
-  const syncNet = () => { const on = !!net?.isOnline?.(); for (const b of netBtns) b.setAttribute('aria-pressed', String((b.dataset.net === 'on') === on)); };
+  const syncNet = () => { const on = !!net?.isOnline?.(); for (const b of netBtns) setPressed(b, (b.dataset.net === 'on') === on); };
   for (const b of netBtns) b.addEventListener('click', () => {
     if (b.dataset.net === 'on') { saveName(); if (!readName()) { nameIn.focus(); return; } }
     dispatchEvent(new CustomEvent('pd-net-mode', { detail: b.dataset.net === 'on' }));
@@ -965,7 +966,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   let welPick = null;   // what the player pressed on this screen in this visit; null: nothing yet, and Online shows as chosen
   function syncWelNet() {
     const on = welPick === null || !!net?.isOnline?.(), i = lang === 'it' ? 0 : 1;
-    for (const b of welNet) b.setAttribute('aria-pressed', String((b.dataset.wnet === 'on') === on));
+    for (const b of welNet) setPressed(b, (b.dataset.wnet === 'on') === on);
     const note = W.querySelector('.pd-welnote'); note.textContent = S[on ? 'welNetOn' : 'welNetOff'][i]; note.classList.remove('warn');
   }
   for (const b of W.querySelectorAll('.pd-welst3 button')) b.addEventListener('click', () => { setOpt('radioStation', b.dataset.st); renderWelcome(); });   // the same setting as Options
@@ -992,7 +993,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     W.querySelector('.pd-welcash b').textContent = formatWallet(garage.cash);
     W.querySelector('.pd-welveh').textContent = i ? v.name_en : v.name_it;
     const stn = STATIONS.find(x => x.id === st.radioStation) || STATIONS[0];   // the radio switch, and what the station is
-    for (const b of W.querySelectorAll('.pd-welst3 button')) b.setAttribute('aria-pressed', String(b.dataset.st === stn.id));
+    for (const b of W.querySelectorAll('.pd-welst3 button')) setPressed(b, b.dataset.st === stn.id);
     W.querySelector('.pd-welradnote').textContent = `${stn.name} · ${stn.sub[i]} · ${stn.tracks.length} ${i ? 'tracks' : 'brani'}`;
     syncWelNet();
   }
@@ -1070,7 +1071,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   function setView(v) {
     startView = v;
     screens.start.dataset.view = v;
-    for (const b of screens.start.querySelectorAll('.pd-starttabs [data-do]')) b.setAttribute('aria-pressed', String((b.dataset.do === 'viewMap') === (v === 'map')));
+    for (const b of screens.start.querySelectorAll('.pd-starttabs [data-do]')) setPressed(b, (b.dataset.do === 'viewMap') === (v === 'map'));
     game.noRender = cur === 'start' && v === 'map';
     if (v === 'map') startMap.show(); else { startMap.hide(); renderList(); }
   }
@@ -1080,8 +1081,8 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       listDone = true;
       const by = new Map(QX.map(q => [q.name, []])); SP.forEach((s, i) => by.get(s.q)?.push([s, i]));
       const order = QX.map((q, i) => [q, i]).sort((a, b) => (a[0].x * a[0].x + a[0].z * a[0].z) - (b[0].x * b[0].x + b[0].z * b[0].z));
-      startBox.innerHTML = order.map(([q, i]) => `<button class="pd-btn sm pd-qh" data-nav data-pt="q:${i}" type="button"><span class="pd-in">${esc(q.name)}</span>${CHEV}</button>`
-        + by.get(q.name).map(([s, j]) => `<button class="pd-btn sm pd-poi" data-nav data-pt="s:${j}" type="button"><span class="pd-in">${esc(s.name)}</span></button>`).join('')).join('');
+      startBox.innerHTML = order.map(([q, i]) => actionMarkup('pd-qh', `data-pt="q:${i}"`, `<span class="pd-in">${esc(q.name)}</span>${CHEV}`)
+        + by.get(q.name).map(([s, j]) => actionMarkup('pd-poi', `data-pt="s:${j}"`, `<span class="pd-in">${esc(s.name)}</span>`)).join('')).join('');
     }
     lastFocus.start = startBox.querySelector('[data-pt]');
   }
@@ -1125,7 +1126,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   function syncOptions() {
     for (const o of OPTS) {
       const row = screens.options.querySelector(`[data-opt="${o.key}"]`), v = optValue(o);
-      if (o.type === 'seg') for (const b of ui.querySelectorAll(`[data-opt="${o.key}"] .pd-segb`)) b.setAttribute('aria-pressed', String(String(b.dataset.v) === String(v)));   // ui, not just the options screen: the language is in the menu too
+      if (o.type === 'seg') for (const b of ui.querySelectorAll(`[data-opt="${o.key}"] .pd-segb`)) setPressed(b, String(b.dataset.v) === String(v));   // ui, not just the options screen: the language is in the menu too
       else {
         const r = (v - o.min) / (o.max - o.min) * 100;
         row.querySelector('.pd-fill').style.width = r + '%';
@@ -1273,7 +1274,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     const want = e.night ? true : e.day ? false : null, skip = want !== null && want !== nightNow(), drop = game.state === 'pause' && !!missions?.busy?.();
     if (!skip && !drop) return goMission(e);
     const i = lang === 'it' ? 0 : 1, msg = k => `<div class="pd-msq"><span class="pd-l1">${esc(S[k][i])}</span></div>`;
-    const btn = (a, k, cls = '') => `<button class="pd-btn sm ${cls}" data-nav data-ask="${a}" type="button"><span class="pd-in"><span class="pd-l1">${esc(S[k][i])}</span></span></button>`;
+    const btn = (a, k, cls = '') => buttonMarkup(cls, `data-ask="${a}"`, esc(S[k][i]));
     askFor = { e, hour: skip ? (want ? NIGHT_HOUR : DAY_HOUR) : undefined };
     msAsk.innerHTML = `<div class="pd-msinfo" style="--k:${MCOL[e.kind] || 'var(--pd-pink)'}"><div class="pd-msmain"><div class="pd-msn">${esc(e.title || e.name)}</div><div class="pd-msm"><span>${esc(e.q)}</span></div></div></div>`
       + (skip ? msg(want ? 'mOnlyNight' : 'mOnlyDay') : '') + (drop ? msg('quitBusy') : '')
