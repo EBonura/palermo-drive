@@ -1,7 +1,7 @@
 {
   "tablet": {
     "name": "cockpit-radio-tablet",
-    "canvas": [512, 288],
+    "canvas": [768, 432],
     "positions": { "car": [0.34, -0.32, -1.32], "bus": [0.56, -0.42, -1.50] },
     "materials": { "case": { "color": "#141820" } },
     "parts": [
@@ -11,7 +11,7 @@
   },
   "phone": {
     "name": "cockpit-navigation-phone",
-    "canvas": [224, 416],
+    "canvas": [448, 832],
     "rotation": [0, 0, -0.035],
     "positions": {
       "car": { "plain": [0.51, -0.31, -1.38], "displays": [0.81, -0.31, -1.38] },
@@ -30,7 +30,7 @@
   },
   "mirrors": {
     "name": "cockpit-mirrors",
-    "target": [384, 128],
+    "target": [512, 160],
     "materials": { "backing": { "color": "#242631" } },
     "frame": {
       "padding": [0.04, 0.035],

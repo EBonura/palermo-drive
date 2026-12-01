@@ -79,10 +79,13 @@ for (const [variant, tabletPos, phonePlain, phoneWithTablet] of [
 }
 const radioScreen = tablet.root.children.find(mesh => mesh.material.map);
 const navScreen = phone.root.getObjectByName('cockpit-navigation-screen');
-for (const [screen, width, height] of [[radioScreen, 512, 288], [navScreen, 224, 416]]) {
+for (const [screen, width, height] of [[radioScreen, 768, 432], [navScreen, 448, 832]]) {
   assert.equal(screen.geometry.type, 'PlaneGeometry');
   assert.equal(screen.frustumCulled, false);
   assert.deepEqual([screen.material.map.image.width, screen.material.map.image.height], [width, height]);
+  assert.equal(screen.material.map.minFilter, THREE.LinearFilter);
+  assert.equal(screen.material.map.magFilter, THREE.LinearFilter);
+  assert.equal(screen.material.map.generateMipmaps, false);
 }
 const mounts = phone.root.children.filter(mesh => mesh.renderOrder === 1010);
 assert.equal(mounts.length, 2);

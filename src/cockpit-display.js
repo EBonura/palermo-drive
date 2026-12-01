@@ -45,6 +45,9 @@ function createScreen([width, height]) {
   const ctx = canvas.getContext('2d');
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
   return { ctx, texture, width, height };
 }
 
@@ -59,6 +62,7 @@ export function layoutCockpitDisplays(tablet, phone, variant, showDisplays) {
 export function createRadioTablet(parent) {
   const { ctx, texture, width, height } = createScreen(displays.tablet.canvas);
   const root = composeOverlay(parent, displays.tablet, { screen: texture });
+  const s = width / 512, baseW = width / s, baseH = height / s;
   let dirty = true;
   addEventListener('pd-radio', () => { dirty = true; });
   addEventListener('pd-lang', () => { dirty = true; });
@@ -69,8 +73,10 @@ export function createRadioTablet(parent) {
       dirty = false;
       const { mode, title, label, artist, sub, loading } = view || {};
       const english = document.documentElement.lang === 'en';
+      ctx.save();
+      ctx.scale(s, s);
       ctx.fillStyle = '#141d2a';
-      ctx.fillRect(0, 0, width, height);
+      ctx.fillRect(0, 0, baseW, baseH);
       ctx.fillStyle = '#f5a9c9';
       ctx.fillRect(26, 75, 460, 3);
       ctx.font = 'bold 22px system-ui';
@@ -85,6 +91,7 @@ export function createRadioTablet(parent) {
       ctx.font = 'bold 22px system-ui';
       const status = mode === 'off' ? (english ? 'OFF' : 'SPENTA') : loading ? (english ? 'LOADING' : 'CARICAMENTO') : label;
       ctx.fillText(status || '', 26, 250, 460);
+      ctx.restore();
       texture.needsUpdate = true;
     },
   };
@@ -93,6 +100,7 @@ export function createRadioTablet(parent) {
 export function createNavigationPhone(parent) {
   const { ctx, texture, width, height } = createScreen(displays.phone.canvas);
   const root = composeOverlay(parent, displays.phone, { screen: texture });
+  const s = width / 224, baseW = width / s, baseH = height / s;
   let lastFrame = -Infinity, revision = -1, lastStreet, lastLang;
   return {
     root,
@@ -104,29 +112,30 @@ export function createNavigationPhone(parent) {
       const en = lang === 'en';
       ctx.clearRect(0, 0, width, height);
       ctx.save();
+      ctx.scale(s, s);
       const r = 24;
       ctx.beginPath(); ctx.moveTo(r, 0);
-      ctx.arcTo(width, 0, width, height, r);
-      ctx.arcTo(width, height, 0, height, r);
-      ctx.arcTo(0, height, 0, 0, r);
-      ctx.arcTo(0, 0, width, 0, r);
+      ctx.arcTo(baseW, 0, baseW, baseH, r);
+      ctx.arcTo(baseW, baseH, 0, baseH, r);
+      ctx.arcTo(0, baseH, 0, 0, r);
+      ctx.arcTo(0, 0, baseW, 0, r);
       ctx.closePath(); ctx.clip();
-      ctx.fillStyle = '#131922'; ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = '#131922'; ctx.fillRect(0, 0, baseW, baseH);
       ctx.save();
       ctx.translate(9, 52);
-      const guide = map.drawPortrait(ctx, width - 18, 296);
+      const guide = map.drawPortrait(ctx, baseW - 18, 296);
       ctx.restore();
       ctx.fillStyle = '#f5a9c9'; ctx.font = 'bold 22px system-ui';
-      ctx.fillText(en ? 'NAVIGATION' : 'NAVIGAZIONE', 16, 34, width - 32);
+      ctx.fillText(en ? 'NAVIGATION' : 'NAVIGAZIONE', 16, 34, baseW - 32);
       const actions = en ? { left: 'Turn left', right: 'Turn right', straight: 'Keep straight', arrival: 'Destination' }
         : { left: 'Svolta a sinistra', right: 'Svolta a destra', straight: 'Prosegui dritto', arrival: 'Destinazione' };
       const glyphs = { left: '↰', right: '↱', straight: '↑', arrival: '◆' };
       ctx.fillStyle = '#fff'; ctx.font = 'bold 22px system-ui';
       const label = guide ? `${glyphs[guide.kind]}  ${actions[guide.kind]}` : en ? 'Free drive' : 'Guida libera';
-      ctx.fillText(label, 15, 375, width - 30);
+      ctx.fillText(label, 15, 375, baseW - 30);
       ctx.fillStyle = '#c9d6e5'; ctx.font = '17px system-ui';
       const detail = guide?.distance > 0 ? `${Math.max(1, Math.round(guide.distance))} m` : street || 'Palermo';
-      ctx.fillText(detail, 15, 398, width - 30);
+      ctx.fillText(detail, 15, 398, baseW - 30);
       ctx.restore();
       texture.needsUpdate = true;
     },

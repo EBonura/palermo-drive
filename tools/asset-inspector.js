@@ -121,6 +121,185 @@ new ResizeObserver(() => {
 
 let mesh, bounds, editedAsset, runtimePreview, isolatedRuntime;
 let displayVersion = 0;
+
+const vehicleControls = document.createElement('section');
+vehicleControls.id = 'vehicle-controls';
+vehicleControls.hidden = true;
+vehicleControls.setAttribute('aria-label', 'Vehicle preview controls');
+vehicleControls.innerHTML = [
+  '<h2>Vehicle Preview</h2>',
+  '<label><input id="vehicle-spin" type="checkbox"> Spin wheels</label>',
+  '<label>Steer <input id="vehicle-steer" type="range" min="-35" max="35" step="1" value="0"> <output id="vehicle-steer-value">0°</output></label>',
+  '<label><input id="vehicle-headlights" type="checkbox"> Headlights</label>',
+  '<label><input id="vehicle-brake" type="checkbox"> Brake</label>',
+  '<label><input id="vehicle-reverse" type="checkbox"> Reverse</label>',
+  '<label><input id="vehicle-hazard" type="checkbox"> Hazards</label>',
+  '<button id="vehicle-reset" type="button">Reset</button>',
+].join('');
+el('composition').before(vehicleControls);
+
+const vehicleInputs = {
+  spin: el('vehicle-spin'),
+  steer: el('vehicle-steer'),
+  steerValue: el('vehicle-steer-value'),
+  headlights: el('vehicle-headlights'),
+  brake: el('vehicle-brake'),
+  reverse: el('vehicle-reverse'),
+  hazard: el('vehicle-hazard'),
+  reset: el('vehicle-reset'),
+};
+let vehiclePreview = null, vehicleAnim = 0, vehicleLastTime = 0;
+
+function collectVehicleParts(tree) {
+  const pivots = [], spins = [];
+  let bar = null;
+  const walk = node => {
+    if (!node) return;
+    if (node.name?.startsWith('Front wheel') && node.object) pivots.push(node.object);
+    else if (node.name === 'Rolling assembly' && node.object) spins.push(node.object);
+    else if (node.name === 'Steering' && node.object) bar = node.object;
+    node.children?.forEach(walk);
+  };
+  walk(tree);
+  return { pivots, spins, bar };
+}
+
+function createVehicleLightOverlay(box, anchors = {}) {
+  const group = new THREE.Group();
+  const center = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  const halfW = Math.max(size.x * 0.34, 0.12);
+  const frontZ = box.max.z + 0.03;
+  const rearZ = box.min.z - 0.03;
+  const lampY = box.min.y + size.y * 0.36;
+  const bulbGeo = new THREE.SphereGeometry(Math.min(0.11, Math.max(0.045, size.x * 0.055)), 12, 8);
+  const coneGeo = new THREE.ConeGeometry(Math.min(0.55, Math.max(0.22, size.x * 0.25)), Math.min(2.6, Math.max(1.2, size.z * 0.45)), 14, 1, true);
+  coneGeo.translate(0, -coneGeo.parameters.height / 2, 0);
+  coneGeo.rotateX(-Math.PI / 2);
+  const mats = {
+    head: new THREE.MeshBasicMaterial({ color: '#fff4cc' }),
+    beam: new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
+    brake: new THREE.MeshBasicMaterial({ color: '#ff2b2b' }),
+    reverse: new THREE.MeshBasicMaterial({ color: '#eef7ff' }),
+    hazard: new THREE.MeshBasicMaterial({ color: '#ff9d1c' }),
+  };
+  const makeGroup = () => { const g = new THREE.Group(); g.visible = false; group.add(g); return g; };
+  const headlights = makeGroup(), brake = makeGroup(), reverse = makeGroup(), hazard = makeGroup();
+  const addBulb = (target, mat, x, y, z) => {
+    const m = new THREE.Mesh(bulbGeo, mat);
+    m.position.set(x, y, z);
+    target.add(m);
+  };
+  const frontPoints = size.x < 0.9
+    ? [[center.x, anchors.head ? anchors.head[1] : lampY + 0.18, frontZ]]
+    : [[center.x - halfW, lampY, frontZ], [center.x + halfW, lampY, frontZ]];
+  for (const [x, y, z] of frontPoints) {
+    addBulb(headlights, mats.head, x, y, z);
+    const beam = new THREE.Mesh(coneGeo, mats.beam);
+    beam.position.set(x, y, z);
+    headlights.add(beam);
+  }
+  const tailAnchors = Object.entries(anchors).filter(([k]) => k.startsWith('taillight ')).map(([, p]) => p);
+  const rearPoints = tailAnchors.length
+    ? tailAnchors.map(([x, y, z]) => [x, y, z - 0.03])
+    : size.x < 0.9
+      ? [[center.x, lampY + 0.12, rearZ]]
+      : [[center.x - halfW, lampY, rearZ], [center.x + halfW, lampY, rearZ]];
+  for (const [x, y, z] of rearPoints) addBulb(brake, mats.brake, x, y, z);
+  const revOffset = size.x < 0.9 ? [0] : [-halfW * 0.65, halfW * 0.65];
+  for (const dx of revOffset) addBulb(reverse, mats.reverse, center.x + dx, lampY - 0.04, rearZ);
+  const hazX = size.x < 0.9 ? [-0.18, 0.18] : [-halfW * 1.08, halfW * 1.08];
+  for (const dx of hazX) {
+    addBulb(hazard, mats.hazard, center.x + dx, lampY, frontZ);
+    addBulb(hazard, mats.hazard, center.x + dx, lampY, rearZ);
+  }
+  scene.add(group);
+  return {
+    headlights, brake, reverse, hazard,
+    dispose() {
+      scene.remove(group);
+      bulbGeo.dispose();
+      coneGeo.dispose();
+      for (const mat of Object.values(mats)) mat.dispose();
+    },
+  };
+}
+
+function stopVehicleAnimation() {
+  if (vehicleAnim) cancelAnimationFrame(vehicleAnim);
+  vehicleAnim = 0;
+  vehicleLastTime = 0;
+}
+
+function updateVehiclePreviewState(now = performance.now()) {
+  if (!vehiclePreview) return;
+  const steerDeg = Number(vehicleInputs.steer.value);
+  vehicleInputs.steerValue.textContent = steerDeg + '°';
+  vehiclePreview.setSteer(THREE.MathUtils.degToRad(steerDeg));
+  vehiclePreview.lights.headlights.visible = vehicleInputs.headlights.checked;
+  vehiclePreview.lights.brake.visible = vehicleInputs.brake.checked;
+  vehiclePreview.lights.reverse.visible = vehicleInputs.reverse.checked;
+  vehiclePreview.lights.hazard.visible = vehicleInputs.hazard.checked && Math.floor(now / 420) % 2 === 0;
+  render();
+}
+
+function syncVehicleAnimation() {
+  const needsLoop = Boolean(vehiclePreview && (vehicleInputs.spin.checked || vehicleInputs.hazard.checked));
+  if (!needsLoop) {
+    stopVehicleAnimation();
+    return;
+  }
+  if (vehicleAnim) return;
+  vehicleLastTime = performance.now();
+  const tick = now => {
+    vehicleAnim = 0;
+    if (!vehiclePreview || (!vehicleInputs.spin.checked && !vehicleInputs.hazard.checked)) return;
+    const dt = Math.min((now - vehicleLastTime) / 1000, 0.1);
+    vehicleLastTime = now;
+    if (vehicleInputs.spin.checked) {
+      vehiclePreview.spinAngle += dt * 4.5;
+      vehiclePreview.setSpin(vehiclePreview.spinAngle);
+    }
+    vehiclePreview.lights.hazard.visible = vehicleInputs.hazard.checked && Math.floor(now / 420) % 2 === 0;
+    render();
+    vehicleAnim = requestAnimationFrame(tick);
+  };
+  vehicleAnim = requestAnimationFrame(tick);
+}
+
+function clearVehiclePreview() {
+  stopVehicleAnimation();
+  vehiclePreview?.lights.dispose();
+  vehiclePreview = null;
+  vehicleControls.hidden = true;
+}
+
+function attachVehiclePreview({ box, anchors, setSteer, setSpin }) {
+  clearVehiclePreview();
+  vehiclePreview = { spinAngle: 0, setSteer, setSpin, lights: createVehicleLightOverlay(box, anchors) };
+  vehicleControls.hidden = false;
+  updateVehiclePreviewState();
+  syncVehicleAnimation();
+}
+
+for (const input of [vehicleInputs.steer, vehicleInputs.headlights, vehicleInputs.brake, vehicleInputs.reverse, vehicleInputs.hazard, vehicleInputs.spin]) {
+  input.addEventListener('input', () => { updateVehiclePreviewState(); syncVehicleAnimation(); });
+  input.addEventListener('change', () => { updateVehiclePreviewState(); syncVehicleAnimation(); });
+}
+vehicleInputs.reset.addEventListener('click', () => {
+  vehicleInputs.spin.checked = false;
+  vehicleInputs.steer.value = '0';
+  vehicleInputs.headlights.checked = false;
+  vehicleInputs.brake.checked = false;
+  vehicleInputs.reverse.checked = false;
+  vehicleInputs.hazard.checked = false;
+  if (vehiclePreview) {
+    vehiclePreview.spinAngle = 0;
+    vehiclePreview.setSpin(0);
+  }
+  updateVehiclePreviewState();
+  syncVehicleAnimation();
+});
 function resolveProfile(asset) {
   if (!asset.profile || !asset.parameters) return asset;
   return resolveModel(asset, asset.parameters, (field, message) => { throw new Error(field + ': ' + message); });
@@ -131,8 +310,10 @@ function showBusPreview(source, key, color) {
   busPreviewGeometry ||= buildBusPreviewGeometry();
   busPreviewGlass ||= busGlassGeometry();
   const group = new THREE.Group(), paint = materials.get('traffic-paint');
-  busPreviewGeometry.setAttribute('wheelSpin', new THREE.InstancedBufferAttribute(new Float32Array([0]), 1));
-  busPreviewGeometry.setAttribute('wheelSteer', new THREE.InstancedBufferAttribute(new Float32Array([0]), 1));
+  const spinAttr = new THREE.InstancedBufferAttribute(new Float32Array([0]), 1);
+  const steerAttr = new THREE.InstancedBufferAttribute(new Float32Array([0]), 1);
+  busPreviewGeometry.setAttribute('wheelSpin', spinAttr);
+  busPreviewGeometry.setAttribute('wheelSteer', steerAttr);
   const body = new THREE.InstancedMesh(busPreviewGeometry, paint, 1);
   body.setColorAt(0, new THREE.Color(color)); body.frustumCulled = false; group.add(body);
   const glass = new THREE.Mesh(busPreviewGlass, new THREE.MeshStandardMaterial({ color: '#b8d1d9', transparent: true,
@@ -150,9 +331,15 @@ function showBusPreview(source, key, color) {
     size.toArray().map(value => value.toFixed(2)).join(' × ') + ' m (X/Y/Z)', `City bus exterior | ${color} | shared body and glass geometry`,
     'Three right-side doors | transparent glazing | simplified interior', '2 preview batches | traffic uses instancing',
     'Catalog ' + manifest.hash.slice(0, 12)].join('\n');
+  attachVehiclePreview({
+    box,
+    setSteer(angle) { steerAttr.array[0] = angle; steerAttr.needsUpdate = true; },
+    setSpin(angle) { spinAttr.array[0] = angle; spinAttr.needsUpdate = true; },
+  });
   render();
 }
 function show() {
+  clearVehiclePreview();
   const version = ++displayVersion;
   const { source } = inspectable.find(entry => entry.definition.id === select.value);
   const authoring = editedAsset ?? selectedAsset();
@@ -239,6 +426,20 @@ function show() {
         }
         render();
       });
+      if (asset.generator === 'player-vehicle-rig') {
+        const { pivots, spins, bar } = collectVehicleParts(result.tree);
+        attachVehiclePreview({
+          box,
+          anchors: result.tree.anchors,
+          setSteer(angle) {
+            for (const pivot of pivots) pivot.rotation.y = angle;
+            if (bar) bar.rotation.y = angle;
+          },
+          setSpin(angle) {
+            for (const spin of spins) spin.rotation.x = angle;
+          },
+        });
+      }
     }).catch(error => {
       if (version === displayVersion) metadata.textContent = error.message;
     });
