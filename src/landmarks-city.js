@@ -14,7 +14,6 @@ import { CUBA, EREMITI, NORMANNI, STAZIONE_MARITTIMA } from './lmc-e.js';   // b
 
 import { POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, VERDURA, MAREDOLCE, TONNARA, CAPPUCCINI } from './lmc-d.js';
 import { STABILIMENTO, MONDELLO_GATE, MONDELLO_BEACH, GYMNASIUM, VILLA_GIULIA_GATE, TEATRO_GARIBALDI, UCCIARDONE, FIERA_GATE, IGIEA, FLORIO, IDA } from './lmc-c.js';
-import { GATES } from './lmc-gates.js';
 import { ARCO_CUTO } from './lmc-cuto.js';   // the Arco di Cutò and the front of the Palazzo Filangeri di Cutò on Via Maqueda (src/lmc-cuto.js)
 import { TOWN_LANDMARKS } from './lmc-towns.js';   // the towns: Villabate's Chiesa Madre di Sant'Agata, church and bell tower of San Giuseppe and Palchetto della Musica, the Duomo di Monreale, the Chiese Madri of Belmonte Mezzagno and Capaci (src/lmc-towns.js)
 import { SAN_FRANCESCO } from './lmc-sanfrancesco.js';
@@ -68,7 +67,11 @@ export const CITY_LANDMARKS = [
   landmarkPackage('landmark-mondello-harbour-front'),
   landmarkPackage('landmark-hotel-la-torre'),
   landmarkPackage('landmark-mondello-palazzo'),
-  ...GATES,
+  landmarkPackage('landmark-porta-nuova', { passage: true }),
+  landmarkPackage('landmark-porta-dei-greci'),
+  landmarkPackage('landmark-porta-sant-agata'),
+  landmarkPackage('landmark-porta-carini'),
+  landmarkPackage('landmark-porta-carini', { variant: 'east' }),
   ARCO_CUTO,
   landmarkPackage('landmark-hotel-eufemia-sign'),
   ...CHURCHES,

@@ -314,7 +314,9 @@ export function getLandmarkPackage(id, variant) {
 
 export function landmarkPackage(id, options = {}) {
   const definition = getLandmarkPackage(id, options.variant);
-  const { placement, footprint } = definition;
+  const { footprint } = definition;
+  const placement = options.passage ? definition.centro?.passage : definition.placement;
+  if (!placement || (definition.centro && !options.passage)) throw new TypeError('Expected a city landmark or a central passage ' + id);
   let origin = placement.origin;
   if (origin === 'footprint-centroid') {
     const points = pairsOf(FP[footprint].p);
@@ -324,7 +326,7 @@ export function landmarkPackage(id, options = {}) {
   const [x, z] = origin;
   const descriptor = { name: placement.name, x, z, radius: placement.radius,
     skipIds: placement.skipIds ?? (footprint ? [FP[footprint].id] : []),
-    build: () => buildLandmarkPackage(definition, options) };
+    build: options.passage ? () => null : () => buildLandmarkPackage(definition, options) };
   // The world wall grid annotates each segment with its terrain-dependent top.
   if (placement.dropWalls) descriptor.dropWalls = [...placement.dropWalls];
   if (placement.walls) descriptor.walls = placement.walls.map(segment => segment.slice());

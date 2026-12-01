@@ -50,19 +50,24 @@ export async function buildRuntimePreview(definition) {
       dispose: () => rig.dispose(), walls: [], circles: [[0, -AXLE, R], [0, AXLE, R]],
     };
   }
-  const { buildLandmarkPackage, landmarkPackageFrames } = await import('../src/landmarks/package-builder.js');
+  const { build, frames } = definition.centro
+    ? await import('../src/landmarks.js').then(({ buildCentroPackage, centroPackageFrames }) =>
+      ({ build: buildCentroPackage, frames: centroPackageFrames }))
+    : await import('../src/landmarks/package-builder.js').then(({ buildLandmarkPackage, landmarkPackageFrames }) =>
+      ({ build: buildLandmarkPackage, frames: landmarkPackageFrames }));
   // Shoreline assemblies use the land/water threshold to place their instances.
   const options = { terrain: () => definition.layout?.type === 'shoreline' ? 1 : 0 };
   if (definition.materialLibrary === 'monument-atlas') {
     const { setup } = await import('../src/lmc-monuments.js');
     options.prepareMaterials = setup;
   }
-  const root = buildLandmarkPackage(definition, options);
-  const groups = landmarkPackageFrames(definition, options).map(({ name, matrix, materials }, index) => {
-    const group = definition.groups?.[index];
+  const root = build(definition, options);
+  const assembly = definition.centro ?? definition;
+  const groups = frames(definition, options).map(({ name, matrix, materials }, index) => {
+    const group = assembly.groups?.[index];
     const parts = definition.palace
       ? definition.palace.groups.filter(group => group.frame === name).flatMap(group => group.parts)
-      : group?.parts ?? definition.components?.[group?.component] ?? [];
+      : group?.parts ?? assembly.components?.[group?.component] ?? [];
     return {
       name, packageGroup: name, localMatrix: matrix, worldMatrix: matrix,
       worldPivot: [matrix[12], matrix[13], matrix[14]],
@@ -70,10 +75,11 @@ export async function buildRuntimePreview(definition) {
     };
   });
   const dispose = object => object.traverse(child => child.geometry?.dispose());
+  const walls = [...(definition.placement.walls ?? []), ...(definition.centro?.passage?.walls ?? [])];
   return {
     root, tree: { ...snapshotObject(root, definition.id), children: groups },
-    dispose: () => dispose(root), walls: definition.placement.walls ?? [],
-    isolate: onlyGroup => buildLandmarkPackage(definition, { ...options, onlyGroup }),
+    dispose: () => dispose(root), walls,
+    isolate: onlyGroup => build(definition, { ...options, onlyGroup }),
     disposeIsolated: dispose,
   };
 }

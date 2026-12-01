@@ -209,13 +209,13 @@ async function packageFingerprints() {
 async function urbanFamilyFingerprints() {
   const { CITY_LANDMARKS } = await import('../../src/landmarks-city.js');
   const { TREE_CLEAR } = await import('../../src/tree-clear.js');
-  const { GATES } = await import('../../src/lmc-gates.js');
   const { R2_G2 } = await import('../../src/lmc-r2-g2.js');
   const names = new Set([
     'Mondello cabins north', 'Mondello cabins centre', 'Mondello cabins Valdesi 1', 'Mondello cabins Valdesi 2',
     'Mondello lamps north', 'Mondello lamps middle', 'Mondello lamps south', 'Mondello harbour and tower',
     'Mondello harbour front', 'Hotel La Torre', 'Palazzo on Piazza Mondello', 'Giardino Inglese', 'Piazza Mondello',
-    ...GATES.map(site => site.name), ...R2_G1.map(site => site.name), ...R2_G2.map(site => site.name), ARCO_CUTO.name, 'Porta Nuova',
+    'Porta Nuova (passage)', 'Porta dei Greci', "Porta Sant'Agata", 'Porta Carini, west pylon', 'Porta Carini, east pylon',
+    ...R2_G1.map(site => site.name), ...R2_G2.map(site => site.name), ARCO_CUTO.name, 'Porta Nuova',
   ]);
   const sites = [...CITY_LANDMARKS, ...CENTRO_LANDMARKS].filter(site => names.has(site.name));
   assert.equal(sites.length, 34);

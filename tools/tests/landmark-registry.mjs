@@ -52,10 +52,16 @@ async function load(root) {
   const { landmarkPackage } = await loadFile('src/landmarks/package-builder.js');
   const { entries, manifest } = await loadFile('src/engine/assets/compiled.js');
   const packageKeys = new Map();
+  function recordPackage(descriptor, reference) {
+    const signature = digest(identity(descriptor));
+    const packages = packageKeys.get(signature) ?? [];
+    packages.push(reference);
+    packageKeys.set(signature, packages);
+  }
   for (const { definition, source } of entries) {
     if (definition.category !== 'landmark' || definition.generator !== 'package') continue;
     for (const variant of [undefined, ...Object.keys(definition.variants ?? {})]) {
-      const options = { variant };
+      const options = definition.centro ? { variant, passage: true } : { variant };
       const descriptor = landmarkPackage(definition.id, options);
       if (descriptor.walls?.length || descriptor.dropWalls?.length) {
         const independent = landmarkPackage(definition.id, options);
@@ -73,10 +79,12 @@ async function load(root) {
           descriptor.dropWalls[0] = first;
         }
       }
-      const signature = digest(identity(descriptor));
-      const packages = packageKeys.get(signature) ?? [];
-      packages.push({ id: definition.id, variant: variant ?? null, source });
-      packageKeys.set(signature, packages);
+      const reference = { id: definition.id, variant: variant ?? null, source };
+      if (definition.centro) {
+        const { name, origin: [x, z], radius, walls, dropWalls } = definition.placement;
+        recordPackage({ name, x, z, radius, walls, dropWalls }, { ...reference, role: 'centre' });
+        recordPackage(descriptor, { ...reference, role: 'passage' });
+      } else recordPackage(descriptor, reference);
     }
   }
 
@@ -88,7 +96,9 @@ async function load(root) {
       const metadata = identity(descriptor);
       const previous = historical.get(key) ?? historical.get(key.replace('centre:', 'central:'));
       if (previous) assert.deepEqual([metadata.name, metadata.x, metadata.z], [previous.name, previous.x, previous.z], key + ' historical identity');
-      const packages = String(descriptor.build).includes('buildLandmarkPackage') ? packageKeys.get(digest(metadata)) : null;
+      const matches = packageKeys.get(digest(metadata)) ?? [];
+      const packages = matches.filter(({ role }) => role === 'centre' ? registry === 'centre'
+        : role === 'passage' ? registry === 'city' : String(descriptor.build).includes('buildLandmarkPackage'));
       const category = packages?.length ? 'complete-package' : CHURCHES.includes(descriptor) ? 'compiled-shared-generator' :
         previous?.category ?? 'dedicated-render-path';
       descriptors.push({ key, registry, index, metadata, category, packages: packages ?? [], previousSource: previous?.source ?? [] });

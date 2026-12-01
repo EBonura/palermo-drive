@@ -1,4 +1,5 @@
 import { isHexColor, isPositive, isUnitInterval, validateFields } from '../engine/assets/validation.js';
+import { validateCentroPackage } from './centro-schema.js';
 import { coastalGroupKinds, validateCoastalGroup } from './coastal-schema.js';
 import { validatePaintedChurch, linkPaintedChurch } from './painted-church-schema.js';
 import { validateFacadePalace, linkFacadePalace } from './facade-palace-schema.js';
@@ -251,7 +252,7 @@ function shoreline(definition, fail) {
 
 export function validateLandmarkPackage(definition, fail) {
   validateFields(definition, ['schemaVersion', 'id', 'category', 'generator', 'dependencies', 'footprint', 'placement',
-    'elevation', 'materials', 'materialLibrary', 'components', 'groups', 'layout', 'shoreProfile', 'church', 'palace', 'terrainRegions', 'coastalGroups', 'solids'], 'definition', fail);
+    'elevation', 'materials', 'materialLibrary', 'components', 'groups', 'layout', 'shoreProfile', 'church', 'palace', 'terrainRegions', 'coastalGroups', 'solids', 'centro'], 'definition', fail);
   if (definition.generator !== 'package') fail('generator', 'expected package');
   const { placement, footprint } = definition;
   validateFields(placement, ['name', 'renderName', 'origin', 'radius', 'skipIds', 'dropWalls', 'walls', 'clearTrees'], 'placement', fail);
@@ -269,6 +270,13 @@ export function validateLandmarkPackage(definition, fail) {
   if (placement.clearTrees !== undefined && (!Array.isArray(placement.clearTrees) ||
     !placement.clearTrees.every(circle => vector(circle, 3) && isPositive(circle[2])))) {
     fail('placement.clearTrees', 'expected world-space X/Z clearing circles');
+  }
+  if (definition.centro !== undefined) {
+    for (const key of ['footprint', 'elevation', 'materials', 'materialLibrary', 'components', 'groups', 'layout', 'shoreProfile', 'church', 'palace', 'terrainRegions', 'coastalGroups', 'solids']) {
+      if (definition[key] !== undefined) fail(key, 'central packages own their geometry and material profiles');
+    }
+    validateCentroPackage(definition.centro, fail);
+    return;
   }
   if (definition.church !== undefined) {
     for (const key of ['footprint', 'elevation', 'materials', 'materialLibrary', 'components', 'groups', 'layout', 'shoreProfile', 'palace', 'terrainRegions']) {

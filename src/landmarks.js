@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, groundY, rng, freeCanvas, weld } from './core.js';
+import { getLandmarkPackage } from './landmarks/package-builder.js';
+import { createCentroPartEmitter } from './landmarks/centro-parts.js';
 
 const PI = Math.PI, TWO = PI * 2;
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -2001,134 +2003,56 @@ function paintMajolica(g, w, h) {   // one side of the Porta Nuova roof: small g
   g.beginPath(); g.arc(w / 2, h * 0.34, w * 0.045, 0, TWO); g.fill(); g.stroke();
   g.fillRect(w / 2 - w * 0.06, h * 0.23, w * 0.12, h * 0.045);
 }
-function buildPortaNuova(ctx) {
-  CUR = 'Porta Nuova';
-  const b = byId('w815701117'); if (!b) return;
-  defMat('majolica', mkTex(256, 256, paintMajolica), [4, 4], { side: THREE.DoubleSide });
-  // ground at the gate: the road under the arch, read from the streamed tile (the model is built when its tile has loaded, see CENTRO_LANDMARKS)
-  const gy = groundY(-750.8, 395.6); BASEY = gy;
-  // axis: through-passage along the Corso (ENE), as measured from the footprint's long edges. The OSM footprint is 18 x 18 m and runs from 7.3 m behind to
-  // 10.7 m ahead of its centroid along the axis, so the model is centred on the footprint box, 0.4 m off to the side so the passage lies on the road
-  // (the piers' collision in src/lmc-gates.js uses the same box). Local +z looks to the city, -z towards Monreale.
-  const ax = [0.907, -0.42];
-  const M0 = frame(-750.8, gy, 395.6, ax[0], ax[1]);
-  const W = 18.0, Dp = 18.0, H1 = 12.2, PW = 5.8, PH = 8.6;   // width across, depth along the passage, rusticated storey height
-  // lower stage with the arched passage cut right through (extruded shape with a hole)
-  const base = new THREE.Shape(); base.moveTo(-W / 2, 0); base.lineTo(W / 2, 0); base.lineTo(W / 2, H1); base.lineTo(-W / 2, H1); base.lineTo(-W / 2, 0);
-  const hole = archPath(PW, PH);
-  part('rustic', shapeGeo(base, Dp, hole), { M: mul(M0, tr(0, -0.6, -Dp / 2)), c: '#d6cab2' });
-  const faceOf = (sg) => mul(M0, mul(rotY(sg > 0 ? 0 : PI), tr(0, 0, Dp / 2)));
-  const yN = H1 + 0.6;
-  // ---- towards Monreale
-  {
-    const F = faceOf(-1), ST = '#c6bcaa', SD = '#a49c8c', MO = '#b6b4b0';
-    archRing('rustic', F, 0, -0.6, PW, PH + 0.6, 0.5, 0, 0.3, '#c2ae8e');
-    for (let y = 0.2; y < 4.2; y += 0.8) for (const sg of [-1, 1]) slab('rustic', F, sg * (PW / 2 + 0.05), sg * (W / 2 - 0.1), y, y + 0.5, 0, 0.42, y % 1.6 < 0.8 ? ST : SD);
-    for (let y = 4.3; y < 5.4; y += 0.8) for (const sg of [-1, 1]) slab('rustic', F, sg * (PW / 2 + 0.05), sg * (PW / 2 + 0.75), y, y + 0.5, 0, 0.42, ST);
-    const cy = PH - PW / 2;
-    for (let k = -4; k <= 4; k++) { const a = k * 0.29, r0 = PW / 2 + 0.35; box('rustic', 0.55, 1.45 + (k ? 0 : 0.35), 0.45, { M: F, p: [Math.sin(a) * r0, cy + Math.cos(a) * r0, 0.3], rz: -a, c: k & 1 ? ST : SD }); }
-    sphere('ashlar', 0.55, { M: F, p: [0, PH + 1.55, 0.55], c: ST, seg: 6, ky: 1.2 });
-    for (const x of [-PW / 2 - 1.5, -PW / 2 - 3.55, PW / 2 + 1.5, PW / 2 + 3.55]) {
-      const Ms = mul(F, tr(x, 0, 0.5));
-      slab('rustic', F, x - 0.92, x + 0.92, 5.2, 9.4, 0, 0.06, '#8a8070');
-      cyl('ashlar', 0.88, 0.55, 2.0, 4, { M: mul(Ms, tr(0, 3.2, -0.1)), ry: PI / 4, c: '#989690' });                     // the herm pedestal, widening upwards
-      sphere('ashlar', 0.56, { M: Ms, p: [0, 5.35, 0.15], c: MO, seg: 6 });                                       // the mask under the half figure
-      cyl('ashlar', 0.82, 0.48, 2.25, 8, { M: mul(Ms, tr(0, 5.65, 0)), c: MO });                                   // torso
-      slab('ashlar', Ms, -0.88, 0.88, 7.45, 8.0, -0.35, 0.45, MO);                                                // shoulders
-      for (const a of [-1, 1]) box('ashlar', 1.3, 0.34, 0.34, { M: Ms, p: [a * 0.12, 6.7 + a * 0.12, 0.62], rz: a * 0.3, c: '#d2d0cc' });   // folded arms
-      sphere('ashlar', 0.45, { M: Ms, p: [0, 8.45, 0.2], c: '#d2d0cc', seg: 8, ky: 1.1 });                         // head
-      slab('ashlar', Ms, -0.28, 0.28, 7.9, 8.3, 0.35, 0.68, SD);                                                  // beard
-      cyl('ashlar', 0.38, 0.58, 0.4, 8, { M: mul(Ms, tr(0, 8.75, 0.15)), c: SD });                                 // turban
-    }
-    for (const sg of [-1, 1]) { slab('ashlar', F, sg * (PW / 2 + 0.6), sg * (W / 2 - 0.5), 9.45, 10.75, 0, 0.55, SD); for (let x = PW / 2 + 1.2; x < W / 2 - 0.8; x += 1.25) sphere('ashlar', 0.38, { M: F, p: [sg * x, 10.1, 0.55], c: ST, seg: 6 }); }
-    const G = mul(F, tr(0, 0, -0.2));
-    for (let y = yN + 0.1, i = 0; y < yN + 5.1; y += 0.72, i++) for (const sg of [-1, 1]) slab('rustic', G, sg * (W / 2 - (i & 1 ? 1.7 : 1.15)), sg * (W / 2 - 0.05), y, y + 0.5, 0, 0.34, ST);
-    for (const x of [-2.9, 2.9]) { winP(G, x, yN + 0.9, 1.25, 2.5, 0.0, 0, '#d8ceb6', 'marble'); lathe('marble', [[0.55, 0], [0.4, 0.35], [0.02, 0.45]], 8, { M: mul(G, tr(x, yN + 3.65, 0.1)), c: '#d8ceb6' }); }
-    slab('marble', G, -0.3, 0.3, yN + 1.3, yN + 2.7, 0, 0.3, '#ece7da'); sphere('marble', 0.28, { M: G, p: [0, yN + 2.95, 0.2], c: '#ece7da', seg: 6 });
-    for (const a of [-1, 1]) plate('marble', G, [[a * 0.25, yN + 2.0], [a * 1.1, yN + 2.9], [a * 1.0, yN + 1.8], [a * 0.25, yN + 1.55]], 0, 0.18, '#ece7da');
-    for (const x of [-5.9, 5.9]) { disc('marble', G, x, yN + 2.4, 0.75, 0, 0.18, '#e4ddca'); disc('marble', G, x, yN + 2.4, 0.4, 0.18, 0.08, '#c9bfa6'); }
+const PORTA_NUOVA_PACKAGE = getLandmarkPackage('landmark-porta-nuova');
+const emitCentroParts = createCentroPartEmitter({
+  slab, box, cyl, lathe, sphere, part, archPath, archRing, arched, coarse, rectShape, shapeGeo,
+  ledge, winP, plate, disc, pil, segPed, balus, mul, tr, rotY,
+});
+
+function centroPackageFrame(model, terrain) {
+  const [x, z] = model.centre;
+  return frame(x, terrain(x, z), z, ...model.normal);
+}
+
+function emitCentroPackage({ centro }, ctx, { terrain = groundY, onlyGroup } = {}) {
+  if (ctx && !byId(centro.footprint)) return;
+  const { key, size, scale, doubleSided } = centro.texture;
+  defMat(key, mkTex(...size, paintMajolica), scale, doubleSided ? { side: THREE.DoubleSide } : {});
+  const matrix = centroPackageFrame(centro, terrain);
+  BASEY = matrix.elements[13];
+  emitCentroParts(centro, matrix, onlyGroup);
+  ctx?.skip.add(centro.footprint);
+}
+
+export function centroPackageFrames({ centro }, { terrain = groundY } = {}) {
+  const matrix = centroPackageFrame(centro, terrain);
+  return centro.groups.map(group => ({
+    name: group.name,
+    matrix: (group.yaw === undefined ? matrix : mul(matrix, rotY(group.yaw))).toArray(),
+    materials: [...new Set((group.parts ?? centro.components[group.component]).map(item => item.material))],
+  }));
+}
+
+export function buildCentroPackage(definition, options = {}) {
+  const { centro, placement } = definition;
+  if (options.onlyGroup !== undefined && !centro.groups.some(group => group.name === options.onlyGroup)) {
+    throw new RangeError('Unknown central landmark group ' + options.onlyGroup);
   }
-  // ---- towards the city
-  {
-    const F = faceOf(1), ST = '#cfc2ac', SD = '#b4a490';
-    part('ashlar', shapeGeo(rectShape(W - 0.1, H1 - 0.8), 0.07, archPath(PW + 1.4, PH + 0.7)), { M: mul(F, tr(0, -0.6, 0)), c: '#bdaa94' });
-    archRing('ashlar', F, 0, -0.6, PW, PH + 0.6, 0.75, 0, 0.35, SD);
-    for (const sg of [-1, 1]) for (const x of [PW / 2 + 1.45, PW / 2 + 4.7]) {
-      slab('ashlar', F, sg * x - 0.75, sg * x + 0.75, -0.5, 2.6, 0, 0.55, SD);
-      pil('ashlar', F, sg * x, 2.6, 9.3, 1.0, 0.35, ST);
-    }
-    for (const sg of [-1, 1]) slab('marble', F, sg * 4.9, sg * 6.9, 7.6, 8.8, 0, 0.18, '#d6cfba');
-    slab('ashlar', F, -W / 2 + 0.2, W / 2 - 0.2, 9.3, 10.9, 0, 0.3, ST);
-    for (let x = -8.2; x <= 8.21; x += 0.82) slab('ashlar', F, x - 0.25, x + 0.25, 9.85, 10.4, 0.3, 0.45, SD);
-    slab('marble', F, -1.0, 1.0, 9.35, 10.25, 0.3, 0.5, '#d6cfba');
-    const G = mul(F, tr(0, 0, -0.2));
-    slab('ashlar', G, -W / 2 + 0.2, W / 2 - 0.2, yN + 0.1, yN + 5.0, 0, 0.1, ST);
-    for (const x of [-8.35, -4.85, -1.2, 1.2, 4.85, 8.35]) pil('ashlar', G, x, yN + 0.4, yN + 5.0, 0.6, 0.32, ST);
-    for (const x of [-6.6, -3.05, 3.05, 6.6]) {
-      disc('ashlar', G, x, yN + 2.7, 1.28, 0.1, 0.2, SD, 14); disc('ashlar', G, x, yN + 2.7, 1.05, 0.3, 0.06, '#d8ccb4', 14); disc('flat', G, x, yN + 2.7, 0.76, 0.34, 0.05, '#4a3a2c', 12);
-      slab('marble', G, x - 0.45, x + 0.45, yN + 2.15, yN + 2.65, 0.35, 0.65, '#e6e0d0'); sphere('marble', 0.3, { M: G, p: [x, yN + 2.95, 0.55], c: '#e6e0d0', seg: 6, ky: 1.15 });
-    }
+  initMaterials();
+  const previous = [CUR, BASEY, STATS[placement.name]];
+  const group = new THREE.Group();
+  group.name = placement.renderName;
+  try {
+    CUR = placement.name;
+    emitCentroPackage(definition, undefined, options);
+    group.userData.tris = Object.values(finish(group)).reduce((count, triangles) => count + triangles, 0);
+    return group;
+  } finally {
+    [CUR, BASEY] = previous;
+    if (previous[2] === undefined) delete STATS[placement.name];
+    else STATS[placement.name] = previous[2];
+    for (const bin of Object.values(BINS)) bin.length = 0;
   }
-  for (const sg of [-1, 1]) box('ashlar', W + 0.8, 0.9, 1.0, { M: mul(M0, tr(0, H1 - 1.2, sg * (Dp / 2 - 0.1))), c: '#c2b09a' });
-  box('ashlar', W + 1.0, 0.9, Dp + 1.0, { M: mul(M0, tr(0, H1 - 0.3, 0)), c: '#c8b6a0' });
-  // second stage and its cornice
-  box('ashlar', W - 0.4, 5.4, Dp - 0.4, { M: mul(M0, tr(0, H1 + 0.6, 0)), c: '#cfc0a6' });
-  box('ashlar', W + 0.3, 0.45, Dp + 0.3, { M: mul(M0, tr(0, H1 + 5.55, 0)), c: '#dcc9a6' });
-  // the loggia: five arches on the two faces and four on the flanks, on slender columns, the wall with its windows behind
-  const LW = W - 2.0, LD = Dp - 2.0, yl = H1 + 6.2, LH = 5.7, IN = 1.35;
-  slab('ashlar', M0, -LW / 2 + IN, LW / 2 - IN, yl, yl + LH, -LD / 2 + IN, LD / 2 - IN, '#efdcae');
-  for (let q = 0; q < 4; q++) {
-    const S = mul(M0, mul(rotY(q * PI / 2), tr(0, 0, LD / 2))), n = q & 1 ? 4 : 5, span = LW - 0.4, bw = span / n;
-    for (let i = 0; i <= n; i++) {
-      const x = -span / 2 + i * bw;
-      if (!(q & 1) || (i > 0 && i < n)) { cyl('marble', 0.15, 0.19, 3.6, 8, { M: mul(S, tr(x, yl + 0.2, -0.1)), c: '#f0ece0' }); slab('marble', S, x - 0.27, x + 0.27, yl + 3.8, yl + 4.1, -0.36, 0.16, '#f0ece0'); }
-    }
-    for (let i = 0; i < n; i++) {
-      const x0 = -span / 2 + i * bw, x1 = x0 + bw, c = (x0 + x1) / 2, r = Math.min(1.4, bw / 2 - 0.2), y0 = yl + 4.1;
-      const s = new THREE.Shape(); s.moveTo(x0, y0); s.lineTo(c - r, y0); s.absarc(c, y0 - 0.25, r, PI - Math.asin(Math.min(1, 0.25 / r)), Math.asin(Math.min(1, 0.25 / r)), true); s.lineTo(c + r, y0); s.lineTo(x1, y0); s.lineTo(x1, yl + 5.4); s.lineTo(x0, yl + 5.4);
-      part('ashlar', coarse(s, 0.4), { M: mul(S, tr(0, 0, -0.3)), c: '#dcc59c' });
-      slab('ashlar', S, x0 - 0.16, x0 + 0.16, yl + 4.7, yl + 5.05, 0.1, 0.24, '#c4ac86');
-      const I = mul(S, tr(0, 0, -IN)), wx = c * (LW - 2 * IN - 0.4) / span;
-      slab('ashlar', I, wx - 0.95, wx + 0.95, yl + 0.5, yl + 2.9, 0, 0.12, '#c9984c');
-      slab('flat', I, wx - 0.62, wx + 0.62, yl + 0.6, yl + 2.5, 0.1, 0.16, '#4a3a30', { noao: true });
-      slab('flat', I, wx - 0.04, wx + 0.04, yl + 0.6, yl + 2.5, 0.16, 0.19, '#d8cfb8', { noao: true });
-      segPed('ashlar', I, wx, yl + 3.05, 2.3, 0.55, 0, 0.28, '#b98c4a'); slab('ashlar', I, wx - 0.2, wx + 0.2, yl + 3.15, yl + 3.6, 0.28, 0.4, '#cdb48c');
-    }
-    slab('ashlar', S, -LW / 2 - 0.15, LW / 2 + 0.15, yl + 5.4, yl + LH, -0.6, 0.15, '#dcc9a6');
-    ledge('ashlar', S, -LW / 2 - 0.2, LW / 2 + 0.2, yl + LH, 0.6, 0.5, '#d2b992');
-    // balustrades: on the ledge under the loggia and above its cornice, with the posts and balls
-    const E = mul(M0, mul(rotY(q * PI / 2), tr(0, 0, Dp / 2 - 0.25)));
-    balus(mul(E, tr(0, H1 + 6.0, 0)), W - 0.6, 1.1);
-    balus(mul(S, tr(0, yl + LH + 0.6, 0.35)), LW + 0.6, 1.0);
-    for (let i = 0; i < 4; i++) { const x = -LW / 2 - 0.3 + i * (LW + 0.6) / 4; slab('marble', S, x - 0.17, x + 0.17, yl + LH + 0.6, yl + LH + 1.75, 0.18, 0.52, '#e8e2d2'); sphere('marble', 0.24, { M: S, p: [x, yl + LH + 1.95, 0.35], c: '#e8e2d2', seg: 6 }); }
-  }
-  slab('flat', M0, -LW / 2, LW / 2, yl + LH + 0.4, yl + LH + 0.62, -LD / 2, LD / 2, '#a8846c');
-  // the attic with its iron railing, the pyramid of glazed tiles, the platform, the lantern, the cupola and the finial
-  const ya = yl + LH + 0.6, yp = ya + 1.7, PHt = 7.8, B0 = 5.1, B1 = 1.55;
-  slab('ashlar', M0, -5.6, 5.6, ya, yp, -5.6, 5.6, '#d9b496');
-  slab('ashlar', M0, -5.8, 5.8, yp - 0.25, yp, -5.8, 5.8, '#cda888');
-  for (let q = 0; q < 4; q++) {
-    const R = mul(M0, rotY(q * PI / 2)), P = [], U = [];
-    balus(mul(R, tr(0, yp, 5.65)), 11.3, 0.9, { c: '#33343a' });
-    for (let k = 0; k < 4; k++) {
-      const t0 = k / 4, t1 = (k + 1) / 4, a = B0 + (B1 - B0) * t0, c = B0 + (B1 - B0) * t1, u = (x) => 0.5 + x / (2 * B0);
-      for (const [x, t, h] of [[-a, t0, a], [a, t0, a], [c, t1, c], [-a, t0, a], [c, t1, c], [-c, t1, c]]) { P.push(x, yp + PHt * t, h); U.push(u(x), t); }
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals();
-    part('majolica', g, { M: R, uv: 'keep', noao: true });
-    box('flat', 0.22, Math.hypot(PHt, (B0 - B1) * Math.SQRT2), 0.22, { M: R, p: [B0, yp, B0], rx: -Math.atan((B0 - B1) / PHt), rz: Math.asin((B0 - B1) / Math.hypot(PHt, (B0 - B1) * Math.SQRT2)), c: '#c7a24a', noao: true });   // the ridge
-  }
-  const yt = yp + PHt;
-  slab('ashlar', M0, -B1 - 0.15, B1 + 0.15, yt - 0.1, yt + 0.3, -B1 - 0.15, B1 + 0.15, '#d6c7a4');
-  for (let q = 0; q < 4; q++) balus(mul(M0, mul(rotY(q * PI / 2), tr(0, yt + 0.3, B1 + 0.1))), 2 * B1 + 0.2, 0.8, { c: '#33343a' });
-  cyl('ashlar', 1.1, 1.18, 2.4, 8, { M: mul(M0, tr(0, yt + 0.3, 0)), c: '#f0c860' });
-  for (let k = 0; k < 8; k++) arched('flat', mul(M0, mul(rotY(k * PI / 4), tr(0, 0, 1.06))), 0, yt + 0.9, 0.5, 1.45, 0, 0.1, '#3a2e24');
-  cyl('ashlar', 1.42, 1.25, 0.32, 8, { M: mul(M0, tr(0, yt + 2.7, 0)), c: '#e2c890' });
-  lathe('flat', [[1.3, 0], [1.22, 0.55], [0.8, 1.15], [0.25, 1.5], [0.18, 1.8], [0.02, 1.9]], 8, { M: mul(M0, tr(0, yt + 3.0, 0)), c: '#b5b2a4', noao: true });
-  box('flat', 0.1, 1.6, 0.1, { M: mul(M0, tr(0, yt + 4.7, 0)), c: '#b88a38', noao: true });
-  sphere('flat', 0.22, { M: mul(M0, tr(0, yt + 5.2, 0)), c: '#c9a04a', seg: 6, noao: true });
-  box('flat', 0.8, 0.3, 0.08, { M: mul(M0, tr(0, yt + 6.0, 0)), c: '#b88a38', noao: true });          // the gilded eagle on the spire
-  ctx.skip.add(b.id);
 }
 
 // One pylon of Porta Felice. M: the frame at its centre, local +z towards the sea; s: the side of local x (+1 or -1) that faces the street between the two.
@@ -2584,14 +2508,14 @@ const BUILDERS = [
   ['Palazzo delle Aquile', buildAquile],
   ['Teatro Massimo', buildTeatro],
   ['Cattedrale', buildCattedrale],
-  ['Porta Nuova', buildPortaNuova],
+  [PORTA_NUOVA_PACKAGE.placement.name, ctx => emitCentroPackage(PORTA_NUOVA_PACKAGE, ctx), PORTA_NUOVA_PACKAGE.placement],
   ['Porta Felice', buildPortaFelice],
   ['San Cataldo', buildSanCataldo],
   ['Santa Caterina', buildSantaCaterina],
   ['Palazzo dei Normanni', buildNormanni],
 ];
 
-const SKIP_IDS = ['w28002543', 'w24937131', 'w49750033', 'w815701117', 'r6309453.0', 'r6309453.1', 'w86870896', 'w49750065'];
+const SKIP_IDS = ['w28002543', 'w24937131', 'w49750033', PORTA_NUOVA_PACKAGE.centro.footprint, 'r6309453.0', 'r6309453.1', 'w86870896', 'w49750065'];
 export function prepareLandmarks(ctx) { for (const id of SKIP_IDS) ctx.skip.add(id); }
 
 // The centro landmarks are built like the city landmarks (src/landmarks-city.js): by the streamer, once the tile they stand on (and the tiles their footprint reaches
@@ -2609,7 +2533,7 @@ const localRect = (O, nx, nz, x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], 
 // vertices round the crossing), 2.15 m in front of each wall. [] when the buildings are not there.
 function qcFountains() {
   const [cx, cz] = QC.C, { R, Rf } = QC, pts = [];
-  for (const b of D.buildings) { const p = b.p; for (let i = 0; i < p.length; i += 2) if (Math.abs(Math.hypot(p[i] - cx, p[i + 1] - cz) - R) < 0.5) pts.push(Math.atan2(p[i + 1] - cz, p[i] - cx)); }
+  for (const b of D.buildings ?? []) { const p = b.p; for (let i = 0; i < p.length; i += 2) if (Math.abs(Math.hypot(p[i] - cx, p[i + 1] - cz) - R) < 0.5) pts.push(Math.atan2(p[i + 1] - cz, p[i] - cx)); }
   if (pts.length < 8) return [];
   pts.sort((p, q) => p - q);
   const n = pts.length, T = 2 * Math.PI, gapOf = (a, b) => { let d = b - a; if (d < 0) d += T; return d; };
@@ -2638,8 +2562,6 @@ const COLLISION = (() => {
   { const O = [106.2, 23.6], n = [-0.969, 0.247];
     out['Santa Caterina'] = [...ringSegs(localRect(SCA.O, SCA.N[0], SCA.N[1], -10.05, 10.05, -0.1, 3.35)), ...ringSegs(localRect(O, n[0], n[1], -35.2, 35.2, -0.3, 0.45)), ...ringSegs(localRect(O, n[0], n[1], -3.0, 3.0, -0.3, 0.75))];
   }
-  // Porta Nuova: the plinths and rusticated courses that stand out from the two faces of each pier (the piers themselves are in src/lmc-gates.js)
-  out['Porta Nuova'] = [-1, 1].flatMap(sx => [-1, 1].flatMap(sz => ringSegs(localRect([-750.8, 395.6], 0.907, -0.42, ...[sx * 2.95, sx * 9.0].sort((p, q) => p - q), ...[sz * 8.8, sz * 9.55].sort((p, q) => p - q)))));
   // Porta Felice: the fountain basins, pedestals and steps at the foot of the two marble fronts, on the sea side (the pylons have their footprints' walls)
   out['Porta Felice'] = [[[870.4, -446.35], -1], [[881.2, -425.6], 1]].flatMap(([c, s]) => ringSegs(localRect(c, 0.88, -0.47, ...[-s * 1.1, s * 5.4].sort((p, q) => p - q), 5.4, 8.25)));
   // Cattedrale, the south porch: the block behind the three arches (21 m wide, 4.2 m deep) with the screen in front and the two pylons, one rectangle
@@ -2649,15 +2571,17 @@ const COLLISION = (() => {
 })();
 const BUILD_AT = {
   'Quattro Canti': [0, 0, 60], 'Fontana Pretoria': [72, 26, 40], 'Palazzo delle Aquile': [85, 65, 50], 'Teatro Massimo': [-358, -491, 90], 'Cattedrale': [-456, 151, 110],
-  'Porta Nuova': [-751, 396, 40], 'Porta Felice': [875, -436, 50], 'San Cataldo': [105, 106, 30], 'Santa Caterina': [119, 27, 42], 'Palazzo dei Normanni': [-700, 502, 120],
+  'Porta Felice': [875, -436, 50], 'San Cataldo': [105, 106, 30], 'Santa Caterina': [119, 27, 42], 'Palazzo dei Normanni': [-700, 502, 120],
 };
-export const CENTRO_LANDMARKS = BUILDERS.map(([name, fn]) => ({
-  name, x: BUILD_AT[name][0], z: BUILD_AT[name][1], radius: BUILD_AT[name][2], walls: COLLISION[name] || [], dropWalls: [],
+export const CENTRO_LANDMARKS = BUILDERS.map(([name, fn, placement]) => ({
+  name, x: (placement?.origin ?? BUILD_AT[name])[0], z: (placement?.origin ?? BUILD_AT[name])[1],
+  radius: placement?.radius ?? BUILD_AT[name][2], walls: placement?.walls?.map(segment => segment.slice()) ?? COLLISION[name] ?? [],
+  dropWalls: placement?.dropWalls?.slice() ?? [],
   build(ctx) {
     if (location.search.includes('nolm=1')) return null;
     const t0 = performance.now();
     initMaterials();
-    const group = new THREE.Group(); group.name = 'landmark ' + name;
+    const group = new THREE.Group(); group.name = placement?.renderName ?? 'landmark ' + name;
     try { CUR = name; fn(ctx); } catch (e) { console.error('landmark ' + name + ' failed', e); }
     const per = finish(group), tris = Object.values(per).reduce((a, b) => a + b, 0);
     STATS[name] = tris; group.userData.tris = tris;
