@@ -39,6 +39,22 @@ export function getRiderPose(id) {
   };
 }
 
+export function getTwoWheelerDrivingProfile(modelId) {
+  const model = getTwoWheelModel(modelId);
+  if (!model) return null;
+  const { maxSpeed, accel, brake, maxLean, maxSteer } = model.movement;
+  return {
+    maxSpeed,
+    accel,
+    brake,
+    maxLean,
+    maxSteer,
+    wheelRadius: model.wheelRadius,
+    posture: model.posture,
+    capabilities: model.capabilities,
+  };
+}
+
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }

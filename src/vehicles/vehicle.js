@@ -21,6 +21,8 @@ import { clamp, smoothstep as sstep } from '../math.js';
 import { advanceWheelSpin } from './wheel-motion.js';
 import { tickShared } from './vehicle-art.js';
 import { buildVehicleModel, buildLocalRig, repaint, geoKey } from './vehicle-models.js';
+import { buildTwoWheeler, getTwoWheelerDrivingProfile } from './two-wheel-builder.js';
+import { attachDecalToTarget, generateVehicleAppearance } from './appearance-engine.js';
 import { createVehicleAudio } from './vehicle-audio.js';
 import { MOVING_PART_PROFILES, computeAckermannAngles, createMovingPartsController, createVehicleLightingController } from './moving-parts.js';
 import { resolveVehiclePartTarget } from '../interaction-engine.js';
@@ -60,18 +62,98 @@ export function createVehicle(env) {
   // ---------- the rig: the vehicle model currently driven (rebuilt when the vehicle or a geometry part changes) ----------
   // rig.root (world position and yaw) > lean (tips or banks) > tilt (pitch, roll) > [driver, bar, wheels, parts]. See vehicle-models.js.
   let rig = null, curLook = null, savedLook = null, previewing = false, vehicleVisible = true, streetVisual = null, streetData = null, parkedPose = null;
+  let twoWheelerRig = null, twoWheelerModelId = null, twoWheelerProfile = null;
+  const attachedDecals = [];
+  let activePlateMat = null, activePlateTex = null;
+  function clearAttachedDecals() {
+    while (attachedDecals.length) {
+      const mesh = attachedDecals.pop();
+      if (mesh.parent) mesh.parent.remove(mesh);
+      mesh.geometry?.dispose?.();
+      if (Array.isArray(mesh.material)) mesh.material.forEach(m => m?.dispose?.());
+      else mesh.material?.dispose?.();
+    }
+  }
+  function applyPlateText(plateText) {
+    if (!plateText || !activePlateMat) return;
+    const nextTex = createLicensePlateTexture(plateText);
+    if (!nextTex) return;
+    const prevTex = activePlateTex;
+    activePlateMat.map = nextTex;
+    activePlateMat.needsUpdate = true;
+    activePlateTex = nextTex;
+    runtimeDisposables.push(nextTex);
+    if (prevTex) {
+      const idx = runtimeDisposables.indexOf(prevTex);
+      if (idx !== -1) runtimeDisposables.splice(idx, 1);
+      prevTex.dispose();
+    }
+  }
+  function applyVehicleAppearance(appearance) {
+    clearAttachedDecals();
+    car.appearance = appearance || null;
+    if (!appearance) return;
+    if (appearance.plateText) {
+      car.plateText = appearance.plateText;
+      applyPlateText(appearance.plateText);
+    }
+    const target = streetVisual || twoWheelerRig?.lean || rig?.tilt;
+    if (target && Array.isArray(appearance.decals)) {
+      for (const decalSpec of appearance.decals) {
+        const mesh = attachDecalToTarget(target, decalSpec);
+        if (mesh) attachedDecals.push(mesh);
+      }
+    }
+  }
   function applyVehicleVisibility() {
-    if (rig?.root) rig.root.visible = vehicleVisible && (!streetVisual || previewing) && !interiorActive;
-    if (streetVisual) streetVisual.visible = vehicleVisible && !previewing && !interiorActive;
+    if (rig?.root) rig.root.visible = vehicleVisible && ((!streetVisual && !twoWheelerRig) || previewing) && !interiorActive;
+    if (streetVisual) streetVisual.visible = vehicleVisible && !previewing && !twoWheelerRig && !interiorActive;
+    if (twoWheelerRig?.root) twoWheelerRig.root.visible = vehicleVisible && !previewing && !interiorActive;
   }
   function clearStreetVisual() {
     if (!streetVisual) return;
+    clearAttachedDecals();
     scene.remove(streetVisual);
     streetVisual.traverse(node => { if (node.isInstancedMesh) node.dispose(); });
     for (const geometry of streetVisual.userData.ownedGeometries || []) geometry.dispose();
     streetVisual = null;
     streetData = null;
     applyVehicleVisibility();
+  }
+  function dismountTwoWheeler() {
+    if (!twoWheelerRig) return false;
+    clearAttachedDecals();
+    twoWheelerRig.dispose();
+    twoWheelerRig = null;
+    twoWheelerModelId = null;
+    twoWheelerProfile = null;
+    car.capabilities = null;
+    car.riderPosture = null;
+    applyVehicleVisibility();
+    return true;
+  }
+  function mountTwoWheeler(modelId, options = {}) {
+    const profile = getTwoWheelerDrivingProfile(modelId);
+    if (!profile) return null;
+    dismountTwoWheeler();
+    clearStreetVisual();
+    const tw = buildTwoWheeler(modelId, options);
+    twoWheelerRig = tw;
+    twoWheelerModelId = modelId;
+    twoWheelerProfile = profile;
+    scene.add(tw.root);
+    if (rig?.root) {
+      tw.root.position.copy(rig.root.position);
+      tw.root.rotation.y = rig.root.rotation.y;
+    } else {
+      tw.root.position.set(car.x, groundY(car.x, car.z) + (car.lift || 0), car.z);
+      tw.root.rotation.y = car.th || 0;
+    }
+    car.capabilities = tw.capabilities;
+    car.riderPosture = tw.posture;
+    if (tw.capabilities?.hasCockpit === false) hideCockpit();
+    applyVehicleVisibility();
+    return tw;
   }
   function setStreetVisual(data) {
     if (!data?.geometry || !data.material) { clearStreetVisual(); return; }
@@ -214,6 +296,7 @@ export function createVehicle(env) {
     lean: 0,           // signed visual lean -1..1 (lapa: tip * side, bike: bank). net.js sends this.
     bank: 0, bankV: 0, wheelie: 0, hsT: 0, hsSgn: 0, hsCool: 0, spin: 0, bass: 0,   // bikes
     lightsOn: false, highBeam: false, lights, movingParts,
+    capabilities: null, riderPosture: null, appearance: null, plateText: null,
   };
   let ticks = 0, seenTicks = 0, idleFrames = 99;
   let hitMag = 0, hitId = 0, nosStartId = 0;
@@ -579,7 +662,10 @@ export function createVehicle(env) {
     ['taxi', sedanEye], ['polizia', sedanEye], ['carab', sedanEye],
     ['bus', busEye], ['teamBus', busEye],
   ]);
-  function cockpitAnchor() { return streetData && !previewing ? streetCockpitEyes.get(streetData.model) : rig?.A?.cockpitEye; }
+  function cockpitAnchor() {
+    if (!previewing && car.capabilities?.hasCockpit === false) return null;
+    return streetData && !previewing ? streetCockpitEyes.get(streetData.model) : rig?.A?.cockpitEye;
+  }
   const camClear = createCameraClear({ scene, groundY });
   const cam = { pull: 1, ang: 0, fov: baseFov, trauma: 0, kick: 0, mom: 0, nosEnv: 0, roll: 0, t: 0, lastNosId: 0, lastHit: 0, look: new THREE.Vector3(), up: new THREE.Vector3() };
   function wallHit(x0, z0, x1, z1) {
@@ -782,6 +868,9 @@ export function createVehicle(env) {
       curLook = look; car.livery = look.livery; applyStrip();
       return;
     }
+    clearAttachedDecals();
+    activePlateMat = null;
+    activePlateTex = null;
     while (runtimeDisposables.length) runtimeDisposables.pop().dispose();
     for (const id of CAR_MOVING_PART_IDS) movingParts.bind(id, null);
     engineBay = null;
@@ -831,10 +920,13 @@ export function createVehicle(env) {
       }
     }
     if (A.kind === 'car') {
-      const plateText = PLAYER_PLATE_TEXTS[Math.floor(Math.random() * PLAYER_PLATE_TEXTS.length)];
+      const plateText = car.appearance?.plateText || PLAYER_PLATE_TEXTS[Math.floor(Math.random() * PLAYER_PLATE_TEXTS.length)];
+      car.plateText = plateText;
       const plateTex = createLicensePlateTexture(plateText);
       if (plateTex) {
         const plateMat = new THREE.MeshBasicMaterial({ map: plateTex, fog: false });
+        activePlateMat = plateMat;
+        activePlateTex = plateTex;
         const rearPlate = new THREE.Mesh(PLATE_G, plateMat);
         rearPlate.position.set(-tp[0], 0.52 - tp[1], (A.back?.z ?? -1.8) - tp[2] - 0.012);
         rearPlate.rotation.y = PI;
@@ -965,7 +1057,12 @@ export function createVehicle(env) {
     // Cash and ownership changes also notify garage listeners. Only an actual
     // change of the selected look should replace a stolen street vehicle.
     const lookChanged = savedLook && JSON.stringify(savedLook) !== JSON.stringify(nextLook);
-    if (lookChanged) clearStreetVisual();
+    if (lookChanged) {
+      dismountTwoWheeler();
+      clearStreetVisual();
+      clearAttachedDecals();
+      car.appearance = null;
+    }
     savedLook = nextLook; if (!previewing) mount(savedLook);
     if (streetVisual) { applyVehicleVisibility(); return; }
     car.wings = !!savedLook.parts.fly; car.floats = !!savedLook.parts.swim;   // what the lapa on the road wears (not the look the Garage previews)
@@ -1002,7 +1099,7 @@ export function createVehicle(env) {
     return mode;
   }
   function toggleDoors() {
-    if (car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return false;
+    if (car.capabilities?.hasDoors === false || car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return false;
     const l = movingParts.getState('frontLeftDoor'), r = movingParts.getState('frontRightDoor');
     const nextOpen = !(l === 'open' || l === 'opening' || r === 'open' || r === 'opening');
     movingParts.setTarget('frontLeftDoor', nextOpen);
@@ -1010,7 +1107,7 @@ export function createVehicle(env) {
     return nextOpen;
   }
   function toggleHoodTrunk() {
-    if (car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return false;
+    if (car.capabilities?.hasDoors === false || (car.capabilities?.hasHood === false && car.capabilities?.hasTrunk === false) || car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return false;
     const h = movingParts.getState('hood'), t = movingParts.getState('trunk');
     const nextOpen = !(h === 'open' || h === 'opening' || t === 'open' || t === 'opening');
     movingParts.setTarget('hood', nextOpen);
@@ -1025,12 +1122,12 @@ export function createVehicle(env) {
     return { x: pose.x, y, z: pose.z, yaw: pose.th || 0 };
   }
   function getNearestPartPrompt(playerPos) {
-    if (car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return null;
+    if (car.capabilities?.hasDoors === false || car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return null;
     const { x, y, z, yaw } = getVehiclePartPose();
     return resolveVehiclePartTarget(playerPos, { x, y, z }, yaw, movingParts);
   }
   function interactNearestPart(playerPos) {
-    if (car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return null;
+    if (car.capabilities?.hasDoors === false || car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return null;
     const target = getNearestPartPrompt(playerPos);
     if (!target) return null;
     const state = movingParts.toggle(target.partId);
@@ -1079,6 +1176,25 @@ export function createVehicle(env) {
         geometry.attributes.wheelSpin.array[0] = streetData.wheelSpin; geometry.attributes.wheelSpin.needsUpdate = true;
         geometry.attributes.wheelSteer.array[0] = streetData.wheelSteer; geometry.attributes.wheelSteer.needsUpdate = true;
       }
+    }
+    if (twoWheelerRig) {
+      twoWheelerRig.root.position.copy(g.position);
+      twoWheelerRig.root.rotation.y = visualPose.th;
+      const speed = parkedPose ? 0 : car.vf;
+      const distance = speed * dt;
+      const maxSteer = twoWheelerProfile?.maxSteer ?? 0.55;
+      const maxLean = twoWheelerProfile?.maxLean ?? 0.45;
+      const steer = parkedPose ? 0 : clamp(car.steer || 0, -maxSteer, maxSteer);
+      const leanAngle = parkedPose ? 0 : clamp((car.lean || 0) * maxLean, -maxLean, maxLean);
+      const pedaling = !parkedPose && !!(keys.KeyW || keys.ArrowUp);
+      twoWheelerRig.pose({
+        distance,
+        dt,
+        speed,
+        steer,
+        leanAngle,
+        pedaling,
+      });
     }
     const parkedBike = parkedPose && T.bike;
     const P = _pose; P.speed = Math.abs(car.vf); P.pitch = parkedBike ? 0 : car.pitch + wv * 0.03 * Math.sin(now * 1.7); P.roll = car.roll + wv * 0.04 * Math.sin(now * 1.3 + 1); P.lean = parkedBike ? 0 : car.lean; P.steer = car.steer; P.spin = car.spin; P.t = now; P.lockRear = !!keys.Space && Math.abs(car.vf) > 1;
@@ -1208,6 +1324,7 @@ export function createVehicle(env) {
   const api = {
     car, camState, placeAt, physics, updateVisual, updateCamera, cycleCamera, resetFootView, turnFootView, drawCockpitDisplays, hideCockpit,
     cycleLights, toggleDoors, toggleHoodTrunk, getNearestPartPrompt, interactNearestPart,
+    mountTwoWheeler, dismountTwoWheeler,
     needsMirrorFrame(now) { return !!(cockpit?.visible && mirrors?.root.visible && mirrors.needsFrame(now)); },
     setVolume, buildLapa, buildVehicleModel, bump,
     get LIVERIES() { return ALL_LIVERIES[curLook.type] || ALL_LIVERIES.calessino; },
@@ -1244,7 +1361,7 @@ export function createVehicle(env) {
     root.position.set(pose.x, pose.y ?? groundY(pose.x, pose.z), pose.z); root.rotation.y = pose.th;
     root.visible = true; scene.add(root);
     const dimensions = api.getDimensions();
-    return { id: activeVehicleId, root, rig: parkedRig, ownedGeometries, look, streetData: data, stripped, pose: { ...pose }, ...dimensions };
+    return { id: activeVehicleId, root, rig: parkedRig, ownedGeometries, look, streetData: data, appearance: car.appearance, stripped, pose: { ...pose }, ...dimensions };
   };
   api.disposeParked = record => {
     if (!record?.root) return;
@@ -1256,26 +1373,34 @@ export function createVehicle(env) {
   };
   api.attachParked = record => {
     if (!record?.root) return false;
-    const look = record.look, data = record.streetData;
+    dismountTwoWheeler();
+    const look = record.look, data = record.streetData, appearance = record.appearance || null;
     previewing = false; stripped = record.stripped; garage.setVehicle(look.type); mount(look);
     setStreetVisual(data); parkedPose = null;
+    if (appearance) applyVehicleAppearance(appearance);
     activeVehicleId = record.id;
     api.disposeParked(record); applyVehicleVisibility();
     return true;
   };
   api.takeStreetVehicle = (type, street = null) => {
     if (!VEHICLES.some(v => v.id === type)) return false;
+    dismountTwoWheeler();
     activeVehicleId = ++parkedId;
     // A stolen street car becomes the active vehicle. Persist the selected base
     // so a later sync (or re-entry after walking) cannot restore the old garage car.
     previewing = false;
     stripped = false;
+    const nextAppearance = street?.appearance || generateVehicleAppearance({
+      vehicleId: street?.model || type,
+      seed: street?.seed ?? `${street?.model || type}:${activeVehicleId}`,
+    });
     garage.setVehicle(type);
     if (curLook.type !== type) mount(cleanLook({ type, livery: ALL_LIVERIES[type]?.[0]?.id, parts: {} }));
     applyStrip();
     car.wings = false; car.floats = false; air.reset(); water.reset();
     document.documentElement.classList.remove('pd-wings');
     setStreetVisual(street);
+    applyVehicleAppearance(nextAppearance);
     applyVehicleVisibility();
     return true;
   };
