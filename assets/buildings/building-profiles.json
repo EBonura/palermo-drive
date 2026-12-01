@@ -1,0 +1,137 @@
+{
+  "traditional-residential": {
+    "id": "traditional-residential",
+    "facade": {
+      "profile": "stucco-traditional",
+      "windowProfile": "arch",
+      "balconyProfile": "wrought-iron",
+      "floorHeight": 3.2,
+      "minFloors": 2,
+      "maxFloors": 5
+    },
+    "roof": {
+      "profile": "hip",
+      "material": "terracotta-tiles",
+      "overhang": 0.45,
+      "parapetHeight": 0.3
+    },
+    "groundFloor": {
+      "profile": "portone-stone",
+      "height": 3.6
+    },
+    "materials": {
+      "walls": "warm-ochre-plaster",
+      "frames": "travertine-stone",
+      "roof": "terracotta-tiles",
+      "shutters": "persiana-green"
+    }
+  },
+  "liberty-palazzo": {
+    "id": "liberty-palazzo",
+    "facade": {
+      "profile": "liberty-ornate",
+      "windowProfile": "ped",
+      "balconyProfile": "balustrade-carved",
+      "floorHeight": 3.8,
+      "minFloors": 3,
+      "maxFloors": 6
+    },
+    "roof": {
+      "profile": "terrace",
+      "material": "limestone-paver",
+      "overhang": 0.65,
+      "parapetHeight": 1.05
+    },
+    "groundFloor": {
+      "profile": "rusticated-arcade",
+      "height": 4.5
+    },
+    "materials": {
+      "walls": "palermo-tuff-cream",
+      "frames": "carved-limestone",
+      "roof": "limestone-paver",
+      "shutters": "persiana-brown"
+    }
+  },
+  "modern-apartment": {
+    "id": "modern-apartment",
+    "facade": {
+      "profile": "postwar-grid",
+      "windowProfile": "rect",
+      "balconyProfile": "concrete-slab",
+      "floorHeight": 3.0,
+      "minFloors": 4,
+      "maxFloors": 9
+    },
+    "roof": {
+      "profile": "flat",
+      "material": "bitumen-gravel",
+      "overhang": 0.15,
+      "parapetHeight": 0.95
+    },
+    "groundFloor": {
+      "profile": "pilotis-lobby",
+      "height": 3.8
+    },
+    "materials": {
+      "walls": "neutral-render",
+      "frames": "anodized-aluminum",
+      "roof": "bitumen-gravel",
+      "shutters": "rolling-tan"
+    }
+  },
+  "commercial-ground": {
+    "id": "commercial-ground",
+    "facade": {
+      "profile": "urban-mixed",
+      "windowProfile": "rect",
+      "balconyProfile": "rail-light",
+      "floorHeight": 3.1,
+      "minFloors": 2,
+      "maxFloors": 6
+    },
+    "roof": {
+      "profile": "flat",
+      "material": "terrace-slate",
+      "overhang": 0.25,
+      "parapetHeight": 0.85
+    },
+    "groundFloor": {
+      "profile": "glazed-shopfront",
+      "height": 4.4
+    },
+    "materials": {
+      "walls": "sandstone-render",
+      "frames": "dark-bronze",
+      "roof": "terrace-slate",
+      "shutters": "security-steel"
+    }
+  },
+  "coastal-villa": {
+    "id": "coastal-villa",
+    "facade": {
+      "profile": "mediterranean-villa",
+      "windowProfile": "arch",
+      "balconyProfile": "loggia-rail",
+      "floorHeight": 3.1,
+      "minFloors": 1,
+      "maxFloors": 3
+    },
+    "roof": {
+      "profile": "gable",
+      "material": "weathered-clay-tiles",
+      "overhang": 0.6,
+      "parapetHeight": 0.2
+    },
+    "groundFloor": {
+      "profile": "veranda-portico",
+      "height": 3.4
+    },
+    "materials": {
+      "walls": "limewash-white",
+      "frames": "pale-limestone",
+      "roof": "weathered-clay-tiles",
+      "shutters": "persiana-sea-blue"
+    }
+  }
+}

@@ -16,7 +16,10 @@ import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
 import * as workPool from './work-pool.js';
 import { entries as assetEntries } from './engine/assets/compiled.js';
 import { BUILDING_PROFILE_ID, prepareBuildingProfile } from './building-profile.js';
+import { BUILDING_PROFILES, resolveBuildingProfile } from './building-engine.js';
 import { buildingRoof } from './architecture/building-roofs.js';
+export const buildingProfiles = BUILDING_PROFILES;
+export { BUILDING_PROFILES, resolveBuildingProfile };
 const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' hand-built fronts (src/pub-fronts.js) doors: see pubSign below
 
 const RC = new THREE.Color();   // the orthophoto color used to tint the roof texture
