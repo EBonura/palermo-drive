@@ -258,6 +258,83 @@ function createMockCtx({ withRoundRect = true } = {}) {
 
   // Invalid factory throws TypeError
   assert.throws(() => reg.getOrCreate('x', null), TypeError);
+  assert.throws(() => reg.acquire('x', null), TypeError);
+}
+
+// 4b. createMaterialRegistry: reference counting protects active materials from LRU eviction
+{
+  const disposed = [];
+  const makeMat = (id) => ({
+    id,
+    dispose() {
+      disposed.push(id);
+    },
+  });
+
+  const reg = createMaterialRegistry({ maxEntries: 2 });
+  assert.equal(reg.refCount('missing'), 0);
+  assert.equal(reg.release('missing'), 0);
+
+  // acquire() increments refCount and returns shared material
+  const matA1 = reg.acquire('a', () => makeMat('a'));
+  assert.equal(reg.refCount('a'), 1);
+  const matA2 = reg.acquire('a', () => makeMat('a-dup'));
+  assert.equal(matA1, matA2);
+  assert.equal(reg.refCount('a'), 2);
+
+  const matB = reg.acquire('b', () => makeMat('b'));
+  assert.equal(reg.refCount('b'), 1);
+
+  // Overflow with all entries active (refCount > 0): NONE may be evicted or disposed
+  const matC = reg.acquire('c', () => makeMat('c'));
+  assert.equal(reg.refCount('c'), 1);
+  assert.equal(reg.size(), 3);
+  assert.equal(reg.has('a'), true);
+  assert.equal(reg.has('b'), true);
+  assert.equal(reg.has('c'), true);
+  assert.deepEqual(disposed, []);
+
+  // Releasing 'a' once leaves refCount === 1: still protected on further overflow
+  reg.release('a');
+  assert.equal(reg.refCount('a'), 1);
+  const matD = reg.getOrCreate('d', () => makeMat('d'));
+  assert.equal(matD.id, 'd');
+  assert.equal(reg.refCount('d'), 0);
+  assert.equal(reg.has('a'), true);
+  assert.deepEqual(disposed, []);
+
+  // Releasing 'a' again drops refCount to 0 (floored at 0), without immediate disposal
+  reg.release('a');
+  assert.equal(reg.refCount('a'), 0);
+  reg.release('a');
+  assert.equal(reg.refCount('a'), 0);
+  assert.equal(reg.has('a'), true);
+  assert.deepEqual(disposed, []);
+
+  // Re-acquiring a released-but-cached entry reuses it cleanly
+  assert.equal(reg.acquire('a', () => makeMat('a-recreated')), matA1);
+  assert.equal(reg.refCount('a'), 1);
+  reg.release('a');
+  assert.equal(reg.refCount('a'), 0);
+
+  // Next overflow evicts unreferenced entries ('d' and 'a') and cleanly disposes them,
+  // while keeping active 'b' and 'c' untouched
+  const matE = reg.acquire('e', () => makeMat('e'));
+  assert.equal(matE.id, 'e');
+  assert.equal(reg.has('b'), true);
+  assert.equal(reg.has('c'), true);
+  assert.equal(reg.has('e'), true);
+  assert.equal(reg.has('d'), false);
+  assert.equal(reg.has('a'), false);
+  assert.deepEqual(disposed, ['d', 'a']);
+
+  // dispose() cleans up all remaining entries including active ones
+  reg.dispose();
+  assert.equal(reg.size(), 0);
+  assert.equal(reg.refCount('b'), 0);
+  assert.deepEqual(disposed, ['d', 'a', 'b', 'c', 'e']);
+  assert.equal(matB.id, 'b');
+  assert.equal(matC.id, 'c');
 }
 
 // 5. src/wall-tex.js syntax check and integration verification

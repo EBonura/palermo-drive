@@ -125,27 +125,59 @@ export function createMaterialRegistry({ maxEntries = 64 } = {}) {
     }
   };
 
+  const touch = (key, entry) => {
+    entries.delete(key);
+    entries.set(key, entry);
+  };
+
+  const evictEligible = (targetSize) => {
+    if (entries.size <= targetSize) return;
+    for (const [k, entry] of entries) {
+      if (entries.size <= targetSize) break;
+      if (entry.refCount === 0) {
+        entries.delete(k);
+        disposeMaterial(entry.material);
+      }
+    }
+  };
+
+  const getOrCreateEntry = (key, factory) => {
+    if (entries.has(key)) {
+      const existing = entries.get(key);
+      // Refresh recency for LRU eviction
+      touch(key, existing);
+      return existing;
+    }
+    if (typeof factory !== 'function') {
+      throw new TypeError('Material factory must be a function');
+    }
+    const created = factory(key);
+    evictEligible(limit - 1);
+    const entry = { material: created, refCount: 0 };
+    entries.set(key, entry);
+    return entry;
+  };
+
   return {
     getOrCreate(key, factory) {
-      if (entries.has(key)) {
-        const existing = entries.get(key);
-        // Refresh recency for LRU eviction
-        entries.delete(key);
-        entries.set(key, existing);
-        return existing;
-      }
-      if (typeof factory !== 'function') {
-        throw new TypeError('Material factory must be a function');
-      }
-      const created = factory(key);
-      while (entries.size >= limit) {
-        const oldestKey = entries.keys().next().value;
-        const oldest = entries.get(oldestKey);
-        entries.delete(oldestKey);
-        disposeMaterial(oldest);
-      }
-      entries.set(key, created);
-      return created;
+      return getOrCreateEntry(key, factory).material;
+    },
+
+    acquire(key, factory) {
+      const entry = getOrCreateEntry(key, factory);
+      entry.refCount += 1;
+      return entry.material;
+    },
+
+    release(key) {
+      if (!entries.has(key)) return 0;
+      const entry = entries.get(key);
+      entry.refCount = Math.max(0, entry.refCount - 1);
+      return entry.refCount;
+    },
+
+    refCount(key) {
+      return entries.has(key) ? entries.get(key).refCount : 0;
     },
 
     has(key) {
@@ -158,15 +190,15 @@ export function createMaterialRegistry({ maxEntries = 64 } = {}) {
 
     delete(key) {
       if (!entries.has(key)) return false;
-      const material = entries.get(key);
+      const entry = entries.get(key);
       entries.delete(key);
-      disposeMaterial(material);
+      disposeMaterial(entry.material);
       return true;
     },
 
     dispose() {
-      for (const material of entries.values()) {
-        disposeMaterial(material);
+      for (const entry of entries.values()) {
+        disposeMaterial(entry.material);
       }
       entries.clear();
     },

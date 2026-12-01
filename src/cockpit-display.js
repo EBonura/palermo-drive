@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import displays from '../assets/vehicles/cockpit-displays.json' with { type: 'json' };
 import cabins from '../assets/vehicles/cockpit-cabins.json' with { type: 'json' };
+import { drawRoundedRect } from './texture-engine.js';
 
 const overlay = options => new THREE.MeshBasicMaterial({
   depthTest: false, depthWrite: false, transparent: true, toneMapped: false, ...options,
@@ -113,13 +114,8 @@ export function createNavigationPhone(parent) {
       ctx.clearRect(0, 0, width, height);
       ctx.save();
       ctx.scale(s, s);
-      const r = 24;
-      ctx.beginPath(); ctx.moveTo(r, 0);
-      ctx.arcTo(baseW, 0, baseW, baseH, r);
-      ctx.arcTo(baseW, baseH, 0, baseH, r);
-      ctx.arcTo(0, baseH, 0, 0, r);
-      ctx.arcTo(0, 0, baseW, 0, r);
-      ctx.closePath(); ctx.clip();
+      drawRoundedRect(ctx, 0, 0, baseW, baseH, 24);
+      ctx.clip();
       ctx.fillStyle = '#131922'; ctx.fillRect(0, 0, baseW, baseH);
       ctx.save();
       ctx.translate(9, 52);
