@@ -8,6 +8,7 @@
 //   import { watchVersion } from './version.js';
 //   watchVersion(game, { busy: () => missions.busy(), keys });   // game.state: 'title' | 'play' | 'pause'
 
+import { UI } from './ui/components.js';
 import { T } from './lang.js';   // one language at a time (src/lang.js)
 
 // While the wall is up nothing else hears a key, a tap or a click. These listeners go on the window when this module loads, before the game's own (src/ui.js, src/mobile.js and
@@ -36,7 +37,9 @@ export function watchVersion(game, { busy: missionBusy = () => false, keys = nul
 .pd-update small { display: block; font: 500 clamp(10px, 2vh, 12px)/1.15 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; opacity: .8; }
 .pd-upwall { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   background: radial-gradient(ellipse 85% 65% at 50% 45%, rgba(11,7,9,.88), rgba(11,7,9,.97)), linear-gradient(180deg, rgba(11,7,9,.3) 40%, rgba(90,25,60,.6) 85%, rgba(232,85,154,.35)); color: #fff; pointer-events: auto; touch-action: none; text-align: center; }
-.pd-upwall > div { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 2.4vh, 18px); max-width: 560px; }
+.pd-upwall > .pd-ui-modal { display: contents; }
+.pd-upwall .pd-ui-modal-title { display: none; }
+.pd-upwall .pd-ui-modal-body { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 2.4vh, 18px); max-width: 560px; }
 .pd-upwall h2 { margin: 0; font: 400 clamp(38px, 11vh, 76px)/1.05 'Mr Dafoe', 'Brush Script MT', cursive; color: #fff; text-shadow: 0 0 22px rgba(232,85,154,.85), 0 3px 0 rgba(10,6,9,.9); transform: rotate(-2deg); }
 .pd-upwall p { margin: 0; font: 600 clamp(15px, 3.4vh, 21px)/1.25 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; letter-spacing: .03em; opacity: .92; }
 .pd-upwall small { font: 600 clamp(12px, 2.6vh, 15px)/1.2 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; letter-spacing: .12em; color: #ffc46b; }
@@ -77,23 +80,32 @@ export function watchVersion(game, { busy: missionBusy = () => false, keys = nul
   }
 
   // the notice in the language shown (and again when the language changes); the names of the two versions go under it when the build knows them
-  let wall = null;
+  let wall = null, wallTitle, wallText, wallVersions, wallButton;
   function fillWall() {
     if (!wall) return;
-    wall.innerHTML = `<div><h2>${T('Nuova versione!', 'New version!')}</h2><p>${T('Pi cuntinuari a ghiucari aggiorna u ioco: ci voli un secunnu.', 'Update the game to keep playing: it takes a second.')}</p>${curName && latestName ? `<small>v${curName} \u2192 v${latestName}</small>` : ''}<button type="button"><span>${T('Aggiorna', 'Update')}</span></button></div>`;   // the Palermitan line is a draft for the owner
-    wall.querySelector('button').addEventListener('click', reload);
+    wallTitle.textContent = T('Nuova versione!', 'New version!');
+    wall.querySelector('[role=alertdialog]').setAttribute('aria-label', wallTitle.textContent);
+    wallText.textContent = T('Pi cuntinuari a ghiucari aggiorna u ioco: ci voli un secunnu.', 'Update the game to keep playing: it takes a second.');
+    wallVersions.textContent = curName && latestName ? `v${curName} \u2192 v${latestName}` : '';
+    wallVersions.hidden = !(curName && latestName);
+    wallButton.textContent = T('Aggiorna', 'Update');
   }
   addEventListener('pd-lang', fillWall);
   // The wall: over everything (the HUD, the menus, the touch pads), and it swallows every tap and key except on its own button
   function showWall() {
     if (wall) return;
-    wall = document.createElement('div');
-    wall.className = 'pd-upwall'; wall.setAttribute('role', 'alertdialog'); wall.setAttribute('aria-modal', 'true');
+    const modal = UI.modal({ className: 'pd-upwall', role: 'alertdialog' });
+    wall = modal.element;
+    wallTitle = document.createElement('h2'); wallText = document.createElement('p'); wallVersions = document.createElement('small');
+    const button = document.createElement('button'); button.type = 'button';
+    wallButton = document.createElement('span'); button.appendChild(wallButton);
+    button.addEventListener('click', reload);
+    modal.add(wallTitle, wallText, wallVersions, button);
     fillWall();
-    document.body.appendChild(wall);
+    modal.mount(document.body);
     blocking = wall;
     if (keys) for (const k in keys) keys[k] = false;   // a key held down when the wall came up is let go
-    wall.querySelector('button')?.focus();
+    button.focus();
   }
   function fill() {
     if (el) el.innerHTML = `<div>${T('Nuova versione', 'New version')}${curName && latestName ? `<small>v${curName} \u2192 v${latestName}</small>` : ''}</div><button type="button">${T('Aggiorna', 'Update')}</button>`;
