@@ -16,37 +16,23 @@ import { SNAP } from './event-routes.js';
 import { esc } from './esc.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
+import profile from '../assets/missions/job-delivery.json' with { type: 'json' };
 
 const { PAY_X } = economyData;
 const { FOOD_PLACES, TAXI_DESTS, ITEMS, HUNT_PLACES } = eventPlacesData;
 
-const BOTH = ['rocky', 'nino'];                                                                               // and these two are delivery shops as well (pani ca meusa: the signature run)
+const {
+  additionalShops: BOTH, accentColor: COL, courthouse: GIUSTIZIA,
+  roadLengthFactor: ROAD_K, averageSpeed: V_AVG, extraSeconds: SLACK,
+  minimumDistance: MIN_D, maximumDistance: MAX_D, courthouseMinimumDistance: TRIB_MIN,
+  courthouseMaximumDistance: TRIB_MAX, courthouseChance: TRIB_P, loadingSeconds: LOAD_T,
+  resultSeconds: DROP_T, ownerPool: OWNER_POOL, callLines: CARD,
+  pickupLines: SHOUT, handoffLines: HAND, thanksLines: THANKS,
+  labels: L,
+} = profile;
 export const DELIVERY_SHOPS = FOOD_PLACES.map(p => p.id).filter(id => !HUNT_PLACES.includes(id) || BOTH.includes(id));
 
-const COL = '#19d3b2';                              // Tekkamancia teal: the call card, the box, the poster
-const GIUSTIZIA = { id: 'giustizia', name: 'Palazzo di Giustizia', lat: 38.1186, lon: 13.3519 };   // Piazza Vittorio Emanuele Orlando, 38.1186 N 13.3519 E (it.wikipedia, docs/faithfulness/landmarks.md; OSM relation r1241799); its road point is found with X.snapRoad
-const ROAD_K = 1.45, V_AVG = 8.4, SLACK = 25;       // straight line to road length; the average speed the time is given for; seconds on top
-const MIN_D = 350, MAX_D = 2600;                    // straight metres from the shop to the customer for an ordinary run
-const TRIB_MIN = 200, TRIB_MAX = 3000, TRIB_P = 0.85;   // the tribunale for a shop that sells meusa: this range, and this often
-const LOAD_T = 1.3, DROP_T = 4;                     // seconds at the shop before the clock; seconds of the result card
-const OWNER_POOL = ['vendor', 'vendor2', 'cameriere', 'fruttivendolo', 'vendor'];
 
-// ---- the words
-const CARD = [   // the dispatcher on the call card: {items} {shop} {dest}
-  ['I rider su tutti accupati! Ci su {items} ri {shop} ri puaittari a {dest}.', 'Every rider is busy! Order: {items} from {shop}, for {dest}.'],
-  ['Ordini urgenti pi {dest}: {items}. Pigghiali nni {shop}.', 'Urgent order for {dest}: {items}. Pick up at {shop}.'],
-  ['Un c’è mancu un rider libiru. I puaitti tu {items}? Vannu a {dest}.', 'No rider is free. Can you deliver the {items}? Destination: {dest}.'],
-];
-const SHOUT = [   // the owner on the kerb, once the call is answered
-  ['Tekkamancia? Vuavutri siti? Haiu {items} pronti!', 'Tekkamancia? Is that you? I have the {items} ready!'],
-  ['Ccà pi Tekkamancia! {items} cavuri, un i fari arrifriddari!', 'Here for Tekkamancia! Hot {items}, do not let them go cold!'],
-];
-const HAND = [['Te’, su ancora cavuri! Curri!', 'Here, they are still hot! Run!']];   // the owner when the parcel goes on
-const THANKS = [['Finalmenti! Ancora cavuri, grazzi!', 'At last! Still hot, thank you!'], ['Giustu giustu, arrivasti a tiempu. Grazzi!', 'Perfect, just in time. Thank you!']];   // the customer
-const L = {
-  loaded: ['Ordini pigghiatu!', 'Order picked up!'], late: ['Truappu taiddu!', 'Too late!'], cold: ['U manciari s’arrifriddò: nianti picciuli', 'The food went cold: no pay'],
-  label: ['Cunsigna Tekkamancia', 'Tekkamancia delivery'], note: ['cchiù u bonus pû tiempu', 'plus a time bonus'], base: ['Cunsigna', 'Delivery'], bonus: ['Bonus pû tiempu', 'Time bonus'], total: ['Tutali', 'Total'],
-};   // Palermitan: the owner passed these on 22 Nov 2026
 const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const fill = (s, o) => s.replace('{items}', o.items).replace('{shop}', o.shop).replace('{dest}', o.dest);

@@ -10,6 +10,8 @@ import stadium from '../../assets/gameplay/stadium-lines.json' with { type: 'jso
 import economy from '../../assets/gameplay/economy.json' with { type: 'json' };
 import danger from '../../assets/gameplay/danger-zones.json' with { type: 'json' };
 import online from '../../assets/online/phrases.json' with { type: 'json' };
+import delivery from '../../assets/missions/job-delivery.json' with { type: 'json' };
+import wanderer from '../../assets/missions/job-wanderer.json' with { type: 'json' };
 import { IN, OUT, parseFrame, sayFrame } from '../../src/online/wire.js';
 import { loadLegs } from '../route-check/legs.mjs';
 
@@ -73,6 +75,9 @@ for (const id of phraseIDs) {
   assert.deepEqual(parseFrame(Uint8Array.of(IN.SAY, 1, 0, id)), { type: IN.SAY, handle: 1, phrase: id });
 }
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+// The original job literals also preserve variant order for random selection.
+assert.equal(hash(delivery), '1fa7e298a9c8f7bf99c94b4706672363f2edc134fb39077006600dfac8677aac');
+assert.equal(hash(wanderer), '7f0001e7ed12847436b0af8b95f9bd0334d529a12a3a93094c834a5e8870678f');
 // Existing IDs are an append-only wire contract with earlier clients.
 assert.equal(hash(online.PHRASES.slice(0, 32)), 'f4c488e516b575852236ba3d50bab3a1426fb31c06344bff62c2c20f53b55d31');
 
