@@ -110,6 +110,37 @@ function characterize(rig) {
   })));
 }
 
+async function checkCustomPaintLifetime(buildRig) {
+  const { Material } = await import('../build/node_modules/three/build/three.module.js');
+  const clone = Material.prototype.clone, copies = [], released = new Set();
+  Material.prototype.clone = function () {
+    const material = clone.call(this);
+    copies.push(material);
+    material.addEventListener('dispose', () => {
+      assert.ok(!released.has(material), 'a private paint material is released once');
+      released.add(material);
+    });
+    return material;
+  };
+  try {
+    const look = { type: 'calessino', livery: 'c4321ab-efface' };
+    const first = buildRig(look), peer = buildRig(look);
+    assert.equal(copies.length, 7, 'matching live colors share one material set');
+    first.dispose();
+    first.dispose();
+    assert.equal(released.size, 0, 'a visible peer still owns the materials');
+    assert.equal(peer.tpl.users, 1);
+    peer.dispose();
+    assert.equal(released.size, 7);
+    const fresh = buildRig(look);
+    assert.equal(copies.length, 14, 'the next rig acquires a fresh set');
+    fresh.dispose();
+    assert.equal(released.size, copies.length);
+  } finally {
+    Material.prototype.clone = clone;
+  }
+}
+
 const root = path.resolve(args.get('--source') ?? repo);
 const observed = {};
 for (const profile of ['', '?lapamat=off']) {
@@ -155,6 +186,7 @@ for (const profile of ['', '?lapamat=off']) {
       return [name, result];
     }));
   }
+  if (!args.has('--capture') && !args.has('--source')) await checkCustomPaintLifetime(runtime.buildVehicleModel);
 }
 const caseCount = Object.values(observed).flatMap(Object.values).reduce((sum, group) => sum + Object.keys(group).length, 0);
 if (args.has('--capture')) writeFileSync(path.resolve(args.get('--capture')), JSON.stringify(observed, null, 2) + '\n');

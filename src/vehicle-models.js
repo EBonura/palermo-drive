@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit, box, cyl, cylX, cylZ, sph, tor, plane, hexa, prism, PI, TAU } from './vehicle-kit.js';
-import { MAT, colMat, paintedSet, paintSet, clonedSet, neonMats, stkUV, plainMat, makePalette, dropPalette, paintMaterial } from './vehicle-art.js';
+import { MAT, colMat, paintedSet, paintSet, acquirePaintedSet, releasePaintedSet, neonMats, stkUV, plainMat, makePalette, dropPalette, paintMaterial } from './vehicle-art.js';
 import { cleanLook } from './garage.js';
 import { driver } from './driver.js';
 import { entries } from './engine/assets/compiled.js';
@@ -407,7 +407,8 @@ const cl01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
 // local: true uses the shared painted materials (recoloured in place by the owner); false gives a private livery copy.
 function instantiate(tpl, livery, local) {
   tpl.users++;
-  const map = local ? null : clonedSet(tpl.type, livery), mat = m => (map && map.get(m)) || m;
+  const paints = local ? null : acquirePaintedSet(tpl.type, livery);
+  const mat = m => paints?.materials.get(m) ?? m;
   const sp = tpl.spec, tp = sp.tiltPivot, A = tpl.A;
   const root = new THREE.Group(), lean = new THREE.Group(), tilt = new THREE.Group(), meshes = [];
   root.userData.honestLight = true;   // src/daynight.js leaves vehicles out of its night wash
@@ -442,6 +443,7 @@ function instantiate(tpl, livery, local) {
     glow.scale.set(g.w, 1, g.l); glow.position.set(0, 0.06, g.z); glow.renderOrder = 2; glow.frustumCulled = false; root.add(glow); stripObjs.push(glow);
   }
   const tipMax = A.tipMax, steerK = A.steerMax / 0.62, track = A.track, bank = sp.leanMode === 'bank';
+  let disposed = false;
   const rig = {
     root, lean, tilt, bar, wheels, meshes, driver, sub, cone, glow, A, PIV: tp[1], tipMax, kind: A.kind, type: tpl.type, livery, tpl, stripped: false,
     // pose({ pitch, roll, lean (-1..1, sign = side), steer (rad), spin (rad), t (seconds, for spinners), speed (m/s, for the horse's gait), lockRear })
@@ -465,7 +467,14 @@ function instantiate(tpl, livery, local) {
     },
     // the ZEN gag: hide everything but the frame, the wheels and the driver (the meshes tagged with a strip stage)
     setStripped(b) { rig.stripped = !!b; for (const o of stripObjs) o.visible = !b; },
-    dispose() { tpl.users--; if (P) { dropPalette(P); paint.dispose(); } if (root.parent) root.parent.remove(root); },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      tpl.users--;
+      if (P) { dropPalette(P); paint.dispose(); }
+      if (root.parent) root.parent.remove(root);
+      if (paints) releasePaintedSet(paints);
+    },
   };
   return rig;
 }

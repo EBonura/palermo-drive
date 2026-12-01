@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { freeCanvas } from './core.js';
 import { PI, TAU, MAT_STAGE } from './vehicle-kit.js';
-import { parseLivery } from './garage.js';
+import { isCustomLivery, parseLivery } from './garage.js';
 
 // ---------- canvas textures ----------
 const rngOf = seed => { let s = seed >>> 0; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; };
@@ -290,15 +290,28 @@ export function paintSet(type, set, id) {
   set.body.color.set(p[0]); set.trim.color.set(p[1]);
   return true;
 }
-// a private copy of the painted materials for one livery (remote players): Map(base material -> copy)
+// Named liveries stay warm. Arbitrary custom colors are cached only while a rig uses them.
 const clones = new Map();
-export function clonedSet(type, id) {
-  const k = type + '|' + id; let m = clones.get(k);
-  if (!m) {
-    const base = paintedSet(type), copy = {}; m = new Map();
-    for (const key in base) { copy[key] = base[key].clone(); m.set(base[key], copy[key]); }
+export function acquirePaintedSet(type, id) {
+  const key = type + '|' + id;
+  let entry = clones.get(key);
+  if (!entry) {
+    const base = paintedSet(type), copy = {}, materials = new Map();
+    for (const part in base) {
+      copy[part] = base[part].clone();
+      materials.set(base[part], copy[part]);
+    }
     paintSet(type, copy, id);
-    clones.set(k, m);
+    entry = { key, materials, custom: isCustomLivery(id), users: 0 };
+    clones.set(key, entry);
   }
-  return m;
+  entry.users++;
+  return entry;
+}
+
+export function releasePaintedSet(entry) {
+  if (--entry.users !== 0 || !entry.custom) return;
+  clones.delete(entry.key);
+  // The maps belong to the stock material library.
+  for (const material of entry.materials.values()) material.dispose();
 }
