@@ -1,30 +1,66 @@
 import * as THREE from 'three';
+import displays from '../assets/vehicles/cockpit-displays.json' with { type: 'json' };
+import cabins from '../assets/vehicles/cockpit-cabins.json' with { type: 'json' };
 
 const overlay = options => new THREE.MeshBasicMaterial({
   depthTest: false, depthWrite: false, transparent: true, toneMapped: false, ...options,
 });
 
-function panel(parent, width, height, x, y, z, material, order) {
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
-  mesh.position.set(x, y, z);
-  mesh.renderOrder = order;
-  mesh.frustumCulled = false;
-  parent.add(mesh);
-  return mesh;
+const geometries = {
+  box: THREE.BoxGeometry, plane: THREE.PlaneGeometry, cylinder: THREE.CylinderGeometry,
+  torus: THREE.TorusGeometry, circle: THREE.CircleGeometry, ring: THREE.RingGeometry,
+};
+
+// All composition coordinates are in cockpit (camera) space or local to a part's group.
+function composeOverlay(parent, definition, maps = {}) {
+  const materials = new Map();
+  function add(group, { name, parts, geometry = 'box', size, position, rotation, material, order = 1000 }) {
+    let object;
+    if (parts) {
+      object = new THREE.Group();
+      for (const part of parts) add(object, part);
+    } else {
+      if (!materials.has(material)) {
+        materials.set(material, overlay({
+          toneMapped: definition.toneMapped ?? false, ...definition.materials[material], map: maps[material] ?? null,
+        }));
+      }
+      object = new THREE.Mesh(new geometries[geometry](...size), materials.get(material));
+      object.renderOrder = order;
+      if (geometry === 'plane') object.frustumCulled = false;
+    }
+    if (name) object.name = name;
+    if (position) object.position.fromArray(position);
+    if (rotation) object.rotation.set(...rotation);
+    group.add(object);
+    return object;
+  }
+  return add(parent, definition);
 }
 
-export function createRadioTablet(parent) {
-  const root = new THREE.Group();
-  root.name = 'cockpit-radio-tablet';
-  parent.add(root);
+function createScreen([width, height]) {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 288;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  panel(root, 0.62, 0.36, 0, 0, -0.01, overlay({ color: 0x141820 }), 1010);
-  panel(root, 0.57, 0.32, 0, 0, 0, overlay({ map: texture }), 1011);
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  return { ctx, texture, width, height };
+}
+
+export function layoutCockpitDisplays(tablet, phone, variant, showDisplays) {
+  if (tablet) {
+    tablet.root.visible = showDisplays;
+    tablet.root.position.fromArray(displays.tablet.positions[variant]);
+  }
+  phone.root.position.fromArray(displays.phone.positions[variant][showDisplays ? 'displays' : 'plain']);
+}
+
+export function createRadioTablet(parent) {
+  const { ctx, texture, width, height } = createScreen(displays.tablet.canvas);
+  const root = composeOverlay(parent, displays.tablet, { screen: texture });
   let dirty = true;
   addEventListener('pd-radio', () => { dirty = true; });
   addEventListener('pd-lang', () => { dirty = true; });
@@ -36,7 +72,7 @@ export function createRadioTablet(parent) {
       const { mode, title, label, artist, sub, loading } = view || {};
       const english = document.documentElement.lang === 'en';
       ctx.fillStyle = '#141d2a';
-      ctx.fillRect(0, 0, 512, 288);
+      ctx.fillRect(0, 0, width, height);
       ctx.fillStyle = '#f5a9c9';
       ctx.fillRect(26, 75, 460, 3);
       ctx.font = 'bold 22px system-ui';
@@ -57,21 +93,8 @@ export function createRadioTablet(parent) {
 }
 
 export function createNavigationPhone(parent) {
-  const root = new THREE.Group();
-  root.name = 'cockpit-navigation-phone';
-  parent.add(root);
-  const canvas = document.createElement('canvas');
-  const width = canvas.width = 224, height = canvas.height = 416;
-  const ctx = canvas.getContext('2d');
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const mount = overlay({ color: 0x242631 });
-  panel(root, 0.272, 0.485, 0, 0, -0.005, overlay({ color: 0x11131a }), 1011);
-  panel(root, 0.06, 0.012, 0, 0.228, 0.001, overlay({ color: 0x1e222d }), 1013);
-  panel(root, 0.30, 0.075, 0, -0.115, -0.01, mount, 1010);
-  panel(root, 0.055, 0.11, 0, -0.245, -0.015, mount, 1010);
-  const screen = panel(root, 0.245, 0.455, 0, 0, 0, overlay({ map: texture }), 1012);
-  screen.name = 'cockpit-navigation-screen';
+  const { ctx, texture, width, height } = createScreen(displays.phone.canvas);
+  const root = composeOverlay(parent, displays.phone, { screen: texture });
   let lastFrame = -Infinity, revision = -1, lastStreet, lastLang;
   return {
     root,
@@ -112,60 +135,19 @@ export function createNavigationPhone(parent) {
   };
 }
 
+export function createCarCabin(parent) {
+  const root = composeOverlay(parent, cabins.car);
+  const wheel = root.getObjectByName('cockpit-car-wheel');
+  return {
+    root,
+    update(car) { wheel.rotation.z = -car.steer * 1.5; },
+  };
+}
+
 export function createBusCabin(parent) {
-  const root = new THREE.Group();
-  root.name = 'cockpit-bus-cabin';
-  parent.add(root);
-  const dash = overlay({ color: 0x34404b }), trim = overlay({ color: 0x53616b });
-  const rubber = overlay({ color: 0x202830 }), rail = overlay({ color: 0xc49949 });
-  const glass = overlay({ color: 0x9bc4e2, opacity: 0.07 });
-  function box(width, height, depth, x, y, z, material, order = 1000, group = root) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
-    mesh.position.set(x, y, z);
-    mesh.renderOrder = order;
-    group.add(mesh);
-    return mesh;
-  }
-
-  // Coordinates are relative to the camera. The open centre is the windscreen.
-  box(3.6, 0.33, 0.42, 0.1, -0.75, -1.67, dash);
-  box(3.6, 0.052, 0.44, 0.1, -0.56, -1.67, trim, 1001);
-  box(3.15, 0.18, 0.12, 0.08, 0.87, -1.55, rubber);
-  box(2.25, 1.45, 0.01, 0.07, 0.12, -1.60, glass, 998);
-  for (const x of [-1.03, 1.17]) box(0.073, 1.66, 0.12, x, 0.13, -1.58, rubber);
-  for (const sx of [-1.22, 1.36]) {
-    box(0.08, 0.46, 1.55, sx, -0.62, -0.82, dash, 1000);
-    box(0.05, 0.05, 1.55, sx, -0.38, -0.82, trim, 1001);
-    box(0.012, 1.22, 1.45, sx, 0.24, -0.82, glass, 998);
-    box(0.08, 1.65, 0.10, sx, 0.08, -0.15, rubber, 1000);
-  }
-  box(0.09, 1.14, 0.08, 1.32, -0.08, -1.43, rail, 1001);
-  box(0.4, 0.18, 0.25, 0.9, -0.55, -1.5, rubber, 1001);
-  for (const [i, color] of [0x93aa81, 0xa99975, 0xa26b58].entries()) {
-    box(0.055, 0.027, 0.012, 0.78 + i * 0.105, -0.51, -1.367, overlay({ color }), 1002);
-  }
-
-  const canvas = document.createElement('canvas');
-  const width = canvas.width = 352, height = canvas.height = 112;
-  const ctx = canvas.getContext('2d');
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  box(0.61, 0.40, 0.13, -0.37, -0.36, -1.59, rubber, 1001);
-  const cluster = panel(root, 0.55, 0.175, -0.37, -0.265, -1.515, overlay({ map: texture }), 1002);
-  cluster.name = 'cockpit-bus-instruments';
-
-  const wheel = new THREE.Group();
-  wheel.name = 'cockpit-bus-wheel';
-  wheel.position.set(-0.185, -0.52, -1.30);
-  wheel.rotation.x = -0.51;
-  root.add(wheel);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.027, 8, 24), rubber);
-  rim.renderOrder = 1003;
-  wheel.add(rim);
-  box(0.42, 0.039, 0.038, 0, 0, 0, trim, 1004, wheel);
-  box(0.039, 0.23, 0.038, 0, -0.089, 0, trim, 1004, wheel);
-  box(0.15, 0.095, 0.052, 0, 0, 0.009, rubber, 1005, wheel);
-
+  const { ctx, texture, width, height } = createScreen(cabins.bus.canvas);
+  const root = composeOverlay(parent, cabins.bus, { screen: texture });
+  const wheel = root.getObjectByName('cockpit-bus-wheel');
   let lastSpeed, lastDrive, lastUnit;
   return {
     root,
@@ -189,34 +171,28 @@ export function createBusCabin(parent) {
 }
 
 export function createCockpitMirrors(parent) {
-  const root = new THREE.Group();
-  root.name = 'cockpit-mirrors';
-  parent.add(root);
-  const target = new THREE.WebGLRenderTarget(384, 128, { generateMipmaps: false });
-  const rear = new THREE.PerspectiveCamera(42, 3, 0.45, 115);
+  const { name, target: [width, height], materials, frame, car, bus } = displays.mirrors;
+  const target = new THREE.WebGLRenderTarget(width, height, { generateMipmaps: false });
+  const rear = new THREE.PerspectiveCamera(42, width / height, 0.45, 115);
   rear.userData.cockpitMirror = true;
-  const backing = overlay({ color: 0x242631 });
-  const glass = overlay({ map: target.texture });
-  const carMirrors = new THREE.Group(), busMirrors = new THREE.Group();
-  busMirrors.name = 'cockpit-bus-mirrors';
-  root.add(carMirrors, busMirrors);
-  function addMirror(group, x, y, width, height, u0, u1) {
-    const frame = new THREE.Group();
-    frame.position.set(x, y, -1.42);
-    group.add(frame);
-    panel(frame, width + 0.04, height + 0.035, 0, 0, -0.01, backing, 1010);
-    const view = panel(frame, width, height, 0, 0, 0, glass, 1011);
-    const uv = view.geometry.attributes.uv;
-    const spanY = rear.aspect * (u1 - u0) * height / width;
-    for (let i = 0; i < uv.count; i++) {
-      uv.setXY(i, u1 - uv.getX(i) * (u1 - u0), 0.47 + (uv.getY(i) - 0.5) * spanY);
-    }
+  const variants = [car, bus];
+  const parts = variants.map(({ name, frames }) => ({
+    name,
+    parts: frames.map(({ position, size }) => ({
+      position, parts: [{ ...frame.backing, size: size.map((n, i) => n + frame.padding[i]) }, { ...frame.view, size }],
+    })),
+  }));
+  const root = composeOverlay(parent, { name, materials, parts }, { feed: target.texture });
+  const [carMirrors, busMirrors] = root.children;
+  for (const [index, variant] of variants.entries()) {
+    variant.frames.forEach(({ size: [w, h], u: [u0, u1] }, i) => {
+      const uv = root.children[index].children[i].children[1].geometry.attributes.uv;
+      const spanY = rear.aspect * (u1 - u0) * h / w;
+      for (let j = 0; j < uv.count; j++) {
+        uv.setXY(j, u1 - uv.getX(j) * (u1 - u0), frame.uvCenterY + (uv.getY(j) - 0.5) * spanY);
+      }
+    });
   }
-  addMirror(carMirrors, 0, 0.44, 0.43, 0.135, 0.28, 0.72);
-  addMirror(carMirrors, -0.83, 0.06, 0.34, 0.135, 0.62, 1);
-  addMirror(carMirrors, 0.83, 0.06, 0.34, 0.135, 0, 0.38);
-  addMirror(busMirrors, -0.81, 0.17, 0.19, 0.34, 0.64, 0.81);
-  addMirror(busMirrors, 0.81, 0.17, 0.19, 0.34, 0.19, 0.36);
   let lastFrame = -Infinity;
   let rearOffset = 1.4;
   const needsFrame = now => now - lastFrame >= 1000 / 15;

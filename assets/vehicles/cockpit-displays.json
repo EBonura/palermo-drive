@@ -1,0 +1,56 @@
+{
+  "tablet": {
+    "name": "cockpit-radio-tablet",
+    "canvas": [512, 288],
+    "positions": { "car": [0.34, -0.32, -1.32], "bus": [0.56, -0.42, -1.50] },
+    "materials": { "case": { "color": "#141820" } },
+    "parts": [
+      { "geometry": "plane", "size": [0.62, 0.36], "position": [0, 0, -0.01], "material": "case", "order": 1010 },
+      { "geometry": "plane", "size": [0.57, 0.32], "material": "screen", "order": 1011 }
+    ]
+  },
+  "phone": {
+    "name": "cockpit-navigation-phone",
+    "canvas": [448, 832],
+    "rotation": [0, 0, -0.035],
+    "positions": {
+      "car": { "plain": [0.51, -0.31, -1.38], "displays": [0.81, -0.31, -1.38] },
+      "bus": { "plain": [0.55, -0.34, -1.50], "displays": [1.06, -0.34, -1.50] }
+    },
+    "materials": {
+      "case": { "color": "#11131a" }, "speaker": { "color": "#1e222d" }, "mount": { "color": "#242631" }
+    },
+    "parts": [
+      { "geometry": "plane", "size": [0.272, 0.485], "position": [0, 0, -0.005], "material": "case", "order": 1011 },
+      { "geometry": "plane", "size": [0.06, 0.012], "position": [0, 0.228, 0.001], "material": "speaker", "order": 1013 },
+      { "geometry": "plane", "size": [0.30, 0.075], "position": [0, -0.115, -0.01], "material": "mount", "order": 1010 },
+      { "geometry": "plane", "size": [0.055, 0.11], "position": [0, -0.245, -0.015], "material": "mount", "order": 1010 },
+      { "name": "cockpit-navigation-screen", "geometry": "plane", "size": [0.245, 0.455], "material": "screen", "order": 1012 }
+    ]
+  },
+  "mirrors": {
+    "name": "cockpit-mirrors",
+    "target": [384, 128],
+    "materials": { "backing": { "color": "#242631" } },
+    "frame": {
+      "padding": [0.04, 0.035],
+      "backing": { "geometry": "plane", "position": [0, 0, -0.01], "material": "backing", "order": 1010 },
+      "view": { "geometry": "plane", "material": "feed", "order": 1011 },
+      "uvCenterY": 0.47
+    },
+    "car": {
+      "frames": [
+        { "position": [0, 0.44, -1.42], "size": [0.43, 0.135], "u": [0.28, 0.72] },
+        { "position": [-0.83, 0.06, -1.42], "size": [0.34, 0.135], "u": [0.62, 1] },
+        { "position": [0.83, 0.06, -1.42], "size": [0.34, 0.135], "u": [0, 0.38] }
+      ]
+    },
+    "bus": {
+      "name": "cockpit-bus-mirrors",
+      "frames": [
+        { "position": [-0.81, 0.17, -1.42], "size": [0.19, 0.34], "u": [0.64, 0.81] },
+        { "position": [0.81, 0.17, -1.42], "size": [0.19, 0.34], "u": [0.19, 0.36] }
+      ]
+    }
+  }
+}
