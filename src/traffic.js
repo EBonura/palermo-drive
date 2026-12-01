@@ -20,6 +20,8 @@ import { parked } from './props.js';   // the cars parked along the kerbs: obsta
 import { footBlocksVehicleStep, FOOT_RADIUS } from './foot-collisions.js';
 import { resolveParkedContact } from './vehicles/vehicle-contact.js';
 import { advanceWheelSpin } from './vehicles/wheel-motion.js';
+import { generateVehicleAppearance } from './vehicles/appearance-engine.js';
+import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from './vehicles/parametric-vehicles.js';
 import { createGraph, CLASS } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
 import { buildModels, makeMaterial, busSignGeometry, busGlassGeometry, buildPoliceModels, makePoliceDecal } from '../assets/traffic/models.js';
@@ -42,6 +44,46 @@ const LANE_PER_CAR = 36; // metres of drivable lane (weighted by road class) per
 const trafficProfile = entries.find(({ definition }) => definition.id === TRAFFIC_PRESETS_ID)?.definition;
 if (!trafficProfile) throw new Error('Missing compiled traffic presets. Regenerate the asset catalog.');
 const TYPES = resolveTrafficPresets(trafficProfile);
+
+const PARAMETRIC_CAR_FAMILIES = [
+  'city-micro',
+  'modern-hatch',
+  'compact-suv',
+  'station-wagon',
+  'urban-coupe',
+  'delivery-minivan',
+];
+
+const PARAMETRIC_TRAFFIC_SPECS = {
+  'city-micro': { mass: 0.88, circ: [[0.85, 0.82], [-0.85, 0.82]], rmin: 3.6 },
+  'modern-hatch': { mass: 1.15, circ: [[1.18, 0.9], [-1.18, 0.9]], rmin: 4.3 },
+  'compact-suv': { mass: 1.55, circ: [[1.3, 0.95], [0, 0.95], [-1.3, 0.95]], rmin: 4.8 },
+  'station-wagon': { mass: 1.45, circ: [[1.45, 0.94], [0, 0.94], [-1.45, 0.94]], rmin: 5.0 },
+  'urban-coupe': { mass: 1.32, circ: [[1.28, 0.94], [-1.28, 0.94]], vf: 1.06, a: 3.0, rmin: 4.6 },
+  'delivery-minivan': { mass: 1.75, circ: [[1.35, 0.96], [0, 0.96], [-1.35, 0.96]], vf: 0.93, a: 2.1, rmin: 5.2, ped: true, minW: 3.5 },
+};
+
+for (const familyId of PARAMETRIC_CAR_FAMILIES) {
+  const family = VEHICLE_FAMILIES[familyId];
+  if (!family) continue;
+  const spec = PARAMETRIC_TRAFFIC_SPECS[familyId];
+  const preset = {
+    vf: 1, a: 2.6, b: 3.2, T: 0.95, s0: 1.6, rmin: 4.2, vcap: 99, minW: 0,
+    ...spec,
+    model: familyId,
+    W: family.dimensions[0],
+    hy: family.dimensions[1],
+    L: family.dimensions[2],
+    cols: TYPES.panda.cols,
+  };
+  preset.cls = preset.ped ? 1 : 0;
+  TYPES[familyId] = preset;
+}
+
+const INSTITUTIONAL_MODELS = new Set([
+  'polizia', 'carab', 'apePol', 'taxi', 'bus', 'teamBus',
+  'carrozza', 'carrozzaTour', 'carretto',
+]);
 
 const pickW = list => {
   let t = 0; for (const e of list) t += e[1];
@@ -192,6 +234,12 @@ export function createTraffic(env) {
   };
   const MODELS = buildModels(), MAT = makeMaterial();
   Object.assign(MODELS, buildPoliceModels());
+  for (const familyId of PARAMETRIC_CAR_FAMILIES) {
+    const family = VEHICLE_FAMILIES[familyId];
+    if (!family) continue;
+    MODELS[familyId] = buildParametricTrafficGeometry(familyId);
+    WHEEL_ANIM_MODELS[familyId] = { radius: family.wheelRadius, wheelbase: family.wheelbase };
+  }
   const CAP = MAXV + 16, MESH = {};
   for (const name of Object.keys(MODELS)) {
     if (WHEEL_ANIM_MODELS[name]) {
@@ -360,11 +408,22 @@ export function createTraffic(env) {
     const room = k => (c[k] || 0) < CAPS[k];
     if (e.ped) {
       if (e.transit) return pickW([['apePick', 2], ['van', 1], ['vespa', 2]]);
-      return pickW([['apeCrate', 2], ['apeFrutta', 2], ['apePick', 2], ['van', 3], ['apeFood', 1.3], ['apeSfincione', 1.3], ['vespa', 2]]);
+      return pickW([['apeCrate', 2], ['apeFrutta', 2], ['apePick', 2], ['van', 2], ['delivery-minivan', 1.5], ['apeFood', 1.3], ['apeSfincione', 1.3], ['vespa', 2]]);
     }
-    if (e.fast) return pickW([['panda', 24], ['punto', 22], ['smart', 4], ['taxi', 4], ['van', 8]]);
-    const opts = [['panda', 24], ['punto', 22], ['smart', 8], ['taxi', 5], ['van', e.w >= 3.5 ? 7 : 0], ['vespa', 14], ['vespaB', 7],
-      ['apePick', 2.2], ['apeCrate', 1.4], ['apeFrutta', 1.6], ['apeFood', 1.1], ['apeSfincione', 1.1]];   // the carrozze are not here: they run their own loop (tourPlan below)
+    if (e.fast) {
+      return pickW([
+        ['panda', 12], ['punto', 11], ['smart', 3],
+        ['city-micro', 4], ['modern-hatch', 9], ['compact-suv', 6], ['station-wagon', 5], ['urban-coupe', 4],
+        ['taxi', 4], ['van', 4], ['delivery-minivan', 4],
+      ]);
+    }
+    const opts = [
+      ['panda', 14], ['punto', 12], ['smart', 5],
+      ['city-micro', 6], ['modern-hatch', 8], ['compact-suv', 5], ['station-wagon', 4], ['urban-coupe', 2.5],
+      ['taxi', 5], ['van', e.w >= 3.5 ? 4.5 : 0], ['delivery-minivan', e.w >= 3.5 ? 3.5 : 0],
+      ['vespa', 14], ['vespaB', 7],
+      ['apePick', 2.2], ['apeCrate', 1.4], ['apeFrutta', 1.6], ['apeFood', 1.1], ['apeSfincione', 1.1],
+    ];   // the carrozze are not here: they run their own loop (tourPlan below)
     return pickW(opts);
   }
   function inView(x, y, z, r) { fs.center.set(x, y, z); fs.radius = r; return frustum.intersectsSphere(fs); }
@@ -387,6 +446,21 @@ export function createTraffic(env) {
     };
   }
   function addAgent(v, name = v.name) {
+    if (!INSTITUTIONAL_MODELS.has(v.ty.model) && name !== 'arrotino') {
+      const palette = v.ty.scooter ? 'scooter'
+        : (v.ty.model === 'van' || v.ty.model === 'delivery-minivan') ? 'commercial'
+        : 'civilian';
+      const appearance = generateVehicleAppearance({
+        vehicleId: v.id,
+        seed: v.id,
+        family: v.ty.model,
+        palette,
+      });
+      if (appearance?.mainColor) {
+        v.col = new THREE.Color(appearance.mainColor);
+      }
+      v.appearance = appearance;
+    }
     vs.push(v);
     counts[name] = (counts[name] || 0) + 1;
     return v;
@@ -1497,8 +1571,8 @@ export function createTraffic(env) {
       const deckY = v.route[0]?.br ? topY(v.x, v.z) : NaN;
       const y = Number.isFinite(deckY) ? deckY : groundY(v.x, v.z);
       const stolen = { model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W,
-        geometry: MODELS[model], wheelRadius: v.ty.bus ? 0.5 : undefined, wheelSpin: v.wheelSpin || 0, wheelSteer: v.wheelSteer || 0,
-        material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
+        geometry: MODELS[model], wheelRadius: v.ty.bus ? 0.5 : VEHICLE_FAMILIES[model]?.wheelRadius, wheelSpin: v.wheelSpin || 0, wheelSteer: v.wheelSteer || 0,
+        material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras, appearance: v.appearance ?? null };
       removeAt(i);
       return stolen;
     },

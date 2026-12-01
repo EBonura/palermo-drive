@@ -1018,3 +1018,144 @@ export function buildParametricCar(familyId, appearance = {}) {
     dispose,
   };
 }
+
+const TRAFFIC_PAINTABLE_GROUPS = new Set([
+  'body',
+  'frontLeftDoor',
+  'frontRightDoor',
+  'hood',
+  'trunk',
+  'roof',
+]);
+
+function getDirectRootGroup(obj, root) {
+  let cur = obj;
+  while (cur && cur.parent && cur.parent !== root) {
+    cur = cur.parent;
+  }
+  return cur && cur.parent === root ? cur : null;
+}
+
+function getWheelGroup(obj, wheelsGroup) {
+  let cur = obj;
+  while (cur && cur.parent && cur.parent !== wheelsGroup) {
+    cur = cur.parent;
+  }
+  return cur && cur.parent === wheelsGroup ? cur : null;
+}
+
+function isTrafficPaintableMesh(mesh, topGroupName) {
+  if (!TRAFFIC_PAINTABLE_GROUPS.has(topGroupName)) return false;
+  const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+  if (!mat) return false;
+  if (mat.transparent) return false;
+  if (mat.emissive && mat.emissive.getHex() !== 0) return false;
+  // Paint panels in buildParametricCar use roughness ~0.34, metalness ~0.24;
+  // trim uses roughness 0.68 and chrome uses metalness 0.88.
+  return mat.roughness < 0.5 && mat.metalness < 0.5;
+}
+
+/**
+ * Builds a parametric car and bakes all of its meshes into a single non-indexed
+ * THREE.BufferGeometry compatible with assets/traffic/models.js's makeMaterial()
+ * and src/traffic.js's InstancedMesh wheel spin/steer animation.
+ */
+export function buildParametricTrafficGeometry(familyId) {
+  const family = getVehicleFamily(familyId);
+  if (!family) {
+    throw new RangeError(`Unknown vehicle family: ${familyId}`);
+  }
+
+  const car = buildParametricCar(familyId, {
+    bodyColor: '#ffffff',
+    roofColor: '#ffffff',
+    bumperColor: family.defaultPalette.trim,
+    componentColors: {
+      mirrors: family.defaultPalette.trim,
+    },
+  });
+
+  try {
+    car.root.updateMatrixWorld(true);
+
+    const positions = [];
+    const normals = [];
+    const colors = [];
+    const tints = [];
+    const wheelPivots = [];
+
+    const tmpPos = new THREE.Vector3();
+    const tmpNorm = new THREE.Vector3();
+    const normalMatrix = new THREE.Matrix3();
+    const fallbackColor = new THREE.Color('#cccccc');
+
+    car.root.traverse((obj) => {
+      if (!obj.isMesh || !obj.geometry) return;
+
+      const topGroup = getDirectRootGroup(obj, car.root);
+      const topGroupName = topGroup ? topGroup.name : '';
+
+      let pivotX = -1;
+      let pivotY = -1;
+      let pivotZ = 0;
+      let pivotW = 0;
+
+      if (topGroup === car.groups.wheels) {
+        const wheelGroup = getWheelGroup(obj, car.groups.wheels);
+        if (wheelGroup) {
+          const wheelZ = wheelGroup.position.z;
+          const wheelX = wheelGroup.position.x;
+          pivotX = family.wheelRadius;
+          pivotY = wheelZ;
+          pivotZ = wheelZ > 0 ? 1 : 0;
+          pivotW = wheelX;
+        }
+      }
+
+      const tint = isTrafficPaintableMesh(obj, topGroupName) ? 1.0 : 0.0;
+      const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+      const col = tint > 0.5 ? null : (mat?.color || fallbackColor);
+      const cr = col ? col.r : 1.0;
+      const cg = col ? col.g : 1.0;
+      const cb = col ? col.b : 1.0;
+
+      const nonIndexed = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry;
+      try {
+        if (!nonIndexed.attributes.normal) {
+          nonIndexed.computeVertexNormals();
+        }
+        const posAttr = nonIndexed.attributes.position;
+        const normAttr = nonIndexed.attributes.normal;
+        normalMatrix.getNormalMatrix(obj.matrixWorld);
+
+        for (let i = 0; i < posAttr.count; i++) {
+          tmpPos.fromBufferAttribute(posAttr, i).applyMatrix4(obj.matrixWorld);
+          positions.push(tmpPos.x, tmpPos.y, tmpPos.z);
+
+          tmpNorm.fromBufferAttribute(normAttr, i).applyMatrix3(normalMatrix).normalize();
+          normals.push(tmpNorm.x, tmpNorm.y, tmpNorm.z);
+
+          colors.push(cr, cg, cb);
+          tints.push(tint);
+          wheelPivots.push(pivotX, pivotY, pivotZ, pivotW);
+        }
+      } finally {
+        if (nonIndexed !== obj.geometry) {
+          nonIndexed.dispose();
+        }
+      }
+    });
+
+    const merged = new THREE.BufferGeometry();
+    merged.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    merged.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    merged.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    merged.setAttribute('tint', new THREE.Float32BufferAttribute(tints, 1));
+    merged.setAttribute('wheelPivot', new THREE.Float32BufferAttribute(wheelPivots, 4));
+    merged.computeBoundingBox();
+    merged.computeBoundingSphere();
+    return merged;
+  } finally {
+    car.dispose();
+  }
+}
