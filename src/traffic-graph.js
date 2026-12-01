@@ -12,7 +12,7 @@
 // a class of vehicle may use: no dead ends, no isolated fragments), cell queries, nearest node and an A* path.
 
 import { fastAt, isFastRoad } from './road-class.js';   // the fast roads (the Viale's carriageways too): nobody double-parks there (src/gags.js)
-import { UNBUILT } from './unbuilt-roads.js';   // road segments the game does not build (assets/missions/snap-unbuilt.mjs): the graph leaves them out
+import UNBUILT from './roads/unbuilt-segments.json' with { type: 'json' };   // road segments the game does not build (assets/missions/snap-unbuilt.mjs): the graph leaves them out
 
 export const CLASS = { // r: priority rank, v: free speed in m/s, w: spawn weight per metre, d: density of cars per lane metre (1 = old centro value)
   motorway: { r: 5, v: 24, w: 3.2, d: 1.1, fast: true, ow: true }, motorway_link: { r: 4, v: 15, w: 1, d: 0.8, ow: true },
