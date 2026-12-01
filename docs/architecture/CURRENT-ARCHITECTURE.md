@@ -149,3 +149,9 @@ Bus wheel vertices carry local pivots and front-axle flags. The existing traffic
 - **Expanded Mission & Audio Production Coverage**:
   - `src/job-delivery.js` migrated to `createMissionEngine` (multi-step `pickup-order` → `deliver-order`, countdown timer, idempotent reward payout, `pd-drowned` / `stop()` cleanup).
   - `src/city-audio.js` integrated with `ambient` profiles (`street`, `market`, `sea`, `churchBell`) and `createScopedAudioHandle` disposal.
+
+## Deep Architectural Consolidation & Material Safety (2026-12-02)
+
+- **No new engines added**: deepened production adoption of existing shared engines across `src/job-wanderer.js` (`createMissionEngine`, 4 production mission callers total), `src/stadium-audio.js` (`getAudioProfile('ambient', 'stadium')` + `createScopedAudioHandle`, 4 production audio callers total), and `src/cockpit-display.js` (`drawRoundedRect` from `src/texture-engine.js`, 2 production texture-engine callers total).
+- **Ref-counted Material Registry safety** (`src/texture-engine.js`, `src/wall-tex.js`): upgraded `createMaterialRegistry` with `acquire`/`release`/`refCount` so LRU eviction only disposes entries with `refCount === 0`, preventing active shared materials from ever being disposed while still referenced.
+- **Verified Production Build**: `node tools/build/build.mjs` exited `0` (`core.8eb33aa227.bin`, `1,123` world files, `app.6d7df52ecd.js` `5,518.8 KB` raw / `1,863.6 KB` gzip).
