@@ -209,6 +209,10 @@ function applyLayoutStyles(el, opts = {}) {
   if (opts.theme) applyTheme(el, opts.theme);
 }
 
+function normalizeValueOpts(valueOrOpts, opts = {}) {
+  return typeof valueOrOpts === 'object' && valueOrOpts !== null ? valueOrOpts : { ...opts, value: valueOrOpts };
+}
+
 function makeTextComponent(tag, baseClass, textOrOpts = '', maybeOpts = {}) {
   const opts = typeof textOrOpts === 'object' && textOrOpts !== null ? textOrOpts : { ...maybeOpts, text: textOrOpts };
   const el = createEl(opts.tag || tag, `pd-ui-text ${baseClass} ${opts.className || ''}`.trim(), opts.doc);
@@ -236,7 +240,7 @@ export const UI = {
   label: (textOrOpts, opts) => makeTextComponent('label', 'pd-ui-label', textOrOpts, opts),
   caption: (textOrOpts, opts) => makeTextComponent('span', 'pd-ui-caption', textOrOpts, opts),
   price: (valueOrOpts, opts = {}) => {
-    const o = typeof valueOrOpts === 'object' && valueOrOpts !== null ? valueOrOpts : { ...opts, value: valueOrOpts };
+    const o = normalizeValueOpts(valueOrOpts, opts);
     const comp = makeTextComponent('span', 'pd-ui-price', { ...o, text: `${o.prefix ?? '$'}${o.value ?? 0}` });
     comp.setValue = function (val) {
       this._value = val;
@@ -246,7 +250,7 @@ export const UI = {
   },
   status: (textOrOpts, opts) => makeTextComponent('span', 'pd-ui-status', textOrOpts, opts),
   counter: (valueOrOpts, opts = {}) => {
-    const o = typeof valueOrOpts === 'object' && valueOrOpts !== null ? valueOrOpts : { ...opts, value: valueOrOpts };
+    const o = normalizeValueOpts(valueOrOpts, opts);
     const comp = makeTextComponent('span', 'pd-ui-counter', { ...o, text: String(o.value ?? 0) });
     comp.setValue = function (val) {
       this._value = val;
@@ -420,11 +424,7 @@ export const UI = {
   // Collections
   list: (opts = {}) => makeContainer('div', 'pd-ui-list', opts),
   gridList: (opts = {}) => makeContainer('div', 'pd-ui-gridlist', opts),
-  slot: (opts = {}) => {
-    const comp = makeContainer('div', 'pd-ui-slot', opts);
-    if (opts.state) comp.setState(opts.state);
-    return comp;
-  },
+  slot: (opts = {}) => makeContainer('div', 'pd-ui-slot', opts),
   itemCard: (opts = {}) => {
     const el = createEl('div', `pd-ui-itemcard ${opts.className || ''}`.trim(), opts.doc);
     const title = createEl('div', 'pd-ui-itemcard-title', opts.doc);
@@ -459,7 +459,7 @@ export const UI = {
   badge: (textOrOpts, opts) => makeTextComponent('span', 'pd-ui-badge', textOrOpts, opts),
   meter: (opts = {}) => UI.progress({ ...opts, className: `pd-ui-meter ${opts.className || ''}`.trim() }),
   currency: (valueOrOpts, opts = {}) => {
-    const o = typeof valueOrOpts === 'object' && valueOrOpts !== null ? valueOrOpts : { ...opts, value: valueOrOpts };
+    const o = normalizeValueOpts(valueOrOpts, opts);
     return UI.price({ prefix: '$', ...o, className: `pd-ui-currency ${o.className || ''}`.trim() });
   },
   score: (valueOrOpts, opts = {}) => UI.counter(valueOrOpts, { ...opts, className: `pd-ui-score ${opts?.className || ''}`.trim() }),

@@ -97,6 +97,18 @@ const item = UI.itemCard({ title: 'Delta', subtitle: 'Class A', state: 'purchase
 card.add(heading, price, prog, item);
 assert.equal(card.children.length, 4);
 assert.equal(item.element.dataset.state, 'purchased');
+let childClicks = 0;
+const btn = UI.button({ text: 'Go', doc: mockDoc, onClick: () => childClicks++ });
+card.add(btn);
+const btnEl = btn.element;
+btnEl.dispatchEvent(new Event('click'));
+assert.equal(childClicks, 1);
+card.destroy();
+card.destroy();
+btnEl.dispatchEvent(new Event('click'));
+assert.equal(childClicks, 1);
+assert.equal(btn.element, null);
+assert.equal(card.children.length, 0);
 
 // 4. ScreenManager
 const sm = new ScreenManager(root);
