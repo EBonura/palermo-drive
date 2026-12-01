@@ -89,8 +89,13 @@ export function roadField(f) {
   return { x0, z0, n, dist: chamfer(null, n, dist) };
 }
 
+export function terrainBuffers(vertices) {
+  return { pos: new Float32Array(vertices * 3), nor: new Float32Array(vertices * 3), col: new Float32Array(vertices * 3),
+    uv: new Float32Array(vertices * 2), pav: new Float32Array(vertices), yar: new Float32Array(vertices), rda: new Float32Array(vertices) };
+}
+
 export function terrainTask(p) {
-  const { n, step, x0, z0, urban, lat, lowY, tint, pavez, gt, gtSt, gr, hist } = p, nb = n * n, NL = n + 2;
+  const { n, step, x0, z0, urban, lat, lowY, tint, pavez, gt, gtSt, gr, hist } = p, NL = n + 2;
   const pvf = p.pvf !== undefined ? p.pvf : paveField(p.fld), rdf = p.rdf !== undefined ? p.rdf : roadField(p.fld);
   const C = {}; PALETTE.forEach((k, i) => { C[k] = col(p.pal[i * 3], p.pal[i * 3 + 1], p.pal[i * 3 + 2]); });
   const _c = col(), _r = col();
@@ -119,7 +124,8 @@ export function terrainTask(p) {
     gtm.r = Math.min(1.45, f * Math.exp(dw / 2)); gtm.g = f; gtm.b = Math.min(1.45, f * Math.exp(-dw / 2));
     return gtm;
   };
-  const pos = new Float32Array(nb * 3), nor = new Float32Array(nb * 3), cl = new Float32Array(nb * 3), uv = new Float32Array(nb * 2), pav = new Float32Array(nb), yar = new Float32Array(nb), rda = new Float32Array(nb);
+  const attributes = terrainBuffers(p.capacity ?? n * n);
+  const { pos, nor, col: cl, uv, pav, yar, rda } = attributes;
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
       const v = j * n + i, x = x0 + i * step, z = z0 + j * step, k = v * 3, lk = (j + 1) * NL + i + 1, y = lowY ? lowY[v] : lat[lk], e = step;
@@ -159,6 +165,6 @@ export function terrainTask(p) {
       const q = v * 2; uv[q] = x * p.uvs; uv[q + 1] = z * p.uvs;
     }
   }
-  const value = { pos, nor, col: cl, uv, pav, yar, rda, pvf, rdf };
+  const value = { ...attributes, pvf, rdf };
   return { value, transfer: [pos, nor, cl, uv, pav, yar, rda, ...(pvf ? [pvf.dist, pvf.dens, pvf.dr] : []), ...(rdf ? [rdf.dist] : [])].map(a => a.buffer) };
 }
