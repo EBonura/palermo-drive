@@ -8,35 +8,46 @@ import { hwOf, probeEdge } from './expressway.js';
 import SIGNS from '../assets/roads/expressway-signs.json' with { type: 'json' };
 
 const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nosigns');
-const hh = Math.hypot, AS = 2048;
+const hh = Math.hypot, AS = 2048, PX = 88, PAD = 4;
 let ATLAS = null;
 function atlas() {
   if (ATLAS) return ATLAS;
   const cv = document.createElement('canvas'); cv.width = cv.height = AS;
   const g = cv.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 16, 16);   // texel 0: white, for posts and the backs of the boards
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  ATLAS = { g, tex, x: 16, y: 0, rowH: 16, cells: new Map(), mat: new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.55, emissiveMap: tex, emissive: new THREE.Color('#202020') }) };
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 16;
+  ATLAS = { g, tex, x: 20, y: 0, rowH: 16, cells: new Map(), mat: new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.5, emissiveMap: tex, emissive: new THREE.Color('#2a2a2a') }) };
   return ATLAS;
 }
-function signCell(w, h, names, refs) {   // 74 px per metre; the uv rectangle of the board's face in the atlas, or null when the atlas is full
+function signCell(w, h, names, refs) {   // 88 px per metre; the uv rectangle of the board's face in the atlas, or null when the atlas is full
   const A = atlas(), key = w + '|' + h + '|' + names.join(';') + '|' + refs.join(';');
   if (A.cells.has(key)) return A.cells.get(key);
-  const pw = Math.round(w * 74), ph = Math.round(h * 74);
-  if (A.x + pw + 2 > AS) { A.x = 0; A.y += A.rowH + 2; A.rowH = 0; }
-  if (A.y + ph > AS) return null;
-  const x0 = A.x, y0 = A.y; A.x += pw + 2; A.rowH = Math.max(A.rowH, ph);
-  const g = A.g; g.save(); g.translate(x0, y0); g.beginPath(); g.rect(0, 0, pw, ph); g.clip();
-  g.fillStyle = '#0b6e47'; g.fillRect(0, 0, pw, ph);
-  g.strokeStyle = '#eef0e8'; g.lineWidth = Math.max(3, ph * 0.035); g.strokeRect(g.lineWidth * 1.4, g.lineWidth * 1.4, pw - g.lineWidth * 2.8, ph - g.lineWidth * 2.8);
-  const lines = names.map(t => ({ t, f: 1 })).concat(refs.length ? [{ t: refs.join('   '), f: 0.8 }] : []), pad = ph * 0.1, lh = (ph - 2 * pad) / Math.max(1, lines.length);
-  g.fillStyle = '#f4f5ee'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const pw = Math.round(w * PX), ph = Math.round(h * PX);
+  if (A.x + pw + PAD > AS) { A.x = 0; A.y += A.rowH + PAD; A.rowH = 0; }
+  if (A.y + ph + PAD > AS) return null;
+  const x0 = A.x, y0 = A.y; A.x += pw + PAD; A.rowH = Math.max(A.rowH, ph);
+  const g = A.g; g.save();
+  g.fillStyle = '#09633f'; g.fillRect(Math.max(0, x0 - 2), Math.max(0, y0 - 2), pw + 4, ph + 4);   // 2 px background bleed prevents dark mipmap seams
+  g.translate(x0, y0); g.beginPath(); g.rect(0, 0, pw, ph); g.clip();
+  g.fillStyle = '#09633f'; g.fillRect(0, 0, pw, ph);
+  const bw = Math.max(4, ph * 0.04);
+  g.strokeStyle = '#ffffff'; g.lineWidth = bw; g.strokeRect(bw * 1.35, bw * 1.35, pw - bw * 2.7, ph - bw * 2.7);
+  const lines = names.map(t => ({ t, f: 1 })).concat(refs.length ? [{ t: refs.join('   '), f: 0.84 }] : []), pad = Math.max(bw * 2.4, ph * 0.11), lh = (ph - 2 * pad) / Math.max(1, lines.length);
+  g.fillStyle = '#ffffff'; g.strokeStyle = 'rgba(0, 32, 20, 0.55)'; g.lineJoin = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle';
   lines.forEach((l, i) => {
-    let fs = Math.min(lh * 0.74, 44) * l.f; g.font = `bold ${fs}px Helvetica, Arial, sans-serif`;
+    let fs = Math.min(lh * 0.76, 52) * l.f; g.font = `bold ${fs}px Helvetica, Arial, sans-serif`;
     const mw = g.measureText(l.t).width; if (mw > pw - 2 * pad) { fs *= (pw - 2 * pad) / mw; g.font = `bold ${fs}px Helvetica, Arial, sans-serif`; }
-    g.fillText(l.t, pw / 2, pad + lh * (i + 0.5));
+    const cy = pad + lh * (i + 0.5);
+    g.lineWidth = Math.max(1.5, fs * 0.08);
+    g.strokeText(l.t, pw / 2, cy);
+    g.fillText(l.t, pw / 2, cy);
   });
   g.restore(); A.tex.needsUpdate = true;
-  const uv = [x0 / AS, 1 - (y0 + ph) / AS, (x0 + pw) / AS, 1 - y0 / AS];   // u0, v0 (bottom), u1, v1 (top)
+  const uv = [(x0 + 0.5) / AS, 1 - (y0 + ph - 0.5) / AS, (x0 + pw - 0.5) / AS, 1 - (y0 + 0.5) / AS];   // u0, v0 (bottom), u1, v1 (top)
   A.cells.set(key, uv); return uv;
 }
 const POST = new THREE.Color('#8b8e92'), BACK = new THREE.Color('#6f7378'), WHITE = new THREE.Color('#ffffff');
