@@ -468,6 +468,8 @@ export const UI = {
   modal: (opts = {}) => {
     const backdrop = createEl('div', `pd-ui-modal-backdrop ${opts.className || ''}`.trim(), opts.doc);
     const dialog = createEl('div', 'pd-ui-modal', opts.doc);
+    dialog.setAttribute('role', opts.role || 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
     const header = createEl('div', 'pd-ui-modal-title', opts.doc);
     header.textContent = opts.title ?? '';
     const body = createEl('div', 'pd-ui-modal-body', opts.doc);
@@ -476,6 +478,8 @@ export const UI = {
     dialog.appendChild(body);
     backdrop.appendChild(dialog);
     const comp = new Component(backdrop, opts);
+    comp.dialogElement = dialog;
+    comp.titleElement = header;
     comp.contentElement = body;
     comp.textElement = body;
     if (opts.visible === false) comp.hide();
