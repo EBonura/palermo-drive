@@ -1,5 +1,5 @@
 // Cloud save: your progress follows you. The browser makes a random secret code the first time and, from then on, uploads what the game keeps in localStorage (the Garage, the missions and
-// events, the secrets, the SUCA tags, the stadium best, the cassette tapes, the name, the options and the driver) by itself: a few seconds after something changes, and when the page goes away. Nothing to
+// events, the secrets, the SUCA tags, the stadium best, the cassette tapes, the name, the options and the driver) by itself: at the next check after something changes, never more than once a minute while playing (owner, 1 Dec 2026), and at once when the page goes away. Nothing to
 // sign up for. The same code typed in Options on another device (or after the browser's data was cleared) brings the save back. The server (relay-worker/src/save.rs and sglue.rs) keeps
 // one small object per code, in the EU, hashed so the code itself is not stored, and deletes it after a year without a write; Options has a button that deletes it at once.
 //
@@ -18,7 +18,10 @@ const STORE = 'palermoDrive.cloud.v1';
 const KEYS = ['palermoDrive.garage.v1', 'palermoDrive.events.v1', 'palermoDrive.secrets.v1', 'palermoDrive.suca', 'palermoDrive.stadium.best.v1', 'palermoDrive.tapes.v1', 'palermoDrive.settings.v1'];   // the options stay last: KEYS.slice(0, -1) is the progress
 const NET = 'palermoDrive.net.v1', DRIVER = 'pd.driver';
 const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-const PERIOD = 3000, MIN_GAP = 12000, FIRST_AFTER = 20000, RETRY = 40000;
+// PERIOD: how often the page looks for a change (nothing is sent unless one is found). MIN_GAP: the least time between two uploads while the page is open and visible; 60 s since the owner's
+// ruling of 1 Dec 2026 ("once a minute is fine"), because cloud saves were 59% of the relay's billed requests that day. Leaving the page (hidden or closed) uploads at once whatever the gap, so
+// nothing is lost by closing the tab. FIRST_AFTER: the first upload of a new code waits this long. RETRY: after a failed upload.
+const PERIOD = 3000, MIN_GAP = 60000, FIRST_AFTER = 20000, RETRY = 40000;
 
 export function createCloudSave() {
   const q = new URLSearchParams(location.search);

@@ -1,6 +1,6 @@
 # Cloud save
 
-Your progress follows you. The first time the game runs, the browser makes a random secret code and keeps it. From then on the game uploads its saved progress by itself, a few seconds after something changes and when the page goes away. There is nothing to sign up for. The same code typed in Options (Altro, Salvataggio cloud) on another device, or after the browser's data was cleared, brings the save back.
+Your progress follows you. The first time the game runs, the browser makes a random secret code and keeps it. From then on the game uploads its saved progress by itself, at the next check after something changes (never more than once a minute while the page is open, owner, 1 Dec 2026) and at once when the page goes away. There is nothing to sign up for. The same code typed in Options (Altro, Salvataggio cloud) on another device, or after the browser's data was cleared, brings the save back.
 
 ## What is saved
 
@@ -23,7 +23,7 @@ One Durable Object per player, named by the SHA-256 of the code (so the server n
 - **Retention:** every write sets the object's alarm one year ahead (`RETENTION_MS`); when it fires, the object deletes everything it holds. A save nobody touches for a year is gone.
 - **Delete now:** Options has "Cancella dal server". It deletes the object's data and alarm, turns uploading off on that device and makes a new code, so the old one finds nothing. "Riattiva" turns it back on.
 
-Free plan: a Durable Object request counts against the Worker's 100 000 requests a day, like the room's. One save is one request per write, and the page writes at most once every 12 s while something changes, so a busy day of play is a few hundred requests per player at most. (Free plan limits are from the Cloudflare docs as remembered when this was written: check them before counting on a number.)
+Free plan: a Durable Object request counts against the Worker's 100 000 requests a day, like the room's. One save is one request per write, and the page writes at most once a minute while it is open and something changes (it was every 12 s until 1 Dec 2026, when cloud saves were 59% of the relay's billed requests), plus one when the page is hidden or closed, so an hour of play is at most 60 requests plus one for each time the page was hidden. (Free plan limits are from the Cloudflare docs as remembered when this was written: check them before counting on a number.)
 
 ## Conflicts
 
