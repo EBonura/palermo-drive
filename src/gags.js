@@ -24,7 +24,7 @@ export function createGags(env, T, police) {
   function lookouts() {
     let n = 0;
     for (const v of vs) {
-      if (v.name !== 'monopattino') continue;
+      if (!v.look) continue;   // (the ordinary monopattini of the traffic are not lookouts)
       n++;
       if (v.alerted) {
         if (v.fleeUntil && time > v.fleeUntil) { v.flee = false; v.boost = 1; v.fleeUntil = 0; }
@@ -41,7 +41,7 @@ export function createGags(env, T, police) {
     if (n < want && time >= nextLook) {
       nextLook = time + 2.5;
       const v = T.spawnOffscreen('monopattino', 40, 200, (mx, mz) => !!marketNear(mx, mz, 110));
-      if (v) { const m = marketNear(v.x, v.z, 140) || MARKETS[0]; v.home = m; }
+      if (v) { const m = marketNear(v.x, v.z, 140) || MARKETS[0]; v.home = m; v.look = true; }
     }
   }
   function alarm(v) {

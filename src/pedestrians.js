@@ -833,7 +833,7 @@ export function createPedestrians(env) {
   };
 
   // spatial hash for pedestrian-pedestrian spacing
-  const HS = 1024, hHead = new Int16Array(HS), hNext = new Int16Array(CAP);
+  const HS = 1024, hHead = new Int16Array(HS).fill(-1), hNext = new Int16Array(CAP);   // (-1 is an empty bucket: walkerAhead can be asked before the first update has built the lists)
   const hkey = (ix, iz) => (Math.imul(ix, 73856093) ^ Math.imul(iz, 19349663)) & (HS - 1);   // (imul: the same bits as the product cut to 32, without the detour through a double)
   // keep person i a little away from whoever is in bucket k (within 0.7 m; REACH: that and a hair, for the cells that are left out in update)
   const REACH = 0.7001;
@@ -1301,6 +1301,21 @@ export function createPedestrians(env) {
     for (let i = 0; i < N.n; i++) { if (ST[i] >= FLY) continue; const dx = X[i] - x, dz = Z[i] - z; if (dx * dx + dz * dz < r2) n++; }
     return n;
   }
+  // Whoever is in the strip ahead of a rider on the pavement (src/traffic.js), or on a pedestrian street: the distance along (fx, fz) to the nearest person (1e9 when the strip is clear).
+  // Looks in the spatial hash of this frame only, a few buckets, so it costs nothing to the people themselves.
+  function walkerAhead(x, z, fx, fz, len, half) {
+    const hw = half + 0.3, ex = x + fx * len, ez = z + fz * len;
+    const i0 = Math.floor((Math.min(x, ex) - hw) / 1.5), i1 = Math.floor((Math.max(x, ex) + hw) / 1.5), j0 = Math.floor((Math.min(z, ez) - hw) / 1.5), j1 = Math.floor((Math.max(z, ez) + hw) / 1.5);
+    let best = 1e9;
+    for (let ix = i0; ix <= i1; ix++) for (let iz = j0; iz <= j1; iz++) {
+      for (let j = hHead[hkey(ix, iz)]; j >= 0; j = hNext[j]) {
+        if (ST[j] >= FLY) continue;
+        const dx = X[j] - x, dz = Z[j] - z, al = dx * fx + dz * fz;
+        if (al > 0 && al < best && al < len && Math.abs(dx * fz - dz * fx) < hw) best = al;
+      }
+    }
+    return best;
+  }
   const attOut = { x: 0, y: 0, z: 0, th: 0 }, scriptOrder = [];
   function updateScripted(dt, cam) {
     dt = clamp(dt, 0, 0.05); scriptClock += dt;
@@ -1594,7 +1609,7 @@ export function createPedestrians(env) {
       show(count) { g.instanceCount = count; mesh.visible = count > 0; p.needsUpdate = a.needsUpdate = b.needsUpdate = true; },
       dispose() { scene.remove(mesh); g.dispose(); } };
   }
-  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, miracle, onKnock: f => { knockCbs.push(f); } };
+  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, pavementAt: (x, z) => cell(x, z) === 1, miracle, onKnock: f => { knockCbs.push(f); } };
   if (params.has('debug')) { window.__peds.beach = { bathers, splashes, beachAll, waterAt, nearBeach, sandDist, knockBather, k: () => beachK }; window.__peds.api = api; window.__peds.dbg = { sSprites, sPos, sA, sB, atlas, spriteMat, sprites }; }
   env.traffic?.bindPedestrians?.(api);   // police, lookouts, the team bus and the double-parking quarrels (src/police.js, src/gags.js) use this API
   return api;

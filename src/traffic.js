@@ -78,6 +78,10 @@ for (const t of Object.values(TYPES)) {
   t.cls = t.bus ? 2 : t.ped ? (t.vcap < 15 || t.scooter ? 3 : 1) : 0; // 0 cars (no pedestrian streets), 1 walking-pace capable (vans), 2 buses, 3 slow ones (apes, scooters, carts: no motorways)
 }
 
+// The ambient monopattini (the owner tunes these): their weight in the spawn lottery on ordinary roads (vespa has 14) and on pedestrian streets (vespa has 2), the share of them
+// that ride on the pavement where there is one, and the speed they keep up there (m/s).
+const MONOPATTINO_ROAD = 14, MONOPATTINO_PED_STREET = 5, PAVEMENT_SHARE = 1 / 3, PAVEMENT_SPEED = 3;
+
 const pickW = list => {
   let t = 0; for (const e of list) t += e[1];
   let r = Math.random() * t;
@@ -88,7 +92,7 @@ const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const wrapPi = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
 export function createTraffic(env) {
-  const { scene, camera, car, groundY, walls2d, closestOnSeg, D } = env;
+  const { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D } = env;
   // one profile for every device (docs/PERF.md): same traffic on desktop and phone
   const MAXV = 60;
   let densK = 1;   // graphics setQuality(): a share of MAXV (src/perf.js lowers it last, on a device that cannot hold the frame rate)
@@ -325,11 +329,11 @@ Object.assign(MODELS, buildPoliceModels());
     const room = k => (c[k] || 0) < CAPS[k];
     if (e.ped) {
       if (e.transit) return pickW([['apePick', 2], ['van', 1], ['vespa', 2]]);
-      return pickW([['apeCrate', 2], ['apeFrutta', 2], ['apePick', 2], ['van', 3], ['apeFood', 1.3], ['apeSfincione', 1.3], ['vespa', 2]]);
+      return pickW([['apeCrate', 2], ['apeFrutta', 2], ['apePick', 2], ['van', 3], ['apeFood', 1.3], ['apeSfincione', 1.3], ['vespa', 2], ['monopattino', MONOPATTINO_PED_STREET]]);
     }
     if (e.fast) return pickW([['panda', 24], ['punto', 22], ['smart', 4], ['taxi', 4], ['van', 8]]);
     const near = nearSite(NX[e.a], NZ[e.a]);
-    const opts = [['panda', 24], ['punto', 22], ['smart', 8], ['taxi', 5], ['van', e.w >= 3.5 ? 7 : 0], ['vespa', 14], ['vespaB', 7],
+    const opts = [['panda', 24], ['punto', 22], ['smart', 8], ['taxi', 5], ['van', e.w >= 3.5 ? 7 : 0], ['vespa', 14], ['vespaB', 7], ['monopattino', MONOPATTINO_ROAD],
       ['apePick', 2.2], ['apeCrate', 1.4], ['apeFrutta', 1.6], ['apeFood', 1.1], ['apeSfincione', 1.1]];   // the carrozze are not here: they run their own loop (tourPlan below)
     return pickW(opts);
   }
@@ -357,6 +361,7 @@ Object.assign(MODELS, buildPoliceModels());
       lat: 0, latT: 0, drv: 0.88 + Math.random() * 0.26, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9,
       yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null,
     };
+    if (name === 'monopattino') Object.assign(v, { amb: true, pavy: Math.random() < PAVEMENT_SHARE, pavO: 0, pavNext: 0, walkNo: 0, ky: 0 });   // (not a lookout of the gags: those are v.look)
     extendRoute(v);
     if (v.route.length < 2 && e.len < 40) return false;
     vs.push(v); counts[name] = (counts[name] || 0) + 1;
@@ -616,10 +621,36 @@ Object.assign(MODELS, buildPoliceModels());
     return true;
   }
 
+  // ---------- riders on the pavement ----------
+  // A rider that keeps to the pavement stays on its road edge and sits further out sideways: pavementLine finds the line beside the road where the walking mask (src/pedestrians.js)
+  // says pavement under the rider and for a few metres ahead, and the rider eases out to it and back to its lane like any other sideways move. Where the mask has no pavement (it ends,
+  // a side street, a wall, a tile whose mask is not drawn yet) the line is 0 and the rider is back in the lane before it gets there. (The widths of the graph's edges are not the
+  // roads' real ones, so the pavement is looked for in the mask, not at the edge's width.)
+  const PAVE_REACH = 11, PAVE_LOOK = [0.5, 3, 6.5], PAVE_SIDE = [-0.3, 0, 0.3];   // how far out from the centre line to look for it, how far ahead the line must hold, and the width that must be clear
+  function pavementLine(v, e0) {
+    if (e0.br || e0.ped || !peds) return 0;   // (a pedestrian street is all pavement: the rider is among the people in its lane)
+    const side = laneOff(e0, v) < 0 ? -1 : 1, ax = NX[e0.a] + e0.dx * v.t, az = NZ[e0.a] + e0.dz * v.t;
+    let a = 0;   // where the nearest pavement on that side starts, and where it ends
+    for (let l = 0.5; l <= PAVE_REACH && !a; l += 0.5) if (peds.pavementAt(ax + e0.rx * side * l, az + e0.rz * side * l)) a = l;
+    if (!a) return 0;
+    let b = a; while (b < PAVE_REACH + 3 && peds.pavementAt(ax + e0.rx * side * (b + 0.5), az + e0.rz * side * (b + 0.5))) b += 0.5;
+    const o = side * (a + Math.min(1, (b - a) / 2));   // a metre in from the kerb, or the middle of a narrow one
+    for (let k = 0; k < 3; k++) for (let q = 0; q < 3; q++) {
+      const s = PAVE_LOOK[k], l = o + PAVE_SIDE[q];
+      if (!peds.pavementAt(ax + e0.dx * s + e0.rx * l, az + e0.dz * s + e0.rz * l)) return 0;
+    }
+    return o;
+  }
+  function pavement(v, e0) {
+    if (time >= v.pavNext || e0 !== v.pavE) { v.pavNext = time + 0.3; v.pavE = e0; v.pavO = pavementLine(v, e0); }
+    v.pav = v.pavO !== 0 && Math.abs((v.x - NX[e0.a]) * e0.rx + (v.z - NZ[e0.a]) * e0.rz - v.pavO) < 0.5;   // on it, not just on its way there: only then it is out of the road's queues and keeps the pavement's pace
+  }
+
   function control(v, dt) {
     const ty = v.ty, route = v.route, e0 = route[0], rem = e0.len - v.t, L2 = ty.L / 2;
     const sp = v.v, a = ty.a, b = ty.b, sab = 2 * Math.sqrt(a * b);
     v.rv = 0;
+    if (v.pavy) pavement(v, e0);
     const bo = v.boost || 1; // police and scared lookouts drive faster than the road allows
     let v0 = Math.min(e0.v * ty.vf * v.drv * bo, ty.vcap * bo);
     const vbase = v0;
@@ -635,6 +666,7 @@ Object.assign(MODELS, buildPoliceModels());
       if (dist > 70) break;
     }
     if (v.hornT > 0) { v.hornT -= dt; v0 *= 0.55; }
+    if (v.pav) v0 = Math.min(v0, PAVEMENT_SPEED);
     v0 = Math.max(v0, 0.6);
     if (v.hold2) { v.acc = v.hold2 === 2 ? -Math.min(b * 2.2, sp * 4 + 1) : -clamp(sp * 1.1 + 0.6, 0, 4.5); return; } // double-parked (src/gags.js): 1 pulling up, 2 stopped
     if (v.stopT > 0) { v.acc = -Math.min(b * 2.2, sp * 4 + 1); return; }
@@ -653,7 +685,7 @@ Object.assign(MODELS, buildPoliceModels());
     // leaders along the route
     const gh = v.ghost && v.ghost.until > time ? v.ghost.set : null;   // a deadlock being broken (unjam): the vehicles of the knot do not see one another for a moment
     let base = -v.t;
-    for (let k = 0; k < route.length && k < 3; k++) {
+    for (let k = 0; k < route.length && k < 3 && !v.pav; k++) {   // (a rider on the pavement has no leader in the road)
       const list = route[k].veh;
       for (let i = 0; i < list.length; i++) {
         const o = list[i]; if (o === v) continue;
@@ -723,6 +755,14 @@ Object.assign(MODELS, buildPoliceModels());
       }
       if (psh !== 0 && !e0.ow) psh = Math.max(psh, ty.W / 2 + 0.1 - (laneOff(e0, v) + v.lat));   // a two-way road: keep to its own half, the oncoming traffic needs the other
     }
+    if (v.pav && psh !== 0) { v.pavO = 0; v.pavNext = time + 6; v.pav = false; }   // a parked car in the way on the pavement: the road's way round it, and the pavement again later
+    if (v.amb && (v.pav || e0.ped) && time >= v.walkNo) {   // people on foot ahead, on the pavement or in a pedestrian street: the crowd does not step aside for a rider, so the rider slows for them
+      const wd = peds ? peds.walkerAhead(v.x, v.z, fx, fz, 2 + sp * 1.2, ty.W / 2 + 0.2) : 1e9;
+      if (wd < 1e9) {
+        interact(wd - L2, 0, null);
+        if (v.stuck > 2) { v.walkNo = time + 4; v.pavO = 0; v.pavNext = time + 8; }   // held up too long: down to the road, or on through slowly where there is no road to go to
+      }
+    }
     // junction: hold at the stop line when someone has priority, the light is red or the exit is blocked
     let hold = false;
     if (rem < 40 && !(v.cop && v.cop.pursue)) hold = mustHold(v, e0, rem, exitSpace); // sirens skip the stop lines
@@ -772,8 +812,9 @@ Object.assign(MODELS, buildPoliceModels());
       v.latT = room;
     }
     if (psh !== 0) v.latT = clamp(v.lat + psh, -2.4, 2.4);
+    if (v.pavO) v.latT = v.pavO - laneOff(e0, v);   // out to the pavement line
     // scooters slip past slow traffic where the road is wide enough
-    if (ty.scooter) {
+    if (ty.scooter && !v.pavO) {
       const fo = v.filtO;
       if (fo) {
         if ((fo.x - v.x) * fx + (fo.z - v.z) * fz < -(fo.ty.L / 2 + 1.5) || fo.dead) { v.filtO = null; v.latT = 0; }
@@ -839,6 +880,7 @@ Object.assign(MODELS, buildPoliceModels());
     // jam time: how long it has stood within 6 m of one spot, not counting a red light, a bus stop or pulling up to double-park
     if (!(Math.abs(v.x - v.jx) < 6 && Math.abs(v.z - v.jz) < 6)) { v.jx = v.x; v.jz = v.z; v.jamT = 0; }
     else if (!(v.sigHold || v.hold2 || v.dwell > 0)) v.jamT += dt;
+    if (v.amb) v.ky += ((raisedMask(v.x, v.z) ? CURB : 0) - v.ky) * Math.min(1, 14 * dt);   // up the kerb, eased: the ground under a rider on the pavement is the kerb's height above the road
     if (ty.scooter) v.roll += (clamp(-v.yaw * v.v * 0.05, -0.38, 0.38) - v.roll) * Math.min(1, 6 * dt);
     v.age += dt;
     // honks: the player is in the way, or a delayed one after a bump
@@ -855,7 +897,7 @@ Object.assign(MODELS, buildPoliceModels());
     for (const e of touchedEdges) e.veh.length = 0;
     touchedEdges.length = 0;
     for (const v of vs) {
-      if (v.fly || (v.cop && v.cop.mode === 'direct')) continue;
+      if (v.fly || v.pav || (v.cop && v.cop.mode === 'direct')) continue;   // (a rider on the pavement is in nobody's way on the road)
       const e = v.route[0];
       if (!e.veh.length) touchedEdges.push(e);
       e.veh.push(v);
@@ -987,7 +1029,7 @@ Object.assign(MODELS, buildPoliceModels());
       const keep = (v.cop && v.cop.keep) || (v.lifeEnd && d2 < 360 * 360) || (v.roam && d2 < 330 * 330);   // police in a chase stay however far they are; the team bus tours the city, the knife-grinder is heard from a few streets away
       let kill = (!keep && d2 > R_DESPAWN * R_DESPAWN) || v.route[0].dead;
       const lat = Math.abs((v.x - NX[v.route[0].a]) * v.route[0].rx + (v.z - NZ[v.route[0].a]) * v.route[0].rz);
-      if (lat > 8 && !(v.cop && v.cop.mode === 'direct')) kill = true;
+      if (lat > Math.max(8, Math.abs(v.pavO || 0) + 2) && !(v.cop && v.cop.mode === 'direct')) kill = true;
       // the safety net: stopped for 35 s, or less than 6 m on in 30 s (jamT), goes as soon as it is out of sight; after 140 s even in sight, unless the camera is right there
       if (!kill && (v.stuck > 35 || v.jamT > 30 || (!v.route[1] && v.stuck > 6) || v.age > 600)) {
         const vis = d2 < 45 * 45 || inView(v.x, 1, v.z, v.ty.L * 0.6);
@@ -1025,7 +1067,7 @@ Object.assign(MODELS, buildPoliceModels());
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], c = Math.cos(v.h), s = Math.sin(v.h);
       const ahead = v.fly ? 0 : v.v * acc, px = v.x + s * ahead, pz = v.z + c * ahead;
-      const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN, py = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0);
+      const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN, py = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0);
       if (cull) {
         const ty = v.ty, r = Math.hypot(ty.L * 0.5, ty.W * 0.5, 2.4) + 1;   // the body, thrown about or not, lies inside this ball (the model stands up to about 4 m)
         dSp.center.set(px, py + 2, pz); dSp.radius = r;
@@ -1035,7 +1077,8 @@ Object.assign(MODELS, buildPoliceModels());
           if (!dFr.intersectsSphere(dSw)) continue;
         }
       }
-      const m = MESH[v.ty.model], n = m.count++;
+      const m = MESH[v.ty.model]; if (m.count >= CAP) continue;   // (a model's pool is full: the vehicle is not drawn rather than written past the buffers)
+      const n = m.count++;
       const cr = Math.cos(v.roll), sr = Math.sin(v.roll), pi = v.pitch || 0, cp = Math.cos(pi), sp = Math.sin(pi), o = n * 16, A = m.instanceMatrix.array;
       A[o] = c * cr + s * sr * sp; A[o + 1] = sr * cp; A[o + 2] = -s * cr + c * sr * sp; A[o + 3] = 0;
       A[o + 4] = -c * sr + s * cr * sp; A[o + 5] = cr * cp; A[o + 6] = s * sr + c * cr * sp; A[o + 7] = 0;
