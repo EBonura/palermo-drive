@@ -244,6 +244,7 @@ export function carrettoDecalGeometry() {
 export const CARRETTO = CT;
 export const HORSE_DRAWN_SEATS = horseDrawn.seats;
 export const carrettoModel = () => carretto();   // the cart and its horse as one geometry (the standing one, src/carretto.js, uses it too)
+export const carriageModel = () => carrozza();
 
 export function buildModels() {
   const g = b => b.geometry ? b.geometry() : b;
@@ -251,7 +252,7 @@ export function buildModels() {
     panda: g(hatch(PANDA)), punto: g(hatch(PUNTO)), smart: g(hatch(SMART)), taxi: g(taxi()), van: g(van()), bus: g(bus()),
     vespa: g(scooter(true)), vespaB: g(scooter(false)),
     apePick: g(apePick('')), apeCrate: g(apePick('crates')), apeFood: g(apeVendor('food')), apeFrutta: g(apeVendor('fruit')), apeSfincione: g(apeVendor('sfincione')),
-    carrozza: carrozza(), carrozzaTour: carrozza(true), carretto: carretto(),
+    carrozza: carriageModel(), carrozzaTour: carrozza(true), carretto: carretto(),
   };
 }
 

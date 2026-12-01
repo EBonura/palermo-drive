@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { formatClock, showRaceResult } from './hud.js';
 import { Kit, box, sph } from './vehicle-kit.js';
-import { buildModels, makeMaterial } from '../assets/traffic/models.js';
+import { carriageModel, makeMaterial } from '../assets/traffic/models.js';
 import { SPEED_SCALE as SS } from './vehicle.js';   // the player's speed scale (?speed=): opponents' speeds and accelerations follow it
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 
@@ -96,7 +96,7 @@ export function createRaces(X) {
   const noShadow = !!X.phone;
   const defs = new Map(), tracks = new Map();
   let slots = [], stage = null, R = null, beacon = null, startRing = null, phaseCool = 0;
-  let models = null, carMat = null;
+  let raceCarriage = null, carMat = null;
   const forcedNight = () => X.params.get('event') === 'race:corse' || X.params.get('night') === '1';
   const trackOf = def => { let t = tracks.get(def.id); if (!t) { t = makeTrack(X.TRACKS[def.id]); tracks.set(def.id, t); } return t; };
 
@@ -108,8 +108,8 @@ export function createRaces(X) {
 
   // ---- opponents
   function carrozzaMesh() {
-    if (!models) { models = buildModels(); carMat = makeMaterial(); }
-    const m = new THREE.Mesh(models.carrozza, carMat); m.castShadow = !noShadow; return m;
+    if (!raceCarriage) { raceCarriage = carriageModel(); carMat = makeMaterial(); }
+    const m = new THREE.Mesh(raceCarriage, carMat); m.castShadow = !noShadow; return m;
   }
   function rigFor(spec, i) {
     const [kind, liv] = spec.split(':');
