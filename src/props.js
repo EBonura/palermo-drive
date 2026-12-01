@@ -4,7 +4,8 @@
 // bucketed into 250 m cells so frustum culling still works.
 import * as THREE from 'three';
 import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from './foot-collisions.js';
-import { registerStreetFurniture } from './props/street-furniture.js';
+import { createFurnitureCatalog } from './props/street-furniture.js';
+import { entries as assetEntries } from './engine/assets/compiled.js';
 import { groundY, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas } from './core.js';
 import { paintAtlas, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS, DW as POSTER_DW, DH as POSTER_DH } from './adverts.js';   // the thirteen adverts on the billboards
 import { NIGHT } from './daynight.js';   // (read only: its shared night uniform lights the billboards)
@@ -236,7 +237,10 @@ ape('ape', false); ape('apetaxi', true);
   def('utility_pole', mb, { tint: true });
 }
 
-registerStreetFurniture(MB, C, def);
+const furniture = createFurnitureCatalog(assetEntries);
+furniture.register(MB, C, (key, geo, material) => {
+  MODELS[key] = { geo, mat: material.dbl ? 'dbl' : 'std', tint: material.tint, base: key.split(':')[0] };
+});
 
 // Traffic signals, bus stops, shelters and monuments.
 {
@@ -671,6 +675,7 @@ const METAL = {
 // thr: closing speed in m/s above which the thing breaks, flies or falls. he/hc: body half extents and centre height for flights.
 const CAR_HE = (W, L) => [W / 2, 0.75, L / 2];
 const SPECS = {
+  ...furniture.colliders,
   // parked cars: yeeted like the traffic (src/traffic.js launch / stepFly), at 4 m/s of closing speed; below that they are pushed. L, W as the traffic type.
   panda: { kind: 'park', c: [[0, 1.0, 0.85], [0, -1.0, 0.85]], m: 0.95, thr: 4, L: 3.65, W: 1.64 },
   punto: { kind: 'park', c: [[0, 1.2, 0.9], [0, -1.2, 0.9]], m: 1.1, thr: 4, L: 4.06, W: 1.69 },
@@ -683,7 +688,6 @@ const SPECS = {
   bin_big: { kind: 'bin', c: [[0, 0, 0.78]], m: 0.9, thr: 2.6, fly: 6, bags: 4, he: [0.45, 0.55, 0.45], hc: 0.55, ghost: true },
   bin_over: { kind: 'bin', c: [[0, 0, 0.78]], m: 0.9, thr: 2.2, fly: 6, bags: 9, he: [0.5, 0.55, 0.5], hc: 0.55, ghost: true },
   bin_small: { kind: 'bend', c: [[0, 0, 0.24]], thr: 3, fly: 5.5, m: 0.3, he: [0.2, 0.45, 0.2], hc: 0.45, ghost: true, tilt: 1.57, H: 0.9 },
-  fontanella: { kind: 'bend', c: [[0, 0, 0.26]], thr: 5, tilt: 1.3, H: 1.1 },
   ficus: { kind: 'tree', c: [[0, 0, 1.1]], thr: 13.9, H: 9, crown: 4.8 },
   tree: { kind: 'tree', c: [[0, 0, 0.3]], thr: 9.7, H: 6, crown: 3.4 },
   orange: { kind: 'tree', c: [[0, 0, 0.22]], thr: 8.3, H: 4.5, crown: 1.8 },
@@ -708,9 +712,7 @@ const SPECS = {
   utility_pole: { kind: 'bend', c: [[0, 0, 0.2]], thr: 10, tilt: 0.7, H: 9.4 },   // a pole of the power line: heavier than a lamp; the wires stay where they are
   signal: { kind: 'bend', c: [[0, 0, 0.2]], thr: 6.5, tilt: 1.1, H: 3.5 },
   signal_arm: { kind: 'bend', c: [[0, 0, 0.25]], thr: 8, tilt: 0.95, H: 5.5 },   // the mast arm: a taller, heavier pole
-  bollard: { kind: 'bend', c: [[0, 0, 0.13]], thr: 5.5, tilt: 1.5, H: 0.8 },
   busstop: { kind: 'bend', c: [[0, 0, 0.12]], thr: 4.5, fly: 8, m: 0.4, he: [0.25, 1.35, 0.25], hc: 1.35, ghost: true, tilt: 1.0, H: 2.7 },   // a sign on a thin pole: light
-  bench: { kind: 'object', c: [[-0.7, 0, 0.32], [0.7, 0, 0.32]], thr: 3.5, m: 1.0, he: [0.9, 0.45, 0.25], hc: 0.45, ghost: true },
   stall_table: { kind: 'object', c: [[-0.65, 0, 0.5], [0.65, 0, 0.5]], thr: 2.5, m: 0.8, he: [0.9, 0.45, 0.5], hc: 0.45, ghost: true },
   cafe_set: { kind: 'object', c: [[0, 0, 0.55]], thr: 2.2, m: 0.6, he: [0.7, 0.45, 0.7], hc: 0.45, ghost: true },     // table and wooden chairs
   cafe_set_b: { kind: 'object', c: [[0, 0, 0.55]], thr: 2.2, m: 0.6, he: [0.7, 0.45, 0.7], hc: 0.45, ghost: true },
@@ -726,11 +728,6 @@ const SPECS = {
   beach_umbrella: { kind: 'object', c: [[0, 0, 0.2]], thr: 2.5, m: 0.4, he: [0.5, 1.1, 0.5], hc: 1.1, ghost: true },
   shelter: { kind: 'solid', c: [[-1.0, 0, 0.6], [0, 0, 0.6], [1.0, 0, 0.6]] },   // glazed bus shelter: heavy
   shrub: { kind: 'soft', c: [[0, 0, 0.6]], thr: 2.5, H: 1.2, crown: 0.9 },       // a bush: the lapa goes through it, slowed, in a puff of leaves
-  hydrant: { kind: 'solid', c: [[0, 0, 0.18]] },
-  meter: { kind: 'solid', c: [[0, 0, 0.28]] },
-  phone: { kind: 'solid', c: [[0, 0, 0.5]] },
-  cabinet: { kind: 'solid', c: [[-0.3, 0, 0.3], [0.3, 0, 0.3]] },
-  postbox: { kind: 'solid', c: [[0, 0, 0.28]] },
   monument: { kind: 'solid', c: [[0, 0, 0.85]] },
   monument_s: { kind: 'solid', c: [[0, 0, 0.85]] },
   kiosk: { kind: 'solid', c: [[-0.8, 0, 1.1], [0.8, 0, 1.1]] },
@@ -1053,7 +1050,7 @@ function makePhysics(env) {
   function hit(pc, c, nx, nz, pen, arm) {
     const sp = c.sp, vc = -(pc.vx * nx + pc.vz * nz);
     const snd = name => sfx(name, clamp(0.35 + vc / 14, 0.35, 1.2));   // louder with the speed of the blow
-    const clang = () => snd(METAL[c.model] || 'metal-sign');
+    const clang = () => snd(METAL[MODELS[c.model]?.base ?? c.model] || 'metal-sign');
     switch (sp.kind) {
       case 'veh':
         if (c.st === 0 && vc >= sp.thr) { snd('crunch'); yeet(c, nx, nz, vc, pc); return; }
@@ -1455,7 +1452,7 @@ function* generate(S, BUD) {
       const mv = PARKED_MOVED.get(slot), my = mv ? gy(mv.x, mv.z) : NaN;
       if (mv && my === my) { x = mv.x; z = mv.z; y = my; rot = mv.h; }
     }
-    const b = (buckets[model] ||= new Map()), cell = CELL_OF[model] || S.cell, key = Math.floor(x / cell) * 4096 + Math.floor(z / cell);
+    const b = (buckets[model] ||= new Map()), cell = CELL_OF[m.base ?? model] || S.cell, key = Math.floor(x / cell) * 4096 + Math.floor(z / cell);
     let e = b.get(key); if (!e) b.set(key, e = { m: [], c: [] });
     e.m.push(x, y, z, rot, s);
     if (m.tint) e.c.push(col ? col.r : 1, col ? col.g : 1, col ? col.b : 1);
@@ -1720,8 +1717,11 @@ function* generate(S, BUD) {
       res.sigs.push({ coll: colls[colls.length - 1], site, g: leg.g }); stats.signals = (stats.signals || 0) + 1;
     }
   }
+  const furniturePlacement = { snapOff, inB, inBounds, nearWall, nearRoad, raisedMask, road, wallClear,
+    gy, put, occAdd, occHit, randomYaw: () => R(0, TAU) };
   for (const it of osm) {
     if (BUD.over()) yield;
+    if (furniture.place(it, furniturePlacement)) continue;
     const k = it.k;
     if (k === 'tree') {
       if (it.kd === 'fruit') {   // a CTR orchard symbol stands for a few trees of the grove (the Conca d'Oro citrus, the olive and almond orchards of the hills): a short irregular row of four
@@ -1732,7 +1732,6 @@ function* generate(S, BUD) {
       const cs = it.r ? (isPalm && it.h ? Math.max(0.6, Math.min(1.6, it.h / (SPECS[kd] ? SPECS[kd].H : 9))) : Math.max(0.55, Math.min(2.4, it.r / (SPECS[kd] ? SPECS[kd].crown : 2.7)))) : 0.95;
       placeTree(it.x, it.z, kd, cs, sp.t); continue;
     }
-    if (k === 'bollard') { if (!inB(it.x, it.z)) { put('bollard', it.x, gy(it.x, it.z), it.z); occAdd(it.x, it.z, 0.2); } continue; }
     if (k === 'bin_big') { if (!inB(it.x, it.z)) { const y = gy(it.x, it.z), a = R(0, TAU); put('bin_big', it.x, y, it.z, a); put('bags', it.x + Math.cos(a) * 0.9, y, it.z - Math.sin(a) * 0.9, R(0, TAU)); occAdd(it.x, it.z, 1); } continue; }
     if (k === 'lamp') {
       const w = nearWall(it.x, it.z, 3), drawn = DRAWN_LAMPS.some(q => hyp2(it.x - q[0], it.z - q[1]) < 0.5);
@@ -1740,29 +1739,7 @@ function* generate(S, BUD) {
       else { const sp = snapOff(it.x, it.z); if (sp && !occHit(sp[0], sp[1], 0.3)) { const rot = R(0, TAU); if (!drawn) put('lamp_pole', sp[0], gy(sp[0], sp[1]), sp[1], rot); occAdd(sp[0], sp[1], 0.4); lampsReal.push(it); } }
       continue;
     }
-    if (k === 'bench') {
-      const sp = snapOff(it.x, it.z); if (!sp) continue;
-      const w = nearWall(sp[0], sp[1], 3), rot = w ? Math.atan2(w.nx, w.nz) : (it.dir ? +it.dir * Math.PI / 180 : R(0, TAU));
-      put('bench', sp[0], gy(sp[0], sp[1]), sp[1], rot); occAdd(sp[0], sp[1], 0.8); continue;
-    }
     if (k === 'bin_small') { const sp = snapOff(it.x, it.z); if (sp) put('bin_small', sp[0], gy(sp[0], sp[1]), sp[1]); continue; }
-    if (k === 'meter') {
-      let sp;
-      if (it.placementBasis === 'baked-kerb') {
-        if (!raisedMask(it.x, it.z) || road(it.x, it.z) || !wallClear(it.x, it.z, 0.28)) continue;
-        sp = [it.x, it.z];
-      } else {
-        sp = snapOff(it.x, it.z);
-      }
-      if (!sp || !inBounds(sp[0], sp[1])) continue;
-      const nr = nearRoad(sp[0], sp[1], 20), dir = typeof it.dir === 'number' ? it.dir : typeof it.dir === 'string' && /^\s*\d+(?:\.\d+)?\s*$/.test(it.dir) ? Number(it.dir) : NaN;
-      const rot = Number.isFinite(dir) && dir >= 0 && dir <= 360 ? Math.PI - dir * Math.PI / 180 : nr ? Math.atan2(nr.px - sp[0], nr.pz - sp[1]) : 0;
-      put('meter', sp[0], gy(sp[0], sp[1]), sp[1], rot); occAdd(sp[0], sp[1], 0.3); continue;
-    }
-    if (k === 'hydrant') { const sp = snapOff(it.x, it.z); if (sp) put('hydrant', sp[0], gy(sp[0], sp[1]), sp[1]); continue; }
-    if (k === 'phone') { const sp = snapOff(it.x, it.z); if (sp) { const w = nearWall(sp[0], sp[1], 3); put('phone', sp[0], gy(sp[0], sp[1]), sp[1], w ? Math.atan2(w.nx, w.nz) : 0); } continue; }
-    if (k === 'postbox') { const sp = snapOff(it.x, it.z); if (sp) put('postbox', sp[0], gy(sp[0], sp[1]), sp[1], R(0, TAU)); continue; }
-    if (k === 'street_cabinet') { const sp = snapOff(it.x, it.z); if (sp) { const w = nearWall(sp[0], sp[1], 3); put('cabinet', sp[0], gy(sp[0], sp[1]), sp[1], w ? Math.atan2(w.nx, w.nz) : R(0, TAU)); } continue; }
     if (k === 'signal') continue;   // placed per approach before this loop
     if (k === 'busstop') {
       const sp = snapOff(it.x, it.z); if (!sp || occHit(sp[0], sp[1], 1)) continue;
@@ -1781,10 +1758,6 @@ function* generate(S, BUD) {
       const rot = R(0, TAU);
       if (!MODELLED.some(q => hyp2(it.x - q[0], it.z - q[1]) < 4)) put(dp < 24 ? 'monument_s' : 'monument', it.x, gy(it.x, it.z), it.z, rot, it.mem === 'bust' ? 0.7 : 1);
       occAdd(it.x, it.z, 1); continue;
-    }
-    if (k === 'water') { // a drinking tap (OSM drinking_water and the Comune's fontanelle list): on the pavement
-      const sp = snapOff(it.x, it.z); if (!sp || occHit(sp[0], sp[1], 0.4)) continue;
-      put('fontanella', sp[0], gy(sp[0], sp[1]), sp[1], R(0, TAU)); occAdd(sp[0], sp[1], 0.4); continue;
     }
     if (k === 'fountain') {
       if (hyp2(it.x, it.z) < 70 || hyp2(it.x - proj(38.1151, 13.3622)[0], it.z - proj(38.1151, 13.3622)[1]) < 50) continue; // landmarks handles Quattro Canti and Pretoria
@@ -3325,7 +3298,7 @@ function* instantiate(res, parent, BUD) {
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.computeBoundingSphere();
       im.castShadow = !/^(bags)$/.test(name); im.receiveShadow = true;
-      im.userData.kind = name; /* [day/night] src/daynight.js finds the lamps by kind */ im.userData.maxd = (FAR[name] ?? 450) * PFAR; if (SHADOW_D[name]) im.userData.shadowd = SHADOW_D[name];
+      im.userData.kind = name; /* [day/night] src/daynight.js finds the lamps by kind */ const base = M.base ?? name; im.userData.maxd = (FAR[base] ?? 450) * PFAR; if (SHADOW_D[base]) im.userData.shadowd = SHADOW_D[base];
       if (name === 'billboard') {   // its two lamps light at night like the lamps on wires (src/daynight.js reads userData.lampPts: x, ground y, z, height of the lens)
         const lp = [];
         for (let i = 0; i < n; i++) { const r = e.m[i * 5 + 3], c = Math.cos(r), s = Math.sin(r); for (const lx of BB_LAMPS) lp.push(e.m[i * 5] + lx * c + 0.94 * s, e.m[i * 5 + 1], e.m[i * 5 + 2] - lx * s + 0.94 * c, BB_LAMP_Y); }

@@ -1,0 +1,10 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "prop-standard",
+    "category": "material",
+    "generator": "prop-material",
+    "doubleSided": false,
+    "tint": false
+  }
+]

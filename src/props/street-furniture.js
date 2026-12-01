@@ -1,59 +1,93 @@
+import { AssetFactory, AssetRegistry } from '../engine/assets/registry.js';
+import { assetValidators } from '../engine/assets/validators.js';
 import { PrimitiveModelBuilder } from '../geometry/primitive-model.js';
 
-// Local geometry in metres. The registry owns placement, materials and shared instances.
-const streetFurniture = {
-  meter: [
-    ['box', -0.2, 0, -0.16, 0.2, 0.055, 0.16, '#20282b', 0.8, 1, false],
-    ['box', -0.14, 0.055, -0.13, 0.14, 0.82, 0.13, '#727d82', 0.75, 1, false],
-    ['box', -0.21, 0.82, -0.18, 0.21, 1.44, 0.18, '#28678f', 0.78, 1, false],
-    ['frust', 1.44, [-0.21, -0.18, 0.21, 0.18], 1.5, [-0.17, -0.14, 0.17, 0.14], '#727d82', 0.9, 1, false],
-    ['front', -0.17, 0.88, 0.17, 1.2, 0.183, '#727d82'],
-    ['front', -0.132, 1.075, 0.132, 1.165, 0.185, '#20282b'],
-    ['front', -0.106, 1.099, 0.106, 1.143, 0.187, '#7f9f92'],
-    ['front', -0.115, 0.932, 0.115, 0.977, 0.185, '#20282b'],
-    ['front', -0.09, 0.928, 0.09, 0.94, 0.187, '#e5e5d7'],
-    ['front', -0.073, 1.235, -0.037, 1.409, 0.183, '#e5e5d7'],
-    ['front', -0.037, 1.371, 0.075, 1.409, 0.183, '#e5e5d7'],
-    ['front', 0.039, 1.329, 0.075, 1.371, 0.183, '#e5e5d7'],
-    ['front', -0.037, 1.293, 0.075, 1.329, 0.183, '#e5e5d7'],
-  ],
-  bollard: [
-    ['prism', 0, 0, 0, 0.82, 0.09, 0.08, 5, '#55585a'],
-  ],
-  bench: [
-    ['box', -0.9, 0.42, -0.2, 0.9, 0.46, 0.22, '#8b6a45', 0.9, 1],
-    ['box', -0.9, 0.55, -0.22, 0.9, 0.9, -0.17, '#8b6a45', 0.9, 1],
-    ['box', -0.8300000000000001, 0, -0.2, -0.77, 0.42, 0.2, '#2a2c2e', 1, 1, false],
-    ['box', -0.8300000000000001, 0.42, -0.24, -0.77, 0.9, -0.17, '#2a2c2e', 1, 1, false],
-    ['box', 0.77, 0, -0.2, 0.8300000000000001, 0.42, 0.2, '#2a2c2e', 1, 1, false],
-    ['box', 0.77, 0.42, -0.24, 0.8300000000000001, 0.9, -0.17, '#2a2c2e', 1, 1, false],
-  ],
-  fontanella: [
-    ['box', -0.26, 0, -0.26, 0.26, 0.14, 0.26, '#8d9094', 0.8, 1],
-    ['prism', 0, 0, 0.14, 0.9, 0.15, 0.11, 8, '#2f4a3a'],
-    ['prism', 0, 0, 1, 1.08, 0.17, 0.17, 8, '#2f4a3a'],
-    ['box', -0.035, 0.66, 0.1, 0.035, 0.74, 0.3, '#b8bdc0', 1, 1],
-    ['box', -0.2, 0.4, 0.12, 0.2, 0.44, 0.34, '#7d8286', 1, 1],
-  ],
-  hydrant: [
-    ['prism', 0, 0, 0, 0.7, 0.07, 0.07, 6, '#a8282a'],
-    ['lump', 0, 0.74, 0, 0.1, 0.08, 0.1, '#a8282a', 0, 0, 0.9],
-  ],
-  phone: [
-    ['box', -0.45, 0, -0.45, 0.45, 2.3, 0.45, '#8a8f93', 0.8, 1],
-    ['front', -0.3, 0.9, 0.3, 2.1, 0.46, '#2a343a'],
-  ],
-  postbox: [
-    ['box', -0.2, 0, -0.2, 0.2, 0.9, 0.2, '#b3262a', 0.8, 1],
-    ['box', -0.23, 0.9, -0.23, 0.23, 1.15, 0.23, '#b3262a', 0.9, 1],
-    ['box', -0.25, 1, 0, 0.25, 1.1, 0.24, '#222', 1, 1, false],
-  ],
-  cabinet: [
-    ['box', -0.45, 0, -0.2, 0.45, 1.45, 0.2, '#8d8f8e', 0.8, 1],
-  ],
-};
+const variantKey = (id, variant) => variant === undefined ? id : id + ':' + variant;
 
-export function registerStreetFurniture(MeshBuilder, color, register) {
-  const builder = new PrimitiveModelBuilder(MeshBuilder, color);
-  for (const [name, parts] of Object.entries(streetFurniture)) register(name, builder.build(name, parts));
+export function createFurnitureCatalog(definitions) {
+  const registry = new AssetRegistry(definitions, assetValidators);
+  const props = new Map(), models = new Map(), sources = new Map();
+  for (const { definition, source } of definitions) sources.set(definition.id, source);
+  for (const { definition } of definitions) {
+    if (definition.category !== 'prop') continue;
+    const add = variant => {
+      const asset = registry.get(definition.id, variant);
+      const key = variantKey(asset.id, variant);
+      if (registry.get(asset.material).category !== 'material') {
+        throw new TypeError(sources.get(asset.id) + ': asset ' + key + ', material: expected a material definition');
+      }
+      models.set(key, { asset, variant });
+      return asset;
+    };
+    const asset = add();
+    const kind = asset.placement.kind;
+    if (props.has(kind)) throw new TypeError(sources.get(asset.id) + ': duplicate placement.kind ' + kind);
+    props.set(kind, asset);
+    for (const variant of Object.keys(definition.variants ?? {})) {
+      if (add(variant).placement.kind !== kind) {
+        throw new TypeError(sources.get(asset.id) + ': asset ' + asset.id + ', variants.' + variant + '.placement.kind: must match base');
+      }
+    }
+  }
+  return {
+    registry,
+    colliders: Object.fromEntries([...models].map(([key, { asset }]) => [key, asset.collider])),
+    register(MeshBuilder, color, register) {
+      const primitives = new PrimitiveModelBuilder(MeshBuilder, color);
+      const geometries = new Map();
+      const factory = new AssetFactory(registry, { primitive(asset) {
+        const key = JSON.stringify(asset.geometry);
+        if (!geometries.has(key)) geometries.set(key, primitives.build(asset.id, asset.geometry).geo());
+        return geometries.get(key);
+      } });
+      for (const [key, { asset, variant }] of models) {
+        const material = registry.get(asset.material);
+        register(key, factory.create(asset.id, variant), { dbl: material.doubleSided, tint: material.tint });
+      }
+    },
+    place(item, ctx) {
+      const base = props.get(item.k);
+      if (!base) return false;
+      const key = variantKey(base.id, item.assetVariant);
+      const selected = models.get(key);
+      if (!selected) throw new RangeError('Unknown prop placement variant ' + key);
+      const rule = selected.asset.placement;
+      const pos = anchor(item, rule, ctx);
+      if (pos) {
+        const [x, z] = pos;
+        if (!rule.clearance || !ctx.occHit(x, z, rule.clearance)) {
+          ctx.put(key, x, ctx.gy(x, z), z, heading(item, rule, ctx, x, z));
+          if (rule.occupancy) ctx.occAdd(x, z, rule.occupancy);
+        }
+      }
+      return true;
+    },
+  };
+}
+
+function anchor(item, rule, ctx) {
+  const { x, z } = item;
+  if (rule.anchor === 'outside-building') return ctx.inB(x, z) ? null : [x, z];
+  if (rule.anchor === 'meter' && item.placementBasis === 'baked-kerb') {
+    return ctx.raisedMask(x, z) && !ctx.road(x, z) && ctx.wallClear(x, z, 0.28) && ctx.inBounds(x, z) ? [x, z] : null;
+  }
+  const pos = ctx.snapOff(x, z);
+  return rule.anchor === 'meter' && pos && !ctx.inBounds(...pos) ? null : pos;
+}
+
+function heading(item, rule, ctx, x, z) {
+  if (rule.yaw === 'road') {
+    const near = ctx.nearRoad(x, z, 20);
+    const dir = typeof item.dir === 'number' ? item.dir
+      : typeof item.dir === 'string' && /^\s*\d+(?:\.\d+)?\s*$/.test(item.dir) ? Number(item.dir) : NaN;
+    if (Number.isFinite(dir) && dir >= 0 && dir <= 360) return Math.PI - dir * Math.PI / 180;
+    return near ? Math.atan2(near.px - x, near.pz - z) : 0;
+  }
+  if (rule.yaw.startsWith('wall-')) {
+    const wall = ctx.nearWall(x, z, 3);
+    if (wall) return Math.atan2(wall.nx, wall.nz);
+  }
+  if (rule.yaw === 'wall-heading' && item.dir) return +item.dir * Math.PI / 180;
+  if (rule.yaw === 'fixed' || rule.yaw === 'wall-fixed') return 0;
+  return ctx.randomYaw();
 }

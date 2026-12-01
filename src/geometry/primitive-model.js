@@ -17,6 +17,24 @@ const meshOperations = new Map([
   ['front', [[finite, finite, finite, finite, finite, hexColor], []]],
 ]);
 
+export function validatePrimitiveRecipe(name, parts) {
+  if (!Array.isArray(parts) || parts.length === 0) throw new TypeError(`Empty model recipe for ${name}`);
+  for (const [index, part] of parts.entries()) {
+    if (!Array.isArray(part)) throw new TypeError(`Invalid primitive in ${name} part ${index + 1}`);
+    const [operation, ...args] = part;
+    const signature = meshOperations.get(operation);
+    if (!signature) throw new TypeError(`Unknown primitive ${operation} in ${name} part ${index + 1}`);
+    const [required, optional] = signature;
+    if (args.length < required.length || args.length > required.length + optional.length ||
+        !args.every((value, i) => (required[i] ?? optional[i - required.length])(value))) {
+      throw new TypeError(`Invalid arguments for ${operation} in ${name} part ${index + 1}`);
+    }
+    if (operation === 'front' && (args[0] >= args[2] || args[1] >= args[3])) {
+      throw new TypeError(`Invalid front face in ${name} part ${index + 1}`);
+    }
+  }
+}
+
 /**
  * Compile a model-local primitive recipe into the caller's mesh builder.
  * The domain registry owns the resulting shared model and its lifecycle.
@@ -28,25 +46,14 @@ export class PrimitiveModelBuilder {
   }
 
   build(name, parts) {
-    if (!Array.isArray(parts) || parts.length === 0) throw new TypeError(`Empty model recipe for ${name}`);
+    validatePrimitiveRecipe(name, parts);
     const mesh = new this.MeshBuilder();
-    for (const [index, part] of parts.entries()) {
-      if (!Array.isArray(part)) throw new TypeError(`Invalid primitive in ${name} part ${index + 1}`);
-      const [operation, ...args] = part;
-      const signature = meshOperations.get(operation);
-      if (!signature) throw new TypeError(`Unknown primitive ${operation} in ${name} part ${index + 1}`);
-      const [required, optional] = signature;
-      if (args.length < required.length || args.length > required.length + optional.length ||
-          !args.every((value, i) => (required[i] ?? optional[i - required.length])(value))) {
-        throw new TypeError(`Invalid arguments for ${operation} in ${name} part ${index + 1}`);
-      }
+    for (const [operation, ...args] of parts) {
+      const [required] = meshOperations.get(operation);
       const colorIndex = required.indexOf(hexColor);
       args[colorIndex] = this.createColor(args[colorIndex]);
       if (operation === 'front') {
         const [left, bottom, right, top, z, fill] = args;
-        if (left >= right || bottom >= top) {
-          throw new TypeError(`Invalid front face in ${name} part ${index + 1}`);
-        }
         mesh.face(fill, [[left, bottom, z], [right, bottom, z], [right, top, z], [left, top, z]]);
       } else {
         mesh[operation](...args);

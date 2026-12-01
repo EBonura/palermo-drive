@@ -78,8 +78,10 @@ const THREE = { ...createRequire(path.resolve(path.dirname(process.argv[1]), '..
 const builder = src.slice(src.indexOf('class MB {'), src.indexOf('// ------------------------------------------------------------------ models'));
 const hash = src.match(/^const hash3 = .*;$/m)[0];
 const MeshBuilder = new Function('THREE', `const TAU = Math.PI * 2; ${hash} ${builder} return MB;`)(THREE);
-const { registerStreetFurniture } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'props/street-furniture.js')));
+const { createFurnitureCatalog } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'props/street-furniture.js')));
 const { PrimitiveModelBuilder } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'geometry/primitive-model.js')));
+const { entries } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'engine/assets/compiled.js')));
+const furniture = createFurnitureCatalog(entries);
 const compiler = new PrimitiveModelBuilder(MeshBuilder, hex => new THREE.Color(hex));
 assert.throws(() => compiler.build('invalid', [['constructor']]), /Unknown primitive/);
 assert.throws(() => compiler.build('invalid', [['box', 0, '0', 0, 1, 1, 1, '#fff']]), /Invalid arguments/);
@@ -88,7 +90,7 @@ const triangle = [['face', '#fff', [[0, 0, 0], [1, 0, 0], [0, 1, 0]]]];
 assert.equal(compiler.build('triangle', triangle).geo().attributes.position.count, 3);
 assert.equal(triangle[0][1], '#fff', 'compilation preserves the recipe');
 const models = {};
-registerStreetFurniture(MeshBuilder, hex => new THREE.Color(hex), (name, mesh) => { models[name] = mesh.geo(); });
+furniture.register(MeshBuilder, hex => new THREE.Color(hex), (name, geo) => { models[name] = geo; });
 // Position, color and normal snapshots from the production model definitions at 72ff61f.
 const baseline = {
   meter: '170de4a48810877379a36dce5d4a3173bffd78e9515a25dde599468a097be885',
@@ -100,7 +102,7 @@ const baseline = {
   postbox: 'a907c92f135d1dfac79c31a8b75fe593b2a6a15a15b3819a3abcab4c13200c82',
   cabinet: 'a3d3cef26c16f672bbe4ae1310fdbaafef76bd80c8818d6f9efe1ba2e721f9e5',
 };
-assert.deepEqual(Object.keys(models), Object.keys(baseline));
+assert.deepEqual(Object.keys(models).sort(), Object.keys(baseline).sort());
 for (const [name, model] of Object.entries(models)) {
   const attributes = Object.values(model.attributes).map(attribute => [...Float32Array.from(attribute.array)]);
   assert.equal(createHash('sha256').update(JSON.stringify(attributes)).digest('hex'), baseline[name], name);
@@ -118,14 +120,12 @@ for (let i = 0; i < p.array.length; i += 3) {
 }
 assert.ok(new Set(c.array.map(v => v.toFixed(3))).size > 4, 'body and controls have distinct colours');
 
-const branch = src.slice(src.indexOf("    if (k === 'meter') {"), src.indexOf("    if (k === 'hydrant')"));
-assert.ok(branch.includes("put('meter'") && branch.includes('occAdd('));
-assert.match(src, /meter: \{ kind: 'solid', c: \[\[0, 0, 0\.28\]\] \}/);
-const place = new Function('it', 'snapOff', 'inBounds', 'nearRoad', 'gy', 'put', 'occAdd', 'raisedMask', 'road', 'wallClear',
-  `const k = it.k; ${branch.replaceAll('continue;', 'return;')}`);
+assert.deepEqual(furniture.colliders.meter, { kind: 'solid', c: [[0, 0, 0.28]] });
 const calls = [];
-const run = (item, snap, bounds, nearRoad, raised = false, asphalt = false) => place(item, snap, bounds, nearRoad,
-  (x, z) => x + z + 4, (...a) => calls.push(a), (...a) => calls.push(a), () => raised, () => asphalt, () => true);
+const run = (item, snapOff, inBounds, nearRoad, raised = false, asphalt = false) => furniture.place(item, {
+  snapOff, inBounds, nearRoad, gy: (x, z) => x + z + 4, put: (...a) => calls.push(a),
+  occAdd: (...a) => calls.push(a), raisedMask: () => raised, road: () => asphalt, wallClear: () => true,
+});
 const snap = (x, z) => [x, z];
 run({ k: 'meter', x: 2, z: 3, dir: '90' }, snap, () => true, () => null);
 assert.deepEqual(calls[0].slice(0, 4), ['meter', 2, 9, 3]);
@@ -144,6 +144,24 @@ calls.length = 0;
 run(inferred, snap, () => true, () => null, false);
 run(inferred, snap, () => true, () => null, true, true);
 assert.equal(calls.length, 0);
+
+const fixture = path.resolve(path.dirname(process.argv[1]), '../tools/tests/fixtures/asset-planter.json');
+const fixtureEntries = JSON.parse(fs.readFileSync(fixture, 'utf8')).map(definition => ({ source: fixture, definition }));
+const expanded = createFurnitureCatalog([...entries, ...fixtureEntries]);
+const testModels = new Map();
+expanded.register(MeshBuilder, hex => new THREE.Color(hex), (key, geo, mat) => testModels.set(key, { geo, mat }));
+const base = testModels.get('test-planter'), variant = testModels.get('test-planter:wall-facing');
+assert.equal(base.geo, variant.geo, 'identical recipes share one actual buffer geometry');
+assert.deepEqual(variant.mat, { dbl: false, tint: false });
+const places = [];
+const context = { snapOff: (x, z) => [x + 1, z], gy: () => 8, nearWall: () => ({ nx: 1, nz: 0 }),
+  put: (...args) => places.push(args), occAdd: (...args) => places.push(args) };
+assert.equal(expanded.place({ k: 'test_planter', x: 2, z: 3, assetVariant: 'wall-facing' }, context), true);
+assert.deepEqual(places, [['test-planter:wall-facing', 3, 8, 3, Math.PI / 2], [3, 3, 0.5]]);
+assert.deepEqual(expanded.colliders[places[0][0]].c, [[0, 0, 0.45]]);
+assert.deepEqual(expanded.colliders['test-planter'].c, [[0, 0, 0.35]]);
+assert.equal(expanded.place({ k: 'tree' }, context), false);
+assert.throws(() => expanded.place({ k: 'test_planter', assetVariant: 'missing' }, context), /Unknown prop placement variant/);
 
 THREE.Matrix4 = class { compose(p, q, s) { this.position = [...p.value]; return this; } };
 THREE.Quaternion = class { setFromAxisAngle() { return this; } };

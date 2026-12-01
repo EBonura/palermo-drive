@@ -1,0 +1,22 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "test-planter",
+    "category": "prop",
+    "generator": "primitive",
+    "dependencies": ["prop-standard"],
+    "material": "prop-standard",
+    "geometry": [
+      ["box", -0.3, 0, -0.3, 0.3, 0.55, 0.3, "#804e3b"],
+      ["box", -0.35, 0.55, -0.35, 0.35, 0.63, 0.35, "#493d32"]
+    ],
+    "placement": { "kind": "test_planter", "anchor": "sidewalk", "yaw": "fixed", "occupancy": 0.4 },
+    "collider": { "kind": "solid", "c": [[0, 0, 0.35]] },
+    "variants": {
+      "wall-facing": {
+        "placement": { "kind": "test_planter", "anchor": "sidewalk", "yaw": "wall-fixed", "occupancy": 0.5 },
+        "collider": { "kind": "solid", "c": [[0, 0, 0.45]] }
+      }
+    }
+  }
+]
