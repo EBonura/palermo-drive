@@ -8,6 +8,7 @@
 // uneven foam lines that taper to nothing and the churn from the distance across the track (in metres) and the age, with noise on the world position so the foam stays where it was left. The colour is the sea's own foam colour times its day/night light (uniforms.uAmb of
 // src/sea.js), with the same fog. A jump of the hull (a teleport) clears the rows, so there is never a wake across the map.
 import * as THREE from 'three';
+import { clamp, smoothstep as sstep } from './math.js';
 
 const R = 56;                 // rows (slot 0 is the live stern row, 1.. the history)
 const STEP = 0.09;            // seconds between two history rows
@@ -15,8 +16,6 @@ const LIFE = (R - 1) * STEP - 0.1;   // seconds a row lives (4.85 s: 80 m of V a
 const U = [-1, 1], K = U.length;
 const RR = R + 1;             // vertex rows: the bow tip, then slots 0..R-1
 const W0 = 1.15, WMAX = 4.5, JUMP = 20, BOWL = 2.9, BOWAGE = -0.14;   // the bow tip is BOWL metres ahead of the stern along the track, a BOWAGE of spread behind it (the arms meet there)   // metres: half the width of the hull with its floats, and the jump of the stern that means a teleport
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 const VERT = [
   'attribute vec4 aA; attribute vec2 aB; varying vec4 vA; varying vec2 vB; varying vec2 vP;',   // aA: across (-1..1), extent (m), arm (m), age (s); aB: strength, churn
