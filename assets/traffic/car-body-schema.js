@@ -1,6 +1,8 @@
-import { isRecord as record, isPositive as positive } from '../../src/engine/assets/validation.js';
+import { isFiniteTuple, isHexColor, isNonnegative, isRecord as record, isPositive as positive,
+  isUnitInterval, validateFields } from '../../src/engine/assets/validation.js';
 
 export const TRAFFIC_CAR_BODIES_ID = 'traffic-car-bodies';
+export const SPECIAL_TRAFFIC_MODELS_ID = 'special-traffic-models';
 
 const modelNames = ['panda', 'punto', 'smart', 'sedan'];
 const dimensions = ['length', 'width', 'height', 'beltHeight', 'roofInset', 'wheelOverhang', 'wheelRadius'];
@@ -38,4 +40,69 @@ export function validateTrafficCarBodies(definition, fail) {
     }
     if (body.trunk !== undefined && typeof body.trunk !== 'boolean') fail(field + '.trunk', 'expected a boolean');
   }
+}
+
+const knownSpecialModels = ['polizia', 'carab', 'apePol', 'monopattino', 'teamBus'];
+const specialBases = ['sedan', 'pickup', 'stand-up-scooter', 'city-bus'];
+const ascending = range => isFiniteTuple(range, 2) && range[0] < range[1];
+const boundedInteger = (value, upper) => Number.isSafeInteger(value) && value >= 1 && value <= upper;
+
+function specialPart(part, sedan, field, fail) {
+  if (part?.kind === 'wheel') {
+    validateFields(part, ['kind', 'at', 'radius', 'width', 'segments'], field, fail);
+    if (!isFiniteTuple(part.at, 2) || !positive(part.radius) || !positive(part.width) ||
+      !boundedInteger(part.segments, 32) || part.segments < 3) fail(field, 'invalid wheel');
+    return;
+  }
+  const wedge = part?.kind === 'wedge';
+  validateFields(part, ['kind', 'bounds', 'color', 'tint', wedge ? 'inset' : 'roofRelative'], field, fail);
+  if ((!wedge && part.kind !== 'box') || !isFiniteTuple(part.bounds, wedge ? 7 : 6) ||
+    !isHexColor(part.color) || (part.tint !== undefined && !isUnitInterval(part.tint))) fail(field, 'invalid traffic geometry');
+  const [x0, x1, a, b, c, d, e] = part.bounds;
+  if (x0 >= x1 || (wedge ?
+    b >= d || a > Math.min(c, e) || a === Math.max(c, e) ||
+      (part.inset !== undefined && (!isNonnegative(part.inset) || part.inset * 2 >= x1 - x0)) :
+    a >= b || c >= d || (part.roofRelative !== undefined && !(sedan && typeof part.roofRelative === 'boolean')))) fail(field, 'invalid traffic dimensions');
+}
+
+export function validateSpecialTrafficModels(definition, fail) {
+  validateFields(definition, ['schemaVersion', 'id', 'category', 'generator', 'dependencies', 'models', 'lightbar', 'decal'], 'definition', fail);
+  if (definition.generator !== SPECIAL_TRAFFIC_MODELS_ID) fail('generator', 'expected special traffic models');
+  if (!definition.dependencies?.includes(TRAFFIC_CAR_BODIES_ID)) fail('dependencies', 'expected shared traffic car bodies');
+  const { models, decal, lightbar } = definition;
+  validateFields(lightbar, ['base', 'left', 'right', 'edge', 'baseDepth', 'coverDepth', 'baseHeight', 'coverTop', 'middle'], 'lightbar', fail);
+  if (![lightbar.base, lightbar.left, lightbar.right].every(isHexColor) || ![
+    lightbar.edge, lightbar.baseDepth, lightbar.coverDepth, lightbar.baseHeight, lightbar.coverTop, lightbar.middle,
+  ].every(positive) || lightbar.coverDepth > lightbar.baseDepth || lightbar.coverTop <= lightbar.baseHeight) fail('lightbar', 'invalid shared lightbar parts');
+  validateFields(decal, ['side', 'heights', 'length', 'textureSize', 'colors', 'border', 'label', 'labelY', 'font', 'roughness'], 'decal', fail);
+  validateFields(decal.colors, ['background', 'border', 'text'], 'decal.colors', fail);
+  if (!positive(decal.side) || !ascending(decal.heights) || !ascending(decal.length) ||
+    !isFiniteTuple(decal.textureSize, 2) || !decal.textureSize.every(value => boundedInteger(value, 1024)) ||
+    ![decal.colors.background, decal.colors.border, decal.colors.text].every(isHexColor) ||
+    !positive(decal.border) || decal.border * 2 >= decal.textureSize[1] ||
+    !isNonnegative(decal.labelY) || decal.labelY >= decal.textureSize[1] ||
+    ![decal.label, decal.font].every(value => typeof value === 'string' && value.trim() && value.length <= 120) ||
+    !isUnitInterval(decal.roughness)) fail('decal', 'invalid traffic decal dimensions or style');
+  if (!Array.isArray(models) || !models.length || models.length > 32) fail('models', 'expected a bounded model list');
+  const names = new Set();
+  for (const [i, model] of models.entries()) {
+    const field = 'models.' + i;
+    validateFields(model, ['name', 'base', 'parts', 'lightbar'], field, fail);
+    if (typeof model.name !== 'string' || !/^[a-z][a-zA-Z0-9]*$/.test(model.name) || names.has(model.name) ||
+      !specialBases.includes(model.base) || !Array.isArray(model.parts) || !model.parts.length ||
+      model.parts.length > 128) fail(field, 'invalid special traffic model');
+    const sedan = model.base === 'sedan';
+    names.add(model.name);
+    for (const [index, part] of model.parts.entries()) specialPart(part, sedan, field + '.parts.' + index, fail);
+    if (model.lightbar === undefined) continue;
+    const mount = model.lightbar;
+    validateFields(mount, ['height', 'z', 'halfWidth', 'glow', 'roofRelative'], field + '.lightbar', fail);
+    validateFields(mount.glow, ['x', 'y'], field + '.lightbar.glow', fail);
+    if (![mount.height, mount.z, mount.glow.y].every(Number.isFinite) || !positive(mount.glow.x) ||
+      !positive(mount.halfWidth) || mount.halfWidth <= lightbar.middle ||
+      (mount.roofRelative !== undefined && !(sedan && typeof mount.roofRelative === 'boolean'))) {
+      fail(field + '.lightbar', 'invalid lightbar mount or glow anchor');
+    }
+  }
+  if (knownSpecialModels.some(name => !names.has(name))) fail('models', 'missing a model required by traffic');
 }

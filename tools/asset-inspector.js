@@ -61,7 +61,10 @@ const profileSummaries = {
     if (asset.generator === 'player-vehicle-assembly') return asset.components.length + ' shared vehicle assembly entries';
     return Object.keys(asset.models).length + ' traffic car body profiles';
   },
-  road: asset => asset.layers ? asset.layers.length + ' street surface layers' : Object.keys(asset.widths).length + ' carriageway width defaults',
+  road: asset => {
+    if (asset.spots) return Object.keys(asset.kinds).length + ' ramp profiles | ' + asset.spots.length + ' surveyed placements';
+    return asset.layers ? asset.layers.length + ' street surface layers' : Object.keys(asset.widths).length + ' carriageway width defaults';
+  },
   signage: asset => asset.signs.length + ' road sign definitions | ' + asset.markings.catalog.length + ' markings',
   vegetation: asset => asset.species.length + ' species | ' + asset.forests.length + ' forest models',
   commerce: asset => asset.brands ? asset.brands.length + ' supermarket signs' : asset.parts.length + ' pub front parts',

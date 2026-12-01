@@ -2,6 +2,7 @@
 // The same fields drive the Garage driver creator, so every field here is a plain value (numbers, hex strings, small option names).
 import { ci, mixc, lumi, hexOf } from './raster.js';
 import { isFiniteTuple, isHexColor, isNonnegative, isPositive, isRecord, isUnitInterval, validateFields } from '../../src/engine/assets/validation.js';
+import { rng } from '../../src/rng.js';
 
 export const PEDESTRIAN_CAST_ID = 'pedestrian-cast';
 
@@ -38,7 +39,7 @@ export function finalize(sp) {
 }
 
 // ---------- the generator ----------
-export const rngOf = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+export const rngOf = seed => rng(seed >>> 0);
 export const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const pick = (r, a) => a[Math.floor(r() * a.length) % a.length];
 const wpick = (r, pairs) => { let t = 0; for (const p of pairs) t += p[1]; let x = r() * t; for (const p of pairs) if ((x -= p[1]) <= 0) return p[0]; return pairs[0][0]; };

@@ -2,6 +2,7 @@ import { isPositive as positive, isNonnegative as nonnegative, isUnitInterval as
 
 export const CARRIAGEWAY_WIDTHS_ID = 'carriageway-widths';
 export const STREET_SURFACE_PROFILE_ID = 'street-surface-profile';
+export const ROADWORK_RAMPS_ID = 'roadwork-ramps';
 
 export function validateCarriagewayWidths(definition, fail) {
   const { generator, widths, fallbackWidth } = definition;
@@ -20,6 +21,47 @@ export function validateCarriagewayWidths(definition, fail) {
     }
   }
   if (!positive(fallbackWidth)) fail('fallbackWidth', 'expected a positive width');
+}
+
+export function validateRoadworkRamps(definition, fail) {
+  const { id, generator, kinds, spots, workZone, palette, sticker } = definition;
+  const exact = (value, fields) => isRecord(value) && Object.keys(value).length === fields.length
+    && fields.every(field => hasOwn(value, field));
+  if (id !== ROADWORK_RAMPS_ID || generator !== ROADWORK_RAMPS_ID) fail('generator', 'expected roadwork-ramps');
+  const fields = ['id', 'schemaVersion', 'category', 'generator', 'dependencies', 'kinds', 'spots', 'workZone', 'palette', 'sticker'];
+  for (const key of Object.keys(definition)) if (!fields.includes(key)) fail(key, 'unknown ramp field');
+  if (!exact(kinds, ['ramp', 'truck'])) fail('kinds', 'expected the ramp and truck profiles');
+  for (const [kind, deck] of Object.entries(kinds)) {
+    const field = 'kinds.' + kind;
+    if (!exact(deck, ['w', 'profile'])) fail(field, 'expected a width and a deck profile');
+    const { w, profile } = deck;
+    if (!positive(w) || !Array.isArray(profile) || profile.length < (kind === 'truck' ? 3 : 2)) {
+      fail(field, 'expected a positive width and a deck profile');
+    }
+    for (const [index, point] of profile.entries()) {
+      if (!isFiniteTuple(point, 2) || !nonnegative(point[1]) || (index === 0
+        ? point[0] !== 0 || point[1] !== 0 : point[0] <= profile[index - 1][0])) {
+        fail(field + '.profile.' + index, 'expected ascending stations from [0,0] and nonnegative heights');
+      }
+    }
+  }
+  if (!exact(workZone, ['before', 'after', 'widthExtra', 'kerbGap']) || !Object.values(workZone).every(nonnegative)) {
+    fail('workZone', 'expected nonnegative work zone dimensions');
+  }
+  if (!Array.isArray(spots) || !spots.length) fail('spots', 'expected surveyed ramp placements');
+  for (const [index, spot] of spots.entries()) {
+    if (!Array.isArray(spot) || spot.length !== 6 || !spot.slice(0, 3).every(Number.isFinite)
+      || !hasOwn(kinds, spot[3]) || !positive(spot[4]) || typeof spot[5] !== 'string' || !spot[5].trim()) {
+      fail('spots.' + index, 'expected [x,z,heading,kind,kerb distance,location]');
+    }
+  }
+  const colors = ['yellow', 'black', 'plate', 'plateD', 'dark', 'white', 'red', 'orange', 'amber', 'blue', 'deck', 'sand', 'grey'];
+  if (!exact(palette, colors) || !Object.values(palette).every(value => isFiniteTuple(value, 3) && value.every(unit))) {
+    fail('palette', 'expected every ramp color as three unit components');
+  }
+  if (!Array.isArray(sticker) || sticker.length !== 2 || !sticker.every(line => typeof line === 'string' && line.trim())) {
+    fail('sticker', 'expected two label lines');
+  }
 }
 
 const LAYER_ORDER = ['asphalt', 'paving', 'sand', 'verge', 'water', 'raised', 'median', 'green'];

@@ -6,12 +6,12 @@ import { validateLandmarkFootprints } from './landmark-footprint-schema.js';
 import { validateLandmarkPackage, linkLandmarkPackage } from '../../landmarks/package-schema.js';
 import { isArchitectureGenerator } from '../../architecture/generators.js';
 import { validateArchitectureMaterial } from '../../architecture/schema.js';
-import { validateTrafficCarBodies } from '../../../assets/traffic/car-body-schema.js';
+import { SPECIAL_TRAFFIC_MODELS_ID, validateSpecialTrafficModels, validateTrafficCarBodies } from '../../../assets/traffic/car-body-schema.js';
 import { TRAFFIC_PRESETS_ID, validateTrafficPresets } from '../../../assets/traffic/preset-schema.js';
 import { GARAGE_CATALOG_ID, validateGarageCatalog } from '../../../assets/traffic/garage-schema.js';
 import { PLAYER_VEHICLE_RIG, PLAYER_VEHICLE_ASSEMBLY, validatePlayerVehicleRig, validatePlayerVehicleAssembly } from '../../vehicle-rig-data.js';
 import { PLAYER_DRIVING_TUNING_ID, validatePlayerDrivingTuning, linkPlayerDrivingTuning } from '../../vehicle-tuning.js';
-import { validateCarriagewayWidths, STREET_SURFACE_PROFILE_ID, validateStreetSurfaceProfile } from './road-profile-schema.js';
+import { validateCarriagewayWidths, STREET_SURFACE_PROFILE_ID, validateStreetSurfaceProfile, ROADWORK_RAMPS_ID, validateRoadworkRamps } from './road-profile-schema.js';
 import { validateSeededWaste } from '../../props/seeded-waste.js';
 import { validateVegetation, validateSpeciesDistribution } from '../../props/vegetation-schema.js';
 import { validateParkedVehicle } from '../../props/parked-vehicles.js';
@@ -72,10 +72,12 @@ export const assetValidators = {
     else if (def.generator === PLAYER_VEHICLE_RIG) validatePlayerVehicleRig(def, fail);
     else if (def.generator === PLAYER_VEHICLE_ASSEMBLY) validatePlayerVehicleAssembly(def, fail);
     else if (def.generator === PLAYER_DRIVING_TUNING_ID) validatePlayerDrivingTuning(def, fail);
+    else if (def.generator === SPECIAL_TRAFFIC_MODELS_ID) validateSpecialTrafficModels(def, fail);
     else validateTrafficCarBodies(def, fail);
   },
   road(def, fail) {
     if (def.generator === STREET_SURFACE_PROFILE_ID) validateStreetSurfaceProfile(def, fail);
+    else if (def.generator === ROADWORK_RAMPS_ID) validateRoadworkRamps(def, fail);
     else validateCarriagewayWidths(def, fail);
   },
   signage: validateSignageProfile,

@@ -10,16 +10,17 @@ registerHooks({
 });
 globalThis.location = { search: '' };
 const { buildModels, buildParkedModels } = await import('../../assets/traffic/models.js');
-const { buildPoliceModels, LIGHTBARS } = await import('../../assets/traffic/police-models.js');
+const { buildPoliceModels, makePoliceDecal, LIGHTBARS } = await import('../../assets/traffic/police-models.js');
+const THREE = await import(three.href);
 
 const hash = data => createHash('sha256').update(data).digest('hex');
+const attributes = geometry => Object.fromEntries(Object.entries(geometry.attributes).map(([key, { array, itemSize }]) => [
+  key, [itemSize, hash(new Uint8Array(array.buffer, array.byteOffset, array.byteLength))],
+]));
 function snapshot(models) {
   return Object.fromEntries(Object.entries(models).map(([name, geometry]) => {
     geometry.computeBoundingBox();
-    const buffers = Object.fromEntries(Object.entries(geometry.attributes).map(([key, { array, itemSize }]) => [
-      key, [itemSize, hash(Buffer.from(array.buffer, array.byteOffset, array.byteLength))],
-    ]));
-    return [name, { bounds: geometry.boundingBox, buffers }];
+    return [name, { bounds: geometry.boundingBox, buffers: attributes(geometry) }];
   }));
 }
 
@@ -31,4 +32,21 @@ const fingerprint = hash(JSON.stringify({
   LIGHTBARS,
 }));
 assert.equal(fingerprint, '5dc3a960a898205482fb26391d37650bba3b8e6912f0d27019a7a5c2d4e751b6');
-console.log('Traffic, parked and police geometry, bounds and lightbar anchors match the baseline.');
+
+const commands = [];
+const context = new Proxy({}, {
+  set(_, name, value) { commands.push([name, value]); return true; },
+  get(_, name) { return (...args) => commands.push([name, ...args]); },
+});
+const canvas = { getContext: type => { commands.push(['context', type]); return context; } };
+globalThis.document = { createElement: name => { commands.push(['element', name]); return canvas; } };
+const model = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial(), 12);
+const decal = makePoliceDecal(model, 12);
+const { count, frustumCulled, material: { roughness, side, map: { colorSpace } } } = decal;
+const decalFingerprint = hash(JSON.stringify({
+  attributes: attributes(decal.geometry), count, frustumCulled, roughness, side, colorSpace,
+  sharesMatrix: decal.instanceMatrix === model.instanceMatrix, commands, canvasSize: [canvas.width, canvas.height],
+}));
+// Captured before moving the decal profile to the special traffic catalog.
+assert.equal(decalFingerprint, 'ad61bb917cffbf9f7273a9e79112e201d9984a35510475e5f20586fcd911936b');
+console.log('Traffic, parked and police geometry, bounds, lightbar anchors and decal drawing commands match the baseline.');

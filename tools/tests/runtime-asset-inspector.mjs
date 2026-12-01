@@ -67,6 +67,7 @@ try {
     ['garage-catalog', /7 garage vehicles \| 15 parts/],
     ['carriageway-widths', /15 carriageway width defaults/],
     ['street-surface-profile', /8 street surface layers/],
+    ['roadwork-ramps', /2 ramp profiles \| 5 surveyed placements/],
     ['supermarket-signs', /16 supermarket signs/],
     ['road-signage', /36 road sign definitions \| 5 markings/],
   ]) {

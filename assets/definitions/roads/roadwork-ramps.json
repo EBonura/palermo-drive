@@ -1,0 +1,28 @@
+[
+  {
+    "id": "roadwork-ramps",
+    "schemaVersion": 1,
+    "category": "road",
+    "generator": "roadwork-ramps",
+    "kinds": {
+      "ramp": { "w": 4.6, "profile": [[0, 0], [10, 2.2]] },
+      "truck": { "w": 3.2, "profile": [[0, 0], [6, 1.25], [16, 2.55]] }
+    },
+    "spots": [
+      [976.9, -322.6, -2.602, "ramp", 7.25, "Foro Italico"],
+      [940.9, -382.7, -2.602, "truck", 7.25, "Foro Italico, 70 m on: a car transporter trailer"],
+      [1035.1, 221.2, 2.105, "ramp", 5.75, "Via Abramo Lincoln"],
+      [1189.3, 128.2, 2.105, "truck", 7.5, "Via Abramo Lincoln, further on: a car transporter trailer"],
+      [753.3, -437.6, 2.103, "ramp", 6.5, "Via della Cala"]
+    ],
+    "workZone": { "before": 6, "after": 3, "widthExtra": 1.6, "kerbGap": 0.9 },
+    "palette": {
+      "yellow": [0.96, 0.74, 0.05], "black": [0.1, 0.1, 0.11],
+      "plate": [0.44, 0.46, 0.5], "plateD": [0.3, 0.32, 0.36], "dark": [0.13, 0.13, 0.14],
+      "white": [0.92, 0.92, 0.9], "red": [0.75, 0.1, 0.08], "orange": [0.97, 0.4, 0.04],
+      "amber": [1, 0.62, 0.02], "blue": [0.12, 0.3, 0.62], "deck": [0.36, 0.38, 0.42],
+      "sand": [0.6, 0.52, 0.36], "grey": [0.6, 0.6, 0.6]
+    },
+    "sticker": ["PROPERTY OF", "EDDY"]
+  }
+]

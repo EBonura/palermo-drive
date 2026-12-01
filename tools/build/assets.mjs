@@ -7,7 +7,7 @@ import { BUILDING_PROFILE_ID } from '../../src/building-profile.js';
 import { FENCE_PROFILE_ID } from '../../src/fence-profile.js';
 import { LANDMARK_FOOTPRINT_ID } from '../../src/engine/assets/landmark-footprint-schema.js';
 import { CARRIAGEWAY_WIDTHS_ID, STREET_SURFACE_PROFILE_ID } from '../../src/engine/assets/road-profile-schema.js';
-import { TRAFFIC_CAR_BODIES_ID } from '../../assets/traffic/car-body-schema.js';
+import { SPECIAL_TRAFFIC_MODELS_ID, TRAFFIC_CAR_BODIES_ID } from '../../assets/traffic/car-body-schema.js';
 import { SIGNAGE_CATALOG_ID } from '../../src/signage/profile-schema.js';
 import { TRAFFIC_PRESETS_ID } from '../../assets/traffic/preset-schema.js';
 import { GARAGE_CATALOG_ID } from '../../assets/traffic/garage-schema.js';
@@ -23,6 +23,7 @@ const requiredProfiles = [
   ['src/expressway.js', 'road', CARRIAGEWAY_WIDTHS_ID],
   ['src/engine/assets/road-profile-schema.js', 'road', STREET_SURFACE_PROFILE_ID],
   ['assets/traffic/models.js', 'vehicle', TRAFFIC_CAR_BODIES_ID],
+  ['assets/traffic/police-models.js', 'vehicle', SPECIAL_TRAFFIC_MODELS_ID],
   ['assets/traffic/preset-schema.js', 'vehicle', TRAFFIC_PRESETS_ID],
   ['assets/traffic/garage-schema.js', 'vehicle', GARAGE_CATALOG_ID],
   ['src/props/vegetation-data.js', 'vegetation', SPECIES_DISTRIBUTION_ID],
