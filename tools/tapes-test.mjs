@@ -1,10 +1,10 @@
 // Tests the cassette tapes (src/tapes.js, src/tapes-data.js, radio.playTape, the Collezioni list) on the running game, muted and headless:
 //   PD_CHROME=<headless chrome> node tools/tapes-test.mjs outdir [folder with the 31 encoded files]
 //   1. the baked road points (no two under 40 m, tools/tapes-bake.mjs --check), the radio switches (play from the list, stations, a saved 'sessanta')
-//   2. the offer (a pickup plays nothing by itself; the call card asks): radio on or off at pickup, answered by a click and by Q, left alone for 9 s, a second tape, a mission call ringing at pickup
-//   3. a real drive: the lapa starts about 80 m before a tape and the accelerator is held (key events) in the centre and at Mondello: pickup, the card, a click on it, and the audio element really advancing
+//   2. the offer in the player (a pickup plays nothing by itself): radio on or off at pickup, answered by a click and by Q, refused by the button and by E, left alone for 9 s, a second tape, a mission call up as well
+//   3. a real drive: the lapa starts about 80 m before a tape and the accelerator is held (key events) in the centre and at Mondello: pickup, the card, a click on Play, and the audio element really advancing
 //   4. Collezioni without ?fakeprogress after those two tapes, and a tap on a found row
-//   5. the card with the longest title (31/31) at 667x375 and 844x390, clear of the pads, the map and the radio bar
+//   5. the offer with the longest title (31/31) at 667x375 and 844x390, alone and with a job's call up as well, clear of each other, the pads and the map
 //   6. pictures from the chase camera 20, 50 and 100 m before a tape (Mondello and Porta Felice), by day and by night; Collezioni on a 768x1024 window (a real tablet upright gets the turn-sideways gate)
 // The files are served by a small local server with CORS (the game is pointed at it with ?musicbase=). Nothing is uploaded. The browser is muted.
 import { createRequire } from 'module'; import fs from 'fs'; import path from 'path'; import http from 'http'; import os from 'os'; import { execFileSync } from 'child_process';
@@ -31,7 +31,8 @@ const tele = (x, z) => p.evaluate((x, z) => new Promise(res => { const g = windo
 const where = id => p.evaluate(id => window.game.tapes.where(id), id);
 const view = () => p.evaluate(() => ({ ...window.__pdRadio.view, enabled: window.__pdRadio.enabled, saved: JSON.parse(localStorage.getItem('palermoDrive.settings.v1') || '{}').radio, found: window.game.tapes.progress().found }));
 let fail = 0; const check = (name, ok, extra = '') => { console.log(ok ? 'PASS' : 'FAIL', name, extra); if (!ok) fail++; };
-const card = () => p.evaluate(() => { const e = document.getElementById('pd-call'); return e && e.classList.contains('on') ? { tag: e.querySelector('.pc-tag').textContent, who: e.querySelector('.pc-who').textContent, line: e.querySelector('.pc-line').textContent, where: e.querySelector('.pc-where').textContent, pay: e.querySelector('.pc-pay').textContent, lab: e.querySelector('.pc-lab').textContent } : null; });
+const card = () => p.evaluate(() => { const e = document.querySelector('.pd-tapeoffer'), t = c => e.querySelector(c).textContent; return e && e.classList.contains('on') ? { tag: t('.to-tag'), who: t('.to-who'), pay: t('.to-n'), lab: t('.pa-yes span'), no: t('.pa-no span'), inBar: !!e.closest('.pd-bar') } : null; });   // the tape offer, in the player
+const mcard = () => p.evaluate(() => { const e = document.getElementById('pd-call'); return e && e.classList.contains('on') ? { tag: e.querySelector('.pc-tag').textContent, who: e.querySelector('.pc-who').textContent, yes: e.querySelector('.pa-yes span').textContent, no: e.querySelector('.pa-no span').textContent } : null; });   // a job's call
 const audio = id => p.evaluate(id => (window.__aud || []).filter(a => a.src.includes(id)).map(a => ({ t: +a.currentTime.toFixed(2), d: +(a.duration || 0).toFixed(1), paused: a.paused, err: a.error && a.error.code, muted: a.muted })), id);
 const advancing = async id => { const a1 = await audio(id); await wait(2000); const a2 = await audio(id); console.log('audio', JSON.stringify(a1), '->', JSON.stringify(a2)); return a2.length > 0 && a2.some((x, i) => !x.paused && !x.err && x.t > (a1[i]?.t ?? 0) + 1); };
 const TAPE_KEY = 'palermoDrive.tapes.v1';
@@ -85,7 +86,7 @@ const tapeTitle = id => p.evaluate(id => window.game.tapes.list().find(t => t.id
 const fresh = async (extra = '', radio = 'on') => {
   await p.evaluate(radio => { localStorage.removeItem('palermoDrive.tapes.v1'); const s = JSON.parse(localStorage.getItem('palermoDrive.settings.v1') || '{}'); delete s.radioStation; s.radio = radio; localStorage.setItem('palermoDrive.settings.v1', JSON.stringify(s)); }, radio);
   await load(11, extra); await p.evaluate(() => dispatchEvent(new Event('pd-gesture')));
-  if (radio === 'on') await p.evaluate(() => window.__pdRadio.setEnabled(true));
+  await p.evaluate(on => window.__pdRadio.setEnabled(on), radio === 'on');
   await wait(2500);
 };
 await fresh(); await wait(1500);
@@ -93,7 +94,7 @@ const st0 = await view();
 await collectAt('sessanta-bandita'); await wait(1200);
 let c = await card(), v1 = await view();
 check('radio on: the pickup leaves the station playing', v1.enabled && !/^(Cassetta|Tape)$/.test(v1.label) && v1.title === st0.title, JSON.stringify({ label: v1.label, title: v1.title, was: st0.title }));
-check('the card asks: Tape pill, the title, the credit, the count, Play', c && c.tag === 'Tape' && c.who === await tapeTitle('sessanta-bandita') && c.line === 'Dario Cascio - Sicilian Wanderer' && c.pay === '1/31' && /^Play/.test(c.lab) && c.where.length > 0, JSON.stringify(c));
+check('the player asks: Tape, the title, the count, Play and Not now, in the bar', c && c.tag === 'Tape' && c.who === await tapeTitle('sessanta-bandita') && c.pay === '1/31' && c.lab === 'Play' && c.no === 'Not now' && c.inBar, JSON.stringify(c));
 await p.screenshot({ path: path.join(out, 'offer-desktop.png') });
 await wait(9500); c = await card(); v1 = await view();
 check('ignored for 9 s: the card is gone, the station is still on, nothing played', !c && v1.enabled && !/^(Cassetta|Tape)$/.test(v1.label) && v1.title === st0.title && (await audio('sessanta-bandita')).length === 0, JSON.stringify({ card: c, label: v1.label }));
@@ -101,9 +102,9 @@ check('ignored for 9 s: the card is gone, the station is still on, nothing playe
 await p.evaluate(() => window.__pdRadio.setEnabled(false)); await wait(800);
 await collectAt('sessanta-1988-borgo-nuovo'); await wait(1200); c = await card(); v1 = await view();
 check('radio off: the pickup leaves it off, the card is up', c && c.pay === '2/31' && !v1.enabled && v1.saved === 'off' && v1.mode === 'off', JSON.stringify({ card: c, enabled: v1.enabled, saved: v1.saved, mode: v1.mode }));
-await p.click('#pd-call'); await wait(2500); v1 = await view();
-check('a click on the card plays the tape; the radio is on for it alone', v1.enabled && /^(Cassetta|Tape)$/.test(v1.label) && v1.title === await tapeTitle('sessanta-1988-borgo-nuovo') && v1.saved === 'off', JSON.stringify({ enabled: v1.enabled, label: v1.label, title: v1.title, saved: v1.saved }));
-check('the card is gone after the click', !(await card()));
+await p.click('.pd-tapeoffer .pa-yes'); await wait(2500); v1 = await view();
+check('a click on Play plays the tape; the radio is on for it alone', v1.enabled && /^(Cassetta|Tape)$/.test(v1.label) && v1.title === await tapeTitle('sessanta-1988-borgo-nuovo') && v1.saved === 'off', JSON.stringify({ enabled: v1.enabled, label: v1.label, title: v1.title, saved: v1.saved }));
+check('the offer is gone after the click', !(await card()));
 check('audio advancing (click)', await advancing('sessanta-1988-borgo-nuovo'));
 await p.evaluate(() => window.__pdRadio.next()); await wait(2500); v1 = await view();
 check('radio off again after skipping that tape', !v1.enabled && v1.saved === 'off' && v1.mode === 'off', JSON.stringify({ enabled: v1.enabled, saved: v1.saved, mode: v1.mode }));
@@ -120,21 +121,24 @@ check('a second tape replaces the offer of the first', c && c.who === await tape
 await wait(9500);
 check('then ignored: gone, nothing played for either', !(await card()) && (await audio('sessanta-628')).length === 0 && (await audio('sessanta-cu-t-addifenni-palermo')).length === 0);
 
-// a mission call ringing at pickup keeps the card; the offer follows it and runs its 9 s; the director does not ring over it
+// refused: the refuse button, then the E key (the radio is off: nothing may come on)
+const spare = ids.filter(i => !['sessanta-bandita', 'sessanta-1988-borgo-nuovo', 'sessanta-1990-san-lorenzo', 'sessanta-628', 'sessanta-cu-t-addifenni-palermo', 'sessanta-mose-a-mondello', 'sessanta-la-minchiata-di-caracciolo'].includes(i));
+await fresh('', 'off'); await collectAt(spare[0]); await wait(1000); c = await card();
+await p.click('.pd-tapeoffer .pa-no'); await wait(300); v1 = await view();
+check('Not now: the offer goes at once, nothing plays, the radio stays off', c && !(await card()) && !v1.enabled && v1.mode === 'off' && (await audio(spare[0])).length === 0 && await p.evaluate(id => window.game.tapes.has(id), spare[0]), JSON.stringify({ enabled: v1.enabled, mode: v1.mode }));
+await collectAt(spare[1]); await wait(1000); c = await card(); await p.keyboard.press('KeyE'); await wait(300); v1 = await view();
+check('the E key refuses it the same way', c && !(await card()) && !v1.enabled && (await audio(spare[1])).length === 0, JSON.stringify({ enabled: v1.enabled }));
+await p.screenshot({ path: path.join(out, 'offer-gone.png') });
+
+// a mission call and a tape offer together: the call takes the keys (E refuses it), then the keys go to the offer (Q plays it)
 await fresh('&call=wanderer'); let ringing = false;
 for (let i = 0; i < 150 && !ringing; i++) { await p.evaluate(() => { window.game.car.vx = 4; }); await wait(400); ringing = await p.evaluate(() => !!document.querySelector('#pd-call.on')); }
-const mc = await card(); await collectAt('sessanta-cu-t-addifenni-palermo'); await wait(1000); const c1 = await card();   // (a plaza: on a narrow street the lapa will not keep the speed the director wants)
-check('a mission call rings; a tape collected meanwhile does not take the card', ringing && mc && mc.tag !== 'Tape' && c1 && c1.tag === mc.tag && c1.who === mc.who, JSON.stringify({ mc, c1 }));
-let c2 = null; for (let i = 0; i < 80 && !(c2 && c2.tag === 'Tape'); i++) { await wait(250); c2 = await card(); }
-const shown = Date.now();
-check('the offer shows once the call has gone', c2 && c2.tag === 'Tape' && c2.pay === '1/31' && c2.who === await tapeTitle('sessanta-cu-t-addifenni-palermo'), JSON.stringify(c2));
-await p.evaluate(() => { window.__missions.director.state.t = 1e6; });   // the director is due to ring again: it must wait for the card
-let over = false, fast = 0; for (let i = 0; i < 16; i++) { await p.evaluate(() => { window.game.car.vx = 4; }); await wait(300); const k = await card(); if (k && k.tag !== 'Tape') over = true; fast += await p.evaluate(() => window.__missions.X.speed() > 3 ? 1 : 0); }
-check('the director does not ring over a tape offer (due and moving at the time)', !over && fast > 4, fast + ' of 16 samples above 3 m/s');
-let gone = false; for (let i = 0; i < 60 && !gone; i++) { await wait(250); const k = await card(); gone = !k || k.tag !== 'Tape'; }
-const dt = (Date.now() - shown) / 1000;
-check('the offer ran its full 9 s', gone && dt > 8.2 && dt < 10.5, dt.toFixed(1) + ' s');
-check('and the call rings again after it', await (async () => { let k = null; for (let i = 0; i < 100 && !(k && k.tag !== 'Tape'); i++) { await p.evaluate(() => { window.game.car.vx = 4; }); await wait(250); k = await card(); } return !!k && k.tag !== 'Tape'; })());
+const mc = await mcard(); await collectAt('sessanta-cu-t-addifenni-palermo'); await wait(1000);
+check('a mission call and a tape offer are up together', ringing && mc && mc.yes === 'Answer' && mc.no === 'Not now' && (await card())?.pay === '1/31', JSON.stringify({ mc, tape: await card() }));
+await p.keyboard.press('KeyE'); await wait(600);
+check('E goes to the call: refused, the tape offer is still up', !(await mcard()) && !!(await card()));
+await p.keyboard.press('KeyQ'); await wait(2500); v1 = await view();
+check('then Q plays the tape', !(await card()) && /^(Cassetta|Tape)$/.test(v1.label) && v1.title === await tapeTitle('sessanta-cu-t-addifenni-palermo'), JSON.stringify({ label: v1.label, title: v1.title }));
 
 // 3. a real drive through two tapes
 await p.evaluate(() => { localStorage.removeItem('palermoDrive.tapes.v1'); const s = JSON.parse(localStorage.getItem('palermoDrive.settings.v1') || '{}'); delete s.radioStation; s.radio = 'on'; localStorage.setItem('palermoDrive.settings.v1', JSON.stringify(s)); });
@@ -152,10 +156,10 @@ for (const id of ['sessanta-cu-t-addifenni-palermo', 'sessanta-mose-a-mondello']
   check('driven pickup ' + id, got, got ? 'after ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s' : 'closest ' + minD.toFixed(1) + ' m');
   if (!got) continue;
   await wait(700);
-  let k = null; for (let i = 0; i < 80 && !(k && k.tag === 'Tape'); i++) { await wait(250); k = await card(); }   // (a job's call that is ringing has the card first)
+  let k = null; for (let i = 0; i < 20 && !k; i++) { await wait(250); k = await card(); }
   const tt = await tapeTitle(id); console.log('card', JSON.stringify(k));
-  check('card shown ' + id, k && k.tag === 'Tape' && k.who === tt && /\/31/.test(k.pay), JSON.stringify(k));
-  await p.click('#pd-call'); await wait(1500); const vw = await view();
+  check('offer shown ' + id, k && k.tag === 'Tape' && k.who === tt && /\/31/.test(k.pay), JSON.stringify(k));
+  await p.click('.pd-tapeoffer .pa-yes'); await wait(1500); const vw = await view();
   check('bar shows the tape after a click ' + id, vw.title === tt && /^(Cassetta|Tape)$/.test(vw.label), JSON.stringify({ title: vw.title, label: vw.label }));
   check('audio advancing ' + id, await advancing(id));
   driven.push(id);
@@ -184,14 +188,25 @@ for (const [w, h] of [[667, 375], [844, 390]]) {
   await p.evaluate(({ ids, longest }) => localStorage.setItem('palermoDrive.tapes.v1', JSON.stringify(ids.filter(i => i !== longest))), { ids, longest });
   await load(); await p.evaluate(() => dispatchEvent(new Event('pd-gesture')));
   await collectAt(longest); await wait(800);
-  const r = await p.evaluate(() => {
-    const e = document.getElementById('pd-call'), b = e.getBoundingClientRect(), box = x => { const q = x.getBoundingClientRect(); return q.width > 0 && q.height > 0 && q.left < b.right && q.right > b.left && q.top < b.bottom && q.bottom > b.top; };
-    const over = [...document.querySelectorAll('.pad, .pd-bar, #mini, .hz-map > *, .hz-social > *:not(#pd-call), .hz-bottom > *')].filter(x => x !== e && !e.contains(x) && x.offsetParent && box(x)).map(x => x.className || x.id);
-    return { on: e.classList.contains('on'), tag: e.querySelector('.pc-tag').textContent, pay: e.querySelector('.pc-pay').textContent, x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), vw: innerWidth, vh: innerHeight, cut: [...e.querySelectorAll('.pc-who, .pc-line')].some(n => n.scrollHeight > n.clientHeight + 1) || [...e.querySelectorAll('.pc-where, .pc-tag')].some(n => n.scrollWidth > n.clientWidth + 1), over };
+  const fit = () => p.evaluate(() => {
+    const R = e => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const els = ['.pd-tapeoffer.on', '#pd-call.on'].map(q => document.querySelector(q)).filter(Boolean), others = [...document.querySelectorAll('.pad, #mini, .hz-map > *, .hz-bottom > *')].filter(x => x.offsetParent && R(x).width > 0);
+    const over = [], rects = els.map(e => { const b = R(e); return [e.id || e.className, Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]; });
+    els.forEach((e, i) => { const a = R(e); for (const o of others) if (hit(a, R(o))) over.push((e.id || e.className) + ' x ' + (o.id || o.className)); els.forEach((f, j) => { if (j > i && hit(a, R(f))) over.push('each other'); }); });
+    const cut = els.some(e => [...e.querySelectorAll('.to-who, .pc-who, .pc-line')].some(n => n.scrollHeight > n.clientHeight + 1));
+    const out = els.some(e => { const b = R(e); return b.x < 0 || b.y < 0 || b.right > innerWidth || b.bottom > innerHeight; });
+    return { n: els.length, rects, over, cut, out, pay: document.querySelector('.to-n')?.textContent, vw: innerWidth, vh: innerHeight };
   });
-  console.log('card', w + 'x' + h, JSON.stringify(r));
-  check('card fits ' + w + 'x' + h + ', clear of the pads, the map and the radio bar', r.on && r.pay === '31/31' && r.x >= 0 && r.x + r.w <= r.vw && r.y >= 0 && r.y + r.h <= r.vh && !r.cut && r.over.length === 0, JSON.stringify(r));
+  let r = await fit(); console.log('offer', w + 'x' + h, JSON.stringify(r));
+  check('offer fits ' + w + 'x' + h + ', clear of the pads and the map', r.n === 1 && r.pay === '31/31' && !r.cut && !r.out && r.over.length === 0, JSON.stringify(r));
   await p.screenshot({ path: path.join(out, `offer-${w}x${h}.png`) });
+  // and with a job's call up as well
+  await p.evaluate(({ ids, longest }) => localStorage.setItem('palermoDrive.tapes.v1', JSON.stringify(ids.filter(i => i !== longest))), { ids, longest });
+  await load(11, '&call=wanderer'); await p.evaluate(() => dispatchEvent(new Event('pd-gesture')));
+  for (let i = 0; i < 150 && !(await mcard()); i++) { await p.evaluate(() => { window.game.car.vx = 4; }); await wait(400); }
+  await collectAt(longest); await wait(1000); r = await fit(); console.log('both', w + 'x' + h, JSON.stringify(r));
+  check('offer and call fit together ' + w + 'x' + h + ', clear of each other, the pads and the map', r.n === 2 && !r.cut && !r.out && r.over.length === 0, JSON.stringify(r));
+  await p.screenshot({ path: path.join(out, `both-${w}x${h}.png`) });
 }
 
 // 6. a 768x1024 window with a mouse (a real tablet is a touch device and gets the turn-sideways gate)

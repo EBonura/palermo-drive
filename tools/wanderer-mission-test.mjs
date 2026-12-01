@@ -20,7 +20,18 @@ let ringing = false;
 for (let i = 0; i < 150 && !ringing; i++) { await p.evaluate(() => { const c = window.game.car; c.vx = 4; }); await wait(400); ringing = await p.evaluate(() => !!document.querySelector('#pd-call.on')); }
 console.log('card ringing', ringing); if (!ringing) { await shot('m0-nocard'); await b.close(); srv.server.close(); process.exit(1); }
 await wait(1200); await shot('m1-card');
-await p.evaluate(() => document.querySelector('#pd-call').click()); await wait(1500); console.log('phase', await phase()); await shot('m2-goto');
+// Not now: the card goes at once and no mission starts; then the same call again from a fresh start, to take it
+await p.click('#pd-call .pa-no'); await wait(800);
+const refused = await p.evaluate(() => !document.querySelector('#pd-call.on')); console.log('refused: card gone', refused, 'phase', await phase());
+if (!refused || (await phase()) !== 'none') { await b.close(); srv.server.close(); process.exit(1); }
+await p.goto(base + '?debug&play&p2p=off&help=0&time=11&call=wanderer', { waitUntil: 'domcontentloaded', timeout: 120000 });
+await p.waitForFunction(() => window.game?.car && window.__missions?.wanderer && window.__missions.X.kinds.wanderer, { timeout: 120000 });
+await put(W.x + 60, W.z + 60); await wait(7000);
+for (let i = 0; i < 150 && !ringing; i++) { await p.evaluate(() => { window.game.car.vx = 4; }); await wait(400); ringing = await p.evaluate(() => !!document.querySelector('#pd-call.on')); }
+ringing = false; for (let i = 0; i < 150 && !ringing; i++) { await p.evaluate(() => { window.game.car.vx = 4; }); await wait(400); ringing = await p.evaluate(() => !!document.querySelector('#pd-call.on')); }
+console.log('card ringing again', ringing); if (!ringing) { await b.close(); srv.server.close(); process.exit(1); }
+await wait(1200);
+await p.click('#pd-call .pa-yes'); await wait(1500); console.log('phase', await phase()); await shot('m2-goto');
 await put(W.x + 5, W.z + 3); await wait(2500);
 for (let i = 0; i < 40 && !(await phase()).startsWith('ride'); i++) await wait(500);
 console.log('phase', await phase()); await shot('m3-board'); await wait(2500); await shot('m3-ride');

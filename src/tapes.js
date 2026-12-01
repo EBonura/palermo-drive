@@ -1,6 +1,6 @@
 // Cassette tapes: 31 collectible audio cassettes, one for each Sessanta SeCunti Short of Dario Cascio (The Sicilian Wanderer), placed at the place the Short talks about (src/tapes-data.js).
-// A tape floats a little over the road, turning slowly in a soft glow. Driving through it collects it: a chime, a short burst and the call card asking whether to play it (the title, n/31): answered, its audio plays on the
-// car radio (radio.playTape, src/radio.js); ignored, nothing plays. Collected tapes are saved in localStorage (palermoDrive.tapes.v1, a list of ids, also in the cloud save) and can be played again from the menu through play(id).
+// A tape floats a little over the road, turning slowly in a soft glow. Driving through it collects it: a chime, a short burst and a panel under the player asking whether to play it (the title, n/31): answered, its audio plays on the
+// car radio (radio.playTape, src/radio.js); refused or ignored, nothing plays. Collected tapes are saved in localStorage (palermoDrive.tapes.v1, a list of ids, also in the cloud save) and can be played again from the menu through play(id).
 // The place is a lat/lon, not a road point: tools/tapes-bake.mjs bakes the nearest drivable road point (x, z) of every tape into src/tapes-data.js, so everyone finds a tape in the same spot (never
 // within 40 m of another tape); here only the ground height is read, once the ground is there. A tape is a landmark: a big cassette turning to face the lapa, with a tall soft beam of light over it.
 // Only an uncollected tape within SHOW_R has anything in the scene; one geometry, one canvas texture and one beam texture serve them all.
@@ -10,9 +10,36 @@ import { freeCanvas } from './core.js';
 import { TAPES } from './tapes-data.js';
 import { SESSANTA_BY } from './radio.js';
 import { T as T_, onLang } from './lang.js';
+import { createAnswer } from './answer.js';
+import { drawIcon } from './map-icons.js';
+
+const FONT = "'Barlow Condensed','Arial Narrow',system-ui,sans-serif";
+const OFFER_CSS = `
+.pd-tapeoffer { position: absolute; top: calc(100% + 6px); left: 0; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; border-radius: 22px; background: rgba(13,7,10,.8);
+  box-shadow: 0 2px 10px rgba(0,0,0,.3); color: #fff; font-family: ${FONT}; pointer-events: none; opacity: 0; visibility: hidden; transform: translateY(-8px); transition: opacity .2s, transform .2s, visibility 0s .2s; }
+.pd-tapeoffer.on { opacity: 1; visibility: visible; transform: none; pointer-events: auto; transition: opacity .2s, transform .2s, visibility 0s; }
+.to-top { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.to-ico { flex: none; width: 40px; height: 28px; }
+.to-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.to-tag { font: 700 10px/1 ${FONT}; letter-spacing: .16em; text-transform: uppercase; color: #ffb347; }
+.to-who { font-weight: 700; font-size: 16px; line-height: 1.1; letter-spacing: .05em; text-transform: uppercase; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.to-n { flex: none; font: 400 20px/1 'Racing Sans One','Barlow Condensed',Impact,sans-serif; letter-spacing: .02em; color: #f5d27a; font-variant-numeric: tabular-nums; }
+html.touch .to-who { font-size: 14px; }
+/* a job's call is up under the bar as well (a phone has room for only so much above the steering pads): one slim row, the buttons shown as signs */
+html.touch:has(#pd-call.on) .pd-tapeoffer { flex-direction: row; align-items: center; gap: 8px; padding: 5px 6px 5px 10px; border-radius: 18px; }
+html.touch:has(#pd-call.on) .pd-tapeoffer :is(.to-tag, .to-n) { display: none; }
+html.touch:has(#pd-call.on) .pd-tapeoffer .to-top { flex: 1; }
+html.touch:has(#pd-call.on) .pd-tapeoffer .pa { width: auto; }
+html.touch:has(#pd-call.on) .pd-tapeoffer .pa button { flex: none; width: 44px; min-height: 36px; padding: 0; }
+html.touch:has(#pd-call.on) .pd-tapeoffer .pa button > span { display: none; }
+html.touch:has(#pd-call.on) .pd-tapeoffer .pa button::before { position: relative; z-index: 1; }
+html.touch:has(#pd-call.on) .pd-tapeoffer .pa-yes::before { content: ''; margin-left: 3px; border: solid transparent; border-width: 7px 0 7px 11px; border-left-color: #fff; }
+html.touch:has(#pd-call.on) .pd-tapeoffer .pa-no::before { content: '\\2715'; font-size: 15px; }
+@media (prefers-reduced-motion: reduce) { .pd-tapeoffer { transition: none; } }
+`;
 
 const KEY = 'palermoDrive.tapes.v1';
-const SHOW_R = 320, MAP_R = 150, R_COLLECT = 5.5, HOVER = 3.3, W = 3.6, H = W * 0.64, THICK = 0.44, GLOW = 13, BEAM_H = 40, BEAM_W = 10, POP = 0.55, OFFER = 9;   // OFFER: seconds the card asks, the same as a call
+const SHOW_R = 320, MAP_R = 150, R_COLLECT = 5.5, HOVER = 3.3, W = 3.6, H = W * 0.64, THICK = 0.44, GLOW = 13, BEAM_H = 40, BEAM_W = 10, POP = 0.55, OFFER = 9;   // OFFER: seconds the panel asks, the same as a call
 
 // ---------- the look: one cassette face and one glow, painted once ----------
 const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
@@ -57,7 +84,7 @@ const mkTex = (w, h, paint) => {
   const t = freeCanvas(new THREE.CanvasTexture(cv), paint); t.colorSpace = THREE.SRGBColorSpace; return t;
 };
 
-export function createTapes({ scene, car, groundY, proj, mapMarkers, card, getRadio = () => null, getVolume = () => .8, QUARTIERI = [] }) {
+export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = () => null, getVolume = () => .8, QUARTIERI = [] }) {
   const done = new Set();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...done])); } catch (e) { /* private mode */ } };
   try { const a = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(a)) for (const id of a) if (TAPES.some(t => t.id === id)) done.add(id); } catch (e) { /* private mode */ }
@@ -112,18 +139,36 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, card, getRa
     } catch (e) { /* no audio */ }
   }
 
-  // ---------- the offer: a collected tape is not played by itself. The call card (src/call-card.js, the one the jobs ring) asks whether to play it, for the 9 seconds a call rings; left alone it
-  // goes away and the radio is never touched. A mission's call has the card first: the offer waits until it is free (the director, in turn, does not ring over an offer). A newer tape takes the offer's place. ----------
+  // ---------- the offer: a collected tape is not played by itself. The player (the bar top left, src/ui.js) grows a panel under it that asks: the cassette, the title, the count and the two answer buttons
+  // (src/answer.js). The refuse button runs out in 9 seconds, like a job's call, and left alone nothing plays and the radio is never touched; the radio does not have to be on, or even started.
+  // A newer tape takes the panel's place. The panel is the bar's own, so a job's call (the card under the bar) can be up at the same time: the call card keeps the keys, this is answered by tap or click. ----
   const progress = () => ({ found: done.size, total: T.length });
-  let offer = null, showing = false;   // offer: the tape asked about (waiting for the card, or on it); showing: it is on the card now
-  const words = t => ({ icon: 'tape', quiet: true, col: '#ffb347', secs: OFFER, tag: T_('Cassetta', 'Tape'), lab: T_('Ascolta', 'Play'), who: t.title, line: SESSANTA_BY, where: t.place, pay: progress().found + '/' + progress().total });
-  onLang(() => { if (showing) card.retext(words(offer)); });
+  const ans = createAnswer({ T: T_, rank: 1 });
+  const panel = document.createElement('div'); panel.className = 'pd-tapeoffer'; panel.setAttribute('role', 'group');
+  panel.innerHTML = '<span class="to-top"><canvas class="to-ico" width="80" height="56" aria-hidden="true"></canvas><span class="to-txt"><small class="to-tag"></small><b class="to-who"></b></span><span class="to-n"></span></span>';
+  panel.appendChild(ans.el);
+  drawIcon(panel.querySelector('.to-ico').getContext('2d'), 'tape', 40, 28, 34);
+  const style = document.createElement('style'); style.textContent = OFFER_CSS; document.head.appendChild(style);
+  let offer = null, showing = false;   // offer: the tape asked about; showing: it is on the panel
+  const words = () => ({ yes: T_('Ascolta', 'Play'), no: T_('No mi siddia', 'Not now') });
+  function fill(t) {
+    panel.querySelector('.to-tag').textContent = T_('Cassetta', 'Tape'); panel.querySelector('.to-who').textContent = t.title; panel.querySelector('.to-n').textContent = progress().found + '/' + progress().total;
+    panel.setAttribute('aria-label', `${T_('Cassetta', 'Tape')}: ${t.title}`);
+  }
+  onLang(() => { if (showing) { fill(offer); ans.retext(words()); } });
+  function close() {
+    panel.classList.remove('on'); document.documentElement.style.removeProperty('--offer-h'); offer = null; showing = false;
+  }
   function offerUpdate(dt) {
-    if (offer && !showing && !card.on()) { card.show(words(offer)); showing = true; }
-    if (!showing) return;
-    const r = card.update(dt);
-    if (r === 'yes') getRadio()?.playTape(credit(offer));   // refused (the radio has not started, a pub song has the line): the tape still counts, and plays again from the menu list
-    if (r || !card.on()) offer = null, showing = false;   // answered, ran out, or the card was taken back (a job started)
+    if (!offer) return;
+    if (!showing) {
+      const bar = document.querySelector('.pd-bar'); if (!bar) { offer = null; return; }   // (no player on this page)
+      if (panel.parentNode !== bar) bar.appendChild(panel);
+      fill(offer); ans.show({ ...words(), secs: OFFER }); panel.classList.add('on'); showing = true;
+    }
+    const r = ans.update(dt);
+    if (r) { if (r === 'yes') getRadio()?.playTape(credit(offer)); close(); return; }   // refused (the radio has not started, a pub song has the line): the tape still counts, and plays again from the menu list
+    document.documentElement.style.setProperty('--offer-h', Math.round(panel.getBoundingClientRect().height + 6) + 'px');   // the column under the bar (the call card, the players) moves down by that much
   }
 
   // minimap: an uncollected, resolved tape within MAP_R (a little amber cassette, the SUCA tags are pink crosses)
@@ -140,8 +185,7 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, card, getRa
     done.add(t.id); save();
     t.pop = 0;
     chime();
-    if (showing) card.hide(), showing = false;   // the newer tape takes the card from an older offer
-    offer = t;
+    offer = t; showing = false;   // (a newer tape takes the panel from an older offer: shown again from the start)
   }
 
   let slow = 0, clock = 0;

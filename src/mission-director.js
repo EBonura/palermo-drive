@@ -79,8 +79,8 @@ export function createDirector(X, { slots, fares, card }) {
     if (!idle) { if (st.mode !== 'wait') { card.hide(); drop(); } st.beat = AFTER; return; }
     if (st.mode === 'wait') {
       if (car.type === 'sulky') return;
-      st.t += dt;   // (a tape offer on the card, src/tapes.js, is waited out: the beat is kept and the call rings when the card is free)
-      if (st.t >= st.beat && speed() > 3 && !card.on()) { if (ring()) st.beat = BEAT; else st.t = st.beat - 8; }   // nothing near: ask again in a moment
+      st.t += dt;
+      if (st.t >= st.beat && speed() > 3) { if (ring()) st.beat = BEAT; else st.t = st.beat - 8; }   // nothing near: ask again in a moment
     } else if (st.mode === 'ring') {
       const r = card.update(dt);
       if (r === 'yes') {

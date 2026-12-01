@@ -24,7 +24,7 @@ for (const [tag, vp] of SIZES) {
   const W = await p.evaluate(() => { const w = window.__missions.wanderer; return { x: w.x, z: w.z }; });
   await put(W.x + 60, W.z + 60); await wait(7000);
   let ringing = false; for (let i = 0; i < 150 && !ringing; i++) { await p.evaluate(() => { window.game.car.vx = 4; }); await wait(400); ringing = await p.evaluate(() => !!document.querySelector('#pd-call.on')); }
-  await wait(1200); await shot('mission-card'); await p.evaluate(() => document.querySelector('#pd-call').click()); await wait(1500);
+  await wait(1200); await shot('mission-card'); await p.click('#pd-call .pa-yes'); await wait(1500);
   await put(W.x + 5, W.z + 3); for (let i = 0; i < 40 && !(await phase()).startsWith('ride'); i++) await wait(500); await wait(2000);
   const pts = await p.evaluate(() => window.__missions.X.kinds.wanderer.points());
   await put(pts.dest.x, pts.dest.z, true); for (let i = 0; i < 20 && !(await phase()).startsWith('out'); i++) { await put(pts.dest.x, pts.dest.z, true); await wait(500); }
