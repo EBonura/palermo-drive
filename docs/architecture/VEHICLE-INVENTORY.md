@@ -102,3 +102,17 @@ After catalog regeneration, the actual constructor reports the following body-on
 Each affected body is still one geometry using the existing traffic material; this is not a measured draw-call count. The increases for vans and buses are substantial and need a representative dense-traffic rendering benchmark and visual review before extending the approach. Source changes add 49 lines to the existing traffic builder and 60 additions / 5 removals to the public profile; compiled catalog data is generated. No new runtime JavaScript file or dedicated vehicle constructor was introduced.
 
 `traffic-car-bodies.mjs` now records the integrated geometry fingerprint, keeping the old reference in its source; the new civil and public exterior tests check bounds and selected visible surfaces. The full JavaScript/Chrome runner stops at the existing player-rig fixture mismatch in the dirty workspace, so it did not complete. Production build, targeted traffic geometry, public exterior, asset compiler, 21 presets, Garage, tram, Inspector, vehicle contacts and lifecycle passed. Python ran 88 tests with one skipped. The dependency audit reported 530 files, no violations and no eager or potential cycles. The production build emitted 1,123 world files and core `8eb33aa227`; this is not a fresh byte-for-byte comparison of world outputs. The landmark registry still reports 265 descriptors.
+
+## Advanced Vehicle Engine Integration (2026-12-01)
+
+- **Shared moving-parts & lighting engine** (`src/vehicles/moving-parts.js`, `assets/vehicles/moving-parts.json`):
+  - Declarative profiles for hinged car doors/hood/trunk, sliding bus doors, Ackermann visual steering (`computeAckermannAngles`), and unified lighting/indicator/hazard states (`createVehicleLightingController`, 1.6 Hz blink).
+- **Moving traffic wheel animation** (`assets/traffic/models.js`, `src/traffic.js`):
+  - All 9 moving 4-wheel traffic models (`panda`, `punto`, `smart`, `taxi`, `polizia`, `carab`, `van`, `bus`, `teamBus`) emit `wheelPivot` attributes and update `wheelSpin`/`wheelSteer` via `advanceWheelSpin`. Parked (`flatHubs`) geometry remains unchanged.
+- **Player vehicle controls & details** (`src/vehicles/vehicle.js`):
+  - `KeyL` cycles headlights (`off → low → high`), `BracketLeft` / `BracketRight` toggle left/right indicators, `KeyX` toggles hazards (excluding bikes), `KeyO` toggles doors and `KeyK` toggles hood/trunk when stationary (`|vf| < 1.2`, auto-closing at `|vf| > 2.5`).
+  - Automatic brake lamps and white reverse lamps; front and rear high-resolution (`512×128`, `LinearFilter`, bold black `#000000` on white with Italian blue bands) license plates (`'pigghia stu nummari i targa'`, `'800A'`, `'SUCA'`, `'Cuinnutu'`); stock exhaust tailpipe aligned with NOS flames; visual Ackermann steering differential on 4-wheel player rigs.
+- **HD Cockpit Displays, Interiors & Asset Inspector** (`assets/vehicles/cockpit-displays.json`, `assets/vehicles/cockpit-cabins.json`, `src/cockpit-display.js`, `tools/asset-inspector.js`):
+  - Smartphone navigation map upgraded to `448×832` (2x), radio tablet to `768×432`, mirrors target to `512×160` with `LinearFilter` and `generateMipmaps = false`.
+  - Enriched car and bus cockpit cabins (rearview mirror, sun visors, resting wipers, center console, climate dials, gear shifter, column stalks, bus overhead mirror, switches, grab rail).
+  - Asset Inspector interactive controls for wheel spin, steering angle, headlights, brake, reverse, and hazards.
