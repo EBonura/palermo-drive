@@ -1,11 +1,17 @@
 ﻿import assert from 'node:assert/strict';
-import { settingRowMarkup, bindSettingRows } from '../../src/ui/settings.js';
+import { settingRowMarkup, settingChoicesMarkup, bindSettingRows } from '../../src/ui/settings.js';
 
 const language = { key: 'lang', label: 'language', type: 'seg', vals: [['it', null, 'Sicilianu'], ['en', null, 'English']] };
 const slider = { key: 'volume', label: 'volume', type: 'slider', min: 0, max: 1, fmt: v => Math.round(v * 100) + '%' };
 assert.match(settingRowMarkup(language), /data-v="it"/);
 assert.doesNotMatch(settingRowMarkup(language, { label: false }), /pd-lab/);
 assert.match(settingRowMarkup(slider), /aria-valuemax="1"/);
+const station = { vals: [['one', null, 'Rock & roll', 'Radio "One"']] };
+const stationHtml = settingChoicesMarkup(station, { groupClass: 'pd-welnet pd-welst3', buttonClass: '', attribute: 'st', escape: s => String(s).replaceAll('&', '&amp;').replaceAll('"', '&quot;') });
+assert.match(stationHtml, /data-st="one"/);
+assert.match(stationHtml, /Rock &amp; roll/);
+assert.doesNotMatch(stationHtml, /data-v=/);
+
 const button = value => ({ dataset: { v: value }, attrs: {}, getAttribute(k) { return this.attrs[k]; }, setAttribute(k, v) { this.attrs[k] = v; } });
 const it = button('it'), en = button('en'), secondIt = button('it');
 const fill = { style: {} }, thumb = { style: {} }, value = {}, range = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };

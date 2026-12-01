@@ -1,10 +1,16 @@
 ﻿import { setPressed } from './components.js';
 
+// Choice markup is shared by the options and welcome screens. The caller owns
+// selection and action handling, so these controls do not duplicate state.
+export function settingChoicesMarkup(option, { groupClass = 'pd-seg', buttonClass = 'pd-segb', attribute = 'v', title = false, escape = String } = {}) {
+  return `<div class="${groupClass}" role="group">${option.vals.map(v => `<button${buttonClass ? ` class="${buttonClass}"` : ''} data-nav type="button" data-${attribute}="${escape(v[0])}" aria-pressed="false"${title && v[3] ? ` title="${escape(v[3])}"` : ''}><span ${v[1] ? `data-k="${v[1]}"` : ''}>${escape(v[2] || '')}</span></button>`).join('')}</div>`;
+}
+
 // The screen supplies labels and optional specialised controls; it owns the values.
 export function settingRowMarkup(option, { control, className = '', label = true } = {}) {
   const heading = label ? `<div class="pd-lab"><span data-k="${option.label}" data-two></span>${option.type === 'slider' ? '<span class="pd-val"></span>' : ''}</div>` : '';
   const body = control ?? (option.type === 'seg'
-    ? `<div class="pd-seg" role="group">${option.vals.map(v => `<button class="pd-segb" data-nav type="button" data-v="${v[0]}" aria-pressed="false"><span ${v[1] ? `data-k="${v[1]}"` : ''}>${v[2] || ''}</span></button>`).join('')}</div>`
+    ? settingChoicesMarkup(option)
     : `<div class="pd-slider" data-nav role="slider" tabindex="0" aria-valuemin="${option.min}" aria-valuemax="${option.max}"><div class="pd-track"><div class="pd-fill"></div></div><div class="pd-thumb"></div></div>`);
   return `<div class="pd-row${className ? ` ${className}` : ''}" data-opt="${option.key}">${heading}${body}</div>`;
 }

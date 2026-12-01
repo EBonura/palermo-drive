@@ -23,7 +23,7 @@
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
-import { formatClock, missionDistance } from './hud.js';
+import { formatClock, missionDistance, resultCard } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, rng } from './core.js';
 import { JOBS, KIND_COLOR } from './event-calls.js';
@@ -454,10 +454,10 @@ export default function setup(X) {
     X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; X.guide.off(); X.aim(0, 0, false);
     const d = e.dest, dx = d.vx - d.x, dz = d.vz - d.z, dl = Math.hypot(dx, dz) || 1, step = ok ? Math.min(dl, 7) : 9;
     e.chars.forEach((c, i) => { pedestrians.detach(c.id); c.seated = false; pedestrians.walkTo(c.id, ok ? d.x + dx / dl * step + i * 0.8 : car.x + Math.sin(car.th + 1.2 + i) * 9, ok ? d.z + dz / dl * step : car.z + Math.cos(car.th + 1.2 + i) * 9, ok ? 2.2 : 3.2); });
-    if (!ok) { X.say(tx(L.late), X.seatPos, 0.4); hud.result(`<h3>${esc(tx(L.timeUp))}</h3><div class="row"><span>${esc(tx(L.noPay))}</span></div>`, 3); e.total = 0; return; }
+    if (!ok) { X.say(tx(L.late), X.seatPos, 0.4); hud.result(resultCard(tx(L.timeUp), [[tx(L.noPay)]]), 3); e.total = 0; return; }
     const frac = clamp(e.left / e.limit, 0, 1), speedTip = Math.round(e.base * 1.4 * frac * 2) / 2, total = e.base + e.tips + speedTip;
     e.total = total; X.addFare(total); X.say(tx(L.arrive), X.seatPos, 0.8);
-    hud.result(`<h3>${esc(d.name)}</h3><div class="row"><span>${esc(tx(L.fare))}</span><span>${eur(e.base)}</span></div><div class="row"><span>${esc(tx(L.tipQ))}</span><span>+ ${eur(speedTip)}</span></div><div class="row tot"><span>${esc(tx(L.total))}</span><span>${eur(total)}</span></div>`, 4.2);
+    hud.result(resultCard(d.name, [[tx(L.fare), eur(e.base)], [tx(L.tipQ), '+ ' + eur(speedTip)], [tx(L.total), eur(total), true]]), 4.2);
     if (total >= e.base * 1.4) hud.burst();
   };
   const ride = () => {

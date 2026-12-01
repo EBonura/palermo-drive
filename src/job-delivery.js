@@ -12,7 +12,7 @@
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
-import { formatClock, missionDistance } from './hud.js';
+import { formatClock, missionDistance, resultCard } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { JOBS, KIND_COLOR } from './event-calls.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
@@ -155,17 +155,14 @@ export default function setup(X) {
     beacon.show(false); if (r.marker) { X.dropMarker(r.marker); r.marker = null; } X.guide.off(); X.aim(0, 0, false);
     if (!ok) {
       r.mesh.visible = false;
-      hud.result(`<h3>${esc(tx(L.late))}</h3><div class="row"><span>${esc(tx(L.cold))}</span></div>`, 3);
+      hud.result(resultCard(tx(L.late), [[tx(L.cold)]]), 3);
       return;
     }
     const bonus = Math.round(r.base * 0.9 * clamp(r.left / r.limit, 0, 1) * 2) / 2, total = r.base + bonus; r.total = total; X.addFare(total);
     r.mesh.visible = false;
     const d = r.dest, sp = X.sideSpot({ x: d.x, z: d.z, dx: d.dx, dz: d.dz, w: d.w }, d.w / 2 + 1.5);   // the customer waits on the kerb and takes the parcel
     if (sp) { r.customer = pedestrians.spawnScripted(randomChoice(['suit', 'suit2', 'signora', 'ragazzo', 'shopper', 'nonno']), sp.x, sp.z); if (r.customer >= 0) { pedestrians.face(r.customer, car.x, car.z); say(tx(randomChoice(THANKS)), X.charHead(r.customer), 0.4); } }
-    hud.result(`<h3>${esc(d.name)}</h3>
-      <div class="row"><span>${esc(tx(L.base))}</span><span>${eur(r.base)}</span></div>
-      <div class="row"><span>${esc(tx(L.bonus))}</span><span>+ ${eur(bonus)}</span></div>
-      <div class="row tot"><span>${esc(tx(L.total))}</span><span>${eur(total)}</span></div>`, 4.2);
+    hud.result(resultCard(d.name, [[tx(L.base), eur(r.base)], [tx(L.bonus), '+ ' + eur(bonus)], [tx(L.total), eur(total), true]]), 4.2);
     if (bonus >= r.base * 0.5) hud.burst();
   }
 }

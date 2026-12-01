@@ -1,4 +1,4 @@
-﻿# UI Engine Architecture
+# UI Engine Architecture
 
 ## Core Modules
 

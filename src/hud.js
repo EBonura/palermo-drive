@@ -16,6 +16,7 @@
 // Not in a zone: the big centre words (countdown, GOL, one at a time by nature), full-screen scenes (gang block, game over, transitions), and what belongs to the world:
 // the balloons (src/shouts.js) and the arrow to the target (event-hud edgeArrow), which keep inside the free part of the screen and go under the zones.
 import { sfx } from './sfx.js';
+import { esc } from './esc.js';
 
 export const zone = name => document.querySelector('#hud .hz-' + name);
 
@@ -29,6 +30,12 @@ export function formatClock(seconds, tenths = false) {
 
 export function missionDistance(metres) {
   return metres >= 1000 ? (metres / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(metres / 5) * 5 + ' m';
+}
+
+// A result panel is data: controllers keep the pay, timing and outcome decisions.
+export function resultCard(title, rows = []) {
+  return `<h3>${esc(title)}</h3>` + rows.map(([label, value, total]) =>
+    `<div class="row${total ? ' tot' : ''}"><span>${esc(label)}</span>${value === undefined ? '' : `<span>${esc(value)}</span>`}</div>`).join('');
 }
 
 export function showRaceResult(state, label, finished, T, hud) {

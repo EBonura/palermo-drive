@@ -1,3 +1,4 @@
+import { resultCard } from './hud.js';
 // The hit job (a job module of the director, docs/missions-director.md): a shady character rings and wants N people knocked over in a time limit. "Prendi tot persone di petto."
 // Nobody to meet, so the offer is instant: it starts the moment the call is answered, wherever the lapa is. The count is the police's own 'pd-chaos' of kind 'knock' (src/police.js
 // sends one for each person sent flying, already thinned there), so the loose 0.25 euro a hit (src/hit-pay.js) is still paid on top while the job runs.
@@ -55,13 +56,9 @@ export default function setup(X) {
     e.phase = 'done'; e.t = 0; e.ok = ok; e.hold = ok ? CARD_T : 3.4; X.setPhase('done');
     if (ok) {
       X.addFare(e.pay);
-      hud.result(`<h3>${T('Fattu!', 'Done!')}</h3>
-        <div class="row"><span>${T('Cristiani nterra', 'People down')}</span><span>${e.n}</span></div>
-        <div class="row tot"><span>${T('Picciuli', 'Pay')}</span><span>${esc(eur(e.pay))}</span></div>`, CARD_T);
+      hud.result(resultCard(T('Fattu!', 'Done!'), [[T('Cristiani nterra', 'People down'), e.n], [T('Picciuli', 'Pay'), eur(e.pay), true]]), CARD_T);
       hud.burst();
-    } else hud.result(`<h3>${T('Truappu lientu', 'Too slow')}</h3>
-        <div class="row"><span>${T('Cristiani nterra', 'People down')}</span><span>${e.got} / ${e.n}</span></div>
-        <div class="row"><span>${T('Nino un paga', 'Nino does not pay')}</span><span></span></div>`, 3.4);
+    } else hud.result(resultCard(T('Truappu lientu', 'Too slow'), [[T('Cristiani nterra', 'People down'), `${e.got} / ${e.n}`], [T('Nino un paga', 'Nino does not pay'), '']]), 3.4);
   };
 
   X.kinds.hit = {

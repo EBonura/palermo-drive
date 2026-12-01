@@ -1,4 +1,4 @@
-import { settingRowMarkup, bindSettingRows } from './ui/settings.js';
+import { settingRowMarkup, settingChoicesMarkup, bindSettingRows } from './ui/settings.js';
 import { menuMarkup } from './ui/menu.js';
 import { setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
@@ -394,7 +394,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     { key: 'volume', tab: 'audio', label: 'volume', type: 'slider', min: 0, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
     { key: 'musicVolume', tab: 'audio', label: 'musicVolume', type: 'slider', min: 0, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
     { key: 'radio', tab: 'audio', label: 'radio', type: 'seg', vals: [['on', 'radioOn'], ['off', 'radioOff']] },
-    { key: 'radioStation', tab: 'audio', label: 'station', type: 'seg', vals: STATIONS.map(x => [x.id, null, x.name.replace(/^Radio /, '')]) },
+    { key: 'radioStation', tab: 'audio', label: 'station', type: 'seg', vals: STATIONS.map(x => [x.id, null, x.name.replace(/^Radio /, ''), x.name]) },
     { key: 'units', tab: 'drive', label: 'units', type: 'seg', vals: [['kmh', null, 'km/h'], ['mph', null, 'mph']] },
     { key: 'camera', tab: 'drive', label: 'camera', type: 'seg', vals: [[0, 'cam0'], [1, 'cam1'], [2, 'cam2'], [3, 'cam3'], [4, 'cam4'], [5, 'cam5'], [6, 'cam6']] },
     { key: 'fov', tab: 'drive', label: 'fov', type: 'slider', min: 50, max: 90, step: 5, fmt: v => v + '°' },
@@ -415,7 +415,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   const stationHTML = o => `<div class="pd-row pd-strow" data-opt="${o.key}">
       <div class="pd-lab"><span data-k="${o.label}" data-two></span></div>
       <div class="pd-stbox">
-        <div class="pd-seg pd-stcards" role="group">${STATIONS.map(x => `<button class="pd-segb pd-stcard" data-nav type="button" data-v="${x.id}" aria-pressed="false" title="${esc(x.name)}"><span>${esc(x.name.replace(/^Radio /, ''))}</span></button>`).join('')}</div>
+        ${settingChoicesMarkup(o, { groupClass: 'pd-seg pd-stcards', buttonClass: 'pd-segb pd-stcard', title: true, escape: esc })}
         <p class="pd-stline"><i class="pd-stair" data-k="onAir" hidden></i><span class="pd-stdesc"></span><button class="pd-stinfo" type="button" aria-expanded="false" aria-label="Diritti della musica · Music rights" title="Diritti della musica · Music rights">i</button></p>
       </div>
       <p class="pd-stnote" hidden data-k="stationRights"></p>
@@ -530,7 +530,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
         <div class="pd-welnote"></div>
       </div>
       <div class="pd-welsw">
-        <div class="pd-welnet pd-welst3" role="group">${STATIONS.map(x => `<button data-nav data-st="${x.id}" type="button" aria-pressed="false"><span>${esc(x.name.replace(/^Radio /, ''))}</span></button>`).join('')}</div>
+        ${settingChoicesMarkup(OPTS.find(o => o.key === 'radioStation'), { groupClass: 'pd-welnet pd-welst3', buttonClass: '', attribute: 'st', escape: esc })}
         <div class="pd-welradnote"></div>
       </div>
       <div class="pd-welcust">

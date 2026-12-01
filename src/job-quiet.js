@@ -1,3 +1,4 @@
+import { resultCard } from './hud.js';
 // The quiet job (a job module of the director, docs/missions-director.md): the owner's stealth mission. By night, in the worst quarters, carry something to a point inside the quarter
 // without waking it: go slowly and make no noise. Instant offer (nobody to meet: it starts when the call is answered).
 //   OFFERED only at night and only when the lapa is in, or within NEAR_R metres of, an area of danger level 4 or 5 (dangerAt of src/danger.js, the baked grid of the ISTAT outlines:
@@ -92,14 +93,10 @@ export default function setup(X) {
     e.phase = 'done'; e.t = 0; e.ok = ok; e.hold = ok ? CARD_T : FAIL_T; X.setPhase('done'); X.destBeacon.show(false); X.aim(0, 0, false);
     if (ok) {
       X.addFare(e.pay);
-      hud.result(`<h3>${T('Cunsignata, un s’arruspigghiò nuddu', 'Delivered, nobody woke up')}</h3>
-        <div class="row"><span>${esc(e.area || '')}</span><span></span></div>
-        <div class="row tot"><span>${T('Picciuli', 'Pay')}</span><span>${esc(eur(e.pay))}</span></div>`, CARD_T);
+      hud.result(resultCard(T('Cunsignata, un s?arruspigghi? nuddu', 'Delivered, nobody woke up'), [[e.area || '', ''], [T('Picciuli', 'Pay'), eur(e.pay), true]]), CARD_T);
       hud.burst();
-    } else if (why === 'noise') hud.result(`<h3>${T('U quaittiari s’arruspigghiò!', 'The quarter woke up!')}</h3>
-        <div class="row"><span>${T('Truappu scrusciu. Scappa!', 'Too much noise. Run!')}</span><span></span></div>`, FAIL_T);
-    else hud.result(`<h3>${T('Truappu taiddu', 'Too late')}</h3>
-        <div class="row"><span>${T('Gaetano un paga', 'Gaetano does not pay')}</span><span></span></div>`, FAIL_T);
+    } else if (why === 'noise') hud.result(resultCard(T('U quaittiari s?arruspigghi?!', 'The quarter woke up!'), [[T('Truappu scrusciu. Scappa!', 'Too much noise. Run!'), '']]), FAIL_T);
+    else hud.result(resultCard(T('Truappu taiddu', 'Too late'), [[T('Gaetano un paga', 'Gaetano does not pay'), '']]), FAIL_T);
     e.why = why;
   };
 
