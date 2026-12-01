@@ -48,7 +48,7 @@ const EXPECTED = {
   sirens: ['polizia', 'carab'],
   interactions: ['doorOpen', 'doorClose', 'pickup', 'prompt'],
   missions: ['start', 'success', 'fail', 'notification'],
-  ambient: ['street', 'market', 'sea', 'churchBell'],
+  ambient: ['street', 'market', 'sea', 'churchBell', 'stadium'],
 };
 
 assert.deepEqual(listAudioProfiles().sort(), Object.keys(EXPECTED).sort());
@@ -406,6 +406,57 @@ function createMockAudioContext() {
   cityAudio.update(0.2, false);
   assert.equal(cityAudio.debug().built, false);
   assert.equal(createdBufferSources.length, sourcesBeforeDispose);
+
+  // 6. Production wiring: src/stadium-audio.js ambient profile & scoped disposal
+  {
+    MockAudioContext.prototype.createAnalyser = function () {
+      return {
+        fftSize: 256,
+        smoothingTimeConstant: 0.6,
+        connected: [],
+        connect(d) { this.connected.push(d); },
+        getFloatTimeDomainData(buf) { buf.fill(0); },
+      };
+    };
+
+    const { createStadiumAudio } = await import('../../src/stadium-audio.js');
+    const stadiumProfile = getAudioProfile('ambient', 'stadium');
+    const stCtx = new MockAudioContext();
+    const stRadio = { context: stCtx, sfxVolume: 1, volume: 0.5, enabled: true, duck: 1 };
+    const stadiumAudio = createStadiumAudio({ getRadio: () => stRadio });
+
+    assert.deepEqual(stadiumAudio.getProfile(), stadiumProfile);
+    assert.equal(stadiumAudio.active, false);
+
+    const sourcesStart = createdBufferSources.length;
+    stadiumAudio.update(0.1, 0.8, 0.5, 0.2, true);
+    assert.equal(stadiumAudio.active, true);
+    assert.equal(stadiumAudio.debug().built, true);
+    assert.equal(createdBufferSources.length, sourcesStart + 2, 'Stadium noise beds created');
+    assert.equal(createdBufferSources[sourcesStart].loop, stadiumProfile.loop, 'Stadium noise sources respect profile loop');
+
+    // World and radio gains reflect stadium profile volume
+    const expectedWorld = 1 * 1 * 1 * stadiumProfile.volume * 0.8;
+    const expectedRadio = 1 * 1 * 0.5 * stadiumProfile.volume * 0.9;
+    assert.ok(Math.abs(stadiumAudio.debug().world - expectedWorld) < 1e-3,
+      `Expected stadium world gain ~${expectedWorld}, got ${stadiumAudio.debug().world}`);
+    assert.ok(Math.abs(stadiumAudio.debug().radio - expectedRadio) < 1e-3,
+      `Expected stadium radio gain ~${expectedRadio}, got ${stadiumAudio.debug().radio}`);
+
+    // Idempotent disposal via scoped handle
+    const sourcesBeforeStadiumDispose = createdBufferSources.length;
+    assert.equal(stadiumAudio.dispose(), true);
+    assert.equal(stadiumAudio.dispose(), false, 'stadiumAudio.dispose() must be idempotent');
+    assert.equal(stadiumAudio.active, false);
+    assert.equal(stadiumAudio.debug().built, false);
+    assert.equal(createdBufferSources[sourcesStart].stopped, true, 'Stadium noise buffer sources stopped on dispose');
+
+    // Update after dispose does not rebuild audio
+    stadiumAudio.update(0.1, 0.9, 0.8, 0.5, true);
+    assert.equal(stadiumAudio.active, false);
+    assert.equal(stadiumAudio.debug().built, false);
+    assert.equal(createdBufferSources.length, sourcesBeforeStadiumDispose);
+  }
 }
 
-console.log('All audio profile, scoped handle, and production horn/city audio wiring tests passed.');
+console.log('All audio profile, scoped handle, and production horn/city/stadium audio wiring tests passed.');

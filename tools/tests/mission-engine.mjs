@@ -345,6 +345,7 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
   const { default: setupHit } = await import('../../src/job-hit.js');
   const { default: setupQuiet } = await import('../../src/job-quiet.js');
   const { default: setupDelivery, DELIVERY_SHOPS } = await import('../../src/job-delivery.js');
+  const { default: setupWanderer } = await import('../../src/job-wanderer.js');
 
   const createMockX = () => {
     const fares = [];
@@ -600,6 +601,140 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
     delivery.stop();
     assert.equal(delivery.engine.getState(), 'cancelled');
     assert.deepEqual(X.fares, [paidFirst]);
+  }
+
+  // 6d. src/job-wanderer.js lifecycle, multi-leg objectives, idempotent payout, drowned fail, cancel
+  {
+    const X = createMockX();
+    X.car.th = 0;
+    X.now = () => 100;
+    X.calls = { hideBeacon() {} };
+    X.groundAt = () => 0;
+    X.say = () => {};
+    X.proj = () => [200, 0];
+    X.charHead = () => () => ({ x: 0, y: 1.8, z: 0 });
+    X.seatFn = () => () => ({ x: 0, y: 1, z: 0 });
+    X.seatPos = () => ({ x: 0, y: 1, z: 0 });
+    X.addMarker = () => ({ id: 'mw' });
+    X.dropMarker = () => {};
+    X.guide = { to() {}, off() {} };
+    const pedPos = { x: 1, z: -1 };
+    let pedPresent = true;
+    X.pedestrians = {
+      near: () => 20,
+      onKnock() {},
+      face() {},
+      walkTo(_id, x, z) { pedPos.x = x; pedPos.z = z; },
+      attachTo() {},
+      detach() {},
+      remove() {},
+      info: () => (pedPresent ? { x: pedPos.x, y: 0, z: pedPos.z } : null),
+    };
+    let gaveWalkHome = null;
+    X.wanderer = {
+      x: 0,
+      z: 0,
+      id: () => 7,
+      grab: () => 7,
+      give: walkHome => { gaveWalkHome = walkHome; },
+    };
+
+    setupWanderer(X);
+    const wanderer = X.kinds.wanderer;
+    assert.ok(wanderer.engine, 'job-wanderer must wire createMissionEngine');
+
+    const offer = X.directorFns.wanderer(500);
+    assert.ok(offer && offer.who === 'The Sicilian Wanderer');
+
+    // Start -> objective 0: pickup-wanderer
+    wanderer.start();
+    assert.equal(wanderer.engine.getState(), 'active');
+    assert.equal(wanderer.engine.getActiveMission().currentObjectiveIndex, 0);
+    assert.equal(wanderer.engine.getActiveMission().currentObjective.id, 'pickup-wanderer');
+
+    // Stop near wanderer for > 0.35s -> grabs wanderer & starts boarding
+    X.car.x = 0;
+    X.car.z = 0;
+    X.setSpeed(0);
+    wanderer.update(0.4);
+    assert.equal(wanderer.state().phase, 'board');
+
+    // Board finishes -> advances to leg 1 & objective 1: drive-to-castle
+    wanderer.update(0.1);
+    assert.equal(wanderer.state().phase, 'ride');
+    assert.equal(wanderer.state().leg, 1);
+    assert.equal(wanderer.engine.getActiveMission().currentObjectiveIndex, 1);
+    assert.equal(wanderer.engine.getActiveMission().currentObjective.id, 'drive-to-castle');
+
+    // Drive to castle at high speed -> does NOT complete yet
+    const { dest, home } = wanderer.points();
+    X.car.x = dest.x;
+    X.car.z = dest.z;
+    X.setSpeed(10);
+    wanderer.update(0.1);
+    assert.equal(wanderer.engine.getActiveMission().currentObjectiveIndex, 1);
+    assert.equal(wanderer.state().phase, 'ride');
+
+    // Stop at castle -> completes drive-to-castle, enters 'out' speech phase, objective 2: return-to-garraffello
+    X.setSpeed(0);
+    wanderer.update(0.1);
+    assert.equal(wanderer.state().phase, 'out');
+    assert.equal(wanderer.engine.getActiveMission().currentObjectiveIndex, 2);
+    assert.equal(wanderer.engine.getActiveMission().currentObjective.id, 'return-to-garraffello');
+
+    // Run through castle script (15.8s) -> re-boards for return leg
+    wanderer.update(16.0);
+    assert.equal(wanderer.state().phase, 'board');
+    wanderer.update(0.1);
+    wanderer.update(0.1);
+    assert.equal(wanderer.state().phase, 'ride');
+    assert.equal(wanderer.state().leg, 2);
+
+    // Return to Piazza Garraffello -> completes mission and pays base + steady-footage bonus once
+    X.car.x = home.x;
+    X.car.z = home.z;
+    X.setSpeed(0);
+    const expectedBase = wanderer.state().base;
+    const expectedBumps = wanderer.state().bumps;
+    assert.equal(expectedBumps, 1, 'Hard stop at castle should register 1 steady-footage bump');
+    const expectedBonus = Math.round(expectedBase * 0.4 * Math.max(0, 1 - expectedBumps / 5) * 2) / 2;
+    wanderer.update(0.1);
+    assert.equal(wanderer.engine.getState(), 'completed');
+    assert.equal(wanderer.state().phase, 'drop');
+    assert.equal(gaveWalkHome, true);
+    assert.deepEqual(X.fares, [expectedBase + expectedBonus]);
+    assert.ok(X.results.at(-1).includes('The Sicilian Wanderer'));
+
+    // Repeated updates after completion must never double-pay
+    wanderer.update(0.5);
+    wanderer.engine.step(0.5, { position: { x: home.x, z: home.z } });
+    assert.deepEqual(X.fares, [expectedBase + expectedBonus], 'Wanderer job must not double-pay');
+    wanderer.stop();
+
+    // Drowned failure path during ride
+    X.car.x = 0;
+    X.car.z = 0;
+    pedPos.x = 1;
+    pedPos.z = -1;
+    wanderer.start();
+    wanderer.update(0.4); // goto -> board
+    wanderer.update(0.1); // board -> ride
+    assert.equal(wanderer.state().phase, 'ride');
+    assert.equal(wanderer.engine.getState(), 'active');
+    const endsBefore = X.ends.length;
+    dispatchEvent(new CustomEvent('pd-drowned', {}));
+    assert.equal(wanderer.engine.getState(), 'failed');
+    assert.equal(X.ends.length, endsBefore + 1);
+    assert.equal(X.ends.at(-1), false);
+    assert.deepEqual(X.fares, [expectedBase + expectedBonus], 'Drowning must not grant reward');
+    wanderer.stop();
+
+    // Cancel on stop()
+    wanderer.start();
+    assert.equal(wanderer.engine.getState(), 'active');
+    wanderer.stop();
+    assert.equal(wanderer.engine.getState(), 'cancelled');
+    assert.deepEqual(X.fares, [expectedBase + expectedBonus]);
   }
 }
 

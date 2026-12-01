@@ -4,28 +4,34 @@
 // No node is made per frame: the voices are made once when the lapa comes within hearing, and everything after that is automation (setTargetAtTime / ramps) on them. The drums and
 // the clapping are scheduled a little ahead of the audio clock, like the rave's loop.
 // The same crowd also reaches the car radio card's own channel ("La partita": the crowd through a small speaker plus a whistle and a jingle), which follows the music volume.
-// createStadiumAudio({ getRadio }) -> { update(dt, att, hype, tension, inside), event(name, arg), analyser, active, debug() }
+// createStadiumAudio({ getRadio }) -> { update(dt, att, hype, tension, inside), event(name, arg), dispose(), getProfile(), analyser, active, debug() }
 //   att: 0..1 how loud the stadium is where the lapa is (1 on the pitch, falling away outside); hype: 0..1 how worked up the stands are; tension: 0..1 how close the ball is to a goal.
 //   event(): 'enter' (the referee blows, the stands boo), 'goal', 'groan' (arg true: a wide shot, with whistling), 'cheer' (arg 0..1), 'whistle' (arg: blasts), 'jeer'.
 import { clamp } from './math.js';
 import { audioGain, audioFilter } from './sfx.js';
+import { getAudioProfile, createScopedAudioHandle } from './audio-profiles.js';
 const BPM = 112;
 const KICK = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];     // the big drum on every beat
 const CLAP = [1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 0];     // "ale ale ale ale ... ro-sa-ne-ro": eight hands' worth of claps in two groups
 
 export function createStadiumAudio({ getRadio }) {
-  const debugOn = location.search.includes('debug');
-  let ctx = null, g = null, noiseBuf = null, timer = 0, nextT = 0, step = 0, quietT = 0, applyT = 0, clapI = 0, srcs = [];
+  const debugOn = typeof location !== 'undefined' && location.search.includes('debug');
+  const stadiumProfile = getAudioProfile('ambient', 'stadium');
+  const stadiumVol = stadiumProfile ? stadiumProfile.volume : 1;
+  const stadiumLoop = stadiumProfile ? stadiumProfile.loop : true;
+  let ctx = null, g = null, noiseBuf = null, timer = 0, nextT = 0, step = 0, quietT = 0, applyT = 0, clapI = 0, srcs = [], disposed = false;
   const L = { att: 0, hype: 0, tension: 0, inside: false };
+  const stadiumHandle = createScopedAudioHandle(teardown);
 
   function build() {
+    if (disposed) return false;
     const r = getRadio(), c = r && r.context; if (!c) return false;   // no radio context yet: nobody has tapped the game
     ctx = c; srcs = [];
     if (!noiseBuf || noiseBuf.sampleRate !== ctx.sampleRate) {   // two seconds of white noise, shared by every noise voice
       noiseBuf = ctx.createBuffer(1, Math.round(ctx.sampleRate * 2), ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
     const osc = (type, f) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.start(); srcs.push(o); return o; };
-    const noise = off => { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(0, off); srcs.push(s); return s; };
+    const noise = off => { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = stadiumLoop; s.start(0, off); srcs.push(s); return s; };
     const lfo = (f, amt, param) => { const o = osc('sine', f), a = audioGain(ctx, amt); o.connect(a); a.connect(param); };
     const mute = audioGain(ctx, 0); mute.connect(ctx.destination);   // some browsers only run an analyser that reaches the output: this branch is silent
 
@@ -68,6 +74,7 @@ export function createStadiumAudio({ getRadio }) {
 
     g = { bus, wLP, wG, comp, rG, an, wM, rM, mur, roar, bu, fz, tens, vox, claps, bo, bg, hg, wV, cats, jo, jg, mute };
     nextT = ctx.currentTime + 0.1; step = 0; applyT = 0; apply(); timer = setInterval(schedule, 40);
+    stadiumHandle.start();
     return true;
   }
   function teardown() {
@@ -126,7 +133,7 @@ export function createStadiumAudio({ getRadio }) {
   }
 
   function event(name, arg) {
-    if (!g || !ctx) return;
+    if (disposed || !g || !ctx) return;
     const t = ctx.currentTime;
     if (name === 'goal') {
       shape(g.bu.o.gain, t, [[0.3, 2.4], [2.4, 2.4], [4, 0]]); shape(g.fz.o.gain, t, [[0.3, 1], [2.2, 1], [3.5, 0]]);
@@ -156,8 +163,8 @@ export function createStadiumAudio({ getRadio }) {
   // ---- the audio parameters, about 12 times a second from the scheduler's timer (so they follow the pause menu too, which stops the game's own update)
   function apply() {
     const t = ctx.currentTime, r = getRadio(), vol = r ? r.sfxVolume : 0.8, mus = r ? r.volume : 0.5, radioOn = r ? r.enabled : true, dk = r && Number.isFinite(r.duck) ? r.duck : 1;
-    const att = L.att, hype = L.hype, tn = L.tension, e = 0.3 + 0.7 * hype, tc = 0.15, quiet = document.hidden ? 0 : 1;
-    g.wG.gain.setTargetAtTime(quiet * dk * vol * att, t, tc);
+    const att = L.att, hype = L.hype, tn = L.tension, e = 0.3 + 0.7 * hype, tc = 0.15, quiet = (typeof document !== 'undefined' && document.hidden) ? 0 : 1;
+    g.wG.gain.setTargetAtTime(quiet * dk * vol * stadiumVol * att, t, tc);
     g.wLP.frequency.setTargetAtTime(700 + 8500 * Math.pow(att, 1.3), t, tc);
     g.mur.o.gain.setTargetAtTime(0.4 + 0.7 * e + 0.5 * tn, t, tc);
     g.roar.o.gain.setTargetAtTime(0.1 + 0.8 * hype + 1.2 * tn * tn, t, tc);
@@ -165,18 +172,31 @@ export function createStadiumAudio({ getRadio }) {
     g.tens.o.gain.setTargetAtTime(0.4 * Math.pow(tn, 1.5), t, 0.25);
     for (let i = 0; i < 3; i++) g.tens.os[i].frequency.setTargetAtTime((150 + 140 * tn) * g.tens.ks[i], t, 0.3);
     g.tens.f1.frequency.setTargetAtTime(520 + 300 * tn, t, 0.3); g.tens.f2.frequency.setTargetAtTime(1050 + 500 * tn, t, 0.3);
-    g.rG.gain.setTargetAtTime(L.inside && radioOn ? quiet * dk * mus * 0.9 : 0, t, tc);
+    g.rG.gain.setTargetAtTime(L.inside && radioOn ? quiet * dk * mus * stadiumVol * 0.9 : 0, t, tc);
   }
 
   // ---- called every frame while the lapa is anywhere near: what the stadium says now, and building / throwing away the voices
   function update(dt, att, hype, tension, inside) {
+    if (disposed) return;
     L.att = att; L.hype = hype; L.tension = tension; L.inside = inside;
     if (!ctx) { if (att > 0.02) build(); }
-    else if (att < 0.004 && !inside) { if ((quietT += dt) > 5) teardown(); } else quietT = 0;
+    else if (att < 0.004 && !inside) { if ((quietT += dt) > 5) stadiumHandle.stop(); } else quietT = 0;
+  }
+
+  function dispose() {
+    if (disposed) return false;
+    disposed = true;
+    const wasPlaying = stadiumHandle.isPlaying();
+    stadiumHandle.dispose();
+    if (!wasPlaying) teardown();
+    return true;
   }
 
   return {
-    update, event,
+    update,
+    event,
+    dispose,
+    getProfile: () => stadiumProfile,
     get analyser() { return g ? g.an : null; },
     get active() { return !!ctx; },
     debug() {

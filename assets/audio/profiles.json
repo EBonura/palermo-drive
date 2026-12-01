@@ -27,6 +27,7 @@
     "street": { "volume": 0.55, "loop": true, "spatial": false },
     "market": { "volume": 0.65, "loop": true, "spatial": true },
     "sea": { "volume": 0.45, "loop": true, "spatial": true },
-    "churchBell": { "volume": 0.7, "loop": false, "spatial": true }
+    "churchBell": { "volume": 0.7, "loop": false, "spatial": true },
+    "stadium": { "volume": 0.85, "loop": true, "spatial": true }
   }
 }
