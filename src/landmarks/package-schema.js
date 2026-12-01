@@ -5,6 +5,7 @@ import { validatePaintedChurch, linkPaintedChurch } from './painted-church-schem
 import { validateFacadePalace, linkFacadePalace } from './facade-palace-schema.js';
 import { sculpturalPartFields, validateSculpturalPart } from './sculptural-parts-schema.js';
 import { ruinedPartFields, validateRuinedPart } from './ruined-schema.js';
+import { linkPassageParts, passagePartFields, validatePassage, validatePassagePart } from './passage-schema.js';
 
 const finite = value => Number.isFinite(value) && Math.abs(value) <= 100000;
 const vector = (value, length) => Array.isArray(value) && value.length === length && value.every(finite);
@@ -113,11 +114,12 @@ function parts(items, materials, footprint, regions, field, fail) {
       'pointed-band': ['radius', 'outer', 'spring', 'segments'], vault: ['radius', 'spring', 'depth', 'segments'],
       ...sculpturalPartFields,
       ...ruinedPartFields,
+      ...passagePartFields,
     };
     const kind = item?.kind;
     if (!Object.prototype.hasOwnProperty.call(partFields, kind)) fail(path + '.kind', 'unsupported landmark primitive');
-    validateFields(item, [...common, ...partFields[kind]], path, fail);
-    if (!materials.has(item.material)) fail(path + '.material', 'expected a declared material key');
+    validateFields(item, [...(kind === 'architecture' ? ['kind'] : common), ...partFields[kind]], path, fail);
+    if (kind !== 'architecture' && !materials.has(item.material)) fail(path + '.material', 'expected a declared material key');
     if (item.tint !== undefined && !isHexColor(item.tint)) fail(path + '.tint', 'expected a hex RGB tint');
     if (kind === 'rail' && item.material !== 'rail') fail(path + '.material', 'expected the shared iron rail material');
     if (item.noAo !== undefined && typeof item.noAo !== 'boolean') fail(path + '.noAo', 'expected a boolean');
@@ -128,7 +130,9 @@ function parts(items, materials, footprint, regions, field, fail) {
       elevation(item.atElevation, path + '.atElevation', fail, regions);
       if (item.atElevation.footprint && !footprint) fail(path + '.atElevation.footprint', 'expected a footprint');
     }
-    if (Object.prototype.hasOwnProperty.call(sculpturalPartFields, kind)) {
+    if (Object.prototype.hasOwnProperty.call(passagePartFields, kind)) {
+      validatePassagePart(item, path, fail);
+    } else if (Object.prototype.hasOwnProperty.call(sculpturalPartFields, kind)) {
       validateSculpturalPart(item, path, fail);
     } else if (Object.prototype.hasOwnProperty.call(ruinedPartFields, kind)) {
       validateRuinedPart(item, path, fail, {
@@ -298,7 +302,7 @@ function shoreline(definition, fail) {
 
 export function validateLandmarkPackage(definition, fail) {
   validateFields(definition, ['schemaVersion', 'id', 'category', 'generator', 'dependencies', 'footprint', 'placement',
-    'elevation', 'materials', 'materialLibrary', 'components', 'groups', 'layout', 'shoreProfile', 'church', 'palace', 'terrainRegions', 'coastalGroups', 'solids', 'centro'], 'definition', fail);
+    'elevation', 'materials', 'materialLibrary', 'components', 'groups', 'layout', 'shoreProfile', 'church', 'palace', 'terrainRegions', 'coastalGroups', 'solids', 'centro', 'passage'], 'definition', fail);
   if (definition.generator !== 'package') fail('generator', 'expected package');
   const { placement, footprint } = definition;
   validateFields(placement, ['name', 'renderName', 'origin', 'radius', 'skipIds', 'dropWalls', 'walls', 'clearTrees'], 'placement', fail);
@@ -316,6 +320,12 @@ export function validateLandmarkPackage(definition, fail) {
   if (placement.clearTrees !== undefined && (!Array.isArray(placement.clearTrees) ||
     !placement.clearTrees.every(circle => vector(circle, 3) && isPositive(circle[2])))) {
     fail('placement.clearTrees', 'expected world-space X/Z clearing circles');
+  }
+  if (definition.passage !== undefined) {
+    if (placement.walls !== undefined || ['centro', 'church', 'palace', 'layout'].some(key => definition[key] !== undefined)) {
+      fail('passage', 'expected an assembly with walls derived from its passage');
+    }
+    validatePassage(definition.passage, fail);
   }
   if (definition.centro !== undefined) {
     for (const key of ['footprint', 'elevation', 'materials', 'materialLibrary', 'components', 'groups', 'layout', 'shoreProfile', 'church', 'palace', 'terrainRegions', 'coastalGroups', 'solids']) {
@@ -376,7 +386,7 @@ export function validateLandmarkPackage(definition, fail) {
   }
   if (definition.elevation.footprint && !footprint) fail('elevation.footprint', 'expected a footprint');
   if (definition.elevation.base) fail('elevation.base', 'the model elevation cannot depend on itself');
-  if (definition.materialLibrary !== undefined && !['monument-atlas', 'coastal-facades', 'historic-gate', 'ruined-masonry', 'round-two-gates', 'tower-arches'].includes(definition.materialLibrary)) {
+  if (definition.materialLibrary !== undefined && !['monument-atlas', 'coastal-facades', 'historic-gate', 'ruined-masonry', 'round-two-gates', 'tower-arches', 'cut-through-palace'].includes(definition.materialLibrary)) {
     fail('materialLibrary', 'unknown landmark material library');
   }
   const materialKeys = new Set(['flat', 'stone', 'plaster', 'tufa', 'marble', 'tile', 'lead', 'red', 'earth', 'rock', 'dark', 'rail']);
@@ -393,6 +403,9 @@ export function validateLandmarkPackage(definition, fail) {
   }
   if (definition.materialLibrary === 'ruined-masonry') materialKeys.add('g2Rubble');
   if (definition.materialLibrary === 'tower-arches') materialKeys.add('g2Cubula');
+  if (definition.materialLibrary === 'cut-through-palace') {
+    for (const key of ['cuCentre', 'cuWing', 'cuSide', 'cuLining', 'cuFloor', 'cuCol', 'cuRail', 'cuLamp']) materialKeys.add(key);
+  }
   if (definition.materialLibrary === 'round-two-gates') {
     materialKeys.add('g1VicF');
     materialKeys.add('g1LeoF');
@@ -488,9 +501,10 @@ export function validateLandmarkPackage(definition, fail) {
     if (group.parts !== undefined) parts(group.parts, materialKeys, footprint, regions, path + '.parts', fail);
     else if (!reused.has(group.component)) fail(path + '.component', 'unknown landmark component');
     const activeParts = group.parts ?? definition.components[group.component];
-    if (group.frame && activeParts.some(item => ['prism', 'shell', 'plan-cap', 'hip-roof', 'rock-outcrop', 'ruined-wall', 'rubble-apron'].includes(item.kind) || item.atElevation)) {
-      fail(path + '.frame', 'footprint prisms already use world coordinates');
+    if (group.frame && activeParts.some(item => ['prism', 'shell', 'plan-cap', 'hip-roof', 'rock-outcrop', 'ruined-wall', 'rubble-apron', 'ground-grid'].includes(item.kind) || item.atElevation)) {
+      fail(path + '.frame', 'these parts already use world coordinates');
     }
+    if (!group.frame && activeParts.some(item => item.kind === 'architecture')) fail(path + '.frame', 'architectural references require a local frame');
     const cabin = definition.layout?.pattern === 'cabins';
     if (cabin ? activeParts.length !== 2 || activeParts.some((item, index) =>
       item.kind !== 'cabin-atlas' || item.material !== ['mnCabW', 'mnCabR'][index])
@@ -506,6 +520,7 @@ export function validateLandmarkPackage(definition, fail) {
 }
 
 export function linkLandmarkPackage(definition, get, fail) {
+  linkPassageParts(definition, get, fail);
   if (definition.footprint !== undefined && !Object.prototype.hasOwnProperty.call(
     get('landmark-footprints').footprints, definition.footprint,
   )) fail('footprint', 'unknown landmark footprint key');

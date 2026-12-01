@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { cpus, tmpdir } from 'node:os';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -46,9 +46,11 @@ function dispose(group) {
 
 async function load(directory, baseline = false) {
   const asset = file => import(pathToFileURL(path.join(directory, 'src', file)).href);
-  const [{ hooks }, kit, { ARCO_CUTO }, { POSTE }, { PONTE_AMM: PONTE }, { POLITEAMA }, { R2_G1 }, { CENTRO_LANDMARKS }] =
-    await Promise.all(['core.js', 'lmc-kit.js', 'lmc-cuto.js', 'lmc-poste.js', 'lmc-g.js', 'lmc-a.js',
+  const cutoSource = existsSync(path.join(directory, 'src', 'lmc-cuto.js')) ? 'lmc-cuto.js' : 'landmarks/package-builder.js';
+  const [{ hooks }, kit, cuto, { POSTE }, { PONTE_AMM: PONTE }, { POLITEAMA }, { R2_G1 }, { CENTRO_LANDMARKS }] =
+    await Promise.all(['core.js', 'lmc-kit.js', cutoSource, 'lmc-poste.js', 'lmc-g.js', 'lmc-a.js',
       'lmc-r2-g1.js', 'landmarks.js'].map(asset));
+  const ARCO_CUTO = cuto.ARCO_CUTO ?? cuto.landmarkPackage('landmark-arco-di-cuto');
   hooks.ground = (x, z) => 12 + x / 1024 - z / 2048;
   const build = model => model.build({ skip: new Set() });
   // Warm the actual marble and masonry material definitions in both module graphs.

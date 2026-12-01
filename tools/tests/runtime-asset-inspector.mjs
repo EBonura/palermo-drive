@@ -151,6 +151,9 @@ try {
   const passageFrame = JSON.parse(await page.$eval('#component-details', element => element.textContent));
   assert.equal(passageFrame.worldMatrix.length, 16);
   assert.ok(passageFrame.material.length);
+  await page.select('#asset', 'landmark-arco-di-cuto');
+  await page.waitForFunction(() => /landmark-arco-di-cuto \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
+  assert.equal(await page.$eval('#colliders', element => element.disabled), false);
   await page.select('#asset', 'player-rig-vespa');
   await page.waitForFunction(() => /player-rig-vespa \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
   assert.equal(await page.$eval('#composition', element => element.hidden), false);

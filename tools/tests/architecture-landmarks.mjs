@@ -59,7 +59,10 @@ globalThis.document = {
 
 const { hooks } = await import('../../src/core.js');
 hooks.ground = (x, z) => 12 + x / 1024 - z / 2048;
-const { ARCO_CUTO, CUTO_PASSAGE } = await import('../../src/lmc-cuto.js');
+const { getLandmarkPackage, landmarkPackage } = await import('../../src/landmarks/package-builder.js');
+const { passageNavigation } = await import('../../src/landmarks/passage-parts.js');
+const ARCO_CUTO = landmarkPackage('landmark-arco-di-cuto');
+const CUTO_PASSAGE = passageNavigation(getLandmarkPackage('landmark-arco-di-cuto').passage);
 const { PONTE_AMM } = await import('../../src/lmc-g.js');
 const { POLITEAMA, SANTUARIO } = await import('../../src/lmc-a.js');
 const { POSTE } = await import('../../src/lmc-poste.js');

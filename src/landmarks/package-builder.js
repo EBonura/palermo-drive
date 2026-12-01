@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { emitArchitecturalPart, emitPassagePart, passageWalls } from './passage-parts.js';
+import { preparePassagePalaceMaterials } from './cuto-materials.js';
 import { architectureArchGeometry, archInfillShape, pointedArchBand } from '../architecture/generators.js';
 import { entries } from '../engine/assets/compiled.js';
 import { FP } from '../landmark-footprints.js';
@@ -160,6 +162,7 @@ export function landmarkPackageFrames(definition, { terrain = groundY, footprint
 }
 
 function emitPart(item, matrix, base, outline, profile) {
+  if (item.kind === 'architecture') return emitArchitecturalPart(item, matrix);
   const options = {};
   if (matrix) options.M = matrix;
   if (item.tint !== undefined) options.c = item.tint;
@@ -174,7 +177,9 @@ function emitPart(item, matrix, base, outline, profile) {
     options.p = [x, item.atElevation ? profile.elevation(item.atElevation, base) : matrix ? y : base + y, z];
   }
   const { material } = item;
-  if (item.kind === 'rock-outcrop' || item.kind === 'ruined-wall' || item.kind === 'rubble-apron') {
+  if (item.kind === 'interior-vault' || item.kind === 'arch-panel' || item.kind === 'ground-grid') {
+    emitPassagePart(item, options, profile?.terrain);
+  } else if (item.kind === 'rock-outcrop' || item.kind === 'ruined-wall' || item.kind === 'rubble-apron') {
     emitRubblePart(item, spec => profile.elevation(spec, base), profile.terrain);
   } else if (Object.prototype.hasOwnProperty.call(sculpturalPartEmitters, item.kind)) {
     sculpturalPartEmitters[item.kind](item, options);
@@ -329,6 +334,7 @@ export function buildLandmarkPackage(definition, { terrain = groundY, footprints
   }
   initShared();
   if (definition.materialLibrary === 'coastal-facades') prepareSeafrontMaterials();
+  else if (definition.materialLibrary === 'cut-through-palace') preparePassagePalaceMaterials(definition);
   else if (definition.materialLibrary === 'round-two-gates') prepareRoundTwoGateMaterials();
   else if (definition.materialLibrary === 'ruined-masonry') defRubble();
   else if (definition.materialLibrary === 'tower-arches') prepareTowerArchMaterials();
@@ -410,5 +416,6 @@ export function landmarkPackage(id, options = {}) {
   // The world wall grid annotates each segment with its terrain-dependent top.
   if (placement.dropWalls) descriptor.dropWalls = [...placement.dropWalls];
   if (placement.walls) descriptor.walls = placement.walls.map(segment => segment.slice());
+  else if (definition.passage) descriptor.walls = passageWalls(definition.passage);
   return descriptor;
 }

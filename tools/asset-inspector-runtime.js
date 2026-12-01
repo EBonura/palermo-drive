@@ -76,6 +76,10 @@ export async function buildRuntimePreview(definition) {
   });
   const dispose = object => object.traverse(child => child.geometry?.dispose());
   const walls = [...(definition.placement.walls ?? []), ...(definition.centro?.passage?.walls ?? [])];
+  if (definition.passage) {
+    const { passageWalls } = await import('../src/landmarks/passage-parts.js');
+    walls.push(...passageWalls(definition.passage));
+  }
   return {
     root, tree: { ...snapshotObject(root, definition.id), children: groups },
     dispose: () => dispose(root), walls,

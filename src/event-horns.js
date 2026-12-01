@@ -9,7 +9,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SNAP } from './event-routes.js';
-import { CUTO_PASSAGE } from './lmc-cuto.js';   // the arch model's own axis: the gate sits in the middle of its passage
+import { getLandmarkPackage } from './landmarks/package-builder.js';
+import { passageNavigation } from './landmarks/passage-parts.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
@@ -17,6 +18,7 @@ import eventPlacesData from '../assets/missions/event-places.json' with { type: 
 const { PAY_X } = economyData;
 const { HORNS_LINES: HL } = missionLinesData;
 const { HORNS } = eventPlacesData;
+const CUTO_PASSAGE = passageNavigation(getLandmarkPackage('landmark-arco-di-cuto').passage);
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const pick = a => a[(Math.random() * a.length) | 0];
@@ -36,7 +38,7 @@ function hornsGeo() {
     P.push(col(g, '#' + tmp.copy(root).lerp(tip, Math.pow((t0 + t1) / 2, 1.4)).getHexString()));
   }
   P.push(col(new THREE.CylinderGeometry(0.5, 0.55, 0.14, 14).translate(0, 0.02, 0), '#5a3b22'), col(new THREE.TorusGeometry(0.5, 0.045, 6, 18).rotateX(Math.PI / 2).translate(0, 0.1, 0), '#d9a441'));
-  const g = mergeGeometries(P); g.scale(1.12, 0.95, 0.95); return g;   // about 4.3 m across, wider than the 3.9 m clear way of the arch (src/lmc-cuto.js), so the tips really reach into its jambs
+  const g = mergeGeometries(P); g.scale(1.12, 0.95, 0.95); return g;   // about 4.3 m across, wider than the 3.9 m clear way of the arch, so the tips reach into its jambs
 }
 
 export function createHornsEvents(X, opts = {}) {
