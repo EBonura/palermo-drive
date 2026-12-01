@@ -245,7 +245,7 @@ export function emitLandmarkParts(parts, matrix, base = 0, outline, profile) {
 
 /** Build the same world-space, per-material batches used by other streamed landmarks. */
 export function buildLandmarkPackage(definition, { terrain = groundY, footprints = FP, prepareMaterials, onlyGroup } = {}) {
-  if (definition.church) return buildPaintedChurch(definition, { terrain, onlyGroup, emitParts: emitLandmarkParts });
+  if (definition.church) return buildPaintedChurch(definition, { terrain, footprints, onlyGroup, emitParts: emitLandmarkParts });
   if (definition.palace) return buildFacadePalace(definition, { terrain, footprints, onlyGroup, emitParts: emitLandmarkParts });
   if (onlyGroup !== undefined && !definition.groups.some(group => group.name === onlyGroup)) {
     throw new RangeError('Unknown landmark group ' + onlyGroup);

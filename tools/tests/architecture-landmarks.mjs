@@ -159,10 +159,15 @@ async function geographicFingerprints() {
     'Chiesa di Santa Ninfa dei Crociferi', 'Chiesa di San Matteo al Cassaro',
     "Chiesa di Sant'Anna la Misericordia", 'Chiesa di Santa Maria degli Angeli (La Gancia)',
   ]);
+  const terracedChurchNames = new Set([
+    'Chiesa di San Nicolo da Tolentino', 'Chiesa di San Mattia e Noviziato dei Crociferi',
+    "Chiesa di Sant'Antonio abate", 'Chiesa di Santa Maria di Valverde',
+  ]);
   const result = {};
   for (const name of modules) {
     const sites = name === 'lmc-port' ? CITY_LANDMARKS.filter(site => site.name === 'Floating dock')
       : name === 'lmc-batchA' ? CITY_LANDMARKS.filter(site => paintedChurchNames.has(site.name))
+      : name === 'lmc-batchC' ? CITY_LANDMARKS.filter(site => terracedChurchNames.has(site.name))
       : name === 'lmc-r2-p1' ? R2_P1
       : name === 'lmc-r2-p2' ? R2_P2
       : [...new Set(Object.values(await import('../../src/' + name + '.js')).flat().filter(site => active.has(site)))];
@@ -237,7 +242,7 @@ async function urbanFamilyFingerprints() {
 }
 
 const geography = process.argv.includes('--geography');
-// The R2_P2 sites were captured at 4005f15, with their original 78ffa66 renderer and toolkit.
+// R2_P2 and Batch C were captured at 4005f15 and 779bba0 with their original 78ffa66 renderers.
 const palaceChurchMonumentReference = palaceChurchMonument && JSON.parse(readFileSync(new URL(
   './fixtures/palace-church-monument-78ffa66.json', import.meta.url,
 ), 'utf8'));

@@ -1,6 +1,6 @@
 import { isHexColor, isPositive, isUnitInterval, validateFields } from '../engine/assets/validation.js';
 import { coastalGroupKinds, validateCoastalGroup } from './coastal-schema.js';
-import { validatePaintedChurch } from './painted-church-schema.js';
+import { validatePaintedChurch, linkPaintedChurch } from './painted-church-schema.js';
 import { validateFacadePalace, linkFacadePalace } from './facade-palace-schema.js';
 
 const finite = value => Number.isFinite(value) && Math.abs(value) <= 100000;
@@ -451,4 +451,5 @@ export function linkLandmarkPackage(definition, get, fail) {
     }
   }
   if (definition.palace !== undefined) linkFacadePalace(definition, get, fail);
+  if (definition.church !== undefined) linkPaintedChurch(definition, get, fail);
 }
