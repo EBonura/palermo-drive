@@ -18,6 +18,7 @@ const WIDER_CROSSING_ROADS = new Set(wideClasses);
 export const zebraLengthForRoad = road => WIDER_CROSSING_ROADS.has(road?.k) ? WIDE_ZEBRA_LENGTH : LOCAL_ZEBRA_LENGTH;
 
 export function crossingHasPaint(crossing) {
+  if (!crossing) return false;
   const markings = crossing.markings ?? crossing['crossing:markings'];
   return crossing.cr !== 'unmarked' && crossing.den !== 'unmarked' &&
     markings !== 'no' && markings !== 'unmarked';
@@ -150,14 +151,31 @@ function createBuffers() {
   return { laneLine: [], stopLine: [], zebraCrossing: [], directionalArrow: [], parkingBay: [] };
 }
 
-/** Emit one upward-facing paint strip, sampling the road at each corner. */
-export function paintRoadStrip(x0, z0, x1, z1, halfWidth, groundY, elevation, emit) {
+/** Emit one upward-facing paint strip, sampling the road at each corner and splitting on nonlinear slopes. */
+export function paintRoadStrip(x0, z0, x1, z1, halfWidth, groundY, elevation, emit, depth = 0) {
   const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
   if (!(len > 1e-4) || !(halfWidth > 0)) return;
   const nx = -dz / len * halfWidth, nz = dx / len * halfWidth;
   const corners = [[x0 + nx, z0 + nz], [x1 + nx, z1 + nz], [x1 - nx, z1 - nz], [x0 - nx, z0 - nz]]
     .map(([x, z]) => [x, groundY(x, z) + elevation, z]);
-  if (corners.every(p => finite(p[1]))) emit(corners);
+  if (!corners.every(p => finite(p[1]))) return;
+  if (depth < 3 && len > 1.5) {
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+    const ly = groundY(mx + nx, mz + nz) + elevation;
+    const cy = groundY(mx, mz) + elevation;
+    const ry = groundY(mx - nx, mz - nz) + elevation;
+    if (finite(ly) && finite(cy) && finite(ry)) {
+      const linL = (corners[0][1] + corners[1][1]) / 2;
+      const linR = (corners[3][1] + corners[2][1]) / 2;
+      const linC = (linL + linR) / 2;
+      if (Math.abs(ly - linL) > 0.012 || Math.abs(ry - linR) > 0.012 || Math.abs(cy - linC) > 0.012) {
+        paintRoadStrip(x0, z0, mx, mz, halfWidth, groundY, elevation, emit, depth + 1);
+        paintRoadStrip(mx, mz, x1, z1, halfWidth, groundY, elevation, emit, depth + 1);
+        return;
+      }
+    }
+  }
+  emit(corners);
 }
 
 function appendTriangles(target, corners) {
@@ -233,18 +251,21 @@ function appendStops(out, routes, controls, options) {
 }
 
 function appendCrossings(out, routes, crossings, options) {
+  const placed = [];
   for (const crossing of crossings) {
-    if (!finite(+crossing.x) || !finite(+crossing.z) || !crossingHasPaint(crossing)) continue;
+    if (!crossing || !finite(+crossing.x) || !finite(+crossing.z) || !crossingHasPaint(crossing)) continue;
     const hit = nearest(routes, +crossing.x, +crossing.z, options.crossingSnap);
     if (!hit) continue;
+    if (placed.some(p => (p.x - hit.x) ** 2 + (p.z - hit.z) ** 2 < 2.25)) continue;
     const roadWidth = +(hit.route.road.cw || hit.route.road.w || 0);
     if (roadWidth < 3) continue;
     const half = roadWidth / 2;
-    paintZebraCrossing({ ...hit, e1: half, e2: half }, {
+    const bars = paintZebraCrossing({ ...hit, e1: half, e2: half }, {
       groundY: options.groundY, elevation: options.elevation, width: options.zebraStripeWidth,
       gap: options.zebraGap, length: options.zebraLength ?? zebraLengthForRoad(hit.route.road), paintable: options.paintable,
       emit: corners => appendTriangles(out.zebraCrossing, corners),
     });
+    if (bars > 0) placed.push({ x: hit.x, z: hit.z });
   }
 }
 

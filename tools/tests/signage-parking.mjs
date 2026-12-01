@@ -60,4 +60,6 @@ const singleSizes = pair.map(bay => parkingPaint([bay], () => 0).batches.get('fr
 const shared = parkingPaint(pair, () => 0);
 assert.equal(shared.count, 2);
 assert.ok(shared.batches.get('free').length < singleSizes[0] + singleSizes[1]);
+assert.equal(parkingBays([null, undefined]).length, 0);
+assert.equal(parkingPaint(undefined, () => 0).count, 0);
 console.log('Mapped parking bays: classification, poses, accessible symbol and surface projection passed.');

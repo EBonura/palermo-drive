@@ -18,7 +18,8 @@ const RESERVED_LABELS = new Map([
 // Mapped bay outlines and parking poses share the same footprint.
 export function parkingBays(records = []) {
   const bays = [];
-  for (const record of records) {
+  for (const record of records || []) {
+    if (!record) continue;
     const p = record.p;
     if (!Array.isArray(p) || p.length < 8 || p.length % 2 || !p.every(Number.isFinite)) continue;
     const points = [];
@@ -64,7 +65,7 @@ export function parkingLotBays(lots, mappedBays, contains, supports) {
     const [bounds] = parkingBays([{ p: lot.p }]);
     if (!bounds || bounds.length < 10 || bounds.length * bounds.width > 8000) continue;
     const { points, hx, hz, x, z, width, length } = bounds;
-    if (mappedBays.some(bay => contains(points, bay.x, bay.z))) continue;
+    if ((mappedBays || []).some(bay => contains(points, bay.x, bay.z))) continue;
     const point = (along, side) => [x + along * hx - side * hz, z + along * hz + side * hx];
     const color = lot.fee === 'yes' ? 'paid' : 'free';
     const append = (target, along, side, corners, directionX, directionZ, length, width, parallel = false) => {
@@ -167,12 +168,12 @@ function reservedLabel(vertices, bay, label, surfaceY) {
   stampLetters(rect, [...label].map(letter => RESERVED_LETTERS[letter]), 2.5 * height, width, height);
 }
 
-export function parkingPaint(bays, surfaceY) {
+export function parkingPaint(bays = [], surfaceY) {
   const result = new Map();
   const edges = new Set();
   const pointKey = (x, z) => `${Math.round(x * 1000)},${Math.round(z * 1000)}`;
   let count = 0, official = 0;
-  for (const bay of bays) {
+  for (const bay of bays || []) {
     if (!bay.color) continue;
     if (bay.provenance === 'inferred' && !parkingBayFits(bay, (x, z) => Number.isFinite(surfaceY(x, z)))) continue;
     let vertices = result.get(bay.color);

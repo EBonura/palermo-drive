@@ -38,8 +38,14 @@ for (const [kind, geometry] of geometries) {
   assert.ok(geometry.hasBox && geometry.hasSphere);
 }
 assert.throws(() => createMarkingGeometries({}, batches), /Three.js/);
+assert.equal(crossingHasPaint(null), false);
 assert.equal(crossingHasPaint({ 'crossing:markings': 'no' }), false);
 assert.equal(crossingHasPaint({ cr: 'traffic_signals', markings: 'zebra' }), true);
+const dupCrossings = generateMarkingBatches({
+  roads,
+  crossings: [{ x: 0.5, z: 20, cr: 'marked' }, { x: 0.6, z: 20.4, cr: 'marked' }],
+}, { groundY });
+assert.equal(dupCrossings.zebraCrossing.length, batches.zebraCrossing.length, 'duplicate crossings at the same spot do not stack overlapping stripes');
 for (const [direction, sign] of [['left', 1], ['right', -1]]) {
   const arrow = generateMarkingBatches({ arrows: [{ x: 0, z: 0, heading: 0, direction }] }, { groundY });
   const points = arrow.directionalArrow;
@@ -59,10 +65,22 @@ assert.ok(polygons.some(({ corners }) => corners[1][2] < 0), 'an obstacle clips 
 assert.ok(polygons.some(({ corners }) => Math.abs(corners[1][2] - corners[0][2] - 3.2) < 1e-8),
   'an unobstructed bar on a linear grade uses one quad');
 assert.equal(paintZebraCrossing(zebra, { groundY, paintable: () => false, emit: assert.fail }), 0);
+let linearQuads = 0;
 paintRoadStrip(0, 0, 0, 2, 0.15, groundY, 0.035, corners => {
+  linearQuads++;
   for (const [x, y, z] of corners) assert.equal(y, groundY(x, z) + 0.035);
   const [a, b, c] = corners;
   assert.ok((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0);
 });
+assert.equal(linearQuads, 1, 'linear grade strip emits a single quad');
+const crestY = (_x, z) => Math.sin(z * Math.PI / 6) * 0.18;
+const crestQuads = [];
+paintRoadStrip(0, 0, 0, 6, 0.15, crestY, 0.035, corners => crestQuads.push(corners));
+assert.ok(crestQuads.length >= 4, 'nonlinear sloped strip subdivides to follow road crests without dipping below asphalt');
+for (const corners of crestQuads) {
+  for (const [x, y, z] of corners) assert.ok(Math.abs(y - (crestY(x, z) + 0.035)) < 1e-8);
+  const [a, b, c] = corners;
+  assert.ok((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0);
+}
 
 console.log('Signage markings passed: deterministic road paint, signals, crossings, arrows, parking, terrain projection and batched geometry.');
