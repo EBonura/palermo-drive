@@ -64,7 +64,6 @@ const { PONTE_AMM } = await import('../../src/lmc-g.js');
 const { POLITEAMA, SANTUARIO } = await import('../../src/lmc-a.js');
 const { POSTE } = await import('../../src/lmc-poste.js');
 const { R2_G1 } = await import('../../src/lmc-r2-g1.js');
-const { R2_P1 } = await import('../../src/lmc-r2-p1.js');
 const { BATCH_I } = await import('../../src/lmc-batchI.js');
 const { BATCH_J } = await import('../../src/lmc-batchJ.js');
 const { CENTRO_LANDMARKS } = await import('../../src/landmarks.js');
@@ -123,13 +122,17 @@ function snapshot(landmark, allowEmpty) {
   return { placement: { ...placement, replaced: [...firstContext.skip] }, meshes, userData: group.userData };
 }
 
-const landmarks = [
-  ...BATCH_I, ...BATCH_J,
-  ARCO_CUTO, PONTE_AMM, POLITEAMA, POSTE, SANTUARIO,
-  R2_G1.find(landmark => landmark.name === 'Mura delle Cattive'),
-  CENTRO_LANDMARKS.find(landmark => landmark.name === 'Teatro Massimo'),
-  ...R2_P1.filter(landmark => ['Palazzo Utveggio', 'Palazzo Dato', 'Palazzo Ziino'].includes(landmark.name)),
-];
+async function selectedLandmarkFingerprints() {
+  const { R2_P1 } = await import('../../src/lmc-r2.js');
+  const landmarks = [
+    ...BATCH_I, ...BATCH_J,
+    ARCO_CUTO, PONTE_AMM, POLITEAMA, POSTE, SANTUARIO,
+    R2_G1.find(landmark => landmark.name === 'Mura delle Cattive'),
+    CENTRO_LANDMARKS.find(landmark => landmark.name === 'Teatro Massimo'),
+    ...R2_P1.filter(landmark => ['Palazzo Utveggio', 'Palazzo Dato', 'Palazzo Ziino'].includes(landmark.name)),
+  ];
+  return { ...Object.fromEntries(landmarks.map(landmark => [landmark.name, fingerprint(landmark)])), passage: CUTO_PASSAGE };
+}
 function fingerprint(landmark, allowEmpty = false) {
   const { placement, meshes, userData } = snapshot(landmark, allowEmpty);
   return {
@@ -142,6 +145,7 @@ function fingerprint(landmark, allowEmpty = false) {
 
 async function geographicFingerprints() {
   const { CITY_LANDMARKS } = await import('../../src/landmarks-city.js');
+  const { R2_P1 } = await import('../../src/lmc-r2.js');
   const active = new Set(CITY_LANDMARKS);
   const modules = [
     'lmc-batchA', 'lmc-batchB', 'lmc-batchC', 'lmc-batchD', 'lmc-batchE', 'lmc-batchF', 'lmc-batchG',
@@ -159,6 +163,7 @@ async function geographicFingerprints() {
   for (const name of modules) {
     const sites = name === 'lmc-port' ? CITY_LANDMARKS.filter(site => site.name === 'Floating dock')
       : name === 'lmc-batchA' ? CITY_LANDMARKS.filter(site => paintedChurchNames.has(site.name))
+      : name === 'lmc-r2-p1' ? R2_P1
       : [...new Set(Object.values(await import('../../src/' + name + '.js')).flat().filter(site => active.has(site)))];
     assert.ok(sites.length > 0, name + ' owns at least one active landmark');
     // Some city descriptors replace a footprint or pave a forecourt without emitting meshes.
@@ -254,10 +259,8 @@ async function palaceChurchMonumentFingerprints() {
   return { groups, order: sites.map(site => site.name), scenes, treeClear: hash(JSON.stringify(TREE_CLEAR)) };
 }
 const actual = palaceChurchMonument ? await palaceChurchMonumentFingerprints()
-  : urbanFamilies ? await urbanFamilyFingerprints() : packages ? await packageFingerprints() : geography ? await geographicFingerprints() : {
-  ...Object.fromEntries(landmarks.map(landmark => [landmark.name, fingerprint(landmark)])),
-  passage: CUTO_PASSAGE,
-};
+  : urbanFamilies ? await urbanFamilyFingerprints() : packages ? await packageFingerprints()
+    : geography ? await geographicFingerprints() : await selectedLandmarkFingerprints();
 
 if (process.argv.includes('--snapshot')) {
   console.log(JSON.stringify(actual, null, 2));

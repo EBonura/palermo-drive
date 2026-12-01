@@ -1,5 +1,6 @@
 import { isHexColor, isPositive, isUnitInterval, validateFields } from '../engine/assets/validation.js';
 import { validatePaintedChurch } from './painted-church-schema.js';
+import { validateFacadePalace, linkFacadePalace } from './facade-palace-schema.js';
 
 const finite = value => Number.isFinite(value) && Math.abs(value) <= 100000;
 const vector = (value, length) => Array.isArray(value) && value.length === length && value.every(finite);
@@ -12,13 +13,17 @@ const osm = value => typeof value === 'string' && /^[wr]\d+(?:\.\d+)?$/.test(val
 const canvasColor = value => isHexColor(value) ||
   (typeof value === 'string' && /^rgba\(\d{1,3},\d{1,3},\d{1,3},(?:0(?:\.\d+)?|1)\)$/.test(value));
 
-function elevation(value, field, fail) {
-  validateFields(value, ['height', 'terrain', 'base', 'footprint', 'offset'], field, fail);
-  if ([value.height, value.terrain, value.base, value.footprint].filter(part => part !== undefined).length !== 1 ||
+function elevation(value, field, fail, regions) {
+  validateFields(value, ['height', 'terrain', 'base', 'footprint', 'offset', 'region', 'fraction'], field, fail);
+  if ([value.height, value.terrain, value.base, value.footprint, value.region].filter(part => part !== undefined).length !== 1 ||
     (value.height !== undefined && !finite(value.height)) || (value.terrain !== undefined && !pair(value.terrain)) ||
     (value.base !== undefined && value.base !== true) ||
     (value.footprint !== undefined && value.footprint !== 'highest') ||
-    (value.offset !== undefined && !finite(value.offset))) fail(field, 'expected a height, terrain sample or base with optional offset');
+    (value.region === undefined ? value.fraction !== undefined : !regions.has(value.region) || !isUnitInterval(value.fraction)) ||
+    (value.offset !== undefined && !finite(value.offset) &&
+      !(Array.isArray(value.offset) && value.offset.length > 0 && value.offset.length <= 4 && value.offset.every(finite)))) {
+    fail(field, 'expected a height, terrain sample or base with optional offset');
+  }
 }
 
 function painter(texture, field, fail) {
@@ -72,15 +77,16 @@ function painter(texture, field, fail) {
   }
 }
 
-function parts(items, materials, footprint, field, fail) {
+function parts(items, materials, footprint, regions, field, fail) {
   if (!Array.isArray(items) || !items.length || items.length > 256) fail(field, 'expected a bounded nonempty part list');
   for (const [i, item] of items.entries()) {
     const path = field + '.' + i;
     const common = ['kind', 'material', 'tint', 'noAo'];
     const partFields = {
-      bounds: ['bounds', 'repeat', 'yaw', 'pitch', 'roll'], box: ['at', 'size', 'yaw', 'pitch', 'roll'], panel: ['at', 'size', 'uvScale', 'uvOffset'],
+      bounds: ['bounds', 'repeat', 'yaw', 'pitch', 'roll'], box: ['at', 'atElevation', 'size', 'yaw', 'pitch', 'roll', 'ring'], panel: ['at', 'size', 'uvScale', 'uvOffset'],
       triangles: ['vertices', 'uvScale', 'uvOffset'], prism: ['vertical', 'uvHeight'], lathe: ['at', 'profile', 'segments'],
-      cylinder: ['at', 'upper', 'lower', 'height', 'segments', 'open', 'localBase', 'yaw', 'pitch', 'roll'], tube: ['points', 'radius'],
+      cylinder: ['at', 'atElevation', 'upper', 'lower', 'height', 'segments', 'open', 'localBase', 'yaw', 'pitch', 'roll', 'stretch'], tube: ['points', 'radius'],
+      shell: ['bottom', 'height', 'roofTint', 'corniceTint'],
       'cabin-atlas': [],
       sphere: ['at', 'radius', 'segments'],
     };
@@ -91,6 +97,11 @@ function parts(items, materials, footprint, field, fail) {
     if (item.tint !== undefined && !isHexColor(item.tint)) fail(path + '.tint', 'expected a hex RGB tint');
     if (item.noAo !== undefined && typeof item.noAo !== 'boolean') fail(path + '.noAo', 'expected a boolean');
     if (item.at !== undefined && !vector(item.at, 3)) fail(path + '.at', 'expected local X/Y/Z coordinates');
+    if (item.atElevation !== undefined) {
+      if (!item.at || item.at[1] !== 0) fail(path + '.atElevation', 'expected world X/Z placement with a zero Y placeholder');
+      elevation(item.atElevation, path + '.atElevation', fail, regions);
+      if (item.atElevation.footprint && !footprint) fail(path + '.atElevation.footprint', 'expected a footprint');
+    }
     if (kind === 'bounds') {
       const b = item.bounds;
       if (!vector(b, 6) || b[0] === b[1] || b[2] === b[3] || b[4] === b[5]) fail(path + '.bounds', 'expected six nondegenerate directed bounds');
@@ -98,8 +109,15 @@ function parts(items, materials, footprint, field, fail) {
       if (!Array.isArray(item.vertices) || !item.vertices.length || item.vertices.length > 9216 ||
         item.vertices.length % 9 !== 0 || !item.vertices.every(finite)) fail(path + '.vertices', 'expected bounded complete triangles');
     } else if (kind === 'prism') {
-      if (!footprint || !pair(item.vertical) || item.vertical[0] >= item.vertical[1] ||
+      if (!footprint || !Array.isArray(item.vertical) || item.vertical.length !== 2 ||
+        (pair(item.vertical) && item.vertical[0] >= item.vertical[1]) ||
         (item.uvHeight !== undefined && !isPositive(item.uvHeight))) fail(path, 'expected a footprint and positive extrusion span');
+      for (const [index, boundary] of item.vertical.entries()) {
+        if (!finite(boundary)) elevation(boundary, path + '.vertical.' + index, fail, regions);
+      }
+    } else if (kind === 'shell') {
+      if (!footprint || !isPositive(item.height) || (item.bottom !== undefined && !finite(item.bottom)) ||
+        !isHexColor(item.roofTint) || !isHexColor(item.corniceTint)) fail(path, 'expected a footprint, height and roof and cornice tints');
     } else if (kind === 'lathe') {
       if (!Array.isArray(item.profile) || item.profile.length < 2 || item.profile.length > 64 ||
         !item.profile.every(point => pair(point) && point[0] >= 0) ||
@@ -109,6 +127,12 @@ function parts(items, materials, footprint, field, fail) {
       if (![upper, lower, height].every(finite) || upper < 0 || lower < 0 || upper + lower === 0 || height <= 0 ||
         !positiveInt(segments) || segments < 3 || segments > 128 || (open !== undefined && typeof open !== 'boolean') ||
         (localBase !== undefined && !finite(localBase))) fail(path, 'invalid bounded cylinder profile');
+      if (item.stretch !== undefined) {
+        validateFields(item.stretch, ['region', 'padding'], path + '.stretch', fail);
+        if (!regions.has(item.stretch.region) || !finite(item.stretch.padding) || item.stretch.padding < 0 || localBase !== undefined) {
+          fail(path + '.stretch', 'expected a terrain region and optional height padding with ordinary surface projection');
+        }
+      }
     } else if (kind === 'tube') {
       if (!Array.isArray(item.points) || item.points.length < 2 || item.points.length > 64 ||
         !item.points.every(point => vector(point, 3)) || !isPositive(item.radius)) fail(path, 'invalid tube centerline or radius');
@@ -130,6 +154,13 @@ function parts(items, materials, footprint, field, fail) {
       if (!positiveInt(item.repeat.count) || item.repeat.count > 128 || !finite(item.repeat.dx)) {
         fail(path + '.repeat', 'expected [bounded count, X spacing]');
       }
+    }
+    if (item.ring !== undefined) {
+      const { ring } = item;
+      validateFields(ring, ['count', 'radius', 'omit'], path + '.ring', fail);
+      if (!item.at || item.yaw !== undefined || !positiveInt(ring.count) || ring.count > 128 || !isPositive(ring.radius) ||
+        (ring.omit !== undefined && (!Array.isArray(ring.omit) || !ring.omit.every(i => Number.isInteger(i) && i >= 0 && i < ring.count) ||
+          new Set(ring.omit).size !== ring.omit.length || ring.omit.length >= ring.count))) fail(path + '.ring', 'invalid radial repeat');
     }
   }
 }
@@ -176,7 +207,7 @@ function shoreline(definition, fail) {
 
 export function validateLandmarkPackage(definition, fail) {
   validateFields(definition, ['schemaVersion', 'id', 'category', 'generator', 'dependencies', 'footprint', 'placement',
-    'elevation', 'materials', 'materialLibrary', 'components', 'groups', 'layout', 'shoreProfile', 'church'], 'definition', fail);
+    'elevation', 'materials', 'materialLibrary', 'components', 'groups', 'layout', 'shoreProfile', 'church', 'palace', 'terrainRegions'], 'definition', fail);
   if (definition.generator !== 'package') fail('generator', 'expected package');
   const { placement, footprint } = definition;
   validateFields(placement, ['name', 'renderName', 'origin', 'radius', 'skipIds', 'walls', 'clearTrees'], 'placement', fail);
@@ -194,7 +225,7 @@ export function validateLandmarkPackage(definition, fail) {
     fail('placement.clearTrees', 'expected world-space X/Z clearing circles');
   }
   if (definition.church !== undefined) {
-    for (const key of ['footprint', 'elevation', 'materials', 'materialLibrary', 'components', 'groups', 'layout', 'shoreProfile']) {
+    for (const key of ['footprint', 'elevation', 'materials', 'materialLibrary', 'components', 'groups', 'layout', 'shoreProfile', 'palace', 'terrainRegions']) {
       if (definition[key] !== undefined) fail(key, 'painted church packages own their geometry and material profiles');
     }
     validatePaintedChurch(definition.church, fail);
@@ -203,16 +234,36 @@ export function validateLandmarkPackage(definition, fail) {
   if (footprint !== undefined && (!nonempty(footprint) || !definition.dependencies?.includes('landmark-footprints'))) {
     fail('footprint', 'expected a declared footprint dependency');
   }
-  elevation(definition.elevation, 'elevation', fail);
+  if (definition.palace !== undefined) {
+    if (!footprint) fail('footprint', 'expected a palace footprint');
+    for (const key of ['elevation', 'materials', 'materialLibrary', 'components', 'groups', 'layout', 'shoreProfile', 'terrainRegions']) {
+      if (definition[key] !== undefined) fail(key, 'palace packages own their geometry and material profiles');
+    }
+    validateFacadePalace(definition.palace, fail);
+    return;
+  }
+  const regions = new Set();
+  if (definition.terrainRegions !== undefined) {
+    validateFields(definition.terrainRegions, Object.keys(definition.terrainRegions ?? {}), 'terrainRegions', fail);
+    for (const [name, points] of Object.entries(definition.terrainRegions)) {
+      if (!identifier(name) || !(points === 'footprint' ? footprint : Array.isArray(points) && points.length &&
+        points.length <= 128 && points.every(pair))) fail('terrainRegions.' + name, 'expected a bounded terrain sample set');
+      regions.add(name);
+    }
+  }
+  elevation(definition.elevation, 'elevation', fail, regions);
   if (definition.elevation.footprint && !footprint) fail('elevation.footprint', 'expected a footprint');
   if (definition.elevation.base) fail('elevation.base', 'the model elevation cannot depend on itself');
-  if (definition.materialLibrary !== undefined && definition.materialLibrary !== 'monument-atlas') {
+  if (definition.materialLibrary !== undefined && !['monument-atlas', 'coastal-facades'].includes(definition.materialLibrary)) {
     fail('materialLibrary', 'unknown landmark material library');
   }
   const materialKeys = new Set(['flat', 'stone', 'plaster', 'tufa', 'marble', 'tile', 'lead', 'red', 'earth', 'rock', 'dark']);
   if (definition.materialLibrary === 'monument-atlas') {
     materialKeys.add('mnStone');
     materialKeys.add('mnDec');
+  }
+  if (definition.materialLibrary === 'coastal-facades') {
+    for (const key of ['mdlStone', 'mnHull', 'mnTerra', 'mqWall', 'mqFacade', 'hoWall']) materialKeys.add(key);
   }
   if (definition.layout !== undefined || definition.shoreProfile !== undefined) {
     shoreline(definition, fail);
@@ -233,7 +284,7 @@ export function validateLandmarkPackage(definition, fail) {
   const reused = new Set();
   for (const [name, items] of Object.entries(definition.components ?? {})) {
     if (!identifier(name)) fail('components.' + name, 'invalid component name');
-    parts(items, materialKeys, footprint, 'components.' + name, fail);
+    parts(items, materialKeys, footprint, regions, 'components.' + name, fail);
     reused.add(name);
   }
   if (!Array.isArray(definition.groups) || !definition.groups.length || definition.groups.length > 64) {
@@ -251,14 +302,14 @@ export function validateLandmarkPackage(definition, fail) {
       if (!pair(group.frame.origin) || !pair(group.frame.normal) || !group.frame.normal.some(Boolean)) {
         fail(path + '.frame', 'expected a frame origin and nonzero normal');
       }
-      elevation(group.frame.elevation, path + '.frame.elevation', fail);
+      elevation(group.frame.elevation, path + '.frame.elevation', fail, regions);
       if (group.frame.elevation.footprint && !footprint) fail(path + '.frame.elevation.footprint', 'expected a footprint');
     }
     if ((group.parts === undefined) === (group.component === undefined)) fail(path, 'expected inline parts or a component reference');
-    if (group.parts !== undefined) parts(group.parts, materialKeys, footprint, path + '.parts', fail);
+    if (group.parts !== undefined) parts(group.parts, materialKeys, footprint, regions, path + '.parts', fail);
     else if (!reused.has(group.component)) fail(path + '.component', 'unknown landmark component');
     const activeParts = group.parts ?? definition.components[group.component];
-    if (group.frame && activeParts.some(item => item.kind === 'prism')) {
+    if (group.frame && activeParts.some(item => item.kind === 'prism' || item.kind === 'shell' || item.atElevation)) {
       fail(path + '.frame', 'footprint prisms already use world coordinates');
     }
     const cabin = definition.layout?.pattern === 'cabins';
@@ -278,4 +329,5 @@ export function linkLandmarkPackage(definition, get, fail) {
   if (definition.footprint !== undefined && !Object.prototype.hasOwnProperty.call(
     get('landmark-footprints').footprints, definition.footprint,
   )) fail('footprint', 'unknown landmark footprint key');
+  if (definition.palace !== undefined) linkFacadePalace(definition, get, fail);
 }

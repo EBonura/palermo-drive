@@ -60,7 +60,7 @@ try {
   await page.select('#asset', 'fence-profile');
   assert.match(await page.$eval('#metadata', element => element.textContent), /13 wall types \| 5 panel styles/);
   await page.select('#asset', 'landmark-footprints');
-  assert.match(await page.$eval('#metadata', element => element.textContent), /166 footprints \| 3 parametric churches/);
+  assert.match(await page.$eval('#metadata', element => element.textContent), /169 footprints \| 3 parametric churches/);
   for (const [id, summary] of [
     ['traffic-car-bodies', /4 traffic car body profiles/],
     ['traffic-presets', /21 traffic driving presets/],
@@ -124,6 +124,15 @@ try {
   await page.select('#component', stele);
   const frame = JSON.parse(await page.$eval('#component-details', element => element.textContent));
   assert.equal(frame.worldMatrix.length, 16);
+  await page.select('#asset', 'landmark-palace-ferrovie');
+  await page.waitForFunction(() => /landmark-palace-ferrovie \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
+  const facade = await page.$eval('#component', element =>
+    [...element.options].find(option => option.textContent.trim() === 'side-1')?.value);
+  assert.ok(facade);
+  await page.select('#component', facade);
+  const facadeFrame = JSON.parse(await page.$eval('#component-details', element => element.textContent));
+  assert.equal(facadeFrame.worldMatrix.length, 16);
+  assert.ok(facadeFrame.material.length);
   await page.select('#asset', 'player-rig-vespa');
   await page.waitForFunction(() => /player-rig-vespa \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
   assert.equal(await page.$eval('#composition', element => element.hidden), false);

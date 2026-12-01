@@ -1,0 +1,178 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "landmark-hotel-la-torre",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": [
+      "landmark-footprints"
+    ],
+    "footprint": "osmW73395786",
+    "placement": {
+      "name": "Hotel La Torre",
+      "renderName": "Hotel La Torre",
+      "origin": [-2770, -10560],
+      "radius": 100,
+      "skipIds": [
+        "w73395786",
+        "w285428887"
+      ]
+    },
+    "materialLibrary": "coastal-facades",
+    "materials": [],
+    "terrainRegions": {
+      "hotel": "footprint",
+      "watchtower": [
+        [-2740.9, -10640.7],
+        [-2732.9, -10640.7],
+        [-2736.9, -10644.7],
+        [-2736.9, -10636.7]
+      ]
+    },
+    "elevation": {
+      "region": "hotel",
+      "fraction": 0.6,
+      "offset": 0.2
+    },
+    "groups": [
+      {
+        "name": "hotel",
+        "parts": [
+          {
+            "kind": "prism",
+            "material": "mdlStone",
+            "vertical": [
+              {
+                "region": "hotel",
+                "fraction": 0,
+                "offset": -2
+              },
+              0
+            ],
+            "tint": "#cbb995"
+          },
+          {
+            "kind": "shell",
+            "material": "hoWall",
+            "height": 13,
+            "roofTint": "#cfcbc2",
+            "corniceTint": "#f1eee6"
+          }
+        ]
+      },
+      {
+        "name": "plant-room",
+        "frame": {
+          "origin": [-2776.7296296296286, -10500.957407407408],
+          "normal": [0, 1],
+          "elevation": {
+            "base": true,
+            "offset": [13, 0.15]
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "mqWall",
+            "bounds": [-3.5, 3.5, 0, 2.6, -2.2, 2.2],
+            "tint": "#f4f2ec"
+          }
+        ]
+      },
+      {
+        "name": "watchtower",
+        "parts": [
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 4.2,
+            "lower": 4.9,
+            "height": 9.8,
+            "segments": 16,
+            "at": [-2736.9, 0, -10640.7],
+            "atElevation": {
+              "region": "watchtower",
+              "fraction": 0,
+              "offset": -1.5
+            },
+            "stretch": {
+              "region": "watchtower",
+              "padding": 1.5
+            }
+          },
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 4.7,
+            "lower": 4.3,
+            "height": 0.8,
+            "segments": 16,
+            "at": [-2736.9, 0, -10640.7],
+            "atElevation": {
+              "region": "watchtower",
+              "fraction": 1,
+              "offset": 9.4
+            },
+            "noAo": true
+          },
+          {
+            "kind": "box",
+            "material": "mdlStone",
+            "size": [0.9, 1.2, 0.55],
+            "at": [-2736.9, 0, -10640.7],
+            "atElevation": {
+              "region": "watchtower",
+              "fraction": 1,
+              "offset": 10.2
+            },
+            "ring": {
+              "count": 14,
+              "radius": 4.35,
+              "omit": [2, 3, 9]
+            },
+            "noAo": true
+          },
+          {
+            "kind": "box",
+            "material": "dark",
+            "size": [1, 1.8, 0.3],
+            "at": [-2732.7000000000003, 0, -10640.7],
+            "atElevation": {
+              "region": "watchtower",
+              "fraction": 1,
+              "offset": 3.4
+            },
+            "yaw": 1.5707963267948966,
+            "noAo": true
+          },
+          {
+            "kind": "box",
+            "material": "dark",
+            "size": [0.3, 1, 0.3],
+            "at": [-2738.3386385725425, 0, -10636.48896460979],
+            "atElevation": {
+              "region": "watchtower",
+              "fraction": 1,
+              "offset": 6.4
+            },
+            "yaw": -0.32920367320510335,
+            "noAo": true
+          },
+          {
+            "kind": "box",
+            "material": "dark",
+            "size": [0.3, 1, 0.3],
+            "at": [-2738.267631271404, 0, -10644.934629228808],
+            "atElevation": {
+              "region": "watchtower",
+              "fraction": 1,
+              "offset": 6.4
+            },
+            "yaw": -2.829203673205104,
+            "noAo": true
+          }
+        ]
+      }
+    ]
+  }
+]

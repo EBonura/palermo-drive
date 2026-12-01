@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import { entries } from '../engine/assets/compiled.js';
 import { FP } from '../landmark-footprints.js';
 import { buildPaintedChurch, paintedChurchFrames } from './painted-church.js';
+import { buildFacadePalace, facadePalaceFrames } from './facade-palace.js';
 import {
-  begin, box, bx, cyl, defMat, end, frame, groundY, initShared, lathe, noiseDots, obb, pairsOf, panel, part, prism, sphere, streaks,
+  begin, box, bx, cyl, defMat, end, frame, groundY, initShared, lathe, noiseDots, obb, pairsOf, panel, part, prism, shell, sphere, streaks,
 } from '../lmc-kit.js';
 import { tubeGeometry } from '../geometry/tube.js';
 import { cabinGeometry, prepareCabinMaterials } from './shore-cabin.js';
 import { shorelineFrames } from './shoreline.js';
+import { prepareSeafrontMaterials } from './coastal-materials.js';
 
 const packages = new Map(entries.filter(({ definition }) => definition.category === 'landmark' && definition.generator === 'package')
   .map(({ definition }) => [definition.id, definition]));
@@ -54,36 +56,60 @@ function paintSurface(g, width, height, { fill, noise, marks, bands, streaks: st
   }
 }
 
-function elevation(spec, terrain, base, outline) {
-  const y = spec.base ? base : spec.footprint ? Math.max(...outline.map(point => terrain(...point)))
-    : spec.height ?? terrain(...spec.terrain);
-  return spec.offset === undefined ? y : y + spec.offset;
+function terrainProfile(regions, terrain, outline) {
+  const ranges = new Map();
+  function range(name) {
+    if (!ranges.has(name)) {
+      const points = regions[name] === 'footprint' ? outline : regions[name];
+      const heights = points.map(point => terrain(...point));
+      ranges.set(name, { low: Math.min(...heights), high: Math.max(...heights) });
+    }
+    return ranges.get(name);
+  }
+  return {
+    elevation(spec, base) {
+      let y;
+      if (spec.region) {
+        const { low, high } = range(spec.region);
+        y = spec.fraction === 0 ? low : spec.fraction === 1 ? high : low + (high - low) * spec.fraction;
+      } else y = spec.base ? base : spec.footprint ? Math.max(...outline.map(point => terrain(...point)))
+        : spec.height ?? terrain(...spec.terrain);
+      if (Array.isArray(spec.offset)) return spec.offset.reduce((height, shift) => height + shift, y);
+      return spec.offset === undefined ? y : y + spec.offset;
+    },
+    span(name) {
+      const { low, high } = range(name);
+      return high - low;
+    },
+  };
 }
 
-function worldFrame(spec, terrain, base, outline) {
+function worldFrame(spec, profile, base, outline) {
   if (!spec) return undefined;
   if (spec === 'footprint-obb') {
     const bounds = obb(outline);
     return frame(bounds.cx, base, bounds.cz, bounds.vx, bounds.vz);
   }
   const [x, z] = spec.origin;
-  return frame(x, elevation(spec.elevation, terrain, base, outline), z, ...spec.normal);
+  return frame(x, profile.elevation(spec.elevation, base), z, ...spec.normal);
 }
 
-function makeFrames(definition, terrain, base, outline) {
+function makeFrames(definition, profile, base, outline) {
   let footprintFrame;
   return definition.groups.map(({ name, frame: placement }) => ({
     name,
-    matrix: placement === 'footprint-obb' ? (footprintFrame ??= worldFrame(placement, terrain, base, outline))
-      : worldFrame(placement, terrain, base, outline),
+    matrix: placement === 'footprint-obb' ? (footprintFrame ??= worldFrame(placement, profile, base, outline))
+      : worldFrame(placement, profile, base, outline),
   }));
 }
 
 export function landmarkPackageFrames(definition, { terrain = groundY, footprints = FP } = {}) {
   if (definition.church) return paintedChurchFrames(definition, terrain);
+  if (definition.palace) return facadePalaceFrames(definition, terrain);
   const outline = definition.footprint ? pairsOf(footprints[definition.footprint].p) : null;
-  const base = elevation(definition.elevation, terrain, undefined, outline);
-  let frames = makeFrames(definition, terrain, base, outline);
+  const profile = terrainProfile(definition.terrainRegions, terrain, outline);
+  const base = profile.elevation(definition.elevation);
+  let frames = makeFrames(definition, profile, base, outline);
   if (definition.layout?.type === 'shoreline') {
     const first = new Map();
     for (const { name, matrix } of shorelineFrames(definition, terrain)) {
@@ -96,7 +122,7 @@ export function landmarkPackageFrames(definition, { terrain = groundY, footprint
     ({ name, matrix: (matrix ?? new THREE.Matrix4()).toArray() }));
 }
 
-function emitPart(item, matrix, base, outline) {
+function emitPart(item, matrix, base, outline, profile) {
   const options = {};
   if (matrix) options.M = matrix;
   if (item.tint !== undefined) options.c = item.tint;
@@ -108,7 +134,7 @@ function emitPart(item, matrix, base, outline) {
   if (item.roll !== undefined) options.rz = item.roll;
   if (item.at) {
     const [x, y, z] = item.at;
-    options.p = [x, matrix ? y : base + y, z];
+    options.p = [x, item.atElevation ? profile.elevation(item.atElevation, base) : matrix ? y : base + y, z];
   }
   const { material } = item;
   if (item.kind === 'bounds') {
@@ -121,20 +147,34 @@ function emitPart(item, matrix, base, outline) {
       }
     }
   } else if (item.kind === 'box') {
-    box(material, ...item.size, options);
+    if (!item.ring) box(material, ...item.size, options);
+    else {
+      const [x, y, z] = options.p;
+      const { radius, count, omit = [] } = item.ring;
+      for (let index = 0; index < count; index++) {
+        if (omit.includes(index)) continue;
+        const angle = index * 2 * Math.PI / count;
+        box(material, ...item.size, { ...options, p: [x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius], ry: -angle + Math.PI / 2 });
+      }
+    }
   } else if (item.kind === 'panel') {
     panel(material, ...item.size, options);
   } else if (item.kind === 'prism') {
     const [bottom, top] = item.vertical;
     if (item.uvHeight !== undefined) options.uvo = [0, -base / item.uvHeight];
-    prism(material, outline, base + bottom, base + top, options);
+    const resolve = value => typeof value === 'number' ? base + value : profile.elevation(value, base);
+    prism(material, outline, resolve(bottom), resolve(top), options);
+  } else if (item.kind === 'shell') {
+    shell(material, outline, [], base + (item.bottom ?? 0), item.height,
+      { roof: item.roofTint, cc: item.corniceTint });
   } else if (item.kind === 'lathe') {
     lathe(material, item.profile, item.segments, options);
   } else if (item.kind === 'tube') {
     part(material, cachedGeometry(item, () => tubeGeometry(item.points, item.radius)), options);
   } else if (item.kind === 'cylinder') {
-    const { upper, lower, height, segments, open, localBase } = item;
-    if (localBase === undefined) cyl(material, upper, lower, height, segments, { ...options, open });
+    const { upper, lower, height, segments, open, localBase, stretch } = item;
+    const cylinderHeight = stretch ? height + profile.span(stretch.region) + stretch.padding : height;
+    if (localBase === undefined) cyl(material, upper, lower, cylinderHeight, segments, { ...options, open });
     else {
       const geometry = cachedGeometry(item, () => new THREE.CylinderGeometry(upper, lower, height, segments, 1, open)
         .translate(0, localBase + height / 2, 0));
@@ -152,18 +192,20 @@ function emitPart(item, matrix, base, outline) {
   }
 }
 
-export function emitLandmarkParts(parts, matrix, base = 0, outline) {
-  for (const item of parts) emitPart(item, matrix, base, outline);
+export function emitLandmarkParts(parts, matrix, base = 0, outline, profile) {
+  for (const item of parts) emitPart(item, matrix, base, outline, profile);
 }
 
 /** Build the same world-space, per-material batches used by other streamed landmarks. */
 export function buildLandmarkPackage(definition, { terrain = groundY, footprints = FP, prepareMaterials, onlyGroup } = {}) {
   if (definition.church) return buildPaintedChurch(definition, { terrain, onlyGroup, emitParts: emitLandmarkParts });
+  if (definition.palace) return buildFacadePalace(definition, { terrain, footprints, onlyGroup, emitParts: emitLandmarkParts });
   if (onlyGroup !== undefined && !definition.groups.some(group => group.name === onlyGroup)) {
     throw new RangeError('Unknown landmark group ' + onlyGroup);
   }
   initShared();
-  if (definition.materialLibrary) {
+  if (definition.materialLibrary === 'coastal-facades') prepareSeafrontMaterials();
+  else if (definition.materialLibrary) {
     if (!prepareMaterials) throw new TypeError('Missing landmark material library ' + definition.materialLibrary);
     prepareMaterials();
   }
@@ -173,7 +215,8 @@ export function buildLandmarkPackage(definition, { terrain = groundY, footprints
       roughness === undefined ? {} : { roughness });
   }
   const outline = definition.footprint ? pairsOf(footprints[definition.footprint].p) : null;
-  const base = elevation(definition.elevation, terrain, undefined, outline);
+  const profile = terrainProfile(definition.terrainRegions, terrain, outline);
+  const base = profile.elevation(definition.elevation);
   begin(base);
   if (definition.layout?.type === 'shoreline') {
     const groups = new Map(definition.groups.map(group => [group.name, group.parts ?? definition.components[group.component]]));
@@ -187,15 +230,15 @@ export function buildLandmarkPackage(definition, { terrain = groundY, footprints
         const [walls, roof] = parts;
         part(walls.material, geometry.wall[appearance.plate], { M: matrix, c: appearance.wallTint, uv: 'keep', noao: walls.noAo });
         part(roof.material, geometry.roof, { M: matrix, c: appearance.roofTint, uv: 'keep', noao: roof.noAo });
-      } else emitLandmarkParts(parts, matrix, base, outline);
+      } else emitLandmarkParts(parts, matrix, base, outline, profile);
     }
     return end(definition.placement.renderName);
   }
-  const frames = makeFrames(definition, terrain, base, outline);
+  const frames = makeFrames(definition, profile, base, outline);
   for (const [index, group] of definition.groups.entries()) {
     if (onlyGroup !== undefined && group.name !== onlyGroup) continue;
     const { matrix } = frames[index];
-    emitLandmarkParts(group.parts ?? definition.components[group.component], matrix, base, outline);
+    emitLandmarkParts(group.parts ?? definition.components[group.component], matrix, base, outline, profile);
   }
   return end(definition.placement.renderName);
 }
