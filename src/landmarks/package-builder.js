@@ -13,6 +13,8 @@ import { shorelineFrames } from './shoreline.js';
 import { prepareSeafrontMaterials } from './coastal-materials.js';
 import { coastalMaterialKeys, emitCoastalGroup } from './coastal-placement.js';
 import { prepareHistoricGateMaterials } from './historic-gate-materials.js';
+import { sculpturalPartEmitters } from './sculptural-parts.js';
+import { defRubble, emitRubblePart } from './ruined-masonry.js';
 
 const packages = new Map(entries.filter(({ definition }) => definition.category === 'landmark' && definition.generator === 'package')
   .map(({ definition }) => [definition.id, definition]));
@@ -103,9 +105,18 @@ function worldFrame(spec, profile, base, outline) {
   const matrix = frame(x, profile.elevation(spec.elevation, base), z, ...spec.normal);
   if (!spec.local) return matrix;
   const offset = tr(...spec.local.at);
-  if (spec.local.yaw === undefined) return mul(matrix, offset);
-  const rotation = rotY(spec.local.yaw);
-  return mul(matrix, spec.local.offsetInParent ? mul(offset, rotation) : mul(rotation, offset));
+  let placed;
+  if (spec.local.yaw === undefined) placed = mul(matrix, offset);
+  else {
+    const rotation = rotY(spec.local.yaw);
+    placed = mul(matrix, spec.local.offsetInParent ? mul(offset, rotation) : mul(rotation, offset));
+  }
+  if (spec.local.inset) {
+    const { at, pitch } = spec.local.inset;
+    const position = tr(...at);
+    return mul(placed, pitch === undefined ? position : mul(position, new THREE.Matrix4().makeRotationX(pitch)));
+  }
+  return placed;
 }
 
 function makeFrames(definition, profile, base, outline) {
@@ -155,7 +166,11 @@ function emitPart(item, matrix, base, outline, profile) {
     options.p = [x, item.atElevation ? profile.elevation(item.atElevation, base) : matrix ? y : base + y, z];
   }
   const { material } = item;
-  if (item.kind === 'bounds') {
+  if (item.kind === 'rock-outcrop' || item.kind === 'ruined-wall') {
+    emitRubblePart(item, spec => profile.elevation(spec, base));
+  } else if (Object.prototype.hasOwnProperty.call(sculpturalPartEmitters, item.kind)) {
+    sculpturalPartEmitters[item.kind](item, options);
+  } else if (item.kind === 'bounds') {
     const { count = 1, dx = 0 } = item.repeat ?? {};
     const [left, right, y0, top, near, far] = item.bounds;
     const bottom = item.bottomElevation ? profile.elevation(item.bottomElevation, base) - (matrix?.elements[13] ?? 0) + y0 : y0;
@@ -203,7 +218,7 @@ function emitPart(item, matrix, base, outline, profile) {
       part(material, geometry, options);
     }
   } else if (item.kind === 'sphere') {
-    sphere(material, item.radius, { ...options, seg: item.segments });
+    sphere(material, item.radius, { ...options, seg: item.segments, ky: item.yScale });
   } else if (item.kind === 'rail') {
     rail(matrix, ...item.size, options);
   } else if (item.kind === 'arch-relief') {
@@ -252,6 +267,7 @@ export function buildLandmarkPackage(definition, { terrain = groundY, footprints
   }
   initShared();
   if (definition.materialLibrary === 'coastal-facades') prepareSeafrontMaterials();
+  else if (definition.materialLibrary === 'ruined-masonry') defRubble();
   else if (definition.materialLibrary === 'historic-gate') prepareHistoricGateMaterials();
   else if (definition.materialLibrary) {
     if (!prepareMaterials) throw new TypeError('Missing landmark material library ' + definition.materialLibrary);

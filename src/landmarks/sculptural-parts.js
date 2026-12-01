@@ -1,0 +1,68 @@
+import * as THREE from 'three';
+import { PI, extrude, part } from '../lmc-kit.js';
+
+const up = new THREE.Vector3(0, 1, 0), direction = new THREE.Vector3(), rotation = new THREE.Quaternion();
+
+/** A tapered limb from a to b, preserving the axis and normals of the statue toolkit. */
+export function limb(M, a, b, ra, rb, c, seg = 5, key = 'mnStone') {
+  direction.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const length = direction.length();
+  if (length < 1e-4) return;
+  const geometry = new THREE.CylinderGeometry(rb, ra, length, seg, 1, false);
+  geometry.translate(0, length / 2, 0);
+  geometry.applyQuaternion(rotation.setFromUnitVectors(up, direction.multiplyScalar(1 / length)));
+  geometry.translate(...a);
+  part(key, geometry, { M, c, noao: true });
+  geometry.dispose();
+}
+
+/** A faceted ellipsoid. Recompute the normals after the authored scale and rotation. */
+export function blob(M, p, r, c, det = 0, rx = 0, rz = 0, key = 'mnStone') {
+  const geometry = new THREE.IcosahedronGeometry(1, det);
+  geometry.scale(...r);
+  geometry.rotateZ(rz);
+  geometry.rotateX(rx);
+  geometry.computeVertexNormals();
+  part(key, geometry, { M, p, c, noao: true });
+  geometry.dispose();
+}
+
+/** A tapered rectangular section with the old cap and side triangulation. */
+export function taper(M, x, z, y0, y1, a0, b0, a1, b1, c, key = 'mnStone') {
+  const geometry = new THREE.CylinderGeometry(Math.SQRT2, Math.SQRT2, 1, 4, 1);
+  geometry.rotateY(PI / 4);
+  const p = geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const top = p.getY(i) > 0;
+    p.setXYZ(i, x + p.getX(i) * (top ? a1 : a0), top ? y1 : y0, z + p.getZ(i) * (top ? b1 : b0));
+  }
+  const flat = geometry.toNonIndexed();
+  flat.computeVertexNormals();
+  part(key, flat, { M, c, noao: true });
+  flat.dispose();
+  geometry.dispose();
+}
+
+export const sculpturalPartEmitters = {
+  taper(item, { M, c }) {
+    taper(M, ...item.center, ...item.vertical, ...item.halfWidths, c, item.material);
+  },
+  limb(item, { M, c }) {
+    limb(M, ...item.ends, ...item.radii, c, item.segments, item.material);
+  },
+  ellipsoid(item, { M, p, c, rx, rz }) {
+    blob(M, p, item.radii, c, item.detail, rx, rz, item.material);
+  },
+  torus(item, options) {
+    const geometry = new THREE.TorusGeometry(item.radius, item.tube, ...item.segments);
+    part(item.material, geometry, options);
+    geometry.dispose();
+  },
+  'extruded-polygon'(item, options) {
+    const [first, ...rest] = item.outline;
+    const shape = new THREE.Shape().moveTo(...first);
+    for (const point of rest) shape.lineTo(...point);
+    if (item.close) shape.closePath();
+    extrude(item.material, shape, item.depth, { ...options, cs: item.segments });
+  },
+};

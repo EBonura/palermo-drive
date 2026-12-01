@@ -21,6 +21,9 @@
 import * as THREE from 'three';
 import { TREE_CLEAR } from './tree-clear.js';
 import { getLandmarkPackage, landmarkPackage } from './landmarks/package-builder.js';
+import { blob, limb, taper } from './landmarks/sculptural-parts.js';
+
+export { blob, limb, taper };
 import { PI, bx, box, cyl, lathe, panel, extrude, begin, end, defMat, part, mul, tr, rotY, frame, groundY, initShared, rail, noiseDots, streaks, paintAshlar, RNG } from './lmc-kit.js';
 
 // ---------------------------------------------------------------------------------------------------
@@ -99,23 +102,6 @@ function dec(k, M, w, h, x, y, z, ry = 0, o = {}) {
 // ---------------------------------------------------------------------------------------------------
 // solids
 // ---------------------------------------------------------------------------------------------------
-const UP = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion(), _v = new THREE.Vector3();
-// a tapered round limb from a to b (radius ra at a, rb at b)
-export function limb(M, a, b, ra, rb, c, seg = 5, key = 'mnStone') {
-  _v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = _v.length(); if (len < 1e-4) return;
-  const g = new THREE.CylinderGeometry(rb, ra, len, seg, 1, false); g.translate(0, len / 2, 0); g.applyQuaternion(_q.setFromUnitVectors(UP, _v.multiplyScalar(1 / len))); g.translate(a[0], a[1], a[2]);
-  part(key, g, { M, c, noao: true });
-}
-// an ellipsoid of few faces (det 0: 20 triangles, det 1: 80)
-export function blob(M, p, r, c, det = 0, rx = 0, rz = 0, key = 'mnStone') {
-  const g = new THREE.IcosahedronGeometry(1, det); g.scale(r[0], r[1], r[2]); g.rotateZ(rz); g.rotateX(rx); g.computeVertexNormals(); part(key, g, { M, p, c, noao: true });
-}
-// a square (or oblong) tapered block: half sizes a0 x b0 at y0, a1 x b1 at y1, centred on (x, z)
-export function taper(M, x, z, y0, y1, a0, b0, a1, b1, c, key = 'mnStone') {
-  const g = new THREE.CylinderGeometry(Math.SQRT2, Math.SQRT2, 1, 4, 1); g.rotateY(PI / 4);
-  const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const top = p.getY(i) > 0; p.setXYZ(i, x + p.getX(i) * (top ? a1 : a0), top ? y1 : y0, z + p.getZ(i) * (top ? b1 : b0)); }
-  const ng = g.toNonIndexed(); ng.computeVertexNormals(); part(key, ng, { M, c, noao: true });
-}
 const ball = (M, p, r, c) => blob(M, p, [r, r, r], c, 0);
 
 // ---------------------------------------------------------------------------------------------------
@@ -394,22 +380,7 @@ function buildImmacolata() {
 // 5. Obelisk to the martyrs of independence, in the garden of Piazza Indipendenza: golden limestone on steps inside a low iron railing, a tall pedestal with a marble tablet on each face,
 //    a second block, the shaft with a bronze wreath on each face.
 // ====================================================================================================
-const OBE = { O: [-893.4, 560.1], N: unit(0.917, 0.4) };
-function buildObelisco() {
-  const { M, drop } = open(OBE, 4.2), Y = '#cbb48a', Y2 = '#b29c73', P = '#cdc7b8', S = 'mnStone';
-  for (let i = 0; i < 3; i++) SQ(M, S, 3.5 - i * 0.55, i ? i * 0.25 : -drop, 0.25 + i * 0.25, i % 2 ? '#bdb7a8' : P);
-  for (let k = 0; k < 4; k++) { const K = mul(M, rotY(k * PI / 2)); rail(at(K, 0, 0, 3.95), 7.9, 1.0); bx(S, K, 3.88, 4.02, -drop, 1.2, 3.88, 4.02, { c: '#2a2a2c', noao: true }); }
-  taper(M, 0, 0, 0.75, 1.35, 1.48, 1.48, 1.38, 1.38, Y); taper(M, 0, 0, 1.35, 1.6, 1.38, 1.38, 1.1, 1.1, Y2);
-  SQ(M, 'mnAsh', 1.05, 1.6, 3.8, Y); SQ(M, S, 1.2, 3.8, 3.96, Y2); SQ(M, S, 1.34, 3.96, 4.15, Y);
-  SQ(M, S, 0.92, 4.15, 4.95, Y); SQ(M, S, 1.1, 4.95, 5.15, Y2);
-  taper(M, 0, 0, 5.15, 16.45, 0.79, 0.79, 0.49, 0.49, Y, 'mnAsh'); taper(M, 0, 0, 16.45, 17.35, 0.49, 0.49, 0.02, 0.02, Y2);
-  for (let k = 0; k < 4; k++) {
-    const K = mul(M, rotY(k * PI / 2));
-    dec('plaque', K, 1.65, 1.15, 0, 2.15, 1.07); dec('plaque', K, 1.1, 0.55, 0, 4.28, 0.93);
-    part(S, new THREE.TorusGeometry(0.36, 0.075, 4, 10), { M: K, p: [0, 10.0, 0.67], rx: -0.027, c: '#4f5637', noao: true });
-  }
-  return end('Obelisco di Piazza Indipendenza');
-}
+const obelisk = getLandmarkPackage('landmark-obelisk-piazza-indipendenza');
 
 // ====================================================================================================
 // 6. The Capaci memorial on the A29: on each side of the motorway a tall tapering slab of rust red steel with the emblem of the Republic and the date and names, towards its own traffic.
@@ -456,7 +427,7 @@ function buildErcole() {
 // ====================================================================================================
 // No tree (the map's, the parks' scatter or the Favorita's wood) within these circles [x, z, radius]: it would stand in a model or hide it. The photos show open paving or a clearing round each.
 // (Added to the list of src/tree-clear.js, which both tree makers ask, as this module loads with the landmarks, before any tile is built in full.)
-TREE_CLEAR.push([VE.O[0], VE.O[1], 11], [CAD.O[0], CAD.O[1], 25], [GAR.O[0], GAR.O[1], 12], [IMM.O[0], IMM.O[1], 11], [OBE.O[0], OBE.O[1], 13], ...capaci.placement.clearTrees,
+TREE_CLEAR.push([VE.O[0], VE.O[1], 11], [CAD.O[0], CAD.O[1], 25], [GAR.O[0], GAR.O[1], 12], [IMM.O[0], IMM.O[1], 11], ...obelisk.placement.clearTrees, ...capaci.placement.clearTrees,
   [ERC.O[0], ERC.O[1], 19], [ERC.O[0] + ERC.N[0] * 25, ERC.O[1] + ERC.N[1] * 25, 12]);
 TREE_CLEAR.push([-295, -513, 2]);   // the OSM tree that falls on the Teatro Massimo's front stair (src/landmarks.js): the generic one stood sunk in the steps
 
@@ -467,7 +438,7 @@ export const MONUMENTS = [
     { skipIds: ['w253675735'], dropWalls: ['w253675735'], radius: 40, clearFences: (f) => f.filter(o => !isColonnadeFence(o)) }),
   spec('Monumento a Giuseppe Garibaldi', GAR, buildGaribaldi, siteSegs(GAR, [[-2.2, -3.0], [2.2, -3.0], [2.8, 1.6], [1.4, 4.7], [-1.4, 4.7], [-2.8, 1.6]])),
   spec("Colonna dell'Immacolata", IMM, buildImmacolata, siteRect(IMM, -5.2, 5.2, -5.2, 5.2)),
-  spec('Obelisco di Piazza Indipendenza', OBE, buildObelisco, siteRect(OBE, -4.0, 4.0, -4.0, 4.0)),
+  landmarkPackage(obelisk.id, { prepareMaterials: setup }),
   landmarkPackage(capaci.id, { prepareMaterials: setup }),
   spec("Fontana d'Ercole", ERC, buildErcole, siteRing(ERC, 14.2, 24), { radius: 30 }),
 ];

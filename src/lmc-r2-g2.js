@@ -31,7 +31,8 @@
 //  towards the footpath), the other sides.
 // The Hotel La Torre package includes the Capo Mondello watchtower w285428887.
 import * as THREE from 'three';
-import { landmarkPackage } from './landmarks/package-builder.js';
+import { getLandmarkPackage, landmarkPackage } from './landmarks/package-builder.js';
+import { area, broken, defRubble, ragged } from './landmarks/ruined-masonry.js';
 import { PI, bx, box, cyl, sphere, lathe, extrude, prism, part, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, pairsOf, initShared, noiseDots, streaks, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 import { TREE_CLEAR } from './tree-clear.js';
@@ -44,80 +45,10 @@ const face = (key, M, shape, z, FW, FH, u0 = FW / 2, o = {}) => part(key, new TH
 const ring = (cx, cz, r, n, a0 = 0) => Array.from({ length: n }, (_, i) => [cx + Math.cos(a0 + i / n * 2 * PI) * r, cz + Math.sin(a0 + i / n * 2 * PI) * r]);
 const closedSegs = (p) => p.map((a, i) => { const b = p[(i + 1) % p.length]; return [a[0], a[1], b[0], b[1]]; });
 const openSegs = (p) => p.slice(1).map((b, i) => [p[i][0], p[i][1], b[0], b[1]]);
-const area = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[i], r = p[(i + 1) % p.length]; a += q[0] * r[1] - r[0] * q[1]; } return a / 2; };
-// A broken wall of rubble along a line of [x, z]: outer face, crest and inner face. o.t thickness, o.y0 foot, o.top(x, z, k) height of the crest at sample k, o.step sample spacing,
-// o.closed, o.side (+1 or -1, the outer side of an open line), o.batter [offset at the foot, height where the face turns upright], o.c colour. Open lines get their ends closed.
-function broken(line, o) {
-  const closed = !!o.closed, t = o.t || 1, step = o.step || 3, key = o.key || 'g2Rubble';
-  const side = o.side || (area(line) > 0 ? 1 : -1);   // outer normal of a stretch (dx, dz): side * (dz, -dx)
-  const n = line.length, ns = closed ? n : n - 1;
-  const nrm = (i) => { const a = line[i], b = line[(i + 1) % n], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [side * dz / l, -side * dx / l]; };
-  const mit = line.map((_, j) => { const a = nrm(closed ? (j + n - 1) % n : Math.max(0, j - 1)), b = nrm(closed ? j : Math.min(ns - 1, j)), k = Math.max(0.35, 1 + a[0] * b[0] + a[1] * b[1]); return [(a[0] + b[0]) / k, (a[1] + b[1]) / k]; });
-  const S = [];   // samples: [x, z, nx, nz, s]
-  let s = 0;
-  for (let i = 0; i < ns; i++) {
-    const a = line[i], b = line[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(l / step));
-    for (let k = 0; k < m; k++) { const f = k / m, q = k ? nrm(i) : mit[i]; S.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, q[0], q[1], s + l * f]); }
-    s += l;
-  }
-  if (!closed) S.push([line[n - 1][0], line[n - 1][1], mit[n - 1][0], mit[n - 1][1], s]);
-  const T = S.map((q, k) => o.top(q[0], q[1], k, q[4]));
-  const bat = o.batter, at = (q, d, y) => [q[0] + q[2] * d, y, q[1] + q[3] * d];
-  const rows = [];
-  rows.push(S.map(q => at(q, bat ? bat[0] : 0, o.y0)));
-  if (bat) rows.push(S.map(q => at(q, 0, bat[1])));
-  rows.push(S.map((q, k) => at(q, 0, T[k])));
-  rows.push(S.map((q, k) => at(q, -t, T[k] - 0.15)));
-  rows.push(S.map(q => at(q, -t, o.yIn !== undefined ? o.yIn : o.y0)));
-  const cols = closed ? [...S, S[0]] : S, U = cols.map((q, j) => (closed && j === S.length ? s : q[4]) / 4);
-  const P = rows.map(r => closed ? [...r, r[0]] : r);
-  // which way round faces outwards: tested on the first cell of the outer face
-  const a = V(...P[0][0]), b = V(...P[0][1]), c = V(...P[1][1]), nn = b.sub(a).cross(c.sub(a)), flip = nn.x * S[0][2] + nn.z * S[0][3] < 0;
-  const vv = (i, p) => i === rows.length - 2 ? (p[1] + t) / 4 : p[1] / 4;
-  gridMesh(key, P, (i, j, p) => [U[j], vv(i, p)], { flip, c: o.c, noao: true });
-  if (closed) return;
-  for (const [j, sg] of [[0, -1], [S.length - 1, 1]]) {
-    const q = S[j], p0 = at(q, bat ? bat[0] : 0, o.y0), p1 = at(q, 0, T[j]), p2 = at(q, -t, T[j] - 0.15), p3 = at(q, -t, o.y0);
-    const dir = j ? [S[j][0] - S[j - 1][0], S[j][1] - S[j - 1][1]] : [S[1][0] - S[0][0], S[1][1] - S[0][1]];
-    const e = V(...p1).sub(V(...p0)).cross(V(...p2).sub(V(...p0))), ok = (e.x * dir[0] + e.z * dir[1]) * sg > 0;
-    gridMesh(key, ok ? [[p3, p0], [p2, p1]] : [[p0, p3], [p1, p2]], (i, k, p) => [(k * t) / 4, p[1] / 4], { c: o.c, noao: true });
-  }
-}
-// a crest height with a ragged edge, seeded
-const ragged = (base, amp, seed) => { const r = RNG(seed), v = Array.from({ length: 97 }, () => r()); return (x, z, k) => base + (v[k % 97] - 0.5) * 2 * amp; };
 // a polygon fan closing the top of a ring at height y, seen from above
 const lid = (pts, y, c, key = 'flat') => { const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], -p[1]))), g = new THREE.ShapeGeometry(s); g.rotateX(-PI / 2); g.translate(0, y, 0); part(key, g, { c, noao: true }); };
 // a thin dark opening laid on a wall: world point of the wall (x, z), outward normal (nx, nz)
 const slit = (x, y, z, nx, nz, w, h, c = '#2e2822') => bx('flat', frame(x, y, z, nx, nz), -w / 2, w / 2, 0, h, -0.1, 0.06, { c, noao: true });
-
-// A crag that carries a tower: uneven rings from the foot (y0, radius r0) to a nearly flat top (y1, radius r1), closed, in the kit's rock
-function outcrop(cx, cz, y0, y1, r0, r1, seed, c, seg = 11) {
-  const r = RNG(seed), levels = [0, 0.42, 0.7, 0.9, 1];
-  const P = levels.map((f, i) => Array.from({ length: seg }, (_, j) => {
-    const a = (j + (r() - 0.5) * 0.6) / seg * 2 * PI, rr = (r0 + (r1 - r0) * f * f) * (1 + (r() - 0.65) * 0.4);
-    return [cx + Math.cos(a) * rr, y0 + (y1 - y0) * f + (i && i < 4 ? (r() - 0.5) * (y1 - y0) * 0.14 : i === 4 ? (r() - 0.7) * 0.35 : 0), cz + Math.sin(a) * rr];
-  }));
-  P.push(P[0].map(() => [cx, y1, cz]));
-  const a = V(...P[0][0]), n = V(...P[0][1]).sub(a).cross(V(...P[1][1]).sub(a));
-  gridMesh('rock', P, (i, j, p) => [j * 0.55, (p[1] + i * 0.4) / 6], { wrap: true, flip: n.x * (a.x - cx) + n.z * (a.z - cz) < 0, c, noao: true });
-}
-
-// the rubble masonry shared by the ruins: pale stones in darker mortar, 4 x 4 m, tinted by each place
-function paintRubble(g, w, h) {
-  g.fillStyle = '#b6ac9b'; g.fillRect(0, 0, w, h);
-  const r = RNG(7201);
-  for (let row = 0, y = 0; y < h; row++, y += 7) for (let x = (row % 2) * 4 - 4; x < w;) {
-    const sw = 5 + r() * 9, sh = 4.5 + r() * 3.5, yy = y + (r() - 0.5) * 3, k = r();
-    const col = k < 0.12 ? '#c4b49a' : k < 0.2 ? '#fbf7ee' : `hsl(${34 + r() * 10},${10 + r() * 14}%,${74 + r() * 16}%)`;
-    for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) {
-      if (x + dx > w || x + dx + sw < 0 || yy + dy > h || yy + dy + sh < 0) continue;
-      g.fillStyle = col; g.beginPath(); g.ellipse(x + dx + sw / 2, yy + dy + sh / 2, sw / 2, sh / 2, (k - 0.5) * 0.7, 0, 2 * PI); g.fill();
-    }
-    x += sw + 0.8;
-  }
-  noiseDots(g, w, h, 420, 2, 7202, ['rgba(70,55,38,0.22)', 'rgba(255,250,238,0.22)', 'rgba(120,100,70,0.16)']);
-}
-const defRubble = () => defMat('g2Rubble', 128, 128, [4, 4], paintRubble);
 
 // =====================================================================================================
 // La Cubula
@@ -316,31 +247,6 @@ const uscWalls = () => [
 // =====================================================================================================
 // Torre del Rotolo
 // =====================================================================================================
-const RO = { id: 'w1333776986', c: [438.9, -7002.3] };
-const ROROCK = ring(437.9, -7002.2, 5.6, 9, 0.2);
-function buildRotolo() {
-  initShared(); defRubble();
-  const [cx, cz] = RO.c, road = groundY(425, -7002), lo = Math.min(groundY(443, -7002), groundY(438, -6997), groundY(444, -7007), groundY(432, -6996)) - 1.5;
-  const rockTop = road + 4.2, top = road + 10.0;
-  begin(lo);
-  outcrop(438.6, -7002.3, lo, rockTop, 5.2, 3.6, 7501, '#cdcabf', 12);
-  outcrop(435.4, -7000.2, lo, rockTop - 1.3, 2.6, 1.0, 7502, '#dcd8cc', 8);
-  outcrop(437.6, -7005.2, lo, rockTop - 2.4, 2.3, 1.1, 7504, '#c0bdb2', 7);
-  for (const [x, z, s] of [[433.2, -7005.8, 1.0], [433.4, -6998.2, 0.8], [434.0, -7007.6, 0.8]]) sphere('flat', s, { p: [x, groundY(x, z) + s * 0.45, z], ky: 0.8, seg: 6, c: '#5c6b3c', noao: true });
-  // the broken drum; the crest drops towards the north
-  const circle = ring(cx, cz, 3.05, 16, -PI / 2), rag = ragged(top, 0.32, 7503);
-  broken(circle, { closed: true, t: 0.9, y0: rockTop - 0.8, yIn: top - 2.5, step: 1.3, batter: [0.45, rockTop + 2.2], top: (x, z, k) => rag(x, z, k) - Math.max(0, -(z - cz) / 3.05 - 0.75) * 2.0, c: '#bdb09a' });
-  lid(ring(cx, cz, 2.3, 10), top - 1.3, '#7f765e');
-  // the breach high on the north side: a ragged dark hollow, on the road side of due north
-  const a = -PI / 2 - 0.55, M = frame(cx + Math.cos(a) * 3.1, rockTop, cz + Math.sin(a) * 3.1, Math.cos(a), Math.sin(a));
-  extrude('g2Rubble', shapeOf([[-0.75, 1.7], [0.3, 1.5], [0.85, 2.45], [0.6, 3.05], [0.95, 3.85], [0.15, 4.65], [-0.65, 4.15], [-0.5, 3.05], [-0.95, 2.45]]), 0.3, { M, p: [0, 0, -0.24], c: '#76695a', noao: true });
-  extrude('flat', shapeOf([[-0.5, 1.9], [0.15, 1.75], [0.55, 2.5], [0.35, 3.0], [0.65, 3.8], [0.05, 4.35], [-0.4, 3.95], [-0.25, 3.05], [-0.65, 2.5]]), 0.3, { M, p: [0, 0, -0.2], c: '#54483a', noao: true });
-  for (const [dx, dz, s] of [[1.9, 1.0, 0.5], [-0.6, 2.3, 0.4], [0.6, -1.6, 0.3], [-2.2, -0.4, 0.35]]) sphere('flat', s, { p: [cx + dx, top - 0.15, cz + dz], ky: 0.55, seg: 5, c: '#8a8650', noao: true });
-  const o = end('Torre del Rotolo');
-  o.userData.solids = [[ring(cx, cz, 3.1, 8).flat(), null, top]];
-  return o;
-}
-
 // =====================================================================================================
 // Torre della Tonnara di Vergine Maria
 // =====================================================================================================
@@ -469,41 +375,17 @@ function buildFuori() {
 // =====================================================================================================
 // Torre di Dentro
 // =====================================================================================================
-const DE = { id: 'w561342651', c: [-10184.1, -9519.8] };
-const DEROCK = ring(-10184.1, -9519.8, 7.0, 10, 0.15);
-function buildDentro() {
-  initShared(); defRubble();
-  const [cx, cz] = DE.c, gr = groundRange(ring(cx, cz, 6.6, 8)), lo = gr.lo - 1.2, rock = gr.hi + 3.0;
-  begin(gr.lo);
-  outcrop(cx, cz, lo, rock, 6.0, 5.5, 7801, '#cac6ba', 15);
-  for (const [a, d, rr, h] of [[0.4, 4.9, 1.6, 0.7], [2.2, 5.0, 1.4, 1.2], [4.1, 4.8, 1.7, 0.5], [5.3, 5.2, 1.3, 1.4]]) outcrop(cx + Math.cos(a) * d, cz + Math.sin(a) * d, lo, rock - h, rr, rr * 0.45, 7810 + Math.round(a * 10), '#b6b3a8', 7);
-  const topH = rock + 12.0, rag = ragged(topH, 0.12, 7802);
-  broken(ring(cx, cz, 4.65, 20, 0), { closed: true, t: 0.9, y0: rock - 0.5, yIn: topH - 2.5, step: 1.5, batter: [0.55, rock + 11], top: (x, z, k) => rag(x, z, k) + (z - cz > 1.0 ? 1.0 : 0), c: '#c6a682' });
-  lid(ring(cx, cz, 3.9, 12), topH - 1.2, '#8a7a62');
-  // the door high on the west side, its steep metal stair and two small openings
-  const rr = (y) => 4.65 + 0.55 * Math.max(0, 1 - (y - rock) / 11);
-  const on = (a, y, w, h, c) => { const q = rr(y + h / 2) + 0.03; slit(cx + Math.cos(a) * q, y, cz + Math.sin(a) * q, Math.cos(a), Math.sin(a), w, h, c); };
-  const door = PI, sill = rock + 5.6;
-  on(door, sill - 0.15, 1.5, 2.6, '#cdb48e'); on(door, sill, 1.1, 2.25, '#2b241c');
-  on(door - 0.75, rock + 7.4, 0.6, 0.8); on(door + 0.95, rock + 3.2, 0.5, 0.65); on(PI / 2 - 0.5, rock + 8.2, 0.55, 0.7);
-  const S = frame(cx - rr(sill), rock, cz, -1, 0), run = 1.15, len = Math.hypot(run, 5.6), tilt = Math.atan2(run, 5.6);
-  for (const x of [-0.45, 0.45]) { box('flat', 0.1, len, 0.14, { M: S, p: [x, 0, run + 0.05], rx: -tilt, c: '#8d9296', noao: true }); box('flat', 0.05, len, 0.05, { M: S, p: [x, 0.95, run + 0.12], rx: -tilt, c: '#a7adb0', noao: true }); }
-  for (let i = 1; i < 18; i++) bx('flat', S, -0.45, 0.45, i * 0.31, i * 0.31 + 0.05, run * (1 - i * 0.31 / 5.6) - 0.06, run * (1 - i * 0.31 / 5.6) + 0.16, { c: '#7f8488', noao: true });
-  bx('flat', S, -0.65, 0.65, 5.5, 5.6, -0.2, 0.4, { c: '#7f8488', noao: true });
-  const o = end('Torre di Dentro');
-  o.userData.solids = [[ring(cx, cz, 5.3, 8).flat(), null, topH]];
-  return o;
-}
-
-TREE_CLEAR.push([-2128.4, 1020.6, 9.5], [-2128.8, 1008, 6], [-10184.1, -9519.8, 11]);   // the photos show open ground before the Cubula's arch and a bare crag at the Torre di Dentro
+const DENTRO = 'landmark-torre-di-dentro';
+TREE_CLEAR.push([-2128.4, 1020.6, 9.5], [-2128.8, 1008, 6],
+  ...getLandmarkPackage(DENTRO).placement.clearTrees.map(circle => circle.slice()));
 
 export const R2_G2 = [
   { name: 'La Cubula', x: -2128, z: 1021, radius: 20, skipIds: [CU.id], build: buildCubula },
   { name: 'Castellaccio di Monreale', x: -7579, z: 3560, radius: 60, skipIds: [CA.id], build: buildCastellaccio },
   { name: "Castello dell'Uscibene", x: -2881, z: 991, radius: 20, skipIds: [US.id], build: buildUscibene, walls: uscWalls() },
   landmarkPackage('landmark-torre-addaura'),
-  { name: 'Torre del Rotolo', x: 439, z: -7002, radius: 20, skipIds: [RO.id], build: buildRotolo, walls: closedSegs(ROROCK) },
+  landmarkPackage('landmark-torre-del-rotolo'),
   { name: 'Torre della Tonnara di Vergine Maria', x: 645, z: -5561, radius: 40, skipIds: [VM.id], build: buildVergineMaria, walls: openSegs(VMFOOT) },
   { name: 'Torre di Fuori', x: -11017, z: -10568, radius: 20, skipIds: [FU.id], build: buildFuori },
-  { name: 'Torre di Dentro', x: -10184, z: -9520, radius: 20, skipIds: [DE.id], build: buildDentro, walls: closedSegs(DEROCK) },
+  landmarkPackage(DENTRO),
 ];

@@ -3,6 +3,8 @@ import { validateCentroPackage } from './centro-schema.js';
 import { coastalGroupKinds, validateCoastalGroup } from './coastal-schema.js';
 import { validatePaintedChurch, linkPaintedChurch } from './painted-church-schema.js';
 import { validateFacadePalace, linkFacadePalace } from './facade-palace-schema.js';
+import { sculpturalPartFields, validateSculpturalPart } from './sculptural-parts-schema.js';
+import { ruinedPartFields, validateRuinedPart } from './ruined-schema.js';
 
 const finite = value => Number.isFinite(value) && Math.abs(value) <= 100000;
 const vector = (value, length) => Array.isArray(value) && value.length === length && value.every(finite);
@@ -100,11 +102,13 @@ function parts(items, materials, footprint, regions, field, fail) {
       cylinder: ['at', 'atElevation', 'upper', 'lower', 'height', 'segments', 'open', 'localBase', 'yaw', 'pitch', 'roll', 'stretch', 'axis'], tube: ['points', 'radius'],
       shell: ['bottom', 'height', 'roofTint', 'corniceTint', 'foundation'],
       'cabin-atlas': [],
-      sphere: ['at', 'radius', 'segments'],
+      sphere: ['at', 'atElevation', 'radius', 'segments', 'yScale'],
       rail: ['size'], 'arch-relief': ['width', 'height', 'depth', 'segments'],
       'plan-cap': ['plan', 'elevation'],
       'arched-wall': ['wall', 'radius', 'spring', 'pointed', 'apex', 'depth', 'segments', 'uvScale', 'uvOffset'],
       'pointed-band': ['radius', 'outer', 'spring', 'segments'], vault: ['radius', 'spring', 'depth', 'segments'],
+      ...sculpturalPartFields,
+      ...ruinedPartFields,
     };
     const kind = item?.kind;
     if (!Object.prototype.hasOwnProperty.call(partFields, kind)) fail(path + '.kind', 'unsupported landmark primitive');
@@ -119,7 +123,17 @@ function parts(items, materials, footprint, regions, field, fail) {
       elevation(item.atElevation, path + '.atElevation', fail, regions);
       if (item.atElevation.footprint && !footprint) fail(path + '.atElevation.footprint', 'expected a footprint');
     }
-    if (kind === 'bounds') {
+    if (Object.prototype.hasOwnProperty.call(sculpturalPartFields, kind)) {
+      validateSculpturalPart(item, path, fail);
+    } else if (Object.prototype.hasOwnProperty.call(ruinedPartFields, kind)) {
+      validateRuinedPart(item, path, fail, {
+        finite, pair, ring,
+        validateElevation(spec, field) {
+          elevation(spec, field, fail, regions);
+          if (spec.footprint && !footprint) fail(field + '.footprint', 'expected a footprint');
+        },
+      });
+    } else if (kind === 'bounds') {
       const b = item.bounds;
       if (!vector(b, 6) || b[0] === b[1] || b[2] === b[3] || b[4] === b[5]) fail(path + '.bounds', 'expected six nondegenerate directed bounds');
       if (item.bottomElevation !== undefined) {
@@ -163,7 +177,8 @@ function parts(items, materials, footprint, regions, field, fail) {
       if (!Array.isArray(item.points) || item.points.length < 2 || item.points.length > 64 ||
         !item.points.every(point => vector(point, 3)) || !isPositive(item.radius)) fail(path, 'invalid tube centerline or radius');
     } else if (kind === 'sphere') {
-      if (!isPositive(item.radius) || !positiveInt(item.segments) || item.segments < 3 || item.segments > 128) {
+      if (!isPositive(item.radius) || !positiveInt(item.segments) || item.segments < 3 || item.segments > 128 ||
+        (item.yScale !== undefined && !isPositive(item.yScale))) {
         fail(path, 'invalid bounded sphere profile');
       }
     } else if (kind === 'arch-relief') {
@@ -330,13 +345,14 @@ export function validateLandmarkPackage(definition, fail) {
   }
   if (definition.elevation.footprint && !footprint) fail('elevation.footprint', 'expected a footprint');
   if (definition.elevation.base) fail('elevation.base', 'the model elevation cannot depend on itself');
-  if (definition.materialLibrary !== undefined && !['monument-atlas', 'coastal-facades', 'historic-gate'].includes(definition.materialLibrary)) {
+  if (definition.materialLibrary !== undefined && !['monument-atlas', 'coastal-facades', 'historic-gate', 'ruined-masonry'].includes(definition.materialLibrary)) {
     fail('materialLibrary', 'unknown landmark material library');
   }
   const materialKeys = new Set(['flat', 'stone', 'plaster', 'tufa', 'marble', 'tile', 'lead', 'red', 'earth', 'rock', 'dark', 'rail']);
   if (definition.materialLibrary === 'monument-atlas') {
     materialKeys.add('mnStone');
     materialKeys.add('mnDec');
+    materialKeys.add('mnAsh');
   }
   if (definition.materialLibrary === 'coastal-facades') {
     for (const key of ['mdlStone', 'mnHull', 'mnTerra', 'mqWall', 'mqFacade', 'hoWall', 'mqPink', 'mqSign']) materialKeys.add(key);
@@ -344,6 +360,7 @@ export function validateLandmarkPackage(definition, fail) {
   if (definition.materialLibrary === 'historic-gate') {
     for (const key of ['grFront', 'grWing', 'grVault']) materialKeys.add(key);
   }
+  if (definition.materialLibrary === 'ruined-masonry') materialKeys.add('g2Rubble');
   if (definition.layout !== undefined || definition.shoreProfile !== undefined) {
     shoreline(definition, fail);
     materialKeys.add('mnCabW');
@@ -409,10 +426,17 @@ export function validateLandmarkPackage(definition, fail) {
       if (group.frame.elevation.footprint && !footprint) fail(path + '.frame.elevation.footprint', 'expected a footprint');
       if (group.frame.local !== undefined) {
         const { local } = group.frame;
-        validateFields(local, ['at', 'yaw', 'offsetInParent'], path + '.frame.local', fail);
+        validateFields(local, ['at', 'yaw', 'offsetInParent', 'inset'], path + '.frame.local', fail);
         if (!vector(local.at, 3) || (local.yaw !== undefined && !finite(local.yaw)) ||
           (local.offsetInParent !== undefined && (typeof local.offsetInParent !== 'boolean' || local.yaw === undefined))) {
           fail(path + '.frame.local', 'expected a local offset and optional yaw');
+        }
+        if (local.inset !== undefined) {
+          const field = path + '.frame.local.inset';
+          validateFields(local.inset, ['at', 'pitch'], field, fail);
+          if (!vector(local.inset.at, 3) || (local.inset.pitch !== undefined && !finite(local.inset.pitch))) {
+            fail(field, 'expected a local inset and optional tilt');
+          }
         }
       }
     }
@@ -420,7 +444,7 @@ export function validateLandmarkPackage(definition, fail) {
     if (group.parts !== undefined) parts(group.parts, materialKeys, footprint, regions, path + '.parts', fail);
     else if (!reused.has(group.component)) fail(path + '.component', 'unknown landmark component');
     const activeParts = group.parts ?? definition.components[group.component];
-    if (group.frame && activeParts.some(item => item.kind === 'prism' || item.kind === 'shell' || item.kind === 'plan-cap' || item.atElevation)) {
+    if (group.frame && activeParts.some(item => ['prism', 'shell', 'plan-cap', 'rock-outcrop', 'ruined-wall'].includes(item.kind) || item.atElevation)) {
       fail(path + '.frame', 'footprint prisms already use world coordinates');
     }
     const cabin = definition.layout?.pattern === 'cabins';
