@@ -131,3 +131,16 @@ Each affected body is still one geometry using the existing traffic material; th
   - 25 named colors across 6 weighted palettes (`70/25/5%` civilian distribution verified at `69.6/25.1/5.3%` over 10,000 samples).
   - Deterministic 0.5% rare mismatched body panel (`46/10,000` verified; strictly `0/1,000` on protected families `polizia`, `carab`, `taxi`, `bus`, `teamBus`, `player`).
   - 8 declarative decals and 5 commercial van liveries with bounded LRU decal texture cache and flush parenting to moving parts, integrated into `tools/asset-inspector.js`.
+
+## Production Runtime Vehicle Integration (2026-12-02)
+
+- **Production Traffic (`src/traffic.js`)**:
+  - Imports `buildParametricTrafficGeometry` + `VEHICLE_FAMILIES` (`src/vehicles/parametric-vehicles.js`) and `generateVehicleAppearance` (`src/vehicles/appearance-engine.js`).
+  - Spawns all 6 new civilian car families (`city-micro`, `modern-hatch`, `compact-suv`, `station-wagon`, `urban-coupe`, `delivery-minivan`) with GPU `wheelSpin`/`wheelSteer` animation and deterministic 25-color weighted palettes (`70/25/5%`), keeping institutional colors (`polizia`, `carab`, `taxi`, `bus`, `teamBus`) protected and handing off `v.appearance` in `stolen()`.
+- **Player Vehicle Runtime (`src/vehicles/vehicle.js`)**:
+  - Imports `buildTwoWheeler` + `getTwoWheelerDrivingProfile` (`src/vehicles/two-wheel-builder.js`) and `attachDecalToTarget` + `generateVehicleAppearance` (`src/vehicles/appearance-engine.js`).
+  - Exposes `api.mountTwoWheeler(modelId, options)` / `api.dismountTwoWheeler()` with bicycle pedaling vs. coasting, capability gating (`hasDoors`, `hasCockpit`), and `street.appearance` + decal preservation on vehicle transfer.
+- **Ref-counted Decal Cache & Visual Gallery**:
+  - `src/vehicles/appearance-engine.js` uses ref-counted LRU eviction (`acquireDecalTexture`, `releaseDecalTexture`, `getDecalRefCount`) so live decal textures are never disposed while referenced.
+  - Standalone diagnostic gallery added at `tools/vehicle-gallery.html` (excluded from production `dist/`).
+- **Verified Production Bundle**: `dist/js/app.5873abe84c.js` (`5,582.9 KB` raw / `1,884.5 KB` gzip, up from `app.cd2bde069c.js` `5,520.3 KB` raw / `1,864.3 KB` gzip), confirming live bundle inclusion while preserving `core.8eb33aa227.bin` and all `1,123` world files.
