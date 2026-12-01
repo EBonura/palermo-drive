@@ -224,29 +224,36 @@ function bends(a, b, c, tol = FLAT_TOL) {
     || Math.abs(GROUND((c.x + a.x) / 2, (c.y + a.y) / 2) - (gc + ga) / 2) > tol
     || Math.abs(GROUND((a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3) - (ga + gb + gc) / 3) > tol;
 }
-function drape(buf, a, b, c, lift, col, m, max, depth = 0) {
+function drape(buf, a, b, c, lift, col, m, max, scratch, depth = 0) {
   const ab = a.distanceTo(b), bc = b.distanceTo(c), ca = c.distanceTo(a), longest = Math.max(ab, bc, ca);
   if (depth < 8 && ((longest > max && (longest > SPLIT_ANYWAY || bends(a, b, c))) || (FINE && longest > FINE_MIN && bends(a, b, c, FINE_TOL)))) {
-    // split the longest edge; winding is preserved in both halves
-    if (longest === ab) { const d = a.clone().lerp(b, 0.5); drape(buf, a, d, c, lift, col, m, max, depth + 1); drape(buf, d, b, c, lift, col, m, max, depth + 1); }
-    else if (longest === bc) { const d = b.clone().lerp(c, 0.5); drape(buf, a, b, d, lift, col, m, max, depth + 1); drape(buf, a, d, c, lift, col, m, max, depth + 1); }
-    else { const d = c.clone().lerp(a, 0.5); drape(buf, a, b, d, lift, col, m, max, depth + 1); drape(buf, d, b, c, lift, col, m, max, depth + 1); }
+    // The parent midpoint remains live until both children have completed.
+    const d = scratch[depth] ??= new THREE.Vector2();
+    if (longest === ab) { d.copy(a).lerp(b, 0.5); drape(buf, a, d, c, lift, col, m, max, scratch, depth + 1); drape(buf, d, b, c, lift, col, m, max, scratch, depth + 1); }
+    else if (longest === bc) { d.copy(b).lerp(c, 0.5); drape(buf, a, b, d, lift, col, m, max, scratch, depth + 1); drape(buf, a, d, c, lift, col, m, max, scratch, depth + 1); }
+    else { d.copy(c).lerp(a, 0.5); drape(buf, a, b, d, lift, col, m, max, scratch, depth + 1); drape(buf, d, b, c, lift, col, m, max, scratch, depth + 1); }
     return;
   }
   if (NUDGE) {   // a piece cut along a tunnel's cutting: its corners on the wall line read the ground on their own side of it (a hair towards the middle)
     const cx = (a.x + b.x + c.x) / 3, cy = (a.y + b.y + c.y) / 3;
-    for (const p of [a, b, c]) buf.v(p.x, GROUND(p.x + (cx - p.x) * 0.02, p.y + (cy - p.y) * 0.02) + lift, p.y, 0, 1, 0, TINT ? TINT(p.x, p.y) : col, p.x / m, p.y / m);
+    for (let i = 0; i < 3; i++) {
+      const p = i === 0 ? a : i === 1 ? b : c;
+      buf.v(p.x, GROUND(p.x + (cx - p.x) * 0.02, p.y + (cy - p.y) * 0.02) + lift, p.y, 0, 1, 0, TINT ? TINT(p.x, p.y) : col, p.x / m, p.y / m);
+    }
     return;
   }
-  for (const p of [a, b, c]) buf.v(p.x, GROUND(p.x, p.y) + lift, p.y, 0, 1, 0, TINT ? TINT(p.x, p.y) : col, p.x / m, p.y / m);
+  for (let i = 0; i < 3; i++) {
+    const p = i === 0 ? a : i === 1 ? b : c;
+    buf.v(p.x, GROUND(p.x, p.y) + lift, p.y, 0, 1, 0, TINT ? TINT(p.x, p.y) : col, p.x / m, p.y / m);
+  }
 }
 let NUDGE = false;
 // drape a triangle, split first along the walls of any tunnel cutting it crosses (src/bridges.js cutPieces): draped whole it hung from the top of the wall to the floor
-function drapeCut(buf, a, b, c, lift, col, m, max) {
+function drapeCut(buf, a, b, c, lift, col, m, max, scratch) {
   const pc = hooks.cutPieces ? hooks.cutPieces(a.x, a.y, b.x, b.y, c.x, c.y) : null;
-  if (!pc) { drape(buf, a, b, c, lift, col, m, max); return; }
+  if (!pc) { drape(buf, a, b, c, lift, col, m, max, scratch); return; }
   NUDGE = true;
-  for (const P of pc.out.concat(pc.in)) for (let q = 2; q + 3 < P.length; q += 2) drape(buf, new THREE.Vector2(P[0], P[1]), new THREE.Vector2(P[q], P[q + 1]), new THREE.Vector2(P[q + 2], P[q + 3]), lift, col, m, max);
+  for (const P of pc.out.concat(pc.in)) for (let q = 2; q + 3 < P.length; q += 2) drape(buf, new THREE.Vector2(P[0], P[1]), new THREE.Vector2(P[q], P[q + 1]), new THREE.Vector2(P[q + 2], P[q + 3]), lift, col, m, max, scratch);
   NUDGE = false;
 }
 let TINT = null;   // opts.tint(layer) -> (x, z) -> THREE.Color: the colours of the orthophotos relative to the layer's own texture (tile.gt, src/world.js)
@@ -271,11 +278,17 @@ function layerMaterial(layer, offset) {
 }
 let curbMat = null;
 const WHITE = new THREE.Color(1, 1, 1);
+function contourOf(flat) {
+  const ring = [];
+  for (let i = 0; i < flat.length; i += 2) ring.push(new THREE.Vector2(flat[i], flat[i + 1]));
+  return ring;
+}
 
 // opts: layers (names to build, default all of LAYERS), curbs (default true), offset (depth offset for streamed tiles).
 export function* streetsIter(streets, group, opts = {}) {
   const layers = opts.layers || Object.keys(LAYERS), offset = !!opts.offset, dmax = opts.drape || DRAPE_MAX, chunk = opts.chunk === undefined ? 250 : opts.chunk; // opts.drape: longest triangle edge (m); streamed tiles use more
   let tris = 0;
+  const scratch = [];
   const yctx = { density: opts.density, curbs: offset ? curbIndex(streets.curbs) : null, fast: offset ? opts.fast : null };
   const g0 = opts.ground || groundY, f0 = !!opts.fine;   // (set again after every yield: another tile's build may have run in between)
   GROUND = g0; FINE = f0;
@@ -291,15 +304,16 @@ export function* streetsIter(streets, group, opts = {}) {
       const ck = chunk ? Math.floor(poly[0][0] / chunk) * 100003 + Math.floor(poly[0][1] / chunk) : 0;
       const yard = yw && isYard(poly, yw, yctx), bm = yard ? ybufs : bufs;
       let buf = bm.get(ck); if (!buf) bm.set(ck, buf = new FBuf());
-      const contour = pairs(poly[0]).map(p => new THREE.Vector2(p[0], p[1]));
-      const holes = poly.slice(1).map(h => pairs(h).map(p => new THREE.Vector2(p[0], p[1])));
+      const contour = contourOf(poly[0]);
+      const holes = poly.slice(1).map(contourOf);
       let tris3;
       try { tris3 = THREE.ShapeUtils.triangulateShape(contour, holes); } catch (e) { continue; }
       const all = contour.concat(...holes);
       for (const t of tris3) {
-        let [a, b, c] = t.map(i => all[i]);
+        const a = all[t[0]];
+        let b = all[t[1]], c = all[t[2]];
         if ((b.y - a.y) * (c.x - a.x) - (b.x - a.x) * (c.y - a.y) < 0) [b, c] = [c, b];
-        drapeCut(buf, a, b, c, lift, WHITE, yard ? ym : m, dmax);
+        drapeCut(buf, a, b, c, lift, WHITE, yard ? ym : m, dmax, scratch);
         if (sliceOver()) { const tt = TINT; yield; GROUND = g0; FINE = f0; TINT = tt; }
       }
     }

@@ -124,22 +124,28 @@ export function terrainTask(p) {
     gtm.r = Math.min(1.45, f * Math.exp(dw / 2)); gtm.g = f; gtm.b = Math.min(1.45, f * Math.exp(-dw / 2));
     return gtm;
   };
+  const rowTint = [];
   const attributes = terrainBuffers(p.capacity ?? n * n);
   const { pos, nor, col: cl, uv, pav, yar, rda } = attributes;
   for (let j = 0; j < n; j++) {
+    const z = z0 + j * step;
+    rowTint.length = 0;
+    if (tint) for (const a of tint) if (z >= a.z0 && z <= a.z1) rowTint.push(a);
     for (let i = 0; i < n; i++) {
-      const v = j * n + i, x = x0 + i * step, z = z0 + j * step, k = v * 3, lk = (j + 1) * NL + i + 1, y = lowY ? lowY[v] : lat[lk], e = step;
+      const v = j * n + i, x = x0 + i * step, k = v * 3, lk = (j + 1) * NL + i + 1, y = lowY ? lowY[v] : lat[lk], e = step;
       const dx = (lat[lk + 1] - lat[lk - 1]) / (2 * e), dz = (lat[lk + NL] - lat[lk - NL]) / (2 * e), l = Math.hypot(dx, 1, dz);
       pos[k] = x; pos[k + 1] = y - 0.2; pos[k + 2] = z; nor[k] = -dx / l; nor[k + 1] = 1 / l; nor[k + 2] = -dz / l;
       const noise = (Math.sin(x * 0.013 + z * 0.009) + Math.sin(x * 0.0037 - z * 0.013)) * 0.25 + 0.5;
       const n2 = (Math.sin(x * 0.061 + z * 0.043) + Math.sin(x * 0.027 - z * 0.071 + 1.7)) * 0.25 + 0.5, slope = Math.hypot(dx, dz);
-      const road = rdf ? 1 - smooth(8, 26, roadAt(rdf, x, z)) : 0;
+      const roadDistance = rdf ? roadAt(rdf, x, z) : 0;
+      const road = rdf ? 1 - smooth(8, 26, roadDistance) : 0;
+      const garden = inGR(x, z);
       rda[v] = road;
       terrainColor(_c, y, slope, noise, n2, road);
-      if (urban > 0) lerp(_c, inGR(x, z) ? C.garden : C.urban, urban);
+      if (urban > 0) lerp(_c, garden ? C.garden : C.urban, urban);
       let covered = false, coverK = '';
-      if (tint) for (const a of tint) {
-        if (x < a.x0 || x > a.x1 || z < a.z0 || z > a.z1 || !inPoly(a.poly, x, z)) continue;
+      for (const a of rowTint) {
+        if (x < a.x0 || x > a.x1 || !inPoly(a.poly, x, z)) continue;
         covered = true;
         lerp(_c, a.col, a.s);
         if (a.cover !== 'sand' && slope > 0.45) { copy(_r, C.rockLo); lerp(_r, C.rock, noise); lerp(_c, _r, smooth(0.45, 0.9, slope) * 0.8 * (1 - 0.9 * road)); if (road > 0) cutBank(_c, road, smooth(0.14, 0.4, slope), noise); }
@@ -149,7 +155,7 @@ export function terrainTask(p) {
       let zoned = false;
       for (const pz of pavez) if (x > pz.x0 - step && x < pz.x1 + step && z > pz.z0 - step && z < pz.z1 + step && inPoly(pz.poly, x, z)) { zoned = true; break; }
       if (zoned) { pav[v] = 1; lerp(_c, C.pave, 0.9); }
-      else if (pvf && !covered && y > 1.6 && !inGR(x, z)) {
+      else if (pvf && !covered && y > 1.6 && !garden) {
         const dw = paveAt(pvf, pvf.dist, x, z), dp = paveAt(pvf, pvf.dr, x, z);
         const w = (1 - smooth(28, 70, dw)) * smooth(0.06, 0.16, paveAt(pvf, pvf.dens, x, z)) * (1 - smooth(0.16, 0.34, slope)), hw = histW(x, z);
         const sl = Math.max(hw, (1 - smooth(2.5, 4.5, dp)) * (1 - smooth(5, 8, dw)));
@@ -158,8 +164,8 @@ export function terrainTask(p) {
       }
       if (gt) { const m = tintAt(x, z); _c.r *= m.r; _c.g *= m.g; _c.b *= m.b; }
       if (y > 1.6 && coverK !== 'sand' && coverK !== 'pitch' && pav[v] < 0.3) {
-        if (rdf) lerp(_c, C.shoulder, (1 - smooth(4.5, 10, roadAt(rdf, x, z))) * (1 - smooth(0.1, 0.35, slope)) * 0.55);
-        outskirtsGrade(_c, (1 - histW(x, z)) * (inGR(x, z) ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)));
+        if (rdf) lerp(_c, C.shoulder, (1 - smooth(4.5, 10, roadDistance)) * (1 - smooth(0.1, 0.35, slope)) * 0.55);
+        outskirtsGrade(_c, (1 - histW(x, z)) * (garden ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)));
       }
       cl[k] = _c.r; cl[k + 1] = _c.g; cl[k + 2] = _c.b;
       const q = v * 2; uv[q] = x * p.uvs; uv[q + 1] = z * p.uvs;

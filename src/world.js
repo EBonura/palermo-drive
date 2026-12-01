@@ -883,13 +883,18 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     yield;
     if (rv) {
-      const geo = new THREE.BufferGeometry(), nor = new Float32Array(rv * 3), idx = rv < 65536 ? new Uint16Array(rv) : new Uint32Array(rv);
-      for (let i = 0; i < rv; i++) { nor[i * 3 + 1] = 1; idx[i] = i; }
+      const geo = new THREE.BufferGeometry(), color = new THREE.BufferAttribute(rc.slice(0, rv * 3), 3);
       geo.setAttribute('position', new THREE.BufferAttribute(rp.slice(0, rv * 3), 3));
-      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(rc.slice(0, rv * 3), 3));
-      geo.setIndex(new THREE.BufferAttribute(idx, 1));
-      weld(geo);   // the roofs: walls share nothing
+      geo.setAttribute('color', color);
+      // Roof normals are constant. They neither affect vertex identity nor need a pre-weld buffer.
+      weld(geo);
+      const vertices = geo.attributes.position.count, normals = new Float32Array(vertices * 3);
+      for (let i = 0; i < vertices; i++) normals[i * 3 + 1] = 1;
+      const roofColor = geo.attributes.color;
+      geo.deleteAttribute('color');
+      geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+      geo.setAttribute('color', roofColor);
+      if (!geo.index) geo.setIndex(Array.from({ length: rv }, (_, i) => i));
       mk(geo, getLowMats().roof, 'low_roofs');
     }
     g.userData.tris = (nwi + rv) / 3;
@@ -1082,20 +1087,25 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // The target height depends only on position, so it is continuous across tile borders.
   const SHAPE_ROADS = new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link', 'unclassified', 'residential', 'living_street', 'service', 'track']);
   const SHAPE_EASE = 11, SHAPE_S = 2;
+  const blurOffsets = [20, 45].flatMap(radius => Array.from({ length: 8 }, (_, k) => {
+    const angle = k * Math.PI / 4;
+    return [Math.cos(angle) * radius, Math.sin(angle) * radius];
+  }));
   function* computeShape(t) {
     if (t.shaped) return;
     t.shaped = true;
+    if (t.nearS) return;   // near grids already carry the bench baked by tools/tiles.py
     const roads = t.data.roads.filter(r => SHAPE_ROADS.has(r.k) && !r.tn && !r.br);
     if (!roads.length) return;
     // unshaped ground at any position, from whichever tile owns it (a tile's own grid clamps at its edge, which would put a step in the bench at tile borders)
     const base = (x, z) => { const o = tiles.get(nk(Math.floor(x / T), Math.floor(z / T))); return o && o.nearS ? o.nearS(x, z) : farM(x, z); };
     let lo = 1e9, hi = -1e9;
     for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) { const y = base(t.i * T + i * T / 8, t.j * T + j * T / 8); lo = Math.min(lo, y); hi = Math.max(hi, y); }
-    if (t.nearS || hi - lo < 12) return; // near grids carry the bench baked by tools/tiles.py; only tiles without one are shaped here
+    if (hi - lo < 12) return;
     const blur = (x, z) => {
-      let sum = base(x, z), n = 1;
-      for (const r of [20, 45]) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; sum += base(x + Math.cos(a) * r, z + Math.sin(a) * r); n++; }
-      return sum / n;
+      let sum = base(x, z);
+      for (const [dx, dz] of blurOffsets) sum += base(x + dx, z + dz);
+      return sum / (blurOffsets.length + 1);
     };
     let bx0 = 1e9, bz0 = 1e9, bx1 = -1e9, bz1 = -1e9;
     const R = r => Math.max(r.w, 3) / 2 + 1.5 + SHAPE_EASE;

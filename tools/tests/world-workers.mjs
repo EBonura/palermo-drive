@@ -15,6 +15,17 @@ for (const name of attrs) {
   assert.ok(withSkirt.transfer.includes(actual.buffer), name + ' transferred directly');
 }
 
+// A row exactly on a cover's lower edge uses the first of overlapping polygons.
+const patch = { x0: 4, x1: 6, z0: 5, z1: 7, s: 1, cover: 'green',
+  poly: Float64Array.of(4, 5, 6, 5, 6, 7, 4, 7), col: { r: 0.1, g: 0.8, b: 0.2 } };
+const overlap = { ...patch, col: { r: 0.8, g: 0.2, b: 0.1 } };
+const firstCover = terrainTask({ ...tile(), tint: [patch] }).value.col;
+const both = terrainTask({ ...tile(), tint: [patch, overlap] }).value.col;
+assert.deepEqual(both, firstCover, 'overlapping terrain cover preserves precedence');
+assert.notDeepEqual(both.subarray(12, 15), grid.value.col.subarray(12, 15), 'lower bounding edge still paints the vertex');
+assert.deepEqual(both.subarray(0, 9), grid.value.col.subarray(0, 9), 'earlier grid row remains outside the cover');
+assert.deepEqual(both.subarray(18, 27), grid.value.col.subarray(18, 27), 'later grid row remains outside the cover');
+
 globalThis.location = { search: '?workers=1' };
 globalThis.OffscreenCanvas = class {};
 let worker;
