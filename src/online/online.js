@@ -40,7 +40,7 @@ const HIDDEN_RETRY_MS = 600000;   // a page hidden for this long that becomes vi
 const IDLE_MS = 30000;        // a game that has not been played for this long (paused, in the Garage, a page in the background) lets go of the relay, which closes a socket that is silent for 60 s anyway
 const CHECK_MS = 500;          // how often the players are ranked by distance
 const INFO_GAP_MS = 2200;      // least time between two INFO frames (the relay allows one every 2 s)
-const OFFER_R = 25, OFFER_TTL_MS = 15000, OFFER_GAP_MS = 10000, DRINK_PRICE = 1;   // metres to the receiver, how long an offer stands, least time between two, euro
+const OFFER_R = 100, OFFER_TTL_MS = 15000, OFFER_GAP_MS = 10000, DRINK_PRICE = 1;   // metres to the receiver (25 until the owner found it too tight with a crowd online, 1 Dec 2026; too far is 1.6 times this, see FAR_R), how long an offer stands, least time between two, euro
 const SAY_GAP_MS = 1500;       // least time between two phrases from one player (checked on both ends)
 const SEND_NEAR = 100, SEND_MID = 200, SEND_FAR = 1000, SEND_AFAR = 2500; // state interval by distance to the receiver: < 150 m, < 350 m, < 1200 m, farther (the relay thins by the same bands)
 // ms: the longest without a state. Moving: 1 s with an audience (the draw carries on past a state for 1.5 s, src/remotes.js), 4 s with none: only the relay's idea of where we are needs keeping. Still: 4 s with an audience (a receiver

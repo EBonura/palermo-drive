@@ -59,11 +59,11 @@ try {
 
   // 3. declined: Anna is told, nothing is paid, and Bob is not asked again by her for a while
   await clear(A); const cash1 = await wallet(A); await press(B, 'Nun mi va');
-  ok('Anna is told Bob said no', await has(A, /Bob: nun ci va/), (await toasts(A)).join(' | '));
+  ok('Anna is told Bob said no', await has(A, /Bob: un ci va/), (await toasts(A)).join(' | '));
   ok('nothing was paid', (await wallet(A)) === cash1);
   await reset(A); await resetKeepMute(B);   // the 10 s gaps are cleared, Bob's mute (a minute) is not
   await clear(A); await offer(A, 1);
-  ok('asking again right away gets a no, with no card on Bob', await has(A, /Bob: nun ci va/) && (await cardText(B)) === null, (await toasts(A)).join(' | '));
+  ok('asking again right away gets a no, with no card on Bob', await has(A, /Bob: un ci va/) && (await cardText(B)) === null, (await toasts(A)).join(' | '));
 
   // 4. the giver cannot ask twice in a row
   await reset(A, B); await clear(A); await offer(A, 1); await until(() => cardText(B), 4000);
@@ -80,12 +80,12 @@ try {
   // 6. Bob walks away before he says yes
   await reset(A, B); await clear(A); await clear(B); const cash2 = await wallet(A);
   await offer(A, 1); await until(() => cardText(B), 5000);
-  await B.page.evaluate(() => { window.game.car.x += 50; }); await sleep(900);   // 50 m: past the 40 m of an offer, short of the 60 m at which the card gives up
+  await B.page.evaluate(() => { window.game.car.x += 200; }); await sleep(900);   // 200 m: past the 160 m of an offer, short of the 240 m at which the card gives up
   const still = await cardText(B);
   await press(B, 'Accetta');
   ok('Anna is told Bob is too far, and pays nothing', (await has(A, /Bob è truappu luntanu/)) && (await wallet(A)) === cash2, (await toasts(A)).join(' | '));
   ok('Bob is told he walked off', await has(B, /truappu luntanu/), `card was ${still ? 'up' : 'closed'}; ` + (await toasts(B)).join(' | '));
-  await B.page.evaluate(() => { window.game.car.x -= 50; }); await sleep(1500);
+  await B.page.evaluate(() => { window.game.car.x -= 200; }); await sleep(1500);
 
   // 7. Anna cannot pay any more when he says yes
   await reset(A, B); await clear(A); await clear(B); const u0 = (await drunk(B)).units;
@@ -114,13 +114,13 @@ try {
 
   // 10. Bob has had enough
   await reset(C, B); await B.page.evaluate(() => window.game.drunk.setUnits(6)); await clear(C); await offer(C, 1);
-  ok('Carla is told Bob has had enough', await has(C, /Bob n’avi abbastanza/), (await toasts(C)).join(' | '));
+  ok('Carla is told Bob has had enough', await has(C, /Bob n’havi abbastanza/), (await toasts(C)).join(' | '));
   await B.page.evaluate(() => window.game.drunk.setUnits(0));
 
   // 11. Bob leaves while the offer is out
   await reset(C, B); await clear(C); await offer(C, 1); await until(() => cardText(B), 4000);
   await B.page.close();
-  ok('Carla is told Bob is gone and the waiting line goes', await has(C, /Bob un c’è chiù/, 15000) && !(await pillText(C)), (await toasts(C)).join(' | '));
+  ok('Carla is told Bob is gone and the waiting line goes', await has(C, /Bob un c’è cchiù/, 15000) && !(await pillText(C)), (await toasts(C)).join(' | '));
 
   // two free rounds for a new player with an empty wallet, not refilled by a reload
   const D = await player(h, { name: 'Dina', x: 300, z: -212, size: [900, 500], isolated: true }), E = await player(h, { name: 'Eli', x: 304, z: -208, size: [900, 500], isolated: true });
