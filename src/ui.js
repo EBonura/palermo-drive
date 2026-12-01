@@ -1,3 +1,4 @@
+import { settingRowMarkup, bindSettingRows } from './ui/settings.js';
 import { menuMarkup } from './ui/menu.js';
 import { setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
@@ -419,12 +420,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       </div>
       <p class="pd-stnote" hidden data-k="stationRights"></p>
     </div>`;
-  const rowHTML = o => o.key === 'radioStation' ? stationHTML(o) : `<div class="pd-row" data-opt="${o.key}">
-      <div class="pd-lab"><span data-k="${o.label}" data-two></span>${o.type === 'slider' ? '<span class="pd-val"></span>' : ''}</div>
-      ${o.type === 'seg'
-        ? `<div class="pd-seg" role="group">${o.vals.map(v => `<button class="pd-segb" data-nav type="button" data-v="${v[0]}" aria-pressed="false"><span ${v[1] ? `data-k="${v[1]}"` : ''}>${v[2] || ''}</span></button>`).join('')}</div>`
-        : `<div class="pd-slider" data-nav role="slider" tabindex="0" aria-valuemin="${o.min}" aria-valuemax="${o.max}"><div class="pd-track"><div class="pd-fill"></div></div><div class="pd-thumb"></div></div>`}
-    </div>`;
+  const rowHTML = o => o.key === 'radioStation' ? stationHTML(o) : settingRowMarkup(o);
   // How to pin the game to the home screen (a phone in a browser tab; hidden once it runs standalone or fullscreen, in CSS and here for iOS): one platform, one language, no popup
   const IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   // the player's name (the store the Garage edits too, palermoDrive.net.v1) and next to it online or offline (src/online/online.js 'pd-net-mode'). Only when multiplayer exists (html.pd-mp, src/online/online.js)
@@ -458,7 +454,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   { const btn = screens.options.querySelector('.pd-stinfo'), note = screens.options.querySelector('.pd-stnote');   // the (i) by Stazione: the music rights notice, short (the full one is in the credits)
     const show = on => { note.hidden = !on; btn.setAttribute('aria-expanded', String(on)); btn.classList.toggle('on', on); };
     btn.addEventListener('click', e => { e.stopPropagation(); show(note.hidden); }); note.addEventListener('click', e => { e.stopPropagation(); show(false); }); }   // a tap on the note closes it
-  { const row = h('div', 'pd-menulang', rowHTML(LANG_OPT).replace('class="pd-row"', 'class="pd-row pd-lang"').replace(/<div class="pd-lab">.*?<\/div>/s, '')); screens.menu.querySelector('.pd-menu').append(row); }
+  { const row = h('div', 'pd-menulang', settingRowMarkup(LANG_OPT, { className: 'pd-lang', label: false })); screens.menu.querySelector('.pd-menu').append(row); }
   // credits
   mk('credits', '', `<div class="pd-roll"><div class="pd-rollin"></div></div>
     <div class="pd-actions">${actionMarkup('', 'data-do="back"', two('back'))}</div>`);
@@ -1125,19 +1121,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   }
   setOptTab(optTab);
   const optValue = o => o.key === 'lang' ? lang : st[o.key];
-  function syncOptions() {
-    for (const o of OPTS) {
-      const row = screens.options.querySelector(`[data-opt="${o.key}"]`), v = optValue(o);
-      if (o.type === 'seg') for (const b of ui.querySelectorAll(`[data-opt="${o.key}"] .pd-segb`)) setPressed(b, String(b.dataset.v) === String(v));   // ui, not just the options screen: the language is in the menu too
-      else {
-        const r = (v - o.min) / (o.max - o.min) * 100;
-        row.querySelector('.pd-fill').style.width = r + '%';
-        const th = row.querySelector('.pd-thumb'); th.style.left = `calc(8px + (100% - 16px) * ${r / 100})`;
-        row.querySelector('.pd-val').textContent = o.fmt(v);
-        const sl = row.querySelector('.pd-slider'); sl.setAttribute('aria-valuenow', v); sl.setAttribute('aria-valuetext', o.fmt(v));
-      }
-    }
-  }
+  const syncOptions = bindSettingRows(ui, OPTS, optValue);
   function sliderEvents(row, o) {
     const sl = row.querySelector('.pd-slider');
     const fromEvent = e => {

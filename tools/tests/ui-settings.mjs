@@ -1,0 +1,27 @@
+﻿import assert from 'node:assert/strict';
+import { settingRowMarkup, bindSettingRows } from '../../src/ui/settings.js';
+
+const language = { key: 'lang', label: 'language', type: 'seg', vals: [['it', null, 'Sicilianu'], ['en', null, 'English']] };
+const slider = { key: 'volume', label: 'volume', type: 'slider', min: 0, max: 1, fmt: v => Math.round(v * 100) + '%' };
+assert.match(settingRowMarkup(language), /data-v="it"/);
+assert.doesNotMatch(settingRowMarkup(language, { label: false }), /pd-lab/);
+assert.match(settingRowMarkup(slider), /aria-valuemax="1"/);
+const button = value => ({ dataset: { v: value }, attrs: {}, getAttribute(k) { return this.attrs[k]; }, setAttribute(k, v) { this.attrs[k] = v; } });
+const it = button('it'), en = button('en'), secondIt = button('it');
+const fill = { style: {} }, thumb = { style: {} }, value = {}, range = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+const choices = (...buttons) => ({ querySelectorAll: () => buttons });
+const sliderRow = { querySelector: s => ({ '.pd-fill': fill, '.pd-thumb': thumb, '.pd-val': value, '.pd-slider': range })[s] };
+const root = { querySelectorAll: s => s.includes('lang') ? [choices(it, en), choices(secondIt)] : [sliderRow] };
+let data = { lang: 'it', volume: .5 };
+const sync = bindSettingRows(root, [language, slider], option => data[option.key]);
+sync();
+assert.equal(it.attrs['aria-pressed'], 'true');
+assert.equal(secondIt.attrs['aria-pressed'], 'true');
+assert.equal(en.attrs['aria-pressed'], 'false');
+assert.equal(fill.style.width, '50%');
+assert.equal(value.textContent, '50%');
+data = { lang: 'en', volume: 1 }; sync();
+assert.equal(it.attrs['aria-pressed'], 'false');
+assert.equal(en.attrs['aria-pressed'], 'true');
+assert.equal(range.attrs['aria-valuetext'], '100%');
+console.log('Declarative settings tests passed.');
