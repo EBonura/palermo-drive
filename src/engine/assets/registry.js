@@ -1,7 +1,7 @@
 const identifier = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/;
 const isId = value => typeof value === 'string' && identifier.test(value);
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-const own = (value, key) => Object.hasOwn(value, key);
+const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 
 function immutableCopy(value) {
   if (Array.isArray(value)) return Object.freeze(value.map(immutableCopy));

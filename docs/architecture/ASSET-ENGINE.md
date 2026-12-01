@@ -4,11 +4,18 @@ The functional starting point is `f36414b`. Asset definitions describe reusable 
 
 ```mermaid
 flowchart LR
-  Definitions --> Registry[AssetRegistry]
-  Registry --> Factory[AssetFactory]
-  Factory --> Generator[Category generator]
-  Generator --> Runtime[Existing domain registry]
-  Tiles[Tile records] --> Runtime
+  JSON["Authoring JSON"] --> Compile["Validate and compile"]
+  Compile --> Module["Generated ES module"]
+  Module --> Registry["AssetRegistry"]
+  Registry --> Factory["AssetFactory"]
+  Factory --> Mesh["Shared primitive mesh builder"]
+  Mesh --> Models["Existing model and material tables"]
+  Module --> Inspector["Local Asset Inspector"]
+  Tiles["Streamed tile records"] --> Placement["Catalog placement"]
+  Registry --> Placement
+  Placement --> Collision["Existing tile collision state"]
+  Placement --> Batches["Cell-based instancing"]
+  Models --> Batches
 ```
 
 ## Foundation contract
@@ -27,4 +34,61 @@ Placement matches the tile item's `k` to `placement.kind`. Anchors cover the exi
 
 The existing prop renderer batches objects by model and cell. The catalog shares matching recipes within registration. Tiles own their instanced meshes and collision state. Shared buffer geometries and prop materials stay in the model tables across tile unloads.
 
-The executable [planter fixture](../../tools/tests/fixtures/asset-planter.json) combines two boxes, one material reference and a solid circle. A tile item containing `{"k":"test_planter","x":2,"z":3,"assetVariant":"wall-facing"}` selects its variant. The fixture verifies the changed wall orientation, occupancy and collider radius alongside shared geometry. It is loaded only by tests.
+The executable [planter fixture](../../tools/tests/fixtures/asset-planter.json) combines two boxes, one material reference and a solid circle. A tile item containing `{"k":"test_planter","x":2,"z":3,"assetVariant":"wall-facing"}` selects its variant. The fixture verifies the changed wall orientation, occupancy and collider radius alongside shared geometry. The same file includes a wider collision footprint variant of the migrated cabinet. Both additions are loaded by tests.
+
+## Compile and inspect
+
+```text
+assets/definitions/       Authoring JSON for props and materials
+src/engine/assets/        Registry, validators and generated catalog
+src/geometry/             Mesh writer and primitive recipe compiler
+src/props/                Prop catalog and placement adapter
+tools/build/              Compiler and isolated asset benchmark
+tools/asset-inspector.*   Local preview
+tools/tests/fixtures/     Data-only examples
+```
+
+1. Edit or add an array of definitions under `assets/definitions/`.
+2. Run `node tools/build/assets.mjs` to validate and regenerate the single ES module.
+3. Start the regular server with `python -m http.server 8790 --bind 127.0.0.1` from the repository root.
+4. Open `http://127.0.0.1:8790/tools/asset-inspector.html` to preview a model or variant, show collider circles and bounds, and inspect its resolved definition. The grid and axes show the model origin.
+5. Include the generated `src/engine/assets/compiled.js` with the source change. `node tools/build/assets.mjs --check` and the production build reject stale output.
+
+The compiler sorts source paths, asset IDs and object keys. Primitive operation order is significant. Equivalent input formatting leaves the generated file untouched. Changing a material invalidates the hashes of its dependents. Editing one definition requires regeneration of one small module. The build delivers all runtime definitions in the existing bundle. Source JSON and the inspector stay in the development checkout.
+
+The semantic validators in `src/engine/assets/validators.js` define the specialized v1 schema. Required prop fields are `geometry`, `material`, `dependencies`, `placement` and `collider`. Material records use the `prop-material` generator policy with two booleans. For instance, copying `assets/definitions/materials.json` with a distinct ID and setting `doubleSided` to true gives a new policy that maps to the shared double-sided prop material. Reference the new ID in both `material` and `dependencies`. Declare all material IDs used by variants on the base prop. Test data can use the complete planter fixture as a starting point. Use a unique tile kind and a unique model ID across domain tables.
+
+Use `createFurnitureCatalog(entries)` for the validated adapter. Its `register(MeshBuilder, color, callback)` provides geometry and material policy. Its `place(item, context)` dispatches by tile kind and returns whether this catalog handled the item. `colliders` maps runtime model keys to immutable collider definitions. `createMeshBuilder(THREE)` supplies the common vertex writer, while `validatePrimitiveRecipe` and `PrimitiveModelBuilder.build` implement the recipe contract. `createFurnitureMaterial(THREE, doubleSided)` implements the shared game and inspector material presets. The build exposes `compileAssets(root)` and `syncAssetModule(root, { check })`.
+
+For custom logic, add registered generators, placement modes or physics behaviors at the subsystem boundary. The first slice supports primitive furniture, existing material presets, three existing collider policies and existing tile placement helpers. Vehicle dynamics, road cross-sections, building authoring, signage and full asset editing are future migrations. Continue with the small street bin to extend bending and airborne collision behavior within the same prop subsystem.
+
+## Validation and measurements
+
+The [preservation baseline](ASSET-ENGINE-BASELINE.md) records the source revision, hardware and browser conditions. Run `node tools/build/test-engine.mjs --browser` after a production build. The Python suite contains 88 tests, including the eight position, color and normal snapshots, legacy collider definitions, tile placement cases, and the fixture variant's instancing. Browser coverage includes the inspector, walking, bridges, signage, and parking. The packed world file names and SHA-256 contents match the baseline across all 1,123 files, and both builds carry the same core data digest.
+
+The catalog has 6,926 bytes of authoring JSON and a 5,893-byte generated module. The final build validated and compared the module in 4.2 ms and built the full distribution in 18.8 s. The eight models share one material. Model instances share eight geometries. In the fixture catalog, two variants reuse their base geometry, giving nine unique geometries for eleven model keys.
+
+`node tools/build/asset-bench.mjs` uses Node and Three.js to alternate both paths with the same meter recipe, transforms, material and batch size. Figures are medians of 21 samples after warm-up. The batch timings include placement, instance matrices and bounds. Collider record allocation, instance allocation, material creation and disposal are reported separately by the script. It runs without a GPU draw.
+
+| Instances | Build catalog geometry, baseline / current (ms) | Registry validation and indexing (ms) | Placement and batch, baseline / current (ms) |
+| ---: | ---: | ---: | ---: |
+| 1 | 0.229 / 0.251 | 0.106 | 0.007 / 0.006 |
+| 100 | 0.218 / 0.245 | 0.096 | 0.031 / 0.018 |
+| 1,000 | 0.215 / 0.235 | 0.080 | 0.325 / 0.125 |
+| 10,000 | 0.242 / 0.272 | 0.104 | 2.595 / 1.217 |
+
+| Production Chrome run | Baseline | Current |
+| --- | ---: | ---: |
+| App bundle, raw bytes | 4,754,540 | 4,763,302 |
+| App bundle, gzip bytes | 1,752,497 | 1,754,391 |
+| Loading removed (s) | 11.98 | 13.79 |
+| First draw command in play state (s) | 11.99 | 13.81 |
+| Initial visible tiles complete (s) | 11.68 | 13.04 |
+| Visible streaming queue stable for two seconds (s) | 15.24 | 17.98 |
+| JavaScript heap sample (MB) | 126.3 | 120.5 |
+| Quattro Canti frame P50 / P95 / P99 (ms) | 11.8 / 18.1 / 18.7 | 7.7 / 18.2 / 19.0 |
+| Quattro Canti WebGL draw calls / triangles | 208 / 338,297 | 257 / 415,366 |
+
+The sampled Chrome runs had no page errors or missing resources. They rendered different scene loads, even at matching spots. Two intermediate catalog builds also reached the first in-play draw at 11.77 and 12.28 s. Startup and frame comparisons remain inconclusive against the 3% threshold. Use fresh processes and multiple alternating samples before drawing a game-wide conclusion. The startup draw event is a proxy for first playable frame. The isolated benchmark demonstrates the measured catalog cost and resource reuse. Renderer throughput, GPU memory, individual engine parsing stages and in-game texture creation require separate instrumentation.
+
+The migration removes eight hand-written placement branches and eight inline collider records from `props.js`. It also moves the general mesh writer out of that file. The shared runtime, compiler, inspector and tests increase total repository lines. The change removes 204 lines and adds 1,428 across the committed files, with zero JavaScript file deletions.

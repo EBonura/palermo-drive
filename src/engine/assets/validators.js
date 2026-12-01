@@ -38,7 +38,7 @@ export const assetValidators = {
       if (!Number.isFinite(p[key]) || p[key] < 0) fail('placement.' + key, 'expected a nonnegative radius');
     }
     const c = def.collider;
-    if (!record(c) || !Object.hasOwn(colliderFields, c.kind)) fail('collider.kind', 'unknown collision behavior');
+    if (!record(c) || !Object.prototype.hasOwnProperty.call(colliderFields, c.kind)) fail('collider.kind', 'unknown collision behavior');
     fields(c, ['kind', 'c', ...colliderFields[c.kind]], 'collider', fail);
     if (!Array.isArray(c.c) || !c.c.length || !c.c.every(circle => Array.isArray(circle) &&
         circle.length === 3 && Number.isFinite(circle[0]) && Number.isFinite(circle[1]) && positive(circle[2]))) {

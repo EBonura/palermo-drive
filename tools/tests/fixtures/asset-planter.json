@@ -18,5 +18,69 @@
         "collider": { "kind": "solid", "c": [[0, 0, 0.45]] }
       }
     }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "cabinet",
+    "category": "prop",
+    "generator": "primitive",
+    "material": "prop-standard",
+    "geometry": [
+      [
+        "box",
+        -0.45,
+        0,
+        -0.2,
+        0.45,
+        1.45,
+        0.2,
+        "#8d8f8e",
+        0.8,
+        1
+      ]
+    ],
+    "dependencies": [
+      "prop-standard"
+    ],
+    "placement": {
+      "kind": "street_cabinet",
+      "anchor": "sidewalk",
+      "yaw": "wall-random",
+      "occupancy": 0
+    },
+    "collider": {
+      "kind": "solid",
+      "c": [
+        [
+          -0.3,
+          0,
+          0.3
+        ],
+        [
+          0.3,
+          0,
+          0.3
+        ]
+      ]
+    },
+    "variants": {
+      "wide-footprint": {
+        "collider": {
+          "kind": "solid",
+          "c": [
+            [
+              -0.35,
+              0,
+              0.4
+            ],
+            [
+              0.35,
+              0,
+              0.4
+            ]
+          ]
+        }
+      }
+    }
   }
 ]

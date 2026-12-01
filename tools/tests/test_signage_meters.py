@@ -75,9 +75,8 @@ const { createRequire } = require('node:module');
 (async () => {
 const src = fs.readFileSync(process.argv[1], 'utf8');
 const THREE = { ...createRequire(path.resolve(path.dirname(process.argv[1]), '../tools/build/package.json'))('three') };
-const builder = src.slice(src.indexOf('class MB {'), src.indexOf('// ------------------------------------------------------------------ models'));
-const hash = src.match(/^const hash3 = .*;$/m)[0];
-const MeshBuilder = new Function('THREE', `const TAU = Math.PI * 2; ${hash} ${builder} return MB;`)(THREE);
+const { createMeshBuilder } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'geometry/mesh-builder.js')));
+const MeshBuilder = createMeshBuilder(THREE);
 const { createFurnitureCatalog } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'props/street-furniture.js')));
 const { PrimitiveModelBuilder } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'geometry/primitive-model.js')));
 const { entries } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'engine/assets/compiled.js')));
@@ -86,6 +85,9 @@ const compiler = new PrimitiveModelBuilder(MeshBuilder, hex => new THREE.Color(h
 assert.throws(() => compiler.build('invalid', [['constructor']]), /Unknown primitive/);
 assert.throws(() => compiler.build('invalid', [['box', 0, '0', 0, 1, 1, 1, '#fff']]), /Invalid arguments/);
 assert.throws(() => compiler.build('invalid', [['front', 2, 0, 1, 1, 0, '#fff']]), /Invalid front face/);
+assert.throws(() => compiler.build('invalid', [['box', 0, 0, 0, -1, 1, 1, '#fff']]), /Invalid dimensions/);
+assert.throws(() => compiler.build('invalid', [['prism', 0, 0, 0, 1, -1, 0, 6, '#fff']]), /Invalid arguments/);
+assert.throws(() => compiler.build('invalid', [['face', '#fff', [[0, 0, 0], [1, 0, 0], [2, 0, 0]]]]), /Invalid arguments/);
 const triangle = [['face', '#fff', [[0, 0, 0], [1, 0, 0], [0, 1, 0]]]];
 assert.equal(compiler.build('triangle', triangle).geo().attributes.position.count, 3);
 assert.equal(triangle[0][1], '#fff', 'compilation preserves the recipe');
@@ -147,7 +149,8 @@ assert.equal(calls.length, 0);
 
 const fixture = path.resolve(path.dirname(process.argv[1]), '../tools/tests/fixtures/asset-planter.json');
 const fixtureEntries = JSON.parse(fs.readFileSync(fixture, 'utf8')).map(definition => ({ source: fixture, definition }));
-const expanded = createFurnitureCatalog([...entries, ...fixtureEntries]);
+const fixtureIds = new Set(fixtureEntries.map(entry => entry.definition.id));
+const expanded = createFurnitureCatalog([...entries.filter(entry => !fixtureIds.has(entry.definition.id)), ...fixtureEntries]);
 const testModels = new Map();
 expanded.register(MeshBuilder, hex => new THREE.Color(hex), (key, geo, mat) => testModels.set(key, { geo, mat }));
 const base = testModels.get('test-planter'), variant = testModels.get('test-planter:wall-facing');
@@ -160,6 +163,42 @@ assert.equal(expanded.place({ k: 'test_planter', x: 2, z: 3, assetVariant: 'wall
 assert.deepEqual(places, [['test-planter:wall-facing', 3, 8, 3, Math.PI / 2], [3, 3, 0.5]]);
 assert.deepEqual(expanded.colliders[places[0][0]].c, [[0, 0, 0.45]]);
 assert.deepEqual(expanded.colliders['test-planter'].c, [[0, 0, 0.35]]);
+places.length = 0;
+assert.equal(expanded.place({ k: 'street_cabinet', x: 2, z: 3, assetVariant: 'wide-footprint' }, context), true);
+assert.deepEqual(places, [['cabinet:wide-footprint', 3, 8, 3, Math.PI / 2]]);
+assert.equal(testModels.get('cabinet').geo, testModels.get('cabinet:wide-footprint').geo);
+assert.deepEqual(expanded.colliders[places[0][0]].c, [[-0.35, 0, 0.4], [0.35, 0, 0.4]]);
+assert.deepEqual(furniture.colliders.cabinet.c, [[-0.3, 0, 0.3], [0.3, 0, 0.3]]);
+
+const legacyColliders = {
+  bollard: { kind: 'bend', c: [[0, 0, 0.13]], thr: 5.5, tilt: 1.5, H: 0.8 },
+  bench: { kind: 'object', c: [[-0.7, 0, 0.32], [0.7, 0, 0.32]], thr: 3.5, m: 1,
+    he: [0.9, 0.45, 0.25], hc: 0.45, ghost: true },
+  fontanella: { kind: 'bend', c: [[0, 0, 0.26]], thr: 5, tilt: 1.3, H: 1.1 },
+  hydrant: { kind: 'solid', c: [[0, 0, 0.18]] },
+  phone: { kind: 'solid', c: [[0, 0, 0.5]] },
+  postbox: { kind: 'solid', c: [[0, 0, 0.28]] },
+  meter: { kind: 'solid', c: [[0, 0, 0.28]] },
+  cabinet: { kind: 'solid', c: [[-0.3, 0, 0.3], [0.3, 0, 0.3]] },
+};
+assert.deepEqual(furniture.colliders, legacyColliders);
+
+const placementContext = { ...context, inB: () => false, randomYaw: () => 1.2, occHit: () => false };
+for (const [kind, model, x, yaw, occupancy] of [
+  ['bollard', 'bollard', 2, 0, 0.2], ['bench', 'bench', 3, Math.PI / 2, 0.8],
+  ['water', 'fontanella', 3, 1.2, 0.4], ['hydrant', 'hydrant', 3, 0, 0],
+  ['phone', 'phone', 3, Math.PI / 2, 0], ['postbox', 'postbox', 3, 1.2, 0],
+  ['street_cabinet', 'cabinet', 3, Math.PI / 2, 0],
+]) {
+  places.length = 0;
+  assert.equal(furniture.place({ k: kind, x: 2, z: 3 }, placementContext), true);
+  assert.deepEqual(places, [[model, x, 8, 3, yaw], ...(occupancy ? [[x, 3, occupancy]] : [])]);
+}
+places.length = 0;
+furniture.place({ k: 'water', x: 2, z: 3 }, { ...placementContext, occHit: () => true });
+furniture.place({ k: 'bollard', x: 2, z: 3 }, { ...placementContext, inB: () => true });
+assert.deepEqual(places, []);
+
 assert.equal(expanded.place({ k: 'tree' }, context), false);
 assert.throws(() => expanded.place({ k: 'test_planter', assetVariant: 'missing' }, context), /Unknown prop placement variant/);
 
@@ -178,8 +217,10 @@ THREE.InstancedMesh = class {
 };
 const instantiateSource = src.slice(src.indexOf('function* instantiate('), src.indexOf('// ------------------------------------------------------------------ the module'));
 const instantiate = new Function('THREE', 'MODELS', 'MATS', 'TREE_LIKE', 'WHITE_IC', 'FAR', 'PFAR', 'SHADOW_D',
-  `${instantiateSource} return instantiate;`)(THREE, { meter: { geo: geometry, mat: 'std', tint: false } },
-  { std: {} }, new Set(), {}, {}, 0.85, {});
+  `${instantiateSource} return instantiate;`)(THREE, {
+    meter: { geo: geometry, mat: 'std', tint: false },
+    'test-planter:wall-facing': { geo: variant.geo, mat: 'std', tint: false, base: 'test-planter' },
+  }, { std: {} }, new Set(), {}, { 'test-planter': 200 }, 0.85, {});
 const parent = { children: [], add(mesh) { this.children.push(mesh); } };
 const result = { buckets: { meter: new Map([[0, { m: [2, 9, 3, 0, 1, 4, 10, 5, 0, 1], c: [] }]]) }, decals: [] };
 const iter = instantiate(result, parent, { over: () => false });
@@ -192,6 +233,17 @@ assert.equal(parent.children[0].geometry, geometry);
 assert.deepEqual(parent.children[0].matrices, [[2, 9, 3], [4, 10, 5]]);
 assert.ok(parent.children[0].bounded);
 assert.equal(built.value.total, 2);
+const variantParent = { children: [], add(mesh) { this.children.push(mesh); } };
+const variantResult = {
+  buckets: { 'test-planter:wall-facing': new Map([[0, { m: [3, 8, 3, Math.PI / 2, 1], c: [] }]]) },
+  decals: [],
+};
+const variantBuilt = instantiate(variantResult, variantParent, { over: () => false }).next();
+assert.equal(variantBuilt.value.total, 1);
+assert.equal(variantParent.children[0].geometry, base.geo);
+assert.equal(variantParent.children[0].material, parent.children[0].material);
+assert.equal(variantParent.children[0].userData.maxd, 170);
+assert.deepEqual(variantParent.children[0].matrices, [[3, 8, 3]]);
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """
         result = subprocess.run([shutil.which("node"), "-e", script,

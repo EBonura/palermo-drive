@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildDataBlobs } from './data.mjs';
+import { syncAssetModule } from './assets.mjs';
 import { RELAY_URL } from '../../src/online/relay-url.js';
 import { MUSIC_BASE } from '../../src/music-url.js';   // the music in a bucket: left out of the site, allowed by the policy
 import { PLAYLOG_URL } from '../../src/playlog-url.js';
@@ -31,6 +32,13 @@ const PLAYLOG = flag('playlog', '') || PLAYLOG_URL;
 const OUT = path.resolve(ROOT, flag('out', 'dist'));
 const hash = buf => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10);
 const kb = n => (n / 1024).toFixed(1) + ' KB';
+
+if (fs.existsSync(path.join(ROOT, 'assets', 'definitions')) ||
+    fs.existsSync(path.join(ROOT, 'src', 'engine', 'assets', 'compiled.js'))) {
+  const started = performance.now();
+  const assets = syncAssetModule(ROOT, { check: true });
+  console.log(`assets: ${assets.count} definitions, ${assets.sourceBytes} B source, ${assets.compiledBytes} B module (${(performance.now() - started).toFixed(1)} ms)`);
+}
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, 'js'), { recursive: true });
@@ -202,16 +210,16 @@ fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ v: version, na
 // ---------- 5. static files ----------
 const SKIP_DIR = new Set(['cover-src', '_test', 'node_modules']);
 const SKIP_FILE = /(\.(md|cjs|mjs|sh|html|py|js)$|^cover-portrait\.png$|^contact-sheet)/;   // .js under assets/ is bundled, not served
-function copyTree(src, dst) {
+function copyTree(src, dst, assetRoot = false) {
   for (const e of fs.readdirSync(src, { withFileTypes: true })) {
     if (e.name.startsWith('.')) continue;
     const s = path.join(src, e.name), d = path.join(dst, e.name);
-    if (e.isDirectory()) { if (!SKIP_DIR.has(e.name)) copyTree(s, d); }
+    if (e.isDirectory()) { if (!SKIP_DIR.has(e.name) && !(assetRoot && e.name === 'definitions')) copyTree(s, d); }
     else if (MUSIC_BASE && path.basename(src) === 'music' && /\.(m4a|mp3|opus|ogg)$/.test(e.name)) continue;   // served from the bucket (src/music-url.js)
     else if (!SKIP_FILE.test(e.name) || e.name === 'CREDITS.md') { fs.mkdirSync(dst, { recursive: true }); fs.copyFileSync(s, d); }
   }
 }
-copyTree(path.join(ROOT, 'assets'), path.join(OUT, 'assets'));
+copyTree(path.join(ROOT, 'assets'), path.join(OUT, 'assets'), true);
 fs.copyFileSync(path.join(ROOT, 'manifest.webmanifest'), path.join(OUT, 'manifest.webmanifest'));
 // the files a search engine asks for at the site root
 for (const f of ['favicon.ico', 'robots.txt', 'sitemap.xml']) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));

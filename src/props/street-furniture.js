@@ -4,6 +4,13 @@ import { PrimitiveModelBuilder } from '../geometry/primitive-model.js';
 
 const variantKey = (id, variant) => variant === undefined ? id : id + ':' + variant;
 
+export function createFurnitureMaterial(THREE, doubleSided) {
+  return new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: doubleSided ? 0.9 : 0.85, metalness: 0,
+    side: doubleSided ? THREE.DoubleSide : THREE.FrontSide,
+  });
+}
+
 export function createFurnitureCatalog(definitions) {
   const registry = new AssetRegistry(definitions, assetValidators);
   const props = new Map(), models = new Map(), sources = new Map();
