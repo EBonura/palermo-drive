@@ -1,3 +1,13 @@
+// Convert a primitive to a non-indexed, uniformly vertex-colored geometry.
+export function paintGeometry(THREE, geometry, hex) {
+  const g = geometry.index ? geometry.toNonIndexed() : geometry;
+  g.deleteAttribute('uv');
+  const color = new THREE.Color(hex), values = new Float32Array(g.attributes.position.count * 3);
+  for (let i = 0; i < values.length; i += 3) { values[i] = color.r; values[i + 1] = color.g; values[i + 2] = color.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(values, 3));
+  return g;
+}
+
 export const hash3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 
 const TAU = Math.PI * 2;

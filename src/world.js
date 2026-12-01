@@ -754,6 +754,17 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     wu[v * 2 + lo * 2] = uu; wu[v * 2 + lo * 2 + 1] = vv; wu[v * 2 + hi * 2] = uu;
   }
 
+  // The visual and collision passes must select the same authored roof solids.
+  // Reuse the caller's array to avoid allocating a new list for each building.
+  function buildingSolids(b, d, solids) {
+    solids.length = 0;
+    let sh = d.near ? 0 : -b.g;
+    if (b.e) { let lo = Infinity; for (let i = 0; i < b.p.length; i += 2) lo = Math.min(lo, groundY(b.p[i], b.p[i + 1])); sh = lo - b.g; }
+    if (b.r === undefined) solids.push([b.p, null]);
+    else if (!b.split) solids.push([b.p, b.r + sh]);
+    else for (const [poly, rr] of b.parts || []) solids.push([poly, rr + sh]);
+  }
+
   // ---------- low-detail buildings: plain extrusions ----------
   function* lowBuildings(t) {
     const d = t.data, skip = ctx.skip;
@@ -765,12 +776,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (const b of d.buildings) {
       if (skip.has(b.id)) continue;
       if (sliceOver()) yield;
-      solids.length = 0;
-      let sh = d.near ? 0 : -b.g; // survey heights (e): eave above the lowest ground under the building, see buildings.js
-      if (b.e) { let lo = Infinity; for (let i = 0; i < b.p.length; i += 2) lo = Math.min(lo, groundY(b.p[i], b.p[i + 1])); sh = lo - b.g; }
-      if (b.r === undefined) solids.push([b.p, null]);
-      else if (!b.split) solids.push([b.p, b.r + sh]);
-      else for (const [poly, rr] of b.parts || []) solids.push([poly, rr + sh]);
+      buildingSolids(b, d, solids);
       for (const [flat, roofAbs] of solids) {
         const pts = pairs(flat); if (pts.length < 3) continue;
         let area = signedArea(pts); if (Math.abs(area) < 12) continue;
@@ -846,9 +852,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // The height is the one lowBuildings extrudes to; a wall segment carries it as seg.top, so a flying car clears a wall only above its roof.
   const RC = 24, rk = (ix, iz) => ix * 100003 + iz;
   function roofTops(b, d) {   // [[flat ring, top]] of one building: its roof elevation per solid
-    let sh = d.near ? 0 : -b.g;
-    if (b.e) { let lo = Infinity; for (let i = 0; i < b.p.length; i += 2) lo = Math.min(lo, groundY(b.p[i], b.p[i + 1])); sh = lo - b.g; }
-    const solids = b.r === undefined ? [[b.p, null]] : !b.split ? [[b.p, b.r + sh]] : (b.parts || []).map(([poly, rr]) => [poly, rr + sh]), out = [];
+    const solids = [], out = [];
+    buildingSolids(b, d, solids);
     for (const [flat, roofAbs] of solids) {
       let gmax = -1e9; for (let i = 0; i < flat.length; i += 2) gmax = Math.max(gmax, groundY(flat[i], flat[i + 1]));
       out.push([flat, Math.max(roofAbs === null ? gmax + b.h : roofAbs, gmax + 2.5)]);

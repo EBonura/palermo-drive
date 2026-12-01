@@ -6,6 +6,7 @@
 // The arch itself is modelled by another agent (src/lmc-*.js): the trigger is a gate across Via Chiappara al Carmine at the road point baked in assets/missions/event-routes.json (SNAP['horns:arch']: x, z and
 // the direction of travel towards Ballarò), so it works with or without the model.
 // createHornsEvents(X, { game }) -> { start(slot), update(dt), stop(), leashed(), active() }
+import { paintGeometry } from './geometry/mesh-builder.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
@@ -29,7 +30,7 @@ const GATE_HALF = 4.6, SLOW = 4, FAST = 13, GIVE_T = 4.4, PASS_T = 2.2, SPARKS =
 
 // the horns: two big tapering curved horns and a leather plate, in one coloured geometry (cream at the root, darker at the tip); the whole is about 3.6 m wide, wider than any arch
 function hornsGeo() {
-  const col = (g, hex) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const col = (g, hex) => paintGeometry(THREE, g, hex);
   const P = [], up = new THREE.Vector3(0, 1, 0), root = new THREE.Color('#f4ead0'), tip = new THREE.Color('#9a7a4a'), tmp = new THREE.Color();
   const curve = new THREE.CatmullRomCurve3([[0.25, 0.15, 0], [0.8, 0.12, 0], [1.4, 0.3, 0], [1.8, 0.8, 0], [1.85, 1.4, 0], [1.6, 1.85, 0]].map(p => new THREE.Vector3(...p)));
   const N = 16, pts = curve.getPoints(N);

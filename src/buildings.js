@@ -1,3 +1,4 @@
+import { weightedChoice } from './rng.js';
 // Buildings: facade styles, ground floors, balconies, cornices, rooftops. Owned by the facades/buildings work.
 //
 // One 2D-array texture holds every facade/roof tile (painted procedurally below). Walls are emitted as
@@ -289,7 +290,7 @@ function* buildLookupsIter(data = D) {
 
 const BDBG = typeof location !== 'undefined' && /[?&]bdbg\b/.test(location.search); // ?bdbg: window.__bldDbg gets [id, x, z, zone, style, H, area, height source] per building (district checks)
 const hh = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
-const pick = (list, r) => { let t = 0; for (const e of list) t += e[1]; t *= r(); for (const e of list) { t -= e[1]; if (t <= 0) return e[0]; } return list[0][0]; };
+const pick = (list, r) => weightedChoice(list, r());
 const MAIN_ST = /Maqueda|Vittorio Emanuele|^Via Roma|Cavour|Libert|Ruggero Settimo|Mazzini|Butera|Alloro|Garibaldi|Cassaro/;
 const GRAND = /Palazzo|Villa|Teatro|Museo|Tribunale|Universit|Convento|Monastero|Collegio|Banco|Ospedale|Conservatorio|Liceo/;
 

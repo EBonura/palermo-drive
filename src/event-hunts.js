@@ -1,4 +1,5 @@
 // Food and pub hunts share pickup, return and cleanup. Rave leaves reuse the pickups before a timed hand-off.
+import { paintGeometry } from './geometry/mesh-builder.js';
 import { randomChoice } from './rng.js';
 import * as THREE from 'three';
 import { formatClock } from './hud.js';
@@ -15,7 +16,7 @@ const { FOOD } = missionLines;
 const { pickupRadius, handoffRadius, handoffSpeed, food, pub } = huntRules;
 const pickupDistanceSquared = pickupRadius ** 2;
 
-const col = (g, hex) => { g = g.index ? g.toNonIndexed() : g; const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
+const col = (g, hex) => paintGeometry(THREE, g, hex);
 
 function foodGeometry(shape, c0, c1) {
   const at = (g, x, y, z) => g.translate(x, y, z);

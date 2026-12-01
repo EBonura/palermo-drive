@@ -8,3 +8,12 @@ export function randomBetween(min, max) {
 export function randomChoice(values) {
   return values[(Math.random() * values.length) | 0];
 }
+
+// Ordered weighted choice. The first entry is the historical fallback.
+export function weightedChoice(items, fraction) {
+  let total = 0;
+  for (const [, weight] of items) total += weight;
+  let remaining = fraction * total;
+  for (const [value, weight] of items) if ((remaining -= weight) <= 0) return value;
+  return items[0][0];
+}

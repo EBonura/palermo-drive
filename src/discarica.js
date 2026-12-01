@@ -7,6 +7,7 @@
 // body while it falls (car.deck), and on every landing from a few metres up gives a crash (S.hit: shake, sound), a burst of flying rubbish and dust. recover() puts the lapa back on the
 // service road under the transition of src/transition.js; a lapa that is left in the pit for a few seconds with nothing else going on is recovered by itself.
 // createDiscarica(env) -> { update(dt), plunge(car, ball), recover(), state, site, built(), inPit(), hold(on), burst(x, y, z, n, speed) }
+import { paintGeometry } from './geometry/mesh-builder.js';
 import * as THREE from 'three';
 import { rng } from './rng.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -71,7 +72,7 @@ export function createDiscarica(env) {
   }, false);
 
   // ------------------------------------------------------------------ small geometry helpers: coloured, merged
-  const paint = (g, hex) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const paint = (g, hex) => paintGeometry(THREE, g, hex);
   const box = (w, h, d, x, y, z, hex, rx = 0, ry = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); g.translate(x, y, z); return paint(g, hex); };
   const cyl = (r, l, x, y, z, hex, axis = 'x', seg = 12) => { const g = new THREE.CylinderGeometry(r, r, l, seg); if (axis === 'x') g.rotateZ(Math.PI / 2); else if (axis === 'z') g.rotateX(Math.PI / 2); g.translate(x, y, z); return paint(g, hex); };
   const vmat = (o = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.1, ...o });

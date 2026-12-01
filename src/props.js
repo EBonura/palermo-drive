@@ -1,3 +1,4 @@
+import { weightedChoice } from './rng.js';
 import { createMeshBuilder, hash3 } from './geometry/mesh-builder.js';
 import placement from '../assets/props/placement.json' with { type: 'json' };
 // Street props and vegetation for the whole city: real OSM street furniture (tile.data.props, baked by tools/tiles.py) plus procedural fill
@@ -215,14 +216,6 @@ const CELL_OF = { panda: 100, punto: 100, smart: 100, van: 100 };
 // beyond this distance (m, to the cell's nearest instance) a mesh stops drawing into the shadow map (the shadow pass doubles what it draws). Parked cars at 60 m; [perf pass] so do the
 // things narrower than about a metre (their shadow is one to three texels of the 1024 map there, 0.31 m each, and the cell is still drawn), and the ones up to two metres at 80 m.
 
-function pickBy(items, fraction) {
-  let total = 0;
-  for (const [, weight] of items) total += weight;
-  let remaining = fraction * total;
-  for (const [value, weight] of items) if ((remaining -= weight) <= 0) return value;
-  return items[0][0];
-}
-
 function nearPoint(points, x, z, radius) {
   for (const point of points) if (hyp2(point[0] - x, point[1] - z) < radius) return true;
   return false;
@@ -237,7 +230,7 @@ function* generate(S, BUD) {
   const rand = rng(S.seed);
   const R = (a, b) => a + rand() * (b - a);
   const pick = arr => arr[Math.floor(rand() * arr.length)];
-  const wpick = items => pickBy(items, rand());
+  const wpick = items => weightedChoice(items, rand());
   const inBounds = S.inBounds, DEN = S.den;
   const gy = (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0);
 
@@ -436,7 +429,7 @@ function* generate(S, BUD) {
   // the traffic's own cars and colours (src/traffic.js TYPES: panda, punto, smart, van)
   const carPaint = model => C(wpick(model === 'van' ? palettes.van : palettes.hatchback)).multiplyScalar(R(0.94, 1.04));
   // the same picks from given random numbers (0..1), for the cars that have to come out the same each time their tile is built
-  const paintBy = (model, u, shade) => C(pickBy(model === 'van' ? palettes.van : palettes.hatchback, u)).multiplyScalar(0.94 + shade * 0.1);
+  const paintBy = (model, u, shade) => C(weightedChoice(model === 'van' ? palettes.van : palettes.hatchback, u)).multiplyScalar(0.94 + shade * 0.1);
 
   // ---------- 1. real OSM furniture
   const osm = P.items.filter(i => inBounds(i.x, i.z));
@@ -1169,7 +1162,7 @@ function* generate(S, BUD) {
         let run = rs() < occ, s = 0.5 + rs() * 3.5;
         while (s < len - 2 && carCount < PK_CAP) {
           const rm = rs(), rrun = rs(), rflip = rs(), rgap = rs(), rcol = rs(), rshade = rs(), rburn = rs();
-          const model = pickBy(parking.models, rm), sp = SPECS[model], L = sp.L, W = sp.W;
+          const model = weightedChoice(parking.models, rm), sp = SPECS[model], L = sp.L, W = sp.W;
           const pitch = mode === 'q' ? W + 0.8 : mode === 'd' ? (W + 0.7) * 1.41 : L + 0.4;
           const step = pitch + (mode === 'p' ? rgap * 0.5 : 0);
           const sc = s + pitch / 2; if (sc > len) break;
@@ -1379,7 +1372,7 @@ function* generate(S, BUD) {
         const rEmpty = rl(), rm = rl(), rcol = rl(), rshade = rl(), rf1 = rl(), rf2 = rl();
         const x = uu * ca - vv * sa, z = uu * sa + vv * ca;
         if (!inPoly(pts, x, z) || rEmpty < 0.28) continue;
-        const hx = wide ? -sa : ca, hz = wide ? ca : sa, model = pickBy(parking.models, rm);
+        const hx = wide ? -sa : ca, hz = wide ? ca : sa, model = weightedChoice(parking.models, rm);
         placeCar(x, z, hx * (rf1 < 0.5 ? 1 : -1), hz * (rf2 < 0.5 ? 1 : -1), model, paintBy(model, rcol, rshade)) && n++;
       }
     });
@@ -1883,7 +1876,7 @@ function* generate(S, BUD) {
             const x = cx + nx * (e + (fast ? 3.5 : 1.7)), z = cz + nz * (e + (fast ? 3.5 : 1.7));
             if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 1.7) || (!hushed(x, z) && treeCleared(x, z)) || nearJunction(x, z, 8) || nearPoint(zebras, x, z, 4) || nearPoint(treePts, x, z, 6) || lampNear(x, z, 2.5) || nearFence(x, z, 1.3) || nearBridge(x, z)) continue;
             const y = groundY(x, z); if (y < 1.0 || Math.abs(y - groundY(cx, cz)) > 1.5 || fall(x, z) > 0.3) continue;
-            const sp = spOf(pickBy(mix, tspot(x, z, 5)), x, z);
+            const sp = spOf(weightedChoice(mix, tspot(x, z, 5)), x, z);
             if (placeTree(x, z, sp.m, 1.05 + 0.25 * tspot(x, z, 9), sp.t)) tn++;
           }
         }
