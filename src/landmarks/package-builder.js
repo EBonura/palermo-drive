@@ -12,6 +12,7 @@ import { cabinGeometry, prepareCabinMaterials } from './shore-cabin.js';
 import { shorelineFrames } from './shoreline.js';
 import { prepareSeafrontMaterials } from './coastal-materials.js';
 import { coastalMaterialKeys, emitCoastalGroup } from './coastal-placement.js';
+import { prepareHistoricGateMaterials } from './historic-gate-materials.js';
 
 const packages = new Map(entries.filter(({ definition }) => definition.category === 'landmark' && definition.generator === 'package')
   .map(({ definition }) => [definition.id, definition]));
@@ -67,7 +68,8 @@ function terrainProfile(regions, terrain, outline) {
   const ranges = new Map();
   function range(name) {
     if (!ranges.has(name)) {
-      const points = regions[name] === 'footprint' ? outline : regions[name];
+      const region = regions[name];
+      const points = region === 'footprint' ? outline : Array.isArray(region) ? region : [...outline, ...region.include];
       const heights = points.map(point => terrain(...point));
       ranges.set(name, { low: Math.min(...heights), high: Math.max(...heights) });
     }
@@ -250,6 +252,7 @@ export function buildLandmarkPackage(definition, { terrain = groundY, footprints
   }
   initShared();
   if (definition.materialLibrary === 'coastal-facades') prepareSeafrontMaterials();
+  else if (definition.materialLibrary === 'historic-gate') prepareHistoricGateMaterials();
   else if (definition.materialLibrary) {
     if (!prepareMaterials) throw new TypeError('Missing landmark material library ' + definition.materialLibrary);
     prepareMaterials();
@@ -323,6 +326,7 @@ export function landmarkPackage(id, options = {}) {
     skipIds: placement.skipIds ?? (footprint ? [FP[footprint].id] : []),
     build: () => buildLandmarkPackage(definition, options) };
   // The world wall grid annotates each segment with its terrain-dependent top.
+  if (placement.dropWalls) descriptor.dropWalls = [...placement.dropWalls];
   if (placement.walls) descriptor.walls = placement.walls.map(segment => segment.slice());
   return descriptor;
 }

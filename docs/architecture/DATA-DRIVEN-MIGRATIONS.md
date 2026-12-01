@@ -61,7 +61,7 @@ The expanded packages preserve each landmark's registration order, replacement b
 |---|---|---|
 | Mondello shoreline | Four cabin groups and three lamp groups | A shoreline layout places the cabin and lamp assemblies with the original terrain sampling and seeded choices. |
 | Churches | Santa Ninfa, San Matteo, Sant'Anna and La Gancia | The painted church builder uses the authored parts, roofs and facade decorations. The canvas painters retain the facade detail. |
-| Historic gates | Porta Reale and Porta Sant'Agata | The packages supply the original masonry, openings and collision segments. |
+| Historic gates | Porta Reale, Porta Sant'Agata and Porta dei Greci | The packages supply the original masonry, openings and collision segments. |
 | Towers | Torre dell'Addaura | The package combines the original terrain samples with the tower shell, planar roof and streamed collision solid. |
 | Historic palaces | Ferrovie, Utveggio, Dato, Ziino, Branciforte, Bonocore, Costantino di Napoli, Lanza Tomasi, Alliata di Pietratagliata and Francavilla | The palace builder uses the footprint catalog, painter-ordered facade groups, architectural components and surveyed roof profiles. |
 | Coastal buildings | Hotel La Torre, Mondello harbour and tower, harbour front and Palazzo on Piazza Mondello | Coastal packages retain the separate terrain regions, seeded boat and furnishing placements, and perimeter buildings. |

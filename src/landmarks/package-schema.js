@@ -254,12 +254,14 @@ export function validateLandmarkPackage(definition, fail) {
     'elevation', 'materials', 'materialLibrary', 'components', 'groups', 'layout', 'shoreProfile', 'church', 'palace', 'terrainRegions', 'coastalGroups', 'solids'], 'definition', fail);
   if (definition.generator !== 'package') fail('generator', 'expected package');
   const { placement, footprint } = definition;
-  validateFields(placement, ['name', 'renderName', 'origin', 'radius', 'skipIds', 'walls', 'clearTrees'], 'placement', fail);
+  validateFields(placement, ['name', 'renderName', 'origin', 'radius', 'skipIds', 'dropWalls', 'walls', 'clearTrees'], 'placement', fail);
   if (!nonempty(placement.name) || !nonempty(placement.renderName) || !isPositive(placement.radius) ||
       (placement.origin !== 'footprint-centroid' && !pair(placement.origin)) ||
       (placement.origin === 'footprint-centroid' && !footprint)) fail('placement', 'expected names, origin and stream radius');
-  if (placement.skipIds !== undefined && (!Array.isArray(placement.skipIds) || !placement.skipIds.every(osm))) {
-    fail('placement.skipIds', 'expected baked OSM IDs');
+  for (const key of ['skipIds', 'dropWalls']) {
+    if (placement[key] !== undefined && (!Array.isArray(placement[key]) || !placement[key].every(osm))) {
+      fail('placement.' + key, 'expected baked OSM IDs');
+    }
   }
   if (placement.walls !== undefined && (!Array.isArray(placement.walls) || !placement.walls.every(wall => vector(wall, 4)))) {
     fail('placement.walls', 'expected world-space X/Z line segments');
@@ -290,8 +292,20 @@ export function validateLandmarkPackage(definition, fail) {
   if (definition.terrainRegions !== undefined) {
     validateFields(definition.terrainRegions, Object.keys(definition.terrainRegions ?? {}), 'terrainRegions', fail);
     for (const [name, points] of Object.entries(definition.terrainRegions)) {
-      if (!identifier(name) || !(points === 'footprint' ? footprint : Array.isArray(points) && points.length &&
-        points.length <= 128 && points.every(pair))) fail('terrainRegions.' + name, 'expected a bounded terrain sample set');
+      const field = 'terrainRegions.' + name;
+      if (!identifier(name)) fail(field, 'invalid terrain region name');
+      if (points === 'footprint') {
+        if (!footprint) fail(field, 'expected a footprint');
+      } else {
+        if (!Array.isArray(points)) {
+          validateFields(points, ['footprint', 'include'], field, fail);
+          if (points.footprint !== true || !footprint) fail(field, 'expected a footprint and additional terrain samples');
+        }
+        const samples = Array.isArray(points) ? points : points.include;
+        if (!Array.isArray(samples) || !samples.length || samples.length > 128 || !samples.every(pair)) {
+          fail(field, 'expected a bounded terrain sample set');
+        }
+      }
       regions.add(name);
     }
   }
@@ -308,7 +322,7 @@ export function validateLandmarkPackage(definition, fail) {
   }
   if (definition.elevation.footprint && !footprint) fail('elevation.footprint', 'expected a footprint');
   if (definition.elevation.base) fail('elevation.base', 'the model elevation cannot depend on itself');
-  if (definition.materialLibrary !== undefined && !['monument-atlas', 'coastal-facades'].includes(definition.materialLibrary)) {
+  if (definition.materialLibrary !== undefined && !['monument-atlas', 'coastal-facades', 'historic-gate'].includes(definition.materialLibrary)) {
     fail('materialLibrary', 'unknown landmark material library');
   }
   const materialKeys = new Set(['flat', 'stone', 'plaster', 'tufa', 'marble', 'tile', 'lead', 'red', 'earth', 'rock', 'dark', 'rail']);
@@ -318,6 +332,9 @@ export function validateLandmarkPackage(definition, fail) {
   }
   if (definition.materialLibrary === 'coastal-facades') {
     for (const key of ['mdlStone', 'mnHull', 'mnTerra', 'mqWall', 'mqFacade', 'hoWall', 'mqPink', 'mqSign']) materialKeys.add(key);
+  }
+  if (definition.materialLibrary === 'historic-gate') {
+    for (const key of ['grFront', 'grWing', 'grVault']) materialKeys.add(key);
   }
   if (definition.layout !== undefined || definition.shoreProfile !== undefined) {
     shoreline(definition, fail);

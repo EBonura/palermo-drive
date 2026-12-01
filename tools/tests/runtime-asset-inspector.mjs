@@ -60,7 +60,7 @@ try {
   await page.select('#asset', 'fence-profile');
   assert.match(await page.$eval('#metadata', element => element.textContent), /13 wall types \| 5 panel styles/);
   await page.select('#asset', 'landmark-footprints');
-  assert.match(await page.$eval('#metadata', element => element.textContent), /171 footprints \| 3 parametric churches/);
+  assert.match(await page.$eval('#metadata', element => element.textContent), /172 footprints \| 3 parametric churches/);
   for (const [id, summary] of [
     ['traffic-car-bodies', /4 traffic car body profiles/],
     ['traffic-presets', /21 traffic driving presets/],
