@@ -28,7 +28,8 @@ QUERY = f"""[out:json][timeout:120];
   node["natural"="tree"]({BB});
   way["natural"="tree_row"]({BB});
   node["highway"="street_lamp"]({BB});
-  node["amenity"~"^(waste_disposal|waste_basket|recycling|bench|fountain|drinking_water|bicycle_parking|motorcycle_parking|parking_entrance|taxi|post_box|telephone|bicycle_rental|atm|fuel|marketplace|vending_machine|clock)$"]({BB});
+  node["amenity"~"^(waste_disposal|waste_basket|recycling|bench|fountain|drinking_water|bicycle_parking|motorcycle_parking|parking_entrance|parking_meter|taxi|post_box|telephone|bicycle_rental|atm|fuel|marketplace|vending_machine|clock)$"]({BB});
+  node["vending"="parking_tickets"]({BB});
   way["amenity"~"^(parking|fountain|marketplace|bicycle_parking|motorcycle_parking)$"]({BB});
   node["man_made"]({BB});
   node["barrier"~"^(bollard|cycle_barrier|gate|lift_gate|block)$"]({BB});
@@ -167,6 +168,8 @@ def kind_of(t):
     if h == "traffic_signals":
         return "signal"
     a = t.get("amenity")
+    if a == "parking_meter" or t.get("vending") == "parking_tickets":
+        return "meter"
     if a in ("waste_disposal", "recycling"):
         return "bin_big"
     if a == "waste_basket":
@@ -226,21 +229,26 @@ def node_item(e):
             return None
         item.update(sign)
         item["oid"] = oid
+    elif kind == "meter":
+        oid = e.get("id")
+        if oid is None:
+            return None
+        item.update(oid=oid, prov="mapped")
     return item
 
 
 def node_items(elements):
-    """Yield normalized nodes while keeping the first occurrence of each mapped OSM sign ID."""
-    seen_sign_ids = set()
+    """Yield normalized nodes while keeping the first occurrence of each mapped sign or meter ID."""
+    seen_ids = set()
     for element in elements:
         item = node_item(element)
         if not item:
             continue
-        if item["k"] == "sign":
+        if item["k"] in ("sign", "meter"):
             oid = item["oid"]
-            if oid in seen_sign_ids:
+            if oid in seen_ids:
                 continue
-            seen_sign_ids.add(oid)
+            seen_ids.add(oid)
         yield item
 
 
