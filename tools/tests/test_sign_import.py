@@ -1,5 +1,6 @@
 """Synthetic parser checks for OSM road-sign import; no real OSM data or network access."""
 import json
+import importlib.util
 import os
 import sys
 import tempfile
@@ -64,6 +65,44 @@ class SignImportTests(unittest.TestCase):
         self.assertEqual(check(meter, {}, tile, 500, "0_0", [poly]), "asphalt")
         self.assertEqual(check(meter, {}, {**tile, "buildings": [{"p": poly[0]}]}, 500, "0_0"), "building")
 
+    def test_meter_moves_only_onto_a_clear_mapped_kerb_and_retains_osm_point(self):
+        def rectangle(x0, z0, x1, z1):
+            return [[x0, z0, x1, z0, x1, z1, x0, z1]]
+
+        streets = {"asphalt": [rectangle(4, 5, 25, 10)], "raised": [rectangle(4, 10, 25, 13)],
+                   "curbs": [[4, 10, 25, 10]]}
+        meter = {"k": "meter", "oid": 1, "x": 10, "z": 9, "prov": "mapped"}
+        tile = {"streets": streets, "props": {"items": []}}
+        recovered = signage_bake.relocate_meter(meter, {}, tile, 500, "0_0")
+        self.assertEqual(recovered, {**meter, "z": 10.54, "dir": 0, "prov": "inferred",
+                                    "placementBasis": "baked-kerb", "osmPoint": [10, 9]})
+        tile["props"]["items"].append(recovered)
+        self.assertEqual(signage_bake.relocate_meter(meter, {}, tile, 500, "0_0"), recovered)
+        self.assertIsNone(signage_bake.relocate_meter({**meter, "z": 6}, {}, tile, 500, "0_0"))
+        self.assertIsNone(signage_bake.relocate_meter(meter, {"layer": "1"}, tile, 500, "0_0"))
+        tile["props"]["items"].append({"k": "bench", "x": 10, "z": 10.54})
+        self.assertIsNone(signage_bake.relocate_meter(meter, {}, tile, 500, "0_0"))
+        tile["props"]["items"].clear()
+        tile["fences"] = [{"p": [4, 10.6, 25, 10.6]}]
+        self.assertIsNone(signage_bake.relocate_meter(meter, {}, tile, 500, "0_0"))
+
+    def test_roadside_facing_uses_the_right_side_and_rejects_ambiguous_streets(self):
+        road = {"k": "secondary", "p": [0, 10, 20, 10], "cw": 8}
+        tile = {"roads": [road], "streets": {"paving": [[[0, 0, 20, 0, 20, 20, 0, 20]]]}}
+        facing = signage_bake.roadside_facing
+        self.assertEqual(facing(tile, 10, 14), 270)
+        self.assertEqual(facing(tile, 10, 6), 90)
+        self.assertIsNone(facing(tile, 10, 16.9 + 1))
+        self.assertIsNone(facing(tile, 0, 14))
+        self.assertIsNone(facing({**tile, "streets": {}}, 10, 14))
+        self.assertIsNone(facing({**tile, "roads": [{**road, "o": -1}]}, 10, 14))
+        crossing_road = {**road, "p": [14, 0, 14, 30]}
+        self.assertIsNone(facing({**tile, "roads": [road, crossing_road]}, 10, 14))
+
+    def test_parking_space_explicit_charging_and_unknown_use(self):
+        self.assertEqual(signage_bake.parking_kind({"parking_space": "charging"}), "charging")
+        self.assertEqual(signage_bake.parking_kind({"parking_space": "other"}), "unknown")
+
     def test_main_import_selects_meter_nodes_and_preserves_existing_ids(self):
         lat, lon = props_parser.LAT0, props_parser.LON0
         def make_node(oid, dlat, dlon, tags=None):
@@ -78,13 +117,17 @@ class SignImportTests(unittest.TestCase):
         ways = [types.SimpleNamespace(id=signage_bake.NOCE_SURFACE_LOT, nodes=refs,
                                      tags={"amenity": "parking", "access": "permissive", "surface": "asphalt", "fee": "yes"}),
                 types.SimpleNamespace(id=signage_bake.UNGHERIA_PAID_LOT, nodes=refs,
-                                     tags={"amenity": "parking", "parking": "surface", "fee": "yes"})]
-        class Source:
-            def apply_file(self, source):
-                for item in nodes:
-                    self.node(item)
-                for item in ways:
-                    self.way(item)
+                                     tags={"amenity": "parking", "parking": "surface", "fee": "yes"}),
+                types.SimpleNamespace(id=121, nodes=refs[:2],
+                                     tags={"highway": "service", "service": "driveway"}),
+                types.SimpleNamespace(id=122, nodes=refs[:2],
+                                     tags={"highway": "service", "service": "driveway", "tunnel": "yes"})]
+        def scan(_, sink):
+            points = {item.id: signage_bake.projected_location(item.location) for item in nodes}
+            for item in nodes:
+                sink.node(item)
+            for item in ways:
+                sink.way(item, points.get, False)
 
         with tempfile.TemporaryDirectory() as folder:
             world = Path(folder)
@@ -97,13 +140,16 @@ class SignImportTests(unittest.TestCase):
             (world / "tiles" / "1_0.json").write_text(json.dumps(other), encoding="utf-8")
             source = world / "source.pbf"
             source.write_bytes(b"synthetic")
-            with patch.dict(sys.modules, {"osmium": types.SimpleNamespace(SimpleHandler=Source)}), patch.object(
+            with patch.object(signage_bake, "scan_source", side_effect=scan), patch.object(
                     signage_bake, "merge_meter_props", wraps=signage_bake.merge_meter_props) as merge:
                 report = signage_bake.census_and_bake(source, world, False)
             self.assertEqual(report["counts"]["parking meters"], 2)
             self.assertEqual(report["imports"]["meters"]["mapped"], 1)
             self.assertEqual(report["meters_by_tile"], {"0_0": 1})
             self.assertEqual(report["meter_exclusions"], {"existing prop with same oid": 1})
+            driveways = report["driveways_by_tile"]["0_0"]
+            self.assertEqual([entry["id"] for entry in driveways], [121])
+            self.assertEqual(len(driveways[0]["p"]), 4)
             selected = [item for call in merge.call_args_list for item in call.args[1]]
             self.assertEqual(len(selected), 1)
             self.assertEqual({key: selected[0][key] for key in ("k", "oid", "prov", "dir", "sourceKind")},
@@ -173,6 +219,30 @@ class SignImportTests(unittest.TestCase):
         self.assertEqual(cleared, existing)
         self.assertEqual(signage_bake.merge_signage(cleared, {}), cleared)
 
+    def test_additive_import_preserves_prior_locations_and_deduplicates_new_pieces(self):
+        board = {"k": "sign", "sid": "priority.stop", "x": 1, "z": 2, "dir": 0, "oid": 7, "prov": "inferred"}
+        cycle = {"k": "cycle", "p": [0, 0, 10, 0, 10, 2, 0, 2], "oid": 22, "prov": "inferred",
+                 "sourceKind": signage_bake.CYCLE_CORRIDOR_SOURCE}
+        second = {**cycle, "p": [10, 0, 25, 0, 25, 2, 10, 2]}
+        asphalt = [[[0, 0, 10, 0, 10, 10]]]
+        existing = {"signs": [board], "asphalt": asphalt, "_osmNoceAsphalt": asphalt}
+        incoming = {"signs": [{**board, "x": 15}, {**board, "oid": 9, "z": 2.2},
+                              {**board, "oid": 10, "x": 20}],
+                    "cycleCorridors": [cycle, second, {**cycle, "oid": 23}],
+                    "asphalt": [[[0, 0, 5, 0, 5, 5]]]}
+        result = signage_bake.merge_signage(existing, incoming, preserve_existing=True)
+        self.assertEqual(result["signs"], [board, incoming["signs"][-1]])
+        self.assertEqual(result["cycleCorridors"], [cycle, second])
+        self.assertEqual(result["asphalt"], asphalt)
+        self.assertEqual(result["_osmNoceAsphalt"], asphalt)
+        self.assertEqual(signage_bake.merge_signage(result, incoming, preserve_existing=True), result)
+        self.assertEqual(signage_bake.merge_signage(result, {}, preserve_existing=True), result)
+        old_meter = {"k": "meter", "oid": 1, "x": 10, "z": 10, "sourceKind": signage_bake.METER_SOURCE}
+        new_meter = {**old_meter, "oid": 3, "x": 12}
+        self.assertEqual(signage_bake.merge_meter_props(
+            {"items": [old_meter]}, [{**old_meter, "x": 20}, {**old_meter, "oid": 2}, new_meter],
+            preserve_existing=True), {"items": [old_meter, new_meter]})
+
     def test_reviewed_lots_and_scoped_updates_preserve_other_owners(self):
         noce = {"p": [1, 2], "oid": signage_bake.NOCE_SURFACE_LOT, "prov": "mapped",
                 "fee": "yes", "access": "permissive"}
@@ -192,19 +262,46 @@ class SignImportTests(unittest.TestCase):
         self.assertEqual(updated["asphalt"], [part])
 
     def test_main_import_refuses_missing_reviewed_lots_before_writing(self):
-        class EmptySource:
-            def apply_file(self, source):
-                pass
-
         with tempfile.TemporaryDirectory() as folder:
             world = Path(folder)
             manifest = world / "manifest.json"
             original = '{"T":500,"tiles":{}}'
             manifest.write_text(original, encoding="utf-8")
-            with patch.dict(sys.modules, {"osmium": types.SimpleNamespace(SimpleHandler=EmptySource)}):
+            with patch.object(signage_bake, "scan_source"):
                 with self.assertRaisesRegex(ValueError, "Reviewed OSM ways not found"):
                     signage_bake.census_and_bake(world / "missing.pbf", world, True)
             self.assertEqual(manifest.read_text(encoding="utf-8"), original)
+
+    @unittest.skipUnless(importlib.util.find_spec("osmium"), "native OSM parser unavailable")
+    def test_native_scan_keeps_untagged_relation_members(self):
+        xml = """<?xml version="1.0"?>
+<osm version="0.6">
+  <node id="1" lat="38.1" lon="13.3"/>
+  <node id="2" lat="38.101" lon="13.301"><tag k="highway" v="stop"/></node>
+  <way id="3"><nd ref="1"/><nd ref="2"/></way>
+  <relation id="4">
+    <member type="way" ref="3" role="from"/>
+    <member type="node" ref="1" role="via"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+</osm>"""
+        captured = []
+        sink = types.SimpleNamespace(
+            node=lambda node: captured.append(("node", node.id)),
+            way=lambda way, locate, referenced: captured.append(
+                ("way", way.id, referenced, [locate(node.ref) for node in way.nodes])),
+            relation=lambda oid, tags, members, locate: captured.append(
+                ("relation", oid, members, locate(1))),
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "fixture.osm"
+            path.write_text(xml, encoding="utf-8")
+            signage_bake.scan_source(path, sink)
+        self.assertEqual(captured, [
+            ("node", 2),
+            ("way", 3, True, [props_parser.proj(38.1, 13.3), props_parser.proj(38.101, 13.301)]),
+            ("relation", 4, [("w", 3), ("n", 1)], props_parser.proj(38.1, 13.3)),
+        ])
 
     def test_scoped_bake_parses_real_speed_tags_without_guessing_values(self):
         mapped = signage_bake.physical_sign({"traffic_sign": "maxspeed;overtaking", "maxspeed": "30"})

@@ -1,31 +1,45 @@
 // Convex pieces are emitted in world coordinates, including padded tile seams.
-export function busCorridors(records) {
+export function reservedCorridors(records, kind) {
   if (!Array.isArray(records)) return [];
-  return records.filter(r => r?.k === 'bus' && Array.isArray(r.p) && r.p.length >= 6 &&
-    r.p.length % 2 === 0 && r.p.every(Number.isFinite)).map(r => {
-    const xs = r.p.filter((_, i) => i % 2 === 0), zs = r.p.filter((_, i) => i % 2 === 1);
-    return { p: r.p, minx: Math.min(...xs), maxx: Math.max(...xs), minz: Math.min(...zs), maxz: Math.max(...zs) };
-  });
+  const corridors = [];
+  for (const record of records) {
+    const p = record?.p;
+    if (record?.k !== kind || !Array.isArray(p) || p.length < 6 || p.length % 2 || !p.every(Number.isFinite)) continue;
+    const axes = [];
+    for (let i = 0; i < p.length; i += 2) {
+      const j = (i + 2) % p.length;
+      const nx = p[j + 1] - p[i + 1], nz = p[i] - p[j];
+      if (nx || nz) axes.push([nx, nz, ...extent(p, nx, nz)]);
+    }
+    if (axes.length >= 3) corridors.push({ p, axes, x: extent(p, 1, 0), z: extent(p, 0, 1) });
+  }
+  return corridors;
 }
 
-export function carIntersectsBusCorridors(corridors, x, z, hx, hz, length, width) {
-  const fx = hx * length / 2, fz = hz * length / 2, wx = -hz * width / 2, wz = hx * width / 2;
-  const car = [[x + fx + wx, z + fz + wz], [x + fx - wx, z + fz - wz],
-    [x - fx - wx, z - fz - wz], [x - fx + wx, z - fz + wz]];
-  const rx = Math.abs(fx) + Math.abs(wx), rz = Math.abs(fz) + Math.abs(wz);
-  for (const { p, minx, maxx, minz, maxz } of corridors) {
+function extent(p, nx, nz) {
+  let min = Infinity, max = -Infinity;
+  for (let i = 0; i < p.length; i += 2) {
+    const value = p[i] * nx + p[i + 1] * nz;
+    min = Math.min(min, value);
+    max = Math.max(max, value);
+  }
+  return [min, max];
+}
+
+export function carIntersectsReservedCorridors(corridors, x, z, hx, hz, length, width) {
+  const halfL = length / 2, halfW = width / 2;
+  const rx = Math.abs(hx) * halfL + Math.abs(hz) * halfW;
+  const rz = Math.abs(hz) * halfL + Math.abs(hx) * halfW;
+  for (const { p, axes, x: [minx, maxx], z: [minz, maxz] } of corridors) {
     if (x + rx < minx || x - rx > maxx || z + rz < minz || z - rz > maxz) continue;
-    const polygon = [];
-    for (let i = 0; i < p.length; i += 2) polygon.push([p[i], p[i + 1]]);
+    const along = x * hx + z * hz, across = -x * hz + z * hx;
+    const [minL, maxL] = extent(p, hx, hz), [minW, maxW] = extent(p, -hz, hx);
+    if (along + halfL < minL || along - halfL > maxL || across + halfW < minW || across - halfW > maxW) continue;
     let separated = false;
-    for (const shape of [car, polygon]) {
-      for (let i = 0; i < shape.length; i++) {
-        const a = shape[i], b = shape[(i + 1) % shape.length], nx = b[1] - a[1], nz = a[0] - b[0];
-        if (!nx && !nz) continue;
-        const cp = car.map(q => q[0] * nx + q[1] * nz), pp = polygon.map(q => q[0] * nx + q[1] * nz);
-        if (Math.max(...cp) < Math.min(...pp) || Math.max(...pp) < Math.min(...cp)) { separated = true; break; }
-      }
-      if (separated) break;
+    for (const [nx, nz, min, max] of axes) {
+      const center = x * nx + z * nz;
+      const radius = Math.abs(hx * nx + hz * nz) * halfL + Math.abs(-hz * nx + hx * nz) * halfW;
+      if (center + radius < min || center - radius > max) { separated = true; break; }
     }
     if (!separated) return true;
   }

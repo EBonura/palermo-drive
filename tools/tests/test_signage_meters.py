@@ -90,15 +90,19 @@ assert.equal(p.count % 3, 0);
 assert.ok(p.count > 0 && p.count <= 180, 'meter stays a lightweight model');
 assert.equal(Math.min(...p.array.filter((_, i) => i % 3 === 1)), 0);
 assert.ok(Math.abs(Math.max(...p.array.filter((_, i) => i % 3 === 1)) - 1.5) < 1e-6);
+for (let i = 0; i < p.array.length; i += 3) {
+  assert.ok(Math.hypot(p.array[i], p.array[i + 2]) < 0.28, 'meter fits its collision footprint');
+}
 assert.ok(new Set(c.array.map(v => v.toFixed(3))).size > 4, 'body and controls have distinct colours');
 
 const branch = src.slice(src.indexOf("    if (k === 'meter') {"), src.indexOf("    if (k === 'hydrant')"));
 assert.ok(branch.includes("put('meter'") && branch.includes('occAdd('));
-const place = new Function('it', 'snapOff', 'inBounds', 'nearRoad', 'gy', 'put', 'occAdd',
+assert.match(src, /meter: \{ kind: 'solid', c: \[\[0, 0, 0\.28\]\] \}/);
+const place = new Function('it', 'snapOff', 'inBounds', 'nearRoad', 'gy', 'put', 'occAdd', 'raisedMask', 'road', 'wallClear',
   `const k = it.k; ${branch.replaceAll('continue;', 'return;')}`);
 const calls = [];
-const run = (item, snap, bounds, road) => place(item, snap, bounds, road, (x, z) => x + z + 4,
-  (...a) => calls.push(a), (...a) => calls.push(a));
+const run = (item, snap, bounds, nearRoad, raised = false, asphalt = false) => place(item, snap, bounds, nearRoad,
+  (x, z) => x + z + 4, (...a) => calls.push(a), (...a) => calls.push(a), () => raised, () => asphalt, () => true);
 const snap = (x, z) => [x, z];
 run({ k: 'meter', x: 2, z: 3, dir: '90' }, snap, () => true, () => null);
 assert.deepEqual(calls[0].slice(0, 4), ['meter', 2, 9, 3]);
@@ -109,6 +113,13 @@ run({ k: 'meter', x: 2, z: 3, dir: 'forward' }, snap, () => true, () => ({ px: 2
 assert.ok(Math.abs(calls[0][4] - Math.PI) < 1e-10);
 calls.length = 0;
 run({ k: 'meter', x: 2, z: 3 }, () => [501, 3], () => false, () => null);
+assert.equal(calls.length, 0);
+const inferred = { k: 'meter', x: 2, z: 3, dir: 0, placementBasis: 'baked-kerb' };
+run(inferred, () => { throw Error('baked placement must stay on the selected kerb'); }, () => true, () => null, true);
+assert.deepEqual(calls[0], ['meter', 2, 9, 3, Math.PI]);
+calls.length = 0;
+run(inferred, snap, () => true, () => null, false);
+run(inferred, snap, () => true, () => null, true, true);
 assert.equal(calls.length, 0);
 
 THREE.Matrix4 = class { compose(p, q, s) { this.position = [...p.value]; return this; } };

@@ -15,15 +15,71 @@ def way_lane_marks(tags, points):
     from the lane count when OSM has no measured width. The renderer projects
     the triangles onto the existing carriageway mask.
     """
-    return _way_lanes(tags, points, False)
+    return _way_lanes(tags, points)
 
 
 def way_bus_corridors(tags, points):
     """Return inferred convex BUS lane pieces, including joins at bends."""
-    return _way_lanes(tags, points, True)
+    return _way_lanes(tags, points, "bus")
 
 
-def _way_lanes(tags, points, corridors):
+def way_cycle_corridors(tags, points):
+    """Cover dedicated cycle lanes and separately mapped cycleways."""
+    if tags.get("highway") == "cycleway":
+        if tags.get("bicycle") in ("no", "dismount") or any(
+            tags.get(key) not in (None, "no") for key in ("bridge", "tunnel")
+        ) or tags.get("layer") not in (None, "0"):
+            return []
+        width = measured_width(tags.get("width"), 2, 0.8, 6)
+        route = [point for i, point in enumerate(points) if not i or point != points[i - 1]]
+        return corridor_pieces(route, "cycle", 0, width) if width else []
+    return _way_lanes(tags, points, "cycle")
+
+
+def measured_width(value, default, minimum, maximum):
+    try:
+        width = float(value) if value else default
+    except ValueError:
+        return None
+    return width if minimum <= width <= maximum else None
+
+
+def corridor_pieces(points, kind, side, width):
+    def half_hull(vertices):
+        half = []
+        for px, pz in vertices:
+            while len(half) >= 2:
+                ax, az = half[-2]
+                bx, bz = half[-1]
+                if (bx - ax) * (pz - az) - (bz - az) * (px - ax) > 0:
+                    break
+                half.pop()
+            half.append((px, pz))
+        return half[:-1]
+
+    def record(polygon):
+        return {"k": kind, "p": [round(v, 6) for point in polygon for v in point], "prov": "inferred"}
+
+    result, previous = [], None
+    lo, hi = side - width / 2, side + width / 2
+    for (ax, az), (bx, bz) in zip(points, points[1:]):
+        length = math.hypot(bx - ax, bz - az)
+        if length < 1e-9:
+            continue
+        nx, nz = (bz - az) / length, -(bx - ax) / length
+        start = [(ax + nx * offset, az + nz * offset) for offset in (lo, hi)]
+        end = [(bx + nx * offset, bz + nz * offset) for offset in (lo, hi)]
+        result.append(record([start[0], end[0], end[1], start[1]]))
+        if previous:
+            vertices = sorted(set(previous + start))
+            join = half_hull(vertices) + half_hull(vertices[::-1])
+            if len(join) >= 3:
+                result.append(record(join))
+        previous = end
+    return result
+
+
+def _way_lanes(tags, points, corridors=None):
     if len(points) < 2 or tags.get("highway") not in DRIVABLE or any(
         tags.get(key, "no") != "no" for key in ("bridge", "tunnel")
     ):
@@ -146,7 +202,7 @@ def _way_lanes(tags, points, corridors):
                     bus_sides[side] = reverse
 
     for name, sign in (("left", 1), ("right", -1)):
-        value = tags.get(f"busway:{name}")
+        value = tags.get(f"busway:{name}", tags.get("busway:both"))
         if value is None and tags.get("busway") == "opposite_lane" and direction:
             if sign == direction:
                 value = "opposite_lane"
@@ -174,45 +230,43 @@ def _way_lanes(tags, points, corridors):
                 if side in lane_sides(reverse):
                     bus_sides[side] = reverse
 
-    if corridors:
-        def hull(vertices):
-            vertices = sorted(set(vertices))
-            def half(points):
-                out = []
-                for p in points:
-                    while len(out) >= 2 and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1]) -
-                                             (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])) <= 0:
-                        out.pop()
-                    out.append(p)
-                return out
-            return half(vertices)[:-1] + half(vertices[::-1])[:-1]
-
+    if corridors == "bus":
         for side in bus_sides:
-            previous = None
-            for (_, ax, az), (_, bx, bz) in zip(route, route[1:]):
-                length = math.hypot(bx - ax, bz - az)
-                nx, nz = (bz - az) / length, -(bx - ax) / length
-                lo, hi = side - lane_width / 2, side + lane_width / 2
-                start = [(ax + nx * offset, az + nz * offset) for offset in (lo, hi)]
-                end = [(bx + nx * offset, bz + nz * offset) for offset in (lo, hi)]
-                for polygon in ([start[0], end[0], end[1], start[1]],
-                                hull(previous + start) if previous else []):
-                    if len(polygon) >= 3:
-                        result.append({"k": "bus", "p": [round(v, 6) for point in polygon for v in point],
-                                       "prov": "inferred"})
-                previous = end
+            result.extend(corridor_pieces([(x, z) for _, x, z in route], "bus", side, lane_width))
         return result
 
-    for side, reverse in bus_sides.items():
-        emit("bus", length / 2, side, reverse)
+    if not corridors:
+        for side, reverse in bus_sides.items():
+            emit("bus", length / 2, side, reverse)
 
     for name, sign in (("left", 1), ("right", -1)):
-        both = tags.get("cycleway:both") or (None if direction else tags.get("cycleway"))
-        value = tags.get(f"cycleway:{name}", both)
+        fallback = tags.get("cycleway:both")
+        generic = tags.get("cycleway")
+        if fallback is None:
+            if generic == "lane" and (not direction or sign == -direction):
+                fallback = "lane"
+            elif generic == "opposite_lane" and direction and sign == direction:
+                fallback = "opposite_lane"
+        value = tags.get(f"cycleway:{name}", fallback)
+        if value == "opposite_lane" and direction:
+            value = "lane"
+            legacy_contraflow = True
+        else:
+            legacy_contraflow = False
         if value not in ("lane", "share_busway"):
             continue
         bus_side = round(sign * (width - lane_width) / 2, 6)
         if value == "share_busway" and bus_side not in bus_sides:
+            continue
+        bike_width = measured_width(tags.get(f"cycleway:{name}:width", tags.get(
+            "cycleway:both:width", tags.get("cycleway:width"))), 1.5, 0.8, min(4, width / 2))
+        if value == "lane" and bike_width is None:
+            continue
+        side = bus_side if value == "share_busway" else sign * (width - bike_width) / 2
+        if corridors == "cycle":
+            # A dedicated lane excludes parked cars even when its cycling direction is ambiguous.
+            if value == "lane":
+                result.extend(corridor_pieces([(x, z) for _, x, z in route], "cycle", side, bike_width))
             continue
         bicycle_oneway = tags.get(f"cycleway:{name}:oneway", tags.get(
             "cycleway:both:oneway", tags.get("cycleway:oneway", tags.get("oneway:bicycle"))))
@@ -224,9 +278,8 @@ def _way_lanes(tags, points, corridors):
             # A bidirectional permission does not say which way this lane runs.
             continue
         else:
-            reverse = direction == -1 if direction else sign == 1
+            reverse = direction == 1 if legacy_contraflow else (direction == -1 if direction else sign == 1)
         if value == "share_busway" and bus_sides[bus_side] != reverse:
             continue
-        side = bus_side if value == "share_busway" else sign * (width / 2 - 0.75)
         emit("cycle", length * 0.35, side, reverse)
     return result

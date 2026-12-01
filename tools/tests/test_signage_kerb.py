@@ -46,6 +46,9 @@ class Area:
     def building(self, x, z):
         return False
 
+    def footprint_conflict(self, polygon):
+        return None
+
 
 class Network:
     reviewed_lots = []
@@ -58,6 +61,9 @@ class Network:
 
     def obstructed(self, point):
         return False
+
+    def footprint_conflict(self, polygon):
+        return None
 
 
 class MemoryPath:
@@ -170,6 +176,107 @@ class KerbTests(unittest.TestCase):
                                          defaultdict(list), rejects), [])
         self.assertGreater(rejects["outer asphalt edge not resolved"], 0)
 
+    def test_reserved_corridor_and_lot_clearance_use_entire_bay(self):
+        area = Area()
+        tile = area.data["10_10"]
+        polygon = [(1010, 1002), (1015, 1002), (1015, 1004), (1010, 1004)]
+        corner = [1014, 1003.8, 1020, 1003.8, 1020, 1006, 1014, 1006]
+        for field, kind in (("busCorridors", "bus"), ("cycleCorridors", "cycle"), ("lots", "lot")):
+            with self.subTest(field=field):
+                tile["signage"][field] = [{"p": corner}]
+                network = kerb.StreetNetwork(area, set())
+                reason = "mapped parking lot already owns footprint" if kind == "lot" else (
+                    f"footprint intersects {kind} corridor")
+                self.assertEqual(network.footprint_conflict(polygon), reason)
+                tile["signage"].pop(field)
+        tile["roads"].append({"k": "cycleway", "w": 2, "p": [1010, 1004.5, 1015, 1004.5]})
+        self.assertEqual(kerb.StreetNetwork(area, set()).footprint_conflict(polygon),
+                         "footprint intersects cycle corridor")
+        tile["roads"].pop()
+        network = kerb.StreetNetwork(area, set(), [{"id": 123, "p": [1014, 1005, 1014, 1009]}])
+        self.assertEqual(network.footprint_conflict(polygon), "footprint intersects driveway access")
+
+    def test_equal_parallel_carriageways_require_geometry_to_disambiguate(self):
+        area = Area()
+        roads = area.data["10_10"]["roads"]
+        roads.append({**roads[0], "p": [1000, 1005, 1090, 1005]})
+        network = kerb.StreetNetwork(area, {"far road", "start", "end"})
+        self.assertEqual(network.route(row(), None), (None, "more than one carriageway matches endpoints"))
+        item = row(startPoint=[1000, 1000], endPoint=[1090, 1000])
+        route, error = network.route(item, None)
+        self.assertIsNone(error)
+        self.assertEqual(route[0][0], (1000, 1000))
+
+    def test_two_way_travel_clearance_and_source_side(self):
+        area, network = Area(), Network()
+        area.asphalt = lambda x, z: abs(z - 1000) <= 3.2
+        route = [((1000, 1000), (1030, 1000), {"w": 6})]
+        rejects = Counter()
+        self.assertEqual(kerb.route_bays(row(), "right", route, area, network, defaultdict(list), rejects), [])
+        self.assertGreater(rejects["insufficient travel space"], 0)
+        route[0][2]["o"] = -1
+        bays = kerb.route_bays(row(), "right", route, area, network, defaultdict(list), Counter())
+        self.assertTrue(bays)
+        # A reversed OSM way direction affects width requirements, not the
+        # right-hand side of the allocation as read from its ordered endpoints.
+        self.assertTrue(all(z > 1000 for _, bay in bays for z in bay["p"][1::2]))
+
+    def test_resolved_civic_anchor_and_explicit_hold_reason(self):
+        area = Area()
+        item = row(start="Civic 11", startPoint=[1015, 1001], end="Spelling", mapEnd="End")
+        with patch.object(kerb, "TileArea", return_value=area):
+            report = kerb.bake([item], None)
+            held = kerb.bake([{**item, "holdReason": "Uncertain frontage", "officialCount": 3}], None)
+            invalid = kerb.bake([{**item, "startPoint": [1015, True]}], None)
+        side = report["allocations"][0]["sides"]["right"]
+        self.assertEqual(side["accepted"], 3)
+        self.assertAlmostEqual(side["route_midpoint"][0], 1052.5, delta=2)
+        self.assertEqual(held["allocations"][0]["official_unplaced"], 3)
+        self.assertEqual(held["allocations"][0]["sides"]["right"]["route_reason"], "Uncertain frontage")
+        self.assertEqual(invalid["allocations"][0]["sides"]["right"]["route_reason"],
+                         "missing or invalid startPoint")
+
+    def test_explicit_traffic_side_requires_consistent_one_way(self):
+        area = Area()
+        item = row(sideReference="traffic")
+        with patch.object(kerb, "TileArea", return_value=area):
+            unknown = kerb.bake([item], None)
+            self.assertEqual(unknown["added"], 0)
+            road = area.data["10_10"]["roads"][0]
+            road["o"] = -1
+            selected = kerb.StreetNetwork(area, {"far road", "start", "end"})
+            route, _ = selected.route(item, None)
+            oriented = kerb.orient_traffic_route(route)
+            self.assertGreater(oriented[0][0][0], oriented[-1][1][0])
+            output = kerb.route_bays(item, "right", oriented, area, selected, defaultdict(list), Counter())
+            self.assertTrue(output)
+            self.assertTrue(all(z < 1000 for _, bay in output for z in bay["p"][1::2]))
+
+    def test_surface_index_preserves_ray_boundary_rules(self):
+        flat = [-20, -45, 80, -45, 17, 15, 54, 60, -20, 50]
+        ring = kerb.SurfaceRing(flat)
+        for x in range(-30, 85):
+            for z in range(-50, 70):
+                self.assertEqual(ring.contains(x, z), kerb.enclosing(flat, x, z), (x, z))
+
+    def test_legacy_replay_attributes_unique_bay_without_rewriting(self):
+        area, world = Area(), MemoryPath()
+        item = row(right=2)
+        network = kerb.StreetNetwork(area, {"far road", "start", "end"})
+        route, _ = network.route(item, None)
+        [_, old_bay], *_ = kerb.route_bays(item, "right", route, area, network, defaultdict(list), Counter())
+        old_bay.pop("feeProv")
+        area.data["10_10"]["signage"]["bays"].append(old_bay)
+        with patch.object(kerb, "TileArea", return_value=area):
+            report = kerb.bake([item], world, write=True)
+            repeated = kerb.bake([item], world, write=True)
+        self.assertEqual(report["attributed_legacy"], 1)
+        self.assertEqual(report["allocations"][0]["sides"]["right"]["matched_legacy"], 1)
+        self.assertEqual(report["added"], 1)
+        self.assertEqual(repeated["changed_tiles"], [])
+        self.assertIn(old_bay, area.data["10_10"]["signage"]["bays"])
+        self.assertNotIn("allocation", old_bay)
+
     def test_surface_excludes_raised_areas_and_buildings(self):
         area = kerb.TileArea.__new__(kerb.TileArea)
         area.size, area.keys = 100, {"0_0": {}}
@@ -182,6 +289,11 @@ class KerbTests(unittest.TestCase):
         self.assertFalse(area.asphalt(25, 25))
         self.assertTrue(area.building(14, 14))
         self.assertFalse(area.building(2, 2))
+        self.assertEqual(area.footprint_conflict(((11, 11), (17, 11), (17, 17), (11, 17))),
+                         "footprint intersects building")
+        self.assertEqual(area.footprint_conflict(((4, 4), (11, 4), (11, 11), (4, 11))),
+                         "footprint intersects non-parking surface")
+        self.assertIsNone(area.footprint_conflict(((1, 1), (4, 1), (4, 3), (1, 3))))
 
     def test_invalid_counts_and_orientation_do_not_guess(self):
         with patch.object(kerb, "TileArea", return_value=Area()):

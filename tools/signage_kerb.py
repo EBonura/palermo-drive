@@ -22,18 +22,43 @@ ALIASES = {"piazza mordini": "piazza antonio mordini", "via petrarca": "via fran
            "via xii gennaio": "via dodici gennaio", "via daniele manin": "via manin",
            "via turrisi colonna": "via giuseppina turrisi colonna",
            "via cantieri finocchiaro": "via cantiere finocchiaro"}
+# Keep OSM spelling corrections separate from allocation identities already in tiles.
+MAP_NAMES = {"via bonanno marta": "via marta bonanno",
+             "viale principe di scalea": "via principe di scalea",
+             "via margherita di savoia": "viale margherita di savoia",
+             "via giasone": "viale giasone", "via saturno": "viale saturno"}
 ROAD_CLASSES = {"primary", "secondary", "tertiary", "unclassified", "residential", "living_street",
                 "service", "primary_link", "secondary_link", "tertiary_link"}
 OBSTACLE_CLEARANCE = {"tree": 0.8, "lamp": 0.58, "bollard": 0.65, "monument": 1.4, "hydrant": 0.8,
-                      "signal": 4.2, "crossing": 5.2, "busstop": 6.0}
+                      "signal": 4.2, "crossing": 5.2, "busstop": 6.0, "meter": 0.6,
+                      "bench": 1.2, "bin_big": 1.4, "bin_small": 0.6, "fountain": 1.4,
+                      "water": 0.7, "bikepark": 1.2, "postbox": 0.7, "phone": 0.85,
+                      "flagpole": 0.6, "street_cabinet": 0.8, "utility_pole": 0.7, "pole": 0.7}
 SIDE_LENGTH = {"parallel": 5.20, "diagonal": 4.8, "perpendicular": 4.8}
 SIDE_WIDTH = {"parallel": 2.12, "diagonal": 2.35, "perpendicular": 2.35}
+PLACEMENT_CELL = 12
+SURFACE_CELL = 16
 
 
 def name(value):
     text = " ".join("".join(c for c in unicodedata.normalize("NFKD", value or "")
                             if not unicodedata.combining(c)).lower().split())
     return ALIASES.get(text, text)
+
+
+def map_name(row, field):
+    override = row.get("map" + field.title())
+    if isinstance(override, str) and override.strip():
+        return name(override)
+    if not isinstance(row.get(field), str):
+        return ""
+    key = name(row[field])
+    return MAP_NAMES.get(key, key)
+
+
+def valid_point(point):
+    return (isinstance(point, list) and len(point) == 2
+            and all(type(value) in (float, int) and math.isfinite(value) for value in point))
 
 
 def points(flat):
@@ -47,6 +72,8 @@ def heading(a, b):
 
 
 def distance_to_segment(point, a, b):
+    if a == b:
+        return math.dist(point, a)
     dx, dz, length = heading(a, b)
     u = max(0, min(length, (point[0] - a[0]) * dx + (point[1] - a[1]) * dz))
     return math.hypot(point[0] - a[0] - u * dx, point[1] - a[1] - u * dz)
@@ -58,6 +85,72 @@ def shape_bounds(flat):
 
 def within(bounds, x, z):
     return bounds[0] <= x <= bounds[2] and bounds[1] <= z <= bounds[3]
+
+
+def bounds_overlap(a, b):
+    return max(a[0], b[0]) <= min(a[2], b[2]) and max(a[1], b[1]) <= min(a[3], b[3])
+
+
+def segment_intersects(a, b, c, d):
+    if not bounds_overlap(shape_bounds((*a, *b)), shape_bounds((*c, *d))):
+        return False
+
+    def cross(a, b, point):
+        return (b[0] - a[0]) * (point[1] - a[1]) - (b[1] - a[1]) * (point[0] - a[0])
+
+    return cross(a, b, c) * cross(a, b, d) <= 0 and cross(c, d, a) * cross(c, d, b) <= 0
+
+
+class SurfaceRing:
+    def __init__(self, flat):
+        self.bounds = shape_bounds(flat)
+        vertices = points(flat)
+        self.vertices = tuple(vertices)
+        self.edges = defaultdict(list)
+        for (x, z), (last_x, last_z) in zip(vertices, vertices[-1:] + vertices[:-1]):
+            if z == last_z:
+                continue
+            lower, upper = sorted((z, last_z))
+            edge = (lower, upper, x, z, last_x - x, last_z - z)
+            for strip in range(math.floor(lower / SURFACE_CELL), math.floor(upper / SURFACE_CELL) + 1):
+                self.edges[strip].append(edge)
+
+    def contains(self, x, z):
+        if not within(self.bounds, x, z):
+            return False
+        inside = False
+        for lower, upper, px, pz, dx, dz in self.edges.get(math.floor(z / SURFACE_CELL), ()):
+            if lower <= z < upper and x < dx * (z - pz) / dz + px:
+                inside = not inside
+        return inside
+
+    def crosses(self, polygon, bounds):
+        # A bay is small enough that edges outside its bounding box can be
+        # discarded before the intersection test, even on a large tile ring.
+        return any(bounds_overlap(bounds, shape_bounds((*a, *b)))
+                   and any(segment_intersects(a, b, c, d)
+                           for c, d in zip(polygon, polygon[1:] + polygon[:1]))
+                   for a, b in zip(self.vertices, self.vertices[-1:] + self.vertices[:-1]))
+
+
+class SurfaceLayer:
+    def __init__(self, polygons):
+        self.polygons = []
+        self.cells = defaultdict(list)
+        for polygon in polygons:
+            if not polygon or len(polygon[0]) < 6:
+                continue
+            rings = tuple(SurfaceRing(ring) for ring in polygon if len(ring) >= 6)
+            self.polygons.append(rings)
+            x1, z1, x2, z2 = rings[0].bounds
+            for i in range(math.floor(x1 / SURFACE_CELL), math.floor(x2 / SURFACE_CELL) + 1):
+                for j in range(math.floor(z1 / SURFACE_CELL), math.floor(z2 / SURFACE_CELL) + 1):
+                    self.cells[i, j].append(rings)
+
+    def contains(self, x, z):
+        cell = (math.floor(x / SURFACE_CELL), math.floor(z / SURFACE_CELL))
+        return any(rings[0].contains(x, z) and not any(hole.contains(x, z) for hole in rings[1:])
+                   for rings in self.cells.get(cell, ()))
 
 
 class TileArea:
@@ -79,32 +172,46 @@ class TileArea:
         asphalt = roads.get("asphalt", []) + tile.get("signage", {}).get("asphalt", [])
         raised = roads.get("raised", []) + roads.get("median", []) + roads.get("water", [])
         structures = [[b["p"], *b.get("holes", [])] for b in tile.get("buildings", ()) if b.get("p")]
-        return tuple([(shape_bounds(poly[0]), poly) for poly in group if poly and len(poly[0]) >= 6]
-                     for group in (asphalt, raised, structures))
+        return tuple(SurfaceLayer(group) for group in (asphalt, raised, structures))
 
     def asphalt(self, x, z):
         asphalt, raised, _ = self.surface_rings(tile_id((x, z), self.size))
-        return self.contains(asphalt, x, z) and not self.contains(raised, x, z)
-
-    @staticmethod
-    def contains(polygons, x, z):
-        return any(within(bounds, x, z) and enclosing(poly[0], x, z)
-                   and not any(enclosing(h, x, z) for h in poly[1:]) for bounds, poly in polygons)
+        return asphalt.contains(x, z) and not raised.contains(x, z)
 
     def building(self, x, z):
         i, j = math.floor(x / self.size), math.floor(z / self.size)
         dx, dz = x - i * self.size, z - j * self.size
         near_x = (0, -1) if dx <= 16 else (0, 1) if dx >= self.size - 16 else (0,)
         near_z = (0, -1) if dz <= 16 else (0, 1) if dz >= self.size - 16 else (0,)
-        return any(self.contains(self.surface_rings(f"{i + di}_{j + dj}")[2], x, z)
+        return any(self.surface_rings(f"{i + di}_{j + dj}")[2].contains(x, z)
                    for di in near_x for dj in near_z)
+
+    def footprint_conflict(self, polygon):
+        outline = [v for point in polygon for v in point]
+        bounds = shape_bounds(outline)
+        expanded = ((bounds[0] - 16, bounds[1] - 16), (bounds[2] + 16, bounds[3] + 16))
+        for key in polygon_tiles(expanded, self.size):
+            _, raised, structures = self.surface_rings(key)
+            for layer, reason in ((raised, "footprint intersects non-parking surface"),
+                                  (structures, "footprint intersects building")):
+                for outer, *holes in layer.polygons:
+                    if not bounds_overlap(bounds, outer.bounds):
+                        continue
+                    if any(all(hole.contains(*p) for p in polygon) and not hole.crosses(polygon, bounds)
+                           for hole in holes):
+                        continue
+                    if (outer.crosses(polygon, bounds) or outer.contains(*polygon[0])
+                            or enclosing(outline, *outer.vertices[0])):
+                        return reason
+        return None
 
 
 class StreetNetwork:
-    def __init__(self, area, wanted):
+    def __init__(self, area, wanted, driveways=()):
         self.named = defaultdict(list)
         self.junction = defaultdict(list)
         self.obstacle = defaultdict(list)
+        self.reserved = defaultdict(list)
         self.cell = 12
         self.original_bays = []
         self.amat_bays = []
@@ -122,15 +229,24 @@ class StreetNetwork:
                         self.named[road_name].append((a, b, r))
                     if r.get("k") in ROAD_CLASSES and not r.get("br") and not r.get("tn"):
                         self.index(self.junction, (a, b, road_name), (a, b))
-            props = list(data.get("props", {}).get("items", ())) + list(data.get("signage", {}).get("crossings", ()))
-            props.extend(data.get("signage", {}).get("signs", ()))
+                    if r.get("k") == "cycleway" and not r.get("br") and not r.get("tn"):
+                        self.index_corridor(a, b, "cycle corridor", (r.get("w") or 2) / 2)
+            signage = data.get("signage", {})
+            props = list(data.get("props", {}).get("items", ()))
+            for layer in ("crossings", "signs", "meters"):
+                props.extend(signage.get(layer, ()))
             for item in props:
                 kind = item.get("k")
                 radius = OBSTACLE_CLEARANCE.get(kind, 0.65 if "sid" in item else 0)
                 if radius and "x" in item and "z" in item:
                     point = (item["x"], item["z"])
                     self.index(self.obstacle, (point, radius), (point,))
-            signage = data.get("signage", {})
+            for field, kind in (("busCorridors", "bus corridor"), ("cycleCorridors", "cycle corridor")):
+                for record in signage.get(field, ()):
+                    flat = record.get("p", ())
+                    if len(flat) >= 6 and len(flat) % 2 == 0:
+                        polygon = tuple(points(flat))
+                        self.index(self.reserved, (kind, polygon), polygon)
             for lot in signage.get("lots", ()):
                 if len(lot.get("p", ())) >= 8:
                     self.reviewed_lots.append((shape_bounds(lot["p"]), lot["p"]))
@@ -145,6 +261,20 @@ class StreetNetwork:
                     self.invalid_bay_footprints += 1
                 else:
                     self.original_bays.append(points(flat))
+        for driveway in driveways:
+            path = points(driveway["p"])
+            for a, b in zip(path, path[1:]):
+                if a != b:
+                    self.index_corridor(a, b, "driveway access", 1.5, 1.5)
+
+    def index_corridor(self, a, b, kind, half_width, end_padding=0):
+        tx, tz, _ = heading(a, b)
+        first = (a[0] - tx * end_padding, a[1] - tz * end_padding)
+        last = (b[0] + tx * end_padding, b[1] + tz * end_padding)
+        dx, dz = -tz * half_width, tx * half_width
+        polygon = tuple((x + dx * sign, z + dz * sign)
+                        for (x, z), sign in ((first, 1), (last, 1), (last, -1), (first, -1)))
+        self.index(self.reserved, (kind, polygon), polygon)
 
     def index(self, index, item, samples):
         xx, zz = zip(*samples)
@@ -152,10 +282,10 @@ class StreetNetwork:
             for j in range(math.floor(min(zz) / self.cell), math.floor(max(zz) / self.cell) + 1):
                 index[i, j].append(item)
 
-    def nearby(self, index, x, z):
+    def nearby(self, index, x, z, radius=1):
         i, j = math.floor(x / self.cell), math.floor(z / self.cell)
-        for dx in (-1, 0, 1):
-            for dz in (-1, 0, 1):
+        for dx in range(-radius, radius + 1):
+            for dz in range(-radius, radius + 1):
                 yield from index.get((i + dx, j + dz), ())
 
     def at_junction(self, point, tx, tz, street):
@@ -170,6 +300,23 @@ class StreetNetwork:
     def obstructed(self, point):
         return any(math.dist(point, obj) <= radius for obj, radius in self.nearby(self.obstacle, *point))
 
+    def footprint_conflict(self, polygon):
+        x, z = (sum(axis) / len(polygon) for axis in zip(*polygon))
+        bounds = shape_bounds([v for p in polygon for v in p])
+        outline = [v for p in polygon for v in p]
+        for kind, other in self.nearby(self.reserved, x, z):
+            if overlap(polygon, other):
+                return f"footprint intersects {kind}"
+        for obj, radius in self.nearby(self.obstacle, x, z):
+            if enclosing(outline, *obj) or any(
+                distance_to_segment(obj, a, b) <= radius for a, b in zip(polygon, polygon[1:] + polygon[:1])
+            ):
+                return "footprint intersects obstacle"
+        for other_bounds, other in self.reviewed_lots:
+            if bounds_overlap(bounds, other_bounds) and overlap(polygon, points(other)):
+                return "mapped parking lot already owns footprint"
+        return None
+
     def curb_search_limit(self, point, tx, tz, nx, nz, limit):
         x, z = point
         for a, b, _ in self.nearby(self.junction, x, z):
@@ -183,10 +330,11 @@ class StreetNetwork:
                 limit = lateral - 0.9
         return limit
 
-    def route(self, row, detail):
-        street = name(row["street"])
-        start, end = self.named[name(row["start"])], self.named[name(row["end"])]
-        if not start or not end:
+    def route(self, row, detail, historic=False):
+        street = map_name(row, "street")
+        start, end = (self.named[map_name(row, k)] for k in ("start", "end"))
+        start_point, end_point = row.get("startPoint"), row.get("endPoint")
+        if (not start and not valid_point(start_point)) or (not end and not valid_point(end_point)):
             return None, "missing named endpoint"
         links = self.named[street]
         if detail in ("monte", "valle"):
@@ -219,19 +367,56 @@ class StreetNetwork:
                            round(a[1] + tz * length * f / divisions, 2)) for f in range(1, divisions)), b]
             for first, last in zip(nodes, nodes[1:]):
                 span = math.dist(first, last)
-                graph[first].append((last, span, road))
-                graph[last].append((first, span, road))
+                graph[first].append((last, span, road, 1))
+                graph[last].append((first, span, road, -1))
 
-        def contacts(others):
-            hits = [(min(distance_to_segment(node, a, b) for a, b, _ in others), node) for node in graph]
+        def contacts(others, point):
+            if valid_point(point):
+                hits = [(math.dist(node, point), node) for node in graph]
+                limit = 10
+                nearest_axis = min(distance_to_segment(point, a, b) for a, b, _ in links)
+                if 10 < nearest_axis <= 16 and not any(
+                    other != street and distance_to_segment(point, a, b) < nearest_axis + 2.5
+                    for a, b, other in self.nearby(self.junction, *point, radius=2)
+                ):
+                    # A published civic point may sit inside a setback. Allow
+                    # a wider projection only if its named street is unambiguous.
+                    limit = 17
+            else:
+                limit = 33 if detail else 14
+                bounds = [(shape_bounds((*a, *b)), a, b) for a, b, _ in others]
+                hits = []
+                for x, z in graph:
+                    near = (distance_to_segment((x, z), a, b) for (x1, z1, x2, z2), a, b in bounds
+                            if x1 - limit <= x <= x2 + limit and z1 - limit <= z <= z2 + limit)
+                    distance = min(near, default=math.inf)
+                    hits.append((distance, (x, z)))
             nearest = min(hits)[0]
-            if nearest > (33 if detail else 14):
+            if nearest > limit:
                 return {}
             return {node: distance for distance, node in hits if distance <= nearest + 3.0}
 
-        starts, ends = contacts(start), contacts(end)
+        starts, ends = contacts(start, start_point), contacts(end, end_point)
         if not starts or not ends:
             return None, "endpoint too far from selected carriageway"
+        if not historic and detail is None:
+            seen, viable = set(), 0
+            for origin in starts:
+                if origin in seen:
+                    continue
+                reached = False
+                seen.add(origin)
+                pending = [origin]
+                while pending:
+                    node = pending.pop()
+                    reached |= node in ends
+                    for neighbour, *_ in graph[node]:
+                        if neighbour not in seen:
+                            seen.add(neighbour)
+                            pending.append(neighbour)
+                viable += reached
+                if viable > 1:
+                    return None, "more than one carriageway matches endpoints"
         heap = [(gap * 6, node) for node, gap in starts.items()]
         heapq.heapify(heap)
         best = {node: cost for cost, node in heap}
@@ -248,17 +433,17 @@ class StreetNetwork:
                 score = cost + ends[node] * 6
                 if score < target_score:
                     destination, target_score = node, score
-            for neighbour, distance, road in graph[node]:
+            for neighbour, distance, road, direction in graph[node]:
                 if cost + distance < best.get(neighbour, math.inf):
                     best[neighbour] = cost + distance
-                    trail[neighbour] = (node, road)
+                    trail[neighbour] = (node, road, direction)
                     heapq.heappush(heap, (cost + distance, neighbour))
         if destination is None:
             return None, "named endpoints not connected"
         route = []
         while destination in trail:
-            previous, road = trail[destination]
-            route.append((previous, destination, road))
+            previous, road, direction = trail[destination]
+            route.append((previous, destination, {**road, "_routeDirection": direction * road.get("o", 0)}))
             destination = previous
         return (list(reversed(route)), None) if route else (None, "no stretch between endpoints")
 
@@ -276,7 +461,24 @@ def overlap(a, b):
     return True
 
 
-def route_bays(row, side, route, area, network, occupied, rejects, limit=None):
+def bay_sections(route, along, spacing, phases):
+    segments, total = [], 0.0
+    for a, b, road in route:
+        tx, tz, distance = heading(a, b)
+        segments.append((total, a, tx, tz, road))
+        total += distance
+    for phase in phases:
+        index = 0
+        distance = 6.0 + along + spacing * phase
+        while distance <= total - 6 - along:
+            while index + 1 < len(segments) and distance >= segments[index + 1][0]:
+                index += 1
+            start, a, tx, tz, road = segments[index]
+            yield a[0] + tx * (distance - start), a[1] + tz * (distance - start), tx, tz, road
+            distance += spacing
+
+
+def route_bays(row, side, route, area, network, occupied, rejects, limit=None, historic=False):
     mode = row[f"{side}Orientation"]
     limit = row[side] if limit is None else limit
     if not isinstance(mode, str) or mode not in SIDE_LENGTH:
@@ -288,23 +490,17 @@ def route_bays(row, side, route, area, network, occupied, rejects, limit=None):
     across = (abs(sin) * length + abs(cos) * width) / 2
     along = (abs(cos) * length + abs(sin) * width) / 2
     spacing = length + 0.14 if mode == "parallel" else width / abs(sin) + 0.15
-    segments, total = [], 0
-    for a, b, road in route:
-        tx, tz, distance = heading(a, b)
-        segments.append((total, a, tx, tz, road))
-        total += distance
-    street = name(row["street"])
+    street = map_name(row, "street")
     dual_on_same_road = row["left"] and row["right"] and (row.get("carriageway") or street != "via della liberta")
     result = []
-    index = 0
-    distance = 6.0 + along
-    while distance <= total - 6 - along and len(result) < limit:
-        while index + 1 < len(segments) and distance >= segments[index + 1][0]:
-            index += 1
-        start, a, tx, tz, road = segments[index]
-        x, z = a[0] + tx * (distance - start), a[1] + tz * (distance - start)
-        distance += spacing
-        if network.at_junction((x, z), tx, tz, street):
+    # Repeat the original cadence first, then test fixed substeps around curb
+    # gaps and obstacles. Fixed offsets also make a partially filled bake repeatable.
+    phases = (0,) if historic else (0, 0.5, 0.25, 0.75, 0.125, 0.375, 0.625, 0.875)
+    for x, z, tx, tz, road in bay_sections(route, along, spacing, phases):
+        if len(result) >= limit:
+            break
+        if not historic and any(network.at_junction((x + tx * offset, z + tz * offset), tx, tz, street)
+                                for offset in (-along, 0, along)):
             rejects["junction clearance"] += 1
             continue
         nx, nz = -tz * sign, tx * sign
@@ -323,27 +519,49 @@ def route_bays(row, side, route, area, network, occupied, rejects, limit=None):
         if road_side < across * 2 + 0.12:
             rejects["insufficient curb depth"] += 1
             continue
-        other_side = 0.25
-        while other_side <= max_half and area.asphalt(x - nx * other_side, z - nz * other_side):
-            other_side += 0.25
-        if road_side + other_side - 0.25 - across * 2 < 3.2 or (dual_on_same_road and road_side - across * 2 < 1.6):
-            rejects["insufficient travel space"] += 1
-            continue
+        if not historic:
+            other_max = min(9.0, max(road.get("cw") or 0, road.get("w") or 6) / 2 + 3.2)
+            other_max = network.curb_search_limit((x, z), tx, tz, -nx, -nz, other_max)
+            other_side = 0.25
+            while other_side <= other_max and area.asphalt(x - nx * other_side, z - nz * other_side):
+                other_side += 0.25
+            clear_width = 3.2 if road.get("o") in (-1, 1) else 4.8
+            opposite_mode = row.get("leftOrientation" if side == "right" else "rightOrientation")
+            opposite_depth = 0
+            if dual_on_same_road and isinstance(opposite_mode, str) and opposite_mode in SIDE_LENGTH:
+                alpha = {"parallel": 0, "perpendicular": math.pi / 2, "diagonal": math.pi / 4}[opposite_mode]
+                opposite_depth = SIDE_LENGTH[opposite_mode] * math.sin(alpha) + SIDE_WIDTH[opposite_mode] * math.cos(alpha)
+                # If both sides have spaces, retain usable clearance outside
+                # each bank of bays in the corresponding direction of travel.
+                if min(road_side - across * 2, other_side - 0.25 - opposite_depth) < clear_width / 2:
+                    rejects["insufficient travel space"] += 1
+                    continue
+            if road_side + other_side - 0.25 - across * 2 - opposite_depth < clear_width:
+                rejects["insufficient travel space"] += 1
+                continue
         hx, hz = tx * cos - tz * sin, tz * cos + tx * sin
         ox, oz = x + nx * (road_side - across - 0.13), z + nz * (road_side - across - 0.13)
         key = tile_id((ox, oz), area.size)
         if key not in area.keys:
             rejects["missing tile"] += 1
             continue
-        if network.obstructed((ox, oz)):
+        if not historic and network.obstructed((ox, oz)):
             rejects["street obstacle"] += 1
             continue
-        if any(within(bounds, ox, oz) and enclosing(outline, ox, oz) for bounds, outline in network.reviewed_lots):
-            rejects["mapped parking lot already owns footprint"] += 1
-            continue
-
         def point(u, v):
             return ox + hx * u - hz * v, oz + hz * u + hx * v
+
+        polygon = [point(u, v) for u, v in ((-length / 2, -width / 2), (length / 2, -width / 2),
+                                             (length / 2, width / 2), (-length / 2, width / 2))]
+        flat = [round(c, 2) for pt in polygon for c in pt]
+        if historic:
+            result.append(tuple(flat))
+            continue
+        polygon = tuple(points(flat))
+        reason = network.footprint_conflict(polygon)
+        if reason:
+            rejects[reason] += 1
+            continue
 
         reason = None
         for u in (-length / 2 - 0.06, -length / 4, 0, length / 4, length / 2 + 0.06):
@@ -362,17 +580,17 @@ def route_bays(row, side, route, area, network, occupied, rejects, limit=None):
         if reason:
             rejects[reason] += 1
             continue
-        polygon = [point(u, v) for u, v in ((-length / 2, -width / 2), (length / 2, -width / 2),
-                                             (length / 2, width / 2), (-length / 2, width / 2))]
-        flat = [round(c, 2) for pt in polygon for c in pt]
-        polygon = tuple(points(flat))
+        reason = area.footprint_conflict(polygon)
+        if reason:
+            rejects[reason] += 1
+            continue
         candidates = set()
-        for tile_key in polygon_tiles(polygon, area.size):
+        for tile_key in polygon_tiles(polygon, PLACEMENT_CELL):
             candidates.update(occupied[tile_key])
         if any(overlap(polygon, prior) for prior in candidates):
             rejects["overlap with another bay"] += 1
             continue
-        for tile_key in polygon_tiles(polygon, area.size):
+        for tile_key in polygon_tiles(polygon, PLACEMENT_CELL):
             occupied[tile_key].append(polygon)
         result.append((key, {"k": "bay", "p": flat,
                              "fee": row["fee"], "feeProv": "documented", "kind": "general", "prov": "inferred",
@@ -394,15 +612,85 @@ def allocation_id(row, side):
             "side": side, "carriageway": row.get("carriageway")}
 
 
-def bake(rows, world, write=False):
+def route_key(row, detail):
+    return tuple(map_name(row, field) for field in ("street", "start", "end")) + (
+        detail, *(tuple(row[k]) if valid_point(row.get(k)) else None for k in ("startPoint", "endPoint")),
+    )
+
+
+def route_midpoint(route):
+    lengths = [math.dist(a, b) for a, b, _ in route]
+    middle = sum(lengths) / 2
+    for (a, b, _), length in zip(route, lengths):
+        if middle <= length:
+            return [round(x + (y - x) * middle / length, 2) for x, y in zip(a, b)]
+        middle -= length
+
+
+def orient_traffic_route(route):
+    directions = {road["_routeDirection"] for _, _, road in route}
+    if directions == {1}:
+        return route
+    if directions == {-1}:
+        return [(b, a, road) for a, b, road in reversed(route)]
+    return None
+
+
+def legacy_attribution(rows, legacy, area, network, routes):
+    """Recognize pre-ID bays using their exact original geometry and metadata."""
+    candidates = defaultdict(list)
+    for index, bay in enumerate(legacy):
+        if ("allocation" in bay or not isinstance(bay.get("street"), str)
+                or not isinstance(bay.get("p"), list)):
+            continue
+        key = (name(bay["street"]), bay.get("side"), bay.get("source"), bay.get("orientation"),
+               bay.get("fee"), bay.get("carriageway"))
+        candidates[key].append((index, tuple(bay["p"])))
+    matches = defaultdict(list)
+    for row_index, row in enumerate(rows):
+        if not all(isinstance(row.get(k), str) and row[k].strip() for k in ("street", "start", "end", "source")):
+            continue
+        street, detail = name(row["street"]), row.get("carriageway")
+        for side in ("left", "right"):
+            mode = row.get(f"{side}Orientation")
+            if not isinstance(mode, str) or mode not in SIDE_LENGTH:
+                continue
+            metadata = (street, side, row["source"], mode, row.get("fee"), detail)
+            if not candidates.get(metadata) or type(row.get(side)) is not int or row[side] <= 0:
+                continue
+            # The first Liberty row was historically baked separately on the
+            # two lateral carriageways. This recovers its old footprints only.
+            historical_detail = detail
+            if street == "via della liberta" and detail is None:
+                historical_detail = "monte" if side == "left" else "valle"
+            key = (*route_key(row, historical_detail), "historic")
+            if key not in routes:
+                routes[key] = network.route(row, historical_detail, historic=True)
+            route, _ = routes[key]
+            if not route:
+                continue
+            signatures = set(route_bays(row, side, route, area, network, None, Counter(),
+                                        limit=math.inf, historic=True))
+            for index, polygon in candidates[metadata]:
+                if polygon in signatures:
+                    matches[index].append((row_index, side))
+    assigned, unresolved = defaultdict(list), []
+    for index, bay in enumerate(legacy):
+        if len(matches[index]) == 1:
+            assigned[matches[index][0]].append(bay)
+        else:
+            unresolved.append(bay)
+    return assigned, unresolved
+
+
+def bake(rows, world, write=False, driveways=()):
     area = TileArea(world)
-    wanted = {name(value) for row in rows for k in ("street", "start", "end")
-              if isinstance(value := row.get(k), str) and value.strip()}
-    network = StreetNetwork(area, wanted)
+    wanted = {value for row in rows for k in ("street", "start", "end") if (value := map_name(row, k))}
+    network = StreetNetwork(area, wanted, driveways)
     occupied, output = defaultdict(list), defaultdict(list)
     for polygon in network.original_bays:
         polygon = tuple(polygon)
-        for key in polygon_tiles(polygon, area.size):
+        for key in polygon_tiles(polygon, PLACEMENT_CELL):
             occupied[key].append(polygon)
     identified, legacy = defaultdict(list), []
     for bay in network.amat_bays:
@@ -440,17 +728,29 @@ def bake(rows, world, write=False):
             else:
                 ambiguous_rows.append((index, street, side))
     report, totals, routes = [], Counter(), {}
+    legacy_assignments, unresolved_legacy = legacy_attribution(rows, legacy, area, network, routes)
     documented, unplaced, unknown_quotas = 0, 0, 0
     added_total = 0
     for row_index, row in enumerate(rows):
         details = {"street": row.get("street"), "from": row.get("start"), "to": row.get("end"),
                    "carriageway": row.get("carriageway"), "sides": {}}
+        for field in ("id", "zone", "kind", "officialCount", "sourceSegment", "sourceDisposition", "source",
+                      "holdReason", "sideReference", "startPoint", "startPointSource", "endPoint", "endPointSource"):
+            if field in row:
+                details[field] = row[field]
         issues = []
         for field in ("street", "start", "end", "source"):
             if not isinstance(row.get(field), str) or not row[field].strip():
                 issues.append(f"missing or invalid {field}")
         if row.get("fee") not in ("yes", "no"):
             issues.append("missing or unknown fee")
+        if row.get("holdReason"):
+            issues.append(row["holdReason"])
+        if row.get("sideReference") not in (None, "traffic"):
+            issues.append("unsupported side reference")
+        for field in ("startPoint", "endPoint"):
+            if field in row and not valid_point(row[field]):
+                issues.append(f"missing or invalid {field}")
         if (all(isinstance(row.get(k), str) and row[k].strip() for k in ("start", "end"))
                 and name(row["start"]) == name(row["end"])):
             issues.append("identical endpoints")
@@ -477,6 +777,8 @@ def bake(rows, world, write=False):
             accepted = []
             reason = None
             existing = []
+            legacy_existing = legacy_assignments[row_index, side]
+            midpoint = None
             if issues:
                 status = "not_attempted"
                 reason = "; ".join(issues)
@@ -492,7 +794,7 @@ def bake(rows, world, write=False):
                                  or name(bay["street"]) == street)
                                 and ("allocation" in bay or bay.get("side") not in ("left", "right")
                                      or bay["side"] == side)
-                                for bay in legacy)
+                                for bay in unresolved_legacy)
                 if row_ids[identity_key] > 1:
                     status, reason = "not_attempted", "duplicate allocation identity"
                     existing = []
@@ -507,34 +809,46 @@ def bake(rows, world, write=False):
                     status, reason = "not_attempted", "existing bay has invalid footprint"
                 elif uncertain:
                     status, reason = "not_attempted", "legacy bays cannot be attributed to an allocation"
-                elif len(existing) >= count:
+                elif len(existing) + len(legacy_existing) >= count:
                     status, reason = "not_attempted", "existing allocation meets or exceeds quota"
                 else:
-                    route_key = (row["street"], row["start"], row["end"], detail)
-                    if route_key not in routes:
-                        routes[route_key] = network.route(row, detail)
-                    route, reason = routes[route_key]
+                    key = route_key(row, detail)
+                    if key not in routes:
+                        routes[key] = network.route(row, detail)
+                    route, reason = routes[key]
+                    if route and row.get("sideReference") == "traffic":
+                        route = orient_traffic_route(route)
+                        if not route:
+                            reason = "one-way traffic direction not established for complete stretch"
                     status = "resolved" if route else "unresolved"
                     if route:
+                        midpoint = route_midpoint(route)
                         accepted = route_bays(row, side, route, area, network, occupied, rejects,
-                                              limit=count - len(existing))
+                                              limit=count - len(existing) - len(legacy_existing))
                         for _, bay in accepted:
                             bay["allocation"] = identity
             for key, bay in accepted:
                 output[key].append(bay)
             added_total += len(accepted)
-            matched = min(count, len(existing)) if count is not None else 0
+            previous = len(existing) + len(legacy_existing)
+            matched = min(count, previous) if count is not None else 0
             placed = matched + len(accepted)
             remaining = count - placed if count is not None else None
             if remaining is not None:
                 unplaced += remaining
             details["sides"][side] = {"documented": count, "accepted": placed,
-                                      "matched_existing": len(existing), "added": len(accepted),
+                                      "matched_existing": previous, "matched_legacy": len(legacy_existing),
+                                      "added": len(accepted),
                                       "unplaced": remaining, "selected_carriageway": detail,
+                                      "orientation": row.get(f"{side}Orientation"),
                                       "route_status": status, "route_reason": reason,
-                                      "candidate_rejections": dict(rejects)}
+                                      "candidate_rejections": dict(rejects), "route_midpoint": midpoint}
             if isinstance(row.get("street"), str):
                 totals[row["street"]] += placed
+        official = row.get("officialCount")
+        if type(official) is int:
+            placed = sum(side["accepted"] for side in details["sides"].values())
+            details["official_unplaced"] = max(0, official - placed)
         report.append(details)
 
     changed = []
@@ -562,19 +876,29 @@ def bake(rows, world, write=False):
     return {"documented": documented, "accepted": sum(totals.values()), "unplaced": unplaced,
             "unknown_quotas": unknown_quotas, "accepted_by_street": dict(totals),
             "preserved_existing": len(network.amat_bays), "preserved_legacy": len(legacy),
+            "attributed_legacy": len(legacy) - len(unresolved_legacy),
+            "driveway_access_ways": len({way["id"] for way in driveways}),
             "added": added_total, "invalid_bay_footprints": network.invalid_bay_footprints,
             "changed_tiles": changed, "allocations": report}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rows", type=Path, default=DEFAULT_ROWS)
+    parser.add_argument("--rows", type=Path, action="append", help="Source table (repeat to combine tables)")
     parser.add_argument("--world", type=Path, default=ROOT / "world")
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--signage-report", type=Path, help="Use mapped driveway access from the OSM signage audit")
     parser.add_argument("--write", action="store_true", help="Update the actual tile JSON files")
     options = parser.parse_args()
-    rows = json.loads(options.rows.read_text(encoding="utf-8-sig"))
-    report = bake(rows, options.world, options.write)
+    rows = [row for table in options.rows or (DEFAULT_ROWS,)
+            for row in json.loads(table.read_text(encoding="utf-8-sig"))]
+    driveways = []
+    if options.signage_report:
+        audit = json.loads(options.signage_report.read_bytes())
+        unique = {(way["id"], tuple(way["p"])): way for ways in audit["driveways_by_tile"].values()
+                  for way in ways}
+        driveways = list(unique.values())
+    report = bake(rows, options.world, options.write, driveways)
     payload = json.dumps(report, ensure_ascii=True, indent=2)
     if options.report:
         options.report.write_text(payload, encoding="utf-8")

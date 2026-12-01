@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 
 from props import node_item, proj, sign_data
-from signage_lanes import way_bus_corridors, way_lane_marks
+from signage_lanes import way_bus_corridors, way_cycle_corridors, way_lane_marks
 
 ROOT = Path(__file__).resolve().parents[1]
 BBOX = (38.045, 13.235, 38.230, 13.455)  # Match tools/tiles.py.
@@ -22,6 +22,7 @@ NOCE_SURFACE_LOT = 404395440
 UNGHERIA_PAID_LOT = 66422225
 METER_SOURCE = "signage-osm-meter"
 BUS_CORRIDOR_SOURCE = "signage-osm-bus-lane"
+CYCLE_CORRIDOR_SOURCE = "signage-osm-cycleway"
 # Roadside car candidates can be up to 9 m from their owner-tile centreline;
 # add room for the largest car footprint and seam rounding.
 BUS_CORRIDOR_TILE_PADDING = 16
@@ -150,6 +151,74 @@ def contains(polygons, x, z):
                for poly in polygons)
 
 
+def nearby_segments(lines, x, z, radius):
+    """Project a site onto nearby segments and return the clamped foot and tangent."""
+    for line in lines:
+        for i in range(0, len(line) - 2, 2):
+            ax, az, bx, bz = line[i:i + 4]
+            if not (min(ax, bx) - radius <= x <= max(ax, bx) + radius and
+                    min(az, bz) - radius <= z <= max(az, bz) + radius):
+                continue
+            length = math.hypot(bx - ax, bz - az)
+            if length < 0.1:
+                continue
+            dx, dz = (bx - ax) / length, (bz - az) / length
+            along = (x - ax) * dx + (z - az) * dz
+            distance_along = max(0, min(length, along))
+            px, pz = ax + dx * distance_along, az + dz * distance_along
+            distance = math.hypot(x - px, z - pz)
+            if distance <= radius:
+                yield distance, px, pz, dx, dz, 0 < along < length
+
+
+def has_furniture(tile, x, z, radius, kinds, exclude_oid=None):
+    props = tile.get("props", {})
+    items = props.get("items", []) if isinstance(props, dict) else []
+    return isinstance(items, list) and any(
+        isinstance(item, dict) and item.get("k") in kinds and
+        not (exclude_oid is not None and item.get("oid") == exclude_oid) and
+        (item.get("x", x + radius) - x) ** 2 + (item.get("z", z + radius) - z) ** 2 < radius ** 2
+        for item in items
+    )
+
+
+def ground_level(tags):
+    return (tags.get("layer") in (None, "0") and tags.get("level") in (None, "0") and
+            tags.get("location") not in ("underground", "underwater", "roof") and
+            tags.get("indoor") in (None, "no") and
+            all(tags.get(k) in (None, "no") for k in ("bridge", "tunnel")))
+
+
+def roadside_facing(tile, x, z):
+    """Face approaching right-hand traffic only when the adjacent road is unambiguous."""
+    streets = tile.get("streets", {})
+    if not any(contains(streets.get(key, ()), x, z) for key in ("raised", "paving")):
+        return None
+    candidates = []
+    for road in tile.get("roads", ()):
+        if road.get("k") not in ROAD or road.get("br") or road.get("tn") or road.get("j"):
+            continue
+        one_way = road.get("o", 0)
+        if one_way not in (-1, 0, 1):
+            continue
+        for distance, px, pz, dx, dz, interior in nearby_segments((road["p"],), x, z, 12):
+            if not interior:
+                continue
+            width = road.get("cw", road.get("w", 6))
+            if not max(1.2, width / 2 - 0.5) <= distance <= width / 2 + 3:
+                continue
+            side = (z - pz) * dx - (x - px) * dz
+            travel = 1 if side > 0 else -1
+            candidates.append((distance, dx * travel, dz * travel, one_way in (0, travel)))
+    if not candidates:
+        return None
+    distance, dx, dz, legal = min(candidates)
+    if not legal or any(other <= distance + 1.5 and (not ok or dx * tx + dz * tz < 0.93)
+                        for other, tx, tz, ok in candidates):
+        return None
+    return round(math.degrees(math.atan2(-dx, dz)) % 360, 1) % 360
+
+
 def tile_id(pt, size):
     return f"{math.floor(pt[0] / size)}_{math.floor(pt[1] / size)}"
 
@@ -173,14 +242,19 @@ def bus_corridor_tiles(record, size, padding=BUS_CORRIDOR_TILE_PADDING):
                 yield f"{i}_{j}"
 
 
+def driveway_tiles(points, size):
+    """Include neighbouring tile kerbs when a driveway crosses a seam."""
+    for (ax, az), (bx, bz) in zip(points, points[1:]):
+        for i in range(math.floor((min(ax, bx) - 5) / size), math.floor((max(ax, bx) + 5) / size) + 1):
+            for j in range(math.floor((min(az, bz) - 5) / size), math.floor((max(az, bz) + 5) / size) + 1):
+                yield f"{i}_{j}"
+
+
 def meter_placement(item, tags, tile, size, owner, imported_asphalt=()):
     """Return an exclusion reason unless the mapped point is safe in its owner tile."""
     if tile_id((item["x"], item["z"]), size) != owner or not tile:
         return "no owner tile"
-    if (tags.get("layer") not in (None, "0") or tags.get("level") not in (None, "0") or
-            tags.get("location") in ("underground", "underwater", "roof") or
-            tags.get("indoor") not in (None, "no") or
-            any(tags.get(k) not in (None, "no") for k in ("bridge", "tunnel"))):
+    if not ground_level(tags):
         return "non-ground-level meter"
     props = tile.get("props", {})
     if not isinstance(props, dict) or not isinstance(props.get("items", []), list):
@@ -199,7 +273,50 @@ def meter_placement(item, tags, tile, size, owner, imported_asphalt=()):
     return None
 
 
-def merge_meter_props(existing, incoming):
+def relocate_meter(item, tags, tile, size, owner, imported_asphalt=()):
+    """Resolve asphalt conflicts only where a nearby baked kerb supports the footprint."""
+    streets = tile.get("streets", {})
+    x, z = item["x"], item["z"]
+    limit = 3.5
+    candidates = []
+    fences = [fence["p"] for fence in tile.get("fences", ()) if fence.get("p")]
+    crossing_items = tile.get("signage", {}).get("crossings", ())
+    for _, px, pz, dx, dz, _ in nearby_segments(streets.get("curbs", ()), x, z, limit):
+        for side in (-1, 1):
+            nx, nz = -dz * side, dx * side
+            # The source point must be on the opposite side of the kerb.
+            if (x - px) * nx + (z - pz) * nz > 0:
+                continue
+            qx, qz = round(px + nx * 0.54, 2), round(pz + nz * 0.54, 2)
+            distance = math.hypot(qx - x, qz - z)
+            if distance > limit:
+                continue
+            footprint = [(qx, qz), (qx + 0.32, qz), (qx - 0.32, qz), (qx, qz + 0.32), (qx, qz - 0.32)]
+            if not all(contains(streets.get("raised", ()), sx, sz) and
+                       not contains(streets.get("median", ()), sx, sz) and
+                       meter_placement({**item, "x": sx, "z": sz}, tags, tile, size, owner, imported_asphalt) is None
+                       for sx, sz in footprint):
+                continue
+            if any(nearby_segments(fences, qx, qz, 0.4)) or has_furniture(
+                    tile, qx, qz, 0.9, {"tree", "lamp", "sign", "bollard", "busstop", "bench", "meter"},
+                    exclude_oid=item["oid"]):
+                continue
+            if has_furniture(tile, qx, qz, 3, {"crossing", "signal"}) or any(
+                    math.hypot(crossing["x"] - qx, crossing["z"] - qz) < 3 for crossing in crossing_items):
+                continue
+            candidates.append((distance, qx, qz, round(math.degrees(math.atan2(-nx, nz)) % 360, 1) % 360))
+    if not candidates:
+        return None
+    distance, qx, qz, angle = min(candidates)
+    if any(other <= distance + 0.35 and math.hypot(cx - qx, cz - qz) > 0.85
+           for other, cx, cz, _ in candidates):
+        return None
+    tagged_angle = direction(item.get("dir"))
+    return {**item, "x": qx, "z": qz, "dir": angle if tagged_angle is None else tagged_angle,
+            "prov": "inferred", "placementBasis": "baked-kerb", "osmPoint": [x, z]}
+
+
+def merge_meter_props(existing, incoming, preserve_existing=False):
     """Replace only our meters; leave other props and their ordering untouched."""
     prior = existing.get("items", [])
     if not isinstance(prior, list):
@@ -207,14 +324,15 @@ def merge_meter_props(existing, incoming):
     def owned(item):
         return isinstance(item, dict) and item.get("k") == "meter" and item.get("sourceKind") == METER_SOURCE
 
-    retained = [item for item in prior if not owned(item)]
+    retained = prior if preserve_existing else [item for item in prior if not owned(item)]
     occupied = {item.get("oid") for item in retained if isinstance(item, dict) and item.get("oid") is not None}
     new = []
     for item in incoming:
-        if item["oid"] not in occupied:
+        if item["oid"] not in occupied and not (preserve_existing and any(
+                nearby_record("meters", prior_item, item) for prior_item in retained + new)):
             new.append(item)
             occupied.add(item["oid"])
-    if [item for item in prior if owned(item)] == new:
+    if (preserve_existing and not new) or (not preserve_existing and [item for item in prior if owned(item)] == new):
         return existing
     result = dict(existing)
     items = retained + new
@@ -281,12 +399,41 @@ def ungheria_lot(tags, points, size):
     }]}}
 
 
-def merge_signage(existing, incoming, lot_oid=None):
+def layer_identity(key, record):
+    if not isinstance(record, dict) or record.get("oid") is None:
+        return None
+    return (record["oid"], record.get("k")) if key == "laneMarks" else record["oid"]
+
+
+def nearby_record(key, existing, incoming):
+    """Recognize duplicate locations even when the new extract assigned a different OSM ID."""
+    if not isinstance(existing, dict) or existing.get("k") != incoming.get("k"):
+        return False
+    if key == "signs" and existing.get("sid") != incoming.get("sid"):
+        return False
+    if key in ("signs", "controls", "crossings", "laneMarks", "meters"):
+        values = [record.get(axis) for record in (existing, incoming) for axis in ("x", "z")]
+        return all(isinstance(value, (int, float)) for value in values) and math.hypot(
+            values[0] - values[2], values[1] - values[3]) < (1 if key == "crossings" else 0.35)
+    if key not in ("bays", "lots", "busCorridors", "cycleCorridors"):
+        return False
+    a, b = existing.get("p"), incoming.get("p")
+    if not (isinstance(a, list) and isinstance(b, list) and len(a) >= 6 and len(b) >= 6 and
+            all(isinstance(value, (int, float)) for value in a + b)):
+        return False
+    for axis in (0, 1):
+        aa, bb = a[axis::2], b[axis::2]
+        if not (abs(min(aa) - min(bb)) < 0.2 and abs(max(aa) - max(bb)) < 0.2):
+            return False
+    return True
+
+
+def merge_signage(existing, incoming, lot_oid=None, preserve_existing=False):
     """Replace recognizable OSM import records without claiming other overlays."""
     result = dict(existing)
     schemas = {
         "signs": ({"k", "sid", "x", "z", "dir", "oid", "prov", "tag"},
-                  {"k", "sid", "x", "z", "dir", "oid", "prov", "tag", "v", "way"}),
+                  {"k", "sid", "x", "z", "dir", "oid", "prov", "tag", "v", "way", "facingBasis"}),
         "controls": ({"k", "x", "z", "width", "dx", "dz", "oid", "prov"},
                      {"k", "x", "z", "width", "dx", "dz", "oid", "prov"}),
         "crossings": ({"k", "x", "z", "cr", "oid", "prov"},
@@ -295,28 +442,47 @@ def merge_signage(existing, incoming, lot_oid=None):
                       {"k", "x", "z", "dx", "dz", "oid", "prov", "turns"}),
         "busCorridors": ({"k", "p", "oid", "prov", "sourceKind"},
                          {"k", "p", "oid", "prov", "sourceKind"}),
+        "cycleCorridors": ({"k", "p", "oid", "prov", "sourceKind"},
+                           {"k", "p", "oid", "prov", "sourceKind"}),
         "bays": ({"p", "oid", "prov", "k", "kind"},
                  {"p", "oid", "prov", "k", "kind", "fee", "access"}),
         "lots": ({"p", "oid", "prov"}, {"p", "oid", "prov", "fee", "access", "basis"}),
     }
     kinds = {"signs": {"sign"}, "controls": {"stop", "give_way"},
              "crossings": {"crossing"}, "laneMarks": {"arrow", "bus", "cycle"},
-             "busCorridors": {"bus"}, "bays": {"bay"}}
+             "busCorridors": {"bus"}, "cycleCorridors": {"cycle"}, "bays": {"bay"}}
     provenance = {"signs": {"mapped", "inferred"}, "controls": {"inferred"},
                   "crossings": {"mapped"}, "laneMarks": {"inferred"}, "busCorridors": {"inferred"},
-                  "bays": {"mapped"}, "lots": {"mapped"}}
+                  "cycleCorridors": {"inferred"}, "bays": {"mapped"}, "lots": {"mapped"}}
+    sources = {"busCorridors": BUS_CORRIDOR_SOURCE, "cycleCorridors": CYCLE_CORRIDOR_SOURCE}
     for key, (required, allowed) in schemas.items():
         if lot_oid is not None and key != "lots":
             continue
         prior = existing.get(key, [])
         if not isinstance(prior, list):
             continue
+        if preserve_existing:
+            retained_ids = {layer_identity(key, record) for record in prior} - {None}
+            new = []
+            incoming_ids = set()
+            for record in incoming.get(key, ()):
+                oid = layer_identity(key, record)
+                if oid is not None and (oid in retained_ids or (key not in (
+                        "laneMarks", "busCorridors", "cycleCorridors") and oid in incoming_ids)):
+                    continue
+                if any(nearby_record(key, previous, record) for previous in prior + new):
+                    continue
+                new.append(record)
+                incoming_ids.add(oid)
+            if new:
+                result[key] = prior + new
+            continue
 
         def owned(record):
             return (isinstance(record, dict) and required <= record.keys() <= allowed
                     and record.get("prov") in provenance[key]
                     and (key not in kinds or record.get("k") in kinds[key])
-                    and (key != "busCorridors" or record.get("sourceKind") == BUS_CORRIDOR_SOURCE)
+                    and (key not in sources or record.get("sourceKind") == sources[key])
                     and (lot_oid is None or record.get("oid") == lot_oid))
 
         old = [record for record in prior if owned(record)]
@@ -334,6 +500,8 @@ def merge_signage(existing, incoming, lot_oid=None):
     marker = "_osmNoceAsphalt"
     asphalt = existing.get("asphalt", [])
     tracked = existing.get(marker, [])
+    if preserve_existing and asphalt:
+        return result
     if (lot_oid is None or lot_oid == NOCE_SURFACE_LOT and "asphalt" in incoming) and (
         isinstance(asphalt, list) and isinstance(tracked, list)
     ):
@@ -403,7 +571,7 @@ def add_reviewed_lot(source, world, write, oid, derive):
 def parking_kind(tags):
     value = tags.get("parking_space", "")
     known = {"disabled": "disabled", "motorcycle": "motorcycle", "taxi": "taxi",
-             "loading": "loading", "loading_zone": "loading"}
+             "loading": "loading", "loading_zone": "loading", "charging": "charging"}
     if value in known:
         return known[value]
     if tags.get("disabled") in ("designated", "only") or tags.get("capacity:disabled") == "1":
@@ -415,45 +583,103 @@ def parking_kind(tags):
     return "general"
 
 
-def census_and_bake(source, world, write):
+def projected_location(location):
+    south, west, north, east = BBOX
+    if location.valid():
+        lat, lon = location.lat, location.lon
+        if south <= lat <= north and west <= lon <= east:
+            return proj(lat, lon)
+    return None
+
+
+def scan_source(source, sink):
+    """Keep the PBF node index and untagged-object filtering in libosmium."""
     import osmium
 
-    south, west, north, east = BBOX
+    relations, referenced_ways = [], set()
+    for relation in osmium.FileProcessor(source, osmium.osm.RELATION):
+        tags = dict(relation.tags)
+        if not categories(tags):
+            continue
+        members = [(member.type, member.ref) for member in relation.members]
+        relations.append((relation.id, tags, members))
+        referenced_ways.update(ref for kind, ref in members if kind == "w")
+
+    objects = osmium.FileProcessor(source, osmium.osm.NODE | osmium.osm.WAY)
+    objects.with_locations().with_filter(osmium.filter.EmptyTagFilter())
+    node_index = objects.node_location_storage
+
+    @lru_cache(maxsize=16384)
+    def locate(oid):
+        try:
+            return projected_location(node_index.get(oid))
+        except KeyError:
+            return None
+
+    seen_ways = set()
+    for obj in objects:
+        if obj.is_node():
+            sink.node(obj)
+        else:
+            referenced = obj.id in referenced_ways
+            sink.way(obj, locate, referenced)
+            if referenced:
+                seen_ways.add(obj.id)
+
+    # A restriction may reference an untagged member. Keep the same first
+    # usable member and representative point as the unfiltered census.
+    remaining = referenced_ways - seen_ways
+    if remaining:
+        members = osmium.FileProcessor(source, osmium.osm.WAY).with_filter(osmium.filter.IdFilter(remaining))
+        for way in members:
+            sink.way(way, locate, True)
+    for oid, tags, members in relations:
+        sink.relation(oid, tags, members, locate)
+
+
+def census_and_bake(source, world, write, preserve_existing=False):
     locations, node_data, way_data, relation_data, meter_nodes = {}, {}, {}, {}, {}
+    driveway_ways = {}
     way_representatives = {}
     approaches = defaultdict(list)
     road_nodes = set()
 
-    class Source(osmium.SimpleHandler):
+    class Source:
         def node(self, node):
-            if not node.location.valid():
+            point = projected_location(node.location)
+            if point is None:
                 return
-            lat, lon = node.location.lat, node.location.lon
-            if south <= lat <= north and west <= lon <= east:
-                locations[node.id] = proj(lat, lon)
-                if len(node.tags):
-                    tags = dict(node.tags)
-                    if categories(tags):
-                        node_data[node.id] = tags
-                    if tags.get("amenity") == "parking_meter" or tags.get("vending") == "parking_tickets":
-                        meter_nodes[node.id] = node_item({"type": "node", "id": node.id, "lat": lat, "lon": lon, "tags": tags})
+            tags = dict(node.tags)
+            if categories(tags):
+                locations[node.id] = point
+                node_data[node.id] = tags
+            if tags.get("amenity") == "parking_meter" or tags.get("vending") == "parking_tickets":
+                meter_nodes[node.id] = node_item({"type": "node", "id": node.id, "lat": node.location.lat,
+                                                 "lon": node.location.lon, "tags": tags})
 
-        def way(self, way):
+        def way(self, way, locate, referenced):
+            tags = dict(way.tags)
+            relevant = categories(tags)
+            on_road = tags.get("highway") in ROAD
+            driveway = tags.get("highway") == "service" and tags.get("service") == "driveway" and emits_road(tags)
+            if not (relevant or on_road or referenced):
+                return
             refs = [node.ref for node in way.nodes]
-            points = [locations.get(ref) for ref in refs]
+            sign_refs = {ref for ref in refs if ref in node_data and (
+                node_data[ref].get("highway") in ("stop", "give_way") or node_data[ref].get("traffic_sign"))} if on_road else set()
+            if not (relevant or driveway or referenced or sign_refs):
+                return
+            points = [locate(ref) for ref in refs]
             nearby = [point for point in points if point is not None]
             if not nearby:
                 return
-            tags = dict(way.tags)
-            relevant = categories(tags)
             point = nearby[len(nearby) // 2]
-            way_representatives[way.id] = point
+            if referenced:
+                way_representatives[way.id] = point
             if relevant:
                 way_data[way.id] = (tags, point, points, refs)
-            if tags.get("highway") not in ROAD:
-                return
-            sign_refs = {ref for ref in refs if ref in node_data and (
-                node_data[ref].get("highway") in ("stop", "give_way") or node_data[ref].get("traffic_sign"))}
+            if driveway and len(points) > 1 and None not in points:
+                driveway_ways[way.id] = points
             road_nodes.update(sign_refs)
             if not sign_refs or not emits_road(tags):
                 return
@@ -472,26 +698,29 @@ def census_and_bake(source, world, write):
                         approaches[ref].append((direction_key, travel, one_way, tags, way.id,
                                                 0 <= after < len(points) and points[after] is not None))
 
-        def relation(self, relation):
-            tags = dict(relation.tags)
-            if not categories(tags):
-                return
-            for member in relation.members:
-                point = (locations.get(member.ref) if member.type == "n" else
-                         way_representatives.get(member.ref) if member.type == "w" else None)
+        def relation(self, oid, tags, members, locate):
+            for kind, ref in members:
+                point = locate(ref) if kind == "n" else way_representatives.get(ref) if kind == "w" else None
                 if point:
-                    relation_data[relation.id] = (tags, point)
+                    relation_data[oid] = (tags, point)
                     return
 
-    Source().apply_file(str(source))
+    scan_source(source, Source())
     print(f"Extracted {len(node_data)} nodes, {len(way_data)} ways, and {len(relation_data)} relations", flush=True)
     manifest_path = world / "manifest.json"
     manifest = json.loads(manifest_path.read_bytes())
     size = manifest["T"]
     installed = manifest["tiles"]
+    driveways = defaultdict(list)
+    for oid, points in sorted(driveway_ways.items()):
+        record = {"id": oid, "p": [value for point in points for value in point]}
+        for tile in sorted(set(driveway_tiles(points, size))):
+            if tile in installed:
+                driveways[tile].append(record)
     output = defaultdict(lambda: defaultdict(list))
     meters = defaultdict(list)
     meter_exclusions = Counter()
+    meter_unresolved = []
     exclusions = Counter()
     source_counts = Counter()
     game = Counter()
@@ -499,6 +728,7 @@ def census_and_bake(source, world, write):
     zones = defaultdict(Counter)
     info = defaultdict(Counter)
     reviewed_found = set()
+    existing_ids = defaultdict(set)
 
     def audit(tags, point, kind):
         tile = tile_id(point, size)
@@ -553,6 +783,8 @@ def census_and_bake(source, world, write):
 
     def append(key, point, record):
         tile = tile_id(point, size)
+        if preserve_existing and layer_identity(key, record) in existing_ids[key]:
+            return False
         if tile in installed:
             output[tile][key].append(record)
             return True
@@ -573,11 +805,18 @@ def census_and_bake(source, world, write):
     baked_crossings = defaultdict(list)
     occupied_ids = set()
     for tile in installed:
-        props = baked(tile).get("props", {})
+        data = baked(tile)
+        props = data.get("props", {})
+        if preserve_existing:
+            for key, records in data.get("signage", {}).items():
+                if isinstance(records, list):
+                    existing_ids[key].update(oid for record in records if (oid := layer_identity(key, record)) is not None)
         items = props.get("items", ()) if isinstance(props, dict) else ()
         for item in items if isinstance(items, list) else ():
             if not isinstance(item, dict):
                 continue
+            if preserve_existing and item.get("k") == "meter" and item.get("oid") is not None:
+                existing_ids["meters"].add(item["oid"])
             if item.get("oid") is not None and not (item.get("k") == "meter" and item.get("sourceKind") == METER_SOURCE):
                 occupied_ids.add(item["oid"])
             if item.get("k") == "crossing":
@@ -612,9 +851,18 @@ def census_and_bake(source, world, write):
             continue
         candidate = approach(oid, tags) if oid in approaches else None
         if oid not in road_nodes and mapped:
-            angle = direction(tags.get("direction", tags.get("traffic_sign:direction")))
+            raw_angle = tags.get("direction", tags.get("traffic_sign:direction"))
+            angle = direction(raw_angle)
             if angle is None:
-                exclusions["physical sign missing compass direction"] += 1
+                tile = baked(tile_id(point, size))
+                inferred = (roadside_facing(tile, *point) if raw_angle is None and ground_level(tags)
+                            and safe_board(*point) else None)
+                if inferred is None:
+                    exclusions["physical sign missing compass direction"] += 1
+                else:
+                    append("signs", point, {**mapped, "k": "sign", "x": point[0], "z": point[1],
+                                           "dir": inferred, "oid": oid, "prov": "inferred",
+                                           "facingBasis": "baked-roadside"})
             elif safe_board(*point):
                 append("signs", point, {**mapped, "k": "sign", "x": point[0], "z": point[1],
                                        "dir": angle, "oid": oid, "prov": "mapped"})
@@ -674,20 +922,30 @@ def census_and_bake(source, world, write):
             derive = reviewed_lot if oid == NOCE_SURFACE_LOT else ungheria_lot
             derived = derive(tags, points, size)
             if not derived or not all(tile in installed for tile in derived):
+                if preserve_existing:
+                    continue
                 raise ValueError(f"Reviewed lot {oid} tags, geometry, or baked tile coverage changed")
             reviewed_found.add(oid)
             for tile, fields in derived.items():
                 for key, items in fields.items():
+                    if preserve_existing and oid in existing_ids[key]:
+                        continue
                     output[tile][key].extend(items)
             continue
         if None not in points:
             for marking in way_lane_marks(tags, points):
                 append("laneMarks", (marking["x"], marking["z"]), {**marking, "oid": oid})
-            for corridor in way_bus_corridors(tags, points):
-                record = {**corridor, "oid": oid, "sourceKind": BUS_CORRIDOR_SOURCE}
-                for tile in bus_corridor_tiles(record, size):
-                    if tile in installed:
-                        output[tile]["busCorridors"].append(record)
+            for key, source_kind, generate in (
+                ("busCorridors", BUS_CORRIDOR_SOURCE, way_bus_corridors),
+                ("cycleCorridors", CYCLE_CORRIDOR_SOURCE, way_cycle_corridors),
+            ):
+                if preserve_existing and oid in existing_ids[key]:
+                    continue
+                for corridor in generate(tags, points):
+                    record = {**corridor, "oid": oid, "sourceKind": source_kind}
+                    for tile in bus_corridor_tiles(record, size):
+                        if tile in installed:
+                            output[tile][key].append(record)
         amenity = tags.get("amenity")
         bay = amenity == "parking_space"
         lot = amenity == "parking" and tags.get("parking") in ("surface", "street_side")
@@ -712,10 +970,14 @@ def census_and_bake(source, world, write):
         append("bays" if bay else "lots", center, record)
 
     missing = {NOCE_SURFACE_LOT, UNGHERIA_PAID_LOT} - reviewed_found
-    if missing:
+    if missing and not preserve_existing:
         raise ValueError(f"Reviewed OSM ways not found in the extract: {sorted(missing)}")
+    if missing:
+        exclusions["reviewed lot missing or changed; previous overlay preserved"] += len(missing)
 
     for oid, item in meter_nodes.items():
+        if preserve_existing and oid in existing_ids["meters"]:
+            continue
         if not item or item.get("k") != "meter":
             meter_exclusions["conflicting prop type"] += 1
             continue
@@ -723,9 +985,16 @@ def census_and_bake(source, world, write):
             meter_exclusions["existing prop with same oid"] += 1
             continue
         tile = tile_id((item["x"], item["z"]), size)
-        reason = meter_placement(item, node_data[oid], baked(tile), size, tile, output.get(tile, {}).get("asphalt", ()))
+        imported_asphalt = output.get(tile, {}).get("asphalt", ())
+        reason = meter_placement(item, node_data[oid], baked(tile), size, tile, imported_asphalt)
+        if reason == "asphalt":
+            relocated = relocate_meter(item, node_data[oid], baked(tile), size, tile, imported_asphalt)
+            if relocated is not None:
+                meters[tile].append({**relocated, "sourceKind": METER_SOURCE})
+                continue
         if reason:
             meter_exclusions[reason] += 1
+            meter_unresolved.append({"oid": oid, "x": item["x"], "z": item["z"], "tile": tile, "reason": reason})
             continue
         meters[tile].append({**item, "sourceKind": METER_SOURCE})
 
@@ -742,8 +1011,9 @@ def census_and_bake(source, world, write):
                 import_counts[key][record.get("sid") or record.get("kind") or record.get("k") or record.get("fee") or "unknown"] += 1
                 if key == "signs":
                     import_counts["sign provenance"][record["prov"]] += 1
-    import_counts["meters"]["mapped"] = sum(map(len, meters.values()))
+    import_counts["meters"].update(item["prov"] for items in meters.values() for item in items)
     byte_delta, changed = 0, []
+    added_counts = Counter()
     manifest_dirty = False
     for tile, meta in installed.items():
         tile_path = world / "tiles" / f"{tile}.json"
@@ -765,14 +1035,21 @@ def census_and_bake(source, world, write):
             if isinstance(items, (list, dict)):
                 game[f"signage:{key}"] += len(items)
         overlay = data.get("signage", {})
-        merged = merge_signage(overlay, output.get(tile, {}))
-        merged_props = merge_meter_props(props, meters.get(tile, ())) if isinstance(props, dict) else props
+        merged = merge_signage(overlay, output.get(tile, {}), preserve_existing=preserve_existing)
+        merged_props = (merge_meter_props(props, meters.get(tile, ()), preserve_existing=preserve_existing)
+                        if isinstance(props, dict) else props)
         if merged == overlay and merged_props == props:
             if write and ("signage" in data or "props" in data) and meta["bytes"] != len(original):
                 # Recover if a previous run stopped between the tile and manifest writes.
                 meta["bytes"] = len(original)
                 manifest_dirty = True
             continue
+        if preserve_existing:
+            for key, records in merged.items():
+                if key != "_osmNoceAsphalt" and isinstance(records, list) and len(records) > len(overlay.get(key, ())):
+                    added_counts[key] += len(records) - len(overlay.get(key, ()))
+            if merged_props != props:
+                added_counts["meters"] += len(merged_props.get("items", ())) - len(props.get("items", ()))
         if merged != overlay:
             if merged:
                 data["signage"] = merged
@@ -800,7 +1077,10 @@ def census_and_bake(source, world, write):
         digest = hashlib.file_digest(handle, "sha256").hexdigest()
     return {"bbox": BBOX, "source_sha256": digest, "counts": source_counts, "source_details": info,
             "game": game, "imports": import_counts, "exclusions": exclusions, "meter_exclusions": meter_exclusions,
+            "meter_unresolved": meter_unresolved,
+            "driveways_by_tile": driveways,
             "meters_by_tile": {tile: len(items) for tile, items in meters.items()}, "bytes_delta": byte_delta,
+            "added": added_counts,
             "changed_tiles": changed, "source_by_tile": distribution, "source_by_zone": zones,
             "imports_by_tile": {tile: {key: len(items) for key, items in value.items()} for tile, value in output.items()}}
 
@@ -813,6 +1093,7 @@ if __name__ == "__main__":
     focus = parser.add_mutually_exclusive_group()
     focus.add_argument("--noce-surface", action="store_true", help="Update only the reviewed Noce asphalt lot")
     focus.add_argument("--ungheria-lot", action="store_true", help="Update only the reviewed public paid Piazza Ungheria lot")
+    focus.add_argument("--preserve-existing", action="store_true", help="Add signage without removing or moving existing records")
     parser.add_argument("--report", type=Path, help="Optional detailed per-tile JSON report")
     options = parser.parse_args()
     if options.noce_surface or options.ungheria_lot:
@@ -820,9 +1101,9 @@ if __name__ == "__main__":
         changed = add_reviewed_lot(options.source, options.world, options.write, oid, derive)
         print(f"Reviewed lot {oid} tile updates {'applied' if options.write else 'proposed'}: {', '.join(changed) or 'none'}")
         raise SystemExit(0)
-    report = census_and_bake(options.source, options.world, options.write)
+    report = census_and_bake(options.source, options.world, options.write, preserve_existing=options.preserve_existing)
     if options.report:
         options.report.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
     print(json.dumps({key: value for key, value in report.items()
-                      if key not in ("source_by_tile", "imports_by_tile", "source_by_zone", "changed_tiles")}, indent=2, sort_keys=True))
+                      if key not in ("source_by_tile", "imports_by_tile", "source_by_zone", "changed_tiles", "driveways_by_tile")}, indent=2, sort_keys=True))
     print(f"{len(report['changed_tiles'])} tile updates {'applied' if options.write else 'proposed'}")

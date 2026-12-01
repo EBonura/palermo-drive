@@ -4,7 +4,7 @@ from pathlib import Path
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from signage_lanes import way_lane_marks
+from signage_lanes import way_cycle_corridors, way_lane_marks
 
 
 POINTS = [(0, 0), (0, 50)]
@@ -113,6 +113,28 @@ class LaneMarks(unittest.TestCase):
         self.assertEqual([(r["k"], r["x"]) for r in records], [("bus", -1.6)])
         self.assertEqual([r["k"] for r in self.marks(oneway="yes", lanes="2", **{
             "busway:left": "opposite_lane", "cycleway:left": "share_busway"})], ["bus"])
+
+    def test_explicit_cycle_corridors_cover_entire_lanes_and_separate_ways(self):
+        tags = {"highway": "secondary", "oneway": "yes", "lanes": "2",
+                "cycleway:right": "lane", "cycleway:right:width": "1.25", "oneway:bicycle": "no"}
+        self.assertEqual(way_lane_marks(tags, POINTS), [])
+        self.assertEqual(way_cycle_corridors(tags, POINTS), [
+            {"k": "cycle", "p": [-3.2, 0, -3.2, 50, -1.95, 50, -1.95, 0], "prov": "inferred"}
+        ])
+        self.assertEqual(way_cycle_corridors({**tags, "cycleway:right": "share_busway"}, POINTS), [])
+        self.assertEqual(way_cycle_corridors({**tags, "cycleway:right": "track"}, POINTS), [])
+        self.assertEqual(way_cycle_corridors({**tags, "cycleway:right:width": "30"}, POINTS), [])
+        separate = {"highway": "cycleway", "width": "2.5"}
+        self.assertEqual(way_cycle_corridors(separate, POINTS)[0]["p"],
+                         [-1.25, 0, -1.25, 50, 1.25, 50, 1.25, 0])
+        self.assertEqual(way_cycle_corridors({**separate, "layer": "1"}, POINTS), [])
+
+    def test_generic_cycle_lane_and_contraflow_respect_way_direction(self):
+        for oneway, x, dz in (("yes", -2.45, 1), ("-1", 2.45, -1)):
+            self.assertEqual([(r["x"], r["dz"]) for r in self.marks(oneway=oneway, lanes="2", cycleway="lane")],
+                             [(x, dz)])
+            self.assertEqual([(r["x"], r["dz"]) for r in self.marks(
+                oneway=oneway, lanes="2", cycleway="opposite_lane")], [(-x, -dz)])
 
     def test_count_only_and_access_yes_do_not_identify_bus_lane(self):
         for tags in ({"lanes:bus": "1"}, {"lanes:bus:forward": "1"},

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { controlPaint, hasCrossingConflict, lanePaint } from '../../src/signage/controls.js';
+import { controlPaint, cyclePathPaint, hasCrossingConflict, lanePaint } from '../../src/signage/controls.js';
 
 const stop = { k: 'stop', x: 10, z: 15, dx: 0, dz: 1, width: 3 };
 const giveWay = { ...stop, k: 'give_way', x: 20, dx: -1, dz: 0 };
@@ -41,4 +41,13 @@ const lane = lanePaint([
 ], project, () => false);
 assert.deepEqual(lane.counts, { arrow: 1, bus: 1, cycle: 1 });
 assert.ok(lane.positions.every(Number.isFinite));
-console.log('Mapped control paint: Via Dante clearance, orientation, projection and conflict rejection passed.');
+const path = { k: 'cycleway', p: [0, 0, 30, 0, 60, 0] };
+const bikeSymbols = cyclePathPaint([path, path, { ...path, br: 1 }, { ...path, p: [0, 0, 3, 0] }],
+  () => 0.179, () => false);
+assert.equal(bikeSymbols.count, 2, 'per-path spacing, minimum length, duplicate paths and bridge rejection');
+assert.ok(bikeSymbols.positions.every((value, i) => i % 3 !== 1 || value === 0.179));
+assert.equal(cyclePathPaint([path], () => 0, x => x > 40,
+  [{ k: 'cycle', x: 15, z: 0 }]).count, 0, 'deduplicate existing paint and avoid crossings');
+assert.equal(cyclePathPaint([path], (x, z) => z < -0.3 ? NaN : 0, () => false).count, 0,
+  'require enough continuous paved ground for the whole symbol');
+console.log('Mapped control paint: clearance, orientation, projection and separate cycle path symbols passed.');
