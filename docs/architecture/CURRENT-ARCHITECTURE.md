@@ -139,3 +139,13 @@ Bus wheel vertices carry local pivots and front-axle flags. The existing traffic
 - **Character Engine (in production)**:
   - `src/character-engine.js` + `assets/characters/animation-profiles.json` provide declarative animation profiles (`idle`, `walk`, `run`, `sit`, `drive`, `talk`), `evaluateCharacterAnimation`, `selectMovementAnimation`, and `createCharacterInteractionBridge` (with `unloadTile` and `dispose` cleanup).
   - `src/pedestrians.js` uses `CHARACTER_ANIMATION_PROFILES`, `evaluateCharacterAnimation`, and `selectMovementAnimation` across crowd, wheelchair, scripted, and beachgoer rendering.
+
+## Building Engine, Texture Engine & Expanded Runtime Integration (2026-12-01)
+
+- **Building Engine (in production)**:
+  - `src/building-engine.js` + `assets/buildings/building-profiles.json`: 5 declarative generic building archetypes (`traditional-residential`, `liberty-palazzo`, `modern-apartment`, `commercial-ground`, `coastal-villa`), `resolveBuildingProfile`, `createFloorGridLayout`, `createOpeningRowLayout`, `createRoofProfileSpec`. Integrated in `src/buildings.js`.
+- **Procedural Texture & Material Engine (in production)**:
+  - `src/texture-engine.js` + `assets/textures/texture-profiles.json`: 7 declarative texture & typography profiles (`plaster-wall`, `tufo-stone`, `shutter-wood`, `shop-sign`, `road-sign`, `license-plate`, `bus-led`), shared Canvas 2D primitives (`drawRoundedRect`, `drawFramedPanel`, `drawFittedText`, `drawRepeatedBands`), and LRU-bounded `createMaterialRegistry` with automatic `.dispose()` on eviction/cleanup. Integrated in `src/wall-tex.js`.
+- **Expanded Mission & Audio Production Coverage**:
+  - `src/job-delivery.js` migrated to `createMissionEngine` (multi-step `pickup-order` → `deliver-order`, countdown timer, idempotent reward payout, `pd-drowned` / `stop()` cleanup).
+  - `src/city-audio.js` integrated with `ambient` profiles (`street`, `market`, `sea`, `churchBell`) and `createScopedAudioHandle` disposal.
