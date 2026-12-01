@@ -6,7 +6,7 @@ import { validateLandmarkFootprints } from './landmark-footprint-schema.js';
 import { validateLandmarkPackage, linkLandmarkPackage } from '../../landmarks/package-schema.js';
 import { isArchitectureGenerator } from '../../architecture/generators.js';
 import { validateArchitectureMaterial } from '../../architecture/schema.js';
-import { SPECIAL_TRAFFIC_MODELS_ID, TRAM_VEHICLE_ID, validateSpecialTrafficModels,
+import { PUBLIC_TRAFFIC_BODIES_ID, SPECIAL_TRAFFIC_MODELS_ID, TRAM_VEHICLE_ID, validatePublicTrafficBodies, validateSpecialTrafficModels,
   validateTrafficCarBodies, validateTramVehicle } from '../../../assets/traffic/car-body-schema.js';
 import { TRAFFIC_PRESETS_ID, validateTrafficPresets } from '../../../assets/traffic/preset-schema.js';
 import { GARAGE_CATALOG_ID, validateGarageCatalog } from '../../../assets/traffic/garage-schema.js';
@@ -19,7 +19,7 @@ import { validateParkedVehicle } from '../../props/parked-vehicles.js';
 import { validateDecoratedProp } from '../../props/decorated-props.js';
 import { PUB_FRONT_GENERATOR, validatePubFront, validateSupermarketSigns } from './commerce-schema.js';
 import { validateSignageProfile } from '../../signage/profile-schema.js';
-import { isRecord as record, isPositive as positive, isCollisionCircle, validateFields as fields } from './validation.js';
+import { isRecord as record, isPositive as positive, isCollisionCircle, hasOwn, isFiniteTuple, isHexColor, isNonnegative, validateFields as fields } from './validation.js';
 const common = ['schemaVersion', 'id', 'category', 'generator', 'dependencies'];
 const modelFields = ['geometry', 'components', 'parameters', 'anchors', 'material'];
 const anchors = ['outside-building', 'sidewalk', 'meter'];
@@ -59,9 +59,68 @@ function validatePlacement(p, dependencies, fail) {
   }
 }
 
+const segments = value => Number.isInteger(value) && value >= 3 && value <= 64;
+const componentCount = value => Number.isInteger(value) && value > 0 && value <= 64;
+const tubeArc = value => positive(value) && value <= 2 * Math.PI;
+const collectibleShapes = {
+  box: [positive, positive, positive], cone: [positive, positive, segments],
+  cylinder: [positive, positive, positive, segments, value => value === 1],
+  icosahedron: [positive, value => value === 0], sphere: [positive, segments, segments],
+  torus: [positive, positive, segments, segments],
+};
+const partChecks = ['shape', 'size', 'transform', 'color'];
+
+function validateCollectiblePart(part, name, fail) {
+  fields(part, partChecks, name, fail);
+  if (!hasOwn(collectibleShapes, part.shape)) fail(name + '.shape', 'unknown collectible primitive');
+  const { shape, size, transform, color } = part;
+  const checks = collectibleShapes[shape];
+  const extra = size?.length === 8 && shape === 'cylinder' ? [value => typeof value === 'boolean', Number.isFinite, tubeArc]
+    : size?.length === 5 && shape === 'torus' ? [tubeArc] : [];
+  if (!Array.isArray(size) || size.length !== checks.length + extra.length || ![...checks, ...extra].every((check, index) => check(size[index]))) {
+    fail(name + '.size', 'invalid collectible primitive dimensions');
+  }
+  if (!isHexColor(color)) fail(name + '.color', 'expected a hex color');
+  if (transform !== undefined && (!Array.isArray(transform) || !transform.every(operation => {
+    if (!Array.isArray(operation)) return false;
+    const [kind, ...args] = operation;
+    if (kind === 'move') return isFiniteTuple(args, 3);
+    if (kind === 'scale') return args.length === 3 && args.every(positive);
+    return ['x', 'y', 'z'].includes(kind) && isFiniteTuple(args, 1);
+  }))) fail(name + '.transform', 'expected ordered moves, scales and rotations');
+}
+
+function validateCollectible(definition, fail) {
+  fields(definition, ['id', 'category', 'schemaVersion', 'generator', 'dependencies', 'parts', 'seed', 'lift', 'scale'], 'definition', fail);
+  const { id, generator, parts, seed, lift, scale } = definition;
+  if (generator !== 'collectible-mesh' || !/^collectible-[a-z]+$/.test(id)) fail('generator', 'expected a named collectible mesh');
+  if (!positive(scale) || !Number.isFinite(lift)) fail('scale', 'expected a positive scale and finite lift');
+  if (!Array.isArray(parts) || !parts.length) fail('parts', 'expected collectible parts');
+  if (seed !== undefined && (!Number.isInteger(seed) || seed <= 0 || seed >= 2147483647)) fail('seed', 'expected a Park–Miller seed');
+  for (const [index, recipe] of parts.entries()) {
+    const path = 'parts.' + index;
+    if (recipe?.plate !== undefined) {
+      fields(recipe, ['plate'], path, fail);
+      if (!positive(recipe.plate)) fail(path + '.plate', 'expected a positive plate radius');
+    } else if (recipe?.scatter !== undefined) {
+      fields(recipe, ['scatter', 'part'], path, fail);
+      fields(recipe.scatter, ['count', 'radius', 'height', 'cone'], path + '.scatter', fail);
+      const { count, radius, height, cone } = recipe.scatter;
+      const validSurface = cone !== undefined ? height === undefined && isFiniteTuple(cone, 5) && cone[1] > 0
+        && isNonnegative(cone[2]) && isNonnegative(cone[3]) && cone[2] + cone[3] <= cone[1] && positive(cone[4])
+        : Number.isFinite(height) || (isFiniteTuple(height, 3) && positive(height[1]) && positive(height[2]));
+      if (!componentCount(count) || !positive(radius) || !validSurface || seed === undefined) {
+        fail(path + '.scatter', 'expected seeded placement on a plane, dome or cone');
+      }
+      validateCollectiblePart(recipe.part, path + '.part', fail);
+    } else validateCollectiblePart(recipe, path, fail);
+  }
+}
+
 export const assetValidators = {
   building: validateBuildingProfile,
   character: validatePedestrianCast,
+  collectible: validateCollectible,
   fence: validateFenceProfile,
   landmark(def, fail) {
     if (def.generator === 'package') validateLandmarkPackage(def, fail);
@@ -74,6 +133,7 @@ export const assetValidators = {
     else if (def.generator === PLAYER_VEHICLE_ASSEMBLY) validatePlayerVehicleAssembly(def, fail);
     else if (def.generator === PLAYER_DRIVING_TUNING_ID) validatePlayerDrivingTuning(def, fail);
     else if (def.generator === SPECIAL_TRAFFIC_MODELS_ID) validateSpecialTrafficModels(def, fail);
+    else if (def.generator === PUBLIC_TRAFFIC_BODIES_ID) validatePublicTrafficBodies(def, fail);
     else if (def.generator === TRAM_VEHICLE_ID) validateTramVehicle(def, fail);
     else validateTrafficCarBodies(def, fail);
   },

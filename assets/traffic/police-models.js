@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { entries } from '../../src/engine/assets/compiled.js';
-import { MB, col, wheel, hatch, bus, apePick, SEDAN } from './models.js';
+import { MB, col, emitTrafficParts, hatch, bus, apePick, SEDAN } from './models.js';
 import { SPECIAL_TRAFFIC_MODELS_ID } from './car-body-schema.js';
 
 const { definition: { lightbar, decal, models } } = entries.find(({ definition }) => definition.id === SPECIAL_TRAFFIC_MODELS_ID);
@@ -24,17 +24,7 @@ function addLightbar(builder, { height, z, halfWidth, roofRelative }) {
 
 function buildModel({ base, parts, lightbar }) {
   const builder = baseModel[base]();
-  for (const piece of parts) {
-    const { kind, tint, color } = piece;
-    if (kind === 'wheel') {
-      wheel(builder, ...piece.at, piece.radius, piece.width, piece.segments);
-    } else if (kind === 'wedge') {
-      builder.wedge(...piece.bounds, col(color), tint, piece.inset);
-    } else {
-      const [x0, x1, y0, y1, z0, z1] = piece.bounds;
-      builder.box(x0, x1, heightAt(y0, piece.roofRelative), heightAt(y1, piece.roofRelative), z0, z1, col(color), tint);
-    }
-  }
+  emitTrafficParts(builder, parts, SEDAN.height);
   if (lightbar) addLightbar(builder, lightbar);
   return builder.geometry();
 }

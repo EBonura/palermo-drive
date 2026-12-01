@@ -4,7 +4,7 @@
 // `tint` attribute: 1 = multiplied by the per-instance colour (body paint), 0 = fixed colour.
 import * as THREE from 'three';
 import { entries } from '../../src/engine/assets/compiled.js';
-import { TRAFFIC_CAR_BODIES_ID } from './car-body-schema.js';
+import { PUBLIC_TRAFFIC_BODIES_ID, TRAFFIC_CAR_BODIES_ID } from './car-body-schema.js';
 import { SHARE } from '../../src/mat-share.js';
 
 const cc = new Map();
@@ -117,66 +117,32 @@ const profile = entries.find(({ definition }) => definition.id === TRAFFIC_CAR_B
 if (!profile) throw new Error('Missing compiled traffic car bodies. Regenerate the asset catalog.');
 const { panda: PANDA, punto: PUNTO, smart: SMART, sedan: SEDAN } = profile.models;
 
-function taxi() {
-  const b = hatch(SEDAN);
-  b.box(-0.27, 0.27, SEDAN.height, SEDAN.height + 0.17, -0.12, 0.2, col('#f0e7b8'));
-  b.box(-0.28, 0.28, SEDAN.height + 0.05, SEDAN.height + 0.1, -0.125, 0.205, BLACK);
-  b.box(-0.04, 0.04, SEDAN.height, SEDAN.height + 0.01, -0.1, 0.1, DARK);
-  // dark side band so it reads as a taxi from a distance
-  for (const s of [1, -1]) b.box(s * 0.89 - 0.005, s * 0.89 + 0.005, 0.6, 0.72, -1.9, 1.9, col('#d8d2c0'));
-  return b;
+const { definition: { models: publicBodies, busSigns } } = entries.find(({ definition }) =>
+  definition.id === PUBLIC_TRAFFIC_BODIES_ID);
+
+export function emitTrafficParts(builder, parts, roofHeight) {
+  for (const piece of parts) {
+    const { kind, tint, color } = piece;
+    if (kind === 'wheel') {
+      wheel(builder, ...piece.at, piece.radius, piece.width, piece.segments);
+    } else if (kind === 'wedge') {
+      builder.wedge(...piece.bounds, col(color), tint, piece.inset);
+    } else if (kind === 'prism') {
+      builder.prism(piece.bottom, piece.floor, piece.top, piece.ceiling, col(color), tint);
+    } else if (kind === 'hexa') {
+      builder.hexa(piece.vertices, col(color), tint);
+    } else {
+      const [x0, x1, y0, y1, z0, z1] = piece.bounds;
+      builder.box(x0, x1, piece.roofRelative ? roofHeight + y0 : y0,
+        piece.roofRelative ? roofHeight + y1 : y1, z0, z1, col(color), tint);
+    }
+  }
+  return builder;
 }
 
-function van() {
-  const b = new MB(), hw = 0.91, f = 2.225;
-  b.box(-hw + 0.1, hw - 0.1, 0.16, 0.4, -f + 0.2, f - 0.2, DARK);
-  b.prism([-hw, hw, -f, f], 0.32, [-hw + 0.03, hw - 0.03, -f + 0.04, f - 0.04], 1.0, WHITE, 1);
-  b.prism([-hw + 0.02, hw - 0.02, -f + 0.02, 0.35], 1.0, [-hw + 0.06, hw - 0.06, -f + 0.04, 0.33], 1.92, WHITE, 1); // cargo box
-  b.wedge(-hw + 0.04, hw - 0.04, 1.0, 1.1, 1.14, f - 0.04, 1.05, WHITE, 1, 0.03);                                    // bonnet
-  b.hexa([[-hw + 0.04, 1.0, 0.35], [hw - 0.04, 1.0, 0.35], [hw - 0.04, 1.0, 1.15], [-hw + 0.04, 1.0, 1.15],
-    [-hw + 0.17, 1.84, 0.35], [hw - 0.17, 1.84, 0.35], [hw - 0.17, 1.84, 0.8], [-hw + 0.17, 1.84, 0.8]], GLASS, 0);
-  b.prism([-hw + 0.15, hw - 0.15, 0.3, 0.84], 1.8, [-hw + 0.17, hw - 0.17, 0.3, 0.82], 1.87, WHITE, 1);
-  for (const s of [1, -1]) {
-    b.hexa([[s * (hw - 0.03), 1.0, 1.1], [s * (hw - 0.09), 1.0, 1.1], [s * (hw - 0.09), 1.0, 1.2], [s * (hw - 0.03), 1.0, 1.2],
-      [s * (hw - 0.15), 1.84, 0.75], [s * (hw - 0.21), 1.84, 0.75], [s * (hw - 0.21), 1.84, 0.85], [s * (hw - 0.15), 1.84, 0.85]], WHITE, 1);
-    b.box(s * (hw + 0.09) - 0.04, s * (hw + 0.09) + 0.04, 1.25, 1.5, 1.0, 1.1, DARK);
-    b.box(s * 0.5 - 0.17, s * 0.5 + 0.17, 0.72, 0.9, f - 0.02, f + 0.03, LAMP);
-    b.box(s * (hw - 0.1) - 0.05, s * (hw - 0.1) + 0.05, 0.75, 1.3, -f - 0.02, -f + 0.02, TAIL);
-    for (const z of [1.38, -1.3]) wheel(b, s * (hw - 0.1), z, 0.32, 0.21);
-  }
-  b.box(-hw + 0.02, hw - 0.02, 0.3, 0.6, f - 0.14, f + 0.04, DARK);
-  b.box(-hw + 0.02, hw - 0.02, 0.3, 0.55, -f - 0.04, -f + 0.14, DARK);
-  b.box(-0.3, 0.3, 0.55, 0.9, f - 0.02, f + 0.04, DARK);
-  return b;
-}
-
-function bus() {
-  const b = new MB(), hw = 1.25, f = 5.9;
-  b.box(-hw + 0.1, hw - 0.1, 0.3, 0.55, -f + 0.3, f - 0.3, DARK);
-  b.prism([-hw, hw, -f, f], 0.45, [-hw + 0.02, hw - 0.02, -f + 0.04, f - 0.04], 1.45, WHITE, 1);          // skirt and waist
-  b.prism([-hw + 0.02, hw - 0.02, -f + 0.04, f - 0.04], 2.42, [-hw + 0.1, hw - 0.1, -f + 0.1, f - 0.1], 3.0, WHITE, 1); // roof edge
-  b.box(-hw + 0.1, hw - 0.1, 1.45, 2.42, -f + 0.08, f - 0.08, WHITE, 1);                                   // window-line core
-  for (const s of [1, -1]) {
-    b.box(s * (hw - 0.04), s * (hw + 0.006), 1.55, 2.38, -f + 0.5, f - 0.7, GLASS);                        // side windows
-    for (let z = -4.7; z <= 4.8; z += 1.55) b.box(s * (hw - 0.05), s * (hw + 0.014), 1.5, 2.4, z - 0.07, z + 0.07, WHITE, 1); // pillars
-    b.box(s * (hw - 0.03), s * (hw + 0.012), 0.7, 2.35, 3.7, 4.95, col('#3b4650'));                        // door leaves
-    b.box(s * (hw - 0.03), s * (hw + 0.012), 0.7, 2.35, -0.55, 0.7, col('#3b4650'));
-    b.box(s * (hw + 0.2) - 0.05, s * (hw + 0.2) + 0.05, 1.7, 2.3, f - 0.55, f - 0.4, DARK);               // mirrors
-    b.box(s * 0.78 - 0.2, s * 0.78 + 0.2, 0.75, 1.0, f - 0.03, f + 0.03, LAMP);
-    b.box(s * (hw - 0.14) - 0.06, s * (hw - 0.14) + 0.06, 0.75, 1.35, -f - 0.03, -f + 0.02, TAIL);
-    for (const z of [3.7, -3.4]) wheel(b, s * (hw - 0.14), z, 0.5, 0.3, 10);
-  }
-  b.box(-hw + 0.2, hw - 0.2, 1.2, 2.7, f - 0.02, f + 0.02, GLASS);                                         // windscreen
-  b.box(-1.0, 1.0, 2.7, 3.0, f - 0.02, f + 0.03, BLACK);                                                   // destination display housing
-  b.box(-hw + 0.05, hw - 0.05, 0.9, 1.0, -f + 0.1, f - 0.1, col('#30302f'));                               // dark lower skirt band
-  b.box(-hw + 0.15, hw - 0.15, 0.4, 0.8, f - 0.15, f + 0.07, DARK);                                         // bumper
-  b.box(-hw + 0.15, hw - 0.15, 0.4, 0.8, -f - 0.07, -f + 0.15, DARK);
-  b.box(-hw + 0.3, hw - 0.3, 1.6, 2.35, -f - 0.02, -f + 0.02, GLASS);                                      // rear window
-  b.box(-hw + 0.1, hw - 0.1, 3.0, 3.09, -f + 0.15, f - 0.15, col('#d9d8d3'));                              // pale roof
-  b.box(-0.75, 0.75, 3.09, 3.4, -4.2, -1.0, col('#c8c8c4'));                                              // air conditioning pod
-  b.box(-0.6, 0.6, 3.09, 3.22, 1.2, 3.0, col('#c8c8c4'));
-  return b;
-}
+const taxi = () => emitTrafficParts(hatch(SEDAN), publicBodies.taxi, SEDAN.height);
+const van = () => emitTrafficParts(new MB(), publicBodies.van);
+const bus = () => emitTrafficParts(new MB(), publicBodies.bus);
 
 // ---------- two and three wheelers ----------
 function scooter(helmet) {
@@ -447,11 +413,12 @@ export function makeMaterial() {
 // LED destination displays for the bus: front, and both sides. Each quad has uv 0..1; the shader
 // picks the atlas row from the per-instance `row` attribute (see traffic.js).
 export function busSignGeometry() {
-  const p = [], uv = [], f = 5.9, hw = 1.25;
+  const p = [], uv = [];
   const quad = (a, b, c, d) => { p.push(...a, ...b, ...c, ...a, ...c, ...d); uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); };
-  quad([-0.92, 2.72, f + 0.036], [0.92, 2.72, f + 0.036], [0.92, 2.98, f + 0.036], [-0.92, 2.98, f + 0.036]);               // front, faces +z
-  quad([hw + 0.012, 2.46, 3.4], [hw + 0.012, 2.46, 5.2], [hw + 0.012, 2.7, 5.2], [hw + 0.012, 2.7, 3.4]);                  // left side (+x), faces +x
-  quad([-hw - 0.012, 2.46, 5.2], [-hw - 0.012, 2.46, 3.4], [-hw - 0.012, 2.7, 3.4], [-hw - 0.012, 2.7, 5.2]);              // right side (-x), faces -x
+  const { front: { halfWidth, height: [low, high], z }, sides: { x, height: [y0, y1], length: [z0, z1] } } = busSigns;
+  quad([-halfWidth, low, z], [halfWidth, low, z], [halfWidth, high, z], [-halfWidth, high, z]);
+  quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]);
+  quad([-x, y0, z1], [-x, y0, z0], [-x, y1, z0], [-x, y1, z1]);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));

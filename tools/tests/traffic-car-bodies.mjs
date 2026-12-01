@@ -9,7 +9,7 @@ registerHooks({
   },
 });
 globalThis.location = { search: '' };
-const { buildModels, buildParkedModels } = await import('../../assets/traffic/models.js');
+const { buildModels, buildParkedModels, busSignGeometry } = await import('../../assets/traffic/models.js');
 const { buildPoliceModels, makePoliceDecal, LIGHTBARS } = await import('../../assets/traffic/police-models.js');
 const THREE = await import(three.href);
 
@@ -32,6 +32,10 @@ const fingerprint = hash(JSON.stringify({
   LIGHTBARS,
 }));
 assert.equal(fingerprint, '5dc3a960a898205482fb26391d37650bba3b8e6912f0d27019a7a5c2d4e751b6');
+const busSigns = busSignGeometry();
+// The front and both sides retain their UV orientation and instance shader inputs.
+assert.equal(hash(JSON.stringify(attributes(busSigns))), 'dc62435efcf8ecd7138dfdddfa3c651e7e024571103e0b9d604f0612130e8b77');
+busSigns.dispose();
 
 const commands = [];
 const context = new Proxy({}, {
@@ -49,4 +53,4 @@ const decalFingerprint = hash(JSON.stringify({
 }));
 // Captured before moving the decal profile to the special traffic catalog.
 assert.equal(decalFingerprint, 'ad61bb917cffbf9f7273a9e79112e201d9984a35510475e5f20586fcd911936b');
-console.log('Traffic, parked and police geometry, bounds, lightbar anchors and decal drawing commands match the baseline.');
+console.log('Traffic and parked geometry, destination displays, police lightbars and decal drawing commands match the baseline.');

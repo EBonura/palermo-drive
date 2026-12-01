@@ -4,6 +4,7 @@ import { isFiniteTuple, isHexColor, isNonnegative, isRecord as record, isPositiv
 export const TRAFFIC_CAR_BODIES_ID = 'traffic-car-bodies';
 export const SPECIAL_TRAFFIC_MODELS_ID = 'special-traffic-models';
 export const TRAM_VEHICLE_ID = 'tram-vehicle';
+export const PUBLIC_TRAFFIC_BODIES_ID = 'public-traffic-bodies';
 
 const modelNames = ['panda', 'punto', 'smart', 'sedan'];
 const dimensions = ['length', 'width', 'height', 'beltHeight', 'roofInset', 'wheelOverhang', 'wheelRadius'];
@@ -48,11 +49,24 @@ const specialBases = ['sedan', 'pickup', 'stand-up-scooter', 'city-bus'];
 const ascending = range => isFiniteTuple(range, 2) && range[0] < range[1];
 const boundedInteger = (value, upper) => Number.isSafeInteger(value) && value >= 1 && value <= upper;
 
-function specialPart(part, sedan, field, fail) {
+function trafficPart(part, { roofRelative = false, directedX = false }, field, fail) {
   if (part?.kind === 'wheel') {
     validateFields(part, ['kind', 'at', 'radius', 'width', 'segments'], field, fail);
     if (!isFiniteTuple(part.at, 2) || !positive(part.radius) || !positive(part.width) ||
       !boundedInteger(part.segments, 32) || part.segments < 3) fail(field, 'invalid wheel');
+    return;
+  }
+  if (part?.kind === 'prism' || part?.kind === 'hexa') {
+    const prism = part.kind === 'prism';
+    const shape = prism ? ['bottom', 'floor', 'top', 'ceiling'] : ['vertices'];
+    validateFields(part, ['kind', ...shape, 'color', 'tint'], field, fail);
+    if (!isHexColor(part.color) || (part.tint !== undefined && !isUnitInterval(part.tint))) fail(field, 'invalid traffic geometry');
+    const rect = values => isFiniteTuple(values, 4) && values[0] < values[1] && values[2] < values[3];
+    if (prism ? !rect(part.bottom) || !rect(part.top) || !Number.isFinite(part.floor) ||
+      !Number.isFinite(part.ceiling) || part.floor >= part.ceiling :
+      !Array.isArray(part.vertices) || part.vertices.length !== 8 ||
+      !part.vertices.every(vertex => isFiniteTuple(vertex, 3)) ||
+      new Set(part.vertices.map(vertex => vertex.join(','))).size !== 8) fail(field, 'invalid traffic dimensions');
     return;
   }
   const wedge = part?.kind === 'wedge';
@@ -60,10 +74,10 @@ function specialPart(part, sedan, field, fail) {
   if ((!wedge && part.kind !== 'box') || !isFiniteTuple(part.bounds, wedge ? 7 : 6) ||
     !isHexColor(part.color) || (part.tint !== undefined && !isUnitInterval(part.tint))) fail(field, 'invalid traffic geometry');
   const [x0, x1, a, b, c, d, e] = part.bounds;
-  if (x0 >= x1 || (wedge ?
+  if ((directedX ? x0 === x1 : x0 >= x1) || (wedge ?
     b >= d || a > Math.min(c, e) || a === Math.max(c, e) ||
       (part.inset !== undefined && (!isNonnegative(part.inset) || part.inset * 2 >= x1 - x0)) :
-    a >= b || c >= d || (part.roofRelative !== undefined && !(sedan && typeof part.roofRelative === 'boolean')))) fail(field, 'invalid traffic dimensions');
+    a >= b || c >= d || (part.roofRelative !== undefined && !(roofRelative && typeof part.roofRelative === 'boolean')))) fail(field, 'invalid traffic dimensions');
 }
 
 export function validateSpecialTrafficModels(definition, fail) {
@@ -94,7 +108,7 @@ export function validateSpecialTrafficModels(definition, fail) {
       model.parts.length > 128) fail(field, 'invalid special traffic model');
     const sedan = model.base === 'sedan';
     names.add(model.name);
-    for (const [index, part] of model.parts.entries()) specialPart(part, sedan, field + '.parts.' + index, fail);
+    for (const [index, part] of model.parts.entries()) trafficPart(part, { roofRelative: sedan }, field + '.parts.' + index, fail);
     if (model.lightbar === undefined) continue;
     const mount = model.lightbar;
     validateFields(mount, ['height', 'z', 'halfWidth', 'glow', 'roofRelative'], field + '.lightbar', fail);
@@ -106,6 +120,27 @@ export function validateSpecialTrafficModels(definition, fail) {
     }
   }
   if (knownSpecialModels.some(name => !names.has(name))) fail('models', 'missing a model required by traffic');
+}
+
+export function validatePublicTrafficBodies(definition, fail) {
+  validateFields(definition, ['schemaVersion', 'id', 'category', 'generator', 'dependencies', 'models', 'busSigns'], 'definition', fail);
+  if (definition.generator !== PUBLIC_TRAFFIC_BODIES_ID) fail('generator', 'expected public traffic bodies');
+  if (!definition.dependencies?.includes(TRAFFIC_CAR_BODIES_ID)) fail('dependencies', 'expected shared traffic car bodies');
+  const { models, busSigns } = definition;
+  validateFields(models, ['taxi', 'van', 'bus'], 'models', fail);
+  for (const name of ['taxi', 'van', 'bus']) {
+    const parts = models[name], field = 'models.' + name;
+    if (!Array.isArray(parts) || !parts.length || parts.length > 128) fail(field, 'expected a bounded model assembly');
+    // Both side strips use the original winding inputs and may span X in opposite directions.
+    const rules = { roofRelative: name === 'taxi', directedX: name === 'bus' };
+    for (const [index, part] of parts.entries()) trafficPart(part, rules, field + '.' + index, fail);
+  }
+  validateFields(busSigns, ['front', 'sides'], 'busSigns', fail);
+  validateFields(busSigns.front, ['halfWidth', 'height', 'z'], 'busSigns.front', fail);
+  validateFields(busSigns.sides, ['x', 'height', 'length'], 'busSigns.sides', fail);
+  if (!positive(busSigns.front.halfWidth) || !positive(busSigns.front.z) || !ascending(busSigns.front.height) ||
+    !positive(busSigns.sides.x) || !ascending(busSigns.sides.height) ||
+    !ascending(busSigns.sides.length)) fail('busSigns', 'invalid destination display panels');
 }
 
 export function validateTramVehicle(definition, fail) {

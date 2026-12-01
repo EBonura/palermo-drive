@@ -74,13 +74,19 @@ try {
     await page.select('#asset', id);
     assert.match(await page.$eval('#metadata', element => element.textContent), summary);
   }
-  for (const id of ['pub-front-krust', 'pub-front-drunks']) {
+  for (const [id, meshCount] of [['pub-front-krust', 8], ['pub-front-drunks', 9]]) {
     await page.select('#asset', id);
     await page.waitForFunction(id => document.querySelector('#metadata').textContent.includes(id + ' | '), {}, id);
     assert.match(await page.$eval('#metadata', element => element.textContent), /[1-9]\d* vertices/);
     assert.equal(await page.$eval('#bounds', element => element.disabled), false);
     assert.equal(await page.$eval('#colliders', element => element.disabled), true);
-    assert.ok(await page.$$eval('#component option', options => options.length > 10));
+    assert.equal(await page.$$eval('#component option', options => options.length), meshCount + 2);
+  }
+  for (const id of ['collectible-pizzette', 'collectible-leaf']) {
+    await page.select('#asset', id);
+    await page.waitForFunction(id => document.querySelector('#metadata').textContent.includes(id + ' | '), {}, id);
+    assert.match(await page.$eval('#metadata', element => element.textContent), /[1-9]\d* vertices/);
+    assert.equal(await page.$eval('#colliders', element => element.disabled), true);
   }
   await page.select('#asset', 'parked-panda');
   assert.match(await page.$eval('#metadata', element => element.textContent), /parked-panda \| [1-9]\d* vertices/);

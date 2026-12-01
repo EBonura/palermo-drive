@@ -68,6 +68,7 @@ const profileSummaries = {
   signage: asset => asset.signs.length + ' road sign definitions | ' + asset.markings.catalog.length + ' markings',
   vegetation: asset => asset.species.length + ' species | ' + asset.forests.length + ' forest models',
   commerce: asset => asset.brands ? asset.brands.length + ' supermarket signs' : asset.parts.length + ' pub front parts',
+  collectible: asset => asset.parts.length + ' collectible parts',
 };
 const inspectable = entries.filter(({ definition }) =>
   definition.category === 'prop' || definition.category === 'component' || definition.category === 'parked'
@@ -150,7 +151,7 @@ function show() {
   el('bounds').disabled = !physicalModel && !component;
   el('colliders').disabled = !physicalModel || asset.collider === null;
   el('definition').textContent = JSON.stringify(asset, null, 2);
-  if (['package', 'player-vehicle-rig', 'pub-front'].includes(asset.generator)) {
+  if (['package', 'player-vehicle-rig', 'pub-front', 'collectible-mesh'].includes(asset.generator)) {
     metadata.textContent = 'Building runtime preview';
     buildRuntimePreview(asset).then(result => {
       if (version !== displayVersion) {
