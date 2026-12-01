@@ -115,6 +115,7 @@ A station of its own for tracks the game's author receives from Palermo bands (2
 | Manicomio (`roofsize-manicomio`, silence at the end removed) | Roofsize | MP3 sent by email |
 | Svegliami (se puoi) (`dharma-svegliami-se-puoi`) | DHARMA (Sangue Acido Dischi) | WAV file shared by the label on Google Drive, offered for the game by email on 1 December 2026 |
 | Cara Ninfa (`sidera-cara-ninfa`) | Sidéra (Sangue Acido Dischi) | WAV file shared by the label on Google Drive, offered for the game by email on 1 December 2026 |
+| won't make a sound (`adamel333-wont-make-a-sound`, silence at the end removed) | adamel333 | WAV file sent by the artist for Palermo Drive through WeTransfer on 1 December 2026 |
 
 ## Cassette (The Sicilian Wanderer)
 
