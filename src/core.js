@@ -37,6 +37,31 @@ export const groundY = (x, z) => {
   return inNear(x, z) ? nearH(x, z) : farH(x, z);
 };
 
+// Rectangular buckets preserve cell and insertion order, including repeated visits to a segment spanning several cells.
+export class SegmentBuckets {
+  constructor(cell) { this.cell = cell; this.m = new Map(); }
+  key(ix, iz) { return ix * 100003 + iz; }
+  insertSegment(seg, x0, z0, x1, z1, keys) {
+    const c = this.cell;
+    for (let ix = Math.floor(Math.min(x0, x1) / c); ix <= Math.floor(Math.max(x0, x1) / c); ix++)
+      for (let iz = Math.floor(Math.min(z0, z1) / c); iz <= Math.floor(Math.max(z0, z1) / c); iz++) {
+        const k = this.key(ix, iz); let a = this.m.get(k); if (!a) this.m.set(k, a = []);
+        a.push(seg); keys?.add(k);
+      }
+  }
+  query(x0, z0, x1, z1, fn) {
+    const c = this.cell;
+    for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
+      for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) { const a = this.m.get(this.key(ix, iz)); if (a) for (const s of a) fn(s); }
+  }
+  some(x0, z0, x1, z1, fn) {
+    const c = this.cell;
+    for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
+      for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) { const a = this.m.get(this.key(ix, iz)); if (a) for (let i = 0; i < a.length; i++) if (fn(a[i])) return true; }
+    return false;
+  }
+}
+
 
 // ---------- geometry helpers ----------
 // A growing Float32Array: geometry is written a vertex at a time into one of these instead of a JS array of doubles that is copied every time it doubles and once more at the end (most of the garbage of the tile building).

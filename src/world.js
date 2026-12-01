@@ -16,7 +16,7 @@
 // close) are built before the rest of the ring, and visiblePending() counts what those tiles and the far city chunks in view still need,
 // so the loading screen and the start transition lift as soon as the view is complete instead of waiting for the whole ring.
 import * as THREE from 'three';
-import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, weld } from './core.js';
+import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, weld, SegmentBuckets } from './core.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from './streets.js';
 import * as workPool from './work-pool.js';
 import { PALETTE } from './terrain-task.js';
@@ -75,15 +75,12 @@ function gridSampler(g, h = Float32Array.from(g.h)) {
 }
 
 // ---------- segment grid with per-tile removal (walls and street names) ----------
-class SegGrid {
-  constructor(cell) { this.cell = cell; this.m = new Map(); this.byTile = new Map(); }
+class SegGrid extends SegmentBuckets {
+  constructor(cell) { super(cell); this.byTile = new Map(); }
   addSeg(tile, seg, x0, z0, x1, z1) {
-    const c = this.cell; seg.t = tile;
+    seg.t = tile;
     let keys = this.byTile.get(tile); if (!keys) this.byTile.set(tile, keys = new Set());
-    for (let ix = Math.floor(Math.min(x0, x1) / c); ix <= Math.floor(Math.max(x0, x1) / c); ix++)
-      for (let iz = Math.floor(Math.min(z0, z1) / c); iz <= Math.floor(Math.max(z0, z1) / c); iz++) {
-        const k = ix * 100003 + iz; let a = this.m.get(k); if (!a) this.m.set(k, a = []); a.push(seg); keys.add(k);
-      }
+    this.insertSegment(seg, x0, z0, x1, z1, keys);
   }
   removeTile(tile) {
     const keys = this.byTile.get(tile); if (!keys) return;
@@ -93,17 +90,6 @@ class SegGrid {
       if (w) a.length = w; else this.m.delete(k);
     }
     this.byTile.delete(tile);
-  }
-  query(x0, z0, x1, z1, fn) {
-    const c = this.cell;
-    for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
-      for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) { const a = this.m.get(ix * 100003 + iz); if (a) for (const s of a) fn(s); }
-  }
-  some(x0, z0, x1, z1, fn) {   // query that stops at the first segment fn says yes to
-    const c = this.cell;
-    for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
-      for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) { const a = this.m.get(ix * 100003 + iz); if (a) for (let i = 0; i < a.length; i++) if (fn(a[i])) return true; }
-    return false;
   }
 }
 

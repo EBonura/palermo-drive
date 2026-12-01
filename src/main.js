@@ -6,7 +6,7 @@ import { SHADE, CHUNKS0 } from './shading.js';   // cheaper shader chunks, befor
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { D, FLOOR, LAT0, LON0, KX, KZ, proj, HAS_NEAR, NEAR, nearH, farH, inNear, groundY,
-  Buf, pairs, signedArea, triUp, fillPoly, canvasTex, rnd, speckle, setCanvasRenderer } from './core.js';
+  Buf, pairs, signedArea, triUp, fillPoly, canvasTex, rnd, speckle, setCanvasRenderer, SegmentBuckets } from './core.js';
 import { hooks } from './core.js';
 import { T } from './lang.js';   // one language at a time (src/lang.js)
 import { buildStreets, CURB } from './streets.js'; // street building moved out of main.js so world tiles reuse it
@@ -243,29 +243,16 @@ let contextGroup = window.PALERMO_CONTEXT ? buildContext(ctx) : null; // world: 
 if (!contextGroup && window.__pdLate) window.__pdLate.then(() => (window.requestIdleCallback || setTimeout)(() => { contextGroup = buildContext(ctx); }, { timeout: 1500 }));
 
 // ---------- spatial grids ----------
-class Grid {
-  constructor(cell) { this.cell = cell; this.m = new Map(); }
-  key(ix, iz) { return ix * 100003 + iz; }
-  addSeg(seg, x0, z0, x1, z1) {
-    const c = this.cell;
-    for (let ix = Math.floor(Math.min(x0, x1) / c); ix <= Math.floor(Math.max(x0, x1) / c); ix++)
-      for (let iz = Math.floor(Math.min(z0, z1) / c); iz <= Math.floor(Math.max(z0, z1) / c); iz++) {
-        const k = this.key(ix, iz); let a = this.m.get(k); if (!a) this.m.set(k, a = []); a.push(seg);
-      }
-  }
+class Grid extends SegmentBuckets {
+  addSeg(seg, x0, z0, x1, z1) { this.insertSegment(seg, x0, z0, x1, z1); }
   query(x0, z0, x1, z1, fn) {
     if (this.ext) this.ext.query(x0, z0, x1, z1, fn); // world: per-tile segments (src/world.js)
-    const c = this.cell;
-    for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
-      for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) { const a = this.m.get(this.key(ix, iz)); if (a) for (const s of a) fn(s); }
+    super.query(x0, z0, x1, z1, fn);
   }
   // query that stops at the first segment fn says yes to: is there one in the box?
   some(x0, z0, x1, z1, fn) {
     if (this.ext && this.ext.some(x0, z0, x1, z1, fn)) return true;
-    const c = this.cell;
-    for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
-      for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) { const a = this.m.get(this.key(ix, iz)); if (a) for (let i = 0; i < a.length; i++) if (fn(a[i])) return true; }
-    return false;
+    return super.some(x0, z0, x1, z1, fn);
   }
 }
 
