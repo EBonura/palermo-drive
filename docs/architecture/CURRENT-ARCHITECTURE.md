@@ -1,0 +1,80 @@
+# Palermo Drive runtime architecture
+
+This audit describes the browser runtime on `feature/gameplay-e-diagnostica` as inspected on 2026-12-01. The source paths and symbols are the entry points for tracing behavior. See [the world format and bake notes](../TILES.md) for asset provenance and [the engine measurements](../PERF-ENGINE.md) for historical rendering experiments.
+
+## Boot and composition
+
+```mermaid
+flowchart TD
+    Dev["Source index.html and data scripts"] --> Main["src/main.js"]
+    Build["Production index.html and binary loader"] --> Main
+    Main --> Render["WebGL renderer, city scene and camera"]
+    Main --> Shell["UI, input, settings and audio"]
+    Main --> World["World streamer and spatial queries"]
+    Main --> Game["Vehicle, walk, traffic, crowd and missions"]
+    World --> Tiles["Manifest and 500 m tiles"]
+    World --> Clients["Full and drop subscribers"]
+    World --> Pool["Optional worker pool"]
+    Pool --> Tasks["Terrain, atlases, wall textures and canvas probe"]
+    Game --> Frame["Fixed player steps and frame updates"]
+    World --> Frame
+    Render --> Frame
+```
+
+- In the source tree, [index.html](../../index.html) loads classic data scripts and the Three.js import map before evaluating the module entry. [core.js](../../src/core.js) reads `window.PALERMO_DATA` at evaluation time and exports the geographic projection, terrain sampler and shared world callbacks. Coordinates are metres, with positive x east, positive z south and y up.
+- The default [build](../../tools/build/build.mjs) emits a hashed application module and a separate hashed module worker. The generated entry waits for the critical blob decoder to install its globals before evaluating `main.js`. [The runtime loader](../../tools/build/runtime/loader.js) also wraps `window.fetch` for standard world manifest and tile URLs, requesting their binary counterparts and presenting decoded objects through a response-like `.json()`. Normal play gives the incremental decoder time between slices. A covered transition can drain the decoder in the same turn. The source server uses JSON directly.
+- [main.js](../../src/main.js) is the composition root. Evaluation creates the WebGL renderer, sky, lights and viewport callback, then wires the world, vehicle, tile props, traffic, pedestrians, signage, missions, minimap and optional online session. These modules share the player record, scene, camera and world queries through explicit constructor arguments. `core.hooks` provides a second integration surface for terrain, structures and special driving surfaces.
+- The same scene serves title, play and pause. The Garage supplies a separate scene and camera. Loading holds the title camera while the streamer builds the first view. `waitForCity` looks for two consecutive frames with no visible work and has a 25 s cap. A start selected by the shell calls `placeStart`, which requests destination tiles, then snaps the car to a road when full detail arrives. Its UI promise has a 12 s fallback.
+
+## Frame, simulation and presentation
+
+| Phase | Current work and ownership |
+| --- | --- |
+| Animation entry | `renderer.setAnimationLoop` advances the performance controller and optional recorder. A processed frame clamps elapsed simulation time to 0.1 s. The Garage path resets the accumulator, advances the Garage and renders that scene. |
+| Fixed player simulation | In play, `main.frame` saves the previous pose and consumes 1/120 s steps. Vehicle and pedestrian movement are separate branches. The driving branch applies traffic, crowd, online, roadwear, prop and abandoned-vehicle contact, then surface grip when height and water allow it. The walking branch uses wall, height, traffic and prop footprint queries with a pedestrian radius. |
+| World actors | Traffic has its own 1/30 s accumulator in [traffic.js](../../src/traffic.js), with reduced control frequency for distant vehicles. [Pedestrians](../../src/pedestrians.js) separate movement from the later camera-dependent instance write. Both update on the title flyover and suspend during pause. Missions, collectibles and several world activities advance only in play. Audio mixing, network housekeeping and other frame callbacks have their own pause gates. |
+| View and streaming | `drawBlend` temporarily interpolates the player pose for visuals and camera, then restores simulation values. Camera selection covers the title, free or capture cameras, and the vehicle or walking view. The camera drives actor draw selection and world demand. Streaming can therefore continue during a city pause or flyover. |
+| HUD and rendering | After world and cloud updates, the frame draws HUD, minimap and ground guide. Gameplay can render cockpit displays or mirrors before the main view. [The rendering hooks](../../src/engine-lean.js) wrap scene render lifecycle, with transient visibility changes restored after draws. |
+
+`game.state`, the vehicle's live `car` record and mutable collections such as `mapMarkers` and `mapRoute` are shared integration points. Vehicle entry, exit and swaps in `main.js` transfer visible ownership and collision state between the active vehicle, street traffic, streamed parked props and the bounded list of abandoned vehicles. The prompt rechecks distance, unobstructed approach and target identity when the player acts. Changing this work's order can change a collision result or which actor state a camera, route planner or network packet reads.
+
+## Streamed map and lifecycle
+
+[The current world manifest](../../world/manifest.json) indexes 1,122 tiles with a 500 m edge. It also supplies coast and island outlines, background heights, bounds, spawn data and landmarks. [world.js](../../src/world.js) maintains resident tiles, a bounded parsed-tile cache, a request queue and generator-based build tasks. The camera or a pending teleport supplies the focus. Demand is recomputed on a half-second cadence, after movement beyond 30 m, or when an explicit change forces it. Visible pending work affects loading readiness.
+
+| Lifecycle step | Effects exposed to other systems |
+| --- | --- |
+| Fetch and prepare | A tile's payload, nearby data and elevation inputs become available to staged builders. Fetch or worker completion resumes queued construction. The world exposes read-only tile queries to map consumers. |
+| Low detail | Low-detail terrain and buildings provide render coverage while expensive nearby pieces are pending. The separate far-city representation fills the distance and hides its overlapping cells as tile coverage becomes available. |
+| Full detail | Nearby masks, terrain and street mesh, road paint, structures and detailed buildings are built in stages. The public `world.onTile` event `full` runs after the full-detail state is set. New subscribers immediately receive a replay for already full tiles. |
+| Consumers | Traffic queues the tile's roads into its directed graph. Walking crowds build spatial indices and nearby walkability masks. Props enqueue a generator and later attach their instance batches and collision slots. Signage uses the same event to build its tile's sign and paint batches. Tile visibility readiness and completion of every deferred consumer are distinct conditions. |
+| Downgrade and release | `drop` is emitted before full-detail registrations and visual parts are removed. A downgrade keeps low visual coverage. A release stashes eligible decoded data, restores distant coverage and clears physical and visual residents. `emit` deduplicates public events against the set of full tiles, so releasing an already downgraded tile leaves its consumers alone. |
+| Context restoration | The canvas handler pauses active driving, increases build urgency and asks the world to release and rebuild residents whose CPU-side geometry arrays were discarded after upload. Far meshes are rebuilt. Driving resumes after a stable visible queue or the recovery timeout. [glcontext.js](../../src/glcontext.js) also handles a context that remains lost. |
+
+Map functions have separate ownership. [minimap.js](../../src/minimap.js) borrows decoded tile data, caches 2D tile pieces and overlays player pose, route and markers. `upgradeOne` limits detailed repaint work to one piece per frame, and the visible map can skip unchanged draws. The shell's start selector uses the same world coordinates. [ground-guide.js](../../src/ground-guide.js) presents the mission or follow route in the world. [route-guide.js](../../src/route-guide.js) accepts baked routes and destinations, follows progress, and reroutes against the resident traffic graph when its off-route thresholds are reached. Fixed race routes retain their given line. An unloaded destination uses the known graph toward its location as coverage grows.
+
+The city scene and its subscribers live across starts and stops in the same page. Tile disposal releases per-tile registrations and resources. Page-owned material and texture pools can outlive individual tiles. The signage engine also exposes `dispose` for its subscription, tile resources, shared atlas and optional diagnostic UI.
+
+## Worker boundary and dynamic entry points
+
+[work-pool.js](../../src/work-pool.js) starts module workers lazily. Its default capacity is the reported hardware concurrency minus one, bounded to one through four. `workers=off` forces the fallback and `workers=N` is a diagnostic override. [worker.js](../../src/worker.js) receives a task name, ID and payload, invokes the shared task registry and replies with a result or error. Typed-array buffers can transfer ownership in either direction. A queued task with an aborted signal is removed. An executing task can finish in the worker after the caller has abandoned its result.
+
+| Task | Caller and return boundary |
+| --- | --- |
+| `terrain` | `world.terrainMesh` sends numeric lattice, tint and field inputs. The worker produces packed vertex and field arrays. The city owns the Three.js meshes and uploads. The caller reconstructs a transferred height lattice when the task result is unavailable and falls back to the local terrain builder. |
+| `atlas` | [buildings.js](../../src/buildings.js) requests bounded facade atlas slices. The page assembles returned layers into its own texture resources. |
+| `walls` | [wall-tex.js](../../src/wall-tex.js) requests individual wall texture layers and caches them on the page. |
+| `probe` | [probe.js](../../src/probe.js) checks canvas behavior before using worker painting. [taint.js](../../src/taint.js) tracks text and clipping operations whose rasterization can differ, so affected layers can be painted by the page. |
+
+The worker has an `OffscreenCanvas`-backed `document.createElement` shim. [tasks.js](../../src/tasks.js) is shared by the worker and the deferred main-thread fallback. A worker startup or process error disables the pool and requeues outstanding tasks through the fallback. An individual task error delivered in a worker reply rejects that task. Simulation, UI, route decisions and renderer calls remain on the main thread.
+
+Runtime evaluation paths include optional online initialization (compile flag and `p2p=off`), city landmark factories, the ground route guide, job modules and driver portrait composition. The mission entry [jobs.js](../../src/jobs.js) initiates each job module at director setup with its own error handler. Diagnostics add `footdebug`, `bench`, `rec`, and the debug-only sound hook. Dynamic evaluation and network transfer are separate timing boundaries. The standard build bundles application modules together, and `--split` is a build experiment that emits real application chunks. The worker remains a separately loaded bundle.
+
+## Side effects and measured hot paths
+
+- **Page state.** Startup and module evaluation register window, input, resize, visibility and context event handlers. UI, options, missions, Garage progress and collections have browser storage integration. [cloud-save.js](../../src/cloud-save.js) starts a separate timer and page lifecycle handlers, then uploads eligible snapshots of its storage allowlist. [playlog.js](../../src/playlog.js) uses its own visit-scoped telemetry path and opt-out. [online.js](../../src/online/online.js) prepares its UI at initialization, with relay connection gated by player consent. [Audio recovery](../../src/audio-recover.js) prewarms after the first load and `pd-gesture` activates gameplay audio.
+- **City build and unload.** Tile request, binary decode, neighbor masks, terrain and building stages are separate costs. The main thread can yield between build steps. A single mask operation, polygon triangulation, mesh upload or synchronous `full` subscriber may occupy a whole step. The current [signage engine](../../src/signage/engine.js) constructs per-tile instance and paint batches in that callback, then removes them on `drop`. Parking geometry also affects the separate parked-car build in [props.js](../../src/props.js).
+- **Resident simulation.** Traffic builds edges across tile seams in slices. Reachability recomputation after graph changes and incremental transit reprojection happen on the main thread. During normal updates, traffic builds occupancy and checks nearby parked vehicles. The crowd updates walkability and writes only the selected instances. Fixed player steps may call several collision systems in one animation frame. These are source-confirmed execution paths with costs that vary with the resident actors and motion.
+- **Presentation.** The current renderer may run city, shadow, cockpit, mirror and post-processing passes. Draw counts depend on the enabled views and visible content. The lean renderer also maintains occluder, visibility and draw bookkeeping associated with streamed parts. The minimap uses a separate 2D presentation path with tile caching and draw suppression.
+
+The December signage verification used browser startup and frame measurements, the city and curb smoke cases, and walking and bridge smoke tests. The baseline tool logged startup medians of 21.46 s for ready and 20.46 s for visible tile completion across three desktop runs on the current Windows host. Its static scene samples recorded startup/build step maxima above 100 ms in several locations while settled desktop frame P95 ranged from 16.8 to 33.4 ms. Those measurements identify load spikes and differences by scene. They provide no per-function CPU attribution. The attempted GPU attribution probe did not produce usable timings. Older subsystem profiles and rendering measurements are available in [PERF.md](../PERF.md) and [PERF-ENGINE.md](../PERF-ENGINE.md), with different hardware and scenarios.
