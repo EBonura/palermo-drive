@@ -1,5 +1,5 @@
 import { validatePrimitiveRecipe } from '../geometry/primitive-model.js';
-import { isHexColor, isPositive, isFiniteTuple, validateFields } from '../engine/assets/validation.js';
+import { hasOwn, isHexColor, isPositive, isFiniteTuple, validateFields } from '../engine/assets/validation.js';
 
 const TAU = Math.PI * 2;
 const point = (value, length = 3) => isFiniteTuple(value, length);
@@ -62,7 +62,7 @@ const validators = { billboard: validateBillboard, fountain: validateFountain, s
 
 export function validateDecoratedProp(definition, fail) {
   const { geometry } = definition;
-  if (!Object.hasOwn(validators, geometry?.kind)) fail('geometry.kind', 'unknown decorated prop');
+  if (!hasOwn(validators, geometry?.kind)) fail('geometry.kind', 'unknown decorated prop');
   for (const key of ['components', 'parameters', 'anchors']) {
     if (definition[key] !== undefined) fail(key, 'expected a standalone decorated prop');
   }

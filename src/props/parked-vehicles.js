@@ -1,6 +1,6 @@
 import { TRAFFIC_CAR_BODIES_ID } from '../../assets/traffic/car-body-schema.js';
 import { AssetFactory } from '../engine/assets/registry.js';
-import { isPositive, isCollisionCircle, validateFields } from '../engine/assets/validation.js';
+import { hasOwn, isPositive, isCollisionCircle, validateFields } from '../engine/assets/validation.js';
 
 const models = ['panda', 'punto', 'smart', 'van'];
 
@@ -25,7 +25,7 @@ export function validateParkedVehicle(definition, fail) {
 }
 
 validateParkedVehicle.references = ({ dependencies = [], model }, get, fail) => {
-  if (dependencies.length && !Object.hasOwn(get(dependencies[0]).models ?? {}, model)) {
+  if (dependencies.length && !hasOwn(get(dependencies[0]).models ?? {}, model)) {
     fail('dependencies', 'missing body for parked model ' + model);
   }
 };

@@ -1,4 +1,4 @@
-import { isFiniteTuple, isHexColor, isPositive, validateFields } from '../engine/assets/validation.js';
+import { hasOwn, isFiniteTuple, isHexColor, isPositive, validateFields } from '../engine/assets/validation.js';
 
 const painters = new Set(['santa-ninfa', 'san-matteo', 'sant-anna', 'la-gancia',
   'san-nicolo-tolentino', 'san-mattia-crociferi', 'sant-antonio-abate', 'santa-maria-valverde']);
@@ -22,20 +22,20 @@ function validPath(path) {
     if (!Array.isArray(row)) return false;
     const [command, ...args] = row;
     return command === 'absarc' ? tuple(args.slice(0, -1), 5) && args[2] > 0 && typeof args.at(-1) === 'boolean'
-      : Object.hasOwn(pathSizes, command) && tuple(args, pathSizes[command]);
+      : hasOwn(pathSizes, command) && tuple(args, pathSizes[command]);
   });
 }
 
 function validateOrnament(ornament, path, fail) {
   const { kind } = ornament ?? {};
-  if (!Object.hasOwn(ornamentFields, kind)) fail(path + '.kind', 'unknown church ornament');
+  if (!hasOwn(ornamentFields, kind)) fail(path + '.kind', 'unknown church ornament');
   validateFields(ornament, ['kind', 'material', 'tint', 'noAo', 'frame', ...ornamentFields[kind]], path, fail);
   if (!materials.has(ornament.material)) fail(path + '.material', 'expected a shared ornament material');
   if (!isHexColor(ornament.tint) || (ornament.noAo !== undefined && typeof ornament.noAo !== 'boolean')) {
     fail(path, 'expected a tint and optional boolean ambient occlusion override');
   }
   if (ornament.frame !== undefined && (!Array.isArray(ornament.frame) || ornament.frame.length > 8 ||
-    !ornament.frame.every(row => Array.isArray(row) && Object.hasOwn(frameSizes, row[0]) && tuple(row.slice(1), frameSizes[row[0]])))) {
+    !ornament.frame.every(row => Array.isArray(row) && hasOwn(frameSizes, row[0]) && tuple(row.slice(1), frameSizes[row[0]])))) {
     fail(path + '.frame', 'invalid ordered local transforms');
   }
   if (kind === 'bounds') {
@@ -124,5 +124,5 @@ export function validatePaintedChurch(church, fail) {
 
 export function linkPaintedChurch({ church, dependencies }, get, fail) {
   if (typeof church.outline === 'string' && (!dependencies?.includes('landmark-footprints') ||
-    !Object.hasOwn(get('landmark-footprints').footprints, church.outline))) fail('church.outline', 'expected a known footprint dependency');
+    !hasOwn(get('landmark-footprints').footprints, church.outline))) fail('church.outline', 'expected a known footprint dependency');
 }

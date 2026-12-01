@@ -1,6 +1,6 @@
 import { hash3 } from '../geometry/mesh-builder.js';
 import { validatePrimitiveRecipe } from '../geometry/primitive-model.js';
-import { isPositive as positive, isHexColor as hex, checkedFields } from '../engine/assets/validation.js';
+import { hasOwn, isPositive as positive, isHexColor as hex, checkedFields } from '../engine/assets/validation.js';
 
 const TAU = Math.PI * 2;
 const finite = Number.isFinite;
@@ -36,7 +36,7 @@ export function validateSeededWaste(definition, fail) {
   }
   if (geometry?.kind === 'litter') {
     fields(geometry, { kind: value => value === 'litter', count, seed,
-      items: value => baked(value) && value.length <= 128 && value.every(item => Object.hasOwn(hues, item)),
+      items: value => baked(value) && value.length <= 128 && value.every(item => hasOwn(hues, item)),
     }, 'geometry', fail);
     return;
   }
@@ -46,7 +46,7 @@ export function validateSeededWaste(definition, fail) {
   }, 'geometry', fail);
   for (const [index, layer] of geometry.layers.entries()) {
     const path = 'geometry.layers.' + index;
-    if (!Object.hasOwn(layerFields, layer?.kind)) fail(path + '.kind', 'unknown waste layer');
+    if (!hasOwn(layerFields, layer?.kind)) fail(path + '.kind', 'unknown waste layer');
     fields(layer, { kind: value => value === layer.kind, ...layerFields[layer.kind] }, path, fail);
     if (layer.kind === 'primitives') {
       try { validatePrimitiveRecipe(definition.id, layer.parts); }

@@ -1,3 +1,4 @@
+import { hasOwn } from '../engine/assets/validation.js';
 export const SIGNAGE_CATALOG_ID = 'road-signage';
 
 const categories = ['priority', 'prohibition', 'mandatory', 'warning', 'information', 'supplementary'];
@@ -22,7 +23,7 @@ const classList = value => list(value, 32) && value.every(kind => typeof kind ==
 function validateFields(value, checks, path, fail) {
   if (!object(value)) fail(path, 'expected an object');
   for (const key of Object.keys(value)) {
-    if (!Object.hasOwn(checks, key)) fail(path + '.' + key, 'unknown field');
+    if (!hasOwn(checks, key)) fail(path + '.' + key, 'unknown field');
   }
   for (const [key, valid] of Object.entries(checks)) {
     if (!valid(value[key])) fail(path + '.' + key, 'invalid signage catalog value');

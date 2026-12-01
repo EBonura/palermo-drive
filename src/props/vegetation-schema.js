@@ -1,4 +1,4 @@
-import { isPositive as positive, isHexColor as color, isRecord as record, checkedFields, optionalField as optional } from '../engine/assets/validation.js';
+import { hasOwn, isPositive as positive, isHexColor as color, isRecord as record, checkedFields, optionalField as optional } from '../engine/assets/validation.js';
 
 export const SPECIES_DISTRIBUTION_ID = 'palermo-species';
 
@@ -26,7 +26,7 @@ function validateGeometry(g, path, fail, forests = false) {
     rules.clearance = optional(tuple(2, positive));
     rules.alternate = optional(name);
   }
-  if (!forests && Object.hasOwn(forked, family)) {
+  if (!forests && hasOwn(forked, family)) {
     rules.trunk = trunk(forked[family]);
     rules.individual = value => value === 0 || value === 1;
   } else if (family === 'aleppo') {

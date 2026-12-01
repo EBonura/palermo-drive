@@ -1,3 +1,4 @@
+export const hasOwn = (record, key) => Object.prototype.hasOwnProperty.call(record, key);
 export const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 export const isPositive = value => Number.isFinite(value) && value > 0;
 export const isNonnegative = value => Number.isFinite(value) && value >= 0;
@@ -12,7 +13,7 @@ export function checkedFields(invalidValue, invalidRecord = 'expected an object'
   return (value, checks, path, fail) => {
     if (!isRecord(value)) fail(path, invalidRecord);
     for (const key of Object.keys(value)) {
-      if (!Object.hasOwn(checks, key)) fail(path + '.' + key, 'unknown field');
+      if (!hasOwn(checks, key)) fail(path + '.' + key, 'unknown field');
     }
     for (const [key, valid] of Object.entries(checks)) {
       if (!valid(value[key])) fail(path + '.' + key, invalidValue);

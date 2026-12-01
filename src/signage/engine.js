@@ -1,3 +1,4 @@
+import { hasOwn } from '../engine/assets/validation.js';
 import {
   BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh,
   Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3,
@@ -24,7 +25,7 @@ function facingFromDirection(direction) {
     south: 0, s: 0, southwest: Math.PI * 1.75, sw: Math.PI * 1.75,
     west: Math.PI * 1.5, w: Math.PI * 1.5, northwest: Math.PI * 1.25, nw: Math.PI * 1.25 };
   const value = String(direction || '').toLowerCase().trim();
-  return Object.hasOwn(cardinal, value) ? cardinal[value] : null;
+  return hasOwn(cardinal, value) ? cardinal[value] : null;
 }
 
 function signIsPhysical(item) {

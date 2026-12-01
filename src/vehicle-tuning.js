@@ -1,4 +1,4 @@
-import { isNonnegative, isPositive, validateFields } from './engine/assets/validation.js';
+import { hasOwn, isNonnegative, isPositive, validateFields } from './engine/assets/validation.js';
 
 export const PLAYER_DRIVING_TUNING_ID = 'player-driving-tuning';
 const classicFields = [
@@ -27,7 +27,7 @@ export function validatePlayerDrivingTuning(definition, fail) {
     const profile = definition[mode];
     validateFields(profile, ['base', 'presets'], mode, fail);
     validateFields(profile.base, fields, mode + '.base', fail);
-    for (const key of fields) if (!Object.hasOwn(profile.base, key)) fail(mode + '.base.' + key, 'required field');
+    for (const key of fields) if (!hasOwn(profile.base, key)) fail(mode + '.base.' + key, 'required field');
     const check = (settings, field) => {
       for (const [key, value] of Object.entries(settings)) {
         const valid = key === 'bike' || key === 'cvt' ? typeof value === 'boolean'
@@ -62,7 +62,7 @@ export function linkPlayerDrivingTuning(definition, get, fail) {
   const ids = [...garage.vehicles, ...garage.eventVehicles].map(vehicle => vehicle.id);
   for (const mode of ['classic', 'rolling']) {
     const presets = definition[mode].presets;
-    if (Object.keys(presets).length !== ids.length || ids.some(id => !Object.hasOwn(presets, id))) {
+    if (Object.keys(presets).length !== ids.length || ids.some(id => !hasOwn(presets, id))) {
       fail(mode + '.presets', 'expected a preset for every garage and event vehicle');
     }
   }

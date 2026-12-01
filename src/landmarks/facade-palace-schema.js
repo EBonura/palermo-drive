@@ -1,4 +1,4 @@
-import { isFiniteTuple, isHexColor, isPositive, validateFields } from '../engine/assets/validation.js';
+import { hasOwn, isFiniteTuple, isHexColor, isPositive, validateFields } from '../engine/assets/validation.js';
 
 const painters = new Set(['feTex', 'utTex', 'daTex', 'ziTex', 'brTex']);
 const streetPainters = new Set(['boPaint', 'naPaint', 'ltPaint', 'apPaint', 'frPaint']);
@@ -39,7 +39,7 @@ function validPath(path) {
 
 function validatePart(item, materials, field, fail) {
   const { kind } = item ?? {};
-  if (!Object.hasOwn(partFields, kind)) fail(field + '.kind', 'unknown palace part');
+  if (!hasOwn(partFields, kind)) fail(field + '.kind', 'unknown palace part');
   if (kind === 'balcony' || kind === 'moulding') {
     validateFields(item, ['kind', ...partFields[kind]], field, fail);
     validateFields(item.asset, ['id', 'variant'], field + '.asset', fail);
@@ -139,7 +139,7 @@ export function validateFacadePalace(palace, fail) {
   groups.forEach((group, i) => {
     const field = 'palace.groups.' + i;
     validateFields(group, ['frame', 'parts'], field, fail);
-    if ((group.frame !== 'world' && !Object.hasOwn(frames, group.frame)) || !Array.isArray(group.parts) || !range(group.parts.length, 1, 256)) {
+    if ((group.frame !== 'world' && !hasOwn(frames, group.frame)) || !Array.isArray(group.parts) || !range(group.parts.length, 1, 256)) {
       fail(field, 'expected a known frame and bounded parts');
     }
     group.parts.forEach((item, index) => {
@@ -155,7 +155,7 @@ export function validateFacadePalace(palace, fail) {
 export function linkFacadePalace(definition, get, fail) {
   const outlines = get('landmark-footprints').footprints;
   const solids = new Set((definition.palace.solids ?? []).map(solid => solid.outline));
-  if ([...solids].some(id => !Object.hasOwn(outlines, id))) fail('palace.solids', 'unknown footprint');
+  if ([...solids].some(id => !hasOwn(outlines, id))) fail('palace.solids', 'unknown footprint');
   for (const group of definition.palace.groups) {
     for (const { kind, asset, outline } of group.parts) {
       if (kind === 'roof-cap' && !solids.has(outline)) fail('palace.groups.parts.outline', 'expected a declared roofed footprint');

@@ -1,3 +1,4 @@
+import { hasOwn } from '../engine/assets/validation.js';
 // Paint for mapped intersection control points whose approach has been resolved.
 const STOP_LETTERS = [
   ['111', '100', '111', '001', '111'],
@@ -80,7 +81,7 @@ export function controlPaint(controls, sampleY, isConflict) {
 export function lanePaint(records, sampleY, isConflict) {
   const positions = [], counts = { arrow: 0, cycle: 0, bus: 0 };
   for (const { k, x, z, dx, dz, turns } of records) {
-    if (!Object.hasOwn(counts, k) || ![x, z, dx, dz].every(Number.isFinite) ||
+    if (!hasOwn(counts, k) || ![x, z, dx, dz].every(Number.isFinite) ||
         Math.abs(Math.hypot(dx, dz) - 1) > 0.02 || isConflict(x, z)) continue;
     const pending = [], { rect, triangle, stroke } = markingPen(x, z, dx, dz, sampleY, pending);
     if (k === 'arrow') {
