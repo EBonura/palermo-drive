@@ -1238,11 +1238,12 @@ function* generate(S, BUD) {
     stats.apetaxi = a;
   }
 
+  const walkable = (x, z) => !inB(x, z) && (raisedMask(x, z) || paving(x, z));
+
   // ---------- 7b. cafe tables at real cafe/bar/restaurant positions, and people on foot
   {
     let sets = 0, planters = 0, benches = 0;
     const UMB = ['#ece4ca', '#e8dfc0', '#2f6b49', '#2f5f93', '#b73a2c', '#d9d4c2'];
-    const walkable = (x, z) => !inB(x, z) && (raisedMask(x, z) || paving(x, z));
     for (const it of osm) {
       if (it.k !== 'cafe') continue;
       if (rand() > (it.out === 'yes' ? 1 : (districts.outdoorCafeChance[zoneOf(it.x, it.z)] ?? 0.9))) continue;
@@ -1285,15 +1286,14 @@ function* generate(S, BUD) {
   // ---------- 7c. pots in front of churches and dotted round the piazzas (Sant'Anna, Piazza Marina, Piazza San Domenico photos)
   {
     let pots = 0;
-    const walk = (x, z) => !inB(x, z) && (raisedMask(x, z) || paving(x, z));
     const flank = (x, z, tx, tz, nx, nz, big) => {   // a pot or two either side of a door at (x, z)
       for (const sgn of [-1, 1]) {
         const px = x + tx * 1.7 * sgn + nx * 0.55, pz = z + tz * 1.7 * sgn + nz * 0.55;
-        if (!walk(px, pz) || occHit(px, pz, 0.5) || (nearJunction && nearJunction(px, pz, 3))) continue;
+        if (!walkable(px, pz) || occHit(px, pz, 0.5) || (nearJunction && nearJunction(px, pz, 3))) continue;
         put('pot' + (big ? 2 + Math.floor(rand() * 2) : Math.floor(rand() * 2)), px, gy(px, pz), pz, R(0, TAU), big ? R(0.95, 1.1) : R(0.9, 1.1)); occAdd(px, pz, 0.5); pots++;
         if (big && rand() < 0.75) {   // a smaller one beside it, further out
           const qx = x + tx * 2.5 * sgn + nx * 0.5, qz = z + tz * 2.5 * sgn + nz * 0.5;
-          if (walk(qx, qz) && !occHit(qx, qz, 0.4)) { put('pot' + Math.floor(rand() * 2), qx, gy(qx, qz), qz, R(0, TAU), R(0.9, 1.1)); occAdd(qx, qz, 0.4); pots++; }
+          if (walkable(qx, qz) && !occHit(qx, qz, 0.4)) { put('pot' + Math.floor(rand() * 2), qx, gy(qx, qz), qz, R(0, TAU), R(0.9, 1.1)); occAdd(qx, qz, 0.4); pots++; }
         }
       }
     };
@@ -1310,7 +1310,7 @@ function* generate(S, BUD) {
           if (L < 6) continue;
           let nx = dz / L, nz = -dx / L; const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2;
           if (inB(mx + nx * 0.5, mz + nz * 0.5)) { nx = -nx; nz = -nz; }
-          if (!inBounds(mx, mz, 6) || !walk(mx + nx * 1.2, mz + nz * 1.2)) continue;
+          if (!inBounds(mx, mz, 6) || !walkable(mx + nx * 1.2, mz + nz * 1.2)) continue;
           if (!best || L > best.L) best = { L, mx, mz, nx, nz, tx: dx / L, tz: dz / L };
         }
         if (best) flank(best.mx + best.nx * 0.5, best.mz + best.nz * 0.5, best.tx, best.tz, best.nx, best.nz, true);
@@ -1343,7 +1343,7 @@ function* generate(S, BUD) {
             const cx = A[0] + tx * s, cz = A[1] + tz * s; if (!inBounds(cx, cz) || !inRun(cx, cz) || nearJunction(cx, cz, 7)) continue;
             for (const side of [-1, 1]) {
               const off = r.w / 2 + 0.35, x = cx - tz * side * off, z = cz + tx * side * off;
-              if (!walk(x, z) || occHit(x, z, 0.8) || nearWall(x, z, 0.2)) continue;
+              if (!walkable(x, z) || occHit(x, z, 0.8) || nearWall(x, z, 0.2)) continue;
               put('planter' + Math.floor(hash3(x, z, 1.9) * 3), x, gy(x, z), z, Math.atan2(-tz, tx), 1); occAdd(x, z, 0.8); pots++;
             }
           }
