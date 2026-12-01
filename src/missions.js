@@ -23,7 +23,7 @@ import { clamp } from './math.js';
 import { lifeFor } from './shouts.js';
 import * as THREE from 'three';
 import { SHARE } from './mat-share.js';
-import { WORLD, hooks } from './core.js';
+import { hooks } from './core.js';
 import { createNightLife } from './missions-night.js';
 import { createEventHud } from './event-hud.js';
 import { createCalls, KIND_COLOR, JOBS } from './event-calls.js';
@@ -85,7 +85,6 @@ function build(env) {
   const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'it');
   const T = (it, en) => (lang() === 'en' ? en : it);
   const now = () => performance.now() / 1000;
-  const worldOn = () => WORLD || !!window.PALERMO_WORLD;                       // the whole-city tiles (Favorita, Monte Pellegrino) are streamed in
   const isNight = () => !!(pedestrians.night && pedestrians.night().night);   // day/night via the pedestrians module (game.time), daytime if unknown
 
 
@@ -530,7 +529,7 @@ function build(env) {
   // so they are built lazily: the plume and the marker at once, the cart and the vendor when the lapa comes within 420 m.
   const polls = [];
   let pollPlume = null, farPlume = null;
-  if (worldOn()) {
+  {
     for (const o of POLLANCHE.sites) {
       const [px0, pz0] = env.proj(o.lat, o.lon);
       polls.push({ o, x: px0, z: pz0, gy: groundAt(px0, pz0), built: false, v: null, marker: addMarker(px0, pz0, '#ff7a1a', 5, 'triangle', 'grill') });
@@ -855,7 +854,7 @@ function build(env) {
     S.t += dt; hudUsed = false; aim.on = false;
     if (X.held && Math.hypot(car.x - X.held.x, car.z - X.held.z) > 40) X.held = null;
     if (wantEv && !evPlaced && S.t > 1.2) { evPlaced = true; evSlot = slots.find(s => s.id === wantEv) || pubs.slots.find(s => s.id === wantEv) || null; if (evSlot && JOBS.has(evSlot.kind)) { director.cancel(); X.offer = evSlot; } if (evSlot) placeAtEvent(evSlot).then(() => { evSlot.testReady = S.t + 2.5; }); else console.warn('[missions] ?event=', wantEv, 'is not an event; ids:', slots.map(s => s.id).join(' ')); }
-    updateVendors(dt); updatePoll(dt); friend?.update(dt); wanderer?.update(dt); secrets.update(dt); rave.update(dt); dump.update(dt); pennas.tick(dt);
+    updateVendors(dt); updatePoll(dt); friend.update(dt); wanderer.update(dt); secrets.update(dt); rave.update(dt); dump.update(dt); pennas.tick(dt);
     night.update(dt, !S.ev);
     const idle = !S.ev;
     const accepted = calls.update(dt, idle), raceGo = races.update(dt, idle), pubGo = pubs.update(dt, idle);
@@ -886,10 +885,10 @@ function build(env) {
     director.cancel(); calls.clear(); guide.off(); aim.on = false; hud.clear(); talkQ.length = 0;
   }
 
-  const night = createNightLife({ env, say, groundAt, findSpot, isNight, worldOn, driverPos, charHead });
+  const night = createNightLife({ env, say, groundAt, findSpot, isNight, driverPos, charHead });
   // Ganci, the shrines of Santa Rosalia and the night cornetto kiosks (src/friend-stops.js); they share the drawing helpers and the nitro treat of the vendors above
-  const friend = worldOn() ? createFriendStops({ env, scene, car, game, pedestrians, walls2d, groundAt, hud, toast, burst, T, say, isNight, busy: () => !!S.ev, speed, driverPos, makeBeacon, addMarker, dropMarker, buildKiosk, nitroTreat, std, glowTex }) : null;
-  const wanderer = worldOn() ? createWanderer({ env, car, pedestrians, params, scene }) : null;   // the Sicilian Wanderer, a likeness cameo standing in the Vucciria (src/wanderer.js)
+  const friend = createFriendStops({ env, scene, car, game, pedestrians, walls2d, groundAt, hud, toast, burst, T, say, isNight, busy: () => !!S.ev, speed, driverPos, makeBeacon, addMarker, dropMarker, buildKiosk, nitroTreat, std, glowTex });
+  const wanderer = createWanderer({ env, car, pedestrians, params, scene });   // the Sicilian Wanderer, a likeness cameo standing in the Vucciria (src/wanderer.js)
   X.wanderer = wanderer;   // src/job-wanderer.js
   const api = { mode: 'free', setMode, update, stop, events, progress, busy: () => !!S.ev, state: S, pubs, rave, status, describe, ready, stand, arrive };   // pubs and rave: src/drunk.js reads their doors and the stage
   if (params.has('debug')) window.__missions = { wanderer, S, slots, prog, polls, api, night, friend, vendors, calls, fares, food, races, pubs, secrets, X, director, rave, raves, horns, dump, dumps, pennas };

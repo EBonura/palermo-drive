@@ -6,7 +6,7 @@
 //      the car gently rocking on its suspension. Strictly innuendo: the fog hides the glass, nobody is visible. Only the horn sounding
 //      nearby disturbs them (the rocking stops, the windows flash and somebody yells); the headlights do nothing. They need the whole-city
 //      tiles, so they are built only when the lapa gets near.
-// createNightLife(h) -> { update(dt, allowed), inZone() }. h = { env, say, groundAt, findSpot, isNight, worldOn, driverPos, charHead }
+// createNightLife(h) -> { update(dt, allowed), inZone() }. h = { env, say, groundAt, findSpot, isNight, driverPos, charHead }
 // (helpers from src/missions.js). Lines and places: assets/missions/lines.json (SPACCIA, SPACCIA_ZONES, APPARTATI).
 import { randomChoice } from './rng.js';
 import * as THREE from 'three';
@@ -18,7 +18,7 @@ const { SPACCIA, SPACCIA_ZONES, APPARTATI } = missionLinesData;
 const TAU = Math.PI * 2;
 
 export function createNightLife(h) {
-  const { env, say, groundAt, findSpot, isNight, worldOn, driverPos, charHead } = h;
+  const { env, say, groundAt, findSpot, isNight, driverPos, charHead } = h;
   const { scene, car, walls2d, pedestrians } = env;
 
   // ==================================================================================== u spacciaturi
@@ -70,7 +70,7 @@ export function createNightLife(h) {
   };
   let texPlain = null, texHeart = null;
   const sites = [];
-  if (worldOn()) for (const o of APPARTATI.sites) { const [x, z] = env.proj(o.lat, o.lon); sites.push({ o, x, z, built: false, near: false }); }
+  for (const o of APPARTATI.sites) { const [x, z] = env.proj(o.lat, o.lon); sites.push({ o, x, z, built: false, near: false }); }
 
   function buildCar(s) {
     texPlain = texPlain || fogTex(false); texHeart = texHeart || fogTex(true);
