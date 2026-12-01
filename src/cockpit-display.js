@@ -66,6 +66,8 @@ export function createNavigationPhone(parent) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const mount = overlay({ color: 0x242631 });
+  panel(root, 0.272, 0.485, 0, 0, -0.005, overlay({ color: 0x11131a }), 1011);
+  panel(root, 0.06, 0.012, 0, 0.228, 0.001, overlay({ color: 0x1e222d }), 1013);
   panel(root, 0.30, 0.075, 0, -0.115, -0.01, mount, 1010);
   panel(root, 0.055, 0.11, 0, -0.245, -0.015, mount, 1010);
   const screen = panel(root, 0.245, 0.455, 0, 0, 0, overlay({ map: texture }), 1012);
