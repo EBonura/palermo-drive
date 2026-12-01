@@ -200,11 +200,20 @@ export function createGraph() {
     const find = a => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
     for (let k = 0; k < 4; k++) {
       let qh = 0, qt = 0;
-      dead.fill(0);
+      // Reuse the node scratch space to count eligible outgoing edges before peeling dead ends.
+      csize.fill(0);
       for (let i = 0; i < N; i++) {
-        const e = EDGES[i]; if (!e || !G.baseAllowed(e, k)) { dead[i] = 1; continue; }
-        let c = 0; const outs = NOUT[e.b];
-        for (let n = 0; n < outs.length; n++) if (outs[n].id !== e.rev && G.baseAllowed(outs[n], k)) c++;
+        const e = EDGES[i];
+        const allowed = e && G.baseAllowed(e, k);
+        dead[i] = allowed ? 0 : 1;
+        cnt[i] = allowed ? 0 : -1;
+        if (allowed) csize[e.a]++;
+      }
+      for (let i = 0; i < N; i++) {
+        if (dead[i]) continue;
+        const e = EDGES[i];
+        // A nonnegative count identifies eligible edges until the peeling queue runs.
+        const c = csize[e.b] - (e.rev >= 0 && cnt[e.rev] >= 0 ? 1 : 0);
         cnt[i] = c; if (!c) { dead[i] = 1; q[qt++] = i; }
       }
       while (qh < qt) {
