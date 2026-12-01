@@ -20,6 +20,7 @@
 // The mural of Falcone and Borsellino at the Cala (n8543862917) is not painted: a hand drawn copy of two real faces would not be a fit likeness. Its wall stays as it is.
 import * as THREE from 'three';
 import { TREE_CLEAR } from './tree-clear.js';
+import { getLandmarkPackage, landmarkPackage } from './landmarks/package-builder.js';
 import { PI, bx, box, cyl, lathe, panel, extrude, begin, end, defMat, part, mul, tr, rotY, frame, groundY, initShared, rail, noiseDots, streaks, paintAshlar, RNG } from './lmc-kit.js';
 
 // ---------------------------------------------------------------------------------------------------
@@ -414,25 +415,7 @@ function buildObelisco() {
 // 6. The Capaci memorial on the A29: on each side of the motorway a tall tapering slab of rust red steel with the emblem of the Republic and the date and names, towards its own traffic.
 //    Local +x of both is away from the road, so the slanting edge is on the road side.
 // ====================================================================================================
-const CAPS = { O: [-10157.7, -7434.5], N: unit(-0.76, 0.65) };     // beside the north-east bound carriageway, facing south-west
-const CAPN = { O: [-10211.7, -7425.2], N: unit(0.79, -0.62) };     // beside the south-west bound carriageway, facing north-east
-function stele(S) {
-  const p = wpt(S, 0, 0), y = groundY(p[0], p[1]), M = frame(S.O[0], y, S.O[1], S.N[0], S.N[1]);
-  bx('mnStone', M, -1.5, 1.25, -2.5, 0.35, -0.75, 0.75, { c: '#bdb6a4', noao: true });
-  // eight corners: the front face stays upright, the back leans in towards the top, the road side edge slants, the top rises away from the road
-  const F = [[-1.18, 0.35, 0.4], [0.9, 0.35, 0.4], [0.78, 9.45, 0.4], [-0.46, 9.05, 0.4]], K = [[-1.18, 0.35, -0.48], [0.9, 0.35, -0.48], [0.78, 9.45, 0.02], [-0.46, 9.05, 0.02]];
-  const pos = [], q = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
-  q(F[0], F[1], F[2], F[3]); q(K[1], K[0], K[3], K[2]); q(K[0], F[0], F[3], K[3]); q(F[1], K[1], K[2], F[2]); q(F[3], F[2], K[2], K[3]);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2).fill(0), 2)); g.computeVertexNormals();
-  part('mnDec', g, { M, uv: 'keep', uvk: [0, 0], uvo: [4 / AT, 1 - 260 / AT], noao: true });   // one texel of the plain rust of the names panel
-  dec('emblem', M, 0.86, 0.86, 0.2, 7.75, 0.415);
-  dec('names', M, 1.56, 1.95, -0.02, 1.0, 0.415);
-}
-function buildCapaci() {
-  setup(); begin(groundY(CAPS.O[0], CAPS.O[1]));
-  stele(CAPS); stele(CAPN);
-  return end('Stele di Capaci');
-}
+const capaci = getLandmarkPackage('landmark-capaci-memorial');
 
 // ====================================================================================================
 // 7. Fontana d'Ercole, at the head of the Viale d'Ercole in the Favorita: a round basin with a low rim (the OSM outline, 28 m across; its water is the map's), a stone drum with four sphinx heads
@@ -473,7 +456,7 @@ function buildErcole() {
 // ====================================================================================================
 // No tree (the map's, the parks' scatter or the Favorita's wood) within these circles [x, z, radius]: it would stand in a model or hide it. The photos show open paving or a clearing round each.
 // (Added to the list of src/tree-clear.js, which both tree makers ask, as this module loads with the landmarks, before any tile is built in full.)
-TREE_CLEAR.push([VE.O[0], VE.O[1], 11], [CAD.O[0], CAD.O[1], 25], [GAR.O[0], GAR.O[1], 12], [IMM.O[0], IMM.O[1], 11], [OBE.O[0], OBE.O[1], 13], [CAPS.O[0], CAPS.O[1], 8], [CAPN.O[0], CAPN.O[1], 8],
+TREE_CLEAR.push([VE.O[0], VE.O[1], 11], [CAD.O[0], CAD.O[1], 25], [GAR.O[0], GAR.O[1], 12], [IMM.O[0], IMM.O[1], 11], [OBE.O[0], OBE.O[1], 13], ...capaci.placement.clearTrees,
   [ERC.O[0], ERC.O[1], 19], [ERC.O[0] + ERC.N[0] * 25, ERC.O[1] + ERC.N[1] * 25, 12]);
 TREE_CLEAR.push([-295, -513, 2]);   // the OSM tree that falls on the Teatro Massimo's front stair (src/landmarks.js): the generic one stood sunk in the steps
 
@@ -485,6 +468,6 @@ export const MONUMENTS = [
   spec('Monumento a Giuseppe Garibaldi', GAR, buildGaribaldi, siteSegs(GAR, [[-2.2, -3.0], [2.2, -3.0], [2.8, 1.6], [1.4, 4.7], [-1.4, 4.7], [-2.8, 1.6]])),
   spec("Colonna dell'Immacolata", IMM, buildImmacolata, siteRect(IMM, -5.2, 5.2, -5.2, 5.2)),
   spec('Obelisco di Piazza Indipendenza', OBE, buildObelisco, siteRect(OBE, -4.0, 4.0, -4.0, 4.0)),
-  spec('Stele di Capaci', CAPS, buildCapaci, [...siteRect(CAPS, -1.4, 1.2, -0.7, 0.65), ...siteRect(CAPN, -1.4, 1.2, -0.7, 0.65)]),
+  landmarkPackage(capaci.id, { prepareMaterials: setup }),
   spec("Fontana d'Ercole", ERC, buildErcole, siteRing(ERC, 14.2, 24), { radius: 30 }),
 ];

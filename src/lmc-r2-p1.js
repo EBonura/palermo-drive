@@ -23,6 +23,9 @@
 //  Not verified: the first 14 m of the front from its east end (no windows drawn there), the other three faces (plain ochre foot, white wall and cornice), the courtyard (only the glimpse through the gate), the roof.
 import * as THREE from 'three';
 import { PI, bx, box, cyl, sphere, extrude, panel, part, prism, begin, end, defMat, frame, groundY, initShared, noiseDots, streaks, pairsOf, RNG } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
+import { balconyBracketShape, emitArchitecture } from './architecture/generators.js';
+import { emitMoulding, landmarkPart, landmarkPartSink } from './architecture/landmark-parts.js';
 
 // ---- shared helpers
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -75,21 +78,20 @@ const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.
 const slab = (F, pts, z0, z1, c) => extrude('flat', shapeOf(pts), z1 - z0, { M: F, p: [0, 0, z0], c, noao: true });
 const fb = (F, x0, x1, y0, y1, z0, z1, c) => bx('flat', F, x0, x1, y0, y1, z0, z1, { c, noao: true });
 // a console under a ledge: a wedge w wide at x, from y (foot, on the wall) to y + h (out to depth d)
-const wedge = (F, x, y, w, h, d, c, z = 0) => extrude('flat', shapeOf([[0, 0], [d, h], [0, h]]), w, { M: F, p: [x + w / 2, y, z], ry: -PI / 2, c, noao: true });
-// an iron balcony: slab whose top is at y, two brackets, the rail on three sides
-function ironBalcony(F, x, y, w, d, c, o = {}) {
-  fb(F, x - w / 2, x + w / 2, y - 0.16, y, 0, d, c);
-  for (const s of o.br || [-1, 1]) wedge(F, x + s * (w / 2 - 0.25), y - 0.16 - (o.bh || 0.45), 0.14, o.bh || 0.45, d * 0.85, o.bc || c);
-  const h = 1.05;
-  panel('rail', w, h, { M: F, p: [x, y, d - 0.04], uvk: [w / 1.1, 1] });
-  for (const s of [-1, 1]) panel('rail', d - 0.04, h, { M: F, p: [x + s * (w / 2 - 0.02), y, (d - 0.04) / 2], ry: s * PI / 2, uvk: [(d - 0.04) / 1.1, 1] });
-}
+const wedge = (F, x, y, w, h, d, c, z = 0) => extrude('flat', balconyBracketShape(THREE, d, h), w, { M: F, p: [x + w / 2, y, z], ry: -PI / 2, c, noao: true });
+const ironBalcony = (F, x, y, variant) => emitArchitecture(
+  landmarkPart('balcony-round2-iron', variant), landmarkPartSink(F, { localPanels: true }), x, { y },
+);
+const datoCornice = landmarkPart('moulding-dato-cornice');
+const ziinoCornice = landmarkPart('moulding-ziino-cornice');
+const branciforteCornice = landmarkPart('moulding-branciforte-cornice');
+const branciforteSideCornice = landmarkPart('moulding-branciforte-cornice', 'side');
 const solid = (o, flat, holes, y) => { o.userData.solids = [[flat, holes, y]]; return o; };
 
 // =====================================================================================================
 // Palazzo delle Ferrovie
 // =====================================================================================================
-const FE = { id: 'r3233024.0', p: [411.8, 404.5, 491.5, 373.7, 506.8, 412.4, 428.9, 450.6, 420.2, 427.2], hole: [480.0, 390.5, 486.6, 407.6, 440.1, 430.0, 436.2, 420.0, 431.6, 408.0] };
+const FE = FP.osmR3233024Part0;
 const FEW = 49.2, FEH = 22.8, FETOP = 27, FEP = 15.8, FEBAY = 4.35;   // west front, roof height, gable height, width of an end pavilion, bay
 const FEAX = [3.3, 7.7, 12.0], FECX = [18.4, 22.5, 26.7, 30.8];
 const FECREAM = '#d6c8a8', FESTONE = '#8f877a', FETRIM = '#e4d9bd', FEGREEN = '#37493d';
@@ -162,7 +164,7 @@ function feTex(g, w, h) {
 function buildFerrovie() {
   initShared();
   defMat('r2p1Fe', FEC[0], FEC[1], [FEW, FETOP], feTex);
-  const pts = pairsOf(FE.p), hole = pairsOf(FE.hole), y0 = groundY(419.8, 427.3) - 0.12, lo = Math.min(...pts.map(q => groundY(q[0], q[1]))) - 0.8;
+  const pts = pairsOf(FE.p), hole = pairsOf(FE.holes[0]), y0 = groundY(419.8, 427.3) - 0.12, lo = Math.min(...pts.map(q => groundY(q[0], q[1]))) - 0.8;
   const uv = uvOf(...FEC, ...FER), uvp = uvOf(...FEC, ...FEPL);
   begin(y0);
   prism('flat', pts.map((q, i) => i === 0 || i > 2 ? [q[0] + 0.9, q[1] - 0.33] : q), y0 + FEH - 0.05, y0 + FEH + 0.12, { holes: [hole], c: '#a39c90', noao: true });   // (set in from the front, so that it does not cross the gable)
@@ -212,13 +214,13 @@ function buildFerrovie() {
   fb(W.M, c0, c1, 20.65, 21.15, Z, Z + 0.35, FETRIM); fb(W.M, c0 + 0.9, c1 - 0.9, 23.98, 24.12, Z, Z + 0.18, FETRIM); fb(W.M, c0 + 0.9, c1 - 0.9, 25.35, 25.5, Z, Z + 0.2, FETRIM);
   for (const x of [c0 + 1.0, c1 - 1.0]) fb(W.M, x - 0.45, x + 0.45, 25.6, 26.5, Z - 0.3, Z + 0.05, '#cbbb99');
   slab(W.M, [[cx - 1.7, 25.7], [cx - 0.6, 25.55], [cx + 0.6, 25.55], [cx + 1.7, 25.7], [cx + 1.0, 26.2], [cx + 0.45, 26.15], [cx + 0.5, 26.75], [cx, 27.05], [cx - 0.5, 26.75], [cx - 0.45, 26.15], [cx - 1.0, 26.2]], Z - 0.05, Z + 0.22, '#4b545c');
-  return solid(end('Palazzo delle Ferrovie'), FE.p, [FE.hole], y0 + FEH);
+  return solid(end('Palazzo delle Ferrovie'), FE.p, FE.holes, y0 + FEH);
 }
 
 // =====================================================================================================
 // Palazzo Utveggio
 // =====================================================================================================
-const UT = { id: 'w278476641', p: [-855, -1334.5, -848.7, -1322.4, -842.2, -1325.6, -843.9, -1329.5, -848.5, -1327.1, -852.7, -1335.7, -853, -1336.4, -849.7, -1338, -839.7, -1342.9, -829.3, -1321.1, -854.8, -1309, -864.7, -1329.8] };
+const UT = FP.osmW278476641;
 const UTW = 24.2, UTH = 19.6, UTFL = [5.75, 9.9, 14.05], UTBAY = UTW / 5, UTC = [384, 312], UTR = [0, 0, 384, 312, UTW, UTH];
 const UTCREAM = '#d5bd93', UTSTONE = '#948672', UTTRIM = '#cbb28a', UTIRON = '#34302e';
 function utTex(g, w, h) {
@@ -266,12 +268,12 @@ function buildPalazzoUtveggio() {
   plainWalls(pts, y0, lo, UTH, '#c6ae86', [8, 9]);
   const E = face(pts, pts[8], pts[9], y0), S = face(pts, pts[9], pts[10], y0);
   for (const F of [E, S]) wall(F.M, 0, F.L, lo - y0, 0, 0.02, '#7d756a');
-  const dress = (F, bays, nCons) => {
+  const dress = (F, bays, balconyVariant) => {
     const bw = F.L / bays.length;
     bays.forEach((b, i) => {
       const x = (i + 0.5) * bw;
       front('r2p1Ut', uv, F.M, i * bw - (i ? 0 : 0.03), (i + 1) * bw + (i < bays.length - 1 ? 0 : 0.03), 0, UTH, 0.03, b * UTBAY, (b + 1) * UTBAY);
-      for (const f of UTFL) ironBalcony(F.M, x, f, 2.7, 0.85, '#a8987c', { br: nCons, bh: 0.65, bc: '#a38f70' });
+      for (const f of UTFL) ironBalcony(F.M, x, f, balconyVariant);
       for (const s of [-0.75, 0.75]) wedge(F.M, x + s, 18.2, 0.24, 0.8, 0.4, '#c8ae84');
       if (b !== 2) fb(F.M, i * bw, (i + 1) * bw, -0.3, 0.38, 0, 0.14, '#80786c'); else { fb(F.M, i * bw, x - 1.6, -0.3, 0.38, 0, 0.14, '#80786c'); fb(F.M, x + 1.6, (i + 1) * bw, -0.3, 0.38, 0, 0.14, '#80786c'); }
     });
@@ -280,8 +282,8 @@ function buildPalazzoUtveggio() {
     // the pilasters, rising past the cornice as capped blocks
     for (let i = 0; i <= bays.length; i++) { const x = Math.min(F.L - 0.32, Math.max(0.32, i * bw)); fb(F.M, x - 0.3, x + 0.3, 5.68, UTH + 0.75, -0.05, 0.19, '#e0cba2'); fb(F.M, x - 0.4, x + 0.4, UTH + 0.75, UTH + 1.0, -0.3, 0.5, '#c4aa81'); fb(F.M, x - 0.34, x + 0.34, UTH + 0.15, UTH + 0.55, 0.19, 0.3, '#b69d75'); }
   };
-  dress(E, [0, 1, 2, 3, 4], [-1, -0.35, 0.35, 1]);
-  dress(S, [0, 1, 3, 4, 0, 1], [-1, 1]);
+  dress(E, [0, 1, 2, 3, 4], 'utveggio-east');
+  dress(S, [0, 1, 3, 4, 0, 1], 'utveggio-south');
   const x = E.L / 2;
   for (const s of [-1, 1]) fb(E.M, x + s * 1.32 - 0.24, x + s * 1.32 + 0.24, -0.1, 4.65, 0, 0.17, '#9d9281');
   fb(E.M, x - 1.75, x + 1.75, 5.32, 5.5, 0, 0.22, '#aca18d');
@@ -291,7 +293,7 @@ function buildPalazzoUtveggio() {
 // =====================================================================================================
 // Palazzo Dato
 // =====================================================================================================
-const DA = { id: 'w237087193', p: [-715.5, -1066.0, -700.3, -1073.3, -692.7, -1057.7, -707.8, -1050.4] };
+const DA = FP.osmW237087193;
 const DAW = 16.9, DAH = 20.0, DADW = 5.6, DAAX = [3.05, 8.45, 13.85], DAC = [432, 384], DAR = [0, 2, 320, 380, DAW, DAH], DAD = [326, 2, 106, 380, DADW, DAH];
 const DARED = '#b24a3b', DAOCH = '#d9a655', DALIT = '#e8c37c', DASTONE = '#c9bca2', DAGREEN = '#27463d', DATEAL = '#35605f';
 // the whiplash ornament and the windows of one bay at x; foot: 'win' or 'door'
@@ -352,7 +354,6 @@ function buildDato() {
   front('r2p1Da', uv, X.M, 0, dx0, 0, DAH, 0.03, 0, 5.65);
   front('r2p1Da', uvd, X.M, dx0, dx1, 0, DAH, 0.03, 0, DADW);
   front('r2p1Da', uv, X.M, dx1, X.L + 0.03, 0, DAH, 0.03, DAW - 5.65, DAW);
-  const IRON = '#2b2725';
   for (const [F, ax, door] of [[G, DAAX.map(a => a * kg), -1], [X, [DAAX[0] / 5.65 * dx0, X.L / 2, dx1 + (DAAX[2] - (DAW - 5.65)) / 5.65 * (X.L - dx1)], 1]]) {
     ax.forEach((x, i) => {
       // the stone balcony of the piano nobile on its curved corbels
@@ -363,12 +364,10 @@ function buildDato() {
       fb(F.M, x - w / 2, x + w / 2, y + 0.95, y + 1.1, d - 0.22, d + 0.02, '#ddd2ba');
       for (const s of [-1, 1]) { fb(F.M, x + s * (w / 2 - 0.1) - 0.1, x + s * (w / 2 - 0.1) + 0.1, y + 0.95, y + 1.1, 0, d - 0.22, '#ddd2ba'); panel('rail', d - 0.2, 0.95, { M: F.M, p: [x + s * (w / 2 - 0.1), y, (d - 0.2) / 2], ry: s * PI / 2, uvk: [(d - 0.2) / 0.9, 1] }); }
       panel('rail', w - 0.2, 0.95, { M: F.M, p: [x, y, d - 0.1], uvk: [(w - 0.2) / 0.9, 1] });
-      ironBalcony(F.M, x, 12.75, 2.9, 0.85, '#5c5048', { bh: 0.6, bc: IRON }); ironBalcony(F.M, x, 16.4, 2.5, 0.75, '#5c5048', { bh: 0.5, bc: IRON });
+      ironBalcony(F.M, x, 12.75, 'dato-middle'); ironBalcony(F.M, x, 16.4, 'dato-upper');
     });
     // the carved course (broken at the door), the cornice on its brackets, the drain pipes
-    fb(F.M, 0, F.L, 5.95, 6.4, 0, 0.17, '#cbbd9f');
-    fb(F.M, -0.05, F.L + 0.05, 19.68, 19.86, 0, 0.55, '#d3a456'); fb(F.M, -0.05, F.L + 0.05, 19.86, DAH + 0.18, -0.25, 0.68, '#c49048');
-    for (let x = 0.25; x < F.L - 0.2; x += 0.9) wedge(F.M, x, 19.05, 0.22, 0.64, 0.46, '#caa05c');
+    emitMoulding(datoCornice, F.M, 0, F.L);
     for (const x of [(ax[0] + ax[1]) / 2, (ax[1] + ax[2]) / 2]) fb(F.M, x - 0.07, x + 0.07, 0.1, 19.1, 0.02, 0.15, '#6c3d30');
     // the stone foot, open at the door
     if (door < 0) fb(F.M, 0, F.L, -0.3, 0.5, 0, 0.13, '#7e7368'); else { fb(F.M, 0, F.L / 2 - 2.2, -0.3, 0.5, 0, 0.13, '#7e7368'); fb(F.M, F.L / 2 + 2.2, F.L, -0.3, 0.5, 0, 0.13, '#7e7368'); for (const s of [-1, 1]) fb(F.M, F.L / 2 + s * 1.4 - 0.2, F.L / 2 + s * 1.4 + 0.2, -0.1, 4.7, 0, 0.14, '#ddc894'); fb(F.M, F.L / 2 - 1.75, F.L / 2 + 1.75, 4.68, 4.95, 0, 0.25, '#e4d2a4'); }
@@ -381,7 +380,7 @@ function buildDato() {
 // =====================================================================================================
 // Palazzo Ziino
 // =====================================================================================================
-const ZI = { id: 'w204463217', p: [-851.4, -919.5, -862.2, -943.4, -847.4, -948.0, -844.8, -938.7, -839.1, -940.4, -844.5, -958.4, -836.8, -960.7, -827.8, -926.8, -837.3, -924.0] };
+const ZI = FP.osmW204463217;
 const ZIW = 24.7, ZIH = 20.9, ZIAX = [2.9, 7.9, 12.35, 16.8, 21.8], ZICOL = [5.6, 10.1, 14.6, 19.05], ZISW = 5.24;
 const ZIC = [480, 352], ZIR = [0, 36, 384, 316, ZIW, ZIH], ZIS = [388, 36, 80, 316, ZISW, ZIH], ZIF = [470, 36, 10, 316, 1, 7];
 const ZICREAM = '#e4cd96', ZITRIM = '#efdcae', ZIBRN = '#795538', ZIWHITE = '#e6e0cf';
@@ -460,7 +459,7 @@ function buildZiino() {
   ZIAX.forEach((a, i) => {
     const x = a * k;
     stoneBalc(x - 1.2, x + 1.2, 12.2, 0.75, 2);
-    ironBalcony(M, x, 16.3, 2.35, 0.7 + Z, '#d4be8c', { bh: 0.5, bc: '#c9b280' });
+    ironBalcony(M, x, 16.3, 'ziino-front');
     if (i === 0 || i === 4) slab(M, [[x - 1.2, 10.35], [x + 1.2, 10.35], [x, 11.15]], Z - 0.02, Z + 0.28, '#c9a96c');
     else { const s = new THREE.Shape(); s.moveTo(-1.2, 0); s.lineTo(1.2, 0); s.quadraticCurveTo(0, 1.4, -1.2, 0); extrude('flat', s, 0.3, { M, p: [x, 10.35, Z - 0.02], c: '#c9a96c', cs: 5, noao: true }); }
     fb(M, x - 1.12, x + 1.12, 10.12, 10.36, Z, Z + 0.24, ZITRIM);
@@ -478,19 +477,20 @@ function buildZiino() {
     fb(M, x - 0.42, x + 0.42, 16.3, 19.4, Z, Z + 0.22, '#e6d19e');
     fb(M, x - 0.55, x + 0.55, 19.35, ZIH + 0.14, -0.2, Z + 0.85, '#e8d4a2');
   }
-  const cornice = (A, L, z) => { fb(A, 0, L, 19.4, 19.9, 0, z + 0.2, ZITRIM); fb(A, -0.05, L + 0.05, 20.25, ZIH + 0.1, -0.2, z + 0.62, '#dfc890'); for (let x = 0.3; x < L - 0.2; x += 0.95) wedge(A, x, 19.8, 0.24, 0.46, 0.5, '#d9c18a', z); };
-  cornice(M, F.L, Z); fb(M, 0, F.L, 6.12, 6.34, 0, Z + 0.12, ZITRIM); fb(M, 0, 10.5 * k, -0.3, 0.42, 0, Z + 0.1, '#a2967e'); fb(M, 14.2 * k, F.L, -0.3, 0.42, 0, Z + 0.1, '#a2967e');
+  emitMoulding(ziinoCornice, M, 0, F.L, Z);
+  fb(M, 0, F.L, 6.12, 6.34, 0, Z + 0.12, ZITRIM); fb(M, 0, 10.5 * k, -0.3, 0.42, 0, Z + 0.1, '#a2967e'); fb(M, 14.2 * k, F.L, -0.3, 0.42, 0, Z + 0.1, '#a2967e');
   // Via De Spuches
   const n = 5, bw = W.L / n;
-  for (let i = 0; i < n; i++) { const x = (i + 0.5) * bw; front('r2p1Zi', uvs, W.M, i * bw, (i + 1) * bw + (i < n - 1 ? 0 : 0.03), 0, ZIH, 0.03, 0, ZISW); for (const y of [6.8, 12.2, 16.3]) ironBalcony(W.M, x, y, 2.5, 0.75, '#c4ad7c', { bh: 0.5 }); }
-  cornice(W.M, W.L, 0.03); fb(W.M, 0, W.L, 6.12, 6.34, 0, 0.14, ZITRIM); fb(W.M, 0, W.L, -0.4, 0.42, 0, 0.12, '#a2967e');
+  for (let i = 0; i < n; i++) { const x = (i + 0.5) * bw; front('r2p1Zi', uvs, W.M, i * bw, (i + 1) * bw + (i < n - 1 ? 0 : 0.03), 0, ZIH, 0.03, 0, ZISW); for (const y of [6.8, 12.2, 16.3]) ironBalcony(W.M, x, y); }
+  emitMoulding(ziinoCornice, W.M, 0, W.L, 0.03);
+  fb(W.M, 0, W.L, 6.12, 6.34, 0, 0.14, ZITRIM); fb(W.M, 0, W.L, -0.4, 0.42, 0, 0.12, '#a2967e');
   return solid(end('Palazzo Ziino'), ZI.p, null, y0 + ZIH);
 }
 
 // =====================================================================================================
 // Palazzo Branciforte
 // =====================================================================================================
-const BR = { id: 'w228199207', p: [64.8, -616.2, 87.1, -572.5, 133.8, -590.1, 115.1, -631.3] };
+const BR = FP.osmW228199207;
 const BRW = 52.5, BRH = 16.0, BRC = [640, 200], BRR = [0, 2, 640, 196, BRW, BRH], BRP = 32.1;   // (x from the east end; the portal's axis)
 const BRWHITE = '#efeade', BROCH = '#cb9a45', BRASH = '#b58c57', BRFOOT = '#a38661';
 const BRWIN = [[18.1, 3.2], [24.1, 3.1], [32.0, 3.0], [39.0, 2.5], [43.0, 2.3], [46.7, 2.1]];   // upper windows: axis, width of the frame
@@ -541,11 +541,11 @@ function buildBranciforte() {
   for (let i = 0; i < 3; i++) {
     const S = face(pts, pts[i], pts[i + 1], y0);
     wall(S.M, 0, S.L, lo - y0, 2.5, 0, BRFOOT); wall(S.M, 0, S.L, 2.5, 6.85, 0, '#b38b55'); wall(S.M, 0, S.L, 6.85, BRH, 0, '#ebe5d8');
-    fb(S.M, 0, S.L, 6.82, 7.28, -0.05, 0.1, BROCH); fb(S.M, 0, S.L, 15.15, 15.55, -0.05, 0.16, BROCH); fb(S.M, -0.1, S.L + 0.1, 15.55, BRH + 0.12, -0.2, 0.34, '#d3a652');
+    fb(S.M, 0, S.L, 6.82, 7.28, -0.05, 0.1, BROCH);
+    emitMoulding(branciforteSideCornice, S.M, 0, S.L);
   }
   fb(M, 0, F.L, 6.82, 7.26, 0, 0.18, BROCH);
-  fb(M, 0, F.L, 15.15, 15.55, 0, 0.2, BROCH); fb(M, -0.05, F.L + 0.05, 15.62, BRH + 0.12, -0.2, 0.52, '#d3a652');
-  for (let x = 0.2; x < F.L - 0.2; x += 0.75) wedge(M, x, 15.3, 0.3, 0.34, 0.42, '#e0b866');
+  emitMoulding(branciforteCornice, M, 0, F.L);
   // window frames standing out
   for (const [a, fw] of BRWIN) { const x = a * k, iw = fw * 0.62; for (const s of [-1, 1]) fb(M, x + s * (fw + iw) / 4 - (fw - iw) / 4, x + s * (fw + iw) / 4 + (fw - iw) / 4, 8.0, 10.45, 0, 0.14, BROCH); fb(M, x - fw / 2, x + fw / 2, 10.45, 10.95, 0, 0.14, '#d3a24c'); fb(M, x - fw / 2, x + fw / 2, a === 32.0 ? 7.84 : 7.55, 8.0, 0, a === 32.0 ? 0.07 : 0.17, '#d3a24c'); }   // (over the portal the name plate sits under the sill)
   // the rusticated portal: nine voussoirs, the keystone, the diamond blocks of the jambs

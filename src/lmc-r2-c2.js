@@ -33,6 +33,7 @@
 //  Not verified: the flanks, back and roofs, the exact setback of the tower.
 import * as THREE from 'three';
 import { PI, bx, cyl, extrude, prism, sphere, part, gridMesh, begin, end, defMat, mul, tr, frame, groundY, initShared, pairsOf, groundRange, gable, statue, pyramid, rail, RNG } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers
 // the site of one building: footprint, frame (origin O on the front, outward normal N), the ground
@@ -112,7 +113,7 @@ function region(g, A, base, seed, wear, fn) {
 // =====================================================================================================
 // Chiesa Valdese
 // =====================================================================================================
-const VA = { id: 'w204272310', p: [-306.8, -1063.4, -284.0, -1105.7, -296.4, -1112.3, -319.2, -1070.0], O: [-313.0, -1066.7], N: [-0.47, 0.883] };
+const VA = FP.osmW204272310;
 const VAS = '#bda586', VAD = '#9c8568', VAL = '#cfbb9c';
 const VF = reg(-5.1, 4.9, 5.1, 12.5, 0, 0, 256, 192), VB = reg(-5.1, 1.3, 5.1, 9.0, 0, 192, 256, 192), VT = reg(0, 0, 1.94, 13.7, 256, 0, 64, 384), VC = reg(-1.3, 13.7, 1.3, 15.34, 320, 0, 64, 40), VG = reg(-5.2, 9.0, 5.2, 16.5, 320, 40, 64, 96);
 const VAA = [[-3.6, 1.35, 5.0, 2.05], [0, 1.75, 5.0, 2.55], [3.6, 1.35, 5.0, 2.05]];   // the porch arches: centre, half width, springing, rise
@@ -165,7 +166,7 @@ function vaTex(g) {
 }
 function buildValdese() {
   initShared();
-  const S = site(VA.p, VA.O, VA.N, [-5, 0, 5]), { F, y0, lo, at } = S, K = 'c2Valdese';
+  const S = site(VA.p, VA.origin, VA.face, [-5, 0, 5]), { F, y0, lo, at } = S, K = 'c2Valdese';
   defMat(K, 384, 384, [1, 1], vaTex);
   const SH = (A, M, p, z) => sheet(K, 384, 384, A, M, p, z);
   begin(y0);
@@ -217,10 +218,9 @@ function buildValdese() {
 // =====================================================================================================
 // Teatro Nuovo Montevergini
 // =====================================================================================================
-const MV = { id: 'w279885898', id2: 'w279883117', id3: 'w279884265', O: [-240.5, 44.8], N: [0.837, -0.548],
-  p: [-244.3, 39.0, -236.7, 50.6, -239.6, 52.5, -244.0, 55.3, -245.0, 56.0, -252.5, 44.2],
-  p2: [-274.8, 62.0, -274.0, 60.1, -270.4, 57.2, -271.2, 56.1, -252.5, 44.2, -245.0, 56.0, -263.3, 68.0, -263.9, 67.1, -266.8, 68.9, -268.9, 69.3, -271.0, 68.8, -272.9, 67.7, -273.5, 66.9, -274.2, 66.0, -274.8, 64.1],
-  p3: [-236.7, 50.6, -234.5, 54.0, -237.6, 56.1, -239.6, 52.5] };
+const MV = FP.osmW279885898;
+const MVAnnex = FP.osmW279883117;
+const MVSecondaryAnnex = FP.osmW279884265;
 const MVF = reg(-6.95, 0, 6.95, 20.6, 0, 0, 256, 376), MVA = reg(-6.4, 17.4, 6.4, 27.2, 0, 376, 256, 136);
 const MVS = '#9a7c5a', MVL = '#b99a72', MVD = '#6f563c', MVW = '#e2dccb';
 function mvTex(g) {
@@ -271,11 +271,11 @@ function mvTex(g) {
 }
 function buildMontevergini() {
   initShared();
-  const S = site(MV.p, MV.O, MV.N, [-5, 0, 5]), { F, y0, lo, at } = S, K = 'c2Montevergini';
+  const S = site(MV.p, MV.origin, MV.face, [-5, 0, 5]), { F, y0, lo, at } = S, K = 'c2Montevergini';
   defMat(K, 256, 512, [1, 1], mvTex);
   const SH = (A, M, p, z) => sheet(K, 256, 512, A, M, p, z);
   begin(y0);
-  const lo2 = Math.min(groundRange(pairsOf(MV.p2)).lo, y0) - 1.5;
+  const lo2 = Math.min(groundRange(pairsOf(MVAnnex.p)).lo, y0) - 1.5;
   // the front block: stone front, the storey set back over it, the white wall on top
   prism('flat', behind(S, MV.p, -0.1), lo, y0 + 17.3, { c: '#cfc6b0' });
   prism('flat', behind(S, MV.p, -1.0), y0 + 17.3, y0 + 24.4, { c: '#c3b498', noao: true });
@@ -294,7 +294,7 @@ function buildMontevergini() {
     extrude('flat', shapeOf(rect(-rl / 2, -0.17, rl / 2, 0.17)), 0.3, { M: F, p: [s * 3.22, 19.0, -0.06], rz: -s * ra, c: MVL, noao: true });
   }
   // the bell tower on the left: a white wall below, the stone belfry, the tiled cap
-  prism('flat', behind(S, MV.p3, 0), Math.min(groundRange(pairsOf(MV.p3)).lo, y0) - 1.5, y0 + 16.8, { c: '#dcd5c2' });
+  prism('flat', behind(S, MVSecondaryAnnex.p, 0), Math.min(groundRange(pairsOf(MVSecondaryAnnex.p)).lo, y0) - 1.5, y0 + 16.8, { c: '#dcd5c2' });
   const T = at(-8.65, 0, -1.9), H = 1.55;
   B(T, -H, H, 12, 24.0, -H, H, '#b29470');
   for (const [y, g] of [[16.8, 0.14], [19.6, 0.12], [22.9, 0.2], [24.0, 0.28]]) B(T, -H - g, H + g, y, y + 0.34, -H - g, H + g, MVL);
@@ -306,11 +306,11 @@ function buildMontevergini() {
   sq(1.62, 1.35, 24.34, 0.3, '#6f8a8c'); sq(1.68, 1.62, 24.64, 0.95, '#c08068'); sq(1.0, 1.68, 25.59, 0.6, '#b9755e'); sq(0.22, 0.62, 26.19, 1.05, '#a9806c');
   sphere('flat', 0.3, { M: T, p: [0, 27.5, 0], c: '#7d7a58', seg: 8, noao: true }); cross(T, 0, 27.7, 0, 1.3, '#3a342e');
   // the nave behind, with its rounded end and tiled roof
-  const n = pairsOf(MV.p2);
+  const n = pairsOf(MVAnnex.p);
   prism('flat', n, lo2, y0 + 22.6, { c: '#cbbfa8' }); prism('flat', n, y0 + 22.6, y0 + 22.75, { c: '#a89584', noao: true });
   gable('flat', 'flat', at(0, 0, -20.2), 12.6, 21, 22.75, 1.9, { ov: 0.2, c: '#a39080', wc: '#cbbfa8' });
   const o = end('Teatro Nuovo Montevergini');
-  o.userData.solids = [[MV.p, null, y0 + 22], [MV.p2, null, y0 + 22], [MV.p3, null, y0 + 16]];
+  o.userData.solids = [[MV.p, null, y0 + 22], [MVAnnex.p, null, y0 + 22], [MVSecondaryAnnex.p, null, y0 + 16]];
   return o;
 }
 
@@ -475,8 +475,7 @@ function buildBianchi() {
 // =====================================================================================================
 // Chiesa di San Filippo Neri (ZEN)
 // =====================================================================================================
-const NR = { id: 'r3785527.0', O: [-3992.3, -7113.1], N: [-0.869, 0.495],
-  p: [-3995.1, -7134.7, -3960.6, -7154.2, -3940.8, -7119.2, -3969.7, -7102.9, -3982.4, -7095.7, -3984.0, -7098.5, -3982.1, -7099.6, -3984.1, -7103.1, -3986.0, -7102.0, -3987.6, -7104.8, -3985.7, -7106.0, -3987.6, -7109.2, -3989.4, -7108.2, -3991.0, -7110.9, -3989.2, -7111.8, -3991.1, -7115.1, -3992.4, -7118.0, -3994.3, -7121.3, -3996.3, -7120.1, -4002.3, -7130.6] };
+const NR = FP.osmR3785527Part0;
 function nrTex(g, w, h) {   // travertine slabs, 4 m square
   g.fillStyle = '#d3c8b2'; g.fillRect(0, 0, w, h); const r = RNG(24001);
   for (let j = 0; j < 8; j++) { const y = j * h / 8; let x = -r() * 40; while (x < w) { const bw = 28 + r() * 26, v = r(); g.fillStyle = v < 0.5 ? `rgba(110,88,60,${v * 0.22})` : `rgba(255,248,230,${(v - 0.5) * 0.26})`; g.fillRect(x, y, bw, h / 8); g.fillStyle = 'rgba(100,82,58,0.3)'; g.fillRect(x, y, 1, h / 8); x += bw; } g.fillStyle = 'rgba(95,78,55,0.34)'; g.fillRect(0, y, w, 1); }
@@ -490,7 +489,7 @@ function letters(M, text, x, y, u, z) {
 }
 function buildNeri() {
   initShared();
-  const S = site(NR.p, NR.O, NR.N, [-18, -8, 0, 8, 18]), { F, y0, lo, at } = S, K = 'c2NeriStone', T = '#ffffff', BL = '#2a78b4', DK = '#1d2024';
+  const S = site(NR.p, NR.origin, NR.face, [-18, -8, 0, 8, 18]), { F, y0, lo, at } = S, K = 'c2NeriStone', T = '#ffffff', BL = '#2a78b4', DK = '#1d2024';
   defMat(K, 128, 128, [4, 4], nrTex);
   begin(y0);
   const slab = (x0, x1, h, z0, z1) => { bx(K, F, x0, x1, lo - y0, h, z0, z1, { c: T }); B(F, x0 - 0.04, x1 + 0.04, h, h + 0.1, z0 - 0.04, z1 + 0.04, '#bdb3a0'); };
@@ -519,7 +518,7 @@ function buildNeri() {
 // =====================================================================================================
 // Santi Cosma e Damiano, Sferracavallo
 // =====================================================================================================
-const CD = { id: 'w87015592', p: [-7461.0, -9130.0, -7448.6, -9117.5, -7461.6, -9106.2, -7472.7, -9118.6], O: [-7466.85, -9124.3], N: [-0.698, -0.716] };
+const CD = FP.osmW87015592;
 const CDF = reg(-8.2, 0, 8.2, 12.3, 0, 0, 320, 240), CDS = reg(-8.8, 0, 8.8, 10.2, 0, 240, 320, 144);
 const CDY = '#dcc995', CDP = '#e4d4a6', CDB = '#cfc9b6', CDW = '#e8e0c4';
 function cdTex(g) {
@@ -549,8 +548,8 @@ function cdTex(g) {
 }
 function buildCosma() {
   initShared();
-  const S = site(CD.p, CD.O, CD.N, [-6, 0, 6]), { lo } = S, K = 'c2Cosma';
-  const y0 = Math.min(S.y0, groundY(-7453.9, -9124.8)), M = frame(CD.O[0], y0, CD.O[1], CD.N[0], CD.N[1]);
+  const S = site(CD.p, CD.origin, CD.face, [-6, 0, 6]), { lo } = S, K = 'c2Cosma';
+  const y0 = Math.min(S.y0, groundY(-7453.9, -9124.8)), M = frame(CD.origin[0], y0, CD.origin[1], CD.face[0], CD.face[1]);
   defMat(K, 320, 384, [1, 1], cdTex);
   const SH = (A, m, p, z) => sheet(K, 320, 384, A, m, p, z);
   begin(y0);
@@ -576,7 +575,7 @@ function buildCosma() {
 // =====================================================================================================
 // Maria Santissima delle Grazie, Isola delle Femmine
 // =====================================================================================================
-const IF = { id: 'w170024536', p: [-9826.5, -9111.6, -9815.2, -9108.6, -9820.5, -9088.4, -9831.9, -9091.3], O: [-9826.2, -9089.85], N: [-0.247, 0.969] };
+const IF = FP.osmW170024536;
 const IFF = reg(-6.9, 0, 6.9, 11.3, 0, 0, 256, 240), IFT = reg(-1.25, 7.0, 1.25, 16.1, 256, 0, 64, 240);
 const IFW = '#f0ede2', IFY = '#d8bc74';
 function ifTex(g) {
@@ -608,7 +607,7 @@ function ifTex(g) {
 }
 function buildGrazie() {
   initShared();
-  const S = site(IF.p, IF.O, IF.N, [-6, 0, 6]), { F, y0, lo, at } = S, K = 'c2Grazie';
+  const S = site(IF.p, IF.origin, IF.face, [-6, 0, 6]), { F, y0, lo, at } = S, K = 'c2Grazie';
   defMat(K, 320, 240, [1, 1], ifTex);
   const SH = (A, M, p, z) => sheet(K, 320, 240, A, M, p, z);
   begin(y0);
@@ -638,10 +637,10 @@ function buildGrazie() {
 }
 
 export const R2_C2 = [
-  { name: 'Chiesa Valdese di via Spezio', x: -302, z: -1088, radius: 30, skipIds: [VA.id], build: buildValdese, walls: outline(VA.O, VA.N, [[-5.0, 0], [-5.0, 1.65], [5.0, 1.65], [5.0, 0]]) },
-  { name: 'Teatro Nuovo Montevergini', x: -252, z: 55, radius: 32, skipIds: [MV.id, MV.id2, MV.id3], build: buildMontevergini },
+  { name: 'Chiesa Valdese di via Spezio', x: -302, z: -1088, radius: 30, skipIds: [VA.id], build: buildValdese, walls: outline(VA.origin, VA.face, [[-5.0, 0], [-5.0, 1.65], [5.0, 1.65], [5.0, 0]]) },
+  { name: 'Teatro Nuovo Montevergini', x: -252, z: 55, radius: 32, skipIds: [MV.id, MVAnnex.id, MVSecondaryAnnex.id], build: buildMontevergini },
   { name: 'Oratorio dei Bianchi', x: 918, z: 18, radius: 40, skipIds: [BI.front, BI.wing, BI.core, BI.tall, BI.knot, BI.bay, BI.lg1, BI.lg2].map(d => d.id), build: buildBianchi, walls: outline(BI.OS, BI.NS, [[-5.9, 0.12], [-10.75, 0.12], [-10.75, -1.0], [-5.9, -1.0]]) },
-  { name: 'Chiesa di San Filippo Neri', x: -3972, z: -7125, radius: 40, skipIds: [NR.id], build: buildNeri, walls: [[-8.1, 0, 2.6, 0], [5.7, 0, 9.5, 0], [12.75, 0, 16.8, 0]].flatMap(s => outline(NR.O, NR.N, [[s[0], s[1]], [s[2], s[3]]])) },
+  { name: 'Chiesa di San Filippo Neri', x: -3972, z: -7125, radius: 40, skipIds: [NR.id], build: buildNeri, walls: [[-8.1, 0, 2.6, 0], [5.7, 0, 9.5, 0], [12.75, 0, 16.8, 0]].flatMap(s => outline(NR.origin, NR.face, [[s[0], s[1]], [s[2], s[3]]])) },
   { name: 'Chiesa dei Santi Cosma e Damiano', x: -7461, z: -9118, radius: 22, skipIds: [CD.id], build: buildCosma },
-  { name: 'Chiesa Maria Santissima delle Grazie', x: -9824, z: -9100, radius: 22, skipIds: [IF.id], build: buildGrazie, walls: outline(IF.O, IF.N, [[-6.9, -0.4], [-6.9, 0.18], [6.9, 0.18], [6.9, -0.4]]) },
+  { name: 'Chiesa Maria Santissima delle Grazie', x: -9824, z: -9100, radius: 22, skipIds: [IF.id], build: buildGrazie, walls: outline(IF.origin, IF.face, [[-6.9, -0.4], [-6.9, 0.18], [6.9, 0.18], [6.9, -0.4]]) },
 ];

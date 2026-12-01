@@ -17,21 +17,13 @@
 //   a blind niche door below each. Heavy dark entablature. Upper: an attic band with panels, a narrow nave front (two fluted pilasters, a round window in a shaped frame), a triangular pediment with two balls and a cross, a scroll each side.
 // Not known and not drawn: the roofs and side walls behind each front (tile gables and plain walls are assumed), the interiors, the dome of San Giorgio beyond its drum.
 import * as THREE from 'three';
-import { PI, bx, box, cyl, sphere, cone, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, paintAshlar } from './lmc-kit.js';
+import { PI, bx, box, cyl, sphere, cone, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, paintAshlar, clipFacadeFront } from './lmc-kit.js';
 
 // ---------- shared helpers ----------
 function mk(id, p, O, N, name, x, z, radius, build) {
   const toWorld = (a, b) => [O[0] + a * N[1] + b * N[0], O[1] - a * N[0] + b * N[1]];
   const toLocal = (q) => { const dx = q[0] - O[0], dz = q[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-  const clipFront = (pts, zmax) => {   // the footprint cut where it stands out in front of z = zmax (keeps z <= zmax)
-    const L = pts.map(toLocal), out = [];
-    for (let i = 0; i < L.length; i++) {
-      const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-      if (fa >= 0) out.push(a);
-      if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-    }
-    return out.map(q => toWorld(q[0], q[1]));
-  };
+  const clipFront = (pts, zmax) => clipFacadeFront(pts, zmax, toLocal, toWorld);
   const c = { id, p, O, N, toWorld, clipFront };
   return { name, x, z, radius, skipIds: [id], build: () => build(c) };
 }

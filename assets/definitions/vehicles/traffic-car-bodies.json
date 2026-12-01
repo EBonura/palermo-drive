@@ -1,0 +1,14 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "traffic-car-bodies",
+    "category": "vehicle",
+    "generator": "traffic-car-bodies",
+    "models": {
+      "panda": {"length": 3.65, "width": 1.64, "height": 1.55, "beltHeight": 0.9, "cabinRear": -1.72, "cabinFront": 0.42, "roofRear": -1.62, "roofFront": 0.12, "roofInset": 0.17, "wheelOverhang": 0.55, "wheelRadius": 0.29},
+      "punto": {"length": 4.06, "width": 1.69, "height": 1.48, "beltHeight": 0.88, "cabinRear": -1.78, "cabinFront": 0.62, "roofRear": -1.45, "roofFront": 0.18, "roofInset": 0.2, "wheelOverhang": 0.62, "wheelRadius": 0.3},
+      "smart": {"length": 2.69, "width": 1.56, "height": 1.55, "beltHeight": 0.92, "cabinRear": -1.25, "cabinFront": 0.62, "roofRear": -1.15, "roofFront": 0.38, "roofInset": 0.15, "wheelOverhang": 0.4, "wheelRadius": 0.27},
+      "sedan": {"length": 4.5, "width": 1.78, "height": 1.46, "beltHeight": 0.92, "cabinRear": -0.95, "cabinFront": 0.62, "roofRear": -0.62, "roofFront": 0.05, "roofInset": 0.22, "wheelOverhang": 0.85, "wheelRadius": 0.31, "trunk": true}
+    }
+  }
+]

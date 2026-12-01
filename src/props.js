@@ -4,28 +4,31 @@ import { createMeshBuilder, hash3 } from './geometry/mesh-builder.js';
 // Owned by the props work. Everything is vertex-coloured low-poly in shared InstancedMeshes,
 // bucketed into 250 m cells so frustum culling still works.
 import * as THREE from 'three';
-import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from './foot-collisions.js';
+import { hyp2, makePhysics, PARKED_MOVED, PARKED_TAKEN } from './props/physics.js';
+import { buildPropBatches, disposePropBatches } from './props/tile-batches.js';
 import { createFurnitureCatalog, createFurnitureMaterial } from './props/street-furniture.js';
 import { entries as assetEntries } from './engine/assets/compiled.js';
 import { groundY, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas } from './core.js';
-import { paintAtlas, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS, DW as POSTER_DW, DH as POSTER_DH } from './adverts.js';   // the thirteen adverts on the billboards
+import { paintAtlas, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS } from './adverts.js';   // the thirteen adverts on the billboards
 import { NIGHT } from './daynight.js';   // (read only: its shared night uniform lights the billboards)
 import { paintAtlas as paintSigns, COLS as SIGN_COLS, ROWS as SIGN_ROWS, CELL_W as SIGN_W, CELL_H as SIGN_H, BRANDS, brandOf } from './supermarkets.js';   // the supermarkets' parody signs
 import { zoneAt, ZONES } from './districts.js';
 import { SUCA_TAGS } from './suca-tags.js';   // (the SUCA wall tags are collectibles: a shopfront never covers one)
 import { speciesFor, SP } from './species.js';
-import { treeGeo } from './treegeo.js';
+import { vegetationModels } from './props/vegetation-data.js';
+import { registerParkedVehicles } from './props/parked-vehicles.js';
 import { treeDetail } from './tree-detail.js';
 import { treeCleared, TREE_CLEAR } from './tree-clear.js';
 import { buildParkedModels, makeMaterial } from '../assets/traffic/models.js';   // the traffic cars' own models: parked cars are the same cars
 import { BUS_STOPS } from '../assets/traffic/bus-routes.js';
 import { placed as rampZones } from './ramp-spots.js';   // the road works around the ramps: no parked cars inside (src/ramps.js)
 import { signalSites, legPoint, signalMaterial, createSignalLamps, STOP_BACK, clock as signalClock, light as signalLight } from './signals.js';   // the traffic signals: where they stand, which road each head faces, the lamp it shows
-import { sfx } from './sfx.js';   // what a thing sounds like when the lapa knocks it over
 import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';   // the fast roads (the Viale's carriageways, and its lanes where nothing is built beside them): no parked cars, bins or crossings
 import { crossingHasPaint, paintZebraCrossing, zebraLengthForRoad } from './signage/markings.js';
 import { parkingBayFits, parkingBays, parkingLotBays } from './signage/parking.js';
 import { reservedCorridors, carIntersectsReservedCorridors } from './signage/reserved-lanes.js';
+
+export { parked } from './props/physics.js';
 
 const signageParams = new URLSearchParams(location.search);
 const SIGNAGE_BAYS = signageParams.get('signageBays') !== 'off';
@@ -42,321 +45,23 @@ const DRAWN_LAMPS = [[24.1, -5.6], [18.3, -7.5], [7.7, -2.0], [5.2, 3.8], [17.0,
 // The circles that landmark modules add to TREE_CLEAR (every one after the four written in src/tree-clear.js) take things away without moving the rest of the tile: a tree or a bollard in one is still
 // decided as anywhere else, takes its random numbers and its room, and is only not put. Leaving early instead shifts the tile's random stream, and trees, scooters and cars come out elsewhere.
 const OWN_CLEARS = 4;
-const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes a heap number per call; this runs thousands of times per frame
 
 const TAU = Math.PI * 2;
 const C = h => new THREE.Color(h);
+const WHITE = C('#ffffff');
 const MB = createMeshBuilder(THREE);
 
 // ------------------------------------------------------------------ models
 const MODELS = {}; // name -> { geo, mat: 'std'|'dbl', tint }
-const def = (name, mb, o = {}) => { MODELS[name] = { geo: mb.geo(), mat: o.dbl ? 'dbl' : 'std', tint: !!o.tint }; };
-
-const GLASS = C('#262e35'), TYRE = C('#1a1a1c'), WHITE = C('#ffffff'), BLACKMET = C('#26262b');
-const BB_LAMPS = [-1.6, 1.6]; let BB_LAMP_Y = 7;   // the billboard's two lamps (x on the model; the lens height is set where it is built)
-
-// Parked cars are the traffic cars' own models (windows, wheels, lamps, a body colour tinted per instance), drawn with the traffic material.
-{
-  const TM = buildParkedModels();
-  for (const n of ['panda', 'punto', 'smart', 'van']) MODELS[n] = { geo: TM[n], mat: 'veh', tint: true };
-}
-
-// Vespa / Piaggio Beverly style scooter, front is +z
-{
-  const mb = new MB(), seat = C('#1d1d20');
-  mb.cylX(0, 0.2, 0.62, 0.2, 0.1, 5, TYRE, 1, 1); mb.cylX(0, 0.2, -0.62, 0.2, 0.12, 5, TYRE, 1, 1);
-  mb.box(-0.2, 0.26, -0.95, 0.2, 0.78, -0.12, WHITE, 0.75, 1, false);       // rear body
-  mb.box(-0.19, 0.24, -0.12, 0.19, 0.32, 0.4, WHITE, 0.8, 1, false);
-  mb.frust(0.3, [-0.2, 0.34, 0.2, 0.42], 1.0, [-0.17, 0.5, 0.17, 0.56], WHITE, 0.85, 1, false);      // leg shield
-  mb.box(-0.14, 0.78, -0.62, 0.14, 0.86, -0.02, seat, 0.9, 1, false);        // seat
-  mb.box(-0.34, 0.98, 0.42, 0.34, 1.05, 0.52, BLACKMET, 0.9, 1, false);      // handlebar
-  def('scooter', mb, { tint: true });
-}
-
-// Piaggio Ape (three-wheeler) and the tourist Ape Calessino
-function ape(name, calessino) {
-  const mb = new MB(), W = 0.7;
-  const body = calessino ? C('#e9dfc4') : C('#f0ede4');
-  mb.cylX(0, 0.2, 0.9, 0.2, 0.1, 6, TYRE); mb.cylX(-0.58, 0.2, -0.45, 0.2, 0.12, 6, TYRE, 1, -1); mb.cylX(0.58, 0.2, -0.45, 0.2, 0.12, 6, TYRE, 1, 1);
-  mb.frust(0.28, [-0.5, 0.45, 0.5, 1.2], 1.0, [-0.4, 0.55, 0.4, 1.0], body, 0.8, 1);          // cab front
-  mb.box(-0.5, 0.28, -1.0, 0.5, 0.85, 0.45, body, 0.8, 1);                                      // bed / seat box
-  if (calessino) {
-    for (const [x, z] of [[-0.55, 0.3], [0.55, 0.3], [-0.55, -0.9], [0.55, -0.9]]) mb.box(x - 0.025, 0.85, z - 0.025, x + 0.025, 1.9, z + 0.025, C('#3a3436'), 1, 1, false);
-    mb.frust(1.9, [-0.7, -1.1, 0.7, 0.4], 2.05, [-0.6, -1.0, 0.6, 0.3], C('#7b2230'), 0.7, 1);   // burgundy canopy
-    mb.box(-0.5, 0.85, -0.2, 0.5, 1.05, 0.15, C('#7b2230'), 1, 1, false);                       // seat cushion
-  } else {
-    mb.box(-0.5, 0.85, -1.0, 0.5, 1.5, 0.0, body, 0.8, 1);
-  }
-  def(name, mb, { tint: false });
-}
-ape('ape', false); ape('apetaxi', true);
-
-// Roadside billboards and supermarket signs
-{
-  // a roadside billboard of the fast roads (photos su07, su09, nw30): a 6 x 2.82 m poster on two steel posts, 4 m up, front +z, with a walkway under it and two lamps over it.
-  // One model for all thirteen adverts (src/adverts.js): the poster quad reads its cell of the advert atlas by the instance colour (posterMat), the rest are vertex colours.
-  // uv marks the parts: the poster 0..1, the frame -1, the lamp lenses -2 (lit at night).
-  const steel = C('#6d7175'), frame = C('#4a4d50'), bb = new MB(), PY0 = 4.1, PY1 = 4.1 + 6 * POSTER_DH / POSTER_DW;
-  for (const x of [-2.2, 2.2]) bb.box(x - 0.14, 0, -0.14, x + 0.14, 4.1, 0.14, steel, 0.7, 1, false);
-  bb.box(-3.1, 4.0, -0.22, 3.1, PY1 + 0.1, -0.02, frame, 0.8, 1, true);
-  bb.box(-3.0, 3.9, 0.0, 3.0, 4.0, 0.7, frame, 0.8, 1, true);   // the walkway under it
-  for (const x of BB_LAMPS) {   // a lamp on an arm over the poster, looking down at it
-    bb.box(x - 0.03, PY1 + 0.02, -0.06, x + 0.03, PY1 + 0.08, 0.95, steel, 0.9, 1, false);
-    bb.box(x - 0.18, PY1 + 0.0, 0.82, x + 0.18, PY1 + 0.14, 1.06, BLACKMET, 0.8, 1, false);
-  }
-  const nFrame = bb.p.length / 3;
-  for (const x of BB_LAMPS) bb.face(WHITE, [[x - 0.15, PY1 - 0.01, 0.85], [x + 0.15, PY1 - 0.01, 0.85], [x + 0.15, PY1 - 0.01, 1.03], [x - 0.15, PY1 - 0.01, 1.03]]);   // the lens, facing down
-  const nLens = bb.p.length / 3;
-  bb.face(WHITE, [[-3, PY0, 0], [3, PY0, 0], [3, PY1, 0], [-3, PY1, 0]]);   // the poster
-  const bg = bb.geo(), uv = new Float32Array(bg.attributes.position.count * 2).fill(-1), pos = bg.attributes.position;
-  for (let i = nFrame; i < nLens; i++) uv[i * 2] = uv[i * 2 + 1] = -2;
-  for (let i = nLens; i < pos.count; i++) { uv[i * 2] = (pos.getX(i) + 3) / 6; uv[i * 2 + 1] = (pos.getY(i) - PY0) / (PY1 - PY0); }
-  bg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  MODELS.billboard = { geo: bg, mat: 'poster', tint: true };   // tint: the instance colour carries the advert (posterCol)
-  BB_LAMP_Y = PY1 - 0.01;
-  // a supermarket's totem at the entrance of its car park: two posts and a sign box 4.4 to 5.4 m up, front +z; the sign's two faces are in the tile's supermarket mesh (res.smk)
-  const tm = new MB(), post = C('#7d8287');
-  for (const x of [-0.9, 0.9]) tm.box(x - 0.09, 0, -0.09, x + 0.09, 4.42, 0.09, post, 0.7, 1, false);
-  tm.box(-1.68, 4.38, -0.14, 1.68, 5.42, 0.14, C('#34373c'), 0.85, 1, true);
-  def('smk_totem', tm);
-}
-
 const furniture = createFurnitureCatalog(assetEntries);
+const parkedColliders = registerParkedVehicles(furniture.registry, buildParkedModels, (model, geo) => {
+  MODELS[model] = { geo, mat: 'veh', tint: true };
+});
 furniture.register(MB, C, (key, geo, material) => {
-  MODELS[key] = { geo, mat: material.dbl ? 'dbl' : 'std', tint: material.tint, base: key.split(':')[0] };
+  MODELS[key] = { geo, mat: material.surface ?? (material.detailShading ? 'tree' : material.dbl ? 'dbl' : 'std'), tint: material.tint, base: key.split(':')[0] };
 });
 
-// Traffic signals and fountains.
-{
-  // Traffic signals (src/signals.js): an Italian head is a dark housing with three round lenses of 25 cm under tunnel visors, red on top, on a white-bordered backplate.
-  // Poles stand at the right kerb of the approach and the heads face the traffic coming (+z); on wide roads a mast arm carries one more head over the lanes (Corso
-  // Calatafimi has them). The lens vertices carry attributes (lamp 1 red, 2 amber, 3 green, and the lens centre) that the material of the heads (signalMaterial) lights.
-  const HOUSING = C('#1c1d20'), SPOLE = C('#5b6165'), LENS = [C('#ff0610'), C('#ffa800'), C('#10e46c')], LAMPS = [];
-  const strut = (mb, a, b, r, col) => {   // a hexagonal bar between two points
-    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(d[0], d[1], d[2]), u = d.map(q => q / L), t = Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-    let v1 = [u[1] * t[2] - u[2] * t[1], u[2] * t[0] - u[0] * t[2], u[0] * t[1] - u[1] * t[0]]; const l1 = Math.hypot(...v1); v1 = v1.map(q => q / l1);
-    const v2 = [u[1] * v1[2] - u[2] * v1[1], u[2] * v1[0] - u[0] * v1[2], u[0] * v1[1] - u[1] * v1[0]];
-    const ring = c => { const o = []; for (let i = 0; i < 6; i++) { const q = TAU * i / 6; o.push([c[0] + r * (Math.cos(q) * v1[0] + Math.sin(q) * v2[0]), c[1] + r * (Math.cos(q) * v1[1] + Math.sin(q) * v2[1]), c[2] + r * (Math.cos(q) * v1[2] + Math.sin(q) * v2[2]), 1]); } return o; };
-    const A = ring(a), B = ring(b); mb.ctr = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-    for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; mb.face(col, [A[i], A[j], B[j], B[i]]); }
-    mb.face(col, A); mb.face(col, B); mb.ctr = null;
-  };
-  // one head: housing bottom at (x, y0, z0), lenses facing +z; hangs from whatever the caller builds behind it
-  const sigHead = (mb, x, y0, z0) => {
-    mb.box(x - 0.31, y0 - 0.1, z0 - 0.04, x + 0.31, y0 + 1.12, z0 - 0.01, HOUSING, 1, 1, false);   // the backplate, with its white reflective border on the front
-    const wf = C('#e8e6dc'), bz = z0 - 0.0085;
-    for (const [a, b, c, d] of [[-0.31, -0.1, 0.31, -0.07], [-0.31, 1.09, 0.31, 1.12], [-0.31, -0.07, -0.28, 1.09], [0.28, -0.07, 0.31, 1.09]])
-      mb.face(wf, [[x + a, y0 + b, bz], [x + c, y0 + b, bz], [x + c, y0 + d, bz], [x + a, y0 + d, bz]]);
-    mb.box(x - 0.17, y0, z0 - 0.01, x + 0.17, y0 + 1.02, z0 + 0.27, HOUSING, 0.85, 1);
-    for (let k = 0; k < 3; k++) {
-      const yc = y0 + 0.855 - k * 0.345, zf = z0 + 0.275, a0 = LAMPS.length;
-      for (let i = 0; i < 8; i++) { const q0 = TAU * i / 8, q1 = TAU * (i + 1) / 8; mb.face(LENS[k], [[x, yc, zf], [x + Math.cos(q0) * 0.125, yc + Math.sin(q0) * 0.125, zf], [x + Math.cos(q1) * 0.125, yc + Math.sin(q1) * 0.125, zf]]); }
-      LAMPS.push([mb.p.length / 3 - 24, mb.p.length / 3, k + 1, x, yc, zf]);
-      mb.box(x - 0.165, yc + 0.135, z0 + 0.27, x + 0.165, yc + 0.155, z0 + 0.42, HOUSING, 0.9, 1, false);   // the visor over each lens: a roof and two cheeks
-      mb.box(x - 0.165, yc - 0.15, z0 + 0.27, x - 0.145, yc + 0.155, z0 + 0.38, HOUSING, 0.9, 1, false);
-      mb.box(x + 0.145, yc - 0.15, z0 + 0.27, x + 0.165, yc + 0.155, z0 + 0.38, HOUSING, 0.9, 1, false);
-    }
-  };
-  const sigGeo = mb => {   // the geometry plus the lens attributes
-    const g = mb.geo(), n = g.attributes.position.count, id = new Float32Array(n), ctr = new Float32Array(n * 3);
-    for (const [a, b, k, cx, cy, cz] of LAMPS) for (let i = a; i < b; i++) { id[i] = k; ctr[i * 3] = cx; ctr[i * 3 + 1] = cy; ctr[i * 3 + 2] = cz; }
-    g.setAttribute('lamp', new THREE.BufferAttribute(id, 1)); g.setAttribute('lampC', new THREE.BufferAttribute(ctr, 3)); LAMPS.length = 0; return g;
-  };
-  const sg = new MB(); sg.prism(0, 0, 0, 3.75, 0.075, 0.06, 6, SPOLE); sg.prism(0, 0, 0, 0.35, 0.1, 0.1, 6, SPOLE);
-  sigHead(sg, 0, 2.62, 0.115);
-  MODELS.signal = { geo: sigGeo(sg), mat: 'sig', tint: false };
-  {   // the mast arm for the wide carriageways: it runs to the left of the traffic (-x), the head hangs near its end
-    const L = 6.5, ma = new MB(); ma.prism(0, 0, 0, 5.5, 0.13, 0.085, 8, SPOLE, { k0: 0.7 }); ma.prism(0, 0, 0, 0.5, 0.17, 0.17, 8, SPOLE);
-    const top = [0, 5.3, 0], arc = [[-0.15, 5.62, 0], [-0.6, 5.85, 0], [-1.3, 5.93, 0]], end = [-L, 5.93, 0];
-    let prev = top; for (const q of [...arc, end]) { strut(ma, prev, q, 0.065, SPOLE); prev = q; }
-    const hx = -(L - 0.9);
-    strut(ma, [hx, 5.93, 0], [hx, 5.62, 0.02], 0.04, SPOLE);
-    sigHead(ma, hx, 4.62, 0.115);   // the head over the lane, hanging below the arm
-    sigHead(ma, 0, 2.62, 0.115);    // and the one on the pole
-    MODELS.signal_arm = { geo: sigGeo(ma), mat: 'sig', tint: false };
-  }
-  const fn = new MB(); fn.prism(0, 0, 0, 0.55, 1.5, 1.4, 10, C('#c4bfb0'));
-  fn.prism(0, 0, 0.5, 0.5, 1.2, 1.2, 10, C('#3a7c8c'), { cap: true });
-  fn.prism(0, 0, 0.5, 1.5, 0.22, 0.12, 8, C('#c4bfb0')); fn.prism(0, 0, 1.5, 1.6, 0.6, 0.5, 10, C('#c4bfb0'));
-  def('fountain', fn);
-}
-
-// Palms, ficus, pine, orange, generic broadleaf: all in src/treegeo.js (canopies of overlapping clumps, forked trunks, fan and date palms with arching fronds); the palms are double sided (fronds are single sheets)
-for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_date_b']) MODELS[n] = { geo: treeGeo(n), mat: 'tree', tint: true };
-
-{
-  MODELS.ficus = { geo: treeGeo('ficus'), mat: 'tree', tint: true };      // large Ficus macrophylla / microcarpa
-  MODELS.orange = { geo: treeGeo('orange'), mat: 'tree', tint: true };    // bitter orange / citrus street tree
-  MODELS.tree = { geo: treeGeo('tree'), mat: 'tree', tint: true };        // generic broadleaf (carob, holm oak, olive, jacaranda...)
-  MODELS.pine = { geo: treeGeo('stone'), mat: 'tree', tint: true };       // umbrella pine
-  MODELS.plane_bare = { geo: treeGeo('plane_bare'), mat: 'tree', tint: true };   // the same plane without leaves (winter, and the planes of Via Ernesto Basile and Viale Michelangelo in the photos)
-  MODELS.holm = { geo: treeGeo('holm'), mat: 'tree', tint: true };        // the holm oak: a very dark, dense, lobed dome
-  MODELS.plane = { geo: treeGeo('plane'), mat: 'tree', tint: true };
-  MODELS.plane_b = { geo: treeGeo('plane_b'), mat: 'tree', tint: true };   // a second individual of the planes, the bare planes and the stone pines (picked by position in placeTree): a row of trees is not one tree repeated
-  MODELS.plane_bare_b = { geo: treeGeo('plane_bare_b'), mat: 'tree', tint: true };
-  MODELS.jacaranda = { geo: treeGeo('jacaranda'), mat: 'tree', tint: true };   // lilac in blossom
-  MODELS.holm_b = { geo: treeGeo('holm_b'), mat: 'tree', tint: true };
-  MODELS.pine_b = { geo: treeGeo('stone_b'), mat: 'tree', tint: true };      // n4: the plane tree (Via della Liberta, the old avenues)
-  MODELS.aleppo = { geo: treeGeo('aleppo'), mat: 'tree', tint: true };    // n4: the Aleppo pine (the hills, Monte Gallo, the Favorita)
-  MODELS.shrub = { geo: treeGeo('oleander'), mat: 'dbl', tint: false };   // oleander: an upright clump of arching stems with pink flower tips (src/treegeo.js); and the clipped hedge block
-  const hd = new MB(); hd.box(-1.5, 0, -0.45, 1.5, 1.1, 0.45, C('#3f6a30'), 0.6, 1); def('hedge', hd, { tint: true });
-}
-
-// Cafe set (front +z): a small square wooden table and wooden bentwood chairs, the way the bars of the centro put them on the pavement.
-// Photos: Piazza San Domenico from above (Wikimedia Commons "Vista Piazza San Domenico" family), Piazza Marina, Via Maqueda.
-// A chair is built in its own frame (seat faces +z, back at -z) and copied into the set with a turn: MB has no transforms, so the copy is done on the raw arrays.
-function addXf(dst, src, x, z, ry) {
-  const c = Math.cos(ry), s = Math.sin(ry), n = src.p.length;
-  for (let i = 0; i < n; i += 3) { const px = src.p[i], pz = src.p[i + 2]; dst.p.push(x + c * px + s * pz, src.p[i + 1], z - s * px + c * pz); dst.c.push(src.c[i], src.c[i + 1], src.c[i + 2]); }
-}
-const WOOD = C('#7a5434'), WOOD_D = C('#5a3d24'), WOOD_L = C('#95693f'), IRON = C('#2a2a2d');
-function chairModel(seat = WOOD_L, frame = WOOD) {
-  const m = new MB(), w = 0.2, lg = 0.018;
-  m.box(-w, 0.43, -w, w, 0.47, w, seat, 0.9, 1);                                   // seat
-  for (const [x, z] of [[-w + 0.02, -w + 0.02], [w - 0.02, -w + 0.02], [-w + 0.02, w - 0.02], [w - 0.02, w - 0.02]]) m.box(x - lg, 0, z - lg, x + lg, 0.43, z + lg, frame, 0.8, 1, false);   // four legs
-  for (const x of [-w + 0.02, w - 0.02]) m.box(x - lg, 0.47, -w + 0.02 - lg, x + lg, 0.9, -w + 0.02 + lg, frame, 0.85, 1, false);              // the back posts
-  m.box(-w + 0.02, 0.62, -w + 0.005, w - 0.02, 0.68, -w + 0.035, frame, 0.9, 1, false);                                                      // two back rails
-  m.box(-w + 0.02, 0.78, -w + 0.005, w - 0.02, 0.88, -w + 0.035, frame, 0.9, 1, false);
-  return m;
-}
-function tableModel(top = WOOD_L, base = WOOD_D, r = 0.34) {
-  const m = new MB(), lg = 0.025;
-  m.box(-r, 0.7, -r, r, 0.74, r, top, 0.85, 1);
-  m.box(-r + 0.03, 0.66, -r + 0.03, r - 0.03, 0.7, r - 0.03, base, 0.7, 0.9, false);                                                          // apron under the top
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * (r - 0.05) - lg, 0, sz * (r - 0.05) - lg, sx * (r - 0.05) + lg, 0.7, sz * (r - 0.05) + lg, base, 0.8, 1, false);
-  return m;
-}
-{
-  const mb = new MB(), ch = chairModel(), tb = tableModel();
-  addXf(mb, tb, 0, 0, 0);
-  addXf(mb, ch, -0.56, 0, Math.PI / 2 + 0.06);   // chairs face the table: the one on the left looks +x
-  addXf(mb, ch, 0.56, 0, -Math.PI / 2 - 0.05);
-  addXf(mb, ch, 0.04, 0.56, Math.PI + 0.08);     // the third on the street side, back to the road
-  def('cafe_set', mb);
-  // the second look of the same set (darker table, black frames, rattan-pale seats): half the terraces get it, so a street is not one set repeated
-  const m2 = new MB(), c2 = chairModel(C('#b99a62'), C('#2c2a28')), t2 = tableModel(C('#d6cfbf'), C('#2c2a28'), 0.36);
-  addXf(m2, t2, 0, 0, 0); addXf(m2, c2, -0.58, 0.02, Math.PI / 2); addXf(m2, c2, 0.58, -0.02, -Math.PI / 2);
-  def('cafe_set_b', m2);
-}
-
-// Shop awning, wall at z=0 and out is +z; two-tone stripes via vertex colour
-{
-  const mb = new MB();
-  const W = 3.0, n = 6, drop = 2.5, top = 3.2, out = 1.3;
-  for (let i = 0; i < n; i++) {
-    const x0 = -W / 2 + W * i / n, x1 = -W / 2 + W * (i + 1) / n, k = i % 2 ? 0.55 : 1;
-    mb.face(WHITE, [[x0, top, 0.02], [x1, top, 0.02], [x1, drop, out], [x0, drop, out]], k);
-    mb.face(WHITE, [[x0, drop, out], [x1, drop, out], [x1, drop - 0.25, out], [x0, drop - 0.25, out]], k);
-  }
-  mb.face(WHITE, [[-W / 2, top, 0.02], [-W / 2, drop, out], [-W / 2, drop, 0.02]], 0.7);
-  mb.face(WHITE, [[W / 2, top, 0.02], [W / 2, drop, 0.02], [W / 2, drop, out]], 0.7);
-  def('awning', mb, { dbl: true, tint: true });
-}
-
-
-// Rubbish: bag piles, cardboard, bulky dumped items, litter, market waste
-{
-  // Palermo's heaps: mostly black, grey and translucent white bags, with blue, pink, green and orange supermarket bags
-  const BAGP = [['#1b1b1e', 9], ['#2a2a30', 5], ['#17181b', 5], ['#3a3d44', 3], ['#e1e2dc', 8], ['#eceae2', 6], ['#c9d6de', 4], ['#9fc0d8', 3], ['#d9a0b0', 2], ['#a9d0a8', 2], ['#d9892a', 2], ['#d9c15a', 1], ['#3a6f9a', 2]];
-  const BURNP = [['#0f0e0d', 9], ['#191816', 8], ['#24221f', 6], ['#33302b', 4], ['#4f4b44', 3], ['#6a655c', 2], ['#7a3a1f', 1]];
-  const pickP = (pal, h) => { let t = 0; for (const [, w] of pal) t += w; let r = h * t; for (const [c, w] of pal) { if ((r -= w) <= 0) return c; } return pal[0][0]; };
-  // n lumps on an elliptical mound centred at (ox, oz) on the ground y0, peak height h
-  const mound = (mb, n, ox, oz, rx, rz, h, y0, seed, pal = BAGP, rmin = 0.22, rmax = 0.38) => {
-    for (let i = 0; i < n; i++) {
-      const a = hash3(seed, i, 1) * TAU, rr = Math.sqrt(hash3(seed, i, 2)) * 0.95, r = rmin + hash3(seed, i, 3) * (rmax - rmin);
-      const x = ox + Math.cos(a) * rx * rr, z = oz + Math.sin(a) * rz * rr, y = y0 + r * 0.65 + h * Math.pow(1 - rr * rr, 0.9);
-      mb.lump(x, y, z, r * 1.25, r * 0.72, r * (0.85 + hash3(seed, i, 5) * 0.3), C(pickP(pal, hash3(seed, i, 4))), 0, 0.34, 0.55, seed + i);
-    }
-  };
-  const bottlesOn = (mb, n, ox, oz, spread, seed) => {
-    for (let i = 0; i < n; i++) {
-      const x = ox + (hash3(seed, i, 7) - 0.5) * spread * 2, z = oz + (hash3(seed, i, 8) - 0.5) * spread, a = hash3(seed, i, 9) * 3;
-      const c = Math.cos(a) * 0.1, sn = Math.sin(a) * 0.1;
-      mb.face(C(['#9ec4d4', '#3f7a5a', '#d8d8d0', '#7a4a22'][i % 4]), [[x - c, 0.05, z - sn - 0.03], [x + c, 0.05, z + sn - 0.03], [x + c, 0.05, z + sn + 0.03], [x - c, 0.05, z - sn + 0.03]], 1);
-    }
-  };
-  for (let v = 0; v < 3; v++) { const mb = new MB(); mound(mb, 5 + v * 2, 0, 0, 0.55 + v * 0.2, 0.5 + v * 0.15, 0.4 + v * 0.15, 0, 31 + v * 7); bottlesOn(mb, 2 + v, 0, 0, 0.9 + v * 0.3, 5 + v); def('bag_pile' + v, mb, { dbl: true }); }
-  { const mb = new MB(); mound(mb, 13, 0, 0, 1.2, 0.95, 0.85, 0, 91, BAGP, 0.24, 0.4); mb.box(0.6, 0, 0.2, 1.2, 0.45, 0.7, C('#a98558'), 0.75, 1); bottlesOn(mb, 5, 0, 0, 1.4, 17); def('bag_pile3', mb, { dbl: true }); }
-
-  // Signature mega-piles: wall at z=0, out +z. Two dark bins swallowed by a mound taller than they are, spilling
-  // across the pavement, with crates, boxes and bulky junk dumped alongside. The burnt ones are black and scorched.
-  const megaPile = (name, seed, burnt, extra) => {
-    const mb = new MB(), pal = burnt ? BURNP : BAGP;
-    const binCols = burnt ? ['#2a2622', '#1f1c19'] : ['#4b6a5a', '#3d4248'];
-    [-0.95, 0.45].forEach((x, k) => { mb.frust(0.12, [x - 0.55, 0.15, x + 0.55, 1.4], 1.12, [x - 0.58, 0.12, x + 0.58, 1.44], C(binCols[k]), 0.7, 1); });
-    mound(mb, 22, -0.25, 0.8, 1.8, 0.75, 1.05, 1.0, seed, pal, 0.2, 0.36);       // on and around the bins
-    mound(mb, 24, 0.1, 1.7, 2.4, 1.0, 0.7, 0, seed + 50, pal, 0.18, 0.36);        // sprawl in front
-    mound(mb, 12, 0, 2.5, 2.8, 0.65, 0.1, 0, seed + 99, pal, 0.12, 0.22);          // spill fringe
-    const card = burnt ? '#3a342c' : '#a98558';
-    mb.box(1.7, 0, 0.5, 2.4, 0.5, 1.1, C(card), 0.75, 1); mb.box(1.8, 0.5, 0.6, 2.3, 0.85, 1.05, C(burnt ? '#2c2822' : '#b8966a'), 0.85, 1);
-    mb.box(-2.4, 0, 0.9, -1.8, 0.35, 1.5, C(card), 0.75, 1);
-    mb.face(C(card), [[-1.6, 0.012, 2.2], [-0.6, 0.012, 2.4], [-0.5, 0.012, 3.0], [-1.7, 0.012, 2.8]], 1);
-    bottlesOn(mb, 6, 0, 2.2, 2.0, seed);
-    if (!burnt) { mb.box(-2.2, 0, 1.8, -1.6, 0.26, 2.1, C('#b79a63'), 0.7, 1); mb.box(-2.15, 0.26, 1.82, -1.65, 0.52, 2.08, C('#4f8a4a'), 0.8, 1); }
-    if (extra === 'mattress') { mb.frust(0, [2.6, 0.55, 3.5, 0.75], 1.7, [2.6, 0.08, 3.5, 0.28], C('#d8d0bb'), 0.85, 1); }
-    if (extra === 'fridge') { mb.box(2.6, 0, 0.3, 3.25, 1.7, 0.95, C(burnt ? '#2a2723' : '#e4e3dc'), 0.8, 1); mb.box(-3.0, 0, 1.3, -2.6, 0.47, 1.7, C('#6d4c30'), 0.9, 1); mb.box(-3.0, 0.47, 1.3, -2.6, 0.95, 1.36, C('#6d4c30'), 0.9, 1); }
-    if (extra === 'sofa') { mb.box(2.4, 0, 0.3, 3.9, 0.45, 1.2, C(burnt ? '#26221e' : '#7a3b3b'), 0.7, 1); mb.box(2.4, 0.45, 0.3, 3.9, 0.95, 0.5, C(burnt ? '#26221e' : '#7a3b3b'), 0.8, 1); }
-    if (burnt) { // scorch mark on the ground and a few glowing embers
-      const P = []; for (let i = 0; i < 10; i++) { const a = i * TAU / 10, rr = 2.4 + hash3(seed, i, 3) * 1.0; P.push([Math.cos(a) * rr * 1.15 - 0.1, 0.013, 1.5 + Math.sin(a) * rr * 0.7]); }
-      mb.face(C('#0c0b0a'), P.slice().reverse(), 1);
-      for (const [x, y, z] of [[0.3, 0.3, 1.9], [-0.6, 0.5, 1.4], [0.9, 0.2, 2.3]]) mb.lump(x, y, z, 0.1, 0.06, 0.1, C('#b5421c'), 0, 0.1, 0.9, seed);
-    }
-    def(name, mb, { dbl: true });
-  };
-  megaPile('mega0', 211, false, ''); megaPile('mega1', 233, false, 'mattress'); megaPile('mega2', 257, false, 'fridge');
-  megaPile('mega_burnt0', 281, true, 'sofa'); megaPile('mega_burnt1', 303, true, '');
-
-  const cb = new MB(), paper = C('#a98558'), paper2 = C('#b8966a');   // cardboard from the shops
-  cb.box(-0.45, 0, -0.3, 0.15, 0.5, 0.25, paper, 0.75, 1); cb.box(-0.4, 0.5, -0.25, 0.1, 0.85, 0.15, paper2, 0.85, 1); cb.box(0.2, 0, -0.2, 0.7, 0.35, 0.25, paper2, 0.75, 1);
-  cb.face(paper2, [[-0.5, 0.01, 0.4], [0.5, 0.01, 0.5], [0.5, 0.01, 0.95], [-0.45, 0.01, 0.8]], 1); cb.face(paper, [[0.55, 0.01, 0.15], [1.1, 0.01, 0.3], [1.0, 0.01, 0.7], [0.5, 0.01, 0.55]], 0.9);
-  cb.face(paper, [[-0.6, 0.02, -0.3], [-0.6, 1.0, -0.2], [-0.5, 1.0, 0.0], [-0.5, 0.02, -0.1]], 0.9);
-  def('cardboard', cb, { dbl: true });
-
-  const mt = new MB();    // mattress leaning on a wall (wall at z=0, out +z)
-  mt.frust(0, [-0.45, 0.5, 0.45, 0.7], 1.9, [-0.45, 0.05, 0.45, 0.25], C('#d8d0bb'), 0.85, 1);
-  for (const y of [0.4, 0.9, 1.4]) mt.face(C('#8c8470'), [[-0.45, y, 0.5 - y * 0.236 + 0.21], [0.45, y, 0.5 - y * 0.236 + 0.21], [0.45, y + 0.05, 0.5 - (y + 0.05) * 0.236 + 0.21], [-0.45, y + 0.05, 0.5 - (y + 0.05) * 0.236 + 0.21]], 1);
-  def('dump_mattress', mt);
-  const fr = new MB();    // dead fridge
-  fr.box(-0.32, 0, -0.32, 0.32, 1.65, 0.32, C('#e4e3dc'), 0.8, 1); fr.box(0.2, 0.9, 0.32, 0.26, 1.4, 0.38, C('#8a8a8a'), 1, 1, false); fr.box(-0.32, 1.1, 0.32, 0.32, 1.12, 0.325, C('#a9a8a0'), 1, 1, false);
-  def('dump_fridge', fr);
-  const chr = new MB(), wd = C('#6d4c30');
-  chr.box(-0.22, 0.42, -0.22, 0.22, 0.47, 0.22, wd, 0.9, 1); chr.box(-0.22, 0.47, -0.22, 0.22, 0.95, -0.18, wd, 0.9, 1);
-  for (const [x, z] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) chr.box(x - 0.02, 0, z - 0.02, x + 0.02, 0.42, z + 0.02, wd, 1, 1, false);
-  def('dump_chair', chr);
-  const sf = new MB(), fab = C('#7a3b3b');   // sofa on its back
-  sf.box(-0.9, 0.0, -0.4, 0.9, 0.45, 0.45, fab, 0.7, 1); sf.box(-0.9, 0.45, -0.4, 0.9, 0.9, -0.2, fab, 0.8, 1); sf.box(-0.9, 0.45, -0.4, -0.7, 0.7, 0.45, fab, 0.8, 1); sf.box(0.7, 0.45, -0.4, 0.9, 0.7, 0.45, fab, 0.8, 1);
-  def('dump_sofa', sf);
-  const wr = new MB();    // broken scooter lying on its side, no front wheel
-  wr.box(-0.5, 0.0, -0.2, 0.4, 0.3, 0.2, C('#9a2a2a'), 0.7, 1, false); wr.box(0.2, 0.0, -0.2, 0.55, 0.12, 0.2, C('#3a3a3e'), 0.9, 1, false);
-  wr.prism(-0.7, 0.05, 0, 0.12, 0.2, 0.2, 5, TYRE); wr.box(0.5, 0.1, -0.35, 0.6, 0.25, 0.35, BLACKMET, 1, 1, false); wr.box(-0.3, 0.3, -0.1, 0.0, 0.4, 0.1, C('#1d1d20'), 0.9, 1, false);
-  def('dump_wreck', wr, { dbl: true });
-
-  // litter clusters: papers, bottles, cans, butts. Flat quads and tiny boxes only.
-  const quad = (mb, x, z, w, d, rot, col) => { const c = Math.cos(rot), s = Math.sin(rot); const P = [[-w, -d], [w, -d], [w, d], [-w, d]].map(([a, b]) => [x + a * c - b * s, 0.015, z + a * s + b * c]); mb.face(col, P, 1); };
-  const litter = (name, n, kinds) => {
-    const mb = new MB();
-    for (let i = 0; i < n; i++) {
-      const x = (hash3(i, name.length, 5) - 0.5) * 1.6, z = (hash3(i, name.length, 6) - 0.5) * 0.9, rot = hash3(i, name.length, 7) * TAU, k = kinds[i % kinds.length];
-      if (k === 'paper') quad(mb, x, z, 0.1 + hash3(i, 1, 9) * 0.1, 0.07, rot, C(['#e6e3d8', '#cfd6dc', '#d9c9a0'][i % 3]));
-      else if (k === 'bottle') mb.box(x - 0.1, 0.0, z - 0.03, x + 0.1, 0.06, z + 0.03, C(['#9ec4d4', '#3f7a5a', '#d8d8d0'][i % 3]), 0.8, 1, false);
-      else if (k === 'can') mb.box(x - 0.04, 0.0, z - 0.04, x + 0.04, 0.12, z + 0.04, C(['#b8b8b2', '#b3262a', '#2f5f93'][i % 3]), 0.8, 1, false);
-      else if (k === 'butt') quad(mb, x, z, 0.022, 0.008, rot, C('#e9e5d8'));
-      else if (k === 'leaf') quad(mb, x, z, 0.14, 0.1, rot, C(['#5f8a3a', '#7aa04a', '#4c7a34'][i % 3]));
-      else if (k === 'crate') mb.box(x - 0.25, 0, z - 0.17, x + 0.25, 0.2, z + 0.17, C(['#b79a63', '#4f8a4a', '#c0472f'][i % 3]), 0.7, 1);
-      else if (k === 'peel') mb.lump(x, 0.04, z, 0.1, 0.05, 0.08, C(['#d98a2a', '#e0c13a', '#8a3a2a'][i % 3]), 0, 0.2, 0.8, i);
-    }
-    def(name, mb, { dbl: true });
-  };
-  litter('litter0', 7, ['paper', 'bottle', 'paper', 'can', 'paper', 'butt', 'paper']);
-  litter('litter1', 7, ['paper', 'paper', 'can', 'butt', 'paper', 'bottle', 'paper']);
-  litter('litter_cafe', 12, ['butt', 'butt', 'paper', 'butt', 'can', 'butt', 'paper', 'butt', 'butt', 'bottle', 'butt', 'paper']);
-  litter('mwaste0', 14, ['leaf', 'leaf', 'crate', 'paper', 'leaf', 'peel', 'leaf', 'crate', 'leaf', 'paper', 'peel', 'leaf', 'leaf', 'paper']);
-  litter('mwaste1', 12, ['crate', 'leaf', 'leaf', 'peel', 'paper', 'leaf', 'crate', 'peel', 'leaf', 'leaf', 'paper', 'leaf']);
-  const mc = new MB();   // stacked market crates
-  mc.box(-0.3, 0, -0.2, 0.3, 0.28, 0.2, C('#b79a63'), 0.7, 1); mc.box(-0.3, 0.28, -0.2, 0.3, 0.56, 0.2, C('#4f8a4a'), 0.8, 1); mc.box(-0.25, 0.56, -0.18, 0.3, 0.84, 0.2, C('#b79a63'), 0.85, 1);
-  mc.box(0.4, 0, -0.2, 0.9, 0.26, 0.2, C('#c0472f'), 0.7, 1);
-  def('mcrates', mc);
-}
+const billboardModel = furniture.registry.get('billboard').geometry;
 
 // ------------------------------------------------------------------ materials / instancing
 // The billboards' material: one atlas of the thirteen adverts (src/adverts.js, 512 x 3328: one column, 9.1 MB with its mipmaps, 0.7 MB a poster), painted once and freed after upload like the other painted
@@ -439,692 +144,14 @@ const MATS = {
   poster: posterMaterial(),   // the billboards: the red channel of the instance colour says which advert
 };
 
-// Beach (Mondello lido and the other sand strips): striped umbrella, sunbed, summer kiosk
-{
-  const um = new MB(), pole = C('#e9e6dc');
-  um.prism(0, 0, 0, 2.3, 0.025, 0.025, 4, pole);
-  const apex = [0, 2.55, 0], rr = 1.45, n = 8;
-  for (let i = 0; i < n; i++) {
-    const a0 = i / n * TAU + 0.2, a1 = (i + 1) / n * TAU + 0.2, k = i % 2 ? 0.42 : 1;
-    um.face(WHITE, [apex, [Math.cos(a0) * rr, 2.05, Math.sin(a0) * rr], [Math.cos(a1) * rr, 2.05, Math.sin(a1) * rr]].reverse(), k);
-  }
-  def('beach_umbrella', um, { tint: true, dbl: true });
-  const sb = new MB(), fr = C('#f1eee6');
-  sb.box(-0.32, 0.2, -0.45, 0.32, 0.27, 0.5, fr, 0.8, 1, false);                  // mattress
-  sb.face(fr, [[-0.32, 0.27, -0.45], [0.32, 0.27, -0.45], [0.32, 0.62, -0.78], [-0.32, 0.62, -0.78]], 0.95);   // back rest
-  def('sunbed', sb, { tint: true, dbl: true });
-  const ks = new MB();   // lido kiosk: pale box with a striped awning over the hatch
-  ks.box(-1.6, 0, -1.2, 1.6, 2.5, 1.2, C('#eadfc6'), 0.75, 1);
-  ks.box(-1.7, 2.5, -1.3, 1.7, 2.65, 1.3, C('#b5654a'), 0.8, 1, false);
-  ks.box(-1.1, 0.95, 1.2, 1.1, 1.75, 1.23, C('#2c2b2e'), 1, 1, false);               // hatch
-  ks.box(-1.2, 0.9, 1.2, 1.2, 0.98, 1.6, C('#8b7455'), 0.9, 1, false);                // counter
-  for (let i = 0; i < 6; i++) { const x0 = -1.5 + i * 0.5, x1 = x0 + 0.5; ks.face(WHITE, [[x0, 2.25, 1.2], [x1, 2.25, 1.2], [x1, 1.95, 1.9], [x0, 1.95, 1.9]], i % 2 ? 0.45 : 1); }
-  def('kiosk', ks, { tint: true, dbl: true });
-}
-
-// which recording a metal thing makes when the lapa hits it (src/sfx.js: one for each kind of metal). A metal thing not listed here sounds like a sign, the lightest and most general of the four.
-const METAL = {
-  bin_big: 'metal-bin', bin_over: 'metal-bin', bin_small: 'metal-bin',   // the wheelie bins and the small street bin
-  busstop: 'metal-sign', scooter: 'metal-sign',                           // a sign on a thin pole, and thin sheet metal that clatters
-  lamp_pole: 'metal-pole', candelabra: 'metal-pole', utility_pole: 'metal-pole', signal: 'metal-pole', signal_arm: 'metal-pole', bollard: 'metal-pole', fontanella: 'metal-pole',
-};
 // ------------------------------------------------------------------ collision specs
 // c: circles [ox, oz, r] in model space (z forward). kind: park (a parked car), veh (launchable), scooter, bin, tree, bend, solid.
 // thr: closing speed in m/s above which the thing breaks, flies or falls. he/hc: body half extents and centre height for flights.
-const CAR_HE = (W, L) => [W / 2, 0.75, L / 2];
 const SPECS = {
   ...furniture.colliders,
-  // parked cars: yeeted like the traffic (src/traffic.js launch / stepFly), at 4 m/s of closing speed; below that they are pushed. L, W as the traffic type.
-  panda: { kind: 'park', c: [[0, 1.0, 0.85], [0, -1.0, 0.85]], m: 0.95, thr: 4, L: 3.65, W: 1.64 },
-  punto: { kind: 'park', c: [[0, 1.2, 0.9], [0, -1.2, 0.9]], m: 1.1, thr: 4, L: 4.06, W: 1.69 },
-  smart: { kind: 'park', c: [[0, 0.55, 0.8], [0, -0.55, 0.8]], m: 0.8, thr: 4, L: 2.69, W: 1.56 },
-  van: { kind: 'park', c: [[0, 1.3, 0.95], [0, 0, 0.95], [0, -1.3, 0.95]], m: 2.0, thr: 4, L: 4.45, W: 1.82 },
-  ape: { kind: 'park', c: [[0, 0.8, 0.78], [0, -0.7, 0.78]], m: 0.8, thr: 4, L: 3.2, W: 1.4 },       // the Ape and the Apetaxi are parked-car yeets too
-  apetaxi: { kind: 'park', c: [[0, 0.8, 0.78], [0, -0.7, 0.78]], m: 0.8, thr: 4, L: 3.2, W: 1.4 },
-  scooter: { kind: 'scooter', c: [[0, 0.35, 0.4], [0, -0.35, 0.4]], m: 0.28, thr: 1.2, fly: 7.5, he: [0.35, 0.55, 0.9], hc: 0.55 },
-  // light things: tip or bend below `fly`, knocked flying above it (yeet: same balloon rule as the other flying props); they lie where they land and the tile puts them back after a while
-  ficus: { kind: 'tree', c: [[0, 0, 1.1]], thr: 13.9, H: 9, crown: 4.8 },
-  tree: { kind: 'tree', c: [[0, 0, 0.3]], thr: 9.7, H: 6, crown: 3.4 },
-  orange: { kind: 'tree', c: [[0, 0, 0.22]], thr: 8.3, H: 4.5, crown: 1.8 },
-  pine: { kind: 'tree', c: [[0, 0, 0.45]], thr: 11, H: 11, crown: 4.5 },
-  plane: { kind: 'tree', c: [[0, 0, 0.4]], thr: 12, H: 11, crown: 4.0 },
-  plane_bare: { kind: 'tree', c: [[0, 0, 0.36]], thr: 12, H: 7, crown: 3.4 },
-  holm: { kind: 'tree', c: [[0, 0, 0.5]], thr: 11, H: 8.5, crown: 4.8 },
-  plane_b: { kind: 'tree', c: [[0, 0, 0.4]], thr: 12, H: 11, crown: 4.0 },
-  plane_bare_b: { kind: 'tree', c: [[0, 0, 0.36]], thr: 12, H: 7, crown: 3.4 },
-  pine_b: { kind: 'tree', c: [[0, 0, 0.45]], thr: 11, H: 11, crown: 4.5 },
-  jacaranda: { kind: 'tree', c: [[0, 0, 0.3]], thr: 9.7, H: 7, crown: 3.4 },
-  holm_b: { kind: 'tree', c: [[0, 0, 0.5]], thr: 11, H: 8.5, crown: 4.8 },
-  aleppo: { kind: 'tree', c: [[0, 0, 0.3]], thr: 10, H: 8.5, crown: 2.6 },
-  palm_fan_a: { kind: 'tree', c: [[0, 0, 0.3]], thr: 9.7, H: 9, crown: 2.5 },
-  palm_fan_b: { kind: 'tree', c: [[0, 0, 0.3]], thr: 9.7, H: 13, crown: 2.5 },
-  palm_fan_c: { kind: 'tree', c: [[0, 0, 0.3]], thr: 9.0, H: 6.5, crown: 2.5 },
-  palm_date_a: { kind: 'tree', c: [[0, 0, 0.55]], thr: 11, H: 5, crown: 2.5 },
-  palm_date_b: { kind: 'tree', c: [[0, 0, 0.52]], thr: 11, H: 7.5, crown: 2.5 },
-  billboard: { kind: 'solid', c: [[-2.2, 0, 0.3], [2.2, 0, 0.3]] },
-  signal: { kind: 'bend', c: [[0, 0, 0.2]], thr: 6.5, tilt: 1.1, H: 3.5 },
-  signal_arm: { kind: 'bend', c: [[0, 0, 0.25]], thr: 8, tilt: 0.95, H: 5.5 },   // the mast arm: a taller, heavier pole
-  cafe_set: { kind: 'object', c: [[0, 0, 0.55]], thr: 2.2, m: 0.6, he: [0.7, 0.45, 0.7], hc: 0.45, ghost: true },     // table and wooden chairs
-  cafe_set_b: { kind: 'object', c: [[0, 0, 0.55]], thr: 2.2, m: 0.6, he: [0.7, 0.45, 0.7], hc: 0.45, ghost: true },
-  sunbed: { kind: 'object', c: [[0, 0, 0.5]], thr: 1.5, m: 0.4, he: [0.35, 0.25, 0.9], hc: 0.25, ghost: true },
-  beach_umbrella: { kind: 'object', c: [[0, 0, 0.2]], thr: 2.5, m: 0.4, he: [0.5, 1.1, 0.5], hc: 1.1, ghost: true },
-  shrub: { kind: 'soft', c: [[0, 0, 0.6]], thr: 2.5, H: 1.2, crown: 0.9 },       // a bush: the lapa goes through it, slowed, in a puff of leaves
-  kiosk: { kind: 'solid', c: [[-0.8, 0, 1.1], [0.8, 0, 1.1]] },
-  hedge: { kind: 'hedge', c: [[-1.0, 0, 0.5], [0, 0, 0.5], [1.0, 0, 0.5]], thr: 1.8, H: 1.1, crown: 1.5 },   // a clipped hedge block (the Libertà ones): bursts into leaves and clumps above 1.8 m/s (effective, see src/fences.js) and leaves a gap for the session
-  fountain: { kind: 'solid', c: [[0, 0, 1.6]] },
-  smk_totem: { kind: 'solid', c: [[-0.9, 0, 0.2], [0.9, 0, 0.2]] },
-  // rubbish: soft things burst into debris, loose junk is launched like a light prop
-  bag_pile0: { kind: 'bags', c: [[0, 0, 0.75]], thr: 0.9, n: 3, slow: 0.03 },
-  bag_pile1: { kind: 'bags', c: [[0, 0, 0.8]], thr: 0.9, n: 4, slow: 0.04 },
-  bag_pile2: { kind: 'bags', c: [[0, 0, 0.85]], thr: 0.9, n: 5, slow: 0.05 },
-  bag_pile3: { kind: 'bags', c: [[0, 0, 1.1]], thr: 0.9, n: 7, slow: 0.07, remain: 0.25 },
-  mega0: { kind: 'bags', c: [[0, 1.0, 1.5]], thr: 0.9, n: 16, slow: 0.14, mega: true, remain: 0.4 },
-  mega1: { kind: 'bags', c: [[0, 1.0, 1.5]], thr: 0.9, n: 16, slow: 0.14, mega: true, remain: 0.4 },
-  mega2: { kind: 'bags', c: [[0, 1.0, 1.5]], thr: 0.9, n: 16, slow: 0.14, mega: true, remain: 0.4 },
-  mega_burnt0: { kind: 'bags', c: [[0, 1.0, 1.5]], thr: 0.9, n: 14, slow: 0.14, mega: true, remain: 0.5 },
-  mega_burnt1: { kind: 'bags', c: [[0, 1.0, 1.5]], thr: 0.9, n: 14, slow: 0.14, mega: true, remain: 0.5 },
-  cardboard: { kind: 'board', c: [[0.1, 0.2, 0.75]], thr: 0.9 },
-  litter0: { kind: 'bits', c: [[0, 0, 0.8]], thr: 1.6, bottles: 2 },
-  litter1: { kind: 'bits', c: [[0, 0, 0.8]], thr: 1.6, bottles: 2 },
-  litter_cafe: { kind: 'bits', c: [[0, 0, 0.8]], thr: 1.6 },
-  mwaste0: { kind: 'bits', c: [[0, 0, 0.9]], thr: 1.6, bottles: 1 },
-  mwaste1: { kind: 'bits', c: [[0, 0, 0.9]], thr: 1.6, bottles: 1 },
-  mcrates: { kind: 'object', c: [[0.2, 0, 0.6]], thr: 1.2, m: 0.5, he: [0.5, 0.42, 0.25], hc: 0.42, ghost: true },
-  dump_mattress: { kind: 'object', c: [[0, 0.4, 0.55]], thr: 0.9, m: 0.6, he: [0.45, 0.95, 0.2], hc: 0.95, ghost: true },
-  dump_fridge: { kind: 'object', c: [[0, 0, 0.45]], thr: 3.2, m: 1.2, he: [0.32, 0.83, 0.32], hc: 0.83, ghost: true },
-  dump_chair: { kind: 'object', c: [[0, 0, 0.3]], thr: 0.9, m: 0.2, he: [0.22, 0.47, 0.22], hc: 0.47, ghost: true },
-  dump_sofa: { kind: 'object', c: [[0, 0, 0.9]], thr: 2.5, m: 1.0, he: [0.9, 0.45, 0.4], hc: 0.45, ghost: true },
-  dump_wreck: { kind: 'object', c: [[0, 0, 0.6]], thr: 1.6, m: 0.3, he: [0.6, 0.2, 0.35], hc: 0.2, ghost: true },
+  ...parkedColliders,
 };
-// the real extent of the tree meshes (src/treegeo.js, at scale 1): the radius of the crown, and of the trunk with its buttress roots; SPECS.crown is a nominal value for sizing, not this
-const MESH_R = { ficus: 9.5, plane: 6.5, plane_bare: 4.5, pine: 6.5, holm: 5.2, jacaranda: 4.3, tree: 3.3, aleppo: 3.3, orange: 2.0, palm_date_a: 4.0, palm_date_b: 4.5, palm_fan_a: 3.4, palm_fan_b: 3.4, palm_fan_c: 3.0 };
-const BASE_R = { ficus: 2.0, plane: 0.6, plane_bare: 0.6, pine: 0.5, holm: 0.7, jacaranda: 0.4, tree: 0.35, aleppo: 0.35, orange: 0.3, palm_date_a: 0.55, palm_date_b: 0.6, palm_fan_a: 0.35, palm_fan_b: 0.35, palm_fan_c: 0.35 };
-const TREE_VARIANT = new Set(['plane', 'plane_bare', 'pine', 'holm']);   // models with a second individual (name + '_b')
-const TREE_LIKE = new Set(['jacaranda', 'holm_b', 'plane_b', 'plane_bare_b', 'pine_b', 'ficus', 'tree', 'holm', 'orange', 'pine', 'plane', 'plane_bare', 'aleppo', 'palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_date_b']);
-const SCALE_R = new Set(['jacaranda', 'holm_b', 'plane_b', 'plane_bare_b', 'pine_b', 'shrub', 'ficus', 'tree', 'holm', 'orange', 'pine', 'plane', 'plane_bare', 'aleppo', 'palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_date_b']);
-
-
-function makePhysics(env) {
-  const { inB, gy, scene } = env;
-  let nColl = 0;
-  const PR = 0.74, PAX = 0.72, I_YAW = 1.7, E = 0.25, G = 9.8;
-  const up = new THREE.Vector3(0, 1, 0), mA = new THREE.Matrix4(), mB = new THREE.Matrix4(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), vA = new THREE.Vector3(), vB = new THREE.Vector3(), sA = new THREE.Vector3();
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const wrapPi = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
-  const cellIJ = (i, j) => (i + 4096) * 8192 + (j + 4096);   // whole city: x within +-6.7 km, z within -12 .. +5.6 km
-  const cellK = (x, z) => cellIJ(Math.floor(x / 8), Math.floor(z / 8));
-  const grid = new Map();
-  const pgrid = new Map();   // the parked cars alone, in the same cells and the same order: the traffic asks for them at every vehicle and step (parked.near), and they are one prop in many
-  const isPark = c => c.sp !== undefined && c.sp.kind === 'park';
-  const pocc = new Uint16Array(65536);   // how many of them stand in each cell, the cells folded onto a 2 km square: most cells asked about hold none, and a zero here says so without a Map lookup
-  const pslot = k => ((k >> 13) & 255) << 8 | (k & 255);
-  const gAdd = c => { const k = cellK(c.x, c.z); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(c); c.gk = k; if (isPark(c)) { let b = pgrid.get(k); if (!b) pgrid.set(k, b = []); b.push(c); pocc[pslot(k)]++; } };
-  const gDel = c => {
-    const a = grid.get(c.gk); if (a) { const i = a.indexOf(c); if (i >= 0) a.splice(i, 1); }
-    const b = pgrid.get(c.gk); if (b) { const i = b.indexOf(c); if (i >= 0) { b.splice(i, 1); pocc[pslot(c.gk)]--; } }
-  };
-  let simT = 0, tick = 0, lastShout = -9, camPos = null;
-  const dirty = new Set(), dyn = [], broken = new Set(), goneHedge = new Set();   // goneHedge: hedge blocks burst this session, by position (they survive the tile unloading)
-  const hedgeKey = c => Math.round(c.x0 * 4) + ',' + Math.round(c.z0 * 4);
-  const stats = { yeeted: 0, tipped: 0, trees: 0, bent: 0, scooters: 0 };
-
-  // ---- debris pools: bags, cardboard sheets, bottles (all stay until their owner resets), leaves and litter bits (expire)
-  // `count` starts at 0 and grows with what has been spawned (spawnIdx): nothing is drawn for an empty pool, instead of every instance at scale 0 through the vertex shader
-  const mkPool = (geo, n, castShadow, tinted = true) => {
-    const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: false, roughness: 0.9, side: THREE.DoubleSide }), n);
-    im.frustumCulled = false; im.castShadow = castShadow; im.receiveShadow = true; im.count = 0; im.userData.cap = n;
-    mA.makeScale(0, 0, 0); for (let i = 0; i < n; i++) { im.setMatrixAt(i, mA); if (tinted) im.setColorAt(i, new THREE.Color(1, 1, 1)); }
-    scene.add(im); return im;
-  };
-  const spawnIdx = (im, n) => { const i = n % im.userData.cap; if (i >= im.count) im.count = i + 1; return i; };
-  const rnd = Math.random, r2 = (a, b) => a + rnd() * (b - a);
-  const bagGeo = (() => { const g = new THREE.IcosahedronGeometry(0.2, 0); g.scale(1.15, 0.8, 1); return g; })();
-  const boardGeo = new THREE.BoxGeometry(0.7, 0.025, 0.5);
-  const bottleGeo = (() => { const g = new THREE.CylinderGeometry(0.035, 0.035, 0.24, 5); g.rotateZ(Math.PI / 2); return g; })();   // lies along x
-  const leafGeo = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.12, 0, -0.08, 0.12, 0, -0.08, 0.12, 0, 0.1, -0.12, 0, -0.08, 0.12, 0, 0.1, -0.12, 0, 0.1], 3)); g.computeVertexNormals(); return g; })();
-  const leafPool = mkPool(leafGeo, 700, false);
-  const leaves = []; let leafN = 0;
-  const BAGC = ['#1b1b1e', '#2a2a30', '#d8d9d4', '#e6e6e0', '#9fc0d8', '#d9a0b0', '#9ec9a0', '#d9892a', '#c9c3b0', '#3a6f9a', '#17181b'].map(h => new THREE.Color(h));
-  const BOARDC = ['#a98558', '#b8966a', '#9a7a4e'].map(h => new THREE.Color(h));
-  const BOTC = ['#9ec4d4', '#3f7a5a', '#d8d8d0', '#7a4a22'].map(h => new THREE.Color(h));
-  const LEAFC = ['#4a7a30', '#5f8a3a', '#7aa04a', '#3f6a2a'].map(h => new THREE.Color(h));
-  const BITC = ['#e6e3d8', '#cfd6dc', '#d9c9a0', '#b8966a', '#e9e5d8', '#9ec4d4'].map(h => new THREE.Color(h));
-  const mkDebris = (geo, n, kind, cast) => ({ im: mkPool(geo, n, cast), items: [], n: 0, dirty: false, kind, cols: kind === 'bag' ? BAGC : kind === 'board' ? BOARDC : BOTC });
-  const DEB = { bag: mkDebris(bagGeo, 560, 'bag', false), board: mkDebris(boardGeo, 160, 'board', false), bottle: mkDebris(bottleGeo, 140, 'bottle', false) };
-  const spawnDeb = (kind, c, init) => {
-    const D2 = DEB[kind], idx = spawnIdx(D2.im, D2.n++); let it = D2.items.find(q => q.idx === idx); if (!it) D2.items.push(it = { idx });
-    Object.assign(it, { rest: false, hidden: false, owner: c, tilt: 0, tv: 0, spin: 0, roll: 0, rot: rnd() * 6.28, s: 1 }, init);
-    D2.im.setColorAt(idx, init.col || D2.cols[(rnd() * D2.cols.length) | 0]); D2.im.instanceColor.needsUpdate = true; D2.dirty = true; return it;
-  };
-  // bursts fly away from the lapa: (nx,nz) points from the prop to the car, v is the car's velocity
-  const burstV = (nx, nz, vc, k, pc) => [-nx * vc * k + pc.vx * 0.3 + (rnd() - 0.5) * 3, -nz * vc * k + pc.vz * 0.3 + (rnd() - 0.5) * 3];
-  const spawnBags = (c, n, nx, nz, vc = 3, pc = { vx: 0, vz: 0 }, small = false) => {
-    for (let i = 0; i < n; i++) {
-      const [vx, vz] = burstV(nx, nz, vc, 0.35 + rnd() * 0.5, pc);
-      spawnDeb('bag', c, { x: c.x + (rnd() - 0.5) * 1.2, y: gy(c.x, c.z) + 0.5 + rnd() * 0.7, z: c.z + (rnd() - 0.5) * 1.2, vx, vy: 2 + rnd() * 3.5, vz, s: small ? r2(0.45, 0.8) : r2(0.6, 0.95), spin: (rnd() - 0.5) * 8 });
-    }
-  };
-  const spawnBoards = (c, n, nx, nz, vc, pc) => {
-    for (let i = 0; i < n; i++) { const [vx, vz] = burstV(nx, nz, vc, 0.3 + rnd() * 0.4, pc); spawnDeb('board', c, { x: c.x + (rnd() - 0.5), y: gy(c.x, c.z) + 0.4 + rnd() * 0.6, z: c.z + (rnd() - 0.5), vx, vy: 2 + rnd() * 3, vz, tv: (rnd() - 0.5) * 14, tilt: rnd() * 3, spin: (rnd() - 0.5) * 7, s: r2(0.7, 1.2) }); }
-  };
-  const spawnBottles = (c, n, nx, nz, vc, pc) => {
-    for (let i = 0; i < n; i++) { const [vx, vz] = burstV(nx, nz, vc, 0.5 + rnd() * 0.6, pc); spawnDeb('bottle', c, { x: c.x + (rnd() - 0.5) * 0.8, y: gy(c.x, c.z) + 0.3, z: c.z + (rnd() - 0.5) * 0.8, vx, vy: 1 + rnd() * 2.5, vz, s: 1 }); }
-  };
-  const spawnBits = (c, n, nx, nz, vc, pc) => {   // light litter puffs up and flutters down
-    for (let i = 0; i < n; i++) {
-      const idx = spawnIdx(leafPool, leafN++); let l = leaves.find(q => q.idx === idx); if (!l) leaves.push(l = { idx });
-      const [vx, vz] = burstV(nx, nz, vc, 0.3 + rnd() * 0.5, pc);
-      Object.assign(l, { x: c.x + (rnd() - 0.5), y: gy(c.x, c.z) + 0.2, z: c.z + (rnd() - 0.5), vx, vy: 1.5 + rnd() * 3, vz, rot: rnd() * 6, spin: (rnd() - 0.5) * 12, age: 0, life: 3 + rnd() * 2.5, s: r2(0.5, 0.9), gone: false });
-      leafPool.setColorAt(idx, BITC[(rnd() * BITC.length) | 0]); leafPool.instanceColor.needsUpdate = true;
-    }
-  };
-  const spawnLeaves = (c, dx, dz, n = 16, big = 1) => {
-    const sp = c.sp;
-    for (let i = 0; i < n; i++) {
-      const idx = spawnIdx(leafPool, leafN++), a = Math.random() * 6.283, r = Math.random() * sp.crown * c.s * 0.7;
-      let l = leaves.find(q => q.idx === idx); if (!l) leaves.push(l = { idx });
-      Object.assign(l, { x: c.x + Math.cos(a) * r, y: gy(c.x, c.z) + sp.H * c.s * (0.6 + Math.random() * 0.4), z: c.z + Math.sin(a) * r, vx: dx * Math.random() * 4 + (Math.random() - 0.5) * 4, vy: 1 + Math.random() * 3, vz: dz * Math.random() * 4 + (Math.random() - 0.5) * 4, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 9, age: 0, life: 2.5 + Math.random() * 2, s: (0.9 + Math.random() * 0.8) * big, gone: false });
-      leafPool.setColorAt(idx, LEAFC[(Math.random() * LEAFC.length) | 0]); leafPool.instanceColor.needsUpdate = true;
-    }
-  };
-
-  // ---- poses
-  const baseMatrix = (c, m) => m.compose(vA.set(c.x0, c.y0, c.z0), qA.setFromAxisAngle(up, c.rot0), sA.setScalar(c.s));
-  const goneMatrix = (c, m) => { const k = c.sp.remain || 0; return m.compose(vA.set(c.x0, c.y0, c.z0), qA.setFromAxisAngle(up, c.rot0), k ? sA.set(c.s * 1.1, c.s * k, c.s * 1.1) : sA.set(0, 0, 0)); };
-  function tiltMatrix(c, m) {
-    const sn = Math.sin(c.ang), a = vB.set(c.dz, 0, -c.dx);
-    qB.setFromAxisAngle(up, c.rot0); qA.setFromAxisAngle(a, c.ang).multiply(qB);
-    return m.compose(vA.set(c.x0 + c.dx * (c.slide || 0) * sn, c.y0 + (c.lift || 0) * sn, c.z0 + c.dz * (c.slide || 0) * sn), qA, sA.setScalar(c.s));
-  }
-  function flyMatrix(c, m) {
-    qA.copy(c.q); m.compose(vA.set(c.px, c.py, c.pz), qA, sA.setScalar(c.s));
-    return m.multiply(mB.makeTranslation(0, -c.sp.hc, 0));
-  }
-  // a parked car in the air or tumbling: yaw h, pitch and roll as the traffic writes them (src/traffic.js writeInstances)
-  function parkMatrix(c, m) {
-    const h = c.h, cc = Math.cos(h), s = Math.sin(h), cr = Math.cos(c.roll), sr = Math.sin(c.roll), pi = c.pitch, cp = Math.cos(pi), sp = Math.sin(pi), e = m.elements;
-    e[0] = cc * cr + s * sr * sp; e[1] = sr * cp; e[2] = -s * cr + cc * sr * sp; e[3] = 0;
-    e[4] = -cc * sr + s * cr * sp; e[5] = cr * cp; e[6] = s * sr + cc * cr * sp; e[7] = 0;
-    e[8] = s * cp; e[9] = -sp; e[10] = cc * cp; e[11] = 0;
-    e[12] = c.x; e[13] = gy(c.x, c.z) + c.fl.y; e[14] = c.z; e[15] = 1;
-    return m;
-  }
-  function poseInstance(c) {
-    if (c.st === 0) baseMatrix(c, mA); else if (c.st === 'gone') goneMatrix(c, mA); else if (c.st === 'fall' || c.st === 'down') tiltMatrix(c, mA); else if (c.st === 'pfly') parkMatrix(c, mA); else flyMatrix(c, mA);
-    c.im.setMatrixAt(c.i, mA); dirty.add(c.im);
-  }
-  const moved = new Set();
-  const grow = c => { if (!moved.has(c.im)) { moved.add(c.im); c.im.boundingSphere.radius += 60; } dirty.add(c); };   // the mesh's culling sphere has to cover where the car may go
-  const touch = c => { if (!moved.has(c.im)) { moved.add(c.im); c.im.boundingSphere.radius += 45; } broken.add(c); c.tb = simT; dirty.add(c); };
-
-  // ---- state changes
-  function startFall(c, nx, nz, vc, target, o = {}) {   // n points from obstacle to car; thing falls away from the car
-    const dx = -nx, dz = -nz;
-    Object.assign(c, { st: 'fall', dx, dz, ang: 0, av: 0.6 + vc * 0.12, tgt: target, slide: o.slide || 0, lift: o.lift || 0 });
-    gDel(c); dyn.push(c); touch(c);
-  }
-  // sets c flying away from the car with a spin (n points from the thing to the car, vc is the closing speed); o scales it for a loose piece: v speed, up lift, spin, side random sideways speed
-  const SCOOT = { up: 1.2 };
-  function launch(c, nx, nz, vc, pc, o = {}) {
-    const sp = c.sp, mv = sp.m * 0.6, e = 0.55, vo = vc * (1 + e) / (1 + mv) * 1.25 * (o.v || 1), sd = o.side || 0;
-    // fly from the current pose
-    if (c.st === 0) { c.q = new THREE.Quaternion().setFromAxisAngle(up, c.rot0); c.px = c.x0; c.py = c.y0 + sp.hc * c.s; c.pz = c.z0; }
-    Object.assign(c, { st: 'fly', vx: -nx * vo + pc.vx * 0.25 + (Math.random() - 0.5) * sd, vz: -nz * vo + pc.vz * 0.25 + (Math.random() - 0.5) * sd, vy: clamp(2.6 + vc * 0.32, 3, 9) * (o.up || 1), settle: 0 });
-    const k = clamp(vc * 0.35, 1, 5) * (o.spin || 1);
-    c.w = new THREE.Vector3((Math.random() - 0.5) * k * 1.6 + nz * k * 0.8, (Math.random() - 0.5) * k * 1.2, (Math.random() - 0.5) * k * 1.6 - nx * k * 0.8);
-  }
-  function yeet(c, nx, nz, vc, pc) {
-    const sp = c.sp, mv = sp.m * 0.6, e = 0.55;
-    launch(c, nx, nz, vc, pc, sp.kind === 'scooter' ? SCOOT : undefined);
-    gDel(c); if (!dyn.includes(c)) dyn.push(c); touch(c); stats.yeeted++;
-    // player loses momentum
-    const dv = vc * (1 - mv * e) / (1 + mv), loss = vc - dv;
-    pc.vx += nx * loss; pc.vz += nz * loss; pc.vf = pc.vx * Math.sin(pc.th) + pc.vz * Math.cos(pc.th);
-    if (simT - lastShout > 1.2) { lastShout = simT; try { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: c.x, y: c.py || c.y0 + 1, z: c.z, follow: () => c.dead ? null : { x: c.x, y: c.py || c.y0 + 1, z: c.z } } })); } catch (err) { /* no events */ } }
-  }
-  // A loose piece that is not a tile prop (a market stall's frame, canopy and crates, src/markets.js): p = { im, i, x0, y0, z0, rot0, s, sp: { m, he, hc, ghost } }, an instance of any
-  // InstancedMesh. Thrown like a yeeted object (same speeds and spin, o scales them), it lands and lies where it falls: it is never put back, and nothing hits it again.
-  function throwPiece(p, nx, nz, vc, pc, o) {
-    launch(p, nx, nz, vc, pc, o); if (!dyn.includes(p)) dyn.push(p); grow(p); stats.yeeted++;
-  }
-  // a lump of loose goods (an orange, a fish, a ham): one of the bag pool's balls, s times a bag, in a colour; it lies where it lands
-  const lump = (x, y, z, vx, vy, vz, s, col) => spawnDeb('bag', null, { x, y, z, vx, vy, vz, s, spin: (rnd() - 0.5) * 9, col });
-  // ---- parked cars: the traffic's yeet (src/traffic.js launch / stepFly), then they stay where they land
-  const shoutAt = c => {
-    try { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: c.x, y: gy(c.x, c.z) + 1.4, z: c.z, follow: () => c.dead ? null : { x: c.x, y: gy(c.x, c.z) + (c.fl ? c.fl.y : 0) + 1.4, z: c.z } } })); } catch (err) { /* no events */ }
-  };
-  const keepSlot = c => PARKED_MOVED.set(c.slot, { x: c.x, z: c.z, h: c.st === 'pfly' ? c.h : c.rot });
-  // quiet: a vehicle of the traffic did it, not the lapa: no police chaos (the lapa's yeet and its chain reactions raise it, as with a traffic car)
-  function startParkFly(c, vx, vz, vy, chain, quiet) {
-    const sg = () => rnd() < 0.5 ? -1 : 1;
-    c.st = 'pfly'; gDel(c); if (!dyn.includes(c)) dyn.push(c);
-    c.fl = { vx, vz, vy, y: 0.15, yaw: sg() * (2 + rnd() * 4), sp: (rnd() - 0.5) * 7, sr: sg() * (3 + rnd() * 6), bounces: 0, phase: 0, t: 0, chain, hit: new Set(), quiet };
-    c.h = c.rot; c.pitch = 0; c.roll = 0; grow(c); stats.yeeted++;
-    if (!quiet) { try { dispatchEvent(new CustomEvent('pd-yeet', { detail: { kind: chain ? 'chain' : 'yeet' } })); } catch (err) { /* no events */ } }
-  }
-  // (vx, vz): the velocity of whatever hit it, rel: the closing speed
-  function launchParkV(c, nx, nz, rel, vx, vz, pen, quiet) {
-    const sc = c.sp.m <= 1.3 ? 1 : 0.65, pv = hyp2(vx, vz) || 1;
-    let ux = -nx * 0.45 + vx / pv * 0.55, uz = -nz * 0.45 + vz / pv * 0.55; const um = hyp2(ux, uz) || 1; ux /= um; uz /= um;
-    const hs = clamp(rel * 1.3 + 3, 6, 28) * sc;
-    startParkFly(c, ux * hs, uz * hs, clamp(4.5 + rel * 0.55, 5.5, 12.5) * sc, 0, quiet);
-    c.x -= nx * pen; c.z -= nz * pen;
-    shoutAt(c);
-  }
-  function launchPark(c, nx, nz, rel, pc, pen) {
-    launchParkV(c, nx, nz, rel, pc.vx, pc.vz, pen, false);
-    const j = 0.1 * rel; pc.vx += nx * j; pc.vz += nz * j; pc.vf = pc.vx * Math.sin(pc.th) + pc.vz * Math.cos(pc.th);   // the lapa only gets a light knock
-  }
-  parked.near = (x, z, r, out) => {
-    out.length = 0;
-    const i0 = Math.floor((x - r) / 8), i1 = Math.floor((x + r) / 8), j0 = Math.floor((z - r) / 8), j1 = Math.floor((z + r) / 8);
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const k = cellIJ(i, j); if (pocc[pslot(k)] === 0) continue;
-      const lst = pgrid.get(k); if (lst === undefined) continue;
-      for (let q = 0; q < lst.length; q++) { const c = lst[q]; if (c.st === 0 && c.sp.kind === 'park' && !c.dead) out.push(c); }
-    }
-    return out.length;
-  };
-  parked.take = c => {
-    if (!c || c.dead || c.st !== 0 || c.sp?.kind !== 'park' || !c.im) return false;
-    const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), rotation = new THREE.Quaternion(), scale = new THREE.Vector3(), color = new THREE.Color(0xffffff);
-    c.im.getMatrixAt(c.i, matrix); matrix.decompose(position, rotation, scale); c.im.getColorAt(c.i, color);
-    const stolen = { model: c.model, x: c.x, y: c.y0, z: c.z, rot: c.rot, geometry: c.im.geometry, material: c.im.material, color, scale: [scale.x, scale.y, scale.z], length: c.sp.L * Math.abs(scale.z), width: c.sp.W * Math.abs(scale.x) };
-    PARKED_TAKEN.add(c.slot);
-    c.st = 'gone'; c.dead = true; gDel(c); poseInstance(c);
-    return stolen;
-  };
-  parked.bump = (c, nx, nz, pen, rel, vx, vz, mv, quiet) => {
-    if (c.st !== 0 || c.dead) return 0;
-    if (rel * Math.min(1, mv / c.sp.m) >= (quiet ? 7 : c.sp.thr)) { launchParkV(c, nx, nz, rel, vx, vz, pen, quiet); return 2; }   // (a scooter does not launch a car, and a car scraping past one at walking speed only pushes it: it takes a ram, 7 m/s, to launch)
-    const x = c.x - nx * pen * (mv / (mv + c.sp.m)), z = c.z - nz * pen * (mv / (mv + c.sp.m));
-    if (inB(x, z)) return 0;
-    c.x = x; c.z = z; c.x0 = x; c.z0 = z; c.y0 = gy(x, z);
-    const k = cellK(x, z); if (k !== c.gk) { gDel(c); gAdd(c); }
-    grow(c); keepSlot(c);
-    return 1;
-  };
-  // below the launch speed a parked car is pushed (the lapa and the car share the overlap by mass), unless a wall is behind it
-  function nudgePark(c, nx, nz, pen, arm, pc) {
-    const mv = c.sp.m, shV = 1 / (1 + mv), shP = mv / (1 + mv), x = c.x - nx * pen * shV, z = c.z - nz * pen * shV;
-    if (inB(x, z)) { solid(pc, c, nx, nz, pen, arm); return; }
-    solid(pc, c, nx, nz, pen * shP, arm);
-    c.x = x; c.z = z; c.x0 = x; c.z0 = z; c.y0 = gy(x, z);
-    const k = cellK(x, z); if (k !== c.gk) { gDel(c); gAdd(c); }
-    grow(c); keepSlot(c);
-  }
-  function stepPark(c, dt) {
-    const f = c.fl, sp = c.sp;
-    f.t += dt;
-    const restY = 0.5 * (Math.abs(Math.sin(c.roll)) * sp.W * 0.9 + Math.abs(Math.sin(c.pitch)) * sp.L * 0.2);
-    if (f.phase === 0) {   // in the air or sliding
-      f.vy -= G * dt; f.y += f.vy * dt;
-      c.x += f.vx * dt; c.z += f.vz * dt;
-      c.h += f.yaw * dt; c.pitch += f.sp * dt; c.roll += f.sr * dt;
-      const speed = hyp2(f.vx, f.vz);
-      if (f.y <= restY) {
-        f.y = restY;
-        if (f.vy < -1.8) { f.vy = -f.vy * 0.42; f.vx *= 0.72; f.vz *= 0.72; f.yaw *= 0.6; f.sp *= 0.5; f.sr *= 0.55; f.bounces++; }
-        else {
-          f.vy = 0; const k = Math.exp(-2.4 * dt); f.vx *= k; f.vz *= k; f.yaw *= Math.exp(-3 * dt); f.sp *= Math.exp(-5 * dt); f.sr *= Math.exp(-5 * dt);
-          if (speed < 0.6) { f.phase = 1; f.t = 0; c.roll = wrapPi(c.roll); c.pitch = wrapPi(c.pitch); }
-        }
-      }
-      if (f.y < 1.2 && speed > 5 && f.chain < 3) {   // chain reaction: it hits the next parked car on the way
-        const i0 = Math.floor(c.x / 8), j0 = Math.floor(c.z / 8);
-        hunt: for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) {
-          const lst = grid.get(cellIJ(i, j)); if (!lst) continue;
-          for (const o of lst) {
-            if (o === c || o.st !== 0 || o.sp.kind !== 'park' || f.hit.has(o)) continue;
-            const dx = o.x - c.x, dz = o.z - c.z, rr = (sp.L + o.sp.L) * 0.32;
-            if (dx * dx + dz * dz > rr * rr) continue;
-            f.hit.add(o);
-            const k = (o.sp.m <= 1.3 ? 0.8 : 0.5) * (sp.m >= 1.5 ? 1.1 : 1), d = hyp2(dx, dz) || 1;
-            startParkFly(o, (f.vx * 0.7 + dx / d * speed * 0.3) * k, (f.vz * 0.7 + dz / d * speed * 0.3) * k, (3.2 + speed * 0.25) * k, f.chain + 1, f.quiet);
-            f.vx *= 0.55; f.vz *= 0.55; shoutAt(o);
-            break hunt;
-          }
-        }
-      }
-      if (inB(c.x, c.z)) { c.x -= f.vx * dt; c.z -= f.vz * dt; f.vx *= -0.3; f.vz *= -0.3; }   // houses stop it
-    } else if (f.phase === 1) {   // lying there for a moment, then it rights itself with a hop (and stays where it is)
-      if (f.t > (Math.abs(c.roll) > 0.35 || Math.abs(c.pitch) > 0.35 ? 1.8 : 0.5)) { f.phase = 2; f.t = 0; f.r0 = c.roll; f.p0 = c.pitch; }
-    } else {
-      const u = Math.min(1, f.t / 0.7), e = u * u * (3 - 2 * u);
-      c.roll = f.r0 * (1 - e); c.pitch = f.p0 * (1 - e); f.y = 0.45 * Math.sin(u * Math.PI);
-      if (u >= 1) {   // parked again, here: it can be hit once more, and it is still here when its tile is built again
-        c.st = 0; c.fl = null; c.roll = 0; c.pitch = 0; c.rot = c.rot0 = wrapPi(c.h);
-        c.x0 = c.x; c.z0 = c.z; c.y0 = gy(c.x, c.z); gAdd(c);
-        const i = dyn.indexOf(c); if (i >= 0) dyn.splice(i, 1);
-        keepSlot(c); dirty.add(c);
-        return;
-      }
-    }
-    dirty.add(c);
-  }
-  function solid(pc, c, nx, nz, pen, arm) {
-    pc.x += nx * pen; pc.z += nz * pen;
-    const vn = pc.vx * nx + pc.vz * nz;
-    if (vn < 0) {
-      const j = -(1 + E) * vn / (1 + arm * arm / I_YAW);
-      pc.vx += j * nx; pc.vz += j * nz; pc.w = clamp((pc.w || 0) + clamp(j * arm / I_YAW * 0.7, -1.6, 1.6), -3.2, 3.2);
-      pc.vf = pc.vx * Math.sin(pc.th) + pc.vz * Math.cos(pc.th);
-    }
-  }
-  const slow = (pc, nx, nz, f) => { const vn = pc.vx * nx + pc.vz * nz; if (vn < 0) { pc.vx -= vn * nx * f; pc.vz -= vn * nz * f; pc.vf = pc.vx * Math.sin(pc.th) + pc.vz * Math.cos(pc.th); } };
-
-  function junk(pc, c, nx, nz, vc) {
-    const sp = c.sp;
-    if (sp.kind === 'object') { yeet(c, nx, nz, vc, pc); stats.junk = (stats.junk || 0) + 1; return; }
-    c.st = 'gone'; gDel(c); touch(c); stats.junk = (stats.junk || 0) + 1;
-    if (sp.kind === 'bags') {
-      spawnBags(c, sp.n, nx, nz, vc, pc, true);
-      if (sp.mega) { spawnBoards(c, 3, nx, nz, vc, pc); spawnBottles(c, 4, nx, nz, vc, pc); spawnBits(c, 14, nx, nz, vc, pc); }
-      else if (rnd() < 0.5) spawnBits(c, 4, nx, nz, vc, pc);
-      slow(pc, nx, nz, sp.slow || 0.04);
-    } else if (sp.kind === 'board') { spawnBoards(c, 3, nx, nz, vc, pc); slow(pc, nx, nz, 0.03); }
-    else { spawnBits(c, 9, nx, nz, vc, pc); if (sp.bottles) spawnBottles(c, sp.bottles, nx, nz, vc, pc); }
-  }
-  function hit(pc, c, nx, nz, pen, arm) {
-    const sp = c.sp, vc = -(pc.vx * nx + pc.vz * nz);
-    const snd = name => sfx(name, clamp(0.35 + vc / 14, 0.35, 1.2));   // louder with the speed of the blow
-    const clang = () => snd(METAL[MODELS[c.model]?.base ?? c.model] || 'metal-sign');
-    switch (sp.kind) {
-      case 'veh':
-        if (c.st === 0 && vc >= sp.thr) { snd('crunch'); yeet(c, nx, nz, vc, pc); return; }
-        break;
-      case 'park':
-        if (c.st === 0 && vc >= sp.thr) { snd('crunch'); launchPark(c, nx, nz, vc, pc, pen); return; }
-        if (c.st === 0) { nudgePark(c, nx, nz, pen, arm, pc); return; }
-        break;
-      case 'scooter':
-        if (c.st === 0 && vc >= (sp.fly)) { clang(); yeet(c, nx, nz, vc, pc); return; }
-        if (c.st === 0 && vc >= sp.thr) {
-          clang();
-          // topple sideways, away from the side the lapa came from
-          const rx = Math.cos(c.rot), rz = -Math.sin(c.rot), side = (nx * rx + nz * rz) > 0 ? -1 : 1;
-          startFall(c, rx * side * -1 * -1, rz * side * -1 * -1, vc, 1.5, { lift: 0.3, slide: 0.2 });
-          c.dx = rx * side; c.dz = rz * side; stats.scooters++; slow(pc, nx, nz, 0.15); return;
-        }
-        break;
-      case 'bin':
-        if (c.st === 0 && sp.fly && vc >= sp.fly) { clang(); spawnBags(c, sp.bags, nx, nz, vc, pc); yeet(c, nx, nz, vc, pc); stats.tipped++; return; }   // hard enough: the whole bin goes
-        if (c.st === 0 && vc >= sp.thr) {
-          clang(); startFall(c, nx, nz, vc, 1.57, { lift: 0.55, slide: 0.9 }); spawnBags(c, sp.bags, nx, nz, vc, pc); stats.tipped++; slow(pc, nx, nz, 0.12); return;
-        }
-        break;
-      case 'bags': case 'board': case 'bits': case 'object':
-        if (c.st === 0 && vc >= sp.thr) { snd(sp.kind === 'bags' ? 'rustle' : 'tock'); junk(pc, c, nx, nz, vc); return; }
-        if (sp.kind !== 'object') return;    // soft: the lapa just drives through rubbish below the threshold
-        break;
-      case 'soft':   // a bush: through it, slowed, a puff of leaves
-        if (c.st === 0 && vc >= sp.thr && simT - (c.tsoft || -9) > 1) { c.tsoft = simT; snd('rustle'); spawnLeaves(c, -nx, -nz); stats.soft = (stats.soft || 0) + 1; }
-        slow(pc, nx, nz, 0.012); return;
-      case 'hedge':   // a clipped hedge block: bursts into a puff of leaves and a few clumps, the gap stays for the session (the tile puts it back gone when it loads again)
-        if (c.st === 0 && Math.hypot(vc, 0.55 * Math.sqrt(Math.max(0, pc.vx * pc.vx + pc.vz * pc.vz - vc * vc))) >= sp.thr) {   // effective speed: the glancing part counts too
-          snd('rustle'); c.st = 'gone'; gDel(c); goneHedge.add(hedgeKey(c)); poseInstance(c);
-          spawnLeaves(c, -nx, -nz, 30, 1); spawnLeaves(c, -nx, -nz, 7, 2.6); slow(pc, nx, nz, 0.12); stats.hedges = (stats.hedges || 0) + 1;
-          try { dispatchEvent(new CustomEvent('pd-fence', { detail: { x: c.x, z: c.z, kind: 'hedge' } })); } catch (err) { /* no events */ }
-          return;
-        }
-        break;
-      case 'tree':
-        if (c.st === 0 && vc >= sp.thr) { snd('rustle'); startFall(c, nx, nz, vc, 1.5); spawnLeaves(c, -nx, -nz); stats.trees++; slow(pc, nx, nz, 0.4); return; }
-        break;
-      case 'bend':
-        if (c.st === 0 && sp.fly && vc >= sp.fly) { clang(); yeet(c, nx, nz, vc, pc); stats.bent++; return; }   // the light ones (signs on thin poles, the small bin) are torn out
-        if (c.st === 0 && vc >= sp.thr) { clang(); startFall(c, nx, nz, vc, sp.tilt); stats.bent++; slow(pc, nx, nz, 0.18); return; }
-        break;
-      default: break;
-    }
-    solid(pc, c, nx, nz, pen, arm);
-  }
-
-  // ---- dynamics
-  const qd = new THREE.Quaternion(), ax = new THREE.Vector3(), mm = new THREE.Matrix4();
-  function stepFly(c, dt) {
-    c.vy -= G * dt;
-    let nx = c.px + c.vx * dt, nz = c.pz + c.vz * dt;
-    if (inB(nx, nz)) { c.vx *= -0.3; c.vz *= -0.3; nx = c.px; nz = c.pz; }
-    c.px = nx; c.pz = nz; c.py += c.vy * dt;
-    const wl = c.w.length();
-    if (wl > 1e-4) { qd.setFromAxisAngle(ax.copy(c.w).multiplyScalar(1 / wl), wl * dt); c.q.premultiply(qd); }
-    const he = c.sp.he; mm.makeRotationFromQuaternion(c.q); const e = mm.elements;
-    const low = Math.abs(e[1]) * he[0] + Math.abs(e[5]) * he[1] + Math.abs(e[9]) * he[2];
-    const ground = gy(c.px, c.pz);
-    if (c.py - low < ground) {
-      c.py = ground + low;
-      if (c.vy < 0) c.vy = -c.vy * 0.28;
-      c.vx *= 0.82; c.vz *= 0.82; c.w.multiplyScalar(0.7);
-      if (Math.abs(c.vy) < 1.1 && hyp2(c.vx, c.vz) < 2.2) c.settle = (c.settle || 0) + dt;
-    }
-    if (c.settle > 0.15) { // blend to the nearest resting pose
-      c.vx *= 0.9; c.vz *= 0.9; c.vy = 0; c.w.set(0, 0, 0);
-      let best = 0, sg = 1, bi = 1;
-      for (let k = 0; k < 3; k++) { const v = Math.abs(e[k * 4 + 1]); if (v > best) { best = v; bi = k; sg = Math.sign(e[k * 4 + 1]) || 1; } }
-      const axw = vA.set(e[bi * 4], e[bi * 4 + 1], e[bi * 4 + 2]).multiplyScalar(sg);
-      qd.setFromUnitVectors(axw, up); const target = qd.multiply(c.q.clone());
-      c.q.slerp(target, 0.15);
-      c.py += (ground + he[bi] - c.py) * 0.2;
-      if (best > 0.995 && hyp2(c.vx, c.vz) < 0.2) { // at rest: now a solid wreck
-        const ghost = c.sp.ghost; c.st = 'rest'; c.x = c.px; c.z = c.pz; c.circ = [[0, 0, Math.max(he[0], he[2]) * 0.8]]; c.sp = { kind: 'solid', c: c.circ, he: he, hc: c.sp.hc }; if (!ghost) gAdd(c);
-        const i = dyn.indexOf(c); if (i >= 0) dyn.splice(i, 1);
-      }
-    }
-    dirty.add(c);
-  }
-  function stepFall(c, dt) {
-    c.av += (3.2 + 5 * Math.sin(c.ang + 0.15)) * dt; c.ang += c.av * dt;
-    if (c.ang >= c.tgt) { c.ang = c.tgt; c.st = 'down'; const i = dyn.indexOf(c); if (i >= 0) dyn.splice(i, 1); }
-    dirty.add(c);
-  }
-  function stepDebris(dt) {
-    for (const k in DEB) {
-      const D2 = DEB[k];
-      for (const b of D2.items) {
-        if (b.rest || b.hidden) continue;
-        b.vy -= G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-        if (inB(b.x, b.z)) { b.x -= b.vx * dt; b.z -= b.vz * dt; b.vx *= -0.3; b.vz *= -0.3; }
-        const g0 = gy(b.x, b.z) + (k === 'bag' ? 0.1 * b.s : k === 'board' ? 0.02 : 0.035);
-        if (k === 'board') b.tilt += b.tv * dt;
-        b.rot += b.spin * dt;
-        if (b.y < g0) {
-          b.y = g0; b.vy = -b.vy * (k === 'bag' ? 0.3 : 0.25);
-          const f = k === 'bottle' ? 0.985 : k === 'board' ? 0.9 : 0.7; b.vx *= f; b.vz *= f; b.spin *= 0.9;
-          if (k === 'board') { b.tv *= 0.5; b.tilt += (Math.round(b.tilt / Math.PI) * Math.PI - b.tilt) * 0.3; }
-          if (k === 'bottle') { const sp = hyp2(b.vx, b.vz); b.roll += sp * dt / 0.035; if (sp > 0.05) b.rot = Math.atan2(b.vx, b.vz); if (sp < 0.12 && Math.abs(b.vy) < 0.5) b.rest = true; }
-          else if (Math.abs(b.vy) < 0.6 && hyp2(b.vx, b.vz) < 0.8) { b.rest = true; if (k === 'board') b.tilt = Math.round(b.tilt / Math.PI) * Math.PI; }
-        } else if (k === 'bottle') b.roll += 6 * dt;
-        b.dirty = true; D2.dirty = true;
-      }
-    }
-    for (const l of leaves) {
-      if (l.age >= l.life) continue;
-      l.age += dt; l.vy += (-2.2 - l.vy * 1.6) * dt; l.vx *= 1 - 0.8 * dt; l.vz *= 1 - 0.8 * dt;
-      l.x += l.vx * dt; l.y += l.vy * dt; l.z += l.vz * dt; l.rot += l.spin * dt;
-      const g0 = gy(l.x, l.z) + 0.03; if (l.y < g0) { l.y = g0; l.vy = 0; l.spin *= 0.9; l.vx *= 0.8; l.vz *= 0.8; }
-      leafDirty = true;
-    }
-  }
-  let leafDirty = false;
-
-  function reset(c) {
-    broken.delete(c); const i = dyn.indexOf(c); if (i >= 0) dyn.splice(i, 1);
-    if (c.st === 'rest' || c.st === 0 || c.gk !== undefined) gDel(c);
-    c.st = 0; c.x = c.x0; c.z = c.z0; c.sp = SPECS[c.model]; c.circ = c.sp.c; gAdd(c);
-    for (const k in DEB) for (const b of DEB[k].items) if (b.owner === c) { b.owner = null; b.rest = true; b.hidden = true; b.dirty = true; DEB[k].dirty = true; }
-    baseMatrix(c, mA); c.im.setMatrixAt(c.i, mA); dirty.add(c.im);
-  }
-
-  function collidePlayer(pc, dt = 1 / 120) {
-    simT += dt;
-    if (dyn.length) for (let k = dyn.length - 1; k >= 0; k--) { const c = dyn[k]; if (c.st === 'fly') stepFly(c, dt); else if (c.st === 'fall') stepFall(c, dt); else if (c.st === 'pfly') stepPark(c, dt); }
-    if (DEB.bag.n || DEB.board.n || DEB.bottle.n || leaves.length) stepDebris(dt);
-    if (broken.size && (++tick % 60) === 0 && camPos) {
-      for (const c of broken) if (!c.dead && simT - c.tb > 25 && c.st !== 'fly' && c.st !== 'fall' && hyp2(c.x0 - camPos.x, c.z0 - camPos.z) > 80 && hyp2(c.x - camPos.x, c.z - camPos.z) > 80) reset(c);
-    }
-    const sn = Math.sin(pc.th), cs = Math.cos(pc.th);
-    for (let sg = 1; sg >= -1; sg -= 2) {
-      const a = sg * PAX, px = pc.x + sn * a, pz = pc.z + cs * a;
-      const i0 = Math.floor((px - 4) / 8), i1 = Math.floor((px + 4) / 8), j0 = Math.floor((pz - 4) / 8), j1 = Math.floor((pz + 4) / 8);
-      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-        const lst = grid.get(cellIJ(i, j)); if (!lst) continue;
-        for (let q = lst.length - 1; q >= 0; q--) {
-          const c = lst[q]; if (!c || c.dead || c.st === 'down' || c.st === 'fall' || c.st === 'fly' || c.st === 'pfly' || c.st === 'gone') continue;
-          const cr = Math.cos(c.rot), sr = Math.sin(c.rot), ss = c.s;
-          for (const [ox, oz, r0] of c.circ) {
-            const r = SCALE_R.has(c.model) ? r0 * ss : r0;
-            const wx = c.x + (ox * cr + oz * sr) * (c.st === 'rest' ? 0 : 1), wz = c.z + (-ox * sr + oz * cr) * (c.st === 'rest' ? 0 : 1);
-            let nx = px - wx, nz = pz - wz, d = hyp2(nx, nz); const rs = PR + r;
-            if (d >= rs) continue;
-            if (d < 1e-4) { nx = sn; nz = cs; d = 1e-4; } else { nx /= d; nz /= d; }
-            const arm = a * (cs * nx - sn * nz);
-            hit(pc, c, nx, nz, rs - d, arm);
-            break;
-          }
-        }
-      }
-    }
-  }
-
-  // called once per rendered frame: writes the matrices of everything that moved
-  function flush(cam) {
-    camPos = cam;
-    if (dirty.size) {
-      for (const d of dirty) { if (d.isInstancedMesh) d.instanceMatrix.needsUpdate = true; else poseInstance(d); }
-      for (const d of dirty) if (d.isInstancedMesh) d.instanceMatrix.needsUpdate = true;
-      dirty.clear();
-    }
-    for (const k in DEB) {
-      const D2 = DEB[k]; if (!D2.dirty) continue;
-      for (const b of D2.items) {
-        if (!b.dirty) continue; b.dirty = false;
-        if (b.hidden) { mA.makeScale(0, 0, 0); D2.im.setMatrixAt(b.idx, mA); continue; }
-        qA.setFromAxisAngle(up, b.rot);
-        if (k === 'board') qA.multiply(qB.setFromAxisAngle(vB.set(1, 0, 0), b.tilt)); else if (k === 'bottle') qA.multiply(qB.setFromAxisAngle(vB.set(1, 0, 0), b.roll));
-        mA.compose(vA.set(b.x, b.y, b.z), qA, sA.setScalar(b.s)); D2.im.setMatrixAt(b.idx, mA);
-      }
-      D2.im.instanceMatrix.needsUpdate = true; D2.dirty = false;
-    }
-    if (leafDirty) {
-      let live = false;
-      for (const l of leaves) {
-        if (l.age >= l.life) { if (!l.gone) { l.gone = true; mA.makeScale(0, 0, 0); leafPool.setMatrixAt(l.idx, mA); live = true; } continue; }
-        l.gone = false; live = true;
-        qB.setFromEuler(new THREE.Euler(l.age * 3 + l.rot, l.rot, l.age * 2)); mA.compose(vA.set(l.x, l.y, l.z), qB, sA.setScalar(l.s * Math.min(1, (l.life - l.age) * 2)));
-        leafPool.setMatrixAt(l.idx, mA);
-      }
-      leafPool.instanceMatrix.needsUpdate = true; if (!live) leafDirty = false;
-    }
-  }
-  // tiles bring and take their colliders (c.im is the tile's instanced mesh for that model and cell)
-  function add(list, meshOf) {
-    for (const c of list) {
-      c.im = meshOf[c.model + '|' + c.key];
-      if (c.im) { gAdd(c); nColl++; if (c.model === 'hedge' && goneHedge.has(hedgeKey(c))) { c.st = 'gone'; gDel(c); poseInstance(c); } }
-    }
-  }
-  function remove(list) {
-    for (const c of list) {
-      if (c.st === 'pfly') keepSlot(c);   // a car in the air when its tile goes: it comes back where it was
-      c.dead = true; if (c.gk !== undefined) gDel(c);
-      const i = dyn.indexOf(c); if (i >= 0) dyn.splice(i, 1);
-      broken.delete(c); dirty.delete(c); if (c.im) { dirty.delete(c.im); moved.delete(c.im); } nColl--;
-    }
-    for (const k in DEB) { const D2 = DEB[k]; for (const b of D2.items) if (b.owner && b.owner.dead && !b.hidden) { b.owner = null; b.rest = true; b.hidden = true; b.dirty = true; D2.dirty = true; } }
-  }
-  // The chase camera's pull-in (src/vehicle.js): where along the car -> camera segment does a prop that stands tall enough to hide the car get in the way?
-  // 1 = clear. Trunks, poles, kiosks and shelters count (a thin one at least 0.35 m wide, so a lamp post is seen to cross the view); low things (bins, cars, benches,
-  // hedges) and anything knocked over do not. Props the car is touching are ignored: they are in the picture anyway. Reads the collision grid, no allocation.
-  const TALL = new Set(['jacaranda', 'holm_b', 'plane_b', 'plane_bare_b', 'pine_b', 'kiosk', 'shelter', 'monument', 'monument_s', 'phone', 'ficus', 'tree', 'holm', 'orange', 'pine', 'plane', 'plane_bare', 'aleppo', 'palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_date_b', 'lamp_pole', 'utility_pole', 'candelabra', 'signal', 'busstop', 'signal_arm', 'billboard']);
-  function occlude(x0, z0, x1, z1) {
-    const rx = x1 - x0, rz = z1 - z0, L2 = rx * rx + rz * rz; if (L2 < 1e-6) return 1;
-    let tMin = 1;
-    const i0 = Math.floor(Math.min(x0, x1) / 8), i1 = Math.floor(Math.max(x0, x1) / 8), j0 = Math.floor(Math.min(z0, z1) / 8), j1 = Math.floor(Math.max(z0, z1) / 8);
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const lst = grid.get(cellIJ(i, j)); if (!lst) continue;
-      for (let q = 0; q < lst.length; q++) {
-        const c = lst[q]; if (!c || c.dead || c.st !== 0 || !TALL.has(MODELS[c.model]?.base ?? c.model)) continue;
-        const cr = Math.cos(c.rot), sr = Math.sin(c.rot);
-        for (const [ox, oz, r0] of c.circ) {
-          const r = Math.max(0.35, SCALE_R.has(c.model) ? r0 * c.s : r0);
-          const wx = c.x + ox * cr + oz * sr, wz = c.z - ox * sr + oz * cr;
-          const ax = wx - x0, az = wz - z0;
-          if (ax * ax + az * az < (r + 1.2) * (r + 1.2)) continue;   // beside the car
-          const tc = (ax * rx + az * rz) / L2; if (tc <= 0) continue;
-          const px = ax - rx * tc, pz = az - rz * tc, d2 = px * px + pz * pz; if (d2 >= r * r) continue;
-          const t = tc - Math.sqrt((r * r - d2) / L2); if (t > 0 && t < tMin) tMin = t;
-        }
-      }
-    }
-    return tMin;
-  }
-  // is there a prop of one of these models (a Set) within r metres of a spot: the crowd of the beaches keeps its sunbathers off the sunbeds and the umbrella poles (src/pedestrians.js)
-  function nearModel(x, z, r, models) {
-    for (let i = Math.floor((x - r) / 8); i <= Math.floor((x + r) / 8); i++) for (let j = Math.floor((z - r) / 8); j <= Math.floor((z + r) / 8); j++) {
-      const lst = grid.get(cellIJ(i, j)); if (!lst) continue;
-      for (let q = 0; q < lst.length; q++) { const c = lst[q]; if (c && !c.dead && c.st === 0 && models.has(c.model) && (c.x - x) * (c.x - x) + (c.z - z) * (c.z - z) < r * r) return true; }
-    }
-    return false;
-  }
-  // Reuses the prop collision grid and simplified circles; parked vehicles use
-  // their full footprint so the gaps between their vehicle collision circles
-  // cannot be walked through. `query` tests exit points without moving them.
-  function collideFoot(p, radius = FOOT_RADIUS, query = false, ignore = null) {
-    let hit = false;
-    const i0 = Math.floor((p.x - 4) / 8), i1 = Math.floor((p.x + 4) / 8), j0 = Math.floor((p.z - 4) / 8), j1 = Math.floor((p.z + 4) / 8);
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const list = grid.get(cellIJ(i, j)); if (!list) continue;
-      for (const c of list) {
-        if (!c || c === ignore || !c.sp || !c.circ || c.dead || c.st === 'gone' || c.st === 'down' || c.st === 'fly' || c.st === 'pfly' || c.st === 'fall') continue;
-        // y0 is the ground position used by baseMatrix and updated when a
-        // parked vehicle is moved; a settled airborne prop instead uses py.
-        // Only apply the floor filter when the caller provides a known height.
-        const propY = c.st === 'rest' && Number.isFinite(c.py) ? c.py : c.y0;
-        if (Number.isFinite(p.footY) && Number.isFinite(propY) && Math.abs(p.footY - propY) > 2.6) continue;
-        const kind = c.sp.kind;
-        if (kind === 'soft' || kind === 'bags' || kind === 'board' || kind === 'bits') continue;
-        if (kind === 'park' && c.st === 0 && c.sp.L && c.sp.W) {
-          if (footBox(p, c.x, c.z, c.rot, c.sp.L * c.s, c.sp.W * c.s, radius, query)) { hit = true; if (query) return true; }
-          continue;
-        }
-        const cr = Math.cos(c.rot), sr = Math.sin(c.rot);
-        for (const [ox, oz, r0] of c.circ) {
-          const scale = c.st === 'rest' ? 0 : 1, wx = c.x + (ox * cr + oz * sr) * scale, wz = c.z + (-ox * sr + oz * cr) * scale;
-          const dx = p.x - wx, dz = p.z - wz, d = Math.hypot(dx, dz), r = radius + r0 * (SCALE_R.has(c.model) ? c.s : 1);
-          if (d < r) {
-            hit = true; if (query) return true;
-            const push = Math.min(r - d, FOOT_MAX_PUSH);
-            if (d > 1e-6) { p.x += dx / d * push; p.z += dz / d * push; }
-            else p.x += push;
-          }
-        }
-      }
-    }
-    return hit;
-  }
-  // Debug only: the callback receives the same simplified colliders as the
-  // pedestrian solver. No objects are collected or allocated during gameplay.
-  function debugFootNear(x, z, range, emit) {
-    const r2 = range * range;
-    for (let i = Math.floor((x - range - 4) / 8); i <= Math.floor((x + range + 4) / 8); i++) for (let j = Math.floor((z - range - 4) / 8); j <= Math.floor((z + range + 4) / 8); j++) {
-      const list = grid.get(cellIJ(i, j)); if (!list) continue;
-      for (const c of list) {
-        if (!c || !c.sp || !c.circ || c.dead || c.st === 'gone' || c.st === 'down' || c.st === 'fly' || c.st === 'pfly' || c.st === 'fall') continue;
-        const kind = c.sp.kind;
-        if (kind === 'soft' || kind === 'bags' || kind === 'board' || kind === 'bits') continue;
-        if ((c.x - x) ** 2 + (c.z - z) ** 2 > r2) continue;
-        if (kind === 'park' && c.st === 0 && c.sp.L && c.sp.W) {
-          emit('box', c.x, c.z, c.rot, c.sp.L * c.s, c.sp.W * c.s, c);
-          continue;
-        }
-        const cr = Math.cos(c.rot), sr = Math.sin(c.rot), k = c.st === 'rest' ? 0 : 1;
-        for (const [ox, oz, r0] of c.circ) emit('circle', c.x + (ox * cr + oz * sr) * k, c.z + (-ox * sr + oz * cr) * k, 0, SCALE_R.has(c.model) ? r0 * c.s : r0, 0, c);
-      }
-    }
-  }
-  return { collidePlayer, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel };
-}
+const SCALE_R = new Set(Object.keys(vegetationModels));
 
 // ------------------------------------------------------------------ district tables (zones come from src/districts.js zoneAt)
 // squalor 0..1 by zone where the centro's street-name rules do not apply
@@ -1188,21 +215,10 @@ function makeIndex(buildings) {
   return { bl, inB, bAt, nearWall };
 }
 
-// Parked cars: instanced in 100 m cells (a 500 m tile is hundreds of them: the distance cull has to be fine), and the ones the lapa moved are
-// remembered for the session by their slot (tile and original spot): tile key + ':' + x + ',' + z  ->  { x, z, h } where they stand now.
+// Parked cars use 100 m cells to keep distance culling fine in a 500 m tile.
 const CELL_OF = { panda: 100, punto: 100, smart: 100, van: 100 };
 // beyond this distance (m, to the cell's nearest instance) a mesh stops drawing into the shadow map (the shadow pass doubles what it draws). Parked cars at 60 m; [perf pass] so do the
 // things narrower than about a metre (their shadow is one to three texels of the 1024 map there, 0.31 m each, and the cell is still drawn), and the ones up to two metres at 80 m.
-const SHADOW_D = { panda: 60, punto: 60, smart: 60, van: 60,
-  utility_pole: 60, bollard: 60, hydrant: 60, phone: 60, postbox: 60, cabinet: 60, bin_small: 60, fontanella: 60, litter0: 60, litter1: 60, litter_cafe: 60, cardboard: 60, mwaste0: 60, mwaste1: 60, mcrates: 60, busstop: 60,
-  bag_pile0: 80, bag_pile1: 80, bag_pile2: 80, bag_pile3: 80, bin_big: 80, bin_over: 80, scooter: 80, cafe_set: 80, cafe_set_b: 80, bench: 80, stall_table: 80, planter0: 60, planter1: 60, planter2: 60, pot0: 50, pot1: 50, pot2: 60, pot3: 60 };
-const PARKED_MOVED = new Map();
-const PARKED_TAKEN = new Set();
-// The traffic's side (src/traffic.js): parked cars as obstacles beside its lanes, and what happens when a vehicle runs into one.
-//   near(x, z, r, out)  fills `out` (the caller's own scratch array) with the parked cars (standing, not flying) in the grid cells within r and returns how many: car.x, car.z, car.rot (nose direction), car.sp.L / W / m / c
-//   bump(car, nx, nz, pen, rel, vx, vz, mv, quiet)  a vehicle of mass mv overlaps `car` by pen, (nx, nz) pointing from the parked car to the vehicle, closing at rel m/s
-//     with velocity (vx, vz): 0 nothing, 1 the car was pushed (share of the overlap by mass), 2 it was launched (quiet: raises no police chaos)
-export const parked = { near() { return 0; }, bump() { return 0; }, take() { return false; } };
 
 // ------------------------------------------------------------------ one source of props = one 500 m tile
 // generate() is a generator: it yields now and then so the caller can spread the work over frames (BUD.over()).
@@ -1455,16 +471,17 @@ function* generate(S, BUD) {
     const hush = hushed(x, z);
     if (!inBounds(x, z) || road(x, z) || inB(x, z) || (!hush && treeCleared(x, z))) return false;
     const r = { ficus: 3.2, tree: 2.2, jacaranda: 2.2, holm: 2.8, orange: 1.4, pine: 2, plane: 2.4, plane_bare: 2.4, aleppo: 2, shrub: 0.8, hedge: 0.9 }[kind] ?? 0.5;
-    if (TREE_VARIANT.has(kind) && hash3(x * 0.73, z * 0.41, 3.7) < 0.5) kind += '_b';   // (by position, not from the random stream of the tile)
+    const alternate = vegetationModels[kind]?.alternate;
+    if (alternate && hash3(x * 0.73, z * 0.41, 3.7) < 0.5) kind = alternate;   // (by position, not from the random stream of the tile)
     if (occHit(x, z, Math.min(r, 1.6) * 0.6)) return false;
     const wd = nearWall(x, z, 1.1); if (wd && kind !== 'shrub') return false;
     let s = R(0.85, 1.2) * canopy;
     // Kerb clearance by size (the trees used to be checked only at the trunk point, so a big one at the kerb put its trunk or buttress roots on the carriageway): the trunk and its roots must clear the
     // asphalt by their own radius. A tree that is too close is moved straight away from the road to where it fits (the crown may still lean over the road, as street trees do); if it cannot be moved
     // (a wall or another prop is in the way) a big one is left out and a small one stays. Nothing is shrunk: a stunted tree looks wrong.
-    const kk = kind.replace(/_b$/, ''), mr = MESH_R[kk];
+    const kk = kind.replace(/_b$/, ''), clearance = vegetationModels[kk]?.clearance, mr = clearance?.[0];
     if (mr) {
-      const need = (BASE_R[kk] ?? 0.5) * s + 0.3, [d, ax, az] = asphaltNear(x, z, need);
+      const need = (clearance?.[1] ?? 0.5) * s + 0.3, [d, ax, az] = asphaltNear(x, z, need);
       if (d < need) {
         const m = need - d + 0.3, nx = x - ax * m, nz = z - az * m;
         if (!(ax || az) || !inBounds(nx, nz) || inB(nx, nz) || asphaltNear(nx, nz, need)[0] < need * 0.95 || (kind !== 'shrub' && nearWall(nx, nz, 1.1)) || occHit(nx, nz, Math.min(r, 1.6) * 0.6)) { if (mr * s > 3) return false; }
@@ -3035,76 +2052,8 @@ function* generate(S, BUD) {
 
 // ------------------------------------------------------------------ instances -> meshes
 // How far (m) each model is drawn; the cell meshes are culled by distance in the scene's onBeforeRender
-const FAR = { bag_pile3: 260, mega0: 420, mega1: 420, mega2: 420, mega_burnt0: 420, mega_burnt1: 420, bag_pile0: 220, bag_pile1: 220, bag_pile2: 220, bin_over: 380, cardboard: 220, dump_mattress: 260, dump_fridge: 260, dump_chair: 260, dump_sofa: 260, dump_wreck: 260, litter0: 110, litter1: 110, litter_cafe: 110, mwaste0: 160, mwaste1: 160, mcrates: 200, cafe_set: 280, cafe_set_b: 280, planter0: 200, planter1: 200, planter2: 200, pot0: 160, pot1: 160, pot2: 200, pot3: 200, scooter: 300, bin_small: 250, bags: 250, bollard: 280, hydrant: 200, phone: 250, postbox: 200, cabinet: 200, bench: 300, lamp_wall: 320, awning: 300, stall_table: 320, umbrella: 340,
-  signal: 350, signal_arm: 380, busstop: 300, bin_big: 380, panda: 130, punto: 130, smart: 130, van: 130, ape: 500, apetaxi: 500, lamp_pole: 650, utility_pole: 500, candelabra: 450, monument: 600, monument_s: 600, shelter: 350, fountain: 600,
-  shrub: 350, ficus: 1300, holm_b: 1100, jacaranda: 1000, tree: 1000, holm: 1100, orange: 800, pine: 1100, pine_b: 1100, plane: 1100, plane_b: 1100, plane_bare: 1100, plane_bare_b: 1100, aleppo: 1100, palm_fan_a: 1300, palm_fan_b: 1500, palm_fan_c: 1100, palm_date_a: 1100, palm_date_b: 1200,
-  beach_umbrella: 420, sunbed: 220, kiosk: 450, hedge: 260 };
-const WHITE_IC = new THREE.Color(1, 1, 1);
-let ZEBRA_MAT = null, PANEL_MAT = null;
-const zebraMat = () => ZEBRA_MAT ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
-const panelMat = () => {
-  if (PANEL_MAT) return PANEL_MAT;
-  const cv = document.createElement('canvas'); cv.width = 8; cv.height = 8; const g = cv.getContext('2d');
-  g.fillStyle = '#26272b'; g.fillRect(3, 0, 2, 8); g.fillRect(0, 3, 8, 0);
-  const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.magFilter = THREE.NearestFilter;
-  return PANEL_MAT = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.4, transparent: false, side: THREE.DoubleSide, roughness: 0.8 });
-};
-
 // One profile for every device (docs/PERF.md): prop density, draw distance factor and the per-frame build budget (ms).
-const PDEN = 0.8, PFAR = 0.85, PBUD = 3;
-
-// Turns the generated buckets into InstancedMeshes (one per model and 250 m cell) under `parent`.
-function* instantiate(res, parent, BUD) {
-  const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-  const meshes = [], meshOf = {}, geos = []; let tris = 0, total = 0;
-  for (const [name, cells] of Object.entries(res.buckets)) {
-    const M = MODELS[name], per = M.geo.attributes.position.count / 3;
-    for (const [ckey, e] of cells.entries()) {
-      const n = e.m.length / 5;
-      const im = new THREE.InstancedMesh(M.geo, MATS[M.mat], n); im.name = 'prop_' + name; im.matrixAutoUpdate = false;   // [perf pass] a cell never moves (its instances do, through the instance matrices); a frozen matrix is not composed and multiplied every frame
-      for (let i = 0; i < n; i++) {
-        q4.setFromAxisAngle(up, e.m[i * 5 + 3]);
-        if (TREE_LIKE.has(name)) { const k = e.m[i * 5 + 4], px = e.m[i * 5], pz = e.m[i * 5 + 2]; s3.set(k * (0.86 + 0.28 * hash3(px, pz, 1.7)), k * (0.82 + 0.36 * hash3(px, pz, 5.9)), k * (0.86 + 0.28 * hash3(px, pz, 3.3))); }   // no two trees of one species are one shape: wider or narrower, taller or squatter
-        else s3.setScalar(e.m[i * 5 + 4]);
-        m4.compose(p3.set(e.m[i * 5], e.m[i * 5 + 1], e.m[i * 5 + 2]), q4, s3); im.setMatrixAt(i, m4);
-        // [perf pass] every pooled mesh gets an instance colour (white when untinted): the shared materials otherwise flip between
-        // 'with / without instanceColor' from one mesh to the next and three re-derives the program parameters (a few MB of garbage per frame).
-        im.setColorAt(i, M.tint ? (TREE_LIKE.has(name) ? col.setRGB(e.c[i * 3] * (0.93 + 0.14 * hash3(e.m[i * 5], e.m[i * 5 + 2], 8.8)), e.c[i * 3 + 1] * (0.95 + 0.1 * hash3(e.m[i * 5], e.m[i * 5 + 2], 2.2)), e.c[i * 3 + 2] * (0.9 + 0.2 * hash3(e.m[i * 5], e.m[i * 5 + 2], 6.1))) : col.setRGB(e.c[i * 3], e.c[i * 3 + 1], e.c[i * 3 + 2])) : WHITE_IC);   // (trees also differ a little in hue from one to the next)
-      }
-      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
-      im.computeBoundingSphere();
-      im.castShadow = !/^(bags)$/.test(name); im.receiveShadow = true;
-      im.userData.kind = name; /* [day/night] src/daynight.js finds the lamps by kind */ const base = M.base ?? name; im.userData.maxd = (FAR[base] ?? 450) * PFAR; if (SHADOW_D[base]) im.userData.shadowd = SHADOW_D[base];
-      if (name === 'billboard') {   // its two lamps light at night like the lamps on wires (src/daynight.js reads userData.lampPts: x, ground y, z, height of the lens)
-        const lp = [];
-        for (let i = 0; i < n; i++) { const r = e.m[i * 5 + 3], c = Math.cos(r), s = Math.sin(r); for (const lx of BB_LAMPS) lp.push(e.m[i * 5] + lx * c + 0.94 * s, e.m[i * 5 + 1], e.m[i * 5 + 2] - lx * s + 0.94 * c, BB_LAMP_Y); }
-        im.userData.lampPts = new Float32Array(lp);
-      }
-      meshes.push(im); meshOf[name + '|' + ckey] = im; parent.add(im); tris += per * n; total += n;
-    }
-    if (BUD.over()) yield;
-  }
-  for (const g of res.decals) {
-    const m = new THREE.Mesh(g, zebraMat()); m.name = 'road_zebras'; m.matrixAutoUpdate = false; m.receiveShadow = true; parent.add(m); geos.push(g); tris += g.attributes.position.count / 3;
-  }
-  if (res.wires) {   // the wires between the poles of the tile: one mesh, culled by distance like the cells
-    const w = new THREE.Mesh(res.wires, MATS.dbl); w.name = 'prop_wires'; w.matrixAutoUpdate = false; w.castShadow = false; w.receiveShadow = false;
-    res.wires.computeBoundingSphere(); w.boundingSphere = res.wires.boundingSphere; w.userData.kind = 'wires'; w.userData.maxd = 450 * PFAR;
-    if (res.wireLamps) w.userData.lampPts = res.wireLamps;   // the lamps hung on wires: src/daynight.js lights them
-    parent.add(w); meshes.push(w); geos.push(res.wires); tris += res.wires.attributes.position.count / 3;
-  }
-  if (res.smk) {   // the supermarkets' fronts and signs (generate, 2b): one mesh, culled by distance like the cells; its shop doors are lamps for src/daynight.js
-    const m = new THREE.Mesh(res.smk.geo, signMat()); m.name = 'prop_supermarkets'; m.matrixAutoUpdate = false; m.castShadow = false; m.receiveShadow = true;
-    res.smk.geo.computeBoundingSphere(); m.boundingSphere = res.smk.geo.boundingSphere; m.userData.kind = 'supermarkets'; m.userData.maxd = 700 * PFAR; m.userData.lampPts = res.smk.lamps; m.userData.fronts = res.smk.fronts;   // (fronts: x, y, z, nx, nz, chain of each store, for tools)
-    parent.add(m); meshes.push(m); geos.push(res.smk.geo); tris += res.smk.geo.attributes.position.count / 3;
-  }
-  if (res.rails) {
-    const a = new THREE.Mesh(res.rails.posts, MATS.dbl); a.matrixAutoUpdate = false; a.castShadow = true; a.receiveShadow = true; parent.add(a);
-    const b = new THREE.Mesh(res.rails.panels, panelMat()); b.matrixAutoUpdate = false; b.castShadow = true; b.receiveShadow = true; parent.add(b);
-    geos.push(res.rails.posts, res.rails.panels); tris += (res.rails.posts.attributes.position.count + res.rails.panels.attributes.position.count) / 3;
-  }
-  return { meshes, meshOf, geos, tris, total };
-}
+const PDEN = 0.8, PBUD = 3;
 
 // ------------------------------------------------------------------ the module
 const MARKET_OR_POOR = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraffello|Cassari|Argenteria|Capo\b|Carini|Beati Paoli|Albergheria|Casa Professa|Divisi|Lattarini|Biscottari|Bandiera|Alloro|Cala\b|Sant'Agostino|Schioppettieri|Ponticello|Sant'Anna|Collegio di Maria|Marina/;
@@ -3121,7 +2070,7 @@ export function buildProps(ctx) {
   const tkey = (i, j) => i * 4096 + j;
   const inBAny = (x, z) => { const t = tileIdx.get(tkey(Math.floor(x / T), Math.floor(z / T))); return t ? t.inB(x, z) : false; };
   const gy = (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0);
-  const phys = makePhysics({ inB: inBAny, gy, scene });
+  const phys = makePhysics({ inB: inBAny, gy, scene }, { THREE, models: MODELS, specs: SPECS, scaledModels: SCALE_R });
   const lamps = createSignalLamps();   // the lit lens of every signal head in the scene
   const tstats = { tiles: 0, built: 0, instances: 0, tris: 0, ms: 0, msMax: 0, lamps: 0, stepMax: 0, cpu: 0, queued: () => [...jobs.values()].filter(j => j.phase < 3).length };
 
@@ -3162,6 +2111,8 @@ export function buildProps(ctx) {
     };
   }
 
+  const batchResources = { models: MODELS, materials: MATS, signMaterial: signMat, billboardModel };
+
   // ---------- job steps
   const BUD = { t: 0, over: () => performance.now() > BUD.t };
   function stepJob(job) {   // true when finished
@@ -3171,7 +2122,7 @@ export function buildProps(ctx) {
     }
     if (job.phase === 1) {
       const r = job.gen.next(); if (!r.done) return false;
-      job.res = r.value; job.gen = instantiate(job.res, job.group, BUD); job.phase = 2;
+      job.res = r.value; job.gen = buildPropBatches(job.res, job.group, BUD, batchResources); job.phase = 2;
       if (BUD.over()) return false;
     }
     if (job.phase === 2) {
@@ -3229,8 +2180,7 @@ export function buildProps(ctx) {
       lamps.drop(gone);
     }
     scene.remove(job.group);
-    job.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
-    if (job.inst) for (const g of job.inst.geos) g.dispose();
+    disposePropBatches(job.group, job.inst, job.res);
     if (job.lamps) lampsChanged();
   }
   function attachWorld(world) {

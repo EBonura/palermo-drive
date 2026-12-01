@@ -1,17 +1,14 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three';
 import { SIGN_CATALOG, SPEED_MIN, SPEED_MAX } from './catalog.js';
 import { signContour } from './geometry.js';
+import { SIGNAGE_PROFILE } from './profile.js';
 
-export const SIGN_ATLAS_WIDTH = 1024;
-export const SIGN_ATLAS_HEIGHT = 1024;
-const CELL_SIZE = 48;
-const GUTTER = 6;
+const { atlas, palette } = SIGNAGE_PROFILE.visual;
+export const SIGN_ATLAS_WIDTH = atlas.width;
+export const SIGN_ATLAS_HEIGHT = atlas.height;
+const { cellSize: CELL_SIZE, gutter: GUTTER } = atlas;
 const ART_SIZE = CELL_SIZE - GUTTER * 2;
-const RED = '#c8121b';
-const BLUE = '#07529b';
-const WHITE = '#f6f6f2';
-const BLACK = '#181a1b';
-const YELLOW = '#fad13d';
+const { red: RED, blue: BLUE, white: WHITE, black: BLACK, yellow: YELLOW } = palette;
 
 function polygon(ctx, points, color) {
   ctx.beginPath();
@@ -287,7 +284,7 @@ export function createSignAtlas() {
     const cellY = Math.floor(index / columns) * CELL_SIZE;
     const x = cellX + GUTTER, y = cellY + GUTTER;
     const back = sign.graphic === '__back';
-    ctx.fillStyle = back ? '#80898e' : faceBackground(sign);
+    ctx.fillStyle = back ? palette.back : faceBackground(sign);
     ctx.fillRect(cellX, cellY, CELL_SIZE, CELL_SIZE);
     ctx.save();
     ctx.translate(x, y);

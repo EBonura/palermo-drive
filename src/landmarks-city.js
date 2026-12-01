@@ -9,7 +9,7 @@ import { POLITEAMA, STADIO, UTVEGGIO, SANTUARIO } from './lmc-a.js';
 import { GROUP_G } from './lmc-g.js';   // review-2 items 9, 13/14 and 15: Giardino Inglese, Villa Garibaldi, Stazione Centrale, Ponte dell'Ammiraglio, Piazza Mondello (src/lmc-g.js)
 import { PONTE_AMM } from './lmc-g.js';
 import { ZISA, CINESE } from './lmc-f.js';   // review-2 items 6 and 7: the Zisa and the Palazzina Cinese rebuilt (src/lmc-f.js)
-import { FLOATING_DOCK } from './lmc-port.js';   // board item n10
+import { landmarkPackage } from './landmarks/package-builder.js';
 import { CUBA, EREMITI, NORMANNI, STAZIONE_MARITTIMA } from './lmc-e.js';   // board item c4: rebuilt on the streamed ground, with collision
 
 import { POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, VERDURA, MAREDOLCE, TONNARA, CAPPUCCINI } from './lmc-d.js';
@@ -56,19 +56,18 @@ import { ROUND2 } from './lmc-r2.js';
 import { PIAZZA } from './lmc-piazza.js';
 import { PIAZZA2 } from './lmc-piazza2.js';
 import { SAN_DOMENICO } from './lmc-sandomenico.js';   // the Chiesa di San Domenico: front, two bell towers, nave (src/lmc-sandomenico.js)
-import { EUFEMIA } from './lmc-eufemia.js';   // the sign of the Hotel Eufemia in Isola delle Femmine, the destination of the U cuinnutu fare (src/lmc-eufemia.js)
 import { MONUMENTS } from './lmc-monuments.js';   // statues, columns, obelisks, the Capaci stelae and the Fontana d'Ercole (src/lmc-monuments.js)
 
 export const CITY_LANDMARKS = [
   POLITEAMA, STADIO, UTVEGGIO, SANTUARIO, ZISA, CUBA, EREMITI, PONTE_AMM, NORMANNI,
   STABILIMENTO, MONDELLO_GATE, MONDELLO_BEACH, CINESE, GYMNASIUM, VILLA_GIULIA_GATE, TEATRO_GARIBALDI, UCCIARDONE, FIERA_GATE, IGIEA, FLORIO, IDA, STAZIONE_MARITTIMA,
   POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, VERDURA, MAREDOLCE, TONNARA, CAPPUCCINI,
-  FLOATING_DOCK,
+  landmarkPackage('landmark-floating-dock'),
   ...GROUP_G,
   ...MONDELLO_LANDMARKS,
   ...GATES,
   ARCO_CUTO,
-  EUFEMIA,
+  landmarkPackage('landmark-hotel-eufemia-sign'),
   ...CHURCHES,
   ...ROUND2,
   ...BATCH_M, ...BATCH_N, ...BATCH_O, ...BATCH_P, ...BATCH_Q, ...BATCH_R, ...BATCH_S, ...BATCH_T,

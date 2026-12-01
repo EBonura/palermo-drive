@@ -11,21 +11,13 @@
 // NO main dome: the roof is a plain gable (tiles) behind the front. The column of the Immacolata in the square is drawn by src/lmc-monuments.js.
 // Not verified: heights (read off the photos by eye), the carving and the statues (white silhouettes), the flanks and back, the clock faces, the tile colour.
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, balus } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, balus, clipFacadeFront } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
-const SD = { id: 'w49754802', p: [158.1, -369.6, 165.7, -375.2, 191.3, -393, 195.9, -396.3, 195.1, -397.4, 200.3, -401.3, 208.3, -407.1, 218.2, -393.8, 233.2, -405.4, 239.8, -406.7, 243.2, -404.4, 245.4, -400.3, 245.9, -395.8, 243.3, -391.8, 246, -387.6, 238.5, -382.8, 242.6, -377.3, 234.5, -371.7, 237.1, -368.7, 223.7, -359.9, 220, -364.4, 180.5, -336.3, 171.3, -349.9] };
+const SD = FP.osmW49754802;
 const O = [175, -355], N = [-0.868, 0.496];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };   // x along the front, z out of it
-function clipFront(pts, zmax) {   // the footprint cut off where it stands out in front of the front (Sutherland-Hodgman against z = zmax, keeping z <= zmax)
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 // FW: the front's width; E1, E2: top of the lower and the upper entablature; CT: top of the crown; TX, TW: tower axes and width; UW: width of the towers above the front
 const FW = 39.2, FZ = 5.5, TX = 16.15, TW = 7.0, UW = 5.9, E1 = 12.1, E2 = 23.8, CT = 32.4, TH = 33, EAVE = 17, NAVE_TOP = 25.5, RISE = 3.2, NW = 10.0, NZ0 = -66, NZ1 = 3.6;
 const OCH = '#bfa57c', OCHD = '#a58c66', CREAM = '#ece7da', GREY = '#b6b8b8', GREEN = '#5c7048', DARKGLASS = '#262f3a', WHITE = '#efebe1', LEDGE = '#d3c2a0';
@@ -190,7 +182,7 @@ function buildSanDomenico() {
   defMat('sdNave', 128, 256, [4.5, NAVE_TOP - EAVE], (g, w, h) => paintWall(g, w, h, NAVE_TOP - EAVE, true, 4131));
   begin(y0);
   // the body: the whole OSM footprint up to the aisle eaves (chapels and aisles), a flat roof over it
-  const body = clipFront(pts, FZ - 0.1);   // (not in front of the front: the OSM outline steps out up to 2 m past it)
+  const body = clipFacadeFront(pts, FZ - 0.1, toLocal, toWorld);   // (not in front of the front: the OSM outline steps out up to 2 m past it)
   prism('sdBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
   prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#9b958b' });
   // the nave on top of it, under a gable roof of tiles; the ridge stays under the crown of the front

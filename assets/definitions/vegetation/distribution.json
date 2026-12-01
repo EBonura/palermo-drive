@@ -1,0 +1,78 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "palermo-species",
+    "category": "vegetation",
+    "generator": "species-distribution",
+    "dependencies": [
+      "palm_fan_a",
+      "palm_fan_b",
+      "palm_fan_c",
+      "palm_date_a",
+      "palm_date_b",
+      "ficus",
+      "orange",
+      "tree",
+      "pine",
+      "plane_bare",
+      "holm",
+      "plane",
+      "plane_b",
+      "plane_bare_b",
+      "jacaranda",
+      "holm_b",
+      "pine_b",
+      "aleppo",
+      "shrub"
+    ],
+    "species": [
+      ["plane",["plane",null,"ml"]],
+      ["ficus",["ficus",null,"ml"]],
+      ["stone",["pine",null,"ml"]],
+      ["aleppo",["aleppo",null,"ml"]],
+      ["carob",["tree","#7f9a74","ml"]],
+      ["holm",["holm",null,"ml"]],
+      ["olive",["tree","#a9b48a","sm"]],
+      ["citrus",["orange",null,"sm"]],
+      ["oleander",["shrub",null,"s"]],
+      ["canary",["palm_date",null,"t"]],
+      ["wash",["palm_fan",null,"t"]]
+    ],
+    "mixes": [
+      ["foro",[["canary",28],["wash",20],["ficus",18],["plane",10],["stone",8],["oleander",8],["citrus",4],["carob",4]]],
+      ["botanic",[["ficus",26],["wash",16],["plane",14],["canary",12],["stone",8],["citrus",8],["holm",6],["carob",4],["oleander",6]]],
+      ["marina",[["ficus",60],["wash",10],["canary",8],["plane",10],["oleander",6],["citrus",6]]],
+      ["villa",[["ficus",20],["canary",16],["wash",12],["plane",16],["stone",8],["citrus",10],["holm",6],["carob",4],["oleander",8]]],
+      ["favorita",[["holm",40],["stone",12],["aleppo",12],["carob",12],["plane",8],["ficus",4],["canary",4],["wash",3],["citrus",3],["olive",2]]],
+      ["mondello",[["stone",18],["canary",14],["wash",10],["aleppo",12],["citrus",10],["ficus",8],["oleander",12],["carob",6],["plane",4],["olive",3],["holm",3]]],
+      ["lido",[["canary",32],["wash",26],["oleander",14],["stone",10],["ficus",6],["citrus",4],["plane",4],["aleppo",4]]],
+      ["viaLib",[["plane",48],["ficus",14],["wash",6],["canary",5],["citrus",8],["oleander",6],["carob",5],["stone",3]]],
+      ["avenue",[["plane",38],["oleander",26],["canary",8],["ficus",8],["carob",8],["citrus",6],["stone",3],["wash",3]]],
+      ["oldAv",[["plane",30],["ficus",16],["citrus",14],["wash",8],["carob",10],["oleander",8],["canary",5],["stone",5],["olive",4]]],
+      ["centro",[["ficus",22],["citrus",26],["plane",10],["wash",12],["canary",8],["carob",12],["olive",4]]],
+      ["suburb",[["citrus",22],["olive",14],["carob",20],["ficus",10],["plane",8],["canary",6],["wash",8],["aleppo",6],["oleander",6]]],
+      ["rural",[["olive",28],["carob",24],["citrus",16],["aleppo",14],["stone",6],["holm",8],["ficus",2],["oleander",2]]],
+      ["hill",[["aleppo",38],["olive",24],["carob",18],["holm",10],["stone",6],["citrus",2],["oleander",2]]],
+      ["orchard",[["citrus",78],["olive",8],["carob",6],["ficus",3],["plane",2],["oleander",3]]],
+      ["orchardHill",[["olive",50],["carob",24],["aleppo",10],["holm",8],["citrus",8]]]
+    ],
+    "zones": {"oldAvenues":["calat","corsoMille","sacco","resut","fiera","zisa","noce","oreto","brancaccio","brin","politeama"],"centre":["old","alberg","kalsa","roma","corso","centro","borgoV","stazione","porto"],"suburbs":["zen","cep","cruillas","uditore","rigano","periph","tn","sferra","acquasanta","arenella"]},
+    "gardens": [
+      ["botanic",[[1257,247,150],[1105,467,175]]],
+      ["marina",[[679,-217,85]]],
+      ["villa",[[-1187,-1591,170],[-1708,-864,150],[-1637,-2501,100],[-1262,-2384,90],[-2005,-2977,90],[-1551,-426,70],[-531,367,90],[-1628,-111,110],[-2845,1797,170],[-2957,-1577,150],[-3587,-1312,130],[-827,-1879,140],[-912,-1736,100],[-1100,-1500,120],[-837,-553,90]]]
+    ],
+    "seafront": [
+      900,
+      -420,
+      1460,
+      260,
+      130
+    ],
+    "forests": [
+      {"key":"aleppo_lo","family":"aleppo","forest":true,"trunk":[[0,0,0],[0.55,3,0.1],[0.95,6,0.3]],"detailShading":true},
+      {"key":"stone_lo","family":"stone_lo","detailShading":true},
+      {"key":"holm_lo","family":"holm_lo","detailShading":true}
+    ]
+  }
+]

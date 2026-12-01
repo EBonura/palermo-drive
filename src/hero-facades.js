@@ -2,7 +2,7 @@
 // src/buildings.js and in the same style (same render, same moulded surrounds, same shutters, so a drawn palace no longer stands out from its street).
 // Each is drawn from a reference photo (Wikimedia Commons, study only: proportions and colours measured by eye, nothing sampled or traced), keeps what makes the building
 // recognisable, and its windows are drawn dark glass, so they light up at night like every other window.
-// assets/facades/specs.js names the layers of a wall: walls: { <edge>: { bays: n, bl: { ground: [layer per bay], nob: [...], up: [...], top: [...] } } } (src/buildings.js, `bl`).
+// The facade catalog names the layers of a wall: walls: { <edge>: { bays: n, bl: { ground: [layer per bay], nob: [...], up: [...], top: [...] } } }.
 // Tile units: x across the bay (a bay is 3 to 6 m, so a tile is stretched to it), y down the storey; the string course at the bottom is drawn by ofloor.
 export function heroLayers(H) {
   const { T, obase, opatch, ofloor, owin, orust, ovouss, oskirt, archPath, oleaf, oshut, oshutOpen, oped, softNoise, wash, streak, SH } = H;
@@ -115,7 +115,7 @@ export function heroLayers(H) {
   });
 
   // ============================== Teatro Biondo (Via Roma): grey-beige stone, a rusticated ground floor of arches (the middle one a deep entrance between two columns, the others closed by iron gates), a piano nobile of tall round-arched windows
-  // between pilasters, each with an iron balcony in front of it (geometry, assets/facades/specs.js `bal`), a string course and a cornice. Drawn from the Commons photo named in specs.js and from knowledge; no street photograph of it exists in the Mapillary set.
+  // between pilasters, each with an iron balcony in front of it (the facade catalog's `bal` geometry), a string course and a cornice. The catalog records the Commons photo used as a reference.
   const bRust = (g, r) => { obase(g); orust(g, r, 0, 0, T, T, '#dcd2bb', 44, 64); g.fillStyle = 'rgba(40,30,20,.34)'; g.fillRect(0, T - 20, T, 20); };
   const bGlass = (g, y0) => { const gr = g.createLinearGradient(0, y0, 0, T - 20); gr.addColorStop(0, '#33444f'); gr.addColorStop(1, '#0f1720'); return gr; };
   const bArchRing = (g, cx, y0, hw, base) => {   // a moulded arch that stands out of the rustication: a shadow on the wall to the right, a lit ring with voussoirs, the thickness of the wall (lit on the left, dark on the right and at the top)
@@ -163,7 +163,7 @@ export function heroLayers(H) {
   });
 
   // ============================== Grand Hotel et des Palmes (Via Mariano Stabile): a cream-yellow front of five storeys. The wings (five bays each side) have a tall window with a moulded surround and a hood on two consoles
-  // in every bay, and an iron balcony in front of it on the first three floors (the balconies are geometry, assets/facades/specs.js `bal`, so they stand out of the wall and throw a shadow). The centre block (six bays) has
+  // in every bay, and an iron balcony in front of it on the first three floors (the facade catalog's `bal` geometry casts a shadow). The centre block (six bays) has
   // pilasters, windows with pediments and one long balcony over the entrance; the entrance is a wide doorway between two columns under a glazed canopy (`canopy`, geometry), drawn across two bays.
   // From knowledge of the building and of the Palermo palaces of its time, plus Mapillary frames of the street's neighbouring fronts (2021; looked at, nothing copied): the proportions of the entrance and the canopy are an estimate.
   const CR = 'rgba(244,226,160,.34)';

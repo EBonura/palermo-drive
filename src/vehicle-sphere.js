@@ -11,6 +11,9 @@
 // and bumps become a soft rise of the body, never a stop. Steep ground acts like a wall (a slope limit) and the body is tilted to the
 // slope under its axles. The rest of the game still reads and writes the same car fields (x, z, vx, vz, th, w, vf, lift, ...).
 import { WET_GRIP } from './vehicle-water.js';
+import { entries } from './engine/assets/compiled.js';
+import { getPlayerDrivingTuning } from './vehicle-tuning.js';
+
 const PI = Math.PI;
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const wrap = a => a - 2 * PI * Math.floor((a + PI) / (2 * PI));
@@ -21,17 +24,7 @@ const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t 
 // (cornering without losing speed / losing it while drifting), e = wall bounce, mu = wall scrape, resp = how fast the heading follows
 // the wish (heavy = slow), align = pull of the nose back to the travel direction, bumpK = how much the body jolts on bumps (mass),
 // slopeMax = steepest climb (rise per metre) before the ground acts as a wall.
-const BASE = { kGrip: 10, kSlide: 1.6, wDrift: 1.6, hbKick: 1.0, keep: 0.85, keepD: 0.8, e: 0.14, mu: 0.1, resp: 11, align: 0.9, bumpK: 1, slopeMax: 0.8, wMul: 1 };
-const TUNE = {
-  calessino: {},
-  cassone: { kGrip: 8.5, kSlide: 1.6, wDrift: 1.45, hbKick: 0.7, e: 0.1, resp: 8.5, bumpK: 1.4, wMul: 1, slopeMax: 0.75 },
-  lapa50: { kGrip: 10.5, kSlide: 2.1, wDrift: 1.6, hbKick: 1.0, e: 0.18, resp: 12.5, bumpK: 0.8, slopeMax: 0.7 },
-  vespa: { kGrip: 11, kSlide: 2.3, wDrift: 1.8, hbKick: 1.0, e: 0.22, mu: 0.14, resp: 15, align: 1.1, bumpK: 0.6, slopeMax: 0.85 },
-  scooterone: { kGrip: 11, kSlide: 2.1, wDrift: 1.65, hbKick: 0.9, e: 0.2, mu: 0.14, resp: 14, bumpK: 0.55, slopeMax: 0.85 },
-  motorino: { kGrip: 11.5, kSlide: 2.5, wDrift: 1.95, hbKick: 1.2, e: 0.22, mu: 0.14, resp: 16, align: 1.2, bumpK: 0.5, slopeMax: 0.9 },
-  sulky: { kGrip: 6.5, kSlide: 2.5, wDrift: 1.0, hbKick: 0.3, e: 0.12, resp: 8, align: 1.2, bumpK: 0.9, wMul: 1.0 },
-  tascia: { kGrip: 14, kSlide: 2.4, wDrift: 1.3, hbKick: 0.85, keep: 0.9, e: 0.1, mu: 0.08, resp: 13, bumpK: 0.7, slopeMax: 0.85, wMul: 1 },
-};
+const { base: BASE, presets: TUNE } = getPlayerDrivingTuning(entries).rolling;
 
 export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, groundY, hooks, onHit, waterAt, rampAt, onLand }) {   // waterAt(x, z): the height of the water a lapa on floats rides on, else NaN (src/vehicle-water.js)
   let P = { ...BASE };

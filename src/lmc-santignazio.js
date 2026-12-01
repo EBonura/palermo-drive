@@ -21,21 +21,13 @@
 // the iron railing along the front (not drawn: the columns, steps and front have collision walls of their own),
 // the number of drum sides (eight, from the piers in view), the lower drum (hidden in the photo, drawn plain), the far side of the dome, the drum height (kept from before).
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, clipFacadeFront } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
-const SI = { id: 'w49786081', p: [-83.6, -546.5, -43.3, -557, -35.8, -528.8, -48.3, -525.3, -71.2, -518.8, -76.9, -517.2] };
+const SI = FP.osmW49786081;
 const O = [-80.36, -532.16], N = [-0.975, 0.222];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-function clipFront(pts, zmax) {   // the footprint cut off where it stands out in front of the front (Sutherland-Hodgman against z = zmax, keeping z <= zmax)
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 const FW = 29.8, XF = 0.32, FH = 25,   // the front spans the 30 m west edge of the footprint, its middle XF south of the frame's origin
    FZ = 0.3, EAVE = 13.4, NAVE_EAVE = 19.0, RISE = 4.5, NW = 7.6, NZ0 = -38, NZ1 = -0.6;
 const DX = 0, DZ = -24, DR = 5.4, DH = 10, DY = 19;   // the drum: centre, radius, height, base
@@ -125,7 +117,7 @@ function buildSantIgnazio() {
   defMat('siDrum', 128, 256, [4.1, 10], paintDrum);
   begin(y0);
   // the body: the whole OSM footprint up to the aisle eaves, a flat roof over it
-  const body = clipFront(pts, FZ - 0.1);
+  const body = clipFacadeFront(pts, FZ - 0.1, toLocal, toWorld);
   prism('siBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
   prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#9b958b' });
   // the nave on top of it, under a gable roof of tiles; the ridge (23.5 m) stays under the crest (24 m) of the front

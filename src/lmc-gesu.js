@@ -8,21 +8,13 @@
 // and a big concave scroll each side that joins the upper order to the lower cornice, a statue at the foot of each scroll. Behind: a drum and a dome in blue and yellow majolica with a small lantern.
 // Heights relative to the width (27.9 m): lower cornice about 0.47, upper cornice about 0.71, pediment top about 0.88. Not known and not drawn: the exact position of the dome along the nave (put over the crossing by eye), the apse and chapel roofs (flat), the inscriptions.
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, clipFacadeFront } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
-const GP = { id: 'w332578307', p: [41.5, 296.1, 46.8, 304.9, 49.1, 303.5, 54.1, 311.8, 57.8, 318.2, 48.1, 319.5, 47.2, 318.8, 45.9, 318.1, 43.8, 319.3, 45.9, 322.9, 49.2, 328.5, 49.4, 330.8, 49.5, 332.9, 49.7, 335.1, 49.8, 336.6, 49, 338.3, 47.4, 339.7, 45.1, 340.4, 42.7, 339.8, 40.6, 338.4, 37.8, 336.5, 35.4, 333.3, 24, 341.5, 2.3, 312, -7.5, 299, -1.1, 294.3, -6.2, 287.5, 0.7, 282.5, 3, 280.9, 5.5, 279.1, 6.3, 278.4, 11.7, 274.8, 16.7, 271.5, 22, 279.3, 28.2, 275.1, 29.8, 277.6, 33.6, 283.4] };
+const GP = FP.osmW332578307;
 const O = [5.183, 279.455], N = [-0.5707, -0.8211];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-function clipFront(pts, zmax) {   // the footprint cut off where it stands out in front of the front (Sutherland-Hodgman against z = zmax, keeping z <= zmax)
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 const FW = 27.9, FH = 24.6, LOW = 13.0, UPC = 19.7, EAVE = 13.0, NAVE_TOP = 20.0, NW = 6.4, NZ0 = -1.5, NZ1 = -54, RISE = 4.0, DZ = -27;
 const CREAM = '#e8d29c', PIL = '#a9784c', PILH = '#c79d6c', DARK = '#1b1612', GLASS = '#26303a';
 
@@ -84,7 +76,7 @@ function buildGesu() {
   defMat('gsNave', 128, 256, [4.5, NAVE_TOP - EAVE], (g, w, h) => paintWall(g, w, h, NAVE_TOP - EAVE, true, 5131));
   defMat('gsDome', 128, 128, [1, 1], (g, w, h) => { g.fillStyle = '#2f8aa0'; g.fillRect(0, 0, w, h); for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { if ((i + j) % 2) { g.fillStyle = '#e8bf3a'; g.beginPath(); g.moveTo(i * 16 + 8, j * 16); g.lineTo(i * 16 + 16, j * 16 + 8); g.lineTo(i * 16 + 8, j * 16 + 16); g.lineTo(i * 16, j * 16 + 8); g.fill(); } } noiseDots(g, w, h, 300, 2, 5141, ['rgba(255,255,255,0.1)', 'rgba(0,30,40,0.1)']); });
   begin(y0);
-  const body = clipFront(pts, -0.1);
+  const body = clipFacadeFront(pts, -0.1, toLocal, toWorld);
   prism('gsBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
   prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#a39a8c' });
   // the nave: a gable roof in front of the crossing and another behind it, a flat piece under the drum between them

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { AssetFactory, AssetRegistry } from '../../src/engine/assets/registry.js';
+import { AssetFactory, AssetRegistry, freezeCompiledEntries } from '../../src/engine/assets/registry.js';
 
 const validators = { prop: (definition, fail) => {
   if (!Number.isFinite(definition.height) || definition.height <= 0) fail('height', 'expected a positive height');
@@ -15,6 +15,13 @@ assert.equal(registry.get('meter').height, 1);
 entries[0].definition.dependencies.push('changed');
 assert.deepEqual(registry.get('meter').dependencies, ['base']);
 assert.ok(Object.isFrozen(registry.get('meter').dependencies));
+const compiled = freezeCompiledEntries([entry('stand', {
+  dimensions: [1, 2, 1], variants: { tall: { height: 3 } },
+}), entry('base')]);
+const shared = new AssetRegistry(compiled, validators);
+assert.equal(shared.get('base'), compiled[1].definition);
+assert.equal(shared.get('stand', 'tall').dimensions, compiled[0].definition.dimensions);
+assert.throws(() => shared.get('stand').dimensions.push(4), TypeError);
 assert.throws(() => registry.get('meter', 'missing'), /Unknown variant/);
 assert.throws(() => new AssetRegistry([entry('a'), entry('a')], validators), /props.json: asset a, id/);
 assert.throws(() => new AssetRegistry([entry('a', { dependencies: ['b'] })], validators), /unknown asset b/);

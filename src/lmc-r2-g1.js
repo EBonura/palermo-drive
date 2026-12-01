@@ -30,6 +30,8 @@
 import * as THREE from 'three';
 import { PI, bx, box, cyl, cone, sphere, lathe, extrude, prism, part, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, RNG } from './lmc-kit.js';
 import { TREE_CLEAR } from './tree-clear.js';
+import { emitArchitecture } from './architecture/generators.js';
+import { landmarkPart, landmarkPartSink } from './architecture/landmark-parts.js';
 
 // ---- shared helpers
 const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
@@ -401,6 +403,7 @@ const CPROF = [[0.92, -1.0], [0.92, 0.75], [0.73, 0.85], [0.71, 5.35], [0.71, 6.
 const LOG = { e: 882.25, w: 878.6, piers: [[-394.9, -392.1], [-399.0, -397.5], [-403.1, -401.6], [-407.2, -405.7], [-411.3, -409.8], [-416.7, -413.4]] };
 // the stair behind it: O the middle of the line of the two posts, U up the stair, V across (towards the wall)
 const ST = { O: [874.95, -388.7], U: [0.49, 0.872] };
+const loggiaStairs = landmarkPart('stairs-cattive-loggia');
 function buildLoggia(y) {
   for (const [z0, z1] of LOG.piers) extrude('tufa', shapeOf([[LOG.w, -1], [LOG.e + 0.05, -1], [LOG.e + 0.05, 0.55], [LOG.e - 0.08, 0.65], [LOG.e - 0.42, 4.0], [LOG.w, 4.0]]), z1 - z0, { p: [0, y, z0], c: GOLD, uv: 'world' });
   const z0 = LOG.piers[5][0], z1 = LOG.piers[0][1], I = new THREE.Matrix4();
@@ -419,10 +422,7 @@ function buildLoggia(y) {
 }
 function buildStair(y) {
   const M = frame(ST.O[0], y, ST.O[1], -ST.U[0], -ST.U[1]);   // local z runs down the stair, local x away from the wall
-  const step = (x0, x1, h, z0, z1, i) => bx('flat', M, x0, x1, -0.5, h, z0, z1, { c: i % 2 ? '#b4b0a6' : '#c2beb3' });
-  for (let k = 0; k < 8; k++) step(-5.1, 5.0, 0.165 * (k + 1), 5.6 - 0.7 * (k + 1), 5.6 - 0.7 * k, k);
-  for (let k = 0; k < 20; k++) step(-5.2, 3.9, 1.32 + 0.21 * (k + 1), -0.63 * (k + 1), -0.63 * k, k);
-  step(-5.2, 3.9, 5.52, -13.8, -12.6, 0);
+  emitArchitecture(loggiaStairs, landmarkPartSink(M));
   // where the flight stops, over the mapped walk: closed in the wall's stone, as the end of a terrace
   bx('tufa', M, -6.4, 4.0, -0.5, 5.5, -14.05, -13.78, { c: GOLD }); bx('tufa', M, -6.4, 4.1, 5.5, 5.8, -14.15, -13.7, { c: '#c6af89', noao: true });
   for (const x of [-4.5, 4.45]) {

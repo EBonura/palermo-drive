@@ -1,45 +1,21 @@
 // Procedural road marking foundation. It creates deterministic, tile-sized vertex batches;
 // the caller owns the resulting geometries and materials and decides when to migrate them.
 
-export const MARKING_CATALOG = Object.freeze({
-  laneLine: Object.freeze({ color: '#dedbd0', width: 0.12, kind: 'horizontal' }),
-  stopLine: Object.freeze({ color: '#dedbd0', width: 0.4, kind: 'horizontal' }),
-  zebraCrossing: Object.freeze({ color: '#dedbd0', width: 0.5, kind: 'horizontal' }),
-  directionalArrow: Object.freeze({ color: '#dedbd0', width: 0.14, kind: 'horizontal' }),
-  parkingBay: Object.freeze({ color: '#dedbd0', width: 0.07, kind: 'horizontal' }),
-});
+import { SIGNAGE_PROFILE } from './profile.js';
 
-const DEFAULTS = Object.freeze({
-  elevation: 0.035,
-  sample: 1.2,
-  dash: 2.2,
-  dashPeriod: 5.9,
-  edgeWidth: 0.12,
-  centreWidth: 0.15,
-  stopLineWidth: 0.4,
-  arrowLineWidth: 0.14,
-  parkingLineWidth: 0.07,
-  zebraStripeWidth: 0.5,
-  zebraGap: 0.5,
-  stopBack: 6.5,
-  stopInset: 0.3,
-  parkingGap: 0.35,
-  parkingParallelLength: 5.2,
-  parkingPerpendicularLength: 2.5,
-  parkingDiagonalLength: 2.8,
-  parkingDepth: 4.8,
-  controlSnap: 3,
-  crossingSnap: 8,
-});
-const EDGE_CLASSES = new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link']);
+const { markings } = SIGNAGE_PROFILE;
+export const MARKING_CATALOG = Object.freeze(Object.fromEntries(markings.catalog.map(({ id, color, width, kind }) =>
+  [id, Object.freeze({ color, width, kind })])));
+const DEFAULTS = markings.options;
+const EDGE_CLASSES = new Set(markings.edgeClasses);
 
 const finite = Number.isFinite;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
-const LOCAL_ZEBRA_LENGTH = 3.2;
-const WIDER_CROSSING_ROADS = new Set(['trunk', 'primary', 'primary_link', 'secondary', 'secondary_link']);
+const { localLength: LOCAL_ZEBRA_LENGTH, wideLength: WIDE_ZEBRA_LENGTH, wideClasses } = markings.zebra;
+const WIDER_CROSSING_ROADS = new Set(wideClasses);
 
 // Road classes approximate the regulation's distinction between local roads and larger roads.
-export const zebraLengthForRoad = road => WIDER_CROSSING_ROADS.has(road?.k) ? 4 : LOCAL_ZEBRA_LENGTH;
+export const zebraLengthForRoad = road => WIDER_CROSSING_ROADS.has(road?.k) ? WIDE_ZEBRA_LENGTH : LOCAL_ZEBRA_LENGTH;
 
 export function crossingHasPaint(crossing) {
   const markings = crossing.markings ?? crossing['crossing:markings'];

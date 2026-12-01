@@ -14,18 +14,18 @@
 //  Santa Croce (Holy Cross, Via Roma): "Palermo-Chiesa-Anglicana-bjs2007-01.jpg" (front from the street), "Holy_Cross_Palermo.jpg" (interior, striped arches, honey stone).
 //   Read: cream-yellow ashlar, a steep gable with a big rose window, three round-arched windows under it, a small arched door at the right, a square tower on the left with a slim stone spire, red tile roofs, round-arched side windows.
 // Not known and not drawn: the roofs behind the fronts beyond what the photos show, the back walls, the side doors of Santa Croce and the porch at its front-left corner.
+import { FP } from './landmark-footprints.js';
+import { facadeFootprint } from './architecture/footprints.js';
 import * as THREE from 'three';
-import { PI, bx, box, cyl, panel, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, paintAshlar, pairsOf, groundRange, gable, cone, RNG } from './lmc-kit.js';
+import { PI, bx, box, cyl, panel, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, paintAshlar, groundRange, gable, cone, RNG } from './lmc-kit.js';
 
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
-function setup(flat, mid, n) {
-  const toW = (x, z) => [mid[0] + x * n[1] + z * n[0], mid[1] - x * n[0] + z * n[1]];
-  const toL = (p) => { const dx = p[0] - mid[0], dz = p[1] - mid[1]; return [dx * n[1] - dz * n[0], dx * n[0] + dz * n[1]]; };
-  const loc = pairsOf(flat).map(toL);
-  const clip = (zmax) => { const out = []; for (let i = 0; i < loc.length; i++) { const a = loc[i], b = loc[(i + 1) % loc.length], fa = zmax - a[1], fb = zmax - b[1]; if (fa >= 0) out.push(a); if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); } } return out.map(q => toW(q[0], q[1])); };
+function setup(footprint) {
+  const { origin: mid, face: n } = footprint;
+  const { points: pts, local: loc, toWorld: toW, clip, ring } = facadeFootprint(footprint);
   const fit = (x0, x1) => { let len = 0; for (let z = -1.5; z > -60; z -= 1) { if (inPoly(loc, x0, z) && inPoly(loc, x1, z) && inPoly(loc, (x0 + x1) / 2, z)) len = -z; else break; } return len; };
   const y0 = Math.min(groundY(...toW(-4, 1)), groundY(...toW(4, 1)), groundY(...toW(0, 1)));
-  return { toW, clip, fit, y0, F: frame(mid[0], y0, mid[1], n[0], n[1]), pts: pairsOf(flat), ring: (x0, x1, z0, z1) => [toW(x0, z0), toW(x1, z0), toW(x1, z1), toW(x0, z1)].flat() };
+  return { toW, clip, fit, y0, F: frame(mid[0], y0, mid[1], n[0], n[1]), pts, ring };
 }
 const centre = (flat) => { let x = 0, z = 0; const n = flat.length / 2; for (let i = 0; i < n; i++) { x += flat[2 * i]; z += flat[2 * i + 1]; } return [x / n, z / n]; };
 // painting helpers: a canvas covering FW x FH metres, x centred, y up from the ground
@@ -61,8 +61,8 @@ function paintBay(g, w, h, hm, base, joint, seed, wins, trim) {
 
 // ======================================================================================================
 // Santa Maria di Porto Salvo: front = the 16.2 m run (w49772133 outline edge from (577.8,-289.1) to (562,-292.7)), looking onto the street; the return to the east turns away
-const PS = { id: 'w49772133', p: [562, -292.7, 564.9, -302.8, 566.1, -307.2, 567.7, -313.6, 579.5, -310.6, 583.5, -309.6, 591.2, -296.1, 577.8, -289.1], mid: [569.9, -290.9], n: [-0.222, 0.975] };
-const PS_W = 16.2, PS_H = 15.2, PS_E = 14.75;
+const PS = FP.portoSalvo;
+const PS_W = 16.2, PS_H = PS.h, PS_E = 14.75;
 const PS_PIL = [-7.35, -2.75, 2.75, 7.5], PS_BAY = [-5.05, 0, 5.1];
 // weathered tuff: ashlar of uneven blocks, patches of dark crust and of paler repairs, soot hanging under every ledge
 function psStone(g, w, h, tw, th, seed) {
@@ -106,7 +106,7 @@ function paintPsSide(g, w, h) {
 }
 function buildPs() {
   initShared();
-  const S = setup(PS.p, PS.mid, PS.n), { F, y0 } = S, gr = groundRange(S.pts), hw = PS_W / 2;
+  const S = setup(PS), { F, y0 } = S, gr = groundRange(S.pts), hw = PS_W / 2;
   defMat('bjPsFront', 384, 352, [PS_W, PS_H], paintPsFront);
   defMat('bjPsWall', 128, 256, [5, PS_E], paintPsSide);
   begin(y0);
@@ -162,8 +162,8 @@ function buildPs() {
 
 // ======================================================================================================
 // Chiesa dei Santi Pietro e Paolo: front = the 16.1 m run on the street to the north-west (w278802914)
-const PP = { id: 'w278802914', p: [-127.4, -778.4, -119.2, -762.8, -115.3, -755.2, -129.5, -747.8, -131.4, -751.4, -141.7, -771], mid: [-134.6, -774.7], n: [-0.46, -0.888] };
-const PP_W = 16.1, PP_H = 15.6, PP_AE = 8.2, PP_AI = 10.8, PP_NH = 12.8, PP_NW = 4.3, PP_E = 8.0;
+const PP = FP.santiPietroPaolo;
+const PP_W = 16.1, PP_H = PP.h, PP_AE = 8.2, PP_AI = 10.8, PP_NH = 12.8, PP_NW = 4.3, PP_E = 8.0;
 function paintPpFront(g, w, h) {
   const { R, pnt, circ, poly, X, Y, sx, sy } = tools(g, w, h, PP_W, PP_H), HONEY = '#d0a25c', LT = '#e6d8b8', MID = '#dcc08a';
   stone(g, w, h, PP_W, PP_H, HONEY, '#b0824a', 9201, 0.45, 1.0);
@@ -195,7 +195,7 @@ function paintPpFront(g, w, h) {
 }
 function buildPp() {
   initShared();
-  const S = setup(PP.p, PP.mid, PP.n), { F, y0 } = S, gr = groundRange(S.pts), hw = PP_W / 2;
+  const S = setup(PP), { F, y0 } = S, gr = groundRange(S.pts), hw = PP_W / 2;
   defMat('bjPpFront', 384, 372, [PP_W, PP_H], paintPpFront);
   defMat('bjPpWall', 128, 256, [4.5, PP_NH], (g, w, h) => paintBay(g, w, h, PP_NH, '#c99c58', '#a97c46', 9211, [[2.8, 6.2, true], [9.0, 12.0, true]], '#dcc08a'));
   begin(y0);
@@ -220,8 +220,8 @@ function buildPp() {
 
 // ======================================================================================================
 // Santa Croce (the Anglican church of the Holy Cross, Via Roma): front = the 11.5 m gable end on the west side (w49786083), tower at the left
-const CR = { id: 'w49786083', p: [-128.2, -880.7, -106.9, -891.5, -101.6, -881.3, -123, -870.4], mid: [-125.6, -875.5], n: [-0.893, 0.451] };
-const CR_W = 11.5, CR_H = 13.2, CR_TX = -3.35, CR_GX = 1.2, CR_EV = 6.4, CR_AP = 12.0, CR_E = 4.6, CR_SP = 3.8;
+const CR = FP.santaCroceAnglicana;
+const CR_W = 11.5, CR_H = CR.h, CR_TX = -3.35, CR_GX = 1.2, CR_EV = 6.4, CR_AP = 12.0, CR_E = 4.6, CR_SP = 3.8;
 function paintCrFront(g, w, h) {
   const { R, arch, circ, poly, X, Y, sx, sy } = tools(g, w, h, CR_W, CR_H), LT = '#e6d09c', DK = '#b8985a';
   stone(g, w, h, CR_W, CR_H, '#d8b878', '#b4945a', 9301, 0.4, 0.9);
@@ -243,7 +243,7 @@ function paintCrFront(g, w, h) {
 }
 function buildCr() {
   initShared();
-  const S = setup(CR.p, CR.mid, CR.n), { F, y0 } = S, gr = groundRange(S.pts), hw = CR_W / 2, WH = CR_EV;
+  const S = setup(CR), { F, y0 } = S, gr = groundRange(S.pts), hw = CR_W / 2, WH = CR_EV;
   defMat('bjCrFront', 320, 352, [CR_W, CR_H], paintCrFront);
   defMat('bjCrWall', 128, 192, [4.5, WH], (g, w, h) => paintBay(g, w, h, WH, '#d4b574', '#b09056', 9311, [[1.9, 4.5, true]], '#e0c88e'));
   begin(y0);

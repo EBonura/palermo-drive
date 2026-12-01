@@ -11,6 +11,9 @@
 // Bikes bank into corners instead, pop wheelies on a launch and can be high-sided by a big pothole. The car just grips more.
 // The rolling-ball model in src/vehicle-sphere.js is the default for the yaw, grip, movement and wall part (same inputs and car fields); ?physics=classic gets the bicycle model.
 // ?speed=N scales every vehicle's speed and acceleration (default 1.5, 1 is the original feel); see SPEED_SCALE.
+import { entries } from './engine/assets/compiled.js';
+import { getPlayerDrivingTuning } from './vehicle-tuning.js';
+
 import * as THREE from 'three';
 import { D, groundY, hooks } from './core.js';
 import { garage, cleanLook, lookKey, LIVERIES as ALL_LIVERIES, VEHICLES } from './garage.js';
@@ -35,50 +38,8 @@ const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t 
 
 // ---------- tuning ----------
 // BASE is the Calessino. Each vehicle overrides what makes it feel different (see PRESET).
-const BASE = {
-  L: 1.85,           // wheelbase for the kinematic yaw rate, m
-  lock: 0.72,        // full steering lock at standstill, rad
-  lockV: 12,         // steering lock = lock / (1 + (v / lockV)^2), halved at 12 m/s
-  aGrip: 12.5,       // max lateral acceleration with full grip, m/s^2 (about 1.3 g)
-  aDrift: 8.5,       // max lateral acceleration while drifting
-  kGrip: 16,         // how hard grip pulls the velocity towards the nose (1/s)
-  kDrift: 2.4,
-  sigMax: 0.6,       // drift angle a full steering input asks for, rad (about 34 degrees)
-  scrubSlip: 4.0,    // speed lost per unit of sin(slip angle) while sliding, m/s^2
-  scrubDrift: 0.8,   // constant speed scrub while in drift state
-  driftV: 5, brakeTurnV: 10,   // minimum speeds (m/s) for a handbrake drift and for a brake-tap drift
-  nG: 5,
-  gearV: [0, 7, 12, 18.5, 24.5, 30],      // speed at the rev limiter in each gear, m/s (top about 108 km/h)
-  gearA: [0, 9.2, 7.0, 5.2, 4.0, 3.1],    // peak engine acceleration in each gear, m/s^2
-  cvt: false,        // scooters: one smooth gear, rpm follows the throttle
-  brake: 14, hbrake: 4.5, reverseV: 6, reverseA: 5,
-  drag: 0.0012, roll: 0.35,
-  nosTime: 3.4,      // seconds of boost from a full bar
-  nosThrust: 6.0, nosTop: 1.17, nosTorque: 1.3,   // about 124 km/h flat out with nitro
-  nosDriftFill: 0.24, nosSpeedFill: 0.04,
-  tipA0: 8.5, tipA1: 3, tipMax: 0.17, tipGrip: 0.12,   // lateral accel where the inner wheels start to lift, range, max extra lean (rad), grip lost at full lift
-  rollGain: 0.0085, rollMax: 0.16, pitchK: 0.0075, pitchMax: 0.09,
-  bike: false, bankGain: 0, bankMax: 0.6, wheelie: 0, wheelV: 14,   // bikes: lean per m/s^2, max lean, max wheelie (rad), speed where it fades
-  R: 0.74, AXLE: 0.72,   // collision: two circles of radius R, AXLE metres ahead of and behind the centre
-  camK: 1, camH: 1.3, eye: 1.55,   // chase camera scale, look-at height, bonnet camera height
-};
-const PRESET = {
-  calessino: {},
-  // loaded cargo lapa: heavier, slower, tips sooner, long wheelbase
-  cassone: { L: 2.1, lock: 0.66, aGrip: 11, aDrift: 7.6, gearV: [0, 6, 10.5, 16, 21.5, 26], gearA: [0, 7.4, 5.7, 4.2, 3.2, 2.5], brake: 12, tipA0: 7.2, tipMax: 0.2, nosThrust: 5, AXLE: 0.82, camK: 1.12, camH: 1.5, eye: 1.62 },
-  // small, light and nimble, but weak and tippy
-  lapa50: { L: 1.55, lock: 0.82, aGrip: 11.5, aDrift: 7.8, gearV: [0, 6, 10, 15, 20, 25], gearA: [0, 8.4, 6.2, 4.6, 3.5, 2.7], tipA0: 7.4, tipMax: 0.2, R: 0.64, AXLE: 0.58, camK: 0.92, camH: 1.25, eye: 1.45, nosThrust: 5 },
-  // Vespa: quick off the line, leans, pops a wheelie, tops out at about 100 km/h
-  vespa: { bike: true, nG: 4, gearV: [0, 7, 13, 21, 28], gearA: [0, 9.6, 7.2, 5.2, 3.9], L: 1.2, lock: 0.55, aGrip: 11.5, aDrift: 8.2, kGrip: 18, tipGrip: 0, tipA0: 99, rollGain: 0, rollMax: 0, bankGain: 0.047, bankMax: 0.62, wheelie: 0.34, wheelV: 13, pitchK: 0.016, pitchMax: 0.17, R: 0.46, AXLE: 0.5, camK: 0.84, camH: 1.15, eye: 1.62, brake: 12.5, hbrake: 4, scrubSlip: 3.2 },
-  // big-wheel scooter: smooth CVT, stable, fast, hardly wheelies
-  scooterone: { bike: true, nG: 1, cvt: true, gearV: [0, 32], gearA: [0, 6.6], L: 1.4, lock: 0.5, aGrip: 12.5, aDrift: 8.8, kGrip: 18, tipGrip: 0, tipA0: 99, rollGain: 0, rollMax: 0, bankGain: 0.04, bankMax: 0.58, wheelie: 0.13, wheelV: 11, pitchK: 0.016, pitchMax: 0.15, R: 0.5, AXLE: 0.56, camK: 0.88, camH: 1.25, eye: 1.7, brake: 13.5, nosThrust: 6.4 },
-  // little naked bike: revvy, twitchy, big wheelies
-  motorino: { bike: true, nG: 5, gearV: [0, 8, 14, 20, 27, 34], gearA: [0, 11, 8.2, 6.2, 4.8, 3.8], L: 1.3, lock: 0.5, aGrip: 12.8, aDrift: 8.8, kGrip: 19, tipGrip: 0, tipA0: 99, rollGain: 0, rollMax: 0, bankGain: 0.05, bankMax: 0.72, wheelie: 0.62, wheelV: 17, pitchK: 0.018, pitchMax: 0.18, R: 0.44, AXLE: 0.52, camK: 0.84, camH: 1.15, eye: 1.55, brake: 14, nosThrust: 6.6, sigMax: 0.65 },
-  // horse and sulky (the night race, not in the garage): fast in a straight line, understeers through wide turns, no tipping
-  sulky: { L: 3.2, lock: 0.45, lockV: 18, aGrip: 8.5, aDrift: 6.5, kGrip: 9, sigMax: 0.5, nG: 1, cvt: true, gearV: [0, 25], gearA: [0, 8.8], brake: 9, hbrake: 3.5, tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.002, rollMax: 0.04, pitchK: 0.004, R: 0.6, AXLE: 1.0, camK: 1.25, camH: 1.6, eye: 1.9, nosThrust: 4, nosTop: 1.1 },
-  // tamarro hatchback: grippy, quick, flat, a long wheelbase for stability
-  tascia: { L: 2.4, lock: 0.62, aGrip: 15.5, aDrift: 10.8, kGrip: 18, gearV: [0, 8, 14, 21, 28, 35], gearA: [0, 9.8, 7.6, 5.8, 4.5, 3.6], tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.0042, rollMax: 0.08, pitchK: 0.006, R: 0.8, AXLE: 0.95, camK: 1.1, camH: 1.2, eye: 1.25, brake: 16, hbrake: 5.5, nosThrust: 6.4 },
-};
+const { base: BASE, presets: PRESET } = getPlayerDrivingTuning(entries).classic;
+
 // Owner request: everything faster. SPEED_SCALE multiplies top speeds, engine and nitro acceleration; braking, coasting drag, grip and the speed-sensitive
 // steering lock scale with it so the handling keeps its character (see applyPreset). ?speed=1 gives the original feel. races.js reads it for the opponents.
 export const SPEED_SCALE = +new URLSearchParams(location.search).get('speed') || 1.5;

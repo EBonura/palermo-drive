@@ -32,6 +32,7 @@
 // Torre di Mondello or del Fico d'India (Capo Mondello): not here, it is the watchtower w285428887 that the Hotel La Torre model already draws (src/lmc-mondello.js).
 import * as THREE from 'three';
 import { PI, bx, box, cyl, sphere, lathe, extrude, prism, part, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, pairsOf, initShared, noiseDots, streaks, RNG } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 import { TREE_CLEAR } from './tree-clear.js';
 
 // ---- shared helpers
@@ -120,7 +121,7 @@ const defRubble = () => defMat('g2Rubble', 128, 128, [4, 4], paintRubble);
 // =====================================================================================================
 // La Cubula
 // =====================================================================================================
-const CU = { id: 'r3714638.0', p: [-2124.5, 1016.0, -2123.6, 1024.4, -2132.4, 1025.3, -2132.9, 1021.0, -2133.3, 1016.9] };
+const CU = FP.osmR3714638Part0;
 const CUW = 8.7, CUH = 8.0, CUS = 2.9;   // side, wall height, springing of the arches
 const CUBIG = { a: 2.85, h: 6.3 }, CUSM = { a: 1.65, h: 5.1 };
 // a pointed arch as points from the left foot to the right foot
@@ -184,7 +185,7 @@ function buildCubula() {
 // =====================================================================================================
 // Castellaccio di Monreale
 // =====================================================================================================
-const CA = { id: 'r2384070.0', p: [-7576.4, 3530.5, -7581.5, 3519.2, -7612.4, 3528.7, -7609.1, 3535.4, -7606.0, 3535.7, -7600.4, 3547.4, -7603.5, 3549.0, -7600.2, 3555.5, -7597.6, 3554.8, -7591.5, 3566.3, -7594.5, 3567.9, -7591.5, 3572.8, -7588.7, 3573.2, -7578.3, 3594.3, -7580.9, 3596.1, -7578.1, 3601.5, -7548.0, 3592.8, -7554.6, 3580.5, -7558.1, 3581.4, -7564.7, 3564.8, -7562.6, 3563.4, -7565.4, 3556.7, -7568.7, 3557.9, -7580.3, 3533.0] };
+const CA = FP.osmR2384070Part0;
 const CATOP = 771.0;   // the crest of the curtain walls, nearly level all round: the walls are low on the east, where the ground is high, and tall on the west
 function buildCastellaccio() {
   initShared(); defRubble();
@@ -247,7 +248,7 @@ function buildCastellaccio() {
 // =====================================================================================================
 // Castello dell'Uscibene: the chapel
 // =====================================================================================================
-const US = { id: 'w82092948', p: [-2887.8, 989.4, -2886.7, 995.2, -2873.3, 992.6, -2874.4, 986.8] };
+const US = FP.osmW82092948;
 const USL = 13.65, USW = 5.9, USH = 6.5, USA = 7.35, USTH = 8;   // length, width, eaves, west apex, height covered by the texture
 function uscFace(g, w, h) {
   const FW = USL + USW, sx = w / FW, sy = h / USTH, X = x => x * sx, Y = y => h - y * sy, r = RNG(7401);
@@ -375,7 +376,7 @@ function buildRotolo() {
 // =====================================================================================================
 // Torre della Tonnara di Vergine Maria
 // =====================================================================================================
-const VM = { id: 'w278477636', p: [653.4, -5556.0, 623.7, -5559.2, 624.0, -5561.5, 624.6, -5566.4, 624.9, -5569.0, 645.8, -5566.7, 655.6, -5565.6, 656.8, -5565.4, 660.5, -5565.9, 664.1, -5563.9, 665.3, -5560.5, 665.1, -5558.2, 663.2, -5555.8, 660.8, -5555.2, 654.5, -5555.9] };
+const VM = FP.osmW278477636;
 const VMW = 30.9, VMH = 15, VMEAVE = 14.8;
 function vmFront(g, w, h) {   // the sea front of the wing, east (the tower) on the left as seen from outside
   const sx = w / VMW, sy = h / VMH, X = x => x * sx, Y = y => h - y * sy, r = RNG(7601);
@@ -461,7 +462,7 @@ function pointedRound(a, h) { const p = [[-a, 0]]; for (let i = 0; i <= 6; i++) 
 // =====================================================================================================
 // Torre di Fuori
 // =====================================================================================================
-const FU = { id: 'w631345670', p: [-11027.3, -10569.4, -11015.3, -10577.7, -11007.4, -10566.5, -11019.4, -10558.2] };
+const FU = FP.osmW631345670;
 function buildFuori() {
   initShared(); defRubble();
   const pts = pairsOf(FU.p), gr = groundRange(pts), lo = gr.lo - 1.5, g = gr.hi;

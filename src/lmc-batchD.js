@@ -19,21 +19,13 @@
 //   The carving is blocked out (scrolls, swags and bosses), not copied; the front stands half a metre inside the outline so the relief does not reach the pavement; the niche bay to its right (part of the neighbour) is not drawn.
 // Not known and not drawn: the roofs and side walls behind the fronts (plain walls, tile roofs assumed but for the flat topped block at the Grotta, whose windows are placed by eye), the interiors, iron work, the sculpture (painted as relief shapes).
 import * as THREE from 'three';
-import { PI, bx, sphere, extrude, prism, panel, pyramid, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, archShape, balus, cyl } from './lmc-kit.js';
+import { PI, bx, sphere, extrude, prism, panel, pyramid, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, archShape, balus, cyl, clipFacadeFront } from './lmc-kit.js';
 
 // ---------- shared helpers ----------
 function makeFrame(O, N) {
   const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
   const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-  const clipFront = (pts, zmax) => {
-    const L = pts.map(toLocal), out = [];
-    for (let i = 0; i < L.length; i++) {
-      const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-      if (fa >= 0) out.push(a);
-      if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-    }
-    return out.map(q => toWorld(q[0], q[1]));
-  };
+  const clipFront = (pts, zmax) => clipFacadeFront(pts, zmax, toLocal, toWorld);
   return { toWorld, clipFront };
 }
 // canvas painter in metres: x from the middle of the front, y up from the ground

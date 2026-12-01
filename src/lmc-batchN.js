@@ -10,21 +10,14 @@
 //   a statue in an arched niche, wings with two stacked panels and a balustrade band, corner piers with capitals; the flank in orange plaster with pilasters and tall arched windows, a tall drum with a majolica dome in orange and yellow and a lantern behind).
 // Not known and not drawn: the roofs behind the fronts (tiles assumed), the inscription text, the steps and railings that stand outside the footprints.
 import * as THREE from 'three';
-import { PI, bx, box, cyl, lathe, sphere, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, paintAshlar, archShape } from './lmc-kit.js';
+import { PI, bx, box, cyl, lathe, sphere, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, paintAshlar, archShape, clipFacadeFront } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers
 function mkFrame(O, N) {
   const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
   const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-  const clipFront = (pts, zmax) => {
-    const L = pts.map(toLocal), out = [];
-    for (let i = 0; i < L.length; i++) {
-      const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-      if (fa >= 0) out.push(a);
-      if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-    }
-    return out.map(q => toWorld(q[0], q[1]));
-  };
+  const clipFront = (pts, zmax) => clipFacadeFront(pts, zmax, toLocal, toWorld);
   const ring = (x0, x1, z0, z1) => [toWorld(x0, z0), toWorld(x1, z0), toWorld(x1, z1), toWorld(x0, z1)].flat();
   return { toWorld, clipFront, ring };
 }
@@ -68,8 +61,8 @@ const cross = (M, x, y, z, k, c) => { bx('flat', M, x - 0.06 * k, x + 0.06 * k, 
 // =====================================================================================================================================
 // SANTA VENERA: a small tuff chapel, 8 m front, nave 6 m wide and 26 m deep under a tile gable, low buildings round it
 // =====================================================================================================================================
-const VE = { id: 'w279885668', p: [645.5, 323.6, 650.6, 329.7, 629.8, 345.9, 622.8, 337.9, 618.5, 341.1, 616.4, 337.8], O: [648.05, 326.65], N: [0.7672, -0.6414] };
-const VF = mkFrame(VE.O, VE.N);
+const VE = FP.osmW279885668;
+const VF = mkFrame(VE.origin, VE.face);
 const V_FW = 8, V_FH = 9.8, V_COR = 5.9, V_ATT = 8.6, V_EAVE = 6.2, V_NW = 3.0, V_RISE = 2.0, V_LOW = 3.8;
 function paintVeneraFront(g, w, h) {
   const t = tools(g, w, h, V_FW, V_FH), { R, X, Y, arch, sx, sy } = t;
@@ -101,7 +94,7 @@ function buildVenera() {
   initShared();
   const pts = pairsOf(VE.p), gr = groundRange(pts), W = VF.toWorld;
   const y0 = Math.min(groundY(...W(-3.5, 2)), groundY(...W(3.5, 2)), groundY(...W(0, 3)));
-  const F = frame(VE.O[0], y0, VE.O[1], VE.N[0], VE.N[1]), at = (x, y, z) => mul(F, tr(x, y, z));
+  const F = frame(VE.origin[0], y0, VE.origin[1], VE.face[0], VE.face[1]), at = (x, y, z) => mul(F, tr(x, y, z));
   defMat('bnveFront', 384, 384, [V_FW, V_FH], paintVeneraFront);
   defMat('bnveWall', 128, 256, [4.5, V_EAVE], (g, w, h) => paintBay(g, w, h, V_EAVE, { course: 0.5, block: 1.1, base: '#b79868', joint: '#8a7050', seed: 8121, plinth: '#9c8058', pil: null, win: 'none', cornice: '#c0a272', stains: true, vary: 0.1 }));
   defMat('bnveNave', 128, 256, [4.5, V_EAVE], (g, w, h) => paintBay(g, w, h, V_EAVE, { course: 0.5, block: 1.2, base: '#bb9c6a', joint: '#8a7050', seed: 8131, plinth: '#9c8058', pil: null, win: 'narrow', frame: '#d2b47c', cornice: '#c0a272', stains: true, vary: 0.1 }));
@@ -138,8 +131,8 @@ export const SANTA_VENERA = { name: 'Chiesa di Santa Venera', x: 632, z: 335, ra
 // =====================================================================================================================================
 // SANTA MARIA DEI NAUFRAGHI: golden sandstone, a nave front 8.4 m with a low pediment, a plain bay with a bell tower on the right, 13.1 m in all, 21 m deep
 // =====================================================================================================================================
-const NA = { id: 'w232901239', p: [705.6, 653.5, 696.5, 635.7, 708.5, 630.4, 718, 649.2, 710.5, 652.7, 709.9, 651.6], O: [702.5, 633.05], N: [-0.404, -0.9148] };
-const NF = mkFrame(NA.O, NA.N);
+const NA = FP.osmW232901239;
+const NF = mkFrame(NA.origin, NA.face);
 const N_FW = 13.12, N_X0 = -6.56, N_XN = 1.95, N_EAVE = 8.0, N_APEX = 10.3, N_TOWER = 12.4, N_FH = 13.6, N_NCX = (N_X0 + N_XN) / 2, N_NW = N_XN - N_X0;
 function paintNaufraghiFront(g, w, h) {
   const t = tools(g, w, h, N_FW, N_FH), { R, X, Y, arch, point, sx, sy } = t;
@@ -175,7 +168,7 @@ function buildNaufraghi() {
   initShared();
   const pts = pairsOf(NA.p), gr = groundRange(pts), W = NF.toWorld;
   const y0 = Math.min(groundY(...W(-6, 2)), groundY(...W(0, 3)), groundY(...W(6, 2)));
-  const F = frame(NA.O[0], y0, NA.O[1], NA.N[0], NA.N[1]), at = (x, y, z) => mul(F, tr(x, y, z));
+  const F = frame(NA.origin[0], y0, NA.origin[1], NA.face[0], NA.face[1]), at = (x, y, z) => mul(F, tr(x, y, z));
   defMat('bnnaFront', 384, 384, [N_FW, N_FH], paintNaufraghiFront);
   defMat('bnnaWall', 128, 256, [4.5, N_EAVE], (g, w, h) => paintBay(g, w, h, N_EAVE, { course: 0.4, block: 1.0, base: '#cc9c56', joint: '#e0cd9e', seed: 8221, plinth: '#b9894a', pil: '#d8ab66', win: 'narrow', frame: '#e2bd7a', cornice: '#e0b974', jw: 1.5, vary: 0.06, stains: true }));
   defMat('bnnaTower', 128, 256, [4.5, N_TOWER - N_EAVE], (g, w, h) => paintBay(g, w, h, N_TOWER - N_EAVE, { course: 0.4, block: 1.0, base: '#cc9c56', joint: '#e0cd9e', seed: 8231, plinth: '#cc9c56', pil: '#d8ab66', win: 'none', cornice: '#e0b974', jw: 1.5, vary: 0.06 }));
@@ -206,8 +199,8 @@ export const SANTA_MARIA_NAUFRAGHI = { name: 'Santa Maria dei Naufraghi', x: 707
 // =====================================================================================================================================
 // SANTA ROSALIA: red brick panels in pale limestone, a pedimented centre bay and a huge arched portal, a tall drum with a majolica dome behind
 // =====================================================================================================================================
-const RO = { id: 'w278478111', p: [-957.2, -1734.2, -975.9, -1728.4, -975.1, -1725.9, -979.5, -1724.5, -980.2, -1726.8, -980.6, -1728.1, -981.8, -1727.8, -984.5, -1736.5, -983.1, -1737, -983.8, -1739.4, -980.2, -1740.5, -979.5, -1738.2, -960.3, -1744.1], O: [-958.75, -1739.15], N: [0.9543, -0.2988] };
-const RF = mkFrame(RO.O, RO.N);
+const RO = FP.osmW278478111;
+const RF = mkFrame(RO.origin, RO.face);
 const R_FW = 10.4, R_FH = 14.2, R_WING = 8.8, R_BASE = 11.9, R_APEX = 14.0, R_EAVE = 10.0, R_RISE = 2.2, R_DZ = -21.5;
 const BRICK = '#a84c38', STONE = '#d9cfb8', STONEH = '#e6dec9';
 function paintRosaliaFront(g, w, h) {
@@ -250,7 +243,7 @@ function buildRosalia() {
   initShared();
   const pts = pairsOf(RO.p), gr = groundRange(pts), W = RF.toWorld;
   const y0 = Math.min(groundY(...W(-4, 2)), groundY(...W(4, 2)), groundY(...W(0, 3)));
-  const F = frame(RO.O[0], y0, RO.O[1], RO.N[0], RO.N[1]), at = (x, y, z) => mul(F, tr(x, y, z));
+  const F = frame(RO.origin[0], y0, RO.origin[1], RO.face[0], RO.face[1]), at = (x, y, z) => mul(F, tr(x, y, z));
   defMat('bnroFront', 384, 384, [R_FW, R_FH], paintRosaliaFront);
   defMat('bnroWall', 128, 256, [4.5, R_EAVE], (g, w, h) => paintBay(g, w, h, R_EAVE, { course: 0.9, block: 2.2, base: '#d79a68', joint: '#c08458', seed: 8321, plinth: '#c4baa2', pil: '#ddd2ba', win: 'arch', frame: '#e6dec9', cornice: '#ddd2ba', jw: 1.0, vary: 0.05, stains: true }));
   defMat('bnroDome', 128, 128, [1, 1], (g, w, h) => {

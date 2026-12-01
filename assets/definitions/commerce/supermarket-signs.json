@@ -1,0 +1,26 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "supermarket-signs",
+    "category": "commerce",
+    "generator": "supermarket-signs",
+    "brands": [
+      {"real": "Conad", "name": "CUNZAD", "slogan": "Cunzamu tuttu, puru u prezzu.", "band": "#d6202a", "trim": "#f39a1e", "match": "conad", "id": "conad"},
+      {"real": "Sisa", "name": "SISAPI", "slogan": "Unni si spenni picca. Si sapi.", "band": "#d2232a", "trim": "#ffffff", "match": "\\bsisa\\b", "id": "sisa"},
+      {"real": "Lidl", "name": "LIDDU", "slogan": "Trasi, pigghia, nesci.", "band": "#0b4ea2", "trim": "#ffd20a", "match": "\\blidl\\b", "id": "lidl"},
+      {"real": "Decò", "name": "RICÒ", "slogan": "Tuttu friscu. Cuasi.", "band": "#c8102e", "trim": "#3c8d2f", "match": "\\bdec[oò](?![a-z])", "id": "deco"},
+      {"real": "Ard Discount", "name": "ARRIDI DISCOUNT", "slogan": "A cassa t’arridi.", "band": "#e94e1b", "trim": "#ffd400", "match": "\\bard\\b", "id": "ard"},
+      {"real": "Eurospin", "name": "EUROSPINGULA", "slogan": "Prezzi ca puncinu picca.", "band": "#123f8f", "trim": "#e3051b", "match": "eurospin", "id": "eurospin"},
+      {"real": "Famila", "name": "FAMI", "slogan": "Mai cchiù fami.", "band": "#2e8b3a", "trim": "#c4161c", "match": "\\bfamila\\b", "id": "famila"},
+      {"real": "Penny", "name": "PINNICU MARKET", "slogan": "Chiusu ra l’una ê quattru.", "band": "#cd1719", "trim": "#ffd400", "match": "\\bpenny\\b", "id": "penny"},
+      {"real": "Todis", "name": "TOTÒS", "slogan": "U zu Totò t’u fa a menu.", "band": "#0d7a3e", "trim": "#ffd200", "match": "\\btodis\\b", "id": "todis"},
+      {"real": "Paghi Poco", "name": "PAGHI PICCA", "slogan": "Pigghi assai, paghi picca, ti lamienti u stissu.", "band": "#ffd400", "trim": "#1d3f8f", "match": "paghi ?poco", "id": "paghi-poco"},
+      {"real": "Coop", "name": "CUOPPU", "slogan": "A cooperativa rû frittu.", "band": "#e2001a", "trim": "#ffffff", "match": "\\b(in|iper)?coop\\b", "id": "coop"},
+      {"real": "Prezzemolo & Vitale", "name": "PITRUSINU & VITALI", "slogan": "’N tutti i minestri.", "band": "#1f4a2c", "trim": "#e9dfc4", "match": "prezzemolo", "id": "prezzemolo-vitale"},
+      {"real": "MD", "name": "MZ MIZZICA DISCOUNT", "slogan": "Mizzica chi prezzi!", "band": "#133a8a", "trim": "#ffd400", "match": "^md\\b", "id": "md"},
+      {"real": "Crai", "name": "RUMANI", "slogan": "Apiertu. Rumani.", "band": "#2f8f3a", "trim": "#d71920", "match": "\\bcrai\\b", "id": "crai"},
+      {"real": "Despar", "name": "SPARÌU", "slogan": "U stipendiu? Sparìu.", "band": "#1b7a3a", "trim": "#d71920", "match": "despar|eurospar|interspar|^spar\\b", "id": "despar"},
+      {"real": "Sigma", "name": "SÌ, MA", "slogan": "Sì, ma unn’è u parcheggiu?", "band": "#1a4fa0", "trim": "#e30613", "match": "\\bsigma\\b", "id": "sigma"}
+    ]
+  }
+]

@@ -3,6 +3,8 @@
 // real buildings (a fascia over a glazed shopfront, a colour band, a totem at the car park). All names and slogans are DRAFTS for the owner to correct;
 // the Palermitan lines follow the owner's spelling. No three.js here: tools can import it to paint a sign on its own.
 import { head, fit } from './adverts.js';
+import { entries } from './engine/assets/compiled.js';
+import { SUPERMARKET_SIGNS_ID } from './engine/assets/commerce-schema.js';
 
 export const DW = 512, DH = 128;                 // design units of one sign
 export const COLS = 2, ROWS = 8, COUNT = 16;     // the atlas: 2 x 8 signs
@@ -10,24 +12,11 @@ export const CELL_W = 512, CELL_H = 128;         // pixels per sign (1024 x 1024
 
 // The chains, in atlas order (most stores in the game's area first): the real name as OSM spells it (re, matched on the shop's or the building's name),
 // the parody, its slogan, and the colour of its band (band) and of the trim round the sign (trim). Carrefour has no store in the game's area in OSM.
-export const BRANDS = [
-  { real: 'Conad', re: /conad/i, name: 'CUNZAD', slogan: 'Cunzamu tuttu, puru u prezzu.', band: '#d6202a', trim: '#f39a1e' },
-  { real: 'Sisa', re: /\bsisa\b/i, name: 'SISAPI', slogan: 'Unni si spenni picca. Si sapi.', band: '#d2232a', trim: '#ffffff' },
-  { real: 'Lidl', re: /\blidl\b/i, name: 'LIDDU', slogan: 'Trasi, pigghia, nesci.', band: '#0b4ea2', trim: '#ffd20a' },
-  { real: 'Decò', re: /\bdec[oò](?![a-z])/i, name: 'RICÒ', slogan: 'Tuttu friscu. Cuasi.', band: '#c8102e', trim: '#3c8d2f' },
-  { real: 'Ard Discount', re: /\bard\b/i, name: 'ARRIDI DISCOUNT', slogan: "A cassa t’arridi.", band: '#e94e1b', trim: '#ffd400' },
-  { real: 'Eurospin', re: /eurospin/i, name: 'EUROSPINGULA', slogan: 'Prezzi ca puncinu picca.', band: '#123f8f', trim: '#e3051b' },
-  { real: 'Famila', re: /\bfamila\b/i, name: 'FAMI', slogan: 'Mai cchiù fami.', band: '#2e8b3a', trim: '#c4161c' },
-  { real: 'Penny', re: /\bpenny\b/i, name: 'PINNICU MARKET', slogan: "Chiusu ra l’una ê quattru.", band: '#cd1719', trim: '#ffd400' },
-  { real: 'Todis', re: /\btodis\b/i, name: 'TOTÒS', slogan: "U zu Totò t’u fa a menu.", band: '#0d7a3e', trim: '#ffd200' },
-  { real: 'Paghi Poco', re: /paghi ?poco/i, name: 'PAGHI PICCA', slogan: 'Pigghi assai, paghi picca, ti lamienti u stissu.', band: '#ffd400', trim: '#1d3f8f' },
-  { real: 'Coop', re: /\b(in|iper)?coop\b/i, name: 'CUOPPU', slogan: 'A cooperativa rû frittu.', band: '#e2001a', trim: '#ffffff' },
-  { real: 'Prezzemolo & Vitale', re: /prezzemolo/i, name: 'PITRUSINU & VITALI', slogan: "’N tutti i minestri.", band: '#1f4a2c', trim: '#e9dfc4' },
-  { real: 'MD', re: /^md\b/i, name: 'MZ MIZZICA DISCOUNT', slogan: 'Mizzica chi prezzi!', band: '#133a8a', trim: '#ffd400' },
-  { real: 'Crai', re: /\bcrai\b/i, name: 'RUMANI', slogan: 'Apiertu. Rumani.', band: '#2f8f3a', trim: '#d71920' },
-  { real: 'Despar', re: /despar|eurospar|interspar|^spar\b/i, name: 'SPARÌU', slogan: 'U stipendiu? Sparìu.', band: '#1b7a3a', trim: '#d71920' },
-  { real: 'Sigma', re: /\bsigma\b/i, name: 'SÌ, MA', slogan: "Sì, ma unn’è u parcheggiu?", band: '#1a4fa0', trim: '#e30613' },
-];
+const profile = entries.find(({ definition }) => definition.id === SUPERMARKET_SIGNS_ID)?.definition;
+if (!profile) throw new Error('Missing compiled supermarket signs. Regenerate the asset catalog.');
+export const BRANDS = profile.brands.map(({ real, match, name, slogan, band, trim }) => ({
+  real, re: new RegExp(match, 'i'), name, slogan, band, trim,
+}));
 // The chain a shop or building name belongs to (index into BRANDS), or -1: an independent shop keeps its own front.
 export const brandOf = n => { if (!n) return -1; for (let i = 0; i < BRANDS.length; i++) if (BRANDS[i].re.test(n)) return i; return -1; };
 

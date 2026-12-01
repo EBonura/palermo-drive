@@ -3,6 +3,7 @@ import {
   Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3,
 } from 'three';
 import { SIGN_CATALOG, resolveSign } from './catalog.js';
+import { SIGNAGE_PROFILE } from './profile.js';
 import { createSignAtlas } from './graphics.js';
 import { createSignBoardGeometry, createSignMaterial } from './geometry.js';
 import { MARKING_CATALOG, createMarkingGeometries, generateMarkingBatches } from './markings.js';
@@ -11,10 +12,9 @@ import { controlPaint, cyclePathPaint, hasCrossingConflict, lanePaint } from './
 import { topY } from '../bridges.js';
 import { inPoly } from '../core.js';
 
-const SIGN_HEIGHT = 2.55;
-const POST_HEIGHT = SIGN_HEIGHT;
+const { support, paint: PAINT_COLORS } = SIGNAGE_PROFILE.visual;
+const { mountHeight: SIGN_HEIGHT, height: POST_HEIGHT } = support;
 const RAD = Math.PI / 180;
-const PAINT_COLORS = { paid: 0x4281c6, free: 0xdedbd0, reserved: 0xe7bd42, control: 0xdedbd0 };
 
 function facingFromDirection(direction) {
   if (direction == null || String(direction).trim() === '') return null;
@@ -51,8 +51,9 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     if (texture) return;
     ({ texture, regions } = createSignAtlas());
     boardMaterial = createSignMaterial(texture);
-    postGeometry = new CylinderGeometry(0.026, 0.035, 1, 6, 1, false);
-    postMaterial = new MeshStandardMaterial({ color: 0x9ca6aa, roughness: 0.64, metalness: 0.62 });
+    const { topRadius, bottomRadius, segments, color, roughness, metalness } = support;
+    postGeometry = new CylinderGeometry(topRadius, bottomRadius, 1, segments, 1, false);
+    postMaterial = new MeshStandardMaterial({ color, roughness, metalness });
   }
 
   function geometryFor(sign) {
@@ -105,8 +106,8 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
       mesh.name = 'signage-post-batch'; mesh.castShadow = false; mesh.receiveShadow = false; mesh.frustumCulled = true;
       for (let i = 0; i < posts.length; i++) {
         const entry = posts[i];
-        position.set(entry.x - Math.sin(entry.heading) * 0.032, entry.baseY + POST_HEIGHT / 2,
-          entry.z - Math.cos(entry.heading) * 0.032);
+        position.set(entry.x - Math.sin(entry.heading) * support.inset, entry.baseY + POST_HEIGHT / 2,
+          entry.z - Math.cos(entry.heading) * support.inset);
         rotation.set(0, 0, 0, 1); scale.set(1, POST_HEIGHT, 1);
         matrix.compose(position, rotation, scale); mesh.setMatrixAt(i, matrix);
       }
@@ -134,12 +135,12 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
           Number.isFinite(topY(x, z))) { stats.skipped++; continue; }
       if (item.oid != null) seen.add(item.oid);
       entries.push({ sign, x, z, heading, baseY, post: item.mount !== 'wall' });
-      let panelTop = SIGN_HEIGHT - sign.height / 2 - 0.06;
+      let panelTop = SIGN_HEIGHT - sign.height / 2 - support.firstPanelGap;
       for (const id of Array.isArray(item.panels) ? item.panels.slice(0, 3) : []) {
         const panel = resolveSign({ ...item, sid: id });
         if (panel?.category !== 'supplementary') continue;
         entries.push({ sign: panel, x, z, heading, baseY, height: panelTop - panel.height / 2, post: false });
-        panelTop -= panel.height + 0.05;
+        panelTop -= panel.height + support.panelGap;
       }
     }
     return entries;

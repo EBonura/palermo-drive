@@ -1,0 +1,211 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "palm_fan_a",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,0.3]],"thr":9.7,"H":9,"crown":2.5},
+    "geometry": {"key":"palm_fan_a","detailShading":true,"family":"fan-palm","height":9,"fronds":20,"seed":1,"clearance":[3.4,0.35]}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "palm_fan_b",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,0.3]],"thr":9.7,"H":13,"crown":2.5},
+    "geometry": {"key":"palm_fan_b","detailShading":true,"family":"fan-palm","height":13,"fronds":21,"seed":2,"clearance":[3.4,0.35]}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "palm_fan_c",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,0.3]],"thr":9,"H":6.5,"crown":2.5},
+    "geometry": {"key":"palm_fan_c","detailShading":true,"family":"fan-palm","height":6.5,"fronds":17,"seed":3,"clearance":[3,0.35]}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "palm_date_a",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,0.55]],"thr":11,"H":5,"crown":2.5},
+    "geometry": {"key":"palm_date_a","detailShading":true,"family":"date-palm","height":5,"fronds":19,"seed":1,"clearance":[4,0.55]}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "palm_date_b",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,0.52]],"thr":11,"H":7.5,"crown":2.5},
+    "geometry": {"key":"palm_date_b","detailShading":true,"family":"date-palm","height":7.5,"fronds":20,"seed":2,"clearance":[4.5,0.6]}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "ficus",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,1.1]],"thr":13.9,"H":9,"crown":4.8},
+    "geometry": {"key":"ficus","detailShading":true,"family":"ficus","clearance":[9.5,2]}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "orange",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,0.22]],"thr":8.3,"H":4.5,"crown":1.8},
+    "geometry": {"key":"orange","detailShading":true,"family":"orange","clearance":[2,0.3]}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "tree",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,0.3]],"thr":9.7,"H":6,"crown":3.4},
+    "geometry": {"key":"tree","detailShading":true,"family":"tree","clearance":[3.3,0.35]}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "pine",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted","pine_b"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,0.45]],"thr":11,"H":11,"crown":4.5},
+    "geometry": {"key":"stone","detailShading":true,"family":"stone","trunk":[[0,0,0],[0.2,3,0.05],[0.4,6,-0.05],[0.3,9,0.05]],"individual":0,"clearance":[6.5,0.5],"alternate":"pine_b"}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "plane_bare",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted","plane_bare_b"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,0.36]],"thr":12,"H":7,"crown":3.4},
+    "geometry": {"key":"plane_bare","detailShading":true,"family":"plane_bare","trunk":[[0,0,0],[0.1,1.6,0],[0,3.2,0.1]],"individual":0,"clearance":[4.5,0.6],"alternate":"plane_bare_b"}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "holm",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted","holm_b"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,0.5]],"thr":11,"H":8.5,"crown":4.8},
+    "geometry": {"key":"holm","detailShading":true,"family":"holm","trunk":[[0,0,0],[0.08,1.8,0],[0.1,3.6,0]],"individual":0,"clearance":[5.2,0.7],"alternate":"holm_b"}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "plane",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted","plane_b"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,0.4]],"thr":12,"H":11,"crown":4},
+    "geometry": {"key":"plane","detailShading":true,"family":"plane","trunk":[[0,0,0],[0.18,2.6,0],[0.05,5.2,0.1]],"individual":0,"clearance":[6.5,0.6],"alternate":"plane_b"}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "plane_b",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,0.4]],"thr":12,"H":11,"crown":4},
+    "geometry": {"key":"plane_b","detailShading":true,"family":"plane","trunk":[[0,0,0],[-0.35,2.4,0.2],[-0.2,4.7,0.45]],"individual":1}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "plane_bare_b",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,0.36]],"thr":12,"H":7,"crown":3.4},
+    "geometry": {"key":"plane_bare_b","detailShading":true,"family":"plane_bare","trunk":[[0,0,0],[-0.2,1.5,0.2],[-0.05,2.9,0.25]],"individual":1}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "jacaranda",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,0.3]],"thr":9.7,"H":7,"crown":3.4},
+    "geometry": {"key":"jacaranda","detailShading":true,"family":"jacaranda","clearance":[4.3,0.4]}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "holm_b",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,0.5]],"thr":11,"H":8.5,"crown":4.8},
+    "geometry": {"key":"holm_b","detailShading":true,"family":"holm","trunk":[[0,0,0],[-0.4,1.6,0.2],[-0.6,3.1,0.3]],"individual":1}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "pine_b",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,0.45]],"thr":11,"H":11,"crown":4.5},
+    "geometry": {"key":"stone_b","detailShading":true,"family":"stone","trunk":[[0,0,0],[-0.3,3,0.2],[-0.7,6,0.4],[-0.5,8.3,0.3]],"individual":1}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "aleppo",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided-tinted"],
+    "material": "prop-double-sided-tinted",
+    "placement": null,
+    "collider": {"kind":"tree","c":[[0,0,0.3]],"thr":10,"H":8.5,"crown":2.6},
+    "geometry": {"key":"aleppo","detailShading":true,"family":"aleppo","trunk":[[0,0,0],[0.35,2.2,0.05],[0.6,4.2,0.2],[0.95,6,0.3]],"clearance":[3.3,0.35]}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "shrub",
+    "category": "prop",
+    "generator": "vegetation",
+    "dependencies": ["prop-double-sided"],
+    "material": "prop-double-sided",
+    "placement": null,
+    "collider": {"kind":"soft","c":[[0,0,0.6]],"thr":2.5,"H":1.2,"crown":0.9},
+    "geometry": {"key":"oleander","detailShading":false,"family":"oleander"}
+  }
+]

@@ -8,21 +8,13 @@
 // two statue niches and four columns, a triangular pediment with a round coat of arms, a scroll ramp each side; colour a warm golden sandstone.
 // Not verified and not drawn: which wing carries the bell gable (the left one seen from the piazza is assumed), the carved ornament, the festive iron arch, the exact roof of the nave (a low tiled gable is assumed), the flying arches of the sides.
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, archBay, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, archBay, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, clipFacadeFront } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
-const ST = { id: 'w49786082', p: [974.3, -16, 1019.9, -41.5, 1035.1, -13.1, 989.7, 12.3] };
+const ST = FP.osmW49786082;
 const O = [1027.5, -27.3], N = [0.882, -0.472];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-function clipFront(pts, zmax) {   // the footprint cut off in front of z = zmax (Sutherland-Hodgman, keeping z <= zmax)
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 const FW = 32.2, BW = 22.4, BH = 21.8, WZ = -2.4, WH = 12.6, EAVE = 12.4, NAVE_TOP = 17.6, NW = 9.8, NZ0 = -50, NZ1 = -3;
 const GOLD = '#cfae78', CREAM = '#e4d3ae', DARKGLASS = '#2a2f38';
 
@@ -95,7 +87,7 @@ function buildSantaTeresa() {
   defMat('stWall', 128, 256, [4.5, EAVE], (g, w, h) => paintWall(g, w, h, EAVE, false, 6121));
   defMat('stNave', 128, 256, [4.5, NAVE_TOP - EAVE], (g, w, h) => paintWall(g, w, h, NAVE_TOP - EAVE, true, 6131));
   begin(y0);
-  const body = clipFront(pts, WZ - 0.1);
+  const body = clipFacadeFront(pts, WZ - 0.1, toLocal, toWorld);
   prism('stWall', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
   prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#a79b84' });
   bx('stNave', F, -NW, NW, EAVE, NAVE_TOP, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_TOP - EAVE)] });

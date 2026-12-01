@@ -4,6 +4,7 @@ const TAU = Math.PI * 2;
 
 export function createMeshBuilder(THREE) {
   return class MeshBuilder {
+    static get three() { return THREE; }
     constructor() { this.p = []; this.c = []; this.ctr = null; }
     vert(v, col, kk) { this.p.push(v[0], v[1], v[2]); const k = (v[3] === undefined ? 1 : v[3]) * kk; this.c.push(col.r * k, col.g * k, col.b * k); }
     // Polygon fan. With this.ctr set (convex solids) the winding is fixed to face away from it.

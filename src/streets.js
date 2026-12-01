@@ -9,7 +9,17 @@ import { gardenDraw, gardenPatch, GARDEN_REGION as GR } from './gardens.js';
 import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';
 import { crossingHasPaint, paintRoadStrip, zebraLengthForRoad } from './signage/markings.js';
 
-export const CURB = 0.15;
+import { entries } from './engine/assets/compiled.js';
+import { CARRIAGEWAY_WIDTHS_ID } from './engine/assets/road-width-schema.js';
+import { STREET_SURFACE_PROFILE_ID } from './engine/assets/street-surface-schema.js';
+
+const surface = entries.find(({ definition }) => definition.id === STREET_SURFACE_PROFILE_ID)?.definition;
+const roadWidths = entries.find(({ definition }) => definition.id === CARRIAGEWAY_WIDTHS_ID)?.definition;
+if (!surface || !roadWidths) throw new Error('Missing compiled street profiles. Regenerate the asset catalog.');
+const { curb: curbProfile, yard } = surface;
+const surfaceLayers = new Map(surface.layers.map(layer => [layer.kind, layer]));
+surfaceLayers.set('yard', yard);
+export const CURB = curbProfile.height;
 
 // ---------- tiled ground materials (procedural, world-space UVs) ----------
 export const TEX = {
@@ -139,10 +149,10 @@ export const TEX = {
 // A raised polygon of the streets beyond OLD_R is drawn with TEX.yard when all of this holds: its mean width (2 area / perimeter, the cuts along the 62.5 m chunk grid not counted) is YARD_WIDTH.raised or more (a paving
 // polygon: YARD_WIDTH.paving), few walls stand within 45 m of it (opts.density: a wide pavement in front of a row of buildings is a pavement), and it is not a kerbed island between two carriageways (kerbs all round it
 // and under ISLAND_WIDTH wide: the median of Viale Regione Siciliana, su09). Mondello (the garden region, src/gardens.js) is left alone: its piazza and promenade are real. The terrain does the same with its own inferred paving (src/world.js).
-export const HIST_R0 = 2200, HIST_R1 = 3000;
+export const { fadeStart: HIST_R0, fadeEnd: HIST_R1, slabRadius: OLD_R } = yard.historic;
 export const histW = (x, z) => { const t = Math.min(1, Math.max(0, (Math.hypot(x, z) - HIST_R0) / (HIST_R1 - HIST_R0))); return 1 - t * t * (3 - 2 * t); };
-const YARD_WIDTH = { raised: 4.6, paving: 9 }, ISLAND_WIDTH = 6.5, SPARSE = 0.10, OLD_R = 1800;   // OLD_R: inside it every polygon keeps its slabs
-const PORT = { x0: 0, x1: 1500, z0: -3500, z1: 0 };   // the port's quays keep their slabs: few walls stand near them, so the density test would make yards of them, piece by piece
+const { width: YARD_WIDTH, islandWidth: ISLAND_WIDTH, sparseWallDensity: SPARSE, portBounds: PORT } = yard;
+
 const CHUNK_M = 62.5;
 function curbIndex(curbs) {   // the kerb lines as points every 1.5 m in 2 m cells
   const g = new Map();
@@ -158,10 +168,10 @@ function nearCurb(g, x, z) {
 }
 const isCut = (ax, az, bx, bz) => (Math.abs(ax - bx) < 0.2 && Math.abs(ax - Math.round(ax / CHUNK_M) * CHUNK_M) < 0.2) || (Math.abs(az - bz) < 0.2 && Math.abs(az - Math.round(az / CHUNK_M) * CHUNK_M) < 0.2);
 // A pavement polygon (its outer ring) along a fast road (src/expressway.js fastIndex): half of its corners within FAST_PAVE m of the carriageway's edge and nearer to it than to any other road
-const FAST_PAVE = 9;
+const { fastRoadDistance: FAST_PAVE, fastRoadMargin } = yard;
 const besideFast = (fi, ring) => {
   const n = ring.length >> 1, st = Math.max(1, Math.floor(n / 16)); let k = 0, hit = 0;
-  for (let i = 0; i < n; i += st) { const x = ring[2 * i], z = ring[2 * i + 1], f = fi.fast(x, z); k++; if (f < FAST_PAVE && fi.other(x, z) > f + 4) hit++; }
+  for (let i = 0; i < n; i += st) { const x = ring[2 * i], z = ring[2 * i + 1], f = fi.fast(x, z); k++; if (f < FAST_PAVE && fi.other(x, z) > f + fastRoadMargin) hit++; }
   return hit * 2 >= k;
 };
 function isYard(poly, minWidth, ctx) {
@@ -241,22 +251,22 @@ function drapeCut(buf, a, b, c, lift, col, m, max) {
   NUDGE = false;
 }
 let TINT = null;   // opts.tint(layer) -> (x, z) -> THREE.Color: the colours of the orthophotos relative to the layer's own texture (tile.gt, src/world.js)
-export const LAYERS = { asphalt: 0.0, paving: 0.01, sand: 0.005, verge: 0.004, water: -0.25, raised: CURB, median: CURB, green: CURB + 0.01 };
-// World tiles are seen from far away: pull each layer towards the camera in depth so 0.15 m of lift doesn't z-fight at 1 km.
-const POLY_OFFSET = { asphalt: [-2, -2], sand: [-1, -1], verge: [-1, -1], paving: [-3, -3], water: [0, 0], raised: [-4, -4], median: [-4, -4], green: [-5, -5], yard: [-4, -4] };
+export const LAYERS = Object.fromEntries(surface.layers.map(({ kind, lift, relativeToCurb }) => [
+  kind, relativeToCurb ? CURB + lift : lift,
+]));
 
 const matCache = new Map();
 function layerMaterial(layer, offset) {
   const key = layer + (offset ? '+' : '');
   let mat = matCache.get(key);
   if (mat) return mat;
-  const tex = { asphalt: TEX.asphalt, paving: TEX.balate, raised: TEX.sidewalk, median: TEX.median, green: TEX.grass, sand: TEX.sand, verge: TEX.verge, yard: TEX.yard }[layer];
-  mat = layer === 'water'
-    ? new THREE.MeshStandardMaterial({ color: '#2a6f8c', roughness: 0.1 })
-    : new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: layer === 'asphalt' ? 0.85 : 0.95 });
-  if (layer === 'yard') mat.color.setRGB(1.8, 1.78, 1.72);   // the texture is drawn dark so it can hold dark cracks; this brings the dust and asphalt to the grey of the photos
+  const { texture, roughness, color, polygonOffset } = surfaceLayers.get(layer);
+  mat = texture === null
+    ? new THREE.MeshStandardMaterial({ color, roughness })
+    : new THREE.MeshStandardMaterial({ map: TEX[texture], vertexColors: true, roughness });
+  if (layer === 'yard') mat.color.setRGB(...yard.colorScale);
   if (offset && layer === 'raised') gardenPatch(mat, TEX.grass);   // Mondello's villa yards are gardens, see src/gardens.js
-  if (offset) { const [f, u] = POLY_OFFSET[layer]; mat.polygonOffset = true; mat.polygonOffsetFactor = f; mat.polygonOffsetUnits = u; }
+  if (offset) { const [f, u] = polygonOffset; mat.polygonOffset = true; mat.polygonOffsetFactor = f; mat.polygonOffsetUnits = u; }
   matCache.set(key, mat);
   return mat;
 }
@@ -274,8 +284,8 @@ export function* streetsIter(streets, group, opts = {}) {
   for (const layer of layers) {
     const polys = streets[layer];
     if (!polys || !polys.length) continue;
-    const tex = { asphalt: TEX.asphalt, paving: TEX.balate, raised: TEX.sidewalk, median: TEX.median, green: TEX.grass, sand: TEX.sand, verge: TEX.verge }[layer];
-    const m = tex ? tex.metres : 1, lift = LAYERS[layer], bufs = new Map(), ybufs = new Map(), ym = TEX.yard.metres, yw = offset && YARD_WIDTH[layer];
+    const tex = TEX[surfaceLayers.get(layer).texture];
+    const m = tex ? tex.metres : 1, lift = LAYERS[layer], bufs = new Map(), ybufs = new Map(), ym = TEX[yard.texture].metres, yw = offset && YARD_WIDTH[layer];
     TINT = opts.tint ? opts.tint(layer) : null;
     for (const poly of polys) {
       // one mesh per chunk (opts.chunk metres, default 250; 0 = a single mesh, as the streamed world tiles want) so frustum culling helps
@@ -308,7 +318,7 @@ export function* streetsIter(streets, group, opts = {}) {
   TINT = null; FINE = false;
   // Curbs: the road is on the left of each line. Vertical face plus a stone top strip.
   if (opts.curbs !== false && streets.curbs && streets.curbs.length) {
-    const curb = new FBuf(), stone = new THREE.Color('#d6d1cb'), TOP = 0.28;
+    const curb = new FBuf(), stone = new THREE.Color(curbProfile.color), TOP = curbProfile.topWidth;
     for (const flat of streets.curbs) {
       const p = pairs(flat);
       for (let i = 0; i < p.length - 1; i++) {
@@ -316,15 +326,15 @@ export function* streetsIter(streets, group, opts = {}) {
         if (len < 0.01) continue;
         const nx = -dz / len, nz = dx / len; // towards the road
         const ga = GROUND(a[0], a[1]), gb = GROUND(b[0], b[1]);
-        const A0 = [a[0], ga, a[1]], B0 = [b[0], gb, b[1]], A1 = [a[0], ga + CURB + 0.005, a[1]], B1 = [b[0], gb + CURB + 0.005, b[1]];
+        const A0 = [a[0], ga, a[1]], B0 = [b[0], gb, b[1]], A1 = [a[0], ga + CURB + curbProfile.topClearance, a[1]], B1 = [b[0], gb + CURB + curbProfile.topClearance, b[1]];
         for (const q of [A0, B0, A1, B0, B1, A1]) curb.v(q[0], q[1], q[2], nx, 0, nz, stone, 0, 0, 0.8);
-        const Ai = [a[0] - nx * TOP, ga + CURB + 0.005, a[1] - nz * TOP], Bi = [b[0] - nx * TOP, gb + CURB + 0.005, b[1] - nz * TOP];
+        const Ai = [a[0] - nx * TOP, ga + CURB + curbProfile.topClearance, a[1] - nz * TOP], Bi = [b[0] - nx * TOP, gb + CURB + curbProfile.topClearance, b[1] - nz * TOP];
         for (const q of [A1, B1, Ai, B1, Bi, Ai]) curb.v(q[0], q[1], q[2], 0, 1, 0, stone);
       }
       if (sliceOver()) { yield; GROUND = g0; }
     }
     if (curb.n) {
-      curbMat = curbMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+      curbMat = curbMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: curbProfile.roughness });
       const curbMesh = curb.mesh(curbMat);
       weld(curbMesh.geometry);
       curbMesh.receiveShadow = true;
@@ -354,8 +364,6 @@ export function buildStreets(streets, opts) {
 //   * the dashes stop where another road crosses or joins (junctions stay clear); the last 15 m of a dashed centre line before one is solid (the approach line).
 // Design values, not data: the 1.3 m shoulder, the 15 m approach, the 6.5 m stop line setback, the hatching of the gores. Not in the tiles, so not painted: cycle lanes, bus lanes and
 // parking bays (OSM tags them on a few dozen ways here, mostly as "no"), stop signs (props do not carry highway=stop), the hatched areas beside the tram (no polygon for them).
-const CAR_W = { motorway: 8, motorway_link: 4.5, trunk: 9, trunk_link: 4.5, primary: 10, primary_link: 4.5, secondary: 9, secondary_link: 4.5,
-  tertiary: 8, tertiary_link: 4.5, unclassified: 6, residential: 5.5, living_street: 4.5, service: 3.5 };
 const EDGE_LINED = new Set(['motorway', 'trunk', 'primary', 'motorway_link', 'trunk_link', 'primary_link', 'secondary', 'secondary_link']);
 const EDGE_IF_FAST = new Set(['tertiary', 'tertiary_link', 'unclassified']);   // these too when OSM gives them a limit of 50 or more
 const PAINT = new THREE.Color('#dedbd0');
@@ -439,7 +447,7 @@ export function* sideZebrasIter(roads, tile) {
 // tile: { streets, signals, zebras } for the asphalt raster, the traffic signals and the side-street zebras (sideZebrasIter) (all optional). Returns a Group (or null when there is nothing to paint).
 export function* roadMarksIter(roads, crossings, skip, tile) {
   const cell = 24, grid = new Map(), segs = [];
-  const cw = r => r.cw || CAR_W[r.k] || 0;
+  const cw = r => r.cw || (r.k === 'track' ? 0 : roadWidths.widths[r.k]) || 0;
   roads.forEach((r, id) => {
     const w = cw(r); if (!w || r.tn) return;
     const p = r.p;

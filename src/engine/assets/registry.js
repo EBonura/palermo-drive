@@ -1,7 +1,22 @@
+import { isRecord } from './validation.js';
+
 const identifier = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/;
 const isId = value => typeof value === 'string' && identifier.test(value);
-const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
+const compiledDefinitions = new WeakSet();
+
+/** Compiled modules own their literals. External authoring inputs remain caller-owned. */
+export function freezeCompiledEntries(entries) {
+  function freeze(value) {
+    if (value && typeof value === 'object') {
+      for (const child of Object.values(value)) freeze(child);
+      Object.freeze(value);
+    }
+  }
+  freeze(entries);
+  for (const { definition } of entries) compiledDefinitions.add(definition);
+  return entries;
+}
 
 function immutableCopy(value) {
   if (Array.isArray(value)) return Object.freeze(value.map(immutableCopy));
@@ -36,6 +51,7 @@ export class AssetRegistry {
         fail('dependencies', 'expected unique asset identifiers');
       }
       const { variants = {}, ...base } = definition;
+      const store = compiledDefinitions.has(definition) ? Object.freeze : immutableCopy;
       if (!isRecord(variants)) fail('variants', 'expected an object');
       const validate = validators[base.category];
       validate(base, fail);
@@ -47,9 +63,9 @@ export class AssetRegistry {
         }
         const variant = { ...base, ...overrides };
         validate(variant, (field, message) => fail(`variants.${id}.${field}`, message));
-        resolved.set(id, immutableCopy(variant));
+        resolved.set(id, store(variant));
       }
-      this.#assets.set(base.id, immutableCopy(base));
+      this.#assets.set(base.id, compiledDefinitions.has(definition) && !definition.variants ? definition : store(base));
       this.#variants.set(base.id, resolved);
       this.#sources.set(base.id, source);
     }
@@ -67,6 +83,15 @@ export class AssetRegistry {
       checked.add(id);
     };
     for (const id of this.#assets.keys()) visit(id);
+    for (const [id, asset] of this.#assets) {
+      const link = validators[asset.category].references;
+      if (!link) continue;
+      const fail = report(this.#sources.get(id), id), get = (id, variant) => this.get(id, variant);
+      link(asset, get, fail);
+      for (const [variant, definition] of this.#variants.get(id)) {
+        link(definition, get, (field, message) => fail(`variants.${variant}.${field}`, message));
+      }
+    }
   }
 
   has(id) { return this.#assets.has(id); }

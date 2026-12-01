@@ -5,55 +5,27 @@
 //   3. otherwise a weighted mix by place: a named park or garden, the avenue, the district (src/districts.js zoneAt), the height above the sea and the land use around.
 // The mixes are design values read off the aerials and the street photos (Via della Liberta is planes, the Foro Italico palms and ficus, the Favorita stone and Aleppo pines and
 // holm oak, the Conca d'Oro citrus, the hills olive and carob and Aleppo pine); the weights are not measurements. Pure functions, deterministic per position.
-export const SP = {
-  // code: [model, tint hex or null, crown sizes it can have: s small (< 2.1 m radius), m, l (> 4.2 m)]
-  plane: ['plane', null, 'ml'], ficus: ['ficus', null, 'ml'], stone: ['pine', null, 'ml'], aleppo: ['aleppo', null, 'ml'],
-  carob: ['tree', '#7f9a74', 'ml'], holm: ['holm', null, 'ml'], olive: ['tree', '#a9b48a', 'sm'], citrus: ['orange', null, 'sm'], oleander: ['shrub', null, 's'],
-  canary: ['palm_date', null, 't'], wash: ['palm_fan', null, 't'],
-};
+import { vegetationDistribution } from './props/vegetation-data.js';
+
+export const SP = Object.freeze(Object.fromEntries(vegetationDistribution.species));
 
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const hash01 = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
 
-// weights by place
-const MIX = {
-  foro: { canary: 28, wash: 20, ficus: 18, plane: 10, stone: 8, oleander: 8, citrus: 4, carob: 4 },                     // the Foro Italico seafront and Villa a Mare
-  botanic: { ficus: 26, wash: 16, plane: 14, canary: 12, stone: 8, citrus: 8, holm: 6, carob: 4, oleander: 6 },        // Villa Giulia, the Orto Botanico
-  marina: { ficus: 60, wash: 10, canary: 8, plane: 10, oleander: 6, citrus: 6 },                                         // Giardino Garibaldi, Piazza Marina
-  villa: { ficus: 20, canary: 16, wash: 12, plane: 16, stone: 8, citrus: 10, holm: 6, carob: 4, oleander: 8 },          // the villa gardens: Trabia, Malfitano, Giardino Inglese, Bonanno...
-  favorita: { holm: 40, stone: 12, aleppo: 12, carob: 12, plane: 8, ficus: 4, canary: 4, wash: 3, citrus: 3, olive: 2 },   // the park is mostly holm oak and the other broadleaves (the Viale Diana of photo pe32 is a tunnel of oaks); the pines are the minority
-  mondello: { stone: 18, canary: 14, wash: 10, aleppo: 12, citrus: 10, ficus: 8, oleander: 12, carob: 6, plane: 4, olive: 3, holm: 3 },
-  lido: { canary: 32, wash: 26, oleander: 14, stone: 10, ficus: 6, citrus: 4, plane: 4, aleppo: 4 },                      // the Mondello promenade
-  viaLib: { plane: 48, ficus: 14, wash: 6, canary: 5, citrus: 8, oleander: 6, carob: 5, stone: 3 },
-  avenue: { plane: 38, oleander: 26, canary: 8, ficus: 8, carob: 8, citrus: 6, stone: 3, wash: 3 },                      // Viale Regione Siciliana and the other wide avenues
-  oldAv: { plane: 30, ficus: 16, citrus: 14, wash: 8, carob: 10, oleander: 8, canary: 5, stone: 5, olive: 4 },          // Corso Calatafimi, Corso dei Mille, the 1960s grid
-  centro: { ficus: 22, citrus: 26, plane: 10, wash: 12, canary: 8, carob: 12, olive: 4 },                               // the old town: no pines or shrubs (they would only add draw calls: one per model per cell)
-  suburb: { citrus: 22, olive: 14, carob: 20, ficus: 10, plane: 8, canary: 6, wash: 8, aleppo: 6, oleander: 6 },
-  rural: { olive: 28, carob: 24, citrus: 16, aleppo: 14, stone: 6, holm: 8, ficus: 2, oleander: 2 },
-  hill: { aleppo: 38, olive: 24, carob: 18, holm: 10, stone: 6, citrus: 2, oleander: 2 },
-  orchard: { citrus: 78, olive: 8, carob: 6, ficus: 3, plane: 2, oleander: 3 },                                          // OSM orchards on the low land: the Conca d'Oro groves
-  orchardHill: { olive: 50, carob: 24, aleppo: 10, holm: 8, citrus: 8 },
-};
-const OLD_AV = new Set(['calat', 'corsoMille', 'sacco', 'resut', 'fiera', 'zisa', 'noce', 'oreto', 'brancaccio', 'brin', 'politeama']);
-const CENTRO = new Set(['old', 'alberg', 'kalsa', 'roma', 'corso', 'centro', 'borgoV', 'stazione', 'porto']);
-const SUBURB = new Set(['zen', 'cep', 'cruillas', 'uditore', 'rigano', 'periph', 'tn', 'sferra', 'acquasanta', 'arenella']);
+// Keep the declared order of garden tests and weighted species draws.
+const { mixes, zones, gardens: GARDENS, seafront: FORO } = vegetationDistribution;
+const MIX = Object.fromEntries(mixes.map(([key, weights]) => [key, Object.fromEntries(weights)]));
+const OLD_AV = new Set(zones.oldAvenues);
+const CENTRO = new Set(zones.centre);
+const SUBURB = new Set(zones.suburbs);
 
-// named gardens: [x, z, radius]
-const GARDENS = {
-  botanic: [[1257, 247, 150], [1105, 467, 175]],
-  marina: [[679, -217, 85]],
-  villa: [[-1187, -1591, 170], [-1708, -864, 150], [-1637, -2501, 100], [-1262, -2384, 90], [-2005, -2977, 90], [-1551, -426, 70], [-531, 367, 90], [-1628, -111, 110], [-2845, 1797, 170],
-    [-2957, -1577, 150], [-3587, -1312, 130], [-827, -1879, 140], [-912, -1736, 100], [-1100, -1500, 120], [-837, -553, 90]],
-};
-// the Foro Italico: a strip along the sea from the Cala to Villa a Mare, [x0, z0, x1, z1, half width]
-const FORO = [900, -420, 1460, 260, 130];
 const segDist = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
 
 // the weights for a place: zone is the districts.js zone, y the ground height, land the land use around ('orchard', 'farm', 'forest', 'scrub', 'green' or '')
 function mixAt(x, z, y, zone, land) {
   let m = null;
   if (segDist(x, z, FORO[0], FORO[1], FORO[2], FORO[3]) < FORO[4]) m = MIX.foro;
-  else for (const [k, list] of Object.entries(GARDENS)) { for (const [gx, gz, r] of list) if (Math.hypot(x - gx, z - gz) < r) { m = MIX[k]; break; } if (m) break; }
+  else for (const [k, list] of GARDENS) { for (const [gx, gz, r] of list) if (Math.hypot(x - gx, z - gz) < r) { m = MIX[k]; break; } if (m) break; }
   const hill = sstep(45, 130, y);
   if (!m) {
     if (land === 'orchard') m = hill > 0.5 ? MIX.orchardHill : MIX.orchard;

@@ -6,11 +6,18 @@ import { LANDMARK_FOOTPRINT_ID, validateLandmarkFootprints } from '../../src/eng
 
 const entry = entries.find(({ definition }) => definition.id === LANDMARK_FOOTPRINT_ID);
 assert.equal(entry.source, 'assets/definitions/landmarks/footprints.json');
-const payload = { churches: CHURCH_DATA, footprints: FP, lines: LINES };
+const facades = Object.entries(FP).filter(([id, footprint]) => footprint.origin && !id.startsWith('osm'));
+assert.equal(facades.length, 7);
+const originalFootprints = Object.fromEntries(Object.entries(FP).filter(([id, footprint]) => !footprint.origin && !id.startsWith('osm')));
+const payload = { churches: CHURCH_DATA, footprints: originalFootprints, lines: LINES };
 const fingerprint = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
 // Captured from the three original source files at eee84a2 with canonical object keys.
 assert.equal(fingerprint, 'bb9ad4080ccfc1d970954c6a9aa616f1f793d396f966765701cd1229f9981b68');
-assert.equal(Object.keys(FP).length, 31);
+const extracted = Object.fromEntries(Object.entries(FP).filter(([id]) => id.startsWith('osm')));
+assert.equal(Object.keys(extracted).length, 128);
+assert.equal(createHash('sha256').update(JSON.stringify(extracted)).digest('hex'),
+  '7042f463c4fefb6cc9e9c20ece078ea8765eae6542ad475a624c6a747e03141b');
+assert.equal(Object.keys(FP).length, 166);
 assert.equal(CHURCH_DATA[1][1], '', 'unnamed baked churches remain valid');
 const invalid = structuredClone(entry.definition);
 invalid.footprints.politeama.p.pop();

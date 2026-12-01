@@ -15,8 +15,10 @@
 //     read: a tall baroque front in two orders, dark grey-brown plaster with ochre pilasters below (corner pilasters with Corinthian capitals, a framed portal with a triangular hood and a window with a triangular hood and scrolls above it, narrow bays with garland panels), a deep dentilled cornice,
 //     a narrower yellow-ochre upper order with a big window and two statue niches with curved hoods, concave scrolls, a broken top with a round crest and a cross, caged finials on the corners.
 // Not verified: the number of bays on every side wall, the real roof shapes behind the fronts, the rear parts. Footprints (world/tiles): w49786257, w82636568, w86889402, w215618520; the front direction of each is the footprint edge facing the street.
+import { FP } from './landmark-footprints.js';
+import { facadeFootprint } from './architecture/footprints.js';
 import * as THREE from 'three';
-import { PI, bx, sphere, cone, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, box, paintAshlar } from './lmc-kit.js';
+import { PI, bx, sphere, cone, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, groundRange, box, paintAshlar } from './lmc-kit.js';
 
 // ---------- shared helpers ----------
 const mk = (g, w, h, wm, hm, cx) => {   // metre canvas: x from -cx (centred fronts) or 0, y up from the base
@@ -49,21 +51,11 @@ function ogivePts(x, ys, hw, rise, n = 14) {   // a pointed arch outline: left s
   return o;
 }
 
-// One church: S = { name, id, p (footprint), O (middle of the front edge), N (outward normal), x, z, r, FW (front width), FH (front height),
+// One church: S = { name, footprint (mapped outline and facade frame), x, z, r, FW (front width), FH (front height),
 //   EAVE (wall height), roof { rw, z0, z1, rise, c, wc, y (where it sits, EAVE unless a nave wall stands higher) }, wall { key, w, h, paint }, front { key, w, h, paint, shape(THREE, hw) }, extra(ctx) }
 function church(S) {
-  const pts = pairsOf(S.p), N = S.N, O = S.O;
-  const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
-  const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-  const clipFront = (zmax) => {
-    const L = pts.map(toLocal), out = [];
-    for (let i = 0; i < L.length; i++) {
-      const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-      if (fa >= 0) out.push(a);
-      if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-    }
-    return out.map(q => toWorld(q[0], q[1]));
-  };
+  const { p, origin: O, face: N } = S.footprint;
+  const { points: pts, toWorld, clip, ring } = facadeFootprint(S.footprint);
   function build() {
     initShared();
     const gr = groundRange(pts), W = toWorld, hw = S.FW / 2;
@@ -73,7 +65,7 @@ function church(S) {
     defMat(fr.key, fr.w, fr.h, [S.FW, S.FH], fr.paint);
     defMat(wl.key, wl.w, wl.h, [wl.tw, EAVE], wl.paint);
     begin(y0);
-    const body = clipFront(S.clip || -0.1);
+    const body = clip(S.clip || -0.1);
     prism(wl.key, body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
     prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#a39a8c' });
     const R = S.roof, rd = R.z0 - R.z1, RY = R.y ?? EAVE;
@@ -83,16 +75,15 @@ function church(S) {
     extrude(fr.key, fr.shape(THREE, hw), 1.3, { M: at(0, 0, -1.35), uv: 'keep', uvk: [1 / S.FW, 1 / S.FH], uvo: [0.5, 0], cs: 8, noao: true });
     S.extra({ F, at, y0, THREE });
     const o = end(S.name);
-    const ring = (x0, x1, z0, z1) => [W(x0, z0), W(x1, z0), W(x1, z1), W(x0, z1)].flat();
-    o.userData.solids = [[S.p, null, y0 + EAVE], [ring(-R.rw / 2, R.rw / 2, R.z1, R.z0), null, y0 + EAVE + R.rise]];
+    o.userData.solids = [[p, null, y0 + EAVE], [ring(-R.rw / 2, R.rw / 2, R.z1, R.z0), null, y0 + EAVE + R.rise]];
     return o;
   }
-  return { name: S.name, x: S.x, z: S.z, radius: S.r, skipIds: [S.id], build };
+  return { name: S.name, x: S.x, z: S.z, radius: S.r, skipIds: [S.footprint.id], build };
 }
 
 // ---------- 1. Santo Spirito dei Vespri ----------
-const SS = { id: 'w49786257', p: [122.9, 1771.1, 128.6, 1787.8, 159.3, 1776.2, 159, 1772, 161.1, 1768.9, 159.6, 1765.2, 156.4, 1763.7, 153.3, 1760.7], O: [125.75, 1779.45], N: [-0.94639, 0.32302] };
-const SS_A = 6.0, SS_N = 7.8, SS_T = 9.6;   // aisle wall, nave wall, ridge
+const SS = FP.santoSpirito;
+const SS_A = 6.0, SS_N = 7.8, SS_T = SS.h;   // aisle wall, nave wall, ridge
 function ssFront(g, w, h) {
   const m = mk(g, w, h, 17.6, SS_T, 8.8), R = m.R;
   for (let y = 0; y < SS_T; y += 0.7) { R(-9, y, 9, y + 0.5, '#c2a26f'); R(-9, y + 0.5, 9, y + 0.7, '#9a8265'); }
@@ -120,7 +111,7 @@ function ssNave(g, w, h) {   // 6 m of the nave clerestory: two small round-head
   noiseDots(g, w, h, w * h / 90, 1.6, 6532, ['rgba(40,28,18,0.12)', 'rgba(255,240,205,0.09)']);
 }
 const SANTO_SPIRITO = church({
-  name: 'Chiesa del Santo Spirito (dei Vespri)', id: SS.id, p: SS.p, O: SS.O, N: SS.N, x: 141, z: 1772, r: 46, FW: 17.6, FH: SS_T, EAVE: SS_A,
+  name: 'Chiesa del Santo Spirito (dei Vespri)', footprint: SS, x: 141, z: 1772, r: 46, FW: 17.6, FH: SS_T, EAVE: SS_A,
   roof: { rw: 11, z0: -1.6, z1: -33, y: SS_N, rise: SS_T - SS_N, c: '#cf8f6b', wc: '#bf9f6c' },
   wall: { key: 'bissW', w: 384, h: 384, tw: 6, paint: ssWall },
   front: {
@@ -140,8 +131,8 @@ const SANTO_SPIRITO = church({
 });
 
 // ---------- 2. Santa Maria di Monserrato ----------
-const MO = { id: 'w82636568', p: [-786.3, -1675.9, -789.3, -1673.4, -790.5, -1672.6, -789.3, -1670.4, -785.7, -1671.3, -776.7, -1650.8, -779.7, -1649.1, -776.3, -1641.1, -778, -1639.8, -775, -1634.5, -769.6, -1637.5, -767.8, -1633.7, -752.2, -1641.7, -772.6, -1681.2, -780, -1677.6], O: [-760, -1637.7], N: [0.456, 0.89] };
-const MO_FH = 11.6, MO_E = 8.2, MO_C = [-5.35, 0, 5.35];
+const MO = FP.monserrato;
+const MO_FH = MO.h, MO_E = 8.2, MO_C = [-5.35, 0, 5.35];
 function moFront(g, w, h) {
   const m = mk(g, w, h, 17.6, MO_FH, 8.8), R = m.R, PL = '#ece5d6', OC = '#d1ac6a', OL = '#e2c98f';
   R(-9, 0, 9, MO_FH, PL);
@@ -166,7 +157,7 @@ function moWall(g, w, h) {
   wear(g, w, h, m, 6622, { lime: 3, soot: 5, sa: 0.12, foot: 2 });
 }
 const MONSERRATO = church({
-  name: 'Chiesa di Santa Maria di Monserrato', id: MO.id, p: MO.p, O: MO.O, N: MO.N, x: -770, z: -1655, r: 30, FW: 17.6, FH: MO_FH, EAVE: MO_E, clip: -1.45,
+  name: 'Chiesa di Santa Maria di Monserrato', footprint: MO, x: -770, z: -1655, r: 30, FW: 17.6, FH: MO_FH, EAVE: MO_E, clip: -1.45,
   roof: { rw: 17.2, z0: -1.6, z1: -44, rise: 2.4, c: '#c0764f', wc: '#e6dfd0' },
   wall: { key: 'biMoW', w: 128, h: 256, tw: 4.4, paint: moWall },
   front: {
@@ -187,8 +178,8 @@ const MONSERRATO = church({
 });
 
 // ---------- 3. San Carlo Borromeo ----------
-const SC = { id: 'w86889402', p: [474.6, 146, 471.5, 142.5, 486, 127.6, 489.8, 131.1, 492.6, 130.4, 509.8, 152.7, 500.7, 162.8, 497.9, 159.8, 493.4, 164.2], O: [478.8, 135.1], N: [-0.717, -0.697] };
-const SC_FH = 14.8, SC_L = 8.4, SC_E = 9.6, SC_U = 12.6;
+const SC = FP.sanCarloBorromeo;
+const SC_FH = SC.h, SC_L = 8.4, SC_E = 9.6, SC_U = 12.6;
 function scFront(g, w, h) {
   const m = mk(g, w, h, 20.8, SC_FH, 10.4), R = m.R, PLD = '#a99880', LGT = '#d2c6ac', STN = '#b99d70', STH = '#d6bc8a', YEL = '#d8b278';
   R(-10.4, 0, 10.4, SC_E, PLD); R(-10.4, SC_E, 10.4, SC_FH, YEL);
@@ -222,7 +213,7 @@ function scWall(g, w, h) {
   wear(g, w, h, m, 6722, { soot: 14, sa: 0.25, foot: 2.5 });
 }
 const SAN_CARLO = church({
-  name: 'Chiesa di San Carlo Borromeo', id: SC.id, p: SC.p, O: SC.O, N: SC.N, x: 490, z: 146, r: 32, FW: 20.8, FH: SC_FH, EAVE: SC_E,
+  name: 'Chiesa di San Carlo Borromeo', footprint: SC, x: 490, z: 146, r: 32, FW: 20.8, FH: SC_FH, EAVE: SC_E,
   roof: { rw: 20.2, z0: -1.6, z1: -30, rise: 3.2, c: '#b8704c', wc: '#c9b48c' },
   wall: { key: 'biScW', w: 128, h: 256, tw: 5.2, paint: scWall },
   front: {
@@ -245,8 +236,8 @@ const SAN_CARLO = church({
 });
 
 // ---------- 4. Santa Lucia al Monte ----------
-const SL = { id: 'w215618520', p: [-440.8, -903.9, -411.3, -918.7, -406.7, -917.8, -404.2, -914.4, -403.1, -910.3, -404.8, -906, -434.2, -891.2], O: [-437.5, -897.5], N: [-0.887, 0.461] };
-const SL_FH = 17.4, SL_L = 7.6, SL_E = 10.2, SL_U = 14.4;
+const SL = FP.santaLuciaAlMonte;
+const SL_FH = SL.h, SL_L = 7.6, SL_E = 10.2, SL_U = 14.4;
 function slFront(g, w, h) {
   const m = mk(g, w, h, 14.4, SL_FH, 7.2), R = m.R, PLD = '#8f7c66', STN = '#b49a6e', STH = '#d2b684', YEL = '#d6aa5e', CRM = '#e4cb94';
   R(-7.2, 0, 7.2, SL_E, PLD); R(-7.2, SL_E, 7.2, SL_FH, YEL);
@@ -279,7 +270,7 @@ function slWall(g, w, h) {
   wear(g, w, h, m, 6822, { soot: 14, sa: 0.25, foot: 2.5 });
 }
 const SANTA_LUCIA = church({
-  name: 'Chiesa di Santa Lucia al Monte', id: SL.id, p: SL.p, O: SL.O, N: SL.N, x: -422, z: -905, r: 40, FW: 14.4, FH: SL_FH, EAVE: SL_E,
+  name: 'Chiesa di Santa Lucia al Monte', footprint: SL, x: -422, z: -905, r: 40, FW: 14.4, FH: SL_FH, EAVE: SL_E,
   roof: { rw: 14.0, z0: -1.6, z1: -32, rise: 3.0, c: '#b8704c', wc: '#c9ad7c' },
   wall: { key: 'biSlW', w: 128, h: 256, tw: 4.5, paint: slWall },
   front: {

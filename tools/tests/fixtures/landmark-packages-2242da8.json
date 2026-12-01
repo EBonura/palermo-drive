@@ -1,0 +1,106 @@
+{
+  "Floating dock": {
+    "placement": "6a2631a27053470a19ac116eec6ed0b99c3a2b12377af6cb8732581b740c7f37",
+    "userData": "0a87a58006f42df9a42f2cf9a4303fc0eaef94c6ae5a4545a146445d692ac2c0",
+    "batchOrder": "4a2784e523611220977e6e76fe8b0aaa920bba71c14a45bba3eaa2916c7b4363",
+    "meshes": {
+      "Floating dock:fdHull": "dfcf75ff063b052fd2842b377ab0b1c5b607450fd8e971d906d64f414ad97dd0",
+      "Floating dock:flat": "f04e2a50a7aa0dbc5c79be822f6b6a48e12ca2cf1abcf4022ef9b68160fe479f",
+      "Floating dock:fdWing": "c2b07e52ecd5493223a49174c08ca1f983ee19ec072d55476d413a7197469178"
+    },
+    "canvases": [
+      [
+        128,
+        128,
+        807,
+        "dc9adf75376d068548460e3f87c2dc548edafd4fe6cb1d3d10dbb6e88340d21f"
+      ],
+      [
+        128,
+        256,
+        1055,
+        "ee7d13999d00184d41d4c32754865759ee21bb1733d49a13539faacf89350025"
+      ]
+    ]
+  },
+  "Hotel Eufemia (sign)": {
+    "placement": "09d10a1eaa8cac2f405ea01384bdca242fc8314c81999babb3856fa8f6bcd865",
+    "userData": "4315e0706924540331ccc0057c7bd223f083472d9db38265657e50c1c9ee3cf9",
+    "batchOrder": "857b74619fd3b1cd1c9393faaaff90b457304bb0e9bbf92986aa6aa20c9c18e1",
+    "meshes": {
+      "Hotel Eufemia sign:euPost": "0dcd2cf68049f07a08ecf4d18fc59c30ad568c703df03795ff169e8d39e89f9c",
+      "Hotel Eufemia sign:euSign": "8eb385944549e7844c90081475e988ced7b48cf121b21c71c4b2ea2d95ff338c"
+    },
+    "canvases": [
+      [
+        1024,
+        180,
+        27,
+        "5d1e59a9d6ecab11e62d3fe61dd0a3d1d8827dc513d382ce014d406058a833a4"
+      ]
+    ]
+  },
+  "Stele di Capaci": {
+    "placement": "4f2be24b51b2ed7e132ac3e30d749f9a1e7185e84f42115a1161db28c9458b98",
+    "userData": "4dd2ccbae2c4d209b19850a36ae029bb7656233296ca844e4e44b1e2f9281225",
+    "batchOrder": "55b72223a7cc2c90930f1fcd43ec4dd59c42c428cbc97ba648a58a1260909e93",
+    "meshes": {
+      "Stele di Capaci:mnStone": "56d61f4067438e4428f9a5389a29c7d808b62449021da23c5abd5f5da8165afd",
+      "Stele di Capaci:mnDec": "f9e4e42da6981d5ba494f4719c495145c4afb0b4414ebb8483c197341633fd04"
+    },
+    "canvases": [
+      [
+        128,
+        128,
+        1087,
+        "a4a3a74356ec09af200bb857657bd1633994635b4cb83f3891fb84dc963341d4"
+      ],
+      [
+        512,
+        512,
+        3167,
+        "7dc69473fe7b2015951c1caa54429a99c35d7b1046cd9a439d55b35165fea539"
+      ]
+    ]
+  },
+  "Porta Carini, west pylon": {
+    "placement": "353fc1bac7c3a9dc97304bfbb7bd9ca0d7458b46dbc4108b86964629553f82df",
+    "userData": "8489a727da8a3af19886060590b62918b1d418523bf15d4f598ecd42db47b73e",
+    "batchOrder": "308c11c91502ae711707a7218a868277a6038a71a80eacd0886d3bd189973206",
+    "meshes": {
+      "Porta Carini pylon:stone": "9624bbc846239f88f0668383b9bd9486f007a2510a1741256a2bf8b085d61ace",
+      "Porta Carini pylon:caWall": "3304807f7130587a12d6938b835b9b5ba9256dea8c152681fb5c8ffca289f6fb",
+      "Porta Carini pylon:flat": "318a43e9ad3a4e5f720b1bb5dcbd622755f382f0125be3159ef13a9ebc3e9b54"
+    },
+    "canvases": [
+      [
+        256,
+        256,
+        1000,
+        "d26e1881b2096d6583b1c81a6f5751918ed3762adb779b131704519bcbf66774"
+      ],
+      [
+        128,
+        256,
+        2197,
+        "276cff9db0d7b8b6051aa1b45439e1b80e83294dd42741c7fe1e7596550a9f06"
+      ]
+    ]
+  },
+  "Porta Carini, east pylon": {
+    "placement": "df16a819fb8ae2c78cc55b3afc8bb42a360612b677fbb29e612151fee1866b43",
+    "userData": "8489a727da8a3af19886060590b62918b1d418523bf15d4f598ecd42db47b73e",
+    "batchOrder": "308c11c91502ae711707a7218a868277a6038a71a80eacd0886d3bd189973206",
+    "meshes": {
+      "Porta Carini pylon:stone": "13e3ae4c1a1937768267a616cd5a7a4b6af27cf7f4ea1d9715f4809c8efbd75c",
+      "Porta Carini pylon:caWall": "7e63c67180593830e86b94d616ebab8b69794ccbfbc11dbeb42c33434ecf8782",
+      "Porta Carini pylon:flat": "7925057406eb2e8ccb3c0ebbdc5904e1c46ba6c92e79bf532a68db2112cc0da4"
+    },
+    "canvases": []
+  },
+  "inventory": {
+    "city": 255,
+    "descriptors": "c9d20e0d0bbf3f864c71f0ca24cd628134fd8f0d962a1482bd03995cb2fcbd8e",
+    "treeClear": "82dd30f9298042c4b19a3e2151dce6afa945c023b99bc043b2e495388db6a808"
+  }
+}

@@ -1,15 +1,26 @@
-import { validatePrimitiveRecipe } from '../../geometry/primitive-model.js';
+import { validateModel, validateModelReferences } from '../../geometry/composition-schema.js';
 import { validateBuildingProfile } from '../../building-profile.js';
 import { validateFenceProfile } from '../../fence-profile.js';
 import { validateLandmarkFootprints } from './landmark-footprint-schema.js';
-
-const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-const positive = value => Number.isFinite(value) && value > 0;
-const fields = (value, allowed, field, fail) => {
-  if (!record(value)) fail(field, 'expected an object');
-  for (const key of Object.keys(value)) if (!allowed.includes(key)) fail(field + '.' + key, 'unknown field');
-};
+import { validateLandmarkPackage, linkLandmarkPackage } from '../../landmarks/package-schema.js';
+import { isArchitectureGenerator } from '../../architecture/generators.js';
+import { validateArchitectureMaterial } from '../../architecture/schema.js';
+import { validateTrafficCarBodies } from '../../../assets/traffic/car-body-schema.js';
+import { TRAFFIC_PRESETS_ID, validateTrafficPresets } from '../../../assets/traffic/preset-schema.js';
+import { GARAGE_CATALOG_ID, validateGarageCatalog } from '../../../assets/traffic/garage-schema.js';
+import { PLAYER_VEHICLE_RIG, PLAYER_VEHICLE_ASSEMBLY, validatePlayerVehicleRig, validatePlayerVehicleAssembly } from '../../vehicle-rig-data.js';
+import { PLAYER_DRIVING_TUNING_ID, validatePlayerDrivingTuning, linkPlayerDrivingTuning } from '../../vehicle-tuning.js';
+import { validateCarriagewayWidths } from './road-width-schema.js';
+import { STREET_SURFACE_PROFILE_ID, validateStreetSurfaceProfile } from './street-surface-schema.js';
+import { validateSeededWaste } from '../../props/seeded-waste.js';
+import { validateVegetation, validateSpeciesDistribution } from '../../props/vegetation-schema.js';
+import { validateParkedVehicle } from '../../props/parked-vehicles.js';
+import { validateDecoratedProp } from '../../props/decorated-props.js';
+import { validateSupermarketSigns } from './commerce-schema.js';
+import { validateSignageProfile } from '../../signage/profile-schema.js';
+import { isRecord as record, isPositive as positive, validateFields as fields } from './validation.js';
 const common = ['schemaVersion', 'id', 'category', 'generator', 'dependencies'];
+const modelFields = ['geometry', 'components', 'parameters', 'anchors', 'material'];
 const anchors = ['outside-building', 'sidewalk', 'meter'];
 const yaws = ['fixed', 'random', 'wall-fixed', 'wall-random', 'wall-heading', 'road'];
 const bodyFields = ['m', 'he', 'hc', 'ghost'];
@@ -19,7 +30,14 @@ const colliderFields = {
   bend: ['thr', 'tilt', 'H'],
   object: ['thr', ...bodyFields],
   bin: ['thr', 'bags', ...flightFields],
-  bags: ['thr', 'n', 'slow'],
+  bags: ['thr', 'n', 'slow', 'remain', 'mega'],
+  board: ['thr'],
+  bits: ['thr', 'bottles'],
+  hedge: ['thr', 'H', 'crown'],
+  tree: ['thr', 'H', 'crown'],
+  soft: ['thr', 'H', 'crown'],
+  park: ['m', 'thr', 'L', 'W'],
+  scooter: ['m', 'thr', 'fly', 'he', 'hc'],
 };
 
 function validatePlacement(p, dependencies, fail) {
@@ -43,19 +61,57 @@ function validatePlacement(p, dependencies, fail) {
 export const assetValidators = {
   building: validateBuildingProfile,
   fence: validateFenceProfile,
-  landmark: validateLandmarkFootprints,
+  landmark(def, fail) {
+    if (def.generator === 'package') validateLandmarkPackage(def, fail);
+    else validateLandmarkFootprints(def, fail);
+  },
+  vehicle(def, fail) {
+    if (def.generator === TRAFFIC_PRESETS_ID) validateTrafficPresets(def, fail);
+    else if (def.generator === GARAGE_CATALOG_ID) validateGarageCatalog(def, fail);
+    else if (def.generator === PLAYER_VEHICLE_RIG) validatePlayerVehicleRig(def, fail);
+    else if (def.generator === PLAYER_VEHICLE_ASSEMBLY) validatePlayerVehicleAssembly(def, fail);
+    else if (def.generator === PLAYER_DRIVING_TUNING_ID) validatePlayerDrivingTuning(def, fail);
+    else validateTrafficCarBodies(def, fail);
+  },
+  road(def, fail) {
+    if (def.generator === STREET_SURFACE_PROFILE_ID) validateStreetSurfaceProfile(def, fail);
+    else validateCarriagewayWidths(def, fail);
+  },
+  signage: validateSignageProfile,
+  vegetation: validateSpeciesDistribution,
+  parked: validateParkedVehicle,
+  commerce: validateSupermarketSigns,
   material(def, fail) {
+    if (def.generator === 'architectural-material') {
+      fields(def, [...common, 'key', 'color', 'doubleSided'], 'definition', fail);
+      validateArchitectureMaterial(def, fail);
+      return;
+    }
     fields(def, [...common, 'doubleSided', 'tint'], 'definition', fail);
     if (def.generator !== 'prop-material') fail('generator', 'expected prop-material');
     for (const field of ['doubleSided', 'tint']) {
       if (typeof def[field] !== 'boolean') fail(field, 'expected a boolean');
     }
   },
+  component(def, fail) {
+    if (isArchitectureGenerator(def.generator)) {
+      fields(def, [...common, 'profile', 'parameters', 'anchors'], 'definition', fail);
+      validateModel(def, fail);
+      return;
+    }
+    fields(def, [...common, ...modelFields, 'landmarkLayout'], 'definition', fail);
+    if (def.material !== undefined && !def.dependencies?.includes(def.material)) {
+      fail('material', 'expected a declared material dependency');
+    }
+    validateModel(def, fail);
+  },
   prop(def, fail) {
-    fields(def, [...common, 'geometry', 'material', 'placement', 'collider'], 'definition', fail);
-    if (def.generator !== 'primitive') fail('generator', 'expected primitive');
+    fields(def, [...common, ...modelFields, 'placement', 'collider'], 'definition', fail);
     if (!def.dependencies?.includes(def.material)) fail('material', 'expected a declared material dependency');
-    try { validatePrimitiveRecipe(def.id, def.geometry); } catch (error) { fail('geometry', error.message); }
+    if (def.generator === 'seeded-waste') validateSeededWaste(def, fail);
+    else if (def.generator === 'vegetation') validateVegetation(def, fail);
+    else if (def.generator === 'decorated-prop') validateDecoratedProp(def, fail);
+    else validateModel(def, fail);
     validatePlacement(def.placement, def.dependencies, fail);
     const c = def.collider;
     if (c === null) return;
@@ -69,12 +125,35 @@ export const assetValidators = {
     }
     for (const key of parameters) {
       const value = c[key];
+      if (value === undefined && ['bottles', 'remain', 'mega'].includes(key)) continue;
       const valid = key === 'he' ? Array.isArray(value) && value.length === 3 && value.every(positive)
-        : key === 'ghost' ? typeof value === 'boolean'
+        : key === 'ghost' || key === 'mega' ? typeof value === 'boolean'
         : key === 'bags' || key === 'n' ? Number.isSafeInteger(value) && value >= 0
-        : key === 'slow' ? Number.isFinite(value) && value >= 0 && value <= 1
+        : key === 'bottles' ? Number.isSafeInteger(value) && value > 0
+        : key === 'slow' || key === 'remain' ? Number.isFinite(value) && value >= 0 && value <= 1
         : positive(value);
       if (!valid) fail('collider.' + key, 'invalid parameter for ' + c.kind);
     }
   },
+};
+
+function linkModel(def, get, fail) {
+  if (def.material !== undefined && get(def.material).category !== 'material') {
+    fail('material', 'expected a material dependency');
+  }
+  validateModelReferences(def, get, fail);
+}
+
+assetValidators.prop.references = linkModel;
+assetValidators.component.references = linkModel;
+assetValidators.landmark.references = (definition, get, fail) => {
+  if (definition.generator === 'package') linkLandmarkPackage(definition, get, fail);
+};
+assetValidators.vehicle.references = (definition, get, fail) => {
+  if (definition.generator === PLAYER_DRIVING_TUNING_ID) linkPlayerDrivingTuning(definition, get, fail);
+  if (definition.generator === PLAYER_VEHICLE_RIG) {
+    for (const id of definition.dependencies ?? []) {
+      if (get(id).generator !== PLAYER_VEHICLE_ASSEMBLY) fail('dependencies', 'expected a shared vehicle assembly');
+    }
+  }
 };

@@ -15,21 +15,13 @@
 // Not verified: heights (read off the photos by eye against the Quattro Canti), the west flank beyond its side domes (seen only from above), the back, the carving, the twisted shafts of the bell tower (round here),
 // the two arched links beside the main portal (not drawn), the iron work (a rail panel).
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, extrude, panel, prism, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, statue, rail, balus } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, extrude, panel, prism, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, statue, rail, balus, clipFacadeFront } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
-const TP = { id: 'w424559529', p: [28.5, 87.3, 41.1, 81.8, 48.6, 78.6, 44.9, 70.9, 32.2, 44.8, 19.4, 18.8, 14.8, 18.8, 12.5, 18.3, 10.8, 17.7, 6.8, 15.2, -7, 22.4, -6.6, 25.7, -8.7, 30.9, -12.5, 33.4, 4.8, 64.9, 13.3, 81.6, 21.4, 78, 24.9, 84.2] };
+const TP = FP.osmW424559529;
 const O = [-0.075, 18.83], N = [-0.4627, -0.8865];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-function clipFront(pts, zmax) {
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 // FW, FZ, MH, MENT: the main front; QW, FH ...: the quinto canto; EAVE: the aisle cornice; NW, NZ0, NZ1, RISE: the nave; BAY: the spacing of the pilasters and side domes
 const FW = 15.5, FZ = -0.05, MH = 25.1, MENT = 21.2,   // the main front: width, face, apex of the pediment, top of its entablature
   QW = 13.5, FH = 24.0, BAL = 9.0, MID = 16.2, TOP = 22.0,   // the quinto canto: arc length, canvas height, balcony, middle cornice, top
@@ -315,7 +307,7 @@ function buildTeatini() {
   begin(y0);
   // the body: the footprint up to the aisle cornice, cut back behind the two fronts (the corner run on the west follows the arc of the quinto canto)
   const qs = [-6.2, -4.2, -2.1, 0, 2.1, 4.2, 6.2].map(s => { const a = qAt(s); return W(a.p[0] - a.n[0] * 0.35, a.p[1] - a.n[1] * 0.35); });
-  const body = clipFront([...pts.slice(0, 10), ...qs, ...pts.slice(13)], -0.2);
+  const body = clipFacadeFront([...pts.slice(0, 10), ...qs, ...pts.slice(13)], -0.2, toLocal, toWorld);
   // the bays of the wall texture line up with the pilasters on Via Maqueda (and, below, on the nave)
   const e0 = edgeAt(PILS[0]), uBody = -(e0.x * e0.nz - e0.z * e0.nx) / BAY;
   prism('tbBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [uBody - Math.floor(uBody), -y0 / EAVE] });

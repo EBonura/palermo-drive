@@ -16,21 +16,14 @@
 //  jagged on its left; behind a new low wall of pale blocks a plastered wall with two round arches; old brown tufa along the street, higher at the far corner with pilaster remains.
 //  Not verified: the wall tops are followed by eye; the north-west and south-west sides are not seen (low broken walls); the pitch and its chain-link fence outside the footprint are not built.
 import * as THREE from 'three';
-import { PI, bx, sphere, cyl, panel, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, paintAshlar, RNG } from './lmc-kit.js';
+import { PI, bx, sphere, cyl, panel, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, paintAshlar, RNG, clipFacadeFront } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers
 function mk(m, n) {
   const toWorld = (x, z) => [m[0] + x * n[1] + z * n[0], m[1] - x * n[0] + z * n[1]];
   const toLocal = (p) => { const dx = p[0] - m[0], dz = p[1] - m[1]; return [dx * n[1] - dz * n[0], dx * n[0] + dz * n[1]]; };
-  const clipFront = (pts, zmax) => {
-    const L = pts.map(toLocal), out = [];
-    for (let i = 0; i < L.length; i++) {
-      const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-      if (fa >= 0) out.push(a);
-      if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-    }
-    return out.map(q => toWorld(q[0], q[1]));
-  };
+  const clipFront = (pts, zmax) => clipFacadeFront(pts, zmax, toLocal, toWorld);
   return { toWorld, toLocal, clipFront, ring: (x0, x1, z0, z1) => [toWorld(x0, z0), toWorld(x1, z0), toWorld(x1, z1), toWorld(x0, z1)].flat() };
 }
 // painting context: canvas w x h covers FW x FH metres, x centred, y up from the ground
@@ -59,7 +52,7 @@ function lowest(pts) { return groundRange(pts).lo; }
 // =====================================================================================================
 // San Gioacchino all'Olivella. Frame: origin on the ground in the middle of the front, +z out of the front (north-west), local x along the front.
 // =====================================================================================================
-const SG = { id: 'w279888077', p: [-83.9, -394.8, -73.4, -403.9, -72.7, -404.5, -69.5, -403.9, -66.2, -400.3, -66.2, -397.3, -77.5, -387.7, -82.7, -383.2, -85.5, -380.8, -92.3, -387.6, -89.1, -390.4] };
+const SG = FP.osmW279888077;
 const SGM = mk([-88.9, -384.2], [-0.707, 0.707]);
 const SGW = 9.6, SGLOW = 8.4, SGUP = 15.0, SGTOP = 18.4, SGH = 19.0, SGNZ0 = -1.6, SGNZ1 = -22, SGNW = 3.0, SGRISE = 2.4;
 const SGSTN = '#cda66a', SGHI = '#dcbb82';
@@ -132,7 +125,7 @@ function buildSanGioacchino() {
 // =====================================================================================================
 // Santo Stefano Protomartire (Zisa). Frame: origin on the ground in the middle of the front, +z out of the front (west).
 // =====================================================================================================
-const ST = { id: 'w552861821', p: [-1750.7, -51.9, -1734.4, -48.7, -1733.6, -52.9, -1724.6, -51.1, -1724.8, -50.2, -1715.1, -48.3, -1715.1, -45.3, -1706.5, -43.6, -1709.5, -31.7, -1714.7, -33, -1715.7, -31.4, -1721.1, -32.5, -1721.9, -28.3, -1727.4, -29.3, -1728.3, -25, -1738.5, -27, -1737.3, -32.7, -1753.9, -35.9] };
+const ST = FP.osmW552861821;
 const STM = mk([-1752.3, -43.9], [-0.981, -0.196]);
 const STW = 16.4, STLOW = 7.2, STPAR = 8.1, STUP = 10.9, STH = 13.6, STEAVE = 9.8, STNW = 8.2;
 const STSTN = '#c9a05a', STHI = '#dcb97c', STPL = '#e6e2d2';
@@ -226,7 +219,7 @@ function buildStefano() {
 // =====================================================================================================
 // Chiesa del Santissimo Crocifisso all'Albergheria: a roofless ruin. Frames on the two mapped edges seen in the photos: the north-east one towards the pitch and the south-east one on the street.
 // =====================================================================================================
-const CR = { id: 'w279887578', p: [-330.4, 644.5, -315, 663.5, -326.2, 670.3, -335.7, 657.3, -333.3, 655.7, -332.9, 653.7, -334.4, 651.8, -336.3, 649.5] };
+const CR = FP.osmW279887578;
 // weathered pale plaster over masonry: where it has fallen the ochre stones show, with dark holes and rain streaks
 function crPlaster(g, w, h) {
   const r = RNG(8301), wrap = (fn) => { for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { g.save(); g.translate(dx, dy); fn(); g.restore(); } };

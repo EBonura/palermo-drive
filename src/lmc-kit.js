@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundY, rng, freeCanvas, weld } from './core.js';
+import { archInfillShape, archOpeningPath, emitGableRoof, gableEndShape } from './architecture/generators.js';
 
 export { groundY };
 export const PI = Math.PI;
@@ -155,17 +156,12 @@ export function extrude(key, shape, depth, o = {}) {
 export function archBay(key, W, H, ow, oh, d, o = {}) {
   const s = new THREE.Shape(); s.moveTo(-W / 2, 0); s.lineTo(W / 2, 0); s.lineTo(W / 2, H); s.lineTo(-W / 2, H); s.lineTo(-W / 2, 0);
   if (ow > 0) {
-    const r = ow / 2, y0 = o.oy0 || 0, h = Math.max(oh, r + y0 + 0.1), p = new THREE.Path();
-    p.moveTo(-r, y0); p.lineTo(-r, h - r);
-    if (o.pointed) { p.quadraticCurveTo(-r, h - r + r * 0.75, 0, h + r * 0.45); p.quadraticCurveTo(r, h - r + r * 0.75, r, h - r); } else p.absarc(0, h - r, r, PI, 0, true);
-    p.lineTo(r, y0); p.lineTo(-r, y0);
-    s.holes.push(p);
+    const r = ow / 2, y0 = o.oy0 || 0, h = Math.max(oh, r + y0 + 0.1);
+    s.holes.push(archOpeningPath(new THREE.Path(), r, h - r, 0, y0, Boolean(o.pointed), h));
   }
   extrude(key, s, d, o);
 }
-export const archShape = (w, h, shape = new THREE.Shape()) => {
-  const r = w / 2; shape.moveTo(-r, 0); shape.lineTo(r, 0); shape.lineTo(r, h - r); shape.absarc(0, h - r, r, 0, PI, false); shape.lineTo(-r, 0); return shape;
-};
+export const archShape = (w, h, shape = new THREE.Shape()) => archInfillShape(shape, w, h);
 export function rectShape(w, h) { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h); s.lineTo(-w / 2, h); s.lineTo(-w / 2, 0); return s; }
 // polygon (array of [x,z]) extruded upward from y0 to y1 (walls and flat top); winding independent
 export function prism(key, pts, y0, y1, o = {}) {
@@ -175,6 +171,23 @@ export function prism(key, pts, y0, y1, o = {}) {
   g.rotateX(-PI / 2); g.translate(0, y0, 0); // shape y = -z; extrusion +z becomes up
   part(key, g, { ...o, holes: undefined });
 }
+
+export const flatRoof = (points, y, color = '#9a948a', holes) =>
+  prism('flat', points, y, y + 0.14, { c: color, noao: true, holes });
+
+// Clip a facade footprint against z <= maxZ in the monument's own frame.
+export function clipFacadeFront(points, maxZ, toLocal, toWorld) {
+  const local = points.map(toLocal), clipped = [];
+  for (let i = 0; i < local.length; i++) {
+    const a = local[i], b = local[(i + 1) % local.length], da = maxZ - a[1], db = maxZ - b[1];
+    if (da >= 0) clipped.push(a);
+    if ((da >= 0) !== (db >= 0)) {
+      const t = da / (da - db);
+      clipped.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+  }
+  return clipped.map(([x, z]) => toWorld(x, z));
+}
 // pyramid roof on a w x d base (base-centred at p)
 export function pyramid(key, w, d, h, o = {}) {
   const g = geo('pyr', () => { const c = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1); c.rotateY(PI / 4); c.translate(0, 0.5, 0); return c; });
@@ -182,10 +195,23 @@ export function pyramid(key, w, d, h, o = {}) {
 }
 // gable roof: two slabs (roofKey) plus the end triangles (wallKey), ridge along local z, base centred at the origin of M at height y
 export function gable(roofKey, wallKey, M, w, d, y, rise, o = {}) {
-  const ov = o.ov === undefined ? 0.5 : o.ov, run = w / 2 + ov, len = Math.hypot(run, rise), ang = Math.atan2(rise, run), th = o.th || 0.25;
-  for (const sg of [-1, 1]) box(roofKey, len, th, d + ov * 2, { M, p: [sg * run / 2 + 0, y + rise / 2, -d / 2 * 0], rz: -sg * ang, c: o.c, noao: true, uv: 'world' });
-  const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(0, rise); sh.lineTo(-w / 2, 0);
-  for (const zz of [-d / 2, d / 2 - 0.3]) extrude(wallKey, sh, 0.3, { M, p: [0, y, zz], c: o.wc });
+  emitGableRoof({
+    width: w, depth: d, eave: y, rise, overhang: o.ov === undefined ? 0.5 : o.ov,
+    thickness: o.th || 0.25, endThickness: 0.3,
+    roof: { material: roofKey, tint: o.c }, wall: { material: wallKey, tint: o.wc },
+  }, roofPartSink(M));
+}
+
+export function roofPartSink(M, keyOf = key => key) {
+  return {
+    roofSlab(key, width, height, depth, options) {
+      box(keyOf(key), width, height, depth, { M, ...options });
+    },
+    gableEnd(key, width, rise, depth, options) {
+      const shape = gableEndShape(new THREE.Shape(), width, rise);
+      extrude(keyOf(key), shape, depth, { M, ...options });
+    },
+  };
 }
 
 

@@ -7,7 +7,6 @@
 import { sliceOver } from './slice.js';
 import * as THREE from 'three';
 import { D, HAS_NEAR, groundY, proj, pairs, signedArea, rng, inPoly } from './core.js';
-import SPECS from '../assets/facades/specs.js';
 import { NIGHT } from './daynight.js'; // [day/night] shared uniform: share of lit windows (0 by day)
 import { ZONES, zoneAt, floorsAt, applyDistrictHeights } from './districts.js';
 import { PUB_ROUTES } from './pub-routes.js';
@@ -17,6 +16,7 @@ import { workersDrawLikePage } from './probe.js';
 import * as workPool from './work-pool.js';
 import { entries as assetEntries } from './engine/assets/compiled.js';
 import { BUILDING_PROFILE_ID, prepareBuildingProfile } from './building-profile.js';
+import { buildingRoof } from './architecture/building-roofs.js';
 const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' hand-built fronts (src/pub-fronts.js) doors: see pubSign below
 
 const RC = new THREE.Color();   // the orthophoto color used to tint the roof texture
@@ -209,11 +209,13 @@ const C = c => new THREE.Color(c);
 const {
   palettes: PAL, styles: STYLES, styleOrder: STYLE_KEYS, oldPalette: OLD_PAL,
   postwarRails: PW_RAILS, historicGround: OLD_GROUND, townGround: TOWN_GROUND, repeatableGround: REPEATABLE,
+  buildingOverrides: SPECS,
   tuning: {
     historicZones: OLDZ, historicStyles: OLDSTY, postwarHeights: PWH, postwarWeights: PWB, namedColors: NAMED,
     balconyHabits: { palazzi: HAB_P, houses: HAB_H }, streetGroundMix: SHOP_EXTRA, groundModes: GROUND_MODES,
     windowProfiles: WINDOW_PROFILES,
     surfaceColors: { canopyGlass: CANOPY_GLASS, flatRoof: ROOF_BASE_FLAT, tiledRoof: ROOF_BASE_TILE },
+    roofProfile: { pitch: ROOF_PITCH, surfaces: ROOF_SURFACES, tint: ROOF_TINT },
   },
 } = prepareBuildingProfile(assetEntries.find(({ definition }) => definition.id === BUILDING_PROFILE_ID)?.definition, C);
 const TPAL = new Map();   // the plaster palette of a town zone as colours, for the houses of a long street wall (oldHouses)
@@ -432,30 +434,11 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
     if (stack === undefined && ctx.onSolid) ctx.onSolid(flat, holes, roofY);   // the lean renderer: this solid stands on the ground, walls up to roofY: it hides what is behind it (src/engine-lean.js)
     let area = signedArea(outerPts); if (area < 0) outerPts.reverse(); area = Math.abs(area);
 
-    // convex small footprints may get a hipped tile roof
-    let pitched = false, rise = 0, ax = 1, az = 0, ridge = null;
-    const nHole = (holes || []).length;
-    if (S.pitch > 0 && !nHole && area < 520 && outerPts.length <= 14) {
-      let convex = true;
-      for (let i = 0; i < outerPts.length; i++) {
-        const p = outerPts[i], q = outerPts[(i + 1) % outerPts.length], s = outerPts[(i + 2) % outerPts.length];
-        if ((q[0] - p[0]) * (s[1] - q[1]) - (q[1] - p[1]) * (s[0] - q[0]) < -0.02) { convex = false; break; }
-      }
-      const H0 = roofY - lo, prob = H0 < 9 ? 0.7 : H0 < 15 ? 0.38 : 0.2;
-      if (convex && r() < Math.min(0.95, prob * (S.church ? 1.2 : 1) * (B.pitchMul ?? 1))) pitched = true;
-    }
-    if (pitched) {
-      let bl = 0;
-      for (let i = 0; i < outerPts.length; i++) { const p = outerPts[i], q = outerPts[(i + 1) % outerPts.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > bl) { bl = l; ax = (q[0] - p[0]) / l; az = (q[1] - p[1]) / l; } }
-      let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
-      for (const p of outerPts) { const u = p[0] * ax + p[1] * az, v = -p[0] * az + p[1] * ax; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
-      const hw = (v1 - v0) / 2; rise = Math.min(hw * 0.42, 3.2);
-      if (rise < 0.9) pitched = false;
-      else { const mid = (u0 + u1) / 2, half = Math.max(0, (u1 - u0) / 2 - hw); ridge = { ua: mid - half, ub: mid + half, vm: (v0 + v1) / 2 }; }
-    }
+    const ridge = buildingRoof(outerPts, holes?.length ?? 0, area, roofY - lo, S, B.pitchMul, r, ROOF_PITCH);
+    const pitched = ridge !== null;
     if (pitched) stats.tiled++; else stats.flat++;
     const parH = pitched ? 0 : S.parapet;
-    const yTop = roofY - (pitched ? (B.eave ? 0 : rise) : parH); // baked roof = ridge (lidar); survey heights (e) are eaves, the ridge stands on top
+    const yTop = roofY - (pitched ? (B.eave ? 0 : ridge.rise) : parH); // baked roof = ridge (lidar); survey heights (e) are eaves, the ridge stands on top
     const sp = B.spec || NOSPEC;
     const F = stack !== undefined ? { g0: 0.3, nUp: Math.max(1, Math.round((yTop - lo - 0.3) / S.fh)) } : calcFloors(S, yTop - lo, B.lv, sp);
     let yg = lo + F.g0;
@@ -654,7 +637,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
               }
             }
           }
-          // A hand-drawn front (assets/facades/specs.js) asks for its depth as geometry. Bays are counted left to right as the viewer reads the wall, like the layers of `bl`.
+          // A hand-drawn facade override asks for its depth as geometry. Bays are counted left to right as the viewer reads the wall, like the layers of `bl`.
           //   bal: [{ f: [first floor, last floor], k: [first bay, last bay + 1], run: one slab along the whole range, w: half width of one, rail, dp }]   canopy: { k, dy (m above the first floor line, negative = below), dp }
           for (const q of nUp > 0 && W.bal || []) {
             const k0 = q.k ? q.k[0] : 0, k1 = q.k ? q.k[1] : nb, rl = q.rail || rail, dp = q.dp || 0.62;
@@ -802,20 +785,22 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       try {
         const contour = outerPts.map(p => new THREE.Vector2(p[0], p[1])), hs = hp.map(h => h.map(p => new THREE.Vector2(p[0], p[1])));
         const tris = THREE.ShapeUtils.triangulateShape(contour, hs), all = contour.concat(...hs);
-        const k = B.roofK, V = i => [all[i].x, yTop, all[i].y, all[i].x / 3.5, all[i].y / 3.5, k];
+        const k = B.roofK, scale = ROOF_SURFACES.flatUvScale;
+        const V = i => [all[i].x, yTop, all[i].y, all[i].x / scale, all[i].y / scale, k];
         for (const t of tris) gbuf.tUp(V(t[0]), V(t[1]), V(t[2]), B.terrLay, B.roofCol);
       } catch (e) { /* skip broken ring */ }
       if (!S.ruin && !S.silo) roofProps(gbuf, outerPts, hp, yTop, area, r);
     } else {
-      const { ua, ub, vm } = ridge, lay = B.pitchLay ?? (B.greyRoof ? LID.tiles_grey : LID.tiles), k = B.roofK;
+      const { ax, az, ua, ub, vm } = ridge, lay = B.pitchLay ?? (B.greyRoof ? ROOF_SURFACES.greyTiles : ROOF_SURFACES.tiles), k = B.roofK;
+      const scale = ROOF_SURFACES.pitchUvScale;
       const RP = p => { const u = p[0] * ax + p[1] * az, uc = Math.min(ub, Math.max(ua, u)); return [uc * ax - vm * az, uc * az + vm * ax, uc]; };
-      const Eave = p => { const u = p[0] * ax + p[1] * az, v = -p[0] * az + p[1] * ax, uc = Math.min(ub, Math.max(ua, u)); return [p[0], yTop, p[1], u / 3, Math.abs(v - vm) * 1.15 / 3, k]; };   // the texture is laid on the plan (along the ridge, across it), so a hip end is not stretched into streaks
-      const Rid = (p, q) => [q[0], roofY, q[1], q[2] / 3, 0, k];
+      const Eave = p => { const u = p[0] * ax + p[1] * az, v = -p[0] * az + p[1] * ax; return [p[0], yTop, p[1], u / scale, Math.abs(v - vm) * 1.15 / scale, k]; };   // the texture is laid on the plan (along the ridge, across it), so a hip end is not stretched into streaks
+      const Rid = q => [q[0], roofY, q[1], q[2] / scale, 0, k];
       const N = outerPts.length;
       for (let i = 0; i < N; i++) {
         const a = outerPts[i], b = outerPts[(i + 1) % N], ra = RP(a), rb = RP(b);
-        gbuf.tUp(Eave(a), Eave(b), Rid(b, rb), lay, B.roofColP || B.roofCol);
-        if (Math.hypot(ra[0] - rb[0], ra[1] - rb[1]) > 0.05) gbuf.tUp(Eave(a), Rid(b, rb), Rid(a, ra), lay, B.roofColP || B.roofCol);
+        gbuf.tUp(Eave(a), Eave(b), Rid(rb), lay, B.roofColP || B.roofCol);
+        if (Math.hypot(ra[0] - rb[0], ra[1] - rb[1]) > 0.05) gbuf.tUp(Eave(a), Rid(rb), Rid(ra), lay, B.roofColP || B.roofCol);
       }
     }
     return yTop;
@@ -885,7 +870,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       const stone = new THREE.Color(1, 1, 1).lerp(col, 0.3).multiplyScalar(1.15);
       const B = {
         S, r, ch: chunkOf(cx, cz), col, stone, slab: stone.clone().multiplyScalar(0.92), iron: C('#24242a'), lv: Number(b.lv) || spec && spec.floors || nFl || 0,
-        railAlt: S.railAlt && r() < 0.5 ? S.railAlt : null, up: S.up[(r() * S.up.length) | 0], nob: S.nob ? S.nob[(r() * S.nob.length) | 0] : null, greyRoof: S.church && r() < 0.35, roofK: 1,
+        railAlt: S.railAlt && r() < 0.5 ? S.railAlt : null, up: S.up[(r() * S.up.length) | 0], nob: S.nob ? S.nob[(r() * S.nob.length) | 0] : null, greyRoof: S.church && r() < ROOF_SURFACES.greyChurchProbability, roofK: 1,
         spec, self: b.split ? b : undefined, parts2: b.split && b.parts ? b.parts.map(q => ({ flat: q[0], pts: pairs(q[0]) })) : null, bp: spec && spec.walls ? pts0 : null, stoneWall: isStone, arch: !!b.yb,
         reach: Z.elig && !Z.shed ? (Z.front ?? 15) : OLDZ.has(zone) ? 13 : 0,   // the old-town zones that are not `elig` (a piazza in front of a facade, a pavement the road data does not reach) look 13 m for a street, as the others do
         sn: near && near.r && near.r.n || '', sc: near && near.r && near.r.k || '',   // the street it stands on (ground-floor mix)
@@ -908,15 +893,17 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
         B.up = windowProfile[isStone ? 'stone' : shade];
         B.nob = windowProfile.nobile;
       }
-      { const q = r(); B.terrLay = q < 0.16 ? LID.terrace_b : q < 0.27 ? LID.terrace_c : LID.terrace; }
-      if (S.ind) { B.terrLay = LID.roof_metal; B.pitchLay = LID.roof_metal; } else if (S.ruin) B.terrLay = LID.rubble; else if (Z.beach) { B.terrLay = LID.deck; B.pitchLay = LID.deck; }
-      const flatTint = 0.88 + 0.2 * r();
-      B.roofCol = new THREE.Color(flatTint, flatTint * 0.97, flatTint * 0.92);
+      { const q = r(), [first, second] = ROOF_SURFACES.terraceCutoffs; B.terrLay = ROOF_SURFACES.terraces[q < first ? 0 : q < second ? 1 : 2]; }
+      if (S.ind) { B.terrLay = ROOF_SURFACES.industrial; B.pitchLay = ROOF_SURFACES.industrial; } else if (S.ruin) B.terrLay = ROOF_SURFACES.ruin; else if (Z.beach) { B.terrLay = ROOF_SURFACES.beach; B.pitchLay = ROOF_SURFACES.beach; }
+      const flatTint = ROOF_TINT.flatBase + ROOF_TINT.flatSpread * r();
+      B.roofCol = new THREE.Color(flatTint, flatTint * ROOF_TINT.flatGreen, flatTint * ROOF_TINT.flatBlue);
       if (b.rc && !S.ind && !S.ruin && !Z.beach && key !== 'church') { // the roof colour of the 2012-13 orthophoto (derived colour only): grey and dusty tan, not terracotta
         RC.set('#' + b.rc);
-        const tint = (c0, base) => new THREE.Color(Math.min(1.8, Math.max(0.35, c0.r / base.r)), Math.min(1.8, Math.max(0.35, c0.g / base.g)), Math.min(1.8, Math.max(0.35, c0.b / base.b)));
-        B.terrLay = LID.terrace; B.pitchLay = LID.tiles_grey;
-        B.roofCol = tint(RC, ROOF_BASE_FLAT).multiplyScalar(0.97 + 0.06 * r()); B.roofColP = tint(RC, ROOF_BASE_TILE).multiplyScalar(0.97 + 0.06 * r());
+        const [min, max] = ROOF_TINT.channelRange;
+        const tint = (c0, base) => new THREE.Color(Math.min(max, Math.max(min, c0.r / base.r)), Math.min(max, Math.max(min, c0.g / base.g)), Math.min(max, Math.max(min, c0.b / base.b)));
+        B.terrLay = ROOF_SURFACES.orthophotoFlat; B.pitchLay = ROOF_SURFACES.orthophotoPitch;
+        B.roofCol = tint(RC, ROOF_BASE_FLAT).multiplyScalar(ROOF_TINT.orthophotoBase + ROOF_TINT.orthophotoSpread * r());
+        B.roofColP = tint(RC, ROOF_BASE_TILE).multiplyScalar(ROOF_TINT.orthophotoBase + ROOF_TINT.orthophotoSpread * r());
       }
       let stackY;
       const ni0 = BDBG ? B.ch.m.ni + B.ch.r.ni : 0;

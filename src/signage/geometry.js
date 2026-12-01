@@ -1,4 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, FrontSide, MeshStandardMaterial } from 'three';
+import { SIGNAGE_PROFILE } from './profile.js';
 
 const TAU = Math.PI * 2;
 
@@ -77,5 +78,5 @@ export function createSignBoardGeometry(shape, region = null) {
 
 /** Create once per atlas and share across every sign batch. */
 export function createSignMaterial(texture) {
-  return new MeshStandardMaterial({ map: texture, color: 0xffffff, roughness: 0.78, metalness: 0.04, side: FrontSide });
+  return new MeshStandardMaterial({ map: texture, ...SIGNAGE_PROFILE.visual.board, side: FrontSide });
 }

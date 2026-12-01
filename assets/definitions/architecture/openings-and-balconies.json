@@ -1,0 +1,80 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "arch-cuto-facade",
+    "category": "component",
+    "generator": "arch",
+    "dependencies": ["architecture-cuto-centre", "architecture-cuto-wing"],
+    "profile": {
+      "radius": 1.95,
+      "spring": 3.85,
+      "wall": [-8, 8, 21.4],
+      "material": "architecture-cuto-centre"
+    },
+    "variants": {
+      "outer-portal": {
+        "profile": {"radius":1.45,"spring":3.15,"wall":[-4.041219187615992,4.041219187615992,21.4],"material":"architecture-cuto-wing"}
+      },
+      "rear": {
+        "profile": {"radius":1.95,"spring":3.85,"wall":[-3.75,3.75,21.4],"material":"architecture-cuto-wing"}
+      }
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "balcony-cuto-palace",
+    "category": "component",
+    "generator": "balcony",
+    "dependencies": ["architecture-flat", "architecture-cuto-ironwork"],
+    "anchors": {"wall": [0, 0, 0]},
+    "profile": {
+      "width": 2.1,
+      "depth": 0.8,
+      "railHeight": 1,
+      "slab": {"material":"architecture-flat","thickness":0.36,"tint":"#cfc3a1"},
+      "moulding": {"material":"architecture-flat","drop":0.62,"inset":0.1,"frontInset":0.2,"tint":"#c4b792"},
+      "corbels": {"material":"architecture-flat","spacing":1.1,"edgeInset":0.3,"halfWidth":0.11,"drop":1,"depthRatio":0.55,"tint":"#c4b792"},
+      "rail": {"material":"architecture-cuto-ironwork","inset":0.04,"repeatLength":1.2}
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "balcony-round2-iron",
+    "category": "component",
+    "generator": "balcony",
+    "dependencies": ["architecture-flat", "architecture-iron-rail"],
+    "anchors": {"wall": [0, 0, 0]},
+    "parameters": {
+      "width": 2.5, "depth": 0.75, "slabTint": "#c4ad7c",
+      "bracketHeight": 0.5, "bracketTint": "#c4ad7c", "innerBracketPair": 0
+    },
+    "profile": {
+      "width": {"param":"width"},
+      "depth": {"param":"depth"},
+      "railHeight": 1.05,
+      "slab": {"material":"architecture-flat","thickness":0.16,"tint":{"param":"slabTint"},"noAo":true},
+      "brackets": {
+        "material":"architecture-flat","width":0.14,"height":{"param":"bracketHeight"},"edgeInset":0.25,
+        "depthRatio":0.85,"innerPair":{"param":"innerBracketPair"},"tint":{"param":"bracketTint"},"noAo":true
+      },
+      "rail": {"material":"architecture-iron-rail","inset":0.04,"sideInset":0.02,"repeatLength":1.1}
+    },
+    "variants": {
+      "utveggio-east": {
+        "parameters": {"width":2.7,"depth":0.85,"slabTint":"#a8987c","bracketHeight":0.65,"bracketTint":"#a38f70","innerBracketPair":0.35}
+      },
+      "utveggio-south": {
+        "parameters": {"width":2.7,"depth":0.85,"slabTint":"#a8987c","bracketHeight":0.65,"bracketTint":"#a38f70","innerBracketPair":0}
+      },
+      "dato-middle": {
+        "parameters": {"width":2.9,"depth":0.85,"slabTint":"#5c5048","bracketHeight":0.6,"bracketTint":"#2b2725","innerBracketPair":0}
+      },
+      "dato-upper": {
+        "parameters": {"width":2.5,"depth":0.75,"slabTint":"#5c5048","bracketHeight":0.5,"bracketTint":"#2b2725","innerBracketPair":0}
+      },
+      "ziino-front": {
+        "parameters": {"width":2.35,"depth":0.86,"slabTint":"#d4be8c","bracketHeight":0.5,"bracketTint":"#c9b280","innerBracketPair":0}
+      }
+    }
+  }
+]

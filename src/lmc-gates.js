@@ -8,8 +8,9 @@
 // Checked against Wikimedia Commons photos (Category:Porta dei Greci, Category:Porta Sant'Agata (Palermo), Category:Porta Nuova (Palermo)) and the OSM
 // tunnel=building_passage way "Porta dei Greci" (the road under the block).
 import * as THREE from 'three';
+import { landmarkPackage } from './landmarks/package-builder.js';
 import {
-  PI, bx, box, lathe, begin, end, defMat, part, prism, archBay, mul, tr, rotY, frame, obb, groundRange, groundY, initShared, paintFacade, paintAshlar, noiseDots, streaks, ringSegs, RNG,
+  PI, bx, box, begin, end, defMat, part, prism, archBay, mul, tr, rotY, frame, groundRange, groundY, initShared, paintFacade, paintAshlar, noiseDots, streaks, ringSegs, RNG,
 } from './lmc-kit.js';
 
 // ---------------------------------------------------------------------------------------------------
@@ -163,35 +164,7 @@ export const PORTA_SANT_AGATA = {
 // under a heavy cornice, a stone balustrade and an urn at each corner (Commons: Porta Carini (Palermo) 19 06 2026, Porta Carini - panoramio). OSM has both
 // as small building footprints (w566758785, w279884676); their own walls stay, the street between them is open.
 // ---------------------------------------------------------------------------------------------------
-const CARINI = { west: [[-663.9, -386.9], [-663.3, -382.3], [-667.5, -382.2], [-668.1, -387.1]], east: [[-652.7, -390.8], [-651.2, -385.9], [-655.2, -385.0], [-656.6, -389.3]] };
-function buildCariniPylon(ring) {
-  return () => {
-    initShared();
-    const H = 13.0, ob = obb(ring), gr = groundRange(ring), gy = gr.hi + 0.1, ry = Math.atan2(ob.ux, ob.uz) + PI / 2;
-    begin(gy);
-    defMat('caWall', 128, 256, [4.6, H], (g, w, h) => {
-      const sx = w / 4.6, sy = h / H, Y = (y) => h - y * sy;
-      g.fillStyle = '#c9a97c'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 500, 2.5, 441, ['rgba(110,80,50,0.12)', 'rgba(240,215,170,0.12)']);
-      g.fillStyle = '#b39569'; g.fillRect(0, Y(1.3), w, 1.3 * sy);                                                         // base
-      for (const x of [0.45, 1.65, 2.95, 4.15]) { g.fillStyle = '#dcc298'; g.fillRect((x - 0.3) * sx, 0, 0.6 * sx, Y(0)); g.fillStyle = 'rgba(50,35,20,0.25)'; g.fillRect((x + 0.3) * sx, 0, 2, h); }   // pilaster strips
-      g.fillStyle = '#d6bb90'; g.fillRect(0, Y(H - 1.7), w, 1.0 * sy); g.fillRect(0, Y(H - 0.8), w, 0.5 * sy);                  // entablature and cornice
-      g.fillStyle = 'rgba(40,28,16,0.28)'; g.fillRect(0, Y(H - 2.7), w, 2);
-      streaks(g, w, h, 12, 442, 0.2, 100, '60,40,20');
-    });
-    box('stone', ob.w + 0.8, 1.0, ob.d + 0.8, { p: [ob.cx, gy - 0.5, ob.cz], ry, c: '#b39569' });
-    prism('caWall', ring, gy, gy + H, { uvo: [0, -gy / H] });
-    prism('flat', ring, gy + H, gy + H + 0.25, { c: '#d6bb90' });
-    for (let i = 0; i < ring.length; i++) {   // projecting cornice
-      const A = ring[i], B = ring[(i + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz);
-      bx('flat', frame((A[0] + B[0]) / 2, gy + H - 0.5, (A[1] + B[1]) / 2, -dz / l, dx / l), -l / 2 - 0.2, l / 2 + 0.2, 0, 0.7, -0.4, 0.4, { c: '#dcc298' });
-    }
-    box('stone', ob.w - 0.9, 0.9, ob.d - 0.9, { p: [ob.cx, gy + H + 0.25, ob.cz], ry, c: '#d6bb90' });                       // balustrade block
-    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]])                                                              // an urn on each corner
-      lathe('stone', [[0, 0], [0.36, 0], [0.44, 0.32], [0.65, 0.98], [0.47, 1.56], [0.29, 1.82], [0.42, 2.0], [0, 2.1]], 8, { p: [ob.cx + (ob.ux * a * (ob.w / 2 - 0.35) + ob.vx * b * (ob.d / 2 - 0.35)), gy + H + 0.35, ob.cz + (ob.uz * a * (ob.w / 2 - 0.35) + ob.vz * b * (ob.d / 2 - 0.35))], c: '#d6bb90' });
-    return end('Porta Carini pylon');
-  };
-}
-export const PORTA_CARINI_W = { name: 'Porta Carini, west pylon', x: -665.8, z: -384.6, radius: 20, skipIds: ['w566758785'], build: buildCariniPylon(CARINI.west) };
-export const PORTA_CARINI_E = { name: 'Porta Carini, east pylon', x: -654.0, z: -387.6, radius: 20, skipIds: ['w279884676'], build: buildCariniPylon(CARINI.east) };
+export const PORTA_CARINI_W = landmarkPackage('landmark-porta-carini');
+export const PORTA_CARINI_E = landmarkPackage('landmark-porta-carini', { variant: 'east' });
 
 export const GATES = [PORTA_NUOVA, PORTA_GRECI, PORTA_SANT_AGATA, PORTA_CARINI_W, PORTA_CARINI_E];

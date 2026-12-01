@@ -1,5 +1,7 @@
 # Asset definitions and runtime ownership
 
+The [data-driven migration register](DATA-DRIVEN-MIGRATIONS.md) records current family coverage and equivalence checks.
+
 The functional starting point is `f36414b`. Asset definitions describe reusable model-local data. Existing streamed tile records carry geographic positions and headings. The prop registry retains ownership of material selection, collision proxies, shared geometries and tile instances.
 
 ```mermaid
@@ -35,6 +37,28 @@ Placement matches the tile item's `k` to `placement.kind`. Anchors cover the exi
 The existing prop renderer batches objects by model and cell. The catalog shares matching recipes within registration. Tiles own their instanced meshes and collision state. Shared buffer geometries and prop materials stay in the model tables across tile unloads.
 
 The executable [planter fixture](../../tools/tests/fixtures/asset-planter.json) combines two boxes, one material reference and a solid circle. A tile item containing `{"k":"test_planter","x":2,"z":3,"assetVariant":"wall-facing"}` selects its variant. The fixture verifies the changed wall orientation, occupancy and collider radius alongside shared geometry. The same file includes a wider collision footprint variant of the migrated cabinet. Both additions are loaded by tests.
+
+## Composed models
+
+A composition lists primitive recipes, references to catalog assets, or nested groups in authored order. Reusable components live alongside the other definitions and use the same registry, compiler and primitive generator. Start with `assets/definitions/props/cafes.json` for layouts that reuse the same table and chair. The stone table variant in `assets/definitions/components/street-furniture.json` is selected by reference. Dimensions are in metres and rotation angles are in radians.
+
+Parameters use typed scalar defaults and explicit references such as `{"param":"seatColor"}`. A component can supply overrides to its referenced asset, select a variant, or include a conditional child. Declare referenced component and material IDs in the definition's dependencies. Local transforms, attachment anchors, repeated offsets and mirror axes are data fields.
+
+The composition builder aggregates static geometry by material. It returns movable components with independent transforms and anchors. The street furniture adapter uses the static single-material result with the existing instancing, placement and collision tables. Other runtime systems can consume the movable outputs when they add the associated behaviors.
+
+The inspector supports component and variant selection, subtree isolation and local and model-space transforms. Selecting a component shows its bounds, pivots and anchors. Export downloads the resolved definition in the catalog's array format. It retains the ID and references from the selected definition.
+
+The [reading nook fixture](../../tools/tests/fixtures/composed-reading-nook.json) adds a new prop and a `covered` variant entirely through data. Its test registers the fixture with the production catalog adapter and places both variants through the normal furniture placement entry point. The covered version adds a support, a canopy and a matching collider.
+
+The current catalog has 164 definitions, including 84 props, four parked vehicles, 34 reusable architectural and composition components, and a shared vehicle front assembly. The 16 composed props are the two café layouts, the market stand and umbrella, seven planters and pots, the bench, the parking meter and three lamp models. The [architectural library](ARCHITECTURAL-COMPONENTS.md) covers columns, arches, balconies and stairs. The inspector can edit a profile and its parameter defaults in memory, preview the geometry and authored plinth footprints, and export the resolved definition.
+
+### Definition and geometry lifetime
+
+The compiler emits deeply frozen definition literals. The registry shares those literals and their nested arrays. Resolving a variant allocates a shallow record for its overrides. External authoring inputs remain caller-owned and the registry takes immutable snapshots of them. In ten alternating, post-GC Node trials on the 45-definition catalog, fifty retained registries per trial cost 159–163 kB each with copied inputs and 14–16 kB each with shared compiled inputs. These are incremental registry sizes. The application also retains the original compiled catalog.
+
+Furniture registration creates a short-lived composer. Its raw triangle arrays, resolved recipes and assembly caches can be collected once registration returns. The model table keeps the final buffer geometries, the material table owns shared materials, and streamed tiles own instance buffers. The Asset Inspector runs in its own document and requests diagnostic trees with independently owned preview geometries.
+
+Run `node tools/build/asset-bench.mjs --baseline 2242da8` from the repository root for the CPU benchmark. It alternates both revisions and reports separate measurements for catalog compilation, registration, cold geometry, assembly, instantiation and disposal. Compare the focused café measurements for equivalent geometry. Full-catalog measurements include the additional definitions. Use the existing browser profiler for frame time, heap and draw-call measurements.
 
 ## Compile and inspect
 
@@ -115,10 +139,16 @@ Night-time Chrome runs at Via Libertà and the Cathedral matched facade styles, 
 
 The facade profile now also holds named colors, historic and postwar selection settings, balconies, windows and ground-floor weights. The test captures both the original facade data and the extracted tuning. The window rules preserve the original random draw before selecting the authored tile.
 
-`assets/definitions/landmarks/footprints.json` combines 31 landmark footprints, two polylines and three parametric church rows derived from the baked OSM tiles. The data retains the original ring order, coordinates, heights, IDs, holes and fronts. Existing landmark builders and stadium consumers read it through `src/landmark-footprints.js`. Three JavaScript data files were removed. The Asset Inspector displays the fence, facade and landmark profiles, along with prop previews.
+`assets/definitions/landmarks/footprints.json` combines 166 landmark footprints, two polylines and three parametric church rows derived from the baked OSM tiles. The data retains the original ring order, coordinates, heights, IDs, holes and fronts. Seven church records also store their facade origin and face normal. Both groups of churches use the same local projection for the rendered footprint and solid outlines. Existing landmark builders and stadium consumers read it through `src/landmark-footprints.js`. Three JavaScript data files were removed. The Asset Inspector displays the fence, facade and landmark profiles, along with prop previews.
 
 The compiler checks required profiles when their consumer modules are present. A build launched with `--src` validates the target checkout with its own catalog compiler so its data schema and runtime stay in step.
 
 The production build contains 36 definitions in a 52,751-byte compiled module. The 1,123 packed world files and core data digest match `eee84a2`. The app gzip size rises from 1,759,945 to 1,764,817 bytes. `props.js`, `buildings.js` and `fences.js` lose 78 lines combined.
 
 Python, JavaScript and Chrome smoke suites passed. Production Chrome snapshots match the Politeama's 16 meshes, the three fence meshes in the Giardino Inglese sample and the reported facade records for 672 surrounding buildings. The prop fixtures match positions, colors, normals and colliders across all nine models. Three zero components in the pot variant differ only in sign.
+
+## Traffic car bodies and carriageway defaults
+
+[Traffic car bodies](../../assets/definitions/vehicles/traffic-car-bodies.json) supply the Panda, Punto, Smart and sedan to the existing hatch builder. The sedan profile also supplies the taxi and both police cars. The profile covers mesh dimensions, roof and cabin offsets and wheel geometry. Traffic controllers, collisions and their driving parameters stay in the traffic system. The Inspector displays the named body profiles and their data.
+
+[Carriageway widths](../../assets/definitions/roads/carriageway-widths.json) name fifteen fallback widths for road-edge and guard-rail generation. The original precedence is mapped carriageway width, class default, mapped general width, then the global fallback. The renderer and spatial queries read the same validated profile.

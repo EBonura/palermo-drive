@@ -27,6 +27,8 @@ const meshOperations = new Map([
   ['frust', [[finite, rect, finite, rect, hexColor], [finite, finite, boolean], ([bottom, , top]) => bottom < top]],
   ['prism', [[finite, finite, finite, finite, radius, radius, n => Number.isInteger(n) && n >= 3, hexColor],
     [prismOptions], ([, , bottom, top, r0, r1]) => bottom < top && (r0 > 0 || r1 > 0)]],
+  ['cylX', [[finite, finite, finite, positive, positive, n => Number.isInteger(n) && n >= 3, hexColor],
+    [finite, outer => outer === -1 || outer === 0 || outer === 1]]],
   ['lump', [[finite, finite, finite, positive, positive, positive, hexColor], [detail, finite, finite, finite]]],
   ['face', [[hexColor, points], [finite]]],
   ['front', [[finite, finite, finite, finite, finite, hexColor], []]],

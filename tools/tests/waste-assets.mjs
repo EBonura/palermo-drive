@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import * as THREE from '../build/node_modules/three/build/three.module.js';
 import { entries } from '../../src/engine/assets/compiled.js';
 import { createMeshBuilder } from '../../src/geometry/mesh-builder.js';
 import { createFurnitureCatalog } from '../../src/props/street-furniture.js';
-import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from '../../src/foot-collisions.js';
+import { FOOT_RADIUS } from '../../src/foot-collisions.js';
+import { makePhysics } from '../../src/props/physics.js';
 
 const catalog = createFurnitureCatalog(entries);
 const models = {};
@@ -72,19 +72,6 @@ function placementFixture() {
   assert.deepEqual(calls, []);
 }
 
-// Run the production collision closure with a real Three.js scene and one prop.
-// Isolating it here avoids loading the city's DOM, renderer and tile scheduler.
-const propsSource = readFileSync(new URL('../../src/props.js', import.meta.url), 'utf8');
-const start = propsSource.indexOf('function makePhysics(env)');
-const end = propsSource.indexOf('// ------------------------------------------------------------------ district tables', start);
-assert.ok(start !== -1 && end > start, 'production prop collision fixture');
-const metalStart = propsSource.indexOf('const METAL = ');
-const metalEnd = propsSource.indexOf('\n};', metalStart) + 3;
-assert.ok(metalStart !== -1 && metalEnd > metalStart, 'production prop sound map');
-const soundsByModel = new Function(propsSource.slice(metalStart, metalEnd) + '\nreturn METAL;')();
-const makePhysics = new Function('Math', 'THREE', 'MODELS', 'SPECS', 'SCALE_R', 'METAL', 'parked',
-  'hyp2', 'sfx', 'footBox', 'FOOT_RADIUS', 'FOOT_MAX_PUSH', propsSource.slice(start, end) + '\nreturn makePhysics;');
-
 function collisionFixture(name) {
   const scene = new THREE.Scene();
   const sounds = [];
@@ -92,9 +79,8 @@ function collisionFixture(name) {
   const math = Object.create(Math);
   let seed = 43;
   math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 0x100000000; };
-  const createPhysics = makePhysics(math, THREE, models, specs, new Set(), soundsByModel, {},
-    Math.hypot, sound => sounds.push(sound), footBox, FOOT_RADIUS, FOOT_MAX_PUSH);
-  const physics = createPhysics({ scene, inB: () => false, gy: () => 0 });
+  const physics = makePhysics({ scene, inB: () => false, gy: () => 0 },
+    { THREE, models, specs, scaledModels: new Set(), playSound: sound => sounds.push(sound), math });
   const mesh = new THREE.InstancedMesh(models[name].geo, new THREE.MeshStandardMaterial(), 1);
   mesh.computeBoundingSphere();
   const collider = { model: name, key: 0, i: 0, x: 0, y: 0, z: 0, rot: 0, s: 1,

@@ -10,21 +10,23 @@
 // Sant'Andrea (degli Amalfitani, called Armatori in the map): Sant'Andrea - Facciata.jpg. Read: a white plastered front with golden stone pilasters, three bays and three doors (an arched middle portal between two columns under a broken pediment, a small pedimented door each side), framed windows above, a narrow upper order
 //   with a round window under a triangular pediment with a small cross on its apex, a scroll and a stone ball each side, an open bell gable behind on the left; a rusticated arched doorway in the plain wall on the left (put on the set back wing of the outline, its exact place not verified).
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, extrude, panel, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, archShape, balus, paintAshlar, RNG } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, extrude, panel, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, balus, paintAshlar, RNG, clipFacadeFront } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
+import { emitLandmarkGable, emitLandmarkInfill, landmarkPart } from './architecture/landmark-parts.js';
+
+const saverioDoor = landmarkPart('arch-saverio-door');
+const saverioFrame = landmarkPart('arch-saverio-masonry-frame');
+const saverioWindow = landmarkPart('arch-saverio-high-window');
+const mercedeWindow = landmarkPart('arch-mercede-high-window');
+const mercedeRoof = landmarkPart('roof-mercede');
+const santAndreaDoor = landmarkPart('arch-sant-andrea-side-door');
+const santAndreaRoof = landmarkPart('roof-sant-andrea');
 
 // ---------------------------------------------------------------------------- shared helpers
 function mkFrame(O, N) {
   const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
   const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-  const clipFront = (pts, zmax) => {
-    const L = pts.map(toLocal), out = [];
-    for (let i = 0; i < L.length; i++) {
-      const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-      if (fa >= 0) out.push(a);
-      if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-    }
-    return out.map(q => toWorld(q[0], q[1]));
-  };
+  const clipFront = (pts, zmax) => clipFacadeFront(pts, zmax, toLocal, toWorld);
   const ring = (x0, x1, z0, z1) => [toWorld(x0, z0), toWorld(x1, z0), toWorld(x1, z1), toWorld(x0, z1)].flat();
   return { toWorld, toLocal, clipFront, ring };
 }
@@ -65,10 +67,9 @@ function paintWall(g, w, h, tw, th, base, joint, seed, block = 1.1) {
 function slab(F, key, shape, x0, FW, FH, d = 1.3) {
   extrude(key, shape, d, { M: mul(F, tr(0, 0, -d - 0.05)), uv: 'keep', uvk: [1 / FW, 1 / FH], uvo: [-x0 / FW, 0], cs: 10, noao: true });
 }
-const arch3 = (key, M, w, h, d, o = {}) => extrude(key, archShape(w, h), d, { M, noao: true, ...o });
 
 // ---------------------------------------------------------------------------- San Francesco Saverio
-const SFS = { id: 'w49789495', name: 'Chiesa di San Francesco Saverio', O: [-240.4, 700.2], N: [0.388, 0.922], c: [-248, 686], r: 48, p: [-252.3, 679.6, -243.8, 673.2, -245.5, 670.5, -241.6, 668.1, -239.2, 672.2, -240.9, 673.2, -237.4, 678.4, -236, 677.7, -230.9, 685.9, -231.7, 686.4, -227, 693, -232.2, 696.7, -248.6, 703.6, -257.9, 707.7, -265.5, 691.1, -251.3, 681.5] };
+const SFS = FP.osmW49789495;
 const SXC = -5, SX0 = -19, SFW = 28, SFH = 21, SLO = 11.2;
 function paintSfsFront(g, w, h) {
   const { R, arch, circ, tri, poly, ell, strip, X, Y, sx } = pen(g, w, h, SFW, SFH, SX0);
@@ -109,9 +110,9 @@ function paintSfsFront(g, w, h) {
 }
 function buildSfs() {
   initShared();
-  const M = mkFrame(SFS.O, SFS.N), pts = pairsOf(SFS.p), gr = groundRange(pts), W = M.toWorld;
+  const M = mkFrame(SFS.origin, SFS.face), pts = pairsOf(SFS.p), gr = groundRange(pts), W = M.toWorld;
   const y0 = Math.min(groundY(...W(-15, 2)), groundY(...W(-5, 3)), groundY(...W(8, 2)));
-  const F = frame(SFS.O[0], y0, SFS.O[1], SFS.N[0], SFS.N[1]), at = (x, y, z) => mul(F, tr(x, y, z));
+  const F = frame(SFS.origin[0], y0, SFS.origin[1], SFS.face[0], SFS.face[1]), at = (x, y, z) => mul(F, tr(x, y, z));
   defMat('bkSfFront', 384, 288, [SFW, SFH], paintSfsFront);
   defMat('bkSfWall', 256, 256, [7, 7], (g, w, h) => paintWall(g, w, h, 7, 7, '#c9a56c', '#a8854f', 8111, 1.3));
   begin(y0);
@@ -151,9 +152,9 @@ function buildSfs() {
   // tower openings on the front and east faces
   for (const [sd, M2] of [['f', at(0, 0, -1.4)], ['e', mul(F, mul(tr(15.0, 0, -4.5), rotY(PI / 2)))]]) {
     const cx = sd === 'f' ? xt : 0;
-    arch3('dark', mul(M2, tr(cx, 7.4, 0.01)), 1.3, 3.2, 0.06);
-    arch3('flat', mul(M2, tr(cx, 7.1, 0)), 1.9, 3.7, 0.04, { c: '#c9a468' });
-    for (const dx of [-0.85, 0.85]) arch3('dark', mul(M2, tr(cx + dx, 20.6, sd === 'f' ? -1.0 : -0.9)), 1.2, 3.2, 0.06);
+    emitLandmarkInfill(saverioDoor, mul(M2, tr(cx, 7.4, 0.01)));
+    emitLandmarkInfill(saverioFrame, mul(M2, tr(cx, 7.1, 0)));
+    for (const dx of [-0.85, 0.85]) emitLandmarkInfill(saverioWindow, mul(M2, tr(cx + dx, 20.6, sd === 'f' ? -1.0 : -0.9)));
     cyl('flat', 1.0, 1.0, 0.1, 18, { p: [cx, 16.2, sd === 'f' ? -0.62 : -0.52], M: M2, rx: PI / 2, c: '#f0e8d2', noao: true });
     cyl('flat', 0.12, 0.12, 0.12, 6, { p: [cx, 16.2, sd === 'f' ? -0.54 : -0.44], M: M2, rx: PI / 2, c: '#3a342c', noao: true });
   }
@@ -184,13 +185,13 @@ function buildSfs() {
     sphere('red', 2.35, { M: mul(F, tr(px, SLO + 1.7, pz)), ky: 0.7, kz: 1, seg: 10 });
     cyl('plaster', 0.5, 0.55, 1.3, 8, { p: [px, SLO + 3.2, pz], M: F, c: '#e6d6ae', noao: true }); sphere('red', 0.6, { M: mul(F, tr(px, SLO + 4.5, pz)), ky: 1.1, seg: 6 });
   }
-  const o = end(SFS.name); o.userData.solids = [[SFS.p, null, y0 + SLO + 1]];
+  const o = end(SFS.placement.name); o.userData.solids = [[SFS.p, null, y0 + SLO + 1]];
   return o;
 }
-export const SAN_FRANCESCO_SAVERIO = { name: SFS.name, x: SFS.c[0], z: SFS.c[1], radius: SFS.r, skipIds: [SFS.id], build: buildSfs };
+export const SAN_FRANCESCO_SAVERIO = { name: SFS.placement.name, x: SFS.placement.anchor[0], z: SFS.placement.anchor[1], radius: SFS.placement.radius, skipIds: [SFS.id], build: buildSfs };
 
 // ---------------------------------------------------------------------------- Santa Maria della Mercede
-const MER = { id: 'w279881802', name: 'Chiesa di Santa Maria della Mercede', O: [-596.5, -184.8], N: [0.725, -0.689], c: [-604, -177], r: 30, p: [-600.3, -188.8, -592.6, -180.7, -591.4, -179.4, -590.8, -178.8, -592.8, -177.1, -595, -179.7, -601.5, -174.1, -611.2, -165.7, -616.6, -171.9, -617.6, -173.1] };
+const MER = FP.osmW279881802;
 const MFW = 11.2, MFH = 14.9, MCO = 10.4;
 function paintMerFront(g, w, h) {
   const { R, arch, circ, tri, poly, ell, strip, X, Y } = pen(g, w, h, MFW, MFH, -5.6);
@@ -216,16 +217,16 @@ function paintMerFront(g, w, h) {
 }
 function buildMer() {
   initShared();
-  const M = mkFrame(MER.O, MER.N), pts = pairsOf(MER.p), gr = groundRange(pts), W = M.toWorld;
+  const M = mkFrame(MER.origin, MER.face), pts = pairsOf(MER.p), gr = groundRange(pts), W = M.toWorld;
   const y0 = Math.min(groundY(...W(-4, 2)), groundY(...W(0, 2)), groundY(...W(4, 2)));
-  const F = frame(MER.O[0], y0, MER.O[1], MER.N[0], MER.N[1]), at = (x, y, z) => mul(F, tr(x, y, z));
+  const F = frame(MER.origin[0], y0, MER.origin[1], MER.face[0], MER.face[1]), at = (x, y, z) => mul(F, tr(x, y, z));
   const EAVE = 9.8;
   defMat('bkMeFront', 288, 384, [MFW, MFH], paintMerFront);
   defMat('bkMeWall', 256, 256, [6, 6], (g, w, h) => paintWall(g, w, h, 6, 6, '#b99d78', '#8f7653', 8211, 1.2));
   begin(y0);
   prism('bkMeWall', M.clipFront(pts, -0.1), Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / 6] });
   prism('flat', M.clipFront(pts, -0.1), y0 + EAVE, y0 + EAVE + 0.12, { c: '#a39a8c' });
-  gable('tile', 'bkMeWall', at(0, 0, -12), 8.8, 22.4, EAVE, 2.9, { ov: 0.3, c: '#b8744f', wc: '#c3a784' });
+  emitLandmarkGable(mercedeRoof, at(0, 0, -12));
   const s = new THREE.Shape(); s.moveTo(-5.6, 0); s.lineTo(5.6, 0); s.lineTo(5.6, MCO); s.lineTo(0, MCO + 2.9); s.lineTo(-5.6, MCO); s.lineTo(-5.6, 0);
   slab(F, 'bkMeFront', s, -5.6, MFW, MFH);
   bx('flat', F, -5.9, 5.9, MCO - 0.9, MCO, -1.4, 0.3, { c: '#d8c196', noao: true });
@@ -233,16 +234,16 @@ function buildMer() {
   bx('flat', F, -0.15, 0.15, MCO + 3.0, MCO + 4.0, -0.9, -0.6, { c: '#d8d0bf', noao: true }); bx('flat', F, -0.55, 0.55, MCO + 3.55, MCO + 3.8, -0.9, -0.6, { c: '#d8d0bf', noao: true });
   // bell gable with two arches, behind on the left
   bx('bkMeWall', F, -4.6, -1.8, EAVE, EAVE + 4.4, -6.6, -3.6, { uvo: [0, -(y0 + EAVE) / 6] });
-  for (const x of [-3.9, -2.5]) arch3('dark', at(x, EAVE + 0.6, -3.55), 0.9, 1.9, 0.06);
+  for (const x of [-3.9, -2.5]) emitLandmarkInfill(mercedeWindow, at(x, EAVE + 0.6, -3.55));
   const bp = new THREE.Shape(); bp.moveTo(-4.9, 0); bp.lineTo(-1.5, 0); bp.lineTo(-3.2, 1.0); bp.lineTo(-4.9, 0);
   extrude('flat', bp, 3.2, { M: at(0, EAVE + 4.4, -6.7), c: '#c9ad86', noao: true });
-  const o = end(MER.name); o.userData.solids = [[MER.p, null, y0 + EAVE + 3]];
+  const o = end(MER.placement.name); o.userData.solids = [[MER.p, null, y0 + EAVE + 3]];
   return o;
 }
-export const SANTA_MARIA_MERCEDE = { name: MER.name, x: MER.c[0], z: MER.c[1], radius: MER.r, skipIds: [MER.id], build: buildMer };
+export const SANTA_MARIA_MERCEDE = { name: MER.placement.name, x: MER.placement.anchor[0], z: MER.placement.anchor[1], radius: MER.placement.radius, skipIds: [MER.id], build: buildMer };
 
 // ---------------------------------------------------------------------------- Santa Maria dei Miracoli
-const MIR = { id: 'w49773340', name: 'Santa Maria dei Miracoli', O: [651.4, -108.5], N: [0.282, 0.959], c: [646, -114], r: 24, p: [635.6, -116.7, 637.4, -110.6, 638.1, -108.2, 643.2, -109.7, 644.2, -106.4, 658.5, -110.6, 655, -122.5] };
+const MIR = FP.osmW49773340;
 const IFW = 14.9, IFH = 17.6, ITOP = 14.2;
 function paintMirFront(g, w, h) {
   const { R, arch, circ, poly, ell, X, Y, sx } = pen(g, w, h, IFW, IFH, -7.45);
@@ -269,9 +270,9 @@ function paintMirFront(g, w, h) {
 }
 function buildMir() {
   initShared();
-  const M = mkFrame(MIR.O, MIR.N), pts = pairsOf(MIR.p), gr = groundRange(pts), W = M.toWorld;
+  const M = mkFrame(MIR.origin, MIR.face), pts = pairsOf(MIR.p), gr = groundRange(pts), W = M.toWorld;
   const y0 = Math.min(groundY(...W(-6, 2)), groundY(...W(0, 2)), groundY(...W(6, 2)));
-  const F = frame(MIR.O[0], y0, MIR.O[1], MIR.N[0], MIR.N[1]), at = (x, y, z) => mul(F, tr(x, y, z));
+  const F = frame(MIR.origin[0], y0, MIR.origin[1], MIR.face[0], MIR.face[1]), at = (x, y, z) => mul(F, tr(x, y, z));
   defMat('bkMiFront', 336, 384, [IFW, IFH], paintMirFront);
   defMat('bkMiWall', 256, 256, [6, 6], (g, w, h) => paintWall(g, w, h, 6, 6, '#d0c3a5', '#aa9d83', 8311, 1.3));
   begin(y0);
@@ -297,13 +298,13 @@ function buildMir() {
   sphere('flat', 0.32, { M: at(-6.9, ITOP + 0.4, -0.5), c: '#d9ccb0', seg: 6, ky: 1.5 });
   // stepped merlons at the back right
   for (let i = 0; i < 3; i++) bx('bkMiWall', F, 5.2, 7.2, ITOP - 0.4, ITOP + 1.6 - i * 0.5, -3.0 - i * 2.8, -4.6 - i * 2.8, { uvo: [0, -(y0 + ITOP) / 6] });
-  const o = end(MIR.name); o.userData.solids = [[MIR.p, null, y0 + ITOP]];
+  const o = end(MIR.placement.name); o.userData.solids = [[MIR.p, null, y0 + ITOP]];
   return o;
 }
-export const SANTA_MARIA_MIRACOLI = { name: MIR.name, x: MIR.c[0], z: MIR.c[1], radius: MIR.r, skipIds: [MIR.id], build: buildMir };
+export const SANTA_MARIA_MIRACOLI = { name: MIR.placement.name, x: MIR.placement.anchor[0], z: MIR.placement.anchor[1], radius: MIR.placement.radius, skipIds: [MIR.id], build: buildMir };
 
 // ---------------------------------------------------------------------------- Sant'Andrea degli Armatori (Amalfitani)
-const AND = { id: 'w86886711', name: "Chiesa di Sant'Andrea degli Armatori", O: [215.2, -290.7], N: [-0.906, 0.423], c: [223, -296], r: 22, p: [213, -295.3, 218.3, -297.7, 216, -302.7, 222.3, -305.6, 224.7, -300.6, 230.1, -303.1, 234.4, -293.9, 217.3, -286.1] };
+const AND = FP.osmW86886711;
 const AFW = 10.1, AFH = 15.4, ALO = 8.6;
 function paintAndFront(g, w, h) {
   const { R, arch, circ, tri, poly, ell, strip, Y, sx } = pen(g, w, h, AFW, AFH, -5.05);
@@ -339,9 +340,9 @@ function paintAndFront(g, w, h) {
 }
 function buildAnd() {
   initShared();
-  const M = mkFrame(AND.O, AND.N), pts = pairsOf(AND.p), gr = groundRange(pts), W = M.toWorld;
+  const M = mkFrame(AND.origin, AND.face), pts = pairsOf(AND.p), gr = groundRange(pts), W = M.toWorld;
   const y0 = Math.min(groundY(...W(-4, 2)), groundY(...W(0, 2)), groundY(...W(4, 2)));
-  const F = frame(AND.O[0], y0, AND.O[1], AND.N[0], AND.N[1]), at = (x, y, z) => mul(F, tr(x, y, z));
+  const F = frame(AND.origin[0], y0, AND.origin[1], AND.face[0], AND.face[1]), at = (x, y, z) => mul(F, tr(x, y, z));
   defMat('bkAnFront', 256, 384, [AFW, AFH], paintAndFront);
   defMat('bkAnWall', 128, 256, [4, 8], (g, w, h) => paintWall(g, w, h, 4, 8, '#e6dcc4', '#c9bea4', 8411, 0));
   begin(y0);
@@ -350,7 +351,7 @@ function buildAnd() {
   prism('bkAnWall', ann, lo, y0 + 7.4, { uvo: [0, -y0 / 8] }); prism('flat', ann, y0 + 7.4, y0 + 7.52, { c: '#a39a8c' });
   // nave: narrow walls above the aisles, gable roof
   bx('bkAnWall', F, -2.3, 2.3, ALO, 12.0, -18.2, -0.8, { uvo: [0, -(y0 + ALO) / 8] });
-  gable('tile', 'bkAnWall', at(0, 0, -9.5), 4.6, 17.4, 12.0, 1.7, { ov: 0.3, c: '#b8744f', wc: '#e6dcc4' });
+  emitLandmarkGable(santAndreaRoof, at(0, 0, -9.5));
   // front slab: three bays in the lower order, scrolls, narrow upper order with a pediment
   const s = new THREE.Shape();
   s.moveTo(-5.05, 0); s.lineTo(5.05, 0); s.lineTo(5.05, 9.3); s.quadraticCurveTo(3.4, 9.5, 2.3, 11.7); s.lineTo(2.3, 12.0); s.lineTo(2.7, 12.0); s.lineTo(0, 14.9); s.lineTo(-2.7, 12.0); s.lineTo(-2.3, 12.0);
@@ -392,12 +393,12 @@ function buildAnd() {
   sl(-0.17, 0.17, 14.9, 15.28, 0.02, ST); bx('flat', F, -0.07, 0.07, 15.25, 16.05, -0.2, -0.08, { c: '#c9b184', noao: true }); bx('flat', F, -0.28, 0.28, 15.6, 15.74, -0.2, -0.08, { c: '#c9b184', noao: true });
   // the plain wing on the left, set back: a coping and the rusticated arched doorway seen beside the church
   bx('flat', F, -10.6, -4.95, 7.4, 7.65, -12.9, -5.68, { c: '#cdbd9c', noao: true });
-  { const x = -7.4, z = -5.8; arch3('flat', at(x, 0, z - 0.02), 1.8, 3.1, 0.07, { c: '#2b2018' });
+  { const x = -7.4, z = -5.8; emitLandmarkInfill(santAndreaDoor, at(x, 0, z - 0.02));
     for (let i = 0; i <= 8; i++) { const a = PI * i / 8; bx('flat', mul(at(x + Math.cos(a) * 1.17, 2.2 + Math.sin(a) * 1.17, z), new THREE.Matrix4().makeRotationZ(a)), -0.26, 0.26, -0.2, 0.2, -0.05, i % 2 ? 0.1 : 0.16, { c: i % 2 ? STD : ST, noao: true }); }
     for (const sg of [-1, 1]) for (let k = 0; k < 4; k++) bx('flat', F, x + sg * 1.17 - 0.27, x + sg * 1.17 + 0.27, k * 0.52, k * 0.52 + 0.48, z - 0.05, z + (k % 2 ? 0.1 : 0.16), { c: k % 2 ? STD : ST, noao: true }); }
-  const o = end(AND.name); o.userData.solids = [[AND.p, null, y0 + ALO]];
+  const o = end(AND.placement.name); o.userData.solids = [[AND.p, null, y0 + ALO]];
   return o;
 }
-export const SANT_ANDREA = { name: AND.name, x: AND.c[0], z: AND.c[1], radius: AND.r, skipIds: [AND.id], build: buildAnd };
+export const SANT_ANDREA = { name: AND.placement.name, x: AND.placement.anchor[0], z: AND.placement.anchor[1], radius: AND.placement.radius, skipIds: [AND.id], build: buildAnd };
 
 export const BATCH_K = [SAN_FRANCESCO_SAVERIO, SANTA_MARIA_MERCEDE, SANTA_MARIA_MIRACOLI, SANT_ANDREA];

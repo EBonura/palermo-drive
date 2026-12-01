@@ -29,7 +29,8 @@
 //  wooden door standing open on steps, a round dark red sign, a round bronze plate, a house number, damp at the foot. Not verified: where along the wall the door stands, every other wall of the hall
 //  (left plain in the same orange) and the roof.
 import * as THREE from 'three';
-import { PI, bx, cyl, extrude, prism, lathe, sphere, part, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, pyramid, RNG } from './lmc-kit.js';
+import { PI, bx, cyl, extrude, prism, flatRoof, lathe, sphere, part, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, pyramid, RNG } from './lmc-kit.js';
+import { FP as landmarkFootprints } from './landmark-footprints.js';
 
 // ---- shared helpers
 // the site of one church: footprint, frame (origin O on the front, outward normal N), the ground
@@ -87,7 +88,6 @@ const cross = (M, x, y, z, h, c = '#4a4036') => { B(M, x - 0.06, x + 0.06, y, y 
 const finial = (M, x, y, z, h, c) => { B(M, x - h * 0.28, x + h * 0.28, y, y + h * 0.3, z - h * 0.28, z + h * 0.28, c); pyramid('flat', h * 0.42, h * 0.42, h * 0.7, { M, p: [x, y + h * 0.3, z], c, noao: true }); };
 // a ring or an arc of moulding standing on the wall
 const arc = (M, x, y, z, R, r, c, a = 2 * PI, from = 0, seg = 10) => part('flat', new THREE.TorusGeometry(R, r, 3, seg, a), { M, p: [x, y, z], rz: from, c, noao: true });
-const flatRoof = (pts, y, c = '#9a948a') => prism('flat', pts, y, y + 0.14, { c, noao: true });
 // a dome: rows of a half ellipse of radius r and rise h standing on y in the frame M; colour(i, j) picks one of cols
 function dome(M, r, h, y, cols, pick, seg = 16, rows = 5) {
   const P = []; for (let i = 0; i <= rows; i++) { const a = i / rows * PI / 2, rr = Math.max(0.02, r * Math.cos(a)), row = []; for (let j = 0; j < seg; j++) { const t = j / seg * 2 * PI; row.push([rr * Math.sin(t), y + h * Math.sin(a), rr * Math.cos(t)]); } P.push(row); }
@@ -114,7 +114,8 @@ const outline = (O, N, L) => { const P = L.map(([x, z]) => [O[0] + x * N[1] + z 
 // =====================================================================================================
 // San Francesco di Paola
 // =====================================================================================================
-const FP = { id: 'w278805151', id2: 'w278800717', p: [-740.2, -686.2, -734.5, -685.5, -730.3, -684.9, -733.0, -668.3, -733.3, -666.2, -733.5, -665.1, -739.3, -666.0, -740.3, -659.6, -744.2, -660.1], p2: [-739.3, -666.0, -733.5, -665.1, -734.5, -658.9, -740.3, -659.6], O: [-742.2, -659.85], N: [-0.124, 0.992] };
+const FP = landmarkFootprints.osmW278805151;
+const FPAnnex = landmarkFootprints.osmW278800717;
 const FPT = [-7.4, 19, 23], FPA = '#c9a470', FPW = '#e4ded2';
 function fpPaint(g, w, h) {
   const p = pen(g, w, h, FPT[0], FPT[1], FPT[2]), { R, arch, circ, line, poly, ashlar, ledge, strip, grille } = p;
@@ -154,7 +155,7 @@ function fpPaint(g, w, h) {
 }
 function buildPaola() {
   initShared();
-  const S = site(FP.p, FP.O, FP.N), { F, y0, at } = S;
+  const S = site(FP.p, FP.origin, FP.face), { F, y0, at } = S;
   defMat('c1PaolaFront', 384, 448, [FPT[1], FPT[2]], fpPaint);
   begin(y0);
   prism('plaster', S.pts, S.lo, y0 + 9.9, { c: '#d9b99a' }); flatRoof(S.pts, y0 + 9.9, '#a8735a');
@@ -191,14 +192,14 @@ function buildPaola() {
   for (let k = 0; k < 4; k++) { const M = mul(T0, rotY(k * PI / 2)); B(M, -0.34, 0.34, 20.15, 21.05, 0.9, 1.68, '#a98c68'); B(M, -0.17, 0.17, 20.25, 20.8, 1.67, 1.71, '#2c231c'); B(M, -0.42, 0.42, 21.05, 21.2, 0.9, 1.74, '#a98c68'); }
   B(T0, -0.03, 0.03, 23.15, 24.4, -0.03, 0.03, '#3a342e'); B(T0, 0.0, 0.75, 23.9, 24.25, -0.015, 0.015, '#3a342e');
   const o = end('Chiesa di San Francesco di Paola');
-  o.userData.solids = [[FP.p, null, y0 + 9.9], [FP.p2, null, y0 + 10]];
+  o.userData.solids = [[FP.p, null, y0 + 9.9], [FPAnnex.p, null, y0 + 10]];
   return o;
 }
 
 // =====================================================================================================
 // Immacolata Concezione al Capo
 // =====================================================================================================
-const IC = { id: 'w143735554', p: [-619.2, -291.9, -611.7, -280.5, -634.5, -265.1, -642.9, -276.0], O: [-615.45, -286.2], N: [0.836, -0.549] };
+const IC = landmarkFootprints.osmW143735554;
 const ICT = [-6.8, 13.6, 21.6], ICD = '#a67456', ICW = '#ddd2c2';
 function icPaint(g, w, h) {
   const p = pen(g, w, h, ICT[0], ICT[1], ICT[2]), { R, arch, circ, line, poly, ashlar, ledge, strip, grille } = p;
@@ -231,7 +232,7 @@ function icPaint(g, w, h) {
 }
 function buildCapo() {
   initShared();
-  const S = site(IC.p, IC.O, IC.N), { F, y0, at } = S;
+  const S = site(IC.p, IC.origin, IC.face), { F, y0, at } = S;
   defMat('c1CapoFront', 288, 448, [ICT[1], ICT[2]], icPaint);
   begin(y0);
   const body = S.behind(-0.35);
@@ -257,7 +258,7 @@ function buildCapo() {
 // =====================================================================================================
 // Santa Maria di Monte Oliveto (Badia Nuova)
 // =====================================================================================================
-const MO = { id: 'w279883975', p: [-442.8, 88.6, -437.5, 97.2, -448.4, 104.3, -454.2, 95.8], O: [-442.95, 100.75], N: [0.546, 0.838] };
+const MO = landmarkFootprints.osmW279883975;
 const MOT = [-6.5, 13, 21], MOC = '#b4864e', MOL = '#c69b62', MOW = '#e6e0d3';
 function moPaint(g, w, h) {
   const p = pen(g, w, h, MOT[0], MOT[1], MOT[2]), { R, arch, circ, line, poly, ashlar, ledge, strip, grille } = p;
@@ -299,7 +300,7 @@ function moTowerArches(M, xs, y, ww, hh) {
 }
 function buildOliveto() {
   initShared();
-  const S = site(MO.p, MO.O, MO.N), { F, y0, at } = S;
+  const S = site(MO.p, MO.origin, MO.face), { F, y0, at } = S;
   defMat('c1OlivetoFront', 304, 480, [MOT[1], MOT[2]], moPaint);
   begin(y0);
   const body = S.behind(-0.6), TOP = 29.6;
@@ -307,7 +308,7 @@ function buildOliveto() {
   for (let i = 0; i < body.length; i++) {   // the openings of the tower block on the front and the flanks
     const a = body[i], b = body[(i + 1) % body.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < 6) continue;
     let nx = -dz / l, nz = dx / l; const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2; if (nx * (mx + 445.7) + nz * (mz - 96.5) < 0) { nx = -nx; nz = -nz; }
-    const front = nx * MO.N[0] + nz * MO.N[1] > 0.8, back = nx * MO.N[0] + nz * MO.N[1] < -0.8;
+    const front = nx * MO.face[0] + nz * MO.face[1] > 0.8, back = nx * MO.face[0] + nz * MO.face[1] < -0.8;
     const M = frame(mx, y0, mz, nx, nz); B(M, -l / 2 - 0.12, l / 2 + 0.12, TOP - 0.25, TOP + 0.25, -0.2, 0.14, '#cfae76');
     if (!back) moTowerArches(M, front ? [-4.6, -2.3, 0, 2.3, 4.6] : [-l * 0.28, 0, l * 0.28], 24.6, 1.35, 2.2);
   }
@@ -344,7 +345,7 @@ function buildOliveto() {
 // =====================================================================================================
 // Santa Chiara
 // =====================================================================================================
-const CH = { id: 'w279886240', p: [-104.6, 288.0, -104.4, 289.0, -103.0, 289.1, -101.7, 289.7, -100.7, 290.6, -100.0, 291.9, -99.8, 293.2, -100.0, 294.8, -100.8, 296.2, -102.1, 297.2, -103.6, 297.7, -104.0, 298.5, -111.3, 299.3, -134.6, 301.8, -135.1, 288.9, -131.2, 288.6, -131.0, 290.5, -128.7, 290.3, -112.2, 288.7], O: [-134.95, 295.35], N: [-0.999, 0.039] };
+const CH = landmarkFootprints.osmW279886240;
 const CHT = [-10.4, 16.9, 25], CHW = '#e2d9c6', CHS = '#b29264', CHP = '#9c6c38';
 function chPaint(g, w, h) {
   const p = pen(g, w, h, CHT[0], CHT[1], CHT[2]), { R, arch, circ, line, poly, ashlar, ledge, strip, grille } = p;
@@ -376,7 +377,7 @@ function chPaint(g, w, h) {
 }
 function buildChiara() {
   initShared();
-  const S = site(CH.p, CH.O, CH.N), { F, y0, at } = S;
+  const S = site(CH.p, CH.origin, CH.face), { F, y0, at } = S;
   defMat('c1ChiaraFront', 320, 480, [CHT[1], CHT[2]], chPaint);
   begin(y0);
   prism('plaster', S.behind(-0.4), S.lo, y0 + 13.6, { c: '#e0cdb0' }); flatRoof(S.behind(-0.4), y0 + 13.6, '#a87458');
@@ -434,7 +435,7 @@ function buildChiara() {
 // =====================================================================================================
 // San Giovanni dei Napoletani
 // =====================================================================================================
-const GN = { id: 'w279888250', p: [686.2, -331.5, 684.3, -332.8, 688.9, -335.0, 693.4, -332.6, 693.9, -327.2, 691.5, -328.1, 682.6, -312.7, 680.5, -311.9, 675.9, -314.2] };
+const GN = landmarkFootprints.osmW279888250;
 // the canvas: the middle face at x -2.7..2.7, a side face centred on x 5.5
 const GNT = [-2.75, 11.1, 17], GNS = '#b49269', GNT2 = '#c2a47c', GNY = '#d6bd82';
 function gnPaint(g, w, h) {
@@ -500,7 +501,8 @@ function buildNapoletani() {
 // =====================================================================================================
 // Oratorio di San Lorenzo
 // =====================================================================================================
-const SL = { id: 'w233500615', id2: 'w1499547079', p: [438.5, -111.8, 433.4, -121.0, 434.5, -121.7, 442.4, -126.1, 444.8, -127.5, 448.9, -120.4, 449.9, -118.5, 445.9, -116.1], p2: [433.4, -121.0, 427.9, -126.9, 429.1, -127.8, 434.5, -121.7] };
+const SL = landmarkFootprints.osmW233500615;
+const SLAnnex = landmarkFootprints.osmW1499547079;
 const SLT = [-4.05, 8.1, 4.4], SLO = '#b96b3c';
 function slPaint(g, w, h) {
   const p = pen(g, w, h, SLT[0], SLT[1], SLT[2]), { R, circ, line, poly, ledge, strip } = p;
@@ -522,7 +524,7 @@ function buildLorenzo() {
   initShared();
   // the courtyard wall on the street
   const A = [433.4, -121.0], Bq = [427.9, -126.9], dx = Bq[0] - A[0], dz = Bq[1] - A[1], l = Math.hypot(dx, dz), N = [dz / l, -dx / l], O = [(A[0] + Bq[0]) / 2, (A[1] + Bq[1]) / 2];
-  const S = site(SL.p2, O, N), y0 = groundY(...S.W(-0.1, 0.4)), F = frame(O[0], y0, O[1], N[0], N[1]);
+  const S = site(SLAnnex.p, O, N), y0 = groundY(...S.W(-0.1, 0.4)), F = frame(O[0], y0, O[1], N[0], N[1]);
   defMat('c1LorenzoWall', 256, 144, [SLT[1], SLT[2]], slPaint);
   begin(y0);
   prism('plaster', S.pts.map((q, i) => i < 2 ? [q[0] - N[0] * 0.06, q[1] - N[1] * 0.06] : q), S.lo, y0 + 4.25, { c: '#c4744a' });
@@ -538,15 +540,15 @@ function buildLorenzo() {
   const loc = (x, z) => { const mx = x - 435.95, mz = z + 116.4; return [mx * 0.485 + mz * 0.875, -mx * 0.875 + mz * 0.485]; };
   roof(RM, [loc(433.6, -121.0), loc(438.5, -112.1), loc(448.9, -118.6), loc(444.3, -126.8)], 8.64, 1.7, '#a8704e', '#bd7348');
   const o = end('Oratorio di San Lorenzo');
-  o.userData.solids = [[SL.p, null, hy + 8.5], [SL.p2, null, y0 + 4.25]];
+  o.userData.solids = [[SL.p, null, hy + 8.5], [SLAnnex.p, null, y0 + 4.25]];
   return o;
 }
 
 export const R2_C1 = [
-  { name: 'Chiesa di San Francesco di Paola', x: -737, z: -668, radius: 35, skipIds: [FP.id, FP.id2], build: buildPaola, walls: outline(FP.O, FP.N, [[-7.3, -0.4], [-7.3, 0.25], [-2.5, 0.4], [-2.5, 0.52], [2.5, 0.52], [2.5, 0.4], [6.75, 0.25], [11.7, 0.25], [11.7, -4.55], [8.5, -4.55]]) },
+  { name: 'Chiesa di San Francesco di Paola', x: -737, z: -668, radius: 35, skipIds: [FP.id, FPAnnex.id], build: buildPaola, walls: outline(FP.origin, FP.face, [[-7.3, -0.4], [-7.3, 0.25], [-2.5, 0.4], [-2.5, 0.52], [2.5, 0.52], [2.5, 0.4], [6.75, 0.25], [11.7, 0.25], [11.7, -4.55], [8.5, -4.55]]) },
   { name: "Chiesa dell'Immacolata Concezione al Capo", x: -627, z: -278, radius: 30, skipIds: [IC.id], build: buildCapo },
-  { name: 'Chiesa di Santa Maria di Monte Oliveto', x: -446, z: 96, radius: 30, skipIds: [MO.id], build: buildOliveto, walls: outline(MO.O, MO.N, [[-2.5, 0], [-2.5, 0.9], [-1.5, 0.9], [-1.5, 0.1], [1.5, 0.1], [1.5, 0.9], [2.5, 0.9], [2.5, 0]]) },
-  { name: 'Chiesa di Santa Chiara', x: -118, z: 294, radius: 35, skipIds: [CH.id], build: buildChiara, walls: outline(CH.O, CH.N, [[-6.65, -0.2], [-6.65, 0.42], [-5.25, 0.42], [-5.25, 0.15], [-3.2, 0.15], [-3.2, 0.5], [3.2, 0.5], [3.2, 0]]) },
+  { name: 'Chiesa di Santa Maria di Monte Oliveto', x: -446, z: 96, radius: 30, skipIds: [MO.id], build: buildOliveto, walls: outline(MO.origin, MO.face, [[-2.5, 0], [-2.5, 0.9], [-1.5, 0.9], [-1.5, 0.1], [1.5, 0.1], [1.5, 0.9], [2.5, 0.9], [2.5, 0]]) },
+  { name: 'Chiesa di Santa Chiara', x: -118, z: 294, radius: 35, skipIds: [CH.id], build: buildChiara, walls: outline(CH.origin, CH.face, [[-6.65, -0.2], [-6.65, 0.42], [-5.25, 0.42], [-5.25, 0.15], [-3.2, 0.15], [-3.2, 0.5], [3.2, 0.5], [3.2, 0]]) },
   { name: 'Chiesa di San Giovanni dei Napoletani', x: 685, z: -323, radius: 25, skipIds: [GN.id], build: buildNapoletani },
-  { name: 'Oratorio di San Lorenzo', x: 440, z: -119, radius: 25, skipIds: [SL.id, SL.id2], build: buildLorenzo },
+  { name: 'Oratorio di San Lorenzo', x: 440, z: -119, radius: 25, skipIds: [SL.id, SLAnnex.id], build: buildLorenzo },
 ];

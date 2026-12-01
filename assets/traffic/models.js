@@ -3,6 +3,8 @@
 // the driver's right is -x. Each model is one non-indexed geometry with per-vertex colour and a
 // `tint` attribute: 1 = multiplied by the per-instance colour (body paint), 0 = fixed colour.
 import * as THREE from 'three';
+import { entries } from '../../src/engine/assets/compiled.js';
+import { TRAFFIC_CAR_BODIES_ID } from './car-body-schema.js';
 import { SHARE } from '../../src/mat-share.js';
 
 const cc = new Map();
@@ -81,18 +83,18 @@ function wheel(b, x, z, r, w = 0.2, seg = 8) {
 }
 
 // ---------- cars ----------
-function hatch(o) {
-  const b = new MB(), hw = o.W / 2, f = o.L / 2, belt = o.belt, H = o.H, a = hw - 0.04;
+function hatch(body) {
+  const b = new MB(), hw = body.width / 2, f = body.length / 2, belt = body.beltHeight, H = body.height, a = hw - 0.04;
   b.box(-hw + 0.1, hw - 0.1, 0.16, 0.36, -f + 0.2, f - 0.2, DARK);
   b.prism([-hw, hw, -f, f], 0.30, [-hw + 0.03, hw - 0.03, -f + 0.04, f - 0.04], belt, WHITE, 1);
-  b.wedge(-a, a, belt, o.zc1, belt + 0.15, f - 0.04, belt + 0.05, WHITE, 1, 0.03);        // bonnet
-  if (o.trunk) b.wedge(-a, a, belt, -f + 0.04, belt + 0.1, o.zc0, belt + 0.03, WHITE, 1, 0.03); // boot lid
+  b.wedge(-a, a, belt, body.cabinFront, belt + 0.15, f - 0.04, belt + 0.05, WHITE, 1, 0.03);        // bonnet
+  if (body.trunk) b.wedge(-a, a, belt, -f + 0.04, belt + 0.1, body.cabinRear, belt + 0.03, WHITE, 1, 0.03); // boot lid
   // glasshouse: dark glass loft, body-coloured roof and pillars
-  const g = hw - 0.04, ti = o.ti;
-  b.hexa([[-g, belt, o.zc0], [g, belt, o.zc0], [g, belt, o.zc1], [-g, belt, o.zc1],
-    [-g + ti, H - 0.04, o.zr0], [g - ti, H - 0.04, o.zr0], [g - ti, H - 0.04, o.zr1], [-g + ti, H - 0.04, o.zr1]], GLASS, 0);
-  b.prism([-g + ti - 0.02, g - ti + 0.02, o.zr0 - 0.03, o.zr1 + 0.03], H - 0.06, [-g + ti + 0.02, g - ti - 0.02, o.zr0 - 0.03, o.zr1 + 0.03], H, WHITE, 1);
-  for (const s of [1, -1]) for (const [zb, zt] of [[o.zc1, o.zr1], [o.zc0, o.zr0]]) {
+  const g = hw - 0.04, ti = body.roofInset;
+  b.hexa([[-g, belt, body.cabinRear], [g, belt, body.cabinRear], [g, belt, body.cabinFront], [-g, belt, body.cabinFront],
+    [-g + ti, H - 0.04, body.roofRear], [g - ti, H - 0.04, body.roofRear], [g - ti, H - 0.04, body.roofFront], [-g + ti, H - 0.04, body.roofFront]], GLASS, 0);
+  b.prism([-g + ti - 0.02, g - ti + 0.02, body.roofRear - 0.03, body.roofFront + 0.03], H - 0.06, [-g + ti + 0.02, g - ti - 0.02, body.roofRear - 0.03, body.roofFront + 0.03], H, WHITE, 1);
+  for (const s of [1, -1]) for (const [zb, zt] of [[body.cabinFront, body.roofFront], [body.cabinRear, body.roofRear]]) {
     const xb = s * (g + 0.01), xt = s * (g - ti + 0.01), xi = s * 0.06;
     b.hexa([[xb, belt, zb - 0.05], [xb - xi, belt, zb - 0.05], [xb - xi, belt, zb + 0.05], [xb, belt, zb + 0.05],
       [xt, H - 0.05, zt - 0.05], [xt - xi, H - 0.05, zt - 0.05], [xt - xi, H - 0.05, zt + 0.05], [xt, H - 0.05, zt + 0.05]], WHITE, 1);
@@ -103,24 +105,23 @@ function hatch(o) {
   for (const s of [1, -1]) {
     b.box(s * 0.5 - 0.17, s * 0.5 + 0.17, belt - 0.26, belt - 0.06, f - 0.02, f + 0.03, LAMP);
     b.box(s * (hw - 0.22) - 0.17, s * (hw - 0.22) + 0.17, belt - 0.28, belt - 0.04, -f - 0.03, -f + 0.02, TAIL);
-    b.box(s * (hw + 0.08) - 0.04, s * (hw + 0.08) + 0.04, belt + 0.1, belt + 0.22, o.zc1 - 0.2, o.zc1 - 0.02, DARK); // mirrors
+    b.box(s * (hw + 0.08) - 0.04, s * (hw + 0.08) + 0.04, belt + 0.1, belt + 0.22, body.cabinFront - 0.2, body.cabinFront - 0.02, DARK); // mirrors
   }
   b.box(-0.26, 0.26, belt - 0.2, belt - 0.07, f - 0.02, f + 0.04, DARK);
   b.box(-0.25, 0.25, 0.32, 0.4, -f - 0.04, -f + 0.01, col('#e9e6d8'));
-  const wz = f - o.ov;
-  for (const s of [1, -1]) for (const z of [wz, -wz]) wheel(b, s * (hw - 0.1), z, o.wr, 0.2);
+  const wz = f - body.wheelOverhang;
+  for (const s of [1, -1]) for (const z of [wz, -wz]) wheel(b, s * (hw - 0.1), z, body.wheelRadius, 0.2);
   return b;
 }
-const PANDA = { L: 3.65, W: 1.64, H: 1.55, belt: 0.90, zc0: -1.72, zc1: 0.42, zr0: -1.62, zr1: 0.12, ti: 0.17, ov: 0.55, wr: 0.29 };
-const PUNTO = { L: 4.06, W: 1.69, H: 1.48, belt: 0.88, zc0: -1.78, zc1: 0.62, zr0: -1.45, zr1: 0.18, ti: 0.2, ov: 0.62, wr: 0.30 };
-const SMART = { L: 2.69, W: 1.56, H: 1.55, belt: 0.92, zc0: -1.25, zc1: 0.62, zr0: -1.15, zr1: 0.38, ti: 0.15, ov: 0.40, wr: 0.27 };
-const SEDAN = { L: 4.5, W: 1.78, H: 1.46, belt: 0.92, zc0: -0.95, zc1: 0.62, zr0: -0.62, zr1: 0.05, ti: 0.22, ov: 0.85, wr: 0.31, trunk: true };
+const profile = entries.find(({ definition }) => definition.id === TRAFFIC_CAR_BODIES_ID)?.definition;
+if (!profile) throw new Error('Missing compiled traffic car bodies. Regenerate the asset catalog.');
+const { panda: PANDA, punto: PUNTO, smart: SMART, sedan: SEDAN } = profile.models;
 
 function taxi() {
   const b = hatch(SEDAN);
-  b.box(-0.27, 0.27, SEDAN.H, SEDAN.H + 0.17, -0.12, 0.2, col('#f0e7b8'));
-  b.box(-0.28, 0.28, SEDAN.H + 0.05, SEDAN.H + 0.1, -0.125, 0.205, BLACK);
-  b.box(-0.04, 0.04, SEDAN.H, SEDAN.H + 0.01, -0.1, 0.1, DARK);
+  b.box(-0.27, 0.27, SEDAN.height, SEDAN.height + 0.17, -0.12, 0.2, col('#f0e7b8'));
+  b.box(-0.28, 0.28, SEDAN.height + 0.05, SEDAN.height + 0.1, -0.125, 0.205, BLACK);
+  b.box(-0.04, 0.04, SEDAN.height, SEDAN.height + 0.01, -0.1, 0.1, DARK);
   // dark side band so it reads as a taxi from a distance
   for (const s of [1, -1]) b.box(s * 0.89 - 0.005, s * 0.89 + 0.005, 0.6, 0.72, -1.9, 1.9, col('#d8d2c0'));
   return b;

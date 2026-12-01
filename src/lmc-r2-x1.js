@@ -28,6 +28,7 @@
 //  and a tiled hipped roof. Not verified: the east portal (taken as the twin of the west one), the doors in the arch fills, the ends and the north side (plain), the bay widths (fitted from one oblique view).
 import * as THREE from 'three';
 import { PI, bx, box, cyl, sphere, extrude, part, prism, lathe, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, panel, RNG } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 import { TREE_CLEAR } from './tree-clear.js';
 
 // ---- shared helpers
@@ -79,7 +80,7 @@ const ringWalls = (P) => P.map((p, i) => [...p, ...P[(i + 1) % P.length]]);
 // =====================================================================================================
 // Stand Florio
 // =====================================================================================================
-const ST = { id: 'w49706766', p: [1876.9, 936.6, 1880.3, 925.6, 1892.8, 929.3, 1889.4, 940.3] };
+const ST = FP.osmW49706766;
 const ST_O = [1883.15, 938.45], ST_N = [-0.284, 0.959];
 const STW = '#ebe6da', STWOOD = '#3a2c24', STTEAL = '#2f5f57';
 const ST_CV = [512, 384];
@@ -238,7 +239,7 @@ function buildStand() {
 // =====================================================================================================
 // Loggiato di San Bartolomeo
 // =====================================================================================================
-const LG = { id: 'w977504738', p: [826.6, -465.2, 834.9, -469.0, 848.4, -440.2, 833.9, -433.5, 830.2, -440.1, 831.9, -440.9, 827.8, -447.8, 834.0, -450.6] };
+const LG = FP.osmW977504738;
 const LG_O = [841.65, -454.6], LG_N = [0.9055, -0.4244];
 const LGW = 31.8, LGS = 13.75, LGB = 3.73, LGWHITE = '#e8e6e0', LGST = '#bea07c', LGLT = '#d2b995', LGDK = '#8a6c50';
 const LG_CV = [512, 256], lgR = [0, 0, 512, 256, 27.5, 13.0];   // the stone front from 8.4 m up
@@ -317,7 +318,7 @@ const clampX = (x, m) => Math.max(-m, Math.min(m, x));
 // =====================================================================================================
 // Palchetto della Musica, Foro Italico
 // =====================================================================================================
-const PM = { id: 'w233807186', p: [1020.2, -191.5, 1025.1, -195.0, 1035.0, -181.7, 1030.1, -178.1] };
+const PM = FP.osmW233807186;
 const PM_O = [1027.6, -186.57], PM_N = [-0.804, 0.594];   // out of the south west side; local x towards the south east end
 const PMU = 8.3, PMD = 3.0, PMST = 1.15, PMCREAM = '#d9c39c', PMLT = '#e6d5b2', PMGREY = '#cfccc2';
 function eagle(M, y, s = 1) {   // the eagle with raised wings, looking along +x
@@ -440,7 +441,7 @@ function buildNautoscopio() {
 // =====================================================================================================
 // Arsenale della Real Marina
 // =====================================================================================================
-const AR = { id: 'w184347059', p: [484.2, -2306.5, 552.7, -2333.1, 558.0, -2320.1, 489.4, -2292.1] };
+const AR = FP.osmW184347059;
 const AR_O = [523.7, -2306.05], AR_N = [0.378, 0.926];
 const ARHW = 37, ARLO = 11.3, ARTOP = 17.9, ARBAY = 13.1, ARPORT = 10.8, ARST = '#b6946c', ARPL = '#e6dcc4', ARLT = '#cbac82', ARDK = '#7e603f';
 const AR_CV = [512, 256];

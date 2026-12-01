@@ -31,6 +31,7 @@
 //  place of the portal along the front, the back and the courtyard.
 import * as THREE from 'three';
 import { PI, bx, box, cyl, cone, sphere, panel, part, prism, pyramid, extrude, begin, end, defMat, mul, tr, frame, groundY, initShared, pairsOf, groundRange, RNG } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -139,7 +140,7 @@ function gate(a, b, out, h, c = '#2c2e33') {
 // =====================================================================================================
 // Villa Whitaker, Via Cavour
 // =====================================================================================================
-const WH = { id: 'w279883631', p: [103.3, -675.4, 104.2, -679.7, 106.6, -680.7, 102.9, -690.1, 111.2, -693, 112.1, -691.3, 125.9, -696.8, 125.2, -698.5, 133.7, -701.8, 137.9, -691.4, 135.8, -690.6, 138.5, -683.2, 129.2, -679.4, 127.2, -683.2, 119.8, -680.2, 129, -656.3, 125.5, -654.9, 118.2, -673.6, 116.2, -672.9, 115.8, -673.8, 111.2, -672, 111.6, -670.8, 107.3, -669.1, 107.6, -668.4, 89.8, -660.6, 86.5, -667.5] };
+const WH = FP.osmW279883631;
 const WHH = 17, WHWH = 18, WHSTONE = '#d9d0bd', WHBRICK = '#ad6f58';
 // the street railing, from the west end to the gatehouse, the gate, then on to the east end of the garden
 const WHF1 = [[68, -714.9], [76, -716], [86.4, -719.9]], WHG = [[95.4, -722.9], [103.4, -724.4]], WHF2 = [[103.4, -724.4], [108.3, -725.3], [124.6, -728.4], [150.4, -733.2]], WHOUT = [110, -760];
@@ -256,7 +257,7 @@ function buildWhitaker() {
 // =====================================================================================================
 // Villa Zito, Via della Libertà
 // =====================================================================================================
-const ZI = { id: 'w25170515', p: [-1076.9, -2086.2, -1068.8, -2060.9, -1061.1, -2036.9, -1076.1, -2032.4, -1091.1, -2081.7] };
+const ZI = FP.osmW25170515;
 const ZIH = 17.2, ZIOCHRE = '#d6ae6e', ZITRIM = '#e0bd82', ZIGREEN = '#2f5545';
 // the main block stops 5 m short of the south end: the terrace and the loggia take that strip
 const ZIS1 = [-1062.6, -2041.7], ZIS2 = [-1077.6, -2037.2], ZIX0 = -20.9, ZIX1 = 25.9, ZIN = 9;
@@ -370,7 +371,7 @@ function buildZito() {
 // =====================================================================================================
 // Villa Pajno, Via della Libertà 72
 // =====================================================================================================
-const PJ = { id: 'w35607584', p: [-1284.2, -2408.8, -1269.8, -2382.8, -1250.9, -2393.1, -1265.4, -2419.1] };
+const PJ = FP.osmW35607584;
 const PJW = '#cfb394', PJTRIM = '#dcc5a8', PJH = 12.4;
 // The map draws a 2.3 m wall along the whole garden on Via della Libertà. In front of the villa the photo shows a low wall, an iron fence and a clipped hedge, so those 50 m (60 to 110 m along the
 // mapped segment from PJA to PJB) are taken out of the map's wall and drawn here, on the same line.
@@ -453,7 +454,7 @@ function flagStaff(M, x, y, z, lean) { bx('flat', mul(M, mul(tr(x, y, z), new TH
 // =====================================================================================================
 // Casina of Villa Trabia (the old foresteria), inside the park beside Via Piersanti Mattarella
 // =====================================================================================================
-const TR = { id: 'w375399756', p: [-1106.5, -1652.5, -1097.4, -1655.1, -1095.3, -1648.2, -1104.3, -1645.5] };
+const TR = FP.osmW375399756;
 // atlas, in metres: a long side 0..9.4, a short side 9.6..16.9
 const TRA = atlas('v1Casina', 256, 128, 17, 6.6, (g, w, h, p) => {
   const { R, poly } = p;
@@ -485,7 +486,7 @@ function buildCasina() {
 // =====================================================================================================
 // Villino Favaloro, Piazza Virgilio
 // =====================================================================================================
-const FV = { id: 'w278804042', tid: 'w278805222', p: [-1110.9, -871.1, -1094.7, -868, -1097.5, -850.5, -1098.4, -850.7, -1112.7, -852.9, -1112.5, -854, -1113.3, -855.2] };
+const FV = FP.osmW278804042;
 const FVH = 11.4, FVW = '#dedacd', FVG = '#8f9a90', FVT = [-1114.6, -853.7], FVR = 2.05;
 // the garden railing on the three street sides of the mapped garden, with a closed gate facing the door
 const FVF1 = [[-1118.6, -839], [-1082, -849.1], [-1080.1, -857.4]], FVG0 = [[-1080.1, -857.4], [-1079.4, -860.9]], FVF2 = [[-1079.4, -860.9], [-1077.7, -871.3], [-1110.8, -893.8]], FVOUT = [-1060, -835], FVOUT2 = [-1070, -895];
@@ -622,7 +623,7 @@ const FVWALLS = [
 // =====================================================================================================
 // Villa Airoldi, Via Leoni
 // =====================================================================================================
-const AI = { id: 'w223970240', p: [-1393.5, -3415.4, -1419.7, -3391.3, -1416.8, -3388.1, -1430.8, -3375.2, -1386.8, -3328.1, -1344.7, -3366.7, -1350, -3372.4, -1360.3, -3362.9, -1368.5, -3371.7, -1379.5, -3361.6, -1376.1, -3357.9, -1383.1, -3351.4, -1377.9, -3345.9, -1381.7, -3342.4, -1394.4, -3356, -1389.8, -3360.2, -1411, -3382.9, -1385.2, -3406.6] };
+const AI = FP.osmW223970240;
 const AIH = 10.3, AIW = '#c39a7e', AIWHITE = '#e4ddcd', AIX = 5.5;
 // two lengths of iron fence a little in front of the wall, at the sides of the portal (x along the front, z out of it)
 const AIF = frameXZ([-1408.8, -3351.65], [-0.731, 0.682]), AIR = [[[AIX - 9.5, 1.35], [AIX - 3.4, 1.35]], [[AIX + 3.4, 1.35], [AIX + 9.5, 1.35]]], AIOUT = AIF([AIX, 8]);
@@ -697,6 +698,6 @@ export const R2_V1 = [
   { name: 'Villa Zito', x: -1065, z: -2062, radius: 60, skipIds: [ZI.id], build: buildZito, walls: [...fenceWalls(ZIF1, ZIOUT), ...fenceWalls([ZIF1[2], ZIF2[0]], ZIOUT, 0.06), ...fenceWalls(ZIF2, ZIOUT), ...ziRing.slice(1).map((q, i) => [...ziRing[i], ...q])] },
   { name: 'Villa Pajno', x: -1250, z: -2408, radius: 55, skipIds: [PJ.id], build: buildPajno, walls: fenceWalls(PJF, PJOUT), clearFences: pjFences },
   { name: 'Casina di Villa Trabia', x: -1101, z: -1650, radius: 20, skipIds: [TR.id], build: buildCasina },
-  { name: 'Villino Favaloro', x: -1104, z: -861, radius: 50, skipIds: [FV.id, FV.tid], build: buildFavaloro, walls: FVWALLS },
+  { name: 'Villino Favaloro', x: -1104, z: -861, radius: 50, skipIds: [FV.id, "w278805222"], build: buildFavaloro, walls: FVWALLS },
   { name: 'Villa Airoldi', x: -1388, z: -3370, radius: 75, skipIds: [AI.id], build: buildAiroldi, walls: [...AIR.flatMap(r => chain([[r[0][0], 0], r[0], r[1], [r[1][0], 0]].map(AIF)))] },
 ];

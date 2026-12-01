@@ -27,10 +27,11 @@
 // Belmonte Mezzagno and Capaci: their Chiesa Madre, see the notes over each model below for what is drawn from a photo and what from the type.
 import * as THREE from 'three';
 import { PI, begin, end, defMat, part, box, bx, cyl, cone, sphere, panel, prism, gable, extrude, pyramid, balus, rail, palm, ensureTrunk, gridMesh, mul, tr, rotY, frame, pairsOf, groundRange, groundY, initShared, paintFacade, paintAshlar, noiseDots, streaks } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
-const SANTAGATA = { id: 'w35582356', p: [7041.8, 4272.7, 7026.2, 4308.3, 7037.9, 4313.8, 7053, 4277.7] };
-const GIUSEPPE = { id: 'w48009589', p: [7651, 4293.1, 7645.2, 4303.7, 7645.1, 4310.8, 7651.7, 4323.7, 7656.8, 4337.8, 7660, 4337.2, 7666.5, 4349.3, 7683.6, 4336.3, 7673.8, 4327.2, 7677.5, 4322.4, 7681, 4322.4, 7683.8, 4310.6, 7683.3, 4302.8, 7680.6, 4302.8, 7678.6, 4296.1, 7675.1, 4290.1, 7672.1, 4291.7, 7662.5, 4283.7, 7654.9, 4295.2] };
-const PALCHETTO = { id: 'w870659720', p: [7215.2, 4255.1, 7211.2, 4265.1, 7221.4, 4269.2, 7225.4, 4259.2] };
+const SANTAGATA = FP.osmW35582356;
+const GIUSEPPE = FP.osmW48009589;
+const PALCHETTO = FP.osmW870659720;
 
 const facadeMat = (key, bayW, H, spec, px = 40) =>
   defMat(key, Math.max(64, Math.round(bayW * px / 16) * 16), Math.max(128, Math.round(H * px / 16) * 16), [bayW, H], (g, w, h) => paintFacade(g, w, h, bayW, H, spec));
@@ -253,7 +254,7 @@ export const PALCHETTO_VB = { name: 'Palchetto della Musica (Villabate)', x: cen
 // to the west-south-west) and a rounded east end. Positions below are (u, v): u metres east along the nave from the middle of the west front, v metres north of its axis.
 // Frame FF: origin at the middle of the west front at floor level, local +z towards the west (out of the front), local +x towards the south: x = -v, z = -u.
 // ---------------------------------------------------------------------------------------------------
-const DUOMO = { id: 'w82665029', p: [-6090, 3716.4, -6082.7, 3738.1, -6076.5, 3757.6, -6023.7, 3739.4, -6022.9, 3741.5, -5993.5, 3731.5, -5998.5, 3715.6, -5995, 3714.1, -5995.9, 3712, -5992.8, 3709, -5992.7, 3705.6, -5994, 3702.3, -5996.4, 3701, -5999.4, 3700.9, -6001, 3701.2, -6002, 3699.2, -6006.4, 3701, -6010.5, 3690.9, -6020.3, 3694.4, -6035.3, 3699.8, -6041.7, 3700] };
+const DUOMO = FP.osmW82665029;
 const DU_AXIS = [0.949, -0.316];   // from the north-west corner (-6090, 3716.4) to the south-west corner (-6076.5, 3757.6) is 43.4 m: the front; the nave runs along this axis
 const DU_F = [(-6090 + -6076.5) / 2, (3716.4 + 3757.6) / 2];
 const duUV = (u, v) => [DU_F[0] + DU_AXIS[0] * u + DU_AXIS[1] * v, DU_F[1] + DU_AXIS[1] * u - DU_AXIS[0] * v];
@@ -501,7 +502,7 @@ function slantRail(kind, M, xa, xb, z, h, rh, c) {   // along the outer edge of 
 // pediment 2.6 m (the top 23.2 m over the square). The terrain of the map is smoother than the town, so the terrace rises from the square as the photo has it but the church
 // floor is not on a ledge of the hill.
 // ---------------------------------------------------------------------------------------------------
-const CROCIFISSO = { id: 'w487530927', p: [2187.1, 7446.6, 2184.1, 7451.7, 2194.9, 7457.3, 2205.6, 7437.0, 2181.0, 7424.0, 2178.1, 7428.9, 2177.2, 7428.4, 2174.2, 7430.2, 2172.6, 7433.2, 2171.0, 7436.1, 2171.6, 7438.7, 2174.3, 7440.0] };
+const CROCIFISSO = FP.osmW487530927;
 const CR_F = [2200.25, 7447.15], CR_N = [0.8846, 0.4663];   // the middle of the 23 m front edge (2205.6, 7437) to (2194.9, 7457.3), and its outward normal
 const CR_T = 3.2, CR_W = 23, CR_LO = 9.1, CR_UP = 9.9, CR_UT = 16.5;   // terrace, front width, top of the lower order, foot of the upper order, top of the upper pilasters (from the terrace)
 const CR_OCHRE = '#d4a04a', CR_WHITE = '#f1ece1';
@@ -624,7 +625,7 @@ export const CROCIFISSO_BM = {
 // Heights are estimates from the photos against the 20.6 m front of the footprint: shoulders 12.4 m, crest 16.6 m, the tower 24.8 m. Whether there is a dome behind could not be
 // told from the photos; none is drawn.
 // ---------------------------------------------------------------------------------------------------
-const CAPACI = { id: 'w370279778', p: [-10734.9, -6014.2, -10733.5, -6014.1, -10717.8, -6008.3, -10713.6, -6006.8, -10700.3, -6001.9, -10707.7, -5982.2, -10726.7, -5989.3, -10742.1, -5994.9, -10740.1, -6000.2] };
+const CAPACI = FP.osmW370279778;
 const CA_F = [-10738.5, -6004.55], CA_N = [-0.9369, -0.3495];   // the middle of the front edge (-10734.9, -6014.2) to (-10742.1, -5994.9), 20.6 m, and its outward normal
 const CA_TW = 6.2, CA_X0 = -10.3, CA_X1 = 10.3, CA_FW = 14.4, CA_FC = 3.1, CA_TH = 24.8;   // tower width, front from x0 to x1, the facade beside the tower (width, middle)
 const CA_STONE = '#cbae80';

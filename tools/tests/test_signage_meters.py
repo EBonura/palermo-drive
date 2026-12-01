@@ -64,17 +64,21 @@ class MeterParserTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "Node.js is needed for the model check")
     def test_model_and_placement(self):
-        # Exercise the actual model builder and placement branch with small Three.js stubs.
+        # Exercise the game model builder, placement branch and real batch assembler.
         script = r"""
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createHash } = require('node:crypto');
-const { createRequire } = require('node:module');
+const { registerHooks } = require('node:module');
 (async () => {
-const src = fs.readFileSync(process.argv[1], 'utf8');
-const THREE = { ...createRequire(path.resolve(path.dirname(process.argv[1]), '../tools/build/package.json'))('three') };
+const three = pathToFileURL(path.resolve(path.dirname(process.argv[1]), '../tools/build/node_modules/three/build/three.module.js')).href;
+registerHooks({resolve(specifier, context, next) {
+  return next(specifier === 'three' ? three : specifier, context);
+}});
+const THREE = await import(three);
+const { buildPropBatches } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'props/tile-batches.js')));
 const { createMeshBuilder } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'geometry/mesh-builder.js')));
 const MeshBuilder = createMeshBuilder(THREE);
 const { createFurnitureCatalog } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'props/street-furniture.js')));
@@ -204,48 +208,38 @@ assert.deepEqual(places, []);
 assert.equal(expanded.place({ k: 'tree' }, context), false);
 assert.throws(() => expanded.place({ k: 'test_planter', assetVariant: 'missing' }, context), /Unknown prop placement variant/);
 
-THREE.Matrix4 = class { compose(p, q, s) { this.position = [...p.value]; return this; } };
-THREE.Quaternion = class { setFromAxisAngle() { return this; } };
-THREE.Vector3 = class {
-  constructor(...v) { this.value = v; }
-  set(...v) { this.value = v; return this; }
-  setScalar(v) { this.value = [v, v, v]; return this; }
+const material = new THREE.MeshStandardMaterial({ vertexColors: true });
+const resources = {
+  models: {
+    meter: { geo: geometry, mat: 'std' },
+    'test-planter:wall-facing': { geo: variant.geo, mat: 'std', base: 'planter0' },
+  },
+  materials: { std: material },
 };
-THREE.InstancedMesh = class {
-  constructor(geo, mat, count) { this.geometry = geo; this.material = mat; this.count = count; this.instanceMatrix = {}; this.userData = {}; this.matrices = []; }
-  setMatrixAt(i, matrix) { this.matrices[i] = [...matrix.position]; }
-  setColorAt() { this.instanceColor = {}; }
-  computeBoundingSphere() { this.bounded = true; }
-};
-const instantiateSource = src.slice(src.indexOf('function* instantiate('), src.indexOf('// ------------------------------------------------------------------ the module'));
-const instantiate = new Function('THREE', 'MODELS', 'MATS', 'TREE_LIKE', 'WHITE_IC', 'FAR', 'PFAR', 'SHADOW_D',
-  `${instantiateSource} return instantiate;`)(THREE, {
-    meter: { geo: geometry, mat: 'std', tint: false },
-    'test-planter:wall-facing': { geo: variant.geo, mat: 'std', tint: false, base: 'test-planter' },
-  }, { std: {} }, new Set(), {}, { 'test-planter': 200 }, 0.85, {});
-const parent = { children: [], add(mesh) { this.children.push(mesh); } };
+const positionAt = (mesh, i) => Array.from(mesh.instanceMatrix.array.slice(i * 16 + 12, i * 16 + 15));
+const parent = new THREE.Group();
 const result = { buckets: { meter: new Map([[0, { m: [2, 9, 3, 0, 1, 4, 10, 5, 0, 1], c: [] }]]) }, decals: [] };
-const iter = instantiate(result, parent, { over: () => false });
+const iter = buildPropBatches(result, parent, { over: () => false }, resources);
 const built = iter.next();
 assert.equal(built.done, true);
 assert.equal(parent.children.length, 1);
 assert.equal(parent.children[0].name, 'prop_meter');
 assert.equal(parent.children[0].count, 2);
 assert.equal(parent.children[0].geometry, geometry);
-assert.deepEqual(parent.children[0].matrices, [[2, 9, 3], [4, 10, 5]]);
-assert.ok(parent.children[0].bounded);
+assert.deepEqual([positionAt(parent.children[0], 0), positionAt(parent.children[0], 1)], [[2, 9, 3], [4, 10, 5]]);
+assert.ok(parent.children[0].boundingSphere.radius > 0);
 assert.equal(built.value.total, 2);
-const variantParent = { children: [], add(mesh) { this.children.push(mesh); } };
+const variantParent = new THREE.Group();
 const variantResult = {
   buckets: { 'test-planter:wall-facing': new Map([[0, { m: [3, 8, 3, Math.PI / 2, 1], c: [] }]]) },
   decals: [],
 };
-const variantBuilt = instantiate(variantResult, variantParent, { over: () => false }).next();
+const variantBuilt = buildPropBatches(variantResult, variantParent, { over: () => false }, resources).next();
 assert.equal(variantBuilt.value.total, 1);
 assert.equal(variantParent.children[0].geometry, base.geo);
 assert.equal(variantParent.children[0].material, parent.children[0].material);
 assert.equal(variantParent.children[0].userData.maxd, 170);
-assert.deepEqual(variantParent.children[0].matrices, [[3, 8, 3]]);
+assert.deepEqual(positionAt(variantParent.children[0], 0), [3, 8, 3]);
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """
         result = subprocess.run([shutil.which("node"), "-e", script,

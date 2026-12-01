@@ -8,21 +8,13 @@
 // a broken crown with a small triangular pediment in the middle. The long side is a plain ochre wall without pilasters, lower than the front, with two rows of windows.
 // Not verified, not drawn: any dome (none is visible from the street in the photos), the real nave roof (a flat cap stands for it), the back of the church, the carved ornament (painted as light shapes).
 import * as THREE from 'three';
-import { PI, bx, cyl, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange } from './lmc-kit.js';
+import { PI, bx, cyl, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, clipFacadeFront } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
-const PT = { id: 'w49786080', p: [889.7, -129.5, 897.3, -114.4, 898, -114.7, 898.1, -114.2, 898.9, -114.6, 903.6, -116.8, 905.2, -113, 948.4, -135.1, 938.5, -154.3] };
+const PT = FP.osmW49786080;
 const O = [943.45, -144.7], N = [0.8888, -0.4583];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-function clipFront(pts, zmax) {   // the footprint cut off where it stands out in front of the front (Sutherland-Hodgman against z = zmax, keeping z <= zmax)
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 const FW = 21.6, FH = 25.7, EAVE = 16.0, PL = 4.6, LE = 14.8, LT = 17.4, UP = 19.0, UC = 22.9, UT = 23.7, SIDE_T = 18.4;
 const TUFA = '#b98f5e', JOINT = '#8c6b47', STONEL = '#d2c3a2', DARK = '#1f1a16', GLASS = '#252c38', MARB = '#dedacd';
 
@@ -85,7 +77,7 @@ function buildPieta() {
   defMat('pdFront', 512, 512, [FW, FH], paintFront);
   defMat('pdWall', 128, 384, [5, EAVE], paintWall);
   begin(y0);
-  const body = clipFront(pts, -0.6);
+  const body = clipFacadeFront(pts, -0.6, toLocal, toWorld);
   prism('pdWall', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
   prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#9a9084' });
   // the front: one shape (the wide lower order, the narrower upper order, the scrolls and the crown with a small pediment) with the painted face on it

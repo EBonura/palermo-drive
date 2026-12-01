@@ -9,8 +9,8 @@ const PINK_BLACK = col('#141214');
 
 // Where the flashing light bar sits on each model (local metres): glow points are drawn here by src/police.js.
 export const LIGHTBARS = {
-  polizia: { y: SEDAN.H + 0.16, z: 0.0, x: 0.32 },
-  carab: { y: SEDAN.H + 0.16, z: 0.0, x: 0.32 },
+  polizia: { y: SEDAN.height + 0.16, z: 0.0, x: 0.32 },
+  carab: { y: SEDAN.height + 0.16, z: 0.0, x: 0.32 },
   apePol: { y: 1.78, z: 0.42, x: 0.3 },
 };
 
@@ -27,16 +27,16 @@ function polizia() {
     b.box(s * 0.89 - 0.006, s * 0.89 + 0.006, 0.4, 0.74, -1.95, 1.95, BLUE);
     b.box(s * 0.89 - 0.006, s * 0.89 + 0.006, 0.74, 0.8, -1.95, 1.95, WHITE);
   }
-  b.box(-0.2, 0.2, SEDAN.H - 0.56, SEDAN.H - 0.5, 0.5, 2.1, BLUE);
-  bar(b, SEDAN.H, 0, 0.36);
+  b.box(-0.2, 0.2, SEDAN.height - 0.56, SEDAN.height - 0.5, 0.5, 2.1, BLUE);
+  bar(b, SEDAN.height, 0, 0.36);
   return b;
 }
 // Carabinieri-style: dark blue body (instance colour) with one red stripe along the flanks.
 function carab() {
   const b = hatch(SEDAN);
   for (const s of [1, -1]) b.box(s * 0.89 - 0.006, s * 0.89 + 0.006, 0.62, 0.74, -1.95, 1.95, RED);
-  b.box(-0.04, 0.04, SEDAN.H - 0.52, SEDAN.H - 0.5, 0.5, 2.1, RED);
-  bar(b, SEDAN.H, 0, 0.36);
+  b.box(-0.04, 0.04, SEDAN.height - 0.52, SEDAN.height - 0.5, 0.5, 2.1, RED);
+  bar(b, SEDAN.height, 0, 0.36);
   return b;
 }
 // The comic police lapino: a pickup lapa with a light bar on the cab and a blue band; the word comes from the decal.

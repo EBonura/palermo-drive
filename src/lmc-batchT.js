@@ -37,7 +37,8 @@
 //  face to the footprint edge in the 2015 photo (9.5 to 11.5 m depending on which edge the face is).
 //  Not verified: the other faces, the annex's openings, the fence and the retaining wall (not drawn).
 import * as THREE from 'three';
-import { PI, bx, box, cyl, cone, sphere, extrude, prism, part, archBay, panel, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, streaks, pairsOf, groundRange, statue, pyramid, paintAshlar, archShape, RNG } from './lmc-kit.js';
+import { PI, bx, box, cyl, cone, sphere, extrude, prism, flatRoof, part, archBay, panel, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, streaks, pairsOf, groundRange, statue, pyramid, paintAshlar, archShape, RNG } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -106,7 +107,6 @@ function pane(p, x, y0, y1, w, frameC, fr = 0.18, glass = GLASS, mull = '#d8d4c8
 }
 const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
 const slab = (M, p, z0, z1, c, key = 'flat') => extrude(key, shapeOf(p), z1 - z0, { M, p: [0, 0, z0], c, noao: true, cs: 6 });
-const flatRoof = (pts, y, c = '#9a948a', holes) => prism('flat', pts, y, y + 0.14, { c, noao: true, holes });
 const disc = (M, x, y, z, r, d, c, seg = 10) => cyl('flat', r, r, d, seg, { M, p: [x, y, z], rx: PI / 2, c, noao: true });
 // a frame in the middle of the edge a-b (+z out), and a point of it in world coordinates
 const edgeFrame = (a, b, y, n) => frame((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, n[0], n[1]);
@@ -133,8 +133,8 @@ function halfDrum(key, M, r, y0, y1, o = {}) {
 // =====================================================================================================
 // Ingresso monumentale di Via Roma
 // =====================================================================================================
-const VRW = { id: 'w279883080', p: [423.5, 510.9, 425.8, 510.8, 428.6, 511.8, 430.6, 513.3, 436.4, 527.8, 429.5, 530.5, 426.8, 534.2, 424.2, 539.3, 423.1, 545.4, 428.6, 558.0, 426.9, 559.9, 427.0, 561.6, 406.8, 573.0, 404.3, 568.4, 418.3, 560.1, 398.4, 522.5] };
-const VRE = { id: 'w279882278', p: [452.0, 500.9, 452.7, 499.3, 453.7, 497.6, 468.2, 491.5, 468.7, 491.3, 486.1, 522.6, 494.8, 517.7, 500.7, 514.4, 503.0, 519.3, 480.6, 531.4, 477.7, 529.9, 476.0, 525.0, 471.6, 521.6, 467.6, 519.9, 462.8, 518.9, 458.3, 520.4, 451.5, 503.3] };
+const VRW = FP.osmW279883080;
+const VRE = FP.osmW279882278;
 const VRBW = 4.6, VRH = 24.3;
 function vrBay(g, w, h) {
   const p = painter(g, 0, 0, w, h, VRBW, VRH), { R, arch, poly } = p, c = VRBW / 2;
@@ -245,7 +245,7 @@ function buildViaRoma() {
 // =====================================================================================================
 // Palazzo delle Finanze
 // =====================================================================================================
-const FI = { id: 'r1291575.0', p: [448.0, -302.0, 489.9, -328.4, 556.5, -278.6, 508.7, -254.4], h: [[480.5, -316.2, 485.1, -313.7, 481.3, -306.7, 484.3, -304.7, 480.6, -298.4, 472.0, -304.9], [492.9, -288.9, 511.1, -273.8, 517.8, -282.9, 514.7, -285.4, 515.5, -288.1, 502.0, -299.7]] };
+const FI = FP.osmR1291575Part0;
 const FIH = 21.4, FIBW = 4.9, FIYEL = 6.8, FIPW = 17.4;
 const FIW = 400, FIHP = 448, FIB = 128, FIPX = 32, FIGH = 160;   // atlas: the bay (0..128), the relief pilaster (128..160), the iron gate (160..224, foot), the frieze in two halves (160..400, top)
 const fiU = x => x / FIW, fiV = (py) => 1 - py / FIHP;
@@ -287,7 +287,7 @@ function fiAtlas(g, w, h) {
 function buildFinanze() {
   initShared();
   defMat('btFi', FIW, FIHP, [FIBW, FIH], fiAtlas);
-  const P = pairsOf(FI.p), I = inset(P, 0.3), rg = groundRange(P), y0 = rg.avg, holes = FI.h.map(pairsOf);
+  const P = pairsOf(FI.p), I = inset(P, 0.3), rg = groundRange(P), y0 = rg.avg, holes = FI.holes.map(pairsOf);
   begin(y0);
   for (let e = 0; e < 4; e++) {
     const a = P[e], b = P[(e + 1) % 4], ia = I[e], ib = I[(e + 1) % 4], n = outN(a, b, P), L = dist(ia, ib), portico = e === 2, M = edgeFrame(a, b, y0, n);
@@ -325,14 +325,14 @@ function buildFinanze() {
   for (let k = 0; k < 2; k++) for (let e = 0; e < 4; e++) { const [A, ha] = rings[k], [B, hb] = rings[k + 1], f = (e + 1) % 4, v = (q, hh) => [q[0], y0 + hh, q[1]]; tris('tile', [[v(A[e], ha), v(A[f], ha), v(B[f], hb)], [v(A[e], ha), v(B[f], hb), v(B[e], hb)]], '#dca98a'); }
   skirt(P, rg.lo - 1.5, y0);
   const o = end('Palazzo delle Finanze');
-  o.userData.solids = [[FI.p, FI.h, y0 + FIH]];
+  o.userData.solids = [[FI.p, FI.holes, y0 + FIH]];
   return o;
 }
 
 // =====================================================================================================
 // Palazzo d'Orleans
 // =====================================================================================================
-const OR = { id: 'w1185594961', p: [-826.7, 668.2, -827.7, 653.4, -745.1, 647.7, -744.2, 661.4, -778.8, 663.7, -778.0, 676.1, -786.9, 676.7, -787.8, 663.8, -814.3, 665.6, -814.1, 667.3] };
+const OR = FP.osmW1185594961;
 const ORM = 49.7, ORPK = 23.0, ORH = 18.4, ORPH = 15.6, ORPX = 600, ORW = 896, ORHP = 336;
 const ORB = [5.1, 10.0, 14.9, 20.7, 26.0, 31.1, 36.5, 40.7, 45.0];   // the nine bays, metres from the west end (right to left on the page: x is metres from the left, east, end)
 const ORXB = ORB.map(s => ORM - s).reverse(), ORPORT = ORM - 26.0;
@@ -460,7 +460,7 @@ function railRow(a, b, n, y, h) { const M = edgeFrame(a, b, y, n), l = dist(a, b
 // =====================================================================================================
 // San Giovanni dei Lebbrosi
 // =====================================================================================================
-const LB = { id: 'w42414083', p: [1653.2, 1336.7, 1671.7, 1317.3, 1678.5, 1324.6, 1674.6, 1328.8, 1661.0, 1343.2, 1655.3, 1338.3] };
+const LB = FP.osmW42414083;
 const LBO = [1657.15, 1339.95], LBN = [-0.69, 0.724], LBEND = -26.6;
 const LBAPSE = [[0, 2.3], [-3.5, 1.45], [3.5, 1.45]];
 const lbWalls = LBAPSE.flatMap(([x, r]) => localW(LBO, LBN, arcPts(x, LBEND, r + 0.05, 6, -PI, 0)));
@@ -530,7 +530,7 @@ function buildLebbrosi() {
 // =====================================================================================================
 // San Ciro a Maredolce
 // =====================================================================================================
-const SC = { id: 'w80840224', p: [2150.0, 2998.8, 2149.0, 3020.4, 2154.9, 3021.2, 2156.9, 3024.8, 2160.5, 3026.3, 2163.1, 3024.4, 2164.5, 3021.0, 2170.7, 3021.6, 2169.6, 2999.7] };
+const SC = FP.osmW80840224;
 const SCFW = 19.6, SCFH = 19.8;
 const SC_OUT = [[-9.8, -1.5], [9.8, -1.5], [9.8, 10.7], [8.1, 10.75], [6.7, 11.4], [5.6, 12.7], [5.0, 14.6], [5.0, 16.5], [0, 19.35], [-5.0, 16.5], [-5.0, 14.6], [-5.6, 12.7], [-6.7, 11.4], [-8.1, 10.75], [-9.8, 10.7]];
 function scFront(g, w, h) {
@@ -608,11 +608,7 @@ function buildSanCiro() {
 // =====================================================================================================
 // Abbazia di San Martino delle Scale
 // =====================================================================================================
-const SM = {
-  id: 'r449394.0',
-  p: [-9425.8, 2727.2, -9423.2, 2734.5, -9429.4, 2736.9, -9423.9, 2750.9, -9420.7, 2756.2, -9429.3, 2790.0, -9422.7, 2794.8, -9423.8, 2801.0, -9408.4, 2800.2, -9362.7, 2796.6, -9326.2, 2784.7, -9324.5, 2791.7, -9307.2, 2786.3, -9310.9, 2768.0, -9318.4, 2769.3, -9326.9, 2733.4, -9289.0, 2723.5, -9275.8, 2779.9, -9264.4, 2777.5, -9274.0, 2733.4, -9268.3, 2731.2, -9277.7, 2692.2, -9285.1, 2691.4, -9296.7, 2648.9, -9304.4, 2648.9, -9307.0, 2641.1, -9338.7, 2649.8, -9347.0, 2620.7, -9314.8, 2611.6, -9319.1, 2598.0, -9348.9, 2606.1, -9352.9, 2592.3, -9360.1, 2594.4, -9358.8, 2600.6, -9372.0, 2604.9, -9369.1, 2614.8, -9359.9, 2612.2, -9348.9, 2653.0, -9359.2, 2655.5, -9359.2, 2663.2, -9391.3, 2664.3, -9390.7, 2659.2, -9402.0, 2659.6, -9402.2, 2650.8, -9413.4, 2651.3, -9413.3, 2700.8, -9416.8, 2703.7, -9415.1, 2724.4],
-  h: [[-9399.4, 2679.9, -9400.2, 2699.3, -9380.4, 2699.3, -9380.8, 2680.3], [-9374.5, 2693.8, -9374.3, 2703.0, -9372.7, 2703.7, -9369.7, 2727.7, -9346.8, 2722.0, -9355.2, 2689.1], [-9347.7, 2662.4, -9331.7, 2722.3, -9293.8, 2712.2, -9303.7, 2675.6, -9305.2, 2676.0, -9308.4, 2664.2, -9306.1, 2663.6, -9309.2, 2652.2], [-9370.7, 2748.5, -9362.0, 2781.7, -9329.1, 2773.2, -9337.8, 2740.0], [-9385.7, 2733.2, -9376.3, 2794.4, -9406.9, 2798.6, -9407.8, 2787.4, -9419.1, 2787.4, -9413.0, 2760.8, -9409.7, 2774.8, -9385.3, 2770.1, -9391.4, 2733.2]],
-};
+const SM = FP.osmR449394Part0;
 // the ranges: four corners, eaves level (game metres), roof rise (0: flat terrace)
 const SMR = [
   // the east wing
@@ -721,7 +717,7 @@ function buildMartino() {
   const yc = groundY(-9393, 2774) + 0.4;   // the church court
   begin(yc - 12);
   for (const r of SMR) smRange(r);
-  smBase(P, SM.h.map(pairsOf));
+  smBase(P, SM.holes.map(pairsOf));
   // the church: front and aisles, the nave, the arms, the dome on its drum, the bell tower
   const n = [0.189, 0.982], F = edgeFrame(A, B, yc, n), at = (x, y, z) => mul(F, tr(x, y, z)), WHITE = '#e6e1d6', GREY = '#85868a', W = (x, z) => { const v = new THREE.Vector3(x, 0, z).applyMatrix4(F); return [v.x, v.z]; };
   extrude('btSmC', shapeOf([[-12.4, -4.5], [12.4, -4.5], [12.4, 10.7], [6.2, 10.7], [6.2, 20.0], [0, 21.55], [-6.2, 20.0], [-6.2, 10.7], [-12.4, 10.7]]), 0.4, { M: F, p: [0, 0, -0.5], uv: 'keep', uvk: [1 / SMCW, 1 / SMCH], uvo: [0.5, 0], noao: true });
@@ -762,8 +758,8 @@ function buildMartino() {
 // =====================================================================================================
 // Grattacielo INA Assitalia
 // =====================================================================================================
-const INA = { id: 'w122575448', p: [-532.5, -627.4, -542.1, -646.9, -567.3, -634.5, -557.7, -614.9] };
-const INAB = { id: 'w25739679', p: [-544.0, -650.4, -542.1, -646.9, -567.3, -634.5, -557.7, -614.9, -532.5, -627.4, -529.5, -621.5, -556.3, -608.6, -591.4, -618.8, -593.7, -626.0] };
+const INA = FP.osmW122575448;
+const INAB = FP.osmW25739679;
 // the taller blocks of the base behind the tower, from the surveyed roof outlines (height above the ground)
 const INAHI = [
   { h: 29.4, p: [-569.7, -630.3, -569.7, -624.4, -565.7, -624.3, -563.7, -616.4, -560.7, -616.4, -559.9, -618.6, -567.6, -634.7, -542.5, -647.0, -543.1, -648.2, -544.5, -649.8, -575.7, -634.4] },
@@ -885,7 +881,7 @@ function rails(F, x0, x1, z0, z1, y, c) { for (const [a, b, cc, d] of [[x0, x1, 
 // =====================================================================================================
 // Casina No Mafia
 // =====================================================================================================
-const CA = { id: 'w365861339', p: [-9591.9, -7196.9, -9590.8, -7203.7, -9585.6, -7203.2, -9584.4, -7212.4, -9578.9, -7211.6, -9579.6, -7206.6, -9575.7, -7206.0, -9576.7, -7200.5, -9580.4, -7200.9, -9580.5, -7200.3, -9586.4, -7196.5] };
+const CA = FP.osmW365861339;
 const CAH = 10.5, CAW = 6.9;
 function caFace(g, w, h) {
   const p = painter(g, 0, 0, w, h, CAW, CAH), { R, poly } = p;

@@ -14,7 +14,8 @@
 //   two arched windows high up, a cream corner block with painted red pilasters on the right, a stone bell tower at the west end (the small west outline).
 // Not known and not drawn: the roofs behind the fronts (tiles assumed; Sant'Antonio flat), the side and rear walls (plain; Sant'Antonio's flank windows read off its south side), the Tolentino nave width (read off the attic), the Valverde tower height (read off the 2007 photo).
 import * as THREE from 'three';
-import { PI, bx, sphere, extrude, prism, panel, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, archShape } from './lmc-kit.js';
+import { PI, bx, sphere, extrude, prism, panel, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, archShape, clipFacadeFront } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
 // ---------- shared helpers ----------
 const mk = (O, N) => ({
@@ -22,15 +23,7 @@ const mk = (O, N) => ({
   W: (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]],
   L: (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; },
 });
-function clipFront(fr, pts, zmax) {
-  const L = pts.map(fr.L), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => fr.W(q[0], q[1]));
-}
+const clipFront = (frame, points, maxZ) => clipFacadeFront(points, maxZ, frame.L, frame.W);
 // drawing tools for a front of FW x FH metres on a w x h canvas (x from the middle of the front, y up from the ground)
 function tools(g, w, h, FW, FH) {
   const sx = w / FW, sy = h / FH, X = x => (x + FW / 2) * sx, Y = y => h - y * sy;
@@ -93,7 +86,7 @@ function buildChurch(S) {
 // =====================================================================================================
 // 1. San Nicolo da Tolentino (front west, 29.8 m; nave 11.4 m wide behind the attic)
 // =====================================================================================================
-const TL = { id: 'w49772131', p: [131.5, 192.4, 131.9, 194.5, 136.9, 223.9, 188.9, 215.2, 188.2, 210.6, 185.3, 193.8, 174.1, 195.7, 172.1, 183.5, 160.2, 185.5, 160.5, 187.6, 141.8, 190.5] };
+const TL = FP.osmW49772131;
 const TFW = 29.8, TFH = 21.6, TLOW = 12.4, TUP = 17.0, TNW = 5.7;
 const TC = { wall: '#dcb08c', stn: '#d9967a', hi: '#e6b494' };
 function paintTol(g, w, h) {
@@ -155,7 +148,7 @@ const hwOf = (fw) => fw / 2;
 // =====================================================================================================
 // 2. San Mattia ai Crociferi (front north-east on the street, 28.9 m; the church 20.5 m on the left, the seminary annex 8.4 m on the right)
 // =====================================================================================================
-const MT = { id: 'w86882287', p: [987.9, -117.9, 993.9, -121.4, 998.5, -124.1, 1010.3, -131, 1018, -136.7, 1020.7, -133.2, 1023.2, -135.3, 1023.6, -134.4, 1040.7, -111.1, 1004.2, -92.7] };
+const MT = FP.osmW86882287;
 const MFW = 28.9, MFH = 21.0, MLOW = 9.6, MUP = 17.0, MANN = 17.6, MCX = -4.2, MSPL = 6.0, MBODY = 15.5;
 const MC = { wall: '#d6b98c', stn: '#a98a5a', hi: '#c0a272' };
 function paintMat(g, w, h) {
@@ -220,7 +213,7 @@ function buildMattia() {
 // =====================================================================================================
 // 3. Sant'Antonio abate (front west towards Via Roma, 18.9 m, Gothic Revival, on a balustraded terrace; stone bell tower behind on the right)
 // =====================================================================================================
-const AN = { id: 'w49864836', tower: 'w279883860', p: [196.7, -158.9, 203.8, -141.4, 212.5, -144.8, 221.2, -148.4, 217, -158.9, 216.2, -160.8, 214.1, -165.9] };
+const AN = FP.osmW49864836;
 const AN_O = [200.25, -150.15], AN_N = [-0.927, 0.376];
 const AN_TOWER = [221.2, -148.4, 222.9, -144.0, 223.4, -142.8, 214.4, -140.8, 212.5, -144.8];
 // heights above the street: the terrace floor, then above it the string course, the upper cornice and the parapet top; AN_BACK is how far the front stands behind the terrace wall
@@ -360,7 +353,7 @@ function buildAntonio() {
 // =====================================================================================================
 // 4. Santa Maria di Valverde (front the long south wall, 27.5 m; bell tower at the west end)
 // =====================================================================================================
-const VL = { id: 'w279882881', p: [204.6, -507, 208.2, -508.8, 212.7, -509.9, 212.4, -511, 233.2, -515.1, 240.4, -516.5, 242.7, -505.5, 229.4, -502.8, 224.4, -501.6, 215.2, -499.6, 214.8, -500.2, 210.4, -499.4, 207, -499.4, 203.9, -502.8] };
+const VL = FP.osmW279882881;
 const VFW = 27.5, VFH = 12.4, VEAVE = 11.2, VPX = 0.0;
 const VC = { wall: '#dba98f', stn: '#e4c4a8', hi: '#ead2b8' };
 function paintVal(g, w, h) {
@@ -413,6 +406,6 @@ function buildValverde() {
 export const BATCH_C = [
   { name: 'Chiesa di San Nicolo da Tolentino', x: 160, z: 205, radius: 50, skipIds: [TL.id], build: buildTolentino },
   { name: 'Chiesa di San Mattia e Noviziato dei Crociferi', x: 1014, z: -113, radius: 50, skipIds: [MT.id], build: buildMattia },
-  { name: "Chiesa di Sant'Antonio abate", x: 208, z: -152, radius: 40, skipIds: [AN.id, AN.tower], build: buildAntonio },
+  { name: "Chiesa di Sant'Antonio abate", x: 208, z: -152, radius: 40, skipIds: [AN.id, "w279883860"], build: buildAntonio },
   { name: 'Chiesa di Santa Maria di Valverde', x: 222, z: -508, radius: 45, skipIds: [VL.id], build: buildValverde },
 ];

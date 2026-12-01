@@ -6,6 +6,8 @@ import { BUILDING_PROFILE_ID, prepareBuildingProfile, validateBuildingProfile } 
 import { entries } from '../../src/engine/assets/compiled.js';
 import { AssetRegistry } from '../../src/engine/assets/registry.js';
 import { assetValidators } from '../../src/engine/assets/validators.js';
+import { LID } from '../../src/atlas-layers.js';
+import { buildingRoof } from '../../src/architecture/building-roofs.js';
 
 const source = 'assets/definitions/buildings/facade-profile.json';
 const [definition] = JSON.parse(readFileSync(new URL('../../' + source, import.meta.url), 'utf8'));
@@ -22,13 +24,17 @@ assert.deepEqual(compiled.definition, definition);
 
 // Both fingerprints were captured before this extraction. The second includes every
 // ordered table and the arch/ped selector outcomes for stone, green and brown shutters.
-const { tuning, ...base } = compiled.definition;
+const { tuning, buildingOverrides, ...base } = compiled.definition;
+const { roofProfile, ...legacyTuning } = tuning;
 assert.equal(digest(base), 'e3d1656162516dbe004b87ce5c34ca2870e4dc1709f0c3409840ab55e1e5bd95');
-assert.equal(digest(tuning), 'a5cf4a6d16a2caf018f63b5fd1a2f4a19934cf7ed73b0b21d7a81fa7283a93fb');
+assert.equal(digest(legacyTuning), 'a5cf4a6d16a2caf018f63b5fd1a2f4a19934cf7ed73b0b21d7a81fa7283a93fb');
+assert.equal(Object.keys(buildingOverrides).length, 19);
+assert.equal(digest(buildingOverrides), '640c5da5894b3c62ebca9838dcf2e285233f1a83a0a5d640440880b39b92e176');
 const registered = new AssetRegistry(entries, assetValidators).get(BUILDING_PROFILE_ID);
 assert.deepEqual(registered, compiled.definition);
 
 const profile = prepareBuildingProfile(compiled.definition, value => new Color(value));
+assert.equal(profile.buildingOverrides, buildingOverrides);
 assert.deepEqual(Object.keys(profile.styles), definition.styles.map(([id]) => id));
 assert.deepEqual(Object.keys(profile.palettes), definition.palettes.map(([id]) => id));
 assert.deepEqual(profile.styleOrder, definition.styleOrder);
@@ -50,6 +56,16 @@ assert.deepEqual(profile.tuning.balconyHabits, tuning.balconyHabits);
 for (const [key, color] of Object.entries(tuning.surfaceColors)) {
   assert.deepEqual(profile.tuning.surfaceColors[key].toArray(), new Color(color).toArray());
 }
+assert.deepEqual(profile.tuning.roofProfile.surfaces.terraces, [LID.terrace_b, LID.terrace_c, LID.terrace]);
+assert.equal(profile.tuning.roofProfile.surfaces.orthophotoPitch, LID.tiles_grey);
+assert.deepEqual(profile.tuning.roofProfile.tint, roofProfile.tint);
+const roofCases = JSON.parse(readFileSync(new URL('./fixtures/building-roof-legacy.json', import.meta.url), 'utf8'));
+for (const { input, expected } of roofCases) {
+  const { name, points, holeCount = 0, area = 96, height = 8, style = { pitch: 1 }, multiplier, draw = 0 } = input;
+  let draws = 0;
+  const ridge = buildingRoof(points, holeCount, area, height, style, multiplier, () => { draws++; return draw; }, roofProfile.pitch);
+  assert.deepEqual(JSON.parse(JSON.stringify({ draws, ridge })), expected, name);
+}
 
 const rejects = (edit, pattern) => {
   const invalid = structuredClone(definition);
@@ -69,6 +85,8 @@ rejects(value => { value.tuning.balconyHabits.houses[0][1] = 0; }, /tuning\.balc
 rejects(value => { value.tuning.streetGroundMix[0][1].sh = -1; }, /tuning\.streetGroundMix\.market\.sh:/);
 rejects(value => { value.tuning.windowProfiles[0][1].green = 'unknown'; }, /tuning\.windowProfiles\.arch\.green: unknown atlas tile/);
 rejects(value => { value.tuning.surfaceColors.canopyGlass = 'blue'; }, /tuning\.surfaceColors\.canopyGlass: expected a hex color/);
+rejects(value => { value.tuning.roofProfile.surfaces.tiles = 'unknown'; }, /tuning\.roofProfile\.surfaces\.tiles: unknown roof atlas tile/);
+rejects(value => { value.tuning.roofProfile.pitch.heightCutoffs.reverse(); }, /tuning\.roofProfile\.pitch\.probabilities/);
 assert.throws(() => prepareBuildingProfile(base, value => value), /Missing compiled building facade tuning/);
 assert.throws(() => prepareBuildingProfile(undefined, value => value), /Missing compiled building facade profile/);
 

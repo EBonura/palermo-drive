@@ -17,7 +17,7 @@
 // Sant'Onofrio edge 7 (22.6 m onto the piazza, the tower bay at the west end).
 // Not verified: which footprint edge is the front of San Stanislao (the footprint is irregular), the position of the Mazza front along its 26 m run, the roofs and the back of all four (tile roofs assumed), the real height of the Stanislao front.
 import * as THREE from 'three';
-import { PI, bx, box, cyl, sphere, extrude, prism, begin, end, defMat, mul, tr, frame, rail, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, RNG } from './lmc-kit.js';
+import { PI, bx, box, cyl, sphere, extrude, prism, begin, end, defMat, mul, tr, frame, rail, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, RNG, clipFacadeFront } from './lmc-kit.js';
 
 // ---------- shared helpers ----------
 const mk = (g, w, h, wm, hm) => { const sx = w / wm, sy = h / hm, X = x => (x + wm / 2) * sx, Y = y => h - y * sy; return { sx, sy, X, Y, R: (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); } }; };
@@ -58,15 +58,7 @@ function frontOf(p, ei) {
   if ((cx - mx) * nx + (cz - mz) * nz > 0) { nx = -nx; nz = -nz; }
   return { pts, L, nx, nz, mx, mz, toWorld: (x, z) => [mx + x * nz + z * nx, mz - x * nx + z * nz], toLocal: q => [(q[0] - mx) * nz - (q[1] - mz) * nx, (q[0] - mx) * nx + (q[1] - mz) * nz] };
 }
-function clipFront(E, zmax) {   // the footprint cut back so nothing stands in front of local z = zmax
-  const Lc = E.pts.map(E.toLocal), out = [];
-  for (let i = 0; i < Lc.length; i++) {
-    const a = Lc[i], b = Lc[(i + 1) % Lc.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => E.toWorld(q[0], q[1]));
-}
+const clipFront = (edge, maxZ) => clipFacadeFront(edge.pts, maxZ, edge.toLocal, edge.toWorld);
 // the shared builder. c: { key, name, p, ei, xc (front centre along the edge), FW, FH, EAVE, wall, wallCol, nave: [hw, xmid, z1, rise] | null, naveTop, paintFront, shape, extras }
 function buildChurch(c) {
   initShared();

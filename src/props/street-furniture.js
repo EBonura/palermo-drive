@@ -1,6 +1,10 @@
 import { AssetFactory, AssetRegistry } from '../engine/assets/registry.js';
 import { assetValidators } from '../engine/assets/validators.js';
 import { PrimitiveModelBuilder } from '../geometry/primitive-model.js';
+import { CompositionModelBuilder } from '../geometry/composition-model.js';
+import { wasteRecipe } from './seeded-waste.js';
+import { vegetationGeometry } from './vegetation-geometry.js';
+import { decoratedAppearance, decoratedGeometry } from './decorated-props.js';
 
 const variantKey = (id, variant) => variant === undefined ? id : id + ':' + variant;
 
@@ -49,15 +53,33 @@ export function createFurnitureCatalog(definitions) {
       .map(([key, { asset }]) => [key, asset.collider])),
     register(MeshBuilder, color, register) {
       const primitives = new PrimitiveModelBuilder(MeshBuilder, color);
+      const composer = new CompositionModelBuilder(MeshBuilder, color, registry);
       const geometries = new Map();
-      const factory = new AssetFactory(registry, { primitive(asset) {
-        const key = JSON.stringify(asset.geometry);
-        if (!geometries.has(key)) geometries.set(key, primitives.build(asset.id, asset.geometry).geo());
-        return geometries.get(key);
-      } });
+      const staticGeometry = asset => {
+        const { batches, movable } = composer.build(asset);
+        if (movable.length || batches.length !== 1 || batches[0].material !== asset.material) {
+          throw new TypeError('Prop ' + asset.id + ' requires one static batch with its declared material');
+        }
+        return batches[0].geometry;
+      };
+      const factory = new AssetFactory(registry, {
+        primitive(asset) {
+          if (asset.parameters !== undefined) return staticGeometry(asset);
+          const key = JSON.stringify(asset.geometry);
+          if (!geometries.has(key)) geometries.set(key, primitives.build(asset.id, asset.geometry).geo());
+          return geometries.get(key);
+        },
+        composition: staticGeometry,
+        'seeded-waste': asset => primitives.build(asset.id, wasteRecipe(asset.geometry)).geo(),
+        vegetation: asset => vegetationGeometry(MeshBuilder.three, asset.geometry),
+        'decorated-prop': asset => decoratedGeometry(asset, MeshBuilder.three, primitives, color),
+      });
       for (const [key, { asset, variant }] of models) {
         const material = registry.get(asset.material);
-        register(key, factory.create(asset.id, variant), { dbl: material.doubleSided, tint: material.tint });
+        const appearance = { dbl: material.doubleSided, tint: material.tint };
+        if (asset.generator === 'vegetation') appearance.detailShading = asset.geometry.detailShading;
+        if (asset.generator === 'decorated-prop') appearance.surface = decoratedAppearance(asset.geometry);
+        register(key, factory.create(asset.id, variant), appearance);
       }
     },
     place(item, ctx) {

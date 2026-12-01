@@ -12,8 +12,9 @@
 // Not verified: the exact pilaster count at the front corners, the drum faces out of view and the roof behind the parapet (plain), the drum and lantern sizes (judged by eye from the photos), the number of lantern windows, the statues (omitted).
 import * as THREE from 'three';
 import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
-const SV = { id: 'w49750035', p: [-239.2, 141.8, -215.7, 129.9, -198.3, 158.3, -204.9, 161.8, -207.4, 163.4, -203.4, 171.7, -213, 175.6, -216.4, 168, -221.1, 166.3, -224.7, 161.2, -229.5, 163.7, -233.3, 155.2] };
+const SV = FP.osmW49750035;
 const O = [-227.45, 135.85], N = [-0.4518, -0.8921];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const FW = 26.4, FH = 25.0, EAVE = 14.0, DZ = -17.0, DRX = 10.5, DRZ = 13.0, DRUM = 5.2;

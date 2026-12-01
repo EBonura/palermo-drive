@@ -12,17 +12,30 @@
 // theirs. The ceiling for the chase camera (src/camera-clear.js) is the underside of the vault, whose normals point down.
 import * as THREE from 'three';
 import {
-  PI, bx, cyl, panel, part, prism, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, paintAshlar, RNG,
+  PI, bx, panel, part, prism, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, paintAshlar, RNG,
 } from './lmc-kit.js';
+import { architecturalCollisionFootprint } from './architecture/footprints.js';
+import { architectureArchGeometry, emitArchitecture } from './architecture/generators.js';
+import { emitColumnRow, emitMoulding, landmarkColumnRow, landmarkMaterial, landmarkPart, landmarkPartSink } from './architecture/landmark-parts.js';
 
 // ---------------------------------------------------------------------------------------------------
 // the place: a frame at the middle of the arch on the front, +z out to Via Maqueda (east), +x along the front to the north
 // ---------------------------------------------------------------------------------------------------
 const FA = [263.3, 500.2], FB = [291.6, 555.1];   // the two ends of the front
 const FL = Math.hypot(FB[0] - FA[0], FB[1] - FA[1]), FD = [(FB[0] - FA[0]) / FL, (FB[1] - FA[1]) / FL];
-export const CUTO = { c: [277.5, 527.8], n: [FD[1], -FD[0]], HW: 1.95, AH: 5.8, SP: 3.85, D: 11.7 };   // n: out of the front; the passage runs along -n (into Ballarò) for D metres
+const facadeArch = landmarkPart('arch-cuto-facade');
+const outerPortal = landmarkPart('arch-cuto-facade', 'outer-portal');
+const rearArch = landmarkPart('arch-cuto-facade', 'rear');
+const { radius: centralRadius, spring: centralSpring } = facadeArch.profile;
+export const CUTO = { c: [277.5, 527.8], n: [FD[1], -FD[0]], HW: centralRadius, AH: centralRadius + centralSpring, SP: centralSpring, D: 11.7 };   // n: out of the front; the passage runs along -n (into Ballarò) for D metres
 const C = CUTO.c, N = CUTO.n, HW = CUTO.HW, AH = CUTO.AH, SP = CUTO.SP, D = CUTO.D;
 const H = 21.4, HL = FL / 2, BW = 3.75, XC = 8, BAY = 3.7, PW = HL - XC - 4 * BAY, XP = XC + 2 * BAY + PW / 2;   // front height, half front, half arch block, centre panel, bay, portal width and centre
+const colonnade = landmarkPart('cuto-front-colonnade');
+const northColumns = landmarkColumnRow(colonnade, 'north-portal');
+const southColumns = landmarkColumnRow(colonnade, 'south-portal');
+const centralColumns = landmarkColumnRow(colonnade, 'central-arch');
+const palaceBalcony = landmarkPart('balcony-cuto-palace');
+const palaceCornice = landmarkPart('moulding-cuto-cornice');
 const W2 = (lx, lz) => [C[0] + lx * N[1] + lz * N[0], C[1] - lx * N[0] + lz * N[1]];
 const r1 = (v) => Math.round(v * 10) / 10;
 const seg = (x0, z0, x1, z1) => { const a = W2(x0, z0), b = W2(x1, z1); return [r1(a[0]), r1(a[1]), r1(b[0]), r1(b[1])]; };
@@ -145,7 +158,7 @@ function paintWing(g, w, h) {   // an atlas: the first quarter is a bay of the f
     const { X, Y, sx, sy } = k;
     wallBase(k, 641);
     for (const sg of [-1, 1]) { g.fillStyle = 'rgba(225,208,160,0.38)'; g.fillRect(X(sg * 2.1 - 0.8), Y(6.95), 1.6 * sx, 6.95 * sy); g.fillStyle = 'rgba(40,28,14,0.3)'; g.fillRect(X(sg * 2.1 + (sg > 0 ? 0.8 : -0.8)), Y(6.95), 2, 6.95 * sy); }
-    archSurround(k, 0, 1.45, 3.15, 0.58);
+    archSurround(k, 0, outerPortal.profile.radius, outerPortal.profile.spring, 0.58);
     windowAt(k, 0, 7.8, 11.5, 1.3, { ped: 'seg', open: 0.3 }); windowAt(k, 0, 14.15, 17.6, 1.15, { ped: 'tri', open: 0.5, curtain: true });
     weatherUnder(k, [-2.5, -0.8, 0.8, 2.5], 7.0, 2.4, 642); loss(k, 2.2, 10.0, 0.7, 0.9, 643);
   });
@@ -218,47 +231,22 @@ function vaultGeo(r, len, n) {   // a half cylinder along -z with its normals po
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   return g;
 }
-function archHole(r, spring, cx = 0) {   // the opening, as a hole path for a wall shape (clockwise)
-  const p = new THREE.Path(); p.moveTo(cx - r, 0); p.lineTo(cx - r, spring); p.absarc(cx, spring, r, PI, 0, true); p.lineTo(cx + r, 0); p.lineTo(cx - r, 0); return p;
+function facadeOpening(definition, M, uvk, uvo) {
+  emitArchitecture(definition, {
+    arch(material, profile, x) {
+      part(landmarkMaterial(material), architectureArchGeometry(THREE, profile, x), { M, uv: 'keep', uvk, uvo, noao: true });
+    },
+  });
 }
-function wallShape(x0, x1, y1, hole) {
-  const s = new THREE.Shape(); s.moveTo(x0, 0); s.lineTo(x1, 0); s.lineTo(x1, y1); s.lineTo(x0, y1); s.lineTo(x0, 0); if (hole) s.holes.push(hole); return s;
-}
-const shapePart = (key, shape, M, uvk, uvo) => part(key, new THREE.ShapeGeometry(shape, 14), { M, uv: 'keep', uvk, uvo, noao: true });
 
 // ---------------------------------------------------------------------------------------------------
 // the model
 // ---------------------------------------------------------------------------------------------------
-function column(M, cx) {   // a grey marble Doric column on a plinth against the front, with its old lantern on the outer side
-  const zc = 0.72;
-  bx('stone', M, cx - 0.6, cx + 0.6, 0, 1.0, 0.0, 1.44, { c: '#bdb08f' });
-  bx('flat', M, cx - 0.52, cx + 0.52, 1.0, 1.14, 0.06, 1.38, { c: '#cdbf9a' });
-  cyl('stone', 0.5, 0.46, 0.2, 12, { M, p: [cx, 1.14, zc], c: '#b9b4a8', noao: true });
-  cyl('cuCol', 0.36, 0.385, 4.95, 14, { M, p: [cx, 1.34, zc], ry: PI, noao: true });
-  cyl('stone', 0.52, 0.37, 0.22, 12, { M, p: [cx, 6.29, zc], c: '#b9b4a8', noao: true });
-  bx('flat', M, cx - 0.52, cx + 0.52, 6.51, 6.76, zc - 0.52, zc + 0.52, { c: '#cbbf9f' });
-  bx('flat', M, cx - 0.8, cx + 0.8, 6.76, 7.3, 0.0, 1.5, { c: '#c9bb97' });
-}
 function lantern(M, cx, sg) {   // an old cast lantern on an iron arm from the column
   const x = cx + sg * 0.62;
   bx('dark', M, Math.min(cx + sg * 0.3, x), Math.max(cx + sg * 0.3, x) + 0.0, 3.35, 3.4, 0.68, 0.76, { c: IRON, noao: true });
   bx('cuLamp', M, x - 0.14, x + 0.14, 3.42, 3.92, 0.6, 0.88, { noao: true });
   bx('dark', M, x - 0.18, x + 0.18, 3.92, 3.98, 0.56, 0.92, { c: IRON, noao: true });
-}
-function balcony(M, x0, x1, y, depth, hi, brk) {   // a stone slab on its moulding, stone corbels under it and the railing on three sides
-  bx('flat', M, x0, x1, y - 0.36, y, 0, depth, { c: '#cfc3a1' });
-  bx('flat', M, x0 + 0.1, x1 - 0.1, y - 0.62, y - 0.36, 0, depth - 0.2, { c: '#c4b792' });
-  const n = brk ? Math.max(2, Math.round((x1 - x0) / 1.1)) : 0;
-  for (let i = 0; i < n; i++) { const xc = x0 + 0.3 + (x1 - x0 - 0.6) * (i / (n - 1)); bx('flat', M, xc - 0.11, xc + 0.11, y - 1.0, y - 0.62, 0.0, depth * 0.55, { c: '#c4b792' }); }
-  const len = x1 - x0;
-  panel('cuRail', len, hi, { M: mul(M, tr((x0 + x1) / 2, y, depth - 0.04)), uvk: [len / 1.2, 1] });
-  for (const [xx, ry] of [[x0 + 0.04, -PI / 2], [x1 - 0.04, PI / 2]]) panel('cuRail', depth - 0.04, hi, { M: mul(M, mul(tr(xx, y, (depth - 0.04) / 2), rotY(ry))), uvk: [(depth - 0.04) / 1.2, 1] });
-}
-function cornice(M, x0, x1) {   // the main cornice and the dentil course under it, the string course; each ends where it is given
-  bx('flat', M, x0, x1, 19.0, 19.55, 0, 0.32, { c: '#d3c7a6' });
-  bx('flat', M, x0, x1, 19.55, 20.05, 0, 0.9, { c: '#cfc3a1' });
-  bx('flat', M, x0, x1, 20.05, 20.6, 0, 1.15, { c: '#d6caa9' });
-  bx('flat', M, x0, x1, 20.6, 20.85, 0.18, 0.7, { c: '#cfc3a1' });
 }
 // the footprint ring, the front vertices pulled back behind the new front so nothing shares a plane with it
 function pulled(ring) { return ring.map(p => { const d = (p[0] - C[0]) * N[0] + (p[1] - C[1]) * N[1]; return Math.abs(d) < 0.6 ? [p[0] - N[0] * (d + 0.3), p[1] - N[1] * (d + 0.3)] : p; }); }
@@ -266,6 +254,9 @@ function pulled(ring) { return ring.map(p => { const d = (p[0] - C[0]) * N[0] + 
 function buildCuto() {
   initShared();
   const gy = groundY(C[0], C[1]), M = frame(C[0], gy, C[1], N[0], N[1]);
+  const architecture = landmarkPartSink(M);
+  const balcony = (left, right, y, depth, railHeight, corbels = false) =>
+    emitArchitecture(palaceBalcony, architecture, 0, { left, right, y, depth, railHeight, corbels });
   begin(gy);
   defMat('cuCentre', 768, 768, [16, H], paintCentre);
   defMat('cuWing', 512, 768, [1, 1], paintWing);
@@ -277,33 +268,34 @@ function buildCuto() {
   defMat('cuLamp', 0, 0, [1, 1], null, { roughness: 0.5, emissive: new THREE.Color('#ffe2a0'), emissiveIntensity: 0.55 });
 
   // ---- the front: the middle panel with the arch cut out, the bays and the two outer portals each side
-  shapePart('cuCentre', wallShape(-XC, XC, H, archHole(HW, SP)), M, [1 / 16, 1 / H], [0.5, 0]);
+  facadeOpening(facadeArch, M, [1 / 16, 1 / H], [0.5, 0]);
   const xb = [XC, XC + BAY, XC + 2 * BAY], xo = XC + 2 * BAY + PW;
   for (const s of [1, -1]) {
     for (const x0 of [xb[0], xb[1], xo, xo + BAY]) panel('cuWing', BAY, H, { M: mul(M, tr(s * (x0 + BAY / 2), 0, 0)), uvk: [0.25, 1], uvo: [0, 0] });
-    shapePart('cuWing', wallShape(-PW / 2, PW / 2, H, archHole(1.45, 3.15)), mul(M, tr(s * XP, 0, 0)), [0.5 / PW, 1 / H], [0.75, 0]);
+    facadeOpening(outerPortal, mul(M, tr(s * XP, 0, 0)), [0.5 / PW, 1 / H], [0.75, 0]);
   }
   // the outer portals: reveals, a dark studded door set back, the columns, the lanterns are the middle one's only
   for (const s of [1, -1]) {
-    const px = s * XP, rv = 0.8, r = 1.45, sp = 3.15, Mp = mul(M, tr(px, 0, 0));
+    const px = s * XP, rv = 0.8, { radius: r, spring: sp } = outerPortal.profile, Mp = mul(M, tr(px, 0, 0));
     bx('stone', Mp, -r - 0.02, -r + 0.02, 0, sp, -rv, 0.02, { c: '#a89c80' }); bx('stone', Mp, r - 0.02, r + 0.02, 0, sp, -rv, 0.02, { c: '#a89c80' });
     const rg = vaultGeo(r, rv, 10); part('stone', rg, { M: mul(Mp, tr(0, sp, 0.0)), c: '#a89c80', noao: true, uv: 'world' });
     const door = new THREE.Shape(); door.moveTo(-r, 0); door.lineTo(r, 0); door.lineTo(r, sp); door.absarc(0, sp, r, 0, PI, false); door.lineTo(-r, 0);
     part('dark', new THREE.ShapeGeometry(door, 12), { M: mul(Mp, tr(0, 0, -rv)), c: '#3a281b', noao: true });
     bx('dark', Mp, -0.025, 0.025, 0, sp + r - 0.1, -rv + 0.01, -rv + 0.04, { c: '#1a120c', noao: true });
-    for (const cs of [-1, 1]) column(M, px + cs * 2.1);
-    balcony(M, px - 2.9, px + 2.9, 7.65, 1.45, 1.05);
+    emitColumnRow(s > 0 ? northColumns : southColumns, architecture);
+    balcony(px - 2.9, px + 2.9, 7.65, 1.45, 1.05);
   }
   // the middle: the columns, the balcony over them, the lanterns, the little balcony of the second floor
-  for (const cs of [-1, 1]) { column(M, cs * 2.7); lantern(M, cs * 2.7, cs); }
-  balcony(M, -4.1, 4.1, 7.65, 1.5, 1.05);
+  emitColumnRow(centralColumns, architecture);
+  for (const side of [-1, 1]) lantern(M, side * 2.7, side);
+  balcony(-4.1, 4.1, 7.65, 1.5, 1.05);
   // wing balconies: every window of the piano nobile has one, the second floor has smaller ones
   const wins = [XC + BAY / 2, XC + 1.5 * BAY, XC + 2 * BAY + PW + BAY / 2, XC + 2 * BAY + PW + 1.5 * BAY, 5.65];
-  for (const s of [1, -1]) for (const cx of wins) { balcony(M, s * cx - 1.05, s * cx + 1.05, 7.65, 0.8, 1.0, true); balcony(M, s * cx - 0.8, s * cx + 0.8, 14.0, 0.62, 0.95, true); }
-  for (const cx of [XP, -XP, 0]) balcony(M, cx - 0.8, cx + 0.8, 14.0, 0.62, 0.95, true);
+  for (const s of [1, -1]) for (const cx of wins) { balcony(s * cx - 1.05, s * cx + 1.05, 7.65, 0.8, 1.0, true); balcony(s * cx - 0.8, s * cx + 0.8, 14.0, 0.62, 0.95, true); }
+  for (const cx of [XP, -XP, 0]) balcony(cx - 0.8, cx + 0.8, 14.0, 0.62, 0.95, true);
   // string course either side of the columns, the cornice all along, the quoin at each end
   bx('flat', M, XC - 3.9, HL, 7.0, 7.4, 0, 0.3, { c: '#d3c7a6' }); bx('flat', M, -HL, -(XC - 3.9), 7.0, 7.4, 0, 0.3, { c: '#d3c7a6' });
-  cornice(M, -HL - 0.2, HL + 0.2);
+  emitMoulding(palaceCornice, M, -HL - 0.2, HL + 0.2);
   for (const s of [1, -1]) bx('stone', M, s > 0 ? HL - 0.7 : -HL - 0.15, s > 0 ? HL + 0.15 : -HL + 0.7, 0, H, -0.45, 0.14, { c: '#cbbd98' });
 
   // ---- the arch block: the passage lining (south wall, north wall, vault, floor) and the back wall
@@ -311,7 +303,7 @@ function buildCuto() {
   panel('cuLining', D, SP, { M: Mw(-1), uvk: [1, 1 / 3], uvo: [0, 2 / 3] });
   panel('cuLining', D, SP, { M: Mw(1), uvk: [1, 1 / 3], uvo: [0, 1 / 3] });   // its u runs to the street end, where the shop is
   part('cuLining', vaultGeo(HW - 0.01, D, 14), { M, p: [0, SP, 0], uv: 'keep', uvk: [1, 1 / 3], uvo: [0, 0], noao: true });
-  shapePart('cuWing', wallShape(-BW, BW, H, archHole(HW, SP)), mul(M, mul(tr(0, 0, -D), rotY(PI))), [0.25 / (2 * BW), 1 / H], [0.375, 0]);
+  facadeOpening(rearArch, mul(M, mul(tr(0, 0, -D), rotY(PI))), [0.25 / (2 * BW), 1 / H], [0.375, 0]);
   bx('dark', M, -0.02, 0.02, AH - 0.6, AH - 0.05, -3.02, -2.98, { c: IRON, noao: true }); bx('cuLamp', M, -0.14, 0.14, AH - 1.1, AH - 0.6, -3.14, -2.86, { noao: true });   // one lantern hung from the vault
   const fl = [], NR = 6;   // the floor follows the ground
   for (let i = 0; i <= NR; i++) { const row = []; for (const lx of [-HW, -HW / 3, HW / 3, HW]) { const p = W2(lx, -D * i / NR); row.push([p[0], groundY(p[0], p[1]) + 0.03, p[1]]); } fl.push(row); }
@@ -332,8 +324,11 @@ const WALLS = [
   seg(HW, 0, HW, -D), seg(-HW, 0, -HW, -D),
   seg(HW, 0, BW, 0), seg(-HW, 0, -BW, 0), seg(HW, -D, BW, -D), seg(-HW, -D, -BW, -D),
 ];
-for (const cx of [2.7, -2.7, XP - 2.1, XP + 2.1, -XP - 2.1, -XP + 2.1]) {   // each plinth, 1.2 x 1.44 m, as four walls
-  const a = [cx - 0.6, 0], b = [cx + 0.6, 0], c = [cx + 0.6, 1.44], d = [cx - 0.6, 1.44];
+for (const column of [...centralColumns.components.slice().reverse(), ...northColumns.components, ...southColumns.components]) {
+  const [cx] = column.transform.translation;
+  const corners = architecturalCollisionFootprint(landmarkPart(column.asset), cx);
+  if (!corners) continue;
+  const [a, b, c, d] = corners;
   for (const [p, q] of [[a, b], [b, c], [c, d], [d, a]]) WALLS.push(seg(p[0], p[1], q[0], q[1]));
 }
 export const ARCO_CUTO = {

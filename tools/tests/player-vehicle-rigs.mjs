@@ -1,0 +1,162 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import definitions from '../../assets/definitions/vehicles/player-rigs.json' with { type: 'json' };
+import sharedAssemblies from '../../assets/definitions/vehicles/ape-front.json' with { type: 'json' };
+import { validatePlayerVehicleRig, validatePlayerVehicleAssembly } from '../../src/vehicle-rig-data.js';
+
+const repo = fileURLToPath(new URL('../..', import.meta.url));
+const args = new Map(process.argv.slice(2).map(argument => argument.split('=')));
+const fixture = new URL('./fixtures/player-vehicle-rigs.json', import.meta.url);
+const digest = value => createHash('sha256').update(value).digest('hex');
+const canonical = value => Array.isArray(value) ? value.map(canonical) :
+  value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
+
+const gradients = { addColorStop() {} };
+const canvasContext = new Proxy({}, { get: (_, name) => name.startsWith('create') ? () => gradients : () => {} });
+globalThis.document = { createElement: () => ({ getContext: () => canvasContext }), getElementById: () => null };
+globalThis.window = { PALERMO_DATA: { bounds: [0, 0, 100, 100] } };
+globalThis.location = { search: '' };
+globalThis.Image = class {};
+globalThis.requestAnimationFrame = () => {};
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => null } });
+
+const invalid = (field, message) => { throw new Error(field + ': ' + message); };
+for (const definition of definitions) validatePlayerVehicleRig(definition, invalid);
+for (const assembly of sharedAssemblies) validatePlayerVehicleAssembly(assembly, invalid);
+const vespa = definitions.find(definition => definition.vehicle === 'vespa');
+const ape = definitions.find(definition => definition.vehicle === 'calessino');
+const rejects = (validator, definition, edit, pattern) => {
+  const copy = structuredClone(definition);
+  edit(copy);
+  assert.throws(() => validator(copy, invalid), pattern);
+};
+rejects(validatePlayerVehicleRig, vespa, def => { def.mounts.barPos[0] = NaN; }, /mounts/);
+rejects(validatePlayerVehicleRig, vespa, def => { def.components[0].mount = 'w100'; }, /components.0.mount/);
+rejects(validatePlayerVehicleRig, vespa, def => { def.components[1].geometry[0] = 'unsupported'; }, /geometry/);
+rejects(validatePlayerVehicleRig, ape, def => { def.dependencies = []; }, /declared front assembly/);
+rejects(validatePlayerVehicleAssembly, sharedAssemblies[0], def => { def.components[1].material[0].paint.reverse(); }, /material/);
+
+async function loadRuntime(root, profile = '') {
+  globalThis.location.search = profile;
+  const project = pathToFileURL(root + path.sep).href;
+  const libraries = new URL('../build/node_modules/three/', import.meta.url);
+  const hooks = registerHooks({ resolve(specifier, context, next) {
+    if (specifier === 'three') return { url: new URL('build/three.module.js', libraries).href, shortCircuit: true };
+    if (specifier.startsWith('three/addons/')) {
+      return { url: new URL('examples/jsm/' + specifier.slice('three/addons/'.length), libraries).href, shortCircuit: true };
+    }
+    const result = next(specifier, context);
+    if (!profile || !result.url.startsWith(project) || !context.parentURL?.startsWith(project)) return result;
+    const url = new URL(result.url);
+    if (url.pathname.includes('/node_modules/')) return result;
+    url.searchParams.set('vehicle-fixture', profile);
+    return { ...result, url: url.href };
+  } });
+  try {
+    const [factory, garage] = await Promise.all(['vehicle-models', 'garage'].map(name => {
+      const url = new URL('src/' + name + '.js', project);
+      if (profile) url.searchParams.set('vehicle-fixture', profile);
+      return import(url);
+    }));
+    return { ...factory, ...garage };
+  } finally { hooks.deregister(); }
+}
+
+function attribute(a) {
+  return a ? [a.itemSize, a.count, a.normalized, digest(Buffer.from(a.array.buffer, a.array.byteOffset, a.array.byteLength))] : null;
+}
+
+function material(m) {
+  return { type: m.type, color: m.color?.getHex(), roughness: m.roughness, metalness: m.metalness, emissive: m.emissive?.getHex(),
+    glow: m.emissiveIntensity, transparency: [m.transparent, m.opacity, m.depthWrite, m.forceSinglePass], side: m.side,
+    alphaTest: m.alphaTest, palette: m.customProgramCacheKey?.(), map: m.map ? [m.map.image?.width, m.map.image?.height,
+      m.map.wrapS, m.map.wrapT, m.map.repeat.toArray(), m.map.colorSpace] : null };
+}
+
+function mesh(g, m) {
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return { attributes: Object.fromEntries(Object.entries(g.attributes).map(([k, a]) => [k, attribute(a)])), index: attribute(g.index),
+    box: [g.boundingBox.min.toArray(), g.boundingBox.max.toArray()], sphere: [g.boundingSphere.center.toArray(), g.boundingSphere.radius],
+    groups: g.groups, material: Array.isArray(m) ? m.map(material) : material(m) };
+}
+
+function tree(node) {
+  return { type: node.type, matrix: node.matrix.toArray(), world: node.matrixWorld.toArray(), visible: node.visible,
+    mesh: node.isMesh ? [mesh(node.geometry, node.material), node.castShadow, node.renderOrder, node.frustumCulled] : null,
+    children: node.children.map(tree) };
+}
+
+function characterize(rig) {
+  rig.root.updateMatrixWorld(true);
+  const stock = tree(rig.root);
+  rig.pose({ pitch: 0.23, roll: -0.11, lean: 0.39, steer: 0.48, spin: 1.31, speed: 2.4, t: 1.87 });
+  rig.root.updateMatrixWorld(true);
+  const moving = [];
+  rig.root.traverse(node => { moving.push(node.matrixWorld.toArray()); });
+  rig.pose({ pitch: -0.2, lean: -0.39, steer: -0.4, spin: 4.1, speed: 0, lockRear: true, t: 6.4 });
+  rig.setStripped(true);
+  rig.root.updateMatrixWorld(true);
+  const stripped = [];
+  rig.root.traverse(node => { stripped.push([node.visible, node.matrixWorld.toArray()]); });
+  const { chrome, ...anchors } = rig.A;
+  return digest(JSON.stringify(canonical({
+    stock, moving, stripped, anchors, pivots: rig.tpl.spec, wheels: rig.tpl.wheels, animations: rig.tpl.anims,
+    palette: rig.tpl.pal.map(material), livery: rig.livery
+  })));
+}
+
+const root = path.resolve(args.get('--source') ?? repo);
+const observed = {};
+for (const profile of ['', '?lapamat=off']) {
+  const runtime = await loadRuntime(root, profile);
+  const results = observed[profile || 'palette'] = {};
+  for (const { id } of [...runtime.VEHICLES, ...runtime.EVENT_VEHICLES]) {
+    const livery = runtime.defaultLivery(id);
+    const cases = [['stock', {}, livery, false], ['local', {}, livery, true]];
+    for (const entry of runtime.LIVERIES[id]) cases.push(['livery:' + entry.id, {}, entry.id, false]);
+    if (id !== 'sulky') cases.push(['custom-livery', {}, 'cabcd12-ff221a', false]);
+    if (!profile) {
+      const combined = {};
+      for (const part of runtime.PARTS) {
+        const options = runtime.partOpts(part.id, id);
+        for (const option of options) cases.push([part.id + ':' + option.id, { [part.id]: option.id }, livery, false]);
+        if (options.length) combined[part.id] = options[0].id;
+      }
+      if (Object.keys(combined).length) cases.push(['combined', combined, livery, false]);
+    }
+    results[id] = Object.fromEntries(cases.map(([name, parts, color, local]) => {
+      const look = { type: id, livery: color, parts };
+      const buildRig = local ? runtime.buildLocalRig : runtime.buildVehicleModel;
+      const rig = buildRig(look), peer = buildRig(look);
+      assert.equal(rig.tpl, peer.tpl, id + ' shares an immutable template with peers');
+      assert.notEqual(rig.bar, peer.bar);
+      assert.ok(rig.wheels.every((wheel, index) => wheel.spin !== peer.wheels[index].spin));
+      const result = characterize(rig);
+      if (name === 'stock' && !profile && !args.has('--capture')) {
+        const definition = definitions.find(candidate => candidate.vehicle === id);
+        const preview = runtime.previewPlayerVehicleRig(definition, { livery });
+        assert.equal(characterize(preview), result, id + ' Inspector uses game geometry and pose');
+        const disposals = new Set();
+        const layers = Object.values(preview.tpl.groups).flat();
+        for (const { geom } of layers) geom.addEventListener('dispose', () => disposals.add(geom));
+        preview.dispose();
+        preview.dispose();
+        assert.equal(disposals.size, layers.length, 'preview releases only its owned meshes');
+        assert.equal(rig.tpl.users, 2, 'preview does not own the active game template');
+      }
+      rig.dispose();
+      assert.equal(peer.tpl.users, 1, 'disposal preserves the other live instance');
+      peer.dispose();
+      return [name, result];
+    }));
+  }
+}
+const caseCount = Object.values(observed).flatMap(Object.values).reduce((sum, group) => sum + Object.keys(group).length, 0);
+if (args.has('--capture')) writeFileSync(path.resolve(args.get('--capture')), JSON.stringify(observed, null, 2) + '\n');
+else assert.deepEqual(observed, JSON.parse(readFileSync(fixture, 'utf8')));
+console.log(caseCount, 'player vehicle rigs match geometry, anchors, materials, animation, tuning and two independent instances');

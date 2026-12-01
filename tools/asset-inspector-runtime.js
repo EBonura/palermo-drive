@@ -1,0 +1,74 @@
+import * as THREE from 'three';
+import { entries } from '../src/engine/assets/compiled.js';
+import { getPlayerDrivingTuning } from '../src/vehicle-tuning.js';
+
+function vehicleAnchors({ seats = [], exh = [], tails = [], ...anchors }) {
+  const points = {};
+  for (const [name, value] of Object.entries(anchors)) {
+    if (value && [value.x, value.y, value.z].every(Number.isFinite)) points[name] = [value.x, value.y, value.z];
+  }
+  seats.forEach(({ x, y, z }, i) => { points['seat ' + (i + 1)] = [x, y, z]; });
+  exh.forEach((point, i) => { points['exhaust ' + (i + 1)] = point; });
+  tails.forEach((point, i) => { points['taillight ' + (i + 1)] = point; });
+  return points;
+}
+
+function snapshotObject(object, name, anchors = {}, labels = new Map()) {
+  const box = new THREE.Box3().setFromObject(object);
+  return {
+    name, object, visible: object.visible, geometry: object.geometry,
+    localMatrix: object.matrix.toArray(), worldMatrix: object.matrixWorld.toArray(),
+    worldPivot: new THREE.Vector3().setFromMatrixPosition(object.matrixWorld).toArray(),
+    worldBounds: box.isEmpty() ? undefined : { min: box.min.toArray(), max: box.max.toArray() },
+    material: object.material ? [].concat(object.material).map(material => material.name || material.type) : undefined,
+    anchors, worldAnchors: Object.fromEntries(Object.entries(anchors).map(([key, value]) => [
+      key, new THREE.Vector3(...value).applyMatrix4(object.matrixWorld).toArray(),
+    ])),
+    children: object.children.map((child, index) =>
+      snapshotObject(child, labels.get(child) ?? (child.name || child.type + ' ' + (index + 1)), {}, labels)),
+  };
+}
+
+export async function buildRuntimePreview(definition) {
+  // The actual runtime builders depend on core's terrain interface. The inspector supplies level terrain.
+  window.PALERMO_DATA ??= { bounds: [0, 0, 0, 0] };
+  if (definition.generator === 'player-vehicle-rig') {
+    const { previewPlayerVehicleRig } = await import('../src/vehicle-models.js');
+    const rig = previewPlayerVehicleRig(definition);
+    rig.root.updateMatrixWorld(true);
+    const { classic } = getPlayerDrivingTuning(entries);
+    const { R, AXLE } = { ...classic.base, ...classic.presets[definition.vehicle] };
+    const labels = new Map([[rig.lean, 'Lean frame'], [rig.tilt, 'Body'], [rig.bar, 'Steering'],
+      [rig.driver, 'Driver'], [rig.sub, 'Subwoofer'], [rig.cone, 'Speaker cone'], [rig.glow, 'Underglow']]);
+    rig.wheels.forEach(({ pivot, spin, spinner, front }, index) => {
+      labels.set(pivot, (front ? 'Front' : 'Rear') + ' wheel ' + (index + 1));
+      labels.set(spin, 'Rolling assembly');
+      labels.set(spinner, 'Spinner');
+    });
+    return {
+      root: rig.root, tree: snapshotObject(rig.root, definition.id, vehicleAnchors(rig.A), labels),
+      dispose: () => rig.dispose(), walls: [], circles: [[0, -AXLE, R], [0, AXLE, R]],
+    };
+  }
+  const { buildLandmarkPackage, landmarkPackageFrames } = await import('../src/landmarks/package-builder.js');
+  const options = { terrain: () => 0 };
+  if (definition.materialLibrary === 'monument-atlas') {
+    const { setup } = await import('../src/lmc-monuments.js');
+    options.prepareMaterials = setup;
+  }
+  const root = buildLandmarkPackage(definition, options);
+  const groups = landmarkPackageFrames(definition, options).map(({ name, matrix }, index) => {
+    const group = definition.groups[index], parts = group.parts ?? definition.components[group.component];
+    return {
+      name, packageGroup: name, localMatrix: matrix, worldMatrix: matrix,
+      worldPivot: [matrix[12], matrix[13], matrix[14]], material: [...new Set(parts.map(part => part.material))],
+    };
+  });
+  const dispose = object => object.traverse(child => child.geometry?.dispose());
+  return {
+    root, tree: { ...snapshotObject(root, definition.id), children: groups },
+    dispose: () => dispose(root), walls: definition.placement.walls ?? [],
+    isolate: onlyGroup => buildLandmarkPackage(definition, { ...options, onlyGroup }),
+    disposeIsolated: dispose,
+  };
+}

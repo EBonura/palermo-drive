@@ -8,23 +8,15 @@
 // and a concave scroll with a garland each side down to the lower cornice. Heights relative to the width (30.3 m): lower cornice about 0.34, upper cornice about 0.56, pediment top about 0.70.
 // Not known and not drawn: the roofs behind the front (tiles are assumed), the side walls (the aisles were bombed in the last war: plain walls), the bell tower if there is one.
 import * as THREE from 'three';
-import { PI, bx, sphere, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue } from './lmc-kit.js';
+import { PI, bx, sphere, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, clipFacadeFront } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
-const SC = { id: 'w49790462', p: [176.1, -600.6, 176.9, -594.1, 172.3, -593.6, 173.1, -586.7, 169.4, -586.2, 165.9, -582.6, 166.7, -575.1, 171, -572.5, 174.5, -572.9, 175.5, -564.5, 183.6, -565.5, 184.2, -560.3, 204.1, -562.7, 203.8, -565.2, 233.9, -568.8, 230.6, -595.2, 218.3, -593.7, 216.9, -605.5] };
+const SC = FP.osmW49790462;
 const N = [0.1189, 0.9929], FX = 14.25, FZ0 = -2.3;   // the front line is at z = -2.3 from the origin (205, -563); FX centres the front in x
 const O0 = [205, -563];
 const O = [O0[0] + FX * N[1] + FZ0 * N[0], O0[1] - FX * N[0] + FZ0 * N[1]];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-function clipFront(pts, zmax) {
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 const FW = 30.3, FH = 21.6, LOW = 10.2, UPC = 17.0, EAVE = 10.2, NAVE_TOP = 17.2, NW = 7.25, NZ0 = -1.6, NZ1 = -27, RISE = 3.6;
 const PLAS = '#e6d09c', STN = '#c99a5a', STNH = '#dcb578', DARK = '#1b1612', GLASS = '#2b3540';
 
@@ -83,7 +75,7 @@ function buildSantaCita() {
   defMat('scBody', 128, 256, [4.5, EAVE], (g, w, h) => paintWall(g, w, h, EAVE, false, 6121));
   defMat('scNave', 128, 256, [4.5, NAVE_TOP - EAVE], (g, w, h) => paintWall(g, w, h, NAVE_TOP - EAVE, true, 6131));
   begin(y0);
-  const body = clipFront(pts, -0.1);
+  const body = clipFacadeFront(pts, -0.1, toLocal, toWorld);
   prism('scBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
   prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#a39a8c' });
   bx('scNave', F, -NW, NW, EAVE, NAVE_TOP, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_TOP - EAVE)] });

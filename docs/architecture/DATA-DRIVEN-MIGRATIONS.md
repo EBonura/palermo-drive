@@ -1,0 +1,54 @@
+# Data-driven migration coverage
+
+The starting point is the local workspace at `2242da8`, including the existing uncommitted composition and architecture changes. The counts below refer to authoring records or runtime model IDs as specified by each row.
+
+| Family | Change | Coverage and remaining work | Equivalence check |
+|---|---|---|---|
+| Urban props | Moved 13 primitive models, nine seeded heaps and five seeded litter models to the asset catalog. | 58 of 88 runtime model IDs are catalog props, up from 31. The remaining 30 include 19 vegetation models, four parked cars that already share vehicle buffers, and seven specialized models. | All 88 IDs remain. The migrated 27 match geometry, colors, material policy, placement and colliders. |
+| Road signage | Moved 36 boards, five marking definitions, 29 alias groups, the support profile and the visual palette to one validated catalog. | Existing mapped controls and AMAT rules use the original placement and rendering systems. Traffic-signal meshes remain in the urban prop generators. | Alias and edge cases, canvas commands, atlas cells, geometry attributes, transformed instances and disposal all match. |
+| Landmark geography | Moved 98 geographic records across 34 landmark modules. The catalog grew from 38 to 136 named footprints. | Specialized geometry and painting remain at landmark level. Three flat-roof implementations and two facade clippers were consolidated in the existing landmark infrastructure. | 115 active descriptors match positions, collision outlines, bounds, geometry and material batches. |
+| Building facades | Moved 19 hero-facade overrides into the building profile. | The procedural facade system and its specialized painters remain. | Authoring values and weighted order match. |
+| Vehicle bodies | Moved four shared body profiles used for Panda, Punto, Smart, taxi and two police cars. The first three also drive parked geometry. | Other vehicle geometry and the traffic, collision, camera and driving controllers remain in JavaScript. | The normal traffic, police and parked builders match baseline attributes and bounds across 25 geometry outputs, plus the police lightbar anchors. |
+| Road widths | Moved 15 fallback widths and the global fallback into one profile. | The baked network and road generation algorithms retain their existing formats. | 64 width and fallback cases plus 882 spatial queries match the pre-extraction workspace. |
+
+The first tranche reached 91 definitions and 15 reusable components. The same Asset Registry validates the vehicle, road and signage profiles. The Inspector displays their data. Seeded waste uses the shared primitive builder as a standalone prop. The compiler rejects references to seeded waste inside nested compositions until a caller needs and verifies that path.
+
+## Code and module changes
+
+- `src/props.js` removed 175 lines of authored models and collider tables. The shared primitive builder handles the 13 static models. The new `seeded-waste` generator preserves draw order and the seeded layouts for the other 14.
+- `src/signage/catalog.js` went from 125 to 54 lines. It reads stable IDs and alias groups from the compiled profile and keeps sign classification and resolution in code.
+- The landmark and facade migration removed `assets/facades/specs.js` and retired `src/lmc-b.js` after the architecture diagnostic moved to the active Ponte dell’Ammiraglio builder. See the [landmark inventory and parity evidence](ARCHITECTURAL-AUDIT.md).
+- Five diagnostic modules moved into `src/diagnostics/`: `bench.js`, `rec.js`, `gl-recorder.js`, `canvas-tally.js` and `coords.js`. The two lazy build entry points retain their output contract. The dependency audit found zero eager or literal dynamic cycles and both worker entry links resolved.
+
+## Consolidation tranche
+
+The compiled catalog now covers **134 definitions**, including **23 reusable components** and **12 materials**. The production urban registry keeps the original set of **88 model IDs**. All 84 regular props and four parked vehicle variants resolve from authored catalog entries. The counts distinguish declarative inputs from the JavaScript algorithms that draw them.
+
+| Family | Coverage | Verification and remaining implementation |
+|---|---|---|
+| Vegetation | 19 urban models and three forest LODs, plus the ordered species distribution | Geometry buffers, bounds, colliders, cache identity and 1,555 seeded selections agree. The shared geometry generator retains branching, foliage generation and LOD selection. |
+| Parked vehicles | Panda, Punto, Smart and van reference the lightweight traffic geometry factory. The first three reference the shared body profile. | The factory returns the same geometry objects once per model. The same paint, collision dimensions and parking behavior remain in the runtime. Van geometry retains its dedicated traffic generator. |
+| Specialized props | Scooter, Ape and Apetaxi use the primitive and composition builders. Billboard, fountain, signal and signal arm use validated profiles with the decorated generator. | Position, normals, vertex colors, billboard UVs, lamp attributes and fountain water buffers match. The decorated generator retains the code that writes these attributes. |
+| Architectural sections | Seven profiles for mouldings and entrance stairs across six landmarks, plus 28 geographic records from eight modules | The catalog contains 164 footprints. Twenty duplicate facade clipping implementations now share one helper. The fixture checks 146 city descriptors. Full landmark packages and specialized painting remain in their current modules. |
+| Traffic and garage | All 21 traffic presets, seven garage vehicles, one event vehicle, 15 part groups and 52 options | Resolved values, order, shared palettes and collision arrays match. Garage v1 and v2 saves produce the original active vehicle, selections and cash. Driving and purchase logic remain in JavaScript. |
+| Road surfaces | Eight layer profiles, yard classification and curb geometry/material parameters | The original streamed and central-map geometry and material settings agree in deterministic profiles. Both road-edge paths reuse the carriageway width data with their original fallback rules. |
+| Commerce | The 16 supermarket metadata profiles share the ordered atlas catalog | Chain matching, labels, color bands and drawing command traces agree. Each painter retains its procedural drawing code. |
+
+Gameplay and dialogue data now live under `assets/missions/`, `assets/gameplay/` and `assets/online/`. Seven data-only modules and the mixed `assets/missions/lines.js` left the runtime tree. The one destination-selection helper from the latter now lives with its fare caller. Native JSON imports work with the Python development server. The mission controllers retain selection, rewards, conditions and dynamic substitution. The worker task registry remains in `src/tasks.js` because it dispatches executable functions.
+
+Production JavaScript fell from 84,902 to 83,546 lines across 311 to 313 files. The eight deleted modules account for 1,684 lines, while the shared engine and validation grew to cover the authored model profiles. The dependency audit found 491 modules, no broken imports or cycles, and two resolved worker entries.
+
+The next architectural work is to migrate compatible window rows, roof assemblies and complete landmark packages. Further vehicle work can build on the shared body profiles to migrate attachment points, wheels and player vehicle tuning. The composition compiler currently builds the seeded waste, vegetation and decorated prop generators as standalone assets.
+
+## Landmark packages and player rigs
+
+The compiled catalog now contains 164 definitions, including 34 architectural and composition components and 17 material definitions. The Ape front is one additional shared vehicle assembly in the vehicle category. The 88 urban model IDs and 21 traffic presets remain verified.
+
+| Family | Runtime authoring | Coverage and verification |
+|---|---|---|
+| Complete landmarks | `assets/definitions/landmarks/packages.json` supplies stable placements, frames, batches, local repeated parts, material profiles and collision lines to the shared package builder. | The floating dock, Hotel Eufemia sign, Stele di Capaci and both Porta Carini pylons match legacy complete models. They use four definitions and a variant. `lmc-eufemia.js` and `lmc-port.js` were removed. The other gate and monument builders retain their remaining assets. |
+| Partial landmarks and building roofs | Arched infill and gable recipes reuse the existing architectural sink and material batches. The generic building profile supplies the roof material and eligibility settings. | Eleven components and two variants serve six landmark users. The 146-descriptor fixture and building mesh snapshots agree. Specialized painters and larger compositions are retained. |
+| Player vehicles | Eight authored rigs use the existing vehicle kit, ordered material batches and independently animated mounts. The three Ape chassis reference one front assembly. A separate profile supplies both steering controllers' tuning and wall-collision circles. | All eight vehicles have authored rigs. The 490 cases verify stock, paint and accessory variants, hierarchy, poses and bounds. Classic and rolling tune values match the baseline. |
+| Prop streaming | `src/props/tile-batches.js` owns the instanced and tile-owned mesh assembly and disposal paths. | Completed and cancelled batches release their model instances and tile-owned geometry. Shared model geometries and materials remain in use across tiles. |
+
+The Inspector uses the game builders for the package and rig previews. A package preview uses flat terrain and can isolate named groups. Rig previews expose the existing movable hierarchy, anchors, transforms and collision circles. The runtime varies terrain, lighting, animation and live state as it did before.

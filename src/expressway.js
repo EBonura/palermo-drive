@@ -11,12 +11,16 @@
 //   * where OSM maps a guard rail or a concrete barrier within 3 m, that one stays and nothing is added.
 // Design values, not data: the 0.9 m offset, the 14 m, the 7.5 m shortest run, the beam heights. ?noexpressway turns the rule off.
 import { rasterMask } from './core.js';
+import { entries } from './engine/assets/compiled.js';
+import { CARRIAGEWAY_WIDTHS_ID } from './engine/assets/road-width-schema.js';
 
 const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noexpressway');
-const CAR_W = { motorway: 8, motorway_link: 4.5, trunk: 9, trunk_link: 4.5, primary: 10, primary_link: 4.5, secondary: 9, secondary_link: 4.5, tertiary: 8, tertiary_link: 4.5, unclassified: 6, residential: 5.5, living_street: 4.5, service: 3.5, track: 3 };
+const profile = entries.find(({ definition }) => definition.id === CARRIAGEWAY_WIDTHS_ID)?.definition;
+if (!profile) throw new Error('Missing compiled carriageway widths. Regenerate the asset catalog.');
+const { widths: CAR_W, fallbackWidth } = profile;
 const DRIVE = new Set(Object.keys(CAR_W));
 const hh = Math.hypot, STEP = 2.5, CELL = 24, MINRUN = 7.5, CAP = 8, SHOULDER = 6.5, HARD = 2.4;
-export const hwOf = r => (r.cw || CAR_W[r.k] || r.w || 6) / 2;
+export const hwOf = r => (r.cw || CAR_W[r.k] || r.w || fallbackWidth) / 2;
 // how far from the centre line (x, z) along (nx, nz) the asphalt of the mask goes on, from the mapped half width hw: the edge, or a hard shoulder's worth past hw when the asphalt does not end (a service lane, a wide survey polygon)
 export function probeEdge(mask, x, z, nx, nz, hw) {
   let e = hw; if (mask(x + nx * e, z + nz * e)) while (e < hw + CAP && mask(x + nx * e, z + nz * e)) e += 0.5;

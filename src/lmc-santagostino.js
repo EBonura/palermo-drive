@@ -10,21 +10,13 @@
 // a carved rose window with twelve spokes above, and a small square rosette each side of the portal at the springing height.
 // Not verified: the exact height of the side shoulders and the gable, the true carving (bands are painted flat), the steps count, the roof (hidden behind the front).
 import * as THREE from 'three';
-import { PI, bx, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, crenel } from './lmc-kit.js';
+import { PI, bx, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, crenel, clipFacadeFront } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
-const SA = { id: 'w49786078', p: [-343, -257.1, -336.6, -258.7, -296.8, -269, -293.2, -257.6, -292.5, -255.2, -339.5, -243.7] };
+const SA = FP.osmW49786078;
 const O = [-341.25, -250.4], N = [-0.9675, 0.2527];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-function clipFront(pts, zmax) {   // the footprint cut off where it stands out in front of the front (keeps z <= zmax)
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 const FW = 13.9, FH = 18.0, AIS = 12.6, EAVE = 14.8, RISE = 3.2, GW = 10.4, NH = GW / 2;
 const DARKGLASS = '#262f3a';
 
@@ -98,7 +90,7 @@ function buildSantAgostino() {
   defMat('agWall', 128, 256, [4.5, EAVE], paintWall);
   begin(y0);
   // the body: the whole footprint up to the aisle roofs (not in front of the front), the nave raised above it
-  const body = clipFront(pts, -0.1);
+  const body = clipFacadeFront(pts, -0.1, toLocal, toWorld);
   prism('agWall', body, Math.min(gr.lo, y0) - 1.5, y0 + AIS, { uvo: [0, -y0 / EAVE] });
   prism('flat', body, y0 + AIS, y0 + AIS + 0.12, { c: '#9b958b' });
   bx('agWall', F, -NH, NH, AIS, EAVE, -L - 0.6, -0.1, { c: '#c9aa7a' });

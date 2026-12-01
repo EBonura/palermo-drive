@@ -11,7 +11,7 @@
 // Gancia: SMA (Palermo) 15 07 2019 45.jpg. Read: plain sand-yellow ashlar front under a raked gable, one tall pointed portal with stepped archivolts, a large blind lunette over it, one narrow lancet window high up, small putlog holes.
 // Not verified: the exact bay positions (photos are taken at an angle, so positions are mirrored symmetric), the roofs and side walls behind the fronts (plain), Gancia's bell tower and cloister (not drawn).
 import * as THREE from 'three';
-import { PI, bx, cyl, pyramid, box, sphere, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, statue } from './lmc-kit.js';
+import { PI, bx, cyl, pyramid, box, sphere, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, statue, clipFacadeFront } from './lmc-kit.js';
 
 // ---------- shared helpers ----------
 function tb(g, w, h, FW, FH) {
@@ -48,15 +48,7 @@ function makeChurch(c) {
   const [Ox, Oz] = c.O, [Nx, Nz] = c.N;
   const W = (x, z) => [Ox + x * Nz + z * Nx, Oz - x * Nx + z * Nz];
   const toLocal = (p) => { const dx = p[0] - Ox, dz = p[1] - Oz; return [dx * Nz - dz * Nx, dx * Nx + dz * Nz]; };
-  const clip = (pts, zmax) => {
-    const L = pts.map(toLocal), out = [];
-    for (let i = 0; i < L.length; i++) {
-      const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-      if (fa >= 0) out.push(a);
-      if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-    }
-    return out.map(q => W(q[0], q[1]));
-  };
+  const clip = (pts, zmax) => clipFacadeFront(pts, zmax, toLocal, W);
   return function build() {
     initShared();
     const pts = pairsOf(c.p), gr = groundRange(pts);

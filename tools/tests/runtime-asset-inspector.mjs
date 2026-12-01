@@ -27,10 +27,24 @@ try {
   await page.click('#colliders');
   const info = await page.$eval('#metadata', element => element.textContent);
   assert.match(info, /meter \| \d+ vertices \| \d+ triangles/);
-  assert.match(info, /29 catalog geometries \/ 2 materials/);
+  assert.match(info, /88 catalog geometries \/ 4 materials/);
   const definition = JSON.parse(await page.$eval('#definition', element => element.textContent));
   assert.equal(definition.id, 'meter');
   assert.deepEqual(definition.collider.c, [[0, 0, 0.28]]);
+  const exported = await page.evaluate(async () => {
+    const click = HTMLAnchorElement.prototype.click;
+    let download;
+    HTMLAnchorElement.prototype.click = function () {
+      download = { filename: this.download, contents: fetch(this.href).then(response => response.json()) };
+    };
+    try {
+      document.getElementById('export').click();
+      return { filename: download.filename, contents: await download.contents };
+    } finally {
+      HTMLAnchorElement.prototype.click = click;
+    }
+  });
+  assert.deepEqual(exported, { filename: 'meter.json', contents: [definition] });
   await page.select('#asset', 'bin_over');
   const overflow = JSON.parse(await page.$eval('#definition', element => element.textContent));
   assert.equal(overflow.id, 'bin_over');
@@ -46,7 +60,76 @@ try {
   await page.select('#asset', 'fence-profile');
   assert.match(await page.$eval('#metadata', element => element.textContent), /13 wall types \| 5 panel styles/);
   await page.select('#asset', 'landmark-footprints');
-  assert.match(await page.$eval('#metadata', element => element.textContent), /31 footprints \| 3 parametric churches/);
+  assert.match(await page.$eval('#metadata', element => element.textContent), /166 footprints \| 3 parametric churches/);
+  for (const [id, summary] of [
+    ['traffic-car-bodies', /4 traffic car body profiles/],
+    ['traffic-presets', /21 traffic driving presets/],
+    ['garage-catalog', /7 garage vehicles \| 15 parts/],
+    ['carriageway-widths', /15 carriageway width defaults/],
+    ['street-surface-profile', /8 street surface layers/],
+    ['supermarket-signs', /16 supermarket signs/],
+    ['road-signage', /36 road sign definitions \| 5 markings/],
+  ]) {
+    await page.select('#asset', id);
+    assert.match(await page.$eval('#metadata', element => element.textContent), summary);
+  }
+  await page.select('#asset', 'parked-panda');
+  assert.match(await page.$eval('#metadata', element => element.textContent), /parked-panda \| [1-9]\d* vertices/);
+  assert.equal(await page.$eval('#colliders', element => element.disabled), false);
+  await page.select('#asset', 'cafe_set');
+  assert.equal(await page.$eval('#composition', element => element.hidden), false);
+  const chair = await page.$eval('#component', element =>
+    [...element.options].find(option => option.textContent.trim() === 'chair-left')?.value);
+  assert.ok(chair);
+  await page.select('#component', chair);
+  const selected = JSON.parse(await page.$eval('#component-details', element => element.textContent));
+  assert.match(selected.name, /chair-left$/);
+  assert.equal(selected.asset, 'cafe-chair');
+  assert.equal(selected.worldMatrix[12], -0.56);
+  assert.ok(selected.worldBounds);
+  await page.select('#asset', 'cafe-table');
+  await page.select('#variant', 'stone');
+  assert.match(await page.$eval('#metadata', element => element.textContent), /cafe-table:stone/);
+  await page.select('#asset', 'column-cuto-doric');
+  const column = await page.$eval('#definition', el => JSON.parse(el.textContent));
+  assert.equal(column.generator, 'column');
+  assert.equal(await page.$eval('#colliders', el => el.disabled), false);
+  assert.match(await page.$eval('#metadata', el => el.textContent), /1 collision footprint/);
+  assert.equal(await page.$eval('#architecture-parameters', el => el.hidden), false);
+  const dimensions = () => page.$eval('#metadata', el =>
+    el.textContent.split('\n').find(line => line.includes('m (X/Y/Z)')));
+  const before = await dimensions();
+  await page.$eval('#architecture-parameters', form => {
+    const field = form.querySelector('#parameter-values');
+    const parameters = JSON.parse(field.value);
+    parameters.plinthWidth = 6;
+    field.value = JSON.stringify(parameters);
+    form.requestSubmit();
+  });
+  assert.equal(await page.$eval('#profile-error', el => el.textContent), '');
+  assert.equal(await page.$eval('#definition', el => JSON.parse(el.textContent).profile.base[0].width), 6);
+  assert.notEqual(await dimensions(), before);
+  await page.click('#architecture-parameters button[type="reset"]');
+  assert.equal(await dimensions(), before);
+  await page.select('#asset', 'cuto-front-colonnade');
+  assert.ok(await page.$$eval('#component option', options => options.length > 7));
+  assert.equal(await page.$eval('#colliders', el => el.disabled), false);
+  assert.deepEqual(errors, []);
+  await page.select('#asset', 'landmark-capaci-memorial');
+  await page.waitForFunction(() => /[1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
+  assert.equal(await page.$eval('#colliders', element => element.disabled), false);
+  const stele = await page.$eval('#component', element =>
+    [...element.options].find(option => option.textContent.trim() === 'south-stele')?.value);
+  assert.ok(stele);
+  await page.select('#component', stele);
+  const frame = JSON.parse(await page.$eval('#component-details', element => element.textContent));
+  assert.equal(frame.worldMatrix.length, 16);
+  await page.select('#asset', 'player-rig-vespa');
+  await page.waitForFunction(() => /player-rig-vespa \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
+  assert.equal(await page.$eval('#composition', element => element.hidden), false);
+  assert.match(await page.$eval('#metadata', element => element.textContent), /2 collision circles/);
+  assert.ok(await page.$eval('#component', element =>
+    [...element.options].some(option => option.textContent.trim().startsWith('Front wheel'))));
   assert.deepEqual(errors, []);
   console.log('Asset Inspector renders the catalog and exposes geometry and collision data.');
 } finally {

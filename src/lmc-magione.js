@@ -10,21 +10,13 @@
 // Not verified: the north flank (the aisle bays are repeated there, the tall part is plain), the faces of the tall part and of the roof block that the photo does not show (plain), the depth of the roof block,
 // the middle of the back of the apse, any side apses (none drawn), the roofs, the cloister. No dome, lantern or tower over the crossing shows in the photos, so none is drawn beyond that flat block.
 import * as THREE from 'three';
-import { PI, bx, panel, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable } from './lmc-kit.js';
+import { PI, bx, panel, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, clipFacadeFront } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
-const MG = { id: 'w49769029', p: [659.8, 237, 665.1, 242.4, 670.8, 248.3, 683.5, 236.4, 685.2, 234.8, 693.8, 226.6, 691, 223.9, 691.2, 220.1, 688.9, 218, 685.2, 218.1, 682.4, 215.2, 673.3, 223.6] };
+const MG = FP.osmW49769029;
 const O = [665.3, 242.65], N = [-0.7165, 0.6975];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-function clipFront(pts, zmax) {   // the footprint cut off where it stands out in front of the front (Sutherland-Hodgman against z = zmax, keeping z <= zmax)
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 const FW = 15.8, HM = 10.4, HR = 13.9, APEX = 15.2, NX = 0.35, NHW = 3.8, NZ1 = -0.45;
 const TZ = -18.4, HT = 14.4, AH = 13.0;   // the tall eastern part: where it starts, its roof, the top of the apse
 const AW = 13.2, PW = 1.6, CW = 4.6, TW = AW + PW + CW;   // the east atlas, metres across: the tall wall, one apse face, one clerestory bay over plain ashlar
@@ -144,7 +136,7 @@ function buildMagione() {
   };
   const roof = (q, y, c) => prism('flat', q.map(v => W(v[0], v[1])), y, y + 0.12, { c });
   // the body under the aisle eaves (the footprint without the two points of the apse), then the nave and its low tile gable up to the tall part
-  const body = clipFront(pts.filter((_, i) => i !== 7 && i !== 8), -0.45);
+  const body = clipFacadeFront(pts.filter((_, i) => i !== 7 && i !== 8), -0.45, toLocal, toWorld);
   prism('mgSide', body, Math.min(gr.lo, y0) - 1.5, y0 + HM, { uvo: [0, -y0 / HM] });
   prism('flat', body, y0 + HM, y0 + HM + 0.12, { c: '#9c9283' });
   for (const s of [-1, 1]) { const x = NX + s * NHW; if (s > 0) run([x, NZ1], [x, TZ], HM, HR); else run([x, TZ], [x, NZ1], HM, HR); }

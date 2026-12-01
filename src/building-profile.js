@@ -45,7 +45,7 @@ function profileFields(value, fields, field, fail) {
 
 function validateTuning(tuning, styleIds, fail) {
   const fields = ['historicZones', 'historicStyles', 'postwarHeights', 'postwarWeights', 'namedColors',
-    'balconyHabits', 'streetGroundMix', 'groundModes', 'windowProfiles', 'surfaceColors'];
+    'balconyHabits', 'streetGroundMix', 'groundModes', 'windowProfiles', 'surfaceColors', 'roofProfile'];
   profileFields(tuning, fields, 'tuning', fail);
   tileList(tuning.historicZones, 'tuning.historicZones', fail, district);
   tileList(tuning.historicStyles, 'tuning.historicStyles', fail, key => styleIds.has(key));
@@ -98,11 +98,103 @@ function validateTuning(tuning, styleIds, fail) {
   const surfaceFields = ['canopyGlass', 'flatRoof', 'tiledRoof'];
   profileFields(tuning.surfaceColors, surfaceFields, 'tuning.surfaceColors', fail);
   for (const name of surfaceFields) if (!hexColor(tuning.surfaceColors[name])) fail('tuning.surfaceColors.' + name, 'expected a hex color');
+  validateRoofProfile(tuning.roofProfile, fail);
+}
+
+function validateRoofProfile(roof, fail) {
+  const field = 'tuning.roofProfile';
+  profileFields(roof, ['pitch', 'surfaces', 'tint'], field, fail);
+  const { pitch, surfaces, tint } = roof;
+  const pitchDimensions = ['maxArea', 'churchMultiplier', 'minRise', 'maxRise', 'risePerRun'];
+  profileFields(pitch, [...pitchDimensions, 'maxCorners', 'convexTolerance', 'heightCutoffs', 'probabilities', 'probabilityCap'],
+    field + '.pitch', fail);
+  for (const key of pitchDimensions) if (!positive(pitch[key])) fail(field + '.pitch.' + key, 'expected a positive dimension');
+  if (!Number.isInteger(pitch.maxCorners) || pitch.maxCorners < 3 || !nonnegative(pitch.convexTolerance) || pitch.minRise > pitch.maxRise) {
+    fail(field + '.pitch', 'invalid roof eligibility limits');
+  }
+  const orderedPair = (pair, check) => Array.isArray(pair) && pair.length === 2 && pair.every(check) && pair[0] < pair[1];
+  if (!orderedPair(pitch.heightCutoffs, positive) || !Array.isArray(pitch.probabilities) ||
+      pitch.probabilities.length !== 3 || !pitch.probabilities.every(probability) || !probability(pitch.probabilityCap)) {
+    fail(field + '.pitch.probabilities', 'expected probabilities for three ordered height classes');
+  }
+  const slots = ['industrial', 'ruin', 'beach', 'tiles', 'greyTiles', 'orthophotoFlat', 'orthophotoPitch'];
+  profileFields(surfaces, [...slots, 'terraceCutoffs', 'terraces', 'greyChurchProbability', 'flatUvScale', 'pitchUvScale'],
+    field + '.surfaces', fail);
+  for (const key of slots) if (!atlasTile(surfaces[key])) fail(field + '.surfaces.' + key, 'unknown roof atlas tile');
+  if (!orderedPair(surfaces.terraceCutoffs, probability) || !Array.isArray(surfaces.terraces) ||
+      surfaces.terraces.length !== 3 || !surfaces.terraces.every(atlasTile) || !probability(surfaces.greyChurchProbability) ||
+      !positive(surfaces.flatUvScale) || !positive(surfaces.pitchUvScale)) fail(field + '.surfaces', 'invalid roof surface policy');
+  const tintValues = ['flatBase', 'flatSpread', 'flatGreen', 'flatBlue', 'orthophotoBase', 'orthophotoSpread'];
+  profileFields(tint, [...tintValues, 'channelRange'], field + '.tint', fail);
+  for (const key of tintValues) if (!nonnegative(tint[key])) fail(field + '.tint.' + key, 'expected a nonnegative tint');
+  if (!orderedPair(tint.channelRange, positive)) fail(field + '.tint.channelRange', 'expected two ordered channel limits');
+}
+
+function validateBuildingOverrides(overrides, styleIds, fail) {
+  const index = value => Number.isSafeInteger(value) && value >= 0;
+  const range = (value, valid, allowEqual = false) => Array.isArray(value) && value.length === 2 &&
+    value.every(valid) && (allowEqual ? value[0] <= value[1] : value[0] < value[1]);
+  profileFields(overrides, Object.keys(overrides ?? {}), 'buildingOverrides', fail);
+  for (const [osmId, spec] of Object.entries(overrides)) {
+    const field = 'buildingOverrides.' + osmId;
+    if (!/^[wr]\d+(?:\.\d+)?$/.test(osmId)) fail(field, 'expected a baked OSM building ID');
+    profileFields(spec, ['name', 'style', 'floors', 'g0', 'nobH', 'win', 'balc', 'ground', 'corn',
+      'stone', 'col', 'grime', 'src', 'portal', 'walls', 'wtol'], field, fail);
+    for (const [key, valid] of Object.entries({
+      name: value => typeof value === 'string' && value.length > 0, style: value => styleIds.has(value),
+      floors: value => index(value) && value > 0, g0: positive, nobH: positive, corn: nonnegative, wtol: positive,
+      stone: value => typeof value === 'boolean', col: hexColor, grime: probability,
+      win: value => ['rect', 'arch', 'ped'].includes(value),
+      balc: value => ['every', 'alt', 'nobile', 'cont', 'none'].includes(value),
+      ground: value => ['shops', 'arcade', 'blind', 'rustic', 'mixed'].includes(value),
+      src: value => typeof value === 'string' && value.startsWith('https://'),
+    })) {
+      if (spec[key] !== undefined && !valid(spec[key])) fail(field + '.' + key, 'invalid facade override');
+    }
+    if (spec.portal !== undefined) {
+      profileFields(spec.portal, ['bay', 'wall'], field + '.portal', fail);
+      if (!index(spec.portal.bay) || (spec.portal.wall !== undefined && !index(spec.portal.wall))) {
+        fail(field + '.portal', 'expected a bay and optional wall index');
+      }
+    }
+    if (spec.walls === undefined) continue;
+    profileFields(spec.walls, Object.keys(spec.walls ?? {}), field + '.walls', fail);
+    for (const [edge, wall] of Object.entries(spec.walls)) {
+      const path = field + '.walls.' + edge;
+      if (!/^\d+$/.test(edge)) fail(path, 'expected a footprint edge index');
+      profileFields(wall, ['bays', 'bl', 'bal', 'canopy'], path, fail);
+      if (wall.bays !== undefined && (!index(wall.bays) || wall.bays === 0)) fail(path + '.bays', 'expected a positive bay count');
+      if (wall.bl !== undefined) {
+        profileFields(wall.bl, ['ground', 'nob', 'up', 'top'], path + '.bl', fail);
+        for (const [level, layers] of Object.entries(wall.bl)) {
+          if (!Array.isArray(layers) || !layers.length || !layers.every(atlasTile)) {
+            fail(path + '.bl.' + level, 'expected an ordered list of known atlas layers');
+          }
+        }
+      }
+      if (wall.bal !== undefined) {
+        if (!Array.isArray(wall.bal)) fail(path + '.bal', 'expected balcony runs');
+        for (const [i, run] of wall.bal.entries()) {
+          const entry = path + '.bal.' + i;
+          profileFields(run, ['f', 'k', 'w', 'dp', 'run'], entry, fail);
+          if (!range(run.f, index, true) || !range(run.k, index) ||
+            (run.w !== undefined && !positive(run.w)) || (run.dp !== undefined && !positive(run.dp)) ||
+            (run.run !== undefined && typeof run.run !== 'boolean')) fail(entry, 'invalid balcony run');
+        }
+      }
+      if (wall.canopy !== undefined) {
+        const canopy = wall.canopy;
+        profileFields(canopy, ['k', 'dy', 'dp'], path + '.canopy', fail);
+        if (!range(canopy.k, nonnegative) || (canopy.dy !== undefined && !Number.isFinite(canopy.dy)) ||
+          (canopy.dp !== undefined && !positive(canopy.dp))) fail(path + '.canopy', 'invalid glazed canopy');
+      }
+    }
+  }
 }
 
 export function validateBuildingProfile(definition, fail) {
   const fields = ['id', 'category', 'schemaVersion', 'generator', 'dependencies', 'palettes', 'styles', 'styleOrder',
-    'oldPalette', 'postwarRails', 'historicGround', 'townGround', 'repeatableGround', 'tuning'];
+    'oldPalette', 'postwarRails', 'historicGround', 'townGround', 'repeatableGround', 'tuning', 'buildingOverrides'];
   for (const field of Object.keys(definition)) if (!fields.includes(field)) fail(field, 'unknown building profile field');
   if (definition.generator !== 'facade-profile') fail('generator', 'expected facade-profile');
 
@@ -161,6 +253,7 @@ export function validateBuildingProfile(definition, fail) {
   tileWeights(definition.postwarRails, 'postwarRails', fail, atlasTile);
   tileList(definition.repeatableGround, 'repeatableGround', fail, groundTile);
   validateTuning(definition.tuning, styleIds, fail);
+  if (definition.buildingOverrides !== undefined) validateBuildingOverrides(definition.buildingOverrides, styleIds, fail);
 }
 
 export function prepareBuildingProfile(definition, makeColor) {
@@ -168,6 +261,7 @@ export function prepareBuildingProfile(definition, makeColor) {
   const tuning = definition.tuning;
   if (!tuning) throw new Error('Missing compiled building facade tuning. Regenerate the asset catalog.');
   return {
+    buildingOverrides: definition.buildingOverrides ?? {},
     palettes: Object.fromEntries(definition.palettes.map(([key, colors]) => [key, colors.map(makeColor)])),
     styles: Object.fromEntries(definition.styles),
     styleOrder: definition.styleOrder,
@@ -187,6 +281,15 @@ export function prepareBuildingProfile(definition, makeColor) {
       groundModes: Object.fromEntries(tuning.groundModes),
       windowProfiles: Object.fromEntries(tuning.windowProfiles),
       surfaceColors: Object.fromEntries(Object.entries(tuning.surfaceColors).map(([key, color]) => [key, makeColor(color)])),
+      roofProfile: {
+        ...tuning.roofProfile,
+        surfaces: {
+          ...tuning.roofProfile.surfaces,
+          ...Object.fromEntries(['industrial', 'ruin', 'beach', 'tiles', 'greyTiles', 'orthophotoFlat', 'orthophotoPitch']
+            .map(key => [key, LID[tuning.roofProfile.surfaces[key]]])),
+          terraces: tuning.roofProfile.surfaces.terraces.map(tile => LID[tile]),
+        },
+      },
     },
   };
 }

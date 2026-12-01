@@ -1,0 +1,18 @@
+[
+  {"input":{"name":"bare rectangle","points":[[0,0],[12,0],[12,8],[0,8]]},"expected":{"draws":1,"ridge":{"rise":1.68,"ax":1,"az":0,"ua":4,"ub":8,"vm":4}}},
+  {"input":{"name":"draw at low threshold","points":[[0,0],[12,0],[12,8],[0,8]],"draw":0.7},"expected":{"draws":1,"ridge":null}},
+  {"input":{"name":"first height boundary","points":[[0,0],[12,0],[12,8],[0,8]],"height":9,"draw":0.39},"expected":{"draws":1,"ridge":null}},
+  {"input":{"name":"second height boundary","points":[[0,0],[12,0],[12,8],[0,8]],"height":15,"draw":0.21},"expected":{"draws":1,"ridge":null}},
+  {"input":{"name":"church bias","points":[[0,0],[12,0],[12,8],[0,8]],"height":15,"draw":0.21,"style":{"pitch":1,"church":true}},"expected":{"draws":1,"ridge":{"rise":1.68,"ax":1,"az":0,"ua":4,"ub":8,"vm":4}}},
+  {"input":{"name":"local multiplier","points":[[0,0],[12,0],[12,8],[0,8]],"draw":0.9,"multiplier":3},"expected":{"draws":1,"ridge":{"rise":1.68,"ax":1,"az":0,"ua":4,"ub":8,"vm":4}}},
+  {"input":{"name":"capped multiplier","points":[[0,0],[12,0],[12,8],[0,8]],"draw":0.95,"multiplier":3},"expected":{"draws":1,"ridge":null}},
+  {"input":{"name":"courtyard","points":[[0,0],[12,0],[12,8],[0,8]],"holeCount":1},"expected":{"draws":0,"ridge":null}},
+  {"input":{"name":"area cutoff","points":[[0,0],[12,0],[12,8],[0,8]],"area":520},"expected":{"draws":0,"ridge":null}},
+  {"input":{"name":"missing pitch style","points":[[0,0],[12,0],[12,8],[0,8]],"style":{}},"expected":{"draws":0,"ridge":null}},
+  {"input":{"name":"concave shape","points":[[0,0],[12,0],[4,2],[12,8],[0,8]]},"expected":{"draws":0,"ridge":null}},
+  {"input":{"name":"narrow span","points":[[3,3],[15,3],[15,6],[3,6]]},"expected":{"draws":1,"ridge":null}},
+  {"input":{"name":"maximum rise","points":[[0,0],[18,0],[18,17],[0,17]]},"expected":{"draws":1,"ridge":{"rise":3.2,"ax":1,"az":0,"ua":8.5,"ub":9.5,"vm":8.5}}},
+  {"input":{"name":"rotated rectangle","points":[[71,-61],[80,-49],[72,-43],[63,-55]]},"expected":{"draws":1,"ridge":{"rise":2.1,"ax":0.6,"az":0.8,"ua":-1.2000000000000028,"ub":3.799999999999997,"vm":-88.4}}},
+  {"input":{"name":"equal edges","points":[[3,6],[3,-2],[11,-2],[11,6]]},"expected":{"draws":1,"ridge":{"rise":1.68,"ax":0,"az":-1,"ua":-2,"ub":-2,"vm":7}}},
+  {"input":{"name":"many vertices","points":[[12,0],[10.96254549171121,4.880839716909602],[8.029567276306299,8.917737905728732],[3.7082039324993694,11.412678195541842],[-1.25434155921184,11.93426274441928],[-5.999999999999997,10.392304845413264],[-9.708203932499368,7.0534230275096785],[-11.737771208805668,2.494940289813112],[-11.737771208805668,-2.494940289813109],[-9.70820393249937,-7.053423027509677],[-6.000000000000005,-10.392304845413262],[-1.2543415592118508,-11.934262744419279],[3.7082039324993668,-11.412678195541844],[8.029567276306302,-8.917737905728728],[10.96254549171121,-4.880839716909602]]},"expected":{"draws":0,"ridge":null}}
+]

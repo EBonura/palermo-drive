@@ -9,21 +9,13 @@
 // a cream stucco drum with four atlantes between paired columns, a salmon band, the dome tiled in rib bands of blue chains with fish scale fields in green, yellow and cream, a cream lantern with a cap, a ball and an iron cross.
 // Not verified and not drawn: the exact position of the dome along the nave (put over the middle), the tiles' real pattern (a pattern in those colours is painted), the statues (white silhouettes), the transepts, the roofs of the chapels (flat).
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, archBay, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, RNG } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, archBay, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, RNG, clipFacadeFront } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
-const CA = { id: 'w49773335', p: [-4.3, 523, 15.6, 488.4, 37.7, 501, 17.8, 535.6, 14.2, 533.5, 11.4, 538.5, 5.7, 538.7, -3.6, 532.1, 0.3, 525.5] };
+const CA = FP.osmW49773335;
 const O = [26.6, 494.7], N = [0.495, -0.869];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-function clipFront(pts, zmax) {
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 const FW = 25.4, FH = 21.4, FZ = -0.55, LO = 11.0, WING = 12.6, EAVE = 10.6, NAVE_EAVE = 13.4, NW = 8.4, DZ = -27, DR = 6.2;
 const OCHRE = '#b98a53', STONE = '#cfae7e', CREAM = '#e6d6b4', UPPER = '#d9c6a0';
 
@@ -102,7 +94,7 @@ function buildCarmine() {
   defMat('cmWall', 128, 256, [4.5, EAVE], (g, w, h) => paintWall(g, w, h, EAVE, false, 7321));
   defMat('caDome', 512, 256, [1, 1], paintDome);
   begin(y0);
-  const body = clipFront(pts, FZ - 0.2);
+  const body = clipFacadeFront(pts, FZ - 0.2, toLocal, toWorld);
   prism('cmWall', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
   prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#9b8f7d' });
   // the nave: two gable roofs, the one over the front bays and the one over the choir, with the square base of the dome between them

@@ -32,6 +32,7 @@
 // Not known and not drawn: the interiors (cells of the Steri, the vault of the Spasimo), the Steri court floor level and what stands in the arcades, the outer west front of the Spasimo (the photos show only the inner face of the west wall, level at the top, and the room behind it), the bridge over the moat of the castle, the south-east flank and the apse of the Catena (drawn like the north-west flank), its window count and bay spacing (read by eye), the low garden wall below its flank.
 import * as THREE from 'three';
 import { PI, bx, cyl, panel, part, prism, extrude, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, paintAshlar, pairsOf, groundRange, RNG, archBay, statue } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
 // ====================================================================================================
 // shared helpers
@@ -103,7 +104,7 @@ function merlons(e, y, c, o = {}) {   // square merlons with a gap each, built a
 // ====================================================================================================
 // 1. Palazzo Chiaramonte-Steri
 // ====================================================================================================
-const STERI = { id: 'r1291721.0', p: [755.1, -219.9, 764.6, -182.7, 798.9, -192.8, 788, -229.1, 765.2, -222.5], holes: [[769.3, -203.8, 771.7, -192.6, 780, -194, 785.5, -195.9, 782.3, -208.1]] };
+const STERI = FP.osmR1291721Part0;
 const SH = 20.0, SBW = 7.5, SGOLD = '#b99f74', SJOINT = '#8b7655';
 function sbase(g, w, h, seed) {   // the ashlar with the odd darker lava and the cleaner replaced blocks
   paintAshlar(g, w, h, SBW, SH, 0.52, 1.15, SGOLD, SJOINT, seed, 1.3, 0.1);
@@ -218,7 +219,7 @@ export const STERI_LM = { name: 'Palazzo Chiaramonte-Steri', x: 776, z: -206, ra
 // ====================================================================================================
 // 2. Chiesa di Santa Maria della Catena
 // ====================================================================================================
-const CAT = { id: 'w49772132', p: [705.6, -375.8, 709.4, -378.8, 708.2, -380.4, 734.2, -400.8, 737.3, -397.1, 740.2, -397.3, 743.2, -393.7, 742.7, -391.5, 744.5, -388.6, 741.1, -386.3, 741.8, -385, 738.6, -382.8, 722.8, -371.8, 726.1, -365.5, 721.2, -363.1, 718.2, -368.6, 714.3, -366, 710.2, -370.6] };
+const CAT = FP.osmW49772132;
 const CO = [705.6, -375.8], CN = [-0.748, 0.664];   // origin on the outline's west corner, +z out of the south-west end (the loggia), local x to the south-east
 const CFL = 2.6, CWALL = 8.2, CGOLD = '#c9b189', CJOINT = '#968262';   // the loggia floor over the street, the cornice over the floor
 const CXA = 0.6, CXB = 11.6, CZF = -5.3, CZB = -10.3;   // the loggia: between the two towers, front and back wall (set back so that the towers stand inside the outline)
@@ -382,7 +383,7 @@ export const CATENA = { name: 'Chiesa di Santa Maria della Catena', x: 724, z: -
 // ====================================================================================================
 // 3. Castello a Mare
 // ====================================================================================================
-const CAS = { id: 'w926609495', p: [503.4, -714.6, 508.9, -718.5, 508, -719.7, 509.1, -720.5, 514.6, -724.4, 520, -716.7, 523.6, -711.6, 528.7, -704.5, 521.6, -699.8, 520.1, -702, 516.4, -699.4, 517.2, -697.7, 510.7, -693.7, 507.9, -696.5, 501.9, -691.3, 503.5, -687.9, 499.9, -683.7, 499.4, -679.8, 489.4, -674, 471.9, -679.2, 475.2, -697.7, 476.2, -699, 479, -702.4, 492.8, -708.9, 495.7, -706.6, 501.5, -709.2, 501.6, -712.2] };
+const CAS = FP.osmW926609495;
 const CMT = 1.9;   // wall thickness of the ruined curtain
 function paintCasGate(g, w, h) {   // the gate front 8 m x 8.5 m: ashlar, the round arch cut in the geometry, voussoirs, two chain slots, a plaque
   const p = mkp(g, w, h, 8, 8.5, -4), { X, Y, sx, sy, R } = p;
@@ -441,7 +442,7 @@ export const CASTELLO = { name: 'Castello a Mare', x: 500, z: -700, radius: 40, 
 // ====================================================================================================
 // 4. Santa Maria dello Spasimo
 // ====================================================================================================
-const SPA = { id: 'r403706.0', p: [889.6, 181.3, 921.1, 154.9, 924.9, 157.4, 941.8, 145, 949.2, 149, 949.7, 155.9, 932.1, 173.9, 932.6, 180.3, 907, 200.3], holes: [[901.4, 181, 919.4, 165.7, 927.1, 174.2, 909.9, 189.6]] };
+const SPA = FP.osmR403706Part0;
 const SPT1 = 8.5, SPW = 12.2;   // top of the lower roofed tier outside, top of the nave walls
 // the inner faces of the long nave walls, two 5 m bays side by side on one canvas (left half the south wall, right half the north wall), SPW tall: rubble, a round chapel arch on dressed piers,
 // and high up a small rectangular window (south) or a round headed opening nearer the top (north)

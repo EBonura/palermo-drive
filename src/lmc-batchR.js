@@ -30,7 +30,8 @@
 //  statue of the Madonna on a bracket with a marble plaque beside it, shop doors, rust red drain pipes, a lantern. Not verified: the part of the front south of the church door beyond the rhythm of the
 //  windows; the third row of windows is only partly in frame, so its size is estimated and the eaves height is the baked one; the side and back walls stay plain.
 import * as THREE from 'three';
-import { PI, bx, box, cyl, cone, sphere, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, pyramid, paintAshlar, archShape, RNG } from './lmc-kit.js';
+import { PI, bx, box, cyl, cone, sphere, extrude, prism, flatRoof, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, pyramid, paintAshlar, archShape, RNG } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -75,12 +76,11 @@ const slab = (M, p, z0, z1, c, key = 'flat') => extrude(key, shapeOf(p), z1 - z0
 const face = (key, M, p, z0, z1, FW, FH, ox = 0, o = {}) => extrude(key, shapeOf(p), z1 - z0, { M, p: [0, 0, z0], uv: 'keep', uvk: [1 / FW, 1 / FH], uvo: [0.5 + ox / FW, 0], noao: true, ...o });
 const disc = (M, x, y, z, r, d, c, seg = 14, t0 = 0) => cyl('flat', r, r, d, seg, { M, p: [x, y, z], rx: PI / 2, c, t0, noao: true });
 const cross = (M, x, y, z, h, c = '#4a4036') => { bx('flat', M, x - 0.06, x + 0.06, y, y + h, z - 0.06, z + 0.06, { c, noao: true }); bx('flat', M, x - h * 0.28, x + h * 0.28, y + h * 0.62, y + h * 0.62 + 0.12, z - 0.06, z + 0.06, { c, noao: true }); };
-const flatRoof = (pts, y, c = '#9a948a') => prism('flat', pts, y, y + 0.14, { c, noao: true });
 
 // =====================================================================================================
 // Chiesa di Terrasanta
 // =====================================================================================================
-const TS = { id: 'w45407453', p: [-1450.7, -1626, -1426.9, -1637.6, -1423.4, -1636.9, -1418.3, -1623.5, -1431.3, -1618, -1443.8, -1612.8] };
+const TS = FP.osmW45407453;
 const TSW = 14.8, TSE = 17.0, TSA = 21.4, TSFH = 22, TSPINK = '#e0b598', TSGREY = '#bcb5aa', TSSTONE = '#aaa296';
 function tsCourses(g, p, x0, x1) { for (let y = 2.25; y < 8.2; y += 0.62) { p.R(x0, y, x1, y + 0.2, TSGREY); p.R(x0, y - 0.04, x1, y, 'rgba(80,45,30,0.25)'); } }
 function tsFront(g, w, h) {
@@ -165,7 +165,7 @@ function buildTerrasanta() {
 // =====================================================================================================
 // San Michele Arcangelo
 // =====================================================================================================
-const SM = { id: 'w97225599', p: [-1687.6, -2103.5, -1681.3, -2106.2, -1682.3, -2109.1, -1674.6, -2112.1, -1667.9, -2099.2, -1661.7, -2102, -1657.5, -2094.7, -1630.8, -2108.2, -1625, -2096.4, -1651.2, -2083.5, -1646.8, -2074.9, -1667.3, -2063.9] };
+const SM = FP.osmW97225599;
 const SMFW = 19.2, SMFH = 33, SMN = 6.55, SMNH = 22.2, SMTW = 2.15, SMTH = 32.1, SMLOW = 8.6, SMST = '#dcd3c0', SMTWR = '#e0dbcf';
 function smFront(g, w, h) {
   const p = paint(g, w, h, SMFW, SMFH), { R, circ, ring, line, X, Y } = p;
@@ -267,7 +267,7 @@ function buildSanMichele() {
 // =====================================================================================================
 // Maria Santissima Mediatrice
 // =====================================================================================================
-const MM = { id: 'w48849513', p: [-2398.6, 1531.7, -2395.1, 1539.9, -2398.8, 1543.6, -2401.5, 1546.7, -2399.8, 1551.1, -2397.3, 1556.7, -2392.2, 1557.9, -2386.3, 1556.6, -2377.3, 1578, -2381.5, 1580.5, -2378.8, 1585.4, -2355.9, 1575.2, -2358.5, 1569.9, -2361.5, 1570.9, -2371.4, 1548.9, -2367.9, 1546, -2366.2, 1542.6, -2366.1, 1537.6, -2369.9, 1533.2, -2372.7, 1531.9, -2379.9, 1532.7, -2383.7, 1525.3] };
+const MM = FP.osmW48849513;
 const MMFW = 25.4, MMFH = 26, MMTH = 25.4, MMEAVE = 14.2, MMCR = '#e2dac6', MMBE = '#c2b596';
 function mmFront(g, w, h) {
   const p = paint(g, w, h, MMFW, MMFH), { R, arch, poly } = p;
@@ -349,7 +349,7 @@ function buildMediatrice() {
 // =====================================================================================================
 // San Raffaele Arcangelo
 // =====================================================================================================
-const SR = { id: 'w81132103', p: [-957.5, 2007, -955.4, 2017.2, -946.5, 2022.3, -936.3, 2020.5, -934.3, 2017.8, -930.7, 2019.6, -927.7, 2012.6, -919.5, 2010.9, -917.8, 2016.7, -913.6, 2016.3, -914.2, 2013.4, -891.9, 2007.6, -893.2, 1998.1, -920.5, 2003.4, -921.7, 1998.6, -918.6, 1994.9, -913.5, 1996.7, -911.5, 1995.7, -907.5, 1997.3, -904.5, 1993.4, -907.9, 1991.1, -906.8, 1987.8, -930.5, 1973.4, -929.5, 1971.3, -936.7, 1967.7, -942.7, 1978.7, -936.4, 1981.4, -933.4, 1978.9, -922.8, 1985.9, -929.7, 1996.9, -934.8, 1992.3, -936.4, 1994.5, -939.1, 1995.5, -940.2, 1999.5, -949.9, 2000.7] };
+const SR = FP.osmW81132103;
 const SRC = [-943.2, 2007.5], SRLOW = 5.4, SRAP = 9.6, SRSIDE = 2 * 9.6 * Math.tan(PI / 8), SRCR = '#e8ddc0', SRYE = '#d8bd74', SRWING = 8.4;
 function srFace(g, w, h) {   // one face of the octagon: cream with the yellow frame that follows the chamfered top
   const p = paint(g, w, h, SRSIDE, 17.6), { poly } = p, a = SRSIDE / 2;
@@ -422,7 +422,7 @@ function buildRaffaele() {
 // =====================================================================================================
 // Santa Lucia Vergine Maria
 // =====================================================================================================
-const SL = { id: 'w82636565', p: [-259.3, -1726.6, -248.3, -1731.7, -242.9, -1722.1, -212.7, -1736, -204.5, -1719.1, -233.4, -1704.3, -227, -1691.5, -238.8, -1686.2, -245.7, -1700.1, -246.9, -1699.9] };
+const SL = FP.osmW82636565;
 const SLW = 12.1, SLEAVE = 17.4, SLTOP = 18.9, SLFH = 19.2, SLNAVE = 14.4, SLLOW = 6.4, SLWH = '#e4e1d8';
 function slCourses(R, x0, x1, y1) { for (let y = 0.9; y < y1; y += 0.52) R(x0, y, x1, y + 0.05, 'rgba(95,90,80,0.22)'); }
 function slFront(g, w, h) {
@@ -478,7 +478,7 @@ function buildSantaLucia() {
 // =====================================================================================================
 // Santa Caterina da Siena
 // =====================================================================================================
-const SC = { id: 'w279882644', p: [549, 331.3, 550.8, 335.3, 556.8, 348.6, 561.5, 346.4, 565, 353.9, 550.9, 359.8, 542.8, 340.7, 542.5, 339.9, 536.5, 326, 545.5, 321.8] };
+const SC = FP.osmW279882644;
 const SCW = 36.8, SCH = 15.2, SCX = (along) => along - 18.4, SCPL = '#d6c7a8', SCST = '#b7a78a';
 function scFront(g, w, h) {
   const p = paint(g, w, h, SCW, SCH), { R, poly, X, Y } = p;

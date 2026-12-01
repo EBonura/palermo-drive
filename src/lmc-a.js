@@ -8,6 +8,8 @@ import {
 import { FP } from './landmark-footprints.js';
 import { PITCH_Y } from './stadium-ground.js';
 import { buildCrowd } from './stadium-crowd.js';
+import { emitArchitecture } from './architecture/generators.js';
+import { landmarkPart, landmarkPartSink } from './architecture/landmark-parts.js';
 
 // grey-ochre limestone of the Pellegrino cliffs (the Utveggio footing; the Santuario has its own rock): mottled ochre and lichen-grey patches, short horizontal bedding cracks with a pale lip
 // under each, a few vertical joints and dark scrub specks. No long vertical streaks (they read as wood grain).
@@ -867,6 +869,8 @@ function sanCliff(M, y0) {
   }
   for (let k = 0; k < 18; k++) { const j = 1 + Math.floor(r() * (SAN_CLIFF.length - 2)), i = 4 + Math.floor(r() * 4), p = rows[i][j], q_ = 0.3 + r() * 0.45; sphere('flat', q_, { p: [p[0], p[1], p[2]], c: r() < 0.5 ? '#4f6234' : '#6a7444', ky: 0.6, seg: 6, noao: true }); }
 }
+const terraceStairs = landmarkPart('stairs-santa-rosalia-terrace');
+
 function buildSantuario() {
   initShared();
   const y0 = groundY(...SAN_P(-2, 0.4)), M = frame(SAN_MID[0], y0, SAN_MID[1], SAN_N[0], SAN_N[1]);
@@ -908,7 +912,7 @@ function buildSantuario() {
   // the terrace before the portal: five steps up between two runs of balustrade, with potted palms
   bx('flat', M, 0.2, 10.75, low, 1.4, -1.84, -1.15, { c: ST });
   bx('flat', M, 0.2, 2.4, low, 1.4, -1.15, -0.08, { c: ST }); bx('flat', M, 5.6, 10.75, low, 1.4, -1.15, -0.08, { c: ST });
-  for (let i = 0; i < 5; i++) bx('flat', M, 2.4, 5.6, low, 1.4 - (i + 1) * 0.26, -1.15 + i * 0.21, -1.15 + (i + 1) * 0.21, { c: i % 2 ? '#7d7565' : '#a69c89', noao: true });
+  emitArchitecture(terraceStairs, landmarkPartSink(M), 0, { base: low });
   for (const [a, b] of [[0.25, 2.35], [5.65, 8.4]]) balus(mul(M, tr((a + b) / 2, 1.4, -0.14)), b - a, 0.95);
   for (const u of [-3.2, -0.6, 1.2, 6.8]) { const t = u > 0 ? 1.4 : 0, v = u > 0 ? -0.75 : -0.9; cyl('flat', 0.28, 0.2, 0.45, 7, { M: mul(M, tr(u, t, v)), c: '#a85e40' }); for (let a = 0; a < 3; a++) panel('palm', 1.5, 1.0, { M: mul(M, tr(u, t + 0.35, v)), ry: a * PI / 3, noao: true }); }
   // the rock

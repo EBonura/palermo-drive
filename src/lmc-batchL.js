@@ -17,6 +17,7 @@
 //   the footprint is a four storey courtyard block), Notarbartolo w24890500 (named).
 // Not verified: Comitini's footprint (the OSM block may cover only part of the real palace), which end of the Notarbartolo front the taller volume stands at (not drawn), the back and side walls of all three, the Biondo corner pavilion's curved pediments (not drawn).
 import { PI, bx, box, cyl, extrude, begin, end, defMat, mul, tr, frame, prism, panel, pairsOf, groundRange, groundY, initShared, noiseDots, streaks, RNG } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 import * as THREE from 'three';
 
 // ---------- shared helpers ----------
@@ -52,7 +53,7 @@ const cenOf = pts => { let x = 0, z = 0; for (const p of pts) { x += p[0]; z += 
 // ====================================================================================================
 // 1. Teatro Biondo
 // ====================================================================================================
-const BI = { id: 'w143740363', p: [138.2, -211.3, 148.8, -214.3, 167.1, -171.1, 119.6, -167.8, 116.7, -175.2, 127.5, -178.8, 138.8, -182, 144.2, -184.6, 147.3, -188.6, 149.4, -192.5, 149.9, -196.3, 149.2, -200.7, 147, -204.4, 143.5, -207.7, 140.3, -210.6] };
+const BI = FP.osmW143740363;
 const BH = 16.8, BGF = 7.0, BNB = 15.2, BCW = 15, BWW = 15.95, BPITCH = 5.0;
 const B_STONE = '#d3bf98', B_LIGHT = '#e1d0aa', B_DARK = '#a68d66';
 function bGround(g, m, w0, w1, y1) {   // rusticated ground floor: grooved courses
@@ -186,8 +187,7 @@ export const BIONDO = { name: 'Teatro Biondo', x: 140, z: -191, radius: 45, skip
 // ====================================================================================================
 // 2. Palazzo Comitini
 // ====================================================================================================
-const CO = { id: 'r4779716.0', p: [117.5, 269.2, 127.6, 267.5, 144.7, 263.8, 156.8, 286.4, 139.8, 295.1, 141.8, 298.8, 137.3, 301.3, 133.2, 303.6, 132, 304.6, 131.6, 303.9, 129.6, 300.3, 134.6, 298.5, 130.3, 290.7, 126.4, 284.3, 129, 282.6, 117.1, 270.7],
-  holes: [[137.4, 287, 143.9, 283.9, 140.8, 278.2, 134.2, 281.9]] };
+const CO = FP.osmR4779716Part0;
 const CH = 19.6, CBW = 5.0, C_WHITE = '#e9e2d0', C_OCHRE = '#cf9f58', C_OCHRE_L = '#dbb374', C_IRON = '#1d1b1c';
 function cBalcony(g, m, cx, y, w, big) {   // a bellied iron balcony on stone brackets, drawn in front of the window
   const { R, X, Y, sx, sy } = m, hw = w / 2;
@@ -281,7 +281,7 @@ export const COMITINI = { name: 'Palazzo Comitini', x: 135, z: 282, radius: 35, 
 // ====================================================================================================
 // 3. Stazione di Palermo Notarbartolo
 // ====================================================================================================
-const NS = { id: 'w24890500', p: [-1692, -1808.2, -1688.9, -1809.2, -1668.7, -1815.4, -1679.4, -1848.6, -1689.9, -1881, -1698.5, -1878.3, -1710.3, -1874.6, -1713.1, -1873.7, -1704.1, -1846, -1768.3, -1825.6, -1766.5, -1820.3, -1764.9, -1815.3, -1700.9, -1835.8] };
+const NS = FP.osmW24890500;
 const NH = 11.7, NREC = 10.0, NGLASS = 7.4, NCAN = 8.5;
 function paintNGlass(g, w, h) {   // curtain wall: steel mullions, transoms, dark tinted glass with sky reflections and the warm light of the hall
   const T = 3.5, m = mk(g, w, h, T, NGLASS), { R, X, Y, sx, sy } = m;

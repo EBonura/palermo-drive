@@ -34,6 +34,7 @@
 //  Not verified: the bay count on Via Ruggero Settimo (seven, by its length and the part seen), which bay holds the doorway, the north side on Via Sperlinga and the courtyard (plain), shop signs.
 import * as THREE from 'three';
 import { PI, bx, box, cyl, sphere, extrude, prism, gridMesh, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, rail, RNG } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -115,7 +116,7 @@ const lid = (pts, y, c) => prism('flat', pts, y - 0.12, y, { c, noao: true });
 // =====================================================================================================
 // Palazzo Bonocore
 // =====================================================================================================
-const BO = { id: 'w86870881', p: [62.0, -12.6, 64.3, -5.9, 65.9, -1.1, 66.2, -0.2, 94.5, -3.8, 92.1, -15.3, 91.4, -18.5, 89.7, -26.9] };
+const BO = FP.osmW86870881;
 const BOH = 19.7, BOC = [1024, 512], BOS = [0, 0, 570, 256], BOW1 = [580, 0, 142, 256], BOW2 = [730, 0, 120, 256], BOK = [0, 256, 624, 256];
 const BOST = '#c8a774', BOTR = '#d6ba86', BOGR = '#a8a298', BOSH = '#5b3b35', BOPK = '#cbb197', BOPT = '#dcc6aa';
 const BOPW = [3.0, 7.15, 10.45, 13.9, 17.55, 21.0, 25.4], BOUW = [2.7, 6.75, 10.45, 13.6, 17.25, 21.05, 25.1];
@@ -211,7 +212,7 @@ function buildBonocore() {
 // =====================================================================================================
 // Palazzo Costantino di Napoli
 // =====================================================================================================
-const NA = { id: 'w279883469', p: [17.2, -29.2, 19.0, -23.7, 28.6, -28.8, 27.2, -31.5, 32.3, -33.9, 27.0, -44.1, 28.0, -44.6, 31.2, -46.3, 33.5, -41.9, 35.8, -43.2, 49.0, -18.3, 28.1, -7.2, 24.8, -9.3, 22.6, -10.2, 20.3, -10.8, 16.1, -11.1, 7.8, -25.9] };
+const NA = FP.osmW279883469;
 const NAH = 22.0, NAC = [768, 384], NAK = [0, 0, 437, 384], NAM = [445, 0, 313, 384];
 const NAOR = '#c98f55', NALT = '#ddb57c', NADK = '#a8723f', NACR = '#d7b986', NAGR = '#c6bcaa';
 const NAKB = [2.2, 6.15, 10.05, 13.95, 17.85, 21.6], NAMB = [2.15, 6.4, 10.65, 14.9];
@@ -384,8 +385,8 @@ const LANZA_WALLS = (() => {
 // =====================================================================================================
 // Palazzo Alliata di Pietratagliata
 // =====================================================================================================
-const AP = { id: 'w279887923', p: [79.6, -300.6, 79.0, -291.7, 81.7, -291.5, 81.2, -289.2, 70.5, -289.6, 70.8, -292.4, 64.2, -292.9, 64.2, -301.5] };
-const AT = { id: 'w279884877', p: [79.6, -300.6, 87.4, -300.1, 86.1, -291.2, 81.7, -291.5, 79.0, -291.7] };
+const AP = FP.osmW279887923;
+const AT = FP.osmW279884877;
 const APH = 15.2, ATH = 24.0, APC = [640, 384], APF = [0, 0, 336, 384], APS = [340, 0, 164, 384], APT = [508, 0, 132, 384];
 const APST = '#998d78', APLT = '#c2b499', APDK = '#5e5547', APTW = '#aa9c80';
 const APBI = [2.2, 5.1, 8.0, 10.9];   // the two light windows, u from the tower end
@@ -497,7 +498,7 @@ function buildAlliata() {
 // =====================================================================================================
 // Palazzo Francavilla
 // =====================================================================================================
-const FR = { id: 'w230569846', p: [-350.4, -593.4, -355.6, -603.3, -326.6, -618.3, -333.6, -631.7, -361.8, -617.1, -367.4, -627.7, -326.0, -649.2, -308.1, -615.3] };
+const FR = FP.osmW230569846;
 const FRH = 13.8, FRC = [1024, 576], FRS = [0, 0, 1024, 288], FRE = [0, 288, 768, 288], FRW = [770, 288, 226, 288];
 const FRRD = '#b9634c', FROC = '#c29a5e', FRLO = '#d5b278', FRDK = '#8a6a40', FRGR = '#cbc2ac';
 // bays: [u, kind] kind 't' triangle, 'a' curve, 'p' a plain shuttered window with the square one in the frieze above; q: quoin strips [u0, u1]

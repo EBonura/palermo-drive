@@ -32,6 +32,7 @@
 // Not built: Conservatorio di Musica (r1291641.0). Only its portal is clearly photographed and its place on the 85 m block could not be fixed; no photo found shows the street fronts for certain, so it stays generic.
 import * as THREE from 'three';
 import { PI, bx, box, cyl, cone, extrude, part, prism, lathe, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, streaks, pairsOf, groundRange, paintAshlar, archShape, RNG } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers
 const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
@@ -377,7 +378,8 @@ function buildGasometro() {
 // =====================================================================================================
 // Torre Sperlinga
 // =====================================================================================================
-const SP = { id: 'w25091496', p: [-1589.7, -2384.1, -1582.2, -2369.2, -1565.7, -2376.7, -1559.6, -2365.5, -1543.1, -2372.9, -1549.9, -2385.6, -1536.4, -2393.1, -1543.9, -2406.5, -1557.4, -2399.8, -1564.2, -2413.2, -1579.2, -2405.0, -1573.2, -2392.3], H: 60.6, n: 19 };
+const SP = FP.osmW25091496;
+const SP_FLOORS = 19;
 const SP_CV = [256, 64], spR = { L: [0, 0, 192, 64, 14, 3.19], P: [192, 0, 64, 64, 4.6, 3.19] };
 function spPaint(g, w, h) {
   g.fillStyle = '#ecebe5'; g.fillRect(0, 0, w, h);
@@ -396,39 +398,39 @@ function spPaint(g, w, h) {
 function buildSperlinga() {
   initShared();
   defMat('x2Sper', SP_CV[0], SP_CV[1], [14, 3.19], spPaint);
-  const P = pairsOf(SP.p), G = groundRange(P), y0 = G.lo, lo = y0 - 1.5, fh = SP.H / SP.n;
+  const P = pairsOf(SP.p), G = groundRange(P), y0 = G.lo, lo = y0 - 1.5, fh = SP.h / SP_FLOORS;
   begin(y0);
   // which corners point outward: an arm end is a face between two of them
   const area = P.reduce((a, p, i) => { const q = P[(i + 1) % P.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0);
   const convex = P.map((p, i) => { const a = P[(i + P.length - 1) % P.length], b = P[(i + 1) % P.length]; return ((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0])) * area > 0; });
-  prism('flat', P, lo, y0 + SP.H, { c: '#e4e2da' });
+  prism('flat', P, lo, y0 + SP.h, { c: '#e4e2da' });
   for (let i = 0; i < P.length; i++) {
     const j = (i + 1) % P.length, E = edge(P[i], P[j], P, y0), hl = E.l / 2;
     if (convex[i] && convex[j]) {
-      quadR('x2Sper', SP_CV, spR.L, E.M, -hl, hl, fh, SP.H, 0.06, 0, 1, 1, SP.n);
-      for (let k = 2; k <= SP.n; k++) bx('flat', E.M, -hl * 0.79, hl * 0.79, k * fh - 0.14, k * fh + 0.04, 0, 0.75, { c: '#f0efea', noao: true });
-      for (const s of [-1, 1]) bx('flat', E.M, s * hl - 0.35, s * hl + 0.35, 0, SP.H + 1.1, -0.35, 0.22, { c: '#eeede7' });
+      quadR('x2Sper', SP_CV, spR.L, E.M, -hl, hl, fh, SP.h, 0.06, 0, 1, 1, SP_FLOORS);
+      for (let k = 2; k <= SP_FLOORS; k++) bx('flat', E.M, -hl * 0.79, hl * 0.79, k * fh - 0.14, k * fh + 0.04, 0, 0.75, { c: '#f0efea', noao: true });
+      for (const s of [-1, 1]) bx('flat', E.M, s * hl - 0.35, s * hl + 0.35, 0, SP.h + 1.1, -0.35, 0.22, { c: '#eeede7' });
     } else {
       const n = Math.max(1, Math.round(E.l / 4.6)), bw = E.l / n;
-      for (let k = 0; k < n; k++) quadR('x2Sper', SP_CV, spR.P, E.M, -hl + k * bw, -hl + (k + 1) * bw, fh, SP.H, 0.05, 0, 1, 1, SP.n);
+      for (let k = 0; k < n; k++) quadR('x2Sper', SP_CV, spR.P, E.M, -hl + k * bw, -hl + (k + 1) * bw, fh, SP.h, 0.05, 0, 1, 1, SP_FLOORS);
     }
     // the ground floor and the parapet
     bx('flat', E.M, -hl, hl, 0, fh - 0.3, -0.05, 0.08, { c: '#8f8a80' }); bx('flat', E.M, -hl, hl, fh - 0.3, fh + 0.05, 0, 0.7, { c: '#e8e6de', noao: true });
-    bx('flat', E.M, -hl, hl, SP.H, SP.H + 0.9, -0.25, 0.06, { c: '#e9e8e1', noao: true });
+    bx('flat', E.M, -hl, hl, SP.h, SP.h + 0.9, -0.25, 0.06, { c: '#e9e8e1', noao: true });
   }
   // the round plant floor on the roof
   const DC = [-1560.9, -2390.0];
-  cyl('flat', 7.6, 7.6, 2.8, 20, { p: [DC[0], y0 + SP.H, DC[1]], c: '#d8d5cc', noao: true });
-  cyl('flat', 7.9, 7.9, 0.3, 20, { p: [DC[0], y0 + SP.H + 2.65, DC[1]], c: '#ecebe4', noao: true });
+  cyl('flat', 7.6, 7.6, 2.8, 20, { p: [DC[0], y0 + SP.h, DC[1]], c: '#d8d5cc', noao: true });
+  cyl('flat', 7.9, 7.9, 0.3, 20, { p: [DC[0], y0 + SP.h + 2.65, DC[1]], c: '#ecebe4', noao: true });
   const o = end('Torre Sperlinga');
-  o.userData.solids = [[SP.p, null, y0 + SP.H]];
+  o.userData.solids = [[SP.p, null, y0 + SP.h]];
   return o;
 }
 
 // =====================================================================================================
 // Ex Stazione Lolli
 // =====================================================================================================
-const LO = { id: 'w278802638', p: [-1347.0, -877.9, -1345.9, -878.4, -1320.1, -814.9, -1332.1, -810.3, -1358.0, -873.8] };
+const LO = FP.osmW278802638;
 const LO_O = [-1333.0, -846.65], LO_N = [0.9265, -0.3763];
 const LO_C0 = -17.5, LO_C1 = 12.5, LO_W = LO_C1 - LO_C0;   // the middle block along the front (local x, positive to the north)
 const LO_CV = [512, 384], loR = { C: [0, 0, 512, 262, 30, 14.5], W: [0, 266, 112, 118, 4.3, 9.2], K: [128, 266, 120, 80, 4.6, 3.1] };
@@ -516,7 +518,7 @@ function buildLolli() {
 // =====================================================================================================
 // Ippodromo della Favorita: the grandstand
 // =====================================================================================================
-const IP = { id: 'w280101532', p: [-1532.8, -3962.4, -1509.4, -3903.2, -1525.9, -3896.7, -1535.1, -3920.1, -1540.2, -3932.7, -1549.3, -3956.0] };
+const IP = FP.osmW280101532;
 const IP_O = [-1521.1, -3932.8], IP_N = [0.93, -0.3678];
 const IP_CV = [256, 160], ipR = [0, 0, 256, 160, 8, 5];
 function ipPaint(g, w, h) {
