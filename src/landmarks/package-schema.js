@@ -97,12 +97,16 @@ function parts(items, materials, footprint, regions, field, fail) {
     const path = field + '.' + i;
     const common = ['kind', 'material', 'tint', 'noAo'];
     const partFields = {
-      bounds: ['bounds', 'repeat', 'yaw', 'pitch', 'roll', 'bottomElevation'], box: ['at', 'atElevation', 'size', 'yaw', 'pitch', 'roll', 'ring'], panel: ['at', 'size', 'uvScale', 'uvOffset'],
-      triangles: ['vertices', 'uvScale', 'uvOffset'], prism: ['vertical', 'uvHeight', 'plan'], lathe: ['at', 'profile', 'segments'],
+      bounds: ['bounds', 'repeat', 'yaw', 'pitch', 'roll', 'bottomElevation'], box: ['at', 'atElevation', 'size', 'yaw', 'pitch', 'roll', 'ring'], panel: ['at', 'size', 'uvScale', 'uvOffset', 'centered'],
+      triangles: ['vertices', 'uvScale', 'uvOffset'], prism: ['vertical', 'uvHeight', 'plan'], lathe: ['at', 'profile', 'segments', 'start', 'sweep'],
       cylinder: ['at', 'atElevation', 'upper', 'lower', 'height', 'segments', 'open', 'localBase', 'yaw', 'pitch', 'roll', 'stretch', 'axis'], tube: ['points', 'radius'],
       shell: ['bottom', 'height', 'roofTint', 'corniceTint', 'foundation'],
       'cabin-atlas': [],
-      sphere: ['at', 'atElevation', 'radius', 'segments', 'yScale'],
+      sphere: ['at', 'atElevation', 'radius', 'segments', 'yScale', 'zScale'],
+      cone: ['at', 'radius', 'height', 'segments', 'pitch', 'roll', 'yaw'],
+      'profile-panel': ['at', 'outline', 'segments', 'uvScale', 'uvOffset'],
+      'notched-wall': ['at', 'left', 'bottom', 'crest', 'opening', 'control', 'door', 'depth', 'segments', 'uvScale', 'uvOffset'],
+      'hip-roof': ['eaves', 'ridge', 'eaveHeight', 'ridgeHeight', 'faces'],
       rail: ['size'], 'arch-relief': ['width', 'height', 'depth', 'segments'],
       'plan-cap': ['plan', 'elevation'],
       'arched-wall': ['wall', 'radius', 'spring', 'pointed', 'apex', 'depth', 'segments', 'uvScale', 'uvOffset'],
@@ -118,6 +122,7 @@ function parts(items, materials, footprint, regions, field, fail) {
     if (kind === 'rail' && item.material !== 'rail') fail(path + '.material', 'expected the shared iron rail material');
     if (item.noAo !== undefined && typeof item.noAo !== 'boolean') fail(path + '.noAo', 'expected a boolean');
     if (item.at !== undefined && !vector(item.at, 3)) fail(path + '.at', 'expected local X/Y/Z coordinates');
+    if (item.centered !== undefined && typeof item.centered !== 'boolean') fail(path + '.centered', 'expected a boolean');
     if (item.atElevation !== undefined) {
       if (!item.at || item.at[1] !== 0) fail(path + '.atElevation', 'expected world X/Z placement with a zero Y placeholder');
       elevation(item.atElevation, path + '.atElevation', fail, regions);
@@ -127,7 +132,7 @@ function parts(items, materials, footprint, regions, field, fail) {
       validateSculpturalPart(item, path, fail);
     } else if (Object.prototype.hasOwnProperty.call(ruinedPartFields, kind)) {
       validateRuinedPart(item, path, fail, {
-        finite, pair, ring,
+        finite, pair, ring, vector,
         validateElevation(spec, field) {
           elevation(spec, field, fail, regions);
           if (spec.footprint && !footprint) fail(field + '.footprint', 'expected a footprint');
@@ -158,6 +163,8 @@ function parts(items, materials, footprint, regions, field, fail) {
       if (!Array.isArray(item.profile) || item.profile.length < 2 || item.profile.length > 64 ||
         !item.profile.every(point => pair(point) && point[0] >= 0) ||
         !positiveInt(item.segments) || item.segments < 3 || item.segments > 128) fail(path, 'invalid bounded lathe profile');
+      if ((item.start !== undefined && !finite(item.start)) ||
+        (item.sweep !== undefined && (!isPositive(item.sweep) || item.sweep > Math.PI * 2))) fail(path, 'invalid lathe arc');
     } else if (kind === 'cylinder') {
       const { upper, lower, height, segments, open, localBase } = item;
       if (![upper, lower, height].every(finite) || upper < 0 || lower < 0 || upper + lower === 0 || height <= 0 ||
@@ -178,12 +185,35 @@ function parts(items, materials, footprint, regions, field, fail) {
         !item.points.every(point => vector(point, 3)) || !isPositive(item.radius)) fail(path, 'invalid tube centerline or radius');
     } else if (kind === 'sphere') {
       if (!isPositive(item.radius) || !positiveInt(item.segments) || item.segments < 3 || item.segments > 128 ||
-        (item.yScale !== undefined && !isPositive(item.yScale))) {
+        [item.yScale, item.zScale].some(scale => scale !== undefined && !isPositive(scale))) {
         fail(path, 'invalid bounded sphere profile');
+      }
+    } else if (kind === 'cone') {
+      if (![item.radius, item.height].every(isPositive) || !positiveInt(item.segments) || item.segments < 3 || item.segments > 128) {
+        fail(path, 'invalid bounded cone profile');
       }
     } else if (kind === 'arch-relief') {
       if (![item.width, item.height, item.depth].every(isPositive) || item.height < item.width / 2 ||
         !positiveInt(item.segments) || item.segments > 128) fail(path, 'invalid arched relief dimensions');
+    } else if (kind === 'profile-panel') {
+      if (!ring(item.outline) || !positiveInt(item.segments) || item.segments > 128) fail(path, 'invalid bounded planar profile');
+    } else if (kind === 'notched-wall') {
+      if (!finite(item.left) || !finite(item.bottom) || !ring(item.crest) || !vector(item.opening, 4) ||
+        !vector(item.door, 3) || !isUnitInterval(item.control) || !positiveInt(item.segments) || item.segments > 128 ||
+        (item.depth !== undefined && !isPositive(item.depth))) fail(path, 'invalid notched wall profile');
+      const [left, right, spring, apex] = item.opening;
+      const [west, east, lintel] = item.door;
+      if (!(item.left < west && west < east && east < left && left < right && spring > item.bottom && apex > spring && lintel > item.bottom)) {
+        fail(path, 'expected a door beside a wider arched opening above the wall base');
+      }
+    } else if (kind === 'hip-roof') {
+      if (!ring(item.eaves) || !Array.isArray(item.ridge) || !item.ridge.length || item.ridge.length > 64 || !item.ridge.every(pair) ||
+        !finite(item.eaveHeight) || !finite(item.ridgeHeight) || item.ridgeHeight <= item.eaveHeight) fail(path, 'invalid eaves or ridge');
+      const length = item.eaves.length + item.ridge.length;
+      if (!Array.isArray(item.faces) || !item.faces.length || item.faces.length > 128 || !item.faces.every(face =>
+        Array.isArray(face) && face.length >= 3 && face.length <= 16 && face.every(i => Number.isInteger(i) && i >= 0 && i < length))) {
+        fail(path + '.faces', 'expected bounded roof faces indexing eaves and ridge');
+      }
     } else if (kind === 'plan-cap') {
       if (!ring(item.plan)) fail(path + '.plan', 'expected a bounded world-space plan');
       elevation(item.elevation, path + '.elevation', fail, regions);
@@ -345,7 +375,7 @@ export function validateLandmarkPackage(definition, fail) {
   }
   if (definition.elevation.footprint && !footprint) fail('elevation.footprint', 'expected a footprint');
   if (definition.elevation.base) fail('elevation.base', 'the model elevation cannot depend on itself');
-  if (definition.materialLibrary !== undefined && !['monument-atlas', 'coastal-facades', 'historic-gate', 'ruined-masonry'].includes(definition.materialLibrary)) {
+  if (definition.materialLibrary !== undefined && !['monument-atlas', 'coastal-facades', 'historic-gate', 'ruined-masonry', 'round-two-gates'].includes(definition.materialLibrary)) {
     fail('materialLibrary', 'unknown landmark material library');
   }
   const materialKeys = new Set(['flat', 'stone', 'plaster', 'tufa', 'marble', 'tile', 'lead', 'red', 'earth', 'rock', 'dark', 'rail']);
@@ -361,6 +391,11 @@ export function validateLandmarkPackage(definition, fail) {
     for (const key of ['grFront', 'grWing', 'grVault']) materialKeys.add(key);
   }
   if (definition.materialLibrary === 'ruined-masonry') materialKeys.add('g2Rubble');
+  if (definition.materialLibrary === 'round-two-gates') {
+    materialKeys.add('g1VicF');
+    materialKeys.add('g1LeoF');
+    materialKeys.add('g1MazF');
+  }
   if (definition.layout !== undefined || definition.shoreProfile !== undefined) {
     shoreline(definition, fail);
     materialKeys.add('mnCabW');
@@ -433,9 +468,16 @@ export function validateLandmarkPackage(definition, fail) {
         }
         if (local.inset !== undefined) {
           const field = path + '.frame.local.inset';
-          validateFields(local.inset, ['at', 'pitch'], field, fail);
+          validateFields(local.inset, ['at', 'pitch', 'turn'], field, fail);
           if (!vector(local.inset.at, 3) || (local.inset.pitch !== undefined && !finite(local.inset.pitch))) {
             fail(field, 'expected a local inset and optional tilt');
+          }
+          if (local.inset.turn !== undefined) {
+            const { turn } = local.inset;
+            validateFields(turn, ['yaw', 'pivot'], field + '.turn', fail);
+            if (local.inset.pitch !== undefined || !finite(turn.yaw) || !vector(turn.pivot, 3)) {
+              fail(field + '.turn', 'expected a local Y-axis turn around a pivot');
+            }
           }
         }
       }
@@ -444,7 +486,7 @@ export function validateLandmarkPackage(definition, fail) {
     if (group.parts !== undefined) parts(group.parts, materialKeys, footprint, regions, path + '.parts', fail);
     else if (!reused.has(group.component)) fail(path + '.component', 'unknown landmark component');
     const activeParts = group.parts ?? definition.components[group.component];
-    if (group.frame && activeParts.some(item => ['prism', 'shell', 'plan-cap', 'rock-outcrop', 'ruined-wall'].includes(item.kind) || item.atElevation)) {
+    if (group.frame && activeParts.some(item => ['prism', 'shell', 'plan-cap', 'hip-roof', 'rock-outcrop', 'ruined-wall', 'rubble-apron'].includes(item.kind) || item.atElevation)) {
       fail(path + '.frame', 'footprint prisms already use world coordinates');
     }
     const cabin = definition.layout?.pattern === 'cabins';

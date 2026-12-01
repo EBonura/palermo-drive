@@ -3,7 +3,7 @@ export const sculpturalPartFields = {
   limb: ['ends', 'radii', 'segments'],
   ellipsoid: ['at', 'radii', 'detail', 'pitch', 'roll'],
   torus: ['at', 'radius', 'tube', 'segments', 'pitch', 'yaw', 'roll'],
-  'extruded-polygon': ['at', 'outline', 'depth', 'segments', 'close', 'pitch', 'yaw', 'roll'],
+  'extruded-polygon': ['at', 'outline', 'depth', 'segments', 'close', 'pitch', 'yaw', 'roll', 'archedHoles', 'keepUv', 'uvScale'],
 };
 
 const finite = value => Number.isFinite(value) && Math.abs(value) <= 100000;
@@ -22,7 +22,11 @@ const valid = {
     tuple(item.segments, 2) && item.segments.every(value => count(value, 3, 128)),
   'extruded-polygon': item => Array.isArray(item.outline) && count(item.outline.length, 3, 128) &&
     item.outline.every(point => tuple(point, 2)) && dimension(item.depth) &&
-    (item.segments === undefined || count(item.segments, 1, 128)) && (item.close === undefined || typeof item.close === 'boolean'),
+    (item.segments === undefined || count(item.segments, 1, 128)) && (item.close === undefined || typeof item.close === 'boolean') &&
+    (item.keepUv === undefined || typeof item.keepUv === 'boolean') &&
+    (item.uvScale === undefined || tuple(item.uvScale, 2)) &&
+    (item.archedHoles === undefined || (Array.isArray(item.archedHoles) && item.archedHoles.length <= 16 &&
+      item.archedHoles.every(hole => tuple(hole, 4) && dimension(hole[2]) && hole[3] > hole[2]))),
 };
 
 export function validateSculpturalPart(item, path, fail) {

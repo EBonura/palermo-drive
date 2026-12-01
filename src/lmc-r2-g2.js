@@ -333,48 +333,6 @@ function buildVergineMaria() {
 }
 function pointedRound(a, h) { const p = [[-a, 0]]; for (let i = 0; i <= 6; i++) { const t = PI - i / 6 * PI; p.push([Math.cos(t) * a, h - a + Math.sin(t) * a]); } p.push([a, 0]); return p; }
 
-// =====================================================================================================
-// Torre di Fuori
-// =====================================================================================================
-const FU = FP.osmW631345670;
-function buildFuori() {
-  initShared(); defRubble();
-  const pts = pairsOf(FU.p), gr = groundRange(pts), lo = gr.lo - 1.5, g = gr.hi;
-  begin(gr.lo);
-  const [c0, c1, c2, c3] = pts, mid = [(c0[0] + c2[0]) / 2, (c0[1] + c2[1]) / 2];
-  const lerp = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-  // the slope of fallen stone: an uneven heap from the footprint up round the walls, with loose blocks on it
-  const r = RNG(7701), rows = [[], [], [], []];
-  for (let i = 0; i < 4; i++) for (let k = 0; k < 5; k++) {
-    const p = lerp(pts[i], pts[(i + 1) % 4], k / 5);
-    rows[0].push([p[0], groundY(p[0], p[1]) - 0.6, p[1]]);
-    for (const [j, f, y, dy] of [[1, 0.86, 0.5, 1.7], [2, 0.7, 2.0, 2.4], [3, 0.52, 3.2, 2.2]]) { const w = lerp(mid, p, f + (r() - 0.5) * 0.18); rows[j].push([w[0], g + y + r() * dy, w[1]]); }
-  }
-  rows.push(rows[0].map(() => [mid[0], g + 3.8, mid[1]]));
-  const a = V(...rows[0][0]), n = V(...rows[0][1]).sub(a).cross(V(...rows[1][1]).sub(a));
-  gridMesh('g2Rubble', rows, (i, j, p) => [j * 0.7, i * 0.6 + p[1] / 9], { wrap: true, flip: n.x * (a.x - mid[0]) + n.z * (a.z - mid[1]) < 0, c: '#bdb6a6', noao: true });
-  for (let i = 0; i < 9; i++) { const q0 = rows[1 + (i % 2)][(i * 7 + 2) % 20], sz = 0.7 + r() * 0.9; box('g2Rubble', sz, sz * 0.7, sz * 0.8, { p: [q0[0], q0[1] - 0.15, q0[2]], ry: r() * 3, rz: (r() - 0.5) * 0.7, c: '#cbc4b4', noao: true }); }
-  const q = pts.map(p => lerp(mid, p, 0.66)), [q0, q1, q2, q3] = q, s = area(q) > 0 ? 1 : -1;
-  // north east: the tall battered mass; its ends turn a little way down the north west and south east sides
-  broken([lerp(q0, q1, 0.7), q1, q2, lerp(q2, q3, 0.14)], { t: 2.0, y0: g + 2.0, side: s, step: 2.4, batter: [0.75, g + 8], top: (x, z, k) => g + [11.8, 13.0, 13.9, 13.2, 13.6, 12.6, 13.0, 11.4, 10.4][k % 9], c: '#d0c8b6' });
-  // south east: the wall with the two round arches open to the sky
-  const A = lerp(q2, q3, 0.12), Bq = lerp(q2, q3, 0.76), ex = Bq[0] - A[0], ez = Bq[1] - A[1], L = Math.hypot(ex, ez), nx = s * ez / L, nz = -s * ex / L;
-  const M = frame((A[0] + Bq[0]) / 2, g + 3, (A[1] + Bq[1]) / 2, nx, nz), ne = Math.sign(V(A[0], g, A[1]).applyMatrix4(M.clone().invert()).x) || 1;
-  const sh = shapeOf([[-L / 2, -1], [L / 2, -1], ...(ne > 0 ? [[L / 2, 9.6], [2.0, 9.9], [0.7, 9.2], [-1.4, 9.4], [-2.4, 8.4], [-L / 2, 6.2]] : [[L / 2, 6.2], [2.4, 8.4], [1.4, 9.4], [-0.7, 9.2], [-2.0, 9.9], [-L / 2, 9.6]])]);
-  const hole = (x, y, a_, h) => { const p = new THREE.Path(); p.moveTo(x - a_, y); p.lineTo(x - a_, y + h - a_); p.absarc(x, y + h - a_, a_, PI, 0, true); p.lineTo(x + a_, y); p.lineTo(x - a_, y); sh.holes.push(p); };
-  hole(-ne * 0.7, 4.7, 1.55, 3.7); hole(ne * 1.9, 6.6, 0.65, 1.8);
-  extrude('g2Rubble', sh, 1.2, { M, p: [0, 0, -1.2], uv: 'keep', uvk: [0.25, 0.25], c: '#dbd3c2', noao: true });
-  // south west: a broken stump; north west: a low remnant
-  broken([lerp(q2, q3, 0.9), q3, lerp(q3, q0, 0.28)], { t: 1.3, y0: g + 2.0, side: s, step: 1.6, top: (x, z, k) => g + [6.4, 8.6, 9.6, 7.8, 6.0][k % 5], c: '#c0b9a8' });
-  broken([lerp(q3, q0, 0.6), q0, lerp(q0, q1, 0.66)], { t: 1.2, y0: g + 1.5, side: s, step: 2.2, top: ragged(g + 5.8, 1.1, 7702), c: '#c0b9a8' });
-  const o = end('Torre di Fuori');
-  o.userData.solids = [[FU.p, null, g + 4]];
-  return o;
-}
-
-// =====================================================================================================
-// Torre di Dentro
-// =====================================================================================================
 const DENTRO = 'landmark-torre-di-dentro';
 TREE_CLEAR.push([-2128.4, 1020.6, 9.5], [-2128.8, 1008, 6],
   ...getLandmarkPackage(DENTRO).placement.clearTrees.map(circle => circle.slice()));
@@ -386,6 +344,6 @@ export const R2_G2 = [
   landmarkPackage('landmark-torre-addaura'),
   landmarkPackage('landmark-torre-del-rotolo'),
   { name: 'Torre della Tonnara di Vergine Maria', x: 645, z: -5561, radius: 40, skipIds: [VM.id], build: buildVergineMaria, walls: openSegs(VMFOOT) },
-  { name: 'Torre di Fuori', x: -11017, z: -10568, radius: 20, skipIds: [FU.id], build: buildFuori },
+  landmarkPackage('landmark-torre-di-fuori'),
   landmarkPackage(DENTRO),
 ];

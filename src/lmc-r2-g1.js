@@ -28,7 +28,7 @@
 //  a tall palm over it. Height from a single street frame, about 10 m (rough). Not verified: the garden inside, the east end of the north face, the tree positions. The Wikidata point of "Mura di Palermo" lies on
 //  the walls of the Palazzo Reale at Piazza Indipendenza, which the map data already draws; they are unchanged.
 import * as THREE from 'three';
-import { PI, bx, box, cyl, cone, sphere, lathe, extrude, prism, part, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, RNG } from './lmc-kit.js';
+import { PI, bx, cyl, sphere, lathe, extrude, part, gridMesh, begin, end, mul, tr, rotY, frame, groundY, initShared, RNG } from './lmc-kit.js';
 import { TREE_CLEAR } from './tree-clear.js';
 import { landmarkPackage } from './landmarks/package-builder.js';
 import { emitArchitecture } from './architecture/generators.js';
@@ -36,18 +36,6 @@ import { landmarkPart, landmarkPartSink } from './architecture/landmark-parts.js
 
 // ---- shared helpers
 const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
-// a flat painted face: the shape's own metres pick the part of a canvas that covers FW x FH metres (x centred, y up from the ground)
-const face = (key, M, shape, z, FW, FH, uo = 0.5) => part(key, new THREE.ShapeGeometry(shape, 6), { M: mul(M, tr(0, 0, z)), uv: 'keep', uvk: [1 / FW, 1 / FH], uvo: [uo, 0], noao: true });
-// canvas painter in metres
-function painter(g, w, h, FW, FH, x0 = -FW / 2) {
-  const sx = w / FW, sy = h / FH, X = x => (x - x0) * sx, Y = y => h - y * sy;
-  const R = (a, b, c, d, col) => { g.fillStyle = col; g.fillRect(X(a), Y(d), (c - a) * sx, (d - b) * sy); };
-  const poly = (p, col) => { g.fillStyle = col; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); g.closePath(); g.fill(); };
-  const line = (a, b, c, d, t, col) => { g.strokeStyle = col; g.lineWidth = Math.max(1, t * sx); g.beginPath(); g.moveTo(X(a), Y(b)); g.lineTo(X(c), Y(d)); g.stroke(); };
-  const arch = (x, y0, y1, ww, col) => { const r = ww / 2; g.fillStyle = col; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.ellipse(X(x), Y(y1 - r), r * sx, r * sy, 0, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const blob = (x, y, rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(X(x), Y(y), rx * sx, ry * sy, 0, 0, 2 * PI); g.fill(); };
-  return { R, poly, line, arch, blob, X, Y, sx, sy };
-}
 // the outline of a thing standing before a frame, as wall segments in world metres
 const wallsOf = (M, L) => { const P = L.map(([x, z]) => new THREE.Vector3(x, 0, z).applyMatrix4(M)); return P.slice(1).map((b, i) => [P[i].x, P[i].z, b.x, b.z]); };
 const pathWalls = (P) => P.slice(1).map((b, i) => [P[i][0], P[i][1], b[0], b[1]]);
@@ -87,276 +75,6 @@ function bars(M, x0, x1, y0, y1, z, step = 0.22, c = '#26242a') {
   for (const y of [y0 + 0.15, y1 - 0.3]) bx('flat', M, x0, x1, y, y + 0.06, z - 0.03, z + 0.03, { c, noao: true });
 }
 
-// =====================================================================================================
-// Porta di Vicari: the two fronts
-// =====================================================================================================
-const VW = 5.8, VH = 20.1, VOCH = '#caa674', VDARK = '#ab8d66', VGREY = '#b4ac9c';
-const VIC_E = { c: [338.84, 613.1], depth: 2.7 }, VIC_W = { c: [321.5, 619.66], depth: 1.6 }, VN = [0.413, 0.911];
-function vicFront(g, w, h) {
-  const p = painter(g, w, h, VW, VH), { R, arch, line } = p;
-  g.fillStyle = VOCH; g.fillRect(0, 0, w, h);
-  noiseDots(g, w, h, 900, 2.2, 5101, ['rgba(120,85,50,0.10)', 'rgba(255,240,205,0.10)']);
-  const r = RNG(5102);
-  for (let i = 0; i < 26; i++) p.blob(-2.9 + r() * 5.8, r() * r() * 4.4, 0.2 + r() * 0.55, 0.12 + r() * 0.45, r() < 0.5 ? 'rgba(232,216,184,0.55)' : 'rgba(110,80,50,0.28)');   // peeled render at the foot
-  // the niche between the columns: a moulded frame, the hollow in shade on its upper left, a sill
-  arch(0, 5.55, 10.85, 3.15, '#dcba88'); arch(0, 5.55, 10.55, 2.6, '#a98a62'); arch(0.22, 5.55, 10.3, 2.15, '#c09c6c');
-  R(-1.85, 5.3, 1.85, 5.58, '#dcbb8a'); R(-1.85, 5.1, 1.85, 5.3, 'rgba(70,45,25,0.35)'); R(-1.55, 8.9, -1.25, 9.1, '#dcbb8a'); R(1.25, 8.9, 1.55, 9.1, '#dcbb8a');
-  // entablature: architrave lines, the frieze with triglyphs and three carved panels, shadow under the cornice
-  R(-VW / 2, 12.35, VW / 2, 13.3, '#c2a070'); R(-VW / 2, 12.78, VW / 2, 12.86, 'rgba(70,45,25,0.35)'); R(-VW / 2, 13.2, VW / 2, 13.34, '#dcbd8c');
-  R(-VW / 2, 13.34, VW / 2, 14.5, '#bd9c6e');
-  for (let i = 0; i < 4; i++) { const x = -2.45 + i * 1.633; for (let k = -1; k <= 1; k++) R(x + k * 0.15 - 0.04, 13.4, x + k * 0.15 + 0.04, 14.4, 'rgba(75,50,28,0.5)'); }
-  for (const x of [-1.63, 0, 1.63]) {
-    R(x - 0.52, 13.4, x + 0.52, 14.44, '#cfb085'); R(x - 0.44, 13.48, x + 0.44, 14.36, '#9f8360');
-    for (let k = 0; k < 16; k++) p.blob(x - 0.36 + r() * 0.72, 13.58 + r() * 0.68, 0.06 + r() * 0.13, 0.05 + r() * 0.1, r() < 0.55 ? '#c9ab80' : '#7e6648');
-  }
-  R(-VW / 2, 14.3, VW / 2, 14.5, 'rgba(60,40,22,0.4)');
-  // the wall behind the balusters, in shade
-  R(-2.05, 17.0, 2.05, 19.05, '#8d7352'); R(-2.05, 18.7, 2.05, 19.05, '#6e5a40');
-  streaks(g, w, h, 40, 5103, 0.16, 60, '55,38,22');
-  line(-VW / 2, 3.45, VW / 2, 3.45, 0.08, 'rgba(70,45,25,0.4)');
-}
-// one front in the frame M; east = the pylon with the plaque, depth = how far its block runs back
-function vicPylon(M, depth, east) {
-  bx('flat', M, -VW / 2, VW / 2, -0.8, 19.1, -depth, -0.05, { c: '#c4a274' });
-  face('g1VicF', M, shapeOf([[-VW / 2, -0.5], [VW / 2, -0.5], [VW / 2, 19.4], [-VW / 2, 19.4]]), 0, VW, VH);
-  for (const s of [-1, 1]) {
-    const x = s * 2.0;
-    bx('flat', M, x - 0.95, x + 0.95, -0.6, 0.65, 0, 0.98, { c: VDARK }); bx('flat', M, x - 0.84, x + 0.84, 0.65, 3.15, 0, 0.86, { c: '#c09d6e' }); bx('flat', M, x - 0.95, x + 0.95, 3.15, 3.45, 0, 0.98, { c: '#d3b48a' });
-    bx('flat', M, x - 0.72, x + 0.72, 3.45, 3.75, 0, 1.02, { c: '#cfae80', noao: true }); cyl('flat', 0.62, 0.68, 0.28, 12, { M, p: [x, 3.75, 0.4], c: '#d2b184', open: true, noao: true });
-    cyl('flat', 0.47, 0.57, 7.9, 10, { M, p: [x, 4.0, 0.4], c: '#cfac7b', open: true, noao: true });
-    cyl('flat', 0.62, 0.5, 0.25, 12, { M, p: [x, 11.85, 0.4], c: '#d2b184', noao: true }); bx('flat', M, x - 0.68, x + 0.68, 12.1, 12.35, 0, 1.08, { c: '#d6b78a', noao: true });
-  }
-  // entablature: architrave, the painted frieze, three steps of cornice
-  bx('flat', M, -VW / 2, VW / 2, 12.35, 14.5, 0.01, 0.9, { c: '#c2a070', noao: true });
-  face('g1VicF', M, shapeOf([[-VW / 2, 12.35], [VW / 2, 12.35], [VW / 2, 14.5], [-VW / 2, 14.5]]), 0.91, VW, VH);
-  bx('flat', M, -3.05, 3.05, 14.5, 14.88, -0.1, 1.15, { c: '#d1b184', noao: true }); bx('flat', M, -3.45, 3.45, 14.88, 15.35, -0.2, 1.55, { c: '#c2a278', noao: true }); bx('flat', M, -3.6, 3.6, 15.35, 15.8, -0.25, 1.72, { c: '#b39670', noao: true });
-  // the attic and its balustrade
-  bx('flat', M, -3.0, 3.0, 15.8, 16.75, -0.2, 0.55, { c: '#caa877', noao: true }); bx('flat', M, -3.08, 3.08, 16.75, 17.0, -0.2, 0.66, { c: '#d6b889', noao: true });
-  for (const s of [-1, 1]) bx('flat', M, s * 2.5 - 0.48, s * 2.5 + 0.48, 17.0, 19.05, 0, 0.55, { c: '#c9a676', noao: true });
-  for (let i = 0; i < 7; i++) lathe('flat', [[0.12, 0], [0.19, 0.15], [0.13, 0.35], [0.24, 0.9], [0.12, 2.05]], 5, { M: mul(M, tr(-1.68 + i * 0.56, 17.0, 0.27)), t0: -PI / 2, tl: PI * 1.6, c: '#d0ae7e', noao: true });
-  bx('flat', M, -3.1, 3.1, 19.05, 19.45, -0.2, 0.66, { c: '#cdab7c', noao: true }); bx('flat', M, -3.25, 3.25, 19.45, 19.75, -0.3, 0.8, { c: '#b79a73', noao: true }); bx('flat', M, -2.95, 2.95, 19.75, 20.05, -0.25, 0.55, { c: '#c4a477', noao: true });
-  // the fountain: foot, large basin, small basin, the stone back with the mask
-  cyl('flat', 0.28, 0.45, 0.95, 8, { M, p: [0, -0.1, 0.55], c: '#a8a193', noao: true });
-  lathe('flat', [[0.3, 0], [0.8, 0.14], [1.12, 0.42], [1.18, 0.6], [1.02, 0.62], [0.9, 0.45], [0, 0.42]], 10, { M: mul(M, tr(0, 0.82, 0.3)), t0: -PI / 2, tl: PI, c: VGREY, noao: true });
-  bx('flat', M, -0.62, 0.62, 1.35, 2.2, 0, 0.35, { c: '#6f6a5e', noao: true });
-  lathe('flat', [[0.12, 0], [0.5, 0.16], [0.68, 0.36], [0.55, 0.4], [0, 0.3]], 8, { M: mul(M, tr(0, 2.0, 0.22)), t0: -PI / 2, tl: PI, c: '#a49d8e', noao: true });
-  extrude('flat', shapeOf([[-0.42, 2.35], [0.42, 2.35], [0.62, 2.8], [0.4, 3.2], [0.55, 3.55], [0.15, 3.9], [-0.15, 3.9], [-0.55, 3.55], [-0.4, 3.2], [-0.62, 2.8]]), 0.22, { M, c: VGREY, noao: true });
-  sphere('flat', 0.3, { M, p: [0, 3.25, 0.24], seg: 7, kz: 0.7, c: '#9b9486', noao: true });
-  if (east) {
-    bx('flat', M, -0.5, 0.5, 4.35, 4.95, 0, 0.05, { c: '#d9d5c8', noao: true });
-    bx('flat', M, -2.3, 2.4, 19.0, 21.9, -depth - 0.05, -1.3, { c: '#d8c08c', noao: true }); bx('flat', M, -0.4, 0.4, 20.4, 21.4, -1.32, -1.28, { c: '#6a5238', noao: true });
-  } else {
-    bx('flat', M, -0.75, 0.75, 4.15, 5.05, 0, 0.04, { c: '#33302c', noao: true });
-    for (let x = -0.6; x < 0.7; x += 0.3) bx('flat', M, x - 0.02, x + 0.02, 4.15, 5.05, 0.05, 0.07, { c: '#8a8272', noao: true });
-    for (const y of [4.45, 4.75]) bx('flat', M, -0.75, 0.75, y, y + 0.035, 0.05, 0.08, { c: '#8a8272', noao: true });
-    bars(M, -2.7, 2.7, 20.05, 21.05, 0.35, 0.6);
-  }
-}
-// the house the west front is built against: redrawn plain, with its shutters and balconies, because the generic facade's balconies came through the columns
-const VIC_HOUSE = [[321.2, 612.4], [324.25, 618.29], [315.05, 622.49], [312.3, 617.2]], VIC_HH = 13.8;   // its front 0.12 m back from the footprint, so the pylon's face stands clear of it
-function vicHouse(y) {
-  prism('plaster', VIC_HOUSE, y - 1, y + VIC_HH, { c: '#dcc095' }); prism('flat', VIC_HOUSE, y + VIC_HH, y + VIC_HH + 0.15, { c: '#9a9284', noao: true });
-  const win = (M, x, f) => {
-    const [y0, y1] = [[4.5, 6.9], [7.9, 10.2], [11.1, 12.9]][f];
-    bx('flat', M, x - 0.75, x + 0.75, y0 - 0.1, y1 + 0.2, -0.02, 0.06, { c: '#e6dcc6', noao: true }); bx('flat', M, x - 0.55, x + 0.55, y0, y1, 0.02, 0.09, { c: '#4d7556', noao: true }); bx('flat', M, x - 0.02, x + 0.02, y0, y1, 0.08, 0.1, { c: '#274030', noao: true });
-    if (f < 2) { bx('flat', M, x - 1.05, x + 1.05, y0 - 0.28, y0 - 0.1, 0, 0.7, { c: '#c9bda5', noao: true }); bars(M, x - 1.0, x + 1.0, y0 - 0.1, y0 + 1.0, 0.66, 0.5); }
-  };
-  const F = frame(319.65, y, 620.39, VN[0], VN[1]), S = frame(322.72, y, 615.35, 0.889, -0.459);
-  for (let f = 0; f < 3; f++) { win(F, -3.0, f); win(S, 0.1, f); win(S, 2.2, f); }
-  bx('flat', F, -4.4, -1.6, -0.3, 3.3, -0.02, 0.05, { c: '#3d3a38', noao: true }); bx('flat', F, -4.6, -1.4, 3.3, 3.85, -0.02, 0.1, { c: '#34507a', noao: true });
-  for (const x of [0.1, 2.2]) bx('flat', S, x - 0.65, x + 0.65, -0.3, 3.0, -0.02, 0.05, { c: '#4a3c32', noao: true });
-  for (const M of [F, S]) { const hw = M === F ? 5.06 : 3.37; bx('flat', M, -hw, hw, VIC_HH - 0.35, VIC_HH + 0.15, -0.05, 0.25, { c: '#e0d2b2', noao: true }); bx('flat', M, -hw, hw, 4.0, 4.2, -0.05, 0.14, { c: '#d6c39e', noao: true }); }
-}
-const vicFrame = (v) => frame(v.c[0], groundY(v.c[0] + VN[0], v.c[1] + VN[1]), v.c[1], VN[0], VN[1]);
-function buildVicari() {
-  initShared();
-  defMat('g1VicF', 160, 512, [VW, VH], vicFront);
-  const E = vicFrame(VIC_E), W = vicFrame(VIC_W);
-  begin(E.elements[13]);
-  vicPylon(E, VIC_E.depth, true); vicPylon(W, VIC_W.depth, false); vicHouse(W.elements[13]);
-  const o = end('Porta di Vicari');
-  o.userData.solids = [[[340.2, 609.5, 341.5, 611.9, 336.2, 614.3, 334.9, 611.9], null, E.elements[13] + 19], [VIC_HOUSE.flat(), null, W.elements[13] + VIC_HH]];
-  return o;
-}
-const VIC_OUT = [[-2.98, 0], [-2.98, 1.0], [-1.05, 1.0], [-0.7, 1.48], [0.7, 1.48], [1.05, 1.0], [2.98, 1.0], [2.98, 0]];
-const vicWalls = () => [VIC_E, VIC_W].flatMap(v => wallsOf(frame(v.c[0], 0, v.c[1], VN[0], VN[1]), VIC_OUT));
-
-// =====================================================================================================
-// Porta Mazzara
-// =====================================================================================================
-const MZ = { c: [-494.65, 788.75], n: [0.702, -0.712] };
-const MZ_TOP = [[-8.7, 6.75], [-8.05, 6.95], [-5.95, 7.05], [-5.85, 7.9], [-3.35, 7.75], [-2.5, 7.85], [-2.5, 8.6], [-1.65, 8.8], [-1.0, 8.65], [-0.72, 8.65], [-0.72, 8.45], [-0.45, 8.45], [-0.45, 8.25], [-0.15, 8.25], [-0.15, 8.05], [0.15, 8.05], [0.15, 7.85], [0.5, 7.85], [0.55, 7.65], [3.6, 7.8], [6.95, 7.75], [7.2, 8.85], [7.6, 9.45], [8.2, 9.7], [8.35, 8.65], [8.6, 7.7], [8.9, 7.4], [8.9, 0]];
-const MZA = { l: -1.95, r: 1.25, s: 4.4, a: 6.15 }, MZB = { l: -1.4, r: 0.85, s: 3.15, a: 3.8 }, MZD = { l: -6.35, r: -5.5, h: 2.45 };
-function mzArchPath(p, A, grow = 0) {
-  const l = A.l - grow, r = A.r + grow, c = (l + r) / 2, a = A.a + grow, k = A.s + (a - A.s) * 0.68;
-  p.moveTo(l, -0.6); p.lineTo(l, A.s); p.quadraticCurveTo(l, k, c, a); p.quadraticCurveTo(r, k, r, A.s); p.lineTo(r, -0.6);
-}
-// the wall outline with the arch and the open doorway cut in from the foot
-function mzShape(A, drop = 0) {
-  const s = new THREE.Shape(), k = A.s + (A.a - A.s) * 0.68, c = (A.l + A.r) / 2;
-  s.moveTo(-8.9, -0.8); for (const [x, y] of MZ_TOP) s.lineTo(x, y ? y - drop : -0.8);
-  s.lineTo(A.r, -0.8); s.lineTo(A.r, A.s); s.quadraticCurveTo(A.r, k, c, A.a); s.quadraticCurveTo(A.l, k, A.l, A.s); s.lineTo(A.l, -0.8);
-  s.lineTo(MZD.r, -0.8); s.lineTo(MZD.r, MZD.h); s.lineTo(MZD.l, MZD.h); s.lineTo(MZD.l, -0.8); s.closePath();
-  return s;
-}
-function mzPaint(g, w, h) {
-  const p = painter(g, w, h, 18, 10.5), { R, blob, line, X, Y } = p, r = RNG(5201);
-  g.fillStyle = '#8f7e60'; g.fillRect(0, 0, w, h);
-  // courses of rough blocks, darker and bigger low down
-  for (let y = -0.2; y < 10.5; y += 0.34) for (let x = -9.2 + r() * 0.5; x < 9;) {
-    const bw = 0.25 + r() * (x > 0.5 && y < 6 ? 0.75 : 0.45), k = r(), dim = y < 2.5 ? 0.82 : x < -5.5 ? 0.88 : 1;
-    const c = [[166, 144, 108], [146, 126, 94], [182, 160, 120], [122, 106, 82], [158, 132, 92]][(k * 5) | 0];
-    R(x + 0.03, y + 0.03 + (r() - 0.5) * 0.07, x + bw - 0.02, y + 0.31 + (r() - 0.5) * 0.07, `rgb(${c[0] * dim | 0},${c[1] * dim | 0},${c[2] * dim | 0})`);
-    x += bw;
-  }
-  // remains of render, mostly high on the wall
-  for (const [cx, cy, rx, ry, n] of [[-5.2, 6.2, 1.7, 1.3, 34], [-2.9, 7.0, 1.5, 0.9, 22], [3.9, 6.9, 3.2, 0.75, 46], [0.3, 6.6, 1.0, 1.0, 16], [5.6, 5.2, 1.4, 1.1, 14], [-1.5, 8.1, 1.2, 0.6, 12]]) for (let i = 0; i < n * 3; i++) { const x = cx + (r() - 0.5) * 2.2 * rx, y = cy + (r() - 0.5) * 2.2 * ry, s = 0.08 + r() * 0.42; p.poly([[x - s, y], [x - s * 0.3, y + s * (0.3 + r() * 0.5)], [x + s * (0.5 + r() * 0.5), y + s * 0.2], [x + s * 0.4, y - s * (0.2 + r() * 0.4)]], `rgba(${188 + r() * 14 | 0},${170 + r() * 13 | 0},${136 + r() * 12 | 0},0.42)`); }
-  for (let i = 0; i < 55; i++) { const x = -8.6 + r() * 17.2, y = 0.5 + r() * 6.5, s = 0.06 + r() * 0.2; R(x, y, x + s, y + s * 0.8, 'rgba(38,28,18,0.7)'); }
-  // the line of the old stair, the course under the crest on the right
-  for (let i = 0; i < 12; i++) { const x = -6.2 + i * 0.33, y = 4.35 + i * 0.25; R(x, y, x + 0.34, y + 0.09, 'rgba(225,208,172,0.8)'); R(x, y - 0.13, x + 0.34, y, 'rgba(50,36,22,0.6)'); }
-  R(0.6, 7.0, 6.9, 7.14, 'rgba(60,45,28,0.5)');
-  // the ring of stones round the pointed arch
-  const ring = (grow, col, t) => { g.strokeStyle = col; g.lineWidth = t * p.sx; g.beginPath(); const q = { moveTo: (x, y) => g.moveTo(X(x), Y(y)), lineTo: (x, y) => g.lineTo(X(x), Y(y)), quadraticCurveTo: (a, b, c, d) => g.quadraticCurveTo(X(a), Y(b), X(c), Y(d)) }; mzArchPath(q, MZA, grow); g.stroke(); };
-  ring(0.22, '#b6a07a', 0.45); ring(0.46, 'rgba(50,36,22,0.55)', 0.07); ring(0.02, 'rgba(45,32,20,0.6)', 0.09);
-  R(6.2, 0.35, 7.45, 2.95, '#a8926e'); R(6.35, 0.5, 7.3, 2.8, '#1e1812');
-  streaks(g, w, h, 34, 5202, 0.22, 34, '40,30,18');
-  noiseDots(g, w, h, 1400, 1.3, 5203, ['rgba(40,28,16,0.22)', 'rgba(240,225,190,0.14)']);
-  line(MZD.l - 0.1, 0, MZD.l - 0.1, MZD.h, 0.16, '#b6a07a'); line(MZD.r + 0.1, 0, MZD.r + 0.1, MZD.h, 0.16, '#b6a07a'); R(MZD.l - 0.2, MZD.h, MZD.r + 0.2, MZD.h + 0.18, '#b6a07a');
-}
-// the north west run of the footprint (a lower wall) and the shed before it, in world metres
-const MZ_LOW = [[-501.0, 782.5], [-502.6, 783.9], [-523.2, 768.8], [-524.9, 770.7], [-502.3, 786.8]];
-const MZ_SHED = (() => { const a = [-502.6, 783.9], u = [-0.807, -0.591], n = [0.591, -0.807], q = (s, o) => [a[0] + u[0] * s + n[0] * o, a[1] + u[1] * s + n[1] * o]; return [q(2.5, 0), q(2.5, 3.2), q(14, 3.2), q(14, 0)]; })();
-const MZ_RAIL = [[-5.3, 1.1], [-2, 1.35], [13.2, 1.75]];
-function buildMazzara() {
-  initShared();
-  defMat('g1MazF', 288, 168, [18, 10.5], mzPaint);
-  const y0 = groundY(MZ.c[0] + MZ.n[0], MZ.c[1] + MZ.n[1]), M = frame(MZ.c[0], y0, MZ.c[1], MZ.n[0], MZ.n[1]), r = RNG(5204);
-  begin(y0);
-  // the front leaf with the tall arch, the back leaf with the low one, the painted skin
-  extrude('stone', mzShape(MZA), 0.95, { M, p: [0, 0, -0.97], c: '#c9b38a', cs: 6 });
-  extrude('stone', mzShape(MZB, 0.35), 2.43, { M, p: [0, 0, -3.4], c: '#b39e78', cs: 6 });
-  face('g1MazF', M, mzShape(MZA), 0, 18, 10.5);
-  // brackets and ledge over the arch, the loose stones of the crest, grass
-  for (const x of [-2.4, -1.15]) { bx('stone', M, x - 0.22, x + 0.22, 6.55, 7.15, 0, 0.32, { c: '#d0bc94', noao: true }); bx('stone', M, x - 0.2, x + 0.2, 7.0, 7.2, 0.3, 0.55, { c: '#c4b08a', noao: true }); }
-  bx('stone', M, -2.75, -0.8, 7.2, 7.38, 0, 0.5, { c: '#cdb890', noao: true });
-  for (const [x, y, nn] of [[-7.4, 6.95, 6], [-6.4, 6.95, 4], [-1.9, 7.38, 7], [-1.2, 7.38, 5], [4.6, 7.75, 3]]) for (let i = 0; i < nn; i++) cone('stone', 0.07 + r() * 0.07, 0.4 + r() * 0.45, 4, { M, p: [x + (r() - 0.5) * 0.7, y - 0.05, 0.05 - r() * 0.4], rz: (r() - 0.5) * 0.9, c: r() < 0.5 ? '#b9c282' : '#d6cf92', noao: true });
-  // the lower wall to the north west with its broken top, the shed with the tiled roof
-  const lo = Math.min(...MZ_LOW.map(q => groundY(q[0], q[1])));
-  prism('stone', MZ_LOW, lo - 0.8, y0 + 6.0, { c: '#b7a27c' });
-  for (let i = 0; i < 9; i++) { const k = (i + 0.5) / 9, x = -502.45 - 20.4 * k, z = 785.2 - 15.3 * k; box('stone', 1.2 + r(), 0.25 + r() * 0.6, 1.0, { p: [x - 0.1, y0 + 5.95, z], ry: Math.atan2(15.3, 20.4) * -1, c: '#a8946f', noao: true }); }
-  prism('stone', MZ_SHED, y0 - 0.3, y0 + 3.0, { c: '#a89a7e' });
-  const S = frame((MZ_SHED[1][0] + MZ_SHED[2][0]) / 2, y0, (MZ_SHED[1][1] + MZ_SHED[2][1]) / 2, 0.591, -0.807);
-  box('stone', 11.9, 0.2, 3.65, { M: S, p: [0, 3.15, -1.55], rx: 0.14, c: '#d08a64', noao: true });
-  bx('stone', S, -1.9, -0.7, 0, 2.2, 0, 0.05, { c: '#5a4636', noao: true }); bx('stone', S, 1.4, 2.9, 0, 2.3, 0, 0.05, { c: '#4a3a2e', noao: true });
-  // the iron railing on its low kerb
-  for (let i = 1; i < MZ_RAIL.length; i++) {
-    const a = MZ_RAIL[i - 1], b = MZ_RAIL[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), R = mul(M, mul(tr((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2), rotY(-Math.atan2(b[1] - a[1], b[0] - a[0]))));
-    bx('stone', R, -l / 2, l / 2, -0.4, 0.22, -0.14, 0.14, { c: '#cfc7b4' });
-    part('rail', new THREE.PlaneGeometry(1, 1), { M: R, p: [0, 1.17, 0], s: [l, 1.9, 1], uv: 'keep', uvk: [l, 1], noao: true });
-  }
-  return end('Porta Mazzara');
-}
-const mazzaraWalls = () => [...wallsOf(frame(MZ.c[0], 0, MZ.c[1], MZ.n[0], MZ.n[1]), MZ_RAIL), ...pathWalls(MZ_SHED)];
-
-// =====================================================================================================
-// Porta dei Leoni
-// =====================================================================================================
-const LN = [-0.69, 0.724];                                       // the lettered faces look back along Viale Diana, to the south west
-const LP = [[-1509.8, -3454.4], [-1503.9, -3447.4]];            // north pylon (against the lodge), south pylon
-const LODGE = [-1515.0, -3462.5, -1510.7, -3466.2, -1513.3, -3473.9, -1511.1, -3475.2, -1506.2, -3469.8, -1499.9, -3474.9, -1494.4, -3468.4, -1509.2, -3455.4];
-const LSTONE = '#d9cdb0', LW = 2.6;
-function leoPaint(g, w, h) {   // three faces of 2.6 x 3.1 m side by side: a plain sunk panel, then the two lettered ones
-  const r = RNG(5301);
-  g.fillStyle = '#c8b994'; g.fillRect(0, 0, w, h);
-  noiseDots(g, w, h, 1500, 2, 5302, ['rgba(90,75,50,0.14)', 'rgba(250,240,215,0.14)']);
-  for (let f = 0; f < 3; f++) {
-    const p = painter(g, w / 3, h, LW, 3.1), { R } = p;
-    g.save(); g.translate(f * w / 3, 0);
-    R(-1.05, 0.2, 1.05, 2.85, '#ddcfae'); R(-0.98, 0.27, 0.98, 2.78, '#8f7f60'); R(-0.92, 0.27, 0.98, 2.72, '#c3b390');
-    if (f) {
-      R(-0.88, 1.65, 0.88, 2.5, '#e2d6b6'); R(-0.8, 1.72, 0.8, 2.43, '#a2906c'); R(-0.74, 1.76, 0.74, 2.37, '#d8caa6'); p.blob(0, 2.55, 0.2, 0.16, '#d8caa6'); p.blob(0, 2.55, 0.1, 0.08, '#8f7f60'); p.blob(0, 1.1, 0.16, 0.34, '#a8967a');
-      g.fillStyle = '#3c3224'; g.font = `bold ${Math.round(0.24 * p.sy)}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(f === 1 ? 'REAL TENUTA' : 'LA FAVORITA', p.X(0), p.Y(2.06), 1.42 * p.sx);
-    }
-    for (let i = 0; i < 9; i++) { const x = -1.3 + r() * 2.6, ww = 0.05 + r() * 0.28; const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, `rgba(48,42,34,${0.25 + r() * 0.3})`); gr.addColorStop(0.3 + r() * 0.6, 'rgba(48,42,34,0)'); g.fillStyle = gr; g.fillRect(p.X(x), 0, ww * p.sx, h); }
-    g.restore();
-  }
-}
-// a lioness lying on the slab, head up: +z of M is the way it looks
-function lion(M) {
-  const c = '#97917f', d = '#726d60', o = { M, c, noao: true };
-  sphere('flat', 0.44, { M, p: [0, 0.42, -0.72], seg: 8, kz: 1.15, c: '#878172', noao: true });
-  cyl('flat', 0.36, 0.36, 1.15, 8, { M, p: [0, 0.41, -0.72], rx: PI / 2, c, noao: true });
-  sphere('flat', 0.44, { M, p: [0, 0.57, 0.36], seg: 8, ky: 1.15, c, noao: true });
-  const H = mul(M, mul(tr(0, 0, 0.42), mul(rotY(-0.75), tr(0, 0, -0.42))));   // the head turns towards whoever arrives
-  for (const s of [-1, 1]) {
-    box('flat', 0.22, 0.2, 0.85, { ...o, p: [s * 0.25, 0, 0.75] }); box('flat', 0.26, 0.13, 0.2, { ...o, p: [s * 0.25, 0, 1.18], c: d });
-    box('flat', 0.26, 0.32, 0.75, { ...o, p: [s * 0.42, 0, -0.42], c: d });
-    box('flat', 0.22, 0.78, 0.3, { M: H, p: [s * 0.36, 0.6, 0.52], rz: s * 0.22, c: '#78736a', noao: true });   // the lappets of the headdress
-    cone('flat', 0.11, 0.24, 4, { M: H, p: [s * 0.27, 1.64, 0.5], rz: -s * 0.35, c: d, noao: true });
-  }
-  cyl('flat', 0.38, 0.52, 0.65, 8, { M: H, p: [0, 0.66, 0.4], rx: 0.12, c: '#86806f', noao: true });
-  sphere('flat', 0.44, { M: H, p: [0, 1.34, 0.43], seg: 8, kz: 0.8, c: '#797468', noao: true });
-  sphere('flat', 0.3, { M: H, p: [0, 1.32, 0.64], seg: 8, c: '#9a9483', noao: true });
-  box('flat', 0.3, 0.2, 0.22, { M: H, p: [0, 1.08, 0.83], c: '#8d8777', noao: true }); box('flat', 0.46, 0.1, 0.2, { M: H, p: [0, 1.52, 0.74], c: d, noao: true });
-  for (const s of [-1, 1]) box('flat', 0.09, 0.05, 0.04, { M: H, p: [s * 0.12, 1.39, 0.91], c: '#3a362f', noao: true });
-  box('flat', 0.1, 0.09, 0.75, { ...o, p: [0.47, 0.02, -0.85], ry: 0.25, c: d });
-}
-function leoPylon(M, which) {
-  bx('plaster', M, -1.48, 1.48, -0.8, 0.5, -1.48, 1.48, { c: '#c6bb9e' });
-  bx('plaster', M, -LW / 2, LW / 2, 0.5, 3.6, -LW / 2, LW / 2, { c: LSTONE });
-  for (let k = 0; k < 4; k++) face('g1LeoF', mul(M, mul(rotY(k * PI / 2), tr(0, 0.5, 0))), shapeOf([[-1.29, 0], [1.29, 0], [1.29, 3.1], [-1.29, 3.1]]), LW / 2 + 0.012, LW * 3, 3.1, ((k === 0 ? which : 0) + 0.5) / 3);
-  for (const [y0, y1, hw, c] of [[3.6, 3.74, 1.37, LSTONE], [3.74, 4.08, 1.52, '#cfc4a8'], [4.08, 4.36, 1.62, '#b4aa92'], [4.36, 4.45, 1.35, '#a29a86']]) bx('plaster', M, -hw, hw, y0, y1, -hw, hw, { c, noao: true });
-  const L = mul(M, mul(tr(0, 4.45, 0), rotY(1.05)));
-  bx('plaster', L, -0.72, 0.72, 0, 0.3, -1.3, 1.35, { c: '#bdb39a', noao: true });
-  lion(mul(L, tr(0, 0.3, 0)));
-}
-// the hip roof of the lodge: eaves on the footprint, ridges over the three arms
-function lodgeRoof(y, ym) {
-  const V = []; for (let i = 0; i < LODGE.length; i += 2) V.push([LODGE[i], y, LODGE[i + 1]]);
-  const Rn = [-1511.4, ym, -3472.4], J = [-1506.6, ym, -3464.3], Re = [-1500.0, ym, -3469.0], Rs = [-1509.4, ym, -3460.6];
-  const faces = [[V[2], V[3], Rn], [V[3], V[4], J, Rn], [V[4], V[5], Re, J], [V[5], V[6], Re], [V[6], V[7], Rs, J, Re], [V[7], V[0], Rs], [V[0], V[1], J, Rs], [V[1], V[2], Rn, J]];
-  const pos = [];
-  for (const f of faces) for (let i = 1; i + 1 < f.length; i++) {
-    const a = f[0], b = f[i], c = f[i + 1], up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0;
-    pos.push(...a, ...(up ? b : c), ...(up ? c : b));
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals();
-  part('flat', g, { c: '#b8694a', noao: true });
-}
-function buildLeoni() {
-  initShared();
-  defMat('g1LeoF', 288, 128, [LW * 3, 3.1], leoPaint);
-  const y0 = groundY(-1507, -3450);
-  begin(y0);
-  LP.forEach((p, i) => leoPylon(frame(p[0], groundY(p[0], p[1]), p[1], LN[0], LN[1]), i + 1));
-  // the lodge
-  const pts = []; for (let i = 0; i < LODGE.length; i += 2) pts.push([LODGE[i], LODGE[i + 1]]);
-  const lo = Math.min(...pts.map(q => groundY(q[0], q[1])));
-  prism('plaster', pts, lo - 0.8, y0 + 3.75, { c: '#cdbd98' });
-  lodgeRoof(y0 + 4.02, y0 + 5.35);
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i], b = pts[(i + 1) % pts.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
-    // the footprint runs clockwise seen from above in (x, z): the outward normal of an edge is (dz, -dx) turned to leave the ring
-    let nx = dz / l, nz = -dx / l; const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-    if (inPoly(pts, mx + nx * 0.2, mz + nz * 0.2)) { nx = -nx; nz = -nz; }
-    const E = frame(mx, y0, mz, nx, nz);
-    bx('plaster', E, -l / 2 - 0.05, l / 2 + 0.05, 3.62, 3.86, -0.1, 0.16, { c: '#b6a98c', noao: true }); bx('plaster', E, -l / 2 - 0.1, l / 2 + 0.1, 3.86, 4.04, -0.1, 0.28, { c: '#a89c82', noao: true });
-    bx('plaster', E, -l / 2, l / 2, -0.4, 0.55, -0.05, 0.07, { c: '#9d9278' });
-    if (i === 7) { bx('flat', E, -0.6, 0.6, 0.9, 2.0, -0.02, 0.05, { c: '#4a3226', noao: true }); bx('flat', E, -0.75, 0.75, 2.0, 2.18, -0.02, 0.12, { c: '#b6a98c', noao: true }); }
-  }
-  // the short piece of wall from the south pylon to the tall house
-  bx('plaster', frame(-1502.8, y0, -3447.25, LN[0], LN[1]), -0.45, 0.9, -0.5, 3.4, -0.5, 0.1, { c: '#c3b494' });
-  const o = end('Porta dei Leoni');
-  o.userData.solids = [[LODGE, null, y0 + 3.75]];
-  return o;
-}
-const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
-const leoWalls = () => LP.flatMap(p => wallsOf(frame(p[0], 0, p[1], LN[0], LN[1]), [[-1.48, -1.48], [1.48, -1.48], [1.48, 1.48], [-1.48, 1.48], [-1.48, -1.48]]));
-
-// =====================================================================================================
-// Porta Reale: the two fronts
-// =====================================================================================================
 // =====================================================================================================
 // Mura delle Cattive
 // =====================================================================================================
@@ -453,9 +171,9 @@ function bastionWalls() {
 TREE_CLEAR.push([880.5, -396.5, 3.5], [880.5, -403, 3.8], [880.5, -410, 3.8], [880.5, -415, 3], [875.5, -388.5, 6], [880.5, -381, 4]);   // nothing grows through the loggia or on the stair
 
 export const R2_G1 = [
-  { name: 'Porta di Vicari', x: 330, z: 616, radius: 30, skipIds: ['w279884203', 'w279883690'], build: buildVicari, walls: vicWalls() },
-  { name: 'Porta Mazzara', x: -502, z: 788, radius: 35, skipIds: ['w153619353'], build: buildMazzara, walls: mazzaraWalls() },
-  { name: 'Porta dei Leoni', x: -1506, z: -3460, radius: 30, skipIds: ['r18689953.0'], build: buildLeoni, walls: leoWalls() },
+  landmarkPackage('landmark-porta-di-vicari'),
+  landmarkPackage('landmark-porta-mazzara'),
+  landmarkPackage('landmark-porta-dei-leoni'),
   landmarkPackage('landmark-porta-reale'),
   { name: 'Mura delle Cattive', x: 940, z: -300, radius: 140, skipIds: [], build: buildCattive, walls: cattiveWalls(), clearFences: cattiveFences },
   { name: 'Mura di Palermo, Corso Alberto Amedeo', x: -912, z: -128, radius: 50, skipIds: [], build: buildBastion, walls: bastionWalls() },

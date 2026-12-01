@@ -52,6 +52,12 @@
       "Chiesa di San Mattia e Noviziato dei Crociferi",
       "Chiesa di Sant'Antonio abate",
       "Chiesa di Santa Maria di Valverde"
+    ],
+    "BATCH_B": [
+      "Chiesa di San Giorgio dei Genovesi",
+      "Chiesa di Santa Maria la Nova",
+      "Chiesa di Sant'Eulalia dei Catalani",
+      "Chiesa di San Sebastiano"
     ]
   },
   "order": [
@@ -83,6 +89,10 @@
     "Chiesa di San Matteo al Cassaro",
     "Chiesa di Sant'Anna la Misericordia",
     "Chiesa di Santa Maria degli Angeli (La Gancia)",
+    "Chiesa di San Giorgio dei Genovesi",
+    "Chiesa di Santa Maria la Nova",
+    "Chiesa di Sant'Eulalia dei Catalani",
+    "Chiesa di San Sebastiano",
     "Chiesa di San Nicolo da Tolentino",
     "Chiesa di San Mattia e Noviziato dei Crociferi",
     "Chiesa di Sant'Antonio abate",
@@ -560,6 +570,118 @@
             320,
             11395,
             "f22ca0940938bd38cdd280b3d090d0532ef294754bd79f1f016fe5fdc30e86cb"
+          ]
+        ]
+      },
+      "Chiesa di San Giorgio dei Genovesi": {
+        "placement": "73a20329f657468d86faa0a267f2c4e8982dcfcc95453bdabc734f49f044ed70",
+        "userData": "a2e8e5c927d822f2b19ac2a9dc42352245e2f7822e31d16dc96d6cfeaf479c12",
+        "batchOrder": "dab49179687bab3f43ec44b32080028ca4b087e0ad573373fe2f521cd5942f4a",
+        "meshes": {
+          "Chiesa di San Giorgio dei Genovesi:gvWall": "229dd3c13b79b4bf9df31ad1b133f8423894e591f7dcfd1a6d7b58cdd4fcfd13",
+          "Chiesa di San Giorgio dei Genovesi:flat": "79332b941f7f73dec1a3d7f7963978a5cef7fc4636814d13e1b65f15a602402c",
+          "Chiesa di San Giorgio dei Genovesi:tile": "f8550d88c15882b9e6d215359ff4a7816029df71c8af15cf6ffc49eea41ab075",
+          "Chiesa di San Giorgio dei Genovesi:gvFront": "11d6ece1c9cfe0c1598376052af09147ed4dc81e226d92ce56f38798998218be",
+          "Chiesa di San Giorgio dei Genovesi:stone": "dc7e71de888909cc4865b8612035c4c3ab2809e76e6cbc0f55e0d86c9adcd2e0",
+          "Chiesa di San Giorgio dei Genovesi:dark": "783214847b479a73b30d99ad25ad3c76b4f09af2078feeb2d6191b19b8c99777"
+        },
+        "canvases": [
+          [
+            128,
+            256,
+            852,
+            "3566e89bcebd655b4087d37d239c2e1aec1a78f2f991b75a9018ae510c2bd7f2"
+          ],
+          [
+            384,
+            384,
+            3792,
+            "9f6087f298b6206338aeab7728c602f7ce54df71797ffff8a2a550a3b74bccee"
+          ]
+        ]
+      },
+      "Chiesa di Santa Maria la Nova": {
+        "placement": "a50905a7d98d333da119167b508b3d4b998a1b2e36728a7f1377abb597ab4df6",
+        "userData": "cef2e6856d4ef67c57961b8ddcba2bec1d62830788057505b118573a3ab7a016",
+        "batchOrder": "9241c224b38dd86881b371c77c1605d2d2d03d06f134157104776024be827b9b",
+        "meshes": {
+          "Chiesa di Santa Maria la Nova:smWall": "38324ccf3a83bbfb2ce5161ec31110c6b3e012059d7fccf9170ca73fe312ef72",
+          "Chiesa di Santa Maria la Nova:flat": "e48eac0415805c6e6187b735039f591387b72ea20736569841692cdc9aaae2b4",
+          "Chiesa di Santa Maria la Nova:smFront": "47eaf0b662e24ae7b18e11b0ad89cf7ef27846bc00d12dcc39201b8fe09d607c",
+          "Chiesa di Santa Maria la Nova:dark": "fa633f5f709ecb3f3db32c2bed7f1307f1995a4b4ab91125436652d8e406e9bb",
+          "Chiesa di Santa Maria la Nova:marble": "ac43bb06486f78f53116f29d7d18b190511cd8eef30811d89a8f6e4b9789faa6",
+          "Chiesa di Santa Maria la Nova:stone": "a23448e3c49f07e7ed42417265dd51383a72c1929693cdf3a389ef4f067cf72d",
+          "Chiesa di Santa Maria la Nova:tile": "3da70f2522a08d2a25509b1b9291a67c7b4e7b95e36acf6d4b7badedb0056a90"
+        },
+        "canvases": [
+          [
+            128,
+            256,
+            948,
+            "a1e042195c0dbc77459fd3585bedf17e74f3de0f200cbf540c68b3e591e86749"
+          ],
+          [
+            384,
+            384,
+            5028,
+            "f7e96116e6879a20df3bd323ec7abeab979ab8bf1d69af6699583f3d5c169f81"
+          ],
+          [
+            128,
+            128,
+            602,
+            "ab6b289f0ef3933ff369990a2e9b481317700eb9fe62df6b3472d8b76de3a541"
+          ]
+        ]
+      },
+      "Chiesa di Sant'Eulalia dei Catalani": {
+        "placement": "d742dccd84a650ad9599045c3cfa6dad8d8c3d555622d7fa2a6eab444b1a53ea",
+        "userData": "e633696bc928b01c25b0d679d37a29c970648a23e8f98e1ebf6eb6c0c2dd5e66",
+        "batchOrder": "105069a75cc1e11390fdd7c912e7642702e734e809c9a5ffde40e240cfc5d52e",
+        "meshes": {
+          "Chiesa di Sant'Eulalia dei Catalani:euWall": "6342efef7eb597ceca2586478d0a34d3b03185c4fe6fb2c6dcefb1358f43ef42",
+          "Chiesa di Sant'Eulalia dei Catalani:flat": "31c6e25341ce215096e25ac0d8cda87963b1a5edc745868dc578e2d1cffffdea",
+          "Chiesa di Sant'Eulalia dei Catalani:euFront": "7681772aecfcb6604d6d530c6bd6df7d9760aad577ca2be730d9dd304201f64c",
+          "Chiesa di Sant'Eulalia dei Catalani:stone": "06c22e65de479bbc099945193b74da3bfb30d61fcaae988387a9bbd54fb91ae2"
+        },
+        "canvases": [
+          [
+            128,
+            256,
+            796,
+            "4231129f82f60dfd9296d2f7c6b647a4739ccb554cd5004b09508df74f6de7a6"
+          ],
+          [
+            320,
+            384,
+            2874,
+            "bcc741e646533c5cf82cdaae98a6b7a3df2eab17c6af9e1049de4f7d42d0176d"
+          ]
+        ]
+      },
+      "Chiesa di San Sebastiano": {
+        "placement": "f08ae21b9543f6a6dc946701db7490c397af902af61915a9b1d5fd0c2dd108d0",
+        "userData": "ae31318ce5d62d587f2017e8c1e29f76ab382a5b91266206d6730c265a74f29c",
+        "batchOrder": "86039064bb8443f783c9f81bdc98f79e16410c3ba1beee831ef8cbcc15dbf359",
+        "meshes": {
+          "Chiesa di San Sebastiano:sbWall": "da7f43bc17d552e97a516aa1cc509033f1a8f3debb2070d9719a9dbe1a780728",
+          "Chiesa di San Sebastiano:flat": "937a6c8c9fcacc572905b6dd150f1ec13e4dd946f23266ca666ddcfdebc379f9",
+          "Chiesa di San Sebastiano:tile": "eb98a57276380d68d8eddf755a9b2ddefbc98543d5a8b58e62de98bc1c470992",
+          "Chiesa di San Sebastiano:sbFront": "7e7b7f5acbfb059f873c084976d52e660edc6bccbe5e06bb92c52f199bf18cda",
+          "Chiesa di San Sebastiano:stone": "345858de3cb3ef380a9394b68276f89cb9ee5fca1edf3b2642e38d1d1e6bcbc0"
+        },
+        "canvases": [
+          [
+            128,
+            256,
+            998,
+            "0b8ca8749495d0e1ad4d4ea156ca8e3bd671837f177b421a8375c7052c4d5c2a"
+          ],
+          [
+            384,
+            384,
+            6154,
+            "dcaf9831b86574375b6effd7525e8d8e3b8c2c91e8f70db8ab6e9709a51c7380"
           ]
         ]
       },
@@ -1089,6 +1211,60 @@
           "Chiesa di Santa Maria degli Angeli (La Gancia):gaAnFront": "1f6ccf5a8e7be1ba3af0627e19e662699b297c988aea0103f58abf7e660ff763",
           "Chiesa di Santa Maria degli Angeli (La Gancia):stone": "aed41b2538a2e9e00d724b7b974c822703031776f088073f36a0dce27737a470",
           "Chiesa di Santa Maria degli Angeli (La Gancia):dark": "ac3fada2aa18217c7854d213c7fd889ae7180f6b791d7e96c2724806559e24e8"
+        },
+        "canvases": []
+      },
+      "Chiesa di San Giorgio dei Genovesi": {
+        "placement": "73a20329f657468d86faa0a267f2c4e8982dcfcc95453bdabc734f49f044ed70",
+        "userData": "f382fb6555cfd36d7abe568046b8b7a0c2b0b50e8e7fa614f484d59561bd67dc",
+        "batchOrder": "dab49179687bab3f43ec44b32080028ca4b087e0ad573373fe2f521cd5942f4a",
+        "meshes": {
+          "Chiesa di San Giorgio dei Genovesi:gvWall": "3eb8b3b0ca5883c5b6ba19a22becd6adfc01456d78c0a13475e99a66788a4d7c",
+          "Chiesa di San Giorgio dei Genovesi:flat": "2a4bf797f15e5ad42ea45696a30531800562695c8daf065daec7a0fe06228b2d",
+          "Chiesa di San Giorgio dei Genovesi:tile": "34cfef25bf68433caed1bb0587f7166357fbe6f84a5ca950407e05065a025f62",
+          "Chiesa di San Giorgio dei Genovesi:gvFront": "d8e5ac0bc57ed9bb38644420e80086d10c8a0af70a820dc08d768cf26ab93ca0",
+          "Chiesa di San Giorgio dei Genovesi:stone": "518f1f5b3a370225a2762bd76fe836ae184e0b3271a36c4f801f45e46603b9a6",
+          "Chiesa di San Giorgio dei Genovesi:dark": "f263d4245c25a68379f8928e68f0d60a066c75e1326aefd1ca011fd825217531"
+        },
+        "canvases": []
+      },
+      "Chiesa di Santa Maria la Nova": {
+        "placement": "a50905a7d98d333da119167b508b3d4b998a1b2e36728a7f1377abb597ab4df6",
+        "userData": "27b5c85c728561146a4b9af681b29f38bc7600bd16cc019ce474a6eba3ceb227",
+        "batchOrder": "9241c224b38dd86881b371c77c1605d2d2d03d06f134157104776024be827b9b",
+        "meshes": {
+          "Chiesa di Santa Maria la Nova:smWall": "c1908f9c6977f23e6750d1cc982d928530262ec3d28497f6fdc750d6300686f1",
+          "Chiesa di Santa Maria la Nova:flat": "69f09e4412dc7c2eac81b5d244ed731cc9235ecc8e827028b59564d2aa9df49a",
+          "Chiesa di Santa Maria la Nova:smFront": "1c318d33e5d689e3c0f5b29e24939f028add53ab68c2f9e4769731996bcf3599",
+          "Chiesa di Santa Maria la Nova:dark": "f9d6dac9bf907de072addf7350126de22bb221c3f9655c25cb906a1f190161ae",
+          "Chiesa di Santa Maria la Nova:marble": "660ba3097ac79858adbf59e336fae08627a7a06578e23fbbad18063911d49921",
+          "Chiesa di Santa Maria la Nova:stone": "3a32786e1be480cf17fbc1f8eb14a44959455f5d516f902b724eb2b99bbd0731",
+          "Chiesa di Santa Maria la Nova:tile": "66a61a3a3a2eacbb069fcaa4d41da22c1ab4d4d41ddba82c69041d31019b9adb"
+        },
+        "canvases": []
+      },
+      "Chiesa di Sant'Eulalia dei Catalani": {
+        "placement": "d742dccd84a650ad9599045c3cfa6dad8d8c3d555622d7fa2a6eab444b1a53ea",
+        "userData": "3baafce58bced65bfe809705bf1e512e146ac2c3b9721a302207f87e9b98b7b3",
+        "batchOrder": "105069a75cc1e11390fdd7c912e7642702e734e809c9a5ffde40e240cfc5d52e",
+        "meshes": {
+          "Chiesa di Sant'Eulalia dei Catalani:euWall": "31a850d5d68fc8516399a4acecf8018c00ed10c574a2d970f7b05fe925075fa6",
+          "Chiesa di Sant'Eulalia dei Catalani:flat": "ae51a9514ebfc9da941a452958dc8de96e668c761af476da42c107f7a3e3306f",
+          "Chiesa di Sant'Eulalia dei Catalani:euFront": "e5a402ce42fe336cc27385e12e5f469e0e3a4a0f0e09bd6c4f2a4ac544ccf27c",
+          "Chiesa di Sant'Eulalia dei Catalani:stone": "f9c90fd213d0d50eed9285518ae6a668fe680b3c880588c3dea1d1d53dafc8f8"
+        },
+        "canvases": []
+      },
+      "Chiesa di San Sebastiano": {
+        "placement": "f08ae21b9543f6a6dc946701db7490c397af902af61915a9b1d5fd0c2dd108d0",
+        "userData": "cf592230df93f40147ccf5e8069fa2555ce7100cd31d4e5ba9b180834981e614",
+        "batchOrder": "86039064bb8443f783c9f81bdc98f79e16410c3ba1beee831ef8cbcc15dbf359",
+        "meshes": {
+          "Chiesa di San Sebastiano:sbWall": "1fff58203b06be7a83eeeec6f82fd88cd68c12b0860d7263157dbef0930c9b7b",
+          "Chiesa di San Sebastiano:flat": "539091212899bf42f4b328873baed6b20069381e393cbf707ab9de4cbbb4fa86",
+          "Chiesa di San Sebastiano:tile": "70098f2759e631585ae795e455b0e67f4fc83aba4f2b693d736c5376f792ca52",
+          "Chiesa di San Sebastiano:sbFront": "dfd8f9ad34ec4990c7cefeede78c10af6f87ede9e2a29f50697750a2b640e686",
+          "Chiesa di San Sebastiano:stone": "663e0621553f9e44a924dc507740120ea73df43ae4b4bc07ada3f55906fab451"
         },
         "canvases": []
       },

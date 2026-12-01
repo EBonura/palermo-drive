@@ -63,6 +63,16 @@ export const sculpturalPartEmitters = {
     const shape = new THREE.Shape().moveTo(...first);
     for (const point of rest) shape.lineTo(...point);
     if (item.close) shape.closePath();
-    extrude(item.material, shape, item.depth, { ...options, cs: item.segments });
+    for (const [x, y, radius, height] of item.archedHoles ?? []) {
+      const path = new THREE.Path();
+      const spring = y + height - radius;
+      path.moveTo(x - radius, y);
+      path.lineTo(x - radius, spring);
+      path.absarc(x, spring, radius, Math.PI, 0, true);
+      path.lineTo(x + radius, y);
+      path.lineTo(x - radius, y);
+      shape.holes.push(path);
+    }
+    extrude(item.material, shape, item.depth, { ...options, cs: item.segments, uv: item.keepUv ? 'keep' : undefined });
   },
 };

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { defMat, gridMesh, noiseDots, PI, RNG } from '../lmc-kit.js';
+import { box, defMat, gridMesh, noiseDots, PI, RNG } from '../lmc-kit.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const area = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[i], r = p[(i + 1) % p.length]; a += q[0] * r[1] - r[0] * q[1]; } return a / 2; };
@@ -74,13 +74,49 @@ function paintRubble(g, w, h) {
 export const defRubble = () => defMat('g2Rubble', 128, 128, [4, 4], paintRubble);
 
 
-export function emitRubblePart(item, resolve) {
+function rubbleApron(item, resolve, terrain) {
+  const { material, plan, centre, seed, samplesPerEdge, rows: profile, jitter, scatter } = item;
+  const peak = resolve(item.top), random = RNG(seed);
+  const rows = Array.from({ length: profile.length + 1 }, () => []);
+  const lerp = (a, b, amount) => [a[0] + (b[0] - a[0]) * amount, a[1] + (b[1] - a[1]) * amount];
+  for (const [index, corner] of plan.entries()) {
+    for (let k = 0; k < samplesPerEdge; k++) {
+      const point = lerp(corner, plan[(index + 1) % plan.length], k / samplesPerEdge);
+      rows[0].push([point[0], terrain(...point) + item.groundOffset, point[1]]);
+      for (const [level, [fraction, offset, variation]] of profile.entries()) {
+        const [x, z] = lerp(centre, point, fraction + (random() - 0.5) * jitter);
+        rows[level + 1].push([x, peak + offset + random() * variation, z]);
+      }
+    }
+  }
+  rows.push(rows[0].map(() => [centre[0], peak + item.crown, centre[1]]));
+  const a = V(...rows[0][0]), n = V(...rows[0][1]).sub(a).cross(V(...rows[1][1]).sub(a));
+  gridMesh(material, rows, (i, j, point) => [j * item.uv[0], i * item.uv[1] + point[1] / item.uv[2]], {
+    wrap: true, flip: n.x * (a.x - centre[0]) + n.z * (a.z - centre[1]) < 0, c: item.tint, noao: true,
+  });
+  for (let i = 0; i < scatter.count; i++) {
+    const row = rows[1 + i % scatter.rows];
+    const [x, y, z] = row[(i * scatter.stride + scatter.start) % row.length];
+    const size = scatter.size[0] + random() * scatter.size[1];
+    box(material, size, size * scatter.scale[0], size * scatter.scale[1], {
+      p: [x, y + scatter.offset, z], ry: random() * scatter.yaw,
+      rz: (random() - 0.5) * scatter.roll, c: scatter.tint, noao: true,
+    });
+  }
+}
+
+export function emitRubblePart(item, resolve, terrain) {
+  if (item.kind === 'rubble-apron') {
+    rubbleApron(item, resolve, terrain);
+    return;
+  }
   if (item.kind === 'rock-outcrop') {
     outcrop(...item.centre, resolve(item.bottom), resolve(item.top), ...item.radii, item.seed, item.tint, item.segments);
     return;
   }
   const { top } = item;
-  const crest = ragged(resolve(top.height), top.variation, top.seed);
+  const height = resolve(top.height);
+  const crest = top.cycle ? (_x, _z, k) => height + top.cycle[k % top.cycle.length] : ragged(height, top.variation, top.seed);
   const crown = (x, z, k) => {
     const h = crest(x, z, k);
     if (top.slope) {
@@ -90,6 +126,7 @@ export function emitRubblePart(item, resolve) {
     if (top.ledge) return h + (z - top.ledge.origin > top.ledge.threshold ? top.ledge.raise : 0);
     return h;
   };
-  broken(item.plan, { closed: item.closed, t: item.thickness, step: item.step, c: item.tint, key: item.material,
-    y0: resolve(item.bottom), yIn: resolve(item.inside), batter: [item.batter.offset, resolve(item.batter.height)], top: crown });
+  broken(item.plan, { closed: item.closed, t: item.thickness, step: item.step, c: item.tint, key: item.material, side: item.side,
+    y0: resolve(item.bottom), yIn: item.inside && resolve(item.inside),
+    batter: item.batter && [item.batter.offset, resolve(item.batter.height)], top: crown });
 }

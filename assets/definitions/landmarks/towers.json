@@ -1417,5 +1417,382 @@
         }
       }
     ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-torre-di-fuori",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": [
+      "landmark-footprints"
+    ],
+    "footprint": "osmW631345670",
+    "materials": [],
+    "materialLibrary": "ruined-masonry",
+    "placement": {
+      "name": "Torre di Fuori",
+      "renderName": "Torre di Fuori",
+      "origin": [
+        -11017,
+        -10568
+      ],
+      "radius": 20,
+      "skipIds": [
+        "w631345670"
+      ]
+    },
+    "terrainRegions": {
+      "islet": "footprint"
+    },
+    "elevation": {
+      "region": "islet",
+      "fraction": 0
+    },
+    "groups": [
+      {
+        "name": "rubble-apron",
+        "parts": [
+          {
+            "kind": "rubble-apron",
+            "material": "g2Rubble",
+            "plan": [
+              [
+                -11027.3,
+                -10569.4
+              ],
+              [
+                -11015.3,
+                -10577.7
+              ],
+              [
+                -11007.4,
+                -10566.5
+              ],
+              [
+                -11019.4,
+                -10558.2
+              ]
+            ],
+            "centre": [
+              -11017.349999999999,
+              -10567.95
+            ],
+            "seed": 7701,
+            "samplesPerEdge": 5,
+            "rows": [
+              [
+                0.86,
+                0.5,
+                1.7
+              ],
+              [
+                0.7,
+                2,
+                2.4
+              ],
+              [
+                0.52,
+                3.2,
+                2.2
+              ]
+            ],
+            "jitter": 0.18,
+            "groundOffset": -0.6,
+            "crown": 3.8,
+            "top": {
+              "region": "islet",
+              "fraction": 1
+            },
+            "uv": [
+              0.7,
+              0.6,
+              9
+            ],
+            "tint": "#bdb6a6",
+            "scatter": {
+              "count": 9,
+              "rows": 2,
+              "stride": 7,
+              "start": 2,
+              "size": [
+                0.7,
+                0.9
+              ],
+              "scale": [
+                0.7,
+                0.8
+              ],
+              "offset": -0.15,
+              "yaw": 3,
+              "roll": 0.7,
+              "tint": "#cbc4b4"
+            }
+          }
+        ]
+      },
+      {
+        "name": "battered-northeast-wall",
+        "parts": [
+          {
+            "kind": "ruined-wall",
+            "material": "g2Rubble",
+            "plan": [
+              [
+                -11018.373,
+                -10572.7416
+              ],
+              [
+                -11015.997,
+                -10574.385
+              ],
+              [
+                -11010.783,
+                -10566.993
+              ],
+              [
+                -11011.8918,
+                -10566.22608
+              ]
+            ],
+            "closed": false,
+            "side": 1,
+            "step": 2.4,
+            "thickness": 2,
+            "bottom": {
+              "region": "islet",
+              "fraction": 1,
+              "offset": 2
+            },
+            "top": {
+              "height": {
+                "region": "islet",
+                "fraction": 1
+              },
+              "cycle": [
+                11.8,
+                13,
+                13.9,
+                13.2,
+                13.6,
+                12.6,
+                13,
+                11.4,
+                10.4
+              ]
+            },
+            "tint": "#d0c8b6",
+            "batter": {
+              "offset": 0.75,
+              "height": {
+                "region": "islet",
+                "fraction": 1,
+                "offset": 8
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "arch-wall",
+        "frame": {
+          "origin": [
+            -11014.2678,
+            -10564.582680000001
+          ],
+          "normal": [
+            0.5688535351890058,
+            0.8224388460566358
+          ],
+          "elevation": {
+            "region": "islet",
+            "fraction": 1,
+            "offset": 3
+          }
+        },
+        "parts": [
+          {
+            "kind": "extruded-polygon",
+            "material": "g2Rubble",
+            "outline": [
+              [
+                -3.081566504491123,
+                -1
+              ],
+              [
+                3.081566504491123,
+                -1
+              ],
+              [
+                3.081566504491123,
+                9.6
+              ],
+              [
+                2,
+                9.9
+              ],
+              [
+                0.7,
+                9.2
+              ],
+              [
+                -1.4,
+                9.4
+              ],
+              [
+                -2.4,
+                8.4
+              ],
+              [
+                -3.081566504491123,
+                6.2
+              ]
+            ],
+            "at": [
+              0,
+              0,
+              -1.2
+            ],
+            "depth": 1.2,
+            "close": true,
+            "keepUv": true,
+            "uvScale": [
+              0.25,
+              0.25
+            ],
+            "archedHoles": [
+              [
+                -0.7,
+                4.7,
+                1.55,
+                3.7
+              ],
+              [
+                1.9,
+                6.6,
+                0.65,
+                1.8
+              ]
+            ],
+            "tint": "#dbd3c2",
+            "noAo": true
+          }
+        ]
+      },
+      {
+        "name": "southwest-stump",
+        "parts": [
+          {
+            "kind": "ruined-wall",
+            "material": "g2Rubble",
+            "plan": [
+              [
+                -11017.911,
+                -10562.062800000002
+              ],
+              [
+                -11018.703,
+                -10561.515000000001
+              ],
+              [
+                -11020.162919999999,
+                -10563.584760000002
+              ]
+            ],
+            "closed": false,
+            "side": 1,
+            "step": 1.6,
+            "thickness": 1.3,
+            "bottom": {
+              "region": "islet",
+              "fraction": 1,
+              "offset": 2
+            },
+            "top": {
+              "height": {
+                "region": "islet",
+                "fraction": 1
+              },
+              "cycle": [
+                6.4,
+                8.6,
+                9.6,
+                7.8,
+                6
+              ]
+            },
+            "tint": "#c0b9a8"
+          }
+        ]
+      },
+      {
+        "name": "northwest-remnant",
+        "parts": [
+          {
+            "kind": "ruined-wall",
+            "material": "g2Rubble",
+            "plan": [
+              [
+                -11021.8314,
+                -10565.9502
+              ],
+              [
+                -11023.917,
+                -10568.907
+              ],
+              [
+                -11018.6898,
+                -10572.52248
+              ]
+            ],
+            "closed": false,
+            "side": 1,
+            "step": 2.2,
+            "thickness": 1.2,
+            "bottom": {
+              "region": "islet",
+              "fraction": 1,
+              "offset": 1.5
+            },
+            "top": {
+              "height": {
+                "region": "islet",
+                "fraction": 1,
+                "offset": 5.8
+              },
+              "variation": 1.1,
+              "seed": 7702
+            },
+            "tint": "#c0b9a8"
+          }
+        ]
+      }
+    ],
+    "solids": [
+      {
+        "plan": [
+          [
+            -11027.3,
+            -10569.4
+          ],
+          [
+            -11015.3,
+            -10577.7
+          ],
+          [
+            -11007.4,
+            -10566.5
+          ],
+          [
+            -11019.4,
+            -10558.2
+          ]
+        ],
+        "top": {
+          "region": "islet",
+          "fraction": 1,
+          "offset": 4
+        }
+      }
+    ]
   }
 ]

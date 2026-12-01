@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import {
-  PI, begin, bx, clipFacadeFront, defMat, end, extrude, frame, gable, initShared, mul, noiseDots,
+  PI, begin, bx, clipFacadeFront, cone, defMat, end, extrude, frame, gable, initShared, mul, noiseDots,
   paintAshlar, pairsOf, prism, pyramid, rotY, sphere, statue, streaks, tr,
 } from '../lmc-kit.js';
 import { FP } from '../landmark-footprints.js';
+import { masonryFacadePainters, paintChurchBay } from './masonry-church-painters.js';
 import { paintAnSide, paintAntonioRail, paintPilasteredWall, pilasteredFacadePainters } from './terraced-church-painters.js';
 
 // Fa?ade painters also serve texture restoration, preserving the original drawing order.
@@ -144,6 +145,7 @@ const painters = {
   'sant-anna': paintAnna,
   'la-gancia': paintGancia,
   ...pilasteredFacadePainters,
+  ...masonryFacadePainters,
 };
 
 const facadeSamples = [[-6, 1.5], [6, 1.5], [0, 3]];
@@ -163,24 +165,45 @@ function drawPath(shape, path) {
   return shape;
 }
 
+function drawShape({ path, holes }) {
+  const shape = drawPath(new THREE.Shape(), path);
+  for (const hole of holes ?? []) shape.holes.push(drawPath(new THREE.Path(), hole));
+  return shape;
+}
+
 const ornamentFrames = {
   translate: tr,
   yaw: rotY,
   roll: radians => new THREE.Matrix4().makeRotationZ(radians),
 };
 
+function ornamentFrame(start, steps) {
+  return steps.reduce((current, [type, ...values]) => {
+    if (type === 'world') return frame(values[0], 0, values[1], values[2], values[3]);
+    const offset = type === 'compose' ? ornamentFrame(new THREE.Matrix4(), values) : ornamentFrames[type](...values);
+    return mul(current, offset);
+  }, start);
+}
+
 function emitOrnament(item, matrix, terrain, base, emitParts) {
   const { kind, material, tint, noAo } = item;
-  const parent = item.frame?.reduce((current, [type, ...values]) => mul(current, ornamentFrames[type](...values)), matrix) ?? matrix;
+  const parent = item.frame ? ornamentFrame(matrix, item.frame) : matrix;
   const placement = item.at ? mul(parent, tr(...item.at)) : parent;
   const options = { M: placement, c: tint, noao: noAo };
   if (kind === 'pyramid') pyramid(material, ...item.size, options);
-  else if (kind === 'sphere') sphere(material, item.radius, { ...options, seg: item.segments, ky: item.stretchY });
+  else if (kind === 'sphere') sphere(material, item.radius, { ...options, seg: item.segments, ky: item.stretchY, kz: item.stretchZ });
   else if (kind === 'statue') statue(material, placement, item.height, { c: tint, noao: noAo });
-  else if (kind === 'extrude') {
-    const shape = drawPath(new THREE.Shape(), item.path);
-    for (const path of item.holes ?? []) shape.holes.push(drawPath(new THREE.Path(), path));
-    extrude(material, shape, item.depth, { ...options, cs: item.curveSegments });
+  else if (kind === 'cone') cone(material, item.radius, item.height, item.segments, options);
+  else if (kind === 'gable') {
+    gable(material, item.wall, parent, item.width, item.depth, item.top, item.rise, { ov: item.overhang, c: tint, wc: item.wallTint });
+  } else if (kind === 'bounds' && item.uvHeight !== undefined) {
+    bx(material, parent, ...item.bounds, { c: tint, noao: noAo, uvo: [0, -base / item.uvHeight] });
+  } else if (kind === 'bounds' && item.height !== undefined) {
+    const [left, right, bottom, top, near, far] = item.bounds;
+    const level = base + item.height;
+    bx(material, parent, left, right, level + bottom, level + top, near, far, { c: tint, noao: noAo });
+  } else if (kind === 'extrude') {
+    extrude(material, drawShape(item), item.depth, { ...options, cs: item.curveSegments });
   } else if (kind === 'prism') {
     const points = pairsOf(item.outline);
     const bottom = item.bottom === 'terrain-foot' ? Math.min(base, ...points.map(point => terrain(...point))) - 1.5 : base + item.bottom;
@@ -190,11 +213,13 @@ function emitOrnament(item, matrix, terrain, base, emitParts) {
 
 export function buildPaintedChurch(definition, { terrain, footprints = FP, onlyGroup, emitParts }) {
   if (onlyGroup !== undefined && onlyGroup !== 'facade') throw new RangeError('Unknown landmark group ' + onlyGroup);
-  const { key, facade, outline, origin, normal, eaves, nave, wall, seed, ornaments, terrace, sidePainter, extraSolids } = definition.church;
+  const { key, facade, outline, origin, normal, eaves, nave, wall, seed, ornaments, terrace, sidePainter,
+    clip, beforeFacade, extraSolids } = definition.church;
   const footprint = typeof outline === 'string' ? footprints[outline].p : outline;
   const { base, matrix, toWorld } = churchFrame(definition.church, terrain);
   const at = (x, y, z) => mul(matrix, tr(x, y, z));
-  const frontKey = key + 'Front', bodyKey = key + 'Body';
+  const ashlarBay = wall.style === 'ashlar-bay';
+  const frontKey = key + 'Front', bodyKey = key + (ashlarBay ? 'Wall' : 'Body');
   const naveKey = nave?.bounds ? key + 'Nave' : bodyKey;
   const naveHeight = nave ? nave.top - eaves : 0;
   const setback = terrace?.setback ?? 0;
@@ -203,10 +228,11 @@ export function buildPaintedChurch(definition, { terrain, footprints = FP, onlyG
   initShared();
   defMat(frontKey, ...facade.texture, [facade.width, facade.height],
     (g, w, h) => painters[facade.painter](g, w, h, facade.width, facade.height));
-  const bodyPaint = sidePainter ? paintAnSide : wall.style === 'pilastered'
-    ? (g, w, h) => paintPilasteredWall(g, w, h, eaves, false, seed, wall)
-    : (g, w, h) => paintWall(g, w, h, eaves, seed, wall);
-  defMat(bodyKey, 128, 256, [4.5, eaves], bodyPaint);
+  const bodyPaint = sidePainter ? paintAnSide : ashlarBay ? (g, w, h) => paintChurchBay(g, w, h, wall, seed)
+    : wall.style === 'pilastered' ? (g, w, h) => paintPilasteredWall(g, w, h, eaves, false, seed, wall)
+      : (g, w, h) => paintWall(g, w, h, eaves, seed, wall);
+  const bodyHeight = wall.height ?? eaves;
+  defMat(bodyKey, 128, 256, [wall.width ?? 4.5, bodyHeight], bodyPaint);
   if (nave?.bounds) defMat(naveKey, 128, 256, [4.5, naveHeight],
     (g, w, h) => paintPilasteredWall(g, w, h, naveHeight, true, seed + 10, wall));
   begin(base);
@@ -219,8 +245,8 @@ export function buildPaintedChurch(definition, { terrain, footprints = FP, onlyG
       const dx = x - ox, dz = z - oz;
       return [dx * nz - dz * nx, dx * nx + dz * nz];
     };
-    const body = clipFacadeFront(points, -0.1 - setback, toLocal, toWorld);
-    prism(bodyKey, body, Math.min(lowest, base) - 1.5, base + eaves, { uvo: [0, -base / eaves] });
+    const body = clipFacadeFront(points, clip ?? -0.1 - setback, toLocal, toWorld);
+    prism(bodyKey, body, Math.min(lowest, base) - 1.5, base + eaves, { uvo: [0, -base / bodyHeight] });
     prism('flat', body, base + eaves, base + eaves + 0.12, { c: '#a39a8c' });
     solids.push([setback ? body.flat() : footprint, null, base + eaves]);
     if (nave) {
@@ -236,15 +262,18 @@ export function buildPaintedChurch(definition, { terrain, footprints = FP, onlyG
       const ring = nave.bounds ? [...front, ...rear.reverse()] : [...rear, ...front.reverse()];
       solids.push([ring.flat(), null, base + nave.top + nave.rise]);
     }
+    for (const item of beforeFacade ?? []) emitOrnament(item, matrix, terrain, base, emitParts);
   }
-  const shape = drawPath(new THREE.Shape(), facade.path);
-  extrude(frontKey, shape, 1.3, {
-    M: at(0, terrace?.lift ?? 0, -1.35 - setback), uv: 'keep', uvk: [1 / facade.width, 1 / facade.height], uvo: [0.5, 0], cs: 8, noao: true,
+  extrude(frontKey, drawShape(facade), facade.depth ?? 1.3, {
+    M: at(0, terrace?.lift ?? 0, facade.z ?? -1.35 - setback), uv: 'keep', uvk: [1 / facade.width, 1 / facade.height], uvo: [0.5, 0], cs: 8, noao: true,
   });
   for (const item of ornaments) emitOrnament(item, matrix, terrain, base, emitParts);
   const group = end(definition.placement.renderName);
   if (onlyGroup === undefined) {
-    for (const { outline, height } of extraSolids ?? []) solids.push([outline, null, base + height]);
+    for (const { outline, height } of extraSolids ?? []) {
+      const top = Array.isArray(height) ? height.reduce((value, rise) => value + rise, base) : base + height;
+      solids.push([outline, null, top]);
+    }
     group.userData.solids = solids;
   }
   return group;

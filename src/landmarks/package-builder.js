@@ -5,7 +5,7 @@ import { FP } from '../landmark-footprints.js';
 import { buildPaintedChurch, paintedChurchFrames } from './painted-church.js';
 import { buildFacadePalace, facadePalaceFrames } from './facade-palace.js';
 import {
-  begin, box, bx, cyl, defMat, end, extrude, frame, groundY, initShared, lathe, mul, noiseDots, obb, paintAshlar, pairsOf, panel, part, prism, rail, rotY, shell, sphere, streaks, tr,
+  begin, box, bx, cone, cyl, defMat, end, extrude, frame, groundY, initShared, lathe, mul, noiseDots, obb, paintAshlar, pairsOf, panel, part, prism, rail, rotY, shell, sphere, streaks, tr,
 } from '../lmc-kit.js';
 import { tubeGeometry } from '../geometry/tube.js';
 import { cabinGeometry, prepareCabinMaterials } from './shore-cabin.js';
@@ -13,6 +13,7 @@ import { shorelineFrames } from './shoreline.js';
 import { prepareSeafrontMaterials } from './coastal-materials.js';
 import { coastalMaterialKeys, emitCoastalGroup } from './coastal-placement.js';
 import { prepareHistoricGateMaterials } from './historic-gate-materials.js';
+import { prepareRoundTwoGateMaterials } from './round-two-gate-materials.js';
 import { sculpturalPartEmitters } from './sculptural-parts.js';
 import { defRubble, emitRubblePart } from './ruined-masonry.js';
 
@@ -78,6 +79,7 @@ function terrainProfile(regions, terrain, outline) {
     return ranges.get(name);
   }
   return {
+    terrain,
     elevation(spec, base) {
       let y;
       if (spec.region) {
@@ -112,8 +114,13 @@ function worldFrame(spec, profile, base, outline) {
     placed = mul(matrix, spec.local.offsetInParent ? mul(offset, rotation) : mul(rotation, offset));
   }
   if (spec.local.inset) {
-    const { at, pitch } = spec.local.inset;
+    const { at, pitch, turn } = spec.local.inset;
     const position = tr(...at);
+    if (turn) {
+      const pivot = tr(...turn.pivot);
+      const reverse = tr(...turn.pivot.map(value => -value));
+      return mul(mul(placed, position), mul(pivot, mul(rotY(turn.yaw), reverse)));
+    }
     return mul(placed, pitch === undefined ? position : mul(position, new THREE.Matrix4().makeRotationX(pitch)));
   }
   return placed;
@@ -166,8 +173,8 @@ function emitPart(item, matrix, base, outline, profile) {
     options.p = [x, item.atElevation ? profile.elevation(item.atElevation, base) : matrix ? y : base + y, z];
   }
   const { material } = item;
-  if (item.kind === 'rock-outcrop' || item.kind === 'ruined-wall') {
-    emitRubblePart(item, spec => profile.elevation(spec, base));
+  if (item.kind === 'rock-outcrop' || item.kind === 'ruined-wall' || item.kind === 'rubble-apron') {
+    emitRubblePart(item, spec => profile.elevation(spec, base), profile.terrain);
   } else if (Object.prototype.hasOwnProperty.call(sculpturalPartEmitters, item.kind)) {
     sculpturalPartEmitters[item.kind](item, options);
   } else if (item.kind === 'bounds') {
@@ -190,7 +197,10 @@ function emitPart(item, matrix, base, outline, profile) {
       }
     }
   } else if (item.kind === 'panel') {
-    panel(material, ...item.size, options);
+    if (item.centered) {
+      const geometry = cachedGeometry(item, () => new THREE.PlaneGeometry(1, 1));
+      part(material, geometry, { ...options, s: [...item.size, 1], uv: 'keep', noao: item.noAo !== false });
+    } else panel(material, ...item.size, options);
   } else if (item.kind === 'prism') {
     const [bottom, top] = item.vertical;
     if (item.uvHeight !== undefined) options.uvo = [0, -base / item.uvHeight];
@@ -200,7 +210,7 @@ function emitPart(item, matrix, base, outline, profile) {
     const lo = item.foundation ? profile.elevation(item.foundation, base) : undefined;
     shell(material, outline, [], base + (item.bottom ?? 0), item.height, { roof: item.roofTint, cc: item.corniceTint, lo });
   } else if (item.kind === 'lathe') {
-    lathe(material, item.profile, item.segments, options);
+    lathe(material, item.profile, item.segments, { ...options, t0: item.start, tl: item.sweep });
   } else if (item.kind === 'tube') {
     part(material, cachedGeometry(item, () => tubeGeometry(item.points, item.radius)), options);
   } else if (item.kind === 'cylinder') {
@@ -218,11 +228,58 @@ function emitPart(item, matrix, base, outline, profile) {
       part(material, geometry, options);
     }
   } else if (item.kind === 'sphere') {
-    sphere(material, item.radius, { ...options, seg: item.segments, ky: item.yScale });
+    sphere(material, item.radius, { ...options, seg: item.segments, ky: item.yScale, kz: item.zScale });
+  } else if (item.kind === 'cone') {
+    cone(material, item.radius, item.height, item.segments, options);
   } else if (item.kind === 'rail') {
     rail(matrix, ...item.size, options);
   } else if (item.kind === 'arch-relief') {
     extrude(material, archInfillShape(new THREE.Shape(), item.width, item.height), item.depth, { ...options, cs: item.segments });
+  } else if (item.kind === 'profile-panel') {
+    const shape = new THREE.Shape(item.outline.map(point => new THREE.Vector2(...point)));
+    shape.closePath();
+    const geometry = new THREE.ShapeGeometry(shape, item.segments);
+    part(material, geometry, { ...options, uv: 'keep' });
+    geometry.dispose();
+  } else if (item.kind === 'notched-wall') {
+    const [left, right, spring, apex] = item.opening;
+    const [west, east, lintel] = item.door;
+    const control = spring + (apex - spring) * item.control;
+    const shape = new THREE.Shape().moveTo(item.left, item.bottom);
+    for (const point of item.crest) shape.lineTo(...point);
+    shape.lineTo(right, item.bottom);
+    shape.lineTo(right, spring);
+    shape.quadraticCurveTo(right, control, (left + right) / 2, apex);
+    shape.quadraticCurveTo(left, control, left, spring);
+    shape.lineTo(left, item.bottom);
+    shape.lineTo(east, item.bottom);
+    shape.lineTo(east, lintel);
+    shape.lineTo(west, lintel);
+    shape.lineTo(west, item.bottom);
+    shape.closePath();
+    if (item.depth !== undefined) extrude(material, shape, item.depth, { ...options, cs: item.segments });
+    else {
+      const geometry = new THREE.ShapeGeometry(shape, item.segments);
+      part(material, geometry, { ...options, uv: 'keep' });
+      geometry.dispose();
+    }
+  } else if (item.kind === 'hip-roof') {
+    const points = [
+      ...item.eaves.map(([x, z]) => [x, base + item.eaveHeight, z]),
+      ...item.ridge.map(([x, z]) => [x, base + item.ridgeHeight, z]),
+    ];
+    const positions = [];
+    for (const face of item.faces) for (let i = 1; i + 1 < face.length; i++) {
+      const [a, b, c] = [points[face[0]], points[face[i]], points[face[i + 1]]];
+      const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0;
+      positions.push(...a, ...(up ? b : c), ...(up ? c : b));
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(positions.length / 3 * 2), 2));
+    geometry.computeVertexNormals();
+    part(material, geometry, options);
+    geometry.dispose();
   } else if (item.kind === 'plan-cap') {
     const shape = new THREE.Shape(item.plan.map(([x, z]) => new THREE.Vector2(x, -z)));
     const geometry = new THREE.ShapeGeometry(shape);
@@ -267,6 +324,7 @@ export function buildLandmarkPackage(definition, { terrain = groundY, footprints
   }
   initShared();
   if (definition.materialLibrary === 'coastal-facades') prepareSeafrontMaterials();
+  else if (definition.materialLibrary === 'round-two-gates') prepareRoundTwoGateMaterials();
   else if (definition.materialLibrary === 'ruined-masonry') defRubble();
   else if (definition.materialLibrary === 'historic-gate') prepareHistoricGateMaterials();
   else if (definition.materialLibrary) {
