@@ -545,6 +545,9 @@ export function createVehicle(env) {
     root.name = 'player-cockpit';
     const material = color => new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, transparent: true });
     const dark = material(0x34363c), trim = material(0x626267), rim = material(0x17181c);
+    const accent = material(0xf5a9c9);
+    const glass = new THREE.MeshBasicMaterial({ color: 0x9bc4e2, depthTest: false, depthWrite: false, transparent: true, opacity: 0.07 });
+    const sunStrip = new THREE.MeshBasicMaterial({ color: 0x12141a, depthTest: false, depthWrite: false, transparent: true, opacity: 0.42 });
     const box = (w, h, d, x, y, z, mat, order = 1000) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); mesh.position.set(x, y, z); mesh.renderOrder = order; root.add(mesh); return mesh; };
     // Positions are in camera space. Keeping the dashboard further away
     // prevents perspective from cropping the wheel at common aspect ratios.
@@ -555,16 +558,32 @@ export function createVehicle(env) {
       box(0.18, 0.064, 0.02, x, -0.58, -1.455, dark, 1002);
       box(0.14, 0.012, 0.015, x, -0.58, -1.438, trim, 1003);
     }
+    // Windshield tint, top sun-strip, roof header, and A-pillars
+    box(2.3, 1.4, 0.01, 0, 0.15, -1.50, glass, 998);
+    box(2.3, 0.16, 0.012, 0, 0.78, -1.48, sunStrip, 999);
+    box(2.3, 0.08, 0.06, 0, 0.87, -1.45, dark, 1000);
     box(0.055, 1.8, 0.045, -1.04, 0.0, -1.45, dark).rotation.z = -0.10;
     box(0.055, 1.8, 0.045, 1.04, 0.0, -1.45, dark).rotation.z = 0.10;
+    // Instrument cluster hood + twin dial rings
     box(0.48, 0.13, 0.05, -0.35, -0.52, -1.52, rim, 1001);
     box(0.27, 0.025, 0.025, -0.35, -0.52, -1.48, trim, 1002);
+    for (const dx of [-0.42, -0.28]) {
+      const dial = new THREE.Mesh(new THREE.RingGeometry(0.032, 0.042, 20), trim);
+      dial.position.set(dx, -0.50, -1.46); dial.renderOrder = 1003; root.add(dial);
+    }
+    // 3-spoke steering wheel with 12-o'clock marker and Rosanero horn badge
     const wheel = new THREE.Group(); wheel.position.set(-0.30, -0.38, -1.10); wheel.rotation.x = -0.15;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.018, 8, 24), rim); ring.renderOrder = 1003; wheel.add(ring);
+    const marker = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.036, 0.038), accent);
+    marker.position.set(0, 0.155, 0); marker.renderOrder = 1004; wheel.add(marker);
     const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.025, 0.025), trim);
     spoke.renderOrder = 1004; wheel.add(spoke);
+    const spokeBottom = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.125, 0.024), trim);
+    spokeBottom.position.set(0, -0.075, 0); spokeBottom.renderOrder = 1004; wheel.add(spokeBottom);
     const hub = new THREE.Mesh(new THREE.CircleGeometry(0.053, 16), rim);
     hub.position.z = 0.017; hub.renderOrder = 1005; wheel.add(hub);
+    const badge = new THREE.Mesh(new THREE.CircleGeometry(0.016, 12), accent);
+    badge.position.z = 0.019; badge.renderOrder = 1006; wheel.add(badge);
     root.add(wheel);
     root.frustumCulled = false; root.visible = false; scene.add(root); cockpitWheel = wheel; return root;
   }
@@ -684,6 +703,7 @@ export function createVehicle(env) {
       if (!camState.init) camState.pos.copy(_p); else camState.pos.lerp(_p, 1 - Math.exp(-12 * dt));
       camera.position.copy(camState.pos);
       camera.lookAt(_p.x + f.x * 24, _p.y - (showDisplays ? 1.2 : 0), _p.z + f.z * 24);
+      camera.rotateZ(cam.roll * 0.5 + car.roll * 0.35);
       setNear(0.08); cockpit.position.copy(camera.position); cockpit.quaternion.copy(camera.quaternion); cockpit.visible = true;
       cockpitWheel.rotation.z = -car.steer * 1.5; camState.init = true;
       return;
