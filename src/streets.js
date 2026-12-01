@@ -483,8 +483,10 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
   for (const c of crossings || []) {   // zebra crossings at OSM crossing nodes, snapped onto the nearest road's centre line
     if (!crossingHasPaint(c)) continue;
     let best = null, bd = 6;
-    const a = grid.get(Math.floor(c.x / cell) * 100003 + Math.floor(c.z / cell)) || [];
-    for (const s of a) { const d = distSeg(c.x, c.z, s); if (d < bd && s.hw >= 2.5 && !(roads[s.id].br || roads[s.id].j === 'roundabout')) { bd = d; best = s; } }
+    const ci = Math.floor(c.x / cell), cj = Math.floor(c.z / cell);
+    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
+      for (const s of grid.get(i * 100003 + j) || []) { const d = distSeg(c.x, c.z, s); if (d < bd && s.hw >= 2.5 && !(roads[s.id].br || roads[s.id].j === 'roundabout')) { bd = d; best = s; } }
+    }
     if (!best || fastAt(roads[best.id], c.x, c.z) || (skip && skip(c.x, c.z))) continue;   // (a fast road has no zebra in the middle of its carriageway)
     const dx = best.x1 - best.x0, dz = best.z1 - best.z0, L = Math.sqrt(dx * dx + dz * dz) || 1, tx = dx / L, tz = dz / L;
     const t0 = Math.max(0, Math.min(L, (c.x - best.x0) * tx + (c.z - best.z0) * tz));
@@ -566,9 +568,9 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     const openAt = a => !fastOpen || fastOpen[Math.min(m - 1, Math.max(0, Math.round((a - S[0].a) / SAMPLE)))];
     const line = (f, mode, hw, onlyOpen, lateral = 0) => {   // onlyOpen: a solid line only where a lane is a fast road
       const a0 = S[0].a, a1 = S[m - 1].a;
-      if (mode === 'solid') {   // continuous in 6 m pieces
-        for (let a = a0; a < a1 - 0.6; a += 6) {
-          const b = Math.min(a1, a + 6); if (!(freeAt(a) && freeAt((a + b) / 2) && freeAt(b))) continue;
+      if (mode === 'solid') {   // continuous in 3 m pieces so solid lines follow curves and slopes cleanly
+        for (let a = a0; a < a1 - 0.6; a += 3) {
+          const b = Math.min(a1, a + 3); if (!(freeAt(a) && freeAt((a + b) / 2) && freeAt(b))) continue;
           if (onlyOpen && !(openAt(a) && openAt(b))) continue;
           if (bareAt((a + b) / 2)) continue;
           const p = pos(a, f, lateral), q = pos(b, f, lateral);
@@ -590,9 +592,9 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
       if (mode === 'centre') {   // the approach: solid from the junction back APPROACH m
         for (let i = 0; i + 1 < m;) {
           if (blocked[i] || near[i] >= APPROACH || (thin && thin[i]) || (bare && bare[i])) { i++; continue; }
-          let j = i; while (j + 1 < m && !blocked[j + 1] && near[j + 1] < APPROACH && !(thin && thin[j + 1]) && !(bare && bare[j + 1]) && S[j + 1].a - S[i].a < 6) j++;
+          let j = i; while (j + 1 < m && !blocked[j + 1] && near[j + 1] < APPROACH && !(thin && thin[j + 1]) && !(bare && bare[j + 1]) && S[j + 1].a - S[i].a < 3.6) j++;
           if (j > i) { const p = pos(S[i].a, f), q = pos(S[j].a, f); quad(p[0], p[1], q[0], q[1], hw, 0.8 + 0.2 * rng()); }
-          i = j + 1;
+          i = j > i ? j : i + 1;
         }
       }
     };
@@ -621,7 +623,8 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
   for (const sg of (tile && tile.signals) || []) {
     if (skip && skip(sg.x, sg.z)) continue;
     const seen = new Set();
-    for (const s of grid.get(Math.floor(sg.x / cell) * 100003 + Math.floor(sg.z / cell)) || []) {
+    const ci = Math.floor(sg.x / cell), cj = Math.floor(sg.z / cell);
+    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const s of grid.get(i * 100003 + j) || []) {
       const r = roads[s.id]; if (seen.has(s.id) || r.br || r.j === 'roundabout' || cw(r) < 5.5 || distSeg(sg.x, sg.z, s) > 5) continue;
       seen.add(s.id);
       const p = r.p, hwr = cw(r) / 2;
@@ -720,8 +723,8 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(Cc), 3));
   geo.setIndex(new THREE.BufferAttribute(idx.length < 65536 ? new Uint16Array(idx) : idx, 1));
-  paintMat = paintMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3.5, polygonOffsetUnits: -3.5 });
-  const m = new THREE.Mesh(geo, paintMat); m.name = 'road_paint'; m.receiveShadow = true;
+  paintMat = paintMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  const m = new THREE.Mesh(geo, paintMat); m.name = 'road_paint'; m.castShadow = false; m.receiveShadow = true; m.renderOrder = 2;
   const g = new THREE.Group(); g.add(m); g.userData.tris = P.length / 9;
   return g;
 }
