@@ -290,8 +290,8 @@ export function busGlassGeometry() {
     if (z0 > cursor) pane(doors.sideX, 1.5, 2.4, cursor, z0);
     const mid = (z0 + z1) / 2, halfGap = doors.leafGap / 2, [y0, y1] = doors.paneY;
     const glassX = doors.sideX - doors.frameWidth / 2 - 0.006;
-    pane(glassX, y0, y1, z0 + doors.frameWidth, mid - halfGap);
-    pane(glassX, y0, y1, mid + halfGap, z1 - doors.frameWidth);
+    pane(glassX, y0 + doors.bottomRail, y1, z0 + doors.frameWidth, mid - halfGap);
+    pane(glassX, y0 + doors.bottomRail, y1, mid + halfGap, z1 - doors.frameWidth);
     cursor = z1;
   }
   if (cursor < 5.2) pane(doors.sideX, 1.5, 2.4, cursor, 5.2);
@@ -309,15 +309,15 @@ function busDoors(b) {
     const [z0, z1] = door.z;
     if (z0 > cursor) b.box(-1.25, -1.13, panelLow, panelHigh, cursor, z0, WHITE, 1);
     const mid = (z0 + z1) / 2, halfGap = d.leafGap / 2, [paneLow, paneHigh] = d.paneY;
+    const railTop = paneLow + d.bottomRail;
     const frame = (y0, y1, a, c, color = d.frameColor) => b.box(frameX0, frameX1, y0, y1, a, c, col(color));
-    frame(paneLow, paneHigh, z0, z0 + d.frameWidth);
-    frame(paneLow, paneHigh, z1 - d.frameWidth, z1);
-    frame(paneLow, paneHigh, mid - halfGap, mid + halfGap, d.sealColor);
+    frame(railTop, paneHigh, z0, z0 + d.frameWidth);
+    frame(railTop, paneHigh, z1 - d.frameWidth, z1);
+    frame(railTop, paneHigh, mid - halfGap, mid + halfGap, d.sealColor);
     frame(paneHigh, paneHigh + d.frameWidth, z0, z1);
-    frame(panelLow, paneLow, z0, z1, WHITE);
-    frame(panelLow, paneLow + d.bottomRail, z0, z1, d.frameColor);
+    frame(panelLow, railTop, z0, z1, d.frameColor);
     for (const z of [z0 + (mid - z0) * 0.82, mid + halfGap + (z1 - mid - halfGap) * 0.18]) {
-      frame(paneLow + 0.08, paneLow + 0.12, z, z + 0.14, d.sealColor);
+      b.box(frameX0 - 0.004, frameX0, paneLow + 0.075, paneLow + 0.115, z, z + 0.14, col(d.sealColor));
     }
     for (const z of [
       (z0 + d.frameWidth + mid - halfGap) / 2,

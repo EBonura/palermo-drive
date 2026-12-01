@@ -212,11 +212,13 @@ export function createTraffic(env) {
   DECAL.name = CART_DECAL.name = 'traffic_decal';
   const glassGeometry = busGlassGeometry();
   const glassMaterial = new THREE.MeshStandardMaterial({ color: '#b8d1d9', transparent: true, opacity: 0.24,
-    roughness: 0.3, metalness: 0, depthWrite: false, side: THREE.FrontSide });
+    roughness: 0.3, metalness: 0, depthWrite: false, side: THREE.FrontSide,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const GLASS = {};
   for (const name of ['bus', 'teamBus']) {
     const mesh = new THREE.InstancedMesh(glassGeometry, glassMaterial, CAP);
     mesh.instanceMatrix = MESH[name].instanceMatrix; mesh.count = 0; mesh.frustumCulled = false;
+    mesh.renderOrder = 2;
     mesh.name = 'traffic_' + name + '_glass'; scene.add(mesh); GLASS[name] = mesh;
   }
   const TEAM_ROW = ROWS.length; if (BUS_ROUTES.length) ROWS.push({ ref: '', to: 'ROSANERO' });   // the team bus's LED board
