@@ -126,3 +126,16 @@ Bus wheel vertices carry local pivots and front-axle flags. The existing traffic
   - Deep-frozen static audio profiles for vehicle horns, sirens, interactions, and mission cues, paired with `createScopedAudioHandle(onStop)` for guaranteed cleanup on owner disposal.
 - **Contextual UI Consolidation** (`src/vehicles/vehicle-prompt.js`, `tools/ui-demo.html`):
   - Vehicle interaction prompts now use `Component` from `src/ui/components.js` with targeted DOM updates; `tools/ui-demo.html` includes a Gameplay & Mission Preview section built with real `UI` components.
+
+## Production Integration & Character Engine (2026-12-01)
+
+- **Interaction Engine (in production)**:
+  - `src/main.js` instantiates `createInteractionEngine` and wires `vehicle.getNearestPartPrompt` / `vehicle.interactNearestPart` (`KeyO` on foot + click on `vehiclePrompt`) without overriding vehicle entry (`KeyQ`), theft (`KeyE`), or mission prompts.
+  - `src/vehicles/vehicle.js` imports `resolveVehiclePartTarget`.
+- **Mission Engine (in production)**:
+  - `src/job-hit.js` and `src/job-quiet.js` use `createMissionEngine` for state transitions (`active`, `completed`, `failed`, `cancelled`), countdown tracking, and idempotent single-payout reward distribution.
+- **Audio Profiles (in production)**:
+  - `src/horn.js` and `src/vehicles/vehicle-audio.js` use `getAudioProfile` and `createScopedAudioHandle` for profile-driven horn pitch/volume/maxDuration and clean disposal silencing.
+- **Character Engine (in production)**:
+  - `src/character-engine.js` + `assets/characters/animation-profiles.json` provide declarative animation profiles (`idle`, `walk`, `run`, `sit`, `drive`, `talk`), `evaluateCharacterAnimation`, `selectMovementAnimation`, and `createCharacterInteractionBridge` (with `unloadTile` and `dispose` cleanup).
+  - `src/pedestrians.js` uses `CHARACTER_ANIMATION_PROFILES`, `evaluateCharacterAnimation`, and `selectMovementAnimation` across crowd, wheelchair, scripted, and beachgoer rendering.
