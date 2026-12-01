@@ -1,5 +1,152 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Palermo Drive UI components</title>
-<link rel="stylesheet" href="../src/ui.css"><style>body{font:16px system-ui;background:#19151c;color:#fff;padding:2rem}#toggle{font:inherit;padding:.7rem 1rem;background:#e8559a;color:#19151c;border:0;border-radius:.4rem}#toggle[aria-pressed=true]{outline:3px solid #fff}.panel{margin-top:1rem;padding:1rem;border:1px solid #e8559a;max-width:28rem}</style></head>
-<body><h1>UI components</h1><p>Toggle visibility and pressed state using the game component API.</p><button id="toggle" type="button" aria-pressed="true">Toggle panel</button><div class="panel" id="panel">A reusable panel with owned event listeners.</div>
-<div id="sample"></div><script type="module">import { Component, setPressed, buttonMarkup } from '../src/ui/components.js'; document.querySelector('#sample').innerHTML = buttonMarkup(null, 'data-demo="action"', 'Garage action'); document.querySelector('[data-demo]').addEventListener('click', e => setPressed(e.currentTarget, e.currentTarget.getAttribute('aria-pressed') !== 'true')); const button = document.querySelector('#toggle'), panel = new Component(document.querySelector('#panel')); new Component(button).listen('click', () => { const show = panel.element.hidden; panel.setVisible(show); setPressed(button, show); });</script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Palermo Drive — UI Inspector &amp; Component Playground</title>
+  <link rel="stylesheet" href="../src/ui.css">
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--pd-deep, #0b0709);
+      color: var(--pd-ui-text, #fff);
+      font-family: var(--pd-sans, system-ui, sans-serif);
+      display: grid;
+      grid-template-columns: 280px 1fr 320px;
+      grid-template-rows: auto 1fr;
+    }
+    header {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--pd-ui-border);
+      background: var(--pd-ui-surface);
+    }
+    aside, main { padding: 16px; overflow: auto; }
+    aside { border-right: 1px solid var(--pd-ui-border); }
+    aside.inspector { border-right: 0; border-left: 1px solid var(--pd-ui-border); }
+    pre {
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--pd-ui-border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 12px;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <header id="topbar"></header>
+  <aside id="sidebar"></aside>
+  <main id="stage"></main>
+  <aside id="inspector" class="inspector"></aside>
+
+  <script type="module">
+    import { UI } from '../src/ui/components.js';
+    import { THEMES, applyTheme } from '../src/ui/theme.js';
+
+    const topbar = document.getElementById('topbar');
+    const sidebar = document.getElementById('sidebar');
+    const stage = document.getElementById('stage');
+    const inspector = document.getElementById('inspector');
+
+    const title = UI.heading('Palermo Drive UI Inspector').mount(topbar);
+    const themeSelect = UI.select({
+      items: Object.values(THEMES).map(t => ({ value: t.name, label: t.label })),
+      value: 'rosanero',
+      onChange: (name) => applyTheme(document.documentElement, name),
+    }).mount(topbar);
+
+    const presets = {
+      button: { type: 'button', opts: { text: 'Race Now', variant: 'primary', disabled: false } },
+      itemCard: { type: 'itemCard', opts: { title: 'Lancia Delta HF', subtitle: 'Class A • Palermo', state: 'available' } },
+      progress: { type: 'progress', opts: { value: 65 } },
+      price: { type: 'price', opts: { value: 12500, prefix: '$' } },
+      badge: { type: 'badge', opts: { text: 'NEW' } },
+      toggle: { type: 'toggle', opts: { value: true } },
+    };
+
+    let currentKey = 'button';
+    let currentOpts = { ...presets[currentKey].opts };
+    let activeComp = null;
+
+    function renderStage() {
+      stage.textContent = '';
+      if (activeComp) activeComp.destroy();
+      const spec = presets[currentKey];
+      const previewCard = UI.card({ gap: 12 }).mount(stage);
+      previewCard.add(UI.label(`Preview: UI.${spec.type}`));
+      activeComp = UI[spec.type]({ ...currentOpts });
+      previewCard.add(activeComp);
+
+      const codeBox = UI.section({ gap: 8 }).mount(stage);
+      codeBox.add(UI.label('Copyable JS / JSON Config'));
+      const pre = document.createElement('pre');
+      pre.textContent = `UI.${spec.type}(${JSON.stringify(currentOpts, null, 2)})`;
+      codeBox.element.appendChild(pre);
+    }
+
+    function renderInspector() {
+      inspector.textContent = '';
+      const panel = UI.column({ gap: 10 }).mount(inspector);
+      panel.add(UI.heading('Properties'));
+
+      if ('text' in currentOpts) {
+        panel.add(UI.label('Text'), UI.input({
+          value: currentOpts.text,
+          onChange: (v) => { currentOpts.text = v; renderStage(); },
+        }));
+      }
+      if ('title' in currentOpts) {
+        panel.add(UI.label('Title'), UI.input({
+          value: currentOpts.title,
+          onChange: (v) => { currentOpts.title = v; renderStage(); },
+        }));
+      }
+      if ('value' in currentOpts && typeof currentOpts.value === 'number') {
+        panel.add(UI.label('Value'), UI.slider({
+          min: 0, max: currentKey === 'price' ? 50000 : 100, value: currentOpts.value,
+          onChange: (v) => { currentOpts.value = v; renderStage(); },
+        }));
+      }
+      if ('state' in currentOpts) {
+        panel.add(UI.label('State'), UI.select({
+          items: ['empty', 'available', 'locked', 'purchased', 'selected', 'disabled', 'equipped'],
+          value: currentOpts.state,
+          onChange: (v) => { currentOpts.state = v; renderStage(); },
+        }));
+      }
+      if ('disabled' in currentOpts) {
+        panel.add(UI.checkbox({
+          text: 'Disabled',
+          value: currentOpts.disabled,
+          onChange: (v) => { currentOpts.disabled = v; renderStage(); },
+        }));
+      }
+    }
+
+    const nav = UI.column({ gap: 6 }).mount(sidebar);
+    nav.add(UI.label('Components'));
+    for (const key of Object.keys(presets)) {
+      nav.add(UI.button({
+        text: key,
+        variant: 'ghost',
+        onClick: () => {
+          currentKey = key;
+          currentOpts = { ...presets[key].opts };
+          renderInspector();
+          renderStage();
+        },
+      }));
+    }
+
+    applyTheme(document.documentElement, 'rosanero');
+    renderInspector();
+    renderStage();
+  </script>
+</body>
+</html>
