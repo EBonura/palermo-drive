@@ -118,6 +118,7 @@ export function createBusCabin(parent) {
   parent.add(root);
   const dash = overlay({ color: 0x34404b }), trim = overlay({ color: 0x53616b });
   const rubber = overlay({ color: 0x202830 }), rail = overlay({ color: 0xc49949 });
+  const glass = overlay({ color: 0x9bc4e2, opacity: 0.07 });
   function box(width, height, depth, x, y, z, material, order = 1000, group = root) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
     mesh.position.set(x, y, z);
@@ -130,7 +131,14 @@ export function createBusCabin(parent) {
   box(3.6, 0.33, 0.42, 0.1, -0.75, -1.67, dash);
   box(3.6, 0.052, 0.44, 0.1, -0.56, -1.67, trim, 1001);
   box(3.15, 0.18, 0.12, 0.08, 0.87, -1.55, rubber);
+  box(2.25, 1.45, 0.01, 0.07, 0.12, -1.60, glass, 998);
   for (const x of [-1.03, 1.17]) box(0.073, 1.66, 0.12, x, 0.13, -1.58, rubber);
+  for (const sx of [-1.22, 1.36]) {
+    box(0.08, 0.46, 1.55, sx, -0.62, -0.82, dash, 1000);
+    box(0.05, 0.05, 1.55, sx, -0.38, -0.82, trim, 1001);
+    box(0.012, 1.22, 1.45, sx, 0.24, -0.82, glass, 998);
+    box(0.08, 1.65, 0.10, sx, 0.08, -0.15, rubber, 1000);
+  }
   box(0.09, 1.14, 0.08, 1.32, -0.08, -1.43, rail, 1001);
   box(0.4, 0.18, 0.25, 0.9, -0.55, -1.5, rubber, 1001);
   for (const [i, color] of [0x93aa81, 0xa99975, 0xa26b58].entries()) {

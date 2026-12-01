@@ -527,12 +527,18 @@ export function createVehicle(env) {
       box(0.18, 0.064, 0.02, x, -0.58, -1.455, dark, 1002);
       box(0.14, 0.012, 0.015, x, -0.58, -1.438, trim, 1003);
     }
-    // Windshield tint, top sun-strip, roof header, and A-pillars
+    // Windshield tint, top sun-strip, roof header, A-pillars, and side door/window framing
     box(2.3, 1.4, 0.01, 0, 0.15, -1.50, glass, 998);
     box(2.3, 0.16, 0.012, 0, 0.78, -1.48, sunStrip, 999);
     box(2.3, 0.08, 0.06, 0, 0.87, -1.45, dark, 1000);
     box(0.055, 1.8, 0.045, -1.04, 0.0, -1.45, dark).rotation.z = -0.10;
     box(0.055, 1.8, 0.045, 1.04, 0.0, -1.45, dark).rotation.z = 0.10;
+    for (const sx of [-1.18, 1.18]) {
+      box(0.06, 0.42, 1.55, sx, -0.62, -0.78, dark, 1000);
+      box(0.04, 0.05, 1.55, sx, -0.40, -0.78, trim, 1001);
+      box(0.012, 1.15, 1.45, sx, 0.22, -0.78, glass, 998);
+      box(0.07, 1.55, 0.08, sx, 0.08, -0.18, dark, 1000);
+    }
     // Instrument cluster hood + twin dial rings
     box(0.48, 0.13, 0.05, -0.35, -0.52, -1.52, rim, 1001);
     box(0.27, 0.025, 0.025, -0.35, -0.52, -1.48, trim, 1002);
