@@ -1,5 +1,53 @@
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import { createMissionEngine, MISSION_OBJECTIVE_SCHEMA } from '../../src/mission-engine.js';
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === 'three' || specifier === 'three/addons/utils/BufferGeometryUtils.js') {
+      return { url: `mock:${specifier}`, shortCircuit: true };
+    }
+    return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (url === 'mock:three') {
+      return {
+        format: 'module',
+        shortCircuit: true,
+        source: `
+          export class BoxGeometry {
+            constructor() { this.attributes = { position: { count: 24 } }; }
+            translate() { return this; }
+            toNonIndexed() { return this; }
+            deleteAttribute() {}
+            setAttribute(k, v) { this.attributes[k] = v; }
+            dispose() {}
+          }
+          export class Color { constructor() { this.r = 1; this.g = 1; this.b = 1; } }
+          export class BufferAttribute { constructor(array, itemSize) { this.array = array; this.itemSize = itemSize; this.count = array.length / itemSize; } }
+          export class MeshBasicMaterial { constructor() {} dispose() {} }
+          export class Mesh {
+            constructor(g, m) {
+              this.geometry = g; this.material = m;
+              this.frustumCulled = true; this.visible = true;
+              this.rotation = { order: 'XYZ', y: 0 };
+              this.scale = { setScalar() {} };
+              this.position = { set() {} };
+            }
+          }
+        `,
+      };
+    }
+    if (url === 'mock:three/addons/utils/BufferGeometryUtils.js') {
+      return {
+        format: 'module',
+        shortCircuit: true,
+        source: `export function mergeGeometries(arr) { return { merged: arr.length, dispose() {} }; }`,
+      };
+    }
+    return nextLoad(url, context);
+  },
+});
 
 function createMockWallet(initial = 0) {
   let balance = initial;
@@ -296,6 +344,7 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
 
   const { default: setupHit } = await import('../../src/job-hit.js');
   const { default: setupQuiet } = await import('../../src/job-quiet.js');
+  const { default: setupDelivery, DELIVERY_SHOPS } = await import('../../src/job-delivery.js');
 
   const createMockX = () => {
     const fares = [];
@@ -437,6 +486,120 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
     quiet.stop();
     assert.equal(quiet.engine.getState(), 'cancelled');
     assert.deepEqual(X.fares, [offer1.pay]);
+  }
+
+  // 6c. src/job-delivery.js lifecycle, multi-step pickup/delivery, countdown, idempotent payout, timeout, drowned, cancel
+  {
+    assert.ok(Array.isArray(DELIVERY_SHOPS) && DELIVERY_SHOPS.length > 0, 'DELIVERY_SHOPS export preserved');
+    const X = createMockX();
+    X.car.th = 0;
+    X.car.lift = 0;
+    X.lang = () => 'it';
+    X.slots = [];
+    X.scene = { added: [], removed: [], add(m) { this.added.push(m); }, remove(m) { this.removed.push(m); } };
+    X.calls = { hideBeacon() {} };
+    X.groundAt = () => 0;
+    X.say = () => {};
+    X.proj = () => [0, 0];
+    X.sideSpot = () => null;
+    X.charHead = () => () => ({ x: 0, y: 1.8, z: 0 });
+    X.addMarker = () => ({ id: 'm1' });
+    X.dropMarker = () => {};
+    X.guide = { to() {}, off() {} };
+    X.pedestrians = {
+      near: () => 20,
+      face() {},
+      info: () => null,
+      remove() {},
+      spawnScripted: () => -1,
+    };
+    X.director = {
+      add: (name, fn) => { X.directorFns[name] = fn; },
+      place: (_kind, _far, pred) => X.slots.find(pred) || null,
+      face: () => 'owner',
+    };
+
+    setupDelivery(X);
+    const delivery = X.kinds.delivery;
+    assert.ok(delivery.engine, 'job-delivery must wire createMissionEngine');
+    assert.ok(X.slots.length > 0, 'delivery slots registered');
+
+    // Offer & multi-step pickup -> delivery completion
+    const offer1 = X.directorFns.delivery(false);
+    assert.ok(offer1 && offer1.slot && offer1.slot.quoted);
+    const quoted1 = { ...offer1.slot.quoted };
+    delivery.start(offer1.slot);
+    assert.equal(delivery.engine.getState(), 'active');
+    assert.equal(delivery.engine.getActiveMission().currentObjectiveIndex, 0);
+    assert.equal(delivery.engine.getActiveMission().currentObjective.id, 'pickup-order');
+    const initialLimit = delivery.engine.getRemainingTime();
+    assert.ok(initialLimit > 0);
+
+    // During load phase, timer has not started ticking yet
+    delivery.update(0.5);
+    assert.equal(delivery.engine.getActiveMission().currentObjectiveIndex, 0);
+    assert.equal(delivery.engine.getRemainingTime(), initialLimit);
+
+    // Finish loading -> advances to deliver-order objective
+    delivery.update(1.5);
+    assert.equal(delivery.engine.getActiveMission().currentObjectiveIndex, 1);
+    assert.equal(delivery.engine.getActiveMission().currentObjective.id, 'deliver-order');
+
+    // Countdown ticks during ride; high speed inside beacon does NOT complete delivery
+    X.car.x = quoted1.dest.x;
+    X.car.z = quoted1.dest.z;
+    X.setSpeed(10);
+    delivery.update(2.0);
+    assert.equal(delivery.engine.getState(), 'active');
+    assert.ok(Math.abs(delivery.engine.getRemainingTime() - (initialLimit - 2.0)) < 1e-6);
+
+    // Stop inside beacon -> completes and pays base + bonus exactly once
+    X.setSpeed(0);
+    delivery.update(0.1);
+    assert.equal(delivery.engine.getState(), 'completed');
+    assert.equal(X.fares.length, 1);
+    assert.ok(X.fares[0] >= quoted1.pay, 'Delivery payout includes base + speed bonus');
+    assert.ok(X.results.at(-1).includes(quoted1.dest.name));
+
+    // Repeated updates / deliver events after completion must never double-pay
+    const paidFirst = X.fares[0];
+    delivery.engine.recordEvent('deliver', { itemId: offer1.slot.item });
+    delivery.update(0.5);
+    assert.deepEqual(X.fares, [paidFirst], 'Delivery job must not double-pay');
+    delivery.stop();
+
+    // Timeout failure path
+    const offer2 = X.directorFns.delivery(false);
+    X.car.x = 99999;
+    X.car.z = 99999;
+    X.setSpeed(5);
+    delivery.start(offer2.slot);
+    delivery.update(2.0); // complete load phase
+    assert.equal(delivery.engine.getActiveMission().currentObjectiveIndex, 1);
+    const lim2 = delivery.engine.getRemainingTime();
+    delivery.update(lim2 + 1);
+    assert.equal(delivery.engine.getState(), 'failed');
+    assert.deepEqual(X.fares, [paidFirst], 'Timeout must not grant reward');
+    assert.ok(X.results.at(-1).includes('Truappu taiddu'));
+    delivery.stop();
+
+    // Drowned failure path
+    const offer3 = X.directorFns.delivery(false);
+    delivery.start(offer3.slot);
+    delivery.update(2.0); // complete load phase
+    assert.equal(delivery.engine.getState(), 'active');
+    dispatchEvent(new CustomEvent('pd-drowned', {}));
+    assert.equal(delivery.engine.getState(), 'failed');
+    assert.deepEqual(X.fares, [paidFirst], 'Drowning must not grant reward');
+    delivery.stop();
+
+    // Cancel on stop()
+    const offer4 = X.directorFns.delivery(false);
+    delivery.start(offer4.slot);
+    assert.equal(delivery.engine.getState(), 'active');
+    delivery.stop();
+    assert.equal(delivery.engine.getState(), 'cancelled');
+    assert.deepEqual(X.fares, [paidFirst]);
   }
 }
 

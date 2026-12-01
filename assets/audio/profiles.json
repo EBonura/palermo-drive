@@ -22,5 +22,11 @@
     "success": { "volume": 0.85, "loop": false, "spatial": false },
     "fail": { "volume": 0.8, "loop": false, "spatial": false },
     "notification": { "volume": 0.6, "loop": false, "spatial": false }
+  },
+  "ambient": {
+    "street": { "volume": 0.55, "loop": true, "spatial": false },
+    "market": { "volume": 0.65, "loop": true, "spatial": true },
+    "sea": { "volume": 0.45, "loop": true, "spatial": true },
+    "churchBell": { "volume": 0.7, "loop": false, "spatial": true }
   }
 }

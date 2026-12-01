@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import {
   AUDIO_PROFILES,
   getAudioProfile,
@@ -6,12 +7,48 @@ import {
   createScopedAudioHandle,
 } from '../../src/audio-profiles.js';
 
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === 'three') {
+      return { url: 'mock:three', shortCircuit: true };
+    }
+    return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (url === 'mock:three') {
+      return {
+        format: 'module',
+        shortCircuit: true,
+        source: `
+          export const SRGBColorSpace = 'srgb';
+          export const DoubleSide = 2;
+          export class CanvasTexture { constructor() {} dispose() {} }
+          export class BufferAttribute { constructor(array, itemSize) { this.array = array; this.itemSize = itemSize; } }
+          export class InstancedBufferAttribute extends BufferAttribute {}
+          export class InstancedBufferGeometry {
+            constructor() { this.attributes = {}; this.instanceCount = 0; }
+            setAttribute(k, v) { this.attributes[k] = v; }
+            setIndex() {}
+            dispose() {}
+          }
+          export class ShaderMaterial { constructor() {} dispose() {} }
+          export class Mesh {
+            constructor(g, m) { this.geometry = g; this.material = m; this.frustumCulled = true; this.visible = true; this.renderOrder = 0; }
+          }
+        `,
+      };
+    }
+    return nextLoad(url, context);
+  },
+});
+
 // 1. Verify top-level categories and required profile IDs
 const EXPECTED = {
   horns: ['compact', 'van', 'bus', 'police', 'scooter', 'lapa'],
   sirens: ['polizia', 'carab'],
   interactions: ['doorOpen', 'doorClose', 'pickup', 'prompt'],
   missions: ['start', 'success', 'fail', 'notification'],
+  ambient: ['street', 'market', 'sea', 'churchBell'],
 };
 
 assert.deepEqual(listAudioProfiles().sort(), Object.keys(EXPECTED).sort());
@@ -43,6 +80,8 @@ for (const [category, ids] of Object.entries(EXPECTED)) {
     } else if (category === 'sirens') {
       assert.equal(profile.loop, true);
       assert.equal(typeof profile.dualTone, 'boolean');
+    } else if (category === 'ambient') {
+      assert.equal(profile.loop, id !== 'churchBell');
     } else {
       assert.equal(profile.loop, false);
     }
@@ -245,4 +284,128 @@ function createMockAudioContext() {
   assert.equal(createdOscs.length, oscAfterDispose, 'Disposed vehicle horn must not restart');
 }
 
-console.log('All audio profile, scoped handle, and production horn wiring tests passed.');
+// 5. Production wiring: src/city-audio.js ambient profiles & scoped disposal
+{
+  const { MockAudioContext, createdGains } = createMockAudioContext();
+  const createdBufferSources = [];
+  MockAudioContext.prototype.createBuffer = function (_ch, len) {
+    const data = new Float32Array(len);
+    return { duration: len / this.sampleRate, getChannelData: () => data };
+  };
+  MockAudioContext.prototype.createBufferSource = function () {
+    const node = {
+      buffer: null,
+      loop: false,
+      playbackRate: { value: 1, setTargetAtTime() {} },
+      started: false,
+      stopped: false,
+      disconnected: false,
+      connected: [],
+      connect(d) { this.connected.push(d); },
+      disconnect() { this.disconnected = true; },
+      start() { this.started = true; },
+      stop() { this.stopped = true; },
+    };
+    createdBufferSources.push(node);
+    return node;
+  };
+  MockAudioContext.prototype.createDynamicsCompressor = function () {
+    return {
+      threshold: { value: 0 },
+      knee: { value: 0 },
+      ratio: { value: 1 },
+      attack: { value: 0 },
+      release: { value: 0 },
+      disconnected: false,
+      connected: [],
+      connect(d) { this.connected.push(d); },
+      disconnect() { this.disconnected = true; },
+    };
+  };
+  MockAudioContext.prototype.createWaveShaper = function () {
+    return { curve: null, connected: [], connect(d) { this.connected.push(d); } };
+  };
+  MockAudioContext.prototype.createStereoPanner = function () {
+    return { pan: { value: 0, cancelScheduledValues() {}, setValueAtTime() {}, setTargetAtTime() {} }, connected: [], connect(d) { this.connected.push(d); } };
+  };
+  MockAudioContext.prototype.decodeAudioData = function (_buf, ok) {
+    ok({ duration: 4 });
+  };
+
+  globalThis.location = { search: '' };
+  globalThis.document = {
+    hidden: false,
+    createElement: () => ({
+      width: 64,
+      height: 64,
+      getContext: () => ({
+        save() {},
+        restore() {},
+        translate() {},
+        clearRect() {},
+        beginPath() {},
+        closePath() {},
+        arc() {},
+        ellipse() {},
+        fill() {},
+        stroke() {},
+        moveTo() {},
+        lineTo() {},
+        quadraticCurveTo() {},
+        fillText() {},
+      }),
+    }),
+  };
+  globalThis.fetch = () => Promise.resolve({ arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) });
+
+  const { createCityAudio } = await import('../../src/city-audio.js');
+  const ctx = new MockAudioContext();
+  const radio = { context: ctx, sfxVolume: 1, duck: 1, duckAmbient() {} };
+  const mapMarkers = [];
+  const cityAudio = createCityAudio({
+    scene: { add() {}, remove() {} },
+    camera: { position: { x: 0, y: 2, z: 0 }, matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } },
+    car: { x: 0, z: 0 },
+    game: { time: { night: 0, hour: 12 } },
+    traffic: {
+      vehicles: Array.from({ length: 10 }, (_, i) => ({ id: i, x: 5 + i, z: 5, v: 4, h: 0, fly: false, dead: false, ty: {} })),
+      arrotini: [],
+    },
+    getRadio: () => radio,
+    mapMarkers,
+    groundY: () => 0,
+  });
+
+  const streetProfile = getAudioProfile('ambient', 'street');
+  const marketProfile = getAudioProfile('ambient', 'market');
+  assert.deepEqual(cityAudio.getProfile('street'), streetProfile);
+  assert.deepEqual(cityAudio.getProfile('market'), marketProfile);
+  assert.deepEqual(cityAudio.getProfile('sea'), getAudioProfile('ambient', 'sea'));
+  assert.deepEqual(cityAudio.getProfile('churchBell'), getAudioProfile('ambient', 'churchBell'));
+
+  cityAudio.update(0.15, false);
+  assert.equal(cityAudio.debug().built, true);
+  assert.ok(createdBufferSources.length >= 2, 'Street noise sources created');
+  assert.equal(createdBufferSources[0].loop, streetProfile.loop, 'Noise sources respect street ambient loop profile');
+
+  // Traffic rumble gain reflects street profile volume scaling (0.14 * streetProfile.volume * tf^0.8)
+  const expectedTf = cityAudio.state().L.traffic;
+  const expectedRumble = 0.14 * streetProfile.volume * Math.pow(expectedTf, 0.8);
+  assert.ok(Math.abs(cityAudio.debug().rumble - expectedRumble) < 1e-3,
+    `Expected rumble ~${expectedRumble}, got ${cityAudio.debug().rumble}`);
+
+  // Clean idempotent disposal via scoped handle
+  const sourcesBeforeDispose = createdBufferSources.length;
+  assert.equal(cityAudio.dispose(), true);
+  assert.equal(cityAudio.dispose(), false, 'cityAudio.dispose() must be idempotent');
+  assert.equal(cityAudio.debug().built, false);
+  assert.equal(createdBufferSources[0].stopped, true, 'Noise buffer sources stopped on dispose');
+  assert.ok(createdGains[0].disconnected, 'Master bus disconnected on dispose');
+
+  // Update after dispose does not rebuild audio
+  cityAudio.update(0.2, false);
+  assert.equal(cityAudio.debug().built, false);
+  assert.equal(createdBufferSources.length, sourcesBeforeDispose);
+}
+
+console.log('All audio profile, scoped handle, and production horn/city audio wiring tests passed.');

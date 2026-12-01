@@ -12,6 +12,7 @@
 import { clamp } from './math.js';
 import { audioGain, audioFilter, cameraPan } from './sfx.js';
 import { createNotes } from './pub-notes.js';
+import { getAudioProfile, createScopedAudioHandle } from './audio-profiles.js';
 import MARKETS from '../assets/commerce/markets.json' with { type: 'json' };
 
 const url = name => new URL('../assets/audio/' + name + '.m4a', import.meta.url).href;
@@ -23,14 +24,71 @@ const ARR_RANGE = 300, ARR_NEAR = 25, ARR_DUCK = 0.35, ARR_EAR = 285;   // metre
 const SPEAKERS = 2;
 
 export function createCityAudio({ scene, camera, car, game, traffic, getRadio, mapMarkers, groundY }) {
-  const debugOn = location.search.includes('debug');
-  let ctx = null, g = null, tick = 0, hornT = 3, fail = false;
+  const debugOn = typeof location !== 'undefined' && location.search.includes('debug');
+  const ambientProfiles = {
+    street: getAudioProfile('ambient', 'street'),
+    market: getAudioProfile('ambient', 'market'),
+    sea: getAudioProfile('ambient', 'sea'),
+    churchBell: getAudioProfile('ambient', 'churchBell'),
+  };
+  const streetProfile = ambientProfiles.street;
+  const marketProfile = ambientProfiles.market;
+  const streetVol = streetProfile ? streetProfile.volume : 1;
+  const streetLoop = streetProfile ? streetProfile.loop : true;
+  const marketVol = marketProfile ? marketProfile.volume : 1;
+  const marketLoop = marketProfile ? marketProfile.loop : true;
+
+  let ctx = null, g = null, tick = 0, hornT = 3, fail = false, disposed = false;
   const buf = { horns: null, arrotino: null, mercato: null }, loading = {};
   const L = { traffic: 0, night: 0, arr: 0, arrVis: 0, market: 0 };
   const notes = createNotes(scene, { glyphs: [3, 3, 3, 0] });   // sound lines (and the odd note) off the knife-grinder's loudspeaker
   const pins = traffic.arrotini.map(() => ({ x: 0, z: 0, color: '#5ad1ff', size: 4, icon: 'arrotino' })), pinned = traffic.arrotini.map(() => false);
   const speakers = [];   // the two loudspeakers: { m (its voice chain), src (the playing announcement), state, nextAt, e (the knife-grinder it belongs to), d (his distance) }
   let nearE = null;      // the nearest knife-grinder within earshot (the radio, the sound lines)
+
+  function stopMarket() {
+    if (g && g.mk.src) {
+      try { g.mk.src.stop(); } catch (_) { /* stopped */ }
+      try { g.mk.src.disconnect(); } catch (_) { /* disconnected */ }
+      g.mk.src = null;
+      g.mk.idle = 0;
+    }
+  }
+
+  function teardown() {
+    stopMarket();
+    if (ctx) {
+      const t = ctx.currentTime;
+      for (const S of speakers) if (S.e || S.src) release(S, t);
+      if (g) {
+        g.bus.gain.cancelScheduledValues(t);
+        g.bus.gain.setValueAtTime(0, t);
+        for (const s of g.sources) {
+          try { s.stop(); } catch (_) { /* stopped */ }
+          try { s.disconnect(); } catch (_) { /* disconnected */ }
+        }
+        try { g.bus.disconnect(); } catch (_) { /* disconnected */ }
+        try { g.comp.disconnect(); } catch (_) { /* disconnected */ }
+      }
+    }
+    speakers.length = 0;
+    for (let i = 0; i < pinned.length; i++) {
+      if (pinned[i]) {
+        const idx = mapMarkers.indexOf(pins[i]);
+        if (idx >= 0) mapMarkers.splice(idx, 1);
+        pinned[i] = false;
+      }
+    }
+    duckRadio(0);
+    if (notes && typeof notes.dispose === 'function') {
+      try { notes.dispose(); } catch (_) { /* disposed */ }
+    }
+    g = null;
+    ctx = null;
+  }
+
+  const marketHandle = createScopedAudioHandle(stopMarket);
+  const cityHandle = createScopedAudioHandle(teardown);
 
   function load(key, file) {   // fetch and decode a recording once; the voices that need it simply wait for it
     if (buf[key] || loading[key] || !ctx) return;
@@ -40,13 +98,15 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
   }
 
   function build() {
+    if (disposed) return false;
     const r = getRadio(), c = r && r.context; if (!c || c.state !== 'running') return false;
     ctx = c;
+    const sources = [];
     const panner = () => ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     const chain = (...all) => { const ns = all.filter(Boolean); for (let i = 0; i + 1 < ns.length; i++) ns[i].connect(ns[i + 1]); };   // a null (no stereo panner in this browser) is skipped
     const nb = ctx.createBuffer(1, Math.round(ctx.sampleRate * 2), ctx.sampleRate), nd = nb.getChannelData(0);   // two seconds of white noise, shared by every noise voice
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-    const noise = () => { const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; s.start(0, Math.random() * 1.8); return s; };
+    const noise = () => { const s = ctx.createBufferSource(); s.buffer = nb; s.loop = streetLoop; s.start(0, Math.random() * 1.8); sources.push(s); return s; };
     const bus = audioGain(ctx, 0), comp = ctx.createDynamicsCompressor();   // one gentle limiter for everything the city says at once
     comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.2;
     chain(bus, comp, ctx.destination);
@@ -54,18 +114,18 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
     // the rumble: low engines and the tyre hiss of traffic, with a slow swell
     const rum = { lp: audioFilter(ctx, 'lowpass', 170, 0.7), o: audioGain(ctx, 0) }, his = { bp: audioFilter(ctx, 'bandpass', 900, 0.6), o: audioGain(ctx, 0) };
     const swell = audioGain(ctx, 0.8); chain(noise(), rum.lp, swell, rum.o, bus); chain(noise(), his.bp, his.o, bus);
-    const sw = ctx.createOscillator(), sa = audioGain(ctx, 0.2); sw.frequency.value = 0.13; sw.connect(sa); sa.connect(swell.gain); sw.start();
+    const sw = ctx.createOscillator(), sa = audioGain(ctx, 0.2); sw.frequency.value = 0.13; sw.connect(sa); sa.connect(swell.gain); sw.start(); sources.push(sw);
     // cars passing: noise through a band that follows the speed, plus a low engine tone
     const passes = Array.from({ length: PASSES }, () => {
       const bp = audioFilter(ctx, 'bandpass', 500, 0.8), ng = audioGain(ctx, 1), os = ctx.createOscillator(), og = audioGain(ctx, 0.0), lp = audioFilter(ctx, 'lowpass', 420, 0.7), o = audioGain(ctx, 0), p = panner();
-      os.type = 'sawtooth'; os.frequency.value = 70; os.start();
+      os.type = 'sawtooth'; os.frequency.value = 70; os.start(); sources.push(os);
       chain(noise(), bp, ng, o); chain(os, lp, og, o); chain(o, p, bus);
       return { bp, os, og, o, p, vid: -1, v: null };
     });
     // horns: two square oscillators for a synthesised horn, an input for a recorded one, a lowpass that closes with distance, a gain and a pan
     const horns = Array.from({ length: HORNS }, () => {
       const a = ctx.createOscillator(), b = ctx.createOscillator(), sg = audioGain(ctx, 0), cg = audioGain(ctx, 2.5), lp = audioFilter(ctx, 'lowpass', 2400, 0.7), o = audioGain(ctx, 0), p = panner();
-      a.type = b.type = 'square'; a.start(); b.start();
+      a.type = b.type = 'square'; a.start(); b.start(); sources.push(a, b);
       chain(a, sg, lp); chain(b, sg); chain(cg, lp); chain(lp, o, p, bus);
       return { a, b, sg, cg, lp, o, p, until: 0 };
     });
@@ -79,8 +139,9 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
     };
     // the market quarter's voices
     const mk = { lp: audioFilter(ctx, 'lowpass', 5200, 0.5), o: audioGain(ctx, 0), src: null }; chain(mk.lp, mk.o, bus);
-    g = { bus, comp, an, rum, his, passes, horns, mk, noise };
+    g = { bus, comp, an, rum, his, passes, horns, mk, noise, sources };
     for (let i = 0; i < SPEAKERS; i++) speakers.push({ m: megaphone(), src: null, state: 'gap', nextAt: 0, e: null, d: 0 });
+    cityHandle.start();
     load('horns', 'horns');
     return true;
   }
@@ -111,7 +172,7 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
   // ---- the ten-times-a-second work
   function work(dt, paused) {
     const vs = traffic.vehicles, cx = camera.position.x, cz = camera.position.z, t = ctx.currentTime;
-    const r = getRadio(), vol = r ? r.sfxVolume : 0.8, dk = r && Number.isFinite(r.duck) ? r.duck : 1, quiet = document.hidden || paused ? 0 : 1;
+    const r = getRadio(), vol = r ? r.sfxVolume : 0.8, dk = r && Number.isFinite(r.duck) ? r.duck : 1, quiet = (typeof document !== 'undefined' && document.hidden) || paused ? 0 : 1;
     g.bus.gain.setTargetAtTime(quiet * dk * clamp(vol, 0, 1), t, 0.15);
     if (quiet === 0 || vol <= 0.001) { for (const S of speakers) if (S.e) release(S, t); duckRadio(0); return; }
     const night = game.time ? game.time.night || 0 : 0, hour = game.time ? game.time.hour : 12;
@@ -124,7 +185,7 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
     }
     L.traffic += (clamp(dens / 9, 0, 1) - L.traffic) * 0.4; L.night = night;
     const tf = L.traffic * (1 - 0.55 * night);
-    g.rum.o.gain.setTargetAtTime(MIX.rumble * Math.pow(tf, 0.8), t, 0.4); g.his.o.gain.setTargetAtTime(MIX.hiss * tf * tf, t, 0.4);
+    g.rum.o.gain.setTargetAtTime(MIX.rumble * streetVol * Math.pow(tf, 0.8), t, 0.4); g.his.o.gain.setTargetAtTime(MIX.hiss * streetVol * tf * tf, t, 0.4);
     g.rum.lp.frequency.setTargetAtTime(130 + 110 * tf, t, 0.4); g.his.bp.frequency.setTargetAtTime(700 + 600 * tf, t, 0.4);
     // cars passing: the six nearest moving vehicles keep a voice
     const pool = g.passes;
@@ -156,9 +217,9 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
     let mq = 0;
     for (const m of MARKETS) { const d = Math.hypot(cx - m.cx, cz - m.cz); mq = Math.max(mq, clamp(1 - (d - m.r * 0.35) / (m.r * 0.65), 0, 1)); if (d < m.r + 120) load('mercato', 'mercato'); }
     const open = hour > 6.5 && hour < 20.5; L.market += ((open ? mq : 0) - L.market) * 0.3;
-    if (buf.mercato && L.market > 0.02 && !g.mk.src) { const s = ctx.createBufferSource(); s.buffer = buf.mercato; s.loop = true; s.connect(g.mk.lp); s.start(0, Math.random() * buf.mercato.duration); g.mk.src = s; }
-    g.mk.o.gain.setTargetAtTime(MIX.market * L.market * L.market, t, 0.5);
-    if (g.mk.src && L.market < 0.005 && (g.mk.idle = (g.mk.idle || 0) + dt) > 4) { try { g.mk.src.stop(); } catch (e) { /* stopped */ } g.mk.src.disconnect(); g.mk.src = null; g.mk.idle = 0; } else if (L.market >= 0.005) g.mk.idle = 0;
+    if (buf.mercato && L.market > 0.02 && !g.mk.src && marketHandle.start()) { const s = ctx.createBufferSource(); s.buffer = buf.mercato; s.loop = marketLoop; s.connect(g.mk.lp); s.start(0, Math.random() * buf.mercato.duration); g.mk.src = s; }
+    g.mk.o.gain.setTargetAtTime(MIX.market * marketVol * L.market * L.market, t, 0.5);
+    if (g.mk.src && L.market < 0.005 && (g.mk.idle = (g.mk.idle || 0) + dt) > 4) { marketHandle.stop(); } else if (L.market >= 0.005) g.mk.idle = 0;
   }
 
   function duckRadio(k) { const r = getRadio(); if (r && r.duckAmbient) r.duckAmbient(k, ARR_DUCK); }
@@ -206,6 +267,7 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
   }
 
   function update(dt, paused) {
+    if (disposed) return;
     const list = traffic.arrotini, cx = camera.position.x, cz = camera.position.z;
     for (let i = 0; i < list.length; i++) {   // a pin on the minimap for each knife-grinder within earshot, and none otherwise
       const E = list[i], pin = pins[i], dx = E.x - cx, dz = E.z - cz;
@@ -223,8 +285,21 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
     work(TICK, paused);
   }
 
+  function dispose() {
+    if (disposed) return false;
+    disposed = true;
+    marketHandle.dispose();
+    const wasPlaying = cityHandle.isPlaying();
+    cityHandle.dispose();
+    if (!wasPlaying) teardown();
+    return true;
+  }
+
   return {
     update,
+    dispose,
+    getProfiles: () => ({ ...ambientProfiles }),
+    getProfile: id => getAudioProfile('ambient', id),
     debug() {
       if (!g) return { built: false };
       const rms = a => { if (!a) return null; const b = new Float32Array(a.fftSize); a.getFloatTimeDomainData(b); let s = 0; for (const x of b) s += x * x; return +Math.sqrt(s / b.length).toFixed(4); };

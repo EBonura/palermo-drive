@@ -13,6 +13,7 @@ import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
 import { formatClock, missionDistance, resultCard } from './hud.js';
+import { createMissionEngine } from './mission-engine.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { JOBS, KIND_COLOR } from './event-calls.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
@@ -97,15 +98,55 @@ export default function setup(X) {
 
   // ---- the event
   const beacon = X.destBeacon, hudO = { label: '', title: '', sub: '', time: '', low: false, frac: 0, target: null, ledger: null };
+
+  const missionEngine = createMissionEngine({
+    wallet: {
+      add: baseAmount => {
+        if (!run) return;
+        const rem = missionEngine.getRemainingTime();
+        const left = rem !== null ? rem : run.left;
+        const bonus = Math.round(baseAmount * 0.9 * clamp(left / run.limit, 0, 1) * 2) / 2;
+        run.bonus = bonus;
+        run.total = baseAmount + bonus;
+        X.addFare(run.total);
+      },
+    },
+    onObjectiveComplete: ({ objective }) => {
+      if (!run || objective.id !== 'pickup-order' || run.phase !== 'load') return;
+      run.phase = 'ride'; run.t = 0; X.setPhase('ride');
+      X.guide.to(run.dest.x, run.dest.z); beacon.set(run.dest.x, run.dest.z); beacon.show(true); run.marker = X.addMarker(run.dest.x, run.dest.z, COL, 8, 'target');
+      run.ledger = [tx(L.base) + ' ' + eur(run.base)];
+    },
+    onTransition: ({ to }) => {
+      if (!run || run.phase === 'drop') return;
+      if (to === 'completed') finish(run, true);
+      else if (to === 'failed') finish(run, false);
+    },
+  });
+
   X.kinds.delivery = {
+    engine: missionEngine,
     start(slot) {
       const q = slot.quoted || (() => { const dest = customer(slot) || tribunale(), d = Math.hypot(dest.x - slot.x, dest.z - slot.z); return { dest, d, len: d * ROAD_K, pay: pay(d * ROAD_K) }; })();
       slot.quoted = null;
       const it = ITEMS[slot.item], g = parcelGeo(it.c[0], it.c[1]), m = new THREE.MeshBasicMaterial({ vertexColors: true }), mesh = new THREE.Mesh(g, m);
       mesh.frustumCulled = false; mesh.rotation.order = 'YXZ'; mesh.scale.setScalar(0.001); mesh.visible = true; X.scene.add(mesh);
-      run = { slot, dest: q.dest, d: q.d, len: q.len, base: q.pay, limit: q.len / V_AVG + SLACK, left: 0, phase: 'load', t: 0, mesh, g, m, owner: slot.callers.slice(), customer: -1, marker: null, total: 0, ok: false, said: false };
+      const limit = q.len / V_AVG + SLACK;
+      run = { slot, dest: q.dest, d: q.d, len: q.len, base: q.pay, limit, left: limit, phase: 'load', t: 0, mesh, g, m, owner: slot.callers.slice(), customer: -1, marker: null, bonus: 0, total: 0, ok: false, said: false };
       slot.callers = [];   // the owner stays in the world until the job is over (src/event-fares.js does the same with its passengers)
-      run.left = run.limit;
+      missionEngine.registerMission({
+        id: 'job-delivery',
+        titleIt: q.dest.name,
+        titleEn: q.dest.name,
+        timeLimit: limit,
+        reward: q.pay,
+        startPosition: { x: car.x, z: car.z },
+        objectives: [
+          { id: 'pickup-order', type: 'complete-interaction', interactionId: 'load-parcel', target: { x: slot.x, z: slot.z }, labelIt: tx(L.loaded), labelEn: L.loaded[1] },
+          { id: 'deliver-order', type: 'deliver-item', itemId: slot.item, target: { x: q.dest.x, z: q.dest.z }, distanceThreshold: beacon.R, labelIt: tx(L.label), labelEn: L.label[1] },
+        ],
+      });
+      missionEngine.start('job-delivery');
       X.calls.hideBeacon(); X.setPhase('board');
       for (const id of run.owner) pedestrians.face(id, car.x, car.z);
       if (run.owner.length) say(tx(randomChoice(HAND)), () => { const i = pedestrians.info(run.owner[0]); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: groundAt(car.x, car.z) + 2.4, z: car.z }; }, 0.2);
@@ -118,24 +159,30 @@ export default function setup(X) {
         r.mesh.scale.setScalar(Math.min(1, r.t / 0.35) ** 0.6);   // the parcel pops onto the lapa
         hudO.label = tx(L.label); hudO.title = r.slot.name; hudO.sub = ''; hudO.time = ''; hudO.low = false; hudO.frac = null; hudO.target = null; hudO.ledger = null; hud.set(hudO); X.aim(0, 0, false);
         if (r.t >= LOAD_T) {
-          r.phase = 'ride'; r.t = 0; X.setPhase('ride');
-          X.guide.to(r.dest.x, r.dest.z); beacon.set(r.dest.x, r.dest.z); beacon.show(true); r.marker = X.addMarker(r.dest.x, r.dest.z, COL, 8, 'target');
-          r.ledger = [tx(L.base) + ' ' + eur(r.base)];
+          missionEngine.recordEvent('interact', { interactionId: 'load-parcel' });
         }
         return;
       }
       if (r.phase === 'ride') {
-        r.left -= dt;
-        const d = Math.hypot(car.x - r.dest.x, car.z - r.dest.z), m = Math.max(0, r.left);
+        const d = Math.hypot(car.x - r.dest.x, car.z - r.dest.z), v = speed();
+        if (d < beacon.R && v < 2.0) {
+          missionEngine.recordEvent('deliver', { itemId: r.slot.item });
+          return;
+        }
+        missionEngine.step(dt, v < 2.0 ? { position: { x: car.x, z: car.z } } : {});
+        if (!run || r.phase !== 'ride') return;
+        const rem = missionEngine.getRemainingTime();
+        r.left = rem !== null ? rem : Math.max(0, r.left - dt);
+        const m = Math.max(0, r.left);
         hudO.label = tx(L.label); hudO.title = r.dest.name; hudO.sub = ITEMS[r.slot.item][X.lang()] + '  ·  ' + missionDistance(d);
         hudO.time = formatClock(m); hudO.low = m < 12; hudO.frac = r.left / r.limit; hudO.target = r.dest; hudO.ledger = r.ledger; hud.set(hudO);
         X.aim(r.dest.x, r.dest.z, true);
-        if (d < beacon.R && speed() < 2.0) finish(r, true); else if (r.left <= 0) finish(r, false);
         return;
       }
       if ((r.drop -= dt) <= 0) X.endEvent(r.ok);   // the result card is up
     },
     stop() {
+      missionEngine.cancel('stopped');
       const r = run; if (!r) return; run = null;
       X.scene.remove(r.mesh); r.g.dispose(); r.m.dispose();
       for (const id of r.owner) pedestrians.remove(id);
@@ -143,7 +190,7 @@ export default function setup(X) {
       beacon.show(false); if (r.marker) X.dropMarker(r.marker); X.guide.off();
     },
   };
-  addEventListener('pd-drowned', () => { if (run && run.phase === 'ride') finish(run, false); });   // the sea ends the run like the clock
+  addEventListener('pd-drowned', () => { if (run && run.phase === 'ride') missionEngine.fail('drowned'); });   // the sea ends the run like the clock
 
   // the parcel rides behind the seat, yaw and lift as the passengers do (src/missions.js seatFn)
   function place(r) {
@@ -158,7 +205,7 @@ export default function setup(X) {
       hud.result(resultCard(tx(L.late), [[tx(L.cold)]]), 3);
       return;
     }
-    const bonus = Math.round(r.base * 0.9 * clamp(r.left / r.limit, 0, 1) * 2) / 2, total = r.base + bonus; r.total = total; X.addFare(total);
+    const bonus = r.bonus, total = r.total;
     r.mesh.visible = false;
     const d = r.dest, sp = X.sideSpot({ x: d.x, z: d.z, dx: d.dx, dz: d.dz, w: d.w }, d.w / 2 + 1.5);   // the customer waits on the kerb and takes the parcel
     if (sp) { r.customer = pedestrians.spawnScripted(randomChoice(['suit', 'suit2', 'signora', 'ragazzo', 'shopper', 'nonno']), sp.x, sp.z); if (r.customer >= 0) { pedestrians.face(r.customer, car.x, car.z); say(tx(randomChoice(THANKS)), X.charHead(r.customer), 0.4); } }
