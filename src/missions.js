@@ -693,7 +693,8 @@ function build(env) {
   { const [px, pz] = env.proj(DUMP.site.lat, DUMP.site.lon); addMarker(px, pz, '#8a6a3a', 6, 'triangle', 'dump'); }   // the landfill on the minimap, always: brown, like the callers of its mission
   const pennas = createPennaEvents(X);
   X.kinds = {}; X.slots = slots; X.start = slot => startEvent(slot); X.snapRoad = snapRoad; X.findSpot = findSpot; X.walls2d = walls2d; X.game = game; X.proj = env.proj;   // for the job modules
-  const director = X.director = createDirector(X, { slots, fares, card: createCallCard({ T, eur }) });   // the jobs come as calls (src/mission-director.js)
+  const card = createCallCard({ T, eur });   // the one call card: the jobs ring it (src/mission-director.js) and so does a collected tape (src/tapes.js, through api.card)
+  const director = X.director = createDirector(X, { slots, fares, card });   // the jobs come as calls
   pubs = createPubs(X, { game });
   loadJobs(X);
   races.buildSlots(slots.filter(s => s.kind === 'race'));
@@ -863,7 +864,7 @@ function build(env) {
   const friend = worldOn() ? createFriendStops({ env, scene, car, game, pedestrians, walls2d, groundAt, hud, toast, burst, T, say, isNight, busy: () => !!S.ev, speed, driverPos, makeBeacon, addMarker, dropMarker, buildKiosk, nitroTreat, std, glowTex }) : null;
   const wanderer = worldOn() ? createWanderer({ env, car, pedestrians, params, scene }) : null;   // the Sicilian Wanderer, a likeness cameo standing in the Vucciria (src/wanderer.js)
   X.wanderer = wanderer;   // src/job-wanderer.js
-  const api = { mode: 'free', setMode, update, stop, events, progress, busy: () => !!S.ev, state: S, pubs, rave, status, describe, ready, stand, arrive };   // pubs and rave: src/drunk.js reads their doors and the stage
+  const api = { mode: 'free', card, setMode, update, stop, events, progress, busy: () => !!S.ev, state: S, pubs, rave, status, describe, ready, stand, arrive };   // pubs and rave: src/drunk.js reads their doors and the stage
   if (params.has('debug')) window.__missions = { wanderer, S, slots, prog, polls, api, night, friend, vendors, calls, fares, food, races, pubs, secrets, X, director, rave, raves, horns, dump, dumps, pennas };
   return api;
 }

@@ -1,19 +1,18 @@
 // Cassette tapes: 31 collectible audio cassettes, one for each Sessanta SeCunti Short of Dario Cascio (The Sicilian Wanderer), placed at the place the Short talks about (src/tapes-data.js).
-// A tape floats a little over the road, turning slowly in a soft glow. Driving through it collects it: a chime, a short burst, the toast ("Cassetta", the title, n/31) and its audio plays on the
-// car radio (radio.playTape, src/radio.js). Collected tapes are saved in localStorage (palermoDrive.tapes.v1, a list of ids, also in the cloud save) and can be played again from the menu through play(id).
+// A tape floats a little over the road, turning slowly in a soft glow. Driving through it collects it: a chime, a short burst and the call card asking whether to play it (the title, n/31): answered, its audio plays on the
+// car radio (radio.playTape, src/radio.js); ignored, nothing plays. Collected tapes are saved in localStorage (palermoDrive.tapes.v1, a list of ids, also in the cloud save) and can be played again from the menu through play(id).
 // The place is a lat/lon, not a road point: tools/tapes-bake.mjs bakes the nearest drivable road point (x, z) of every tape into src/tapes-data.js, so everyone finds a tape in the same spot (never
 // within 40 m of another tape); here only the ground height is read, once the ground is there. A tape is a landmark: a big cassette turning to face the lapa, with a tall soft beam of light over it.
 // Only an uncollected tape within SHOW_R has anything in the scene; one geometry, one canvas texture and one beam texture serve them all.
 // progress() is { found, total }; list() the tapes in order for the menu; the same picture on every device (no quality switch).
 import * as THREE from 'three';
-import { zone } from './hud.js';
 import { freeCanvas } from './core.js';
-import { esc } from './esc.js';
 import { TAPES } from './tapes-data.js';
 import { SESSANTA_BY } from './radio.js';
+import { T as T_, onLang } from './lang.js';
 
 const KEY = 'palermoDrive.tapes.v1';
-const SHOW_R = 320, MAP_R = 150, R_COLLECT = 5.5, HOVER = 3.3, W = 3.6, H = W * 0.64, THICK = 0.44, GLOW = 13, BEAM_H = 40, BEAM_W = 10, POP = 0.55;
+const SHOW_R = 320, MAP_R = 150, R_COLLECT = 5.5, HOVER = 3.3, W = 3.6, H = W * 0.64, THICK = 0.44, GLOW = 13, BEAM_H = 40, BEAM_W = 10, POP = 0.55, OFFER = 9;   // OFFER: seconds the card asks, the same as a call
 
 // ---------- the look: one cassette face and one glow, painted once ----------
 const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
@@ -58,7 +57,7 @@ const mkTex = (w, h, paint) => {
   const t = freeCanvas(new THREE.CanvasTexture(cv), paint); t.colorSpace = THREE.SRGBColorSpace; return t;
 };
 
-export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = () => null, getVolume = () => .8, QUARTIERI = [] }) {
+export function createTapes({ scene, car, groundY, proj, mapMarkers, card, getRadio = () => null, getVolume = () => .8, QUARTIERI = [] }) {
   const done = new Set();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...done])); } catch (e) { /* private mode */ } };
   try { const a = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(a)) for (const id of a) if (TAPES.some(t => t.id === id)) done.add(id); } catch (e) { /* private mode */ }
@@ -113,34 +112,18 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
     } catch (e) { /* no audio */ }
   }
 
-  // ---------- toast: the same dark capsule as the SUCA one, in its own HUD line (the top one, or the one above the speed pill when the top one is too narrow) ----------
-  const style = document.createElement('style');
-  style.textContent = `
-.pd-tape-toast { display: none; opacity: 0; width: max-content; max-width: var(--wide); box-sizing: border-box; padding: 4px 16px 5px; border-radius: 16px; pointer-events: none; text-align: center;
-  background: var(--capsule, rgba(13,7,10,.8)); box-shadow: 0 2px 10px rgba(0,0,0,.3); color: #fff;
-  font: 600 13px/1.25 system-ui, -apple-system, sans-serif; text-shadow: none; transition: opacity .3s, display .3s allow-discrete; }
-.pd-tape-toast.on { display: block; opacity: 1; @starting-style { opacity: 0; } }
-.pd-tape-toast.bump { animation: pd-tape-bump .55s cubic-bezier(.2, 1.5, .4, 1); }
-@keyframes pd-tape-bump { 0% { transform: scale(.9); } 28% { transform: scale(1.14); box-shadow: 0 0 22px rgba(255,179,71,.85); } 100% { transform: scale(1); box-shadow: 0 0 0 rgba(255,179,71,0); } }
-@media (prefers-reduced-motion: reduce) { .pd-tape-toast.bump { animation: none; } }
-.pd-tape-toast small { display: block; font: 800 9.5px/1 system-ui, -apple-system, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #ffb347; margin-bottom: 3px; }
-.pd-tape-toast b { display: block; font-weight: 800; font-size: 15px; letter-spacing: .02em; }
-@media (max-height: 460px) { .pd-tape-toast { font-size: 11px; padding: 4px 10px 5px 9px; } .pd-tape-toast b { font-size: 13px; } }
-`;
-  document.head.appendChild(style);
-  const toast = document.createElement('div');
-  toast.className = 'pd-tape-toast'; toast.setAttribute('role', 'status'); toast.setAttribute('aria-live', 'polite');
-  zone('pick').appendChild(toast);
-  let toastTimer = 0;
+  // ---------- the offer: a collected tape is not played by itself. The call card (src/call-card.js, the one the jobs ring) asks whether to play it, for the 9 seconds a call rings; left alone it
+  // goes away and the radio is never touched. A mission's call has the card first: the offer waits until it is free (the director, in turn, does not ring over an offer). A newer tape takes the offer's place. ----------
   const progress = () => ({ found: done.size, total: T.length });
-  function showToast(t) {
-    const p = progress();
-    toast.innerHTML = `<small>Cassetta</small><b>${esc(t.title)} ${p.found}/${p.total}</b>`;
-    const top = zone('pick'); if (toast.parentNode !== top) top.appendChild(toast);
-    if (parseFloat(getComputedStyle(toast).maxWidth) < 200) zone('act').appendChild(toast);   // a short screen: the top line is only a few pixels wide between the radio bar and the map capsule, so the toast goes in the line above the speed pill
-    toast.classList.remove('bump'); void toast.offsetWidth;
-    toast.classList.add('on', 'bump');
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('on', 'bump'), 3200);
+  let offer = null, showing = false;   // offer: the tape asked about (waiting for the card, or on it); showing: it is on the card now
+  const words = t => ({ icon: 'tape', quiet: true, col: '#ffb347', secs: OFFER, tag: T_('Cassetta', 'Tape'), lab: T_('Ascolta', 'Play'), who: t.title, line: SESSANTA_BY, where: t.place, pay: progress().found + '/' + progress().total });
+  onLang(() => { if (showing) card.retext(words(offer)); });
+  function offerUpdate(dt) {
+    if (offer && !showing && !card.on()) { card.show(words(offer)); showing = true; }
+    if (!showing) return;
+    const r = card.update(dt);
+    if (r === 'yes') getRadio()?.playTape(credit(offer));   // refused (the radio has not started, a pub song has the line): the tape still counts, and plays again from the menu list
+    if (r || !card.on()) offer = null, showing = false;   // answered, ran out, or the card was taken back (a job started)
   }
 
   // minimap: an uncollected, resolved tape within MAP_R (a little amber cassette, the SUCA tags are pink crosses)
@@ -156,13 +139,15 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
   function collect(t) {
     done.add(t.id); save();
     t.pop = 0;
-    showToast(t); chime();
-    getRadio()?.playTape(credit(t));   // refused (the radio has not started, a pub song has the line): the tape still counts, and plays again from the menu list
+    chime();
+    if (showing) card.hide(), showing = false;   // the newer tape takes the card from an older offer
+    offer = t;
   }
 
   let slow = 0, clock = 0;
   function update(dt, c) {
     clock += dt;
+    offerUpdate(dt);
     if ((slow -= dt) <= 0) {
       slow = 1;
       syncMarkers(c);

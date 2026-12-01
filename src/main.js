@@ -465,7 +465,7 @@ const playlog = createPlayLog({ game, car, renderer, perf, getName: () => net.st
 const suca = createSuca({ scene, D, skip: ctx.skip, drivable: DRIVABLE, mapMarkers, world, getVolume: () => game.settings.volume ?? 0.8 });
 if (window.game) window.game.suca = suca;
 let radio = null;   // (made below, after the UI)
-const tapes = createTapes({ scene, car, groundY, proj, mapMarkers, getRadio: () => radio, getVolume: () => game.settings.volume ?? 0.8, QUARTIERI });
+const tapes = createTapes({ scene, car, groundY, proj, mapMarkers, card: missions.card, getRadio: () => radio, getVolume: () => game.settings.volume ?? 0.8, QUARTIERI });
 if (window.game) window.game.tapes = tapes;
 const drunk = createDrunk({ game, car, camera, missions });
 if (window.game) window.game.drunk = drunk;
