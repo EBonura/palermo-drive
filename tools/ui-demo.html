@@ -74,20 +74,90 @@
     let currentOpts = { ...presets[currentKey].opts };
     let activeComp = null;
 
+    const inspectorStage = document.createElement('div');
+    const gameplayHost = document.createElement('div');
+    gameplayHost.style.marginTop = '20px';
+    stage.append(inspectorStage, gameplayHost);
+
     function renderStage() {
-      stage.textContent = '';
+      inspectorStage.textContent = '';
       if (activeComp) activeComp.destroy();
       const spec = presets[currentKey];
-      const previewCard = UI.card({ gap: 12 }).mount(stage);
+      const previewCard = UI.card({ gap: 12 }).mount(inspectorStage);
       previewCard.add(UI.label(`Preview: UI.${spec.type}`));
       activeComp = UI[spec.type]({ ...currentOpts });
       previewCard.add(activeComp);
 
-      const codeBox = UI.section({ gap: 8 }).mount(stage);
+      const codeBox = UI.section({ gap: 8 }).mount(inspectorStage);
       codeBox.add(UI.label('Copyable JS / JSON Config'));
       const pre = document.createElement('pre');
       pre.textContent = `UI.${spec.type}(${JSON.stringify(currentOpts, null, 2)})`;
       codeBox.element.appendChild(pre);
+    }
+
+    function renderGameplayPreview() {
+      const section = UI.section({ gap: 12 }).mount(gameplayHost);
+      section.add(UI.heading('Gameplay & Mission Preview'));
+
+      let progressValue = 60;
+      let remainingSec = 84;
+      const formatTime = (sec) => {
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      };
+
+      const promptCard = UI.card({ gap: 8 });
+      const promptRow = UI.row({ gap: 10, align: 'center', justify: 'space-between' });
+      const promptInfo = UI.row({ gap: 8, align: 'center' });
+      const promptStatus = UI.caption('Panda · Via Maqueda');
+      promptInfo.add(UI.badge('E'), UI.text('Apri portiera'), promptStatus);
+      const openDoorBtn = UI.button({
+        text: 'Apri portiera',
+        variant: 'primary',
+        onClick: () => {
+          promptStatus.setText('Portiera aperta · Pronto a partire');
+          rewardToast.setText('Portiera aperta: Panda').show();
+        },
+      });
+      promptRow.add(promptInfo, openDoorBtn);
+      promptCard.add(UI.label('Contextual Interaction Prompt'), promptRow);
+
+      const missionCard = UI.card({ gap: 8 });
+      const missionHeader = UI.row({ gap: 8, align: 'center', justify: 'space-between' });
+      const missionTimer = UI.timer({ text: formatTime(remainingSec) });
+      missionHeader.add(UI.label('Missione: Consegna a Ballarò'), missionTimer);
+      const missionProgress = UI.progress({ value: progressValue });
+      const missionActions = UI.row({ gap: 8, align: 'center' });
+      const rewardToast = UI.toast({
+        text: '+€250 Missione completata!',
+        duration: 0,
+        state: 'available',
+      });
+
+      missionActions.add(
+        UI.button({
+          text: '+20% Obiettivo',
+          variant: 'ghost',
+          onClick: () => {
+            progressValue = Math.min(100, progressValue + 20);
+            remainingSec = Math.max(0, remainingSec - 12);
+            missionProgress.setValue(progressValue);
+            missionTimer.setText(formatTime(remainingSec));
+            if (progressValue >= 100) {
+              rewardToast.setText('+€250 Missione completata!').show();
+            }
+          },
+        }),
+        UI.button({
+          text: 'Mostra Toast',
+          variant: 'ghost',
+          onClick: () => rewardToast.setText('+€250 Missione completata!').show(),
+        }),
+      );
+      missionCard.add(missionHeader, missionProgress, missionActions);
+
+      section.add(promptCard, missionCard, rewardToast);
     }
 
     function renderInspector() {
@@ -147,6 +217,7 @@
     applyTheme(document.documentElement, 'rosanero');
     renderInspector();
     renderStage();
+    renderGameplayPreview();
   </script>
 </body>
 </html>

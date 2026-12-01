@@ -1,3 +1,5 @@
+import { Component } from '../ui/components.js';
+
 // The contextual action is a button so pointer, touch and keyboard use the
 // same interaction. It lives in the HUD and never takes focus by itself.
 const NAMES = {
@@ -18,29 +20,58 @@ export function createVehiclePrompt({ parent, onUse, language, isTouch }) {
   button.tabIndex = -1;
   button.innerHTML = '<span class="pd-context-copy"><strong></strong><small></small></span><kbd aria-hidden="true">E</kbd><span class="pd-context-arrow" aria-hidden="true">›</span>';
   const action = button.querySelector('strong'), title = button.querySelector('small'), key = button.querySelector('kbd');
+
+  const root = new Component(button);
+  const keyBadge = new Component(key);
+
   let previous = null, previousLanguage, previousTouch, pressed = null;
-  button.addEventListener('pointerdown', () => { pressed = previous; });
-  button.addEventListener('pointercancel', () => { pressed = null; });
-  button.addEventListener('click', e => {
-    const chosen = e.detail ? pressed : previous;
-    pressed = null;
-    if (chosen && chosen === previous) onUse();
-  });
-  parent.appendChild(button);
+  let lastVisible = false, lastLabel = '', lastModel = '', lastAriaLabel = '';
+
+  root
+    .listen('pointerdown', () => { pressed = previous; })
+    .listen('pointercancel', () => { pressed = null; })
+    .listen('click', e => {
+      const chosen = e.detail ? pressed : previous;
+      pressed = null;
+      if (chosen && chosen === previous) onUse();
+    })
+    .mount(parent);
+
   return {
     show(info) {
       const english = language() === 'en', touch = isTouch();
       if (info === previous && english === previousLanguage && touch === previousTouch) return;
       previous = info; previousLanguage = english; previousTouch = touch;
-      button.classList.toggle('is-visible', !!info);
-      button.tabIndex = info ? 0 : -1;
-      if (!info) return;
+
+      const visible = !!info;
+      if (visible !== lastVisible) {
+        lastVisible = visible;
+        root.setState(visible ? 'visible' : null);
+        button.tabIndex = visible ? 0 : -1;
+      }
+      if (!visible) return;
+
       const label = info.recover ? (english ? 'Get in' : 'Acchiana') : (english ? 'Steal vehicle' : 'Futti a machina');
       const model = (english && ENGLISH[info.model]) || NAMES[info.model] || (info.model ? info.model.replace(/([a-z])([A-Z])/g, '$1 $2') : english ? 'Nearby vehicle' : 'Mezzo vicino');
-      action.textContent = label;
-      title.textContent = model;
-      key.hidden = touch;
-      button.setAttribute('aria-label', `${label}: ${model}`);
+      const ariaLabel = `${label}: ${model}`;
+
+      if (label !== lastLabel) {
+        lastLabel = label;
+        action.textContent = label;
+      }
+      if (model !== lastModel) {
+        lastModel = model;
+        title.textContent = model;
+      }
+      keyBadge.setVisible(!touch);
+      if (ariaLabel !== lastAriaLabel) {
+        lastAriaLabel = ariaLabel;
+        button.setAttribute('aria-label', ariaLabel);
+      }
+    },
+    destroy() {
+      keyBadge.destroy();
+      root.destroy();
     },
   };
 }
