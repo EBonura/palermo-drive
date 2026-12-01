@@ -659,5 +659,244 @@
         ]
       }
     ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-porta-sant-agata",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": [],
+    "placement": {
+      "name": "Porta Sant'Agata",
+      "renderName": "Porta Sant'Agata",
+      "origin": [39.8, 674.4],
+      "radius": 30,
+      "skipIds": [],
+      "walls": [
+        [32.7, 674.9, 37.8, 673.7],
+        [37.8, 673.7, 38.3, 676],
+        [38.3, 676, 33.3, 677.2],
+        [33.3, 677.2, 32.7, 674.9],
+        [41.3, 672.8, 46.3, 671.6],
+        [46.3, 671.6, 46.9, 673.9],
+        [46.9, 673.9, 41.8, 675.1],
+        [41.8, 675.1, 41.3, 672.8]
+      ]
+    },
+    "elevation": {
+      "terrain": [39.8, 674.4]
+    },
+    "materials": [
+      {
+        "key": "saWall",
+        "scale": [3.2, 3.2],
+        "texture": {
+          "size": [256, 256],
+          "ashlar": {
+            "course": 0.34,
+            "block": 0.8,
+            "stone": "#bda57e",
+            "joint": "#7a6648",
+            "seed": 432,
+            "jointWidth": 3,
+            "variation": 0.12
+          },
+          "noise": {
+            "count": 900,
+            "radius": 4,
+            "seed": 433,
+            "colors": [
+              "rgba(70,55,35,0.16)",
+              "rgba(235,220,180,0.14)",
+              "rgba(60,70,45,0.1)"
+            ]
+          },
+          "streaks": {
+            "count": 16,
+            "seed": 434,
+            "opacity": 0.18,
+            "length": 120,
+            "color": "50,40,25"
+          }
+        }
+      },
+      {
+        "key": "saVault",
+        "scale": [2.4, 2.4],
+        "doubleSided": true,
+        "texture": {
+          "size": [128, 128],
+          "ashlar": {
+            "course": 0.4,
+            "block": 0.9,
+            "stone": "#a39278",
+            "joint": "#5e5240",
+            "seed": 435,
+            "jointWidth": 2,
+            "variation": 0.1
+          }
+        }
+      }
+    ],
+    "components": {
+      "stone-band": [
+        {
+          "kind": "pointed-band",
+          "material": "stone",
+          "radius": 1.8,
+          "outer": 2.25,
+          "spring": 3.4000000000000004,
+          "segments": 6,
+          "tint": "#b8aa8c"
+        }
+      ]
+    },
+    "groups": [
+      {
+        "name": "passage-wall",
+        "frame": {
+          "origin": [39.8, 674.4],
+          "normal": [0.24, 0.9708],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, -1.2]
+          }
+        },
+        "parts": [
+          {
+            "kind": "arched-wall",
+            "material": "saWall",
+            "wall": [-7, 7, 8.4],
+            "radius": 1.8,
+            "spring": 3.4000000000000004,
+            "pointed": true,
+            "apex": 6.01,
+            "depth": 2.4,
+            "segments": 6,
+            "uvScale": [0.3125, 0.3125],
+            "uvOffset": [0.5, 0]
+          }
+        ]
+      },
+      {
+        "name": "wall-crest",
+        "frame": {
+          "origin": [39.8, 674.4],
+          "normal": [0.24, 0.9708],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "saWall",
+            "bounds": [-7, -5.444444444444445, 8.4, 9.300764281349258, -1.0999999999999999, 1.0999999999999999],
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "saWall",
+            "bounds": [-5.444444444444445, -3.8888888888888893, 8.4, 9.047976936143824, -1.0999999999999999, 1.0999999999999999],
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "saWall",
+            "bounds": [-3.888888888888889, -2.333333333333333, 8.4, 9.145739970332944, -1.0999999999999999, 1.0999999999999999],
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "saWall",
+            "bounds": [-2.333333333333333, -0.7777777777777775, 8.4, 9.647011189651675, -1.0999999999999999, 1.0999999999999999],
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "saWall",
+            "bounds": [-0.7777777777777777, 0.7777777777777779, 8.4, 9.00488042656798, -1.0999999999999999, 1.0999999999999999],
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "saWall",
+            "bounds": [0.7777777777777777, 2.333333333333333, 8.4, 9.527839946560562, -1.0999999999999999, 1.0999999999999999],
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "saWall",
+            "bounds": [2.333333333333334, 3.8888888888888893, 8.4, 9.063173506525345, -1.0999999999999999, 1.0999999999999999],
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "saWall",
+            "bounds": [3.8888888888888893, 5.444444444444445, 8.4, 8.981666295346804, -1.0999999999999999, 1.0999999999999999],
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "saWall",
+            "bounds": [5.444444444444445, 7, 8.4, 8.92294401791878, -1.0999999999999999, 1.0999999999999999],
+            "noAo": true
+          }
+        ]
+      },
+      {
+        "name": "south-face-band",
+        "frame": {
+          "origin": [39.8, 674.4],
+          "normal": [0.24, 0.9708],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, -1.23],
+            "yaw": 3.141592653589793,
+            "offsetInParent": true
+          }
+        },
+        "component": "stone-band"
+      },
+      {
+        "name": "north-face-band",
+        "frame": {
+          "origin": [39.8, 674.4],
+          "normal": [0.24, 0.9708],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 1.23]
+          }
+        },
+        "component": "stone-band"
+      },
+      {
+        "name": "vault",
+        "frame": {
+          "origin": [39.8, 674.4],
+          "normal": [0.24, 0.9708],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "vault",
+            "material": "saVault",
+            "radius": 1.78,
+            "depth": 2.6,
+            "segments": 10,
+            "spring": 3.0000000000000004,
+            "noAo": true
+          }
+        ]
+      }
+    ]
   }
 ]

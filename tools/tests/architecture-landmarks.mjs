@@ -145,7 +145,7 @@ function fingerprint(landmark, allowEmpty = false) {
 
 async function geographicFingerprints() {
   const { CITY_LANDMARKS } = await import('../../src/landmarks-city.js');
-  const { R2_P1 } = await import('../../src/lmc-r2.js');
+  const { R2_P1, R2_P2 } = await import('../../src/lmc-r2.js');
   const active = new Set(CITY_LANDMARKS);
   const modules = [
     'lmc-batchA', 'lmc-batchB', 'lmc-batchC', 'lmc-batchD', 'lmc-batchE', 'lmc-batchF', 'lmc-batchG',
@@ -164,6 +164,7 @@ async function geographicFingerprints() {
     const sites = name === 'lmc-port' ? CITY_LANDMARKS.filter(site => site.name === 'Floating dock')
       : name === 'lmc-batchA' ? CITY_LANDMARKS.filter(site => paintedChurchNames.has(site.name))
       : name === 'lmc-r2-p1' ? R2_P1
+      : name === 'lmc-r2-p2' ? R2_P2
       : [...new Set(Object.values(await import('../../src/' + name + '.js')).flat().filter(site => active.has(site)))];
     assert.ok(sites.length > 0, name + ' owns at least one active landmark');
     // Some city descriptors replace a footprint or pave a forecourt without emitting meshes.
@@ -236,6 +237,7 @@ async function urbanFamilyFingerprints() {
 }
 
 const geography = process.argv.includes('--geography');
+// The R2_P2 sites were captured at 4005f15, with their original 78ffa66 renderer and toolkit.
 const palaceChurchMonumentReference = palaceChurchMonument && JSON.parse(readFileSync(new URL(
   './fixtures/palace-church-monument-78ffa66.json', import.meta.url,
 ), 'utf8'));

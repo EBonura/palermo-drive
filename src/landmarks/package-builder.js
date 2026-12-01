@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { archInfillShape } from '../architecture/generators.js';
+import { architectureArchGeometry, archInfillShape, pointedArchBand } from '../architecture/generators.js';
 import { entries } from '../engine/assets/compiled.js';
 import { FP } from '../landmark-footprints.js';
 import { buildPaintedChurch, paintedChurchFrames } from './painted-church.js';
 import { buildFacadePalace, facadePalaceFrames } from './facade-palace.js';
 import {
-  begin, box, bx, cyl, defMat, end, extrude, frame, groundY, initShared, lathe, mul, noiseDots, obb, pairsOf, panel, part, prism, rail, rotY, shell, sphere, streaks, tr,
+  begin, box, bx, cyl, defMat, end, extrude, frame, groundY, initShared, lathe, mul, noiseDots, obb, paintAshlar, pairsOf, panel, part, prism, rail, rotY, shell, sphere, streaks, tr,
 } from '../lmc-kit.js';
 import { tubeGeometry } from '../geometry/tube.js';
 import { cabinGeometry, prepareCabinMaterials } from './shore-cabin.js';
@@ -22,9 +22,14 @@ function cachedGeometry(recipe, create) {
   return sourceGeometry.get(recipe);
 }
 
-function paintSurface(g, width, height, { fill, noise, marks, bands, streaks: stains, label }) {
-  g.fillStyle = fill;
-  g.fillRect(0, 0, width, height);
+function paintSurface(g, width, height, { fill, ashlar, noise, marks, bands, streaks: stains, label }, scale) {
+  if (ashlar) {
+    const { course, block, stone, joint, seed, jointWidth, variation } = ashlar;
+    paintAshlar(g, width, height, ...scale, course, block, stone, joint, seed, jointWidth, variation);
+  } else {
+    g.fillStyle = fill;
+    g.fillRect(0, 0, width, height);
+  }
   if (noise) noiseDots(g, width, height, noise.count, noise.radius, noise.seed, noise.colors);
   if (marks) {
     g.fillStyle = marks.color;
@@ -96,7 +101,9 @@ function worldFrame(spec, profile, base, outline) {
   const matrix = frame(x, profile.elevation(spec.elevation, base), z, ...spec.normal);
   if (!spec.local) return matrix;
   const offset = tr(...spec.local.at);
-  return mul(matrix, spec.local.yaw === undefined ? offset : mul(rotY(spec.local.yaw), offset));
+  if (spec.local.yaw === undefined) return mul(matrix, offset);
+  const rotation = rotY(spec.local.yaw);
+  return mul(matrix, spec.local.offsetInParent ? mul(offset, rotation) : mul(rotation, offset));
 }
 
 function makeFrames(definition, profile, base, outline) {
@@ -199,6 +206,27 @@ function emitPart(item, matrix, base, outline, profile) {
     rail(matrix, ...item.size, options);
   } else if (item.kind === 'arch-relief') {
     extrude(material, archInfillShape(new THREE.Shape(), item.width, item.height), item.depth, { ...options, cs: item.segments });
+  } else if (item.kind === 'plan-cap') {
+    const shape = new THREE.Shape(item.plan.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const geometry = new THREE.ShapeGeometry(shape);
+    geometry.rotateX(-Math.PI / 2);
+    geometry.translate(0, profile.elevation(item.elevation, base), 0);
+    part(material, geometry, options);
+    geometry.dispose();
+  } else if (item.kind === 'arched-wall' || item.kind === 'pointed-band' || item.kind === 'vault') {
+    let geometry;
+    if (item.kind === 'arched-wall') {
+      geometry = architectureArchGeometry(THREE, item);
+      if (item.uvScale) options.uv = 'keep';
+    } else if (item.kind === 'pointed-band') geometry = pointedArchBand(THREE, item.radius, item.outer, item.spring, item.segments);
+    else {
+      geometry = new THREE.CylinderGeometry(item.radius, item.radius, item.depth, item.segments, 1, true, 0, Math.PI);
+      geometry.rotateZ(Math.PI / 2);
+      geometry.rotateY(Math.PI / 2);
+      geometry.translate(0, item.spring, 0);
+    }
+    part(material, geometry, options);
+    geometry.dispose();
   } else {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(item.vertices, 3));
@@ -226,10 +254,11 @@ export function buildLandmarkPackage(definition, { terrain = groundY, footprints
     if (!prepareMaterials) throw new TypeError('Missing landmark material library ' + definition.materialLibrary);
     prepareMaterials();
   }
-  for (const { key, scale, texture, roughness } of definition.materials) {
+  for (const { key, scale, texture, roughness, doubleSided } of definition.materials) {
     const [width, height] = texture?.size ?? [0, 0];
-    defMat(key, width, height, scale, texture ? (g, w, h) => paintSurface(g, w, h, texture) : null,
-      roughness === undefined ? {} : { roughness });
+    const options = roughness === undefined ? {} : { roughness };
+    if (doubleSided) options.side = THREE.DoubleSide;
+    defMat(key, width, height, scale, texture ? (g, w, h) => paintSurface(g, w, h, texture, scale) : null, options);
   }
   const outline = definition.footprint ? pairsOf(footprints[definition.footprint].p) : null;
   const profile = terrainProfile(definition.terrainRegions, terrain, outline);
@@ -263,7 +292,11 @@ export function buildLandmarkPackage(definition, { terrain = groundY, footprints
       });
     } else emitLandmarkParts(group.parts ?? definition.components[group.component], matrix, base, outline, profile);
   }
-  return end(definition.placement.renderName);
+  const result = end(definition.placement.renderName);
+  if (definition.solids && onlyGroup === undefined) {
+    result.userData.solids = definition.solids.map(solid => [solid.plan.flat(), null, profile.elevation(solid.top, base)]);
+  }
+  return result;
 }
 
 /** Resolve a stable package ID into the existing tile placement and build contract. */

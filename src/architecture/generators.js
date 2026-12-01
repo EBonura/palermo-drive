@@ -23,12 +23,12 @@ function column({ axisDepth, base, shaft, capital }, sink, x) {
 }
 
 /** Clockwise aperture path. A caller can keep its own wall, projection and vault. */
-export function archOpeningPath(path, radius, spring, x = 0, bottom = 0, pointed = false, crown = spring + radius) {
+export function archOpeningPath(path, radius, spring, x = 0, bottom = 0, pointed = false, crown = spring + radius, apex) {
   path.moveTo(x - radius, bottom);
   path.lineTo(x - radius, spring);
   if (pointed) {
     const control = spring + radius * 0.75;
-    path.quadraticCurveTo(x - radius, control, x, crown + radius * 0.45);
+    path.quadraticCurveTo(x - radius, control, x, apex ?? crown + radius * 0.45);
     path.quadraticCurveTo(x + radius, control, x + radius, spring);
   } else path.absarc(x, spring, radius, Math.PI, 0, true);
   path.lineTo(x + radius, bottom);
@@ -37,16 +37,32 @@ export function archOpeningPath(path, radius, spring, x = 0, bottom = 0, pointed
 }
 
 export function architectureArchGeometry(THREE, profile, x = 0) {
-  const { wall: [left, right, height], radius, spring, bottom, pointed, depth, segments = 14 } = profile;
+  const { wall: [left, right, height], radius, spring, bottom, pointed, depth, segments = 14, apex } = profile;
   const shape = new THREE.Shape();
   shape.moveTo(x + left, 0);
   shape.lineTo(x + right, 0);
   shape.lineTo(x + right, height);
   shape.lineTo(x + left, height);
   shape.lineTo(x + left, 0);
-  shape.holes.push(archOpeningPath(new THREE.Path(), radius, spring, x, bottom, pointed));
+  shape.holes.push(archOpeningPath(new THREE.Path(), radius, spring, x, bottom, pointed, undefined, apex));
   return depth ? new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: segments })
     : new THREE.ShapeGeometry(shape, segments);
+}
+
+export function pointedArchBand(THREE, radius, outer, spring, segments) {
+  const shape = new THREE.Shape();
+  shape.moveTo(-outer, 0);
+  shape.lineTo(-outer, spring);
+  shape.quadraticCurveTo(-outer, spring + outer * 0.75, 0, spring + outer * 1.45);
+  shape.quadraticCurveTo(outer, spring + outer * 0.75, outer, spring);
+  shape.lineTo(outer, 0);
+  shape.lineTo(radius, 0);
+  shape.lineTo(radius, spring);
+  shape.quadraticCurveTo(radius, spring + radius * 0.75, 0, spring + radius * 1.45);
+  shape.quadraticCurveTo(-radius, spring + radius * 0.75, -radius, spring);
+  shape.lineTo(-radius, 0);
+  shape.lineTo(-outer, 0);
+  return new THREE.ShapeGeometry(shape, segments);
 }
 
 function arch(profile, sink, x) {

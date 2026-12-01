@@ -39,6 +39,13 @@
       "Obelisco di Piazza Indipendenza",
       "Stele di Capaci",
       "Fontana d'Ercole"
+    ],
+    "R2_P2": [
+      "Palazzo Bonocore",
+      "Palazzo Costantino di Napoli",
+      "Palazzo Lanza Tomasi",
+      "Palazzo Alliata di Pietratagliata",
+      "Palazzo Francavilla"
     ]
   },
   "order": [
@@ -61,6 +68,11 @@
     "Palazzo Dato",
     "Palazzo Ziino",
     "Palazzo Branciforte",
+    "Palazzo Bonocore",
+    "Palazzo Costantino di Napoli",
+    "Palazzo Lanza Tomasi",
+    "Palazzo Alliata di Pietratagliata",
+    "Palazzo Francavilla",
     "Chiesa di Santa Ninfa dei Crociferi",
     "Chiesa di San Matteo al Cassaro",
     "Chiesa di Sant'Anna la Misericordia",
@@ -333,6 +345,94 @@
             200,
             6680,
             "d76669b1054f944178b8364951b6994ce2e80844f482edc3f6bf75beddb1b7a8"
+          ]
+        ]
+      },
+      "Palazzo Bonocore": {
+        "placement": "f0b8ed64b53f28921d3f3e33dca80c0ee707b88e7bd09006beeab652833bd6b1",
+        "userData": "e7760bfa9712892496e625cc2f340f289e69c324dc2d69fa772a8f8377c4f497",
+        "batchOrder": "58f34ce3746e81d5f5c8c7c49f3de9f1f13995348d73b3a333a8886efcdc8732",
+        "meshes": {
+          "Palazzo Bonocore:p2rBono": "76924f16f3f57b29c7593daecfd0d9bfa16cbcf9fc11844bfc6d64e0990c14f9",
+          "Palazzo Bonocore:flat": "8496bdb64bf0998f1023e29ffca32a377d47246cbd231a2be032218222299a08",
+          "Palazzo Bonocore:rail": "df6a279f2dff006d866e087d0e27551ea8e347cf93e4536160506d10dd5067b8"
+        },
+        "canvases": [
+          [
+            768,
+            384,
+            22409,
+            "3fd4d53adc815ebf9355e21e8fdda366a5b37868440e15e4ec9f4d3aa268961f"
+          ]
+        ]
+      },
+      "Palazzo Costantino di Napoli": {
+        "placement": "e67a763a01a74011334776c6c3676ef92349bfc29d7833082da4ed35aa4efbfc",
+        "userData": "117fdc9f292de321ae3c880756f8b871b7ce8d936430e0b3637f92223d1c5925",
+        "batchOrder": "27827be728ee8fdb572fa2f0f9dff5b3b8946d4074bfd1ac84bb0e5365a02a7a",
+        "meshes": {
+          "Palazzo Costantino di Napoli:p2rNapo": "7b5d03c9f3da0a550b81344c56d5703b42b4d49d1e6b7de647d1e9982c71e131",
+          "Palazzo Costantino di Napoli:flat": "81cbdeab89a94b7dca7744eb17321a6691196d447cab38d4d07b49e9d45ed203",
+          "Palazzo Costantino di Napoli:rail": "fd6d8e2abdb85504444eba78698e88dab1d33c4e9af67f865e02cbd6b7d12e26"
+        },
+        "canvases": [
+          [
+            576,
+            288,
+            11562,
+            "4c64cc7c09035ce6167897b512fc5b958ec4c22ce2d4becad4486fb3731da662"
+          ]
+        ]
+      },
+      "Palazzo Lanza Tomasi": {
+        "placement": "db27176b7ae556a469a9a630fb8a355bd5b4a954a85237299cc634fa33094520",
+        "userData": "c8e0c87d6001240fd328631bebb05b82d8b5197fa80f7260bb2a30a7f3201691",
+        "batchOrder": "beefe7d986e02e1aa4a634411447ae48b836da6e72b531643e096d9da4800fa6",
+        "meshes": {
+          "Palazzo Lanza Tomasi:p2rLanza": "12d59c49208f6310e66d1f0d79bf5ee0505064107d669f956436880dc22799ad",
+          "Palazzo Lanza Tomasi:flat": "d40d9a6927f805972a1a2c0e496972cfca67083946170acfb0e4a4c5cb37c780",
+          "Palazzo Lanza Tomasi:rail": "4eebbe59220c4ead86e325b5de7b1a771ded427f77267f09f79f8065a2507c14"
+        },
+        "canvases": [
+          [
+            480,
+            384,
+            13776,
+            "119d765bf8c72418db221fefbbfadc69f51dc10055e94fc6a05a66644e3cdc13"
+          ]
+        ]
+      },
+      "Palazzo Alliata di Pietratagliata": {
+        "placement": "ecec3227a5bc7ddbb8c04f54ab4c0072dbc4c344c96c2d76cc021f5d1a6e9ed0",
+        "userData": "c39cb717234843c6643df8ebd9f5c1450105cf4956b4d3470b742244cbc16297",
+        "batchOrder": "71ff857dc831a7840efca6dcc67c79f9f72cc4abe0eede9a40aef81a23975cbe",
+        "meshes": {
+          "Palazzo Alliata di Pietratagliata:p2rAlli": "ce16711b807d5d73f43748c0b8e2aecd0727d79ea53afa7765e0badba2392aaa",
+          "Palazzo Alliata di Pietratagliata:flat": "b2ab913f545031f2f41ffeef3b9e79dac5cfd8421d8cd866ab27c81b5b4adb05"
+        },
+        "canvases": [
+          [
+            480,
+            288,
+            17263,
+            "dc241f951ca52b13026c3b0ebd1599499020264d47c8ada6888a210c09f28c90"
+          ]
+        ]
+      },
+      "Palazzo Francavilla": {
+        "placement": "ba8156cf83ded951129c9716c9c07b6f6941f7cfba7d8368d91ddcc5a5e8dda8",
+        "userData": "810850cad40385e656d9a42e887358c6a656ea463394f1fd73ae3595b69ded55",
+        "batchOrder": "40ccb9e358c063de76099b122ec33848783f9078db6e2d86b3d52aa8e75e8f8c",
+        "meshes": {
+          "Palazzo Francavilla:p2rFran": "b37ad05f69b9fafc1e6dfe76ddbca86c7f85ced8c1606421fd0df22cecd9d4a3",
+          "Palazzo Francavilla:flat": "b990fe239e1736254885096d4c090975a30a3529ec050995bc6942e759d32c07"
+        },
+        "canvases": [
+          [
+            768,
+            432,
+            26794,
+            "d8516a6bf835844207743bd0fd2c3840db1c14cefc478315049cbee1c2f97e82"
           ]
         ]
       },
@@ -733,6 +833,59 @@
         "meshes": {
           "Palazzo Branciforte:flat": "a99e2c12cefaeaf9b9693de3993084ec733bb258523ea1b57eb55ede61063797",
           "Palazzo Branciforte:r2p1Br": "5bb4935f726866a0b6f9aba8f01f6ee1b3df86606fe1e6bada28dcf7676ff4d1"
+        },
+        "canvases": []
+      },
+      "Palazzo Bonocore": {
+        "placement": "f0b8ed64b53f28921d3f3e33dca80c0ee707b88e7bd09006beeab652833bd6b1",
+        "userData": "4caed8ed1f7ff0d28504a7232a6710c1d94e2cfea7d5022502af4d94cb59a75d",
+        "batchOrder": "58f34ce3746e81d5f5c8c7c49f3de9f1f13995348d73b3a333a8886efcdc8732",
+        "meshes": {
+          "Palazzo Bonocore:p2rBono": "ed22a529046fefc53a6c1b6b342e67e25e647636c47bd90877dd8cdac1308085",
+          "Palazzo Bonocore:flat": "4c5962da863804758997fcf77004b7649b701f6991b94cd94fc2f0c0b665b13b",
+          "Palazzo Bonocore:rail": "1e8f699407e3038a7c7295b7be30f20d728755d173d4423c7d1c313a017fa4f6"
+        },
+        "canvases": []
+      },
+      "Palazzo Costantino di Napoli": {
+        "placement": "e67a763a01a74011334776c6c3676ef92349bfc29d7833082da4ed35aa4efbfc",
+        "userData": "47e23239579e2b067c2b494a4ac5d8bd21a8bb1982ce22e0a8fb32a91a16db72",
+        "batchOrder": "27827be728ee8fdb572fa2f0f9dff5b3b8946d4074bfd1ac84bb0e5365a02a7a",
+        "meshes": {
+          "Palazzo Costantino di Napoli:p2rNapo": "cb31e2697f3786dd6a6e399cbebde2893a9cbb5de115e0e0b507788118fc3155",
+          "Palazzo Costantino di Napoli:flat": "301a923a46776bba7ccfbc35eb0872f0f4a285615bb7a9bdb097de34715d7a7d",
+          "Palazzo Costantino di Napoli:rail": "16396abe22bfd8540ef618b2ab42022b653951152826f81567c1220e2cb02e96"
+        },
+        "canvases": []
+      },
+      "Palazzo Lanza Tomasi": {
+        "placement": "db27176b7ae556a469a9a630fb8a355bd5b4a954a85237299cc634fa33094520",
+        "userData": "2f438164f112b26eeffbcd49150ad7d7a58756402c7422d7832be3dd5d67ac03",
+        "batchOrder": "beefe7d986e02e1aa4a634411447ae48b836da6e72b531643e096d9da4800fa6",
+        "meshes": {
+          "Palazzo Lanza Tomasi:p2rLanza": "ec46e347c996ed914f073a982a063d7f907cf992370e9a359a004ecc85ae61a3",
+          "Palazzo Lanza Tomasi:flat": "643e87aa88125de8eb1e593b22826f3d86a599cb161493dd92816f4eda0da12b",
+          "Palazzo Lanza Tomasi:rail": "7af08442e9e317a688e82f61407e47c589b0b2dfedaa3dfbfa70cebae9ba2f36"
+        },
+        "canvases": []
+      },
+      "Palazzo Alliata di Pietratagliata": {
+        "placement": "ecec3227a5bc7ddbb8c04f54ab4c0072dbc4c344c96c2d76cc021f5d1a6e9ed0",
+        "userData": "66941ce9384b6ca99e7f6cd32e74cbe0399c77db7f83fbda182d36ea701a3d7f",
+        "batchOrder": "71ff857dc831a7840efca6dcc67c79f9f72cc4abe0eede9a40aef81a23975cbe",
+        "meshes": {
+          "Palazzo Alliata di Pietratagliata:p2rAlli": "95d312e07d2637ec3c55936de5516850788118feb422dac22ed94287c470f179",
+          "Palazzo Alliata di Pietratagliata:flat": "4d8d56d634ebbc514b606d928eba499c2c36e9c769c581952f78f0678a710b27"
+        },
+        "canvases": []
+      },
+      "Palazzo Francavilla": {
+        "placement": "ba8156cf83ded951129c9716c9c07b6f6941f7cfba7d8368d91ddcc5a5e8dda8",
+        "userData": "6aedfa40e80df03cddf6209da43f4bdb8783fe0b33ea11f90cb3b3f74ec06c50",
+        "batchOrder": "40ccb9e358c063de76099b122ec33848783f9078db6e2d86b3d52aa8e75e8f8c",
+        "meshes": {
+          "Palazzo Francavilla:p2rFran": "7349f9b6c176cf59e7160f83363d33b66c64bca6e9bfd8cccc743368662eb484",
+          "Palazzo Francavilla:flat": "35da6a29d67f7b5b9703f9cae92d2dc3c3a33dc71c1fddda0f6c6258c5d54cfc"
         },
         "canvases": []
       },

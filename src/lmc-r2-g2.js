@@ -31,6 +31,7 @@
 //  towards the footpath), the other sides.
 // The Hotel La Torre package includes the Capo Mondello watchtower w285428887.
 import * as THREE from 'three';
+import { landmarkPackage } from './landmarks/package-builder.js';
 import { PI, bx, box, cyl, sphere, lathe, extrude, prism, part, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, pairsOf, initShared, noiseDots, streaks, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 import { TREE_CLEAR } from './tree-clear.js';
@@ -312,39 +313,6 @@ const uscWalls = () => [
 // =====================================================================================================
 // Torre dell'Addaura
 // =====================================================================================================
-const AD = { id: 'w285429715', c: [-1684.25, -8174.7], r: 3.1 };
-function buildAddaura() {
-  initShared();
-  const [cx, cz] = AD.c, r = AD.r, gr = groundRange(ring(cx, cz, r, 8)), y0 = gr.hi, top = y0 + 11.6;
-  begin(y0);
-  const white = '#f7f4ee', grey = '#d6d3cc';
-  cyl('plaster', r, r + 0.18, top - 2.0 - (gr.lo - 1.5), 18, { p: [cx, gr.lo - 1.5, cz], open: true, c: white, noao: true });
-  cyl('flat', r + 0.14, r + 0.14, 0.14, 18, { p: [cx, top - 2.06, cz], open: true, c: '#e6dfcc', noao: true });
-  cyl('plaster', r + 0.03, r + 0.03, 1.2, 18, { p: [cx, top - 1.94, cz], open: true, c: '#e9e7e1', noao: true });
-  lid(ring(cx, cz, r + 0.03, 18), top - 0.9, '#8c8479');
-  // the merlons: broad blocks with narrow gaps
-  for (let k = 0; k < 9; k++) {
-    const a = k / 9 * 2 * PI + 0.35, M = frame(cx + Math.cos(a) * (r - 0.19), top - 0.76, cz + Math.sin(a) * (r - 0.19), Math.cos(a), Math.sin(a));
-    bx('plaster', M, -0.72, 0.72, 0, 0.76, -0.2, 0.24, { c: k % 3 ? '#e4e2dc' : grey, noao: true });
-  }
-  // what the photos show, round the side taken to face north east
-  const face0 = Math.atan2(-0.72, 0.69), on = (da, d = 0) => { const a = face0 + da, rr = r + 0.02 + d; return frame(cx + Math.cos(a) * rr, y0, cz + Math.sin(a) * rr, Math.cos(a), Math.sin(a)); };
-  const W = on(-0.5, 0.06);
-  bx('flat', W, -0.45, 0.45, 6.55, 7.65, -0.25, 0.02, { c: '#d8d3c6', noao: true }); bx('flat', W, -0.33, 0.33, 6.65, 7.55, -0.2, 0.05, { c: '#3c4440', noao: true });
-  disc(on(-0.42, 0.02), 0, 5.3, 0, 0.17, '#6f6a62');
-  for (const [da, x] of [[0.62, 0], [0.86, 0], [1.10, 0]]) { const M = on(da); bx('plaster', M, x - 0.16, x + 0.16, 8.45, 9.0, -0.1, 0.42, { c: '#e0dcd2', noao: true }); bx('plaster', M, x - 0.14, x + 0.14, 8.05, 8.45, -0.1, 0.2, { c: '#d8d4ca', noao: true }); }
-  const Dn = on(0.5, 0.08);
-  bx('flat', Dn, -0.68, 0.68, 5.05, 5.18, -0.3, 0.06, { c: '#cfc9bb', noao: true });
-  bx('flat', Dn, -0.55, 0.55, 2.8, 4.95, -0.3, 0.02, { c: '#4d6a54', noao: true });
-  for (const s of [-1, 1]) bx('flat', Dn, s * 0.25 - 0.17, s * 0.25 + 0.17, 3.0, 4.8, -0.2, 0.05, { c: '#c4d2d0', noao: true });
-  bx('flat', Dn, -0.75, 0.75, 2.62, 2.78, -0.1, 0.45, { c: '#cfc9bb', noao: true });
-  bx('flat', Dn, -0.72, 0.72, 3.62, 3.68, 0.4, 0.44, { c: '#2c2c2c', noao: true }); for (let x = -0.7; x < 0.72; x += 0.2) bx('flat', Dn, x - 0.015, x + 0.015, 2.78, 3.62, 0.41, 0.43, { c: '#2c2c2c', noao: true });
-  const o = end("Torre dell'Addaura");
-  o.userData.solids = [[ring(cx, cz, r, 8).flat(), null, top]];
-  return o;
-}
-function disc(M, x, y, z, r, c) { cyl('flat', r, r, 0.1, 8, { M, p: [x, y, z - 0.04], rx: PI / 2, c, noao: true }); }
-
 // =====================================================================================================
 // Torre del Rotolo
 // =====================================================================================================
@@ -533,7 +501,7 @@ export const R2_G2 = [
   { name: 'La Cubula', x: -2128, z: 1021, radius: 20, skipIds: [CU.id], build: buildCubula },
   { name: 'Castellaccio di Monreale', x: -7579, z: 3560, radius: 60, skipIds: [CA.id], build: buildCastellaccio },
   { name: "Castello dell'Uscibene", x: -2881, z: 991, radius: 20, skipIds: [US.id], build: buildUscibene, walls: uscWalls() },
-  { name: "Torre dell'Addaura", x: -1684, z: -8175, radius: 20, skipIds: [AD.id], build: buildAddaura },
+  landmarkPackage('landmark-torre-addaura'),
   { name: 'Torre del Rotolo', x: 439, z: -7002, radius: 20, skipIds: [RO.id], build: buildRotolo, walls: closedSegs(ROROCK) },
   { name: 'Torre della Tonnara di Vergine Maria', x: 645, z: -5561, radius: 40, skipIds: [VM.id], build: buildVergineMaria, walls: openSegs(VMFOOT) },
   { name: 'Torre di Fuori', x: -11017, z: -10568, radius: 20, skipIds: [FU.id], build: buildFuori },

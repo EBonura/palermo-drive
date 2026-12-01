@@ -61,8 +61,9 @@ The expanded packages preserve each landmark's registration order, replacement b
 |---|---|---|
 | Mondello shoreline | Four cabin groups and three lamp groups | A shoreline layout places the cabin and lamp assemblies with the original terrain sampling and seeded choices. |
 | Churches | Santa Ninfa, San Matteo, Sant'Anna and La Gancia | The painted church builder uses the authored parts, roofs and facade decorations. The canvas painters retain the facade detail. |
-| Historic gates | Porta Reale | The package draws both fronts and supplies their original masonry and collision segments. |
-| Historic palaces | Palazzo delle Ferrovie, Palazzo Utveggio, Palazzo Dato, Palazzo Ziino and Palazzo Branciforte | The palace builder uses the footprint catalog, painter-ordered facade groups, architectural components and surveyed roof profiles. |
+| Historic gates | Porta Reale and Porta Sant'Agata | The packages supply the original masonry, openings and collision segments. |
+| Towers | Torre dell'Addaura | The package combines the original terrain samples with the tower shell, planar roof and streamed collision solid. |
+| Historic palaces | Ferrovie, Utveggio, Dato, Ziino, Branciforte, Bonocore, Costantino di Napoli, Lanza Tomasi, Alliata di Pietratagliata and Francavilla | The palace builder uses the footprint catalog, painter-ordered facade groups, architectural components and surveyed roof profiles. |
 | Coastal buildings | Hotel La Torre, Mondello harbour and tower, harbour front and Palazzo on Piazza Mondello | Coastal packages retain the separate terrain regions, seeded boat and furnishing placements, and perimeter buildings. |
 
-`src/lmc-batchA.js`, `src/lmc-r2-p1.js` and `src/lmc-mondello.js` were removed. The landmark registry test compares all 265 descriptor identities, including the unnamed entries and the ordered tree-clear regions. The family geometry tests compare two terrain profiles, including material batches, collisions and canvas drawing commands. The production browser tests exercise Vespa reentry and traversal of Arco di Cutò on foot and in a Calessino.
+`src/lmc-batchA.js`, `src/lmc-r2-p1.js`, `src/lmc-r2-p2.js` and `src/lmc-mondello.js` were removed. The landmark registry test compares all 265 descriptor identities, including the unnamed entries and the ordered tree-clear regions. The family geometry tests compare two terrain profiles, including material batches, collisions and canvas drawing commands. The production browser tests exercise Vespa reentry and traversal of Arco di Cutò on foot and in a Calessino.

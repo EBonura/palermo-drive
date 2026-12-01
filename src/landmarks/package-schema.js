@@ -6,6 +6,7 @@ import { validateFacadePalace, linkFacadePalace } from './facade-palace-schema.j
 const finite = value => Number.isFinite(value) && Math.abs(value) <= 100000;
 const vector = (value, length) => Array.isArray(value) && value.length === length && value.every(finite);
 const pair = value => vector(value, 2);
+const ring = value => Array.isArray(value) && value.length >= 3 && value.length <= 128 && value.every(pair);
 const identifier = value => typeof value === 'string' && /^[a-z][a-z0-9-]*$/.test(value);
 const materialKey = value => typeof value === 'string' && /^[a-z][a-z0-9]*$/i.test(value);
 const positiveInt = value => Number.isSafeInteger(value) && value > 0;
@@ -28,9 +29,18 @@ function elevation(value, field, fail, regions) {
 }
 
 function painter(texture, field, fail) {
-  validateFields(texture, ['size', 'fill', 'noise', 'marks', 'bands', 'streaks', 'label'], field, fail);
-  if (!pair(texture.size) || !texture.size.every(n => positiveInt(n) && n <= 2048) || !canvasColor(texture.fill)) {
-    fail(field, 'expected a bounded canvas size and base color');
+  validateFields(texture, ['size', 'fill', 'ashlar', 'noise', 'marks', 'bands', 'streaks', 'label'], field, fail);
+  if (!pair(texture.size) || !texture.size.every(n => positiveInt(n) && n <= 2048) ||
+    (texture.ashlar === undefined ? !canvasColor(texture.fill) : texture.fill !== undefined)) {
+    fail(field, 'expected a bounded canvas size and either base color or ashlar');
+  }
+  if (texture.ashlar !== undefined) {
+    const stone = texture.ashlar;
+    validateFields(stone, ['course', 'block', 'stone', 'joint', 'seed', 'jointWidth', 'variation'], field + '.ashlar', fail);
+    if (![stone.course, stone.block, stone.jointWidth].every(isPositive) || stone.course < 0.05 || stone.block < 0.05 ||
+      ![stone.stone, stone.joint].every(isHexColor) || !Number.isSafeInteger(stone.seed) || !isUnitInterval(stone.variation)) {
+      fail(field + '.ashlar', 'invalid painted stone course or joint');
+    }
   }
   if (texture.noise) {
     const n = texture.noise;
@@ -91,6 +101,9 @@ function parts(items, materials, footprint, regions, field, fail) {
       'cabin-atlas': [],
       sphere: ['at', 'radius', 'segments'],
       rail: ['size'], 'arch-relief': ['width', 'height', 'depth', 'segments'],
+      'plan-cap': ['plan', 'elevation'],
+      'arched-wall': ['wall', 'radius', 'spring', 'pointed', 'apex', 'depth', 'segments', 'uvScale', 'uvOffset'],
+      'pointed-band': ['radius', 'outer', 'spring', 'segments'], vault: ['radius', 'spring', 'depth', 'segments'],
     };
     const kind = item?.kind;
     if (!Object.prototype.hasOwnProperty.call(partFields, kind)) fail(path + '.kind', 'unsupported landmark primitive');
@@ -116,8 +129,7 @@ function parts(items, materials, footprint, regions, field, fail) {
       if (!Array.isArray(item.vertices) || !item.vertices.length || item.vertices.length > 9216 ||
         item.vertices.length % 9 !== 0 || !item.vertices.every(finite)) fail(path + '.vertices', 'expected bounded complete triangles');
     } else if (kind === 'prism') {
-      const hasPlan = Array.isArray(item.plan) && item.plan.length >= 3 && item.plan.length <= 128 && item.plan.every(pair);
-      if ((item.plan !== undefined ? !hasPlan : !footprint) || !Array.isArray(item.vertical) || item.vertical.length !== 2 ||
+      if ((item.plan !== undefined ? !ring(item.plan) : !footprint) || !Array.isArray(item.vertical) || item.vertical.length !== 2 ||
         (pair(item.vertical) && item.vertical[0] >= item.vertical[1]) ||
         (item.uvHeight !== undefined && !isPositive(item.uvHeight))) fail(path, 'expected a footprint and positive extrusion span');
       for (const [index, boundary] of item.vertical.entries()) {
@@ -156,6 +168,22 @@ function parts(items, materials, footprint, regions, field, fail) {
     } else if (kind === 'arch-relief') {
       if (![item.width, item.height, item.depth].every(isPositive) || item.height < item.width / 2 ||
         !positiveInt(item.segments) || item.segments > 128) fail(path, 'invalid arched relief dimensions');
+    } else if (kind === 'plan-cap') {
+      if (!ring(item.plan)) fail(path + '.plan', 'expected a bounded world-space plan');
+      elevation(item.elevation, path + '.elevation', fail, regions);
+      if (item.elevation.footprint && !footprint) fail(path + '.elevation.footprint', 'expected a footprint');
+    } else if (kind === 'arched-wall' || kind === 'pointed-band' || kind === 'vault') {
+      if (!isPositive(item.radius) || !finite(item.spring) || !positiveInt(item.segments) || item.segments > 128 ||
+        (kind !== 'pointed-band' && !isPositive(item.depth))) fail(path, 'invalid arch dimensions');
+      if (kind === 'arched-wall') {
+        const crown = item.apex ?? item.spring + item.radius * (item.pointed ? 1.45 : 1);
+        if (!vector(item.wall, 3) || item.wall[0] >= -item.radius || item.wall[1] <= item.radius ||
+          item.wall[2] <= crown || item.spring < 0 || (item.pointed !== undefined && typeof item.pointed !== 'boolean') ||
+          (item.apex !== undefined && (!item.pointed || !finite(item.apex) || item.apex <= item.spring))) fail(path, 'invalid passage opening in wall');
+      }
+      if (kind === 'pointed-band' && (!isPositive(item.outer) || item.outer <= item.radius || item.spring < 0)) {
+        fail(path, 'expected an outer arch wider than its opening');
+      }
     } else if (kind !== 'cabin-atlas' && (!vector(item.size, kind === 'box' ? 3 : 2) || !item.size.every(isPositive))) {
       fail(path + '.size', 'expected positive primitive dimensions');
     }
@@ -223,7 +251,7 @@ function shoreline(definition, fail) {
 
 export function validateLandmarkPackage(definition, fail) {
   validateFields(definition, ['schemaVersion', 'id', 'category', 'generator', 'dependencies', 'footprint', 'placement',
-    'elevation', 'materials', 'materialLibrary', 'components', 'groups', 'layout', 'shoreProfile', 'church', 'palace', 'terrainRegions', 'coastalGroups'], 'definition', fail);
+    'elevation', 'materials', 'materialLibrary', 'components', 'groups', 'layout', 'shoreProfile', 'church', 'palace', 'terrainRegions', 'coastalGroups', 'solids'], 'definition', fail);
   if (definition.generator !== 'package') fail('generator', 'expected package');
   const { placement, footprint } = definition;
   validateFields(placement, ['name', 'renderName', 'origin', 'radius', 'skipIds', 'walls', 'clearTrees'], 'placement', fail);
@@ -268,6 +296,16 @@ export function validateLandmarkPackage(definition, fail) {
     }
   }
   elevation(definition.elevation, 'elevation', fail, regions);
+  if (definition.solids !== undefined) {
+    if (!Array.isArray(definition.solids) || definition.solids.length > 32) fail('solids', 'expected a bounded list of streamed solids');
+    for (const [i, solid] of definition.solids.entries()) {
+      const field = 'solids.' + i;
+      validateFields(solid, ['plan', 'top'], field, fail);
+      if (!ring(solid.plan)) fail(field + '.plan', 'expected a bounded world-space plan');
+      elevation(solid.top, field + '.top', fail, regions);
+      if (solid.top.footprint && !footprint) fail(field + '.top.footprint', 'expected a footprint');
+    }
+  }
   if (definition.elevation.footprint && !footprint) fail('elevation.footprint', 'expected a footprint');
   if (definition.elevation.base) fail('elevation.base', 'the model elevation cannot depend on itself');
   if (definition.materialLibrary !== undefined && !['monument-atlas', 'coastal-facades'].includes(definition.materialLibrary)) {
@@ -289,9 +327,10 @@ export function validateLandmarkPackage(definition, fail) {
   if (!Array.isArray(definition.materials) || definition.materials.length > 32) fail('materials', 'expected a bounded material list');
   for (const [i, material] of definition.materials.entries()) {
     const path = 'materials.' + i;
-    validateFields(material, ['key', 'scale', 'roughness', 'texture'], path, fail);
+    validateFields(material, ['key', 'scale', 'roughness', 'doubleSided', 'texture'], path, fail);
     if (!materialKey(material.key) || materialKeys.has(material.key) ||
       !pair(material.scale) || !material.scale.every(isPositive) ||
+      (material.doubleSided !== undefined && typeof material.doubleSided !== 'boolean') ||
       (material.roughness !== undefined && !isUnitInterval(material.roughness))) fail(path, 'invalid material settings');
     if (material.texture !== undefined) painter(material.texture, path + '.texture', fail);
     materialKeys.add(material.key);
@@ -345,15 +384,18 @@ export function validateLandmarkPackage(definition, fail) {
       if (group.frame.elevation.footprint && !footprint) fail(path + '.frame.elevation.footprint', 'expected a footprint');
       if (group.frame.local !== undefined) {
         const { local } = group.frame;
-        validateFields(local, ['at', 'yaw'], path + '.frame.local', fail);
-        if (!vector(local.at, 3) || (local.yaw !== undefined && !finite(local.yaw))) fail(path + '.frame.local', 'expected a local offset and optional yaw');
+        validateFields(local, ['at', 'yaw', 'offsetInParent'], path + '.frame.local', fail);
+        if (!vector(local.at, 3) || (local.yaw !== undefined && !finite(local.yaw)) ||
+          (local.offsetInParent !== undefined && (typeof local.offsetInParent !== 'boolean' || local.yaw === undefined))) {
+          fail(path + '.frame.local', 'expected a local offset and optional yaw');
+        }
       }
     }
     if ((group.parts === undefined) === (group.component === undefined)) fail(path, 'expected inline parts or a component reference');
     if (group.parts !== undefined) parts(group.parts, materialKeys, footprint, regions, path + '.parts', fail);
     else if (!reused.has(group.component)) fail(path + '.component', 'unknown landmark component');
     const activeParts = group.parts ?? definition.components[group.component];
-    if (group.frame && activeParts.some(item => item.kind === 'prism' || item.kind === 'shell' || item.atElevation)) {
+    if (group.frame && activeParts.some(item => item.kind === 'prism' || item.kind === 'shell' || item.kind === 'plan-cap' || item.atElevation)) {
       fail(path + '.frame', 'footprint prisms already use world coordinates');
     }
     const cabin = definition.layout?.pattern === 'cabins';

@@ -14,14 +14,18 @@ const fingerprint = createHash('sha256').update(JSON.stringify(payload)).digest(
 // Captured from the three original source files at eee84a2 with canonical object keys.
 assert.equal(fingerprint, 'bb9ad4080ccfc1d970954c6a9aa616f1f793d396f966765701cd1229f9981b68');
 const coastIds = new Set(['osmW73395733', 'osmW73395786', 'osmW73411051']);
-const extracted = Object.fromEntries(Object.entries(FP).filter(([id]) => id.startsWith('osm') && !coastIds.has(id)));
+const lanzaIds = new Set(['osmW279883350', 'osmW279883620']);
+const extracted = Object.fromEntries(Object.entries(FP).filter(([id]) => id.startsWith('osm') && !coastIds.has(id) && !lanzaIds.has(id)));
 assert.equal(Object.keys(extracted).length, 128);
 assert.equal(createHash('sha256').update(JSON.stringify(extracted)).digest('hex'),
   '7042f463c4fefb6cc9e9c20ece078ea8765eae6542ad475a624c6a747e03141b');
 const coast = Object.fromEntries(Object.entries(FP).filter(([id]) => coastIds.has(id)));
 assert.equal(createHash('sha256').update(JSON.stringify(coast)).digest('hex'),
   '528e5e7300206feae52b16dd2371a097fc7d829ac6e5000b235c5e9d8c3f67eb');
-assert.equal(Object.keys(FP).length, 169);
+const lanza = Object.fromEntries(Object.entries(FP).filter(([id]) => lanzaIds.has(id)));
+assert.equal(createHash('sha256').update(JSON.stringify(lanza)).digest('hex'),
+  '2883f25e941db62fda6d582df7190a9c84b3d6ef467a65cd7a87dccb762267ee');
+assert.equal(Object.keys(FP).length, 171);
 assert.equal(CHURCH_DATA[1][1], '', 'unnamed baked churches remain valid');
 const invalid = structuredClone(entry.definition);
 invalid.footprints.politeama.p.pop();

@@ -1,0 +1,500 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "landmark-torre-addaura",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": [],
+    "materials": [],
+    "placement": {
+      "name": "Torre dell'Addaura",
+      "renderName": "Torre dell'Addaura",
+      "origin": [-1684, -8175],
+      "radius": 20,
+      "skipIds": [
+        "w285429715"
+      ]
+    },
+    "terrainRegions": {
+      "hill": [
+        [-1681.15, -8174.7],
+        [-1682.0579689783217, -8172.5079689783215],
+        [-1684.25, -8171.599999999999],
+        [-1686.4420310216783, -8172.5079689783215],
+        [-1687.35, -8174.7],
+        [-1686.4420310216783, -8176.892031021678],
+        [-1684.25, -8177.8],
+        [-1682.0579689783217, -8176.892031021678]
+      ]
+    },
+    "elevation": {
+      "region": "hill",
+      "fraction": 1
+    },
+    "components": {
+      "merlon-light": [
+        {
+          "kind": "bounds",
+          "material": "plaster",
+          "bounds": [-0.72, 0.72, 0, 0.76, -0.2, 0.24],
+          "tint": "#e4e2dc",
+          "noAo": true
+        }
+      ],
+      "merlon-grey": [
+        {
+          "kind": "bounds",
+          "material": "plaster",
+          "bounds": [-0.72, 0.72, 0, 0.76, -0.2, 0.24],
+          "tint": "#d6d3cc",
+          "noAo": true
+        }
+      ],
+      "corbel": [
+        {
+          "kind": "bounds",
+          "material": "plaster",
+          "bounds": [-0.16, 0.16, 8.45, 9, -0.1, 0.42],
+          "tint": "#e0dcd2",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "plaster",
+          "bounds": [-0.14, 0.14, 8.05, 8.45, -0.1, 0.2],
+          "tint": "#d8d4ca",
+          "noAo": true
+        }
+      ]
+    },
+    "groups": [
+      {
+        "name": "body",
+        "parts": [
+          {
+            "kind": "cylinder",
+            "material": "plaster",
+            "upper": 3.1,
+            "lower": 3.2800000000000002,
+            "height": 9.6,
+            "segments": 18,
+            "at": [-1684.25, 0, -8174.7],
+            "open": true,
+            "noAo": true,
+            "atElevation": {
+              "region": "hill",
+              "fraction": 0,
+              "offset": -1.5
+            },
+            "stretch": {
+              "region": "hill",
+              "padding": 1.5
+            },
+            "tint": "#f7f4ee"
+          },
+          {
+            "kind": "cylinder",
+            "material": "flat",
+            "upper": 3.24,
+            "lower": 3.24,
+            "height": 0.14,
+            "segments": 18,
+            "at": [-1684.25, 0, -8174.7],
+            "open": true,
+            "noAo": true,
+            "atElevation": {
+              "region": "hill",
+              "fraction": 1,
+              "offset": [11.6, -2.06]
+            },
+            "tint": "#e6dfcc"
+          },
+          {
+            "kind": "cylinder",
+            "material": "plaster",
+            "upper": 3.13,
+            "lower": 3.13,
+            "height": 1.2,
+            "segments": 18,
+            "at": [-1684.25, 0, -8174.7],
+            "open": true,
+            "noAo": true,
+            "atElevation": {
+              "region": "hill",
+              "fraction": 1,
+              "offset": [11.6, -1.94]
+            },
+            "tint": "#e9e7e1"
+          },
+          {
+            "kind": "plan-cap",
+            "material": "flat",
+            "plan": [
+              [-1681.12, -8174.7],
+              [-1681.3087620969402, -8173.629476951391],
+              [-1681.8522808930377, -8172.688074781681],
+              [-1682.685, -8171.989340486154],
+              [-1683.7064812039025, -8171.617551733071],
+              [-1684.7935187960975, -8171.617551733071],
+              [-1685.815, -8171.989340486154],
+              [-1686.6477191069623, -8172.688074781681],
+              [-1687.1912379030598, -8173.629476951391],
+              [-1687.38, -8174.7],
+              [-1687.1912379030598, -8175.770523048609],
+              [-1686.6477191069623, -8176.711925218318],
+              [-1685.815, -8177.4106595138455],
+              [-1684.7935187960975, -8177.782448266928],
+              [-1683.7064812039025, -8177.782448266928],
+              [-1682.685, -8177.4106595138455],
+              [-1681.8522808930377, -8176.711925218318],
+              [-1681.3087620969402, -8175.770523048609]
+            ],
+            "elevation": {
+              "region": "hill",
+              "fraction": 1,
+              "offset": [11.6, -0.9]
+            },
+            "tint": "#8c8479",
+            "noAo": true
+          }
+        ]
+      },
+      {
+        "name": "merlon-1",
+        "frame": {
+          "origin": [-1681.5164254056142, -8173.702167380305],
+          "normal": [0.9393727128473789, 0.34289780745545134],
+          "elevation": {
+            "region": "hill",
+            "fraction": 1,
+            "offset": [11.6, -0.76]
+          }
+        },
+        "component": "merlon-grey"
+      },
+      {
+        "name": "merlon-2",
+        "frame": {
+          "origin": [-1682.7973548166008, -8172.178507987094],
+          "normal": [0.4991907846732893, 0.8664921006548564],
+          "elevation": {
+            "region": "hill",
+            "fraction": 1,
+            "offset": [11.6, -0.76]
+          }
+        },
+        "component": "merlon-light"
+      },
+      {
+        "name": "merlon-3",
+        "frame": {
+          "origin": [-1684.7579930532527, -8171.834682729985],
+          "normal": [-0.1745680595370276, 0.9846451099708345],
+          "elevation": {
+            "region": "hill",
+            "fraction": 1,
+            "offset": [11.6, -0.76]
+          }
+        },
+        "component": "merlon-light"
+      },
+      {
+        "name": "merlon-4",
+        "frame": {
+          "origin": [-1686.4809356945739, -8172.83157126797],
+          "normal": [-0.7666445685820953, 0.6420717292200093],
+          "elevation": {
+            "region": "hill",
+            "fraction": 1,
+            "offset": [11.6, -0.76]
+          }
+        },
+        "component": "merlon-grey"
+      },
+      {
+        "name": "merlon-5",
+        "frame": {
+          "origin": [-1687.1599987303155, -8174.702718374944],
+          "normal": [-0.999999563682293, -0.0009341494652720073],
+          "elevation": {
+            "region": "hill",
+            "fraction": 1,
+            "offset": [11.6, -0.76]
+          }
+        },
+        "component": "merlon-light"
+      },
+      {
+        "name": "merlon-6",
+        "frame": {
+          "origin": [-1686.477441019109, -8176.572593524071],
+          "normal": [-0.7654436491783511, -0.6435029292338377],
+          "elevation": {
+            "region": "hill",
+            "fraction": 1,
+            "offset": [11.6, -0.76]
+          }
+        },
+        "component": "merlon-light"
+      },
+      {
+        "name": "merlon-7",
+        "frame": {
+          "origin": [-1684.752638899812, -8177.566261351725],
+          "normal": [-0.17272814426528432, -0.9849695366754604],
+          "elevation": {
+            "region": "hill",
+            "fraction": 1,
+            "offset": [11.6, -0.76]
+          }
+        },
+        "component": "merlon-grey"
+      },
+      {
+        "name": "merlon-8",
+        "frame": {
+          "origin": [-1682.7926464530838, -8177.218773637962],
+          "normal": [0.5008087790090032, -0.8655579511895847],
+          "elevation": {
+            "region": "hill",
+            "fraction": 1,
+            "offset": [11.6, -0.76]
+          }
+        },
+        "component": "merlon-light"
+      },
+      {
+        "name": "merlon-9",
+        "frame": {
+          "origin": [-1681.5145659276382, -8175.692723745945],
+          "normal": [0.9400117087153786, -0.3411421807369974],
+          "elevation": {
+            "region": "hill",
+            "fraction": 1,
+            "offset": [11.6, -0.76]
+          }
+        },
+        "component": "merlon-light"
+      },
+      {
+        "name": "window",
+        "frame": {
+          "origin": [-1683.4198148990608, -8177.76972192522],
+          "normal": [0.2610644971506557, -0.9653213601321973],
+          "elevation": {
+            "region": "hill",
+            "fraction": 1
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-0.45, 0.45, 6.55, 7.65, -0.25, 0.02],
+            "tint": "#d8d3c6",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-0.33, 0.33, 6.65, 7.55, -0.2, 0.05],
+            "tint": "#3c4440",
+            "noAo": true
+          }
+        ]
+      },
+      {
+        "name": "disc",
+        "frame": {
+          "origin": [-1683.190649102504, -8177.655905221074],
+          "normal": [0.3373728972916791, -0.941371089514129],
+          "elevation": {
+            "region": "hill",
+            "fraction": 1
+          }
+        },
+        "parts": [
+          {
+            "kind": "cylinder",
+            "material": "flat",
+            "upper": 0.17,
+            "lower": 0.17,
+            "height": 0.1,
+            "segments": 8,
+            "at": [0, 5.3, -0.04],
+            "open": false,
+            "noAo": true,
+            "pitch": 1.5707963267948966,
+            "tint": "#6f6a62"
+          }
+        ]
+      },
+      {
+        "name": "corbel-1",
+        "frame": {
+          "origin": [-1681.1842025062217, -8175.279038623187],
+          "normal": [0.9826274018520134, -0.1855893023036666],
+          "elevation": {
+            "region": "hill",
+            "fraction": 1
+          }
+        },
+        "component": "corbel"
+      },
+      {
+        "name": "corbel-2",
+        "frame": {
+          "origin": [-1681.1344354695525, -8174.533694087243],
+          "normal": [0.9985783751434072, 0.05330317716565036],
+          "elevation": {
+            "region": "hill",
+            "fraction": 1
+          }
+        },
+        "component": "corbel"
+      },
+      {
+        "name": "corbel-3",
+        "frame": {
+          "origin": [-1681.263265210727, -8173.797882879806],
+          "normal": [0.9572867914336415, 0.2891401026261903],
+          "elevation": {
+            "region": "hill",
+            "fraction": 1
+          }
+        },
+        "component": "corbel"
+      },
+      {
+        "name": "door",
+        "frame": {
+          "origin": [-1681.1993002708566, -8175.666038903256],
+          "normal": [0.9533436653573438, -0.3018871572674545],
+          "elevation": {
+            "region": "hill",
+            "fraction": 1
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-0.68, 0.68, 5.05, 5.18, -0.3, 0.06],
+            "tint": "#cfc9bb",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-0.55, 0.55, 2.8, 4.95, -0.3, 0.02],
+            "tint": "#4d6a54",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-0.42000000000000004, -0.07999999999999999, 3, 4.8, -0.2, 0.05],
+            "tint": "#c4d2d0",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [0.07999999999999999, 0.42000000000000004, 3, 4.8, -0.2, 0.05],
+            "tint": "#c4d2d0",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-0.75, 0.75, 2.62, 2.78, -0.1, 0.45],
+            "tint": "#cfc9bb",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-0.72, 0.72, 3.62, 3.68, 0.4, 0.44],
+            "tint": "#2c2c2c",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-0.715, -0.6849999999999999, 2.78, 3.62, 0.41, 0.43],
+            "tint": "#2c2c2c",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-0.5149999999999999, -0.48499999999999993, 2.78, 3.62, 0.41, 0.43],
+            "tint": "#2c2c2c",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-0.31499999999999995, -0.2849999999999999, 2.78, 3.62, 0.41, 0.43],
+            "tint": "#2c2c2c",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-0.11499999999999992, -0.08499999999999992, 2.78, 3.62, 0.41, 0.43],
+            "tint": "#2c2c2c",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [0.08500000000000009, 0.11500000000000009, 2.78, 3.62, 0.41, 0.43],
+            "tint": "#2c2c2c",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [0.2850000000000001, 0.3150000000000001, 2.78, 3.62, 0.41, 0.43],
+            "tint": "#2c2c2c",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [0.4850000000000001, 0.5150000000000001, 2.78, 3.62, 0.41, 0.43],
+            "tint": "#2c2c2c",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [0.6850000000000002, 0.7150000000000002, 2.78, 3.62, 0.41, 0.43],
+            "tint": "#2c2c2c",
+            "noAo": true
+          }
+        ]
+      }
+    ],
+    "solids": [
+      {
+        "plan": [
+          [-1681.15, -8174.7],
+          [-1682.0579689783217, -8172.5079689783215],
+          [-1684.25, -8171.599999999999],
+          [-1686.4420310216783, -8172.5079689783215],
+          [-1687.35, -8174.7],
+          [-1686.4420310216783, -8176.892031021678],
+          [-1684.25, -8177.8],
+          [-1682.0579689783217, -8176.892031021678]
+        ],
+        "top": {
+          "region": "hill",
+          "fraction": 1,
+          "offset": 11.6
+        }
+      }
+    ]
+  }
+]

@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { landmarkPackage } from './landmarks/package-builder.js';
 import {
-  PI, bx, box, begin, end, defMat, part, prism, archBay, mul, tr, rotY, frame, groundRange, groundY, initShared, paintFacade, paintAshlar, noiseDots, streaks, ringSegs, RNG,
+  PI, bx, begin, end, defMat, part, prism, archBay, mul, tr, rotY, frame, groundRange, groundY, initShared, paintFacade, paintAshlar, noiseDots, streaks, ringSegs,
 } from './lmc-kit.js';
 
 // ---------------------------------------------------------------------------------------------------
@@ -124,40 +124,7 @@ export const PORTA_GRECI = {
 // the crown, a plain ring of voussoirs round it). It stands at the south edge of Via Cesare Battisti where the OSM footway "Piazza Porta Sant'Agata" meets the
 // street; OSM has no object for the wall, so the position comes from the Commons photo geotags and Wikidata (38.1095 N 13.3617 E), good to a few metres.
 // ---------------------------------------------------------------------------------------------------
-export const SANTAGATA = { c: [39.8, 674.4], n: [0.24, 0.9708], W: 14, T: 2.4, hw: 1.8, H: 8.4, AH: 5.2 };
-function buildSantAgata() {
-  initShared();
-  const { c, n, W, T, hw, H, AH } = SANTAGATA, gy = groundY(c[0], c[1]), M = frame(c[0], gy, c[1], n[0], n[1]), rn = RNG(431);
-  begin(gy);
-  defMat('saWall', 256, 256, [3.2, 3.2], (g, w, h) => {
-    paintAshlar(g, w, h, 3.2, 3.2, 0.34, 0.8, '#bda57e', '#7a6648', 432, 3, 0.12);
-    noiseDots(g, w, h, 900, 4, 433, ['rgba(70,55,35,0.16)', 'rgba(235,220,180,0.14)', 'rgba(60,70,45,0.1)']);
-    streaks(g, w, h, 16, 434, 0.18, 120, '50,40,25');
-  });
-  defMat('saVault', 128, 128, [2.4, 2.4], (g, w, h) => paintAshlar(g, w, h, 2.4, 2.4, 0.4, 0.9, '#a39278', '#5e5240', 435, 2, 0.1), { side: THREE.DoubleSide });
-  // wall with the pointed opening (the wall slab itself, uv from its caps)
-  const s = new THREE.Shape(); s.moveTo(-W / 2, 0); s.lineTo(W / 2, 0); s.lineTo(W / 2, H); s.lineTo(-W / 2, H); s.lineTo(-W / 2, 0);
-  const r = hw, h0 = AH - r, p = new THREE.Path(); p.moveTo(-r, 0); p.lineTo(-r, h0); p.quadraticCurveTo(-r, h0 + r * 0.75, 0, h0 + r * 1.45); p.quadraticCurveTo(r, h0 + r * 0.75, r, h0); p.lineTo(r, 0); p.lineTo(-r, 0); s.holes.push(p);
-  part('saWall', new THREE.ExtrudeGeometry(s, { depth: T, bevelEnabled: false, curveSegments: 6 }), { M: mul(M, tr(0, 0, -T / 2)), uv: 'keep', uvk: [1 / 3.2, 1 / 3.2], uvo: [0.5, 0] });
-  // ragged crest: a few stepped courses along the top, higher towards the arch
-  for (let i = 0; i < 9; i++) {
-    const x0 = -W / 2 + i * W / 9, hh = 0.25 + rn() * 0.7 + (i > 2 && i < 6 ? 0.35 : 0);
-    bx('saWall', M, x0, x0 + W / 9, H, H + hh, -T / 2 + 0.1, T / 2 - 0.1, { noao: true });
-  }
-  // plain voussoir ring on both faces
-  for (const sg of [-1, 1]) {
-    const ring = new THREE.Shape(), q = r + 0.45; ring.moveTo(-q, 0); ring.lineTo(-q, h0); ring.quadraticCurveTo(-q, h0 + q * 0.75, 0, h0 + q * 1.45); ring.quadraticCurveTo(q, h0 + q * 0.75, q, h0); ring.lineTo(q, 0); ring.lineTo(r, 0); ring.lineTo(r, h0);
-    ring.quadraticCurveTo(r, h0 + r * 0.75, 0, h0 + r * 1.45); ring.quadraticCurveTo(-r, h0 + r * 0.75, -r, h0); ring.lineTo(-r, 0); ring.lineTo(-q, 0);
-    part('stone', new THREE.ShapeGeometry(ring, 6), { M: mul(M, sg > 0 ? tr(0, 0, T / 2 + 0.03) : mul(tr(0, 0, -T / 2 - 0.03), rotY(PI))), c: '#b8aa8c' });
-  }
-  // lining of the passage
-  const vg = new THREE.CylinderGeometry(hw - 0.02, hw - 0.02, T + 0.2, 10, 1, true, 0, PI); vg.rotateZ(PI / 2); vg.rotateY(PI / 2); vg.translate(0, AH - hw - 0.4, 0);
-  part('saVault', vg, { M, noao: true });
-  return end("Porta Sant'Agata");
-}
-export const PORTA_SANT_AGATA = {
-  name: "Porta Sant'Agata", x: SANTAGATA.c[0], z: SANTAGATA.c[1], radius: 30, skipIds: [], walls: pierWalls(SANTAGATA.c, SANTAGATA.n, SANTAGATA.hw, SANTAGATA.W, SANTAGATA.T), build: buildSantAgata,
-};
+export const PORTA_SANT_AGATA = landmarkPackage('landmark-porta-sant-agata');
 
 // ---------------------------------------------------------------------------------------------------
 // Porta Carini (Via Porta Carini at the Capo market): not an arch but two baroque pylons facing each other across the street, 7 m apart, pilastered shafts
