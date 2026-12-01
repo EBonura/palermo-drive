@@ -7,7 +7,7 @@ import { createSignAtlas } from './graphics.js';
 import { createSignBoardGeometry, createSignMaterial } from './geometry.js';
 import { MARKING_CATALOG, createMarkingGeometries, generateMarkingBatches } from './markings.js';
 import { parkingBays, parkingLotBays, parkingPaint } from './parking.js';
-import { controlPaint, hasCrossingConflict, lanePaint } from './controls.js';
+import { controlPaint, cyclePathPaint, hasCrossingConflict, lanePaint } from './controls.js';
 import { topY } from '../bridges.js';
 import { inPoly } from '../core.js';
 
@@ -44,7 +44,7 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
   const boardGeometries = new Map(), tiles = new Map();
   const paintMaterials = new Map();
   const up = new Vector3(0, 1, 0), position = new Vector3(), scale = new Vector3(), rotation = new Quaternion(), matrix = new Matrix4();
-  const stats = { tiles: 0, placed: 0, inferred: 0, bays: 0, kerbBays: 0, controls: 0, laneMarks: 0, skipped: 0, unmapped: 0, unsupported: 0, previewSigns: 0, previewMarkings: 0 };
+  const stats = { tiles: 0, placed: 0, inferred: 0, bays: 0, kerbBays: 0, controls: 0, laneMarks: 0, cycleSymbols: 0, skipped: 0, unmapped: 0, unsupported: 0, previewSigns: 0, previewMarkings: 0 };
   let previewGroup = null, previewMarkingGroup = null, statsPanel = null, statsTimer = 0, disposed = false;
 
   function ensureResources() {
@@ -157,7 +157,8 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     }
     const controlPoints = controls ? data?.controls || [] : [];
     const lanePoints = controls ? data?.laneMarks || [] : [];
-    if (!entries.length && !parking.length && !controlPoints.length && !lanePoints.length) return;
+    const cycleRoads = controls ? (tile.data.roads || []).filter(road => road.k === 'cycleway') : [];
+    if (!entries.length && !parking.length && !controlPoints.length && !lanePoints.length && !cycleRoads.length) return;
     const name = `signage_${tile.i}_${tile.j}`;
     const group = createBatchGroup(entries, name) || new Group();
     group.name = name;
@@ -169,15 +170,22 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
       ? (x, z) => world.parkingSurfaceAt(x, z) ? groundY(x, z) + 0.029 : NaN
       : sampleY;
     const paint = parkingPaint(parking, bayY);
-    const conflicts = controlPoints.length || lanePoints.length ? (tile.data.props?.items || [])
+    const conflicts = controlPoints.length || lanePoints.length || cycleRoads.length ? (tile.data.props?.items || [])
       .filter(prop => prop.k === 'crossing' || prop.k === 'signal')
       .concat(data?.crossings || [], tile.sideZebras || []) : [];
     const crossingConflict = (x, z, kind) => hasCrossingConflict(conflicts, x, z, kind);
     const streetY = (x, z) => world.asphaltAt && !world.asphaltAt(x, z) ? NaN : sampleY(x, z);
     const control = controlPaint(controlPoints, streetY, crossingConflict);
     const lanes = lanePaint(lanePoints, streetY, crossingConflict);
-    const laneCount = lanes.counts.arrow + lanes.counts.bus + lanes.counts.cycle;
-    if (control.count || laneCount) paint.batches.set('control', control.positions.concat(lanes.positions));
+    const cyclePaths = cyclePathPaint(cycleRoads, (x, z, center) => {
+      if (!world.cyclePaintSurfaceAt?.(x, z) || Number.isFinite(topY(x, z)) ||
+          Number.isFinite(world.roofAt?.(x, z))) return NaN;
+      const y = groundY(x, z) + (raisedMask(x, z) ? curb : 0) + 0.029;
+      // Avoid drawing one glyph over a curb face or two terrain levels.
+      return center == null || Math.abs(y - center) < 0.12 ? y : NaN;
+    }, crossingConflict, lanePoints);
+    const laneCount = lanes.counts.arrow + lanes.counts.bus + lanes.counts.cycle + cyclePaths.count;
+    if (control.count || laneCount) paint.batches.set('control', control.positions.concat(lanes.positions, cyclePaths.positions));
     for (const [kind, vertices] of paint.batches) {
       if (!vertices.length) continue;
       let material = paintMaterials.get(kind);
@@ -200,11 +208,12 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     const bayCount = paint.count;
     scene.add(group);
     tiles.set(tile.k, { group, count: entries.length, inferred, bayCount, kerbBays: paint.official,
-      controlCount: control.count, laneCount, categories });
+      controlCount: control.count, laneCount, cycleSymbols: cyclePaths.count, categories });
     stats.tiles = tiles.size; stats.placed += entries.length; stats.inferred += inferred; stats.bays += bayCount;
     stats.kerbBays += paint.official;
     stats.controls += control.count;
     stats.laneMarks += laneCount;
+    stats.cycleSymbols += cyclePaths.count;
   }
 
   function dropTile(tile) {
@@ -215,6 +224,7 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     stats.kerbBays -= batch.kerbBays;
     stats.controls -= batch.controlCount;
     stats.laneMarks -= batch.laneCount;
+    stats.cycleSymbols -= batch.cycleSymbols;
     scene.remove(batch.group);
     for (const child of batch.group.children) {
       if (child.isInstancedMesh) child.dispose();

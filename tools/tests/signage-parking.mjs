@@ -23,6 +23,15 @@ for (const positions of batches.values()) {
   }
 }
 assert.equal(parkingPaint(bays, () => NaN).count, 0);
+for (const kind of ['taxi', 'loading', 'motorcycle', 'charging']) {
+  const [reserved] = parkingBays([{ p, kind }]);
+  assert.equal(reserved.reserved, true);
+  assert.equal(reserved.color, 'reserved');
+  const paint = parkingPaint([reserved], () => 0).batches.get('reserved');
+  assert.ok(paint.length > batches.get('free').length, kind + ' has a painted label');
+}
+const [unclassified] = parkingBays([{ p, kind: 'unknown', access: 'reserved' }]);
+assert.equal(parkingPaint([unclassified], () => 0).batches.get('reserved').length, batches.get('free').length);
 const [kerbBay] = parkingBays([{ p, fee: 'yes', prov: 'inferred', kind: 'general',
   parallel: true, source: 'municipal-order' }]);
 assert.equal(kerbBay.parallel, true);

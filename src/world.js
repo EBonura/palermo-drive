@@ -1764,6 +1764,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     raised,
     drivePlayer, surfaceAt,
     asphaltAt: (x, z) => streetSurfaceContains(x, z, 'asphalt'),
+    cyclePaintSurfaceAt: (x, z) => raised(x, z) || streetSurfaceContains(x, z, 'asphalt') ||
+      streetSurfaceContains(x, z, 'paving'),
     parkingSurfaceAt(x, z) {
       return !raised(x, z) && !Number.isFinite(levelY(x, z, 1e9)) && !Number.isFinite(world.roofAt(x, z)) &&
         (streetSurfaceContains(x, z, 'asphalt') || streetSurfaceContains(x, z, 'paving'));

@@ -1,3 +1,20 @@
+import { stampLetters } from './controls.js';
+
+const RESERVED_LETTERS = {
+  A: ['010', '101', '111', '101', '101'],
+  C: ['111', '100', '100', '100', '111'],
+  E: ['111', '100', '111', '100', '111'],
+  I: ['111', '010', '010', '010', '111'],
+  M: ['101', '111', '111', '101', '101'],
+  O: ['111', '101', '101', '101', '111'],
+  R: ['110', '101', '110', '101', '101'],
+  T: ['111', '010', '010', '010', '010'],
+  X: ['101', '101', '010', '101', '101'],
+};
+const RESERVED_LABELS = new Map([
+  ['taxi', 'TAXI'], ['motorcycle', 'MOTO'], ['loading', 'MERCI'],
+]);
+
 // Mapped bay outlines and parking poses share the same footprint.
 export function parkingBays(records = []) {
   const bays = [];
@@ -26,7 +43,7 @@ export function parkingBays(records = []) {
     }
     const u = (u0 + u1) / 2, v = (v0 + v1) / 2;
     const kind = record.kind || 'general';
-    const specialUse = ['accessible', 'disabled', 'taxi', 'motorcycle', 'loading'].includes(kind);
+    const specialUse = kind === 'accessible' || kind === 'disabled' || kind === 'charging' || RESERVED_LABELS.has(kind);
     const reserved = !['general', 'car', 'marking'].includes(kind) ||
       (record.access != null && !['yes', 'public', 'permissive'].includes(record.access));
     const color = reserved ? (specialUse || record.access === 'reserved' ? 'reserved' : null)
@@ -126,6 +143,30 @@ function accessibilityMark(vertices, bay, surfaceY) {
   stroke([0.47, -0.43], [0.59, -0.4]);
 }
 
+function chargingMark(vertices, bay, surfaceY) {
+  const scale = Math.min(1, bay.width / 1.45, bay.length / 2.2);
+  const point = ([side, forward]) => [bay.x + (forward * bay.hx - side * bay.hz) * scale,
+    bay.z + (forward * bay.hz + side * bay.hx) * scale];
+  for (const [a, b] of [
+    [[-0.31, 0.37], [0.31, 0.37]], [[-0.27, 0.37], [-0.27, 0.01]],
+    [[0.27, 0.37], [0.27, 0.01]], [[-0.27, 0.01], [0, -0.17]], [[0.27, 0.01], [0, -0.17]],
+    [[-0.13, 0.37], [-0.13, 0.70]], [[0.13, 0.37], [0.13, 0.70]],
+    [[0, -0.17], [0, -0.52]], [[0, -0.52], [-0.13, -0.65]], [[-0.13, -0.65], [-0.37, -0.65]],
+  ]) appendStroke(vertices, ...point(a), ...point(b), 0.046 * scale, surfaceY);
+}
+
+function reservedLabel(vertices, bay, label, surfaceY) {
+  const width = Math.min(0.13, (bay.width - 0.2) / (label.length * 4 - 1));
+  const height = Math.min(0.17, (bay.length - 0.2) / 5);
+  if (width <= 0.025 || height <= 0.025) return;
+  const point = (side, forward) => [bay.x + forward * bay.hx - side * bay.hz, bay.z + forward * bay.hz + side * bay.hx];
+  const rect = (left, right, back, ahead) => {
+    const forward = (back + ahead) / 2;
+    appendStroke(vertices, ...point(left, forward), ...point(right, forward), height / 2, surfaceY);
+  };
+  stampLetters(rect, [...label].map(letter => RESERVED_LETTERS[letter]), 2.5 * height, width, height);
+}
+
 export function parkingPaint(bays, surfaceY) {
   const result = new Map();
   const edges = new Set();
@@ -156,6 +197,9 @@ export function parkingPaint(bays, surfaceY) {
     count++;
     if (bay.sourceKind === 'amat-curb') official++;
     if (bay.kind === 'accessible' || bay.kind === 'disabled') accessibilityMark(vertices, bay, surfaceY);
+    if (bay.kind === 'charging') chargingMark(vertices, bay, surfaceY);
+    const label = RESERVED_LABELS.get(bay.kind);
+    if (label) reservedLabel(vertices, bay, label, surfaceY);
   }
   return { batches: result, count, official };
 }

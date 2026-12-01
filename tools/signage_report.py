@@ -121,6 +121,71 @@ def unmatched(before, after):
     return missing
 
 
+def owned_records(records):
+    # Include the layer's tile ownership: split lots and corridors may share
+    # their source object across several tiles without duplicating a record.
+    return Counter((tile, canonical(record)) for tile, record in records)
+
+
+def duplicate_count(counts):
+    return Counter({key: count - 1 for key, count in counts.items() if count > 1})
+
+
+def integrity_errors(report):
+    errors = []
+    for label, manifest in ((key, report["manifest"][key]) for key in ("before", "after")):
+        for issue in ("missing_tile_files", "unlisted_tile_files", "byte_mismatches"):
+            if manifest[issue]:
+                errors.append(f"{label} manifest {issue}: {len(manifest[issue])}")
+    if report["tiles"]["removed"] or report["tiles"]["added"]:
+        errors.append("tile set changed")
+    if not report["manifest"]["unchanged_except_tile_bytes"]:
+        errors.append("manifest metadata changed outside tile byte counts")
+    if report["overlay_metadata_removed_or_changed_tiles"]:
+        errors.append("published signage metadata was removed or altered")
+    for key, entry in sorted(report["non_signage_fields"].items()):
+        if entry["changed_tiles"]:
+            errors.append(f"non-signage field {key} changed in {len(entry['changed_tiles'])} tiles")
+    for key, entry in report["overlay_records"].items():
+        if entry["unmatched_owned_count"]:
+            errors.append(f"{key} removed or moved {entry['unmatched_owned_count']} existing overlay records")
+        if entry["new_duplicate_count"]:
+            errors.append(f"{key} introduced {entry['new_duplicate_count']} duplicate overlay records")
+    return errors
+
+
+def allocation_coverage(allocations):
+    by_zone, by_street = defaultdict(Counter), defaultdict(lambda: defaultdict(Counter))
+    street_labels = {}
+    for allocation in allocations:
+        zone, street = allocation.get("zone"), allocation.get("street")
+        if not zone or not street:
+            continue
+        sides = list(allocation["sides"].values())
+        documented = allocation.get("officialCount")
+        if documented is None:
+            documented = sum(side["documented"] or 0 for side in sides)
+        accepted = sum(side["accepted"] for side in sides)
+        added = sum(side["added"] for side in sides)
+        totals = {
+            "rows": 1, "documented": documented, "preexisting_attributed": accepted - added,
+            "added": added, "accepted": accepted, "unplaced": documented - accepted,
+        }
+        by_zone[zone].update(totals)
+        name = street_labels.setdefault((zone, street.casefold()), street)
+        by_street[zone][name].update(totals)
+
+    def finish(totals):
+        documented = totals["documented"]
+        return {**totals, "coverage_percent": round(100 * totals["accepted"] / documented, 2) if documented else None}
+
+    return {
+        "zones": {zone: finish(totals) for zone, totals in sorted(by_zone.items())},
+        "streets": {zone: {street: finish(totals) for street, totals in sorted(streets.items())}
+                    for zone, streets in sorted(by_street.items())},
+    }
+
+
 def compare(before_path, after_path, osm=None, kerb=None):
     bm, bt, bs, br = read_world(before_path)
     am, at, ass, ar = read_world(after_path)
@@ -144,11 +209,17 @@ def compare(before_path, after_path, osm=None, kerb=None):
         old, new = old_layers[layer], new_layers[layer]
         lost = unmatched(old, new)
         added = unmatched(new, old)
+        old_owned, new_owned = owned_records(old), owned_records(new)
+        old_duplicates, new_duplicates = duplicate_count(old_owned), duplicate_count(new_owned)
         overlays[layer] = {"before": overlay_summary(old), "after": overlay_summary(new),
                            "unmatched_before_count": len(lost), "unmatched_before": lost,
-                           "unmatched_after_count": len(added), "unmatched_after": added}
+                           "unmatched_after_count": len(added), "unmatched_after": added,
+                           "unmatched_owned_count": (old_owned - new_owned).total(),
+                           "duplicates_before": old_duplicates.total(), "duplicates_after": new_duplicates.total(),
+                           "new_duplicate_count": (new_duplicates - old_duplicates).total()}
 
     overlay_metadata_changed = []
+    overlay_metadata_removed_or_changed = []
     for tile in sorted(before_ids | after_ids):
         old = bt.get(tile, {}).get("signage", {})
         new = at.get(tile, {}).get("signage", {})
@@ -156,6 +227,8 @@ def compare(before_path, after_path, osm=None, kerb=None):
         new = {k: v for k, v in new.items() if k.startswith("_") or not isinstance(v, list)}
         if old != new:
             overlay_metadata_changed.append(tile)
+        if any(key not in new or new[key] != value for key, value in old.items()):
+            overlay_metadata_removed_or_changed.append(tile)
 
     def manifest_summary(manifest, tiles, sizes):
         declared = set(manifest["tiles"])
@@ -190,17 +263,20 @@ def compare(before_path, after_path, osm=None, kerb=None):
         "non_signage_fields": dict(fields),
         "overlay_records": overlays,
         "overlay_metadata_changed_tiles": overlay_metadata_changed,
+        "overlay_metadata_removed_or_changed_tiles": overlay_metadata_removed_or_changed,
         "render_counts": {"available": False, "reason": "Tile source records are not rendered-object counts."},
         "osm_report": None,
         "kerb_report": None,
     }
     if osm is not None:
         result["osm_report"] = {key: osm.get(key) for key in
-                                ("counts", "source_details", "exclusions", "meter_exclusions", "imports")}
+                                ("source_sha256", "counts", "source_details", "exclusions", "meter_exclusions",
+                                 "meter_unresolved", "imports", "added", "changed_tiles", "bytes_delta")}
     if kerb is not None:
         result["kerb_report"] = {key: kerb.get(key) for key in
                                  ("documented", "accepted", "unplaced", "unknown_quotas", "added",
                                   "preserved_existing", "preserved_legacy", "accepted_by_street", "allocations")}
+        result["kerb_report"]["coverage"] = allocation_coverage(kerb.get("allocations", ()))
         result["kerb_report"]["note"] = ("Unplaced means not verifiably attributed; candidate rejections "
                                          "are attempts, not unplaced places.")
     return result
@@ -213,6 +289,8 @@ def main():
     parser.add_argument("--osm-report", type=Path)
     parser.add_argument("--kerb-report", type=Path)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--strict", action="store_true", help="Fail if an additive signage bake breaks world integrity")
+    parser.add_argument("--identical", action="store_true", help="Also require byte-for-byte identical tiles and manifest")
     args = parser.parse_args()
     try:
         if args.output:
@@ -226,10 +304,18 @@ def main():
         kerb = json.loads(args.kerb_report.read_bytes()) if args.kerb_report else None
         if any(value is not None and not isinstance(value, dict) for value in (osm, kerb)):
             raise ValueError("Input reports must be JSON objects")
-        payload = json.dumps(compare(args.before, args.after, osm, kerb), indent=2, sort_keys=True, ensure_ascii=True)
+        result = compare(args.before, args.after, osm, kerb)
+        errors = integrity_errors(result)
+        if args.identical and (result["tiles"]["changed"] or
+                               (args.before / "manifest.json").read_bytes() != (args.after / "manifest.json").read_bytes()):
+            errors.append("repeated bake changed tile or manifest bytes")
+        result["integrity_errors"] = errors
+        payload = json.dumps(result, indent=2, sort_keys=True, ensure_ascii=True)
         if args.output:
             args.output.write_text(payload + "\n", encoding="utf-8")
         print(payload)
+        if errors and (args.strict or args.identical):
+            parser.exit(1, "\n".join(errors) + "\n")
     except (OSError, ValueError) as error:
         parser.exit(2, f"error: {error}\n")
 

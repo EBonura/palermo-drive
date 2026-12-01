@@ -22,7 +22,7 @@ import { sfx } from './sfx.js';   // what a thing sounds like when the lapa knoc
 import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';   // the fast roads (the Viale's carriageways, and its lanes where nothing is built beside them): no parked cars, bins or crossings
 import { crossingHasPaint, paintZebraCrossing, zebraLengthForRoad } from './signage/markings.js';
 import { parkingBayFits, parkingBays, parkingLotBays } from './signage/parking.js';
-import { busCorridors, carIntersectsBusCorridors } from './signage/reserved-lanes.js';
+import { reservedCorridors, carIntersectsReservedCorridors } from './signage/reserved-lanes.js';
 
 const signageParams = new URLSearchParams(location.search);
 const SIGNAGE_BAYS = signageParams.get('signageBays') !== 'off';
@@ -237,12 +237,23 @@ ape('ape', false); ape('apetaxi', true);
 
 // A parking ticket meter, front +z. One shared vertex-coloured geometry for all mapped meters.
 {
-  const mb = new MB();
-  mb.box(-0.16, 0, -0.15, 0.16, 0.75, 0.15, C('#697278'), 0.75, 1, false);
-  mb.box(-0.23, 0.75, -0.19, 0.23, 1.42, 0.19, C('#37658a'), 0.8, 1, false);
-  mb.frust(1.42, [-0.23, -0.19, 0.23, 0.19], 1.5, [-0.19, -0.15, 0.19, 0.15], C('#526b7c'), 0.9, 1, false);
-  mb.box(-0.15, 1.12, 0.191, 0.15, 1.32, 0.198, C('#26343a'), 1, 1, false);
-  mb.box(-0.09, 0.94, 0.191, 0.09, 0.98, 0.198, C('#252a2e'), 1, 1, false);
+  const mb = new MB(), steel = C('#727d82'), blue = C('#28678f');
+  const dark = C('#20282b'), white = C('#e5e5d7');
+  mb.box(-0.20, 0, -0.16, 0.20, 0.055, 0.16, dark, 0.8, 1, false);
+  mb.box(-0.14, 0.055, -0.13, 0.14, 0.82, 0.13, steel, 0.75, 1, false);
+  mb.box(-0.21, 0.82, -0.18, 0.21, 1.44, 0.18, blue, 0.78, 1, false);
+  mb.frust(1.44, [-0.21, -0.18, 0.21, 0.18], 1.50, [-0.17, -0.14, 0.17, 0.14], steel, 0.9, 1, false);
+  const face = (left, bottom, right, top, color, z = 0.183) =>
+    mb.face(color, [[left, bottom, z], [right, bottom, z], [right, top, z], [left, top, z]]);
+  face(-0.17, 0.88, 0.17, 1.20, steel);
+  face(-0.132, 1.075, 0.132, 1.165, dark, 0.185);
+  face(-0.106, 1.099, 0.106, 1.143, C('#7f9f92'), 0.187);
+  face(-0.115, 0.932, 0.115, 0.977, dark, 0.185);
+  face(-0.09, 0.928, 0.09, 0.940, white, 0.187);
+  face(-0.073, 1.235, -0.037, 1.409, white);
+  face(-0.037, 1.371, 0.075, 1.409, white);
+  face(0.039, 1.329, 0.075, 1.371, white);
+  face(-0.037, 1.293, 0.075, 1.329, white);
   def('meter', mb);
 }
 
@@ -753,6 +764,7 @@ const SPECS = {
   shelter: { kind: 'solid', c: [[-1.0, 0, 0.6], [0, 0, 0.6], [1.0, 0, 0.6]] },   // glazed bus shelter: heavy
   shrub: { kind: 'soft', c: [[0, 0, 0.6]], thr: 2.5, H: 1.2, crown: 0.9 },       // a bush: the lapa goes through it, slowed, in a puff of leaves
   hydrant: { kind: 'solid', c: [[0, 0, 0.18]] },
+  meter: { kind: 'solid', c: [[0, 0, 0.28]] },
   phone: { kind: 'solid', c: [[0, 0, 0.5]] },
   cabinet: { kind: 'solid', c: [[-0.3, 0, 0.3], [0.3, 0, 0.3]] },
   postbox: { kind: 'solid', c: [[0, 0, 0.28]] },
@@ -1772,7 +1784,14 @@ function* generate(S, BUD) {
     }
     if (k === 'bin_small') { const sp = snapOff(it.x, it.z); if (sp) put('bin_small', sp[0], gy(sp[0], sp[1]), sp[1]); continue; }
     if (k === 'meter') {
-      const sp = snapOff(it.x, it.z); if (!sp || !inBounds(sp[0], sp[1])) continue;
+      let sp;
+      if (it.placementBasis === 'baked-kerb') {
+        if (!raisedMask(it.x, it.z) || road(it.x, it.z) || !wallClear(it.x, it.z, 0.28)) continue;
+        sp = [it.x, it.z];
+      } else {
+        sp = snapOff(it.x, it.z);
+      }
+      if (!sp || !inBounds(sp[0], sp[1])) continue;
       const nr = nearRoad(sp[0], sp[1], 20), dir = typeof it.dir === 'number' ? it.dir : typeof it.dir === 'string' && /^\s*\d+(?:\.\d+)?\s*$/.test(it.dir) ? Number(it.dir) : NaN;
       const rot = Number.isFinite(dir) && dir >= 0 && dir <= 360 ? Math.PI - dir * Math.PI / 180 : nr ? Math.atan2(nr.px - sp[0], nr.pz - sp[1]) : 0;
       put('meter', sp[0], gy(sp[0], sp[1]), sp[1], rot); occAdd(sp[0], sp[1], 0.3); continue;
@@ -2213,9 +2232,9 @@ function* generate(S, BUD) {
   const reservedBayFootprints = allBays.concat(nearbyBays);
   const mappedSignPosts = SIGNAGE_VERTICAL ? (S.signage?.signs || []).concat(S.nearbySigns || [])
     .filter(sign => sign.mount !== 'wall' && Number.isFinite(sign.x) && Number.isFinite(sign.z)) : [];
-  const reservedBusCorridors = busCorridors(S.signage?.busCorridors);
-  const reservedLaneMarks = (SIGNAGE_BAYS ? S.signage?.laneMarks : undefined)
-    ?.filter(mark => mark.k === 'cycle') || [];
+  const laneCorridors = reservedCorridors(S.signage?.busCorridors, 'bus')
+    .concat(reservedCorridors(S.signage?.cycleCorridors, 'cycle'));
+  const reservedLaneMarks = S.signage?.laneMarks?.filter(mark => mark.k === 'cycle') || [];
   const allowsBayCar = (x, z, hx, hz, spec, bay) => {
     for (const end of [-1, 1]) for (const side of [-1, 1]) {
       const px = x + hx * end * spec.L / 2 - hz * side * spec.W / 2;
@@ -2229,7 +2248,7 @@ function* generate(S, BUD) {
   const placeCar = (x, z, hx, hz, model = wpick(CARS), paint = null, inset = 0, mappedBay = null) => {
     const sp = SPECS[model], L = sp.L, W = sp.W;
     if (mappedBay && !allowsBayCar(x, z, hx, hz, sp, mappedBay)) return false;
-    if (carIntersectsBusCorridors(reservedBusCorridors, x, z, hx, hz, L, W)) return false;
+    if (laneCorridors.length && carIntersectsReservedCorridors(laneCorridors, x, z, hx, hz, L, W)) return false;
     for (const crossing of zebraFootprints) {
       const dx = x - crossing.x, dz = z - crossing.z;
       if (Math.abs(dx) > 15 || Math.abs(dz) > 15) continue;

@@ -58,13 +58,13 @@ via the project's existing [Geofabrik Italy Islands extract](https://download.ge
 Geographic derivatives remain under ODbL. Keep the existing attribution when
 redistributing the tiles.
 
-The input replication timestamp is `2026-11-29T21:21:19Z` (sequence `4044`).
+The initial city pass used replication timestamp `2026-11-29T21:21:19Z` (sequence `4044`).
 The import uses the existing bake bounds, from 38.045 to 38.230 north and
 13.235 to 13.455 east. After a general city bake, merge the signage fields
 back into the terrain tiles using the same PBF when reproducibility matters.
 
 ```text
-python tools/signage.py data/city/isole-latest.osm.pbf --write --report <report.json>
+python tools/signage.py data/city/isole-latest.osm.pbf --preserve-existing --write --report <report.json>
 ```
 
 Omit `--write` for the same census and placement selection without changing
@@ -122,7 +122,7 @@ OSM way can appear in more than one tile, so road counts use different units.
 | Parking meters | 12 | 0 explicit records | Census |
 | Lane and turn tags | 1,184 | 1,881 road records with a lane count | 11 directional arrow anchors |
 
-The final overlay adds 513,082 bytes across 188 tiles, with the original terrain and
+The initial overlay added 513,082 bytes across 188 tiles, with the original terrain and
 other records preserved. The report produced by the import command contains
 the counts by tile, source type and broad geographic zone. Of the 349 sign
 nodes, 43 had an absolute direction and 5 a relative one. Placement excludes
@@ -206,6 +206,155 @@ Via Folengo boards were verified in gameplay.
 ([Palermo deliberation archive, D.G.C. 227/2026](https://servizionline.comune.palermo.it/portcitt/pu/push-tabella-delibere.do?SERCOD=6000&TD=DGC&nomeTabella=FO_SCEDELIBERE))
 
 ## Diagnostics and verification
+
+The [AMAT source inventory](sources/amat-parking.md) traces all six AMAT
+orders and the municipal address points used to locate some endpoints. The
+source tables preserve official counts and placement holds. The coordinates
+of individual AMAT curb bays are inferred. Via Dante and the theatre-front
+row at Piazza Stazione Lolli still require separate evidence.
+
+The current world already has the paid Ungheria lot mapped. Polygon
+matching also identifies Galatea, Belgio, De Gasperi, Francia, Giotto,
+Mongibello and Lavagnini. The OSM outlines give no count or boundary for
+the tariffed subset. Giotto and Francia have a conflicting free tag.
+These footprints are useful for reviewing the eight off-street rows.
+Counting their entire surface as individual paid bays would inflate the
+street-level coverage.
+[Ungheria](https://www.openstreetmap.org/way/66422225)
+[Galatea](https://www.openstreetmap.org/way/54170934)
+[Belgio](https://www.openstreetmap.org/way/519772744)
+[De Gasperi](https://www.openstreetmap.org/way/86306930)
+[Francia](https://www.openstreetmap.org/way/1003583958)
+[Giotto](https://www.openstreetmap.org/way/404390063)
+[Mongibello](https://www.openstreetmap.org/way/73395909)
+[Lavagnini](https://www.openstreetmap.org/way/679563598)
+
+### Staged signage refresh on Windows
+
+The refresh uses Python 3.15.2 and the Windows wheel for osmium 4.3.2.
+The source is Geofabrik Isole `isole-261130.osm.pbf`, replication sequence
+`4045` at `2026-11-30T21:26:17Z`. Its published MD5 is
+`1a7404fe314992858fa39489a46eeb45` and the file SHA-256 is
+`de15a6223361f1be96b0a8246bd5cbeb52e8f7c35060ef8e81dbe68302048811`.
+[Geofabrik Isole downloads](https://download.geofabrik.de/europe/italy/isole.html)
+
+Run the import and the reconstruction against a copy of the world. The
+OSM pass with `--preserve-existing` retains all published records. It
+provides documented ground-level driveway paths to the AMAT pass through
+the audit JSON. Check each report's changed tile list before repeating
+the corresponding command with `--write`.
+
+```powershell
+python -m venv tools/.venv
+$py = 'tools/.venv/Scripts/python.exe'
+& $py -m pip install --only-binary=:all: osmium==4.3.2
+$audit = 'data/local/signage-audit-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+$backup = "$audit/before/world"
+$stage = "$audit/stage/world"
+$pbf = 'data/city/isole-261130.osm.pbf'
+New-Item -ItemType Directory -Force "$audit/before", "$audit/stage" | Out-Null
+tar.exe -cf "$audit/world-before.tar" world
+tar.exe -xf "$audit/world-before.tar" -C "$audit/before"
+tar.exe -xf "$audit/world-before.tar" -C "$audit/stage"
+& $py tools/signage.py $pbf --world $stage --preserve-existing --report "$audit/osm.json"
+& $py tools/signage.py $pbf --world $stage --preserve-existing --report "$audit/osm.json" --write
+$tables = @('--rows', 'tools/signage_amat_rows.json', '--rows', 'tools/signage_coastal_rows.json')
+& $py tools/signage_kerb.py @tables --world $stage --signage-report "$audit/osm.json" --report "$audit/amat.json"
+& $py tools/signage_kerb.py @tables --world $stage --signage-report "$audit/osm.json" --report "$audit/amat.json" --write
+& $py tools/signage_report.py --before $backup --after $stage --osm-report "$audit/osm.json" --kerb-report "$audit/amat.json" --output "$audit/coverage.json" --strict
+& $py tools/signage_map.py --world $stage --kerb-report "$audit/amat.json" --osm-report "$audit/osm.json" --output "$audit/map.html"
+```
+
+Before publishing, copy the candidate world and run both write commands
+again against the stage. Compare it to the candidate with
+`signage_report.py --identical` to verify every byte. Keep the report from
+the first write so that the coverage table retains the distinction between
+existing and newly placed bays.
+
+### Coverage of the AMAT annexes
+
+The six annexes contain 326 allocations and describe 11,688 paid spaces.
+The eight off-street rows account for 1,416 of these. The curb pass placed
+3,369 of 10,272 curb spaces (32.8%), including 1,183 preserved spaces and
+2,186 additions. The rate across all annex rows is 28.8%. The unmatched
+34 in Zone D Article 1 sit outside the annex denominator.
+
+| Zone | Annex spaces | Preserved | New | Placed | Unresolved | Annex coverage |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 3,935 | 7 | 1,029 | 1,036 | 2,899 | 26.3% |
+| B | 1,469 | 135 | 520 | 655 | 814 | 44.6% |
+| C | 2,072 | 907 | 123 | 1,030 | 1,042 | 49.7% |
+| D | 1,018 | 27 | 271 | 298 | 720 | 29.3% |
+| E | 359 | 107 | 30 | 137 | 222 | 38.2% |
+| G | 2,835 | 0 | 213 | 213 | 2,622 | 7.5% |
+
+The 14 previously reviewed coastal rows reached 320 of 502 with 186 new
+placements and 182 unresolved. The expanded Zone E pass adds all 30
+documented spaces on Via Plauto. The municipal address point fixes the end
+of Via Barcarello at civic 77. All 163 allocated spaces on the specified
+side remain unplaced because their candidates intersect the mapped
+cycleway. Via della Libertà retains 204 of the 326 documented spaces.
+Via Dante has no paid curb allocation in the annex. The 12 identified at
+the centre of Piazza Stazione Lolli await evidence that resolves the
+conflicting side description.
+
+The OSM refresh adds 21 existing OSM signs with inferred orientation
+and 3,822 convex cycle corridor pieces, including copies needed at tile
+seams. A corridor piece protects the area during parked-car placement
+with paint enabled or disabled. The mapped BUS corridor inventory is
+preserved. The reserved parking stencils use explicit mapped categories
+for loading, taxi, motorcycles and electric vehicles. Unknown restrictions
+retain their generic treatment. The 193 pre-existing OSM bay outlines
+include 173 regular spaces tagged free and five tagged accessible. The
+municipal non-tariffed aggregate does not identify individual reserved
+or free bays.
+
+The parcometer on OSM node 5215049002 moves 3.44 m from the source point
+to a place where its footprint fits on the raised sidewalk. It carries
+the recorded OSM point and a separate inferred game position. The
+nearest plausible sidewalk position for node 13464026668
+intersects a building, so the import leaves it unplaced.
+[OSM source node 5215049002](https://www.openstreetmap.org/node/5215049002)
+[OSM source node 13464026668](https://www.openstreetmap.org/node/13464026668)
+
+The local bake changed 133 of 1,122 tiles and 1,846,023 raw tile bytes.
+Both dry-run reports matched their respective writes. The integrity audit
+found every existing overlay record in its owning tile, identical
+non-signage fields and no introduced duplicate records. The manifest's
+only changes were the byte counts of changed tiles.
+Repeating each bake stage with the same inputs kept the worlds and
+manifests byte-for-byte identical. The Windows build and the 88 Python
+tests passed, along with the JavaScript geometry, parking and vehicle
+contact suites.
+
+The binary world grew from 29,404.5 to 29,724.6 KiB uncompressed and
+17,704.3 to 17,868.4 KiB under the build's gzip simulation. The complete
+dist grew from 47,608.5 to 47,929.6 KiB uncompressed and 31,142.7 to
+31,307.2 KiB under the same simulation (+0.53%).
+
+### Streetscape detail
+
+Separately mapped OSM cycleways use the existing bicycle glyph on their
+centre lines where the current world models a paved or raised surface.
+Positions are inferred and sampled against the surface, and the renderer
+withholds a glyph if it straddles a curb, overlaps a crossing or would
+duplicate nearby bicycle paint. Tracks on bridges or in tunnels remain
+outside this pass. The municipal design distinguishes protected tracks,
+cycle lanes and shared routes, so the renderer does not apply a blanket
+surface colour or add new physical separators. [Palermo south cycle route
+design, sections on infrastructure types and surfacing](https://www.comune.palermo.it/wp-content/uploads/2026/02/9724cb27-c1a3-4617-8a82-cd6288719551.pdf#page=9)
+
+The shared procedural ticket machine uses a 1.50 m housing with a blue
+parking badge, a recessed display, and a ticket slot. The footprint stays
+inside the existing pedestrian collision radius. This visual design
+represents a ticket machine without identifying a specific manufacturer.
+Mapped charging bays use a plug pictogram and retain the same reserved
+classification. [Municipal ticket-payment guide](https://turismo.comune.palermo.it/palermo-welcome-muoversi-a-palermo-mobilita.php?s_utils=1&s_utils=2&s_utils=3&tp=119)
+
+The final production build showed the recovered Via Venezia meter at
+noon and at 23:00. A close gameplay view confirmed the projected bicycle
+glyph on the raised path in tile `0_-2`. The 88 Python tests also
+verified that the meter geometry fits the existing collision radius.
 
 `?signageStats` shows active tile, sign and parking counts. `?signagePreview`
 shows the technical gallery. `?debug` also exposes `window.game.signage.stats()`.
@@ -325,3 +474,31 @@ One local desktop startup per build using `measure.mjs --startup-only
 --profile desktop --net none --vsync` reached gameplay in 15.66 s for
 the base and 14.76 s for the final build. These single cold samples
 capture the observed startup times.
+
+### Windows measurements before the streetscape detail pass
+
+The Windows comparison rebuilt `aff022c` and reproduced its existing
+production bundle hash. Chrome 158 used the Core i5-1145G7's Intel Iris Xe
+through ANGLE/D3D11. Desktop used 1280 × 720, and the mobile viewport was
+844 × 390 at device scale factor 3. Each row gives the median of three
+180-frame runs with clear weather at noon.
+
+| Scene | FPS before / after | P50/P95/P99 before, ms | P50/P95/P99 after, ms | Draw calls before / after | Triangles before / after | JS heap before / after, MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Quattro Canti desktop | 58.4 / 58.4 | 16.7 / 17.0 / 33.3 | 16.7 / 17.0 / 33.3 | 246 / 246 | 741,157 / 744,429 | 308 / 363 |
+| Porto desktop | 59.7 / 60.0 | 16.7 / 16.8 / 17.4 | 16.7 / 16.9 / 17.3 | 244 / 271 | 642,050 / 755,326 | 180 / 195 |
+| Mondello desktop | 49.1 / 52.4 | 16.7 / 33.4 / 34.3 | 16.7 / 33.4 / 33.6 | 349 / 349 | 949,343 / 954,406 | 340 / 339 |
+| Quattro Canti mobile viewport | 43.7 / 51.2 | 16.8 / 33.7 / 83.3 | 16.7 / 33.4 / 33.8 | 253 / 254 | 784,561 / 786,151 | 398 / 316 |
+
+Three fresh desktop launches reached ready in median 21.46 s before and
+17.94 s after. Initial visible tile streaming completed in 20.46 s and
+17.72 s respectively. The post-refresh port scene recorded one run with a
+116.5 ms P99. The other two runs had P99 values of 17.0 and 17.3 ms.
+Traffic and browser scheduling contributed variation across runs. The
+median comparisons do not attribute an individual timing change to the
+signage overlay.
+
+The production build passed the city and curb smoke tests. The matched
+survey exercised driving, camera changes, exiting the vehicle, walking
+and reentering it at Via Dante, Stazione Lolli, Via Libertà, Mondello
+and Sferracavallo. Mondello was checked at noon and at 23:00.

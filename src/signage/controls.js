@@ -42,7 +42,7 @@ function markingPen(x, z, dx, dz, sampleY, positions) {
   return { triangle, rect, stroke };
 }
 
-function stampLetters(rect, letters, ahead, strokeWidth, rowHeight) {
+export function stampLetters(rect, letters, ahead, strokeWidth, rowHeight) {
   const halfColumns = (letters.length * 4 - 1) / 2;
   for (let l = 0; l < letters.length; l++) for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) {
     if (letters[l][r][c] !== '1') continue;
@@ -115,4 +115,43 @@ export function lanePaint(records, sampleY, isConflict) {
     counts[k]++;
   }
   return { positions, counts };
+}
+
+// Separate OSM cycleways already have tile-clipped centre lines. Infer only the
+// symbol locations and leave the underlying roads and surfaces untouched.
+export function cyclePathPaint(roads, sampleY, isConflict, existing = []) {
+  const positions = [], centers = [];
+  for (const { k, p, br, tn } of roads) {
+    if (k !== 'cycleway' || br || tn || !Array.isArray(p) || p.length < 4 ||
+        p.length % 2 || !p.every(Number.isFinite)) continue;
+    let length = 0;
+    const segments = [];
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const [x, z, ex, ez] = p.slice(i, i + 4);
+      const span = Math.hypot(ex - x, ez - z);
+      if (span < 0.01) continue;
+      segments.push({ x, z, start: length, span, dx: (ex - x) / span, dz: (ez - z) / span });
+      length += span;
+    }
+    if (length < 16) continue;
+    const symbols = Math.ceil(length / 56);
+    let segment = 0;
+    for (let n = 0; n < symbols; n++) {
+      const offset = (n + 0.5) * length / symbols;
+      while (offset > segments[segment].start + segments[segment].span) segment++;
+      const part = segments[segment], distance = offset - part.start;
+      const x = part.x + distance * part.dx, z = part.z + distance * part.dz;
+      if (existing.some(mark => mark.k === 'cycle' && (mark.x - x) ** 2 + (mark.z - z) ** 2 < 64) ||
+          centers.some(mark => (mark.x - x) ** 2 + (mark.z - z) ** 2 < 64)) continue;
+      const height = sampleY(x, z);
+      if (!Number.isFinite(height)) continue;
+      const paint = lanePaint([{ k: 'cycle', x, z, dx: part.dx, dz: part.dz }],
+        (px, pz) => sampleY(px, pz, height), isConflict);
+      if (paint.counts.cycle) {
+        positions.push(...paint.positions);
+        centers.push({ x, z });
+      }
+    }
+  }
+  return { positions, count: centers.length };
 }

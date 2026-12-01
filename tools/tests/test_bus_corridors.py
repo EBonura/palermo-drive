@@ -97,12 +97,12 @@ class BusCorridors(unittest.TestCase):
         ways = [types.SimpleNamespace(id=7, nodes=refs, tags={**BASE, "busway:right": "lane"})] + [
             types.SimpleNamespace(id=oid, nodes=refs, tags={"amenity": "parking"})
             for oid in (signage.NOCE_SURFACE_LOT, signage.UNGHERIA_PAID_LOT)]
-        class Source:
-            def apply_file(self, source):
-                for node in nodes:
-                    self.node(node)
-                for way in ways:
-                    self.way(way)
+        def scan(_, sink):
+            points = {node.id: signage.projected_location(node.location) for node in nodes}
+            for node in nodes:
+                sink.node(node)
+            for way in ways:
+                sink.way(way, points.get, False)
 
         with tempfile.TemporaryDirectory() as folder:
             world = Path(folder)
@@ -113,7 +113,7 @@ class BusCorridors(unittest.TestCase):
                 (world / "tiles" / f"{key}.json").write_text("{}")
             source = world / "source.pbf"
             source.write_bytes(b"synthetic")
-            with patch.dict(sys.modules, {"osmium": types.SimpleNamespace(SimpleHandler=Source)}), \
+            with patch.object(signage, "scan_source", side_effect=scan), \
                  patch.object(signage, "proj", side_effect=lambda lat, lon: (20 if lon < 13.30015 else 280, 50)), \
                  patch.object(signage, "reviewed_lot", return_value={"0_0": {}}), \
                  patch.object(signage, "ungheria_lot", return_value={"0_0": {}}), \

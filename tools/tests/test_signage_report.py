@@ -56,11 +56,46 @@ class SignageReportTests(unittest.TestCase):
         self.assertEqual(signs["after"]["by_provenance"], {"mapped": 1, "inferred": 1})
         self.assertEqual(signs["unmatched_before_count"], 1)
         self.assertEqual(signs["unmatched_before"][0]["record"], shared)
+        self.assertEqual(signs["unmatched_owned_count"], 2)
         for layer in set(layers) - {"signs"}:
             self.assertEqual(result["overlay_records"][layer]["unmatched_before_count"], 1, layer)
         self.assertEqual(result["overlay_records"]["newLayer"]["unmatched_after_count"], 1)
         self.assertEqual(result["overlay_records"]["bays"]["before"]["by_source_kind"], {"amat-curb": 1})
         self.assertFalse(result["render_counts"]["available"])
+
+    def test_strict_gate_rejects_moved_records_and_new_duplicates(self):
+        sign = {"oid": 1, "sid": "stop"}
+        new_sign = {"oid": 2, "sid": "yield"}
+        before = world(self.root, "before", {"0_0": {"signage": {"signs": [sign]}}, "1_0": {}})
+        after = world(self.root, "after", {"0_0": {},
+                                         "1_0": {"signage": {"signs": [sign, new_sign, new_sign]}}})
+        command = [sys.executable, "-B", str(SCRIPT), "--before", str(before), "--after", str(after)]
+        run = subprocess.run(command + ["--strict"], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 1, run.stderr)
+        self.assertIn("removed or moved 1 existing overlay records", run.stderr)
+        self.assertIn("introduced 1 duplicate overlay records", run.stderr)
+        self.assertEqual(subprocess.run(command + ["--identical"], capture_output=True).returncode, 1)
+
+    def test_identical_gate_checks_raw_manifest_and_tile_bytes(self):
+        before = world(self.root, "before", {"0_0": {}})
+        after = world(self.root, "after", {"0_0": {}})
+        command = [sys.executable, "-B", str(SCRIPT), "--before", str(before), "--after", str(after)]
+        self.assertEqual(subprocess.run(command + ["--identical"], capture_output=True).returncode, 0)
+        manifest = after / "manifest.json"
+        manifest.write_bytes(manifest.read_bytes() + b"\n")
+        self.assertEqual(subprocess.run(command + ["--strict"], capture_output=True).returncode, 0)
+        self.assertEqual(subprocess.run(command + ["--identical"], capture_output=True).returncode, 1)
+
+    def test_coverage_counts_documented_unassigned_places_and_existing_matches(self):
+        sides = {"left": {"documented": 8, "accepted": 5, "added": 2}}
+        allocations = [{"zone": "D", "street": "Via Gallo", "officialCount": 10, "sides": sides},
+                       {"zone": "D", "street": "VIA GALLO", "sides": sides},
+                       {"zone": "E", "street": "Via Torretta", "officialCount": 4, "sides": {}}]
+        result = report.allocation_coverage(allocations)
+        self.assertEqual(result["streets"]["D"]["Via Gallo"], result["zones"]["D"])
+        self.assertEqual(result["zones"]["D"], {"rows": 2, "documented": 18, "preexisting_attributed": 6,
+                                                "added": 4, "accepted": 10, "unplaced": 8, "coverage_percent": 55.56})
+        self.assertEqual(result["zones"]["E"]["coverage_percent"], 0)
 
     def test_meters_only_allow_additions_and_preserve_other_fields(self):
         meter = {"k": "meter", "oid": 1, "sourceKind": "signage-osm-meter"}
