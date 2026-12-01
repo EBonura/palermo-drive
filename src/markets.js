@@ -13,22 +13,15 @@ import MARKETS from '../assets/commerce/markets.json' with { type: 'json' };
 import stallModels from '../assets/commerce/market-stalls.json' with { type: 'json' };
 import { NIGHT } from './daynight.js';
 import { hooks } from './core.js';
+import { createMeshBuilder } from './geometry/mesh-builder.js';
 
 const C = h => new THREE.Color(h), WHITE = C('#ffffff');
 
 // ------------------------------------------------------------------ geometry builder (convex solids wind away from their centre)
-class G {
-  constructor() { this.p = []; this.c = []; this.gp = []; this.gc = []; this.on = false; }   // gp, gc: the goods (crates, heaps, trays), apart from the frame, so a smashed stall can spill them
-  v(a, col, k) { const p = this.on ? this.gp : this.p, c = this.on ? this.gc : this.c; p.push(a[0], a[1], a[2]); c.push(col.r * k, col.g * k, col.b * k); }
-  face(col, vs, k = 1, ctr = null) {
-    if (ctr) {
-      const [a, b, c] = vs, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
-      const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
-      const mx = (a[0] + b[0] + c[0]) / 3 - ctr[0], my = (a[1] + b[1] + c[1]) / 3 - ctr[1], mz = (a[2] + b[2] + c[2]) / 3 - ctr[2];
-      if (nx * mx + ny * my + nz * mz < 0) vs = vs.slice().reverse();
-    }
-    for (let i = 1; i < vs.length - 1; i++) { this.v(vs[0], col, k); this.v(vs[i], col, k); this.v(vs[i + 1], col, k); }
-  }
+class G extends createMeshBuilder(THREE) {
+  constructor() { super(); this.gp = []; this.gc = []; this.on = false; }   // separate goods for smashed stalls
+  vert(a, col, k) { const p = this.on ? this.gp : this.p, c = this.on ? this.gc : this.c; p.push(a[0], a[1], a[2]); c.push(col.r * k, col.g * k, col.b * k); }
+  face(col, vs, k = 1, ctr = null) { this.ctr = ctr; super.face(col, vs, k); this.ctr = null; }
   // box x0..x1, y0..y1, z0..z1 (no bottom unless bot)
   box(x0, y0, z0, x1, y1, z1, col, bot = false) {
     const ctr = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
