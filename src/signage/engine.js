@@ -7,7 +7,7 @@ import { createSignAtlas } from './graphics.js';
 import { createSignBoardGeometry, createSignMaterial } from './geometry.js';
 import { MARKING_CATALOG, createMarkingGeometries, generateMarkingBatches } from './markings.js';
 import { parkingBays, parkingLotBays, parkingPaint } from './parking.js';
-import { controlPaint, lanePaint } from './controls.js';
+import { controlPaint, hasCrossingConflict, lanePaint } from './controls.js';
 import { topY } from '../bridges.js';
 import { inPoly } from '../core.js';
 
@@ -172,7 +172,7 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     const conflicts = controlPoints.length || lanePoints.length ? (tile.data.props?.items || [])
       .filter(prop => prop.k === 'crossing' || prop.k === 'signal')
       .concat(data?.crossings || [], tile.sideZebras || []) : [];
-    const crossingConflict = (x, z) => conflicts.some(prop => (prop.x - x) ** 2 + (prop.z - z) ** 2 < 9);
+    const crossingConflict = (x, z, kind) => hasCrossingConflict(conflicts, x, z, kind);
     const streetY = (x, z) => world.asphaltAt && !world.asphaltAt(x, z) ? NaN : sampleY(x, z);
     const control = controlPaint(controlPoints, streetY, crossingConflict);
     const lanes = lanePaint(lanePoints, streetY, crossingConflict);

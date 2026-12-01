@@ -11,6 +11,11 @@ const BUS_LETTERS = [
   STOP_LETTERS[0],
 ];
 
+export function hasCrossingConflict(conflicts, x, z, kind) {
+  const clearance = kind === 'give_way' ? 2.2 : 3;
+  return conflicts.some(prop => (prop.x - x) ** 2 + (prop.z - z) ** 2 < clearance ** 2);
+}
+
 function markingPen(x, z, dx, dz, sampleY, positions) {
   const vertex = (side, forward) => {
     const px = x - dz * side + dx * forward, pz = z + dx * side + dz * forward;
@@ -51,7 +56,7 @@ export function controlPaint(controls, sampleY, isConflict) {
   let count = 0;
   for (const { k, x, z, dx, dz, width } of controls) {
     if (!['stop', 'give_way'].includes(k) || ![x, z, dx, dz, width].every(Number.isFinite) ||
-        width < 1.8 || width > 6 || Math.abs(Math.hypot(dx, dz) - 1) > 0.02 || isConflict(x, z)) continue;
+        width < 1.8 || width > 6 || Math.abs(Math.hypot(dx, dz) - 1) > 0.02 || isConflict(x, z, k)) continue;
     const pending = [];
     const { triangle, rect } = markingPen(x, z, dx, dz, sampleY, pending);
     if (k === 'stop') {
