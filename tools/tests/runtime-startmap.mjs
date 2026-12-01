@@ -90,6 +90,8 @@ try {
     start.worldRequests = requests.filter(scenery);
     console.error('Picker painted for ' + entry.name + ' in ' + Math.round(start.interactiveMs) + ' ms');
     assert.ok(start.terrain && start.names.includes('Quattro Canti') && start.names.includes('Mondello (la piazza)'));
+    assert.equal(start.names.length, 47, 'all start points are available on the map');
+    assert.equal(new Set(start.names).size, start.names.length, 'start points have distinct labels');
     if (!observe) {
       assert.deepEqual(start.worldRequests, [], '2D picker does not request city terrain, buildings or tiles');
       assert.equal(start.canvasDraws, 0, '2D picker does not draw the WebGL city to the gameplay canvas');

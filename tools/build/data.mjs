@@ -5,7 +5,7 @@
 //   - world/manifest.json and world/tiles/*.json (the whole-city tiles) become world/manifest.bin and
 //     world/tiles/<id>.bin, decoded per tile by the fetch shim in runtime/loader.js
 // Content transforms before encoding (all optional, reported in the build log):
-//   - context: keep only the buildings src/context-select.js would draw (same rule as the game), rectangles for the far field
+//   - historical checkouts with PALERMO_CONTEXT supply their own context selector
 //   - streets: drop vertices that are within `simplify` metres of the line through their neighbours (default 0.06 m,
 //     the data is only 0.1 m precise anyway); curbs are rounded to 0.1 m (they were 0.01)
 // Everything else is bit-exact; every blob is decoded again and compared with its source before it is written.
@@ -66,6 +66,7 @@ function processStreets(S, eps, stats) {
 }
 
 function pruneContext(C, log, ROOT) {
+  // The selector belongs to the historical checkout supplied through --src.
   return import(pathToFileURL(path.join(ROOT, 'src/context-select.js')).href).then(m => {
     if (!C || !Array.isArray(C.b)) return C;
     const all = m.decodeBuildings(C.b), n0 = all.length;

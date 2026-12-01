@@ -9,13 +9,12 @@ import { D, FLOOR, LAT0, LON0, KX, KZ, proj, HAS_NEAR, NEAR, nearH, farH, inNear
   Buf, pairs, signedArea, triUp, fillPoly, canvasTex, rnd, speckle, setCanvasRenderer, SegmentBuckets } from './core.js';
 import { hooks } from './core.js';
 import { T } from './lang.js';   // one language at a time (src/lang.js)
-import { buildStreets, CURB } from './streets.js'; // street building moved out of main.js so world tiles reuse it
+import { CURB } from './streets.js';
 import { createWorld } from './world.js';
 import { buildBuildings } from './buildings.js';
 import { buildProps, parked } from './props.js';
 import { createSignageEngine } from './signage/engine.js';
 import { prepareLandmarks } from './landmarks.js';   // the centro landmarks themselves are built by the streamer (world.js, CENTRO_LANDMARKS)
-import { buildContext } from './context.js';
 import { QUALITY, setupMobile } from './mobile.js';
 import { createVehicle } from './vehicle.js';
 import { driver } from './driver.js';
@@ -62,83 +61,13 @@ import { townAt } from './districts.js';   // (?rec names the district a stutter
 import { areaAt } from './danger.js';
 import { createLeanEngine, cutoutsLast } from './engine-lean.js'; // street-canyon culling, cached shadow map (docs/PERF-ENGINE.md); ?engine=off for comparing
 import pubPlacesData from '../assets/missions/pub-places.json' with { type: 'json' };
+import startPoints from '../assets/gameplay/start-points.json' with { type: 'json' };
 
 const { POI_SPOTS } = pubPlacesData;
 
-// Neighbourhoods for the start picker's second tab: OSM place=suburb/neighbourhood/quarter nodes inside the comune
-// (plus Noce and Zisa from Nominatim, which have no place node).
-const QUARTIERI = [
-  ['Albergheria', 38.111251, 13.358334], ['Il Capo', 38.117661, 13.355602], ['Kalsa', 38.115137, 13.367461], ['La Loggia', 38.119866, 13.364662],
-  ['Olivuzza', 38.120092, 13.342101], ['Zisa', 38.1161147, 13.3411786], ['Noce', 38.1219509, 13.3334578], ['Altarello', 38.110381, 13.324993],
-  ['Baida', 38.114102, 13.297628], ['Boccadifalco', 38.108972, 13.306518], ['Borgo Nuovo', 38.129106, 13.294677], ['Bellolampo', 38.137249, 13.273214],
-  ['Passo di Rigano', 38.126318, 13.313429], ['Uditore', 38.132088, 13.325215], ['Cruillas', 38.143188, 13.320218], ['Inserra', 38.153439, 13.301051],
-  ['Quartiere Matteotti', 38.141886, 13.342916], ['Resuttana', 38.154198, 13.333469], ['San Lorenzo', 38.160828, 13.325925], ['Patti', 38.171209, 13.319675],
-  ['Pallavicino', 38.172533, 13.327618], ['Cardillo', 38.174603, 13.299546], ['Zen', 38.180561, 13.317062], ['Tommaso Natale', 38.190099, 13.287014],
-  ['Sferracavallo', 38.198467, 13.277152], ['Partanna', 38.196114, 13.310577], ['Mondello', 38.206214, 13.324552], ['Valdesi', 38.196173, 13.330951],
-  ['Addaura', 38.188966, 13.351365], ['Vergine Maria', 38.165799, 13.367677], ['Arenella', 38.152782, 13.375014], ['Acquasanta', 38.145398, 13.367408],
-  ['Villaggio Santa Rosalia', 38.09855, 13.350514], ['Pagliarelli', 38.089992, 13.331153], ['Villagrazia', 38.077792, 13.335862], ['Molara', 38.08161, 13.310733],
-  ['Falsomiele', 38.089746, 13.357153], ['Chiavelli', 38.082498, 13.368055], ['Guadagna', 38.098424, 13.368817], ['Settecannoli', 38.10056, 13.38309],
-  ['Romagnolo', 38.104641, 13.388605], ['Brancaccio', 38.095578, 13.383682], ['Ciaculli', 38.078302, 13.401197], ['Roccella', 38.092384, 13.410641],
-  ['Bandita', 38.097383, 13.416877], ['Acqua dei Corsari', 38.091611, 13.430685], ['Pomara', 38.084645, 13.43419], ['Croce Verde', 38.069522, 13.417503],
-  ['Monte Pellegrino', 38.1600, 13.3545], ['Parco della Favorita', 38.1620, 13.3330], ['Politeama / Libertà', 38.1315, 13.3520], // groupings for the start picker (no OSM place node of their own)
-  // The towns around Palermo that have tiles (the bake box, docs/TILES.md). Each group sits on its start point below, a road vertex of the world tiles.
-  ['Isola delle Femmine', 38.1964148, 13.248103],
-  ['Monreale', 38.0821593, 13.2909174], ['Villabate', 38.0779382, 13.441592],
-];
-
-const SPOTS = [
-  ['Quattro Canti', 38.115684, 13.361460], // the crossing itself (17.5 m E of the projection origin)
-  ['Teatro Massimo', 38.1199, 13.3573],
-  ['Cattedrale', 38.1146, 13.3558],
-  ['Palazzo dei Normanni', 38.1112, 13.3540],
-  ['Piazza Pretoria', 38.1151, 13.3622],
-  ['La Cala', 38.1203, 13.3676],
-  ['Stazione Centrale', 38.1092, 13.3655],
-  // More starting points (Nominatim/OSM positions). Keys 1-7 reach the first seven; the start picker lists all. A 4th item names the picker's group when the nearest quartiere centre is not the right one.
-  ['Vucciria (Piazza Garraffello)', 38.1179401, 13.3649292],
-  ['Piazza Marina', 38.1177752, 13.3686382],
-  ['Mercato del Capo', 38.1186189, 13.3540701],
-  ['Piazza Bellini', 38.1149189, 13.3625335],
-  ['Piazza San Domenico', 38.1188139, 13.3629446],
-  // outside the centro (Nominatim positions)
-  ['Politeama (Piazza Ruggero Settimo)', 38.1247846, 13.3559943, 'Politeama / Libertà'],
-  ['Via della Libertà', 38.1387821, 13.3465045, 'Politeama / Libertà'],
-  ['Porta Felice e Foro Italico', 38.1195699, 13.3713217],
-  ['Stadio Renzo Barbera', 38.1528194, 13.3420112],
-  ['La Favorita (Palazzina Cinese)', 38.1667781, 13.3303513],
-  ['Santuario di Santa Rosalia', 38.1680111, 13.3518430],
-  ['Mondello (la piazza)', 38.2077898, 13.3266288],
-  ['Castello Utveggio', 38.1520766, 13.3556805],
-  ['Castello della Zisa', 38.1161147, 13.3411786],
-  ['La Cuba (Corso Calatafimi)', 38.1075791, 13.3426146],
-  ['Villa Giulia e Orto Botanico', 38.1134959, 13.3756082],
-  ['Ponte dell\'Ammiraglio', 38.1051828, 13.3750044],
-  ['Tonnara Florio (Arenella)', 38.1516884, 13.3744234],
-  ['Giardino Inglese', 38.1312509, 13.3522947, 'Politeama / Libertà'],
-  ['Fiera del Mediterraneo', 38.1445037, 13.3565490],
-  ['Piazza Leoni (ingresso Favorita)', 38.1468260, 13.3433865],
-  ['Piazza Sant\'Anna', 38.1149181, 13.3651434],
-  ['Stazione Notarbartolo', 38.1315626, 13.3408256],
-  // Starts near the secrets and vendors that have no pin of their own (the parked cars at night, the Ballarò and Noce corners, the Ponte Corleone). Each sits on a road vertex 20 to 45 m from what it leads to, with the lapa facing it when the road allows. Street names from the world tiles.
-  ['Via Pietro Bonanno (Monte Pellegrino)', 38.152401, 13.361362, 'Monte Pellegrino'],
-  ['Via Padre Giordano Cascini (Monte Pellegrino)', 38.17508, 13.361156, 'Monte Pellegrino'],
-  ['Via Santuario (Monte Pellegrino)', 38.167059, 13.349603],
-  ['Viale del Fante (Favorita)', 38.149991, 13.342344, 'Resuttana'],
-  ['Via Antonino Cassarà', 38.151452, 13.339932],
-  ['Viale Ercole (Favorita)', 38.151714, 13.347661, 'Parco della Favorita'],
-  ['Piazza Ballarò', 38.1113556, 13.3615778],
-  ['Piazza Noce', 38.1219451, 13.3329544],
-  ['Ponte Corleone (Viale Regione Siciliana)', 38.090479, 13.343314],
-];
-SPOTS.push(...POI_SPOTS); // points of interest from the pubs work (Piazza Magione), assets/missions/pub-places.json
-// One start in each town around Palermo, on a named drivable road of the world tiles (the street names are the tiles' own), after the points above so no earlier number moves.
-SPOTS.push(
-  ['Bellolampo (Via Bellolampo)', 38.1365876, 13.2718908],
-  ['Isola delle Femmine (Via Giuseppe Garibaldi)', 38.1964148, 13.248103],
-  ['Monreale (Via Roma)', 38.0821593, 13.2909174],
-  ['Villabate (Corso Vittorio Emanuele)', 38.0779382, 13.441592],
-);
-SPOTS.push(['Discarica di Bellolampo (la strada di servizio)', 38.1448135, 13.2798741]);   // the bend of the service road where the track to the pit of the landfill mission leaves it (assets/missions/event-places.json DUMP)
+// Preserve the start order for numeric shortcuts and the map list.
+const { quarters: QUARTIERI, spots, towns, landfill } = startPoints;
+const SPOTS = [...spots, ...POI_SPOTS, ...towns, landfill];
 
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('view');
@@ -236,11 +165,6 @@ const ctx = { scene, renderer, skip: new Set(), raisedMask, CURB };
 prepareLandmarks(ctx);
 // Props may return { collidePlayer(car, dt) } for parked cars, bins, scooters, breakable trees.
 const propsApi = buildProps(ctx) || {};
-// [perf pass] In the production build the far-city data (window.PALERMO_CONTEXT) arrives after the game has started (window.__pdLate, see
-// tools/build/runtime/loader.js); the far city is then built once the browser is idle. In the dev tree the data is there at once.
-if (window.__pdLate) await window.__pdLate; // the context group goes to the streamer, so wait for it
-let contextGroup = window.PALERMO_CONTEXT ? buildContext(ctx) : null; // world: hidden chunk by chunk where real tiles stand
-if (!contextGroup && window.__pdLate) window.__pdLate.then(() => (window.requestIdleCallback || setTimeout)(() => { contextGroup = buildContext(ctx); }, { timeout: 1500 }));
 
 // ---------- spatial grids ----------
 class Grid extends SegmentBuckets {
@@ -271,7 +195,7 @@ for (const r of D.roads) {
 
 // ---------- world streaming (src/world.js) ----------
 // Streams the whole-city tiles around the camera: terrain, streets, buildings, per-tile walls/road names/road vertices.
-world = createWorld({ scene, camera, renderer, ctx, walls2d, streets, roadVerts, DRIVABLE, context: contextGroup, isViewHidden: () => game.noRender });
+world = createWorld({ scene, camera, renderer, ctx, walls2d, streets, roadVerts, DRIVABLE, isViewHidden: () => game.noRender });
 propsApi.attachWorld?.(world); // street props are built per tile as it reaches full detail (src/props.js)
 
 function closestOnSeg(px, pz, s) {

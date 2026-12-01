@@ -120,9 +120,8 @@ def rle(flat):
 
 
 def quartieri():
-    src = open(os.path.join(ROOT, 'src', 'main.js'), encoding='utf8').read()
-    blk = src[src.index('const QUARTIERI'):src.index('];', src.index('const QUARTIERI'))]
-    return [(n, float(la), float(lo)) for n, la, lo in re.findall(r"\['([^']+)',\s*([\d.]+),\s*([\d.]+)\]", blk)]
+    with open(os.path.join(ROOT, 'assets', 'gameplay', 'start-points.json'), encoding='utf8') as source:
+        return json.load(source)['quarters']
 
 
 def main():
