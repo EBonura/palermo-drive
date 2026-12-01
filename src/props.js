@@ -91,33 +91,8 @@ function ape(name, calessino) {
 }
 ape('ape', false); ape('apetaxi', true);
 
-// Cassonetto (1100 l wheelie bin, dark green) and loose bin bags
+// Roadside billboards and supermarket signs
 {
-  const mb = new MB(), green = C('#4b6a5a');
-  mb.frust(0.12, [-0.55, -0.62, 0.55, 0.62], 1.12, [-0.58, -0.66, 0.58, 0.66], green, 0.7, 1);
-  mb.frust(1.12, [-0.58, -0.66, 0.58, 0.66], 1.26, [-0.55, -0.4, 0.55, 0.66], C('#3b4f44'), 0.9, 1);   // sloped lid
-  for (const [u, y, s, col] of [[-0.3, 0.55, 0.3, '#d8d2c0'], [0.2, 0.8, 0.22, '#3a6f9a'], [0.35, 0.4, 0.25, '#c7a24a']]) // faded graffiti blotches
-    mb.face(C(col), [[0.5 + 0.12, y, u - s], [0.5 + 0.12, y + 0.2, u - s], [0.5 + 0.12, y + 0.2, u + s], [0.5 + 0.12, y, u + s]], 1);
-  def('bin_big', mb, { dbl: true });
-  const bags = new MB();
-  for (const [x, y, z, r, col] of [[0, 0.25, 0, 0.32, '#1c1c1f'], [0.4, 0.2, 0.15, 0.27, '#d9d8d0']])
-    bags.lump(x, y, z, r, r * 0.85, r, C(col), 0, 0.2, 0.7);
-  def('bags', bags);
-  const sm = new MB();
-  sm.prism(0, 0, 0.1, 0.85, 0.2, 0.23, 7, C('#3c4a42')); sm.prism(0, 0, 0.85, 0.9, 0.24, 0.24, 7, C('#222a26'));
-  def('bin_small', sm);
-}
-
-// Lamps
-{
-  const grey = C('#8c9094'), mb = new MB();
-  mb.prism(0, 0, 0, 0.5, 0.17, 0.12, 5, grey, { k0: 0.6 }); mb.prism(0, 0, 0.5, 8.6, 0.1, 0.07, 5, grey);
-  for (const s of [-1, 1]) {   // double curved arm
-    
-    mb.box(Math.min(0, s * 1.6), 8.9, -0.04, Math.max(0, s * 1.6), 9.0, 0.04, grey, 1, 1, false);
-    mb.box(s * 1.45 - 0.35, 8.82, -0.16, s * 1.45 + 0.35, 8.95, 0.16, C('#cfd3d5'), 0.8, 1, false);
-  }
-  def('lamp_pole', mb);
   // a roadside billboard of the fast roads (photos su07, su09, nw30): a 6 x 2.82 m poster on two steel posts, 4 m up, front +z, with a walkway under it and two lamps over it.
   // One model for all thirteen adverts (src/adverts.js): the poster quad reads its cell of the advert atlas by the instance colour (posterMat), the rest are vertex colours.
   // uv marks the parts: the poster 0..1, the frame -1, the lamp lenses -2 (lit at night).
@@ -139,22 +114,6 @@ ape('ape', false); ape('apetaxi', true);
   bg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   MODELS.billboard = { geo: bg, mat: 'poster', tint: true };   // tint: the instance colour carries the advert (posterCol)
   BB_LAMP_Y = PY1 - 0.01;
-  const wl = new MB(), blk = C('#232326'), glow = C('#f4e6b8');   // wall lantern on a curly bracket, wall is z=0, out is +z
-  wl.box(-0.025, 4.45, 0.0, 0.025, 4.52, 0.75, blk, 1, 1, false);
-  wl.frust(4.0, [-0.1, 0.62, 0.1, 0.82], 4.3, [-0.17, 0.57, 0.17, 0.87], glow, 1, 1, false);
-  wl.frust(4.3, [-0.17, 0.57, 0.17, 0.87], 4.42, [-0.04, 0.68, 0.04, 0.76], blk, 1, 1, false);
-  def('lamp_wall', wl);
-  // black candelabra post with globes (Piazza Pretoria style)
-  const cd = new MB();
-  cd.prism(0, 0, 0, 0.9, 0.22, 0.14, 8, blk, { k0: 0.7 }); cd.prism(0, 0, 0.9, 3.6, 0.07, 0.05, 6, blk);
-  cd.prism(0, 0, 3.6, 3.75, 0.12, 0.12, 8, blk);
-  for (let i = 0; i < 4; i++) {
-    const a = i * Math.PI / 2 + 0.78, dx = Math.cos(a), dz = Math.sin(a);
-    cd.box(dx * 0.35 - 0.02, 3.65, dz * 0.35 - 0.02, dx * 0.35 + 0.02, 3.95, dz * 0.35 + 0.02, blk, 1, 1);
-    cd.lump(dx * 0.4, 4.15, dz * 0.4, 0.17, 0.2, 0.17, C('#f1ede0'), 0, 0.05, 0.8);
-  }
-  cd.prism(0, 0, 3.75, 3.95, 0.04, 0.04, 6, blk); cd.lump(0, 4.35, 0, 0.18, 0.22, 0.18, C('#f1ede0'), 0, 0.05, 0.8);
-  def('candelabra', cd);
   // a supermarket's totem at the entrance of its car park: two posts and a sign box 4.4 to 5.4 m up, front +z; the sign's two faces are in the tile's supermarket mesh (res.smk)
   const tm = new MB(), post = C('#7d8287');
   for (const x of [-0.9, 0.9]) tm.box(x - 0.09, 0, -0.09, x + 0.09, 4.42, 0.09, post, 0.7, 1, false);
@@ -162,22 +121,12 @@ ape('ape', false); ape('apetaxi', true);
   def('smk_totem', tm);
 }
 
-// Utility pole of the power and telephone lines along the roads of the outskirts: a tapered shaft (grey concrete; the instance colour turns it wood brown) with a cross arm and three
-// insulators, 9.4 m. The arm runs along z. The wires between the poles are one mesh per tile (generate, 14).
-{
-  const mb = new MB(), con = C('#b8b4aa'), arm = C('#4a4640'), ins = C('#6e7a74');
-  mb.prism(0, 0, 0, 9.4, 0.16, 0.1, 6, con, { k0: 0.7 });
-  mb.box(-0.06, 8.72, -1.0, 0.06, 8.84, 1.0, arm, 0.9, 1);
-  for (const z of [-0.8, 0, 0.8]) mb.box(-0.04, 8.84, z - 0.04, 0.04, 8.97, z + 0.04, ins, 1, 1, false);
-  def('utility_pole', mb, { tint: true });
-}
-
 const furniture = createFurnitureCatalog(assetEntries);
 furniture.register(MB, C, (key, geo, material) => {
   MODELS[key] = { geo, mat: material.dbl ? 'dbl' : 'std', tint: material.tint, base: key.split(':')[0] };
 });
 
-// Traffic signals, bus stops, shelters and monuments.
+// Traffic signals and fountains.
 {
   // Traffic signals (src/signals.js): an Italian head is a dark housing with three round lenses of 25 cm under tunnel visors, red on top, on a white-bordered backplate.
   // Poles stand at the right kerb of the approach and the heads face the traffic coming (+z); on wide roads a mast arm carries one more head over the lanes (Corso
@@ -226,25 +175,6 @@ furniture.register(MB, C, (key, geo, material) => {
     sigHead(ma, 0, 2.62, 0.115);    // and the one on the pole
     MODELS.signal_arm = { geo: sigGeo(ma), mat: 'sig', tint: false };
   }
-  const bs = new MB(); bs.prism(0, 0, 0, 2.7, 0.04, 0.04, 6, C('#7d8286'));
-  bs.box(-0.25, 2.2, -0.02, 0.25, 2.7, 0.02, C('#1f5aa8'), 1, 1); bs.face(C('#f0f0f0'), [[-0.14, 2.3, 0.025], [0.14, 2.3, 0.025], [0.14, 2.55, 0.025], [-0.14, 2.55, 0.025]]);
-  def('busstop', bs);
-  const sh = new MB();    // small glazed shelter, open to +z
-  sh.box(-1.4, 2.3, -0.5, 1.4, 2.4, 0.5, C('#5c6064'), 1, 1);
-  for (const x of [-1.35, 1.35]) sh.box(x - 0.03, 0, -0.45, x + 0.03, 2.3, -0.4, C('#5c6064'), 1, 1, false);
-  sh.box(-1.35, 0.5, -0.5, 1.35, 2.2, -0.45, C('#9db8c0'), 1, 1, false);
-  sh.box(-0.8, 0.42, -0.4, 0.8, 0.46, -0.05, C('#5c6064'), 1, 1);
-  def('shelter', sh);
-  const mn = new MB(), st = C('#cdc6b4');
-  mn.box(-0.7, 0, -0.7, 0.7, 1.2, 0.7, st, 0.7, 1); mn.box(-0.55, 1.2, -0.55, 0.55, 1.6, 0.55, st, 0.9, 1);
-  mn.prism(0, 0, 1.6, 3.0, 0.22, 0.14, 6, st); mn.lump(0, 3.15, 0, 0.17, 0.2, 0.15, st, 0, 0.08, 0.85);
-  mn.box(-0.3, 2.0, -0.05, -0.1, 2.3, 0.35, st, 1, 1);
-  def('monument', mn);
-  const ms = new MB(), ws = C('#d8d4c6');    // a statue on a low plinth, for the figures round the Fontana Pretoria (OSM maps each as a monument: the obelisk of `monument` stood 4 m high in the middle of the piazza)
-  ms.box(-0.45, 0, -0.45, 0.45, 0.9, 0.45, st, 0.7, 1);
-  ms.prism(0, 0, 0.9, 2.1, 0.36, 0.2, 6, ws); ms.box(-0.32, 1.95, -0.13, 0.32, 2.2, 0.13, ws, 0.9, 1);
-  ms.lump(0, 2.45, 0, 0.15, 0.18, 0.15, ws, 0, 0.08, 0.85); ms.box(0.32, 1.7, -0.06, 0.42, 2.35, 0.06, ws, 1, 1);
-  def('monument_s', ms);
   const fn = new MB(); fn.prism(0, 0, 0, 0.55, 1.5, 1.4, 10, C('#c4bfb0'));
   fn.prism(0, 0, 0.5, 0.5, 1.2, 1.2, 10, C('#3a7c8c'), { cap: true });
   fn.prism(0, 0, 0.5, 1.5, 0.22, 0.12, 8, C('#c4bfb0')); fn.prism(0, 0, 1.5, 1.6, 0.6, 0.5, 10, C('#c4bfb0'));
@@ -381,7 +311,7 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
 }
 
 
-// Rubbish: overflowing cassonetto, bag piles, cardboard, bulky dumped items, litter, market waste
+// Rubbish: bag piles, cardboard, bulky dumped items, litter, market waste
 {
   // Palermo's heaps: mostly black, grey and translucent white bags, with blue, pink, green and orange supermarket bags
   const BAGP = [['#1b1b1e', 9], ['#2a2a30', 5], ['#17181b', 5], ['#3a3d44', 3], ['#e1e2dc', 8], ['#eceae2', 6], ['#c9d6de', 4], ['#9fc0d8', 3], ['#d9a0b0', 2], ['#a9d0a8', 2], ['#d9892a', 2], ['#d9c15a', 1], ['#3a6f9a', 2]];
@@ -404,16 +334,6 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
   };
   for (let v = 0; v < 3; v++) { const mb = new MB(); mound(mb, 5 + v * 2, 0, 0, 0.55 + v * 0.2, 0.5 + v * 0.15, 0.4 + v * 0.15, 0, 31 + v * 7); bottlesOn(mb, 2 + v, 0, 0, 0.9 + v * 0.3, 5 + v); def('bag_pile' + v, mb, { dbl: true }); }
   { const mb = new MB(); mound(mb, 13, 0, 0, 1.2, 0.95, 0.85, 0, 91, BAGP, 0.24, 0.4); mb.box(0.6, 0, 0.2, 1.2, 0.45, 0.7, C('#a98558'), 0.75, 1); bottlesOn(mb, 5, 0, 0, 1.4, 17); def('bag_pile3', mb, { dbl: true }); }
-
-  const bo = new MB(), green = C('#4b6a5a');   // overflowing cassonetto, open lid at the back (-z), heap taller than the bin
-  bo.frust(0.12, [-0.55, -0.62, 0.55, 0.62], 1.12, [-0.58, -0.66, 0.58, 0.66], green, 0.7, 1);
-  const lid = C('#3b4f44');
-  bo.face(lid, [[-0.58, 1.12, -0.66], [0.58, 1.12, -0.66], [0.58, 1.75, -1.0], [-0.58, 1.75, -1.0]], 1);
-  bo.face(lid, [[-0.58, 1.75, -1.0], [0.58, 1.75, -1.0], [0.58, 1.12, -0.66], [-0.58, 1.12, -0.66]], 0.7);
-  mound(bo, 11, 0, -0.05, 0.55, 0.5, 0.85, 1.0, 71, BAGP, 0.2, 0.34);
-  mound(bo, 6, 0.1, 0.95, 0.9, 0.5, 0.3, 0, 77, BAGP, 0.2, 0.32);
-  bo.face(C('#a98a5a'), [[-0.4, 0.05, 0.9], [0.1, 0.05, 1.05], [0.1, 0.05, 1.4], [-0.4, 0.05, 1.25]], 1);
-  def('bin_over', bo, { dbl: true });
 
   // Signature mega-piles: wall at z=0, out +z. Two dark bins swallowed by a mound taller than they are, spilling
   // across the pavement, with crates, boxes and bulky junk dumped alongside. The burnt ones are black and scorched.
@@ -620,9 +540,6 @@ const SPECS = {
   apetaxi: { kind: 'park', c: [[0, 0.8, 0.78], [0, -0.7, 0.78]], m: 0.8, thr: 4, L: 3.2, W: 1.4 },
   scooter: { kind: 'scooter', c: [[0, 0.35, 0.4], [0, -0.35, 0.4]], m: 0.28, thr: 1.2, fly: 7.5, he: [0.35, 0.55, 0.9], hc: 0.55 },
   // light things: tip or bend below `fly`, knocked flying above it (yeet: same balloon rule as the other flying props); they lie where they land and the tile puts them back after a while
-  bin_big: { kind: 'bin', c: [[0, 0, 0.78]], m: 0.9, thr: 2.6, fly: 6, bags: 4, he: [0.45, 0.55, 0.45], hc: 0.55, ghost: true },
-  bin_over: { kind: 'bin', c: [[0, 0, 0.78]], m: 0.9, thr: 2.2, fly: 6, bags: 9, he: [0.5, 0.55, 0.5], hc: 0.55, ghost: true },
-  bin_small: { kind: 'bend', c: [[0, 0, 0.24]], thr: 3, fly: 5.5, m: 0.3, he: [0.2, 0.45, 0.2], hc: 0.45, ghost: true, tilt: 1.57, H: 0.9 },
   ficus: { kind: 'tree', c: [[0, 0, 1.1]], thr: 13.9, H: 9, crown: 4.8 },
   tree: { kind: 'tree', c: [[0, 0, 0.3]], thr: 9.7, H: 6, crown: 3.4 },
   orange: { kind: 'tree', c: [[0, 0, 0.22]], thr: 8.3, H: 4.5, crown: 1.8 },
@@ -641,13 +558,9 @@ const SPECS = {
   palm_fan_c: { kind: 'tree', c: [[0, 0, 0.3]], thr: 9.0, H: 6.5, crown: 2.5 },
   palm_date_a: { kind: 'tree', c: [[0, 0, 0.55]], thr: 11, H: 5, crown: 2.5 },
   palm_date_b: { kind: 'tree', c: [[0, 0, 0.52]], thr: 11, H: 7.5, crown: 2.5 },
-  lamp_pole: { kind: 'bend', c: [[0, 0, 0.2]], thr: 7, tilt: 1.05, H: 9 },
   billboard: { kind: 'solid', c: [[-2.2, 0, 0.3], [2.2, 0, 0.3]] },
-  candelabra: { kind: 'bend', c: [[0, 0, 0.25]], thr: 7.5, tilt: 0.9, H: 4 },
-  utility_pole: { kind: 'bend', c: [[0, 0, 0.2]], thr: 10, tilt: 0.7, H: 9.4 },   // a pole of the power line: heavier than a lamp; the wires stay where they are
   signal: { kind: 'bend', c: [[0, 0, 0.2]], thr: 6.5, tilt: 1.1, H: 3.5 },
   signal_arm: { kind: 'bend', c: [[0, 0, 0.25]], thr: 8, tilt: 0.95, H: 5.5 },   // the mast arm: a taller, heavier pole
-  busstop: { kind: 'bend', c: [[0, 0, 0.12]], thr: 4.5, fly: 8, m: 0.4, he: [0.25, 1.35, 0.25], hc: 1.35, ghost: true, tilt: 1.0, H: 2.7 },   // a sign on a thin pole: light
   stall_table: { kind: 'object', c: [[-0.65, 0, 0.5], [0.65, 0, 0.5]], thr: 2.5, m: 0.8, he: [0.9, 0.45, 0.5], hc: 0.45, ghost: true },
   cafe_set: { kind: 'object', c: [[0, 0, 0.55]], thr: 2.2, m: 0.6, he: [0.7, 0.45, 0.7], hc: 0.45, ghost: true },     // table and wooden chairs
   cafe_set_b: { kind: 'object', c: [[0, 0, 0.55]], thr: 2.2, m: 0.6, he: [0.7, 0.45, 0.7], hc: 0.45, ghost: true },
@@ -661,16 +574,12 @@ const SPECS = {
   umbrella: { kind: 'object', c: [[0, 0, 0.15]], thr: 2.2, m: 0.4, he: [0.5, 1.0, 0.5], hc: 1.0, ghost: true },       // sits over a cafe set or a stall table: they go together
   sunbed: { kind: 'object', c: [[0, 0, 0.5]], thr: 1.5, m: 0.4, he: [0.35, 0.25, 0.9], hc: 0.25, ghost: true },
   beach_umbrella: { kind: 'object', c: [[0, 0, 0.2]], thr: 2.5, m: 0.4, he: [0.5, 1.1, 0.5], hc: 1.1, ghost: true },
-  shelter: { kind: 'solid', c: [[-1.0, 0, 0.6], [0, 0, 0.6], [1.0, 0, 0.6]] },   // glazed bus shelter: heavy
   shrub: { kind: 'soft', c: [[0, 0, 0.6]], thr: 2.5, H: 1.2, crown: 0.9 },       // a bush: the lapa goes through it, slowed, in a puff of leaves
-  monument: { kind: 'solid', c: [[0, 0, 0.85]] },
-  monument_s: { kind: 'solid', c: [[0, 0, 0.85]] },
   kiosk: { kind: 'solid', c: [[-0.8, 0, 1.1], [0.8, 0, 1.1]] },
   hedge: { kind: 'hedge', c: [[-1.0, 0, 0.5], [0, 0, 0.5], [1.0, 0, 0.5]], thr: 1.8, H: 1.1, crown: 1.5 },   // a clipped hedge block (the Libertà ones): bursts into leaves and clumps above 1.8 m/s (effective, see src/fences.js) and leaves a gap for the session
   fountain: { kind: 'solid', c: [[0, 0, 1.6]] },
   smk_totem: { kind: 'solid', c: [[-0.9, 0, 0.2], [0.9, 0, 0.2]] },
   // rubbish: soft things burst into debris, loose junk is launched like a light prop
-  bags: { kind: 'bags', c: [[0, 0, 0.55]], thr: 0.9, n: 3, slow: 0.03 },
   bag_pile0: { kind: 'bags', c: [[0, 0, 0.75]], thr: 0.9, n: 3, slow: 0.03 },
   bag_pile1: { kind: 'bags', c: [[0, 0, 0.8]], thr: 0.9, n: 4, slow: 0.04 },
   bag_pile2: { kind: 'bags', c: [[0, 0, 0.85]], thr: 0.9, n: 5, slow: 0.05 },
@@ -1667,14 +1576,12 @@ function* generate(S, BUD) {
       const cs = it.r ? (isPalm && it.h ? Math.max(0.6, Math.min(1.6, it.h / (SPECS[kd] ? SPECS[kd].H : 9))) : Math.max(0.55, Math.min(2.4, it.r / (SPECS[kd] ? SPECS[kd].crown : 2.7)))) : 0.95;
       placeTree(it.x, it.z, kd, cs, sp.t); continue;
     }
-    if (k === 'bin_big') { if (!inB(it.x, it.z)) { const y = gy(it.x, it.z), a = R(0, TAU); put('bin_big', it.x, y, it.z, a); put('bags', it.x + Math.cos(a) * 0.9, y, it.z - Math.sin(a) * 0.9, R(0, TAU)); occAdd(it.x, it.z, 1); } continue; }
     if (k === 'lamp') {
       const w = nearWall(it.x, it.z, 3), drawn = DRAWN_LAMPS.some(q => hyp2(it.x - q[0], it.z - q[1]) < 0.5);
       if (w && (it.mount === 'wall' || w.d < 1.5)) { const y = groundY(w.px, w.pz) + (raisedMask(w.px + w.nx, w.pz + w.nz) ? CURB : 0); if (!drawn) put('lamp_wall', w.px, y, w.pz, Math.atan2(w.nx, w.nz)); lampsReal.push(it); }
       else { const sp = snapOff(it.x, it.z); if (sp && !occHit(sp[0], sp[1], 0.3)) { const rot = R(0, TAU); if (!drawn) put('lamp_pole', sp[0], gy(sp[0], sp[1]), sp[1], rot); occAdd(sp[0], sp[1], 0.4); lampsReal.push(it); } }
       continue;
     }
-    if (k === 'bin_small') { const sp = snapOff(it.x, it.z); if (sp) put('bin_small', sp[0], gy(sp[0], sp[1]), sp[1]); continue; }
     if (k === 'signal') continue;   // placed per approach before this loop
     if (k === 'busstop') {
       const sp = snapOff(it.x, it.z); if (!sp || occHit(sp[0], sp[1], 1)) continue;

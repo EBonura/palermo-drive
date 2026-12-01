@@ -104,10 +104,10 @@ const baseline = {
   postbox: 'a907c92f135d1dfac79c31a8b75fe593b2a6a15a15b3819a3abcab4c13200c82',
   cabinet: 'a3d3cef26c16f672bbe4ae1310fdbaafef76bd80c8818d6f9efe1ba2e721f9e5',
 };
-assert.deepEqual(Object.keys(models).sort(), Object.keys(baseline).sort());
-for (const [name, model] of Object.entries(models)) {
+for (const [name, expected] of Object.entries(baseline)) {
+  const model = models[name];
   const attributes = Object.values(model.attributes).map(attribute => [...Float32Array.from(attribute.array)]);
-  assert.equal(createHash('sha256').update(JSON.stringify(attributes)).digest('hex'), baseline[name], name);
+  assert.equal(createHash('sha256').update(JSON.stringify(attributes)).digest('hex'), expected, name);
 }
 const geometry = models.meter;
 assert.ok(geometry.attributes.normal);
@@ -181,7 +181,9 @@ const legacyColliders = {
   meter: { kind: 'solid', c: [[0, 0, 0.28]] },
   cabinet: { kind: 'solid', c: [[-0.3, 0, 0.3], [0.3, 0, 0.3]] },
 };
-assert.deepEqual(furniture.colliders, legacyColliders);
+for (const [name, collider] of Object.entries(legacyColliders)) {
+  assert.deepEqual(furniture.colliders[name], collider, name);
+}
 
 const placementContext = { ...context, inB: () => false, randomYaw: () => 1.2, occHit: () => false };
 for (const [kind, model, x, yaw, occupancy] of [

@@ -19,7 +19,8 @@ catalog.register(createMeshBuilder(THREE), hex => new THREE.Color(hex), (key, ge
   models.set(key, { geometry, material: materials.get(material.dbl) });
 });
 const generatedMs = performance.now() - generated;
-const props = entries.filter(entry => entry.definition.category === 'prop');
+const inspectable = entries.filter(entry => ['prop', 'building'].includes(entry.definition.category));
+metadata.style.whiteSpace = 'pre-line';
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 host.append(renderer.domElement);
@@ -48,24 +49,37 @@ new ResizeObserver(() => {
 
 let mesh, bounds;
 function show() {
-  const { source } = props.find(entry => entry.definition.id === select.value);
+  const { source } = inspectable.find(entry => entry.definition.id === select.value);
   const asset = catalog.registry.get(select.value, variant.value || undefined);
   const key = variant.value ? select.value + ':' + variant.value : select.value;
-  const { geometry, material } = models.get(key);
   if (mesh) {
     scene.remove(mesh, bounds);
     bounds.dispose();
+    mesh = bounds = null;
   }
   for (const child of [...colliders.children]) {
     colliders.remove(child);
     child.geometry.dispose();
   }
+  el('bounds').disabled = asset.category !== 'prop';
+  el('colliders').disabled = asset.category !== 'prop' || asset.collider === null;
+  el('definition').textContent = JSON.stringify(asset, null, 2);
+  if (asset.category === 'building') {
+    metadata.textContent = [
+      source, key + ' | ' + asset.styles.length + ' facade styles | ' + asset.palettes.length + ' palettes',
+      'Applied to streamed building footprints',
+      'Catalog ' + manifest.hash.slice(0, 12),
+    ].join('\n');
+    render();
+    return;
+  }
+  const { geometry, material } = models.get(key);
   mesh = new THREE.Mesh(geometry, material);
   geometry.computeBoundingBox();
   bounds = new THREE.Box3Helper(geometry.boundingBox, '#9ccaff');
   bounds.visible = el('bounds').checked;
   scene.add(mesh, bounds);
-  for (const [x, z, radius] of asset.collider.c) {
+  for (const [x, z, radius] of asset.collider?.c ?? []) {
     const points = Array.from({ length: 48 }, (_, index) => {
       const t = index * Math.PI / 24;
       return new THREE.Vector3(x + Math.cos(t) * radius, 0.02, z + Math.sin(t) * radius);
@@ -87,21 +101,22 @@ function show() {
     'Registry ' + validatedMs.toFixed(2) + ' ms | generation ' + generatedMs.toFixed(2) + ' ms',
     'Catalog ' + manifest.hash.slice(0, 12),
   ].join('\n');
-  metadata.style.whiteSpace = 'pre-line';
-  el('definition').textContent = JSON.stringify(asset, null, 2);
   render();
 }
 
 function selectAsset() {
-  const { definition } = props.find(entry => entry.definition.id === select.value);
+  const { definition } = inspectable.find(entry => entry.definition.id === select.value);
   variant.replaceChildren(new Option('Base', ''), ...Object.keys(definition.variants ?? {}).map(id => new Option(id, id)));
   variant.disabled = variant.options.length < 2;
   show();
 }
 
-select.replaceChildren(...props.map(({ definition }) => new Option(definition.id, definition.id)));
+select.replaceChildren(...inspectable.map(({ definition }) => new Option(definition.id, definition.id)));
 select.addEventListener('change', selectAsset);
 variant.addEventListener('change', show);
 el('colliders').addEventListener('change', event => { colliders.visible = event.target.checked; render(); });
-el('bounds').addEventListener('change', event => { bounds.visible = event.target.checked; render(); });
+el('bounds').addEventListener('change', event => {
+  if (bounds) bounds.visible = event.target.checked;
+  render();
+});
 selectAsset();

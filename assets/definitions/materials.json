@@ -6,5 +6,21 @@
     "generator": "prop-material",
     "doubleSided": false,
     "tint": false
+  },
+  {
+    "schemaVersion": 1,
+    "id": "prop-double-sided",
+    "category": "material",
+    "generator": "prop-material",
+    "doubleSided": true,
+    "tint": false
+  },
+  {
+    "schemaVersion": 1,
+    "id": "prop-tinted",
+    "category": "material",
+    "generator": "prop-material",
+    "doubleSided": false,
+    "tint": true
   }
 ]

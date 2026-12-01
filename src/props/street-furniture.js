@@ -23,22 +23,30 @@ export function createFurnitureCatalog(definitions) {
       if (registry.get(asset.material).category !== 'material') {
         throw new TypeError(sources.get(asset.id) + ': asset ' + key + ', material: expected a material definition');
       }
+      const companion = asset.placement?.companion;
+      if (companion && registry.get(companion.asset).category !== 'prop') {
+        throw new TypeError(sources.get(asset.id) + ': asset ' + key + ', placement.companion.asset: expected a prop definition');
+      }
       models.set(key, { asset, variant });
       return asset;
     };
     const asset = add();
-    const kind = asset.placement.kind;
-    if (props.has(kind)) throw new TypeError(sources.get(asset.id) + ': duplicate placement.kind ' + kind);
-    props.set(kind, asset);
+    const kind = asset.placement?.kind;
+    if (kind) {
+      if (props.has(kind)) throw new TypeError(sources.get(asset.id) + ': duplicate placement.kind ' + kind);
+      props.set(kind, asset);
+    }
     for (const variant of Object.keys(definition.variants ?? {})) {
-      if (add(variant).placement.kind !== kind) {
+      if (add(variant).placement?.kind !== kind) {
         throw new TypeError(sources.get(asset.id) + ': asset ' + asset.id + ', variants.' + variant + '.placement.kind: must match base');
       }
     }
   }
   return {
     registry,
-    colliders: Object.fromEntries([...models].map(([key, { asset }]) => [key, asset.collider])),
+    colliders: Object.fromEntries([...models]
+      .filter(([, { asset }]) => asset.collider !== null)
+      .map(([key, { asset }]) => [key, asset.collider])),
     register(MeshBuilder, color, register) {
       const primitives = new PrimitiveModelBuilder(MeshBuilder, color);
       const geometries = new Map();
@@ -63,7 +71,12 @@ export function createFurnitureCatalog(definitions) {
       if (pos) {
         const [x, z] = pos;
         if (!rule.clearance || !ctx.occHit(x, z, rule.clearance)) {
-          ctx.put(key, x, ctx.gy(x, z), z, heading(item, rule, ctx, x, z));
+          const y = ctx.gy(x, z), yaw = heading(item, rule, ctx, x, z);
+          ctx.put(key, x, y, z, yaw);
+          if (rule.companion) {
+            const { asset, distance } = rule.companion;
+            ctx.put(asset, x + Math.cos(yaw) * distance, y, z - Math.sin(yaw) * distance, ctx.randomYaw());
+          }
           if (rule.occupancy) ctx.occAdd(x, z, rule.occupancy);
         }
       }

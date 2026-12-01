@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createFurnitureCatalog } from '../../src/props/street-furniture.js';
+import { BUILDING_PROFILE_ID } from '../../src/building-profile.js';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 const order = (a, b) => a < b ? -1 : a > b ? 1 : 0;
@@ -41,6 +42,10 @@ export function compileAssets(root) {
   createFurnitureCatalog(entries);
   entries.sort((a, b) => order(a.definition.id, b.definition.id));
   const byId = new Map(entries.map(({ definition }) => [definition.id, definition]));
+  if (existsSync(path.join(root, 'src', 'building-profile.js')) &&
+      byId.get(BUILDING_PROFILE_ID)?.category !== 'building') {
+    throw new Error('assets/definitions: missing required building profile ' + BUILDING_PROFILE_ID);
+  }
   const hashes = new Map();
   function hashAsset(id) {
     if (!hashes.has(id)) {
