@@ -1,0 +1,429 @@
+{
+  "colors": {
+    "white": "#f3f2ee",
+    "ivory": "#ece5d3",
+    "light-gray": "#c8ccd0",
+    "silver": "#aeb4ba",
+    "dark-gray": "#5c6168",
+    "anthracite": "#363a40",
+    "black": "#1a1c20",
+    "light-blue": "#6ca0c9",
+    "medium-blue": "#2d68a8",
+    "dark-blue": "#1c3f6e",
+    "navy-blue": "#162642",
+    "red": "#c82d27",
+    "dark-red": "#8f1f21",
+    "burgundy": "#5f1a28",
+    "green": "#2f7d4d",
+    "dark-green": "#1e4d33",
+    "olive-green": "#5d683b",
+    "beige": "#d2c3a4",
+    "sand": "#c4ae82",
+    "brown": "#6b472f",
+    "yellow": "#e3b928",
+    "orange": "#df6e22",
+    "purple": "#653880",
+    "pink": "#e685ad",
+    "turquoise": "#269a9e"
+  },
+  "palettes": {
+    "civilian": {
+      "tiers": {
+        "common": {
+          "weight": 0.70,
+          "colors": [
+            "white",
+            "ivory",
+            "light-gray",
+            "silver",
+            "dark-gray",
+            "anthracite",
+            "black",
+            "light-blue",
+            "medium-blue",
+            "dark-blue"
+          ]
+        },
+        "uncommon": {
+          "weight": 0.25,
+          "colors": [
+            "navy-blue",
+            "red",
+            "dark-red",
+            "burgundy",
+            "green",
+            "dark-green",
+            "olive-green",
+            "beige",
+            "sand",
+            "brown"
+          ]
+        },
+        "rare": {
+          "weight": 0.05,
+          "colors": [
+            "yellow",
+            "orange",
+            "purple",
+            "pink",
+            "turquoise"
+          ]
+        }
+      }
+    },
+    "scooter": {
+      "tiers": {
+        "common": {
+          "weight": 0.65,
+          "colors": [
+            "white",
+            "ivory",
+            "black",
+            "anthracite",
+            "silver",
+            "red",
+            "light-blue"
+          ]
+        },
+        "uncommon": {
+          "weight": 0.25,
+          "colors": [
+            "medium-blue",
+            "dark-blue",
+            "beige",
+            "olive-green",
+            "green",
+            "burgundy"
+          ]
+        },
+        "rare": {
+          "weight": 0.10,
+          "colors": [
+            "yellow",
+            "orange",
+            "turquoise",
+            "pink",
+            "purple"
+          ]
+        }
+      }
+    },
+    "motorcycle": {
+      "tiers": {
+        "common": {
+          "weight": 0.65,
+          "colors": [
+            "black",
+            "anthracite",
+            "dark-gray",
+            "red",
+            "white",
+            "dark-blue"
+          ]
+        },
+        "uncommon": {
+          "weight": 0.25,
+          "colors": [
+            "silver",
+            "medium-blue",
+            "dark-red",
+            "dark-green",
+            "green",
+            "navy-blue"
+          ]
+        },
+        "rare": {
+          "weight": 0.10,
+          "colors": [
+            "orange",
+            "yellow",
+            "turquoise",
+            "purple",
+            "pink"
+          ]
+        }
+      }
+    },
+    "commercial": {
+      "tiers": {
+        "common": {
+          "weight": 0.78,
+          "colors": [
+            "white",
+            "ivory",
+            "light-gray",
+            "silver"
+          ]
+        },
+        "uncommon": {
+          "weight": 0.17,
+          "colors": [
+            "dark-gray",
+            "beige",
+            "light-blue",
+            "medium-blue",
+            "dark-blue",
+            "red"
+          ]
+        },
+        "rare": {
+          "weight": 0.05,
+          "colors": [
+            "yellow",
+            "orange",
+            "green",
+            "turquoise"
+          ]
+        }
+      }
+    },
+    "bicycle": {
+      "tiers": {
+        "common": {
+          "weight": 0.60,
+          "colors": [
+            "black",
+            "white",
+            "silver",
+            "red",
+            "medium-blue",
+            "green"
+          ]
+        },
+        "uncommon": {
+          "weight": 0.28,
+          "colors": [
+            "ivory",
+            "light-blue",
+            "dark-green",
+            "olive-green",
+            "burgundy",
+            "beige",
+            "brown"
+          ]
+        },
+        "rare": {
+          "weight": 0.12,
+          "colors": [
+            "yellow",
+            "orange",
+            "turquoise",
+            "pink",
+            "purple"
+          ]
+        }
+      }
+    },
+    "e-scooter": {
+      "tiers": {
+        "common": {
+          "weight": 0.65,
+          "colors": [
+            "black",
+            "anthracite",
+            "dark-gray",
+            "white",
+            "silver"
+          ]
+        },
+        "uncommon": {
+          "weight": 0.25,
+          "colors": [
+            "turquoise",
+            "green",
+            "medium-blue",
+            "red"
+          ]
+        },
+        "rare": {
+          "weight": 0.10,
+          "colors": [
+            "orange",
+            "yellow",
+            "pink",
+            "purple"
+          ]
+        }
+      }
+    }
+  },
+  "mismatchedPanels": {
+    "probability": 0.005,
+    "maxComponents": 1,
+    "eligibleComponents": [
+      "frontLeftDoor",
+      "frontRightDoor",
+      "hood",
+      "trunk",
+      "frontBumper",
+      "rearBumper",
+      "leftMirror",
+      "rightMirror"
+    ],
+    "protectedFamilies": [
+      "polizia",
+      "carab",
+      "taxi",
+      "bus",
+      "teamBus",
+      "player"
+    ]
+  },
+  "protectedFamilyColors": {
+    "polizia": "#2d68a8",
+    "carab": "#162642",
+    "taxi": "#f3f2ee",
+    "bus": "#e3b928",
+    "teamBus": "#e685ad",
+    "player": "#f3f2ee"
+  },
+  "licensePlates": [
+    "pigghia stu nummari i targa",
+    "800A",
+    "SUCA",
+    "Cuinnutu"
+  ],
+  "decals": {
+    "sicilian-trinacria": {
+      "id": "sicilian-trinacria",
+      "label": "Sicilian Trinacria",
+      "category": "heritage",
+      "targetComponent": "hood",
+      "anchor": { "position": [0, 0.01, 0], "rotation": [-1.5707963267948966, 0, 0] },
+      "size": [0.42, 0.28],
+      "background": "#d92b24",
+      "foreground": "#f5cf2e",
+      "accent": "#fff4d2",
+      "text": "SICILIA",
+      "compatibleFamilies": ["civilian", "scooter", "motorcycle", "commercial", "player"]
+    },
+    "palermo-rosanero": {
+      "id": "palermo-rosanero",
+      "label": "Palermo Rosanero",
+      "category": "club",
+      "targetComponent": "trunk",
+      "anchor": { "position": [0, 0, -0.01], "rotation": [0, 3.141592653589793, 0] },
+      "size": [0.48, 0.18],
+      "background": "#17131a",
+      "foreground": "#f08cb4",
+      "accent": "#d9b44a",
+      "text": "PALERMO FC",
+      "compatibleFamilies": ["civilian", "scooter", "motorcycle", "commercial", "player"]
+    },
+    "sport-stripes": {
+      "id": "sport-stripes",
+      "label": "Sport Twin Stripes",
+      "category": "racing",
+      "targetComponent": "hood",
+      "anchor": { "position": [0, 0.01, 0], "rotation": [-1.5707963267948966, 0, 0] },
+      "size": [0.36, 0.92],
+      "background": "#1a1c20",
+      "foreground": "#f3f2ee",
+      "accent": "#c82d27",
+      "text": "SPORT",
+      "compatibleFamilies": ["civilian", "motorcycle", "player"]
+    },
+    "retro-band": {
+      "id": "retro-band",
+      "label": "Retro Side Band",
+      "category": "classic",
+      "targetComponent": "frontLeftDoor",
+      "anchor": { "position": [-0.01, 0, 0], "rotation": [0, -1.5707963267948966, 0] },
+      "size": [0.85, 0.16],
+      "background": "#ece5d3",
+      "foreground": "#5f1a28",
+      "accent": "#df6e22",
+      "text": "PALERMO '78",
+      "compatibleFamilies": ["civilian", "scooter", "commercial", "player"]
+    },
+    "delivery-arancine": {
+      "id": "delivery-arancine",
+      "label": "Arancine Express",
+      "category": "commercial",
+      "targetComponent": "frontRightDoor",
+      "anchor": { "position": [0.01, 0, 0], "rotation": [0, 1.5707963267948966, 0] },
+      "size": [0.95, 0.42],
+      "background": "#df6e22",
+      "foreground": "#fff8e8",
+      "accent": "#e3b928",
+      "text": "ARANCINE EXPRESS",
+      "compatibleFamilies": ["commercial", "scooter"]
+    },
+    "commercial-panificio": {
+      "id": "commercial-panificio",
+      "label": "Panificio Palermo",
+      "category": "commercial",
+      "targetComponent": "frontLeftDoor",
+      "anchor": { "position": [-0.01, 0, 0], "rotation": [0, -1.5707963267948966, 0] },
+      "size": [1.05, 0.44],
+      "background": "#ece5d3",
+      "foreground": "#6b472f",
+      "accent": "#c4ae82",
+      "text": "PANIFICIO PALERMO",
+      "compatibleFamilies": ["commercial"]
+    },
+    "commercial-frutta": {
+      "id": "commercial-frutta",
+      "label": "Frutta & Mercato",
+      "category": "commercial",
+      "targetComponent": "frontRightDoor",
+      "anchor": { "position": [0.01, 0, 0], "rotation": [0, 1.5707963267948966, 0] },
+      "size": [1.05, 0.44],
+      "background": "#2f7d4d",
+      "foreground": "#fff8e8",
+      "accent": "#e3b928",
+      "text": "FRUTTA MERCATO",
+      "compatibleFamilies": ["commercial"]
+    },
+    "garage-custom": {
+      "id": "garage-custom",
+      "label": "Officina Palermo",
+      "category": "custom",
+      "targetComponent": "frontLeftDoor",
+      "anchor": { "position": [-0.01, 0, 0], "rotation": [0, -1.5707963267948966, 0] },
+      "size": [0.88, 0.36],
+      "background": "#1c3f6e",
+      "foreground": "#f3f2ee",
+      "accent": "#df6e22",
+      "text": "OFFICINA SERVICE",
+      "compatibleFamilies": ["commercial", "civilian", "motorcycle", "player"]
+    }
+  },
+  "commercialLiveries": {
+    "plain-white": {
+      "id": "plain-white",
+      "label": "Plain White",
+      "baseColor": "white",
+      "accentStripe": null,
+      "decals": []
+    },
+    "panificio-palermo": {
+      "id": "panificio-palermo",
+      "label": "Panificio Palermo",
+      "baseColor": "ivory",
+      "accentStripe": { "color": "#6b472f", "height": 0.12 },
+      "decals": ["commercial-panificio"]
+    },
+    "arancine-express": {
+      "id": "arancine-express",
+      "label": "Arancine Express",
+      "baseColor": "white",
+      "accentStripe": { "color": "#df6e22", "height": 0.14 },
+      "decals": ["delivery-arancine"]
+    },
+    "frutta-mercato": {
+      "id": "frutta-mercato",
+      "label": "Frutta & Mercato",
+      "baseColor": "white",
+      "accentStripe": { "color": "#2f7d4d", "height": 0.14 },
+      "decals": ["commercial-frutta"]
+    },
+    "officina-service": {
+      "id": "officina-service",
+      "label": "Officina Service",
+      "baseColor": "light-gray",
+      "accentStripe": { "color": "#1c3f6e", "height": 0.14 },
+      "decals": ["garage-custom"]
+    }
+  }
+}

@@ -11,6 +11,7 @@ import { treeDetail } from '../src/tree-detail.js';
 import { registerParkedVehicles } from '../src/props/parked-vehicles.js';
 import { buildBusPreviewGeometry, busGlassGeometry, buildParkedModels, makeMaterial as makeParkedMaterial } from '../assets/traffic/models.js';
 import { buildRuntimePreview } from './asset-inspector-runtime.js';
+import { APPEARANCE_DATA, generateVehicleAppearance, attachDecalToTarget } from '../src/vehicles/appearance-engine.js';
 
 const el = id => document.getElementById(id);
 const select = el('asset'), variant = el('variant');
@@ -134,6 +135,12 @@ vehicleControls.innerHTML = [
   '<label><input id="vehicle-brake" type="checkbox"> Brake</label>',
   '<label><input id="vehicle-reverse" type="checkbox"> Reverse</label>',
   '<label><input id="vehicle-hazard" type="checkbox"> Hazards</label>',
+  '<h3>Appearance &amp; Decals</h3>',
+  '<label>Palette <select id="vehicle-palette"></select></label>',
+  '<label>Tint <select id="vehicle-color"></select></label>',
+  '<label>Decal <select id="vehicle-decal"></select></label>',
+  '<button id="vehicle-randomize-seed" type="button">Randomize Seed</button>',
+  '<output id="vehicle-appearance-status" role="status"></output>',
   '<button id="vehicle-reset" type="button">Reset</button>',
 ].join('');
 el('composition').before(vehicleControls);
@@ -146,9 +153,25 @@ const vehicleInputs = {
   brake: el('vehicle-brake'),
   reverse: el('vehicle-reverse'),
   hazard: el('vehicle-hazard'),
+  palette: el('vehicle-palette'),
+  color: el('vehicle-color'),
+  decal: el('vehicle-decal'),
+  randomizeSeed: el('vehicle-randomize-seed'),
+  appearanceStatus: el('vehicle-appearance-status'),
   reset: el('vehicle-reset'),
 };
-let vehiclePreview = null, vehicleAnim = 0, vehicleLastTime = 0;
+vehicleInputs.palette.replaceChildren(
+  ...Object.keys(APPEARANCE_DATA.palettes).map(id => new Option(id, id)),
+);
+vehicleInputs.color.replaceChildren(
+  new Option('Default', ''),
+  ...Object.entries(APPEARANCE_DATA.colors).map(([name, hex]) => new Option(`${name} (${hex})`, hex)),
+);
+vehicleInputs.decal.replaceChildren(
+  new Option('None', ''),
+  ...Object.values(APPEARANCE_DATA.decals).map(decal => new Option(decal.label, decal.id)),
+);
+let vehiclePreview = null, vehicleAnim = 0, vehicleLastTime = 0, appearanceSeedCounter = 0;
 
 function collectVehicleParts(tree) {
   const pivots = [], spins = [];
@@ -267,16 +290,97 @@ function syncVehicleAnimation() {
   vehicleAnim = requestAnimationFrame(tick);
 }
 
+function clearVehicleDecalOverlay() {
+  if (!vehiclePreview?.decalGroup) return;
+  for (const child of [...vehiclePreview.decalGroup.children]) {
+    vehiclePreview.decalGroup.remove(child);
+    child.geometry?.dispose?.();
+    child.material?.dispose?.();
+  }
+}
+
+function applyVehicleDecalPreview(decalId) {
+  if (!vehiclePreview) return;
+  clearVehicleDecalOverlay();
+  if (!decalId) {
+    render();
+    return;
+  }
+  const spec = APPEARANCE_DATA.decals[decalId];
+  if (!spec) return;
+  const { box, decalGroup } = vehiclePreview;
+  const center = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  let position = [box.max.x + 0.01, center.y, center.z];
+  let rotation = [0, Math.PI / 2, 0];
+  if (spec.targetComponent === 'hood') {
+    position = [center.x, box.max.y + 0.01, center.z + size.z * 0.22];
+    rotation = [-Math.PI / 2, 0, 0];
+  } else if (spec.targetComponent === 'trunk') {
+    position = [center.x, center.y + size.y * 0.1, box.min.z - 0.01];
+    rotation = [0, Math.PI, 0];
+  } else if (spec.targetComponent === 'frontLeftDoor') {
+    position = [box.min.x - 0.01, center.y, center.z];
+    rotation = [0, -Math.PI / 2, 0];
+  }
+  attachDecalToTarget(decalGroup, spec, { position, rotation });
+  render();
+}
+
+function createRigTintController(root) {
+  const originals = new Map();
+  return {
+    setTint(hex) {
+      const tint = new THREE.Color(hex);
+      root.traverse(child => {
+        if (!child.isMesh || !child.material) return;
+        for (const mat of [].concat(child.material)) {
+          if (!mat?.color || mat.transparent) continue;
+          if (!originals.has(mat)) {
+            const hsl = { h: 0, s: 0, l: 0 };
+            mat.color.getHSL(hsl);
+            if (hsl.l < 0.14) continue;
+            originals.set(mat, mat.color.clone());
+          }
+          mat.color.copy(tint);
+        }
+      });
+    },
+    resetTint() {
+      for (const [mat, orig] of originals.entries()) {
+        mat.color.copy(orig);
+      }
+    },
+  };
+}
+
 function clearVehiclePreview() {
   stopVehicleAnimation();
+  clearVehicleDecalOverlay();
+  if (vehiclePreview?.decalGroup) scene.remove(vehiclePreview.decalGroup);
   vehiclePreview?.lights.dispose();
   vehiclePreview = null;
   vehicleControls.hidden = true;
 }
 
-function attachVehiclePreview({ box, anchors, setSteer, setSpin }) {
+function attachVehiclePreview({ box, anchors, setSteer, setSpin, setTint, resetTint, vehicleId = 'vehicle' }) {
   clearVehiclePreview();
-  vehiclePreview = { spinAngle: 0, setSteer, setSpin, lights: createVehicleLightOverlay(box, anchors) };
+  const decalGroup = new THREE.Group();
+  scene.add(decalGroup);
+  vehiclePreview = {
+    spinAngle: 0,
+    box,
+    vehicleId,
+    decalGroup,
+    setSteer,
+    setSpin,
+    setTint,
+    resetTint,
+    lights: createVehicleLightOverlay(box, anchors),
+  };
+  vehicleInputs.color.value = '';
+  vehicleInputs.decal.value = '';
+  vehicleInputs.appearanceStatus.textContent = '';
   vehicleControls.hidden = false;
   updateVehiclePreviewState();
   syncVehicleAnimation();
@@ -286,6 +390,35 @@ for (const input of [vehicleInputs.steer, vehicleInputs.headlights, vehicleInput
   input.addEventListener('input', () => { updateVehiclePreviewState(); syncVehicleAnimation(); });
   input.addEventListener('change', () => { updateVehiclePreviewState(); syncVehicleAnimation(); });
 }
+vehicleInputs.color.addEventListener('change', () => {
+  if (!vehiclePreview) return;
+  const hex = vehicleInputs.color.value;
+  if (hex) vehiclePreview.setTint?.(hex);
+  else vehiclePreview.resetTint?.();
+  vehicleInputs.appearanceStatus.textContent = hex ? `Preview tint: ${hex}` : '';
+  render();
+});
+vehicleInputs.decal.addEventListener('change', () => {
+  applyVehicleDecalPreview(vehicleInputs.decal.value);
+});
+vehicleInputs.randomizeSeed.addEventListener('click', () => {
+  if (!vehiclePreview) return;
+  const seed = `${vehiclePreview.vehicleId}#${++appearanceSeedCounter}`;
+  const appearance = generateVehicleAppearance({
+    vehicleId: vehiclePreview.vehicleId,
+    seed,
+    family: 'civilian',
+    palette: vehicleInputs.palette.value,
+  });
+  vehicleInputs.color.value = appearance.mainColor;
+  vehiclePreview.setTint?.(appearance.mainColor);
+  const mismatch = appearance.mismatchedPanel
+    ? ` | Mismatched ${appearance.mismatchedPanel.component}: ${appearance.mismatchedPanel.colorName}`
+    : '';
+  vehicleInputs.appearanceStatus.textContent =
+    `${appearance.mainColorName} (${appearance.colorTier}) | Plate: ${appearance.plateText}${mismatch}`;
+  render();
+});
 vehicleInputs.reset.addEventListener('click', () => {
   vehicleInputs.spin.checked = false;
   vehicleInputs.steer.value = '0';
@@ -293,9 +426,14 @@ vehicleInputs.reset.addEventListener('click', () => {
   vehicleInputs.brake.checked = false;
   vehicleInputs.reverse.checked = false;
   vehicleInputs.hazard.checked = false;
+  vehicleInputs.color.value = '';
+  vehicleInputs.decal.value = '';
+  vehicleInputs.appearanceStatus.textContent = '';
   if (vehiclePreview) {
     vehiclePreview.spinAngle = 0;
     vehiclePreview.setSpin(0);
+    vehiclePreview.resetTint?.();
+    clearVehicleDecalOverlay();
   }
   updateVehiclePreviewState();
   syncVehicleAnimation();
@@ -333,8 +471,11 @@ function showBusPreview(source, key, color) {
     'Catalog ' + manifest.hash.slice(0, 12)].join('\n');
   attachVehiclePreview({
     box,
+    vehicleId: key,
     setSteer(angle) { steerAttr.array[0] = angle; steerAttr.needsUpdate = true; },
     setSpin(angle) { spinAttr.array[0] = angle; spinAttr.needsUpdate = true; },
+    setTint(hex) { body.setColorAt(0, new THREE.Color(hex)); if (body.instanceColor) body.instanceColor.needsUpdate = true; },
+    resetTint() { body.setColorAt(0, new THREE.Color(color)); if (body.instanceColor) body.instanceColor.needsUpdate = true; },
   });
   render();
 }
@@ -428,8 +569,10 @@ function show() {
       });
       if (asset.generator === 'player-vehicle-rig') {
         const { pivots, spins, bar } = collectVehicleParts(result.tree);
+        const tintCtrl = createRigTintController(result.root);
         attachVehiclePreview({
           box,
+          vehicleId: key,
           anchors: result.tree.anchors,
           setSteer(angle) {
             for (const pivot of pivots) pivot.rotation.y = angle;
@@ -438,6 +581,8 @@ function show() {
           setSpin(angle) {
             for (const spin of spins) spin.rotation.x = angle;
           },
+          setTint: tintCtrl.setTint,
+          resetTint: tintCtrl.resetTint,
         });
       }
     }).catch(error => {
