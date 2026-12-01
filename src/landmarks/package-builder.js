@@ -16,6 +16,7 @@ import { prepareHistoricGateMaterials } from './historic-gate-materials.js';
 import { prepareRoundTwoGateMaterials } from './round-two-gate-materials.js';
 import { sculpturalPartEmitters } from './sculptural-parts.js';
 import { defRubble, emitRubblePart } from './ruined-masonry.js';
+import { prepareTowerArchMaterials } from './tower-arch-materials.js';
 
 const packages = new Map(entries.filter(({ definition }) => definition.category === 'landmark' && definition.generator === 'package')
   .map(({ definition }) => [definition.id, definition]));
@@ -239,7 +240,11 @@ function emitPart(item, matrix, base, outline, profile) {
     const shape = new THREE.Shape(item.outline.map(point => new THREE.Vector2(...point)));
     shape.closePath();
     const geometry = new THREE.ShapeGeometry(shape, item.segments);
-    part(material, geometry, { ...options, uv: 'keep' });
+    const placement = item.yaw === undefined ? options : {
+      ...options, M: matrix ? mul(matrix, mul(tr(...item.at), rotY(item.yaw))) : mul(tr(...options.p), rotY(item.yaw)),
+      p: undefined, ry: undefined,
+    };
+    part(material, geometry, { ...placement, uv: 'keep' });
     geometry.dispose();
   } else if (item.kind === 'notched-wall') {
     const [left, right, spring, apex] = item.opening;
@@ -326,6 +331,7 @@ export function buildLandmarkPackage(definition, { terrain = groundY, footprints
   if (definition.materialLibrary === 'coastal-facades') prepareSeafrontMaterials();
   else if (definition.materialLibrary === 'round-two-gates') prepareRoundTwoGateMaterials();
   else if (definition.materialLibrary === 'ruined-masonry') defRubble();
+  else if (definition.materialLibrary === 'tower-arches') prepareTowerArchMaterials();
   else if (definition.materialLibrary === 'historic-gate') prepareHistoricGateMaterials();
   else if (definition.materialLibrary) {
     if (!prepareMaterials) throw new TypeError('Missing landmark material library ' + definition.materialLibrary);

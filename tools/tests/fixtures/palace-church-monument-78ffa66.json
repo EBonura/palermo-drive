@@ -58,6 +58,12 @@
       "Chiesa di Santa Maria la Nova",
       "Chiesa di Sant'Eulalia dei Catalani",
       "Chiesa di San Sebastiano"
+    ],
+    "BATCH_D": [
+      "Chiesa di Sant'Orsola",
+      "Chiesa della Madonna del Lume",
+      "Chiesa di Sant'Antonio di Padova",
+      "Chiesa di Santa Maria della Grotta al Cassaro"
     ]
   },
   "order": [
@@ -97,6 +103,10 @@
     "Chiesa di San Mattia e Noviziato dei Crociferi",
     "Chiesa di Sant'Antonio abate",
     "Chiesa di Santa Maria di Valverde",
+    "Chiesa di Sant'Orsola",
+    "Chiesa della Madonna del Lume",
+    "Chiesa di Sant'Antonio di Padova",
+    "Chiesa di Santa Maria della Grotta al Cassaro",
     "Monumento a Vittorio Emanuele II",
     "Monumento ai Caduti e alla Libertà",
     "Monumento a Giuseppe Garibaldi",
@@ -825,6 +835,144 @@
           ]
         ]
       },
+      "Chiesa di Sant'Orsola": {
+        "placement": "9d5d0d86e91564c1b825d5dd1863e4a9ff1327047420f945e50836142c36f15c",
+        "userData": "66aeb41c0d5cf25ea19d3f5c3444e1e43470768aacfa5fd43263b5c68b9209a5",
+        "batchOrder": "1e99465773fee110091cea2cd805b8ecf9582b0ab0c1cde561d394261ce8c593",
+        "meshes": {
+          "Chiesa di Sant'Orsola:soB": "4ddc9bd8f078b37ca58b82152ec6b868f34575d730a590a398390f4d65749de8",
+          "Chiesa di Sant'Orsola:flat": "5d484400c27293cb9417d4ba1ef00c09c53bb9e0775f4bae1a8df11760e9003f",
+          "Chiesa di Sant'Orsola:soN": "27f216953ae159abae97939bbdaed3d4b9dce67dbdca887aad2b50c97f5703a2",
+          "Chiesa di Sant'Orsola:tile": "3d4b9617357f4bedaf3c2328e50cc817294052e18fc710e5aa5fe88ece7ffdd5",
+          "Chiesa di Sant'Orsola:soF": "e1907d880ecad3a65a373cfa75029d23bafb34c47e64af40cb098045c315cb2a",
+          "Chiesa di Sant'Orsola:balus": "21eac59d4fd85ef45abc9b75c296e51ec04f5b50a2d97f58b636cffc3abbd245",
+          "Chiesa di Sant'Orsola:tufa": "33d26cbed81b865540049b3a9c811234496ffbddc9ec2abb29e3feecd29a2bc4",
+          "Chiesa di Sant'Orsola:dark": "719750faee6a7f4c62968588cd69d95ccddf62e1016d591ecf1fac9260eda913",
+          "Chiesa di Sant'Orsola:lead": "90fc6c3f2d18f3a968ea22e78dfba64cb297d19842788858409cc27406e5584e"
+        },
+        "canvases": [
+          [
+            128,
+            256,
+            1014,
+            "83a8ac6b52bea2d462f32d8c2353eebabd474bc55c15ac1138cf287f31a0504f"
+          ],
+          [
+            128,
+            256,
+            1012,
+            "b806548172060766c1bbf0f06a6e842362deb7d285ee420da1bc0b8cbfa80b04"
+          ],
+          [
+            304,
+            376,
+            4615,
+            "1d9d6127d206943e7fff5fabef49854251f88a42beda6d6881ef4c39a353bdd4"
+          ],
+          [
+            64,
+            64,
+            16,
+            "3d3cc9fc902033fe03db6fca7cedce4c95a5249f58fab073e85c93a6c61a7b8a"
+          ],
+          [
+            128,
+            128,
+            611,
+            "82adf3172ec8cd766f54d82ca2c24bed0826f6a95eab369674704e6eba41dbec"
+          ]
+        ]
+      },
+      "Chiesa della Madonna del Lume": {
+        "placement": "6831dc3765b786cc86d47b4610fba8a725e2f7e70598c468600d7fdec1520221",
+        "userData": "b348d63e6a069062dfd0fcfe84b805f0ed986dae39f694fc1204060cc481df56",
+        "batchOrder": "346cde78bdce77f7c8726408871aae8447afb0a8e8e9f47162a251bae2ad8a49",
+        "meshes": {
+          "Chiesa della Madonna del Lume:luB": "8c9ca3afe6bb98dca777e93e60ffc574a198fc4f409e0c345b20a38e12f3a5fe",
+          "Chiesa della Madonna del Lume:flat": "71a340b7a735ed24d7e22fba76984688fa8bac1f4d2b960f57e85bd15319cd2d",
+          "Chiesa della Madonna del Lume:luN": "05284f975f11c18077efadd8d1d2f0b534defa8c52b149dd14bed5acc5853398",
+          "Chiesa della Madonna del Lume:tile": "11c0bb12b3cd7891ddeb4a5531acb1dfe309373d57ee425d2b57c305adebc33e",
+          "Chiesa della Madonna del Lume:luF": "c9171f7c08c6df3abf456ad07813efc2297992c3500e4f3f0c6cb31dd2a5e787"
+        },
+        "canvases": [
+          [
+            128,
+            256,
+            1014,
+            "fa4d16d5ff8f1be63ad1607116219fd24a5c60e757abdc0ba57553087eb2e0af"
+          ],
+          [
+            128,
+            256,
+            1012,
+            "626af44bac1c032b58d30a18e4fdddea4098128fb674572a277218df48b7ee72"
+          ],
+          [
+            300,
+            380,
+            12365,
+            "bd85a92fa1a9394ae2d1a21e8ab877e2ae1f99dfbf59c3709148823cb6f36ba1"
+          ]
+        ]
+      },
+      "Chiesa di Sant'Antonio di Padova": {
+        "placement": "ec78d61369074494ea5af0283f2b8d186a4e15fd20bcbef7681534bf7dcd89f9",
+        "userData": "a3c24b6290029021070994a5dc0a0818cb2e1a4bec3d9de5c0bb686bf16cf827",
+        "batchOrder": "d7cf90297d837d755ed3d915e8ddf35d168f9a2d0b224eec18760c356796d0df",
+        "meshes": {
+          "Chiesa di Sant'Antonio di Padova:anB": "635f0ce4ce4e2eb2e2417e7cd1ef55dd7a8cb69255ce69e089707dbb4d995a1b",
+          "Chiesa di Sant'Antonio di Padova:flat": "b91e5bb517d61dfc82222b544d723db274a6d776b10faa76c4ee45a67af538e9",
+          "Chiesa di Sant'Antonio di Padova:anN": "8f1ed4aced3552d4e48c0613fbedf25ab46984ae88576ed52af2a1e302b7fa57",
+          "Chiesa di Sant'Antonio di Padova:tile": "7ed8d467eb6785be14e38ba46785fc32ece04a9d119aeaf07cf5ed2ba83292b8",
+          "Chiesa di Sant'Antonio di Padova:anF": "f618f56868fe24e0c368900dad9d4756e5d0d75c0fdde316622d6ad9d72fe8ca"
+        },
+        "canvases": [
+          [
+            128,
+            256,
+            1014,
+            "d307ef886c3a3b654ef13b35da6c3b7bc5ee058e9b6f4e68a78bc102604d56f1"
+          ],
+          [
+            128,
+            256,
+            1012,
+            "73f9c1f6c07ab8b51b6d6649ff966468ca5f1a6a61ce993d68dbba073712e81a"
+          ],
+          [
+            380,
+            376,
+            10151,
+            "ae69f54b27647d172bf645cc6ab5c82aa85198275cb61d9cad6de5099d40c13f"
+          ]
+        ]
+      },
+      "Chiesa di Santa Maria della Grotta al Cassaro": {
+        "placement": "28c58cd194af3b6e0791978c89e0990c180d8eb5816c252d3f5b5198c207ffcd",
+        "userData": "43c7519eded24d35af1828c0f51aeb16909792470565e758b5c063a9ea1b7e93",
+        "batchOrder": "fc5bcdc0b47dbcf6b7b066ea09c9b7e120131e5fc9a7612f9ab211fda5583626",
+        "meshes": {
+          "Chiesa di Santa Maria della Grotta al Cassaro:grB": "c1fd84e882d39327cf0d92a1d4a9b3a3857031b99c395e017c5cd4bc952af3a8",
+          "Chiesa di Santa Maria della Grotta al Cassaro:flat": "1f22b21250b5de7bf5c645fe412fecb57de8608e967619fe4892867991c880eb",
+          "Chiesa di Santa Maria della Grotta al Cassaro:grF": "774da4c1a557c0651db426856ed6a4a1c1770f63d156949a3a38656f2eaa36cf",
+          "Chiesa di Santa Maria della Grotta al Cassaro:balus": "8a387928c2d055ab0e7d933a99a8327e2e4330e67964cf90903fd68989bf595e",
+          "Chiesa di Santa Maria della Grotta al Cassaro:rail": "44583d1d888f3ff34693470bca34aee99f6bad5a0698ff030c4b78620ffa26ef"
+        },
+        "canvases": [
+          [
+            128,
+            256,
+            1178,
+            "b5123fd6ec16f5c31e5ebdf661e7f54176113ab040f369e240f0378e22c94be7"
+          ],
+          [
+            320,
+            448,
+            66370,
+            "50aa2d142d63f12afbaa759f393ef2600b83532d5626e8129cf1730af56f9e42"
+          ]
+        ]
+      },
       "Monumento a Vittorio Emanuele II": {
         "placement": "084d241f5f286da585ed1a0a0036afa42c6ff2357f64ae35e985a4e8d5c2d382",
         "userData": "2c0bfd898e1e9372c214789755608e5560eb5b075710e9b9855eca773af983b7",
@@ -1323,6 +1471,62 @@
           "Chiesa di Santa Maria di Valverde:vvFront": "ceceee93c9a40588addec5be88ac2b86db1a275a202bcd12a1c8ceb216b30753",
           "Chiesa di Santa Maria di Valverde:stone": "0643619058701c01e1684efaad9b2a0cf3761cbc0f3767f08fff03c289621889",
           "Chiesa di Santa Maria di Valverde:dark": "aee2680b7a16a1f5e4b2de32ad236ed561b37557bc0148d26b818c67824bc08b"
+        },
+        "canvases": []
+      },
+      "Chiesa di Sant'Orsola": {
+        "placement": "9d5d0d86e91564c1b825d5dd1863e4a9ff1327047420f945e50836142c36f15c",
+        "userData": "05dd2e2eace39da195709601e1b3a79709928479e2a4691b58058c2d95721fda",
+        "batchOrder": "1e99465773fee110091cea2cd805b8ecf9582b0ab0c1cde561d394261ce8c593",
+        "meshes": {
+          "Chiesa di Sant'Orsola:soB": "cc59a3d8e5a1a88a11f1e73e6fef39e9ecb720bb25ffb650e8ece8f6af2284b3",
+          "Chiesa di Sant'Orsola:flat": "856b75baea82eb19fd4475376b4dd47ce8ff2a666b5161a7269c7256d4119c2e",
+          "Chiesa di Sant'Orsola:soN": "4219f475cf80f48f5250d98ee568dc6f7a084589f6b65f2d909537e467a9b70e",
+          "Chiesa di Sant'Orsola:tile": "0d60d391f5736d71ee087877f430bd6477f36f29a328c40260c59e17926750e1",
+          "Chiesa di Sant'Orsola:soF": "8ccaceee3aca24394272c9fb3a4089765e9272f90b5f3f800eee49a79a094006",
+          "Chiesa di Sant'Orsola:balus": "dcd25f1487053483b80cc5c49eba45ffa3f7e40eb6e67186e86dfc2c358a4972",
+          "Chiesa di Sant'Orsola:tufa": "444611186f24aaf23a486885fae2da95202d7cdf482301418bc9ada7b2b42d38",
+          "Chiesa di Sant'Orsola:dark": "fb25ca409a9c23151ee10b49c84adeb1816ea7f98e07c31953a5baa6c01d9098",
+          "Chiesa di Sant'Orsola:lead": "8f91a89892c763c7a5c12ab97c7a6af142186ee965d036819d9bf9b5c38c8c48"
+        },
+        "canvases": []
+      },
+      "Chiesa della Madonna del Lume": {
+        "placement": "6831dc3765b786cc86d47b4610fba8a725e2f7e70598c468600d7fdec1520221",
+        "userData": "19feb043a877db1402b5c5b8c59aadecda04e60f26066e9cdcce2bf98b223755",
+        "batchOrder": "346cde78bdce77f7c8726408871aae8447afb0a8e8e9f47162a251bae2ad8a49",
+        "meshes": {
+          "Chiesa della Madonna del Lume:luB": "7d2d41a03bdcf694543d3712941f177df7f65dad6cdf1e359257d83afc709946",
+          "Chiesa della Madonna del Lume:flat": "b96e98454657d22c2701db0c2d5a9e98d6ae20a2a2ba9aa314f4183b89f90d71",
+          "Chiesa della Madonna del Lume:luN": "d0c0c7fc19b247f6983a7ae0f5b73b7bb449919208a67a6c28ad0a6281bbf83b",
+          "Chiesa della Madonna del Lume:tile": "a08fb41f6cb08adb2d7358e47f02e39646f22ece72fc5ce7efc14f269927dc0a",
+          "Chiesa della Madonna del Lume:luF": "91e5741a4b1e0d39eaf569252d830ecb3da7fd94008396e4bf117045bf7dc83b"
+        },
+        "canvases": []
+      },
+      "Chiesa di Sant'Antonio di Padova": {
+        "placement": "ec78d61369074494ea5af0283f2b8d186a4e15fd20bcbef7681534bf7dcd89f9",
+        "userData": "743f55ebf576efb1fcc9482189b988cea1a9c17d7678e19f1b98423a4aaa7d3a",
+        "batchOrder": "d7cf90297d837d755ed3d915e8ddf35d168f9a2d0b224eec18760c356796d0df",
+        "meshes": {
+          "Chiesa di Sant'Antonio di Padova:anB": "48ad1a24e9ebdfdb30df451923bd14939b0dcfb70698ca853238889d296b03eb",
+          "Chiesa di Sant'Antonio di Padova:flat": "42243b1dd6a7729fa1e6c33f1bdbc8c7d5778904e0009d69fae1e796557f5624",
+          "Chiesa di Sant'Antonio di Padova:anN": "3a9322848ad21dce8ca7bcf18e0e6bebebe6bde706e6e987ab0d770d78ddd68f",
+          "Chiesa di Sant'Antonio di Padova:tile": "549b505f49d00b1153ef50a5374493fc6643015474c48fa0ce27cc9b41486ff4",
+          "Chiesa di Sant'Antonio di Padova:anF": "6450247a55f6fbb1ae43f4b05e06c6aa47c7970c081b4c2001b6f74da33fc35f"
+        },
+        "canvases": []
+      },
+      "Chiesa di Santa Maria della Grotta al Cassaro": {
+        "placement": "28c58cd194af3b6e0791978c89e0990c180d8eb5816c252d3f5b5198c207ffcd",
+        "userData": "e223bbe5b5101a68816b267698fb68048a435d581f3f324fcda987768cac1efb",
+        "batchOrder": "fc5bcdc0b47dbcf6b7b066ea09c9b7e120131e5fc9a7612f9ab211fda5583626",
+        "meshes": {
+          "Chiesa di Santa Maria della Grotta al Cassaro:grB": "0545c9c92df9b60445576b8c71079f97349f412a6e14e45e86963a01cd7939ad",
+          "Chiesa di Santa Maria della Grotta al Cassaro:flat": "a6b97517254ede0a9c829a09023eb900aad288dffb7beaa636529a5113b36c25",
+          "Chiesa di Santa Maria della Grotta al Cassaro:grF": "7df17f829612135ab1b2a7db71b7e2b0343b7485007089ac1927685b62cbe463",
+          "Chiesa di Santa Maria della Grotta al Cassaro:balus": "dea085388990cabb38cf307d656ae1a75114892b89e7fa627dc3bf7f2198ae7d",
+          "Chiesa di Santa Maria della Grotta al Cassaro:rail": "e7be584006a07cedd621f985e200f8481c6af32cf22c030aa4a2125c8b11e8a9"
         },
         "canvases": []
       },

@@ -167,12 +167,17 @@ async function geographicFingerprints() {
     'Chiesa di San Nicolo da Tolentino', 'Chiesa di San Mattia e Noviziato dei Crociferi',
     "Chiesa di Sant'Antonio abate", 'Chiesa di Santa Maria di Valverde',
   ]);
+  const bandedChurchNames = new Set([
+    "Chiesa di Sant'Orsola", 'Chiesa della Madonna del Lume',
+    "Chiesa di Sant'Antonio di Padova", 'Chiesa di Santa Maria della Grotta al Cassaro',
+  ]);
   const result = {};
   for (const name of modules) {
     const sites = name === 'lmc-port' ? CITY_LANDMARKS.filter(site => site.name === 'Floating dock')
       : name === 'lmc-batchA' ? CITY_LANDMARKS.filter(site => paintedChurchNames.has(site.name))
       : name === 'lmc-batchB' ? CITY_LANDMARKS.filter(site => masonryChurchNames.has(site.name))
       : name === 'lmc-batchC' ? CITY_LANDMARKS.filter(site => terracedChurchNames.has(site.name))
+      : name === 'lmc-batchD' ? CITY_LANDMARKS.filter(site => bandedChurchNames.has(site.name))
       : name === 'lmc-r2-p1' ? R2_P1
       : name === 'lmc-r2-p2' ? R2_P2
       : [...new Set(Object.values(await import('../../src/' + name + '.js')).flat().filter(site => active.has(site)))];
@@ -247,7 +252,7 @@ async function urbanFamilyFingerprints() {
 }
 
 const geography = process.argv.includes('--geography');
-// R2_P2, Batch C and Batch B were captured at 4005f15, 779bba0 and 57a32dd with their original renderers.
+// R2_P2 and Batches C, B and D were captured at 4005f15, 779bba0, 57a32dd and 0822d9f with their original renderers.
 const palaceChurchMonumentReference = palaceChurchMonument && JSON.parse(readFileSync(new URL(
   './fixtures/palace-church-monument-78ffa66.json', import.meta.url,
 ), 'utf8'));

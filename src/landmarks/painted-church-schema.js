@@ -2,14 +2,15 @@ import { hasOwn, isFiniteTuple, isHexColor, isPositive, validateFields } from '.
 
 const painters = new Set(['santa-ninfa', 'san-matteo', 'sant-anna', 'la-gancia',
   'san-nicolo-tolentino', 'san-mattia-crociferi', 'sant-antonio-abate', 'santa-maria-valverde',
-  'san-giorgio-genovesi', 'santa-maria-nova', 'sant-eulalia-catalani', 'san-sebastiano']);
-const materials = new Set(['flat', 'stone', 'dark', 'tufa', 'bronze', 'marble', 'tile']);
+  'san-giorgio-genovesi', 'santa-maria-nova', 'sant-eulalia-catalani', 'san-sebastiano',
+  'sant-orsola', 'madonna-del-lume', 'sant-antonio-padova', 'santa-maria-grotta-cassaro']);
+const materials = new Set(['flat', 'stone', 'dark', 'tufa', 'bronze', 'marble', 'tile', 'balus', 'lead', 'rail']);
 const pathSizes = { moveTo: 2, lineTo: 2, bezierCurveTo: 6, quadraticCurveTo: 4 };
 const frameSizes = { translate: 3, yaw: 1, roll: 1, world: 4 };
 const ornamentFields = {
   bounds: ['bounds', 'uvHeight', 'height'], box: ['at', 'size', 'roll'], cylinder: ['at', 'upper', 'lower', 'height', 'segments'],
   pyramid: ['at', 'size'], sphere: ['at', 'radius', 'segments', 'stretchY', 'stretchZ'], statue: ['at', 'height'],
-  panel: ['size', 'uvScale'], extrude: ['path', 'holes', 'depth', 'curveSegments'], prism: ['outline', 'bottom', 'top'],
+  panel: ['size', 'uvScale'], extrude: ['at', 'path', 'holes', 'depth', 'curveSegments'], prism: ['outline', 'bottom', 'top'],
   cone: ['radius', 'height', 'segments'], gable: ['wall', 'width', 'depth', 'top', 'rise', 'overhang', 'wallTint'],
 };
 const bounded = value => Number.isFinite(value) && Math.abs(value) <= 100000;
@@ -57,7 +58,8 @@ function validateOrnament(ornament, path, materialKeys, fail) {
       (ornament.height !== undefined && !dimension(ornament.height))) fail(path, 'world bounds require a height reference');
     return;
   }
-  if (ornamentFields[kind].includes('at') && !tuple(ornament.at, 3)) fail(path + '.at', 'expected local X/Y/Z coordinates');
+  if ((ornament.at !== undefined || ['box', 'pyramid', 'sphere', 'statue', 'cylinder'].includes(kind)) &&
+    !tuple(ornament.at, 3)) fail(path + '.at', 'expected local X/Y/Z coordinates');
   if ((kind === 'box' || kind === 'pyramid') && (!tuple(ornament.size, 3) || !ornament.size.every(dimension))) {
     fail(path + '.size', 'expected positive bounded dimensions');
   }
@@ -100,13 +102,14 @@ export function validatePaintedChurch(church, fail) {
   if (terrainSamples !== undefined && (!Array.isArray(terrainSamples) || !terrainSamples.length || terrainSamples.length > 32 ||
     !terrainSamples.every(point => tuple(point, 2)))) fail('church.terrainSamples', 'expected facade-local terrain probes');
   if (nave !== undefined) {
-    validateFields(nave, ['top', 'halfWidth', 'back', 'rise', 'bounds', 'quarterTurn'], 'church.nave', fail);
+    validateFields(nave, ['top', 'halfWidth', 'back', 'rise', 'bounds', 'quarterTurn', 'reverseDepth'], 'church.nave', fail);
     const bounds = nave.bounds;
     const valid = bounds === undefined ? dimension(nave.halfWidth) && bounded(nave.back) && nave.back < -1.6 &&
-      nave.quarterTurn === undefined && nave.top >= eaves
+      nave.quarterTurn === undefined && nave.reverseDepth === undefined && nave.top >= eaves
       : tuple(bounds, 4) && bounds[0] < bounds[1] && bounds[2] > bounds[3] && bounds[2] < 0 &&
         nave.halfWidth === undefined && nave.back === undefined && nave.top > eaves &&
-        (nave.quarterTurn === undefined || typeof nave.quarterTurn === 'boolean');
+        (nave.quarterTurn === undefined || typeof nave.quarterTurn === 'boolean') &&
+        (nave.reverseDepth === undefined || typeof nave.reverseDepth === 'boolean');
     if (!dimension(nave.top) || !dimension(nave.rise) || !valid) fail('church.nave', 'expected a nave extending behind the facade');
   }
   if (clip !== undefined && (!bounded(clip) || clip > 0)) fail('church.clip', 'expected a nonpositive facade clipping plane');
@@ -125,16 +128,18 @@ export function validatePaintedChurch(church, fail) {
       });
     }
   } else {
-    const pilastered = wall?.style === 'pilastered';
-    const palette = pilastered ? ['base', 'trim', 'highlight'] : ['base', 'trim', 'foot'];
-    validateFields(wall, pilastered ? ['style', ...palette] : palette, 'church.wall', fail);
+    const bayProfile = ['pilastered', 'banded-bay'].includes(wall?.style);
+    const palette = bayProfile ? ['base', 'trim', 'highlight'] : ['base', 'trim', 'foot'];
+    validateFields(wall, bayProfile ? ['style', ...palette] : palette, 'church.wall', fail);
     if (!palette.every(key => isHexColor(wall[key]))) fail('church.wall', 'expected a three-color wall palette');
   }
-  if (nave?.bounds && wall.style !== 'pilastered') fail('church.nave', 'offset naves require a pilastered wall palette');
-  if (sidePainter !== undefined && sidePainter !== 'antonio-side') fail('church.sidePainter', 'unknown painted side');
+  if (nave?.bounds && !['pilastered', 'banded-bay'].includes(wall.style)) fail('church.nave', 'offset naves require a bay wall palette');
+  if (nave?.quarterTurn && wall.style === 'banded-bay') fail('church.nave.quarterTurn', 'expected a facade-aligned nave');
+  if (sidePainter !== undefined && !['antonio-side', 'grotta-side'].includes(sidePainter)) fail('church.sidePainter', 'unknown painted side');
   if (terrace !== undefined) {
     validateFields(terrace, ['setback', 'lift', 'railing'], 'church.terrace', fail);
-    if (!dimension(terrace.setback) || !dimension(terrace.lift) || terrace.railing !== 'antonio-rail') fail('church.terrace', 'invalid raised facade');
+    if (!dimension(terrace.setback) || !(dimension(terrace.lift) || terrace.lift === 0) ||
+      (terrace.railing !== undefined && terrace.railing !== 'antonio-rail')) fail('church.terrace', 'invalid facade setback or lift');
   }
   if (extraSolids !== undefined) {
     if (!Array.isArray(extraSolids) || extraSolids.length > 16) fail('church.extraSolids', 'expected bounded occluders');
@@ -151,9 +156,10 @@ export function validatePaintedChurch(church, fail) {
     fail('church.facade', 'expected a known procedural paint and positive bounded dimensions');
   }
   const path = facade.path;
-  if (!Array.isArray(path) || path.length < 4 || path.length > 128 || !path.every((row, i) =>
-    Array.isArray(row) && (i === 0 ? row[0] === 'moveTo' : ['lineTo', 'bezierCurveTo'].includes(row[0])) &&
-    tuple(row.slice(1), row[0] === 'bezierCurveTo' ? 6 : 2))) fail('church.facade.path', 'invalid closed facade profile');
+  if (!validPath(path) || path.length < 4 || path[0][0] !== 'moveTo' ||
+    path.slice(1).some(([command]) => !['lineTo', 'quadraticCurveTo', 'bezierCurveTo'].includes(command))) {
+    fail('church.facade.path', 'invalid closed facade profile');
+  }
   if (path[0][1] !== path.at(-1).at(-2) || path[0][2] !== path.at(-1).at(-1)) {
     fail('church.facade.path', 'the facade profile must close at its first point');
   }

@@ -104,7 +104,7 @@ function parts(items, materials, footprint, regions, field, fail) {
       'cabin-atlas': [],
       sphere: ['at', 'atElevation', 'radius', 'segments', 'yScale', 'zScale'],
       cone: ['at', 'radius', 'height', 'segments', 'pitch', 'roll', 'yaw'],
-      'profile-panel': ['at', 'outline', 'segments', 'uvScale', 'uvOffset'],
+      'profile-panel': ['at', 'outline', 'segments', 'uvScale', 'uvOffset', 'yaw'],
       'notched-wall': ['at', 'left', 'bottom', 'crest', 'opening', 'control', 'door', 'depth', 'segments', 'uvScale', 'uvOffset'],
       'hip-roof': ['eaves', 'ridge', 'eaveHeight', 'ridgeHeight', 'faces'],
       rail: ['size'], 'arch-relief': ['width', 'height', 'depth', 'segments'],
@@ -196,7 +196,8 @@ function parts(items, materials, footprint, regions, field, fail) {
       if (![item.width, item.height, item.depth].every(isPositive) || item.height < item.width / 2 ||
         !positiveInt(item.segments) || item.segments > 128) fail(path, 'invalid arched relief dimensions');
     } else if (kind === 'profile-panel') {
-      if (!ring(item.outline) || !positiveInt(item.segments) || item.segments > 128) fail(path, 'invalid bounded planar profile');
+      if (!ring(item.outline) || !positiveInt(item.segments) || item.segments > 128 ||
+        (item.yaw !== undefined && (!item.at || !finite(item.yaw)))) fail(path, 'invalid bounded planar profile');
     } else if (kind === 'notched-wall') {
       if (!finite(item.left) || !finite(item.bottom) || !ring(item.crest) || !vector(item.opening, 4) ||
         !vector(item.door, 3) || !isUnitInterval(item.control) || !positiveInt(item.segments) || item.segments > 128 ||
@@ -375,7 +376,7 @@ export function validateLandmarkPackage(definition, fail) {
   }
   if (definition.elevation.footprint && !footprint) fail('elevation.footprint', 'expected a footprint');
   if (definition.elevation.base) fail('elevation.base', 'the model elevation cannot depend on itself');
-  if (definition.materialLibrary !== undefined && !['monument-atlas', 'coastal-facades', 'historic-gate', 'ruined-masonry', 'round-two-gates'].includes(definition.materialLibrary)) {
+  if (definition.materialLibrary !== undefined && !['monument-atlas', 'coastal-facades', 'historic-gate', 'ruined-masonry', 'round-two-gates', 'tower-arches'].includes(definition.materialLibrary)) {
     fail('materialLibrary', 'unknown landmark material library');
   }
   const materialKeys = new Set(['flat', 'stone', 'plaster', 'tufa', 'marble', 'tile', 'lead', 'red', 'earth', 'rock', 'dark', 'rail']);
@@ -391,6 +392,7 @@ export function validateLandmarkPackage(definition, fail) {
     for (const key of ['grFront', 'grWing', 'grVault']) materialKeys.add(key);
   }
   if (definition.materialLibrary === 'ruined-masonry') materialKeys.add('g2Rubble');
+  if (definition.materialLibrary === 'tower-arches') materialKeys.add('g2Cubula');
   if (definition.materialLibrary === 'round-two-gates') {
     materialKeys.add('g1VicF');
     materialKeys.add('g1LeoF');

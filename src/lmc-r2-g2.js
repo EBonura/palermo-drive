@@ -34,6 +34,7 @@ import * as THREE from 'three';
 import { getLandmarkPackage, landmarkPackage } from './landmarks/package-builder.js';
 import { area, broken, defRubble, ragged } from './landmarks/ruined-masonry.js';
 import { PI, bx, box, cyl, sphere, lathe, extrude, prism, part, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, pairsOf, initShared, noiseDots, streaks, RNG } from './lmc-kit.js';
+import { pointed } from './landmarks/tower-arch-materials.js';
 import { FP } from './landmark-footprints.js';
 import { TREE_CLEAR } from './tree-clear.js';
 
@@ -49,70 +50,6 @@ const openSegs = (p) => p.slice(1).map((b, i) => [p[i][0], p[i][1], b[0], b[1]])
 const lid = (pts, y, c, key = 'flat') => { const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], -p[1]))), g = new THREE.ShapeGeometry(s); g.rotateX(-PI / 2); g.translate(0, y, 0); part(key, g, { c, noao: true }); };
 // a thin dark opening laid on a wall: world point of the wall (x, z), outward normal (nx, nz)
 const slit = (x, y, z, nx, nz, w, h, c = '#2e2822') => bx('flat', frame(x, y, z, nx, nz), -w / 2, w / 2, 0, h, -0.1, 0.06, { c, noao: true });
-
-// =====================================================================================================
-// La Cubula
-// =====================================================================================================
-const CU = FP.osmR3714638Part0;
-const CUW = 8.7, CUH = 8.0, CUS = 2.9;   // side, wall height, springing of the arches
-const CUBIG = { a: 2.85, h: 6.3 }, CUSM = { a: 1.65, h: 5.1 };
-// a pointed arch as points from the left foot to the right foot
-function pointed(a, h, y0 = CUS, y = 0, n = 7) {
-  const r = h - y0, c = Math.max(0, (r * r - a * a) / (2 * a)), R = a + c, top = Math.atan2(r, -c), out = [[-a, y]];
-  for (let i = 0; i <= n; i++) { const t = PI + (top - PI) * i / n; out.push([c + R * Math.cos(t), y0 + R * Math.sin(t)]); }
-  for (let i = n - 1; i >= 0; i--) out.push([-out[i + 1][0], out[i + 1][1]]);
-  out.push([a, y]);
-  return out;
-}
-function cubulaFace(g, w, h) {
-  const sx = w / CUW, sy = h / CUH, X = x => (x + CUW / 2) * sx, Y = y => h - y * sy, r = RNG(7211);
-  g.fillStyle = '#76634a'; g.fillRect(0, 0, w, h);
-  for (let y = 0; y < CUH; y += 0.34) for (let x = -CUW / 2 - r(); x < CUW / 2;) {
-    const bw = 0.5 + r() * 0.6; g.fillStyle = `hsl(${31 + r() * 7},${20 + r() * 14}%,${43 + r() * 17}%)`; g.fillRect(X(x) + 0.5, Y(y + 0.34) + 0.5, bw * sx - 1, 0.34 * sy - 1); x += bw;
-  }
-  const path = (a, hh) => { g.beginPath(); pointed(a, hh, CUS, 0, 10).forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); };
-  // the ring of voussoirs and its mouldings
-  g.save(); path(CUBIG.a + 0.42, CUBIG.h + 0.5); g.closePath(); g.clip(); g.fillStyle = 'rgba(206,176,134,0.35)'; g.fillRect(0, Y(CUH), w, h - Y(CUS));
-  g.strokeStyle = 'rgba(62,46,28,0.6)'; g.lineWidth = 1;
-  for (const s of [-1, 1]) for (let i = 0; i <= 15; i++) { const t = i / 15 * 1.12, ox = s * 0.55, px = ox - s * Math.cos(t) * 4.2, py = CUS + Math.sin(t) * 4.2; g.beginPath(); g.moveTo(X(ox - s * Math.cos(t) * 1.5), Y(CUS + Math.sin(t) * 1.5)); g.lineTo(X(px), Y(py)); g.stroke(); }
-  g.restore();
-  for (const [a, hh, t, col] of [[CUBIG.a + 0.42, CUBIG.h + 0.5, 0.09, '#6d573a'], [CUBIG.a + 0.3, CUBIG.h + 0.36, 0.07, '#ead9b8'], [CUBIG.a, CUBIG.h, 0.14, '#6d573a'], [2.25, 5.72, 0.07, '#7a6344'], [CUSM.a + 0.1, CUSM.h + 0.12, 0.1, '#e3d0ab']]) { path(a, hh); g.strokeStyle = col; g.lineWidth = Math.max(1, t * sx); g.stroke(); }
-  const gt = g.createLinearGradient(0, 0, 0, Y(5.6)); gt.addColorStop(0, 'rgba(60,52,42,0.35)'); gt.addColorStop(1, 'rgba(60,52,42,0)'); g.fillStyle = gt; g.fillRect(0, 0, w, Y(5.6));
-  streaks(g, w, h, 34, 7212, 0.2, 50, '58,46,34'); noiseDots(g, w, h, 900, 2, 7213, ['rgba(60,44,28,0.2)', 'rgba(250,236,205,0.18)']);
-}
-function buildCubula() {
-  initShared(); defMat('g2Cubula', 256, 232, [CUW, CUH], cubulaFace);
-  const pts = pairsOf(CU.p), gr = groundRange(pts), y0 = gr.lo, cx = -2128.45, cz = 1020.65, H2 = CUW / 2;
-  begin(y0);
-  const C = mul(tr(cx, y0, cz), rotY(Math.atan2(0.9, 8.85)));
-  const outline = (a) => pointed(a.a, a.h);
-  for (let k = 0; k < 4; k++) {
-    const M = mul(C, rotY(k * PI / 2));
-    const wall = (half, a, base = 0) => shapeOf([[-half, base], ...outline(a).map(q => [q[0], Math.max(base, q[1])]), [half, base], [half, CUH], [-half, CUH]]);
-    face('g2Cubula', M, wall(H2, CUBIG), H2, CUW, CUH);
-    // the recessed ring between the outer and the inner arch
-    const big = outline(CUBIG), sm = outline(CUSM);
-    face('g2Cubula', M, shapeOf([...sm, ...big.slice().reverse()]), H2 - 0.28, CUW, CUH, H2, { c: '#e9ddc8' });
-    // the soffits
-    for (const [line, z0, z1, col] of [[big, H2 - 0.28, H2, '#a38a64'], [sm, H2 - 1.15, H2 - 0.28, '#8f7857']]) {
-      const P = [line.map(q => [q[0], q[1], z0]), line.map(q => [q[0], q[1], z1])];
-      const W = P.map(r => r.map(q => V(...q).applyMatrix4(M).toArray()));
-      const mid = V(0, 3, (z0 + z1) / 2).applyMatrix4(M), a = V(...W[0][1]), n = V(...W[0][2]).sub(a).cross(V(...W[1][2]).sub(a));
-      gridMesh('flat', W, (i, j) => [j, i], { flip: n.dot(mid.sub(a)) < 0, c: col, noao: true });
-    }
-    // the inner face of the wall, seen through the arches
-    face('g2Cubula', mul(M, mul(tr(0, 0, H2 - 1.15), rotY(PI))), wall(H2 - 1.15, CUSM), 0, CUW, CUH, H2, { c: '#9c8c72' });
-    // the cornice
-    bx('flat', M, -H2 - 0.1, H2 + (k % 2 ? -0.02 : 0.1), CUH - 0.3 - (k % 2) * 0.01, CUH + 0.04 - (k % 2) * 0.01, H2 - 0.1, H2 + 0.1, { c: '#bda884', noao: true });
-  }
-  bx('flat', C, -H2 + 0.05, H2 - 0.05, CUH - 0.08, CUH + 0.1, -H2 + 0.05, H2 - 0.05, { c: '#c98f7e', noao: true });
-  // the vault seen from underneath
-  const g = new THREE.PlaneGeometry(CUW - 2.3, CUW - 2.3); g.rotateX(PI / 2); part('flat', g, { M: C, p: [0, 6.3, 0], c: '#6a5b47', noao: true });
-  lathe('flat', [[2.72, 0], [2.72, 0.35], [2.68, 0.9], [2.45, 1.6], [2.02, 2.2], [1.4, 2.68], [0.7, 2.96], [0.01, 3.06]], 18, { M: C, p: [0, CUH + 0.08, 0], c: '#a9453b', noao: true });
-  const o = end('La Cubula');
-  o.userData.solids = [[CU.p, null, y0 + CUH]];
-  return o;
-}
 
 // =====================================================================================================
 // Castellaccio di Monreale
@@ -338,7 +275,7 @@ TREE_CLEAR.push([-2128.4, 1020.6, 9.5], [-2128.8, 1008, 6],
   ...getLandmarkPackage(DENTRO).placement.clearTrees.map(circle => circle.slice()));
 
 export const R2_G2 = [
-  { name: 'La Cubula', x: -2128, z: 1021, radius: 20, skipIds: [CU.id], build: buildCubula },
+  landmarkPackage('landmark-la-cubula'),
   { name: 'Castellaccio di Monreale', x: -7579, z: 3560, radius: 60, skipIds: [CA.id], build: buildCastellaccio },
   { name: "Castello dell'Uscibene", x: -2881, z: 991, radius: 20, skipIds: [US.id], build: buildUscibene, walls: uscWalls() },
   landmarkPackage('landmark-torre-addaura'),

@@ -3,6 +3,8 @@ export const sculpturalPartFields = {
   limb: ['ends', 'radii', 'segments'],
   ellipsoid: ['at', 'radii', 'detail', 'pitch', 'roll'],
   torus: ['at', 'radius', 'tube', 'segments', 'pitch', 'yaw', 'roll'],
+  'horizontal-plane': ['at', 'size', 'up'],
+  'profile-strip': ['outline', 'depths', 'inside'],
   'extruded-polygon': ['at', 'outline', 'depth', 'segments', 'close', 'pitch', 'yaw', 'roll', 'archedHoles', 'keepUv', 'uvScale'],
 };
 
@@ -20,6 +22,10 @@ const valid = {
   ellipsoid: item => tuple(item.at, 3) && tuple(item.radii, 3) && item.radii.every(dimension) && count(item.detail, 0, 3),
   torus: item => tuple(item.at, 3) && dimension(item.radius) && dimension(item.tube) && item.tube < item.radius &&
     tuple(item.segments, 2) && item.segments.every(value => count(value, 3, 128)),
+  'horizontal-plane': item => tuple(item.size, 2) && item.size.every(dimension) && typeof item.up === 'boolean',
+  'profile-strip': item => Array.isArray(item.outline) && count(item.outline.length, 3, 128) &&
+    item.outline.every(point => tuple(point, 2)) && tuple(item.depths, 2) && item.depths[0] !== item.depths[1] &&
+    tuple(item.inside, 3) && item.noAo !== false,
   'extruded-polygon': item => Array.isArray(item.outline) && count(item.outline.length, 3, 128) &&
     item.outline.every(point => tuple(point, 2)) && dimension(item.depth) &&
     (item.segments === undefined || count(item.segments, 1, 128)) && (item.close === undefined || typeof item.close === 'boolean') &&

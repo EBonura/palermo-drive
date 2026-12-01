@@ -4,6 +4,7 @@ import {
   paintAshlar, pairsOf, prism, pyramid, rotY, sphere, statue, streaks, tr,
 } from '../lmc-kit.js';
 import { FP } from '../landmark-footprints.js';
+import { bandedFacadePainters, paintBandedWall, paintGrSide } from './banded-church-painters.js';
 import { masonryFacadePainters, paintChurchBay } from './masonry-church-painters.js';
 import { paintAnSide, paintAntonioRail, paintPilasteredWall, pilasteredFacadePainters } from './terraced-church-painters.js';
 
@@ -146,7 +147,9 @@ const painters = {
   'la-gancia': paintGancia,
   ...pilasteredFacadePainters,
   ...masonryFacadePainters,
+  ...bandedFacadePainters,
 };
+const sidePainters = { 'antonio-side': paintAnSide, 'grotta-side': paintGrSide };
 
 const facadeSamples = [[-6, 1.5], [6, 1.5], [0, 3]];
 function churchFrame({ origin, normal, terrainSamples = facadeSamples }, terrain) {
@@ -219,8 +222,10 @@ export function buildPaintedChurch(definition, { terrain, footprints = FP, onlyG
   const { base, matrix, toWorld } = churchFrame(definition.church, terrain);
   const at = (x, y, z) => mul(matrix, tr(x, y, z));
   const ashlarBay = wall.style === 'ashlar-bay';
-  const frontKey = key + 'Front', bodyKey = key + (ashlarBay ? 'Wall' : 'Body');
-  const naveKey = nave?.bounds ? key + 'Nave' : bodyKey;
+  const bandedBay = wall.style === 'banded-bay';
+  const frontKey = key + (bandedBay ? 'F' : 'Front');
+  const bodyKey = key + (bandedBay ? 'B' : ashlarBay ? 'Wall' : 'Body');
+  const naveKey = nave?.bounds ? key + (bandedBay ? 'N' : 'Nave') : bodyKey;
   const naveHeight = nave ? nave.top - eaves : 0;
   const setback = terrace?.setback ?? 0;
   const solids = [];
@@ -228,13 +233,15 @@ export function buildPaintedChurch(definition, { terrain, footprints = FP, onlyG
   initShared();
   defMat(frontKey, ...facade.texture, [facade.width, facade.height],
     (g, w, h) => painters[facade.painter](g, w, h, facade.width, facade.height));
-  const bodyPaint = sidePainter ? paintAnSide : ashlarBay ? (g, w, h) => paintChurchBay(g, w, h, wall, seed)
+  const bodyPaint = sidePainter ? sidePainters[sidePainter] : ashlarBay ? (g, w, h) => paintChurchBay(g, w, h, wall, seed)
+    : bandedBay ? (g, w, h) => paintBandedWall(g, w, h, eaves, seed, wall)
     : wall.style === 'pilastered' ? (g, w, h) => paintPilasteredWall(g, w, h, eaves, false, seed, wall)
       : (g, w, h) => paintWall(g, w, h, eaves, seed, wall);
   const bodyHeight = wall.height ?? eaves;
   defMat(bodyKey, 128, 256, [wall.width ?? 4.5, bodyHeight], bodyPaint);
   if (nave?.bounds) defMat(naveKey, 128, 256, [4.5, naveHeight],
-    (g, w, h) => paintPilasteredWall(g, w, h, naveHeight, true, seed + 10, wall));
+    bandedBay ? (g, w, h) => paintBandedWall(g, w, h, naveHeight, seed + 20, wall)
+      : (g, w, h) => paintPilasteredWall(g, w, h, naveHeight, true, seed + 10, wall));
   begin(base);
   const naveFront = -1.6;
   if (onlyGroup === undefined) {
@@ -252,14 +259,15 @@ export function buildPaintedChurch(definition, { terrain, footprints = FP, onlyG
     if (nave) {
       const [x0, x1, z0, z1] = nave.bounds ?? [-nave.halfWidth, nave.halfWidth, naveFront, nave.back];
       const naveScale = nave.bounds ? naveHeight : eaves;
-      if (nave.top > eaves) bx(naveKey, matrix, x0, x1, eaves, nave.top, z0, z1, { uvo: [0, -(base + eaves) / naveScale] });
+      if (nave.top > eaves) bx(naveKey, matrix, x0, x1, eaves, nave.top,
+        nave.reverseDepth ? z1 : z0, nave.reverseDepth ? z0 : z1, { uvo: [0, -(base + eaves) / naveScale] });
       const center = at(nave.bounds ? (x0 + x1) / 2 : 0, 0, (z0 + z1) / 2);
-      const roofFrame = nave.bounds ? mul(center, nave.quarterTurn ? rotY(PI / 2) : tr(0, 0, 0)) : center;
+      const roofFrame = nave.bounds && !bandedBay ? mul(center, nave.quarterTurn ? rotY(PI / 2) : tr(0, 0, 0)) : center;
       const width = nave.bounds ? x1 - x0 : nave.halfWidth * 2, depth = z0 - z1;
       gable('tile', naveKey, roofFrame, nave.quarterTurn ? depth : width, nave.quarterTurn ? width : depth,
         nave.top, nave.rise, { ov: 0.35, c: '#b8744f', wc: wall.base });
       const rear = [toWorld(x0, z1), toWorld(x1, z1)], front = [toWorld(x0, z0), toWorld(x1, z0)];
-      const ring = nave.bounds ? [...front, ...rear.reverse()] : [...rear, ...front.reverse()];
+      const ring = nave.bounds && !nave.reverseDepth ? [...front, ...rear.reverse()] : [...rear, ...front.reverse()];
       solids.push([ring.flat(), null, base + nave.top + nave.rise]);
     }
     for (const item of beforeFacade ?? []) emitOrnament(item, matrix, terrain, base, emitParts);

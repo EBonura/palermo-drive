@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PI, extrude, part } from '../lmc-kit.js';
+import { PI, extrude, gridMesh, part } from '../lmc-kit.js';
 
 const up = new THREE.Vector3(0, 1, 0), direction = new THREE.Vector3(), rotation = new THREE.Quaternion();
 
@@ -57,6 +57,21 @@ export const sculpturalPartEmitters = {
     const geometry = new THREE.TorusGeometry(item.radius, item.tube, ...item.segments);
     part(item.material, geometry, options);
     geometry.dispose();
+  },
+  'horizontal-plane'(item, options) {
+    const geometry = new THREE.PlaneGeometry(...item.size).rotateX(item.up ? -Math.PI / 2 : Math.PI / 2);
+    part(item.material, geometry, options);
+    geometry.dispose();
+  },
+  'profile-strip'(item, { M, c }) {
+    const matrix = M ?? new THREE.Matrix4();
+    const [near, far] = item.depths;
+    const rows = [near, far].map(depth => item.outline.map(([x, y]) =>
+      new THREE.Vector3(x, y, depth).applyMatrix4(matrix).toArray()));
+    const [a, b, d] = [rows[0][1], rows[0][2], rows[1][2]].map(point => new THREE.Vector3(...point));
+    const midpoint = new THREE.Vector3(...item.inside).applyMatrix4(matrix);
+    const flip = b.sub(a).cross(d.sub(a)).dot(midpoint.sub(a)) < 0;
+    gridMesh(item.material, rows, (i, j) => [j, i], { flip, c, noao: true });
   },
   'extruded-polygon'(item, options) {
     const [first, ...rest] = item.outline;

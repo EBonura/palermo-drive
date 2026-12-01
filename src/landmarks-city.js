@@ -29,7 +29,6 @@ import { CARMINE } from './lmc-carmine.js';
 import { SANTA_TERESA } from './lmc-santateresa.js';
 import { PIETA } from './lmc-pieta.js';
 import { MAGIONE } from './lmc-magione.js';
-import { BATCH_D } from './lmc-batchD.js';
 import { BATCH_E } from './lmc-batchE.js';
 import { BATCH_F } from './lmc-batchF.js';
 import { BATCH_G } from './lmc-batchG.js';
@@ -90,7 +89,10 @@ export const CITY_LANDMARKS = [
   landmarkPackage('landmark-church-san-mattia-crociferi'),
   landmarkPackage('landmark-church-sant-antonio-abate'),
   landmarkPackage('landmark-church-santa-maria-valverde'),
-  ...BATCH_D,
+  landmarkPackage('landmark-church-sant-orsola'),
+  landmarkPackage('landmark-church-madonna-del-lume'),
+  landmarkPackage('landmark-church-sant-antonio-padova'),
+  landmarkPackage('landmark-church-santa-maria-grotta-cassaro'),
   GESU, TEATINI, SANTA_CITA, MARTORANA, CARMINE, SANTA_TERESA, PIETA, MAGIONE, 
   ...PIAZZA, ...PIAZZA2,
   SAN_DOMENICO, SAN_FRANCESCO, SANT_AGOSTINO, SALVATORE, SANT_IGNAZIO, POSTE,
