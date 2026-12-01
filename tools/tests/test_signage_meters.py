@@ -68,22 +68,45 @@ class MeterParserTests(unittest.TestCase):
         script = r"""
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { createHash } = require('node:crypto');
+const { createRequire } = require('node:module');
+(async () => {
 const src = fs.readFileSync(process.argv[1], 'utf8');
-class Color {
-  constructor(hex = '#ffffff') { const n = parseInt(hex.slice(1), 16); this.r = (n >> 16) / 255; this.g = (n >> 8 & 255) / 255; this.b = (n & 255) / 255; }
-}
-class BufferGeometry {
-  constructor() { this.attributes = {}; }
-  setAttribute(k, v) { this.attributes[k] = v; }
-  computeVertexNormals() { this.normalsComputed = true; }
-}
-class Float32BufferAttribute { constructor(a, size) { this.array = a; this.itemSize = size; this.count = a.length / size; } }
-const THREE = { Color, BufferGeometry, Float32BufferAttribute };
+const THREE = { ...createRequire(path.resolve(path.dirname(process.argv[1]), '../tools/build/package.json'))('three') };
 const builder = src.slice(src.indexOf('class MB {'), src.indexOf('// ------------------------------------------------------------------ models'));
-const model = src.slice(src.indexOf('// A parking ticket meter,'), src.indexOf('// Bollards, benches'));
-const geometry = new Function('THREE', `const TAU = Math.PI * 2, C = h => new THREE.Color(h), MODELS = {}; ${builder}
-const def = (name, mb) => { MODELS[name] = mb.geo(); }; ${model} return MODELS.meter;`)(THREE);
-assert.ok(geometry && geometry.normalsComputed);
+const hash = src.match(/^const hash3 = .*;$/m)[0];
+const MeshBuilder = new Function('THREE', `const TAU = Math.PI * 2; ${hash} ${builder} return MB;`)(THREE);
+const { registerStreetFurniture } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'props/street-furniture.js')));
+const { PrimitiveModelBuilder } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'geometry/primitive-model.js')));
+const compiler = new PrimitiveModelBuilder(MeshBuilder, hex => new THREE.Color(hex));
+assert.throws(() => compiler.build('invalid', [['constructor']]), /Unknown primitive/);
+assert.throws(() => compiler.build('invalid', [['box', 0, '0', 0, 1, 1, 1, '#fff']]), /Invalid arguments/);
+assert.throws(() => compiler.build('invalid', [['front', 2, 0, 1, 1, 0, '#fff']]), /Invalid front face/);
+const triangle = [['face', '#fff', [[0, 0, 0], [1, 0, 0], [0, 1, 0]]]];
+assert.equal(compiler.build('triangle', triangle).geo().attributes.position.count, 3);
+assert.equal(triangle[0][1], '#fff', 'compilation preserves the recipe');
+const models = {};
+registerStreetFurniture(MeshBuilder, hex => new THREE.Color(hex), (name, mesh) => { models[name] = mesh.geo(); });
+// Position, color and normal snapshots from the production model definitions at 72ff61f.
+const baseline = {
+  meter: '170de4a48810877379a36dce5d4a3173bffd78e9515a25dde599468a097be885',
+  bollard: '07b13167aeb3385a13d61ba3c2e7ee9819466a23dfcdfe8188310d7eff1753e7',
+  bench: 'd8e321d07a9cfd2d06a6ab39c056dffb15f7cd2204a959d600c68cdb685a5210',
+  fontanella: '939fde7a7c7c5ebab0e0ebafee2377b7f228a9dd05e190e7284e744b6fae927c',
+  hydrant: '2c936bf7de970d410f2ff514dfbd1b633ba2622c5393c3b8443fee0cbd566a11',
+  phone: '98a84d86c3fcf4cb9be52b782e12fc1303a206bc230e64a274791142b91410a0',
+  postbox: 'a907c92f135d1dfac79c31a8b75fe593b2a6a15a15b3819a3abcab4c13200c82',
+  cabinet: 'a3d3cef26c16f672bbe4ae1310fdbaafef76bd80c8818d6f9efe1ba2e721f9e5',
+};
+assert.deepEqual(Object.keys(models), Object.keys(baseline));
+for (const [name, model] of Object.entries(models)) {
+  const attributes = Object.values(model.attributes).map(attribute => [...Float32Array.from(attribute.array)]);
+  assert.equal(createHash('sha256').update(JSON.stringify(attributes)).digest('hex'), baseline[name], name);
+}
+const geometry = models.meter;
+assert.ok(geometry.attributes.normal);
 const p = geometry.attributes.position, c = geometry.attributes.color;
 assert.equal(p.count, c.count);
 assert.equal(p.count % 3, 0);
@@ -151,6 +174,7 @@ assert.equal(parent.children[0].geometry, geometry);
 assert.deepEqual(parent.children[0].matrices, [[2, 9, 3], [4, 10, 5]]);
 assert.ok(parent.children[0].bounded);
 assert.equal(built.value.total, 2);
+})().catch(error => { console.error(error); process.exitCode = 1; });
 """
         result = subprocess.run([shutil.which("node"), "-e", script,
                                  os.path.join(TOOLS, "..", "src", "props.js")],

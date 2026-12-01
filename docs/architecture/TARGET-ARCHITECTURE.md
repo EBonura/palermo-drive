@@ -80,7 +80,7 @@ Use the following checks before merging the pilot:
 
 1. Compare position, normal, color and UV attributes, any index, bounds and triangle counts before and after the extraction. Include the same source tile and seed. Use `?keepgeo` with the tile hash harness where the world upload path releases CPU copies. A meter-specific assertion can inspect the live `prop_meter` instance geometry. [Tile hash harness](../../tools/perf/tilehash.mjs)
 2. Visit at least one original mapped meter and one position corrected to a baked kerb. Compare the day and night views from the same camera. Approach from both directions on foot and in a vehicle. Reload and drive across the tile boundary to check batch release, and check that another resident instance retains its shared geometry. [Signage survey](../../tools/build/signage-survey.mjs) · [Signage smoke](../../tools/build/signage-smoke.mjs)
-3. Run the production build and compare matched startup and drive runs with fixed viewport, time, weather and browser settings. Capture tile build time, frame P50/P95/P99, long frames, draw calls, triangles and memory. Investigate a repeated frame P95 increase above the established tolerance in the signage benchmark protocol. Treat mobile emulation as a viewport and CPU comparison. A physical phone can establish mobile GPU performance. [Build](../../tools/build/build.mjs) · [Startup measurement](../../tools/build/measure.mjs) · [Engine benchmark](../../tools/build/enginebench.mjs) · [Benchmark protocol](../SIGNAGE.md#benchmark-protocol)
+3. Run the production build and compare matched startup and drive runs with fixed viewport, time, weather and browser settings. Capture tile build time, frame P50/P95/P99, long frames, draw calls, triangles and memory. Investigate repeated increases above 3% for frame P95 or startup and above 5% for JS heap, once the change exceeds observed variation. Treat mobile emulation as a viewport and CPU comparison. A physical phone can establish mobile GPU performance. [Build](../../tools/build/build.mjs) · [Existing performance tools](../PERF.md)
 4. Repeat a context-loss and restore case and confirm the same meter model renders after tiles recover. Compare one standard renderer run with `?engine=off` to distinguish a resource ownership regression from the lean renderer's scene or shadow handling. [Context handling](../../src/glcontext.js) · [Renderer diagnostics](../PERF-ENGINE.md#commands)
 
 ## Later candidates
@@ -150,3 +150,19 @@ export function bindKeyboard(target, keys, handleActions) {
 ```
 
 The examples are design sketches. The performance and lifecycle acceptance criteria apply once each change has been built and measured.
+
+## Street furniture catalog boundary
+
+The pilot groups eight existing models in one catalog and registers them through the current prop system. The shared primitive builder validates each operation before passing it to the existing mesh writer. The catalog is a synchronous JavaScript module containing data arrays, so the raw development server and bundled game use the same path. Placement, collision, batching and materials continue to use the existing systems. The geometry test compares position, color and normal snapshots against `72ff61f`. [Street furniture catalog](../../src/props/street-furniture.js) · [Primitive model builder](../../src/geometry/primitive-model.js)
+
+Recipes express stable dimensions, colors and ordered operations such as a box, face or prism. Keep model-local coordinates in the catalog and world coordinates in the existing tile records. A new cabinet variant needs a catalog entry with its box dimensions and finish. A new part type needs one reusable operation in the builder.
+
+JavaScript owns behavior and algorithms, including signal animation and procedural façade generation. Detailed static meshes can use GLB through an existing loader where it fits. Check both loading paths before changing the catalog's file format. They should validate the same data without requiring per-object requests.
+
+| Family | Catalog inputs | Existing runtime owner |
+| --- | --- | --- |
+| Furniture | Local parts, palette and later a collider preset | Prop registry and tile placement |
+| Vehicles | Body profile, wheelbase, wheel placements and a physics preset key | Shared vehicle model code, with traffic and player controllers attaching their own behavior |
+| Signage | Shape, size, graphic key and support type | Sign catalog, atlas, placement and tile batches |
+
+Use the family that already owns a resource to register it. The primitive builder can serve a vehicle body without owning steering. The signage adapter can compile a board recipe with atlas coordinates without coupling the board to a vehicle or introducing a second renderer.

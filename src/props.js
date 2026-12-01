@@ -4,6 +4,7 @@
 // bucketed into 250 m cells so frustum culling still works.
 import * as THREE from 'three';
 import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from './foot-collisions.js';
+import { registerStreetFurniture } from './props/street-furniture.js';
 import { groundY, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas } from './core.js';
 import { paintAtlas, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS, DW as POSTER_DW, DH as POSTER_DH } from './adverts.js';   // the thirteen adverts on the billboards
 import { NIGHT } from './daynight.js';   // (read only: its shared night uniform lights the billboards)
@@ -235,48 +236,10 @@ ape('ape', false); ape('apetaxi', true);
   def('utility_pole', mb, { tint: true });
 }
 
-// A parking ticket meter, front +z. One shared vertex-coloured geometry for all mapped meters.
-{
-  const mb = new MB(), steel = C('#727d82'), blue = C('#28678f');
-  const dark = C('#20282b'), white = C('#e5e5d7');
-  mb.box(-0.20, 0, -0.16, 0.20, 0.055, 0.16, dark, 0.8, 1, false);
-  mb.box(-0.14, 0.055, -0.13, 0.14, 0.82, 0.13, steel, 0.75, 1, false);
-  mb.box(-0.21, 0.82, -0.18, 0.21, 1.44, 0.18, blue, 0.78, 1, false);
-  mb.frust(1.44, [-0.21, -0.18, 0.21, 0.18], 1.50, [-0.17, -0.14, 0.17, 0.14], steel, 0.9, 1, false);
-  const face = (left, bottom, right, top, color, z = 0.183) =>
-    mb.face(color, [[left, bottom, z], [right, bottom, z], [right, top, z], [left, top, z]]);
-  face(-0.17, 0.88, 0.17, 1.20, steel);
-  face(-0.132, 1.075, 0.132, 1.165, dark, 0.185);
-  face(-0.106, 1.099, 0.106, 1.143, C('#7f9f92'), 0.187);
-  face(-0.115, 0.932, 0.115, 0.977, dark, 0.185);
-  face(-0.09, 0.928, 0.09, 0.940, white, 0.187);
-  face(-0.073, 1.235, -0.037, 1.409, white);
-  face(-0.037, 1.371, 0.075, 1.409, white);
-  face(0.039, 1.329, 0.075, 1.371, white);
-  face(-0.037, 1.293, 0.075, 1.329, white);
-  def('meter', mb);
-}
+registerStreetFurniture(MB, C, def);
 
-// Bollards, benches, hydrants, phone, post box, cabinet, signals, bus stop
+// Traffic signals, bus stops, shelters and monuments.
 {
-  const mb = new MB();
-  mb.prism(0, 0, 0, 0.82, 0.09, 0.08, 5, C('#55585a'));
-  def('bollard', mb);
-  const bn = new MB(), wood = C('#8b6a45'), iron = C('#2a2c2e');   // bench facing +z
-  bn.box(-0.9, 0.42, -0.2, 0.9, 0.46, 0.22, wood, 0.9, 1); bn.box(-0.9, 0.55, -0.22, 0.9, 0.9, -0.17, wood, 0.9, 1);
-  for (const s of [-0.8, 0.8]) { bn.box(s - 0.03, 0, -0.2, s + 0.03, 0.42, 0.2, iron, 1, 1, false); bn.box(s - 0.03, 0.42, -0.24, s + 0.03, 0.9, -0.17, iron, 1, 1, false); }
-  def('bench', bn);
-  const fw = new MB();   // a Palermo fontanella: a green cast-iron column with a tap and a stone foot
-  fw.box(-0.26, 0, -0.26, 0.26, 0.14, 0.26, C('#8d9094'), 0.8, 1); fw.prism(0, 0, 0.14, 0.9, 0.15, 0.11, 8, C('#2f4a3a'));
-  fw.prism(0, 0, 1.0, 1.08, 0.17, 0.17, 8, C('#2f4a3a')); fw.box(-0.035, 0.66, 0.1, 0.035, 0.74, 0.3, C('#b8bdc0'), 1, 1); fw.box(-0.2, 0.4, 0.12, 0.2, 0.44, 0.34, C('#7d8286'), 1, 1);
-  def('fontanella', fw);
-  const hy = new MB(); hy.prism(0, 0, 0, 0.7, 0.07, 0.07, 6, C('#a8282a')); hy.lump(0, 0.74, 0, 0.1, 0.08, 0.1, C('#a8282a'), 0, 0, 0.9);
-  def('hydrant', hy);
-  const ph = new MB(); ph.box(-0.45, 0, -0.45, 0.45, 2.3, 0.45, C('#8a8f93'), 0.8, 1);
-  ph.face(C('#2a343a'), [[-0.3, 0.9, 0.46], [0.3, 0.9, 0.46], [0.3, 2.1, 0.46], [-0.3, 2.1, 0.46]]); def('phone', ph);
-  const pb = new MB(); pb.box(-0.2, 0.0, -0.2, 0.2, 0.9, 0.2, C('#b3262a'), 0.8, 1); pb.box(-0.23, 0.9, -0.23, 0.23, 1.15, 0.23, C('#b3262a'), 0.9, 1);
-  pb.box(-0.25, 1.0, 0.0, 0.25, 1.1, 0.24, C('#222'), 1, 1, false); def('postbox', pb);
-  const cb = new MB(); cb.box(-0.45, 0, -0.2, 0.45, 1.45, 0.2, C('#8d8f8e'), 0.8, 1); def('cabinet', cb);
   // Traffic signals (src/signals.js): an Italian head is a dark housing with three round lenses of 25 cm under tunnel visors, red on top, on a white-bordered backplate.
   // Poles stand at the right kerb of the approach and the heads face the traffic coming (+z); on wide roads a mast arm carries one more head over the lanes (Corso
   // Calatafimi has them). The lens vertices carry attributes (lamp 1 red, 2 amber, 3 green, and the lens centre) that the material of the heads (signalMaterial) lights.

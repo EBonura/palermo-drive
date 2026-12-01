@@ -1,0 +1,57 @@
+const finite = Number.isFinite;
+const hexColor = value => typeof value === 'string' && /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(value);
+const boolean = value => typeof value === 'boolean';
+const rect = value => Array.isArray(value) && value.length === 4 && value.every(finite);
+const points = value => Array.isArray(value) && value.length >= 3 && value.every(point =>
+  Array.isArray(point) && (point.length === 3 || point.length === 4) && point.every(finite));
+const prismOptions = value => value && typeof value === 'object' && !Array.isArray(value) &&
+  Object.entries(value).every(([key, option]) =>
+    (['k0', 'k1', 'rot'].includes(key) && finite(option)) || (['cap', 'bot'].includes(key) && boolean(option)));
+
+const meshOperations = new Map([
+  ['box', [[finite, finite, finite, finite, finite, finite, hexColor], [finite, finite, boolean]]],
+  ['frust', [[finite, rect, finite, rect, hexColor], [finite, finite, boolean]]],
+  ['prism', [[finite, finite, finite, finite, finite, finite, n => Number.isInteger(n) && n >= 3, hexColor], [prismOptions]]],
+  ['lump', [[finite, finite, finite, finite, finite, finite, hexColor], [finite, finite, finite, finite]]],
+  ['face', [[hexColor, points], [finite]]],
+  ['front', [[finite, finite, finite, finite, finite, hexColor], []]],
+]);
+
+/**
+ * Compile a model-local primitive recipe into the caller's mesh builder.
+ * The domain registry owns the resulting shared model and its lifecycle.
+ */
+export class PrimitiveModelBuilder {
+  constructor(MeshBuilder, createColor) {
+    this.MeshBuilder = MeshBuilder;
+    this.createColor = createColor;
+  }
+
+  build(name, parts) {
+    if (!Array.isArray(parts) || parts.length === 0) throw new TypeError(`Empty model recipe for ${name}`);
+    const mesh = new this.MeshBuilder();
+    for (const [index, part] of parts.entries()) {
+      if (!Array.isArray(part)) throw new TypeError(`Invalid primitive in ${name} part ${index + 1}`);
+      const [operation, ...args] = part;
+      const signature = meshOperations.get(operation);
+      if (!signature) throw new TypeError(`Unknown primitive ${operation} in ${name} part ${index + 1}`);
+      const [required, optional] = signature;
+      if (args.length < required.length || args.length > required.length + optional.length ||
+          !args.every((value, i) => (required[i] ?? optional[i - required.length])(value))) {
+        throw new TypeError(`Invalid arguments for ${operation} in ${name} part ${index + 1}`);
+      }
+      const colorIndex = required.indexOf(hexColor);
+      args[colorIndex] = this.createColor(args[colorIndex]);
+      if (operation === 'front') {
+        const [left, bottom, right, top, z, fill] = args;
+        if (left >= right || bottom >= top) {
+          throw new TypeError(`Invalid front face in ${name} part ${index + 1}`);
+        }
+        mesh.face(fill, [[left, bottom, z], [right, bottom, z], [right, top, z], [left, top, z]]);
+      } else {
+        mesh[operation](...args);
+      }
+    }
+    return mesh;
+  }
+}
