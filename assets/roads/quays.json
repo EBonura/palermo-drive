@@ -1,0 +1,30 @@
+{
+  "ground": { "blend": 8, "dredge": 6, "seaFloor": -2.4 },
+  "surfaces": { "lift": 0.02, "wallSink": 0.2, "textureMetres": 4, "stone": "#c9c4b6", "iron": "#2d2f33" },
+  "coping": { "inset": 0.22, "sink": 0.02, "extension": 0.02, "height": 0.26, "width": 0.45 },
+  "bollard": {
+    "first": 3, "spacing": 20, "minimumEdge": 3, "inset": 1, "segments": 8,
+    "base": [0.24, 0.5], "cap": [0.32, 0.12]
+  },
+  "deckTexture": {
+    "size": [128, 128], "background": "#9d9a92",
+    "specks": { "count": 700, "size": 2.5, "colors": ["rgba(60,58,52,0.10)", "rgba(235,230,215,0.10)"] },
+    "joint": { "color": "rgba(50,48,44,0.45)", "width": 1.5, "inset": 0.75 }
+  },
+  "wallTexture": {
+    "size": [128, 256], "background": "#8c8a82",
+    "specks": { "count": 500, "size": 3, "colors": ["rgba(50,48,42,0.12)", "rgba(230,225,210,0.10)"] },
+    "course": { "color": "rgba(40,38,34,0.55)", "width": 2, "height": 32, "length": 64 },
+    "waterline": { "start": 0.62, "depth": 0.38, "colors": ["rgba(40,70,40,0)", "rgba(36,66,38,0.7)"] }
+  },
+  "materials": {
+    "deck": { "roughness": 0.95, "polygonOffset": true, "polygonOffsetFactor": -2, "polygonOffsetUnits": -2 },
+    "wall": { "roughness": 0.95 },
+    "fittings": { "vertexColors": true, "roughness": 0.8, "metalness": 0.1 }
+  },
+  "freight": {
+    "bounds": [500, -3300, 1300, -1900],
+    "container": { "size": [6.1, 2.6, 2.44], "palette": ["#b5452f", "#2f5f8f", "#d8a62b", "#3f7a52", "#8a8d92", "#c9c4b6", "#a2351f", "#274a6b"] },
+    "crane": { "height": 38, "gauge": 15, "legOffsets": [1.5, -13], "palette": ["#2d5f9c", "#8a8f95", "#3a3d42"] }
+  }
+}

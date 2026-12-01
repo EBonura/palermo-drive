@@ -37,10 +37,12 @@ export const groundY = (x, z) => {
   return inNear(x, z) ? nearH(x, z) : farH(x, z);
 };
 
+const cellKey = (ix, iz) => ix * 100003 + iz;
+
 // Rectangular buckets preserve cell and insertion order, including repeated visits to a segment spanning several cells.
 export class SegmentBuckets {
   constructor(cell) { this.cell = cell; this.m = new Map(); }
-  key(ix, iz) { return ix * 100003 + iz; }
+  key(ix, iz) { return cellKey(ix, iz); }
   insertSegment(seg, x0, z0, x1, z1, keys) {
     const c = this.cell;
     for (let ix = Math.floor(Math.min(x0, x1) / c); ix <= Math.floor(Math.max(x0, x1) / c); ix++)
@@ -60,6 +62,44 @@ export class SegmentBuckets {
       for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) { const a = this.m.get(this.key(ix, iz)); if (a) for (let i = 0; i < a.length; i++) if (fn(a[i])) return true; }
     return false;
   }
+}
+
+// Wrapped occupancy counts reject empty terrain queries before the exact cell lookup.
+const wrapCell = (ix, iz) => (ix & 63) | ((iz & 63) << 6);
+export class TerrainBuckets {
+  constructor(cell) { this.cell = cell; this.buckets = new Map(); this.hits = new Uint16Array(4096); }
+  get size() { return this.buckets.size; }
+  at(ix, iz) { return this.buckets.get(cellKey(ix, iz)); }
+  mayContain(ix, iz) { return this.hits[wrapCell(ix, iz)] !== 0; }
+  add(x0, z0, x1, z1, item) {
+    const c = this.cell;
+    for (let ix = Math.floor(Math.min(x0, x1) / c); ix <= Math.floor(Math.max(x0, x1) / c); ix++) {
+      for (let iz = Math.floor(Math.min(z0, z1) / c); iz <= Math.floor(Math.max(z0, z1) / c); iz++) {
+        const key = cellKey(ix, iz);
+        let bucket = this.buckets.get(key);
+        if (!bucket) {
+          bucket = [];
+          bucket.hit = wrapCell(ix, iz);
+          this.buckets.set(key, bucket);
+          this.hits[bucket.hit]++;
+        }
+        bucket.push(item);
+      }
+    }
+  }
+  remove(matches) {
+    for (const [key, bucket] of this.buckets) {
+      let write = 0;
+      for (const item of bucket) if (!matches(item)) bucket[write++] = item;
+      if (write) bucket.length = write;
+      else { this.buckets.delete(key); this.hits[bucket.hit]--; }
+    }
+  }
+}
+
+export function detachOwnedGeometry(group) {
+  group.removeFromParent();
+  group.traverse(object => object.geometry?.dispose());
 }
 
 

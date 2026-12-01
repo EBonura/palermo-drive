@@ -1,11 +1,11 @@
-// Direction signs on the fast roads (tools/expressway_signs.py reads the OSM `destination` tags of the motorway and slip road ways into src/expressway-signs.js).
+// Direction signs on the fast roads (tools/expressway_signs.py reads OSM destination tags into assets/roads/expressway-signs.json).
 // A green roadside board on two posts near the start of a slip road that has a destination, and an overhead gantry over a carriageway whose way has `destination:lanes` (or a
 // destination), a panel per run of lanes with the same text. Place names and refs are OSM's; the sizes, colours and heights are design values. One merged mesh per tile on one shared
 // material (a text atlas, drawn the first time a sign is built); the posts are wall segments (src/fences.js registers them). ?nosigns turns them off.
 import * as THREE from 'three';
 import { rasterMask, groundY } from './core.js';
 import { hwOf, probeEdge } from './expressway.js';
-import SIGNS from './expressway-signs.js';
+import SIGNS from '../assets/roads/expressway-signs.json' with { type: 'json' };
 
 const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nosigns');
 const hh = Math.hypot, AS = 2048;

@@ -18,9 +18,10 @@
 // Secret spot: LANDMARK_ZONES. Falling off the Ponte Corleone (Viale Regione Siciliana over the Oreto, next to Baby Luna) fires
 // window event 'pd-landmark' with { id: 'baby-luna-jump', x, z, fall } once per fall, and calls the listeners of onLandmarkEvent().
 import * as THREE from 'three';
-import { Buf, hooks } from './core.js';
+import { Buf, detachOwnedGeometry, hooks, TerrainBuckets } from './core.js';
 import { TEX } from './streets.js';
 import { concreteMaterial } from './wall-tex.js';
+import profiles from '../assets/roads/structures.json' with { type: 'json' };
 
 export const LANDMARK_ZONES = [
   // OSM ways 81030481 and 81030484 (Viale Regione Siciliana Sud Est, bridge=yes, layer 1), 40 to 50 m from the bar Baby Luna (way 81030476).
@@ -30,13 +31,12 @@ export const LANDMARK_ZONES = [
 const listeners = new Set();
 export const onLandmarkEvent = fn => { listeners.add(fn); return () => listeners.delete(fn); };
 
-const RIVER_DIG = 0.9;                 // metres the river channel is cut under the floor of the valley
-const RISE = 5.4, RAMP = 28;           // flyovers: clearance above the road below, and the length of each ramp
-const DIP = 2.7, DIP_FLAT = 6, DIP_RAMP = 42;   // a road that passes under a flyover (rec.ud, its line and ground, from the bake) sinks DIP m, level for DIP_FLAT m beyond the deck's edge and back to the ground over DIP_RAMP m: the deck then climbs RISE - DIP, not RISE
-const END_OPEN = 12, END_OPEN_RISE = 1.0;   // flyover ends: no parapet collider within END_OPEN m of an end until the deck stands END_OPEN_RISE m above its starting line
-const PLATEAU = 9, RAMP_LOCAL = 36;    // a long flyover (rec.oc, the metres along it where roads pass under it) is lifted only this far from each crossing, then falls back over RAMP_LOCAL m to follow the ground
-const CLEAR_IN = 12;                   // a long viaduct's clearance over the ground (0.4 m) eases in over this many metres from each end
-const SLAB = 0.9, KERB = 0.15, PARAPET_H = 1.0, SIDEWALK = 1.2, PARAPET_W = 0.5;
+const { dig: RIVER_DIG, waterLift: WATER_UP } = profiles.river;
+const { rise: RISE, rampLength: RAMP, dipDepth: DIP, dipFlatLength: DIP_FLAT, dipRampLength: DIP_RAMP,
+  clearParapetLength: END_OPEN, clearParapetRise: END_OPEN_RISE, crossingPlateau: PLATEAU,
+  crossingRampLength: RAMP_LOCAL, groundClearanceLength: CLEAR_IN } = profiles.flyover;
+const { slabThickness: SLAB, kerbHeight: KERB, parapetHeight: PARAPET_H, sidewalkWidth: SIDEWALK, parapetWidth: PARAPET_W,
+  apronLength: APRON, apronSink: APRON_DEEP, apronClearance: APRON_MAX } = profiles.deck;
 const CELL = 24;
 const hh = (a, b) => Math.hypot(a, b);
 
@@ -44,16 +44,7 @@ const hh = (a, b) => Math.hypot(a, b);
 let walls = null, rawGround = null, inTiles = () => true;
 const S = new Map();                   // id -> structure state
 const byTile = new Map();              // tile key -> Set of ids
-const hits = m => { m.hit = new Uint16Array(4096); return m; }, hk = (ix, iz) => (ix & 63) | ((iz & 63) << 6);   // per grid, how many filled cells fall on each of 4096 slots: carve() is asked thousands of times a frame, nearly always far from any trench, and a zero here answers without the map
-const levelGrid = hits(new Map()), chanGrid = hits(new Map());
-const ck = (ix, iz) => ix * 100003 + iz;
-function gridAdd(grid, x0, z0, x1, z1, item) {
-  for (let ix = Math.floor(Math.min(x0, x1) / CELL); ix <= Math.floor(Math.max(x0, x1) / CELL); ix++)
-    for (let iz = Math.floor(Math.min(z0, z1) / CELL); iz <= Math.floor(Math.max(z0, z1) / CELL); iz++) { const k = ck(ix, iz); let a = grid.get(k); if (!a) { grid.set(k, a = []); a.h = hk(ix, iz); grid.hit[a.h]++; } a.push(item); }
-}
-function gridDel(grid, id) {
-  for (const [k, a] of grid) { let w = 0; for (let i = 0; i < a.length; i++) if (a[i].id !== id) a[w++] = a[i]; if (w) a.length = w; else { grid.delete(k); grid.hit[a.h]--; } }
-}
+const levelGrid = new TerrainBuckets(CELL), chanGrid = new TerrainBuckets(CELL);
 
 // inTiles(x, z): is there a world tile at (x, z)? Beyond the tiles the ground is the coarse far grid and the hills drawn over it, which no structure follows: the
 // pieces of a structure built there stood in the air or sank into the hillside (the tunnel t71512408 at 480 m runs out of the tiles at z 8000, and its far
@@ -89,8 +80,9 @@ const yAt = (st, s) => { // linear along the polyline
 };
 
 // tunnel floor: level between the portals where the ground above is a hill, dipping where the ground is flat (an underpass), see floorOf
-const TUN_H = 5.2, TUN_ROOF = 0.8, TUN_SLOPE = 0.1, TUN_COVER = TUN_H + 0.6;   // ceiling height, roof thickness of a flat underpass, steepest ramp, ground-over-floor that counts as covered
-const XC_ALONG = 1.5, XC_MARGIN = 0.5;   // a road over a tunnel (rec.xc): the floor is kept TUN_COVER + XC_MARGIN under its ground (rec.xg) across its width plus XC_ALONG each side
+const { clearanceHeight: TUN_H, roofThickness: TUN_ROOF, maximumSlope: TUN_SLOPE, coverMargin,
+  crossingApproach: XC_ALONG, crossingDepthMargin: XC_MARGIN, retainingWallThickness: CUT_T, parapetHeight: CUT_PAR } = profiles.tunnel;
+const TUN_COVER = TUN_H + coverMargin;
 
 // The roads that cross over a tunnel at ground level (rec.xc, and the lowest ground round each, rec.xg, from the bake). Where the floor is not deep enough under
 // one of them, the cutting of the tunnel's mouth takes that road's ground away: a short underpass dips only in its middle, so a road crossing it off centre
@@ -158,8 +150,7 @@ function underRoads(st) {
 // terrain mesh is cut along the walls (cutPieces, src/world.js) and so are the street layers (src/streets.js), and buildTunnel draws the walls, the floor of
 // the ramps and a concrete headwall over every portal.
 const PG_STEP = 4;                     // rec.pg: a sample every PG_STEP m of the tunnel's baked line (tools/structures.py)
-const CUT_T = 0.5, CUT_PAR = 1.0;      // retaining wall thickness; parapet over the ground at the top of a deep cutting (a shallow one gets less)
-const cutGrid = hits(new Map());
+const cutGrid = new TerrainBuckets(CELL);
 const lin = (xs, ys, s) => {   // piecewise linear, held at the ends
   const n = xs.length; if (!n) return undefined; if (s <= xs[0]) return ys[0]; if (s >= xs[n - 1]) return ys[n - 1];
   let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (xs[m] <= s) a = m; else b = m; }
@@ -228,7 +219,7 @@ const inQuad = (q, x, z) => { const p = q.pl; return p[0] * x + p[1] * z <= p[2]
 const quadFloor = (q, x, z) => q.fa + (q.fb - q.fa) * Math.max(0, Math.min(1, ((x - q.ax) * q.dx + (z - q.az) * q.dz) / q.l2));
 // is (x, z) on the floor of another tunnel's open cutting (the walls of two cuttings side by side, the carriageways of the Viale over Via Emily Balch, stand in each other's road)
 function inOtherCut(id, x, z) {
-  const a = cutGrid.get(ck(Math.floor(x / CELL), Math.floor(z / CELL))); if (!a) return false;
+  const a = cutGrid.at(Math.floor(x / CELL), Math.floor(z / CELL)); if (!a) return false;
   for (const q of a) {
     if (q.id === id || x < q.bx0 || x > q.bx1 || z < q.bz0 || z > q.bz1) continue;
     const t = ((x - q.ax) * q.dx + (z - q.az) * q.dz) / q.l2; if (t < 0 || t > 1) continue;
@@ -238,7 +229,7 @@ function inOtherCut(id, x, z) {
 }
 // is (x, z) within the walls of an open cutting?
 export function inCut(x, z) {
-  const a = cutGrid.size ? cutGrid.get(ck(Math.floor(x / CELL), Math.floor(z / CELL))) : null; if (!a) return false;
+  const a = cutGrid.size ? cutGrid.at(Math.floor(x / CELL), Math.floor(z / CELL)) : null; if (!a) return false;
   for (const q of a) if (x >= q.bx0 && x <= q.bx1 && z >= q.bz0 && z <= q.bz1 && inQuad(q, x, z)) return true;
   return false;
 }
@@ -246,7 +237,7 @@ export function inCut(x, z) {
 export function cutTouches(x0, z0, x1, z1) {
   if (!cutGrid.size) return false;
   for (let ix = Math.floor(x0 / CELL); ix <= Math.floor(x1 / CELL); ix++) for (let iz = Math.floor(z0 / CELL); iz <= Math.floor(z1 / CELL); iz++) {
-    const a = cutGrid.get(ck(ix, iz)); if (a) for (const q of a) if (q.bx1 >= x0 && q.bx0 <= x1 && q.bz1 >= z0 && q.bz0 <= z1) return true;
+    const a = cutGrid.at(ix, iz); if (a) for (const q of a) if (q.bx1 >= x0 && q.bx0 <= x1 && q.bz1 >= z0 && q.bz0 <= z1) return true;
   }
   return false;
 }
@@ -269,7 +260,7 @@ export function cutPieces(ax, az, bx, bz, cx, cz) {
   const x0 = Math.min(ax, bx, cx), x1 = Math.max(ax, bx, cx), z0 = Math.min(az, bz, cz), z1 = Math.max(az, bz, cz);
   let qs = null;
   for (let ix = Math.floor(x0 / CELL); ix <= Math.floor(x1 / CELL); ix++) for (let iz = Math.floor(z0 / CELL); iz <= Math.floor(z1 / CELL); iz++) {
-    const a = cutGrid.get(ck(ix, iz)); if (a) for (const q of a) if (q.bx1 >= x0 && q.bx0 <= x1 && q.bz1 >= z0 && q.bz0 <= z1) (qs || (qs = new Set())).add(q);
+    const a = cutGrid.at(ix, iz); if (a) for (const q of a) if (q.bx1 >= x0 && q.bx0 <= x1 && q.bz1 >= z0 && q.bz0 <= z1) (qs || (qs = new Set())).add(q);
   }
   if (!qs) return null;
   let out = [[ax, az, bx, bz, cx, cz]], hit = false; const ins = [];
@@ -328,7 +319,7 @@ export function registerStructs(d, key) {
     for (let k = 0; k + 1 < n; k++) {
       const e = { id: rec.id, x0: p[2 * k], z0: p[2 * k + 1], x1: p[2 * k + 2], z1: p[2 * k + 3], y0: st.ys[k], y1: st.ys[k + 1], hw: r.w / 2 - PARAPET_W - 0.1, st, tun: r.k === 't' };
       e.dx = e.x1 - e.x0; e.dz = e.z1 - e.z0; e.l2 = e.dx * e.dx + e.dz * e.dz || 1;
-      gridAdd(levelGrid, e.x0 - e.hw, e.z0 - e.hw, e.x1 + e.hw, e.z1 + e.hw, e);
+      levelGrid.add(e.x0 - e.hw, e.z0 - e.hw, e.x1 + e.hw, e.z1 + e.hw, e);
     }
     // terrain: river trench under a bridge, cutting at a tunnel's mouths
     const chans = [];
@@ -339,11 +330,11 @@ export function registerStructs(d, key) {
       st.bed = Math.min(...chans.map(c => c.bedY[c.si]));
     } else if (r.k === 't' && (st.cut = cutPath(st))) for (const q of st.cut.quads) {   // the open cutting at its mouths, walled (not beyond the tiles, where no wall is drawn: see initStructs)
       if (!inTiles(q.ax, q.az) || !inTiles(q.ax + q.dx, q.az + q.dz)) continue;
-      st.carve = true; gridAdd(cutGrid, q.bx0, q.bz0, q.bx1, q.bz1, q);
+      st.carve = true; cutGrid.add(q.bx0, q.bz0, q.bx1, q.bz1, q);
     }
     if (r.k === 'b' && r.ov && r.ud && r.oc && r.ud.length === r.oc.length) for (const u of r.ud) chans.push(makeChannel(r.id, u.p, u.w, 0, null, Infinity, 'dip', r, u.f, u));
     st.chans = chans;
-    for (const c of chans) { st.carve = true; gridAdd(chanGrid, c.bx0, c.bz0, c.bx1, c.bz1, c); }
+    for (const c of chans) { st.carve = true; chanGrid.add(c.bx0, c.bz0, c.bx1, c.bz1, c); }
     fresh.push(st);
   }
   for (const st of fresh) addWalls(st);   // after every deck of the tile is a level, so that a parapet can tell when it stands in another deck's lane
@@ -359,7 +350,8 @@ export function unregisterStructs(key) {
     const st = S.get(id); if (!st) continue;
     st.tiles.delete(key);
     if (st.tiles.size) continue;
-    S.delete(id); gridDel(levelGrid, id); gridDel(chanGrid, id); gridDel(cutGrid, id);
+    const ownsSegment = segment => segment.id === id;
+    S.delete(id); levelGrid.remove(ownsSegment); chanGrid.remove(ownsSegment); cutGrid.remove(ownsSegment);
     if (walls) walls.removeTile('s' + id);
     disposeMeshes(st);
   }
@@ -415,16 +407,15 @@ function nearest(c, x, z) {
 }
 // noCut: leave the tunnels' open cuttings out (the terrain mesh of a full detail tile, which is cut away there instead: src/world.js)
 export function carve(x, z, y, noCut) {
-  const ix = Math.floor(x / CELL), iz = Math.floor(z / CELL), h = hk(ix, iz), ch = chanGrid.hit[h] !== 0, cu = !noCut && cutGrid.hit[h] !== 0;
+  const ix = Math.floor(x / CELL), iz = Math.floor(z / CELL), ch = chanGrid.mayContain(ix, iz), cu = !noCut && cutGrid.mayContain(ix, iz);
   if (!ch && !cu) return y;
-  const cell = ck(ix, iz);
-  const a = ch ? chanGrid.get(cell) : null;
+  const a = ch ? chanGrid.at(ix, iz) : null;
   if (a) for (const c of a) {
     if (x < c.bx0 || x > c.bx1 || z < c.bz0 || z > c.bz1) continue;
     const bh = nearest(c, x, z), w = Math.max(0, c.d - c.hw) * 0.9;
     if (bh + w < y) y = bh + w;
   }
-  const q = cu ? cutGrid.get(cell) : null;
+  const q = cu ? cutGrid.at(ix, iz) : null;
   if (q) for (const c of q) {   // a tunnel's open cutting: the floor within its walls, the ground untouched outside them
     if (x < c.bx0 || x > c.bx1 || z < c.bz0 || z > c.bz1 || !inQuad(c, x, z)) continue;
     const f = quadFloor(c, x, z); if (f < y) y = f;
@@ -436,7 +427,7 @@ export function carve(x, z, y, noCut) {
 // yRef: where the car is now (its ball height); the answer is the highest deck or tunnel floor not more than a step above it, or NaN.
 export function levelY(x, z, yRef) {
   if (levelGrid.size === 0) return NaN;
-  const a = levelGrid.get(ck(Math.floor(x / CELL), Math.floor(z / CELL))); if (!a) return NaN;
+  const a = levelGrid.at(Math.floor(x / CELL), Math.floor(z / CELL)); if (!a) return NaN;
   let best = NaN;
   for (const e of a) {
     const t = ((x - e.x0) * e.dx + (z - e.z0) * e.dz) / e.l2;
@@ -455,7 +446,7 @@ export const topY = (x, z) => levelY(x, z, 1e9);
 // ---------- walls (parapets, tunnel lining) ----------
 // is (x, z) inside the lane of another deck within 2.6 m of the height y (the level tolerance of a parapet, src/vehicle-sphere.js)?
 function inOtherLane(id, x, z, y) {
-  const a = levelGrid.get(ck(Math.floor(x / CELL), Math.floor(z / CELL))); if (!a) return false;
+  const a = levelGrid.at(Math.floor(x / CELL), Math.floor(z / CELL)); if (!a) return false;
   for (const e of a) {
     if (e.id === id) continue;
     const t = Math.max(0, Math.min(1, ((x - e.x0) * e.dx + (z - e.z0) * e.dz) / e.l2));
@@ -481,15 +472,16 @@ function addWalls(st) {
 }
 
 // ---------- meshes ----------
-const CONC = new THREE.Color('#b4afa3'), CONC2 = new THREE.Color('#9d988c'), PAVE = new THREE.Color('#c4c1b6'), DARK = new THREE.Color('#58564f'), WHITE = new THREE.Color(1, 1, 1);
-const APRON = 1.5, APRON_DEEP = 0.35, APRON_MAX = 0.6;   // deck ends: the apron's length, how far under the ground it ends, the most the deck may stand off the ground for one
+const deckColors = profiles.deck.palette;
+const CONC = new THREE.Color(deckColors.concrete), CONC2 = new THREE.Color(deckColors.concreteTrim),
+  PAVE = new THREE.Color(deckColors.paving), DARK = new THREE.Color(deckColors.dark), WHITE = new THREE.Color(1, 1, 1);
 let matConc = null, matAsph = null, matWater = null, matBed = null;
 function mats() {
   if (matConc) return;
-  matConc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
-  matAsph = new THREE.MeshStandardMaterial({ map: TEX.asphalt, vertexColors: true, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  matWater = new THREE.MeshStandardMaterial({ color: '#4c7c78', roughness: 0.15, metalness: 0.0, transparent: true, opacity: 0.82 });
-  matBed = new THREE.MeshStandardMaterial({ color: '#7a7260', roughness: 1 });
+  matConc = new THREE.MeshStandardMaterial(profiles.materials.concrete);
+  matAsph = new THREE.MeshStandardMaterial({ map: TEX.asphalt, ...profiles.materials.asphalt });
+  matWater = new THREE.MeshStandardMaterial(profiles.materials.water);
+  matBed = new THREE.MeshStandardMaterial(profiles.materials.riverbed);
 }
 function quad(b, a, bb, c, d, nx, ny, nz, col, uv = null, k = 1) { // a b c d counter-clockwise seen from the normal side
   const u = uv || [0, 0, 1, 0, 1, 1, 0, 1];
@@ -639,7 +631,9 @@ function buildTunnel(st) {
   // the concrete (src/wall-tex.js, concreteMaterial): a warm grey, a little warmer or cooler, lighter or darker from tunnel to tunnel; the texture darkens it to about the old flat grey
   const h0 = idHash(r.id), h1 = idHash(r.id + ':s'), tone = 0.95 + 0.1 * h0;
   const conc = (hex) => new THREE.Color(hex).lerp(new THREE.Color(hex).offsetHSL(-0.02, -0.03, 0), h1).multiplyScalar(tone);
-  const white = new THREE.Color(1, 1, 1), wallC = conc('#d6d2c8'), portC = conc('#dedad1'), capC = conc('#c8c4ba'), band = conc('#aaa69b'), ceil = conc('#9c988f'), lampC = new THREE.Color('#ffe2a8');
+  const colors = profiles.tunnel.palette;
+  const white = new THREE.Color(1, 1, 1), wallC = conc(colors.wall), portC = conc(colors.portal), capC = conc(colors.coping),
+    band = conc(colors.band), ceil = conc(colors.ceiling), lampC = new THREE.Color(colors.lamp);
   const A = (q, o, y) => [q.x + q.nx * o, y, q.z + q.nz * o];
   const rawAt = (x, z, q) => { const v = rawGround(x, z); return v === undefined ? q.g : v; };   // (a tile not loaded yet: the baked ground)
   const flat = (b, a0, a1, b1, b0, col) => quad(b, a0, a1, b1, b0, 0, 1, 0, col, [a0[0] / M, a0[2] / M, a1[0] / M, a1[2] / M, b1[0] / M, b1[2] / M, b0[0] / M, b0[2] / M]);   // (world uvs: two floors that overlap match)
@@ -743,7 +737,6 @@ function buildTunnel(st) {
   return g;
 }
 
-const WATER_UP = 0.4;
 const waterHangs = (x, z, bedY) => !(rawGround(x, z) >= bedY + 0.15);   // the ground is not above the bed here: the river is not dug into anything
 function chanBed(st, rv, k) {
   const c = (st.chans || []).find(q => q.pts === rv); return c ? c.bedY[k] : 0;
@@ -751,8 +744,7 @@ function chanBed(st, rv, k) {
 
 function disposeMeshes(st) {
   if (!st.meshes) return;
-  st.meshes.parent && st.meshes.parent.remove(st.meshes);
-  st.meshes.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  detachOwnedGeometry(st.meshes);
   st.meshes = null;
 }
 
