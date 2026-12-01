@@ -1,6 +1,9 @@
 // The character model's parameters, their defaults, and the random generator that fills in a person from a type (nonna, vendor, tourist, metal...).
 // The same fields drive the Garage driver creator, so every field here is a plain value (numbers, hex strings, small option names).
 import { ci, mixc, lumi, hexOf } from './raster.js';
+import { isFiniteTuple, isHexColor, isNonnegative, isPositive, isRecord, isUnitInterval, validateFields } from '../../src/engine/assets/validation.js';
+
+export const PEDESTRIAN_CAST_ID = 'pedestrian-cast';
 
 // ---------- the option lists (the creator shows these; the generator draws from them) ----------
 export const SKINS = ['#f1cdb0', '#ecc2a4', '#e3b99a', '#dcac8c', '#d6a284', '#cf9d7c', '#c99872', '#c2916c', '#bf8a66', '#b8744c', '#9a6a48', '#7a4e34', '#5e3a28'];
@@ -44,6 +47,83 @@ const DARK = ['#17120f', '#1c1614', '#2a1c14', '#2a1a14', '#3a2418'], BROWN = ['
 const STYLES = {   // hair styles by [sex][age]
   m: { kid: [['short', 3], ['fringe', 2], ['curly', 1], ['buzz', 1]], teen: [['short', 2], ['fade', 3], ['quiff', 2], ['fringe', 2], ['curly', 1], ['buzz', 1]], young: [['short', 2], ['fade', 3], ['quiff', 3], ['fringe', 1], ['curly', 1.2], ['buzz', 1], ['comb', 1]], adult: [['short', 4], ['fade', 2], ['comb', 2], ['bald', 1.2], ['buzz', 1], ['quiff', 1]], old: [['bald', 3], ['monk', 2], ['comb', 3], ['short', 2]] },
   f: { kid: [['bob', 2], ['ponytail', 2], ['long', 2], ['bun', 1]], teen: [['long', 3], ['ponytail', 3], ['bun', 1.5], ['wavy', 2], ['bob', 1]], young: [['long', 3], ['wavy', 2.5], ['ponytail', 2], ['bun', 2], ['bob', 1.5], ['curly', 1]], adult: [['bob', 3], ['long', 3], ['bun', 2], ['wavy', 2], ['short', 1], ['curly', 1]], old: [['bun', 3], ['bob', 2], ['short', 3], ['wavy', 1]] } };
+
+const castId = value => typeof value === 'string' && /^[a-z][a-z0-9_]*$/.test(value);
+const color = value => isHexColor(value) || typeof value === 'string' && /^#[\da-f]{3}$/i.test(value);
+const boolean = value => typeof value === 'boolean';
+const weights = (value, count) => isFiniteTuple(value, count) && value.every(isNonnegative);
+const fieldsOfType = (names, check) => Object.fromEntries(names.split(' ').map(name => [name, check]));
+const palette = value => Array.isArray(value) && value.length >= 1 && value.length <= 8 && value.every(color);
+const choices = values => value => values.includes(value);
+
+function appearanceFields(value, field, fail, rules) {
+  validateFields(value, Object.keys(rules), field, fail);
+  for (const [key, valueOfField] of Object.entries(value)) {
+    if (!rules[key](valueOfField)) fail(field + '.' + key, 'invalid character appearance');
+  }
+}
+
+function appearance(look, field, fail, nested = false) {
+  const shape = {
+    ...fieldsOfType('apron backpack bag bag2 bandolier beard belt bigGlasses boots briefcase chain dog hair headphones helmetHand legCol phone purse shirt shoes skin sleeveStripe sparkle stain stubble tattoo tie top tote trim vest waistcoat', color),
+    ...fieldsOfType('bare bounce chestInk earring filming gen hood hoops neckTattoo patches pocket ring run sandals sleeveTattoo tattooForearm varyBottom varyTop vestOver wandererFace zip', boolean),
+    ...fieldsOfType('h head hw leg speed tor tw', isPositive),
+    ...fieldsOfType('hairLen stoop', isNonnegative),
+    age: choices(Object.keys(STYLES.m)), sex: choices(Object.keys(STYLES)), hairStyle: choices(HAIR_STYLES),
+    sleeve: choices(['none', 'short', 'long']), swim: choices(['trunks', 'bikini', 'onepiece']),
+    tattooSide: choices(['left', 'right']), chair: choices([true, 'empty']), beardP: isUnitInterval,
+    bracelet: palette, scarf: palette, stroller: value => Array.isArray(value) && value.length === 2 && value.every(color),
+    collar: value => color(value) || boolean(value),
+    styles: value => Array.isArray(value) && value.length > 0 && value.every(entry => Array.isArray(entry) &&
+      entry.length === 2 && HAIR_STYLES.includes(entry[0]) && isPositive(entry[1])),
+    face: isRecord, bottom: isRecord, hat: isRecord, drink: isRecord, print: isRecord, ramps: isRecord,
+    glasses: value => color(value) || isRecord(value),
+    ...(nested ? {} : { id: castId, pair: value => Array.isArray(value) && value.length === 2 }),
+  };
+  appearanceFields(look, field, fail, shape);
+  for (const [i, partner] of (look.pair ?? []).entries()) appearance(partner, field + '.pair.' + i, fail, true);
+  const details = {
+    face: { ...Object.fromEntries(Object.keys(FACE_RANGES).map(key => [key, Number.isFinite])),
+      age: isUnitInterval, stubbleD: isUnitInterval, eyeShape: choices(['almond', 'round', 'narrow', 'wide']),
+      beard: choices(BEARDS), freckles: boolean, ...fieldsOfType('eyeCol browCol beardCol mustacheCol', color) },
+    bottom: { type: choices(['skirt', 'trousers', 'shorts', 'robe']), col: color, stripe: color, len: isPositive, ripped: boolean, jeans: boolean },
+    hat: { type: choices(['scarf', 'flatcap', 'straw', 'peaked', 'helmet', 'cap', 'hood', 'top']), col: color, col2: color, back: boolean },
+    drink: { type: choices(['bottle', 'glass']), col: color },
+    print: { kind: choices(['letters', 'skull', 'stripe']), col: color, w: isPositive, h: isPositive, back: boolean, seed: Number.isSafeInteger },
+    ramps: fieldsOfType('skin top bottom shoes beard mustache', castId),
+    glasses: { frame: color, style: choices(GLASSES), w: isPositive, h: isPositive, rim: isPositive, tortoise: boolean, tcol: color },
+  };
+  for (const [key, rules] of Object.entries(details)) {
+    if (isRecord(look[key])) appearanceFields(look[key], field + '.' + key, fail, rules);
+  }
+}
+
+export function validatePedestrianCast(definition, fail) {
+  validateFields(definition, ['schemaVersion', 'id', 'category', 'generator', 'dependencies', 'castSize', 'types'], 'definition', fail);
+  if (definition.generator !== PEDESTRIAN_CAST_ID) fail('generator', 'expected a pedestrian cast');
+  const { castSize, types } = definition;
+  if (!Number.isInteger(castSize) || castSize < 1 || castSize > 512) fail('castSize', 'expected a bounded cast allocation');
+  if (!Array.isArray(types) || !types.length || types.length > 256) fail('types', 'expected a bounded ordered cast');
+  const ids = new Set();
+  for (const [i, type] of types.entries()) {
+    const field = 'types.' + i;
+    validateFields(type, ['appearance', 'dayWeights', 'nightWeights', 'nightMultiplier', 'pubNightWeight', 'minimumEntries', 'sitting'], field, fail);
+    appearance(type.appearance, field + '.appearance', fail);
+    const { id } = type.appearance;
+    if (!castId(id) || ids.has(id)) fail(field + '.appearance.id', 'expected a unique cast identifier');
+    ids.add(id);
+    if (!weights(type.dayWeights, 5) || (type.nightWeights !== undefined ? !weights(type.nightWeights, 6) ||
+      type.nightMultiplier !== undefined || type.pubNightWeight !== undefined :
+      (type.nightMultiplier !== undefined && !isNonnegative(type.nightMultiplier)) ||
+      (type.pubNightWeight !== undefined && !isNonnegative(type.pubNightWeight)))) {
+      fail(field, 'expected five day weights and either six night weights or fallback night settings');
+    }
+    if (type.minimumEntries !== undefined && (!Number.isInteger(type.minimumEntries) ||
+      type.minimumEntries < 1 || type.minimumEntries > 16)) fail(field + '.minimumEntries', 'invalid minimum allocation');
+    if (type.sitting !== undefined && !boolean(type.sitting)) fail(field + '.sitting', 'expected a boolean');
+  }
+  if (!types.some(type => type.dayWeights.some(Boolean) || type.nightWeights?.some(Boolean))) fail('types', 'expected at least one populated zone');
+}
 
 // A person of a given type. t carries what the type fixes (the outfit, sometimes the hair); k is the entry number of this type: entry 0 keeps what the type says, the others vary it.
 export function makePerson(t, k, seed) {

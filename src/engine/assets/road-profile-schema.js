@@ -1,6 +1,26 @@
-import { isPositive as positive, isNonnegative as nonnegative, isUnitInterval as unit, isHexColor as color, isFiniteTuple } from './validation.js';
+import { isPositive as positive, isNonnegative as nonnegative, isUnitInterval as unit, isHexColor as color, isFiniteTuple, hasOwn, isRecord } from './validation.js';
 
+export const CARRIAGEWAY_WIDTHS_ID = 'carriageway-widths';
 export const STREET_SURFACE_PROFILE_ID = 'street-surface-profile';
+
+export function validateCarriagewayWidths(definition, fail) {
+  const { generator, widths, fallbackWidth } = definition;
+  for (const key of Object.keys(definition)) {
+    if (!['id', 'schemaVersion', 'category', 'generator', 'dependencies', 'widths', 'fallbackWidth'].includes(key)) {
+      fail(key, 'unknown road profile field');
+    }
+  }
+  if (generator !== CARRIAGEWAY_WIDTHS_ID) fail('generator', 'expected carriageway-widths');
+  if (!isRecord(widths) || !Object.keys(widths).length) {
+    fail('widths', 'expected named road widths');
+  }
+  for (const [kind, width] of Object.entries(widths)) {
+    if (!/^[a-z][a-z_]*$/.test(kind) || !positive(width)) {
+      fail('widths.' + kind, 'expected a road kind with a positive width');
+    }
+  }
+  if (!positive(fallbackWidth)) fail('fallbackWidth', 'expected a positive width');
+}
 
 const LAYER_ORDER = ['asphalt', 'paving', 'sand', 'verge', 'water', 'raised', 'median', 'green'];
 const TEXTURES = ['asphalt', 'balate', 'sidewalk', 'median', 'verge', 'yard', 'grass', 'sand', 'terrain'];
@@ -8,8 +28,8 @@ const pair = value => isFiniteTuple(value, 2);
 
 export function validateStreetSurfaceProfile(definition, fail) {
   function record(value, field, required, optional = []) {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) fail(field, 'expected a record');
-    for (const key of required) if (!Object.prototype.hasOwnProperty.call(value, key)) {
+    if (!isRecord(value)) fail(field, 'expected a record');
+    for (const key of required) if (!hasOwn(value, key)) {
       fail(field + key, 'required field');
     }
     for (const key of Object.keys(value)) if (!required.includes(key) && !optional.includes(key)) {

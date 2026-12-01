@@ -12,7 +12,7 @@
 // Design values, not data: the 0.9 m offset, the 14 m, the 7.5 m shortest run, the beam heights. ?noexpressway turns the rule off.
 import { rasterMask } from './core.js';
 import { entries } from './engine/assets/compiled.js';
-import { CARRIAGEWAY_WIDTHS_ID } from './engine/assets/road-width-schema.js';
+import { CARRIAGEWAY_WIDTHS_ID } from './engine/assets/road-profile-schema.js';
 
 const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noexpressway');
 const profile = entries.find(({ definition }) => definition.id === CARRIAGEWAY_WIDTHS_ID)?.definition;

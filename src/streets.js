@@ -10,8 +10,7 @@ import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';
 import { crossingHasPaint, paintRoadStrip, zebraLengthForRoad } from './signage/markings.js';
 
 import { entries } from './engine/assets/compiled.js';
-import { CARRIAGEWAY_WIDTHS_ID } from './engine/assets/road-width-schema.js';
-import { STREET_SURFACE_PROFILE_ID } from './engine/assets/street-surface-schema.js';
+import { CARRIAGEWAY_WIDTHS_ID, STREET_SURFACE_PROFILE_ID } from './engine/assets/road-profile-schema.js';
 
 const surface = entries.find(({ definition }) => definition.id === STREET_SURFACE_PROFILE_ID)?.definition;
 const roadWidths = entries.find(({ definition }) => definition.id === CARRIAGEWAY_WIDTHS_ID)?.definition;

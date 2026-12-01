@@ -6,8 +6,7 @@ import { createFurnitureCatalog } from '../../src/props/street-furniture.js';
 import { BUILDING_PROFILE_ID } from '../../src/building-profile.js';
 import { FENCE_PROFILE_ID } from '../../src/fence-profile.js';
 import { LANDMARK_FOOTPRINT_ID } from '../../src/engine/assets/landmark-footprint-schema.js';
-import { CARRIAGEWAY_WIDTHS_ID } from '../../src/engine/assets/road-width-schema.js';
-import { STREET_SURFACE_PROFILE_ID } from '../../src/engine/assets/street-surface-schema.js';
+import { CARRIAGEWAY_WIDTHS_ID, STREET_SURFACE_PROFILE_ID } from '../../src/engine/assets/road-profile-schema.js';
 import { TRAFFIC_CAR_BODIES_ID } from '../../assets/traffic/car-body-schema.js';
 import { SIGNAGE_CATALOG_ID } from '../../src/signage/profile-schema.js';
 import { TRAFFIC_PRESETS_ID } from '../../assets/traffic/preset-schema.js';
@@ -15,19 +14,21 @@ import { GARAGE_CATALOG_ID } from '../../assets/traffic/garage-schema.js';
 import { SPECIES_DISTRIBUTION_ID } from '../../src/props/vegetation-schema.js';
 import { SUPERMARKET_SIGNS_ID } from '../../src/engine/assets/commerce-schema.js';
 import { PLAYER_DRIVING_TUNING_ID } from '../../src/vehicle-tuning.js';
+import { PEDESTRIAN_CAST_ID } from '../../assets/peds/people.js';
 
 const requiredProfiles = [
   ['src/building-profile.js', 'building', BUILDING_PROFILE_ID],
   ['src/fence-profile.js', 'fence', FENCE_PROFILE_ID],
   ['src/landmark-footprints.js', 'landmark', LANDMARK_FOOTPRINT_ID],
   ['src/expressway.js', 'road', CARRIAGEWAY_WIDTHS_ID],
-  ['src/engine/assets/street-surface-schema.js', 'road', STREET_SURFACE_PROFILE_ID],
+  ['src/engine/assets/road-profile-schema.js', 'road', STREET_SURFACE_PROFILE_ID],
   ['assets/traffic/models.js', 'vehicle', TRAFFIC_CAR_BODIES_ID],
   ['assets/traffic/preset-schema.js', 'vehicle', TRAFFIC_PRESETS_ID],
   ['assets/traffic/garage-schema.js', 'vehicle', GARAGE_CATALOG_ID],
   ['src/props/vegetation-data.js', 'vegetation', SPECIES_DISTRIBUTION_ID],
   ['src/supermarkets.js', 'commerce', SUPERMARKET_SIGNS_ID],
   ['src/vehicle-tuning.js', 'vehicle', PLAYER_DRIVING_TUNING_ID],
+  ['assets/peds/sprites.js', 'character', PEDESTRIAN_CAST_ID],
   ['src/signage/profile-schema.js', 'signage', SIGNAGE_CATALOG_ID],
 ];
 

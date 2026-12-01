@@ -32,6 +32,14 @@ function snapshotObject(object, name, anchors = {}, labels = new Map()) {
 export async function buildRuntimePreview(definition) {
   // The actual runtime builders depend on core's terrain interface. The inspector supplies level terrain.
   window.PALERMO_DATA ??= { bounds: [0, 0, 0, 0] };
+  if (definition.generator === 'pub-front') {
+    const { buildFrontDefinition } = await import('../src/pub-fronts.js');
+    const front = buildFrontDefinition(definition);
+    const root = front.group;
+    front.update(0.65, true, 0);
+    root.updateMatrixWorld(true);
+    return { root, tree: snapshotObject(root, definition.id), dispose: front.dispose, walls: [] };
+  }
   if (definition.generator === 'player-vehicle-rig') {
     const { previewPlayerVehicleRig } = await import('../src/vehicle-models.js');
     const rig = previewPlayerVehicleRig(definition);

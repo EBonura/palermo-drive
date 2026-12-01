@@ -74,3 +74,13 @@ The expanded packages preserve each landmark's registration order, replacement b
 ## Landmark migration checkpoint
 
 The landmark phase paused after the Arco di Cutò package. The catalog contains 210 definitions, and 58 of 265 registrations use packages. That count includes the separate Porta Nuova city collision registration. The next landmark phase can resume with the remaining towers and castles, villas, monuments, fountains and compatible church families. The general refactoring phase keeps the landmark registry and its regression fixtures in place.
+
+## General runtime consolidation
+
+The general refactoring baseline is local commit `ffc43d1` with 335 production JavaScript files, 83,715 lines and 7,394,936 bytes. These counts exclude generated JavaScript, diagnostics and tests.
+
+| Family | Authored data and runtime responsibilities | Verification |
+|---|---|---|
+| Pedestrians | The pedestrian cast profile supplies 90 archetypes and the day and night zone weights. Sprite generation, movement, navigation and collision stay in the existing runtime. | The ordered 174 variants, LPC pose mappings and baked pixels match the baseline. |
+| Pub fronts | Eleven definitions supply dimensions, materials, painter IDs and front assemblies. The shared renderer owns texture painting, night lighting, visibility and disposal. | The fixtures cover geometry, material settings, drawing commands, frame yields, visibility and disposal with shared and unshared materials. |
+| Runtime configuration and helpers | The relay and play log use one JSON file. The worker pool owns the cached canvas probe. Seven systems use the existing seeded generator, and two road profile validators share one module. | The production page policy and world files match the baseline. The seeded sequences and invalid-road diagnostics match their previous implementations. |

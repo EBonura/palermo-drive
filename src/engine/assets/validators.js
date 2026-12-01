@@ -1,5 +1,6 @@
 import { validateModel, validateModelReferences } from '../../geometry/composition-schema.js';
 import { validateBuildingProfile } from '../../building-profile.js';
+import { validatePedestrianCast } from '../../../assets/peds/people.js';
 import { validateFenceProfile } from '../../fence-profile.js';
 import { validateLandmarkFootprints } from './landmark-footprint-schema.js';
 import { validateLandmarkPackage, linkLandmarkPackage } from '../../landmarks/package-schema.js';
@@ -10,13 +11,12 @@ import { TRAFFIC_PRESETS_ID, validateTrafficPresets } from '../../../assets/traf
 import { GARAGE_CATALOG_ID, validateGarageCatalog } from '../../../assets/traffic/garage-schema.js';
 import { PLAYER_VEHICLE_RIG, PLAYER_VEHICLE_ASSEMBLY, validatePlayerVehicleRig, validatePlayerVehicleAssembly } from '../../vehicle-rig-data.js';
 import { PLAYER_DRIVING_TUNING_ID, validatePlayerDrivingTuning, linkPlayerDrivingTuning } from '../../vehicle-tuning.js';
-import { validateCarriagewayWidths } from './road-width-schema.js';
-import { STREET_SURFACE_PROFILE_ID, validateStreetSurfaceProfile } from './street-surface-schema.js';
+import { validateCarriagewayWidths, STREET_SURFACE_PROFILE_ID, validateStreetSurfaceProfile } from './road-profile-schema.js';
 import { validateSeededWaste } from '../../props/seeded-waste.js';
 import { validateVegetation, validateSpeciesDistribution } from '../../props/vegetation-schema.js';
 import { validateParkedVehicle } from '../../props/parked-vehicles.js';
 import { validateDecoratedProp } from '../../props/decorated-props.js';
-import { validateSupermarketSigns } from './commerce-schema.js';
+import { PUB_FRONT_GENERATOR, validatePubFront, validateSupermarketSigns } from './commerce-schema.js';
 import { validateSignageProfile } from '../../signage/profile-schema.js';
 import { isRecord as record, isPositive as positive, isCollisionCircle, validateFields as fields } from './validation.js';
 const common = ['schemaVersion', 'id', 'category', 'generator', 'dependencies'];
@@ -60,6 +60,7 @@ function validatePlacement(p, dependencies, fail) {
 
 export const assetValidators = {
   building: validateBuildingProfile,
+  character: validatePedestrianCast,
   fence: validateFenceProfile,
   landmark(def, fail) {
     if (def.generator === 'package') validateLandmarkPackage(def, fail);
@@ -80,7 +81,10 @@ export const assetValidators = {
   signage: validateSignageProfile,
   vegetation: validateSpeciesDistribution,
   parked: validateParkedVehicle,
-  commerce: validateSupermarketSigns,
+  commerce(def, fail) {
+    if (def.generator === PUB_FRONT_GENERATOR) validatePubFront(def, fail);
+    else validateSupermarketSigns(def, fail);
+  },
   material(def, fail) {
     if (def.generator === 'architectural-material') {
       fields(def, [...common, 'key', 'color', 'doubleSided'], 'definition', fail);
