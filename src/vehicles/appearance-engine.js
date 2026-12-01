@@ -280,17 +280,36 @@ function paintDecalCanvas(ctx, width, height, spec) {
   }
 }
 
+function resolveDecalCacheKey(decalId) {
+  if (typeof decalId === 'string' && decalId.length > 0) return decalId;
+  if (decalId && typeof decalId === 'object' && typeof decalId.id === 'string' && decalId.id.length > 0) {
+    return decalId.id;
+  }
+  return null;
+}
+
+function evictUnusedDecalEntries() {
+  if (decalTextureCache.size < MAX_DECAL_CACHE_ENTRIES) return;
+  for (const [key, entry] of decalTextureCache.entries()) {
+    if (decalTextureCache.size < MAX_DECAL_CACHE_ENTRIES) break;
+    if (entry.refCount === 0) {
+      decalTextureCache.delete(key);
+      entry.texture?.dispose?.();
+    }
+  }
+}
+
 export function renderDecalTexture(decalId, options = {}) {
   const spec = resolveDecalSpec(decalId);
   if (!spec) return null;
 
   const cacheKey = spec.id;
   if (!options.bypassCache && decalTextureCache.has(cacheKey)) {
-    const cached = decalTextureCache.get(cacheKey);
+    const entry = decalTextureCache.get(cacheKey);
     // Refresh LRU order
     decalTextureCache.delete(cacheKey);
-    decalTextureCache.set(cacheKey, cached);
-    return cached;
+    decalTextureCache.set(cacheKey, entry);
+    return entry.texture;
   }
 
   const width = options.width ?? 512;
@@ -314,16 +333,43 @@ export function renderDecalTexture(decalId, options = {}) {
   texture.name = 'decal-tex:' + spec.id;
 
   if (!options.bypassCache) {
-    while (decalTextureCache.size >= MAX_DECAL_CACHE_ENTRIES) {
-      const oldestKey = decalTextureCache.keys().next().value;
-      const oldestTex = decalTextureCache.get(oldestKey);
-      decalTextureCache.delete(oldestKey);
-      oldestTex?.dispose?.();
-    }
-    decalTextureCache.set(cacheKey, texture);
+    evictUnusedDecalEntries();
+    decalTextureCache.set(cacheKey, { texture, refCount: 0 });
   }
 
   return texture;
+}
+
+export function acquireDecalTexture(decalId, options = {}) {
+  const spec = resolveDecalSpec(decalId);
+  if (!spec) return null;
+
+  const texture = renderDecalTexture(spec, options);
+  if (!texture) return null;
+
+  if (!options.bypassCache) {
+    const entry = decalTextureCache.get(spec.id);
+    if (entry) {
+      entry.refCount += 1;
+    }
+  }
+
+  return texture;
+}
+
+export function releaseDecalTexture(decalId) {
+  const cacheKey = resolveDecalCacheKey(decalId);
+  if (!cacheKey) return 0;
+  const entry = decalTextureCache.get(cacheKey);
+  if (!entry) return 0;
+  entry.refCount = Math.max(0, entry.refCount - 1);
+  return entry.refCount;
+}
+
+export function getDecalRefCount(decalId) {
+  const cacheKey = resolveDecalCacheKey(decalId);
+  if (!cacheKey) return 0;
+  return decalTextureCache.get(cacheKey)?.refCount ?? 0;
 }
 
 export function getDecalCacheSize() {
@@ -331,8 +377,8 @@ export function getDecalCacheSize() {
 }
 
 export function disposeDecalCache() {
-  for (const texture of decalTextureCache.values()) {
-    texture?.dispose?.();
+  for (const entry of decalTextureCache.values()) {
+    entry?.texture?.dispose?.();
   }
   decalTextureCache.clear();
 }
@@ -342,7 +388,7 @@ export function attachDecalToTarget(targetGroup, decalSpec, options = {}) {
   const spec = resolveDecalSpec(decalSpec);
   if (!spec) return null;
 
-  const texture = renderDecalTexture(spec, options);
+  const texture = acquireDecalTexture(spec, options);
   const [width, height] = Array.isArray(spec.size) && spec.size.length === 2
     ? spec.size
     : [0.5, 0.25];
@@ -364,6 +410,22 @@ export function attachDecalToTarget(targetGroup, decalSpec, options = {}) {
   decalMesh.name = 'decal:' + spec.id;
   decalMesh.userData.decalId = spec.id;
   decalMesh.userData.targetComponent = spec.targetComponent;
+
+  let disposed = false;
+  decalMesh.userData.dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    geometry.dispose();
+    material.dispose();
+    if (options.bypassCache) {
+      texture?.dispose?.();
+    } else {
+      releaseDecalTexture(spec.id);
+    }
+    if (decalMesh.parent) {
+      decalMesh.parent.remove(decalMesh);
+    }
+  };
 
   const anchor = spec.anchor;
   const pos = options.position

@@ -1,0 +1,1150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Palermo Drive — Vehicle Visual Comparison Gallery</title>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #121518;
+      --panel: #1a1f24;
+      --panel-2: #22282f;
+      --border: #2e363f;
+      --text: #eef1f4;
+      --muted: #98a2ad;
+      --accent: #e59b32;
+      --accent-2: #f08cb4;
+      font: 14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem 1.25rem;
+      padding: 0.85rem 1.25rem;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    header h1 span.badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      padding: 0.15rem 0.45rem;
+      border-radius: 999px;
+      background: rgba(229, 155, 50, 0.16);
+      color: var(--accent);
+      border: 1px solid rgba(229, 155, 50, 0.35);
+    }
+    nav.tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    nav.tabs button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      padding: 0.45rem 0.8rem;
+      border-radius: 6px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    nav.tabs button:hover {
+      color: var(--text);
+      border-color: #485461;
+    }
+    nav.tabs button.active {
+      background: var(--accent);
+      color: #14171a;
+      border-color: var(--accent);
+    }
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 23rem;
+      min-height: 0;
+    }
+    @media (max-width: 62rem) {
+      main { grid-template-columns: minmax(0, 1fr); }
+    }
+    .stage-wrap {
+      position: relative;
+      min-height: 32rem;
+      background: radial-gradient(circle at 50% 35%, #2a3139 0%, #15191d 72%);
+      overflow: hidden;
+    }
+    .stage-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .stage-hud-top {
+      position: absolute;
+      top: 0.75rem;
+      left: 0.75rem;
+      right: 0.75rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      pointer-events: none;
+    }
+    .hud-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      pointer-events: auto;
+      background: rgba(18, 21, 24, 0.78);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.3rem;
+    }
+    .hud-group button {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: 0.3rem 0.6rem;
+      border-radius: 5px;
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .hud-group button:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+    .hud-group button.active {
+      background: rgba(229, 155, 50, 0.22);
+      color: var(--accent);
+      border-color: rgba(229, 155, 50, 0.45);
+    }
+    .stage-hud-bottom {
+      position: absolute;
+      bottom: 0.75rem;
+      left: 0.75rem;
+      right: 0.75rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      pointer-events: none;
+    }
+    .stats-pill {
+      pointer-events: auto;
+      background: rgba(18, 21, 24, 0.82);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.4rem 0.7rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .stats-pill strong { color: var(--text); }
+    .rare-banner {
+      pointer-events: auto;
+      background: rgba(240, 140, 180, 0.16);
+      border: 1px solid rgba(240, 140, 180, 0.55);
+      color: #ffd5e6;
+      border-radius: 8px;
+      padding: 0.4rem 0.75rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    aside.inspector {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 1rem;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      max-height: calc(100vh - 3.6rem);
+    }
+    @media (max-width: 62rem) {
+      aside.inspector { max-height: none; border-left: none; border-top: 1px solid var(--border); }
+    }
+    .section {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+    }
+    .section h2 {
+      margin: 0 0 0.6rem;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .item-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.4rem;
+    }
+    .item-btn {
+      text-align: left;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      padding: 0.45rem 0.55rem;
+      border-radius: 6px;
+      font: inherit;
+      font-size: 0.8rem;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+    }
+    .item-btn:hover { border-color: #526070; }
+    .item-btn.active {
+      border-color: var(--accent);
+      background: rgba(229, 155, 50, 0.14);
+    }
+    .item-btn small {
+      color: var(--muted);
+      font-size: 0.7rem;
+    }
+    .swatch-tier {
+      margin-bottom: 0.6rem;
+    }
+    .swatch-tier:last-child { margin-bottom: 0; }
+    .swatch-tier-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 0.3rem;
+      font-weight: 600;
+    }
+    .swatch-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+    .swatch {
+      width: 1.65rem;
+      height: 1.65rem;
+      border-radius: 5px;
+      border: 2px solid rgba(255,255,255,0.18);
+      cursor: pointer;
+      padding: 0;
+    }
+    .swatch.active {
+      border-color: var(--accent);
+      transform: scale(1.12);
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      margin-bottom: 0.6rem;
+    }
+    .field:last-child { margin-bottom: 0; }
+    .field label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .field select, .field input {
+      width: 100%;
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.4rem 0.55rem;
+      font: inherit;
+      font-size: 0.82rem;
+    }
+    .btn-row {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      padding: 0.4rem 0.65rem;
+      border-radius: 6px;
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: #546273; background: #262e36; }
+    .btn.primary {
+      background: var(--accent);
+      color: #14171a;
+      border-color: var(--accent);
+    }
+    .btn.primary:hover { filter: brightness(1.06); }
+    .decal-preview-box {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      align-items: center;
+      background: #101316;
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      padding: 0.5rem;
+    }
+    .decal-preview-box img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 4px;
+    }
+    pre.json-out {
+      margin: 0;
+      background: #101316;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.65rem;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.73rem;
+      line-height: 1.4;
+      max-height: 16rem;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #d6e0ea;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Palermo Drive Vehicle Gallery <span class="badge">Diagnostic</span></h1>
+    <nav class="tabs" id="category-tabs" aria-label="Gallery categories">
+      <button type="button" data-tab="cars" class="active">Civilian Cars (6)</button>
+      <button type="button" data-tab="two-wheelers">Two-Wheelers (11)</button>
+      <button type="button" data-tab="rims">Rims (11)</button>
+      <button type="button" data-tab="colors">Colors &amp; 0.5% Rare Panels</button>
+      <button type="button" data-tab="decals">Decals &amp; Commercial Liveries</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="stage-wrap" id="stage-wrap" aria-label="3D Vehicle Comparison Stage">
+      <div class="stage-hud-top">
+        <div class="hud-group" id="camera-presets" aria-label="Camera angle presets">
+          <button type="button" data-cam="front34" class="active">3/4 Front</button>
+          <button type="button" data-cam="rear">Rear</button>
+          <button type="button" data-cam="side">Side</button>
+        </div>
+        <div class="hud-group" aria-label="Stage display controls">
+          <button type="button" id="toggle-lineup">Full Lineup</button>
+          <button type="button" id="toggle-spin">Turntable</button>
+        </div>
+      </div>
+      <div class="stage-hud-bottom">
+        <div class="stats-pill" id="stats-pill">Loading builders...</div>
+        <div class="rare-banner" id="rare-banner" hidden></div>
+      </div>
+    </section>
+
+    <aside class="inspector" aria-label="Vehicle appearance controls">
+      <section class="section" id="catalog-section">
+        <h2 id="catalog-title">Selection</h2>
+        <div id="catalog-body"></div>
+      </section>
+
+      <section class="section">
+        <h2>Appearance &amp; Seed</h2>
+        <div class="field">
+          <label for="seed-input">Vehicle Seed</label>
+          <input id="seed-input" type="text" value="palermo-gallery-001">
+        </div>
+        <div class="btn-row" style="margin-bottom:0.65rem">
+          <button type="button" class="btn" id="btn-random-seed">Randomize Seed</button>
+          <button type="button" class="btn" id="btn-find-rare">Find 0.5% Rare Panel</button>
+        </div>
+        <div class="field">
+          <label for="color-select">Color Override</label>
+          <select id="color-select"></select>
+        </div>
+        <div class="field" id="rim-field">
+          <label for="rim-select">Rim Profile Override</label>
+          <select id="rim-select"></select>
+        </div>
+        <div class="field" id="livery-field">
+          <label for="livery-select">Commercial Livery</label>
+          <select id="livery-select"></select>
+        </div>
+        <div class="field" id="decal-field">
+          <label for="decal-select">Decal</label>
+          <select id="decal-select"></select>
+        </div>
+      </section>
+
+      <section class="section" id="decal-preview-section" hidden>
+        <h2>Decal Texture Preview</h2>
+        <div class="decal-preview-box" id="decal-preview-box"></div>
+      </section>
+
+      <section class="section">
+        <h2>
+          <span>Resolved Appearance JSON</span>
+          <button type="button" class="btn primary" id="btn-copy-json">Copy JSON</button>
+        </h2>
+        <pre class="json-out" id="json-out">{}</pre>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import {
+      VEHICLE_FAMILIES,
+      RIM_PROFILES,
+      listVehicleFamilies,
+      listRimProfiles,
+      buildParametricCar,
+      buildParametricWheel,
+    } from '../src/vehicles/parametric-vehicles.js';
+    import {
+      listTwoWheelModels,
+      getTwoWheelModel,
+      buildTwoWheeler,
+    } from '../src/vehicles/two-wheel-builder.js';
+    import {
+      APPEARANCE_DATA,
+      generateVehicleAppearance,
+      attachDecalToTarget,
+      disposeDecalCache,
+    } from '../src/vehicles/appearance-engine.js';
+
+    const CAR_IDS = listVehicleFamilies();
+    const RIM_IDS = listRimProfiles();
+    const TWO_WHEEL_MODELS = listTwoWheelModels();
+    const TWO_WHEEL_IDS = TWO_WHEEL_MODELS.map(m => m.id);
+    const DECAL_IDS = Object.keys(APPEARANCE_DATA.decals);
+    const LIVERY_IDS = Object.keys(APPEARANCE_DATA.commercialLiveries);
+    const COLOR_NAMES = Object.keys(APPEARANCE_DATA.colors);
+
+    const state = {
+      tab: 'cars',
+      carId: CAR_IDS[0] || 'city-micro',
+      twoWheelId: TWO_WHEEL_IDS[0] || 'urban-scooter',
+      rimId: RIM_IDS[0] || 'steel-standard',
+      seed: 'palermo-gallery-001',
+      colorOverride: '',
+      rimOverride: '',
+      liveryOverride: '',
+      decalOverride: '',
+      cameraPreset: 'front34',
+      lineupMode: false,
+      turntable: false,
+    };
+
+    // --- Three.js Studio Setup ---
+    const stageWrap = document.getElementById('stage-wrap');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    stageWrap.insertBefore(renderer.domElement, stageWrap.firstChild);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 200);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.maxPolarAngle = Math.PI * 0.495;
+
+    // Studio lights
+    const hemi = new THREE.HemisphereLight('#d9e8ff', '#2c2925', 1.15);
+    scene.add(hemi);
+
+    const keyLight = new THREE.DirectionalLight('#fff5e4', 2.0);
+    keyLight.position.set(6, 10, 7);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight('#9ec7ff', 0.9);
+    rimLight.position.set(-7, 5, -6);
+    scene.add(rimLight);
+
+    // Subtle studio floor + grid
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: '#1b2026',
+      roughness: 0.92,
+      metalness: 0.05,
+    });
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(28, 48), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.002;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(28, 28, '#39434f', '#242b33');
+    grid.position.y = 0;
+    scene.add(grid);
+
+    const stageRoot = new THREE.Group();
+    stageRoot.name = 'galleryStageRoot';
+    scene.add(stageRoot);
+
+    const activeDisposables = [];
+    const activeDecalMeshes = [];
+    let activeWheelSpins = [];
+    let resolvedPayload = {};
+
+    function clearStage() {
+      for (const mesh of activeDecalMeshes) {
+        mesh?.userData?.dispose?.();
+      }
+      activeDecalMeshes.length = 0;
+
+      for (const fn of activeDisposables) {
+        try { fn(); } catch { /* ignore cleanup errors */ }
+      }
+      activeDisposables.length = 0;
+      activeWheelSpins = [];
+
+      while (stageRoot.children.length > 0) {
+        stageRoot.remove(stageRoot.children[0]);
+      }
+      stageRoot.rotation.y = 0;
+    }
+
+    function applyCameraPreset(presetName = state.cameraPreset, focusRadius = 2.6, focusHeight = 0.72) {
+      state.cameraPreset = presetName;
+      const dist = Math.max(1.2, focusRadius * 2.35);
+      const target = new THREE.Vector3(0, focusHeight, 0);
+
+      if (presetName === 'rear') {
+        camera.position.set(-dist * 0.55, focusHeight + dist * 0.36, -dist * 0.85);
+      } else if (presetName === 'side') {
+        camera.position.set(dist * 1.05, focusHeight + dist * 0.22, 0.01);
+      } else {
+        // 3/4 Front
+        camera.position.set(dist * 0.76, focusHeight + dist * 0.38, dist * 0.76);
+      }
+      controls.target.copy(target);
+      controls.update();
+
+      for (const btn of document.querySelectorAll('#camera-presets button')) {
+        btn.classList.toggle('active', btn.dataset.cam === presetName);
+      }
+    }
+
+    function attachDecalToCar(carBuilt, familyId, decalSpec) {
+      if (!decalSpec || !carBuilt?.groups) return null;
+      const family = VEHICLE_FAMILIES[familyId];
+      const targetKey = decalSpec.targetComponent;
+      const targetGroup = carBuilt.groups[targetKey] || carBuilt.groups.body;
+      const [width, , length] = family.dimensions;
+      const doorLen = family.doorCount <= 2 ? 1.08 : 0.88;
+      const lowerH = family.beltlineHeight - family.groundClearance;
+      const trunkH = family.hasDoubleRearDoors
+        ? (lowerH + (family.roofHeight - family.beltlineHeight)) * 0.82
+        : lowerH * 0.72;
+
+      let position = decalSpec.anchor?.position;
+      let rotation = decalSpec.anchor?.rotation;
+
+      if (targetKey === 'hood') {
+        position = [0, 0.072, family.hoodLength * 0.5];
+        rotation = [-Math.PI / 2, 0, 0];
+      } else if (targetKey === 'trunk') {
+        position = [0, family.hasDoubleRearDoors ? 0.05 : -trunkH * 0.2, -0.055];
+        rotation = [0, Math.PI, 0];
+      } else if (targetKey === 'frontLeftDoor') {
+        position = [0.036, 0, -doorLen * 0.5];
+        rotation = [0, Math.PI / 2, 0];
+      } else if (targetKey === 'frontRightDoor') {
+        position = [-0.036, 0, -doorLen * 0.5];
+        rotation = [0, -Math.PI / 2, 0];
+      } else if (targetKey === 'roof') {
+        position = [0, 0.06, 0];
+        rotation = [-Math.PI / 2, 0, 0];
+      } else {
+        position = [0, family.beltlineHeight, length * 0.25];
+        rotation = [0, 0, 0];
+      }
+
+      const mesh = attachDecalToTarget(targetGroup, decalSpec, { position, rotation });
+      if (mesh) activeDecalMeshes.push(mesh);
+      return mesh;
+    }
+
+    function resolveAppearanceForCar(familyId, seedValue) {
+      const isCommercial = familyId === 'delivery-minivan' || Boolean(state.liveryOverride);
+      const overrides = {};
+      if (state.liveryOverride) overrides.livery = state.liveryOverride;
+      if (state.colorOverride) overrides.mainColor = state.colorOverride;
+      if (state.decalOverride) overrides.decals = [state.decalOverride];
+
+      return generateVehicleAppearance({
+        vehicleId: `${familyId}:${seedValue}`,
+        seed: seedValue,
+        family: isCommercial ? 'commercial' : 'civilian',
+        palette: isCommercial ? 'commercial' : 'civilian',
+        overrides: Object.keys(overrides).length > 0 ? overrides : null,
+      });
+    }
+
+    function updateDecalPreview(decals) {
+      const section = document.getElementById('decal-preview-section');
+      const box = document.getElementById('decal-preview-box');
+      box.innerHTML = '';
+
+      if (!decals || decals.length === 0) {
+        section.hidden = true;
+        return;
+      }
+
+      section.hidden = false;
+      for (const spec of decals) {
+        const mesh = activeDecalMeshes.find(m => m.userData.decalId === spec.id);
+        const canvas = mesh?.material?.map?.image;
+        if (canvas && typeof canvas.toDataURL === 'function') {
+          const img = document.createElement('img');
+          img.src = canvas.toDataURL();
+          img.alt = spec.label || spec.id;
+          box.appendChild(img);
+        }
+        const caption = document.createElement('div');
+        caption.style.fontSize = '0.75rem';
+        caption.style.color = '#98a2ad';
+        caption.textContent = `${spec.label} (${spec.targetComponent})`;
+        box.appendChild(caption);
+      }
+    }
+
+    function getRimDisplayDimensions(rimId) {
+      const profile = RIM_PROFILES[rimId];
+      if (!profile) return { radius: 0.32, width: 0.2 };
+      switch (profile.tireProfile) {
+        case 'bicycle': return { radius: 0.34, width: 0.045 };
+        case 'moto': return { radius: 0.31, width: 0.13 };
+        case 'solid-scooter': return { radius: 0.13, width: 0.055 };
+        case 'heavy-bus': return { radius: 0.48, width: 0.28 };
+        case 'commercial': return { radius: 0.36, width: 0.22 };
+        case 'suv': return { radius: 0.37, width: 0.24 };
+        case 'low-profile': return { radius: 0.33, width: 0.23 };
+        case 'classic': return { radius: 0.29, width: 0.17 };
+        default: return { radius: 0.32, width: 0.2 };
+      }
+    }
+
+    function rebuildScene() {
+      clearStage();
+
+      const statsPill = document.getElementById('stats-pill');
+      const rareBanner = document.getElementById('rare-banner');
+      rareBanner.hidden = true;
+
+      let focusRadius = 2.6;
+      let focusHeight = 0.72;
+      let previewDecals = [];
+
+      if (state.tab === 'cars' || state.tab === 'colors' || state.tab === 'decals') {
+        const showLineup = state.tab === 'cars' && state.lineupMode;
+        const idsToBuild = showLineup ? CAR_IDS : [state.carId];
+        const spacing = 2.55;
+        let totalTris = 0;
+        let totalVerts = 0;
+        let selectedApp = null;
+        let selectedFamily = null;
+
+        idsToBuild.forEach((familyId, idx) => {
+          const seedForCar = showLineup ? `${state.seed}-${familyId}` : state.seed;
+          const app = resolveAppearanceForCar(familyId, seedForCar);
+          const built = buildParametricCar(familyId, {
+            bodyColor: app.mainColor,
+            componentColors: app.componentColors,
+            rimProfile: state.rimOverride || undefined,
+          });
+          activeDisposables.push(() => built.dispose());
+
+          if (showLineup) {
+            const x = (idx - (idsToBuild.length - 1) / 2) * spacing;
+            built.root.position.set(x, 0, 0);
+          }
+          stageRoot.add(built.root);
+
+          for (const decalSpec of app.decals) {
+            attachDecalToCar(built, familyId, decalSpec);
+          }
+
+          totalTris += built.stats.triangles;
+          totalVerts += built.stats.vertices;
+          if (!showLineup || familyId === state.carId) {
+            selectedApp = app;
+            selectedFamily = VEHICLE_FAMILIES[familyId];
+            previewDecals = app.decals;
+          }
+        });
+
+        focusRadius = showLineup ? 6.4 : 2.55;
+        focusHeight = showLineup ? 0.85 : 0.72;
+
+        if (selectedApp?.mismatchedPanel) {
+          rareBanner.hidden = false;
+          rareBanner.textContent = `0.5% Rare Mismatched Panel: ${selectedApp.mismatchedPanel.component} → ${selectedApp.mismatchedPanel.colorName} (${selectedApp.mismatchedPanel.color})`;
+        }
+
+        const dims = selectedFamily.dimensions.map(v => v.toFixed(2)).join(' × ');
+        statsPill.innerHTML = showLineup
+          ? `<strong>All ${CAR_IDS.length} Civilian Cars</strong> · ${totalTris.toLocaleString()} tris · ${totalVerts.toLocaleString()} verts`
+          : `<strong>${selectedFamily.label}</strong> (${dims} m) · ${totalTris.toLocaleString()} tris · Plate: <strong>${selectedApp.plateText}</strong>`;
+
+        resolvedPayload = {
+          category: state.tab,
+          vehicleFamily: selectedFamily.id,
+          rimProfile: state.rimOverride || selectedFamily.defaultRim,
+          appearance: selectedApp,
+          stats: { triangles: totalTris, vertices: totalVerts },
+        };
+      } else if (state.tab === 'two-wheelers') {
+        const showLineup = state.lineupMode;
+        const modelsToBuild = showLineup ? TWO_WHEEL_MODELS : [getTwoWheelModel(state.twoWheelId)];
+        const spacing = 1.25;
+        let totalTris = 0;
+        let totalVerts = 0;
+        let selectedApp = null;
+        let selectedModel = null;
+
+        modelsToBuild.forEach((model, idx) => {
+          const seedForBike = showLineup ? `${state.seed}-${model.id}` : state.seed;
+          const overrides = {};
+          if (state.colorOverride) overrides.mainColor = state.colorOverride;
+          const app = generateVehicleAppearance({
+            vehicleId: `${model.id}:${seedForBike}`,
+            seed: seedForBike,
+            family: 'civilian',
+            palette: model.category,
+            overrides: Object.keys(overrides).length > 0 ? overrides : null,
+          });
+
+          const built = buildTwoWheeler(model.id, {
+            frameColor: app.mainColor,
+          });
+          activeDisposables.push(() => built.dispose());
+
+          if (showLineup) {
+            const x = (idx - (modelsToBuild.length - 1) / 2) * spacing;
+            built.root.position.set(x, 0, 0);
+          }
+          stageRoot.add(built.root);
+          totalTris += built.stats.triangles;
+          totalVerts += built.stats.vertices;
+
+          if (!showLineup || model.id === state.twoWheelId) {
+            selectedApp = app;
+            selectedModel = model;
+          }
+        });
+
+        focusRadius = showLineup ? 5.6 : 1.55;
+        focusHeight = showLineup ? 0.65 : 0.62;
+
+        const dims = selectedModel.dimensions.map(v => v.toFixed(2)).join(' × ');
+        statsPill.innerHTML = showLineup
+          ? `<strong>All ${TWO_WHEEL_MODELS.length} Two-Wheelers</strong> · ${totalTris.toLocaleString()} tris · ${totalVerts.toLocaleString()} verts`
+          : `<strong>${selectedModel.name}</strong> [${selectedModel.category}] (${dims} m) · ${totalTris.toLocaleString()} tris · Posture: <strong>${selectedModel.posture}</strong>`;
+
+        resolvedPayload = {
+          category: 'two-wheelers',
+          modelId: selectedModel.id,
+          modelCategory: selectedModel.category,
+          posture: selectedModel.posture,
+          appearance: selectedApp,
+          stats: { triangles: totalTris, vertices: totalVerts },
+        };
+      } else if (state.tab === 'rims') {
+        const showLineup = state.lineupMode;
+        const rimsToBuild = showLineup ? RIM_IDS : [state.rimId];
+        const spacing = 0.92;
+        let selectedProfile = RIM_PROFILES[state.rimId];
+
+        rimsToBuild.forEach((rimId, idx) => {
+          const { radius, width } = getRimDisplayDimensions(rimId);
+          const wheel = buildParametricWheel(rimId, radius, width, {
+            side: 1,
+            rimColor: state.colorOverride ? APPEARANCE_DATA.colors[state.colorOverride] : undefined,
+          });
+          activeDisposables.push(() => wheel.dispose?.());
+
+          const x = showLineup ? (idx - (rimsToBuild.length - 1) / 2) * spacing : 0;
+          wheel.position.set(x, radius, 0);
+          // Rotate so rim face is prominent in 3/4 front view
+          wheel.rotation.y = Math.PI * 0.5;
+          stageRoot.add(wheel);
+
+          const spinGroup = wheel.getObjectByName('wheelSpin');
+          if (spinGroup) activeWheelSpins.push(spinGroup);
+        });
+
+        focusRadius = showLineup ? 4.4 : 0.68;
+        focusHeight = showLineup ? 0.35 : getRimDisplayDimensions(state.rimId).radius;
+
+        statsPill.innerHTML = showLineup
+          ? `<strong>All ${RIM_IDS.length} Parametric Rim Profiles</strong>`
+          : `<strong>${selectedProfile.label}</strong> · style: ${selectedProfile.style} · spokes: ${selectedProfile.spokes} · tire: ${selectedProfile.tireProfile} · brake disc: ${selectedProfile.hasBrakeDisc ? 'yes' : 'no'}`;
+
+        resolvedPayload = {
+          category: 'rims',
+          rimProfile: selectedProfile,
+          rimColorOverride: state.colorOverride ? APPEARANCE_DATA.colors[state.colorOverride] : null,
+        };
+      }
+
+      updateDecalPreview(previewDecals);
+      document.getElementById('json-out').textContent = JSON.stringify(resolvedPayload, null, 2);
+      applyCameraPreset(state.cameraPreset, focusRadius, focusHeight);
+    }
+
+    // --- UI Population ---
+    function populateSelects() {
+      const colorSel = document.getElementById('color-select');
+      colorSel.innerHTML = '<option value="">Auto (from seed)</option>' +
+        COLOR_NAMES.map(name => `<option value="${name}">${name} (${APPEARANCE_DATA.colors[name]})</option>`).join('');
+
+      const rimSel = document.getElementById('rim-select');
+      rimSel.innerHTML = '<option value="">Vehicle default</option>' +
+        RIM_IDS.map(id => `<option value="${id}">${RIM_PROFILES[id].label}</option>`).join('');
+
+      const liverySel = document.getElementById('livery-select');
+      liverySel.innerHTML = '<option value="">None</option>' +
+        LIVERY_IDS.map(id => `<option value="${id}">${APPEARANCE_DATA.commercialLiveries[id].label}</option>`).join('');
+
+      const decalSel = document.getElementById('decal-select');
+      decalSel.innerHTML = '<option value="">None (or livery default)</option>' +
+        DECAL_IDS.map(id => `<option value="${id}">${APPEARANCE_DATA.decals[id].label} (${APPEARANCE_DATA.decals[id].targetComponent})</option>`).join('');
+    }
+
+    function renderCatalogPanel() {
+      const titleEl = document.getElementById('catalog-title');
+      const bodyEl = document.getElementById('catalog-body');
+      bodyEl.innerHTML = '';
+
+      const isCarTab = state.tab === 'cars' || state.tab === 'colors' || state.tab === 'decals';
+      document.getElementById('rim-field').hidden = !isCarTab;
+      document.getElementById('livery-field').hidden = !isCarTab;
+      document.getElementById('decal-field').hidden = !isCarTab;
+      document.getElementById('toggle-lineup').hidden = !(state.tab === 'cars' || state.tab === 'two-wheelers' || state.tab === 'rims');
+
+      if (state.tab === 'cars') {
+        titleEl.textContent = `Civilian Cars (${CAR_IDS.length})`;
+        const gridEl = document.createElement('div');
+        gridEl.className = 'item-grid';
+        for (const id of CAR_IDS) {
+          const f = VEHICLE_FAMILIES[id];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'item-btn' + (state.carId === id ? ' active' : '');
+          btn.innerHTML = `<span>${f.label}</span><small>${f.doorCount}d · ${f.defaultRim}</small>`;
+          btn.addEventListener('click', () => {
+            state.carId = id;
+            state.lineupMode = false;
+            document.getElementById('toggle-lineup').classList.remove('active');
+            renderCatalogPanel();
+            rebuildScene();
+          });
+          gridEl.appendChild(btn);
+        }
+        bodyEl.appendChild(gridEl);
+      } else if (state.tab === 'two-wheelers') {
+        titleEl.textContent = `Two-Wheelers (${TWO_WHEEL_MODELS.length})`;
+        const gridEl = document.createElement('div');
+        gridEl.className = 'item-grid';
+        for (const m of TWO_WHEEL_MODELS) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'item-btn' + (state.twoWheelId === m.id ? ' active' : '');
+          btn.innerHTML = `<span>${m.name}</span><small>${m.category}</small>`;
+          btn.addEventListener('click', () => {
+            state.twoWheelId = m.id;
+            state.lineupMode = false;
+            document.getElementById('toggle-lineup').classList.remove('active');
+            renderCatalogPanel();
+            rebuildScene();
+          });
+          gridEl.appendChild(btn);
+        }
+        bodyEl.appendChild(gridEl);
+      } else if (state.tab === 'rims') {
+        titleEl.textContent = `Parametric Rims (${RIM_IDS.length})`;
+        const gridEl = document.createElement('div');
+        gridEl.className = 'item-grid';
+        for (const id of RIM_IDS) {
+          const r = RIM_PROFILES[id];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'item-btn' + (state.rimId === id ? ' active' : '');
+          btn.innerHTML = `<span>${r.label}</span><small>${r.style} · ${r.spokes} spk</small>`;
+          btn.addEventListener('click', () => {
+            state.rimId = id;
+            state.lineupMode = false;
+            document.getElementById('toggle-lineup').classList.remove('active');
+            renderCatalogPanel();
+            rebuildScene();
+          });
+          gridEl.appendChild(btn);
+        }
+        bodyEl.appendChild(gridEl);
+      } else if (state.tab === 'colors') {
+        titleEl.textContent = '25-Color Palette & 0.5% Rare Panels';
+        const tiers = APPEARANCE_DATA.palettes.civilian.tiers;
+        for (const [tierName, tierDef] of Object.entries(tiers)) {
+          const wrap = document.createElement('div');
+          wrap.className = 'swatch-tier';
+          const lbl = document.createElement('div');
+          lbl.className = 'swatch-tier-label';
+          lbl.textContent = `${tierName.toUpperCase()} (${Math.round(tierDef.weight * 100)}%)`;
+          wrap.appendChild(lbl);
+
+          const row = document.createElement('div');
+          row.className = 'swatch-grid';
+          for (const colorName of tierDef.colors) {
+            const sw = document.createElement('button');
+            sw.type = 'button';
+            sw.className = 'swatch' + (state.colorOverride === colorName ? ' active' : '');
+            sw.style.background = APPEARANCE_DATA.colors[colorName];
+            sw.title = `${colorName} (${APPEARANCE_DATA.colors[colorName]})`;
+            sw.addEventListener('click', () => {
+              state.colorOverride = state.colorOverride === colorName ? '' : colorName;
+              document.getElementById('color-select').value = state.colorOverride;
+              renderCatalogPanel();
+              rebuildScene();
+            });
+            row.appendChild(sw);
+          }
+          wrap.appendChild(row);
+          bodyEl.appendChild(wrap);
+        }
+      } else if (state.tab === 'decals') {
+        titleEl.textContent = `Decals (${DECAL_IDS.length}) & Liveries (${LIVERY_IDS.length})`;
+        const livGrid = document.createElement('div');
+        livGrid.className = 'item-grid';
+        livGrid.style.marginBottom = '0.6rem';
+        for (const livId of LIVERY_IDS) {
+          const liv = APPEARANCE_DATA.commercialLiveries[livId];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'item-btn' + (state.liveryOverride === livId ? ' active' : '');
+          btn.innerHTML = `<span>${liv.label}</span><small>livery · ${liv.baseColor}</small>`;
+          btn.addEventListener('click', () => {
+            state.carId = 'delivery-minivan';
+            state.liveryOverride = state.liveryOverride === livId ? '' : livId;
+            state.decalOverride = '';
+            document.getElementById('livery-select').value = state.liveryOverride;
+            document.getElementById('decal-select').value = '';
+            renderCatalogPanel();
+            rebuildScene();
+          });
+          livGrid.appendChild(btn);
+        }
+        bodyEl.appendChild(livGrid);
+
+        const decGrid = document.createElement('div');
+        decGrid.className = 'item-grid';
+        for (const decId of DECAL_IDS) {
+          const dec = APPEARANCE_DATA.decals[decId];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'item-btn' + (state.decalOverride === decId ? ' active' : '');
+          btn.innerHTML = `<span>${dec.label}</span><small>${dec.category} · ${dec.targetComponent}</small>`;
+          btn.addEventListener('click', () => {
+            state.decalOverride = state.decalOverride === decId ? '' : decId;
+            document.getElementById('decal-select').value = state.decalOverride;
+            renderCatalogPanel();
+            rebuildScene();
+          });
+          decGrid.appendChild(btn);
+        }
+        bodyEl.appendChild(decGrid);
+      }
+    }
+
+    // --- Event Listeners ---
+    document.getElementById('category-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-tab]');
+      if (!btn) return;
+      state.tab = btn.dataset.tab;
+      state.lineupMode = false;
+      document.getElementById('toggle-lineup').classList.remove('active');
+      for (const b of document.querySelectorAll('#category-tabs button')) {
+        b.classList.toggle('active', b === btn);
+      }
+      if (state.tab === 'decals' && !state.decalOverride && !state.liveryOverride) {
+        state.carId = 'delivery-minivan';
+        state.liveryOverride = 'arancine-express';
+        document.getElementById('livery-select').value = state.liveryOverride;
+      }
+      renderCatalogPanel();
+      rebuildScene();
+    });
+
+    document.getElementById('camera-presets').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-cam]');
+      if (!btn) return;
+      const box = new THREE.Box3().setFromObject(stageRoot);
+      const sphere = new THREE.Sphere();
+      box.getBoundingSphere(sphere);
+      applyCameraPreset(btn.dataset.cam, Math.max(0.65, sphere.radius), Math.max(0.3, sphere.center.y));
+    });
+
+    document.getElementById('toggle-lineup').addEventListener('click', (e) => {
+      state.lineupMode = !state.lineupMode;
+      e.currentTarget.classList.toggle('active', state.lineupMode);
+      rebuildScene();
+    });
+
+    document.getElementById('toggle-spin').addEventListener('click', (e) => {
+      state.turntable = !state.turntable;
+      e.currentTarget.classList.toggle('active', state.turntable);
+    });
+
+    document.getElementById('seed-input').addEventListener('input', (e) => {
+      state.seed = e.target.value.trim() || 'default-vehicle';
+      rebuildScene();
+    });
+
+    document.getElementById('btn-random-seed').addEventListener('click', () => {
+      state.seed = `palermo-${Math.floor(Math.random() * 100000)}`;
+      document.getElementById('seed-input').value = state.seed;
+      rebuildScene();
+    });
+
+    document.getElementById('btn-find-rare').addEventListener('click', () => {
+      const base = Math.floor(Math.random() * 50000);
+      for (let i = 0; i < 4000; i++) {
+        const candidate = `rare-panel-${base + i}`;
+        const app = generateVehicleAppearance({
+          vehicleId: `${state.carId}:${candidate}`,
+          seed: candidate,
+          family: 'civilian',
+          palette: 'civilian',
+        });
+        if (app.mismatchedPanel) {
+          state.seed = candidate;
+          state.colorOverride = '';
+          state.liveryOverride = '';
+          document.getElementById('seed-input').value = candidate;
+          document.getElementById('color-select').value = '';
+          document.getElementById('livery-select').value = '';
+          if (state.tab !== 'cars' && state.tab !== 'colors') {
+            state.tab = 'colors';
+            for (const b of document.querySelectorAll('#category-tabs button')) {
+              b.classList.toggle('active', b.dataset.tab === 'colors');
+            }
+            renderCatalogPanel();
+          }
+          rebuildScene();
+          return;
+        }
+      }
+    });
+
+    document.getElementById('color-select').addEventListener('change', (e) => {
+      state.colorOverride = e.target.value;
+      renderCatalogPanel();
+      rebuildScene();
+    });
+
+    document.getElementById('rim-select').addEventListener('change', (e) => {
+      state.rimOverride = e.target.value;
+      rebuildScene();
+    });
+
+    document.getElementById('livery-select').addEventListener('change', (e) => {
+      state.liveryOverride = e.target.value;
+      renderCatalogPanel();
+      rebuildScene();
+    });
+
+    document.getElementById('decal-select').addEventListener('change', (e) => {
+      state.decalOverride = e.target.value;
+      renderCatalogPanel();
+      rebuildScene();
+    });
+
+    document.getElementById('btn-copy-json').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const text = JSON.stringify(resolvedPayload, null, 2);
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = 'Copied!';
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        btn.textContent = 'Copied!';
+      }
+      setTimeout(() => { btn.textContent = 'Copy JSON'; }, 1400);
+    });
+
+    // --- Resize & Render Loop ---
+    function resize() {
+      const w = stageWrap.clientWidth || 640;
+      const h = stageWrap.clientHeight || 480;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+    window.addEventListener('resize', resize);
+    window.addEventListener('beforeunload', () => {
+      clearStage();
+      disposeDecalCache();
+      renderer.dispose();
+    });
+
+    populateSelects();
+    renderCatalogPanel();
+    resize();
+    rebuildScene();
+
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (state.turntable) {
+        stageRoot.rotation.y += dt * 0.45;
+      }
+      if (state.tab === 'rims' && state.turntable) {
+        for (const spin of activeWheelSpins) {
+          spin.rotation.x += dt * 2.0;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

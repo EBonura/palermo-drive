@@ -13,6 +13,9 @@ const {
   APPEARANCE_DATA,
   generateVehicleAppearance,
   renderDecalTexture,
+  acquireDecalTexture,
+  releaseDecalTexture,
+  getDecalRefCount,
   attachDecalToTarget,
   getDecalCacheSize,
   disposeDecalCache,
@@ -283,6 +286,8 @@ function createMockCanvasFactory() {
   assert.equal(decalMesh.material.depthWrite, false);
   assert.equal(decalMesh.material.transparent, true);
   assert.ok(decalMesh.material.map);
+  assert.equal(getDecalRefCount('retro-band'), 1, 'attachDecalToTarget must acquire decal texture ref');
+  assert.equal(typeof decalMesh.userData.dispose, 'function', 'attachDecalToTarget must wire userData.dispose()');
 
   // Verify moving the door moves the parented decal in world space
   doorGroup.updateMatrixWorld(true);
@@ -292,9 +297,106 @@ function createMockCanvasFactory() {
   const posOpen = new THREE.Vector3().setFromMatrixPosition(decalMesh.matrixWorld);
   assert.ok(posClosed.distanceTo(posOpen) > 0.001, 'Parented decal must follow door rotation');
 
-  decalMesh.geometry.dispose();
-  decalMesh.material.dispose();
+  decalMesh.userData.dispose();
+  assert.equal(getDecalRefCount('retro-band'), 0, 'userData.dispose() must release decal texture ref');
+  assert.equal(decalMesh.parent, null, 'userData.dispose() must detach decal mesh from parent');
+  // Idempotent second call must not underflow
+  decalMesh.userData.dispose();
+  assert.equal(getDecalRefCount('retro-band'), 0);
   disposeDecalCache();
+}
+
+// 8. Reference-counted decal cache safety against LRU eviction
+{
+  disposeDecalCache();
+  const { createCanvas } = createMockCanvasFactory();
+  assert.equal(getDecalRefCount('sicilian-trinacria'), 0);
+  assert.equal(getDecalRefCount('unknown-decal'), 0);
+
+  const activeTex1 = acquireDecalTexture('sicilian-trinacria', { createCanvas });
+  assert.ok(activeTex1);
+  assert.equal(getDecalRefCount('sicilian-trinacria'), 1);
+
+  const activeTex2 = acquireDecalTexture('sicilian-trinacria', { createCanvas });
+  assert.equal(activeTex1, activeTex2, 'acquireDecalTexture must reuse cached texture');
+  assert.equal(getDecalRefCount('sicilian-trinacria'), 2);
+
+  let activeDisposals = 0;
+  const origActiveDispose = activeTex1.dispose.bind(activeTex1);
+  activeTex1.dispose = () => { activeDisposals += 1; origActiveDispose(); };
+
+  // Flood cache beyond 64 entries: active texture must NEVER be evicted or disposed
+  for (let i = 0; i < 70; i++) {
+    renderDecalTexture({
+      id: `flood-a-${i}`,
+      background: '#111111',
+      foreground: '#ffffff',
+      accent: '#ffaa00',
+      text: `A${i}`,
+    }, { createCanvas });
+  }
+  assert.equal(getDecalCacheSize(), 64, 'Cache must remain bounded at 64 when evictable entries exist');
+  assert.equal(activeDisposals, 0, 'Active ref-counted decal must never be evicted or disposed');
+  assert.equal(getDecalRefCount('sicilian-trinacria'), 2);
+  assert.equal(renderDecalTexture('sicilian-trinacria', { createCanvas }), activeTex1);
+
+  // Release once (refCount -> 1): still protected
+  releaseDecalTexture('sicilian-trinacria');
+  assert.equal(getDecalRefCount('sicilian-trinacria'), 1);
+  assert.equal(activeDisposals, 0);
+
+  for (let i = 0; i < 70; i++) {
+    renderDecalTexture({
+      id: `flood-b-${i}`,
+      background: '#222222',
+      foreground: '#ffffff',
+      accent: '#00aaff',
+      text: `B${i}`,
+    }, { createCanvas });
+  }
+  assert.equal(activeDisposals, 0, 'Decal with refCount=1 must still be protected from eviction');
+
+  // Final release (refCount -> 0): does NOT immediately dispose, floors at 0
+  releaseDecalTexture('sicilian-trinacria');
+  assert.equal(getDecalRefCount('sicilian-trinacria'), 0);
+  assert.equal(activeDisposals, 0, 'releaseDecalTexture must not immediately dispose texture');
+  releaseDecalTexture('sicilian-trinacria');
+  assert.equal(getDecalRefCount('sicilian-trinacria'), 0, 'refCount must floor at 0');
+
+  // Now that refCount === 0, LRU pressure evicts and disposes it cleanly
+  for (let i = 0; i < 70; i++) {
+    renderDecalTexture({
+      id: `flood-c-${i}`,
+      background: '#333333',
+      foreground: '#ffffff',
+      accent: '#aa00ff',
+      text: `C${i}`,
+    }, { createCanvas });
+  }
+  assert.equal(activeDisposals, 1, 'Released decal (refCount=0) must be evicted and disposed under LRU pressure');
+  assert.equal(getDecalCacheSize(), 64);
+
+  // When >64 entries are all actively referenced, none are evicted until disposeDecalCache()
+  disposeDecalCache();
+  let batchDisposals = 0;
+  for (let i = 0; i < 66; i++) {
+    const tex = acquireDecalTexture({
+      id: `pinned-${i}`,
+      background: '#1a1c20',
+      foreground: '#ffffff',
+      accent: '#df6e22',
+      text: `P${i}`,
+    }, { createCanvas });
+    const orig = tex.dispose.bind(tex);
+    tex.dispose = () => { batchDisposals += 1; orig(); };
+  }
+  assert.equal(getDecalCacheSize(), 66, 'All actively referenced decals must stay live');
+  assert.equal(batchDisposals, 0, 'No actively referenced decal may be disposed during inserts');
+
+  disposeDecalCache();
+  assert.equal(batchDisposals, 66, 'disposeDecalCache must dispose all cached textures cleanly');
+  assert.equal(getDecalCacheSize(), 0);
+  assert.equal(getDecalRefCount('pinned-0'), 0);
 }
 
 console.log(
