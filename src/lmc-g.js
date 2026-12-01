@@ -7,7 +7,8 @@ import {
   PI, bx, gridMesh, begin, end, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, prism, shell,
   mul, tr, rotY, frame, pairsOf, groundRange, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG, palm, rail, balus, archShape,
 } from './lmc-kit.js';
-import { lampPost } from './lmc-mondello.js';
+import { emitLandmarkParts, getLandmarkPackage } from './landmarks/package-builder.js';
+import { bearingFrame } from './landmarks/shoreline.js';
 import { tubeGeometry as tubeGeo } from './geometry/tube.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -572,7 +573,10 @@ function buildPiazzaMondello() {
   const gy = groundY(-3037, -10150); begin(gy);
   sirena(MO_F[0], MO_F[1]);
   MO_POTS.forEach(([x, z], k) => pot(x, z, k * 0.4));
-  for (const [x, z] of MO_LAMPS) lampPost(x, groundY(x, z), z, Math.atan2(x - MO_F[0], z - MO_F[1]));
+  const lamp = getLandmarkPackage('landmark-mondello-shore').components.double;
+  for (const [x, z] of MO_LAMPS) {
+    emitLandmarkParts(lamp, bearingFrame(x, groundY(x, z), z, Math.atan2(x - MO_F[0], z - MO_F[1])));
+  }
   return end('Piazza Mondello');
 }
 export const PIAZZA_MONDELLO = { name: 'Piazza Mondello', x: -3040, z: -10150, radius: 55, skipIds: [], build: buildPiazzaMondello, walls: [...ringWalls(MO_F[0], MO_F[1], MO_RING + 0.15, 16, 0), ...MO_POTS.flatMap(([x, z]) => sqWalls(x, z, 0.55))], pave: [MO_ZONE] };

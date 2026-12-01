@@ -1082,7 +1082,7 @@ def parse_props(files):
 # Land polygon from the coastline
 # ----------------------------------------------------------------------------------------------
 # Mondello beach (board item c5): the OSM coastline leaves a dry beach of 25 to 45 m in the middle of the bay, the photographs and the satellite views show 50 to 80 m.
-# BEACH_BACK is the landward edge of the sand (z, x) from the OSM beach polygon (the same table as LAND in src/lmc-mondello.js); where the shore is nearer than BEACH_WANT the coast is pushed
+# BEACH_BACK is the landward edge of the sand (z, x) from the OSM beach polygon, also used by the Mondello shoreline asset. Where the shore is nearer than BEACH_WANT the coast is pushed
 # seaward by the difference (at most BEACH_MAX, smoothed along the beach, nothing in the Stabilimento's stretch). The strip is kept in BEACH_STRIP: it is sand too.
 BEACH_BACK = [(-10020, -3128), (-9980, -3137), (-9940, -3158), (-9900, -3159), (-9860, -3153), (-9820, -3147), (-9780, -3141), (-9740, -3128), (-9700, -3104), (-9660, -3081), (-9620, -3061),
               (-9580, -3029), (-9540, -3020), (-9500, -3000), (-9460, -2987), (-9420, -2966), (-9380, -2942), (-9340, -2912), (-9300, -2874), (-9260, -2839), (-9220, -2804), (-9180, -2766),

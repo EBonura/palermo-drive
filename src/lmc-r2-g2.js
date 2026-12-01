@@ -29,7 +29,7 @@
 // Torre di Dentro (w561342651), Viale della Torre. Commons: "Torre in Terra di Isola delle Femmine" (2024), "La torre-4", "Isola delle Femmine (Palermo) 22 10 2023 09".
 //  Read: a tall round tower of rubble on a crag, slightly tapering, the crest stepped, a door high up with a steep metal stair, small openings. Not verified: which way the door faces (set to the west,
 //  towards the footpath), the other sides.
-// Torre di Mondello or del Fico d'India (Capo Mondello): not here, it is the watchtower w285428887 that the Hotel La Torre model already draws (src/lmc-mondello.js).
+// The Hotel La Torre package includes the Capo Mondello watchtower w285428887.
 import * as THREE from 'three';
 import { PI, bx, box, cyl, sphere, lathe, extrude, prism, part, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, pairsOf, initShared, noiseDots, streaks, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';

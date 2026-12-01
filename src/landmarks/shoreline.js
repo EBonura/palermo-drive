@@ -16,6 +16,10 @@ function seaNormal(points, tangentSpan, z) {
   return [2 * tangentSpan / length, -dx / length];
 }
 
+export function bearingFrame(x, y, z, angle) {
+  return frame(x, y, z, Math.sin(angle), Math.cos(angle));
+}
+
 export function* shorelineFrames({ layout, shoreProfile }, terrain) {
   const { range: [start, end], spacing, seed, pattern } = layout;
   const { points, tangentSpan } = shoreProfile;
@@ -25,7 +29,7 @@ export function* shorelineFrames({ layout, shoreProfile }, terrain) {
       const [nx, nz] = seaNormal(points, tangentSpan, z);
       const x = shorelineX(points, z) - setback * nx, zz = z - setback * nz;
       const yaw = Math.atan2(nx, nz);
-      yield { name: z < libertyEnd ? 'liberty' : 'seaside', matrix: frame(x, terrain(x, zz), zz, Math.sin(yaw), Math.cos(yaw)) };
+      yield { name: z < libertyEnd ? 'liberty' : 'seaside', matrix: bearingFrame(x, terrain(x, zz), zz, yaw) };
     }
     return;
   }

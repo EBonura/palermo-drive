@@ -14,7 +14,6 @@ import { CUBA, EREMITI, NORMANNI, STAZIONE_MARITTIMA } from './lmc-e.js';   // b
 
 import { POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, VERDURA, MAREDOLCE, TONNARA, CAPPUCCINI } from './lmc-d.js';
 import { STABILIMENTO, MONDELLO_GATE, MONDELLO_BEACH, GYMNASIUM, VILLA_GIULIA_GATE, TEATRO_GARIBALDI, UCCIARDONE, FIERA_GATE, IGIEA, FLORIO, IDA } from './lmc-c.js';
-import { MONDELLO_LANDMARKS } from './lmc-mondello.js';
 import { GATES } from './lmc-gates.js';
 import { ARCO_CUTO } from './lmc-cuto.js';   // the Arco di Cutò and the front of the Palazzo Filangeri di Cutò on Via Maqueda (src/lmc-cuto.js)
 import { TOWN_LANDMARKS } from './lmc-towns.js';   // the towns: Villabate's Chiesa Madre di Sant'Agata, church and bell tower of San Giuseppe and Palchetto della Musica, the Duomo di Monreale, the Chiese Madri of Belmonte Mezzagno and Capaci (src/lmc-towns.js)
@@ -63,7 +62,13 @@ export const CITY_LANDMARKS = [
   POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, VERDURA, MAREDOLCE, TONNARA, CAPPUCCINI,
   landmarkPackage('landmark-floating-dock'),
   ...GROUP_G,
-  ...MONDELLO_LANDMARKS,
+  landmarkPackage('landmark-mondello-shore'),
+  ...['cabins-centre', 'cabins-valdesi-1', 'cabins-valdesi-2', 'lamps-north', 'lamps-middle', 'lamps-south']
+    .map(variant => landmarkPackage('landmark-mondello-shore', { variant })),
+  landmarkPackage('landmark-mondello-harbour'),
+  landmarkPackage('landmark-mondello-harbour-front'),
+  landmarkPackage('landmark-hotel-la-torre'),
+  landmarkPackage('landmark-mondello-palazzo'),
   ...GATES,
   ARCO_CUTO,
   landmarkPackage('landmark-hotel-eufemia-sign'),

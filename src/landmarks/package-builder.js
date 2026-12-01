@@ -1,15 +1,17 @@
 import * as THREE from 'three';
+import { archInfillShape } from '../architecture/generators.js';
 import { entries } from '../engine/assets/compiled.js';
 import { FP } from '../landmark-footprints.js';
 import { buildPaintedChurch, paintedChurchFrames } from './painted-church.js';
 import { buildFacadePalace, facadePalaceFrames } from './facade-palace.js';
 import {
-  begin, box, bx, cyl, defMat, end, frame, groundY, initShared, lathe, noiseDots, obb, pairsOf, panel, part, prism, shell, sphere, streaks,
+  begin, box, bx, cyl, defMat, end, extrude, frame, groundY, initShared, lathe, mul, noiseDots, obb, pairsOf, panel, part, prism, rail, rotY, shell, sphere, streaks, tr,
 } from '../lmc-kit.js';
 import { tubeGeometry } from '../geometry/tube.js';
 import { cabinGeometry, prepareCabinMaterials } from './shore-cabin.js';
 import { shorelineFrames } from './shoreline.js';
 import { prepareSeafrontMaterials } from './coastal-materials.js';
+import { coastalMaterialKeys, emitCoastalGroup } from './coastal-placement.js';
 
 const packages = new Map(entries.filter(({ definition }) => definition.category === 'landmark' && definition.generator === 'package')
   .map(({ definition }) => [definition.id, definition]));
@@ -91,7 +93,10 @@ function worldFrame(spec, profile, base, outline) {
     return frame(bounds.cx, base, bounds.cz, bounds.vx, bounds.vz);
   }
   const [x, z] = spec.origin;
-  return frame(x, profile.elevation(spec.elevation, base), z, ...spec.normal);
+  const matrix = frame(x, profile.elevation(spec.elevation, base), z, ...spec.normal);
+  if (!spec.local) return matrix;
+  const offset = tr(...spec.local.at);
+  return mul(matrix, spec.local.yaw === undefined ? offset : mul(rotY(spec.local.yaw), offset));
 }
 
 function makeFrames(definition, profile, base, outline) {
@@ -118,8 +123,12 @@ export function landmarkPackageFrames(definition, { terrain = groundY, footprint
     }
     frames = frames.map(({ name }) => ({ name, matrix: first.get(name) }));
   }
-  return frames.map(({ name, matrix }) =>
-    ({ name, matrix: (matrix ?? new THREE.Matrix4()).toArray() }));
+  return frames.map(({ name, matrix }, index) => {
+    const coastal = definition.groups[index].coastal;
+    const result = { name, matrix: (matrix ?? new THREE.Matrix4()).toArray() };
+    if (coastal) result.materials = coastalMaterialKeys(coastal, definition.coastalGroups[coastal]);
+    return result;
+  });
 }
 
 function emitPart(item, matrix, base, outline, profile) {
@@ -139,12 +148,11 @@ function emitPart(item, matrix, base, outline, profile) {
   const { material } = item;
   if (item.kind === 'bounds') {
     const { count = 1, dx = 0 } = item.repeat ?? {};
+    const [left, right, y0, top, near, far] = item.bounds;
+    const bottom = item.bottomElevation ? profile.elevation(item.bottomElevation, base) - (matrix?.elements[13] ?? 0) + y0 : y0;
     for (let i = 0; i < count; i++) {
-      if (i === 0) bx(material, matrix, ...item.bounds, options);
-      else {
-        const [left, right, bottom, top, near, far] = item.bounds;
-        bx(material, matrix, left + i * dx, right + i * dx, bottom, top, near, far, options);
-      }
+      const shift = i ? i * dx : 0;
+      bx(material, matrix, i ? left + shift : left, i ? right + shift : right, bottom, top, near, far, options);
     }
   } else if (item.kind === 'box') {
     if (!item.ring) box(material, ...item.size, options);
@@ -163,10 +171,10 @@ function emitPart(item, matrix, base, outline, profile) {
     const [bottom, top] = item.vertical;
     if (item.uvHeight !== undefined) options.uvo = [0, -base / item.uvHeight];
     const resolve = value => typeof value === 'number' ? base + value : profile.elevation(value, base);
-    prism(material, outline, resolve(bottom), resolve(top), options);
+    prism(material, item.plan ?? outline, resolve(bottom), resolve(top), options);
   } else if (item.kind === 'shell') {
-    shell(material, outline, [], base + (item.bottom ?? 0), item.height,
-      { roof: item.roofTint, cc: item.corniceTint });
+    const lo = item.foundation ? profile.elevation(item.foundation, base) : undefined;
+    shell(material, outline, [], base + (item.bottom ?? 0), item.height, { roof: item.roofTint, cc: item.corniceTint, lo });
   } else if (item.kind === 'lathe') {
     lathe(material, item.profile, item.segments, options);
   } else if (item.kind === 'tube') {
@@ -174,6 +182,11 @@ function emitPart(item, matrix, base, outline, profile) {
   } else if (item.kind === 'cylinder') {
     const { upper, lower, height, segments, open, localBase, stretch } = item;
     const cylinderHeight = stretch ? height + profile.span(stretch.region) + stretch.padding : height;
+    if (item.axis === 'z') {
+      const axis = mul(tr(...options.p), new THREE.Matrix4().makeRotationX(Math.PI / 2));
+      options.M = matrix ? mul(matrix, axis) : axis;
+      delete options.p;
+    }
     if (localBase === undefined) cyl(material, upper, lower, cylinderHeight, segments, { ...options, open });
     else {
       const geometry = cachedGeometry(item, () => new THREE.CylinderGeometry(upper, lower, height, segments, 1, open)
@@ -182,6 +195,10 @@ function emitPart(item, matrix, base, outline, profile) {
     }
   } else if (item.kind === 'sphere') {
     sphere(material, item.radius, { ...options, seg: item.segments });
+  } else if (item.kind === 'rail') {
+    rail(matrix, ...item.size, options);
+  } else if (item.kind === 'arch-relief') {
+    extrude(material, archInfillShape(new THREE.Shape(), item.width, item.height), item.depth, { ...options, cs: item.segments });
   } else {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(item.vertices, 3));
@@ -238,7 +255,13 @@ export function buildLandmarkPackage(definition, { terrain = groundY, footprints
   for (const [index, group] of definition.groups.entries()) {
     if (onlyGroup !== undefined && group.name !== onlyGroup) continue;
     const { matrix } = frames[index];
-    emitLandmarkParts(group.parts ?? definition.components[group.component], matrix, base, outline, profile);
+    if (group.coastal) {
+      const data = definition.coastalGroups[group.coastal];
+      emitCoastalGroup(group.coastal, data, {
+        base, outline, terrain, emitParts: emitLandmarkParts,
+        lampParts: () => getLandmarkPackage(data.lampAsset).components[data.lampComponent],
+      });
+    } else emitLandmarkParts(group.parts ?? definition.components[group.component], matrix, base, outline, profile);
   }
   return end(definition.placement.renderName);
 }

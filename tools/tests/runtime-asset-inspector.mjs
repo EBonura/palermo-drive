@@ -133,6 +133,14 @@ try {
   const facadeFrame = JSON.parse(await page.$eval('#component-details', element => element.textContent));
   assert.equal(facadeFrame.worldMatrix.length, 16);
   assert.ok(facadeFrame.material.includes('r2p1Fe'));
+  await page.select('#asset', 'landmark-mondello-harbour');
+  await page.waitForFunction(() => /landmark-mondello-harbour \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
+  const boats = await page.$eval('#component', element =>
+    [...element.options].find(option => option.textContent.trim() === 'boats')?.value);
+  assert.ok(boats);
+  await page.select('#component', boats);
+  const boatGroup = JSON.parse(await page.$eval('#component-details', element => element.textContent));
+  assert.ok(boatGroup.material.length);
   await page.select('#asset', 'player-rig-vespa');
   await page.waitForFunction(() => /player-rig-vespa \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
   assert.equal(await page.$eval('#composition', element => element.hidden), false);

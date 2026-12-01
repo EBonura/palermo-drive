@@ -58,14 +58,15 @@ export async function buildRuntimePreview(definition) {
     options.prepareMaterials = setup;
   }
   const root = buildLandmarkPackage(definition, options);
-  const groups = landmarkPackageFrames(definition, options).map(({ name, matrix }, index) => {
+  const groups = landmarkPackageFrames(definition, options).map(({ name, matrix, materials }, index) => {
     const group = definition.groups?.[index];
     const parts = definition.palace
       ? definition.palace.groups.filter(group => group.frame === name).flatMap(group => group.parts)
       : group?.parts ?? definition.components?.[group?.component] ?? [];
     return {
       name, packageGroup: name, localMatrix: matrix, worldMatrix: matrix,
-      worldPivot: [matrix[12], matrix[13], matrix[14]], material: [...new Set(parts.flatMap(part => part.material ?? []))],
+      worldPivot: [matrix[12], matrix[13], matrix[14]],
+      material: materials ?? [...new Set(parts.flatMap(part => part.material ?? []))],
     };
   });
   const dispose = object => object.traverse(child => child.geometry?.dispose());

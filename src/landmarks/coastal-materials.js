@@ -44,4 +44,16 @@ export function prepareSeafrontMaterials() {
     g.fillStyle = '#e4e0d4'; g.fillRect(0, Y(13.0), w, 0.5 * sy);
     streaks(g, w, h, 8, 972, 0.12, 120);
   });
+  defMat('mqPink', 128, 392, [4, 12.2], (g, w, h) => {   // one bay: the ground floor door with its iron, two floors of shutters in cream stone frames
+    const sx = w / 4, sy = h / 12.2, X = (s) => s * sx, Y = (y) => h - y * sy, R = (x0, x1, y0, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), X(x1 - x0), (y1 - y0) * sy); };
+    R(0, 4, 0, 12.2, '#eacfa6'); noiseDots(g, w, h, 500, 2, 987, ['rgba(150,110,70,0.1)', 'rgba(255,242,215,0.16)']);
+    for (let y = 0.5; y < 4.0; y += 0.45) R(0, 4, y, y + 0.05, 'rgba(120,88,55,0.35)');
+    g.fillStyle = '#f4e3c2'; g.beginPath(); g.moveTo(X(1.0), Y(0.1)); g.lineTo(X(1.0), Y(2.5)); g.arc(X(2), Y(2.5), X(1.0), PI, 0); g.lineTo(X(3.0), Y(0.1)); g.fill(); g.fillStyle = '#2c2825'; g.beginPath(); g.moveTo(X(1.18), Y(0.1)); g.lineTo(X(1.18), Y(2.5)); g.arc(X(2), Y(2.5), X(0.82), PI, 0); g.lineTo(X(2.82), Y(0.1)); g.fill();
+    g.fillStyle = 'rgba(200,190,150,0.55)'; for (let x = 1.35; x < 2.8; x += 0.28) g.fillRect(X(x), Y(2.5), 1, 2.4 * sy);
+    R(0, 4, 4.05, 4.35, '#f6e8ca');
+    for (const y of [4.45, 8.35]) { R(1.1, 2.9, y, y + 3.0, '#f6e8ca'); R(1.28, 2.72, y, y + 2.82, '#4a3226'); R(1.97, 2.03, y, y + 2.82, '#251710'); g.fillStyle = 'rgba(20,10,5,0.4)'; for (let k = y + 0.2; k < y + 2.7; k += 0.2) g.fillRect(X(1.28), Y(k), X(1.44), 1); R(1.2, 2.8, y + 3.12, y + 3.5, '#dfc096'); }
+    R(0, 4, 11.75, 12.2, '#f6e8ca'); R(0, 4, 11.6, 11.75, 'rgba(90,60,35,0.4)');
+    streaks(g, w, h, 6, 988, 0.1, 90);
+  });
+  defMat('mqSign', 128, 24, [5, 0.9], (g, w, h) => { g.fillStyle = '#eacfa6'; g.fillRect(0, 0, w, h); g.fillStyle = '#f7f2e4'; g.font = '700 17px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = '#6a5438'; g.lineWidth = 3; g.strokeText('FARMACIA', w / 2, h / 2 + 1); g.fillText('FARMACIA', w / 2, h / 2 + 1); });
 }

@@ -52,3 +52,17 @@ The compiled catalog now contains 164 definitions, including 34 architectural an
 | Prop streaming | `src/props/tile-batches.js` owns the instanced and tile-owned mesh assembly and disposal paths. | Completed and cancelled batches release their model instances and tile-owned geometry. Shared model geometries and materials remain in use across tiles. |
 
 The Inspector uses the game builders for the package and rig previews. A package preview uses flat terrain and can isolate named groups. Rig previews expose the existing movable hierarchy, anchors, transforms and collision circles. The runtime varies terrain, lighting, animation and live state as it did before.
+
+## Landmark family packages
+
+The expanded packages preserve each landmark's registration order, replacement building IDs, stream radius and collision geometry.
+
+| Family | Complete packages | Shared rendering |
+|---|---|---|
+| Mondello shoreline | Four cabin groups and three lamp groups | A shoreline layout places the cabin and lamp assemblies with the original terrain sampling and seeded choices. |
+| Churches | Santa Ninfa, San Matteo, Sant'Anna and La Gancia | The painted church builder uses the authored parts, roofs and facade decorations. The canvas painters retain the facade detail. |
+| Historic gates | Porta Reale | The package draws both fronts and supplies their original masonry and collision segments. |
+| Historic palaces | Palazzo delle Ferrovie, Palazzo Utveggio, Palazzo Dato, Palazzo Ziino and Palazzo Branciforte | The palace builder uses the footprint catalog, painter-ordered facade groups, architectural components and surveyed roof profiles. |
+| Coastal buildings | Hotel La Torre, Mondello harbour and tower, harbour front and Palazzo on Piazza Mondello | Coastal packages retain the separate terrain regions, seeded boat and furnishing placements, and perimeter buildings. |
+
+`src/lmc-batchA.js`, `src/lmc-r2-p1.js` and `src/lmc-mondello.js` were removed. The landmark registry test compares all 265 descriptor identities, including the unnamed entries and the ordered tree-clear regions. The family geometry tests compare two terrain profiles, including material batches, collisions and canvas drawing commands. The production browser tests exercise Vespa reentry and traversal of Arco di Cutò on foot and in a Calessino.
