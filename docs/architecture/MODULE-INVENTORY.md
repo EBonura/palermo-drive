@@ -1,7 +1,15 @@
 # JavaScript module inventory
 
+After the consolidation based on `a24f078`, the same AST audit scanned 515
+modules with no unresolved imports or eager or potential cycles. Production
+JavaScript went from 318 to 308 files, 82,369 to 82,133 physical lines and
+7,065,692 to 6,733,467 bytes with LF line endings. This scope includes browser
+source modules and excludes diagnostic modules, the compiled catalog, root
+baked globals, tools and tests. The byte reduction includes the extraction of
+transport and gameplay data into JSON. [Migration register](DATA-DRIVEN-MIGRATIONS.md)
+
 The audit scanned 440 JavaScript files and five inline JavaScript blocks in
-the working tree on 1 December 2026. The TypeScript parser reported zero
+an earlier working-tree snapshot on 1 December 2026. The TypeScript parser reported zero
 syntax diagnostics. Tarjan's algorithm found zero cyclic components in the
 resolved eager graph and zero after adding literal dynamic imports.
 
@@ -102,10 +110,11 @@ flowchart LR
 - Lazy game branches include city landmarks, multiplayer, job handlers,
   the driver composer and diagnostics. `src/landmarks-city.js` pulls 51
   direct imports, which accounts for much of the conditional closure.
-- The two `src/` files outside the resolved browser closure are
-  `src/context-select.js`, imported by a computed path in `tools/build/data.mjs`,
-  and `src/lmc-b.js`, whose old Zisa builder is already identified as unused
-  in the [landmark notes](../faithfulness/landmarks.md).
+- This snapshot includes `src/context-select.js`. The current checkout uses
+  streamed tiles and baked skyline geometry. Historical builds that still
+  load `PALERMO_CONTEXT` resolve the selector from their own checkout.
+- The old Zisa builder in `src/lmc-b.js` is outside the browser closure.
+  [Landmark notes](../faithfulness/landmarks.md)
 
 ## Size, linkage and decision counts
 

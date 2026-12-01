@@ -11,7 +11,7 @@ Since 22 Nov 2026 the jobs reach the lapa as calls while it drives (`src/mission
 
 ## Adding a job type
 
-One file, `src/job-<name>.js`, with a default export `setup(X)`, listed in `src/jobs.js`. Keep everything of the job in that file, its words too (Italian or Palermitan first, English second, as `[it, en]` pairs or `X.T(it, en)`); Palermitan written by us is a DRAFT for the owner and is marked so in a comment.
+One file, `src/job-<name>.js`, with a default export `setup(X)`, listed in `src/missions.js`. Keep everything of the job in that file, its words too (Italian or Palermitan first, English second, as `[it, en]` pairs or `X.T(it, en)`); Palermitan written by us is a DRAFT for the owner and is marked so in a comment.
 
 ```js
 export default function setup(X) {

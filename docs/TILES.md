@@ -335,7 +335,7 @@ from the map; the Regione Siciliana CTR lines (`data/walls.json`) were prepared 
 
 - **Buses.** `assets/traffic/bake-bus.cjs` now reads `data/bus_routes.json` (AMAT GTFS, 67 routes) instead of the OSM relations: the busiest pattern of each direction (132 patterns, shapes
   thinned to 2 m), so the 27 routes OSM lacked run, including the 806 to Mondello (and N1 to N7, 516, 606 ...); the OSM relations stay as the fallback. Stops: all 1,594 GTFS stops plus the OSM bus
-  stops more than 8 m from one (the buses' stop list). 481 GTFS stops have no OSM stop within 40 m and become named `busstop` props in the tiles. `bus-routes.js` shrinks from 317 to 226 KB.
+  stops more than 8 m from one (the buses' stop list). 481 GTFS stops have no OSM stop within 40 m and become named `busstop` props in the tiles. `bus-routes.json` shrinks from 317 to 226 KB.
 - **Tram** (data/tram.json: OSM tracks, AMAT stops and timetable, 4 lines, 93 track chains, 74 stops): per tile `tram = {r rails, s stops with platform line, o poles}` and the railing in
   `fences`. `src/trams.js` draws the rails (a ballast strip with two rails, above whatever street layer the track lies in), the platforms with glass shelters and benches, dark red catenary
   poles (instanced) and the wire (one line mesh over every track not in the carriageway), and runs the trams: three articulated modules following the line path, as many trams per direction as the
