@@ -1,0 +1,420 @@
+{
+  "urban-scooter": {
+    "id": "urban-scooter",
+    "name": "Urban Scooter",
+    "category": "scooter",
+    "dimensions": [0.72, 1.14, 1.86],
+    "wheelbase": 1.32,
+    "wheelRadius": 0.24,
+    "wheelWidth": 0.11,
+    "frameColor": "#4ea8b8",
+    "accentColor": "#f3eee3",
+    "posture": "seated-scooter",
+    "riderAnchors": {
+      "seat": [0, 0.78, -0.18],
+      "leftHand": [0.31, 0.99, 0.44],
+      "rightHand": [-0.31, 0.99, 0.44],
+      "leftFoot": [0.15, 0.28, 0.22],
+      "rightFoot": [-0.15, 0.28, 0.22]
+    },
+    "movement": {
+      "maxSpeed": 21,
+      "accel": 6.5,
+      "brake": 10.5,
+      "maxLean": 0.42,
+      "maxSteer": 0.58
+    },
+    "capabilities": {
+      "hasDoors": false,
+      "hasHood": false,
+      "hasTrunk": false,
+      "hasEngine": true,
+      "supportsPedaling": false,
+      "supportsStanding": false,
+      "supportsLeaning": true,
+      "supportsHorn": true,
+      "supportsHeadlights": true,
+      "hasCockpit": false
+    }
+  },
+  "sport-scooter": {
+    "id": "sport-scooter",
+    "name": "Sport Scooter",
+    "category": "scooter",
+    "dimensions": [0.76, 1.18, 1.98],
+    "wheelbase": 1.38,
+    "wheelRadius": 0.26,
+    "wheelWidth": 0.13,
+    "frameColor": "#d93829",
+    "accentColor": "#1e232a",
+    "posture": "seated-scooter",
+    "riderAnchors": {
+      "seat": [0, 0.80, -0.20],
+      "leftHand": [0.33, 0.98, 0.48],
+      "rightHand": [-0.33, 0.98, 0.48],
+      "leftFoot": [0.17, 0.29, 0.26],
+      "rightFoot": [-0.17, 0.29, 0.26]
+    },
+    "movement": {
+      "maxSpeed": 28,
+      "accel": 8.8,
+      "brake": 12.0,
+      "maxLean": 0.50,
+      "maxSteer": 0.54
+    },
+    "capabilities": {
+      "hasDoors": false,
+      "hasHood": false,
+      "hasTrunk": false,
+      "hasEngine": true,
+      "supportsPedaling": false,
+      "supportsStanding": false,
+      "supportsLeaning": true,
+      "supportsHorn": true,
+      "supportsHeadlights": true,
+      "hasCockpit": false
+    }
+  },
+  "delivery-scooter": {
+    "id": "delivery-scooter",
+    "name": "Delivery Scooter",
+    "category": "scooter",
+    "dimensions": [0.84, 1.38, 2.08],
+    "wheelbase": 1.36,
+    "wheelRadius": 0.27,
+    "wheelWidth": 0.11,
+    "frameColor": "#e8a825",
+    "accentColor": "#d94126",
+    "posture": "seated-scooter",
+    "riderAnchors": {
+      "seat": [0, 0.80, -0.06],
+      "leftHand": [0.34, 1.02, 0.46],
+      "rightHand": [-0.34, 1.02, 0.46],
+      "leftFoot": [0.16, 0.29, 0.24],
+      "rightFoot": [-0.16, 0.29, 0.24]
+    },
+    "movement": {
+      "maxSpeed": 22,
+      "accel": 6.0,
+      "brake": 10.0,
+      "maxLean": 0.36,
+      "maxSteer": 0.56
+    },
+    "capabilities": {
+      "hasDoors": false,
+      "hasHood": false,
+      "hasTrunk": false,
+      "hasEngine": true,
+      "supportsPedaling": false,
+      "supportsStanding": false,
+      "supportsLeaning": true,
+      "supportsHorn": true,
+      "supportsHeadlights": true,
+      "hasCockpit": false
+    }
+  },
+  "naked-moto": {
+    "id": "naked-moto",
+    "name": "Naked Motorcycle",
+    "category": "motorcycle",
+    "dimensions": [0.80, 1.10, 2.08],
+    "wheelbase": 1.42,
+    "wheelRadius": 0.31,
+    "wheelWidth": 0.15,
+    "frameColor": "#2e343d",
+    "accentColor": "#d9532f",
+    "posture": "seated-moto",
+    "riderAnchors": {
+      "seat": [0, 0.81, -0.22],
+      "leftHand": [0.36, 0.99, 0.42],
+      "rightHand": [-0.36, 0.99, 0.42],
+      "leftFoot": [0.20, 0.34, -0.14],
+      "rightFoot": [-0.20, 0.34, -0.14]
+    },
+    "movement": {
+      "maxSpeed": 46,
+      "accel": 13.5,
+      "brake": 15.0,
+      "maxLean": 0.58,
+      "maxSteer": 0.48
+    },
+    "capabilities": {
+      "hasDoors": false,
+      "hasHood": false,
+      "hasTrunk": false,
+      "hasEngine": true,
+      "supportsPedaling": false,
+      "supportsStanding": false,
+      "supportsLeaning": true,
+      "supportsHorn": true,
+      "supportsHeadlights": true,
+      "hasCockpit": false
+    }
+  },
+  "sport-moto": {
+    "id": "sport-moto",
+    "name": "Sport Motorcycle",
+    "category": "motorcycle",
+    "dimensions": [0.74, 1.14, 2.12],
+    "wheelbase": 1.44,
+    "wheelRadius": 0.32,
+    "wheelWidth": 0.17,
+    "frameColor": "#c91f28",
+    "accentColor": "#f4f6f8",
+    "posture": "seated-moto",
+    "riderAnchors": {
+      "seat": [0, 0.83, -0.24],
+      "leftHand": [0.30, 0.87, 0.46],
+      "rightHand": [-0.30, 0.87, 0.46],
+      "leftFoot": [0.19, 0.37, -0.20],
+      "rightFoot": [-0.19, 0.37, -0.20]
+    },
+    "movement": {
+      "maxSpeed": 58,
+      "accel": 16.0,
+      "brake": 17.0,
+      "maxLean": 0.65,
+      "maxSteer": 0.42
+    },
+    "capabilities": {
+      "hasDoors": false,
+      "hasHood": false,
+      "hasTrunk": false,
+      "hasEngine": true,
+      "supportsPedaling": false,
+      "supportsStanding": false,
+      "supportsLeaning": true,
+      "supportsHorn": true,
+      "supportsHeadlights": true,
+      "hasCockpit": false
+    }
+  },
+  "classic-moto": {
+    "id": "classic-moto",
+    "name": "Classic Motorcycle",
+    "category": "motorcycle",
+    "dimensions": [0.82, 1.12, 2.16],
+    "wheelbase": 1.46,
+    "wheelRadius": 0.32,
+    "wheelWidth": 0.13,
+    "frameColor": "#23523d",
+    "accentColor": "#d8dde3",
+    "posture": "seated-moto",
+    "riderAnchors": {
+      "seat": [0, 0.79, -0.20],
+      "leftHand": [0.37, 1.01, 0.40],
+      "rightHand": [-0.37, 1.01, 0.40],
+      "leftFoot": [0.21, 0.33, -0.06],
+      "rightFoot": [-0.21, 0.33, -0.06]
+    },
+    "movement": {
+      "maxSpeed": 40,
+      "accel": 11.0,
+      "brake": 13.5,
+      "maxLean": 0.48,
+      "maxSteer": 0.50
+    },
+    "capabilities": {
+      "hasDoors": false,
+      "hasHood": false,
+      "hasTrunk": false,
+      "hasEngine": true,
+      "supportsPedaling": false,
+      "supportsStanding": false,
+      "supportsLeaning": true,
+      "supportsHorn": true,
+      "supportsHeadlights": true,
+      "hasCockpit": false
+    }
+  },
+  "city-bike": {
+    "id": "city-bike",
+    "name": "City Bicycle",
+    "category": "bicycle",
+    "dimensions": [0.62, 1.08, 1.78],
+    "wheelbase": 1.10,
+    "wheelRadius": 0.33,
+    "wheelWidth": 0.042,
+    "frameColor": "#3c7fa6",
+    "accentColor": "#b67b4b",
+    "posture": "pedaling-bike",
+    "riderAnchors": {
+      "seat": [0, 0.90, -0.18],
+      "leftHand": [0.28, 1.02, 0.34],
+      "rightHand": [-0.28, 1.02, 0.34],
+      "leftFoot": [0.11, 0.28, -0.04],
+      "rightFoot": [-0.11, 0.42, -0.04]
+    },
+    "movement": {
+      "maxSpeed": 8.5,
+      "accel": 3.2,
+      "brake": 7.5,
+      "maxLean": 0.34,
+      "maxSteer": 0.62
+    },
+    "capabilities": {
+      "hasDoors": false,
+      "hasHood": false,
+      "hasTrunk": false,
+      "hasEngine": false,
+      "supportsPedaling": true,
+      "supportsStanding": false,
+      "supportsLeaning": true,
+      "supportsHorn": false,
+      "supportsHeadlights": true,
+      "hasCockpit": false
+    }
+  },
+  "mountain-bike": {
+    "id": "mountain-bike",
+    "name": "Mountain Bicycle",
+    "category": "bicycle",
+    "dimensions": [0.74, 1.04, 1.84],
+    "wheelbase": 1.14,
+    "wheelRadius": 0.35,
+    "wheelWidth": 0.064,
+    "frameColor": "#3d5a3b",
+    "accentColor": "#e07a24",
+    "posture": "pedaling-bike",
+    "riderAnchors": {
+      "seat": [0, 0.92, -0.20],
+      "leftHand": [0.35, 0.98, 0.40],
+      "rightHand": [-0.35, 0.98, 0.40],
+      "leftFoot": [0.12, 0.30, -0.04],
+      "rightFoot": [-0.12, 0.44, -0.04]
+    },
+    "movement": {
+      "maxSpeed": 10.5,
+      "accel": 4.0,
+      "brake": 9.0,
+      "maxLean": 0.42,
+      "maxSteer": 0.64
+    },
+    "capabilities": {
+      "hasDoors": false,
+      "hasHood": false,
+      "hasTrunk": false,
+      "hasEngine": false,
+      "supportsPedaling": true,
+      "supportsStanding": false,
+      "supportsLeaning": true,
+      "supportsHorn": false,
+      "supportsHeadlights": false,
+      "hasCockpit": false
+    }
+  },
+  "trekking-bike": {
+    "id": "trekking-bike",
+    "name": "Trekking Bicycle",
+    "category": "bicycle",
+    "dimensions": [0.48, 1.02, 1.74],
+    "wheelbase": 1.04,
+    "wheelRadius": 0.34,
+    "wheelWidth": 0.032,
+    "frameColor": "#394867",
+    "accentColor": "#e8c547",
+    "posture": "pedaling-bike",
+    "riderAnchors": {
+      "seat": [0, 0.94, -0.18],
+      "leftHand": [0.22, 0.92, 0.42],
+      "rightHand": [-0.22, 0.92, 0.42],
+      "leftFoot": [0.11, 0.28, -0.04],
+      "rightFoot": [-0.11, 0.42, -0.04]
+    },
+    "movement": {
+      "maxSpeed": 12.5,
+      "accel": 4.4,
+      "brake": 8.5,
+      "maxLean": 0.44,
+      "maxSteer": 0.56
+    },
+    "capabilities": {
+      "hasDoors": false,
+      "hasHood": false,
+      "hasTrunk": false,
+      "hasEngine": false,
+      "supportsPedaling": true,
+      "supportsStanding": false,
+      "supportsLeaning": true,
+      "supportsHorn": false,
+      "supportsHeadlights": true,
+      "hasCockpit": false
+    }
+  },
+  "urban-e-scooter": {
+    "id": "urban-e-scooter",
+    "name": "Urban E-Scooter",
+    "category": "e-scooter",
+    "dimensions": [0.44, 1.14, 1.08],
+    "wheelbase": 0.84,
+    "wheelRadius": 0.108,
+    "wheelWidth": 0.048,
+    "frameColor": "#2b3038",
+    "accentColor": "#e04038",
+    "posture": "standing-escooter",
+    "riderAnchors": {
+      "deck": [0, 0.14, -0.04],
+      "leftHand": [0.21, 1.11, 0.32],
+      "rightHand": [-0.21, 1.11, 0.32],
+      "leftFoot": [0.03, 0.14, 0.08],
+      "rightFoot": [-0.03, 0.14, -0.16]
+    },
+    "movement": {
+      "maxSpeed": 7.0,
+      "accel": 3.5,
+      "brake": 7.0,
+      "maxLean": 0.28,
+      "maxSteer": 0.60
+    },
+    "capabilities": {
+      "hasDoors": false,
+      "hasHood": false,
+      "hasTrunk": false,
+      "hasEngine": false,
+      "supportsPedaling": false,
+      "supportsStanding": true,
+      "supportsLeaning": true,
+      "supportsHorn": true,
+      "supportsHeadlights": true,
+      "hasCockpit": false
+    }
+  },
+  "commuter-e-scooter": {
+    "id": "commuter-e-scooter",
+    "name": "Commuter E-Scooter",
+    "category": "e-scooter",
+    "dimensions": [0.52, 1.24, 1.22],
+    "wheelbase": 0.94,
+    "wheelRadius": 0.127,
+    "wheelWidth": 0.062,
+    "frameColor": "#343d48",
+    "accentColor": "#f2b824",
+    "posture": "standing-escooter",
+    "riderAnchors": {
+      "deck": [0, 0.17, -0.05],
+      "leftHand": [0.25, 1.20, 0.36],
+      "rightHand": [-0.25, 1.20, 0.36],
+      "leftFoot": [0.05, 0.17, 0.10],
+      "rightFoot": [-0.05, 0.17, -0.18]
+    },
+    "movement": {
+      "maxSpeed": 9.5,
+      "accel": 4.5,
+      "brake": 8.5,
+      "maxLean": 0.32,
+      "maxSteer": 0.56
+    },
+    "capabilities": {
+      "hasDoors": false,
+      "hasHood": false,
+      "hasTrunk": false,
+      "hasEngine": false,
+      "supportsPedaling": false,
+      "supportsStanding": true,
+      "supportsLeaning": true,
+      "supportsHorn": true,
+      "supportsHeadlights": true,
+      "hasCockpit": false
+    }
+  }
+}
