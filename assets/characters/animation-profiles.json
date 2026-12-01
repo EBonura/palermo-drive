@@ -1,0 +1,50 @@
+{
+  "idle": {
+    "frames": [0],
+    "frameDuration": 0.5,
+    "loop": true,
+    "speedScale": 0,
+    "minSpeed": 0,
+    "maxSpeed": 0.12
+  },
+  "walk": {
+    "frames": [1, 2, 3, 4],
+    "frameDuration": 0.25,
+    "loop": true,
+    "speedScale": 1.0,
+    "minSpeed": 0.12,
+    "maxSpeed": 2.5
+  },
+  "run": {
+    "frames": [1, 2, 3, 4],
+    "frameDuration": 0.14,
+    "loop": true,
+    "speedScale": 1.45,
+    "minSpeed": 2.5,
+    "maxSpeed": 7.0
+  },
+  "sit": {
+    "frames": [6],
+    "frameDuration": 0.6,
+    "loop": true,
+    "speedScale": 0,
+    "minSpeed": 0,
+    "maxSpeed": 0
+  },
+  "drive": {
+    "frames": [0],
+    "frameDuration": 0.5,
+    "loop": true,
+    "speedScale": 0,
+    "minSpeed": 0,
+    "maxSpeed": 0
+  },
+  "talk": {
+    "frames": [0, 5],
+    "frameDuration": 0.45,
+    "loop": true,
+    "speedScale": 0,
+    "minSpeed": 0,
+    "maxSpeed": 0.12
+  }
+}

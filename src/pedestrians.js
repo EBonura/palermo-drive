@@ -38,6 +38,9 @@ import { createLpcAtlas } from '../assets/peds/lpc/atlas.js';
 import { createPedAtlas } from '../assets/peds/atlas.js';
 import { LK } from '../assets/peds/model.js';
 import { sfx } from './sfx.js';
+import { CHARACTER_ANIMATION_PROFILES, evaluateCharacterAnimation, selectMovementAnimation } from './character-engine.js';
+
+const animScratch = { profile: 'idle', frameIndex: 0, frame: 0, normalizedPhase: 0 };
 
 const { cell: LPC_CELL, ground: LPC_GROUND, metersPerPixel: LPC_PX, hip: LPC_HIP } = lpcMetrics;
 const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes a heap number per call; this runs thousands of times per frame
@@ -905,7 +908,8 @@ export function createPedestrians(env) {
       const s = wx * tx + wz * tz, cc = wx * tz - wz * tx, dir = Math.abs(s) >= Math.abs(cc) ? (s > 0 ? 0 : 1) : (cc > 0 ? 3 : 2);
       const u = clamp((c.t - 0.3) / 0.6, 0, 1), tip = c.keep ? 0 : u * u * (3 - 2 * u) * 1.15 * c.rd;     // tips over after the rider bolts
       pos[i * 3] = c.x; pos[i * 3 + 1] = c.y; pos[i * 3 + 2] = c.z;
-      lodPick(CHAIRV, dir, hyp2(c.vx, c.vz) > 0.15 ? (Math.floor((c.ph % 1) * 4) & 3) + 1 : 0, dist, 1, false); A[i * 4] = lodX; A[i * 4 + 1] = lodY; A[i * 4 + 2] = 1; A[i * 4 + 3] = tip;
+      const chairPose = hyp2(c.vx, c.vz) > 0.15 ? evaluateCharacterAnimation('walk', c.ph, 1, animScratch).frame : evaluateCharacterAnimation('idle', 0, 0, animScratch).frame;
+      lodPick(CHAIRV, dir, chairPose, dist, 1, false); A[i * 4] = lodX; A[i * 4 + 1] = lodY; A[i * 4 + 2] = 1; A[i * 4 + 3] = tip;
       B[i * 4] = clamp((fadeStart - dist) / 16, 0, 1); B[i * 4 + 1] = c.sh; B[i * 4 + 2] = 1; B[i * 4 + 3] = 0;
     }
     return k;
@@ -1164,8 +1168,8 @@ export function createPedestrians(env) {
         const s = wx * tx + wz * tz, c = wx * tz - wz * tx;     // c > 0: walking to the right on screen
         dir = Math.abs(s) >= Math.abs(c) ? (s > 0 ? 0 : 1) : (c > 0 ? 3 : 2);
         if (st === DODGE) pose = 1;
-        else if (V[i] < 0.12) { pose = 0; if (VARIANTS[VAR[i]].drink && ((lodClock + i * 1.913) % 7.3) < 1.7) pose = 5; }   // idle: now and then a sip
-        else { const ph = Math.floor((PH[i] % 1) * 4) & 3; pose = VAR[i] === WCV ? ph : ph + 1; }
+        else if (selectMovementAnimation(V[i], false, false) === 'idle') { pose = evaluateCharacterAnimation('idle', lodClock, 0, animScratch).frame; if (VARIANTS[VAR[i]].drink && ((lodClock + i * 1.913) % 7.3) < 1.7) pose = 5; }   // idle: now and then a sip
+        else { const ev = evaluateCharacterAnimation('walk', PH[i], 1, animScratch); pose = VAR[i] === WCV ? ev.frameIndex : ev.frame; }
       }
       lodSee = dxc * camFwdX + dzc * camFwdZ < 0;
       lodPick(VAR[i], dir, pose, dist, SIZE[i], NEARF[i]); NEARF[i] = lodNear;
@@ -1356,9 +1360,9 @@ export function createPedestrians(env) {
       const wx = Math.sin(c.th), wz = Math.cos(c.th), tx = dxc / dist, tz = dzc / dist;
       const s = wx * tx + wz * tz, cc = wx * tz - wz * tx;
       const dir = Math.abs(s) >= Math.abs(cc) ? (s > 0 ? 0 : 1) : (cc > 0 ? 3 : 2);
-      let pose = 0;
-      if (c.state === 'walk') { const ph = Math.floor((c.ph % 1) * 4) & 3; pose = ph + 1; }
-      if (c.sit && VARIANTS[c.v].sit) pose = c.drinking && VARIANTS[c.v].drink && ((lodClock + c.id * 2.31) % 6.1) < 1.7 ? POSE_SIT_SIP : POSE_SIT;
+      let pose = evaluateCharacterAnimation('idle', lodClock, 0, animScratch).frame;
+      if (c.state === 'walk') { pose = evaluateCharacterAnimation('walk', c.ph, 1, animScratch).frame; }
+      if (c.sit && VARIANTS[c.v].sit) pose = c.drinking && VARIANTS[c.v].drink && ((lodClock + c.id * 2.31) % 6.1) < 1.7 ? POSE_SIT_SIP : evaluateCharacterAnimation('sit', lodClock, 0, animScratch).frame;
       else if (c.drinking && pose === 0 && VARIANTS[c.v].drink && ((lodClock + c.id * 2.31) % 6.1) < 1.7) pose = 5;
       lodSee = dxc * camFwdX + dzc * camFwdZ < 0;
       lodPick(c.v, dir, pose, dist, c.size, c.nr); c.nr = lodNear; sa[i * 4] = lodX; sa[i * 4 + 1] = lodY; sa[i * 4 + 2] = c.size; sa[i * 4 + 3] = 0;
@@ -1542,7 +1546,7 @@ export function createPedestrians(env) {
       else {
         const wx = Math.sin(b.th), wz = Math.cos(b.th), tx = dxc / dist, tz = dzc / dist, s = wx * tx + wz * tz, c = wx * tz - wz * tx;
         dir = Math.abs(s) >= Math.abs(c) ? (s > 0 ? 0 : 1) : (c > 0 ? 3 : 2);
-        pose = b.kind === 3 ? POSE_SIT : b.st === 1 || b.jump >= 0 ? 1 : b.kind >= 1 ? (Math.floor((b.ph % 1) * 4) & 3) + 1 : 0;
+        pose = b.kind === 3 ? evaluateCharacterAnimation('sit', lodClock, 0, animScratch).frame : b.st === 1 || b.jump >= 0 ? 1 : b.kind >= 1 ? evaluateCharacterAnimation('walk', b.ph, 1, animScratch).frame : evaluateCharacterAnimation('idle', lodClock, 0, animScratch).frame;
       }
       const bob = wet && b.st < 2 ? Math.sin(b.bob * (b.kind === 2 ? 2.6 : 1.5)) * (b.kind === 2 ? 0.07 : 0.03) : 0, lift = b.hop, de = b.st < 2 ? b.depth + bob - lift : 0.001 - lift;   // de: metres of the figure under the water
       pos[i * 3] = b.x; pos[i * 3 + 1] = wet ? SEA_Y : b.y + lift; pos[i * 3 + 2] = b.z;
@@ -1609,7 +1613,7 @@ export function createPedestrians(env) {
       show(count) { g.instanceCount = count; mesh.visible = count > 0; p.needsUpdate = a.needsUpdate = b.needsUpdate = true; },
       dispose() { scene.remove(mesh); g.dispose(); } };
   }
-  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, strikeNearest, miracle, onKnock: f => { knockCbs.push(f); } };
+  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, strikeNearest, miracle, onKnock: f => { knockCbs.push(f); }, animationProfiles: CHARACTER_ANIMATION_PROFILES };
   if (params.has('debug')) { window.__peds.beach = { bathers, splashes, beachAll, waterAt, nearBeach, sandDist, knockBather, k: () => beachK }; window.__peds.api = api; window.__peds.dbg = { sSprites, sPos, sA, sB, atlas, spriteMat, sprites }; }
   env.traffic?.bindPedestrians?.(api);   // police, lookouts, the team bus and the double-parking quarrels (src/police.js, src/gags.js) use this API
   return api;
