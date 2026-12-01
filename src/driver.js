@@ -1,7 +1,7 @@
 // The driver ("Il tuo autista"). Every vehicle has one, a billboard in the seat that turns to the camera but shows the picture that matches the angle between where the vehicle points and
 // where the camera is (the back of the head in the chase view, the face through the windscreen from the front). It is three small pictures (seated, seen from the front, the side and the
 // back, 64x64 RGBA each, cropped to CELL) kept next to each other in one texture. Until the player makes their own, that is the default driver, an ordinary man baked into
-// src/driver-default.js by tools/lpc/default-driver.mjs (so the street downloads no layer). The Garage's driver screen (src/garage-ui.js, src/driver-compose.js) builds a pixel-art person from
+// src/driver-default.json by tools/lpc/default-driver.mjs (so the street downloads no layer). The Garage's driver screen (src/garage-ui.js, src/driver-compose.js) builds a pixel-art person from
 // LPC layers; what the street needs of it is those three pictures, saved in localStorage next to the options that made them, and a saved driver wins over the default in the player's own
 // vehicle (the Garage and the street). The vehicles of other players and of the racers always have the default.
 //   driver.has()              the player made a driver (the default does not count)
@@ -10,7 +10,7 @@
 //   driver.clear()            forget the driver: the player's vehicles go back to the default one
 //   driver.dress(rig, own)    called for every vehicle rig that is made (src/vehicle-models.js): puts the sprite in the seat; own: the player's (a saved driver, else the default)
 import * as THREE from 'three';
-import { DEFAULT_DRIVER_PNG } from './driver-default.js';
+import DEFAULT_DRIVER_PNG from './driver-default.json' with { type: 'json' };
 
 const KEY = 'pd.driver', CELL = { x: 12, y: 6, w: 40, h: 58 }, FRAME = 64, SPRITE_CELLS = 15;   // idle front/side/back plus four walk frames in three directions
 const PX = 0.0215;                      // metres per pixel on the lapa's seat: a seated person is 0.8 m from the seat to the top of the head
