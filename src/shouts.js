@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { vp } from './viewport.js';
 import { areaAt } from './danger.js';
-import { MARKETS } from './markets-data.js';
+import MARKETS from '../assets/commerce/markets.json' with { type: 'json' };
 
 // Supplied by the owner, born in Palermo: keep them exactly as written.
 export const INSULTS = [

@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Lays out the stall lines of Ballaro, the Vucciria and the Capo along their real streets and writes src/markets-data.js.
+"""Lays out the stall lines of Ballaro, the Vucciria and the Capo along their real streets and writes assets/commerce/markets.json.
 
 Reads the baked world tiles (roads and building outlines, local metres), takes the market streets by name inside a box round each market,
 and walks their centre lines: stalls on both sides, facing the street, backs towards the houses, kept out of the building outlines and clear of
 the side streets. Deterministic (hash of the position), so a re-run gives the same file.
 
-  python3 tools/make_markets.py            # rewrite src/markets-data.js
+  python3 tools/make_markets.py            # rewrite assets/commerce/markets.json
   python3 tools/make_markets.py --stats    # only print the counts
 """
 import glob, json, math, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TILES = os.path.join(ROOT, 'world', 'tiles')
-OUT = os.path.join(ROOT, 'src', 'markets-data.js')
+OUT = os.path.join(ROOT, 'assets', 'commerce', 'markets.json')
 
 # name pattern, box [x0, z0, x1, z1] (local metres), mix of stall kinds (fruit, veg, fish, meat, misc), fill (share of slots on the busy side, on the quiet side), stall fronts' distance from the centre line
 MARKETS = [
@@ -171,17 +171,15 @@ def main():
         data.append(dict(id=m['id'], name=m['name'], cx=round(cx), cz=round(cz), r=round(rad + 20), s=st))
     if only_stats:
         return
-    with open(OUT, 'w') as f:
-        f.write('// Stall lines of the three markets (Ballaro, Vucciria, Capo), laid out along their real streets by tools/make_markets.py from the baked tiles. Generated: do not edit.\n')
-        f.write('// s: [x, z, rot, kind, canopy, crates] in local metres; kind 0 fruit 1 vegetables 2 fish 3 meat and cheese 4 misc (olives, spices, bags); canopy 0..3 striped awning, 4..7 plain tarp;\n')
-        f.write('// crates: a stack of crates beside the stall. rot is the heading the stall faces (the table front is +z).\n')
-        f.write('export const MARKETS = [\n')
-        for d in data:
-            f.write('  { id: %s, name: %s, cx: %d, cz: %d, r: %d, s: [\n' % (json.dumps(d['id']), json.dumps(d['name']), d['cx'], d['cz'], d['r']))
-            for q in d['s']:
-                f.write('    ' + json.dumps(q) + ',\n')
-            f.write('  ] },\n')
-        f.write('];\n')
+    # s holds [x, z, heading, kind, canopy, crates] rows in local metres. The heading faces out of the stall.
+    with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
+        sections = []
+        for market in data:
+            header = {key: value for key, value in market.items() if key != 's'}
+            rows = ',\n'.join('    ' + json.dumps(stall, separators=(',', ':')) for stall in market['s'])
+            fields = json.dumps(header, ensure_ascii=False, separators=(',', ':'))[:-1]
+            sections.append('  ' + fields + ',"s":[\n' + rows + '\n  ]}')
+        f.write('[\n' + ',\n'.join(sections) + '\n]\n')
     print('wrote', OUT, os.path.getsize(OUT), 'bytes')
 
 

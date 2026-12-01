@@ -1,5 +1,5 @@
 // The three street markets (Ballaro, the Vucciria around Piazza Caracciolo and Garraffello, the Capo along Via Sant'Agostino) as living markets: lines of stalls
-// along the real streets (src/markets-data.js, laid out by tools/make_markets.py from the baked tiles), each with a striped awning or a tarp on poles, crates of
+// along the real streets (assets/commerce/markets.json, laid out by tools/make_markets.py from the baked tiles), each with a striped awning or a tarp on poles, crates of
 // fruit, vegetables, fish on ice, hams and cheeses, sacks of olives and spices, a few strings of bulbs, and the vendors standing behind the tables (the crowd's own
 // vendor sprites, scripted so they stay put). The stalls are solid for the lapa (a box each), packed away at night (the Vucciria's evening crowd is the movida,
 // src/pedestrians.js), and cost a few instanced meshes per market: everything is vertex-coloured low poly, one InstancedMesh per model and market, switched off
@@ -9,7 +9,8 @@
 // The pieces are instances of the market's own meshes (the canopy, the bulbs, the crates) or of a few wreck meshes made when the first stall of a kind is smashed (the frame and the
 // goods of the table, which the intact stall draws as one mesh); src/props.js flies them (throwPiece). A smashed stall stays smashed for the session.
 import * as THREE from 'three';
-import { MARKETS } from './markets-data.js';
+import MARKETS from '../assets/commerce/markets.json' with { type: 'json' };
+import stallModels from '../assets/commerce/market-stalls.json' with { type: 'json' };
 import { NIGHT } from './daynight.js';
 import { hooks } from './core.js';
 
@@ -61,60 +62,18 @@ class G {
 }
 
 // ------------------------------------------------------------------ the models (front of the table is +z, y up, 2.2 m wide)
-const WOOD = C('#a98a5a'), WOODD = C('#6b5238'), POLE = C('#5d5a55'), CLOTH = C('#efe9d8');
-function base(g, top = WOOD) {   // trestle table and the four poles of the frame (the canopy is a separate model)
-  g.box(-1.05, 0.74, -0.42, 1.05, 0.8, 0.42, top);
-  g.box(-0.98, 0, -0.34, -0.9, 0.74, 0.34, WOODD); g.box(0.9, 0, -0.34, 0.98, 0.74, 0.34, WOODD);
-  for (const [x, z, h] of [[-1.12, 0.55, 2.1], [1.12, 0.55, 2.1], [-1.12, -1.0, 2.55], [1.12, -1.0, 2.55]]) g.box(x - 0.025, 0, z - 0.025, x + 0.025, h, z + 0.025, POLE);
-}
-const crate = (g, x, z, y = 0.8, w = 0.3, d = 0.22, h = 0.12) => g.box(x - w, y, z - d, x + w, y + h, z + d, WOOD);
-// what each kind of table sells, in the colours of its heaps (the lumps that spill when it is smashed use them too)
-const FRUIT = ['#e8841a', '#e8d02a', '#c8301c', '#6e9a3a', '#e8a060', '#d8561c'], VEG = ['#4f8a2c', '#8ab030', '#b82a1c', '#4a2060', '#e07818', '#6a8a4a', '#9a3a18', '#3e7a3c'];
-const FISH = ['#b8c4cc', '#6c8ca8', '#d8604a', '#e8a8a0', '#8aa0b0', '#c8d4da'], MEAT = ['#8a3a2c', '#c46a58', '#7a2c24', '#b85a48', '#9a4a38', '#d8b0a0', '#e6c866'], MISC = ['#c8601c', '#e8c030', '#8a3820', '#5a6a2c', '#2a2220', '#c8b078'];
-const LOOT = [FRUIT, VEG, FISH, MEAT, MISC].map(l => l.map(C)), LUMP = [0.4, 0.45, 0.55, 0.6, 0.5];   // lump colours and sizes (times a bag of rubbish) per kind
-// each model is a G: the frame (table and poles, what holds the awning) and the goods (g.on) are kept apart, drawn together until the stall is smashed
-function fruit() {
-  const g = new G(); base(g); g.on = true;
-  let i = 0; for (const z of [-0.16, 0.2]) for (const x of [-0.7, 0, 0.7]) { crate(g, x, z); g.heap(x - 0.27, z - 0.19, x + 0.27, z + 0.19, 0.92, 1.06, C(FRUIT[i++ % 6]), 0.85); }
-  g.box(-0.9, 0, -0.95, -0.45, 0.28, -0.6, WOOD); g.box(-0.9, 0.28, -0.95, -0.45, 0.56, -0.6, WOODD);   // empty crates stacked behind
-  return g;
-}
-function veg() {
-  const g = new G(); base(g); g.on = true;
-  let i = 0; for (const z of [-0.16, 0.2]) for (const x of [-0.7, 0, 0.7]) { crate(g, x, z); g.heap(x - 0.27, z - 0.19, x + 0.27, z + 0.19, 0.92, 1.08, C(VEG[(i++ * 3) % 8]), 0.9); }
-  g.box(0.5, 0, -0.95, 0.95, 0.3, -0.55, WOOD); g.heap(0.52, -0.93, 0.93, -0.57, 0.3, 0.46, C('#6a8a4a'), 0.8);
-  return g;
-}
-function fish() {
-  const g = new G(); base(g, C('#c8ccd0')); g.on = true;
-  g.box(-0.95, 0.8, -0.38, 0.95, 0.9, 0.38, C('#dfe9ee'));                       // the ice tray
-  g.heap(-0.93, -0.36, 0.93, 0.36, 0.9, 0.97, C('#f4f8fa'), 0.96);              // crushed ice
-  const body = FISH;
-  let i = 0;
-  for (const z of [-0.2, 0.05, 0.28]) for (let k = 0; k < 4; k++) {   // fish lying across the ice, each a tapered flat box
-    const x = -0.8 + k * 0.5 + (z === 0.05 ? 0.2 : 0), c = C(body[i++ % 6]);
-    g.heap(x - 0.2, z - 0.06, x + 0.2, z + 0.06, 0.96, 1.04, c, 0.6); g.box(x + 0.2, 0.97, z - 0.03, x + 0.27, 1.02, z + 0.03, c);
-  }
-  g.heap(-0.4, -0.34, 0.5, -0.04, 0.97, 1.1, C('#5a6a78'), 0.45);                 // the swordfish steak head, with its sword
-  g.box(0.5, 1.02, -0.2, 1.05, 1.05, -0.17, C('#5a6a78'));
-  g.on = false; g.box(-1.0, 0.8, 0.42, 1.0, 0.86, 0.5, C('#9aa4aa'));              // the metal lip at the front
-  return g;
-}
-function meat() {
-  const g = new G(); base(g, CLOTH);
-  g.box(-1.12, 1.98, 0.5, 1.12, 2.02, 0.56, POLE); g.on = true;                    // the hook bar under the canopy
-  const hang = MEAT;
-  for (let k = 0; k < 6; k++) { const x = -0.95 + k * 0.38, len = 0.4 + (k % 3) * 0.12; g.heap(x - 0.07, 0.46, x + 0.07, 0.6, 1.98 - len, 1.98, C(hang[k]), 0.5); }
-  g.box(-0.9, 0.8, -0.3, -0.1, 0.86, 0.3, C('#b83030')); g.heap(-0.88, -0.28, -0.12, 0.28, 0.86, 0.94, C('#c85048'), 0.85);   // a tray of cuts
-  for (const x of [0.2, 0.55, 0.85]) g.heap(x - 0.14, -0.14, x + 0.14, 0.14, 0.8, 0.95, C('#e6c866'), 0.9);                      // wheels of cheese
-  return g;
-}
-function misc() {
-  const g = new G(); base(g, C('#8b7455')); g.on = true;
-  const heaps = MISC;
-  let i = 0; for (const x of [-0.75, -0.25, 0.25, 0.75]) { g.box(x - 0.2, 0.8, -0.3, x + 0.2, 0.9, 0.3, C('#e8e4d8')); g.heap(x - 0.19, -0.29, x + 0.19, 0.29, 0.9, 1.04, C(heaps[i++ % 6]), 0.9); }
-  for (const [x, c] of [[-0.55, '#c8b078'], [0, '#b8a068'], [0.55, '#d0bc84']]) { g.heap(x - 0.25, -0.95, x + 0.25, -0.55, 0, 0.55, C(c), 0.7); }   // sacks standing behind
-  g.box(-1.05, 0, 0.5, -0.62, 0.35, 0.8, WOOD); g.heap(-1.03, 0.52, -0.64, 0.78, 0.35, 0.5, C('#5a6a2c'), 0.85);                    // a tub of olives on the ground
+const WOOD = C(stallModels.frame[0][7]);
+const LOOT = stallModels.stalls.map(({ spillColors }) => spillColors.map(C));
+const LUMP = stallModels.stalls.map(({ spillScale }) => spillScale);
+
+// Frame and goods use separate buffers so a smashed stall can scatter them independently.
+export function buildMarketStall({ surface, extraFrame, goods }) {
+  const g = new G();
+  const append = ([shape, a, b, c, d, e, f, color, option], tint = color) => g[shape](a, b, c, d, e, f, C(tint), option);
+  for (const [index, frame] of stallModels.frame.entries()) append(frame, index === 0 ? surface : undefined);
+  for (const part of extraFrame) append(part);
+  g.on = true;
+  for (const part of goods) append(part);
   return g;
 }
 const AW = [['#c4281f', '#f4f0e6'], ['#2b7a45', '#f4f0e6'], ['#2a5aa0', '#f4f0e6'], ['#e0a820', '#f4f0e6']];
@@ -167,7 +126,7 @@ export function createMarkets(env) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
   const matD = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
   const bulbMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: C('#ffcf70'), emissiveIntensity: 0.15 });
-  const bodyG = [fruit(), veg(), fish(), meat(), misc()], bodyGeo = bodyG.map(g => g.geo());
+  const bodyG = stallModels.stalls.map(buildMarketStall), bodyGeo = bodyG.map(g => g.geo());
   const geos = { tarp: tarp(), bulbs: bulbs(), crates: crates(), aw: AW.map((_, i) => awning(i)) };
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s1 = new THREE.Vector3(1, 1, 1), p3 = new THREE.Vector3(), col = new THREE.Color();
   const q = new URLSearchParams(location.search);

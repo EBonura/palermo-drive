@@ -10,7 +10,7 @@
 // decoded when first wanted: the horn clips with the voices, the arrotino when he first appears, the market when the lapa gets near one. Credits: assets/CREDITS.md.
 // createCityAudio({ scene, camera, car, game, traffic, getRadio, mapMarkers, groundY }) -> { update(dt, paused), debug() }
 import { createNotes } from './pub-notes.js';
-import { MARKETS } from './markets-data.js';
+import MARKETS from '../assets/commerce/markets.json' with { type: 'json' };
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const url = name => new URL('../assets/audio/' + name + '.m4a', import.meta.url).href;

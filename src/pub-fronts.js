@@ -11,6 +11,7 @@ import { SHARE } from './mat-share.js';
 import { entries } from './engine/assets/compiled.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import paintProfiles from '../assets/commerce/pub-paint.json' with { type: 'json' };
 
 const TAU = Math.PI * 2;
 const hex = h => new THREE.Color(h);
@@ -18,6 +19,26 @@ const rnd = (() => { let s = 12345; return () => (s = (Math.imul(s, 1664525) + 1
 
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
 function texOf(c, aniso = 4) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; }
+function paintShutter(id) {
+  const { size: [width, height], background, pitch, shadow: [offset, shadowHeight, shade], highlight: [lightHeight, light] } = paintProfiles.shutters[id];
+  const [canvasNode, g] = canvas(width, height);
+  g.fillStyle = background; g.fillRect(0, 0, width, height);
+  for (let y = 0; y < height; y += pitch) {
+    g.fillStyle = shade; g.fillRect(0, y + offset, width, shadowHeight);
+    g.fillStyle = light; g.fillRect(0, y, width, lightHeight);
+  }
+  return [canvasNode, g];
+}
+function paintInterior(id) {
+  const { size: [width, height], stops } = paintProfiles.interiors[id];
+  const [canvasNode, g] = canvas(width, height), gradient = g.createLinearGradient(0, 0, 0, height);
+  for (const [offset, color] of stops) gradient.addColorStop(offset, color);
+  g.fillStyle = gradient; g.fillRect(0, 0, width, height);
+  return [canvasNode, g];
+}
+function paintInsetBorder(g, width, height, color) {
+  g.strokeStyle = color; g.lineWidth = 6; g.strokeRect(3, 3, width - 6, height - 6);
+}
 function speck(g, w, h, n, a, dark = '#000', light = '#fff', from = 0, to = n) {
   for (let i = from; i < to; i++) { g.fillStyle = (i & 1 ? dark : light); g.globalAlpha = a * (0.4 + rnd() * 0.6); g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2); }
   g.globalAlpha = 1;
@@ -56,7 +77,7 @@ class Front {
     if (o.offset) { mat.polygonOffset = true; mat.polygonOffsetFactor = -o.offset; mat.polygonOffsetUnits = -o.offset; }
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y + h / 2, z); if (o.ry) m.rotation.y = o.ry;
     this.group.add(m); this.owned.push(mat, tex, m.geometry);
-    if (o.glow) this.signs.push({ mat, k: o.glow }); if (o.name) this[o.name] = m;
+    if (o.glow) this.signs.push({ mat, k: o.glow });
     return m;
   }
   // a soft light: sprite on the wall (lantern halo) with a night-dependent opacity
@@ -144,17 +165,13 @@ function* krustWall() {
   return texOf(c);
 }
 function krustShutter() {
-  const [c, g] = canvas(220, 280);
-  g.fillStyle = '#2f4a38'; g.fillRect(0, 0, 220, 280);
-  for (let m = 0; m < 280; m += 7) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, m + 4, 220, 3); g.fillStyle = 'rgba(190,230,200,.12)'; g.fillRect(0, m, 220, 1.5); }
+  const [c, g] = paintShutter('krust');
   g.fillStyle = '#1a2a20'; g.fillRect(0, 268, 220, 12); g.fillStyle = '#9a9a92'; g.fillRect(100, 250, 20, 6);
   speck(g, 220, 280, 600, 0.25, '#000', '#9ab8a0');
   return texOf(c);
 }
 function krustDoorway() {   // the shutter up: a dark doorway, an amber floor, a red glow at the back (the bar)
-  const [c, g] = canvas(220, 280), gr = g.createLinearGradient(0, 0, 0, 280);
-  gr.addColorStop(0, '#120808'); gr.addColorStop(0.55, '#2a0e0c'); gr.addColorStop(0.85, '#7a3a14'); gr.addColorStop(1, '#d28a3a');
-  g.fillStyle = gr; g.fillRect(0, 0, 220, 280);
+  const [c, g] = paintInterior('krust');
   g.fillStyle = 'rgba(200,30,30,.35)'; g.fillRect(70, 70, 80, 120);                       // red light of the bar
   for (let i = 0; i < 7; i++) { g.fillStyle = ['#c8a050', '#7a2a1a', '#3a6a3a'][i % 3]; g.globalAlpha = 0.55; g.fillRect(78 + i * 11, 96 + (i % 2) * 14, 7, 20); } g.globalAlpha = 1;   // bottles
   return texOf(c);
@@ -163,7 +180,8 @@ function krustDoorway() {   // the shutter up: a dark doorway, an amber floor, a
 
 // ---------------------------------------------------------------------------------------------------------------------------------- shared paint
 // a stucco wall with courses (rustication) and a stone plinth; returns the canvas context in a frame of metres (y up from the pavement)
-function* wallPaint(W, H, o) {
+function* wallPaint(id) {
+  const o = paintProfiles.walls[id], [W, H] = o.size;
   const PX = 100, [c, g] = canvas(W * PX, H * PX), y = m => (H - m) * PX, x = m => (m + W / 2) * PX;
   g.fillStyle = o.base; g.fillRect(0, 0, W * PX, H * PX); yield* speckIter(g, W * PX, H * PX, o.speck || 5000, 0.12, o.dark || '#6a5a40', o.light || '#fff4dc');
   if (o.courses) for (let m = o.plinth || 0.6; m < (o.top || 3.6); m += o.courses) { g.fillStyle = 'rgba(90,70,40,.28)'; g.fillRect(0, y(m) - 1, W * PX, 3); g.fillStyle = 'rgba(255,248,230,.22)'; g.fillRect(0, y(m) + 2, W * PX, 2); }
@@ -184,7 +202,7 @@ const rectM = (P, a, b, w, h, fill) => { P.g.fillStyle = fill; P.g.fillRect(P.x(
 function wdNeon() {
   const [c, g] = canvas(300, 240);
   g.fillStyle = '#160a10'; g.fillRect(0, 0, 300, 240);
-  g.strokeStyle = '#2a2a2a'; g.lineWidth = 6; g.strokeRect(3, 3, 294, 234);
+  paintInsetBorder(g, 300, 240, '#2a2a2a');
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ff5f8f'; g.shadowColor = '#ff2a6a'; g.shadowBlur = 14;
   g.font = 'italic 700 38px "Brush Script MT", "Segoe Script", cursive'; g.fillText('Whisky and Drink', 150, 52);
   g.font = 'italic 700 64px "Brush Script MT", "Segoe Script", cursive'; g.fillText('Food', 150, 125);
@@ -193,14 +211,14 @@ function wdNeon() {
 }
 function wdLightbox() {
   const [c, g] = canvas(320, 140);
-  g.fillStyle = '#f4f2ea'; g.fillRect(0, 0, 320, 140); g.strokeStyle = '#b8b4a8'; g.lineWidth = 6; g.strokeRect(3, 3, 314, 134);
+  g.fillStyle = '#f4f2ea'; g.fillRect(0, 0, 320, 140); paintInsetBorder(g, 320, 140, '#b8b4a8');
   g.fillStyle = '#16120e'; g.fillRect(20, 20, 280, 100);
   g.fillStyle = '#f4f2ea'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 30px Georgia, "Times New Roman", serif'; g.fillText('WHISKY AND DRINK', 160, 56);
   g.font = '600 14px Arial, sans-serif'; g.fillText('B I R R E R I A  /  D R I N K E R I A', 160, 92);
   return texOf(c, 4);
 }
 function* wdWall() {
-  const P = yield* wallPaint(7.0, 4.8, { base: '#d9b25f', courses: 0.5, plinth: 0.95, top: 3.7, dark: '#6e5428' }), { g } = P;
+  const P = yield* wallPaint('whisky'), { g } = P;
   // window opening, left: dark, a TV and a hot dog poster; entrance, right: a red-lit bar
   rectM(P, -2.4, 1.15, 1.5, 2.0, '#1d1410'); rectM(P, -2.4, 1.15, 1.5, 0.08, '#8c877f');
   rectM(P, -1.9, 2.35, 0.55, 0.38, '#2a3a58'); rectM(P, -1.84, 2.4, 0.43, 0.28, '#a9c4ea');                                  // the TV
@@ -219,7 +237,7 @@ function* wdWall() {
 // blue-grey "TAVERNA  TA  AZZURRA"; two bays in bright turquoise paint, a glass window of lit bottles on the left and an open doorway down two steps on the
 // right; a ribbed blue awning on a dark pergola above; a cream pull-down shutter at the edge; a bench on the lane. Photos: refs/taverna_azzurra ddg_7, 8, 16, 18, 23.
 function* tavWall() {
-  const P = yield* wallPaint(6.6, 5.6, { base: '#b8ae9a', courses: 0, plinth: 0, speck: 7000, dark: '#5a5244', light: '#e8e0cc' }), { g } = P;
+  const P = yield* wallPaint('taverna'), { g } = P;
   // stone slabs
   for (let r = 0; r < 12; r++) for (let u = -3.3 - (r & 1 ? 0.5 : 0); u < 3.3; u += 1.0) { g.strokeStyle = 'rgba(70,62,50,.28)'; g.lineWidth = 2; g.strokeRect(P.x(u), P.y(0.5 * (r + 1)), 1.0 * P.PX, 0.5 * P.PX); }
   // the sign band: cream plate, MAGGIORE in big carved serif capitals, TAVERNA TA AZZURRA in blue-grey under it
@@ -251,7 +269,7 @@ function* tavWall() {
 // and a grey-railed wooden deck with dark slat tables and pink bougainvillea. Photos: refs/punkfunk ddg_10 and ddg_12.
 function pfSign() {
   const [c, g] = canvas(420, 130);
-  g.fillStyle = '#0d0d0d'; g.fillRect(0, 0, 420, 130); g.strokeStyle = '#2a2a2a'; g.lineWidth = 6; g.strokeRect(3, 3, 414, 124);
+  g.fillStyle = '#0d0d0d'; g.fillRect(0, 0, 420, 130); paintInsetBorder(g, 420, 130, '#2a2a2a');
   g.fillStyle = '#f2f2f0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 78px Impact, "Arial Narrow", sans-serif'; g.save(); g.scale(0.9, 1); g.fillText('PUNKFUNK', 210 / 0.9, 56); g.restore();
   g.font = '700 17px Arial, sans-serif'; g.fillText('RECORD SHOP MUSIC BAR', 210, 108);
   return texOf(c, 4);
@@ -265,8 +283,7 @@ function pfBanner() {
   return texOf(c, 4);
 }
 function pfDoor() {
-  const [c, g] = canvas(256, 300), gr = g.createLinearGradient(0, 0, 0, 300);
-  gr.addColorStop(0, '#0e0a0e'); gr.addColorStop(0.7, '#1c0e18'); gr.addColorStop(1, '#3a2418'); g.fillStyle = gr; g.fillRect(0, 0, 256, 300);
+  const [c, g] = paintInterior('punkfunk');
   for (let i = 0; i < 14; i++) { g.fillStyle = ['#d94abf', '#ffb050', '#ffe0a0'][i % 3]; g.globalAlpha = 0.7; g.beginPath(); g.arc(30 + rnd() * 196, 70 + rnd() * 120, 3 + rnd() * 3, 0, TAU); g.fill(); } g.globalAlpha = 1;
   g.fillStyle = '#c8c8c0'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(10 + i * 28, 8); g.lineTo(34 + i * 28, 8); g.lineTo(22 + i * 28, 36); g.closePath(); g.globalAlpha = i & 1 ? 0.85 : 0.35; g.fill(); } g.globalAlpha = 1;   // bunting
   // gig posters on the glass of both leaves
@@ -274,7 +291,7 @@ function pfDoor() {
   return texOf(c);
 }
 function* pfWall() {
-  const P = yield* wallPaint(6.4, 4.8, { base: '#d8c8a8', courses: 0.5, plinth: 0.6, top: 4.3, dark: '#7a6840', plinthColor: '#9a948a' }), { g } = P;
+  const P = yield* wallPaint('punkfunk'), { g } = P;
   rectM(P, -1.25, 0, 2.5, 3.0, '#0c0c0c');                                                   // the opening (the door quad covers it)
   g.fillStyle = '#4a60c0'; g.font = '700 30px "Brush Script MT", cursive'; g.save(); g.translate(P.x(3.0), P.y(2.6)); g.rotate(-0.4); g.fillText('~ ~', 0, 0); g.restore();   // a bit of graffiti on the right
   rectM(P, 2.3, 3.1, 0.3, 0.38, '#f0ece0'); g.fillStyle = '#222'; g.font = '700 24px Arial'; g.textAlign = 'center'; g.fillText('10', P.x(2.45), P.y(3.2));
@@ -293,7 +310,7 @@ function wdmSign() {
   return texOf(c, 4);
 }
 function* wdmWall() {
-  const P = yield* wallPaint(6.0, 5.6, { base: '#e8b33a', courses: 0, plinth: 0.5, top: 3.5, speck: 7000, dark: '#9a6a14', plinthColor: '#8c8478' }), { g } = P;
+  const P = yield* wallPaint('magione'), { g } = P;
   // narrow doorway with a brown door, wide arched entrance with the red-lit bar
   rectM(P, -2.35, 0, 0.95, 2.3, '#4a2e1c'); rectM(P, -2.25, 0.1, 0.75, 2.1, '#6a3e22'); for (let i = 0; i < 4; i++) rectM(P, -2.25, 0.4 + i * 0.5, 0.75, 0.04, 'rgba(0,0,0,.35)');
   g.fillStyle = '#e8b33a'; g.beginPath(); g.moveTo(P.x(-0.4), P.y(0)); g.lineTo(P.x(-0.4), P.y(2.4)); g.arc(P.x(0.55), P.y(2.4), 0.95 * P.PX, Math.PI, TAU); g.lineTo(P.x(1.5), P.y(0)); g.closePath();
@@ -313,7 +330,7 @@ function* wdmWall() {
 // folding chairs on the lane.
 function lizSign() {
   const [c, g] = canvas(420, 100);
-  g.fillStyle = '#15110e'; g.fillRect(0, 0, 420, 100); g.strokeStyle = '#2a2420'; g.lineWidth = 6; g.strokeRect(3, 3, 414, 94);
+  g.fillStyle = '#15110e'; g.fillRect(0, 0, 420, 100); paintInsetBorder(g, 420, 100, '#2a2420');
   g.fillStyle = '#e9e4d2'; g.textAlign = 'center'; g.textBaseline = 'middle';
   // chalky, a little crooked: each letter on its own, with a ragged second stroke
   const L = 'LIZARD', x0 = 70, dx = 56;
@@ -325,7 +342,7 @@ function lizSign() {
   return texOf(c, 4);
 }
 function* lizWall() {
-  const P = yield* wallPaint(5.6, 5.4, { base: '#8e8573', courses: 0, plinth: 0, speck: 8000, dark: '#40382c', light: '#c8bfa8' }), { g } = P;
+  const P = yield* wallPaint('lizard'), { g } = P;
   for (let i = 0; i < 400; i++) rectM(P, -2.8 + rnd() * 5.6, rnd() * 5.4, 0.06 + rnd() * 0.2, 0.04 + rnd() * 0.1, rnd() < 0.5 ? 'rgba(60,52,40,.12)' : 'rgba(200,190,170,.1)');
   rectM(P, -1.1, 0, 2.2, 2.65, '#1a1410');                                                 // the opening, the door quad covers it
   rectM(P, -1.55, 3.3, 3.1, 0.6, '#7d7566'); for (let m = 0; m < 0.6; m += 0.08) rectM(P, -1.55, 3.3 + m, 3.1, 0.015, 'rgba(0,0,0,.25)');   // roller-shutter box
@@ -357,7 +374,7 @@ function monkeySign() {
   return texOf(c, 4);
 }
 function* monkeyWall() {
-  const P = yield* wallPaint(4.8, 4.8, { base: '#d8b25a', courses: 0, plinth: 0.9, plinthColor: '#5c5a56', speck: 6000, dark: '#8a6a24', light: '#f4dc98' }), { g } = P;
+  const P = yield* wallPaint('monkey'), { g } = P;
   // peeling patches: grey stone showing through the plaster
   for (let k = 0; k < 14; k++) { const cx = -2.3 + rnd() * 4.6, cy = 1.0 + rnd() * 3.4, r = 0.12 + rnd() * 0.38; g.fillStyle = rnd() < 0.7 ? 'rgba(150,146,134,.85)' : 'rgba(110,104,92,.8)'; g.beginPath(); for (let a = 0; a < 7; a++) { const rr = r * (0.6 + rnd() * 0.6), ang = a / 7 * TAU; g.lineTo(P.x(cx + Math.cos(ang) * rr), P.y(cy + Math.sin(ang) * rr)); } g.closePath(); g.fill(); }
   rectM(P, -0.7, 0, 1.4, 2.55, '#241a12');                                             // the doorway
@@ -372,15 +389,14 @@ function* monkeyWall() {
 // the front, picnic tables and plastic chairs on the covered terrace, a ribbed grey roof edge.
 function slSign() {
   const [c, g] = canvas(640, 150);
-  g.fillStyle = '#141416'; g.fillRect(0, 0, 640, 150); g.strokeStyle = '#2a2a2e'; g.lineWidth = 6; g.strokeRect(3, 3, 634, 144);
+  g.fillStyle = '#141416'; g.fillRect(0, 0, 640, 150); paintInsetBorder(g, 640, 150, '#2a2a2e');
   g.fillStyle = '#f2f0e8'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '400 70px Georgia, "Times New Roman", serif'; g.fillText('S A N L O R E N Z O', 320, 62);
   g.strokeStyle = '#f2f0e8'; g.lineWidth = 2; g.beginPath(); g.moveTo(190, 112); g.lineTo(255, 112); g.moveTo(385, 112); g.lineTo(450, 112); g.stroke();
   g.font = '400 26px Georgia, serif'; g.fillText('M E R C A T O', 320, 112);
   return texOf(c, 4);
 }
 function slGlass() {
-  const [c, g] = canvas(840, 320), gr = g.createLinearGradient(0, 0, 0, 320);
-  gr.addColorStop(0, '#3a2a1a'); gr.addColorStop(0.5, '#a8743a'); gr.addColorStop(1, '#d8a460'); g.fillStyle = gr; g.fillRect(0, 0, 840, 320);
+  const [c, g] = paintInterior('sanlorenzo');
   g.fillStyle = '#7a3a22'; g.fillRect(0, 60, 840, 12);                                          // roof beam inside
   for (let u = 0; u < 7; u++) { g.fillStyle = '#ffe8b0'; g.beginPath(); g.arc(70 + u * 117, 100, 9, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,230,160,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(70 + u * 117, 72); g.lineTo(70 + u * 117, 92); g.stroke(); }   // hanging lamps
   g.fillStyle = '#b02a22'; g.beginPath(); g.moveTo(520, 120); g.lineTo(760, 120); g.lineTo(790, 170); g.lineTo(490, 170); g.closePath(); g.fill();   // the red awning of the butcher
@@ -395,7 +411,7 @@ function slBunting() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function* slWall() {
-  const P = yield* wallPaint(10, 5.6, { base: '#c9b79c', courses: 0, plinth: 0, speck: 9000, dark: '#6a5a40', light: '#f0e6cc' }), { g } = P;
+  const P = yield* wallPaint('sanlorenzo'), { g } = P;
   for (let r = 0; r < 12; r++) for (let u = -5 - (r & 1 ? 0.6 : 0); u < 5; u += 1.2) { g.strokeStyle = 'rgba(80,66,44,.25)'; g.lineWidth = 2; g.strokeRect(P.x(u), P.y(0.5 * (r + 1)), 1.2 * P.PX, 0.5 * P.PX); }
   rectM(P, -4.3, 0.35, 8.6, 3.35, '#0e0e10');                                                 // the glazed front (the quad covers it)
   rectM(P, -4.5, 3.7, 9.0, 0.2, '#8a8070'); rectM(P, -4.5, 0.2, 9.0, 0.18, '#8a8070');       // sill and lintel
@@ -413,13 +429,13 @@ function polSign() {
   const [c, g] = canvas(640, 140);
   g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, 640, 140);
   g.fillStyle = '#c8202e'; g.fillRect(0, 100, 640, 40);                                       // the red band: white over red
-  g.strokeStyle = '#8a8478'; g.lineWidth = 6; g.strokeRect(3, 3, 634, 134);
+  paintInsetBorder(g, 640, 140, '#8a8478');
   g.fillStyle = '#b01826'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 74px Georgia, "Times New Roman", serif'; g.fillText('DAL POLACCO', 320, 54);
   g.fillStyle = '#f4f1ea'; g.font = '700 22px Arial, sans-serif'; g.fillText('P U B', 320, 121);
   return texOf(c, 4);
 }
 function* polWall() {
-  const P = yield* wallPaint(7.0, 3.8, { base: '#dccdb0', courses: 0, plinth: 0, speck: 6000, dark: '#6a6458', light: '#f4efe2' }), { g } = P;
+  const P = yield* wallPaint('polacco'), { g } = P;
   for (let u = -3.5; u < 3.5; u += 0.6) { rectM(P, u, 0, 0.6, 1.0, rnd() < 0.5 ? '#a8a49a' : '#b4b0a6'); g.strokeStyle = 'rgba(50,48,44,.45)'; g.lineWidth = 2; g.strokeRect(P.x(u), P.y(1.0), 0.6 * P.PX, 1.0 * P.PX); }   // stone slabs to a metre
   rectM(P, -3.5, 1.0, 7.0, 0.04, 'rgba(0,0,0,.25)');
   for (let i = 0; i < 120; i++) rectM(P, -3.5 + rnd() * 7, 1 + rnd() * 2.8, 0.05 + rnd() * 0.25, 0.02 + rnd() * 0.06, 'rgba(70,64,54,.1)');   // stains in the render
@@ -435,8 +451,7 @@ function* polWall() {
   return texOf(P.c);
 }
 function polInside() {   // the shutter up: a glass door on the left, a window on the right, a warm room with a bar, bottles, a red and white scarf on the wall
-  const [c, g] = canvas(270, 275), gr = g.createLinearGradient(0, 0, 0, 275);
-  gr.addColorStop(0, '#3a2414'); gr.addColorStop(0.6, '#8a5a2a'); gr.addColorStop(1, '#c8904a'); g.fillStyle = gr; g.fillRect(0, 0, 270, 275);
+  const [c, g] = paintInterior('polacco');
   g.fillStyle = '#5a3a1e'; g.fillRect(120, 40, 140, 90); for (let r = 0; r < 3; r++) for (let u = 0; u < 12; u++) { g.fillStyle = ['#d8a040', '#3a6a3a', '#a83a2a', '#e8e0c8'][(r + u) % 4]; g.fillRect(126 + u * 11, 48 + r * 28, 6, 20); }   // bottle shelves
   g.fillStyle = '#f0ece2'; g.fillRect(130, 20, 60, 9); g.fillStyle = '#c8202e'; g.fillRect(190, 20, 60, 9);                 // a white and red scarf over the shelves
   g.fillStyle = '#6a3e1c'; g.fillRect(110, 175, 160, 60); g.fillStyle = '#9a6430'; g.fillRect(110, 170, 160, 8);       // the bar counter
@@ -449,9 +464,7 @@ function polInside() {   // the shutter up: a glass door on the left, a window o
   return texOf(c);
 }
 function polShutter() {
-  const [c, g] = canvas(270, 275);
-  g.fillStyle = '#9a9c9e'; g.fillRect(0, 0, 270, 275);
-  for (let m = 0; m < 275; m += 7) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, m + 4, 270, 3); g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(0, m, 270, 1.5); }
+  const [c, g] = paintShutter('polacco');
   g.fillStyle = '#6a6c70'; g.fillRect(0, 264, 270, 11); g.fillStyle = '#4a4a4c'; g.fillRect(125, 248, 20, 6);
   g.fillStyle = '#f2eee4'; g.fillRect(150, 60, 64, 22); g.fillStyle = '#c8202e'; g.fillRect(150, 82, 64, 22);               // a white and red sticker
   speck(g, 270, 275, 700, 0.25, '#000', '#d8dadc');
@@ -488,7 +501,7 @@ function drunksAwning() {   // cream canvas with a scalloped edge (alpha cut-out
   return texOf(c, 4);
 }
 function* drunksWall() {
-  const P = yield* wallPaint(6.0, 5.2, { base: '#c98b4a', courses: 0, plinth: 0.6, plinthColor: '#6a645c', speck: 7000, dark: '#7a4a1c', light: '#f0c890' }), { g } = P;
+  const P = yield* wallPaint('drunks'), { g } = P;
   for (let i = 0; i < 90; i++) rectM(P, -3 + rnd() * 6, 0.8 + rnd() * 4.2, 0.05 + rnd() * 0.3, 0.02 + rnd() * 0.08, 'rgba(90,50,20,.12)');   // stains
   rectM(P, -1.6, 0, 3.2, 2.4, '#1a120c');                                                    // the shop opening (the room and shutter quads cover it)
   rectM(P, 1.9, 0.9, 0.9, 1.6, '#3a2c20'); rectM(P, 1.95, 0.95, 0.8, 1.5, '#5a4632');           // a shuttered window on the right
@@ -498,8 +511,7 @@ function* drunksWall() {
   return texOf(P.c);
 }
 function drunksInside() {   // the shutter up: a long bar with shelves of bottles in warm light, people at the counter
-  const [c, g] = canvas(320, 270), gr = g.createLinearGradient(0, 0, 0, 270);
-  gr.addColorStop(0, '#2a1608'); gr.addColorStop(0.6, '#8a4a1a'); gr.addColorStop(1, '#d08a3a'); g.fillStyle = gr; g.fillRect(0, 0, 320, 270);
+  const [c, g] = paintInterior('drunks');
   for (let r = 0; r < 3; r++) for (let u = 0; u < 16; u++) { g.fillStyle = ['#e8b030', '#3a6a3a', '#a83a2a', '#e8e0c8', '#5a3018'][(r * 3 + u) % 5]; g.fillRect(20 + u * 18, 30 + r * 30, 8, 22); }
   g.fillStyle = '#4a2a12'; g.fillRect(0, 170, 320, 60); g.fillStyle = '#8a5428'; g.fillRect(0, 164, 320, 8);   // the counter
   for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(16,10,6,.7)'; g.beginPath(); g.arc(30 + i * 62 + rnd() * 10, 140 + rnd() * 16, 14, 0, TAU); g.fill(); g.fillRect(17 + i * 62, 150, 28, 80); }
@@ -508,9 +520,7 @@ function drunksInside() {   // the shutter up: a long bar with shelves of bottle
   return texOf(c);
 }
 function drunksShutter() {
-  const [c, g] = canvas(320, 270);
-  g.fillStyle = '#5e6064'; g.fillRect(0, 0, 320, 270);
-  for (let m = 0; m < 270; m += 7) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, m + 4, 320, 3); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(0, m, 320, 1.5); }
+  const [c, g] = paintShutter('drunks');
   g.fillStyle = '#f2c81e'; g.font = '900 46px "Marker Felt", "Comic Sans MS", sans-serif'; g.textAlign = 'center'; g.fillText('drunks', 160, 130);   // the name sprayed on the shutter
   for (let i = 0; i < 14; i++) { g.fillStyle = ['#e8e2d0', '#d84a3a', '#4a8ad0', '#f2c81e'][i % 4]; g.fillRect(rnd() * 290, 170 + rnd() * 80, 18 + rnd() * 20, 12 + rnd() * 14); }   // stickers and tags
   speck(g, 320, 270, 800, 0.25, '#000', '#c8cacc');
@@ -528,7 +538,7 @@ function mindSign() {
   return texOf(c, 4);
 }
 function* mindWall() {
-  const P = yield* wallPaint(8.0, 4.6, { base: '#8e9092', courses: 0, plinth: 0.5, plinthColor: '#6a6a68', speck: 9000, dark: '#4a4c4e', light: '#c8cacc' }), { g } = P;
+  const P = yield* wallPaint('mindhouse'), { g } = P;
   for (let u = -4; u < 4; u += 1.0) rectM(P, u, 0.5, 0.02, 4.1, 'rgba(0,0,0,.18)');   // panel joints
   rectM(P, -2.0, 0, 4.0, 3.0, '#121214');                                              // the club's opening (room and shutter cover it)
   for (const px of [-3.6, 2.7]) { rectM(P, px, 0.9, 0.9, 1.3, '#2a2a2c'); rectM(P, px + 0.05, 0.95, 0.8, 1.2, ['#e0358a', '#f2c81e'][px < 0 ? 0 : 1]); rectM(P, px + 0.12, 1.5, 0.66, 0.5, '#111'); }   // poster frames
@@ -536,8 +546,7 @@ function* mindWall() {
   return texOf(P.c);
 }
 function mindInside() {   // the shutter up: a dark club, a stage with a drum kit under magenta and blue light, a crowd in silhouette
-  const [c, g] = canvas(400, 300), gr = g.createLinearGradient(0, 0, 0, 300);
-  gr.addColorStop(0, '#0a0610'); gr.addColorStop(0.55, '#2a0e2a'); gr.addColorStop(1, '#4a1a3a'); g.fillStyle = gr; g.fillRect(0, 0, 400, 300);
+  const [c, g] = paintInterior('mindhouse');
   for (const [x, col] of [[90, 'rgba(224,53,138,.45)'], [310, 'rgba(60,120,255,.4)']]) { g.fillStyle = col; g.beginPath(); g.moveTo(x - 10, 0); g.lineTo(x + 10, 0); g.lineTo(x + 90, 190); g.lineTo(x - 90, 190); g.fill(); }
   g.fillStyle = '#1a1214'; g.fillRect(60, 150, 280, 40);                                // the stage
   g.fillStyle = '#d8d8d0'; g.beginPath(); g.arc(200, 140, 16, 0, TAU); g.fill(); g.fillStyle = '#c03030'; g.fillRect(170, 130, 60, 20);   // drum kit
@@ -546,9 +555,7 @@ function mindInside() {   // the shutter up: a dark club, a stage with a drum ki
   return texOf(c);
 }
 function mindShutter() {
-  const [c, g] = canvas(400, 300);
-  g.fillStyle = '#7a7e82'; g.fillRect(0, 0, 400, 300);
-  for (let m = 0; m < 300; m += 9) { g.fillStyle = 'rgba(0,0,0,.32)'; g.fillRect(0, m + 5, 400, 4); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(0, m, 400, 2); }
+  const [c, g] = paintShutter('mindhouse');
   g.fillStyle = '#e0358a'; g.fillRect(150, 110, 100, 26); g.fillStyle = '#fff'; g.font = '700 18px Arial'; g.textAlign = 'center'; g.fillText('MIND', 200, 129);   // a sticker
   for (let i = 0; i < 10; i++) { g.fillStyle = ['#e8e2d0', '#e0358a', '#4a8ad0', '#f2c81e'][i % 4]; g.fillRect(rnd() * 370, 180 + rnd() * 100, 16 + rnd() * 20, 10 + rnd() * 14); }
   speck(g, 400, 300, 900, 0.25, '#000', '#d0d2d4');
