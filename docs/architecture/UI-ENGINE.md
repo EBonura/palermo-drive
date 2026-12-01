@@ -1,20 +1,24 @@
-﻿# Shared UI primitives
+﻿# UI Engine Architecture
 
-`src/ui/components.js` contains small native DOM primitives used alongside the existing game UI. `new Component(element)` retains an element or event target. `listen(type, handler, options)` registers an owned listener; `destroy()` removes all owned listeners and is safe to repeat. `setVisible(boolean)` toggles an element's `hidden` property. `setPressed(element, boolean)` synchronizes `aria-pressed` without rewriting an unchanged value.
+## Core Modules
 
-The component does not own or remove its element and does not intercept game input. It is not a replacement for the existing menu, garage, HUD, CSS theme or navigation system. Existing CSS custom properties remain the source of the game theme. Open `tools/ui-demo.html` through the development server to try the implemented visibility and pressed-state primitives.
+- [src/ui/components.js](../../src/ui/components.js):
+  - `Component(element)`: Lightweight lifecycle wrapper with `mount(parent)`, `add(...children)`, `update(patch)`, `show()`, `hide()`, `setVisible(visible)`, `enable()`, `disable()`, `setText(text)`, `setValue(value)`, `setState(state)`, `setOptions(options)`, `AbortController`-backed `listen(type, handler, options)`, tracked `setTimeout`/`setInterval`, and idempotent `destroy()`.
+  - `UI` factory:
+    - **Typography**: `text`, `heading`, `label`, `caption`, `price`, `status`, `counter`, `iconText`
+    - **Containers & Layout**: `panel`, `card`, `section`, `box`, `row`, `column`, `grid`, `overlay`, `toolbar`, `scroll`
+    - **Controls**: `button`, `iconButton`, `toggle`, `checkbox`, `select`, `slider`, `input`, `colorPicker`, `tabs`, `segmented`
+    - **Collections**: `list`, `gridList`, `slot`, `itemCard` (states: `empty`, `available`, `locked`, `purchased`, `selected`, `disabled`, `equipped`)
+    - **Indicators**: `progress`, `timer`, `badge`, `meter`, `currency`, `score`
+    - **Dialogs & Notifications**: `modal`, `confirm`, `toast`, `tooltip`, `prompt`
+  - **Shared Primitives**: `setPressed(element, pressed)`, `buttonMarkup(classes, attributes, label)`, `actionMarkup(classes, attributes, content, space)`.
+  - All dynamic text uses `textContent` (never interpolating untrusted strings into `innerHTML`).
 
-```js
-const panel = new Component(element);
-panel.listen('click', onClick).setVisible(true);
-// When the owning screen is destroyed:
-panel.destroy();
-```
+- [src/ui/theme.js](../../src/ui/theme.js):
+  - `THEMES` (`rosanero`, `midnight`, `sunset`, `high-contrast`), `getThemeTokens(name)`, and `applyTheme(target, name)`.
 
-`buttonMarkup(classes, attributes, label)` renders the existing compact game button. Pass `null` for no extra class and supply already escaped label content. The garage uses it for navigation and purchase actions; mission confirmation uses it for action buttons. The caller retains event delegation and focus ownership.
+- [src/ui/screens.js](../../src/ui/screens.js):
+  - `ScreenManager` and `createScreenManager()` (`push`, `pop`, `replace`, `clear`, `current`) for lightweight screen/modal stack coordination.
 
-```js
-const html = buttonMarkup('drive gx-go', 'data-gx="next"', 'Next');
-```
-
-`actionMarkup(classes, attributes, content)` wraps existing localized button content without changing its nested markup. Menu back actions use this variant; `buttonMarkup` adds the standard single-line label wrapper. Both leave event dispatch and focus to the owning screen.
+- [tools/ui-demo.html](../../tools/ui-demo.html):
+  - Interactive UI Inspector & Component Playground using the real `UI` components, live property controls, theme switcher, and copyable JS/JSON configuration.
