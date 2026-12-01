@@ -55,7 +55,25 @@ async function load(root) {
   for (const { definition, source } of entries) {
     if (definition.category !== 'landmark' || definition.generator !== 'package') continue;
     for (const variant of [undefined, ...Object.keys(definition.variants ?? {})]) {
-      const signature = digest(identity(landmarkPackage(definition.id, { variant })));
+      const options = { variant };
+      const descriptor = landmarkPackage(definition.id, options);
+      if (descriptor.walls?.length || descriptor.dropWalls?.length) {
+        const independent = landmarkPackage(definition.id, options);
+        assert.deepEqual(descriptor.walls, independent.walls);
+        assert.deepEqual(descriptor.dropWalls, independent.dropWalls);
+        for (const [index, segment] of (descriptor.walls ?? []).entries()) {
+          segment.top = 25;
+          assert.equal(segment.top, 25);
+          assert.equal(independent.walls[index].top, undefined);
+        }
+        if (descriptor.dropWalls?.length) {
+          const first = independent.dropWalls[0];
+          descriptor.dropWalls[0] = 'w0';
+          assert.equal(independent.dropWalls[0], first);
+          descriptor.dropWalls[0] = first;
+        }
+      }
+      const signature = digest(identity(descriptor));
       const packages = packageKeys.get(signature) ?? [];
       packages.push({ id: definition.id, variant: variant ?? null, source });
       packageKeys.set(signature, packages);
