@@ -8,6 +8,8 @@
 import * as THREE from 'three';
 import { SNAP } from './event-routes.js';
 import { leafArt } from './item-art.js';
+import { createHuntItems } from './event-hunts.js';
+import huntRules from '../assets/missions/collect-hunts.json' with { type: 'json' };
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
@@ -18,17 +20,14 @@ const { RAVE } = eventPlacesData;
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const pick = a => a[(Math.random() * a.length) | 0];
-const R_PICK2 = 3.6 * 3.6, HUNT_TIME = 85, HAND_TIME = 70;
+const { handoffSpeed, leaf } = huntRules;
+const { count: LEAF_COUNT, huntSeconds: HUNT_TIME, handoffSeconds: HAND_TIME } = leaf;
 
 export function createRaveEvents(X, rave) {
   const { scene, car, pedestrians, T, hud, eur, speed, say, groundAt, seatPos, seatFn } = X;
   let e = null, pedHit = false;
   if (pedestrians.onKnock) pedestrians.onKnock(() => { pedHit = true; });
-  const beamGeo = new THREE.CylinderGeometry(0.3, 0.5, 60, 8, 1, true).translate(0, 30, 0);
-  const beamMat = new THREE.MeshBasicMaterial({ color: '#7ad65a', transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, fog: false });
-  const itemMat = new THREE.MeshBasicMaterial({ vertexColors: true });
-  const homeBeacon = X.makeBeacon('#6bbf59', 8); homeBeacon.beam.scale.set(0.35, 1, 0.35);
-  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+  const pickups = createHuntItems(X, '#7ad65a'), homeBeacon = pickups.home;
   const mmss = m => Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0');
   const dist = (x, z) => { const d = Math.hypot(x - car.x, z - car.z); return d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m'; };
   const headAt = (x, z, h = 2.4) => () => ({ x, y: groundAt(x, z) + h, z });
@@ -143,44 +142,26 @@ export function createRaveEvents(X, rave) {
     if (F.chat <= 0) { F.chat = 14 + Math.random() * 10; if (e.phase !== 'done') fsay('ambient'); }
   }
   function startHunt() {
-    const H = X.HUNT.leaf.hunt, n = Math.min(7, H.length / 2);
+    const H = X.HUNT.leaf.hunt, n = Math.min(LEAF_COUNT, H.length / 2);
     e.phase = 'hunt'; e.left = HUNT_TIME; X.guide.off(); X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null;
-    e.mesh = new THREE.InstancedMesh(leafArt(), itemMat, n); e.beams = new THREE.InstancedMesh(beamGeo, beamMat, n); e.mesh.frustumCulled = e.beams.frustumCulled = false; e.beams.renderOrder = 5;
-    scene.add(e.mesh, e.beams);
-    for (let i = 0; i < n; i++) { const x = H[i * 2], z = H[i * 2 + 1], y = groundAt(x, z); e.items.push({ x, z, y, ph: Math.random() * 6, got: false, marker: X.addMarker(x, z, '#7ad65a', 5, 'diamond') }); }
-    e.total = n; setItems(); X.seek(e.items);   // the way to the nearest one, on the road and on the map (src/missions.js seek)
+    pickups.spawn(e, leafArt(), H, n);
+    e.total = n; pickups.updateMatrices(e); X.seek(e.items);
     hud.toast(T('Attruova i fuogghi allegri!', 'Find the happy leaves!'), RAVE.leaf.name); fsay('arrive', 0.6);
   }
-  function setItems() {
-    for (let i = 0; i < e.items.length; i++) {
-      const it = e.items[i];
-      if (it.got) { _m.makeScale(0, 0, 0); e.mesh.setMatrixAt(i, _m); e.beams.setMatrixAt(i, _m); continue; }
-      const t = X.now() + it.ph; _q.setFromAxisAngle(_up, t * 1.6); _p.set(it.x, it.y + Math.sin(t * 2.4) * 0.14, it.z); _m.compose(_p, _q, _s); e.mesh.setMatrixAt(i, _m);
-      _p.set(it.x, it.y - 0.6, it.z); _q.identity(); _m.compose(_p, _q, _s); e.beams.setMatrixAt(i, _m);
-    }
-    e.mesh.instanceMatrix.needsUpdate = true; e.beams.instanceMatrix.needsUpdate = true;
-  }
-  function nearestLeft() { let b = null, bd = 1e12; for (const it of e.items) if (!it.got) { const d = (it.x - car.x) ** 2 + (it.z - car.z) ** 2; if (d < bd) { bd = d; b = it; } } return b || e.anchor; }
   function startHand() {
     const L = SNAP['rave:leaf'];
     e.phase = 'hand'; e.left = HAND_TIME;
     for (const it of e.items) if (it.marker) { X.dropMarker(it.marker); it.marker = null; }
-    X.seek(null); for (const it of e.items) if (!it.got) it.got = true; setItems();
+    X.seek(null); for (const it of e.items) if (!it.got) it.got = true; pickups.updateMatrices(e);
     const sp = X.sideSpot({ x: L[0], z: L[1], dx: L[2], dz: L[3], w: L[4] }, L[4] / 2 + 1.6);
     e.contact = pedestrians.spawnScripted('nightboy2', sp.x, sp.z); if (e.contact >= 0) { pedestrians.face(e.contact, L[0], L[1]); pedestrians.setBounce?.(e.contact, true); }
     X.guide.to(L[0], L[1]);   // the way to the pal, worked out from where the car is
     homeBeacon.set(L[0], L[1]); homeBeacon.show(true); e.homeMarker = X.addMarker(L[0], L[1], '#6bbf59', 8, 'target');
     hud.toast(T('Puaittali ô cumpari', 'Take them to the pal'), e.got + ' ' + T('fuogghi', 'leaves')); fsay('hand', 0.8);
   }
-  function collectLeaf() {
-    for (const it of e.items) {
-      if (it.got) continue;
-      if ((it.x - car.x) ** 2 + (it.z - car.z) ** 2 < R_PICK2) {
-        it.got = true; e.got++; if (it.marker) { X.dropMarker(it.marker); it.marker = null; }
-        hud.toast('+1', T('Fuogghi ', 'Leaves ') + e.got + '/' + e.total); if (e.got % 2 === 1) fsay('leaf', 0.3);
-        for (let k = 0; k < 3; k++) X.vehicle.puff(it.x + (Math.random() - 0.5), it.y + 0.8, it.z + (Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5), 0.5);
-      }
-    }
+  function tookLeaf() {
+    hud.toast('+1', T('Fuogghi ', 'Leaves ') + e.got + '/' + e.total);
+    if (e.got % 2 === 1) fsay('leaf', 0.3);
   }
   function updateLeaf(dt) {
     const A = e.anchor;
@@ -192,13 +173,13 @@ export function createRaveEvents(X, rave) {
       if (Math.hypot(car.x - A.x, car.z - A.z) < 140) { startHunt(); return; }
       hud.set({ label: T('I fuogghi allegri', 'The happy leaves'), title: A.name, sub: dist(A.x, A.z), time: mmss(Math.max(0, e.left)), low: e.left < 40, frac: e.left / e.limit, target: A });
     } else if (e.phase === 'hunt') {
-      e.left -= dt; collectLeaf(); setItems();
+      e.left -= dt; pickups.collect(e, tookLeaf, X.vehicle); pickups.updateMatrices(e);
       if (e.left <= 0 || e.got >= e.total) { if (e.got === 0) finishLeaf(false, 'none'); else startHand(); return; }
-      const nl = X.seekAt() || nearestLeft(); X.aim(nl.x, nl.z, true);
+      const nl = X.seekAt() || pickups.nearest(e.items, e.anchor); X.aim(nl.x, nl.z, true);
       hud.set({ label: T('Attruova i fuogghi allegri', 'Find the happy leaves'), title: T('Fuogghi ', 'Leaves ') + e.got + ' / ' + e.total, sub: A.name, time: mmss(Math.max(0, e.left)), low: e.left < 15, frac: e.left / HUNT_TIME, target: nl });
     } else if (e.phase === 'hand') {
       e.left -= dt; X.aim(A.x, A.z, true);
-      if (Math.hypot(car.x - A.x, car.z - A.z) < homeBeacon.R && speed() < 6) { finishLeaf(true); return; }
+      if (Math.hypot(car.x - A.x, car.z - A.z) < homeBeacon.R && speed() < handoffSpeed) { finishLeaf(true); return; }
       if (e.left <= 0) { finishLeaf(false, 'late'); return; }
       hud.set({ label: T('Puaittali ô cumpari', 'Take them to the pal'), title: A.name, sub: e.got + ' ' + T('fuogghi', 'leaves'), time: mmss(Math.max(0, e.left)), low: e.left < 15, frac: e.left / HAND_TIME, target: A });
     } else {
@@ -231,8 +212,7 @@ export function createRaveEvents(X, rave) {
   function update(dt) { if (!e) return; e.t += dt; if (e.kind === 'rave') updateRave(dt); else updateLeaf(dt); }
   function stop() {
     if (!e) return;
-    for (const it of e.items || []) if (it.marker) X.dropMarker(it.marker);
-    if (e.mesh) { scene.remove(e.mesh, e.beams); e.mesh.geometry.dispose(); e.mesh.dispose?.(); e.beams.dispose?.(); }
+    pickups.dispose(e);
     if (e.cargo) { scene.remove(e.cargo); e.cargo.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
     if (e.contact >= 0) pedestrians.remove(e.contact);
     if (e.fr && e.fr.id >= 0) { pedestrians.detach(e.fr.id); pedestrians.remove(e.fr.id); }

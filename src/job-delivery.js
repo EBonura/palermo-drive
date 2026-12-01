@@ -6,7 +6,7 @@
 //   pay: a taxi ride of the same length, plus a bonus for the time left (src/event-fares.js basePay and speedTip, without the small tips): base = (4 + len / 110) * PAY_X, to the half
 //   euro; bonus = base * 0.9 * (time left / time given). The card shows the base. Late is a clean failure: the food is cold, no pay.
 //   len is not baked for these rides (the baked routes are the fares'), so it is the straight line times ROAD_K, the same number gives the pay and the time (len / 8.4 + 25 seconds).
-// DELIVERY_SHOPS: the FOOD_PLACES that are delivery pickups. HUNT_PLACES (assets/missions/event-places.json): the ones that keep the lost food hunt (src/event-food.js); Rocky and Nino are both. The hunt used to be at 41
+// DELIVERY_SHOPS: the FOOD_PLACES that are delivery pickups. HUNT_PLACES (assets/missions/event-places.json): the ones that keep the lost food hunt (src/event-hunts.js); Rocky and Nino are both. The hunt used to be at 41
 // places and dominated the director; src/missions.js makes the hunt slots from HUNT_PLACES only. Nothing is built while the job is not running (setup makes plain slot records only).
 // Words are [italian, english] pairs; the first is Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026 (the document "new mission lines to rewrite").
 import * as THREE from 'three';
@@ -37,7 +37,7 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const fill = (s, o) => s.replace('{items}', o.items).replace('{shop}', o.shop).replace('{dest}', o.dest);
 
-// the parcel: a Tekkamancia box with the place's own colours on it, one geometry, vertex colours (the shapes of src/event-food.js are not exported, so a box and a tray)
+// the parcel: a Tekkamancia box with the place's own colours on it, one geometry, vertex colours (the shapes of src/event-hunts.js are not exported, so a box and a tray)
 function parcelGeo(c0, c1) {
   const part = (w, h, d, x, y, z, hex) => {
     let g = new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed(); g.deleteAttribute('uv'); g.deleteAttribute('normal');

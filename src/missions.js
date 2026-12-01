@@ -5,7 +5,7 @@
 // to them to accept. Every event place is a slot built from assets/missions/event-places.json (lat/lon, owner-editable) and src/event-routes.js (baked by
 // assets/missions/snap-places.mjs: road points, taxi routes, hunt items, race tracks).
 //   fares (src/event-fares.js)  tourists in the centro, regular taxi rides, "a pulle" (Viale Diana, the old A Favorita), urgent long runs; timer + tip
-//   food (src/event-food.js)    "Benny ha perso le sue pizzette": hunt the items close by, bring them back; one event type for many places
+//   food (src/event-hunts.js)   "Benny ha perso le sue pizzette": hunt the items close by, bring them back; one event type for many places
 //   races (src/races.js)        sprint and lap races with a grid start, plus the night Corse clandestine
 // The overlay is src/event-hud.js (top centre). Screen changes go through src/transition.js.
 //
@@ -29,7 +29,7 @@ import { createDirector } from './mission-director.js';
 import { createCallCard } from './call-card.js';
 import { loadJobs } from './jobs.js';
 import { createFares } from './event-fares.js';
-import { createFood } from './event-food.js';
+import { createFood } from './event-hunts.js';
 import { createRaces } from './races.js';
 import { createPubs } from './pubs.js';
 import { createFriendStops } from './friend-stops.js';

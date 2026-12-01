@@ -1,0 +1,8 @@
+{
+  "pickupRadius": 3.6,
+  "handoffRadius": 8,
+  "handoffSpeed": 6,
+  "food": { "count": 10, "seconds": 100, "payPerItem": 1.5, "allItemsBonus": 10 },
+  "pub": { "minSeconds": 90, "maxSeconds": 200, "tourSpeed": 8.5, "extraSeconds": 25 },
+  "leaf": { "count": 7, "huntSeconds": 85, "handoffSeconds": 70 }
+}

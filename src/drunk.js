@@ -51,7 +51,7 @@ const BROKE = [
   ['Acqua rû rubinettu? Chidda è gratis.', 'Tap water? That one is free.'],
 ];
 const FREE = ['Gratis! I casse i puaittasti tu.', 'On the house! You brought the speakers.'];
-// A finished errand (src/event-pubs.js) pays in drinks too, as the thanks of the house promise (assets/missions/pub-places.json): how many are free for the rest of that night.
+// A finished errand (src/event-hunts.js) pays in drinks too, as the thanks of the house promise (assets/missions/pub-places.json): how many are free for the rest of that night.
 // Krust says the beer is free tonight; Whisky, Taverna, PunkFunk, Monkey, Sanlorenzo and Dal polacco promise one (a shot, a glass, the first round, a Paulaner, the first beer); Magione and Lizard promise none.
 const FREE_ROUND = { krust: Infinity, whisky: 1, taverna: 1, punkfunk: 1, monkey: 1, sanlorenzo: 1, polacco: 1, drunks: 1 };   // Drunks promises the first shot; Mind House free entry, not a drink
 const FREE_PUB = ['Offri a casa, comu ti rissi!', 'On the house, as I told you!'];
@@ -187,7 +187,7 @@ export function createDrunk({ game, car, camera, missions }) {
     const dark = !!(game.time && game.time.night > 0.5);
     if (dark && !wasDark) nightNo++;   // a new night: the free drinks of the last one are used up
     wasDark = dark;
-    const er = missions?.pubs?.errand?.state;   // an errand that has just been brought home (src/event-pubs.js finish(true) sets pay)
+    const er = missions?.pubs?.errand?.state;   // an errand that has just been brought home (src/event-hunts.js finish(true) sets pay)
     if (er && er.phase === 'done' && er.pay > 0 && !paid.has(er)) { paid.add(er); const n = FREE_ROUND[er.venue.def.id]; if (n) perks[er.venue.def.id] = { night: nightNo, left: n }; }
     if (play) {
       clock += dt; cool = Math.max(0, cool - dt);

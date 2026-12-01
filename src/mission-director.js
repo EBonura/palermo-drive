@@ -10,6 +10,7 @@
 import { JOBS, KIND_COLOR } from './event-calls.js';
 import { createStreetFares } from './fare-street.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+import huntRules from '../assets/missions/collect-hunts.json' with { type: 'json' };
 
 const { PAY_X } = economyData;
 
@@ -19,7 +20,8 @@ const NEAR = 90, FAR = 900, BEST = 350;      // metres: how close and how far th
 const FAR_OUT = 1800;                        // when no job of any type is within FAR (the outer quarters have few places), one this far will do
 const LOST_D = 500, LOST_T = 200;            // an answered call is lost when the lapa is this much farther from the caller than it was, or after this long
 const STREET = 0.35;                         // how often a ride is one from anywhere (src/fare-street.js) even when a fixed kerb is within reach
-const FOOD_MAX = 25 * PAY_X;                 // what a full food hunt pays (src/event-food.js: ten items at 1.5 and the bonus of 10, times PAY_X)
+const { count, payPerItem, allItemsBonus } = huntRules.food;
+const FOOD_MAX = (count * payPerItem + allItemsBonus) * PAY_X;
 
 export function createDirector(X, { slots, fares, card }) {
   const { car, T, hud, speed } = X;

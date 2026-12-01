@@ -123,7 +123,7 @@ Plain Italian lines written by agents, converted to Palermitan with the owner's 
 | Mi hai salvato la giornata! Ti offro qualcosa! | M’ha saibbatu a iurnata! Ti offru quarchi cosa! |
 | Niente?! Pazienza... torna quando hai più fortuna. | Nienti?! Pacienza... tuoina quannu hai cchiù furtuna. |
 
-## Food hunt texts (src/event-food.js)
+## Food hunt texts (src/event-hunts.js)
 
 | old | new |
 | --- | --- |
@@ -135,7 +135,7 @@ Plain Italian lines written by agents, converted to Palermitan with the owner's 
 | T('Cerca ' + e.item.it, | T('Attruova ' + e.item.it, |
 | T('Riportale indietro | T('Puaittali narrè |
 
-## Pub hunt texts (src/event-pubs.js)
+## Pub hunt texts (src/event-hunts.js)
 
 | old | new |
 | --- | --- |

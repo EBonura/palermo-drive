@@ -1,5 +1,5 @@
 // The pubs of the night life: a drawn front on the real facade (src/pub-fronts.js), a crowd of fitting people in front (pedestrians.spawnCrowd), the
-// song of the house where there is one (Krust plays Terrorage), and the night errand each pub asks (src/event-pubs.js). Owned by the missions work.
+// song of the house where there is one (Krust plays Terrorage), and the night errand each pub asks (src/event-hunts.js). Owned by the missions work.
 // Everything is built or spawned only when the lapa is near and goes away again when it is not; nothing is loaded for a venue that is far.
 //   venue: { def (assets/missions/pub-places.json), route (src/pub-routes.js), door {x,z}, n {x,z}, slot (the event slot), front, crowd [ids], caller id }
 // createPubs(X, { game }) -> { venues, slots, update(dt, idle) -> accepted slot | null, start(slot), updateEvent(dt), stop(), cheer(venue), music }
@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { hooks } from './core.js';
 import { PUB_ROUTES } from './pub-routes.js';
 import { buildFrontIter } from './pub-fronts.js';
-import { createErrand } from './event-pubs.js';
+import { createErrand } from './event-hunts.js';
 import { createRadio } from './radio.js';
 import { createNotes } from './pub-notes.js';
 import { onAudioRecover } from './audio-recover.js';
