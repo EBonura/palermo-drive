@@ -787,7 +787,11 @@ export function createVehicle(env) {
     const owned = VEHICLES.filter(v => garage.ownsVehicle(v.id)); if (owned.length < 2 || idleFrames >= 4 || swapLock || car.flying || car.wet > 0.2) return;   // (not in the air or on the water: the next one may have no wings or floats)
     garage.setVehicle(owned[(owned.findIndex(v => v.id === garage.type) + 1) % owned.length].id);
   }
-  addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && !e.metaKey) cycleVehicle(); });
+  addEventListener('keydown', e => {
+    if (e.repeat || e.ctrlKey || e.metaKey) return;
+    if (e.code === 'KeyV') cycleVehicle();
+    else if (e.code === 'KeyL' && !car.onFoot) car.lightsOn = !car.lightsOn;
+  });
 
   // ---------- visual ----------
   const _pose = { speed: 0, pitch: 0, roll: 0, lean: 0, steer: 0, spin: 0, t: 0, lockRear: false }, _au = { rpm: 0, thr: 0, nosAmt: 0, active: false, vf: 0, slip: 0, drift: 0, hb: false, scrape: 0 }, _actorPosition = new THREE.Vector3();
