@@ -117,14 +117,21 @@ const profile = entries.find(({ definition }) => definition.id === TRAFFIC_CAR_B
 if (!profile) throw new Error('Missing compiled traffic car bodies. Regenerate the asset catalog.');
 const { panda: PANDA, punto: PUNTO, smart: SMART, sedan: SEDAN } = profile.models;
 
-const { definition: { models: publicBodies, busSigns } } = entries.find(({ definition }) =>
+const { definition: { models: publicBodies, busSigns, scooter: scooterProfile, ape, horseDrawn } } = entries.find(({ definition }) =>
   definition.id === PUBLIC_TRAFFIC_BODIES_ID);
 
-export function emitTrafficParts(builder, parts, roofHeight) {
+export function emitTrafficParts(builder, parts, roofHeight, jacket) {
   for (const piece of parts) {
-    const { kind, tint, color } = piece;
+    const { kind, tint } = piece;
+    const color = piece.color === 'jacket' ? jacket : piece.color;
     if (kind === 'wheel') {
       wheel(builder, ...piece.at, piece.radius, piece.width, piece.segments);
+    } else if (kind === 'cylinder') {
+      builder.cyl(...piece.at, piece.radius, piece.length, col(color), tint, piece.segments, piece.axis);
+    } else if (kind === 'loudspeaker') {
+      emitShiftedParts(builder, ape.loudspeaker, piece.at);
+    } else if (kind === 'cart-wheel') {
+      cartWheel(builder, ...piece.at, piece.radius, col(piece.rim), col(piece.spokes));
     } else if (kind === 'wedge') {
       builder.wedge(...piece.bounds, col(color), tint, piece.inset);
     } else if (kind === 'prism') {
@@ -146,162 +153,54 @@ const bus = () => emitTrafficParts(new MB(), publicBodies.bus);
 
 // ---------- two and three wheelers ----------
 function scooter(helmet) {
-  const b = new MB(), JEANS = col('#37445f'), JACKET = helmet ? col('#23262e') : col('#d9d4c6');
-  wheel(b, 0, 0.62, 0.25, 0.1, 8); wheel(b, 0, -0.58, 0.24, 0.12, 8);
-  b.box(-0.2, 0.2, 0.28, 0.4, -0.15, 0.5, DARK);                       // floor
-  b.wedge(-0.19, 0.19, 0.3, 0.38, 0.35, 0.58, 1.05, WHITE, 1, 0);      // leg shield
-  b.box(-0.17, 0.17, 0.32, 0.55, 0.55, 0.88, WHITE, 1);                // front mudguard
-  b.prism([-0.22, 0.22, -0.88, -0.1], 0.3, [-0.19, 0.19, -0.84, -0.14], 0.74, WHITE, 1); // engine cowl
-  b.box(-0.16, 0.16, 0.74, 0.84, -0.7, 0.02, col('#2a2a2c'));         // seat
-  b.box(-0.36, 0.36, 1.0, 1.06, 0.44, 0.52, DARK);                     // handlebar
-  b.box(-0.08, 0.08, 1.02, 1.17, 0.5, 0.62, LAMP);
-  b.box(-0.07, 0.07, 0.62, 0.7, -0.92, -0.86, TAIL);
-  // rider
-  for (const s of [1, -1]) {
-    b.box(s * 0.2 - 0.06, s * 0.2 + 0.06, 0.78, 0.9, -0.3, 0.25, JEANS);  // thigh
-    b.box(s * 0.2 - 0.06, s * 0.2 + 0.06, 0.34, 0.9, 0.2, 0.3, JEANS);    // shin
-    b.box(s * 0.28 - 0.045, s * 0.28 + 0.045, 1.03, 1.34, -0.04, 0.46, JACKET); // arm
-  }
-  b.wedge(-0.2, 0.2, 0.88, -0.4, 1.46, -0.02, 1.4, JACKET, 0, 0);   // torso, leaning a touch
-  b.box(-0.09, 0.09, 1.46, 1.68, -0.24, -0.04, SKIN);
-  if (helmet) b.box(-0.115, 0.115, 1.55, 1.76, -0.28, 0.0, col('#e9e7e1'));
-  else b.box(-0.095, 0.095, 1.62, 1.72, -0.26, -0.03, col('#241a14'));
-  return b;
+  const { jacket, head } = helmet ? scooterProfile.helmeted : scooterProfile.open;
+  const builder = emitTrafficParts(new MB(), scooterProfile.body, 0, jacket);
+  return emitTrafficParts(builder, [head]);
 }
 
-function apeBase(b, cabBody) {
-  const hw = 0.7;
-  b.box(-0.55, 0.55, 0.22, 0.4, -1.55, 1.1, DARK);
-  wheel(b, 0, 1.05, 0.23, 0.12, 8);
-  for (const s of [1, -1]) wheel(b, s * 0.7, -0.95, 0.25, 0.14, 8);
-  b.box(-0.2, 0.2, 0.4, 0.52, 0.85, 1.4, cabBody, 1);                       // front mudguard
-  b.prism([-0.62, 0.62, -0.12, 1.2], 0.4, [-0.52, 0.52, 0.02, 0.9], 1.55, cabBody, 1); // cab
-  b.hexa([[-0.44, 0.95, 1.13], [0.44, 0.95, 1.13], [0.44, 0.95, 1.2], [-0.44, 0.95, 1.2],
-    [-0.44, 1.5, 0.84], [0.44, 1.5, 0.84], [0.44, 1.5, 0.9], [-0.44, 1.5, 0.9]], GLASS, 0); // windscreen
-  for (const s of [1, -1]) b.box(s * 0.58 - 0.005, s * 0.58 + 0.04, 0.95, 1.45, 0.0, 0.8, GLASS);
-  b.box(-0.58, 0.58, 1.55, 1.6, -0.02, 0.92, cabBody, 1);
-  b.box(-0.1, 0.1, 0.62, 0.72, 1.17, 1.24, LAMP);
-  b.box(-0.3, 0.3, 0.3, 0.45, 1.05, 1.15, DARK);
-}
-// The fruit seller: crates stepped up towards the back with oranges, lemons, tomatoes and melons on top, a striped parasol, a chalkboard.
-function apeFrutta() {
-  const b = new MB(); apeBase(b, WHITE);
-  b.box(-0.72, 0.72, 0.4, 0.46, -1.58, -0.12, col('#6a5a45'));
-  const wood = col('#a9783a'), fruit = [col('#e8892a'), col('#e9d23a'), col('#c8372a'), col('#5e9a3a'), col('#f0a32e'), col('#d6c136')];
-  const tiers = [[-0.28, 0.46, 0.3], [-0.78, 0.46, 0.5], [-1.28, 0.46, 0.7]];   // z centre, y0, height of the stack
-  let k = 0;
-  for (const [z, y0, h] of tiers) for (const x of [-0.37, 0.37]) {
-    b.box(x - 0.33, x + 0.33, y0, y0 + h, z - 0.22, z + 0.22, wood);                      // the crates
-    b.box(x - 0.34, x + 0.34, y0 + h * 0.5 - 0.02, y0 + h * 0.5 + 0.02, z - 0.23, z + 0.23, col('#7a5226'));   // a slat
-    for (const dz of [-0.11, 0.11]) for (const dx of [-0.17, 0.17]) b.box(x + dx - 0.12, x + dx + 0.12, y0 + h, y0 + h + 0.13, z + dz - 0.09, z + dz + 0.09, fruit[(k++) % fruit.length]);
-  }
-  b.box(-0.18, 0.18, 0.46, 0.78, -1.5, -1.42, col('#c9b7a0'));
-  for (const sx of [-1, 1]) b.box(sx * 0.7 - 0.02, sx * 0.7 + 0.02, 0.46, 1.9, -1.5, -1.46, col('#6e5a3c'));   // poles
-  b.cyl(0, 2.2, -0.85, 1.25, 0.06, col('#d8372a'), 0, 12, 'y'); b.cyl(0, 2.25, -0.85, 0.8, 0.06, col('#f1ece0'), 0, 12, 'y'); b.cyl(0, 2.3, -0.85, 0.35, 0.06, col('#d8372a'), 0, 12, 'y');   // the parasol
-  b.box(-0.03, 0.03, 0.46, 2.2, -0.88, -0.82, col('#6e5a3c'));                                           // its pole
-  b.box(0.745, 0.76, 0.75, 1.2, -1.2, -0.45, col('#2d3a2f'));                                            // chalkboard (kerb side)
-  return b;
-}
-// Sfincione and pane e panelle: a cream kitchen box, a stack of trays under a glass lid, a red and yellow awning, a loudspeaker on the roof.
-function apeSfincione() {
-  const b = new MB(); apeBase(b, WHITE);
-  b.box(-0.72, 0.72, 0.4, 0.46, -1.58, -0.12, DARK);
-  b.prism([-0.73, 0.73, -1.58, -0.14], 0.46, [-0.7, 0.7, -1.55, -0.16], 1.5, col('#f4ecd6'), 1);
-  b.box(-0.74, 0.74, 1.5, 1.58, -1.6, -0.1, col('#e0a82a'));
-  b.box(-0.6, 0.6, 1.58, 1.62, -1.5, -0.2, col('#9cc4cf'));                                               // glass lid
-  for (let i = 0; i < 3; i++) b.box(-0.55, 0.55, 1.62 + i * 0.1, 1.68 + i * 0.1, -1.45, -0.25, i % 2 ? col('#c9531f') : col('#d8742a'));   // trays of sfincione
-  b.box(0.74, 0.745, 0.95, 1.4, -1.45, -0.3, col('#2b2e2a'));                                             // hatch
-  for (let i = 0; i < 5; i++) b.hexa([[-0.74, 1.4, -1.45 + i * 0.28], [-0.74, 1.4, -1.2 + i * 0.28], [-0.74, 1.38, -1.2 + i * 0.28], [-0.74, 1.38, -1.45 + i * 0.28],
-    [-1.35, 1.14, -1.45 + i * 0.28], [-1.35, 1.14, -1.2 + i * 0.28], [-1.35, 1.12, -1.2 + i * 0.28], [-1.35, 1.12, -1.45 + i * 0.28]], i % 2 ? col('#e0a82a') : col('#c42a2a'), 0);   // the awning
-  b.box(-1.15, -0.74, 0.92, 0.97, -1.3, -0.4, col('#9a9a96'));                                           // counter
-  horn(b, 0, 1.98, -0.9);
-  return b;
-}
 function apePick(load) {
-  const b = new MB(); apeBase(b, WHITE);
-  b.box(-0.72, 0.72, 0.4, 0.46, -1.58, -0.12, col('#6a5a45'));
-  b.box(-0.74, -0.7, 0.46, 0.88, -1.58, -0.12, WHITE, 1); b.box(0.7, 0.74, 0.46, 0.88, -1.58, -0.12, WHITE, 1);
-  b.box(-0.74, 0.74, 0.46, 0.88, -1.6, -1.56, WHITE, 1);
-  b.box(-0.74, 0.74, 0.46, 1.15, -0.16, -0.12, WHITE, 1);
-  if (load === 'crates') {
-    const cs = ['#c9822a', '#b8442a', '#6d8a3a', '#d8b04a'];
-    let i = 0;
-    for (const z of [-1.25, -0.62]) for (const x of [-0.37, 0.37]) {
-      const h = i % 3 === 0 ? 2 : 1; i++;
-      for (let l = 0; l < h; l++) b.box(x - 0.33, x + 0.33, 0.46 + l * 0.3, 0.74 + l * 0.3, z - 0.28, z + 0.28, col(cs[(i + l) % 4]));
+  const builder = emitTrafficParts(new MB(), ape.cab);
+  emitTrafficParts(builder, ape.pickup);
+  return load === 'crates' || load === 'tarp' ? emitTrafficParts(builder, ape.loads[load]) : builder;
+}
+
+function apeVendor(name) {
+  return emitTrafficParts(emitTrafficParts(new MB(), ape.cab), ape.vendors[name]);
+}
+
+function emitShiftedParts(builder, parts, [x, y, z]) {
+  for (const piece of parts) {
+    if (piece.kind === 'hexa') {
+      builder.hexa(piece.vertices.map(([dx, dy, dz]) => [x + dx, y + dy, z + dz]), col(piece.color), piece.tint);
+    } else if (piece.kind === 'prism') {
+      const offset = ([x0, x1, z0, z1]) => [x + x0, x + x1, z + z0, z + z1];
+      builder.prism(offset(piece.bottom), y + piece.floor, offset(piece.top), y + piece.ceiling, col(piece.color), piece.tint);
+    } else {
+      const [x0, x1, y0, y1, z0, z1] = piece.bounds;
+      builder.box(x + x0, x + x1, y + y0, y + y1, z + z0, z + z1, col(piece.color), piece.tint);
     }
-  } else if (load === 'tarp') {
-    b.wedge(-0.7, 0.7, 0.46, -1.5, 1.05, -0.2, 1.25, col('#4a6f8c'), 0, 0.18);
   }
-  return b;
-}
-// A roof loudspeaker: a post, a driver box and a horn flaring towards the front (the vendors' Apes call out of it, src/vendors.js)
-function horn(b, x, y, z) {
-  const g = col('#8c8f94'), d = col('#26272a');
-  b.box(x - 0.04, x + 0.04, y, y + 0.14, z - 0.04, z + 0.04, d);
-  b.box(x - 0.12, x + 0.12, y + 0.14, y + 0.34, z - 0.22, z - 0.02, d);
-  b.hexa([[x - 0.1, y + 0.16, z - 0.02], [x + 0.1, y + 0.16, z - 0.02], [x + 0.1, y + 0.32, z - 0.02], [x - 0.1, y + 0.32, z - 0.02],
-    [x - 0.28, y + 0.06, z + 0.5], [x + 0.28, y + 0.06, z + 0.5], [x + 0.28, y + 0.42, z + 0.5], [x - 0.28, y + 0.42, z + 0.5]], g, 0);
-  b.box(x - 0.22, x + 0.22, y + 0.12, y + 0.36, z + 0.5, z + 0.52, d);
-}
-function apeFood() {
-  const b = new MB(); apeBase(b, WHITE);
-  b.box(-0.72, 0.72, 0.4, 0.46, -1.58, -0.12, DARK);
-  b.prism([-0.73, 0.73, -1.58, -0.14], 0.46, [-0.7, 0.7, -1.55, -0.16], 1.95, col('#efe3c8'), 1);   // kitchen box
-  b.box(-0.74, 0.74, 1.95, 2.03, -1.6, -0.1, col('#9a1b22'));
-  b.box(0.74, 0.745, 1.1, 1.65, -1.4, -0.4, DARK);                                                   // hatch (left side, kerb side is the right)
-  for (let i = 0; i < 6; i++) b.hexa([[-0.74, 1.62, -1.45 + i * 0.26], [-0.74, 1.62, -1.2 + i * 0.26], [-0.74, 1.6, -1.2 + i * 0.26], [-0.74, 1.6, -1.45 + i * 0.26],
-    [-1.4, 1.38, -1.45 + i * 0.26], [-1.4, 1.38, -1.2 + i * 0.26], [-1.4, 1.36, -1.2 + i * 0.26], [-1.4, 1.36, -1.45 + i * 0.26]], i % 2 ? WHITE : col('#c42a2a'), 0);
-  b.box(-1.2, -0.74, 0.95, 1.0, -1.35, -0.4, col('#9a9a96'));                                     // counter
-  horn(b, 0, 2.03, -1.05);   // roof loudspeaker
-  b.box(0.745, 0.76, 1.0, 1.5, -1.35, -0.45, col('#2d3a2f'));                                       // menu board
-  return b;
 }
 
 // ---------- horse-drawn ----------
-function horse(b, z0, plume) {
-  const zf = z0 + 1.6, leg = col('#33261d'), mane = col('#1a1410');
-  b.prism([-0.27, 0.27, z0, zf], 0.95, [-0.24, 0.24, z0 + 0.05, zf - 0.05], 1.7, WHITE, 1);
-  for (const s of [1, -1]) for (const z of [z0 + 0.2, zf - 0.22]) {
-    b.box(s * 0.13 - 0.055, s * 0.13 + 0.055, 0.08, 1.0, z - 0.06, z + 0.06, leg);
-    b.box(s * 0.13 - 0.06, s * 0.13 + 0.06, 0, 0.1, z - 0.07, z + 0.09, BLACK);
-  }
-  b.hexa([[-0.14, 1.1, zf - 0.3], [0.14, 1.1, zf - 0.3], [0.14, 1.1, zf + 0.1], [-0.14, 1.1, zf + 0.1],
-    [-0.09, 2.08, zf + 0.15], [0.09, 2.08, zf + 0.15], [0.09, 2.08, zf + 0.45], [-0.09, 2.08, zf + 0.45]], WHITE, 1);          // neck
-  b.hexa([[-0.09, 1.78, zf + 0.35], [0.09, 1.78, zf + 0.35], [0.07, 1.78, zf + 0.85], [-0.07, 1.78, zf + 0.85],
-    [-0.1, 2.14, zf + 0.38], [0.1, 2.14, zf + 0.38], [0.07, 1.9, zf + 0.85], [-0.07, 1.9, zf + 0.85]], WHITE, 1);                 // head
-  b.box(-0.03, 0.03, 1.5, 2.16, zf - 0.12, zf + 0.2, mane);
-  b.box(-0.09, -0.05, 2.12, 2.26, zf + 0.35, zf + 0.4, mane); b.box(0.05, 0.09, 2.12, 2.26, zf + 0.35, zf + 0.4, mane);
-  b.box(-0.04, 0.04, 0.85, 1.55, z0 - 0.14, z0 + 0.02, mane);
-  b.box(-0.255, 0.255, 1.0, 1.72, zf - 0.55, zf - 0.45, col('#2a1c14')); // harness
-  b.box(-0.17, 0.17, 1.1, 1.8, zf - 0.28, zf - 0.12, col('#2a1c14'));    // collar
-  if (plume) { b.box(-0.03, 0.03, 2.2, 2.55, zf + 0.34, zf + 0.4, col('#c0262c')); b.box(-0.2, 0.2, 1.74, 1.8, z0 + 0.3, zf - 0.6, col('#c0262c')); }
+function horse(builder, z, plumage) {
+  const { body, plume } = horseDrawn.horse;
+  const origin = [0, 0, z];
+  emitShiftedParts(builder, body, origin);
+  if (plumage) emitShiftedParts(builder, plume, origin);
 }
-// tour: the carrozza of the tourist loop (src/carrozze.js): no modelled coachman (a sprite sits on the box), the hood folded behind the seat so the passengers sit in the open, red plume, brass lamps
+
 function carrozza(tour = false) {
-  const b = new MB(), blk = col('#17171a'), red = col('#6e1a22');
-  horse(b, 2.55, tour);
-  b.box(-0.55, 0.55, 0.5, 0.56, -1.2, 1.3, blk);                              // chassis
-  b.prism([-0.52, 0.52, -1.1, 1.3], 0.56, [-0.55, 0.55, -1.1, 1.3], 1.15, blk);  // body
-  b.box(-0.5, 0.5, 1.15, 1.45, -1.0, 0.25, red);                                // passenger seat
-  b.box(-0.5, 0.5, 1.15, 1.85, -1.05, -0.9, red);                               // back rest
-  if (tour) b.wedge(-0.5, 0.5, 1.3, -1.32, 2.05, -1.04, 1.7, blk, 0, 0.03); else b.wedge(-0.52, 0.52, 1.5, -1.12, 2.2, 0.05, 1.95, blk, 0, 0.04);   // folded canopy
-  b.box(-0.45, 0.45, 1.15, 1.5, 0.55, 1.15, col('#2d2118'));                    // coachman's box
-  if (!tour) { b.box(-0.14, 0.14, 1.5, 1.95, 0.7, 0.95, blk); b.box(-0.1, 0.1, 1.95, 2.18, 0.74, 0.92, SKIN);  // driver
-    b.cyl(0, 2.2, 0.83, 0.12, 0.22, blk, 0, 6, 'y'); b.cyl(0, 2.2, 0.83, 0.17, 0.03, blk, 0, 6, 'y'); }
-  if (tour) for (const s of [1, -1]) { b.box(s * 0.5 - 0.04, s * 0.5 + 0.04, 1.5, 1.78, 0.5, 0.6, col('#e0b64a')); b.box(s * 0.5 - 0.03, s * 0.5 + 0.03, 1.78, 1.84, 0.51, 0.59, col('#fff2b0')); }   // brass lamps on the box
-  for (const s of [1, -1]) {
-    b.cyl(s * 0.6, 0.66, -0.5, 0.66, 0.06, red, 0, 12); b.cyl(s * 0.6, 0.66, -0.5, 0.1, 0.1, blk, 0, 6);
-    b.cyl(s * 0.6, 0.46, 1.0, 0.46, 0.06, red, 0, 10); b.cyl(s * 0.6, 0.46, 1.0, 0.08, 0.1, blk, 0, 6);
-    b.box(s * 0.45 - 0.02, s * 0.45 + 0.02, 0.85, 0.89, 1.3, 2.8, blk);        // shafts
-  }
-  b.box(-0.03, 0.03, 1.55, 1.85, 1.21, 1.27, col('#e0b64a'));                   // lantern
-  const g = b.geometry(); g.translate(0, 0, -1.9); return g;
+  const { horseOffset, centerOffset, cabin, running } = horseDrawn.carriage;
+  const builder = new MB();
+  horse(builder, horseOffset, tour);
+  emitTrafficParts(builder, cabin);
+  emitTrafficParts(builder, tour ? horseDrawn.carriage.tour : horseDrawn.carriage.normal);
+  emitTrafficParts(builder, running);
+  return builder.geometry().translate(0, 0, centerOffset);
 }
-// ---------- the carretto siciliano (c6): a painted Sicilian cart with a decorated horse ----------
-// Yellow wheels with red spokes, a yellow box with its side boards, front and back painted in the decal (carrettoDecalGeometry, texture in assets/traffic/carretto-art.js),
-// a carved red and blue undercarriage, and a horse in a plumed headdress, red pompons, a blue saddle cloth and brass bells. About 1.7k triangles. A carrettiere (LPC sprite) sits on the bench.
-const CT = { y0: 0.86, z0: -1.2, z1: 1.0, hw: 0.64, wy: 0.72, wz: -0.08, wx: 0.84, HZ: 2.35, SH: -1.75 };   // floor height, body ends, half width, wheel centre and radius, horse start, the shift that centres the model
+
+const CT = horseDrawn.cart.dimensions;
 function ringSeg(b, x, cy, cz, r0, r1, a0, a1, t, c) {   // a piece of a wheel's rim, between radii r0 and r1 and angles a0 and a1, 2t thick across x
   const pt = (xx, r, a) => [xx, cy + Math.cos(a) * r, cz + Math.sin(a) * r];
   b.hexa([pt(x - t, r0, a0), pt(x - t, r0, a1), pt(x - t, r1, a1), pt(x - t, r1, a0), pt(x + t, r0, a0), pt(x + t, r0, a1), pt(x + t, r1, a1), pt(x + t, r1, a0)], c, 0);
@@ -317,40 +216,10 @@ function cartWheel(b, x, cy, cz, r, yel, red) {
   b.cyl(x, cy, cz, 0.1, 0.2, yel, 0, 8); b.cyl(x + Math.sign(x) * 0.1, cy, cz, 0.05, 0.05, red, 0, 6); b.cyl(x, cy, cz, 0.03, 0.4, ink, 0, 5);
 }
 function carretto() {
-  const b = new MB(), yel = col('#eab81c'), red = col('#c0261c'), blue = col('#274f94'), grn = col('#2c7a45'), blk = col('#17171a'), wood = col('#7a4a26'), gold = col('#e0b64a'), wht = col('#f3efe2');
-  const { y0, z0, z1, hw, wy, wz, wx, HZ } = CT;
-  horse(b, HZ, true);
-  // the horse's finery: a tall plume of three feathers on the poll, red pompons down the neck, a blue saddle cloth with a yellow edge, brass bells on a red sash, blinkers
-  const zf = HZ + 1.6;
-  b.box(-0.05, 0.05, 2.2, 2.85, zf + 0.3, zf + 0.42, red); b.box(-0.04, 0.04, 2.5, 3.1, zf + 0.22, zf + 0.34, wht); b.box(-0.035, 0.035, 2.4, 2.95, zf + 0.42, zf + 0.54, yel);
-  for (const s2 of [1, -1]) { b.wedge(s2 * 0.1 - 0.025, s2 * 0.1 + 0.025, 2.2, zf + 0.3, 2.3, zf + 0.42, 2.7, red, 0, 0); b.wedge(s2 * 0.2 - 0.02, s2 * 0.2 + 0.02, 2.18, zf + 0.3, 2.26, zf + 0.42, 2.55, wht, 0, 0); }
-  b.box(-0.09, 0.09, 2.14, 2.24, zf + 0.3, zf + 0.46, red);
-  for (let i = 0; i < 4; i++) b.box(-0.045, 0.045, 1.98 - i * 0.14, 2.06 - i * 0.14, zf - 0.16 - i * 0.1, zf - 0.07 - i * 0.1, red);
-  b.box(-0.3, 0.3, 1.6, 1.74, HZ + 0.5, HZ + 1.1, blue); b.box(-0.3, 0.3, 1.58, 1.62, HZ + 0.5, HZ + 1.1, yel); b.box(-0.31, 0.31, 1.52, 1.6, HZ + 0.5, HZ + 0.56, red);
-  for (const s of [1, -1]) { b.box(s * 0.3 - 0.015, s * 0.3 + 0.015, 1.2, 1.5, HZ + 0.7, HZ + 0.76, red); b.box(s * 0.3 - 0.03, s * 0.3 + 0.03, 1.12, 1.2, HZ + 0.69, HZ + 0.77, gold); b.box(s * 0.12 - 0.02, s * 0.12 + 0.02, 1.9, 2.0, zf + 0.5, zf + 0.58, blk); }
-  b.box(-0.04, 0.04, 1.74, 1.82, HZ + 0.7, HZ + 0.78, gold);
-  // body: floor, side boards that lean out, a back board and the dashboard in front, rails on top
-  b.box(-hw, hw, y0 - 0.06, y0, z0, z1, yel);
-  for (const s of [1, -1]) {
-    b.hexa([[s * (hw - 0.04), y0, z0], [s * (hw - 0.04), y0, z1], [s * (hw + 0.02), y0, z1], [s * (hw + 0.02), y0, z0], [s * (hw + 0.05), y0 + 0.52, z0], [s * (hw + 0.05), y0 + 0.52, z1], [s * (hw + 0.11), y0 + 0.52, z1], [s * (hw + 0.11), y0 + 0.52, z0]], yel, 0);
-    b.box(s * (hw + 0.1) - 0.045, s * (hw + 0.1) + 0.045, y0 + 0.5, y0 + 0.58, z0 - 0.03, z1 + 0.03, red);          // top rail
-    for (const z of [z0, z1]) b.box(s * (hw + 0.08) - 0.06, s * (hw + 0.08) + 0.06, y0 - 0.04, y0 + 0.56, z - 0.07, z + 0.07, red);   // corner posts
-    b.box(s * (hw + 0.02) - 0.02, s * (hw + 0.02) + 0.02, y0 - 0.14, y0 - 0.06, z0 + 0.1, z1 - 0.1, blue);          // the carved skirt under the boards
-    for (let k = 0; k < 7; k++) b.box(s * (hw + 0.02) - 0.025, s * (hw + 0.02) + 0.025, y0 - 0.2, y0 - 0.12, z0 + 0.18 + k * 0.3, z0 + 0.34 + k * 0.3, k % 2 ? red : grn);
-    b.box(s * wx - 0.04, s * wx + 0.04, wy - 0.05, wy + 0.05, wz - 0.07, wz + 0.07, blk);                             // axle ends
-    b.box(s * 0.4 - 0.025, s * 0.4 + 0.025, y0 + 0.08, y0 + 0.14, z1, HZ + 0.9, wood);                                // shafts to the horse
-    cartWheel(b, s * wx, wy, wz, 0.72, yel, red);
-  }
-  b.box(-hw - 0.1, hw + 0.1, y0 - 0.02, y0 + 0.5, z0 - 0.07, z0 - 0.02, yel);                                          // back board
-  b.box(-hw - 0.1, hw + 0.1, y0 + 0.5, y0 + 0.58, z0 - 0.09, z0 - 0.0, red);
-  b.box(-hw - 0.1, hw + 0.1, y0 - 0.02, y0 + 0.5, z1 + 0.02, z1 + 0.07, yel);                                          // dashboard
-  b.box(-hw - 0.1, hw + 0.1, y0 + 0.5, y0 + 0.58, z1 + 0.0, z1 + 0.09, red);
-  b.box(-0.12, 0.12, y0 - 0.16, y0 - 0.06, z0 + 0.05, z1 - 0.05, red);                                                 // central beam
-  b.box(-0.07, 0.07, y0 - 0.12, y0 - 0.04, wz - 0.04, wz + 0.04, blk); b.box(-wx, wx, wy - 0.03, wy + 0.03, wz - 0.03, wz + 0.03, blk);   // axle
-  b.box(-0.5, 0.5, y0 + 0.2, y0 + 0.26, z1 - 0.5, z1 - 0.1, wood);                                                      // the carrettiere's plank
-  b.box(-0.5, 0.5, y0 + 0.26, y0 + 0.56, z1 - 0.1, z1 - 0.05, wood);
-  b.box(-0.2, 0.2, y0 + 0.02, y0 + 0.5, z0 + 0.35, z0 + 0.7, col('#b9892b')); b.box(-0.18, 0.18, y0 + 0.5, y0 + 0.62, z0 + 0.38, z0 + 0.66, col('#8a1f1a'));   // crates and a sack on the floor
-  const g = b.geometry(); g.translate(0, 0, CT.SH); return g;
+  const builder = new MB();
+  horse(builder, CT.HZ, true);
+  emitTrafficParts(builder, horseDrawn.cart.parts);
+  return builder.geometry().translate(0, 0, CT.SH);
 }
 // Where the painted boards go: the two sides, the dashboard facing the horse and the back board. uv rects (u0, v0, u1, v1) of the 512 x 256 texture, v up.
 export const CARRETTO_UV = { side: [0, 0.5, 1, 1], front: [0, 0, 0.5, 0.5], back: [0.5, 0, 1, 0.5] };
@@ -373,6 +242,7 @@ export function carrettoDecalGeometry() {
   return g;
 }
 export const CARRETTO = CT;
+export const HORSE_DRAWN_SEATS = horseDrawn.seats;
 export const carrettoModel = () => carretto();   // the cart and its horse as one geometry (the standing one, src/carretto.js, uses it too)
 
 export function buildModels() {
@@ -380,7 +250,7 @@ export function buildModels() {
   return {
     panda: g(hatch(PANDA)), punto: g(hatch(PUNTO)), smart: g(hatch(SMART)), taxi: g(taxi()), van: g(van()), bus: g(bus()),
     vespa: g(scooter(true)), vespaB: g(scooter(false)),
-    apePick: g(apePick('')), apeCrate: g(apePick('crates')), apeFood: g(apeFood()), apeFrutta: g(apeFrutta()), apeSfincione: g(apeSfincione()),
+    apePick: g(apePick('')), apeCrate: g(apePick('crates')), apeFood: g(apeVendor('food')), apeFrutta: g(apeVendor('fruit')), apeSfincione: g(apeVendor('sfincione')),
     carrozza: carrozza(), carrozzaTour: carrozza(true), carretto: carretto(),
   };
 }

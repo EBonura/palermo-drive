@@ -9,7 +9,8 @@ registerHooks({
   },
 });
 globalThis.location = { search: '' };
-const { buildModels, buildParkedModels, busSignGeometry } = await import('../../assets/traffic/models.js');
+const { buildModels, buildParkedModels, busSignGeometry, apePick, carrettoModel, carrettoDecalGeometry } =
+  await import('../../assets/traffic/models.js');
 const { buildPoliceModels, makePoliceDecal, LIGHTBARS } = await import('../../assets/traffic/police-models.js');
 const THREE = await import(three.href);
 
@@ -36,6 +37,15 @@ const busSigns = busSignGeometry();
 // The front and both sides retain their UV orientation and instance shader inputs.
 assert.equal(hash(JSON.stringify(attributes(busSigns))), 'dc62435efcf8ecd7138dfdddfa3c651e7e024571103e0b9d604f0612130e8b77');
 busSigns.dispose();
+// The standing cart shares the traffic geometry, and the painted boards keep their UVs and normals.
+for (const [geometry, expected] of [
+  [carrettoModel(), '81ff93cd21406ccc529bb573852dbd7d3583bd41c6f2e2bfd4327018f82a4f4c'],
+  [carrettoDecalGeometry(), '037aec41f8c83bd8400d5335cc421804cc011b83cbc421fd63bd911f72c8115a'],
+  [apePick('tarp').geometry(), 'dcb4b5e026cd8c977bbf19121e942586da61bcd3737e7264f21d8eddae58687d'],
+]) {
+  assert.equal(hash(JSON.stringify(attributes(geometry))), expected);
+  geometry.dispose();
+}
 
 const commands = [];
 const context = new Proxy({}, {

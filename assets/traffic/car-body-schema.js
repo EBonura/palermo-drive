@@ -49,18 +49,40 @@ const specialBases = ['sedan', 'pickup', 'stand-up-scooter', 'city-bus'];
 const ascending = range => isFiniteTuple(range, 2) && range[0] < range[1];
 const boundedInteger = (value, upper) => Number.isSafeInteger(value) && value >= 1 && value <= upper;
 
-function trafficPart(part, { roofRelative = false, directedX = false }, field, fail) {
+function trafficPart(part, { roofRelative = false, directedX = false, jacket = false, loudspeaker = false, cartWheel = false }, field, fail) {
+  if (part?.kind === 'loudspeaker' && loudspeaker) {
+    validateFields(part, ['kind', 'at'], field, fail);
+    if (!isFiniteTuple(part.at, 3)) fail(field, 'expected a loudspeaker anchor');
+    return;
+  }
+  if (part?.kind === 'cart-wheel' && cartWheel) {
+    validateFields(part, ['kind', 'at', 'radius', 'rim', 'spokes'], field, fail);
+    if (!isFiniteTuple(part.at, 3) || !positive(part.radius) || ![part.rim, part.spokes].every(isHexColor)) {
+      fail(field, 'invalid wooden cart wheel');
+    }
+    return;
+  }
   if (part?.kind === 'wheel') {
     validateFields(part, ['kind', 'at', 'radius', 'width', 'segments'], field, fail);
     if (!isFiniteTuple(part.at, 2) || !positive(part.radius) || !positive(part.width) ||
       !boundedInteger(part.segments, 32) || part.segments < 3) fail(field, 'invalid wheel');
     return;
   }
+  const colored = () => (isHexColor(part.color) || (jacket && part.color === 'jacket')) &&
+    (part.tint === undefined || isUnitInterval(part.tint));
+  if (part?.kind === 'cylinder') {
+    validateFields(part, ['kind', 'at', 'radius', 'length', 'axis', 'segments', 'color', 'tint'], field, fail);
+    if (!isFiniteTuple(part.at, 3) || !positive(part.radius) || !positive(part.length) ||
+      !['x', 'y'].includes(part.axis) || !boundedInteger(part.segments, 32) || part.segments < 3 || !colored()) {
+      fail(field, 'invalid traffic cylinder');
+    }
+    return;
+  }
   if (part?.kind === 'prism' || part?.kind === 'hexa') {
     const prism = part.kind === 'prism';
     const shape = prism ? ['bottom', 'floor', 'top', 'ceiling'] : ['vertices'];
     validateFields(part, ['kind', ...shape, 'color', 'tint'], field, fail);
-    if (!isHexColor(part.color) || (part.tint !== undefined && !isUnitInterval(part.tint))) fail(field, 'invalid traffic geometry');
+    if (!colored()) fail(field, 'invalid traffic geometry');
     const rect = values => isFiniteTuple(values, 4) && values[0] < values[1] && values[2] < values[3];
     if (prism ? !rect(part.bottom) || !rect(part.top) || !Number.isFinite(part.floor) ||
       !Number.isFinite(part.ceiling) || part.floor >= part.ceiling :
@@ -72,12 +94,17 @@ function trafficPart(part, { roofRelative = false, directedX = false }, field, f
   const wedge = part?.kind === 'wedge';
   validateFields(part, ['kind', 'bounds', 'color', 'tint', wedge ? 'inset' : 'roofRelative'], field, fail);
   if ((!wedge && part.kind !== 'box') || !isFiniteTuple(part.bounds, wedge ? 7 : 6) ||
-    !isHexColor(part.color) || (part.tint !== undefined && !isUnitInterval(part.tint))) fail(field, 'invalid traffic geometry');
+    !colored()) fail(field, 'invalid traffic geometry');
   const [x0, x1, a, b, c, d, e] = part.bounds;
   if ((directedX ? x0 === x1 : x0 >= x1) || (wedge ?
     b >= d || a > Math.min(c, e) || a === Math.max(c, e) ||
       (part.inset !== undefined && (!isNonnegative(part.inset) || part.inset * 2 >= x1 - x0)) :
     a >= b || c >= d || (part.roofRelative !== undefined && !(roofRelative && typeof part.roofRelative === 'boolean')))) fail(field, 'invalid traffic dimensions');
+}
+
+function trafficParts(parts, rules, field, fail) {
+  if (!Array.isArray(parts) || !parts.length || parts.length > 128) fail(field, 'expected a bounded model assembly');
+  for (const [index, part] of parts.entries()) trafficPart(part, rules, field + '.' + index, fail);
 }
 
 export function validateSpecialTrafficModels(definition, fail) {
@@ -104,11 +131,10 @@ export function validateSpecialTrafficModels(definition, fail) {
     const field = 'models.' + i;
     validateFields(model, ['name', 'base', 'parts', 'lightbar'], field, fail);
     if (typeof model.name !== 'string' || !/^[a-z][a-zA-Z0-9]*$/.test(model.name) || names.has(model.name) ||
-      !specialBases.includes(model.base) || !Array.isArray(model.parts) || !model.parts.length ||
-      model.parts.length > 128) fail(field, 'invalid special traffic model');
+      !specialBases.includes(model.base)) fail(field, 'invalid special traffic model');
     const sedan = model.base === 'sedan';
     names.add(model.name);
-    for (const [index, part] of model.parts.entries()) trafficPart(part, { roofRelative: sedan }, field + '.parts.' + index, fail);
+    trafficParts(model.parts, { roofRelative: sedan }, field + '.parts', fail);
     if (model.lightbar === undefined) continue;
     const mount = model.lightbar;
     validateFields(mount, ['height', 'z', 'halfWidth', 'glow', 'roofRelative'], field + '.lightbar', fail);
@@ -123,17 +149,16 @@ export function validateSpecialTrafficModels(definition, fail) {
 }
 
 export function validatePublicTrafficBodies(definition, fail) {
-  validateFields(definition, ['schemaVersion', 'id', 'category', 'generator', 'dependencies', 'models', 'busSigns'], 'definition', fail);
+  validateFields(definition, ['schemaVersion', 'id', 'category', 'generator', 'dependencies', 'models', 'busSigns', 'scooter', 'ape', 'horseDrawn'], 'definition', fail);
   if (definition.generator !== PUBLIC_TRAFFIC_BODIES_ID) fail('generator', 'expected public traffic bodies');
   if (!definition.dependencies?.includes(TRAFFIC_CAR_BODIES_ID)) fail('dependencies', 'expected shared traffic car bodies');
-  const { models, busSigns } = definition;
+  const { models, busSigns, scooter, ape } = definition;
   validateFields(models, ['taxi', 'van', 'bus'], 'models', fail);
   for (const name of ['taxi', 'van', 'bus']) {
     const parts = models[name], field = 'models.' + name;
-    if (!Array.isArray(parts) || !parts.length || parts.length > 128) fail(field, 'expected a bounded model assembly');
     // Both side strips use the original winding inputs and may span X in opposite directions.
     const rules = { roofRelative: name === 'taxi', directedX: name === 'bus' };
-    for (const [index, part] of parts.entries()) trafficPart(part, rules, field + '.' + index, fail);
+    trafficParts(parts, rules, field, fail);
   }
   validateFields(busSigns, ['front', 'sides'], 'busSigns', fail);
   validateFields(busSigns.front, ['halfWidth', 'height', 'z'], 'busSigns.front', fail);
@@ -141,6 +166,58 @@ export function validatePublicTrafficBodies(definition, fail) {
   if (!positive(busSigns.front.halfWidth) || !positive(busSigns.front.z) || !ascending(busSigns.front.height) ||
     !positive(busSigns.sides.x) || !ascending(busSigns.sides.height) ||
     !ascending(busSigns.sides.length)) fail('busSigns', 'invalid destination display panels');
+  validateFields(scooter, ['body', 'helmeted', 'open'], 'scooter', fail);
+  trafficParts(scooter.body, { jacket: true }, 'scooter.body', fail);
+  for (const name of ['helmeted', 'open']) {
+    const appearance = scooter[name], field = 'scooter.' + name;
+    validateFields(appearance, ['jacket', 'head'], field, fail);
+    if (!isHexColor(appearance.jacket) || appearance.head?.kind !== 'box') fail(field, 'invalid scooter rider appearance');
+    trafficPart(appearance.head, {}, field + '.head', fail);
+  }
+  validateFields(ape, ['cab', 'pickup', 'loads', 'vendors', 'loudspeaker'], 'ape', fail);
+  for (const name of ['cab', 'pickup', 'loudspeaker']) trafficParts(ape[name], {}, 'ape.' + name, fail);
+  if (ape.loudspeaker.some(part => part.kind !== 'box' && part.kind !== 'hexa')) {
+    fail('ape.loudspeaker', 'expected rigid loudspeaker parts');
+  }
+  const loadNames = ['crates', 'tarp'], vendorNames = ['fruit', 'sfincione', 'food'];
+  validateFields(ape.loads, loadNames, 'ape.loads', fail);
+  validateFields(ape.vendors, vendorNames, 'ape.vendors', fail);
+  for (const name of loadNames) trafficParts(ape.loads[name], {}, 'ape.loads.' + name, fail);
+  for (const name of vendorNames) trafficParts(ape.vendors[name], { loudspeaker: true }, 'ape.vendors.' + name, fail);
+  validateHorseDrawn(definition.horseDrawn, fail);
+}
+
+function validateHorseDrawn(profile, fail) {
+  validateFields(profile, ['horse', 'carriage', 'cart', 'seats'], 'horseDrawn', fail);
+  const { horse, carriage, cart, seats } = profile;
+  validateFields(horse, ['body', 'plume'], 'horseDrawn.horse', fail);
+  for (const key of ['body', 'plume']) {
+    const field = 'horseDrawn.horse.' + key;
+    trafficParts(horse[key], {}, field, fail);
+    if (horse[key].some(part => !['box', 'hexa', 'prism'].includes(part.kind))) fail(field, 'expected rigid horse parts');
+  }
+  const carriageParts = ['cabin', 'normal', 'tour', 'running'];
+  validateFields(carriage, ['horseOffset', 'centerOffset', ...carriageParts], 'horseDrawn.carriage', fail);
+  if (!Number.isFinite(carriage.horseOffset) || !Number.isFinite(carriage.centerOffset)) {
+    fail('horseDrawn.carriage', 'expected horse and vehicle offsets');
+  }
+  for (const key of carriageParts) trafficParts(carriage[key], {}, 'horseDrawn.carriage.' + key, fail);
+  validateFields(cart, ['dimensions', 'parts'], 'horseDrawn.cart', fail);
+  const dimensions = ['y0', 'z0', 'z1', 'hw', 'wy', 'wz', 'wx', 'HZ', 'SH'];
+  validateFields(cart.dimensions, dimensions, 'horseDrawn.cart.dimensions', fail);
+  if (!dimensions.every(key => Number.isFinite(cart.dimensions[key])) ||
+    !['y0', 'hw', 'wy', 'wx'].every(key => positive(cart.dimensions[key])) ||
+    cart.dimensions.z0 >= cart.dimensions.z1) fail('horseDrawn.cart.dimensions', 'invalid cart dimensions');
+  trafficParts(cart.parts, { cartWheel: true }, 'horseDrawn.cart.parts', fail);
+  validateFields(seats, ['scale', 'driver', 'passengers', 'cartDriver'], 'horseDrawn.seats', fail);
+  if (!positive(seats.scale) || !Array.isArray(seats.passengers) || seats.passengers.length !== 2) {
+    fail('horseDrawn.seats', 'expected two passenger seats and a scale');
+  }
+  for (const [index, seat] of [seats.driver, ...seats.passengers, seats.cartDriver].entries()) {
+    const field = 'horseDrawn.seats.' + index;
+    validateFields(seat, ['x', 'y', 'z'], field, fail);
+    if (![seat.x, seat.y, seat.z].every(Number.isFinite)) fail(field, 'expected finite seat coordinates');
+  }
 }
 
 export function validateTramVehicle(definition, fail) {

@@ -11,14 +11,16 @@
 //   driver.dress(rig, own)    called for every vehicle rig that is made (src/vehicle-models.js): puts the sprite in the seat; own: the player's (a saved driver, else the default)
 import * as THREE from 'three';
 import DEFAULT_DRIVER_PNG from './driver-default.json' with { type: 'json' };
+import { entries } from './engine/assets/compiled.js';
+import { readDriverProfile } from '../assets/peds/people.js';
 
-const KEY = 'pd.driver', CELL = { x: 12, y: 6, w: 40, h: 58 }, FRAME = 64, SPRITE_CELLS = 15;   // idle front/side/back plus four walk frames in three directions
-const PX = 0.0215;                      // metres per pixel on the lapa's seat: a seated person is 0.8 m from the seat to the top of the head
-const SEAT_ROW = 47;                    // the row of the frame where the hips are in the seated pose
-const SEAT = { y: 1.06, z: 0.14 };      // the top of the seat cushion and where the driver sits (vehicle units of the lapa, before the Lapa 50's 0.86 scale)
-const SPOT = {                          // where the bottom middle of the sprite is in the driver group of the others (x, y, z of the vehicle's tilt group): on the saddle, the car's driving seat, the sulky's bench
-  vespa: [0, 0.188, 0.2628], scooterone: [0, 0.298, 0.5803], motorino: [0, 0.103, 0.3056], tascia: [0.3, -0.367, 0.1064], sulky: [0, 0.0792, -0.333],
-};
+const KEY = 'pd.driver';
+const { sprite, seats } = readDriverProfile(entries);
+const { crop: CELL, frameSize: FRAME, directions, poses } = sprite;
+const { metersPerPixel: PX, hipRow, tricyclePivotHeight, tricycleSeat, offsets } = seats;
+const directionCount = directions.length, walkCount = poses.walk.length;
+const spriteCells = (1 + walkCount) * directionCount;
+const seatTextureWidth = CELL.w * directionCount;
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _c = new THREE.Vector3(), _f = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0);
 let spec = null, made = false;
@@ -26,24 +28,25 @@ const listeners = new Set();
 let spriteReady = false, spriteVersion = 0, spritePending = null;
 
 function makeTexture() {   // the three frames next to each other: front, left, back
-  const canvas = document.createElement('canvas'); canvas.width = CELL.w * 3; canvas.height = CELL.h;
+  const canvas = document.createElement('canvas'); canvas.width = seatTextureWidth; canvas.height = CELL.h;
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
   return { canvas, tex };
 }
 const mine = makeTexture(), stock = makeTexture();   // mine: the player's own vehicles (the default until they make a driver); stock: everyone else's, always the default
 const streetSprite = (() => {
-  const canvas = document.createElement('canvas'); canvas.width = FRAME * SPRITE_CELLS; canvas.height = FRAME;
+  const canvas = document.createElement('canvas'); canvas.width = FRAME * spriteCells; canvas.height = FRAME;
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
   return { canvas, tex };
 })();
 const draw = (t, img) => { const g = t.canvas.getContext('2d'); g.clearRect(0, 0, t.canvas.width, t.canvas.height); g.drawImage(img, 0, 0); t.tex.needsUpdate = true; };
-function paintStreetSprite(idle, walk, complete = Array.isArray(walk) && walk.length === 4) {
+function paintStreetSprite(idle, walk) {
   const c = streetSprite.canvas, g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
-  const dir = ['front', 'left', 'back'];
   const put = (frame, cell) => { if (!frame) return; g.putImageData(new ImageData(new Uint8ClampedArray(frame), FRAME, FRAME), cell * FRAME, 0); };
-  dir.forEach((d, i) => put(idle && idle[d], i));
-  for (let phase = 0; phase < 4; phase++) dir.forEach((d, i) => put(walk && walk[phase] && walk[phase][d], 3 + phase * 3 + i));
-  streetSprite.tex.needsUpdate = true; spriteReady = complete; spriteVersion++;
+  directions.forEach((direction, i) => put(idle?.[direction], i));
+  for (let phase = 0; phase < walkCount; phase++) {
+    directions.forEach((direction, i) => put(walk?.[phase]?.[direction], (phase + 1) * directionCount + i));
+  }
+  streetSprite.tex.needsUpdate = true; spriteReady = Array.isArray(walk) && walk.length === walkCount; spriteVersion++;
 }
 let stockImg = null;   // the default driver's picture, once decoded
 { const img = new Image();   // a data URL of a few KB, decoded at once; the sprites are see-through until then
@@ -51,9 +54,9 @@ let stockImg = null;   // the default driver's picture, once decoded
   img.src = DEFAULT_DRIVER_PNG; }
 
 function paint(frames) {
-  const g = mine.canvas.getContext('2d'), out = g.createImageData(CELL.w * 3, CELL.h);
-  ['front', 'left', 'back'].forEach((d, k) => { const f = frames[d]; for (let y = 0; y < CELL.h; y++) for (let x = 0; x < CELL.w; x++) {
-    const i = ((CELL.y + y) * 64 + CELL.x + x) * 4, o = (y * CELL.w * 3 + k * CELL.w + x) * 4; out.data[o] = f[i]; out.data[o + 1] = f[i + 1]; out.data[o + 2] = f[i + 2]; out.data[o + 3] = f[i + 3]; } });
+  const g = mine.canvas.getContext('2d'), out = g.createImageData(seatTextureWidth, CELL.h);
+  directions.forEach((d, k) => { const f = frames[d]; for (let y = 0; y < CELL.h; y++) for (let x = 0; x < CELL.w; x++) {
+    const i = ((CELL.y + y) * FRAME + CELL.x + x) * 4, o = (y * seatTextureWidth + k * CELL.w + x) * 4; out.data[o] = f[i]; out.data[o + 1] = f[i + 1]; out.data[o + 2] = f[i + 2]; out.data[o + 3] = f[i + 3]; } });
   g.putImageData(out, 0, 0); mine.tex.needsUpdate = true;
 }
 function save() {
@@ -74,8 +77,10 @@ function save() {
 
 // ---- the billboard in the seat
 function dressTo(rig, own) {
-  const tp = rig.tpl.spec.tiltPivot, s = rig.kind === 'lapa' ? tp[1] / 0.45 : 1, k = PX * s, w = CELL.w * k, h = CELL.h * k;   // the lapae scale their whole model (the Lapa 50 by 0.86) and pivot at 0.45 m of it
-  const at = rig.kind === 'lapa' ? [0 - tp[0], SEAT.y * s - (64 - SEAT_ROW) * k - tp[1], SEAT.z * s - tp[2]] : SPOT[rig.type];   // the plane's bottom edge is the bottom row of the frame
+  const tp = rig.tpl.spec.tiltPivot, s = rig.kind === 'lapa' ? tp[1] / tricyclePivotHeight : 1;
+  const k = PX * s, w = CELL.w * k, h = CELL.h * k;
+  const at = rig.kind === 'lapa'
+    ? [0 - tp[0], tricycleSeat.y * s - (FRAME - hipRow) * k - tp[1], tricycleSeat.z * s - tp[2]] : offsets[rig.type];
   if (!at) return;
   const geo = new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0), uv = geo.attributes.uv;
   const mat = new THREE.MeshLambertMaterial({ map: (own ? mine : stock).tex, alphaTest: 0.5 });
@@ -86,7 +91,7 @@ function dressTo(rig, own) {
     _q2.setFromAxisAngle(_y, a); mesh.quaternion.copy(_q).invert().multiply(_q2);
     const fl = Math.hypot(_f.x, _f.z) || 1, fx = _f.x / fl, fz = _f.z / fl, right = fx * Math.cos(a) - fz * Math.sin(a), toCam = fx * Math.sin(a) + fz * Math.cos(a), th = Math.atan2(right, toCam);
     let cell = 0, flip = false; if (Math.abs(th) < Math.PI / 4) cell = 0; else if (Math.abs(th) > Math.PI * 3 / 4) cell = 2; else { cell = 1; flip = th > 0; }
-    const u0 = cell / 3, u1 = (cell + 1) / 3, l = flip ? u1 : u0, rr = flip ? u0 : u1;
+    const u0 = cell / directionCount, u1 = (cell + 1) / directionCount, l = flip ? u1 : u0, rr = flip ? u0 : u1;
     uv.setXY(0, l, 1); uv.setXY(1, rr, 1); uv.setXY(2, l, 0); uv.setXY(3, rr, 0); uv.needsUpdate = true;
     mesh.updateMatrixWorld();
   };
@@ -124,7 +129,7 @@ export const driver = {
   set(frames, s, idle, walk) {
     spec = s; made = true; paint(frames);
     spriteVersion++; spritePending = null;
-    if (idle) paintStreetSprite(idle, walk || [], Array.isArray(walk) && walk.length === 4); else spriteReady = false;
+    if (idle) paintStreetSprite(idle, walk); else spriteReady = false;
     save(); for (const f of listeners) f();
   },
   clear() {

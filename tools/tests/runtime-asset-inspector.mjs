@@ -175,6 +175,12 @@ try {
   assert.match(await page.$eval('#metadata', element => element.textContent), /2 collision circles/);
   assert.ok(await page.$eval('#component', element =>
     [...element.options].some(option => option.textContent.trim().startsWith('Front wheel'))));
+  await page.select('#asset', 'marine-fleet');
+  await page.waitForFunction(() => /marine-fleet \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
+  const fleetModels = await page.$$eval('#component option', options => options.map(option => option.textContent.trim()));
+  for (const kind of ['gozzo', 'yacht', 'ferry', 'buoy']) assert.ok(fleetModels.includes(kind));
+  await page.select('#asset', 'player-rig-vespa');
+  await page.waitForFunction(() => /player-rig-vespa \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
   assert.deepEqual(errors, []);
   console.log('Asset Inspector renders the catalog and exposes geometry and collision data.');
 } finally {

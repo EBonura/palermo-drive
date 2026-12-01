@@ -1,6 +1,6 @@
 import { validateModel, validateModelReferences } from '../../geometry/composition-schema.js';
 import { validateBuildingProfile } from '../../building-profile.js';
-import { validatePedestrianCast } from '../../../assets/peds/people.js';
+import { DRIVER_PROFILE_ID, validateDriverProfile, validatePedestrianCast } from '../../../assets/peds/people.js';
 import { validateFenceProfile } from '../../fence-profile.js';
 import { validateLandmarkFootprints } from './landmark-footprint-schema.js';
 import { validateLandmarkPackage, linkLandmarkPackage } from '../../landmarks/package-schema.js';
@@ -19,6 +19,7 @@ import { validateParkedVehicle } from '../../props/parked-vehicles.js';
 import { validateDecoratedProp } from '../../props/decorated-props.js';
 import { PUB_FRONT_GENERATOR, validatePubFront, validateSupermarketSigns } from './commerce-schema.js';
 import { validateSignageProfile } from '../../signage/profile-schema.js';
+import { validateMarineFleet } from '../../sea-model-schema.js';
 import { isRecord as record, isPositive as positive, isCollisionCircle, hasOwn, isFiniteTuple, isHexColor, isNonnegative, validateFields as fields } from './validation.js';
 const common = ['schemaVersion', 'id', 'category', 'generator', 'dependencies'];
 const modelFields = ['geometry', 'components', 'parameters', 'anchors', 'material'];
@@ -119,7 +120,10 @@ function validateCollectible(definition, fail) {
 
 export const assetValidators = {
   building: validateBuildingProfile,
-  character: validatePedestrianCast,
+  character(def, fail) {
+    if (def.generator === DRIVER_PROFILE_ID) validateDriverProfile(def, fail);
+    else validatePedestrianCast(def, fail);
+  },
   collectible: validateCollectible,
   fence: validateFenceProfile,
   landmark(def, fail) {
@@ -143,6 +147,7 @@ export const assetValidators = {
     else validateCarriagewayWidths(def, fail);
   },
   signage: validateSignageProfile,
+  marine: validateMarineFleet,
   vegetation: validateSpeciesDistribution,
   parked: validateParkedVehicle,
   commerce(def, fail) {

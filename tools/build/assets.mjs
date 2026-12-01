@@ -14,7 +14,8 @@ import { GARAGE_CATALOG_ID } from '../../assets/traffic/garage-schema.js';
 import { SPECIES_DISTRIBUTION_ID } from '../../src/props/vegetation-schema.js';
 import { SUPERMARKET_SIGNS_ID } from '../../src/engine/assets/commerce-schema.js';
 import { PLAYER_DRIVING_TUNING_ID } from '../../src/vehicle-tuning.js';
-import { PEDESTRIAN_CAST_ID } from '../../assets/peds/people.js';
+import { DRIVER_PROFILE_ID, PEDESTRIAN_CAST_ID } from '../../assets/peds/people.js';
+import { MARINE_FLEET_ID } from '../../src/sea-model-schema.js';
 
 const requiredProfiles = [
   ['src/building-profile.js', 'building', BUILDING_PROFILE_ID],
@@ -32,7 +33,9 @@ const requiredProfiles = [
   ['src/supermarkets.js', 'commerce', SUPERMARKET_SIGNS_ID],
   ['src/vehicle-tuning.js', 'vehicle', PLAYER_DRIVING_TUNING_ID],
   ['assets/peds/sprites.js', 'character', PEDESTRIAN_CAST_ID],
+  ['src/driver.js', 'character', DRIVER_PROFILE_ID],
   ['src/signage/profile-schema.js', 'signage', SIGNAGE_CATALOG_ID],
+  ['src/sea.js', 'marine', MARINE_FLEET_ID],
 ];
 
 const digest = value => createHash('sha256').update(value).digest('hex');

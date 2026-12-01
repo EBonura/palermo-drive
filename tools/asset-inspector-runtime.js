@@ -32,6 +32,31 @@ function snapshotObject(object, name, anchors = {}, labels = new Map()) {
 export async function buildRuntimePreview(definition) {
   // The actual runtime builders depend on core's terrain interface. The inspector supplies level terrain.
   window.PALERMO_DATA ??= { bounds: [0, 0, 0, 0] };
+  if (definition.generator === 'marine-fleet') {
+    const { buildMarineModel, createMarineMaterial } = await import('../src/sea.js');
+    const root = new THREE.Group(), material = createMarineMaterial();
+    let edge = 0;
+    for (const [kind, { liveries }] of Object.entries(definition.models)) {
+      const geometry = buildMarineModel(kind, 1);
+      geometry.computeBoundingBox();
+      const [primary, secondary] = liveries[0];
+      new THREE.Color(primary).toArray(geometry.attributes.iCol1.array);
+      new THREE.Color(secondary).toArray(geometry.attributes.iCol2.array);
+      const model = new THREE.InstancedMesh(geometry, material, 1);
+      model.name = kind;
+      model.position.x = edge - geometry.boundingBox.min.x;
+      edge = model.position.x + geometry.boundingBox.max.x + 3;
+      root.add(model);
+    }
+    root.updateMatrixWorld(true);
+    return { root, tree: snapshotObject(root, definition.id), walls: [], dispose() {
+      for (const mesh of root.children) {
+        mesh.geometry.dispose();
+        mesh.dispose();
+      }
+      material.dispose();
+    } };
+  }
   if (definition.generator === 'collectible-mesh') {
     const { buildCollectible } = await import('../src/item-art.js');
     const geometry = buildCollectible(definition), material = new THREE.MeshBasicMaterial({ vertexColors: true });

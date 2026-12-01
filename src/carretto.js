@@ -3,7 +3,7 @@
 // two-instance mesh that is only visible when the camera is within a few hundred metres. The body is solid for the lapa (four wall segments), and the camera pull-in sees it.
 // The carrettiere is a scripted LPC pedestrian sitting on the plank, created when somebody comes near and taken away when they leave.
 import * as THREE from 'three';
-import { makeMaterial, carrettoModel, CARRETTO } from '../assets/traffic/models.js';
+import { makeMaterial, carrettoModel, HORSE_DRAWN_SEATS } from '../assets/traffic/models.js';
 import { makeCarrettoDecal } from '../assets/traffic/carretto-art.js';
 
 // lat, lon, heading in radians (0 = facing south, x east, z south: the lapa's convention), what it stands for
@@ -12,6 +12,7 @@ const SPOTS = [
   [38.115485, 13.361751, 0.0, 'Quattro Canti'],      // the south-west corner of Piazza Pretoria, off the road, a minute's walk from the crossing
 ];
 const SEE = 420, NEAR_PED = 160, FAR_PED = 260;   // metres: the mesh is drawn within SEE, the carrettiere exists between NEAR_PED and FAR_PED
+const { cartDriver, scale } = HORSE_DRAWN_SEATS;
 
 export function createCarrettoProp(env) {
   const { scene, camera, groundY, walls2d, proj } = env;
@@ -40,8 +41,8 @@ export function createCarrettoProp(env) {
     for (let i = 0; i < 4; i++) { const a = k[i], b = k[(i + 1) % 4]; walls2d.addSeg([a[0], a[1], b[0], b[1]], a[0], a[1], b[0], b[1]); }
   }
   let peds = null, t = 0, tick = 0;
-  function seatFn(s) {   // the plank: the model's frame (CARRETTO.SH centres it), the same numbers as the traffic cart's bench in src/carrozze.js
-    return out => { const c = cs(s.th), si = sn(s.th); out.x = s.x + c * 0 + si * -1.05; out.z = s.z - si * 0 + c * -1.05; out.y = s.y + 1.14; out.th = s.th + sn(t * 0.3 + s.x) * 0.5; };
+  function seatFn(s) {
+    return out => { const c = cs(s.th), si = sn(s.th); out.x = s.x + c * cartDriver.x + si * cartDriver.z; out.z = s.z - si * cartDriver.x + c * cartDriver.z; out.y = s.y + cartDriver.y; out.th = s.th + sn(t * 0.3 + s.x) * 0.5; };
   }
   function update(dt) {
     t += dt; tick += dt; if (tick < 0.5) return; tick = 0;
@@ -50,7 +51,7 @@ export function createCarrettoProp(env) {
       const s = spots[i], d = Math.hypot(s.x - cx, s.z - cz);
       if (d < SEE) { any = true; place(s, i); }
       if (peds) {
-        if (s.id < 0 && d < NEAR_PED) { const id = peds.spawnScripted('carrettiere', s.x, s.z); if (id >= 0) { peds.setSize?.(id, 0.84); peds.attachTo(id, seatFn(s), { seated: true }); s.id = id; } }
+        if (s.id < 0 && d < NEAR_PED) { const id = peds.spawnScripted('carrettiere', s.x, s.z); if (id >= 0) { peds.setSize?.(id, scale); peds.attachTo(id, seatFn(s), { seated: true }); s.id = id; } }
         else if (s.id >= 0 && d > FAR_PED) { peds.remove(s.id); s.id = -1; }
       }
     }

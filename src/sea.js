@@ -17,6 +17,8 @@ import { pairs, rng } from './core.js';
 import { li, T } from './lang.js';   // the game over card is written in the language shown, one at a time (src/lang.js)
 import { createWake } from './sea-wake.js';   // the wake of a lapa on floats (src/sea-wake.js)
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from './clouds.js';   // the clouds' shadows on the water
+import { entries } from './engine/assets/compiled.js';
+import { MARINE_FLEET_ID } from './sea-model-schema.js';
 
 export const SEA_Y = -0.2;   // the water surface (src/vehicle-water.js floats on it)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -312,7 +314,7 @@ function makeDisc() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Boats: low-poly hulls built in code, one InstancedMesh per kind, per-instance tints
+// Boats: shared hull and buoy geometry, one InstancedMesh per kind, per-instance tints
 // ---------------------------------------------------------------------------------------------------------------
 class Mesher {
   constructor() { this.p = []; this.c = []; this.t = []; }
@@ -335,10 +337,10 @@ class Mesher {
   }
 }
 const C = h => new THREE.Color(h);
+const { models: marineModels, hullRows } = entries.find(({ definition }) => definition.id === MARINE_FLEET_ID).definition;
 
 // Lofted hull. z runs stern (-L/2) to bow (+L/2); y = 0 is the waterline.
-function loft(m, { L, B, F, draft, rise, transom, band, top, bottom, deck, N = 9 }) {
-  const rows = [[0, 1.0], [0.1, 0.99], [0.36, 0.94], [0.7, 0.62], [1, 0]]; // depth fraction below the gunwale, width fraction
+function loft(m, { length: L, beam: B, freeboard: F, draft, rise, transom, band, top, bottom, deck, segments: N }) {
   const st = [];
   for (let i = 0; i <= N; i++) {
     const u = i / N, z = -L / 2 + u * L;
@@ -346,10 +348,11 @@ function loft(m, { L, B, F, draft, rise, transom, band, top, bottom, deck, N = 9
     const s = Math.max(0, (u - 0.4) / 0.6), t = Math.max(0, (0.25 - u) / 0.25);
     const yk = -draft * (1 - 0.9 * Math.pow(s, 2.3) - 0.3 * t * t), yg = F + rise * Math.pow(u, 3) + rise * 0.12 * Math.pow(1 - u, 2);
     const row = [];
-    for (const [f, wf] of rows) row.push([hw * wf, yg + (yk - yg) * f, z]);
+    for (const [f, wf] of hullRows) row.push([hw * wf, yg + (yk - yg) * f, z]);
     st.push(row);
   }
-  const cols = [band.col, top.col, bottom.col, bottom.col], tints = [band.tint, top.tint, bottom.tint, bottom.tint];
+  const topColor = C(top[0]), bottomColor = C(bottom[0]), deckColor = C(deck[0]);
+  const cols = [C(band[0]), topColor, bottomColor, bottomColor], tints = [band[1], top[1], bottom[1], bottom[1]];
   for (let i = 0; i < N; i++) for (let r = 0; r < 4; r++) for (const sg of [1, -1]) {
     const a = st[i][r], b = st[i][r + 1], c = st[i + 1][r + 1], d = st[i + 1][r];
     const mk = v => [v[0] * sg, v[1], v[2]];
@@ -357,72 +360,36 @@ function loft(m, { L, B, F, draft, rise, transom, band, top, bottom, deck, N = 9
   }
   for (let i = 0; i < N; i++) { // deck
     const a = st[i][0], d = st[i + 1][0];
-    m.quad([-a[0], a[1], a[2]], [a[0], a[1], a[2]], [d[0], d[1], d[2]], [-d[0], d[1], d[2]], deck.col, deck.tint);
+    m.quad([-a[0], a[1], a[2]], [a[0], a[1], a[2]], [d[0], d[1], d[2]], [-d[0], d[1], d[2]], deckColor, deck[1]);
   }
   const f = st[0], mid = [0, (f[0][1] + f[4][1]) / 2, f[0][2]]; // transom
   const ring = [...f.map(v => [-v[0], v[1], v[2]]), ...f.slice(0, 4).reverse().map(v => [v[0], v[1], v[2]])];
-  for (let i = 0; i < ring.length; i++) m.tri(mid, ring[i], ring[(i + 1) % ring.length], top.col, top.tint);
-  return st;
+  for (let i = 0; i < ring.length; i++) m.tri(mid, ring[i], ring[(i + 1) % ring.length], topColor, top[1]);
 }
 
-function gozzoGeometry(count) {
-  const m = new Mesher(), white = C('#f1eee6'), wood = C('#b88a58'), dark = C('#1c2832'), black = C('#26201c'), cream = C('#eadfbf');
-  loft(m, { L: 7.5, B: 2.5, F: 0.6, draft: 0.5, rise: 0.38, transom: 0.74, band: { col: white, tint: 2 }, top: { col: white, tint: 1 }, bottom: { col: C('#7a2d24'), tint: 0 }, deck: { col: wood, tint: 0 } });
-  m.box(0, 0.6, 1.2, 1.5, 1.2, 1.5, white, 2);                // wheelhouse
-  m.box(0, 1.8, 1.2, 1.8, 0.1, 1.9, white, 1);                // its roof
-  m.box(0, 0.95, 1.96, 1.1, 0.5, 0.05, dark);                 // windscreen
-  m.box(0.77, 0.95, 1.2, 0.05, 0.5, 0.9, dark); m.box(-0.77, 0.95, 1.2, 0.05, 0.5, 0.9, dark);
-  for (const sx of [-0.85, 0.85]) for (const z of [-2.3, -0.9]) m.box(sx, 0.6, z, 0.07, 1.25, 0.07, black); // awning posts
-  m.box(0, 1.85, -1.6, 2.0, 0.07, 1.8, cream);                // awning aft
-  m.box(0, 0.6, 3.1, 0.07, 1.5, 0.07, black);                 // bow staff
-  m.box(0, 0.6, -3.55, 0.5, 0.35, 0.4, black);                // outboard
-  return m.geometry(count);
-}
-function yachtGeometry(count) {
-  const m = new Mesher(), white = C('#f4f4f0'), deck = C('#d6c8a6'), dark = C('#1a2430'), grey = C('#8d96a0');
-  loft(m, { L: 11, B: 3.6, F: 0.95, draft: 0.7, rise: 0.4, transom: 0.9, band: { col: white, tint: 2 }, top: { col: white, tint: 0 }, bottom: { col: C('#2c3c52'), tint: 0 }, deck: { col: deck, tint: 0 } });
-  m.box(0, 0.95, -0.4, 2.8, 1.25, 4.2, white, 0);              // cabin
-  m.box(0, 2.15, -0.5, 3.0, 0.1, 4.4, white, 0);               // roof
-  m.box(0, 1.45, -0.4, 2.86, 0.45, 3.4, dark);                 // window band
-  m.box(0, 1.1, 1.78, 2.0, 0.55, 0.06, dark);                  // windscreen
-  m.box(0, 2.25, -1.0, 1.9, 0.9, 2.0, white, 0);               // flybridge
-  m.box(0, 2.5, -1.0, 1.96, 0.35, 2.06, dark);
-  m.box(0, 3.1, -1.0, 2.1, 0.07, 2.2, white, 0);
-  m.box(0, 3.15, -1.0, 0.07, 1.1, 0.07, grey);                 // radar mast
-  m.box(0, 4.2, -1.0, 1.3, 0.07, 0.35, grey);
-  m.box(0, 0.95, -3.0, 2.6, 0.3, 1.4, white, 2);               // sunbathing pad
-  return m.geometry(count);
-}
-function ferryGeometry(count) {
-  const m = new Mesher(), white = C('#f1f2f0'), dark = C('#1b2733'), deck = C('#9aa0a4'), grey = C('#787f86'), orange = C('#d9561f');
-  loft(m, { L: 136, B: 25, F: 9.5, draft: 6, rise: 5, transom: 0.92, band: { col: white, tint: 0 }, top: { col: white, tint: 1 }, bottom: { col: C('#7a2d24'), tint: 0 }, deck: { col: deck, tint: 0 }, N: 12 });
-  const win = (cx, y, cz, len, w, h) => { m.box(cx, y, cz, w + 0.12, h, len, dark); };
-  m.box(0, 9.5, -8, 21.5, 6.0, 96, white, 0);                  // main deck block
-  win(0, 12.2, -8, 90, 21.5, 1.3); win(0, 14.4, -8, 90, 21.5, 1.0);
-  m.box(0, 15.5, -14, 19.5, 4.0, 70, white, 0); win(0, 17.4, -14, 64, 19.5, 1.2);
-  m.box(0, 19.5, 14, 17.0, 3.4, 26, white, 0); win(0, 20.8, 14, 24, 17.0, 1.2); // bridge block
-  m.box(0, 22.9, 16, 18.4, 1.4, 6, dark);                      // bridge windows
-  m.box(0, 20.0, -34, 8.5, 9.0, 11, white, 2);                 // funnel
-  m.box(0, 28.0, -34, 8.7, 1.4, 11.2, dark);
-  for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) m.box(sx * 10.6, 14.5, -40 + i * 11, 1.6, 1.6, 8, orange); // lifeboats
-  m.box(0, 9.5, 52, 12, 2.2, 10, grey, 0);                     // bow deck gear
-  m.box(0, 9.5, -66, 14, 2.6, 6, grey, 0);                     // stern ramp housing
-  return m.geometry(count);
-}
-function buoyGeometry(count) {
-  const m = new Mesher(), N = 8, cols = [C('#f0efe8'), C('#222')];
-  const ring = (y, r) => { const a = []; for (let i = 0; i < N; i++) a.push([Math.cos(i / N * 6.2832) * r, y, Math.sin(i / N * 6.2832) * r]); return a; };
-  const lv = [[-0.3, 0.2], [0.0, 0.5], [0.55, 0.48], [1.0, 0.3], [1.9, 0.12]];
-  for (let l = 0; l < lv.length - 1; l++) {
-    const a = ring(lv[l][0], lv[l][1]), b = ring(lv[l + 1][0], lv[l + 1][1]);
-    for (let i = 0; i < N; i++) m.quad(a[i], b[i], b[(i + 1) % N], a[(i + 1) % N], l === 2 ? cols[0] : cols[1], l === 2 ? 0 : 1);
+function loftRings(m, { segments, angle, levels, paints }) {
+  const rings = levels.map(([y, radius]) => Array.from({ length: segments }, (_, i) => {
+    const theta = i / segments * angle;
+    return [Math.cos(theta) * radius, y, Math.sin(theta) * radius];
+  }));
+  for (const [index, [color, tint]] of paints.entries()) {
+    const a = rings[index], b = rings[index + 1], shade = C(color);
+    for (let i = 0; i < segments; i++) {
+      const next = (i + 1) % segments;
+      m.quad(a[i], b[i], b[next], a[next], shade, tint);
+    }
   }
-  m.box(0, 1.9, 0, 0.3, 0.3, 0.3, C('#ffe9a0'));
-  m.box(0, 1.95, 0, 0.06, 0.8, 0.06, C('#333'));
+}
+
+export function buildMarineModel(kind, count) {
+  const { hull, rings, boxes } = marineModels[kind], m = new Mesher();
+  if (hull) loft(m, hull);
+  else loftRings(m, rings);
+  for (const [x, y, z, width, height, depth, color, tint] of boxes) m.box(x, y, z, width, height, depth, C(color), tint);
   return m.geometry(count);
 }
 
-function boatMaterial() {
+export function createMarineMaterial() {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   mat.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader
@@ -603,7 +570,7 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   }
 
   // -- boats (placed once, a moment after the first frame so loading stays quick)
-  const boatMat = boatMaterial(), fleets = [];
+  const boatMat = createMarineMaterial(), fleets = [];
   let boatsReady = false;
   function placeBoats() {
     const rand = rng(2024), placed = [];
@@ -626,23 +593,19 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
     };
     const free = (r, pad = 0.5) => { const q = { ...r, L: r.L + pad, B: r.B + pad }; return !placed.some(p => overlap(q, p)); };
     const list = { gozzo: [], yacht: [], ferry: [], buoy: [] };
-    const GOZZI = ['#f1eee6', '#1f56a8', '#c23a2a', '#f1eee6', '#2b6fc4', '#f1eee6', '#d9d6cc'], GOZZI2 = ['#2b6fc4', '#f1eee6', '#f1eee6', '#c23a2a', '#f1eee6', '#e8c030', '#1f56a8'];
     const add = (kind, x, z, yaw, scale, L, B, extra = {}) => {
       const r = { kind, x, z, yaw, L: L * scale, B: B * scale };
       list[kind].push({ ...r, scale, phase: rand() * 6.28, f: 0.7 + rand() * 0.7, ...extra });
       placed.push(r);
     };
-    const gozzo = (x, z, yaw, swing, shore = 1.2) => {
-      const sc = 0.8 + rand() * 0.45, r = { x, z, yaw, L: 7.5 * sc, B: 2.5 * sc };
+    const moor = (kind, spread) => (x, z, yaw, swing, shore = 1.2) => {
+      const { hull: { length, beam }, liveries } = marineModels[kind];
+      const sc = 0.8 + rand() * spread, r = { x, z, yaw, L: length * sc, B: beam * sc };
       if (!fits(r, shore) || !free(r)) return false;
-      const k = Math.floor(rand() * GOZZI.length);
-      add('gozzo', x, z, yaw, sc, 7.5, 2.5, { c1: C(GOZZI[k]), c2: C(GOZZI2[k]), swing }); return true;
+      const [primary, secondary] = liveries[Math.floor(rand() * liveries.length)];
+      add(kind, x, z, yaw, sc, length, beam, { c1: C(primary), c2: C(secondary), swing }); return true;
     };
-    const yacht = (x, z, yaw, swing, shore = 1.2) => {
-      const sc = 0.8 + rand() * 0.5, r = { x, z, yaw, L: 11 * sc, B: 3.6 * sc };
-      if (!fits(r, shore) || !free(r)) return false;
-      add('yacht', x, z, yaw, sc, 11, 3.6, { c1: C('#fff'), c2: C(['#1d3a6b', '#2a8f93', '#8a2222', '#222'][Math.floor(rand() * 4)]), swing }); return true;
-    };
+    const gozzo = moor('gozzo', 0.45), yacht = moor('yacht', 0.5);
     // moored stern-to along the pontoons of La Cala
     for (const rd of D.roads) {
       if (rd.k !== 'pier') continue;
@@ -653,7 +616,7 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
           const nx = -tz * side, nz = tx * side;
           for (let s = 3; s < len - 1.5; s += 3.2 + rand() * 1.8) {
             if (rand() < 0.55) continue;
-            const isY = rand() < 0.3, L = (isY ? 11 : 7.5) * (0.8 + rand() * 0.3);
+            const isY = rand() < 0.3, L = marineModels[isY ? 'yacht' : 'gozzo'].hull.length * (0.8 + rand() * 0.3);
             const x = ax + tx * s + nx * (2.9 + L / 2), z = az + tz * s + nz * (2.9 + L / 2), yaw = Math.atan2(nx, nz) + (rand() - 0.5) * 0.1;
             (isY ? yacht : gozzo)(x, z, yaw, 0, 0.2);
           }
@@ -664,36 +627,40 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
     spots(6, 400, 460, 900, -820, -340, 9, 60, (x, z) => (rand() < 0.65 ? gozzo : yacht)(x, z, rand() * 6.28, 0.25)); // at anchor in the basin
     spots(7, 400, 560, 1500, -900, 100, 60, 280, (x, z) => (rand() < 0.75 ? gozzo : yacht)(x, z, rand() * 6.28, 0.35));     // off the Foro Italico
     // ferries alongside the quays of the port
-    const ferries = [];
+    const ferries = [], { hull: { length, beam }, liveries: ferryLiveries } = marineModels.ferry;
     for (let cz = -1800; cz < -1100; cz += 8) for (let cx = 130; cx < 820; cx += 8) {
       const s0 = boatShore(cx, cz); if (s0 < 12.5 || s0 > 22) continue;
       for (let a = 0; a < 18; a++) {
-        const yaw = a / 18 * Math.PI, r = { x: cx, z: cz, yaw, L: 136, B: 25 }, f = [Math.sin(yaw), Math.cos(yaw)], s = [f[1], -f[0]];
+        const yaw = a / 18 * Math.PI, r = { x: cx, z: cz, yaw, L: length, B: beam }, f = [Math.sin(yaw), Math.cos(yaw)], s = [f[1], -f[0]];
         let ok = true, touch = 0;
         for (let i = -5; i <= 5 && ok; i++) {
-          for (const j of [-0.5, 0, 0.5]) if (boatShore(cx + f[0] * i * 13 + s[0] * j * 25, cz + f[1] * i * 13 + s[1] * j * 25) < 2.5) { ok = false; break; }
+          for (const j of [-0.5, 0, 0.5]) if (boatShore(cx + f[0] * i * 13 + s[0] * j * beam, cz + f[1] * i * 13 + s[1] * j * beam) < 2.5) { ok = false; break; }
           if (ok) for (const sg of [-1, 1]) if (boatShore(cx + f[0] * i * 13 + s[0] * sg * 16, cz + f[1] * i * 13 + s[1] * sg * 16) < 5) touch++;
         }
         if (ok && touch >= 7) ferries.push({ ...r, touch, rank: touch + rand() * 3 });
       }
     }
     ferries.sort((a, b) => b.rank - a.rank);
-    const FC = [['#2f5fae', '#e8c020'], ['#f1f2f0', '#c0392b'], ['#3a6bb8', '#f1f2f0']];
     let nf = 0;
     for (const fr of ferries) {
       if (nf >= 2) break;
       if (!free(fr, 12)) continue;
-      const c = FC[nf % FC.length]; add('ferry', fr.x, fr.z, fr.yaw + (nf ? Math.PI : 0), 1, 136, 25, { c1: C(c[0]), c2: C(c[1]) }); nf++;
+      const c = ferryLiveries[nf % ferryLiveries.length];
+      add('ferry', fr.x, fr.z, fr.yaw + (nf ? Math.PI : 0), 1, length, beam, { c1: C(c[0]), c2: C(c[1]) }); nf++;
     }
     // buoys: channel marks and moorings
-    const BC = ['#d93a2c', '#f2b522', '#2f9e55', '#f1eee6'];
-    spots(6, 300, 460, 900, -820, -340, 6, 40, (x, z) => { if (!free({ x, z, yaw: 0, L: 1, B: 1 }, 6)) return false; add('buoy', x, z, 0, 1, 1, 1, { c1: C(BC[Math.floor(rand() * 4)]), c2: C('#fff') }); return true; });
-    spots(8, 400, 500, 1500, -900, 100, 25, 220, (x, z) => { if (!free({ x, z, yaw: 0, L: 1, B: 1 }, 8)) return false; add('buoy', x, z, 0, 1, 1, 1, { c1: C(BC[Math.floor(rand() * 4)]), c2: C('#fff') }); return true; });
+    const { liveries: buoyLiveries } = marineModels.buoy;
+    const buoy = pad => (x, z) => {
+      if (!free({ x, z, yaw: 0, L: 1, B: 1 }, pad)) return false;
+      const [primary, secondary] = buoyLiveries[Math.floor(rand() * buoyLiveries.length)];
+      add('buoy', x, z, 0, 1, 1, 1, { c1: C(primary), c2: C(secondary) }); return true;
+    };
+    spots(6, 300, 460, 900, -820, -340, 6, 40, buoy(6));
+    spots(8, 400, 500, 1500, -900, 100, 25, 220, buoy(8));
 
-    const geos = { gozzo: gozzoGeometry, yacht: yachtGeometry, ferry: ferryGeometry, buoy: buoyGeometry };
     for (const kind of Object.keys(list)) {
       const arr = list[kind]; if (!arr.length) continue;
-      const g = geos[kind](arr.length), mesh = new THREE.InstancedMesh(g, boatMat, arr.length);
+      const g = buildMarineModel(kind, arr.length), mesh = new THREE.InstancedMesh(g, boatMat, arr.length);
       mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       arr.forEach((b, i) => { b.c1.toArray(g.attributes.iCol1.array, i * 3); b.c2.toArray(g.attributes.iCol2.array, i * 3); });
       scene.add(mesh); fleets.push({ kind, arr, mesh });

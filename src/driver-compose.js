@@ -8,8 +8,12 @@
 //   const out = await compose(spec);           { sit, idle, walk[4] }: front/side/back 64x64 RGBA frames for the seat, idle portrait and walk cycle
 import * as X from '../assets/peds/lpc/extras.js';
 import { setPalettes, ramp } from '../assets/peds/lpc/ramps.js';
+import { entries } from './engine/assets/compiled.js';
+import { readDriverProfile } from '../assets/peds/people.js';
 
-const BASE = new URL('../assets/peds/lpc/driver/', import.meta.url).href, FRAME = 64, ROW = { back: 0, left: 1, front: 2 }, DIRS = ['front', 'left', 'back'];
+const BASE = new URL('../assets/peds/lpc/driver/', import.meta.url).href;
+const { appearance, randomization, sprite } = readDriverProfile(entries);
+const { frameSize: FRAME, sourceRows: ROW, directions: DIRS, poses } = sprite;
 let manifest = null, loading = null;
 const sheets = new Map();   // 'rel/anim' -> Promise of { data, w, h } or null
 
@@ -32,23 +36,21 @@ function sheet(rel, anim) {
 
 // ---- the spec
 const pick = (list, id, d) => (list.some(o => o.id === id) ? id : d);
-export function defaultSpec() {   // an ordinary man in everyday clothes: the driver every vehicle has until the player makes their own (baked into src/driver-default.json by tools/lpc/default-driver.mjs, run it again after a change here) and where the creator starts
-  return { v: 1, body: 'male', old: false, skin: 'olive', eye: 'brown', hair: 'short', hairCol: 'black', beard: 'none', glasses: 'none', hat: 'none', hatCol: 'brown',
-    top: 'tshirt', topCol: 'tan', bottom: 'pants', botCol: 'navy', shoes: 'shoes', shoeCol: 'white', scarf: false, chain: false, earring: false, tattoo: false, leather: false };
-}
+export const defaultSpec = () => ({ ...appearance });
 export function cleanSpec(s) {
-  const o = manifest.options, d = defaultSpec(); s = s && typeof s === 'object' ? s : {};
+  const o = manifest.options, d = appearance; s = s && typeof s === 'object' ? s : {};
   const body = manifest.bodies.includes(s.body) ? s.body : d.body, ok = list => list.filter(x => x.bodies.includes(body)), id = (list, v, def) => pick(ok(list), v, def);
-  return { v: 1, body, old: !!s.old, skin: pick(o.skin, s.skin, d.skin), eye: pick(o.eye, s.eye, d.eye), hair: id(o.hair, s.hair, d.hair), hairCol: pick(o.hairCol, s.hairCol, d.hairCol), beard: id(o.beard, s.beard, d.beard),
+  return { v: d.v, body, old: !!s.old, skin: pick(o.skin, s.skin, d.skin), eye: pick(o.eye, s.eye, d.eye), hair: id(o.hair, s.hair, d.hair), hairCol: pick(o.hairCol, s.hairCol, d.hairCol), beard: id(o.beard, s.beard, d.beard),
     glasses: pick(o.glasses, s.glasses, d.glasses), hat: pick(o.hat, s.hat, d.hat), hatCol: pick(o.cloth, s.hatCol, d.hatCol), top: id(o.top, s.top, d.top), topCol: pick(o.cloth, s.topCol, d.topCol),
     bottom: id(o.bottom, s.bottom, d.bottom), botCol: pick(o.cloth, s.botCol, d.botCol), shoes: id(o.shoes, s.shoes, d.shoes), shoeCol: pick(o.cloth, s.shoeCol, d.shoeCol),
     scarf: !!s.scarf, chain: !!s.chain, earring: !!s.earring, tattoo: !!s.tattoo, leather: !!s.leather && /^(long|longpolo)$/.test(id(o.top, s.top, d.top)) };
 }
 export function randomSpec(rnd = Math.random) {
-  const o = manifest.options, one = list => list[Math.floor(rnd() * list.length)], body = rnd() < 0.5 ? 'male' : 'female', ok = list => list.filter(x => x.bodies.includes(body));
-  const s = { body, old: rnd() < 0.2, skin: one(o.skin).id, eye: one(o.eye).id, hair: one(ok(o.hair)).id, hairCol: one(o.hairCol).id, beard: body === 'male' && rnd() < 0.4 ? one(ok(o.beard)).id : 'none',
-    glasses: rnd() < 0.3 ? one(o.glasses).id : 'none', hat: rnd() < 0.3 ? one(o.hat).id : 'none', hatCol: one(o.cloth).id, top: one(ok(o.top)).id, topCol: one(o.cloth).id, bottom: one(ok(o.bottom)).id, botCol: one(o.cloth).id,
-    shoes: one(ok(o.shoes)).id, shoeCol: one(o.cloth).id, scarf: rnd() < 0.12, chain: rnd() < 0.2, earring: rnd() < 0.2, tattoo: rnd() < 0.15, leather: rnd() < 0.15 };
+  const chances = randomization, o = manifest.options, one = list => list[Math.floor(rnd() * list.length)];
+  const body = rnd() < chances.male ? 'male' : 'female', ok = list => list.filter(x => x.bodies.includes(body));
+  const s = { body, old: rnd() < chances.old, skin: one(o.skin).id, eye: one(o.eye).id, hair: one(ok(o.hair)).id, hairCol: one(o.hairCol).id, beard: body === 'male' && rnd() < chances.beard ? one(ok(o.beard)).id : 'none',
+    glasses: rnd() < chances.glasses ? one(o.glasses).id : 'none', hat: rnd() < chances.hat ? one(o.hat).id : 'none', hatCol: one(o.cloth).id, top: one(ok(o.top)).id, topCol: one(o.cloth).id, bottom: one(ok(o.bottom)).id, botCol: one(o.cloth).id,
+    shoes: one(ok(o.shoes)).id, shoeCol: one(o.cloth).id, scarf: rnd() < chances.scarf, chain: rnd() < chances.chain, earring: rnd() < chances.earring, tattoo: rnd() < chances.tattoo, leather: rnd() < chances.leather };
   return cleanSpec(s);
 }
 
@@ -140,8 +142,8 @@ async function frames(sp, st, anim, idx) {
 // everything the screen needs for a spec: the seated person for the lapa (sit sheet, frame 2), and the standing one for the portrait (idle sheet, frame 0)
 export async function compose(spec, { includeWalk = false } = {}) {
   const sp = cleanSpec(spec), st = stackOf(sp);
-  const [sit, idle] = await Promise.all([frames(sp, st, 'sit', 2), frames(sp, st, 'idle', 0)]);
+  const [sit, idle] = await Promise.all([frames(sp, st, 'sit', poses.sit), frames(sp, st, 'idle', poses.idle)]);
   if (!includeWalk) return { spec: sp, sit, idle };
-  const walk = await Promise.all([1, 3, 5, 7].map(i => frames(sp, st, 'walk', i)));
+  const walk = await Promise.all(poses.walk.map(i => frames(sp, st, 'walk', i)));
   return { spec: sp, sit, idle, walk };
 }

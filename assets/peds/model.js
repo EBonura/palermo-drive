@@ -2,20 +2,15 @@
 // Owned by the pedestrian work. Everything is in design units (adult 44), y up from the ground, x to the viewer's right facing the viewer, z forward.
 // Poses: 0 idle, 1 step A (the near leg forward), 2 passing A (the far leg swings through), 3 step B, 4 passing B, 5 drink (the near forearm raises a bottle or glass).
 import { Cell, ci, mixc, shade, lumi, hs, tonesOf } from './raster.js';
+import fallbackProfile from './fallback-profile.json' with { type: 'json' };
 
 const rad = Math.PI / 180, SK = 1, HR = 2, HD = 3;   // tone styles: skin, hair, hard
 const SOLE_DARK = 0x2a2624;
-export const HK = 1.45, LK = 0.58, TK = 0.64;   // chibi proportions: the head (drawn in head units, then scaled by HK), the legs and the torso of the old 44 unit design shrink or grow by these
+const { scale, poses, stride } = fallbackProfile.raster;
+export const { head: HK, leg: LK, torso: TK } = scale;
+const { idle: IDLE, walking, chair, seated } = poses;
 
-// ---------- the walk cycle: thigh pitch, knee bend, arm pitch (degrees, forward positive) for the near (x+) and far (x-) side ----------
-const WALK = [
-  null,
-  { l: [26, 3], r: [-20, 16], al: -24, ar: 26 },
-  { l: [-3, 0], r: [14, 52], al: -6, ar: 6 },
-  { l: [-20, 16], r: [26, 3], al: 26, ar: -24 },
-  { l: [14, 52], r: [-3, 0], al: 6, ar: -6 }];
 const lerpPose = (a, b, t) => ({ l: [a.l[0] + (b.l[0] - a.l[0]) * t, a.l[1] + (b.l[1] - a.l[1]) * t], r: [a.r[0] + (b.r[0] - a.r[0]) * t, a.r[1] + (b.r[1] - a.r[1]) * t], al: a.al + (b.al - a.al) * t, ar: a.ar + (b.ar - a.ar) * t });
-const IDLE = { l: [0, 0], r: [0, 0], al: 3, ar: -3 };
 
 const D = (v, d) => v === undefined ? d : v;
 
@@ -201,11 +196,11 @@ export function drawCharacter(c, sp, pose) {
   const leg = D(sp.leg, 19) * LK, tor = D(sp.tor, 14) * TK, hh = sp.hhU, tw = D(sp.tw, 12), stoop = D(sp.stoop, 0);
   const skin = ci(sp.skin), skT = tonesOf(skin, SK), top = ci(sp.top), B = sp.bottom, isRobe = B.type === 'robe', isSkirt = B.type === 'skirt', isShorts = B.type === 'shorts';
   const legCol = isRobe ? ci(B.col) : isSkirt ? ci(sp.legCol || sp.skin) : isShorts ? skin : ci(B.col), shoeC = ci(sp.shoes), sleeveLong = sp.sleeve !== 'short', fem = !!sp.fem;
-  const AMP = run ? 1.75 : bounce ? 0.85 : sp.slow ? 0.7 : 1;
-  let wp = pose === 0 || pose === 5 ? IDLE : WALK[pose];
-  if (sp.chair) wp = { l: [86, 86], r: [86, 86], al: 20, ar: 20 };
+  const AMP = run ? stride.running : bounce ? stride.bouncing : sp.slow ? stride.slow : 1;
+  let wp = pose === 0 || pose === 5 ? IDLE : walking[pose - 1];
+  if (sp.chair) wp = chair;
   const sit = pose === 6 || pose === 7;   // on the ground, knees up
-  if (sit) wp = { l: [100, 50], r: [113, 57], al: 12, ar: 12 };
+  if (sit) wp = seated;
   if (AMP !== 1 && wp !== IDLE) wp = lerpPose(IDLE, wp, AMP);
   // leg FK
   const hipJ = leg - 1, Lt = (hipJ - 2.1) * 0.5, Ls = (hipJ - 2.1) * 0.5, hx = 3.0 + (fem ? 0.1 : 0);

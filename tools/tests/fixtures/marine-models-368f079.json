@@ -1,0 +1,706 @@
+{
+  "gozzo": [
+    {
+      "attributes": {
+        "position": {
+          "count": 945,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "d7dcd5ad8ce4f82a4a66396cdfe323a73264a941946355a70f5af54d6bf09473"
+        },
+        "color": {
+          "count": 945,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "bf5ab0add65dc1c7866afbf2c8c110affd0219c93e542e78f65ff09ae8b69f53"
+        },
+        "aTint": {
+          "count": 945,
+          "itemSize": 1,
+          "normalized": false,
+          "hash": "d40aaf463f7e1facf9b8f52de1c0bac1f4a3a9e39ef3618477e604ac65f42b1f"
+        },
+        "normal": {
+          "count": 945,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "420dd4ccd7f04f851eb35fbc45f1fc91098c7209edd681cf7f37e3c1be6e6769"
+        },
+        "iCol1": {
+          "count": 0,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "iCol2": {
+          "count": 0,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "bounds": [
+        [
+          -1.2459876537322998,
+          -0.5,
+          -3.75
+        ],
+        [
+          1.2459876537322998,
+          2.0999999046325684,
+          3.75
+        ],
+        [
+          0,
+          0.7999999523162842,
+          0
+        ],
+        3.922371715763103
+      ]
+    },
+    {
+      "attributes": {
+        "position": {
+          "count": 945,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "d7dcd5ad8ce4f82a4a66396cdfe323a73264a941946355a70f5af54d6bf09473"
+        },
+        "color": {
+          "count": 945,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "bf5ab0add65dc1c7866afbf2c8c110affd0219c93e542e78f65ff09ae8b69f53"
+        },
+        "aTint": {
+          "count": 945,
+          "itemSize": 1,
+          "normalized": false,
+          "hash": "d40aaf463f7e1facf9b8f52de1c0bac1f4a3a9e39ef3618477e604ac65f42b1f"
+        },
+        "normal": {
+          "count": 945,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "420dd4ccd7f04f851eb35fbc45f1fc91098c7209edd681cf7f37e3c1be6e6769"
+        },
+        "iCol1": {
+          "count": 1,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "15ec7bf0b50732b49f8228e07d24365338f9e3ab994b00af08e5a3bffe55fd8b"
+        },
+        "iCol2": {
+          "count": 1,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "15ec7bf0b50732b49f8228e07d24365338f9e3ab994b00af08e5a3bffe55fd8b"
+        }
+      },
+      "bounds": [
+        [
+          -1.2459876537322998,
+          -0.5,
+          -3.75
+        ],
+        [
+          1.2459876537322998,
+          2.0999999046325684,
+          3.75
+        ],
+        [
+          0,
+          0.7999999523162842,
+          0
+        ],
+        3.922371715763103
+      ]
+    },
+    {
+      "attributes": {
+        "position": {
+          "count": 945,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "d7dcd5ad8ce4f82a4a66396cdfe323a73264a941946355a70f5af54d6bf09473"
+        },
+        "color": {
+          "count": 945,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "bf5ab0add65dc1c7866afbf2c8c110affd0219c93e542e78f65ff09ae8b69f53"
+        },
+        "aTint": {
+          "count": 945,
+          "itemSize": 1,
+          "normalized": false,
+          "hash": "d40aaf463f7e1facf9b8f52de1c0bac1f4a3a9e39ef3618477e604ac65f42b1f"
+        },
+        "normal": {
+          "count": 945,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "420dd4ccd7f04f851eb35fbc45f1fc91098c7209edd681cf7f37e3c1be6e6769"
+        },
+        "iCol1": {
+          "count": 5,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "5dcc1b5872dd9ff1c234501f1fefda01f664164e1583c3e1bb3dbea47588ab31"
+        },
+        "iCol2": {
+          "count": 5,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "5dcc1b5872dd9ff1c234501f1fefda01f664164e1583c3e1bb3dbea47588ab31"
+        }
+      },
+      "bounds": [
+        [
+          -1.2459876537322998,
+          -0.5,
+          -3.75
+        ],
+        [
+          1.2459876537322998,
+          2.0999999046325684,
+          3.75
+        ],
+        [
+          0,
+          0.7999999523162842,
+          0
+        ],
+        3.922371715763103
+      ]
+    }
+  ],
+  "yacht": [
+    {
+      "attributes": {
+        "position": {
+          "count": 873,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "2c987b5e81dcd3c17b9206ad6e130129b6cff55a6b2bb6f0d1b6a71ab706bea6"
+        },
+        "color": {
+          "count": 873,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "60c8af60aaeac8971ca72b903af4fd28458182bfcd4b776070cd2c455ba1da22"
+        },
+        "aTint": {
+          "count": 873,
+          "itemSize": 1,
+          "normalized": false,
+          "hash": "81e21c3f875e47dd5385662dfda2c194618dabd800b0b7387af9a01980138834"
+        },
+        "normal": {
+          "count": 873,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "2660edc53862695e53ffb2c0233bcb373882ca4c292d1ffb35ba8cabc430c60e"
+        },
+        "iCol1": {
+          "count": 0,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "iCol2": {
+          "count": 0,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "bounds": [
+        [
+          -1.797777771949768,
+          -0.699999988079071,
+          -5.5
+        ],
+        [
+          1.797777771949768,
+          4.269999980926514,
+          5.5
+        ],
+        [
+          0,
+          1.7849999964237213,
+          0
+        ],
+        5.951942962354403
+      ]
+    },
+    {
+      "attributes": {
+        "position": {
+          "count": 873,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "2c987b5e81dcd3c17b9206ad6e130129b6cff55a6b2bb6f0d1b6a71ab706bea6"
+        },
+        "color": {
+          "count": 873,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "60c8af60aaeac8971ca72b903af4fd28458182bfcd4b776070cd2c455ba1da22"
+        },
+        "aTint": {
+          "count": 873,
+          "itemSize": 1,
+          "normalized": false,
+          "hash": "81e21c3f875e47dd5385662dfda2c194618dabd800b0b7387af9a01980138834"
+        },
+        "normal": {
+          "count": 873,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "2660edc53862695e53ffb2c0233bcb373882ca4c292d1ffb35ba8cabc430c60e"
+        },
+        "iCol1": {
+          "count": 1,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "15ec7bf0b50732b49f8228e07d24365338f9e3ab994b00af08e5a3bffe55fd8b"
+        },
+        "iCol2": {
+          "count": 1,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "15ec7bf0b50732b49f8228e07d24365338f9e3ab994b00af08e5a3bffe55fd8b"
+        }
+      },
+      "bounds": [
+        [
+          -1.797777771949768,
+          -0.699999988079071,
+          -5.5
+        ],
+        [
+          1.797777771949768,
+          4.269999980926514,
+          5.5
+        ],
+        [
+          0,
+          1.7849999964237213,
+          0
+        ],
+        5.951942962354403
+      ]
+    },
+    {
+      "attributes": {
+        "position": {
+          "count": 873,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "2c987b5e81dcd3c17b9206ad6e130129b6cff55a6b2bb6f0d1b6a71ab706bea6"
+        },
+        "color": {
+          "count": 873,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "60c8af60aaeac8971ca72b903af4fd28458182bfcd4b776070cd2c455ba1da22"
+        },
+        "aTint": {
+          "count": 873,
+          "itemSize": 1,
+          "normalized": false,
+          "hash": "81e21c3f875e47dd5385662dfda2c194618dabd800b0b7387af9a01980138834"
+        },
+        "normal": {
+          "count": 873,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "2660edc53862695e53ffb2c0233bcb373882ca4c292d1ffb35ba8cabc430c60e"
+        },
+        "iCol1": {
+          "count": 5,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "5dcc1b5872dd9ff1c234501f1fefda01f664164e1583c3e1bb3dbea47588ab31"
+        },
+        "iCol2": {
+          "count": 5,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "5dcc1b5872dd9ff1c234501f1fefda01f664164e1583c3e1bb3dbea47588ab31"
+        }
+      },
+      "bounds": [
+        [
+          -1.797777771949768,
+          -0.699999988079071,
+          -5.5
+        ],
+        [
+          1.797777771949768,
+          4.269999980926514,
+          5.5
+        ],
+        [
+          0,
+          1.7849999964237213,
+          0
+        ],
+        5.951942962354403
+      ]
+    }
+  ],
+  "ferry": [
+    {
+      "attributes": {
+        "position": {
+          "count": 1395,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "eef667fd4bd2592e5818f3bb98a39420c16b8ed3fd0b46dbc200c79540aaf4dc"
+        },
+        "color": {
+          "count": 1395,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "0e33d013528b8e0e0e4f0d234915120ce36745bbab1bde2f2732985d1072be46"
+        },
+        "aTint": {
+          "count": 1395,
+          "itemSize": 1,
+          "normalized": false,
+          "hash": "f0509187b00db00c69d22257772ef3512933579ecfa5af895d469795b54cdf35"
+        },
+        "normal": {
+          "count": 1395,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "bd9aa38f7a23be04bc368548af3282feaea680bc6f88cec419240b39c94461f2"
+        },
+        "iCol1": {
+          "count": 0,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "iCol2": {
+          "count": 0,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "bounds": [
+        [
+          -12.5,
+          -6,
+          -69
+        ],
+        [
+          12.5,
+          29.399999618530273,
+          68
+        ],
+        [
+          0,
+          11.699999809265137,
+          -0.5
+        ],
+        69.59554580498978
+      ]
+    },
+    {
+      "attributes": {
+        "position": {
+          "count": 1395,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "eef667fd4bd2592e5818f3bb98a39420c16b8ed3fd0b46dbc200c79540aaf4dc"
+        },
+        "color": {
+          "count": 1395,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "0e33d013528b8e0e0e4f0d234915120ce36745bbab1bde2f2732985d1072be46"
+        },
+        "aTint": {
+          "count": 1395,
+          "itemSize": 1,
+          "normalized": false,
+          "hash": "f0509187b00db00c69d22257772ef3512933579ecfa5af895d469795b54cdf35"
+        },
+        "normal": {
+          "count": 1395,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "bd9aa38f7a23be04bc368548af3282feaea680bc6f88cec419240b39c94461f2"
+        },
+        "iCol1": {
+          "count": 1,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "15ec7bf0b50732b49f8228e07d24365338f9e3ab994b00af08e5a3bffe55fd8b"
+        },
+        "iCol2": {
+          "count": 1,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "15ec7bf0b50732b49f8228e07d24365338f9e3ab994b00af08e5a3bffe55fd8b"
+        }
+      },
+      "bounds": [
+        [
+          -12.5,
+          -6,
+          -69
+        ],
+        [
+          12.5,
+          29.399999618530273,
+          68
+        ],
+        [
+          0,
+          11.699999809265137,
+          -0.5
+        ],
+        69.59554580498978
+      ]
+    },
+    {
+      "attributes": {
+        "position": {
+          "count": 1395,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "eef667fd4bd2592e5818f3bb98a39420c16b8ed3fd0b46dbc200c79540aaf4dc"
+        },
+        "color": {
+          "count": 1395,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "0e33d013528b8e0e0e4f0d234915120ce36745bbab1bde2f2732985d1072be46"
+        },
+        "aTint": {
+          "count": 1395,
+          "itemSize": 1,
+          "normalized": false,
+          "hash": "f0509187b00db00c69d22257772ef3512933579ecfa5af895d469795b54cdf35"
+        },
+        "normal": {
+          "count": 1395,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "bd9aa38f7a23be04bc368548af3282feaea680bc6f88cec419240b39c94461f2"
+        },
+        "iCol1": {
+          "count": 5,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "5dcc1b5872dd9ff1c234501f1fefda01f664164e1583c3e1bb3dbea47588ab31"
+        },
+        "iCol2": {
+          "count": 5,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "5dcc1b5872dd9ff1c234501f1fefda01f664164e1583c3e1bb3dbea47588ab31"
+        }
+      },
+      "bounds": [
+        [
+          -12.5,
+          -6,
+          -69
+        ],
+        [
+          12.5,
+          29.399999618530273,
+          68
+        ],
+        [
+          0,
+          11.699999809265137,
+          -0.5
+        ],
+        69.59554580498978
+      ]
+    }
+  ],
+  "buoy": [
+    {
+      "attributes": {
+        "position": {
+          "count": 264,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "1942153816c692cda3d941f63edd845796e343f2b0505e59e3d21506b1c4f24e"
+        },
+        "color": {
+          "count": 264,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "18953c44ed9f22a9967459d614635782f743c2815c18e226e0cfb321d8755e1f"
+        },
+        "aTint": {
+          "count": 264,
+          "itemSize": 1,
+          "normalized": false,
+          "hash": "6f5c83fa4136132bd164653f6381a0a5d02fac563518c6604daef49d6ddb69f5"
+        },
+        "normal": {
+          "count": 264,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "b60afc051cbb13d92a4f221391ad557fec7093262224e32dd6bedda076542153"
+        },
+        "iCol1": {
+          "count": 0,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "iCol2": {
+          "count": 0,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "bounds": [
+        [
+          -0.5,
+          -0.30000001192092896,
+          -0.5
+        ],
+        [
+          0.5,
+          2.75,
+          0.5
+        ],
+        [
+          0,
+          1.2249999940395355,
+          0
+        ],
+        1.5380588486382782
+      ]
+    },
+    {
+      "attributes": {
+        "position": {
+          "count": 264,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "1942153816c692cda3d941f63edd845796e343f2b0505e59e3d21506b1c4f24e"
+        },
+        "color": {
+          "count": 264,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "18953c44ed9f22a9967459d614635782f743c2815c18e226e0cfb321d8755e1f"
+        },
+        "aTint": {
+          "count": 264,
+          "itemSize": 1,
+          "normalized": false,
+          "hash": "6f5c83fa4136132bd164653f6381a0a5d02fac563518c6604daef49d6ddb69f5"
+        },
+        "normal": {
+          "count": 264,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "b60afc051cbb13d92a4f221391ad557fec7093262224e32dd6bedda076542153"
+        },
+        "iCol1": {
+          "count": 1,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "15ec7bf0b50732b49f8228e07d24365338f9e3ab994b00af08e5a3bffe55fd8b"
+        },
+        "iCol2": {
+          "count": 1,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "15ec7bf0b50732b49f8228e07d24365338f9e3ab994b00af08e5a3bffe55fd8b"
+        }
+      },
+      "bounds": [
+        [
+          -0.5,
+          -0.30000001192092896,
+          -0.5
+        ],
+        [
+          0.5,
+          2.75,
+          0.5
+        ],
+        [
+          0,
+          1.2249999940395355,
+          0
+        ],
+        1.5380588486382782
+      ]
+    },
+    {
+      "attributes": {
+        "position": {
+          "count": 264,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "1942153816c692cda3d941f63edd845796e343f2b0505e59e3d21506b1c4f24e"
+        },
+        "color": {
+          "count": 264,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "18953c44ed9f22a9967459d614635782f743c2815c18e226e0cfb321d8755e1f"
+        },
+        "aTint": {
+          "count": 264,
+          "itemSize": 1,
+          "normalized": false,
+          "hash": "6f5c83fa4136132bd164653f6381a0a5d02fac563518c6604daef49d6ddb69f5"
+        },
+        "normal": {
+          "count": 264,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "b60afc051cbb13d92a4f221391ad557fec7093262224e32dd6bedda076542153"
+        },
+        "iCol1": {
+          "count": 5,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "5dcc1b5872dd9ff1c234501f1fefda01f664164e1583c3e1bb3dbea47588ab31"
+        },
+        "iCol2": {
+          "count": 5,
+          "itemSize": 3,
+          "normalized": false,
+          "hash": "5dcc1b5872dd9ff1c234501f1fefda01f664164e1583c3e1bb3dbea47588ab31"
+        }
+      },
+      "bounds": [
+        [
+          -0.5,
+          -0.30000001192092896,
+          -0.5
+        ],
+        [
+          0.5,
+          2.75,
+          0.5
+        ],
+        [
+          0,
+          1.2249999940395355,
+          0
+        ],
+        1.5380588486382782
+      ]
+    }
+  ]
+}
