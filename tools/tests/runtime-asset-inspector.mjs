@@ -63,6 +63,9 @@ try {
   assert.match(await page.$eval('#metadata', element => element.textContent), /172 footprints \| 3 parametric churches/);
   for (const [id, summary] of [
     ['traffic-car-bodies', /4 traffic car body profiles/],
+    ['public-traffic-bodies', /3 public traffic body profiles/],
+    ['special-traffic-models', /5 special traffic models/],
+    ['tram-vehicle', /3 modules per tram/],
     ['traffic-presets', /21 traffic driving presets/],
     ['garage-catalog', /7 garage vehicles \| 15 parts/],
     ['carriageway-widths', /15 carriageway width defaults/],

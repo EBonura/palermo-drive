@@ -1,0 +1,104 @@
+# Vehicle inventory and measurement
+
+## Scope and provenance
+
+Observed on 2026-12-01 at Git HEAD `c918446b5a92f597eb5b7c20fd25f281b15b1fa3`, with a dirty, concurrently edited worktree. This is an observation, not a frozen release. The initial traffic parity test passed before the concurrent traffic edits. The first geometry observations below were made after the player constructor was already dirty and while traffic edits were starting; they are not a complete clean-HEAD baseline. The traffic test's existing pre-extraction fingerprint provides an independent reference. A later inventory run used compiled catalog `513327ba6c0b809df5ba0b78651b6096459711dfc46c65643404f6f6f3a674d5` and these source SHA-256 hashes:
+
+| Source | SHA-256 |
+| --- | --- |
+| `assets/traffic/models.js` | `834f1c146c986532c1481ba15fa088a7bddebf3f308c9c830b9f38174c740e55` |
+| `src/vehicles/vehicle-models.js` | `d11543b320845a54f0c7773be01be2a1a8e74aeb0126b97af5cc1a7dffbc9ed1` |
+| `src/vehicles/vehicle-art.js` | `cf702fd0c764e7348a064ad18a2cd69b6a4582b7cff679f7c3b41e3a4f711183` |
+| `src/trams.js` | `b6d1f5bd19c11906808bdd0f9a38feffd0a571008eca8908dda243288ed1dc64` |
+| `src/engine/assets/compiled.js` | `0de9bc93aaa7339668ec673925e7884acb4329eab93fc3c3e6a09118dced5cb3` |
+
+The JSON authoring files may already differ from `compiled.js`; runtime constructors consume the latter. Regenerate the catalog only after coordinating with the data owner. The first diagnostic run did not guard hashes against concurrent writes, so its traffic source hash is not attributed to those earlier counts. The tool now checks its listed source hashes before and after measurement and aborts if they change; this is not an atomic snapshot of every transitive dependency.
+
+## Construction and identities
+
+| Family | Actual entry point and resources | Observed identities |
+| --- | --- | --- |
+| Player | `src/vehicles/vehicle-models.js`: `buildVehicleModel`, `buildLocalRig`, `previewPlayerVehicleRig`; rig definitions and shared Ape assembly from `assets/definitions/vehicles/player-rigs.json` and `ape-front.json`, via compiled entries. `vehicle-kit.js`, `vehicle-art.js`, `assets/vehicles/{customization,wheels,paint}.json`, garage catalog and driver are also involved. | Seven garage IDs: `calessino`, `cassone`, `lapa50`, `vespa`, `scooterone`, `motorino`, `tascia`; event ID `sulky`. Eight rig definitions, not seven total. |
+| Moving traffic | `assets/traffic/models.js` `buildModels()`, one geometry per model; profile data `traffic-car-bodies`, `public-traffic-bodies`; `traffic-presets` selects models and behavior. `src/traffic.js` creates instanced pools. | 16: `panda`, `punto`, `smart`, `taxi`, `van`, `bus`, `vespa`, `vespaB`, `apePick`, `apeCrate`, `apeFood`, `apeFrutta`, `apeSfincione`, `carrozza`, `carrozzaTour`, `carretto`. |
+| Special traffic | `buildPoliceModels()` and `special-traffic-models`; same pool/material path. | Five: `polizia`, `carab`, `apePol`, `monopattino`, `teamBus`. |
+| Parked traffic | `buildParkedModels()` and `assets/definitions/props/parked-traffic.json`; `src/props/parked-vehicles.js` and tile batches. | Four: `parked-panda`, `parked-punto`, `parked-smart`, `parked-van`; flat wheel hubs, not the moving geometries. |
+| Tram | `src/trams.js`, `tram-vehicle` profile, shared module geometry instanced along routes. | One module geometry, three modules per tram; the test's initialization creates 12 trams / 36 module instances. |
+
+These are model identities, not counts of spawned vehicles. Traffic has 21 driving presets, which are behavior definitions rather than an additional 21 models. The street vehicle takeover path in `src/vehicles/vehicle.js` uses the actual traffic geometry and material with an instance count of one, plus optional extras. The player template cache shares geometry by type and geometry-changing parts; rigs retain independent steering, wheel and animation groups. The local and remote paths differ in paint ownership. Separate geometry includes bus destination panels, police and cart decals, and the standalone `apePick('tarp')`; cart/horse and carriage builders are also reused by other systems. `src/cockpit-display.js` supplies separate cockpit UI and bus cabin resources.
+
+## Measured geometry
+
+Reproduce with `node tools/build/vehicle-inventory.mjs` from the repository root. Node 26.13.0 and installed Three.js r187 were used. This invokes the real constructors in Node with minimal DOM/canvas stubs; it does not render. Each traffic row is one non-indexed geometry, positions divided by three; bytes are the sum of its typed attribute arrays, not GPU memory. Bounds in metres and exact vertices/bytes are emitted by the tool. These numbers exclude instance matrices/colors, decals, signs, textures, shadows, JS objects, duplicated uploads and renderer overhead. Instancing amortizes geometry storage but each visible instance still submits triangles. An object's geometry count is not a measured draw-call count.
+
+The first observed traffic and parked triangle counts, before the observed traffic fingerprint changed:
+
+| Model | Moving triangles | Parked triangles |
+| --- | ---: | ---: |
+| panda | 540 | 452 |
+| punto | 540 | 452 |
+| smart | 528 | 440 |
+| taxi | 524 | - |
+| van | 428 | 340 |
+| bus | 756 | - |
+| vespa / vespaB | 316 / 316 | - |
+| apePick / apeCrate | 336 / 408 | - |
+| apeFood / apeFrutta / apeSfincione | 468 / 912 / 492 | - |
+| carrozza / carrozzaTour / carretto | 616 / 624 / 1724 | - |
+
+The later hashed snapshot changed panda/punto to 548 moving and 460 parked triangles, and smart to 536 moving and 448 parked; the other rows above were unchanged in that run. Five special model counts in both observed runs: `polizia` 560, `carab` 536, `apePol` 408, `monopattino` 304, `teamBus` 900. `busSignGeometry()` has 6 triangles / 360 attribute bytes; `carrettoDecalGeometry()` has 8 / 768; `apePick('tarp')` has 348 / 41,760. These extras are not included in body counts. The measured tram module has 78 vertices, 26 triangles, 3,432 attribute bytes and local bounds `[-1.212, 0.45, -4.3]` to `[1.212, 3.1, 4.31]`. Its 36 initialized instances are a test setup, not a general visibility count.
+
+Player snapshot, default livery, no upgrades, `rig.meshes` only, with the already modified player constructor. Counts sum geometry per listed mesh and do not include the separately dressed driver sprite. Materials are distinct material objects referenced by those meshes; transparent meshes are not necessarily windows. Bytes sum per-mesh arrays, without accounting for sharing between rigs. The Node canvas stub does not validate texture pixels.
+
+| ID | Meshes | Materials | Transparent meshes | Triangles | Attribute/index bytes | Wheels |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| calessino | 21 | 9 | 2 | 2844 | 247752 | 3 |
+| cassone | 14 | 3 | 1 | 2960 | 250224 | 3 |
+| lapa50 | 13 | 2 | 1 | 2372 | 199968 | 3 |
+| vespa | 12 | 1 | 0 | 1720 | 144480 | 2 |
+| scooterone | 13 | 2 | 1 | 1192 | 100272 | 2 |
+| motorino | 11 | 1 | 0 | 1280 | 107520 | 2 |
+| tascia | 13 | 3 | 1 | 1768 | 148800 | 4 |
+| sulky | 21 | 2 | 0 | 2472 | 209520 | 2 |
+
+Inspector totals can differ: it traverses the entire preview tree, including the driver. The captured Tascia preview reported 5,308 vertices / 1,770 triangles versus the Node rig mesh total of 5,304 / 1,768. Customization, liveries, palette mode, scene state and concurrent edits can change counts.
+
+## Glass, interiors and rendering constraints
+
+Traffic body vertices carry RGB `color` and a paint `tint`, not alpha. `makeMaterial()` is an opaque `MeshStandardMaterial` (`transparent=false`, opacity 1, `depthWrite=true`); its shader uses `tint` only to select per-instance paint multiplication. The dark hatch glasshouse is a closed colored hexahedron. Bus, van, Ape and tram use dark colored window pieces/layers in opaque bodies. There is no physically transparent traffic glass in this measured path and dark color alone does not establish visible interiors. The opaque tram material likewise has no alpha. Some open vehicles have visible seats or riders, but that does not imply a modeled enclosed cabin for each body.
+
+Three.js `InstancedMesh` can use a transparent material in principle; instancing itself is not a prohibition. It does not make an opaque fused mesh's glass selectively transparent. A real implementation needs distinct transparent window geometry/material or an explicitly designed alpha/shader path, and actual interior geometry with opaque occluding body faces removed where needed. An extra window batch increases rendering work; sharing transforms and synchronizing counts across moving, parked and takeover paths must be handled. Three.js sorts transparent objects rather than independently sorting each instance or intersecting triangles, so overlapping vehicles and front/back surfaces can blend incorrectly; depth writing, side selection, shadows, culling and transparency overdraw need real-device validation. Do not turn the entire existing body material transparent or claim a transparent interior from a dark overlay. No such implementation or transparent-instancing visual test is included here.
+
+Player `MAT.glass`, `MAT.tint` and `MAT.plastic` are separate transparent materials with `depthWrite=false`; opacity is respectively 0.35, 0.82 and 0.22. Plastic is double-sided and `forceSinglePass`. Opaque plain materials can be palette-packed, but transparent materials are excluded by `plainMat`; window and seat components are authored in rig definitions, and the Tascia preview shows a steering wheel through its tinted window. This does not prove sorting is correct from every viewpoint. A separate first-person cockpit in `vehicle.js` hides the exterior rig/street visual and draws a camera-space cabin; it is not evidence that traffic exterior meshes contain a transparent, continuous interior. It has its own depth and rendering behavior.
+
+## Inspector and visual observations
+
+The Inspector uses the real parked builder and player preview builder, shows bounds, collision circles, composition/anchors, materials and resolved JSON. It renders parked geometry as a regular `Mesh` rather than exercising the actual instanced traffic pool; traffic/public/special/tram definitions are profile summaries, not model previews. The tram summary previously assumed `models` and threw; summaries now distinguish tram, public and special profiles. Player inspection is stock, not a comprehensive tuning or scene/traffic visualizer.
+
+`node tools/build/vehicle-inspector-shots.mjs <existing-output-directory>` captures actual browser Inspector previews. On this Windows host, headless Chrome with ANGLE/D3D11, viewport 1280x720, DPR 1, produced `vehicle-inspector-parked-panda.png` and `vehicle-inspector-player-rig-tascia.png` under `C:\Users\Marco\AppData\Local\Temp\opencode`. The Panda has visibly dark, opaque windows; the Tascia shows cabin detail. These are working-tree snapshots, not before/after pairs or evidence of in-game instanced transparency. Files in the temporary directory are not durable repository artifacts.
+
+## Tests and benchmark gaps
+
+- `traffic-car-bodies.mjs` passed initially against fingerprint `5dc3a960a898205482fb26391d37650bba3b8e6912f0d27019a7a5c2d4e751b6`; after concurrent traffic edits it failed against that same historical fingerprint. Later observed actual fingerprints included `927e4513810bcbe114ee32824280181d2e9121a99120c263d947cb1c8da62e41` and `fab243a8f45094825fd8164b9505d9c586de96bd473b3df440c347f2ca6ac06e`, indicating changing inputs, not a stable comparison. It also covers signs, decals and the cart when the first assertion passes.
+- `player-vehicle-rigs.mjs` failed the existing fixture comparison with the already modified `vehicle-models.js`. That test also checks geometry, anchors, animation, tuning, preview parity and ownership; do not overwrite its fixture without reviewing intended behavior and deterministic resource lifetime.
+- `tram-vehicle.mjs`, `traffic-presets.mjs`, `garage-catalog.mjs`, `vehicle-contact.mjs` and `runtime-asset-inspector.mjs` passed in the observed runs. The Inspector browser test now selects all three additional vehicle profiles. A passing browser smoke test is not a visual regression or performance test.
+- No controlled vehicle-specific FPS, GPU time, draw-call delta, loading, memory-retention, mobile or transparent-sorting benchmark was measured. Concurrent source edits and lack of an isolated before/after build make a performance attribution invalid. For an actual comparison freeze both revisions and compiled catalogs, use the same scene, route, traffic density, viewport, weather and hardware; measure frame distributions, GPU/CPU work, draw calls, triangles, memory and visual ordering with multiple overlapping cars. Existing `tools/build/enginebench.mjs`, `tools/build/measure.mjs` and `docs/architecture/PERFORMANCE-BASELINE.md` describe available scene probes and prior whole-scene results, which are not vehicle-specific results for this worktree.
+
+## Integrated exterior increment
+
+After catalog regeneration, the actual constructor reports the following body-only counts. Baseline triangles are from the original geometry snapshot or the exterior tests; buffer bytes use 120 bytes per non-indexed triangle across position, normal, color and tint attributes. They do not include signs, decals, instance buffers, textures or renderer overhead.
+
+| Model | Before triangles / bytes | After triangles / bytes |
+| --- | ---: | ---: |
+| panda / punto, moving | 452 / 54,240 | 548 / 65,760 |
+| smart, moving | 452 / 54,240 | 536 / 64,320 |
+| panda / punto, parked | 364 / 43,680 | 460 / 55,200 |
+| smart, parked | 364 / 43,680 | 448 / 53,760 |
+| taxi | 524 / 62,880 | 684 / 82,080 |
+| van, moving | 428 / 51,360 | 696 / 83,520 |
+| van, parked | 340 / 40,800 | 608 / 72,960 |
+| city bus | 756 / 90,720 | 1,180 / 141,600 |
+| team bus | 900 / 108,000 | 1,324 / 158,880 |
+
+Each affected body is still one geometry using the existing traffic material; this is not a measured draw-call count. The increases for vans and buses are substantial and need a representative dense-traffic rendering benchmark and visual review before extending the approach. Source changes add 49 lines to the existing traffic builder and 60 additions / 5 removals to the public profile; compiled catalog data is generated. No new runtime JavaScript file or dedicated vehicle constructor was introduced.
+
+`traffic-car-bodies.mjs` now records the integrated geometry fingerprint, keeping the old reference in its source; the new civil and public exterior tests check bounds and selected visible surfaces. The full JavaScript/Chrome runner stops at the existing player-rig fixture mismatch in the dirty workspace, so it did not complete. Production build, targeted traffic geometry, public exterior, asset compiler, 21 presets, Garage, tram, Inspector, vehicle contacts and lifecycle passed. Python ran 88 tests with one skipped. The dependency audit reported 530 files, no violations and no eager or potential cycles. The production build emitted 1,123 world files and core `8eb33aa227`; this is not a fresh byte-for-byte comparison of world outputs. The landmark registry still reports 265 descriptors.

@@ -109,6 +109,55 @@ function hatch(body, flatHubs) {
   b.box(-0.25, 0.25, 0.32, 0.4, -f - 0.04, -f + 0.01, col('#e9e6d8'));
   const wz = f - body.wheelOverhang;
   for (const s of [1, -1]) for (const z of [wz, -wz]) wheel(b, s * (hw - 0.1), z, body.wheelRadius, 0.2);
+  if (!body.trunk) {
+    const twoDoors = body === SMART;
+    const rear = body.cabinRear + 0.16, front = body.cabinFront - 0.12;
+    const split = rear + (front - rear) * 0.48;
+    const sideX = y => hw - 0.03 * (y - 0.3) / (belt - 0.3) + 0.004;
+    for (const s of [1, -1]) {
+      const sidePanel = (y0, y1, z0, z1, color) => b.face([
+        [s * sideX(y0), y0, z0], [s * sideX(y0), y0, z1],
+        [s * sideX(y1), y1, z1], [s * sideX(y1), y1, z0],
+      ], [0, (y0 + y1) / 2, (z0 + z1) / 2], color, 0);
+      for (const z of twoDoors ? [rear, front] : [rear, split, front]) {
+        sidePanel(0.39, belt - 0.04, z - 0.008, z + 0.008, DARK);
+      }
+      sidePanel(0.39, 0.405, rear, front, DARK);
+      for (const z of twoDoors ? [rear + 0.19] : [rear + 0.19, split + 0.16]) {
+        sidePanel(belt - 0.13, belt - 0.09, z, z + 0.14, DARK);
+      }
+      if (!twoDoors) {
+        const topZ = body.roofRear + (body.roofFront - body.roofRear) * 0.48;
+        b.face([[s * (g + 0.004), belt, split - 0.04], [s * (g + 0.004), belt, split + 0.04],
+          [s * (g - ti + 0.004), H - 0.04, topZ + 0.04], [s * (g - ti + 0.004), H - 0.04, topZ - 0.04]],
+        [0, (belt + H) / 2, split], WHITE, 1);
+      }
+      const inner = s * (hw - 0.08), outer = s * (hw + 0.05);
+      b.box(Math.min(inner, outer), Math.max(inner, outer), belt + 0.1, belt + 0.14,
+        body.cabinFront - 0.17, body.cabinFront - 0.07, DARK);
+      const lampX = s * 0.5, tailX = s * (hw - 0.22), indicator = col('#c68a3b');
+      b.face([[lampX - 0.12, belt - 0.24, f + 0.031], [lampX + 0.12, belt - 0.24, f + 0.031],
+        [lampX + 0.12, belt - 0.20, f + 0.031], [lampX - 0.12, belt - 0.20, f + 0.031]],
+      [0, belt - 0.22, 0], indicator, 0);
+      b.face([[tailX - 0.12, belt - 0.25, -f - 0.031], [tailX + 0.12, belt - 0.25, -f - 0.031],
+        [tailX + 0.12, belt - 0.21, -f - 0.031], [tailX - 0.12, belt - 0.21, -f - 0.031]],
+      [0, belt - 0.23, 0], indicator, 0);
+      for (const z of [wz, -wz]) {
+        const x = s * (hw + 0.013), r = body.wheelRadius;
+        for (let i = 0; i < 4; i++) {
+          const angle = i * Math.PI / 2, cy = r + Math.cos(angle) * r * 0.36, cz = z + Math.sin(angle) * r * 0.36;
+          const dy = Math.cos(angle) * r * 0.10, dz = Math.sin(angle) * r * 0.10;
+          const ty = -Math.sin(angle) * r * 0.055, tz = Math.cos(angle) * r * 0.055;
+          b.face([[x, cy - dy - ty, cz - dz - tz], [x, cy + dy - ty, cz + dz - tz],
+            [x, cy + dy + ty, cz + dz + tz], [x, cy - dy + ty, cz - dz + tz]], [0, r, z], DARK, 0);
+        }
+      }
+    }
+    b.face([[-0.24, 0.39, f + 0.035], [0.24, 0.39, f + 0.035],
+      [0.24, 0.48, f + 0.035], [-0.24, 0.48, f + 0.035]], [0, 0.43, 0], col('#e9e6d8'), 0);
+    b.face([[0.37, 0.23, -f - 0.035], [0.49, 0.23, -f - 0.035],
+      [0.49, 0.29, -f - 0.035], [0.37, 0.29, -f - 0.035]], [0, 0.26, 0], HUB, 0);
+  }
   return b;
 }
 const profile = entries.find(({ definition }) => definition.id === TRAFFIC_CAR_BODIES_ID)?.definition;

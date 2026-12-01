@@ -103,3 +103,9 @@ The general refactoring baseline is local commit `ffc43d1` with 335 production J
 | Start locations | `assets/gameplay/start-points.json` supplies quarter coordinates and main start lists to the game and danger-zone baker. The game places the existing pub POIs in their original positions in the list. | All 47 ordered starts and 54 quarter records match `a24f078`. The direct picker still opens before requesting city scenery. |
 
 The compiled catalog remains at 241 definitions, including 34 components and 17 materials. Architectural packages and landmark descriptors stay at the checkpoint above. See [current runtime responsibilities](CURRENT-ARCHITECTURE.md) for the module boundaries.
+
+## Traffic exterior increment
+
+`public-traffic-bodies` now includes additional taxi, van and bus exterior primitives using the existing validated part schema. City and team buses share the same base, as do moving and parked vans. Hatchback exterior details are parameterized in the existing builder and apply to both moving and parked Panda, Punto and Smart. No new vehicle IDs, dedicated constructors, geometry generators or material profiles were added. The 241-definition compiled catalog was regenerated.
+
+The geometry snapshot intentionally changes; independent bounds, color, visibility and shared-variant checks cover the affected bodies, and the original sign and decal fingerprints remain. The increment is not a complete vehicle builder or transparency migration: its current limitations and measured triangle and buffer changes are recorded in [the vehicle inventory](VEHICLE-INVENTORY.md).

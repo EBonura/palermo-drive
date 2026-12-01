@@ -59,6 +59,9 @@ const profileSummaries = {
     if (asset.vehicles) return asset.vehicles.length + ' garage vehicles | ' + asset.parts.length + ' parts';
     if (asset.classic) return Object.keys(asset.classic.presets).length + ' player driving presets';
     if (asset.generator === 'player-vehicle-assembly') return asset.components.length + ' shared vehicle assembly entries';
+    if (asset.generator === 'tram-vehicle') return asset.module.count + ' modules per tram';
+    if (asset.generator === 'special-traffic-models') return asset.models.length + ' special traffic models';
+    if (asset.generator === 'public-traffic-bodies') return Object.keys(asset.models).length + ' public traffic body profiles';
     return Object.keys(asset.models).length + ' traffic car body profiles';
   },
   road: asset => {
