@@ -206,6 +206,8 @@ Music from Palermo. Re-encoded for the web and loudness normalised.
 | Nucleus | Bunnyblack |  | Album 00:00 (2026) |
 | La Vampa | Francesco Less | ViceVersa Records | Album Vuci di Diu (2026) |
 | Manicomio | Roofsize |  | MP3 sent by email |
+| Svegliami (se puoi) | DHARMA | Sangue Acido Dischi | WAV file sent by the label |
+| Cara Ninfa | Sidéra | Sangue Acido Dischi | WAV file sent by the label |
 
 ## The Sicilian Wanderer
 

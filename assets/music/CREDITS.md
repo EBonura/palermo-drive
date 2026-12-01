@@ -113,6 +113,8 @@ A station of its own for tracks the game's author receives from Palermo bands (2
 | Nucleus (`bunnyblack-nucleus`) | Bunnyblack (from 00:00, 2026) | File shared by Francesco Less on Google Drive |
 | La Vampa (`francesco-less-la-vampa`) | Francesco Less (from Vuci di Diu, ViceVersa Records, 2026) | File shared by Francesco Less on Google Drive |
 | Manicomio (`roofsize-manicomio`, silence at the end removed) | Roofsize | MP3 sent by email |
+| Svegliami (se puoi) (`dharma-svegliami-se-puoi`) | DHARMA (Sangue Acido Dischi) | WAV file shared by the label on Google Drive, offered for the game by email on 1 December 2026 |
+| Cara Ninfa (`sidera-cara-ninfa`) | Sidéra (Sangue Acido Dischi) | WAV file shared by the label on Google Drive, offered for the game by email on 1 December 2026 |
 
 ## Cassette (The Sicilian Wanderer)
 
