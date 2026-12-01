@@ -31,10 +31,17 @@ const serving = process.argv.includes('--production') ? path.join(ROOT, 'dist') 
 const { server, port } = await startServer(serving, THREE);
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: GPU_ARGS });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+const at = process.argv.find(arg => arg.startsWith('--at='))?.slice(5);
+const baseline = process.argv.includes('--baseline');
 const errors = [];
 page.on('pageerror', error => errors.push(`page: ${error.message}`));
 page.on('console', message => { if (message.type() === 'error') errors.push(`console: ${message.text()}`); });
 page.on('request', request => {
+  const tile = new URL(request.url()).pathname.match(/^\/world\/(manifest\.json|tiles\/-?\d+_-?\d+\.json)$/);
+  if (baseline && tile) {
+    request.respond({ contentType: 'application/json', body: fs.readFileSync(path.join(ROOT, 'data/city/world-before-signage', tile[1])) });
+    return;
+  }
   const match = request.url().match(/^https:\/\/cdn\.jsdelivr\.net(\/npm\/.*)$/);
   if (match) request.continue({ url: `http://127.0.0.1:${port}/__cdn${match[1]}` });
   else request.continue();
@@ -42,7 +49,31 @@ page.on('request', request => {
 
 try {
   await page.setRequestInterception(true);
-  if (city) {
+  if (at) {
+    const [x, z, yaw] = at.split(',').map(Number);
+    assert.ok([x, z, yaw].every(Number.isFinite));
+    const key = `${Math.floor(x / 500)}_${Math.floor(z / 500)}`;
+    await page.goto(`http://127.0.0.1:${port}/?debug&play&fixres&p2p=off&time=12&weather=clear&at=${x},${z},${yaw}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(key => !document.getElementById('loading') &&
+      window.game?.world.fullTiles().some(tile => `${tile.i}_${tile.j}` === key),
+    { timeout: 60000, polling: 250 }, key);
+    await new Promise(resolve => setTimeout(resolve, 2500));
+    const sample = await page.evaluate(async () => {
+      const frames = [];
+      let previous = await new Promise(requestAnimationFrame);
+      for (let i = 0; i < 90; i++) {
+        const now = await new Promise(requestAnimationFrame);
+        frames.push(now - previous);
+        previous = now;
+      }
+      frames.sort((a, b) => a - b);
+      return { ...window.game.signage.stats(), p95ms: frames[85] };
+    });
+    assert.deepEqual(errors, [], errors.join('\n'));
+    const screenshot = path.join(os.tmpdir(), `palermo-signage-${key}-${baseline ? 'before' : 'after'}.png`);
+    await page.screenshot({ path: screenshot });
+    console.log(JSON.stringify({ key, baseline, sample, screenshot }));
+  } else if (city) {
     const [i, j] = cityTile.name.slice(0, -5).split('_').map(Number);
     const focus = cityTile.focus;
     const x = kerbs ? (focus[0] + focus[4]) / 2 : i * 500 + 250;
