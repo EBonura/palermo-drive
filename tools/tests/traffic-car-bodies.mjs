@@ -33,7 +33,7 @@ const fingerprint = hash(JSON.stringify({
   police: snapshot(buildPoliceModels()),
   LIGHTBARS,
 }));
-assert.equal(fingerprint, '87915954d85c9108b395e456ab9d09d10810f52f9aaab9876e2c0a0aade61d47');
+assert.equal(fingerprint, '7e9cf07157ef658caf3a2c5d3f5e669ea187bf67f5f4f4a3d07e8285d9732d1d');
 const busSigns = busSignGeometry();
 // The front and both sides retain their UV orientation and instance shader inputs.
 assert.equal(hash(JSON.stringify(attributes(busSigns))), 'dc62435efcf8ecd7138dfdddfa3c651e7e024571103e0b9d604f0612130e8b77');

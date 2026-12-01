@@ -179,11 +179,22 @@ export function createTraffic(env) {
   }
 
   // ---------- instanced meshes ----------
+  const WHEEL_ANIM_MODELS = {
+    panda: { radius: 0.28, wheelbase: 2.3 },
+    punto: { radius: 0.28, wheelbase: 2.5 },
+    smart: { radius: 0.28, wheelbase: 1.8 },
+    taxi: { radius: 0.28, wheelbase: 2.65 },
+    polizia: { radius: 0.28, wheelbase: 2.65 },
+    carab: { radius: 0.28, wheelbase: 2.65 },
+    van: { radius: 0.34, wheelbase: 2.68 },
+    bus: { radius: 0.5, wheelbase: 7.1 },
+    teamBus: { radius: 0.5, wheelbase: 7.1 },
+  };
   const MODELS = buildModels(), MAT = makeMaterial();
   Object.assign(MODELS, buildPoliceModels());
   const CAP = MAXV + 16, MESH = {};
   for (const name of Object.keys(MODELS)) {
-    if (name === 'bus' || name === 'teamBus') {
+    if (WHEEL_ANIM_MODELS[name]) {
       for (const attribute of ['wheelSpin', 'wheelSteer']) {
         const values = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1);
         values.setUsage(THREE.DynamicDrawUsage); MODELS[name].setAttribute(attribute, values);
@@ -851,7 +862,19 @@ export function createTraffic(env) {
 
   function integrate(v, dt) {
     if (v.fly) { stepFly(v, dt); return; }
-    if (v.cop && v.cop.mode === 'direct') { police.drive(v, dt); collideAbandoned(v); return; }   // boxing the lapa in, off the road graph
+    if (v.cop && v.cop.mode === 'direct') {
+      const oldX = v.x, oldZ = v.z, oldH = v.h;
+      police.drive(v, dt); collideAbandoned(v);
+      const wheelAnim = WHEEL_ANIM_MODELS[v.ty.model];
+      if (wheelAnim) {
+        const dist = (v.x - oldX) * Math.sin(v.h) + (v.z - oldZ) * Math.cos(v.h);
+        v.wheelSpin = advanceWheelSpin(v.wheelSpin, dist, wheelAnim.radius);
+        const speed = dt > 0 ? dist / dt : 0;
+        const yaw = dt > 0 ? wrapPi(v.h - oldH) / dt : 0;
+        v.wheelSteer = Math.abs(speed) > 0.2 ? clamp(Math.atan(wheelAnim.wheelbase * yaw / speed), -0.55, 0.55) : 0;
+      }
+      return;
+    }   // boxing the lapa in, off the road graph
     const ty = v.ty, route = v.route, oldX = v.x, oldZ = v.z;
     v.stopT = Math.max(0, v.stopT - dt);
     v.v = Math.max(0, v.v + (v.acc || 0) * dt);
@@ -871,9 +894,10 @@ export function createTraffic(env) {
     }
     const err = wrapPi(Math.atan2(tx - v.x, tz - v.z) - v.h), maxYaw = v.v / ty.rmin;
     v.yaw = clamp(err * 3.5, -maxYaw, maxYaw);
-    if (ty.bus) {
+    const wheelAnim = WHEEL_ANIM_MODELS[ty.model];
+    if (wheelAnim) {
       const speed = v.v - v.rv;
-      v.wheelSteer = Math.abs(speed) > 0.2 ? clamp(Math.atan(7.1 * v.yaw / speed), -0.55, 0.55) : 0;
+      v.wheelSteer = Math.abs(speed) > 0.2 ? clamp(Math.atan(wheelAnim.wheelbase * v.yaw / speed), -0.55, 0.55) : 0;
     }
     const heading = v.h + v.yaw * dt;
     // rv is the small reverse speed while going round an obstruction.
@@ -889,8 +913,8 @@ export function createTraffic(env) {
     } else {
       v.x = x; v.z = z; v.h = heading;
     }
-    if (ty.bus) v.wheelSpin = advanceWheelSpin(v.wheelSpin,
-      (v.x - oldX) * Math.sin(heading) + (v.z - oldZ) * Math.cos(heading), 0.5);
+    if (wheelAnim) v.wheelSpin = advanceWheelSpin(v.wheelSpin,
+      (v.x - oldX) * Math.sin(heading) + (v.z - oldZ) * Math.cos(heading), wheelAnim.radius);
     collideAbandoned(v);
     const damp = Math.exp(-4 * dt); v.ex *= damp; v.ez *= damp;
     // progress along the route
@@ -1106,8 +1130,9 @@ export function createTraffic(env) {
       A[o + 8] = s * cp; A[o + 9] = -sp; A[o + 10] = c * cp; A[o + 11] = 0;
       // the simulation steps 30 times a second: on a faster screen the vehicle is drawn where it has got to since the last step, or it would judder against the camera
       A[o + 12] = px; A[o + 13] = py; A[o + 14] = pz; A[o + 15] = 1;
-      if (v.ty.bus) {
-        m.geometry.attributes.wheelSpin.array[n] = advanceWheelSpin(v.wheelSpin, (v.v - (v.rv || 0)) * acc, 0.5);
+      const wheelAnim = WHEEL_ANIM_MODELS[v.ty.model];
+      if (wheelAnim) {
+        m.geometry.attributes.wheelSpin.array[n] = advanceWheelSpin(v.wheelSpin, (v.v - (v.rv || 0)) * acc, wheelAnim.radius);
         m.geometry.attributes.wheelSteer.array[n] = v.wheelSteer || 0;
       }
       if (v.name === 'bus') SIGN_ROW.array[n] = v.plan ? v.plan.row : v.row || 0;

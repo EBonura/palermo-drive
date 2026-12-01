@@ -50,11 +50,19 @@ for (const name of ['panda', 'punto', 'smart']) {
   const split = rear + (front - rear) * 0.48;
   for (const [variant, geometry] of [['moving', moving[name]], ['parked', parked[name]]]) {
     assert.equal(geometry.index, null);
-    assert.deepEqual(Object.keys(geometry.attributes).sort(), ['color', 'normal', 'position', 'tint']);
+    const expectedAttributes = variant === 'moving'
+      ? ['color', 'normal', 'position', 'tint', 'wheelPivot']
+      : ['color', 'normal', 'position', 'tint'];
+    assert.deepEqual(Object.keys(geometry.attributes).sort(), expectedAttributes);
     const { position, color: colors, tint, normal } = geometry.attributes;
     assert.equal(position.count, colors.count);
     assert.equal(position.count, tint.count);
     assert.equal(position.count, normal.count);
+    if (variant === 'moving') {
+      assert.equal(geometry.attributes.wheelPivot.itemSize, 4);
+      assert.equal(geometry.attributes.wheelPivot.count, position.count);
+      assert.ok(geometry.attributes.wheelPivot.array.some((value, i) => i % 4 === 2 && value === 1));
+    }
     assert.ok(position.count / 3 < 800, `${name} ${variant} triangle budget`);
     for (const value of [...position.array, ...normal.array, ...colors.array]) assert.ok(Number.isFinite(value));
     for (const value of tint.array) assert.ok(value === 0 || value === 1);

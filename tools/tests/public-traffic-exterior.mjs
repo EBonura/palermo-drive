@@ -40,8 +40,7 @@ for (const [name, x, y0, y1, z, previousVertices] of [
 ]) {
   const geometry = after[name];
   checkBounds(geometry, [-x, y0, -z], [x, y1, z], name);
-  const expectedAttributes = name === 'bus' || name === 'teamBus'
-    ? ['color', 'normal', 'position', 'tint', 'wheelPivot'] : ['color', 'normal', 'position', 'tint'];
+  const expectedAttributes = ['color', 'normal', 'position', 'tint', 'wheelPivot'];
   assert.deepEqual(Object.keys(geometry.attributes).sort(), expectedAttributes);
   assert.ok(geometry.attributes.position.count > previousVertices, `${name} exterior detail`);
 }

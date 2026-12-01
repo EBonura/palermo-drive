@@ -100,6 +100,7 @@ function endPanel(b, z, x0, x1, y0, y1, color) {
 // ---------- cars ----------
 function hatch(body, flatHubs) {
   const b = new MB(flatHubs), hw = body.width / 2, f = body.length / 2, belt = body.beltHeight, H = body.height, a = hw - 0.04;
+  b.animateWheels = !flatHubs;
   const shellFloor = 0.3, shellInset = 0.03;
   b.box(-hw + 0.1, hw - 0.1, 0.16, 0.36, -f + 0.2, f - 0.2, DARK);
   b.prism([-hw, hw, -f, f], shellFloor, [-hw + shellInset, hw - shellInset, -f + 0.04, f - 0.04], belt, WHITE, 1);
@@ -137,7 +138,12 @@ function hatch(body, flatHubs) {
   b.box(-0.26, 0.26, belt - 0.2, belt - 0.07, f - 0.02, f + 0.04, DARK);
   b.box(-0.25, 0.25, 0.32, 0.4, -f - 0.04, -f + 0.01, col('#e9e6d8'));
   const wz = f - body.wheelOverhang, wheelWidth = 0.2;
-  for (const s of [1, -1]) for (const z of [wz, -wz]) wheel(b, s * (hw - 0.1), z, body.wheelRadius, wheelWidth);
+  for (const s of [1, -1]) for (const z of [wz, -wz]) {
+    const wx = s * (hw - 0.1);
+    if (b.animateWheels) b.wheelPivot = [body.wheelRadius, z, z > 0 ? 1 : 0, wx];
+    wheel(b, wx, z, body.wheelRadius, wheelWidth);
+    b.wheelPivot = null;
+  }
   if (body.doors) {
     const { doors: { ends, split: splitRatio, clearance, seam, handle, pillar }, mirrorArm, markers, plates, hubSlots: slots, exhaust } = profile.hatchTrim;
     const rear = body.cabinRear + ends[0], front = body.cabinFront - ends[1];
@@ -167,7 +173,12 @@ function hatch(body, flatHubs) {
       for (const [direction, x, [left, right, bottom, top]] of [[1, s * 0.5, markers.front], [-1, s * (hw - 0.22), markers.rear]]) {
         endPanel(b, direction * (f + markers.offset), x + left, x + right, belt + bottom, belt + top, markers.color);
       }
-      for (const z of [wz, -wz]) hubSlots(b, s * (hw - 0.1), z, body.wheelRadius, wheelWidth, slots);
+      for (const z of [wz, -wz]) {
+        const wx = s * (hw - 0.1);
+        if (b.animateWheels) b.wheelPivot = [body.wheelRadius, z, z > 0 ? 1 : 0, wx];
+        hubSlots(b, wx, z, body.wheelRadius, wheelWidth, slots);
+        b.wheelPivot = null;
+      }
     }
     endPanel(b, f + plates.front.offset, ...plates.front.bounds, plates.front.color);
     const z = -f - 0.035, [x, y] = exhaust.at;
@@ -217,7 +228,21 @@ function emitTrafficParts(builder, parts, roofHeight, jacket) {
 }
 
 const taxi = () => emitTrafficParts(hatch(SEDAN), publicBodies.taxi, SEDAN.height);
-const van = flatHubs => emitTrafficParts(new MB(flatHubs), publicBodies.van);
+function van(flatHubs) {
+  const b = new MB(flatHubs);
+  b.animateWheels = !flatHubs;
+  const wheels = publicBodies.van.filter(piece => piece.kind === 'wheel');
+  for (const piece of publicBodies.van) {
+    if (b.animateWheels && piece.kind === 'cylinder' && piece.axis === 'x') {
+      const match = wheels.find(w => Math.abs(w.radius - piece.at[1]) < 1e-4 &&
+        Math.abs(w.at[1] - piece.at[2]) < 1e-4 && Math.sign(w.at[0]) === Math.sign(piece.at[0]));
+      if (match) b.wheelPivot = [match.radius, match.at[1], match.at[1] > 0 ? 1 : 0, match.at[0]];
+    }
+    emitTrafficParts(b, [piece]);
+    b.wheelPivot = null;
+  }
+  return b;
+}
 function bus() {
   const b = new MB(); b.animateWheels = true;
   emitTrafficParts(b, publicBodies.bus);
