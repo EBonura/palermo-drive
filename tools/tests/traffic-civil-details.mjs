@@ -78,7 +78,8 @@ for (const name of ['panda', 'punto', 'smart']) {
       hit(geometry, [s * (hw - 0.22), body.beltHeight - 0.23, -f - 1], [0, 0, 1], '#c68a3b');
     }
     hit(geometry, [0, 0.435, f + 1], [0, 0, -1], '#e9e6d8');
-    hit(geometry, [0.43, 0.26, -f - 1], [0, 0, 1], '#a7aaae');
+    hit(geometry, [0.43, 0.265, -f - 1], [0, 0, 1], '#151517');
+    hit(geometry, [0.458, 0.265, -f - 1], [0, 0, 1], '#a7aaae');
     console.log(`${name} ${variant}: ${position.count / 3} triangles`);
   }
   assert.deepEqual(nonWheelTriangles(moving[name]), nonWheelTriangles(parked[name]));
@@ -86,5 +87,5 @@ for (const name of ['panda', 'punto', 'smart']) {
 const material = makeMaterial();
 assert.equal(material.transparent, false);
 assert.equal(material.vertexColors, true);
-assert.equal(material.customProgramCacheKey(), 'traffic-tint');
+assert.equal(material.customProgramCacheKey(), 'traffic-tint-wheel-spin-v1');
 console.log('Civil details are visible, fixed-color, bounded and shared by moving and parked cars.');

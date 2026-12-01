@@ -61,9 +61,14 @@ try {
   assert.match(await page.$eval('#metadata', element => element.textContent), /13 wall types \| 5 panel styles/);
   await page.select('#asset', 'landmark-footprints');
   assert.match(await page.$eval('#metadata', element => element.textContent), /172 footprints \| 3 parametric churches/);
+  await page.select('#asset', 'public-traffic-bodies');
+  assert.match(await page.$eval('#metadata', element => element.textContent), /city-bus \| \d+ vertices \| \d+ triangles/);
+  assert.match(await page.$eval('#metadata', element => element.textContent), /three right-side doors \| transparent glazing/i);
+  await page.select('#variant', '#356f9f');
+  assert.match(await page.$eval('#metadata', element => element.textContent), /#356f9f/);
+  await (await page.$('#preview')).screenshot({ path: path.join(process.env.TEMP || '.', 'palermo-asset-inspector-bus-blue.png') });
   for (const [id, summary] of [
     ['traffic-car-bodies', /4 traffic car body profiles/],
-    ['public-traffic-bodies', /3 public traffic body profiles/],
     ['special-traffic-models', /5 special traffic models/],
     ['tram-vehicle', /3 modules per tram/],
     ['traffic-presets', /21 traffic driving presets/],

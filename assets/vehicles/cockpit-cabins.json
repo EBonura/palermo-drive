@@ -1,0 +1,118 @@
+{
+  "car": {
+    "name": "cockpit-car-cabin",
+    "toneMapped": true,
+    "materials": {
+      "dark": { "color": "#34363c" }, "trim": { "color": "#626267" }, "rim": { "color": "#17181c" },
+      "accent": { "color": "#f5a9c9" }, "glass": { "color": "#9bc4e2", "opacity": 0.07 },
+      "sunStrip": { "color": "#12141a", "opacity": 0.42 }
+    },
+    "parts": [
+      { "size": [2.8, 0.35, 0.22], "position": [0, -0.73, -1.65], "material": "dark" },
+      { "size": [2.8, 0.035, 0.18], "position": [0, -0.55, -1.65], "material": "trim" },
+      { "name": "cockpit-car-lower-dash", "size": [2.2, 0.43, 0.12], "position": [0, -1.03, -1.70], "material": "dark", "order": 999 },
+      { "name": "cockpit-car-floor", "size": [2.2, 0.07, 0.95], "position": [0, -1.24, -1.25], "material": "rim", "order": 999 },
+      { "name": "cockpit-car-pedal", "size": [0.12, 0.16, 0.025], "position": [-0.41, -1.05, -1.61], "rotation": [-0.2, 0, 0], "material": "trim", "order": 1001 },
+      { "name": "cockpit-car-pedal", "size": [0.08, 0.16, 0.025], "position": [-0.19, -1.05, -1.61], "rotation": [-0.2, 0, 0], "material": "trim", "order": 1001 },
+      { "size": [0.52, 0.23, 0.12], "position": [0.29, -0.64, -1.53], "material": "rim", "order": 1001 },
+      { "size": [0.18, 0.064, 0.02], "position": [0.17, -0.58, -1.455], "material": "dark", "order": 1002 },
+      { "size": [0.14, 0.012, 0.015], "position": [0.17, -0.58, -1.438], "material": "trim", "order": 1003 },
+      { "size": [0.18, 0.064, 0.02], "position": [0.41, -0.58, -1.455], "material": "dark", "order": 1002 },
+      { "size": [0.14, 0.012, 0.015], "position": [0.41, -0.58, -1.438], "material": "trim", "order": 1003 },
+
+      { "size": [2.3, 1.4, 0.01], "position": [0, 0.15, -1.50], "material": "glass", "order": 998 },
+      { "size": [2.3, 0.16, 0.012], "position": [0, 0.78, -1.48], "material": "sunStrip", "order": 999 },
+      { "size": [2.3, 0.08, 0.06], "position": [0, 0.87, -1.45], "material": "dark" },
+      { "size": [0.055, 1.8, 0.045], "position": [-1.04, 0, -1.45], "rotation": [0, 0, -0.10], "material": "dark" },
+      { "size": [0.055, 1.8, 0.045], "position": [1.04, 0, -1.45], "rotation": [0, 0, 0.10], "material": "dark" },
+      { "size": [0.06, 0.42, 1.55], "position": [-1.18, -0.62, -0.78], "material": "dark" },
+      { "size": [0.04, 0.05, 1.55], "position": [-1.18, -0.40, -0.78], "material": "trim", "order": 1001 },
+      { "size": [0.012, 1.15, 1.45], "position": [-1.18, 0.22, -0.78], "material": "glass", "order": 998 },
+      { "size": [0.07, 1.55, 0.08], "position": [-1.18, 0.08, -0.18], "material": "dark" },
+      { "size": [0.06, 0.42, 1.55], "position": [1.18, -0.62, -0.78], "material": "dark" },
+      { "size": [0.04, 0.05, 1.55], "position": [1.18, -0.40, -0.78], "material": "trim", "order": 1001 },
+      { "size": [0.012, 1.15, 1.45], "position": [1.18, 0.22, -0.78], "material": "glass", "order": 998 },
+      { "size": [0.07, 1.55, 0.08], "position": [1.18, 0.08, -0.18], "material": "dark" },
+
+      { "size": [0.48, 0.13, 0.05], "position": [-0.35, -0.52, -1.52], "material": "rim", "order": 1001 },
+      { "size": [0.27, 0.025, 0.025], "position": [-0.35, -0.52, -1.48], "material": "trim", "order": 1002 },
+      { "geometry": "ring", "size": [0.032, 0.042, 20], "position": [-0.42, -0.50, -1.46], "material": "trim", "order": 1003 },
+      { "geometry": "ring", "size": [0.032, 0.042, 20], "position": [-0.28, -0.50, -1.46], "material": "trim", "order": 1003 },
+      { "name": "cockpit-car-steering-column", "geometry": "cylinder", "size": [0.045, 0.065, 0.33, 12], "position": [-0.30, -0.405, -1.26], "rotation": [1.4207963267948966, 0, 0], "material": "rim" },
+      {
+        "name": "cockpit-car-wheel", "position": [-0.30, -0.38, -1.10], "rotation": [-0.15, 0, 0],
+        "parts": [
+          { "geometry": "torus", "size": [0.155, 0.018, 8, 24], "material": "rim", "order": 1003 },
+          { "size": [0.016, 0.036, 0.038], "position": [0, 0.155, 0], "material": "accent", "order": 1004 },
+          { "size": [0.26, 0.025, 0.025], "material": "trim", "order": 1004 },
+          { "size": [0.026, 0.125, 0.024], "position": [0, -0.075, 0], "material": "trim", "order": 1004 },
+          { "geometry": "circle", "size": [0.053, 16], "position": [0, 0, 0.017], "material": "rim", "order": 1005 },
+          { "geometry": "circle", "size": [0.016, 12], "position": [0, 0, 0.019], "material": "accent", "order": 1006 }
+        ]
+      }
+    ]
+  },
+  "bus": {
+    "name": "cockpit-bus-cabin",
+    "canvas": [352, 112],
+    "materials": {
+      "dash": { "color": "#34404b" }, "trim": { "color": "#53616b" }, "rubber": { "color": "#202830" },
+      "rail": { "color": "#c49949" }, "glass": { "color": "#9bc4e2", "opacity": 0.07 },
+      "buttonGreen": { "color": "#93aa81" }, "buttonTan": { "color": "#a99975" }, "buttonRed": { "color": "#a26b58" }
+    },
+    "parts": [
+      { "size": [3.6, 0.33, 0.42], "position": [0.1, -0.75, -1.67], "material": "dash" },
+      { "size": [3.6, 0.052, 0.44], "position": [0.1, -0.56, -1.67], "material": "trim", "order": 1001 },
+      { "name": "cockpit-bus-lower-dash", "size": [2.45, 0.48, 0.16], "position": [0.02, -1.04, -1.74], "material": "dash", "order": 999 },
+      { "name": "cockpit-bus-floor", "size": [2.45, 0.08, 1.05], "position": [0.02, -1.27, -1.26], "material": "rubber", "order": 999 },
+      { "name": "cockpit-bus-footwell", "size": [0.78, 0.37, 0.035], "position": [-0.27, -1.03, -1.64], "material": "rubber" },
+      { "name": "cockpit-bus-pedal", "size": [0.14, 0.19, 0.035], "position": [-0.39, -1.09, -1.59], "rotation": [-0.2, 0, 0], "material": "trim", "order": 1001 },
+      { "size": [0.112, 0.012, 0.008], "position": [-0.39, -1.15, -1.564], "material": "rubber", "order": 1002 },
+      { "size": [0.112, 0.012, 0.008], "position": [-0.39, -1.10, -1.564], "material": "rubber", "order": 1002 },
+      { "size": [0.112, 0.012, 0.008], "position": [-0.39, -1.05, -1.564], "material": "rubber", "order": 1002 },
+      { "name": "cockpit-bus-pedal", "size": [0.095, 0.19, 0.035], "position": [-0.12, -1.09, -1.59], "rotation": [-0.2, 0, 0], "material": "trim", "order": 1001 },
+      { "size": [0.076, 0.012, 0.008], "position": [-0.12, -1.15, -1.564], "material": "rubber", "order": 1002 },
+      { "size": [0.076, 0.012, 0.008], "position": [-0.12, -1.10, -1.564], "material": "rubber", "order": 1002 },
+      { "size": [0.076, 0.012, 0.008], "position": [-0.12, -1.05, -1.564], "material": "rubber", "order": 1002 },
+
+      { "size": [3.15, 0.18, 0.12], "position": [0.08, 0.87, -1.55], "material": "rubber" },
+      { "size": [2.25, 1.45, 0.01], "position": [0.07, 0.12, -1.60], "material": "glass", "order": 998 },
+      { "size": [0.073, 1.66, 0.12], "position": [-1.03, 0.13, -1.58], "material": "rubber" },
+      { "size": [0.073, 1.66, 0.12], "position": [1.17, 0.13, -1.58], "material": "rubber" },
+      { "size": [0.08, 0.46, 1.55], "position": [-1.22, -0.62, -0.82], "material": "dash" },
+      { "size": [0.05, 0.05, 1.55], "position": [-1.22, -0.38, -0.82], "material": "trim", "order": 1001 },
+      { "size": [0.012, 1.22, 1.45], "position": [-1.22, 0.24, -0.82], "material": "glass", "order": 998 },
+      { "size": [0.08, 1.65, 0.10], "position": [-1.22, 0.08, -0.15], "material": "rubber" },
+      { "size": [0.08, 0.46, 1.55], "position": [1.36, -0.62, -0.82], "material": "dash" },
+      { "size": [0.05, 0.05, 1.55], "position": [1.36, -0.38, -0.82], "material": "trim", "order": 1001 },
+      { "size": [0.012, 1.22, 1.45], "position": [1.36, 0.24, -0.82], "material": "glass", "order": 998 },
+      { "size": [0.08, 1.65, 0.10], "position": [1.36, 0.08, -0.15], "material": "rubber" },
+      { "size": [0.09, 1.14, 0.08], "position": [1.32, -0.08, -1.43], "material": "rail", "order": 1001 },
+      { "size": [0.4, 0.18, 0.25], "position": [0.9, -0.55, -1.5], "material": "rubber", "order": 1001 },
+      { "size": [0.055, 0.027, 0.012], "position": [0.78, -0.51, -1.367], "material": "buttonGreen", "order": 1002 },
+      { "size": [0.055, 0.027, 0.012], "position": [0.885, -0.51, -1.367], "material": "buttonTan", "order": 1002 },
+      { "size": [0.055, 0.027, 0.012], "position": [0.99, -0.51, -1.367], "material": "buttonRed", "order": 1002 },
+
+      { "size": [0.61, 0.23, 0.13], "position": [-0.43, -0.105, -1.59], "material": "rubber", "order": 1001 },
+      { "size": [0.11, 0.35, 0.12], "position": [-0.43, -0.35, -1.62], "material": "dash", "order": 999 },
+      { "name": "cockpit-bus-instruments", "geometry": "plane", "size": [0.55, 0.175], "position": [-0.43, -0.095, -1.515], "material": "screen", "order": 1002 },
+      {
+        "name": "cockpit-bus-wheel", "position": [-0.185, -0.40, -1.30], "rotation": [-0.51, 0, 0],
+        "parts": [
+          { "name": "cockpit-bus-wheel-rim", "geometry": "torus", "size": [0.22, 0.027, 8, 24], "material": "rubber", "order": 1003 },
+          { "name": "cockpit-bus-wheel-spoke", "size": [0.18, 0.055, 0.035], "position": [-0.115, -0.025, -0.006], "rotation": [0, 0, -0.22], "material": "trim", "order": 1004 },
+          { "name": "cockpit-bus-wheel-spoke", "size": [0.18, 0.055, 0.035], "position": [0.115, -0.025, -0.006], "rotation": [0, 0, 0.22], "material": "trim", "order": 1004 },
+          { "name": "cockpit-bus-wheel-spoke", "size": [0.055, 0.17, 0.035], "position": [0, -0.12, -0.006], "material": "trim", "order": 1004 },
+          { "name": "cockpit-bus-wheel-hub", "geometry": "cylinder", "size": [0.077, 0.09, 0.052, 16], "position": [0, 0, 0.018], "rotation": [1.5707963267948966, 0, 0], "material": "rubber", "order": 1005 },
+          { "geometry": "circle", "size": [0.048, 16], "position": [0, 0, 0.045], "material": "dash", "order": 1006 }
+        ]
+      },
+      {
+        "name": "cockpit-bus-steering-column", "position": [-0.185, -0.40, -1.30], "rotation": [-0.51, 0, 0],
+        "parts": [
+          { "geometry": "cylinder", "size": [0.055, 0.075, 0.34, 12], "position": [0, 0, -0.18], "rotation": [1.5707963267948966, 0, 0], "material": "rubber", "order": 1002 }
+        ]
+      }
+    ]
+  }
+}

@@ -19,9 +19,10 @@ import { topY } from './bridges.js';   // the highest deck at a point: traffic o
 import { parked } from './props.js';   // the cars parked along the kerbs: obstacles to steer round, and to run into
 import { footBlocksVehicleStep, FOOT_RADIUS } from './foot-collisions.js';
 import { resolveParkedContact } from './vehicles/vehicle-contact.js';
+import { advanceWheelSpin } from './vehicles/wheel-motion.js';
 import { createGraph, CLASS } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
-import { buildModels, makeMaterial, busSignGeometry, buildPoliceModels, makePoliceDecal } from '../assets/traffic/models.js';
+import { buildModels, makeMaterial, busSignGeometry, busGlassGeometry, buildPoliceModels, makePoliceDecal } from '../assets/traffic/models.js';
 import busData from '../assets/traffic/bus-routes.json' with { type: 'json' };
 import { makeCarrettoDecal } from '../assets/traffic/carretto-art.js';   // the painted boards of the Sicilian cart
 import { createPolice, createBeacons } from './police.js';   // wanted system, police chase, siren, HUD
@@ -182,6 +183,12 @@ export function createTraffic(env) {
   Object.assign(MODELS, buildPoliceModels());
   const CAP = MAXV + 16, MESH = {};
   for (const name of Object.keys(MODELS)) {
+    if (name === 'bus' || name === 'teamBus') {
+      for (const attribute of ['wheelSpin', 'wheelSteer']) {
+        const values = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1);
+        values.setUsage(THREE.DynamicDrawUsage); MODELS[name].setAttribute(attribute, values);
+      }
+    }
     const m = new THREE.InstancedMesh(MODELS[name], MAT, CAP);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
@@ -192,31 +199,44 @@ export function createTraffic(env) {
   const DECAL = makePoliceDecal(MESH.apePol, CAP); scene.add(DECAL);   // the word POLIZIA on the lapino
   const CART_DECAL = makeCarrettoDecal(MESH.carretto, CAP); scene.add(CART_DECAL);   // the painted boards of the Sicilian cart
   DECAL.name = CART_DECAL.name = 'traffic_decal';
+  const glassGeometry = busGlassGeometry();
+  const glassMaterial = new THREE.MeshStandardMaterial({ color: '#b8d1d9', transparent: true, opacity: 0.24,
+    roughness: 0.3, metalness: 0, depthWrite: false, side: THREE.FrontSide });
+  const GLASS = {};
+  for (const name of ['bus', 'teamBus']) {
+    const mesh = new THREE.InstancedMesh(glassGeometry, glassMaterial, CAP);
+    mesh.instanceMatrix = MESH[name].instanceMatrix; mesh.count = 0; mesh.frustumCulled = false;
+    mesh.name = 'traffic_' + name + '_glass'; scene.add(mesh); GLASS[name] = mesh;
+  }
   const TEAM_ROW = ROWS.length; if (BUS_ROUTES.length) ROWS.push({ ref: '', to: 'ROSANERO' });   // the team bus's LED board
   // LED destination boards: one atlas row per line, picked per instance
   const SIGN_ROW = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1);
   let SIGN = null, SIGN_T = null;
   if (ROWS.length) {
-    const cv = document.createElement('canvas'), W = 128, H = 16;
-    cv.width = W * 2; cv.height = H * 2 * ROWS.length;
-    const g = cv.getContext('2d'), tmp = document.createElement('canvas'), tg = tmp.getContext('2d');
-    tmp.width = W; tmp.height = H; g.imageSmoothingEnabled = false;
-    const paintRows = () => { g.imageSmoothingEnabled = false; ROWS.forEach((r, i) => {
-      tg.fillStyle = '#080604'; tg.fillRect(0, 0, W, H);
-      const text = (r.ref + ' ' + r.to).trim().toUpperCase().replace(/^(PARCHEGGIO|PIAZZALE|STAZIONE) /, m => m.slice(0, 4) + '. ');
-      let px = 11; tg.textBaseline = 'middle';
-      do { tg.font = `bold ${px}px monospace`; px--; } while (tg.measureText(text).width > W - 6 && px > 6);
-      tg.fillStyle = '#ffae1a'; tg.fillText(text, 3, H / 2 + 1);
-      g.drawImage(tmp, 0, i * H * 2, W * 2, H * 2);
+    // WebGL guarantees at least 2048 pixels per texture dimension. Pack rows into
+    // columns rather than making an atlas taller than the device can upload.
+    const cv = document.createElement('canvas'), W = 512, cols = Math.min(4, Math.ceil(ROWS.length / 64));
+    const perCol = Math.ceil(ROWS.length / cols), H = Math.min(32, Math.floor(2048 / perCol));
+    if (H < 1) throw new Error('Too many bus destination rows for the texture atlas');
+    cv.width = W * cols; cv.height = H * perCol;
+    const g = cv.getContext('2d');
+    const paintRows = () => { ROWS.forEach((r, i) => {
+      const x = Math.floor(i / perCol) * W, y = (i % perCol) * H;
+      g.fillStyle = '#080604'; g.fillRect(x, y, W, H);
+      const text = (r.ref + ' ' + r.to).trim().toUpperCase();
+      g.font = `bold ${Math.max(1, Math.floor(H * 0.78))}px monospace`;
+      g.textBaseline = 'middle'; g.fillStyle = '#ffae1a';
+      const stretch = Math.min(3, (W - 16) / Math.max(1, g.measureText(text).width));
+      g.save(); g.translate(x + 8, y + H / 2); g.scale(stretch, 1); g.fillText(text, 0, 0); g.restore();
     }); };
     paintRows();
     const tex = freeCanvas(new THREE.CanvasTexture(cv), paintRows); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
     const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
     mat.onBeforeCompile = sh => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float row;')
-        .replace('#include <uv_vertex>', `#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.y = ( ${ROWS.length}.0 - row - 1.0 + uv.y ) / ${ROWS.length}.0;\n#endif`);
+        .replace('#include <uv_vertex>', `#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.x = (floor(row / ${perCol}.0) + (0.5 + uv.x * ${W - 1}.0) / ${W}.0) / ${cols}.0;\nvMapUv.y = (${perCol}.0 - mod(row, ${perCol}.0) - 1.0 + (0.5 + uv.y * ${H - 1}.0) / ${H}.0) / ${perCol}.0;\n#endif`);
     };
-    mat.customProgramCacheKey = () => 'bus-led-' + ROWS.length;
+    mat.customProgramCacheKey = () => `bus-led-${cols}-${perCol}`;
     const geo = busSignGeometry(); geo.setAttribute('row', SIGN_ROW);
     SIGN = new THREE.InstancedMesh(geo, mat, CAP);
     SIGN.instanceMatrix = MESH.bus.instanceMatrix; SIGN.count = 0; SIGN.frustumCulled = false;
@@ -349,7 +369,8 @@ export function createTraffic(env) {
     return {
       id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
       lat: 0, latT: 0, drv: driverBase + Math.random() * driverSpread, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false,
-      rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null,
+      rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0, wheelSpin: 0, wheelSteer: 0,
+      col: pickW(ty.colObjs), age: 0, blocker: null,
     };
   }
   function addAgent(v, name = v.name) {
@@ -831,7 +852,7 @@ export function createTraffic(env) {
   function integrate(v, dt) {
     if (v.fly) { stepFly(v, dt); return; }
     if (v.cop && v.cop.mode === 'direct') { police.drive(v, dt); collideAbandoned(v); return; }   // boxing the lapa in, off the road graph
-    const ty = v.ty, route = v.route;
+    const ty = v.ty, route = v.route, oldX = v.x, oldZ = v.z;
     v.stopT = Math.max(0, v.stopT - dt);
     v.v = Math.max(0, v.v + (v.acc || 0) * dt);
     if (v.v < 0.25) v.stuck += dt; else if (v.v > 1) v.stuck = 0;
@@ -850,6 +871,10 @@ export function createTraffic(env) {
     }
     const err = wrapPi(Math.atan2(tx - v.x, tz - v.z) - v.h), maxYaw = v.v / ty.rmin;
     v.yaw = clamp(err * 3.5, -maxYaw, maxYaw);
+    if (ty.bus) {
+      const speed = v.v - v.rv;
+      v.wheelSteer = Math.abs(speed) > 0.2 ? clamp(Math.atan(7.1 * v.yaw / speed), -0.55, 0.55) : 0;
+    }
     const heading = v.h + v.yaw * dt;
     // rv is the small reverse speed while going round an obstruction.
     const x = v.x + (Math.sin(heading) * (v.v - v.rv) + v.ex) * dt;
@@ -864,6 +889,8 @@ export function createTraffic(env) {
     } else {
       v.x = x; v.z = z; v.h = heading;
     }
+    if (ty.bus) v.wheelSpin = advanceWheelSpin(v.wheelSpin,
+      (v.x - oldX) * Math.sin(heading) + (v.z - oldZ) * Math.cos(heading), 0.5);
     collideAbandoned(v);
     const damp = Math.exp(-4 * dt); v.ex *= damp; v.ez *= damp;
     // progress along the route
@@ -1079,12 +1106,23 @@ export function createTraffic(env) {
       A[o + 8] = s * cp; A[o + 9] = -sp; A[o + 10] = c * cp; A[o + 11] = 0;
       // the simulation steps 30 times a second: on a faster screen the vehicle is drawn where it has got to since the last step, or it would judder against the camera
       A[o + 12] = px; A[o + 13] = py; A[o + 14] = pz; A[o + 15] = 1;
+      if (v.ty.bus) {
+        m.geometry.attributes.wheelSpin.array[n] = advanceWheelSpin(v.wheelSpin, (v.v - (v.rv || 0)) * acc, 0.5);
+        m.geometry.attributes.wheelSteer.array[n] = v.wheelSteer || 0;
+      }
       if (v.name === 'bus') SIGN_ROW.array[n] = v.plan ? v.plan.row : v.row || 0;
       const O = m.userData.owner || (m.userData.owner = new Int32Array(CAP));   // (a colour only goes to the GPU when another vehicle takes the slot)
       if (O[n] !== v.id) { O[n] = v.id; const C = m.instanceColor.array; C[n * 3] = v.col.r; C[n * 3 + 1] = v.col.g; C[n * 3 + 2] = v.col.b; m.instanceColor.needsUpdate = true; }
     }
-    for (const k in MESH) { const m = MESH[k]; if (!m.count) continue; const q = m.instanceMatrix; q.clearUpdateRanges(); q.addUpdateRange(0, m.count * 16); q.needsUpdate = true; }   // only the slots in use, and nothing for a model with no vehicle on the road
+    for (const k in MESH) {
+      const m = MESH[k]; if (!m.count) continue;
+      const q = m.instanceMatrix; q.clearUpdateRanges(); q.addUpdateRange(0, m.count * 16); q.needsUpdate = true;
+      for (const name of ['wheelSpin', 'wheelSteer']) if (m.geometry.attributes[name]) {
+        const values = m.geometry.attributes[name]; values.clearUpdateRanges(); values.addUpdateRange(0, m.count); values.needsUpdate = true;
+      }
+    }   // only the slots in use, and nothing for a model with no vehicle on the road
     if (SIGN) { SIGN.count = MESH.bus.count; if (SIGN.count) SIGN_ROW.needsUpdate = true; SIGN_T.count = MESH.teamBus.count; }
+    GLASS.bus.count = MESH.bus.count; GLASS.teamBus.count = MESH.teamBus.count;
     DECAL.count = MESH.apePol.count; CART_DECAL.count = MESH.carretto.count;
   }
 
@@ -1426,11 +1464,14 @@ export function createTraffic(env) {
       const model = v.ty.model, extras = [];
       if (model === 'bus' && SIGN) extras.push({ geometry: SIGN.geometry, material: SIGN.material, row: v.plan ? v.plan.row : v.row || 0 });
       if (model === 'teamBus' && SIGN_T) extras.push({ geometry: SIGN_T.geometry, material: SIGN_T.material, row: TEAM_ROW });
+      if (GLASS[model]) extras.push({ geometry: GLASS[model].geometry, material: GLASS[model].material });
       if (model === 'apePol') extras.push({ geometry: DECAL.geometry, material: DECAL.material });
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
       const deckY = v.route[0]?.br ? topY(v.x, v.z) : NaN;
       const y = Number.isFinite(deckY) ? deckY : groundY(v.x, v.z);
-      const stolen = { model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: MODELS[model], material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
+      const stolen = { model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W,
+        geometry: MODELS[model], wheelRadius: v.ty.bus ? 0.5 : undefined, wheelSpin: v.wheelSpin || 0, wheelSteer: v.wheelSteer || 0,
+        material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
       removeAt(i);
       return stolen;
     },

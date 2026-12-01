@@ -109,3 +109,20 @@ The compiled catalog remains at 241 definitions, including 34 components and 17 
 `public-traffic-bodies` now includes additional taxi, van and bus exterior primitives using the existing validated part schema. City and team buses share the same base, as do moving and parked vans. Hatchback exterior details are parameterized in the existing builder and apply to both moving and parked Panda, Punto and Smart. No new vehicle IDs, dedicated constructors, geometry generators or material profiles were added. The 241-definition compiled catalog was regenerated.
 
 The geometry snapshot intentionally changes; independent bounds, color, visibility and shared-variant checks cover the affected bodies, and the original sign and decal fingerprints remain. The increment is not a complete vehicle builder or transparency migration: its current limitations and measured triangle and buffer changes are recorded in [the vehicle inventory](VEHICLE-INVENTORY.md).
+
+## Vehicle authoring and cockpit profiles
+
+| Authoring source | Editable data | Runtime responsibility |
+|---|---|---|
+| `assets/definitions/vehicles/traffic-car-bodies.json` | Body proportions, door layouts, lid profiles and seams, mirror arms, lamps, hub slots and exhaust | Parametric body faces, placement relative to the shell and wheel mounts, and opaque batching |
+| `assets/definitions/vehicles/special-traffic-models.json` | Shared police sedan fittings and lightbar mount, model-specific finishes and markings | Base selection, vertex-color emission and the existing lightbar behavior |
+| `assets/definitions/vehicles/public-traffic-bodies.json` | Bus seat and occupant positions, fittings, glazing surfaces, plates and hub details | Repetition and triangulation, one opaque and one transparent body batch, and the existing destination atlas |
+| `assets/vehicles/cockpit-cabins.json` and `cockpit-displays.json` | Cabin assemblies, device meshes, materials, screens, support pieces and car/bus placements | Overlay assembly, live canvas updates, steering, camera modes and mirror rendering |
+
+Regenerate the validated traffic catalog with `node tools/build/assets.mjs` after editing definitions. Cabin profiles are imported as JSON directly, like the existing wheel and customization profiles. Player rigs, tuning and Garage options retain their existing authoring sources and save contracts. The hatch loft, wheel primitives, destination painter and live device updates remain JavaScript renderers, not executable JSON.
+
+Body triangles are 1,964 for the city bus and 2,108 for the team bus, plus 12 glazing triangles per instance; Polizia and Carabinieri have 662 and 638 respectively. The bus plate reads `BUS` because no authored registration exists. Occupants are static visual geometry. No dense-traffic GPU benchmark or cross-device transparent-sorting review was performed.
+
+## Three-door bus increment
+
+`public-traffic-bodies.busDetails.doors` supplies the opening ranges, paired panes, dimensions, frame and symbol colors for the shared bus builder. The schema validates ordering, roles and clearance from the existing wheel anchors. `traffic-presets` supplies the stable spawn colors. The Inspector previews the city bus and these colors using the game builders. Current opaque bodies have 2,342 triangles for the city bus and 2,486 for the team bus, plus 24 glazing triangles. Wheel pivots add one four-float attribute only to those bus bodies; wheel spin and steering are instanced attributes. No draw-call or frame-time benchmark was collected for this increment.

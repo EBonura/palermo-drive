@@ -25,15 +25,15 @@ function snapshot(models) {
 }
 
 // The original pre-extraction fingerprint was 5dc3a960a898205482fb26391d37650bba3b8e6912f0d27019a7a5c2d4e751b6.
-// This snapshot includes the intentional exterior detail changes; bounds and visible
-// surfaces are checked separately by traffic-civil-details and public-traffic-exterior.
+// Bounds, visible surfaces and open glazing are checked independently in the
+// traffic-civil-details, public-traffic-exterior and bus-geometry tests.
 const fingerprint = hash(JSON.stringify({
   traffic: snapshot(buildModels()),
   parked: snapshot(buildParkedModels()),
   police: snapshot(buildPoliceModels()),
   LIGHTBARS,
 }));
-assert.equal(fingerprint, '70deef27684fd094317fa4cdce79f2abd210660759ee1d55a184e9e6b0e55d6c');
+assert.equal(fingerprint, '87915954d85c9108b395e456ab9d09d10810f52f9aaab9876e2c0a0aade61d47');
 const busSigns = busSignGeometry();
 // The front and both sides retain their UV orientation and instance shader inputs.
 assert.equal(hash(JSON.stringify(attributes(busSigns))), 'dc62435efcf8ecd7138dfdddfa3c651e7e024571103e0b9d604f0612130e8b77');
@@ -64,4 +64,4 @@ const decalFingerprint = hash(JSON.stringify({
 }));
 // Captured before moving the decal profile to the special traffic catalog.
 assert.equal(decalFingerprint, 'ad61bb917cffbf9f7273a9e79112e201d9984a35510475e5f20586fcd911936b');
-console.log('Traffic and parked geometry match the updated snapshot; destination displays, police lightbars and decal drawing commands retain their baseline.');
+console.log('Traffic geometry matches the updated snapshot; destination panel UVs and police decal drawing retain their baseline.');

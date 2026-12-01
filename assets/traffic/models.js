@@ -11,7 +11,7 @@ const cc = new Map();
 const col = h => { let c = cc.get(h); if (!c) cc.set(h, c = new THREE.Color(h)); return c; };
 
 class MB {
-  constructor(flatHubs = false) { this.p = []; this.c = []; this.t = []; this.flatHubs = flatHubs; }
+  constructor(flatHubs = false) { this.p = []; this.c = []; this.t = []; this.wp = []; this.flatHubs = flatHubs; this.wheelPivot = null; }
   // Convex planar face given in boundary order; winding is corrected to face away from ctr.
   face(vs, ctr, c, tint) {
     let nx = 0, ny = 0, nz = 0;
@@ -23,6 +23,7 @@ class MB {
     const o = nx * (a[0] - ctr[0]) + ny * (a[1] - ctr[1]) + nz * (a[2] - ctr[2]) < 0 ? vs.slice().reverse() : vs;
     for (let i = 1; i < o.length - 1; i++) for (const v of [o[0], o[i], o[i + 1]]) {
       this.p.push(v[0], v[1], v[2]); this.c.push(c.r, c.g, c.b); this.t.push(tint);
+      if (this.animateWheels) this.wp.push(...(this.wheelPivot || [-1, -1, 0, 0]));
     }
   }
   // Hexahedron: P[0..3] bottom ring, P[4..7] top ring in the same order.
@@ -48,7 +49,8 @@ class MB {
       const out = [];
       for (let i = 0; i < seg; i++) {
         const a = (i / seg) * Math.PI * 2 + Math.PI / seg, u = Math.cos(a) * r, v = Math.sin(a) * r;
-        out.push(axis === 'x' ? [cx + s * len / 2, cy + u, cz + v] : [cx + u, cy + s * len / 2, cz + v]);
+        out.push(axis === 'x' ? [cx + s * len / 2, cy + u, cz + v] : axis === 'z'
+          ? [cx + u, cy + v, cz + s * len / 2] : [cx + u, cy + s * len / 2, cz + v]);
       }
       return out;
     };
@@ -61,15 +63,16 @@ class MB {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('tint', new THREE.Float32BufferAttribute(this.t, 1));
+    if (this.animateWheels) g.setAttribute('wheelPivot', new THREE.Float32BufferAttribute(this.wp, 4));
     g.computeVertexNormals(); // non-indexed: flat shading, which is what we want
     return g;
   }
 }
 
 const TYRE = col('#151517'), HUB = col('#a7aaae'), DARK = col('#222326'), GLASS = col('#27343d'), WHITE = col('#ffffff'),
-  LAMP = col('#f1eedd'), TAIL = col('#9a1b1b'), SKIN = col('#c79a74'), BLACK = col('#161617');
+  LAMP = col('#f1eedd'), TAIL = col('#9a1b1b');
 
-function wheel(b, x, z, r, w = 0.2, seg = 8) {
+function wheel(b, x, z, r, w, seg = 8) {
   b.cyl(x, r, z, r, w, TYRE, 0, seg);
   if (b.flatHubs) { // parked hubs are outer discs
     const xo = x + Math.sign(x) * (w / 2 + 0.012), rr = r * 0.58, ring = [];
@@ -80,13 +83,39 @@ function wheel(b, x, z, r, w = 0.2, seg = 8) {
   b.cyl(x + Math.sign(x) * 0.012, r, z, r * 0.58, w, HUB, 0, seg);
 }
 
+function hubSlots(b, x, z, r, w, { count, orbit, halfLength, halfWidth, offset, color }) {
+  const outer = x + Math.sign(x) * (w / 2 + offset);
+  for (let i = 0; i < count; i++) {
+    const a = i * 2 * Math.PI / count, c = Math.cos(a), s = Math.sin(a);
+    const corner = (u, v) => [outer, r + r * (c * (orbit + u) - s * v), z + r * (s * (orbit + u) + c * v)];
+    b.face([corner(-halfLength, -halfWidth), corner(halfLength, -halfWidth),
+      corner(halfLength, halfWidth), corner(-halfLength, halfWidth)], [x, r, z], col(color), 0);
+  }
+}
+
+function endPanel(b, z, x0, x1, y0, y1, color) {
+  b.face([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], [0, 0, 0], col(color), 0);
+}
+
 // ---------- cars ----------
 function hatch(body, flatHubs) {
   const b = new MB(flatHubs), hw = body.width / 2, f = body.length / 2, belt = body.beltHeight, H = body.height, a = hw - 0.04;
+  const shellFloor = 0.3, shellInset = 0.03;
   b.box(-hw + 0.1, hw - 0.1, 0.16, 0.36, -f + 0.2, f - 0.2, DARK);
-  b.prism([-hw, hw, -f, f], 0.30, [-hw + 0.03, hw - 0.03, -f + 0.04, f - 0.04], belt, WHITE, 1);
-  b.wedge(-a, a, belt, body.cabinFront, belt + 0.15, f - 0.04, belt + 0.05, WHITE, 1, 0.03);        // bonnet
-  if (body.trunk) b.wedge(-a, a, belt, -f + 0.04, belt + 0.1, body.cabinRear, belt + 0.03, WHITE, 1, 0.03); // boot lid
+  b.prism([-hw, hw, -f, f], shellFloor, [-hw + shellInset, hw - shellInset, -f + 0.04, f - 0.04], belt, WHITE, 1);
+  const { hoodRise, trunkRise, seam: lidSeam } = profile.lids;
+  function lid(z0, z1, [rise0, rise1], reverse = false) {
+    b.wedge(-a, a, belt, z0, belt + rise0, z1, belt + rise1, WHITE, 1, 0.03);
+    const { start, end, widthRatio, clearance, color } = lidSeam;
+    const w = (a - 0.03) * widthRatio;
+    const point = (x, t) => {
+      if (reverse) t = 1 - t;
+      return [x, belt + THREE.MathUtils.lerp(rise0, rise1, t) + clearance, THREE.MathUtils.lerp(z0, z1, t)];
+    };
+    b.face([point(-w, start), point(w, start), point(w, end), point(-w, end)], [0, belt, 0], col(color), 0);
+  }
+  lid(body.cabinFront, f - 0.04, hoodRise);
+  if (body.trunk) lid(-f + 0.04, body.cabinRear, trunkRise, true);
   // glasshouse: dark glass loft, body-coloured roof and pillars
   const g = hw - 0.04, ti = body.roofInset;
   b.hexa([[-g, belt, body.cabinRear], [g, belt, body.cabinRear], [g, belt, body.cabinFront], [-g, belt, body.cabinFront],
@@ -107,56 +136,43 @@ function hatch(body, flatHubs) {
   }
   b.box(-0.26, 0.26, belt - 0.2, belt - 0.07, f - 0.02, f + 0.04, DARK);
   b.box(-0.25, 0.25, 0.32, 0.4, -f - 0.04, -f + 0.01, col('#e9e6d8'));
-  const wz = f - body.wheelOverhang;
-  for (const s of [1, -1]) for (const z of [wz, -wz]) wheel(b, s * (hw - 0.1), z, body.wheelRadius, 0.2);
-  if (!body.trunk) {
-    const twoDoors = body === SMART;
-    const rear = body.cabinRear + 0.16, front = body.cabinFront - 0.12;
-    const split = rear + (front - rear) * 0.48;
-    const sideX = y => hw - 0.03 * (y - 0.3) / (belt - 0.3) + 0.004;
+  const wz = f - body.wheelOverhang, wheelWidth = 0.2;
+  for (const s of [1, -1]) for (const z of [wz, -wz]) wheel(b, s * (hw - 0.1), z, body.wheelRadius, wheelWidth);
+  if (body.doors) {
+    const { doors: { ends, split: splitRatio, clearance, seam, handle, pillar }, mirrorArm, markers, plates, hubSlots: slots, exhaust } = profile.hatchTrim;
+    const rear = body.cabinRear + ends[0], front = body.cabinFront - ends[1];
+    const split = rear + (front - rear) * splitRatio, fourDoors = body.doors === 4;
+    const sideX = y => hw - shellInset * (y - shellFloor) / (belt - shellFloor) + clearance;
     for (const s of [1, -1]) {
       const sidePanel = (y0, y1, z0, z1, color) => b.face([
         [s * sideX(y0), y0, z0], [s * sideX(y0), y0, z1],
         [s * sideX(y1), y1, z1], [s * sideX(y1), y1, z0],
-      ], [0, (y0 + y1) / 2, (z0 + z1) / 2], color, 0);
-      for (const z of twoDoors ? [rear, front] : [rear, split, front]) {
-        sidePanel(0.39, belt - 0.04, z - 0.008, z + 0.008, DARK);
+      ], [0, (y0 + y1) / 2, (z0 + z1) / 2], col(color), 0);
+      for (const z of fourDoors ? [rear, split, front] : [rear, front]) {
+        sidePanel(seam.sill, belt - seam.beltGap, z - seam.halfWidth, z + seam.halfWidth, seam.color);
       }
-      sidePanel(0.39, 0.405, rear, front, DARK);
-      for (const z of twoDoors ? [rear + 0.19] : [rear + 0.19, split + 0.16]) {
-        sidePanel(belt - 0.13, belt - 0.09, z, z + 0.14, DARK);
+      sidePanel(seam.sill, seam.sill + seam.thickness, rear, front, seam.color);
+      for (const z of fourDoors ? [rear + handle.starts[0], split + handle.starts[1]] : [rear + handle.starts[0]]) {
+        sidePanel(belt + handle.height[0], belt + handle.height[1], z, z + handle.length, handle.color);
       }
-      if (!twoDoors) {
-        const topZ = body.roofRear + (body.roofFront - body.roofRear) * 0.48;
-        b.face([[s * (g + 0.004), belt, split - 0.04], [s * (g + 0.004), belt, split + 0.04],
-          [s * (g - ti + 0.004), H - 0.04, topZ + 0.04], [s * (g - ti + 0.004), H - 0.04, topZ - 0.04]],
-        [0, (belt + H) / 2, split], WHITE, 1);
+      if (fourDoors) {
+        const topZ = body.roofRear + (body.roofFront - body.roofRear) * splitRatio, w = pillar.halfWidth;
+        b.face([[s * (g + clearance), belt, split - w], [s * (g + clearance), belt, split + w],
+          [s * (g - ti + clearance), H - 0.04, topZ + w], [s * (g - ti + clearance), H - 0.04, topZ - w]],
+        [0, (belt + H) / 2, split], col(pillar.color), pillar.tint);
       }
-      const inner = s * (hw - 0.08), outer = s * (hw + 0.05);
-      b.box(Math.min(inner, outer), Math.max(inner, outer), belt + 0.1, belt + 0.14,
-        body.cabinFront - 0.17, body.cabinFront - 0.07, DARK);
-      const lampX = s * 0.5, tailX = s * (hw - 0.22), indicator = col('#c68a3b');
-      b.face([[lampX - 0.12, belt - 0.24, f + 0.031], [lampX + 0.12, belt - 0.24, f + 0.031],
-        [lampX + 0.12, belt - 0.20, f + 0.031], [lampX - 0.12, belt - 0.20, f + 0.031]],
-      [0, belt - 0.22, 0], indicator, 0);
-      b.face([[tailX - 0.12, belt - 0.25, -f - 0.031], [tailX + 0.12, belt - 0.25, -f - 0.031],
-        [tailX + 0.12, belt - 0.21, -f - 0.031], [tailX - 0.12, belt - 0.21, -f - 0.031]],
-      [0, belt - 0.23, 0], indicator, 0);
-      for (const z of [wz, -wz]) {
-        const x = s * (hw + 0.013), r = body.wheelRadius;
-        for (let i = 0; i < 4; i++) {
-          const angle = i * Math.PI / 2, cy = r + Math.cos(angle) * r * 0.36, cz = z + Math.sin(angle) * r * 0.36;
-          const dy = Math.cos(angle) * r * 0.10, dz = Math.sin(angle) * r * 0.10;
-          const ty = -Math.sin(angle) * r * 0.055, tz = Math.cos(angle) * r * 0.055;
-          b.face([[x, cy - dy - ty, cz - dz - tz], [x, cy + dy - ty, cz + dz - tz],
-            [x, cy + dy + ty, cz + dz + tz], [x, cy - dy + ty, cz - dz + tz]], [0, r, z], DARK, 0);
-        }
+      const [x0, x1, y0, y1, z0, z1] = mirrorArm.bounds;
+      b.box(s * (hw + (s > 0 ? x0 : x1)), s * (hw + (s > 0 ? x1 : x0)), belt + y0, belt + y1,
+        body.cabinFront + z0, body.cabinFront + z1, col(mirrorArm.color));
+      for (const [direction, x, [left, right, bottom, top]] of [[1, s * 0.5, markers.front], [-1, s * (hw - 0.22), markers.rear]]) {
+        endPanel(b, direction * (f + markers.offset), x + left, x + right, belt + bottom, belt + top, markers.color);
       }
+      for (const z of [wz, -wz]) hubSlots(b, s * (hw - 0.1), z, body.wheelRadius, wheelWidth, slots);
     }
-    b.face([[-0.24, 0.39, f + 0.035], [0.24, 0.39, f + 0.035],
-      [0.24, 0.48, f + 0.035], [-0.24, 0.48, f + 0.035]], [0, 0.43, 0], col('#e9e6d8'), 0);
-    b.face([[0.37, 0.23, -f - 0.035], [0.49, 0.23, -f - 0.035],
-      [0.49, 0.29, -f - 0.035], [0.37, 0.29, -f - 0.035]], [0, 0.26, 0], HUB, 0);
+    endPanel(b, f + plates.front.offset, ...plates.front.bounds, plates.front.color);
+    const z = -f - 0.035, [x, y] = exhaust.at;
+    b.cyl(x, y, z + exhaust.length / 2, exhaust.radius, exhaust.length, col(exhaust.color), 0, exhaust.segments, 'z');
+    b.cyl(x, y, z, exhaust.radius * 0.7, 0.001, col(exhaust.opening), 0, exhaust.segments, 'z');
   }
   return b;
 }
@@ -164,7 +180,7 @@ const profile = entries.find(({ definition }) => definition.id === TRAFFIC_CAR_B
 if (!profile) throw new Error('Missing compiled traffic car bodies. Regenerate the asset catalog.');
 const { panda: PANDA, punto: PUNTO, smart: SMART, sedan: SEDAN } = profile.models;
 
-const { definition: { models: publicBodies, busSigns, scooter: scooterProfile, ape, horseDrawn } } = entries.find(({ definition }) =>
+const { definition: { models: publicBodies, busDetails, busSigns, scooter: scooterProfile, ape, horseDrawn } } = entries.find(({ definition }) =>
   definition.id === PUBLIC_TRAFFIC_BODIES_ID);
 
 function emitTrafficParts(builder, parts, roofHeight, jacket) {
@@ -172,7 +188,10 @@ function emitTrafficParts(builder, parts, roofHeight, jacket) {
     const { kind, tint } = piece;
     const color = piece.color === 'jacket' ? jacket : piece.color;
     if (kind === 'wheel') {
+      const prev = builder.wheelPivot;
+      if (builder.animateWheels) builder.wheelPivot = [piece.radius, piece.at[1], piece.at[1] > 0 ? 1 : 0, piece.at[0]];
       wheel(builder, ...piece.at, piece.radius, piece.width, piece.segments);
+      builder.wheelPivot = prev;
     } else if (kind === 'cylinder') {
       builder.cyl(...piece.at, piece.radius, piece.length, col(color), tint, piece.segments, piece.axis);
     } else if (kind === 'loudspeaker') {
@@ -183,12 +202,15 @@ function emitTrafficParts(builder, parts, roofHeight, jacket) {
       builder.wedge(...piece.bounds, col(color), tint, piece.inset);
     } else if (kind === 'prism') {
       builder.prism(piece.bottom, piece.floor, piece.top, piece.ceiling, col(color), tint);
+    } else if (kind === 'quad') {
+      builder.face(piece.vertices, [0, 0, 0], col(color), tint ?? 0);
     } else if (kind === 'hexa') {
       builder.hexa(piece.vertices, col(color), tint);
     } else {
       const [x0, x1, y0, y1, z0, z1] = piece.bounds;
-      builder.box(x0, x1, piece.roofRelative ? roofHeight + y0 : y0,
-        piece.roofRelative ? roofHeight + y1 : y1, z0, z1, col(color), tint);
+      const y = piece.roofRelative ? roofHeight : 0, c = col(color);
+      builder.box(x0, x1, y + y0, y + y1, z0, z1, c, tint);
+      if (piece.mirrorX) builder.box(-x1, -x0, y + y0, y + y1, z0, z1, c, tint);
     }
   }
   return builder;
@@ -196,7 +218,102 @@ function emitTrafficParts(builder, parts, roofHeight, jacket) {
 
 const taxi = () => emitTrafficParts(hatch(SEDAN), publicBodies.taxi, SEDAN.height);
 const van = flatHubs => emitTrafficParts(new MB(flatHubs), publicBodies.van);
-const bus = () => emitTrafficParts(new MB(), publicBodies.bus);
+function bus() {
+  const b = new MB(); b.animateWheels = true;
+  emitTrafficParts(b, publicBodies.bus);
+  const { seats, occupants, fittings, hubSlots: slots, hubCap, plate } = busDetails;
+  // Seats and occupants are part of the opaque batch, not separate animated objects.
+  for (const [x, z] of seats.positions) emitShiftedParts(b, seats.parts, [x, 0, z]);
+  for (const { at: [x, z], shirt } of [occupants.driver, ...occupants.passengers]) {
+    emitShiftedParts(b, [{ kind: 'box', bounds: occupants.torso, color: shirt }, ...occupants.parts], [x, 0, z]);
+  }
+  emitTrafficParts(b, fittings);
+  for (const { kind, at, radius, width } of publicBodies.bus) if (kind === 'wheel') {
+    const [x, z] = at;
+    b.wheelPivot = [radius, z, z > 0 ? 1 : 0, x];
+    hubSlots(b, x, z, radius, width, slots);
+    b.cyl(x + Math.sign(x) * (width / 2 + hubCap.offset), radius, z, hubCap.radius, hubCap.length, col(hubCap.color), 0, hubCap.segments);
+    b.wheelPivot = null;
+  }
+  busDoors(b);
+  // No registration existed in the source: BUS is a neutral placeholder, not a fabricated plate number.
+  const { glyphs, bounds: [x0, x1, y0, y1, z0, z1], pitch: [dx, dy], halfPixel: [px, py] } = plate;
+  for (const s of [-1, 1]) {
+    b.box(x0, x1, y0, y1, s > 0 ? z0 : -z1, s > 0 ? z1 : -z0, col(plate.color));
+    for (let k = 0; k < glyphs.length; k++) for (let row = 0; row < 5; row++) {
+      const y = plate.top - row * dy;
+      const x = c => (x0 + x1) / 2 + s * (k * 4 + c - (glyphs.length * 4 - 1) / 2) * dx;
+      for (let c = 0; c < 3;) {
+        if (glyphs[k][row * 3 + c] !== '1') { c++; continue; }
+        const start = x(c++);
+        while (c < 3 && glyphs[k][row * 3 + c] === '1') c++;
+        const end = x(c - 1);
+        endPanel(b, s * (z1 + plate.clearance), Math.min(start, end) - px, Math.max(start, end) + px, y - py, y + py, plate.ink);
+      }
+    }
+  }
+  return b;
+}
+
+export function busGlassGeometry() {
+  const b = emitTrafficParts(new MB(), busDetails.glass), doors = busDetails.doors;
+  const openings = doors.openings.slice().sort((a, b) => a.z[0] - b.z[0]);
+  let cursor = -5.4;
+  const pane = (x, y0, y1, z0, z1) => b.face([[x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]], [0, 0, 0], WHITE, 0);
+  for (const door of openings) {
+    const [z0, z1] = door.z;
+    if (z0 > cursor) pane(doors.sideX, 1.5, 2.4, cursor, z0);
+    const mid = (z0 + z1) / 2, halfGap = doors.leafGap / 2, [y0, y1] = doors.paneY;
+    const glassX = doors.sideX - doors.frameWidth / 2 - 0.006;
+    pane(glassX, y0, y1, z0 + doors.frameWidth, mid - halfGap);
+    pane(glassX, y0, y1, mid + halfGap, z1 - doors.frameWidth);
+    cursor = z1;
+  }
+  if (cursor < 5.2) pane(doors.sideX, 1.5, 2.4, cursor, 5.2);
+  return b.geometry();
+}
+
+export function buildBusPreviewGeometry() { return bus().geometry(); }
+
+function busDoors(b) {
+  const d = busDetails.doors, [zMin, zMax] = d.panelRange, [panelLow, panelHigh] = d.panelY;
+  const [frameX0, frameX1] = [d.sideX - d.frameWidth / 2, d.sideX + d.frameWidth / 2];
+  const openings = d.openings.slice().sort((a, b) => a.z[0] - b.z[0]);
+  let cursor = zMin;
+  for (const door of openings) {
+    const [z0, z1] = door.z;
+    if (z0 > cursor) b.box(-1.25, -1.13, panelLow, panelHigh, cursor, z0, WHITE, 1);
+    const mid = (z0 + z1) / 2, halfGap = d.leafGap / 2, [paneLow, paneHigh] = d.paneY;
+    const frame = (y0, y1, a, c, color = d.frameColor) => b.box(frameX0, frameX1, y0, y1, a, c, col(color));
+    frame(paneLow, paneHigh, z0, z0 + d.frameWidth);
+    frame(paneLow, paneHigh, z1 - d.frameWidth, z1);
+    frame(paneLow, paneHigh, mid - halfGap, mid + halfGap, d.sealColor);
+    frame(paneHigh, paneHigh + d.frameWidth, z0, z1);
+    frame(panelLow, paneLow, z0, z1, WHITE);
+    frame(panelLow, paneLow + d.bottomRail, z0, z1, d.frameColor);
+    for (const z of [z0 + (mid - z0) * 0.82, mid + halfGap + (z1 - mid - halfGap) * 0.18]) {
+      frame(paneLow + 0.08, paneLow + 0.12, z, z + 0.14, d.sealColor);
+    }
+    for (const z of [
+      (z0 + d.frameWidth + mid - halfGap) / 2,
+      (mid + halfGap + z1 - d.frameWidth) / 2,
+    ]) {
+      if (door.role === 'board') {
+        const s = d.iconSize, x = d.sideX - d.frameWidth / 2 - 0.018;
+        b.face([[x, 1.9 + s * 0.48, z - s * 0.13], [x, 1.9 + s * 0.08, z - s * 0.13],
+          [x, 1.9 + s * 0.08, z - s * 0.29], [x, 1.9 - s * 0.48, z],
+          [x, 1.9 + s * 0.08, z + s * 0.29], [x, 1.9 + s * 0.08, z + s * 0.13],
+          [x, 1.9 + s * 0.48, z + s * 0.13]], [0, 1.9, z], col(d.entryColor), 0);
+      } else {
+        const x = d.sideX - d.frameWidth / 2 - 0.018, y = 1.9, r = d.iconSize * 0.48;
+        b.cyl(x, y, z, r, 0.012, col(d.exitColor), 0, 12, 'x');
+        b.box(x - 0.008, x + 0.008, y - 0.026, y + 0.026, z - r * 0.72, z + r * 0.72, col(d.barColor));
+      }
+    }
+    cursor = z1;
+  }
+  if (cursor < zMax) b.box(-1.25, -1.13, panelLow, panelHigh, cursor, zMax, WHITE, 1);
+}
 
 // ---------- two and three wheelers ----------
 function scooter(helmet) {
@@ -322,14 +439,37 @@ let SHARED = null;   // the parked cars (src/props.js), the traffic, the carrett
 export function makeMaterial() {
   if (SHARE && SHARED) return SHARED;
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.25 });
+  m.defaultAttributeValues = { wheelPivot: [-1, -1, 0, 0], wheelSpin: [0], wheelSteer: [0] };
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float tint;')
+      .replace('#include <common>', '#include <common>\nattribute float tint;\nattribute vec4 wheelPivot;\nattribute float wheelSpin;\nattribute float wheelSteer;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        if (wheelPivot.x >= 0.0) {
+          float cs = cos(wheelSpin), sn = sin(wheelSpin);
+          vec2 radial = vec2(transformed.y - wheelPivot.x, transformed.z - wheelPivot.y);
+          transformed.y = wheelPivot.x + cs * radial.x - sn * radial.y;
+          transformed.z = wheelPivot.y + sn * radial.x + cs * radial.y;
+          if (wheelPivot.z > 0.5) {
+            float st = sin(wheelSteer), ct = cos(wheelSteer);
+            vec2 steer = vec2(transformed.x - wheelPivot.w, transformed.z - wheelPivot.y);
+            transformed.x = wheelPivot.w + ct * steer.x + st * steer.y;
+            transformed.z = wheelPivot.y - st * steer.x + ct * steer.y;
+          }
+        }`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+        if (wheelPivot.x >= 0.0) {
+          float cs = cos(wheelSpin), sn = sin(wheelSpin);
+          objectNormal.yz = mat2(cs, sn, -sn, cs) * objectNormal.yz;
+          if (wheelPivot.z > 0.5) {
+            float st = sin(wheelSteer), ct = cos(wheelSteer);
+            objectNormal.xz = mat2(ct, -st, st, ct) * objectNormal.xz;
+          }
+        }`)
       .replace('#include <color_vertex>',
         // vColor became a vec4 in r180: initialise it as one when this three.js has the vec4 chunk
         `${V4 ? 'vColor = vec4(1.0);' : 'vColor = vec3(1.0);'}\n#ifdef USE_COLOR\nvColor.rgb *= color.rgb;\n#endif\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb *= mix(vec3(1.0), instanceColor.xyz, tint);\n#endif`);
   };
-  m.customProgramCacheKey = () => 'traffic-tint';
+  m.customProgramCacheKey = () => 'traffic-tint-wheel-spin-v1';
   if (SHARE) SHARED = m;
   return m;
 }
@@ -357,7 +497,7 @@ function vehiclePanelGeometry({ x, height: [y0, y1], length: [z0, z1] }, front) 
 export const busSignGeometry = () => vehiclePanelGeometry(busSigns.sides, busSigns.front);
 
 // Police variants and the team bus add parts to the same traffic bodies.
-const { definition: { lightbar, decal, models: specialModels } } = entries.find(({ definition }) => definition.id === SPECIAL_TRAFFIC_MODELS_ID);
+const { definition: { lightbar, decal, sedanKit, models: specialModels } } = entries.find(({ definition }) => definition.id === SPECIAL_TRAFFIC_MODELS_ID);
 const baseModel = {
   sedan: () => hatch(SEDAN),
   pickup: () => apePick(''),
@@ -365,7 +505,8 @@ const baseModel = {
   'city-bus': bus,
 };
 const heightAt = (height, roofRelative) => roofRelative ? SEDAN.height + height : height;
-export const LIGHTBARS = Object.fromEntries(specialModels.filter(model => model.lightbar).map(({ name, lightbar: { z, glow, roofRelative } }) =>
+const lightbarMount = model => model.lightbar ?? (model.base === 'sedan' ? sedanKit.lightbar : undefined);
+export const LIGHTBARS = Object.fromEntries(specialModels.map(model => [model.name, lightbarMount(model)]).filter(([, mount]) => mount).map(([name, { z, glow, roofRelative }]) =>
   [name, { y: heightAt(glow.y, roofRelative), z, x: glow.x }]));
 
 function addLightbar(builder, { height, z, halfWidth, roofRelative }) {
@@ -376,10 +517,12 @@ function addLightbar(builder, { height, z, halfWidth, roofRelative }) {
   builder.box(middle, halfWidth, y + baseHeight, y + coverTop, z - coverDepth, z + coverDepth, col(right));
 }
 
-function buildModel({ base, parts, lightbar }) {
+function buildModel(model) {
+  const { base, parts } = model, mount = lightbarMount(model);
   const builder = baseModel[base]();
   emitTrafficParts(builder, parts, SEDAN.height);
-  if (lightbar) addLightbar(builder, lightbar);
+  if (base === 'sedan') emitTrafficParts(builder, sedanKit.parts, SEDAN.height);
+  if (mount) addLightbar(builder, mount);
   return builder.geometry();
 }
 

@@ -16,10 +16,12 @@ const canonical = value => {
 // Includes preset order and every value from traffic.js before extraction.
 const bytes = JSON.stringify(Object.entries(presets).map(canonical));
 assert.equal(createHash('sha256').update(bytes).digest('hex'),
-  'ecc728e09465400a6e08dc59aa19ed6f51b8de93cceeae1122c796a6af8298f3');
+  '500f9ae78da7dba8ea41e9c5f32c1817073546b44f17bb01fe9d845edd31e64a');
 assert.equal(presets.panda.cols, presets.smart.cols);
 assert.equal(presets.vespa.cols, presets.vespaB.cols);
 assert.equal(presets.bus.circ, presets.teamBus.circ);
+assert.deepEqual(profile.presets.find(({ id }) => id === 'bus').colors.map(([color]) => color),
+  ['#f2c316', '#e47724', '#356f9f', '#25272b']);
 assert.equal(presets.polizia.circ, presets.carab.circ);
 assert.equal(presets.apeCrate.circ, presets.arrotino.circ);
 

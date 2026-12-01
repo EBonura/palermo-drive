@@ -9,7 +9,7 @@ import { createCompositionPreview } from './asset-inspector-composition.js';
 import { createFurnitureCatalog, createFurnitureMaterial } from '../src/props/street-furniture.js';
 import { treeDetail } from '../src/tree-detail.js';
 import { registerParkedVehicles } from '../src/props/parked-vehicles.js';
-import { buildParkedModels, makeMaterial as makeParkedMaterial } from '../assets/traffic/models.js';
+import { buildBusPreviewGeometry, busGlassGeometry, buildParkedModels, makeMaterial as makeParkedMaterial } from '../assets/traffic/models.js';
 import { buildRuntimePreview } from './asset-inspector-runtime.js';
 
 const el = id => document.getElementById(id);
@@ -50,6 +50,11 @@ registerParkedVehicles(catalog.registry, buildParkedModels, (model, geometry, ap
   models.set('parked-' + model, { geometry, material: materials.get(appearance) });
 });
 const generatedMs = performance.now() - generated;
+const busPalette = entries.find(({ definition }) => definition.id === 'traffic-presets').definition.presets
+  .find(({ id }) => id === 'bus').colors.map(([color], index) => [
+    ['AMAT Yellow', 'Orange', 'Blue', 'Black'][index] || `Color ${index + 1}`, color,
+  ]);
+let busPreviewGeometry, busPreviewGlass;
 const profileSummaries = {
   building: asset => asset.styles.length + ' facade styles | ' + asset.palettes.length + ' palettes',
   fence: asset => Object.keys(asset.wallKinds).length + ' wall types | ' + asset.panelStyles.length + ' panel styles',
@@ -120,7 +125,33 @@ function resolveProfile(asset) {
   if (!asset.profile || !asset.parameters) return asset;
   return resolveModel(asset, asset.parameters, (field, message) => { throw new Error(field + ': ' + message); });
 }
-const selectedAsset = () => catalog.registry.get(select.value, variant.value || undefined);
+const selectedAsset = () => catalog.registry.get(select.value,
+  select.value === 'public-traffic-bodies' ? undefined : variant.value || undefined);
+function showBusPreview(source, key, color) {
+  busPreviewGeometry ||= buildBusPreviewGeometry();
+  busPreviewGlass ||= busGlassGeometry();
+  const group = new THREE.Group(), paint = materials.get('traffic-paint');
+  busPreviewGeometry.setAttribute('wheelSpin', new THREE.InstancedBufferAttribute(new Float32Array([0]), 1));
+  busPreviewGeometry.setAttribute('wheelSteer', new THREE.InstancedBufferAttribute(new Float32Array([0]), 1));
+  const body = new THREE.InstancedMesh(busPreviewGeometry, paint, 1);
+  body.setColorAt(0, new THREE.Color(color)); body.frustumCulled = false; group.add(body);
+  const glass = new THREE.Mesh(busPreviewGlass, new THREE.MeshStandardMaterial({ color: '#b8d1d9', transparent: true,
+    opacity: 0.24, roughness: 0.3, depthWrite: false, side: THREE.DoubleSide }));
+  glass.renderOrder = 2; group.add(glass);
+  mesh = group; scene.add(group);
+  const box = new THREE.Box3().setFromObject(group), size = box.getSize(new THREE.Vector3()), extent = Math.max(size.length(), 0.25);
+  bounds = new THREE.Box3Helper(box, '#9ccaff'); bounds.visible = el('bounds').checked; scene.add(bounds);
+  el('bounds').disabled = false; el('colliders').disabled = true;
+  orbit.target.copy(box.getCenter(new THREE.Vector3())); camera.far = Math.max(100, extent * 4);
+  camera.position.copy(orbit.target).add(new THREE.Vector3(1.05, 0.7, 1.25).multiplyScalar(extent));
+  camera.updateProjectionMatrix(); orbit.update();
+  const vertices = busPreviewGeometry.attributes.position.count + busPreviewGlass.attributes.position.count;
+  metadata.textContent = [source, key + ' | ' + vertices + ' vertices | ' + vertices / 3 + ' triangles',
+    size.toArray().map(value => value.toFixed(2)).join(' × ') + ' m (X/Y/Z)', `City bus exterior | ${color} | shared body and glass geometry`,
+    'Three right-side doors | transparent glazing | simplified interior', '2 preview batches | traffic uses instancing',
+    'Catalog ' + manifest.hash.slice(0, 12)].join('\n');
+  render();
+}
 function show() {
   const version = ++displayVersion;
   const { source } = inspectable.find(entry => entry.definition.id === select.value);
@@ -213,6 +244,11 @@ function show() {
     });
     return;
   }
+  if (authoring.id === 'public-traffic-bodies') {
+    el('bounds').disabled = false;
+    showBusPreview(source, 'city-bus', variant.value || busPalette[0][1]);
+    return;
+  }
   if (!physicalModel && !component) {
     metadata.textContent = [
       source, key + ' | ' + profileSummaries[asset.category](asset),
@@ -288,7 +324,8 @@ function show() {
 function selectAsset() {
   editedAsset = undefined;
   const { definition } = inspectable.find(entry => entry.definition.id === select.value);
-  variant.replaceChildren(new Option('Base', ''), ...Object.keys(definition.variants ?? {}).map(id => new Option(id, id)));
+  variant.replaceChildren(new Option('Base', ''), ...Object.keys(definition.variants ?? {}).map(id => new Option(id, id)),
+    ...(definition.id === 'public-traffic-bodies' ? busPalette.map(([name, color]) => new Option(name, color)) : []));
   variant.disabled = variant.options.length < 2;
   show();
 }

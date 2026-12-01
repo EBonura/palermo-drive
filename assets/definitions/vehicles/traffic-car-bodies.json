@@ -4,10 +4,32 @@
     "id": "traffic-car-bodies",
     "category": "vehicle",
     "generator": "traffic-car-bodies",
+    "lids": {
+      "hoodRise": [0.15, 0.05], "trunkRise": [0.1, 0.03],
+      "seam": {"start": 0.82, "end": 0.85, "widthRatio": 0.88, "clearance": 0.002, "color": "#44464a"}
+    },
+    "hatchTrim": {
+      "doors": {
+        "ends": [0.16, 0.12], "split": 0.48, "clearance": 0.004,
+        "seam": {"sill": 0.39, "beltGap": 0.04, "halfWidth": 0.008, "thickness": 0.015, "color": "#222326"},
+        "handle": {"height": [-0.13, -0.09], "starts": [0.19, 0.16], "length": 0.14, "color": "#222326"},
+        "pillar": {"halfWidth": 0.04, "color": "#ffffff", "tint": 1}
+      },
+      "mirrorArm": {"bounds": [-0.08, 0.05, 0.1, 0.14, -0.17, -0.07], "color": "#222326"},
+      "markers": {
+        "front": [-0.12, 0.12, -0.24, -0.20], "rear": [-0.12, 0.12, -0.25, -0.21],
+        "offset": 0.031, "color": "#c68a3b"
+      },
+      "plates": {
+        "front": {"bounds": [-0.24, 0.24, 0.39, 0.48], "offset": 0.035, "color": "#e9e6d8"}
+      },
+      "exhaust": {"at": [0.43, 0.265], "length": 0.27, "radius": 0.035, "segments": 6, "color": "#a7aaae", "opening": "#151517"},
+      "hubSlots": {"count": 4, "orbit": 0.36, "halfLength": 0.1, "halfWidth": 0.055, "offset": 0.013, "color": "#222326"}
+    },
     "models": {
-      "panda": {"length": 3.65, "width": 1.64, "height": 1.55, "beltHeight": 0.9, "cabinRear": -1.72, "cabinFront": 0.42, "roofRear": -1.62, "roofFront": 0.12, "roofInset": 0.17, "wheelOverhang": 0.55, "wheelRadius": 0.29},
-      "punto": {"length": 4.06, "width": 1.69, "height": 1.48, "beltHeight": 0.88, "cabinRear": -1.78, "cabinFront": 0.62, "roofRear": -1.45, "roofFront": 0.18, "roofInset": 0.2, "wheelOverhang": 0.62, "wheelRadius": 0.3},
-      "smart": {"length": 2.69, "width": 1.56, "height": 1.55, "beltHeight": 0.92, "cabinRear": -1.25, "cabinFront": 0.62, "roofRear": -1.15, "roofFront": 0.38, "roofInset": 0.15, "wheelOverhang": 0.4, "wheelRadius": 0.27},
+      "panda": {"length": 3.65, "width": 1.64, "height": 1.55, "beltHeight": 0.9, "cabinRear": -1.72, "cabinFront": 0.42, "roofRear": -1.62, "roofFront": 0.12, "roofInset": 0.17, "wheelOverhang": 0.55, "wheelRadius": 0.29, "doors": 4},
+      "punto": {"length": 4.06, "width": 1.69, "height": 1.48, "beltHeight": 0.88, "cabinRear": -1.78, "cabinFront": 0.62, "roofRear": -1.45, "roofFront": 0.18, "roofInset": 0.2, "wheelOverhang": 0.62, "wheelRadius": 0.3, "doors": 4},
+      "smart": {"length": 2.69, "width": 1.56, "height": 1.55, "beltHeight": 0.92, "cabinRear": -1.25, "cabinFront": 0.62, "roofRear": -1.15, "roofFront": 0.38, "roofInset": 0.15, "wheelOverhang": 0.4, "wheelRadius": 0.27, "doors": 2},
       "sedan": {"length": 4.5, "width": 1.78, "height": 1.46, "beltHeight": 0.92, "cabinRear": -0.95, "cabinFront": 0.62, "roofRear": -0.62, "roofFront": 0.05, "roofInset": 0.22, "wheelOverhang": 0.85, "wheelRadius": 0.31, "trunk": true}
     }
   }

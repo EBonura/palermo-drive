@@ -33,14 +33,16 @@ function checkBounds(geometry, min, max, name) {
   }
 }
 for (const [name, x, y0, y1, z, previousVertices] of [
-  ['bus', 1.5, 0.02447174, 3.4, 5.97, 2268],
-  ['teamBus', 1.5, 0.02447174, 3.4, 5.97, 2700],
+  ['bus', 1.5, 0.02447174, 3.4, 5.981, 2268],
+  ['teamBus', 1.5, 0.02447174, 3.4, 5.981, 2700],
   ['van', 1.04, 0.02435855, 1.92, 2.265, 1284],
   ['taxi', 1.01, 0.02359734, 1.63, 2.29, 1572],
 ]) {
   const geometry = after[name];
   checkBounds(geometry, [-x, y0, -z], [x, y1, z], name);
-  assert.deepEqual(Object.keys(geometry.attributes).sort(), ['color', 'normal', 'position', 'tint']);
+  const expectedAttributes = name === 'bus' || name === 'teamBus'
+    ? ['color', 'normal', 'position', 'tint', 'wheelPivot'] : ['color', 'normal', 'position', 'tint'];
+  assert.deepEqual(Object.keys(geometry.attributes).sort(), expectedAttributes);
   assert.ok(geometry.attributes.position.count > previousVertices, `${name} exterior detail`);
 }
 const hash = data => createHash('sha256').update(data).digest('hex');
@@ -57,10 +59,10 @@ function surfaceColor(geometry, origin, direction) {
   const colors = geometry.attributes.color;
   return new THREE.Color(colors.getX(hit.face.a), colors.getY(hit.face.a), colors.getZ(hit.face.a)).getHexString();
 }
-assert.equal(surfaceColor(after.bus, [-3, 1.8, 4.325], [1, 0, 0]), '222326', 'right door center frame');
-assert.equal(surfaceColor(after.bus, [-3, 1.8, 4.05], [1, 0, 0]), '3b4650', 'right door panel');
-assert.equal(surfaceColor(after.bus, [3, 1.8, 4.05], [-1, 0, 0]), '27343d', 'left side remains a window');
-assert.equal(surfaceColor(after.teamBus, [-3, 1.8, 4.325], [1, 0, 0]), '222326', 'team bus inherits door frame');
+assert.equal(surfaceColor(after.bus, [-3, 1.8, 4.41], [1, 0, 0]), '222326', 'front door frame');
+for (const z of [4.64, 5.06]) assert.equal(surfaceColor(after.bus, [-3, 1.9, z], [1, 0, 0]), 'f1eedd', 'boarding arrow');
+for (const z of [-0.22, 0.37, -5.0, -4.45]) assert.equal(surfaceColor(after.bus, [-3, 1.82, z], [1, 0, 0]), 'd52b32', 'no-entry marking');
+assert.equal(surfaceColor(after.teamBus, [-3, 1.8, 4.41], [1, 0, 0]), '222326', 'team bus inherits door frame');
 assert.equal(surfaceColor(after.van, [2, 1.78, -1.5], [-1, 0, 0]), '222326', 'van cargo panel edge');
 assert.equal(surfaceColor(after.taxi, [2, 0.79, 0.3], [-1, 0, 0]), '222326', 'taxi door handle');
 assert.equal(surfaceColor(after.bus, [3, 0.5, -3.4], [-1, 0, 0]), '222326', 'bus wheel hub cap');
