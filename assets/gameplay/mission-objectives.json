@@ -1,0 +1,78 @@
+{
+  "states": [
+    "available",
+    "starting",
+    "active",
+    "paused",
+    "completed",
+    "failed",
+    "cancelled"
+  ],
+  "objectiveTypes": {
+    "reach-location": {
+      "distanceThreshold": 12,
+      "timed": false,
+      "labelIt": "Raggiungi la destinazione",
+      "labelEn": "Reach the location"
+    },
+    "collect-item": {
+      "distanceThreshold": 8,
+      "timed": false,
+      "labelIt": "Raccogli gli oggetti",
+      "labelEn": "Collect items"
+    },
+    "deliver-item": {
+      "distanceThreshold": 12,
+      "timed": false,
+      "labelIt": "Consegna il carico",
+      "labelEn": "Deliver the item"
+    },
+    "timed-objective": {
+      "distanceThreshold": 12,
+      "timed": true,
+      "labelIt": "Completa entro il tempo limite",
+      "labelEn": "Complete within time limit"
+    },
+    "complete-interaction": {
+      "distanceThreshold": 6,
+      "timed": false,
+      "labelIt": "Completa l'interazione",
+      "labelEn": "Complete interaction"
+    },
+    "return-to-start": {
+      "distanceThreshold": 14,
+      "timed": false,
+      "labelIt": "Torna al punto di partenza",
+      "labelEn": "Return to start"
+    }
+  },
+  "rewardPresets": {
+    "standard-delivery": {
+      "baseReward": 35,
+      "timeBonusPerSecond": 0,
+      "completionBonus": 0,
+      "failurePenalty": 0,
+      "currency": "EUR",
+      "labelIt": "Consegna standard",
+      "labelEn": "Standard delivery"
+    },
+    "timed-bonus": {
+      "baseReward": 40,
+      "timeBonusPerSecond": 1.5,
+      "completionBonus": 15,
+      "failurePenalty": 5,
+      "currency": "EUR",
+      "labelIt": "Bonus a tempo",
+      "labelEn": "Timed bonus"
+    },
+    "collection-complete": {
+      "baseReward": 30,
+      "perItemReward": 5,
+      "completionBonus": 20,
+      "failurePenalty": 0,
+      "currency": "EUR",
+      "labelIt": "Raccolta completata",
+      "labelEn": "Collection complete"
+    }
+  }
+}
