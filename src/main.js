@@ -1,5 +1,5 @@
-import './gl-recorder.js';   // first of all: with ?glrec it wraps the WebGL contexts before any is made (it does nothing without the parameter)
-import { canvasStats } from './canvas-tally.js';   // first of all: notes every canvas, for the ?coords box
+import './diagnostics/gl-recorder.js';   // first of all: with ?glrec it wraps the WebGL contexts before any is made (it does nothing without the parameter)
+import { canvasStats } from './diagnostics/canvas-tally.js';   // first of all: notes every canvas, for the ?coords box
 import { onViewport } from './viewport.js';
 import { prewarmAudio } from './audio-recover.js';   // first: wraps AudioContext so every context the game makes is resumed when the page comes back (phones)
 import { SHADE, CHUNKS0 } from './shading.js';   // cheaper shader chunks, before anything compiles (src/shading.js)
@@ -45,7 +45,7 @@ import { createTapes } from './tapes.js'; // cassette tapes to collect, each pla
 import { createSea } from './sea.js';
 import { createRadio } from './radio.js';
 import { POI_SPOTS } from './pub-places.js';
-import { createCoords } from './coords.js'; // ?coords or Options: position on screen for bug reports (src/coords.js)
+import { createCoords } from './diagnostics/coords.js'; // ?coords or Options: position on screen for bug reports (src/diagnostics/coords.js)
 import { createWalletHud } from './wallet-hud.js'; // the money you hold, always on the street (src/wallet-hud.js)
 import { garage as wallet } from './garage.js';
 import { createHitPop } from './hit-pop.js'; // the reward floating up from the hit point (src/hit-pop.js)
@@ -874,7 +874,7 @@ function showKeyHint() {
 }
 const params = new URLSearchParams(location.search);
 if (params.has('footdebug')) import('./foot-debug.js').then(m => { footDebug = m.createFootDebug({ scene, groundY, props: propsApi, camera }); }).catch(e => console.warn('[footdebug]', e));
-if (params.has('bench')) try { performance.setResourceTimingBufferSize(4000); } catch (e) { /* the default of 250 files then */ }   // the bench reads the browser's record of every file to say what the loading was spent on (src/bench.js)
+if (params.has('bench')) try { performance.setResourceTimingBufferSize(4000); } catch (e) { /* the default of 250 files then */ }   // the bench reads the browser's record of every file to say what the loading was spent on (src/diagnostics/bench.js)
 horn = createHorn({ keys, car, getVolume: () => game.settings.volume ?? 0.8 });
 // Game audio starts inside the user's tap: the shell dispatches 'pd-gesture' on the title tap, Drive and Resume (src/ui.js gesture(), which also calls vehicle.unlockAudio; the radio listens to the event too),
 // and the horn's own context is made here as well, so that the first honk does not create it outside a gesture.
@@ -947,11 +947,11 @@ const lean = params.get('engine') !== 'off' ? createLeanEngine({ renderer, scene
 renderer.compile(scene, camera); // [perf pass] issue every program link up front so the driver compiles them in parallel instead of one by one on first use
 // and the ones that arrive later (a tile's bridge or fence, a mission's beams, the shadow pass's depth programs, the drink shader) are linked when they join the scene, not at their first draw; ?warm=off for comparing
 if (params.get('warm') !== 'off') { const warm = createWarm({ renderer, scene, camera, prewash: dayNight.prewash }); warm.warmDepth(); warm.warmLate(); hooks.prep = warm.prepare; hooks.initTex = t => renderer.initTexture(t);   /* initTex: a texture sent to the GPU now, not at its first draw (src/pubs.js) */ drunk.warm(renderer); if (window.game) window.game.warm = warm; }
-// ?bench: the device measures itself and shows the numbers (src/bench.js, docs/PERF.md). A file of its own that only this link fetches: without the parameter nothing of it loads or runs.
-if (params.has('bench')) import('./bench.js').then(m => m.runBench({ game, renderer, scene, camera, vehicle, world, lean, cutoutsLast, canvasStats, roadVerts, CHUNKS0: SHADE && CHUNKS0, sys: { traffic, pedestrians, world, dayNight, clouds, weather, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }));
-// ?rec: the stutter recorder (src/rec.js, docs/PERF.md). Also a file of its own that only this link fetches. `rec` stays null without the parameter: the loop below then does what it always did.
+// ?bench: the device measures itself and shows the numbers (src/diagnostics/bench.js, docs/PERF.md). A file of its own that only this link fetches: without the parameter nothing of it loads or runs.
+if (params.has('bench')) import('./diagnostics/bench.js').then(m => m.runBench({ game, renderer, scene, camera, vehicle, world, lean, cutoutsLast, canvasStats, roadVerts, CHUNKS0: SHADE && CHUNKS0, sys: { traffic, pedestrians, world, dayNight, clouds, weather, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }));
+// ?rec: the stutter recorder (src/diagnostics/rec.js, docs/PERF.md). Also a file of its own that only this link fetches. `rec` stays null without the parameter: the loop below then does what it always did.
 let rec = null;
-if (params.has('rec')) import('./rec.js').then(m => { rec = m.startRec({ game, renderer, camera, vehicle, world, perf, T, district: (x, z) => townAt(x, z) || areaAt(x, z) || 'Palermo', sys: { traffic, pedestrians, world, dayNight, clouds, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }); });
+if (params.has('rec')) import('./diagnostics/rec.js').then(m => { rec = m.startRec({ game, renderer, camera, vehicle, world, perf, T, district: (x, z) => townAt(x, z) || areaAt(x, z) || 'Palermo', sys: { traffic, pedestrians, world, dayNight, clouds, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }); });
 // The loading screen stays up until everything the first view can see is built (world.visiblePending() is 0 for two frames), so the title
 // never shows tiles popping in; the rest of the ring keeps building behind it. The flyover clock holds at 0 meanwhile (a moving camera
 // would bring new tiles into view), and world.hurry lets the streamer use most of each frame while the screen is covered. The wait is

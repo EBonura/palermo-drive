@@ -691,11 +691,11 @@ Tile JSON was not the problem (2 to 6 MB resident), so the parsed-tile LRU staye
 
 **What is still big.** GPU: facade atlas 78 (235 layers of 256 x 256 with mips), shadow maps 48, crowd atlas 15, drawing buffer at ratio 2 about 140 by estimate. Visited landmark textures stay cached, up to about 100 by adding up their sizes: bounded, not a leak. Vertex format: 48 bytes per building vertex, of which normals and colours could shrink (touches shaders, needs the image comparison). A baked compressed atlas would be the largest single saving, and would change pixels. The motorway sign atlas is a 2048 x 2048 canvas (16) that is drawn on as signs appear, so it keeps its canvas.
 
-## The phone measures itself (`?bench`, `src/bench.js`)
+## The phone measures itself (`?bench`, `src/diagnostics/bench.js`)
 
 Every number above this section comes from an M3 Max, whose GPU never limits, so none of them says how a phone's frame splits between the game's code, draw calls, vertices, pixels and shadows. `https://ebonura.github.io/palermo-drive/?bench` makes the device measure it: open the link, leave the phone alone for about five minutes, then screenshot the four result pages (buttons `1 places`, `2 limits`, `3 costs`, `4 rest`) or press `Copy JSON`. Nothing is sent anywhere; the last result is kept in `localStorage`, and a reload within 20 minutes shows it again instead of running (Safari reloads a heavy tab when you come back from another app). If the page dies during a run, the next load says at which step and shows what it had.
 
-Nothing changes for players: `main.js` imports `src/bench.js` only when the address has `bench`, and the production build keeps it as a file of its own next to the bundle (`js/bench.<hash>.js`, see `tools/build/build.mjs`), so nobody else downloads it. The variants it switches exist only inside it, to measure. Several change the picture; none is an option of the game. Its runs stay out of the play stats (`src/playlog.js`).
+Nothing changes for players: `main.js` imports `src/diagnostics/bench.js` only when the address has `bench`, and the production build keeps it as a file of its own next to the bundle (`js/bench.<hash>.js`, see `tools/build/build.mjs`), so nobody else downloads it. The variants it switches exist only inside it, to measure. Several change the picture; none is an option of the game. Its runs stay out of the play stats (`src/playlog.js`).
 
 **Why it is ordered the way it is.** The first run on the slowest phone we have (Android 10, Chrome 131, Mali-G72, 8 cores, 4 GB; 11 Nov 2026, the first version of this file) took 5:48 where four minutes were promised and measured Quattro Canti alone: the other six places were skipped for time and so was the reload without MSAA. Quattro Canti was still not ready after a wait of 49 s, each variant took 5 to 13 s, and the night wash took 157 s by itself. What nobody could do without, the plain figures of the seven places, was what got lost. So the run now has one budget, 300 s from the tap to the last page (`TOTAL` at the top of the file), and spends it in the order of what must not be lost.
 
@@ -747,7 +747,7 @@ When the first pass is done and time is left, the variants the noise hid (under 
 
 **Second page loads.** MSAA is a context attribute and cannot change in a page, so the run ends with a reload at `?aa=0` that goes back to the first place, repeats its reading by day and puts it next to the one from the first load, with the crowd of each (a pair whose crowds differ by more than a tenth is marked as not a fair one). It is a measurement: the page it loads is never offered to anyone.
 
-**Adding a variant** is one line in one of two tables in `src/bench.js`.
+**Adding a variant** is one line in one of two tables in `src/diagnostics/bench.js`.
 
 A thing that can be switched in the running page goes in `VARIANTS`: an id (its key in the JSON), a label of at most 24 characters, and a function that makes the change and returns its undo (or a string saying why it cannot be done here):
 
@@ -809,7 +809,7 @@ The drive line of page 1 also gives the game's code averaged over the whole driv
 
 ### The draw, taken apart on the phone (24 Nov 2026)
 
-Under each `code at` line of page 2 the bench gives `its draw`: ms a frame of `renderer.render` in the draws that begin a run of one material, in those that repeat the material before them, in the cull and whatever else runs in `scene.onBeforeRender`, in the shadow pass, and the remainder (three walking the scene, the sort, the matrices). It is clocked on frames of its own (`anatomy` in `src/bench.js`), with a clock round every draw, so read it as shares.
+Under each `code at` line of page 2 the bench gives `its draw`: ms a frame of `renderer.render` in the draws that begin a run of one material, in those that repeat the material before them, in the cull and whatever else runs in `scene.onBeforeRender`, in the shadow pass, and the remainder (three walking the scene, the sort, the matrices). It is clocked on frames of its own (`anatomy` in `src/diagnostics/bench.js`), with a clock round every draw, so read it as shares.
 
 ### What a GL call costs (`calls1k`, `calls3k`, 24 Nov 2026)
 
@@ -934,7 +934,7 @@ An earlier run of 24 pairs at Quattro Canti at noon, in a busier stretch, read 0
 
 ### Switches for measuring
 
-`?draw=off` leaves all the parts out (the path as it was), `?draw=tree,quick` keeps only the parts named (`first` is the fourth, see below). While the game runs, `game.lean.draw.tree`, `.quick`, `.uni` and `.first` set to `false` turn a part off and `true` back on (the object `createLeanEngine` returns has them, so `src/bench.js` can flip them through the `lean` it is given; a part left out in the address stays out). In `gpucost.mjs`: `--v draw0` is the old path, `tree0`, `quick0`, `uni0` and `first0` one part off. `drawcpu.mjs --ab all,tree,quick,uni,first` times them in one page; the bench's variant for the fourth is `first0`.
+`?draw=off` leaves all the parts out (the path as it was), `?draw=tree,quick` keeps only the parts named (`first` is the fourth, see below). While the game runs, `game.lean.draw.tree`, `.quick`, `.uni` and `.first` set to `false` turn a part off and `true` back on (the object `createLeanEngine` returns has them, so `src/diagnostics/bench.js` can flip them through the `lean` it is given; a part left out in the address stays out). In `gpucost.mjs`: `--v draw0` is the old path, `tree0`, `quick0`, `uni0` and `first0` one part off. `drawcpu.mjs --ab all,tree,quick,uni,first` times them in one page; the bench's variant for the fourth is `first0`.
 
 ### Smells met on the way (not touched)
 
@@ -1066,7 +1066,7 @@ The canvas hands over one texture a frame in every row. Night is the parked row.
 
 **Not measured here.** `desynchronized` reads back `false` in headless Chrome and `powerPreference` changes no count (`?ctx=desync`, `?ctx=hp`, `?ctx=lp` are for a phone run; none is shipped).
 
-## Where the stutters are (`?rec`, `src/rec.js`)
+## Where the stutters are (`?rec`, `src/diagnostics/rec.js`)
 
 `?bench` says what a place costs on average; a stutter is one frame, and it happens while someone plays. `?rec` is for that. Open the game with `?rec` in the address (for the old Android phone `https://ebonura.github.io/palermo-drive/?rec`, add `&play` to skip the title), play as usual for as long as the stutters take to show, tap the red REC pill, tap Stop, then Copy JSON and paste it into the chat (or Save file, where the paste is too big for the keyboard). Nothing is sent anywhere. A tab Safari evicts and reloads keeps the last recording in localStorage: the panel then offers Copy previous. Without `?rec` the file is not fetched and the game runs as before (the production build keeps it out of the bundle, as it does `bench.js`).
 
@@ -1091,7 +1091,7 @@ So the recorder costs about 0.4 ms a frame at CPU x4 (5 %), and at CPU x1 less t
 
 ## Shader programs compiled during play (`tools/perf/shaders.mjs`, `src/warm.js`)
 
-A `?rec` recording on a Mac showed a 70 ms draw with `p+1` while driving and a new program at the start of play. three.js links a program the first time a material is drawn with a new combination (material, instancing, what the geometry carries, lights, fog, shadow receive) and the frame waits for it; on the old Android phone and the iPhone X that costs far more. `tools/perf/shaders.mjs` hooks `linkProgram` and lists every program made after the loading screen lifts, with the phase (title, start, a spot of `src/bench.js`, the clock round 24 hours, horn, NOS, drinks, Garage, one mission of each kind), what differs from the nearest program of its name and, with `?debug`, the material and object. A program linked inside `renderer.compile` is marked AHEAD, the rest AT DRAW. `--pre` lists the ones made while loading, `--q warm=off` runs without `src/warm.js`, `--loadtime N [--cpu 4]` times the loading screen.
+A `?rec` recording on a Mac showed a 70 ms draw with `p+1` while driving and a new program at the start of play. three.js links a program the first time a material is drawn with a new combination (material, instancing, what the geometry carries, lights, fog, shadow receive) and the frame waits for it; on the old Android phone and the iPhone X that costs far more. `tools/perf/shaders.mjs` hooks `linkProgram` and lists every program made after the loading screen lifts, with the phase (title, start, a spot of `src/diagnostics/bench.js`, the clock round 24 hours, horn, NOS, drinks, Garage, one mission of each kind), what differs from the nearest program of its name and, with `?debug`, the material and object. A program linked inside `renderer.compile` is marked AHEAD, the rest AT DRAW. `--pre` lists the ones made while loading, `--q warm=off` runs without `src/warm.js`, `--loadtime N [--cpu 4]` times the loading screen.
 
 Found, before the change (a desktop Chrome, no `?time` so dusk is crossed): the shadow pass's own depth programs (three makes a MeshDepthMaterial for each side, map, alpha test and instancing: 3 to 5 of them in the first seconds of the title or of play); the cut-out and textured landmark materials of the Quattro Canti and Porta Nuova when their tile builds; bridge and tunnel materials (`struct_`, concrete with `aConc`, a transparent night-kit one) and fences (`wallTex`) on a first visit to a tile that has them (Viale Regione, the dump); supermarket props; the market stalls and signs that join the scene near a spot; the mission beams (instanced `MeshBasic`) and the signal-lamp props; the screen shader of the first drink (a 1 s freeze risk); about 22 programs on entering the Garage. The day to night change made none: `src/daynight.js` already links its night materials at load.
 
@@ -1176,7 +1176,7 @@ node tools/perf/benchrun.mjs --webkit --root <dist> --out <dir> [--q 'bs=qc&bv=s
 ```
 `measure.mjs --root <source tree> --cdn <dir with three@r160>` measures the old layout (how the baseline was taken: `git archive bd6bf5f`).
 
-## The recorder (`?glrec`, `src/gl-recorder.js`)
+## The recorder (`?glrec`, `src/diagnostics/gl-recorder.js`)
 
 For a phone whose GPU process dies (24 Nov 2026: a Galaxy A13 5G, Mali-G57, lost its context three times to a crash inside the Mali driver with the phone short of memory). With `?glrec` in the address every heavy WebGL call is noted with its size and the time it took: texture and buffer uploads, storage, render buffers, shader compiles, program links. `window.__glrec.summary()` gives the memory asked of the GPU now and at its peak, a sample of it twice a second, the 25 largest allocations, every call over 30 ms, and at each lost context the totals at that moment with the last 80 calls before it. Sizes are what the page asked for, from the formats: a driver may hold more. Draw calls are not wrapped. Without the parameter the file does nothing.
 

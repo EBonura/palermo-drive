@@ -62,10 +62,11 @@ const entrySrc = DATA_MODE === 'bin'
 // game imports them dynamically only for their query modes, so ordinary players
 // never download them and the application bundle does not absorb the dashboard.
 const sideFiles = {};
-const sideEntries = { bench: 'src/bench.js', rec: 'src/rec.js' };
-for (const [side, rel] of Object.entries(sideEntries)) {
-  if (!fs.existsSync(path.join(ROOT, rel))) continue;
-  const code = esbuild.transformSync(fs.readFileSync(path.join(ROOT, rel), 'utf8'), { minify: flag('minify', 'true') !== 'false', format: 'esm', target: ['chrome90', 'safari15', 'firefox90'], charset: 'utf8' }).code;
+for (const side of ['bench', 'rec']) {
+  // --src can build an archived checkout from before the diagnostics move.
+  const entry = [path.join(ROOT, 'src', 'diagnostics', side + '.js'), path.join(ROOT, 'src', side + '.js')].find(file => fs.existsSync(file));
+  if (!entry) continue;
+  const code = esbuild.transformSync(fs.readFileSync(entry, 'utf8'), { minify: flag('minify', 'true') !== 'false', format: 'esm', target: ['chrome90', 'safari15', 'firefox90'], charset: 'utf8' }).code;
   sideFiles[side] = `${side}.${hash(Buffer.from(code))}.js`; fs.writeFileSync(path.join(OUT, 'js', sideFiles[side]), code);
 }
 

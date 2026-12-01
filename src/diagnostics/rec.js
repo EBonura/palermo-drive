@@ -8,7 +8,7 @@
 // `why` is one word per stutter: shader (programs grew and the code took at least 30 % of the gap), the system with the most time when the game's code took at least half of it, outside (the main thread was busy for at least 30 % of the gap with something the loop does not count:
 // a long animation frame, or the frame starting late, see `lag` and `loaf`), gc (heap drop), gpu (the fence was late), else wait (nothing the recorder can see: with no long animation frames, as in Safari, other page code lands here too; or the GPU process or the display held the frame). The Chrome long-animation-frame entries (long tasks where that is all there is) that overlap the gap are attached with their scripts: invoker, source file, function, character position.
 // Recording itself costs a few wrapped calls and one fence a frame; the summary's `self` says how much (the game ms of a frame with and without ?rec: docs/PERF.md).
-// Like src/bench.js this file has no imports: everything comes from main.js through startRec(), and the production build keeps it out of the bundle (tools/build/build.mjs). Without ?rec none of it loads.
+// Like src/diagnostics/bench.js this file has no imports: everything comes from main.js through startRec(), and the production build keeps it out of the bundle (tools/build/build.mjs). Without ?rec none of it loads.
 
 const KEY = 'palermoDrive.rec.v1';           // the recording of this session (written when the page goes away or at Stop); at the next start it moves to KEY + '.last'
 const N = 120000;                             // rows kept: 20 minutes at 100 frames a second, more at 60 (the oldest rows go first)
@@ -25,7 +25,7 @@ const LEGEND = {
   prog: 'the programs that the frame before and this frame made, as material type, material name, four hex digits of the program key', progs: 'every frame in the recording that made a shader program (up to 40): [seconds, state, names]',
   w: 'world streaming at that frame: [visible tiles still pending, building jobs, downloads, tiles built]', pos: 'x, z in metres (the city origin is Quattro Canti), speed in km/h', d: 'district', st: 'state: title, play, pause, garage',
   loaf: 'Chrome long-animation-frame entries overlapping the gap: s start (s), d ms, rs ms to the start of rendering, scr scripts [ms, invoker, index in files, function, char position]', tl: 'timeline, one entry a second from tl.t0: fps drawn frames, worst longest interval ms, game mean game ms, n stutters, st state (0 title, 1 play, 2 pause, 3 garage)',
-  why: 'shader, a system name, outside (the main thread was busy with something else), gc, gpu (the GPU was late) or wait (nothing the recorder can see: other page code where the browser gives no long animation frames, the GPU process or the display held the frame); see the head of src/rec.js', files: 'source files of the loaf scripts, by index', summary: 'late: % of frames that began while the GPU was still on the one before; why: stutters by cause', rule: `drawn frame, interval >= ${MIN_MS} ms and > ${RATIO} x the median of the drawn frames within ${WIN} s either side, page not hidden in the gap`,
+  why: 'shader, a system name, outside (the main thread was busy with something else), gc, gpu (the GPU was late) or wait (nothing the recorder can see: other page code where the browser gives no long animation frames, the GPU process or the display held the frame); see the head of src/diagnostics/rec.js', files: 'source files of the loaf scripts, by index', summary: 'late: % of frames that began while the GPU was still on the one before; why: stutters by cause', rule: `drawn frame, interval >= ${MIN_MS} ms and > ${RATIO} x the median of the drawn frames within ${WIN} s either side, page not hidden in the gap`,
 };
 
 export function startRec(E) {
@@ -40,7 +40,7 @@ export function startRec(E) {
   let n = 0, running = true, stoppedAt = 0;
   const F = { LATE: 1, HID: 2, GC: 4, TP: 8, CAP: 16 };   // flag bits; the state is in bits 6 and 7
 
-  // ---------- the game's code by system: the calls main.js makes each frame, timed where they are called (the same list as src/bench.js)
+  // ---------- the game's code by system: the calls main.js makes each frame, timed where they are called (the same list as src/diagnostics/bench.js)
   const acc = new Float64Array(NS);
   const wrap = (o, k, i) => { const f = o && o[k]; if (typeof f !== 'function') return; o[k] = function (a, b, c, d) { const t = now(); try { return f.call(this, a, b, c, d); } finally { acc[i] += now() - t; } }; };
   const I = Object.fromEntries(SYS.map((s, i) => [s, i]));
