@@ -32,6 +32,7 @@ const QUERY = arg('query', 'debug&fixres') + (GAMEPLAY_MODES ? '&footperf' : '')
 const OUT = arg('out', '');
 const SETTLE = +arg('settle', 6000);
 const VSYNC = process.argv.includes('--vsync');
+const WARM_CACHE = process.argv.includes('--warm-cache');
 const STARTUP_ONLY = process.argv.includes('--startup-only') || arg('startup-only', 'false') === 'true';
 
 const NETS = { // Lighthouse-style presets, bytes/s
@@ -41,7 +42,8 @@ const NETS = { // Lighthouse-style presets, bytes/s
   '3g': { latency: 300, down: 0.4e6 / 8, up: 0.4e6 / 8 },
 };
 const URL_ARG = arg('url', '');   // --url https://host/path/ measures a live site instead of a local folder (wire bytes from CDP)
-const { server, stats, port: PORT } = URL_ARG ? { server: { close() {} }, stats: { requests: 0, bytes: 0, rawBytes: 0, files: [] }, port: 0 } : await startServer(ROOT, CDN);
+if (WARM_CACHE && URL_ARG) throw new Error('--warm-cache requires the local benchmark server');
+const { server, stats, port: PORT } = URL_ARG ? { server: { close() {} }, stats: { requests: 0, bytes: 0, rawBytes: 0, files: [] }, port: 0 } : await startServer(ROOT, CDN, { cache: WARM_CACHE });
 
 const browser = await puppeteer.launch({
   executablePath: CHROME, headless: true,
@@ -135,7 +137,10 @@ await page.evaluateOnNewDocument(() => {
         if (m.firstGLCommand == null) { m.firstGLCommand = performance.now(); mark('first-webgl-draw-command'); }
         if (m.loadingGone != null && m.firstGLCommandAfterLoading == null) {
           m.firstGLCommandAfterLoading = performance.now(); mark('first-webgl-draw-command-after-loading');
-          if (window.game?.state === 'play') mark('first-draw-command-in-play-state');
+        }
+        if (m.loadingGone != null && m.events['first-draw-command-in-play-state'] == null &&
+            document.getElementById('pd-ui')?.dataset.st === 'play') {
+          mark('first-draw-command-in-play-state');
         }
         return original.apply(this, args);
       };
@@ -155,6 +160,17 @@ await page.evaluateOnNewDocument(() => {
   setTimeout(probeWorld, 250);
 });
 
+const target = `${URL_ARG ? URL_ARG.replace(/\/?$/, '/') : `http://127.0.0.1:${PORT}/` }?${QUERY}${PROFILE === 'phone' ? '&touch' : ''}`;
+async function loadGame() {
+  await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 300000 });
+  await page.waitForFunction(() => window.__m && window.__m.loadingGone != null, { timeout: 600000, polling: 200 });
+}
+if (WARM_CACHE) {
+  await loadGame();
+  await page.goto('about:blank');
+  stats.requests = stats.bytes = stats.rawBytes = stats.files.length = 0;
+  logs.length = errors.length = 0;
+}
 const t0 = Date.now();
 if (URL_ARG) { // account bytes from the network layer
   const reqs = new Map();
@@ -162,8 +178,7 @@ if (URL_ARG) { // account bytes from the network layer
   cdp.on('Network.requestWillBeSent', e => reqs.set(e.requestId, e.request.url));
   cdp.on('Network.loadingFinished', e => { const u = reqs.get(e.requestId) || '?'; stats.requests++; stats.bytes += e.encodedDataLength; stats.rawBytes += e.encodedDataLength; stats.files.push([new URL(u).pathname.replace(/^\/palermo-drive/, ''), e.encodedDataLength, e.encodedDataLength]); });
 }
-await page.goto(`${URL_ARG ? URL_ARG.replace(/\/?$/, '/') : `http://127.0.0.1:${PORT}/`}?${QUERY}${PROFILE === 'phone' ? '&touch' : ''}`, { waitUntil: 'domcontentloaded', timeout: 300000 });
-await page.waitForFunction(() => window.__m && window.__m.loadingGone != null, { timeout: 600000, polling: 200 });
+await loadGame();
 const tReadyWall = Date.now() - t0;
 await new Promise(r => setTimeout(r, SETTLE)); // let async work (photo facades, audio) finish
 
@@ -307,6 +322,7 @@ const jsHeapMB = +(metrics.JSHeapUsedSize / 1048576).toFixed(1);
 const byKind = {};
 for (const [u, wire, raw] of stats.files) { const k = u.endsWith('.js') || u.endsWith('.mjs') ? 'js' : /\.(png|jpg|svg)$/.test(u) ? 'img' : /\.(woff2)$/.test(u) ? 'font' : /\.(wav|ogg|mp3)$/.test(u) ? 'audio' : u.endsWith('.html') ? 'html' : 'other'; (byKind[k] ||= { wire: 0, raw: 0, n: 0 }); byKind[k].wire += wire; byKind[k].raw += raw; byKind[k].n++; }
 const report = {
+  cache: WARM_CACHE ? 'primed' : 'fresh-process',
   label: LABEL, root: path.relative(process.cwd(), ROOT) || '.', profile: PROFILE, net: NET, cpuThrottle: CPU, query: QUERY, startupOnly: STARTUP_ONLY,
   environment: { os: `${os.platform()} ${os.release()} ${os.arch()}`, cpu: os.cpus()[0]?.model || null, logicalProcessors: os.cpus().length,
     ramGB: +(os.totalmem() / 1073741824).toFixed(1), freeRamGBAtEnd: +(os.freemem() / 1073741824).toFixed(1), chrome: await browser.version(), three, commit, device },

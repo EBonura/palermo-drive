@@ -237,7 +237,10 @@ async function falseCulls(points) {
 // Runs in the page: 14 m/s along Via Maqueda, Via Ruggero Settimo and Via della Liberta; frame intervals and the time inside renderer.render.
 async function driveRoute(seconds) {
   const g = window.game, r = g.renderer, W = [[38.115684, 13.36146], [38.1199, 13.3573], [38.1247846, 13.3559943], [38.1387821, 13.3465045]].map(p => g.proj(p[0], p[1]));
-  const rend = [], gaps = []; let tris = 0, calls = 0, seg = 0, u = 0, last = performance.now(), cur = 0;
+  const rend = [], gaps = [], tileEvents = []; let tris = 0, calls = 0, seg = 0, u = 0, last = performance.now(), cur = 0;
+  const start = last;
+  const stopWatching = g.world.onTile((kind, tile) => tileEvents.push({ kind, key: tile.k, ms: performance.now() - start }));
+  const initialTiles = tileEvents.length;
   const orig = r.render; r.render = function (a, b) { const t = performance.now(); orig.call(this, a, b); cur = performance.now() - t; };
   const end = last + seconds * 1000;
   await new Promise(res => { const f = () => {
@@ -249,12 +252,14 @@ async function driveRoute(seconds) {
     requestAnimationFrame(f);
   }; requestAnimationFrame(f); });
   r.render = orig;
+  stopWatching();
   const pc = (a, p) => [...a].sort((x, y) => x - y)[Math.floor(a.length * p)];
   return { frames: gaps.length, fps: +(gaps.length * 1000 / gaps.reduce((sum, gap) => sum + gap, 0)).toFixed(1),
     renderP50: +pc(rend, 0.5).toFixed(2), renderP95: +pc(rend, 0.95).toFixed(2), renderMax: +Math.max(...rend).toFixed(1),
     gapP50: +pc(gaps, 0.5).toFixed(1), gapP95: +pc(gaps, 0.95).toFixed(1), gapP99: +pc(gaps, 0.99).toFixed(1),
     gapMax: +Math.max(...gaps).toFixed(1), over33: gaps.filter(x => x > 33.4).length, over50: gaps.filter(x => x > 50).length,
-    tris: Math.round(tris / gaps.length), calls: Math.round(calls / gaps.length),
+    tris: Math.round(tris / gaps.length), calls: Math.round(calls / gaps.length), initialTiles,
+    tileEvents: tileEvents.slice(initialTiles), streaming: g.world.stats(),
     lean: g.lean ? { rebuilds: g.lean.stats().rebuilds, refreshes: g.lean.stats().refreshes, rasterMs: +g.lean.stats().rasterMs.toFixed(0) } : null };
 }
 
@@ -407,20 +412,53 @@ else if (MODE === 'look') {
   }
   await browser.close();
 }
-else if (MODE === 'drive') {
-  const A = await launch(), B = await launch(), rs = [];
+else if (MODE === 'drive' || MODE === 'drive-solo') {
   const run = async (browser, sourcePort, extra) => {
     const page = await open(browser, sourcePort, 'qc', extra); const cdp = await page.createCDPSession(); await cdp.send('Performance.enable'); await sleep(SETTLE);
+    const record = MODE === 'drive-solo' && new URLSearchParams(extra).has('rec');
+    if (record) await page.waitForFunction(() => window.__pdRec?.running, { timeout: 10000 });
     if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
     await sleep(3000);
     const metric = async m => (await cdp.send('Performance.getMetrics')).metrics.find(x => x.name === m).value;
+    const profile = !!arg('cpu-profile', '');
+    const workers = profile ? await Promise.allSettled(page.workers().map(async worker => {
+      await worker.client.send('Profiler.enable');
+      await worker.client.send('Profiler.start');
+      return worker;
+    })) : [];
+    if (profile) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.start'); }
     const t0 = await metric('TaskDuration');
     const R = await page.evaluate(driveRoute, +arg('seconds', 60));
-    const t1 = await metric('TaskDuration'); await page.close();
-    return { ...R, main: (t1 - t0) * 1000 / R.frames };
+    const t1 = await metric('TaskDuration');
+    const cpu = profile ? summarize((await cdp.send('Profiler.stop')).profile, R.frames) : undefined;
+    const workerCpu = profile ? await Promise.all(workers.map(async result => {
+      if (result.status === 'rejected') return { unavailable: String(result.reason) };
+      const { value: worker } = result;
+      try {
+        return { url: worker.url(), ...summarize((await worker.client.send('Profiler.stop')).profile, R.frames) };
+      } catch (error) {
+        return { url: worker.url(), unavailable: error.message };
+      }
+    })) : undefined;
+    const recording = record ? await page.evaluate(() => {
+      window.__pdRec.stop();
+      return JSON.parse(window.__pdRec.json());
+    }) : undefined;
+    await page.close();
+    return { ...R, main: (t1 - t0) * 1000 / R.frames, cpu, workerCpu, recording };
   };
-  for (let k = 0; k < RUNS; k++) { const [a, b] = await Promise.all([run(A, port, QA), run(B, srvB ? srvB.port : port, Q)]); rs.push({ a, b }); console.log('run', k, 'before', JSON.stringify(a)); console.log('run', k, 'after ', JSON.stringify(b)); }
-  await A.close(); await B.close();
+  const A = await launch();
+  if (MODE === 'drive-solo') {
+    for (let k = 0; k < RUNS; k++) console.log('drive', JSON.stringify(await run(A, port, Q)));
+  } else {
+    const B = await launch();
+    for (let k = 0; k < RUNS; k++) {
+      const [a, b] = await Promise.all([run(A, port, QA), run(B, srvB ? srvB.port : port, Q)]);
+      console.log('run', k, 'before', JSON.stringify(a)); console.log('run', k, 'after ', JSON.stringify(b));
+    }
+    await B.close();
+  }
+  await A.close();
 }
 else if (MODE === 'eval') {   // --file x.js holds an async function body, run in the page after the settle time; what it returns is printed as JSON
   const browser = await launch();
