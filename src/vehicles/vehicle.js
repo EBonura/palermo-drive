@@ -22,6 +22,7 @@ import { advanceWheelSpin } from './wheel-motion.js';
 import { tickShared } from './vehicle-art.js';
 import { buildVehicleModel, buildLocalRig, repaint, geoKey } from './vehicle-models.js';
 import { createVehicleAudio } from './vehicle-audio.js';
+import { MOVING_PART_PROFILES, computeAckermannAngles, createMovingPartsController, createVehicleLightingController } from './moving-parts.js';
 import { createRadioTablet, createNavigationPhone, createCockpitMirrors, createCarCabin, createBusCabin, layoutCockpitDisplays } from '../cockpit-display.js';
 import { createVehicleEvents } from './vehicle-events.js';
 import { createSphere } from './vehicle-sphere.js';
@@ -47,6 +48,8 @@ export const SPEED_SCALE = +new URLSearchParams(location.search).get('speed') ||
 const SS = SPEED_SCALE;
 const T = { ...BASE };
 const MODEL_LEN = 3.1;
+export const PLAYER_PLATE_TEXTS = ['pigghia stu nummari i targa', '800A', 'SUCA', 'Cuinnutu'];
+const CAR_MOVING_PART_IDS = ['frontLeftDoor', 'frontRightDoor', 'hood', 'trunk'];
 
 export function createVehicle(env) {
   const { scene, camera, keys, walls2d, closestOnSeg, raisedMask, CURB, roadVerts, viewBlock, sea, world } = env;   // viewBlock(x0, z0, x1, z1): where tall props hide the car from the chase camera (props.js occlude), optional
@@ -102,12 +105,68 @@ export function createVehicle(env) {
   const flameInner = new THREE.MeshBasicMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const flameGeo = (r, h) => { const g = new THREE.ConeGeometry(r, h, 10, 1, true); g.translate(0, h / 2, 0); g.rotateX(-PI / 2); return g; };
   const FLAME_O = flameGeo(0.1, 1), FLAME_I = flameGeo(0.05, 0.7);
+  const lights = createVehicleLightingController();
+  const movingParts = createMovingPartsController(MOVING_PART_PROFILES.car);
+  const headMat = new THREE.MeshBasicMaterial({ color: '#fff3d6', transparent: true, opacity: 0, depthWrite: false, fog: false });
+  const headLamps = [];
+  const HEAD_G = new THREE.BoxGeometry(0.28, 0.11, 0.04);
+  const leftIndMat = new THREE.MeshBasicMaterial({ color: '#ff9b1a', transparent: true, opacity: 0, depthWrite: false, fog: false });
+  const rightIndMat = new THREE.MeshBasicMaterial({ color: '#ff9b1a', transparent: true, opacity: 0, depthWrite: false, fog: false });
+  const leftIndLamps = [];
+  const rightIndLamps = [];
+  const IND_G = new THREE.BoxGeometry(0.09, 0.06, 0.04);
   const brakeMat = new THREE.MeshBasicMaterial({ color: '#ff1a10', transparent: true, opacity: 0, depthWrite: false, fog: false });
   const brakeLamps = [];   // their meshes: left out of the draw while the lamps are dark (opacity 0 draws nothing, but each was a draw and a change of material every frame)
   const BRAKE_G = new THREE.BoxGeometry(0.15, 0.07, 0.04);
   const reverseMat = new THREE.MeshBasicMaterial({ color: '#f4f8ff', transparent: true, opacity: 0, depthWrite: false, fog: false });
   const reverseLamps = [];
   const REV_G = new THREE.BoxGeometry(0.08, 0.055, 0.04);
+  const PLATE_G = new THREE.PlaneGeometry(0.46, 0.12);
+  const EXH_PIPE_G = (() => { const g = new THREE.CylinderGeometry(0.055, 0.065, 0.28, 12); g.rotateX(PI / 2); return g; })();
+  const EXH_BORE_G = (() => { const g = new THREE.CylinderGeometry(0.042, 0.042, 0.04, 10); g.rotateX(PI / 2); return g; })();
+  const exhaustSteelMat = new THREE.MeshStandardMaterial({ color: '#c4cad2', roughness: 0.28, metalness: 0.85 });
+  const exhaustBoreMat = new THREE.MeshStandardMaterial({ color: '#14161a', roughness: 0.9, metalness: 0.1 });
+  const panelFallbackMat = new THREE.MeshStandardMaterial({ color: '#2b303a', roughness: 0.45, metalness: 0.35 });
+  const panelTrimMat = new THREE.MeshStandardMaterial({ color: '#191c22', roughness: 0.72, metalness: 0.2 });
+  const engineBlockMat = new THREE.MeshStandardMaterial({ color: '#7c848e', roughness: 0.42, metalness: 0.72 });
+  const engineAccentMat = new THREE.MeshStandardMaterial({ color: '#b82820', roughness: 0.5, metalness: 0.3 });
+  const cargoCarpetMat = new THREE.MeshStandardMaterial({ color: '#262930', roughness: 0.92, metalness: 0.05 });
+  const runtimeDisposables = [];
+  let engineBay = null, cargoBay = null;
+  function createLicensePlateTexture(text) {
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 128;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 512, 128);
+    ctx.fillStyle = '#003399';
+    ctx.fillRect(0, 0, 50, 128);
+    ctx.fillRect(466, 0, 46, 128);
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, 506, 122);
+    ctx.beginPath(); ctx.arc(25, 42, 13, 0, TAU); ctx.strokeStyle = '#ffd52e'; ctx.lineWidth = 3.5; ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 34px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('I', 25, 94);
+    ctx.font = '900 24px sans-serif';
+    ctx.fillText('PA', 489, 88);
+    ctx.fillStyle = '#000000';
+    const label = String(text || '800A');
+    const fontSize = label.length > 14 ? 30 : label.length > 8 ? 48 : 74;
+    ctx.font = `900 ${fontSize}px sans-serif`;
+    ctx.fillText(label, 258, 68, 404);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    return tex;
+  }
   const glowTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -153,6 +212,7 @@ export function createVehicle(env) {
     hop: 0, hopV: 0, gripLoss: 0, kickT: 0, kickSgn: 0, skid: 0,   // road wear: bounce spring, grip lost to a pothole, forced two-wheel lean / high-side, tyre scrub 0..1
     lean: 0,           // signed visual lean -1..1 (lapa: tip * side, bike: bank). net.js sends this.
     bank: 0, bankV: 0, wheelie: 0, hsT: 0, hsSgn: 0, hsCool: 0, spin: 0, bass: 0,   // bikes
+    lightsOn: false, highBeam: false, lights, movingParts,
   };
   let ticks = 0, seenTicks = 0, idleFrames = 99;
   let hitMag = 0, hitId = 0, nosStartId = 0;
@@ -721,14 +781,161 @@ export function createVehicle(env) {
       curLook = look; car.livery = look.livery; applyStrip();
       return;
     }
+    while (runtimeDisposables.length) runtimeDisposables.pop().dispose();
+    for (const id of CAR_MOVING_PART_IDS) movingParts.bind(id, null);
+    engineBay = null;
+    cargoBay = null;
     rig = buildLocalRig(look); rig.geo = geoKey(look); curLook = look;
     const tp = rig.tpl.spec.tiltPivot, A = rig.A;
-    // brake lights glow over the tail lamps; nitro flames and glow at the exhaust
+    // headlights, turn indicators, brake and reverse lamps; nitro flames and glow at the exhaust
+    headLamps.length = 0;
+    leftIndLamps.length = 0;
+    rightIndLamps.length = 0;
     brakeLamps.length = 0;
     reverseLamps.length = 0;
+    const addInd = (side, x, y, z) => {
+      const m = new THREE.Mesh(IND_G, side === 'left' ? leftIndMat : rightIndMat);
+      m.position.set(x - tp[0], y - tp[1], z - tp[2]);
+      m.visible = false;
+      rig.tilt.add(m);
+      (side === 'left' ? leftIndLamps : rightIndLamps).push(m);
+    };
+    const headPositions = A.heads?.length ? A.heads
+      : A.kind === 'car' ? [[-Math.max(0.38, (A.track || 0.78) * 0.67), 0.55, (A.len || 3.6) * 0.488], [Math.max(0.38, (A.track || 0.78) * 0.67), 0.55, (A.len || 3.6) * 0.488]]
+      : A.kind === 'lapa' ? [[0, (A.front?.y ?? 0.74) + 0.06, (A.front?.z ?? (A.len || 3.1) * 0.46) + 0.02]]
+      : A.kind === 'bike' ? [[0, 0.9, (A.len || 1.9) * 0.42]]
+      : [];
+    for (const [x, y, z] of headPositions) {
+      const h = new THREE.Mesh(HEAD_G, headMat);
+      h.position.set(x - tp[0], y - tp[1], z - tp[2] + 0.015);
+      h.visible = headMat.opacity > 0;
+      rig.tilt.add(h);
+      headLamps.push(h);
+      if (Math.abs(x) > 0.05) {
+        addInd(x > 0 ? 'left' : 'right', x + Math.sign(x) * 0.16, y, z + 0.02);
+      } else {
+        const ix = A.kind === 'lapa' ? 0.44 : 0.18;
+        addInd('left', ix, y - 0.06, z);
+        addInd('right', -ix, y - 0.06, z);
+      }
+    }
     for (const [x, y, z] of A.tails) {
       const m = new THREE.Mesh(BRAKE_G, brakeMat); m.position.set(x - tp[0], y - tp[1], z - tp[2] - 0.02); m.visible = brakeMat.opacity > 0; rig.tilt.add(m); brakeLamps.push(m);
       const r = new THREE.Mesh(REV_G, reverseMat); r.position.set((x - tp[0]) * 0.84, y - tp[1] - 0.01, z - tp[2] - 0.02); r.visible = reverseMat.opacity > 0; rig.tilt.add(r); reverseLamps.push(r);
+      if (Math.abs(x) > 0.05) {
+        addInd(x > 0 ? 'left' : 'right', x + Math.sign(x) * 0.15, y, z - 0.025);
+      } else if (A.kind === 'bike') {
+        addInd('left', 0.14, y, z - 0.025);
+        addInd('right', -0.14, y, z - 0.025);
+      }
+    }
+    if (A.kind === 'car') {
+      const plateText = PLAYER_PLATE_TEXTS[Math.floor(Math.random() * PLAYER_PLATE_TEXTS.length)];
+      const plateTex = createLicensePlateTexture(plateText);
+      if (plateTex) {
+        const plateMat = new THREE.MeshBasicMaterial({ map: plateTex, fog: false });
+        const rearPlate = new THREE.Mesh(PLATE_G, plateMat);
+        rearPlate.position.set(-tp[0], 0.52 - tp[1], (A.back?.z ?? -1.8) - tp[2] - 0.012);
+        rearPlate.rotation.y = PI;
+        const frontPlate = new THREE.Mesh(PLATE_G, plateMat);
+        frontPlate.position.set(-tp[0], 0.5 - tp[1], (A.len ? A.len * 0.5 : 1.8) - tp[2] + 0.012);
+        rig.tilt.add(rearPlate, frontPlate);
+        runtimeDisposables.push(plateTex, plateMat);
+      }
+      if (A.exh?.length && !curLook?.parts?.exhaust) {
+        const [ex0, ey0, ez0] = A.exh[0];
+        const pipe = new THREE.Mesh(EXH_PIPE_G, exhaustSteelMat);
+        pipe.position.set(ex0 - tp[0], ey0 - tp[1], ez0 - tp[2] + 0.08);
+        const bore = new THREE.Mesh(EXH_BORE_G, exhaustBoreMat);
+        bore.position.set(ex0 - tp[0], ey0 - tp[1], ez0 - tp[2] - 0.055);
+        rig.tilt.add(pipe, bore);
+      }
+    }
+    if (A.kind === 'car') {
+      const bodyMat = rig.tpl?.pal?.[0] || panelFallbackMat;
+      const halfW = A.flank?.x ?? (A.track || 0.78) + 0.03;
+      const doorY = (A.flank?.y ?? 0.42) + 0.14;
+      const doorFrontZ = (A.flank?.z ?? -0.1) + 0.52;
+      const doorLen = 0.92, doorH = 0.44;
+      const buildDoor = (id, side) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(side * halfW - tp[0], doorY - tp[1], doorFrontZ - tp[2]);
+        const outerG = new THREE.BoxGeometry(0.036, doorH, doorLen);
+        const outer = new THREE.Mesh(outerG, bodyMat);
+        outer.position.set(side * 0.012, 0, -doorLen * 0.5);
+        const innerG = new THREE.BoxGeometry(0.024, doorH - 0.06, doorLen - 0.08);
+        const inner = new THREE.Mesh(innerG, panelTrimMat);
+        inner.position.set(-side * 0.012, 0, -doorLen * 0.5);
+        const handleG = new THREE.BoxGeometry(0.026, 0.04, 0.14);
+        const handle = new THREE.Mesh(handleG, panelTrimMat);
+        handle.position.set(side * 0.032, 0.08, -doorLen * 0.72);
+        pivot.add(outer, inner, handle);
+        rig.tilt.add(pivot);
+        runtimeDisposables.push(outerG, innerG, handleG);
+        movingParts.bind(id, pivot);
+      };
+      buildDoor('frontLeftDoor', 1);
+      buildDoor('frontRightDoor', -1);
+
+      const hoodY = (A.hood?.y ?? 0.745) + 0.008;
+      const hoodLen = A.hood?.l ?? 0.86;
+      const hoodW = Math.max(1.16, A.hood?.w ?? 1.24);
+      const hoodRearZ = (A.hood?.z ?? 1.05) - hoodLen * 0.5;
+      const hoodPivot = new THREE.Group();
+      hoodPivot.position.set(-tp[0], hoodY - tp[1], hoodRearZ - tp[2]);
+      const hoodPanelG = new THREE.BoxGeometry(hoodW, 0.032, hoodLen);
+      const hoodPanel = new THREE.Mesh(hoodPanelG, bodyMat);
+      hoodPanel.position.set(0, 0.01, hoodLen * 0.5);
+      const hoodUnderG = new THREE.BoxGeometry(hoodW - 0.08, 0.014, hoodLen - 0.08);
+      const hoodUnder = new THREE.Mesh(hoodUnderG, panelTrimMat);
+      hoodUnder.position.set(0, -0.008, hoodLen * 0.5);
+      hoodPivot.add(hoodPanel, hoodUnder);
+      rig.tilt.add(hoodPivot);
+      runtimeDisposables.push(hoodPanelG, hoodUnderG);
+      movingParts.bind('hood', hoodPivot);
+
+      engineBay = new THREE.Group();
+      engineBay.position.set(-tp[0], hoodY - 0.06 - tp[1], (A.hood?.z ?? 1.05) - tp[2]);
+      const bayFloorG = new THREE.BoxGeometry(hoodW - 0.1, 0.02, hoodLen - 0.08);
+      const engBlockG = new THREE.BoxGeometry(0.46, 0.14, 0.42);
+      const engCoverG = new THREE.BoxGeometry(0.32, 0.04, 0.34);
+      const radBarG = new THREE.BoxGeometry(hoodW - 0.18, 0.07, 0.06);
+      const bayFloor = new THREE.Mesh(bayFloorG, panelTrimMat);
+      const engBlock = new THREE.Mesh(engBlockG, engineBlockMat); engBlock.position.set(0, 0.06, -0.02);
+      const engCover = new THREE.Mesh(engCoverG, engineAccentMat); engCover.position.set(0, 0.135, -0.02);
+      const radBar = new THREE.Mesh(radBarG, engineBlockMat); radBar.position.set(0, 0.05, hoodLen * 0.36);
+      engineBay.add(bayFloor, engBlock, engCover, radBar);
+      engineBay.visible = movingParts.getProgress('hood') > 0.01;
+      rig.tilt.add(engineBay);
+      runtimeDisposables.push(bayFloorG, engBlockG, engCoverG, radBarG);
+
+      const trunkW = Math.max(1.1, (A.back?.w ?? 1.2) * 0.96);
+      const trunkLen = 0.48;
+      const trunkY = 0.83;
+      const trunkFrontZ = (A.back?.z ?? -1.8) + trunkLen;
+      const trunkPivot = new THREE.Group();
+      trunkPivot.position.set(-tp[0], trunkY - tp[1], trunkFrontZ - tp[2]);
+      const trunkLidG = new THREE.BoxGeometry(trunkW, 0.032, trunkLen);
+      const trunkLid = new THREE.Mesh(trunkLidG, bodyMat);
+      trunkLid.position.set(0, 0.01, -trunkLen * 0.5);
+      const trunkLipG = new THREE.BoxGeometry(trunkW - 0.08, 0.014, trunkLen - 0.08);
+      const trunkLip = new THREE.Mesh(trunkLipG, panelTrimMat);
+      trunkLip.position.set(0, -0.008, -trunkLen * 0.5);
+      trunkPivot.add(trunkLid, trunkLip);
+      rig.tilt.add(trunkPivot);
+      runtimeDisposables.push(trunkLidG, trunkLipG);
+      movingParts.bind('trunk', trunkPivot);
+
+      cargoBay = new THREE.Group();
+      cargoBay.position.set(-tp[0], trunkY - 0.08 - tp[1], trunkFrontZ - trunkLen * 0.5 - tp[2]);
+      const cargoFloorG = new THREE.BoxGeometry(trunkW - 0.1, 0.02, trunkLen - 0.06);
+      const spareG = new THREE.CylinderGeometry(0.18, 0.18, 0.07, 12);
+      const cargoFloor = new THREE.Mesh(cargoFloorG, cargoCarpetMat);
+      const spare = new THREE.Mesh(spareG, panelTrimMat); spare.position.set(-0.18, 0.045, 0);
+      cargoBay.add(cargoFloor, spare);
+      cargoBay.visible = movingParts.getProgress('trunk') > 0.01;
+      rig.tilt.add(cargoBay);
+      runtimeDisposables.push(cargoFloorG, spareG);
     }
     flames = [];
     const ex = A.kind === 'bike' ? A.exh.slice(0, 1) : A.exh;
@@ -787,10 +994,37 @@ export function createVehicle(env) {
     const owned = VEHICLES.filter(v => garage.ownsVehicle(v.id)); if (owned.length < 2 || idleFrames >= 4 || swapLock || car.flying || car.wet > 0.2) return;   // (not in the air or on the water: the next one may have no wings or floats)
     garage.setVehicle(owned[(owned.findIndex(v => v.id === garage.type) + 1) % owned.length].id);
   }
+  function cycleLights() {
+    const mode = lights.cycleLights();
+    car.lightsOn = mode > 0;
+    car.highBeam = mode === 2;
+    return mode;
+  }
+  function toggleDoors() {
+    if (car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return false;
+    const l = movingParts.getState('frontLeftDoor'), r = movingParts.getState('frontRightDoor');
+    const nextOpen = !(l === 'open' || l === 'opening' || r === 'open' || r === 'opening');
+    movingParts.setTarget('frontLeftDoor', nextOpen);
+    movingParts.setTarget('frontRightDoor', nextOpen);
+    return nextOpen;
+  }
+  function toggleHoodTrunk() {
+    if (car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return false;
+    const h = movingParts.getState('hood'), t = movingParts.getState('trunk');
+    const nextOpen = !(h === 'open' || h === 'opening' || t === 'open' || t === 'opening');
+    movingParts.setTarget('hood', nextOpen);
+    movingParts.setTarget('trunk', nextOpen);
+    return nextOpen;
+  }
   addEventListener('keydown', e => {
     if (e.repeat || e.ctrlKey || e.metaKey) return;
     if (e.code === 'KeyV') cycleVehicle();
-    else if (e.code === 'KeyL' && !car.onFoot) car.lightsOn = !car.lightsOn;
+    else if (e.code === 'KeyL' && !car.onFoot) cycleLights();
+    else if (e.code === 'BracketLeft' && !car.onFoot) lights.toggleIndicator('left');
+    else if (e.code === 'BracketRight' && !car.onFoot) lights.toggleIndicator('right');
+    else if (e.code === 'KeyX' && !car.onFoot && !T.bike) lights.toggleHazard();
+    else if (e.code === 'KeyO' && !car.onFoot) toggleDoors();
+    else if (e.code === 'KeyK' && !car.onFoot) toggleHoodTrunk();
   });
 
   // ---------- visual ----------
@@ -828,10 +1062,50 @@ export function createVehicle(env) {
     const parkedBike = parkedPose && T.bike;
     const P = _pose; P.speed = Math.abs(car.vf); P.pitch = parkedBike ? 0 : car.pitch + wv * 0.03 * Math.sin(now * 1.7); P.roll = car.roll + wv * 0.04 * Math.sin(now * 1.3 + 1); P.lean = parkedBike ? 0 : car.lean; P.steer = car.steer; P.spin = car.spin; P.t = now; P.lockRear = !!keys.Space && Math.abs(car.vf) > 1;
     rig.pose(P);
+    if (rig.wheels?.length) {
+      const frontWheels = rig.wheels.filter(w => w.front || w.s);
+      if (frontWheels.length === 2) {
+        const steerK = (rig.A?.steerMax || 0.5) / 0.62;
+        const wheelbase = rig.A?.len ? rig.A.len * 0.61 : undefined;
+        const trackWidth = rig.A?.track ? rig.A.track * 2 : undefined;
+        const ack = computeAckermannAngles((car.steer || 0) * steerK, wheelbase, trackWidth);
+        for (const w of frontWheels) {
+          const target = w.pivot || w;
+          const isLeft = (target.position?.x ?? 0) > 0;
+          target.rotation.y = isLeft ? ack.left : ack.right;
+        }
+      }
+    }
+    if (Math.abs(car.vf) > 2.5) {
+      for (const id of CAR_MOVING_PART_IDS) {
+        const st = movingParts.getState(id);
+        if (st === 'open' || st === 'opening') movingParts.close(id);
+      }
+    }
+    if (movingParts.isAnyAnimating()) {
+      movingParts.step(dt);
+      if (engineBay) engineBay.visible = movingParts.getProgress('hood') > 0.01;
+      if (cargoBay) cargoBay.visible = movingParts.getProgress('trunk') > 0.01;
+    }
     tickShared(now);
-    brakeMat.opacity = active && (car.braking || keys.Space) ? 0.85 : Math.max(car.tailGlow || 0, car.lightsOn ? 0.65 : 0) * 0.45; const lit = brakeMat.opacity > 0; for (const m of brakeLamps) m.visible = lit; // tail lamps stay dimly lit at night (src/daynight.js sets car.tailGlow)
+    const braking = active && (car.braking || keys.Space);
     const reversing = active && (car.vf < -0.5 || ((keys.ArrowDown || keys.KeyS) && car.vf <= 0.1));
-    reverseMat.opacity = reversing ? 0.9 : 0; for (const m of reverseLamps) m.visible = reversing;
+    const ambientNight = (car.tailGlow || 0) > 0.25;
+    const lightState = lights.getState(now, { braking, reversing, ambientNight });
+    car.lightsOn = lightState.lightsMode > 0;
+    car.highBeam = lightState.lightsMode === 2;
+    headMat.opacity = lightState.highBeam ? 0.95 : (lightState.lowBeam ? 0.65 : 0);
+    const headLit = headMat.opacity > 0;
+    for (const m of headLamps) m.visible = headLit;
+    brakeMat.opacity = lightState.brakeLights ? 0.85 : Math.max(car.tailGlow || 0, lightState.tailLights ? 0.65 : 0) * 0.45;
+    const lit = brakeMat.opacity > 0;
+    for (const m of brakeLamps) m.visible = lit; // tail lamps stay dimly lit at night (src/daynight.js sets car.tailGlow)
+    reverseMat.opacity = lightState.reverseLights ? 0.9 : 0;
+    for (const m of reverseLamps) m.visible = lightState.reverseLights;
+    leftIndMat.opacity = lightState.leftBlinker ? 0.95 : 0;
+    for (const m of leftIndLamps) m.visible = lightState.leftBlinker;
+    rightIndMat.opacity = lightState.rightBlinker ? 0.95 : 0;
+    for (const m of rightIndLamps) m.visible = lightState.rightBlinker;
 
     // nitro flames
     const n = car.nosAmt, fl = n > 0.05;
@@ -912,6 +1186,7 @@ export function createVehicle(env) {
   syncSaved();
   const api = {
     car, camState, placeAt, physics, updateVisual, updateCamera, cycleCamera, resetFootView, turnFootView, drawCockpitDisplays, hideCockpit,
+    cycleLights, toggleDoors, toggleHoodTrunk,
     needsMirrorFrame(now) { return !!(cockpit?.visible && mirrors?.root.visible && mirrors.needsFrame(now)); },
     setVolume, buildLapa, buildVehicleModel, bump,
     get LIVERIES() { return ALL_LIVERIES[curLook.type] || ALL_LIVERIES.calessino; },
