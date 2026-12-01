@@ -23,6 +23,7 @@ import { tickShared } from './vehicle-art.js';
 import { buildVehicleModel, buildLocalRig, repaint, geoKey } from './vehicle-models.js';
 import { createVehicleAudio } from './vehicle-audio.js';
 import { MOVING_PART_PROFILES, computeAckermannAngles, createMovingPartsController, createVehicleLightingController } from './moving-parts.js';
+import { resolveVehiclePartTarget } from '../interaction-engine.js';
 import { createRadioTablet, createNavigationPhone, createCockpitMirrors, createCarCabin, createBusCabin, layoutCockpitDisplays } from '../cockpit-display.js';
 import { createVehicleEvents } from './vehicle-events.js';
 import { createSphere } from './vehicle-sphere.js';
@@ -1016,6 +1017,26 @@ export function createVehicle(env) {
     movingParts.setTarget('trunk', nextOpen);
     return nextOpen;
   }
+  function getVehiclePartPose() {
+    const pose = parkedPose || car;
+    const y = parkedPose
+      ? (parkedPose.y ?? groundY(pose.x, pose.z))
+      : groundY(pose.x, pose.z) + (car.lift || 0);
+    return { x: pose.x, y, z: pose.z, yaw: pose.th || 0 };
+  }
+  function getNearestPartPrompt(playerPos) {
+    if (car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return null;
+    const { x, y, z, yaw } = getVehiclePartPose();
+    return resolveVehiclePartTarget(playerPos, { x, y, z }, yaw, movingParts);
+  }
+  function interactNearestPart(playerPos) {
+    if (car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return null;
+    const target = getNearestPartPrompt(playerPos);
+    if (!target) return null;
+    const state = movingParts.toggle(target.partId);
+    if (!state) return null;
+    return { ...target, state, isOpen: state === 'open' || state === 'opening' };
+  }
   addEventListener('keydown', e => {
     if (e.repeat || e.ctrlKey || e.metaKey) return;
     if (e.code === 'KeyV') cycleVehicle();
@@ -1186,7 +1207,7 @@ export function createVehicle(env) {
   syncSaved();
   const api = {
     car, camState, placeAt, physics, updateVisual, updateCamera, cycleCamera, resetFootView, turnFootView, drawCockpitDisplays, hideCockpit,
-    cycleLights, toggleDoors, toggleHoodTrunk,
+    cycleLights, toggleDoors, toggleHoodTrunk, getNearestPartPrompt, interactNearestPart,
     needsMirrorFrame(now) { return !!(cockpit?.visible && mirrors?.root.visible && mirrors.needsFrame(now)); },
     setVolume, buildLapa, buildVehicleModel, bump,
     get LIVERIES() { return ALL_LIVERIES[curLook.type] || ALL_LIVERIES.calessino; },
