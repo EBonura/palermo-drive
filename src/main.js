@@ -13,7 +13,7 @@ import { buildStreets, CURB } from './streets.js'; // street building moved out 
 import { createWorld } from './world.js';
 import { buildBuildings } from './buildings.js';
 import { buildProps, parked } from './props.js';
-import { createSignageEngine } from './signage/index.js';
+import { createSignageEngine } from './signage/engine.js';
 import { prepareLandmarks } from './landmarks.js';   // the centro landmarks themselves are built by the streamer (world.js, CENTRO_LANDMARKS)
 import { buildContext } from './context.js';
 import { QUALITY, setupMobile } from './mobile.js';
@@ -57,7 +57,7 @@ import { createWeather } from './weather.js';   // the day's weather: clear, cum
 import { createMinimap } from './minimap.js'; // round minimap, per-tile pieces (src/minimap.js)
 import { zone } from './hud.js'; // the HUD's zones: one place for each kind of message (src/hud.js)
 import { watchGlContext } from './glcontext.js';
-import { createPlayLog } from './playlog.js'; // anonymous play and performance counts to our own service, off until src/playlog-url.js has an address (src/playlog.js)
+import { createPlayLog } from './playlog.js'; // anonymous play and performance counts to our own service, off until assets/online/endpoints.json has an address (src/playlog.js)
 import { townAt } from './districts.js';   // (?rec names the district a stutter happened in)
 import { areaAt } from './danger.js';
 import { createLeanEngine, cutoutsLast } from './engine-lean.js'; // street-canyon culling, cached shadow map (docs/PERF-ENGINE.md); ?engine=off for comparing

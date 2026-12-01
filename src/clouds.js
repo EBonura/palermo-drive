@@ -28,7 +28,7 @@
 // as shipped are ranked 0 to 0.85 (the four over the mountains first: a clear day keeps a little build-up there), so coverage 1 is the sky as it was;
 // EXTRA more, ranked above 1, come in for an overcast or rainy sky, which also makes them bigger and greyer underneath.
 import * as THREE from 'three';
-import { groundY } from './core.js';
+import { groundY, rng } from './core.js';
 import { WX } from './weather.js';
 
 const { clamp, lerp } = THREE.MathUtils;
@@ -43,14 +43,13 @@ const STRIDE = 12;                            // floats per instance: x y z r | 
 const VEIL_D = 9000;                          // the sky veil's distance ahead of the camera while inside a cloud
 const IN_FOG = 0.011;                         // fog density deep inside a cloud: about 150 m of sight
 
-function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 // ------------------------------------------------------------------------------------------------ the puff texture
 // Four puffs in a 2 x 2 atlas, 128 px each: a cauliflower of spheres seen from the front, with ragged edges. RGB is not a colour: r, g the surface
 // normal (the bulge of the nearest sphere, so the sun lights one side of each lobe), b how thick the puff is there; alpha the coverage.
 // A DataTexture rather than a canvas: the canvas premultiplies, which would round the normals away where alpha is low.
 function puffTexture() {
-  const S = 128, W = S * 2, d = new Uint8Array(W * W * 4), rnd = mulberry32(SEED ^ 0x77);
+  const S = 128, W = S * 2, d = new Uint8Array(W * W * 4), rnd = rng(SEED ^ 0x77);
   const vn = new Float32Array(17 * 17); // value noise lattice (16 cells over a puff), tiled
   const noise = (x, y) => {
     const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
@@ -210,9 +209,9 @@ float cloudSun(vec3 p) {   // the share of the sun that gets past the clouds to 
 // south-west of Monreale, Monte Grifone to the south, the hills towards Torretta to the north-west. They do not drift: they are made there.
 const ANCHORS = [[-8500, 0, 1500], [-6500, 10000, 1400], [2500, 5500, 1250], [-8500, -5000, 1100]];
 function makeClouds() {
-  const rnd = mulberry32(SEED), out = [];
+  const rnd = rng(SEED), out = [];
   for (let i = 0; i < NCLOUD + ANCHORS.length; i++) out.push(oneCloud(rnd, ANCHORS[i - NCLOUD]));
-  const r2 = mulberry32(SEED ^ 0x3d1f0b5);   // (a stream of their own: the clouds above are the ones that shipped)
+  const r2 = rng(SEED ^ 0x3d1f0b5);   // (a stream of their own: the clouds above are the ones that shipped)
   for (const c of out) c.rank = c.fixed ? 0.03 : 0.08 + 0.77 * r2();
   for (let i = 0; i < EXTRA; i++) { const c = oneCloud(r2); c.rank = 1.02 + 0.85 * r2(); out.push(c); }
   return out;

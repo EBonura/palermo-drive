@@ -30,7 +30,7 @@ jobs:
       - name: Install build dependencies
         run: npm ci --no-audit --no-fund
         working-directory: tools/build
-      # the build includes the multiplayer client, and the policy lets the page reach the relay named in src/online/relay-url.js
+      # the build includes the multiplayer client, and the policy lets the page reach the relay named in assets/online/endpoints.json
       - name: Build dist/
         run: node build.mjs
         working-directory: tools/build

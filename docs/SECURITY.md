@@ -77,7 +77,7 @@ Not covered by the lockfile: `relay/killswitch/package.json` (`^5.0.0`, `^3.0.0`
   carry `integrity` in current Chrome). `assets/ui/cover.html` (source of the share images, not published) does the same.
 - The **published** page does not use the CDN: `tools/build` bundles three and the addons into `js/app.<hash>.js`. A built page makes no request to any other host (checked: zero external requests on
   title, play, Garage and a race). Fonts are self-hosted (`assets/ui/fonts`). The bundle's only external strings are Wikimedia, OpenStreetMap and w3.org URLs in credits text.
-- No third-party analytics, no ads, no service worker, no cookies, no `postMessage`, no `window.open`. The things the page can send to a server of ours are the play log (`src/playlog.js`, service in `joinlog/`) and, since 23 Nov 2026, the cloud save (`src/cloud-save.js`, `docs/CLOUD-SAVE.md`: the player's own saved progress under a random code, to the game's relay, deletable from Options). The play log: anonymous counts about play and performance, the chosen name for online players, no address, no lasting id, a switch in Options. It is off, and the page makes no such request, while `src/playlog-url.js` is empty (it is empty until the service is deployed).
+- No third-party analytics, no ads, no service worker, no cookies, no `postMessage`, no `window.open`. The things the page can send to a server of ours are the play log (`src/playlog.js`, service in `joinlog/`) and, since 23 Nov 2026, the cloud save (`src/cloud-save.js`, `docs/CLOUD-SAVE.md`: the player's own saved progress under a random code, to the game's relay, deletable from Options). The play log: anonymous counts about play and performance, the chosen name for online players, no address, no lasting id, a switch in Options. It is off, and the page makes no such request, while `playLog` in `assets/online/endpoints.json` is empty (it is empty until the service is deployed).
 
 ## Game
 
@@ -97,7 +97,7 @@ happens to them:
 
 ### 8. URL parameters that load things from elsewhere
 
-- **`?relay=wss://host/r`** (`src/online/online.js`). Medium once the relay is live, because a link could send the player's name and position to any server and show that server's "players". **Fixed**: honoured only when the page itself is served from localhost or 127.0.0.1, and the page policy would refuse another host anyway. `RELAY_URL` (`src/online/relay-url.js`) is the only address on the public site.
+- **`?relay=wss://host/r`** (`src/online/online.js`). Medium once the relay is live, because a link could send the player's name and position to any server and show that server's "players". **Fixed**: honoured only when the page itself is served from localhost or 127.0.0.1, and the page policy would refuse another host anyway. `RELAY_URL` (`assets/online/endpoints.json`) is the only address on the public site.
 - **`?photomap=`** (`buildings.js:1410`): a map file naming pictures to draw on facades. **Fixed**: used only when it is on the same origin (a test link may still name another file of the site).
 - **`?worldurl=`** (`src/world.js:52` `base: Q.get('worldurl') || 'world/',` and the user at line 234 `const url = p => new URL(CFG.base + p, document.baseURI).href;`). **Fixed** (Medium before). A link
   `…/palermo-drive/?worldurl=https://attacker.example/world/` makes the game fetch the manifest and every tile from the attacker. The data is JSON (no script runs, names go through the safe paths above), so
@@ -132,7 +132,7 @@ string (AWS, GitHub, `sk-`, Google, `MLY|`, private-key blocks); it prints `NOT 
 
 ## Online multiplayer (20 Nov, `src/online/`)
 
-This replaces the audit of the Nostr presence list and of the peer to peer client (4 Nov): the game no longer has either. Players hold one WebSocket to the game's relay (`relay-worker/`, a Cloudflare Worker) and nothing else; there is no WebRTC, no Nostr relay and no TURN service, and the page policy allows one relay host (`tools/build/build.mjs`, from `src/online/relay-url.js`). Details and numbers: docs/ONLINE.md.
+This replaces the audit of the Nostr presence list and of the peer to peer client (4 Nov): the game no longer has either. Players hold one WebSocket to the game's relay (`relay-worker/`, a Cloudflare Worker) and nothing else; there is no WebRTC, no Nostr relay and no TURN service, and the page policy allows one relay host (`tools/build/build.mjs`, from `assets/online/endpoints.json`). Details and numbers: docs/ONLINE.md.
 
 New untrusted input: every frame the relay forwards, which is bytes made by other players and by anybody who connects to the relay with a script. `src/online/wire.js` validates each one before the game uses it (type, exact length, handle not 0, phrase index inside the list, name at most 64 bytes and 16 characters, flags with no reserved bits, position inside 20 km, height at most 1000 m); the rest is clamped. Names are reduced to plain text and drawn on a canvas, never as HTML. Each player has a token bucket (burst 60, 40 a second), the relay as a whole has one (burst 800, 400 a second), phrases and offers have minimum gaps on both ends, the table of players holds 16 and at most 8 are drawn, and a frame that fails any check is counted and dropped. `tools/online/fuzz.mjs` has cases for every frame type, a flood, and more players than the table holds: 0 exceptions.
 

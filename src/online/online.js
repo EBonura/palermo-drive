@@ -1,6 +1,6 @@
 // Online multiplayer, on by default (?p2p=off turns it off; the ?p2p name is the test and debug switch, kept from the first version): one WebSocket to the game's relay (relay-worker/), nothing else.
 // The relay forwards each player's state to the players near them and tells us who they are (ENTER, LEAVE); players never learn each other's address.
-// Write-up, protocol and numbers: docs/ONLINE.md. Frames: src/online/wire.js. The socket and its reconnecting: src/online/link.js. The address of the relay: src/online/relay-url.js.
+// Write-up, protocol and numbers: docs/ONLINE.md. Frames: src/online/wire.js. The socket and its reconnecting: src/online/link.js. The address of the relay: assets/online/endpoints.json.
 // Nothing connects until the player says yes on the name card, which says what others can see. ?p2p in the address is the test mode: the debug box shows and a name is enough to join.
 //
 // The relay sends us the players within 400 m (the nearest 32 of them, and two beyond that so the maps are not empty) and tells us when the set changes. We hold up to maxTracked of them by handle (a number the
@@ -17,7 +17,7 @@ import { createWheel } from './wheel.js';
 import { createPanel } from './panel.js';
 import { zone } from '../hud.js';
 import { createLink } from './link.js';
-import { RELAY_URL } from './relay-url.js';
+import endpoints from '../../assets/online/endpoints.json' with { type: 'json' };
 import { createReach, describe, TEXT } from './status.js';   // why there is nobody: the relay is full, over for today, or cannot be reached
 import { IN, AUDIENCE_LOW, packInfo, helloFrame, infoFrame, sayFrame, toFrame, rosterFrame, stateFrame, readState, parseFrame, toBytes, cleanName as clean } from './wire.js';
 import { garage, VEHICLES, LIVERIES } from '../garage.js';
@@ -26,7 +26,7 @@ import { createGuide } from '../route-guide.js';
 import { areaAt } from '../danger.js';
 import { createBump, HIT as HIT_TYPE } from './bump.js';   // other players' cars bump ours (docs/ONLINE.md)
 import { sfx } from '../sfx.js';
-import { PLAYLOG_ON } from '../playlog.js';   // true once src/playlog-url.js has an address: the wording below then says what is saved
+import { PLAYLOG_ON } from '../playlog.js';   // true once assets/online/endpoints.json has an address: the wording below then says what is saved
 import onlinePhrasesData from '../../assets/online/phrases.json' with { type: 'json' };
 
 const { PHRASES, CATEGORIES } = onlinePhrasesData;
@@ -60,10 +60,10 @@ export function createOnline(env) {
   const { car, game, vehicle } = env;
   const params = new URLSearchParams(location.search);
   const num = (k, d, lo, hi) => { const v = parseFloat(params.get(k)); return Number.isFinite(v) ? clamp(v, lo, hi) : d; };
-  // ?relay=wss://... points a test at another relay (a local one). Only a page served from this machine listens to it: on the real site the address in src/online/relay-url.js is the only one.
+  // ?relay=wss://... points a test at another relay (a local one). Only a page served from this machine listens to it: on the real site the address in assets/online/endpoints.json is the only one.
   const localPage = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   const override = localPage ? params.get('relay') : null;
-  const relayUrl = override && /^wss?:\/\/[\w.:-]+(\/[\w./-]*)?$/.test(override) ? override : RELAY_URL;
+  const relayUrl = override && /^wss?:\/\/[\w.:-]+(\/[\w./-]*)?$/.test(override) ? override : endpoints.relay;
   const IDLE = num('idlems', IDLE_MS, 1000, 600000);   // ?idlems=N: for the tests
   const log = [];   // timing events for the measurements: { t, ev, ... }
   const ev = (name, o) => { const e = { t: Math.round(performance.now()), ev: name, ...o }; log.push(e); if (log.length > 2000) log.shift(); };

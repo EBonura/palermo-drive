@@ -8,7 +8,7 @@
 //                    except at a slipway or the end of a pier, where there is no wall and the ground falls away: the sea module takes the lapa from there)
 //   freight          in the commercial port: gantry cranes on the long quays and container stacks on the apron (also collision)
 import * as THREE from 'three';
-import { groundY, pairs } from './core.js';
+import { groundY, pairs, rng } from './core.js';
 
 const BLEND = 8, DREDGE = 6, SEA_FLOOR = -2.4, CELL = 16;
 const hh = Math.hypot;
@@ -126,7 +126,6 @@ class Bf {
     return new THREE.Mesh(g, mat);
   }
 }
-function rng(seed) { let s = seed | 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const inFreight = (x, z) => x > FREIGHT[0] && x < FREIGHT[2] && z > FREIGHT[1] && z < FREIGHT[3];
 
 export function buildQuayMeshes(key, tile) {

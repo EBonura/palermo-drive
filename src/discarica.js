@@ -8,6 +8,7 @@
 // service road under the transition of src/transition.js; a lapa that is left in the pit for a few seconds with nothing else going on is recovered by itself.
 // createDiscarica(env) -> { update(dt), plunge(car, ball), recover(), state, site, built(), inPit(), hold(on), burst(x, y, z, n, speed) }
 import * as THREE from 'three';
+import { rng } from './rng.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { transition } from './transition.js';
 import { PIT, YARD, TRACK, HA, HB, RIM_Y, FLOOR_D, pitSd, dumpDepth } from './discarica-ground.js';
@@ -18,8 +19,6 @@ const TAU = Math.PI * 2, FAR = 1e7;
 const BUILD_R = 520, SMOKE_R = 900, GULL_R = 260, ZONE = 100, IN_PIT = 5.5, HAUL_T = 7;   // metres from the camera; the plunge zone round the pit; depth (m under the rim) that counts as being in the pit; seconds in it before the lapa is recovered
 const BAGS = [0x16161a, 0x16161a, 0x1c1c22, 0x1c1c22, 0x23232b, 0xe8e6de, 0xd8d6cc, 0x3b78c8, 0x4f9a4a, 0xd9c23a, 0xd9513a, 0xc86a9a, 0x9a9aa4];   // bin bags (mostly black), a few of every colour
 const JUNK = [0xe9ecef, 0xd9d4c4, 0xc8a46e, 0xb88a52, 0x7aa6d8, 0xe27a9a, 0xd9b85a, 0x8a5a3a];   // fridges and white goods, cardboard, a mattress, a crate
-// mulberry32: the same landfill every time
-const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 export function createDiscarica(env) {
   const { scene, camera, car, game, groundY, isNight, walls2d, vehicle } = env;

@@ -1,5 +1,5 @@
 // The walls' texture layers, painted in a pool worker (src/work-pool.js): the task 'walls' paints the kinds it is given and answers with the pixels of each (the buffers handed over), leaving out a kind whose painter used
-// text or clip(), which an OffscreenCanvas draws differently from a page canvas (src/taint.js): the main thread paints those. Whether workers' canvases can be trusted at all is asked once by src/probe.js.
+// text or clip(), which an OffscreenCanvas draws differently from a page canvas (src/taint.js): the main thread paints those. The work pool checks canvas equivalence once.
 import { pixels, seedOf } from './wall-paint.js';
 import { taint } from './taint.js';
 

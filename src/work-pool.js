@@ -9,14 +9,23 @@
 // that tools/build/build.mjs writes next to the game's (it defines __PD_WORKER__ as its name).
 // A task that is no longer wanted: pass an AbortSignal; its promise rejects with an AbortError at once, a task still in the queue never starts and a running one has its result dropped.
 import { TASKS } from './tasks.js';
+import { probeMatches } from './atlas-task.js';
 
 const ASKED = /[?&]workers=(\d+)(&|$)/.exec(location.search);   // ?workers=N sets the size (to measure the cap on a phone); ?workers=off turns the pool off
 const SIZE = ASKED ? Math.max(+ASKED[1], 1) : Math.min(Math.max((navigator.hardwareConcurrency || 2) - 1, 1), 4);
 let live = !/[?&]workers=off(&|$)/.test(location.search) && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined';
 const workers = [], queue = [];   // workers: { w, job }; queue: jobs not yet on a worker
 let nextId = 1;
+let canvasVerdict;
 
 export const usesWorkers = () => live;
+
+// Buildings and walls share one canvas comparison for the life of the pool.
+export function workersDrawLikePage() {
+  return canvasVerdict ??= live
+    ? run('probe', {}).then(pixels => live && probeMatches(pixels), () => false)
+    : Promise.resolve(false);
+}
 
 function fallback(job) {   // the same function on the main thread, one task per turn so that the page can breathe between them
   setTimeout(() => {

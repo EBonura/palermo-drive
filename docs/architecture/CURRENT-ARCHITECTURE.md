@@ -64,7 +64,7 @@ The city scene and its subscribers live across starts and stops in the same page
 | `terrain` | `world.terrainMesh` sends numeric lattice, tint and field inputs. The worker produces packed vertex and field arrays. The city owns the Three.js meshes and uploads. The caller reconstructs a transferred height lattice when the task result is unavailable and falls back to the local terrain builder. |
 | `atlas` | [buildings.js](../../src/buildings.js) requests bounded facade atlas slices. The page assembles returned layers into its own texture resources. |
 | `walls` | [wall-tex.js](../../src/wall-tex.js) requests individual wall texture layers and caches them on the page. |
-| `probe` | [probe.js](../../src/probe.js) checks canvas behavior before using worker painting. [taint.js](../../src/taint.js) tracks text and clipping operations whose rasterization can differ, so affected layers can be painted by the page. |
+| Worker canvas probe | [work-pool.js](../../src/work-pool.js) caches one canvas comparison for buildings and walls. [taint.js](../../src/taint.js) flags text and clipping operations for painting by the page. |
 
 The worker has an `OffscreenCanvas`-backed `document.createElement` shim. [tasks.js](../../src/tasks.js) is shared by the worker and the deferred main-thread fallback. A worker startup or process error disables the pool and requeues outstanding tasks through the fallback. An individual task error delivered in a worker reply rejects that task. Simulation, UI, route decisions and renderer calls remain on the main thread.
 

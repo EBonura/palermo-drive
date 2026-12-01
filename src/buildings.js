@@ -12,7 +12,6 @@ import { ZONES, zoneAt, floorsAt, applyDistrictHeights } from './districts.js';
 import { PUB_ROUTES } from './pub-routes.js';
 import { T, LAYERS, LID, GROUP_SPAN, GMAP, UPGRP, paintLayer, releaseLayerCanvases } from './atlas-layers.js';   // the painters of the wall atlas (they run in the work pool's workers too)
 import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
-import { workersDrawLikePage } from './probe.js';
 import * as workPool from './work-pool.js';
 import { entries as assetEntries } from './engine/assets/compiled.js';
 import { BUILDING_PROFILE_ID, prepareBuildingProfile } from './building-profile.js';
@@ -66,7 +65,7 @@ function* paintAtlasInPool(data, mips) {
 function* buildAtlasIter() {
   const data = new Uint8Array(T * T * 4 * LAYERS.length); let mips = newMips(LAYERS.length);
   let pooled = workPool.usesWorkers() && !/[?&]atlas=1/.test(location.search);
-  if (pooled) yield workersDrawLikePage().then(v => { pooled = v; }, () => { pooled = false; });   // do the workers' canvases draw what the page's draws? (src/probe.js)
+  if (pooled) yield workPool.workersDrawLikePage().then(v => { pooled = v; }, () => { pooled = false; });
   if (!(pooled && (yield* paintAtlasInPool(data, mips)))) yield* paintAtlas(data, mips);   // a slice that failed in a worker: all of it again here
   const tex = new THREE.DataArrayTexture(data, T, T, LAYERS.length);
   tex.format = THREE.RGBAFormat; tex.type = THREE.UnsignedByteType;

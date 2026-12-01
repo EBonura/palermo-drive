@@ -15,9 +15,8 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildDataBlobs } from './data.mjs';
-import { RELAY_URL } from '../../src/online/relay-url.js';
+import endpoints from '../../assets/online/endpoints.json' with { type: 'json' };
 import { MUSIC_BASE } from '../../src/music-url.js';   // the music in a bucket: left out of the site, allowed by the policy
-import { PLAYLOG_URL } from '../../src/playlog-url.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const flag = (k, d) => { const a = process.argv.find(x => x === '--' + k || x.startsWith('--' + k + '=')); return a ? (a.includes('=') ? a.split('=')[1] : true) : d; };
@@ -26,8 +25,9 @@ const DATA_MODE = flag('data', 'bin');
 const SMAP = flag('sourcemap', false);
 const DIAG_SOURCEMAP = SMAP === true || SMAP === 'true' || SMAP === 'external';
 const SPLIT = flag('split', false) === true || flag('split', false) === 'true';
-// the play log (src/playlog.js): the address in src/playlog-url.js, or --playlog=<url> for a local test build (which also lets it send from the test addresses and automated browsers)
-const PLAYLOG = flag('playlog', '') || PLAYLOG_URL;
+// the play log (src/playlog.js): the address in assets/online/endpoints.json, or --playlog=<url> for a local test build (which also lets it send from the test addresses and automated browsers)
+const { relay: RELAY_URL } = endpoints;
+const PLAYLOG = flag('playlog', '') || endpoints.playLog;
 const OUT = path.resolve(ROOT, flag('out', 'dist'));
 const hash = buf => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10);
 const kb = n => (n / 1024).toFixed(1) + ' KB';
@@ -202,8 +202,8 @@ mustReplace(/<head>/, `<head>\n<meta name="pd-version" content="${version}" data
 // Content-Security-Policy as a <meta> (GitHub Pages cannot send headers): the published page runs only its own bundle (no inline script, no eval), takes images, audio and fonts from itself
 // (plus data: and blob: pictures), and may talk to itself. Style is 'unsafe-inline' because the modules add their own <style> blocks.
 // Checked on the built site: title, play, Garage, a race event and the credits raise no violation. The dev tree has no policy. If a new feature loads something from elsewhere, widen it here.
-// The multiplayer client (docs/ONLINE.md) talks to one host, the relay in src/online/relay-url.js: the socket (wss) and the one GET /status it asks after a failed connect (https, named too so that it never depends on a browser matching wss to https). Its origin is added only when that constant is set, so with it empty the policy allows no relay at all. --test-relay also allows a relay on this machine (tools/online), for a build that is only run in tests.
-// The play log (src/playlog.js) needs its one service host, the origin of PLAYLOG_URL (src/playlog-url.js): added only when that constant is set, so with it empty the policy allows no extra host.
+// The multiplayer client (docs/ONLINE.md) talks to one host, the relay in assets/online/endpoints.json: the socket (wss) and the one GET /status it asks after a failed connect (https, named too so that it never depends on a browser matching wss to https). Its origin is added only when that constant is set, so with it empty the policy allows no relay at all. --test-relay also allows a relay on this machine (tools/online), for a build that is only run in tests.
+// The play log (src/playlog.js) needs its one service host, the origin of playLog in assets/online/endpoints.json: added only when that constant is set, so with it empty the policy allows no extra host.
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:" + (MUSIC_BASE ? ' ' + new URL(MUSIC_BASE).origin : '') + "; font-src 'self'; connect-src 'self'" + (flag('online', true) !== 'false' && RELAY_URL ? ' ' + new URL(RELAY_URL).origin + ' https://' + new URL(RELAY_URL).host : '') + (flag('test-relay', false) ? ' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*' : '') + (PLAYLOG ? ' ' + new URL(PLAYLOG).origin : '') + "; object-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'self'";
 mustReplace(/<head>/, `<head>\n<meta http-equiv="Content-Security-Policy" content="${CSP}">\n<meta name="referrer" content="strict-origin-when-cross-origin">`, 'the <head> tag (policy)');
 fs.writeFileSync(path.join(OUT, 'index.html'), html);

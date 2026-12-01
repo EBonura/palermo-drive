@@ -22,7 +22,7 @@
 // setup(X): called once by src/jobs.js. Words: [italian or palermitan, english]; the mayor's line is the owner's own, the rest is Palermitan in his spelling, drafted from his rulings and passed by him on 22 Nov 2026.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { D } from './core.js';
+import { D, rng } from './core.js';
 import { JOBS, KIND_COLOR } from './event-calls.js';
 import { esc } from './esc.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
@@ -69,7 +69,6 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[(Math.random() * a.length) | 0];
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
-const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 export default function setup(X) {
   const { scene, car, T, hud, eur, pedestrians, groundAt, walls2d, now } = X;
@@ -81,7 +80,7 @@ export default function setup(X) {
   // ---- the evening and the draw of the night
   let seed = 0; try { seed = +localStorage.getItem('palermoDrive.festino.seed') || 0; if (!seed) { seed = 1 + ((Math.random() * 1e9) | 0); localStorage.setItem('palermoDrive.festino.seed', String(seed)); } } catch (e) { seed = 7; }
   let nightN = Math.floor(Date.now() / 864e5), eve = null, tonight = false, on = false;
-  const drawNight = () => real || mulberry(seed ^ (nightN * 2654435761))() < SHARE;
+  const drawNight = () => real || rng(seed ^ (nightN * 2654435761))() < SHARE;
 
   // ---- the route: the Cassaro chained from the road data, smoothed, resampled (RX, RZ, TX, TZ every STEP metres)
   let RX = null, RZ = null, TX = null, TZ = null, RL = 0, N = 0, S_QC = 0, S_MIN = 0, S_MAX = 0, endSky = null;
@@ -221,7 +220,7 @@ export default function setup(X) {
   function buildCrowd() {
     const n = phone ? CROWD_PHONE : CROWD_N;
     crowd = pedestrians.spriteCrowd ? pedestrians.spriteCrowd(n, CAST) : null; if (crowd && !crowd.cast.length) { crowd.dispose(); crowd = null; }
-    const R = mulberry(14071), P = people; P.n = crowd ? n : 0; P.du = new Float32Array(n); P.lv = new Float32Array(n); P.h = new Float32Array(n); P.y = new Float32Array(n); P.x = new Float32Array(n); P.z = new Float32Array(n); P.v = new Uint16Array(n); P.kind = new Uint8Array(n); P.jit = new Float32Array(n);
+    const R = rng(14071), P = people; P.n = crowd ? n : 0; P.du = new Float32Array(n); P.lv = new Float32Array(n); P.h = new Float32Array(n); P.y = new Float32Array(n); P.x = new Float32Array(n); P.z = new Float32Array(n); P.v = new Uint16Array(n); P.kind = new Uint8Array(n); P.jit = new Float32Array(n);
     if (!crowd) return;
     for (let i = 0; i < n; i++) {
       const r = R(); let du, lv, kind;
@@ -301,7 +300,7 @@ export default function setup(X) {
   const FW_K = 8, FW_S = 48, FW_PERIOD = 2.4, FW_LIFE = 3.4;
   function fireworksOn() {
     if (fw) return;
-    const n = FW_K * FW_S, pos = new Float32Array(n * 3), seed4 = new Float32Array(n * 4), R = mulberry(77);
+    const n = FW_K * FW_S, pos = new Float32Array(n * 3), seed4 = new Float32Array(n * 4), R = rng(77);
     for (let k = 0; k < FW_K; k++) for (let j = 0; j < FW_S; j++) { const i = k * FW_S + j; seed4[i * 4] = k; seed4[i * 4 + 1] = R(); seed4[i * 4 + 2] = R(); seed4[i * 4 + 3] = R(); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aS', new THREE.BufferAttribute(seed4, 4));
     const mat = new THREE.ShaderMaterial({

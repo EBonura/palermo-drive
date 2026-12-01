@@ -42,6 +42,7 @@
 // Test link: ?works=1 puts a site about 150 m ahead a few seconds into the drive. ?debug gives window.__works (the sites, the search state, the pool).
 // Words: the signs, as [italian, english] pairs, are plain Italian on purpose: they are road signs, and the real ones are in Italian (the owner passed them so on 22 Nov 2026).
 import * as THREE from 'three';
+import { rng } from './rng.js';
 import { TRACKS } from './event-routes.js';
 
 const MAX_AUTO = 2, POOL = 4;                 // automatic sites alive at once, and places in the pool (the rest for closeRoadAt)
@@ -196,7 +197,7 @@ export default function setup(X) {
   // what is drawn at a site, from its frame and the two barrier lines (their reach across the street from the middle: lines[0] at -VOFF, lines[1] at +VOFF)
   function write(site) {
     const s = site.slot, b = s.buf, L = s.lamps; b.reset(); L.reset();
-    let sd0 = site.seed; const rr = (lo, hi) => { sd0 = (sd0 + 0x6D2B79F5) | 0; let t = Math.imul(sd0 ^ (sd0 >>> 15), 1 | sd0); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return lo + (((t ^ (t >>> 14)) >>> 0) / 4294967296) * (hi - lo); };   // the same heaps every time the site is written
+    const random = rng(site.seed), rr = (lo, hi) => lo + random() * (hi - lo);   // the same heaps every time the site is written
     F.cx = site.cx; F.cz = site.cz; F.ax = site.ax; F.az = site.az; F.vx = site.vx; F.vz = site.vz;
     const hw = site.hw, lampSpots = [];
     for (let li = 0; li < 2; li++) {

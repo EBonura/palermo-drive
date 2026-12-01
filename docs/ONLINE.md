@@ -12,7 +12,7 @@ Until 20 November 2026 this was peer to peer (Trystero over Nostr relays, WebRTC
 | `src/online/wire.js` | The frames, packed and read. No DOM and no socket: every byte from the relay is checked here. |
 | `src/online/link.js` | The one WebSocket and its reconnecting (backoff with jitter). Knows nothing about the game. |
 | `src/online/status.js` | Why there is nobody (relay full, over for today, cannot be reached): asking `/status`, the local time of 00:00 UTC, and every line the player is told, in both languages. |
-| `src/online/relay-url.js` | The address of the relay, in one place. Empty means the game never connects. |
+| `assets/online/endpoints.json` | The `relay` field provides the multiplayer address. An empty value disables the connection. |
 | `src/online/panel.js`, `wheel.js`, `assets/online/phrases.json` | The multiplayer section on the street, the talk wheel, the fixed list of phrases. |
 | `src/remotes.js`, `src/predict.js` | Other players' cars (smoothing, the jitter buffer) and the prediction shared by sender and receiver. |
 | `tools/online/` | The tests, and `relaysim.mjs`, a relay simulator for them (test tooling, not the relay). |
@@ -127,7 +127,7 @@ Everything the relay sends is bytes made by strangers. `parseFrame()` (`src/onli
 
 ## Privacy
 
-The players the relay sends you see your name, position, vehicle, livery and what you say, not your address. Everybody online can ask for the Online list (`ROSTER [6]`, answered with `ROSTER [11][online u16][n u8]` then n times `[handle u16][x i16][z i16][info]`, positions in 50 m squares, the nearest 40 first, at most every 3 s per player, protocol 3 only): it shows each player's name, vehicle, neighbourhood and distance, and its Raggiungi button jumps you to a road near them (not during a mission, not within 400 m, once every 30 s). Our relay, on Cloudflare, sees every online player's address in passing, as any server does, and stores none. The name card says so in both languages (`WHO_SEES` in `src/online/online.js`: the one place to change when who can see what changes). Anonymous play statistics (`src/playlog.js`, `joinlog/README.md`) are separate: every player, solo or online, sends counts, and an online player's name goes with them only when `src/playlog-url.js` has an address and the player said yes.
+The players the relay sends you see your name, position, vehicle, livery and what you say, not your address. Everybody online can ask for the Online list (`ROSTER [6]`, answered with `ROSTER [11][online u16][n u8]` then n times `[handle u16][x i16][z i16][info]`, positions in 50 m squares, the nearest 40 first, at most every 3 s per player, protocol 3 only): it shows each player's name, vehicle, neighbourhood and distance, and its Raggiungi button jumps you to a road near them (not during a mission, not within 400 m, once every 30 s). Our relay, on Cloudflare, sees every online player's address in passing, as any server does, and stores none. The name card says so in both languages (`WHO_SEES` in `src/online/online.js`: the one place to change when who can see what changes). Anonymous play statistics (`src/playlog.js`, `joinlog/README.md`) are separate: every player, solo or online, sends counts, and an online player's name goes with them only when `assets/online/endpoints.json` has an address and the player said yes.
 
 The page's Content-Security-Policy allows one host for the game: the origin of `RELAY_URL`. `?relay=<ws or wss address>` points a test at another relay and is honoured only when the page itself is served from `localhost` or `127.0.0.1`.
 
@@ -208,5 +208,5 @@ The pair above, on the relay of protocol 3 with the page of this branch (real pa
 
 - Not measured over a real network, through Cloudflare, from a phone, in Firefox or Safari.
 - A relay that lies is only checked frame by frame: valid frames that say false things are believed (see `docs/SECURITY.md`).
-- `src/online/relay-url.js` names the deployed relay; the game on `main` is not released with it yet.
+- `assets/online/endpoints.json` names the deployed relay; the game on `main` is not released with it yet.
 - The relay's daily allowance is shared by everybody. A client that cannot get in gives up after 6 tries and then tries about once an hour (see "What a refused player costs"), but nothing stops a script from asking more often; that is the relay's per address limit's job, and it cannot do it completely: Cloudflare bills an incoming request or frame before the relay's code runs, so no rule in the relay can stop a script from spending the allowance (see the online multiplayer review in `docs/SECURITY.md`).

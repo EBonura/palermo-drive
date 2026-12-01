@@ -21,6 +21,7 @@
 // Rain: streaks round the camera, one instanced draw compiled while loading (the drops wrap round the camera in the vertex shader: no work on the CPU),
 // and the ground goes darker and glossier while it is wet (a uniform in src/daynight.js's wash), drying slowly after a shower.
 import * as THREE from 'three';
+import { rng } from './rng.js';
 
 const { clamp, lerp } = THREE.MathUtils;
 const ss = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
@@ -131,7 +132,7 @@ export function createWeather({ scene, renderer, camera, game }) {
   const quad = new THREE.PlaneGeometry(2, 1), geo = new THREE.InstancedBufferGeometry();
   geo.index = quad.index; geo.setAttribute('position', quad.attributes.position);
   const ad = new Float32Array(RN * 4);
-  { let a = 0x2f6b1c3d; const r = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  { const r = rng(0x2f6b1c3d);
     for (let i = 0; i < RN; i++) { ad[i * 4] = r() * RB; ad[i * 4 + 1] = r() * RH; ad[i * 4 + 2] = r() * RB; ad[i * 4 + 3] = r(); } }
   geo.setAttribute('aD', new THREE.InstancedBufferAttribute(ad, 4));
   geo.instanceCount = 0;

@@ -6,16 +6,16 @@
 // (there is no off switch since 4 Nov 2026, the owner's decision). No position, route, chat phrase, neighbourhood, address or user agent is in a report.
 // Since 24 Nov 2026 the join report also says what the game runs on (deviceFacts below): GPU, system, browser, phone model, screen, cores, memory.
 //
-// While PLAYLOG_URL (src/playlog-url.js) is empty nothing is sent. Never sent: automated browsers (navigator.webdriver) and the test and screenshot addresses (?p2p, ?ns=, ?fixres, ?clean, ?debug, ?bench).
+// While playLog in assets/online/endpoints.json is empty nothing is sent. Never sent: automated browsers (navigator.webdriver) and the test and screenshot addresses (?p2p, ?ns=, ?fixres, ?clean, ?debug, ?bench).
 // A build made with --playlog=<url> (tools/build/build.mjs) is for local tests of this module: it sends from those addresses too.
 //
 //   const log = createPlayLog({ game, car, renderer, perf, getName, getPlayers, getMissionId, getShadow, getGfx });   // getName(): the chosen name when playing online, else ''; getPlayers(): other players drawn; getShadow(): the shadow map size in use (0 off); getGfx(): 'auto', 'low', 'medium' or 'high'
 // Two more reports, 'ctxlost' and 'ctxrestored', say that the browser took the GL context away and gave it back (at most 3 of each a visit, only after the player has been driving). They carry what the other reports carry: the maker of the GPU, the graphics level, shadow size, resolution, memory and a yes or no for "inside another app's browser" (worked out here, from the user agent, which is read on this page and never sent).
 //   log.update(dt);                                                      // every frame
-import { PLAYLOG_URL } from './playlog-url.js';
+import endpoints from '../assets/online/endpoints.json' with { type: 'json' };
 import { getLang } from './lang.js';
 
-const URL_ = typeof __PD_PLAYLOG_URL__ !== 'undefined' ? __PD_PLAYLOG_URL__ : PLAYLOG_URL;
+const URL_ = typeof __PD_PLAYLOG_URL__ !== 'undefined' ? __PD_PLAYLOG_URL__ : endpoints.playLog;
 const TEST = typeof __PD_PLAYLOG_TEST__ !== 'undefined' && __PD_PLAYLOG_TEST__;
 export const PLAYLOG_ON = !!URL_;   // the privacy wording (src/online/online.js) follows this
 
