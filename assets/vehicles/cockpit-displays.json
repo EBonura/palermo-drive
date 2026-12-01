@@ -11,7 +11,7 @@
   },
   "phone": {
     "name": "cockpit-navigation-phone",
-    "canvas": [448, 832],
+    "canvas": [224, 416],
     "rotation": [0, 0, -0.035],
     "positions": {
       "car": { "plain": [0.51, -0.31, -1.38], "displays": [0.81, -0.31, -1.38] },
