@@ -256,7 +256,9 @@ export function drawCharacter(c, sp, pose) {
   const tcol = sp.vest && c.dir === 1 ? ci(sp.vest) : top, torsoOpt = { col: tcol, part: 15 };
   const hemY = sp.belt || isSkirt || isRobe ? hipY + 1 : hipY - D(sp.hem, 2.4);
   const bandolier = sp.bandolier ? ci(sp.bandolier) : -1, chain = sp.chain ? ci(sp.chain) : -1, tie = sp.tie ? ci(sp.tie) : -1, shirt = sp.shirt ? ci(sp.shirt) : -1, trim = sp.trim ? ci(sp.trim) : -1;
-  const collarC = sp.collar ? ci(sp.collar) : -1, zip = sp.zip, apron = sp.apron ? ci(sp.apron) : -1, vest = sp.vest ? ci(sp.vest) : -1, belt = sp.belt ? ci(sp.belt) : -1, stain = sp.stain ? ci(sp.stain) : -1;
+  // A boolean selects the collared shirt style. It uses the shirt color unless a separate color is authored.
+  const collarC = sp.collar === true ? top : sp.collar ? ci(sp.collar) : -1;
+  const zip = sp.zip, apron = sp.apron ? ci(sp.apron) : -1, vest = sp.vest ? ci(sp.vest) : -1, belt = sp.belt ? ci(sp.belt) : -1, stain = sp.stain ? ci(sp.stain) : -1;
   const printC = sp.print ? ci(sp.print.col) : -1, tb = tonesOf(tcol, 0);
   const frontV = c.dir === 0;
   const torsoDeco = (mx, my, mz, dot) => {
