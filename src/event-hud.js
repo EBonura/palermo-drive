@@ -87,7 +87,7 @@ export function createEventHud({ camera, car, groundY }) {
   const leashB = leashEl.querySelector('b'), leashS = leashEl.querySelector('small');
   let target = null, resultT = 0, countT = 0, cache = '';
   const _p = new THREE.Vector3();
-  let edgeText = '', edgeOn = false;
+  let edgeText = '', edgeOn = false, leashOn = false;
   const put = (el, v, html) => { if (el._v !== v) { el._v = v; if (html) el.innerHTML = v; else el.textContent = v; } };   // (._v: what this module last wrote there)
   let shown = false; const show = on => { if (on !== shown) { shown = on; root.classList.toggle('on', on); } };   // set() is called on every frame of a mission, and classList.add writes the attribute again even when the class is there
   const setEdge = on => { if (on !== edgeOn) { edgeOn = on; edge.classList.toggle('on', on); } };   // a class write every frame restyles the page even when nothing changes
@@ -138,9 +138,9 @@ export function createEventHud({ camera, car, groundY }) {
       put(elLedger, o.ledger ? o.ledger.map(t => typeof t === 'object' ? `<span${t.neg ? ' class="neg"' : ''}>${esc(t.t)}</span>` : `<span>${esc(t)}</span>`).join('') : '', true);
     },
     // the leash (src/missions.js): a red banner while the lapa is too far from the mission area, with the seconds left; leash(false) hides it
-    leash(on, big, sub) { if (!on) { leashEl.classList.remove('on'); return; } if (leashB.textContent !== big) leashB.textContent = big; if (leashS.textContent !== sub) leashS.textContent = sub; leashEl.classList.add('on'); },
+    leash(on, big, sub) { if (!on) { if (leashOn) { leashOn = false; leashEl.classList.remove('on'); } return; } if (leashB.textContent !== big) leashB.textContent = big; if (leashS.textContent !== sub) leashS.textContent = sub; if (!leashOn) { leashOn = true; leashEl.classList.add('on'); } },
     hide() { show(false); setEdge(false); target = null; cache = ''; },
-    clear() { show(false); leashEl.classList.remove('on'); setEdge(false); target = null; cache = ''; result.classList.remove('on'); count.classList.remove('on'); resultT = 0; },   // the queue of lines runs out by itself
+    clear() { show(false); if (leashOn) { leashOn = false; leashEl.classList.remove('on'); } setEdge(false); target = null; cache = ''; result.classList.remove('on'); count.classList.remove('on'); resultT = 0; },   // the queue of lines runs out by itself
     count(big, sub) { sfx(/^\d+$/.test(big) ? 'count' : 'go'); count.innerHTML = `${esc(big)}${sub ? `<small>${esc(sub)}</small>` : ''}`; count.classList.remove('on'); void count.offsetWidth; count.classList.add('on'); countT = 1.1; },
     // one line at a time: a warning (neg) goes to the front of the queue, the queue keeps the newest three, the same line again just restarts, and a waiting line cuts the one on screen short
     toast(text, sub, neg, ms) {

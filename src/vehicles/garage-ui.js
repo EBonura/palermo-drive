@@ -7,7 +7,7 @@
 //   Driver  "Il tuo autista" (from step 1): make the person who drives the lapa, from the Universal LPC layers (src/driver-compose.js, loaded when the screen opens); src/driver.js keeps and shows it.
 // Every base keeps its own setup (src/garage.js). Money comes from fares ("Turisti affamati" credits src/garage.js).
 // Test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon&gfix (still camera) &gnight / &gday (the workshop's light); &gstep=driver&gtab=clothes opens the driver screen (&gdrv=rnd: a random driver)
-import { setPressed, buttonMarkup } from '../ui/components.js';
+import { Component, setPressed, buttonMarkup, actionMarkup } from '../ui/components.js';
 import { vp } from '../viewport.js';
 import { driver } from './driver.js';
 import { garage, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery } from './garage.js';
@@ -207,11 +207,12 @@ let wantDriver = false;
   const elHead = $('.gx-head'), elName = $('.gx-name'), elNameIn = $('.gx-name input'), elTabs = $('.gx-tabs'), elM1 = $('.gx-m1'), elM2 = $('.gx-m2'), elM3 = $('.gx-m3'), elFoot = $('.gx-foot');
   const elBody = () => (step === 3 ? elM3 : elM2);
   // the player's name (driver screen only): a plain text field, saved on every change. Its keys must not reach the driving shortcuts (W A S D, B, V, digits...): the shell (src/ui.js) lets text fields type, and we stop the rest here.
-  elNameIn.addEventListener('input', () => { const c = cleanName(elNameIn.value); if (c !== readName()) writeName(c); });
-  elNameIn.addEventListener('change', () => { elNameIn.value = readName(); });
-  elNameIn.addEventListener('blur', () => { elNameIn.value = readName(); });
-  elNameIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); elNameIn.blur(); } });
-  elNameIn.addEventListener('keypress', e => e.stopPropagation());
+  new Component(elNameIn)
+    .listen('input', () => { const c = cleanName(elNameIn.value); if (c !== readName()) writeName(c); })
+    .listen('change', () => { elNameIn.value = readName(); })
+    .listen('blur', () => { elNameIn.value = readName(); })
+    .listen('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); elNameIn.blur(); } })
+    .listen('keypress', e => e.stopPropagation());
   function paintName() {
     elName.hidden = step !== 3;
     $('.gx-name label').textContent = tr('nameL'); elNameIn.placeholder = tr('nameP');
@@ -246,7 +247,7 @@ let wantDriver = false;
   function paintBases() {
     elM1.innerHTML = `<div class="gx-bases">${ORDER.map(id => {
       const v = vehicleById(id), own = garage.ownsVehicle(id), use = garage.type === id;
-      return `<button class="pd-btn sm pd-liv gx-base${own ? '' : ' gx-lock'}" data-nav data-gx="base:${id}" aria-pressed="${sel === id}" type="button"><span class="pd-in"><span class="pd-l1">${esc(shortName(v))}</span><span class="gx-sub">${own ? (use ? '✓' : esc(tr('mine'))) : formatWallet(v.price)}</span></span></button>`;
+      return actionMarkup(`pd-liv gx-base${own ? '' : ' gx-lock'}`, `data-gx="base:${id}" aria-pressed="${sel === id}"`, `<span class="pd-in"><span class="pd-l1">${esc(shortName(v))}</span><span class="gx-sub">${own ? (use ? '✓' : esc(tr('mine'))) : formatWallet(v.price)}</span></span>`);
     }).join('')}</div><div class="gx-detail"></div>`;
     paintDetail();
   }
@@ -292,7 +293,7 @@ let wantDriver = false;
       return `<div class="gx-sec"><div class="gx-sh"><span class="gx-sn">${esc(nm(P))}${P.hint_it ? `<small>${esc(li() === 0 ? P.hint_it : P.hint_en)}</small>` : ''}</span><button class="gx-stock" data-nav data-gx="opt:${pid}:" aria-pressed="${eq === ''}" type="button"><span>${esc(pid === 'sub' || pid === 'roof' || pid === 'load' || pid === 'box' || pid === 'screen' || pid === 'swim' || pid === 'fly' ? tr('none') : tr('stock'))}</span></button></div>
         <div class="gx-grid">${opts.map(o => {
           const own = garage.ownsPart(pid, o.id), dot = pid === 'neon' ? `<span class="gx-dot${o.id === 'arcobaleno' ? ' rb' : ''}" style="--dot:${esc(o.color || '#fff')}"></span>` : '';
-          return `<button class="pd-btn sm pd-liv gx-card${own ? '' : ' gx-lock'}${pend === o.id ? ' gx-pend' : ''}" data-nav data-gx="opt:${pid}:${o.id}" aria-pressed="${eq === o.id}" type="button"><span class="pd-in"><span class="pd-l1">${dot}${esc(nm(o))}</span></span>${priceTag(own, o.price)}</button>`;
+          return actionMarkup(`pd-liv gx-card${own ? '' : ' gx-lock'}${pend === o.id ? ' gx-pend' : ''}`, `data-gx="opt:${pid}:${o.id}" aria-pressed="${eq === o.id}"`, `<span class="pd-in"><span class="pd-l1">${dot}${esc(nm(o))}</span></span>${priceTag(own, o.price)}`);
         }).join('')}</div></div>`;
     }).join('');
   }
@@ -301,7 +302,7 @@ let wantDriver = false;
     if (!D.M || !D.spec) return `<div class="gx-wait">${esc(tr('loading'))}</div>`;
     const sp = D.spec, O = D.M.options, nameOf = o => o.name[li()], vis = list => list.filter(o => o.bodies.includes(sp.body));
     const chips = (field, list, cur) => `<div class="gx-chips">${list.map(o => `<button class="gx-chip" data-nav data-gx="dsp:${field}:${o.id}" data-name="${esc(nameOf(o))}" aria-pressed="${cur === o.id}" aria-label="${esc(nameOf(o))}" title="${esc(nameOf(o))}" style="--sw:${esc(o.sw)}" type="button"></button>`).join('')}</div>`;
-    const choice = (action, selected, label) => `<button class="pd-btn sm pd-liv gx-card" data-nav data-gx="${action}" aria-pressed="${selected}" type="button"><span class="pd-in"><span class="pd-l1">${esc(label)}</span></span></button>`;
+    const choice = (action, selected, label) => buttonMarkup('pd-liv gx-card', `data-gx="${action}" aria-pressed="${selected}"`, esc(label));
     const cards = (field, list, cur) => `<div class="gx-grid">${list.map(o => choice(`dsp:${field}:${o.id}`, cur === o.id, nameOf(o))).join('')}</div>`;
     const sec = (k, cur, list, body) => { const n = cur && list ? (list.find(o => o.id === cur) || { name: ['', ''] }).name[li()] : ''; return `<div class="gx-sec"><div class="gx-sh"><span class="gx-sn">${esc(tr(k))}${cur !== undefined ? `<small data-def="${esc(n)}">${esc(n)}</small>` : ''}</span></div>${body}</div>`; };
     const toggle = (fx, on) => choice(`dtg:${fx}`, on, tr(fx));
@@ -499,24 +500,25 @@ let wantDriver = false;
     if (k === 'bd' || k === 'tr') return { k: 'liv', id: swatchLivery(k, a) };
     return null;
   };
-  root.addEventListener('click', click);
-  root.addEventListener('pointerdown', e => { lastPtr = e.pointerType || 'mouse'; downSel = sel; }, true);
-  root.addEventListener('focusin', e => {
-    const b = e.target.closest && e.target.closest('[data-gx]'); if (!b) return;
-    const [k, a] = b.dataset.gx.split(':');
-    if (k === 'base') { if (sel !== a) { sel = a; pending = null; paintDetail(); paintFoot(); showPreview(); } }
-    else if (k === 'tab') setCat(a);
-    else if (k === 'dtab') { if (D.tab !== a) { D.tab = a; paintAll(); } }
-    else { browse(hvOf(b)); caption(b); }
-  });
-  root.addEventListener('pointerover', e => {
-    if (e.pointerType !== 'mouse') return;
-    const b = e.target.closest && e.target.closest('[data-gx]'); if (!b) return;
-    const [k, a] = b.dataset.gx.split(':');
-    if (k === 'base') { if (sel !== a) { sel = a; pending = null; paintDetail(); paintFoot(); showPreview(); } }
-    else { browse(hvOf(b)); caption(b); }
-  });
-  root.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { if (hv) browse(null); caption(null); } });
+  new Component(root)
+    .listen('click', click)
+    .listen('pointerdown', e => { lastPtr = e.pointerType || 'mouse'; downSel = sel; }, true)
+    .listen('focusin', e => {
+      const b = e.target.closest && e.target.closest('[data-gx]'); if (!b) return;
+      const [k, a] = b.dataset.gx.split(':');
+      if (k === 'base') { if (sel !== a) { sel = a; pending = null; paintDetail(); paintFoot(); showPreview(); } }
+      else if (k === 'tab') setCat(a);
+      else if (k === 'dtab') { if (D.tab !== a) { D.tab = a; paintAll(); } }
+      else { browse(hvOf(b)); caption(b); }
+    })
+    .listen('pointerover', e => {
+      if (e.pointerType !== 'mouse') return;
+      const b = e.target.closest && e.target.closest('[data-gx]'); if (!b) return;
+      const [k, a] = b.dataset.gx.split(':');
+      if (k === 'base') { if (sel !== a) { sel = a; pending = null; paintDetail(); paintFoot(); showPreview(); } }
+      else { browse(hvOf(b)); caption(b); }
+    })
+    .listen('pointerleave', e => { if (e.pointerType === 'mouse') { if (hv) browse(null); caption(null); } });
   garage.onChange(() => { if (entered) { paintAll(); } });   // a fare paid while the garage is open updates the wallet
 
   return {
