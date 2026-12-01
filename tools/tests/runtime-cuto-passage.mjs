@@ -17,6 +17,10 @@ const sites = new Map([
     passage: { x: 1114.85, z: -47.85, thIn: 2.2968582844889713, len: 14.308738588708684, width: 5.5141128975731136 } }],
   ['nuova', { name: 'landmark Porta Nuova', spawn: [-750.8, 395.6], approach: -12.2, dismount: 15,
     passage: { x: -750.8, z: 395.6, thIn: 2.004461875442651, len: 18, width: 5.7 } }],
+  ['vicari', { name: 'Porta di Vicari', spawn: [330.17, 616.38], approach: -6.8, dismount: 9,
+    passage: { x: 330.17, z: 616.38, thIn: 0.42563460912416834, len: 4, width: 6 } }],
+  ['leoni', { name: 'Porta dei Leoni', spawn: [-1506.85, -3450.9], approach: -6.8, dismount: 9,
+    passage: { x: -1506.85, z: -3450.9, thIn: -0.7613575342414087, len: 4, width: 6 } }],
 ]);
 const selection = args.get('--site')?.split(',') ?? [...sites.keys()];
 for (const key of selection) assert.ok(sites.has(key), 'Unknown passage ' + key);
