@@ -18,7 +18,7 @@ import { validateParkedVehicle } from '../../props/parked-vehicles.js';
 import { validateDecoratedProp } from '../../props/decorated-props.js';
 import { validateSupermarketSigns } from './commerce-schema.js';
 import { validateSignageProfile } from '../../signage/profile-schema.js';
-import { isRecord as record, isPositive as positive, validateFields as fields } from './validation.js';
+import { isRecord as record, isPositive as positive, isCollisionCircle, validateFields as fields } from './validation.js';
 const common = ['schemaVersion', 'id', 'category', 'generator', 'dependencies'];
 const modelFields = ['geometry', 'components', 'parameters', 'anchors', 'material'];
 const anchors = ['outside-building', 'sidewalk', 'meter'];
@@ -119,8 +119,7 @@ export const assetValidators = {
     const airborneBend = c.kind === 'bend' && flightFields.some(key => Object.prototype.hasOwnProperty.call(c, key));
     const parameters = airborneBend ? [...colliderFields.bend, ...flightFields] : colliderFields[c.kind];
     fields(c, ['kind', 'c', ...parameters], 'collider', fail);
-    if (!Array.isArray(c.c) || !c.c.length || !c.c.every(circle => Array.isArray(circle) &&
-        circle.length === 3 && Number.isFinite(circle[0]) && Number.isFinite(circle[1]) && positive(circle[2]))) {
+    if (!Array.isArray(c.c) || !c.c.length || !c.c.every(isCollisionCircle)) {
       fail('collider.c', 'expected circles [x, z, positive radius]');
     }
     for (const key of parameters) {

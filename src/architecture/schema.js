@@ -1,24 +1,14 @@
 import { isArchitectureGenerator, MAX_ARCHITECTURE_SUPPORTS } from './generators.js';
+import { isRecord as record, isHexColor as hex, checkedFields, optionalField as optional } from '../engine/assets/validation.js';
 
-const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const measure = value => Number.isFinite(value) && Math.abs(value) <= 100000;
 const positive = value => measure(value) && value > 0;
 const nonnegative = value => measure(value) && value >= 0;
-const hex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 const integer = (min, max) => value => Number.isInteger(value) && value >= min && value <= max;
-const optional = valid => value => value === undefined || valid(value);
 const range = value => Array.isArray(value) && value.length === 2 && value.every(measure) && value[0] < value[1];
 const vector = value => Array.isArray(value) && value.length === 3 && value.every(measure);
 
-function fields(value, checks, path, fail) {
-  if (!record(value)) fail(path, 'expected an object');
-  for (const key of Object.keys(value)) {
-    if (!Object.prototype.hasOwnProperty.call(checks, key)) fail(path + '.' + key, 'unknown field');
-  }
-  for (const [key, valid] of Object.entries(checks)) {
-    if (!valid(value[key])) fail(path + '.' + key, 'invalid architectural dimension or value');
-  }
-}
+const fields = checkedFields('invalid architectural dimension or value');
 
 const style = { material: value => typeof value === 'string', tint: optional(hex),
   noAo: optional(value => typeof value === 'boolean') };

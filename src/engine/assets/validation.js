@@ -5,6 +5,20 @@ export const isUnitInterval = value => isNonnegative(value) && value <= 1;
 export const isHexColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
 export const isFiniteTuple = (value, length) =>
   Array.isArray(value) && value.length === length && value.every(Number.isFinite);
+export const isCollisionCircle = circle => isFiniteTuple(circle, 3) && circle[2] > 0;
+export const optionalField = check => value => value === undefined || check(value);
+
+export function checkedFields(invalidValue, invalidRecord = 'expected an object') {
+  return (value, checks, path, fail) => {
+    if (!isRecord(value)) fail(path, invalidRecord);
+    for (const key of Object.keys(value)) {
+      if (!Object.hasOwn(checks, key)) fail(path + '.' + key, 'unknown field');
+    }
+    for (const [key, valid] of Object.entries(checks)) {
+      if (!valid(value[key])) fail(path + '.' + key, invalidValue);
+    }
+  };
+}
 
 export function validateFields(value, allowed, field, fail) {
   if (!isRecord(value)) fail(field, 'expected an object');

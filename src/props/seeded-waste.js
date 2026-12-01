@@ -1,12 +1,11 @@
 import { hash3 } from '../geometry/mesh-builder.js';
 import { validatePrimitiveRecipe } from '../geometry/primitive-model.js';
+import { isPositive as positive, isHexColor as hex, checkedFields } from '../engine/assets/validation.js';
 
 const TAU = Math.PI * 2;
 const finite = Number.isFinite;
 const count = value => Number.isSafeInteger(value) && value > 0 && value <= 128;
 const seed = Number.isSafeInteger;
-const positive = value => finite(value) && value > 0;
-const hex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 const pair = check => value => Array.isArray(value) && value.length === 2 && value.every(check);
 const baked = value => Array.isArray(value) && value.length > 0;
 
@@ -28,15 +27,7 @@ const layerFields = {
   scorch: { seed },
 };
 
-function fields(value, checks, path, fail) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) fail(path, 'expected an object');
-  for (const key of Object.keys(value)) {
-    if (!Object.hasOwn(checks, key)) fail(path + '.' + key, 'unknown field');
-  }
-  for (const [key, valid] of Object.entries(checks)) {
-    if (!valid(value[key])) fail(path + '.' + key, 'invalid seeded waste parameter');
-  }
-}
+const fields = checkedFields('invalid seeded waste parameter');
 
 export function validateSeededWaste(definition, fail) {
   const { geometry } = definition;

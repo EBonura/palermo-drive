@@ -1,3 +1,5 @@
+import { isPositive as positive, isHexColor as color, isRecord as record, checkedFields, optionalField as optional } from '../engine/assets/validation.js';
+
 export const SPECIES_DISTRIBUTION_ID = 'palermo-species';
 
 const forked = { plane: 3, plane_bare: 3, stone: 4, holm: 3 };
@@ -7,21 +9,13 @@ const palms = ['fan-palm', 'date-palm'];
 const mixes = ['foro', 'botanic', 'marina', 'villa', 'favorita', 'mondello', 'lido', 'viaLib', 'avenue',
   'oldAv', 'centro', 'suburb', 'rural', 'hill', 'orchard', 'orchardHill'];
 const finite = Number.isFinite;
-const positive = value => finite(value) && value > 0;
 const name = value => typeof value === 'string' && /^[a-z][a-z0-9_]*$/i.test(value);
-const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 const tuple = (length, check) => value => Array.isArray(value) && value.length === length && value.every(check);
 const list = (value, check) => Array.isArray(value) && value.length > 0 && value.every(check);
-const optional = check => value => value === undefined || check(value);
-const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const rows = value => list(value, row => Array.isArray(row) && row.length === 2 && name(row[0])) &&
   new Set(value.map(([key]) => key)).size === value.length;
 
-function fields(value, checks, path, fail) {
-  if (!record(value)) fail(path, 'expected a vegetation record');
-  for (const key of Object.keys(value)) if (!Object.hasOwn(checks, key)) fail(path + '.' + key, 'unknown field');
-  for (const [key, valid] of Object.entries(checks)) if (!valid(value[key])) fail(path + '.' + key, 'invalid vegetation value');
-}
+const fields = checkedFields('invalid vegetation value', 'expected a vegetation record');
 
 function validateGeometry(g, path, fail, forests = false) {
   const family = g?.family;

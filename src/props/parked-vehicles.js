@@ -1,6 +1,6 @@
 import { TRAFFIC_CAR_BODIES_ID } from '../../assets/traffic/car-body-schema.js';
 import { AssetFactory } from '../engine/assets/registry.js';
-import { isPositive, validateFields } from '../engine/assets/validation.js';
+import { isPositive, isCollisionCircle, validateFields } from '../engine/assets/validation.js';
 
 const models = ['panda', 'punto', 'smart', 'van'];
 
@@ -19,8 +19,7 @@ export function validateParkedVehicle(definition, fail) {
   for (const key of ['m', 'thr', 'L', 'W']) {
     if (!isPositive(collider[key])) fail('collider.' + key, 'expected a positive dimension');
   }
-  if (!Array.isArray(collider.c) || !collider.c.length || !collider.c.every(circle => Array.isArray(circle) &&
-      circle.length === 3 && Number.isFinite(circle[0]) && Number.isFinite(circle[1]) && isPositive(circle[2]))) {
+  if (!Array.isArray(collider.c) || !collider.c.length || !collider.c.every(isCollisionCircle)) {
     fail('collider.c', 'expected circles [x, z, positive radius]');
   }
 }
