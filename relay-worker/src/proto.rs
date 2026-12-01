@@ -76,6 +76,15 @@ pub const SAY_FAR_RADIUS_M: f32 = 1000.0;
 /// [handle u16][x i16][z i16][info], positions in ROSTER_GRID_M squares so no player is placed nearer than that, nearest to the asker first, at most ROSTER_MAX.
 pub const T_ROSTER: u8 = 11;
 pub const ROSTER_MAX: usize = 40;
+/// The long form of the list (owner, 1 Dec 2026: everybody online, not the nearest 40): asked for with [6][1] and answered with [13][online u16][n u16] then n entries laid out as in T_ROSTER,
+/// at most ROSTER_LONG_MAX of them, the relay's whole capacity. A separate frame type because an old game rejects any T_ROSTER with a count over 40 and a one byte count cannot hold 300.
+/// A relay from before this one drops [6][1] as malformed, so a client asks for the long form only after the relay has said it takes it (T_CAPS).
+pub const T_ROSTER_LONG: u8 = 13;
+pub const ROSTER_LONG_MAX: usize = MAX_CONNS;
+/// Sent once after the WELCOME of a v3 client: [12][flags u8]. WELCOME itself cannot grow (an old game accepts only its exact length), and an old game counts an unknown frame as bad and goes on.
+/// Bit 0 (CAP_ROSTER_LONG): the relay answers [6][1]. Other bits are for later and are ignored by a reader that does not know them.
+pub const T_CAPS: u8 = 12;
+pub const CAP_ROSTER_LONG: u8 = 1;
 pub const ROSTER_GRID_M: f32 = 50.0;
 /// Least time between two ROSTER answers to one player (a request inside it is dropped and counted).
 pub const ROSTER_EVERY_MS: u64 = 3_000;
@@ -108,7 +117,8 @@ pub enum Frame<'a> {
     State { body: &'a [u8], x: f32, z: f32 },
     Say { phrase: u8 },
     To { handle: u16, direct: &'a [u8] },
-    Roster,
+    /// `long`: the request was [6][1], the long form (everybody); the bare [6] is the old form (the nearest ROSTER_MAX).
+    Roster { long: bool },
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -199,7 +209,8 @@ pub fn parse(b: &[u8]) -> Result<Frame<'_>, ParseError> {
         3 => check_state(&b[1..]).map(|(x, z)| Frame::State { body: &b[1..], x, z }).ok_or(Malformed),
         4 if b.len() == 2 => Ok(Frame::Say { phrase: b[1] }),
         5 if (4..=3 + MAX_DIRECT).contains(&b.len()) => Ok(Frame::To { handle: u16::from_le_bytes([b[1], b[2]]), direct: &b[3..] }),
-        6 if b.len() == 1 => Ok(Frame::Roster),
+        6 if b.len() == 1 => Ok(Frame::Roster { long: false }),
+        6 if b.len() == 2 && b[1] == 1 => Ok(Frame::Roster { long: true }),
         _ => Err(Malformed),
     }
 }
@@ -264,11 +275,29 @@ pub fn say_frame(from: u16, phrase: u8) -> Vec<u8> {
     vec![5, h[0], h[1], phrase]
 }
 
+pub fn caps_frame() -> Vec<u8> {
+    vec![T_CAPS, CAP_ROSTER_LONG]
+}
+
 /// `entries`: (handle, x, z, info) of the players to list, nearest first, already cut to ROSTER_MAX.
 pub fn roster_frame(online: u16, entries: &[(u16, f32, f32, &[u8])]) -> Vec<u8> {
     let mut o = vec![T_ROSTER];
     o.extend_from_slice(&online.to_le_bytes());
     o.push(entries.len() as u8);
+    roster_entries(&mut o, entries);
+    o
+}
+
+/// The long form: the same entries behind a u16 count, already cut to ROSTER_LONG_MAX.
+pub fn roster_long_frame(online: u16, entries: &[(u16, f32, f32, &[u8])]) -> Vec<u8> {
+    let mut o = vec![T_ROSTER_LONG];
+    o.extend_from_slice(&online.to_le_bytes());
+    o.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+    roster_entries(&mut o, entries);
+    o
+}
+
+fn roster_entries(o: &mut Vec<u8>, entries: &[(u16, f32, f32, &[u8])]) {
     for (h, x, z, info) in entries {
         o.extend_from_slice(&h.to_le_bytes());
         for v in [x, z] {
@@ -276,7 +305,6 @@ pub fn roster_frame(online: u16, entries: &[(u16, f32, f32, &[u8])]) -> Vec<u8> 
         }
         o.extend_from_slice(info);
     }
-    o
 }
 
 pub fn say_far_frame(from: u16, phrase: u8, info: &[u8]) -> Vec<u8> {
@@ -420,6 +448,20 @@ pub mod tests {
         assert_eq!(parse(&hello("ab")), Ok(Frame::Hello { ver: 2, want_k: 0, info: &info("ab")[1..] }));
         assert_eq!((clamp_k(0), clamp_k(1), clamp_k(32), clamp_k(64), clamp_k(65), clamp_k(255)), (32, 1, 32, 64, 64, 64));
         assert_eq!(welcome3(0x0102, 3, 32), vec![1, 3, 2, 1, 3, 0, 32]);
+    }
+
+    #[test]
+    fn roster_requests_are_exactly_the_bare_one_or_the_long_one() {
+        assert_eq!(parse(&[6]), Ok(Frame::Roster { long: false }));
+        assert_eq!(parse(&[6, 1]), Ok(Frame::Roster { long: true }));
+        for bad in [&[6u8, 0][..], &[6, 2], &[6, 1, 0], &[6, 0, 1], &[6, 1, 1, 1]] {
+            assert_eq!(parse(bad), Err(ParseError::Malformed), "{bad:?}");
+        }
+        assert_eq!(caps_frame(), vec![12, 1]);
+        let e: &[(u16, f32, f32, &[u8])] = &[(7, 120.0, -60.0, &[1, 2, 1, b'a'])];
+        assert_eq!(roster_frame(5, e), vec![11, 5, 0, 1, 7, 0, 2, 0, 255, 255, 1, 2, 1, b'a']);
+        assert_eq!(roster_long_frame(5, e), vec![13, 5, 0, 1, 0, 7, 0, 2, 0, 255, 255, 1, 2, 1, b'a'], "the same entry behind a u16 count");
+        assert_eq!(roster_long_frame(300, &[]), vec![13, 44, 1, 0, 0]);
     }
 
     #[test]

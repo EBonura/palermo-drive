@@ -68,8 +68,9 @@ export const drawn = p => p.page.evaluate(() => window.__p2p.remotes.size);
 export { startBot } from './bot.mjs';
 // the bytes of a ROSTER answer (protocol 3: the simulator speaks 2 and sends none): list = [{ handle, x, z (metres), name, vehicle?, livery? }], positions cut to 50 m squares as the relay does. Feed them to window.__p2p.inject([bytes])
 import { packInfo, ROSTER_GRID } from '../../src/online/wire.js';
-export function rosterBytes(online, list) {
-  const o = [11, online & 255, online >> 8, list.length];
+// long: the long form [13][online u16][n u16] (a relay with the long roster), up to 300 entries; the default is [11][online u16][n u8], at most 40
+export function rosterBytes(online, list, long = false) {
+  const o = long ? [13, online & 255, online >> 8, list.length & 255, list.length >> 8] : [11, online & 255, online >> 8, list.length];
   for (const e of list) {
     const gx = Math.round(e.x / ROSTER_GRID), gz = Math.round(e.z / ROSTER_GRID), info = packInfo(e.vehicle || 0, e.livery || 0, e.name);
     o.push(e.handle & 255, e.handle >> 8, gx & 255, (gx >> 8) & 255, gz & 255, (gz >> 8) & 255, ...info);

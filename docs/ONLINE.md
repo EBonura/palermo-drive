@@ -30,6 +30,7 @@ All frames are binary, little endian, the first byte is the type, at most 96 byt
 | 3 STATE | `[3][state]` the car; also the keepalive (every 1 s moving and 4 s still while somebody holds us, 4 s moving and 15 s still while nobody does) |
 | 4 SAY | `[4][phrase u8]` an index into `src/online/phrases.js` |
 | 5 TO | `[5][handle u16][direct 1..8 bytes]` a drink offer or its answer |
+| 6 ROSTER | `[6]` who is online, the nearest 40 (protocol 3, at most every 3 s); `[6][1]` the same, everybody, only to a relay that sent CAPS with bit 0 (see "The list of everybody online") |
 
 | From the relay | Layout |
 | --- | --- |
@@ -42,6 +43,10 @@ All frames are binary, little endian, the first byte is the type, at most 96 byt
 | 7 ONLINE | `[7][online u16]` the number connected changed |
 | 8 BATCH | `[8][n u8][handle u16][state] x n` 2 to 16 states the relay held for up to 40 ms to send together, each exactly a STATE frame of that handle; at most 354 bytes |
 | 9 AUDIENCE | `[9][band u8]` how far the nearest player that holds us is: 0 nobody, 1 to 8 for under 50, 100, 150, 250, 350, 600, 1200 m and beyond; sent only when it changes band |
+| 10 SAY_FAR | `[10][handle u16][phrase u8][info]` a phrase from a player within 1 km that we do not hold |
+| 11 ROSTER | `[11][online u16][n u8]` then n x `[handle u16][x i16][z i16][info]`: the answer to `[6]`, at most 40 entries |
+| 12 CAPS | `[12][flags u8]` sent once right after a v3 WELCOME: bit 0, the relay answers `[6][1]`. Other bits are ignored |
+| 13 ROSTER_LONG | `[13][online u16][n u16]` then the same n entries: the answer to `[6][1]`, everybody but the asker, at most 300 |
 
 `info` is `[vehicle u8][livery u8][nameLen u8][name utf8]` (at most 16 characters, 64 bytes). `state` is `[time u16][position 5][heading u16][speed i16][steer i8][roll i8][lean i8][flags u8][curvature i16][accel i8][height u16]?`: 18 bytes, 20 with a height. Time is the sender's clock in ms mod 65536, so the receiver knows when each state was true and how late it came; position is x and z in 1/20 m, 20 bits each; speed is in 1/100 m/s; flags are bit 0 nitro, 1 brake, 2 drift, 3 height follows (the other bits must be 0); curvature of the path in 1/10000 per metre; acceleration in 1/10 m/s2; height in tenths of a metre above the ground at x, z (a bridge deck, a roof, the air), sent only above 0.6 m. A drink's messages are the direct bytes `OFFER [4][kind][id]`, `ACCEPT [5][0][id]`, `CONFIRM [6][kind][id]`, `REPLY [7][code][id]`.
 
@@ -125,9 +130,29 @@ Everything the relay sends is bytes made by strangers. `parseFrame()` (`src/onli
 
 `tools/online/fuzz.mjs` feeds hostile frames through the real handlers, with cases for every frame type, the frame as a whole, a flood and more players than the table holds.
 
+## The list of everybody online
+
+The Online list and the big map show everybody connected. Protocol 3 only; at most one answer every 3 s per player (the bare and the long request share that gap, and the relay drops a request inside it and counts it); the game asks every 5 s and only while the list or the big map is open. Each ask is one incoming message to the relay, which is what is billed, so the long form adds bytes, not requests.
+
+Two forms, because the relay and the game are deployed separately and pages stay open for days:
+
+- Bare: `[6]`, answered with `[11][online u16][n u8]` then n x `[handle u16][x i16][z i16][info]`, the nearest 40 to the asker (positions in 50 m squares, nearest first, ties by handle). This is exactly what every game from before the long form sends and accepts: it refuses a frame with a count over 40.
+- Long (owner approved, 1 Dec 2026, "everybody online, up to the relay's capacity"): `[6][1]`, answered with `[13][online u16][n u16]` then the same n entries, everybody with a position but the asker, nearest first, at most 300 (`ROSTER_LONG_MAX`, the relay's `MAX_CONNS`). It is a separate frame type because the old frame's count is one byte and an old game rejects any `[11]` over 40 entries. The game reads both into the same list.
+
+How the game knows which to send: a WELCOME cannot grow (a game accepts exactly 6 or 7 bytes), and a relay from before the long form drops `[6][1]` as malformed (the request must be exactly 1 byte there; 20 malformed frames close the socket). So the relay says it, once, right after the WELCOME of a v3 client: `CAPS [12][flags u8]`, bit 0 meaning "I answer `[6][1]`". The game sends the long request only after it has read that bit, and the bare one otherwise. A game from before the long form counts the unknown frame as one bad frame (`stats.rxBad`) and goes on. The protocol version stays 3: a bump would make an old relay refuse the HELLO.
+
+| Game | Relay | What happens |
+| --- | --- | --- |
+| old | old | nearest 40, as before |
+| old | new | the bare request is answered with the nearest 40; the CAPS frame is one bad frame to it, counted and ignored |
+| new | old | no CAPS arrives, so it sends the bare request and gets the nearest 40; the players it holds are added on the big map, as in the fix before this one |
+| new | new | CAPS arrives, it sends `[6][1]` and gets everybody |
+
+Size: an entry is 9 bytes and the name, so 300 players with 10 character names is about 6 KB, and the most the frame can be is 5 + 300 x 73 = 21,905 bytes (every name 64 bytes, which the game's 16 character limit makes unreachable but the checks allow). Every length is checked on both ends: the relay accepts only `[6]` and `[6][1]`; the game refuses a long frame over 21,905 bytes, a count over 300 whatever the frame holds, a count the bytes do not match, a truncated or over-long frame, handle 0, a name over 64 bytes and a position outside the world. Nothing in a frame decides memory use beyond those caps. The list keeps its rows by handle and scrolls, so 300 rows are 300 small elements, patched in place at most four times a second while the list is open and something changed.
+
 ## Privacy
 
-The players the relay sends you see your name, position, vehicle, livery and what you say, not your address. Everybody online can ask for the Online list (`ROSTER [6]`, answered with `ROSTER [11][online u16][n u8]` then n times `[handle u16][x i16][z i16][info]`, positions in 50 m squares, the nearest 40 first, at most every 3 s per player, protocol 3 only): it shows each player's name, vehicle, neighbourhood and distance, and its Raggiungi button jumps you to a road near them (not during a mission, not within 400 m, once every 30 s). Our relay, on Cloudflare, sees every online player's address in passing, as any server does, and stores none. The name card says so in both languages (`WHO_SEES` in `src/online/online.js`: the one place to change when who can see what changes). Anonymous play statistics (`src/playlog.js`, `joinlog/README.md`) are separate: every player, solo or online, sends counts, and an online player's name goes with them only when `src/playlog-url.js` has an address and the player said yes.
+The players the relay sends you see your name, position, vehicle, livery and what you say, not your address. Everybody online can ask for the Online list (`ROSTER [6]`, positions in 50 m squares, nearest first, at most every 3 s per player, protocol 3 only; the frames are under "The list of everybody online" below): it shows each player's name, vehicle, neighbourhood and distance, and its Raggiungi button jumps you to a road near them (not during a mission, not within 400 m, once every 30 s). Our relay, on Cloudflare, sees every online player's address in passing, as any server does, and stores none. The name card says so in both languages (`WHO_SEES` in `src/online/online.js`: the one place to change when who can see what changes). Anonymous play statistics (`src/playlog.js`, `joinlog/README.md`) are separate: every player, solo or online, sends counts, and an online player's name goes with them only when `src/playlog-url.js` has an address and the player said yes.
 
 The page's Content-Security-Policy allows one host for the game: the origin of `RELAY_URL`. `?relay=<ws or wss address>` points a test at another relay and is honoured only when the page itself is served from `localhost` or `127.0.0.1`.
 
@@ -199,6 +224,8 @@ Build the page with `node tools/build/build.mjs --test-relay --out <dist>` (the 
 | `netcompare.mjs` | the same remote car drawn from three send rules, side by side, in the real game: clips and roll numbers |
 | `extensions.mjs` | does a relay answer permessage-deflate (it should not) |
 | `relay-worker/test/v3-e2e.mjs` | protocol 3 against a running `wrangler dev`: HELLO and WELCOME, sets, audience, batches |
+| `relay-worker/test/roster-e2e.mjs` | the bare and the long roster, CAPS, the shared rate gap and malformed requests, against a running `wrangler dev` |
+| `roster.test.mjs` | `node --test tools/online/roster.test.mjs`: the game's reading of both roster frames and CAPS, 0 to 300 entries, truncated and over-long frames; no browser |
 
 ### Protocol 3 (20 Nov)
 

@@ -88,7 +88,7 @@ export function createOnline(env) {
   const others = new Map();   // handle -> { handle, name, vehicle, livery, lastRx, x, z, tokens, tokT, shown, held, far, near, fts, infoKey, infoAt, lastSay, lastOffer, mutedUntil, lastHello }
   const stats = { tx: 0, txBytes: 0, rx: 0, rxBytes: 0, rxBad: 0, rxDropped: 0, rxDup: 0, enters: 0, leaves: 0, threw: 0, connects: 0, drops: 0, batches: 0, states: 0, audience: 0, rxMs: 0, updMs: 0, updN: 0 };
   let ready = false, selfHandle = 0, onlineCount = 0;   // ready: the relay has answered our HELLO
-  let maxTracked = 16, relayVer = 0;                   // set by WELCOME: the players the relay will send and the protocol it speaks
+  let maxTracked = 16, relayVer = 0, rosterLong = false;                   // set by WELCOME: the players the relay will send and the protocol it speaks
   let audience = null;                                  // the band the relay last told us (AUDIENCE): 0 nobody holds us, 1 to 8 how far the nearest holder is; null until told, and always on a relay of protocol 2
   // ?k=N and ?shown=N: for the tests, on a page served from this machine only. The set size we ask for (the relay cuts it to 64) and the cars drawn.
   const WANT_K = localPage ? Math.round(num('k', 0, 0, 64)) : 0, SHOWN_TEST = localPage ? Math.round(num('shown', 0, 0, 64)) : 0;
@@ -123,7 +123,7 @@ export function createOnline(env) {
     panel.clear(); wheel.close();
     for (const p of others.values()) if (p.shown) rm.remove(p.handle);
     others.clear(); myOffer = null; incoming = null; closeCard(); note(null);
-    ready = false; selfHandle = 0; last = null; forceState = false; audience = null; relayVer = 0; roster = null;
+    ready = false; selfHandle = 0; last = null; forceState = false; audience = null; relayVer = 0; rosterLong = false; roster = null;
   }
 
   // ---------- outgoing ----------
@@ -209,6 +209,7 @@ export function createOnline(env) {
     }
     if (!ready) { stats.rxBad++; return; }   // nothing else means anything before that
     if (f.type === IN.ONLINE) { onlineCount = f.online; return; }
+    if (f.type === IN.CAPS) { rosterLong = f.rosterLong; return; }   // sent after WELCOME by a relay that has the long roster; an older one sends nothing, and then we ask the old way
     if (f.type === IN.ROSTER) { roster = f.list; onlineCount = f.online; rosterGot = performance.now(); return; }
     if (f.type === IN.AUDIENCE) {   // how far the nearest holder is: a nearer one than before, or the first, is owed a state at once (it holds our latest, possibly old, from its ENTER)
       if (relayVer < 3) { stats.rxBad++; return; }
@@ -335,7 +336,7 @@ export function createOnline(env) {
   const followRoute = env.followRoute || [];
   const fguide = createGuide({ car, mapRoute: followRoute, graph: () => env.traffic && env.traffic.graph });
   let following = 0, followAt = { x: 0, z: 0 }, followClock = 0, pendingFollow = 0, pendingUntil = 0;
-  const askRoster = now => { if (relayVer >= 3 && now - rosterAsked > 3100 && tx(rosterFrame())) rosterAsked = now; };
+  const askRoster = now => { if (relayVer >= 3 && now - rosterAsked > 3100 && tx(rosterFrame(rosterLong))) rosterAsked = now; };
   const missionOn = () => inMission();   // (defined below with the drinks; a pub, a rave or a leaf is not a mission here either)
   const placeOf = (x, z) => townAt(x, z) || areaAt(x, z) || 'Palermo';
   const distText = d => d < 1000 ? `${Math.max(10, Math.round(d / 10) * 10)} m` : `${(d / 1000).toFixed(d < 10000 ? 1 : 0).replace('.', lang() === 'en' ? '.' : ',')} km`;
@@ -353,7 +354,7 @@ export function createOnline(env) {
     }
     return out.sort((a, b) => a.d - b.d);
   }
-  // Everybody online, for the big map: the same positions as the list (exact for a player we hold, the 50 m square's for the others), plus any player we hold that the roster left out (it keeps only the nearest 40).
+  // Everybody online, for the big map: the same positions as the list (exact for a player we hold, the 50 m square's for the others), plus any player we hold that the roster left out (a relay from before the long roster sends the nearest 40 only).
   // The map calls this every 0.7 s while it is open, so this is where the roster is asked for on its behalf, at the list's pace; nothing is asked while neither the map nor the list is open.
   // A roster older than ROSTER_FRESH_MS (the relay did not answer, or it is a protocol 2 relay) is not trusted: the map falls back to the players we hold.
   const ROSTER_FRESH_MS = 15000;

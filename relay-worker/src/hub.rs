@@ -474,6 +474,9 @@ impl Hub {
                 c.ver = ver;
                 c.k = if ver == VERSION_3 { k } else { self.k };
                 acts.push(Action::Send(handle, if ver == VERSION_3 { welcome3(handle, online, c.k) } else { welcome(handle, online) }));
+                if ver == VERSION_3 {
+                    acts.push(Action::Send(handle, caps_frame()));   // after WELCOME: it says the long roster is understood (see T_CAPS)
+                }
                 acts.push(Action::Persist(handle));
             }
             (false, _) => self.kick(handle, CLOSE_POLICY, "hello first", now, &mut acts),
@@ -482,15 +485,16 @@ impl Hub {
             (true, Frame::State { body, x, z }) => self.on_state(handle, body, x, z, now, &mut acts),
             (true, Frame::Say { phrase }) => self.on_say(handle, phrase, now, &mut acts),
             (true, Frame::To { handle: target, direct }) => self.on_to(handle, target, direct, now, &mut acts),
-            (true, Frame::Roster) => self.on_roster(handle, now, &mut acts),
+            (true, Frame::Roster { long }) => self.on_roster(handle, long, now, &mut acts),
         }
         self.piggyback_online(handle, now, &mut acts);
         self.flush_due(now, &mut acts);
         acts
     }
 
-    /// Everybody online with a known position, nearest to the asker first, positions on the ROSTER_GRID_M grid. v3 players only; at most once per ROSTER_EVERY_MS.
-    fn on_roster(&mut self, handle: u16, now: u64, acts: &mut Vec<Action>) {
+    /// Everybody online with a known position, nearest to the asker first, positions on the ROSTER_GRID_M grid. v3 players only; at most once per ROSTER_EVERY_MS (the long and the bare request share that gap).
+    /// The bare request gets the nearest ROSTER_MAX as always, for games from before the long form; the long one gets everybody, up to ROSTER_LONG_MAX (the table holds MAX_CONNS at most).
+    fn on_roster(&mut self, handle: u16, long: bool, now: u64, acts: &mut Vec<Action>) {
         let c = self.conns.get_mut(&handle).unwrap();
         if c.ver != VERSION_3 || c.last_roster_ms.is_some_and(|t| now < t + ROSTER_EVERY_MS) {
             self.count_drop("roster rate");
@@ -505,10 +509,10 @@ impl Hub {
             .filter_map(|o| o.pos.map(|(x, z)| (me.map_or(0.0, |(mx, mz)| (x - mx).hypot(z - mz)), o.handle, x, z, o.info.as_slice())))
             .collect();
         list.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        list.truncate(ROSTER_MAX);
+        list.truncate(if long { ROSTER_LONG_MAX } else { ROSTER_MAX });
         let online = self.conns.values().filter(|c| c.helloed).count() as u16;
         let entries: Vec<(u16, f32, f32, &[u8])> = list.iter().map(|e| (e.1, e.2, e.3, e.4)).collect();
-        acts.push(Action::Send(handle, roster_frame(online, &entries)));
+        acts.push(Action::Send(handle, if long { roster_long_frame(online, &entries) } else { roster_frame(online, &entries) }));
     }
 
     fn on_info(&mut self, handle: u16, info: &[u8], now: u64, acts: &mut Vec<Action>) {
@@ -1399,6 +1403,88 @@ mod tests {
         assert_eq!(of_type(&hub.on_binary(a, &[6], 3100), a, T_ROSTER).len(), 1);
     }
 
+    /// n+1 v3 players on a line, 60 m apart (so 299 stay inside the world limit), the asker (handle returned first) at the origin.
+    fn line_crowd(hub: &mut Hub, n: usize) -> (u16, Vec<u16>) {
+        let a = spawn3(hub, "asker", 0.0, 0.0, 0);
+        let others = (0..n).map(|i| spawn3(hub, &format!("p{i}"), 60.0 * (i + 1) as f64, 0.0, 0)).collect();
+        (a, others)
+    }
+
+    #[test]
+    fn the_bare_roster_request_still_gets_the_nearest_forty_in_the_old_frame() {
+        let mut hub = Hub::new(1);
+        let (a, others) = line_crowd(&mut hub, 99);
+        let acts = hub.on_binary(a, &[6], 10);
+        assert!(of_type(&acts, a, T_ROSTER_LONG).is_empty(), "an old game never sees the long frame");
+        let r = of_type(&acts, a, T_ROSTER);
+        assert_eq!(r.len(), 1);
+        let f = r[0];
+        assert_eq!(u16::from_le_bytes([f[1], f[2]]), 100, "online count is everybody");
+        assert_eq!(f[3] as usize, ROSTER_MAX, "40 entries, as before");
+        let mut o = 4;
+        for want in &others[..ROSTER_MAX] {
+            assert_eq!(u16::from_le_bytes([f[o], f[o + 1]]), *want, "nearest first");
+            o += 6 + 3 + f[o + 8] as usize;
+        }
+        assert_eq!(o, f.len(), "the frame ends where the 40th entry does");
+    }
+
+    #[test]
+    fn the_long_roster_request_gets_everybody_up_to_the_relays_capacity_nearest_first() {
+        let mut hub = Hub::new(1);
+        let (a, others) = line_crowd(&mut hub, 99);
+        let acts = hub.on_binary(a, &[6, 1], 10);
+        assert!(of_type(&acts, a, T_ROSTER).is_empty());
+        let f = of_type(&acts, a, T_ROSTER_LONG)[0];
+        assert_eq!(u16::from_le_bytes([f[1], f[2]]), 100);
+        assert_eq!(u16::from_le_bytes([f[3], f[4]]) as usize, 99, "everybody but the asker");
+        let mut o = 5;
+        for want in &others {
+            assert_eq!(u16::from_le_bytes([f[o], f[o + 1]]), *want, "nearest first");
+            o += 6 + 3 + f[o + 8] as usize;
+        }
+        assert_eq!(o, f.len(), "the frame ends exactly where the last entry does");
+
+        // the whole table: 300 players, 299 listed, and the frame stays inside what the game accepts (5 + 300 x (6 + 3 + 64))
+        let mut hub = Hub::new(1);
+        let (a, others) = line_crowd(&mut hub, MAX_CONNS - 1);
+        let f = of_type(&hub.on_binary(a, &[6, 1], 10), a, T_ROSTER_LONG)[0].clone();
+        assert_eq!(u16::from_le_bytes([f[3], f[4]]) as usize, others.len());
+        let names: usize = (0..others.len()).map(|i| format!("p{i}").len()).sum();
+        assert_eq!(f.len(), 5 + others.len() * (6 + 3) + names, "5 header bytes, 9 per entry and the names, to the byte");
+        assert!(f.len() <= 5 + ROSTER_LONG_MAX * (6 + 3 + MAX_NAME_BYTES));
+    }
+
+    #[test]
+    fn the_long_request_shares_the_roster_rate_with_the_bare_one() {
+        let mut hub = Hub::new(1);
+        let (a, _) = line_crowd(&mut hub, 3);
+        assert_eq!(of_type(&hub.on_binary(a, &[6, 1], 10), a, T_ROSTER_LONG).len(), 1);
+        assert!(of_type(&hub.on_binary(a, &[6, 1], 500), a, T_ROSTER_LONG).is_empty(), "inside the gap: dropped");
+        assert!(of_type(&hub.on_binary(a, &[6], 1000), a, T_ROSTER).is_empty(), "the bare one too");
+        assert_eq!(of_type(&hub.on_binary(a, &[6, 1], 3100), a, T_ROSTER_LONG).len(), 1);
+    }
+
+    #[test]
+    fn a_v2_player_gets_no_long_roster_either() {
+        let mut hub = Hub::new(1);
+        let a = spawn(&mut hub, "old", 0.0, 0);
+        let _b = spawn3(&mut hub, "new", 10.0, 0.0, 0);
+        assert!(of_type(&hub.on_binary(a, &[6, 1], 10), a, T_ROSTER_LONG).is_empty());
+    }
+
+    #[test]
+    fn malformed_roster_requests_are_dropped_and_counted_without_an_answer() {
+        let mut hub = Hub::new(1);
+        let (a, _) = line_crowd(&mut hub, 3);
+        for bad in [&[6u8, 0][..], &[6, 2], &[6, 255], &[6, 1, 0], &[6, 1, 1], &[6, 0, 0, 0]] {
+            let acts = hub.on_binary(a, bad, 10);
+            assert!(of_type(&acts, a, T_ROSTER).is_empty() && of_type(&acts, a, T_ROSTER_LONG).is_empty(), "{bad:?}");
+        }
+        // none of them used up the rate gap: the next good request is answered
+        assert_eq!(of_type(&hub.on_binary(a, &[6, 1], 20), a, T_ROSTER_LONG).len(), 1);
+    }
+
     #[test]
     fn roster_is_not_for_v2_players() {
         let mut hub = Hub::new(1);
@@ -1437,13 +1523,13 @@ mod tests {
     fn v3_welcome_gives_the_set_size_and_v2_gets_the_old_welcome() {
         let mut hub = Hub::new(1);
         let a = hub.accept("1", 0).unwrap().0;
-        assert_eq!(sent(&hub.on_binary(a, &hello3("a", 0), 0), a), vec![&welcome3(a, 1, 32)]);
+        assert_eq!(sent(&hub.on_binary(a, &hello3("a", 0), 0), a), vec![&welcome3(a, 1, 32), &caps_frame()], "WELCOME, then what the relay takes");
         let b = hub.accept("2", 0).unwrap().0;
-        assert_eq!(sent(&hub.on_binary(b, &hello3("b", 200), 0), b), vec![&welcome3(b, 2, 64)], "a request over K_MAX is cut to it");
+        assert_eq!(sent(&hub.on_binary(b, &hello3("b", 200), 0), b), vec![&welcome3(b, 2, 64), &caps_frame()], "a request over K_MAX is cut to it");
         let c = hub.accept("3", 0).unwrap().0;
-        assert_eq!(sent(&hub.on_binary(c, &hello3("c", 12), 0), c), vec![&welcome3(c, 3, 12)]);
+        assert_eq!(sent(&hub.on_binary(c, &hello3("c", 12), 0), c), vec![&welcome3(c, 3, 12), &caps_frame()]);
         let d = hub.accept("4", 0).unwrap().0;
-        assert_eq!(sent(&hub.on_binary(d, &hello("d"), 0), d), vec![&welcome(d, 4)], "a v2 hello gets the 6 byte welcome");
+        assert_eq!(sent(&hub.on_binary(d, &hello("d"), 0), d), vec![&welcome(d, 4)], "a v2 hello gets the 6 byte welcome and nothing else");
         assert_eq!((hub.conn(a).unwrap().ver, hub.conn(a).unwrap().k, hub.conn(d).unwrap().ver, hub.conn(d).unwrap().k), (3, 32, 2, 8));
     }
 
