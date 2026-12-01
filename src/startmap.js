@@ -318,7 +318,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     for (const t of things) { const d = (sx(t.x) - px) ** 2 + (sy(t.z) - py) ** 2; if (d <= bd) { bd = d; best = t; } }
     return best;
   }
-  // Other players, the ones we are connected to (the nearest ones the relay sends, src/online/online.js): a player the relay does not send is not on the map, we simply do not know where it is. A cyan ring like the minimap's, the name beside it (canvas text only: the names come from strangers).
+  // Other players, everybody online (src/online/online.js asks the relay for the roster while this map is open): the ones we hold at their exact place, the others at their 50 m square. Without a roster answer, only the ones we hold. A cyan ring like the minimap's, the name beside it (canvas text only: the names come from strangers).
   function drawPlayers() {
     const list = getPlayers && getPlayers(); if (!list || !list.length) return;
     for (const p of list) {

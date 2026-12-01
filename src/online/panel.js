@@ -91,6 +91,7 @@ export function createPanel({ zone, onTalk, onList, onGo }) {
   };
   press(talk, e => { e.stopPropagation?.(); talk.blur(); onTalk(); });   // blur: the arrow keys go on driving
   press(cap, e => { if (talk.contains(e.target)) return; onList?.(); });   // the capsule opens the list of everybody online (the talk button keeps its own job)
+  list.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });   // the touch UI cancels every touchmove on the document (src/mobile.js): stopped here, the list scrolls under a finger
   press(list, e => { const b = e.target.closest('.mpx-go'); if (b && !b.disabled) onGo?.(+b.dataset.h); }, e => !!e.target.closest('.mpx-go'));
   const timers = new Set();
   let last = '';

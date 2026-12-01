@@ -1037,7 +1037,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   const startMap = createStartMap({
     host: screens.start.querySelector('.pd-mp'), world, D, spots: SP, quarters: QX, getLang: () => lang,
     getCar: () => game.state === 'pause' && vehicle && vehicle.car ? vehicle.car : null,
-    getPlayers: () => (game.state === 'pause' && net && net.players ? net.players() : []),
+    getPlayers: () => (game.state === 'pause' && net && net.mapPlayers ? net.mapPlayers() : []),
     getTapes: () => tapes?.map?.() || [],
     getMarkers: () => mapMarkers || [],   // the minimap's markers: the stalls, the shrine and the friends' stops are on the big map too   // other players (src/online/online.js)
     getEvents: () => fakeEvents || (missions?.events?.() || []).filter(e => !e.call),   // the jobs come as calls (src/mission-director.js): they have no pin

@@ -353,6 +353,17 @@ export function createOnline(env) {
     }
     return out.sort((a, b) => a.d - b.d);
   }
+  // Everybody online, for the big map: the same positions as the list (exact for a player we hold, the 50 m square's for the others), plus any player we hold that the roster left out (it keeps only the nearest 40).
+  // The map calls this every 0.7 s while it is open, so this is where the roster is asked for on its behalf, at the list's pace; nothing is asked while neither the map nor the list is open.
+  // A roster older than ROSTER_FRESH_MS (the relay did not answer, or it is a protocol 2 relay) is not trusted: the map falls back to the players we hold.
+  const ROSTER_FRESH_MS = 15000;
+  function mapPlayers() {
+    const now = performance.now(); if (now - rosterAsked > ROSTER_EVERY_MS) askRoster(now);
+    const held = rm.list(); if (!roster || now - rosterGot > ROSTER_FRESH_MS) return held;
+    const out = rosterEntries().map(({ e, x, z }) => ({ id: e.handle, name: e.info.name, x, z })), seen = new Set(out.map(p => p.id));
+    for (const p of held) if (!seen.has(p.id)) out.push(p);
+    return out;
+  }
   function listView(now) {
     const en = lang() === 'en', wait = Math.ceil((JUMP_GAP_MS - (now - lastJump)) / 1000), ents = rosterEntries();
     return {
@@ -795,11 +806,11 @@ export function createOnline(env) {
   const api = {
     enabled: true, update,
     collidePlayer: c => { if (bumpOn && ready && game.state === 'play') bump.collide(c, rm.remotes, performance.now()); },   // called by the physics step (src/main.js)
-    players: () => rm.list(), get online() { return others.size > 0; },   // the maps and the play log ask for these
+    players: () => rm.list(), mapPlayers, get online() { return others.size > 0; },   // the maps and the play log ask for these
     isOnline: online,
     statsName: () => named && agreed && ready ? myName : '',   // the play log (src/playlog.js) sends the name only while the player is online by their own yes; solo and unanswered send none
     // test hooks, under the name the tools have always used (window.__p2p)
-    debug: { log, stats, bump: bump.stats, peers: others, remotes: rm.remotes, DRAW_R, shownCap, maxTracked: () => maxTracked, audience: () => audience, relayVer: () => relayVer, cars: () => [...rm.remotes.values()].filter(r => !r.far).length,
+    debug: { mapPlayers, log, stats, bump: bump.stats, peers: others, remotes: rm.remotes, DRAW_R, shownCap, maxTracked: () => maxTracked, audience: () => audience, relayVer: () => relayVer, cars: () => [...rm.remotes.values()].filter(r => !r.far).length,
       relay: () => ({ url: relayUrl, state: link.state, fails: link.fails, waitMs: Math.round(link.waitMs), ready, handle: selfHandle, online: onlineCount, why: whyNot.state, asks: whyNot.asks }),
       peerInfo: () => [...others.values()].map(p => ({ handle: p.handle, name: p.name, shown: p.shown, held: p.held, far: p.far, age: Math.round(performance.now() - p.lastRx), x: Math.round(p.x) })),
       wallet: () => garage.cash, free: () => freeLeft(), spend: n => garage.debit(n),   // test hooks (tools/online/offer.mjs)

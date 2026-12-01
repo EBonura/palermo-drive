@@ -66,3 +66,13 @@ export const events = p => p.page.evaluate(() => window.__p2p.log.slice());
 export const drawn = p => p.page.evaluate(() => window.__p2p.remotes.size);
 // a Node client for the cases that need many players and no pages: a raw WebSocket to the run's relay speaking protocol v2 (tools/online/bot.mjs)
 export { startBot } from './bot.mjs';
+// the bytes of a ROSTER answer (protocol 3: the simulator speaks 2 and sends none): list = [{ handle, x, z (metres), name, vehicle?, livery? }], positions cut to 50 m squares as the relay does. Feed them to window.__p2p.inject([bytes])
+import { packInfo, ROSTER_GRID } from '../../src/online/wire.js';
+export function rosterBytes(online, list) {
+  const o = [11, online & 255, online >> 8, list.length];
+  for (const e of list) {
+    const gx = Math.round(e.x / ROSTER_GRID), gz = Math.round(e.z / ROSTER_GRID), info = packInfo(e.vehicle || 0, e.livery || 0, e.name);
+    o.push(e.handle & 255, e.handle >> 8, gx & 255, (gx >> 8) & 255, gz & 255, (gz >> 8) & 255, ...info);
+  }
+  return Uint8Array.from(o);
+}
