@@ -10,6 +10,12 @@
 //   --startup-only           skip post-load driving spot samples
 //   --vsync                  keep Chrome's 60 fps frame cap (default is uncapped, so frame times show real cost)
 //   --gameplay-modes         sample walking and the cockpit at the starting point
+//   --scene-ids B,C,D,E,F,G,H,I  run selected gameplay scenarios in order (requires a debug link)
+//   --scene-ms 2000          frame sampling duration per scene (the streaming route runs at least 25 s)
+//   --scene-gpu-frames 20    separate GPU timer queries per static scene and pass (0 disables them)
+//   --scene-seed 12345       seed Math.random for scenario-only runs
+//   --scene-visit-cycles 2   Quattro Canti / Libertà / Mondello / Quattro Canti passes for H
+//   --scene-shots <dir>      after sampling, capture pinned-canvas shots for selected static scenes
 //
 // Sizes are wire bytes as sent by the local server with gzip level 6 (what Pages does within ~1%).
 import fs from 'node:fs';
@@ -19,6 +25,7 @@ import { execFileSync } from 'node:child_process';
 import puppeteer from 'puppeteer-core';
 import { startServer } from './serve.mjs';
 import { CHROME, GPU_ARGS } from './browser.mjs';
+import { captureSceneSmoke, collectSceneSamples, rankSceneSamples, scenes } from './scene-probe.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const ROOT = path.resolve(arg('root', '.'));
@@ -28,12 +35,31 @@ const CPU = +arg('cpu', PROFILE === 'phone' ? 4 : 1);
 const LABEL = arg('label', '');
 const CDN = arg('cdn', '');
 const GAMEPLAY_MODES = process.argv.includes('--gameplay-modes');
-const QUERY = arg('query', 'debug&fixres') + (GAMEPLAY_MODES ? '&footperf' : '');   // fixres: keep DPR fixed for comparison
+const sceneIds = arg('scene-ids', '').split(',').map(id => id.trim()).filter(Boolean);
+const sceneQuery = new URLSearchParams(arg('query', 'debug&fixres'));
+const sceneDefaults = { fixres: '', time: '12', weather: 'clear', gfx: 'high', p2p: 'off' };
+if (sceneIds.length) for (const [key, value] of Object.entries(sceneDefaults)) {
+  if (!sceneQuery.has(key)) sceneQuery.set(key, value);
+}
+const QUERY = (sceneIds.length ? sceneQuery.toString() : arg('query', 'debug&fixres'))
+  + (GAMEPLAY_MODES || sceneIds.includes('G') ? '&footperf' : '');   // fixres: keep DPR fixed for comparison
 const OUT = arg('out', '');
 const SETTLE = +arg('settle', 6000);
 const VSYNC = process.argv.includes('--vsync');
 const WARM_CACHE = process.argv.includes('--warm-cache');
 const STARTUP_ONLY = process.argv.includes('--startup-only') || arg('startup-only', 'false') === 'true';
+const sceneMilliseconds = Number(arg('scene-ms', '2000'));
+const sceneGpuFrames = Number(arg('scene-gpu-frames', '20'));
+const sceneSeed = Number(arg('scene-seed', '12345'));
+const sceneVisitCycles = Number(arg('scene-visit-cycles', '2'));
+const sceneShots = arg('scene-shots', '');
+if (sceneIds.length) {
+  if (!sceneQuery.has('debug') || STARTUP_ONLY) throw new Error('scene-ids requires a debug game and post-load sampling');
+  if (sceneIds.some(id => !Object.hasOwn(scenes, id))) throw new Error('scene-ids accepts B through I');
+  if (!Number.isFinite(sceneMilliseconds) || sceneMilliseconds < 100 || !Number.isInteger(sceneGpuFrames)
+      || sceneGpuFrames < 0 || !Number.isInteger(sceneSeed) || !Number.isInteger(sceneVisitCycles)
+      || sceneVisitCycles < 1) throw new Error('invalid scene sampling options');
+}
 
 const NETS = { // Lighthouse-style presets, bytes/s
   none: null,
@@ -70,6 +96,14 @@ if (CDN) { // redirect the CDN host to the local server so the same bytes flow t
 const logs = [], errors = [];
 page.on('console', m => { const t = m.text(); logs.push([Math.round(performance.now()), t.slice(0, 200)]); if (m.type() === 'error') errors.push(t.slice(0, 300)); });
 page.on('pageerror', e => errors.push('pageerror: ' + String(e.message).slice(0, 300)));
+
+if (sceneIds.length) await page.evaluateOnNewDocument(seed => {
+  let state = seed >>> 0;
+  Math.random = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}, sceneSeed);
 
 await page.evaluateOnNewDocument(() => {
   const m = window.__m = { t0: performance.now(), events: Object.create(null) };
@@ -149,6 +183,7 @@ await page.evaluateOnNewDocument(() => {
   // Poll the existing world diagnostics at 4 Hz. This is benchmark-only and does
   // not add work to the game's animation callback.
   const probeWorld = () => {
+    if (m.stopWorldProbe) return;
     const w = window.game?.world;
     if (!w || typeof w.visiblePending !== 'function' || typeof w.stats !== 'function') { setTimeout(probeWorld, 250); return; }
     if (m.events['visible-tiles-complete'] == null && w.visiblePending() === 0) mark('visible-tiles-complete');
@@ -248,7 +283,17 @@ const netAtLoad = { requests: stats.requests, bytes: stats.bytes, rawBytes: stat
 // ---- rendering samples at a few places (needs ?debug => window.game) ----
 const SPOTS = [['Quattro Canti', 38.115684, 13.361460], ['Teatro Massimo', 38.1199, 13.3573], ['La Cala', 38.1203, 13.3676], ['Stazione', 38.1092, 13.3655]];
 const samples = [];
-if (QUERY.includes('debug') && !STARTUP_ONLY) {
+let shots = null;
+if (sceneIds.length) {
+  await page.evaluate(() => { window.__m.stopWorldProbe = true; });
+  samples.push(...await collectSceneSamples(page, cdp, {
+    ids: sceneIds, milliseconds: sceneMilliseconds, cpuRate: CPU, gpuFrames: sceneGpuFrames, visitCycles: sceneVisitCycles,
+  }));
+  if (sceneShots) {
+    fs.mkdirSync(sceneShots, { recursive: true });
+    shots = await captureSceneSmoke(page, samples, id => path.join(sceneShots, id + '.png'));
+  }
+} else if (QUERY.includes('debug') && !STARTUP_ONLY) {
   const scenarios = GAMEPLAY_MODES ? [['A piedi'], ['Abitacolo']] : SPOTS;
   let exitPosition;
   for (const [name, lat, lon] of scenarios) {
@@ -324,6 +369,9 @@ for (const [u, wire, raw] of stats.files) { const k = u.endsWith('.js') || u.end
 const report = {
   cache: WARM_CACHE ? 'primed' : 'fresh-process',
   label: LABEL, root: path.relative(process.cwd(), ROOT) || '.', profile: PROFILE, net: NET, cpuThrottle: CPU, query: QUERY, startupOnly: STARTUP_ONLY,
+  ...(sceneIds.length ? { sceneProbe: { ids: sceneIds, frameSampleMs: sceneMilliseconds,
+    gpuSamplesPerPass: sceneGpuFrames, seed: sceneSeed, visitCycles: sceneVisitCycles,
+    vsync: VSYNC, ranking: rankSceneSamples(samples), ...(shots ? { shots } : {}) } } : {}),
   environment: { os: `${os.platform()} ${os.release()} ${os.arch()}`, cpu: os.cpus()[0]?.model || null, logicalProcessors: os.cpus().length,
     ramGB: +(os.totalmem() / 1073741824).toFixed(1), freeRamGBAtEnd: +(os.freemem() / 1073741824).toFixed(1), chrome: await browser.version(), three, commit, device },
   wire: { requests: stats.requests, bytes: stats.bytes, rawBytes: stats.rawBytes, atReady: netAtLoad, byKind },
@@ -338,3 +386,4 @@ const text = JSON.stringify(report, null, 1);
 if (OUT) fs.writeFileSync(OUT, text);
 console.log(text);
 await browser.close(); server.close();
+if (sceneIds.length && [...samples, ...(shots || [])].some(sample => sample.status !== 'passed')) process.exitCode = 1;
