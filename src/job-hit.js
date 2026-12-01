@@ -1,4 +1,5 @@
 import { resultCard } from './hud.js';
+import { createMissionEngine } from './mission-engine.js';
 // The hit job (a job module of the director, docs/missions-director.md): a shady character rings and wants N people knocked over in a time limit. "Prendi tot persone di petto."
 // Nobody to meet, so the offer is instant: it starts the moment the call is answered, wherever the lapa is. The count is the police's own 'pd-chaos' of kind 'knock' (src/police.js
 // sends one for each person sent flying, already thinned there), so the loose 0.25 euro a hit (src/hit-pay.js) is still paid on top while the job runs.
@@ -25,7 +26,21 @@ export default function setup(X) {
   let job = null, e = null;     // job: what the ringing card promised { n, secs, pay }; e: the event while it runs
   const hudO = { label: '', title: '', sub: '', time: '', low: false, frac: 0, target: null }, rnd = (a, b) => a + Math.random() * (b - a);
 
-  addEventListener('pd-chaos', ev => { if (e && e.phase === 'run' && ev.detail && ev.detail.kind === 'knock') e.got++; });
+  const missionEngine = createMissionEngine({
+    wallet: { add: amount => X.addFare(amount) },
+    onTransition: ({ to }) => {
+      if (!e || e.phase !== 'run') return;
+      if (to === 'completed') finish(true);
+      else if (to === 'failed') finish(false);
+    },
+  });
+
+  addEventListener('pd-chaos', ev => {
+    if (e && e.phase === 'run' && ev.detail && ev.detail.kind === 'knock') {
+      e.got++;
+      missionEngine.recordEvent('collect', { itemId: 'knock', amount: 1 });
+    }
+  });
 
   X.director.add('hit', () => {
     if (!X.pedestrians.near || X.pedestrians.near(car.x, car.z, CROWD_R) < CROWD_MIN) return null;
@@ -40,7 +55,9 @@ export default function setup(X) {
   });
 
   const put = () => {   // the card of the running job: the strings are rebuilt only when a number changes
-    const left = Math.max(0, Math.ceil(e.secs - e.t));
+    const rem = missionEngine.getRemainingTime();
+    const remaining = rem !== null ? rem : Math.max(0, e.secs - e.t);
+    const left = Math.max(0, Math.ceil(remaining));
     if (left !== e.shownT || e.got !== e.shownN) {
       e.shownT = left; e.shownN = e.got;
       hudO.label = T('Travagghieddu', 'Job');
@@ -48,34 +65,48 @@ export default function setup(X) {
       hudO.sub = `${Math.min(e.got, e.n)} / ${e.n}  ·  ${eur(e.pay)}`;
       hudO.time = left + ' s';
     }
-    hudO.low = e.secs - e.t < LOW_T; hudO.frac = (e.secs - e.t) / e.secs;
+    hudO.low = remaining < LOW_T; hudO.frac = remaining / e.secs;
     hud.set(hudO);
   };
 
   const finish = ok => {
     e.phase = 'done'; e.t = 0; e.ok = ok; e.hold = ok ? CARD_T : 3.4; X.setPhase('done');
     if (ok) {
-      X.addFare(e.pay);
       hud.result(resultCard(T('Fattu!', 'Done!'), [[T('Cristiani nterra', 'People down'), e.n], [T('Picciuli', 'Pay'), eur(e.pay), true]]), CARD_T);
       hud.burst();
     } else hud.result(resultCard(T('Truappu lientu', 'Too slow'), [[T('Cristiani nterra', 'People down'), `${e.got} / ${e.n}`], [T('Nino un paga', 'Nino does not pay'), '']]), 3.4);
   };
 
   X.kinds.hit = {
+    engine: missionEngine,
     start(s) {
       const j = job || { n: MIN_N, secs: 45, pay: BASE + MIN_N * PER_HEAD };   // started without a call (a test): the smallest one
       job = null; s.ox = car.x; s.oz = car.z;
       e = { ...j, phase: 'run', t: 0, got: 0, shownT: -1, shownN: -1 };
+      missionEngine.registerMission({
+        id: 'job-hit',
+        titleIt: T('Pigghiali ri piattu', 'Knock them over'),
+        titleEn: 'Knock them over',
+        timeLimit: j.secs,
+        reward: j.pay,
+        startPosition: { x: car.x, z: car.z },
+        objectives: [{ id: 'knock-targets', type: 'collect-item', count: j.n, itemId: 'knock' }],
+      });
+      missionEngine.start('job-hit');
       X.setPhase('run');
       hud.toast(T(`${j.n} cristiani, ${j.secs} sicunni`, `${j.n} people, ${j.secs} seconds`), T('Amunì!', 'Go!'));
     },
     update(dt) {
       if (!e) return;
-      e.t += dt;
       if (e.phase === 'run') {
-        if (e.got >= e.n) finish(true); else if (e.t >= e.secs) finish(false); else put();
-      } else if (e.t >= e.hold) { const ok = e.ok; e = null; X.endEvent(ok); }
+        e.t += dt;
+        missionEngine.step(dt, { position: { x: car.x, z: car.z } });
+        if (e && e.phase === 'run') put();
+      } else {
+        e.t += dt;
+        if (e.t >= e.hold) { const ok = e.ok; e = null; X.endEvent(ok); }
+      }
     },
-    stop() { e = null; hudO.target = null; },
+    stop() { missionEngine.cancel('stopped'); e = null; hudO.target = null; },
   };
 }

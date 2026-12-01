@@ -2,6 +2,25 @@
 // the tamarro horns (original melodies) and the subwoofer beat. Owned by the driving work.
 // Web Audio starts on the first user gesture (start()). Everything is guarded so a missing or suspended context never throws.
 import { clamp } from '../math.js';
+import { getAudioProfile, createScopedAudioHandle } from '../audio-profiles.js';
+
+const ENGINE_HORN_PROFILE = {
+  calessino: 'lapa',
+  cassone: 'van',
+  lapa50: 'lapa',
+  vespa: 'scooter',
+  scooterone: 'scooter',
+  motorino: 'scooter',
+  tascia: 'compact',
+  sulky: 'compact',
+};
+const HORN_KEY_PROFILE = {
+  camion: 'bus',
+  fanfara: 'police',
+  tarantella: 'lapa',
+  mandolino: 'compact',
+  bip: 'scooter',
+};
 
 // Loudness mix (owner: the engine covered everything). Engine sits ~9 dB under skids, impacts, horns and music.
 const ENGINE_MIX = 0.06;
@@ -83,18 +102,33 @@ export function createVehicleAudio(env) {
     document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend(); });   // coming back is src/audio-recover.js
   }
   function gesture() { start(); if (a.ctx && a.ctx.state === 'suspended' && !document.hidden) a.ctx.resume(); }
-  for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, gesture, { passive: true });
+  if (typeof addEventListener === 'function') {
+    for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, gesture, { passive: true });
+  }
+
+  function resolveHornProfile(profileId) {
+    return getAudioProfile('horns', profileId)
+      || getAudioProfile('horns', HORN_KEY_PROFILE[profileId])
+      || getAudioProfile('horns', ENGINE_HORN_PROFILE[state.engType])
+      || getAudioProfile('horns', 'lapa')
+      || getAudioProfile('horns', 'compact');
+  }
 
   function setVoice(type, exhaust) { state.engType = type; state.exhaust = exhaust || ''; if (a.ready) buildEngine(); }
   // k: 0 clear .. 1 fully muffled (vehicle sounds only)
   function setMuffle(k) { if (a.muffle) a.muffle.frequency.setTargetAtTime(220 + 21780 * Math.pow(1 - clamp(k, 0, 1), 3), a.ctx.currentTime, 0.08); }
-  function honk(gain = 0.4, pitch = 1) {   // a short two-tone scooter beep (the escorts of the night race)
+  function honk(gain = 0.4, pitch = 1, profileId) {   // a short two-tone scooter beep (the escorts of the night race)
     if (!a.ready || gain < 0.01) return;
+    const profile = resolveHornProfile(profileId);
+    const effectivePitch = pitch * (profile ? profile.pitch : 1);
+    const effectiveGain = 0.16 * a.vol * gain * (profile ? profile.volume : 1);
+    const dur = Math.min(0.2, profile && profile.maxDuration > 0 ? profile.maxDuration : 0.2);
+    const holdEnd = Math.max(0.012, dur * 0.8);
     const ctx = a.ctx, t = ctx.currentTime, g = ctx.createGain(), bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass'; bp.frequency.value = 1150 * pitch; bp.Q.value = 1.3;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16 * a.vol * gain, t + 0.012); g.gain.setValueAtTime(0.16 * a.vol * gain, t + 0.16); g.gain.linearRampToValueAtTime(0, t + 0.2);
+    bp.type = 'bandpass'; bp.frequency.value = 1150 * effectivePitch; bp.Q.value = 1.3;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(effectiveGain, t + 0.012); g.gain.setValueAtTime(effectiveGain, t + holdEnd); g.gain.linearRampToValueAtTime(0, t + dur);
     bp.connect(g); g.connect(a.master);
-    for (const f of [415, 520]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f * pitch; o.connect(bp); o.start(t); o.stop(t + 0.22); }
+    for (const f of [415, 520]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f * effectivePitch; o.connect(bp); o.start(t); o.stop(t + dur + 0.02); }
   }
   const hoof = { next: 0, n: 0 };
   function clop(t, speed) {   // one hoof beat: a wooden tock and a dull thud
@@ -144,39 +178,76 @@ export function createVehicleAudio(env) {
   }
 
   // ---- horn: the default two-tone beep stays in src/horn.js; any bought horn is played here ----
-  const horn = { on: false, idx: 0, next: 0, nodes: null, pulse: 0 };
-  function hornStop() {
-    if (!horn.on) return; horn.on = false;
-    const n = horn.nodes; if (n) { const t = a.ctx.currentTime; n.g.gain.cancelScheduledValues(t); n.g.gain.setTargetAtTime(0, t, 0.02); setTimeout(() => { for (const o of n.oscs) { try { o.stop(); } catch (e) { /* stopped */ } } n.g.disconnect(); }, 150); horn.nodes = null; }
+  const horn = { idx: 0, next: 0, nodes: null, pulse: 0, held: 0, latched: false, profile: null };
+  function silenceHornNodes() {
+    const n = horn.nodes;
+    if (n && a.ctx) {
+      const t = a.ctx.currentTime;
+      n.g.gain.cancelScheduledValues(t);
+      n.g.gain.setTargetAtTime(0, t, 0.02);
+      setTimeout(() => {
+        for (const o of n.oscs) { try { o.stop(); } catch (e) { /* stopped */ } }
+        try { n.g.disconnect(); } catch (e) { /* disconnected */ }
+      }, 150);
+      horn.nodes = null;
+    }
   }
-  function hornNote(H, f) {
+  const hornHandle = createScopedAudioHandle(silenceHornNodes);
+  function hornStop() {
+    hornHandle.stop();
+  }
+  function hornNote(H, f, profile) {
     const ctx = a.ctx, t = ctx.currentTime;
     if (!f) return;
+    const pitchScale = profile ? profile.pitch : 1;
+    const volScale = profile ? profile.volume : 1;
+    const freq = f * pitchScale;
     const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), bp = ctx.createBiquadFilter();
-    o.type = H.wave; o2.type = 'triangle'; o.frequency.value = f; o2.frequency.value = f * 2.003; bp.type = 'bandpass'; bp.frequency.value = Math.max(900, f * 2.2); bp.Q.value = 0.9;
-    const v = 0.2 * a.vol, d = H.dt;
+    o.type = H.wave; o2.type = 'triangle'; o.frequency.value = freq; o2.frequency.value = freq * 2.003; bp.type = 'bandpass'; bp.frequency.value = Math.max(900, freq * 2.2); bp.Q.value = 0.9;
+    const v = 0.2 * a.vol * volScale, d = H.dt;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.01); g.gain.setValueAtTime(v, t + d * 0.7); g.gain.linearRampToValueAtTime(0, t + d * 0.98);
     o.connect(bp); o2.connect(bp); bp.connect(g); g.connect(a.master); o.start(t); o2.start(t); o.stop(t + d + 0.02); o2.stop(t + d + 0.02);
   }
   // key: horn id or '' (default); down: key held. Returns true when this module is handling the horn (so the default must stay silent).
   function hornUpdate(key, down, dt, x, z) {
     const H = HORNS[key];
-    if (!H || !a.ready) { if (horn.on) hornStop(); return !!H; }
-    if (down && !horn.on) {
-      horn.on = true; horn.idx = 0; horn.next = 0; horn.pulse = 0;
-      if (H.kind === 'chord') {
-        const ctx = a.ctx, g = ctx.createGain(), lp = ctx.createBiquadFilter(), oscs = H.freqs.map(f => { const o = ctx.createOscillator(); o.type = H.wave; o.frequency.value = f; o.connect(lp); o.start(); return o; });
-        lp.type = 'lowpass'; lp.frequency.value = 1100; lp.connect(g); g.connect(a.master);
-        g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(0.3 * a.vol, ctx.currentTime + 0.05);
-        horn.nodes = { g, oscs };
+    if (!H || !a.ready) {
+      if (hornHandle.isPlaying()) hornStop();
+      if (!down) horn.latched = false;
+      return !!H;
+    }
+    if (!down) {
+      horn.latched = false;
+      if (hornHandle.isPlaying()) hornStop();
+      return true;
+    }
+    if (!hornHandle.isPlaying() && !horn.latched) {
+      const profile = resolveHornProfile(key);
+      if (hornHandle.start()) {
+        horn.profile = profile; horn.idx = 0; horn.next = 0; horn.pulse = 0; horn.held = 0;
+        if (H.kind === 'chord') {
+          const pitchScale = profile ? profile.pitch : 1;
+          const volScale = profile ? profile.volume : 1;
+          const ctx = a.ctx, g = ctx.createGain(), lp = ctx.createBiquadFilter(), oscs = H.freqs.map(f => { const o = ctx.createOscillator(); o.type = H.wave; o.frequency.value = f * pitchScale; o.connect(lp); o.start(); return o; });
+          lp.type = 'lowpass'; lp.frequency.value = 1100; lp.connect(g); g.connect(a.master);
+          g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(0.3 * a.vol * volScale, ctx.currentTime + 0.05);
+          horn.nodes = { g, oscs };
+        }
       }
     }
-    if (!down && horn.on) hornStop();
-    if (horn.on && H.kind === 'notes') {
-      const t = a.ctx.currentTime;
-      if (t >= horn.next) { hornNote(H, H.notes[horn.idx % H.notes.length]); horn.idx++; horn.next = Math.max(t, horn.next) + H.dt; }
+    if (hornHandle.isPlaying()) {
+      horn.held += dt;
+      if (horn.profile && horn.profile.maxDuration > 0 && horn.held >= horn.profile.maxDuration) {
+        horn.latched = true;
+        hornStop();
+        return true;
+      }
+      if (H.kind === 'notes') {
+        const t = a.ctx.currentTime;
+        if (t >= horn.next) { hornNote(H, H.notes[horn.idx % H.notes.length], horn.profile); horn.idx++; horn.next = Math.max(t, horn.next) + H.dt; }
+      }
+      if ((horn.pulse -= dt) <= 0) { horn.pulse = 0.25; dispatchEvent(new CustomEvent('pd-horn', { detail: { x, z, r: 28 } })); }
     }
-    if (horn.on && (horn.pulse -= dt) <= 0) { horn.pulse = 0.25; dispatchEvent(new CustomEvent('pd-horn', { detail: { x, z, r: 28 } })); }
     return true;
   }
 
@@ -216,5 +287,10 @@ export function createVehicleAudio(env) {
     if (bass.notified !== bass.last && t >= bass.last) { bass.notified = bass.last; dispatchEvent(new CustomEvent('pd-bass', { detail: { x, z, r: 40 } })); }
   }
 
-  return { a, start, gesture, setVoice, setVolume, setMuffle, honk, impact, update, hornUpdate, bassUpdate, bass, get ready() { return a.ready; }, get vol() { return a.vol; }, HORNS, ENG, EXH };
+  function dispose() {
+    horn.latched = false;
+    return hornHandle.dispose();
+  }
+
+  return { a, start, gesture, setVoice, setVolume, setMuffle, honk, impact, update, hornUpdate, hornStop, dispose, getHornProfile: resolveHornProfile, bassUpdate, bass, get ready() { return a.ready; }, get vol() { return a.vol; }, HORNS, ENG, EXH };
 }

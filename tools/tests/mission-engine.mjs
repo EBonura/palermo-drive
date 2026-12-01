@@ -266,4 +266,178 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
   assert.equal(wallet.getBalance(), 20);
 }
 
-console.log('Mission engine lifecycle, multi-objective progression, timer precision, idempotent rewards, and cleanup passed.');
+// 6. Production wiring: src/job-hit.js & src/job-quiet.js
+{
+  const listeners = new Map();
+  globalThis.addEventListener = (type, fn) => {
+    if (!listeners.has(type)) listeners.set(type, []);
+    listeners.get(type).push(fn);
+  };
+  globalThis.CustomEvent = class CustomEvent {
+    constructor(type, init) {
+      this.type = type;
+      this.detail = init?.detail;
+    }
+  };
+  globalThis.dispatchEvent = ev => {
+    for (const fn of listeners.get(ev.type) || []) fn(ev);
+  };
+  globalThis.location = { search: '?danger=5' };
+  globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+  globalThis.document = {
+    documentElement: { lang: 'it', style: { setProperty() {}, getPropertyValue: () => '' } },
+    createElement: () => ({ style: {}, clientWidth: 1280, clientHeight: 720, setAttribute() {}, getContext: () => null, classList: { add() {}, remove() {}, toggle() {} } }),
+    body: { appendChild() {} },
+  };
+  globalThis.window = {};
+  globalThis.innerWidth = 1280;
+  globalThis.innerHeight = 720;
+  globalThis.devicePixelRatio = 1;
+
+  const { default: setupHit } = await import('../../src/job-hit.js');
+  const { default: setupQuiet } = await import('../../src/job-quiet.js');
+
+  const createMockX = () => {
+    const fares = [];
+    const ends = [];
+    const phases = [];
+    const hudCards = [];
+    const results = [];
+    const directorFns = {};
+    let currentSpeed = 0;
+    const X = {
+      car: { x: 0, z: 0, nosOn: false, scrape: 0 },
+      T: (it, _en) => it,
+      eur: v => `€ ${v}`,
+      speed: () => currentSpeed,
+      setSpeed: v => { currentSpeed = v; },
+      isNight: () => true,
+      pedestrians: { near: () => 20 },
+      traffic: null,
+      snapRoad: (x, z) => ({ x, z, d: 1 }),
+      destBeacon: { R: 12, set() {}, show() {} },
+      guide: { to() {} },
+      aim() {},
+      hud: {
+        set: o => hudCards.push({ ...o }),
+        toast() {},
+        result: html => results.push(html),
+        burst() {},
+      },
+      director: { add: (name, fn) => { directorFns[name] = fn; } },
+      kinds: {},
+      setPhase: p => phases.push(p),
+      addFare: amt => fares.push(amt),
+      endEvent: ok => ends.push(ok),
+      fares,
+      ends,
+      phases,
+      hudCards,
+      results,
+      directorFns,
+    };
+    return X;
+  };
+
+  // 6a. src/job-hit.js lifecycle, countdown, idempotent payout, timeout, cancel
+  {
+    const X = createMockX();
+    setupHit(X);
+    const hit = X.kinds.hit;
+    assert.ok(hit.engine, 'job-hit must wire createMissionEngine');
+
+    const slot = { ox: 0, oz: 0 };
+    hit.start(slot);
+    assert.equal(hit.engine.getState(), 'active');
+    assert.equal(hit.engine.getRemainingTime(), 45);
+
+    hit.update(2.0);
+    assert.equal(hit.engine.getRemainingTime(), 43);
+    assert.equal(X.hudCards.at(-1).label, 'Travagghieddu');
+
+    // Complete 5 knockdowns -> pays exact 35 euro once
+    for (let i = 0; i < 5; i++) {
+      dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind: 'knock' } }));
+    }
+    assert.equal(hit.engine.getState(), 'completed');
+    assert.deepEqual(X.fares, [35]);
+    assert.ok(X.results.at(-1).includes('Fattu!'));
+
+    // Extra knockdowns / updates must never double-pay
+    dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind: 'knock' } }));
+    hit.update(1.0);
+    assert.deepEqual(X.fares, [35]);
+
+    // Timeout failure path
+    hit.start(slot);
+    assert.equal(hit.engine.getState(), 'active');
+    hit.update(45.5);
+    assert.equal(hit.engine.getState(), 'failed');
+    assert.deepEqual(X.fares, [35], 'Timeout must not grant reward');
+    assert.ok(X.results.at(-1).includes('Truappu lientu'));
+
+    // Cancel on stop()
+    hit.start(slot);
+    assert.equal(hit.engine.getState(), 'active');
+    hit.stop();
+    assert.equal(hit.engine.getState(), 'cancelled');
+    assert.deepEqual(X.fares, [35]);
+  }
+
+  // 6b. src/job-quiet.js lifecycle, countdown, idempotent payout, noise fail, timeout, cancel
+  {
+    const X = createMockX();
+    setupQuiet(X);
+    const quiet = X.kinds.quiet;
+    assert.ok(quiet.engine, 'job-quiet must wire createMissionEngine');
+
+    // Offer & complete cleanly
+    const offer1 = X.directorFns.quiet();
+    assert.ok(offer1 && offer1.slot);
+    quiet.start(offer1.slot);
+    assert.equal(quiet.engine.getState(), 'active');
+    const initialRemaining = quiet.engine.getRemainingTime();
+    assert.ok(initialRemaining > 0);
+
+    quiet.update(1.0);
+    assert.equal(quiet.engine.getRemainingTime(), initialRemaining - 1.0);
+    assert.equal(X.hudCards.at(-1).label, 'Mutu e araciu');
+
+    // Park at destination for HOLD (0.8s) -> completes and pays once
+    X.car.x = offer1.slot.tx;
+    X.car.z = offer1.slot.tz;
+    X.setSpeed(0);
+    quiet.update(0.9);
+    assert.equal(quiet.engine.getState(), 'completed');
+    assert.deepEqual(X.fares, [offer1.pay]);
+    quiet.update(0.5);
+    assert.deepEqual(X.fares, [offer1.pay], 'Quiet job must not double-pay');
+
+    // Noise failure path
+    const offer2 = X.directorFns.quiet();
+    quiet.start(offer2.slot);
+    assert.equal(quiet.engine.getState(), 'active');
+    for (let i = 0; i < 10; i++) dispatchEvent(new CustomEvent('pd-horn', { detail: {} }));
+    quiet.update(0.1);
+    assert.equal(quiet.engine.getState(), 'failed');
+    assert.deepEqual(X.fares, [offer1.pay], 'Noise failure must not grant reward');
+
+    // Timeout failure path
+    const offer3 = X.directorFns.quiet();
+    quiet.start(offer3.slot);
+    const lim = quiet.engine.getRemainingTime();
+    quiet.update(lim + 1);
+    assert.equal(quiet.engine.getState(), 'failed');
+    assert.deepEqual(X.fares, [offer1.pay], 'Timeout must not grant reward');
+
+    // Cancel on stop()
+    const offer4 = X.directorFns.quiet();
+    quiet.start(offer4.slot);
+    assert.equal(quiet.engine.getState(), 'active');
+    quiet.stop();
+    assert.equal(quiet.engine.getState(), 'cancelled');
+    assert.deepEqual(X.fares, [offer1.pay]);
+  }
+}
+
+console.log('Mission engine lifecycle, multi-objective progression, timer precision, idempotent rewards, production job wiring, and cleanup passed.');

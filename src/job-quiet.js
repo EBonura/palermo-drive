@@ -1,4 +1,5 @@
 import { resultCard } from './hud.js';
+import { createMissionEngine } from './mission-engine.js';
 // The quiet job (a job module of the director, docs/missions-director.md): the owner's stealth mission. By night, in the worst quarters, carry something to a point inside the quarter
 // without waking it: go slowly and make no noise. Instant offer (nobody to meet: it starts when the call is answered).
 //   OFFERED only at night and only when the lapa is in, or within NEAR_R metres of, an area of danger level 4 or 5 (dangerAt of src/danger.js, the baked grid of the ISTAT outlines:
@@ -32,6 +33,15 @@ export default function setup(X) {
     leash: () => ({ a: [slot.ox, slot.oz], b: [slot.tx, slot.tz], r: LEASH_R }), ox: 0, oz: 0, tx: 0, tz: 0 };
   let job = null, e = null;     // job: what the ringing card promised { x, z, d, pay, secs, area }; e: the event while it runs
   const hudO = { label: '', title: '', sub: '', time: '', low: false, frac: 0, target: { x: 0, z: 0 } };
+
+  const missionEngine = createMissionEngine({
+    wallet: { add: amount => X.addFare(amount) },
+    onTransition: ({ to, reason }) => {
+      if (!e || e.phase !== 'run') return;
+      if (to === 'completed') finish(true);
+      else if (to === 'failed') finish(false, reason === 'noise' ? 'noise' : 'time');
+    },
+  });
 
   addEventListener('pd-horn', () => { if (e && e.phase === 'run') e.m += HORN; });
   addEventListener('pd-chaos', () => { if (e && e.phase === 'run') e.m += HIT; });
@@ -77,7 +87,9 @@ export default function setup(X) {
   });
 
   const put = () => {   // the card: the strings are rebuilt only when a number changes
-    const noise = Math.min(100, Math.round(e.m * 100)), left = Math.max(0, Math.ceil(e.secs - e.t)), d = Math.round(Math.hypot(car.x - e.x, car.z - e.z) / 10) * 10;
+    const rem = missionEngine.getRemainingTime();
+    const remaining = rem !== null ? rem : Math.max(0, e.secs - e.t);
+    const noise = Math.min(100, Math.round(e.m * 100)), left = Math.max(0, Math.ceil(remaining)), d = Math.round(Math.hypot(car.x - e.x, car.z - e.z) / 10) * 10;
     if (noise !== e.shownN || left !== e.shownT || d !== e.shownD) {
       e.shownN = noise; e.shownT = left; e.shownD = d;
       hudO.label = T('Mutu e araciu', 'Quiet delivery');
@@ -92,7 +104,6 @@ export default function setup(X) {
   const finish = (ok, why) => {
     e.phase = 'done'; e.t = 0; e.ok = ok; e.hold = ok ? CARD_T : FAIL_T; X.setPhase('done'); X.destBeacon.show(false); X.aim(0, 0, false);
     if (ok) {
-      X.addFare(e.pay);
       hud.result(resultCard(T('Cunsignata, un s?arruspigghi? nuddu', 'Delivered, nobody woke up'), [[e.area || '', ''], [T('Picciuli', 'Pay'), eur(e.pay), true]]), CARD_T);
       hud.burst();
     } else if (why === 'noise') hud.result(resultCard(T('U quaittiari s?arruspigghi?!', 'The quarter woke up!'), [[T('Truappu scrusciu. Scappa!', 'Too much noise. Run!'), '']]), FAIL_T);
@@ -101,18 +112,29 @@ export default function setup(X) {
   };
 
   X.kinds.quiet = {
+    engine: missionEngine,
     start(s) {
       const j = job; job = null; if (!j) { X.endEvent(false); return; }   // no call, no place: nothing to do
       s.ox = car.x; s.oz = car.z; s.tx = j.x; s.tz = j.z;
       e = { ...j, phase: 'run', t: 0, m: 0, still: 0, shownN: -1, shownT: -1, shownD: -1, ok: false, hold: 0, why: '' };
+      missionEngine.registerMission({
+        id: 'job-quiet',
+        titleIt: j.area || T('Quaittiari', 'Quarter'),
+        titleEn: j.area || 'Quarter',
+        timeLimit: j.secs,
+        reward: j.pay,
+        startPosition: { x: car.x, z: car.z },
+        objectives: [{ id: 'quiet-delivery', type: 'complete-interaction', interactionId: 'quiet-deliver', target: { x: j.x, z: j.z } }],
+      });
+      missionEngine.start('job-quiet');
       X.setPhase('run');
       X.destBeacon.set(j.x, j.z); X.destBeacon.show(true); X.guide.to(j.x, j.z); hudO.target.x = j.x; hudO.target.z = j.z;
       hud.toast(T('Araciu araciu', 'Nice and slow'), T('Sutta i trenta all’ura, nianti clacson', 'Under 30 km/h, no horn'));
     },
     update(dt) {
       if (!e) return;
-      e.t += dt;
       if (e.phase === 'run') {
+        e.t += dt;
         const v = speed();
         if (v > QUIET_V) e.m += (v - QUIET_V) / QUIET_V * RATE_V * dt;
         else e.m -= DRAIN * dt;
@@ -122,12 +144,17 @@ export default function setup(X) {
         X.aim(e.x, e.z, true);
         const d = Math.hypot(car.x - e.x, car.z - e.z);
         e.still = d < X.destBeacon.R && v < 1.2 ? e.still + dt : 0;
-        if (e.m >= 1) { e.m = 1; finish(false, 'noise'); }
-        else if (e.still >= HOLD) finish(true);
-        else if (e.t >= e.secs) finish(false, 'time');
-        else put();
-      } else if (e.t >= e.hold) { const ok = e.ok, why = e.why; e = null; X.endEvent(ok); if (why === 'noise') dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind: 'wall', amt: WAKE_AMT } })); }
+        if (e.m >= 1) { e.m = 1; missionEngine.fail('noise'); }
+        else if (e.still >= HOLD) missionEngine.recordEvent('interact', { interactionId: 'quiet-deliver' });
+        else {
+          missionEngine.step(dt, { position: { x: car.x, z: car.z } });
+          if (e && e.phase === 'run') put();
+        }
+      } else {
+        e.t += dt;
+        if (e.t >= e.hold) { const ok = e.ok, why = e.why; e = null; X.endEvent(ok); if (why === 'noise') dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind: 'wall', amt: WAKE_AMT } })); }
+      }
     },
-    stop() { e = null; },
+    stop() { missionEngine.cancel('stopped'); e = null; },
   };
 }
