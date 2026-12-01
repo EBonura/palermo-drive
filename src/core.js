@@ -153,8 +153,8 @@ export function weld(g) {
   const names = Object.keys(g.attributes), n = g.attributes.position.count, A = names.map(k => g.attributes[k]), old = g.index ? g.index.array : null;
   if (n < 12 || A.some(a => !(a.array instanceof Float32Array) || a.isInterleavedBufferAttribute)) return g;
   const W = A.map(a => new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.length)), S = A.map(a => a.itemSize), m = A.length;
-  let bits = 16; while ((1 << bits) < n * 2) bits++;
-  const size = 1 << bits, mask = size - 1, table = new Int32Array(size).fill(-1), map = new Uint32Array(n), keep = new Uint32Array(n);
+  let size = 32; while (size < n * 2) size *= 2;
+  const mask = size - 1, table = new Int32Array(size).fill(-1), map = new Uint32Array(n), keep = new Uint32Array(n);
   let u = 0;
   for (let i = 0; i < n; i++) {
     let h = 0x811c9dc5 | 0;
