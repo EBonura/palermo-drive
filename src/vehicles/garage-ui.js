@@ -7,7 +7,7 @@
 //   Driver  "Il tuo autista" (from step 1): make the person who drives the lapa, from the Universal LPC layers (src/driver-compose.js, loaded when the screen opens); src/driver.js keeps and shows it.
 // Every base keeps its own setup (src/garage.js). Money comes from fares ("Turisti affamati" credits src/garage.js).
 // Test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon&gfix (still camera) &gnight / &gday (the workshop's light); &gstep=driver&gtab=clothes opens the driver screen (&gdrv=rnd: a random driver)
-import { Component, setPressed, buttonMarkup, actionMarkup } from '../ui/components.js';
+import { Component, UI, setPressed, buttonMarkup, actionMarkup } from '../ui/components.js';
 import { vp } from '../viewport.js';
 import { driver } from './driver.js';
 import { garage, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery } from './garage.js';
@@ -232,7 +232,6 @@ let wantDriver = false;
   }
 
   // ---- small renderers ----
-  const priceTag = (owned, price) => owned ? '<span class="gx-tag">✓</span>' : `<span class="gx-tag">${formatWallet(price)}</span>`;
   function keep(fn) {   // run a repaint and put the focus back on the same control
     const a = document.activeElement, fk = a && root.contains(a) ? a.dataset.gx : null, sc = elBody().querySelector('.gx-body') ? elBody().querySelector('.gx-body').scrollTop : 0;
     fn();
@@ -286,37 +285,60 @@ let wantDriver = false;
       <div class="gx-sec"><div class="gx-sh"><span class="gx-sn">${esc(tr('trim'))}<small data-def="${esc(trimHex ? palName('#' + trimHex) : (cu ? tr('auto') : ''))}">${esc(trimHex ? palName('#' + trimHex) : (cu ? tr('auto') : ''))}</small></span></div>
         <div class="gx-chips">${chip('tr:', '#2a1c23', tr('auto'), !!cu && !trimHex, ' none')}${trimPal.map(p => chip('tr:' + hex(p.color), p.color, nm(p), !!cu && trimHex === hex(p.color))).join('')}</div></div>`;
   }
-  function paintParts(c) {
-    return c.parts.map(pid => {
-      const opts = partOpts(pid, sel); if (!opts.length) return '';
-      const P = partById(pid), eq = garage.partsOf(sel)[pid] || '', pend = pending && pending.part === pid ? pending.id : null;
-      return `<div class="gx-sec"><div class="gx-sh"><span class="gx-sn">${esc(nm(P))}${P.hint_it ? `<small>${esc(li() === 0 ? P.hint_it : P.hint_en)}</small>` : ''}</span><button class="gx-stock" data-nav data-gx="opt:${pid}:" aria-pressed="${eq === ''}" type="button"><span>${esc(pid === 'sub' || pid === 'roof' || pid === 'load' || pid === 'box' || pid === 'screen' || pid === 'swim' || pid === 'fly' ? tr('none') : tr('stock'))}</span></button></div>
-        <div class="gx-grid">${opts.map(o => {
-          const own = garage.ownsPart(pid, o.id), dot = pid === 'neon' ? `<span class="gx-dot${o.id === 'arcobaleno' ? ' rb' : ''}" style="--dot:${esc(o.color || '#fff')}"></span>` : '';
-          return actionMarkup(`pd-liv gx-card${own ? '' : ' gx-lock'}${pend === o.id ? ' gx-pend' : ''}`, `data-gx="opt:${pid}:${o.id}" aria-pressed="${eq === o.id}"`, `<span class="pd-in"><span class="pd-l1">${dot}${esc(nm(o))}</span></span>${priceTag(own, o.price)}`);
-        }).join('')}</div></div>`;
-    }).join('');
+  // Shared section and choice renderers keep garage parts and driver options on the
+  // same component path. The garage controller still owns every selection and price.
+  function choiceSection({ title, hint, value, stock, choices, chips = false }) {
+    const section = UI.section().element; section.className = 'gx-sec';
+    const head = document.createElement('div'); head.className = 'gx-sh';
+    const name = document.createElement('span'); name.className = 'gx-sn'; name.textContent = title;
+    if (hint !== undefined) { const small = document.createElement('small'); small.textContent = hint; if (value) small.dataset.def = hint; name.append(small); }
+    head.append(name);
+    if (stock) {
+      const button = UI.button().element; button.className = 'gx-stock'; button.dataset.nav = ''; button.dataset.gx = stock.action;
+      setPressed(button, stock.selected); const label = document.createElement('span'); label.textContent = stock.label; button.append(label); head.append(button);
+    }
+    const list = UI.gridList().element; list.className = chips ? 'gx-chips' : 'gx-grid';
+    for (const option of choices) {
+      const button = UI.button().element; button.dataset.nav = ''; button.dataset.gx = option.action; setPressed(button, option.selected);
+      if (chips) {
+        button.className = 'gx-chip'; button.dataset.name = option.label; button.setAttribute('aria-label', option.label); button.title = option.label; button.style.setProperty('--sw', option.color);
+      } else {
+        button.className = `pd-btn sm pd-liv gx-card${option.locked ? ' gx-lock' : ''}${option.pending ? ' gx-pend' : ''}`;
+        const inner = document.createElement('span'); inner.className = 'pd-in'; const label = document.createElement('span'); label.className = 'pd-l1';
+        if (option.dot) { const dot = document.createElement('span'); dot.className = `gx-dot${option.rainbow ? ' rb' : ''}`; dot.style.setProperty('--dot', option.dot); label.append(dot); }
+        label.append(document.createTextNode(option.label)); inner.append(label); button.append(inner);
+        if (option.tag !== undefined) { const tag = document.createElement('span'); tag.className = 'gx-tag'; tag.textContent = option.tag; button.append(tag); }
+      }
+      list.append(button);
+    }
+    section.append(head, list); return section;
   }
-  // ---- the driver screen: rows of choices for the tab; every click edits the spec, then the picture is composed again (src/driver-compose.js)
+  function paintParts(c) {
+    return c.parts.flatMap(pid => {
+      const opts = partOpts(pid, sel); if (!opts.length) return [];
+      const part = partById(pid), eq = garage.partsOf(sel)[pid] || '', pend = pending && pending.part === pid ? pending.id : null;
+      return [choiceSection({ title: nm(part), hint: part.hint_it ? (li() === 0 ? part.hint_it : part.hint_en) : undefined,
+        stock: { action: `opt:${pid}:`, selected: eq === '', label: tr(['sub', 'roof', 'load', 'box', 'screen', 'swim', 'fly'].includes(pid) ? 'none' : 'stock') },
+        choices: opts.map(o => { const own = garage.ownsPart(pid, o.id); return {
+          action: `opt:${pid}:${o.id}`, label: nm(o), selected: eq === o.id, locked: !own, pending: pend === o.id,
+          dot: pid === 'neon' ? (o.color || '#fff') : null, rainbow: o.id === 'arcobaleno', tag: own ? '\u2713' : formatWallet(o.price),
+        }; }),
+      })];
+    });
+  }
   function paintDriver() {
-    if (!D.M || !D.spec) return `<div class="gx-wait">${esc(tr('loading'))}</div>`;
+    if (!D.M || !D.spec) { const wait = document.createElement('div'); wait.className = 'gx-wait'; wait.textContent = tr('loading'); return [wait]; }
     const sp = D.spec, O = D.M.options, nameOf = o => o.name[li()], vis = list => list.filter(o => o.bodies.includes(sp.body));
-    const chips = (field, list, cur) => `<div class="gx-chips">${list.map(o => `<button class="gx-chip" data-nav data-gx="dsp:${field}:${o.id}" data-name="${esc(nameOf(o))}" aria-pressed="${cur === o.id}" aria-label="${esc(nameOf(o))}" title="${esc(nameOf(o))}" style="--sw:${esc(o.sw)}" type="button"></button>`).join('')}</div>`;
-    const choice = (action, selected, label) => buttonMarkup('pd-liv gx-card', `data-gx="${action}" aria-pressed="${selected}"`, esc(label));
-    const cards = (field, list, cur) => `<div class="gx-grid">${list.map(o => choice(`dsp:${field}:${o.id}`, cur === o.id, nameOf(o))).join('')}</div>`;
-    const sec = (k, cur, list, body) => { const n = cur && list ? (list.find(o => o.id === cur) || { name: ['', ''] }).name[li()] : ''; return `<div class="gx-sec"><div class="gx-sh"><span class="gx-sn">${esc(tr(k))}${cur !== undefined ? `<small data-def="${esc(n)}">${esc(n)}</small>` : ''}</span></div>${body}</div>`; };
-    const toggle = (fx, on) => choice(`dtg:${fx}`, on, tr(fx));
-    const two = (field, a, b, cur) => `<div class="gx-grid">${[a, b].map(([id, k]) => choice(`dsp:${field}:${id}`, cur === id, tr(k))).join('')}</div>`;
-    const hatTints = sp.hat === 'coppola' || sp.hat === 'cap';
-    if (D.tab === 'body') return sec('sBody', undefined, null, two('body', ['male', 'man'], ['female', 'woman'], sp.body)) + sec('sAge', undefined, null, two('old', ['young', 'young'], ['old', 'older'], sp.old ? 'old' : 'young'))
-      + sec('sSkin', sp.skin, O.skin, chips('skin', O.skin, sp.skin)) + sec('sEye', sp.eye, O.eye, chips('eye', O.eye, sp.eye));
-    if (D.tab === 'hair') return sec('sHair', undefined, null, cards('hair', vis(O.hair), sp.hair)) + sec('sHairCol', sp.hairCol, O.hairCol, chips('hairCol', O.hairCol, sp.hairCol)) + sec('sBeard', undefined, null, cards('beard', vis(O.beard), sp.beard));
-    if (D.tab === 'head') return sec('sGlasses', undefined, null, cards('glasses', O.glasses, sp.glasses)) + sec('sHat', undefined, null, cards('hat', O.hat, sp.hat))
-      + (hatTints ? sec('sHatCol', sp.hatCol, O.cloth, chips('hatCol', O.cloth, sp.hatCol)) : '') + sec('sExtra', undefined, null, `<div class="gx-grid">${toggle('earring', sp.earring)}</div>`);
-    return sec('sTop', undefined, null, cards('top', vis(O.top), sp.top)) + sec('sTopCol', sp.topCol, O.cloth, chips('topCol', O.cloth, sp.topCol))
-      + sec('sBottom', undefined, null, cards('bottom', vis(O.bottom), sp.bottom)) + sec('sBotCol', sp.botCol, O.cloth, chips('botCol', O.cloth, sp.botCol))
-      + sec('sShoes', undefined, null, cards('shoes', vis(O.shoes), sp.shoes)) + sec('sShoeCol', sp.shoeCol, O.cloth, chips('shoeCol', O.cloth, sp.shoeCol))
-      + sec('sExtra', undefined, null, `<div class="gx-grid">${toggle('scarf', sp.scarf)}${toggle('chain', sp.chain)}${toggle('tattoo', sp.tattoo)}${/^(long|longpolo)$/.test(sp.top) ? toggle('leather', sp.leather) : ''}</div>`);
+    const cards = (key, field, list, cur, chips = false) => choiceSection({ title: tr(key), chips,
+      hint: chips ? (list.find(o => o.id === cur)?.name[li()] || '') : undefined, value: chips,
+      choices: list.map(o => ({ action: `dsp:${field}:${o.id}`, selected: cur === o.id, label: nameOf(o), color: o.sw })),
+    });
+    const two = (key, field, entries, cur) => cards(key, field, entries.map(([id, label]) => ({ id, name: [tr(label), tr(label)] })), cur);
+    const extras = names => choiceSection({ title: tr('sExtra'), choices: names.map(fx => ({ action: `dtg:${fx}`, selected: sp[fx], label: tr(fx) })) });
+    if (D.tab === 'body') return [two('sBody', 'body', [['male', 'man'], ['female', 'woman']], sp.body), two('sAge', 'old', [['young', 'young'], ['old', 'older']], sp.old ? 'old' : 'young'), cards('sSkin', 'skin', O.skin, sp.skin, true), cards('sEye', 'eye', O.eye, sp.eye, true)];
+    if (D.tab === 'hair') return [cards('sHair', 'hair', vis(O.hair), sp.hair), cards('sHairCol', 'hairCol', O.hairCol, sp.hairCol, true), cards('sBeard', 'beard', vis(O.beard), sp.beard)];
+    if (D.tab === 'head') return [cards('sGlasses', 'glasses', O.glasses, sp.glasses), cards('sHat', 'hat', O.hat, sp.hat), ...(['coppola', 'cap'].includes(sp.hat) ? [cards('sHatCol', 'hatCol', O.cloth, sp.hatCol, true)] : []), extras(['earring'])];
+    return [cards('sTop', 'top', vis(O.top), sp.top), cards('sTopCol', 'topCol', O.cloth, sp.topCol, true), cards('sBottom', 'bottom', vis(O.bottom), sp.bottom), cards('sBotCol', 'botCol', O.cloth, sp.botCol, true), cards('sShoes', 'shoes', vis(O.shoes), sp.shoes), cards('sShoeCol', 'shoeCol', O.cloth, sp.shoeCol, true), extras(['scarf', 'chain', 'tattoo', ...(/^(long|longpolo)$/.test(sp.top) ? ['leather'] : [])])];
   }
   function drawPortrait() {   // the standing person, front, side and back, next to each other (the pictures are 64 pixels, shown big and sharp)
     const cv = elM3.querySelector('.gx-port canvas'); if (!cv || !D.idle) return;
@@ -350,9 +372,10 @@ let wantDriver = false;
   function randomDrv() { if (!D.dc || !D.M) return; D.spec = D.dc.randomSpec(); paintAll(); composeDriver(); }
   function originalDrv() { driver.clear(); D.spec = null; D.idle = null; flash(tr('orig') + ' ✓'); toStep(1); }   // back to the default driver; the next visit starts again from the default person
   function paintBody() {
-    if (step === 3) { elM3.innerHTML = `<div class="gx-port"><canvas width="192" height="64"></canvas></div><div class="gx-body">${paintDriver()}</div>`; drawPortrait(); return; }
+    if (step === 3) { elM3.innerHTML = '<div class="gx-port"><canvas width="192" height="64"></canvas></div><div class="gx-body"></div>'; elM3.querySelector('.gx-body').append(...paintDriver()); drawPortrait(); return; }
     const c = categoriesFor(sel).find(x => x.id === cat) || categoriesFor(sel)[0];
-    elM2.innerHTML = `<div class="gx-body">${c.paint ? paintColour() : paintParts(c)}</div>`;
+    elM2.innerHTML = '<div class="gx-body"></div>';
+    const body = elM2.firstElementChild; if (c.paint) body.innerHTML = paintColour(); else body.append(...paintParts(c));
   }
   function paintFoot() {
     const back = buttonMarkup(null, 'data-gx="back"', `${esc(step === 1 ? tr('back') : '◀ ' + tr('vehicles'))}`);
