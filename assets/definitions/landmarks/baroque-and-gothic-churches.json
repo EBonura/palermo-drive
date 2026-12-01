@@ -1,0 +1,1058 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "landmark-church-santa-ninfa",
+    "category": "landmark",
+    "generator": "package",
+    "placement": {
+      "name": "Chiesa di Santa Ninfa dei Crociferi",
+      "renderName": "Chiesa di Santa Ninfa dei Crociferi",
+      "origin": [-70, -100],
+      "radius": 45,
+      "skipIds": [
+        "w86873788"
+      ]
+    },
+    "church": {
+      "key": "niNf",
+      "facade": {
+        "painter": "santa-ninfa",
+        "width": 25.6,
+        "height": 21.6,
+        "texture": [384, 320],
+        "path": [
+          ["moveTo", -12.8, 0],
+          ["lineTo", 12.8, 0],
+          ["lineTo", 12.8, 10.8],
+          ["lineTo", 9.8, 10.8],
+          ["bezierCurveTo", 8.2, 11, 6.6, 12.8, 6, 16.3],
+          ["lineTo", 6.3, 17],
+          ["lineTo", 0, 20.4],
+          ["lineTo", -6.3, 17],
+          ["lineTo", -6, 16.3],
+          ["bezierCurveTo", -6.6, 12.8, -8.2, 11, -9.8, 10.8],
+          ["lineTo", -12.8, 10.8],
+          ["lineTo", -12.8, 0]
+        ]
+      },
+      "outline": [-52.6, -122.7, -41.6, -99.6, -55.1, -92.8, -78.2, -79.8, -81.4, -84.4, -89.3, -79.6, -96, -92.2, -88.1, -96.7, -90.7, -102],
+      "origin": [-47.1, -111.15],
+      "normal": [0.9029, -0.4299],
+      "eaves": 11.5,
+      "nave": {
+        "top": 15,
+        "halfWidth": 7,
+        "back": -41,
+        "rise": 3
+      },
+      "wall": {
+        "base": "#a98a63",
+        "trim": "#bd9a6e",
+        "foot": "#7b6244"
+      },
+      "seed": 8121,
+      "ornaments": [
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-13.100000000000001, 13.100000000000001, 10.600000000000001, 11.15, -1.35, 0.9],
+          "tint": "#c7a577",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-6.5, 6.5, 16.9, 17.3, -1.35, 0.55],
+          "tint": "#c7a577",
+          "noAo": true
+        },
+        {
+          "kind": "box",
+          "material": "flat",
+          "size": [7.223053370978233, 0.4, 1.8],
+          "tint": "#c7a577",
+          "noAo": true,
+          "at": [-3.25, 18.775, -0.5000000000000001],
+          "roll": 0.4512643410829199
+        },
+        {
+          "kind": "box",
+          "material": "flat",
+          "size": [7.223053370978233, 0.4, 1.8],
+          "tint": "#c7a577",
+          "noAo": true,
+          "at": [3.25, 18.775, -0.5000000000000001],
+          "roll": 2.6903283125068733
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-13, -10.2, 0.9, 9.3, -0.05, 0.4],
+          "tint": "#bd9a6e",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-3.1999999999999997, -2.4, 0.9, 9.3, -0.05, 0.3],
+          "tint": "#bd9a6e",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-4.5, -3.6999999999999997, 0.9, 9.3, -0.05, 0.3],
+          "tint": "#bd9a6e",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-3.8, -3, 10.8, 16.3, -0.05, 0.3],
+          "tint": "#bd9a6e",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-4.9, -4.1, 10.8, 16.3, -0.05, 0.3],
+          "tint": "#bd9a6e",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-10, -8.8, 11.100000000000001, 11.9, -0.6, 0.2],
+          "tint": "#c0a073",
+          "noAo": true
+        },
+        {
+          "kind": "pyramid",
+          "material": "flat",
+          "size": [0.9, 0.9, 3.4],
+          "tint": "#b9966a",
+          "at": [-9.4, 11.9, -0.2]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-12.2, -11.2, 11.100000000000001, 11.700000000000001, -0.6, 0.2],
+          "tint": "#c0a073",
+          "noAo": true
+        },
+        {
+          "kind": "pyramid",
+          "material": "flat",
+          "size": [0.7, 0.7, 2.2],
+          "tint": "#b9966a",
+          "at": [-11.7, 11.700000000000001, -0.2]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [10.2, 13, 0.9, 9.3, -0.05, 0.4],
+          "tint": "#bd9a6e",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [2.4, 3.1999999999999997, 0.9, 9.3, -0.05, 0.3],
+          "tint": "#bd9a6e",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [3.6999999999999997, 4.5, 0.9, 9.3, -0.05, 0.3],
+          "tint": "#bd9a6e",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [3, 3.8, 10.8, 16.3, -0.05, 0.3],
+          "tint": "#bd9a6e",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [4.1, 4.9, 10.8, 16.3, -0.05, 0.3],
+          "tint": "#bd9a6e",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [8.8, 10, 11.100000000000001, 11.9, -0.6, 0.2],
+          "tint": "#c0a073",
+          "noAo": true
+        },
+        {
+          "kind": "pyramid",
+          "material": "flat",
+          "size": [0.9, 0.9, 3.4],
+          "tint": "#b9966a",
+          "at": [9.4, 11.9, -0.2]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [11.2, 12.2, 11.100000000000001, 11.700000000000001, -0.6, 0.2],
+          "tint": "#c0a073",
+          "noAo": true
+        },
+        {
+          "kind": "pyramid",
+          "material": "flat",
+          "size": [0.7, 0.7, 2.2],
+          "tint": "#b9966a",
+          "at": [11.7, 11.700000000000001, -0.2]
+        },
+        {
+          "kind": "bounds",
+          "material": "stone",
+          "bounds": [-2.2, 2.2, -0.2, 0.2, -0.05, 0.6],
+          "tint": "#c9b894"
+        }
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-church-san-matteo",
+    "category": "landmark",
+    "generator": "package",
+    "placement": {
+      "name": "Chiesa di San Matteo al Cassaro",
+      "renderName": "Chiesa di San Matteo al Cassaro",
+      "origin": [112, -80],
+      "radius": 40,
+      "skipIds": [
+        "w143740354"
+      ]
+    },
+    "church": {
+      "key": "maCa",
+      "facade": {
+        "painter": "san-matteo",
+        "width": 18.8,
+        "height": 21.4,
+        "texture": [384, 384],
+        "path": [
+          ["moveTo", -9.4, 0],
+          ["lineTo", 9.4, 0],
+          ["lineTo", 9.4, 15],
+          ["lineTo", 7.2, 15],
+          ["bezierCurveTo", 6.4, 15.4, 5.2, 16.4, 4.9, 17.8],
+          ["lineTo", 4.5, 19.8],
+          ["lineTo", 1.8, 20.4],
+          ["lineTo", 0, 20.9],
+          ["lineTo", -1.8, 20.4],
+          ["lineTo", -4.5, 19.8],
+          ["lineTo", -4.9, 17.8],
+          ["bezierCurveTo", -5.2, 16.4, -6.4, 15.4, -7.2, 15],
+          ["lineTo", -9.4, 15],
+          ["lineTo", -9.4, 0]
+        ]
+      },
+      "outline": [117.1, -53.2, 103.7, -79.3, 102.2, -78.5, 91.7, -99.1, 108.5, -107.6, 114.9, -95.1, 117.2, -96.3, 134.7, -62],
+      "origin": [100.1, -103.35],
+      "normal": [-0.4515, -0.8923],
+      "eaves": 11,
+      "nave": {
+        "top": 14.4,
+        "halfWidth": 7,
+        "back": -50,
+        "rise": 3.2
+      },
+      "wall": {
+        "base": "#aaa394",
+        "trim": "#c6bfae",
+        "foot": "#7b756a"
+      },
+      "seed": 8221,
+      "ornaments": [
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-9.700000000000001, 9.700000000000001, 8.200000000000001, 8.75, -1.35, 0.9],
+          "tint": "#c9c2b0",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-9.6, 9.6, 14.3, 14.8, -1.35, 0.6],
+          "tint": "#d3ccb9",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-4.6, 4.6, 17.6, 17.9, -1.35, 0.4],
+          "tint": "#e9e2d0",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-9.4, -7.6, 0.9, 7.1000000000000005, -0.05, 0.35],
+          "tint": "#c6bfae",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-3.6500000000000004, -2.75, 0.9, 7.1000000000000005, -0.05, 0.25],
+          "tint": "#c6bfae",
+          "noAo": true
+        },
+        {
+          "kind": "statue",
+          "material": "flat",
+          "height": 2.1,
+          "tint": "#e2dccb",
+          "at": [-5.7, 9.85, 0.05]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [7.6, 9.4, 0.9, 7.1000000000000005, -0.05, 0.35],
+          "tint": "#c6bfae",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [2.75, 3.6500000000000004, 0.9, 7.1000000000000005, -0.05, 0.25],
+          "tint": "#c6bfae",
+          "noAo": true
+        },
+        {
+          "kind": "statue",
+          "material": "flat",
+          "height": 2.1,
+          "tint": "#e2dccb",
+          "at": [5.7, 9.85, 0.05]
+        },
+        {
+          "kind": "statue",
+          "material": "flat",
+          "height": 1.5,
+          "tint": "#e2dccb",
+          "at": [0, 6.1, 0.05]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.1, 0.1, 20.8, 22.4, -0.6, -0.4],
+          "tint": "#44403a",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.5, 0.5, 21.6, 21.75, -0.6, -0.4],
+          "tint": "#44403a",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "stone",
+          "bounds": [-1.8, 1.8, -0.2, 0.2, -0.05, 0.5],
+          "tint": "#cfc6b0"
+        }
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-church-sant-anna",
+    "category": "landmark",
+    "generator": "package",
+    "placement": {
+      "name": "Chiesa di Sant'Anna la Misericordia",
+      "renderName": "Chiesa di Sant'Anna la Misericordia",
+      "origin": [340, 28],
+      "radius": 45,
+      "skipIds": [
+        "w49863590"
+      ]
+    },
+    "church": {
+      "key": "anMi",
+      "facade": {
+        "painter": "sant-anna",
+        "width": 26.4,
+        "height": 21,
+        "texture": [384, 320],
+        "path": [
+          ["moveTo", -13.2, 0],
+          ["lineTo", 13.2, 0],
+          ["lineTo", 13.2, 9.700000000000001],
+          ["lineTo", 11.9, 9.700000000000001],
+          ["bezierCurveTo", 10.4, 9.9, 8.2, 11.9, 7.7, 14.9],
+          ["lineTo", 7.7, 17],
+          ["lineTo", 3.8, 17.200000000000003],
+          ["lineTo", 3.1, 19],
+          ["lineTo", 0, 19.700000000000003],
+          ["lineTo", -3.1, 19],
+          ["lineTo", -3.8, 17.200000000000003],
+          ["lineTo", -7.7, 17],
+          ["lineTo", -7.7, 14.9],
+          ["bezierCurveTo", -8.2, 11.9, -10.4, 9.9, -11.9, 9.700000000000001],
+          ["lineTo", -13.2, 9.700000000000001],
+          ["lineTo", -13.2, 0]
+        ]
+      },
+      "outline": [327.2, 20.7, 323.9, 56.9, 350.2, 59.6, 357.8, -1.2, 354, -1.6, 348.7, -2.1, 348.4, 6.7, 339.5, 5.4, 338, 13.2, 332.3, 12.5, 332.5, 21.1],
+      "origin": [337.05, 58.25],
+      "normal": [-0.1021, 0.9948],
+      "eaves": 12,
+      "nave": {
+        "top": 16,
+        "halfWidth": 9,
+        "back": -34,
+        "rise": 4
+      },
+      "wall": {
+        "base": "#8a735b",
+        "trim": "#b49770",
+        "foot": "#5d4a3a"
+      },
+      "seed": 8321,
+      "ornaments": [
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-13.5, 13.5, 8.75, 9.200000000000001, -1.35, 1],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-8.2, 8.2, 16.450000000000003, 17.05, -1.35, 0.7],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-3.9, 3.9, 19.150000000000002, 19.400000000000002, -1.35, 0.5],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-4, -2.8, 0.9, 1.45, -0.1, 1],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "upper": 0.42,
+          "lower": 0.46,
+          "height": 6.4,
+          "segments": 10,
+          "tint": "#b9b6aa",
+          "at": [-3.4, 1.45, 0.4]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-4.02, -2.78, 7.8500000000000005, 8.75, -0.1, 1],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-5.6, -4.4, 0.9, 1.45, -0.1, 1],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "upper": 0.42,
+          "lower": 0.46,
+          "height": 6.4,
+          "segments": 10,
+          "tint": "#b9b6aa",
+          "at": [-5, 1.45, 0.4]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-5.62, -4.38, 7.8500000000000005, 8.75, -0.1, 1],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-9.799999999999999, -8.6, 0.9, 1.45, -0.1, 1],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "upper": 0.42,
+          "lower": 0.46,
+          "height": 6.4,
+          "segments": 10,
+          "tint": "#b9b6aa",
+          "at": [-9.2, 1.45, 0.4]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-9.819999999999999, -8.58, 7.8500000000000005, 8.75, -0.1, 1],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-13.2, -12, 0.9, 1.45, -0.1, 1],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "upper": 0.42,
+          "lower": 0.46,
+          "height": 6.4,
+          "segments": 10,
+          "tint": "#b9b6aa",
+          "at": [-12.6, 1.45, 0.4]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-13.219999999999999, -11.98, 7.8500000000000005, 8.75, -0.1, 1],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-3.7, -2.7, 9.200000000000001, 9.700000000000001, -0.1, 0.8],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "upper": 0.32,
+          "lower": 0.36,
+          "height": 6.200000000000001,
+          "segments": 8,
+          "tint": "#b9b6aa",
+          "at": [-3.2, 9.700000000000001, 0.35]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-3.7, -2.7, 15.900000000000002, 16.450000000000003, -0.1, 0.8],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-5.4, -4.4, 9.200000000000001, 9.700000000000001, -0.1, 0.8],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "upper": 0.32,
+          "lower": 0.36,
+          "height": 6.200000000000001,
+          "segments": 8,
+          "tint": "#b9b6aa",
+          "at": [-4.9, 9.700000000000001, 0.35]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-5.4, -4.4, 15.900000000000002, 16.450000000000003, -0.1, 0.8],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-14.399999999999999, -13, 9.200000000000001, 10.200000000000001, -0.5, 0.6],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "sphere",
+          "material": "flat",
+          "radius": 0.55,
+          "segments": 6,
+          "stretchY": 1.3,
+          "tint": "#c3a475",
+          "at": [-12.7, 10.6, 0.1]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-8.6, -7.4, 16.450000000000003, 17.200000000000003, -0.5, 0.5],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "sphere",
+          "material": "flat",
+          "radius": 0.5,
+          "segments": 6,
+          "stretchY": 1.3,
+          "tint": "#c3a475",
+          "at": [-8, 17.55, 0]
+        },
+        {
+          "kind": "statue",
+          "material": "flat",
+          "height": 2.6,
+          "tint": "#d9d2c0",
+          "at": [-9.6, 9.8, -0.3]
+        },
+        {
+          "kind": "statue",
+          "material": "flat",
+          "height": 2,
+          "tint": "#e0dac8",
+          "at": [-10.7, 3.5, 0]
+        },
+        {
+          "kind": "statue",
+          "material": "flat",
+          "height": 2,
+          "tint": "#e0dac8",
+          "at": [-7.3, 3.5, 0]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [2.8, 4, 0.9, 1.45, -0.1, 1],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "upper": 0.42,
+          "lower": 0.46,
+          "height": 6.4,
+          "segments": 10,
+          "tint": "#b9b6aa",
+          "at": [3.4, 1.45, 0.4]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [2.78, 4.02, 7.8500000000000005, 8.75, -0.1, 1],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [4.4, 5.6, 0.9, 1.45, -0.1, 1],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "upper": 0.42,
+          "lower": 0.46,
+          "height": 6.4,
+          "segments": 10,
+          "tint": "#b9b6aa",
+          "at": [5, 1.45, 0.4]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [4.38, 5.62, 7.8500000000000005, 8.75, -0.1, 1],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [8.6, 9.799999999999999, 0.9, 1.45, -0.1, 1],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "upper": 0.42,
+          "lower": 0.46,
+          "height": 6.4,
+          "segments": 10,
+          "tint": "#b9b6aa",
+          "at": [9.2, 1.45, 0.4]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [8.58, 9.819999999999999, 7.8500000000000005, 8.75, -0.1, 1],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [12, 13.2, 0.9, 1.45, -0.1, 1],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "upper": 0.42,
+          "lower": 0.46,
+          "height": 6.4,
+          "segments": 10,
+          "tint": "#b9b6aa",
+          "at": [12.6, 1.45, 0.4]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [11.98, 13.219999999999999, 7.8500000000000005, 8.75, -0.1, 1],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [2.7, 3.7, 9.200000000000001, 9.700000000000001, -0.1, 0.8],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "upper": 0.32,
+          "lower": 0.36,
+          "height": 6.200000000000001,
+          "segments": 8,
+          "tint": "#b9b6aa",
+          "at": [3.2, 9.700000000000001, 0.35]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [2.7, 3.7, 15.900000000000002, 16.450000000000003, -0.1, 0.8],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [4.4, 5.4, 9.200000000000001, 9.700000000000001, -0.1, 0.8],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "upper": 0.32,
+          "lower": 0.36,
+          "height": 6.200000000000001,
+          "segments": 8,
+          "tint": "#b9b6aa",
+          "at": [4.9, 9.700000000000001, 0.35]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [4.4, 5.4, 15.900000000000002, 16.450000000000003, -0.1, 0.8],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [12, 13.399999999999999, 9.200000000000001, 10.200000000000001, -0.5, 0.6],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "sphere",
+          "material": "flat",
+          "radius": 0.55,
+          "segments": 6,
+          "stretchY": 1.3,
+          "tint": "#c3a475",
+          "at": [12.7, 10.6, 0.1]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [7.4, 8.6, 16.450000000000003, 17.200000000000003, -0.5, 0.5],
+          "tint": "#c9a97c",
+          "noAo": true
+        },
+        {
+          "kind": "sphere",
+          "material": "flat",
+          "radius": 0.5,
+          "segments": 6,
+          "stretchY": 1.3,
+          "tint": "#c3a475",
+          "at": [8, 17.55, 0]
+        },
+        {
+          "kind": "statue",
+          "material": "flat",
+          "height": 2.6,
+          "tint": "#d9d2c0",
+          "at": [9.6, 9.8, -0.3]
+        },
+        {
+          "kind": "statue",
+          "material": "flat",
+          "height": 2,
+          "tint": "#e0dac8",
+          "at": [10.7, 3.5, 0]
+        },
+        {
+          "kind": "statue",
+          "material": "flat",
+          "height": 2,
+          "tint": "#e0dac8",
+          "at": [7.3, 3.5, 0]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.1, 0.1, 19.6, 22.400000000000002, -0.9, -0.7],
+          "tint": "#4a4036",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.6, 0.6, 21, 21.150000000000002, -0.9, -0.7],
+          "tint": "#4a4036",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "stone",
+          "bounds": [-2.6, 2.6, -0.2, 0.2, -0.05, 0.7],
+          "tint": "#cfc2a4"
+        }
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-church-la-gancia",
+    "category": "landmark",
+    "generator": "package",
+    "placement": {
+      "name": "Chiesa di Santa Maria degli Angeli (La Gancia)",
+      "renderName": "Chiesa di Santa Maria degli Angeli (La Gancia)",
+      "origin": [815, -78],
+      "radius": 45,
+      "skipIds": [
+        "w49788642"
+      ]
+    },
+    "church": {
+      "key": "gaAn",
+      "facade": {
+        "painter": "la-gancia",
+        "width": 22.5,
+        "height": 19.2,
+        "texture": [384, 320],
+        "path": [
+          ["moveTo", -11.25, 0],
+          ["lineTo", 11.25, 0],
+          ["lineTo", 11.25, 14.2],
+          ["lineTo", 0, 18.9],
+          ["lineTo", -11.25, 14.2],
+          ["lineTo", -11.25, 0]
+        ]
+      },
+      "outline": [784.8, -70.7, 795.2, -50.7, 833.1, -68.2, 846.6, -74.5, 834, -102.4, 812.8, -90.5, 814.9, -85.8],
+      "origin": [790, -60.7],
+      "normal": [-0.8872, 0.4614],
+      "eaves": 14.2,
+      "nave": {
+        "top": 14.2,
+        "halfWidth": 10.9,
+        "back": -33.5,
+        "rise": 4.7
+      },
+      "wall": {
+        "base": "#c4a068",
+        "trim": "#d6b57e",
+        "foot": "#8e6f44"
+      },
+      "seed": 8421,
+      "ornaments": [
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-11.35, 11.35, 14.1, 14.45, -1.35, 0.3],
+          "tint": "#bd9a62",
+          "noAo": true
+        },
+        {
+          "kind": "box",
+          "material": "flat",
+          "size": [12.303861182571916, 0.3, 1.6500000000000001],
+          "tint": "#bd9a62",
+          "noAo": true,
+          "at": [-5.675, 16.674999999999997, -0.5750000000000001],
+          "roll": 0.3963541068608903
+        },
+        {
+          "kind": "box",
+          "material": "flat",
+          "size": [12.303861182571916, 0.3, 1.6500000000000001],
+          "tint": "#bd9a62",
+          "noAo": true,
+          "at": [5.675, 16.674999999999997, -0.5750000000000001],
+          "roll": 2.745238546728903
+        },
+        {
+          "kind": "bounds",
+          "material": "stone",
+          "bounds": [-3, 3, -0.2, 0.2, -0.05, 0.9],
+          "tint": "#cbb58a"
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-2.9, 2.9, 0.2, 2.3, 0.45, 0.55],
+          "tint": "#2b2d29",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-2.8299999999999996, -2.77, 0.2, 2.3, 0.4, 0.5],
+          "tint": "#1c1d1a",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-2.4299999999999997, -2.37, 0.2, 2.3, 0.4, 0.5],
+          "tint": "#1c1d1a",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-2.03, -1.97, 0.2, 2.3, 0.4, 0.5],
+          "tint": "#1c1d1a",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-1.6300000000000001, -1.57, 0.2, 2.3, 0.4, 0.5],
+          "tint": "#1c1d1a",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-1.2300000000000002, -1.1700000000000002, 0.2, 2.3, 0.4, 0.5],
+          "tint": "#1c1d1a",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-0.8300000000000002, -0.7700000000000001, 0.2, 2.3, 0.4, 0.5],
+          "tint": "#1c1d1a",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-0.43000000000000016, -0.3700000000000001, 0.2, 2.3, 0.4, 0.5],
+          "tint": "#1c1d1a",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-0.03000000000000011, 0.029999999999999888, 0.2, 2.3, 0.4, 0.5],
+          "tint": "#1c1d1a",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [0.3699999999999999, 0.42999999999999994, 0.2, 2.3, 0.4, 0.5],
+          "tint": "#1c1d1a",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [0.7699999999999999, 0.83, 0.2, 2.3, 0.4, 0.5],
+          "tint": "#1c1d1a",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [1.17, 1.23, 0.2, 2.3, 0.4, 0.5],
+          "tint": "#1c1d1a",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [1.57, 1.6300000000000001, 0.2, 2.3, 0.4, 0.5],
+          "tint": "#1c1d1a",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [1.97, 2.03, 0.2, 2.3, 0.4, 0.5],
+          "tint": "#1c1d1a",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [2.37, 2.4299999999999997, 0.2, 2.3, 0.4, 0.5],
+          "tint": "#1c1d1a",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [2.77, 2.8299999999999996, 0.2, 2.3, 0.4, 0.5],
+          "tint": "#1c1d1a",
+          "noAo": true
+        }
+      ]
+    }
+  }
+]

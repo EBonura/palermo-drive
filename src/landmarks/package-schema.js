@@ -1,4 +1,5 @@
 import { isHexColor, isPositive, isUnitInterval, validateFields } from '../engine/assets/validation.js';
+import { validatePaintedChurch } from './painted-church-schema.js';
 
 const finite = value => Number.isFinite(value) && Math.abs(value) <= 100000;
 const vector = (value, length) => Array.isArray(value) && value.length === length && value.every(finite);
@@ -77,8 +78,11 @@ function parts(items, materials, footprint, field, fail) {
     const path = field + '.' + i;
     const common = ['kind', 'material', 'tint', 'noAo'];
     const partFields = {
-      bounds: ['bounds', 'repeat'], box: ['at', 'size', 'yaw'], panel: ['at', 'size', 'uvScale', 'uvOffset'],
+      bounds: ['bounds', 'repeat', 'yaw', 'pitch', 'roll'], box: ['at', 'size', 'yaw', 'pitch', 'roll'], panel: ['at', 'size', 'uvScale', 'uvOffset'],
       triangles: ['vertices', 'uvScale', 'uvOffset'], prism: ['vertical', 'uvHeight'], lathe: ['at', 'profile', 'segments'],
+      cylinder: ['at', 'upper', 'lower', 'height', 'segments', 'open', 'localBase', 'yaw', 'pitch', 'roll'], tube: ['points', 'radius'],
+      'cabin-atlas': [],
+      sphere: ['at', 'radius', 'segments'],
     };
     const kind = item?.kind;
     if (!Object.prototype.hasOwnProperty.call(partFields, kind)) fail(path + '.kind', 'unsupported landmark primitive');
@@ -100,10 +104,24 @@ function parts(items, materials, footprint, field, fail) {
       if (!Array.isArray(item.profile) || item.profile.length < 2 || item.profile.length > 64 ||
         !item.profile.every(point => pair(point) && point[0] >= 0) ||
         !positiveInt(item.segments) || item.segments < 3 || item.segments > 128) fail(path, 'invalid bounded lathe profile');
-    } else if (!vector(item.size, kind === 'box' ? 3 : 2) || !item.size.every(isPositive)) {
+    } else if (kind === 'cylinder') {
+      const { upper, lower, height, segments, open, localBase } = item;
+      if (![upper, lower, height].every(finite) || upper < 0 || lower < 0 || upper + lower === 0 || height <= 0 ||
+        !positiveInt(segments) || segments < 3 || segments > 128 || (open !== undefined && typeof open !== 'boolean') ||
+        (localBase !== undefined && !finite(localBase))) fail(path, 'invalid bounded cylinder profile');
+    } else if (kind === 'tube') {
+      if (!Array.isArray(item.points) || item.points.length < 2 || item.points.length > 64 ||
+        !item.points.every(point => vector(point, 3)) || !isPositive(item.radius)) fail(path, 'invalid tube centerline or radius');
+    } else if (kind === 'sphere') {
+      if (!isPositive(item.radius) || !positiveInt(item.segments) || item.segments < 3 || item.segments > 128) {
+        fail(path, 'invalid bounded sphere profile');
+      }
+    } else if (kind !== 'cabin-atlas' && (!vector(item.size, kind === 'box' ? 3 : 2) || !item.size.every(isPositive))) {
       fail(path + '.size', 'expected positive primitive dimensions');
     }
-    if (item.yaw !== undefined && !finite(item.yaw)) fail(path + '.yaw', 'expected a finite rotation');
+    for (const axis of ['yaw', 'pitch', 'roll']) {
+      if (item[axis] !== undefined && !finite(item[axis])) fail(path + '.' + axis, 'expected a finite rotation');
+    }
     for (const key of ['uvScale', 'uvOffset']) {
       if (item[key] !== undefined && !pair(item[key])) fail(path + '.' + key, 'expected a UV pair');
     }
@@ -116,9 +134,49 @@ function parts(items, materials, footprint, field, fail) {
   }
 }
 
+function shoreline(definition, fail) {
+  const { layout, shoreProfile } = definition;
+  validateFields(layout, ['type', 'pattern', 'range', 'spacing', 'seed'], 'layout', fail);
+  if (layout.type !== 'shoreline' || !['cabins', 'lamps'].includes(layout.pattern) || !pair(layout.range) ||
+    layout.range[0] >= layout.range[1] || !isPositive(layout.spacing) ||
+    (layout.range[1] - layout.range[0]) / layout.spacing > 256 ||
+    (layout.pattern === 'cabins' && !Number.isSafeInteger(layout.seed))) fail('layout', 'invalid shoreline placement');
+  validateFields(shoreProfile, ['points', 'tangentSpan', 'exclusion', 'grid', 'lamps', 'cabin'], 'shoreProfile', fail);
+  const { points, tangentSpan, exclusion, grid, lamps, cabin } = shoreProfile;
+  if (!Array.isArray(points) || points.length < 2 || points.length > 128 ||
+    !points.every((point, i) => pair(point) && (!i || point[0] > points[i - 1][0])) ||
+    !isPositive(tangentSpan) || !vector(exclusion, 3) || exclusion[2] <= 0) fail('shoreProfile', 'invalid ordered shoreline samples');
+  validateFields(lamps, ['setback', 'libertyEnd'], 'shoreProfile.lamps', fail);
+  if (!finite(lamps.setback) || !finite(lamps.libertyEnd)) fail('shoreProfile.lamps', 'invalid setback or lamp transition');
+  validateFields(grid, ['inset', 'spacingJitter', 'tintSeedOffset', 'water', 'rows', 'count', 'matchTint', 'sharedTint'], 'shoreProfile.grid', fail);
+  if (![grid.inset, grid.spacingJitter].every(isPositive) || !Number.isSafeInteger(grid.tintSeedOffset) ||
+    !vector(grid.water, 3) || grid.water[0] <= 0 || grid.water[0] > 256 || grid.water[1] < 0 ||
+    !vector(grid.rows, 3) || !grid.rows.every(isPositive) || !pair(grid.count) || !grid.count.every(positiveInt) ||
+    grid.count[0] > grid.count[1] || grid.count[1] > 64 || ![grid.matchTint, grid.sharedTint].every(isUnitInterval)) fail('shoreProfile.grid', 'invalid cabin row profile');
+  validateFields(cabin, ['width', 'depth', 'bottom', 'eave', 'rise', 'overhang', 'fascia', 'step', 'atlas',
+    'plates', 'wallTints', 'roofTints'], 'shoreProfile.cabin', fail);
+  if (![cabin.width, cabin.depth, cabin.eave, cabin.rise, cabin.fascia].every(isPositive) || !finite(cabin.bottom) ||
+    cabin.bottom >= cabin.eave || !vector(cabin.overhang, 4) || !cabin.overhang.every(isPositive) ||
+    !vector(cabin.step, 3) || !cabin.step.every(isPositive) || !Array.isArray(cabin.plates) || !cabin.plates.length ||
+    cabin.plates.length > 6 || !cabin.plates.every(plate => typeof plate === 'string' && /^\d{1,2}$/.test(plate))) {
+    fail('shoreProfile.cabin', 'invalid cabin dimensions or door numbers');
+  }
+  const atlasKeys = ['front', 'side', 'gable', 'trim', 'deck'];
+  validateFields(cabin.atlas, atlasKeys, 'shoreProfile.cabin.atlas', fail);
+  if (!atlasKeys.every(key => vector(cabin.atlas[key], 4) && cabin.atlas[key].every(n => Number.isInteger(n) && n >= 0) &&
+    cabin.atlas[key][0] + cabin.atlas[key][2] <= 256 && cabin.atlas[key][1] + cabin.atlas[key][3] <= 256)) {
+    fail('shoreProfile.cabin.atlas', 'expected texture regions inside the cabin canvas');
+  }
+  for (const key of ['wallTints', 'roofTints']) {
+    if (!Array.isArray(cabin[key]) || !cabin[key].length || cabin[key].length > 32 || !cabin[key].every(isHexColor)) {
+      fail('shoreProfile.cabin.' + key, 'expected a bounded tint palette');
+    }
+  }
+}
+
 export function validateLandmarkPackage(definition, fail) {
   validateFields(definition, ['schemaVersion', 'id', 'category', 'generator', 'dependencies', 'footprint', 'placement',
-    'elevation', 'materials', 'materialLibrary', 'components', 'groups'], 'definition', fail);
+    'elevation', 'materials', 'materialLibrary', 'components', 'groups', 'layout', 'shoreProfile', 'church'], 'definition', fail);
   if (definition.generator !== 'package') fail('generator', 'expected package');
   const { placement, footprint } = definition;
   validateFields(placement, ['name', 'renderName', 'origin', 'radius', 'skipIds', 'walls', 'clearTrees'], 'placement', fail);
@@ -135,6 +193,13 @@ export function validateLandmarkPackage(definition, fail) {
     !placement.clearTrees.every(circle => vector(circle, 3) && isPositive(circle[2])))) {
     fail('placement.clearTrees', 'expected world-space X/Z clearing circles');
   }
+  if (definition.church !== undefined) {
+    for (const key of ['footprint', 'elevation', 'materials', 'materialLibrary', 'components', 'groups', 'layout', 'shoreProfile']) {
+      if (definition[key] !== undefined) fail(key, 'painted church packages own their geometry and material profiles');
+    }
+    validatePaintedChurch(definition.church, fail);
+    return;
+  }
   if (footprint !== undefined && (!nonempty(footprint) || !definition.dependencies?.includes('landmark-footprints'))) {
     fail('footprint', 'expected a declared footprint dependency');
   }
@@ -144,7 +209,16 @@ export function validateLandmarkPackage(definition, fail) {
   if (definition.materialLibrary !== undefined && definition.materialLibrary !== 'monument-atlas') {
     fail('materialLibrary', 'unknown landmark material library');
   }
-  const materialKeys = new Set(definition.materialLibrary === 'monument-atlas' ? ['flat', 'stone', 'mnStone', 'mnDec'] : ['flat', 'stone']);
+  const materialKeys = new Set(['flat', 'stone', 'plaster', 'tufa', 'marble', 'tile', 'lead', 'red', 'earth', 'rock', 'dark']);
+  if (definition.materialLibrary === 'monument-atlas') {
+    materialKeys.add('mnStone');
+    materialKeys.add('mnDec');
+  }
+  if (definition.layout !== undefined || definition.shoreProfile !== undefined) {
+    shoreline(definition, fail);
+    materialKeys.add('mnCabW');
+    materialKeys.add('mnCabR');
+  }
   if (!Array.isArray(definition.materials) || definition.materials.length > 32) fail('materials', 'expected a bounded material list');
   for (const [i, material] of definition.materials.entries()) {
     const path = 'materials.' + i;
@@ -186,6 +260,16 @@ export function validateLandmarkPackage(definition, fail) {
     const activeParts = group.parts ?? definition.components[group.component];
     if (group.frame && activeParts.some(item => item.kind === 'prism')) {
       fail(path + '.frame', 'footprint prisms already use world coordinates');
+    }
+    const cabin = definition.layout?.pattern === 'cabins';
+    if (cabin ? activeParts.length !== 2 || activeParts.some((item, index) =>
+      item.kind !== 'cabin-atlas' || item.material !== ['mnCabW', 'mnCabR'][index])
+      : activeParts.some(item => item.kind === 'cabin-atlas')) fail(path, 'cabin atlas parts require a matching ordered cabin group');
+  }
+  if (definition.layout?.type === 'shoreline') {
+    const expected = definition.layout.pattern === 'cabins' ? ['cabins'] : ['liberty', 'seaside'];
+    if (names.size !== expected.length || !expected.every(name => names.has(name)) || definition.groups.some(group => group.frame)) {
+      fail('groups', 'expected the shoreline pattern groups without fixed frames');
     }
   }
 }

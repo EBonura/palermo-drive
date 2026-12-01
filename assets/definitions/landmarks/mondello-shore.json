@@ -1,0 +1,532 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "landmark-mondello-shore",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": [],
+    "elevation": {
+      "height": 0
+    },
+    "materials": [],
+    "components": {
+      "liberty": [
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "tint": "#2358a8",
+          "noAo": true,
+          "upper": 0.065,
+          "lower": 0.12,
+          "height": 6.5,
+          "segments": 5,
+          "open": true,
+          "localBase": 0
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "tint": "#1d4b90",
+          "noAo": true,
+          "upper": 0.12,
+          "lower": 0.17,
+          "height": 1.35,
+          "segments": 5,
+          "open": true,
+          "localBase": 0
+        },
+        {
+          "kind": "tube",
+          "material": "flat",
+          "tint": "#2358a8",
+          "noAo": true,
+          "points": [
+            [0, 6.35, 0],
+            [0.0, 6.92, -0.12],
+            [0.0, 7.16, -0.46],
+            [0.0, 7.04, -0.78],
+            [0.0, 6.74, -0.86]
+          ],
+          "radius": 0.045
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "tint": "#1b3f73",
+          "noAo": true,
+          "upper": 0,
+          "lower": 0.32,
+          "height": 0.3,
+          "segments": 6,
+          "open": true,
+          "localBase": 6.47,
+          "at": [0.0, 0, -0.86]
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "tint": "#e9e2c4",
+          "noAo": true,
+          "upper": 0.21,
+          "lower": 0.1,
+          "height": 0.3,
+          "segments": 6,
+          "open": true,
+          "localBase": 6.17,
+          "at": [0.0, 0, -0.86]
+        }
+      ],
+      "double": [
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "tint": "#2358a8",
+          "noAo": true,
+          "upper": 0.065,
+          "lower": 0.12,
+          "height": 6.5,
+          "segments": 5,
+          "open": true,
+          "localBase": 0
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "tint": "#1d4b90",
+          "noAo": true,
+          "upper": 0.12,
+          "lower": 0.17,
+          "height": 1.35,
+          "segments": 5,
+          "open": true,
+          "localBase": 0
+        },
+        {
+          "kind": "tube",
+          "material": "flat",
+          "tint": "#2358a8",
+          "noAo": true,
+          "points": [
+            [0, 6.35, 0],
+            [0.12, 6.92, 0.0],
+            [0.46, 7.16, 0.0],
+            [0.78, 7.04, 0.0],
+            [0.86, 6.74, 0.0]
+          ],
+          "radius": 0.045
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "tint": "#1b3f73",
+          "noAo": true,
+          "upper": 0,
+          "lower": 0.32,
+          "height": 0.3,
+          "segments": 6,
+          "open": true,
+          "localBase": 6.47,
+          "at": [0.86, 0, 0.0]
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "tint": "#e9e2c4",
+          "noAo": true,
+          "upper": 0.21,
+          "lower": 0.1,
+          "height": 0.3,
+          "segments": 6,
+          "open": true,
+          "localBase": 6.17,
+          "at": [0.86, 0, 0.0]
+        },
+        {
+          "kind": "tube",
+          "material": "flat",
+          "tint": "#2358a8",
+          "noAo": true,
+          "points": [
+            [0, 6.35, 0],
+            [-0.12, 6.92, 0.0],
+            [-0.46, 7.16, 0.0],
+            [-0.78, 7.04, 0.0],
+            [-0.86, 6.74, 0.0]
+          ],
+          "radius": 0.045
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "tint": "#1b3f73",
+          "noAo": true,
+          "upper": 0,
+          "lower": 0.32,
+          "height": 0.3,
+          "segments": 6,
+          "open": true,
+          "localBase": 6.47,
+          "at": [-0.86, 0, 0.0]
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "tint": "#e9e2c4",
+          "noAo": true,
+          "upper": 0.21,
+          "lower": 0.1,
+          "height": 0.3,
+          "segments": 6,
+          "open": true,
+          "localBase": 6.17,
+          "at": [-0.86, 0, 0.0]
+        },
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "tint": "#2358a8",
+          "noAo": true,
+          "upper": 0.05,
+          "lower": 0.065,
+          "height": 0.75,
+          "segments": 4,
+          "open": true,
+          "localBase": 6.5
+        }
+      ],
+      "seaside": [
+        {
+          "kind": "cylinder",
+          "material": "flat",
+          "tint": "#2c6652",
+          "noAo": true,
+          "upper": 0.06,
+          "lower": 0.1,
+          "height": 6.4,
+          "segments": 5,
+          "open": true,
+          "localBase": 0
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "tint": "#2c6652",
+          "noAo": true,
+          "bounds": [-0.62, 0.62, 6.34, 6.42, -0.04, 0.04]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "tint": "#8f948f",
+          "noAo": true,
+          "bounds": [-0.9, -0.4600000000000001, 6.36, 6.54, -0.16, 0.16],
+          "roll": -0.18
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "tint": "#8f948f",
+          "noAo": true,
+          "bounds": [0.4600000000000001, 0.9, 6.36, 6.54, -0.16, 0.16],
+          "roll": 0.18
+        }
+      ]
+    },
+    "shoreProfile": {
+      "points": [
+        [-10020, -3128],
+        [-9980, -3137],
+        [-9940, -3158],
+        [-9900, -3159],
+        [-9860, -3153],
+        [-9820, -3147],
+        [-9780, -3141],
+        [-9740, -3128],
+        [-9700, -3104],
+        [-9660, -3081],
+        [-9620, -3061],
+        [-9580, -3029],
+        [-9540, -3020],
+        [-9500, -3000],
+        [-9460, -2987],
+        [-9420, -2966],
+        [-9380, -2942],
+        [-9340, -2912],
+        [-9300, -2874],
+        [-9260, -2839],
+        [-9220, -2804],
+        [-9180, -2766],
+        [-9140, -2728],
+        [-9100, -2687],
+        [-9060, -2644],
+        [-9020, -2598]
+      ],
+      "tangentSpan": 12,
+      "exclusion": [-3043, -9598, 45],
+      "grid": {
+        "inset": 3.2,
+        "spacingJitter": 4,
+        "tintSeedOffset": 7,
+        "water": [70, 9, 0.3],
+        "rows": [1.2, 1.3, 0.72],
+        "count": [3, 13],
+        "matchTint": 0.55,
+        "sharedTint": 0.82
+      },
+      "lamps": {
+        "setback": 1.6,
+        "libertyEnd": -9945
+      },
+      "cabin": {
+        "width": 1.28,
+        "depth": 1.36,
+        "bottom": -0.4,
+        "eave": 2.12,
+        "rise": 0.4,
+        "overhang": [0.16, 0.06, 0.1, 0.06],
+        "fascia": 0.09,
+        "step": [0.3, 0.46, 0.16],
+        "atlas": {
+          "front": [2, 2, 112, 192],
+          "side": [118, 2, 136, 192],
+          "gable": [2, 200, 112, 50],
+          "trim": [118, 200, 68, 50],
+          "deck": [188, 200, 66, 50]
+        },
+        "plates": [
+          "8",
+          "14",
+          "27",
+          "33",
+          "46",
+          "59"
+        ],
+        "wallTints": [
+          "#ffffff",
+          "#f6fbff",
+          "#e8f4ee",
+          "#f4f8e4",
+          "#ffffff",
+          "#e2f0f6",
+          "#fff6e0"
+        ],
+        "roofTints": [
+          "#ffffff",
+          "#ffffff",
+          "#f4cfc4",
+          "#d9a69c",
+          "#ffffff",
+          "#e8e2dc",
+          "#c9d6d8"
+        ]
+      }
+    },
+    "placement": {
+      "name": "Mondello cabins north",
+      "renderName": "Mondello cabins north",
+      "origin": [-3136.5, -9830.0],
+      "radius": 110.0,
+      "skipIds": []
+    },
+    "layout": {
+      "type": "shoreline",
+      "pattern": "cabins",
+      "range": [-9900, -9760],
+      "spacing": 8,
+      "seed": 931
+    },
+    "groups": [
+      {
+        "name": "cabins",
+        "parts": [
+          {
+            "kind": "cabin-atlas",
+            "material": "mnCabW",
+            "noAo": true
+          },
+          {
+            "kind": "cabin-atlas",
+            "material": "mnCabR",
+            "noAo": true
+          }
+        ]
+      }
+    ],
+    "variants": {
+      "cabins-centre": {
+        "placement": {
+          "name": "Mondello cabins centre",
+          "renderName": "Mondello cabins centre",
+          "origin": [-2981.5, -9480.0],
+          "radius": 120.0,
+          "skipIds": []
+        },
+        "layout": {
+          "type": "shoreline",
+          "pattern": "cabins",
+          "range": [-9560, -9400],
+          "spacing": 8,
+          "seed": 932
+        },
+        "groups": [
+          {
+            "name": "cabins",
+            "parts": [
+              {
+                "kind": "cabin-atlas",
+                "material": "mnCabW",
+                "noAo": true
+              },
+              {
+                "kind": "cabin-atlas",
+                "material": "mnCabR",
+                "noAo": true
+              }
+            ]
+          }
+        ]
+      },
+      "cabins-valdesi-1": {
+        "placement": {
+          "name": "Mondello cabins Valdesi 1",
+          "renderName": "Mondello cabins Valdesi 1",
+          "origin": [-2853.25, -9290.0],
+          "radius": 130.0,
+          "skipIds": []
+        },
+        "layout": {
+          "type": "shoreline",
+          "pattern": "cabins",
+          "range": [-9380, -9200],
+          "spacing": 9,
+          "seed": 933
+        },
+        "groups": [
+          {
+            "name": "cabins",
+            "parts": [
+              {
+                "kind": "cabin-atlas",
+                "material": "mnCabW",
+                "noAo": true
+              },
+              {
+                "kind": "cabin-atlas",
+                "material": "mnCabR",
+                "noAo": true
+              }
+            ]
+          }
+        ]
+      },
+      "cabins-valdesi-2": {
+        "placement": {
+          "name": "Mondello cabins Valdesi 2",
+          "renderName": "Mondello cabins Valdesi 2",
+          "origin": [-2669.625, -9095.0],
+          "radius": 115.0,
+          "skipIds": []
+        },
+        "layout": {
+          "type": "shoreline",
+          "pattern": "cabins",
+          "range": [-9170, -9020],
+          "spacing": 9,
+          "seed": 934
+        },
+        "groups": [
+          {
+            "name": "cabins",
+            "parts": [
+              {
+                "kind": "cabin-atlas",
+                "material": "mnCabW",
+                "noAo": true
+              },
+              {
+                "kind": "cabin-atlas",
+                "material": "mnCabR",
+                "noAo": true
+              }
+            ]
+          }
+        ]
+      },
+      "lamps-north": {
+        "placement": {
+          "name": "Mondello lamps north",
+          "renderName": "Mondello lamps north",
+          "origin": [-3156.25, -9855.0],
+          "radius": 195.0,
+          "skipIds": []
+        },
+        "layout": {
+          "type": "shoreline",
+          "pattern": "lamps",
+          "range": [-10010, -9700],
+          "spacing": 26
+        },
+        "groups": [
+          {
+            "name": "liberty",
+            "component": "liberty"
+          },
+          {
+            "name": "seaside",
+            "component": "seaside"
+          }
+        ]
+      },
+      "lamps-middle": {
+        "placement": {
+          "name": "Mondello lamps middle",
+          "renderName": "Mondello lamps middle",
+          "origin": [-3024.0, -9540.0],
+          "radius": 190.0,
+          "skipIds": []
+        },
+        "layout": {
+          "type": "shoreline",
+          "pattern": "lamps",
+          "range": [-9690, -9390],
+          "spacing": 26
+        },
+        "groups": [
+          {
+            "name": "liberty",
+            "component": "liberty"
+          },
+          {
+            "name": "seaside",
+            "component": "seaside"
+          }
+        ]
+      },
+      "lamps-south": {
+        "placement": {
+          "name": "Mondello lamps south",
+          "renderName": "Mondello lamps south",
+          "origin": [-2789.0, -9200.0],
+          "radius": 220.0,
+          "skipIds": []
+        },
+        "layout": {
+          "type": "shoreline",
+          "pattern": "lamps",
+          "range": [-9380, -9020],
+          "spacing": 28
+        },
+        "groups": [
+          {
+            "name": "liberty",
+            "component": "liberty"
+          },
+          {
+            "name": "seaside",
+            "component": "seaside"
+          }
+        ]
+      }
+    }
+  }
+]

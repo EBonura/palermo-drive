@@ -30,6 +30,7 @@
 import * as THREE from 'three';
 import { PI, bx, box, cyl, cone, sphere, lathe, extrude, prism, part, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, RNG } from './lmc-kit.js';
 import { TREE_CLEAR } from './tree-clear.js';
+import { landmarkPackage } from './landmarks/package-builder.js';
 import { emitArchitecture } from './architecture/generators.js';
 import { landmarkPart, landmarkPartSink } from './architecture/landmark-parts.js';
 
@@ -356,42 +357,6 @@ const leoWalls = () => LP.flatMap(p => wallsOf(frame(p[0], 0, p[1], LN[0], LN[1]
 // =====================================================================================================
 // Porta Reale: the two fronts
 // =====================================================================================================
-const RW = 4.7, RP = 0.35;                                       // width; how far a front stands before the building's wall
-const REALE = [{ a: [1135.4, 138.0], b: [1139.46, 135.62], east: true }, { a: [1120.76, 145.43], b: [1125.0, 143.4], east: false }];
-const realeFrame = (q, y) => { const dx = q.b[0] - q.a[0], dz = q.b[1] - q.a[1], l = Math.hypot(dx, dz), n = [-dz / l, dx / l]; return frame((q.a[0] + q.b[0]) / 2, y, (q.a[1] + q.b[1]) / 2, n[0], n[1]); };
-function realePylon(M, east, seed) {
-  const W = RW / 2, r = RNG(seed), P = (x0, x1, y0, y1, z0, z1, c, o) => bx('plaster', M, x0, x1, y0, y1, z0, z1, { c, noao: true, ...o });
-  P(-W, W, -0.8, 13.2, -1.5, RP - 0.12, '#c49b70', { noao: false });
-  P(-W - 0.1, W + 0.1, -0.8, 1.05, -1.5, RP + 0.18, '#a99a80', { noao: false }); P(-W - 0.04, W + 0.04, 1.05, 1.3, -1.5, RP + 0.08, '#bba98a');
-  for (const s of [-1, 1]) {
-    const x = s * 1.12;
-    P(x - 0.8, x + 0.8, 1.3, 10.65, RP - 0.2, RP + 0.04, s < 0 ? '#caa578' : '#c29a6e', { noao: false });
-    P(x - 0.88, x + 0.88, 10.65, 10.95, RP - 0.2, RP + 0.14, '#b49c7a'); P(x - 0.95, x + 0.95, 10.95, 11.2, RP - 0.2, RP + 0.22, '#a89272');
-  }
-  // peeled and stained patches
-  for (let i = 0; i < 16; i++) { const x = -W + 0.3 + r() * (RW - 0.9), y = 1.3 + r() * r() * 8.5, ww = 0.2 + r() * 0.75, hh = 0.2 + r() * 0.9, z = Math.abs(Math.abs(x + ww / 2) - 1.12) < 0.8 ? RP + 0.045 : RP - 0.115; P(x, x + ww, y, y + hh, z, z + 0.006 + i * 0.0004, ['#bd9d74', '#b6946c', '#cba97f', '#ae9272'][(r() * 4) | 0]); }
-  // frieze, cornice, attic with its two end blocks, finials
-  P(-W - 0.02, W + 0.02, 11.9, 12.1, -1.5, RP - 0.02, '#bd9a72');
-  P(-W - 0.2, W + 0.2, 13.2, 13.5, -1.6, RP + 0.25, '#b39b7a'); P(-W - 0.45, W + 0.45, 13.5, 13.8, -1.75, RP + 0.55, '#a8957a'); P(-W - 0.6, W + 0.6, 13.8, 14.05, -1.85, RP + 0.72, '#8e8170');
-  P(-W + 0.15, W - 0.15, 14.05, 16.3, -1.4, RP - 0.2, '#bca584');
-  for (const s of [-1, 1]) { P(s * 1.55 - 0.5, s * 1.55 + 0.5, 14.05, 16.3, -1.4, RP, '#c4ad8a'); P(s * 1.55 - 0.62, s * 1.55 + 0.62, 16.3, 16.55, -1.45, RP + 0.16, '#a2937a'); }
-  P(-W + 0.05, W - 0.05, 16.2, 16.42, -1.45, RP - 0.04, '#a8987e');
-  for (const [x, ball] of [[-1.55, !east], [1.55, east]]) {
-    P(x - 0.32, x + 0.32, 16.55, 16.9, -0.4, 0.25, '#b6a68a');
-    if (ball) { cyl('flat', 0.1, 0.2, 0.25, 6, { M, p: [x, 16.9, -0.07], c: '#a59880', noao: true }); sphere('flat', 0.34, { M, p: [x, 17.42, -0.07], seg: 8, c: '#a89c86', noao: true }); }
-    else lathe('flat', [[0.26, 0], [0.12, 0.14], [0.27, 0.35], [0.1, 0.6], [0, 0.72]], 6, { M: mul(M, tr(x, 16.9, -0.07)), c: '#a59880', noao: true });
-  }
-  if (east) { bx('flat', M, -1.55, -0.55, 3.85, 4.55, RP + 0.02, RP + 0.09, { c: '#ddd8ca', noao: true }); for (const y of [4.08, 4.32]) bx('flat', M, -1.4, -0.7, y, y + 0.05, RP + 0.09, RP + 0.095, { c: '#5a554c', noao: true }); }
-}
-function buildReale() {
-  initShared();
-  const y0 = groundY(1130, 141);
-  begin(y0);
-  REALE.forEach((q, i) => { const M = realeFrame(q, 0); M.elements[13] = groundY((q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2 + 1); realePylon(M, q.east, 5401 + i); });
-  return end('Porta Reale');
-}
-const realeWalls = () => REALE.flatMap(q => wallsOf(realeFrame(q, 0), [[-RW / 2 - 0.1, -0.2], [-RW / 2 - 0.1, RP + 0.18], [RW / 2 + 0.1, RP + 0.18], [RW / 2 + 0.1, -0.2]]));
-
 // =====================================================================================================
 // Mura delle Cattive
 // =====================================================================================================
@@ -491,7 +456,7 @@ export const R2_G1 = [
   { name: 'Porta di Vicari', x: 330, z: 616, radius: 30, skipIds: ['w279884203', 'w279883690'], build: buildVicari, walls: vicWalls() },
   { name: 'Porta Mazzara', x: -502, z: 788, radius: 35, skipIds: ['w153619353'], build: buildMazzara, walls: mazzaraWalls() },
   { name: 'Porta dei Leoni', x: -1506, z: -3460, radius: 30, skipIds: ['r18689953.0'], build: buildLeoni, walls: leoWalls() },
-  { name: 'Porta Reale', x: 1130, z: 141, radius: 30, skipIds: [], build: buildReale, walls: realeWalls() },
+  landmarkPackage('landmark-porta-reale'),
   { name: 'Mura delle Cattive', x: 940, z: -300, radius: 140, skipIds: [], build: buildCattive, walls: cattiveWalls(), clearFences: cattiveFences },
   { name: 'Mura di Palermo, Corso Alberto Amedeo', x: -912, z: -128, radius: 50, skipIds: [], build: buildBastion, walls: bastionWalls() },
 ];

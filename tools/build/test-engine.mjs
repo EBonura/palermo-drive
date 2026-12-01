@@ -7,8 +7,9 @@ const runBrowser = process.argv.includes('--browser');
 const scripts = fs.readdirSync(new URL('../tests/', import.meta.url)).sort()
   .filter(name => name.endsWith('.mjs') && (runBrowser || !name.startsWith('runtime-')))
   .map(name => ['tools/tests/' + name]);
-scripts.push(['tools/tests/architecture-landmarks.mjs', '--geography']);
-scripts.push(['tools/tests/architecture-landmarks.mjs', '--packages']);
+for (const mode of ['--geography', '--packages', '--urban-families', '--palace-church-monument']) {
+  scripts.push(['tools/tests/architecture-landmarks.mjs', mode]);
+}
 if (runBrowser) {
   for (const mode of ['--city', '--kerbs']) scripts.push(['tools/build/signage-smoke.mjs', mode, '--production']);
 }

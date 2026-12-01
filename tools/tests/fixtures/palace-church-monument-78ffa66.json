@@ -1,0 +1,870 @@
+{
+  "groups": {
+    "R2_P1": [
+      "Palazzo delle Ferrovie",
+      "Palazzo Utveggio",
+      "Palazzo Dato",
+      "Palazzo Ziino",
+      "Palazzo Branciforte"
+    ],
+    "BATCH_A": [
+      "Chiesa di Santa Ninfa dei Crociferi",
+      "Chiesa di San Matteo al Cassaro",
+      "Chiesa di Sant'Anna la Misericordia",
+      "Chiesa di Santa Maria degli Angeli (La Gancia)"
+    ],
+    "R2_M1": [
+      "Monumento a Vincenzo Florio",
+      "Monumento a Ignazio Florio",
+      "Monumento a Francesco Crispi",
+      "Monumento ai caduti nella lotta contro la mafia",
+      "Obelisco alle Tredici Vittime",
+      "Monumento a Carlo V",
+      "Teatro Marmoreo di Filippo V"
+    ],
+    "R2_M2": [
+      "Statua di Santa Rosalia al piano della Cattedrale",
+      "Genio di Palermo",
+      "Fontana del Garraffo",
+      "Fontana del Cavallo Marino",
+      "Fontana dei Due Draghi",
+      "Santa Rosalia al Belvedere di Monte Pellegrino",
+      "Fontana del Tritone (Monreale)"
+    ],
+    "MONUMENTS": [
+      "Monumento a Vittorio Emanuele II",
+      "Monumento ai Caduti e alla Libertà",
+      "Monumento a Giuseppe Garibaldi",
+      "Colonna dell'Immacolata",
+      "Obelisco di Piazza Indipendenza",
+      "Stele di Capaci",
+      "Fontana d'Ercole"
+    ]
+  },
+  "order": [
+    "Monumento a Vincenzo Florio",
+    "Monumento a Ignazio Florio",
+    "Monumento a Francesco Crispi",
+    "Monumento ai caduti nella lotta contro la mafia",
+    "Obelisco alle Tredici Vittime",
+    "Monumento a Carlo V",
+    "Teatro Marmoreo di Filippo V",
+    "Statua di Santa Rosalia al piano della Cattedrale",
+    "Genio di Palermo",
+    "Fontana del Garraffo",
+    "Fontana del Cavallo Marino",
+    "Fontana dei Due Draghi",
+    "Santa Rosalia al Belvedere di Monte Pellegrino",
+    "Fontana del Tritone (Monreale)",
+    "Palazzo delle Ferrovie",
+    "Palazzo Utveggio",
+    "Palazzo Dato",
+    "Palazzo Ziino",
+    "Palazzo Branciforte",
+    "Chiesa di Santa Ninfa dei Crociferi",
+    "Chiesa di San Matteo al Cassaro",
+    "Chiesa di Sant'Anna la Misericordia",
+    "Chiesa di Santa Maria degli Angeli (La Gancia)",
+    "Monumento a Vittorio Emanuele II",
+    "Monumento ai Caduti e alla Libertà",
+    "Monumento a Giuseppe Garibaldi",
+    "Colonna dell'Immacolata",
+    "Obelisco di Piazza Indipendenza",
+    "Stele di Capaci",
+    "Fontana d'Ercole"
+  ],
+  "scenes": {
+    "slope": {
+      "Monumento a Vincenzo Florio": {
+        "placement": "62665089af483ca8acf69fe8bcb5acfa8fa5bf17a18632ae659b4b41d1078e57",
+        "userData": "dfd9e880dbed66cf06914d43d434497c18a785905df66f8b5a52483a2fd5c6a1",
+        "batchOrder": "1a92aae2a898a8c3bf95a2489ce8935b55c356b0f091aaffd34b726282d596ee",
+        "meshes": {
+          "Monumento a Vincenzo Florio:mnStone": "af5ed1c72805b2f81af5d30da746dee468a5341256920bd3691ca40d2d0e7330",
+          "Monumento a Vincenzo Florio:r2m1": "52c645a354b23b15a74c8f6d9256171fdc797a55fd0241f82b3f777a24a5d734"
+        },
+        "canvases": [
+          [
+            128,
+            128,
+            1087,
+            "a4a3a74356ec09af200bb857657bd1633994635b4cb83f3891fb84dc963341d4"
+          ],
+          [
+            512,
+            512,
+            7234,
+            "f9ac41b4e79c2b829c720bb9068b5f767972f14483b7edaf6f4991b65bed6152"
+          ]
+        ]
+      },
+      "Monumento a Ignazio Florio": {
+        "placement": "7b77668f71145143d949ae335242468a63fef313ae4aa0110122e811fe4a1019",
+        "userData": "17d2910013d711c5813c743732b1d623583cafc5018e5fc70cb0c9bf6f4ea575",
+        "batchOrder": "5c0934b848a6e2686266d2f03994a890a36d599eda214969c65cb89e65112f29",
+        "meshes": {
+          "Monumento a Ignazio Florio:mnStone": "6875f645a1a0918498f9c6ca0da19a1763588c6b71e8d8888d8c498bb4370b41",
+          "Monumento a Ignazio Florio:r2m1": "7120e777f0dd8d3d743608c7e9a55521f288c46bc3c0a439d3a91cb543bb9a2e",
+          "Monumento a Ignazio Florio:rail": "ce4a4ed84bcec82e625defff138f8f252a8d658bbefe133d9e30aa8e5fddc136"
+        },
+        "canvases": [
+          [
+            64,
+            64,
+            8,
+            "3a2bd18560f3492046e376ef01966bee0203e645889f55224a69e8b8c3832466"
+          ]
+        ]
+      },
+      "Monumento a Francesco Crispi": {
+        "placement": "09ce05c52c6b9acd29a70d2682ee353dc9a05c01f853985c718e386b387dbc67",
+        "userData": "9c768dd3f031612f76884f9929a27df404ee395d364ef81b3da40fa5374e018d",
+        "batchOrder": "597c837a6594eb2c24c96a74baacf863b91e7490f9c95a936f28115986b7d4d4",
+        "meshes": {
+          "Monumento a Francesco Crispi:mnStone": "3b738f359db08c51b859a2effdc88d4a9e83cdb332d7c2b1b1ec348df4163d4f",
+          "Monumento a Francesco Crispi:r2m1": "1d2d74fd2843ec32324ba6cc9e445eec556af575b2bc4afd5bd2e8c6bf34bd79"
+        },
+        "canvases": []
+      },
+      "Monumento ai caduti nella lotta contro la mafia": {
+        "placement": "932c3dce52db69a22f3bc0fb7f9e0ff7733adced25348c60ffa18a900ad88e2a",
+        "userData": "9cf5e8fa27a8f49cc92d9757a5e8b1ba4c6b6e491bb494f8b538a79d4107bd20",
+        "batchOrder": "d84b0c0f9a8ac01e667cd9ffb6c8580d508db8b1a384e2ae1462e45cdb1c22f6",
+        "meshes": {
+          "Monumento ai caduti nella lotta contro la mafia:mnStone": "8b53543bc694853e77e3003cf4ba5f4b10a84d2971decb25a4f4423f6a5b95c4",
+          "Monumento ai caduti nella lotta contro la mafia:r2m1": "bb8e89cb3bc32d03afed2ecea1ad3df450fc2e17445fe1d6ce8c6dfd3a09a655"
+        },
+        "canvases": []
+      },
+      "Obelisco alle Tredici Vittime": {
+        "placement": "c68780c397da44fb414eb19dbe084916a27806e1ba1cb73d09c4cd9015922c1c",
+        "userData": "1caeeaa7a53a41f296c047e7c7d52b9b90dbf4c598894cb6815f9a3e7bef61a7",
+        "batchOrder": "f4000f9ebe3f4febc5dbc46828a06de22e4ffff9b2fd1768bff5e808588b0ed8",
+        "meshes": {
+          "Obelisco alle Tredici Vittime:mnStone": "c3734d7ca35f0d9137887d54392e3262d317d6e4ff5d68d0c48055eb1ecd7165"
+        },
+        "canvases": []
+      },
+      "Monumento a Carlo V": {
+        "placement": "f09b418731574b2826215f5c940716458f032c361c860a5f9f4e282a80f99976",
+        "userData": "8a1079e792133961691677ba34d46414c07bbe5785f79388daa0520d160be388",
+        "batchOrder": "cc1483405d145c0ae53be52873a49adccbae396535e09940ef7fa76652484353",
+        "meshes": {
+          "Monumento a Carlo V:mnStone": "237477ffe5b32c7dc6669e69a8075ab821117f81e444e8589dec01e711d156ce",
+          "Monumento a Carlo V:r2m1": "41077e129779bb12d68f696df1eaff206cef43ad370d6398cab54ab01f070477"
+        },
+        "canvases": []
+      },
+      "Teatro Marmoreo di Filippo V": {
+        "placement": "9de4b9afff54ae909a531c5170c52fb873b4523e212e6f9dba169f55b0ce1f61",
+        "userData": "0071a04f18c32c3884fa72453178ba1a9ce60d68e1ce14d30963417beab8da3e",
+        "batchOrder": "27ee5a5958721e89029fc55b4f3cd572ba0eed0c69d91f97529f71547297cd4d",
+        "meshes": {
+          "Teatro Marmoreo di Filippo V:mnStone": "a0c33278919e9663d14971c5fb9e78a90099214869b842c224e750cbd0572f56",
+          "Teatro Marmoreo di Filippo V:rail": "77a8ed92bb0667b5806609f595e2252154aee630cc72bc411768e951440398d0",
+          "Teatro Marmoreo di Filippo V:r2m1": "ac85a4b1bf7aa806917a4467898c0d36645a60be5fe5430b87d6c33a8badf8ab"
+        },
+        "canvases": []
+      },
+      "Statua di Santa Rosalia al piano della Cattedrale": {
+        "placement": "e11ee45b7bce9b1d4cf309a985f4476ffd29fed3a020cc595e36220812fc5016",
+        "userData": "f14a8c7814b7b01c784cf48e80da882e5fa5720263f404ae73684ce686e39640",
+        "batchOrder": "5710f83b44527216c2cfbe7c8cd0434ff21f5bbee531d396e3656640954121dd",
+        "meshes": {
+          "Statua di Santa Rosalia al piano della Cattedrale:mnStone": "308c838170d8e98c8d9b1332d0ef93a4b46b281915a8f7d4262c7c3522e3a0ae",
+          "Statua di Santa Rosalia al piano della Cattedrale:r2m2": "02d93caa2964b9b5c91114ad6525710bde3576e971afeebe0d5e15e22b4fe3f9",
+          "Statua di Santa Rosalia al piano della Cattedrale:rail": "19d21f047fa833eb3452fb5e52b73da376a175fff461ed38048fc743f339530c"
+        },
+        "canvases": [
+          [
+            256,
+            256,
+            311,
+            "5fa1b266696e37c912c892084744a30f2762e8f539af6df4d88d5b7e16bd18e0"
+          ]
+        ]
+      },
+      "Genio di Palermo": {
+        "placement": "8762e087c7e50524f136bbdc617372d3a4d588979eff86686e0c492935d2142d",
+        "userData": "558ef0c62aa1495fb7ae4633bdf8920aa94ceecddc554a26a30288ab45f6ef59",
+        "batchOrder": "254f631ed61356aebaa22ccdc2a3d22266907a587b3f5ce5f565c7cf6d186b49",
+        "meshes": {
+          "Genio di Palermo:mnStone": "fa7f0a128f5adce98896328f3cf52797912c1597fb33ed501c14cbd42e93cb1d",
+          "Genio di Palermo:r2m2": "bb3f4520cebd26e7f135f6d1051d8781f9986fa662fa391ee2facdd4b1a4678b"
+        },
+        "canvases": []
+      },
+      "Fontana del Garraffo": {
+        "placement": "865b1cdb7d61800541afd9a07ebf2b0af0f986f43472a6d06518a826dfbabce2",
+        "userData": "713b7a6b509fb5f3e1e09024504d55be86ea4c535c54d5dfce2ca7198dbbfb4e",
+        "batchOrder": "e24423337136423dfb79598c1f8d87fb22360ab736d0ddf4a7f50a36b2007702",
+        "meshes": {
+          "Fontana del Garraffo:mnStone": "dcb9cef41729006fd4f032c99e7c61c7729ab727607ac5b0601f545cecf45569"
+        },
+        "canvases": []
+      },
+      "Fontana del Cavallo Marino": {
+        "placement": "33f0474eeddfcd72c22dc75cbb264c80349995d9fc480839d58007256dc54532",
+        "userData": "b57b8345de3286dc769c4a61aed08a3ddea003d6e8cdadb3734e758d8c3d01e2",
+        "batchOrder": "2f6687e4189fd2e531058576e7d90520d620f32bf78c9b3193f67748dcc7404e",
+        "meshes": {
+          "Fontana del Cavallo Marino:mnStone": "93594e2d81f49051d66737014ed543563c39e4a5e8dddcf280e771ddaaf46313"
+        },
+        "canvases": []
+      },
+      "Fontana dei Due Draghi": {
+        "placement": "9ed729d6193c9fb6c64abba69f4e0ce430d0d3b5fbd5a68a2007305b943bf15e",
+        "userData": "27455c301d1011eb0a256c93b2f14f7a26b09079203fd60a48083ae7b23d7895",
+        "batchOrder": "7a3a6bdc7f14af966918766f3be99c84ad2e6d1ad8e2f74a147fe6f387ecbc69",
+        "meshes": {
+          "Fontana dei Due Draghi:mnStone": "f71d67224eb6b2561bcc57822af6a7963b07f5a34c5901b322a16665275f800a",
+          "Fontana dei Due Draghi:plaster": "9246aaec70573d515b7008201e6c2fe55e810687faced0a82071f2ffcfa8ad09",
+          "Fontana dei Due Draghi:rail": "9331dd4e9c37b31f5ca569f77798256e53f85239389b98d7cefdcff16ce08be6"
+        },
+        "canvases": [
+          [
+            128,
+            128,
+            872,
+            "2da41ea74c07ad71d56777e01a4dcabe9495eff1ed1d48a7734f0d43e51890e3"
+          ]
+        ]
+      },
+      "Santa Rosalia al Belvedere di Monte Pellegrino": {
+        "placement": "afe8c7ff39ac4730db3d75a676cf09d94f1cca62b00dd778db07c01a119e23cc",
+        "userData": "aeeffe2b6fa4adf28400e0792b3546025188fbceedc084820e0245f4e535ad98",
+        "batchOrder": "3f4ca688322b6bcbd4edb736537f43557f44cee5801cacac55d2692e908c66c4",
+        "meshes": {
+          "Santa Rosalia al Belvedere di Monte Pellegrino:mnStone": "034401e268b2499eb44d3efdfb6d1e57c2ee2ccb3bd4a3ef0b6185dafd91fa7e"
+        },
+        "canvases": []
+      },
+      "Fontana del Tritone (Monreale)": {
+        "placement": "3155a9b5a481caa5f60b692701b1e1121b3ca45e97291f3a32ce989556f90807",
+        "userData": "81779607d0ccd33b109f92c2ac9f45a9938ba2ef12d93d2df2da7c6646af50cb",
+        "batchOrder": "1ec550acf6a0d6af5df49c53cd585b456a4e2b782c016f7a13499349b5d6c856",
+        "meshes": {
+          "Fontana del Tritone (Monreale):mnStone": "318939bb97ffe91d2b9abfdfe6435271cc802a71f064f3d84b28ca68fd006ab3"
+        },
+        "canvases": []
+      },
+      "Palazzo delle Ferrovie": {
+        "placement": "68670591906e72344a76e92f951e218419c38718fc70754f23a9e1de8b3cfc14",
+        "userData": "2422f4aa874c974929969580eaee10a407e47c41eb2f00a39be9af59eadb2e2e",
+        "batchOrder": "fbb5f7d57126b795ce3400b8e67acd4441e3b67763b12f27fdf42733f6907f6d",
+        "meshes": {
+          "Palazzo delle Ferrovie:flat": "8b4191cbe8523fe282b413e4db562ae8527cb3fba82c4d73720c6ce61336d8c9",
+          "Palazzo delle Ferrovie:r2p1Fe": "dfaf5188b49459ac8e1aa3f885978ba69aa728f5889ba203e601d88dd2519ea9"
+        },
+        "canvases": [
+          [
+            576,
+            288,
+            11006,
+            "7988ea336c8ba4cbe126eab34c1a5f44913cccde265a3c175161a9c9f5dfdd11"
+          ]
+        ]
+      },
+      "Palazzo Utveggio": {
+        "placement": "b5a477d1e5fa211a9bcc1e24aa607ab6ad2f639a87bebdf27865db549cc3185a",
+        "userData": "e9c6da6eb0fdfb31e7e85c290662b080c400c4f9a37896d361c5463109561a81",
+        "batchOrder": "42935bb12c41e88a0abda93e96e20bed8dbe4254c15961003deab4533a499545",
+        "meshes": {
+          "Palazzo Utveggio:flat": "7d5d2326b4c99e185036686ea974e7d31329a4b981c8654ddccfe76eb82ad149",
+          "Palazzo Utveggio:r2p1Ut": "e67134d69b59087bb3a05777821069906ab8c6259922f31a53cceb0c1a6c7e38",
+          "Palazzo Utveggio:rail": "ec1b112dde2f9713d9e3fa184b4c385f52e3ad4e5fb3550f4ad6be76a69d898d"
+        },
+        "canvases": [
+          [
+            384,
+            312,
+            6687,
+            "a7d23844ce99c0f57783add2adb73af3f21cf538716525da0642c45e09bb6d23"
+          ]
+        ]
+      },
+      "Palazzo Dato": {
+        "placement": "bc3d65d2dc80da1be9ed1a0786a4949e5b0fd705bfd2057d0fcd07ce3a4d9745",
+        "userData": "7028a8aea30f6a05e809d5fa9d07c94f70f322b50f642bfebd8862d9e0d0ffd3",
+        "batchOrder": "05720e719c107e123f8a04820f6032b17f2ce9fb2c7ff77ef48b359cbeb44d62",
+        "meshes": {
+          "Palazzo Dato:flat": "918eca279b65c211a3ccef34d8cd462c60fa9c9c4341b399343859f6990a5148",
+          "Palazzo Dato:r2p1Da": "281e0127b3bdde29bbf038b7d3e1ba1867fe8adec0976fa8c07f9668a51ed91f",
+          "Palazzo Dato:rail": "b13c1d625e75bcdda5e7543a30e5244936936712688a2127c9ccf3dc9e6c8ceb"
+        },
+        "canvases": [
+          [
+            432,
+            384,
+            7390,
+            "216088e1764c33381c339a3f98258888224eb159ab0e469401df31ab9efe1d2e"
+          ]
+        ]
+      },
+      "Palazzo Ziino": {
+        "placement": "f63116ad7f456e024c60b094cc6307c7fab3307f7ad1fd3580cfb83fd1397ca1",
+        "userData": "b177575f509d20918935be5fd0f04e02e941323c32158c31dbc383f3f198a1d3",
+        "batchOrder": "3f1b764b54240c81d0a5446f65c6cecfc56575753d1cdb954c75a1b333a5090c",
+        "meshes": {
+          "Palazzo Ziino:flat": "d64d49d9161f6c2c7831bdc933a0c3a5b1236913519020eefc6525f1cfe9bc31",
+          "Palazzo Ziino:r2p1Zi": "a06f14921ade7ed930661215d90793b82f1e8902a476644652f144997d89c4ea",
+          "Palazzo Ziino:rail": "ad51846ae6e24ac9b92654d5303e0b0fd6efe78bf92945f025598e2d7c9ce5f3"
+        },
+        "canvases": [
+          [
+            480,
+            352,
+            8518,
+            "51dee4ec7e048f3123e7615b71b073b98d034e5848da01aa37bcdb998bc8d684"
+          ]
+        ]
+      },
+      "Palazzo Branciforte": {
+        "placement": "1da88b7228b34677823a9e39c7db716fbba65c1a97cb891f8deb828a46e91287",
+        "userData": "fb9101782d804b2c00345d8eee4ce4f8c413d2b94a260f3dfaf644599ed3a78b",
+        "batchOrder": "64ac8938973e7577c48700476729a4f6e073d155ef8003f9c95d063c2ac7e7bc",
+        "meshes": {
+          "Palazzo Branciforte:flat": "40cf5204bb9c738f787bc6ee4224bb2c49470171fddf2f406f0422b8d3f25baf",
+          "Palazzo Branciforte:r2p1Br": "fc4fb433f278403fcd91a0f4fb9062ce7ea6afae180fadd8ef774aa583db78ad"
+        },
+        "canvases": [
+          [
+            640,
+            200,
+            6680,
+            "d76669b1054f944178b8364951b6994ce2e80844f482edc3f6bf75beddb1b7a8"
+          ]
+        ]
+      },
+      "Chiesa di Santa Ninfa dei Crociferi": {
+        "placement": "860da0fd375c628afa34cfc4b965b400dff0b6002ce5266684b2754802af74ad",
+        "userData": "0dcdcbe0768dfd7a2e5fcbbb0248bf8709030ac7c052721892b2beb5da3a1d24",
+        "batchOrder": "b7c49a700e6729fa2b9815061fc7e4d8f271f712cccaa666382c5a33ccb2a82e",
+        "meshes": {
+          "Chiesa di Santa Ninfa dei Crociferi:niNfBody": "292c7bba0508b560b25b6bbc4713b41c78fb8378d552e96bfa5b97bf3f509215",
+          "Chiesa di Santa Ninfa dei Crociferi:flat": "2f3a97610cf568c43f3133ab5d05b32f3d118a5d53f08c3203dd8ebaadf52951",
+          "Chiesa di Santa Ninfa dei Crociferi:tile": "bb3ac965566a6565024a4581753de6c363d5c54ed4522b337d40553d25594fec",
+          "Chiesa di Santa Ninfa dei Crociferi:niNfFront": "f7f3eb4c881122e53e419821854cff46c61de0b2bcb68b053001621c737812a6",
+          "Chiesa di Santa Ninfa dei Crociferi:stone": "b6407d9a6f6b1aa416704175b2fada5c49a5abaae081d8166e2480a1b82ed72e"
+        },
+        "canvases": [
+          [
+            128,
+            256,
+            2116,
+            "47f6d570bae3becc790803718f415ca11d5b062d685363363ec979ac7e5c0fcd"
+          ],
+          [
+            128,
+            128,
+            546,
+            "725d4fa74bf01c308f7ea2f225ec61bb031b4093ee6f679219df86eb386e9e85"
+          ],
+          [
+            384,
+            320,
+            9000,
+            "fa8de716982a70e5a0e72c5f85fc62e89b1baa04a8b824d525053a89259f20b2"
+          ],
+          [
+            256,
+            256,
+            1000,
+            "d26e1881b2096d6583b1c81a6f5751918ed3762adb779b131704519bcbf66774"
+          ]
+        ]
+      },
+      "Chiesa di San Matteo al Cassaro": {
+        "placement": "5185704e1647ae306e61ab48aabb0d0cc3952c5a126db256179cc769cb52bfa8",
+        "userData": "3121ccc47140b2d125d54c62d7ae90a09764e263a5b845a3dd859326a5c164e4",
+        "batchOrder": "eeece024f19ba0681383e291567269f269983682898326e5b2077cc53c9eedc6",
+        "meshes": {
+          "Chiesa di San Matteo al Cassaro:maCaBody": "820368c1aee3c1d03daf32cbf356d2fd81201f15f6c0ce9d6b4e018b3f5cbb10",
+          "Chiesa di San Matteo al Cassaro:flat": "72bc0b828ee3d38423e5f8682075eb004057f46bad70bb731713952b4614bd70",
+          "Chiesa di San Matteo al Cassaro:tile": "aa1ee3828c056c5e292f0b71f7e96cd6027a5077ba0f825ec6c02125b1bdbea0",
+          "Chiesa di San Matteo al Cassaro:maCaFront": "452ac37ceabce6901ca5b9d212717ba0139d59a898ecb716ee0e3bc2bf24a37e",
+          "Chiesa di San Matteo al Cassaro:stone": "fc7eeca36899111434e775cfe43c580c58bf300bc8ce6bf0614a8d92cdcfcc24"
+        },
+        "canvases": [
+          [
+            128,
+            256,
+            2116,
+            "054bf6f5de9a690ebabc1cbb8e195ca3e4c6b79667258da37fc6ad6fe7b65c1e"
+          ],
+          [
+            384,
+            384,
+            10717,
+            "8a396b880490c85cbde616f65476ef66c915141d32a2a31ca3efaec642e57bc7"
+          ]
+        ]
+      },
+      "Chiesa di Sant'Anna la Misericordia": {
+        "placement": "adac85a7c76470a2952f5066413b003595a484ede54a59a22e499902c4a25e9d",
+        "userData": "ff0b1bd7500596eb8f7e4d2a6f6adc9bf75f94ea4ffc3e18efe4a2258ad6db39",
+        "batchOrder": "e486f373810316113d781cac0742fda64366d32ac4f7454e871c4e27c17d9d5b",
+        "meshes": {
+          "Chiesa di Sant'Anna la Misericordia:anMiBody": "1beacdcc1f443ff87a10c1bf3c204cea166d30979deee98eccea96cac4d1850c",
+          "Chiesa di Sant'Anna la Misericordia:flat": "836351abaf31f3685754dbde5e7eb299ac5e6ad38cb0dfa9a249702acae84ba7",
+          "Chiesa di Sant'Anna la Misericordia:tile": "735be7d0af1b4a7f9f2ffafcaa48af34afbc53abf32cba8ab3ec7e00d71b1db8",
+          "Chiesa di Sant'Anna la Misericordia:anMiFront": "31640f8c961910dccf36110b2cd246bf2b07fd4491bff03518a2c22cd543bfc5",
+          "Chiesa di Sant'Anna la Misericordia:stone": "6d9f70cd7b61fe72f66b760cf0ae66ec3a041962695e879a21a2d1f6d039d589"
+        },
+        "canvases": [
+          [
+            128,
+            256,
+            2116,
+            "ea221e60eeb6ad82008abec52e12d744c21cda370ad771425c1c4777571a9eb1"
+          ],
+          [
+            384,
+            320,
+            8956,
+            "5af0268073faa3340ec3d71b8de3f5d5b6e10f669ca27fe57ad0dda6b87801e6"
+          ]
+        ]
+      },
+      "Chiesa di Santa Maria degli Angeli (La Gancia)": {
+        "placement": "c6256883cbd9b759f922a4ac0aef7ad2a2896280e3b9971254696a50b818098c",
+        "userData": "0038f40c57874adced93a5b00b411e60b1c33427f6f30405e45c3f18dfca82bc",
+        "batchOrder": "449d7cdb1a7c50c0a72de430024b8c1d2c5d41c02f124ee604179b0d3f70049b",
+        "meshes": {
+          "Chiesa di Santa Maria degli Angeli (La Gancia):gaAnBody": "c9a08b44d67fc75ca2718d567902658ae7b914f125a12b85a2aefd18a2a0afef",
+          "Chiesa di Santa Maria degli Angeli (La Gancia):flat": "97024fe9b5d759f670890d9bac1ef8251eabb36968cc4a71aa8938397151b4e0",
+          "Chiesa di Santa Maria degli Angeli (La Gancia):tile": "b5bf0e154f2a3aa4922f994c45dfeb3067a83631fa55ec434717ce32d1062f04",
+          "Chiesa di Santa Maria degli Angeli (La Gancia):gaAnFront": "8bb6625304094943280b5ee2fbe5f3df19d23ffaec6c422e8403d854ec994ec3",
+          "Chiesa di Santa Maria degli Angeli (La Gancia):stone": "1dc10286b7879bd69877881a8f7a6b7cedf446ff9da1d0ddae29488589246809",
+          "Chiesa di Santa Maria degli Angeli (La Gancia):dark": "7b48a0776598beea150c44d67f8f8b2a0673391a05bb18969266b61733ca17b2"
+        },
+        "canvases": [
+          [
+            128,
+            256,
+            2116,
+            "1f2e5c7acb39fba89ffb82e6fcac2d13eb99040e313e85502dff96a1776e64ab"
+          ],
+          [
+            384,
+            320,
+            11395,
+            "f22ca0940938bd38cdd280b3d090d0532ef294754bd79f1f016fe5fdc30e86cb"
+          ]
+        ]
+      },
+      "Monumento a Vittorio Emanuele II": {
+        "placement": "084d241f5f286da585ed1a0a0036afa42c6ff2357f64ae35e985a4e8d5c2d382",
+        "userData": "2c0bfd898e1e9372c214789755608e5560eb5b075710e9b9855eca773af983b7",
+        "batchOrder": "37c738208bc1c38496bb8fcdf7c7a11af764c1f4d65506d562d7893564ea9df9",
+        "meshes": {
+          "Monumento a Vittorio Emanuele II:mnStone": "792bd5b1e9d8575d7fdbed0d73f164bfa4be3018145833351fca2ece1c92480b",
+          "Monumento a Vittorio Emanuele II:mnDec": "143d78f0fb9357461607fee4b43a60db64be3b69f935476aaccbe9485d52a176"
+        },
+        "canvases": [
+          [
+            512,
+            512,
+            3167,
+            "7dc69473fe7b2015951c1caa54429a99c35d7b1046cd9a439d55b35165fea539"
+          ]
+        ]
+      },
+      "Monumento ai Caduti e alla Libertà": {
+        "placement": "3e8bd4032823903656fa888011f5db3b2bb58a3559430f7ed92a29438d438f2e",
+        "userData": "3c89ca9e690da99ffc6bf8d1bdc9d9ba56348b4d3ecdaa89dfe9e094a941acba",
+        "batchOrder": "233a7421c33ca55ecc584014a7af12b3cf66373e5f33372dd9e4f3d1affdf6b5",
+        "meshes": {
+          "Monumento ai Caduti e alla Libertà:mnStone": "680ffad6f8cc020658a4ffd42c321602fa2ccbf9c366e4f2f7775d8176af3691",
+          "Monumento ai Caduti e alla Libertà:mnAsh": "88981a2f2a7582c0d38c9cc7691fcb8a8ce98141f06aceff4860719db8c5cb39",
+          "Monumento ai Caduti e alla Libertà:mnDec": "a89a5606e07698e74f9bd1046d8137613a17336c7f88937ee8fb93cdd0d07ee0"
+        },
+        "canvases": [
+          [
+            128,
+            128,
+            344,
+            "eb9996790473b961cf5208e45192e2ec6f825023bb8a1791f9d2704b1f402a31"
+          ]
+        ]
+      },
+      "Monumento a Giuseppe Garibaldi": {
+        "placement": "f1bb228d6b7fd4b9c62216b02d8ab77ee6b0ed7adbfdd35af09482a93a9b12f2",
+        "userData": "6cfe52846ae8ac6a8249a82da510526c95b3260c820f86c9d693231d9be464b4",
+        "batchOrder": "a40018508b3bc4109ebf9a2fbf9868e31c65f427a77dcc4f33fea8141459af8f",
+        "meshes": {
+          "Monumento a Giuseppe Garibaldi:mnStone": "ccce3931afd2c1cb5987767704ab8b50b653ec741d826779dee074e118d16eda",
+          "Monumento a Giuseppe Garibaldi:mnDec": "e9c7fd5a8fe88a68602e3a17667befaedf2be7a01fad05106c9262d13559940a"
+        },
+        "canvases": []
+      },
+      "Colonna dell'Immacolata": {
+        "placement": "adf37691ea30d9a63e7cd61496d8ef326569f095eb81fe043d34da396dba2687",
+        "userData": "edd23cbed4252e921b336a21b5998cf32dd56b765b1690f2bdb550721200d680",
+        "batchOrder": "5e7871a3652952f6a1cd5cda13ba0da4f8c37e9e455de53dd96f0dcb8845cd82",
+        "meshes": {
+          "Colonna dell'Immacolata:mnStone": "21afa041de026267971717122b5da8999b7f3ac66b0d8f508f922029376f3add",
+          "Colonna dell'Immacolata:mnAsh": "bce0013efa93f125884e6abcfe54db813d0998e1de988c1e49b4066a76479bb1",
+          "Colonna dell'Immacolata:mnDec": "13cc1aa44bdd9b50e203a2e6978eb00a53a267cda7b4d6b77cda9307e2d7d56d"
+        },
+        "canvases": []
+      },
+      "Obelisco di Piazza Indipendenza": {
+        "placement": "c1bdfca0eb509b9b1bc24cb03046f187dbe0a31516f7fd395053dbd49756bb9b",
+        "userData": "86c33d4d4fefc491fb3e1532d32fd9a0a660e61506c1dfd7e1d9a0f9d2d9acaa",
+        "batchOrder": "053f8d4a32097d2667d38f22d6f160d86a2c5de2b1ec55b8189a71cea906cea3",
+        "meshes": {
+          "Obelisco di Piazza Indipendenza:mnStone": "6d213ab69806e85107c8f18ff2b53291f42c06ec5c78e54bf9c845de5454d495",
+          "Obelisco di Piazza Indipendenza:rail": "024b4e7d6839f0fc78ee9f0ffa1a9e1563145e2ac5138969bea7251834eeb539",
+          "Obelisco di Piazza Indipendenza:mnAsh": "5b43b78650e8e7f1efd4433ac6c8437eb68ac419e9494db72b263e286ddb8143",
+          "Obelisco di Piazza Indipendenza:mnDec": "20464ac487f9b2d73b42fa01c1fd3ebf6c961c2097a5ce94cb291846e228e15c"
+        },
+        "canvases": []
+      },
+      "Stele di Capaci": {
+        "placement": "4f2be24b51b2ed7e132ac3e30d749f9a1e7185e84f42115a1161db28c9458b98",
+        "userData": "4dd2ccbae2c4d209b19850a36ae029bb7656233296ca844e4e44b1e2f9281225",
+        "batchOrder": "55b72223a7cc2c90930f1fcd43ec4dd59c42c428cbc97ba648a58a1260909e93",
+        "meshes": {
+          "Stele di Capaci:mnStone": "56d61f4067438e4428f9a5389a29c7d808b62449021da23c5abd5f5da8165afd",
+          "Stele di Capaci:mnDec": "f9e4e42da6981d5ba494f4719c495145c4afb0b4414ebb8483c197341633fd04"
+        },
+        "canvases": []
+      },
+      "Fontana d'Ercole": {
+        "placement": "4ed3cd1bfe25a4ec9774c7f7074bb75de322f3397591f0478e3286077fa4265f",
+        "userData": "c72b4fe8ef56fde4556cc8ad38639c63e691416fc149a57e86a9d22771a8f981",
+        "batchOrder": "179165a2f3edcdfa8fb14720b9623e0485abf2fc4b46c9716b350179513aa931",
+        "meshes": {
+          "Fontana d'Ercole:mnStone": "d90b6dbb710cd420dfbfe73429b4cf0a2564d0970d35f2cfdefa2b700272ef11",
+          "Fontana d'Ercole:mnAsh": "4159d5619c0408ddda64a754ff5fe68d35b13c6bfb1f93c88cad8c20449239ac",
+          "Fontana d'Ercole:rail": "7bbe4e644be8846dd7251a537e46d3ad6c1807b0f26a12126cd2eb8b3fc8c2c4"
+        },
+        "canvases": []
+      }
+    },
+    "alternating": {
+      "Monumento a Vincenzo Florio": {
+        "placement": "62665089af483ca8acf69fe8bcb5acfa8fa5bf17a18632ae659b4b41d1078e57",
+        "userData": "dfd9e880dbed66cf06914d43d434497c18a785905df66f8b5a52483a2fd5c6a1",
+        "batchOrder": "1a92aae2a898a8c3bf95a2489ce8935b55c356b0f091aaffd34b726282d596ee",
+        "meshes": {
+          "Monumento a Vincenzo Florio:mnStone": "06d1c52a6a03fb6ad3f8400527df72009a242a443b33727182e30804d7a612b4",
+          "Monumento a Vincenzo Florio:r2m1": "cd6b5454fc18f7b4f85c55a746765d70e23b5c62481a4afc65c64d4c0afa5b79"
+        },
+        "canvases": []
+      },
+      "Monumento a Ignazio Florio": {
+        "placement": "7b77668f71145143d949ae335242468a63fef313ae4aa0110122e811fe4a1019",
+        "userData": "17d2910013d711c5813c743732b1d623583cafc5018e5fc70cb0c9bf6f4ea575",
+        "batchOrder": "5c0934b848a6e2686266d2f03994a890a36d599eda214969c65cb89e65112f29",
+        "meshes": {
+          "Monumento a Ignazio Florio:mnStone": "2ec89aa9794dabdb7b46c3a3a32ada884ec706b52e4b59e476186934e2a15bd9",
+          "Monumento a Ignazio Florio:r2m1": "15f3427077cdb6ca63cc6496e12e2487447b53551331d4c412c716095956cd47",
+          "Monumento a Ignazio Florio:rail": "3e48105cd00c600cb6a524098ba7fa6a5f454f2bc74b2236c8c8feddc59ccd40"
+        },
+        "canvases": []
+      },
+      "Monumento a Francesco Crispi": {
+        "placement": "09ce05c52c6b9acd29a70d2682ee353dc9a05c01f853985c718e386b387dbc67",
+        "userData": "9c768dd3f031612f76884f9929a27df404ee395d364ef81b3da40fa5374e018d",
+        "batchOrder": "597c837a6594eb2c24c96a74baacf863b91e7490f9c95a936f28115986b7d4d4",
+        "meshes": {
+          "Monumento a Francesco Crispi:mnStone": "6889700aa36c54d9d0b8e5d3237175a81db3b06c670486757a4d77c02a32ec64",
+          "Monumento a Francesco Crispi:r2m1": "089d2a30e3d54eb1b973c1a11a6fbbf2b6493e1eef32475ffd786299991390e4"
+        },
+        "canvases": []
+      },
+      "Monumento ai caduti nella lotta contro la mafia": {
+        "placement": "932c3dce52db69a22f3bc0fb7f9e0ff7733adced25348c60ffa18a900ad88e2a",
+        "userData": "9cf5e8fa27a8f49cc92d9757a5e8b1ba4c6b6e491bb494f8b538a79d4107bd20",
+        "batchOrder": "d84b0c0f9a8ac01e667cd9ffb6c8580d508db8b1a384e2ae1462e45cdb1c22f6",
+        "meshes": {
+          "Monumento ai caduti nella lotta contro la mafia:mnStone": "d1b451c24aa0bb4f51248be1ba7d0b403e6ab20df9e42c5cc680cde3cacedeb9",
+          "Monumento ai caduti nella lotta contro la mafia:r2m1": "2b36a18ef5bf53ed2ba9a6da7dc62c1e2add7ff1ca276ccbf4b0b97ead7fcb9c"
+        },
+        "canvases": []
+      },
+      "Obelisco alle Tredici Vittime": {
+        "placement": "c68780c397da44fb414eb19dbe084916a27806e1ba1cb73d09c4cd9015922c1c",
+        "userData": "1caeeaa7a53a41f296c047e7c7d52b9b90dbf4c598894cb6815f9a3e7bef61a7",
+        "batchOrder": "f4000f9ebe3f4febc5dbc46828a06de22e4ffff9b2fd1768bff5e808588b0ed8",
+        "meshes": {
+          "Obelisco alle Tredici Vittime:mnStone": "948df22e66e10f8c61a3e795d980ced2404302b04a8bf74706d2584ff95df9c0"
+        },
+        "canvases": []
+      },
+      "Monumento a Carlo V": {
+        "placement": "f09b418731574b2826215f5c940716458f032c361c860a5f9f4e282a80f99976",
+        "userData": "8a1079e792133961691677ba34d46414c07bbe5785f79388daa0520d160be388",
+        "batchOrder": "cc1483405d145c0ae53be52873a49adccbae396535e09940ef7fa76652484353",
+        "meshes": {
+          "Monumento a Carlo V:mnStone": "3296bf77733f4e1f2f4586f168145bd180bc97b19abd2fe16180203242df9457",
+          "Monumento a Carlo V:r2m1": "6ca5d6f31da945ac462562221e9b1cd364abd0645a50a4104a406f5b0f7819c1"
+        },
+        "canvases": []
+      },
+      "Teatro Marmoreo di Filippo V": {
+        "placement": "9de4b9afff54ae909a531c5170c52fb873b4523e212e6f9dba169f55b0ce1f61",
+        "userData": "0071a04f18c32c3884fa72453178ba1a9ce60d68e1ce14d30963417beab8da3e",
+        "batchOrder": "27ee5a5958721e89029fc55b4f3cd572ba0eed0c69d91f97529f71547297cd4d",
+        "meshes": {
+          "Teatro Marmoreo di Filippo V:mnStone": "3b819ac39ca87b971f3c72ac0b8ec63c3b1752441e48dc17b08ca0b6edb48186",
+          "Teatro Marmoreo di Filippo V:rail": "e66c941f6f429d17e6b67e818a47ff4e6c2717d259f4362a6ca9c74ddb62b245",
+          "Teatro Marmoreo di Filippo V:r2m1": "f7b4068e260fac7975185ec787257c10052e575640a852ae23e7be4aab4ef1b4"
+        },
+        "canvases": []
+      },
+      "Statua di Santa Rosalia al piano della Cattedrale": {
+        "placement": "e11ee45b7bce9b1d4cf309a985f4476ffd29fed3a020cc595e36220812fc5016",
+        "userData": "f14a8c7814b7b01c784cf48e80da882e5fa5720263f404ae73684ce686e39640",
+        "batchOrder": "5710f83b44527216c2cfbe7c8cd0434ff21f5bbee531d396e3656640954121dd",
+        "meshes": {
+          "Statua di Santa Rosalia al piano della Cattedrale:mnStone": "1104201397926be3a4fb64c1b42b040ae0472cd6cda6e8fd8d024ca408f0e6cf",
+          "Statua di Santa Rosalia al piano della Cattedrale:r2m2": "aa8acf58e8741dbf310f9019fa42f6d159b4f628cf513b5d60bb2bcc2473eb59",
+          "Statua di Santa Rosalia al piano della Cattedrale:rail": "1a9cad9793cd65f8a373eb15da674c6b5c9598d8ec1de4d78aa32160c9f7025a"
+        },
+        "canvases": []
+      },
+      "Genio di Palermo": {
+        "placement": "8762e087c7e50524f136bbdc617372d3a4d588979eff86686e0c492935d2142d",
+        "userData": "558ef0c62aa1495fb7ae4633bdf8920aa94ceecddc554a26a30288ab45f6ef59",
+        "batchOrder": "254f631ed61356aebaa22ccdc2a3d22266907a587b3f5ce5f565c7cf6d186b49",
+        "meshes": {
+          "Genio di Palermo:mnStone": "d52b635deec65da023a03f724fe2f0ce3c851ceaa589275477073223c0555ee7",
+          "Genio di Palermo:r2m2": "e849e97f76fc3e6d378ff555ce2d623a4e2bebeb7622564884aa7412b5f511e2"
+        },
+        "canvases": []
+      },
+      "Fontana del Garraffo": {
+        "placement": "865b1cdb7d61800541afd9a07ebf2b0af0f986f43472a6d06518a826dfbabce2",
+        "userData": "713b7a6b509fb5f3e1e09024504d55be86ea4c535c54d5dfce2ca7198dbbfb4e",
+        "batchOrder": "e24423337136423dfb79598c1f8d87fb22360ab736d0ddf4a7f50a36b2007702",
+        "meshes": {
+          "Fontana del Garraffo:mnStone": "d4a42ca7c33e4f302804ff3e1a06a4a2936e3d97a4c98c3f96e40c5a3e763a6d"
+        },
+        "canvases": []
+      },
+      "Fontana del Cavallo Marino": {
+        "placement": "33f0474eeddfcd72c22dc75cbb264c80349995d9fc480839d58007256dc54532",
+        "userData": "b57b8345de3286dc769c4a61aed08a3ddea003d6e8cdadb3734e758d8c3d01e2",
+        "batchOrder": "2f6687e4189fd2e531058576e7d90520d620f32bf78c9b3193f67748dcc7404e",
+        "meshes": {
+          "Fontana del Cavallo Marino:mnStone": "8557ec2d3367dd8a4c7273aa8a4aae6c57e2cf96dfeeda25caa4575386ba47f0"
+        },
+        "canvases": []
+      },
+      "Fontana dei Due Draghi": {
+        "placement": "9ed729d6193c9fb6c64abba69f4e0ce430d0d3b5fbd5a68a2007305b943bf15e",
+        "userData": "27455c301d1011eb0a256c93b2f14f7a26b09079203fd60a48083ae7b23d7895",
+        "batchOrder": "7a3a6bdc7f14af966918766f3be99c84ad2e6d1ad8e2f74a147fe6f387ecbc69",
+        "meshes": {
+          "Fontana dei Due Draghi:mnStone": "db2ad1aff204e82612ed2b62b5e39908bd2d76932b8d50750bb8986813bd3a4a",
+          "Fontana dei Due Draghi:plaster": "82557119c28f2169be80edc1f47ac18add6cd97d17646302d1be16121b449dea",
+          "Fontana dei Due Draghi:rail": "75547ed83bc905cf430b615fbea9eab8e4d627f48f5092a9991d87f347c5e09b"
+        },
+        "canvases": []
+      },
+      "Santa Rosalia al Belvedere di Monte Pellegrino": {
+        "placement": "afe8c7ff39ac4730db3d75a676cf09d94f1cca62b00dd778db07c01a119e23cc",
+        "userData": "aeeffe2b6fa4adf28400e0792b3546025188fbceedc084820e0245f4e535ad98",
+        "batchOrder": "3f4ca688322b6bcbd4edb736537f43557f44cee5801cacac55d2692e908c66c4",
+        "meshes": {
+          "Santa Rosalia al Belvedere di Monte Pellegrino:mnStone": "a37f4cc2859f265e2ab3d76fc8a5cc39ff6e14ce6b16937ca8d7ae708f149b20"
+        },
+        "canvases": []
+      },
+      "Fontana del Tritone (Monreale)": {
+        "placement": "3155a9b5a481caa5f60b692701b1e1121b3ca45e97291f3a32ce989556f90807",
+        "userData": "81779607d0ccd33b109f92c2ac9f45a9938ba2ef12d93d2df2da7c6646af50cb",
+        "batchOrder": "1ec550acf6a0d6af5df49c53cd585b456a4e2b782c016f7a13499349b5d6c856",
+        "meshes": {
+          "Fontana del Tritone (Monreale):mnStone": "4d9288947f34a759a59d58157e5d346a45b9d7eb54efd5c141811eef66000b9a"
+        },
+        "canvases": []
+      },
+      "Palazzo delle Ferrovie": {
+        "placement": "68670591906e72344a76e92f951e218419c38718fc70754f23a9e1de8b3cfc14",
+        "userData": "a378b258696f4762f5470e5b0aa71e96839802625167a3013583f47c71af497e",
+        "batchOrder": "fbb5f7d57126b795ce3400b8e67acd4441e3b67763b12f27fdf42733f6907f6d",
+        "meshes": {
+          "Palazzo delle Ferrovie:flat": "0a493a254548b0e3eb380b0d481c4dd7c5d0838ad674c487d738fd7e215d632d",
+          "Palazzo delle Ferrovie:r2p1Fe": "525315d2b4c7ac024a73ff97f20bb9b1e8b905be883d64fae1e6c534ff21d5a6"
+        },
+        "canvases": []
+      },
+      "Palazzo Utveggio": {
+        "placement": "b5a477d1e5fa211a9bcc1e24aa607ab6ad2f639a87bebdf27865db549cc3185a",
+        "userData": "fc8d6d79bac1f73c04177f8d0292a85d08343e9bdc6e6085491a10f28d2155c7",
+        "batchOrder": "42935bb12c41e88a0abda93e96e20bed8dbe4254c15961003deab4533a499545",
+        "meshes": {
+          "Palazzo Utveggio:flat": "ff3d207a96b5efa87975b6b81d7b618a29db5ed4bbda875e49eaa60068e5eb20",
+          "Palazzo Utveggio:r2p1Ut": "1ca12a6380bf3ee4e78bf66da73dd1fb5b2bcd0837d5d610b73cd98baddbc3d8",
+          "Palazzo Utveggio:rail": "7391333efc25d0ecbfeb494cfaf9d68bd2df7f8215552d7e1e762e7cea2c206e"
+        },
+        "canvases": []
+      },
+      "Palazzo Dato": {
+        "placement": "bc3d65d2dc80da1be9ed1a0786a4949e5b0fd705bfd2057d0fcd07ce3a4d9745",
+        "userData": "c309b28283fcd7d133246dd5d30eb325bdcee1f7dc9faba4372d1516daae1a8e",
+        "batchOrder": "05720e719c107e123f8a04820f6032b17f2ce9fb2c7ff77ef48b359cbeb44d62",
+        "meshes": {
+          "Palazzo Dato:flat": "9d712d61b85bb05825f9c8eb0436d821c7c305383687be424645f409289d4a43",
+          "Palazzo Dato:r2p1Da": "0b2ce93757907635e21a2d68fca0d1c83d9d765dc3a688cf9a5e93169a4077f4",
+          "Palazzo Dato:rail": "bfbcb7f92a00b4c757cb3cba0bcfc894bd5c8855c1fcc01add1e813ef358895c"
+        },
+        "canvases": []
+      },
+      "Palazzo Ziino": {
+        "placement": "f63116ad7f456e024c60b094cc6307c7fab3307f7ad1fd3580cfb83fd1397ca1",
+        "userData": "c5f29bd2c04710c3f8cf84c85126c42eb8364a080ff13b52b7ef5511c931829d",
+        "batchOrder": "3f1b764b54240c81d0a5446f65c6cecfc56575753d1cdb954c75a1b333a5090c",
+        "meshes": {
+          "Palazzo Ziino:flat": "be114d825118d1aeaae5e7c5bb74951443ca53df1347769816835decc69aa2a6",
+          "Palazzo Ziino:r2p1Zi": "0091e81e5fa793e7fb0c06f75005cd27c469e474f400fde5bdc14522027249ee",
+          "Palazzo Ziino:rail": "152fbfdcb2b884c8b644f8bc627f40f129ae28c06ed3fecdf722504e011c7d41"
+        },
+        "canvases": []
+      },
+      "Palazzo Branciforte": {
+        "placement": "1da88b7228b34677823a9e39c7db716fbba65c1a97cb891f8deb828a46e91287",
+        "userData": "4bfab514c2f2501a2b69479b441cf80a6afde902180f5fa7ed8a9cfc6a5b17a6",
+        "batchOrder": "64ac8938973e7577c48700476729a4f6e073d155ef8003f9c95d063c2ac7e7bc",
+        "meshes": {
+          "Palazzo Branciforte:flat": "a99e2c12cefaeaf9b9693de3993084ec733bb258523ea1b57eb55ede61063797",
+          "Palazzo Branciforte:r2p1Br": "5bb4935f726866a0b6f9aba8f01f6ee1b3df86606fe1e6bada28dcf7676ff4d1"
+        },
+        "canvases": []
+      },
+      "Chiesa di Santa Ninfa dei Crociferi": {
+        "placement": "860da0fd375c628afa34cfc4b965b400dff0b6002ce5266684b2754802af74ad",
+        "userData": "dfb073594c04f6fdd9c400a7c8e915b5788df61b78921e89576df7cd7d359d58",
+        "batchOrder": "b7c49a700e6729fa2b9815061fc7e4d8f271f712cccaa666382c5a33ccb2a82e",
+        "meshes": {
+          "Chiesa di Santa Ninfa dei Crociferi:niNfBody": "ccf7eb7f2e300f6a3ed2bc3a74151239c057533bf4853d744b61c89a6765ca37",
+          "Chiesa di Santa Ninfa dei Crociferi:flat": "59bd87c169b19a593d3cdff905b768bba3f84032abb2356ab5d5aa57797b8483",
+          "Chiesa di Santa Ninfa dei Crociferi:tile": "b7180614c1e5320267dc230ebe3da4a0fc622a5a5de310bf6b6e36ae15a4f076",
+          "Chiesa di Santa Ninfa dei Crociferi:niNfFront": "8015dc25dce85cd1c02606db3eee9dac32bbc937a640ddc7fae9ec7c9bd4b6b6",
+          "Chiesa di Santa Ninfa dei Crociferi:stone": "ca1c50722d602c52bd25c5830328df1566037eb06424734c8b9c71b503bae8b3"
+        },
+        "canvases": []
+      },
+      "Chiesa di San Matteo al Cassaro": {
+        "placement": "5185704e1647ae306e61ab48aabb0d0cc3952c5a126db256179cc769cb52bfa8",
+        "userData": "cc248a4439efa40835b2a3bb21897803fbb832c22410e97e39273c13222dd5d6",
+        "batchOrder": "eeece024f19ba0681383e291567269f269983682898326e5b2077cc53c9eedc6",
+        "meshes": {
+          "Chiesa di San Matteo al Cassaro:maCaBody": "4d6fdbca673df8979995eb319ec63f9c8c843e9db9446227717d01fe93796a97",
+          "Chiesa di San Matteo al Cassaro:flat": "90c3a8593f60be6417999310d5af397ea0ce13b29b8ea7320203335754542c42",
+          "Chiesa di San Matteo al Cassaro:tile": "2cc15d09d91b834d394e7c6bdb2526e037f0223f6319f6f3b077783e63a3ed7f",
+          "Chiesa di San Matteo al Cassaro:maCaFront": "99cec6b26b773e687c23d7fce0a06fd253ca1b91128cf9613b3c17911b725b54",
+          "Chiesa di San Matteo al Cassaro:stone": "9ccad0fe15ebfc45d6c8058bc70c92d5df474a9a9b6048a57da03a2c72262a76"
+        },
+        "canvases": []
+      },
+      "Chiesa di Sant'Anna la Misericordia": {
+        "placement": "adac85a7c76470a2952f5066413b003595a484ede54a59a22e499902c4a25e9d",
+        "userData": "2a7407b66aa16a3e358432dfcc86b054ad10e966b4bc5f17ba59c6b3ea94b414",
+        "batchOrder": "e486f373810316113d781cac0742fda64366d32ac4f7454e871c4e27c17d9d5b",
+        "meshes": {
+          "Chiesa di Sant'Anna la Misericordia:anMiBody": "7ed7fa5a1f55b0dd2f1044c928e576cb80907964e5f9120772f605c3d56140aa",
+          "Chiesa di Sant'Anna la Misericordia:flat": "f8d39ec87468203480902a21269e67a61a121357f7f12a91f512d5077eaba77f",
+          "Chiesa di Sant'Anna la Misericordia:tile": "2c3f1d240e280a03f2240cae82929e5f458938f3d8f75ce6ccc3ff97534b92de",
+          "Chiesa di Sant'Anna la Misericordia:anMiFront": "48635111b4ce9c9bcdb529f4cbf8ceb1507ecef2626b9849abb7ced3d7efdec3",
+          "Chiesa di Sant'Anna la Misericordia:stone": "2b8057224eaf28c10f83c653e5ac62de6cc5d833a059ee5748df85ed7704f9ae"
+        },
+        "canvases": []
+      },
+      "Chiesa di Santa Maria degli Angeli (La Gancia)": {
+        "placement": "c6256883cbd9b759f922a4ac0aef7ad2a2896280e3b9971254696a50b818098c",
+        "userData": "99f7dd10b0c92527faf694069dff04b9afe0c4237bee712cdd9ce656f4e9161c",
+        "batchOrder": "449d7cdb1a7c50c0a72de430024b8c1d2c5d41c02f124ee604179b0d3f70049b",
+        "meshes": {
+          "Chiesa di Santa Maria degli Angeli (La Gancia):gaAnBody": "fa6623668c9649cc66497fa3bc62a398b2270bbdb4b2ac3395cbb47e2e8f6b42",
+          "Chiesa di Santa Maria degli Angeli (La Gancia):flat": "fd534b5dc2f424064c88ff5f422180f2ed41855eb773202cf47aa20ab926fb89",
+          "Chiesa di Santa Maria degli Angeli (La Gancia):tile": "4408b5717323a5c5e9f533664c7cbddff69dd991f3b39f9e8c9cd95a9976beb7",
+          "Chiesa di Santa Maria degli Angeli (La Gancia):gaAnFront": "1f6ccf5a8e7be1ba3af0627e19e662699b297c988aea0103f58abf7e660ff763",
+          "Chiesa di Santa Maria degli Angeli (La Gancia):stone": "aed41b2538a2e9e00d724b7b974c822703031776f088073f36a0dce27737a470",
+          "Chiesa di Santa Maria degli Angeli (La Gancia):dark": "ac3fada2aa18217c7854d213c7fd889ae7180f6b791d7e96c2724806559e24e8"
+        },
+        "canvases": []
+      },
+      "Monumento a Vittorio Emanuele II": {
+        "placement": "084d241f5f286da585ed1a0a0036afa42c6ff2357f64ae35e985a4e8d5c2d382",
+        "userData": "2c0bfd898e1e9372c214789755608e5560eb5b075710e9b9855eca773af983b7",
+        "batchOrder": "37c738208bc1c38496bb8fcdf7c7a11af764c1f4d65506d562d7893564ea9df9",
+        "meshes": {
+          "Monumento a Vittorio Emanuele II:mnStone": "0fe1e4b6a11ffb984121fbd08924453906762a3193bb85a16a7f6c3239c7cfdd",
+          "Monumento a Vittorio Emanuele II:mnDec": "b9a16e7580f87f660e9681453ad1ff581946b07e8030455c41eb12f0b3f29332"
+        },
+        "canvases": []
+      },
+      "Monumento ai Caduti e alla Libertà": {
+        "placement": "3e8bd4032823903656fa888011f5db3b2bb58a3559430f7ed92a29438d438f2e",
+        "userData": "3c89ca9e690da99ffc6bf8d1bdc9d9ba56348b4d3ecdaa89dfe9e094a941acba",
+        "batchOrder": "233a7421c33ca55ecc584014a7af12b3cf66373e5f33372dd9e4f3d1affdf6b5",
+        "meshes": {
+          "Monumento ai Caduti e alla Libertà:mnStone": "27063e5ec229254174958a2580e3ebd8bc70cfea6f67f9634155351ff230484d",
+          "Monumento ai Caduti e alla Libertà:mnAsh": "2551f868f19b5209f06b6cd21e678862e40705408b5c53523e5cf9567d3e9755",
+          "Monumento ai Caduti e alla Libertà:mnDec": "71dedb7a62772a8d95bc020f9059a12dd3f3ad6c089f604d2c852709fac7513d"
+        },
+        "canvases": []
+      },
+      "Monumento a Giuseppe Garibaldi": {
+        "placement": "f1bb228d6b7fd4b9c62216b02d8ab77ee6b0ed7adbfdd35af09482a93a9b12f2",
+        "userData": "6cfe52846ae8ac6a8249a82da510526c95b3260c820f86c9d693231d9be464b4",
+        "batchOrder": "a40018508b3bc4109ebf9a2fbf9868e31c65f427a77dcc4f33fea8141459af8f",
+        "meshes": {
+          "Monumento a Giuseppe Garibaldi:mnStone": "f65b4e3c0fb63579fb1d92d78fa5812df69a15a899e4eb562eb5057080177afa",
+          "Monumento a Giuseppe Garibaldi:mnDec": "ee3a0651be1a7fac57771d2d79e3d36ee43bcec31c7a70c9c10fbf31d6b69394"
+        },
+        "canvases": []
+      },
+      "Colonna dell'Immacolata": {
+        "placement": "adf37691ea30d9a63e7cd61496d8ef326569f095eb81fe043d34da396dba2687",
+        "userData": "edd23cbed4252e921b336a21b5998cf32dd56b765b1690f2bdb550721200d680",
+        "batchOrder": "5e7871a3652952f6a1cd5cda13ba0da4f8c37e9e455de53dd96f0dcb8845cd82",
+        "meshes": {
+          "Colonna dell'Immacolata:mnStone": "cb43c9e6ec99ef724d52ed47ae74ad207f3dfa5bc42cbd1d5554f49de02db841",
+          "Colonna dell'Immacolata:mnAsh": "36e4e0b719560c6001e42aad82ba8ea9da27e5aafc3a1bafb20780abca3ec282",
+          "Colonna dell'Immacolata:mnDec": "4d640a989fb3e219e439380679fe9b8cf72d9e5ccd142bc4bfd7f0b64b2b9ad1"
+        },
+        "canvases": []
+      },
+      "Obelisco di Piazza Indipendenza": {
+        "placement": "c1bdfca0eb509b9b1bc24cb03046f187dbe0a31516f7fd395053dbd49756bb9b",
+        "userData": "86c33d4d4fefc491fb3e1532d32fd9a0a660e61506c1dfd7e1d9a0f9d2d9acaa",
+        "batchOrder": "053f8d4a32097d2667d38f22d6f160d86a2c5de2b1ec55b8189a71cea906cea3",
+        "meshes": {
+          "Obelisco di Piazza Indipendenza:mnStone": "d0d22fbfc4a23470cf6d10ee6ca6c147814d9662db9f6fb9336a69ce8b593225",
+          "Obelisco di Piazza Indipendenza:rail": "fd2975bd8292a990b8c74b91f2926dcda6b7275d6497400d3b39b516924d2471",
+          "Obelisco di Piazza Indipendenza:mnAsh": "686afe270e35f8ec70e6fbbf9a2197cf1d81375477b01f2c4410c6041b99b952",
+          "Obelisco di Piazza Indipendenza:mnDec": "d90b2fe0a4b035bb7762fd780600ed1275086afd41eec3c8439418b3488006d9"
+        },
+        "canvases": []
+      },
+      "Stele di Capaci": {
+        "placement": "4f2be24b51b2ed7e132ac3e30d749f9a1e7185e84f42115a1161db28c9458b98",
+        "userData": "4dd2ccbae2c4d209b19850a36ae029bb7656233296ca844e4e44b1e2f9281225",
+        "batchOrder": "55b72223a7cc2c90930f1fcd43ec4dd59c42c428cbc97ba648a58a1260909e93",
+        "meshes": {
+          "Stele di Capaci:mnStone": "a8ed17520095233635077f6ea0828b2a635f94d0b70967fe225d1152acb4f114",
+          "Stele di Capaci:mnDec": "b9bf3e6852ce0de6b38c5fd9d020e780d41ec65cbf2ad1c4cc7bfc96e18660dc"
+        },
+        "canvases": []
+      },
+      "Fontana d'Ercole": {
+        "placement": "4ed3cd1bfe25a4ec9774c7f7074bb75de322f3397591f0478e3286077fa4265f",
+        "userData": "c72b4fe8ef56fde4556cc8ad38639c63e691416fc149a57e86a9d22771a8f981",
+        "batchOrder": "179165a2f3edcdfa8fb14720b9623e0485abf2fc4b46c9716b350179513aa931",
+        "meshes": {
+          "Fontana d'Ercole:mnStone": "2d8c10c1e12b28415fd853981baf74de7a2954ec5b15b90a661cee59acd83ca8",
+          "Fontana d'Ercole:mnAsh": "c81b2dcf39e84b763655055750b596eebbdc3eb3c01cb24b223b173262fec27a",
+          "Fontana d'Ercole:rail": "fa26e20d1c343884256263f41fd43a375417d818af1410ced3ffe1a633e6930f"
+        },
+        "canvases": []
+      }
+    }
+  },
+  "treeClear": "82dd30f9298042c4b19a3e2151dce6afa945c023b99bc043b2e495388db6a808"
+}

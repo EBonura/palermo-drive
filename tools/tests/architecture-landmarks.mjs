@@ -17,6 +17,8 @@ globalThis.window = {};
 await import('../../palermo-data.js');
 globalThis.location = { search: '' };
 const packages = process.argv.includes('--packages');
+const urbanFamilies = process.argv.includes('--urban-families');
+const palaceChurchMonument = process.argv.includes('--palace-church-monument');
 const canvasTrace = [];
 // Model painters execute their original commands and texture setup. Browser QA checks the resulting pixels.
 const noPaint = () => {};
@@ -52,7 +54,7 @@ function tracedCanvas() {
   return canvas;
 }
 globalThis.document = {
-  createElement: () => packages ? tracedCanvas() : { getContext: () => context }, getElementById: () => null,
+  createElement: () => packages || urbanFamilies || palaceChurchMonument ? tracedCanvas() : { getContext: () => context }, getElementById: () => null,
 };
 
 const { hooks } = await import('../../src/core.js');
@@ -76,6 +78,7 @@ function snapshot(landmark, allowEmpty) {
   const { build, clearFences, ...placement } = landmark;
   const firstContext = { skip: new Set() };
   const group = build(firstContext);
+  if (group === null && allowEmpty) return { placement: { ...placement, replaced: [...firstContext.skip] }, meshes: [], userData: null };
   const materials = group.children.map(mesh => mesh.material);
   group.updateMatrixWorld(true);
   const meshes = group.children.map(mesh => {
@@ -148,9 +151,14 @@ async function geographicFingerprints() {
     'lmc-r2-v2', 'lmc-r2-x1', 'lmc-r2-x2', 'lmc-r2-c2', 'lmc-salvatore', 'lmc-sandomenico', 'lmc-sanfrancesco',
     'lmc-santacita', 'lmc-santagostino', 'lmc-santateresa', 'lmc-santignazio', 'lmc-teatini', 'lmc-towns',
   ];
+  const paintedChurchNames = new Set([
+    'Chiesa di Santa Ninfa dei Crociferi', 'Chiesa di San Matteo al Cassaro',
+    "Chiesa di Sant'Anna la Misericordia", 'Chiesa di Santa Maria degli Angeli (La Gancia)',
+  ]);
   const result = {};
   for (const name of modules) {
     const sites = name === 'lmc-port' ? CITY_LANDMARKS.filter(site => site.name === 'Floating dock')
+      : name === 'lmc-batchA' ? CITY_LANDMARKS.filter(site => paintedChurchNames.has(site.name))
       : [...new Set(Object.values(await import('../../src/' + name + '.js')).flat().filter(site => active.has(site)))];
     assert.ok(sites.length > 0, name + ' owns at least one active landmark');
     // Some city descriptors replace a footprint or pave a forecourt without emitting meshes.
@@ -187,8 +195,66 @@ async function packageFingerprints() {
   };
 }
 
+async function urbanFamilyFingerprints() {
+  const { CITY_LANDMARKS } = await import('../../src/landmarks-city.js');
+  const { TREE_CLEAR } = await import('../../src/tree-clear.js');
+  const { GATES } = await import('../../src/lmc-gates.js');
+  const { R2_G2 } = await import('../../src/lmc-r2-g2.js');
+  const names = new Set([
+    'Mondello cabins north', 'Mondello cabins centre', 'Mondello cabins Valdesi 1', 'Mondello cabins Valdesi 2',
+    'Mondello lamps north', 'Mondello lamps middle', 'Mondello lamps south', 'Mondello harbour and tower',
+    'Mondello harbour front', 'Hotel La Torre', 'Palazzo on Piazza Mondello', 'Giardino Inglese', 'Piazza Mondello',
+    ...GATES.map(site => site.name), ...R2_G1.map(site => site.name), ...R2_G2.map(site => site.name), ARCO_CUTO.name, 'Porta Nuova',
+  ]);
+  const sites = [...CITY_LANDMARKS, ...CENTRO_LANDMARKS].filter(site => names.has(site.name));
+  assert.equal(sites.length, 34);
+  assert.equal(sites.length, names.size);
+  const terrains = {
+    slope: hooks.ground,
+    intertidal: (x, z) => z < -9000 && z > -10200 && x > -3200 && x < -2500
+      ? 0.3 + Math.sin(z / 8) / 4 : 12 + x / 1024 - z / 2048,
+  };
+  const scenes = Object.fromEntries(Object.entries(terrains).map(([name, terrain]) => {
+    hooks.ground = terrain;
+    return [name, Object.fromEntries(sites.map(site => {
+      const start = canvasTrace.length;
+      const model = fingerprint(site, site.name === 'Porta Nuova (passage)');
+      const canvases = canvasTrace.slice(start).map(({ canvas, operations }) =>
+        [canvas.width, canvas.height, operations.length, hash(JSON.stringify(operations))]);
+      return [site.name, { ...model, canvases }];
+    }))];
+  }));
+  return {
+    order: sites.map(site => site.name), scenes, passage: CUTO_PASSAGE,
+    treeClear: hash(JSON.stringify(TREE_CLEAR)),
+  };
+}
+
 const geography = process.argv.includes('--geography');
-const actual = packages ? await packageFingerprints() : geography ? await geographicFingerprints() : {
+const palaceChurchMonumentReference = palaceChurchMonument && JSON.parse(readFileSync(new URL(
+  './fixtures/palace-church-monument-78ffa66.json', import.meta.url,
+), 'utf8'));
+async function palaceChurchMonumentFingerprints() {
+  const { CITY_LANDMARKS } = await import('../../src/landmarks-city.js');
+  const { TREE_CLEAR } = await import('../../src/tree-clear.js');
+  const { groups } = palaceChurchMonumentReference;
+  const names = new Set(Object.values(groups).flat());
+  const sites = CITY_LANDMARKS.filter(site => names.has(site.name));
+  assert.equal(sites.length, names.size);
+  const terrains = { slope: hooks.ground, alternating: (x, z) => 12 + x / 1024 - z / 2048 + Math.sin(x / 8 + z / 6) * 0.9 };
+  const scenes = Object.fromEntries(Object.entries(terrains).map(([name, terrain]) => {
+    hooks.ground = terrain;
+    return [name, Object.fromEntries(sites.map(site => {
+      const model = fingerprint(site);
+      const canvases = canvasTrace.splice(0).map(({ canvas, operations }) =>
+        [canvas.width, canvas.height, operations.length, hash(JSON.stringify(operations))]);
+      return [site.name, { ...model, canvases }];
+    }))];
+  }));
+  return { groups, order: sites.map(site => site.name), scenes, treeClear: hash(JSON.stringify(TREE_CLEAR)) };
+}
+const actual = palaceChurchMonument ? await palaceChurchMonumentFingerprints()
+  : urbanFamilies ? await urbanFamilyFingerprints() : packages ? await packageFingerprints() : geography ? await geographicFingerprints() : {
   ...Object.fromEntries(landmarks.map(landmark => [landmark.name, fingerprint(landmark)])),
   passage: CUTO_PASSAGE,
 };
@@ -198,9 +264,12 @@ if (process.argv.includes('--snapshot')) {
 } else {
   const fixture = packages ? 'landmark-packages-2242da8.json' : geography ? 'architecture-geography-2242da8.json'
     : 'architecture-landmarks-2242da8.json';
-  const expected = JSON.parse(readFileSync(new URL('./fixtures/' + fixture, import.meta.url)));
+  const expected = palaceChurchMonumentReference || JSON.parse(readFileSync(urbanFamilies
+    ? new URL('./fixtures/urban-families-78ffa66.json', import.meta.url)
+    : new URL('./fixtures/' + fixture, import.meta.url), 'utf8'));
   assert.deepEqual(actual, expected);
-  if (packages) console.log('Complete landmarks match geometry, collision, placement and canvas commands.');
+  if (palaceChurchMonument || urbanFamilies) console.log(`Landmark geometry, collision, placement and canvas commands match across two terrains for ${actual.order.length} sites.`);
+  else if (packages) console.log('Complete landmarks match geometry, collision, placement and canvas commands.');
   else if (geography) {
     const count = Object.values(actual).reduce((total, entry) => total + entry.siteCount, 0);
     console.log(`Geometry, materials, bounds, collisions and placement match the pre-extraction snapshot for ${count} city landmarks.`);

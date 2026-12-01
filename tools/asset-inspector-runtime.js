@@ -51,14 +51,16 @@ export async function buildRuntimePreview(definition) {
     };
   }
   const { buildLandmarkPackage, landmarkPackageFrames } = await import('../src/landmarks/package-builder.js');
-  const options = { terrain: () => 0 };
+  // Shoreline assemblies use the land/water threshold to place their instances.
+  const options = { terrain: () => definition.layout?.type === 'shoreline' ? 1 : 0 };
   if (definition.materialLibrary === 'monument-atlas') {
     const { setup } = await import('../src/lmc-monuments.js');
     options.prepareMaterials = setup;
   }
   const root = buildLandmarkPackage(definition, options);
   const groups = landmarkPackageFrames(definition, options).map(({ name, matrix }, index) => {
-    const group = definition.groups[index], parts = group.parts ?? definition.components[group.component];
+    const group = definition.groups?.[index];
+    const parts = group?.parts ?? definition.components?.[group?.component] ?? [];
     return {
       name, packageGroup: name, localMatrix: matrix, worldMatrix: matrix,
       worldPivot: [matrix[12], matrix[13], matrix[14]], material: [...new Set(parts.map(part => part.material))],

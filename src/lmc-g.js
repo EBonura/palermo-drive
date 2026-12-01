@@ -7,7 +7,8 @@ import {
   PI, bx, gridMesh, begin, end, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, prism, shell,
   mul, tr, rotY, frame, pairsOf, groundRange, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG, palm, rail, balus, archShape,
 } from './lmc-kit.js';
-import { lampPost, tubeGeo } from './lmc-mondello.js';
+import { lampPost } from './lmc-mondello.js';
+import { tubeGeometry as tubeGeo } from './geometry/tube.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
 // world position of the local point (x, z) of a frame at O whose +z points along (nx, nz) (local +x is (nz, -nx), as frame() has it)

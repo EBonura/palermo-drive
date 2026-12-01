@@ -1,12 +1,22 @@
 import * as THREE from 'three';
 import { entries } from '../engine/assets/compiled.js';
 import { FP } from '../landmark-footprints.js';
+import { buildPaintedChurch, paintedChurchFrames } from './painted-church.js';
 import {
-  begin, box, bx, defMat, end, frame, groundY, initShared, lathe, noiseDots, obb, pairsOf, panel, part, prism, streaks,
+  begin, box, bx, cyl, defMat, end, frame, groundY, initShared, lathe, noiseDots, obb, pairsOf, panel, part, prism, sphere, streaks,
 } from '../lmc-kit.js';
+import { tubeGeometry } from '../geometry/tube.js';
+import { cabinGeometry, prepareCabinMaterials } from './shore-cabin.js';
+import { shorelineFrames } from './shoreline.js';
 
 const packages = new Map(entries.filter(({ definition }) => definition.category === 'landmark' && definition.generator === 'package')
   .map(({ definition }) => [definition.id, definition]));
+const sourceGeometry = new WeakMap();
+
+function cachedGeometry(recipe, create) {
+  if (!sourceGeometry.has(recipe)) sourceGeometry.set(recipe, create());
+  return sourceGeometry.get(recipe);
+}
 
 function paintSurface(g, width, height, { fill, noise, marks, bands, streaks: stains, label }) {
   g.fillStyle = fill;
@@ -70,9 +80,19 @@ function makeFrames(definition, terrain, base, outline) {
 }
 
 export function landmarkPackageFrames(definition, { terrain = groundY, footprints = FP } = {}) {
+  if (definition.church) return paintedChurchFrames(definition, terrain);
   const outline = definition.footprint ? pairsOf(footprints[definition.footprint].p) : null;
   const base = elevation(definition.elevation, terrain, undefined, outline);
-  return makeFrames(definition, terrain, base, outline).map(({ name, matrix }) =>
+  let frames = makeFrames(definition, terrain, base, outline);
+  if (definition.layout?.type === 'shoreline') {
+    const first = new Map();
+    for (const { name, matrix } of shorelineFrames(definition, terrain)) {
+      if (!first.has(name)) first.set(name, matrix);
+      if (first.size === frames.length) break;
+    }
+    frames = frames.map(({ name }) => ({ name, matrix: first.get(name) }));
+  }
+  return frames.map(({ name, matrix }) =>
     ({ name, matrix: (matrix ?? new THREE.Matrix4()).toArray() }));
 }
 
@@ -84,6 +104,8 @@ function emitPart(item, matrix, base, outline) {
   if (item.uvScale !== undefined) options.uvk = item.uvScale;
   if (item.uvOffset !== undefined) options.uvo = item.uvOffset;
   if (item.yaw !== undefined) options.ry = item.yaw;
+  if (item.pitch !== undefined) options.rx = item.pitch;
+  if (item.roll !== undefined) options.rz = item.roll;
   if (item.at) {
     const [x, y, z] = item.at;
     options.p = [x, matrix ? y : base + y, z];
@@ -108,6 +130,18 @@ function emitPart(item, matrix, base, outline) {
     prism(material, outline, base + bottom, base + top, options);
   } else if (item.kind === 'lathe') {
     lathe(material, item.profile, item.segments, options);
+  } else if (item.kind === 'tube') {
+    part(material, cachedGeometry(item, () => tubeGeometry(item.points, item.radius)), options);
+  } else if (item.kind === 'cylinder') {
+    const { upper, lower, height, segments, open, localBase } = item;
+    if (localBase === undefined) cyl(material, upper, lower, height, segments, { ...options, open });
+    else {
+      const geometry = cachedGeometry(item, () => new THREE.CylinderGeometry(upper, lower, height, segments, 1, open)
+        .translate(0, localBase + height / 2, 0));
+      part(material, geometry, options);
+    }
+  } else if (item.kind === 'sphere') {
+    sphere(material, item.radius, { ...options, seg: item.segments });
   } else {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(item.vertices, 3));
@@ -118,8 +152,13 @@ function emitPart(item, matrix, base, outline) {
   }
 }
 
+export function emitLandmarkParts(parts, matrix, base = 0, outline) {
+  for (const item of parts) emitPart(item, matrix, base, outline);
+}
+
 /** Build the same world-space, per-material batches used by other streamed landmarks. */
 export function buildLandmarkPackage(definition, { terrain = groundY, footprints = FP, prepareMaterials, onlyGroup } = {}) {
+  if (definition.church) return buildPaintedChurch(definition, { terrain, onlyGroup, emitParts: emitLandmarkParts });
   if (onlyGroup !== undefined && !definition.groups.some(group => group.name === onlyGroup)) {
     throw new RangeError('Unknown landmark group ' + onlyGroup);
   }
@@ -136,11 +175,27 @@ export function buildLandmarkPackage(definition, { terrain = groundY, footprints
   const outline = definition.footprint ? pairsOf(footprints[definition.footprint].p) : null;
   const base = elevation(definition.elevation, terrain, undefined, outline);
   begin(base);
+  if (definition.layout?.type === 'shoreline') {
+    const groups = new Map(definition.groups.map(group => [group.name, group.parts ?? definition.components[group.component]]));
+    const cabin = definition.layout.pattern === 'cabins' ? definition.shoreProfile.cabin : null;
+    if (cabin) prepareCabinMaterials(cabin);
+    for (const { name, matrix, cabin: appearance } of shorelineFrames(definition, terrain)) {
+      if (onlyGroup !== undefined && name !== onlyGroup) continue;
+      const parts = groups.get(name);
+      if (appearance) {
+        const geometry = cabinGeometry(cabin);
+        const [walls, roof] = parts;
+        part(walls.material, geometry.wall[appearance.plate], { M: matrix, c: appearance.wallTint, uv: 'keep', noao: walls.noAo });
+        part(roof.material, geometry.roof, { M: matrix, c: appearance.roofTint, uv: 'keep', noao: roof.noAo });
+      } else emitLandmarkParts(parts, matrix, base, outline);
+    }
+    return end(definition.placement.renderName);
+  }
   const frames = makeFrames(definition, terrain, base, outline);
   for (const [index, group] of definition.groups.entries()) {
     if (onlyGroup !== undefined && group.name !== onlyGroup) continue;
     const { matrix } = frames[index];
-    for (const item of group.parts ?? definition.components[group.component]) emitPart(item, matrix, base, outline);
+    emitLandmarkParts(group.parts ?? definition.components[group.component], matrix, base, outline);
   }
   return end(definition.placement.renderName);
 }
