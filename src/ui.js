@@ -440,13 +440,19 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       </div>
     </div>`;
   const PIN_ROW = `<div class="pd-row pd-pin"${navigator.standalone === true ? ' hidden' : ''}><div class="pd-lab"><span data-k="pinH"></span></div><p class="pd-pint" data-k="${IOS ? 'pinIos' : 'pinDroid'}"></p></div>`;
+  const MORE_BTN = `<button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>`;
+  const radioBtns = nav => {
+    const a = nav ? ' data-nav' : '';
+    return `<button class="pd-bbtn pd-bpow"${a} data-do="radioPower" type="button"></button><button class="pd-bbtn pd-bnext"${a} data-do="radioNext" type="button">${ICON_NEXT}</button><button class="pd-bbtn pd-bstation"${a} data-do="radioStation" type="button">${ICON_STATION}</button>`;
+  };
+  const QUICK_BTNS = [['qCam', ICON_CAM, ''], ['qReset', ICON_RESET, ''], ['qFull', ICON_FULL, ' pd-qfull']].map(([k, icon, cls]) => `<button class="pd-qbtn${cls}" data-nav data-do="${k}" type="button">${icon}<span data-k="${k}"></span></button>`).join('');
   mk('options', '', `<div class="pd-card">
       <div class="pd-head"><h2 class="pd-h" data-k="options" data-two></h2></div>
       <div class="pd-otabs" role="tablist">${OPT_TABS.map(([t, k]) => `<button class="pd-otab" data-nav data-do="optTab" data-tab="${t}" role="tab" type="button" aria-selected="false"><span data-k="${k}"></span></button>`).join('')}</div>
       <div class="pd-scrollwrap">
         <div class="pd-grid">${OPT_TABS.map(([t]) => `<div class="pd-tabp" data-tab="${t}">${t === 'more' ? rowHTML(LANG_OPT) : ''}${OPTS.filter(o => o.tab === t).map(rowHTML).join('')}${t === 'more' ? NAME_ROW + (cloud ? CLOUD_ROW : '') + PIN_ROW : ''}</div>`).join('')}</div>
         <div class="pd-rail" aria-hidden="true"><div class="pd-railthumb"></div></div>
-        <button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>
+        ${MORE_BTN}
       </div>
       <div class="pd-actions">${actionMarkup('', 'data-do="back"', two('back'))}</div>
     </div>`);
@@ -461,9 +467,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   // in-game side menu: slides in from the right while the game keeps drawing behind it
   mk('side', '', `<div class="pd-side" role="dialog">
       <div class="pd-np">
-        <button class="pd-bbtn pd-bpow" data-nav data-do="radioPower" type="button"></button>
-        <button class="pd-bbtn pd-bnext" data-nav data-do="radioNext" type="button">${ICON_NEXT}</button>
-        <button class="pd-bbtn pd-bstation" data-nav data-do="radioStation" type="button">${ICON_STATION}</button>
+        ${radioBtns(true)}
         ${YT_A}
         <div class="pd-npt"><small class="pd-npl"></small><b class="pd-npn"></b><span class="pd-nps"></span></div>
       </div>
@@ -478,9 +482,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
         <button class="pd-btn sm pd-grp pd-quit" data-nav data-do="quit" type="button"><span class="pd-in"><span class="pd-l1" data-k="quit"></span><span class="pd-l2 pd-quitsub" data-k="quitBusy" hidden></span></span>${CHEV}</button>
       </div>
       <div class="pd-quick">
-        <button class="pd-qbtn" data-nav data-do="qCam" type="button">${ICON_CAM}<span data-k="qCam"></span></button>
-        <button class="pd-qbtn" data-nav data-do="qReset" type="button">${ICON_RESET}<span data-k="qReset"></span></button>
-        <button class="pd-qbtn pd-qfull" data-nav data-do="qFull" type="button">${ICON_FULL}<span data-k="qFull"></span></button>
+        ${QUICK_BTNS}
       </div>
     </div>`);
   // collections: what the player has found or won so far
@@ -498,7 +500,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       <div class="pd-scrollwrap">
         <div class="pd-grid pd-mslist"></div>
         <div class="pd-rail" aria-hidden="true"><div class="pd-railthumb"></div></div>
-        <button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>
+        ${MORE_BTN}
       </div>
       <div class="pd-msask"></div>
     </div>`);
@@ -509,7 +511,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       <div class="pd-scrollwrap">
         <div class="pd-grid pd-ctlgrid"></div>
         <div class="pd-rail" aria-hidden="true"><div class="pd-railthumb"></div></div>
-        <button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>
+        ${MORE_BTN}
       </div>
       <div class="pd-actions">${actionMarkup('', 'data-do="back"', two('back'))}</div>
     </div>`);
@@ -558,7 +560,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   const menuBtn = h('button', 'pd-menubtn', ICON_MENU, { type: 'button', 'aria-label': 'Menu' });
   // The slim bar top left: the round menu button (while driving), play or pause for the radio, next track, and what is playing in one line. It is the radio's only face on the street and the menus
   // (the menu panel has the same controls on top); the words come from the radio's view (src/radio.js, event 'pd-radio').
-  const bar = h('div', 'pd-bar', `<button class="pd-bbtn pd-bpow" data-do="radioPower" type="button"></button><button class="pd-bbtn pd-bnext" data-do="radioNext" type="button">${ICON_NEXT}</button><button class="pd-bbtn pd-bstation" data-do="radioStation" type="button">${ICON_STATION}</button><button class="pd-btitle" type="button" aria-expanded="false"><small class="pd-bt0"></small><span class="pd-bt1"></span><small class="pd-bt2"></small></button>${YT_A}<i class="pd-bspin" aria-hidden="true"></i><canvas class="pd-bbars" aria-hidden="true"></canvas>`, { role: 'group' });
+  const bar = h('div', 'pd-bar', `${radioBtns(false)}<button class="pd-btitle" type="button" aria-expanded="false"><small class="pd-bt0"></small><span class="pd-bt1"></span><small class="pd-bt2"></small></button>${YT_A}<i class="pd-bspin" aria-hidden="true"></i><canvas class="pd-bbars" aria-hidden="true"></canvas>`, { role: 'group' });
   bar.prepend(menuBtn);
   const canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen);
   const fsBtn = h('button', 'pd-fsbtn' + (canFull ? ' ok' : ''), ICON_FULL, { type: 'button', 'aria-label': 'Fullscreen' });
