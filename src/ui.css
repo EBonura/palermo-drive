@@ -234,6 +234,11 @@ html.touch .pd-row.pd-pin:not([hidden]) { display: flex; }
 .pd-bar { position: absolute; z-index: 3; top: max(8px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); box-sizing: border-box; width: var(--bar-w); height: 50px; display: none; align-items: center; gap: 2px; padding: 0 14px 0 3px;
   border-radius: 25px; background: rgba(13,7,10,.8); box-shadow: 0 2px 10px rgba(0,0,0,.3); pointer-events: none; color: #fff; -webkit-user-select: none; user-select: none; }
 #pd-ui[data-st=play] .pd-bar, #pd-ui[data-st=title]:is([data-screen=title], [data-screen=menu], [data-screen=credits], [data-screen=garage], [data-screen=missions]) .pd-bar { display: flex; }
+/* the start map and the Garage keep it too, from the title and from the pause menu (the radio plays behind them). The map's top left is the Back button, so there the bar sits bottom left, over the map's hint; the tape offer under it is only for the street */
+#pd-ui:is([data-st=title], [data-st=pause]):is([data-screen=start], [data-screen=garage]) .pd-bar { display: flex; }
+#pd-ui[data-screen=start] .pd-bar { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 32px); }
+html.touch #pd-ui[data-screen=start] .pd-bar { bottom: max(10px, env(safe-area-inset-bottom)); }
+#pd-ui:not([data-st=play]) .pd-tapeoffer { display: none; }
 .pd-bbtn, .pd-menubtn { flex: none; position: relative; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; cursor: pointer; pointer-events: auto;
   background: rgba(255,255,255,.1); touch-action: manipulation; -webkit-appearance: none; appearance: none; transition: background .12s; -webkit-tap-highlight-color: transparent; }
 .pd-bbtn::before, .pd-menubtn::before { content: ''; position: absolute; inset: -3px; }
