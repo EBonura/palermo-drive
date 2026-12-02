@@ -17,6 +17,7 @@ const {
   VEHICLE_FAMILIES,
   buildParametricTrafficGeometry,
 } = await import('../../src/vehicles/parametric-vehicles.js');
+const { listTwoWheelModels } = await import('../../src/vehicles/two-wheel-builder.js');
 
 const EXPECTED_FAMILIES = [
   'city-micro',
@@ -137,21 +138,6 @@ assert.match(
   'src/traffic.js must import buildParametricTrafficGeometry and VEHICLE_FAMILIES',
 );
 
-for (const familyId of EXPECTED_FAMILIES) {
-  assert.ok(trafficSource.includes(`'${familyId}'`), `src/traffic.js must reference family '${familyId}'`);
-}
-
-assert.match(
-  trafficSource,
-  /MODELS\[familyId\]\s*=\s*buildParametricTrafficGeometry\(familyId\)/,
-  'src/traffic.js must register parametric models in MODELS via buildParametricTrafficGeometry',
-);
-assert.match(
-  trafficSource,
-  /WHEEL_ANIM_MODELS\[familyId\]\s*=\s*\{\s*radius:\s*family\.wheelRadius,\s*wheelbase:\s*family\.wheelbase\s*\}/,
-  'src/traffic.js must register parametric models in WHEEL_ANIM_MODELS for wheelSpin/wheelSteer',
-);
-
 for (const institutional of ['polizia', 'carab', 'taxi', 'bus', 'teamBus']) {
   assert.ok(
     trafficSource.includes(`'${institutional}'`),
@@ -183,15 +169,18 @@ const TWO_WHEEL_MODELS = [
   'urban-scooter', 'sport-scooter', 'delivery-scooter', 'naked-moto', 'sport-moto', 'classic-moto',
   'city-bike', 'mountain-bike', 'trekking-bike', 'urban-e-scooter', 'commuter-e-scooter',
 ];
-for (const modelId of TWO_WHEEL_MODELS) {
-  assert.ok(trafficSource.includes(`model: '${modelId}'`), `traffic spawn profile must configure '${modelId}'`);
+const trafficModels = listTwoWheelModels().filter(({ traffic }) => traffic);
+assert.deepEqual(trafficModels.map(({ id }) => id), TWO_WHEEL_MODELS);
+for (const { id, traffic } of trafficModels) {
+  assert.ok(Number.isFinite(traffic.spawnWeight) && traffic.spawnWeight > 0, `${id} has a positive spawn weight`);
+  assert.ok(Number.isFinite(traffic.mass) && traffic.mass > 0, `${id} has a positive traffic mass`);
 }
-assert.match(trafficSource, /spawnWeight:\s*[\d.]+/, 'two-wheel spawn probabilities must be profile weighted');
-assert.match(trafficSource, /if\s*\(e\.cycleway\)\s*return\s+pickW\(twoWheelChoices\(/,
+assert.deepEqual(Object.values(VEHICLE_FAMILIES).filter(({ traffic }) => traffic).map(({ id }) => id), EXPECTED_FAMILIES);
+assert.match(trafficSource, /if\s*\(e\.cycleway\)\s*return\s+pickW\(CYCLEWAY_CHOICES\)/,
   'cycleways should spawn only the configured bicycle and e-scooter profiles');
-assert.match(trafficSource, /MODELS\[profile\.model\]\s*=\s*buildTwoWheelTrafficGeometry\(profile\.model\)/,
-  'each configured two-wheeler must be registered in the live traffic model pool');
-assert.match(trafficSource, /WHEEL_ANIM_MODELS\[profile\.model\]\s*=\s*\{\s*radius:\s*model\.wheelRadius,\s*wheelbase:\s*model\.wheelbase\s*\}/,
+assert.match(trafficSource, /\[TRAFFIC_TWO_WHEELERS,\s*buildTwoWheelTrafficGeometry\],\s*\[PARAMETRIC_CAR_FAMILIES,\s*buildParametricTrafficGeometry\][\s\S]*?MODELS\[id\]\s*=\s*bake\(id\)/,
+  'both geometry builders must register their catalog in the live traffic model pool');
+assert.match(trafficSource, /wheelRadius:\s*radius,\s*wheelbase\s*\}[\s\S]*?WHEEL_ANIM_MODELS\[id\]\s*=\s*\{\s*radius,\s*wheelbase\s*\}/,
   'two-wheel traffic must reuse wheel spin and steering animation');
 assert.match(trafficSource, /riderBatch\.update\(riderInstances,\s*\(cam\s*\|\|\s*camera\)\.position,\s*riderCount\)/,
   'moving NPCs should reuse the shared rider sprite batch');

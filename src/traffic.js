@@ -23,7 +23,7 @@ import { advanceWheelSpin } from './vehicles/wheel-motion.js';
 import { APPEARANCE_DATA, generateVehicleAppearance, writeTrafficPanelOverride } from './vehicles/appearance-engine.js';
 import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from './vehicles/parametric-vehicles.js';
 import { createTrafficDecalBatches } from './vehicles/traffic-decals.js';
-import { getTwoWheelModel } from './vehicles/two-wheel-builder.js';
+import { listTwoWheelModels } from './vehicles/two-wheel-builder.js';
 import { buildTwoWheelTrafficGeometry } from './vehicles/two-wheel-traffic.js';
 import { createTrafficRiderTexture, createTwoWheelRiderBatch } from './vehicles/two-wheel-riders.js';
 import { createTrafficLicensePlateGeometry, createTrafficLicensePlateMaterial, generatePlateText, getLicensePlateIndex } from './vehicles/plate-generator.js';
@@ -51,71 +51,32 @@ const trafficProfile = entries.find(({ definition }) => definition.id === TRAFFI
 if (!trafficProfile) throw new Error('Missing compiled traffic presets. Regenerate the asset catalog.');
 const TYPES = resolveTrafficPresets(trafficProfile);
 
-const PARAMETRIC_CAR_FAMILIES = [
-  'city-micro',
-  'modern-hatch',
-  'compact-suv',
-  'station-wagon',
-  'urban-coupe',
-  'delivery-minivan',
-];
+const PARAMETRIC_CAR_FAMILIES = Object.values(VEHICLE_FAMILIES).filter(family => family.traffic);
+const TRAFFIC_TWO_WHEELERS = listTwoWheelModels().filter(model => model.traffic);
+const twoWheelChoices = models => models.map(({ id, traffic }) => [id, traffic.spawnWeight]);
+const TWO_WHEEL_CHOICES = twoWheelChoices(TRAFFIC_TWO_WHEELERS);
+const CYCLEWAY_CHOICES = twoWheelChoices(TRAFFIC_TWO_WHEELERS.filter(model => model.category === 'bicycle' || model.category === 'e-scooter'));
+const FAST_MOTORCYCLE_CHOICES = twoWheelChoices(TRAFFIC_TWO_WHEELERS.filter(model => model.category === 'motorcycle'));
 
-const PARAMETRIC_TRAFFIC_SPECS = {
-  'city-micro': { mass: 0.88, circ: [[0.85, 0.82], [-0.85, 0.82]], rmin: 3.6 },
-  'modern-hatch': { mass: 1.15, circ: [[1.18, 0.9], [-1.18, 0.9]], rmin: 4.3 },
-  'compact-suv': { mass: 1.55, circ: [[1.3, 0.95], [0, 0.95], [-1.3, 0.95]], rmin: 4.8 },
-  'station-wagon': { mass: 1.45, circ: [[1.45, 0.94], [0, 0.94], [-1.45, 0.94]], rmin: 5.0 },
-  'urban-coupe': { mass: 1.32, circ: [[1.28, 0.94], [-1.28, 0.94]], vf: 1.06, a: 3.0, rmin: 4.6 },
-  'delivery-minivan': { mass: 1.75, circ: [[1.35, 0.96], [0, 0.96], [-1.35, 0.96]], vf: 0.93, a: 2.1, rmin: 5.2, ped: true, minW: 3.5 },
-};
-
-// Traffic weights are authored per two-wheel model, then used directly by the
-// edge spawn lottery. Cycleways draw only from the bicycle/e-scooter profiles.
-const TWO_WHEEL_TRAFFIC_PROFILES = [
-  { model: 'urban-scooter', spawnWeight: 3.2, cls: 0, mass: 0.16, palette: 'scooter' },
-  { model: 'sport-scooter', spawnWeight: 1.8, cls: 0, mass: 0.18, palette: 'scooter' },
-  { model: 'delivery-scooter', spawnWeight: 1.1, cls: 0, mass: 0.2, palette: 'scooter' },
-  { model: 'naked-moto', spawnWeight: 0.9, cls: 0, mass: 0.24, palette: 'motorcycle' },
-  { model: 'sport-moto', spawnWeight: 0.45, cls: 0, mass: 0.23, palette: 'motorcycle' },
-  { model: 'classic-moto', spawnWeight: 0.65, cls: 0, mass: 0.25, palette: 'motorcycle' },
-  { model: 'city-bike', spawnWeight: 2.4, cls: 4, mass: 0.12, palette: 'bicycle' },
-  { model: 'mountain-bike', spawnWeight: 1.2, cls: 4, mass: 0.14, palette: 'bicycle' },
-  { model: 'trekking-bike', spawnWeight: 1.5, cls: 4, mass: 0.13, palette: 'bicycle' },
-  { model: 'urban-e-scooter', spawnWeight: 2.4, cls: 5, mass: 0.1, palette: 'e-scooter' },
-  { model: 'commuter-e-scooter', spawnWeight: 1.7, cls: 5, mass: 0.12, palette: 'e-scooter' },
-];
-
-for (const profile of TWO_WHEEL_TRAFFIC_PROFILES) {
-  const model = getTwoWheelModel(profile.model);
+for (const model of TRAFFIC_TWO_WHEELERS) {
+  const { id, category, wheelbase, wheelRadius, frameColor, movement, traffic } = model;
   const [W, hy, L] = model.dimensions;
-  const [category, spawnWeight, palette] = [model.category, profile.spawnWeight, profile.palette];
-  const ty = {
-    model: profile.model, W, hy, L, mass: profile.mass, circ: [[model.wheelbase / 2, Math.max(0.2, model.wheelRadius * 0.88)], [-model.wheelbase / 2, Math.max(0.2, model.wheelRadius * 0.88)]],
-    cols: [[model.frameColor, 1]], vf: 1, a: model.movement.accel, b: model.movement.brake,
-    T: category === 'bicycle' ? 0.95 : 0.75, s0: category === 'bicycle' ? 1.1 : 0.8,
-    rmin: category === 'bicycle' ? 2.1 : category === 'e-scooter' ? 1.6 : 2.6,
-    vcap: model.movement.maxSpeed, minW: 0, cls: profile.cls,
-    scooter: category === 'scooter' || category === 'motorcycle', twoWheel: true,
-    appearancePalette: palette, spawnWeight,
+  const bicycle = category === 'bicycle', standing = category === 'e-scooter';
+  const halfAxle = wheelbase / 2, contactRadius = Math.max(0.2, wheelRadius * 0.88);
+  TYPES[id] = {
+    model: id, W, hy, L, mass: traffic.mass, circ: [[halfAxle, contactRadius], [-halfAxle, contactRadius]],
+    cols: [[frameColor, 1]], vf: 1, a: movement.accel, b: movement.brake,
+    T: bicycle ? 0.95 : 0.75, s0: bicycle ? 1.1 : 0.8, rmin: bicycle ? 2.1 : standing ? 1.6 : 2.6,
+    vcap: movement.maxSpeed, minW: 0, cls: bicycle ? 4 : standing ? 5 : 0, scooter: !bicycle && !standing,
+    twoWheel: true, appearancePalette: category, spawnWeight: traffic.spawnWeight,
   };
-  TYPES[profile.model] = ty;
 }
 
-for (const familyId of PARAMETRIC_CAR_FAMILIES) {
-  const family = VEHICLE_FAMILIES[familyId];
-  if (!family) continue;
-  const spec = PARAMETRIC_TRAFFIC_SPECS[familyId];
-  const preset = {
+for (const { id, dimensions: [W, hy, L], traffic } of PARAMETRIC_CAR_FAMILIES) {
+  TYPES[id] = {
     vf: 1, a: 2.6, b: 3.2, T: 0.95, s0: 1.6, rmin: 4.2, vcap: 99, minW: 0,
-    ...spec,
-    model: familyId,
-    W: family.dimensions[0],
-    hy: family.dimensions[1],
-    L: family.dimensions[2],
-    cols: TYPES.panda.cols,
+    ...traffic, model: id, W, hy, L, cols: TYPES.panda.cols, cls: traffic.ped ? 1 : 0,
   };
-  preset.cls = preset.ped ? 1 : 0;
-  TYPES[familyId] = preset;
 }
 
 const INSTITUTIONAL_MODELS = new Set([
@@ -272,16 +233,10 @@ export function createTraffic(env) {
   };
   const MODELS = buildModels(), MAT = makeMaterial();
   Object.assign(MODELS, buildPoliceModels());
-  for (const profile of TWO_WHEEL_TRAFFIC_PROFILES) {
-    const model = getTwoWheelModel(profile.model);
-    MODELS[profile.model] = buildTwoWheelTrafficGeometry(profile.model);
-    WHEEL_ANIM_MODELS[profile.model] = { radius: model.wheelRadius, wheelbase: model.wheelbase };
-  }
-  for (const familyId of PARAMETRIC_CAR_FAMILIES) {
-    const family = VEHICLE_FAMILIES[familyId];
-    if (!family) continue;
-    MODELS[familyId] = buildParametricTrafficGeometry(familyId);
-    WHEEL_ANIM_MODELS[familyId] = { radius: family.wheelRadius, wheelbase: family.wheelbase };
+  const catalogs = [[TRAFFIC_TWO_WHEELERS, buildTwoWheelTrafficGeometry], [PARAMETRIC_CAR_FAMILIES, buildParametricTrafficGeometry]];
+  for (const [models, bake] of catalogs) for (const { id, wheelRadius: radius, wheelbase } of models) {
+    MODELS[id] = bake(id);
+    WHEEL_ANIM_MODELS[id] = { radius, wheelbase };
   }
   const CAP = MAXV + 16, MESH = {};
   const plateMaterial = createTrafficLicensePlateMaterial(), trafficPlateBatches = [];
@@ -466,20 +421,17 @@ export function createTraffic(env) {
     target = clamp(Math.round(candLane / LANE_PER_CAR), 6, Math.max(6, Math.round(MAXV * densK)));
   }
   function chooseType(e) {
-    const c = counts;
-    const room = k => (c[k] || 0) < CAPS[k];
     if (e.ped) {
       if (e.transit) return pickW([['apePick', 2], ['van', 1], ['vespa', 2]]);
       return pickW([['apeCrate', 2], ['apeFrutta', 2], ['apePick', 2], ['van', 2], ['delivery-minivan', 1.5], ['apeFood', 1.3], ['apeSfincione', 1.3], ['vespa', 2]]);
     }
-    const twoWheelChoices = profiles => profiles.map(profile => [profile.model, profile.spawnWeight]);
-    if (e.cycleway) return pickW(twoWheelChoices(TWO_WHEEL_TRAFFIC_PROFILES.filter(profile => profile.cls === 4 || profile.cls === 5)));
+    if (e.cycleway) return pickW(CYCLEWAY_CHOICES);
     if (e.fast) {
       return pickW([
         ['panda', 12], ['punto', 11], ['smart', 3],
         ['city-micro', 4], ['modern-hatch', 9], ['compact-suv', 6], ['station-wagon', 5], ['urban-coupe', 4],
         ['taxi', 4], ['van', 4], ['delivery-minivan', 4],
-        ...twoWheelChoices(TWO_WHEEL_TRAFFIC_PROFILES.filter(profile => profile.cls === 0 && getTwoWheelModel(profile.model).category === 'motorcycle')),
+        ...FAST_MOTORCYCLE_CHOICES,
       ]);
     }
     const opts = [
@@ -488,7 +440,7 @@ export function createTraffic(env) {
       ['taxi', 5], ['van', e.w >= 3.5 ? 4.5 : 0], ['delivery-minivan', e.w >= 3.5 ? 3.5 : 0],
       ['vespa', 14], ['vespaB', 7],
       ['apePick', 2.2], ['apeCrate', 1.4], ['apeFrutta', 1.6], ['apeFood', 1.1], ['apeSfincione', 1.1],
-      ...twoWheelChoices(TWO_WHEEL_TRAFFIC_PROFILES),
+      ...TWO_WHEEL_CHOICES,
     ];   // the carrozze are not here: they run their own loop (tourPlan below)
     return pickW(opts);
   }

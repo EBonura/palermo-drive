@@ -1,6 +1,7 @@
 {
   "urban-scooter": {
     "id": "urban-scooter",
+    "traffic": { "spawnWeight": 3.2, "mass": 0.16 },
     "name": "Urban Scooter",
     "category": "scooter",
     "dimensions": [0.72, 1.14, 1.86],
@@ -39,6 +40,7 @@
   },
   "sport-scooter": {
     "id": "sport-scooter",
+    "traffic": { "spawnWeight": 1.8, "mass": 0.18 },
     "name": "Sport Scooter",
     "category": "scooter",
     "dimensions": [0.76, 1.18, 1.98],
@@ -77,6 +79,7 @@
   },
   "delivery-scooter": {
     "id": "delivery-scooter",
+    "traffic": { "spawnWeight": 1.1, "mass": 0.2 },
     "name": "Delivery Scooter",
     "category": "scooter",
     "dimensions": [0.84, 1.38, 2.08],
@@ -115,6 +118,7 @@
   },
   "naked-moto": {
     "id": "naked-moto",
+    "traffic": { "spawnWeight": 0.9, "mass": 0.24 },
     "name": "Naked Motorcycle",
     "category": "motorcycle",
     "dimensions": [0.80, 1.10, 2.08],
@@ -153,6 +157,7 @@
   },
   "sport-moto": {
     "id": "sport-moto",
+    "traffic": { "spawnWeight": 0.45, "mass": 0.23 },
     "name": "Sport Motorcycle",
     "category": "motorcycle",
     "dimensions": [0.74, 1.14, 2.12],
@@ -191,6 +196,7 @@
   },
   "classic-moto": {
     "id": "classic-moto",
+    "traffic": { "spawnWeight": 0.65, "mass": 0.25 },
     "name": "Classic Motorcycle",
     "category": "motorcycle",
     "dimensions": [0.82, 1.12, 2.16],
@@ -229,6 +235,7 @@
   },
   "city-bike": {
     "id": "city-bike",
+    "traffic": { "spawnWeight": 2.4, "mass": 0.12 },
     "name": "City Bicycle",
     "category": "bicycle",
     "dimensions": [0.62, 1.08, 1.78],
@@ -267,6 +274,7 @@
   },
   "mountain-bike": {
     "id": "mountain-bike",
+    "traffic": { "spawnWeight": 1.2, "mass": 0.14 },
     "name": "Mountain Bicycle",
     "category": "bicycle",
     "dimensions": [0.74, 1.04, 1.84],
@@ -305,6 +313,7 @@
   },
   "trekking-bike": {
     "id": "trekking-bike",
+    "traffic": { "spawnWeight": 1.5, "mass": 0.13 },
     "name": "Trekking Bicycle",
     "category": "bicycle",
     "dimensions": [0.48, 1.02, 1.74],
@@ -343,6 +352,7 @@
   },
   "urban-e-scooter": {
     "id": "urban-e-scooter",
+    "traffic": { "spawnWeight": 2.4, "mass": 0.1 },
     "name": "Urban E-Scooter",
     "category": "e-scooter",
     "dimensions": [0.44, 1.14, 1.08],
@@ -381,6 +391,7 @@
   },
   "commuter-e-scooter": {
     "id": "commuter-e-scooter",
+    "traffic": { "spawnWeight": 1.7, "mass": 0.12 },
     "name": "Commuter E-Scooter",
     "category": "e-scooter",
     "dimensions": [0.52, 1.24, 1.22],
