@@ -40,6 +40,7 @@ import { QUALITY } from '../mobile.js';
 import { vp } from '../viewport.js';
 import { createCameraClear } from '../camera-clear.js';   // the chase camera stays under tunnel roofs, gate vaults and flyover decks
 import { sfx } from '../sfx.js';
+import { createElement } from '../ui/components.js';
 
 const PI = Math.PI, TAU = PI * 2;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -603,12 +604,12 @@ export function createVehicle(env) {
   }
 
   // ---------- nitro bar (own DOM element, outside the HUD corners) ----------
-  const nosEl = document.createElement('div');
-  nosEl.className = 'nosbar'; nosEl.hidden = true;
+  const nosEl = createElement('div', 'nosbar');
+  nosEl.hidden = true;
   nosEl.innerHTML = '<span class="nosbar-l">NOS</span><span class="nosbar-t"><i></i><b></b></span>';
   document.body.appendChild(nosEl);
   const nosFill = nosEl.querySelector('i'), nosOver = nosEl.querySelector('b');
-  let nosShown = -1, overShown = -1, nosHidden = true;
+  let nosShown = -1, overShown = -1, nosHidden = true, nosFlags = 0;
 
   // ---------- camera ----------
   const camState = { mode: 0, init: false, pos: new THREE.Vector3() };
@@ -1251,9 +1252,13 @@ export function createVehicle(env) {
     if (q !== nosShown) { nosShown = q; nosFill.style.setProperty('--nos-fill', q); }
     const ov = Math.round(clamp((Math.max(aloft ? 1 : 0, car.nos) - 1) / (car.nosMax - 1), 0, 1) * 200) / 200;   // the overcharge from a stigghiola: a gold layer over the full bar
     if (ov !== overShown) { overShown = ov; nosOver.style.setProperty('--nos-fill', ov); nosEl.classList.toggle('over', ov > 0); }
-    nosEl.classList.toggle('on', car.nosAmt > 0.3);
-    nosEl.classList.toggle('low', car.nos < 0.15 && car.nosAmt < 0.3);
-    nosEl.classList.toggle('full', car.nos > 0.995);
+    const flags = (car.nosAmt > 0.3 ? 1 : 0) | (car.nos < 0.15 && car.nosAmt < 0.3 ? 2 : 0) | (car.nos > 0.995 ? 4 : 0);
+    if (flags !== nosFlags) {
+      const changed = flags ^ nosFlags; nosFlags = flags;
+      if (changed & 1) nosEl.classList.toggle('on', !!(flags & 1));
+      if (changed & 2) nosEl.classList.toggle('low', !!(flags & 2));
+      if (changed & 4) nosEl.classList.toggle('full', !!(flags & 4));
+    }
     return car.onFoot ? _actorPosition.set(car.x, groundY(car.x, car.z) + (car.deck || 0), car.z) : g.position;
   }
   let smokeAcc = 0;
