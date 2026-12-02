@@ -859,7 +859,7 @@ function build(env) {
   }
 
   const night = createNightLife({ env, say, groundAt, findSpot, isNight, worldOn, driverPos });
-  // Ganci, the shrines of Santa Rosalia and the night cornetto kiosks (src/friend-stops.js); they share the drawing helpers and the nitro treat of the vendors above
+  // Manci, the shrines of Santa Rosalia and the night cornetto kiosks (src/friend-stops.js); they share the drawing helpers and the nitro treat of the vendors above
   const friend = worldOn() ? createFriendStops({ env, scene, car, game, pedestrians, walls2d, groundAt, hud, toast, burst, T, say, isNight, busy: () => !!S.ev, speed, driverPos, makeBeacon, addMarker, dropMarker, buildKiosk, nitroTreat, std, glowTex }) : null;
   const wanderer = worldOn() ? createWanderer({ env, car, pedestrians, params, scene }) : null;   // the Sicilian Wanderer, a likeness cameo standing in the Vucciria (src/wanderer.js)
   X.wanderer = wanderer;   // src/job-wanderer.js

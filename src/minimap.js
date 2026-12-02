@@ -46,7 +46,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
 
   // Every marker is drawn with the icons the big map uses too (src/map-icons.js). A marker says which with `icon`; the older ones that only give a
   // shape are read as: diamond a pickup, target where to go now, cross a SUCA tag, ring another player. One with neither is a plain dot.
-  const NO_RIM = new Set(['granita', 'grill', 'ganci', 'shrine', 'friend', 'arrotino', 'dump']);   // places that stay put: on the map when they are near, not pinned to the rim from far away (a dozen stalls round the rim said nothing)
+  const NO_RIM = new Set(['granita', 'grill', 'manci', 'shrine', 'friend', 'arrotino', 'dump']);   // places that stay put: on the map when they are near, not pinned to the rim from far away (a dozen stalls round the rim said nothing)
   const SHAPE_ICON = { diamond: 'pickup', target: 'target', cross: 'suca', ring: 'player', tape: 'tape' };
   function drawMarker(x, y, m, off, rs) {
     const kind = m.icon || SHAPE_ICON[m.shape], color = m.color || '#e8559a';

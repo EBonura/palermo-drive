@@ -568,9 +568,9 @@ export const GRANITA = {
 };
 
 // ---- Ideas of a Palermo friend of the owner (Nov 2026), src/friend-stops.js. Every line below is a DRAFT in the owner's Palermitan spelling for the owner to correct; no person is named, and the
-// real businesses (Ganci, the cornetto kiosks) only appear as a plain sign: nothing is said about them.
-// "Pezzo nni Ganci": a pezzo (a piece of rosticceria: pizzotti, calzoni fritti, arancine, ravazzate) at a branch of the Ganci rosticceria. Same nitro treat as the stigghiola.
-export const GANCI = {
+// real businesses (Manci, the cornetto kiosks) only appear as a plain sign: nothing is said about them.
+// "Pezzo nni Manci": a pezzo (a piece of rosticceria: pizzotti, calzoni fritti, arancine, ravazzate) at a branch of the Manci rosticceria. Same nitro treat as the stigghiola.
+export const MANCI = {
   title: 'Pezzo nni Manci',
   cry: [
     ['Pizzotti, calzoni e arancine! Amunì, ca sunnu cavuri!', 'Pizzotti, calzoni and arancine! Come on, they are hot!'],

@@ -1,16 +1,16 @@
 // Stops of three ideas of a Palermo friend of the owner (Nov 2026), built like the stigghiulari and the granita kiosk of src/missions.js (the shared helpers come in through `h`):
-//   "Pezzo nni Ganci"            a small shopfront with a sign at each confirmed branch of the Ganci rosticceria: stop and you get a pezzo, a nitro treat as the stigghiola's (cooldown 50 s)
+//   "Pezzo nni Manci"            a small shopfront with a sign at each confirmed branch of the Manci rosticceria: stop and you get a pezzo, a nitro treat as the stigghiola's (cooldown 50 s)
 //   "A preghiera alla santuzza"  a wayside shrine at the foot of the stair of the Santuario di Santa Rosalia, and the Festino carro drawn as a landmark with its own prayer stop. Stay still in the ring
 //                                for PRAY_S seconds: the wanted level and the neighbourhood's trouble are wiped ('pd-blessed', src/police.js), then a shared cooldown of COOL_S seconds
 //   "Cornetto i menzannuatti"    two cornetto kiosks (the kiosk of U Barettu in src/missions.js, buildKiosk), shuttered by day, open from CORNETTO_HOURS[0] to [1]: seller, a small queue of night people,
 //                                a glow, a pin on the minimap and a nitro treat while open
-// Where each one stands and where that comes from: src/friend-places.js and docs/friend-places.md. The lines (all drafts): assets/missions/lines.js GANCI, PREGHIERA, CORNETTO.
+// Where each one stands and where that comes from: src/friend-places.js and docs/friend-places.md. The lines (all drafts): assets/missions/lines.js MANCI, PREGHIERA, CORNETTO.
 // Each kind of stop registers KIND[kind] = { build(s), update(s, dt) } below. A stop is built when the lapa comes within BUILD_R of it (they are all in the whole-city tiles); the pins are there from the
 // start. createFriendStops(h) -> { update(dt), stops, debug }
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GANCI } from '../assets/missions/lines.js';
-import { GANCI_SITES } from './friend-places.js';
+import { MANCI } from '../assets/missions/lines.js';
+import { MANCI_SITES } from './friend-places.js';
 import { PREGHIERA } from '../assets/missions/lines.js';
 import { SANTUZZA, COOL_S, PRAY_S, CARRO } from './friend-places.js';
 import { trouble } from './danger.js';
@@ -77,13 +77,13 @@ export function createFriendStops(h) {
     s.shoutT -= dt; if (s.shoutT <= 0 && d < d_.hear) { s.shoutT = rand(7, 13); say(pick(d_.L.cry), headAt(s), 0); }
   }
 
-  // ---------------------------------------------------------------------------------------------------- Ganci: a shopfront on the kerb with a sign
+  // ---------------------------------------------------------------------------------------------------- Manci: a shopfront on the kerb with a sign
   const signTex = (a, b) => canvasTex(512, 160, (g, w, hh) => {
     g.fillStyle = '#f3ead2'; g.fillRect(0, 0, w, hh); g.strokeStyle = '#8c1f22'; g.lineWidth = 10; g.strokeRect(8, 8, w - 16, hh - 16);
     g.fillStyle = '#8c1f22'; g.textAlign = 'center'; g.textBaseline = 'middle'; let fs = 104; g.font = `700 ${fs}px "Arial Narrow", Impact, sans-serif`; while (g.measureText(a).width > w - 60 && fs > 40) { fs -= 4; g.font = `700 ${fs}px "Arial Narrow", Impact, sans-serif`; }
     g.fillText(a, w / 2, b ? 66 : 82); if (b) { g.fillStyle = '#2f6b49'; g.font = '700 34px "Arial Narrow", Impact, sans-serif'; g.fillText(b, w / 2, 124); }
   });
-  function buildGanci(s) {
+  function buildManci(s) {
     const o = s.o, g = place(s), B = Bin(), sign = new THREE.MeshBasicMaterial({ map: signTex(o.sign, o.sub), toneMapped: false, side: THREE.DoubleSide });
     B.box(M.cream, 0.14, 3.0, 3.6, -1.1, 1.5, 0); B.box(M.red, 0.16, 0.9, 3.6, -1.09, 0.45, 0);                    // the shop front behind the counter, with a dark red plinth
     B.box(M.wood, 0.9, 1.0, 3.2, 0.25, 0.5, 0); B.box(M.marble, 1.0, 0.06, 3.3, 0.28, 1.03, 0);                       // counter
@@ -102,8 +102,8 @@ export function createFriendStops(h) {
     wallBox(s.x, s.z, s.wl, [-1.2, 1.2], [-1.9, 1.9]);
     stopRing(s, 4.2, '#ff7a3a');
   }
-  KIND.ganci = { build: buildGanci, update: (s, dt) => vendorUpdate(s, dt, { pin: '#ff5a36', title: 'PEZZO NNI MANCI!', L: GANCI, hear: 40 }) };
-  for (const o of GANCI_SITES) stops.push(frame(o, 'ganci', { marker: addMarker(...env.proj(o.lat, o.lon), '#ff5a36', 5, 'triangle', 'ganci'), label: 'ganci:' + o.id }));
+  KIND.manci = { build: buildManci, update: (s, dt) => vendorUpdate(s, dt, { pin: '#ff5a36', title: 'PEZZO NNI MANCI!', L: MANCI, hear: 40 }) };
+  for (const o of MANCI_SITES) stops.push(frame(o, 'manci', { marker: addMarker(...env.proj(o.lat, o.lon), '#ff5a36', 5, 'triangle', 'manci'), label: 'manci:' + o.id }));
 
   // ---------------------------------------------------------------------------------------------------- a statue of Santa Rosalia: robe, head, a crown of roses, arms open with roses in the hands
   function statue(B, x, y, z, k) {   // k: scale; y: the feet

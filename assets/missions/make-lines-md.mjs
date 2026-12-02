@@ -35,7 +35,7 @@ pairs('### cries', L.POLLANCHE.cry); pairs('### when serving', L.POLLANCHE.serve
 out.push('## U Barettu (granita kiosk, Piazza Valdesi in Mondello, needs ?world=1)', '');
 pairs('### cries', L.GRANITA.cry); pairs('### when serving', L.GRANITA.serve); pairs('### the driver after the granita', L.GRANITA.driver); pairs('### the toast', [L.GRANITA.toast]);
 out.push('## "Pezzo nni Manci" (the branches shown as Manci, src/friend-places.js; drafts for the owner)', '');
-pairs('### cries', L.GANCI.cry); pairs('### when serving', L.GANCI.serve); pairs('### the driver after the pezzo', L.GANCI.driver); pairs('### the toast', [L.GANCI.toast]);
+pairs('### cries', L.MANCI.cry); pairs('### when serving', L.MANCI.serve); pairs('### the driver after the pezzo', L.MANCI.driver); pairs('### the toast', [L.MANCI.toast]);
 out.push('## "A preghiera alla Santuzza" (the shrine of the Santuario and the Festino carro; drafts)', '');
 pairs('### what the driver says while praying', L.PREGHIERA.pray); pairs('### after the blessing', L.PREGHIERA.amen); pairs('### while the cooldown runs', [L.PREGHIERA.cool]);
 pairs('### the toast when there was something to forgive', [[L.PREGHIERA.toastDone[0], L.PREGHIERA.toastDone[1][0] + ' / ' + L.PREGHIERA.toastDone[1][1]]]); pairs('### the toast when there was nothing', [[L.PREGHIERA.toastNone[0], L.PREGHIERA.toastNone[1][0] + ' / ' + L.PREGHIERA.toastNone[1][1]]]);
