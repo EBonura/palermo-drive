@@ -2,7 +2,7 @@ import S from '../assets/ui/menu-messages.json' with { type: 'json' };
 import controlHints from '../assets/ui/control-hints.json' with { type: 'json' };
 import { OPTS, OPT_TABS, LANG_OPT, applyStoredSettings, readSavedSettings, saveSettings,
   settingRowMarkup, settingChoicesMarkup, bindSettingRows } from './ui/settings.js';
-import { directionKeys, garagePanelMarkup, MENU_KEYS, moveMenuFocus, visibleControls, logoSVG, mainMenuMarkup, menuMarkup, MENU_CHEVRON as CHEV, welcomeMarkup, startScreenMarkup } from './ui/menu.js';
+import { directionKeys, garagePanelMarkup, MENU_KEYS, moveMenuFocus, visibleControls, logoSVG, mainMenuMarkup, menuMarkup, MENU_CHEVRON as CHEV, welcomeMarkup, startScreenMarkup, bindNameInput as attachNameInput, fitCardZoom, stationSummary, startListMarkup } from './ui/menu.js';
 import { UI, setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
 import { zoneOutline, trouble, TUNE } from './danger.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
@@ -617,7 +617,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
     {   // the station switch in Options: the line under it is about the chosen station, in the language shown, with IN ONDA while it is the one playing
       const stn = STATIONS.find(x => x.id === st.radioStation) || STATIONS[0];   // the chosen one, by the setting (the radio may still be on its way to it)
       const d = screens.options.querySelector('.pd-stdesc'), air = screens.options.querySelector('.pd-stair');
-      if (d) d.textContent = `${stn.name} · ${stn.sub[i]} · ${stn.trackCount} ${i ? 'tracks' : 'brani'}`;
+      if (d) d.textContent = stationSummary(stn, i);
       if (air) air.hidden = !(v && v.station === stn.id && playing);
     }
   }
@@ -657,22 +657,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
 
   // ---- the player's name (Options): the same store as the Garage, and the button that opens the name card of src/online/online.js ----
   const nameIn = screens.options.querySelector('.pd-namein');
-  function bindNameInput(input) {
-    const save = () => {
-      const name = cleanName(input.value);
-      if (name && name !== readName()) writeName(name);
-      input.value = readName();
-    };
-    input.addEventListener('change', save);
-    input.addEventListener('keydown', e => {
-      if (e.key !== 'Enter' && e.key !== 'Escape') return;
-      e.preventDefault();
-      e.stopPropagation();
-      if (e.key === 'Enter') save(); else input.value = readName();
-      input.blur();
-    });
-    return save;
-  }
+  const bindNameInput = input => attachNameInput(input, { cleanName, readName, writeName });
   const saveName = bindNameInput(nameIn);
   const syncName = () => { if (document.activeElement !== nameIn) nameIn.value = readName(); };
   addEventListener('pd-name', syncName);
@@ -730,12 +715,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
   // The welcome panel always shows all of itself: when its rows are taller than the room it has, the whole panel is zoomed down until they fit (text, switches and Parti together),
   // never scrolled under Parti. Measured after every render and on every resize (the phone turning, the browser bars sliding).
   const welCard = W.querySelector('.pd-wel');
-  function fitWelcome() {
-    if (cur !== 'welcome') return;
-    welCard.style.zoom = '';
-    const need = welCard.scrollHeight, have = welCard.clientHeight;
-    if (need > have + 1) welCard.style.zoom = Math.max(0.5, have / need).toFixed(3);
-  }
+  function fitWelcome() { if (cur === 'welcome') fitCardZoom(welCard); }
   addEventListener('pd-viewport', () => setTimeout(fitWelcome, 30));
   function renderWelcome() {
     const i = lang === 'it' ? 0 : 1, v = VEHICLES.find(x => x.id === garage.type) || VEHICLES[0];
@@ -744,7 +724,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
     W.querySelector('.pd-welveh').textContent = i ? v.name_en : v.name_it;
     const stn = STATIONS.find(x => x.id === st.radioStation) || STATIONS[0];   // the radio switch, and what the station is
     for (const b of W.querySelectorAll('.pd-welst3 button')) setPressed(b, b.dataset.st === stn.id);
-    W.querySelector('.pd-welradnote').textContent = `${stn.name} · ${stn.sub[i]} · ${stn.trackCount} ${i ? 'tracks' : 'brani'}`;
+    W.querySelector('.pd-welradnote').textContent = stationSummary(stn, i);
     syncWelNet();
   }
 
@@ -833,10 +813,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
   function renderList() {
     if (!listDone) {
       listDone = true;
-      const by = new Map(QX.map(q => [q.name, []])); SP.forEach((s, i) => by.get(s.q)?.push([s, i]));
-      const order = QX.map((q, i) => [q, i]).sort((a, b) => (a[0].x * a[0].x + a[0].z * a[0].z) - (b[0].x * b[0].x + b[0].z * b[0].z));
-      startBox.innerHTML = order.map(([q, i]) => actionMarkup('pd-qh', `data-pt="q:${i}"`, `<span class="pd-in">${esc(q.name)}</span>${CHEV}`)
-        + by.get(q.name).map(([s, j]) => actionMarkup('pd-poi', `data-pt="s:${j}"`, `<span class="pd-in">${esc(s.name)}</span>`)).join('')).join('');
+      startBox.innerHTML = startListMarkup(QX, SP, { actionMarkup, escape: esc, chevron: CHEV });
     }
     lastFocus.start = startBox.querySelector('[data-pt]');
   }

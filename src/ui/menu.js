@@ -164,6 +164,49 @@ export function startScreenMarkup({ backButton }) {
     <div class="pd-sl pd-card"><div class="pd-stack pd-liveries pd-startlist"></div></div>`;
 }
 
+export function bindNameInput(input, { cleanName, readName, writeName, signal } = {}) {
+  const save = () => {
+    const name = cleanName(input.value);
+    if (name && name !== readName()) writeName(name);
+    input.value = readName();
+  };
+  const opts = signal ? { signal } : undefined;
+  input.addEventListener('change', save, opts);
+  input.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === 'Enter') save(); else input.value = readName();
+    input.blur();
+  }, opts);
+  return save;
+}
+
+export function fitCardZoom(card) {
+  card.style.zoom = '';
+  const need = card.scrollHeight, have = card.clientHeight;
+  if (need > have + 1) card.style.zoom = Math.max(0.5, have / need).toFixed(3);
+}
+
+export function stationSummary(station, langIndex) {
+  return `${station.name} · ${station.sub[langIndex]} · ${station.trackCount} ${langIndex ? 'tracks' : 'brani'}`;
+}
+
+export function startListMarkup(quarters, spots, { actionMarkup, escape, chevron = MENU_CHEVRON }) {
+  const byQuarter = new Map(quarters.map(q => [q.name, []]));
+  spots.forEach((spot, index) => byQuarter.get(spot.q)?.push([spot, index]));
+  const order = quarters.map((q, index) => [q, index]).sort((a, b) => (a[0].x ** 2 + a[0].z ** 2) - (b[0].x ** 2 + b[0].z ** 2));
+  return order.map(([q, index]) => actionMarkup('pd-qh', `data-pt="q:${index}"`, `<span class="pd-in">${escape(q.name)}</span>${chevron}`)
+    + byQuarter.get(q.name).map(([spot, spotIndex]) => actionMarkup('pd-poi', `data-pt="s:${spotIndex}"`, `<span class="pd-in">${escape(spot.name)}</span>`)).join('')).join('');
+}
+
+export function localizeTree(root, messages, pick) {
+  for (const element of root.querySelectorAll('[data-k]')) {
+    const value = messages[element.dataset.k];
+    if (value !== undefined) element.textContent = pick(value);
+  }
+}
+
 export const directionKeys = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
 export const visibleControls = (root, selector) => [...root.querySelectorAll(selector)].filter(element => element.offsetParent !== null);
 

@@ -253,16 +253,18 @@ export function createSuca({ scene, mapMarkers, world = null, getVolume = () => 
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.setDrawRange(0, 0);
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 1e5); // vertices move: never cull the one mesh
-  const mat = new THREE.MeshLambertMaterial({ map: makeAtlas(), vertexColors: true, transparent: true, premultipliedAlpha: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mat = new THREE.MeshLambertMaterial({ map: null, vertexColors: true, transparent: true, premultipliedAlpha: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   dissolve(mat);
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.name = 'suca'; mesh.renderOrder = 2; mesh.frustumCulled = false;
+  mesh.name = 'suca'; mesh.renderOrder = 2; mesh.frustumCulled = false; mesh.visible = false;
   scene.add(mesh);
 
   // every live tag back into the buffers (a tile came or went)
   function rebuild() {
     dirty = false;
     if (L.length > CAP) L.length = CAP;
+    if (L.length && !mat.map) { mat.map = makeAtlas(); mat.needsUpdate = true; }
+    mesh.visible = L.length > 0;
     for (let i = 0; i < L.length; i++) {
       const t = L[i]; fx(i, t.pop === undefined ? -1 : t.pop); cell(i);
       for (let k = 0; k < 4; k++) { nor.set([t.nx, 0, t.nz], i * 12 + k * 3); col.set([1, 1, 1], i * 12 + k * 3); }

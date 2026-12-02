@@ -1,7 +1,7 @@
 import messages from '../../assets/ui/menu-messages.json' with { type: 'json' };
 import { getLang, one } from '../lang.js';
 import { createScreenGate, sharedResources } from '../resource-manager.js';
-import { directionKeys, mainMenuMarkup, MENU_KEYS, moveMenuFocus, visibleControls } from './menu.js';
+import { directionKeys, localizeTree, mainMenuMarkup, MENU_KEYS, moveMenuFocus, visibleControls } from './menu.js';
 
 const script = document.querySelector('script[data-game-entry]');
 const loading = document.getElementById('loading');
@@ -31,9 +31,7 @@ if ([...query.keys()].some(key => !['lang', 'touch', 'p2p', 'fixres'].includes(k
   const screen = document.createElement('section');
   screen.className = 'pd-screen pd-s-menu on';
   screen.innerHTML = mainMenuMarkup(key => `<span class="pd-in" data-k="${key}"></span>`);
-  function localizeMenu() {
-    for (const element of screen.querySelectorAll('[data-k]')) element.textContent = one(messages[element.dataset.k]);
-  }
+  const localizeMenu = () => localizeTree(screen, messages, one);
   localizeMenu();
   screen.querySelector('[data-garage]').hidden = false;
   menu.append(screen);

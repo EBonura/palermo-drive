@@ -11,7 +11,7 @@ import { getLang } from '../lang.js';
 import { createScreenGate, sharedResources } from '../resource-manager.js';
 import { cleanName, formatWallet, garage, readName, VEHICLES, writeName, writeOffline } from '../vehicles/garage.js';
 import { actionMarkup, setPressed } from './components.js';
-import { directionKeys, MENU_CHEVRON, MENU_KEYS, moveMenuFocus, startScreenMarkup, visibleControls, welcomeMarkup } from './menu.js';
+import { bindNameInput, directionKeys, fitCardZoom, MENU_CHEVRON, MENU_KEYS, moveMenuFocus, startListMarkup, startScreenMarkup, stationSummary, visibleControls, welcomeMarkup } from './menu.js';
 import { applyStoredSettings, DEFAULT_SETTINGS, OPTS, readSavedSettings, saveSettings, settingChoicesMarkup } from './settings.js';
 
 const LAT0 = 38.11572, LON0 = 13.36126;
@@ -186,10 +186,7 @@ export function openStartupDrive({ host, onBack, onGarage, onLaunch }) {
   }
 
   function fitWelcome() {
-    if (closed || active !== 'welcome' || inGarage) return;
-    welCard.style.zoom = '';
-    const need = welCard.scrollHeight, have = welCard.clientHeight;
-    if (need > have + 1) welCard.style.zoom = Math.max(0.5, have / need).toFixed(3);
+    if (!closed && active === 'welcome' && !inGarage) fitCardZoom(welCard);
   }
 
   function renderWelcome() {
@@ -203,25 +200,12 @@ export function openStartupDrive({ host, onBack, onGarage, onLaunch }) {
     welScreen.querySelector('.pd-welveh').textContent = i ? v.name_en : v.name_it;
     const stn = STATIONS.find(x => x.id === settings.radioStation) || STATIONS[0];
     for (const b of welScreen.querySelectorAll('.pd-welst3 button')) setPressed(b, b.dataset.st === stn.id);
-    welScreen.querySelector('.pd-welradnote').textContent = `${stn.name} · ${stn.sub[i]} · ${stn.trackCount} ${i ? 'tracks' : 'brani'}`;
+    welScreen.querySelector('.pd-welradnote').textContent = stationSummary(stn, i);
     syncWelNet();
     startMap?.applyLang();
   }
 
-  function saveName() {
-    const name = cleanName(welName.value);
-    if (name && name !== readName()) writeName(name);
-    welName.value = readName();
-  }
-
-  welName.addEventListener('change', saveName, { signal });
-  welName.addEventListener('keydown', e => {
-    if (e.key !== 'Enter' && e.key !== 'Escape') return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.key === 'Enter') saveName(); else welName.value = readName();
-    welName.blur();
-  }, { signal });
+  const saveName = bindNameInput(welName, { cleanName, readName, writeName, signal });
 
   for (const b of welScreen.querySelectorAll('.pd-welst3 button')) {
     b.addEventListener('click', () => {
@@ -253,11 +237,7 @@ export function openStartupDrive({ host, onBack, onGarage, onLaunch }) {
     if (listDone) return;
     listDone = true;
     const { quarters, spots } = getPlaces();
-    const by = new Map(quarters.map(q => [q.name, []]));
-    spots.forEach((s, i) => by.get(s.q)?.push([s, i]));
-    const order = quarters.map((q, i) => [q, i]).sort((a, b) => (a[0].x ** 2 + a[0].z ** 2) - (b[0].x ** 2 + b[0].z ** 2));
-    startBox.innerHTML = order.map(([q, i]) => actionMarkup('pd-qh', `data-pt="q:${i}"`, `<span class="pd-in">${esc(q.name)}</span>${MENU_CHEVRON}`)
-      + by.get(q.name).map(([s, j]) => actionMarkup('pd-poi', `data-pt="s:${j}"`, `<span class="pd-in">${esc(s.name)}</span>`)).join('')).join('');
+    startBox.innerHTML = startListMarkup(quarters, spots, { actionMarkup, escape: esc, chevron: MENU_CHEVRON });
   }
 
   function setStartView(view) {

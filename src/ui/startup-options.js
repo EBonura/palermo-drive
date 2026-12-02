@@ -1,6 +1,7 @@
 import messages from '../../assets/ui/menu-messages.json' with { type: 'json' };
 import { getLang, one, setLang } from '../lang.js';
 import { Component, UI, actionMarkup } from './components.js';
+import { localizeTree } from './menu.js';
 import { DEFAULT_SETTINGS, OPTS, OPT_TABS, applyStoredSettings, bindSettingRows, readSavedSettings, saveSettings, settingRowMarkup } from './settings.js';
 
 const runtimeOptions = new Set(['radio', 'radioStation', 'timeNow']);
@@ -42,7 +43,7 @@ export function openStartupOptions({ host, onBack, onRuntime }) {
   }
   const sync = bindSettingRows(screen, options, option => option.key === 'lang' ? getLang() : settings[option.key]);
   function localize() {
-    for (const element of screen.querySelectorAll('[data-k]')) element.textContent = one(messages[element.dataset.k]);
+    localizeTree(screen, messages, one);
     screen.querySelector('[data-runtime-options]').textContent = one(['Tutte le opzioni', 'All settings']);
   }
   function setOption(key, value) {
