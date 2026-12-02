@@ -127,7 +127,9 @@ fn clean_name(raw: &str) -> Option<Option<String>> {
     Some(if n == 0 { None } else { Some(out) })
 }
 
-pub fn parse(body: &[u8]) -> Option<Vec<(&'static str, Val)>> {
+pub type Row = Vec<(&'static str, Val)>;
+
+pub fn parse(body: &[u8]) -> Option<Row> {
     let r: Raw = serde_json::from_slice(body).ok()?;
     if r.v != 1 {
         return None;

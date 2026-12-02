@@ -1,8 +1,8 @@
 // BigQuery over its REST API, as the service's own account. There is no key: on Cloud Run the access token comes from the metadata server and lives in memory for under an hour.
-// Rows go in with a DML INSERT whose values are query parameters (the statement text is fixed, no value is ever spliced into it). That path is free for this volume:
+// Rows go in with a DML INSERT whose values are query parameters (the statement text holds only column and parameter names, no value is ever spliced into it); one statement writes a whole batch of rows (batch.rs). That path is free for this volume:
 // the first 1 TiB of query processing a month costs nothing, and every query here is capped at 20 MB billed (maximumBytesBilled), so a statement that scanned more would fail instead of costing.
 // Legacy streaming inserts and the Storage Write API over REST are paid, so they are not used.
-use crate::report::Val;
+use crate::report::{Row, Val};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
@@ -54,21 +54,29 @@ impl Bq {
         Some(v)
     }
 
-    pub async fn insert(&self, row: &[(&'static str, Val)]) -> bool {
+    // all rows in one statement: they are stored together or not at all. Every row has the same columns in the same order (report::parse).
+    pub async fn insert(&self, rows: Vec<Row>) -> bool {
         if let Some(path) = &self.dev_sink {
-            return dev_append(path, row);
+            return rows.iter().all(|r| dev_append(path, r));
         }
-        let cols: Vec<&str> = row.iter().map(|(k, _)| *k).collect();
-        let sql = format!("INSERT INTO `{}` (ts, {}) VALUES (CURRENT_TIMESTAMP(), {})", self.table, cols.join(", "), cols.iter().map(|c| format!("@{c}")).collect::<Vec<_>>().join(", "));
-        let params = row
+        let cols: Vec<&str> = rows[0].iter().map(|(k, _)| *k).collect();
+        let tuples: Vec<String> = (0..rows.len()).map(|i| format!("(CURRENT_TIMESTAMP(), {})", cols.iter().map(|c| format!("@p{i}_{c}")).collect::<Vec<_>>().join(", "))).collect();
+        let sql = format!("INSERT INTO `{}` (ts, {}) VALUES {}", self.table, cols.join(", "), tuples.join(", "));
+        let params = rows
             .iter()
-            .map(|(k, v)| match v {
-                Val::S(s) => json!({ "name": k, "parameterType": { "type": "STRING" }, "parameterValue": { "value": s } }),
-                Val::I(i) => json!({ "name": k, "parameterType": { "type": "INT64" }, "parameterValue": { "value": i.map(|x| x.to_string()) } }),
+            .enumerate()
+            .flat_map(|(i, row)| {
+                row.iter().map(move |(k, v)| {
+                    let name = format!("p{i}_{k}");
+                    match v {
+                        Val::S(s) => json!({ "name": name, "parameterType": { "type": "STRING" }, "parameterValue": { "value": s } }),
+                        Val::I(n) => json!({ "name": name, "parameterType": { "type": "INT64" }, "parameterValue": { "value": n.map(|x| x.to_string()) } }),
+                    }
+                })
             })
             .collect();
         match self.query(&sql, params).await {
-            Some(v) => v["numDmlAffectedRows"].as_str() == Some("1"),
+            Some(v) => v["numDmlAffectedRows"].as_str() == Some(&rows.len().to_string()),
             None => false,
         }
     }
@@ -85,7 +93,7 @@ impl Bq {
 }
 
 // local testing only (JOINLOG_DEV_SINK set): one JSON line per row instead of BigQuery
-fn dev_append(path: &str, row: &[(&'static str, Val)]) -> bool {
+fn dev_append(path: &str, row: &Row) -> bool {
     use std::io::Write;
     let mut o = serde_json::Map::new();
     for (k, v) in row {

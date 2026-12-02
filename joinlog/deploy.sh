@@ -117,8 +117,9 @@ done
 
 # The daily caps default to 20000 rows and 60000 requests, and the budget in the usage line above is 5 GBP: the values the running service was set to by hand on 1 Dec 2026 (owner), so a redeploy keeps them.
 # Cloud Run: smallest practical size, one instance at most and none kept warm, request-based billing (no --no-cpu-throttling), a short timeout, public (the game is the caller; the service checks Origin itself).
+# Concurrency 80: requests that arrive together wait for one shared write (src/batch.rs), so they must be inside the instance at the same time.
 "${G[@]}" run deploy "$SERVICE" --source="$HERE" --region="$REGION" --service-account="$SA" --allow-unauthenticated \
-  --execution-environment=gen1 --cpu=1 --memory=128Mi --concurrency=1 --min-instances=0 --max-instances=1 --timeout=15 --cpu-throttling \
+  --execution-environment=gen1 --cpu=1 --memory=128Mi --concurrency=80 --min-instances=0 --max-instances=1 --timeout=15 --cpu-throttling \
   --set-env-vars="^@^PROJECT=$PROJECT@DATASET=$DATASET@TABLE=$TABLE@LOCATION=$REGION@ORIGINS=$ORIGINS@DAILY_ROWS=${DAILY_ROWS:-20000}@DAILY_REQS=${DAILY_REQS:-60000}"   # (@ between the variables: ORIGINS holds commas)
 # Request logs hold the caller's address, so this service's logs are not kept at all.
 FILTER="resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"$SERVICE\""

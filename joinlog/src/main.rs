@@ -1,5 +1,6 @@
 // Palermo Drive play log: one endpoint, POST /e, that appends a small report to a BigQuery table. See README.md.
 // It never returns data, never logs (no request, address or body is printed anywhere) and keeps no address: the rate limiter works on salted hashes that live in memory only.
+mod batch;
 mod bq;
 mod report;
 
@@ -114,9 +115,28 @@ struct Day {
     retry: Option<Instant>,
 }
 
+impl Day {
+    // one row of today's allowance, counted before the row is written: batches only ever hold rows that were taken here, so the table cannot pass `cap`
+    fn take(&mut self, cap: u64) -> bool {
+        if self.rows >= cap {
+            return false;
+        }
+        self.rows += 1;
+        true
+    }
+
+    // a row that was not stored gives its place back (only if the day has not rolled over meanwhile: a new day is counted from the table)
+    fn give_back(&mut self, day: u64) {
+        if self.day == day {
+            self.rows = self.rows.saturating_sub(1);
+        }
+    }
+}
+
 struct App {
     cfg: Cfg,
-    bq: bq::Bq,
+    bq: Arc<bq::Bq>,
+    batcher: batch::Batcher,
     lim: Mutex<Limits>,
     day: tokio::sync::Mutex<Day>,
 }
@@ -160,10 +180,10 @@ async fn handle(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<Sock
     if !app.lim.lock().unwrap().write_slot() {
         return StatusCode::TOO_MANY_REQUESTS;
     }
+    let t = today();
     {
         // the day's row allowance: counted from the table itself when an instance starts, so a restart cannot reset it
         let mut d = app.day.lock().await;
-        let t = today();
         if d.day != t {
             *d = Day { day: t, rows: 0, seeded: false, retry: None };
         }
@@ -182,14 +202,14 @@ async fn handle(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<Sock
                 }
             }
         }
-        if d.rows >= app.cfg.daily_rows {
+        if !d.take(app.cfg.daily_rows) {
             return StatusCode::TOO_MANY_REQUESTS;
         }
-        d.rows += 1;
     }
-    if app.bq.insert(&row).await {
+    if app.batcher.store(row).await {
         StatusCode::NO_CONTENT
     } else {
+        app.day.lock().await.give_back(t);
         StatusCode::SERVICE_UNAVAILABLE
     }
 }
@@ -211,11 +231,16 @@ async fn main() {
     assert!(safe_name(&project) && safe_name(&dataset) && safe_name(&table));
     let cfg = Cfg {
         origins: env("ORIGINS").unwrap_or_else(|| "https://ebonura.github.io".into()).split(',').map(|s| s.trim().to_string()).collect(),
-        daily_rows: env("DAILY_ROWS").and_then(|v| v.parse().ok()).unwrap_or(3000),
-        daily_reqs: env("DAILY_REQS").and_then(|v| v.parse().ok()).unwrap_or(20_000),
+        daily_rows: env("DAILY_ROWS").and_then(|v| v.parse().ok()).unwrap_or(20_000),
+        daily_reqs: env("DAILY_REQS").and_then(|v| v.parse().ok()).unwrap_or(60_000),
     };
-    let bq = bq::Bq::new(project, dataset, table, env("LOCATION").unwrap_or_else(|| "europe-west8".into()), dev);
-    let app = Arc::new(App { cfg, bq, lim: Mutex::new(Limits::new(match (env("ADDR_BURST").and_then(|v| v.parse::<f64>().ok()), env("ADDR_PER_MIN").and_then(|v| v.parse::<f64>().ok())) {
+    let bq = Arc::new(bq::Bq::new(project, dataset, table, env("LOCATION").unwrap_or_else(|| "europe-west8".into()), dev));
+    let writer = bq.clone();
+    let batcher = batch::Batcher::start(move |rows| {
+        let bq = writer.clone();
+        async move { bq.insert(rows).await }
+    });
+    let app = Arc::new(App { cfg, bq, batcher, lim: Mutex::new(Limits::new(match (env("ADDR_BURST").and_then(|v| v.parse::<f64>().ok()), env("ADDR_PER_MIN").and_then(|v| v.parse::<f64>().ok())) {
         (Some(c), Some(r)) => Gate { cap: c, rate: r / 60.0 },
         _ => ADDR,
     })), day: tokio::sync::Mutex::new(Day { day: 0, rows: 0, seeded: false, retry: None }) });
@@ -228,6 +253,19 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_daily_row_allowance_is_never_passed_and_a_failed_row_gives_its_place_back() {
+        let mut d = Day { day: 7, rows: 0, seeded: true, retry: None };
+        assert_eq!((0..10).filter(|_| d.take(5)).count(), 5);
+        d.give_back(7);
+        assert!(d.take(5));
+        assert!(!d.take(5));
+        d.give_back(6); // another day: not counted
+        assert!(!d.take(5));
+        let mut full = Day { day: 7, rows: 20_000, seeded: true, retry: None };
+        assert!(!full.take(20_000)); // a restart that finds the table at the cap starts at the cap
+    }
 
     #[test]
     fn address_burst_then_refill() {
