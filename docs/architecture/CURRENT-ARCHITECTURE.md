@@ -2,6 +2,16 @@
 
 This audit describes the browser runtime on `feature/gameplay-e-diagnostica` as inspected on 2026-12-01. The source paths and symbols are the entry points for tracing behavior. See [the world format and bake notes](../TILES.md) for asset provenance and [the engine measurements](../PERF-ENGINE.md) for historical rendering experiments.
 
+## Consolidation phase 2 entry points
+
+- The world streamer owns the surveyed paths. The terrain worker receives clipped coordinate and offset views in a shared backing buffer. The sliced fallback reads the original tile paths and uses the same edge rasterizer, distance field and vertex writers. The city horizon and hill meshes share request and geometry disposal code in [context.js](../../src/context.js).
+- The traffic graph reuses a stamped routing workspace and priority queue across forward and reverse searches. The vehicle model catalogs carry the traffic records beside their model geometry, and the vehicle-contact module owns the projection and level rules shared by parked, moving and pedestrian contact.
+- The pedestrian atlas owner handles both procedural and LPC uploads. The vehicle batch builders write into final material buffers and retain their original vertex order. The vegetation catalog owns lookup and shared geometry for both scenery trees and props.
+- The wallet HUD owns hit rewards from payout through presentation. The mission engine owns objective and completion transitions, and the route guide provides the shared sampled-track code for races on land and water.
+- Street surfaces, wall streaks, prop debris and audio cues use JSON recipes. Their painters and audio operators preserve the original order of seeded draws and calls.
+
+The [consolidation measurements](PERFORMANCE-BASELINE.md#consolidation-phase-2) record scope, byte counts and paired checks.
+
 ## Boot and composition
 
 ```mermaid

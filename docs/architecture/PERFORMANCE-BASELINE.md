@@ -20,6 +20,77 @@ The runner reuses the current probes. It alternates fresh-process and primed-cac
 
 Pass the first summary as the optional second argument to [baseline-summary.mjs](../../tools/build/baseline-summary.mjs) when summarizing a candidate. The comparison flags repeated measurements that cross the threshold and whose observed ranges separate. A flag calls for a paired rerun. Overlapping ranges need more observations to establish equivalence. Thresholds start at 3% for frame P95 or startup and 5% for JS heap. Review draw calls, triangles, allocation traces and size separately.
 
+## Consolidation phase 2
+
+The comparison revision is `311a09f`, the published end of phase 1. Its production app is `app.17b66b0d79.js`. The microbenchmarks below use the original game inputs in memory and alternate execution order on the same host. Their timings describe the stated workloads.
+
+| Workload | Baseline | Phase 2 | Evidence |
+| --- | ---: | ---: | --- |
+| Index and clip terrain paths on 87 baked tiles | 5.38 ms | 3.34 ms | 25 paired batches. All coordinate and offset views match. |
+| Estimated retained path index data in that sample | 2,363,912 B | 489,160 B | Counts typed array bytes and eight bytes per retained reference. The terrain coordinates already belong to the tile. |
+| Transfer buffer allocations in that sample | 522 | 261 | Each packet transfers one backing store containing both views. Transferred byte count stays 1,972,584. |
+| Worker distance fields across 12 baked neighbourhoods | 36.57 ms | 36.44 ms | 25 paired batches. Median paired change +0.08 ms. Packed worker and sliced fallback results match the reference. |
+| Surface-mask Canvas fills across 12 baked tiles | 12,234 | 8,384 | All raised, hard and sand masks match byte for byte in Chrome. Batch medians 216.2 and 198.7 ms across nine pairs. |
+| Rebuild the distant hills around Quattro Canti or Mondello | 18.75 ms | 8.57 ms | 21 paired runs. The shared lifecycle and rolling height rows preserve mesh attributes, draw ranges and coverage. |
+| Route 1,000 forward and reverse query pairs | 1,333 ms | 945 ms | Exact routes across six access classes, 9,183 streamed nodes and 15,809 edges. A stamped workspace reuses the heap and score buffers. |
+| Build 128 stock vehicle previews | 273.8 ms | 138.2 ms | Alternating runs. Temporary deindexed geometries across eight sample builds fell from 480 to zero. All 490 full rig attribute digests match. |
+| Position objects across 2,960 pedestrian atlas uploads | 2,960 | 2 | Pixel data, coordinates, mip scheduling and atlas context restoration match. |
+| Road-edge probes in the 11-tile prop placement sample | 73,019 | 25,451 | 10,217 generated instances match with the deterministic mask fixture. |
+
+Other equivalence checks cover 14,185 wall, road name and spawn registrations across 30 baked tiles with a fixed roof sampler, 178 distant mesh fingerprints, all nine procedural street textures at three seeds, 39 seeded wall textures, 40,000 vehicle-contact traces, 37,500 mission steps and 35 seeded audio cue traces. The world and facade test harnesses use deterministic inputs where the normal tile arrival order can vary.
+
+### Cumulative source accounting
+
+The source scope is tracked JavaScript in `src/` and `assets/`, with diagnostics and the generated asset catalog excluded. Byte and physical line counts use LF. Tokens are TypeScript scanner tokens with trivia skipped. Decisions are AST conditionals, loop and case nodes, catch clauses and short-circuit operators. Dependencies count import and re-export sites, including dynamic imports.
+
+| Metric | Before phase 1 | Phase 1 `311a09f` | Phase 2 `2be092f` | Phase 2 change |
+| --- | ---: | ---: | ---: | ---: |
+| JavaScript files | 330 | 333 | 324 | −9 |
+| Physical lines | 89,615 | 89,382 | 89,439 | +57 |
+| JavaScript bytes | 7,030,731 | 6,961,658 | 6,932,426 | −29,232 |
+| Tokens | 1,030,898 | 1,018,848 | 1,012,055 | −6,793 |
+| Decisions | 36,183 | 36,026 | 35,870 | −156 |
+| Functions | 11,733 | 11,576 | 11,484 | −92 |
+| Classes | 28 | 28 | 28 | 0 |
+| Dependency sites | 1,251 | 1,286 | 1,288 | +2 |
+
+Across the affected files, phase 2 reduced 2,033,872 JavaScript bytes to 2,004,640 (1.44%) and 182,312 tokens to 175,519 (3.73%). The nine retired files held 25,326 bytes. Their surviving logic now lives in existing owners for pedestrian atlases, vehicle contact, far scenery, wallet rewards, parking, vegetation and wheel operations. The net reduction includes their destination code.
+
+| Commit family | JS files | JS lines | JS bytes | JSON bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Props, vegetation and monuments | −1 | +20 | −8,310 | +3,689 |
+| Traffic, vehicles and pedestrians | −5 | −9 | −3,702 | +1,204 |
+| World streaming and surface painters | −1 | +74 | −5,046 | +4,392 |
+| Core, UI, missions and audio | −2 | −28 | −12,174 | +6,779 |
+
+Static recipes and model records add 16,064 bytes of JSON in phase 2 and 49,664 bytes across both phases. Moving wallet presentation rules to the common CSS adds 1,542 bytes of CSS in phase 2. Source migrations are included in the JavaScript savings and are tracked separately in these destination sizes.
+
+The production app fell from 5,718,504 to 5,706,967 bytes raw and from 1,935,244 to 1,933,319 bytes at gzip level 9. The preceding phase started at 5,744,645 bytes raw and 1,942,179 bytes gzipped on the startup-repaired baseline. All 1,123 world files match the phase 2 baseline by relative path and SHA-256. The core binary SHA-256 is `8eb33aa227cd436d6244c3871341596ca582578959b92d23b166746cbb348c91`.
+
+### Browser measurements
+
+Two paired runs compared `311a09f` and `4684994` using fresh headless Chrome 158 processes on Windows with accelerated Intel Iris Xe D3D11, a 1280 × 720 viewport, fixed resolution, high graphics, noon, clear weather, a local gzip server and vsync. Revision order was baseline, candidate, candidate, baseline. The static scene probe sampled frames for 1.8 s and collected 12 valid full-renderer GPU timer queries per scene. Startup is wall time to the harness ready marker. Heap is the V8 heap sampled after the scene. The subsequent catalog-only registration fix in `2be092f` retains the same gameplay registrations.
+
+| Metric | Baseline 1 → Phase 2 | Baseline 2 → Phase 2 |
+| --- | ---: | ---: |
+| Startup to ready | 16.32 → 14.99 s | 13.07 → 13.07 s |
+| Quattro Canti CPU render submit p50 | 9.2 → 8.7 ms | 7.5 → 7.6 ms |
+| Quattro Canti GPU render p50 | 10.21 → 10.00 ms | 11.23 → 9.68 ms |
+| Quattro Canti frame p95 | 33.0 → 16.9 ms | 33.5 → 16.9 ms |
+| Quattro Canti JS heap | 102.2 → 109.1 MiB | 94.4 → 107.0 MiB |
+| Mondello CPU render submit p50 | 10.8 → 4.8 ms | 6.1 → 9.0 ms |
+| Mondello GPU render p50 | 26.17 → 15.50 ms | 16.51 → 18.72 ms |
+| Mondello frame p95 | 49.9 → 33.4 ms | 33.4 → 33.5 ms |
+| Mondello JS heap | 138.4 → 140.8 MiB | 134.6 → 131.6 MiB |
+
+Submitted triangle counts varied across runs as nearby tiles and actors streamed in. The shorter Quattro Canti frame tail was observed in both pairs. Mondello timings and heap were mixed, and the second startup pair was effectively flat. These measurements cover the sampled desktop sessions. Physical process footprint, long-run memory retention and mobile GPU were outside the benchmark.
+
+One separate memory probe per build compared `311a09f` and `2be092f` at Quattro Canti, at DPR 2, after a ten-second settle and forced collection. Both had four full-detail tiles, twelve low-detail tiles and six parked data records. The sampled V8 plus ArrayBuffer peak was 439.2 → 414.2 MiB. After collection, V8 was 69.3 → 70.0 MiB and ArrayBuffers were 110.9 → 109.0 MiB. Allocation counters estimated 400.6 MiB of GPU resources in both builds. Instrumented startup was 18.2 → 19.7 s in this pair. The peak and startup values describe this single instrumented pair.
+
+### Verification
+
+The production version `1a5334e754` passed the full JavaScript runner with Chrome and production signage probes. The dependency audit scanned 569 modules with zero violations or cycles. The Python runner passed 87 of 88 tests and skipped the native parser case because `osmium` was unavailable. The integration pass caught a catalog-only Asset Inspector caller with the previous parked registration signature. The final API keeps that caller on the compiled catalog and uses the procedural builder when the game supplies one.
+
 ## Instrumentation already available
 
 | Scope | Existing probe | Interpretation |
