@@ -264,9 +264,12 @@ export function createInteractionEngine(definitions = INTERACTION_DEFINITIONS) {
       return { ok: false, reason: 'state-mismatch' };
     }
 
-    if (context?.playerPos && Number.isFinite(context.playerPos.x) && Number.isFinite(context.playerPos.z)) {
+    const maxDist = Number.isFinite(def.distance) ? def.distance : 0;
+    if (maxDist > 0) {
+      if (!context?.playerPos || !Number.isFinite(context.playerPos.x) || !Number.isFinite(context.playerPos.z)) {
+        return { ok: false, reason: 'missing-position' };
+      }
       const distance = computeDistance(context.playerPos, target);
-      const maxDist = Number.isFinite(def.distance) ? def.distance : 0;
       if (distance > maxDist) {
         return { ok: false, reason: 'out-of-range', distance };
       }

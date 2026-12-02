@@ -43,7 +43,7 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
     return w > g ? w : g;
   };
   function tune(type) { P = { ...BASE, ...(TUNE[type] || {}) }; }
-  function reset() { S.ready = false; S.vy = S.vb = 0; }
+  function reset() { S.ready = false; S.vy = S.vb = 0; S.air = false; S.airT = 0; S.kerb = 0; }
 
   // ---------- the surface the ball rolls on ----------
   // ground averaged along the heading (a tile edge or a lidar step becomes a short ramp) and a kerb ramp from the raised-ground mask
@@ -124,7 +124,7 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
     const aK = S.air ? 0.25 : 1;   // off the ground the wheels steer and grip very little: the lapa lands the way it took off
     const delta = T.lock / (1 + (v1 / T.lockV) ** 2) * aK;
     const wCap = T.aGrip * 0.95 * (1 - T.tipGrip * car.tip) * (1 - 0.75 * car.gripLoss) / Math.max(Math.abs(vf), 3);
-    const wheelLift = T.bike ? Math.min(1, car.wheelie / T.wheelie) : 0;
+    const wheelLift = T.bike && T.wheelie > 1e-4 ? clamp(car.wheelie / T.wheelie, 0, 1) : 0;
     const wN = clamp(vf * Math.tan(delta * car.sIn) / T.L * P.wMul, -wCap, wCap) * (1 - 0.5 * wheelLift);
     let wT = wN;
     if (d > 0.01) {
