@@ -389,7 +389,9 @@ html.pd-in-garage :is(#hud, .ev-edge) { visibility: hidden !important; }
 .pd-mc-h.long { font-size: clamp(28px, calc(var(--rvh, 1vh) * 8.4), 54px); line-height: 1.12; }
 .pd-mcard .sea-it { text-wrap: balance; }
 .pd-mc-w { margin: clamp(6px, calc(var(--rvh, 1vh) * 1.6), 12px) 0 0; font: 700 clamp(13px, calc(var(--rvh, 1vh) * 3), 18px)/1.15 var(--pd-cond); letter-spacing: .12em; text-transform: uppercase; color: var(--pd-amber); }
-.pd-mcard .sea-btns { margin-top: clamp(12px, calc(var(--rvh, 1vh) * 3), 24px); }
+.pd-mcard .sea-btns { margin-top: clamp(12px, calc(var(--rvh, 1vh) * 3), 24px); flex-wrap: wrap; }
+.pd-mcard .sea-btn { flex: 1 1 auto; font-size: clamp(18px, calc(var(--rvh, 1vh) * 4.2), 28px); }   /* each as wide as its words, on one line (Salta alla notte, amuni broke in two in a half-width button); two that do not fit side by side stack */
+.pd-mcard .sea-btn > span { white-space: nowrap; }
 .pd-mcard .sea-btn { text-align: center; justify-content: center; font-size: clamp(19px, calc(var(--rvh, 1vh) * 4.6), 30px); letter-spacing: .05em; }   /* COMINCIA MISSIONE has to fit on one line next to No mi siddia */
 .pd-mcard .sea-btn > span { padding-left: 0; }
 .pd-mcard .sea-btn.main { flex: 1.5 1 0; }
