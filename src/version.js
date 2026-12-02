@@ -8,7 +8,7 @@
 //   import { watchVersion } from './version.js';
 //   watchVersion(game, { busy: () => missions.busy(), keys });   // game.state: 'title' | 'play' | 'pause'
 
-import { UI } from './ui/components.js';
+import { UI, createElement, setText } from './ui/components.js';
 import { T } from './lang.js';   // one language at a time (src/lang.js)
 
 // While the wall is up nothing else hears a key, a tap or a click. These listeners go on the window when this module loads, before the game's own (src/ui.js, src/mobile.js and
@@ -28,10 +28,8 @@ export function watchVersion(game, { busy: missionBusy = () => false, keys = nul
   if (test) setTimeout(() => { latest = 'test'; }, 1000 * (+new URLSearchParams(location.search).get('updatewall') || 0));   // ?updatewall=20: the new version 'appears' after 20 s
   // the version in small print, and the update notice in its place when there is one. They live in the .pd-vslot of the title or the main menu,
   // so that screen's layout makes room for them and they fade with it.
-  const dock = document.createElement('div');
-  dock.className = 'pd-verdock'; dock.hidden = true;
-  const tag = document.createElement('div');
-  tag.className = 'pd-vertag'; tag.textContent = 'v' + curName;
+  const dock = createElement('div', 'pd-verdock'); dock.hidden = true;
+  const tag = createElement('div', 'pd-vertag', 'v' + curName);
   dock.appendChild(tag);
   const ui = document.getElementById('pd-ui');
   const place = () => {
@@ -59,12 +57,12 @@ export function watchVersion(game, { busy: missionBusy = () => false, keys = nul
   let wall = null, wallTitle, wallText, wallVersions, wallButton;
   function fillWall() {
     if (!wall) return;
-    wallTitle.textContent = T('Nuova versione!', 'New version!');
+    setText(wallTitle, T('Nuova versione!', 'New version!'));
     wall.querySelector('[role=alertdialog]').setAttribute('aria-label', wallTitle.textContent);
-    wallText.textContent = T('Pi cuntinuari a ghiucari aggiorna u ioco: ci voli un secunnu.', 'Update the game to keep playing: it takes a second.');
-    wallVersions.textContent = curName && latestName ? `v${curName} \u2192 v${latestName}` : '';
+    setText(wallText, T('Pi cuntinuari a ghiucari aggiorna u ioco: ci voli un secunnu.', 'Update the game to keep playing: it takes a second.'));
+    setText(wallVersions, curName && latestName ? `v${curName} \u2192 v${latestName}` : '');
     wallVersions.hidden = !(curName && latestName);
-    wallButton.textContent = T('Aggiorna', 'Update');
+    setText(wallButton, T('Aggiorna', 'Update'));
   }
   addEventListener('pd-lang', fillWall);
   // The wall: over everything (the HUD, the menus, the touch pads), and it swallows every tap and key except on its own button
@@ -72,37 +70,33 @@ export function watchVersion(game, { busy: missionBusy = () => false, keys = nul
     if (wall) return;
     const modal = UI.modal({ className: 'pd-upwall', role: 'alertdialog' });
     wall = modal.element;
-    wallTitle = document.createElement('h2'); wallText = document.createElement('p'); wallVersions = document.createElement('small');
-    const button = document.createElement('button'); button.type = 'button';
-    wallButton = document.createElement('span'); button.appendChild(wallButton);
-    button.addEventListener('click', reload);
+    wallTitle = createElement('h2'); wallText = createElement('p'); wallVersions = createElement('small');
+    const button = UI.button({ onClick: reload }); button.element.className = '';
+    wallButton = createElement('span'); button.add(wallButton);
     modal.add(wallTitle, wallText, wallVersions, button);
     fillWall();
     modal.mount(document.body);
     blocking = wall;
     if (keys) for (const k in keys) keys[k] = false;   // a key held down when the wall came up is let go
-    button.focus();
+    button.element.focus();
   }
   let noticeTitle, noticeVersions, noticeButton;
   function fill() {
     if (!el) return;
     noticeTitle.data = T('Nuova versione', 'New version');
     noticeVersions.hidden = !(curName && latestName);
-    noticeVersions.textContent = noticeVersions.hidden ? '' : `v${curName} \u2192 v${latestName}`;
-    noticeButton.textContent = T('Aggiorna', 'Update');
+    setText(noticeVersions, noticeVersions.hidden ? '' : `v${curName} \u2192 v${latestName}`);
+    setText(noticeButton, T('Aggiorna', 'Update'));
   }
   addEventListener('pd-lang', fill);
 
   function show() {
     if (el) return;
-    el = document.createElement('div');
-    el.className = 'pd-update'; el.setAttribute('role', 'status');
-    const label = document.createElement('div');
+    el = createElement('div', 'pd-update'); el.setAttribute('role', 'status');
+    const label = createElement('div');
     noticeTitle = document.createTextNode('');
-    noticeVersions = document.createElement('small');
-    noticeButton = document.createElement('button');
-    noticeButton.type = 'button';
-    noticeButton.addEventListener('click', reload);
+    noticeVersions = createElement('small');
+    noticeButton = UI.button({ onClick: reload }).element; noticeButton.className = '';
     label.append(noticeTitle, noticeVersions);
     el.append(label, noticeButton);
     fill();

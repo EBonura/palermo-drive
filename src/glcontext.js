@@ -7,6 +7,7 @@ import { setCanvasRenderer } from './texture-engine.js';
 // When it has not come back after 10 seconds with the page in view, the canvas is dead and nothing here can revive it, so this says so and offers a reload.
 // It only watches: it never calls preventDefault and does nothing to the restore path. The card goes away by itself if the context does come back.
 import { T } from './lang.js';
+import { UI, createElement } from './ui/components.js';
 
 const WAIT_MS = 10000;
 const watchedCanvases = new WeakSet();
@@ -19,15 +20,12 @@ export function watchGlContext(canvas) {
   const show = () => {
     timer = 0;
     if (!lost || card || document.hidden) return;
-    card = document.createElement('div');
-    card.className = 'pd-gl-recovery';
+    card = createElement('div', 'pd-gl-recovery');
     card.setAttribute('role', 'alert');
-    const msg = document.createElement('span');
-    msg.textContent = T('La grafica si è fermata. Ricarica la pagina per continuare.', 'The graphics stopped. Reload the page to keep playing.');
-    const btn = document.createElement('button');
-    btn.type = 'button'; btn.textContent = T('Ricarica', 'Reload');
-    btn.addEventListener('click', () => location.reload());
-    card.append(msg, btn);
+    const msg = createElement('span', '', T('La grafica si è fermata. Ricarica la pagina per continuare.', 'The graphics stopped. Reload the page to keep playing.'));
+    const btn = UI.button({ text: T('Ricarica', 'Reload'), onClick: () => location.reload() });
+    btn.element.className = '';
+    card.append(msg, btn.element);
     document.body.appendChild(card);
   };
   const arm = () => { clearTimeout(timer); timer = setTimeout(show, WAIT_MS); };
@@ -52,9 +50,7 @@ export function getGameRenderer() {
   function noWebGL(e) {
     const el = document.getElementById('loading'), it = !/^en/i.test(navigator.language || '');
     if (el) {
-      const message = document.createElement('div'), title = document.createElement('b');
-      message.className = 'pd-loading-error';
-      title.textContent = it ? 'Il browser ha bloccato la grafica 3D' : 'Your browser has blocked 3D graphics';
+      const message = createElement('div', 'pd-loading-error'), title = createElement('b', '', it ? 'Il browser ha bloccato la grafica 3D' : 'Your browser has blocked 3D graphics');
       const help = it ? "Chiudi del tutto il browser (tutte le finestre, o chiudi l'app) e riaprilo, poi torna su palermo-drive.it."
         : 'Close the browser completely (every window, or quit the app), reopen it and come back to palermo-drive.it.';
       message.append(title, document.createElement('br'), document.createElement('br'), help);

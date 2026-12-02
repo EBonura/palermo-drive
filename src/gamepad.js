@@ -16,6 +16,7 @@
 import { vp } from './viewport.js';
 import { T } from './lang.js';
 import { directionKeys, visibleControls } from './ui/menu.js';
+import { createElement, setText, setStyle } from './ui/components.js';
 
 const root = document.documentElement;
 const KEYNAME = { Enter: 'Enter', Escape: 'Escape', Backspace: 'Backspace', Tab: 'Tab', Space: ' ', Equal: '=', Minus: '-', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', ShiftLeft: 'Shift' };
@@ -47,16 +48,16 @@ export function setupGamepad({ game, car, turnFootView }) {
     on: [['Manetta attaccata', 'Controller connected'], ['Ora si guida cu a manetta', 'Drive with the controller']],
     off: [['Manetta staccata', 'Controller disconnected'], ['Ripigghia a tastiera o u tocco', 'Back to keyboard or touch']],
   };
-  const pop = document.createElement('div'); pop.className = 'pd-gp-pop'; pop.setAttribute('role', 'status'); pop.setAttribute('aria-live', 'polite');
-  const popT = document.createElement('div'); pop.innerHTML = ICON; pop.append(popT);
+  const pop = createElement('div', 'pd-gp-pop'); pop.setAttribute('role', 'status'); pop.setAttribute('aria-live', 'polite');
+  const popT = createElement('div'), popTitle = document.createTextNode(''), popDetail = createElement('small');
+  pop.innerHTML = ICON; popT.append(popTitle, popDetail); pop.append(popT);
   document.body.appendChild(pop);
   let popTimer = 0;
   const shortName = gp => String(gp.id || '').replace(/\s*\(.*$/, '').replace(/\s*Vendor:.*$/i, '').trim();
   function say(kind, gp) {
     const [a, b] = TXT[kind], li = T(0, 1);
-    popT.textContent = '';
-    popT.append(document.createTextNode(a[li]));
-    const sm = document.createElement('small'); sm.textContent = kind === 'on' && shortName(gp) ? shortName(gp) : b[li]; popT.append(sm);
+    setText(popTitle, a[li]);
+    setText(popDetail, kind === 'on' && shortName(gp) ? shortName(gp) : b[li]);
     pop.classList.toggle('off', kind === 'off'); pop.classList.add('on');
     clearTimeout(popTimer); popTimer = setTimeout(() => pop.classList.remove('on'), 3200);
   }
@@ -106,7 +107,7 @@ export function setupGamepad({ game, car, turnFootView }) {
   }
 
   // ---- the map: the left stick pans, the right stick moves a pointer, the triggers zoom, A clicks ----
-  const cur = document.createElement('div'); cur.className = 'pd-gp-cur'; cur.setAttribute('aria-hidden', 'true'); document.body.appendChild(cur);
+  const cur = createElement('div', 'pd-gp-cur'); cur.setAttribute('aria-hidden', 'true'); document.body.appendChild(cur);
   let cx = vp.w / 2, cy = vp.h / 2;
   const mapOn = () => { const sc = document.querySelector('[data-name=start].on'); return !!sc && sc.dataset.view === 'map' && !!sc.querySelector('.pd-mp-cv')?.offsetParent; };
   const curve = v => Math.sign(v) * Math.pow(Math.max(0, (Math.abs(v) - 0.12) / 0.88), 1.6);   // a dead zone, then a gentle start: small pushes are slow and precise
@@ -125,7 +126,7 @@ export function setupGamepad({ game, car, turnFootView }) {
     if (!on) { r.on = false; return; }
     if (!r.on) { r.on = true; r.t0 = r.t1 = t; fn(); } else if (t - r.t0 > 380 && t - r.t1 > 120) { r.t1 = t; fn(); }
   }
-  let lastCtx = '', lastT = 0, slide = false;
+  let lastCtx = '', lastT = 0, slide = false, cursorOn = false;
   function frame(t) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, Math.max(0, (t - lastT) / 1000)); lastT = t;
@@ -136,7 +137,8 @@ export function setupGamepad({ game, car, turnFootView }) {
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
     if (gp.buttons.some(x => x && (x.pressed || x.value > 0.4)) || gp.axes.some(v => Math.abs(v) > 0.5)) { if (!seen) { seen = true; root.classList.add('pd-gp-seen'); } setPadMode(true); }
     const c = context(t);
-    cur.classList.toggle('on', c === 'map' && padMode);
+    const showCursor = c === 'map' && padMode;
+    if (showCursor !== cursorOn) { cursorOn = showCursor; cur.classList.toggle('on', cursorOn); }
     if (c !== lastCtx) { if (c !== 'drive') releaseAll(); if (c !== 'wheel') { wheelSel = -1; wheelMark(-1); } lastCtx = c; }
     const dir = { up: b(12) || ay < -0.6, down: b(13) || ay > 0.6, left: b(14) || ax < -0.6, right: b(15) || ax > 0.6 };
     const A = edge('a', b(0)), B = edge('b', b(1)), X = edge('x', b(2)), Y = edge('y', b(3)), LB = edge('lb', b(4)), RB = edge('rb', b(5)), SEL = edge('sel', b(8)), START = edge('start', b(9)), L3 = edge('l3', b(10)), R3 = edge('r3', b(11));
@@ -191,7 +193,7 @@ export function setupGamepad({ game, car, turnFootView }) {
     if (c === 'map') {
       const rx = gp.axes[2] || 0, rpy = gp.axes[3] || 0;
       cx = Math.max(0, Math.min(vp.w, cx + curve(rx) * 1100 * dt)); cy = Math.max(0, Math.min(vp.h, cy + curve(rpy) * 1100 * dt));
-      cur.style.transform = `translate(${cx}px, ${cy}px)`;
+      setStyle(cur, 'transform', `translate(${cx}px, ${cy}px)`);
       const px = curve(ax) + (b(15) ? 1 : 0) - (b(14) ? 1 : 0), py = curve(ay) + (b(13) ? 1 : 0) - (b(12) ? 1 : 0);
       const zin = gp.buttons[7] ? gp.buttons[7].value : 0, zout = gp.buttons[6] ? gp.buttons[6].value : 0;
       const zoom = Math.exp((zin - zout) * 1.4 * dt);
