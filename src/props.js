@@ -19,6 +19,8 @@ import { SUCA_TAGS } from './suca-tags.js';   // (the SUCA wall tags are collect
 import { speciesFor, SP } from './species.js';
 import { vegetationModels } from './props/vegetation-data.js';
 import { registerParkedVehicles } from './props/parked-vehicles.js';
+import { registerParkedFamilies, chooseParkedFamily } from './props/parked-families.js';
+import { generateVehicleAppearance } from './vehicles/appearance-engine.js';
 import { treeDetail } from './tree-detail.js';
 import { treeCleared, TREE_CLEAR } from './tree-clear.js';
 import { buildParkedModels, makeMaterial } from '../assets/traffic/models.js';   // the traffic cars' own models: parked cars are the same cars
@@ -60,6 +62,9 @@ const furniture = createFurnitureCatalog(assetEntries);
 const parkedColliders = registerParkedVehicles(furniture.registry, buildParkedModels, (model, geo) => {
   MODELS[model] = { geo, mat: 'veh', tint: true };
 });
+Object.assign(parkedColliders, registerParkedFamilies((model, geo) => {
+  MODELS[model] = { geo, mat: 'veh', tint: true };
+}));
 furniture.register(MB, C, (key, geo, material) => {
   MODELS[key] = { geo, mat: material.surface ?? (material.detailShading ? 'tree' : material.dbl ? 'dbl' : 'std'), tint: material.tint, base: key.split(':')[0] };
 });
@@ -429,7 +434,13 @@ function* generate(S, BUD) {
   // the traffic's own cars and colours (src/traffic.js TYPES: panda, punto, smart, van)
   const carPaint = model => C(wpick(model === 'van' ? palettes.van : palettes.hatchback)).multiplyScalar(R(0.94, 1.04));
   // the same picks from given random numbers (0..1), for the cars that have to come out the same each time their tile is built
-  const paintBy = (model, u, shade) => C(weightedChoice(model === 'van' ? palettes.van : palettes.hatchback, u)).multiplyScalar(0.94 + shade * 0.1);
+  const paintBy = (model, u, shade) => {
+    if (model in parkedColliders && model.includes('-')) {
+      // Reuse the tile's deterministic draws, including the shared 70/25/5 paint policy.
+      return C(generateVehicleAppearance({ seed: `${model}:${u}:${shade}` }).mainColor);
+    }
+    return C(weightedChoice(model === 'van' ? palettes.van : palettes.hatchback, u)).multiplyScalar(0.94 + shade * 0.1);
+  };
 
   // ---------- 1. real OSM furniture
   const osm = P.items.filter(i => inBounds(i.x, i.z));
@@ -1103,7 +1114,8 @@ function* generate(S, BUD) {
       if (bay.reserved || !inBounds(bay.x, bay.z) || blocked(bay.x, bay.z, bay.hx, bay.hz, bay.length)) continue;
       const random = rng(S.seed3 + Math.round(bay.x * 17 + bay.z * 41));
       if (random() < 0.28) continue;
-      const model = bay.length >= 4.3 && random() < 0.6 ? 'punto' : bay.length >= 3.9 ? 'panda' : 'smart';
+      const originalModel = bay.length >= 4.3 && random() < 0.6 ? 'punto' : bay.length >= 3.9 ? 'panda' : 'smart';
+      const model = chooseParkedFamily(hash3(bay.x, bay.z, 67.3), bay.length, bay.width) || originalModel;
       let direction = 1;
       const street = bay.parallel ? nearRoad(bay.x, bay.z, 9) : null;
       if (street) {
@@ -1162,7 +1174,7 @@ function* generate(S, BUD) {
         let run = rs() < occ, s = 0.5 + rs() * 3.5;
         while (s < len - 2 && carCount < PK_CAP) {
           const rm = rs(), rrun = rs(), rflip = rs(), rgap = rs(), rcol = rs(), rshade = rs(), rburn = rs();
-          const model = weightedChoice(parking.models, rm), sp = SPECS[model], L = sp.L, W = sp.W;
+          const model = chooseParkedFamily(rm) || weightedChoice(parking.models, rm), sp = SPECS[model], L = sp.L, W = sp.W;
           const pitch = mode === 'q' ? W + 0.8 : mode === 'd' ? (W + 0.7) * 1.41 : L + 0.4;
           const step = pitch + (mode === 'p' ? rgap * 0.5 : 0);
           const sc = s + pitch / 2; if (sc > len) break;
@@ -1372,7 +1384,7 @@ function* generate(S, BUD) {
         const rEmpty = rl(), rm = rl(), rcol = rl(), rshade = rl(), rf1 = rl(), rf2 = rl();
         const x = uu * ca - vv * sa, z = uu * sa + vv * ca;
         if (!inPoly(pts, x, z) || rEmpty < 0.28) continue;
-        const hx = wide ? -sa : ca, hz = wide ? ca : sa, model = weightedChoice(parking.models, rm);
+        const hx = wide ? -sa : ca, hz = wide ? ca : sa, model = chooseParkedFamily(rm, wide ? 5.2 : 5.3, wide ? 2.5 : 2.6) || weightedChoice(parking.models, rm);
         placeCar(x, z, hx * (rf1 < 0.5 ? 1 : -1), hz * (rf2 < 0.5 ? 1 : -1), model, paintBy(model, rcol, rshade)) && n++;
       }
     });
