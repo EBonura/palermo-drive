@@ -7,6 +7,7 @@ import { entries } from '../../src/engine/assets/compiled.js';
 import { AssetRegistry } from '../../src/engine/assets/registry.js';
 import { assetValidators } from '../../src/engine/assets/validators.js';
 import { LAYER } from '../../src/wall-paint.js';
+import { buildFencePanels } from '../../src/fence-panels.js';
 
 const source = 'assets/definitions/infrastructure/fence-profile.json';
 const read = file => readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
@@ -40,17 +41,17 @@ const context = new Proxy({}, {
   get: (_, name) => (...args) => paint.push([name, ...args]),
   set: (_, name, value) => (paint.push([name, value]), true),
 });
-const document = { createElement: () => ({ getContext: () => context }) };
+globalThis.document = { createElement: () => ({ getContext: () => context }) };
 const groundY = (x, z) => 4 + x * 0.1 + z * (z > 20 ? 0.6 : 0.2);
 const wallTextureSteps = function* () {};
 const wallMaterial = () => new THREE.MeshBasicMaterial();
 const dressWalls = list => list;
 const hooks = {};
-const build = new Function('THREE', 'Buf', 'Grow', 'document', 'groundY', 'hooks', 'sliceOver', 'wallTextureSteps',
+const build = new Function('THREE', 'Buf', 'Grow', 'buildFencePanels', 'groundY', 'hooks', 'sliceOver', 'wallTextureSteps',
   'wallMaterial', 'LAYER', 'dressWalls', 'assetEntries', 'FENCE_PROFILE_ID', 'prepareFenceProfile', 'resamplePolyline',
   read('src/fences.js').replace(/^import .*$/gm, '').replace(/^export /gm, '') +
   '\nreturn { initFences, buildFences, breakSpeed, fenceStats };');
-const runtime = build(THREE, Buf, Grow, document, groundY, hooks, () => false, wallTextureSteps,
+const runtime = build(THREE, Buf, Grow, buildFencePanels, groundY, hooks, () => false, wallTextureSteps,
   wallMaterial, LAYER, dressWalls, entries, FENCE_PROFILE_ID, prepareFenceProfile, resamplePolyline);
 
 const segments = [];

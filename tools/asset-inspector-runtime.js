@@ -32,6 +32,25 @@ function snapshotObject(object, name, anchors = {}, labels = new Map()) {
 export async function buildRuntimePreview(definition) {
   // The actual runtime builders depend on core's terrain interface. The inspector supplies level terrain.
   window.PALERMO_DATA ??= { bounds: [0, 0, 0, 0] };
+  if (definition.generator === 'fence-profile') {
+    const { buildFencePanels } = await import('../src/fence-panels.js');
+    const panels = buildFencePanels(THREE, definition);
+    const root = new THREE.Group();
+    for (const [index, panel] of panels.entries()) {
+      const mesh = new THREE.Mesh(panel.geometry, panel.material);
+      mesh.name = panel.name;
+      mesh.position.x = index * (definition.dimensions.panelLength + 0.25);
+      root.add(mesh);
+    }
+    root.updateMatrixWorld(true);
+    return { root, tree: snapshotObject(root, definition.id), walls: [], dispose() {
+      for (const geometry of new Set(panels.map(panel => panel.geometry))) geometry.dispose();
+      for (const { material } of panels) {
+        material.map.dispose();
+        material.dispose();
+      }
+    } };
+  }
   if (definition.generator === 'marine-fleet') {
     const { buildMarineModel, createMarineMaterial } = await import('../src/sea.js');
     const root = new THREE.Group(), material = createMarineMaterial();

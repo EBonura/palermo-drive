@@ -28,6 +28,7 @@ import { buildSigns } from './direction-signs.js';
 import { sfx } from './sfx.js';
 import { entries as assetEntries } from './engine/assets/compiled.js';
 import { FENCE_PROFILE_ID, prepareFenceProfile } from './fence-profile.js';
+import { buildFencePanels } from './fence-panels.js';
 
 const profile = prepareFenceProfile(assetEntries.find(({ definition }) => definition.id === FENCE_PROFILE_ID)?.definition);
 const { wallKinds: KIND, layers: LAYER_OF, dimensions, breakage } = profile;
@@ -49,63 +50,12 @@ const broken = new Set();          // ids of smashed panels, for the session
 export function initFences({ wall, scene }) { wallGrid = wall; root = scene; }
 
 // ---------- panel textures and geometry ----------
-const panelPainters = {
-  railing: (g, W, H) => { g.fillStyle = '#2d2f2e'; for (let x = 6; x < W; x += 9) g.fillRect(x, 6, 3, H - 8); g.fillRect(0, 4, W, 5); g.fillRect(0, H * 0.55, W, 3); },
-  wooden: (g, W, H) => { for (let x = 6; x < W; x += 15) { g.fillStyle = (x / 15 | 0) % 2 ? '#7d5c3b' : '#6e5033'; g.fillRect(x, 2, 11, H - 2); } g.fillStyle = '#5a4128'; g.fillRect(0, H * 0.25, W, 4); g.fillRect(0, H * 0.7, W, 4); },
-  mesh: (g, W, H) => { g.strokeStyle = '#7d8286'; g.lineWidth = 1.6; for (let k = -H; k < W + H; k += 10) { g.beginPath(); g.moveTo(k, H); g.lineTo(k + H, 0); g.stroke(); g.beginPath(); g.moveTo(k, 0); g.lineTo(k + H, H); g.stroke(); } g.fillStyle = '#5b6064'; g.fillRect(0, 0, W, 4); g.fillRect(0, H - 3, W, 3); },
-};
-const STYLE = profile.panelStyles.map(({ name, beams }) => ({
-  name, rail: !!beams, draw: beams ? (g, w, h) => wbeam(g, w, h, beams) : panelPainters[name],
-}));
+const STYLE = profile.panelStyles;
 const STYLES = STYLE.length;
-// one galvanised beam: a lit top edge, two dark grooves of the corrugation, a pale lower edge; weathered by rust at the bottom and dust
-function wbeam(g, W, H, beams) {
-  const beam = (y0, y1) => {
-    const h = y1 - y0; g.fillStyle = '#c4c6c0'; g.fillRect(0, y0, W, h);
-    g.fillStyle = '#e6e7e1'; g.fillRect(0, y0, W, h * 0.14);                      // the lit top edge
-    g.fillStyle = '#9a9c97'; g.fillRect(0, y0 + h * 0.3, W, h * 0.16); g.fillRect(0, y0 + h * 0.66, W, h * 0.14);   // grooves
-    g.fillStyle = '#d4d5cf'; g.fillRect(0, y0 + h * 0.48, W, h * 0.16); g.fillRect(0, y1 - h * 0.1, W, h * 0.1);
-    g.fillStyle = 'rgba(120,84,52,0.28)'; for (let x = 0; x < W; x += 11 + ((x * 7) % 9)) g.fillRect(x, y0 + h * 0.5, 2 + (x % 3), h * 0.5);   // rust runs
-  };
-  if (beams === 1) beam(H * 0.1, H * 0.46); else { beam(H * 0.05, H * 0.42); beam(H * 0.5, H * 0.87); }
-}
-let GEO = null, GEO_RAIL = null, MAT = null;
-const geoOf = st => STYLE[st].rail ? GEO_RAIL : GEO;
-function panelAssets() {
-  if (GEO) return;
-  MAT = STYLE.map(s => {
-    const W = 128, H = 64, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    const g = cv.getContext('2d'); g.clearRect(0, 0, W, H); s.draw(g, W, H);
-    g.fillStyle = '#4a4d4c'; g.fillRect(0, 0, 3, H);                       // an opaque column: the posts sample it
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    return new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85, userData: { keepOrder: true } });   // keepOrder: drawn just before the walls, as three orders them, not with the other cut-outs (src/engine-lean.js): a rail's panel is sunk 4 cm into the cap of its wall, and on the line where they cross the later draw wins the odd pixel
-  });
-  const p = [], uv = [], idx = [];
-  const quad = (a, b, c, d, u) => { const o = p.length / 3; p.push(...a, ...b, ...c, ...d); uv.push(...u); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
-  const h = PANEL / 2;
-  quad([-h, 0, 0], [h, 0, 0], [h, 1, 0], [-h, 1, 0], [0.04, 0, 1, 0, 1, 1, 0.04, 1]);
-  const { inset, radius, height } = dimensions.post;
-  for (const x of [-h + inset, h - inset]) {   // posts: two thin crossed slabs each
-    quad([x - radius, 0, 0], [x + radius, 0, 0], [x + radius, height, 0], [x - radius, height, 0], [0.01, 0.5, 0.01, 0.5, 0.01, 0.5, 0.01, 0.5]);
-    quad([x, 0, -radius], [x, 0, radius], [x, height, radius], [x, height, -radius], [0.01, 0.5, 0.01, 0.5, 0.01, 0.5, 0.01, 0.5]);
-  }
-  GEO = new THREE.BufferGeometry();
-  GEO.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  GEO.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  GEO.setIndex(idx); GEO.computeVertexNormals();
-  { // a guard rail panel: the beam over its whole length and one post at its start (the next panel's beam covers the far end): 6 triangles
-    const p = [], uv = [], idx = [];
-    const quad = (a, b, c, d, u) => { const o = p.length / 3; p.push(...a, ...b, ...c, ...d); uv.push(...u); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
-    quad([-h, 0, 0], [h, 0, 0], [h, 1, 0], [-h, 1, 0], [0.04, 0, 1, 0, 1, 1, 0.04, 1]);
-    const { inset, halfWidth, z, zMin, zMax, height } = dimensions.railPost;
-    const x = -h + inset;
-    quad([x - halfWidth, 0, z], [x + halfWidth, 0, z], [x + halfWidth, height, z], [x - halfWidth, height, z], [0.01, 0.5, 0.01, 0.5, 0.01, 0.5, 0.01, 0.5]);
-    quad([x, 0, zMin], [x, 0, zMax], [x, height, zMax], [x, height, zMin], [0.01, 0.5, 0.01, 0.5, 0.01, 0.5, 0.01, 0.5]);
-    GEO_RAIL = new THREE.BufferGeometry();
-    GEO_RAIL.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); GEO_RAIL.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    GEO_RAIL.setIndex(idx); GEO_RAIL.computeVertexNormals();
-  }
-}
+let panels;
+const geoOf = st => panels[st].geometry;
+const materialOf = st => panels[st].material;
+function panelAssets() { panels ??= buildFencePanels(THREE, profile); }
 
 // ---------- smashed panels in flight ----------
 const flyers = [];                 // { st, x, y, z, vx, vy, vz, yaw, wy, tilt, wt, len, h, age }
@@ -113,7 +63,7 @@ let pools = null;
 function flyPool() {
   if (pools) return pools;
   panelAssets();
-  pools = STYLE.map((s, i) => { const m = new THREE.InstancedMesh(geoOf(i), MAT[i], POOL); m.count = 0; m.frustumCulled = false; m.name = 'fence_debris_' + s.name; root.add(m); return m; });
+  pools = STYLE.map((s, i) => { const m = new THREE.InstancedMesh(geoOf(i), materialOf(i), POOL); m.count = 0; m.frustumCulled = false; m.name = 'fence_debris_' + s.name; root.add(m); return m; });
   return pools;
 }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
@@ -425,7 +375,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
 
   for (let s = 0; s < STYLES; s++) {
     const L = panels[s]; if (!L.length) continue;
-    const m = new THREE.InstancedMesh(geoOf(s), MAT[s], L.length); m.receiveShadow = true; m.frustumCulled = true;
+    const m = new THREE.InstancedMesh(geoOf(s), materialOf(s), L.length); m.receiveShadow = true; m.frustumCulled = true;
     L.forEach((f, i) => {
       _e.set(0, f.yaw, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(f.x, f.y, f.z); _s.set(f.len / PANEL, f.h, 1);
       m.setMatrixAt(i, _m.compose(_p, _q, _s)); f.tile = rec;
