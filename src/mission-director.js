@@ -159,7 +159,7 @@ export function createDirector(X, { slots, fares, card }) {
       const o = st.offer, s = o.slot, d = dist(s); st.t += dt;
       if (d > st.d0 + LOST_D || st.t > LOST_T) { hud.toast(T('Si siddiò r’aspittari', 'Call lost'), '', true); drop(); return; }
       X.aim(s.x, s.z, true);
-      hud.set({ label: T('Chiamata', 'Call'), title: o.who, sub: Math.round(d) + ' m  ·  ' + X.eur(o.pay), time: '', frac: null, target: { x: s.x, z: s.z } });
+      hud.set({ label: T('Chiamata', 'Call'), title: o.who, sub: Math.round(d) + ' m  ·  ' + X.eur(o.pay), target: { x: s.x, z: s.z } });
     }
   }
   // a job or an encounter starts: the call, answered or still ringing, is over (the slot keeps what was quoted if it is the one that starts)

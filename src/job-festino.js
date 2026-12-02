@@ -490,7 +490,7 @@ export default function setup(X) {
         else if (sp > 3.5 && Math.hypot(car.x - e.slot.x, car.z - e.slot.z) > 12) {   // pulling away: whoever is aboard is the fare
           if (e.chars.some(c => c.seated)) { for (const c of e.chars.filter(c => !c.seated)) pedestrians.remove(c.id); e.chars = e.chars.filter(c => c.seated); ride(); } else { X.endEvent(false, true); return; }
         }
-        hud.set({ label: tx(L.label), title: e.dest.name, sub: tx(L.board), time: '', frac: null, target: null }); X.aim(0, 0, false);
+        hud.set({ label: tx(L.label), title: e.dest.name, sub: tx(L.board) }); X.aim(0, 0, false);
       } else if (e.phase === 'ride') {
         e.left -= dt; e.t += dt; e.talkT -= dt;
         if (e.talkT <= 0) { e.talkT = rnd(10, 16); X.say(tx(randomChoice(Math.random() < 0.5 ? L.sick : L.kin)), X.seatPos, 0); }

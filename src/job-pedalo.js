@@ -177,7 +177,7 @@ export default function setup(X) {
     const S = R;
     S.clock += dt;
     if (!S.restored) car.floats = true;   // every frame: the prize going into the wallet makes the Garage re-read the saved look (src/vehicle.js syncSaved), which would take the floats away
-    if (S.state === 'prep') { hud.set({ label: T('Pedalò', 'Pedalò'), title: T('Nta l’acqua', 'Into the water'), sub: '', time: '', frac: null, target: null }); return; }
+    if (S.state === 'prep') { hud.set({ label: T('Pedalò', 'Pedalò'), title: T('Nta l’acqua', 'Into the water') }); return; }
     S.t += dt;
     if (S.state === 'count') { car.wet = 1; car.lift = floatY(); }   // held for the countdown: the lapa already sits on the water
     updateRacePosition(S, path, car, Math.max(0, S.prevS), 80);
@@ -244,7 +244,7 @@ export default function setup(X) {
       if (ok && ds < 70) {
         const slow = Math.abs(car.vf) < 2.5 && ds < JOIN_R && X.calls.armed();
         stopT = slow ? stopT + dt : Math.max(0, stopT - dt * 2);
-        hud.set({ label: T('Pedalò', 'Pedalò'), title: T('Cuoisa ri pedalò a Munnieddu', 'Pedalò race at Mondello'), sub: T('Fiaimmati nnâ spiaggia pi curriri', 'Stop on the beach to join'), time: '', frac: stopT / 1.1, target: slot });
+        hud.set({ label: T('Pedalò', 'Pedalò'), title: T('Cuoisa ri pedalò a Munnieddu', 'Pedalò race at Mondello'), sub: T('Fiaimmati nnâ spiaggia pi curriri', 'Stop on the beach to join'), frac: stopT / 1.1, target: slot });
         if (stopT >= 1.1) { stopT = 0; X.start(slot); }
       } else if (!R) stopT = 0;
     }

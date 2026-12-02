@@ -60,7 +60,7 @@ export function createDumpEvents(X, dump) {
     if (e.phase === 'give') {
       if (!e.told && e.t > 0.3) { e.told = true; if (e.cit >= 0) { say(randomChoice(DL.give), X.charHead(e.cit), 0); say(randomChoice(DL.sendoff), X.charHead(e.cit), 2.2); } }
       X.aim(0, 0, false);
-      hud.set({ label: label(), title: T('Â discarica!', 'To the landfill!'), sub: '', time: '', frac: null, target: null });
+      hud.set({ label: label(), title: T('Â discarica!', 'To the landfill!') });
       if (e.t > GIVE_T) begin();
       return;
     }
@@ -78,7 +78,7 @@ export function createDumpEvents(X, dump) {
       e.fallT += dt;
       e.mom += (1 - e.mom) * Math.min(1, dt / MOMENT_T * 3); moment(e.mom);
       X.aim(0, 0, false);
-      hud.set({ label: label(), title: T('Bbaiecca!', 'Throw yourself!'), sub: '', time: '', frac: null, target: null });
+      hud.set({ label: label(), title: T('Bbaiecca!', 'Throw yourself!') });
       const dep = dumpDepth(car.x, car.z), onFloor = dep >= FLOOR_D - 2 && !F.air;
       if (onFloor) { e.floorT = (e.floorT || 0) + dt; if (!e.floorSaid) { e.floorSaid = true; say(randomChoice(DL.land), X.driverPos, 0.7); } }
       if ((onFloor && e.floorT > STAY_T) || e.fallT > FALL_MAX || (e.fallT > 3.4 && !F.air && dep >= dump.IN_PIT)) finish(true);
@@ -86,7 +86,7 @@ export function createDumpEvents(X, dump) {
     }
     // done: the card, then the screen is covered while the lapa is put back on the road, then the mission ends
     X.aim(0, 0, false);
-    if (e.pay > 0) hud.set({ label: label(), title: T('Bravu!', 'Well done!'), sub: '', time: '', frac: null, target: null });
+    if (e.pay > 0) hud.set({ label: label(), title: T('Bravu!', 'Well done!') });
     if ((e.thanks -= dt) <= 0 && !e.recovering) {
       e.recovering = true; const my = token, ok = e.pay > 0; moment(0);
       if (ok || dump.inPit()) dump.recover().then(() => { if (my === token && e) X.endEvent(ok); });

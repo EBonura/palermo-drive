@@ -193,11 +193,11 @@ function createReturnHunt(X, isPub) {
         sub: isPub ? who : slot.name, time, low: remaining < 15, frac: e.left / limit, target });
     } else if (e.phase === 'return') {
       X.aim(slot.x, slot.z, true);
-      hud.set({ label: T('Puaittali narrè', 'Take them back'), title: who, sub: e.got + ' ' + iname(e.item), time: '', frac: null, target: slot });
+      hud.set({ label: T('Puaittali narrè', 'Take them back'), title: who, sub: e.got + ' ' + iname(e.item), target: slot });
       if (Math.hypot(car.x - slot.x, car.z - slot.z) < home.R && speed() < handoffSpeed) finish(true);
     } else {
       X.aim(0, 0, false);
-      hud.set({ label: T('Grazzi!', 'Thank you!'), title: who, sub: '', time: '', frac: null, target: null });
+      hud.set({ label: T('Grazzi!', 'Thank you!'), title: who });
       if ((e.thanks -= dt) <= 0) X.endEvent(e.pay > 0);
     }
   }

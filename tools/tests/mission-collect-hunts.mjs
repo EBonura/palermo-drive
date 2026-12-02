@@ -36,6 +36,13 @@ function legacyResult(title, rows) {
   }).join('');
 }
 
+// Omitted fields on a fresh card have the same visible defaults as the
+// historical explicit fields. Retain the original trace and its ordering.
+function legacyCard(card) {
+  if ('time' in card) return card;
+  return { label: card.label, title: card.title, sub: card.sub ?? '', time: '', frac: null, target: card.target ?? null };
+}
+
 function fingerprints(scene) {
   return scene.children.map(mesh => [mesh.type, mesh.count, mesh.renderOrder, mesh.frustumCulled, mesh.visible,
     ...Object.entries(mesh.geometry?.attributes ?? {}).map(([name, attribute]) => [name, arrayHash(attribute.array)]),
@@ -67,7 +74,7 @@ function scenario(family, intent, language, key) {
       walkTo: (...args) => record('walkTo', ...args), face: (...args) => record('face', ...args), setBounce: (...args) => record('bounce', ...args),
       remove: id => { actors.delete(id); record('removeActor', id); },
     },
-    hud: Object.fromEntries(['set', 'toast', 'result', 'burst'].map(key => [key, (...args) => record(key, ...(key === 'result' ? [legacyResult(args[0], args[1]), ...args.slice(2)] : args))])),
+    hud: Object.fromEntries(['set', 'toast', 'result', 'burst'].map(key => [key, (...args) => record(key, ...(key === 'result' ? [legacyResult(args[0], args[1]), ...args.slice(2)] : key === 'set' ? [legacyCard(args[0])] : args))])),
     say: (line, point, delay) => record('say', line, point(), delay),
     addMarker: (...args) => { const marker = ++markerId; activeMarkers.add(marker); record('addMarker', marker, ...args); return marker; },
     dropMarker: marker => { activeMarkers.delete(marker); record('dropMarker', marker); },

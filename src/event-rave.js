@@ -81,7 +81,7 @@ export function createRaveEvents(X, rave) {
       hud.set(timedRouteCard(T('Casse pû rave', 'Speakers for the rave'), e.dest.name, dist(e.dest.x, e.dest.z), e.dest, e.left, e.limit, 40, [T('Casse ', 'Speakers ') + Math.round(e.integ) + '%']));
     } else {
       X.aim(0, 0, false);
-      hud.set({ label: ok_(e) ? T('Si abballa!', 'Let\'s dance!') : T('Finiu', 'Over'), title: RAVE.site.name, sub: '', time: '', frac: null, target: null });
+      hud.set({ label: ok_(e) ? T('Si abballa!', 'Let\'s dance!') : T('Finiu', 'Over'), title: RAVE.site.name });
       if ((e.thanks -= dt) <= 0) X.endEvent(e.pay > 0);
     }
   }
@@ -144,7 +144,7 @@ export function createRaveEvents(X, rave) {
     // in at the door, or at once when the lapa pulls away (the friend must not be left behind)
     if (Math.hypot(info.x - tx, info.z - tz) < 0.6 || F.t > 4 || (speed() > 3.5 && Math.hypot(car.x - e.slot.x, car.z - e.slot.z) > 12)) seatFriend();
     X.aim(0, 0, false);
-    hud.set({ label: T('Acchianunu', 'Boarding'), title: e.anchor.name, sub: '', time: '', frac: null, target: null });
+    hud.set({ label: T('Acchianunu', 'Boarding'), title: e.anchor.name });
   }
   // the friend on the way: chatter, a knock, a hard hit
   function friendTick(dt) {
@@ -198,7 +198,7 @@ export function createRaveEvents(X, rave) {
       if (e.left <= 0) { finishLeaf(false, 'late'); return; }
       hud.set(timedRouteCard(T('Puaittali ô cumpari', 'Take them to the pal'), A.name, e.got + ' ' + T('fuogghi', 'leaves'), A, e.left, HAND_TIME, 15));
     } else {
-      X.aim(0, 0, false); hud.set({ label: e.pay > 0 ? T('Grazzi!', 'Thank you!') : T('Finiu', 'Over'), title: A.name, sub: '', time: '', frac: null, target: null });
+      X.aim(0, 0, false); hud.set({ label: e.pay > 0 ? T('Grazzi!', 'Thank you!') : T('Finiu', 'Over'), title: A.name });
       if (e.pay > 0 && !e.leave && e.thanks < 2.2) { e.leave = 1; leaveTogether(); }
       if ((e.thanks -= dt) <= 0) X.endEvent(e.pay > 0);
     }

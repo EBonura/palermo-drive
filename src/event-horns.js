@@ -161,7 +161,7 @@ export function createHornsEvents(X, opts = {}) {
       if (!e.gave && e.t > 0.3) { e.gave = true; if (e.cit >= 0) { say(randomChoice(HL.bip), X.charHead(e.cit), 0); beep(); say(randomChoice(HL.give), X.charHead(e.cit), 1.6); say(randomChoice(HL.notme), X.charHead(e.cit), 3.2); } }
       if (!e.laughed && e.t > 2.2) { e.laughed = true; if (e.passer >= 0) { pedestrians.setBounce?.(e.passer, true); say(randomChoice(HL.passers), X.charHead(e.passer), 0.2); } laugh(5, 0.1); }
       X.aim(0, 0, false);
-      hud.set({ label: T('U Sinnacu a primavera', 'The Mayor in Spring'), title: T('Mittiti i cuainna', 'Put on the horns'), sub: '', time: '', frac: null, target: null });
+      hud.set({ label: T('U Sinnacu a primavera', 'The Mayor in Spring'), title: T('Mittiti i cuainna', 'Put on the horns') });
       if (e.t > GIVE_T) begin();
       return;
     }
@@ -197,7 +197,7 @@ export function createHornsEvents(X, opts = {}) {
     }
     // done: the card; the people beyond the arch laugh; then the mission ends
     X.aim(0, 0, false);
-    hud.set({ label: e.pay > 0 ? T('Bravu!', 'Well done!') : T('Finiu', 'Over'), title: T('Arcu ri Cutò', 'Arco di Cutò'), sub: '', time: '', frac: null, target: null });
+    hud.set({ label: e.pay > 0 ? T('Bravu!', 'Well done!') : T('Finiu', 'Over'), title: T('Arcu ri Cutò', 'Arco di Cutò') });
     if ((e.thanks -= dt) <= 0) X.endEvent(e.pay > 0);
   }
   function crossed() {

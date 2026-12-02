@@ -218,8 +218,8 @@ export function createFares(X) {
       hud.set(timedRouteCard(label, f.dest.name, (f.dest.addr ? f.dest.addr + '  ·  ' : '') + ds, f.dest, f.left, f.limit, 12,
         [T('Cuoisa ', 'Fare ') + eur(f.base + f.tips), T('Ncassu ', 'Total ') + eur(X.earned())]));
       X.aim(f.dest.x, f.dest.z, true);
-    } else if (f.phase === 'board') { hud.set({ label: f.slot.title || T('Acchianunu', 'Boarding'), title: f.dest.name, sub: '', time: '', frac: null, target: null }); X.aim(0, 0, false); }
-    else { hud.set({ label: f.slot.title || T('Ni viremu', 'Goodbye'), title: f.dest.name, sub: '', time: '', frac: null, target: null }); X.aim(0, 0, false); }
+    } else if (f.phase === 'board') { hud.set({ label: f.slot.title || T('Acchianunu', 'Boarding'), title: f.dest.name }); X.aim(0, 0, false); }
+    else { hud.set({ label: f.slot.title || T('Ni viremu', 'Goodbye'), title: f.dest.name }); X.aim(0, 0, false); }
   }
 
   function stop(why) {
