@@ -583,7 +583,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (TERRCHECK && pooledRes) {   // ?terrcheck: the pool's fields against these
         const eq = (A, B, ks) => A === null ? B === null : B !== null && ks.every(k => u32eq(A[k], B[k]) && A.x0 === B.x0 && A.z0 === B.z0 && A.n === B.n);
         const chk = window.__terrCheck || (window.__terrCheck = { tiles: 0, vertices: 0, bad: [] });
-        if (!eq(pv, pooledRes.pvf, ['dist', 'dens', 'dr']) || !eq(rd, pooledRes.rdf, ['dist'])) chk.bad.push(t.id + ' stride ' + stride + ': the paving or road field differs');
+        if (!eq(pvf, pooledRes.pvf, ['dist', 'dens', 'dr']) || !eq(rdf, pooledRes.rdf, ['dist'])) chk.bad.push(t.id + ' stride ' + stride + ': the paving or road field differs');
         (chk.fields || (chk.fields = { tiles: 0 })).tiles++;
       }
       t.pvf = pvf;
