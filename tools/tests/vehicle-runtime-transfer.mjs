@@ -137,7 +137,9 @@ const toggleHoodSection = vehicleSource.slice(
   vehicleSource.indexOf('function toggleHoodTrunk()'),
   vehicleSource.indexOf('function getVehiclePartPose()'),
 );
-assert.ok(toggleHoodSection.includes('hasDoors === false'), 'toggleHoodTrunk must gate on hasDoors');
+assert.ok(toggleHoodSection.includes('hasHood === false'), 'toggleHoodTrunk must gate on hasHood');
+assert.ok(toggleHoodSection.includes('hasTrunk === false'), 'toggleHoodTrunk must gate on hasTrunk');
+assert.ok(!toggleHoodSection.includes('hasDoors === false'), 'hood and trunk must not depend on doors');
 
 const nearestPromptSection = vehicleSource.slice(
   vehicleSource.indexOf('function getNearestPartPrompt('),

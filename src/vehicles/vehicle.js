@@ -1107,11 +1107,13 @@ export function createVehicle(env) {
     return nextOpen;
   }
   function toggleHoodTrunk() {
-    if (car.capabilities?.hasDoors === false || (car.capabilities?.hasHood === false && car.capabilities?.hasTrunk === false) || car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return false;
-    const h = movingParts.getState('hood'), t = movingParts.getState('trunk');
+    if ((car.capabilities?.hasHood === false && car.capabilities?.hasTrunk === false) || car.kind !== 'car' || Math.abs(car.vf) >= 1.2) return false;
+    const h = car.capabilities?.hasHood === false ? null : movingParts.getState('hood');
+    const t = car.capabilities?.hasTrunk === false ? null : movingParts.getState('trunk');
+    if (h == null && t == null) return false;
     const nextOpen = !(h === 'open' || h === 'opening' || t === 'open' || t === 'opening');
-    movingParts.setTarget('hood', nextOpen);
-    movingParts.setTarget('trunk', nextOpen);
+    if (h != null) movingParts.setTarget('hood', nextOpen);
+    if (t != null) movingParts.setTarget('trunk', nextOpen);
     return nextOpen;
   }
   function getVehiclePartPose() {
