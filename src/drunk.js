@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { garage } from './vehicles/garage.js';
 import { zone } from './hud.js';
+import { createElement, setText } from './ui/components.js';
 
 const PRICE = 2;            // euro per drink at a pub (garage.debit takes whole euro)
 const COOL = 1.4;           // seconds before the next drink can be asked for
@@ -96,13 +97,13 @@ export function createDrunk({ game, car, camera, missions }) {
   let calm = !!(rm && rm.matches);
   rm?.addEventListener?.('change', e => { calm = e.matches; });
 
-  let units = 0, shown = 0, clock = 0, cool = 0, count = 0, still = 0, spot = null, visible = false, key = '', lastBroke = -1, noted = '', nightNo = 0, wasDark = false;
+  let units = 0, shown = 0, clock = 0, cool = 0, count = 0, still = 0, spot = null, visible = false, waiting = false, key = '', lastBroke = -1, noted = '', nightNo = 0, wasDark = false;
   const perks = {}, paid = new WeakSet();   // perks[pub id] = { night, left }: free drinks earned by an errand, valid in the night they were earned
   const sp = new THREE.Vector3(), rt = new THREE.Vector3(), sq = new THREE.Quaternion(), qq = new THREE.Quaternion(), ee = new THREE.Euler(0, 0, 0, 'YXZ');
   let sf = 0, saved = false;
 
   // ------------------------------------------------------------------ the button
-  const box = document.createElement('div'); box.id = 'pd-drink'; box.setAttribute('aria-hidden', 'true');
+  const box = createElement('div'); box.id = 'pd-drink'; box.setAttribute('aria-hidden', 'true');
   box.innerHTML = '<button type="button" tabindex="-1"><kbd>B</kbd><span><b></b><small></small></span></button>';
   zone('act').appendChild(box);
   const elB = box.querySelector('b'), elS = box.querySelector('small');
@@ -162,7 +163,7 @@ export function createDrunk({ game, car, camera, missions }) {
     return true;
   }
 
-  function reset() { units = 0; shown = 0; count = 0; cool = 0; still = 0; noted = ''; visible = false; spot = null; for (const k in perks) delete perks[k]; dispatchEvent(new Event('pd-sober')); }
+  function reset() { units = 0; shown = 0; count = 0; cool = 0; still = 0; noted = ''; visible = false; waiting = false; spot = null; box.classList.remove('on', 'wait'); box.setAttribute('aria-hidden', 'true'); for (const k in perks) delete perks[k]; dispatchEvent(new Event('pd-sober')); }
   addEventListener('pd-drunk-reset', reset);   // a teleport from the map or a jump to a start, and the way back to the menu: the drink stays behind (src/ui.js, src/main.js)
   addEventListener('pd-woke-sober', () => { units = 0; shown = 0; count = 0; });   // passed out: the wake-up is sober (src/vehicle-events.js)
 
@@ -189,12 +190,12 @@ export function createDrunk({ game, car, camera, missions }) {
     const want = !!spot && still >= 0.4;
     if (want !== visible) { visible = want; box.classList.toggle('on', want); box.setAttribute('aria-hidden', want ? 'false' : 'true'); if (!want && !spot) noted = ''; }
     if (!visible) return;
-    box.classList.toggle('wait', cool > 0);
+    if ((cool > 0) !== waiting) { waiting = cool > 0; box.classList.toggle('wait', waiting); }
     const price = spot.free ? pick(['Gratis', 'Free']) : '€ ' + PRICE, k = [lang(), spot.id, spot.free].join('~');
     if (k !== key) {
       key = k;
-      elB.textContent = pick(['Vivi', 'Drink']);
-      elS.textContent = spot.id === 'rave' ? price : spot.name + ' · ' + price;   // the place and the price: the button's word is the only one in a language
+      setText(elB, pick(['Vivi', 'Drink']));
+      setText(elS, spot.id === 'rave' ? price : spot.name + ' · ' + price);   // the place and the price: the button's word is the only one in a language
     }
   }
 

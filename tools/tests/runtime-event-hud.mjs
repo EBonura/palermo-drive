@@ -10,7 +10,7 @@ try {
   browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: GPU_ARGS });
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${port}/src/event-hud.js`);
-  await page.setContent(`<script type="importmap">{"imports":{"three":"/tools/build/node_modules/three/build/three.module.js","three/addons/":"/tools/build/node_modules/three/examples/jsm/"}}</script><div id="hud"><div class="hz-obj"></div><div class="hz-feed"></div><div class="hz-moment"></div><div class="hz-alert"></div></div>`);
+  await page.setContent(`<script type="importmap">{"imports":{"three":"/tools/build/node_modules/three/build/three.module.js","three/addons/":"/tools/build/node_modules/three/examples/jsm/"}}</script><div id="hud"><div class="hz-obj"></div><div class="hz-feed"></div><div class="hz-moment"></div><div class="hz-alert"></div><div class="hz-act"></div></div>`);
   const result = await page.evaluate(async () => {
     const { createEventHud } = await import('/src/event-hud.js');
     const hud = createEventHud({ camera: {}, car: {} });
@@ -100,8 +100,26 @@ try {
     busted.bust(); const line = busted.card.querySelector('p'); busted.bust();
     const police = { title: busted.card.querySelector('h3').textContent, line: line.textContent, reused: line === busted.card.querySelector('p'),
       fine: busted.card.querySelector('.fine').textContent, unsafe: busted.card.querySelectorAll('img').length };
+    const { createDrunk } = await import('/src/drunk.js');
+    const drink = createDrunk({ game: { state: 'play', time: { night: 1 } }, car: { x: 0, z: 0, vx: 0, vz: 0, agl: 0 },
+      camera: new THREE.PerspectiveCamera(), missions: { rave: { live: () => true, powered: () => true, site: { x: 0, z: 0 } } } });
+    drink.update(0.5);
+    const drinkBox = document.querySelector('#pd-drink');
+    const drinkState = { visible: drink.visible, label: drinkBox.querySelector('b').textContent, price: drinkBox.querySelector('small').textContent };
+    drink.drink(); drink.update(0.01);
+    drinkState.waiting = drinkBox.classList.contains('wait');
+    let waitWrites = 0;
+    const drinkObserver = new MutationObserver(changes => { waitWrites += changes.filter(change => change.attributeName === 'class').length; });
+    drinkObserver.observe(drinkBox, { attributes: true });
+    for (let i = 0; i < 50; i++) drink.update(0.01);
+    await Promise.resolve(); drinkState.unchangedWrites = waitWrites;
+    drink.reset();
+    drinkState.reset = { visible: drinkBox.classList.contains('on'), waiting: drinkBox.classList.contains('wait'), aria: drinkBox.getAttribute('aria-hidden') };
+    drink.update(0.5);
+    drinkState.reopened = { visible: drinkBox.classList.contains('on'), waiting: drinkBox.classList.contains('wait'), aria: drinkBox.getAttribute('aria-hidden') };
+    drinkObserver.disconnect();
     observer.disconnect();
-    return { first, changes, reopened, card, callState, promptState, stadium, police };
+    return { first, changes, reopened, card, callState, promptState, stadium, police, drinkState };
   });
   assert.deepEqual(result.first, { text: ['<img src=x onerror=alert(1)>', '€ 2'], negative: true, images: 0 });
   assert.equal(result.changes.some(change => /ev-bar|ev-ledger/.test(change.name)), false, 'time changes do not rewrite the ledger or bar');
@@ -116,7 +134,9 @@ try {
   assert.deepEqual(result.stadium, { goals: 1, score: 10, card: 'Goals1Points10Best 10', reused: true,
     banner: 'GOL!+10 points · +€ 2', reopened: 'Goals0Points0Best 10' });
   assert.deepEqual(result.police, { title: 'T’INCUCCIARU!', line: '<img src=x>', reused: true, fine: 'MULTA −€10', unsafe: 0 });
-  console.log('Event HUD updates, reopening, results, safe links and expiry passed.');
+  assert.deepEqual(result.drinkState, { visible: true, label: 'Drink', price: 'Free', waiting: true, unchangedWrites: 0,
+    reset: { visible: false, waiting: false, aria: 'true' }, reopened: { visible: true, waiting: false, aria: 'false' } });
+  console.log('Event, call, vehicle, police, stadium and drink HUD updates and reopening passed.');
 } finally {
   await browser?.close();
   server.close();
