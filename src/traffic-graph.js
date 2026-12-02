@@ -21,7 +21,7 @@ export const CLASS = { // r: priority rank, v: free speed in m/s, w: spawn weigh
   secondary: { r: 4, v: 13, w: 3, d: 1.3 }, secondary_link: { r: 3, v: 10, w: 1, d: 0.8, ow: true },
   tertiary: { r: 3, v: 11.5, w: 2.5, d: 1.2 }, tertiary_link: { r: 3, v: 9.5, w: 1, d: 0.7, ow: true },
   unclassified: { r: 2, v: 10, w: 1.4, d: 0.8 }, residential: { r: 2, v: 8.5, w: 1.5, d: 0.9 }, living_street: { r: 1, v: 5.5, w: 0.6, d: 0.4 },
-  service: { r: 1, v: 5, w: 0.35, d: 0.2 }, pedestrian: { r: 0, v: 2.8, w: 0.05, d: 0 },
+  service: { r: 1, v: 5, w: 0.35, d: 0.2 }, pedestrian: { r: 0, v: 2.8, w: 0.05, d: 0 }, cycleway: { r: 1, v: 8, w: 1.4, d: 0.15 },
 };
 const TRANSIT = /^(Via Maqueda|Via Vittorio Emanuele|Corso Vittorio Emanuele)$/; // pedestrian-tagged but buses and taxis run here
 // The market lanes (stall lines on both sides, src/markets.js): no vehicle drives through them, the crowd and the stalls have them
@@ -54,7 +54,9 @@ export function createGraph() {
   // ---------- nodes ----------
   const NX = [], NZ = [], NOUT = [], NIN = [], NDEG = [], NBOX = [], NOCC = [], NKEY = [];
   const nodeIdx = new Map(), freeN = [], ngrid = new Map();
-  const G = { NX, NZ, NOUT, NIN, NDEG, NBOX, NOCC, EDGES: [], tiles: new Map(), version: 0, alive: [new Uint8Array(0), new Uint8Array(0), new Uint8Array(0), new Uint8Array(0)] };
+  const CLASS_COUNT = 6;
+  const G = { NX, NZ, NOUT, NIN, NDEG, NBOX, NOCC, EDGES: [], tiles: new Map(), version: 0,
+    alive: Array.from({ length: 4 }, () => new Uint8Array(0)), cycleAlive: [new Uint8Array(0), new Uint8Array(0)] };
   const EDGES = G.EDGES, freeE = [];
 
   function gridAdd(i) {
@@ -114,14 +116,15 @@ export function createGraph() {
     const dx = NX[b] - NX[a], dz = NZ[b] - NZ[a], len = hyp2(dx, dz);
     const e = {
       id: 0, a, b, len, dx: dx / len, dz: dz / len, rx: -dz / len, rz: dx / len, w: road.w || 4,
-      roadClass: road.k, rank: round ? 6 : cls.r, ow: !!road.o, ped, transit, name: road.n || '', pw: cls.w, den: cls.d, rev: -1, bus: false, fast: !!cls.fast, fr: !!road.fr && fastAt(road.fr, (NX[a] + NX[b]) / 2, (NZ[a] + NZ[b]) / 2), svc: !!road.svc,
+      roadClass: road.k, rank: round ? 6 : cls.r, ow: !!road.o, ped, cycleway: road.k === 'cycleway', transit, name: road.n || '', pw: cls.w, den: cls.d, rev: -1, bus: false, fast: !!cls.fast, fr: !!road.fr && fastAt(road.fr, (NX[a] + NX[b]) / 2, (NZ[a] + NZ[b]) / 2), svc: !!road.svc,
       br: road.br, v: Math.min(cls.v, road.ms ? road.ms / 3.6 * 1.08 : 99), veh: [], giveWay: false, slowJ: false, sg: null, alive: false, dead: false, seg: false, tile, q: 0,
     };
     if (round) e.v = Math.min(e.v, 6.5);
     if (transit) e.v = 5;
     e.bus = !ped && e.rank >= 3 && e.w >= 8 || transit;
     if (freeE.length) { e.id = freeE.pop(); EDGES[e.id] = e; } else { e.id = EDGES.length; EDGES.push(e); }
-    for (let k = 0; k < 4; k++) if (e.id < G.alive[k].length) G.alive[k][e.id] = 0; // not judged yet
+    for (let k = 0; k < G.alive.length; k++) if (e.id < G.alive[k].length) G.alive[k][e.id] = 0; // not judged yet
+    for (const table of G.cycleAlive) if (e.id < table.length) table[e.id] = 0;
     NOUT[a].push(e); NIN[b].push(e);
     tile.edges.push(e);
     const x0 = Math.min(NX[a], NX[b]), x1 = Math.max(NX[a], NX[b]), z0 = Math.min(NZ[a], NZ[b]), z1 = Math.max(NZ[a], NZ[b]);
@@ -191,14 +194,23 @@ export function createGraph() {
   // Which edges a vehicle class may use. A vehicle never U-turns, so an edge is only usable if, going forward, it reaches
   // more road: dead ends, one-way spurs and edges that lead into a tile that is not loaded are peeled off (a queue
   // sweep from the edges with no way on), then fragments of fewer than MINCOMP edges are dropped.
-  // classes: 0 cars (no pedestrian streets), 1 anything with walking-pace capability, 2 buses, 3 slow ones (no fast roads)
+  // classes: 0 cars, 1 pedestrian-road vehicles, 2 buses, 3 slow motor vehicles,
+  // 4 bicycles and 5 e-scooters. Cycleways are never motor-vehicle shortcuts.
   const MINCOMP = 40;
-  G.baseAllowed = (c, k) => k === 0 ? !c.ped : k === 1 ? true : k === 2 ? c.bus : !c.fast;
+  const cycleRoad = c => c.cycleway || (!c.ped && !c.fast && !c.fr && !c.roadClass.endsWith('_link') && !c.roadClass.startsWith('motorway'));
+  G.baseAllowed = (c, k) => k === 0 ? !c.ped && !c.cycleway
+    : k === 1 ? !c.cycleway
+      : k === 2 ? c.bus && !c.cycleway
+        : k === 3 ? !c.fast && !c.cycleway
+          : k === 4 || k === 5 ? cycleRoad(c) : false;
+  G.isAlive = (vehicleClass, edgeId) => vehicleClass < 4
+    ? G.alive[vehicleClass]?.[edgeId] === 1
+    : G.cycleAlive[vehicleClass - 4]?.[edgeId] === 1;
   G.recomputeAlive = function () {
-    const N = EDGES.length, out = [];
+    const N = EDGES.length, out = [], cycleOut = [];
     const par = new Int32Array(NX.length), cnt = new Int32Array(N), dead = new Uint8Array(N), q = new Int32Array(N), csize = new Int32Array(NX.length);
     const find = a => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < CLASS_COUNT; k++) {
       let qh = 0, qt = 0;
       // Reuse the node scratch space to count eligible outgoing edges before peeling dead ends.
       csize.fill(0);
@@ -228,10 +240,11 @@ export function createGraph() {
       for (let i = 0; i < N; i++) if (!dead[i]) csize[find(EDGES[i].a)]++;
       const good = new Uint8Array(N);
       for (let i = 0; i < N; i++) if (!dead[i] && csize[find(EDGES[i].a)] >= MINCOMP) good[i] = 1;
-      out.push(good);
+      (k < 4 ? out : cycleOut).push(good);
     }
-    for (let i = 0; i < N; i++) { const e = EDGES[i]; if (e) e.alive = !!(out[0][i] || out[1][i] || out[2][i] || out[3][i]); }
+    for (let i = 0; i < N; i++) { const e = EDGES[i]; if (e) e.alive = out.some(a => !!a[i]) || cycleOut.some(a => !!a[i]); }
     G.alive = out;
+    G.cycleAlive = cycleOut;
   };
 
   // ---------- queries ----------
@@ -249,7 +262,7 @@ export function createGraph() {
     }
   };
 
-  G.nearestNode = function (x, z, maxd = 60, drivable = true) {
+  G.nearestNode = function (x, z, maxd = 60, drivable = true, vehicleClass = 0) {
     let best = -1, bd = maxd * maxd;
     const ix0 = Math.floor((x - maxd) / NCELL), ix1 = Math.floor((x + maxd) / NCELL), iz0 = Math.floor((z - maxd) / NCELL), iz1 = Math.floor((z + maxd) / NCELL);
     for (let ix = ix0; ix <= ix1; ix++) for (let iz = iz0; iz <= iz1; iz++) {
@@ -257,7 +270,7 @@ export function createGraph() {
       for (let n = 0; n < a.length; n++) {
         const i = a[n], d = (NX[i] - x) * (NX[i] - x) + (NZ[i] - z) * (NZ[i] - z);
         if (d >= bd) continue;
-        if (drivable) { let ok = false; const o = NOUT[i], m = NIN[i]; for (let k = 0; k < o.length && !ok; k++) ok = !o[k].ped; for (let k = 0; k < m.length && !ok; k++) ok = !m[k].ped; if (!ok) continue; }
+        if (drivable) { let ok = false; const o = NOUT[i], m = NIN[i]; for (let k = 0; k < o.length && !ok; k++) ok = G.baseAllowed(o[k], vehicleClass); for (let k = 0; k < m.length && !ok; k++) ok = G.baseAllowed(m[k], vehicleClass); if (!ok) continue; }
         bd = d; best = i;
       }
     }
@@ -267,8 +280,8 @@ export function createGraph() {
   // A* over the drivable edges of the resident tiles (one-ways respected, no pedestrian streets), cost = travel time.
   // Returns { pts: [x, z, ...], len, complete, nodes } or null when there is no road near the start. When the destination
   // is not resident (or not reachable) the path ends at the reachable node closest to it and `complete` is false.
-  G.path = function (x0, z0, x1, z1, maxExpand = 40000) {
-    const s = G.nearestNode(x0, z0, 80), g = G.nearestNode(x1, z1, 60);
+  G.path = function (x0, z0, x1, z1, maxExpand = 40000, vehicleClass = 0) {
+    const s = G.nearestNode(x0, z0, 80, true, vehicleClass), g = G.nearestNode(x1, z1, 60, true, vehicleClass);
     if (s < 0) return null;
     const n = NX.length, gc = new Float32Array(n).fill(1e9), prev = new Int32Array(n).fill(-1), closed = new Uint8Array(n);
     const gx = g >= 0 ? NX[g] : x1, gz = g >= 0 ? NZ[g] : z1;
@@ -288,7 +301,7 @@ export function createGraph() {
       const hi = h(i); if (hi < bestH) { bestH = hi; bestN = i; }
       const outs = NOUT[i];
       for (let k = 0; k < outs.length; k++) {
-        const e = outs[k]; if (e.ped && !e.transit) continue;
+        const e = outs[k]; if (vehicleClass === 0 ? (e.ped && !e.transit) || e.cycleway : !G.baseAllowed(e, vehicleClass)) continue;
         const c = gc[i] + e.len / Math.max(2, e.v);
         if (c < gc[e.b]) { gc[e.b] = c; prev[e.b] = e.id; push(e.b, c + h(e.b)); }
       }
@@ -311,7 +324,7 @@ export function createGraph() {
   G.edgeFor = function (x, z, hx, hz, maxd, out) {
     EF.best = 1e9; EF.e = null;
     G.eachEdgeNear(x, z, maxd, e => {
-      if (e.ped && !e.transit) return;
+      if ((e.ped && !e.transit) || e.cycleway) return;
       const ax = NX[e.a], az = NZ[e.a], t = Math.max(0, Math.min(e.len, (x - ax) * e.dx + (z - az) * e.dz));
       const d = hyp2(x - ax - e.dx * t, z - az - e.dz * t); if (d > maxd) return;
       const sc = d + 16 * (1 - (e.dx * hx + e.dz * hz));
@@ -338,7 +351,7 @@ export function createGraph() {
       const a = ngrid.get(nck(ix, iz)); if (!a) continue;
       for (let n = 0; n < a.length; n++) {
         const i = a[n], d = hyp2(NX[i] - x, NZ[i] - z); if (d > r || (m === kmax && d >= NND[m - 1])) continue;
-        let ok = false; const o = NOUT[i], q = NIN[i]; for (let k = 0; k < o.length && !ok; k++) ok = !o[k].ped; for (let k = 0; k < q.length && !ok; k++) ok = !q[k].ped; if (!ok) continue;
+        let ok = false; const o = NOUT[i], q = NIN[i]; for (let k = 0; k < o.length && !ok; k++) ok = !o[k].ped && !o[k].cycleway; for (let k = 0; k < q.length && !ok; k++) ok = !q[k].ped && !q[k].cycleway; if (!ok) continue;
         let j = m < kmax ? m++ : m - 1; while (j > 0 && NND[j - 1] > d) { NN[j] = NN[j - 1]; NND[j] = NND[j - 1]; j--; }
         NN[j] = i; NND[j] = d;
       }
@@ -379,7 +392,7 @@ export function createGraph() {
       if (i === nb || i === na) { const tot = sg[i] + (i === nb ? offB : offA); if (tot < best) { best = tot; start = i; } }
       const ins = NIN[i], gi = sg[i];
       for (let k = 0; k < ins.length; k++) {
-        const e = ins[k]; if (e.ped && !e.transit) continue;
+        const e = ins[k]; if ((e.ped && !e.transit) || e.cycleway) continue;
         const a = e.a; if (sc[a] === stamp) continue;
         const c = gi + e.len / Math.max(2, e.v) * (e.svc ? SVC : 1);
         if (ss[a] !== stamp || c < sg[a]) { ss[a] = stamp; sg[a] = c; sn[a] = e.id; push(a, c + h(a)); }

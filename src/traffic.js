@@ -23,6 +23,10 @@ import { advanceWheelSpin } from './vehicles/wheel-motion.js';
 import { APPEARANCE_DATA, generateVehicleAppearance, writeTrafficPanelOverride } from './vehicles/appearance-engine.js';
 import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from './vehicles/parametric-vehicles.js';
 import { createTrafficDecalBatches } from './vehicles/traffic-decals.js';
+import { getTwoWheelModel } from './vehicles/two-wheel-builder.js';
+import { buildTwoWheelTrafficGeometry } from './vehicles/two-wheel-traffic.js';
+import { createTrafficRiderTexture, createTwoWheelRiderBatch } from './vehicles/two-wheel-riders.js';
+import { createTrafficLicensePlateGeometry, createTrafficLicensePlateMaterial, generatePlateText, getLicensePlateIndex } from './vehicles/plate-generator.js';
 import { createGraph, CLASS } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
 import { buildModels, makeMaterial, busSignGeometry, busGlassGeometry, buildPoliceModels, makePoliceDecal } from '../assets/traffic/models.js';
@@ -64,6 +68,38 @@ const PARAMETRIC_TRAFFIC_SPECS = {
   'urban-coupe': { mass: 1.32, circ: [[1.28, 0.94], [-1.28, 0.94]], vf: 1.06, a: 3.0, rmin: 4.6 },
   'delivery-minivan': { mass: 1.75, circ: [[1.35, 0.96], [0, 0.96], [-1.35, 0.96]], vf: 0.93, a: 2.1, rmin: 5.2, ped: true, minW: 3.5 },
 };
+
+// Traffic weights are authored per two-wheel model, then used directly by the
+// edge spawn lottery. Cycleways draw only from the bicycle/e-scooter profiles.
+const TWO_WHEEL_TRAFFIC_PROFILES = [
+  { model: 'urban-scooter', spawnWeight: 3.2, cls: 0, mass: 0.16, palette: 'scooter' },
+  { model: 'sport-scooter', spawnWeight: 1.8, cls: 0, mass: 0.18, palette: 'scooter' },
+  { model: 'delivery-scooter', spawnWeight: 1.1, cls: 0, mass: 0.2, palette: 'scooter' },
+  { model: 'naked-moto', spawnWeight: 0.9, cls: 0, mass: 0.24, palette: 'motorcycle' },
+  { model: 'sport-moto', spawnWeight: 0.45, cls: 0, mass: 0.23, palette: 'motorcycle' },
+  { model: 'classic-moto', spawnWeight: 0.65, cls: 0, mass: 0.25, palette: 'motorcycle' },
+  { model: 'city-bike', spawnWeight: 2.4, cls: 4, mass: 0.12, palette: 'bicycle' },
+  { model: 'mountain-bike', spawnWeight: 1.2, cls: 4, mass: 0.14, palette: 'bicycle' },
+  { model: 'trekking-bike', spawnWeight: 1.5, cls: 4, mass: 0.13, palette: 'bicycle' },
+  { model: 'urban-e-scooter', spawnWeight: 2.4, cls: 5, mass: 0.1, palette: 'e-scooter' },
+  { model: 'commuter-e-scooter', spawnWeight: 1.7, cls: 5, mass: 0.12, palette: 'e-scooter' },
+];
+
+for (const profile of TWO_WHEEL_TRAFFIC_PROFILES) {
+  const model = getTwoWheelModel(profile.model);
+  const [W, hy, L] = model.dimensions;
+  const [category, spawnWeight, palette] = [model.category, profile.spawnWeight, profile.palette];
+  const ty = {
+    model: profile.model, W, hy, L, mass: profile.mass, circ: [[model.wheelbase / 2, Math.max(0.2, model.wheelRadius * 0.88)], [-model.wheelbase / 2, Math.max(0.2, model.wheelRadius * 0.88)]],
+    cols: [[model.frameColor, 1]], vf: 1, a: model.movement.accel, b: model.movement.brake,
+    T: category === 'bicycle' ? 0.95 : 0.75, s0: category === 'bicycle' ? 1.1 : 0.8,
+    rmin: category === 'bicycle' ? 2.1 : category === 'e-scooter' ? 1.6 : 2.6,
+    vcap: model.movement.maxSpeed, minW: 0, cls: profile.cls,
+    scooter: category === 'scooter' || category === 'motorcycle', twoWheel: true,
+    appearancePalette: palette, spawnWeight,
+  };
+  TYPES[profile.model] = ty;
+}
 
 for (const familyId of PARAMETRIC_CAR_FAMILIES) {
   const family = VEHICLE_FAMILIES[familyId];
@@ -162,7 +198,7 @@ export function createTraffic(env) {
     const prev = new Map([[a, null]]); let front = [a];
     for (let h = 0; h < 12 && front.length; h++) {
       const nf = [];
-      for (const n of front) for (const c of NOUT[n]) if (!prev.has(c.b)) { prev.set(c.b, c); if (c.b === b) { const out = []; for (let e = c; e; e = prev.get(e.a)) out.unshift(e); return out; } nf.push(c.b); }
+      for (const n of front) for (const c of NOUT[n]) if (baseAllowed(c, 2) && !prev.has(c.b)) { prev.set(c.b, c); if (c.b === b) { const out = []; for (let e = c; e; e = prev.get(e.a)) out.unshift(e); return out; } nf.push(c.b); }
       front = nf;
     }
     return null;
@@ -236,6 +272,11 @@ export function createTraffic(env) {
   };
   const MODELS = buildModels(), MAT = makeMaterial();
   Object.assign(MODELS, buildPoliceModels());
+  for (const profile of TWO_WHEEL_TRAFFIC_PROFILES) {
+    const model = getTwoWheelModel(profile.model);
+    MODELS[profile.model] = buildTwoWheelTrafficGeometry(profile.model);
+    WHEEL_ANIM_MODELS[profile.model] = { radius: model.wheelRadius, wheelbase: model.wheelbase };
+  }
   for (const familyId of PARAMETRIC_CAR_FAMILIES) {
     const family = VEHICLE_FAMILIES[familyId];
     if (!family) continue;
@@ -243,6 +284,19 @@ export function createTraffic(env) {
     WHEEL_ANIM_MODELS[familyId] = { radius: family.wheelRadius, wheelbase: family.wheelbase };
   }
   const CAP = MAXV + 16, MESH = {};
+  const plateMaterial = createTrafficLicensePlateMaterial(), trafficPlateBatches = [];
+  if (plateMaterial) for (const [width, height] of [[0.46, 0.12], [0.16, 0.05]]) {
+    const geometry = createTrafficLicensePlateGeometry(width, height).clone();
+    const index = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1);
+    index.setUsage(THREE.DynamicDrawUsage); geometry.setAttribute('plateIndex', index);
+    const mesh = new THREE.InstancedMesh(geometry, plateMaterial, CAP);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.frustumCulled = false;
+    mesh.name = width < 0.2 ? 'traffic_plate_small' : 'traffic_plate'; scene.add(mesh);
+    trafficPlateBatches.push({ mesh, index, count: 0 });
+  }
+  const riderBatch = createTwoWheelRiderBatch(scene, createTrafficRiderTexture(), CAP);
+  const riderInstances = [];
+  for (let i = 0; i < CAP; i++) riderInstances.push({ modelId: '', x: 0, y: 0, z: 0, heading: 0, lean: 0, color: '#ffffff' });
   const trafficDecals = createTrafficDecalBatches(scene, CAP);
   for (const name of Object.keys(MODELS)) {
     if (MODELS[name].attributes.panelSlot) {
@@ -320,13 +374,14 @@ export function createTraffic(env) {
   const vs = [];
   let time = 0, nextCand = 0, candCum = [], candEdges = [], candX = 1e9, candZ = 1e9, frames = 0;
   const frustum = new THREE.Frustum(), fm = new THREE.Matrix4(), fs = new THREE.Sphere(new THREE.Vector3(), 5), inv = new THREE.Matrix4();
+  const plateMatrix = new THREE.Matrix4(), plateScale = new THREE.Matrix4();
   const counts = {};
   let nextId = 0;
   const agentsOut = [];
   const PK_OBS = [], PK_NEAR = [], PK_NEAR2 = [];   // scratch: the parked cars beside a vehicle's lane
   let police = null, gags = null, arrotini = null, peds = null;   // created at the end of createTraffic (peds: src/pedestrians.js, bound later)
 
-  const allowed = (c, ty) => baseAllowed(c, ty.cls) && G.alive[ty.cls][c.id] === 1 && (c.ped || c.w >= ty.minW);
+  const allowed = (c, ty) => baseAllowed(c, ty.cls) && G.isAlive(ty.cls, c.id) && (c.ped || c.w >= ty.minW);
   function pickNext(e, ty, v) {
     const outs = NOUT[e.b]; let tot = 0, any = null;
     const ws = [], guided = v && v.rt && !v.rt.lost;   // a knife-grinder on his loop may take any road of it that the class allows, alive or not: near the edge of the resident tiles the graph has dead ends that are not real
@@ -400,7 +455,7 @@ export function createTraffic(env) {
   const candVisit = e => { // one edge near the camera: counts towards the traffic target and the spawn lottery
     if (!e.alive) return;
     const mx = (NX[e.a] + NX[e.b]) / 2 - candCx, mz = (NZ[e.a] + NZ[e.b]) / 2 - candCz, d2 = mx * mx + mz * mz;
-    if (!e.ped && d2 < 140 * 140) candLane += e.len * e.den;
+    if (!e.ped && !e.cycleway && d2 < 140 * 140) candLane += e.len * e.den;
     if (d2 < R_SPAWN_MIN * R_SPAWN_MIN || d2 > R_SPAWN_MAX * R_SPAWN_MAX) return;
     candAcc += e.len * e.pw; candEdges.push(e); candCum.push(candAcc);
   };
@@ -417,11 +472,14 @@ export function createTraffic(env) {
       if (e.transit) return pickW([['apePick', 2], ['van', 1], ['vespa', 2]]);
       return pickW([['apeCrate', 2], ['apeFrutta', 2], ['apePick', 2], ['van', 2], ['delivery-minivan', 1.5], ['apeFood', 1.3], ['apeSfincione', 1.3], ['vespa', 2]]);
     }
+    const twoWheelChoices = profiles => profiles.map(profile => [profile.model, profile.spawnWeight]);
+    if (e.cycleway) return pickW(twoWheelChoices(TWO_WHEEL_TRAFFIC_PROFILES.filter(profile => profile.cls === 4 || profile.cls === 5)));
     if (e.fast) {
       return pickW([
         ['panda', 12], ['punto', 11], ['smart', 3],
         ['city-micro', 4], ['modern-hatch', 9], ['compact-suv', 6], ['station-wagon', 5], ['urban-coupe', 4],
         ['taxi', 4], ['van', 4], ['delivery-minivan', 4],
+        ...twoWheelChoices(TWO_WHEEL_TRAFFIC_PROFILES.filter(profile => profile.cls === 0 && getTwoWheelModel(profile.model).category === 'motorcycle')),
       ]);
     }
     const opts = [
@@ -430,6 +488,7 @@ export function createTraffic(env) {
       ['taxi', 5], ['van', e.w >= 3.5 ? 4.5 : 0], ['delivery-minivan', e.w >= 3.5 ? 3.5 : 0],
       ['vespa', 14], ['vespaB', 7],
       ['apePick', 2.2], ['apeCrate', 1.4], ['apeFrutta', 1.6], ['apeFood', 1.1], ['apeSfincione', 1.1],
+      ...twoWheelChoices(TWO_WHEEL_TRAFFIC_PROFILES),
     ];   // the carrozze are not here: they run their own loop (tourPlan below)
     return pickW(opts);
   }
@@ -454,9 +513,9 @@ export function createTraffic(env) {
   }
   function addAgent(v, name = v.name) {
     if (!INSTITUTIONAL_MODELS.has(v.ty.model) && name !== 'arrotino') {
-      const palette = v.ty.scooter ? 'scooter'
+      const palette = v.ty.appearancePalette || (v.ty.scooter ? 'scooter'
         : (v.ty.model === 'van' || v.ty.model === 'delivery-minivan') ? 'commercial'
-        : 'civilian';
+        : 'civilian');
       const appearance = generateVehicleAppearance({
         vehicleId: v.id,
         seed: v.id,
@@ -1013,7 +1072,7 @@ export function createTraffic(env) {
     // jam time: how long it has stood within 6 m of one spot, not counting a red light, a bus stop or pulling up to double-park
     if (!(Math.abs(v.x - v.jx) < 6 && Math.abs(v.z - v.jz) < 6)) { v.jx = v.x; v.jz = v.z; v.jamT = 0; }
     else if (!(v.sigHold || v.hold2 || v.dwell > 0)) v.jamT += dt;
-    if (ty.scooter) v.roll += (clamp(-v.yaw * v.v * 0.05, -0.38, 0.38) - v.roll) * Math.min(1, 6 * dt);
+    if (ty.twoWheel) v.roll += (clamp(-v.yaw * v.v * 0.05, -ty.rmin * 0.13, ty.rmin * 0.13) - v.roll) * Math.min(1, 6 * dt);
     v.age += dt;
     // honks: the player is in the way, or a delayed one after a bump
     if (v.v < 0.5 && !v.hold2 && (v.blocker === 'player' || (v.blocker && v.blocker.dp))) { // stuck behind the lapa or behind a double-parker
@@ -1060,7 +1119,7 @@ export function createTraffic(env) {
     const d = hyp2(v.x - camera.position.x, v.z - camera.position.z), g = Math.max(0, 1 - d / 90);
     if (g < 0.05) return;
     a.last = now;
-    const f0 = v.ty.bus ? 185 : v.ty.scooter ? 520 : 330 + Math.random() * 70, beeps = Math.random() < 0.4 ? 2 : 1;
+    const f0 = v.ty.bus ? 185 : v.ty.twoWheel ? 520 : 330 + Math.random() * 70, beeps = Math.random() < 0.4 ? 2 : 1;
     for (let k = 0; k < beeps; k++) {
       const t0 = now + k * 0.3, dur = beeps === 2 ? 0.14 : 0.26 + Math.random() * 0.12;
       const out = ctx.createGain(), lp = ctx.createBiquadFilter();
@@ -1191,6 +1250,8 @@ export function createTraffic(env) {
   function writeInstances(cam, sunDir, loose) {
     trafficDecals.begin();
     for (const k in MESH) MESH[k].count = 0;
+    for (const batch of trafficPlateBatches) batch.count = 0;
+    let riderCount = 0;
     const cull = !!cam && !loose;
     let lx = 0, ly = 0, lz = 0, sinE = 1;
     if (cull) {
@@ -1218,6 +1279,19 @@ export function createTraffic(env) {
       // the simulation steps 30 times a second: on a faster screen the vehicle is drawn where it has got to since the last step, or it would judder against the camera
       A[o + 12] = px; A[o + 13] = py; A[o + 14] = pz; A[o + 15] = 1;
       trafficDecals.add(v.ty.model, v.appearance, A, o);
+      if (trafficPlateBatches.length) {
+        const small = !!v.ty.twoWheel || v.ty.W < 1, batch = trafficPlateBatches[small ? 1 : 0], plateSlot = batch.count++;
+        const text = v.appearance?.plateText || (v.plateText ||= generatePlateText(`traffic:${v.id}`));
+        batch.index.array[plateSlot] = getLicensePlateIndex(text);
+        plateScale.makeScale(1, 1, v.ty.L);
+        plateMatrix.fromArray(A, o).multiply(plateScale);
+        batch.mesh.setMatrixAt(plateSlot, plateMatrix);
+      }
+      if (v.ty.twoWheel) {
+        const rider = riderInstances[riderCount++];
+        rider.modelId = v.ty.model; rider.x = px; rider.y = py; rider.z = pz;
+        rider.heading = v.h; rider.lean = v.roll; rider.color = v.col;
+      }
       const wheelAnim = WHEEL_ANIM_MODELS[v.ty.model];
       if (wheelAnim) {
         m.geometry.attributes.wheelSpin.array[n] = advanceWheelSpin(v.wheelSpin, (v.v - (v.rv || 0)) * acc, wheelAnim.radius);
@@ -1232,6 +1306,14 @@ export function createTraffic(env) {
       }
     }
     trafficDecals.end();
+    riderBatch.update(riderInstances, (cam || camera).position, riderCount);
+    for (const batch of trafficPlateBatches) {
+      const { mesh, count, index } = batch;
+      mesh.count = count;
+      if (!count) continue;
+      mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, count * 16); mesh.instanceMatrix.needsUpdate = true;
+      index.clearUpdateRanges(); index.addUpdateRange(0, count); index.needsUpdate = true;
+    }
     for (const k in MESH) {
       const m = MESH[k]; if (!m.count) continue;
       const q = m.instanceMatrix; q.clearUpdateRanges(); q.addUpdateRange(0, m.count * 16); q.needsUpdate = true;
@@ -1434,7 +1516,8 @@ export function createTraffic(env) {
             launch(v, ux * hs, uz * hs, clamp(4.5 + rel * 0.55, 5.5, 12.5) * sc, 0, heavy ? 0.35 : 1);
             v.x -= nx * pen; v.z -= nz * pen;
             const j = (ty.yeetJ || 0.1) * rel; pc.vx += nx * j; pc.vz += nz * j; pc.vf = pc.vx * sn + pc.vz * cs;
-            shoutAt(v); v.honkAt = time + 0.5; if (!(v.cop && v.cop.mob)) police.chaos(v.cop ? 'hitcop' : 'yeet');   // a picciotto sent flying is self-defence: no chaos sfx('crunch', clamp(0.6 + rel / 16, 0.6, 1.4));
+            shoutAt(v); v.honkAt = time + 0.5; if (!(v.cop && v.cop.mob)) police.chaos(v.cop ? 'hitcop' : 'yeet');   // a picciotto sent flying is self-defence: no chaos
+            sfx('crunch', clamp(0.6 + rel / 16, 0.6, 1.4));
             return;
           }
           const shP = mv / (mp + mv), shV = mp / (mp + mv);
@@ -1587,9 +1670,16 @@ export function createTraffic(env) {
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
       const deckY = v.route[0]?.br ? topY(v.x, v.z) : NaN;
       const y = Number.isFinite(deckY) ? deckY : groundY(v.x, v.z);
-      const stolen = { model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W,
-        geometry: MODELS[model], wheelRadius: v.ty.bus ? 0.5 : VEHICLE_FAMILIES[model]?.wheelRadius, wheelSpin: v.wheelSpin || 0, wheelSteer: v.wheelSteer || 0,
-        material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras, appearance: v.appearance ?? null };
+      const plateText = v.appearance?.plateText || v.plateText || generatePlateText(`traffic:${v.id}`);
+      const appearance = v.appearance ? { ...v.appearance, plateText } : null;
+      const twoWheel = v.ty.twoWheel ? {
+        modelId: model,
+        options: { frameColor: v.appearance?.mainColor || `#${v.col.getHexString()}`, vehicleId: v.id, plateText },
+        appearance, id: v.id, trafficId: v.id, plateText,
+      } : null;
+      const stolen = { id: v.id, trafficId: v.id, seed: v.id, model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W,
+        geometry: MODELS[model], wheelRadius: v.ty.bus ? 0.5 : WHEEL_ANIM_MODELS[model]?.radius ?? VEHICLE_FAMILIES[model]?.wheelRadius, wheelSpin: v.wheelSpin || 0, wheelSteer: v.wheelSteer || 0,
+        material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras, appearance, plateText, twoWheeler: twoWheel };
       removeAt(i);
       return stolen;
     },
@@ -1604,7 +1694,7 @@ export function createTraffic(env) {
     //   plan(x, z, hx, hz, targets, opts), edgeFor(x, z, hx, hz, maxd, out), tileLoaded(x, z): the guidance queries of src/route-guide.js (see traffic-graph.js)
     //   ready(x, z, r = 120) -> true when drivable roads are resident within r metres
     //   version: bumps whenever tiles are added or dropped; stats() -> { nodes, edges, tiles, vehicles, tileMs }
-    debug: { vs, police, gags, carrozze, vendors, arrotini, tourPlan, TYPES, G, TOURS, shortest, OT },   // ?debug probes
+    debug: { vs, police, gags, carrozze, vendors, arrotini, tourPlan, TYPES, G, TOURS, shortest, OT, plateBatches: trafficPlateBatches },   // ?debug probes
     graph: {
       nearestNode: G.nearestNode, path: G.path, nodePos: n => [NX[n], NZ[n]],
       plan: G.plan, edgeFor: G.edgeFor, tileLoaded: G.tileLoaded,   // route guidance (src/route-guide.js): the way on from the car to several targets, with a head start each
