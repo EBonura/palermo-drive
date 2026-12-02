@@ -37,12 +37,20 @@ const CSS = `
 .mpx-tw { font: 700 12px/1 var(--pd-cond, system-ui, sans-serif); letter-spacing: .08em; text-transform: uppercase; }
 .mpx-talk::before { inset: -8px !important; }   /* a bigger target for a thumb */
 .mpx-talk.idle { opacity: .55; }
-.mpx-talk[aria-expanded=true] { background: #e8559a; color: #0d0709; }
+.mpx .mpx-talk { background: transparent; color: #f5c4da; box-shadow: inset 0 0 0 1.5px rgba(245,169,201,.3); transition: background .15s ease, color .15s ease; }   /* a quiet outlined pill: the capsule stays the loud part */
+.mpx .mpx-talk:active { background: rgba(245,169,201,.26); }
+@media (hover: hover) { .mpx .mpx-talk:hover { background: rgba(245,169,201,.14); color: #fff; } }
+.mpx .mpx-talk[aria-expanded=true] { background: #e8559a; color: #0d0709; box-shadow: none; }
+.mpx-talk::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; background: rgba(245,169,201,.14); box-shadow: inset 0 0 0 1.5px rgba(245,169,201,.8); }
+.mpx-talk.call::after { animation: mpx-breathe 3.6s ease-in-out infinite; }   /* somebody is within shouting range and the wheel is shut: a slow soft glow (class set when that changes, never per frame) */
+@keyframes mpx-breathe { 0%, 55%, 100% { opacity: 0; } 25% { opacity: 1; } }
+html.touch .mpx-cap { height: 46px; } html.touch .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px; }   /* a thumb: at least 40 px high */
+@media (pointer: coarse) { .mpx-cap { height: 46px; } .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px; } }
 .mpx-key { display: none; flex: none; padding: 1px 6px; border-radius: 4px; background: rgba(255,255,255,.16); font: 700 11px/1.3 system-ui, sans-serif; }
 html:not(.touch) .mpx-key { display: block; }
 @media (max-width: 720px) { .mpx.wheel .mpx-feed { opacity: 0; } }   /* the ring of the wheel reaches this far left on a small screen */
 @media (max-height: 460px) { .mpx-feed > :nth-last-child(n+3) { display: none; } .mpx, .mpx-feed { gap: 3px; } .mpx-line { padding-top: 3px; padding-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }   /* a short screen has room for two single lines, under the mission card and its messages */
-@media (prefers-reduced-motion: reduce) { .mpx-line { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .mpx-line { transition: none; } .mpx-talk.call::after { animation: none; } }
 .mpx-cap { pointer-events: auto; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }   /* manipulation: no wait for a double tap */
 .mpx-list, .mpx-go { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .mpx-chev { flex: none; width: 14px; height: 14px; margin-left: -2px; opacity: .6; transition: transform .15s ease; }
@@ -101,7 +109,7 @@ export function createPanel({ zone, onTalk, onList, onGo }) {
     if (sig !== last) {
       last = sig; msg.textContent = s.msg || ''; msg.classList.toggle('on', !!s.msg);
       root.className = root.className.replace(/ t-\w+/g, '') + (s.tone ? ' t-' + s.tone : ''); t1.textContent = s.title; t2.textContent = s.sub; tw.textContent = s.word || s.label || ''; talk.title = s.label; talk.setAttribute('aria-label', s.label); root.setAttribute('aria-label', s.title + ', ' + s.sub);
-      talk.classList.toggle('idle', !!s.idle); talk.setAttribute('aria-expanded', String(!!s.open)); root.classList.toggle('wheel', !!s.open);
+      talk.classList.toggle('idle', !!s.idle); talk.classList.toggle('call', !s.idle && !s.open); talk.setAttribute('aria-expanded', String(!!s.open)); root.classList.toggle('wheel', !!s.open);
     }
   }
   // the list: { open, head, empty, rows: [{ h, name, veh, place, dist, near, go, goLabel }] }, every word from another player set as text
