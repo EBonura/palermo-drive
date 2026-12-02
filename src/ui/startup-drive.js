@@ -11,7 +11,7 @@ import { getLang } from '../lang.js';
 import { createScreenGate, sharedResources } from '../resource-manager.js';
 import { cleanName, formatWallet, garage, readName, VEHICLES, writeName, writeOffline } from '../vehicles/garage.js';
 import { actionMarkup, setPressed, setText } from './components.js';
-import { bindNameInput, createWelcomeSummary, directionKeys, fitCardZoom, localizeTree, MENU_CHEVRON, MENU_KEYS, moveMenuFocus, startListMarkup, startScreenMarkup, updateStartTabs, updateWelcomeNetwork, visibleControls, welcomeMarkup } from './menu.js';
+import { bindNameInput, createWelcomeSummary, fitCardZoom, localizeTree, MENU_CHEVRON, MENU_KEYS, navigateMenu, startListMarkup, startScreenMarkup, updateStartTabs, updateWelcomeNetwork, welcomeMarkup } from './menu.js';
 import { applyStoredSettings, DEFAULT_SETTINGS, OPTS, readSavedSettings, saveSettings, settingChoicesMarkup } from './settings.js';
 
 const LAT0 = 38.11572, LON0 = 13.36126;
@@ -394,14 +394,7 @@ export function openStartupDrive({ host, onBack, onGarage, onLaunch }) {
       return;
     }
     const screen = active === 'start' ? startScreen : welScreen;
-    if (Object.hasOwn(directionKeys, action)) {
-      e.preventDefault();
-      document.documentElement.classList.add('pd-kb');
-      moveMenuFocus(action, visibleControls(screen, '[data-nav]'));
-    } else if (action === 'ok' && !e.repeat && screen.contains(document.activeElement)) {
-      e.preventDefault();
-      document.activeElement.click();
-    }
+    navigateMenu(e, action, screen);
   }, { signal });
 
   addEventListener('pd-viewport', () => { fitWelcome(); if (active === 'start' && startView === 'map') startMap?.resize(); }, { signal });

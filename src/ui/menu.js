@@ -263,6 +263,16 @@ export const MENU_KEYS = { ...Object.fromEntries(Object.entries(directionKeys).m
   KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
   Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyP: 'pause' };
 
+export function navigateMenu(event, action, screen, { windowOnly = false, prepared = false } = {}) {
+  if (Object.hasOwn(directionKeys, action)) {
+    if (!prepared) { event.preventDefault(); document.documentElement.classList.add('pd-kb'); }
+    moveMenuFocus(action, visibleControls(screen, '[data-nav]'));
+  } else if (action === 'ok' && !event.repeat && (!windowOnly || event.target === window) && screen.contains(document.activeElement)) {
+    if (!prepared) event.preventDefault();
+    document.activeElement.click();
+  }
+}
+
 export function moveMenuFocus(dir, items, a = document.activeElement) {
   if (!items.length) return;
   if (!items.includes(a)) { items[0].focus({ preventScroll: true }); return; }

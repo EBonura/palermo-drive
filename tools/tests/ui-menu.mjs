@@ -1,5 +1,5 @@
 ﻿import assert from 'node:assert/strict';
-import { createWelcomeSummary, localizeElement, localizeTree, menuMarkup, updateStartTabs, updateWelcomeNetwork } from '../../src/ui/menu.js';
+import { createWelcomeSummary, localizeElement, localizeTree, menuMarkup, navigateMenu, updateStartTabs, updateWelcomeNetwork } from '../../src/ui/menu.js';
 
 const html = menuMarkup([
   { action: 'drive', label: 'Drive', className: 'drive' },
@@ -75,4 +75,26 @@ assert.equal(note.removed, 'warn');
 const tabs = [{ dataset: { do: 'viewMap' } }, { dataset: { do: 'viewList' } }];
 updateStartTabs({ querySelectorAll: () => tabs }, 'list', setPressed);
 assert.deepEqual(tabs.map(button => button.selected), [false, true]);
+let prevented = 0, clicked = 0, focused = 0, keyboard = 0;
+const control = { offsetParent: {}, click: () => { clicked++; }, focus: () => { focused++; } };
+globalThis.window = {};
+globalThis.document = { activeElement: control, documentElement: { classList: { add: () => { keyboard++; } } } };
+const screen = { contains: element => element === control, querySelectorAll: () => [control] };
+const event = { target: control, repeat: false, preventDefault: () => { prevented++; } };
+navigateMenu(event, 'ok', screen, { windowOnly: true });
+assert.equal(clicked, 0, 'native button activation is not duplicated on the startup menu');
+event.target = window;
+navigateMenu(event, 'ok', screen, { windowOnly: true });
+assert.equal(clicked, 1);
+event.repeat = true;
+navigateMenu(event, 'ok', screen);
+assert.equal(clicked, 1, 'repeated confirmation does not activate a control');
+event.repeat = false;
+document.activeElement = null;
+navigateMenu(event, 'left', screen);
+assert.equal(focused, 1);
+assert.equal(keyboard, 1);
+const previous = prevented;
+navigateMenu(event, 'left', screen, { prepared: true });
+assert.equal(prevented, previous, 'a garage event already prepared by its caller is not prepared again');
 console.log('Declarative menu tests passed.');

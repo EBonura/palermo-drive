@@ -1,7 +1,7 @@
 import messages from '../../assets/ui/menu-messages.json' with { type: 'json' };
 import { getLang, one } from '../lang.js';
 import { createScreenGate, sharedResources } from '../resource-manager.js';
-import { directionKeys, localizeTree, mainMenuMarkup, MENU_KEYS, moveMenuFocus, visibleControls } from './menu.js';
+import { localizeTree, mainMenuMarkup, MENU_KEYS, navigateMenu } from './menu.js';
 
 const script = document.querySelector('script[data-game-entry]');
 const loading = document.getElementById('loading');
@@ -53,15 +53,7 @@ if ([...query.keys()].some(key => !['lang', 'touch', 'p2p', 'fixres'].includes(k
   let garageEntry, driveEntry, opening = false, openingRuntime = false;
   addEventListener('keydown', event => {
     if (screen.inert || opening || event.ctrlKey || event.metaKey || event.altKey) return;
-    const action = MENU_KEYS[event.code];
-    if (Object.hasOwn(directionKeys, action)) {
-      event.preventDefault();
-      document.documentElement.classList.add('pd-kb');
-      moveMenuFocus(action, visibleControls(screen, '[data-nav]'));
-    } else if (action === 'ok' && !event.repeat && event.target === window && screen.contains(document.activeElement)) {
-      event.preventDefault();
-      document.activeElement.click();
-    }
+    navigateMenu(event, MENU_KEYS[event.code], screen, { windowOnly: true });
   }, { signal });
   addEventListener('pointerdown', () => {
     if (!screen.inert) document.documentElement.classList.remove('pd-kb');

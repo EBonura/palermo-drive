@@ -98,7 +98,8 @@ try {
       assert.equal(await page.evaluate(() => window.__mf.draws), 0, 'Menu performs zero WebGL draws');
 
       // Options round-trip
-      await page.click('[data-do=options]');
+      await page.focus('[data-do=options]');
+      await page.keyboard.press('Enter');
       await page.waitForSelector('.pd-s-options.on [data-do=back]', wait);
       await page.click('.pd-s-options [data-do=back]');
       await page.waitForSelector('.pd-s-menu.on [data-do=drive]', wait);
@@ -192,6 +193,9 @@ try {
       assert.ok(requests.some(u => isFeatureCss(u, 'garage')), 'Garage loads garage CSS');
       assert.deepEqual(requests.filter(isCoreBin), [], 'Standalone Garage from Welcome does not load core.bin');
       assert.deepEqual(requests.filter(isScenery), [], 'Standalone Garage from Welcome does not load world tiles');
+      await page.focus('.pd-s-garage [data-gx="dtab:body"]');
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await page.evaluate(() => document.activeElement?.dataset.gx), 'dtab:hair', 'Garage keyboard navigation moves between driver tabs');
 
       // Back from Driver tab -> step 1 -> Back to Welcome
       await page.keyboard.press('Escape');

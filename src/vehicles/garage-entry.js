@@ -3,7 +3,7 @@ import { getGameRenderer, watchGlContext } from '../glcontext.js';
 import { setupGamepad } from '../gamepad.js';
 import { getLang } from '../lang.js';
 import { transition } from '../transition.js';
-import { garagePanelMarkup, MENU_KEYS, moveMenuFocus, visibleControls } from '../ui/menu.js';
+import { garagePanelMarkup, MENU_KEYS, navigateMenu } from '../ui/menu.js';
 import { readSavedSettings } from '../ui/settings.js';
 import { vp } from '../viewport.js';
 import { createGarageScene, prepareGarageRoom } from './garage-scene.js';
@@ -67,8 +67,7 @@ export async function createGarageEntry({ host, button, onBack }) {
     document.documentElement.classList.add('pd-kb');
     if (busy) return;
     if (action === 'back' && !event.repeat) { if (!ui.back()) void close(); }
-    else if (action === 'ok' && !event.repeat && screen.contains(document.activeElement)) document.activeElement.click();
-    else if (action !== 'ok' && action !== 'back' && action !== 'pause') moveMenuFocus(action, visibleControls(screen, '[data-nav]'));
+    else navigateMenu(event, action, screen, { prepared: true });
   }, options);
   addEventListener('pointerdown', () => {
     if (!screen.hidden) document.documentElement.classList.remove('pd-kb');
