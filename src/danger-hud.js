@@ -7,44 +7,6 @@ import { dangerAt, areaAt, covered, trouble, TUNE } from './danger.js';
 import { townAt } from './districts.js';
 import { createPipMeter } from './hud.js';
 
-const CSS = `
-  /* one more eye or siren lit (the owner, 22 Nov 2026): the new pip pops and the screen's edge flashes in the row's colour */
-  @keyframes pd-pip-pop { 0% { transform: scale(2.4); filter: brightness(2); } 60% { transform: scale(.85); } 100% { transform: scale(1); filter: none; } }
-  .pd-pop { animation: pd-pip-pop .55s cubic-bezier(.2,1.6,.4,1) both; }
-  #pd-pips-flash { position: fixed; inset: 0; pointer-events: none; z-index: 5; opacity: 0; box-shadow: inset 0 0 0 0 transparent; }
-  #pd-pips-flash.on { animation: pd-edge .8s ease-out both; }
-  @keyframes pd-edge { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .pd-pop, #pd-pips-flash.on { animation: none; } }
-  /* the area with its danger diamonds (row 2, plus for a few seconds after the area changes the words "neighbourhood danger") and the gang row are parts of the map capsule, src/ui.css */
-  #pd-hood { display: none; flex-direction: column; font-family: 'Racing Sans One','Barlow Condensed',Impact,sans-serif; }
-  #pd-hood.on { display: flex; }
-  #pd-hood .ph-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 1px; }
-  #pd-hood .ph-n { min-width: 0; font-size: 12.5px; letter-spacing: .05em; line-height: 1.2; color: #ffb3d4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #pd-hood .ph-t { display: none; margin-top: 1px; font: 600 10px/1.1 'Barlow Condensed', system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #d9c3cd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #pd-hood.ex .ph-t { display: block; }
-  #pd-hood .ph-r { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
-  #pd-hood .ph-lv { min-width: 11px; padding: 0 3px; border-radius: 5px; font: 700 9px/12px 'Barlow Condensed', system-ui, sans-serif; text-align: center; color: var(--hc, #f5a9c9); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hc, #f5a9c9) 55%, transparent); }   /* the area's level, 1..5: a quiet outlined number in the area's tint, the diamonds beside it carry the colour */
-  #pd-gang { display: none; pointer-events: none; flex-wrap: wrap; align-items: center; gap: 0 6px; margin-top: 5px;
-    font-family: 'Racing Sans One','Barlow Condensed',Impact,sans-serif; color: #fff; }   /* the same shape as the police row under it; no rule above it, its own bar is the line */
-  #pd-gang.on { display: flex; }
-  #pd-gang .pg-ico { width: 15px; height: 15px; flex: 0 0 auto; }
-  #pd-gang .pg-ico .pu { transform-origin: 12px 12px; }
-  #pd-gang.out .pg-ico .pu { animation: pg-look .5s steps(1) infinite; }
-  @keyframes pg-look { 0% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
-  #pd-gang .pg-t { flex: 1 1 0; min-width: 0; font: 700 11px/1 'Barlow Condensed', system-ui, sans-serif; letter-spacing: .02em; color: #ffc27a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #pd-gang.out .pg-t, #pd-gang.safe .pg-t { color: #fff; text-shadow: 0 0 8px #ef6a4b; }
-  #pd-gang.safe .pg-t { text-shadow: 0 0 8px #9fd39a; }
-  #pd-gang .pg-bar { flex: 0 0 100%; height: 2px; margin-top: 3px; border-radius: 1px; background: rgba(255,255,255,.14); overflow: hidden; }   /* how long is left, under the line */
-  #pd-gang .pg-pips { display: flex; gap: 2px; flex: 0 0 auto; }   /* five eyes, the twin of the police's five sirens */
-  #pd-gang .pg-pips i { position: relative; width: 9px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1.5px rgba(255,194,122,.5); }
-  #pd-gang .pg-pips i.f { background: #ffc27a; box-shadow: 0 0 5px #ef8a4b, inset 0 0 0 1.5px #ffe0b8; }
-  #pd-gang .pg-pips i.f::after { content: ''; position: absolute; left: 3px; top: 1.5px; width: 3px; height: 3px; border-radius: 50%; background: #2a1408; }
-  #pd-gang.hunt .pg-pips i.f { background: #ff6a4b; box-shadow: 0 0 7px #ff3b2b, inset 0 0 0 1.5px #ffd0c0; }
-  #pd-gang.hunt .pg-bar b { background: linear-gradient(90deg, #ff3b2b, #ff8a4b); }
-  #pd-gang .pg-bar b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ef6a4b, #f2d36b); transition: width .3s linear; }
-  #pd-gang.safe .pg-bar b { background: #9fd39a; }
-  @media (max-height: 460px) { #pd-gang .pg-ico, #pd-wanted .pw-ico { width: 13px; height: 13px; } #pd-gang, #pd-wanted { margin-top: 4px; } #pd-gang .pg-bar, #pd-wanted .pw-bar { margin-top: 2px; } }   /* a phone on its side: the rows are a little tighter so that the capsule stays about as tall as the map */
-`;
 
 // the words of the gang row, by stage: DRAFT Palermitan for the owner to correct, then the English (one language at a time, src/lang.js)
 const WORDS = {
@@ -58,7 +20,6 @@ const HOOD_C = ['#9fd39a', '#f2d36b', '#f0a04b', '#ef6a4b', '#ff3b5c'];   // qui
 const EX_MS = 5000;   // "neighbourhood danger" is spelt out for this long after the area changes, then only the diamonds stay
 
 export function createDangerHud(car) {
-  const css = document.createElement('style'); css.textContent = CSS; document.head.appendChild(css);
   const hood = document.createElement('div'); hood.id = 'pd-hood';
   hood.innerHTML = '<div class="ph-row"><div class="ph-n"></div><span class="ph-r"><span class="ph-lv"></span></span></div><div class="ph-t"></div>';
   const gang = document.createElement('div'); gang.id = 'pd-gang';

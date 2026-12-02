@@ -19,7 +19,7 @@ export function settingRowMarkup(option, { control, className = '', label = true
 export function bindSettingRows(root, options, getValue) {
   const rows = options.map(option => ({ option, elements: [...root.querySelectorAll(`[data-opt="${option.key}"]`)].map(row => option.type === 'seg'
     ? { buttons: [...row.querySelectorAll('.pd-segb')] }
-    : { fill: row.querySelector('.pd-fill'), thumb: row.querySelector('.pd-thumb'), value: row.querySelector('.pd-val'), slider: row.querySelector('.pd-slider') }) }));
+    : { value: row.querySelector('.pd-val'), slider: row.querySelector('.pd-slider') }) }));
   return () => {
     for (const { option: o, elements } of rows) {
       const value = getValue(o);
@@ -27,8 +27,7 @@ export function bindSettingRows(root, options, getValue) {
         if (el.buttons) for (const button of el.buttons) setPressed(button, String(button.dataset.v) === String(value));
         else {
           const fraction = (value - o.min) / (o.max - o.min), text = o.fmt(value);
-          el.fill.style.width = fraction * 100 + '%';
-          el.thumb.style.left = `calc(8px + (100% - 16px) * ${fraction})`;
+          el.slider.style.setProperty('--slider-fraction', String(fraction));
           el.value.textContent = text;
           el.slider.setAttribute('aria-valuenow', value);
           el.slider.setAttribute('aria-valuetext', text);
