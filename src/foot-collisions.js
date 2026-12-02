@@ -1,10 +1,8 @@
 // Two-dimensional pedestrian capsule against vehicle footprints. Coordinates
 // are metres; the player's vertical placement is handled by the world terrain.
 // The cap limits depenetration from a vehicle that has just driven into a player.
-import { PLAYER_CONTROLLER } from './player-controller.js';
-
-export const FOOT_RADIUS = PLAYER_CONTROLLER.actor.colliderRadius;
-export const FOOT_MAX_PUSH = PLAYER_CONTROLLER.collision.maxCorrection;
+export const FOOT_RADIUS = 0.3;
+export const FOOT_MAX_PUSH = 0.18;
 
 // Sample the short vehicle step in relative space, including its steering.
 // The caller only invokes this for a nearby pedestrian on the same road level.
