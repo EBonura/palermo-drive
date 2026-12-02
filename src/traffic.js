@@ -395,7 +395,16 @@ Object.assign(MODELS, buildPoliceModels());
     extendRoute(v); vs.push(v); counts[name] = (counts[name] || 0) + 1;
     return v;
   }
-  function removeAt(i) { const v = vs[i]; v.dead = true; counts[v.name]--; vs[i] = vs[vs.length - 1]; vs.pop(); }
+  // The person on a monopattino is a sprite of the crowd (src/pedestrians.js spawnRider), standing on the deck with its feet at the deck's height, placed each frame where writeInstances puts the scooter
+  // (the same look-ahead of the step, the kerb lift, a bridge deck, the height of a flight) and facing the way it points; it goes with the scooter, flying included, and is gone when the scooter is.
+  const RIDER_DECK = 0.19, RIDER_BACK = 0.08;
+  function placeRider(v, o) {
+    const c = Math.cos(v.h), s = Math.sin(v.h), ahead = (v.fly ? 0 : v.v * acc) - RIDER_BACK, px = v.x + s * ahead, pz = v.z + c * ahead;
+    const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN;
+    o.x = px; o.z = pz; o.y = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0) + RIDER_DECK; o.th = v.h;
+  }
+  function giveRider(v) { if (v.rid === undefined) v.rid = -1; if (v.rid < 0) { v.rid = peds.spawnRider(v.x, v.z, v.rf || (v.rf = o => placeRider(v, o))); } }
+  function removeAt(i) { const v = vs[i]; if (v.rid > 0) peds.remove(v.rid); v.dead = true; counts[v.name]--; vs[i] = vs[vs.length - 1]; vs.pop(); }
 
   // ---------- driving ----------
   // Do the two paths through the junction cross or merge? Each path is a polyline in-lane, through
@@ -994,6 +1003,7 @@ Object.assign(MODELS, buildPoliceModels());
     // the driver of a vehicle far away or out of view thinks at half the rate (it goes on moving on its last decision): nobody can see the difference, and this is most of the cost of the traffic
     for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.fly && !(v.cop && v.cop.mode === 'direct')) { if (!v.lazy) control(v, dt); else if ((v.id + stepN) & 1) control(v, dt * 2); } }
     for (let i = 0; i < vs.length; i++) integrate(vs[i], dt);
+    if (peds) for (let i = 0; i < vs.length; i++) if (vs[i].ty.scooter && !(vs[i].rid > 0)) giveRider(vs[i]);   // (retried while the riders' places are full)
     for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.fly && (!v.lazy || ((v.id + stepN) & 1))) bumpParked(v); }
     if (stepN % 15 === 0) unjam();
   }

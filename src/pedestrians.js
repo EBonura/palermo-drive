@@ -61,7 +61,7 @@ export function createPedestrians(env) {
   if (params.has('peds')) quality = { cap: Math.max(0, +params.get('peds') | 0), R: quality.R };
   const CAP = 1000;
   const stats = { ms: 0, avgMs: 0, maxMs: 0, count: 0, target: 0, tileMs: 0, tiles: 0 };
-  if (!world) return { update() {}, draw() {}, collidePlayer() {}, setQuality() {}, stats, spawnScripted: () => -1, spawnCrowd: () => [], removeCrowd() {}, crowdFamilies: () => [], walkTo() {}, face() {}, attachTo() {}, detach() {}, remove() {}, info: () => null, setBounce() {}, near: () => 0, onKnock() {}, night: () => ({ night: false, k: 0, hour: null }) };
+  if (!world) return { update() {}, draw() {}, collidePlayer() {}, setQuality() {}, stats, spawnScripted: () => -1, spawnCrowd: () => [], removeCrowd() {}, crowdFamilies: () => [], walkTo() {}, face() {}, attachTo() {}, detach() {}, remove() {}, spawnRider: () => -1, info: () => null, setBounce() {}, near: () => 0, onKnock() {}, night: () => ({ night: false, k: 0, hour: null }) };
 
   // ======================================================================== walkability mask (per world tile)
   // One mask per full-detail world tile (500 m), made from that tile's own street polygons (paving, raised sidewalks, green, sand, water to
@@ -1218,10 +1218,10 @@ export function createPedestrians(env) {
   //   setSize(id, k)                         scale the sprite (1 = as the crowd)
   //   info(id) -> { x, y, z, state }         state: 'stand' | 'walk' | 'seat'
   //   remove(id); near(x, z, r) -> crowd members within r; onKnock(fn(x, z, variant)) when the lapa sends a crowd member flying
-  const SC = 96;
-  const sPos = new THREE.InstancedBufferAttribute(new Float32Array(SC * 3), 3).setUsage(THREE.DynamicDrawUsage);
-  const sA = new THREE.InstancedBufferAttribute(new Float32Array(SC * 4), 4).setUsage(THREE.DynamicDrawUsage);
-  const sB = new THREE.InstancedBufferAttribute(new Float32Array(SC * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  const SC = 96, RC = 48;   // 96 places for the missions and the groups, and 48 more for the people riding the monopattini of the traffic (spawnRider), who are in nobody's way
+  const sPos = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC) * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  const sA = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC) * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  const sB = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC) * 4), 4).setUsage(THREE.DynamicDrawUsage);
   const mkGeoS = () => {
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(quadPos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(quadUv, 2));
@@ -1240,10 +1240,12 @@ export function createPedestrians(env) {
     atlas.buildNow(rendererRef, i); return i;
   };
   const groundAt = (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0);
-  function spawnScripted(variant, x, z) {
-    if (scripted.size >= SC) return -1;
+  let nRiders = 0;
+  function spawnScripted(variant, x, z, rider) {
+    if (rider ? nRiders >= RC : scripted.size - nRiders >= SC) return -1;
     const id = nextScriptId++, v = vIndex(variant);
-    scripted.set(id, { id, v, x, z, y: groundAt(x, z), th: Math.random() * TAU, size: 1, state: 'stand', tx: x, tz: z, speed: 1.2, ph: Math.random(), cb: null,
+    if (rider) nRiders++;
+    scripted.set(id, { rider: !!rider, id, v, x, z, y: groundAt(x, z), th: Math.random() * TAU, size: 1, state: 'stand', tx: x, tz: z, speed: 1.2, ph: Math.random(), cb: null,
       att: null, seated: false, blend: 0, bt: 0, from: null, hip: 0, bounce: false });
     return id;
   }
@@ -1257,7 +1259,14 @@ export function createPedestrians(env) {
   function detach(id) { const c = scripted.get(id); if (!c) return; c.att = null; c.seated = false; c.state = 'stand'; c.y = c.hipY !== undefined ? c.hipY - ((LPC ? LPC_HIP : (VARIANTS[c.v].leg || 19) * LK - 1) * PX) : c.y; }
   function setBounce(id, on) { const c = scripted.get(id); if (c) c.bounce = !!on; }
   function setSize(id, k) { const c = scripted.get(id); if (c) c.size = k; }   // 1 is an adult of the crowd; the carriages' passengers are drawn a little smaller to fit the seats
-  function remove(id) { scripted.delete(id); }
+  function remove(id) { const c = scripted.get(id); if (c && c.rider) nRiders--; scripted.delete(id); }
+  // A person standing on a monopattino of the traffic (src/traffic.js): one of the young and the everyday, drawn standing (the idle cell) by the scripted draw, placed each frame by fn
+  // (see attachTo). Not in the crowd's arrays, so nobody counts, shouts at or knocks over this person; remove(id) when the scooter goes.
+  const RIDERS = ['teen', 'teen2', 'ragazzo', 'ragazzo2', 'skinny', 'motorino', 'summer_m', 'summer_w', 'borsa', 'shopper'];
+  function spawnRider(x, z, fn) {
+    const id = spawnScripted(RIDERS[(Math.random() * RIDERS.length) | 0], x, z, true); if (id < 0) return id;
+    const c = scripted.get(id); c.size = 0.97 + Math.random() * 0.06; c.att = fn; c.state = 'ride'; return id;
+  }
   // A named group at a spot (a crowd in front of a pub, a gang at a bench): spawnCrowd({ x, z, radius, count, mix, props }) -> array of ids
   //   pose: 'sit' puts them on the ground (knees up, hands on the knees or a drink in one hand, sipping now and then); only people who can sit are picked (those with a drink, the young everyday types)
   //   mix: { family or type id: weight, ... } over the families below or any type id ('nonna', 'metal_long'...); default everyday people. props: 'beer' picks people who hold a bottle
@@ -1294,7 +1303,7 @@ export function createPedestrians(env) {
     }
     return out;
   }
-  function removeCrowd(ids) { for (const id of ids || []) scripted.delete(id); }
+  function removeCrowd(ids) { for (const id of ids || []) remove(id); }
   function info(id) { const c = scripted.get(id); return c ? { x: c.x, y: c.y, z: c.z, state: c.state } : null; }
   function near(x, z, r) {
     let n = 0; const r2 = r * r;
@@ -1609,7 +1618,7 @@ export function createPedestrians(env) {
       show(count) { g.instanceCount = count; mesh.visible = count > 0; p.needsUpdate = a.needsUpdate = b.needsUpdate = true; },
       dispose() { scene.remove(mesh); g.dispose(); } };
   }
-  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, pavementAt: (x, z) => cell(x, z) === 1, miracle, onKnock: f => { knockCbs.push(f); } };
+  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, spawnRider, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, pavementAt: (x, z) => cell(x, z) === 1, miracle, onKnock: f => { knockCbs.push(f); } };
   if (params.has('debug')) { window.__peds.beach = { bathers, splashes, beachAll, waterAt, nearBeach, sandDist, knockBather, k: () => beachK }; window.__peds.api = api; window.__peds.dbg = { sSprites, sPos, sA, sB, atlas, spriteMat, sprites }; }
   env.traffic?.bindPedestrians?.(api);   // police, lookouts, the team bus and the double-parking quarrels (src/police.js, src/gags.js) use this API
   return api;

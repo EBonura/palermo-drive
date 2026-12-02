@@ -73,26 +73,16 @@ export function makePoliceDecal(model, cap) {
   return m;
 }
 
-// Lookout on an electric stand-up scooter (monopattino): a kid in a hoodie. The jacket takes the instance colour.
+// An electric stand-up scooter (monopattino), the lookouts' and the ambient ones: the rider is a sprite of the crowd on the deck (src/traffic.js placeRider), not part of this model. The body takes the instance colour.
 function monopattino() {
-  const b = new MB(), JEANS = col('#262b3a'), SHOE = col('#e9e7e1'), SKIN2 = col('#c79a74'), CAP = col('#151517');
+  const b = new MB();
   wheel(b, 0, 0.46, 0.11, 0.05, 8); wheel(b, 0, -0.44, 0.1, 0.06, 8);
-  b.box(-0.09, 0.09, 0.13, 0.19, -0.55, 0.42, col('#2a2b2e'));                        // deck
-  b.box(-0.07, 0.07, 0.19, 0.27, -0.55, -0.3, col('#2a2b2e'));                         // battery bulge over the rear
+  b.box(-0.09, 0.09, 0.13, 0.19, -0.55, 0.42, WHITE, 1);                              // deck
+  b.box(-0.07, 0.07, 0.19, 0.27, -0.55, -0.3, WHITE, 1);                               // battery bulge over the rear
   b.wedge(-0.025, 0.025, 0.16, 0.42, 0.2, 0.48, 1.1, col('#c9ccd0'), 0, 0);            // stem
   b.box(-0.29, 0.29, 1.08, 1.13, 0.4, 0.48, DARK);                                     // handlebar
   b.box(-0.03, 0.03, 0.92, 1.0, 0.5, 0.54, LAMP);                                      // head lamp
   b.box(-0.06, 0.06, 0.22, 0.24, -0.6, -0.5, col('#9a1b1b'));
-  // rider, one foot forward
-  for (const [s, z] of [[1, 0.1], [-1, -0.3]]) {
-    b.box(s * 0.1 - 0.05, s * 0.1 + 0.05, 0.2, 0.88, z - 0.06, z + 0.06, JEANS);       // leg
-    b.box(s * 0.1 - 0.055, s * 0.1 + 0.055, 0.19, 0.25, z - 0.1, z + 0.14, SHOE);      // trainer
-    b.box(s * 0.24 - 0.035, s * 0.24 + 0.035, 1.0, 1.4, 0.0, 0.42, WHITE, 1);          // arm to the bars
-  }
-  b.wedge(-0.2, 0.2, 0.86, -0.2, 1.46, 0.1, 1.42, WHITE, 1, 0.02);                    // hoodie torso, leaning in
-  b.box(-0.1, 0.1, 1.46, 1.68, -0.05, 0.16, SKIN2);                                    // head
-  b.box(-0.115, 0.115, 1.6, 1.72, -0.07, 0.18, CAP);                                   // cap
-  b.box(-0.1, 0.1, 1.6, 1.64, 0.18, 0.3, CAP);                                         // brim
   return b;
 }
 
