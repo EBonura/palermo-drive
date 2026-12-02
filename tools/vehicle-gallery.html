@@ -362,6 +362,11 @@
         <div class="hud-group" aria-label="Stage display controls">
           <button type="button" id="toggle-lineup">Full Lineup</button>
           <button type="button" id="toggle-spin">Turntable</button>
+          <button type="button" id="toggle-open-parts">Open Doors</button>
+          <button type="button" id="toggle-explode">Exploded</button>
+          <button type="button" id="toggle-lod">LOD1</button>
+          <button type="button" id="toggle-wireframe">Wireframe</button>
+          <button type="button" id="toggle-wcf-debug">Colliders</button>
         </div>
       </div>
       <div class="stage-hud-bottom">
@@ -431,6 +436,7 @@
       buildParametricWheel,
       buildParametricTrafficGeometry,
     } from '../src/vehicles/parametric-vehicles.js';
+    import { validateVehicleAssembly } from '../src/baking/geometry-validator.js';
     import { buildModels, buildPoliceModels, makeMaterial } from '../assets/traffic/models.js';
     import {
       listTwoWheelModels,
@@ -470,6 +476,11 @@
       cameraPreset: 'front34',
       lineupMode: false,
       turntable: false,
+      openParts: false,
+      explode: false,
+      lodLevel: 0,
+      wireframe: false,
+      showWcfDebug: false,
     };
 
     // --- Three.js Studio Setup ---
@@ -698,6 +709,7 @@
         let totalVerts = 0;
         let selectedApp = null;
         let selectedFamily = null;
+        let selectedWcf = null;
 
         idsToBuild.forEach((familyId, idx) => {
           const seedForCar = showLineup ? `${state.seed}-${familyId}` : state.seed;
@@ -706,6 +718,7 @@
             bodyColor: app.mainColor,
             componentColors: app.componentColors,
             rimProfile: state.rimOverride || undefined,
+            lodLevel: state.lodLevel,
           });
           activeDisposables.push(() => built.dispose());
 
@@ -714,6 +727,65 @@
             built.root.position.set(x, 0, 0);
           }
           stageRoot.add(built.root);
+
+          if (state.openParts && built.groups) {
+            built.groups.frontLeftDoor.rotation.y = -0.92;
+            built.groups.frontRightDoor.rotation.y = 0.92;
+            built.groups.hood.rotation.x = -0.62;
+          }
+          if (state.explode && built.groups) {
+            built.groups.roof.position.y += 0.48;
+            built.groups.hood.position.y += 0.32;
+            built.groups.hood.position.z += 0.35;
+            built.groups.trunk.position.z -= 0.4;
+            built.groups.frontBumper.position.z += 0.45;
+            built.groups.rearBumper.position.z -= 0.45;
+            built.groups.frontLeftDoor.position.x += 0.48;
+            built.groups.frontRightDoor.position.x -= 0.48;
+            built.groups.mirrors.position.y += 0.28;
+          }
+          if (state.wireframe) {
+            built.root.traverse((n) => {
+              if (n.isMesh && n.material) {
+                const mats = Array.isArray(n.material) ? n.material : [n.material];
+                for (const m of mats) m.wireframe = true;
+              }
+            });
+          }
+          if (idx === 0 || familyId === state.carId) {
+            built.root.userData.wcfValidation = validateVehicleAssembly(THREE, built);
+          }
+          if (state.showWcfDebug && built.collider?.shapes) {
+            const dbgGroup = new THREE.Group();
+            const colMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', wireframe: true, transparent: true, opacity: 0.5 });
+            activeDisposables.push(() => colMat.dispose());
+            for (const s of built.collider.shapes) {
+              let g;
+              if (s.type === 'box') g = new THREE.BoxGeometry(s.halfExtents[0] * 2, s.halfExtents[1] * 2, s.halfExtents[2] * 2);
+              else if (s.type === 'cylinder') {
+                g = new THREE.CylinderGeometry(s.radius, s.radius, s.height, 14);
+                if (s.axis === 'x') g.rotateZ(Math.PI / 2);
+              }
+              if (g) {
+                activeDisposables.push(() => g.dispose());
+                const m = new THREE.Mesh(g, colMat);
+                m.position.set(...s.center);
+                dbgGroup.add(m);
+              }
+            }
+            // Render junction socket markers colored green (<= 1 mm) or red (> 1 mm)
+            const vRes = built.root.userData.wcfValidation;
+            const jOk = !vRes || (vRes.metrics.maxWindshieldApertureGapMm <= 1 && vRes.metrics.maxPillarOverhangMm <= 1);
+            const sMat = new THREE.MeshBasicMaterial({ color: jOk ? '#22c55e' : '#ef4444' });
+            const sGeo = new THREE.SphereGeometry(0.028, 8, 8);
+            activeDisposables.push(() => { sMat.dispose(); sGeo.dispose(); });
+            for (const sk of Object.values(built.chassisRef?.sockets || {})) {
+              const dot = new THREE.Mesh(sGeo, sMat);
+              dot.position.set(...sk.position);
+              dbgGroup.add(dot);
+            }
+            built.root.add(dbgGroup);
+          }
 
           for (const decalSpec of app.decals) {
             attachDecalToCar(built, familyId, decalSpec);
@@ -725,6 +797,7 @@
             selectedApp = app;
             selectedFamily = VEHICLE_FAMILIES[familyId];
             previewDecals = app.decals;
+            selectedWcf = built.root.userData.wcfValidation || null;
           }
         });
 
@@ -737,9 +810,12 @@
         }
 
         const dims = selectedFamily.dimensions.map(v => v.toFixed(2)).join(' × ');
-        statsPill.innerHTML = showLineup
-          ? `<strong>All ${CAR_IDS.length} Civilian Cars</strong> · ${totalTris.toLocaleString()} tris · ${totalVerts.toLocaleString()} verts`
-          : `<strong>${selectedFamily.label}</strong> (${dims} m) · ${totalTris.toLocaleString()} tris · Plate: <strong>${selectedApp.plateText}</strong>`;
+        const wcfTag = selectedWcf
+          ? ` · WCF ${selectedWcf.ok ? 'PASS' : 'FAIL'} (${selectedWcf.metrics.maxWindshieldApertureGapMm}mm gap, ${selectedWcf.metrics.duplicateCoplanarCount} z-fight)`
+          : '';
+        statsPill.textContent = showLineup
+          ? `All ${CAR_IDS.length} Civilian Cars · ${totalTris.toLocaleString()} tris · ${totalVerts.toLocaleString()} verts`
+          : `${selectedFamily.label} (${dims} m) · ${totalTris.toLocaleString()} tris · Plate: ${selectedApp.plateText}${wcfTag}`;
 
         resolvedPayload = {
           category: state.tab,
@@ -747,6 +823,7 @@
           rimProfile: state.rimOverride || selectedFamily.defaultRim,
           appearance: selectedApp,
           stats: { triangles: totalTris, vertices: totalVerts },
+          wcfValidation: selectedWcf,
         };
       } else if (state.tab === 'two-wheelers') {
         const showLineup = state.lineupMode;
@@ -898,6 +975,7 @@
           const f = VEHICLE_FAMILIES[id];
           const btn = document.createElement('button');
           btn.type = 'button';
+          btn.dataset.id = id;
           btn.className = 'item-btn' + (state.carId === id ? ' active' : '');
           btn.innerHTML = `<span>${f.label}</span><small>${f.doorCount}d · ${f.defaultRim}</small>`;
           btn.addEventListener('click', () => {
@@ -1125,6 +1203,30 @@
       renderCatalogPanel();
       rebuildScene();
     });
+
+    for (const [btnId, key] of [
+      ['toggle-open-parts', 'openParts'],
+      ['toggle-explode', 'explode'],
+      ['toggle-wireframe', 'wireframe'],
+      ['toggle-wcf-debug', 'showWcfDebug'],
+    ]) {
+      const btn = document.getElementById(btnId);
+      if (btn) {
+        btn.addEventListener('click', () => {
+          state[key] = !state[key];
+          btn.classList.toggle('active', state[key]);
+          rebuildScene();
+        });
+      }
+    }
+    const lodBtn = document.getElementById('toggle-lod');
+    if (lodBtn) {
+      lodBtn.addEventListener('click', () => {
+        state.lodLevel = state.lodLevel ? 0 : 1;
+        lodBtn.classList.toggle('active', state.lodLevel > 0);
+        rebuildScene();
+      });
+    }
 
     document.getElementById('btn-copy-json').addEventListener('click', async (e) => {
       const btn = e.currentTarget;

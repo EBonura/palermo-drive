@@ -25,6 +25,7 @@ import { buildTwoWheeler, getTwoWheelerDrivingProfile, getTwoWheelModel } from '
 import { attachSeatSprite } from './driver.js';
 import { attachDecalToTarget, generateVehicleAppearance, writeTrafficPanelOverride } from './appearance-engine.js';
 import { VEHICLE_FAMILIES } from './parametric-vehicles.js';
+import { defineChassisReference } from './vehicle-construction.js';
 import { createTrafficDecalVisual } from './traffic-decals.js';
 import { createVehicleAudio } from './vehicle-audio.js';
 import { MOVING_PART_PROFILES, computeAckermannAngles, createMovingPartsController, createVehicleLightingController } from './moving-parts.js';
@@ -39,6 +40,12 @@ import { QUALITY } from '../mobile.js';
 import { vp } from '../viewport.js';
 import { createCameraClear } from '../camera-clear.js';   // the chase camera stays under tunnel roofs, gate vaults and flyover decks
 import { sfx } from '../sfx.js';
+import { PLAYER_CONTROLLER } from '../player-controller.js';
+import { createCollisionScratch, resolveVehicleWallContact2D } from '../physics/collision-foundation.js';
+const _classicScratch = createCollisionScratch();
+import { attachLicensePlatePair, generatePlateText } from './plate-generator.js';
+import { getWheelieProfile, stepWheelie } from './two-wheel-dynamics.js';
+import PLAYER_LIGHTING from '../../assets/vehicles/player-lighting.json' with { type: 'json' };
 
 const PI = Math.PI, TAU = PI * 2;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -53,12 +60,13 @@ const { base: BASE, presets: PRESET } = getPlayerDrivingTuning(entries).classic;
 export const SPEED_SCALE = +new URLSearchParams(location.search).get('speed') || 1.5;
 const SS = SPEED_SCALE;
 const T = { ...BASE };
+let wheelieProfile = getWheelieProfile('calessino');
+const wheelieOutput = { angle: 0, landing: false, landingImpulse: 0, riderLean: 0 };
 const MODEL_LEN = 3.1;
-export const PLAYER_PLATE_TEXTS = ['pigghia stu nummari i targa', '800A', 'SUCA', 'Cuinnutu'];
 const CAR_MOVING_PART_IDS = ['frontLeftDoor', 'frontRightDoor', 'hood', 'trunk'];
 
 export function createVehicle(env) {
-  const { scene, camera, keys, walls2d, closestOnSeg, raisedMask, CURB, roadVerts, viewBlock, sea, world } = env;   // viewBlock(x0, z0, x1, z1): where tall props hide the car from the chase camera (props.js occlude), optional
+  const { scene, camera, keys, input, walls2d, closestOnSeg, raisedMask, CURB, roadVerts, viewBlock, sea, world } = env;   // viewBlock(x0, z0, x1, z1): where tall props hide the car from the chase camera (props.js occlude), optional
   let baseFov = camera.fov;   // the player's field of view (Options, api.setFov); speed and nitro widen it from here
   const audio = createVehicleAudio({ keys });
 
@@ -68,7 +76,6 @@ export function createVehicle(env) {
   let twoWheelerRig = null, twoWheelerModelId = null, twoWheelerProfile = null, twoWheelerOptions = null, twoWheelerRider = null;
   const attachedDecals = [];
   let streetDecals = null;
-  let activePlateMat = null, activePlateTex = null;
   function clearAttachedDecals() {
     streetDecals?.dispose();
     streetDecals = null;
@@ -82,19 +89,10 @@ export function createVehicle(env) {
     }
   }
   function applyPlateText(plateText) {
-    if (!plateText || !activePlateMat) return;
-    const nextTex = createLicensePlateTexture(plateText);
-    if (!nextTex) return;
-    const prevTex = activePlateTex;
-    activePlateMat.map = nextTex;
-    activePlateMat.needsUpdate = true;
-    activePlateTex = nextTex;
-    runtimeDisposables.push(nextTex);
-    if (prevTex) {
-      const idx = runtimeDisposables.indexOf(prevTex);
-      if (idx !== -1) runtimeDisposables.splice(idx, 1);
-      prevTex.dispose();
-    }
+    if (!plateText) return;
+    if (rig?.plates) rig.plates.userData.setText(plateText);
+    else if (twoWheelerRig?.plates) twoWheelerRig.plates.userData.setText(plateText);
+    else streetVisual?.userData.setPlateText?.(plateText);
   }
   function applyVehicleAppearance(appearance) {
     clearAttachedDecals();
@@ -113,7 +111,8 @@ export function createVehicle(env) {
     }
     if (target && Array.isArray(appearance.decals)) {
       for (const decalSpec of appearance.decals) {
-        const mesh = attachDecalToTarget(target, decalSpec);
+        const partTarget = decalSpec.targetComponent && movingParts.getObject(decalSpec.targetComponent);
+        const mesh = attachDecalToTarget(partTarget || target, decalSpec);
         if (mesh) attachedDecals.push(mesh);
       }
     }
@@ -126,6 +125,7 @@ export function createVehicle(env) {
   function clearStreetVisual() {
     if (!streetVisual) return;
     clearAttachedDecals();
+    streetVisual.userData.disposePlate?.();
     scene.remove(streetVisual);
     streetVisual.traverse(node => { if (node.isInstancedMesh) node.dispose(); });
     for (const geometry of streetVisual.userData.ownedGeometries || []) geometry.dispose();
@@ -154,12 +154,14 @@ export function createVehicle(env) {
     if (!profile) return null;
     dismountTwoWheeler();
     clearStreetVisual();
-    const tw = buildTwoWheeler(modelId, options);
+    const model = getTwoWheelModel(modelId);
+    const plateText = options.plateText || generatePlateText(`two-wheel:${options.vehicleId || modelId}`);
+    const tw = buildTwoWheeler(modelId, { ...options, plateText });
     twoWheelerRig = tw;
     twoWheelerModelId = modelId;
     twoWheelerProfile = profile;
-    twoWheelerOptions = { ...options };
-    const model = getTwoWheelModel(modelId);
+    twoWheelerOptions = { ...options, plateText };
+    car.plateText = plateText;
     if (!model.capabilities.supportsStanding && tw.riderAnchors?.seat) {
       twoWheelerRider = attachSeatSprite(tw.lean, { own: true, seat: tw.riderAnchors.seat });
     }
@@ -168,6 +170,15 @@ export function createVehicle(env) {
     T.gearA = [0, profile.accel * SS];
     T.brake = profile.brake * SS;
     T.lock = profile.maxSteer;
+    const categoryGrip = model.category === 'motorcycle' ? 1.1 : model.category === 'bicycle' ? 2.1 : model.category === 'e-scooter' ? 1.8 : 1.45;
+    T.aGrip = clamp(profile.accel * categoryGrip * SS, 6, 18);
+    T.aDrift = T.aGrip * (model.category === 'motorcycle' ? 0.7 : 0.76);
+    T.kGrip = T.aGrip * 1.35; T.kDrift = Math.max(1.2, T.kGrip * 0.2);
+    T.lockV = Math.max(7, profile.maxSpeed * 0.38); T.sigMax = profile.maxSteer;
+    T.bankMax = Math.max(0.2, profile.maxLean); T.bankGain = profile.maxLean * 0.075;
+    T.tipGrip = 0.06; T.R = model.wheelRadius * 1.45;
+    wheelieProfile = getWheelieProfile(modelId);
+    T.bike = true; T.wheelie = wheelieProfile.maxAngle; T.wheelV = wheelieProfile.maxSpeed;
     T.L = model.wheelbase; T.AXLE = model.wheelbase * 0.5;
     car.gear = 1;
     scene.add(tw.root);
@@ -216,6 +227,14 @@ export function createVehicle(env) {
       const extra = new THREE.InstancedMesh(geometry, part.material, 1);
       extra.setMatrixAt(0, m); extra.instanceMatrix.needsUpdate = true; extra.frustumCulled = false; root.add(extra);
     }
+    const plateText = data.plateText || data.appearance?.plateText || generatePlateText(`traffic:${data.trafficId || data.id || data.seed || data.model}`);
+    car.plateText = plateText;
+    const plateWidth = (data.width || 1.6) < 1 ? 0.16 : 0.46, plateHeight = plateWidth < 0.2 ? 0.05 : 0.12;
+    const plateY = (data.height || 1.2) > 2.5 ? 0.65 : 0.5, halfLength = (data.length || 3.6) * 0.5;
+    const frontPlate = { x: 0, y: plateY, z: halfLength + 0.025 }, rearPlate = { x: 0, y: plateY, z: -halfLength - 0.025 };
+    const plates = attachLicensePlatePair(root, plateText, { front: frontPlate, rear: rearPlate, width: plateWidth, height: plateHeight });
+    root.userData.setPlateText = text => plates?.userData.setText(text);
+    root.userData.disposePlate = () => plates?.userData.dispose?.();
     scene.add(root); streetVisual = root; applyVehicleVisibility();
   }
   const flameOuter = new THREE.MeshBasicMaterial({ color: '#ff7a1a', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
@@ -226,7 +245,17 @@ export function createVehicle(env) {
   const movingParts = createMovingPartsController(MOVING_PART_PROFILES.car);
   const headMat = new THREE.MeshBasicMaterial({ color: '#fff3d6', transparent: true, opacity: 0, depthWrite: false, fog: false });
   const headLamps = [];
-  const HEAD_G = new THREE.BoxGeometry(0.28, 0.11, 0.04);
+  const HEAD_G = new THREE.PlaneGeometry(...PLAYER_LIGHTING.front.lens);
+  const HEAD_CASE_G = new THREE.BoxGeometry(...PLAYER_LIGHTING.front.housing);
+  const HEAD_REFLECTOR_G = new THREE.PlaneGeometry(...PLAYER_LIGHTING.front.reflector);
+  const HEAD_LENS_G = new THREE.PlaneGeometry(...PLAYER_LIGHTING.front.lens);
+  const TAIL_CASE_G = new THREE.BoxGeometry(...PLAYER_LIGHTING.rear.housing);
+  const TAIL_LENS_G = new THREE.PlaneGeometry(...PLAYER_LIGHTING.rear.lens);
+  const headCaseMat = new THREE.MeshStandardMaterial({ color: '#171a20', roughness: 0.5, metalness: 0.24 });
+  const headReflectorMat = new THREE.MeshStandardMaterial({ color: '#dfe6e8', roughness: 0.2, metalness: 0.7 });
+  const headLensMat = new THREE.MeshPhysicalMaterial({ color: '#d9e9f1', roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide });
+  const tailCaseMat = new THREE.MeshStandardMaterial({ color: '#24272d', roughness: 0.55, metalness: 0.18 });
+  const tailLensMat = new THREE.MeshStandardMaterial({ color: '#8d2022', roughness: 0.2, metalness: 0.08, emissive: '#4b0809', emissiveIntensity: 0.12 });
   const leftIndMat = new THREE.MeshBasicMaterial({ color: '#ff9b1a', transparent: true, opacity: 0, depthWrite: false, fog: false });
   const rightIndMat = new THREE.MeshBasicMaterial({ color: '#ff9b1a', transparent: true, opacity: 0, depthWrite: false, fog: false });
   const leftIndLamps = [];
@@ -234,13 +263,13 @@ export function createVehicle(env) {
   const IND_G = new THREE.BoxGeometry(0.09, 0.06, 0.04);
   const brakeMat = new THREE.MeshBasicMaterial({ color: '#ff1a10', transparent: true, opacity: 0, depthWrite: false, fog: false });
   const brakeLamps = [];   // their meshes: left out of the draw while the lamps are dark (opacity 0 draws nothing, but each was a draw and a change of material every frame)
-  const BRAKE_G = new THREE.BoxGeometry(0.15, 0.07, 0.04);
+  const BRAKE_G = new THREE.PlaneGeometry(0.15, 0.07);
   const reverseMat = new THREE.MeshBasicMaterial({ color: '#f4f8ff', transparent: true, opacity: 0, depthWrite: false, fog: false });
   const reverseLamps = [];
-  const REV_G = new THREE.BoxGeometry(0.08, 0.055, 0.04);
-  const PLATE_G = new THREE.PlaneGeometry(0.46, 0.12);
+  const REV_G = new THREE.PlaneGeometry(0.08, 0.055);
   const EXH_PIPE_G = (() => { const g = new THREE.CylinderGeometry(0.055, 0.065, 0.28, 12); g.rotateX(PI / 2); return g; })();
   const EXH_BORE_G = (() => { const g = new THREE.CylinderGeometry(0.042, 0.042, 0.04, 10); g.rotateX(PI / 2); return g; })();
+  const EXH_RIM_G = new THREE.TorusGeometry(0.054, 0.009, 6, 14);
   const exhaustSteelMat = new THREE.MeshStandardMaterial({ color: '#c4cad2', roughness: 0.28, metalness: 0.85 });
   const exhaustBoreMat = new THREE.MeshStandardMaterial({ color: '#14161a', roughness: 0.9, metalness: 0.1 });
   const panelFallbackMat = new THREE.MeshStandardMaterial({ color: '#2b303a', roughness: 0.45, metalness: 0.35 });
@@ -250,40 +279,6 @@ export function createVehicle(env) {
   const cargoCarpetMat = new THREE.MeshStandardMaterial({ color: '#262930', roughness: 0.92, metalness: 0.05 });
   const runtimeDisposables = [];
   let engineBay = null, cargoBay = null;
-  function createLicensePlateTexture(text) {
-    if (typeof document === 'undefined') return null;
-    const c = document.createElement('canvas');
-    c.width = 512; c.height = 128;
-    const ctx = c.getContext('2d');
-    if (!ctx) return null;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, 512, 128);
-    ctx.fillStyle = '#003399';
-    ctx.fillRect(0, 0, 50, 128);
-    ctx.fillRect(466, 0, 46, 128);
-    ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(3, 3, 506, 122);
-    ctx.beginPath(); ctx.arc(25, 42, 13, 0, TAU); ctx.strokeStyle = '#ffd52e'; ctx.lineWidth = 3.5; ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 34px sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('I', 25, 94);
-    ctx.font = '900 24px sans-serif';
-    ctx.fillText('PA', 489, 88);
-    ctx.fillStyle = '#000000';
-    const label = String(text || '800A');
-    const fontSize = label.length > 14 ? 30 : label.length > 8 ? 48 : 74;
-    ctx.font = `900 ${fontSize}px sans-serif`;
-    ctx.fillText(label, 258, 68, 404);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.generateMipmaps = false;
-    tex.needsUpdate = true;
-    return tex;
-  }
   const glowTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -354,28 +349,28 @@ export function createVehicle(env) {
   const I_YAW = 1.7;
   // ground under the classic model's car: the terrain, or the bridge deck / tunnel floor it is on (hooks.level, src/bridges.js); car.deck is its height over the terrain
   const gB = (x, z) => { if (hooks.level && car.deck) { const y = hooks.level(x, z, groundY(car.x, car.z) + car.deck + 0.3); if (y === y) return y; } return groundY(x, z); };
-  function collide() {
+  function collide(prevX = car.x, prevZ = car.z) {
     const sn = Math.sin(car.th), cs = Math.cos(car.th);
     let touched = false;
     for (const sgn of [1, -1]) {
       const a = T.AXLE * sgn;
       const cx = car.x + sn * a, cz = car.z + cs * a;
+      const pcx = prevX + sn * a, pcz = prevZ + cs * a;
       let px = 0, pz = 0;
-      walls2d.query(cx - T.R, cz - T.R, cx + T.R, cz + T.R, s => {
+      const minX = Math.min(pcx, cx) - T.R, maxX = Math.max(pcx, cx) + T.R;
+      const minZ = Math.min(pcz, cz) - T.R, maxZ = Math.max(pcz, cz) + T.R;
+      walls2d.query(minX, minZ, maxX, maxZ, s => {
         if (s.lv !== undefined && (Math.abs(groundY(car.x, car.z) + (car.deck || 0) - s.lv) > 2.6 || car.vault > 0)) return;   // a parapet or tunnel wall on another level, or a car in the air
         if (car.flying && s.lv === undefined && car.fy > (s.top !== undefined ? s.top : groundY((s[0] + s[2]) * 0.5, (s[1] + s[3]) * 0.5) + 4) - 1.2) return;   // flying: a wall stops the lapa only below its top (as in src/vehicle-sphere.js)
-        const [qx, qz] = closestOnSeg(cx + px, cz + pz, s);
-        const dx = cx + px - qx, dz = cz + pz - qz, d = Math.hypot(dx, dz);
-        if (d >= T.R) return;
-        if (s.fn && hooks.breakFence) { const nn = d > 1e-4 ? [dx / d, dz / d] : [0, 0], vs = -(car.vx * nn[0] + car.vz * nn[1]); if (vs > 0 && hooks.breakFence(s, vs, nn[0], nn[1], car)) return; }   // a fence panel: smashed above a speed (src/fences.js)
+        const curCx = cx + px, curCz = cz + pz;
+        if (!resolveVehicleWallContact2D(pcx, pcz, curCx, curCz, T.R, s, _classicScratch)) return;
+        const nx = _classicScratch.nx, nz = _classicScratch.nz, push = _classicScratch.pen;
+        if (s.fn && hooks.breakFence) { const vs = -(car.vx * nx + car.vz * nz); if (vs > 0 && hooks.breakFence(s, vs, nx, nz, car)) return; }   // a fence panel: smashed above a speed (src/fences.js)
         // a jump bridge (LANDMARK_ZONES in src/bridges.js): fast and fairly square on, the parapet is vaulted and the car flies off the deck
-        if (s.jump && Math.hypot(car.vx, car.vz) > 11 && (car.vx * dx + car.vz * dz) / d < -4.5) { car.vault = 2.5; car.dfv = 2.5; return; }
-        let nx, nz;
-        if (d > 1e-4) { nx = dx / d; nz = dz / d; }
-        else { const ex = s[2] - s[0], ez = s[3] - s[1], el = Math.hypot(ex, ez) || 1; nx = -ez / el; nz = ex / el; }
-        const push = T.R - d;
+        if (s.jump && Math.hypot(car.vx, car.vz) > 11 && (car.vx * nx + car.vz * nz) < -4.5) { car.vault = 2.5; car.dfv = 2.5; return; }
         px += nx * push; pz += nz * push;
         touched = true;
+        hooks.onContact?.('veh-wall-classic', curCx, groundY(car.x, car.z) + (car.deck || 0), curCz, nx, nz, push);
         // velocity of the contact point: translation plus yaw about the centre (lateral = l = (cs, -sn))
         const lx = cs, lz = -sn;
         const vpx = car.vx + car.w * a * lx, vpz = car.vz + car.w * a * lz;
@@ -413,17 +408,18 @@ export function createVehicle(env) {
   const water = createWater({ car, sea });
   const sphere = createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, groundY, hooks, onHit: m => { if (m > hitMag) hitMag = m; }, waterAt: water.floorAt, rampAt: env.rampAt, onLand: hit => landed(hit) });
   const trails = createTrails({ scene });
-  const air = createAir({ car, keys, groundY, floorAt: sphere.floorAt, roofAt: (x, z) => world ? world.roofAt(x, z) : NaN, detailAt: (x, z) => world ? world.detailAt(x, z) : 2, isWater: water.isWater, onEvent: (kind, a, b, x, z) => airEvent(kind, a, b, x, z) });
+  const air = createAir({ car, keys, input, groundY, floorAt: sphere.floorAt, roofAt: (x, z) => world ? world.roofAt(x, z) : NaN, detailAt: (x, z) => world ? world.detailAt(x, z) : 2, isWater: water.isWater, onEvent: (kind, a, b, x, z) => airEvent(kind, a, b, x, z) });
   if (qs.get('drive')) for (const k of qs.get('drive').split(',')) keys[k.length === 1 ? 'Key' + k.toUpperCase() : k] = true;
   let prevFlying = false;
   function physics(dt) {
     ticks++;
     if (frozen || holdSimFlag) return;
     if (freezeAt >= 0 && (simT += dt) >= freezeAt) { frozen = true; console.warn('[veh]', JSON.stringify({ type: car.type, vf: +car.vf.toFixed(1), wheelie: +car.wheelie.toFixed(2), pitch: +car.pitch.toFixed(2), bank: +car.bank.toFixed(2), tip: +car.tip.toFixed(2), ay: +car.ay.toFixed(1), gear: car.gear })); }
-    const up = keys.KeyW || keys.ArrowUp, down = keys.KeyS || keys.ArrowDown;
-    const left = keys.KeyA || keys.ArrowLeft, right = keys.KeyD || keys.ArrowRight, hb = !!keys.Space;
-    const nosKey = keys.ShiftLeft || keys.ShiftRight;
-    const sIn = (left ? 1 : 0) - (right ? 1 : 0);
+    const up = input ? input.getValue('accelerate') : (keys.KeyW || keys.ArrowUp ? 1 : 0);
+    const down = input ? input.getValue('brake') : (keys.KeyS || keys.ArrowDown ? 1 : 0);
+    const sIn = input ? input.getAxis('steerRight', 'steerLeft') : ((keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0));
+    const hb = input ? input.isPressed('handbrake') : !!keys.Space;
+    const nosKey = input ? input.isPressed('nitro') : (keys.ShiftLeft || keys.ShiftRight);
 
     // smoothed inputs (digital pads ramp in, opposite input flips quickly)
     const rate = sIn === 0 ? 10 : (car.sIn === 0 || Math.sign(sIn) === Math.sign(car.sIn) ? 6.5 : 13);
@@ -522,7 +518,7 @@ export function createVehicle(env) {
       const v1 = Math.hypot(car.vx, car.vz);
       const delta = T.lock / (1 + (v1 / T.lockV) ** 2);
       const wCap = T.aGrip * 0.92 * (1 - T.tipGrip * car.tip) * (1 - 0.75 * car.gripLoss) / Math.max(Math.abs(vf), 3);
-      const wheelLift = T.bike ? Math.min(1, car.wheelie / T.wheelie) : 0;
+      const wheelLift = T.bike && wheelieProfile.maxAngle > 1e-4 ? clamp(car.wheelie / wheelieProfile.maxAngle, 0, 1) : 0;
       const wN = clamp(vf * Math.tan(delta * car.sIn) / T.L, -wCap, wCap) * (1 - 0.5 * wheelLift);
       let wT = wN;
       if (d > 0.01) {
@@ -556,13 +552,14 @@ export function createVehicle(env) {
         car.vx = Math.sin(psi) * v; car.vz = Math.cos(psi) * v;
       }
 
-      // ----- move with sub-steps, then collide -----
-      const n = Math.min(10, Math.ceil(v * dt / 0.35));
+      // ----- move with sub-steps <= 0.28m, passing previous position for swept anti-tunneling -----
+      const n = Math.max(1, Math.min(14, Math.ceil(v * dt / 0.28)));
       const sdt = dt / n;
       let touched = false;
       for (let i = 0; i < n; i++) {
+        const ox = car.x, oz = car.z;
         car.x += car.vx * sdt; car.z += car.vz * sdt;
-        if (collide()) touched = true;
+        if (collide(ox, oz)) touched = true;
       }
       car.scrape = touched ? Math.hypot(car.vx, car.vz) : 0;
 
@@ -579,14 +576,15 @@ export function createVehicle(env) {
       // Lean into corners. Give a small lift on launch, with a larger lift on request.
       const bt = clamp(car.ay * T.bankGain, -T.bankMax, T.bankMax) * sstep(1.5, 5, Math.abs(vf));
       car.bankV += (-90 * (car.bank - bt) - 12 * car.bankV) * dt; car.bank += car.bankV * dt; car.bank = clamp(car.bank, -1.1, 1.1);
-      const canLift = !down && !hb && !car.braking && !flying && !jumping && wet < 0.05;
-      const automaticLift = T.wheelie * 0.3 * Math.max(car.thr, car.nosAmt) * (1 - sstep(T.wheelV * 0.5, T.wheelV, vf));
-      // Manual wheelies stay available while riding (not only in first/second gear),
-      // so X + throttle works from the launch through normal city speed.
-      const manualLift = Math.min(0.68, Math.max(0.62, T.wheelie * 1.85)) * (1 - sstep(T.wheelV * 0.9, T.wheelV * 1.8, vf));
-      let wT = 0;
-      if (canLift && vf > -0.5) wT = keys.KeyX && up && vf > 0.1 ? manualLift : automaticLift;
-      car.wheelie += (wT - car.wheelie) * Math.min(1, (wT > car.wheelie ? 9 : 2.5) * dt);
+      stepWheelie(car, wheelieProfile, {
+        speed: vf, throttle: Math.max(car.thr, car.nosAmt), requested: (input ? input.isPressed('wheelie') : !!keys.KeyX) && !!up,
+        braking: !!down || hb || car.braking, wet: wet > 0.05, airborne: flying || jumping, steer: car.sIn,
+      }, dt, wheelieOutput);
+      car.wheelie = wheelieOutput.angle;
+      if (wheelieOutput.landing) {
+        car.hopV = Math.min(2.6, car.hopV + wheelieOutput.landingImpulse);
+        sfx('thump', clamp(0.22 + wheelieOutput.landingImpulse * 0.35, 0.22, 0.65));
+      }
       // high-side: a big pothole hit (roadwear sets kickT) dips the bike, then flicks it hard to the other side; it never falls over
       car.hsCool -= dt;
       if (car.hsT > 0) {
@@ -595,7 +593,8 @@ export function createVehicle(env) {
       } else if (car.kickT > 0.3 && vf > 7 && car.hsCool <= 0) {
         car.hsT = 1.1; car.hsSgn = car.kickSgn || (Math.random() < 0.5 ? 1 : -1); car.hsCool = 2.5; car.bankV += car.hsSgn * 3.2;
       }
-      car.tip += (Math.min(1, car.wheelie / T.wheelie) - car.tip) * Math.min(1, 8 * dt);   // "two wheels" for the missions bonus is the wheelie
+      const wheelieTip = wheelieProfile.enabled ? clamp(car.wheelie / Math.max(0.01, wheelieProfile.maxAngle), 0, 1) : 0;
+      car.tip += (wheelieTip - car.tip) * Math.min(1, 8 * dt);   // "two wheels" for the missions bonus is the wheelie
       car.lean = clamp(car.bank / T.bankMax, -1, 1);
     } else {
       const tipT = Math.max(clamp((Math.abs(car.ay) - T.tipA0) / T.tipA1, 0, 1) * sstep(7, 12, Math.abs(vf)) * (1 - 0.8 * d), car.kickT);
@@ -605,7 +604,7 @@ export function createVehicle(env) {
     }
     // in the air the lapa banks into its turns (a left turn rolls it left, the other way round to a lapa on the road) and its nose follows the climb
     const rollT = flying ? -car.sIn * 0.5 : clamp(car.ay * T.rollGain, -T.rollMax, T.rollMax) + Math.atan(side) * (T.bike ? 0.4 : 1);
-    const pitchT = flying ? -clamp(car.fvy * 0.03, -0.5, 0.42) : SPHERE && sphere.state.air ? -clamp(Math.atan2(sphere.state.fv, Math.max(6, Math.abs(vf))), -0.5, 0.5) : clamp(-car.ax * T.pitchK, -T.pitchMax, T.pitchMax) - Math.atan(SPHERE ? sphere.state.slopeF : slope) - car.wheelie;
+    const pitchT = flying ? -clamp(car.fvy * 0.03, -0.5, 0.42) : SPHERE && sphere.state.air ? -clamp(Math.atan2(sphere.state.fv, Math.max(6, Math.abs(vf))), -0.5, 0.5) : clamp(-car.ax * T.pitchK, -T.pitchMax, T.pitchMax) - Math.atan(SPHERE ? sphere.state.slopeF : slope) - (T.bike ? 0 : car.wheelie);
     car.roll += (rollT - car.roll) * Math.min(1, 7 * dt);
     car.pitch += (pitchT - car.pitch) * Math.min(1, 7 * dt);
     if (!SPHERE) {   // the sphere model sets car.lift (and car.deck) itself
@@ -695,6 +694,10 @@ export function createVehicle(env) {
     ['smart', { x: 0.28, y: 1.34, z: 0.02 }],
     ['taxi', sedanEye], ['polizia', sedanEye], ['carab', sedanEye],
     ['bus', busEye], ['teamBus', busEye],
+    ...Object.entries(VEHICLE_FAMILIES).map(([id, family]) => {
+      const [x, y, z] = defineChassisReference(family).cockpit.driverEye;
+      return [id, { x, y, z }];
+    }),
   ]);
   function cockpitAnchor() {
     if (!previewing && car.capabilities?.hasCockpit === false) return null;
@@ -728,17 +731,18 @@ export function createVehicle(env) {
   function resetFootView() {
     car.footViewHeading = car.th;
     car.footViewPitch = 0;
-    camState.init = false;
+    if (!Number.isFinite(car.footCameraDistance)) car.footCameraDistance = PLAYER_CONTROLLER.camera.distance;
   }
   function turnFootView(yaw, pitch = 0) {
     car.footViewHeading = wrap(car.footViewHeading + yaw);
-    car.footViewPitch = clamp((car.footViewPitch || 0) + pitch, -0.3, 0.75);
+    car.footViewPitch = clamp((car.footViewPitch || 0) + pitch, PLAYER_CONTROLLER.camera.minPitch, PLAYER_CONTROLLER.camera.maxPitch);
   }
   function drawCockpitDisplays(renderer, radioView, now, drawPedestrians, minimap, street, units) {
     if (!cockpit?.visible) return;
     if (busCabin?.root.visible) busCabin.update(car, units);
     if (tablet?.root.visible) tablet.update(radioView);
     if (phone?.root.visible) phone.update(minimap, street, now);
+    if (mirrors && cockpit?.visible) mirrors.prewarm?.(renderer, scene);
     if (mirrors?.root.visible) mirrors.render(renderer, scene, camera, car, cockpit, now, drawPedestrians);
   }
   function hideCockpit() {
@@ -782,13 +786,13 @@ export function createVehicle(env) {
     let hT = walking ? car.footViewHeading : car.th;
     if (!walking && car.vf > 0 && v > 4) hT = car.th + wrap(Math.atan2(car.vx, car.vz) - car.th) * 0.65 * sstep(4, 10, v);
     if (!camState.init) cam.ang = hT;
-    cam.ang += wrap(hT - cam.ang) * (1 - Math.exp(-5 * dt));
+    cam.ang += wrap(hT - cam.ang) * (1 - Math.exp(-(walking ? PLAYER_CONTROLLER.camera.transitionRate : 5) * dt));
     const ca = (!walking && m === 2) || interior ? car.th : cam.ang;
     const f = _c.set(Math.sin(ca), 0, Math.cos(ca));
 
     const gy0 = groundY(car.x, car.z), gy = gy0 + (car.flying || car.jump || car.wet > 0.02 ? car.lift : car.deck || 0);   // car.deck: a bridge deck or tunnel floor under the car (src/bridges.js); in the air or on the water the body's own height
     // field of view: speed, nitro punch
-    const fovT = baseFov + sp01 * 11 + cam.nosEnv * 10 + cam.kick * 6 + cam.mom * 9;
+    const fovT = baseFov + (walking ? 0 : sp01 * 11 + cam.nosEnv * 10 + cam.kick * 6 + cam.mom * 9);
     cam.fov += (fovT - cam.fov) * Math.min(1, 7 * dt);
     if (Math.abs(camera.fov - cam.fov) > 0.02) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
 
@@ -810,7 +814,7 @@ export function createVehicle(env) {
       if (carCabin) carCabin.root.visible = !busLength;
       if (showDisplays && !tablet) tablet = createRadioTablet(cockpit);
       if (!phone) phone = createNavigationPhone(cockpit);
-      if (showMirrors && !mirrors) mirrors = createCockpitMirrors(cockpit);
+      if (!mirrors) mirrors = createCockpitMirrors(cockpit);
       const horizontalScale = Math.min(1, camera.aspect / 1.55);
       cockpit.scale.x = horizontalScale;
       layoutCockpitDisplays(tablet, phone, busLength ? 'bus' : 'car', showDisplays);
@@ -845,7 +849,7 @@ export function createVehicle(env) {
     }
     if (rig) rig.driver.visible = !walking;
     let dist0 = 5.8 * T.camK, h = 2.7 * T.camK;
-    if (walking) { dist0 = 4.2; h = 2.15 + (car.footViewPitch || 0) * 3; }
+    if (walking) { dist0 = clamp(car.footCameraDistance || PLAYER_CONTROLLER.camera.distance, PLAYER_CONTROLLER.camera.minDistance, PLAYER_CONTROLLER.camera.maxDistance); h = PLAYER_CONTROLLER.camera.height; }
     else if (overhead) { dist0 = 3; h = 130; }
     else if (carViews && m === 3) { dist0 = 10 * T.camK; h = 5 * T.camK; }
     else if (!carViews && m === 1) { dist0 = 13 * T.camK; h = 7 * T.camK; }
@@ -855,7 +859,8 @@ export function createVehicle(env) {
     const dist = dist0 + (chaseEffects ? sp01 * 1.8 + cam.nosEnv * 0.7 + hi * 3.5 + cam.mom * 7 : 0);   // cam.mom: a scripted moment (api.camMoment) backs the camera off
     const dx = car.x - f.x * dist, dz = car.z - f.z * dist, dy = gy + h + (chaseEffects ? sp01 * 0.5 + hi * 1.6 + cam.mom * 4 : 0);
     if (!camState.init) { camState.pos.set(dx, dy, dz); camState.init = true; }
-    const kh = 1 - Math.exp(-(overhead ? 3 : 22) * dt), kv = 1 - Math.exp(-(overhead ? 3 : 6) * dt);
+    const kh = 1 - Math.exp(-(overhead ? 3 : walking ? PLAYER_CONTROLLER.camera.transitionRate : 22) * dt);
+    const kv = 1 - Math.exp(-(overhead ? 3 : walking ? PLAYER_CONTROLLER.camera.transitionRate : 6) * dt);
     camState.pos.x += (dx - camState.pos.x) * kh; camState.pos.z += (dz - camState.pos.z) * kh; camState.pos.y += (dy - camState.pos.y) * kv;
     const p = _p.copy(camState.pos);
     if (!overhead && !(car.flying && car.agl > 8)) {   // (up in the air the walls and trunks below do not matter)
@@ -869,8 +874,13 @@ export function createVehicle(env) {
     const lvC = car.flying || !hooks.level ? NaN : hooks.level(p.x, p.z, gy + 1.2);   // the deck or tunnel floor under the camera itself: the car may be out of the tunnel while the camera is still in it, or the other way round
     p.y = Math.max(p.y, (lvC === lvC ? lvC : groundY(p.x, p.z) + (car.flying ? 0 : car.deck || 0)) + 1.2);   // (on a deck the camera stays above the deck, in a tunnel under the roof)
     camera.position.set(p.x + sx, p.y + sy + (overhead ? 0 : car.hop * 0.6), p.z + sz);
-    const look = f.clone().multiplyScalar(walking ? 0.65 : overhead ? 0 : 3.5).add(_p.set(car.x, walking ? gy + 1.0 : gy + T.camH, car.z));
-    camera.lookAt(look);
+    if (walking) {
+      const pitch = car.footViewPitch || 0, ahead = PLAYER_CONTROLLER.camera.lookAhead * Math.cos(pitch);
+      _p.set(car.x + f.x * ahead, gy + PLAYER_CONTROLLER.camera.eyeHeight + PLAYER_CONTROLLER.camera.lookAhead * Math.sin(pitch), car.z + f.z * ahead);
+    } else {
+      _p.set(car.x + f.x * (overhead ? 0 : 3.5), gy + T.camH, car.z + f.z * (overhead ? 0 : 3.5));
+    }
+    camera.lookAt(_p);
     if (cam.roll) camera.rotateZ(cam.roll);
     // Near plane: depth precision far away grows with it, so it sits as far out as the view allows (0.5 m let distant walls fight on phones with a coarse
     // depth buffer). A third of the way to the car keeps the lapa whole when a wall pulls the camera in; overhead, nothing is close.
@@ -886,6 +896,8 @@ export function createVehicle(env) {
   }
   function applyPreset(type) {
     Object.assign(T, BASE, PRESET[type] || {});
+    wheelieProfile = getWheelieProfile(type);
+    if (T.bike) { T.wheelie = wheelieProfile.enabled ? wheelieProfile.maxAngle : 0; T.wheelV = wheelieProfile.maxSpeed || T.wheelV; }
     if (SS !== 1) {   // speeds and accelerations x SS; braking, resistance, tyre force and tip thresholds (all accelerations) x SS too, drag per speed squared / SS, steering lock speed x SS
       T.gearV = T.gearV.map(v => v * SS); T.gearA = T.gearA.map(a => a * SS);
       for (const k of ['nosThrust', 'brake', 'hbrake', 'reverseV', 'reverseA', 'roll', 'aGrip', 'aDrift', 'scrubSlip', 'scrubDrift', 'tipA0', 'tipA1', 'lockV', 'wheelV']) T[k] *= SS;
@@ -903,8 +915,6 @@ export function createVehicle(env) {
       return;
     }
     clearAttachedDecals();
-    activePlateMat = null;
-    activePlateTex = null;
     while (runtimeDisposables.length) runtimeDisposables.pop().dispose();
     for (const id of CAR_MOVING_PART_IDS) movingParts.bind(id, null);
     engineBay = null;
@@ -930,8 +940,21 @@ export function createVehicle(env) {
       : A.kind === 'bike' ? [[0, 0.9, (A.len || 1.9) * 0.42]]
       : [];
     for (const [x, y, z] of headPositions) {
+      const size = A.kind === 'car' ? 1 : 0.72;
+      const hz = Math.max(z + PLAYER_LIGHTING.front.bodyOffset, (A.len || 2) * 0.5 + PLAYER_LIGHTING.front.bodyOffset);
+      const housing = new THREE.Mesh(HEAD_CASE_G, headCaseMat);
+      housing.position.set(x - tp[0], y - tp[1], hz - tp[2]);
+      housing.scale.set(size, size, 1);
+      const reflector = new THREE.Mesh(HEAD_REFLECTOR_G, headReflectorMat);
+      reflector.position.set(x - tp[0], y - tp[1], hz - tp[2] + PLAYER_LIGHTING.front.housing[2] * 0.5 + PLAYER_LIGHTING.front.sectionGap);
+      reflector.scale.set(size, size, 1);
+      const lensZ = hz + PLAYER_LIGHTING.front.housing[2] * 0.5 + PLAYER_LIGHTING.front.sectionGap * 2;
+      const lens = new THREE.Mesh(HEAD_LENS_G, headLensMat);
+      lens.position.set(x - tp[0], y - tp[1], lensZ - tp[2]); lens.scale.set(size, size, 1);
+      rig.tilt.add(housing, reflector, lens);
       const h = new THREE.Mesh(HEAD_G, headMat);
-      h.position.set(x - tp[0], y - tp[1], z - tp[2] + 0.015);
+      h.position.set(x - tp[0], y - tp[1], lensZ - tp[2] + PLAYER_LIGHTING.front.sectionGap);
+      h.scale.set(size, size, 1);
       h.visible = headMat.opacity > 0;
       rig.tilt.add(h);
       headLamps.push(h);
@@ -944,8 +967,16 @@ export function createVehicle(env) {
       }
     }
     for (const [x, y, z] of A.tails) {
-      const m = new THREE.Mesh(BRAKE_G, brakeMat); m.position.set(x - tp[0], y - tp[1], z - tp[2] - 0.02); m.visible = brakeMat.opacity > 0; rig.tilt.add(m); brakeLamps.push(m);
-      const r = new THREE.Mesh(REV_G, reverseMat); r.position.set((x - tp[0]) * 0.84, y - tp[1] - 0.01, z - tp[2] - 0.02); r.visible = reverseMat.opacity > 0; rig.tilt.add(r); reverseLamps.push(r);
+      const size = A.kind === 'car' ? 1 : 0.72;
+      const tz = Math.min(z - PLAYER_LIGHTING.rear.bodyOffset, -(A.len || 2) * 0.5 - PLAYER_LIGHTING.rear.bodyOffset);
+      const housing = new THREE.Mesh(TAIL_CASE_G, tailCaseMat);
+      housing.position.set(x - tp[0], y - tp[1], tz - tp[2]); housing.scale.set(size, size, 1); housing.rotation.y = PI;
+      const lens = new THREE.Mesh(TAIL_LENS_G, tailLensMat);
+      lens.position.set(x - tp[0], y - tp[1], tz - tp[2] - PLAYER_LIGHTING.rear.housing[2] * 0.5 - PLAYER_LIGHTING.rear.sectionGap); lens.scale.set(size, size, 1); lens.rotation.y = PI;
+      rig.tilt.add(housing, lens);
+      const dynamicZ = lens.position.z - PLAYER_LIGHTING.rear.sectionGap;
+      const m = new THREE.Mesh(BRAKE_G, brakeMat); m.position.set(x - tp[0], y - tp[1], dynamicZ); m.scale.set(size, size, 1); m.rotation.y = PI; m.visible = brakeMat.opacity > 0; rig.tilt.add(m); brakeLamps.push(m);
+      const r = new THREE.Mesh(REV_G, reverseMat); r.position.set((x - tp[0]) * 0.84, y - tp[1] - 0.01, dynamicZ - PLAYER_LIGHTING.rear.sectionGap); r.scale.set(size, size, 1); r.rotation.y = PI; r.visible = reverseMat.opacity > 0; rig.tilt.add(r); reverseLamps.push(r);
       if (Math.abs(x) > 0.05) {
         addInd(x > 0 ? 'left' : 'right', x + Math.sign(x) * 0.15, y, z - 0.025);
       } else if (A.kind === 'bike') {
@@ -953,29 +984,20 @@ export function createVehicle(env) {
         addInd('right', -0.14, y, z - 0.025);
       }
     }
+    const plateText = car.appearance?.plateText || generatePlateText(`player:${look.type}`);
+    car.plateText = plateText;
+    rig.plates?.userData.setText(plateText);
     if (A.kind === 'car') {
-      const plateText = car.appearance?.plateText || PLAYER_PLATE_TEXTS[Math.floor(Math.random() * PLAYER_PLATE_TEXTS.length)];
-      car.plateText = plateText;
-      const plateTex = createLicensePlateTexture(plateText);
-      if (plateTex) {
-        const plateMat = new THREE.MeshBasicMaterial({ map: plateTex, fog: false });
-        activePlateMat = plateMat;
-        activePlateTex = plateTex;
-        const rearPlate = new THREE.Mesh(PLATE_G, plateMat);
-        rearPlate.position.set(-tp[0], 0.52 - tp[1], (A.back?.z ?? -1.8) - tp[2] - 0.012);
-        rearPlate.rotation.y = PI;
-        const frontPlate = new THREE.Mesh(PLATE_G, plateMat);
-        frontPlate.position.set(-tp[0], 0.5 - tp[1], (A.len ? A.len * 0.5 : 1.8) - tp[2] + 0.012);
-        rig.tilt.add(rearPlate, frontPlate);
-        runtimeDisposables.push(plateTex, plateMat);
-      }
       if (A.exh?.length && !curLook?.parts?.exhaust) {
-        const [ex0, ey0, ez0] = A.exh[0];
-        const pipe = new THREE.Mesh(EXH_PIPE_G, exhaustSteelMat);
-        pipe.position.set(ex0 - tp[0], ey0 - tp[1], ez0 - tp[2] + 0.08);
-        const bore = new THREE.Mesh(EXH_BORE_G, exhaustBoreMat);
-        bore.position.set(ex0 - tp[0], ey0 - tp[1], ez0 - tp[2] - 0.055);
-        rig.tilt.add(pipe, bore);
+        for (const [ex, ey, ez] of A.exh) {
+          const pipe = new THREE.Mesh(EXH_PIPE_G, exhaustSteelMat);
+          pipe.position.set(ex - tp[0], ey - tp[1], ez - tp[2] + 0.08);
+          const bore = new THREE.Mesh(EXH_BORE_G, exhaustBoreMat);
+          bore.position.set(ex - tp[0], ey - tp[1], ez - tp[2] - 0.055);
+          const rim = new THREE.Mesh(EXH_RIM_G, exhaustSteelMat);
+          rim.position.set(ex - tp[0], ey - tp[1], ez - tp[2] - 0.066);
+          rig.tilt.add(pipe, bore, rim);
+        }
       }
     }
     if (A.kind === 'car') {
@@ -983,22 +1005,26 @@ export function createVehicle(env) {
       const halfW = A.flank?.x ?? (A.track || 0.78) + 0.03;
       const doorY = (A.flank?.y ?? 0.42) + 0.14;
       const doorFrontZ = (A.flank?.z ?? -0.1) + 0.52;
-      const doorLen = 0.92, doorH = 0.44;
+      const doorLen = Math.min(1.08, Math.max(0.78, (A.flank?.l || 1.3) * 0.65)), doorH = Math.min(0.42, (A.flank?.h || 0.4) + 0.04);
       const buildDoor = (id, side) => {
         const pivot = new THREE.Group();
-        pivot.position.set(side * halfW - tp[0], doorY - tp[1], doorFrontZ - tp[2]);
-        const outerG = new THREE.BoxGeometry(0.036, doorH, doorLen);
+        pivot.position.set(side * (halfW - 0.02) - tp[0], doorY - tp[1], doorFrontZ - tp[2]);
+        const outerG = new THREE.BoxGeometry(0.022, doorH, doorLen);
         const outer = new THREE.Mesh(outerG, bodyMat);
-        outer.position.set(side * 0.012, 0, -doorLen * 0.5);
-        const innerG = new THREE.BoxGeometry(0.024, doorH - 0.06, doorLen - 0.08);
+        outer.position.set(side * 0.009, 0, -doorLen * 0.5);
+        const innerG = new THREE.BoxGeometry(0.012, doorH - 0.12, doorLen - 0.16);
         const inner = new THREE.Mesh(innerG, panelTrimMat);
-        inner.position.set(-side * 0.012, 0, -doorLen * 0.5);
-        const handleG = new THREE.BoxGeometry(0.026, 0.04, 0.14);
+        inner.position.set(-side * 0.008, -0.015, -doorLen * 0.5);
+        const handleG = new THREE.BoxGeometry(0.018, 0.026, 0.11);
         const handle = new THREE.Mesh(handleG, panelTrimMat);
-        handle.position.set(side * 0.032, 0.08, -doorLen * 0.72);
-        pivot.add(outer, inner, handle);
+        handle.position.set(side * 0.018, doorH * 0.18, -doorLen * 0.72);
+        const seamG = new THREE.BoxGeometry(0.005, doorH * 0.88, 0.008);
+        const frontSeam = new THREE.Mesh(seamG, panelTrimMat), rearSeam = new THREE.Mesh(seamG, panelTrimMat);
+        frontSeam.position.set(side * 0.014, 0, -doorLen * 0.04);
+        rearSeam.position.set(side * 0.014, 0, -doorLen * 0.96);
+        pivot.add(outer, inner, handle, frontSeam, rearSeam);
         rig.tilt.add(pivot);
-        runtimeDisposables.push(outerG, innerG, handleG);
+        runtimeDisposables.push(outerG, innerG, handleG, seamG);
         movingParts.bind(id, pivot);
       };
       buildDoor('frontLeftDoor', 1);
@@ -1068,7 +1094,7 @@ export function createVehicle(env) {
     const ex = A.kind === 'bike' ? A.exh.slice(0, 1) : A.exh;
     if (ex.length) {
     for (const [x, y, z] of ex) {
-      const mk = (g, mat) => { const m = new THREE.Mesh(g, mat); m.position.set(x - tp[0], y - tp[1], z - tp[2] - 0.2); m.visible = false; m.frustumCulled = false; rig.tilt.add(m); return m; };
+      const mk = (g, mat) => { const m = new THREE.Mesh(g, mat); m.position.set(x - tp[0], y - tp[1], z - tp[2] - 0.055); m.visible = false; m.frustumCulled = false; rig.tilt.add(m); return m; };
       flames.push([mk(FLAME_O, flameOuter), mk(FLAME_I, flameInner)]);
     }
     const ez = Math.min(...ex.map(e => e[2])) - 0.35, ey = ex.reduce((s, e) => s + e[1], 0) / ex.length;
@@ -1084,6 +1110,14 @@ export function createVehicle(env) {
     document.documentElement.classList.toggle('pd-bike', A.kind === 'bike');
     applyStrip();
     applyPreset(look.type);
+    if (look.type === 'tascia' && !car.appearance) {
+      const appearance = generateVehicleAppearance({
+        vehicleId: 'tascia', seed: 'player:tascia', family: 'player',
+        overrides: { plateText: generatePlateText('player:tascia') },
+      });
+      applyVehicleAppearance(appearance);
+      if (previewing) car.appearance = null;
+    }
     camState.init = false;
   }
   function syncSaved() {
@@ -1223,18 +1257,19 @@ export function createVehicle(env) {
       const maxLean = twoWheelerProfile?.maxLean ?? 0.45;
       const steer = parkedPose ? 0 : clamp(car.steer || 0, -maxSteer, maxSteer);
       const leanAngle = parkedPose ? 0 : clamp((car.lean || 0) * maxLean, -maxLean, maxLean);
-      const pedaling = !parkedPose && !!(keys.KeyW || keys.ArrowUp);
+      const pedaling = !parkedPose && (input ? input.isPressed('accelerate') : !!(keys.KeyW || keys.ArrowUp));
       twoWheelerRig.pose({
         distance,
         dt,
         speed,
         steer,
         leanAngle,
+        wheelieAngle: !parkedPose && !previewing ? car.wheelie : 0,
         pedaling,
       });
     }
     const parkedBike = parkedPose && T.bike;
-    const P = _pose; P.speed = Math.abs(car.vf); P.pitch = parkedBike ? 0 : car.pitch + wv * 0.03 * Math.sin(now * 1.7); P.roll = car.roll + wv * 0.04 * Math.sin(now * 1.3 + 1); P.lean = parkedBike ? 0 : car.lean; P.steer = car.steer; P.spin = car.spin; P.t = now; P.lockRear = !!keys.Space && Math.abs(car.vf) > 1;
+    const P = _pose; P.speed = Math.abs(car.vf); P.pitch = parkedBike ? 0 : car.pitch + wv * 0.03 * Math.sin(now * 1.7); P.roll = car.roll + wv * 0.04 * Math.sin(now * 1.3 + 1); P.lean = parkedBike ? 0 : car.lean; P.steer = car.steer; P.spin = car.spin; P.t = now; P.lockRear = (input ? input.isPressed('handbrake') : !!keys.Space) && Math.abs(car.vf) > 1; P.wheelieAngle = !parkedPose && !previewing && T.bike ? car.wheelie : 0;
     rig.pose(P);
     if (rig.wheels?.length) {
       const frontWheels = rig.wheels.filter(w => w.front || w.s);
@@ -1262,8 +1297,8 @@ export function createVehicle(env) {
       if (cargoBay) cargoBay.visible = movingParts.getProgress('trunk') > 0.01;
     }
     tickShared(now);
-    const braking = active && (car.braking || keys.Space);
-    const reversing = active && (car.vf < -0.5 || ((keys.ArrowDown || keys.KeyS) && car.vf <= 0.1));
+    const braking = active && (car.braking || (input ? input.isPressed('handbrake') : keys.Space));
+    const reversing = active && (car.vf < -0.5 || ((input ? input.isPressed('brake') : (keys.ArrowDown || keys.KeyS)) && car.vf <= 0.1));
     const ambientNight = (car.tailGlow || 0) > 0.25;
     const lightState = lights.getState(now, { braking, reversing, ambientNight });
     car.lightsOn = lightState.lightsMode > 0;
@@ -1295,7 +1330,7 @@ export function createVehicle(env) {
 
     // tyre smoke while sliding, braking hard with the handbrake, or scraping
     const sp = Math.abs(car.vf);
-    const slideAmt = Math.max(clamp((Math.abs(car.slip) - 0.18) * 3, 0, 1) * (car.drift > 0.3 ? 1 : 0), keys.Space && sp > 6 ? 0.8 : 0) * clamp(sp / 10, 0, 1);
+    const slideAmt = Math.max(clamp((Math.abs(car.slip) - 0.18) * 3, 0, 1) * (car.drift > 0.3 ? 1 : 0), (input ? input.isPressed('handbrake') : keys.Space) && sp > 6 ? 0.8 : 0) * clamp(sp / 10, 0, 1);
     if (active && slideAmt > 0.1) {
       if (!(car.wet > 0.05)) smokeAcc += dt * 38 * slideAmt;   // no tyre smoke on the water
       const sn = Math.sin(car.th), cs = Math.cos(car.th);
@@ -1323,7 +1358,7 @@ export function createVehicle(env) {
     }
 
     // sound: engine, tyres, impacts, a bought horn, the subwoofer
-    const A = _au; A.rpm = car.rpm; A.thr = car.thr; A.nosAmt = car.nosAmt; A.active = active; A.vf = car.vf; A.slip = car.slip; A.drift = car.drift; A.hb = !!keys.Space; A.scrape = car.scrape;
+    const A = _au; A.rpm = car.rpm; A.thr = car.thr; A.nosAmt = car.nosAmt; A.active = active; A.vf = car.vf; A.slip = car.slip; A.drift = car.drift; A.hb = input ? input.isPressed('handbrake') : !!keys.Space; A.scrape = car.scrape;
     audio.update(A);
     pollHit();
     hornTest = Math.max(0, hornTest - dt);
@@ -1358,8 +1393,18 @@ export function createVehicle(env) {
 
   if (qs.has('strip')) stripped = true;   // test link: start stripped like after the ZEN
   syncSaved();
+  function prewarmCockpit(renderer) {
+    if (!cockpit) {
+      cockpit = new THREE.Group(); cockpit.name = 'player-cockpit'; cockpit.visible = false; scene.add(cockpit);
+    }
+    if (!carCabin) carCabin = createCarCabin(cockpit);
+    if (!tablet) { tablet = createRadioTablet(cockpit); tablet.root.visible = false; }
+    if (!phone) phone = createNavigationPhone(cockpit);
+    if (!mirrors) { mirrors = createCockpitMirrors(cockpit); mirrors.root.visible = false; }
+    if (renderer) mirrors.prewarm?.(renderer, scene);
+  }
   const api = {
-    car, camState, placeAt, physics, updateVisual, updateCamera, cycleCamera, resetFootView, turnFootView, drawCockpitDisplays, hideCockpit,
+    car, camState, placeAt, physics, updateVisual, updateCamera, cycleCamera, resetFootView, turnFootView, drawCockpitDisplays, hideCockpit, prewarmCockpit,
     cycleLights, toggleDoors, toggleHoodTrunk, getNearestPartPrompt, interactNearestPart,
     mountTwoWheeler, dismountTwoWheeler,
     needsMirrorFrame(now) { return !!(cockpit?.visible && mirrors?.root.visible && mirrors.needsFrame(now)); },
@@ -1451,6 +1496,7 @@ export function createVehicle(env) {
       seed: street?.seed ?? `${street?.model || type}:${activeVehicleId}`,
       family: street?.model || type,
     });
+    if (street?.plateText && nextAppearance.plateText !== street.plateText) nextAppearance = { ...nextAppearance, plateText: street.plateText };
     if (street?.color && !street.appearance) {
       // Parked props currently render only their instance color. Do not invent
       // unseen replacement panels when transferring one to the player.
@@ -1469,7 +1515,10 @@ export function createVehicle(env) {
   api.takeTwoWheeler = record => {
     if (!getTwoWheelModel(record?.modelId)) return false;
     if (!api.takeStreetVehicle('motorino')) return false;
-    mountTwoWheeler(record.modelId, record.options);
+    const id = record.trafficId ?? record.vehicleId ?? record.id;
+    if (Number.isFinite(Number(id))) { activeVehicleId = Number(id); parkedId = Math.max(parkedId, activeVehicleId); }
+    const options = { ...record.options, vehicleId: id, plateText: record.appearance?.plateText || record.plateText || record.options?.plateText };
+    mountTwoWheeler(record.modelId, options);
     applyVehicleAppearance(record.appearance || null);
     return true;
   };
