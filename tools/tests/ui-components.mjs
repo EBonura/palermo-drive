@@ -139,4 +139,50 @@ assert.equal(themeTarget.dataset.pdTheme, 'sunset');
 assert.equal(applyTheme(themeTarget, 'constructor'), 'rosanero');
 assert.equal(themeTarget.dataset.pdTheme, 'rosanero');
 
+// Shared visual props, presets, shapes, and states
+const styled = UI.card({
+  doc,
+  preset: 'arcade',
+  shape: 'chamfer',
+  depth: 2,
+  layout: 'row',
+  gap: 12,
+  radiusTopLeft: 16,
+  selected: true,
+  loading: true,
+});
+assert.equal(styled.element.dataset.pdPreset, 'arcade');
+assert.equal(styled.element.dataset.pdShape, 'chamfer');
+assert.equal(styled.element.dataset.pdDepth, '2');
+assert.equal(styled.element.dataset.pdLayout, 'row');
+assert.equal(styled.element.classList.contains('is-selected'), true);
+assert.equal(styled.element.classList.contains('is-loading'), true);
+
+// Dirty-checked HUD gauges & visibility gating
+const speedo = UI.speedometer({ doc, value: 40 });
+speedo.setValue(40); // unchanged
+speedo.hide();
+speedo.setValue(90); // skipped while hidden
+assert.equal(speedo.isVisible(), false);
+speedo.show();
+speedo.setValue(90, true);
+assert.equal(speedo._value, 90);
+
+const timer = UI.timer({ doc });
+timer.setSeconds(65);
+assert.equal(timer.element.textContent, '01:05');
+
+// JSON config composition & composite controls
+const composed = UI.fromConfig({
+  type: 'section',
+  preset: 'glass',
+  children: [
+    { type: 'statusIndicator', text: 'OK', state: 'ok' },
+    { type: 'missionIndicator', title: 'Porto', status: 'ATTIVA' },
+    { type: 'dropdown', text: 'Menu', items: [{ label: 'A' }, { label: 'B' }] },
+    { type: 'radialMenu', items: [{ label: 'N' }, { label: 'S' }] },
+  ],
+}, doc);
+assert.equal(composed.children.length, 4);
+
 console.log('All UI component, primitive, dialog, and theme tests passed.');
