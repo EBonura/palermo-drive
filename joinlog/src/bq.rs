@@ -1,7 +1,8 @@
 // BigQuery over its REST API, as the service's own account. There is no key: on Cloud Run the access token comes from the metadata server and lives in memory for under an hour.
-// Rows go in with a DML INSERT whose values are query parameters (the statement text holds only column and parameter names, no value is ever spliced into it); one statement writes a whole batch of rows (batch.rs). That path is free for this volume:
-// the first 1 TiB of query processing a month costs nothing, and every query here is capped at 20 MB billed (maximumBytesBilled), so a statement that scanned more would fail instead of costing.
-// Legacy streaming inserts and the Storage Write API over REST are paid, so they are not used.
+// Rows go in with a streaming insert (tabledata.insertAll): one request writes a whole batch of rows (batch.rs), and the request answers in a fraction of the time a DML statement takes.
+// That matters more than BigQuery's own price: the service is billed for the time a request is open, and a DML INSERT kept it open for about 0.85 s a row (measured on 2 Dec 2026, about
+// 18,500 s of instance time for 20,000 rows), while streaming costs USD 0.01 per 200 MB with each row counted as at least 1 KB, a few cents a month at the play log's caps. skipInvalidRows is false,
+// so a batch with one bad row stores nothing: a row is never acknowledged unless it is in the table. The row count for the daily allowance is still a query, capped at 20 MB billed (maximumBytesBilled).
 use crate::report::{Row, Val};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
@@ -13,6 +14,7 @@ const MAX_BILLED: &str = "20971520";
 pub struct Bq {
     http: reqwest::Client,
     project: String,
+    dataset: String,
     table: String,
     location: String,
     token: tokio::sync::Mutex<Option<(String, Instant)>>,
@@ -22,7 +24,7 @@ pub struct Bq {
 impl Bq {
     pub fn new(project: String, dataset: String, table: String, location: String, dev_sink: Option<String>) -> Bq {
         let http = reqwest::Client::builder().timeout(Duration::from_secs(10)).build().expect("http client");
-        Bq { http, table: format!("{project}.{dataset}.{table}"), project, location, token: tokio::sync::Mutex::new(None), dev_sink }
+        Bq { http, project, dataset, table, location, token: tokio::sync::Mutex::new(None), dev_sink }
     }
 
     async fn token(&self) -> Option<String> {
@@ -54,30 +56,22 @@ impl Bq {
         Some(v)
     }
 
-    // all rows in one statement: they are stored together or not at all. Every row has the same columns in the same order (report::parse).
+    // all rows in one request: with skipInvalidRows false they are stored together or not at all. ts is this server's clock, as CURRENT_TIMESTAMP() was.
     pub async fn insert(&self, rows: Vec<Row>) -> bool {
         if let Some(path) = &self.dev_sink {
             return rows.iter().all(|r| dev_append(path, r));
         }
-        let cols: Vec<&str> = rows[0].iter().map(|(k, _)| *k).collect();
-        let tuples: Vec<String> = (0..rows.len()).map(|i| format!("(CURRENT_TIMESTAMP(), {})", cols.iter().map(|c| format!("@p{i}_{c}")).collect::<Vec<_>>().join(", "))).collect();
-        let sql = format!("INSERT INTO `{}` (ts, {}) VALUES {}", self.table, cols.join(", "), tuples.join(", "));
-        let params = rows
-            .iter()
-            .enumerate()
-            .flat_map(|(i, row)| {
-                row.iter().map(move |(k, v)| {
-                    let name = format!("p{i}_{k}");
-                    match v {
-                        Val::S(s) => json!({ "name": name, "parameterType": { "type": "STRING" }, "parameterValue": { "value": s } }),
-                        Val::I(n) => json!({ "name": name, "parameterType": { "type": "INT64" }, "parameterValue": { "value": n.map(|x| x.to_string()) } }),
-                    }
-                })
-            })
-            .collect();
-        match self.query(&sql, params).await {
-            Some(v) => v["numDmlAffectedRows"].as_str() == Some(&rows.len().to_string()),
-            None => false,
+        let Some(tok) = self.token().await else { return false };
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+        let body = insert_body(&rows, now.as_secs_f64(), now.as_nanos());
+        let url = format!("{API}/{}/datasets/{}/tables/{}/insertAll", self.project, self.dataset, self.table);
+        let Ok(res) = self.http.post(url).bearer_auth(tok).json(&body).send().await else { return false };
+        if !res.status().is_success() {
+            return false;
+        }
+        match res.json::<Value>().await {
+            Ok(v) => v.get("insertErrors").map_or(true, |e| e.as_array().is_some_and(|a| a.is_empty())),
+            Err(_) => false,
         }
     }
 
@@ -86,9 +80,51 @@ impl Bq {
         if let Some(path) = &self.dev_sink {
             return Some(std::fs::read_to_string(path).map(|s| s.lines().count() as u64).unwrap_or(0));
         }
-        let sql = format!("SELECT COUNT(*) FROM `{}` WHERE ts >= TIMESTAMP_TRUNC(CURRENT_TIMESTAMP(), DAY)", self.table);
+        let sql = format!("SELECT COUNT(*) FROM `{}.{}.{}` WHERE ts >= TIMESTAMP_TRUNC(CURRENT_TIMESTAMP(), DAY)", self.project, self.dataset, self.table);   // (rows still in the streaming buffer are counted too)
         let v = self.query(&sql, vec![]).await?;
         v["rows"][0]["f"][0]["v"].as_str()?.parse().ok()
+    }
+}
+
+// the insertAll request for a batch: ts in seconds since the epoch (BigQuery takes a number for a TIMESTAMP in streamed JSON), the row's values as they are (null stays null), and an
+// insertId per row (the time of the request in nanoseconds and the row's place in it), so that BigQuery drops a duplicate if a request is ever sent twice
+fn insert_body(rows: &[Row], ts: f64, nanos: u128) -> Value {
+    let rows: Vec<Value> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, row)| {
+            let mut o = serde_json::Map::new();
+            o.insert("ts".into(), json!(ts));
+            for (k, v) in row {
+                o.insert((*k).into(), match v {
+                    Val::S(s) => json!(s),
+                    Val::I(n) => json!(n),
+                });
+            }
+            json!({ "insertId": format!("{nanos}-{i}"), "json": Value::Object(o) })
+        })
+        .collect();
+    json!({ "kind": "bigquery#tableDataInsertAllRequest", "skipInvalidRows": false, "ignoreUnknownValues": false, "rows": rows })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn one_request_for_a_batch_with_all_or_nothing() {
+        let rows: Vec<Row> = vec![vec![("event", Val::S(Some("alive".into()))), ("secs", Val::I(Some(600))), ("name", Val::S(None))], vec![("event", Val::S(Some("join".into()))), ("secs", Val::I(Some(0))), ("name", Val::S(Some("Anna".into())))]];
+        let b = insert_body(&rows, 1764700000.5, 42);
+        assert_eq!(b["skipInvalidRows"], json!(false));
+        assert_eq!(b["ignoreUnknownValues"], json!(false));
+        let r = b["rows"].as_array().unwrap();
+        assert_eq!(r.len(), 2);
+        assert_eq!(r[0]["insertId"], json!("42-0"));
+        assert_eq!(r[1]["insertId"], json!("42-1"));
+        assert_eq!(r[0]["json"]["ts"], json!(1764700000.5));
+        assert_eq!(r[0]["json"]["event"], json!("alive"));
+        assert_eq!(r[0]["json"]["secs"], json!(600));
+        assert!(r[0]["json"]["name"].is_null());
+        assert_eq!(r[1]["json"]["name"], json!("Anna"));
     }
 }
 
