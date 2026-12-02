@@ -160,19 +160,16 @@ function createBuilderContext(model, options) {
 
 function buildWheel(ctx, wheelGroup, model, isFront) {
   const { mats, addMesh, addBox, addCyl } = ctx;
-  const r = model.wheelRadius;
-  const w = model.wheelWidth;
+  const { wheelRadius: r, wheelWidth: w, category } = model;
+  const bicycle = category === 'bicycle', electric = category === 'e-scooter';
+  const tireTube = bicycle ? Math.max(0.014, w * 0.48) : Math.min(w * 0.48, r * 0.34);
+  const majorR = r - tireTube;
+  const addRing = (radius, tube, rings, segments, material) =>
+    addMesh(wheelGroup, new THREE.TorusGeometry(radius, tube, rings, segments).rotateY(PI / 2), material);
+  addRing(majorR, tireTube, bicycle || electric ? 8 : 10, electric ? 18 : 22, mats.rubber);
 
-  if (model.category === 'bicycle') {
-    const tireTube = Math.max(0.014, w * 0.48);
-    const majorR = r - tireTube;
-    const tireGeo = new THREE.TorusGeometry(majorR, tireTube, 8, 22);
-    tireGeo.rotateY(PI / 2);
-    addMesh(wheelGroup, tireGeo, mats.rubber);
-
-    const rimGeo = new THREE.TorusGeometry(majorR - tireTube * 0.75, tireTube * 0.42, 6, 20);
-    rimGeo.rotateY(PI / 2);
-    addMesh(wheelGroup, rimGeo, mats.alloy);
+  if (bicycle) {
+    addRing(majorR - tireTube * 0.75, tireTube * 0.42, 6, 20, mats.alloy);
 
     // Knobby tread lugs on mountain-bike
     if (model.id === 'mountain-bike') {
@@ -202,13 +199,7 @@ function buildWheel(ctx, wheelGroup, model, isFront) {
     return;
   }
 
-  if (model.category === 'e-scooter') {
-    const tireTube = Math.min(w * 0.48, r * 0.34);
-    const majorR = r - tireTube;
-    const tireGeo = new THREE.TorusGeometry(majorR, tireTube, 8, 18);
-    tireGeo.rotateY(PI / 2);
-    addMesh(wheelGroup, tireGeo, mats.rubber);
-
+  if (electric) {
     // Enclosed hub motor on rear, alloy hub on front
     const hubMat = isFront ? mats.alloy : mats.dark;
     addCyl(wheelGroup, majorR * 0.82, majorR * 0.82, w * 0.78, 14, hubMat, [0, 0, 0], [0, 0, PI / 2]);
@@ -217,19 +208,10 @@ function buildWheel(ctx, wheelGroup, model, isFront) {
   }
 
   // Scooters & Motorcycles
-  const tireTube = Math.min(w * 0.48, r * 0.34);
-  const majorR = r - tireTube;
-  const tireGeo = new THREE.TorusGeometry(majorR, tireTube, 10, 22);
-  tireGeo.rotateY(PI / 2);
-  addMesh(wheelGroup, tireGeo, mats.rubber);
-
   const rimR = majorR - tireTube * 0.62;
-  const rimGeo = new THREE.TorusGeometry(rimR, tireTube * 0.28, 6, 18);
-  rimGeo.rotateY(PI / 2);
-  addMesh(wheelGroup, rimGeo, model.id === 'classic-moto' ? mats.chrome : mats.alloy);
-
-  const spokeCount = model.category === 'motorcycle' ? 6 : 5;
   const spokeMat = model.id === 'classic-moto' ? mats.chrome : mats.alloy;
+  addRing(rimR, tireTube * 0.28, 6, 18, spokeMat);
+  const spokeCount = category === 'motorcycle' ? 6 : 5;
   for (let i = 0; i < spokeCount; i++) {
     const a = (i / spokeCount) * PI;
     addBox(wheelGroup, w * 0.24, 0.018, rimR * 1.95, spokeMat, [0, 0, 0], [a, 0, 0]);

@@ -429,65 +429,37 @@ export function buildParametricWheel(rimProfileId = 'steel-standard', radius = 0
     const dishMesh = new THREE.Mesh(dishGeo, rimMat);
     dishMesh.position.x = faceX;
     spokeGroup.add(dishMesh);
-  } else if (profile.style === 'wire') {
-    // Thin wire spokes (moto / bicycle) with alternating axial flange dish
-    const wireR = Math.max(0.0025, safeRadius * profile.spokeWidth * 0.45);
-    const spokeGeo = new THREE.CylinderGeometry(wireR, wireR, innerSpan, 6);
-    for (let i = 0; i < profile.spokes; i++) {
-      const angle = (i / profile.spokes) * Math.PI * 2;
-      const flangeSign = i % 2 === 0 ? 1 : -1;
-      const spoke = new THREE.Mesh(spokeGeo, rimMat);
-      spoke.position.set(
-        flangeSign * safeWidth * 0.14,
-        Math.cos(angle) * midR,
-        Math.sin(angle) * midR,
-      );
-      spoke.rotation.x = angle;
-      spoke.rotation.z = flangeSign * 0.12;
-      spokeGroup.add(spoke);
-    }
-  } else if (profile.style === 'mesh') {
-    // Sport Y-spoke / mesh pattern (paired angled struts)
-    const spokeW = Math.max(0.008, safeRadius * profile.spokeWidth);
-    const spokeThick = Math.max(0.014, safeWidth * 0.14);
-    const strutGeo = new THREE.BoxGeometry(spokeThick, innerSpan, spokeW);
-    for (let i = 0; i < profile.spokes; i++) {
-      const baseAngle = (i / profile.spokes) * Math.PI * 2;
-      for (const delta of [-0.14, 0.14]) {
-        const a = baseAngle + delta;
-        const strut = new THREE.Mesh(strutGeo, rimMat);
-        strut.position.set(
-          faceX,
-          Math.cos(a) * midR,
-          Math.sin(a) * midR,
-        );
-        strut.rotation.x = baseAngle + delta * 1.8;
-        spokeGroup.add(strut);
-      }
-    }
   } else {
-    // Alloy, steel, commercial-heavy, bus-heavy, or kick-scooter spokes
+    const wire = profile.style === 'wire', mesh = profile.style === 'mesh';
     if (profile.style === 'steel' || profile.style === 'heavy') {
-      // Backing stamped dish behind lug ring
+      // Backing stamped dish behind the lug ring.
       const plateGeo = new THREE.CylinderGeometry(rimRadius * 0.88, rimRadius * 0.88, safeWidth * 0.08, 16);
       plateGeo.rotateZ(Math.PI / 2);
       const plateMesh = new THREE.Mesh(plateGeo, darkMetalMat);
       plateMesh.position.x = faceX - (side === 0 ? 0 : side * safeWidth * 0.06);
       spokeGroup.add(plateMesh);
     }
-    const spokeW = Math.max(0.01, safeRadius * profile.spokeWidth);
-    const spokeThick = Math.max(0.014, safeWidth * (profile.style === 'heavy' ? 0.2 : 0.15));
-    const spokeGeo = new THREE.BoxGeometry(spokeThick, innerSpan, spokeW);
+    let spokeGeo;
+    if (wire) {
+      const wireR = Math.max(0.0025, safeRadius * profile.spokeWidth * 0.45);
+      spokeGeo = new THREE.CylinderGeometry(wireR, wireR, innerSpan, 6);
+    } else {
+      const spokeW = Math.max(mesh ? 0.008 : 0.01, safeRadius * profile.spokeWidth);
+      const spokeThick = Math.max(0.014, safeWidth * (mesh ? 0.14 : profile.style === 'heavy' ? 0.2 : 0.15));
+      spokeGeo = new THREE.BoxGeometry(spokeThick, innerSpan, spokeW);
+    }
+    const offsets = mesh ? [-0.14, 0.14] : [0];
     for (let i = 0; i < profile.spokes; i++) {
-      const angle = (i / profile.spokes) * Math.PI * 2;
-      const spoke = new THREE.Mesh(spokeGeo, rimMat);
-      spoke.position.set(
-        faceX,
-        Math.cos(angle) * midR,
-        Math.sin(angle) * midR,
-      );
-      spoke.rotation.x = angle;
-      spokeGroup.add(spoke);
+      const base = (i / profile.spokes) * Math.PI * 2;
+      const flange = i % 2 === 0 ? 1 : -1;
+      for (const offset of offsets) {
+        const angle = base + offset;
+        const spoke = new THREE.Mesh(spokeGeo, rimMat);
+        spoke.position.set(wire ? flange * safeWidth * 0.14 : faceX, Math.cos(angle) * midR, Math.sin(angle) * midR);
+        spoke.rotation.x = mesh ? base + offset * 1.8 : base;
+        if (wire) spoke.rotation.z = flange * 0.12;
+        spokeGroup.add(spoke);
+      }
     }
   }
 
