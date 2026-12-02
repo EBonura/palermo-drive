@@ -200,6 +200,12 @@ try {
       // Back from Driver tab -> step 1 -> Back to Welcome
       await page.keyboard.press('Escape');
       await page.waitForSelector('.pd-s-garage.on .gx-m1:not([hidden]) [data-gx^="base:"]', wait);
+      const statsReused = await page.evaluate(() => {
+        const segment = document.querySelector('.pd-s-garage .gx-bar i');
+        for (const id of ['vespa', 'calessino']) document.querySelector(`[data-gx="base:${id}"]`).dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+        return segment === document.querySelector('.pd-s-garage .gx-bar i');
+      });
+      assert.equal(statsReused, true, 'Vehicle preview reuses the existing stat segments');
       const paints = await page.evaluate(() => {
         const head = document.querySelector('.pd-s-garage .gx-head');
         const observer = new MutationObserver(() => {});
@@ -211,16 +217,18 @@ try {
           return observer.takeRecords().length;
         };
         const enter = run('.pd-s-garage [data-gx=next]');
+        const tab = document.querySelector('.pd-s-garage .gx-tabs [data-gx]');
         const swatch = run('.pd-s-garage .gx-chip');
         const random = run('.pd-s-garage [data-gx=rndlook]');
+        const tabsReused = tab === document.querySelector('.pd-s-garage .gx-tabs [data-gx]');
         const before = head.querySelector('.gx-cash').textContent;
         window.dispatchEvent(new CustomEvent('pd-fare', { detail: { amount: 7 } }));
         const external = observer.takeRecords().length;
         const cashChanged = head.querySelector('.gx-cash').textContent !== before;
         observer.disconnect();
-        return { enter, swatch, random, external, cashChanged };
+        return { enter, swatch, random, external, cashChanged, tabsReused };
       });
-      assert.deepEqual(paints, { enter: 1, swatch: 1, random: 1, external: 1, cashChanged: true }, 'Garage actions repaint once and external fare updates remain immediate');
+      assert.deepEqual(paints, { enter: 0, swatch: 0, random: 0, external: 0, cashChanged: true, tabsReused: true }, 'Garage updates retain header and tab nodes while external fares update cash immediately');
       await page.keyboard.press('Escape');
       await page.waitForSelector('.pd-s-garage.on .gx-m1:not([hidden]) [data-gx^="base:"]', wait);
       await page.keyboard.press('Escape');

@@ -7,7 +7,7 @@
 //   Driver  "Il tuo autista" (from step 1): make the person who drives the lapa, from the Universal LPC layers (src/driver-compose.js, loaded when the screen opens); src/driver.js keeps and shows it.
 // Every base keeps its own setup (src/garage.js). Money comes from fares ("Turisti affamati" credits src/garage.js).
 // Test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon&gfix (still camera) &gnight / &gday (the workshop's light); &gstep=driver&gtab=clothes opens the driver screen (&gdrv=rnd: a random driver)
-import { Component, createElement, setPressed } from '../ui/components.js';
+import { Component, createElement, setPressed, setText } from '../ui/components.js';
 import { vp } from '../viewport.js';
 import { driver } from './driver.js';
 import { garage, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery, cleanName, readName, writeName, writeOffline } from './garage.js';
@@ -119,12 +119,19 @@ let wantDriver = false;
     return action('pd-btn sm' + (classes ? ' ' + classes : ''), key, selected,
       element('span', 'pd-in', element('span', 'pd-l1', label), ...detail));
   }
+  const headTitle = element('h2', 'pd-h'), headCrumb = element('span', 'gx-crumb'), headCash = element('div', 'gx-cash');
+  elHead.replaceChildren(element('div', 'gx-ttl', headTitle, headCrumb), headCash);
+  const detail = element('div', 'gx-detail'), detailName = element('span', 'gx-dname'), detailTag = element('span', 'gx-dtag'), detailDescription = element('div', 'gx-ddesc');
+  const statRows = ['speed', 'accel', 'grip'].map(key => {
+    const label = element('span'), blocks = Array.from({ length: 10 }, () => element('i'));
+    return { key, label, blocks, row: element('div', 'gx-stat', label, element('span', 'gx-bar', ...blocks)) };
+  });
+  detail.append(element('div', 'gx-dh', detailName, detailTag), detailDescription, element('div', 'gx-stats', ...statRows.map(stat => stat.row)));
   function paintHead() {
     const title = step === 1 ? tr('pick') : step === 3 ? tr('driver') : baseName(vehicleById(sel));
     const crumb = popT > 0 ? popMsg : step === 3 ? tr('who') : tr('step') + ' ' + step + ' / 2';
-    elHead.replaceChildren(element('div', 'gx-ttl', element('h2', 'pd-h', title),
-      element('span', popT > 0 ? 'gx-crumb pop' : 'gx-crumb', crumb)),
-      element('div', garage.cash < 0 ? 'gx-cash neg' : 'gx-cash', formatWallet(garage.cash)));
+    setText(headTitle, title); setText(headCrumb, crumb); setText(headCash, formatWallet(garage.cash));
+    headCrumb.classList.toggle('pop', popT > 0); headCash.classList.toggle('neg', garage.cash < 0);
   }
   function paintBases() {
     const bases = ORDER.map(id => {
@@ -133,28 +140,35 @@ let wantDriver = false;
       return menuButton(own ? 'pd-liv gx-base' : 'pd-liv gx-base gx-lock', 'base:' + id, sel === id,
         shortName(v), element('span', 'gx-sub', detail));
     });
-    elM1.replaceChildren(element('div', 'gx-bases', ...bases), element('div', 'gx-detail'));
+    elM1.replaceChildren(element('div', 'gx-bases', ...bases), detail);
     paintDetail();
   }
   function paintDetail() {
-    const detail = elM1.querySelector('.gx-detail'); if (!detail) return;
+    if (!detail.isConnected) return;
     const v = vehicleById(sel), own = garage.ownsVehicle(sel);
     const tag = own ? (garage.type === sel ? tr('inUse') + ' ✓' : tr('mine')) : formatWallet(v.price);
-    const stats = ['speed', 'accel', 'grip'].map((key, index) => {
-      const blocks = Array.from({ length: 10 }, (_, i) => element('i', i < v.stats[index] ? 'on' : ''));
-      return element('div', 'gx-stat', element('span', '', tr(key)), element('span', 'gx-bar', ...blocks));
-    });
-    detail.replaceChildren(element('div', 'gx-dh', element('span', 'gx-dname', baseName(v)), element('span', 'gx-dtag', tag)),
-      element('div', 'gx-ddesc', li() === 0 ? v.desc_it : v.desc_en), element('div', 'gx-stats', ...stats));
+    setText(detailName, baseName(v)); setText(detailTag, tag); setText(detailDescription, li() === 0 ? v.desc_it : v.desc_en);
+    for (const [index, stat] of statRows.entries()) {
+      setText(stat.label, tr(stat.key));
+      stat.blocks.forEach((block, i) => block.classList.toggle('on', i < v.stats[index]));
+    }
     for (const b of elM1.querySelectorAll('.gx-base')) setPressed(b, b.dataset.gx === 'base:' + sel);
   }
   const DTABS = [['body', 'tBody'], ['hair', 'tHair'], ['head', 'tHead'], ['clothes', 'tClothes']];
+  let tabsKey = '';
   function paintTabs() {
     const tab = (key, selected, label) => action('pd-segb', key, selected, element('span', '', label));
-    if (step === 3) { elTabs.replaceChildren(...DTABS.map(([id, key]) => tab('dtab:' + id, D.tab === id, tr(key)))); return; }
+    if (step === 3) {
+      const key = 'driver:' + li();
+      if (key !== tabsKey) { tabsKey = key; elTabs.replaceChildren(...DTABS.map(([id, label]) => tab('dtab:' + id, D.tab === id, tr(label)))); }
+      else for (const button of elTabs.children) setPressed(button, button.dataset.gx === 'dtab:' + D.tab);
+      return;
+    }
     const cats = categoriesFor(sel);
     if (!cats.some(c => c.id === cat)) cat = 'paint';
-    elTabs.replaceChildren(...cats.map(c => tab('tab:' + c.id, cat === c.id, nm(c))));
+    const key = sel + ':' + li();
+    if (key !== tabsKey) { tabsKey = key; elTabs.replaceChildren(...cats.map(c => tab('tab:' + c.id, cat === c.id, nm(c)))); }
+    else for (const button of elTabs.children) setPressed(button, button.dataset.gx === 'tab:' + cat);
     const on = elTabs.querySelector('[aria-pressed=true]'); if (on && on.scrollIntoView && elTabs.scrollWidth > elTabs.clientWidth) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   function paintColour() {
