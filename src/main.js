@@ -22,6 +22,7 @@ import { createVehicle } from './vehicles/vehicle.js';
 import { driver } from './vehicles/driver.js';
 import { setupUI } from './ui.js';
 import { DEFAULT_SETTINGS } from './ui/settings.js';
+import { createElement, setText } from './ui/components.js';
 import { setupGamepad } from './gamepad.js';   // a controller drives and navigates everything (src/gamepad.js)
 import { createTraffic } from './traffic.js';
 import { createParkedTwoWheelers } from './vehicles/parked-two-wheelers.js';
@@ -354,7 +355,7 @@ function updateFootButton() {
   const label = onFoot ? T('Q · ACCHIANA', 'Q · GET IN') : T('E · SCINNI', 'E · GET OUT');
   const aria = onFoot ? T('Acchiana in auto', 'Get into a car') : T('Scinni dalla macchina', 'Get out of the car');
   const disabled = !onFoot && (car.flying || car.wet > 0.05 || car.agl > 2 || Math.hypot(car.vx, car.vz) > 1);
-  if (actionButton.textContent !== label) actionButton.textContent = label;
+  setText(actionButton, label);
   if (actionButton.getAttribute('aria-label') !== aria) actionButton.setAttribute('aria-label', aria);
   if (actionButton.disabled !== disabled) actionButton.disabled = disabled;
   const title = disabled ? T('Aspetta di essere a terra', 'Wait until you are on the ground') : '';
@@ -369,15 +370,16 @@ function updateFootButton() {
   }
   const actionHidden = game.state !== 'play' || (onFoot && !ownInteractionVisible);
   if (actionButton.hidden !== actionHidden) actionButton.hidden = actionHidden;
-  jumpButton.hidden = !onFoot || game.state !== 'play';
-  punchButton.hidden = !onFoot || game.state !== 'play';
+  const footButtonsHidden = !onFoot || game.state !== 'play';
+  if (jumpButton.hidden !== footButtonsHidden) jumpButton.hidden = footButtonsHidden;
+  if (punchButton.hidden !== footButtonsHidden) punchButton.hidden = footButtonsHidden;
   const wheelieHintVisible = !QUALITY.mobile && !onFoot && game.state === 'play' && car.kind === 'bike';
-  wheelieHint.hidden = !wheelieHintVisible;
+  if (wheelieHint.hidden === wheelieHintVisible) wheelieHint.hidden = !wheelieHintVisible;
   if (wheelieHintVisible) {
     const active = car.wheelie > 0.18;
     const text = active ? T('IMPENNATA! · lascia X per scendere', 'WHEELIE! · release X to lower') : T('TIENI W + X · IMPENNA', 'HOLD W + X · WHEELIE');
-    if (wheelieHint.textContent !== text) wheelieHint.textContent = text;
-    wheelieHint.classList.toggle('is-active', active);
+    setText(wheelieHint, text);
+    if (wheelieHint.classList.contains('is-active') !== active) wheelieHint.classList.toggle('is-active', active);
   }
   updateStealPrompt();
 }
@@ -628,8 +630,8 @@ addEventListener('keydown', e => {
   else if (onFoot && e.code === 'KeyF') { punchOnFoot(); e.preventDefault(); }
   else if (onFoot && e.code === 'Space') { footJumpRequested = true; e.preventDefault(); }
 });
-const actionButton = document.createElement('button');
-actionButton.type = 'button'; actionButton.className = 'pd-act'; actionButton.textContent = 'E · SCINNI'; actionButton.hidden = true;
+const actionButton = createElement('button', 'pd-act', 'E · SCINNI');
+actionButton.type = 'button'; actionButton.hidden = true;
 actionButton.setAttribute('aria-label', 'Scinni dalla macchina');
 actionButton.addEventListener('click', () => { if (game.state !== 'play') return; if (onFoot) enterOwnCar(); else if (!actionButton.disabled) setOnFoot(true); });
 zone('act').appendChild(actionButton);
@@ -643,18 +645,17 @@ const vehiclePrompt = createVehiclePrompt({
     else stealNearbyCar();
   },
 });
-const punchButton = document.createElement('button');
-  punchButton.type = 'button'; punchButton.className = 'pd-act'; punchButton.textContent = T('F · FUTTI A LIGNATI', 'F · THROW HANDS'); punchButton.hidden = true;
+const punchButton = createElement('button', 'pd-act', T('F · FUTTI A LIGNATI', 'F · THROW HANDS'));
+  punchButton.type = 'button'; punchButton.hidden = true;
   punchButton.setAttribute('aria-label', T('Futti a lignati', 'Throw hands'));
 punchButton.addEventListener('click', () => { if (game.state === 'play' && onFoot) punchOnFoot(); });
 zone('act').appendChild(punchButton);
-const jumpButton = document.createElement('button');
-jumpButton.type = 'button'; jumpButton.className = 'pd-act pd-jump'; jumpButton.textContent = T('SPACE · SALTA', 'SPACE · JUMP'); jumpButton.hidden = true;
+const jumpButton = createElement('button', 'pd-act pd-jump', T('SPACE · SALTA', 'SPACE · JUMP'));
+jumpButton.type = 'button'; jumpButton.hidden = true;
 jumpButton.setAttribute('aria-label', T('Salta', 'Jump'));
 jumpButton.addEventListener('click', () => { if (game.state === 'play' && onFoot) footJumpRequested = true; });
 zone('act').appendChild(jumpButton);
-const wheelieHint = document.createElement('div');
-wheelieHint.className = 'pd-wheelie-hint';
+const wheelieHint = createElement('div', 'pd-wheelie-hint');
 wheelieHint.setAttribute('role', 'status');
 wheelieHint.setAttribute('aria-live', 'polite');
 wheelieHint.hidden = true;
@@ -881,9 +882,8 @@ function applyLevel(L) {
 function showKeyHint() {
   if (QUALITY.mobile || document.getElementById('keyhint')) return;
   try { if (localStorage.getItem('palermoDrive.keyhint')) return; localStorage.setItem('palermoDrive.keyhint', '1'); } catch (e) { /* private mode: show it anyway */ }
-  const el = document.createElement('div');
+  const el = createElement('div', '', T('Premi ? per i comandi', 'Press ? for controls'));
   el.id = 'keyhint';
-  el.textContent = T('Premi ? per i comandi', 'Press ? for controls');
   zone('act').appendChild(el);
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 700); }, 4500);
 }

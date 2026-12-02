@@ -60,6 +60,17 @@ try {
   });
   await page.keyboard.press('e');
   await page.waitForFunction(() => window.game?.pedestrianState?.onFoot, { timeout: 10000 });
+  const controlUpdates = await page.evaluate(async () => {
+    const jump = document.querySelector('.pd-act.pd-jump');
+    const punch = [...document.querySelectorAll('.pd-act')].find(element => element.textContent.startsWith('F ·'));
+    const observer = new MutationObserver(() => {});
+    for (const element of [jump, punch]) observer.observe(element, { attributes: true, attributeFilter: ['hidden'] });
+    await new Promise(resolve => setTimeout(resolve, 250));
+    const writes = observer.takeRecords().length;
+    observer.disconnect();
+    return { writes, visible: !jump.hidden && !punch.hidden };
+  });
+  assert.deepEqual(controlUpdates, { writes: 0, visible: true }, 'on-foot controls do not rewrite unchanged visibility each frame');
   samples.movingTraffic = await page.evaluate(async () => {
     const g = window.game, { footBox, FOOT_RADIUS } = await import('/src/vehicles/vehicle-contact.js');
     const eligible = g.traffic.vehicles.filter(v => !v.dead && !v.fly && !v.plan &&
