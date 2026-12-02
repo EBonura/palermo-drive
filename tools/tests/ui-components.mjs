@@ -1,6 +1,5 @@
 ﻿import assert from 'node:assert/strict';
 import { Component, UI, setPressed, buttonMarkup, actionMarkup } from '../../src/ui/components.js';
-import { ScreenManager } from '../../src/ui/screens.js';
 import { applyTheme } from '../../src/ui/theme.js';
 
 class MockClassList {
@@ -110,23 +109,27 @@ assert.equal(childClicks, 1);
 assert.equal(btn.element, null);
 assert.equal(card.children.length, 0);
 
-// 4. ScreenManager
-const sm = new ScreenManager(root);
-const s1 = UI.panel({ doc: mockDoc });
-const s2 = UI.modal({ title: 'Confirm', doc: mockDoc });
-assert.equal(s2.dialogElement.getAttribute('role'), 'dialog');
-assert.equal(s2.dialogElement.getAttribute('aria-modal'), 'true');
-assert.equal(s2.titleElement.textContent, 'Confirm');
-sm.push(s1);
-assert.equal(sm.current(), s1);
-sm.push(s2);
-assert.equal(s1.element.hidden, true);
-assert.equal(sm.current(), s2);
-sm.pop();
-assert.equal(sm.current(), s1);
-assert.equal(s1.element.hidden, false);
-sm.clear();
-assert.equal(sm.current(), null);
+// 4. Dialogs share their actions and close before invoking the callback.
+const actions = [];
+const confirm = UI.confirm({ title: 'Confirm', doc: mockDoc,
+  onCancel: () => actions.push(['cancel', confirm.element.hidden]),
+  onConfirm: () => actions.push(['confirm', confirm.element.hidden]) });
+assert.equal(confirm.dialogElement.getAttribute('role'), 'dialog');
+assert.equal(confirm.dialogElement.getAttribute('aria-modal'), 'true');
+assert.equal(confirm.titleElement.textContent, 'Confirm');
+const [cancel, ok] = confirm.contentElement.children[0].children;
+assert.deepEqual([cancel.textContent, ok.textContent], ['Cancel', 'Confirm']);
+cancel.dispatchEvent(new Event('click'));
+confirm.show();
+ok.dispatchEvent(new Event('click'));
+const prompt = UI.prompt({ doc: mockDoc, value: 'old', okText: 'Save',
+  onSubmit: value => actions.push(['submit', prompt.element.hidden, value]) });
+assert.equal(prompt.contentElement.children[0], prompt.input.element);
+const submit = prompt.contentElement.children[1].children[1];
+assert.equal(submit.textContent, 'Save');
+prompt.input.element.value = 'new';
+submit.dispatchEvent(new Event('click'));
+assert.deepEqual(actions, [['cancel', true], ['confirm', true], ['submit', true, 'new']]);
 
 // 5. Scoped theme selection
 const themeTarget = new MockElement();
@@ -136,4 +139,4 @@ assert.equal(themeTarget.dataset.pdTheme, 'sunset');
 assert.equal(applyTheme(themeTarget, 'constructor'), 'rosanero');
 assert.equal(themeTarget.dataset.pdTheme, 'rosanero');
 
-console.log('All UI component, primitive, screen, and theme tests passed.');
+console.log('All UI component, primitive, dialog, and theme tests passed.');

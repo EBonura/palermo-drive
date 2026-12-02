@@ -17,9 +17,6 @@
 - [src/ui/theme.js](../../src/ui/theme.js):
   - `THEMES` lists the four theme names and labels. `applyTheme(target, name)` sets `data-pd-theme` on a screen, component or root element. [Theme palettes](../../src/styles/themes.css)
 
-- [src/ui/screens.js](../../src/ui/screens.js):
-  - `ScreenManager` and `createScreenManager()` (`push`, `pop`, `replace`, `clear`, `current`) for lightweight screen/modal stack coordination.
-
 - [tools/ui-demo.html](../../tools/ui-demo.html):
   - Interactive UI Inspector & Component Playground using the real `UI` components, live property controls, theme switcher, and copyable JS/JSON configuration.
 

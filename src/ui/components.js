@@ -233,6 +233,20 @@ function makeContainer(tag, baseClass, opts = {}) {
   return comp;
 }
 
+function modalActions(modal, opts, input) {
+  const { doc } = opts;
+  const actions = UI.row({ gap: 8, justify: 'flex-end', doc });
+  actions.add(
+    UI.button({ text: opts.cancelText || 'Cancel', variant: 'ghost', doc, onClick: () => { modal.hide(); opts.onCancel?.(); } }),
+    UI.button({ text: opts.okText || (input ? 'OK' : 'Confirm'), variant: 'primary', doc, onClick: () => {
+      modal.hide();
+      if (input) opts.onSubmit?.(input.element.value);
+      else opts.onConfirm?.();
+    } }),
+  );
+  return actions;
+}
+
 export const UI = {
   // Typography
   text: (textOrOpts, opts) => makeTextComponent('span', 'pd-ui-body', textOrOpts, opts),
@@ -487,11 +501,7 @@ export const UI = {
   },
   confirm: (opts = {}) => {
     const modal = UI.modal(opts);
-    const actions = UI.row({ gap: 8, justify: 'flex-end', doc: opts.doc });
-    const cancelBtn = UI.button({ text: opts.cancelText || 'Cancel', variant: 'ghost', doc: opts.doc, onClick: () => { modal.hide(); opts.onCancel?.(); } });
-    const okBtn = UI.button({ text: opts.okText || 'Confirm', variant: 'primary', doc: opts.doc, onClick: () => { modal.hide(); opts.onConfirm?.(); } });
-    actions.add(cancelBtn, okBtn);
-    modal.add(actions);
+    modal.add(modalActions(modal, opts));
     return modal;
   },
   toast: (opts = {}) => {
@@ -505,11 +515,7 @@ export const UI = {
   prompt: (opts = {}) => {
     const modal = UI.modal(opts);
     const input = UI.input({ value: opts.value ?? '', placeholder: opts.placeholder ?? '', doc: opts.doc });
-    const actions = UI.row({ gap: 8, justify: 'flex-end', doc: opts.doc });
-    const cancelBtn = UI.button({ text: opts.cancelText || 'Cancel', variant: 'ghost', doc: opts.doc, onClick: () => { modal.hide(); opts.onCancel?.(); } });
-    const okBtn = UI.button({ text: opts.okText || 'OK', variant: 'primary', doc: opts.doc, onClick: () => { modal.hide(); opts.onSubmit?.(input.element.value); } });
-    actions.add(cancelBtn, okBtn);
-    modal.add(input, actions);
+    modal.add(input, modalActions(modal, opts, input));
     modal.input = input;
     return modal;
   },
