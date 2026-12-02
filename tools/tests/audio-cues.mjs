@@ -80,6 +80,11 @@ const digest = createHash('sha256').update(JSON.stringify({ trace, rolls })).dig
 if (process.argv.includes('--capture')) console.log(digest, rolls);
 else {
   assert.equal(rolls, 164);
-  assert.equal(digest, '3dc9d7aed9d830db8d2833ee5703a38b8abdda7a4b2539205c7f621397be9b92');
-  console.log('All 35 SFX cues match the legacy Web Audio node, envelope, sample and RNG trace.');
+  const firstFetch = trace.findIndex(([op]) => op === 'fetch');
+  const firstSampleCue = trace.findIndex(([op, name]) => op === 'tap' && name === 'start');
+  assert.ok(firstSampleCue >= 0 && firstFetch > firstSampleCue);
+  assert.deepEqual(trace[firstFetch], ['fetch', 'jingle-start.m4a']);
+  // The trace includes the cold sample's asynchronous start and the warm replay.
+  assert.equal(digest, '55f78c03d1c10d28b27567cdede3d9662831c129953d5cbb17d84b1b52d71918');
+  console.log('All 35 SFX cues match the Web Audio node, envelope, on-demand sample and RNG trace.');
 }
