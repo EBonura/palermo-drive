@@ -544,11 +544,15 @@ html.touch #pd-ui:is([data-screen=start], [data-screen=garage], [data-screen=opt
 html.touch .pd-mp-hint { display: none; }
 
 /* ---------- the menu panel (in game): slides in from the left, under the bar's corner, and the game keeps drawing beside it ---------- */
-.pd-s-side { padding: 0; justify-content: flex-start; align-items: stretch; transform: none; }
-.pd-side { width: min(calc(var(--vw, 1vw) * 88), 340px); height: 100%; display: flex; flex-direction: column; gap: clamp(6px, calc(var(--vh, 1vh) * 1.5), 12px); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
-  padding: calc(max(8px, env(safe-area-inset-top)) + 54px) 18px var(--pad-b) max(10px, env(safe-area-inset-left)); background: linear-gradient(180deg, rgba(28,18,24,.95), rgba(11,7,10,.97));
-  box-shadow: inset -3px 0 0 var(--pd-pink), 16px 0 44px rgba(8,2,20,.55); transform: translateX(-104%); transition: transform .32s cubic-bezier(.2,.8,.2,1); touch-action: pan-y; }
-.pd-s-side.on .pd-side { transform: none; }
+.pd-s-side { padding: calc(var(--pad-t) + 54px) var(--pad-r) var(--pad-b) var(--pad-l); justify-content: flex-start; align-items: flex-start; transform: none; }
+/* a card like the Garage's and the start map's: rounded, bordered, as tall as its buttons (it scrolls inside itself when the screen is too short), under the radio bar. It slides in from the left when the game pauses and out when it resumes */
+.pd-side { width: min(calc(var(--vw, 1vw) * 88), 340px); max-height: 100%; display: flex; flex-direction: column; gap: clamp(6px, calc(var(--vh, 1vh) * 1.5), 12px); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; overscroll-behavior: contain;
+  padding: clamp(12px, calc(var(--vh, 1vh) * 2.6), 20px) clamp(12px, calc(var(--vh, 1vh) * 2.6), 20px); border-radius: 6px; background: linear-gradient(180deg, rgba(28,18,24,.92), rgba(11,7,10,.94));
+  box-shadow: inset 0 0 0 2px rgba(245,169,201,.4), inset 0 4px 0 -1px var(--pd-pink), 0 14px 50px rgba(8,2,20,.6);
+  opacity: 0; transform: translateX(calc(-100% - 40px)); transition: transform .26s cubic-bezier(.2,.8,.2,1), opacity .2s ease; touch-action: pan-y; }
+.pd-s-side.on .pd-side { transform: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .pd-side { transition: none; } }
+#pd-ui[data-st=pause][data-screen=side] .pd-dim { background: linear-gradient(90deg, rgba(10,6,9,.38) 0%, rgba(10,6,9,.16) 36%, rgba(10,6,9,0) 62%); }   /* the card is its own panel now: the game behind is only a little dimmed at the left
 /* now playing, on top: play or pause, next, and the label, the title and the credits */
 .pd-side .pd-np { display: none; }   /* the radio bar is on every screen, in the same place: its twin here would sit under it */
 .pd-np { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 56px; padding: 6px 12px 6px 6px; border-radius: 30px; background: rgba(255,255,255,.07); }
@@ -621,16 +625,16 @@ html.touch .pd-mp-hint { display: none; }
 .pd-colnote { margin-top: 4px; font: 600 clamp(10px, calc(var(--vh, 1vh) * 2.2), 13px)/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.62); }
 .pd-colbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--pd-pink), var(--pd-amber)); }
 @media (max-height: 460px) {
-  .pd-side { gap: 5px; padding-top: calc(var(--pad-t) + 42px); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .pd-side { gap: 4px; padding: 8px 10px; }
   .pd-np { min-height: 48px; padding-top: 4px; padding-bottom: 4px; } .pd-np .pd-bbtn { width: 36px; height: 36px; } .pd-npn { font-size: 15px; } .pd-nps { font-size: 10px; }
   .pd-sidelist { gap: 4px; }
   .pd-side .pd-btn { padding-top: 4px; padding-bottom: 4px; }
   .pd-side .pd-btn > .pd-in { gap: 3px; }
-  .pd-side .pd-btn.sm { min-height: 34px; font-size: 16px; }
-  .pd-side .pd-btn.drive.sm { min-height: 40px; font-size: 22px; }
+  .pd-side .pd-btn.sm { min-height: 40px; font-size: 17px; }
+  .pd-side .pd-btn.drive.sm { min-height: 42px; font-size: 22px; }
   .pd-side .pd-btn .pd-l2:not(.pd-quitsub) { display: none; }
   .pd-side .pd-grp { margin-top: 2px; }
-  .pd-quick { gap: 4px; } .pd-qbtn { min-height: 34px; padding-top: 3px; padding-bottom: 3px; } .pd-qbtn svg { width: 16px; height: 16px; }
+  .pd-quick { gap: 4px; } .pd-qbtn { min-height: 40px; padding-top: 3px; padding-bottom: 3px; } .pd-qbtn svg { width: 16px; height: 16px; }
   #pd-ui[data-st=pause] .pd-s-options .pd-head { flex-direction: row; align-items: center; gap: 10px; }
   #pd-ui[data-st=pause] .pd-s-options .pd-head .pd-h .pd-l2 { display: none; }
   #pd-ui[data-st=pause] .pd-s-options .pd-lang { flex: 1 1 auto; width: auto; min-width: 0; }
