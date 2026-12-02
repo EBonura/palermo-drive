@@ -131,7 +131,15 @@ export function createDancers({ pedestrians, props, game, camera, anchor }) {
   }
   function close() {
     if (!el) return;
-    el.pause(); el.removeAttribute('src'); el.load(); el = null; gain = null; pan = null; wantPlay = false; lvl = 0; getRadio()?.duckFor?.(0);
+    el.pause(); el.removeAttribute('src'); el.load(); el = null; gain = null; pan = null; wantPlay = false; lvl = 0; getRadio()?.duckFor?.(0); borrow(false);
+  }
+  // While the song is audible the radio is taken over as a pub's song takes it (src/pubs.js, src/radio.js takeover): the radio pauses on its track, the bar shows the tarantella, and
+  // it goes on where it was once the ring is out of earshot (the owner, 2 Dec 2026: the dance overrides the radio as Terrorage does at Krust). One call per change.
+  let taken = false;
+  function borrow(on) {
+    if (on === taken) return; taken = on;
+    const r = getRadio(); if (!r) return;
+    if (on) r.takeover?.({ label: 'Piazza Bellini', title: 'Bushwick Tarantella', artist: 'Kevin MacLeod', theme: 'metal', level: () => lvl }); else r.release?.();
   }
   const camV = new THREE.Vector3();
   function sound(dt, paused) {
@@ -150,6 +158,7 @@ export function createDancers({ pedestrians, props, game, camera, anchor }) {
       if (pan) { camera.getWorldDirection(camV); const yaw = Math.atan2(camV.x, camV.z); pan.pan.value = clamp(Math.sin(Math.atan2(ring.x - camera.position.x, ring.z - camera.position.z) - yaw) * 0.55, -0.6, 0.6); }
     } else el.volume = clamp(v, 0, 1);
     getRadio()?.duckFor?.(lvl);
+    borrow(taken ? lvl > 0.03 : lvl > 0.08);   // (the same thresholds as the pubs: no flicker at the edge of earshot)
   }
   onAudioRecover(() => { if (el && wantPlay && el.paused) el.play().catch(() => { wantPlay = false; }); });
 
