@@ -226,6 +226,56 @@ function nearPoint(points, x, z, radius) {
   return false;
 }
 
+function segmentDistance(x, z, [ax, az, bx, bz]) {
+  const dx = bx - ax, dz = bz - az, length2 = dx * dx + dz * dz || 1;
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / length2));
+  return hyp2(x - ax - dx * t, z - az - dz * t);
+}
+
+function nearSegment(segments, x, z, radius) {
+  for (const segment of segments) if (segmentDistance(x, z, segment) < radius) return true;
+  return false;
+}
+
+function tramSegments(S, margin) {
+  const segments = [];
+  for (const line of S.tram || []) for (let i = 0; i + 3 < line.length; i += 2) {
+    const ax = line[i], az = line[i + 1], bx = line[i + 2], bz = line[i + 3];
+    if (Math.max(ax, bx) > S.x0 - margin && Math.min(ax, bx) < S.x1 + margin &&
+        Math.max(az, bz) > S.z0 - margin && Math.min(az, bz) < S.z1 + margin) {
+      segments.push([ax, az, bx, bz]);
+    }
+  }
+  return segments;
+}
+
+// Keep one cursor per scan of the baked flat path.
+function* placementSegments(path, minimumLength) {
+  const segment = { i: 0, ax: 0, az: 0, dx: 0, dz: 0, length: 0, tx: 0, tz: 0 };
+  for (let j = 0; j + 3 < path.length; j += 2) {
+    const ax = path[j], az = path[j + 1], dx = path[j + 2] - ax, dz = path[j + 3] - az;
+    const length = hyp2(dx, dz);
+    if (length < minimumLength) continue;
+    segment.i = j / 2;
+    segment.ax = ax;
+    segment.az = az;
+    segment.dx = dx;
+    segment.dz = dz;
+    segment.length = length;
+    segment.tx = dx / length;
+    segment.tz = dz / length;
+    yield segment;
+  }
+}
+
+function pathLength(path) {
+  let total = 0;
+  for (let i = 0; i + 3 < path.length; i += 2) total += hyp2(path[i + 2] - path[i], path[i + 3] - path[i + 1]);
+  return total;
+}
+
+const middlePointOffset = path => (path.length >> 2) * 2;
+
 // ------------------------------------------------------------------ one source of props = one 500 m tile
 // generate() is a generator: it yields now and then so the caller can spread the work over frames (BUD.over()).
 // S describes the tile: ctx, data layers (roads, curbs, asphalt, paving, sand, areas, P = OSM furniture), idx (building index), densities.
@@ -362,8 +412,7 @@ function* generate(S, BUD) {
     for (let ix = Math.floor((x - r) / FC); ix <= Math.floor((x + r) / FC); ix++) for (let iz = Math.floor((z - r) / FC); iz <= Math.floor((z + r) / FC); iz++) {
       const a = fgrid.get(ix * 4096 + iz); if (!a) continue;
       for (const g of a) {
-        const dx = g[2] - g[0], dz = g[3] - g[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - g[0]) * dx + (z - g[1]) * dz) / l2));
-        if (hyp2(x - g[0] - dx * t, z - g[1] - dz * t) < r) return true;
+        if (segmentDistance(x, z, g) < r) return true;
       }
     }
     return false;
@@ -373,8 +422,7 @@ function* generate(S, BUD) {
   for (const r of S.roads) if (r.br && r.p.length >= 4) for (let i = 0; i + 3 < r.p.length; i += 2) brSegs.push([r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3], (r.w || 8) / 2 + 6]);
   const nearBridge = (x, z) => {
     for (const g of brSegs) {
-      const dx = g[2] - g[0], dz = g[3] - g[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - g[0]) * dx + (z - g[1]) * dz) / l2));
-      if (hyp2(x - g[0] - dx * t, z - g[1] - dz * t) < g[4]) return true;
+      if (segmentDistance(x, z, g) < g[4]) return true;
     }
     return false;
   };
@@ -804,12 +852,11 @@ function* generate(S, BUD) {
     const lampPts = [];
     for (const flat of S.curbs) {
       if (BUD.over()) yield;
-      const p = pairs(flat); let acc = R(0, 25);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 0.01) continue;
+      let acc = R(0, 25);
+      for (const { ax, az, dx, dz, length: L } of placementSegments(flat, 0.01)) {
         const nx = -dz / L, nz = dx / L;
         for (let s = acc; s < L; s += 34 + R(0, 8)) {
-          const x = a[0] + dx * s / L - nx * 0.55, z = a[1] + dz * s / L - nz * 0.55;
+          const x = ax + dx * s / L - nx * 0.55, z = az + dz * s / L - nz * 0.55;
           acc = s - L;
           if (!inBounds(x, z) || !raisedMask(x, z) || inB(x, z)) continue;
           const nr = nearRoad(x, z, 14); if (!nr || !(nr.road.k === 'primary' || nr.road.k === 'secondary' || nr.road.k === 'tertiary')) continue;
@@ -830,13 +877,12 @@ function* generate(S, BUD) {
     for (const r of S.roads) {
       if (!isFastRoad(r) || r.k === 'motorway_link' || (r.cw || r.w) < 5.5) continue;
       if (BUD.over()) yield;
-      const p = pairs(r.p); let acc = hash3(r.p[0], r.p[1], 9) * 40;   // (not from the shared stream: the rest of the tile builds as it did)
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 0.01) continue;
-        const tx = dx / L, tz = dz / L, nx = -tz * (r.o === -1 ? -1 : 1), nz = tx * (r.o === -1 ? -1 : 1);   // right of travel
+      let acc = hash3(r.p[0], r.p[1], 9) * 40;   // (not from the shared stream: the rest of the tile builds as it did)
+      for (const { ax, az, length: L, tx, tz } of placementSegments(r.p, 0.01)) {
+        const nx = -tz * (r.o === -1 ? -1 : 1), nz = tx * (r.o === -1 ? -1 : 1);   // right of travel
         let s = acc;
         for (; s < L; s += 40) {
-          const cx = a[0] + tx * s, cz = a[1] + tz * s;
+          const cx = ax + tx * s, cz = az + tz * s;
           if (!inBounds(cx, cz) || !road(cx, cz) || nearJunction(cx, cz, 12) || !fastAt(r, cx, cz)) continue;
           const e = march(cx, cz, nx, nz, 12, road), x = cx + nx * (e + 2.4), z = cz + nz * (e + 2.4);
           if (e > 11 || !inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 0.6) || lampNear(x, z, 24)) continue;
@@ -855,12 +901,10 @@ function* generate(S, BUD) {
     for (const r of S.roads) {
       if (!isFastRoad(r) || r.k === 'motorway_link' || r.o === -1) continue;
       if (BUD.over()) yield;
-      const p = pairs(r.p);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 3) continue;
-        const tx = dx / L, tz = dz / L, nx = -tz, nz = tx;   // right of travel
-        for (let s = BB_STEP * hash3(a[0], a[1], 6.1); s < L; s += BB_STEP) {
-          const cx = a[0] + tx * s, cz = a[1] + tz * s;
+      for (const { ax, az, length: L, tx, tz } of placementSegments(r.p, 3)) {
+        const nx = -tz, nz = tx;   // right of travel
+        for (let s = BB_STEP * hash3(ax, az, 6.1); s < L; s += BB_STEP) {
+          const cx = ax + tx * s, cz = az + tz * s;
           if (hash3(cx * 0.13, cz * 0.17, 8.3) > BB_STEP / BB_EVERY || !inBounds(cx, cz) || !road(cx, cz) || nearJunction(cx, cz, 25) || !fastAt(r, cx, cz)) continue;
           const e = march(cx, cz, nx, nz, 12, road); if (e > 11) continue;
           const x = cx + nx * (e + BB_OFF), z = cz + nz * (e + BB_OFF);
@@ -1026,13 +1070,12 @@ function* generate(S, BUD) {
       const r = S.roads[ri]; if (BUD.over()) yield;
       const base = roadClasses.parkedCarChance[r.k] * zoneCars(r); if (!base) continue;
       const market = MARKET.test(r.n || '');
-      const p = pairs(r.p); let carry = R(0, 5);
+      let carry = R(0, 5);
       let binGap = R(10, 40);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 0.5) continue;
-        const tx = dx / L, tz = dz / L, rx = -tz, rz = tx;   // right of travel
+      for (const { ax, az, length: L, tx, tz } of placementSegments(r.p, 0.5)) {
+        const rx = -tz, rz = tx;   // right of travel
         for (let s = carry; s < L; s += 5.7) {
-          const cx = a[0] + tx * s, cz = a[1] + tz * s;
+          const cx = ax + tx * s, cz = az + tz * s;
           if (!inBounds(cx, cz, 10)) continue;
           const jn = nearJunction(cx, cz, 8);
           for (let side = 0; side < 2; side++) {
@@ -1088,23 +1131,12 @@ function* generate(S, BUD) {
     const PK_CAP = Math.round(900 * S.den / 0.8);
     const stops = P.items.filter(i => i.k === 'busstop').map(i => [i.x, i.z]);
     for (let i = 0; i + 1 < BUS_STOPS.length; i += 2) { const x = BUS_STOPS[i], z = BUS_STOPS[i + 1]; if (x > S.x0 - 40 && x < S.x1 + 40 && z > S.z0 - 40 && z < S.z1 + 40) stops.push([x, z]); }
-    const rails = [];   // tram rail segments near the tile
-    for (const ln of S.tram || []) for (let i = 0; i + 3 < ln.length; i += 2) {
-      const ax = ln[i], az = ln[i + 1], bx = ln[i + 2], bz = ln[i + 3];
-      if (Math.max(ax, bx) > S.x0 - 20 && Math.min(ax, bx) < S.x1 + 20 && Math.max(az, bz) > S.z0 - 20 && Math.min(az, bz) < S.z1 + 20) rails.push([ax, az, bx, bz]);
-    }
+    const rails = tramSegments(S, 20);
     const RZ = rampZones(), inRampZone = (x, z) => { for (const q of RZ) if (hyp2(q.zx - x, q.zz - z) < q.zl / 2 + 4) return true; return false; };
-    const nearRail = (x, z, r) => {
-      for (const q of rails) {
-        const dx = q[2] - q[0], dz = q[3] - q[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - q[0]) * dx + (z - q[1]) * dz) / l2));
-        if (hyp2(x - q[0] - dx * t, z - q[1] - dz * t) < r) return true;
-      }
-      return false;
-    };
     const blocked = (x, z, hx, hz, L) => {   // the car's centre and its two ends
       for (const k of [0, -0.45, 0.45]) {
         const px = x + hx * L * k, pz = z + hz * L * k;
-        if (nearJunction(px, pz, 6) || nearPoint(zebras, px, pz, 3.2) || nearPoint(stops, px, pz, 12) || inRampZone(px, pz) || (rails.length && nearRail(px, pz, 2.7))) return true;
+        if (nearJunction(px, pz, 6) || nearPoint(zebras, px, pz, 3.2) || nearPoint(stops, px, pz, 12) || inRampZone(px, pz) || (nearSegment(rails, px, pz, 2.7))) return true;
       }
       return false;
     };
@@ -1483,13 +1515,11 @@ function* generate(S, BUD) {
     let sn = 0;
     for (const flat of S.curbs) {
       if (BUD.over()) yield;
-      const p = pairs(flat);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 12) continue;
+      for (const { ax, az, dx, dz, length: L } of placementSegments(flat, 12)) {
         const nx = -dz / L, nz = dx / L;
         for (let s = R(6, 20); s < L; s += R(11, 15)) {
           if (rand() > 0.35) continue;
-          const x = a[0] + dx * s / L - nx * 1.4, z = a[1] + dz * s / L - nz * 1.4;
+          const x = ax + dx * s / L - nx * 1.4, z = az + dz * s / L - nz * 1.4;
           if (!inBounds(x, z) || !raisedMask(x, z) || !raisedMask(x - nx * 1.4, z - nz * 1.4)) continue;   // wide pavements only
           const nr = nearRoad(x, z, 16); if (!nr || !(nr.road.k === 'primary' || nr.road.k === 'secondary' || nr.road.k === 'tertiary')) continue;
           if (nearJunction(x, z, 6) || lampNear(x, z, 3)) continue;
@@ -1613,12 +1643,10 @@ function* generate(S, BUD) {
     // kerb litter in the gutter, thicker in the poor quarters
     for (const flat of S.curbs) {
       if (BUD.over()) yield;
-      const p = pairs(flat);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 4) continue;
+      for (const { ax, az, dx, dz, length: L } of placementSegments(flat, 4)) {
         const nx = -dz / L, nz = dx / L;
         for (let s = RT(0, 10); s < L; s += RT(14, 34)) {
-          const x = a[0] + dx * s / L, z = a[1] + dz * s / L; if (!inBounds(x, z, 8)) continue;
+          const x = ax + dx * s / L, z = az + dz * s / L; if (!inBounds(x, z, 8)) continue;
           if (rt() > 0.02 + 0.2 * squalor(x, z) ** 2) continue;
           const gx = x + nx * 0.3, gz = z + nz * 0.3;
           if (!road(gx, gz) || occHit(gx, gz, 0.3)) continue;
@@ -1629,12 +1657,9 @@ function* generate(S, BUD) {
     // market streets: crates, cabbage leaves and cardboard against the walls
     for (const r of S.roads) {
       if (!MARKET_RE.test(r.n || '')) continue;
-      const p = pairs(r.p);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 1) continue;
-        const tx = dx / L, tz = dz / L;
+      for (const { ax, az, length: L, tx, tz } of placementSegments(r.p, 1)) {
         for (let s = RT(1, 8); s < L; s += RT(7, 14)) {
-          const cx = a[0] + tx * s, cz = a[1] + tz * s; if (!inBounds(cx, cz, 8) || nearJunction(cx, cz, 5)) continue;
+          const cx = ax + tx * s, cz = az + tz * s; if (!inBounds(cx, cz, 8) || nearJunction(cx, cz, 5)) continue;
           for (const sg of [1, -1]) {
             if (rt() > 0.75) continue;
             const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 9, (x, z) => !inB(x, z)), e2 = march(cx, cz, -nx, -nz, 9, (x, z) => !inB(x, z));
@@ -1714,12 +1739,9 @@ function* generate(S, BUD) {
       if (!lib && !front && !can && (r.k === 'primary' || r.k === 'secondary') && r.p.length >= 4) { const zn = zoneOf(r.p[0], r.p[1]); grand = zn === 'viaLib' || zn === 'sacco' || zn === 'resut'; }
       if (!lib && !front && !grand && !can) continue;
       if (BUD.over()) yield;
-      const p = pairs(r.p);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 3) continue;
-        const tx = dx / L, tz = dz / L;
-        for (let s = can ? 1 + 5 * hash3(a[0], a[1], i) : RF(1, 6); s < L; s += front ? 13 : lib ? 10.5 : can ? can[3] : 15) {   // (the canopy streets take no number from the flavour generator, so nothing after them moves)
-          const cx = a[0] + tx * s, cz = a[1] + tz * s;
+      for (const { i, ax, az, length: L, tx, tz } of placementSegments(r.p, 3)) {
+        for (let s = can ? 1 + 5 * hash3(ax, az, i) : RF(1, 6); s < L; s += front ? 13 : lib ? 10.5 : can ? can[3] : 15) {   // (the canopy streets take no number from the flavour generator, so nothing after them moves)
+          const cx = ax + tx * s, cz = az + tz * s;
           if (nearJunction(cx, cz, 7) && !front) continue;
           for (const sg of [1, -1]) {
             if (can && sg === -1 && r.o === 1 && /Regione Siciliana/.test(nm)) continue;   // (the left of a one-way way of the Viale is its separator: planted below)
@@ -1745,12 +1767,10 @@ function* generate(S, BUD) {
       for (const r of S.roads) {
         if (!VDRIVE.has(r.k) || r.o !== 1 || r.tn || r.br || r.j === 'roundabout' || !VIALE.test(r.n || '') || r.p.length < 4) continue;
         if (BUD.over()) yield;
-        const p = pairs(r.p);
-        for (let i = 0; i < p.length - 1; i++) {
-          const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 3) continue;
-          const tx = dx / L, tz = dz / L, nx = tz, nz = -tx;   // (nx, nz): left of travel
-          for (let s = ROW_STEP * hash3(a[0], a[1], 4.4); s < L; s += ROW_STEP) {
-            const cx = a[0] + tx * s, cz = a[1] + tz * s;
+        for (const { ax, az, length: L, tx, tz } of placementSegments(r.p, 3)) {
+          const nx = tz, nz = -tx;   // (nx, nz): left of travel
+          for (let s = ROW_STEP * hash3(ax, az, 4.4); s < L; s += ROW_STEP) {
+            const cx = ax + tx * s, cz = az + tz * s;
             if (!inBounds(cx, cz) || nearJunction(cx, cz, 9)) continue;
             const e = march(cx, cz, nx, nz, 18, road); if (e < 1) continue;
             let g = -1; for (let q = e + 0.6; q <= e + SEP_MAX; q += 0.3) if (road(cx + nx * q, cz + nz * q)) { g = q - e - 0.3; break; }
@@ -1771,12 +1791,9 @@ function* generate(S, BUD) {
     for (const r of S.roads) {
       if (!AVENUE.test(r.n || '')) continue;
       if (BUD.over()) yield;
-      const p = pairs(r.p);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 3) continue;
-        const tx = dx / L, tz = dz / L;
+      for (const { ax, az, length: L, tx, tz } of placementSegments(r.p, 3)) {
         for (let s = 1.5; s < L - 1.5; s += 3.1) {
-          const cx = a[0] + tx * s, cz = a[1] + tz * s;
+          const cx = ax + tx * s, cz = az + tz * s;
           if (nearJunction(cx, cz, 9)) continue;
           for (const sg of [1, -1]) {
             const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 18, road); if (e < 1) continue;
@@ -1793,13 +1810,10 @@ function* generate(S, BUD) {
     for (const r of S.roads) {
       if (r.k !== 'residential' && r.k !== 'unclassified' && r.k !== 'living_street') continue;
       if (BUD.over()) yield;
-      const p = pairs(r.p);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 8) continue;
-        const tx = dx / L, tz = dz / L;
+      for (const { ax, az, length: L, tx, tz } of placementSegments(r.p, 8)) {
         for (let s = RF(4, 16); s < L; s += 34 + RF(0, 12)) {
           if (rf() > 0.62 * Math.min(1, DEN + 0.25)) continue;
-          const cx = a[0] + tx * s, cz = a[1] + tz * s, sg = rf() < 0.5 ? 1 : -1, nx = -tz * sg, nz = tx * sg;
+          const cx = ax + tx * s, cz = az + tz * s, sg = rf() < 0.5 ? 1 : -1, nx = -tz * sg, nz = tx * sg;
           if (!inBounds(cx, cz)) continue;
           const e = march(cx, cz, nx, nz, 9, road); if (e < 1) continue;
           const x = cx + nx * (e + 0.55), z = cz + nz * (e + 0.55);
@@ -1861,26 +1875,24 @@ function* generate(S, BUD) {
     for (const r of S.roads) {
       const cl = roadClasses.treeSpacingAndChance[r.k]; if (!cl || r.br || r.tn || r.j === 'roundabout' || r.p.length < 4) continue;
       if (BUD.over()) yield;
-      const p = pairs(r.p); let L = 0; for (let i = 0; i < p.length - 1; i++) L += hyp2(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]);
+      const L = pathLength(r.p);
       if (L < 16) continue;
-      const mid = p[p.length >> 1];
-      if (oldCity(mid[0], mid[1], r.n)) continue;
-      const fast = (r.ms || 0) >= 60 || viale(r, mid[0], mid[1]), bu = fast ? 0 : builtUp(mid[0], mid[1]);
+      const middle = middlePointOffset(r.p), mx = r.p[middle], mz = r.p[middle + 1];
+      if (oldCity(mx, mz, r.n)) continue;
+      const fast = (r.ms || 0) >= 60 || viale(r, mx, mz), bu = fast ? 0 : builtUp(mx, mz);
       if (!fast && bu < 0.05 && r.k === 'service') continue;
       const f = fast ? 0.7 : bu > 0.5 ? 1 : bu > 0.2 ? 0.7 : 0.35;
-      eligible.push({ r, p, f, fast, bu, cl }); want += 2 * L / cl[0] * cl[1] * f;
+      eligible.push({ r, f, fast, bu, cl }); want += 2 * L / cl[0] * cl[1] * f;
     }
     const scale = want > TREE_CAP ? TREE_CAP / want : 1;
     let tn = 0;
-    for (const { r, p, f, fast, bu, cl } of eligible) {
+    for (const { r, f, fast, bu, cl } of eligible) {
       if (tn >= TREE_CAP) break;
       if (BUD.over()) yield;
       const mix = fast ? treeMixes.fast : bu > 0.5 ? (r.k === 'residential' || r.k === 'unclassified' || r.k === 'living_street' || r.k === 'service' ? treeMixes.town : treeMixes.main) : bu > 0.2 ? treeMixes.edge : treeMixes.open;
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 3) continue;
-        const tx = dx / L, tz = dz / L;
-        for (let s = cl[0] * (0.3 + 0.7 * tspot(a[0], a[1], 7)); s < L; s += cl[0]) {
-          const cx = a[0] + tx * s, cz = a[1] + tz * s;
+      for (const { ax, az, length: L, tx, tz } of placementSegments(r.p, 3)) {
+        for (let s = cl[0] * (0.3 + 0.7 * tspot(ax, az, 7)); s < L; s += cl[0]) {
+          const cx = ax + tx * s, cz = az + tz * s;
           if (!inBounds(cx, cz) || nearJunction(cx, cz, 8) || nearPoint(zebras, cx, cz, 5)) continue;
           for (const sg of [1, -1]) {
             if (tspot(cx, cz, sg + 11) > cl[1] * f * scale) continue;
@@ -1905,17 +1917,7 @@ function* generate(S, BUD) {
     const POLE_ROADS = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'service']);   // (half of the service lanes)
     const pspot = (x, z, k) => hash3(x * 0.41 + k, z * 0.29, k * 2.3);
     // the tram avenues carry their own overhead lines: no pole row of this beside them (a tram rail within 35 m)
-    const trams = [];
-    for (const ln of S.tram || []) for (let i = 0; i + 3 < ln.length; i += 2) {
-      if (Math.max(ln[i], ln[i + 2]) > S.x0 - 40 && Math.min(ln[i], ln[i + 2]) < S.x1 + 40 && Math.max(ln[i + 1], ln[i + 3]) > S.z0 - 40 && Math.min(ln[i + 1], ln[i + 3]) < S.z1 + 40) trams.push([ln[i], ln[i + 1], ln[i + 2], ln[i + 3]]);
-    }
-    const nearTram = (x, z) => {
-      for (const q of trams) {
-        const dx = q[2] - q[0], dz = q[3] - q[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - q[0]) * dx + (z - q[1]) * dz) / l2));
-        if (hyp2(x - q[0] - dx * t, z - q[1] - dz * t) < 35) return true;
-      }
-      return false;
-    };
+    const trams = tramSegments(S, 40);
     const wm = new MB(), wcol = C('#1c1c1f');
     // a wire from (a) to (b) hanging by `sag` in the middle: a flat ribbon and an upright one crossed, 0.05 m wide
     const wire = (ax, ay, az, bx, by, bz, sag) => {
@@ -1938,26 +1940,25 @@ function* generate(S, BUD) {
     for (const r of S.roads) {
       if (!DRIVE.has(r.k) || r.br || r.tn || r.j === 'roundabout' || r.p.length < 4) continue;
       if (!POLE_ROADS.has(r.k)) continue;
-      const p = pairs(r.p); let L = 0; for (let i = 0; i < p.length - 1; i++) L += hyp2(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]);
+      const L = pathLength(r.p);
       if (L < 30) continue;
-      const mid = p[p.length >> 1];
-      if (oldCity(mid[0], mid[1], r.n)) continue;
-      if ((r.ms || 0) >= 60 || /Regione Siciliana/.test(r.n || '') || r.k === 'service' && pspot(p[0][0], p[0][1], 3) > 0.5) continue;
-      const bu = builtUp(mid[0], mid[1]);
-      if (bu > 0.9 && pspot(p[0][0], p[0][1], 5) > 0.35) continue;   // the dense streets carry their wires on the facades
-      const side = pspot(p[0][0], p[0][1], 1) < 0.5 ? 1 : -1;
+      const middle = middlePointOffset(r.p), mx = r.p[middle], mz = r.p[middle + 1];
+      if (oldCity(mx, mz, r.n)) continue;
+      if ((r.ms || 0) >= 60 || /Regione Siciliana/.test(r.n || '') || r.k === 'service' && pspot(r.p[0], r.p[1], 3) > 0.5) continue;
+      const bu = builtUp(mx, mz);
+      if (bu > 0.9 && pspot(r.p[0], r.p[1], 5) > 0.35) continue;   // the dense streets carry their wires on the facades
+      const side = pspot(r.p[0], r.p[1], 1) < 0.5 ? 1 : -1;
       if (BUD.over()) yield;
-      let prev = null, carry = 12 + 24 * pspot(p[0][0], p[0][1], 2);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = hyp2(dx, dz); if (L2 < 1) continue;
-        const tx = dx / L2, tz = dz / L2, nx = -tz * side, nz = tx * side;
+      let prev = null, carry = 12 + 24 * pspot(r.p[0], r.p[1], 2);
+      for (const { ax, az, length: L2, tx, tz } of placementSegments(r.p, 1)) {
+        const nx = -tz * side, nz = tx * side;
         let s = carry;
-        for (; s < L2; s += 38 + 8 * pspot(a[0] + s, a[1], 4)) {
-          const cx = a[0] + tx * s, cz = a[1] + tz * s;
+        for (; s < L2; s += 38 + 8 * pspot(ax + s, az, 4)) {
+          const cx = ax + tx * s, cz = az + tz * s;
           if (!inBounds(cx, cz) || nearJunction(cx, cz, 5) || nearPoint(zebras, cx, cz, 3)) { prev = null; continue; }
           const e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) { prev = null; continue; }
           const x = cx + nx * (e + 1.0), z = cz + nz * (e + 1.0);
-          if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 0.9) || occHit(x, z, 0.5) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z) || (trams.length && nearTram(x, z))) { prev = null; continue; }
+          if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 0.9) || occHit(x, z, 0.5) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z) || (nearSegment(trams, x, z, 35))) { prev = null; continue; }
           const y = groundY(x, z); if (y < 0.8 || Math.abs(y - groundY(cx, cz)) > 1.8 || fall(x, z) > 0.4) { prev = null; continue; }
           if (np >= POLE_CAP) break;
           const conc = pspot(x, z, 6) < 0.45;   // concrete poles in the new quarters, wood elsewhere
@@ -1978,16 +1979,15 @@ function* generate(S, BUD) {
         if (nl >= LAMP_CAP) break;
         if (!(r.k === 'primary' || r.k === 'secondary' || r.k === 'tertiary' || r.k === 'unclassified' || r.k === 'residential') || r.br || r.tn || r.j === 'roundabout' || r.p.length < 4) continue;
         if ((r.ms || 0) >= 60 || /Regione Siciliana/.test(r.n || '')) continue;
-        const p = pairs(r.p), mid = p[p.length >> 1];
-        if (oldCity(mid[0], mid[1], r.n)) continue;
-        const bu = builtUp(mid[0], mid[1]); if (bu < 0.25) continue;
+        const middle = middlePointOffset(r.p), mx = r.p[middle], mz = r.p[middle + 1];
+        if (oldCity(mx, mz, r.n)) continue;
+        const bu = builtUp(mx, mz); if (bu < 0.25) continue;
         if (BUD.over()) yield;
-        const side = pspot(p[0][0], p[0][1], 9) < 0.5 ? 1 : -1;
-        for (let i = 0; i < p.length - 1; i++) {
-          const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = hyp2(dx, dz); if (L2 < 8) continue;
-          const tx = dx / L2, tz = dz / L2, nx = -tz * side, nz = tx * side;
-          for (let s = 6 + 14 * pspot(a[0], a[1], 10); s < L2 - 3; s += 40 + 12 * pspot(a[0] + s, a[1], 11)) {
-            const cx = a[0] + tx * s, cz = a[1] + tz * s;
+        const side = pspot(r.p[0], r.p[1], 9) < 0.5 ? 1 : -1;
+        for (const { ax, az, length: L2, tx, tz } of placementSegments(r.p, 8)) {
+          const nx = -tz * side, nz = tx * side;
+          for (let s = 6 + 14 * pspot(ax, az, 10); s < L2 - 3; s += 40 + 12 * pspot(ax + s, az, 11)) {
+            const cx = ax + tx * s, cz = az + tz * s;
             if (!inBounds(cx, cz) || pspot(cx, cz, 12) > 0.5 + 0.5 * bu) continue;
             const e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) continue;
             const x = cx + nx * (e + 0.7), z = cz + nz * (e + 0.7);
@@ -2013,14 +2013,14 @@ function* generate(S, BUD) {
         if (nc >= CAT_CAP) break;
         if (!(r.k === 'residential' || r.k === 'tertiary' || r.k === 'secondary' || r.k === 'unclassified' || r.k === 'living_street') || r.br || r.tn || r.j === 'roundabout' || r.p.length < 4) continue;
         if ((r.ms || 0) >= 60 || /Regione Siciliana/.test(r.n || '') || isFastRoad(r)) continue;
-        const p = pairs(r.p), mid = p[p.length >> 1];
-        if (hyp2(mid[0], mid[1]) < 1100 || pspot(p[0][0], p[0][1], 21) > 0.5 || builtUp(mid[0], mid[1]) < 0.6) continue;   // (not in the walled town: its lamps are on brackets on the walls)
+        const middle = middlePointOffset(r.p), mx = r.p[middle], mz = r.p[middle + 1];
+        if (hyp2(mx, mz) < 1100 || pspot(r.p[0], r.p[1], 21) > 0.5 || builtUp(mx, mz) < 0.6) continue;   // (not in the walled town: its lamps are on brackets on the walls)
         if (BUD.over()) yield;
-        for (let i = 0; i < p.length - 1 && nc < CAT_CAP; i++) {
-          const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = hyp2(dx, dz); if (L2 < 10) continue;
-          const tx = dx / L2, tz = dz / L2, nx = -tz, nz = tx;
-          for (let s = 8 + 12 * pspot(a[0], a[1], 22); s < L2 - 6; s += 26 + 12 * pspot(a[0] + s, a[1], 23)) {
-            const cx = a[0] + tx * s, cz = a[1] + tz * s;
+        for (const { ax, az, length: L2, tx, tz } of placementSegments(r.p, 10)) {
+          if (nc >= CAT_CAP) break;
+          const nx = -tz, nz = tx;
+          for (let s = 8 + 12 * pspot(ax, az, 22); s < L2 - 6; s += 26 + 12 * pspot(ax + s, az, 23)) {
+            const cx = ax + tx * s, cz = az + tz * s;
             if (!inBounds(cx, cz) || nearJunction(cx, cz, 10) || !road(cx, cz)) continue;
             const fl = facade(cx, cz, nx, nz), fr = facade(cx, cz, -nx, -nz);
             if (!fl || !fr || fl[0] + fr[0] > 26 || fl[1].h < 9 || fr[1].h < 9) continue;

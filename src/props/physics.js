@@ -1,5 +1,6 @@
 import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from '../foot-collisions.js';
 import { sfx } from '../sfx.js';
+import debrisProfiles from '../../assets/props/debris-profiles.json' with { type: 'json' };
 
 // Parked cars retain their moved or taken state when the source tile is streamed out.
 export const PARKED_MOVED = new Map();
@@ -51,7 +52,9 @@ export function makePhysics(env, { THREE, models, specs, scaledModels, playSound
   const mkPool = (geo, n, castShadow, tinted = true) => {
     const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: false, roughness: 0.9, side: THREE.DoubleSide }), n);
     im.frustumCulled = false; im.castShadow = castShadow; im.receiveShadow = true; im.count = 0; im.userData.cap = n;
-    mA.makeScale(0, 0, 0); for (let i = 0; i < n; i++) { im.setMatrixAt(i, mA); if (tinted) im.setColorAt(i, new THREE.Color(1, 1, 1)); }
+    const white = new THREE.Color(1, 1, 1);
+    mA.makeScale(0, 0, 0);
+    for (let i = 0; i < n; i++) { im.setMatrixAt(i, mA); if (tinted) im.setColorAt(i, white); }
     scene.add(im); return im;
   };
   const spawnIdx = (im, n) => { const i = n % im.userData.cap; if (i >= im.count) im.count = i + 1; return i; };
@@ -60,49 +63,67 @@ export function makePhysics(env, { THREE, models, specs, scaledModels, playSound
   const boardGeo = new THREE.BoxGeometry(0.7, 0.025, 0.5);
   const bottleGeo = (() => { const g = new THREE.CylinderGeometry(0.035, 0.035, 0.24, 5); g.rotateZ(Math.PI / 2); return g; })();   // lies along x
   const leafGeo = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.12, 0, -0.08, 0.12, 0, -0.08, 0.12, 0, 0.1, -0.12, 0, -0.08, 0.12, 0, 0.1, -0.12, 0, 0.1], 3)); g.computeVertexNormals(); return g; })();
-  const leafPool = mkPool(leafGeo, 700, false);
+  const leafPool = mkPool(leafGeo, debrisProfiles.leaf.capacity, false);
   const leaves = []; let leafN = 0;
-  const BAGC = ['#1b1b1e', '#2a2a30', '#d8d9d4', '#e6e6e0', '#9fc0d8', '#d9a0b0', '#9ec9a0', '#d9892a', '#c9c3b0', '#3a6f9a', '#17181b'].map(h => new THREE.Color(h));
-  const BOARDC = ['#a98558', '#b8966a', '#9a7a4e'].map(h => new THREE.Color(h));
-  const BOTC = ['#9ec4d4', '#3f7a5a', '#d8d8d0', '#7a4a22'].map(h => new THREE.Color(h));
-  const LEAFC = ['#4a7a30', '#5f8a3a', '#7aa04a', '#3f6a2a'].map(h => new THREE.Color(h));
-  const BITC = ['#e6e3d8', '#cfd6dc', '#d9c9a0', '#b8966a', '#e9e5d8', '#9ec4d4'].map(h => new THREE.Color(h));
-  const mkDebris = (geo, n, kind, cast) => ({ im: mkPool(geo, n, cast), items: [], n: 0, dirty: false, kind, cols: kind === 'bag' ? BAGC : kind === 'board' ? BOARDC : BOTC });
-  const DEB = { bag: mkDebris(bagGeo, 560, 'bag', false), board: mkDebris(boardGeo, 160, 'board', false), bottle: mkDebris(bottleGeo, 140, 'bottle', false) };
-  const spawnDeb = (kind, c, init) => {
-    const D2 = DEB[kind], idx = spawnIdx(D2.im, D2.n++); let it = D2.items.find(q => q.idx === idx); if (!it) D2.items.push(it = { idx });
-    Object.assign(it, { rest: false, hidden: false, owner: c, tilt: 0, tv: 0, spin: 0, roll: 0, rot: rnd() * 6.28, s: 1 }, init);
-    D2.im.setColorAt(idx, init.col || D2.cols[(rnd() * D2.cols.length) | 0]); D2.im.instanceColor.needsUpdate = true; D2.dirty = true; return it;
-  };
-  // bursts fly away from the lapa: (nx,nz) points from the prop to the car, v is the car's velocity
+  const palette = values => values.map(value => new THREE.Color(value));
+  const leafColors = palette(debrisProfiles.leaf.palette);
+  const litterColors = palette(debrisProfiles.litter.palette);
+  const DEB = {};
+  for (const [kind, geometry] of [['bag', bagGeo], ['board', boardGeo], ['bottle', bottleGeo]]) {
+    const profile = debrisProfiles[kind];
+    DEB[kind] = { im: mkPool(geometry, profile.capacity, false), items: [], n: 0, dirty: false,
+      profile, cols: palette(profile.palette) };
+  }
+
+  function spawnDeb(pool, owner, initial) {
+    const idx = spawnIdx(pool.im, pool.n++);
+    // The slot allocator fills indices in order and then wraps, so no search is needed.
+    const piece = pool.items[idx] ??= { idx };
+    Object.assign(piece, { rest: false, hidden: false, owner, tilt: 0, tv: 0, spin: 0, roll: 0, rot: rnd() * 6.28, s: 1 }, initial);
+    pool.im.setColorAt(idx, initial.col || pool.cols[(rnd() * pool.cols.length) | 0]);
+    pool.im.instanceColor.needsUpdate = true;
+    pool.dirty = true;
+    return piece;
+  }
+
+  // The collision normal points from the prop to the car.
   const burstV = (nx, nz, vc, k, pc) => [-nx * vc * k + pc.vx * 0.3 + (rnd() - 0.5) * 3, -nz * vc * k + pc.vz * 0.3 + (rnd() - 0.5) * 3];
-  const spawnBags = (c, n, nx, nz, vc = 3, pc = { vx: 0, vz: 0 }, small = false) => {
-    for (let i = 0; i < n; i++) {
-      const [vx, vz] = burstV(nx, nz, vc, 0.35 + rnd() * 0.5, pc);
-      spawnDeb('bag', c, { x: c.x + (rnd() - 0.5) * 1.2, y: gy(c.x, c.z) + 0.5 + rnd() * 0.7, z: c.z + (rnd() - 0.5) * 1.2, vx, vy: 2 + rnd() * 3.5, vz, s: small ? r2(0.45, 0.8) : r2(0.6, 0.95), spin: (rnd() - 0.5) * 8 });
+  function spawnBurst(kind, owner, count, nx, nz, speed, car, small = false) {
+    const pool = DEB[kind];
+    const { velocity, spread, height, lift, size, smallSize, spin, tilting } = pool.profile;
+    for (let i = 0; i < count; i++) {
+      const [vx, vz] = burstV(nx, nz, speed, velocity[0] + rnd() * velocity[1], car);
+      const x = owner.x + (rnd() - 0.5) * spread;
+      let y = gy(owner.x, owner.z) + height[0];
+      if (height.length > 1) y += rnd() * height[1];
+      const z = owner.z + (rnd() - 0.5) * spread;
+      const initial = { x, y, z, vx, vy: lift[0] + rnd() * lift[1], vz };
+      if (tilting) {
+        initial.tv = (rnd() - 0.5) * tilting[0];
+        initial.tilt = rnd() * tilting[1];
+        initial.spin = (rnd() - 0.5) * spin;
+      }
+      initial.s = size ? r2(...(small ? smallSize : size)) : 1;
+      if (spin && !tilting) initial.spin = (rnd() - 0.5) * spin;
+      spawnDeb(pool, owner, initial);
     }
-  };
-  const spawnBoards = (c, n, nx, nz, vc, pc) => {
-    for (let i = 0; i < n; i++) { const [vx, vz] = burstV(nx, nz, vc, 0.3 + rnd() * 0.4, pc); spawnDeb('board', c, { x: c.x + (rnd() - 0.5), y: gy(c.x, c.z) + 0.4 + rnd() * 0.6, z: c.z + (rnd() - 0.5), vx, vy: 2 + rnd() * 3, vz, tv: (rnd() - 0.5) * 14, tilt: rnd() * 3, spin: (rnd() - 0.5) * 7, s: r2(0.7, 1.2) }); }
-  };
-  const spawnBottles = (c, n, nx, nz, vc, pc) => {
-    for (let i = 0; i < n; i++) { const [vx, vz] = burstV(nx, nz, vc, 0.5 + rnd() * 0.6, pc); spawnDeb('bottle', c, { x: c.x + (rnd() - 0.5) * 0.8, y: gy(c.x, c.z) + 0.3, z: c.z + (rnd() - 0.5) * 0.8, vx, vy: 1 + rnd() * 2.5, vz, s: 1 }); }
-  };
+  }
+
   const spawnBits = (c, n, nx, nz, vc, pc) => {   // light litter puffs up and flutters down
     for (let i = 0; i < n; i++) {
-      const idx = spawnIdx(leafPool, leafN++); let l = leaves.find(q => q.idx === idx); if (!l) leaves.push(l = { idx });
+      const idx = spawnIdx(leafPool, leafN++), l = leaves[idx] ??= { idx };
       const [vx, vz] = burstV(nx, nz, vc, 0.3 + rnd() * 0.5, pc);
       Object.assign(l, { x: c.x + (rnd() - 0.5), y: gy(c.x, c.z) + 0.2, z: c.z + (rnd() - 0.5), vx, vy: 1.5 + rnd() * 3, vz, rot: rnd() * 6, spin: (rnd() - 0.5) * 12, age: 0, life: 3 + rnd() * 2.5, s: r2(0.5, 0.9), gone: false });
-      leafPool.setColorAt(idx, BITC[(rnd() * BITC.length) | 0]); leafPool.instanceColor.needsUpdate = true;
+      leafPool.setColorAt(idx, litterColors[(rnd() * litterColors.length) | 0]); leafPool.instanceColor.needsUpdate = true;
     }
   };
   const spawnLeaves = (c, dx, dz, n = 16, big = 1) => {
     const sp = c.sp;
     for (let i = 0; i < n; i++) {
       const idx = spawnIdx(leafPool, leafN++), a = Math.random() * 6.283, r = Math.random() * sp.crown * c.s * 0.7;
-      let l = leaves.find(q => q.idx === idx); if (!l) leaves.push(l = { idx });
+      const l = leaves[idx] ??= { idx };
       Object.assign(l, { x: c.x + Math.cos(a) * r, y: gy(c.x, c.z) + sp.H * c.s * (0.6 + Math.random() * 0.4), z: c.z + Math.sin(a) * r, vx: dx * Math.random() * 4 + (Math.random() - 0.5) * 4, vy: 1 + Math.random() * 3, vz: dz * Math.random() * 4 + (Math.random() - 0.5) * 4, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 9, age: 0, life: 2.5 + Math.random() * 2, s: (0.9 + Math.random() * 0.8) * big, gone: false });
-      leafPool.setColorAt(idx, LEAFC[(Math.random() * LEAFC.length) | 0]); leafPool.instanceColor.needsUpdate = true;
+      leafPool.setColorAt(idx, leafColors[(Math.random() * leafColors.length) | 0]); leafPool.instanceColor.needsUpdate = true;
     }
   };
 
@@ -187,7 +208,7 @@ export function makePhysics(env, { THREE, models, specs, scaledModels, playSound
     launch(p, nx, nz, vc, pc, o); if (!dyn.includes(p)) dyn.push(p); grow(p); stats.yeeted++;
   }
   // a lump of loose goods (an orange, a fish, a ham): one of the bag pool's balls, s times a bag, in a colour; it lies where it lands
-  const lump = (x, y, z, vx, vy, vz, s, col) => spawnDeb('bag', null, { x, y, z, vx, vy, vz, s, spin: (rnd() - 0.5) * 9, col });
+  const lump = (x, y, z, vx, vy, vz, s, col) => spawnDeb(DEB.bag, null, { x, y, z, vx, vy, vz, s, spin: (rnd() - 0.5) * 9, col });
   // ---- parked cars: the traffic's yeet (src/traffic.js launch / stepFly), then they stay where they land
   const shoutAt = c => {
     try { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: c.x, y: gy(c.x, c.z) + 1.4, z: c.z, follow: () => c.dead ? null : { x: c.x, y: gy(c.x, c.z) + (c.fl ? c.fl.y : 0) + 1.4, z: c.z } } })); } catch (err) { /* no events */ }
@@ -317,12 +338,12 @@ export function makePhysics(env, { THREE, models, specs, scaledModels, playSound
     if (sp.kind === 'object') { yeet(c, nx, nz, vc, pc); stats.junk = (stats.junk || 0) + 1; return; }
     c.st = 'gone'; gDel(c); touch(c); stats.junk = (stats.junk || 0) + 1;
     if (sp.kind === 'bags') {
-      spawnBags(c, sp.n, nx, nz, vc, pc, true);
-      if (sp.mega) { spawnBoards(c, 3, nx, nz, vc, pc); spawnBottles(c, 4, nx, nz, vc, pc); spawnBits(c, 14, nx, nz, vc, pc); }
+      spawnBurst('bag', c, sp.n, nx, nz, vc, pc, true);
+      if (sp.mega) { spawnBurst('board', c, 3, nx, nz, vc, pc); spawnBurst('bottle', c, 4, nx, nz, vc, pc); spawnBits(c, 14, nx, nz, vc, pc); }
       else if (rnd() < 0.5) spawnBits(c, 4, nx, nz, vc, pc);
       slow(pc, nx, nz, sp.slow || 0.04);
-    } else if (sp.kind === 'board') { spawnBoards(c, 3, nx, nz, vc, pc); slow(pc, nx, nz, 0.03); }
-    else { spawnBits(c, 9, nx, nz, vc, pc); if (sp.bottles) spawnBottles(c, sp.bottles, nx, nz, vc, pc); }
+    } else if (sp.kind === 'board') { spawnBurst('board', c, 3, nx, nz, vc, pc); slow(pc, nx, nz, 0.03); }
+    else { spawnBits(c, 9, nx, nz, vc, pc); if (sp.bottles) spawnBurst('bottle', c, sp.bottles, nx, nz, vc, pc); }
   }
   function hit(pc, c, nx, nz, pen, arm) {
     const sp = c.sp, vc = -(pc.vx * nx + pc.vz * nz);
@@ -347,9 +368,9 @@ export function makePhysics(env, { THREE, models, specs, scaledModels, playSound
         }
         break;
       case 'bin':
-        if (c.st === 0 && sp.fly && vc >= sp.fly) { clang(); spawnBags(c, sp.bags, nx, nz, vc, pc); yeet(c, nx, nz, vc, pc); stats.tipped++; return; }   // hard enough: the whole bin goes
+        if (c.st === 0 && sp.fly && vc >= sp.fly) { clang(); spawnBurst('bag', c, sp.bags, nx, nz, vc, pc); yeet(c, nx, nz, vc, pc); stats.tipped++; return; }   // hard enough: the whole bin goes
         if (c.st === 0 && vc >= sp.thr) {
-          clang(); startFall(c, nx, nz, vc, 1.57, { lift: 0.55, slide: 0.9 }); spawnBags(c, sp.bags, nx, nz, vc, pc); stats.tipped++; slow(pc, nx, nz, 0.12); return;
+          clang(); startFall(c, nx, nz, vc, 1.57, { lift: 0.55, slide: 0.9 }); spawnBurst('bag', c, sp.bags, nx, nz, vc, pc); stats.tipped++; slow(pc, nx, nz, 0.12); return;
         }
         break;
       case 'bags': case 'board': case 'bits': case 'object':
@@ -419,17 +440,17 @@ export function makePhysics(env, { THREE, models, specs, scaledModels, playSound
   }
   function stepDebris(dt) {
     for (const k in DEB) {
-      const D2 = DEB[k];
+      const D2 = DEB[k], profile = D2.profile;
       for (const b of D2.items) {
         if (b.rest || b.hidden) continue;
         b.vy -= G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
         if (inB(b.x, b.z)) { b.x -= b.vx * dt; b.z -= b.vz * dt; b.vx *= -0.3; b.vz *= -0.3; }
-        const g0 = gy(b.x, b.z) + (k === 'bag' ? 0.1 * b.s : k === 'board' ? 0.02 : 0.035);
+        const g0 = gy(b.x, b.z) + profile.groundOffset * (profile.scaled ? b.s : 1);
         if (k === 'board') b.tilt += b.tv * dt;
         b.rot += b.spin * dt;
         if (b.y < g0) {
-          b.y = g0; b.vy = -b.vy * (k === 'bag' ? 0.3 : 0.25);
-          const f = k === 'bottle' ? 0.985 : k === 'board' ? 0.9 : 0.7; b.vx *= f; b.vz *= f; b.spin *= 0.9;
+          b.y = g0; b.vy = -b.vy * profile.restitution;
+          const f = profile.friction; b.vx *= f; b.vz *= f; b.spin *= 0.9;
           if (k === 'board') { b.tv *= 0.5; b.tilt += (Math.round(b.tilt / Math.PI) * Math.PI - b.tilt) * 0.3; }
           if (k === 'bottle') { const sp = hyp2(b.vx, b.vz); b.roll += sp * dt / 0.035; if (sp > 0.05) b.rot = Math.atan2(b.vx, b.vz); if (sp < 0.12 && Math.abs(b.vy) < 0.5) b.rest = true; }
           else if (Math.abs(b.vy) < 0.6 && hyp2(b.vx, b.vz) < 0.8) { b.rest = true; if (k === 'board') b.tilt = Math.round(b.tilt / Math.PI) * Math.PI; }
