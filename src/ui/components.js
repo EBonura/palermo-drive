@@ -695,9 +695,7 @@ export const UI = {
     return comp;
   },
   buttonGroup: (opts = {}) => makeContainer('div', `pd-ui-btngroup ${opts.className || ''}`.trim(), { layout: 'row', gap: 6, ...opts }),
-  section: (opts = {}) => makeContainer('section', `pd-ui-section ${opts.className || ''}`.trim(), { layout: 'column', gap: 10, ...opts }),
   navBar: (opts = {}) => makeContainer('nav', `pd-ui-navbar ${opts.className || ''}`.trim(), { layout: 'row', gap: 10, align: 'center', ...opts }),
-  toolbar: (opts = {}) => makeContainer('div', `pd-ui-toolbar ${opts.className || ''}`.trim(), { layout: 'row', gap: 8, align: 'center', ...opts }),
   popup: (opts = {}) => {
     const comp = makeContainer('div', `pd-ui-popup ${opts.className || ''}`.trim(), { preset: 'elevated', ...opts });
     if (opts.text) comp.add(UI.text(opts.text, { doc: opts.doc }));
