@@ -94,7 +94,7 @@ export function createEventHud({ camera, car, groundY }) {
       }
     },
     // the leash (src/missions.js): a red banner while the lapa is too far from the mission area, with the seconds left; leash(false) hides it
-    leash(on, big, sub) { if (!on) { if (leashOn) { leashOn = false; leashEl.classList.remove('on'); } return; } if (leashB.textContent !== big) leashB.textContent = big; if (leashS.textContent !== sub) leashS.textContent = sub; if (!leashOn) { leashOn = true; leashEl.classList.add('on'); } },
+    leash(on, big, sub) { if (!on) { if (leashOn) { leashOn = false; leashEl.classList.remove('on'); } return; } setText(leashB, big); setText(leashS, sub); if (!leashOn) { leashOn = true; leashEl.classList.add('on'); } },
     hide() { show(false); setEdge(false); target = null; cache = ''; },
     clear() { show(false); if (leashOn) { leashOn = false; leashEl.classList.remove('on'); } setEdge(false); target = null; cache = ''; result.classList.remove('on'); count.classList.remove('on'); resultT = 0; },   // the queue of lines runs out by itself
     count(big, sub) { sfx(/^\d+$/.test(big) ? 'count' : 'go'); setCount(big, sub); count.classList.remove('on'); void count.offsetWidth; count.classList.add('on'); countT = 1.1; },

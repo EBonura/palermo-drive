@@ -38,6 +38,16 @@ try {
       sub: root.querySelector('.ev-sub').textContent, time: root.querySelector('.ev-time').textContent,
       low: root.querySelector('.ev-time').classList.contains('low'), off: root.querySelector('.ev-bar').classList.contains('off'),
       ledger: root.querySelector('.ev-ledger').childElementCount };
+    hud.leash(true, 12, 'Return');
+    const leash = document.querySelector('.ev-leash'), leashMutations = [];
+    const leashObserver = new MutationObserver(changes => leashMutations.push(...changes));
+    leashObserver.observe(leash, { subtree: true, childList: true, characterData: true, attributes: true });
+    for (let i = 0; i < 120; i++) hud.leash(true, 12, 'Return');
+    await Promise.resolve();
+    const leashState = { unchangedWrites: leashMutations.length, initial: leash.textContent };
+    hud.leash(false); hud.leash(true, 4, 'Come back');
+    leashState.reopened = { text: leash.textContent, visible: leash.classList.contains('on') };
+    leashObserver.disconnect();
     hud.result('<script>bad()</script>', [['Prize', '<img src=x>', true, true], false, ['No value']],
       2, undefined, { href: 'https://www.youtube.com/@TheSicilianWanderer', text: '▶ Channel' });
     const panel = document.querySelector('.ev-result'), link = panel.querySelector('a');
@@ -126,12 +136,13 @@ try {
     drinkState.reopened = { visible: drinkBox.classList.contains('on'), waiting: drinkBox.classList.contains('wait'), aria: drinkBox.getAttribute('aria-hidden') };
     drinkObserver.disconnect();
     observer.disconnect();
-    return { first, changes, reopened, defaults, card, callState, promptState, stadium, police, drinkState };
+    return { first, changes, reopened, defaults, leashState, card, callState, promptState, stadium, police, drinkState };
   });
   assert.deepEqual(result.first, { text: ['<img src=x onerror=alert(1)>', '€ 2'], negative: true, images: 0 });
   assert.equal(result.changes.some(change => /ev-bar|ev-ledger/.test(change.name)), false, 'time changes do not rewrite the ledger or bar');
   assert.deepEqual(result.reopened, { title: 'New destination', low: true, off: true, visible: true });
   assert.deepEqual(result.defaults, { label: 'Done', title: 'Complete', sub: '', time: '', low: false, off: true, ledger: 0 });
+  assert.deepEqual(result.leashState, { unchangedWrites: 0, initial: '12Return', reopened: { text: '4Come back', visible: true } });
   assert.deepEqual(result.card, { title: '<script>bad()</script>', rows: ['Prize<img src=x>', 'No value', '▶ Channel'],
     total: '<img src=x>', href: 'https://www.youtube.com/@TheSicilianWanderer', rel: 'noopener noreferrer', target: '_blank',
     unsafe: 0, visible: true, expired: true, unsafeLink: false });

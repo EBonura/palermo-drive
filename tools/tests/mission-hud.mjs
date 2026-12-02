@@ -1,6 +1,26 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createPipMeter, formatClock, missionDistance, missionDistanceTo, showRaceResult, timedRouteCard } from '../../src/hud.js';
 import { stopMissionRoute } from '../../src/route-guide.js';
+import { setText } from '../../src/ui/components.js';
+
+const leashMethod = readFileSync(new URL('../../src/event-hud.js', import.meta.url), 'utf8').match(/    leash\(on, big, sub\) \{.*\},/)?.[0];
+assert.ok(leashMethod, 'leash update');
+const createLeash = new Function('setText', `
+  let writes = 0, leashOn = false;
+  const text = () => { let value = ''; return { get textContent() { return value; }, set textContent(v) { writes++; value = v; } }; };
+  const leashB = text(), leashS = text(), classes = new Set();
+  const leashEl = { classList: { add: name => classes.add(name), remove: name => classes.delete(name) } };
+  const api = { ${leashMethod} };
+  return { api, leashB, leashS, classes, writes: () => writes };
+`);
+const leash = createLeash(setText);
+leash.api.leash(true, 12, 'Return');
+const leashWrites = leash.writes();
+for (let i = 0; i < 120; i++) leash.api.leash(true, 12, 'Return');
+assert.equal(leash.writes(), leashWrites, 'unchanged numeric leash text is not rewritten');
+leash.api.leash(false); leash.api.leash(true, 4, 'Come back');
+assert.deepEqual([leash.leashB.textContent, leash.leashS.textContent, leash.classes.has('on')], ['4', 'Come back', true]);
 
 const samples = [0, 0.1, 0.999, 1, 1.99, 14.99, 15, 59.99, 60, 61.25, 99.02, 5960.75];
 for (const seconds of samples) {
