@@ -54,9 +54,12 @@ if (DATA_MODE === 'bin') {
 // ---------- 2. JS bundle ----------
 // The entry imports the data loader first (top-level await), then main.js, so window.PALERMO_DATA & co exist
 // before core.js reads them. In raw mode the classic <script> data files are kept instead.
+const mainModule = JSON.stringify(path.join(ROOT, 'src/main.js'));
+// In split builds, a static dependency can evaluate from a shared chunk
+// before the bundled loader has populated the globals.
 const entrySrc = DATA_MODE === 'bin'
-  ? `import ${JSON.stringify('pd-boot-data')};\nimport ${JSON.stringify(path.join(ROOT, 'src/main.js'))};\n`
-  : `import ${JSON.stringify(path.join(ROOT, 'src/main.js'))};\n`;
+  ? `import 'pd-boot-data';\n${SPLIT ? `await import(${mainModule});` : `import ${mainModule};`}\n`
+  : `import ${mainModule};\n`;
 
 // Optional diagnostics are emitted as separate files next to the app bundle. The
 // game imports them dynamically only for their query modes, so ordinary players
@@ -97,7 +100,8 @@ const res = await esbuild.build({
   bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'],
   minify: flag('minify', 'true') !== 'false', treeShaking: true, legalComments: 'external', charset: 'utf8',
   sourcemap: DIAG_SOURCEMAP ? 'external' : false, sourcesContent: !!DIAG_SOURCEMAP,
-  splitting: SPLIT, chunkNames: 'chunks/[name]-[hash]',
+  // Keep the entry and chunks at the same URL depth for import.meta.url assets and workers.
+  splitting: SPLIT, chunkNames: 'chunk-[name]-[hash]',
   nodePaths: [...(flag('nodes', '') ? [path.resolve(flag('nodes', ''))] : []), path.join(HERE, 'node_modules')],   // --nodes=<dir>: try another three.js version
   define: { __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false' }, entryNames: SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
   plugins: [plugin],

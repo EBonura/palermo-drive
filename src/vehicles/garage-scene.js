@@ -11,14 +11,17 @@ import { vp } from '../viewport.js';
 import * as THREE from 'three';
 import { garage } from './garage.js';
 import { canvasTex, tickShared } from './vehicle-art.js';
-import { buildOfficina } from './garage-officina.js';
 import { soft } from './garage-kit.js';
 
+let buildOfficina;
 export const GARAGES = [
-  { id: 'officina', name_it: 'Officina ru ziu Turiddu', name_en: 'Uncle Turiddu\'s workshop', unlock: () => true, build: buildOfficina },
+  { id: 'officina', name_it: 'Officina ru ziu Turiddu', name_en: 'Uncle Turiddu\'s workshop', unlock: () => true, build: options => buildOfficina(options) },
   // { id: 'tamarro', name_it: 'Garage tamarro', name_en: 'Tamarro garage', unlock: g => g.ownsPart('neon', 'rosa'), build: buildTamarro },   // neon, pink and black floor, speakers
 ];
 export const availableGarages = () => GARAGES.filter(d => d.unlock(garage));
+export async function prepareGarageRoom() {
+  buildOfficina ??= (await import('./garage-officina.js')).buildOfficina;
+}
 
 const Q = new URLSearchParams(location.search);   // test links: ?garage=officina  ?gfix (no turning, no sway)  ?gnight / ?gday
 const wrapA = a => a - Math.PI * 2 * Math.floor((a + Math.PI) / (Math.PI * 2));

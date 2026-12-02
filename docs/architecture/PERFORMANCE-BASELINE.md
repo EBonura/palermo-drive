@@ -291,7 +291,21 @@ The production file comparison matched all 1,123 world files and the core binary
 
 The existing esbuild split option emitted 40 JavaScript files in a separate build. The static dependency closure contained 25 files, totaling 4,266,857 bytes raw and 1,386,322 bytes at gzip level 6. Multiplayer and Hit mission code appear outside that closure. The game awaits the multiplayer import during startup when enabled, so the static closure undercounts startup requests. Officina is still statically reachable through the Garage scene. These figures describe output dependencies. Startup timing and first-use latency require browser measurements.
 
+The follow-up split build loads the binary boot data before evaluating the game entry. Its chunks share the entry directory so existing asset and worker URLs resolve at the same depth. Officina is imported under the existing Garage transition. Seven job modules are scheduled in the first idle period after the title is revealed, with a gameplay fallback and immediate requests for diagnostic links. Recorded effects use the existing single-flight cache and start on first use, removing 17 requests for 166,803 asset bytes from the menu gesture.
+
+Chrome observed zero Officina requests on the title screen, one on the first opening and no additional request when proceeding to the Garage. The standard build emitted version `a2af937598` at 5,407.8 KiB raw and 1,828.8 KiB gzip. The opt-in split build emitted 44 application files at 5,378.5 KiB raw and 1,827.0 KiB summed per-file gzip. The build tool uses gzip levels 9 and 6 respectively. The default stays on the standard bundle pending network and loading comparisons.
+
+Across 1,200 simulated streaming frames, the tile scheduler preserved fetch order, visibility and LOD selections. Distance evaluations fell from 310,573 to 126,881 and frustum checks from 182,439 to 61,814. Chrome compared CPU and worker terrain over 51 tiles and 202,776 lattice vertices with byte-identical attributes. The vehicle template cache now releases unpinned entries as soon as its final references drop under cache pressure. Targeted coverage includes 490 player rigs, shared-template ownership and Garage transfer.
+
 Binary tile decoders now share one pending animation-frame callback and its timeout across concurrent responses. When either resumes the decoders, both handles are cleared. A deterministic test forced two decoders through five shared rounds, exercised both wake-up paths and confirmed the existing hurry mode can decode without scheduling a wait.
+
+## Facade bands, wheel construction and timed missions
+
+Fifteen baked tiles matched position, normals, colors, UVs, layer indices, materials and solid boundaries for 1,074,912 facade triangles. The fixed scratch buffers reduced endpoint shade evaluations from 314,146 to 199,676. Five alternating Node samples yielded medians of 1,790 and 2,023 ms, with overlapping ranges. These runs show a reduction in shade evaluations and leave the latency effect uncertain.
+
+Shared radial spoke and two-wheel ring construction removed 46 lines and 1,475 bytes. The differential matched 33 parametric wheel configurations and 11 two-wheel rigs, including geometry bytes, transforms, random draws and disposal order.
+
+Hit and Quiet share timed mission lifecycle logic in the mission engine. Their controllers lost 2,536 bytes and the combined source change saved 939 bytes and 16 lines. Seeded runs matched HUD messages, results, phases, payouts and event endings.
 
 ## Instrumentation already available
 

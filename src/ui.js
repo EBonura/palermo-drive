@@ -18,7 +18,7 @@ import { UI, setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
 import { setupGarageUI, cleanName, readName, writeName } from './vehicles/garage-ui.js';
 import { vp } from './viewport.js';   // the one measured size of the page (menus scale from it)
 import { garage, VEHICLES } from './vehicles/garage.js';   // the welcome screen shows the wallet and the ride   // the Garage screen (vehicles, paint, tamarro parts) lives in its own module
-import { createGarageScene } from './vehicles/garage-scene.js';   // the place it happens in: its own scene, not the street
+import { createGarageScene, prepareGarageRoom } from './vehicles/garage-scene.js';
 import { transition } from './transition.js';     // rosanero squares + spinning lapa, covers loading
 import { createStartMap } from './startmap.js';   // the illustrated city map of the start picker
 import { esc } from './esc.js';
@@ -557,7 +557,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   function enterTurntable(screen) {
     if (busy) return; busy = true; gesture();
     if (screen === 'welcome') welPick = null;   // every visit from the title starts on Online
-    transition(async () => { go(screen, { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
+    transition(async () => { await prepareGarageRoom(); go(screen, { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
   }
   function leaveWelcome() {
     if (busy) return; busy = true;
