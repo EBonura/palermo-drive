@@ -16,7 +16,7 @@
 //   gpu           WebGL buffers and textures as allocated (hooks on bufferData / texStorage / texImage / renderbufferStorage), with mip chains
 //   geometry      the JavaScript copy of the geometry in the scene (BufferAttribute arrays, instance arrays)
 //   audio         decoded AudioBuffers still alive (length x channels x 4)
-//   process       physical footprint of the renderer and GPU processes (macOS footprint): the closest thing here to what iOS counts against a tab
+//   process       largest renderer and GPU process: macOS physical footprint or Windows private bytes, not a per-tab total
 //   lost    with --lose: WEBGL_lose_context after the load, restored 2 s later (a phone can do this in the background): tiles must come back, no errors; screenshots before and after in --shots <dir>
 // --snap: a heap snapshot at the end of that phase (streamed and parsed in memory, nothing written to disk), retained sizes by category (src objects the page points
 // at: tile JSON, tile grids, geometry arrays, baked data, ...), by constructor, and the biggest dominator subtrees that belong to no category, with their paths.
@@ -153,16 +153,25 @@ await page.evaluateOnNewDocument(install);
 const cdp = await page.createCDPSession();
 await cdp.send('HeapProfiler.enable');
 
-async function procs() {   // physical footprint (MB) of the renderer of this page and of the GPU process, macOS `footprint`
-  if (process.platform !== 'darwin') return null;
+async function procs() {   // Largest renderer and GPU process, not necessarily this page alone.
+  if (process.platform !== 'darwin' && process.platform !== 'win32') return null;
   const c = await browser.target().createCDPSession(); const { processInfo } = await c.send('SystemInfo.getProcessInfo'); await c.detach();
   const out = {};
   for (const p of processInfo) {
     if (p.type !== 'renderer' && p.type !== 'GPU') continue;
-    let fp = 0; try { const t = execFileSync('footprint', ['-p', String(p.id), '--noCategories', '-f', 'bytes'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); const m = t.match(/Footprint:\s*([\d.]+)\s*B/); fp = m ? +m[1] : 0; } catch (e) { /* not allowed */ }
-    out[p.type] = Math.max(out[p.type] || 0, fp);
+    let fp = 0;
+    try {
+      if (process.platform === 'win32') {
+        const command = `(Get-Process -Id ${Number(p.id)} -ErrorAction Stop).PrivateMemorySize64`;
+        fp = Number(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()) || 0;
+      } else {
+        const t = execFileSync('footprint', ['-p', String(p.id), '--noCategories', '-f', 'bytes'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+        const m = t.match(/Footprint:\s*([\d.]+)\s*B/); fp = m ? +m[1] : 0;
+      }
+    } catch (e) { /* not allowed or process exited */ }
+    if (fp > 0) out[p.type] = Math.max(out[p.type] || 0, fp);
   }
-  return out;
+  return Object.keys(out).length ? out : null;
 }
 // the high water mark since the last measure: V8 heap + ArrayBuffers, garbage included, read every second (a tab is killed at its peak, not at its settled size)
 let peak = 0, poll = null;
@@ -174,7 +183,7 @@ async function measure(label) {
   const hu = await cdp.send('Runtime.getHeapUsage');
   const t = await page.evaluate(tally), pr = await procs();
   const r = { label, peak: pk, heapPreGC: pre, heap: hu.usedSize, heapTotal: hu.totalSize, arrayBuffers: hu.backingStorageSize || 0, embedder: hu.embedderHeapUsedSize || 0, process: pr, ...t };
-  const footprint = pr ? `renderer ${MB(pr.renderer || 0)} GPU proc ${MB(pr.GPU || 0)} MB` : 'process footprint unavailable';
+  const footprint = pr ? `${process.platform === 'win32' ? 'private bytes' : 'footprint'}: renderer ${MB(pr.renderer || 0)} GPU proc ${MB(pr.GPU || 0)} MB` : 'process memory unavailable';
   const row = `${label.padEnd(12)} peak ${MB(pk)} | heap pre-GC ${MB(pre)} | heap ${MB(hu.usedSize)} + ArrayBuffers ${MB(r.arrayBuffers)} MB | canvas2d ${MB(t.canvas.canvas2d)} (${t.canvas.n2d}) | geometry JS ${MB(t.geometry.total)} | GPU ${MB(t.gpu.total)} (buf ${MB(t.gpu.buffers)}, tex ${MB(t.gpu.textures)}, rb ${MB(t.gpu.renderbuffers)}, fb ${MB(t.gpu.drawingBuffer)}) | audio ${MB(t.audio.bytes)} | ${footprint} | tiles ${t.world.full}/${t.world.low}/${t.world.far} data ${t.world.withData} lru ${t.world.cache}`;
   console.log(row);
   console.log(`             geometry by owner (MB): ${t.geometry.byOwner.join(', ')}\n             big canvases:\n               ${t.canvas.big.join('\n               ')}\n             big textures (MB): ${t.gpu.bigTextures.join(', ')}`);

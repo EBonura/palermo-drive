@@ -515,3 +515,23 @@ The `hudlayers.mjs` probe ran in headless Chrome with the same emulated 680×277
 | Mission | Baseline 2 | 180 | 8.22 | 3.21 | 0.02 | 0.04 |
 
 In the first baseline trace, repeated `hidden` writes on action buttons and the wheelie hint account for 1,251 of 1,272 parked-scene mutations; the candidate avoids those writes. Scene activity and animation timing still differ, so the results do not prove an overall repaint reduction. No page errors were recorded. The trace tool now uses the shared platform-specific Chrome launcher and requires a visible mission card instead of silently continuing after a missing debug state.
+
+### Memory and driving samples (intermediate worktree snapshot)
+
+Using the same baseline and candidate builds identified above, desktop Chrome at 1280×720 and DPR 2, graphics high, offline, after loading Quattro Canti. Memory samples use a fresh Chrome process for each arm, a 10-second settle and forced GC. The two pairs ran baseline/candidate then candidate/baseline. Windows private bytes are the largest renderer and GPU processes reported by Chrome, not a per-tab or physical-device footprint. Values are MiB.
+
+| Run | Post-GC JS heap | ArrayBuffers | Heap + buffer peak | Largest renderer private | GPU private |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline 1 | 68.8 | 101.9 | 404.5 | 438.8 | 1,219.1 |
+| Candidate 1 | 69.9 | 101.6 | 426.8 | 433.7 | 1,224.0 |
+| Candidate 2 | 69.5 | 102.2 | 413.7 | 432.1 | 1,209.9 |
+| Baseline 2 | 70.1 | 102.5 | 343.0 | 432.4 | 1,208.2 |
+
+A separate `enginebench.mjs drive-solo` sample used eight seconds on the same route, graphics high and no CPU throttling, in the same alternating order. Times below are milliseconds; main is CDP task duration divided by sampled frames. Streaming and cache timing varied between runs, so these two pairs are insufficient to establish a regression threshold or full HUD performance parity.
+
+| Run | Frame gap P95 | Frame gap P99 | Main-thread time/frame |
+| --- | ---: | ---: | ---: |
+| Baseline 1 | 28.3 | 37.4 | 16.61 |
+| Candidate 1 | 30.1 | 43.9 | 13.00 |
+| Candidate 2 | 24.8 | 34.1 | 14.35 |
+| Baseline 2 | 26.8 | 40.8 | 13.13 |
