@@ -169,36 +169,94 @@ function decalFlip(T, key, cx, cy, cz, w, h, face, flip) {
   T.add(MAT.sticker, g, cx, cy, cz, rot[0], rot[1], rot[2]);
 }
 
+const accessoryArithmetic = {
+  add: (left, right) => left + right,
+  sub: (left, right) => left - right,
+  mul: (left, right) => left * right,
+  div: (left, right) => left / right,
+};
+
+// Recipes contain numbers, named mount dimensions and arithmetic over them.
+function accessoryValue(value, dimensions) {
+  if (typeof value === 'string') {
+    if (!Object.hasOwn(dimensions, value)) throw new RangeError('Unknown vehicle accessory dimension: ' + value);
+    return dimensions[value];
+  }
+  if (!Array.isArray(value)) return value;
+  const [operator, left, right] = value;
+  return accessoryArithmetic[operator](accessoryValue(left, dimensions), accessoryValue(right, dimensions));
+}
+
+function emitAccessory(K, components, dimensions, mounts, paint) {
+  const values = fields => fields.map(value => accessoryValue(value, dimensions));
+  for (const piece of components) {
+    if (piece.assembly) {
+      for (const instance of piece.instances) {
+        const offsets = Object.fromEntries(Object.entries(instance).map(([field, value]) => [field, accessoryValue(value, dimensions)]));
+        emitAccessory(K, customization.accessoryAssemblies[piece.assembly], { ...dimensions, ...offsets }, mounts, paint);
+      }
+    } else if (piece.repeat) {
+      const [[field, steps]] = Object.entries(piece.repeat);
+      for (const step of steps) emitAccessory(K, piece.components, { ...dimensions, [field]: step }, mounts, paint);
+    } else {
+      const target = mounts[piece.mount ?? 'tilt'];
+      if (piece.kind === 'decal') {
+        decalFlip(target, piece.decal, ...values(piece.transform), ...values(piece.size), piece.face);
+      } else {
+        const material = piece.material === 'trim-or-dark' ? (paint.trim ? 'paint:trim' : 'stock:dark')
+          : piece.material === 'exhaust-shell' ? dimensions.shell : piece.material;
+        if (piece.points) {
+          const [start, end, ...tube] = piece.points;
+          addRigPiece(K, target, { kind: piece.kind, material, points: [values(start), values(end), ...values(tube)] }, paint);
+        } else {
+          const [shape, ...size] = piece.geometry;
+          addRigPiece(K, target, { kind: 'mesh', material, geometry: [shape, ...values(size)], transform: values(piece.transform) }, paint);
+        }
+      }
+    }
+  }
+}
+
+const portableParts = ['roof', 'load', 'box', 'screen', 'sub'];
+function addAccessory(K, tilt, paint, part, option, anchors) {
+  const recipe = customization.accessories[part][option];
+  const anchor = recipe && anchors[recipe.anchor];
+  if (!anchor) return;
+  const mounts = { tilt };
+  if (recipe.anchor === 'exh') {
+    const exhaustScale = anchors.kind === 'car' ? 1.15 : anchors.kind === 'bike' ? 0.85 : 0.9;
+    const exhaustOffset = anchors.kind === 'car' ? 0.06 : 0;
+    for (let i = 0; i < recipe.count; i++) {
+      const [x, y, z] = anchor[i];
+      emitAccessory(K, recipe.components, { x, y, z, exhaustScale, exhaustOffset, shell: recipe.shell }, mounts, paint);
+    }
+    return;
+  }
+  const dimensions = { ...anchor };
+  if (recipe.anchor === 'roof') dimensions.aerialX = anchor.x != null ? anchor.x : (anchor.w || 1) * 0.42;
+  if (recipe.anchor === 'rack') {
+    dimensions.rackScale = Math.min(1, anchor.w / 1.1);
+    dimensions.crateSpacing = Math.min(0.26, anchor.l * 0.22);
+    dimensions.mattressLength = Math.min(anchor.l, 1.2);
+  }
+  if (recipe.anchor === 'screen') mounts.bar = K.on('bar');
+  if (recipe.anchor === 'sub') {
+    const { x, y, z, w, h, d } = anchor;
+    dimensions.coneZ = z - d / 2;
+    dimensions.coneRadius = Math.min(w, h) * 0.38;
+    K.group('sub', [x, y, z]); K.group('cone', [x, y, dimensions.coneZ]);
+    mounts.sub = K.on('sub'); mounts.cone = K.on('cone');
+  }
+  emitAccessory(K, recipe.components, dimensions, mounts, paint);
+}
+
 function addParts(K, M, P, A) {
   const T = K.on('tilt');
   K.stage = 1;   // tuning parts vanish when the ZEN strips the vehicle
   const D = (key, cx, cy, cz, w, h, face, flip) => decalFlip(T, key, cx, cy, cz, w, h, face, flip);
   // --- suspension: the body sits lower or higher on its wheels (applied to the tilt group when the rig is built, see instantiate) ---
   A.drop = customization.stance[A.kind]?.[P.stance] ?? 0;
-  // --- spoiler (alettone) ---
-  const S = A.spoil;
-  if (P.spoiler && S) {
-    const sp = P.spoiler;
-    if (sp === 'basso') {
-      T.add(M.body, box(S.w, 0.035, 0.14), 0, S.y + 0.03, S.z, -0.1);
-      for (const sx of [-1, 1]) T.add(MAT.black, box(0.03, 0.07, 0.16), sx * S.w / 2, S.y + 0.04, S.z);
-    } else if (sp === 'anatra') {   // ducktail: a short kicked-up lip on the tail
-      T.add(M.body, box(S.w * 0.96, 0.04, 0.2), 0, S.y + 0.07, S.z - 0.03, 0.4);
-      for (const sx of [-1, 1]) T.add(MAT.black, box(0.03, 0.1, 0.2), sx * S.w * 0.48, S.y + 0.05, S.z - 0.03, 0.4);
-    } else if (sp === 'biplano') {  // two stacked wings on tall end plates
-      const w = S.w * 1.1;
-      T.add(MAT.black, box(w, 0.04, 0.3), 0, S.y + 0.14, S.z, -0.1); T.add(PINKM, box(w, 0.035, 0.26), 0, S.y + 0.42, S.z - 0.03, -0.18);
-      for (const sx of [-1, 1]) { T.add(M.body, box(0.035, 0.5, 0.36), sx * w / 2, S.y + 0.28, S.z); T.limb(MAT.black, [sx * w * 0.3, S.y, S.z + 0.03], [sx * w * 0.3, S.y + 0.4, S.z], 0.04); }
-    } else {
-      const big = sp === 'gigante', w = S.w * (big ? 1.14 : 1), h = S.h + (big ? 0.32 : 0.1), ch = big ? 0.4 : 0.26;
-      T.add(MAT.black, box(w, 0.045, ch), 0, S.y + h, S.z, -0.14);
-      if (big) { T.add(PINKM, box(w, 0.03, 0.16), 0, S.y + h + 0.13, S.z - 0.08, -0.5); }
-      for (const sx of [-1, 1]) {
-        T.add(M.body, box(0.035, big ? 0.28 : 0.16, ch + 0.04), sx * w / 2, S.y + h, S.z);
-        T.limb(MAT.black, [sx * w * 0.32, S.y, S.z + 0.03], [sx * w * 0.32, S.y + h, S.z], big ? 0.05 : 0.035);
-      }
-    }
-  }
+  if (P.spoiler) addAccessory(K, T, M, 'spoiler', P.spoiler, A);
   // --- underglow neon: self-lit tubes under the body (the ground glow is added when the rig is instantiated) ---
   if (P.neon) {
     const N = A.neon, tube = neonMats(P.neon, (NEON[P.neon] || '#ff2f9e')).tube, mid = (N.z0 + N.z1) / 2, len = N.z1 - N.z0;
@@ -207,23 +265,7 @@ function addParts(K, M, P, A) {
   }
   // --- chrome / gold / black / pink trim ---
   if (P.chrome && A.chrome) A.chrome(T, { cromo: MAT.chrome, oro: MAT.gold, nero: MAT.black, rosa: PINKM }[P.chrome] || MAT.chrome);
-  // --- exhaust ---
-  if (P.exhaust && A.exh) {
-    const ex = P.exhaust, k = A.kind === 'car' ? 1.15 : A.kind === 'bike' ? 0.85 : 0.9, n = ex === 'doppio' || ex === 'oro' ? 2 : 1, can = ex === 'oro' ? MAT.gold : MAT.chrome, dz = A.kind === 'car' ? 0.06 : 0;
-    for (let i = 0; i < n; i++) {
-      const [x, y, z] = A.exh[i];
-      if (ex === 'tromba') {   // a big flared trumpet with a dark mouth
-        const zc = z + 0.2 * k + dz;
-        T.add(MAT.chrome, cylZ(0.06 * k, 0.21 * k, 0.62 * k, 14), x, y + 0.02, zc);
-        T.add(MAT.dark, cylZ(0.17 * k, 0.17 * k, 0.03, 12), x, y + 0.02, zc - 0.31 * k - 0.005);
-        T.add(MAT.gold, tor(0.2 * k, 0.012, 4, 14), x, y + 0.02, zc - 0.28 * k);
-        continue;
-      }
-      T.add(can, cylZ(0.075 * k, 0.095 * k, 0.5 * k, 12), x, y, z + 0.12 * k + dz);
-      T.add(MAT.dark, cylZ(0.055 * k, 0.055 * k, 0.5 * k + 0.02, 10), x, y, z + 0.12 * k - 0.1 + dz);
-      if (n === 2) T.add(ex === 'oro' ? MAT.chrome : MAT.gold, tor(0.092 * k, 0.012, 4, 12), x, y, z, 0, 0, 0);
-    }
-  }
+  if (P.exhaust) addAccessory(K, T, M, 'exhaust', P.exhaust, A);
   // --- stickers (original designs) ---
   const F = A.flank;
   if (P.stickers && F) {
@@ -256,78 +298,7 @@ function addParts(K, M, P, A) {
       if (A.back) D('numero', 0, A.back.y, A.back.z, Math.min(d, A.back.w * 0.5), Math.min(d, A.back.w * 0.5), 'z-');
     }
   }
-  // --- on the roof: loudspeaker horns, a lit taxi sign, or an aerial with a pink-and-black pennant ---
-  const R = A.roof;
-  if (P.roof && R) {
-    const r = P.roof;
-    if (r === 'antenna') {
-      const x = R.x != null ? R.x : (R.w || 1) * 0.42, top = R.y + 1.0;
-      T.tube(MAT.chrome, [x, R.y, R.z], [x, top, R.z], 0.009, 5); T.add(MAT.chrome, sph(0.02, 6, 5), x, top, R.z);
-      T.add(PINKM, box(0.012, 0.08, 0.2), x, top - 0.06, R.z - 0.11); T.add(MAT.black, box(0.012, 0.08, 0.12), x, top - 0.06, R.z - 0.27);
-      T.add(MAT.dark, cyl(0.03, 0.03, 0.04, 8), x, R.y + 0.02, R.z);
-    } else if (r === 'megafono') {
-      T.add(MAT.dark, box(0.62, 0.03, 0.24), 0, R.y + 0.015, R.z);
-      for (const sx of [-1, 1]) {
-        const hx = sx * 0.22, hy = R.y + 0.17, hz = R.z + 0.08;
-        T.add(MAT.alu, cylZ(0.13, 0.05, 0.34, 12), hx, hy, hz); T.add(MAT.dark, cylZ(0.11, 0.11, 0.02, 12), hx, hy, hz + 0.172);
-        T.add(MAT.black, cylZ(0.06, 0.06, 0.14, 10), hx, hy, hz - 0.2); T.add(MAT.dark, box(0.04, 0.15, 0.04), hx, R.y + 0.09, R.z);
-      }
-    } else if (r === 'insegna') {
-      T.add(MAT.lamp, box(0.56, 0.17, 0.2), 0, R.y + 0.115, R.z); T.add(MAT.dark, box(0.58, 0.02, 0.22), 0, R.y + 0.215, R.z);
-      for (const sx of [-1, 1]) T.add(MAT.dark, box(0.05, 0.03, 0.18), sx * 0.2, R.y + 0.015, R.z);
-      D('taxi', 0, R.y + 0.115, R.z + 0.102, 0.42, 0.42 * 110 / 300 * 1.1, 'z+'); D('taxi', 0, R.y + 0.115, R.z - 0.102, 0.42, 0.42 * 110 / 300 * 1.1, 'z-');
-    }
-  }
-  // --- load strapped on the roof rack (or heaped on the cargo bed) ---
-  const L = A.rack;
-  if (P.load && L) {
-    const u = Math.min(1, L.w / 1.1), y = L.y, ld = P.load;
-    if (ld === 'casse') {
-      const crate = (x, yy, z, w = 0.5, h = 0.28, d = 0.4) => { T.add(MAT.wood, box(w * u, h * u, d * u), x * u, yy, z); T.add(MAT.dark, box((w + 0.01) * u, 0.03, (d + 0.01) * u), x * u, yy + h * u / 2 - 0.02, z); };
-      const z0 = L.z, dz = Math.min(0.26, L.l * 0.22);
-      crate(-0.27, y + 0.14 * u, z0 + dz); crate(0.27, y + 0.14 * u, z0 + dz); crate(-0.27, y + 0.14 * u, z0 - dz); crate(0.27, y + 0.14 * u, z0 - dz);
-      crate(0, y + 0.42 * u, z0, 0.56, 0.28, 0.46);
-    } else if (ld === 'valigie') {
-      const cs = [colMat('#7a3b2a', 0.7), colMat('#2d4a6b', 0.7), colMat('#c9a23a', 0.7)], z0 = L.z;
-      T.add(cs[0], box(0.66 * u, 0.2 * u, 0.44 * u), 0, y + 0.1 * u, z0 + 0.12); T.add(cs[1], box(0.54 * u, 0.18 * u, 0.38 * u), 0.04 * u, y + 0.29 * u, z0 + 0.1, 0, 0.2);
-      T.add(cs[2], box(0.16 * u, 0.4 * u, 0.44 * u), -0.28 * u, y + 0.2 * u, z0 - 0.26);
-      for (const [x, yy, z] of [[0, y + 0.205 * u, z0 + 0.12], [0.04 * u, y + 0.385 * u, z0 + 0.1]]) T.add(MAT.dark, box(0.16, 0.025, 0.05), x, yy, z);
-      for (const sx of [-1, 1]) T.add(MAT.dark, box(0.03, 0.1, L.l * 0.92 + 0.02), sx * 0.34 * u, y + 0.02, z0);   // the rack rails
-    } else if (ld === 'materasso') {
-      const len = Math.min(L.l, 1.2), mat = colMat('#d7e0f2', 0.95), st = colMat('#8fa9d8', 0.95);
-      T.add(mat, box(0.84 * u, 0.16, len), 0, y + 0.1, L.z);
-      for (const z of [-0.36, -0.12, 0.12, 0.36]) T.add(st, box(0.85 * u, 0.162, 0.035), 0, y + 0.1, L.z + z * len / 1.1);
-      for (const z of [-0.3, 0.3]) T.add(MAT.dark, box(0.88 * u, 0.185, 0.035), 0, y + 0.1, L.z + z * len / 1.1);
-      for (const sx of [-1, 1]) T.add(MAT.dark, box(0.03, 0.03, L.l * 0.95), sx * 0.38 * u, y + 0.01, L.z);
-    }
-  }
-  // --- bike luggage: a top box on the tail rack, or saddlebags either side of the rear wheel ---
-  const TL = A.tail, BG = A.bag;
-  if (P.box === 'bauletto' && TL) {
-    const w = TL.w + 0.08;
-    T.add(M.body, box(w, 0.3, 0.44), 0, TL.y + 0.17, TL.z); T.add(M.trim || MAT.dark, box(w + 0.012, 0.03, 0.452), 0, TL.y + 0.31, TL.z); T.add(MAT.dark, box(w + 0.01, 0.03, 0.45), 0, TL.y + 0.03, TL.z);
-    T.add(MAT.chrome, box(0.16, 0.04, 0.012), 0, TL.y + 0.21, TL.z - 0.225);
-  }
-  if (P.box === 'borse' && BG) {
-    const leather = colMat('#4a3226', 0.85);
-    for (const sx of [-1, 1]) { T.add(leather, box(0.14, BG.h, BG.l), sx * BG.x, BG.y, BG.z); T.add(MAT.chrome, box(0.145, 0.03, 0.06), sx * BG.x, BG.y + BG.h * 0.2, BG.z + BG.l * 0.3); T.add(MAT.chrome, box(0.145, 0.03, 0.06), sx * BG.x, BG.y + BG.h * 0.2, BG.z - BG.l * 0.3); }
-  }
-  // --- windscreen on the handlebar (turns with the bar) ---
-  const SC = A.screen;
-  if (P.screen && SC) {
-    const B = K.on('bar'), tall = P.screen === 'alto', h = tall ? 0.34 : 0.17, y = SC.y + h / 2 * 0.9;
-    B.add(MAT.glass, box(SC.w, h, 0.012), 0, y, SC.z, -0.4); B.add(MAT.chrome, box(SC.w + 0.02, 0.015, 0.02), 0, SC.y, SC.z + 0.005);
-    for (const sx of [-1, 1]) B.add(MAT.chrome, box(0.012, h, 0.016), sx * SC.w / 2, y, SC.z, -0.4);
-  }
-  // --- subwoofer: a speaker box on the tail with a woofer cone that pulses (its own group, see rig.cone) ---
-  if (P.sub && A.sub) {
-    const B = A.sub, z0 = B.z - B.d / 2;
-    K.group('sub', [B.x, B.y, B.z]); K.group('cone', [B.x, B.y, z0]);
-    const SB = K.on('sub'), CN = K.on('cone');
-    SB.add(MAT.black, box(B.w, B.h, B.d)); SB.add(PINKM, box(B.w + 0.01, 0.03, B.d + 0.01), 0, B.h / 2, 0);
-    const cr = Math.min(B.w, B.h) * 0.38;
-    CN.add(MAT.dark, cylZ(cr, cr * 0.5, 0.07, 14, false), B.x, B.y, z0 - 0.02); CN.add(MAT.chrome, tor(cr, cr * 0.1, 4, 16), B.x, B.y, z0 - 0.052); CN.add(MAT.chrome, cylZ(cr * 0.28, cr * 0.28, 0.05, 8), B.x, B.y, z0 - 0.045);
-  }
+  for (const part of portableParts) if (P[part]) addAccessory(K, T, M, part, P[part], A);
   // --- the two endgame upgrades: orange floats and an outboard (drive on the sea), feathered wings (fly) ---
   if (P.swim && A.flank) addFloats(K, T, A);
   if (P.fly && A.flank) addWings(T, A);
