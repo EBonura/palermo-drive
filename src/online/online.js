@@ -1,4 +1,4 @@
-import { Component, UI } from '../ui/components.js';
+import { Component, UI, createElement, setText } from '../ui/components.js';
 // Online multiplayer, on by default (?p2p=off turns it off; the ?p2p name is the test and debug switch, kept from the first version): one WebSocket to the game's relay (relay-worker/), nothing else.
 // The relay forwards each player's state to the players near them and tells us who they are (ENTER, LEAVE); players never learn each other's address.
 // Write-up, protocol and numbers: docs/ONLINE.md. Frames: src/online/wire.js. The socket and its reconnecting: src/online/link.js. The address of the relay: assets/online/endpoints.json.
@@ -100,8 +100,7 @@ export function createOnline(env) {
 
   // ---------- HUD (debug) ----------
   // In the HUD's status zone, under the slim music bar top left (src/hud.js), so the bar never covers it; the body if that zone is missing.
-  const hud = document.createElement('div');
-  hud.classList.add('pd-online-diagnostics');
+  const hud = createElement('div', 'pd-online-diagnostics');
   if (testing) {
     const mount = zone('status');
     hud.classList.toggle('is-floating', !mount);
@@ -467,9 +466,9 @@ export function createOnline(env) {
   const reply = (id, offerId, code) => sendOffer(id, new Uint8Array([7, code, offerId]));
   // what the giver waits for: a line under the buttons until the answer comes (a toast only lasts two seconds)
   function note(text) {
-    if (!pill) { pill = document.createElement('div'); pill.className = 'pd-online pd-online-notice'; document.body.appendChild(pill); }
-    pill.textContent = text || '';
-    pill.hidden = !text;
+    if (!pill) { pill = createElement('div', 'pd-online pd-online-notice'); document.body.appendChild(pill); }
+    setText(pill, text || '');
+    if (pill.hidden !== !text) pill.hidden = !text;
   }
   const drunkOf = () => env.getDrunk && env.getDrunk();
   function offer(kind) {
@@ -492,20 +491,19 @@ export function createOnline(env) {
   }
   function showCard(name, kind) {
     const what = KIND_TXT[lang()][kind], { n, max } = dizzy();
-    closeCard(); card = document.createElement('div'); card.className = 'pd-online pd-online-offer'; card.setAttribute('role', 'alertdialog');
-    const q = document.createElement('div'); q.className = 'pd-online-offer-title'; q.textContent = tr(`${name} ti offre ${what}`, `${name} offers you ${what}`);
-    const dz = document.createElement('div'); dz.className = 'pd-online-offer-level';
-    const dl = document.createElement('span'); dl.textContent = tr('Ti gira a testa', 'Your head will spin'); dz.append(dl);
-    const pips = document.createElement('span'); pips.setAttribute('aria-label', `${n}/${max}`); pips.className = 'pd-online-offer-pips';
-    for (let i = 1; i <= max; i++) { const s = document.createElement('i'); if (i <= n) s.classList.add('is-filled'); pips.append(s); }
-    const x = document.createElement('b'); x.textContent = `×${n}`; dz.append(pips, x);
+    closeCard(); card = createElement('div', 'pd-online pd-online-offer'); card.setAttribute('role', 'alertdialog');
+    const q = createElement('div', 'pd-online-offer-title', tr(`${name} ti offre ${what}`, `${name} offers you ${what}`));
+    const dz = createElement('div', 'pd-online-offer-level');
+    dz.append(createElement('span', '', tr('Ti gira a testa', 'Your head will spin')));
+    const pips = createElement('span', 'pd-online-offer-pips'); pips.setAttribute('aria-label', `${n}/${max}`);
+    for (let i = 1; i <= max; i++) pips.append(createElement('i', i <= n ? 'is-filled' : ''));
+    dz.append(pips, createElement('b', '', `×${n}`));
     const keys = !document.documentElement.classList.contains('touch');
-    const mk = (txt, yes) => { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = txt; bt.className = 'pd-online-action' + (yes ? ' is-primary' : '');
+    const mk = (txt, yes) => { const bt = createElement('button', 'pd-online-action' + (yes ? ' is-primary' : ''), txt); bt.type = 'button';
       bt.dataset.act = yes ? 'yes' : 'no';
-      if (keys) { const k = document.createElement('kbd'); k.textContent = yes ? 'Y' : 'N'; bt.append(k); }
+      if (keys) bt.append(createElement('kbd', '', yes ? 'Y' : 'N'));
       bt.addEventListener('click', () => { bt.blur(); answer(yes); }); return bt; };
-    const bar = document.createElement('div'); bar.className = 'pd-online-bar';
-    bar.style.setProperty('--pd-offer-duration', OFFER_TTL_MS + 'ms');
+    const bar = createElement('div', 'pd-online-bar');
     card.append(q, dz, mk(tr('Accetta', 'Accept'), true), mk(tr('Un mi va', 'No thanks'), false), bar); document.body.appendChild(card);
   }
   function answer(yes) {
@@ -654,24 +652,23 @@ export function createOnline(env) {
     // the page's touch lockdown (src/mobile.js) would cancel a scroll inside the card; the same two lines as the menu (src/ui.js)
     for (const t of ['touchstart', 'touchmove', 'touchend']) dlg.addEventListener(t, e => e.stopPropagation(), { passive: true });
     const h = nameModal.titleElement; const head = editing ? tx.edit : named ? tx.again : tx.ask; h.textContent = head;
-    const sub = document.createElement('small'); sub.className = 'pd-online-name-subtitle'; sub.textContent = editing ? '' : tx.sub;
+    const sub = createElement('small', 'pd-online-name-subtitle', editing ? '' : tx.sub);
     // what happens to your data: behind the i, opened by a tap or a click. It takes the place of the form while it is open (so it is never cut off on a short screen), with a Back button under it.
-    const priv = document.createElement('div'); priv.id = 'p2p-priv'; priv.hidden = true;
-    const note = document.createElement('div'); note.setAttribute('role', 'note');
-    for (const text of privParts(lang())) { const p = document.createElement('p'); p.textContent = text; note.appendChild(p); }
-    const back = document.createElement('button'); back.type = 'button'; back.textContent = tx.back;
+    const priv = createElement('div'); priv.id = 'p2p-priv'; priv.hidden = true;
+    const note = createElement('div'); note.setAttribute('role', 'note');
+    for (const text of privParts(lang())) note.appendChild(createElement('p', '', text));
+    const back = createElement('button', '', tx.back); back.type = 'button';
     priv.append(note, back);
-    const info = document.createElement('button'); info.type = 'button'; info.className = 'p2p-info'; info.textContent = 'i'; info.setAttribute('aria-label', tx.info); info.setAttribute('aria-expanded', 'false'); info.setAttribute('aria-controls', 'p2p-priv');
-    const form = document.createElement('div');   // the sub line, the name box and the buttons
+    const info = createElement('button', 'p2p-info', 'i'); info.type = 'button'; info.setAttribute('aria-label', tx.info); info.setAttribute('aria-expanded', 'false'); info.setAttribute('aria-controls', 'p2p-priv');
+    const form = createElement('div');   // the sub line, the name box and the buttons
     const showInfo = on => {
       priv.hidden = !on; form.hidden = on;
       info.setAttribute('aria-expanded', String(on)); h.textContent = on ? tx.info : head;
       dlg.scrollTop = 0; if (on) back.focus({ preventScroll: true }); else if (window.matchMedia('(pointer:fine)').matches) input.focus();
     };
     info.addEventListener('click', () => showInfo(priv.hidden)); back.addEventListener('click', () => showInfo(false));
-    const input = document.createElement('input'); input.maxLength = 16; input.placeholder = tx.ph; input.value = named ? myName : ''; input.autocomplete = 'off'; input.spellcheck = false;
-    input.className = 'pd-online-name-input';
-    const ok = document.createElement('button'), no = document.createElement('button'), solo = document.createElement('button');
+    const input = createElement('input', 'pd-online-name-input'); input.maxLength = 16; input.placeholder = tx.ph; input.value = named ? myName : ''; input.autocomplete = 'off'; input.spellcheck = false;
+    const ok = createElement('button'), no = createElement('button'), solo = createElement('button');
     for (const b of [ok, no, solo, back]) { b.type = 'button'; b.className = 'pd-online-action'; }
     ok.classList.add('is-primary'); ok.textContent = editing ? tx.save : tx.join; no.textContent = tx.close; solo.textContent = tx.solo;
     const submit = () => {

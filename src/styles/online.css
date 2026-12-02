@@ -72,7 +72,7 @@ html.pd-in-garage .pd-online { display: none !important; }
   height: 3px;
   background: var(--pd-pink);
   transform-origin: left;
-  animation: pd-online-progress var(--pd-offer-duration) linear forwards;
+  animation: pd-online-progress 15s linear forwards; /* Matches OFFER_TTL_MS in online.js. */
 }
 @keyframes pd-online-progress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .pd-online-bar { animation-timing-function: steps(15, end); } }
