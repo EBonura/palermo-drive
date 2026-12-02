@@ -182,7 +182,7 @@ function accessoryValue(value, dimensions) {
 }
 
 function emitAccessory(K, components, dimensions, mounts, paint) {
-  const values = fields => fields.map(value => accessoryValue(value, dimensions));
+  const values = (fields, scope = dimensions) => fields.map(value => accessoryValue(value, scope));
   for (const piece of components) {
     if (piece.assembly) {
       for (const instance of piece.instances) {
@@ -195,7 +195,10 @@ function emitAccessory(K, components, dimensions, mounts, paint) {
     } else {
       const target = mounts[piece.mount ?? 'tilt'];
       if (piece.kind === 'decal') {
-        decalFlip(target, piece.decal, ...values(piece.transform), ...values(piece.size), piece.face);
+        const attachment = dimensions.attachments?.[piece.attachment];
+        if (piece.attachment && !attachment) continue;
+        const local = attachment ? { ...dimensions, ...attachment } : dimensions;
+        decalFlip(target, piece.decal, ...values(piece.transform, local), ...values(piece.size, local), piece.face, piece.flip);
       } else {
         const material = piece.material === 'trim-or-dark' ? (paint.trim ? 'paint:trim' : 'stock:dark')
           : piece.material === 'exhaust-shell' ? dimensions.shell : piece.material;
@@ -226,7 +229,9 @@ function addAccessory(K, tilt, paint, part, option, anchors) {
     }
     return;
   }
-  const dimensions = { ...anchor };
+  const dimensions = recipe.anchor === 'flank'
+    ? { ...anchor, attachments: anchors, flankH: anchor.h, flankL: anchor.l }
+    : { ...anchor };
   if (recipe.anchor === 'roof') dimensions.aerialX = anchor.x != null ? anchor.x : (anchor.w || 1) * 0.42;
   if (recipe.anchor === 'rack') {
     dimensions.rackScale = Math.min(1, anchor.w / 1.1);
@@ -247,7 +252,6 @@ function addAccessory(K, tilt, paint, part, option, anchors) {
 function addParts(K, M, P, A) {
   const T = K.on('tilt');
   K.stage = 1;   // tuning parts vanish when the ZEN strips the vehicle
-  const D = (key, cx, cy, cz, w, h, face, flip) => decalFlip(T, key, cx, cy, cz, w, h, face, flip);
   // --- suspension: the body sits lower or higher on its wheels (applied to the tilt group when the rig is built, see instantiate) ---
   A.drop = customization.stance[A.kind]?.[P.stance] ?? 0;
   if (P.spoiler) addAccessory(K, T, M, 'spoiler', P.spoiler, A);
@@ -260,38 +264,7 @@ function addParts(K, M, P, A) {
   // --- chrome / gold / black / pink trim ---
   if (P.chrome && A.chrome) A.chrome(T, { cromo: MAT.chrome, oro: MAT.gold, nero: MAT.black, rosa: PINKM }[P.chrome] || MAT.chrome);
   if (P.exhaust) addAccessory(K, T, M, 'exhaust', P.exhaust, A);
-  // --- stickers (original designs) ---
-  const F = A.flank;
-  if (P.stickers && F) {
-    const sides = (key, y, z, w, h, flip = false) => {
-      D(key, F.x, y, z, w, h, 'x+'); D(key, -F.x, y, z, w, h, 'x-', flip);
-    };
-    const st = P.stickers;
-    if (st === 'palermo') {
-      sides('palermo', F.y, F.z, Math.min(F.l, F.h * 5), Math.min(F.l, F.h * 5) / 5.12);
-      if (A.back) D('palermo', 0, A.back.y, A.back.z, A.back.w, A.back.w / 5.12, 'z-');
-      if (A.top) D('palermo', 0, A.top.y, A.top.z, A.top.l, A.top.l / 5.12, 'y+z');
-    } else if (st === 'rosanero' || st === 'scacchi') {
-      const key = st === 'scacchi' ? 'chequer' : 'stripe', l = F.l, h = l / 9.3;
-      sides(key, F.y - F.h * 0.1, F.z, l, h * 1.3);
-      sides(key, F.y + F.h * 0.12, F.z, l, h * 0.8);
-      if (A.top) for (const sx of [-0.14, 0.14]) D(key, sx, A.top.y, A.top.z, A.top.l, 0.12, 'y+z');
-      if (A.hood) for (const sx of [-0.14, 0.14]) D(key, sx, A.hood.y, A.hood.z, A.hood.l, 0.12, 'y+z');
-    } else if (st === 'trinacria') {
-      const hh = Math.min(F.h * 1.05, F.l / 1.42), ww = hh * 1.42;
-      sides('sun', F.y, F.z, ww, hh);
-      if (A.hood) D('sun', 0, A.hood.y, A.hood.z, 0.7, 0.7 / 1.42, 'y+');
-      if (A.front) D('sun', 0, A.front.y, A.front.z, A.front.w * 1.42, A.front.h, 'z+');
-    } else if (st === 'fiamme') {
-      const w = Math.min(F.l * 0.7, 1.3), hh = w * 0.24, z = F.z + F.l * 0.5 - w * 0.5 - 0.02;
-      sides('flames', F.y - F.h * 0.1, z, w, hh, true);
-    } else if (st === 'numero') {   // a race-number roundel on both flanks, the bonnet and the tail
-      const d = Math.min(F.h * 1.35, F.l * 0.55, 0.5);
-      sides('numero', F.y, F.z, d, d);
-      if (A.hood) D('numero', 0, A.hood.y, A.hood.z, 0.5, 0.5, 'y+');
-      if (A.back) D('numero', 0, A.back.y, A.back.z, Math.min(d, A.back.w * 0.5), Math.min(d, A.back.w * 0.5), 'z-');
-    }
-  }
+  if (P.stickers) addAccessory(K, T, M, 'stickers', P.stickers, A);
   for (const part of portableParts) if (P[part]) addAccessory(K, T, M, part, P[part], A);
   // --- the two endgame upgrades: orange floats and an outboard (drive on the sea), feathered wings (fly) ---
   if (P.swim && A.flank) addFloats(K, T, A);

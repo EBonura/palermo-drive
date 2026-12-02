@@ -106,6 +106,46 @@
         ]
       },
       "parts": {
+        "stickers": {
+          "palermo": {"anchor":"flank","components":[
+            {"kind":"decal","decal":"palermo","face":"x+","transform":["x","y","z"],"size":[["min","l",["mul","h",5]],["div",["min","l",["mul","h",5]],5.12]]},
+            {"kind":"decal","decal":"palermo","face":"x-","transform":[["mul",-1,"x"],"y","z"],"size":[["min","l",["mul","h",5]],["div",["min","l",["mul","h",5]],5.12]]},
+            {"kind":"decal","decal":"palermo","face":"z-","transform":[0,"y","z"],"size":["w",["div","w",5.12]],"attachment":"back"},
+            {"kind":"decal","decal":"palermo","face":"y+z","transform":[0,"y","z"],"size":["l",["div","l",5.12]],"attachment":"top"}
+          ]},
+          "rosanero": {"anchor":"flank","components":[
+            {"kind":"decal","decal":"stripe","face":"x+","transform":["x",["sub","y",["mul","h",0.1]],"z"],"size":["l",["mul",["div","l",9.3],1.3]]},
+            {"kind":"decal","decal":"stripe","face":"x-","transform":[["mul",-1,"x"],["sub","y",["mul","h",0.1]],"z"],"size":["l",["mul",["div","l",9.3],1.3]]},
+            {"kind":"decal","decal":"stripe","face":"x+","transform":["x",["add","y",["mul","h",0.12]],"z"],"size":["l",["mul",["div","l",9.3],0.8]]},
+            {"kind":"decal","decal":"stripe","face":"x-","transform":[["mul",-1,"x"],["add","y",["mul","h",0.12]],"z"],"size":["l",["mul",["div","l",9.3],0.8]]},
+            {"repeat":{"stripeX":[-0.14,0.14]},"components":[{"kind":"decal","decal":"stripe","face":"y+z","transform":["stripeX","y","z"],"size":["l",0.12],"attachment":"top"}]},
+            {"repeat":{"stripeX":[-0.14,0.14]},"components":[{"kind":"decal","decal":"stripe","face":"y+z","transform":["stripeX","y","z"],"size":["l",0.12],"attachment":"hood"}]}
+          ]},
+          "scacchi": {"anchor":"flank","components":[
+            {"kind":"decal","decal":"chequer","face":"x+","transform":["x",["sub","y",["mul","h",0.1]],"z"],"size":["l",["mul",["div","l",9.3],1.3]]},
+            {"kind":"decal","decal":"chequer","face":"x-","transform":[["mul",-1,"x"],["sub","y",["mul","h",0.1]],"z"],"size":["l",["mul",["div","l",9.3],1.3]]},
+            {"kind":"decal","decal":"chequer","face":"x+","transform":["x",["add","y",["mul","h",0.12]],"z"],"size":["l",["mul",["div","l",9.3],0.8]]},
+            {"kind":"decal","decal":"chequer","face":"x-","transform":[["mul",-1,"x"],["add","y",["mul","h",0.12]],"z"],"size":["l",["mul",["div","l",9.3],0.8]]},
+            {"repeat":{"stripeX":[-0.14,0.14]},"components":[{"kind":"decal","decal":"chequer","face":"y+z","transform":["stripeX","y","z"],"size":["l",0.12],"attachment":"top"}]},
+            {"repeat":{"stripeX":[-0.14,0.14]},"components":[{"kind":"decal","decal":"chequer","face":"y+z","transform":["stripeX","y","z"],"size":["l",0.12],"attachment":"hood"}]}
+          ]},
+          "trinacria": {"anchor":"flank","components":[
+            {"kind":"decal","decal":"sun","face":"x+","transform":["x","y","z"],"size":[["mul",["min",["mul","h",1.05],["div","l",1.42]],1.42],["min",["mul","h",1.05],["div","l",1.42]]]},
+            {"kind":"decal","decal":"sun","face":"x-","transform":[["mul",-1,"x"],"y","z"],"size":[["mul",["min",["mul","h",1.05],["div","l",1.42]],1.42],["min",["mul","h",1.05],["div","l",1.42]]]},
+            {"kind":"decal","decal":"sun","face":"y+","transform":[0,"y","z"],"size":[0.7,["div",0.7,1.42]],"attachment":"hood"},
+            {"kind":"decal","decal":"sun","face":"z+","transform":[0,"y","z"],"size":[["mul","w",1.42],"h"],"attachment":"front"}
+          ]},
+          "fiamme": {"anchor":"flank","components":[
+            {"kind":"decal","decal":"flames","face":"x+","transform":["x",["sub","y",["mul","h",0.1]],["sub",["sub",["add","z",["mul","l",0.5]],["mul",["min",["mul","l",0.7],1.3],0.5]],0.02]],"size":[["min",["mul","l",0.7],1.3],["mul",["min",["mul","l",0.7],1.3],0.24]]},
+            {"kind":"decal","decal":"flames","face":"x-","transform":[["mul",-1,"x"],["sub","y",["mul","h",0.1]],["sub",["sub",["add","z",["mul","l",0.5]],["mul",["min",["mul","l",0.7],1.3],0.5]],0.02]],"size":[["min",["mul","l",0.7],1.3],["mul",["min",["mul","l",0.7],1.3],0.24]],"flip":true}
+          ]},
+          "numero": {"anchor":"flank","components":[
+            {"kind":"decal","decal":"numero","face":"x+","transform":["x","y","z"],"size":[["min",["min",["mul","flankH",1.35],["mul","flankL",0.55]],0.5],["min",["min",["mul","flankH",1.35],["mul","flankL",0.55]],0.5]]},
+            {"kind":"decal","decal":"numero","face":"x-","transform":[["mul",-1,"x"],"y","z"],"size":[["min",["min",["mul","flankH",1.35],["mul","flankL",0.55]],0.5],["min",["min",["mul","flankH",1.35],["mul","flankL",0.55]],0.5]]},
+            {"kind":"decal","decal":"numero","face":"y+","transform":[0,"y","z"],"size":[0.5,0.5],"attachment":"hood"},
+            {"kind":"decal","decal":"numero","face":"z-","transform":[0,"y","z"],"size":[["min",["min",["min",["mul","flankH",1.35],["mul","flankL",0.55]],0.5],["mul","w",0.5]],["min",["min",["min",["mul","flankH",1.35],["mul","flankL",0.55]],0.5],["mul","w",0.5]]],"attachment":"back"}
+          ]}
+        },
         "spoiler": {
           "basso": {
             "anchor": "spoil",

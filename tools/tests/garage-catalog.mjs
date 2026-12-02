@@ -24,7 +24,9 @@ assert.equal(catalog.LIVERIES.calessino.find(livery => livery.id === 'rosanero')
 
 const authored = definitions[0];
 assert.deepEqual(catalog.accessoryProfiles, authored.accessoryProfiles);
-assert.equal(Object.values(catalog.accessoryProfiles.parts).reduce((count, variants) => count + Object.keys(variants).length, 0), 20);
+assert.equal(Object.values(catalog.accessoryProfiles.parts).reduce((count, variants) => count + Object.keys(variants).length, 0), 26);
+assert.deepEqual(Object.keys(catalog.accessoryProfiles.parts.stickers).sort(),
+  catalog.PARTS.find(part => part.id === 'stickers').opts.map(option => option.id).sort());
 const rejects = (edit, pattern) => {
   const definition = structuredClone(authored);
   edit(definition.accessoryProfiles);
@@ -32,6 +34,7 @@ const rejects = (edit, pattern) => {
 };
 rejects(profile => { profile.parts.roof.antenna.components[0].points[0][0] = 'unknownMount'; }, /mount parameter/);
 rejects(profile => { profile.assemblies.windscreen.push({ assembly: 'windscreen', instances: [{}] }); }, /cyclic accessory assembly/);
+rejects(profile => { profile.parts.stickers.numero.components[2].attachment = 'spoiler'; }, /invalid sticker attachment/);
 
 stored = { type: 'vespa', cash: -10, liv: { vespa: 'rosso' }, parts: { rims: 'oro', stance: 'alto' } };
 const { garage: versionOne } = await import('../../src/vehicles/garage.js?test-v1');

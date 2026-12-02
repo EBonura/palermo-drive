@@ -13,6 +13,7 @@ export const accessoryArithmetic = Object.freeze({
   sub: (left, right) => left - right,
   mul: (left, right) => left * right,
   div: (left, right) => left / right,
+  min: Math.min,
 });
 
 const accessoryMounts = {
@@ -23,7 +24,10 @@ const accessoryMounts = {
   box: { tail: 'w y z', bag: 'h l x y z' },
   screen: { screen: 'w y z' },
   sub: { sub: 'w h d x y coneRadius coneZ' },
+  stickers: { flank: 'x y z l h flankH flankL' },
 };
+const stickerAttachments = { back: 'y z w', front: 'y z w h', hood: 'y z l', top: 'y z l' };
+const stickerTiles = new Set(['palermo', 'chequer', 'stripe', 'sun', 'flames', 'numero']);
 const accessoryPrimitives = { box: 3, cylinder: 4, 'cylinder-z': 4, sphere: 3, torus: 4 };
 const accessoryMaterials = new Set(['paint:body', 'trim-or-dark', 'stock:alu', 'stock:black', 'stock:chrome',
   'stock:dark', 'stock:glass', 'stock:gold', 'stock:lamp', 'stock:wood']);
@@ -68,10 +72,16 @@ function validateAccessories(profile, parts, fail) {
         if (!parameter(key) || !Array.isArray(steps) || !steps.length || !steps.every(Number.isFinite)) fail(path, 'expected finite repeat steps');
         components(piece.components, new Set([...scope, key]), path + '.components', recipe, stack);
       } else if (piece.kind === 'decal') {
-        validateFields(piece, ['kind', 'decal', 'face', 'transform', 'size'], path, fail);
-        if (piece.decal !== 'taxi' || !['z+', 'z-'].includes(piece.face)) fail(path, 'expected the taxi plate atlas and face');
-        values(piece.transform, scope, path + '.transform', 3);
-        values(piece.size, scope, path + '.size', 2);
+        validateFields(piece, ['kind', 'decal', 'face', 'transform', 'size', 'attachment', 'flip'], path, fail);
+        const { attachment, decal, face, flip } = piece;
+        const sticker = recipe.anchor === 'flank';
+        if (sticker ? !stickerTiles.has(decal) || !['x+', 'x-', 'z+', 'z-', 'y+', 'y+z'].includes(face)
+          : decal !== 'taxi' || !['z+', 'z-'].includes(face)) fail(path, 'unknown decal atlas tile or face');
+        if ((attachment !== undefined && (!sticker || !Object.hasOwn(stickerAttachments, attachment))) ||
+            (flip !== undefined && (!sticker || typeof flip !== 'boolean'))) fail(path, 'invalid sticker attachment or flip');
+        const decalScope = attachment ? new Set([...scope, ...stickerAttachments[attachment].split(' ')]) : scope;
+        values(piece.transform, decalScope, path + '.transform', 3);
+        values(piece.size, decalScope, path + '.size', 2);
       } else {
         const material = piece.material;
         if (!accessoryMaterials.has(material) && !(material === 'exhaust-shell' && recipe.shell) &&
