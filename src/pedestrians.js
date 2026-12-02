@@ -510,6 +510,15 @@ export function createPedestrians(env) {
     // Position; atlas coordinates, size and roll; fade, sun, brightness and depth.
     return [attribute(3), attribute(4), attribute(4)];
   }
+  function spriteWriter([position, appearance, lighting]) {
+    const pos = position.array, A = appearance.array, B = lighting.array;
+    return (index, x, y, z, atlasX, atlasY, size, roll, fade, sunlight, brightness, depth) => {
+      const p = index * 3, a = index * 4;
+      pos[p] = x; pos[p + 1] = y; pos[p + 2] = z;
+      A[a] = atlasX; A[a + 1] = atlasY; A[a + 2] = size; A[a + 3] = roll;
+      B[a] = fade; B[a + 1] = sunlight; B[a + 2] = brightness; B[a + 3] = depth;
+    };
+  }
   function spriteMesh(name, material, renderOrder, [position, appearance, lighting]) {
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(quadPos, 3));
@@ -526,7 +535,7 @@ export function createPedestrians(env) {
     scene.add(mesh);
     return mesh;
   }
-  const crowdBuffers = spriteBuffers(CAP), [aPos, aA, aB] = crowdBuffers;
+  const crowdBuffers = spriteBuffers(CAP), writeCrowdSprite = spriteWriter(crowdBuffers);
   const spriteMat = new THREE.ShaderMaterial({
     fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { mapFar: { value: atlas.far }, mapNear: { value: atlas.near }, uFarSz: { value: farSz }, uNearSz: { value: new THREE.Vector2(atlas.nearW, atlas.nearH) }, uPx: { value: PX },
@@ -919,16 +928,15 @@ export function createPedestrians(env) {
   }
 
   function writeChairs(n, cpx, cpz, fadeStart) {
-    const pos = aPos.array, A = aA.array, B = aB.array; let k = 0;
+    let k = 0;
     for (const c of chairs) {
       const i = n + k; if (i >= CAP) break; k++;
       const dxc = cpx - c.x, dzc = cpz - c.z, dist = hyp2(dxc, dzc) || 1;
       const dir = spriteDirection(c.th, dxc, dzc, dist);
       const u = clamp((c.t - 0.3) / 0.6, 0, 1), tip = c.keep ? 0 : u * u * (3 - 2 * u) * 1.15 * c.rd;     // tips over after the rider bolts
-      pos[i * 3] = c.x; pos[i * 3 + 1] = c.y; pos[i * 3 + 2] = c.z;
       const chairPose = hyp2(c.vx, c.vz) > 0.15 ? evaluateCharacterAnimation('walk', c.ph, 1, animScratch).frame : evaluateCharacterAnimation('idle', 0, 0, animScratch).frame;
-      lodPick(CHAIRV, dir, chairPose, dist, 1, false); A[i * 4] = lodX; A[i * 4 + 1] = lodY; A[i * 4 + 2] = 1; A[i * 4 + 3] = tip;
-      B[i * 4] = clamp((fadeStart - dist) / 16, 0, 1); B[i * 4 + 1] = c.sh; B[i * 4 + 2] = 1; B[i * 4 + 3] = 0;
+      lodPick(CHAIRV, dir, chairPose, dist, 1, false);
+      writeCrowdSprite(i, c.x, c.y, c.z, lodX, lodY, 1, tip, clamp((fadeStart - dist) / 16, 0, 1), c.sh, 1, 0);
     }
     return k;
   }
@@ -1169,7 +1177,7 @@ export function createPedestrians(env) {
     cam = cam || camera; cam.updateMatrixWorld(); viewWedge(cam);
     const R = quality.R;
     // write the instance buffers
-    const pos = aPos.array, A = aA.array, B = aB.array, n = N.n;
+    const n = N.n;
     const cpx = cam.position.x, cpz = cam.position.z, fadeStart = R + 12;
     let w = 0;
     for (let i = 0; i < n; i++) {
@@ -1177,7 +1185,6 @@ export function createPedestrians(env) {
       if (!inWedge(x, Y[i] + HOP[i], z)) continue;
       const dxc = cpx - x, dzc = cpz - z, dist = hyp2(dxc, dzc) || 1;
       if (dist > fadeStart) continue;   // (faded out)
-      pos[w * 3] = x; pos[w * 3 + 1] = Y[i] + HOP[i]; pos[w * 3 + 2] = z;
       let dir, pose;
       if (st >= FLY) { dir = 0; pose = st === FLY ? 1 : 0; }
       else {
@@ -1188,14 +1195,14 @@ export function createPedestrians(env) {
       }
       lodSee = dxc * camFwdX + dzc * camFwdZ < 0;
       lodPick(VAR[i], dir, pose, dist, SIZE[i], NEARF[i]); NEARF[i] = lodNear;
-      A[w * 4] = lodX; A[w * 4 + 1] = lodY; A[w * 4 + 2] = SIZE[i]; A[w * 4 + 3] = ROLL[i];
       const fade = clamp((fadeStart - dist) / 16, 0, 1) * clamp(AGE[i] / 0.8, 0, 1) * (LEAVE[i] >= 0 ? Math.max(0, LEAVE[i]) : 1);
-      B[w * 4] = fade; B[w * 4 + 1] = SHC[i] * (1 - nightK); B[w * 4 + 2] = BRI[i]; B[w * 4 + 3] = 0;   // iB.w every frame: the slots shift as people come and go, and one a bather had last frame would sink this one to the neck (and clip it)
-      w++;
+      writeCrowdSprite(w++, x, Y[i] + HOP[i], z, lodX, lodY, SIZE[i], ROLL[i], fade, SHC[i] * (1 - nightK), BRI[i], 0);
     }
     const nc = writeChairs(w, cpx, cpz, fadeStart), nb = writeBeach(w + nc, cpx, cpz, fadeStart), all = w + nc + nb;
     // only the part in use goes to the GPU
-    if (all > 0) { aPos.clearUpdateRanges(); aA.clearUpdateRanges(); aB.clearUpdateRanges(); aPos.addUpdateRange(0, all * 3); aA.addUpdateRange(0, all * 4); aB.addUpdateRange(0, all * 4); aPos.needsUpdate = aA.needsUpdate = aB.needsUpdate = true; }
+    if (all > 0) for (const attr of crowdBuffers) {
+      attr.clearUpdateRanges(); attr.addUpdateRange(0, all * attr.itemSize); attr.needsUpdate = true;
+    }
     sprites.geometry.instanceCount = shadows.geometry.instanceCount = all;
   }
 
@@ -1338,11 +1345,11 @@ export function createPedestrians(env) {
     return true;
   }
   const attOut = { x: 0, y: 0, z: 0, th: 0 }, scriptOrder = [];
+  const writeScriptedSprite = spriteWriter([sPos, sA, sB]);
   function updateScripted(dt, cam) {
     dt = clamp(dt, 0, 0.05); scriptClock += dt;
     const cpx = cam.position.x, cpz = cam.position.z;
     if (!scripted.size) { sSprites.geometry.instanceCount = sShadows.geometry.instanceCount = 0; sShow(false, false); return; }
-    const sp = sPos.array, sa = sA.array, sb = sB.array;
     let k = 0;
     const order = scriptOrder; order.length = 0;
     for (const c of scripted.values()) {
@@ -1373,15 +1380,14 @@ export function createPedestrians(env) {
       const dxc = cpx - c.x, dzc = cpz - c.z, dist = hyp2(dxc, dzc) || 1;
       let y = seatedNow ? c.hipY - (leg - 1) * PX * c.size : (c.att ? c.hipY : c.y);
       if (c.bounce && !c.att) y += Math.abs(Math.sin(scriptClock * 6 + c.id)) * 0.16;
-      sp[i * 3] = c.x; sp[i * 3 + 1] = y; sp[i * 3 + 2] = c.z;
       const dir = spriteDirection(c.th, dxc, dzc, dist);
       let pose = evaluateCharacterAnimation('idle', lodClock, 0, animScratch).frame;
       if (c.state === 'walk') { pose = evaluateCharacterAnimation('walk', c.ph, 1, animScratch).frame; }
       if (c.sit && VARIANTS[c.v].sit) pose = c.drinking && VARIANTS[c.v].drink && ((lodClock + c.id * 2.31) % 6.1) < 1.7 ? POSE_SIT_SIP : evaluateCharacterAnimation('sit', lodClock, 0, animScratch).frame;
       else if (c.drinking && pose === 0 && VARIANTS[c.v].drink && ((lodClock + c.id * 2.31) % 6.1) < 1.7) pose = 5;
       lodSee = dxc * camFwdX + dzc * camFwdZ < 0;
-      lodPick(c.v, dir, pose, dist, c.size, c.nr); c.nr = lodNear; sa[i * 4] = lodX; sa[i * 4 + 1] = lodY; sa[i * 4 + 2] = c.size; sa[i * 4 + 3] = 0;
-      sb[i * 4] = 1; sb[i * 4 + 1] = 0.8 * (1 - nightK); sb[i * 4 + 2] = 1; sb[i * 4 + 3] = seatedNow ? (GROUND + leg - 1.3) / CELL_H : 0;
+      lodPick(c.v, dir, pose, dist, c.size, c.nr); c.nr = lodNear;
+      writeScriptedSprite(i, c.x, y, c.z, lodX, lodY, c.size, 0, 1, 0.8 * (1 - nightK), 1, seatedNow ? (GROUND + leg - 1.3) / CELL_H : 0);
     }
     sPos.needsUpdate = sA.needsUpdate = sB.needsUpdate = true;
     sSprites.geometry.instanceCount = k; sShadows.geometry.instanceCount = standing; sShow(k > 0, standing > 0);
@@ -1552,7 +1558,7 @@ export function createPedestrians(env) {
   const nearRecDist = (x, z) => nearBeach(x, z, BWATER + 2);
   // the instances after the crowd's and the chairs': bathers, then the splash rings (a ring without a sprite: the sprite is made too small to see)
   function writeBeach(n, cpx, cpz, fadeStart) {
-    const pos = aPos.array, A = aA.array, B = aB.array; let k = 0;
+    let k = 0;
     for (const b of bathers) {
       const i = n + k; if (i >= CAP - 14) break; k++;
       const dxc = cpx - b.x, dzc = cpz - b.z, dist = hyp2(dxc, dzc) || 1, wet = b.water;
@@ -1563,19 +1569,17 @@ export function createPedestrians(env) {
         pose = b.kind === 3 ? evaluateCharacterAnimation('sit', lodClock, 0, animScratch).frame : b.st === 1 || b.jump >= 0 ? 1 : b.kind >= 1 ? evaluateCharacterAnimation('walk', b.ph, 1, animScratch).frame : evaluateCharacterAnimation('idle', lodClock, 0, animScratch).frame;
       }
       const bob = wet && b.st < 2 ? Math.sin(b.bob * (b.kind === 2 ? 2.6 : 1.5)) * (b.kind === 2 ? 0.07 : 0.03) : 0, lift = b.hop, de = b.st < 2 ? b.depth + bob - lift : 0.001 - lift;   // de: metres of the figure under the water
-      pos[i * 3] = b.x; pos[i * 3 + 1] = wet ? SEA_Y : b.y + lift; pos[i * 3 + 2] = b.z;
       lodSee = dxc * camFwdX + dzc * camFwdZ < 0;
       lodPick(b.v, dir, pose, dist, b.size, b.nr); b.nr = lodNear;
-      A[i * 4] = lodX; A[i * 4 + 1] = lodY; A[i * 4 + 2] = b.size; A[i * 4 + 3] = b.roll;
       const fade = clamp((fadeStart - dist) / 16, 0, 1) * clamp(b.age / 1, 0, 1) * (b.leave >= 0 ? Math.max(0, b.leave) : 1);
-      B[i * 4] = fade; B[i * 4 + 1] = (wet ? 0.8 : 0.6) * (1 - nightK); B[i * 4 + 2] = 1; B[i * 4 + 3] = wet ? -(10 + de) : 0;
+      writeCrowdSprite(i, b.x, wet ? SEA_Y : b.y + lift, b.z, lodX, lodY, b.size, b.roll,
+        fade, (wet ? 0.8 : 0.6) * (1 - nightK), 1, wet ? -(10 + de) : 0);
     }
     for (const s of splashes) {
       const i = n + k; if (i >= CAP) break; k++;
       const u = s.t / 1.3, dist = hyp2(cpx - s.x, cpz - s.z);
-      pos[i * 3] = s.x; pos[i * 3 + 1] = SEA_Y; pos[i * 3 + 2] = s.z;
-      A[i * 4] = 0; A[i * 4 + 1] = 0; A[i * 4 + 2] = 0.0001; A[i * 4 + 3] = 0;
-      B[i * 4] = clamp((fadeStart - dist) / 16, 0, 1) * (1 - u) * 0.9; B[i * 4 + 1] = 0; B[i * 4 + 2] = (0.5 + 2.2 * u) * s.r; B[i * 4 + 3] = -10;
+      writeCrowdSprite(i, s.x, SEA_Y, s.z, 0, 0, 0.0001, 0,
+        clamp((fadeStart - dist) / 16, 0, 1) * (1 - u) * 0.9, 0, (0.5 + 2.2 * u) * s.r, -10);
     }
     return k;
   }
@@ -1613,13 +1617,12 @@ export function createPedestrians(env) {
     const g = mesh.geometry;
     mesh.visible = false;
     const cast = []; for (const id of ids) for (const vi of variantsOf(id)) cast.push(vi);
-    const P = p.array, A = a.array, B = b.array;
+    const write = spriteWriter(buffers);
     return { n, cast,
       put(i, x, y, z, v, th, pose, size) {
         const dxc = camera.position.x - x, dzc = camera.position.z - z, dist = hyp2(dxc, dzc) || 1;
         lodSee = false; lodPick(v, spriteDirection(th, dxc, dzc, dist), pose, dist, size, false);
-        P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; A[i * 4] = lodX; A[i * 4 + 1] = lodY; A[i * 4 + 2] = size; A[i * 4 + 3] = 0;
-        B[i * 4] = 1; B[i * 4 + 1] = 0.6 * (1 - nightK); B[i * 4 + 2] = 1; B[i * 4 + 3] = 0;
+        write(i, x, y, z, lodX, lodY, size, 0, 1, 0.6 * (1 - nightK), 1, 0);
       },
       show(count) { g.instanceCount = count; mesh.visible = count > 0; p.needsUpdate = a.needsUpdate = b.needsUpdate = true; },
       dispose() { scene.remove(mesh); g.dispose(); } };
