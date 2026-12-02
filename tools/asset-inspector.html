@@ -25,13 +25,17 @@
   <h1>Palermo Drive Asset Inspector</h1>
   <label>Asset <select id="asset"></select></label>
   <label>Variant <select id="variant"></select></label>
+  <label><input id="mesh-visible" type="checkbox" checked> Mesh</label>
   <label><input id="colliders" type="checkbox" checked> Colliders</label>
   <label><input id="bounds" type="checkbox"> Bounds</label>
+  <label><input id="wireframe" type="checkbox"> Wireframe</label>
+  <label><input id="normals" type="checkbox"> Normals</label>
   <button id="export" type="button">Export resolved JSON</button>
   <main>
     <div id="preview" aria-label="Interactive 3D asset preview"></div>
     <section aria-label="Asset data">
       <div id="metadata" role="status">Loading asset catalog</div>
+      <pre id="wcf-validation" aria-label="Geometry validation report" hidden></pre>
       <form id="architecture-parameters" hidden>
         <div id="parameter-fields" hidden>
           <label for="parameter-values">Parameter defaults (JSON)</label>

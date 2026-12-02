@@ -2,6 +2,9 @@
 // are metres; the player's vertical placement is handled by the world terrain.
 // The cap limits depenetration from a vehicle that has just driven into a player.
 import { PLAYER_CONTROLLER } from './player-controller.js';
+import { resolveCircleObb2D, createCollisionScratch } from './physics/collision-foundation.js';
+
+const _footScratch = createCollisionScratch();
 
 export const FOOT_RADIUS = PLAYER_CONTROLLER.actor.colliderRadius;
 export const FOOT_MAX_PUSH = PLAYER_CONTROLLER.collision.maxCorrection;
@@ -26,20 +29,14 @@ export function footBlocksVehicleStep(p, v, x, z, heading) {
 // Returns true on overlap. In query mode the point is left untouched; otherwise
 // it is projected out along the nearest face or corner, allowing wall sliding.
 export function footBox(p, x, z, heading, length, width, radius = FOOT_RADIUS, query = false, maxPush = FOOT_MAX_PUSH) {
-  const sn = Math.sin(heading), cs = Math.cos(heading), dx = p.x - x, dz = p.z - z;
-  const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
-  const hx = Math.max(0, width * 0.5), hz = Math.max(0, length * 0.5);
-  const qx = Math.max(-hx, Math.min(hx, lx)), qz = Math.max(-hz, Math.min(hz, lz));
-  let nx = lx - qx, nz = lz - qz, d = Math.hypot(nx, nz), penetration;
-  if (d > 1e-9) {
-    if (d >= radius) return false;
-    nx /= d; nz /= d; penetration = radius - d;
-  } else {
-    const sideX = hx - Math.abs(lx), sideZ = hz - Math.abs(lz);
-    if (sideX < sideZ) { nx = lx < 0 ? -1 : 1; nz = 0; penetration = radius + sideX; }
-    else { nx = 0; nz = lz < 0 ? -1 : 1; penetration = radius + sideZ; }
+  if (!resolveCircleObb2D(p.x, p.z, radius, x, z, heading, length, width, _footScratch)) {
+    return false;
   }
-  if (!query) { const push = Math.min(maxPush, penetration); p.x += (nx * cs + nz * sn) * push; p.z += (-nx * sn + nz * cs) * push; }
+  if (!query) {
+    const push = Math.min(maxPush, _footScratch.pen);
+    p.x += _footScratch.nx * push;
+    p.z += _footScratch.nz * push;
+  }
   return true;
 }
 

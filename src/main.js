@@ -24,6 +24,13 @@ import { InputEngine } from './input/index.js';
 import { createTraffic } from './traffic.js';
 import { createParkedTwoWheelers } from './vehicles/parked-two-wheelers.js';
 import { footBox, collideFootTraffic, FOOT_RADIUS } from './foot-collisions.js';
+import {
+  createCollisionScratch,
+  resolveCircleSegment2D,
+  sweepCircleSegment2D,
+  segmentIntersect2D,
+  closestPointOnSegment2D,
+} from './physics/collision-foundation.js';
 import { advanceFootMotion, PLAYER_CONTROLLER } from './player-controller.js';
 import { createVehiclePrompt } from './vehicles/vehicle-prompt.js';
 import { createInteractionEngine } from './interaction-engine.js';
@@ -205,10 +212,10 @@ for (const r of D.roads) {
 world = createWorld({ scene, camera, renderer, ctx, walls2d, streets, roadVerts, DRIVABLE, isViewHidden: () => game.noRender });
 propsApi.attachWorld?.(world); // street props are built per tile as it reaches full detail (src/props.js)
 
+const _walkScratch = createCollisionScratch();
 function closestOnSeg(px, pz, s) {
-  const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz;
-  const t = l2 ? Math.max(0, Math.min(1, ((px - s[0]) * dx + (pz - s[1]) * dz) / l2)) : 0;
-  return [s[0] + dx * t, s[1] + dz * t];
+  closestPointOnSegment2D(px, pz, s[0], s[1], s[2], s[3], _walkScratch);
+  return [_walkScratch.qx, _walkScratch.qz];
 }
 
 const keys = {};
@@ -328,10 +335,17 @@ function safeExitPoint() {
     if (Math.abs(floor - here) > 0.65) continue;
     if (!clearVehicleApproach(x, z, null, 'own')) continue;
     let blocked = false;
-    walls2d.query(x - FOOT_RADIUS, z - FOOT_RADIUS, x + FOOT_RADIUS, z + FOOT_RADIUS, wall => {
+    const minX = Math.min(car.x, x) - FOOT_RADIUS, maxX = Math.max(car.x, x) + FOOT_RADIUS;
+    const minZ = Math.min(car.z, z) - FOOT_RADIUS, maxZ = Math.max(car.z, z) + FOOT_RADIUS;
+    walls2d.query(minX, minZ, maxX, maxZ, wall => {
+      if (blocked) return;
       if (wall.lv !== undefined && Math.abs(here - wall.lv) > 2.6) return;
-      const q = closestOnSeg(x, z, wall); if (Math.hypot(q[0] - x, q[1] - z) < FOOT_RADIUS) blocked = true;
+      if (resolveCircleSegment2D(x, z, FOOT_RADIUS, wall, _walkScratch) ||
+          segmentIntersect2D(car.x, car.z, x, z, wall[0], wall[1], wall[2], wall[3], _walkScratch)) {
+        blocked = true;
+      }
     });
+    if (!blocked && world?.insideSolidBuilding?.(x, z, floor)) blocked = true;
     if (blocked || abandonedVehicles.some(v => (!Number.isFinite(v.pose.y) || Math.abs(v.pose.y - here) <= 2.6) && insideVehicle(x, z, v, FOOT_RADIUS))) continue;
     const probe = { x, z, footY: floor };
     if (collideFootTraffic(probe, traffic.vehicles, FOOT_RADIUS, true, traffic.vehicleY) || propsApi.collideFoot?.(probe, FOOT_RADIUS, true)) continue;
@@ -727,17 +741,55 @@ function walkPhysics(dt) {
   const collisionStart = footPerf ? performance.now() : 0;
   const ox = car.x, oz = car.z;
   const oldFloor = groundY(ox, oz) + (car.deck || 0);
-  const nx = car.x + car.vx * dt, nz = car.z + car.vz * dt;
-  let px = nx, pz = nz;
-  walls2d.query(nx - FOOT_RADIUS, nz - FOOT_RADIUS, nx + FOOT_RADIUS, nz + FOOT_RADIUS, s => {
-    if (s.lv !== undefined && Math.abs(oldFloor - s.lv) > 2.6) return;
-    const [qx, qz] = closestOnSeg(px, pz, s), dx = px - qx, dz = pz - qz, d = Math.hypot(dx, dz);
-    if (d < FOOT_RADIUS) {
-      const ex = s[2] - s[0], ez = s[3] - s[1], el = Math.hypot(ex, ez) || 1;
-      const ux = d > 1e-4 ? dx / d : -ez / el, uz = d > 1e-4 ? dz / d : ex / el, push = FOOT_RADIUS - d;
-      px += ux * push; pz += uz * push;
+  // Substep pedestrian horizontal displacement so high sprint speeds / low FPS cannot tunnel thin walls or clip diagonal corners.
+  const totalDx = car.vx * dt, totalDz = car.vz * dt;
+  const stepDist = Math.hypot(totalDx, totalDz);
+  const substeps = Math.max(1, Math.min(8, Math.ceil(stepDist / 0.16)));
+  const subDx = totalDx / substeps, subDz = totalDz / substeps;
+  let px = ox, pz = oz;
+  for (let sub = 0; sub < substeps; sub++) {
+    const startX = px, startZ = pz;
+    let cx = px + subDx, cz = pz + subDz;
+    const minX = Math.min(startX, cx) - FOOT_RADIUS - 0.05;
+    const maxX = Math.max(startX, cx) + FOOT_RADIUS + 0.05;
+    const minZ = Math.min(startZ, cz) - FOOT_RADIUS - 0.05;
+    const maxZ = Math.max(startZ, cz) + FOOT_RADIUS + 0.05;
+    // Continuous sweep check prevents thin-segment crossing in a single step
+    let bestToi = 2, bestNx = 0, bestNz = 0;
+    walls2d.query(minX, minZ, maxX, maxZ, s => {
+      if (s.lv !== undefined && Math.abs(oldFloor - s.lv) > 2.6) return;
+      if (sweepCircleSegment2D(startX, startZ, cx - startX, cz - startZ, FOOT_RADIUS, s, _walkScratch) && _walkScratch.toi > 0 && _walkScratch.toi < bestToi) {
+        bestToi = _walkScratch.toi;
+        bestNx = _walkScratch.nx;
+        bestNz = _walkScratch.nz;
+      }
+    });
+    if (bestToi <= 1) {
+      const hitX = startX + (cx - startX) * Math.max(0, bestToi - 0.005);
+      const hitZ = startZ + (cz - startZ) * Math.max(0, bestToi - 0.005);
+      const remX = cx - hitX, remZ = cz - hitZ;
+      const vn = remX * bestNx + remZ * bestNz;
+      if (vn < 0) {
+        cx = hitX + (remX - bestNx * vn);
+        cz = hitZ + (remZ - bestNz * vn);
+      }
     }
-  });
+    // Two-pass discrete relaxation cleanly handles internal/concave corners without directional oscillation
+    for (let iter = 0; iter < 2; iter++) {
+      walls2d.query(cx - FOOT_RADIUS, cz - FOOT_RADIUS, cx + FOOT_RADIUS, cz + FOOT_RADIUS, s => {
+        if (s.lv !== undefined && Math.abs(oldFloor - s.lv) > 2.6) return;
+        if (resolveCircleSegment2D(cx, cz, FOOT_RADIUS, s, _walkScratch)) {
+          cx += _walkScratch.nx * _walkScratch.pen;
+          cz += _walkScratch.nz * _walkScratch.pen;
+          hooks.onContact?.('foot-wall', cx, oldFloor, cz, _walkScratch.nx, _walkScratch.nz, _walkScratch.pen);
+        }
+      });
+    }
+    if (world?.insideSolidBuilding?.(cx, cz, oldFloor)) {
+      break;
+    }
+    px = cx; pz = cz;
+  }
   const terrainAtCandidate = groundY(px, pz);
   const candidateLevel = hooks.level?.(px, pz, oldFloor + PLAYER_CONTROLLER.movement.maxStepHeight);
   const candidateFloor = Number.isFinite(candidateLevel) ? candidateLevel : terrainAtCandidate + (car.deck || 0);
@@ -931,7 +983,7 @@ function showKeyHint() {
   setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 700); }, 4500);
 }
 const params = new URLSearchParams(location.search);
-if (params.has('footdebug')) import('./foot-debug.js').then(m => { footDebug = m.createFootDebug({ scene, groundY, props: propsApi, camera }); }).catch(e => console.warn('[footdebug]', e));
+if (params.has('footdebug') || params.has('colldebug')) import('./foot-debug.js').then(m => { footDebug = m.createFootDebug({ scene, groundY, props: propsApi, camera, walls2d, world, hooks }); }).catch(e => console.warn('[footdebug]', e));
 if (params.has('bench')) try { performance.setResourceTimingBufferSize(4000); } catch (e) { /* the default of 250 files then */ }   // the bench reads the browser's record of every file to say what the loading was spent on
 horn = createHorn({ keys, input, car, getVolume: () => game.settings.volume ?? 0.8 });
 // Game audio starts inside the user's tap: the shell dispatches 'pd-gesture' on the title tap, Drive and Resume (src/ui.js gesture(), which also calls vehicle.unlockAudio; the radio listens to the event too),
@@ -1051,6 +1103,7 @@ if (world) world.hurry = 2;   // 2: the long build budget of the first loading s
   loadingUp = false;
   titleT0 = performance.now(); el.classList.add('out'); setTimeout(() => el.remove(), 500);
   prewarmAudio(1);   // one spare audio context: the first one the page makes opens the audio device (100 to 200 ms, the rest are about 1 ms), so it is made here and not in the first tap (src/audio-recover.js). Not before the lift: that would hold the first screen back
+  if (params.get('warm') !== 'off') { game.warm?.setAsync?.(true); vehicle.prewarmCockpit?.(renderer); }
 })();
 let last = performance.now(), acc = 0, rotHeld = false;
 const STEP = 1 / 120;

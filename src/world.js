@@ -17,6 +17,7 @@
 // so the loading screen and the start transition lift as soon as the view is complete instead of waiting for the whole ring.
 import * as THREE from 'three';
 import { D, hooks, groundY, inNear, boundedRing, pairs, signedArea, inPoly, canvasTex, weld, SegmentBuckets } from './core.js';
+import { signedAreaFlat2D, SpatialQueryAdapter } from './physics/collision-foundation.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from './streets.js';
 import * as workPool from './work-pool.js';
 import { PALETTE, PV_C, PV_M, RF_M, chamfer, inFlat, paintRoadEdge, pavingRaster, roadAt, sampleField, smooth, terrainBuffers, wallDensity } from './terrain-task.js';
@@ -863,23 +864,40 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function* registerPhysics(t) {
     const d = t.data;
     const roofs = t.roofs = new Map(), tops = new Map();   // roofs: cell -> records; tops: building id -> highest roof
-    const addRing = (flat, top) => {
+    const addRing = (flat, top, isHole = false, buildingId = null) => {
+      if (!flat || flat.length < 6) return;
+      const sa = signedAreaFlat2D(flat);
+      if (Math.abs(sa) < 1e-4) return;
+      const sign = (sa >= 0 ? 1 : -1) * (isHole ? -1 : 1);
       const p = pairs(flat);
-      for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], seg = [a[0], a[1], b[0], b[1]]; seg.top = top; wallGrid.addSeg(t.k, seg, a[0], a[1], b[0], b[1]); }
+      for (let i = 0; i < p.length; i++) {
+        const a = p[i], b = p[(i + 1) % p.length];
+        const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+        if (len < 0.01) continue;
+        const seg = [a[0], a[1], b[0], b[1]];
+        seg.top = top;
+        seg.nx = (dz / len) * sign;
+        seg.nz = (-dx / len) * sign;
+        seg.bld = buildingId;
+        wallGrid.addSeg(t.k, seg, a[0], a[1], b[0], b[1]);
+      }
     };
     // city landmarks may swap a footprint's walls for their own (the stadium's gate, the Politeama railing)
     const lms = cityIn(t).concat(CENTRO_LANDMARKS.filter(l => Math.floor(l.x / T) === t.i && Math.floor(l.z / T) === t.j)), drop = new Set(lms.flatMap(l => l.dropWalls || []));   // (the centro landmarks only bring walls: their models are built by lmJob)
     for (const b of d.buildings) {
+      const solidWall = !drop.has(b.id) && !b.yb;
       const rt = b.yb ? [] : roofTops(b, d);
       let top = -1e9; for (const [flat, h] of rt) {
         top = Math.max(top, h);
         let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < flat.length; i += 2) { x0 = Math.min(x0, flat[i]); x1 = Math.max(x1, flat[i]); z0 = Math.min(z0, flat[i + 1]); z1 = Math.max(z1, flat[i + 1]); }
-        const rec = { x0, z0, x1, z1, flat, holes: b.holes, h: h - 0.9 };   // 0.9: the parapet; a flat roof is walked on under it
+        const rec = { x0, z0, x1, z1, flat, holes: b.holes, h: h - 0.9, top: h, solid: solidWall, id: b.id };   // 0.9: the parapet; a flat roof is walked on under it
         for (let ix = Math.floor(x0 / RC); ix <= Math.floor(x1 / RC); ix++) for (let iz = Math.floor(z0 / RC); iz <= Math.floor(z1 / RC); iz++) { const k = rk(ix, iz); let a = roofs.get(k); if (!a) roofs.set(k, a = []); a.push(rec); }
       }
       tops.set(b.id, top);
-      if (drop.has(b.id) || b.yb) { if (sliceOver()) yield; continue; }
-      addRing(b.p, top); if (b.holes) b.holes.forEach(h => addRing(h, top)); if (sliceOver()) yield;
+      if (!solidWall) { if (sliceOver()) yield; continue; }
+      addRing(b.p, top, false, b.id);
+      if (b.holes) b.holes.forEach(h => addRing(h, top, true, b.id));
+      if (sliceOver()) yield;
     }
     for (const l of lms) { let top = -1e9; for (const id of l.dropWalls || []) top = Math.max(top, tops.get(id) ?? -1e9); for (const w of l.walls || []) { w.top = top > -1e9 ? top : groundY(w[0], w[1]) + 25; wallGrid.addSeg(t.k, w, w[0], w[1], w[2], w[3]); } }
     for (const r of d.roads) {
@@ -894,7 +912,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.phys = true;
   }
   function unregisterPhysics(t) {
-    if (!t.phys) return;
+    const hasPendingSegs = wallGrid.byTile.has(t.k) || nameGrid.byTile.has(t.k);
+    if (!t.phys && !hasPendingSegs) return;
     t.roofs = null;
     wallGrid.removeTile(t.k); nameGrid.removeTile(t.k);
     let w = 0; for (let r = 0; r < roadVerts.length; r++) if (roadVerts[r].t !== t.k) roadVerts[w++] = roadVerts[r];
@@ -1736,6 +1755,39 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       return best;
     },
     detailAt(x, z) { const t = tiles.get(nk(Math.floor(x / T), Math.floor(z / T))); return t !== undefined && t.lod === 2 && t.phys ? 2 : t !== undefined ? t.lod : 0; },
+    // True when (x, z, yRef) lies strictly inside a registered solid building footprint below roof deck elevation (excludes courtyards & portals).
+    insideSolidBuilding(x, z, yRef = -1e9) {
+      const ti0 = Math.floor(x / T), tj0 = Math.floor(z / T);
+      const lx = x - ti0 * T, lz = z - tj0 * T;
+      const dti = lx < 28 ? -1 : lx > T - 28 ? 1 : 0;
+      const dtj = lz < 28 ? -1 : lz > T - 28 ? 1 : 0;
+      const cellKey = rk(Math.floor(x / RC), Math.floor(z / RC));
+      for (let ox = 0; ox <= Math.abs(dti); ox++) {
+        for (let oz = 0; oz <= Math.abs(dtj); oz++) {
+          const t = tiles.get(nk(ti0 + ox * dti, tj0 + oz * dtj));
+          if (t === undefined || !t.phys || !t.roofs) continue;
+          const a = t.roofs.get(cellKey);
+          if (a === undefined) continue;
+          for (let i = 0; i < a.length; i++) {
+            const r = a[i];
+            if (!r.solid || x < r.x0 || x > r.x1 || z < r.z0 || z > r.z1) continue;
+            if (yRef >= r.h - 0.35) continue;
+            if (!inFlat(r.flat, x, z)) continue;
+            if (r.holes) { let hole = false; for (const h of r.holes) if (inFlat(h, x, z)) { hole = true; break; } if (hole) continue; }
+            return true;
+          }
+        }
+      }
+      return false;
+    },
+    wallGrid,
+    createSpatialQuery: (propGrid = null) => new SpatialQueryAdapter({
+      segmentBuckets: wallGrid,
+      cellGrid: propGrid,
+      cellSize: 8,
+      cellKeyFn: (ix, iz) => (ix + 4096) * 8192 + (iz + 4096),
+      terrainSampler: groundY,
+    }),
     // Dry land per the manifest coastline (the baked D.land only covers the centro). False until the manifest is in.
     isLand(x, z) {
       if (!landPoly) return false;
@@ -1785,7 +1837,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       for (const t of tiles.values()) if (!t.task && !t.dead) ensureTask(t);
       if (tele) {
         const t = tiles.get(nk(Math.floor(tele.x / T), Math.floor(tele.z / T)));
-        if (t && t.lod === 2) { const d = tele.done; tele = null; d && d(); }
+        if (t && t.lod === 2 && t.phys) { const d = tele.done; tele = null; d && d(); }
       }
       if (hills) { hills.refresh(far.hidden, far.holeVer); if (hills.ver !== hillsVer) { hillsVer = hills.ver; for (const c of far.chunks.values()) c.dirty = true; } }
       farUpdate();

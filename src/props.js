@@ -70,6 +70,35 @@ furniture.register(MB, C, (key, geo, material) => {
   MODELS[key] = { geo, mat: material.surface ?? (material.detailShading ? 'tree' : material.dbl ? 'dbl' : 'std'), tint: material.tint, base: key.split(':')[0] };
 });
 
+// Non-destructive runtime OBB / compound OBB footprints derived from model bounds for rotated & elongated street props.
+const PROP_OBBS = Object.create(null);
+const OBB_ELIGIBLE_KINDS = new Set(['solid', 'object', 'bin', 'bend']);
+// Shelters preserve walkable interior front space while solidifying back glass + bench cleanly.
+PROP_OBBS.shelter = [
+  { ox: 0, oz: -0.475, W: 2.74, L: 0.08 },
+  { ox: 0, oz: -0.225, W: 1.62, L: 0.36 },
+];
+for (const [key, m] of Object.entries(MODELS)) {
+  if (PROP_OBBS[key]) continue;
+  const sp = furniture.colliders[key];
+  if (!sp || !OBB_ELIGIBLE_KINDS.has(sp.kind)) continue;
+  const geo = m?.geo;
+  if (!geo?.attributes?.position) continue;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  if (!bb) continue;
+  const w = bb.max.x - bb.min.x, l = bb.max.z - bb.min.z;
+  const aspect = Math.max(w, l) / Math.max(0.05, Math.min(w, l));
+  if (aspect >= 1.45 && Math.max(w, l) >= 0.75) {
+    PROP_OBBS[key] = [{
+      ox: (bb.min.x + bb.max.x) * 0.5,
+      oz: (bb.min.z + bb.max.z) * 0.5,
+      W: Math.max(0.12, w),
+      L: Math.max(0.12, l),
+    }];
+  }
+}
+
 const billboardModel = furniture.registry.get('billboard').geometry;
 
 // ------------------------------------------------------------------ materials / instancing
@@ -2066,7 +2095,7 @@ export function buildProps(ctx) {
   const tkey = (i, j) => i * 4096 + j;
   const inBAny = (x, z) => { const t = tileIdx.get(tkey(Math.floor(x / T), Math.floor(z / T))); return t ? t.inB(x, z) : false; };
   const gy = (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0);
-  const phys = makePhysics({ inB: inBAny, gy, scene }, { THREE, models: MODELS, specs: SPECS, scaledModels: SCALE_R });
+  const phys = makePhysics({ inB: inBAny, gy, scene }, { THREE, models: MODELS, specs: SPECS, scaledModels: SCALE_R, obbs: PROP_OBBS });
   const lamps = createSignalLamps();   // the lit lens of every signal head in the scene
   const tstats = { tiles: 0, built: 0, instances: 0, tris: 0, ms: 0, msMax: 0, lamps: 0, stepMax: 0, cpu: 0, queued: () => [...jobs.values()].filter(j => j.phase < 3).length };
 

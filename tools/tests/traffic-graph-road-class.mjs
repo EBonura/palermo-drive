@@ -17,23 +17,39 @@ function load() {
 function snapshot(edges) {
   return edges.map(e => ({
     id: e.id, roadClass: e.roadClass, name: e.name, from: [graph.NX[e.a], graph.NZ[e.a]],
-    to: [graph.NX[e.b], graph.NZ[e.b]], ow: e.ow, fast: e.fast, ped: e.ped,
-    allowed: [0, 1, 2, 3].map(k => graph.baseAllowed(e, k)),
+    to: [graph.NX[e.b], graph.NZ[e.b]], ow: e.ow, fast: e.fast, ped: e.ped, cycleway: e.cycleway,
+    allowed: [0, 1, 2, 3, 4, 5].map(k => graph.baseAllowed(e, k)),
   })).sort((a, b) => a.name.localeCompare(b.name) || a.from[0] - b.from[0]);
 }
 
 const edges = load();
-assert.equal(edges.length, 5, 'The unsupported cycleway must not become routable');
+assert.equal(edges.length, 7, 'Cycleways should be represented as directed graph edges');
 const first = snapshot(edges);
-assert.deepEqual(first.map(e => e.roadClass), ['motorway_link', 'residential', 'residential', 'pedestrian', 'pedestrian']);
-assert.deepEqual(first[0].allowed, [true, true, false, true]);
-assert.deepEqual(first[1].allowed, [true, true, false, true]);
-assert.deepEqual(first[3].allowed, [false, true, false, true]);
+assert.deepEqual(first.map(e => e.roadClass), ['cycleway', 'cycleway', 'motorway_link', 'residential', 'residential', 'pedestrian', 'pedestrian']);
+assert.deepEqual(first[0].allowed, [false, false, false, false, true, true]);
+assert.deepEqual(first[2].allowed, [true, true, false, true, false, false]);
+assert.deepEqual(first[3].allowed, [true, true, false, true, true, true]);
+assert.deepEqual(first[5].allowed, [false, true, false, true, false, false]);
+assert.equal(graph.path(121, 0, 159, 0, 100, 4).complete, true, 'bicycles should route along cycleways');
+assert.equal(graph.path(121, 0, 159, 0, 100, 0).pts.length, 2, 'car routing must not traverse cycleways');
 const retired = [...edges];
-assert.equal(graph.dropTile('test'), 5);
+assert.equal(graph.dropTile('test'), 7);
 assert.ok(retired.every(e => e.dead));
 assert.ok(retired.every(e => graph.EDGES[e.id] === null));
 const second = snapshot(load());
 assert.deepEqual(second.map(({ id, ...edge }) => edge), first.map(({ id, ...edge }) => edge));
 assert.deepEqual(new Set(second.map(e => e.id)), new Set(first.map(e => e.id)), 'Freed edge slots should be reused');
-console.log('Traffic road-class metadata survives tile unload and reload without changing existing access rules.');
+
+const cycleGraph = createGraph(), loop = [];
+for (let i = 0; i < 44; i++) {
+  const angle = i / 44 * Math.PI * 2;
+  loop.push(250 + Math.cos(angle) * 70, 250 + Math.sin(angle) * 70);
+}
+loop.push(loop[0], loop[1]);
+const cycleTile = cycleGraph.addTile('cycle', [{ k: 'cycleway', n: 'Cycle loop', w: 3, p: loop }], 0, 0);
+cycleGraph.stepTile(cycleTile, Infinity);
+cycleGraph.recomputeAlive();
+assert.equal(cycleGraph.alive.length, 4, 'legacy traffic classes retain their public array shape');
+assert.ok(cycleTile.edges.every(edge => cycleGraph.isAlive(4, edge.id) && cycleGraph.isAlive(5, edge.id)), 'cycle traffic classes should retain viable cycleway edges');
+assert.ok(cycleTile.edges.every(edge => !cycleGraph.isAlive(0, edge.id)), 'cars must never consider cycleways alive');
+console.log('Traffic road-class metadata, cycle-specific liveness and tile reload access checks passed.');
