@@ -3,6 +3,7 @@ import { setPressed } from './components.js';
 
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+export const DEFAULT_SETTINGS = Object.freeze({ quality: 'high', drawDistance: 1, volume: 0.8, units: 'kmh', camera: 0 });
 
 export function readSavedSettings() {
   try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null') || {}; } catch (e) { return {}; }
@@ -71,17 +72,21 @@ export function settingRowMarkup(option, { control, className = '', label = true
 export function bindSettingRows(root, options, getValue) {
   const rows = options.map(option => ({ option, elements: [...root.querySelectorAll(`[data-opt="${option.key}"]`)].map(row => option.type === 'seg'
     ? { buttons: [...row.querySelectorAll('.pd-segb')] }
-    : { value: row.querySelector('.pd-val'), slider: row.querySelector('.pd-slider') }) }));
+    : { value: row.querySelector('.pd-val'), slider: row.querySelector('input[type=range]') || row.querySelector('.pd-slider') }) }));
   return () => {
     for (const { option: o, elements } of rows) {
       const value = getValue(o);
       for (const el of elements) {
         if (el.buttons) for (const button of el.buttons) setPressed(button, String(button.dataset.v) === String(value));
         else {
-          const fraction = (value - o.min) / (o.max - o.min), text = o.fmt(value);
-          el.slider.style.setProperty('--slider-fraction', String(fraction));
+          const text = o.fmt(value);
+          if (el.slider.type === 'range') el.slider.value = String(value);
+          else {
+            const fraction = (value - o.min) / (o.max - o.min);
+            el.slider.style.setProperty('--slider-fraction', String(fraction));
+            el.slider.setAttribute('aria-valuenow', value);
+          }
           el.value.textContent = text;
-          el.slider.setAttribute('aria-valuenow', value);
           el.slider.setAttribute('aria-valuetext', text);
         }
       }
