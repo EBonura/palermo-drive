@@ -60,6 +60,12 @@ export function buildCollectible({ parts, lift, scale, seed, palette, lit = true
     if (recipe.plate) return plate(recipe.plate).map(part => makePart(part));
     if (recipe.scatter) return scatteredPositions(recipe.scatter, random).map(position => makePart(recipe.part, position));
     if (recipe.repeat) return repeatedParts(recipe, palette);
+    if (recipe.origins) return recipe.origins.flatMap(origin => recipe.parts.map(part => {
+      // Combine translations before writing coordinates to Float32.
+      const move = part.transform.at(-1);
+      const placement = ['move', ...origin.map((value, axis) => value + move[axis + 1])];
+      return makePart({ ...part, transform: [...part.transform.slice(0, -1), placement] }, undefined, palette);
+    }));
     return [makePart(recipe, undefined, palette)];
   }));
   if (lit) {

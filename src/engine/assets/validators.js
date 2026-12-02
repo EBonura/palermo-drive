@@ -184,7 +184,21 @@ export const assetValidators = {
         if (!isUnitInterval(def.surface[key])) fail('surface.' + key, 'expected a value between zero and one');
       }
       if (!Array.isArray(def.parts) || !def.parts.length) fail('parts', 'expected a nonempty vertex-colored assembly');
-      def.parts.forEach((part, index) => validateCollectiblePart(part, 'parts.' + index, fail));
+      for (const [index, recipe] of def.parts.entries()) {
+        const path = 'parts.' + index;
+        if (recipe?.origins === undefined) { validateCollectiblePart(recipe, path, fail); continue; }
+        fields(recipe, ['origins', 'parts'], path, fail);
+        const { origins, parts } = recipe;
+        if (!Array.isArray(origins) || !componentCount(origins.length) || !origins.every(origin => isFiniteTuple(origin, 3))) {
+          fail(path + '.origins', 'expected a list of finite origins');
+        }
+        if (!Array.isArray(parts) || !componentCount(parts.length)) fail(path + '.parts', 'expected reusable mesh parts');
+        for (const [partIndex, part] of parts.entries()) {
+          const field = path + '.parts.' + partIndex;
+          validateCollectiblePart(part, field, fail);
+          if (part.transform?.at(-1)?.[0] !== 'move') fail(field + '.transform', 'expected a final move relative to the origin');
+        }
+      }
       return;
     }
     if (def.generator === GARAGE_BAKE_ASSEMBLY) {
