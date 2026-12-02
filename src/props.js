@@ -18,9 +18,9 @@ import { zoneAt, ZONES } from './districts.js';
 import { SUCA_TAGS } from './suca-tags.js';   // (the SUCA wall tags are collectibles: a shopfront never covers one)
 import { speciesFor, SP } from './species.js';
 import { vegetationModels } from './props/vegetation-data.js';
-import { registerParkedVehicles } from './props/parked-vehicles.js';
-import { registerParkedFamilies, chooseParkedFamily } from './props/parked-families.js';
+import { registerParkedVehicles, chooseParkedFamily } from './props/parked-vehicles.js';
 import { generateVehicleAppearance } from './vehicles/appearance-engine.js';
+import { buildParametricTrafficGeometry } from './vehicles/parametric-vehicles.js';
 import { treeDetail } from './tree-detail.js';
 import { treeCleared, TREE_CLEAR } from './tree-clear.js';
 import { buildParkedModels, makeMaterial } from '../assets/traffic/models.js';   // the traffic cars' own models: parked cars are the same cars
@@ -59,12 +59,9 @@ const MB = createMeshBuilder(THREE);
 // ------------------------------------------------------------------ models
 const MODELS = {}; // name -> { geo, mat: 'std'|'dbl', tint }
 const furniture = createFurnitureCatalog(assetEntries);
-const parkedColliders = registerParkedVehicles(furniture.registry, buildParkedModels, (model, geo) => {
+const parkedColliders = registerParkedVehicles(furniture.registry, buildParkedModels, buildParametricTrafficGeometry, (model, geo) => {
   MODELS[model] = { geo, mat: 'veh', tint: true };
 });
-Object.assign(parkedColliders, registerParkedFamilies((model, geo) => {
-  MODELS[model] = { geo, mat: 'veh', tint: true };
-}));
 furniture.register(MB, C, (key, geo, material) => {
   MODELS[key] = { geo, mat: material.surface ?? (material.detailShading ? 'tree' : material.dbl ? 'dbl' : 'std'), tint: material.tint, base: key.split(':')[0] };
 });

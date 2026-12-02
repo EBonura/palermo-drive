@@ -2,9 +2,13 @@
 import { registerHooks } from 'node:module';
 const three = new URL('../build/node_modules/three/build/three.module.js', import.meta.url);
 registerHooks({ resolve(specifier, context, next) { return next(specifier === 'three' ? three.href : specifier, context); } });
-const { chooseParkedFamily, registerParkedFamilies } = await import('../../src/props/parked-families.js');
+const { chooseParkedFamily, registerParkedVehicles } = await import('../../src/props/parked-vehicles.js');
+const { buildParametricTrafficGeometry } = await import('../../src/vehicles/parametric-vehicles.js');
 const models = new Map();
-const specs = registerParkedFamilies((id, geometry) => models.set(id, geometry));
+const legacy = new Set(['panda', 'punto', 'smart', 'van']);
+const registry = { get: id => ({ model: id.slice(7), collider: {}, appearance: 'traffic-paint' }) };
+const specs = registerParkedVehicles(registry, () => Object.fromEntries([...legacy].map(id => [id, {}])),
+  buildParametricTrafficGeometry, (id, geometry) => { if (!legacy.has(id)) models.set(id, geometry); });
 assert.equal(models.size, 6);
 for (const [id, geometry] of models) {
   assert.ok(geometry.attributes.position.count > 0, id);

@@ -11,6 +11,7 @@ const { entries } = await import('../../src/engine/assets/compiled.js');
 const { createMeshBuilder } = await import('../../src/geometry/mesh-builder.js');
 const { createFurnitureCatalog } = await import('../../src/props/street-furniture.js');
 const { registerParkedVehicles } = await import('../../src/props/parked-vehicles.js');
+const { buildParametricTrafficGeometry } = await import('../../src/vehicles/parametric-vehicles.js');
 
 const previous = JSON.parse(readFileSync(new URL('./fixtures/urban-model-ids.json', import.meta.url)));
 const catalog = createFurnitureCatalog(entries);
@@ -26,14 +27,15 @@ assert.equal(active.size, 84);
 
 const shared = buildParkedModels();
 let builds = 0;
-const colliders = registerParkedVehicles(catalog.registry, () => { builds++; return shared; }, (id, geometry, paint) => {
-  assert.equal(geometry, shared[id]);
+const colliders = registerParkedVehicles(catalog.registry, () => { builds++; return shared; }, buildParametricTrafficGeometry, (id, geometry, paint) => {
+  if (Object.hasOwn(shared, id)) assert.equal(geometry, shared[id]);
   assert.ok(geometry.getAttribute('tint'));
   assert.equal(paint, 'traffic-paint');
   register(id, geometry);
 });
 assert.equal(builds, 1);
-assert.deepEqual([...active].sort(), previous);
+assert.deepEqual([...active].filter(id => previous.includes(id)).sort(), previous);
+assert.equal(active.size, 94, 'all historical and parametric models register exactly once');
 
 const expected = {
   panda: { kind: 'park', c: [[0, 1, 0.85], [0, -1, 0.85]], m: 0.95, thr: 4, L: 3.65, W: 1.64 },
@@ -41,5 +43,5 @@ const expected = {
   smart: { kind: 'park', c: [[0, 0.55, 0.8], [0, -0.55, 0.8]], m: 0.8, thr: 4, L: 2.69, W: 1.56 },
   van: { kind: 'park', c: [[0, 1.3, 0.95], [0, 0, 0.95], [0, -1.3, 0.95]], m: 2, thr: 4, L: 4.45, W: 1.82 },
 };
-assert.deepEqual(colliders, expected);
+assert.deepEqual(Object.fromEntries(Object.keys(expected).map(id => [id, colliders[id]])), expected);
 console.log('All 88 original model IDs register once. Four parked models reuse traffic geometry, paint and exact colliders.');
