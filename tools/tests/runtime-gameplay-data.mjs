@@ -18,7 +18,7 @@ const sourceDataPaths = [
   '/assets/gameplay/stadium-lines.json', '/assets/gameplay/start-points.json',
   '/assets/missions/collect-hunts.json',
   '/assets/missions/event-places.json', '/assets/missions/event-routes.json',
-  '/assets/missions/friend-places.json', '/assets/missions/job-delivery.json',
+  '/assets/missions/friend-places.json', '/assets/missions/hunt-geometry.json', '/assets/missions/job-delivery.json',
   '/assets/missions/job-wanderer.json', '/assets/missions/lines.json', '/assets/missions/pub-places.json',
   '/assets/missions/pub-routes.json', '/assets/missions/tapes.json',
   '/assets/online/endpoints.json', '/assets/online/phrases.json',
