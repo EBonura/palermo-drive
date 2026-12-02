@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakeTrafficGeometry } from './traffic-geometry.js';
 import { TRAFFIC_PANEL_SLOTS } from './appearance-engine.js';
 import { createMaterialRegistry } from '../texture-engine.js';
 import rawVehicleData from '../../assets/vehicles/vehicle-families.json' with { type: 'json' };
@@ -1120,25 +1121,13 @@ const TRAFFIC_PAINTABLE_GROUPS = new Set([
   'roof',
 ]);
 
-function getDirectRootGroup(obj, root) {
-  let cur = obj;
-  while (cur && cur.parent && cur.parent !== root) {
-    cur = cur.parent;
-  }
-  return cur && cur.parent === root ? cur : null;
+function childWithin(node, parent) {
+  while (node?.parent && node.parent !== parent) node = node.parent;
+  return node?.parent === parent ? node : null;
 }
 
-function getWheelGroup(obj, wheelsGroup) {
-  let cur = obj;
-  while (cur && cur.parent && cur.parent !== wheelsGroup) {
-    cur = cur.parent;
-  }
-  return cur && cur.parent === wheelsGroup ? cur : null;
-}
-
-function isTrafficPaintableMesh(mesh, topGroupName) {
+function isTrafficPaintable(mat, topGroupName) {
   if (!TRAFFIC_PAINTABLE_GROUPS.has(topGroupName)) return false;
-  const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
   if (!mat) return false;
   if (mat.transparent) return false;
   if (mat.emissive && mat.emissive.getHex() !== 0) return false;
@@ -1168,94 +1157,23 @@ export function buildParametricTrafficGeometry(familyId) {
   });
 
   try {
-    car.root.updateMatrixWorld(true);
-
-    const positions = [];
-    const normals = [];
-    const colors = [];
-    const tints = [];
-    const wheelPivots = [];
-    const panelSlots = [];
-
-    const tmpPos = new THREE.Vector3();
-    const tmpNorm = new THREE.Vector3();
-    const normalMatrix = new THREE.Matrix3();
     const fallbackColor = new THREE.Color('#cccccc');
-
-    car.root.traverse((obj) => {
-      if (!obj.isMesh || !obj.geometry) return;
-
-      const topGroup = getDirectRootGroup(obj, car.root);
-      const topGroupName = topGroup ? topGroup.name : '';
-
-      let pivotX = -1;
-      let pivotY = -1;
-      let pivotZ = 0;
-      let pivotW = 0;
-
-      if (topGroup === car.groups.wheels) {
-        const wheelGroup = getWheelGroup(obj, car.groups.wheels);
-        if (wheelGroup) {
-          const wheelZ = wheelGroup.position.z;
-          const wheelX = wheelGroup.position.x;
-          pivotX = family.wheelRadius;
-          pivotY = wheelZ;
-          pivotZ = wheelZ > 0 ? 1 : 0;
-          pivotW = wheelX;
-        }
+    return bakeTrafficGeometry(car.root, (obj, mat) => {
+      const topGroup = childWithin(obj, car.root);
+      const groupName = topGroup?.name || '';
+      const wheel = topGroup === car.groups.wheels ? childWithin(obj, topGroup) : null;
+      const pivot = wheel
+        ? [family.wheelRadius, wheel.position.z, wheel.position.z > 0 ? 1 : 0, wheel.position.x]
+        : undefined;
+      const tint = isTrafficPaintable(mat, groupName) ? 1 : 0;
+      let slot = tint ? (TRAFFIC_PANEL_SLOTS[groupName] || 0) : 0;
+      if (groupName === 'frontBumper' && obj.name === 'frontBumperMain') slot = TRAFFIC_PANEL_SLOTS.frontBumper;
+      if (groupName === 'rearBumper' && obj.name === 'rearBumperMain') slot = TRAFFIC_PANEL_SLOTS.rearBumper;
+      if (groupName === 'mirrors' && obj.material?.roughness < 0.5) {
+        slot = obj.parent?.name === 'mirror_L' ? TRAFFIC_PANEL_SLOTS.leftMirror : TRAFFIC_PANEL_SLOTS.rightMirror;
       }
-
-      const tint = isTrafficPaintableMesh(obj, topGroupName) ? 1.0 : 0.0;
-      let panelSlot = tint ? (TRAFFIC_PANEL_SLOTS[topGroupName] || 0) : 0;
-      if (topGroupName === 'frontBumper' && obj.name === 'frontBumperMain') panelSlot = TRAFFIC_PANEL_SLOTS.frontBumper;
-      if (topGroupName === 'rearBumper' && obj.name === 'rearBumperMain') panelSlot = TRAFFIC_PANEL_SLOTS.rearBumper;
-      if (topGroupName === 'mirrors' && obj.material?.roughness < 0.5) {
-        panelSlot = obj.parent?.name === 'mirror_L' ? TRAFFIC_PANEL_SLOTS.leftMirror : TRAFFIC_PANEL_SLOTS.rightMirror;
-      }
-      const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
-      const col = tint > 0.5 ? null : (mat?.color || fallbackColor);
-      const cr = col ? col.r : 1.0;
-      const cg = col ? col.g : 1.0;
-      const cb = col ? col.b : 1.0;
-
-      const nonIndexed = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry;
-      try {
-        if (!nonIndexed.attributes.normal) {
-          nonIndexed.computeVertexNormals();
-        }
-        const posAttr = nonIndexed.attributes.position;
-        const normAttr = nonIndexed.attributes.normal;
-        normalMatrix.getNormalMatrix(obj.matrixWorld);
-
-        for (let i = 0; i < posAttr.count; i++) {
-          tmpPos.fromBufferAttribute(posAttr, i).applyMatrix4(obj.matrixWorld);
-          positions.push(tmpPos.x, tmpPos.y, tmpPos.z);
-
-          tmpNorm.fromBufferAttribute(normAttr, i).applyMatrix3(normalMatrix).normalize();
-          normals.push(tmpNorm.x, tmpNorm.y, tmpNorm.z);
-
-          colors.push(cr, cg, cb);
-          tints.push(tint);
-          panelSlots.push(panelSlot);
-          wheelPivots.push(pivotX, pivotY, pivotZ, pivotW);
-        }
-      } finally {
-        if (nonIndexed !== obj.geometry) {
-          nonIndexed.dispose();
-        }
-      }
-    });
-
-    const merged = new THREE.BufferGeometry();
-    merged.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    merged.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-    merged.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-    merged.setAttribute('tint', new THREE.Float32BufferAttribute(tints, 1));
-    merged.setAttribute('panelSlot', new THREE.Float32BufferAttribute(panelSlots, 1));
-    merged.setAttribute('wheelPivot', new THREE.Float32BufferAttribute(wheelPivots, 4));
-    merged.computeBoundingBox();
-    merged.computeBoundingSphere();
-    return merged;
+      return { pivot, tint, slot, color: tint ? null : (mat?.color || fallbackColor) };
+    }, { generateNormals: true });
   } finally {
     car.dispose();
   }

@@ -103,6 +103,15 @@ function createBuilderContext(model, options) {
     display: makeMat('#183642', { roughness: 0.2, metalness: 0.1, emissive: '#3ee6c8', emissiveIntensity: 0.5 }),
   };
 
+  // Every primitive is immutable after attachment. Keep identical parts within
+  // a rig on the same buffers so one rig owns and disposes each geometry once.
+  const primitives = new Map();
+  function primitive(key, create) {
+    let geometry = primitives.get(key);
+    if (!geometry) primitives.set(key, geometry = create());
+    return geometry;
+  }
+
   function addMesh(parent, geo, mat, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1]) {
     const mesh = new THREE.Mesh(trackGeo(geo), mat);
     mesh.position.set(pos[0], pos[1], pos[2]);
@@ -113,15 +122,22 @@ function createBuilderContext(model, options) {
   }
 
   function addBox(parent, w, h, d, mat, pos = [0, 0, 0], rot = [0, 0, 0]) {
-    return addMesh(parent, new THREE.BoxGeometry(w, h, d), mat, pos, rot);
+    const geometry = primitive(`box|${w}|${h}|${d}`, () => new THREE.BoxGeometry(w, h, d));
+    return addMesh(parent, geometry, mat, pos, rot);
+  }
+
+  function cylinder(top, bottom, length, segments) {
+    return primitive(`cylinder|${top}|${bottom}|${length}|${segments}`,
+      () => new THREE.CylinderGeometry(top, bottom, length, segments));
   }
 
   function addCyl(parent, rTop, rBot, len, segs, mat, pos = [0, 0, 0], rot = [0, 0, 0]) {
-    return addMesh(parent, new THREE.CylinderGeometry(rTop, rBot, len, segs), mat, pos, rot);
+    return addMesh(parent, cylinder(rTop, rBot, len, segs), mat, pos, rot);
   }
 
   function addSphere(parent, radius, wSegs, hSegs, mat, pos = [0, 0, 0], scale = [1, 1, 1]) {
-    return addMesh(parent, new THREE.SphereGeometry(radius, wSegs, hSegs), mat, pos, [0, 0, 0], scale);
+    const geometry = primitive(`sphere|${radius}|${wSegs}|${hSegs}`, () => new THREE.SphereGeometry(radius, wSegs, hSegs));
+    return addMesh(parent, geometry, mat, pos, [0, 0, 0], scale);
   }
 
   function addTube(parent, p0, p1, radius, mat, segs = 8) {
@@ -131,7 +147,7 @@ function createBuilderContext(model, options) {
     const length = dir.length();
     if (length < 1e-5) return null;
     const mid = a.clone().add(b).multiplyScalar(0.5);
-    const geo = trackGeo(new THREE.CylinderGeometry(radius, radius, length, segs));
+    const geo = trackGeo(cylinder(radius, radius, length, segs));
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.copy(mid);
     mesh.quaternion.setFromUnitVectors(UP, dir.normalize());
@@ -139,7 +155,7 @@ function createBuilderContext(model, options) {
     return mesh;
   }
 
-  return { geometries, materials, mats, trackGeo, addMesh, addBox, addCyl, addSphere, addTube };
+  return { geometries, materials, primitives, mats, trackGeo, addMesh, addBox, addCyl, addSphere, addTube };
 }
 
 function buildWheel(ctx, wheelGroup, model, isFront) {
@@ -225,13 +241,23 @@ function buildWheel(ctx, wheelGroup, model, isFront) {
   }
 }
 
+function addForkLegPair({ addTube }, fork, from, to, radius, material) {
+  for (const side of [1, -1]) {
+    addTube(fork, [side * from[0], from[1], from[2]], [side * to[0], to[1], to[2]], radius, material);
+  }
+}
+
+function addGripPair({ addCyl }, handlebar, x, radius, length, material) {
+  for (const side of [1, -1]) addCyl(handlebar, radius, radius, length, 8, material, [side * x, 0, 0], [0, 0, PI / 2]);
+}
+
 function buildScooter(ctx, rig, model) {
   const { mats, addBox, addCyl, addSphere, addTube } = ctx;
   const { lean, fork, handlebar } = rig;
   const wb = model.wheelbase;
   const halfWb = wb / 2;
   const r = model.wheelRadius;
-  const [W, H, L] = model.dimensions;
+  const [W, , L] = model.dimensions;
 
   // Common step-through footboard & underbody
   const deckY = r + 0.02;
@@ -306,18 +332,13 @@ function buildScooter(ctx, rig, model) {
   }
 
   // Front fork & mudguard (children of fork, centered at z = +wheelbase/2)
-  addTube(fork, [0.07, r, 0], [0.07, 0.94, -0.14], 0.022, mats.alloy);
-  addTube(fork, [-0.07, r, 0], [-0.07, 0.94, -0.14], 0.022, mats.alloy);
+  addForkLegPair(ctx, fork, [0.07, r, 0], [0.07, 0.94, -0.14], 0.022, mats.alloy);
   addBox(fork, model.wheelWidth + 0.05, 0.04, r * 1.4, mats.frame, [0, r * 2 + 0.03, 0.02], [-0.15, 0, 0]);
 
   // Handlebar assembly (child of fork)
-  const barY = model.riderAnchors.leftHand[1];
-  const barLocalZ = model.riderAnchors.leftHand[2] - halfWb;
-  handlebar.position.set(0, barY, barLocalZ);
   const halfBarW = model.riderAnchors.leftHand[0];
   addTube(handlebar, [-halfBarW, 0, 0], [halfBarW, 0, 0], 0.016, mats.dark);
-  addCyl(handlebar, 0.022, 0.022, 0.12, 8, mats.rubber, [halfBarW - 0.05, 0, 0], [0, 0, PI / 2]);
-  addCyl(handlebar, 0.022, 0.022, 0.12, 8, mats.rubber, [-halfBarW + 0.05, 0, 0], [0, 0, PI / 2]);
+  addGripPair(ctx, handlebar, halfBarW - 0.05, 0.022, 0.12, mats.rubber);
 
   if (model.id === 'urban-scooter') {
     addSphere(handlebar, 0.11, 10, 8, mats.frame, [0, 0.02, 0.04], [1.1, 0.75, 1.0]);
@@ -343,7 +364,6 @@ function buildScooter(ctx, rig, model) {
 
   // Ensure overall length/height match dimensions cleanly via subtle rear fender/plate
   addBox(lean, 0.14, 0.12, 0.02, mats.dark, [0, r + 0.14, -L / 2 + 0.02], [0.25, 0, 0]);
-  void H;
 }
 
 function buildMotorcycle(ctx, rig, model) {
@@ -352,7 +372,6 @@ function buildMotorcycle(ctx, rig, model) {
   const wb = model.wheelbase;
   const halfWb = wb / 2;
   const r = model.wheelRadius;
-  const [W, H, L] = model.dimensions;
 
   // Common rear swingarm & monoshock
   addTube(lean, [0.10, r, -halfWb], [0.10, r + 0.06, -0.14], 0.024, mats.alloy);
@@ -450,16 +469,12 @@ function buildMotorcycle(ctx, rig, model) {
   const forkTopY = model.id === 'sport-moto' ? 0.88 : 0.96;
   const forkTopZ = -0.22;
   const forkColor = model.id === 'sport-moto' ? mats.accent : mats.chrome;
-  addTube(fork, [0.10, r, 0], [0.10, forkTopY, forkTopZ], 0.022, forkColor);
-  addTube(fork, [-0.10, r, 0], [-0.10, forkTopY, forkTopZ], 0.022, forkColor);
+  addForkLegPair(ctx, fork, [0.10, r, 0], [0.10, forkTopY, forkTopZ], 0.022, forkColor);
   addBox(fork, 0.24, 0.04, 0.06, mats.dark, [0, forkTopY - 0.02, forkTopZ]);
   addBox(fork, model.wheelWidth + 0.03, 0.03, r * 1.15, model.id === 'classic-moto' ? mats.chrome : mats.frame, [0, r * 2 + 0.025, 0.02], [-0.18, 0, 0]);
 
   // Handlebar (child of fork)
-  const barY = model.riderAnchors.leftHand[1];
-  const barLocalZ = model.riderAnchors.leftHand[2] - halfWb;
   const halfBarW = model.riderAnchors.leftHand[0];
-  handlebar.position.set(0, barY, barLocalZ);
 
   if (model.id === 'sport-moto') {
     // Low angled clip-ons
@@ -468,9 +483,7 @@ function buildMotorcycle(ctx, rig, model) {
   } else {
     addTube(handlebar, [-halfBarW, 0, 0], [halfBarW, 0, 0], 0.015, model.id === 'classic-moto' ? mats.chrome : mats.dark);
   }
-  addCyl(handlebar, 0.021, 0.021, 0.13, 8, mats.rubber, [halfBarW - 0.05, 0, 0], [0, 0, PI / 2]);
-  addCyl(handlebar, 0.021, 0.021, 0.13, 8, mats.rubber, [-halfBarW + 0.05, 0, 0], [0, 0, PI / 2]);
-  void W; void H; void L;
+  addGripPair(ctx, handlebar, halfBarW - 0.05, 0.021, 0.13, mats.rubber);
 }
 
 function buildBicycle(ctx, rig, model) {
@@ -547,15 +560,11 @@ function buildBicycle(ctx, rig, model) {
   const forkLegMat = model.id === 'mountain-bike' ? mats.dark : mats.frame;
   const localHeadBot = [0, headBot[1], headBot[2] - halfWb];
   const localHeadTop = [0, headTop[1], headTop[2] - halfWb];
-  addTube(fork, [0.052, r, 0], [0.045, localHeadBot[1], localHeadBot[2]], forkLegR, forkLegMat);
-  addTube(fork, [-0.052, r, 0], [-0.045, localHeadBot[1], localHeadBot[2]], forkLegR, forkLegMat);
+  addForkLegPair(ctx, fork, [0.052, r, 0], [0.045, localHeadBot[1], localHeadBot[2]], forkLegR, forkLegMat);
   addTube(fork, localHeadBot, [0, model.riderAnchors.leftHand[1] - 0.02, localHeadTop[2] - 0.02], 0.014, mats.alloy);
 
   // Handlebar (child of fork)
-  const barY = model.riderAnchors.leftHand[1];
-  const barLocalZ = model.riderAnchors.leftHand[2] - halfWb;
   const halfBarW = model.riderAnchors.leftHand[0];
-  handlebar.position.set(0, barY, barLocalZ);
 
   if (model.id === 'city-bike') {
     // Upright swept-back bars
@@ -567,8 +576,7 @@ function buildBicycle(ctx, rig, model) {
   } else if (model.id === 'mountain-bike') {
     // Wide flat bars
     addTube(handlebar, [-halfBarW, 0, 0], [halfBarW, 0, 0], 0.013, mats.dark);
-    addCyl(handlebar, 0.018, 0.018, 0.12, 8, mats.rubber, [halfBarW - 0.05, 0, 0], [0, 0, PI / 2]);
-    addCyl(handlebar, 0.018, 0.018, 0.12, 8, mats.rubber, [-halfBarW + 0.05, 0, 0], [0, 0, PI / 2]);
+    addGripPair(ctx, handlebar, halfBarW - 0.05, 0.018, 0.12, mats.rubber);
   } else {
     // Drop / touring handlebars
     addTube(handlebar, [-halfBarW, 0.04, -0.04], [halfBarW, 0.04, -0.04], 0.011, mats.dark);
@@ -642,32 +650,26 @@ function buildEScooter(ctx, rig, model) {
   addBox(lean, 0.036, 0.018, 0.016, mats.taillight, [0, r * 2 + 0.01, -halfWb - r * 0.72]);
 
   // Steering stem & front fork (children of fork, origin at z = +halfWb)
-  const barY = model.riderAnchors.leftHand[1];
-  const barLocalZ = model.riderAnchors.leftHand[2] - halfWb;
   const stemBaseY = deckY + 0.12;
 
   if (isCommuter) {
     // Twin-leg front suspension fork with spring collars
-    addTube(fork, [0.046, r, 0], [0.042, stemBaseY + 0.04, -0.04], 0.016, mats.dark);
-    addTube(fork, [-0.046, r, 0], [-0.042, stemBaseY + 0.04, -0.04], 0.016, mats.dark);
+    addForkLegPair(ctx, fork, [0.046, r, 0], [0.042, stemBaseY + 0.04, -0.04], 0.016, mats.dark);
     addCyl(fork, 0.022, 0.022, 0.06, 10, mats.accent, [0.044, r + 0.09, -0.02], [-0.15, 0, 0]);
     addCyl(fork, 0.022, 0.022, 0.06, 10, mats.accent, [-0.044, r + 0.09, -0.02], [-0.15, 0, 0]);
     addBox(fork, model.wheelWidth + 0.025, 0.018, r * 1.2, mats.frame, [0, r * 2 + 0.018, 0.01], [-0.16, 0, 0]);
   } else {
     // Compact single-crown front fork
-    addTube(fork, [0.038, r, 0], [0.032, stemBaseY + 0.02, -0.03], 0.012, mats.dark);
-    addTube(fork, [-0.038, r, 0], [-0.032, stemBaseY + 0.02, -0.03], 0.012, mats.dark);
+    addForkLegPair(ctx, fork, [0.038, r, 0], [0.032, stemBaseY + 0.02, -0.03], 0.012, mats.dark);
   }
 
   // Tall steering stem up to handlebar
-  addTube(fork, [0, stemBaseY, -0.04], [0, barY, barLocalZ], isCommuter ? 0.022 : 0.017, mats.frame);
+  addTube(fork, [0, stemBaseY, -0.04], [0, handlebar.position.y, handlebar.position.z], isCommuter ? 0.022 : 0.017, mats.frame);
 
   // Handlebar (child of fork)
-  handlebar.position.set(0, barY, barLocalZ);
   const halfBarW = model.riderAnchors.leftHand[0];
   addTube(handlebar, [-halfBarW, 0, 0], [halfBarW, 0, 0], 0.013, mats.dark);
-  addCyl(handlebar, 0.018, 0.018, 0.10, 8, mats.rubber, [halfBarW - 0.045, 0, 0], [0, 0, PI / 2]);
-  addCyl(handlebar, 0.018, 0.018, 0.10, 8, mats.rubber, [-halfBarW + 0.045, 0, 0], [0, 0, PI / 2]);
+  addGripPair(ctx, handlebar, halfBarW - 0.045, 0.018, 0.10, mats.rubber);
   addTube(handlebar, [halfBarW - 0.07, 0, 0], [halfBarW - 0.03, -0.025, -0.08], 0.005, mats.alloy, 6);
   // Folded kickstand is kept clear of the ground while riding.
   addTube(lean, [-deckW * 0.45, deckY - 0.02, -0.12], [-deckW * 0.45, deckY - 0.03, -0.28], 0.006, mats.dark, 6);
@@ -721,6 +723,8 @@ export function buildTwoWheeler(modelId, options = {}) {
 
   const handlebar = new THREE.Group();
   handlebar.name = 'handlebar';
+  const [, handY, handZ] = model.riderAnchors.leftHand;
+  handlebar.position.set(0, handY, handZ - model.wheelbase / 2);
   fork.add(handlebar);
 
   const frontWheel = new THREE.Group();
@@ -809,6 +813,7 @@ export function buildTwoWheeler(modelId, options = {}) {
     for (const geo of ctx.geometries) geo.dispose();
     for (const mat of ctx.materials) mat.dispose();
     ctx.geometries.clear();
+    ctx.primitives.clear();
     ctx.materials.clear();
     if (root.parent) root.parent.remove(root);
   }

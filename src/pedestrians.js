@@ -506,16 +506,28 @@ export function createPedestrians(env) {
   const farSz = atlas.farSz || new THREE.Vector2(atlas.farW, atlas.farH);
   stats.atlas = atlas.stats;
   const quadPos = new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]), quadUv = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
-  const aPos = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3).setUsage(THREE.DynamicDrawUsage);
-  const aA = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(THREE.DynamicDrawUsage);   // column, row, size, roll
-  const aB = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(THREE.DynamicDrawUsage);   // fade, sun, brightness
-  const mkGeo = () => {
-    const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(quadPos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(quadUv, 2));
-    g.setIndex([0, 1, 2, 0, 2, 3]);
-    g.setAttribute('iPos', aPos); g.setAttribute('iA', aA); g.setAttribute('iB', aB);
-    g.instanceCount = 0; return g;
-  };
+  function spriteBuffers(capacity) {
+    const attribute = size => new THREE.InstancedBufferAttribute(new Float32Array(capacity * size), size).setUsage(THREE.DynamicDrawUsage);
+    // Position; atlas coordinates, size and roll; fade, sun, brightness and depth.
+    return [attribute(3), attribute(4), attribute(4)];
+  }
+  function spriteMesh(name, material, renderOrder, [position, appearance, lighting]) {
+    const geometry = new THREE.InstancedBufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(quadPos, 3));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(quadUv, 2));
+    geometry.setIndex([0, 1, 2, 0, 2, 3]);
+    geometry.setAttribute('iPos', position);
+    geometry.setAttribute('iA', appearance);
+    geometry.setAttribute('iB', lighting);
+    geometry.instanceCount = 0;
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = name;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = renderOrder;
+    scene.add(mesh);
+    return mesh;
+  }
+  const crowdBuffers = spriteBuffers(CAP), [aPos, aA, aB] = crowdBuffers;
   const spriteMat = new THREE.ShaderMaterial({
     fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { mapFar: { value: atlas.far }, mapNear: { value: atlas.near }, uFarSz: { value: farSz }, uNearSz: { value: new THREE.Vector2(atlas.nearW, atlas.nearH) }, uPx: { value: PX },
@@ -573,7 +585,8 @@ export function createPedestrians(env) {
   });
   spriteMat.uniforms.mapFar.value = atlas.far; spriteMat.uniforms.mapNear.value = atlas.near; spriteMat.uniforms.uFarSz.value = farSz;   // UniformsUtils.merge clones textures: the atlases must be the very ones the uploads go into
   if (CLOUD_SHADOWS) { spriteMat.defines.CLOUD_SH = 1; Object.assign(spriteMat.uniforms, CLOUD_U); }
-  const sprites = new THREE.Mesh(mkGeo(), spriteMat); sprites.frustumCulled = false; sprites.renderOrder = 2; sprites.name = 'crowd'; scene.add(sprites);   // the four crowd meshes are named for the measuring tools (src/bench.js hides the crowd by it)
+  // The measuring tools identify crowd meshes by name.
+  const sprites = spriteMesh('crowd', spriteMat, 2, crowdBuffers);
   sprites.onBeforeRender = r => { rendererRef = r; };
   // soft blob shadow lying on the ground, pushed away from the sun
   const shadowUniforms = { uSunDir: { value: new THREE.Vector2(0.92, -0.38) }, uT: { value: 0 } };
@@ -625,7 +638,7 @@ export function createPedestrians(env) {
       }`,
   });
   if (CLOUD_SHADOWS) { shadowMat.defines.CLOUD_SH = 1; Object.assign(shadowMat.uniforms, CLOUD_U); }
-  const shadows = new THREE.Mesh(mkGeo(), shadowMat); shadows.frustumCulled = false; shadows.renderOrder = 1; shadows.name = 'crowd_shadows'; scene.add(shadows);
+  const shadows = spriteMesh('crowd_shadows', shadowMat, 1, crowdBuffers);
 
   // ======================================================================== simulation state
   const N = { n: 0 };
@@ -900,12 +913,18 @@ export function createPedestrians(env) {
       c.y += (groundY(c.x, c.z) + (raisedMask(c.x, c.z) ? CURB : 0) - c.y) * Math.min(1, 14 * dt);
     }
   }
+  function spriteDirection(heading, dx, dz, distance) {
+    const wx = Math.sin(heading), wz = Math.cos(heading), tx = dx / distance, tz = dz / distance;
+    const facing = wx * tx + wz * tz, across = wx * tz - wz * tx;
+    return Math.abs(facing) >= Math.abs(across) ? (facing > 0 ? 0 : 1) : (across > 0 ? 3 : 2);
+  }
+
   function writeChairs(n, cpx, cpz, fadeStart) {
     const pos = aPos.array, A = aA.array, B = aB.array; let k = 0;
     for (const c of chairs) {
       const i = n + k; if (i >= CAP) break; k++;
-      const dxc = cpx - c.x, dzc = cpz - c.z, dist = hyp2(dxc, dzc) || 1, wx = Math.sin(c.th), wz = Math.cos(c.th), tx = dxc / dist, tz = dzc / dist;
-      const s = wx * tx + wz * tz, cc = wx * tz - wz * tx, dir = Math.abs(s) >= Math.abs(cc) ? (s > 0 ? 0 : 1) : (cc > 0 ? 3 : 2);
+      const dxc = cpx - c.x, dzc = cpz - c.z, dist = hyp2(dxc, dzc) || 1;
+      const dir = spriteDirection(c.th, dxc, dzc, dist);
       const u = clamp((c.t - 0.3) / 0.6, 0, 1), tip = c.keep ? 0 : u * u * (3 - 2 * u) * 1.15 * c.rd;     // tips over after the rider bolts
       pos[i * 3] = c.x; pos[i * 3 + 1] = c.y; pos[i * 3 + 2] = c.z;
       const chairPose = hyp2(c.vx, c.vz) > 0.15 ? evaluateCharacterAnimation('walk', c.ph, 1, animScratch).frame : evaluateCharacterAnimation('idle', 0, 0, animScratch).frame;
@@ -1163,10 +1182,7 @@ export function createPedestrians(env) {
       let dir, pose;
       if (st >= FLY) { dir = 0; pose = st === FLY ? 1 : 0; }
       else {
-        // angle between the camera and the walking direction picks front / back / left / right
-        const wx = Math.sin(TH[i]), wz = Math.cos(TH[i]), tx = dxc / dist, tz = dzc / dist;
-        const s = wx * tx + wz * tz, c = wx * tz - wz * tx;     // c > 0: walking to the right on screen
-        dir = Math.abs(s) >= Math.abs(c) ? (s > 0 ? 0 : 1) : (c > 0 ? 3 : 2);
+        dir = spriteDirection(TH[i], dxc, dzc, dist);
         if (st === DODGE) pose = 1;
         else if (selectMovementAnimation(V[i], false, false) === 'idle') { pose = evaluateCharacterAnimation('idle', lodClock, 0, animScratch).frame; if (VARIANTS[VAR[i]].drink && ((lodClock + i * 1.913) % 7.3) < 1.7) pose = 5; }   // idle: now and then a sip
         else { const ev = evaluateCharacterAnimation('walk', PH[i], 1, animScratch); pose = VAR[i] === WCV ? ev.frameIndex : ev.frame; }
@@ -1187,7 +1203,23 @@ export function createPedestrians(env) {
   // ======================================================================== the lapa meets a pedestrian (runs at 120 Hz)
   // Only who is within reach of the lapa is asked at each step: the list is taken once a frame (the crowd only moves in update) and again when the lapa
   // has gone NEAR_M metres from where it was taken, in the crowd's own order, so the same people are met in the same order as when everyone was asked.
-  const COFF = [-1.0, 0, 1.0], CR = 0.72, PR = 0.3, NEAR_M = 4, nearList = new Int16Array(CAP);
+  const collisionOffsets = [-1, 0, 1], contactRadius = 0.72 + 0.3, NEAR_M = 4, nearList = new Int16Array(CAP);
+  const contact = { nx: 0, nz: 0, overlap: 0 };
+  function pedestrianContact(x, z, car, sin, cos) {
+    for (const offset of collisionOffsets) {
+      const dx = x - (car.x + sin * offset), dz = z - (car.z + cos * offset);
+      const distanceSq = dx * dx + dz * dz;
+      if (distanceSq >= contactRadius * contactRadius) continue;
+      const distance = Math.sqrt(distanceSq) || 0.01;
+      contact.nx = dx / distance; contact.nz = dz / distance; contact.overlap = contactRadius - distance;
+      return true;
+    }
+    return false;
+  }
+  function slowAfterContact(car) {
+    car.vx -= car.vx * 0.025;
+    car.vz -= car.vz * 0.025;
+  }
   let nearN = 0, nearX = 0, nearZ = 0, nearStale = true;
   function collidePlayer(c) {
     collideBeach(c);
@@ -1200,16 +1232,11 @@ export function createPedestrians(env) {
     for (let q = 0; q < nearN; q++) {
       const i = nearList[q], dx0 = X[i] - c.x, dz0 = Z[i] - c.z;
       if (dx0 > 3 || dx0 < -3 || dz0 > 3 || dz0 < -3 || ST[i] >= FLY) continue;
-      for (let k = 0; k < 3; k++) {
-        const dx = X[i] - (c.x + sfx2 * COFF[k]), dz = Z[i] - (c.z + sfz2 * COFF[k]), d2 = dx * dx + dz * dz, rr = CR + PR;
-        if (d2 >= rr * rr) continue;
-        const d = Math.sqrt(d2) || 0.01, nx = dx / d, nz = dz / d;
-        if (spd > 2.2) {
-          knock(i, nx, nz);
-          const f = 0.025; c.vx -= c.vx * f; c.vz -= c.vz * f;     // a pedestrian is a speed bump, not a wall
-        } else pushOut(i, nx, nz, rr - d);
-        break;
-      }
+      if (!pedestrianContact(X[i], Z[i], c, sfx2, sfz2)) continue;
+      if (spd > 2.2) {
+        knock(i, contact.nx, contact.nz);
+        slowAfterContact(c);
+      } else pushOut(i, contact.nx, contact.nz, contact.overlap);
     }
   }
 
@@ -1226,18 +1253,9 @@ export function createPedestrians(env) {
   //   info(id) -> { x, y, z, state }         state: 'stand' | 'walk' | 'seat'
   //   remove(id); near(x, z, r) -> crowd members within r; onKnock(fn(x, z, variant)) when the lapa sends a crowd member flying
   const SC = 96;
-  const sPos = new THREE.InstancedBufferAttribute(new Float32Array(SC * 3), 3).setUsage(THREE.DynamicDrawUsage);
-  const sA = new THREE.InstancedBufferAttribute(new Float32Array(SC * 4), 4).setUsage(THREE.DynamicDrawUsage);
-  const sB = new THREE.InstancedBufferAttribute(new Float32Array(SC * 4), 4).setUsage(THREE.DynamicDrawUsage);
-  const mkGeoS = () => {
-    const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(quadPos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(quadUv, 2));
-    g.setIndex([0, 1, 2, 0, 2, 3]);
-    g.setAttribute('iPos', sPos); g.setAttribute('iA', sA); g.setAttribute('iB', sB);
-    g.instanceCount = 0; return g;
-  };
-  const sSprites = new THREE.Mesh(mkGeoS(), spriteMat); sSprites.frustumCulled = false; sSprites.renderOrder = 2; sSprites.name = 'crowd_scripted'; scene.add(sSprites);
-  const sShadows = new THREE.Mesh(mkGeoS(), shadowMat); sShadows.frustumCulled = false; sShadows.renderOrder = 1; sShadows.name = 'crowd_scripted_shadows'; scene.add(sShadows);
+  const scriptedBuffers = spriteBuffers(SC), [sPos, sA, sB] = scriptedBuffers;
+  const sSprites = spriteMesh('crowd_scripted', spriteMat, 2, scriptedBuffers);
+  const sShadows = spriteMesh('crowd_scripted_shadows', shadowMat, 1, scriptedBuffers);
   let sOnA = true, sOnB = true;   // hidden while they hold nobody (a draw of no instance still costs its program and state), switched only when that changes, so whoever else hides them is not undone
   const sShow = (a, b) => { if (a !== sOnA) sSprites.visible = sOnA = a; if (b !== sOnB) sShadows.visible = sOnB = b; };
   const scripted = new Map(); let nextScriptId = 1, scriptClock = 0;
@@ -1357,9 +1375,7 @@ export function createPedestrians(env) {
       let y = seatedNow ? c.hipY - (leg - 1) * PX * c.size : (c.att ? c.hipY : c.y);
       if (c.bounce && !c.att) y += Math.abs(Math.sin(scriptClock * 6 + c.id)) * 0.16;
       sp[i * 3] = c.x; sp[i * 3 + 1] = y; sp[i * 3 + 2] = c.z;
-      const wx = Math.sin(c.th), wz = Math.cos(c.th), tx = dxc / dist, tz = dzc / dist;
-      const s = wx * tx + wz * tz, cc = wx * tz - wz * tx;
-      const dir = Math.abs(s) >= Math.abs(cc) ? (s > 0 ? 0 : 1) : (cc > 0 ? 3 : 2);
+      const dir = spriteDirection(c.th, dxc, dzc, dist);
       let pose = evaluateCharacterAnimation('idle', lodClock, 0, animScratch).frame;
       if (c.state === 'walk') { pose = evaluateCharacterAnimation('walk', c.ph, 1, animScratch).frame; }
       if (c.sit && VARIANTS[c.v].sit) pose = c.drinking && VARIANTS[c.v].drink && ((lodClock + c.id * 2.31) % 6.1) < 1.7 ? POSE_SIT_SIP : evaluateCharacterAnimation('sit', lodClock, 0, animScratch).frame;
@@ -1544,8 +1560,7 @@ export function createPedestrians(env) {
       let dir, pose;
       if (b.st >= 2) { dir = 0; pose = b.st === 2 ? 1 : 0; }
       else {
-        const wx = Math.sin(b.th), wz = Math.cos(b.th), tx = dxc / dist, tz = dzc / dist, s = wx * tx + wz * tz, c = wx * tz - wz * tx;
-        dir = Math.abs(s) >= Math.abs(c) ? (s > 0 ? 0 : 1) : (c > 0 ? 3 : 2);
+        dir = spriteDirection(b.th, dxc, dzc, dist);
         pose = b.kind === 3 ? evaluateCharacterAnimation('sit', lodClock, 0, animScratch).frame : b.st === 1 || b.jump >= 0 ? 1 : b.kind >= 1 ? evaluateCharacterAnimation('walk', b.ph, 1, animScratch).frame : evaluateCharacterAnimation('idle', lodClock, 0, animScratch).frame;
       }
       const bob = wet && b.st < 2 ? Math.sin(b.bob * (b.kind === 2 ? 2.6 : 1.5)) * (b.kind === 2 ? 0.07 : 0.03) : 0, lift = b.hop, de = b.st < 2 ? b.depth + bob - lift : 0.001 - lift;   // de: metres of the figure under the water
@@ -1568,16 +1583,14 @@ export function createPedestrians(env) {
   // the lapa against the bathers and sunbathers (runs at 120 Hz with the crowd's): the same three circles, the same speed threshold
   function collideBeach(c) {
     if (!bathers.length) return;
-    const spd = hyp2(c.vx, c.vz), sfx2 = Math.sin(c.th), sfz2 = Math.cos(c.th);
+    if (!(hyp2(c.vx, c.vz) > 2.2)) return;
+    const sfx2 = Math.sin(c.th), sfz2 = Math.cos(c.th);
     for (const b of bathers) {
       const dx0 = b.x - c.x, dz0 = b.z - c.z;
       if (dx0 > 3 || dx0 < -3 || dz0 > 3 || dz0 < -3 || b.st >= 2) continue;
-      for (let k = 0; k < 3; k++) {
-        const dx = b.x - (c.x + sfx2 * COFF[k]), dz = b.z - (c.z + sfz2 * COFF[k]), d2 = dx * dx + dz * dz, rr = CR + PR;
-        if (d2 >= rr * rr) continue;
-        if (spd > 2.2) { const d = Math.sqrt(d2) || 0.01; knockBather(b, dx / d, dz / d); c.vx -= c.vx * 0.025; c.vz -= c.vz * 0.025; }
-        break;
-      }
+      if (!pedestrianContact(b.x, b.z, c, sfx2, sfz2)) continue;
+      knockBather(b, contact.nx, contact.nz);
+      slowAfterContact(c);
     }
   }
 
@@ -1596,17 +1609,16 @@ export function createPedestrians(env) {
   //   const c = pedestrians.spriteCrowd(n, ids) -> { n, cast (the cast numbers of those ids), put(i, x, y, z, v, th, pose, size), show(count), dispose() }
   //   put: v a cast number, th the way they face, pose 0 standing or 1..4 walking; the cell is chosen from the side the camera sees, as for everyone. show(count) draws the first count.
   function spriteCrowd(n, ids) {
-    const p = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage), a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage), b = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage);
-    const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(quadPos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(quadUv, 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    g.setAttribute('iPos', p); g.setAttribute('iA', a); g.setAttribute('iB', b); g.instanceCount = 0;
-    const mesh = new THREE.Mesh(g, spriteMat); mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.name = 'crowd_extra'; mesh.visible = false; scene.add(mesh);
+    const buffers = spriteBuffers(n), [p, a, b] = buffers;
+    const mesh = spriteMesh('crowd_extra', spriteMat, 2, buffers);
+    const g = mesh.geometry;
+    mesh.visible = false;
     const cast = []; for (const id of ids) for (const vi of variantsOf(id)) cast.push(vi);
     const P = p.array, A = a.array, B = b.array;
     return { n, cast,
       put(i, x, y, z, v, th, pose, size) {
-        const dxc = camera.position.x - x, dzc = camera.position.z - z, dist = hyp2(dxc, dzc) || 1, wx = Math.sin(th), wz = Math.cos(th), tx = dxc / dist, tz = dzc / dist, s = wx * tx + wz * tz, c = wx * tz - wz * tx;
-        lodSee = false; lodPick(v, Math.abs(s) >= Math.abs(c) ? (s > 0 ? 0 : 1) : (c > 0 ? 3 : 2), pose, dist, size, false);
+        const dxc = camera.position.x - x, dzc = camera.position.z - z, dist = hyp2(dxc, dzc) || 1;
+        lodSee = false; lodPick(v, spriteDirection(th, dxc, dzc, dist), pose, dist, size, false);
         P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; A[i * 4] = lodX; A[i * 4 + 1] = lodY; A[i * 4 + 2] = size; A[i * 4 + 3] = 0;
         B[i * 4] = 1; B[i * 4 + 1] = 0.6 * (1 - nightK); B[i * 4 + 2] = 1; B[i * 4 + 3] = 0;
       },
