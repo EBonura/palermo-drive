@@ -4,11 +4,10 @@
 // group when the template is finished. So a vehicle is a handful of draw calls no matter how many parts it has, and the
 // merged geometry is shared by every instance (the local car and all remote players with the same look).
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const PI = Math.PI, TAU = PI * 2;
 
-// ---------- primitive geometries (cached, never mutated: the kit clones before baking) ----------
+// ---------- primitive geometries (cached, never mutated: the kit writes final buffers directly) ----------
 const gc = new Map();
 const G = (k, f) => { let g = gc.get(k); if (!g) gc.set(k, g = f()); return g; };
 export const box = (w, h, d) => G(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d));
@@ -52,25 +51,37 @@ export function hexa(P) {
 // Box-like solid between a bottom rectangle r = [x0, x1, z0, z1] at y0 and a top rectangle s at y1 (hoods, cabins, cowls).
 export const prism = (r, y0, s, y1) => hexa([[r[0], y0, r[2]], [r[1], y0, r[2]], [r[1], y0, r[3]], [r[0], y0, r[3]], [s[0], y1, s[2]], [s[1], y1, s[2]], [s[1], y1, s[3]], [s[0], y1, s[3]]]);
 
-// A multi-material indexed geometry (a BoxGeometry given an array of materials) -> [[materialIndex, geometry], ...]
-function sliceGroups(geo) {
-  const out = [], idx = geo.index.array, P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv;
-  for (const gr of geo.groups) {
-    const n = gr.count, p = new Float32Array(n * 3), nn = new Float32Array(n * 3), u = new Float32Array(n * 2);
-    for (let i = 0; i < n; i++) {
-      const k = idx[gr.start + i];
-      p[i * 3] = P.getX(k); p[i * 3 + 1] = P.getY(k); p[i * 3 + 2] = P.getZ(k);
-      nn[i * 3] = N.getX(k); nn[i * 3 + 1] = N.getY(k); nn[i * 3 + 2] = N.getZ(k);
-      u[i * 2] = U.getX(k); u[i * 2 + 1] = U.getY(k);
+// Copy each transformed primitive directly into the final non-indexed batch.
+function bakePieces(materials, palette = false) {
+  let count = 0;
+  for (const { pieces } of materials) for (const piece of pieces) count += piece.count;
+  const positions = new Float32Array(count * 3), normals = new Float32Array(count * 3);
+  const surface = new Float32Array(count * (palette ? 1 : 2));
+  const point = new THREE.Vector3(), normal = new THREE.Vector3(), normalMatrix = new THREE.Matrix3();
+  let offset = 0;
+  for (const { pieces, slot } of materials) for (const { geometry, matrix, start, count } of pieces) {
+    const { index, attributes: { position, normal: sourceNormal, uv } } = geometry;
+    normalMatrix.getNormalMatrix(matrix);
+    for (let i = start, end = start + count; i < end; i++, offset++) {
+      const vertex = index ? index.getX(i) : i;
+      point.fromBufferAttribute(position, vertex).applyMatrix4(matrix).toArray(positions, offset * 3);
+      normal.fromBufferAttribute(sourceNormal, vertex).applyNormalMatrix(normalMatrix).toArray(normals, offset * 3);
+      if (palette) surface[offset] = slot;
+      else { surface[offset * 2] = uv.getX(vertex); surface[offset * 2 + 1] = uv.getY(vertex); }
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.BufferAttribute(u, 2));
-    out.push([gr.materialIndex, g]);
   }
-  return out;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geometry.setAttribute(palette ? 'aPal' : 'uv', new THREE.BufferAttribute(surface, palette ? 1 : 2));
+  if (materials.length === 1 && materials[0].pieces.length === 1) {
+    const [{ geometry: source, whole }] = materials[0].pieces;
+    if (whole) for (const group of source.groups) geometry.addGroup(group.start, group.count, group.materialIndex);
+  }
+  return geometry;
 }
 
-const _M = new THREE.Matrix4(), _T = new THREE.Matrix4(), _Q = new THREE.Quaternion(), _E = new THREE.Euler(), _V = new THREE.Vector3(), _S = new THREE.Vector3(), _D = new THREE.Vector3(), _Z = new THREE.Vector3(0, 0, 1), _Y = new THREE.Vector3(0, 1, 0);
+const _T = new THREE.Matrix4(), _Q = new THREE.Quaternion(), _E = new THREE.Euler(), _V = new THREE.Vector3(), _S = new THREE.Vector3(), _D = new THREE.Vector3(), _Z = new THREE.Vector3(0, 0, 1), _Y = new THREE.Vector3(0, 1, 0);
 
 // Strip stage of a material: 0 stays on a stripped vehicle (frame, wheels), 1 vanishes when the ZEN strips it (see vehicle-events.js).
 export const MAT_STAGE = new Map();
@@ -79,24 +90,23 @@ export class Kit {
   // s: uniform scale applied to everything added (a smaller variant of a model)
   constructor(s = 1) { this.s = s; this.g = {}; this.wheels = []; this.spec = {}; this.anims = []; this.stage = null; }
   group(name, origin) { this.g[name] = { o: origin, b: new Map() }; return this; }
-  _put(G, mat, geo, m) {
-    let g = geo.index ? geo.toNonIndexed() : geo.clone();
-    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
-    g.applyMatrix4(m);
-    let b = G.b.get(mat); if (!b) G.b.set(mat, b = []);
-    b.push(g);
-  }
-  // final car-frame matrix m (before the kit scale and the group origin)
-  addM(name, mat, geo, m) {
-    if (!this.g[name]) throw new Error('no group ' + name);
-    const mm = _M.copy(m);
-    if (this.s !== 1) mm.premultiply(_T.makeScale(this.s, this.s, this.s));
+  // The matrix belongs to this part; all callers construct it for this placement.
+  addM(name, material, geometry, matrix) {
     const base = this.g[name], skip = name === 'sub' || name === 'cone';
-    // the strip stage picks a sibling group 'name#1' (same origin) so a stripped vehicle can hide those meshes
-    const grp = m2 => { const st = skip ? 0 : (this.stage != null ? this.stage : (MAT_STAGE.get(m2) || 0)); if (!st) return base; const k = name + '#' + st; return this.g[k] || (this.g[k] = { o: base.o, b: new Map() }); };
-    mm.premultiply(_T.makeTranslation(-base.o[0], -base.o[1], -base.o[2]));
-    if (Array.isArray(mat)) for (const [i, sub] of sliceGroups(geo)) this._put(grp(mat[i]), mat[i], sub, mm);
-    else this._put(grp(mat), mat, geo, mm);
+    if (!base) throw new Error('no group ' + name);
+    if (this.s !== 1) matrix.premultiply(_T.makeScale(this.s, this.s, this.s));
+    matrix.premultiply(_T.makeTranslation(-base.o[0], -base.o[1], -base.o[2]));
+    const add = (mat, start, count, whole) => {
+      const stage = skip ? 0 : (this.stage ?? (MAT_STAGE.get(mat) || 0));
+      const key = name + '#' + stage;
+      const group = stage ? this.g[key] || (this.g[key] = { o: base.o, b: new Map() }) : base;
+      let pieces = group.b.get(mat);
+      if (!pieces) group.b.set(mat, pieces = []);
+      pieces.push({ geometry, matrix, start, count, whole });
+    };
+    if (Array.isArray(material)) {
+      for (const group of geometry.groups) add(material[group.materialIndex], group.start, group.count, false);
+    } else add(material, 0, geometry.index?.count ?? geometry.attributes.position.count, true);
   }
   // ops bound to a group, optionally inside a parent transform (x, y, z, rx, ry, rz): a sub-assembly such as the windscreen
   on(name, px = 0, py = 0, pz = 0, prx = 0, pry = 0, prz = 0) {
@@ -147,15 +157,21 @@ export class Kit {
     const local = n => this.on(n, x, y, z);
     return { i, p: local('w' + i), s: local('w' + i + 's'), x: local('w' + i + 'x'), r, w, front: !!front, cx: x, cy: y, cz: z };
   }
-  // merged result: { name: [{ mat, geom, shadow }] }
-  finish() {
-    const out = {};
+  // Palette-compatible materials share a batch per shadow class.
+  finish(usePalette, palette) {
+    const out = {}, slots = new Map();
     for (const name in this.g) {
-      const list = [];
-      for (const [mat, geoms] of this.g[name].b) {
-        const geom = geoms.length === 1 ? geoms[0] : mergeGeometries(geoms, false);
-        if (geom) list.push({ mat, geom, shadow: !mat.transparent && !(mat.userData && mat.userData.noShadow) });
-        for (const g of geoms) if (g !== geom) g.dispose();
+      const list = [], byShadow = [[], []];
+      for (const [mat, pieces] of this.g[name].b) {
+        const shadow = !mat.transparent && !mat.userData?.noShadow;
+        if (usePalette?.(mat)) {
+          let slot = slots.get(mat);
+          if (slot === undefined) { slot = palette.push(mat) - 1; slots.set(mat, slot); }
+          byShadow[shadow ? 0 : 1].push({ pieces, slot });
+        } else list.push({ mat, geom: bakePieces([{ pieces }]), shadow });
+      }
+      for (const [i, batch] of byShadow.entries()) {
+        if (batch.length) list.push({ mat: null, geom: bakePieces(batch, true), shadow: i === 0, pal: true });
       }
       out[name] = list;
     }

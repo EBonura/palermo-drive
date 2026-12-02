@@ -4,7 +4,6 @@
 // Everything is built from boxes, cylinders and spheres in car-frame coordinates (origin on the ground under the middle of the
 // vehicle, +z forward, +x left, y up) by src/vehicles/vehicle-kit.js, one merged mesh per material per group. A few thousand triangles each.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit, box, cyl, cylX, cylZ, bikeTyre, sph, tor, plane, hexa, prism, PI, TAU } from './vehicle-kit.js';
 import { MAT, colMat, paintedSet, paintSet, acquirePaintedSet, releasePaintedSet, neonMats, stkUV, plainMat, makePalette, dropPalette, paintMaterial } from './vehicle-art.js';
 import customization from '../../assets/vehicles/customization.json' with { type: 'json' };
@@ -367,33 +366,12 @@ const tplKey = l => l.type + '|' + GEO_PARTS.map(k => l.parts[k] || '').join(','
 const tplCache = new Map();
 // The plain materials of a template (vehicle-art.js plainMat) become, in each group, at most two geometries (casts a shadow, does not) whose vertices carry the
 // slot of their material in aPal; pal lists the materials by slot. The geometry is shared by every instance, which gives each its own palette (instantiate).
-function packPlain(groups) {
-  const pal = [];
-  for (const name in groups) {
-    const keep = [], by = [[], []];
-    for (const b of groups[name]) {
-      if (!plainMat(b.mat)) { keep.push(b); continue; }
-      let i = pal.indexOf(b.mat); if (i < 0) i = pal.push(b.mat) - 1;
-      b.geom.deleteAttribute('uv');
-      b.geom.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(b.geom.attributes.position.count).fill(i), 1));
-      by[b.shadow ? 0 : 1].push(b.geom);
-    }
-    for (const k of [0, 1]) {
-      const gs = by[k]; if (!gs.length) continue;
-      const geom = gs.length === 1 ? gs[0] : mergeGeometries(gs, false);
-      for (const g of gs) if (g !== geom) g.dispose();
-      keep.push({ mat: null, geom, shadow: k === 0, pal: true });
-    }
-    groups[name] = keep;
-  }
-  return pal;
-}
 function buildTemplate(look, key, definition) {
   const K = new Kit(), A = {}, M = paintedSet(look.type);
   assembleRig(K, M, look.parts, A, definition);
   addParts(K, M, look.parts, A);
   A.type = look.type;
-  const groups = K.finish(), pal = packPlain(groups);
+  const pal = [], groups = K.finish(plainMat, pal);
   const t = { key, type: look.type, A, groups, pal, wheels: K.wheels, anims: K.anims, spec: { wheelsIn: 'lean', leanMode: 'tip', len: A.len, ...K.spec }, users: 0 };
   return t;
 }
