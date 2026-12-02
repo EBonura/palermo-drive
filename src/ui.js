@@ -98,10 +98,10 @@ export function logoSVG(u = 'a') {
     <path d="M500 268 V196 H516 V268Z"/><path d="M498 196 L508 168 L518 196Z"/>
     <path d="M516 268 V236 H586 V268Z"/>
   </g>
-  <use href="#${id('palm')}" x="42" y="82" width="116" height="170" style="color:#1a0d14"/>
-  <use href="#${id('palm')}" x="126" y="152" width="70" height="104" style="color:#2c1722"/>
-  <use href="#${id('palm')}" x="566" y="92" width="112" height="164" style="color:#1a0d14"/>
-  <use href="#${id('palm')}" x="516" y="160" width="66" height="98" style="color:#2c1722"/>
+  <use class="pd-logo-palm" href="#${id('palm')}" x="42" y="82" width="116" height="170"/>
+  <use class="pd-logo-palm pd-logo-palm-distant" href="#${id('palm')}" x="126" y="152" width="70" height="104"/>
+  <use class="pd-logo-palm" href="#${id('palm')}" x="566" y="92" width="112" height="164"/>
+  <use class="pd-logo-palm pd-logo-palm-distant" href="#${id('palm')}" x="516" y="160" width="66" height="98"/>
   <rect x="0" y="266" width="720" height="4" fill="url(#${id('hz')})"/>
 
   <!-- PALERMO: neon script -->
@@ -217,7 +217,7 @@ function creditsMarkdown(md, base) {
     head = null;
     if (!line || /^# /.test(line) || /^(-{3,}|\*{3,}|_{3,})$/.test(line)) { flush(); continue; }
     if (line.replace(/^\*\*|\*\*$/g, '') === MOTTO) { flush(); continue; }   // shown under the author's name instead
-    if (/^##+ /.test(line)) { flush(); out.push(`<h3 style="font-size:.8em;margin-top:calc(var(--vh, 1vh) * 3)">${inl(creditHead(line.replace(/^#+ /, '')))}</h3>`); }
+    if (/^##+ /.test(line)) { flush(); out.push(`<h3>${inl(creditHead(line.replace(/^#+ /, '')))}</h3>`); }
     else if (/^[-*] /.test(line)) { flush(); out.push(`<p>${inl(line.slice(2))}</p>`); }
     else para.push(line);
   }
@@ -289,7 +289,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       <div class="pd-msoc"><div class="pd-msh">${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="https://ig.me/m/izzy88izzy" target="_blank" rel="noopener noreferrer"><b>${NOTE}<span data-k="igHead"></span></b><span data-k="igMusic"></span></a></div></div>
     <nav class="pd-menu">
       ${menuMarkup([
-        { action: 'drive', label: 'drive', className: 'drive', attributes: 'style="font-size:clamp(22px,calc(var(--vh, 1vh) * 5.4),34px)"' },
+        { action: 'drive', label: 'drive', className: 'drive' },
         { action: 'garage', label: 'garageName', attributes: 'data-garage', hidden: true },
         ...['missions', 'options', 'credits'].map(action => ({ action, label: action })),
       ], { label: two, chevron: CHEV })}
@@ -1239,7 +1239,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       <h3>${T('credFonts')}</h3>
       <p><b>Mr Dafoe, Racing Sans One, Barlow, Barlow Condensed</b>SIL Open Font License 1.1 · Google Fonts</p>
       <div class="pd-end">${esc(S.credThanks[i])}</div>
-      <p style="margin-top:calc(var(--vh, 1vh) * 2);opacity:.7"><small>${esc(S.credStreet[i])}</small></p>`;
+      <p class="pd-credit-street"><small>${esc(S.credStreet[i])}</small></p>`;
   }
   function loadAssetCredits() {
     if (assetsLoaded) return; assetsLoaded = true;

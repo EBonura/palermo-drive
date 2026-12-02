@@ -164,7 +164,11 @@ if (flag('meta', false)) {
 }
 
 // ---------- 3. CSS (inlined into index.html) ----------
-const cssEntry = `@import ${JSON.stringify(path.join(ROOT, 'src/mobile.css'))};\n@import ${JSON.stringify(path.join(ROOT, 'src/ui.css'))};\n`;
+let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const stylesheet = /<link rel="stylesheet" href="(src\/[^"\r\n]+\.css)">\s*/g;
+const styleFiles = [...html.matchAll(stylesheet)].map(([, file]) => path.join(ROOT, file));
+if (!styleFiles.length) throw new Error('index.html must link the game stylesheets');
+const cssEntry = styleFiles.map(file => `@import ${JSON.stringify(file)};`).join('\n');
 const cssRes = await esbuild.build({
   stdin: { contents: cssEntry, resolveDir: ROOT, loader: 'css' }, bundle: true, minify: true, write: false, logLevel: 'warning',
   outdir: OUT, loader: { '.woff2': 'file' }, assetNames: 'assets/ui/fonts/[name]-[hash]', target: ['chrome90', 'safari15'],
@@ -176,10 +180,13 @@ for (const f of cssRes.outputFiles) {
 }
 
 // ---------- 4. index.html ----------
-let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const mustReplace = (re, to, what) => { if (!re.test(html)) throw new Error('index.html changed: cannot find ' + what + ' (update tools/build/build.mjs)'); html = html.replace(re, to); };
-html = html.replace(/<link rel="stylesheet" href="src\/(mobile|ui)\.css">\s*/g, '');
-mustReplace(/<\/style>/, `</style>\n<style>${css}</style>`, 'the inline <style> block');
+let inlinedStyle = false;
+html = html.replace(stylesheet, () => {
+  if (inlinedStyle) return '';
+  inlinedStyle = true;
+  return `<style>${css}</style>\n`;
+});
 html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\s*/, '');
 if (DATA_MODE === 'bin') html = html.replace(/<script src="(palermo|props|context)-data\.js"><\/script>\s*/g, '');
 mustReplace(/<script type="module" src="src\/main\.js"><\/script>/, '', 'the main.js module script');

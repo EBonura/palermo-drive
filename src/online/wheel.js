@@ -4,7 +4,6 @@
 //   const wheel = createWheel({ categories: [{ label, icon, items: [{ label, onPick: () => bool, tag? }] }], onClose });
 //   wheel.open() / close() / toggle() / isOpen; digits 1-8 pick on the keyboard (wired by the owner of the page).
 const NS = 'http://www.w3.org/2000/svg', VB = 520, C = VB / 2, R_OUT = 250, R_IN = 78, R_TXT = 164;
-const PINK = '#e8559a';
 const el = (name, attrs, text) => { const e = document.createElementNS(NS, name); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
 
 function wedgePath(a0, a1) {   // an annular sector, angles in radians clockwise from 12 o'clock
@@ -19,21 +18,18 @@ function wrap(text, max = 12) {   // at most 3 short lines, broken at spaces
 }
 
 export function createWheel({ categories: initial, backLabel = () => 'indietro', closeLabel = () => 'chiudi', onClose = () => {} }) {
-  const root = document.createElement('div'); root.className = 'pd-p2p';   // hidden in the Garage by the page rule in src/p2p/p2p.js
-  root.style.cssText = 'position:fixed;z-index:35;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vh,88vw,600px);height:min(88vh,88vw,600px);display:none;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none';
+  const root = document.createElement('div'); root.className = 'pd-p2p pd-online-wheel'; root.hidden = true;
   const svg = el('svg', { viewBox: `0 0 ${VB} ${VB}`, width: '100%', height: '100%', role: 'menu' });
-  svg.style.cssText = 'display:block;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;font-weight:700;overflow:visible';
   root.appendChild(svg); document.body.appendChild(root);
-  let categories = initial || [], level = null, shown = false;   // level: null = categories, else the category
+  let categories = initial || [], level = null;   // level: null = categories, else the category
 
   function draw() {
     svg.textContent = '';
     const list = level ? level.items : categories, n = list.length, step = 2 * Math.PI / n, gap = 0.018;
     list.forEach((it, i) => {
       const a0 = i * step - step / 2 + gap, a1 = (i + 1) * step - step / 2 - gap, mid = i * step, g = el('g', { role: 'menuitem', 'aria-label': it.label });
-      g.style.cssText = 'pointer-events:auto;cursor:pointer';
-      const path = el('path', { d: wedgePath(a0, a1), fill: 'rgba(13,7,9,.9)', stroke: PINK, 'stroke-width': 3, 'stroke-linejoin': 'round' });
-      g.appendChild(path);
+      g.classList.add('pd-online-wheel-action');
+      g.appendChild(el('path', { d: wedgePath(a0, a1) }));
       const tx = C + R_TXT * Math.sin(mid), ty = C - R_TXT * Math.cos(mid);
       if (!level) {   // a category: its icon big, its name below
         g.appendChild(el('text', { x: tx, y: ty - 8, 'text-anchor': 'middle', 'font-size': 46 }, it.icon || ''));
@@ -44,14 +40,12 @@ export function createWheel({ categories: initial, backLabel = () => 'indietro',
         if (it.tag) g.appendChild(el('text', { x: tx, y: y0 + lines.length * 22 + 2, 'text-anchor': 'middle', 'font-size': 15, fill: '#ffb3d4' }, it.tag));
       }
       g.appendChild(el('text', { x: C + (R_OUT - 20) * Math.sin(mid), y: C - (R_OUT - 20) * Math.cos(mid) + 6, 'text-anchor': 'middle', 'font-size': 15, fill: '#ffb3d4' }, String(i + 1)));   // the digit key
-      g.addEventListener('pointerenter', () => { path.setAttribute('fill', PINK); });
-      g.addEventListener('pointerleave', () => { path.setAttribute('fill', 'rgba(13,7,9,.9)'); });
       g.addEventListener('click', e => { e.stopPropagation(); pick(i); });
       svg.appendChild(g);
     });
     const mid = el('g', { role: 'button', 'aria-label': level ? backLabel() : closeLabel() });
-    mid.style.cssText = 'pointer-events:auto;cursor:pointer';
-    mid.appendChild(el('circle', { cx: C, cy: C, r: R_IN - 12, fill: 'rgba(13,7,9,.94)', stroke: PINK, 'stroke-width': 3 }));
+    mid.classList.add('pd-online-wheel-action');
+    mid.appendChild(el('circle', { cx: C, cy: C, r: R_IN - 12 }));
     mid.appendChild(el('text', { x: C, y: C + 7, 'text-anchor': 'middle', 'font-size': 20, fill: '#fff' }, level ? '‹ ' + backLabel() : '✕'));
     mid.addEventListener('click', e => { e.stopPropagation(); back(); });
     svg.appendChild(mid);
@@ -62,11 +56,11 @@ export function createWheel({ categories: initial, backLabel = () => 'indietro',
     if (it.onPick() !== false) close();
   }
   function back() { if (level) { level = null; draw(); } else close(); }
-  function open() { if (shown) return; shown = true; level = null; root.style.display = 'block'; draw(); }
-  function close() { if (!shown) return; shown = false; level = null; root.style.display = 'none'; svg.textContent = ''; onClose(); }
+  function open() { if (!root.hidden) return; level = null; root.hidden = false; draw(); }
+  function close() { if (root.hidden) return; level = null; root.hidden = true; svg.textContent = ''; onClose(); }
   return {
-    open, close, back, pick, get isOpen() { return shown; }, get level() { return level; },
-    toggle() { shown ? close() : open(); },
-    setCategories(c) { categories = c; if (shown) { level = null; draw(); } },
+    open, close, back, pick, get isOpen() { return !root.hidden; }, get level() { return level; },
+    toggle() { root.hidden ? open() : close(); },
+    setCategories(c) { categories = c; if (!root.hidden) { level = null; draw(); } },
   };
 }

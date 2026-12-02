@@ -178,7 +178,7 @@ export default function setup(X) {
       [tx(L.base), eur(r.base)],
       [tx(L.bonus), `+ ${eur(r.bonus)}`],
       [tx(L.total), eur(r.total), true],
-    ]) + `<div class="row"><a href="${CHANNEL}" target="_blank" rel="noopener noreferrer" style="pointer-events:auto;color:#f5a9c9;text-decoration:none;margin:6px auto 0;letter-spacing:.1em">▶ ${esc(tx(L.channel))}</a></div>`, DROP_T);
+    ]) + `<div class="row"><a class="ev-result-channel" href="${CHANNEL}" target="_blank" rel="noopener noreferrer">▶ ${esc(tx(L.channel))}</a></div>`, DROP_T);
     if (r.bonus >= r.base * 0.25) hud.burst();
   }
 }

@@ -101,11 +101,14 @@ export function createOnline(env) {
   // ---------- HUD (debug) ----------
   // In the HUD's status zone, under the slim music bar top left (src/hud.js), so the bar never covers it; the body if that zone is missing.
   const hud = document.createElement('div');
-  hud.style.cssText = 'padding:4px 8px;border-radius:6px;background:rgba(13,7,9,.8);color:#fff;font:11px/1.35 ui-monospace,monospace;pointer-events:none;white-space:pre-wrap;max-width:min(560px,92vw)';
-  if (testing) { const z = zone('status'); if (z) z.appendChild(hud); else { hud.style.cssText += ';position:fixed;z-index:30;left:8px;top:60px'; document.body.appendChild(hud); } }
+  hud.classList.add('pd-online-diagnostics');
+  if (testing) {
+    const mount = zone('status');
+    hud.classList.toggle('is-floating', !mount);
+    (mount || document.body).append(hud);
+  }
 
   // the Garage draws its own screen and the main loop skips the frame (so update() below does not run): the buttons are hidden by a rule that follows the page, not by a frame
-  const css = document.createElement('style'); css.textContent = 'html.pd-in-garage .pd-online{display:none!important}@keyframes pd-online-bar{from{width:100%}to{width:0}}.pd-online-bar{animation:pd-online-bar ' + OFFER_TTL_MS + 'ms linear forwards}'; document.head.appendChild(css);
 
   // ---------- the link ----------
   // After a socket fails the relay may be asked why, at most once per attempt (src/online/status.js): never while connected, never while the link is stopped, never for a daily reason already known. A daily reason
@@ -464,8 +467,9 @@ export function createOnline(env) {
   const reply = (id, offerId, code) => sendOffer(id, new Uint8Array([7, code, offerId]));
   // what the giver waits for: a line under the buttons until the answer comes (a toast only lasts two seconds)
   function note(text) {
-    if (!pill) { pill = document.createElement('div'); pill.className = 'pd-online'; pill.style.cssText = 'position:fixed;z-index:40;left:50%;bottom:90px;transform:translateX(-50%);max-width:calc(100vw - 24px);box-sizing:border-box;padding:8px 14px;border-radius:12px;background:rgba(13,7,9,.92);border:2px solid #e8559a;color:#fff;font:600 14px system-ui,sans-serif;text-align:center'; document.body.appendChild(pill); }
-    pill.textContent = text || ''; pill.style.display = text ? '' : 'none';
+    if (!pill) { pill = document.createElement('div'); pill.className = 'pd-online pd-online-notice'; document.body.appendChild(pill); }
+    pill.textContent = text || '';
+    pill.hidden = !text;
   }
   const drunkOf = () => env.getDrunk && env.getDrunk();
   function offer(kind) {
@@ -488,21 +492,20 @@ export function createOnline(env) {
   }
   function showCard(name, kind) {
     const what = KIND_TXT[lang()][kind], { n, max } = dizzy();
-    closeCard(); card = document.createElement('div'); card.className = 'pd-online'; card.setAttribute('role', 'alertdialog');
-    card.style.cssText = 'position:fixed;z-index:60;left:50%;bottom:120px;transform:translateX(-50%);width:min(320px,calc(100vw - 24px));box-sizing:border-box;padding:12px 12px 14px;border-radius:14px;background:rgba(13,7,9,.94);border:2px solid #e8559a;color:#fff;font:14px/1.35 system-ui,sans-serif;overflow:hidden';
-    if (window.matchMedia('(max-height:500px)').matches) card.style.bottom = '12px';
-    const q = document.createElement('div'); q.style.cssText = 'font-weight:700;margin-bottom:4px'; q.textContent = tr(`${name} ti offre ${what}`, `${name} offers you ${what}`);
-    const dz = document.createElement('div'); dz.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;color:#ffb3d4';
+    closeCard(); card = document.createElement('div'); card.className = 'pd-online pd-online-offer'; card.setAttribute('role', 'alertdialog');
+    const q = document.createElement('div'); q.className = 'pd-online-offer-title'; q.textContent = tr(`${name} ti offre ${what}`, `${name} offers you ${what}`);
+    const dz = document.createElement('div'); dz.className = 'pd-online-offer-level';
     const dl = document.createElement('span'); dl.textContent = tr('Ti gira a testa', 'Your head will spin'); dz.append(dl);
-    const pips = document.createElement('span'); pips.setAttribute('aria-label', `${n}/${max}`); pips.style.cssText = 'display:inline-flex;gap:3px;align-items:center';
-    for (let i = 1; i <= max; i++) { const s = document.createElement('i'); s.style.cssText = `display:block;width:9px;height:9px;border-radius:99px;border:1.5px solid #e8559a;background:${i <= n ? '#e8559a' : 'transparent'}`; pips.append(s); }
-    const x = document.createElement('b'); x.textContent = `×${n}`; x.style.color = '#fff'; dz.append(pips, x);
+    const pips = document.createElement('span'); pips.setAttribute('aria-label', `${n}/${max}`); pips.className = 'pd-online-offer-pips';
+    for (let i = 1; i <= max; i++) { const s = document.createElement('i'); if (i <= n) s.classList.add('is-filled'); pips.append(s); }
+    const x = document.createElement('b'); x.textContent = `×${n}`; dz.append(pips, x);
     const keys = !document.documentElement.classList.contains('touch');
     const mk = (txt, yes) => { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = txt; bt.className = 'pd-online-action' + (yes ? ' is-primary' : '');
       bt.dataset.act = yes ? 'yes' : 'no';
-      if (keys) { const k = document.createElement('kbd'); k.textContent = yes ? 'Y' : 'N'; k.style.cssText = 'margin-left:8px;padding:1px 6px;border-radius:4px;font:700 12px system-ui,sans-serif;background:' + (yes ? '#0d0709' : '#e8559a') + ';color:' + (yes ? '#e8559a' : '#0d0709'); bt.append(k); }   // a keyboard player is told which keys answer
+      if (keys) { const k = document.createElement('kbd'); k.textContent = yes ? 'Y' : 'N'; bt.append(k); }
       bt.addEventListener('click', () => { bt.blur(); answer(yes); }); return bt; };
-    const bar = document.createElement('div'); bar.className = 'pd-online-bar'; bar.style.cssText = 'position:absolute;left:0;bottom:0;height:3px;background:#e8559a';
+    const bar = document.createElement('div'); bar.className = 'pd-online-bar';
+    bar.style.setProperty('--pd-offer-duration', OFFER_TTL_MS + 'ms');
     card.append(q, dz, mk(tr('Accetta', 'Accept'), true), mk(tr('Un mi va', 'No thanks'), false), bar); document.body.appendChild(card);
   }
   function answer(yes) {
@@ -645,33 +648,29 @@ export function createOnline(env) {
     dropName();
     const tx = NAME_TXT[lang()], editing = named && agreed;
     nameFocus = document.activeElement;
-    nameModal = UI.modal();
+    nameModal = UI.modal({ className: 'pd-online-name' });
     nameCard = nameModal.element;
-    nameCard.style.cssText = 'position:fixed;inset:0;z-index:599;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:rgba(4,2,3,.72);touch-action:none';
     const dlg = nameModal.dialogElement;
-    dlg.style.cssText = 'position:relative;display:block;min-width:0;max-width:none;width:min(460px,100%);max-height:100%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;box-sizing:border-box;padding:14px;border-radius:14px;background:rgba(13,7,9,.97);border:2px solid #e8559a;color:#fff;font:14px/1.35 system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.6)';
     // the page's touch lockdown (src/mobile.js) would cancel a scroll inside the card; the same two lines as the menu (src/ui.js)
     for (const t of ['touchstart', 'touchmove', 'touchend']) dlg.addEventListener(t, e => e.stopPropagation(), { passive: true });
-    const h = nameModal.titleElement; h.style.cssText = 'display:block;font:700 17px/1.35 system-ui,sans-serif;text-transform:none;color:#ff6fae;padding-right:36px'; const head = editing ? tx.edit : named ? tx.again : tx.ask; h.textContent = head;
-    const sub = document.createElement('small'); sub.style.cssText = 'display:block;opacity:.7;margin:2px 0 10px;font-size:12px'; sub.textContent = editing ? '' : tx.sub;
+    const h = nameModal.titleElement; const head = editing ? tx.edit : named ? tx.again : tx.ask; h.textContent = head;
+    const sub = document.createElement('small'); sub.className = 'pd-online-name-subtitle'; sub.textContent = editing ? '' : tx.sub;
     // what happens to your data: behind the i, opened by a tap or a click. It takes the place of the form while it is open (so it is never cut off on a short screen), with a Back button under it.
-    const priv = document.createElement('div'); priv.id = 'p2p-priv'; priv.style.cssText = 'display:none;margin-top:8px';
-    const note = document.createElement('div'); note.setAttribute('role', 'note'); note.style.cssText = 'margin-bottom:8px;padding:8px 10px;border-radius:10px;background:rgba(232,85,154,.12);border:1px solid rgba(232,85,154,.5);font:500 12.5px/1.38 system-ui,sans-serif';
-    privParts(lang()).forEach((t, i) => { const p = document.createElement('p'); p.style.cssText = i ? 'margin:6px 0 0' : 'margin:0'; p.textContent = t; note.appendChild(p); });
+    const priv = document.createElement('div'); priv.id = 'p2p-priv'; priv.hidden = true;
+    const note = document.createElement('div'); note.setAttribute('role', 'note');
+    for (const text of privParts(lang())) { const p = document.createElement('p'); p.textContent = text; note.appendChild(p); }
     const back = document.createElement('button'); back.type = 'button'; back.textContent = tx.back;
     priv.append(note, back);
     const info = document.createElement('button'); info.type = 'button'; info.className = 'p2p-info'; info.textContent = 'i'; info.setAttribute('aria-label', tx.info); info.setAttribute('aria-expanded', 'false'); info.setAttribute('aria-controls', 'p2p-priv');
-    info.style.cssText = 'position:absolute;right:10px;top:10px;width:30px;height:30px;padding:0;border-radius:99px;border:1.5px solid #e8559a;background:transparent;color:#fff;font:700 14px Georgia,serif;cursor:pointer';
     const form = document.createElement('div');   // the sub line, the name box and the buttons
-    let shown = false;
     const showInfo = on => {
-      shown = on; priv.style.display = on ? 'block' : 'none'; form.style.display = on ? 'none' : '';
-      info.setAttribute('aria-expanded', String(on)); info.style.background = on ? '#e8559a' : 'transparent'; info.style.color = on ? '#0d0709' : '#fff'; h.textContent = on ? tx.info : head;
+      priv.hidden = !on; form.hidden = on;
+      info.setAttribute('aria-expanded', String(on)); h.textContent = on ? tx.info : head;
       dlg.scrollTop = 0; if (on) back.focus({ preventScroll: true }); else if (window.matchMedia('(pointer:fine)').matches) input.focus();
     };
-    info.addEventListener('click', () => showInfo(!shown)); back.addEventListener('click', () => showInfo(false));
+    info.addEventListener('click', () => showInfo(priv.hidden)); back.addEventListener('click', () => showInfo(false));
     const input = document.createElement('input'); input.maxLength = 16; input.placeholder = tx.ph; input.value = named ? myName : ''; input.autocomplete = 'off'; input.spellcheck = false;
-    input.style.cssText = 'display:block;width:100%;box-sizing:border-box;font:600 16px system-ui,sans-serif;padding:9px 11px;margin-bottom:8px;border-radius:9px;border:1.5px solid #5a4a50;background:#1b1115;color:#fff;outline:none';
+    input.className = 'pd-online-name-input';
     const ok = document.createElement('button'), no = document.createElement('button'), solo = document.createElement('button');
     for (const b of [ok, no, solo, back]) { b.type = 'button'; b.className = 'pd-online-action'; }
     ok.classList.add('is-primary'); ok.textContent = editing ? tx.save : tx.join; no.textContent = tx.close; solo.textContent = tx.solo;
@@ -688,7 +687,14 @@ export function createOnline(env) {
     dlg.append(info); nameModal.add(form, priv);
     // keep the layer on the part of the page that can be seen
     const vv = window.visualViewport;
-    nameFit = () => { if (!nameCard || !vv) return; const s = nameCard.style; s.inset = 'auto'; s.left = vv.offsetLeft + 'px'; s.top = vv.offsetTop + 'px'; s.width = vv.width + 'px'; s.height = vv.height + 'px'; };
+    nameFit = () => {
+      if (!nameCard || !vv) return;
+      const style = nameCard.style;
+      style.setProperty('--pd-name-left', vv.offsetLeft + 'px');
+      style.setProperty('--pd-name-top', vv.offsetTop + 'px');
+      style.setProperty('--pd-name-width', vv.width + 'px');
+      style.setProperty('--pd-name-height', vv.height + 'px');
+    };
     if (vv) nameViewport = new Component(vv).listen('resize', nameFit).listen('scroll', nameFit);
     document.body.appendChild(nameCard); if (window.matchMedia('(pointer:fine)').matches) input.focus();
   }

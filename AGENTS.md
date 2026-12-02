@@ -17,6 +17,13 @@
 - Use `textContent` (never unescaped `innerHTML`) for dynamic/remote UI text.
 - Use reference-counted registries (`createMaterialRegistry`, `acquireDecalTexture`/`releaseDecalTexture`) so shared GPU resources are never disposed while referenced.
 
+## CSS & UI
+- Keep static presentation in the shared stylesheets and use the existing `src/ui/` components for common controls. Register game styles through the HTML stylesheet entry points so the production build can bundle them together.
+- Express visual variants and visibility with component classes, native attributes or existing state attributes. Set CSS custom properties from JavaScript only for values that change at runtime, such as measured coordinates, progress or user-selected colors.
+- Keep theme values in CSS custom properties and reuse semantic tokens in new rules. Scope screen-specific rules and keep responsive exceptions with the component or layout they affect.
+- Preserve visible keyboard focus, touch targets, safe-area insets and reduced-motion behavior. Check compact landscape and portrait as well as desktop before removing a layout or style rule.
+- Check markup, CSS and JavaScript for dynamically assigned classes before deleting selectors. Verify static style migrations in Chrome against the same UI states, viewport and input method.
+
 ## Verification
 - Run targeted Node tests (`node tools/tests/<name>.mjs`), Python tests (`python -m unittest discover -s tools/tests -p "test_*.py"`), and production build (`node tools/build/build.mjs`) after changes.
 - Never claim a test or build passed while it is still running or if an environment blocker prevented execution; document blockers honestly.

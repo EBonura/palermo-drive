@@ -1,7 +1,7 @@
 ﻿import assert from 'node:assert/strict';
 import { Component, UI, setPressed, buttonMarkup, actionMarkup } from '../../src/ui/components.js';
 import { ScreenManager } from '../../src/ui/screens.js';
-import { applyTheme, getThemeTokens } from '../../src/ui/theme.js';
+import { applyTheme } from '../../src/ui/theme.js';
 
 class MockClassList {
   constructor() { this.set = new Set(); }
@@ -128,11 +128,12 @@ assert.equal(s1.element.hidden, false);
 sm.clear();
 assert.equal(sm.current(), null);
 
-// 5. Theme tokens
-const tokens = getThemeTokens('high-contrast');
-assert.equal(tokens['--pd-ui-accent'], '#ffea00');
+// 5. Scoped theme selection
 const themeTarget = new MockElement();
+themeTarget.style.setProperty = () => { throw new Error('Theme values belong to the stylesheet'); };
 assert.equal(applyTheme(themeTarget, 'sunset'), 'sunset');
 assert.equal(themeTarget.dataset.pdTheme, 'sunset');
+assert.equal(applyTheme(themeTarget, 'constructor'), 'rosanero');
+assert.equal(themeTarget.dataset.pdTheme, 'rosanero');
 
 console.log('All UI component, primitive, screen, and theme tests passed.');
