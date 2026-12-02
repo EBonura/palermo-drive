@@ -123,9 +123,12 @@ try {
     left.dispatchEvent(event('pointerdown', 10, 1)); left.dispatchEvent(event('pointerdown', 10, 2));
     left.dispatchEvent(event('pointerup', 10, 1)); const heldBySecond = keys.KeyA && left.classList.contains('on');
     left.dispatchEvent(event('pointercancel', 10, 2));
-    return { initial, unchanged, moved, released, classes, heldBySecond, cancelled: !keys.KeyA && !left.classList.contains('on') };
+    const svgCount = document.querySelectorAll('.tc .pad svg').length;
+    const { setLang } = await import('/src/lang.js'); setLang('it');
+    const wheelieLabel = document.querySelector('.p-wheelie').getAttribute('aria-label');
+    return { initial, unchanged, moved, released, classes, heldBySecond, cancelled: !keys.KeyA && !left.classList.contains('on'), svgCount, wheelieLabel };
   });
-  assert.deepEqual(touch, { initial: { left: true, right: false, mutations: 1 }, unchanged: 0, moved: { left: false, right: true, mutations: 2 }, released: true, classes: [false, false], heldBySecond: true, cancelled: true });
+  assert.deepEqual(touch, { initial: { left: true, right: false, mutations: 1 }, unchanged: 0, moved: { left: false, right: true, mutations: 2 }, released: true, classes: [false, false], heldBySecond: true, cancelled: true, svgCount: 9, wheelieLabel: 'IMPENNA' });
   console.log('Touch pad drag, release and partial class updates passed.');
 } finally {
   if (browser) await browser.close();
