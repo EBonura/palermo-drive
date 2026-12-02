@@ -53,4 +53,9 @@ assert.deepEqual(settings, { volume: 1, quality: 'high', musicVolume: 0, radio: 
   timeStart: 'night', timeSpeed: 'off', handling: 'sphere' });
 assert.deepEqual(OPTS.find(o => o.key === 'radioStation').vals.map(([id]) => id), ['abbanniata', 'lamiera', 'palifornia']);
 assert.deepEqual(OPT_TABS.map(([id]) => id), ['audio', 'drive', 'time', 'more']);
+globalThis.window = { addEventListener() {} };
+globalThis.document = { addEventListener() {} };
+const { STATIONS } = await import('../../src/radio.js');
+const { default: stationInfo } = await import('../../assets/audio/radio-stations.json', { with: { type: 'json' } });
+assert.deepEqual(stationInfo, STATIONS.map(({ tracks, ...station }) => ({ ...station, trackCount: tracks.length })));
 console.log('Settings storage compatibility and launch defaults passed.');

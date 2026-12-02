@@ -107,7 +107,7 @@ const PALIFORNIA = [   // [id, title, artist]
 export const SESSANTA_BY = 'Dario Cascio - Sicilian Wanderer';
 // The stations, in the order the station button goes through them. name: what the bar and the menu panel show before a track starts.
 const stationTracks = { abbanniata: TRACKS, lamiera: LAMIERA, palifornia: PALIFORNIA };
-export const STATIONS = stationInfo.map(station => ({ ...station, tracks: stationTracks[station.id] }));
+export const STATIONS = stationInfo.map(({ id, name, sub }) => ({ id, name, sub, tracks: stationTracks[id] }));
 
 const XFADE = 4;          // seconds of overlap when a track runs out
 const PRELOAD = 30;       // start loading the next track when this many seconds of the current one are left
