@@ -25,6 +25,8 @@ const DATA_MODE = flag('data', 'bin');
 const SMAP = flag('sourcemap', false);
 const DIAG_SOURCEMAP = SMAP === true || SMAP === 'true' || SMAP === 'external';
 const SPLIT = flag('split', false) === true || flag('split', false) === 'true';
+const MENU_FIRST = flag('menu-first', false) === true || flag('menu-first', false) === 'true';
+if (MENU_FIRST && DATA_MODE !== 'bin') throw new Error('--menu-first requires --data=bin');
 // the play log (src/playlog.js): the address in assets/online/endpoints.json, or --playlog=<url> for a local test build (which also lets it send from the test addresses and automated browsers)
 const { relay: RELAY_URL } = endpoints;
 const PLAYLOG = flag('playlog', '') || endpoints.playLog;
@@ -196,13 +198,23 @@ if (DATA_MODE === 'bin') html = html.replace(/<script src="(palermo|props|contex
 mustReplace(/<script type="module" src="src\/main\.js"><\/script>/, '', 'the main.js module script');
 html = html.replace(/<link rel="preload" as="font"[^>]*>\s*/g, '');   // index.html preloads the first screen's fonts by their source names: the hashed ones below replace them
 const fontPre = [...css.matchAll(/url\("?([^)"]*(?:mr-dafoe|racing-sans-one|barlow)[^)"]*\.woff2)"?\)/g)].map(m => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${m[1].replace(/^\.\//, '')}">`); // title fonts and the Barlow faces of the loading tips: fetch them with the HTML, not after the CSS is parsed
-const preloads = [...fontPre, `<link rel="modulepreload" href="js/${appName}">`, ...dataBlobs.filter(b => !b.late).map(b => `<link rel="preload" as="fetch" crossorigin href="${b.file}">`)];
+const preloads = MENU_FIRST ? [] : [...fontPre, `<link rel="modulepreload" href="js/${appName}">`, ...dataBlobs.filter(b => !b.late).map(b => `<link rel="preload" as="fetch" crossorigin href="${b.file}">`)];
 html = html.replace('<link rel="manifest"', preloads.join('\n') + '\n<link rel="manifest"');
-html = html.replace('</body>', `<script type="module" src="js/${appName}"></script>\n</body>`);
 // the loading tips (src/loading-tips.js): a classic deferred script with no imports that runs before the bundle has arrived, so it is a small file of its own, minified, hashed
 const tipsMin = esbuild.transformSync(fs.readFileSync(path.join(ROOT, 'src/loading-tips.js'), 'utf8'), { minify: true, target: ['chrome90', 'safari15'] }).code, tipsName = `tips.${hash(Buffer.from(tipsMin))}.js`;
 fs.writeFileSync(path.join(OUT, 'js', tipsName), tipsMin);
-mustReplace(/<script src="src\/loading-tips\.js" defer><\/script>/, `<script src="js/${tipsName}" defer></script>`, 'the loading tips script');
+mustReplace(/<script src="src\/loading-tips\.js" defer><\/script>/, MENU_FIRST ? '' : `<script src="js/${tipsName}" defer></script>`, 'the loading tips script');
+let pageScript = `<script type="module" src="js/${appName}"></script>`;
+if (MENU_FIRST) {
+  const [startup] = (await esbuild.build({
+    entryPoints: [path.join(ROOT, 'src/ui/startup-menu.js')], bundle: true, minify: true,
+    format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], write: false,
+  })).outputFiles;
+  const name = `startup.${hash(startup.contents)}.js`;
+  fs.writeFileSync(path.join(OUT, 'js', name), startup.contents);
+  pageScript = `<script type="module" src="js/${name}" data-game-entry="js/${appName}" data-loading-tips="js/${tipsName}"></script>`;
+}
+html = html.replace('</body>', `${pageScript}\n</body>`);
 // minify the inline splash script
 html = html.replace(/<script>([\s\S]*?)<\/script>/, (m, code) => `<script>${esbuild.transformSync(code, { minify: true }).code.trim()}</script>`);
 html = html.replace(/\n\s*\n+/g, '\n');

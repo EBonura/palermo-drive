@@ -27,6 +27,8 @@
 ## Resource Loading
 - Reuse the existing world scheduler, worker pool and resource ownership rules for streaming. Coalesce equivalent pending work and preserve independent subscribers when cancelling requests.
 - Check the production dependency graph and browser requests before treating a dynamic import as deferred. Measure first use as well as startup, and keep decoded and GPU resources under their owning cache or lifecycle.
+- Keep the initial menu interactive without importing the street runtime. Reuse shared menu markup and validated settings. Measure menu interaction, mode selection to first playable frame, and nearby world completion as separate milestones.
+- Gate the first playable frame on terrain, road and nearby collision readiness at the final spawn position. Use observed demand to schedule optional assets and respect the existing ownership and eviction rules.
 
 ## Verification
 - Run targeted Node tests (`node tools/tests/<name>.mjs`), Python tests (`python -m unittest discover -s tools/tests -p "test_*.py"`), and production build (`node tools/build/build.mjs`) after changes.

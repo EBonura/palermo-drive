@@ -305,6 +305,14 @@ Follow-up standard version `6af2d64558` and split entry `app.ILYPTNG2.js` preser
 
 Binary tile decoders now share one pending animation-frame callback and its timeout across concurrent responses. When either resumes the decoders, both handles are cleared. A deterministic test forced two decoders through five shared rounds, exercised both wake-up paths and confirmed the existing hurry mode can decode without scheduling a wait.
 
+## Menu-first startup
+
+The opt-in production probe uses `node tools/build/build.mjs --menu-first --split`. It keeps the existing game entry and binary loader behind the first menu action and omits the game, binary-data and font preload list from the initial HTML. Diagnostic and direct gameplay links retain their usual boot route. The menu uses the runtime's original logo, controls and localized labels. HTML still contains the shared game styles. Screen-specific entry points for Settings, Garage, multiplayer and missions remain separate implementation work. The probe currently hands those actions to the existing game runtime.
+
+The shared settings descriptors and storage validation can now run without the radio client. The live station records retain all 65 tracks in their original order. Garage vehicle art now shares the existing canvas texture upload and restoration queue through the texture engine without importing the street terrain core. An independent Garage entry still needs to separate its dependency-closed 12-record subset from the full 256-record catalog and reuse the renderer lifecycle.
+
+In local Chrome without throttling, the menu accepted keyboard input after 520 ms at 1280 × 720, 165 ms at 844 × 390, and 350 ms at 390 × 844. Before input, Chrome made 8–9 requests for 111–112 kB on the wire, with zero requests for app chunks, world tiles, core data, workers, loading tips or audio. Enter on the Drive button then loaded the runtime and reached Welcome at all three viewport sizes. The startup script was 25,064 bytes raw. These smoke samples measure menu readiness and the Drive handoff. Full drive-to-play latency needs a separate comparison.
+
 ## Facade bands, wheel construction and timed missions
 
 Fifteen baked tiles matched position, normals, colors, UVs, layer indices, materials and solid boundaries for 1,074,912 facade triangles. The fixed scratch buffers reduced endpoint shade evaluations from 314,146 to 199,676. Five alternating Node samples yielded medians of 1,790 and 2,023 ms, with overlapping ranges. These runs show a reduction in shade evaluations and leave the latency effect uncertain.
