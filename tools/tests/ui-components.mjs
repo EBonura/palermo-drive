@@ -1,5 +1,5 @@
 ﻿import assert from 'node:assert/strict';
-import { Component, UI, setPressed, buttonMarkup, actionMarkup } from '../../src/ui/components.js';
+import { Component, UI, createElement, setText, setStyle, setPressed, buttonMarkup, actionMarkup } from '../../src/ui/components.js';
 import { applyTheme } from '../../src/ui/theme.js';
 
 class MockClassList {
@@ -44,6 +44,25 @@ const mockDoc = {
   createElement: (tag) => new MockElement(tag),
   createTextNode: (text) => ({ nodeType: 3, textContent: String(text) }),
 };
+
+const primitive = createElement('span', 'existing', '<unsafe>', mockDoc);
+assert.equal(primitive.className, 'existing');
+assert.equal(primitive.textContent, '<unsafe>');
+let writes = 0, current = '';
+const live = { get textContent() { return current; }, set textContent(value) { writes++; current = value; }, style: {} };
+setText(live, 'first'); setText(live, 'first');
+assert.equal(writes, 1);
+live.textContent = 'external';
+setText(live, 'first');
+assert.equal(writes, 3, 'an external change is corrected without a stale cache');
+live.hidden = true;
+setText(live, 'hidden update');
+live.hidden = false;
+assert.equal(live.textContent, 'hidden update');
+let styles = 0, width = '';
+Object.defineProperty(live.style, 'width', { get: () => width, set: value => { styles++; width = value; } });
+setStyle(live, 'width', '50%'); setStyle(live, 'width', '50%');
+assert.equal(styles, 1);
 
 // 1. Existing Component + setPressed + markup helpers
 const el = new MockElement();

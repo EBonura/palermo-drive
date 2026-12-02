@@ -12,6 +12,22 @@ function createEl(tag, className = '', doc = null) {
   return el;
 }
 
+// Lightweight primitives for existing UI trees that do not need a Component lifecycle.
+export function createElement(tag, className = '', text = null, doc = null) {
+  const el = createEl(tag, className, doc);
+  if (text != null) el.textContent = text;
+  return el;
+}
+
+export function setText(element, value) {
+  const next = value == null ? '' : String(value);
+  if (element.textContent !== next) element.textContent = next;
+}
+
+export function setStyle(element, property, value) {
+  if (element.style[property] !== value) element.style[property] = value;
+}
+
 function toCssSize(value) {
   if (value === undefined || value === null || value === '') return '';
   return typeof value === 'number' ? `${value}px` : String(value);
@@ -238,8 +254,7 @@ export class Component {
   setText(text) {
     if (!this.element) return this;
     const target = this.textElement || this.element;
-    const next = text == null ? '' : String(text);
-    if (target.textContent !== next) target.textContent = next;
+    setText(target, text);
     return this;
   }
 
