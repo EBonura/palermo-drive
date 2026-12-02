@@ -22,6 +22,7 @@ const SETTINGS_KEY = 'palermoDrive.settings.v1';
 const profile = entries.find(({ definition }) => definition.id === GARAGE_CATALOG_ID)?.definition;
 if (!profile) throw new Error('Missing compiled garage catalog. Regenerate the asset catalog.');
 export const { vehicles: VEHICLES, eventVehicles: EVENT_VEHICLES, parts: PARTS, tabs: CATEGORIES, palette: PALETTE } = profile;
+export const accessoryProfiles = profile.accessoryProfiles;
 export const LIVERIES = resolveGarageLiveries(profile);
 export const vehicleById = id => VEHICLES.find(v => v.id === id) || EVENT_VEHICLES.find(v => v.id === id) || VEHICLES[0];
 

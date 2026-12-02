@@ -8,7 +8,8 @@ import { Kit, box, cyl, cylX, cylZ, bikeTyre, sph, tor, plane, hexa, prism, PI, 
 import { MAT, colMat, paintedSet, paintSet, acquirePaintedSet, releasePaintedSet, neonMats, stkUV, plainMat, makePalette, dropPalette, paintMaterial } from './vehicle-art.js';
 import customization from '../../assets/vehicles/customization.json' with { type: 'json' };
 import wheelProfiles from '../../assets/vehicles/wheels.json' with { type: 'json' };
-import { cleanLook, partById } from './garage.js';
+import { accessoryProfiles, cleanLook, partById } from './garage.js';
+import { accessoryArithmetic } from '../../assets/traffic/garage-schema.js';
 import { driver } from './driver.js';
 import { entries } from '../engine/assets/compiled.js';
 import { validatePlayerVehicleRig, PLAYER_VEHICLE_RIG, PLAYER_VEHICLE_ASSEMBLY } from './vehicle-rig-data.js';
@@ -169,13 +170,6 @@ function decalFlip(T, key, cx, cy, cz, w, h, face, flip) {
   T.add(MAT.sticker, g, cx, cy, cz, rot[0], rot[1], rot[2]);
 }
 
-const accessoryArithmetic = {
-  add: (left, right) => left + right,
-  sub: (left, right) => left - right,
-  mul: (left, right) => left * right,
-  div: (left, right) => left / right,
-};
-
 // Recipes contain numbers, named mount dimensions and arithmetic over them.
 function accessoryValue(value, dimensions) {
   if (typeof value === 'string') {
@@ -193,7 +187,7 @@ function emitAccessory(K, components, dimensions, mounts, paint) {
     if (piece.assembly) {
       for (const instance of piece.instances) {
         const offsets = Object.fromEntries(Object.entries(instance).map(([field, value]) => [field, accessoryValue(value, dimensions)]));
-        emitAccessory(K, customization.accessoryAssemblies[piece.assembly], { ...dimensions, ...offsets }, mounts, paint);
+        emitAccessory(K, accessoryProfiles.assemblies[piece.assembly], { ...dimensions, ...offsets }, mounts, paint);
       }
     } else if (piece.repeat) {
       const [[field, steps]] = Object.entries(piece.repeat);
@@ -219,7 +213,7 @@ function emitAccessory(K, components, dimensions, mounts, paint) {
 
 const portableParts = ['roof', 'load', 'box', 'screen', 'sub'];
 function addAccessory(K, tilt, paint, part, option, anchors) {
-  const recipe = customization.accessories[part][option];
+  const recipe = accessoryProfiles.parts[part][option];
   const anchor = recipe && anchors[recipe.anchor];
   if (!anchor) return;
   const mounts = { tilt };

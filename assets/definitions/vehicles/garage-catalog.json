@@ -74,6 +74,210 @@
       {"id":"horn","name_it":"Clacson","name_en":"Horn","parts":["horn"]},
       {"id":"extra","name_it":"Extra","name_en":"Extras","parts":["roof","load","box","screen","sub"]},
       {"id":"upgrade","name_it":"Mare e cielo","name_en":"Sea and sky","parts":["swim","fly"]}
-    ]
+    ],
+    "accessoryProfiles": {
+      "assemblies": {
+        "wing": [
+          {"geometry":["box","wingWidth",0.045,"wingDepth"],"material":"stock:black","transform":[0,["add","y","wingHeight"],"z",-0.14]},
+          {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.035,"plateHeight",["add","wingDepth",0.04]],"material":"paint:body","transform":[["div",["mul","side","wingWidth"],2],["add","y","wingHeight"],"z"]},{"kind":"limb","material":"stock:black","points":[[["mul",["mul","side","wingWidth"],0.32],"y",["add","z",0.03]],[["mul",["mul","side","wingWidth"],0.32],["add","y","wingHeight"],"z"],"braceWidth"]}]}
+        ],
+        "giantWing": [
+          {"geometry":["box","wingWidth",0.045,"wingDepth"],"material":"stock:black","transform":[0,["add","y","wingHeight"],"z",-0.14]},
+          {"geometry":["box","wingWidth",0.03,0.16],"material":{"color":["#f27aa8",0.45,0.1]},"transform":[0,["add",["add","y","wingHeight"],0.13],["sub","z",0.08],-0.5]},
+          {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.035,"plateHeight",["add","wingDepth",0.04]],"material":"paint:body","transform":[["div",["mul","side","wingWidth"],2],["add","y","wingHeight"],"z"]},{"kind":"limb","material":"stock:black","points":[[["mul",["mul","side","wingWidth"],0.32],"y",["add","z",0.03]],[["mul",["mul","side","wingWidth"],0.32],["add","y","wingHeight"],"z"],"braceWidth"]}]}
+        ],
+        "biplane": [
+          {"geometry":["box","wingWidth",0.04,0.3],"material":"stock:black","transform":[0,["add","y",0.14],"z",-0.1]},
+          {"geometry":["box","wingWidth",0.035,0.26],"material":{"color":["#f27aa8",0.45,0.1]},"transform":[0,["add","y",0.42],["sub","z",0.03],-0.18]},
+          {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.035,0.5,0.36],"material":"paint:body","transform":[["div",["mul","side","wingWidth"],2],["add","y",0.28],"z"]},{"kind":"limb","material":"stock:black","points":[[["mul",["mul","side","wingWidth"],0.3],"y",["add","z",0.03]],[["mul",["mul","side","wingWidth"],0.3],["add","y",0.4],"z"],0.04]}]}
+        ],
+        "exhaustPipe": [
+          {"geometry":["cylinder-z",["mul",0.075,"exhaustScale"],["mul",0.095,"exhaustScale"],["mul",0.5,"exhaustScale"],12],"material":"exhaust-shell","transform":["x","y",["add",["add","z",["mul",0.12,"exhaustScale"]],"exhaustOffset"]]},
+          {"geometry":["cylinder-z",["mul",0.055,"exhaustScale"],["mul",0.055,"exhaustScale"],["add",["mul",0.5,"exhaustScale"],0.02],10],"material":"stock:dark","transform":["x","y",["add",["sub",["add","z",["mul",0.12,"exhaustScale"]],0.1],"exhaustOffset"]]}
+        ],
+        "crate": [
+          {"geometry":["box",["mul","crateW","rackScale"],["mul",0.28,"rackScale"],["mul","crateD","rackScale"]],"material":"stock:wood","transform":[["mul","crateX","rackScale"],"crateY","crateZ"]},
+          {"geometry":["box",["mul",["add","crateW",0.01],"rackScale"],0.03,["mul",["add","crateD",0.01],"rackScale"]],"material":"stock:dark","transform":[["mul","crateX","rackScale"],["sub",["add","crateY",["div",["mul",0.28,"rackScale"],2]],0.02],"crateZ"]}
+        ],
+        "windscreen": [
+          {"geometry":["box","w","screenHeight",0.012],"material":"stock:glass","transform":[0,["add","y",["mul",["div","screenHeight",2],0.9]],"z",-0.4],"mount":"bar"},
+          {"geometry":["box",["add","w",0.02],0.015,0.02],"material":"stock:chrome","transform":[0,"y",["add","z",0.005]],"mount":"bar"},
+          {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.012,"screenHeight",0.016],"material":"stock:chrome","transform":[["div",["mul","side","w"],2],["add","y",["mul",["div","screenHeight",2],0.9]],"z",-0.4],"mount":"bar"}]}
+        ]
+      },
+      "parts": {
+        "spoiler": {
+          "basso": {
+            "anchor": "spoil",
+            "components": [
+              {"geometry":["box","w",0.035,0.14],"material":"paint:body","transform":[0,["add","y",0.03],"z",-0.1]},
+              {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.03,0.07,0.16],"material":"stock:black","transform":[["div",["mul","side","w"],2],["add","y",0.04],"z"]}]}
+            ]
+          },
+          "anatra": {
+            "anchor": "spoil",
+            "components": [
+              {"geometry":["box",["mul","w",0.96],0.04,0.2],"material":"paint:body","transform":[0,["add","y",0.07],["sub","z",0.03],0.4]},
+              {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.03,0.1,0.2],"material":"stock:black","transform":[["mul",["mul","side","w"],0.48],["add","y",0.05],["sub","z",0.03],0.4]}]}
+            ]
+          },
+          "biplano": {
+            "anchor": "spoil",
+            "components": [
+              {"assembly":"biplane","instances":[{"wingWidth":["mul","w",1.1]}]}
+            ]
+          },
+          "gt": {
+            "anchor": "spoil",
+            "components": [
+              {"assembly":"wing","instances":[{"wingWidth":["mul","w",1],"wingHeight":["add","h",0.1],"wingDepth":0.26,"plateHeight":0.16,"braceWidth":0.035}]}
+            ]
+          },
+          "gigante": {
+            "anchor": "spoil",
+            "components": [
+              {"assembly":"giantWing","instances":[{"wingWidth":["mul","w",1.14],"wingHeight":["add","h",0.32],"wingDepth":0.4,"plateHeight":0.28,"braceWidth":0.05}]}
+            ]
+          }
+        },
+        "exhaust": {
+          "marmitta": {
+            "anchor": "exh",
+            "count": 1,
+            "components": [
+              {"assembly":"exhaustPipe","instances":[{}]}
+            ],
+            "shell": "stock:chrome"
+          },
+          "doppio": {
+            "anchor": "exh",
+            "count": 2,
+            "components": [
+              {"assembly":"exhaustPipe","instances":[{}]},
+              {"geometry":["torus",["mul",0.092,"exhaustScale"],0.012,4,12],"material":"stock:gold","transform":["x","y","z",0,0,0]}
+            ],
+            "shell": "stock:chrome"
+          },
+          "oro": {
+            "anchor": "exh",
+            "count": 2,
+            "components": [
+              {"assembly":"exhaustPipe","instances":[{}]},
+              {"geometry":["torus",["mul",0.092,"exhaustScale"],0.012,4,12],"material":"stock:chrome","transform":["x","y","z",0,0,0]}
+            ],
+            "shell": "stock:gold"
+          },
+          "tromba": {
+            "anchor": "exh",
+            "count": 1,
+            "components": [
+              {"geometry":["cylinder-z",["mul",0.06,"exhaustScale"],["mul",0.21,"exhaustScale"],["mul",0.62,"exhaustScale"],14],"material":"stock:chrome","transform":["x",["add","y",0.02],["add",["add","z",["mul",0.2,"exhaustScale"]],"exhaustOffset"]]},
+              {"geometry":["cylinder-z",["mul",0.17,"exhaustScale"],["mul",0.17,"exhaustScale"],0.03,12],"material":"stock:dark","transform":["x",["add","y",0.02],["sub",["sub",["add",["add","z",["mul",0.2,"exhaustScale"]],"exhaustOffset"],["mul",0.31,"exhaustScale"]],0.005]]},
+              {"geometry":["torus",["mul",0.2,"exhaustScale"],0.012,4,14],"material":"stock:gold","transform":["x",["add","y",0.02],["sub",["add",["add","z",["mul",0.2,"exhaustScale"]],"exhaustOffset"],["mul",0.28,"exhaustScale"]]]}
+            ]
+          }
+        },
+        "roof": {
+          "antenna": {
+            "anchor": "roof",
+            "components": [
+              {"kind":"tube","material":"stock:chrome","points":[["aerialX","y","z"],["aerialX",["add","y",1],"z"],0.009,5]},
+              {"geometry":["sphere",0.02,6,5],"material":"stock:chrome","transform":["aerialX",["add","y",1],"z"]},
+              {"geometry":["box",0.012,0.08,0.2],"material":{"color":["#f27aa8",0.45,0.1]},"transform":["aerialX",["sub",["add","y",1],0.06],["sub","z",0.11]]},
+              {"geometry":["box",0.012,0.08,0.12],"material":"stock:black","transform":["aerialX",["sub",["add","y",1],0.06],["sub","z",0.27]]},
+              {"geometry":["cylinder",0.03,0.03,0.04,8],"material":"stock:dark","transform":["aerialX",["add","y",0.02],"z"]}
+            ]
+          },
+          "megafono": {
+            "anchor": "roof",
+            "components": [
+              {"geometry":["box",0.62,0.03,0.24],"material":"stock:dark","transform":[0,["add","y",0.015],"z"]},
+              {"repeat":{"side":[-1,1]},"components":[{"geometry":["cylinder-z",0.13,0.05,0.34,12],"material":"stock:alu","transform":[["mul","side",0.22],["add","y",0.17],["add","z",0.08]]},{"geometry":["cylinder-z",0.11,0.11,0.02,12],"material":"stock:dark","transform":[["mul","side",0.22],["add","y",0.17],["add",["add","z",0.08],0.172]]},{"geometry":["cylinder-z",0.06,0.06,0.14,10],"material":"stock:black","transform":[["mul","side",0.22],["add","y",0.17],["sub",["add","z",0.08],0.2]]},{"geometry":["box",0.04,0.15,0.04],"material":"stock:dark","transform":[["mul","side",0.22],["add","y",0.09],"z"]}]}
+            ]
+          },
+          "insegna": {
+            "anchor": "roof",
+            "components": [
+              {"geometry":["box",0.56,0.17,0.2],"material":"stock:lamp","transform":[0,["add","y",0.115],"z"]},
+              {"geometry":["box",0.58,0.02,0.22],"material":"stock:dark","transform":[0,["add","y",0.215],"z"]},
+              {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.05,0.03,0.18],"material":"stock:dark","transform":[["mul","side",0.2],["add","y",0.015],"z"]}]},
+              {"kind":"decal","decal":"taxi","face":"z+","transform":[0,["add","y",0.115],["add","z",0.102]],"size":[0.42,["mul",["div",["mul",0.42,110],300],1.1]]},
+              {"kind":"decal","decal":"taxi","face":"z-","transform":[0,["add","y",0.115],["sub","z",0.102]],"size":[0.42,["mul",["div",["mul",0.42,110],300],1.1]]}
+            ]
+          }
+        },
+        "load": {
+          "casse": {
+            "anchor": "rack",
+            "components": [
+              {"assembly":"crate","instances":[{"crateX":-0.27,"crateY":["add","y",["mul",0.14,"rackScale"]],"crateZ":["add","z","crateSpacing"],"crateW":0.5,"crateD":0.4},{"crateX":0.27,"crateY":["add","y",["mul",0.14,"rackScale"]],"crateZ":["add","z","crateSpacing"],"crateW":0.5,"crateD":0.4},{"crateX":-0.27,"crateY":["add","y",["mul",0.14,"rackScale"]],"crateZ":["sub","z","crateSpacing"],"crateW":0.5,"crateD":0.4},{"crateX":0.27,"crateY":["add","y",["mul",0.14,"rackScale"]],"crateZ":["sub","z","crateSpacing"],"crateW":0.5,"crateD":0.4},{"crateX":0,"crateY":["add","y",["mul",0.42,"rackScale"]],"crateZ":"z","crateW":0.56,"crateD":0.46}]}
+            ]
+          },
+          "valigie": {
+            "anchor": "rack",
+            "components": [
+              {"geometry":["box",["mul",0.66,"rackScale"],["mul",0.2,"rackScale"],["mul",0.44,"rackScale"]],"material":{"color":["#7a3b2a",0.7]},"transform":[0,["add","y",["mul",0.1,"rackScale"]],["add","z",0.12]]},
+              {"geometry":["box",["mul",0.54,"rackScale"],["mul",0.18,"rackScale"],["mul",0.38,"rackScale"]],"material":{"color":["#2d4a6b",0.7]},"transform":[["mul",0.04,"rackScale"],["add","y",["mul",0.29,"rackScale"]],["add","z",0.1],0,0.2]},
+              {"geometry":["box",["mul",0.16,"rackScale"],["mul",0.4,"rackScale"],["mul",0.44,"rackScale"]],"material":{"color":["#c9a23a",0.7]},"transform":[["mul",-0.28,"rackScale"],["add","y",["mul",0.2,"rackScale"]],["sub","z",0.26]]},
+              {"geometry":["box",0.16,0.025,0.05],"material":"stock:dark","transform":[0,["add","y",["mul",0.205,"rackScale"]],["add","z",0.12]]},
+              {"geometry":["box",0.16,0.025,0.05],"material":"stock:dark","transform":[["mul",0.04,"rackScale"],["add","y",["mul",0.385,"rackScale"]],["add","z",0.1]]},
+              {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.03,0.1,["add",["mul","l",0.92],0.02]],"material":"stock:dark","transform":[["mul",["mul","side",0.34],"rackScale"],["add","y",0.02],"z"]}]}
+            ]
+          },
+          "materasso": {
+            "anchor": "rack",
+            "components": [
+              {"geometry":["box",["mul",0.84,"rackScale"],0.16,"mattressLength"],"material":{"color":["#d7e0f2",0.95]},"transform":[0,["add","y",0.1],"z"]},
+              {"repeat":{"band":[-0.36,-0.12,0.12,0.36]},"components":[{"geometry":["box",["mul",0.85,"rackScale"],0.162,0.035],"material":{"color":["#8fa9d8",0.95]},"transform":[0,["add","y",0.1],["add","z",["div",["mul","band","mattressLength"],1.1]]]}]},
+              {"repeat":{"band":[-0.3,0.3]},"components":[{"geometry":["box",["mul",0.88,"rackScale"],0.185,0.035],"material":"stock:dark","transform":[0,["add","y",0.1],["add","z",["div",["mul","band","mattressLength"],1.1]]]}]},
+              {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.03,0.03,["mul","l",0.95]],"material":"stock:dark","transform":[["mul",["mul","side",0.38],"rackScale"],["add","y",0.01],"z"]}]}
+            ]
+          }
+        },
+        "box": {
+          "bauletto": {
+            "anchor": "tail",
+            "components": [
+              {"geometry":["box",["add","w",0.08],0.3,0.44],"material":"paint:body","transform":[0,["add","y",0.17],"z"]},
+              {"geometry":["box",["add",["add","w",0.08],0.012],0.03,0.452],"material":"trim-or-dark","transform":[0,["add","y",0.31],"z"]},
+              {"geometry":["box",["add",["add","w",0.08],0.01],0.03,0.45],"material":"stock:dark","transform":[0,["add","y",0.03],"z"]},
+              {"geometry":["box",0.16,0.04,0.012],"material":"stock:chrome","transform":[0,["add","y",0.21],["sub","z",0.225]]}
+            ]
+          },
+          "borse": {
+            "anchor": "bag",
+            "components": [
+              {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.14,"h","l"],"material":{"color":["#4a3226",0.85]},"transform":[["mul","side","x"],"y","z"]},{"geometry":["box",0.145,0.03,0.06],"material":"stock:chrome","transform":[["mul","side","x"],["add","y",["mul","h",0.2]],["add","z",["mul","l",0.3]]]},{"geometry":["box",0.145,0.03,0.06],"material":"stock:chrome","transform":[["mul","side","x"],["add","y",["mul","h",0.2]],["sub","z",["mul","l",0.3]]]}]}
+            ]
+          }
+        },
+        "screen": {
+          "basso": {
+            "anchor": "screen",
+            "components": [
+              {"assembly":"windscreen","instances":[{"screenHeight":0.17}]}
+            ]
+          },
+          "alto": {
+            "anchor": "screen",
+            "components": [
+              {"assembly":"windscreen","instances":[{"screenHeight":0.34}]}
+            ]
+          }
+        },
+        "sub": {
+          "sub": {
+            "anchor": "sub",
+            "components": [
+              {"geometry":["box","w","h","d"],"material":"stock:black","transform":[0,0,0],"mount":"sub"},
+              {"geometry":["box",["add","w",0.01],0.03,["add","d",0.01]],"material":{"color":["#f27aa8",0.45,0.1]},"transform":[0,["div","h",2],0],"mount":"sub"},
+              {"geometry":["cylinder-z","coneRadius",["mul","coneRadius",0.5],0.07,14,false],"material":"stock:dark","transform":["x","y",["sub","coneZ",0.02]],"mount":"cone"},
+              {"geometry":["torus","coneRadius",["mul","coneRadius",0.1],4,16],"material":"stock:chrome","transform":["x","y",["sub","coneZ",0.052]],"mount":"cone"},
+              {"geometry":["cylinder-z",["mul","coneRadius",0.28],["mul","coneRadius",0.28],0.05,8],"material":"stock:chrome","transform":["x","y",["sub","coneZ",0.045]],"mount":"cone"}
+            ]
+          }
+        }
+      }
+    }
   }
 ]

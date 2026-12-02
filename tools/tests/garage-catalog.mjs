@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import definitions from '../../assets/definitions/vehicles/garage-catalog.json' with { type: 'json' };
+import { validateGarageCatalog } from '../../assets/traffic/garage-schema.js';
 
 let stored;
 const saveKey = 'palermoDrive.garage.v1';
@@ -19,6 +21,17 @@ assert.equal(createHash('sha256').update(JSON.stringify(canonical(coverage))).di
   'db03ccc0867d85616035cc5669cf20d45dfcc1f1136da4c590043298a8a04ad8');
 assert.equal(catalog.LIVERIES.calessino.find(livery => livery.id === 'rosanero'),
   catalog.LIVERIES.vespa.find(livery => livery.id === 'rosanero'));
+
+const authored = definitions[0];
+assert.deepEqual(catalog.accessoryProfiles, authored.accessoryProfiles);
+assert.equal(Object.values(catalog.accessoryProfiles.parts).reduce((count, variants) => count + Object.keys(variants).length, 0), 20);
+const rejects = (edit, pattern) => {
+  const definition = structuredClone(authored);
+  edit(definition.accessoryProfiles);
+  assert.throws(() => validateGarageCatalog(definition, (field, message) => { throw new Error(field + ': ' + message); }), pattern);
+};
+rejects(profile => { profile.parts.roof.antenna.components[0].points[0][0] = 'unknownMount'; }, /mount parameter/);
+rejects(profile => { profile.assemblies.windscreen.push({ assembly: 'windscreen', instances: [{}] }); }, /cyclic accessory assembly/);
 
 stored = { type: 'vespa', cash: -10, liv: { vespa: 'rosso' }, parts: { rims: 'oro', stance: 'alto' } };
 const { garage: versionOne } = await import('../../src/vehicles/garage.js?test-v1');
