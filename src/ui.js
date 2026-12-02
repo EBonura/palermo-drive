@@ -1,6 +1,6 @@
 import { settingRowMarkup, settingChoicesMarkup, bindSettingRows } from './ui/settings.js';
 import { menuMarkup } from './ui/menu.js';
-import { setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
+import { UI, setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
 // game.state: 'title' | 'play' | 'pause'; call game.start(), game.pause(), game.resume(). 'pause' is the side menu: the simulation is stopped, the
 // world keeps drawing behind the panel so option changes show at once. Menu to game, game to menu and a new start point all go through
@@ -85,12 +85,12 @@ const S = {
   nameLabel: ['Il tuo nome', 'Your name'], namePh: ['Nome', 'Name'], netOn: ['Online', 'Online'], netOff: ['Offline', 'Offline'],
   controls: ['Comandi', 'Controls'], ctlKb: ['Tastiera', 'Keyboard'], ctlPad: ['Controller', 'Gamepad'], ctlTouch: ['Schermo tattile', 'Touch screen'],
   ctlDrive: ['Guida: gas, retro, sterzo', 'Drive: gas, reverse, steer'], ctlHand: ['Freno a mano / salta a piedi', 'Handbrake / jump on foot'], ctlNitro: ['Nitro / Shift corre a piedi', 'Nitro / Shift runs on foot'], ctlFootJump: ['Nitro / salta a piedi', 'Nitro / jump on foot'], ctlHorn: ['Clacson', 'Horn'],
-  ctlWheelie: ['Tieni premuti W + X mentre acceleri in moto', 'Hold W + X while accelerating on a motorcycle'],
+  ctlWheelie: ['Tieni W + X mentre acceleri su scooter, moto o bici', 'Hold W + X while accelerating on a scooter, motorcycle or bicycle'],
   ctlDrink: ['Bevi (alla porta di un pub o al rave, dopo il tramonto)', 'Drink (at a pub door or the rave, after dark)'],
-  ctlFly: ['Vola / F futti a lignati', 'Fly / F throw hands'],
-  ctlSwap: ['Cambia mezzo', 'Swap vehicle'], ctlCam: ['Cambia visuale / centra la camera a piedi', 'Change view / centre camera on foot'], ctlReset: ['Torna in strada', 'Back on the road'],
-  ctlExitCar: ['Scinni dalla macchina e cammina', 'Get out and walk'], ctlEnterCar: ['Acchiana nella tua macchina', 'Get into your car'], ctlStealCar: ['Futti a machina vicina', 'Steal a nearby car'], ctlWalk: ['Scinni / acchiana (pulsante sullo schermo)', 'Get out / get in (on-screen button)'],
-  ctlPadWalk: ['Muoviti a piedi con la levetta', 'Move on foot with the stick'], ctlPadRun: ['Corri a piedi', 'Run on foot'], ctlPadPunch: ['Futti a lignati a piedi', 'Throw hands on foot'],
+  ctlFly: ['Vola (ci vonnu l’ali); a piedi F futti a lignati', 'Fly (needs wings); F throws hands on foot'],
+  ctlSwap: ['Cambia mezzo (ci vonnu dui mezzi tuoi)', 'Cycle your rides (you need at least two)'], ctlCam: ['Cambia visuale / centra la camera a piedi', 'Change view / centre camera on foot'], ctlReset: ['Torna in strada', 'Back on the road'],
+  ctlExitCar: ['Scinni dalla macchina e cammina', 'Get out and walk'], ctlEnterCar: ['Acchiana nella tua macchina', 'Get into your car'], ctlStealCar: ['Futti a machina vicina', 'Steal a nearby car'],
+  ctlPadWalk: ['Muoviti a piedi con la levetta', 'Move on foot with the stick'], ctlPadRun: ['Corri a piedi', 'Run on foot'], ctlPadPunch: ['Futti a lignati a piedi; in macchina rispondi alla chiamata', 'Throw hands on foot; answer a call in a vehicle'],
   ctlFootLook: ['Guarda attorno a piedi', 'Look around on foot'],
   ctlPadEnter: ['Acchiana nel mezzo lasciato', 'Get back into your vehicle'],
   ctlPadExit: ['Scinni / acchiana', 'Get out / get in'],
@@ -98,9 +98,19 @@ const S = {
   ctlJump: ['Salta a un punto di partenza (1 è i Quattro Canti)', 'Jump to a starting point (1 is Quattro Canti)'],
   ctlNext: ['Brano dopo', 'Next track'], ctlStation: ['Cambia stazione radio', 'Change radio station'], ctlRadio: ['Radio accesa o spenta', 'Radio on or off'], ctlTalk: ['Parla con i giocatori vicini (online)', 'Talk to nearby players (online)'],
   ctlMenu: ['Menu', 'Menu'], ctlThis: ['Questi comandi', 'This screen'],
-  ctlStart: ['Menu', 'Menu'], ctlSelect: ['Mappa grande', 'Big map'], ctlPadGas: ['Gas', 'Gas'], ctlPadRev: ['Freno, retro e freno a mano in curva', 'Brake, reverse, and handbrake when turning hard'], ctlPadSteer: ['Sterzo', 'Steer'], ctlPadMore: ['Su: parla. Giù: bevi. Sinistra: radio. Destra: canzone', 'Up: talk. Down: drink. Left: radio. Right: next song'], ctlPadPlayers: ['Giocatori online', 'Players online'], ctlPadMap: ['Mappa: lista o mappa', 'Picker: list or map'], ctlPadPan: ['Mappa: muovi', 'Map: pan'], ctlPadPoint: ['Mappa: puntatore e clic', 'Map: pointer, A clicks'], ctlPadZoom: ['Mappa: zoom', 'Map: zoom'], ctlMove: ['Muoviti nei menu', 'Move in menus'], ctlOk: ['Conferma', 'Confirm'], ctlBack: ['Arrieri', 'Back'],
+  ctlStart: ['Menu (Officina per cambiare mezzo)', 'Menu (Garage to change vehicle)'], ctlSelect: ['Mappa grande', 'Big map'], ctlPadGas: ['Gas', 'Gas'], ctlPadNitro: ['Nitro', 'Nitro'], ctlPadRev: ['Freno, retro e freno a mano in curva stretta', 'Brake, reverse, and handbrake in a hard turn'], ctlPadSteer: ['Sterza col mezzo; a piedi cammina', 'Steer the vehicle; walk on foot'], ctlPadWheelie: ['Tieni RT e tira giù la levetta destra su scooter, moto o bici', 'Hold RT and pull the right stick down on a scooter, motorcycle or bicycle'], ctlPadMore: ['Su: parla online. Giù: bevi dopo u tramontu. Sinistra: radio. Destra: canzone', 'Up: talk online. Down: drink after dark. Left: radio on or off. Right: next song'], ctlPadPlayers: ['Apri la lista dei giocatori online (se disponibile)', 'Open the online players list (if available)'], ctlPadMap: ['Mappa: lista o mappa', 'Picker: list or map'], ctlPadPan: ['Mappa: muovi', 'Map: pan'], ctlPadPoint: ['Mappa: puntatore e clic', 'Map: pointer, A clicks'], ctlPadZoom: ['Mappa: zoom', 'Map: zoom'], ctlMove: ['Muoviti nei menu', 'Move in menus'], ctlOk: ['Conferma', 'Confirm'], ctlBack: ['Arrieri', 'Back'],
+  ctlSectionVehicle: ['Mezzo', 'Vehicle'], ctlSectionFoot: ['A piedi', 'On foot'], ctlSectionAction: ['Mappa, radio e menu', 'Map, radio and menu'],
+  ctlWalk: ['Cammina con W/A/S/D o le frecce', 'Walk with W/A/S/D or the arrow keys'], ctlTouchWalk: ['Cammina coi pad di movimento', 'Walk with the movement pads'], ctlRun: ['Corri tenendo premuto Shift', 'Hold Shift to run'], ctlSprint: ['Tieni Shift + Ctrl per sprintare', 'Hold Shift + Ctrl to sprint'], ctlTouchRun: ['Tieni il pad Corri', 'Hold the Run pad'], ctlTouchSprint: ['Tieni Corri e Sprint insieme', 'Hold Run and Sprint together'], ctlPadSprint: ['Porta RT oltre il 92% per sprintare', 'Push RT past 92% to sprint'],
+  ctlJumpFoot: ['Salta', 'Jump'], ctlFootPunch: ['Futti a lignati', 'Throw hands'],
+  ctlHazards: ['Quattro frecce; su scooter, moto o bici W + X impennano', 'Hazard lights; on scooters, motorcycles and bicycles, hold W + X to wheelie'],
+  ctlLights: ['Cambia i fari', 'Cycle headlights'], ctlIndicators: ['Frecce sinistra / destra', 'Left / right indicators'],
+  ctlParts: ['A mezzo fermo: O porte, K cofano o bagagliaio se ci sono', 'When stopped: O doors, K hood or trunk if fitted'],
+  ctlExitSteal: ['Scinni dal tuo mezzo; a piedi futti quello vicino col prompt', 'Exit your vehicle; on foot, take a nearby one when prompted'],
+  ctlEnterOwn: ['A piedi, torna al tuo ultimo mezzo', 'On foot, get back into your last vehicle'],
+  ctlTouchExitSteal: ['Pulsante: scinni / acchiana; prompt: futti il mezzo vicino', 'Button: get out / in; prompt: take a nearby vehicle'],
+  ctlTouchEnterOwn: ['A piedi, tocca il pulsante Acchiana', 'On foot, tap the Get in button'],
   ctlSteer: ['Sterza a sinistra e a destra', 'Steer left and right'], ctlGas: ['Accelera', 'Accelerate'], ctlRev: ['Retromarcia e freno', 'Reverse and brake'],
-  ctlTapMap: ['Tocca la minimappa: mappa grande, cambia posto', 'Tap the minimap: big map, change place'], ctlTapMenu: ['Menu: camera, in strada, schermo intero', 'Menu: camera, back on the road, full screen'],
+  ctlTapMap: ['Tocca la minimappa: mappa grande, cambia posto', 'Tap the minimap: big map, change place'], ctlTapMenu: ['Menu: Officina, camera, in strada, schermo intero', 'Menu: Garage, camera, back on the road, full screen'],
   ctlTapTalk: ['Parla con i giocatori vicini (online)', 'Talk to nearby players (online)'], ctlTapDrink: ['Bevi: il tasto compare ai pub e al rave', 'Drink: the button shows up at pubs and at the rave'],
   timeStart: ['Ora di partenza', 'Start time'], tMorning: ['Mattina', 'Morning'], tAfternoon: ['Pomeriggio', 'Afternoon'], tSunset: ['Tramonto', 'Sunset'], tNight: ['Notte', 'Night'],
   igMe: ['Creatore del gioco', 'Game creator'], igStudio: ['Lo studio, giochi PS1', 'The studio, PS1 games'], igHead: ['Palermitani, la radio è vostra', 'Palermo musicians, the radio is yours'], igMusic: ['Sei di Palermo e vuoi la tua musica aggiunta alla radiu ri stu iocu? Mandami un messaggiu su IG ca nn’uigganizzamu', 'From Palermo and want your music on this game\'s radio? Message me on IG and we\'ll sort it out'],
@@ -1003,16 +1013,56 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   let syncCtlRail = () => {};   // set where scrollRail is made, below
   function renderControls() {
     const i = lang === 'it' ? 0 : 1, touchUI = root.classList.contains('touch');
-    const sect = k => `<div class="pd-ctlh">${esc(S[k][i])}</div>`;
-    const row = (keys, k) => `<div class="pd-ctlr"><span class="pd-ctlk">${keys.map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span><span class="pd-ctlt">${esc(S[k][i])}</span></div>`;
-    const kb = [[['W', 'A', 'S', 'D', '←↑↓→'], 'ctlDrive'], [['W', '+', 'X'], 'ctlWheelie'], [['E'], 'ctlExitCar'], [['Q'], 'ctlEnterCar'], [['E'], 'ctlStealCar'], [['Space'], 'ctlHand'], [['Shift'], 'ctlNitro'], [['H'], 'ctlHorn'], [['B'], 'ctlDrink'], [['F'], 'ctlFly'], [['V'], 'ctlSwap'], [['C'], 'ctlCam'], [['Z', 'X'], 'ctlFootLook'], [['R'], 'ctlReset'],
-      [['G'], 'ctlMap'], [['1 - 9'], 'ctlJump'], [['M'], 'ctlNext'], [['N'], 'ctlRadio'], [['K'], 'ctlStation'], [['T'], 'ctlTalk'], [['Esc', 'P'], 'ctlMenu'], [['?', 'F1'], 'ctlThis']];
-    const pad = [[['◎'], 'ctlPadSteer'], [['◎'], 'ctlPadWalk'], [['RS'], 'ctlFootLook'], [['RT', '+', 'RS ↓'], 'ctlWheelie'], [['RT'], 'ctlPadGas'], [['RT'], 'ctlPadRun'], [['LT'], 'ctlPadRev'], [['A'], 'ctlFootJump'], [['X'], 'ctlPadPunch'], [['B'], 'ctlHorn'], [['LB'], 'ctlPadExit'], [['RB'], 'ctlFly'], [['RB'], 'ctlPadEnter'], [['Y'], 'ctlCam'], [['L3'], 'ctlReset'], [['R3'], 'ctlPadPlayers'], [['D-pad'], 'ctlPadMore'],
-      [['Start'], 'ctlStart'], [['Select'], 'ctlSelect'], [['D-pad', '◎'], 'ctlMove'], [['A'], 'ctlOk'], [['B'], 'ctlBack'], [['Y'], 'ctlPadMap'], [['◎ L'], 'ctlPadPan'], [['◎ R', 'A'], 'ctlPadPoint'], [['LT', 'RT'], 'ctlPadZoom']];
-    const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [[lang === 'it' ? 'IMPENNA' : 'WHEELIE'], 'ctlWheelie'], [['RETRO'], 'ctlRev'], [['FRENO'], 'ctlHand'], [['NOS'], 'ctlNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
-      [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink']];
-    const hasPad = document.documentElement.classList.contains('pd-gp-seen') || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
-    ctlGrid.innerHTML = (touchUI ? sect('ctlTouch') + tc.map(r => row(...r)).join('') + row([''], 'ctlWalk') : sect('ctlKb') + kb.map(r => row(...r)).join('')) + (hasPad ? sect('ctlPad') + pad.map(r => row(...r)).join('') : '');
+    const keyboard = [
+      ['ctlSectionVehicle', [
+        [['W', 'A', 'S', 'D', '←↑↓→'], 'ctlDrive'], [['Space'], 'ctlHand'], [['Shift'], 'ctlNitro'], [['H'], 'ctlHorn'], [['F'], 'ctlFly'], [['W', '+', 'X'], 'ctlHazards'],
+        [['L'], 'ctlLights'], [['[', ']'], 'ctlIndicators'], [['O', '/', 'K'], 'ctlParts'], [['V'], 'ctlSwap'], [['C'], 'ctlCam'], [['R'], 'ctlReset'],
+      ]],
+      ['ctlSectionFoot', [
+        [['W', 'A', 'S', 'D', '←↑↓→'], 'ctlWalk'], [['Shift'], 'ctlRun'], [['Shift', '+', 'Ctrl'], 'ctlSprint'], [['Space'], 'ctlJumpFoot'], [['F'], 'ctlFootPunch'], [['Z', '/', 'X'], 'ctlFootLook'],
+      ]],
+      ['ctlSectionAction', [
+        [['E'], 'ctlExitSteal'], [['Q'], 'ctlEnterOwn'], [['G'], 'ctlMap'], [['1 - 9'], 'ctlJump'], [['T'], 'ctlTalk'], [['B'], 'ctlDrink'],
+        [['M'], 'ctlNext'], [['N'], 'ctlRadio'], [['K'], 'ctlStation'], [['Esc', 'P'], 'ctlMenu'], [['?', 'F1'], 'ctlThis'],
+      ]],
+    ];
+    const pad = [
+      ['ctlSectionVehicle', [
+        [['◎ L'], 'ctlPadSteer'], [['RT'], 'ctlPadGas'], [['LT'], 'ctlPadRev'], [['A'], 'ctlPadNitro'], [['B'], 'ctlHorn'], [['RT', '+', 'RS ↓'], 'ctlPadWheelie'],
+        [['RB'], 'ctlFly'], [['LB'], 'ctlPadExit'], [['RB'], 'ctlPadEnter'], [['Y'], 'ctlCam'], [['L3'], 'ctlReset'], [['X'], 'ctlPadPunch'],
+      ]],
+      ['ctlSectionFoot', [
+        [['◎ L'], 'ctlPadWalk'], [['RT'], 'ctlPadRun'], [['RT MAX'], 'ctlPadSprint'], [['A'], 'ctlFootJump'], [['RS'], 'ctlFootLook'],
+      ]],
+      ['ctlSectionAction', [
+        [['D-pad'], 'ctlPadMore'], [['R3'], 'ctlPadPlayers'], [['Start'], 'ctlStart'], [['Select'], 'ctlSelect'], [['D-pad', '◎'], 'ctlMove'],
+        [['A'], 'ctlOk'], [['B'], 'ctlBack'], [['Y'], 'ctlPadMap'], [['◎ L'], 'ctlPadPan'], [['◎ R', 'A'], 'ctlPadPoint'], [['LT', 'RT'], 'ctlPadZoom'],
+      ]],
+    ];
+    const touch = [
+      ['ctlSectionVehicle', [
+        [['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [[lang === 'it' ? 'IMPENNA' : 'WHEELIE'], 'ctlHazards'], [['RETRO'], 'ctlRev'], [['FRENO'], 'ctlHand'],
+        [['NOS'], 'ctlNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
+      ]],
+      ['ctlSectionFoot', [
+        [[], 'ctlTouchWalk'], [['CORRI'], 'ctlTouchRun'], [['SPRINT'], 'ctlTouchSprint'], [['SPACE'], 'ctlJumpFoot'], [['F'], 'ctlFootPunch'],
+      ]],
+      ['ctlSectionAction', [
+        [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink'], [[], 'ctlTouchExitSteal'], [[], 'ctlTouchEnterOwn'],
+      ]],
+    ];
+    const hasPad = root.classList.contains('pd-gp-seen') || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
+    const groups = touchUI ? [['ctlTouch', touch], ...(hasPad ? [['ctlPad', pad]] : [])] : [['ctlKb', keyboard], ['ctlPad', pad]];
+    ctlGrid.textContent = '';
+    for (const [device, sections] of groups) {
+      const heading = UI.heading(S[device][i], { tag: 'h3', className: 'pd-ctlh' });
+      ctlGrid.appendChild(heading.element);
+      for (const [title, rows] of sections) {
+        const subheading = UI.heading(S[title][i], { tag: 'h4', className: 'pd-ctlh' });
+        ctlGrid.appendChild(subheading.element);
+        for (const [keys, label] of rows) ctlGrid.appendChild(UI.keyHint({ keys, text: S[label][i] }).element);
+      }
+    }
     ctlGrid.scrollTop = 0; syncCtlRail();
   }
   addEventListener('pd-controls', () => { if (game.state === 'play' && !busy) { openPause(); go('controls', { push: true }); } });   // the ? key (src/main.js)

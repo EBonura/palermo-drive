@@ -214,11 +214,15 @@ export function createPubs(X, { game }) {
     errand.stop();
     for (const v of venues) if (v.ring) v.ring.show(false);
   }
+  function dispose() {
+    stop();
+    for (const v of venues) v.music?.destroy();
+  }
   function cheer(v) { for (const id of v.crowd) pedestrians.setBounce(id, true); v.cheerT = 12; }
   function clear() { for (const v of venues) { dropCaller(v); dropCrowd(v); if (v.slot.marker) { X.dropMarker(v.slot.marker); v.slot.marker = null; } } }
   // the music of the houses that have one: made on first use, they load their file only when the lapa is close
   for (const v of venues) if (v.def.music) v.music = createMusic(v.def, v.door, game, car, X.camera);
-  const api = { get building() { return cur; }, venues, slots: venues.map(v => v.slot), update, start, updateEvent: errand.update, stop, clear, cheer, errand, arm: () => { armed = true; }, disarm: () => { armed = false; } };
+  const api = { get building() { return cur; }, venues, slots: venues.map(v => v.slot), update, start, updateEvent: errand.update, stop, dispose, clear, cheer, errand, arm: () => { armed = true; }, disarm: () => { armed = false; } };
   X.pubs = api;
   return api;
 }

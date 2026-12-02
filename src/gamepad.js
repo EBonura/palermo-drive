@@ -82,6 +82,8 @@ export function setupGamepad({ game, car, turnFootView }) {
   let padMode = false;
   function setPadMode(on) { if (on === padMode) return; padMode = on; root.classList.toggle('pd-gp', on); dispatchEvent(new Event('pd-padmode')); }
   addEventListener('pointerdown', () => setPadMode(false), true);
+  addEventListener('blur', releaseAll);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 
   // ---- what the pad is talking to right now ----
   const wheelEl = () => { for (const s of document.querySelectorAll('svg[role=menu]')) { const w = s.closest('.pd-p2p'); if (w && w.style.display === 'block') return s; } return null; };
@@ -160,7 +162,9 @@ export function setupGamepad({ game, car, turnFootView }) {
       // LT is the brake, reverse from a stop, and the handbrake: held while turning hard at speed it also locks the rear wheels, to slide the corner
       slide = b(6) && car && car.vf > 7 && Math.abs(ax) > (slide ? 0.35 : 0.55);
       hold('Space', slide || (!!car?.onFoot && b(0)));
-      hold('ShiftLeft', car?.onFoot ? b(7) : b(0)); hold('KeyH', b(1)); hold('KeyF', b(5) && !car?.onFoot);   // RT runs on foot; A jumps
+      hold('ShiftLeft', car?.onFoot ? b(7) : b(0));
+      hold('ControlLeft', !!car?.onFoot && b(7) && (gp.buttons[7]?.value || 0) > 0.92); // press RT fully for the foot sprint
+      hold('KeyH', b(1)); hold('KeyF', b(5) && !car?.onFoot);   // RT runs on foot; A jumps
       if (X) tap(car?.onFoot ? 'KeyF' : 'KeyQ');   // X punches on foot; while driving it answers a call
       if (RB && car?.onFoot) tap('KeyQ'); // get back into the last vehicle
       if (LB) tap('KeyE'); if (Y) tap('KeyC'); if (SEL) tap('KeyG'); if (START) tap('KeyP'); if (L3) tap('KeyR');
