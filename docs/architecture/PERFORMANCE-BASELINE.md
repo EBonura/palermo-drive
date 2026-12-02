@@ -91,6 +91,33 @@ One separate memory probe per build compared `311a09f` and `2be092f` at Quattro 
 
 The production version `1a5334e754` passed the full JavaScript runner with Chrome and production signage probes. The dependency audit scanned 569 modules with zero violations or cycles. The Python runner passed 87 of 88 tests and skipped the native parser case because `osmium` was unavailable. The integration pass caught a catalog-only Asset Inspector caller with the previous parked registration signature. The final API keeps that caller on the compiled catalog and uses the procedural builder when the game supplies one.
 
+## Facade atlas and runtime follow-up
+
+The comparison revision is `840fbee`. Four atlas families now share painters for postwar bays, historic upper floors, weathered side walls and street shops. Those four sections fell from 15,611 to 9,053 JavaScript bytes. Across the complete atlas painter, including the shared laundry painter and import outside those sections, JavaScript fell from 124,671 to 118,587 bytes. The bay definition file adds 6,109 bytes of JSON. All 239 layer pixels, layer indices, variant spans and RNG draw counts match the reference independently on Canvas and OffscreenCanvas.
+
+The atlas worker sends the eight mip level views in one backing store. Each chunk now transfers two buffers including the full-resolution image, down from nine. The total number of pixel bytes sent stays the same. In the 30-chunk production atlas, that is 270 → 60 backing buffers. A synthetic benchmark of 20 eight-layer chains per timed arm measured medians of 91.4 and 91.3 ms across 23 pairs. The improvement is in the number of transfers and backing allocations.
+
+Twelve church wall profiles share the facade treatment, and 63 wall and roof-cap pairs share their footprints across 37 landmark modules. The latter removes one `Shape` allocation per pair, including five repeated clipping operations. All 107 differential geometry and canvas traces and five historical landmark fixture runs matched. These changes predate the small-asset migration.
+
+Classic and rolling driving share the axle wall query and retain their individual response laws. The wall probe allocates one callback per solver over two steps, down from four, and 40,000 car and state traces match. The common plate painter, resource lifecycle and deterministic asset seeds match across 12,000 appearance cases. Pedestrian accessories reuse head outlines. One full atlas of 2,910 fallback poses now builds 6,123 curves, down from 16,929. All 5,820 RGBA poses across two resolutions match. The mission director now owns street caller setup and the shared destination lifecycle removes `src/fare-street.js`. Across 400 seeded sessions, call slots, HUD changes and RNG draws match.
+
+| Source metric | `311a09f` | `840fbee` | `2cce509` | Cumulative change |
+| --- | ---: | ---: | ---: | ---: |
+| JavaScript files | 333 | 324 | 323 | −10 |
+| Physical lines | 89,382 | 89,439 | 89,436 | +54 |
+| JavaScript bytes | 6,961,658 | 6,932,426 | 6,912,307 | −49,351 |
+| Syntax tokens | 1,930,733 | 1,918,921 | 1,910,322 | −20,411 |
+| Decisions | 36,026 | 35,870 | 35,845 | −181 |
+| Functions | 11,576 | 11,484 | 11,400 | −176 |
+| Classes | 28 | 28 | 28 | 0 |
+| Dependency sites | 1,286 | 1,288 | 1,315 | +29 |
+
+The source scope matches the earlier table. Syntax tokens here count parsed leaf tokens, skipping documentation, trivia and EOF. This resolves lexical scanner ambiguity within template literals. The 20,119-byte JavaScript reduction since `840fbee` includes migrated callers. Static recipes add 12,871 net JSON bytes, comprising 6,764 bytes for church bays, 6,109 for the facade atlas and a net reduction of two for vehicle appearance. The selected four atlas sections are 42.0% smaller in JavaScript. The cumulative source reduction across all tracked runtime JavaScript since `311a09f` is 0.71%.
+
+Production version `216d117164` is 5,702,499 app bytes raw and 1,933,112 gzipped at level 9, down 4,468 and 207 bytes since `840fbee`. The relative paths and SHA-256 values of all 1,123 world files and the core binary match. The dependency audit scanned 568 modules with zero cycles or violations. The Python runner passed 87 of 88 tests and skipped the optional native parser.
+
+The focused Chromium probe found an intermittent base-pixel difference in `zen_stair` at mip levels 0–2 on the accelerated worker route. Pure software and both page fallbacks matched. Two repeated paired runs matched the complete GPU atlas on both revisions. The controlled per-layer baseline comparison also matched all 239 layers. The probe now visits fallback layers in production index order. An experiment to force the stairwell through the page fallback produced the same intermittent hash, so the production routing remains shared.
+
 ## Instrumentation already available
 
 | Scope | Existing probe | Interpretation |

@@ -40,7 +40,7 @@ const PAGE = async mode => {
       left.push(...r.left);
     }));
     await Promise.all(jobs);
-    mainPaint(left);   // what the workers left for the main thread
+    mainPaint(left.sort((a, b) => a - b));   // Match the production fallback's atlas order.
   }
   const ms = performance.now() - t0, hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
   const sha = async a => hex(await crypto.subtle.digest('SHA-256', a));
