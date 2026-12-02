@@ -7,6 +7,7 @@
 // The pads write into the same `keys` map as the keyboard. Camera, back on the road, swap vehicle and fullscreen are in the in-game
 // side menu (src/ui.js), not on the screen. ?touch forces the touch UI on a desktop browser (for testing).
 import { T, onLang } from './lang.js';   // one language at a time (src/lang.js)
+import { createElement } from './ui/components.js';
 const params = typeof location === 'object' ? new URLSearchParams(location.search) : new URLSearchParams();
 const coarse = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches ||
   (navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches));
@@ -30,8 +31,7 @@ const ICON = {
 };
 
 function el(tag, cls, html, attrs) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
+  const e = createElement(tag, cls);
   if (html) e.innerHTML = html;
   for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
   return e;
@@ -106,7 +106,8 @@ export function setupMobile({ keys, camState, renderer, camera }) {
 
   // ---- touch controls ----
   const ui = el('div', 'tc');
-  const pad = (cls, key, icon, label) => el('div', 'pad ' + cls, `<i>${icon}</i>${label ? `<b>${label}</b>` : ''}`, { 'data-key': key });
+  const pads = new Map();
+  const pad = (cls, key, icon, label) => { const element = el('div', 'pad ' + cls, `<i>${icon}</i>${label ? `<b>${label}</b>` : ''}`, { 'data-key': key }); pads.set(key, element); return element; };
   const steer = el('div', 'tc-steer');
   steer.append(pad('p-left', 'KeyA', ICON.left), pad('p-right', 'KeyD', ICON.right));
   const wheeliePad = pad('p-wheelie', 'KeyX', ICON.up, T('IMPENNA', 'WHEELIE'));
@@ -135,9 +136,8 @@ export function setupMobile({ keys, camState, renderer, camera }) {
     const down = new Set(fingers.values());
     for (const k of KEYS) {
       const want = down.has(k);
-      if (!!applied[k] !== want) { applied[k] = want; keys[k] = want; }
+      if (!!applied[k] !== want) { applied[k] = want; keys[k] = want; pads.get(k)?.classList.toggle('on', want); }
     }
-    for (const p of ui.querySelectorAll('.pad')) p.classList.toggle('on', down.has(p.dataset.key));
   }
   function padAt(x, y) {
     const e = document.elementFromPoint(x, y);

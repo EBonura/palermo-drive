@@ -101,6 +101,32 @@ try {
   });
   assert.deepEqual(padNotice, { connected: 'Controller connectedMy <pad>', disconnected: 'Controller disconnectedBack to keyboard or touch', reused: true, html: false, off: true });
   console.log('Gamepad notice reuses nodes and treats controller names as text.');
+
+  const touchPage = await browser.newPage();
+  await touchPage.goto(`http://127.0.0.1:${port}/tools/tests/fixtures/blank.html?touch&lang=en`);
+  const touch = await touchPage.evaluate(async () => {
+    const { setupMobile } = await import('/src/mobile.js');
+    const keys = {}; setupMobile({ keys });
+    const left = document.querySelector('.p-left'), right = document.querySelector('.p-right');
+    document.elementFromPoint = x => x < 50 ? left : right;
+    const event = (type, x, id = 1) => new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'touch', pointerId: id, clientX: x });
+    const observer = new MutationObserver(() => {});
+    observer.observe(document.querySelector('.tc'), { attributes: true, subtree: true });
+    left.dispatchEvent(event('pointerdown', 10));
+    const initial = { left: keys.KeyA, right: !!keys.KeyD, mutations: observer.takeRecords().length };
+    left.dispatchEvent(event('pointermove', 10));
+    const unchanged = observer.takeRecords().length;
+    right.dispatchEvent(event('pointermove', 100));
+    const moved = { left: keys.KeyA, right: keys.KeyD, mutations: observer.takeRecords().length };
+    right.dispatchEvent(event('pointerup', 100));
+    const released = !keys.KeyA && !keys.KeyD, classes = [left.classList.contains('on'), right.classList.contains('on')];
+    left.dispatchEvent(event('pointerdown', 10, 1)); left.dispatchEvent(event('pointerdown', 10, 2));
+    left.dispatchEvent(event('pointerup', 10, 1)); const heldBySecond = keys.KeyA && left.classList.contains('on');
+    left.dispatchEvent(event('pointercancel', 10, 2));
+    return { initial, unchanged, moved, released, classes, heldBySecond, cancelled: !keys.KeyA && !left.classList.contains('on') };
+  });
+  assert.deepEqual(touch, { initial: { left: true, right: false, mutations: 1 }, unchanged: 0, moved: { left: false, right: true, mutations: 2 }, released: true, classes: [false, false], heldBySecond: true, cancelled: true });
+  console.log('Touch pad drag, release and partial class updates passed.');
 } finally {
   if (browser) await browser.close();
   server.close();
