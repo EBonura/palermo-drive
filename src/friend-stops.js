@@ -102,7 +102,7 @@ export function createFriendStops(h) {
     wallBox(s.x, s.z, s.wl, [-1.2, 1.2], [-1.9, 1.9]);
     stopRing(s, 4.2, '#ff7a3a');
   }
-  KIND.ganci = { build: buildGanci, update: (s, dt) => vendorUpdate(s, dt, { pin: '#ff5a36', title: 'PEZZO NNI GANCI!', L: GANCI, hear: 40 }) };
+  KIND.ganci = { build: buildGanci, update: (s, dt) => vendorUpdate(s, dt, { pin: '#ff5a36', title: 'PEZZO NNI MANCI!', L: GANCI, hear: 40 }) };
   for (const o of GANCI_SITES) stops.push(frame(o, 'ganci', { marker: addMarker(...env.proj(o.lat, o.lon), '#ff5a36', 5, 'triangle', 'ganci'), label: 'ganci:' + o.id }));
 
   // ---------------------------------------------------------------------------------------------------- a statue of Santa Rosalia: robe, head, a crown of roses, arms open with roses in the hands

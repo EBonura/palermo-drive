@@ -1047,7 +1047,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 - Nitro ’n cchiù, fridda, puru oltri u chinu  
   _Extra nitro, ice cold, even past full_
 
-## "Pezzo nni Ganci" (the Ganci branches, src/friend-places.js; drafts for the owner)
+## "Pezzo nni Manci" (the branches shown as Manci, src/friend-places.js; drafts for the owner)
 
 ### cries
 

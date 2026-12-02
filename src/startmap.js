@@ -24,7 +24,7 @@ const K_MAX = 1.4;                     // px per metre at full zoom (a street is
 const EV_KEY = 'palermoDrive.mapEvents';
 
 const L = {
-  spot: ['Luogo di partenza', 'Start place'], granita: ['Granita', 'Granita kiosk'], grill: ['Stigghiola e pollanche', 'Stigghiola and corn stalls'], ganci: ['Ganci', 'Ganci'], shrine: ['Santuzza', 'Santuzza shrine'], friend: ['Amico', 'Friend'],
+  spot: ['Luogo di partenza', 'Start place'], granita: ['Granita', 'Granita kiosk'], grill: ['Stigghiola e pollanche', 'Stigghiola and corn stalls'], ganci: ['Manci', 'Manci'], shrine: ['Santuzza', 'Santuzza shrine'], friend: ['Amico', 'Friend'],
   tape: ['Cassetta', 'Tape'], tapeGot: ['Cassetta presa', 'Tape collected'], player: ['Altro giocatore', 'Another player'], legend: ['Legenda', 'Legend'],
   here: ['Amunì, paiti ri ccà', 'Start here'], there: ['Portami lì', 'Take me there'], events: ['Eventi', 'Events'], you: ['Sei qui', 'You are here'],
   fare: ['Cliente', 'Fare'], carro: ['Festino', 'Festino float'], urgent: ['Corsa urgente', 'Urgent fare'], food: ['Cibo', 'Food'], pub: ['Pub', 'Pub'], race: ['Gara', 'Race'], rave: ['Rave', 'Rave'], leaf: ['Fuogghi', 'Leaves'], horns: ['Missione', 'Mission'], dump: ['Discarica', 'Landfill'], penna: ['Pinni', 'Pens'], night: ['di notte', 'at night'],

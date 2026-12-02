@@ -34,7 +34,7 @@ out.push('## Pollanche (Santuario di Santa Rosalia, needs ?world=1)', '');
 pairs('### cries', L.POLLANCHE.cry); pairs('### when serving', L.POLLANCHE.serve);
 out.push('## U Barettu (granita kiosk, Piazza Valdesi in Mondello, needs ?world=1)', '');
 pairs('### cries', L.GRANITA.cry); pairs('### when serving', L.GRANITA.serve); pairs('### the driver after the granita', L.GRANITA.driver); pairs('### the toast', [L.GRANITA.toast]);
-out.push('## "Pezzo nni Ganci" (the Ganci branches, src/friend-places.js; drafts for the owner)', '');
+out.push('## "Pezzo nni Manci" (the branches shown as Manci, src/friend-places.js; drafts for the owner)', '');
 pairs('### cries', L.GANCI.cry); pairs('### when serving', L.GANCI.serve); pairs('### the driver after the pezzo', L.GANCI.driver); pairs('### the toast', [L.GANCI.toast]);
 out.push('## "A preghiera alla Santuzza" (the shrine of the Santuario and the Festino carro; drafts)', '');
 pairs('### what the driver says while praying', L.PREGHIERA.pray); pairs('### after the blessing', L.PREGHIERA.amen); pairs('### while the cooldown runs', [L.PREGHIERA.cool]);

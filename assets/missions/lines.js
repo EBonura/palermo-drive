@@ -571,7 +571,7 @@ export const GRANITA = {
 // real businesses (Ganci, the cornetto kiosks) only appear as a plain sign: nothing is said about them.
 // "Pezzo nni Ganci": a pezzo (a piece of rosticceria: pizzotti, calzoni fritti, arancine, ravazzate) at a branch of the Ganci rosticceria. Same nitro treat as the stigghiola.
 export const GANCI = {
-  title: 'Pezzo nni Ganci',
+  title: 'Pezzo nni Manci',
   cry: [
     ['Pizzotti, calzoni e arancine! Amunì, ca sunnu cavuri!', 'Pizzotti, calzoni and arancine! Come on, they are hot!'],
     ['Pezzu cavuru, pezzu cavuru!', 'Hot piece, hot piece!'],
