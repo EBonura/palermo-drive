@@ -489,10 +489,12 @@ export function makeMaterial() {
       .replace('#include <common>', '#include <common>\nattribute float tint;\nattribute vec4 wheelPivot;\nattribute float wheelSpin;\nattribute float wheelSteer;\nattribute float panelSlot;\nattribute vec4 panelOverride;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         if (wheelPivot.x >= 0.0) {
-          float cs = cos(wheelSpin), sn = sin(wheelSpin);
-          vec2 radial = vec2(transformed.y - wheelPivot.x, transformed.z - wheelPivot.y);
-          transformed.y = wheelPivot.x + cs * radial.x - sn * radial.y;
-          transformed.z = wheelPivot.y + sn * radial.x + cs * radial.y;
+          if (wheelPivot.z < 1.5) {
+            float cs = cos(wheelSpin), sn = sin(wheelSpin);
+            vec2 radial = vec2(transformed.y - wheelPivot.x, transformed.z - wheelPivot.y);
+            transformed.y = wheelPivot.x + cs * radial.x - sn * radial.y;
+            transformed.z = wheelPivot.y + sn * radial.x + cs * radial.y;
+          }
           if (wheelPivot.z > 0.5) {
             float st = sin(wheelSteer), ct = cos(wheelSteer);
             vec2 steer = vec2(transformed.x - wheelPivot.w, transformed.z - wheelPivot.y);
@@ -502,8 +504,10 @@ export function makeMaterial() {
         }`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
         if (wheelPivot.x >= 0.0) {
-          float cs = cos(wheelSpin), sn = sin(wheelSpin);
-          objectNormal.yz = mat2(cs, sn, -sn, cs) * objectNormal.yz;
+          if (wheelPivot.z < 1.5) {
+            float cs = cos(wheelSpin), sn = sin(wheelSpin);
+            objectNormal.yz = mat2(cs, sn, -sn, cs) * objectNormal.yz;
+          }
           if (wheelPivot.z > 0.5) {
             float st = sin(wheelSteer), ct = cos(wheelSteer);
             objectNormal.xz = mat2(ct, -st, st, ct) * objectNormal.xz;
@@ -513,7 +517,7 @@ export function makeMaterial() {
         // vColor became a vec4 in r180: initialise it as one when this three.js has the vec4 chunk
         `${V4 ? 'vColor = vec4(1.0);' : 'vColor = vec3(1.0);'}\n#ifdef USE_COLOR\nvColor.rgb *= color.rgb;\n#endif\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb *= mix(vec3(1.0), instanceColor.xyz, tint);\n#endif\nif (panelSlot > 0.5 && abs(panelSlot - panelOverride.w) < 0.25) vColor.rgb = panelOverride.rgb;`);
   };
-  m.customProgramCacheKey = () => 'traffic-tint-wheel-spin-panel-v2';
+  m.customProgramCacheKey = () => 'traffic-tint-wheel-spin-panel-v3';
   if (SHARE) SHARED = m;
   return m;
 }

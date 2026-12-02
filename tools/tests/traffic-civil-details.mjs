@@ -106,5 +106,12 @@ for (const name of ['panda', 'punto', 'smart']) {
 const material = makeMaterial();
 assert.equal(material.transparent, false);
 assert.equal(material.vertexColors, true);
-assert.equal(material.customProgramCacheKey(), 'traffic-tint-wheel-spin-v1');
+assert.equal(material.customProgramCacheKey(), 'traffic-tint-wheel-spin-panel-v3');
+const shader = { vertexShader: '#include <common>\n#include <begin_vertex>\n#include <beginnormal_vertex>\n#include <color_vertex>' };
+material.onBeforeCompile(shader);
+assert.match(shader.vertexShader, /attribute float panelSlot;/);
+assert.match(shader.vertexShader, /attribute vec4 panelOverride;/);
+assert.match(shader.vertexShader, /abs\(panelSlot - panelOverride\.w\) < 0\.25\) vColor\.rgb = panelOverride\.rgb/);
+assert.ok(shader.vertexShader.indexOf('instanceColor.xyz, tint') < shader.vertexShader.indexOf('vColor.rgb = panelOverride.rgb'),
+  'Panel override must follow instance body tint');
 console.log('Civil details are visible, fixed-color, bounded and shared by moving and parked cars.');
