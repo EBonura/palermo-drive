@@ -31,6 +31,29 @@ export function createRemotes(env) {
   const { scene, camera, groundY, raisedMask, CURB, vehicle, mapMarkers } = env;
   const remotes = new Map(), dying = [];
 
+  function beforeSnapshot(r, s, last, gap, distance) {
+    if (distance > 25 + 0.045 * gap) {
+      r.snaps.length = 0;
+      return null;
+    }
+    const before = r.model ? sample(r, s.arr) : null;
+    // Keep an idle car in place until shortly before its next moving snapshot.
+    if (gap > 300 && Math.abs(last.v) < 0.5) r.snaps.push({ ...last, t: Math.max(last.t + 1, s.t - 100) });
+    return before;
+  }
+
+  function finishSnapshot(r, s, before) {
+    r.snaps.push(s);
+    if (r.snaps.length > 16) r.snaps.shift();
+    r.have = true;
+    // Decay corrections for new samples while leaving teleports immediate.
+    if (before) {
+      const after = sample(r, s.arr);
+      r.ox += before.x - after.x; r.oz += before.z - after.z; r.oth += wrapPI(before.th - after.th);
+      if (Math.hypot(r.ox, r.oz) > 12) r.ox = r.oz = r.oth = 0;
+    } else r.ox = r.oz = r.oth = 0;
+  }
+
   function addSnap(r, s) {
     if (s.ts !== undefined) return addSync(r, s);
     const l = r.snaps[r.snaps.length - 1];
@@ -43,20 +66,12 @@ export function createRemotes(env) {
       // A moving car tells us itself: the distance it went at the speed it reported. Kept within a little of the arrival, so an error cannot add up
       const v = (Math.abs(l.v) + Math.abs(s.v)) / 2;
       if (gap > 150 && v > 3 && d < 25 + 0.045 * gap) s.t = Math.max(l.t + 30, clamp(l.t + d / v * 1000, s.arr - 120, s.arr + 60));
-      if (d > 25 + 0.045 * gap) r.snaps.length = 0; // teleport (respawn, or came back from far away)
-      else { if (r.model) before = sample(r, s.arr); if (gap > 300 && Math.abs(l.v) < 0.5) r.snaps.push({ ...l, t: Math.max(l.t + 1, s.t - 100) }); }   // it sat still until just now
+      before = beforeSnapshot(r, s, l, gap, d);
       if (gap > 0 && gap < 3000) {   // how often snapshots come, and how unevenly: one late snapshot raises the jitter at once, and it comes down slowly, so the buffer is ready for the next one
         if (!r.gap) { r.gap = gap; r.jit = gap * 0.2; } else { const dev = Math.abs(gap - r.gap); r.jit += (dev - r.jit) * (dev > r.jit ? 0.3 : 0.02); r.gap += (gap - r.gap) * 0.1; }
       }
     }
-    r.snaps.push(s); if (r.snaps.length > 16) r.snaps.shift();
-    r.have = true;
-    // where the car is drawn must not jump because a snapshot arrived (a guess that was off, or a late one): the difference goes into an offset that fades over SMOOTH seconds. A teleport is not smoothed
-    if (before) {
-      const after = sample(r, s.arr);
-      r.ox += before.x - after.x; r.oz += before.z - after.z; r.oth += wrapPI(before.th - after.th);
-      if (Math.hypot(r.ox, r.oz) > 12) r.ox = r.oz = r.oth = 0;
-    } else r.ox = r.oz = r.oth = 0;
+    finishSnapshot(r, s, before);
   }
 
   // A snapshot with the sender's clock: its time is the sender's, moved onto ours by the smallest delay seen in the last 10 to 20 s (the fastest a message went), so the
@@ -75,16 +90,9 @@ export function createRemotes(env) {
     if (l) {
       const gap = s.t - l.t, d = Math.hypot(s.x - l.x, s.z - l.z);
       if (gap <= 0) return;   // older than what we have (the channel does not keep the order)
-      if (d > 25 + 0.045 * gap) r.snaps.length = 0;   // teleport
-      else { if (r.model) before = sample(r, s.arr); if (gap > 300 && Math.abs(l.v) < 0.5) r.snaps.push({ ...l, t: Math.max(l.t + 1, s.t - 100) }); }
+      before = beforeSnapshot(r, s, l, gap, d);
     }
-    r.snaps.push(s); if (r.snaps.length > 16) r.snaps.shift();
-    r.have = true;
-    if (before) {
-      const after = sample(r, s.arr);
-      r.ox += before.x - after.x; r.oz += before.z - after.z; r.oth += wrapPI(before.th - after.th);
-      if (Math.hypot(r.ox, r.oz) > 12) r.ox = r.oz = r.oth = 0;
-    } else r.ox = r.oz = r.oth = 0;
+    finishSnapshot(r, s, before);
   }
 
   const flameGeo = new THREE.ConeGeometry(0.1, 1, 8, 1, true).translate(0, 0.5, 0).rotateX(-Math.PI / 2);
