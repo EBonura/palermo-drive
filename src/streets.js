@@ -9,11 +9,11 @@ import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';
 import { crossingHasPaint, paintRoadStrip, zebraLengthForRoad } from './signage/markings.js';
 
 import streetPaint from '../assets/textures/street-paint.json' with { type: 'json' };
-import { entries } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled.js';
 import { CARRIAGEWAY_WIDTHS_ID, STREET_SURFACE_PROFILE_ID } from './engine/assets/road-profile-schema.js';
 
-const surface = entries.find(({ definition }) => definition.id === STREET_SURFACE_PROFILE_ID)?.definition;
-const roadWidths = entries.find(({ definition }) => definition.id === CARRIAGEWAY_WIDTHS_ID)?.definition;
+const surface = assetDefinition(STREET_SURFACE_PROFILE_ID);
+const roadWidths = assetDefinition(CARRIAGEWAY_WIDTHS_ID);
 if (!surface || !roadWidths) throw new Error('Missing compiled street profiles. Regenerate the asset catalog.');
 const { curb: curbProfile, yard } = surface;
 const surfaceLayers = new Map(surface.layers.map(layer => [layer.kind, layer]));

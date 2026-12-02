@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { entries } from './engine/assets/compiled.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { assetDefinition } from './engine/assets/compiled.js';
 import friendPlaces from '../assets/missions/friend-places.json' with { type: 'json' };
 
 const constructors = { box: THREE.BoxGeometry, cylinder: THREE.CylinderGeometry,
   sphere: THREE.SphereGeometry, plane: THREE.PlaneGeometry };
-const vendorDefinition = () => entries.find(({ definition }) => definition.id === 'mission-food-vendors')?.definition;
 const font = size => `700 ${size}px "Arial Narrow", Impact, sans-serif`;
 
 function paintTexture(width, height, paint, anisotropy = 1) {
@@ -17,8 +17,8 @@ function paintTexture(width, height, paint, anisotropy = 1) {
   return texture;
 }
 
-function signMaterial(texture) {
-  return new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
+function signMaterial(texture, side = THREE.FrontSide) {
+  return new THREE.MeshBasicMaterial({ map: texture, toneMapped: false, side });
 }
 
 function grillSign([text, color, size]) {
@@ -51,6 +51,54 @@ function kioskSign([name, subtitle, stripe]) {
   }, 4));
 }
 
+function storefrontSign(name, subtitle, { paper, ink, accent }) {
+  return signMaterial(paintTexture(512, 160, g => {
+    g.fillStyle = paper; g.fillRect(0, 0, 512, 160);
+    g.strokeStyle = ink; g.lineWidth = 10; g.strokeRect(8, 8, 496, 144);
+    g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let size = 104;
+    g.font = font(size);
+    while (g.measureText(name).width > 452 && size > 40) g.font = font(size -= 4);
+    g.fillText(name, 256, subtitle ? 66 : 82);
+    if (subtitle) { g.fillStyle = accent; g.font = font(34); g.fillText(subtitle, 256, 124); }
+  }, 4), THREE.DoubleSide);
+}
+
+const matrix = new THREE.Matrix4(), quaternion = new THREE.Quaternion(), euler = new THREE.Euler();
+const position = new THREE.Vector3(), stretch = new THREE.Vector3();
+
+export function createSolidBatch() {
+  const batches = new Map();
+  function add(material, geometry, x, y, z, o = {}) {
+    euler.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ');
+    quaternion.setFromEuler(euler);
+    geometry.applyMatrix4(matrix.compose(position.set(x, y, z), quaternion, stretch.set(o.sx ?? 1, o.sy ?? 1, o.sz ?? 1)));
+    if (batches.has(material)) batches.get(material).push(geometry);
+    else batches.set(material, [geometry]);
+  }
+  return {
+    add,
+    box: (mat, w, h, d, x, y, z, o) => add(mat, new THREE.BoxGeometry(w, h, d), x, y, z, o),
+    cyl: (mat, top, bottom, h, x, y, z, o, segments = 10) => add(mat, new THREE.CylinderGeometry(top, bottom, h, segments), x, y, z, o),
+    sph: (mat, radius, x, y, z, o, segments = 8) => add(mat, new THREE.SphereGeometry(radius, segments, Math.max(5, segments - 2)), x, y, z, o),
+    build(parent) {
+      for (const [material, parts] of batches) {
+        const mesh = new THREE.Mesh(mergeGeometries(parts, false), material);
+        mesh.castShadow = !material.transparent;
+        mesh.receiveShadow = true;
+        parent.add(mesh);
+        for (const part of parts) part.dispose();
+      }
+      batches.clear();
+    },
+  };
+}
+
+export function vendorMaterial({ kind, doubleSided, ...props }) {
+  const Material = kind === 'basic' ? THREE.MeshBasicMaterial : THREE.MeshStandardMaterial;
+  return new Material({ ...props, ...(doubleSided ? { side: THREE.DoubleSide } : {}) });
+}
+
 function canopyGeometry({ size, colors }) {
   const geometry = new THREE.ConeGeometry(...size).toNonIndexed(), p = geometry.attributes.position;
   const [a, b] = colors.map(color => new THREE.Color(color));
@@ -78,12 +126,9 @@ function skewers({ size, count, at, step, palette }, material) {
   return mesh;
 }
 
-export function createFoodVendorBuilder(definition = vendorDefinition()) {
-  const { grill, kiosk } = definition;
-  const materials = Object.fromEntries(Object.entries(definition.materials).map(([id, { kind, doubleSided, ...props }]) => {
-    const Material = kind === 'basic' ? THREE.MeshBasicMaterial : THREE.MeshStandardMaterial;
-    return [id, new Material({ ...props, ...(doubleSided ? { side: THREE.DoubleSide } : {}) })];
-  }));
+export function createFoodVendorBuilder(definition = assetDefinition('mission-food-vendors')) {
+  const { grill, kiosk, storefront } = definition;
+  const materials = Object.fromEntries(Object.entries(definition.materials).map(([id, profile]) => [id, vendorMaterial(profile)]));
   const signs = Object.fromEntries(Object.entries(grill.variants).map(([id, { sign }]) => [id, grillSign(sign)]));
   const glowTex = paintTexture(64, 64, g => {
     const gradient = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -127,6 +172,7 @@ export function createFoodVendorBuilder(definition = vendorDefinition()) {
 
   return {
     glowTex, coalMaterial: materials.coal, grillFootprint: grill.footprint, kioskFootprint: kiosk.footprint,
+    storefront,
     buildGrill(parent, id = 'stigghiola') {
       return addParts(parent, grill.parts, { food: grill.variants[id].food, sign: signs[id] }, {});
     },
@@ -137,6 +183,16 @@ export function createFoodVendorBuilder(definition = vendorDefinition()) {
     },
     addShutter(parent) {
       return addParts(parent, [kiosk.shutter], {}, {}).shutter;
+    },
+    buildStorefront(parent, name, subtitle, paints) {
+      const sign = storefrontSign(name, subtitle, storefront.signPaint);
+      paints ??= Object.fromEntries(Object.entries(storefront.materials).map(([id, profile]) => [id, vendorMaterial(profile)]));
+      const batch = createSolidBatch();
+      for (const { material, kind, size, at, rotation: [rx, ry, rz] = [], scale: [sx, sy, sz] = [] } of storefront.parts) {
+        batch.add(paints[material], new constructors[kind](...size), ...at, { rx, ry, rz, sx, sy, sz });
+      }
+      batch.build(parent);
+      addParts(parent, storefront.signboards, { sign }, {});
     },
     dispose(root) {
       const geometries = new Set([canopy]);
@@ -159,16 +215,19 @@ export function createFoodVendorBuilder(definition = vendorDefinition()) {
 
 export function previewFoodVendors(definition) {
   const builder = createFoodVendorBuilder(definition), root = new THREE.Group(), walls = [];
-  for (const [i, name] of ['stigghiola', 'pollanche', 'granita', 'cornetti'].entries()) {
+  const signs = [...new Map(friendPlaces.GANCI_SITES.map(({ sign, sub }) => [JSON.stringify([sign, sub]), [sign, sub]])).values()];
+  const variants = ['stigghiola', 'pollanche', 'granita', 'cornetti', ...signs.map((_, i) => i ? 'ganci-' + (i + 1) : 'ganci')];
+  for (const [i, name] of variants.entries()) {
     const model = new THREE.Group();
     model.name = name;
     model.position.x = 5 * i;
-    const grilled = i < 2;
-    if (grilled) builder.buildGrill(model, name);
+    const grilled = i < 2, sign = signs[i - 4];
+    if (sign) builder.buildStorefront(model, ...sign);
+    else if (grilled) builder.buildGrill(model, name);
     else builder.buildKiosk(model, i === 3 ? { hot: true, accent: '#8c1f22', sign: [friendPlaces.CORNETTI[0].sign, '', '#8c1f22'] } : {});
     if (i === 3) builder.addShutter(model).visible = false;
     root.add(model);
-    const [x0, z0, x1, z1] = grilled ? builder.grillFootprint : builder.kioskFootprint;
+    const [x0, z0, x1, z1] = sign ? builder.storefront.footprint : grilled ? builder.grillFootprint : builder.kioskFootprint;
     const x = model.position.x;
     walls.push([x + x0, z0, x + x1, z0], [x + x1, z0, x + x1, z1],
       [x + x1, z1, x + x0, z1], [x + x0, z1, x + x0, z0]);

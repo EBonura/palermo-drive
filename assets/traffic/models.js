@@ -3,7 +3,7 @@
 // the driver's right is -x. Each model is one non-indexed geometry with per-vertex colour and a
 // `tint` attribute: 1 = multiplied by the per-instance colour (body paint), 0 = fixed colour.
 import * as THREE from 'three';
-import { entries } from '../../src/engine/assets/compiled.js';
+import { assetDefinition } from '../../src/engine/assets/compiled.js';
 import { PUBLIC_TRAFFIC_BODIES_ID, SPECIAL_TRAFFIC_MODELS_ID, TRAFFIC_CAR_BODIES_ID } from './car-body-schema.js';
 import { SHARE } from '../../src/mat-share.js';
 import { trafficBatch } from '../../src/vehicles/traffic-geometry.js';
@@ -207,12 +207,11 @@ function hatch(body, flatHubs) {
   }
   return b;
 }
-const profile = entries.find(({ definition }) => definition.id === TRAFFIC_CAR_BODIES_ID)?.definition;
+const profile = assetDefinition(TRAFFIC_CAR_BODIES_ID);
 if (!profile) throw new Error('Missing compiled traffic car bodies. Regenerate the asset catalog.');
 const { panda: PANDA, punto: PUNTO, smart: SMART, sedan: SEDAN } = profile.models;
 
-const { definition: { models: publicBodies, busDetails, busSigns, scooter: scooterProfile, ape, horseDrawn } } = entries.find(({ definition }) =>
-  definition.id === PUBLIC_TRAFFIC_BODIES_ID);
+const { models: publicBodies, busDetails, busSigns, scooter: scooterProfile, ape, horseDrawn } = assetDefinition(PUBLIC_TRAFFIC_BODIES_ID);
 
 function emitTrafficParts(builder, parts, roofHeight, jacket) {
   for (const piece of parts) {
@@ -546,7 +545,7 @@ function vehiclePanelGeometry({ x, height: [y0, y1], length: [z0, z1] }, front) 
 export const busSignGeometry = () => vehiclePanelGeometry(busSigns.sides, busSigns.front);
 
 // Police variants and the team bus add parts to the same traffic bodies.
-const { definition: { lightbar, decal, sedanKit, models: specialModels } } = entries.find(({ definition }) => definition.id === SPECIAL_TRAFFIC_MODELS_ID);
+const { lightbar, decal, sedanKit, models: specialModels } = assetDefinition(SPECIAL_TRAFFIC_MODELS_ID);
 const baseModel = {
   sedan: () => hatch(SEDAN),
   pickup: () => apePick(''),

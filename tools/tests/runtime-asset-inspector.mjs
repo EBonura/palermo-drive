@@ -98,10 +98,10 @@ try {
   }
   await page.select('#asset', 'mission-food-vendors');
   await page.waitForFunction(() => /mission-food-vendors \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
-  assert.match(await page.$eval('#metadata', element => element.textContent), /16 collision segments/);
+  assert.match(await page.$eval('#metadata', element => element.textContent), /24 collision segments/);
   const vendors = await page.$$eval('#component option', options => options.map(option => option.textContent.trim()));
-  for (const name of ['stigghiola', 'pollanche', 'granita', 'cornetti']) assert.ok(vendors.includes(name));
-  for (const id of ['collectible-pizzette', 'collectible-leaf']) {
+  for (const name of ['stigghiola', 'pollanche', 'granita', 'cornetti', 'ganci', 'ganci-2']) assert.ok(vendors.includes(name));
+  for (const id of ['collectible-pizzette', 'collectible-leaf', 'collectible-delivery']) {
     await page.select('#asset', id);
     await page.waitForFunction(id => document.querySelector('#metadata').textContent.includes(id + ' | '), {}, id);
     assert.match(await page.$eval('#metadata', element => element.textContent), /[1-9]\d* vertices/);

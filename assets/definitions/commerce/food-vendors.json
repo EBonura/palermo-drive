@@ -29,6 +29,57 @@
       "lamp": {"kind":"basic","color":"#ffe2a8"},
       "shutter": {"kind":"standard","color":"#7d8286","roughness":0.6,"metalness":0.5}
     },
+    "storefront": {
+      "materials": {
+        "cream": {"kind":"standard","color":"#efe2c4","roughness":0.85},
+        "red": {"kind":"standard","color":"#9e2a26","roughness":0.8},
+        "wood": {"kind":"standard","color":"#6e4a2a","roughness":0.9},
+        "marble": {"kind":"standard","color":"#f4f0e6","roughness":0.6},
+        "glass": {"kind":"standard","color":"#dbeef2","roughness":0.1,"transparent":true,"opacity":0.4},
+        "fry": {"kind":"standard","color":"#d9a54a","roughness":0.7},
+        "rose2": {"kind":"standard","color":"#f3b6c9","roughness":0.8},
+        "iron": {"kind":"standard","color":"#26282b","roughness":0.7,"metalness":0.4},
+        "lamp": {"kind":"basic","color":"#ffe2a8"}
+      },
+      "footprint": [-1.2,-1.9,1.2,1.9],
+      "seller": [-0.55,0],
+      "interaction": {"offset":4.2,"color":"#ff7a3a"},
+      "light": {"at":[1.2,1.5,0],"size":[4.2,2.4],"opacity":[0.18,0.9],"color":"#ffd9a0"},
+      "signPaint": {"paper":"#f3ead2","ink":"#8c1f22","accent":"#2f6b49"},
+      "parts": [
+        {"kind":"box","size":[0.14,3,3.6],"material":"cream","at":[-1.1,1.5,0]},
+        {"kind":"box","size":[0.16,0.9,3.6],"material":"red","at":[-1.09,0.45,0]},
+        {"kind":"box","size":[0.9,1,3.2],"material":"wood","at":[0.25,0.5,0]},
+        {"kind":"box","size":[1,0.06,3.3],"material":"marble","at":[0.28,1.03,0]},
+        {"kind":"box","size":[0.7,0.42,2.9],"material":"glass","at":[0.1,1.3,0]},
+        {"kind":"box","size":[0.28,0.12,0.26],"material":"rose2","at":[0.1,1.15,-1.25],"rotation":[0,-0.3,0]},
+        {"kind":"box","size":[0.28,0.12,0.26],"material":"fry","at":[0.1,1.15,-0.94],"rotation":[0,0.3,0]},
+        {"kind":"box","size":[0.28,0.12,0.26],"material":"fry","at":[0.1,1.15,-0.63],"rotation":[0,-0.3,0]},
+        {"kind":"box","size":[0.28,0.12,0.26],"material":"rose2","at":[0.1,1.15,-0.32000000000000006],"rotation":[0,0.3,0]},
+        {"kind":"box","size":[0.28,0.12,0.26],"material":"fry","at":[0.1,1.15,-0.010000000000000009],"rotation":[0,-0.3,0]},
+        {"kind":"box","size":[0.28,0.12,0.26],"material":"fry","at":[0.1,1.15,0.30000000000000004],"rotation":[0,0.3,0]},
+        {"kind":"box","size":[0.28,0.12,0.26],"material":"rose2","at":[0.1,1.15,0.6099999999999999],"rotation":[0,-0.3,0]},
+        {"kind":"box","size":[0.28,0.12,0.26],"material":"fry","at":[0.1,1.15,0.9199999999999999],"rotation":[0,0.3,0]},
+        {"kind":"box","size":[0.28,0.12,0.26],"material":"fry","at":[0.1,1.15,1.23],"rotation":[0,-0.3,0]},
+        {"kind":"box","size":[2.9,0.1,3.6],"material":"cream","at":[0.4,2.62,0]},
+        {"kind":"box","size":[0.06,0.34,0.4],"material":"red","at":[1.84,2.42,-1.6]},
+        {"kind":"box","size":[0.06,0.34,0.4],"material":"cream","at":[1.84,2.42,-1.2000000000000002]},
+        {"kind":"box","size":[0.06,0.34,0.4],"material":"red","at":[1.84,2.42,-0.8]},
+        {"kind":"box","size":[0.06,0.34,0.4],"material":"cream","at":[1.84,2.42,-0.3999999999999999]},
+        {"kind":"box","size":[0.06,0.34,0.4],"material":"red","at":[1.84,2.42,0]},
+        {"kind":"box","size":[0.06,0.34,0.4],"material":"cream","at":[1.84,2.42,0.3999999999999999]},
+        {"kind":"box","size":[0.06,0.34,0.4],"material":"red","at":[1.84,2.42,0.8000000000000003]},
+        {"kind":"box","size":[0.06,0.34,0.4],"material":"cream","at":[1.84,2.42,1.2000000000000002]},
+        {"kind":"box","size":[0.06,0.34,0.4],"material":"red","at":[1.84,2.42,1.6]},
+        {"kind":"box","size":[0.08,0.05,3.2],"material":"lamp","at":[1.7,2.3,0]},
+        {"kind":"cylinder","size":[0.04,0.04,3.6,10],"material":"iron","at":[1.9,1.8,1.85]}
+      ],
+      "signboards": [
+        {"kind":"plane","size":[3,0.66],"material":"sign","at":[1.88,2.9,0],"rotation":[0,1.5707963267948966,0]},
+        {"kind":"plane","size":[0.95,0.95],"material":"sign","at":[1.9,3.35,1.86]},
+        {"kind":"plane","size":[0.95,0.95],"material":"sign","at":[1.9,3.35,1.84],"rotation":[0,3.141592653589793,0]}
+      ]
+    },
     "grill": {
       "footprint": [-0.4,-0.7,1,0.7],
       "parts": [

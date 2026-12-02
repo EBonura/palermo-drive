@@ -3,6 +3,10 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { compileAssets, syncAssetModule } from '../build/assets.mjs';
+import { assetDefinition, entries } from '../../src/engine/assets/compiled.js';
+
+for (const { definition } of entries) assert.equal(assetDefinition(definition.id), definition);
+for (const id of ['', 'missing-asset', 'zzzzzzz']) assert.equal(assetDefinition(id), undefined);
 
 const root = mkdtempSync(path.join(tmpdir(), 'pd-assets-'));
 try {

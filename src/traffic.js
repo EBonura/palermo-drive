@@ -11,7 +11,7 @@
 // ring) is broken by unjam(); a vehicle that has stood in one place too long is taken away once nobody sees it (cull). tools/perf/gridlock.mjs counts gridlocks.
 // A vehicle stopped behind something that is not going to move (the lapa standing still, a double-parked car, a bus at its stop) goes round it when there is room (planOt).
 import * as THREE from 'three';
-import { entries } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled.js';
 import { resolveTrafficPresets, TRAFFIC_PRESETS_ID } from '../assets/traffic/preset-schema.js';
 import { clamp } from './math.js';
 import { proj, freeCanvas } from './core.js';
@@ -46,7 +46,7 @@ const STEP = 1 / 30;
 const LANE_PER_CAR = 36; // metres of drivable lane (weighted by road class) per vehicle within 140 m of the camera
 const COMMERCIAL_LIVERIES = Object.keys(APPEARANCE_DATA.commercialLiveries);
 
-const trafficProfile = entries.find(({ definition }) => definition.id === TRAFFIC_PRESETS_ID)?.definition;
+const trafficProfile = assetDefinition(TRAFFIC_PRESETS_ID);
 if (!trafficProfile) throw new Error('Missing compiled traffic presets. Regenerate the asset catalog.');
 const TYPES = resolveTrafficPresets(trafficProfile);
 

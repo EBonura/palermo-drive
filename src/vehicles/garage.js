@@ -13,13 +13,13 @@
 // ?veh=vespa&liv=rosso&parts=spoiler:gt,neon:rosa,rims:spinner (forces the look for screenshots, nothing saved).
 // A custom colour is a livery id "c" + body hex, optionally "-" + trim hex: ?liv=cc42f2a-f2f0ea
 
-import { entries } from '../engine/assets/compiled.js';
+import { assetDefinition } from '../engine/assets/compiled.js';
 import { GARAGE_CATALOG_ID, resolveGarageLiveries } from '../../assets/traffic/garage-schema.js';
 
 const KEY = 'palermoDrive.garage.v1';        // the save format is versioned inside the payload (ver 2: per-base setups)
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
 
-const profile = entries.find(({ definition }) => definition.id === GARAGE_CATALOG_ID)?.definition;
+const profile = assetDefinition(GARAGE_CATALOG_ID);
 if (!profile) throw new Error('Missing compiled garage catalog. Regenerate the asset catalog.');
 export const { vehicles: VEHICLES, eventVehicles: EVENT_VEHICLES, parts: PARTS, tabs: CATEGORIES, palette: PALETTE } = profile;
 export const accessoryProfiles = profile.accessoryProfiles;

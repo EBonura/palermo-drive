@@ -18,7 +18,7 @@ import { smoothstep as smooth } from './math.js';
 import { li, T } from './lang.js';   // the game over card is written in the language shown, one at a time (src/lang.js)
 import { createWake } from './sea-wake.js';   // the wake of a lapa on floats (src/sea-wake.js)
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from './clouds.js';   // the clouds' shadows on the water
-import { entries } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled.js';
 import { MARINE_FLEET_ID } from './sea-model-schema.js';
 
 export const SEA_Y = -0.2;   // the water surface (src/vehicle-water.js floats on it)
@@ -337,7 +337,7 @@ class Mesher {
   }
 }
 const C = h => new THREE.Color(h);
-const { models: marineModels, hullRows } = entries.find(({ definition }) => definition.id === MARINE_FLEET_ID).definition;
+const { models: marineModels, hullRows } = assetDefinition(MARINE_FLEET_ID);
 
 // Lofted hull. z runs stern (-L/2) to bow (+L/2); y = 0 is the waterline.
 function loft(m, { length: L, beam: B, freeboard: F, draft, rise, transom, band, top, bottom, deck, segments: N }) {

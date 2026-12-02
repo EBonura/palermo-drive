@@ -3,7 +3,7 @@
 // real buildings (a fascia over a glazed shopfront, a colour band, a totem at the car park). All names and slogans are DRAFTS for the owner to correct;
 // the Palermitan lines follow the owner's spelling. No three.js here: tools can import it to paint a sign on its own.
 import { head, fit } from './adverts.js';
-import { entries } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled.js';
 import { SUPERMARKET_SIGNS_ID } from './engine/assets/commerce-schema.js';
 
 export const DW = 512, DH = 128;                 // design units of one sign
@@ -12,7 +12,7 @@ export const CELL_W = 512, CELL_H = 128;         // pixels per sign (1024 x 1024
 
 // The chains, in atlas order (most stores in the game's area first): the real name as OSM spells it (re, matched on the shop's or the building's name),
 // the parody, its slogan, and the colour of its band (band) and of the trim round the sign (trim). Carrefour has no store in the game's area in OSM.
-const profile = entries.find(({ definition }) => definition.id === SUPERMARKET_SIGNS_ID)?.definition;
+const profile = assetDefinition(SUPERMARKET_SIGNS_ID);
 if (!profile) throw new Error('Missing compiled supermarket signs. Regenerate the asset catalog.');
 export const BRANDS = profile.brands.map(({ real, match, name, slogan, band, trim }) => ({
   real, re: new RegExp(match, 'i'), name, slogan, band, trim,

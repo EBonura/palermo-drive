@@ -106,23 +106,39 @@ const vendorMaterial = {
 };
 
 export function validateFoodVendor(definition, fail) {
-  validateFields(definition, ['id', 'category', 'schemaVersion', 'generator', 'dependencies', 'materials', 'grill', 'kiosk'], 'definition', fail);
-  const { materials, grill, kiosk } = definition;
+  validateFields(definition, ['id', 'category', 'schemaVersion', 'generator', 'dependencies', 'materials', 'grill', 'kiosk', 'storefront'], 'definition', fail);
+  const { materials, grill, kiosk, storefront } = definition;
   if (definition.id !== 'mission-food-vendors') fail('id', 'expected mission-food-vendors');
   if (definition.dependencies?.length) fail('dependencies', 'expected local material profiles');
-  if (!isRecord(materials)) fail('materials', 'expected material definitions');
-  for (const [name, profile] of Object.entries(materials)) {
-    vendorFields(profile, vendorMaterial, 'materials.' + name, fail);
-    if (!profile.color && !profile.vertexColors) fail('materials.' + name, 'expected a color or vertex colors');
-    if (profile.kind === 'basic' && (profile.roughness !== undefined || profile.metalness !== undefined)) {
-      fail('materials.' + name, 'basic materials do not support roughness or metalness');
-    }
-  }
-  for (const key of ['coal', 'skewer', 'accent']) if (!hasOwn(materials, key)) fail('materials.' + key, 'missing runtime material');
   vendorFields(grill, { footprint: vendorFootprint, parts: vendorParts, variants: isRecord, canopy: isRecord }, 'grill', fail);
   vendorFields(kiosk, { footprint: vendorFootprint, parts: vendorParts, granita: vendorParts, cornetti: vendorParts, shutter: isRecord,
     sign: value => vendorSign(value) && vendorText(value[1]) && isHexColor(value[2]),
   }, 'kiosk', fail);
+  vendorFields(storefront, { materials: isRecord, footprint: vendorFootprint, seller: value => position(value, 2), light: isRecord,
+    interaction: isRecord, signPaint: isRecord, parts: vendorParts, signboards: vendorParts,
+  }, 'storefront', fail);
+  vendorFields(storefront.light, { at: vendorPoint, size: value => size(value, 2),
+    opacity: value => position(value, 2) && value.every(isUnitInterval), color: isHexColor,
+  }, 'storefront.light', fail);
+  vendorFields(storefront.interaction, { offset: positive, color: isHexColor }, 'storefront.interaction', fail);
+  vendorFields(storefront.signPaint, { paper: isHexColor, ink: isHexColor, accent: isHexColor }, 'storefront.signPaint', fail);
+  const storefrontMaterials = ['cream', 'marble', 'red', 'wood', 'rose2', 'fry', 'glass', 'lamp', 'iron'];
+  validateFields(storefront.materials, storefrontMaterials, 'storefront.materials', fail);
+  for (const [path, profiles, required] of [
+    ['materials', materials, ['coal', 'skewer', 'accent']],
+    ['storefront.materials', storefront.materials, storefrontMaterials],
+  ]) {
+    if (!isRecord(profiles)) fail(path, 'expected material definitions');
+    for (const key of required) if (!hasOwn(profiles, key)) fail(path + '.' + key, 'missing runtime material');
+    for (const [name, profile] of Object.entries(profiles)) {
+      const field = path + '.' + name;
+      vendorFields(profile, vendorMaterial, field, fail);
+      if (!profile.color && !profile.vertexColors) fail(field, 'expected a color or vertex colors');
+      if (profile.kind === 'basic' && (profile.roughness !== undefined || profile.metalness !== undefined)) {
+        fail(field, 'basic materials do not support roughness or metalness');
+      }
+    }
+  }
   vendorFields(grill.canopy, {
     size: value => Array.isArray(value) && value.length === 5 && value.slice(0, 2).every(positive) &&
       segments(value[2]) && safeIntegerRange(1, 16)(value[3]) && isBoolean(value[4]),
@@ -136,7 +152,7 @@ export function validateFoodVendor(definition, fail) {
       at: vendorPoint, step: positive, palette: vendorColors }, path + '.food', fail);
   }
 
-  function parts(handles, recipe, path, required, depth = 0) {
+  function parts(handles, recipe, path, required, depth = 0, paints = materials) {
     for (const kind of required) if (recipe.filter(part => part?.kind === kind).length !== 1) fail(path, 'expected one ' + kind + ' component');
     recipe.forEach((part, index) => {
       const current = path + '.' + index, kind = part?.kind;
@@ -144,7 +160,7 @@ export function validateFoodVendor(definition, fail) {
         vendorFields(part, { kind: value => required.includes(value) }, current, fail);
         return;
       }
-      const material = value => hasOwn(materials, value) || (kind === 'plane' && value === 'sign');
+      const material = value => hasOwn(paints, value) || (kind === 'plane' && value === 'sign');
       const fields = hasOwn(vendorPrimitives, kind) ? { size: values => primitiveDimensions(values, vendorPrimitives[kind]), material } :
         kind === 'group' && depth < 2 ? { parts: vendorParts } :
         kind === 'canopy' && required.includes(kind) ? { material } :
@@ -156,7 +172,7 @@ export function validateFoodVendor(definition, fail) {
         if (handles.has(part.handle)) fail(current + '.handle', 'duplicate handle');
         handles.add(part.handle);
       }
-      if (kind === 'group') parts(handles, part.parts, current + '.parts', [], depth + 1);
+      if (kind === 'group') parts(handles, part.parts, current + '.parts', [], depth + 1, paints);
     });
     return handles;
   }
@@ -167,4 +183,8 @@ export function validateFoodVendor(definition, fail) {
   if (!parts(new Set(), [kiosk.shutter], 'kiosk.shutter', []).has('shutter')) fail('kiosk.shutter', 'expected a shutter handle');
   parts(new Set(kioskHandles), kiosk.granita, 'kiosk.granita', []);
   parts(new Set(kioskHandles), kiosk.cornetti, 'kiosk.cornetti', []);
+  parts(new Set(), storefront.parts, 'storefront.parts', [], 0, storefront.materials);
+  if (!storefront.parts.every(({ kind }) => ['box', 'sphere', 'cylinder'].includes(kind))) fail('storefront.parts', 'expected solid primitives');
+  parts(new Set(), storefront.signboards, 'storefront.signboards', []);
+  if (!storefront.signboards.every(({ kind, material }) => kind === 'plane' && material === 'sign')) fail('storefront.signboards', 'expected sign planes');
 }

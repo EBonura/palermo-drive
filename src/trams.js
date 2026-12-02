@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { Buf, groundY, hooks } from './core.js';
 import TRAM_PATTERNS from '../assets/traffic/tram-lines.json' with { type: 'json' };
-import { entries } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled.js';
 import { TRAM_VEHICLE_ID } from '../assets/traffic/car-body-schema.js';
 
 let raisedFn = () => false, root = null;
@@ -114,7 +114,7 @@ export function buildTram(tr, key) {
 }
 
 // ---------- the trams ----------
-const { definition: tram } = entries.find(({ definition }) => definition.id === TRAM_VEHICLE_ID);
+const tram = assetDefinition(TRAM_VEHICLE_ID);
 const { count: MODULES, length: MOD_LEN, gap: GAP } = tram.module;
 const { speed: SPEED, acceleration: ACC, deceleration: DEC, stopSeconds: DWELL } = tram.motion;
 const trams = [];

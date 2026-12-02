@@ -10,12 +10,12 @@
 // car is parked inside it (src/props.js reads the same list).
 // ?ramp=x,z,th[,kind][;x,z,th...] puts ramps there instead (screenshots, tests); kind is 'ramp' or 'truck'.
 import * as THREE from 'three';
-import { entries } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled.js';
 import { ROADWORK_RAMPS_ID } from './engine/assets/road-profile-schema.js';
 import { hooks } from './core.js';
 import { sfx } from './sfx.js';
 
-const definition = entries.find(({ definition }) => definition.id === ROADWORK_RAMPS_ID)?.definition;
+const definition = assetDefinition(ROADWORK_RAMPS_ID);
 if (!definition) throw new Error('Missing compiled roadwork ramps. Regenerate the asset catalog.');
 const { kinds: KINDS, spots: SPOTS, palette: C, sticker: STICKER_TEXT, workZone } = definition;
 const { before: ZONE_BEFORE, after: ZONE_AFTER, kerbGap: KERB_GAP, widthExtra } = workZone;

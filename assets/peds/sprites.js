@@ -2,14 +2,14 @@
 import { hashString } from '../../src/rng.js';
 import { makePerson, PEDESTRIAN_CAST_ID } from './people.js';
 import { CELL_U } from './raster.js';
-import { entries } from '../../src/engine/assets/compiled.js';
+import { assetDefinition } from '../../src/engine/assets/compiled.js';
 export const CELL_W = CELL_U.w, CELL_H = CELL_U.h, GROUND = CELL_U.ground;
 export const POSES = 8, DIRS = 4, DIRS_DRAWN = 3;   // poses: idle, four walking, drink, sit (on the ground, knees up), sit and sip; directions: front, back, left, right (right is the mirror of left)
 export const POSE_DRINK = 5, POSE_SIT = 6, POSE_SIT_SIP = 7;
 export const CELLS_PER_ENTRY = DIRS_DRAWN * POSES;   // cell number inside an entry = direction * POSES + pose
 export const FRONT = 0, BACK = 1, LEFT = 2, RIGHT = 3;
 
-const { definition: { castSize, types } } = entries.find(({ definition }) => definition.id === PEDESTRIAN_CAST_ID);
+const { castSize, types } = assetDefinition(PEDESTRIAN_CAST_ID);
 export const CAST_SIZE = castSize;
 const sum = weights => weights.reduce((total, weight) => total + weight, 0);
 function castWeight({ dayWeights, nightWeights, nightMultiplier = 1 }) {
