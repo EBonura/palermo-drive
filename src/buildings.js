@@ -20,6 +20,7 @@ import { BUILDING_PROFILES, resolveBuildingProfile } from './building-engine.js'
 import { buildingRoof } from './architecture/building-roofs.js';
 export const buildingProfiles = BUILDING_PROFILES;
 export { BUILDING_PROFILES, resolveBuildingProfile };
+import BALCONY_PROFILES from '../assets/buildings/balcony-profiles.json' with { type: 'json' };
 const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' hand-built fronts (src/pub-fronts.js) doors: see pubSign below
 
 const RC = new THREE.Color();   // the orthophoto color used to tint the roof texture
@@ -174,22 +175,14 @@ class GB {
     const a = this.v(p0, nx, ny, nz, col, layerIdx), b = this.v(p1, nx, ny, nz, col, layerIdx), c = this.v(p2, nx, ny, nz, col, layerIdx), I = this.I;
     if ((uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz >= 0) { I[this.ni++] = a; I[this.ni++] = b; I[this.ni++] = c; } else { I[this.ni++] = a; I[this.ni++] = c; I[this.ni++] = b; }
   }
-  // triangle facing upwards
-  tDown(p0, p1, p2, layerIdx, col) {   // like tUp, facing down (the underside of an archway volume)
+  tDown(p0, p1, p2, layerIdx, col) { this.tVertical(p0, p1, p2, layerIdx, col, true); }
+  tUp(p0, p1, p2, layerIdx, col) { this.tVertical(p0, p1, p2, layerIdx, col, false); }
+  tVertical(p0, p1, p2, layerIdx, col, down) {
     let nx = (p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1]);
     let ny = (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2]);
     let nz = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]);
     const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-    if (ny > 0) { [p1, p2] = [p2, p1]; nx = -nx; ny = -ny; nz = -nz; }
-    const a = this.v(p0, nx, ny, nz, col, layerIdx), b = this.v(p1, nx, ny, nz, col, layerIdx), c = this.v(p2, nx, ny, nz, col, layerIdx);
-    this.I[this.ni++] = a; this.I[this.ni++] = b; this.I[this.ni++] = c;
-  }
-  tUp(p0, p1, p2, layerIdx, col) {
-    let nx = (p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1]);
-    let ny = (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2]);
-    let nz = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]);
-    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-    if (ny < 0) { [p1, p2] = [p2, p1]; nx = -nx; ny = -ny; nz = -nz; }
+    if (down ? ny > 0 : ny < 0) { [p1, p2] = [p2, p1]; nx = -nx; ny = -ny; nz = -nz; }
     const a = this.v(p0, nx, ny, nz, col, layerIdx), b = this.v(p1, nx, ny, nz, col, layerIdx), c = this.v(p2, nx, ny, nz, col, layerIdx);
     this.I[this.ni++] = a; this.I[this.ni++] = b; this.I[this.ni++] = c;
   }
@@ -359,16 +352,15 @@ export function buildBuildings(ctx, data = D) {
 export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
   const tile = data !== D, scene = tile ? null : ctx.scene;
   if (scene) scene.add(group);
-  const t0 = performance.now();
   const { matMain, matRail } = yield* sharedIter();
   if (tile) applyDistrictHeights(data); // district-typical storeys where the baked height is only the generic estimate (idempotent; world.js may call it on tile load)
   const { inBuilding, roadNear, dupIds } = yield* buildLookupsIter(data);
   const white = new THREE.Color(1, 1, 1);
 
-  let chunks = new Map(); const CH = 250; // [perf pass] was 400 for the centro: smaller chunks cull better (view and shadow pass): -16% triangles at Quattro Canti for +5% draw calls
+  const chunks = new Map(), CH = 250; // [perf pass] was 400 for the centro: smaller chunks cull better (view and shadow pass): -16% triangles at Quattro Canti for +5% draw calls
   const chunkOf = (x, z) => { const k = Math.floor(x / CH) + ',' + Math.floor(z / CH); let c = chunks.get(k); if (!c) chunks.set(k, c = { m: new GB(), r: new GB() }); return c; };
 
-  const stats = { styles: {}, balconies: 0, tanks: 0, tiled: 0, flat: 0 };
+  const stats = { styles: {}, balconies: 0, tanks: 0, tiled: 0, flat: 0, specs: 0, osmCol: 0 };
 
   // ---------- rooftop furniture ----------
   function boxAt(gb, cx, cz, w, d, ang, y0, y1, col, k, top = true) {
@@ -612,10 +604,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
                 const u = hh(ax * 1.7 + f * 3.1 + h.k * 11.3, az * 0.9 + f * 5.3), nobF = f === 1 && hasNob, yF = yg + (f - 1) * fhH;
                 if (h.bal === 'nob' ? f !== 1 : u > (h.bal === 'full' ? 0.93 : nobF ? 0.9 : 0.62)) continue;
                 const rl = h.rail, dp = h.dp + 0.1 * (f === 1) + 0.12 * hh(ax + f * 0.37, az * 1.1);
-                if (h.bal === 'nob' || (h.bal === 'full' && f === 1) || (nobF ? u < 0.45 : u < 0.19)) { const w2 = (hi - lo) * bwH / 2 - 0.3, t = (bt(lo) + bt(hi)) / 2; obalc(t, yF, w2, Math.max(1, Math.round(w2 / (nobF ? 1.1 : 1.6))), rl, dp); continue; }
+                if (h.bal === 'nob' || (h.bal === 'full' && f === 1) || (nobF ? u < 0.45 : u < 0.19)) { const w2 = (hi - lo) * bwH / 2 - 0.3, t = (bt(lo) + bt(hi)) / 2; emitBalcony(t, yF, w2, dp, rl, BALCONY_PROFILES.historic, Math.max(1, Math.round(w2 / (nobF ? 1.1 : 1.6)))); continue; }
                 for (let i = lo, k = 0; i < hi; k++) {
                   const h2 = hh(ax * 3.1 + i * 1.3 + f * 7.7, az * 2.3 + k), n = 1 + (h2 < 0.35) + (h2 < 0.12), run = Math.min(n, hi - i);
-                  if (h2 < (h.bal === 'full' ? 0.85 : 0.6)) { const w2 = run * bwH / 2 - 0.3; obalc((bt(i) + bt(i + run)) / 2, yF, w2, Math.max(1, Math.round(w2 / (nobF ? 1.1 : 1.8))), rl, dp); i += run + (h.bal === 'full' ? 0 : 1); } else i++;
+                  if (h2 < (h.bal === 'full' ? 0.85 : 0.6)) { const w2 = run * bwH / 2 - 0.3; emitBalcony((bt(i) + bt(i + run)) / 2, yF, w2, dp, rl, BALCONY_PROFILES.historic, Math.max(1, Math.round(w2 / (nobF ? 1.1 : 1.8)))); i += run + (h.bal === 'full' ? 0 : 1); } else i++;
                 }
               }
               stoneC = B.stone; slabC = B.slab;
@@ -626,11 +618,11 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
               const w2 = Math.min(bw * 0.5 - 0.15, PF.maxW ? PF.maxW / 2 : 1.75), t = (i + 0.5) / nb, rl1 = hh(ax * 0.7 + i * 1.9, az * 1.1 + i) < 0.72 ? B.pr[0] : B.pr[1];
               for (let f = 1; f <= nUp; f++) {
                 if (f === nUp && nUp >= 5 && hh(ax * 0.17 + i * 2.3, az * 0.41 + 7.7) < 0.6) continue;   // [tri budget] the top floor is often a set-back attico or a plain terrace, and nobody counts its balconies from the street
-                pwBalc(t, floorBase(f), w2, B.pdp, f > 1 && hh(ax * 0.3 + i * 5.1, az * 0.8 + f * 3.3) < 0.1 ? B.pr[2] : rl1, f === 1, !(i > 0 && pcol[i - 1]), !(i < nb - 1 && pcol[i + 1]));
+                emitBalcony(t, floorBase(f), w2, B.pdp, f > 1 && hh(ax * 0.3 + i * 5.1, az * 0.8 + f * 3.3) < 0.1 ? B.pr[2] : rl1, BALCONY_PROFILES.postwar, null, f === 1, !(i > 0 && pcol[i - 1]), !(i < nb - 1 && pcol[i + 1]));
               }
             }
           } else if (bmode === 'cont') {
-            for (let f = 1; f <= (W.contFloors || S.contFloors || 1) && f <= nUp; f++) balcony(0.5, floorBase(f), Math.max(0.8, len / 2 - 0.5), (W.balc ? true : f === 1), Math.max(2, Math.round((len - 1) / 2.6)), rail); // [tri budget] slab brackets every 2.6 m, and only on the floor a pedestrian can see
+            for (let f = 1; f <= (W.contFloors || S.contFloors || 1) && f <= nUp; f++) emitBalcony(0.5, floorBase(f), Math.max(0.8, len / 2 - 0.5), 0.78, rail, BALCONY_PROFILES.standard, W.balc || f === 1 ? Math.max(2, Math.round((len - 1) / 2.6)) : null, true); // [tri budget] slab brackets every 2.6 m, and only on the floor a pedestrian can see
           } else {
             const upper = bmode === 'default' ? hh(ax * 1.3, az * 0.7) < S.balcUpper : bmode === 'every' || bmode === 'alt';
             for (let f = 1; f <= nUp; f++) {
@@ -640,7 +632,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
                 if ((i === 0 && E.reflexA) || (i === nb - 1 && E.reflexB)) continue;
                 if (f > 1 && (bmode === 'default' || bmode === 'alt') && i % 2) continue;
                 if (bmode === 'alt' && f === 1 && i % 2) continue;
-                balcony((i + 0.5) / nb, floorBase(f), Math.min(1.55, bw * 0.36), f === 1, 0, rail);
+                emitBalcony((i + 0.5) / nb, floorBase(f), Math.min(1.55, bw * 0.36), 0.78, rail, BALCONY_PROFILES.standard, f === 1 ? 0 : null, true);
               }
             }
           }
@@ -649,8 +641,8 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
           for (const q of nUp > 0 && W.bal || []) {
             const k0 = q.k ? q.k[0] : 0, k1 = q.k ? q.k[1] : nb, rl = q.rail || rail, dp = q.dp || 0.62;
             for (let f = q.f[0]; f <= Math.min(q.f[1], nUp); f++) {
-              if (q.run) { const w2 = (k1 - k0) * bw / 2 - 0.25; obalc((2 * nb - k0 - k1) / (2 * nb), floorBase(f), w2, Math.max(1, Math.round(w2 / 1.1)), rl, dp); }
-              else for (let k = k0; k < k1; k++) obalc((nb - k - 0.5) / nb, floorBase(f), q.w ?? Math.min(1.55, bw * 0.4), 1, rl, dp);
+              if (q.run) { const w2 = (k1 - k0) * bw / 2 - 0.25; emitBalcony((2 * nb - k0 - k1) / (2 * nb), floorBase(f), w2, dp, rl, BALCONY_PROFILES.historic, Math.max(1, Math.round(w2 / 1.1))); }
+              else for (let k = k0; k < k1; k++) emitBalcony((nb - k - 0.5) / nb, floorBase(f), q.w ?? Math.min(1.55, bw * 0.4), dp, rl, BALCONY_PROFILES.historic, 1);
             }
           }
           if (W.canopy) ocanopy((nb - W.canopy.k[1]) / nb, (nb - W.canopy.k[0]) / nb, yg + (W.canopy.dy ?? -1.2), W.canopy.dp || 2.2);
@@ -666,63 +658,61 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
           gbuf.t([px0, yw, pz0, 0, 0, .7], [qx0, yB, qz0, .3, 0, .8], [px0, yw - fa, pz0, 0, .1, .6], -ux, 0, -uz, LB, ir); gbuf.t([qx0, yB - fa, qz0, 0, 0, .7], [qx0, yB, qz0, .3, .1, .8], [px0, yw - fa, pz0, 0, .1, .6], -ux, 0, -uz, LB, ir);
           gbuf.t([px1, yw, pz1, 0, 0, .7], [qx1, yB, qz1, .3, 0, .8], [px1, yw - fa, pz1, 0, .1, .6], ux, 0, uz, LB, ir); gbuf.t([qx1, yB - fa, qz1, 0, 0, .7], [qx1, yB, qz1, .3, .1, .8], [px1, yw - fa, pz1, 0, .1, .6], ux, 0, uz, LB, ir);
         }
-        function obalc(t, yFloor, w2, nBr, rl0, dp) {   // one old-town balcony: a slab (front, soffit, two ends), stone brackets under it, the iron rail on top
-          if (pubSign(t, yFloor, w2)) return;
-          if (w2 < 0.6) return;
-          const cx = ax + dx * t, cz = az + dz * t, th = 0.2, yb = yFloor + 0.05, yt = yb + th, px0 = cx - ux * w2, pz0 = cz - uz * w2, px1 = cx + ux * w2, pz1 = cz + uz * w2;
-          const qx0 = px0 + nx * dp, qz0 = pz0 + nz * dp, qx1 = px1 + nx * dp, qz1 = pz1 + nz * dp, sl = slabC, LB = L.blank;
-          gbuf.q([qx0, yb, qz0, 0, 0, .85], [qx1, yb, qz1, 1, 0, .85], [qx1, yt, qz1, 1, .1, .95], [qx0, yt, qz0, 0, .1, .95], nx, 0, nz, LB, sl);
-          gbuf.q([px0, yb, pz0, 0, 0, .5], [px1, yb, pz1, 1, 0, .5], [qx1, yb, qz1, 1, .3, .5], [qx0, yb, qz0, 0, .3, .5], 0, -1, 0, LB, sl);
-          gbuf.q([px0, yb, pz0, 0, 0, .8], [qx0, yb, qz0, .3, 0, .8], [qx0, yt, qz0, .3, .1, .9], [px0, yt, pz0, 0, .1, .9], -ux, 0, -uz, LB, sl);
-          gbuf.q([px1, yb, pz1, 0, 0, .8], [qx1, yb, qz1, .3, 0, .8], [qx1, yt, qz1, .3, .1, .9], [px1, yt, pz1, 0, .1, .9], ux, 0, uz, LB, sl);
-          for (let k = 0; k <= nBr; k++) {   // a bracket is a triangle of stone against the wall, seen from both sides
-            const o = -w2 + 0.3 + (2 * w2 - 0.6) * k / nBr, bx0 = cx + ux * o, bz0 = cz + uz * o;
-            const A = [bx0, yb, bz0, 0, 0, .5], Bq = [bx0 + nx * dp * .9, yb, bz0 + nz * dp * .9, .3, 0, .6], Cq = [bx0, yb - .55, bz0, 0, .3, .45];
-            gbuf.t(A, Bq, Cq, ux, 0, uz, LB, sl); gbuf.t(A, Bq, Cq, -ux, 0, -uz, LB, sl);
-          }
-          const rl = L[rl0], rb = yt, rt = yt + 1.0, ins = 0.05, rx0 = qx0 - nx * ins, rz0 = qz0 - nz * ins, rx1 = qx1 - nx * ins, rz1 = qz1 - nz * ins, wu = w2 * 2 / 1.6, du = dp / 1.6;
-          ch.r.q([rx0, rb, rz0, 0, 0, 1], [rx1, rb, rz1, wu, 0, 1], [rx1, rt, rz1, wu, 1, 1], [rx0, rt, rz0, 0, 1, 1], nx, 0, nz, rl, white);
-          ch.r.q([px0 + ux * ins, rb, pz0 + uz * ins, 0, 0, 1], [rx0 + ux * ins, rb, rz0 + uz * ins, du, 0, 1], [rx0 + ux * ins, rt, rz0 + uz * ins, du, 1, 1], [px0 + ux * ins, rt, pz0 + uz * ins, 0, 1, 1], -ux, 0, -uz, rl, white);
-          ch.r.q([px1 - ux * ins, rb, pz1 - uz * ins, 0, 0, 1], [rx1 - ux * ins, rb, rz1 - uz * ins, du, 0, 1], [rx1 - ux * ins, rt, rz1 - uz * ins, du, 1, 1], [px1 - ux * ins, rt, pz1 - uz * ins, 0, 1, 1], ux, 0, uz, rl, white);
-          stats.balconies++;
-        }
-        function pwBalc(t, yFloor, w2, dp, rl0, top, sl0, sr0) {   // a deep post-war balcony: slab front, soffit and (on the first floor, where a camera can see it) the top; rail on the front and on the sides that are not against a neighbouring balcony, 8 to 12 triangles
-          if (pubSign(t, yFloor, w2)) return;
-          if (w2 < 0.8) return;
-          const cx = ax + dx * t, cz = az + dz * t, th = 0.17, yb = yFloor + 0.08, yt = yb + th, px0 = cx - ux * w2, pz0 = cz - uz * w2, px1 = cx + ux * w2, pz1 = cz + uz * w2;
-          const qx0 = px0 + nx * dp, qz0 = pz0 + nz * dp, qx1 = px1 + nx * dp, qz1 = pz1 + nz * dp, sl = B.slab, LB = L.blank;
-          gbuf.q([qx0, yb, qz0, 0, 0, .85], [qx1, yb, qz1, 1, 0, .85], [qx1, yt, qz1, 1, .1, .95], [qx0, yt, qz0, 0, .1, .95], nx, 0, nz, LB, sl);
-          gbuf.q([px0, yb, pz0, 0, 0, .5], [px1, yb, pz1, 1, 0, .5], [qx1, yb, qz1, 1, .3, .5], [qx0, yb, qz0, 0, .3, .5], 0, -1, 0, LB, sl);
-          if (top) gbuf.q([px0, yt, pz0, 0, 0, 1], [px1, yt, pz1, 1, 0, 1], [qx1, yt, qz1, 1, .3, 1], [qx0, yt, qz0, 0, .3, 1], 0, 1, 0, LB, sl);
-          const rl = L[rl0], rc = rl0 === 'rail_s' ? sl : white, rb = yt, rt = yt + 1.0, ins = 0.05, rx0 = qx0 - nx * ins, rz0 = qz0 - nz * ins, rx1 = qx1 - nx * ins, rz1 = qz1 - nz * ins, wu = w2 * 2 / 1.6, du = dp / 1.6;
-          ch.r.q([rx0, rb, rz0, 0, 0, 1], [rx1, rb, rz1, wu, 0, 1], [rx1, rt, rz1, wu, 1, 1], [rx0, rt, rz0, 0, 1, 1], nx, 0, nz, rl, rc);
-          if (sl0) ch.r.q([px0 + ux * ins, rb, pz0 + uz * ins, 0, 0, 1], [rx0 + ux * ins, rb, rz0 + uz * ins, du, 0, 1], [rx0 + ux * ins, rt, rz0 + uz * ins, du, 1, 1], [px0 + ux * ins, rt, pz0 + uz * ins, 0, 1, 1], -ux, 0, -uz, rl, rc);
-          if (sr0) ch.r.q([px1 - ux * ins, rb, pz1 - uz * ins, 0, 0, 1], [rx1 - ux * ins, rb, rz1 - uz * ins, du, 0, 1], [rx1 - ux * ins, rt, rz1 - uz * ins, du, 1, 1], [px1 - ux * ins, rt, pz1 - uz * ins, 0, 1, 1], ux, 0, uz, rl, rc);
-          stats.balconies++;
-        }
-        function balcony(t, yFloor, w2, brackets, nBr, rl0) {
-          if (pubSign(t, yFloor, w2)) return;
-          const cx = ax + dx * t, cz = az + dz * t, dp = 0.78, th = 0.16, yb = yFloor + 0.09, yt = yb + th;
+        // Each profile preserves the slab face order used by its facade family.
+        function emitBalcony(t, yFloor, w2, dp, railId, profile, nBr, includeTop = false, railLeft = true, railRight = true) {
+          if (pubSign(t, yFloor, w2) || w2 < (profile.minimumWidth ?? -Infinity)) return;
+          const cx = ax + dx * t, cz = az + dz * t;
+          const yb = yFloor + profile.offset, yt = yb + profile.thickness;
           const px0 = cx - ux * w2, pz0 = cz - uz * w2, px1 = cx + ux * w2, pz1 = cz + uz * w2;
-          const qx0 = px0 + nx * dp, qz0 = pz0 + nz * dp, qx1 = px1 + nx * dp, qz1 = pz1 + nz * dp, sl = B.slab, LB = L.blank;
-          gbuf.q([px0, yt, pz0, 0, 0, 1], [px1, yt, pz1, 1, 0, 1], [qx1, yt, qz1, 1, .3, 1], [qx0, yt, qz0, 0, .3, 1], 0, 1, 0, LB, sl);
-          gbuf.q([px0, yb, pz0, 0, 0, .5], [px1, yb, pz1, 1, 0, .5], [qx1, yb, qz1, 1, .3, .5], [qx0, yb, qz0, 0, .3, .5], 0, -1, 0, LB, sl);
-          gbuf.q([qx0, yb, qz0, 0, 0, .85], [qx1, yb, qz1, 1, 0, .85], [qx1, yt, qz1, 1, .1, .95], [qx0, yt, qz0, 0, .1, .95], nx, 0, nz, LB, sl);
-          if (w2 < 2.5) { // end caps of a long continuous slab are almost always hidden by the neighbouring wall or too small to read
-            gbuf.q([px0, yb, pz0, 0, 0, .8], [qx0, yb, qz0, .3, 0, .8], [qx0, yt, qz0, .3, .1, .9], [px0, yt, pz0, 0, .1, .9], -ux, 0, -uz, LB, sl);
-            gbuf.q([px1, yb, pz1, 0, 0, .8], [qx1, yb, qz1, .3, 0, .8], [qx1, yt, qz1, .3, .1, .9], [px1, yt, pz1, 0, .1, .9], ux, 0, uz, LB, sl);
-          }
-          if (brackets) {
-            const offs = nBr ? Array.from({ length: nBr + 1 }, (_, k) => -w2 + 0.3 + (2 * w2 - 0.6) * k / nBr) : [-w2 + 0.25, w2 - 0.25];
-            for (const o of offs) {
-              const bx0 = cx + ux * o, bz0 = cz + uz * o, bx1 = bx0 + nx * dp, bz1 = bz0 + nz * dp;
-              for (const sgn of [1, -1]) gbuf.t([bx0, yb - 0.42, bz0, 0, 0, .4], [bx1, yb, bz1, .1, .1, .5], [bx0, yb, bz0, 0, .1, .5], ux * sgn, 0, uz * sgn, L.blank, B.iron);   // [tri budget] one triangle, not a quad with a degenerate half
+          const qx0 = px0 + nx * dp, qz0 = pz0 + nz * dp, qx1 = px1 + nx * dp, qz1 = pz1 + nz * dp;
+          const sl = profile.stoneBrackets ? slabC : B.slab, LB = L.blank;
+          for (const face of profile.faces) {
+            switch (face) {
+              case 'front':
+                gbuf.q([qx0, yb, qz0, 0, 0, .85], [qx1, yb, qz1, 1, 0, .85], [qx1, yt, qz1, 1, .1, .95], [qx0, yt, qz0, 0, .1, .95], nx, 0, nz, LB, sl);
+                break;
+              case 'soffit':
+                gbuf.q([px0, yb, pz0, 0, 0, .5], [px1, yb, pz1, 1, 0, .5], [qx1, yb, qz1, 1, .3, .5], [qx0, yb, qz0, 0, .3, .5], 0, -1, 0, LB, sl);
+                break;
+              case 'top':
+                if (includeTop) gbuf.q([px0, yt, pz0, 0, 0, 1], [px1, yt, pz1, 1, 0, 1], [qx1, yt, qz1, 1, .3, 1], [qx0, yt, qz0, 0, .3, 1], 0, 1, 0, LB, sl);
+                break;
+              case 'ends':
+                if (profile.cappedWidth === undefined || w2 < profile.cappedWidth) {
+                  gbuf.q([px0, yb, pz0, 0, 0, .8], [qx0, yb, qz0, .3, 0, .8], [qx0, yt, qz0, .3, .1, .9], [px0, yt, pz0, 0, .1, .9], -ux, 0, -uz, LB, sl);
+                  gbuf.q([px1, yb, pz1, 0, 0, .8], [qx1, yb, qz1, .3, 0, .8], [qx1, yt, qz1, .3, .1, .9], [px1, yt, pz1, 0, .1, .9], ux, 0, uz, LB, sl);
+                }
+                break;
             }
           }
-          const rl = L[rl0], rb = yt, rt = yt + 1.0, ins = 0.05, rx0 = qx0 - nx * ins, rz0 = qz0 - nz * ins, rx1 = qx1 - nx * ins, rz1 = qz1 - nz * ins, wu = w2 * 2 / 1.6, du = dp / 1.6;
-          ch.r.q([rx0, rb, rz0, 0, 0, 1], [rx1, rb, rz1, wu, 0, 1], [rx1, rt, rz1, wu, 1, 1], [rx0, rt, rz0, 0, 1, 1], nx, 0, nz, rl, white);
-          ch.r.q([px0 + ux * ins, rb, pz0 + uz * ins, 0, 0, 1], [rx0 + ux * ins, rb, rz0 + uz * ins, du, 0, 1], [rx0 + ux * ins, rt, rz0 + uz * ins, du, 1, 1], [px0 + ux * ins, rt, pz0 + uz * ins, 0, 1, 1], -ux, 0, -uz, rl, white);
-          ch.r.q([px1 - ux * ins, rb, pz1 - uz * ins, 0, 0, 1], [rx1 - ux * ins, rb, rz1 - uz * ins, du, 0, 1], [rx1 - ux * ins, rt, rz1 - uz * ins, du, 1, 1], [px1 - ux * ins, rt, pz1 - uz * ins, 0, 1, 1], ux, 0, uz, rl, white);
+          if (nBr !== null) {
+            const count = nBr || 1;
+            for (let k = 0; k <= count; k++) {
+              const offset = nBr ? -w2 + 0.3 + (2 * w2 - 0.6) * k / nBr
+                : k ? w2 - 0.25 : -w2 + 0.25;
+              const x = cx + ux * offset, z = cz + uz * offset;
+              let a, b, c;
+              if (profile.stoneBrackets) {
+                a = [x, yb, z, 0, 0, .5];
+                b = [x + nx * dp * .9, yb, z + nz * dp * .9, .3, 0, .6];
+                c = [x, yb - .55, z, 0, .3, .45];
+              } else {
+                a = [x, yb - .42, z, 0, 0, .4];
+                b = [x + nx * dp, yb, z + nz * dp, .1, .1, .5];
+                c = [x, yb, z, 0, .1, .5];
+              }
+              const tint = profile.stoneBrackets ? sl : B.iron;
+              gbuf.t(a, b, c, ux, 0, uz, LB, tint);
+              gbuf.t(a, b, c, -ux, 0, -uz, LB, tint);
+            }
+          }
+          const rl = L[railId], tint = profile.tintStoneRail && railId === 'rail_s' ? sl : white;
+          const rb = yt, rt = yt + 1.0, ins = 0.05;
+          const rx0 = qx0 - nx * ins, rz0 = qz0 - nz * ins, rx1 = qx1 - nx * ins, rz1 = qz1 - nz * ins;
+          const wu = w2 * 2 / 1.6, du = dp / 1.6;
+          ch.r.q([rx0, rb, rz0, 0, 0, 1], [rx1, rb, rz1, wu, 0, 1], [rx1, rt, rz1, wu, 1, 1], [rx0, rt, rz0, 0, 1, 1], nx, 0, nz, rl, tint);
+          if (railLeft) ch.r.q([px0 + ux * ins, rb, pz0 + uz * ins, 0, 0, 1], [rx0 + ux * ins, rb, rz0 + uz * ins, du, 0, 1], [rx0 + ux * ins, rt, rz0 + uz * ins, du, 1, 1], [px0 + ux * ins, rt, pz0 + uz * ins, 0, 1, 1], -ux, 0, -uz, rl, tint);
+          if (railRight) ch.r.q([px1 - ux * ins, rb, pz1 - uz * ins, 0, 0, 1], [rx1 - ux * ins, rb, rz1 - uz * ins, du, 0, 1], [rx1 - ux * ins, rt, rz1 - uz * ins, du, 1, 1], [px1 - ux * ins, rt, pz1 - uz * ins, 0, 1, 1], ux, 0, uz, rl, tint);
           stats.balconies++;
         }
       }
@@ -815,126 +805,118 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
 
   // ---------- all buildings ----------
   const grey = l => new THREE.Color(l, l, l);
-  let meshesOut = [];
-  const ruinAt = []; // debug: where the first few ruins are (district-view prints them)
-  function* run() {
-    chunks = new Map(); let nb = 0;
-    const tStart = performance.now();
-    stats.styles = {}; stats.balconies = 0; stats.tanks = 0; stats.tiled = 0; stats.flat = 0; stats.specs = 0; stats.osmCol = 0;
-    for (const b of data.buildings) {
-      if (ctx.skip.has(b.id) || dupIds.has(b.id)) continue;
-      if (sliceOver()) yield;
-      const r = rng(b.c * 7919 + 13);
-      const solids = [];
-      const pts0 = pairs(b.p);
-      // survey heights (e): the foot elevation is the Comune's, the game's ground off the lidar rasters can be several metres off (SRTM reads roofs), so stand the eave on the lowest ground under the building
-      let shift = b.r !== undefined && !data.near ? -b.g : 0;
-      if (b.e) { let lo = Infinity; for (const p of pts0) lo = Math.min(lo, groundY(p[0], p[1])); shift = lo - b.g; }
-      let cx = 0, cz = 0, bestD = 1e9, near = null;
-      for (const p of pts0) { cx += p[0]; cz += p[1]; const q = roadNear(p[0], p[1]); if (q.d < bestD) { bestD = q.d; near = q; } }
-      cx /= pts0.length; cz /= pts0.length;
-      const area = Math.abs(signedArea(pts0));
-      let H0 = b.r !== undefined ? b.r - b.g : b.h;
-      const spec = SPECS[b.id] || null;
-      const zone = zoneOf(cx, cz, near), Z = ZONES[zone] || ZONES.centro;
-      // storeys: where the baked height is only the generic estimate, the district decides (same answer as applyDistrictHeights unless a street rule moved the zone)
-      let nFl = 0;
-      if (b.dh && b.r === undefined && !b.lv) { nFl = b.dz === zone ? b.dh : floorsAt(Z, cx, cz, area); if (nFl) { const fh = Z.fh || 3.2; H0 = fh + 0.8 + (nFl - 1) * fh + 0.9; } }
-      let round = false;
-      if (Z.elig && pts0.length >= 10 && area > 25) { let per = 0; for (let i = 0; i < pts0.length; i++) { const a = pts0[i], q = pts0[(i + 1) % pts0.length]; per += Math.hypot(q[0] - a[0], q[1] - a[1]); } round = 4 * Math.PI * area / (per * per) > 0.82; }
-      const key = spec && spec.style || chooseStyle(b, H0, area, zone, r, { fl: nFl, round, u: hh(cx * 1.7 + .3, cz * 2.3 + .7), u2: hh(cx * 0.9 + 5.1, cz * 1.9 + 1.3) });
-      if (b.r === undefined || key === 'ruin') {
-        const street = Math.max(...pts0.map(p => groundY(p[0], p[1])));
-        if (key === 'ruin') solids.push([b.p, b.holes, street + 1.7 + 3.2 * hh(cz * 0.7, cx * 1.1)]); // a shell or a rubble lot, never a full building
-        else solids.push([b.p, b.holes, street + (nFl ? H0 : b.h)]);
-      } else {
-        if (!b.split) solids.push([b.p, b.holes, b.r + shift]);
-        // upper parts of an unsplit building stand on the base mass (their walls start at its roof, never coplanar with its own walls)
-        for (const [poly, rr] of b.parts || []) solids.push(b.split ? [poly, null, rr + shift] : [poly, null, rr + shift, true]);
-      }
-      let S = STYLES[key];
-      if (spec) { stats.specs++; S = { ...S }; if (spec.bay) S.bay = spec.bay; if (spec.fh) S.fh = spec.fh; if (spec.corn !== undefined) S.corn = spec.corn; if (spec.rail) S.rail = spec.rail; }
-      const old = !spec && (OLDZ.has(zone) || Z.town) && (key === 'bar' || key === 'n19' || key === 'res' || key === 'low');   // old town: its own windows, ground floors, balconies and plaster
-      if (old) S = { ...S, g0: S.g0 * (0.88 + 0.26 * hh(cx * 0.43, cz * 0.77)), fh: S.fh * (0.92 + 0.16 * hh(cx * 0.91, cz * 0.13)) };   // storey heights differ from house to house
-      stats.styles[key] = (stats.styles[key] || 0) + 1;
-      if (BDBG) (window.__bldDbg = window.__bldDbg || []).push([b.id, Math.round(cx), Math.round(cz), zone, key, Math.round(H0 * 10) / 10, Math.round(area), b.r !== undefined ? 'L' : b.lv ? 'osm' : nFl ? 'dist' : 'gen']);
-      if (key === 'ruin' && ruinAt.length < 8) ruinAt.push([Math.round(cx), Math.round(cz)]);
-      // colour: spec table, then OSM building:colour, then the zone palette (stone or plaster)
-      const isStone = key === 'church' || (spec && spec.stone !== undefined ? spec.stone : (key === 'bar' || key === 'res' || key === 'n19') && r() < Z.pStone * (key === 'bar' ? 1.3 : key === 'res' ? 1 : 0.5));
-      const osm = osmColour(b.col);
-      let base;
-      const brick = !!(S.pwf && !spec && !osm && hh(cx * 0.77 + 1.9, cz * 1.37 + 0.3) < S.pwf.brick);   // post-war block in exposed brick: the tile has the colour, the vertex colour stays near white
-      if (spec && spec.col) base = new THREE.Color(spec.col);
-      else if (osm) { base = osm; stats.osmCol++; }
-      else if (brick) base = new THREE.Color('#b8ada0');
-      else if (old && !isStone && !Z.town) base = OLD_PAL[((b.c * 2654435761) >>> 0) % OLD_PAL.length].clone();
-      else if (S.pwf && (!Z.elig || OLDZ.has(zone))) base = PAL.pw[b.c % PAL.pw.length].clone();   // post-war blocks in the old zones (and in the unclassified rest) take the 1950s to 80s render colours
-      else if (key === 'church') base = PAL.church[b.c % PAL.church.length].clone();
-      else { const list = isStone ? Z.stone : Z.plaster; base = new THREE.Color(list[b.c % list.length]); }
-      const grime = spec && spec.grime !== undefined ? spec.grime : Z.grime, gr = grime * r();
-      const col = base.multiplyScalar(1.3 * (0.94 + 0.1 * r()) * (1 - 0.2 * gr));
-      col.lerp(grey((col.r + col.g + col.b) / 3), 0.12 + 0.28 * gr + (old && !osm && !isStone ? 0.12 : 0));
-      const stone = new THREE.Color(1, 1, 1).lerp(col, 0.3).multiplyScalar(1.15);
-      const B = {
-        S, r, ch: chunkOf(cx, cz), col, stone, slab: stone.clone().multiplyScalar(0.92), iron: C('#24242a'), lv: Number(b.lv) || spec && spec.floors || nFl || 0,
-        railAlt: S.railAlt && r() < 0.5 ? S.railAlt : null, up: S.up[(r() * S.up.length) | 0], nob: S.nob ? S.nob[(r() * S.nob.length) | 0] : null, greyRoof: S.church && r() < ROOF_SURFACES.greyChurchProbability, roofK: 1,
-        spec, self: b.split ? b : undefined, parts2: b.split && b.parts ? b.parts.map(q => ({ flat: q[0], pts: pairs(q[0]) })) : null, bp: spec && spec.walls ? pts0 : null, stoneWall: isStone, arch: !!b.yb,
-        reach: Z.elig && !Z.shed ? (Z.front ?? 15) : OLDZ.has(zone) ? 13 : 0,   // the old-town zones that are not `elig` (a piazza in front of a facade, a pavement the road data does not reach) look 13 m for a street, as the others do
-        sn: near && near.r && near.r.n || '', sc: near && near.r && near.r.k || '',   // the street it stands on (ground-floor mix)
-        gl: Z.gl && (key === 'low' || key === 'fish' || key === 'res') ? Z.gl : null, pitchMul: Z.roof ?? 1, eave: !!b.e, gr, houseCol: !spec && !osm && !isStone, townPal: Z.town ? (TPAL.get(zone) || TPAL.set(zone, Z.plaster.map(c => new THREE.Color(c))).get(zone)) : null,
-      };
-      B.uo = Math.floor(hh(cx * 3.1, cz * 1.7) * 60);
-      if (S.pwf) {   // post-war: balcony depth, the rails of this block (two, and a third for the odd balcony), concrete of the arcade columns
-        B.brick = brick; if (brick) B.up = 'pwbw';
-        B.pdp = S.pwf.depth[0] + (S.pwf.depth[1] - S.pwf.depth[0]) * hh(cx * 0.53 + 4.1, cz * 0.29 + 8.3);
-        B.pr = [0, 1, 2].map(k => pick(PW_RAILS, () => hh(cx * (0.9 + k * 0.37) + k, cz * (1.1 + k * 0.23) + 2.9 * k)));
-        B.conc = new THREE.Color(0.78, 0.77, 0.74).lerp(col, 0.15);
-      }
-      if (old) { B.old = true; B.town = !!Z.town; B.bayK = 0.82 + 0.5 * hh(cx * 0.37, cz * 0.61); B.corn = Math.max(S.corn, 0.28) * (0.8 + 0.7 * hh(cx * 0.9, cz * 1.3)); B.balcP = key === 'res' ? 0.5 : key === 'low' ? 0 : 0.62; B.habH = Z.habH || null; }   // habH: a zone's own balcony habit of plain houses (the hill borgate and Belmonte Mezzagno: a balcony on most upper floors)
-      if (isStone && !S.church && S.up.length && key !== 'low') { const sh = r() < 0.6 ? 'g' : 'b'; B.up = old ? 'ost_up' : 'st_up_' + sh; if (old) B.nob = 'ost_nob'; }
-      else if (old) { B.up = 'old_up'; B.nob = 'old_nob'; }
-      if (!spec) { B.up = UPGRP[B.up] || B.up; if (B.nob) B.nob = UPGRP[B.nob] || B.nob; }
-      const windowProfile = spec && spec.win && spec.win !== 'rect' && WINDOW_PROFILES[spec.win];
-      if (windowProfile) {
-        const shade = r() < 0.6 ? 'green' : 'brown';
-        B.up = windowProfile[isStone ? 'stone' : shade];
-        B.nob = windowProfile.nobile;
-      }
-      { const q = r(), [first, second] = ROOF_SURFACES.terraceCutoffs; B.terrLay = ROOF_SURFACES.terraces[q < first ? 0 : q < second ? 1 : 2]; }
-      if (S.ind) { B.terrLay = ROOF_SURFACES.industrial; B.pitchLay = ROOF_SURFACES.industrial; } else if (S.ruin) B.terrLay = ROOF_SURFACES.ruin; else if (Z.beach) { B.terrLay = ROOF_SURFACES.beach; B.pitchLay = ROOF_SURFACES.beach; }
-      const flatTint = ROOF_TINT.flatBase + ROOF_TINT.flatSpread * r();
-      B.roofCol = new THREE.Color(flatTint, flatTint * ROOF_TINT.flatGreen, flatTint * ROOF_TINT.flatBlue);
-      if (b.rc && !S.ind && !S.ruin && !Z.beach && key !== 'church') { // the roof colour of the 2012-13 orthophoto (derived colour only): grey and dusty tan, not terracotta
-        RC.set('#' + b.rc);
-        const [min, max] = ROOF_TINT.channelRange;
-        const tint = (c0, base) => new THREE.Color(Math.min(max, Math.max(min, c0.r / base.r)), Math.min(max, Math.max(min, c0.g / base.g)), Math.min(max, Math.max(min, c0.b / base.b)));
-        B.terrLay = ROOF_SURFACES.orthophotoFlat; B.pitchLay = ROOF_SURFACES.orthophotoPitch;
-        B.roofCol = tint(RC, ROOF_BASE_FLAT).multiplyScalar(ROOF_TINT.orthophotoBase + ROOF_TINT.orthophotoSpread * r());
-        B.roofColP = tint(RC, ROOF_BASE_TILE).multiplyScalar(ROOF_TINT.orthophotoBase + ROOF_TINT.orthophotoSpread * r());
-      }
-      let stackY;
-      const ni0 = BDBG ? B.ch.m.ni + B.ch.r.ni : 0;
-      for (const [flat, holes, roofY, stacked] of solids) {
-        if (b.yb) { let g = -1e9; for (const p of pts0) g = Math.max(g, groundY(p[0], p[1])); emitSolid(B, flat, holes, roofY, g + b.yb); }   // e6: a bridge over a passage: starts yb metres above the ground, nothing below it
-        else if (stacked) { if (stackY === undefined || roofY <= stackY + 0.4) continue; emitSolid(B, flat, holes, roofY, stackY); } else { const y = emitSolid(B, flat, holes, roofY); if (stackY === undefined && !b.split) stackY = y; }
-      }
-      if (BDBG) { const T = (window.__bldTris = window.__bldTris || {}); const o = T[key] || (T[key] = [0, 0]); o[0]++; o[1] += (B.ch.m.ni + B.ch.r.ni - ni0) / 3; }
+  const ruinAt = [];
+  const tStart = performance.now();
+  for (const b of data.buildings) {
+    if (ctx.skip.has(b.id) || dupIds.has(b.id)) continue;
+    if (sliceOver()) yield;
+    const r = rng(b.c * 7919 + 13);
+    const solids = [];
+    const pts0 = pairs(b.p);
+    // survey heights (e): the foot elevation is the Comune's, the game's ground off the lidar rasters can be several metres off (SRTM reads roofs), so stand the eave on the lowest ground under the building
+    let shift = b.r !== undefined && !data.near ? -b.g : 0;
+    if (b.e) { let lo = Infinity; for (const p of pts0) lo = Math.min(lo, groundY(p[0], p[1])); shift = lo - b.g; }
+    let cx = 0, cz = 0, bestD = 1e9, near = null;
+    for (const p of pts0) { cx += p[0]; cz += p[1]; const q = roadNear(p[0], p[1]); if (q.d < bestD) { bestD = q.d; near = q; } }
+    cx /= pts0.length; cz /= pts0.length;
+    const area = Math.abs(signedArea(pts0));
+    let H0 = b.r !== undefined ? b.r - b.g : b.h;
+    const spec = SPECS[b.id] || null;
+    const zone = zoneOf(cx, cz, near), Z = ZONES[zone] || ZONES.centro;
+    // storeys: where the baked height is only the generic estimate, the district decides (same answer as applyDistrictHeights unless a street rule moved the zone)
+    let nFl = 0;
+    if (b.dh && b.r === undefined && !b.lv) { nFl = b.dz === zone ? b.dh : floorsAt(Z, cx, cz, area); if (nFl) { const fh = Z.fh || 3.2; H0 = fh + 0.8 + (nFl - 1) * fh + 0.9; } }
+    let round = false;
+    if (Z.elig && pts0.length >= 10 && area > 25) { let per = 0; for (let i = 0; i < pts0.length; i++) { const a = pts0[i], q = pts0[(i + 1) % pts0.length]; per += Math.hypot(q[0] - a[0], q[1] - a[1]); } round = 4 * Math.PI * area / (per * per) > 0.82; }
+    const key = spec && spec.style || chooseStyle(b, H0, area, zone, r, { fl: nFl, round, u: hh(cx * 1.7 + .3, cz * 2.3 + .7), u2: hh(cx * 0.9 + 5.1, cz * 1.9 + 1.3) });
+    if (b.r === undefined || key === 'ruin') {
+      const street = Math.max(...pts0.map(p => groundY(p[0], p[1])));
+      if (key === 'ruin') solids.push([b.p, b.holes, street + 1.7 + 3.2 * hh(cz * 0.7, cx * 1.1)]); // a shell or a rubble lot, never a full building
+      else solids.push([b.p, b.holes, street + (nFl ? H0 : b.h)]);
+    } else {
+      if (!b.split) solids.push([b.p, b.holes, b.r + shift]);
+      // upper parts of an unsplit building stand on the base mass (their walls start at its roof, never coplanar with its own walls)
+      for (const [poly, rr] of b.parts || []) solids.push(b.split ? [poly, null, rr + shift] : [poly, null, rr + shift, true]);
     }
-    let tris = 0, nm = 0;
-    for (const m of meshesOut) { group.remove(m); m.geometry.dispose(); }
-    meshesOut = [];
-    for (const c of chunks.values()) {
-      for (const [gb, mat, shadow] of [[c.m, matMain, true], [c.r, matRail, false]]) {
-        if (!gb.n) continue;
-        const m = gb.mesh(mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m); meshesOut.push(m);
-        tris += gb.ni / 3; nm++;
-      }
-      yield;
+    let S = STYLES[key];
+    if (spec) { stats.specs++; S = { ...S }; if (spec.bay) S.bay = spec.bay; if (spec.fh) S.fh = spec.fh; if (spec.corn !== undefined) S.corn = spec.corn; if (spec.rail) S.rail = spec.rail; }
+    const old = !spec && (OLDZ.has(zone) || Z.town) && (key === 'bar' || key === 'n19' || key === 'res' || key === 'low');   // old town: its own windows, ground floors, balconies and plaster
+    if (old) S = { ...S, g0: S.g0 * (0.88 + 0.26 * hh(cx * 0.43, cz * 0.77)), fh: S.fh * (0.92 + 0.16 * hh(cx * 0.91, cz * 0.13)) };   // storey heights differ from house to house
+    stats.styles[key] = (stats.styles[key] || 0) + 1;
+    if (BDBG) (window.__bldDbg = window.__bldDbg || []).push([b.id, Math.round(cx), Math.round(cz), zone, key, Math.round(H0 * 10) / 10, Math.round(area), b.r !== undefined ? 'L' : b.lv ? 'osm' : nFl ? 'dist' : 'gen']);
+    if (key === 'ruin' && ruinAt.length < 8) ruinAt.push([Math.round(cx), Math.round(cz)]);
+    // colour: spec table, then OSM building:colour, then the zone palette (stone or plaster)
+    const isStone = key === 'church' || (spec && spec.stone !== undefined ? spec.stone : (key === 'bar' || key === 'res' || key === 'n19') && r() < Z.pStone * (key === 'bar' ? 1.3 : key === 'res' ? 1 : 0.5));
+    const osm = osmColour(b.col);
+    let base;
+    const brick = !!(S.pwf && !spec && !osm && hh(cx * 0.77 + 1.9, cz * 1.37 + 0.3) < S.pwf.brick);   // post-war block in exposed brick: the tile has the colour, the vertex colour stays near white
+    if (spec && spec.col) base = new THREE.Color(spec.col);
+    else if (osm) { base = osm; stats.osmCol++; }
+    else if (brick) base = new THREE.Color('#b8ada0');
+    else if (old && !isStone && !Z.town) base = OLD_PAL[((b.c * 2654435761) >>> 0) % OLD_PAL.length].clone();
+    else if (S.pwf && (!Z.elig || OLDZ.has(zone))) base = PAL.pw[b.c % PAL.pw.length].clone();   // post-war blocks in the old zones (and in the unclassified rest) take the 1950s to 80s render colours
+    else if (key === 'church') base = PAL.church[b.c % PAL.church.length].clone();
+    else { const list = isStone ? Z.stone : Z.plaster; base = new THREE.Color(list[b.c % list.length]); }
+    const grime = spec && spec.grime !== undefined ? spec.grime : Z.grime, gr = grime * r();
+    const col = base.multiplyScalar(1.3 * (0.94 + 0.1 * r()) * (1 - 0.2 * gr));
+    col.lerp(grey((col.r + col.g + col.b) / 3), 0.12 + 0.28 * gr + (old && !osm && !isStone ? 0.12 : 0));
+    const stone = new THREE.Color(1, 1, 1).lerp(col, 0.3).multiplyScalar(1.15);
+    const B = {
+      S, r, ch: chunkOf(cx, cz), col, stone, slab: stone.clone().multiplyScalar(0.92), iron: C('#24242a'), lv: Number(b.lv) || spec && spec.floors || nFl || 0,
+      railAlt: S.railAlt && r() < 0.5 ? S.railAlt : null, up: S.up[(r() * S.up.length) | 0], nob: S.nob ? S.nob[(r() * S.nob.length) | 0] : null, greyRoof: S.church && r() < ROOF_SURFACES.greyChurchProbability, roofK: 1,
+      spec, self: b.split ? b : undefined, parts2: b.split && b.parts ? b.parts.map(q => ({ flat: q[0], pts: pairs(q[0]) })) : null, bp: spec && spec.walls ? pts0 : null, stoneWall: isStone, arch: !!b.yb,
+      reach: Z.elig && !Z.shed ? (Z.front ?? 15) : OLDZ.has(zone) ? 13 : 0,   // the old-town zones that are not `elig` (a piazza in front of a facade, a pavement the road data does not reach) look 13 m for a street, as the others do
+      sn: near && near.r && near.r.n || '', sc: near && near.r && near.r.k || '',   // the street it stands on (ground-floor mix)
+      gl: Z.gl && (key === 'low' || key === 'fish' || key === 'res') ? Z.gl : null, pitchMul: Z.roof ?? 1, eave: !!b.e, gr, houseCol: !spec && !osm && !isStone, townPal: Z.town ? (TPAL.get(zone) || TPAL.set(zone, Z.plaster.map(c => new THREE.Color(c))).get(zone)) : null,
+    };
+    B.uo = Math.floor(hh(cx * 3.1, cz * 1.7) * 60);
+    if (S.pwf) {   // post-war: balcony depth, the rails of this block (two, and a third for the odd balcony), concrete of the arcade columns
+      B.brick = brick; if (brick) B.up = 'pwbw';
+      B.pdp = S.pwf.depth[0] + (S.pwf.depth[1] - S.pwf.depth[0]) * hh(cx * 0.53 + 4.1, cz * 0.29 + 8.3);
+      B.pr = [0, 1, 2].map(k => pick(PW_RAILS, () => hh(cx * (0.9 + k * 0.37) + k, cz * (1.1 + k * 0.23) + 2.9 * k)));
+      B.conc = new THREE.Color(0.78, 0.77, 0.74).lerp(col, 0.15);
     }
-    group.userData.tris = tris; group.userData.styles = stats.styles; group.userData.ruins = ruinAt;
-    if (!tile) { window.__bld = { tris, meshes: nm, stats, ms: performance.now() - tStart }; console.log('[buildings]', JSON.stringify(window.__bld)); }
+    if (old) { B.old = true; B.town = !!Z.town; B.bayK = 0.82 + 0.5 * hh(cx * 0.37, cz * 0.61); B.corn = Math.max(S.corn, 0.28) * (0.8 + 0.7 * hh(cx * 0.9, cz * 1.3)); B.balcP = key === 'res' ? 0.5 : key === 'low' ? 0 : 0.62; B.habH = Z.habH || null; }   // habH: a zone's own balcony habit of plain houses (the hill borgate and Belmonte Mezzagno: a balcony on most upper floors)
+    if (isStone && !S.church && S.up.length && key !== 'low') { const sh = r() < 0.6 ? 'g' : 'b'; B.up = old ? 'ost_up' : 'st_up_' + sh; if (old) B.nob = 'ost_nob'; }
+    else if (old) { B.up = 'old_up'; B.nob = 'old_nob'; }
+    if (!spec) { B.up = UPGRP[B.up] || B.up; if (B.nob) B.nob = UPGRP[B.nob] || B.nob; }
+    const windowProfile = spec && spec.win && spec.win !== 'rect' && WINDOW_PROFILES[spec.win];
+    if (windowProfile) {
+      const shade = r() < 0.6 ? 'green' : 'brown';
+      B.up = windowProfile[isStone ? 'stone' : shade];
+      B.nob = windowProfile.nobile;
+    }
+    { const q = r(), [first, second] = ROOF_SURFACES.terraceCutoffs; B.terrLay = ROOF_SURFACES.terraces[q < first ? 0 : q < second ? 1 : 2]; }
+    if (S.ind) { B.terrLay = ROOF_SURFACES.industrial; B.pitchLay = ROOF_SURFACES.industrial; } else if (S.ruin) B.terrLay = ROOF_SURFACES.ruin; else if (Z.beach) { B.terrLay = ROOF_SURFACES.beach; B.pitchLay = ROOF_SURFACES.beach; }
+    const flatTint = ROOF_TINT.flatBase + ROOF_TINT.flatSpread * r();
+    B.roofCol = new THREE.Color(flatTint, flatTint * ROOF_TINT.flatGreen, flatTint * ROOF_TINT.flatBlue);
+    if (b.rc && !S.ind && !S.ruin && !Z.beach && key !== 'church') { // the roof colour of the 2012-13 orthophoto (derived colour only): grey and dusty tan, not terracotta
+      RC.set('#' + b.rc);
+      const [min, max] = ROOF_TINT.channelRange;
+      const tint = (c0, base) => new THREE.Color(Math.min(max, Math.max(min, c0.r / base.r)), Math.min(max, Math.max(min, c0.g / base.g)), Math.min(max, Math.max(min, c0.b / base.b)));
+      B.terrLay = ROOF_SURFACES.orthophotoFlat; B.pitchLay = ROOF_SURFACES.orthophotoPitch;
+      B.roofCol = tint(RC, ROOF_BASE_FLAT).multiplyScalar(ROOF_TINT.orthophotoBase + ROOF_TINT.orthophotoSpread * r());
+      B.roofColP = tint(RC, ROOF_BASE_TILE).multiplyScalar(ROOF_TINT.orthophotoBase + ROOF_TINT.orthophotoSpread * r());
+    }
+    let stackY;
+    const ni0 = BDBG ? B.ch.m.ni + B.ch.r.ni : 0;
+    for (const [flat, holes, roofY, stacked] of solids) {
+      if (b.yb) { let g = -1e9; for (const p of pts0) g = Math.max(g, groundY(p[0], p[1])); emitSolid(B, flat, holes, roofY, g + b.yb); }   // e6: a bridge over a passage: starts yb metres above the ground, nothing below it
+      else if (stacked) { if (stackY === undefined || roofY <= stackY + 0.4) continue; emitSolid(B, flat, holes, roofY, stackY); } else { const y = emitSolid(B, flat, holes, roofY); if (stackY === undefined && !b.split) stackY = y; }
+    }
+    if (BDBG) { const T = (window.__bldTris = window.__bldTris || {}); const o = T[key] || (T[key] = [0, 0]); o[0]++; o[1] += (B.ch.m.ni + B.ch.r.ni - ni0) / 3; }
   }
-  yield* run();
+  let tris = 0, nm = 0;
+  for (const c of chunks.values()) {
+    for (const [gb, mat, shadow] of [[c.m, matMain, true], [c.r, matRail, false]]) {
+      if (!gb.n) continue;
+      const m = gb.mesh(mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m);
+      tris += gb.ni / 3; nm++;
+    }
+    yield;
+  }
+  group.userData.tris = tris; group.userData.styles = stats.styles; group.userData.ruins = ruinAt;
+  if (!tile) { window.__bld = { tris, meshes: nm, stats, ms: performance.now() - tStart }; console.log('[buildings]', JSON.stringify(window.__bld)); }
   return group;
 }
 
