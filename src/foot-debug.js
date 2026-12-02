@@ -2,7 +2,7 @@
 // This module is imported only for ?footdebug and shares one reusable line
 // buffer. It neither creates objects nor scans the world in normal gameplay.
 import * as THREE from 'three';
-import { FOOT_RADIUS } from './foot-collisions.js';
+import { FOOT_RADIUS } from './vehicles/vehicle-contact.js';
 
 const MAX_VERTICES = 12000, RANGE = 25, SEGMENTS = 20;
 const COLORS = {

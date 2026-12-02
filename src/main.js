@@ -22,10 +22,9 @@ import { setupUI } from './ui.js';
 import { setupGamepad } from './gamepad.js';   // a controller drives and navigates everything (src/gamepad.js)
 import { createTraffic } from './traffic.js';
 import { createParkedTwoWheelers } from './vehicles/parked-two-wheelers.js';
-import { footBox, collideFootTraffic, FOOT_RADIUS } from './foot-collisions.js';
+import { footBox, collideFootTraffic, FOOT_RADIUS, resolveParkedContact } from './vehicles/vehicle-contact.js';
 import { createVehiclePrompt } from './vehicles/vehicle-prompt.js';
 import { createInteractionEngine } from './interaction-engine.js';
-import { resolveParkedContact } from './vehicles/vehicle-contact.js';
 import { createPedestrians } from './pedestrians.js';
 import { createMissions } from './missions.js';
 import { createWarm } from './warm.js';   // shader programs linked before the first draw that needs them (src/warm.js)

@@ -17,8 +17,7 @@ import { clamp } from './math.js';
 import { proj, freeCanvas } from './core.js';
 import { topY } from './bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
 import { parked } from './props.js';   // the cars parked along the kerbs: obstacles to steer round, and to run into
-import { footBlocksVehicleStep, FOOT_RADIUS } from './foot-collisions.js';
-import { resolveParkedContact } from './vehicles/vehicle-contact.js';
+import { footBlocksVehicleStep, FOOT_RADIUS, resolveParkedContact } from './vehicles/vehicle-contact.js';
 import { advanceWheelSpin } from './vehicles/moving-parts.js';
 import { APPEARANCE_DATA, generateVehicleAppearance, writeTrafficPanelOverride } from './vehicles/appearance-engine.js';
 import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from './vehicles/parametric-vehicles.js';

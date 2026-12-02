@@ -1,4 +1,4 @@
-import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from '../foot-collisions.js';
+import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from '../vehicles/vehicle-contact.js';
 import { sfx } from '../sfx.js';
 import debrisProfiles from '../../assets/props/debris-profiles.json' with { type: 'json' };
 

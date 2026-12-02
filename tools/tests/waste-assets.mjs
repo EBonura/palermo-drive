@@ -4,7 +4,7 @@ import * as THREE from '../build/node_modules/three/build/three.module.js';
 import { entries } from '../../src/engine/assets/compiled.js';
 import { createMeshBuilder } from '../../src/geometry/mesh-builder.js';
 import { createFurnitureCatalog } from '../../src/props/street-furniture.js';
-import { FOOT_RADIUS } from '../../src/foot-collisions.js';
+import { FOOT_RADIUS } from '../../src/vehicles/vehicle-contact.js';
 import { makePhysics } from '../../src/props/physics.js';
 
 const catalog = createFurnitureCatalog(entries);

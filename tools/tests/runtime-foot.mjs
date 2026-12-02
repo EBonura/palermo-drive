@@ -26,7 +26,7 @@ try {
     return prop && parked && g.traffic.vehicles.some(v => !v.dead && !v.fly);
   }, { timeout: 120000, polling: 1000 });
   const samples = await page.evaluate(async () => {
-    const g = window.game, { footBox, collideFootTraffic } = await import('/src/foot-collisions.js');
+    const g = window.game, { footBox, collideFootTraffic } = await import('/src/vehicles/vehicle-contact.js');
     let prop = null, parked = null, wall = null;
     g.props.debugFootNear(g.car.x, g.car.z, 180, (kind, x, z, h, length, width, ref) => {
       if (kind === 'box' && !parked) parked = { x, z, h, length, width, model: ref.model, y: ref.y0 };
@@ -61,7 +61,7 @@ try {
   await page.keyboard.press('e');
   await page.waitForFunction(() => window.game?.pedestrianState?.onFoot, { timeout: 10000 });
   samples.movingTraffic = await page.evaluate(async () => {
-    const g = window.game, { footBox, FOOT_RADIUS } = await import('/src/foot-collisions.js');
+    const g = window.game, { footBox, FOOT_RADIUS } = await import('/src/vehicles/vehicle-contact.js');
     const eligible = g.traffic.vehicles.filter(v => !v.dead && !v.fly && !v.plan &&
       v.route[0]?.len - v.t > v.ty.L + 7 && Math.abs(v.yaw || 0) < 0.3);
     for (const v of eligible.slice(0, 5)) {

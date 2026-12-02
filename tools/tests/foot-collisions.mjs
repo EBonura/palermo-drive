@@ -1,6 +1,6 @@
 // Run with: node tools/tests/foot-collisions.mjs
 import assert from 'node:assert/strict';
-import { footBox, collideFootTraffic, footBlocksVehicleStep } from '../../src/foot-collisions.js';
+import { footBox, collideFootTraffic, footBlocksVehicleStep } from '../../src/vehicles/vehicle-contact.js';
 
 let p = { x: 1.1, z: 0 };
 assert.equal(footBox(p, 0, 0, 0, 4, 2, 0.3, true), true);

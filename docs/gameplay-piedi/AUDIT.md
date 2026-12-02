@@ -42,7 +42,7 @@ La telecamera esistente offre inseguimento, inseguimento distante, cofano e visu
 | --- | --- |
 | `src/main.js` | Passi di movimento, quota, bersaglio contestuale, accesso ai mezzi, persistenza e rilascio dei mezzi lasciati |
 | `src/props.js`, `src/traffic.js` | Query spaziali, sagome e trasferimento dei mezzi parcheggiati e NPC |
-| `src/foot-collisions.js`, `src/vehicles/vehicle-contact.js` | Contatto del pedone con sagome orientate, frenata del traffico e risoluzione dei contatti tra veicoli |
+| `src/vehicles/vehicle-contact.js` | Contatto del pedone con sagome orientate, frenata del traffico e risoluzione dei contatti tra veicoli |
 | `src/vehicles/driver.js`, `src/vehicles/driver-compose.js`, `src/gamepad.js`, `src/mobile.js` | Sprite del personaggio personalizzato e gestione degli input |
 | `src/vehicles/vehicle-prompt.js`, `src/ui.css`, `src/ui.js` | Riquadro contestuale, HUD e indicazioni dei comandi |
 | `src/vehicles/vehicle.js`, `src/cockpit-display.js`, `src/minimap.js` | Telecamere, abitacolo, radio, navigazione e specchietti |
