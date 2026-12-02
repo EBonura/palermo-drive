@@ -5,8 +5,8 @@ canvas#view[hidden] { visibility: hidden; }
 /* The HUD's zones and their places are in src/ui.css, the map of who goes where is in src/hud.js. */
 .hud { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); pointer-events: none; }
 /* The map capsule (street, area, danger, the clock, the police line, the round minimap) is styled in src/ui.css; its parts are filled by src/main.js, police.js and daynight.js. */
-#speed { font-size: 30px; font-weight: 800; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
-#speed small { font-size: 11px; font-weight: 600; margin-left: 3px; }
+#speed, #pd-wallet { font-size: 30px; font-weight: 800; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#speed small, #pd-wallet small { font-size: 11px; font-weight: 600; margin-left: 3px; }
 #keyhint { padding: 6px 12px; border-radius: 8px; background: rgba(11,7,9,.8); border: 1px solid #e8559a; color: #fff; font: 600 13px system-ui, sans-serif; transition: opacity .6s; }
 /* The page text for search engines and screen readers: a clipped 1px box, out of the layout and out of reach of the pointer. */
 .pd-sr { position: absolute; top: 0; left: 0; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; pointer-events: none; }

@@ -132,6 +132,4 @@ html.touch .hz-gauges > :not(:first-child):not([hidden]) { padding-left: 12px; }
 html.touch .hz-gauges #speed, html.touch .hz-gauges #pd-wallet { font-size: 22px; }
 html.touch .hz-gauges #speed small, html.touch .hz-gauges #pd-wallet small { font-size: 9px; }
 html.touch #hud .hz-gauges .nosbar-l { font-size: 9px; }
-html.touch #speed { font-size: 22px; }
-html.touch #speed small { font-size: 9px; }
 html.touch #hud .nosbar { width: 84px; }
