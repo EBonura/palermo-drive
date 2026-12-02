@@ -30,7 +30,7 @@ import { zoneAt as districtAt } from './districts.js';
 import { fastAt } from './road-class.js';
 import { pitchCentre } from './stadium-ground.js';
 import { inYard } from './discarica-ground.js';
-import { VARIANTS as ALL_VARIANTS, CELL_W as CELL_W0, CELL_H as CELL_H0, GROUND as GROUND0, POSES, CELLS_PER_ENTRY, POSE_SIT, POSE_SIT_SIP, POSE_RIDE, POSE_SEAT, RIDE_TYPES } from '../assets/peds/sprites.js';
+import { VARIANTS as ALL_VARIANTS, CELL_W as CELL_W0, CELL_H as CELL_H0, GROUND as GROUND0, POSES, CELLS_PER_ENTRY, POSE_SIT, POSE_SIT_SIP, POSE_RIDE, RIDE_TYPES } from '../assets/peds/sprites.js';
 import { LPC_CELL, LPC_GROUND, LPC_PX, LPC_HIP } from '../assets/peds/lpc/cast.js';
 import { createLpcAtlas } from '../assets/peds/lpc/atlas.js';
 import { createPedAtlas } from '../assets/peds/atlas.js';
@@ -1263,9 +1263,9 @@ export function createPedestrians(env) {
   // A person standing on a monopattino of the traffic (src/traffic.js): one of the young and the everyday, drawn standing with both hands on the handlebar (the ride cell) by the scripted draw, placed each frame by fn
   // (see attachTo). Not in the crowd's arrays, so nobody counts, shouts at or knocks over this person; remove(id) when the scooter goes.
   const RIDERS = RIDE_TYPES;
-  function spawnRider(x, z, fn, seat) {
+  function spawnRider(x, z, fn) {
     const id = spawnScripted(RIDERS[(Math.random() * RIDERS.length) | 0], x, z, true); if (id < 0) return id;
-    const c = scripted.get(id); c.size = 0.97 + Math.random() * 0.06; c.att = fn; c.state = 'ride'; c.seat = !!seat; return id;
+    const c = scripted.get(id); c.size = 0.97 + Math.random() * 0.06; c.att = fn; c.state = 'ride'; return id;
   }
   // A named group at a spot (a crowd in front of a pub, a gang at a bench): spawnCrowd({ x, z, radius, count, mix, props }) -> array of ids
   //   pose: 'sit' puts them on the ground (knees up, hands on the knees or a drink in one hand, sipping now and then); only people who can sit are picked (those with a drink, the young everyday types)
@@ -1367,7 +1367,7 @@ export function createPedestrians(env) {
       const dir = Math.abs(s) >= Math.abs(cc) ? (s > 0 ? 0 : 1) : (cc > 0 ? 3 : 2);
       let pose = 0;
       if (c.state === 'walk') { const ph = Math.floor((c.ph % 1) * 4) & 3; pose = ph + 1; }
-      if (c.rider) pose = c.seat ? POSE_SEAT : POSE_RIDE;   // both hands on the handlebar (the standing cell where the atlas has no ride cell)
+      if (c.rider) pose = POSE_RIDE;   // both hands on the handlebar (the standing cell where the atlas has no ride cell)
       if (c.sit && VARIANTS[c.v].sit) pose = c.drinking && VARIANTS[c.v].drink && ((lodClock + c.id * 2.31) % 6.1) < 1.7 ? POSE_SIT_SIP : POSE_SIT;
       else if (c.drinking && pose === 0 && VARIANTS[c.v].drink && ((lodClock + c.id * 2.31) % 6.1) < 1.7) pose = 5;
       lodSee = dxc * camFwdX + dzc * camFwdZ < 0;

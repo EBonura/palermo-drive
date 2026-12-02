@@ -397,14 +397,14 @@ Object.assign(MODELS, buildPoliceModels());
   }
   // The person on a monopattino is a sprite of the crowd (src/pedestrians.js spawnRider), standing on the deck with its feet at the deck's height, placed each frame where writeInstances puts the scooter
   // (the same look-ahead of the step, the kerb lift, a bridge deck, the height of a flight) and facing the way it points; it goes with the scooter, flying included, and is gone when the scooter is.
-  // The driver of a vespa (or of the other model that takes one) is a sprite of the crowd too, seated: the bottom of its picture is SADDLE_LOW above the ground of the vespa, a little behind the middle of the saddle.
-  const RIDER_DECK = 0.19, RIDER_BACK = -0.04, SADDLE_LOW = 0.39, SADDLE_BACK = 0.34;
+  // The driver of a vespa is a sprite of the crowd too, in the same pose, standing on the floorboard (its top is 0.40 above the ground) with the fists at the handlebar (1.0 up, 0.48 ahead of the middle).
+  const RIDER_DECK = 0.19, RIDER_BACK = -0.04, VESPA_DECK = 0.40, VESPA_BACK = -0.06;
   function placeRider(v, o) {
-    const mono = v.ty.model === 'monopattino', c = Math.cos(v.h), s = Math.sin(v.h), ahead = (v.fly ? 0 : v.v * acc) - (mono ? RIDER_BACK : SADDLE_BACK), px = v.x + s * ahead, pz = v.z + c * ahead;
+    const mono = v.ty.model === 'monopattino', c = Math.cos(v.h), s = Math.sin(v.h), ahead = (v.fly ? 0 : v.v * acc) - (mono ? RIDER_BACK : VESPA_BACK), px = v.x + s * ahead, pz = v.z + c * ahead;
     const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN;
-    o.x = px; o.z = pz; o.y = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0) + (mono ? RIDER_DECK : SADDLE_LOW); o.th = v.h;
+    o.x = px; o.z = pz; o.y = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0) + (mono ? RIDER_DECK : VESPA_DECK); o.th = v.h;
   }
-  function giveRider(v) { if (v.rid === undefined) v.rid = -1; if (v.rid < 0) { v.rid = peds.spawnRider(v.x, v.z, v.rf || (v.rf = o => placeRider(v, o)), v.ty.model !== 'monopattino'); } }
+  function giveRider(v) { if (v.rid === undefined) v.rid = -1; if (v.rid < 0) { v.rid = peds.spawnRider(v.x, v.z, v.rf || (v.rf = o => placeRider(v, o))); } }
   function removeAt(i) { const v = vs[i]; if (v.rid > 0) peds.remove(v.rid); v.dead = true; counts[v.name]--; vs[i] = vs[vs.length - 1]; vs.pop(); }
 
   // ---------- driving ----------

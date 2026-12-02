@@ -7,7 +7,7 @@ import { CELL_U } from './raster.js';
 export const CELL_W = CELL_U.w, CELL_H = CELL_U.h, GROUND = CELL_U.ground;
 export const POSES = 8, DIRS = 4, DIRS_DRAWN = 3;   // poses: idle, four walking, drink, sit (on the ground, knees up), sit and sip; directions: front, back, left, right (right is the mirror of left)
 export const POSE_DRINK = 5, POSE_SIT = 6, POSE_SIT_SIP = 7;
-export const POSE_RIDE = 7, POSE_SEAT = 6;   // POSE_SEAT: seated on the saddle of a vespa (the slot of sitting on the ground, which the riders do not use either)   // standing with both hands forward at the handlebar of a monopattino: the slot of sit-and-sip, which the riders (none can sit or hold a drink) do not use
+export const POSE_RIDE = 7;   // standing with both hands forward at the handlebar of a monopattino: the slot of sit-and-sip, which the riders (none can sit or hold a drink) do not use
 export const RIDE_TYPES = ['teen', 'teen2', 'ragazzo', 'ragazzo2', 'skinny', 'motorino', 'summer_m', 'summer_w', 'borsa', 'shopper'];   // who rides the monopattini of the traffic (src/pedestrians.js spawnRider); the LPC atlas holds the ride cell for these only
 export const CELLS_PER_ENTRY = DIRS_DRAWN * POSES;   // cell number inside an entry = direction * POSES + pose
 export const FRONT = 0, BACK = 1, LEFT = 2, RIGHT = 3;
