@@ -13,6 +13,7 @@
 import { clamp } from '../math.js';
 import { garage } from './garage.js';
 import { createDanger, dangerAt, wakeSpot, cashLoss, toast, covered } from '../danger.js';
+import { createElement, setStyle } from '../ui/components.js';
 
 const Q = new URLSearchParams(location.search);
 
@@ -25,15 +26,12 @@ export function createVehicleEvents({ scene, camera, car, groundY, roadVerts, ap
   let passOut = false;   // six drinks (src/drunk.js): waits here until nothing else is running, and goes away if the drinks wear off first
   addEventListener('pd-pass-out', () => { passOut = true; });
   addEventListener('pd-sober', () => { passOut = false; });
-  const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'it');
-  const T = (it, en) => (lang() === 'en' ? en : it);
+  const T = (it, en) => document.documentElement.lang === 'en' ? en : it;
   const danger = createDanger({ car });
 
   // =============================================================================================== the gang block
-  const vz = document.createElement('div'), dots = document.createElement('b');
-  vz.className = 'vz-fade';
-  dots.textContent = '...';
-  vz.append(dots);
+  const vz = createElement('div', 'vz-fade');
+  vz.append(createElement('b', '', '...'));
   document.body.append(vz);
   const Z = { state: 'out', t: 0, restoreAt: -1, wokeBalloon: false, lv: 1 };
   const LINES = ['Ti ficiru u tagliando completo!', 'Ma unni sunnu i sedili?!', 'Chi bellu telaiu, pulitu pulitu!', 'Bentuinnatu! Pi furtuna c’è u telaiu.'];
@@ -41,8 +39,9 @@ export function createVehicleEvents({ scene, camera, car, groundY, roadVerts, ap
   const zf = Q.get('dangerfreeze'), zk = +Q.get('dangerk') || 0.5;   // test: freeze in state zf (fade|black|wake) once it is zk of the way through
   function zenVisual(level, dots) { // level 0 clear .. 1 black
     vz.classList.toggle('on', level > 0.002); vz.classList.toggle('dots', !!dots);
-    vz.style.setProperty('--r', (120 - 150 * level).toFixed(1));
-    if (view) view.style.filter = level > 0.002 ? `grayscale(${Math.min(1, level * 1.4).toFixed(2)}) brightness(${(1 - 0.45 * level).toFixed(2)})` : '';
+    const radius = (120 - 150 * level).toFixed(1);
+    if (vz.style.getPropertyValue('--r') !== radius) vz.style.setProperty('--r', radius);
+    if (view) setStyle(view, 'filter', level > 0.002 ? `grayscale(${Math.min(1, level * 1.4).toFixed(2)}) brightness(${(1 - 0.45 * level).toFixed(2)})` : '');
     audio.setMuffle(level);
   }
   function zenTeleport() { // wake up on a road just outside the area, facing away from it
