@@ -271,6 +271,22 @@ The full JavaScript runner with Chrome, the production build and the asset compi
 
 The follow-on asset migration records per-family source and compiled data changes, geometry equivalence and the newer production size comparison. [Small asset inventory](SMALL-ASSET-INVENTORY.md)
 
+## Follow-on profile, traffic geometry and fare consolidation
+
+The facade, fence and delivery parcel callers use the existing binary lookup of frozen compiled definitions. That removes three scans and 149 source bytes. The facade and fence profile fixtures and street collectible and mission suites passed. The compiler reported the same 256 definitions and catalog digest.
+
+The traffic part emitter now handles both fixed and translated geometry for bus seating and passengers, the Ape loudspeaker, and horse-drawn vehicles. The shared implementation removes a function, eight lines and 139 JavaScript bytes. Geometry buffers and existing traffic snapshots matched, and all 21 traffic presets and 490 player rigs passed.
+
+Taxi, urgent and night fares share their price formula with delivery, Wanderer and Festino jobs, using the existing rates. Tip rounding is shared at the same calculation boundary. The mission changes saved 126 JavaScript bytes. The old and current arithmetic matched in 120,000 comparisons. Mission engine and gameplay data checks passed.
+
+Street crossings and prop placement use the same ordered road junction extraction. The manifest sweep checked 1,122 tiles, 15,358 junctions and 971 side-street crossings against the previous buffers and ordering. The full prop comparison matched 10,217 instances across 11 tiles.
+
+The full tile event passes the prepared junctions to the prop job when both consume the same road array. The streamed job releases the handoff once generation takes ownership. Standalone generation and consumers with different road arrays calculate their own junctions. Chrome confirmed reuse in four live prop jobs near Quattro Canti and three near Mondello in touch mode. Across the 886 eligible paved tiles, this avoids a second pass over 18,490 drivable road records and 103,001 point visits when both consumers run at full detail.
+
+Relative to `fe5306f`, the integrated source saves 60 runtime JavaScript bytes and adds 17 lines. Build `cc75bf6f61` is 361 app bytes smaller raw and 323 bytes larger at gzip level 9. The operation counts measure duplicated work avoided. This cycle has no paired browser timings for CPU, GPU or memory.
+
+The production file comparison matched all 1,123 world files and the core binary by SHA-256, as well as the hashes of all 51 compiled landmark definitions. The dependency audit found zero violations or cycles across 572 modules. The Python suite passed 87 cases with one optional skip.
+
 ## Instrumentation already available
 
 | Scope | Existing probe | Interpretation |
