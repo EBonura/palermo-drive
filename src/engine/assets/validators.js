@@ -1,4 +1,5 @@
 import { validateModel, validateModelReferences } from '../../geometry/composition-schema.js';
+import { compileGarageAssembly, GARAGE_BAKE_ASSEMBLY } from '../../vehicles/garage-furnishings-schema.js';
 import { validateBuildingProfile } from '../../building-profile.js';
 import { DRIVER_PROFILE_ID, validateDriverProfile, validatePedestrianCast } from '../../../assets/peds/people.js';
 import { validateFenceProfile } from '../../fence-profile.js';
@@ -17,8 +18,7 @@ import { validateSeededWaste } from '../../props/seeded-waste.js';
 import { validateVegetation, validateSpeciesDistribution } from '../../props/vegetation-schema.js';
 import { validateParkedVehicle } from '../../props/parked-vehicles.js';
 import { validateDecoratedProp } from '../../props/decorated-props.js';
-import { PUB_FRONT_GENERATOR, validatePubFront, validateSupermarketSigns } from './commerce-schema.js';
-import { FOOD_VENDOR_GENERATOR, validateFoodVendor } from './food-vendor-schema.js';
+import { FOOD_VENDOR_GENERATOR, PUB_FRONT_GENERATOR, validateFoodVendor, validatePubFront, validateSupermarketSigns } from './commerce-schema.js';
 import { validateSignageProfile } from '../../signage/profile-schema.js';
 import { validateMarineFleet } from '../../sea-model-schema.js';
 import { isRecord as record, isPositive as positive, isBoolean, isCollisionCircle, hasOwn, isFiniteTuple, isHexColor,
@@ -170,6 +170,11 @@ export const assetValidators = {
     }
   },
   component(def, fail) {
+    if (def.generator === GARAGE_BAKE_ASSEMBLY) {
+      fields(def, [...common, 'assemblies', 'groups'], 'definition', fail);
+      compileGarageAssembly(def, fail);
+      return;
+    }
     if (isArchitectureGenerator(def.generator)) {
       fields(def, [...common, 'profile', 'parameters', 'anchors'], 'definition', fail);
       validateModel(def, fail);

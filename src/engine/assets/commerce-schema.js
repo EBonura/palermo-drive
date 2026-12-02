@@ -1,4 +1,4 @@
-import { hasOwn, isBoolean, isFiniteTuple, isHexColor, isPositive, isRecord, isUnitInterval, optionalField, safeIntegerRange, validateFields } from './validation.js';
+import { checkedFields, hasOwn, isBoolean, isFiniteTuple, isHexColor, isPositive, isRecord, isUnitInterval, optionalField, safeIntegerRange, validateFields } from './validation.js';
 
 export const SUPERMARKET_SIGNS_ID = 'supermarket-signs';
 export const supermarketSignOrder = ['conad', 'sisa', 'lidl', 'deco', 'ard', 'eurospin', 'famila', 'penny',
@@ -56,6 +56,10 @@ const checks = {
   frame: {},
 };
 const dimensionsByShape = { box: [3, 0], cone: [2, 1], sphere: [1, 2], cylinder: [3, 1] };
+function primitiveDimensions(values, [dimensions, subdivisions]) {
+  return Array.isArray(values) && values.length === dimensions + subdivisions &&
+    values.slice(0, dimensions).every(positive) && values.slice(dimensions).every(segments);
+}
 
 export function validatePubFront(definition, fail) {
   validateFields(definition, ['id', 'category', 'schemaVersion', 'generator', 'dependencies', 'parts'], 'definition', fail);
@@ -73,9 +77,7 @@ export function validatePubFront(definition, fail) {
       if (!valid(part[key])) fail(path + '.' + key, 'invalid pub front part value');
     }
     if (part.kind === 'mesh') {
-      const [count, detail] = dimensionsByShape[part.geometry];
-      if (part.dimensions.length !== count + detail || !part.dimensions.slice(0, count).every(positive) ||
-        !part.dimensions.slice(count).every(segments)) fail(path + '.dimensions', 'invalid geometry profile');
+      if (!primitiveDimensions(part.dimensions, dimensionsByShape[part.geometry])) fail(path + '.dimensions', 'invalid geometry profile');
     }
     if (part.kind === 'quad' && part.options) {
       const { basic, alpha, rough, offset, glow, ry, name } = part.options;
@@ -86,4 +88,83 @@ export function validatePubFront(definition, fail) {
         (name !== undefined && !['doorway', 'shutter'].includes(name))) fail(path + '.options', 'invalid material or placement options');
     }
   });
+}
+
+export const FOOD_VENDOR_GENERATOR = 'food-vendor';
+const vendorFields = checkedFields('invalid food vendor field');
+const vendorPrimitives = { box: dimensionsByShape.box, plane: [2, 0], cylinder: dimensionsByShape.cylinder, sphere: dimensionsByShape.sphere };
+const vendorPoint = value => position(value, 3);
+const vendorParts = value => Array.isArray(value) && value.length > 0 && value.length <= 120;
+const vendorColors = value => Array.isArray(value) && value.length > 0 && value.length <= 8 && value.every(isHexColor);
+const vendorFootprint = value => position(value, 4) && value[0] < value[2] && value[1] < value[3];
+const vendorText = value => typeof value === 'string' && value.length > 0 && value.length <= 80;
+const vendorSign = value => Array.isArray(value) && value.length === 3 && vendorText(value[0]);
+const vendorMaterial = {
+  kind: value => value === 'standard' || value === 'basic', color: optional(isHexColor),
+  roughness: optional(isUnitInterval), metalness: optional(isUnitInterval), opacity: optional(isUnitInterval),
+  transparent: optionalBoolean, vertexColors: optionalBoolean, doubleSided: optionalBoolean,
+};
+
+export function validateFoodVendor(definition, fail) {
+  validateFields(definition, ['id', 'category', 'schemaVersion', 'generator', 'dependencies', 'materials', 'grill', 'kiosk'], 'definition', fail);
+  const { materials, grill, kiosk } = definition;
+  if (definition.id !== 'mission-food-vendors') fail('id', 'expected mission-food-vendors');
+  if (definition.dependencies?.length) fail('dependencies', 'expected local material profiles');
+  if (!isRecord(materials)) fail('materials', 'expected material definitions');
+  for (const [name, profile] of Object.entries(materials)) {
+    vendorFields(profile, vendorMaterial, 'materials.' + name, fail);
+    if (!profile.color && !profile.vertexColors) fail('materials.' + name, 'expected a color or vertex colors');
+    if (profile.kind === 'basic' && (profile.roughness !== undefined || profile.metalness !== undefined)) {
+      fail('materials.' + name, 'basic materials do not support roughness or metalness');
+    }
+  }
+  for (const key of ['coal', 'skewer', 'accent']) if (!hasOwn(materials, key)) fail('materials.' + key, 'missing runtime material');
+  vendorFields(grill, { footprint: vendorFootprint, parts: vendorParts, variants: isRecord, canopy: isRecord }, 'grill', fail);
+  vendorFields(kiosk, { footprint: vendorFootprint, parts: vendorParts, granita: vendorParts, cornetti: vendorParts, shutter: isRecord,
+    sign: value => vendorSign(value) && vendorText(value[1]) && isHexColor(value[2]),
+  }, 'kiosk', fail);
+  vendorFields(grill.canopy, {
+    size: value => Array.isArray(value) && value.length === 5 && value.slice(0, 2).every(positive) &&
+      segments(value[2]) && safeIntegerRange(1, 16)(value[3]) && isBoolean(value[4]),
+    colors: value => vendorColors(value) && value.length === 2,
+  }, 'grill.canopy', fail);
+  vendorFields(grill.variants, { stigghiola: isRecord, pollanche: isRecord }, 'grill.variants', fail);
+  for (const [id, variant] of Object.entries(grill.variants)) {
+    const path = 'grill.variants.' + id;
+    vendorFields(variant, { sign: value => vendorSign(value) && isHexColor(value[1]) && safeIntegerRange(8, 120)(value[2]), food: isRecord }, path, fail);
+    vendorFields(variant.food, { size: value => primitiveDimensions(value, vendorPrimitives.cylinder), count: safeIntegerRange(1, 100),
+      at: vendorPoint, step: positive, palette: vendorColors }, path + '.food', fail);
+  }
+
+  function parts(handles, recipe, path, required, depth = 0) {
+    for (const kind of required) if (recipe.filter(part => part?.kind === kind).length !== 1) fail(path, 'expected one ' + kind + ' component');
+    recipe.forEach((part, index) => {
+      const current = path + '.' + index, kind = part?.kind;
+      if (kind === 'food' || kind === 'filling') {
+        vendorFields(part, { kind: value => required.includes(value) }, current, fail);
+        return;
+      }
+      const material = value => hasOwn(materials, value) || (kind === 'plane' && value === 'sign');
+      const fields = hasOwn(vendorPrimitives, kind) ? { size: values => primitiveDimensions(values, vendorPrimitives[kind]), material } :
+        kind === 'group' && depth < 2 ? { parts: vendorParts } :
+        kind === 'canopy' && required.includes(kind) ? { material } :
+        kind === 'glow' && required.includes(kind) ? {} : null;
+      if (!fields) fail(current + '.kind', 'unknown component');
+      vendorFields(part, { kind: value => value === kind, at: vendorPoint, rotation: optional(vendorPoint),
+        scale: optional(value => size(value, 3)), shadow: optionalBoolean, handle: optional(vendorText), ...fields }, current, fail);
+      if (part.handle) {
+        if (handles.has(part.handle)) fail(current + '.handle', 'duplicate handle');
+        handles.add(part.handle);
+      }
+      if (kind === 'group') parts(handles, part.parts, current + '.parts', [], depth + 1);
+    });
+    return handles;
+  }
+  const grillHandles = parts(new Set(), grill.parts, 'grill.parts', ['food', 'glow', 'canopy']);
+  const kioskHandles = parts(new Set(), kiosk.parts, 'kiosk.parts', ['filling']);
+  if (!grillHandles.has('coal') || !grillHandles.has('glow')) fail('grill.parts', 'expected coal and glow handles');
+  if (!kioskHandles.has('lamp')) fail('kiosk.parts', 'expected a lamp handle');
+  if (!parts(new Set(), [kiosk.shutter], 'kiosk.shutter', []).has('shutter')) fail('kiosk.shutter', 'expected a shutter handle');
+  parts(new Set(kioskHandles), kiosk.granita, 'kiosk.granita', []);
+  parts(new Set(kioskHandles), kiosk.cornetti, 'kiosk.cornetti', []);
 }
