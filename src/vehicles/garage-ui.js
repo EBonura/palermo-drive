@@ -7,11 +7,10 @@
 //   Driver  "Il tuo autista" (from step 1): make the person who drives the lapa, from the Universal LPC layers (src/driver-compose.js, loaded when the screen opens); src/driver.js keeps and shows it.
 // Every base keeps its own setup (src/garage.js). Money comes from fares ("Turisti affamati" credits src/garage.js).
 // Test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon&gfix (still camera) &gnight / &gday (the workshop's light); &gstep=driver&gtab=clothes opens the driver screen (&gdrv=rnd: a random driver)
-import { Component, UI, setPressed, buttonMarkup, actionMarkup } from '../ui/components.js';
+import { Component, UI, setPressed } from '../ui/components.js';
 import { vp } from '../viewport.js';
 import { driver } from './driver.js';
 import { garage, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery } from './garage.js';
-import { esc } from '../esc.js';
 import { sfx } from '../sfx.js';
 import { formatWallet } from '../wallet-hud.js';
 
@@ -55,129 +54,6 @@ export function writeName(name) {
   try { window.dispatchEvent(new CustomEvent('pd-name')); } catch (e) { /* ignore */ }   // src/online/online.js re-reads the store
 }
 
-const CSS = `
-.pd-garage { width: min(calc(var(--vw, 1vw) * 54), 520px); }
-.gx-root { display: flex; flex-direction: column; gap: clamp(6px, calc(var(--vh, 1vh) * 1.5), 12px); min-height: 0; flex: 1 1 auto; }
-.gx-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: clamp(30px, calc(var(--vh, 1vh) * 6.4), 44px); }
-.gx-ttl { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.gx-ttl .pd-h { font-size: clamp(21px, calc(var(--vh, 1vh) * 5), 34px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gx-crumb { font: 600 clamp(10px, calc(var(--vh, 1vh) * 2.2), 13px)/1 var(--pd-cond); letter-spacing: .24em; text-transform: uppercase; color: var(--pd-amber); white-space: nowrap; }
-.gx-crumb.pop { color: #fff; }
-.gx-cash { flex: 0 0 auto; font: 700 clamp(17px, calc(var(--vh, 1vh) * 3.8), 24px)/1 var(--pd-cond); letter-spacing: .08em; color: var(--pd-amber); background: rgba(255,255,255,.08); padding: 5px 10px; border-radius: 3px; box-shadow: inset 0 0 0 2px rgba(245,169,201,.35); white-space: nowrap; }
-.gx-cash.neg { color: #ff5a4a; box-shadow: inset 0 0 0 2px rgba(255,90,74,.6); }   /* in debt (src/garage.js charge) */
-.gx-name { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 4px; }
-.gx-name[hidden] { display: none; }
-.gx-name label { flex: 0 0 auto; font: 700 clamp(12px, calc(var(--vh, 1vh) * 2.8), 17px)/1 var(--pd-cond); letter-spacing: .16em; text-transform: uppercase; color: var(--pd-amber); }
-.gx-name input { flex: 1 1 auto; min-width: 0; box-sizing: border-box; height: clamp(34px, calc(var(--vh, 1vh) * 7.4), 46px); padding: 0 12px; border: 0; border-radius: 3px; outline: none; color: #fff; background: rgba(0,0,0,.4); box-shadow: inset 0 0 0 2px rgba(255,255,255,.32); font: 700 18px/1 var(--pd-cond); letter-spacing: .06em; }   /* 16px at least, or iOS zooms the page when the field takes focus */
-.gx-name input::placeholder { color: rgba(255,255,255,.5); font-weight: 600; }
-.gx-name input:focus { box-shadow: inset 0 0 0 2px var(--pd-amber); background: rgba(0,0,0,.55); }
-.gx-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: clamp(6px, calc(var(--vh, 1vh) * 1.5), 12px); }
-.gx-main[hidden], .gx-tabs[hidden] { display: none; }
-
-/* step 1: the bases and the detail card */
-.gx-bases { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(5px, calc(var(--vh, 1vh) * 1.3), 9px) clamp(5px, calc(var(--vw, 1vw) * 1), 9px); padding: 2px 10px 2px 8px; flex: 0 0 auto; }
-.gx-bases .gx-base { min-height: clamp(42px, calc(var(--vh, 1vh) * 9), 58px); padding: 4px 4px; flex-direction: column; justify-content: center; align-items: stretch; font-size: clamp(12px, calc(var(--vh, 1vh) * 2.9), 17px); }
-.gx-bases .gx-base > .pd-in { padding-left: 4px; gap: 3px; align-items: center; text-align: center; }
-.gx-base .pd-l1 { line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.gx-base .gx-sub { font: 600 clamp(10px, calc(var(--vh, 1vh) * 2.2), 13px)/1 var(--pd-cond); letter-spacing: .1em; color: var(--pd-amber); }
-.gx-base[aria-pressed=true] .gx-sub { color: var(--pd-ink); }
-.gx-base.gx-lock { opacity: .88; }
-.gx-detail { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: clamp(4px, calc(var(--vh, 1vh) * 1.1), 9px); padding: clamp(6px, calc(var(--vh, 1vh) * 1.5), 12px) clamp(10px, calc(var(--vh, 1vh) * 2), 16px) clamp(6px, calc(var(--vh, 1vh) * 1.4), 12px); background: rgba(255,255,255,.06); border-radius: 4px; box-shadow: inset 0 0 0 2px rgba(245,169,201,.22); }
-.gx-dh { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.gx-dname { font: 400 clamp(20px, calc(var(--vh, 1vh) * 4.8), 32px)/1 var(--pd-race); letter-spacing: .05em; text-transform: uppercase; color: #fff; text-shadow: 0 0 14px rgba(232,85,154,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gx-dtag { flex: 0 0 auto; font: 700 clamp(15px, calc(var(--vh, 1vh) * 3.4), 22px)/1 var(--pd-cond); letter-spacing: .08em; color: var(--pd-amber); text-transform: uppercase; }
-.gx-ddesc { font: 400 clamp(12px, calc(var(--vh, 1vh) * 2.7), 16px)/1.28 var(--pd-sans); color: rgba(255,255,255,.88); }
-.gx-stats { display: flex; flex-direction: column; gap: clamp(3px, calc(var(--vh, 1vh) * .9), 7px); margin-top: auto; }
-.gx-stat { display: grid; grid-template-columns: clamp(78px, calc(var(--vh, 1vh) * 17), 118px) 1fr; align-items: center; gap: 8px; font: 700 clamp(11px, calc(var(--vh, 1vh) * 2.5), 15px)/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; color: var(--pd-amber); }
-.gx-bar { display: flex; gap: 3px; }
-.gx-bar i { flex: 1; height: clamp(7px, calc(var(--vh, 1vh) * 1.7), 11px); background: rgba(255,255,255,.17); transform: skewX(-11deg); }
-.gx-bar i.on { background: linear-gradient(90deg, var(--pd-pink), var(--pd-amber)); box-shadow: 0 0 8px rgba(232,85,154,.5); }
-
-/* step 2: category tabs, sections of options */
-.gx-tabs { display: flex; gap: 4px; flex-wrap: wrap; flex: 0 0 auto; padding: 0 6px 0 4px; }
-.gx-tabs .pd-segb { flex: 0 0 auto; min-height: clamp(30px, calc(var(--vh, 1vh) * 6.4), 40px); padding: 0 clamp(8px, calc(var(--vh, 1vh) * 1.6), 13px); font-size: clamp(12px, calc(var(--vh, 1vh) * 2.9), 17px); }
-.gx-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 2px 10px 4px 8px; touch-action: pan-y; scrollbar-width: thin; display: flex; flex-direction: column; gap: clamp(5px, calc(var(--vh, 1vh) * 1.3), 10px); }
-.gx-sec { display: flex; flex-direction: column; gap: clamp(4px, calc(var(--vh, 1vh) * 1), 7px); flex: 0 0 auto; }
-.gx-sh { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: clamp(22px, calc(var(--vh, 1vh) * 4.6), 30px); }
-.gx-sn { font: 700 clamp(12px, calc(var(--vh, 1vh) * 2.8), 17px)/1 var(--pd-cond); letter-spacing: .16em; text-transform: uppercase; color: var(--pd-amber); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gx-sn small { margin-left: 8px; font-weight: 600; letter-spacing: .1em; color: #fff; opacity: .85; }
-.gx-stock { flex: 0 0 auto; min-height: clamp(22px, calc(var(--vh, 1vh) * 4.6), 30px); padding: 0 10px; border: 0; border-radius: 3px; cursor: pointer; color: #fff; font: 700 clamp(11px, calc(var(--vh, 1vh) * 2.5), 15px)/1 var(--pd-cond); letter-spacing: .12em; text-transform: uppercase; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 2px rgba(255,255,255,.2); transform: skewX(-11deg); touch-action: manipulation; -webkit-appearance: none; appearance: none; }
-.gx-stock > span { display: block; transform: skewX(11deg); white-space: nowrap; }
-.gx-stock[aria-pressed=true] { background: linear-gradient(90deg, var(--pd-pink), var(--pd-amber)); color: var(--pd-ink); box-shadow: inset 0 0 0 2px rgba(255,255,255,.65); }
-@media (hover: hover) { .gx-stock:hover { background: rgba(255,255,255,.24); } .gx-stock[aria-pressed=true]:hover { background: linear-gradient(90deg, var(--pd-pink), var(--pd-amber)); } }
-.gx-stock:focus { outline: none; }
-.pd-kb .gx-stock:focus { outline: 3px solid #fff; outline-offset: 2px; }
-.gx-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(5px, calc(var(--vh, 1vh) * 1.2), 9px) clamp(5px, calc(var(--vw, 1vw) * 1), 9px); }
-.gx-grid .gx-card { min-height: clamp(44px, calc(var(--vh, 1vh) * 9.4), 62px); padding: 5px 4px 5px 4px; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 2px; font-size: clamp(12px, calc(var(--vh, 1vh) * 2.8), 16px); }
-.gx-grid .gx-card > .pd-in { padding-left: 10px; gap: 0; flex: 1 1 auto; justify-content: center; }
-.gx-card .pd-l1 { white-space: normal; line-height: 1.04; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.gx-card .gx-tag { align-self: flex-end; padding-right: 8px; transform: skewX(11deg); font: 700 clamp(11px, calc(var(--vh, 1vh) * 2.5), 15px)/1 var(--pd-cond); letter-spacing: .06em; color: var(--pd-amber); }
-.gx-card[aria-pressed=true] .gx-tag { color: var(--pd-ink); }
-.gx-card.gx-lock .gx-tag { color: #fff; opacity: .9; }
-.gx-card.gx-pend { box-shadow: inset 0 0 0 2px #fff, 0 0 16px rgba(255,255,255,.4); }
-.gx-dot { display: inline-block; width: .8em; height: .8em; margin-right: 6px; border-radius: 50%; background: var(--dot); box-shadow: 0 0 0 2px rgba(255,255,255,.75); vertical-align: -.05em; }
-.gx-dot.rb { background: conic-gradient(#ff2f9e, #ffb020, #37ff6a, #18e6ff, #9b4dff, #ff2f9e); }
-.gx-chips { display: flex; flex-wrap: wrap; gap: clamp(5px, calc(var(--vh, 1vh) * 1.2), 8px); }
-.gx-chip { position: relative; width: clamp(30px, calc(var(--vh, 1vh) * 7), 40px); height: clamp(30px, calc(var(--vh, 1vh) * 7), 40px); padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: var(--sw); box-shadow: 0 0 0 2px rgba(255,255,255,.35), 0 2px 6px rgba(0,0,0,.4); touch-action: manipulation; -webkit-appearance: none; appearance: none; transition: transform .1s, box-shadow .1s; }
-.gx-chip[aria-pressed=true] { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--pd-pink), 0 0 14px rgba(232,85,154,.7); transform: scale(1.04); }
-.gx-chip.none { background: repeating-linear-gradient(135deg, #2a1c23 0 5px, #3d2a34 5px 10px); }
-.gx-chip.none::after { content: ''; position: absolute; left: 50%; top: 14%; bottom: 14%; width: 3px; margin-left: -1.5px; background: #fff; opacity: .85; transform: rotate(40deg); border-radius: 2px; }
-@media (hover: hover) { .gx-chip:hover { transform: scale(1.12); box-shadow: 0 0 0 3px #fff, 0 0 14px rgba(255,255,255,.5); } }
-.gx-chip:focus { outline: none; }
-.pd-kb .gx-chip:focus { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--pd-orange), 0 0 16px rgba(255,255,255,.6); transform: scale(1.1); }
-
-/* footer */
-.gx-foot { display: flex; gap: 10px; flex: 0 0 auto; align-items: stretch; }
-.gx-foot .pd-btn { width: auto; flex: 0 0 auto; min-width: 0; min-height: clamp(38px, calc(var(--vh, 1vh) * 8.4), 52px); }
-.gx-foot .gx-go { flex: 1 1 auto; }
-.gx-foot .pd-btn.drive.sm { min-height: clamp(38px, calc(var(--vh, 1vh) * 8.4), 52px); }
-.gx-need { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 0 10px; border-radius: 3px; background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 2px rgba(255,255,255,.18); font: 600 clamp(12px, calc(var(--vh, 1vh) * 2.8), 17px)/1.1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.8); text-align: center; }
-.gx-need b { color: var(--pd-amber); margin-left: .4em; }
-.gx-need.gx-nope { background: rgba(255,70,70,.28); box-shadow: inset 0 0 0 2px #ff5a5a, 0 0 18px rgba(255,70,70,.55); color: #fff; animation: gx-shake .5s ease-in-out; }   /* a try to buy what the wallet cannot pay: the box goes red and shakes */
-.gx-need.gx-nope b { color: #fff; }
-@keyframes gx-shake { 0%, 100% { transform: translateX(0); } 15% { transform: translateX(-8px); } 35% { transform: translateX(7px); } 55% { transform: translateX(-5px); } 75% { transform: translateX(3px); } }
-@media (prefers-reduced-motion: reduce) { .gx-need.gx-nope { animation: none; } }
-.gx-need.earn { font-size: clamp(11px, calc(var(--vh, 1vh) * 2.4), 14px); }
-
-@media (max-height: 460px) {
-  .pd-garage { gap: 5px; padding-top: 8px; padding-bottom: 8px; width: min(calc(var(--vw, 1vw) * 54), 470px); }
-  .gx-root { gap: 5px; }
-  .gx-main { gap: 5px; }
-  .gx-head { min-height: 30px; }
-  .gx-name input { height: 34px; }
-  .gx-ttl .pd-h { font-size: 22px; }
-  .gx-crumb { font-size: 10px; letter-spacing: .2em; }
-  .gx-cash { font-size: 17px; padding: 4px 8px; }
-  .gx-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; scrollbar-width: none; padding-bottom: 2px; }
-  .gx-tabs::-webkit-scrollbar { display: none; }
-  .gx-tabs .pd-segb { min-height: 32px; font-size: 14px; padding: 0 9px; }
-  .gx-bases .gx-base { min-height: 38px; font-size: 13px; }
-  .gx-bases { gap: 5px 6px; }
-  .gx-detail { padding: 6px 10px; gap: 4px; }
-  .gx-dname { font-size: 21px; } .gx-dtag { font-size: 16px; }
-  .gx-ddesc { font-size: 12px; line-height: 1.22; }
-  .gx-stat { grid-template-columns: 88px 1fr; font-size: 11px; } .gx-bar i { height: 7px; }
-  .gx-stats { gap: 3px; }
-  .gx-grid .gx-card { min-height: 42px; font-size: 13px; }
-  .gx-card .gx-tag { font-size: 12px; }
-  .gx-sec { gap: 3px; } .gx-sh, .gx-stock { min-height: 22px; }
-  .gx-chip { width: 33px; height: 33px; }
-  .gx-chips { gap: 7px; }
-  .gx-foot .pd-btn { min-height: 38px; }
-}
-@media (max-aspect-ratio: 1/1) { .pd-garage { width: min(calc(var(--vw, 1vw) * 94), 520px); } }
-@media (max-height: 260px) { .gx-m3 .gx-port { display: none; } }   /* a landscape phone with its keyboard open: the name field, the tabs and the options stay, the portraits make room */
-/* the driver screen */
-.gx-port { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; padding: 4px 8px; background: rgba(255,255,255,.06); border-radius: 4px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.12); }
-.gx-port canvas { height: clamp(66px, calc(var(--vh, 1vh) * 17), 118px); width: auto; image-rendering: pixelated; }
-.gx-wait { padding: 18px 4px; text-align: center; font: 700 clamp(13px, calc(var(--vh, 1vh) * 3), 18px)/1.2 var(--pd-cond); letter-spacing: .16em; text-transform: uppercase; color: var(--pd-amber); }
-.gx-foot.f3 .pd-btn { flex: 1 1 0; min-width: 0; padding-left: 2px; padding-right: 2px; }
-.gx-foot.f3 .pd-l1 { font-size: clamp(12px, calc(var(--vh, 1vh) * 2.9), 17px); }
-.gx-foot.f3 .gx-go, .gx-foot.f3 .gx-need { flex: 1.5 1 0; }
-.gx-foot.f3 .gx-need { font-size: clamp(11px, calc(var(--vh, 1vh) * 2.5), 15px); }
-html.pd-in-garage .tc { visibility: hidden !important; }   /* the street HUD and the touch pads belong to the street */
-`;
-
 // camera focus for the category being browsed: where to look from
 const FOCUS = {
   wheels: { mode: 'side', d: 5.4, h: 1.1, ly: 0.4 }, stance: { mode: 'side', d: 5.2, h: 0.8, ly: 0.4 }, trim: { mode: 'orbit', d: 6.4, h: 1.7, ly: 0.7 },
@@ -186,7 +62,6 @@ const FOCUS = {
 };
 
 export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
-  const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
   const root = screen.querySelector('.gx-root'), card = screen.querySelector('.pd-garage');
   scene.setPanel(() => card ? card.offsetWidth * vp.z : 0);   // (the panel is laid out on the virtual screen of src/viewport.js; the scene works in real pixels)
   scene.setInput(screen, card);                          // drag to turn round the vehicle, pinch or wheel to zoom; not over the panel   // the scene frames the vehicle in the space left of the panel
@@ -238,70 +113,97 @@ let wantDriver = false;
     const b = elBody().querySelector('.gx-body'); if (b) b.scrollTop = sc;
     if (fk) { const el = [...root.querySelectorAll('[data-gx]')].find(e => e.dataset.gx === fk); if (el && el !== document.activeElement) el.focus({ preventScroll: true }); }
   }
+  function element(tag, classes, ...content) {
+    const node = document.createElement(tag);
+    if (classes) node.className = classes;
+    if (content.length === 1 && typeof content[0] === 'string') node.textContent = content[0];
+    else if (content.length) node.append(...content);
+    return node;
+  }
+  function action(classes, key, selected, ...content) {
+    const button = UI.button().element;
+    button.className = classes;
+    button.append(...content);
+    button.dataset.nav = '';
+    button.dataset.gx = key;
+    if (selected !== undefined) setPressed(button, selected);
+    return button;
+  }
+  function menuButton(classes, key, selected, label, ...detail) {
+    return action('pd-btn sm' + (classes ? ' ' + classes : ''), key, selected,
+      element('span', 'pd-in', element('span', 'pd-l1', label), ...detail));
+  }
   function paintHead() {
-    const v = vehicleById(sel);
-    const crumb = popT > 0 ? `<span class="gx-crumb pop">${esc(popMsg)}</span>` : `<span class="gx-crumb">${step === 3 ? esc(tr('who')) : `${esc(tr('step'))} ${step} / 2`}</span>`;
-    elHead.innerHTML = `<div class="gx-ttl"><h2 class="pd-h">${esc(step === 1 ? tr('pick') : step === 3 ? tr('driver') : baseName(v))}</h2>${crumb}</div><div class="gx-cash${garage.cash < 0 ? ' neg' : ''}">${formatWallet(garage.cash)}</div>`;
+    const title = step === 1 ? tr('pick') : step === 3 ? tr('driver') : baseName(vehicleById(sel));
+    const crumb = popT > 0 ? popMsg : step === 3 ? tr('who') : tr('step') + ' ' + step + ' / 2';
+    elHead.replaceChildren(element('div', 'gx-ttl', element('h2', 'pd-h', title),
+      element('span', popT > 0 ? 'gx-crumb pop' : 'gx-crumb', crumb)),
+      element('div', garage.cash < 0 ? 'gx-cash neg' : 'gx-cash', formatWallet(garage.cash)));
   }
   function paintBases() {
-    elM1.innerHTML = `<div class="gx-bases">${ORDER.map(id => {
-      const v = vehicleById(id), own = garage.ownsVehicle(id), use = garage.type === id;
-      return actionMarkup(`pd-liv gx-base${own ? '' : ' gx-lock'}`, `data-gx="base:${id}" aria-pressed="${sel === id}"`, `<span class="pd-in"><span class="pd-l1">${esc(shortName(v))}</span><span class="gx-sub">${own ? (use ? '✓' : esc(tr('mine'))) : formatWallet(v.price)}</span></span>`);
-    }).join('')}</div><div class="gx-detail"></div>`;
+    const bases = ORDER.map(id => {
+      const v = vehicleById(id), own = garage.ownsVehicle(id);
+      const detail = own ? (garage.type === id ? '✓' : tr('mine')) : formatWallet(v.price);
+      return menuButton(own ? 'pd-liv gx-base' : 'pd-liv gx-base gx-lock', 'base:' + id, sel === id,
+        shortName(v), element('span', 'gx-sub', detail));
+    });
+    elM1.replaceChildren(element('div', 'gx-bases', ...bases), element('div', 'gx-detail'));
     paintDetail();
   }
   function paintDetail() {
-    const d = elM1.querySelector('.gx-detail'); if (!d) return;
+    const detail = elM1.querySelector('.gx-detail'); if (!detail) return;
     const v = vehicleById(sel), own = garage.ownsVehicle(sel);
     const tag = own ? (garage.type === sel ? tr('inUse') + ' ✓' : tr('mine')) : formatWallet(v.price);
-    const bar = n => `<span class="gx-bar">${Array.from({ length: 10 }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
-    d.innerHTML = `<div class="gx-dh"><span class="gx-dname">${esc(baseName(v))}</span><span class="gx-dtag">${esc(tag)}</span></div>
-      <div class="gx-ddesc">${esc(li() === 0 ? v.desc_it : v.desc_en)}</div>
-      <div class="gx-stats">${[['speed', 0], ['accel', 1], ['grip', 2]].map(([k, i]) => `<div class="gx-stat"><span>${esc(tr(k))}</span>${bar(v.stats[i])}</div>`).join('')}</div>`;
+    const stats = ['speed', 'accel', 'grip'].map((key, index) => {
+      const blocks = Array.from({ length: 10 }, (_, i) => element('i', i < v.stats[index] ? 'on' : ''));
+      return element('div', 'gx-stat', element('span', '', tr(key)), element('span', 'gx-bar', ...blocks));
+    });
+    detail.replaceChildren(element('div', 'gx-dh', element('span', 'gx-dname', baseName(v)), element('span', 'gx-dtag', tag)),
+      element('div', 'gx-ddesc', li() === 0 ? v.desc_it : v.desc_en), element('div', 'gx-stats', ...stats));
     for (const b of elM1.querySelectorAll('.gx-base')) setPressed(b, b.dataset.gx === 'base:' + sel);
   }
   const DTABS = [['body', 'tBody'], ['hair', 'tHair'], ['head', 'tHead'], ['clothes', 'tClothes']];
   function paintTabs() {
-    if (step === 3) { elTabs.innerHTML = DTABS.map(([id, k]) => `<button class="pd-segb" data-nav data-gx="dtab:${id}" aria-pressed="${D.tab === id}" type="button"><span>${esc(tr(k))}</span></button>`).join(''); return; }
+    const tab = (key, selected, label) => action('pd-segb', key, selected, element('span', '', label));
+    if (step === 3) { elTabs.replaceChildren(...DTABS.map(([id, key]) => tab('dtab:' + id, D.tab === id, tr(key)))); return; }
     const cats = categoriesFor(sel);
     if (!cats.some(c => c.id === cat)) cat = 'paint';
-    elTabs.innerHTML = cats.map(c => `<button class="pd-segb" data-nav data-gx="tab:${c.id}" aria-pressed="${cat === c.id}" type="button"><span>${esc(nm(c))}</span></button>`).join('');
+    elTabs.replaceChildren(...cats.map(c => tab('tab:' + c.id, cat === c.id, nm(c))));
     const on = elTabs.querySelector('[aria-pressed=true]'); if (on && on.scrollIntoView && elTabs.scrollWidth > elTabs.clientWidth) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
-  // the colour tab: presets, then a body colour and a details colour from the palette
   function paintColour() {
-    const list = LIVERIES[sel] || [], cur = garage.liveryOf(sel), cu = parseLivery(cur);
-    const hex = c => c.replace('#', '').toLowerCase();
-    const bodyHex = cu ? hex(cu.body) : null, trimHex = cu && cu.trim ? hex(cu.trim) : null;
-    const chip = (key, color, label, on, extra = '') => `<button class="gx-chip${extra}" data-nav data-gx="${key}" data-name="${esc(label)}" aria-pressed="${on}" aria-label="${esc(label)}" title="${esc(label)}" style="--sw:${esc(color)}" type="button"></button>`;
-    const palName = c => { const p = PALETTE.find(x => x.color === c); return p ? nm(p) : ''; };
-    const byId = ids => ids.map(id => PALETTE.find(p => p.id === id)).filter(Boolean);
-    const bodyPal = byId(BODY_IDS), trimPal = byId(TRIM_IDS);
-    const presetName = cu ? '' : (list.find(l => l.id === cur) ? nm(list.find(l => l.id === cur)) : '');
-    return `<div class="gx-sec"><div class="gx-sh"><span class="gx-sn">${esc(tr('livery'))}<small data-def="${esc(presetName)}">${esc(presetName)}</small></span></div>
-        <div class="gx-chips">${list.map(l => chip('liv:' + l.id, l.color, nm(l), !cu && cur === l.id)).join('')}</div></div>
-      <div class="gx-sec"><div class="gx-sh"><span class="gx-sn">${esc(tr('body'))}<small data-def="${esc(bodyHex ? palName('#' + bodyHex) : '')}">${esc(bodyHex ? palName('#' + bodyHex) : '')}</small></span></div>
-        <div class="gx-chips">${bodyPal.map(p => chip('bd:' + hex(p.color), p.color, nm(p), !!cu && bodyHex === hex(p.color))).join('')}</div></div>
-      <div class="gx-sec"><div class="gx-sh"><span class="gx-sn">${esc(tr('trim'))}<small data-def="${esc(trimHex ? palName('#' + trimHex) : (cu ? tr('auto') : ''))}">${esc(trimHex ? palName('#' + trimHex) : (cu ? tr('auto') : ''))}</small></span></div>
-        <div class="gx-chips">${chip('tr:', '#2a1c23', tr('auto'), !!cu && !trimHex, ' none')}${trimPal.map(p => chip('tr:' + hex(p.color), p.color, nm(p), !!cu && trimHex === hex(p.color))).join('')}</div></div>`;
+    const list = LIVERIES[sel] || [], cur = garage.liveryOf(sel), custom = parseLivery(cur);
+    const hex = color => color.replace('#', '').toLowerCase();
+    const bodyHex = custom ? hex(custom.body) : null, trimHex = custom?.trim ? hex(custom.trim) : null;
+    const palName = color => { const match = PALETTE.find(p => p.color === '#' + color); return match ? nm(match) : ''; };
+    const palette = (ids, key, chosen) => ids.map(id => PALETTE.find(p => p.id === id)).filter(Boolean).map(p => ({
+      action: key + hex(p.color), color: p.color, label: nm(p), selected: !!custom && chosen === hex(p.color),
+    }));
+    const section = (key, hint, choices) => choiceSection({ title: tr(key), hint, value: true, choices, chips: true, swatchRow: true });
+    const preset = custom ? null : list.find(l => l.id === cur);
+    return [section('livery', preset ? nm(preset) : '', list.map(l => ({
+      action: 'liv:' + l.id, color: l.color, label: nm(l), selected: !custom && cur === l.id,
+    }))), section('body', bodyHex ? palName(bodyHex) : '', palette(BODY_IDS, 'bd:', bodyHex)),
+    section('trim', trimHex ? palName(trimHex) : custom ? tr('auto') : '', [
+      { action: 'tr:', color: '#2a1c23', label: tr('auto'), selected: !!custom && !trimHex, none: true },
+      ...palette(TRIM_IDS, 'tr:', trimHex),
+    ])];
   }
+
   // Shared section and choice renderers keep garage parts and driver options on the
   // same component path. The garage controller still owns every selection and price.
-  function choiceSection({ title, hint, value, stock, choices, chips = false }) {
-    const section = UI.section().element; section.className = 'gx-sec';
+  function choiceSection({ title, hint, value, stock, choices, chips = false, swatchRow = false }) {
+    const section = (swatchRow ? UI.box() : UI.section()).element; section.className = 'gx-sec';
     const head = document.createElement('div'); head.className = 'gx-sh';
     const name = document.createElement('span'); name.className = 'gx-sn'; name.textContent = title;
     if (hint !== undefined) { const small = document.createElement('small'); small.textContent = hint; if (value) small.dataset.def = hint; name.append(small); }
     head.append(name);
-    if (stock) {
-      const button = UI.button().element; button.className = 'gx-stock'; button.dataset.nav = ''; button.dataset.gx = stock.action;
-      setPressed(button, stock.selected); const label = document.createElement('span'); label.textContent = stock.label; button.append(label); head.append(button);
-    }
+    if (stock) head.append(action('gx-stock', stock.action, stock.selected, element('span', '', stock.label)));
     const list = UI.gridList().element; list.className = chips ? 'gx-chips' : 'gx-grid';
     for (const option of choices) {
-      const button = UI.button().element; button.dataset.nav = ''; button.dataset.gx = option.action; setPressed(button, option.selected);
+      const button = action('', option.action, option.selected);
       if (chips) {
-        button.className = 'gx-chip'; button.dataset.name = option.label; button.setAttribute('aria-label', option.label); button.title = option.label; button.style.setProperty('--sw', option.color);
+        button.className = option.none ? 'gx-chip none' : 'gx-chip'; button.dataset.name = option.label; button.setAttribute('aria-label', option.label); button.title = option.label; button.style.setProperty('--sw', option.color);
       } else {
         button.className = `pd-btn sm pd-liv gx-card${option.locked ? ' gx-lock' : ''}${option.pending ? ' gx-pend' : ''}`;
         const inner = document.createElement('span'); inner.className = 'pd-in'; const label = document.createElement('span'); label.className = 'pd-l1';
@@ -372,35 +274,36 @@ let wantDriver = false;
   function randomDrv() { if (!D.dc || !D.M) return; D.spec = D.dc.randomSpec(); paintAll(); composeDriver(); }
   function originalDrv() { driver.clear(); D.spec = null; D.idle = null; flash(tr('orig') + ' ✓'); toStep(1); }   // back to the default driver; the next visit starts again from the default person
   function paintBody() {
-    if (step === 3) { elM3.innerHTML = '<div class="gx-port"><canvas width="192" height="64"></canvas></div><div class="gx-body"></div>'; elM3.querySelector('.gx-body').append(...paintDriver()); drawPortrait(); return; }
+    const body = element('div', 'gx-body');
+    if (step === 3) {
+      const portrait = element('canvas'); portrait.width = 192; portrait.height = 64;
+      elM3.replaceChildren(element('div', 'gx-port', portrait), body);
+      body.append(...paintDriver()); drawPortrait(); return;
+    }
     const c = categoriesFor(sel).find(x => x.id === cat) || categoriesFor(sel)[0];
-    elM2.innerHTML = '<div class="gx-body"></div>';
-    const body = elM2.firstElementChild; if (c.paint) body.innerHTML = paintColour(); else body.append(...paintParts(c));
+    elM2.replaceChildren(body);
+    body.append(...(c.paint ? paintColour() : paintParts(c)));
   }
   function paintFoot() {
-    const back = buttonMarkup(null, 'data-gx="back"', `${esc(step === 1 ? tr('back') : '◀ ' + tr('vehicles'))}`);
-    const drv = buttonMarkup(null, 'data-gx="driver"', esc(tr('driverBtn')));
-    let main = '';
+    const button = (key, label) => menuButton('', key, undefined, label);
+    const primary = (key, label) => menuButton('drive gx-go', key, undefined, label);
+    const back = button('back', step === 1 ? tr('back') : '◀ ' + tr('vehicles'));
+    const done = () => primary('done', tr('done') + ' ✓');
+    const purchase = (key, price) => garage.cash >= price ? primary(key, tr('buy') + ' · ' + formatWallet(price))
+      : element('div', 'gx-need', tr('need'), element('b', '', formatWallet(price - garage.cash)));
+    elFoot.className = 'gx-foot f3';
     if (step === 3) {
-      elFoot.className = 'gx-foot f3'; elFoot.innerHTML = back
-        + buttonMarkup(null, 'data-gx="drrnd"', esc(tr('random')))
-        + buttonMarkup(null, 'data-gx="drorig"', esc(tr('orig')))
-        + buttonMarkup('drive gx-go', 'data-gx="done"', `${esc(tr('done'))} ✓`);
+      elFoot.replaceChildren(back, button('drrnd', tr('random')), button('drorig', tr('orig')), done());
       return;
     }
     if (step === 1) {
-      const v = vehicleById(sel);
-      if (garage.ownsVehicle(sel)) main = buttonMarkup('drive gx-go', 'data-gx="next"', `${esc(tr('next'))} ▶`);
-      else if (garage.cash >= v.price) main = buttonMarkup('drive gx-go', 'data-gx="buyv"', `${esc(tr('buy'))} · ${formatWallet(v.price)}`);
-      else main = `<div class="gx-need">${esc(tr('need'))}<b>${formatWallet(v.price - garage.cash)}</b></div>`;
-    } else if (pending) {
-      const price = garage.partPrice(pending.part, pending.id);
-      if (garage.cash >= price) main = buttonMarkup('drive gx-go', 'data-gx="buyp"', `${esc(tr('buy'))} · ${formatWallet(price)}`);
-      else main = `<div class="gx-need">${esc(tr('need'))}<b>${formatWallet(price - garage.cash)}</b></div>`;
-    } else main = buttonMarkup('drive gx-go', 'data-gx="done"', `${esc(tr('done'))} ✓`);
-    const rnd = buttonMarkup(null, 'data-gx="rndlook"', `${esc(tr('random'))}`);
-    elFoot.className = 'gx-foot f3'; elFoot.innerHTML = back + (step === 1 ? drv : rnd) + main;
+      const main = garage.ownsVehicle(sel) ? primary('next', tr('next') + ' ▶') : purchase('buyv', vehicleById(sel).price);
+      elFoot.replaceChildren(back, button('driver', tr('driverBtn')), main);
+      return;
+    }
+    elFoot.replaceChildren(back, button('rndlook', tr('random')), pending ? purchase('buyp', garage.partPrice(pending.part, pending.id)) : done());
   }
+
   function paintAll() {
     keep(() => {
       elTabs.hidden = step === 1; elM1.hidden = step !== 1; elM2.hidden = step !== 2; elM3.hidden = step !== 3;
