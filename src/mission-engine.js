@@ -7,8 +7,15 @@ import MISSION_OBJECTIVE_SCHEMA from '../assets/gameplay/mission-objectives.json
 export { MISSION_OBJECTIVE_SCHEMA };
 
 const VALID_STATES = new Set(MISSION_OBJECTIVE_SCHEMA.states);
+const RUNNING_STATES = new Set(['starting', 'active', 'paused']);
+const DISTANCE_OBJECTIVES = new Set(['reach-location', 'deliver-item', 'return-to-start', 'timed-objective']);
 const OBJECTIVE_TYPES = MISSION_OBJECTIVE_SCHEMA.objectiveTypes;
 const REWARD_PRESETS = MISSION_OBJECTIVE_SCHEMA.rewardPresets;
+const OBJECTIVE_EVENTS = new Map([
+  ['collect', { type: 'collect-item', payloadKey: 'itemId' }],
+  ['interact', { type: 'complete-interaction', payloadKey: 'interactionId', flag: 'interacted' }],
+  ['deliver', { type: 'deliver-item', payloadKey: 'itemId', flag: 'delivered' }],
+]);
 
 function isValidPoint(point) {
   return Boolean(point && Number.isFinite(point.x) && Number.isFinite(point.z));
@@ -146,6 +153,7 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete 
   let activeMission = null;
   let lastRemainingTime = null;
   let disposed = false;
+  const isRunning = () => !disposed && activeMission && RUNNING_STATES.has(state);
 
   function transition(nextState, reason = null, missionForEvent = activeMission) {
     if (!VALID_STATES.has(nextState)) {
@@ -191,6 +199,13 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete 
     return normalized;
   }
 
+  function endMission(mission, nextState, reason, remainingTime = mission.remainingTime) {
+    lastRemainingTime = remainingTime;
+    activeMission = null;
+    transition(nextState, reason, mission);
+    return true;
+  }
+
   function completeMission() {
     if (disposed || state !== 'active' || !activeMission) return false;
     const mission = activeMission;
@@ -201,10 +216,7 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete 
         wallet.add(payout);
       }
     }
-    lastRemainingTime = mission.remainingTime;
-    activeMission = null;
-    transition('completed', 'objectives-complete', mission);
-    return true;
+    return endMission(mission, 'completed', 'objectives-complete');
   }
 
   function completeCurrentObjective() {
@@ -238,9 +250,7 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete 
       throw new Error(`Unknown mission: "${id}"`);
     }
 
-    if (activeMission && (state === 'starting' || state === 'active' || state === 'paused')) {
-      cancel('replaced');
-    }
+    if (isRunning()) cancel('replaced');
 
     const runtimeMission = {
       id: def.id,
@@ -293,18 +303,11 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete 
   }
 
   function cancel(reason = 'cancelled') {
-    if (disposed || !activeMission) return false;
-    if (state !== 'starting' && state !== 'active' && state !== 'paused') return false;
-    const mission = activeMission;
-    activeMission = null;
-    lastRemainingTime = null;
-    transition('cancelled', reason, mission);
-    return true;
+    return isRunning() ? endMission(activeMission, 'cancelled', reason, null) : false;
   }
 
   function fail(reason = 'failed') {
-    if (disposed || !activeMission) return false;
-    if (state !== 'starting' && state !== 'active' && state !== 'paused') return false;
+    if (!isRunning()) return false;
     const mission = activeMission;
     if (!mission.penaltyApplied && mission.penalty > 0) {
       mission.penaltyApplied = true;
@@ -314,10 +317,7 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete 
         wallet.add(-mission.penalty);
       }
     }
-    lastRemainingTime = mission.remainingTime;
-    activeMission = null;
-    transition('failed', reason, mission);
-    return true;
+    return endMission(mission, 'failed', reason);
   }
 
   function recordEvent(eventType, payload = {}) {
@@ -325,38 +325,22 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete 
     const obj = activeMission.objectives[activeMission.currentObjectiveIndex];
     if (!obj || obj.completed) return false;
 
-    if (eventType === 'collect' && (obj.type === 'collect-item' || obj.type === 'timed-objective')) {
-      if (obj.itemId && payload?.itemId && payload.itemId !== obj.itemId) return false;
+    const event = OBJECTIVE_EVENTS.get(eventType);
+    if (!event || (obj.type !== event.type && obj.type !== 'timed-objective')) return false;
+    const { payloadKey, flag } = event;
+    if (obj[payloadKey] && payload?.[payloadKey] && payload[payloadKey] !== obj[payloadKey]) return false;
+    if (flag) {
+      obj[flag] = true;
+      obj.progress = 1;
+    } else {
       const amount = Number.isFinite(payload?.amount)
         ? payload.amount
         : (Number.isFinite(payload?.count) ? payload.count : 1);
       if (amount <= 0) return false;
       obj.progress = Math.min(obj.requiredCount, obj.progress + amount);
-      if (obj.progress >= obj.requiredCount) {
-        completeCurrentObjective();
-      }
-      return true;
     }
-
-    if (eventType === 'interact' && (obj.type === 'complete-interaction' || obj.type === 'timed-objective')) {
-      if (obj.interactionId && payload?.interactionId && payload.interactionId !== obj.interactionId) {
-        return false;
-      }
-      obj.interacted = true;
-      obj.progress = 1;
-      completeCurrentObjective();
-      return true;
-    }
-
-    if (eventType === 'deliver' && (obj.type === 'deliver-item' || obj.type === 'timed-objective')) {
-      if (obj.itemId && payload?.itemId && payload.itemId !== obj.itemId) return false;
-      obj.delivered = true;
-      obj.progress = 1;
-      completeCurrentObjective();
-      return true;
-    }
-
-    return false;
+    if (flag || obj.progress >= obj.requiredCount) completeCurrentObjective();
+    return true;
   }
 
   function step(dt, context = {}) {
@@ -394,22 +378,12 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete 
       }
     }
 
-    if (obj.type === 'reach-location' || obj.type === 'deliver-item') {
-      if (pos && obj.target && distanceXZ(pos, obj.target) <= obj.distanceThreshold) {
-        obj.progress = 1;
-        completeCurrentObjective();
-      }
-    } else if (obj.type === 'return-to-start') {
-      const target = obj.target || activeMission.startOrigin;
-      if (pos && target && distanceXZ(pos, target) <= obj.distanceThreshold) {
-        obj.progress = 1;
-        completeCurrentObjective();
-      }
-    } else if (obj.type === 'timed-objective') {
-      if (context?.completed === true) {
+    if (DISTANCE_OBJECTIVES.has(obj.type)) {
+      const target = obj.type === 'return-to-start' ? obj.target || activeMission.startOrigin : obj.target;
+      if (obj.type === 'timed-objective' && context?.completed === true) {
         obj.progress = obj.requiredCount;
         completeCurrentObjective();
-      } else if (pos && obj.target && distanceXZ(pos, obj.target) <= obj.distanceThreshold) {
+      } else if (pos && target && distanceXZ(pos, target) <= obj.distanceThreshold) {
         obj.progress = 1;
         completeCurrentObjective();
       }
@@ -438,9 +412,7 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete 
   }
 
   function getActiveMission() {
-    if (disposed || !activeMission) return null;
-    if (state !== 'starting' && state !== 'active' && state !== 'paused') return null;
-    return snapshotMission(activeMission);
+    return isRunning() ? snapshotMission(activeMission) : null;
   }
 
   function getRemainingTime() {
@@ -451,9 +423,7 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete 
 
   function dispose() {
     if (disposed) return;
-    if (activeMission && (state === 'starting' || state === 'active' || state === 'paused')) {
-      cancel('disposed');
-    }
+    if (isRunning()) cancel('disposed');
     registry.clear();
     activeMission = null;
     lastRemainingTime = null;

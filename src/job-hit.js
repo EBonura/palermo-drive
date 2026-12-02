@@ -2,7 +2,7 @@ import { resultCard } from './hud.js';
 import { createMissionEngine } from './mission-engine.js';
 // The hit job (a job module of the director, docs/missions-director.md): a shady character rings and wants N people knocked over in a time limit. "Prendi tot persone di petto."
 // Nobody to meet, so the offer is instant: it starts the moment the call is answered, wherever the lapa is. The count is the police's own 'pd-chaos' of kind 'knock' (src/police.js
-// sends one for each person sent flying, already thinned there), so the loose 0.25 euro a hit (src/hit-pay.js) is still paid on top while the job runs.
+// sends one for each person sent flying, already thinned there), so the loose 0.25 euro a hit (src/wallet-hud.js) is still paid on top while the job runs.
 //   N is 5 to 10 people at random, the time is about 6 s each plus a margin (JITTER scales it a little at random); the pay is PER_HEAD euro each plus BASE, 35 to 60 euro in all,
 //   shown on the card and paid in full by X.addFare when the last one goes down (it is final euro, not multiplied by PAY_X: the card says what the wallet gets). Time out: nothing.
 //   Offered only where there are people: pedestrians.near() counts the crowd within CROWD_R metres of the lapa (the crowd only exists around the camera, so this is "right here"),

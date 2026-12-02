@@ -9,7 +9,7 @@ import { createMissionEngine } from './mission-engine.js';
 //     the nitro (car.nosOn) NITRO per second                                                  people and cars hit ('pd-chaos', any kind)  HIT each
 //     scraping a wall (car.scrape, src/vehicle-sphere.js, in m/s of wall contact) SCRAPE per second over SCRAPE_V        quiet: DRAIN per second
 //   FULL METER: failed, and the quarter wakes up: the job sends the neighbourhood score of src/danger.js over its hunt limit with a big 'pd-chaos' of kind 'wall' (nothing pays for
-//   that kind in src/hit-pay.js), once the event is over; the HUD of the quarter then runs the hunt and the picciotti come as for any damage done there. That is the public way
+//   that kind in src/wallet-hud.js), once the event is over; the HUD of the quarter then runs the hunt and the picciotti come as for any damage done there. That is the public way
 //   src/danger.js offers (it listens to pd-chaos), no private call is needed.
 //   ARRIVING: inside the ring (destBeacon) and stopped for HOLD seconds: paid PAY_BASE + the distance / PAY_PER_M euro, rounded to 5. It is the best paid job per minute (the
 //   speed limit makes it slow and a mistake costs the pay and the quarter). Time limit: LIMIT_BASE seconds plus LIMIT_PER_M seconds a metre. The slot's leash covers the line from
