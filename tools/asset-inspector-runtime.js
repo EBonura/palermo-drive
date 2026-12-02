@@ -113,7 +113,10 @@ export async function buildRuntimePreview(definition, look) {
   }
   if (definition.generator === 'collectible-mesh') {
     const { buildCollectible } = await import('../src/item-art.js');
-    const geometry = buildCollectible(definition), material = new THREE.MeshBasicMaterial({ vertexColors: true });
+    const geometry = buildCollectible(definition);
+    const material = definition.category === 'component'
+      ? new THREE.MeshStandardMaterial({ vertexColors: true, ...definition.surface })
+      : new THREE.MeshBasicMaterial({ vertexColors: true });
     const root = new THREE.Mesh(geometry, material);
     root.updateMatrixWorld(true);
     return { root, tree: snapshotObject(root, definition.id), walls: [], dispose: () => { geometry.dispose(); material.dispose(); } };

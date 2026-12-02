@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { entries } from './engine/assets/compiled.js';
+import { paintGeometry } from './geometry/mesh-builder.js';
 
 const shapes = { box: THREE.BoxGeometry, cone: THREE.ConeGeometry, cylinder: THREE.CylinderGeometry,
   icosahedron: THREE.IcosahedronGeometry, sphere: THREE.SphereGeometry, torus: THREE.TorusGeometry };
@@ -15,16 +16,10 @@ const plate = r => [
 ];
 
 function makePart({ shape, size, transform = [], color }, offset, palette) {
-  let geometry = new shapes[shape](...size);
+  const geometry = new shapes[shape](...size);
   for (const [operation, ...args] of transform) geometry[methods[operation]](...args);
   if (offset) geometry.translate(...offset);
-  if (geometry.index) geometry = geometry.toNonIndexed();
-  geometry.deleteAttribute('uv');
-  const c = new THREE.Color(palette?.[color] ?? color), normal = geometry.attributes.normal;
-  const colors = new THREE.Float32BufferAttribute(normal.count * 3, 3);
-  for (let i = 0; i < normal.count; i++) colors.setXYZ(i, c.r, c.g, c.b);
-  geometry.setAttribute('color', colors);
-  return geometry;
+  return paintGeometry(THREE, geometry, palette?.[color] ?? color);
 }
 
 function scatteredPositions({ count, radius, height, cone }, random) {
@@ -75,7 +70,7 @@ export function buildCollectible({ parts, lift, scale, seed, palette, lit = true
       color.setXYZ(i, Math.min(1, color.getX(i) * brightness), Math.min(1, color.getY(i) * brightness), Math.min(1, color.getZ(i) * brightness));
     }
   }
-  return geometry.translate(0, lift, 0).scale(scale, scale, scale);
+  return lift === undefined ? geometry : geometry.translate(0, lift, 0).scale(scale, scale, scale);
 }
 
 const prefix = 'collectible-';

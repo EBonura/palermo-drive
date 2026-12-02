@@ -176,6 +176,17 @@ export const assetValidators = {
     }
   },
   component(def, fail) {
+    if (def.generator === 'collectible-mesh') {
+      fields(def, [...common, 'parts', 'lit', 'surface'], 'definition', fail);
+      if (def.lit !== false) fail('lit', 'expected unbaked colors for a lit surface');
+      fields(def.surface, ['metalness', 'roughness'], 'surface', fail);
+      for (const key of ['metalness', 'roughness']) {
+        if (!isUnitInterval(def.surface[key])) fail('surface.' + key, 'expected a value between zero and one');
+      }
+      if (!Array.isArray(def.parts) || !def.parts.length) fail('parts', 'expected a nonempty vertex-colored assembly');
+      def.parts.forEach((part, index) => validateCollectiblePart(part, 'parts.' + index, fail));
+      return;
+    }
     if (def.generator === GARAGE_BAKE_ASSEMBLY) {
       fields(def, [...common, 'assemblies', 'groups'], 'definition', fail);
       compileGarageAssembly(def, fail);
