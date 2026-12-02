@@ -27,12 +27,12 @@ assert.equal(active.size, 84);
 
 const shared = buildParkedModels();
 let builds = 0;
-const colliders = registerParkedVehicles(catalog.registry, () => { builds++; return shared; }, buildParametricTrafficGeometry, (id, geometry, paint) => {
+const colliders = registerParkedVehicles(catalog.registry, () => { builds++; return shared; }, (id, geometry, paint) => {
   if (Object.hasOwn(shared, id)) assert.equal(geometry, shared[id]);
   assert.ok(geometry.getAttribute('tint'));
   assert.equal(paint, 'traffic-paint');
   register(id, geometry);
-});
+}, buildParametricTrafficGeometry);
 assert.equal(builds, 1);
 assert.deepEqual([...active].filter(id => previous.includes(id)).sort(), previous);
 assert.equal(active.size, 94, 'all historical and parametric models register exactly once');

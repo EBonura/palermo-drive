@@ -59,9 +59,9 @@ const MB = createMeshBuilder(THREE);
 // ------------------------------------------------------------------ models
 const MODELS = {}; // name -> { geo, mat: 'std'|'dbl', tint }
 const furniture = createFurnitureCatalog(assetEntries);
-const parkedColliders = registerParkedVehicles(furniture.registry, buildParkedModels, buildParametricTrafficGeometry, (model, geo) => {
+const parkedColliders = registerParkedVehicles(furniture.registry, buildParkedModels, (model, geo) => {
   MODELS[model] = { geo, mat: 'veh', tint: true };
-});
+}, buildParametricTrafficGeometry);
 furniture.register(MB, C, (key, geo, material) => {
   MODELS[key] = { geo, mat: material.surface ?? (material.detailShading ? 'tree' : material.dbl ? 'dbl' : 'std'), tint: material.tint, base: key.split(':')[0] };
 });

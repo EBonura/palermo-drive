@@ -38,8 +38,8 @@ validateParkedVehicle.references = ({ dependencies = [], model }, get, fail) => 
   }
 };
 
-/** Register both traffic geometry families using their stable world model IDs. */
-export function registerParkedVehicles(registry, buildParkedModels, buildFamily, register) {
+/** Register catalog models, plus procedural families when the caller uses them. */
+export function registerParkedVehicles(registry, buildParkedModels, register, buildFamily) {
   const geometries = buildParkedModels();
   const colliders = {};
   function install(id, geometry, collider, paint = 'traffic-paint') {
@@ -51,6 +51,7 @@ export function registerParkedVehicles(registry, buildParkedModels, buildFamily,
     const asset = registry.get('parked-' + model);
     install(model, geometries[asset.model], asset.collider, asset.appearance);
   }
+  if (!buildFamily) return colliders;
   for (const { id, width, length } of families) {
     const offset = Math.max(0, length / 2 - width / 2), radius = width / 2;
     install(id, buildFamily(id), { kind: 'park', c: [[0, offset, radius], [0, -offset, radius]], m: 1.1, thr: 4, L: length, W: width });

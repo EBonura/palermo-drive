@@ -8,7 +8,7 @@ const models = new Map();
 const legacy = new Set(['panda', 'punto', 'smart', 'van']);
 const registry = { get: id => ({ model: id.slice(7), collider: {}, appearance: 'traffic-paint' }) };
 const specs = registerParkedVehicles(registry, () => Object.fromEntries([...legacy].map(id => [id, {}])),
-  buildParametricTrafficGeometry, (id, geometry) => { if (!legacy.has(id)) models.set(id, geometry); });
+  (id, geometry) => { if (!legacy.has(id)) models.set(id, geometry); }, buildParametricTrafficGeometry);
 assert.equal(models.size, 6);
 for (const [id, geometry] of models) {
   assert.ok(geometry.attributes.position.count > 0, id);
