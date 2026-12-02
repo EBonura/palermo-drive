@@ -132,6 +132,33 @@ SPOTS.push(
   ['Villabate (Corso Vittorio Emanuele)', 38.0779382, 13.441592],
 );
 SPOTS.push(['Discarica di Bellolampo (la strada di servizio)', 38.1448135, 13.2798741]);   // the bend of the service road where the track to the pit of the landfill mission leaves it (src/event-places.js DUMP)
+// One start in each neighbourhood of the start picker that had none within 1.2 km, on a named drivable road vertex of the world tiles close to its centre (the street names are the tiles' own), after the points above so no earlier number moves.
+SPOTS.push(
+  ['Altarello (Via Altarello)', 38.1098859, 13.3248704],
+  ['Baida (Piazza Baida)', 38.1141604, 13.2963169],
+  ['Boccadifalco (Via Boccadifalco)', 38.1085425, 13.3069445],
+  ['Borgo Nuovo (Largo Cefalù)', 38.1284122, 13.294925],
+  ['Passo di Rigano (Via Casalini)', 38.1262121, 13.3134949],
+  ['Uditore (Via Uditore)', 38.1315206, 13.3241602],
+  ['Cruillas (Via Andrea D\'Antoni)', 38.142608, 13.3200064],
+  ['Inserra (Via Inserra)', 38.1535995, 13.3011854],
+  ['Cardillo (Via Luigi Di Barca)', 38.1746037, 13.3003051],
+  ['Zen (Via Senocrate di Agrigento)', 38.180919, 13.317007],
+  ['Tommaso Natale (Piazza Tommaso Natale)', 38.1895756, 13.2867191],
+  ['Partanna (Via Partanna Mondello)', 38.1963279, 13.3108231],
+  ['Valdesi (Viale Italia)', 38.1958159, 13.3309481],
+  ['Addaura (Lungomare Cristoforo Colombo)', 38.1886384, 13.3514601],
+  ['Villagrazia (Via Agnetta)', 38.0785335, 13.3355221],
+  ['Molara (Via Molara)', 38.0813469, 13.310532],
+  ['Falsomiele (Largo Emilio Segre)', 38.0895485, 13.3571233],
+  ['Chiavelli (Via Belmonte Chiavelli)', 38.0826406, 13.3679645],
+  ['Brancaccio (Via Brancaccio)', 38.0952785, 13.3833271],
+  ['Ciaculli (Via Ciaculli)', 38.0786447, 13.4014871],
+  ['Roccella (Corso dei Mille)', 38.0921141, 13.4110643],
+  ['Bandita (Via Bandita)', 38.0975365, 13.4167253],
+  ['Acqua dei Corsari (Via Corselli ai Corsari)', 38.0918427, 13.4303969],
+  ['Croce Verde (Via Ciaculli)', 38.0695557, 13.4175119],
+);
 
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('view');
