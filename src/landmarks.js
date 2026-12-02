@@ -34,7 +34,7 @@ function mkTex(w, h, draw) { return { make() {
 function defMat(key, map, texM, opts = {}) {
   if (MATS[key]) { MATS[key].texM = texM; return; }
   const hasMaker = !!(map && map.make);
-  MATS[key] = { maker: hasMaker ? map : null, map: hasMaker ? null : map, mat: null, refs: 0, texM, opts };
+  MATS[key] = { maker: hasMaker ? map : null, map: hasMaker ? map.make() : map, mat: null, refs: 0, texM, opts };
   BINS[key] = [];
 }
 function acquireMat(key) {
