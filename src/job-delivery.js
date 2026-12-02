@@ -14,7 +14,7 @@ import { clamp } from './math.js';
 import * as THREE from 'three';
 import { formatClock, missionDistance, resultCard } from './hud.js';
 import { createMissionEngine } from './mission-engine.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { deliveryParcel } from './item-art.js';
 import { JOBS, KIND_COLOR, createMissionSlot } from './event-calls.js';
 import { showMissionTarget, hideMissionTarget } from './route-guide.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
@@ -41,16 +41,6 @@ export const DELIVERY_SHOPS = FOOD_PLACES.map(p => p.id).filter(id => !HUNT_PLAC
 
 
 const fill = (s, o) => s.replace('{items}', o.items).replace('{shop}', o.shop).replace('{dest}', o.dest);
-
-// the parcel: a Tekkamancia box with the place's own colours on it, one geometry, vertex colours (the shapes of src/event-hunts.js are not exported, so a box and a tray)
-function parcelGeo(c0, c1) {
-  const part = (w, h, d, x, y, z, hex) => {
-    let g = new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed(); g.deleteAttribute('uv'); g.deleteAttribute('normal');
-    const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; }
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
-  };
-  return mergeGeometries([part(0.9, 0.62, 0.8, 0, 0.31, 0, COL), part(0.94, 0.07, 0.84, 0, 0.62, 0, '#0b3a34'), part(0.5, 0.1, 0.42, 0.05, 0.71, 0, c0), part(0.38, 0.07, 0.3, 0.05, 0.79, 0, c1), part(0.9, 0.1, 0.02, 0, 0.3, 0.41, '#ffffff')]);
-}
 
 export default function setup(X) {
   const { car, T, hud, eur, speed, say, groundAt, pedestrians } = X;
@@ -130,7 +120,7 @@ export default function setup(X) {
     start(slot) {
       const q = slot.quoted || (() => { const dest = customer(slot) || tribunale(), d = Math.hypot(dest.x - slot.x, dest.z - slot.z); return { dest, d, len: d * ROAD_K, pay: pay(d * ROAD_K) }; })();
       slot.quoted = null;
-      const it = ITEMS[slot.item], g = parcelGeo(it.c[0], it.c[1]), m = new THREE.MeshBasicMaterial({ vertexColors: true }), mesh = new THREE.Mesh(g, m);
+      const g = deliveryParcel(ITEMS[slot.item].c), m = new THREE.MeshBasicMaterial({ vertexColors: true }), mesh = new THREE.Mesh(g, m);
       mesh.frustumCulled = false; mesh.rotation.order = 'YXZ'; mesh.scale.setScalar(0.001); mesh.visible = true; X.scene.add(mesh);
       const limit = q.len / V_AVG + SLACK;
       run = { slot, dest: q.dest, d: q.d, len: q.len, base: q.pay, limit, left: limit, phase: 'load', t: 0, mesh, g, m, owner: slot.callers.slice(), customer: -1, marker: null, bonus: 0, total: 0, ok: false, said: false };

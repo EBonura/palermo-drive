@@ -73,7 +73,7 @@ const collectibleShapes = {
 };
 const partChecks = ['shape', 'size', 'transform', 'color'];
 
-function validateCollectiblePart(part, name, fail) {
+function validateCollectiblePart(part, name, fail, palette) {
   fields(part, partChecks, name, fail);
   if (!hasOwn(collectibleShapes, part.shape)) fail(name + '.shape', 'unknown collectible primitive');
   const { shape, size, transform, color } = part;
@@ -83,7 +83,9 @@ function validateCollectiblePart(part, name, fail) {
   if (!Array.isArray(size) || size.length !== checks.length + extra.length || ![...checks, ...extra].every((check, index) => check(size[index]))) {
     fail(name + '.size', 'invalid collectible primitive dimensions');
   }
-  if (!isHexColor(color)) fail(name + '.color', 'expected a hex color');
+  if (!isHexColor(color) && !(Number.isInteger(color) && color >= 0 && color < (palette?.length ?? 0))) {
+    fail(name + '.color', 'expected a hex color or a valid palette index');
+  }
   if (transform !== undefined && (!Array.isArray(transform) || !transform.every(operation => {
     if (!Array.isArray(operation)) return false;
     const [kind, ...args] = operation;
@@ -94,10 +96,14 @@ function validateCollectiblePart(part, name, fail) {
 }
 
 function validateCollectible(definition, fail) {
-  fields(definition, ['id', 'category', 'schemaVersion', 'generator', 'dependencies', 'parts', 'seed', 'lift', 'scale'], 'definition', fail);
-  const { id, generator, parts, seed, lift, scale } = definition;
+  fields(definition, ['id', 'category', 'schemaVersion', 'generator', 'dependencies', 'parts', 'seed', 'lift', 'scale', 'lit', 'palette'], 'definition', fail);
+  const { id, generator, parts, seed, lift, scale, lit, palette } = definition;
   if (generator !== 'collectible-mesh' || !/^collectible-[a-z]+$/.test(id)) fail('generator', 'expected a named collectible mesh');
   if (!positive(scale) || !Number.isFinite(lift)) fail('scale', 'expected a positive scale and finite lift');
+  if (lit !== undefined && !isBoolean(lit)) fail('lit', 'expected a boolean');
+  if (palette !== undefined && (!Array.isArray(palette) || !palette.length || !palette.every(isHexColor))) {
+    fail('palette', 'expected a nonempty array of hex colors');
+  }
   if (!Array.isArray(parts) || !parts.length) fail('parts', 'expected collectible parts');
   if (seed !== undefined && (!Number.isInteger(seed) || seed <= 0 || seed >= 2147483647)) fail('seed', 'expected a Park–Miller seed');
   for (const [index, recipe] of parts.entries()) {
@@ -115,8 +121,8 @@ function validateCollectible(definition, fail) {
       if (!componentCount(count) || !positive(radius) || !validSurface || seed === undefined) {
         fail(path + '.scatter', 'expected seeded placement on a plane, dome or cone');
       }
-      validateCollectiblePart(recipe.part, path + '.part', fail);
-    } else validateCollectiblePart(recipe, path, fail);
+      validateCollectiblePart(recipe.part, path + '.part', fail, palette);
+    } else validateCollectiblePart(recipe, path, fail, palette);
   }
 }
 

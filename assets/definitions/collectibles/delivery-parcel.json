@@ -1,0 +1,17 @@
+[{
+  "schemaVersion": 1,
+  "id": "collectible-delivery",
+  "category": "collectible",
+  "generator": "collectible-mesh",
+  "lift": 0,
+  "scale": 1,
+  "lit": false,
+  "palette": ["#c43c2a", "#f0d27a"],
+  "parts": [
+    {"shape":"box","size":[0.9,0.62,0.8],"transform":[["move",0,0.31,0]],"color":"#19d3b2"},
+    {"shape":"box","size":[0.94,0.07,0.84],"transform":[["move",0,0.62,0]],"color":"#0b3a34"},
+    {"shape":"box","size":[0.5,0.1,0.42],"transform":[["move",0.05,0.71,0]],"color":0},
+    {"shape":"box","size":[0.38,0.07,0.3],"transform":[["move",0.05,0.79,0]],"color":1},
+    {"shape":"box","size":[0.9,0.1,0.02],"transform":[["move",0,0.3,0.41]],"color":"#ffffff"}
+  ]
+}]

@@ -2,50 +2,12 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { createMissionEngine, MISSION_OBJECTIVE_SCHEMA } from '../../src/mission-engine.js';
 
+const three = new URL('../build/node_modules/three/', import.meta.url);
 registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier === 'three' || specifier === 'three/addons/utils/BufferGeometryUtils.js') {
-      return { url: `mock:${specifier}`, shortCircuit: true };
-    }
-    return nextResolve(specifier, context);
-  },
-  load(url, context, nextLoad) {
-    if (url === 'mock:three') {
-      return {
-        format: 'module',
-        shortCircuit: true,
-        source: `
-          export class BoxGeometry {
-            constructor() { this.attributes = { position: { count: 24 } }; }
-            translate() { return this; }
-            toNonIndexed() { return this; }
-            deleteAttribute() {}
-            setAttribute(k, v) { this.attributes[k] = v; }
-            dispose() {}
-          }
-          export class Color { constructor() { this.r = 1; this.g = 1; this.b = 1; } }
-          export class BufferAttribute { constructor(array, itemSize) { this.array = array; this.itemSize = itemSize; this.count = array.length / itemSize; } }
-          export class MeshBasicMaterial { constructor() {} dispose() {} }
-          export class Mesh {
-            constructor(g, m) {
-              this.geometry = g; this.material = m;
-              this.frustumCulled = true; this.visible = true;
-              this.rotation = { order: 'XYZ', y: 0 };
-              this.scale = { setScalar() {} };
-              this.position = { set() {} };
-            }
-          }
-        `,
-      };
-    }
-    if (url === 'mock:three/addons/utils/BufferGeometryUtils.js') {
-      return {
-        format: 'module',
-        shortCircuit: true,
-        source: `export function mergeGeometries(arr) { return { merged: arr.length, dispose() {} }; }`,
-      };
-    }
-    return nextLoad(url, context);
+  resolve(specifier, context, next) {
+    if (specifier === 'three') return next(new URL('build/three.module.js', three).href, context);
+    if (specifier.startsWith('three/addons/')) return next(new URL('examples/jsm/' + specifier.slice(13), three).href, context);
+    return next(specifier, context);
   },
 });
 

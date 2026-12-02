@@ -79,6 +79,10 @@ export function buildCollectible({ parts, lift, scale, seed, palette, lit = true
 }
 
 const prefix = 'collectible-';
-const collectibles = Object.fromEntries(entries.filter(({ definition }) => definition.category === 'collectible')
+const deliveryId = prefix + 'delivery';
+const delivery = entries.find(({ definition }) => definition.id === deliveryId);
+export const deliveryParcel = palette => buildCollectible({ ...delivery.definition, palette }).deleteAttribute('normal');
+
+const collectibles = Object.fromEntries(entries.filter(({ definition }) => definition.category === 'collectible' && definition.id !== deliveryId)
   .map(({ definition }) => [definition.id.slice(prefix.length), () => buildCollectible(definition)]));
 export const { leaf: leafArt, ...FOOD_ART } = collectibles;
