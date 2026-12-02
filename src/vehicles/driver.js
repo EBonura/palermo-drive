@@ -76,12 +76,12 @@ function save() {
 })();
 
 // ---- the billboard in the seat
-function dressTo(rig, own) {
-  const tp = rig.tpl.spec.tiltPivot, s = rig.kind === 'lapa' ? tp[1] / tricyclePivotHeight : 1;
-  const k = PX * s, w = CELL.w * k, h = CELL.h * k;
-  const at = rig.kind === 'lapa'
-    ? [0 - tp[0], tricycleSeat.y * s - (FRAME - hipRow) * k - tp[1], tricycleSeat.z * s - tp[2]] : offsets[rig.type];
-  if (!at) return;
+// position is the bottom of the cropped sprite; seat instead aligns its hip row
+// with a model-space seat anchor. Textures are shared and owned by this module.
+export function attachSeatSprite(parent, { own = false, position = null, seat = null, scale = 1 } = {}) {
+  if (!parent?.add) throw new TypeError('A parent group is required for a seat sprite');
+  const k = PX * scale, w = CELL.w * k, h = CELL.h * k;
+  const at = position || (seat ? [seat[0], seat[1] - (FRAME - hipRow) * k, seat[2]] : [0, 0, 0]);
   const geo = new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0), uv = geo.attributes.uv;
   const mat = new THREE.MeshLambertMaterial({ map: (own ? mine : stock).tex, alphaTest: 0.5 });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.position.set(...at);
@@ -95,8 +95,25 @@ function dressTo(rig, own) {
     uv.setXY(0, l, 1); uv.setXY(1, rr, 1); uv.setXY(2, l, 0); uv.setXY(3, rr, 0); uv.needsUpdate = true;
     mesh.updateMatrixWorld();
   };
-  rig.driver.add(mesh);
-  const od = rig.dispose; rig.dispose = () => { mesh.parent && mesh.parent.remove(mesh); geo.dispose(); mat.dispose(); od(); };   // the textures are shared and stay
+  parent.add(mesh);
+  let disposed = false;
+  return { mesh, dispose() {
+    if (disposed) return;
+    disposed = true;
+    mesh.removeFromParent();
+    geo.dispose();
+    mat.dispose();
+  } };
+}
+
+function dressTo(rig, own) {
+  const tp = rig.tpl.spec.tiltPivot, s = rig.kind === 'lapa' ? tp[1] / tricyclePivotHeight : 1;
+  const k = PX * s;
+  const at = rig.kind === 'lapa'
+    ? [0 - tp[0], tricycleSeat.y * s - (FRAME - hipRow) * k - tp[1], tricycleSeat.z * s - tp[2]] : offsets[rig.type];
+  if (!at) return;
+  const sprite = attachSeatSprite(rig.driver, { own, position: at, scale: s });
+  const od = rig.dispose; rig.dispose = () => { sprite.dispose(); od(); };   // shared textures stay
 }
 
 async function ensureStreetSprite() {

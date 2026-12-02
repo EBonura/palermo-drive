@@ -22,6 +22,7 @@ import { advanceWheelSpin } from './wheel-motion.js';
 import { tickShared } from './vehicle-art.js';
 import { buildVehicleModel, buildLocalRig, repaint, geoKey } from './vehicle-models.js';
 import { buildTwoWheeler, getTwoWheelerDrivingProfile, getTwoWheelModel } from './two-wheel-builder.js';
+import { attachSeatSprite } from './driver.js';
 import { attachDecalToTarget, generateVehicleAppearance } from './appearance-engine.js';
 import { createVehicleAudio } from './vehicle-audio.js';
 import { MOVING_PART_PROFILES, computeAckermannAngles, createMovingPartsController, createVehicleLightingController } from './moving-parts.js';
@@ -62,7 +63,7 @@ export function createVehicle(env) {
   // ---------- the rig: the vehicle model currently driven (rebuilt when the vehicle or a geometry part changes) ----------
   // rig.root (world position and yaw) > lean (tips or banks) > tilt (pitch, roll) > [driver, bar, wheels, parts]. See vehicle-models.js.
   let rig = null, curLook = null, savedLook = null, previewing = false, vehicleVisible = true, streetVisual = null, streetData = null, parkedPose = null;
-  let twoWheelerRig = null, twoWheelerModelId = null, twoWheelerProfile = null, twoWheelerOptions = null;
+  let twoWheelerRig = null, twoWheelerModelId = null, twoWheelerProfile = null, twoWheelerOptions = null, twoWheelerRider = null;
   const attachedDecals = [];
   let activePlateMat = null, activePlateTex = null;
   function clearAttachedDecals() {
@@ -123,6 +124,8 @@ export function createVehicle(env) {
   function dismountTwoWheeler() {
     if (!twoWheelerRig) return false;
     clearAttachedDecals();
+    twoWheelerRider?.dispose();
+    twoWheelerRider = null;
     twoWheelerRig.dispose();
     twoWheelerRig = null;
     twoWheelerModelId = null;
@@ -145,6 +148,9 @@ export function createVehicle(env) {
     twoWheelerProfile = profile;
     twoWheelerOptions = { ...options };
     const model = getTwoWheelModel(modelId);
+    if (!model.capabilities.supportsStanding && tw.riderAnchors?.seat) {
+      twoWheelerRider = attachSeatSprite(tw.lean, { own: true, seat: tw.riderAnchors.seat });
+    }
     T.nG = 1; T.cvt = true;
     T.gearV = [0, profile.maxSpeed * SS];
     T.gearA = [0, profile.accel * SS];
@@ -1193,6 +1199,7 @@ export function createVehicle(env) {
     if (twoWheelerRig) {
       twoWheelerRig.root.position.copy(g.position);
       twoWheelerRig.root.rotation.y = visualPose.th;
+      if (twoWheelerRider) twoWheelerRider.mesh.visible = !parkedPose && !previewing && vehicleVisible;
       const speed = parkedPose ? 0 : car.vf;
       const distance = speed * dt;
       const maxSteer = twoWheelerProfile?.maxSteer ?? 0.55;

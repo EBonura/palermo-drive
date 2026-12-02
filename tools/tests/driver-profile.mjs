@@ -67,7 +67,7 @@ globalThis.document = { createElement() {
   canvases.push(canvas);
   return canvas;
 } };
-const { driver } = await import('../../src/vehicles/driver.js');
+const { driver, attachSeatSprite } = await import('../../src/vehicles/driver.js');
 const { Group, PerspectiveCamera } = await import(three.href);
 driver.set(defaultFrames.sit, defaultFrames.spec, defaultFrames.idle, defaultFrames.walk);
 const frames = output.digest('hex');
@@ -89,4 +89,23 @@ assert.deepEqual(canvases.map(canvas => [canvas.width, canvas.height]), [[120, 5
 assert.equal(seats.length, 8);
 assert.equal(createHash('sha256').update(JSON.stringify({ frames, seats, save: saved.get('pd.driver') })).digest('hex'),
   '0e95e85e74c7ec9b58eb486d798b880e2cae4b90017339dfcb952a9ddeb541e0');
+// Repeated rider creation and disposal must not destroy the shared player texture.
+const parent = new Group();
+const first = attachSeatSprite(parent, { own: true, seat: [0, 0.78, -0.18] });
+const second = attachSeatSprite(parent, { own: true, seat: [0, 0.78, -0.18] });
+assert.equal(first.mesh.material.map, second.mesh.material.map);
+assert.ok(Math.abs(first.mesh.position.y - (0.78 - 17 * 0.0215)) < 1e-10);
+let textureDisposals = 0, geometryDisposals = 0, materialDisposals = 0;
+first.mesh.material.map.addEventListener('dispose', () => textureDisposals++);
+first.mesh.geometry.addEventListener('dispose', () => geometryDisposals++);
+first.mesh.material.addEventListener('dispose', () => materialDisposals++);
+first.dispose(); first.dispose();
+assert.equal(parent.children.length, 1);
+assert.deepEqual([textureDisposals, geometryDisposals, materialDisposals], [0, 1, 1]);
+second.dispose();
+const recreated = attachSeatSprite(parent, { own: true, seat: [0, 0.78, -0.18] });
+assert.equal(recreated.mesh.material.map, first.mesh.material.map);
+recreated.dispose();
+assert.equal(parent.children.length, 0);
+assert.equal(textureDisposals, 0);
 console.log('Driver LPC pixels, choices, sprite cells, seat transforms, camera UVs and saved values match the baseline.');
