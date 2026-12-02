@@ -3,6 +3,8 @@
 // controls stay usable while it is open. Everything shown is text set with textContent; nothing here is built from received data.
 //   const wheel = createWheel({ categories: [{ label, icon, items: [{ label, onPick: () => bool, tag? }] }], onClose });
 //   wheel.open() / close() / toggle() / isOpen; digits 1-8 pick on the keyboard (wired by the owner of the page).
+import { Component } from '../ui/components.js';
+
 const NS = 'http://www.w3.org/2000/svg', VB = 520, C = VB / 2, R_OUT = 250, R_IN = 78, R_TXT = 164;
 const el = (name, attrs, text) => { const e = document.createElementNS(NS, name); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
 
@@ -22,6 +24,13 @@ export function createWheel({ categories: initial, backLabel = () => 'indietro',
   const svg = el('svg', { viewBox: `0 0 ${VB} ${VB}`, width: '100%', height: '100%', role: 'menu' });
   root.appendChild(svg); document.body.appendChild(root);
   let categories = initial || [], level = null;   // level: null = categories, else the category
+  // One listener survives redraws as the wheel changes category or language.
+  new Component(svg).listen('click', e => {
+    const action = e.target.closest('.pd-online-wheel-action');
+    if (!action || !svg.contains(action)) return;
+    e.stopPropagation();
+    if (action.dataset.index === undefined) back(); else pick(Number(action.dataset.index));
+  });
 
   function draw() {
     svg.textContent = '';
@@ -29,6 +38,7 @@ export function createWheel({ categories: initial, backLabel = () => 'indietro',
     list.forEach((it, i) => {
       const a0 = i * step - step / 2 + gap, a1 = (i + 1) * step - step / 2 - gap, mid = i * step, g = el('g', { role: 'menuitem', 'aria-label': it.label });
       g.classList.add('pd-online-wheel-action');
+      g.dataset.index = i;
       g.appendChild(el('path', { d: wedgePath(a0, a1) }));
       const tx = C + R_TXT * Math.sin(mid), ty = C - R_TXT * Math.cos(mid);
       if (!level) {   // a category: its icon big, its name below
@@ -40,14 +50,12 @@ export function createWheel({ categories: initial, backLabel = () => 'indietro',
         if (it.tag) g.appendChild(el('text', { x: tx, y: y0 + lines.length * 22 + 2, 'text-anchor': 'middle', 'font-size': 15, fill: '#ffb3d4' }, it.tag));
       }
       g.appendChild(el('text', { x: C + (R_OUT - 20) * Math.sin(mid), y: C - (R_OUT - 20) * Math.cos(mid) + 6, 'text-anchor': 'middle', 'font-size': 15, fill: '#ffb3d4' }, String(i + 1)));   // the digit key
-      g.addEventListener('click', e => { e.stopPropagation(); pick(i); });
       svg.appendChild(g);
     });
     const mid = el('g', { role: 'button', 'aria-label': level ? backLabel() : closeLabel() });
     mid.classList.add('pd-online-wheel-action');
     mid.appendChild(el('circle', { cx: C, cy: C, r: R_IN - 12 }));
     mid.appendChild(el('text', { x: C, y: C + 7, 'text-anchor': 'middle', 'font-size': 20, fill: '#fff' }, level ? '‹ ' + backLabel() : '✕'));
-    mid.addEventListener('click', e => { e.stopPropagation(); back(); });
     svg.appendChild(mid);
   }
   function pick(i) {

@@ -183,7 +183,7 @@ html.pd-in-garage .pd-online { display: none !important; }
 .pd-online-wheel-action:active path { fill: var(--pd-pink); }
 
 /* Player capsule, list and messages. */
-.mpx { display: none; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 100%; }
+.mpx { --pd-online-fade: 900ms; display: none; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 100%; }
 .mpx.on { display: flex; }
 .mpx-feed { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: min(240px, 44vw); pointer-events: none; }
 .mpx-line { box-sizing: border-box; max-width: 100%; padding: 4px 10px 4px 8px; border-radius: 12px; border-left: 3px solid #e8559a; background: rgba(13,7,10,.8); box-shadow: 0 2px 10px rgba(0,0,0,.3);
