@@ -488,7 +488,7 @@ export function createVehicle(env) {
   let nosShown = -1, overShown = -1, nosHidden = true;
 
   // ---------- camera ----------
-  const camState = { mode: 0, init: false, pos: new THREE.Vector3() };
+  const camState = { mode: 0, init: false, pos: new THREE.Vector3(), lookY: 0, lookLag: false };
   const camClear = createCameraClear({ scene, groundY });
   const cam = { pull: 1, ang: 0, fov: baseFov, trauma: 0, kick: 0, mom: 0, nosEnv: 0, roll: 0, t: 0, lastNosId: 0, lastHit: 0, look: new THREE.Vector3(), up: new THREE.Vector3() };
   function wallHit(x0, z0, x1, z1) {
@@ -551,9 +551,15 @@ export function createVehicle(env) {
     const hi = car.flying ? sstep(0, 25, car.agl) : 0;   // up in the air the camera backs off a little, to show the city under the wings
     const dist = dist0 + (m < 2 ? sp01 * 1.8 + cam.nosEnv * 0.7 + hi * 3.5 + cam.mom * 7 : 0);   // cam.mom: a scripted moment (api.camMoment) backs the camera off
     const dx = car.x - f.x * dist, dz = car.z - f.z * dist, dy = gy + h + (m < 2 ? sp01 * 0.5 + hi * 1.6 + cam.mom * 4 : 0);
-    if (!camState.init) { camState.pos.set(dx, dy, dz); camState.init = true; }
+    if (!camState.init) { camState.pos.set(dx, dy, dz); camState.lookY = gy + T.camH; camState.lookLag = false; camState.init = true; }
     const kh = 1 - Math.exp(-(m === 3 ? 3 : 22) * dt), kv = 1 - Math.exp(-(m === 3 ? 3 : 6) * dt);
     camState.pos.x += (dx - camState.pos.x) * kh; camState.pos.z += (dz - camState.pos.z) * kh; camState.pos.y += (dy - camState.pos.y) * kv;
+    // the height looked at: in the air it trails the climb as the camera's own height does, so a tap of VOLA moves the view up or down as a whole and does not tip it (the camera
+    // lagging while the point it looks at jumped swung the view about 1 m and 4 degrees at each press or release, 2 Dec 2026); after landing it catches up the same way, then
+    // follows the car at once on the ground as before
+    const lyT = gy + T.camH;
+    if (car.flying && m !== 3) camState.lookLag = true; else if (Math.abs(lyT - camState.lookY) < 0.02 || m === 3) camState.lookLag = false;
+    camState.lookY = camState.lookLag ? camState.lookY + (lyT - camState.lookY) * kv : lyT;
     const p = _p.copy(camState.pos);
     if (m !== 3 && !(car.flying && car.agl > 8)) {   // (up in the air the walls and trunks below do not matter)
       let t = wallHit(car.x, car.z, p.x, p.z);
@@ -566,7 +572,7 @@ export function createVehicle(env) {
     const lvC = car.flying || !hooks.level ? NaN : hooks.level(p.x, p.z, gy + 1.2);   // the deck or tunnel floor under the camera itself: the car may be out of the tunnel while the camera is still in it, or the other way round
     p.y = Math.max(p.y, (lvC === lvC ? lvC : groundY(p.x, p.z) + (car.flying ? 0 : car.deck || 0)) + 1.2);   // (on a deck the camera stays above the deck, in a tunnel under the roof)
     camera.position.set(p.x + sx, p.y + sy + (m === 3 ? 0 : car.hop * 0.6), p.z + sz);
-    const look = f.clone().multiplyScalar(m === 3 ? 0 : 3.5).add(_p.set(car.x, gy + T.camH, car.z));
+    const look = f.clone().multiplyScalar(m === 3 ? 0 : 3.5).add(_p.set(car.x, camState.lookY, car.z));
     camera.lookAt(look);
     if (cam.roll) camera.rotateZ(cam.roll);
     // Near plane: depth precision far away grows with it, so it sits as far out as the view allows (0.5 m let distant walls fight on phones with a coarse
