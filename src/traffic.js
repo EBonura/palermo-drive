@@ -20,8 +20,9 @@ import { parked } from './props.js';   // the cars parked along the kerbs: obsta
 import { footBlocksVehicleStep, FOOT_RADIUS } from './foot-collisions.js';
 import { resolveParkedContact } from './vehicles/vehicle-contact.js';
 import { advanceWheelSpin } from './vehicles/wheel-motion.js';
-import { generateVehicleAppearance, writeTrafficPanelOverride } from './vehicles/appearance-engine.js';
+import { APPEARANCE_DATA, generateVehicleAppearance, writeTrafficPanelOverride } from './vehicles/appearance-engine.js';
 import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from './vehicles/parametric-vehicles.js';
+import { createTrafficDecalBatches } from './vehicles/traffic-decals.js';
 import { createGraph, CLASS } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
 import { buildModels, makeMaterial, busSignGeometry, busGlassGeometry, buildPoliceModels, makePoliceDecal } from '../assets/traffic/models.js';
@@ -40,6 +41,7 @@ const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes
 const R_SPAWN_MIN = 35, R_SPAWN_MAX = 215, R_FAR = 125, R_DESPAWN = 235, R_KEEP_UNSEEN = 150; // out of view: spawn within R_KEEP_UNSEEN, despawn beyond it
 const STEP = 1 / 30;
 const LANE_PER_CAR = 36; // metres of drivable lane (weighted by road class) per vehicle within 140 m of the camera
+const COMMERCIAL_LIVERIES = Object.keys(APPEARANCE_DATA.commercialLiveries);
 
 const trafficProfile = entries.find(({ definition }) => definition.id === TRAFFIC_PRESETS_ID)?.definition;
 if (!trafficProfile) throw new Error('Missing compiled traffic presets. Regenerate the asset catalog.');
@@ -241,6 +243,7 @@ export function createTraffic(env) {
     WHEEL_ANIM_MODELS[familyId] = { radius: family.wheelRadius, wheelbase: family.wheelbase };
   }
   const CAP = MAXV + 16, MESH = {};
+  const trafficDecals = createTrafficDecalBatches(scene, CAP);
   for (const name of Object.keys(MODELS)) {
     if (MODELS[name].attributes.panelSlot) {
       const values = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4);
@@ -459,6 +462,9 @@ export function createTraffic(env) {
         seed: v.id,
         family: v.ty.model,
         palette,
+        overrides: v.ty.model === 'delivery-minivan'
+          ? { livery: COMMERCIAL_LIVERIES[v.id % COMMERCIAL_LIVERIES.length] }
+          : null,
       });
       if (appearance?.mainColor) {
         v.col = new THREE.Color(appearance.mainColor);
@@ -1183,6 +1189,7 @@ export function createTraffic(env) {
   // left out: the shadow is the vehicle's sphere swept along the light down to the ground (the longest it can reach: 80 m), tested against the same view. loose (a wobbling camera, src/drunk.js) keeps all.
   const dFr = new THREE.Frustum(), dFm = new THREE.Matrix4(), dInv = new THREE.Matrix4(), dSp = new THREE.Sphere(), dSw = new THREE.Sphere();
   function writeInstances(cam, sunDir, loose) {
+    trafficDecals.begin();
     for (const k in MESH) MESH[k].count = 0;
     const cull = !!cam && !loose;
     let lx = 0, ly = 0, lz = 0, sinE = 1;
@@ -1210,6 +1217,7 @@ export function createTraffic(env) {
       A[o + 8] = s * cp; A[o + 9] = -sp; A[o + 10] = c * cp; A[o + 11] = 0;
       // the simulation steps 30 times a second: on a faster screen the vehicle is drawn where it has got to since the last step, or it would judder against the camera
       A[o + 12] = px; A[o + 13] = py; A[o + 14] = pz; A[o + 15] = 1;
+      trafficDecals.add(v.ty.model, v.appearance, A, o);
       const wheelAnim = WHEEL_ANIM_MODELS[v.ty.model];
       if (wheelAnim) {
         m.geometry.attributes.wheelSpin.array[n] = advanceWheelSpin(v.wheelSpin, (v.v - (v.rv || 0)) * acc, wheelAnim.radius);
@@ -1223,6 +1231,7 @@ export function createTraffic(env) {
         if (panel) { writeTrafficPanelOverride(v.appearance, panel.array, n * 4); panel.needsUpdate = true; }
       }
     }
+    trafficDecals.end();
     for (const k in MESH) {
       const m = MESH[k]; if (!m.count) continue;
       const q = m.instanceMatrix; q.clearUpdateRanges(); q.addUpdateRange(0, m.count * 16); q.needsUpdate = true;

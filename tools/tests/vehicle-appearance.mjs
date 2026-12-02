@@ -32,6 +32,18 @@ const {
   assert.deepEqual(Array.from(data.slice(0, 4)), [1, 1, 1, 1]);
 }
 
+{
+  let mismatches = 0;
+  for (let seed = 0; seed < 10000; seed++) {
+    const app = generateVehicleAppearance({ seed, family: 'delivery-minivan', palette: 'commercial', overrides: { livery: 'plain-white' } });
+    if (!app.mismatchedPanel) continue;
+    mismatches++;
+    assert.notEqual(app.mismatchedPanel.color.toLowerCase(), app.mainColor.toLowerCase());
+    assert.equal(app.componentColors[app.mismatchedPanel.component], app.mismatchedPanel.color);
+  }
+  assert.ok(mismatches > 0);
+}
+
 // 1. Schema & immutability checks
 const EXPECTED_COLORS = [
   'white', 'ivory', 'light-gray', 'silver', 'dark-gray', 'anthracite', 'black',

@@ -1428,7 +1428,7 @@ export function createVehicle(env) {
     if (street?.color && !street.appearance) {
       // Parked props currently render only their instance color. Do not invent
       // unseen replacement panels when transferring one to the player.
-      nextAppearance = { ...nextAppearance, mainColor: `#${street.color.getHexString()}`, componentColors: {}, mismatchedPanel: null, decals: [] };
+      nextAppearance = { ...nextAppearance, mainColor: `#${street.color.getHexString()}`, mainColorName: null, colorTier: null, componentColors: {}, mismatchedPanel: null, decals: [] };
     }
     garage.setVehicle(type);
     if (curLook.type !== type) mount(cleanLook({ type, livery: ALL_LIVERIES[type]?.[0]?.id, parts: {} }));

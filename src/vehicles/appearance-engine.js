@@ -221,6 +221,20 @@ export function generateVehicleAppearance({
     }
   }
 
+  // A livery or explicit body paint can replace the sampled body color after
+  // the rare panel was chosen. Keep a generated replacement visibly distinct.
+  if (mismatchedPanel && String(mismatchedPanel.color).toLowerCase() === String(mainColor).toLowerCase()) {
+    const component = mismatchedPanel.component;
+    if (Object.prototype.hasOwnProperty.call(overrides?.componentColors || {}, component)) {
+      mismatchedPanel = null; // Explicit customization takes precedence over the generated label.
+    } else {
+      const distinct = ALL_COLOR_NAMES.filter(name => APPEARANCE_DATA.colors[name].toLowerCase() !== String(mainColor).toLowerCase());
+      const name = distinct[Math.floor(rng() * distinct.length)];
+      componentColors[component] = APPEARANCE_DATA.colors[name];
+      mismatchedPanel = { component, colorName: name, color: componentColors[component] };
+    }
+  }
+
   return {
     vehicleId,
     seed: effectiveSeed,
