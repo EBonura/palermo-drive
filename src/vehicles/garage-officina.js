@@ -13,6 +13,8 @@ import { rng } from '../rng.js';
 import { clamp, smoothstep as smooth } from '../math.js';
 import { Bake, surface, disposeTree, blot, soft } from './garage-kit.js';
 import { createFriends } from './garage-friends.js';
+import { entries } from '../engine/assets/compiled.js';
+import { compileGarageAssembly } from './garage-furnishings-schema.js';
 
 const X0 = -4.6, X1 = 4.6, Z0 = -5, Z1 = 6.2, H = 3.8;       // the room
 const DX0 = -3.3, DX1 = 0.3, DY = 2.7, OPEN = 1.5;           // the shutter door in the back wall, and how high its bottom bar is
@@ -291,7 +293,8 @@ export function buildOfficina({ vehicle, day = true } = {}) {
 
   // -- the props: everything without a texture of its own, merged
   const P = new Bake(light);
-  buildProps(P, day);
+  roomFurnishings ??= compileFurnishings(entries.find(({ definition }) => definition.id === 'officina-furnishings')?.definition);
+  for (const [, parts] of roomFurnishings) P.addParts(parts);
   tris += P.tris; put(P, surface(null));
 
   // -- tubes, bulb and the candle flame glow on their own (not lit): added to the same kind of mesh
@@ -380,68 +383,25 @@ export function buildOfficina({ vehicle, day = true } = {}) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
-// the things in the room
+// Small fixtures and furnishings share the room's existing indexed, vertex-lit bake.
 // ---------------------------------------------------------------------------------------------------------------------------
-function buildProps(P, day) {
-  const WOOD = '#8a6a44', STEEL = '#3d434a', GREY = '#9aa0a4', RUBBER = '#1c1c1e';
-  // workbench along the left wall
-  const bx = X0 + 0.42, bz = -2.65, bl = 3.5;
-  P.box(WOOD, bx, 0.92, bz, 0.8, 0.07, bl);
-  P.box('#6e5436', bx, 0.88, bz, 0.78, 0.03, bl - 0.04);
-  for (const z of [bz - bl / 2 + 0.1, bz + bl / 2 - 0.1]) for (const x of [bx - 0.34, bx + 0.34]) P.box(STEEL, x, 0.45, z, 0.06, 0.9, 0.06);
-  P.box('#5a564e', bx, 0.28, bz, 0.72, 0.04, bl - 0.16);
-  P.box(STEEL, bx, 0.5, bz + bl / 2 - 0.1, 0.7, 0.04, 0.04); P.box(STEEL, bx, 0.5, bz - bl / 2 + 0.1, 0.7, 0.04, 0.04);
-  const cans = ['#b3261e', '#2a63b0', '#d6b21a', '#3f7a52', '#e8e2d0'];
-  for (let i = 0; i < 9; i++) P.cyl(cans[i % 5], bx - 0.12 + (i % 3) * 0.14, 0.4, bz - 1.4 + i * 0.3, 0.055, 0.055, 0.18, 8);     // paint and oil cans on the lower shelf
-  for (let i = 0; i < 5; i++) P.box(i % 2 ? '#a58a60' : '#c8b88c', bx + 0.05, 0.37, bz + 0.2 + i * 0.28, 0.4, 0.12 + (i % 3) * 0.05, 0.22, 0.1 * i);   // boxes of spares
-  P.cyl(RUBBER, bx, 0.18, bz + 1.45, 0.17, 0.17, 0.2, 12); P.cyl('#c8c8c0', bx, 0.18, bz + 1.45, 0.07, 0.07, 0.21, 8);                     // a spare tyre under the bench
-  // on the bench: vice, radio, moka and a cup, a panino in foil, a jar of screws, rags
-  P.box('#5c6268', bx + 0.1, 1.0, -1.35, 0.2, 0.1, 0.16); P.box(GREY, bx + 0.0, 1.07, -1.35, 0.06, 0.1, 0.16); P.cyl(GREY, bx + 0.25, 1.04, -1.35, 0.012, 0.012, 0.26, 6, true, { rx: Math.PI / 2 });
-  P.box('#6b3f26', bx + 0.04, 1.06, -3.55, 0.17, 0.21, 0.4);                                              // radio
-  P.box('#c9a56a', bx + 0.131, 1.06, -3.55, 0.012, 0.185, 0.36);                                           // its face
-  P.box('#4a2c1a', bx + 0.14, 1.0, -3.68, 0.014, 0.1, 0.12);                                               // grille
-  P.box('#1e1a14', bx + 0.14, 1.11, -3.55, 0.012, 0.04, 0.18);                                             // dial window
-  P.cyl('#e6dcc0', bx + 0.14, 1.0, -3.43, 0.022, 0.022, 0.025, 8, true, { rz: Math.PI / 2 }); P.cyl('#e6dcc0', bx + 0.14, 1.06, -3.43, 0.022, 0.022, 0.025, 8, true, { rz: Math.PI / 2 });   // knobs
-  P.cyl('#c8c8c8', bx - 0.02, 1.33, -3.4, 0.005, 0.005, 0.5, 4, true, { rz: -0.35, rx: 0.2 });              // antenna
-  P.cyl('#b8bcc0', bx, 1.02, -2.95, 0.055, 0.04, 0.12, 8); P.cyl('#b8bcc0', bx, 1.1, -2.95, 0.035, 0.05, 0.05, 8); P.box('#17131a', bx + 0.075, 1.03, -2.95, 0.015, 0.07, 0.02);   // moka pot
-  P.cyl('#f0ece0', bx + 0.16, 0.985, -2.78, 0.035, 0.028, 0.055, 8);                                      // espresso cup
-  P.box('#c4c8cc', bx + 0.1, 0.97, -2.4, 0.11, 0.045, 0.17, 0.3);                                         // panino con la milza, in foil
-  P.cyl('#d8e4e8', bx - 0.18, 1.0, -1.85, 0.05, 0.05, 0.12, 8); P.cyl('#8f8f8a', bx - 0.18, 1.07, -1.85, 0.052, 0.052, 0.02, 8);      // a jar of screws
-  P.box('#b3261e', bx + 0.14, 0.965, -1.95, 0.14, 0.02, 0.12, 0.5);                                       // rag
-  P.box('#2a63b0', bx - 0.2, 0.985, -3.1, 0.09, 0.07, 0.07, 0.2);                                         // a box of fuses
-  // pegboard tools in front of the board (a few of the white outlines are filled)
-  const tx = X0 + 0.07, tool = (col, y, z, h, w = 0.025, d = 0.012) => P.box(col, tx, y, z, d, h, w);
-  for (let i = 0; i < 7; i++) { const z = -2.55 + 1.6 - (28 + i * 30) / 512 * 3.2 + 0.0; if (i === 3 || i === 5) continue; tool('#aeb4b8', 2.34 - (90 - i * 5) / 256 * 0.8 * 0.5, z, 0.3 - i * 0.012); P.sph('#aeb4b8', tx, 2.5, z, 0.028, 6); }   // spanners
-  { const z = -2.55 + 1.6 - 262 / 512 * 3.2 - 0.02; tool('#7a4a26', 2.2, z, 0.5, 0.03); P.box('#6c7278', tx, 2.5, z, 0.03, 0.06, 0.16); }   // hammer
-  { const z = -2.55 + 1.6 - 328 / 512 * 3.2; tool('#b3261e', 2.35, z, 0.26, 0.05); }                                                       // pliers
-  for (let i = 0; i < 5; i++) if (i !== 2) { const z = -2.55 + 1.6 - (392 + i * 16) / 512 * 3.2; tool(i % 2 ? '#d6b21a' : '#e8e2d0', 2.32, z, 0.3, 0.018); }     // screwdrivers
-  P.cyl('#2a2a2e', tx, 1.8, -2.55 + 1.6 - 70 / 512 * 3.2, 0.14, 0.14, 0.05, 12, true, { rz: Math.PI / 2 });                                  // hose coil
-  // hanging bulb and cord over the bench
-  P.cyl('#17131a', -3.95, 3.2, -2.9, 0.008, 0.008, 1.2, 4); P.cyl('#9a9a94', -3.95, 2.38, -2.9, 0.04, 0.04, 0.07, 8);
-  // tyres: two stacks and one leaning, in the back corner
-  const stack = (x, z, n, r = 0.3) => { for (let i = 0; i < n; i++) { P.tor(RUBBER, x, 0.11 + i * 0.205, z, r - 0.1, 0.1, { rx: Math.PI / 2, ry: i * 0.5 }); P.cyl('#8a8e92', x, 0.11 + i * 0.205, z, r - 0.17, r - 0.17, 0.12, 10); } };
-  stack(4.05, -4.3, 5); stack(3.45, -4.55, 3); stack(4.1, -3.45, 4, 0.28);
-  P.tor(RUBBER, 2.0, 0.34, -4.8, 0.24, 0.1, { rx: 1.25 }); P.cyl('#8a8e92', 2.0, 0.34, -4.77, 0.13, 0.13, 0.12, 10, true, { rx: 1.25 });
-  stack(X0 + 0.5, 0.2, 2); stack(X0 + 0.5, 0.95, 3, 0.27);
-  // oil drums, a rolling toolbox, a mop bucket, a jack, a plastic chair
-  const drum = (x, z, c) => { P.cyl(c, x, 0.45, z, 0.29, 0.29, 0.9, 14); for (const y of [0.15, 0.45, 0.75]) P.cyl(c === '#2a63b0' ? '#1d4780' : '#8a1a14', x, y, z, 0.3, 0.3, 0.04, 14); P.cyl('#2a2a2e', x, 0.9, z, 0.2, 0.2, 0.01, 12); };
-  drum(0.95, -4.5, '#2a63b0'); drum(X0 + 0.45, 2.2, '#b3261e'); drum(X0 + 0.45, 3.0, '#2a63b0');
-  { const x = X0 + 0.45, z = -0.15; P.box('#b3261e', x, 0.45, z, 0.5, 0.9, 0.7); for (let i = 0; i < 4; i++) P.box('#7a1812', x + 0.255, 0.18 + i * 0.2, z, 0.012, 0.15, 0.62); P.box('#2a2a2e', x, 0.915, z, 0.52, 0.03, 0.72);
-    for (const sx of [-1, 1]) P.cyl(RUBBER, x, 0.07, z + sx * 0.28, 0.07, 0.07, 0.05, 8, true, { rz: Math.PI / 2 }); }
-  { const x = X0 + 0.5, z = 4.2; P.cyl('#e0b020', x, 0.17, z, 0.2, 0.15, 0.34, 10); P.cyl('#9a9a94', x, 0.3, z, 0.21, 0.21, 0.03, 10); P.cyl('#7a5a30', x + 0.12, 0.62, z - 0.05, 0.012, 0.012, 1.0, 5, true, { rz: 0.2 }); P.box('#d8d4c8', x + 0.2, 0.15, z - 0.05, 0.22, 0.04, 0.22); }
-  { const x = -2.1, z = 2.3; P.box('#d8d6cc', x, 0.44, z, 0.44, 0.04, 0.44, 0.4); for (const [dx, dz] of [[-.18, -.18], [.18, -.18], [-.18, .18], [.18, .18]]) P.box('#cfcdc3', x + dx * Math.cos(0.4) - dz * Math.sin(0.4), 0.21, z + dx * Math.sin(0.4) + dz * Math.cos(0.4), 0.035, 0.42, 0.035); P.box('#d8d6cc', x - 0.15, 0.7, z + 0.15, 0.44, 0.38, 0.03, 0.4, true, 0, 0); }
-  { const x = 3.2, z = 1.0; P.box('#17171a', x, 0.012, z, 0.6, 0.02, 0.8); for (let i = 0; i < 6; i++) P.box('#3a3a3e', x, 0.024, z - 0.32 + i * 0.128, 0.56, 0.01, 0.04); }   // the drain
-  // a shelf under the saint, with the votive candle, plastic flowers and a lucky horn
-  P.box(WOOD, 1.5, 1.28, Z0 + 0.14, 0.62, 0.04, 0.26); P.box(STEEL, 1.28, 1.2, Z0 + 0.1, 0.03, 0.12, 0.14); P.box(STEEL, 1.72, 1.2, Z0 + 0.1, 0.03, 0.12, 0.14);
-  P.cyl('#b01818', 1.5, 1.34, Z0 + 0.12, 0.04, 0.034, 0.09, 8);
-  for (const [dx, c] of [[-0.2, '#e8559a'], [-0.14, '#f2c200'], [-0.26, '#f2f2f2']]) { P.cyl('#2f7a52', 1.5 + dx, 1.4, Z0 + 0.12, 0.004, 0.004, 0.2, 4); P.sph(c, 1.5 + dx, 1.52, Z0 + 0.12, 0.03, 6); }
-  P.cyl('#d84a3a', 1.76, 1.33, Z0 + 0.12, 0.018, 0.03, 0.08, 6, true, { rz: 0.4 });
-  // roof beams
-  for (const z of [-3.2, 0.8, 4.8]) P.box('#5e4c38', 0, H - 0.18, z, X1 - X0, 0.36, 0.3);
-  // the shutter's casing, bottom bar and rails
-  P.box('#5a6a5e', (DX0 + DX1) / 2, DY + 0.2, Z0 + 0.2, DX1 - DX0 + 0.2, 0.4, 0.4); P.box('#2c332e', (DX0 + DX1) / 2, OPEN - 0.05, Z0 - 0.1, DX1 - DX0, 0.1, 0.12);
-  P.box('#c9c4b0', (DX0 + DX1) / 2, OPEN - 0.04, Z0 + 0.0, 0.18, 0.04, 0.03);   // its handle
-  for (const x of [DX0 + 0.04, DX1 - 0.04]) P.box('#3a403c', x, DY / 2, Z0 - 0.1, 0.08, DY, 0.16);
-  // fluorescent tube housings
-  for (const z of [-1.6, 2.4]) P.box('#8a8e8c', -1.2, 3.7, z, 0.18, 0.06, 1.6);
+let roomFurnishings;
+
+function compileFurnishings(definition) {
+  if (!definition) throw new Error('Missing compiled officina-furnishings');
+  return compileGarageAssembly(definition, (field, reason) => {
+    throw new TypeError(definition.id + ', ' + field + ': ' + reason);
+  });
+}
+
+export function previewOfficinaFurnishings(definition) {
+  const group = new THREE.Group(), light = makeLight(true), material = surface();
+  for (const [name, parts] of compileFurnishings(definition)) {
+    const bake = new Bake(light);
+    bake.addParts(parts);
+    const mesh = bake.mesh(material);
+    mesh.name = name;
+    group.add(mesh);
+  }
+  return group;
 }

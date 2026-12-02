@@ -33,6 +33,9 @@ export class Bake {
   cyl(color, x, y, z, rt, rb, h, seg = 10, lit = true, at = {}) { this.add(new THREE.CylinderGeometry(rt, rb, h, seg), color, { x, y, z, ...at }, lit); }
   sph(color, x, y, z, r, seg = 8, lit = true, at = {}) { this.add(new THREE.SphereGeometry(r, seg, Math.max(4, seg >> 1)), color, { x, y, z, ...at }, lit); }
   tor(color, x, y, z, r, t, at = {}, lit = true) { this.add(new THREE.TorusGeometry(r, t, 6, 12), color, { x, y, z, ...at }, lit); }
+  addParts(parts) {
+    for (const [shape, ...args] of parts) this[shape](...args);
+  }
   // a rectangle from o along du and dv (3-arrays, full edge vectors), cut into nu x nv cells so the baked light has some resolution.
   // uv: [u0, v0, u1, v1] spread over the whole rectangle, or a function (p) => [u, v]
   grid(o, du, dv, nu, nv, color = '#ffffff', uv = [0, 0, 1, 1], lit = true) {
