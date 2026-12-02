@@ -489,6 +489,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
     if (busy) return; busy = true; gesture(); answerArrival(false);
     const fromTitle = game.state === 'title';
     dispatchEvent(new Event('pd-drunk-reset'));
+    if (fromTitle) world?.prefetchDestinationTile(x, z);
     transition(() => hurried(async () => {
       if (!fromTitle) missions?.stop?.();
       const at = how.id ? missions?.ready?.(how.id) : how.ask ? missions?.stand?.(how.ask.id) : (missions?.arrive?.(), null);   // the mission's own spot beside its caller

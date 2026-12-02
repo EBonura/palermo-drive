@@ -1201,11 +1201,19 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     pending.push(t);
     return t.fetchP;
   }
-  function pump() {
-    if (scenerySuspended()) return;
-    for (let i = pending.length - 1; i >= 0; i--) if (pending[i].want === 0) { const t = pending[i]; pending.splice(i, 1); t.fetchP = null; t.fetchRes(); }
+  function pump(destination) {
+    if (!destination) {
+      if (scenerySuspended()) return;
+      for (let i = pending.length - 1; i >= 0; i--) if (pending[i].want === 0) { const t = pending[i]; pending.splice(i, 1); t.fetchP = null; t.fetchRes(); }
+    }
     while (inflight < CFG.conc && pending.length) {
-      let bi = 0; for (let i = 1; i < pending.length; i++) if (pending[i].pd < pending[bi].pd) bi = i;
+      let bi = 0;
+      if (destination) {
+        bi = pending.indexOf(destination);
+        if (bi < 0) return;
+      } else {
+        for (let i = 1; i < pending.length; i++) if (pending[i].pd < pending[bi].pd) bi = i;
+      }
       const t = pending.splice(bi, 1)[0]; inflight++;
       // (the production build serves the .bin twin through a fetch shim, tools/build/runtime/loader.js: always go through r.json())
       fetch(url('tiles/' + t.id + '.json')).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); stat.bytes += +r.headers.get('content-length') || 0; return r.json(); }).then(d => {
@@ -1216,10 +1224,23 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         t.data = d; stat.fetched++;
         dropTwins(d);   // before anything is built from it
         applyDistrictHeights(d); // low and full detail agree on storeys, no height pop on LOD swap
-        prepareTile(t);
-      }).catch(e => { t.failed = true; stat.errors++; console.warn('[world] tile', t.id, e); })
+        if (destination && !t.want) stash(t);
+        else prepareTile(t);
+      }).catch(e => { if (!destination || t.want) t.failed = true; stat.errors++; console.warn('[world] tile', t.id, e); })
         .finally(() => { inflight--; t.fetchP = null; t.fetchRes(); pump(); });
+      if (destination) return;
     }
+  }
+  function prefetchDestinationTile(x, z) {
+    if (farCity || !scenerySuspended() || inflight >= CFG.conc) return;
+    const i = Math.floor(x / T), j = Math.floor(z / T);
+    if (!M?.tiles[i + '_' + j]) return;
+    const k = nk(i, j), existing = tiles.get(k);
+    if (cache.has(k) || existing?.data || existing?.fetchP || existing?.lod || existing?.failed) return;
+    const tile = getTile(i, j);
+    // Let the selected tile use a normal fetch slot while the covered teleport is pending.
+    fetchTile(tile);
+    pump(tile);
   }
   // ---------- ground colours relative to the city's own (tile.gt): two 25 x 25 grids of 20 m cells, two hex digits a cell: lightness, warmth ----------
   const GT_STEP = { t: 0.04, a: 0.015 }, _gt = new THREE.Color();
@@ -1729,6 +1750,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     // Computed at the end of update(), so call it after a frame or two when the camera has just moved.
     visiblePending() { return visPending; },
     tileData(i, j) { const k = nk(i, j), t = tiles.get(k); return (t && t.data) || cache.get(k) || null; },
+    prefetchDestinationTile,
     teleport(x, z, done) { tele = { x, z, done }; wantedTimer = 99; },
     // A lost GL context took the buffers, and the meshes that gave up their arrays cannot upload again: they leave the frame now (before the next render), and their tiles are released and streamed in again, nearest first.
     contextRestored() {
