@@ -318,6 +318,16 @@ function disposeTemplate(template) {
   for (const layer of Object.values(template.groups)) for (const { geom } of layer) geom.dispose();
 }
 
+function trimTemplateCache(pending) {
+  if (tplCache.size <= 14) return;
+  for (const [key, template] of tplCache) {
+    if (tplCache.size <= 12) break;
+    if (template.users || template === pending) continue;
+    tplCache.delete(key);
+    disposeTemplate(template);
+  }
+}
+
 function template(look) {
   const key = tplKey(look); let t = tplCache.get(key);
   if (t) { tplCache.delete(key); tplCache.set(key, t); return t; }   // most recently used last
@@ -325,7 +335,7 @@ function template(look) {
   if (!definition) throw new Error('Missing compiled player vehicle rig: ' + look.type);
   t = buildTemplate(look, key, definition);
   tplCache.set(key, t);
-  if (tplCache.size > 14) for (const [k, o] of tplCache) { if (tplCache.size <= 12) break; if (o.users <= 0 && o !== t) { disposeTemplate(o); tplCache.delete(k); } }
+  trimTemplateCache(t);
   return t;
 }
 export const geoKey = l => tplKey(cleanLook(l));
@@ -402,6 +412,7 @@ function instantiate(tpl, livery, local) {
       if (P) { dropPalette(P); paint.dispose(); }
       if (root.parent) root.parent.remove(root);
       if (paints) releasePaintedSet(paints);
+      if (tpl.users === 0 && tplCache.get(tpl.key) === tpl) trimTemplateCache();
     },
   };
   return rig;

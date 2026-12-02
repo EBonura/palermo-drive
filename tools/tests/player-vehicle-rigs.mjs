@@ -201,7 +201,39 @@ for (const profile of ['', '?lapamat=off']) {
       return [name, result];
     }));
   }
-  if (!args.has('--capture') && !args.has('--source')) await checkCustomPaintLifetime(runtime.buildVehicleModel);
+  if (!args.has('--capture') && !args.has('--source')) {
+    await checkCustomPaintLifetime(runtime.buildVehicleModel);
+    if (!profile) {
+      const type = 'calessino', livery = runtime.defaultLivery(type), looks = new Map();
+      for (const part of runtime.PARTS) {
+        for (const option of runtime.partOpts(part.id, type)) {
+          const look = { type, livery, parts: { [part.id]: option.id } };
+          looks.set(runtime.geoKey(look), look);
+        }
+      }
+      const pinnedLooks = Array.from(looks.values()).slice(0, 17);
+      assert.equal(pinnedLooks.length, 17);
+      const rigs = pinnedLooks.map(look => runtime.buildVehicleModel(look));
+      const peer = runtime.buildVehicleModel(pinnedLooks[0]);
+      const [shared, released] = rigs;
+      const disposed = [];
+      for (const rig of rigs) for (const { geom } of Object.values(rig.tpl.groups).flat()) {
+        geom.addEventListener('dispose', () => disposed.push(rig.tpl));
+      }
+      try {
+        assert.equal(new Set(rigs.map(rig => rig.tpl)).size, 17);
+        assert.equal(shared.tpl, peer.tpl);
+        shared.dispose();
+        assert.equal(disposed.length, 0, 'a pinned template survives release of one user');
+        released.dispose();
+        assert.ok(disposed.length > 0, 'an oversized cache evicts unpinned templates immediately');
+        assert.ok(disposed.every(template => template === released.tpl), 'active templates stay resident');
+      } finally {
+        for (const rig of rigs) rig.dispose();
+        peer.dispose();
+      }
+    }
+  }
 }
 const caseCount = Object.values(observed).flatMap(Object.values).reduce((sum, group) => sum + Object.keys(group).length, 0);
 if (args.has('--capture')) writeFileSync(path.resolve(args.get('--capture')), JSON.stringify(observed, null, 2) + '\n');
