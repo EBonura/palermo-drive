@@ -7,16 +7,16 @@
 // The face is the caller's own sprite, cut from the crowd atlas (assets/peds/lpc: atlas.png and index.json): the head, in a round frame like the minimap, drawn large and pixelated.
 // createCallCard({ T, eur }) -> { show(o), hide(), update(dt) -> 'yes' | 'gone' | null, on() }
 //   show({ ped (a cast id of assets/peds/sprites.js, or the number of one person of the cast), tag (the type's name, for the pill), who, line, where, pay (euro), note (small words beside the pay), col (the kind's colour), secs })
-import { esc } from './esc.js';
 import { sfx } from './sfx.js';
 import { zone } from './hud.js';
+import { createElement, setText } from './ui/components.js';
 
 const FACE_PX = 27, FACE_TOP = 7, FACE_LEFT = 5.5, CELL_W = 38;   // the face: a square of the top of the front idle cell (the cell is CELL_W wide, the head in its middle)
 const PHONE = '<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>';
 
 export function createCallCard({ T, eur }) {
-  const el = document.createElement('button'); el.id = 'pd-call'; el.type = 'button';
-  el.innerHTML = `<span class="pc-top"><span class="pc-tag"></span><span class="pc-lab"></span></span><span class="pc-body"><span class="pc-face"></span><span class="pc-txt"><span class="pc-who"></span><span class="pc-line"></span><span class="pc-where"></span></span></span><span class="pc-pay"></span><span class="pc-bar"><i></i></span>`;
+  const el = createElement('button'); el.id = 'pd-call'; el.type = 'button';
+  el.innerHTML = `<span class="pc-top"><span class="pc-tag"></span><span class="pc-lab">${PHONE}<span></span></span></span><span class="pc-body"><span class="pc-face"></span><span class="pc-txt"><span class="pc-who"></span><span class="pc-line"></span><span class="pc-where"></span></span></span><span class="pc-pay"></span><span class="pc-bar"><i></i></span>`;
   // where it stands: on a touch screen in the HUD's left column (zone 'social'; that zone is laid out bottom up, so the first child is the lowest: under the players pill and the
   // talk), else on the HUD itself, at the right edge. Looked at each time it rings: the touch class may come after this is made.
   const hudEl = document.getElementById('hud') || document.body;
@@ -25,6 +25,10 @@ export function createCallCard({ T, eur }) {
   const q = c => el.querySelector(c), face = q('.pc-face'), bar = q('.pc-bar i');
   let left = 0, secs = 1, on = false, said = null;
   const touch = document.documentElement.classList.contains('touch') || !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  const lab = q('.pc-lab'), labText = lab.querySelector('span'), shortcut = touch ? null : createElement('b');
+  if (shortcut) lab.appendChild(shortcut);
+  const pay = q('.pc-pay'), payAmount = document.createTextNode(''), note = createElement('small');
+  pay.appendChild(payAmount);
   const answer = () => { if (on && !said) said = 'yes'; };
   el.addEventListener('click', e => { e.stopPropagation(); answer(); });
   addEventListener('keydown', e => { if (on && e.code === 'KeyQ' && !e.defaultPrevented && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA/.test(e.target?.tagName || '')) answer(); });
@@ -44,9 +48,12 @@ export function createCallCard({ T, eur }) {
   function show(o) {
     place(); void el.offsetWidth;   // (in its place before it slides in)
     el.style.setProperty('--k', o.col || '#ff3d9a'); el.classList.remove('yes');
-    q('.pc-lab').innerHTML = PHONE + `<span>${esc(T('Arrispunni', 'Answer'))}</span>` + (touch ? '' : `<b>${document.documentElement.classList.contains('pd-gp') ? 'X' : 'Q'}</b>`);
-    q('.pc-tag').textContent = o.tag || ''; q('.pc-who').textContent = o.who || ''; q('.pc-line').textContent = o.line || ''; q('.pc-where').textContent = o.where || '';
-    q('.pc-pay').innerHTML = esc(eur(o.pay)) + (o.note ? `<small>${esc(o.note)}</small>` : '');
+    setText(labText, T('Arrispunni', 'Answer'));
+    if (shortcut) setText(shortcut, document.documentElement.classList.contains('pd-gp') ? 'X' : 'Q');
+    setText(q('.pc-tag'), o.tag || ''); setText(q('.pc-who'), o.who || ''); setText(q('.pc-line'), o.line || ''); setText(q('.pc-where'), o.where || '');
+    setText(payAmount, eur(o.pay));
+    if (o.note) { setText(note, o.note); if (note.parentNode !== pay) pay.appendChild(note); }
+    else note.remove();
     el.setAttribute('aria-label', `${o.who}: ${o.line} ${eur(o.pay)}`);
     paint(o.ped);
     secs = left = o.secs || 9; said = null; on = true; el.classList.add('on'); sfx('ring');

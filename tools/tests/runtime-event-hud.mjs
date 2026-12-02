@@ -10,7 +10,7 @@ try {
   browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: GPU_ARGS });
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${port}/src/event-hud.js`);
-  await page.setContent(`<script type="importmap">{"imports":{"three":"/tools/build/node_modules/three/build/three.module.js"}}</script><div id="hud"><div class="hz-obj"></div><div class="hz-feed"></div><div class="hz-moment"></div><div class="hz-alert"></div></div>`);
+  await page.setContent(`<script type="importmap">{"imports":{"three":"/tools/build/node_modules/three/build/three.module.js","three/addons/":"/tools/build/node_modules/three/examples/jsm/"}}</script><div id="hud"><div class="hz-obj"></div><div class="hz-feed"></div><div class="hz-moment"></div><div class="hz-alert"></div></div>`);
   const result = await page.evaluate(async () => {
     const { createEventHud } = await import('/src/event-hud.js');
     const hud = createEventHud({ camera: {}, car: {} });
@@ -41,8 +41,67 @@ try {
     card.expired = !panel.classList.contains('on');
     hud.result({ title: 'Invalid URL', rows: [], link: { href: 'javascript:alert(1)', text: 'Unsafe' } }, 1);
     card.unsafeLink = !!panel.querySelector('a');
+    const { createCallCard } = await import('/src/call-card.js');
+    const call = createCallCard({ T: (it, en) => en, eur: value => `€ ${value}` });
+    const offer = { ped: 'suit', who: '<img src=x>', line: 'Where?', where: 'Palermo', tag: 'Job', pay: 10, note: '<b>bonus</b>' };
+    call.show(offer);
+    const callElement = document.querySelector('#pd-call');
+    const originalLabel = callElement.querySelector('.pc-lab span'), originalAmount = callElement.querySelector('.pc-pay').firstChild;
+    call.hide();
+    document.documentElement.classList.add('pd-gp');
+    call.show({ ...offer, pay: 20, note: '' });
+    const callState = { who: callElement.querySelector('.pc-who').textContent, unsafe: callElement.querySelectorAll('img').length,
+      labelReused: originalLabel === callElement.querySelector('.pc-lab span'), amountReused: originalAmount === callElement.querySelector('.pc-pay').firstChild,
+      pay: callElement.querySelector('.pc-pay').textContent, shortcut: callElement.querySelector('.pc-lab b')?.textContent,
+      noteRemoved: !callElement.querySelector('.pc-pay small') };
+    callElement.click(); callState.answer = call.update(0);
+    const { createVehiclePrompt } = await import('/src/vehicles/vehicle-prompt.js');
+    let used = null, isTouch = false, language = 'en';
+    const prompt = createVehiclePrompt({ parent: document.body, onUse: info => { used = info; }, language: () => language, isTouch: () => isTouch });
+    const vehicle = { model: 'panda', recover: true, keyLabel: 'F' };
+    prompt.show(vehicle);
+    const promptElement = document.querySelector('.pd-context');
+    const promptState = { label: promptElement.querySelector('strong').textContent, model: promptElement.querySelector('small').textContent,
+      key: promptElement.querySelector('kbd').textContent, hiddenKey: promptElement.querySelector('kbd').hidden };
+    promptElement.dispatchEvent(new MouseEvent('click', { bubbles: true })); promptState.used = used === vehicle;
+    prompt.show(null); language = 'it'; isTouch = true; prompt.show(vehicle);
+    promptState.reopened = { label: promptElement.querySelector('strong').textContent, hiddenKey: promptElement.querySelector('kbd').hidden };
+    prompt.destroy();
+    window.PALERMO_DATA = { bounds: [-1e4, -1e4, 1e4, 1e4] };
+    const THREE = await import('three');
+    const { createBall } = await import('/src/stadium-ball.js');
+    const { FP } = await import('/src/landmark-footprints.js');
+    const { obb } = await import('/src/lmc-kit.js');
+    const { PITCH_Y } = await import('/src/stadium-ground.js');
+    const f = FP.stadio.holes[0], corners = []; for (let i = 0; i < f.length; i += 2) corners.push([f[i], f[i + 1]]);
+    const pitch = obb(corners);
+    localStorage.removeItem('palermoDrive.stadium.best.v1');
+    document.documentElement.lang = 'en';
+    const ball = createBall({ scene: new THREE.Scene(), car: { x: 1e6, z: 1e6, vx: 0, vz: 0, th: 0 }, shout() {}, seat: () => null, boost() {} });
+    ball.update(0.01, true);
+    const scoreCard = document.querySelector('.st-card'), firstScore = scoreCard.querySelector('b');
+    ball.set(pitch.cx + pitch.ux * 52.7, PITCH_Y + 1, pitch.cz + pitch.uz * 52.7, 0, 0, 0);
+    ball.update(0.01, true);
+    const stadium = { goals: ball.goals, score: ball.score, card: scoreCard.textContent,
+      reused: firstScore === scoreCard.querySelector('b'), banner: document.querySelector('.st-gol').textContent };
+    ball.update(0.01, false); ball.update(0.01, true);
+    stadium.reopened = scoreCard.textContent;
+    const policeSource = await (await fetch('/src/police.js')).text();
+    const policeCard = policeSource.match(/  const card = createElement\('div'\);[\s\S]*?(?=  \/\/ ---------- siren)/)[0];
+    const ui = await import('/src/ui/components.js');
+    const makeBusted = new Function('createElement', 'setText', 'zone', `
+      const level = () => 1, FINE_PER_LEVEL = 10, garage = { cash: 10, debit: amount => amount };
+      const BUSTED_LINES = [['<img src=x>', '<img src=x>']], langIdx = () => 0, sfx = () => {}, pursuers = () => [], disengage = () => {};
+      let busted, grace, heat, armed, bustT, seen, unseenT;
+      ${policeCard}
+      return { card, bust };
+    `);
+    const busted = makeBusted(ui.createElement, ui.setText, () => document.querySelector('.hz-moment'));
+    busted.bust(); const line = busted.card.querySelector('p'); busted.bust();
+    const police = { title: busted.card.querySelector('h3').textContent, line: line.textContent, reused: line === busted.card.querySelector('p'),
+      fine: busted.card.querySelector('.fine').textContent, unsafe: busted.card.querySelectorAll('img').length };
     observer.disconnect();
-    return { first, changes, reopened, card };
+    return { first, changes, reopened, card, callState, promptState, stadium, police };
   });
   assert.deepEqual(result.first, { text: ['<img src=x onerror=alert(1)>', '€ 2'], negative: true, images: 0 });
   assert.equal(result.changes.some(change => /ev-bar|ev-ledger/.test(change.name)), false, 'time changes do not rewrite the ledger or bar');
@@ -50,6 +109,13 @@ try {
   assert.deepEqual(result.card, { title: '<script>bad()</script>', rows: ['Prize<img src=x>', 'No value', '▶ Channel'],
     total: '<img src=x>', href: 'https://www.youtube.com/@TheSicilianWanderer', rel: 'noopener noreferrer', target: '_blank',
     unsafe: 0, visible: true, expired: true, unsafeLink: false });
+  assert.deepEqual(result.callState, { who: '<img src=x>', unsafe: 0, labelReused: true, amountReused: true,
+    pay: '€ 20', shortcut: 'X', noteRemoved: true, answer: 'yes' });
+  assert.deepEqual(result.promptState, { label: 'Get in', model: 'Panda', key: 'F', hiddenKey: false, used: true,
+    reopened: { label: 'Acchiana', hiddenKey: true } });
+  assert.deepEqual(result.stadium, { goals: 1, score: 10, card: 'Goals1Points10Best 10', reused: true,
+    banner: 'GOL!+10 points · +€ 2', reopened: 'Goals0Points0Best 10' });
+  assert.deepEqual(result.police, { title: 'T’INCUCCIARU!', line: '<img src=x>', reused: true, fine: 'MULTA −€10', unsafe: 0 });
   console.log('Event HUD updates, reopening, results, safe links and expiry passed.');
 } finally {
   await browser?.close();

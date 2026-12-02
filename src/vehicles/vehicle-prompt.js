@@ -1,4 +1,4 @@
-import { Component } from '../ui/components.js';
+import { Component, createElement, setText } from '../ui/components.js';
 
 // The contextual action is a button so pointer, touch and keyboard use the
 // same interaction. It lives in the HUD and never takes focus by itself.
@@ -14,9 +14,8 @@ const NAMES = {
 const ENGLISH = { bus: 'Bus', teamBus: 'Team bus', van: 'Van', carrozzaTour: 'Carriage', carretto: 'Cart' };
 
 export function createVehiclePrompt({ parent, onUse, language, isTouch }) {
-  const button = document.createElement('button');
+  const button = createElement('button', 'pd-context');
   button.type = 'button';
-  button.className = 'pd-context';
   button.tabIndex = -1;
   button.innerHTML = '<span class="pd-context-copy"><strong></strong><small></small></span><kbd aria-hidden="true">E</kbd><span class="pd-context-arrow" aria-hidden="true">›</span>';
   const action = button.querySelector('strong'), title = button.querySelector('small'), key = button.querySelector('kbd');
@@ -25,7 +24,7 @@ export function createVehiclePrompt({ parent, onUse, language, isTouch }) {
   const keyBadge = new Component(key);
 
   let previous = null, previousLanguage, previousTouch, pressed = null;
-  let lastVisible = false, lastLabel = '', lastModel = '', lastKeyLabel = 'E', lastAriaLabel = '';
+  let lastVisible = false, lastAriaLabel = '';
 
   root
     .listen('pointerdown', () => { pressed = previous; })
@@ -60,18 +59,7 @@ export function createVehiclePrompt({ parent, onUse, language, isTouch }) {
       const keyText = info.keyLabel || 'E';
       const ariaLabel = model ? `${label}: ${model}` : label;
 
-      if (label !== lastLabel) {
-        lastLabel = label;
-        action.textContent = label;
-      }
-      if (model !== lastModel) {
-        lastModel = model;
-        title.textContent = model;
-      }
-      if (keyText !== lastKeyLabel) {
-        lastKeyLabel = keyText;
-        key.textContent = keyText;
-      }
+      setText(action, label); setText(title, model); setText(key, keyText);
       keyBadge.setVisible(!touch);
       if (ariaLabel !== lastAriaLabel) {
         lastAriaLabel = ariaLabel;

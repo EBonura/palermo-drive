@@ -12,6 +12,7 @@ import { PITCH_Y } from './stadium-ground.js';
 import { obb } from './lmc-kit.js';
 import { zone } from './hud.js';
 import { assetDefinition } from './engine/assets/compiled-street.js';
+import { createElement, setText } from './ui/components.js';
 
 const BALL_DEF = assetDefinition('mission-stadium-ball');
 const R = BALL_DEF.radius, SURF = PITCH_Y + 0.2, G = 24, MOUTH = 3.7, BAR = 2.44, LINE = 52.5;
@@ -22,8 +23,11 @@ const GOL_CHANTS = ['GOOOOL!', 'Gol! Gol! Gol!', 'Alé alé rosanero!', 'FORZA P
 export function createBall({ scene, car, shout, seat, boost, react = {} }) {
   const ob = obb((() => { const f = FP.stadio.holes[0], o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i], f[i + 1]]); return o; })());
   const ux = ob.ux, uz = ob.uz, vx_ = ob.vx, vz_ = ob.vz, cx = ob.cx, cz = ob.cz;
-  const card = document.createElement('div'); card.className = 'st-card'; zone('obj').appendChild(card);
-  const banner = document.createElement('div'); banner.className = 'st-gol'; document.body.appendChild(banner);
+  const card = createElement('div', 'st-card'); zone('obj').appendChild(card);
+  const goalLabel = createElement('span'), goalValue = createElement('b'), pointLabel = createElement('span'), pointValue = createElement('b'), bestValue = createElement('span', 'best');
+  card.append(goalLabel, goalValue, pointLabel, pointValue, bestValue);
+  const banner = createElement('div', 'st-gol'), goalDetail = createElement('small');
+  banner.append(document.createTextNode('GOL!'), goalDetail); document.body.appendChild(banner);
   let best = 0; try { best = +localStorage.getItem(BEST_KEY) || 0; } catch (e) { /* storage unavailable */ }
 
   // the ball: a sphere with a rosanero-and-black panel pattern, and a flat dark disc as its shadow
@@ -74,7 +78,7 @@ export function createBall({ scene, car, shout, seat, boost, react = {} }) {
     const add = 10 + streak * 5; points += add; if (points > best) { best = points; try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) { /* ignore */ } }
     let pay = 0; if (clock - lastPayT >= PAY_COOLDOWN) { lastPayT = clock; pay = PAY; dispatchEvent(new CustomEvent('pd-fare', { detail: { amount: PAY } })); }
     const it = lang() === 0;
-    banner.innerHTML = `GOL!<small>+${add} ${it ? 'punti' : 'points'}${pay ? ' · +€ ' + pay : ''}${streak ? ' · ' + (it ? 'serie ' : 'streak ') + (streak + 1) : ''}</small>`; banner.classList.remove('on'); void banner.offsetWidth; banner.classList.add('on');
+    setText(goalDetail, `+${add} ${it ? 'punti' : 'points'}${pay ? ' · +€ ' + pay : ''}${streak ? ' · ' + (it ? 'serie ' : 'streak ') + (streak + 1) : ''}`); banner.classList.remove('on'); void banner.offsetWidth; banner.classList.add('on');
     boost(7); react.goal?.(side);
     const s = seat(); if (s) shout(s[0], s[1], s[2], GOL_CHANTS[(Math.random() * GOL_CHANTS.length) | 0]);
     dispatchEvent(new CustomEvent('pd-stadium-goal', { detail: { n: goals, points, add, side } }));
@@ -84,7 +88,7 @@ export function createBall({ scene, car, shout, seat, boost, react = {} }) {
   function showCard() {
     const it = lang() === 0, k = goals + '|' + points + '|' + best + '|' + it;
     if (k === cardKey) return; cardKey = k;
-    card.innerHTML = `<span>${it ? 'Gol' : 'Goals'}</span><b>${goals}</b><span>${it ? 'Punti' : 'Points'}</span><b>${points}</b><span class="best">${it ? 'Record' : 'Best'} ${best}</span>`;
+    setText(goalLabel, it ? 'Gol' : 'Goals'); setText(goalValue, goals); setText(pointLabel, it ? 'Punti' : 'Points'); setText(pointValue, points); setText(bestValue, `${it ? 'Record' : 'Best'} ${best}`);
   }
 
   function step(h) {
