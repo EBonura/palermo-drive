@@ -264,3 +264,260 @@ Tracked JavaScript files scanned: 582. Files with at least one potential UI-rela
 ## Baseline measurements
 
 On 2026-12-02, the production build reported 5,427.7 KB raw and 1,850.5 KB gzip across the app bundle and 68 chunks. Critical CSS was 85.8 KB inline; lazy CSS was 11.5 KB garage, 49.7 KB runtime and 10.4 KB online. These are build outputs, not a before/after comparison. Menu interaction, first playable frame, DOM writes, layout, repaint and listener counts have not been measured in this inventory.
+
+## Candidate classification in progress
+
+The original list above is a lexical scan. The table below records a first classification, not a claim that every caller or every UI implementation has been migrated. Partial candidates still require a detailed review; specialized classifications do not imply their surrounding controls are complete.
+
+| Candidate | Classification | Reason |
+| --- | --- | --- |
+| assets/peds/atlas.js | Not UI | Asset generation or relay tests; not a game UI component. |
+| assets/peds/model.js | Not UI | Asset generation or relay tests; not a game UI component. |
+| assets/peds/raster.js | Not UI | Asset generation or relay tests; not a game UI component. |
+| assets/traffic/carretto-art.js | Not UI | Asset generation or relay tests; not a game UI component. |
+| assets/traffic/models.js | Not UI | Asset generation or relay tests; not a game UI component. |
+| relay-worker/test/lib.mjs | Not UI | Asset generation or relay tests; not a game UI component. |
+| relay-worker/test/load.mjs | Not UI | Asset generation or relay tests; not a game UI component. |
+| relay-worker/test/save-e2e.mjs | Not UI | Asset generation or relay tests; not a game UI component. |
+| relay-worker/test/tables-load.mjs | Not UI | Asset generation or relay tests; not a game UI component. |
+| relay-worker/test/tlib.mjs | Not UI | Asset generation or relay tests; not a game UI component. |
+| relay-worker/test/v3-e2e.mjs | Not UI | Asset generation or relay tests; not a game UI component. |
+| src/achievements.js | Integrated | Uses shared UI primitives for the UI work reviewed in this phase. |
+| src/architecture/schema.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/atlas-layers.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/atlas-task.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/audio-recover.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/buildings.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/call-card.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/city-audio.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/cloud-save.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/cockpit-display.js | Specialized | Startup-independent or specialized graphics, diagnostics, viewport or lifecycle. |
+| src/core.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/danger-hud.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/danger.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/daynight.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/diagnostics/bench.js | Specialized | Startup-independent or specialized graphics, diagnostics, viewport or lifecycle. |
+| src/diagnostics/coords.js | Integrated | Uses shared UI primitives for the UI work reviewed in this phase. |
+| src/diagnostics/gl-recorder.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/diagnostics/rec.js | Specialized | Startup-independent or specialized graphics, diagnostics, viewport or lifecycle. |
+| src/direction-signs.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/discarica.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/drunk.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/engine-lean.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/event-hud.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/fence-profile.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/food-vendors.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/foot-debug.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/friend-stops.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/gags.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/gamepad.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/gardens.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/glcontext.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/hero-facades.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/horn.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/hud.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/job-delivery.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/job-hit.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/job-quiet.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/job-roadworks.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/job-wanderer.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/landmarks.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/landmarks/painted-church-schema.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/landmarks/painted-church.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/lang.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/lmc-kit.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/lmc-piazza.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/loading-tips.js | Specialized | Startup-independent or specialized graphics, diagnostics, viewport or lifecycle. |
+| src/main.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/minimap.js | Specialized | Startup-independent or specialized graphics, diagnostics, viewport or lifecycle. |
+| src/missions-night.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/missions.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/mobile.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/online/online.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/online/panel.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/online/wheel.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/pedestrians.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/perf.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/playlog.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/police.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/props.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/props/physics.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/props/tile-batches.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/props/vegetation-geometry.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/pub-fronts.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/pub-notes.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/pubs.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/quays.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/radio.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/ramps.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/rave.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/remotes.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/resource-manager.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/roadwear.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/sea.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/shouts.js | Specialized | Startup-independent or specialized graphics, diagnostics, viewport or lifecycle. |
+| src/signage/engine.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/signage/graphics.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/stadium-audio.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/stadium-ball.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/stadium-crowd.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/stadium-fruit.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/startmap.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/suca.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/tapes.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/tasks.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/texture-engine.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/traffic.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/trams.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/transition.js | Specialized | Startup-independent or specialized graphics, diagnostics, viewport or lifecycle. |
+| src/tree-detail.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/ui.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/ui/components.js | Integrated | Shared UI Engine implementation. |
+| src/ui/menu.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/ui/settings.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/ui/startup-drive.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/ui/startup-menu.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/ui/startup-options.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/ui/theme.js | Integrated | Shared UI Engine implementation. |
+| src/vehicles/appearance-engine.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/vehicles/driver-compose.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/vehicles/driver.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/vehicles/garage-entry.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/vehicles/garage-scene.js | Specialized | Startup-independent or specialized graphics, diagnostics, viewport or lifecycle. |
+| src/vehicles/garage-ui.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/vehicles/garage.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/vehicles/parametric-vehicles.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/vehicles/plate-generator.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/vehicles/vehicle-art.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/vehicles/vehicle-audio.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/vehicles/vehicle-events.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/vehicles/vehicle-models.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/vehicles/vehicle-prompt.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/vehicles/vehicle-rig-data.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/vehicles/vehicle.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/version.js | Integrated | Uses shared UI primitives for the UI work reviewed in this phase. |
+| src/viewport.js | Specialized | Startup-independent or specialized graphics, diagnostics, viewport or lifecycle. |
+| src/wall-paint.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/wall-tex.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/wallet-hud.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| src/wanderer.js | Not UI | Canvas textures or world rendering; review any embedded diagnostics separately. |
+| src/work-pool.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/worker.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| src/world.js | Not UI | Gameplay, input, resource, audio or data behavior rather than a UI component. |
+| tools/asset-inspector-composition.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| tools/asset-inspector.js | Partial / candidate | UI present; see subsystem notes and remaining callers before considering complete. |
+| tools/bridge-steps.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/camera-audit.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/enginebench.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/measure.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/pedestrian-smoke.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/perfsim.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/playlogcheck.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/profile.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/racebot.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/runtime/loader.js | Specialized | Startup-independent or specialized graphics, diagnostics, viewport or lifecycle. |
+| tools/build/scene-probe.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/scenestats.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/shots.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/signage-sample.js | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/signage-smoke.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/signage-survey.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/spotbench.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/vehicle-inspector-shots.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/vehicle-lifecycle-smoke.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/build/waterfall.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/cassette-ui-stations.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/cassette-ui-test.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/devicefarm/pkg/bench.js | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/faith_shoot.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/film/shoot.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/film/titles.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/lpc/cast.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/bot.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/bump.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/bytes.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/cap.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/consent.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/crowd.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/extensions.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/held.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/hello.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/lib.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/listshot.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/maps.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/netcompare.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/offer.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/pagecrowd.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/relay-rules.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/relaydown.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/relaysim.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/sayfar.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/states.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/switch.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/online/wheel.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/atlasworker.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/benchrun.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/bob.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/cpuprofile.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/crowdcheck.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/drawcpu.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/gamecheck.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/gridlock.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/hudlayers.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/loadtime.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/matdiff.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/memory.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/pausecheck.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/probe.js | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/pubfront.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/recrun.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/shaders.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/shotdiff.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/switchcost.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/terraincheck.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/perf/tilehash.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/radio-picker-shots.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/release/smoke.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/route-check/bot.js | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/route-check/check.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/route-check/drive.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/route-check/page.js | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tape-icon-shots.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tapes-test.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/architecture-landmarks.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/driver-profile.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/gamepad-actions.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/infrastructure-profiles.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/landfill-fixtures.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/mission-hud.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/parametric-vehicles.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/player-vehicle-rigs.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/prop-tile-batches.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/pub-fronts.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/resource-manager.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/runtime-asset-inspector.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/runtime-bridge.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/runtime-bus-appearance.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/runtime-cockpit-projection.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/runtime-cuto-passage.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/runtime-diagnostics.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/runtime-foot.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/runtime-gameplay-data.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/runtime-menu-first-flow.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/runtime-startmap.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/runtime-startup-options.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/runtime-two-wheeler-access.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/runtime-vespa-reentry.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/runtime-wheelie.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/texture-engine.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/two-wheel-riders.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/two-wheel-traffic.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/ui-components.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/ui-settings.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tests/vehicle-runtime-transfer.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/tree_cost.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/wanderer-mission-test.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/wanderer-promo-test.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+| tools/wanderer-shot.mjs | Not UI | Test, benchmark, capture or automation harness; not a game UI component. |
+
+Classification counts: Not UI: 202, Integrated: 5, Partial / candidate: 31, Specialized: 10.
