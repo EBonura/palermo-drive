@@ -125,17 +125,19 @@ try {
       await page.waitForSelector('.pd-s-start.on .pd-mp-cv.is-painted', wait);
       const mapMs = Math.round(performance.now() - tMap);
       assert.deepEqual(await page.evaluate(() => window.__mf.mapListeners), { 'pd-map-drive': 1, 'pd-padmode': 1 });
-      await page.click('.pd-s-start [data-do=back]');
-      await page.waitForSelector('.pd-s-welcome.on [data-do=back]', wait);
-      await page.click('.pd-s-welcome [data-do=back]');
-      await page.waitForSelector('.pd-s-menu.on [data-do=drive]', wait);
-      assert.deepEqual(await page.evaluate(() => window.__mf.mapListeners), { 'pd-map-drive': 0, 'pd-padmode': 0 }, 'Closing Welcome releases map listeners');
-      await page.click('[data-do=drive]');
-      await page.waitForSelector('.pd-s-welcome.on [data-do=welGo]', wait);
-      await page.click('[data-wnet=off]');
-      await page.click('[data-do=welGo]');
-      await page.waitForSelector('.pd-s-start.on .pd-mp-cv.is-painted', wait);
-      assert.deepEqual(await page.evaluate(() => window.__mf.mapListeners), { 'pd-map-drive': 1, 'pd-padmode': 1 }, 'Reopening creates only one active map');
+      for (let cycle = 0; cycle < 2; cycle++) {
+        await page.click('.pd-s-start [data-do=back]');
+        await page.waitForSelector('.pd-s-welcome.on [data-do=back]', wait);
+        await page.click('.pd-s-welcome [data-do=back]');
+        await page.waitForSelector('.pd-s-menu.on [data-do=drive]', wait);
+        assert.deepEqual(await page.evaluate(() => window.__mf.mapListeners), { 'pd-map-drive': 0, 'pd-padmode': 0 }, 'Closing Welcome releases map listeners');
+        await page.click('[data-do=drive]');
+        await page.waitForSelector('.pd-s-welcome.on [data-do=welGo]', wait);
+        await page.click('[data-wnet=off]');
+        await page.click('[data-do=welGo]');
+        await page.waitForSelector('.pd-s-start.on .pd-mp-cv.is-painted', wait);
+        assert.deepEqual(await page.evaluate(() => window.__mf.mapListeners), { 'pd-map-drive': 1, 'pd-padmode': 1 }, 'Reopening creates only one active map');
+      }
 
       // Verify all 47 start spots exist in the list view and switch back to map
       await page.click('[data-do=viewList]');

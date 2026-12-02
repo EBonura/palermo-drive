@@ -3,7 +3,7 @@ import controlHints from '../assets/ui/control-hints.json' with { type: 'json' }
 import { OPTS, OPT_TABS, LANG_OPT, applyStoredSettings, readSavedSettings, saveSettings,
   settingRowMarkup, settingChoicesMarkup, bindSettingRows } from './ui/settings.js';
 import { directionKeys, garagePanelMarkup, localizeElement, localizeTree, MENU_KEYS, moveMenuFocus, visibleControls, logoSVG, mainMenuMarkup, menuMarkup, MENU_CHEVRON as CHEV, welcomeMarkup, startScreenMarkup, bindNameInput as attachNameInput, fitCardZoom, stationSummary, startListMarkup } from './ui/menu.js';
-import { UI, setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
+import { UI, createElement, setText, setStyle, setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
 import { zoneOutline, trouble, TUNE } from './danger.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
 // game.state: 'title' | 'play' | 'pause'; call game.start(), game.pause(), game.resume(). 'pause' is the side menu: the simulation is stopped, the
@@ -34,8 +34,7 @@ import { formatWallet } from './wallet-hud.js';
 // Small helpers
 // ---------------------------------------------------------------------------------------------
 function h(tag, cls, html, attrs) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
+  const e = createElement(tag, cls);
   if (html != null) e.innerHTML = html;
   for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
   return e;
@@ -748,6 +747,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
 
   // ---- collections: SUCA / 800A tags, food events, races, fares ----
   const colRows = screens.collections.querySelector('.pd-colrows'), fakeProg = params.has('fakeprogress');
+  let collectionsMarkup = null;
   const sucaProgress = () => suca?.progress?.() || (fakeProg ? { found: 14, total: 800 } : null);
   const missionProgress = () => missions?.progress?.() || (fakeProg ? { food: { done: 1, total: 4 }, races: { won: 2, total: 5 }, fares: 7 } : null);
   const FAKE_TAPES = Array.from({ length: 31 }, (_, n) => ({ id: 'fake' + n, title: 'Cassetta ' + (n + 1), place: 'Piazza di prova ' + (n + 1), quartiere: ['Kalsa', 'Capo', 'Zisa', 'Ballar\u00f2'][n % 4], link: 'https://www.youtube.com/shorts/fake' + n, found: n % 3 === 0 || n === 30 }));   // test stub: 31 like the real list, every third found
@@ -762,7 +762,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
   function renderCollections() {
     const i = lang === 'it' ? 0 : 1, sp = sucaProgress(), mp = missionProgress(), tp = tapeProgress();
     const bar = (label, done, total, note) => `<div class="pd-col"><div class="pd-colh"><span>${esc(label)}</span><b>${done == null ? '-' : total ? `${done} / ${total}` : done}</b></div>${total ? `<div class="pd-colbar"><i style="width:${Math.round(clamp(done / total, 0, 1) * 100)}%"></i></div>` : ''}${note ? `<div class="pd-colnote">${esc(note)}</div>` : ''}</div>`;
-    colRows.innerHTML = bar(S.colSuca[i], sp && sp.found, sp && sp.total)
+    const markup = bar(S.colSuca[i], sp && sp.found, sp && sp.total)
       + bar(S.colFood[i], mp && mp.food && mp.food.done, mp && mp.food && mp.food.total)
       + bar(S.colRaces[i], mp && mp.races && mp.races.won, mp && mp.races && mp.races.total)
       + bar(S.colFares[i], mp && mp.fares, 0)
@@ -771,6 +771,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
         : `<div class="pd-tape"><span class="pd-tapem"><span class="pd-tapen">???</span><span class="pd-tapep">${esc(x.quartiere)}</span></span></div>`).join('')}</div>` : '')
       + (mp && mp.secrets && mp.secrets.length ? `<div class="pd-colh pd-sech"><span>${S.colSecrets[i]}</span><b>${mp.secrets.filter(x => x.on).length} / ${mp.secrets.length}</b></div>`   // secrets: a locked card shows only "???" (src/achievements.js)
         + mp.secrets.map(x => `<div class="pd-col pd-sec ${x.on ? 'on' : 'lock'}"><div class="pd-colh"><span>${x.on ? esc(x.title[i]) : '???'}</span><b>${x.on ? '\u2605' : ''}</b></div>${x.on ? `<div class="pd-colnote">${esc(x.note[i])}</div>` : ''}</div>`).join('') : '');
+    if (markup !== collectionsMarkup) { collectionsMarkup = markup; colRows.innerHTML = markup; }
     markTape();
   }
 
@@ -938,7 +939,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
   const msScreen = screens.missions, msCard = msScreen.querySelector('.pd-ms'), msList = msScreen.querySelector('.pd-mslist'), msAsk = msScreen.querySelector('.pd-msask');
   const syncMsRail = scrollRail(msScreen);
   const msOpen = new Set();   // group keys the player has folded
-  let msRows = [], askFor = null;
+  let msRows = [], askFor = null, missionMarkup = null;
   const nightNow = () => game.state === 'title' ? st.timeStart === 'night' : !!(game.time && game.time.isNight);   // from the title the game opens at the chosen start time
   const eur = v => '€ ' + v.toFixed(2).replace('.', ',');
   const qRank = new Map(QX.map(c => [c.name, c.x * c.x + c.z * c.z]));
@@ -961,11 +962,11 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
     msRows = (missions?.events?.() || []).filter(e => !e.plain).map((e, n) => ({ ...e, n, ...(missions?.status?.(e.id) || {}), q: nearestQ(e.x, e.z), g: MGROUP[e.kind] || e.kind }));
     const groups = [...new Set(msRows.map(r => r.g))].sort((a, b) => ((MORDER.indexOf(a) + 1) || 99) - ((MORDER.indexOf(b) + 1) || 99));
     const total = msRows.length, done = msRows.filter(r => r.done).length, pct = total ? Math.round(done / total * 100) : 0;
-    msScreen.querySelector('.pd-mscount b').textContent = `${done} / ${total}`;
-    msScreen.querySelector('.pd-mscount span').textContent = pct + '%';
-    msScreen.querySelector('.pd-colbar i').style.width = pct + '%';
+    setText(msScreen.querySelector('.pd-mscount b'), `${done} / ${total}`);
+    setText(msScreen.querySelector('.pd-mscount span'), pct + '%');
+    setStyle(msScreen.querySelector('.pd-colbar i'), 'width', pct + '%');
     const lab = k => S[MKIND[k]] ? S[MKIND[k]][i] : k.charAt(0).toUpperCase() + k.slice(1);
-    msList.innerHTML = total ? groups.map(g => {
+    const markup = total ? groups.map(g => {
       const rows = msRows.filter(r => r.g === g).sort((a, b) => (qRank.get(a.q) - qRank.get(b.q)) || a.n - b.n), open = msOpen.has(g), l1 = lab(g), col = MCOL[g] || 'var(--pd-pink)';
       return `<button class="pd-btn sm pd-qh pd-msgh" style="--k:${col}" data-nav data-grp="${esc(g)}" aria-expanded="${open}" type="button"><span class="pd-in"><span class="pd-l1">${esc(l1)}</span></span><b>${rows.filter(r => r.done).length} / ${rows.length}</b>${CHEV}</button>`
         + (open ? rows.map(r => {
@@ -978,6 +979,8 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
               ${r.kind === 'leaf' ? `<span class="pd-msm hint">${S.mLeafNote[i]}</span>` : ''}</span>${tag}${CHEV}</button>`;
         }).join('') : '');
     }).join('') : `<div class="pd-colnote">${S.colNone[i]}</div>`;
+    const changed = markup !== missionMarkup;
+    if (changed) { missionMarkup = markup; msList.innerHTML = markup; }
     if (!keepPrompt) closeAsk(true);
     syncMsRail();
     setTimeout(fitMsNames, 0);
@@ -1012,7 +1015,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
   }
   function closeAsk(quiet) {   // true when an answer was open (Escape closes it before it leaves the screen)
     if (!askFor) return false;
-    const id = askFor.e.id; askFor = null; msAsk.innerHTML = ''; msCard.classList.remove('asking');
+    const id = askFor.e.id; askFor = null; msAsk.textContent = ''; msCard.classList.remove('asking');
     if (!quiet) { const b = msList.querySelector(`[data-go="${CSS.escape(id)}"]`); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView?.({ block: 'nearest' }); } }
     return true;
   }
