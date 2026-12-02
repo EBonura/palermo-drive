@@ -1003,7 +1003,7 @@ Object.assign(MODELS, buildPoliceModels());
     // the driver of a vehicle far away or out of view thinks at half the rate (it goes on moving on its last decision): nobody can see the difference, and this is most of the cost of the traffic
     for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.fly && !(v.cop && v.cop.mode === 'direct')) { if (!v.lazy) control(v, dt); else if ((v.id + stepN) & 1) control(v, dt * 2); } }
     for (let i = 0; i < vs.length; i++) integrate(vs[i], dt);
-    if (peds) for (let i = 0; i < vs.length; i++) if (vs[i].ty.scooter && !(vs[i].rid > 0)) giveRider(vs[i]);   // (retried while the riders' places are full)
+    if (peds) for (let i = 0; i < vs.length; i++) if (vs[i].ty.model === 'monopattino' && !(vs[i].rid > 0)) giveRider(vs[i]);   // (retried while the riders' places are full)
     for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.fly && (!v.lazy || ((v.id + stepN) & 1))) bumpParked(v); }
     if (stepN % 15 === 0) unjam();
   }
