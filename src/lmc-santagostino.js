@@ -11,6 +11,7 @@
 // Not verified: the exact height of the side shoulders and the gable, the true carving (bands are painted flat), the steps count, the roof (hidden behind the front).
 import * as THREE from 'three';
 import { PI, bx, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, crenel, clipFacadeFront } from './lmc-kit.js';
+import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
 import { FP } from './landmark-footprints.js';
 
 const SA = FP.osmW49786078;
@@ -70,15 +71,6 @@ function paintFront(g, w, h) {   // 13.9 m wide, 18 m tall from the ground; the 
   streaks(g, w, h, 26, 5102, 0.1, 120, '60,45,30');
   const gb = g.createLinearGradient(0, Y(0), 0, Y(3)); gb.addColorStop(0, 'rgba(40,30,20,0.3)'); gb.addColorStop(1, 'rgba(40,30,20,0)'); g.fillStyle = gb; g.fillRect(0, Y(3), w, 3 * sy);
 }
-function paintWall(g, w, h) {   // a side bay: 4.5 m wide, plain honey limestone, a cornice
-  const sx = w / 4.5, sy = h / EAVE, X = x => x * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  paintAshlar(g, w, h, 4.5, EAVE, 0.45, 1.0, '#c9aa7a', '#a58a62', 5111, 1.0, 0.07);
-  noiseDots(g, w, h, w * h / 120, 2, 5114, ['rgba(80,55,30,0.08)', 'rgba(255,240,210,0.06)']);
-  R(0, 0, 4.5, 0.6, '#b59a70');
-  R(0, EAVE - 0.4, 4.5, EAVE, '#d6c196'); R(0, EAVE - 0.6, 4.5, EAVE - 0.4, 'rgba(40,30,18,0.25)');
-  streaks(g, w, h, 8, 5115, 0.12, 80, '55,42,30');
-}
 
 function buildSantAgostino() {
   initShared();
@@ -87,7 +79,7 @@ function buildSantAgostino() {
   const F = frame(O[0], y0, O[1], N[0], N[1]), at = (x, y, z) => mul(F, tr(x, y, z));
   const zFar = Math.min(...pts.map(p => toLocal(p)[1])), L = -zFar - 1.2;
   defMat('saFront', 512, 512, [FW, FH], paintFront);
-  defMat('agWall', 128, 256, [4.5, EAVE], paintWall);
+  defMat('agWall', 128, 256, [4.5, EAVE], churchSideBayPainter('sant-agostino', 'body', EAVE, 5111));
   begin(y0);
   // the body: the whole footprint up to the aisle roofs (not in front of the front), the nave raised above it
   const body = clipFacadeFront(pts, -0.1, toLocal, toWorld);

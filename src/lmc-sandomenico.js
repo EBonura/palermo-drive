@@ -12,6 +12,7 @@
 // Not verified: heights (read off the photos by eye), the carving and the statues (white silhouettes), the flanks and back, the clock faces, the tile colour.
 import * as THREE from 'three';
 import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, balus, clipFacadeFront } from './lmc-kit.js';
+import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
 import { FP } from './landmark-footprints.js';
 
 const SD = FP.osmW49754802;
@@ -80,18 +81,6 @@ function paintTower(g, w, h) {   // one face of a tower above the front: UW m wi
   arch(m, 3.6, 7.5, 2.9, CREAM); arch(m, 3.6, 7.15, 2.15, '#15110d'); g.fillStyle = '#6f5a36'; g.beginPath(); g.arc(X(m), Y(5.6), 0.55 * sx, PI, 0); g.lineTo(X(m + 0.65), Y(4.75)); g.lineTo(X(m - 0.65), Y(4.75)); g.fill(); R(m - 1.08, 5.95, m + 1.08, 6.1, '#5a4a30');
   R(0, 7.7, UW, 8.4, LEDGE); R(0, 7.5, UW, 7.7, 'rgba(60,40,20,0.35)');
   streaks(g, w, h, 12, 4112, 0.1, 90, '55,48,40');
-}
-function paintWall(g, w, h, hm, win, seed) {   // a side bay of the body or of the nave: 4.5 m wide, hm m tall, a tall arched window high up and a cornice
-  const sx = w / 4.5, sy = h / hm, X = x => x * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  paintAshlar(g, w, h, 4.5, hm, 0.6, 1.4, '#d2b078', '#b08d56', seed, 1.0, 0.05);
-  noiseDots(g, w, h, w * h / 120, 2, seed + 3, ['rgba(120,90,60,0.07)', 'rgba(255,250,235,0.06)']);
-  R(0, 0.0, 0.5, hm, 'rgba(255,250,235,0.18)'); R(4.0, 0, 4.5, hm, 'rgba(60,45,30,0.14)');   // a pilaster half at each edge
-  if (win) { arch(2.25, 0.6, hm - 1.0, 1.9, '#e6d3a8'); arch(2.25, 0.9, hm - 1.3, 1.3, '#16120f'); arch(2.25, 0.9, hm - 1.5, 1.1, DARKGLASS); R(2.2, 0.9, 2.3, hm - 2.4, '#d9d0b8'); }
-  else { R(0, 0, 4.5, 1.1, '#b8975c'); R(0, 6.6, 4.5, 7.2, '#e2c88f'); arch(2.25, 3.0, 6.2, 1.4, '#cfb27c'); arch(2.25, 3.2, 6.0, 1.0, '#2a2420'); }
-  R(0, hm - 0.7, 4.5, hm, '#e2c88f'); R(0, hm - 1.1, 4.5, hm - 0.7, 'rgba(40,30,18,0.3)');
-  streaks(g, w, h, 10, seed + 5, 0.1, 80, '55,48,40');
 }
 
 
@@ -178,8 +167,8 @@ function buildSanDomenico() {
   const F = frame(O[0], y0, O[1], N[0], N[1]), at = (x, y, z) => mul(F, tr(x, y, z));
   defMat('sdFront', 512, 448, [FW, TH], paintFront);
   defMat('sdTower', 128, 192, [UW, 8.4], paintTower);
-  defMat('sdBody', 128, 256, [4.5, EAVE], (g, w, h) => paintWall(g, w, h, EAVE, false, 4121));
-  defMat('sdNave', 128, 256, [4.5, NAVE_TOP - EAVE], (g, w, h) => paintWall(g, w, h, NAVE_TOP - EAVE, true, 4131));
+  defMat('sdBody', 128, 256, [4.5, EAVE], churchSideBayPainter('san-domenico', 'body', EAVE, 4121));
+  defMat('sdNave', 128, 256, [4.5, NAVE_TOP - EAVE], churchSideBayPainter('san-domenico', 'nave', NAVE_TOP - EAVE, 4131));
   begin(y0);
   // the body: the whole OSM footprint up to the aisle eaves (chapels and aisles), a flat roof over it
   const body = clipFacadeFront(pts, FZ - 0.1, toLocal, toWorld);   // (not in front of the front: the OSM outline steps out up to 2 m past it)

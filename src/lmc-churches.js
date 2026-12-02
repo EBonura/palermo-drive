@@ -8,79 +8,72 @@
 // Sant'Agostino, Salvatore, Sant'Ignazio) are in their own files. Nothing here claims a detail of a real front: statues are stone silhouettes, no inscriptions.
 import * as THREE from 'three';
 import { PI, bx, lathe, sphere, panel, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, cyl } from './lmc-kit.js';
+import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
+import { createFacadePainter } from './architecture/facade-painter.js';
 import { CHURCH_DATA } from './landmark-footprints.js';
 
 const GLASS = '#262f3a';
-const arch = (g, X, Y, sx, x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-const point = (g, X, Y, sx, x, y0, y1, ww, c) => { const r = ww / 2, ys = y1 - 1.25 * r; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(ys)); g.quadraticCurveTo(X(x - r), Y(ys + r * 1.05), X(x), Y(y1)); g.quadraticCurveTo(X(x + r), Y(ys + r * 1.05), X(x + r), Y(ys)); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-const circ = (g, X, Y, sx, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(X(x), Y(y), r * sx, 0, 2 * PI); g.fill(); };
 
 // ---- template fronts: x from -TW/2 to TW/2, y up from the ground, TW x TH metres; stretched to the real front
 const BT = { w: 24, h: 26 }, GT = { w: 14, h: 18 }, PT = { w: 12, h: 14 };
 function paintBaroque(g, w, h) {
-  const FW = BT.w, FH = BT.h, sx = w / FW, sy = h / FH, X = x => (x + FW / 2) * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
+  const { w: FW, h: FH } = BT;
+  const { X, Y, sx, sy, R, arch, circ } = createFacadePainter(g, w, h, FW, FH, { originX: -FW / 2 });
   paintAshlar(g, w, h, FW, FH, 0.6, 1.4, '#e1d4b6', '#c1b69b', 7101, 1.0, 0.04);
   R(-FW / 2, 0, FW / 2, 1.0, '#c6bca4');
   const pil = (x, y0, y1) => { R(x - 0.55, y0, x + 0.55, y1, '#e9e1cc'); R(x + 0.55, y0, x + 0.68, y1, 'rgba(60,45,30,0.28)'); R(x - 0.55, y0, x - 0.48, y1, 'rgba(255,255,250,0.5)'); R(x - 0.8, y1 - 0.55, x + 0.8, y1, '#efe8d3'); };
   for (const x of [-11, -5.7, 5.7, 11]) pil(x, 1.0, 10.4);
   R(-FW / 2, 10.4, FW / 2, 11.6, '#e9e1cc'); R(-8.6, 10.75, 8.6, 11.25, '#cbc1a8');
-  arch(g, X, Y, sx, 0, 1.0, 7.6, 3.9, '#ece4cf'); arch(g, X, Y, sx, 0, 1.0, 7.2, 3.0, '#16120f'); arch(g, X, Y, sx, 0, 1.0, 5.3, 2.8, '#4a3523'); arch(g, X, Y, sx, 0, 5.2, 7.0, 2.8, GLASS);
+  arch(0, 1.0, 7.6, 3.9, '#ece4cf'); arch(0, 1.0, 7.2, 3.0, '#16120f'); arch(0, 1.0, 5.3, 2.8, '#4a3523'); arch(0, 5.2, 7.0, 2.8, GLASS);
   g.fillStyle = '#ece4cf'; g.strokeStyle = 'rgba(60,45,30,0.5)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(-2.7), Y(8.0)); g.quadraticCurveTo(X(0), Y(11.2), X(2.7), Y(8.0)); g.closePath(); g.fill(); g.stroke();
-  for (const s of [-1, 1]) { arch(g, X, Y, sx, s * 8.4, 1.0, 5.6, 2.4, '#ece4cf'); arch(g, X, Y, sx, s * 8.4, 1.0, 5.2, 1.7, '#16120f'); arch(g, X, Y, sx, s * 8.4, 1.0, 4.3, 1.5, '#4a3523'); circ(g, X, Y, sx, s * 8.4, 7.9, 1.0, '#ece4cf'); circ(g, X, Y, sx, s * 8.4, 7.9, 0.72, GLASS); }
+  for (const s of [-1, 1]) { arch(s * 8.4, 1.0, 5.6, 2.4, '#ece4cf'); arch(s * 8.4, 1.0, 5.2, 1.7, '#16120f'); arch(s * 8.4, 1.0, 4.3, 1.5, '#4a3523'); circ(s * 8.4, 7.9, 1.0, '#ece4cf'); circ(s * 8.4, 7.9, 0.72, GLASS); }
   for (const x of [-7.8, -2.9, 2.9, 7.8]) pil(x, 11.6, 20.5);
-  arch(g, X, Y, sx, 0, 13.2, 19.4, 3.0, '#ece4cf'); arch(g, X, Y, sx, 0, 13.5, 19.0, 2.2, '#16120f'); arch(g, X, Y, sx, 0, 13.5, 18.8, 2.0, GLASS); R(-0.04, 13.5, 0.04, 17.6, '#d9d0b8');
+  arch(0, 13.2, 19.4, 3.0, '#ece4cf'); arch(0, 13.5, 19.0, 2.2, '#16120f'); arch(0, 13.5, 18.8, 2.0, GLASS); R(-0.04, 13.5, 0.04, 17.6, '#d9d0b8');
   for (const s of [-1, 1]) {
-    arch(g, X, Y, sx, s * 5.3, 13.4, 18.2, 1.8, '#bfb59c'); arch(g, X, Y, sx, s * 5.3, 13.4, 17.8, 1.4, '#9a917c');
-    g.fillStyle = '#e2d9c2'; g.beginPath(); g.ellipse(X(s * 5.3), Y(15.6), 0.34 * sx, 1.1 * sy, 0, 0, 2 * PI); g.fill(); circ(g, X, Y, sx, s * 5.3, 16.9, 0.28, '#e2d9c2');
+    arch(s * 5.3, 13.4, 18.2, 1.8, '#bfb59c'); arch(s * 5.3, 13.4, 17.8, 1.4, '#9a917c');
+    g.fillStyle = '#e2d9c2'; g.beginPath(); g.ellipse(X(s * 5.3), Y(15.6), 0.34 * sx, 1.1 * sy, 0, 0, 2 * PI); g.fill(); circ(s * 5.3, 16.9, 0.28, '#e2d9c2');
     g.fillStyle = '#e4dcc6'; g.strokeStyle = 'rgba(60,45,30,0.45)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(X(s * 12), Y(11.6)); g.bezierCurveTo(X(s * 11.2), Y(12.6), X(s * 10.2), Y(15), X(s * 9.2), Y(17.2)); g.lineTo(X(s * 9.2), Y(14.6)); g.bezierCurveTo(X(s * 10.2), Y(13.2), X(s * 10.4), Y(12.4), X(s * 10.6), Y(11.6)); g.closePath(); g.fill(); g.stroke();
   }
-  R(-9.6, 20.5, 9.6, 21.6, '#e9e1cc'); circ(g, X, Y, sx, 0, 23.4, 1.25, '#ece4cf'); circ(g, X, Y, sx, 0, 23.4, 0.9, GLASS);
+  R(-9.6, 20.5, 9.6, 21.6, '#e9e1cc'); circ(0, 23.4, 1.25, '#ece4cf'); circ(0, 23.4, 0.9, GLASS);
   for (const y of [10.4, 20.5]) { const gs = g.createLinearGradient(0, Y(y), 0, Y(y - 1.6)); gs.addColorStop(0, 'rgba(30,22,14,0.3)'); gs.addColorStop(1, 'rgba(30,22,14,0)'); g.fillStyle = gs; g.fillRect(0, Y(y), w, 1.6 * sy); }
   streaks(g, w, h, 30, 7102, 0.09, 110, '60,50,40');
   const gb = g.createLinearGradient(0, Y(0), 0, Y(3)); gb.addColorStop(0, 'rgba(30,25,18,0.32)'); gb.addColorStop(1, 'rgba(30,25,18,0)'); g.fillStyle = gb; g.fillRect(0, Y(3), w, 3 * sy);
 }
 const BSIL = [[-12, 0], [12, 0], [12, 11.6], [11.2, 12.6], [10.2, 15], [9.4, 17.2], [9.4, 21.6], [9.8, 21.6]];   // the right half of the baroque outline, then the curved pediment over the top
 function paintGothic(g, w, h) {
-  const FW = GT.w, FH = GT.h, sx = w / FW, sy = h / FH, X = x => (x + FW / 2) * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
+  const { w: FW, h: FH } = GT;
+  const { X, Y, sx, sy, R, circ, pointed } = createFacadePainter(g, w, h, FW, FH, { originX: -FW / 2 });
+  const point = (x, base, top, width, color) => {
+    const radius = width / 2, spring = top - 1.25 * radius;
+    pointed(x, base, top, width, color, spring, spring + radius * 1.05);
+  };
   paintAshlar(g, w, h, FW, FH, 0.5, 1.1, '#e0d3b3', '#b9ac8f', 7201, 1.0, 0.05);
   R(-FW / 2, 0, FW / 2, 0.8, '#c4b99f');
   for (const s of [-1, 1]) { R(s * 6.5 - 0.6, 0.8, s * 6.5 + 0.6, 14.4, '#d9ceb2'); R(s * 6.5 + 0.6, 0.8, s * 6.5 + 0.72, 14.4, 'rgba(60,45,30,0.26)'); }
-  for (const [ww, c] of [[4.6, '#e9e1cc'], [3.9, '#d4c9ac'], [3.2, '#e9e1cc'], [2.6, '#cfc4a8']]) point(g, X, Y, sx, 0, 0.8, 7.6 + (4.6 - ww) * 0.2, ww, c);
-  point(g, X, Y, sx, 0, 0.8, 6.0, 2.0, '#16120f'); point(g, X, Y, sx, 0, 0.8, 4.4, 1.8, '#4a3523'); R(-0.04, 0.8, 0.04, 4.0, '#2a1e14'); point(g, X, Y, sx, 0, 4.2, 5.8, 1.8, GLASS);
-  const cy = 11.4; circ(g, X, Y, sx, 0, cy, 2.5, '#e9e1cc'); circ(g, X, Y, sx, 0, cy, 2.1, '#16120f'); circ(g, X, Y, sx, 0, cy, 1.85, GLASS);
+  for (const [ww, c] of [[4.6, '#e9e1cc'], [3.9, '#d4c9ac'], [3.2, '#e9e1cc'], [2.6, '#cfc4a8']]) point(0, 0.8, 7.6 + (4.6 - ww) * 0.2, ww, c);
+  point(0, 0.8, 6.0, 2.0, '#16120f'); point(0, 0.8, 4.4, 1.8, '#4a3523'); R(-0.04, 0.8, 0.04, 4.0, '#2a1e14'); point(0, 4.2, 5.8, 1.8, GLASS);
+  const cy = 11.4; circ(0, cy, 2.5, '#e9e1cc'); circ(0, cy, 2.1, '#16120f'); circ(0, cy, 1.85, GLASS);
   g.strokeStyle = '#e4ddcc'; g.lineWidth = 0.14 * sx; for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * PI; g.beginPath(); g.moveTo(X(0), Y(cy)); g.lineTo(X(Math.cos(a) * 1.9), Y(cy + Math.sin(a) * 1.9)); g.stroke(); }
-  circ(g, X, Y, sx, 0, cy, 0.45, '#e4ddcc');
-  for (let x = -6.2; x < 6.3; x += 1.0) { point(g, X, Y, sx, x, 14.8, 15.9, 0.7, '#d4c9ac'); }
+  circ(0, cy, 0.45, '#e4ddcc');
+  for (let x = -6.2; x < 6.3; x += 1.0) { point(x, 14.8, 15.9, 0.7, '#d4c9ac'); }
   R(-FW / 2, 16.2, FW / 2, 16.7, '#e9e1cc');
   streaks(g, w, h, 20, 7202, 0.09, 100, '60,50,40');
   const gb = g.createLinearGradient(0, Y(0), 0, Y(2.5)); gb.addColorStop(0, 'rgba(30,25,18,0.3)'); gb.addColorStop(1, 'rgba(30,25,18,0)'); g.fillStyle = gb; g.fillRect(0, Y(2.5), w, 2.5 * sy);
 }
 function paintPlain(g, w, h) {
-  const FW = PT.w, FH = PT.h, sx = w / FW, sy = h / FH, X = x => (x + FW / 2) * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
+  const { w: FW, h: FH } = PT;
+  const { X, Y, sy, R, arch, circ } = createFacadePainter(g, w, h, FW, FH, { originX: -FW / 2 });
   g.fillStyle = '#e6dcc4'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, w * h / 90, 2, 7301, ['rgba(120,90,60,0.08)', 'rgba(255,250,235,0.08)']);
   R(-FW / 2, 0, FW / 2, 0.9, '#c4b99f');
   for (const x of [-5.4, 5.4]) { R(x - 0.5, 0.9, x + 0.5, 9.4, '#efe8d3'); R(x + 0.5, 0.9, x + 0.62, 9.4, 'rgba(60,45,30,0.25)'); }
   R(-FW / 2, 9.4, FW / 2, 10.2, '#efe8d3');
-  arch(g, X, Y, sx, 0, 0.9, 6.0, 3.0, '#efe8d3'); arch(g, X, Y, sx, 0, 0.9, 5.6, 2.3, '#16120f'); arch(g, X, Y, sx, 0, 0.9, 4.3, 2.1, '#4a3523'); arch(g, X, Y, sx, 0, 4.2, 5.4, 2.1, GLASS);
-  for (const s of [-1, 1]) { arch(g, X, Y, sx, s * 3.4, 3.2, 6.8, 1.0, '#cfc6ae'); arch(g, X, Y, sx, s * 3.4, 3.4, 6.5, 0.7, GLASS); }
-  circ(g, X, Y, sx, 0, 7.9, 1.0, '#efe8d3'); circ(g, X, Y, sx, 0, 7.9, 0.7, GLASS);
+  arch(0, 0.9, 6.0, 3.0, '#efe8d3'); arch(0, 0.9, 5.6, 2.3, '#16120f'); arch(0, 0.9, 4.3, 2.1, '#4a3523'); arch(0, 4.2, 5.4, 2.1, GLASS);
+  for (const s of [-1, 1]) { arch(s * 3.4, 3.2, 6.8, 1.0, '#cfc6ae'); arch(s * 3.4, 3.4, 6.5, 0.7, GLASS); }
+  circ(0, 7.9, 1.0, '#efe8d3'); circ(0, 7.9, 0.7, GLASS);
   g.fillStyle = '#efe8d3'; g.beginPath(); g.moveTo(X(-FW / 2), Y(10.2)); g.lineTo(X(0), Y(FH)); g.lineTo(X(FW / 2), Y(10.2)); g.closePath(); g.fill();
   g.fillStyle = 'rgba(70,55,40,0.3)'; g.beginPath(); g.moveTo(X(-5), Y(10.6)); g.lineTo(X(0), Y(13.0)); g.lineTo(X(5), Y(10.6)); g.closePath(); g.fill();
   streaks(g, w, h, 16, 7302, 0.1, 90, '60,50,40');
   const gb = g.createLinearGradient(0, Y(0), 0, Y(2.5)); gb.addColorStop(0, 'rgba(30,25,18,0.3)'); gb.addColorStop(1, 'rgba(30,25,18,0)'); g.fillStyle = gb; g.fillRect(0, Y(2.5), w, 2.5 * sy);
-}
-function paintWall(g, w, h) {   // a bay of the body or the nave: 4.5 m wide, 12 m tall, a tall arched window high up, a cornice under the roof, a plinth
-  const hm = 12, sx = w / 4.5, sy = h / hm, X = x => x * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  paintAshlar(g, w, h, 4.5, hm, 0.6, 1.4, '#d8cfb6', '#b6ac93', 7401, 1.0, 0.05);
-  noiseDots(g, w, h, w * h / 120, 2, 7404, ['rgba(120,90,60,0.07)', 'rgba(255,250,235,0.06)']);
-  R(0, 0, 0.5, hm, 'rgba(255,250,235,0.18)'); R(4.0, 0, 4.5, hm, 'rgba(60,45,30,0.14)'); R(0, 0, 4.5, 1.1, '#c2b8a0');
-  arch(g, X, Y, sx, 2.25, 4.6, 10.0, 1.9, '#ece4cf'); arch(g, X, Y, sx, 2.25, 5.0, 9.6, 1.3, '#16120f'); arch(g, X, Y, sx, 2.25, 5.0, 9.4, 1.1, GLASS); R(2.2, 5.0, 2.3, 8.6, '#d9d0b8');
-  R(0, hm - 0.7, 4.5, hm, '#e9e1cc'); R(0, hm - 1.1, 4.5, hm - 0.7, 'rgba(40,30,18,0.3)');
-  streaks(g, w, h, 10, 7405, 0.1, 80, '55,48,40');
 }
 
 // ---- geometry helpers
@@ -107,7 +100,7 @@ function makeChurch([id, name, flat, fr, bh, hc]) {
     const gr = groundRange(ring), y0 = Math.min(groundY(...toW(-FW / 2, 1)), groundY(...toW(FW / 2, 1)), groundY(...toW(0, 1)));
     const F = frame(mx, y0, mz, nx, nz), at = (x, y, z) => mul(F, tr(x, y, z));
     defMat('cwBaroque', 512, 560, [BT.w, BT.h], paintBaroque); defMat('cwGothic', 384, 512, [GT.w, GT.h], paintGothic); defMat('cwPlain', 256, 320, [PT.w, PT.h], paintPlain);
-    defMat('cwWall', 128, 256, [4.5, 12], paintWall);
+    defMat('cwWall', 128, 256, [4.5, 12], churchSideBayPainter('generic-church', 'body', 12, 7401));
     begin(y0);
     const FZ = 0.3, FT = style === 'plain' ? 1.0 : 1.5;
     // the body up to the eaves in the footprint (cut off where it would stand in front of the front)

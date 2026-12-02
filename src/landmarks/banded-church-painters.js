@@ -10,17 +10,6 @@ function P(g, w, h, FW, FH) {
   const foot = () => { const gb = g.createLinearGradient(0, Y(0), 0, Y(3)); gb.addColorStop(0, 'rgba(40,28,18,0.32)'); gb.addColorStop(1, 'rgba(40,28,18,0)'); g.fillStyle = gb; g.fillRect(0, Y(3), w, 3 * sy); };
   return { ...painter, pil, shade, foot };
 }
-// side wall bay 4.5 m wide: plaster, a stone pilaster edge each side, one arched window, a cornice
-export function paintBandedWall(g, w, h, hm, seed, { base, trim: stone, highlight: trim }) {
-  const { R, arch } = createFacadePainter(g, w, h, 4.5, hm);
-  g.fillStyle = base; g.fillRect(0, 0, w, h);
-  noiseDots(g, w, h, w * h / 70, 2, seed, ['rgba(130,105,70,0.09)', 'rgba(255,248,230,0.08)']);
-  R(0, 0, 0.5, hm, stone); R(4.0, 0, 4.5, hm, stone);
-  if (hm > 6) { R(0, 0, 4.5, 0.9, 'rgba(70,55,40,0.35)'); arch(2.25, hm - 5.6, hm - 1.7, 1.5, stone); arch(2.25, hm - 5.35, hm - 1.95, 1.0, '#2b3540'); }
-  else { arch(2.25, hm * 0.2, hm - 0.8, 1.3, stone); arch(2.25, hm * 0.2 + 0.2, hm - 1.0, 0.9, '#2b3540'); }
-  R(0, hm - 0.6, 4.5, hm, trim); R(0, hm - 0.95, 4.5, hm - 0.6, 'rgba(50,30,15,0.28)');
-  streaks(g, w, h, 10, seed + 5, 0.1, 80, '70,50,35');
-}
 const SO_LOW = 9.3, SO_UPC = 14.2, SO_APEX = 15.8, SO_STN = '#c7a064', SO_WH = '#efe8d9', SO_MAR = '#b9b3a6';
 function paintSO(g, w, h) {
   const { R, arch, tri, circ, pil, shade, foot, X, Y, sx } = P(g, w, h, 12.8, SO_APEX);

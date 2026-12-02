@@ -10,6 +10,7 @@
 // Not verified and not drawn: the exact position of the dome along the nave (put over the middle), the tiles' real pattern (a pattern in those colours is painted), the statues (white silhouettes), the transepts, the roofs of the chapels (flat).
 import * as THREE from 'three';
 import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, archBay, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, RNG, clipFacadeFront } from './lmc-kit.js';
+import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
 import { FP } from './landmark-footprints.js';
 
 const CA = FP.osmW49773335;
@@ -56,16 +57,6 @@ function paintFront(g, w, h) {
   streaks(g, w, h, 30, 7302, 0.1, 110, '70,50,30');
   const gb = g.createLinearGradient(0, Y(0), 0, Y(3)); gb.addColorStop(0, 'rgba(30,22,12,0.3)'); gb.addColorStop(1, 'rgba(30,22,12,0)'); g.fillStyle = gb; g.fillRect(0, Y(3), w, 3 * sy);
 }
-function paintWall(g, w, h, hm, win, seed) {   // a side bay, 4.5 m wide, rough yellow-brown tuff
-  const sx = w / 4.5, sy = h / hm, X = x => x * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  paintAshlar(g, w, h, 4.5, hm, 0.5, 1.1, '#b3905e', '#8e6f45', seed, 1.2, 0.09);
-  noiseDots(g, w, h, w * h / 80, 2, seed + 3, ['rgba(80,55,30,0.12)', 'rgba(230,205,160,0.1)']);
-  if (win) { R(1.6, hm - 3.4, 2.9, hm - 0.9, '#d6bd8c'); R(1.8, hm - 3.2, 2.7, hm - 1.1, '#262c34'); }
-  else { R(1.6, 6.0, 2.9, 8.4, '#d6bd8c'); R(1.8, 6.2, 2.7, 8.2, '#262c34'); }
-  R(0, hm - 0.45, 4.5, hm, '#c9ab78'); R(0, hm - 0.75, 4.5, hm - 0.45, 'rgba(40,25,10,0.3)');
-  streaks(g, w, h, 8, seed + 5, 0.1, 80, '70,50,30');
-}
 function paintDome(g, w, h) {   // u round the dome (8 ribs), v from the base (canvas bottom) to the crown; blue chain bands on the ribs, fish scale fields between
   const ribs = 8, cw = w / ribs, r_ = RNG(7311);
   g.fillStyle = '#d8cfae'; g.fillRect(0, 0, w, h);
@@ -91,7 +82,7 @@ function buildCarmine() {
   const y0 = Math.min(groundY(...W(-8, 2)), groundY(...W(8, 2)), groundY(...W(0, 4)));
   const F = frame(O[0], y0, O[1], N[0], N[1]), at = (x, y, z) => mul(F, tr(x, y, z));
   defMat('cmFront', 512, 512, [FW, FH], paintFront);
-  defMat('cmWall', 128, 256, [4.5, EAVE], (g, w, h) => paintWall(g, w, h, EAVE, false, 7321));
+  defMat('cmWall', 128, 256, [4.5, EAVE], churchSideBayPainter('carmine', 'body', EAVE, 7321));
   defMat('caDome', 512, 256, [1, 1], paintDome);
   begin(y0);
   const body = clipFacadeFront(pts, FZ - 0.2, toLocal, toWorld);

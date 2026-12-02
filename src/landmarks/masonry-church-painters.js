@@ -2,30 +2,52 @@ import sideBayProfiles from '../../assets/facades/church-side-bays.json' with { 
 import { createFacadePainter } from '../architecture/facade-painter.js';
 import { PI, noiseDots, paintAshlar, streaks } from '../lmc-kit.js';
 
-export function churchSideBayPainter(id, openingId, metresHigh, seed) {
-  const { surface, grain, pilasters, cornice, weather, openings } = sideBayProfiles[id];
-  const { plinth, arches, fromTop, plinthBeforePilasters } = openings[openingId];
+const emptyLayers = [];
+
+// Negative metres are offsets from the top. A pair gives a height fraction and an offset.
+function bayHeight(value, height) {
+  if (value === 'top') return height;
+  if (Array.isArray(value)) return height * value[0] + value[1];
+  return value < 0 ? height + value : value;
+}
+
+function drawBayLayers(painter, layers, height, tint) {
+  for (const [kind, x, lower, span, upper, color] of layers) {
+    if (kind === 'rect') {
+      painter.R(x, bayHeight(lower, height), span, bayHeight(upper, height), tint(color));
+      continue;
+    }
+    const base = bayHeight(lower, height), top = bayHeight(span, height);
+    if (kind === 'arch') painter.arch(x, base, top, upper, tint(color));
+    else {
+      const radius = upper / 2, spring = top - radius * 1.15;
+      painter.pointed(x, base, top, upper, tint(color), spring, spring + radius * 0.9);
+    }
+  }
+}
+
+export function churchSideBayPainter(id, variant, metresHigh, seed, palette) {
+  const {
+    surface, grain, before = emptyLayers, after, variants, weather, width = 4.5,
+  } = sideBayProfiles[id];
+  const layers = variants[variant];
+  const tint = color => color[0] === '$' ? palette[color.slice(1)] : color;
   return (g, w, h) => {
-    const metresWide = 4.5;
-    const { R, arch } = createFacadePainter(g, w, h, metresWide, metresHigh);
+    const painter = createFacadePainter(g, w, h, width, metresHigh);
     if (surface.ashlar) {
       const [course, block, base, joint, jointWidth, variation] = surface.ashlar;
-      paintAshlar(g, w, h, metresWide, metresHigh, course, block, base, joint, seed, jointWidth, variation);
+      paintAshlar(g, w, h, width, metresHigh, course, block, base, joint, surface.ashlarSeed?.[variant] ?? seed, jointWidth, variation);
     } else {
-      g.fillStyle = surface.color;
+      g.fillStyle = tint(surface.color);
       g.fillRect(0, 0, w, h);
     }
     const [noiseArea, noiseSeedOffset, noiseColors] = grain;
     noiseDots(g, w, h, w * h / noiseArea, 2, seed + noiseSeedOffset, noiseColors);
-    if (plinthBeforePilasters) R(0, 0, metresWide, ...plinth);
-    for (const [left, right, c] of pilasters) R(left, 0, right, metresHigh, c);
-    if (plinth && !plinthBeforePilasters) R(0, 0, metresWide, ...plinth);
-    const origin = fromTop ? metresHigh : 0;
-    for (const [base, top, width, c] of arches) arch(2.25, origin + base, origin + top, width, c);
-    R(0, metresHigh - 0.7, metresWide, metresHigh, cornice[0]);
-    R(0, metresHigh - 1.1, metresWide, metresHigh - 0.7, cornice[1]);
-    const [count, seedOffset, color] = weather;
-    streaks(g, w, h, count, seed + seedOffset, 0.1, 80, color);
+    drawBayLayers(painter, before, metresHigh, tint);
+    drawBayLayers(painter, layers, metresHigh, tint);
+    drawBayLayers(painter, after, metresHigh, tint);
+    const [count, seedOffset, color, alpha = 0.1, length = 80] = weather;
+    streaks(g, w, h, count, seed + seedOffset, alpha, length, color);
   };
 }
 

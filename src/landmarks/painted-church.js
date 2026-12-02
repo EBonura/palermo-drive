@@ -5,9 +5,9 @@ import {
   paintAshlar, pairsOf, prism, pyramid, rotY, sphere, statue, streaks, tr,
 } from '../lmc-kit.js';
 import { FP } from '../landmark-footprints.js';
-import { bandedFacadePainters, paintBandedWall, paintGrSide } from './banded-church-painters.js';
-import { masonryFacadePainters, paintChurchBay } from './masonry-church-painters.js';
-import { paintAnSide, paintAntonioRail, paintPilasteredWall, pilasteredFacadePainters } from './terraced-church-painters.js';
+import { bandedFacadePainters, paintGrSide } from './banded-church-painters.js';
+import { churchSideBayPainter, masonryFacadePainters, paintChurchBay } from './masonry-church-painters.js';
+import { paintAnSide, paintAntonioRail, pilasteredFacadePainters } from './terraced-church-painters.js';
 
 // Fa?ade painters also serve texture restoration, preserving the original drawing order.
 function tb(g, w, h, FW, FH) {
@@ -24,16 +24,6 @@ function ground(g, w, h, T, seed, ys, col) {   // weathering: stains, shadow und
   streaks(g, w, h, 34, seed + 1, 0.12, 110, col || '50,36,24');
   const gb = g.createLinearGradient(0, T.Y(0), 0, T.Y(3)); gb.addColorStop(0, 'rgba(30,22,14,0.34)'); gb.addColorStop(1, 'rgba(30,22,14,0)'); g.fillStyle = gb; g.fillRect(0, T.Y(3), w, 3 * T.sy);
 }
-function paintWall(g, w, h, hm, seed, c) {   // a side bay 4.5 m wide: plain wall, a pilaster edge each side, one arched window, a cornice
-  const { R, arch } = createFacadePainter(g, w, h, 4.5, hm);
-  g.fillStyle = c.base; g.fillRect(0, 0, w, h);
-  noiseDots(g, w, h, w * h / 70, 2, seed, ['rgba(120,85,50,0.1)', 'rgba(255,240,210,0.08)']);
-  R(0, 0, 0.5, hm, c.trim); R(4.0, 0, 4.5, hm, c.trim);
-  R(0, 0, 4.5, 0.9, c.foot); arch(2.25, hm - 5.2, hm - 1.4, 1.5, c.trim); arch(2.25, hm - 5.0, hm - 1.6, 1.1, '#2a2d33');
-  R(0, hm - 0.7, 4.5, hm, c.trim); R(0, hm - 1.1, 4.5, hm - 0.7, 'rgba(40,25,10,0.3)');
-  streaks(g, w, h, 8, seed + 5, 0.1, 80, '50,36,24');
-}
-
 function paintNinfa(g, w, h, FW, FH) {
   const LOW = 10.8, UP = 17.0;
   const T = tb(g, w, h, FW, FH), { R, tri, ell, vol, win, arch } = T;
@@ -230,14 +220,14 @@ export function buildPaintedChurch(definition, { terrain, footprints = FP, onlyG
   defMat(frontKey, ...facade.texture, [facade.width, facade.height],
     (g, w, h) => painters[facade.painter](g, w, h, facade.width, facade.height));
   const bodyPaint = sidePainter ? sidePainters[sidePainter] : ashlarBay ? (g, w, h) => paintChurchBay(g, w, h, wall, seed)
-    : bandedBay ? (g, w, h) => paintBandedWall(g, w, h, eaves, seed, wall)
-    : wall.style === 'pilastered' ? (g, w, h) => paintPilasteredWall(g, w, h, eaves, false, seed, wall)
-      : (g, w, h) => paintWall(g, w, h, eaves, seed, wall);
+    : bandedBay ? churchSideBayPainter('banded', eaves > 6 ? 'tall' : 'short', eaves, seed, wall)
+    : wall.style === 'pilastered' ? churchSideBayPainter('pilastered', 'body', eaves, seed, wall)
+      : churchSideBayPainter('painted', 'body', eaves, seed, wall);
   const bodyHeight = wall.height ?? eaves;
   defMat(bodyKey, 128, 256, [wall.width ?? 4.5, bodyHeight], bodyPaint);
   if (nave?.bounds) defMat(naveKey, 128, 256, [4.5, naveHeight],
-    bandedBay ? (g, w, h) => paintBandedWall(g, w, h, naveHeight, seed + 20, wall)
-      : (g, w, h) => paintPilasteredWall(g, w, h, naveHeight, true, seed + 10, wall));
+    bandedBay ? churchSideBayPainter('banded', naveHeight > 6 ? 'tall' : 'short', naveHeight, seed + 20, wall)
+      : churchSideBayPainter('pilastered', 'nave', naveHeight, seed + 10, wall));
   begin(base);
   const naveFront = -1.6;
   if (onlyGroup === undefined) {

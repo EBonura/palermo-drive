@@ -7,17 +7,6 @@ function tools(g, w, h, FW, FH) {
   const point = (x, base, top, width, color) => painter.pointed(x, base, top, width, color, top - width / 2 * 1.4, top - width / 2 * 0.6);
   return { ...painter, point };
 }
-// a side bay of 4.5 m (the sides of the body and of the nave): plaster, a pilaster half at each edge, an arched window high up, a cornice
-export function paintPilasteredWall(g, w, h, hm, win, seed, C) {
-  const { R, arch } = createFacadePainter(g, w, h, 4.5, hm);
-  g.fillStyle = C.base; g.fillRect(0, 0, w, h);
-  noiseDots(g, w, h, w * h / 70, 2, seed, ['rgba(150,110,60,0.09)', 'rgba(255,245,215,0.08)']);
-  R(0, 0, 0.5, hm, C.trim); R(4.0, 0, 4.5, hm, C.trim);
-  if (win) { arch(2.25, hm - 5.4, hm - 1.3, 1.7, C.trim); arch(2.25, hm - 5.15, hm - 1.55, 1.2, '#2b3540'); }
-  else { R(0, 0, 4.5, 1.0, '#a98259'); arch(2.25, 4.6, 8.0, 1.4, C.trim); arch(2.25, 4.8, 7.8, 1.0, '#2b3540'); }
-  R(0, hm - 0.7, 4.5, hm, C.highlight); R(0, hm - 1.1, 4.5, hm - 0.7, 'rgba(50,30,15,0.28)');
-  streaks(g, w, h, 10, seed + 5, 0.1, 80, '70,50,35');
-}
 const softShadow = (g, w, h, Y, sy, ys, a) => { for (const y of ys) { const gs = g.createLinearGradient(0, Y(y - 1.4), 0, Y(y - 3.0)); gs.addColorStop(0, `rgba(60,35,15,${a})`); gs.addColorStop(1, 'rgba(60,35,15,0)'); g.fillStyle = gs; g.fillRect(0, Y(y - 1.4), w, 1.4 * sy); } };
 const groundShadow = (g, w, h, Y, sy) => { const gb = g.createLinearGradient(0, Y(0), 0, Y(3)); gb.addColorStop(0, 'rgba(40,28,18,0.32)'); gb.addColorStop(1, 'rgba(40,28,18,0)'); g.fillStyle = gb; g.fillRect(0, Y(3), w, 3 * sy); };
 
