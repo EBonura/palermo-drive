@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { freeCanvas } from './texture-engine.js';
 
-export { freeCanvas, setCanvasRenderer } from './texture-engine.js';
+export { freeCanvas, releaseCanvas, setCanvasRenderer } from './texture-engine.js';
 
 export const D = window.PALERMO_DATA;
 export const FLOOR = 3.4, BAY = 3.6, TEX_FLOORS = 8;

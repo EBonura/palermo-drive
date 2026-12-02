@@ -3,7 +3,7 @@
 // All models are assembled from merged parts (one mesh per material) in local frames, on groundY.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { D, groundY, freeCanvas, weld } from './core.js';
+import { D, groundY, freeCanvas, releaseCanvas, weld } from './core.js';
 import {
   prepareLandmarkGeometry, landmarkTriangleGeometry, createLandmarkPrimitives, basePanel, archShape, rectShape, frame,
   mul, tr, rotY, RNG as R_, noiseDots, streaks, paintAshlar, pairsOf, centroid,
@@ -31,7 +31,28 @@ function mkTex(w, h, draw) { return { make() {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
 } }; }
-function defMat(key, map, texM, opts = {}) { if (MATS[key]) { MATS[key].texM = texM; return; } MATS[key] = { map: map && map.make ? map.make() : map, texM, opts }; BINS[key] = []; }
+function defMat(key, map, texM, opts = {}) {
+  if (MATS[key]) { MATS[key].texM = texM; return; }
+  const hasMaker = !!(map && map.make);
+  MATS[key] = { maker: hasMaker ? map : null, map: hasMaker ? null : map, mat: null, refs: 0, texM, opts };
+  BINS[key] = [];
+}
+function acquireMat(key) {
+  const m = MATS[key];
+  if (!m.map && m.maker) m.map = m.maker.make();
+  if (!m.mat) {
+    const { noShadow, ...mo } = m.opts;   // noShadow is ours (castShadow below), not a material parameter
+    m.mat = new THREE.MeshStandardMaterial({ map: m.map, vertexColors: true, roughness: 0.92, metalness: 0, ...mo });
+  }
+  m.refs++;
+  return m.mat;
+}
+function releaseMat(key) {
+  const m = MATS[key];
+  if (!m || m.refs <= 0 || --m.refs > 0) return;
+  if (m.maker && m.map) { releaseCanvas(m.map); m.map = null; }
+  if (m.mat) { m.mat.dispose(); m.mat = null; }
+}
 
 const GEO = {};
 const geo = (k, f) => GEO[k] || (GEO[k] = f());
@@ -67,9 +88,9 @@ function finish(parent) {
     if (!BINS[k].length) continue;
     const merged = mergeGeometries(BINS[k], false);
     const m = MATS[k];
-    const { noShadow, ...mo } = m.opts;   // noShadow is ours (castShadow below), not a material parameter
-    const mat = m.mat || (m.mat = new THREE.MeshStandardMaterial({ map: m.map, vertexColors: true, roughness: 0.92, metalness: 0, ...mo }));
+    const mat = acquireMat(k);
     const mesh = new THREE.Mesh(merged, mat);
+    mesh.userData.releaseMaterial = () => releaseMat(k);
     mesh.castShadow = !m.opts.noShadow; mesh.receiveShadow = true; mesh.name = 'landmarks-' + k;
     parent.add(mesh); out[k] = merged.attributes.position.count / 3;
     weld(merged);
@@ -532,8 +553,7 @@ function buildQuattroCanti() {
     for (const p of cl) { let d = p.a - last; if (d < 0) d += TWO; a1 += d; last = p.a; }
     arcs.push({ a0, a1, mid: (a0 + a1) / 2 });
   }
-  const tex = paintQC(Wd);
-  defMat('qcwall', tex, [Wd, 25.6]);
+  defMat('qcwall', paintQC(Wd), [Wd, 25.6]);
   const T1 = 7.4, T2 = 15.0, T3 = 21.8, GREY = '#9a9ea3', GREY_D = '#7d8187', WHITE = '#e4decd', STONE = '#a49780', STONE_L = '#c0b298', STONE_D = '#7f7563', WATER = '#5f93ab';
   // a shape from points (x, y); mirrored with sg = -1
   const poly = (P, sg = 1) => { const sh = new THREE.Shape(); P.forEach((q, i) => sh[i ? 'lineTo' : 'moveTo'](sg * q[0], q[1])); return sh; };

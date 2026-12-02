@@ -2,7 +2,7 @@ import rawProfiles from '../assets/textures/texture-profiles.json' with { type: 
 
 // Procedural canvases can release their pixels after upload and repaint on
 // context recovery. Garage and street rendering use the same upload queue.
-const repaint = [], queue = [];
+const repaint = new Set(), queue = [];
 let renderer, pending = [], pumping = false, view;
 
 function watchCanvas() {
@@ -52,8 +52,24 @@ export function freeCanvas(texture, paint) {
   texture.onUpdate = () => { canvas.width = canvas.height = 1; };
   uploadSoon(texture);
   texture.addEventListener('dispose', restore);
-  repaint.push(restore);
+  repaint.add(restore);
+  texture.userData = texture.userData || {};
+  texture.userData._releaseCanvas = () => {
+    repaint.delete(restore);
+    texture.removeEventListener('dispose', restore);
+    const qi = queue.indexOf(texture); if (qi >= 0) queue.splice(qi, 1);
+    const pi = pending.indexOf(texture); if (pi >= 0) pending.splice(pi, 1);
+    texture.onUpdate = null;
+    canvas.width = canvas.height = 0;
+  };
   return texture;
+}
+
+export function releaseCanvas(texture) {
+  if (!texture) return;
+  const rel = texture.userData?._releaseCanvas;
+  if (rel) { texture.userData._releaseCanvas = null; rel(); }
+  texture.dispose();
 }
 
 function deepFreeze(value) {

@@ -4,7 +4,7 @@
 // only geometry is created per build (world.js disposes geometry with the tile).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundY, rng, freeCanvas, weld } from './core.js';
+import { groundY, rng, freeCanvas, releaseCanvas, weld } from './core.js';
 import { archInfillShape, archOpeningPath, emitGableRoof, gableEndShape } from './architecture/generators.js';
 
 export { groundY };
@@ -15,6 +15,7 @@ export const PI = Math.PI;
 // ====================================================================================================
 const DEFS = {};   // key -> { w, h, texM, paint, opts }
 const CACHE = {};  // key -> THREE.MeshStandardMaterial
+const REFS = {};   // key -> active mesh reference count
 let BINS = {}, TRIS = 0, BASEY = 0;
 
 // A shared weathering coat for the painted stone fronts and walls of the monuments: soot and damp that streak down from the ledges, big soft stains, grime thickening towards the foot, and a fine grain,
@@ -59,6 +60,15 @@ function getMat(key) {
   const { noShadow, ...mo } = d.opts;
   return CACHE[key] = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.92, metalness: 0, ...mo });
 }
+function releaseMat(key) {
+  if (!REFS[key] || --REFS[key] > 0) return;
+  delete REFS[key];
+  const mat = CACHE[key];
+  if (!mat) return;
+  delete CACHE[key];
+  if (mat.map) releaseCanvas(mat.map);
+  mat.dispose();
+}
 export function begin(baseY = 0) { BINS = {}; TRIS = 0; BASEY = baseY; }
 export function setBase(y) { BASEY = y; }
 export function end(name) {
@@ -67,6 +77,8 @@ export function end(name) {
     if (!BINS[k].length) continue;
     const merged = mergeGeometries(BINS[k], false);
     const mesh = new THREE.Mesh(merged, getMat(k));
+    REFS[k] = (REFS[k] || 0) + 1;
+    mesh.userData.releaseMaterial = () => releaseMat(k);
     mesh.castShadow = !DEFS[k].opts.noShadow; mesh.receiveShadow = true; mesh.name = name + ':' + k;
     weld(merged);
     g.add(mesh);
