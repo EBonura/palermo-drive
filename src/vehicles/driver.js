@@ -11,7 +11,7 @@
 //   driver.dress(rig, own)    called for every vehicle rig that is made (src/vehicle-models.js): puts the sprite in the seat; own: the player's (a saved driver, else the default)
 import * as THREE from 'three';
 import DEFAULT_DRIVER_PNG from './driver-default.json' with { type: 'json' };
-import { entries } from '../engine/assets/compiled.js';
+import { entries } from '../engine/assets/compiled-garage.js';
 import { readDriverProfile } from '../../assets/peds/people.js';
 
 const KEY = 'pd.driver';

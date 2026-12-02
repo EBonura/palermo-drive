@@ -3,10 +3,26 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { compileAssets, syncAssetModule } from '../build/assets.mjs';
-import { assetDefinition, entries } from '../../src/engine/assets/compiled.js';
+import { createHash } from 'node:crypto';
+import { assetDefinition, entries, manifest } from '../../src/engine/assets/compiled.js';
+import { assetDefinition as garageDefinition, entries as garageEntries } from '../../src/engine/assets/compiled-garage.js';
 
 for (const { definition } of entries) assert.equal(assetDefinition(definition.id), definition);
 for (const id of ['', 'missing-asset', 'zzzzzzz']) assert.equal(assetDefinition(id), undefined);
+assert.equal(createHash('sha256').update(JSON.stringify(entries)).digest('hex'), manifest.hash);
+const garageIds = new Set(garageEntries.map(({ definition }) => definition.id));
+for (const id of ['garage-catalog', 'officina-furnishings', 'driver-profile', 'player-rig-vespa', 'player-rig-ape-front']) {
+  assert.ok(garageIds.has(id));
+}
+assert.ok(!garageIds.has('traffic-presets'));
+assert.equal(garageDefinition('traffic-presets'), undefined);
+for (const entry of garageEntries) {
+  const { definition } = entry;
+  assert.equal(garageDefinition(definition.id), definition);
+  assert.equal(assetDefinition(definition.id), definition);
+  assert.ok(entries.includes(entry), 'the full catalog reuses the Garage entry');
+  for (const dependency of definition.dependencies ?? []) assert.ok(garageIds.has(dependency));
+}
 
 const root = mkdtempSync(path.join(tmpdir(), 'pd-assets-'));
 try {
@@ -22,11 +38,16 @@ try {
   const a = syncAssetModule(root);
   assert.equal(a.changed, true);
   const target = path.join(root, 'src', 'engine', 'assets', 'compiled.js');
+  const garageTarget = path.join(root, 'src', 'engine', 'assets', 'compiled-garage.js');
   const written = statSync(target).mtimeMs;
   writeFileSync(materialFile, JSON.stringify([Object.fromEntries(Object.entries(material).reverse())], null, 2));
   assert.equal(syncAssetModule(root).changed, false);
   assert.equal(statSync(target).mtimeMs, written);
   assert.equal(syncAssetModule(root, { check: true }).code, a.code);
+  writeFileSync(garageTarget, '');
+  assert.throws(() => syncAssetModule(root, { check: true }), /stale/);
+  assert.equal(syncAssetModule(root).changed, true);
+  assert.equal(statSync(target).mtimeMs, written, 'refreshing one group leaves the other output intact');
   material.doubleSided = true;
   writeFileSync(materialFile, JSON.stringify([material]));
   const b = compileAssets(root);

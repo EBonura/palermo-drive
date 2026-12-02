@@ -13,7 +13,7 @@ import { rng } from '../rng.js';
 import { clamp, smoothstep as smooth } from '../math.js';
 import { Bake, surface, disposeTree, blot, soft } from './garage-kit.js';
 import { createFriends } from './garage-friends.js';
-import { entries } from '../engine/assets/compiled.js';
+import { entries } from '../engine/assets/compiled-garage.js';
 import { compileGarageAssembly } from './garage-furnishings-schema.js';
 
 const X0 = -4.6, X1 = 4.6, Z0 = -5, Z1 = 6.2, H = 3.8;       // the room

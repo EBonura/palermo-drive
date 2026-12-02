@@ -13,7 +13,7 @@
 // ?veh=vespa&liv=rosso&parts=spoiler:gt,neon:rosa,rims:spinner (forces the look for screenshots, nothing saved).
 // A custom colour is a livery id "c" + body hex, optionally "-" + trim hex: ?liv=cc42f2a-f2f0ea
 
-import { assetDefinition } from '../engine/assets/compiled.js';
+import { assetDefinition } from '../engine/assets/compiled-garage.js';
 import { GARAGE_CATALOG_ID, resolveGarageLiveries } from '../../assets/traffic/garage-schema.js';
 
 const KEY = 'palermoDrive.garage.v1';        // the save format is versioned inside the payload (ver 2: per-base setups)

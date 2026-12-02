@@ -8,7 +8,7 @@
 //   const out = await compose(spec);           { sit, idle, walk[4] }: front/side/back 64x64 RGBA frames for the seat, idle portrait and walk cycle
 import * as X from '../../assets/peds/lpc/extras.js';
 import { setPalettes, ramp } from '../../assets/peds/lpc/ramps.js';
-import { entries } from '../engine/assets/compiled.js';
+import { entries } from '../engine/assets/compiled-garage.js';
 import { readDriverProfile } from '../../assets/peds/people.js';
 
 const BASE = new URL('../../assets/peds/lpc/driver/', import.meta.url).href;

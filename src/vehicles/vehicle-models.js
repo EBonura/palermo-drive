@@ -11,7 +11,7 @@ import wheelProfiles from '../../assets/vehicles/wheels.json' with { type: 'json
 import { accessoryProfiles, cleanLook, partById } from './garage.js';
 import { accessoryArithmetic } from '../../assets/traffic/garage-schema.js';
 import { driver } from './driver.js';
-import { entries } from '../engine/assets/compiled.js';
+import { entries } from '../engine/assets/compiled-garage.js';
 import { validatePlayerVehicleRig, PLAYER_VEHICLE_RIG, PLAYER_VEHICLE_ASSEMBLY } from './vehicle-rig-data.js';
 
 // ---------- shared assemblies ----------
