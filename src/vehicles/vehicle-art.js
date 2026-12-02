@@ -2,7 +2,7 @@
 // Everything is drawn in code (canvas), no external image. Shared materials are created once; the livery-dependent
 // ("painted") materials exist per vehicle type and are recoloured in place (local car) or cloned per livery (remote players).
 import * as THREE from 'three';
-import { freeCanvas } from '../core.js';
+import { freeCanvas } from '../texture-engine.js';
 import { PI, TAU, MAT_STAGE } from './vehicle-kit.js';
 import { isCustomLivery, LIVERIES, parseLivery } from './garage.js';
 import paintProfiles from '../../assets/vehicles/paint.json' with { type: 'json' };

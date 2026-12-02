@@ -12,6 +12,8 @@ import {
   drawFittedText,
   drawRepeatedBands,
   createMaterialRegistry,
+  freeCanvas,
+  setCanvasRenderer,
 } from '../../src/texture-engine.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -351,5 +353,35 @@ assert.match(wallTexSource, /export function\* wallTextureSteps\(\)/);
 assert.match(wallTexSource, /export function wallTexture\(\)/);
 assert.match(wallTexSource, /export function wallMaterial\(\)/);
 assert.match(wallTexSource, /export function concreteMaterial\(\)/);
+
+// Canvas ownership survives early painting, context loss and renderer handoff.
+{
+  const view = new EventTarget(), frames = [], uploads = [], paints = [];
+  globalThis.document = { getElementById: id => id === 'view' ? view : null };
+  globalThis.requestAnimationFrame = frame => frames.push(frame);
+  const first = { image: { width: 40, height: 24, getContext: () => '2d' }, addEventListener() {} };
+  const second = { image: { width: 8, height: 4, getContext: () => '2d' }, addEventListener() {} };
+  freeCanvas(first, (...args) => paints.push(args));
+  freeCanvas(second, (...args) => paints.push(args));
+  assert.equal(frames.length, 1, 'multiple pending textures share one frame queue');
+  frames.shift()();
+  const context = { isContextLost: () => false };
+  const upload = texture => { uploads.push(texture); texture.onUpdate(); };
+  setCanvasRenderer({ initTexture: upload, getContext: () => context });
+  assert.deepEqual(uploads, [first], 'attaching the renderer flushes textures prepared before it');
+  frames.shift()();
+  assert.deepEqual(uploads, [first, second]);
+  assert.deepEqual([first.image.width, first.image.height], [1, 1]);
+  assert.deepEqual([second.image.width, second.image.height], [1, 1]);
+  const restored = [];
+  setCanvasRenderer({ initTexture: texture => { restored.push(texture); texture.onUpdate(); }, getContext: () => context });
+  view.dispatchEvent(new Event('webglcontextrestored'));
+  assert.deepEqual(paints, [['2d', 40, 24], ['2d', 8, 4]]);
+  assert.deepEqual(restored, [], 'recovery does not upload in the browser context event');
+  while (frames.length) frames.shift()();
+  assert.deepEqual(restored, [first, second], 'both textures repaint exactly once through the same queue');
+  delete globalThis.requestAnimationFrame;
+  delete globalThis.document;
+}
 
 console.log('texture-engine: all checks passed');

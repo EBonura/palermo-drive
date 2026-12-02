@@ -1,5 +1,61 @@
 import rawProfiles from '../assets/textures/texture-profiles.json' with { type: 'json' };
 
+// Procedural canvases can release their pixels after upload and repaint on
+// context recovery. Garage and street rendering use the same upload queue.
+const repaint = [], queue = [];
+let renderer, pending = [], pumping = false, view;
+
+function watchCanvas() {
+  if (view) return;
+  view = globalThis.document?.getElementById?.('view');
+  view?.addEventListener('webglcontextrestored', () => {
+    for (const restore of repaint) restore();
+  });
+}
+watchCanvas();
+
+export function setCanvasRenderer(next) {
+  watchCanvas();
+  renderer = next;
+  for (const texture of pending) renderer.initTexture(texture);
+  pending = [];
+}
+
+function pump() {
+  const texture = queue.shift();
+  if (texture) {
+    if (!renderer) pending.push(texture);
+    else if (!renderer.getContext().isContextLost()) renderer.initTexture(texture);
+  }
+  if (queue.length) requestAnimationFrame(pump);
+  else pumping = false;
+}
+
+function uploadSoon(texture) {
+  queue.push(texture);
+  if (!pumping) {
+    pumping = true;
+    requestAnimationFrame(pump);
+  }
+}
+
+export function freeCanvas(texture, paint) {
+  watchCanvas();
+  const canvas = texture.image, { width, height } = canvas;
+  const restore = () => {
+    canvas.width = width;
+    canvas.height = height;
+    paint(canvas.getContext('2d'), width, height);
+    texture.needsUpdate = true;
+    uploadSoon(texture);
+  };
+  texture.onUpdate = () => { canvas.width = canvas.height = 1; };
+  uploadSoon(texture);
+  texture.addEventListener('dispose', restore);
+  repaint.push(restore);
+  return texture;
+}
+
 function deepFreeze(value) {
   if (!value || typeof value !== 'object') return value;
   for (const key of Object.keys(value)) {
