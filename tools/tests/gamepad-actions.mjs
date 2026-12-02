@@ -101,3 +101,22 @@ document.hidden = true;
 document.dispatchEvent({ type: 'visibilitychange' });
 assert.deepEqual(trace.at(-1), ['keyup', 'KeyW', 'w']);
 console.log('Gamepad held keys release on blur and when the page becomes hidden.');
+
+document.hidden = false;
+press([]);
+const wheelWrapper = node('wheel-wrapper', { hidden: true });
+const wheelSlice = node('wheel-slice');
+const wheel = node('wheel', {
+  closest: selector => selector === '.pd-p2p' ? wheelWrapper : null,
+  querySelectorAll: selector => selector === 'g[role=menuitem]' ? [wheelSlice] : [],
+});
+selectors.set('svg[role=menu]', [wheel]);
+press([0]);
+assert.deepEqual(trace.at(-1), ['keyup', 'ShiftLeft', 'Shift']);
+wheelWrapper.hidden = false;
+press([12]);
+press([0]);
+assert.deepEqual(trace.at(-1), ['keyup', 'Digit1', '1']);
+press([1]);
+assert.deepEqual(trace.at(-1), ['keyup', 'Backspace', 'Backspace']);
+console.log('Gamepad wheel controls follow the wrapper’s hidden state.');

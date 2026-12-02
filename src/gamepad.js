@@ -26,28 +26,9 @@ function hold(code, on) { if (on === heldKeys.has(code)) return; if (on) heldKey
 function tap(code, shift = false) { fire('keydown', code, shift); fire('keyup', code, shift); }
 function releaseAll() { for (const c of [...heldKeys]) hold(c, false); }
 
-const CSS = `
-.pd-gp-pop { position: fixed; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translate(-50%, -14px); z-index: 700; display: flex; align-items: center; gap: 10px; box-sizing: border-box; max-width: calc(100vw - 24px);
-  padding: 9px 18px 9px 12px; border-radius: 99px; background: rgba(13,7,10,.94); box-shadow: 0 8px 24px rgba(0,0,0,.45), inset 0 0 0 1.5px rgba(245,169,201,.55); color: #fff; opacity: 0; pointer-events: none;
-  font: 700 15px/1.2 var(--pd-cond, system-ui, sans-serif); letter-spacing: .02em; transition: opacity .25s ease, transform .25s ease; }
-.pd-gp-pop.on { opacity: 1; transform: translate(-50%, 0); }
-.pd-gp-pop svg { flex: none; width: 28px; height: 28px; fill: none; stroke: #ff6fae; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.pd-gp-pop.off svg { stroke: #9a8b92; }
-.pd-gp-pop small { display: block; margin-top: 1px; font: 500 11px/1.2 var(--pd-sans, system-ui, sans-serif); letter-spacing: 0; opacity: .72; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60vw; }
-html.pd-gp .tc { display: none !important; }
-.pd-gp-cur { position: fixed; left: 0; top: 0; z-index: 650; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; box-sizing: border-box; border: 3px solid #fff; background: rgba(232,85,154,.55);
-  box-shadow: 0 0 0 2px rgba(13,7,10,.8), 0 2px 10px rgba(0,0,0,.5); pointer-events: none; display: none; will-change: transform; }
-.pd-gp-cur.on { display: block; }
-.pd-gp-cur.press { background: #fff; }
-.mpx-go:focus { outline: 2px solid #fff; outline-offset: 2px; }
-[aria-modal="true"] button:focus, [aria-modal="true"] input:focus { outline: 3px solid #fff; outline-offset: 2px; }
-.pd-p2p g[role=menuitem].gp-sel path { fill: rgba(232,85,154,.6) !important; stroke: #fff !important; }
-@media (prefers-reduced-motion: reduce) { .pd-gp-pop { transition: none; } }
-`;
 const ICON = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9.5 9h13a5 5 0 0 1 4.9 4l1.5 8a3.2 3.2 0 0 1-5.6 2.4L20 20.5h-8L8.2 23.4A3.2 3.2 0 0 1 2.6 21l1.5-8a5 5 0 0 1 4.9-4z"/><path d="M9 13v4M7 15h4"/><circle cx="21" cy="13.5" r=".8"/><circle cx="23.5" cy="16" r=".8"/></svg>';
 
 export function setupGamepad({ game, car, turnFootView }) {
-  const css = document.createElement('style'); css.textContent = CSS; document.head.appendChild(css);
 
   // ---- the popup: a pad came, a pad went ----
   // Wording to be corrected by the owner (Palermitan).
@@ -86,7 +67,7 @@ export function setupGamepad({ game, car, turnFootView }) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 
   // ---- what the pad is talking to right now ----
-  const wheelEl = () => { for (const s of document.querySelectorAll('svg[role=menu]')) { const w = s.closest('.pd-p2p'); if (w && w.style.display === 'block') return s; } return null; };
+  const wheelEl = () => { for (const s of document.querySelectorAll('svg[role=menu]')) { const w = s.closest('.pd-p2p'); if (w && !w.hidden) return s; } return null; };
   let ctxAt = -1, ctxVal = 'menu';
   function context(t = performance.now()) {
     if (t - ctxAt < 90) return ctxVal;

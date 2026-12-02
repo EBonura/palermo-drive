@@ -88,19 +88,6 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
-const CSS = `
-#pd-drink { display: none; }
-#pd-drink.on { display: block; pointer-events: auto; }
-#pd-drink button { display: flex; align-items: center; gap: 10px; min-width: 150px; min-height: 48px; padding: 6px 22px 6px 12px; margin: 0; border: 0; border-radius: 24px; cursor: pointer;
-  background: rgba(13,7,10,.84); box-shadow: 0 0 18px rgba(232,85,154,.4), 0 2px 10px rgba(0,0,0,.4); color: #fff; text-align: left;
-  font-family: 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; text-transform: uppercase; -webkit-tap-highlight-color: transparent; touch-action: none; }
-#pd-drink.wait button { opacity: .55; }
-#pd-drink kbd { flex: 0 0 auto; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 5px; background: #e8559a; color: #0b0709; font: 700 15px/1 system-ui, sans-serif; }
-html.touch #pd-drink kbd { display: none; }
-#pd-drink b { display: block; font: 400 clamp(20px, 5.4vh, 30px)/1 'Racing Sans One','Barlow Condensed',Impact,sans-serif; letter-spacing: .06em; text-shadow: 0 0 12px #e8559a; }
-#pd-drink small { display: block; margin-top: 2px; font-weight: 700; font-size: clamp(10px, 2.3vh, 13px); letter-spacing: .12em; color: #f5a9c9; white-space: nowrap; }
-`;
-
 export function createDrunk({ game, car, camera, missions }) {
   const lang = () => (document.documentElement.lang === 'en' ? 1 : 0);
   const pick = a => a[lang()];
@@ -115,7 +102,6 @@ export function createDrunk({ game, car, camera, missions }) {
   let sf = 0, saved = false;
 
   // ------------------------------------------------------------------ the button
-  const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   const box = document.createElement('div'); box.id = 'pd-drink'; box.setAttribute('aria-hidden', 'true');
   box.innerHTML = '<button type="button" tabindex="-1"><kbd>B</kbd><span><b></b><small></small></span></button>';
   zone('act').appendChild(box);
