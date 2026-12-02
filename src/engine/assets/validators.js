@@ -18,6 +18,7 @@ import { validateVegetation, validateSpeciesDistribution } from '../../props/veg
 import { validateParkedVehicle } from '../../props/parked-vehicles.js';
 import { validateDecoratedProp } from '../../props/decorated-props.js';
 import { PUB_FRONT_GENERATOR, validatePubFront, validateSupermarketSigns } from './commerce-schema.js';
+import { FOOD_VENDOR_GENERATOR, validateFoodVendor } from './food-vendor-schema.js';
 import { validateSignageProfile } from '../../signage/profile-schema.js';
 import { validateMarineFleet } from '../../sea-model-schema.js';
 import { isRecord as record, isPositive as positive, isBoolean, isCollisionCircle, hasOwn, isFiniteTuple, isHexColor,
@@ -153,6 +154,7 @@ export const assetValidators = {
   parked: validateParkedVehicle,
   commerce(def, fail) {
     if (def.generator === PUB_FRONT_GENERATOR) validatePubFront(def, fail);
+    else if (def.generator === FOOD_VENDOR_GENERATOR) validateFoodVendor(def, fail);
     else validateSupermarketSigns(def, fail);
   },
   material(def, fail) {

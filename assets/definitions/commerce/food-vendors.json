@@ -1,0 +1,166 @@
+[
+  {
+    "id": "mission-food-vendors",
+    "category": "commerce",
+    "schemaVersion": 1,
+    "generator": "food-vendor",
+    "dependencies": [],
+    "materials": {
+      "steel": {"kind":"standard","color":"#2a2624","roughness":0.6,"metalness":0.4},
+      "wood": {"kind":"standard","color":"#8a6a44","roughness":0.9},
+      "pale": {"kind":"standard","color":"#d8c8a0","roughness":0.9},
+      "coal": {"kind":"basic","color":"#ff6a22"},
+      "skewer": {"kind":"standard","color":"#6b4a2b","roughness":0.9},
+      "pile": {"kind":"standard","color":"#6b4a2b","roughness":0.9},
+      "green": {"kind":"standard","color":"#4f7a3a","roughness":0.9},
+      "pole": {"kind":"standard","color":"#bdbab2","roughness":0.5,"metalness":0.5},
+      "umbrella": {"kind":"standard","vertexColors":true,"roughness":0.9,"doubleSided":true},
+      "wall": {"kind":"standard","color":"#efe6cf","roughness":0.85},
+      "accent": {"kind":"standard","color":"#2358a8","roughness":0.7},
+      "white": {"kind":"standard","color":"#f1efe6","roughness":0.8},
+      "plinth": {"kind":"standard","color":"#bdb4a0","roughness":0.95},
+      "lemon": {"kind":"standard","color":"#f2e36b","roughness":0.5},
+      "almond": {"kind":"standard","color":"#efe8d4","roughness":0.5},
+      "coffee": {"kind":"standard","color":"#7a5136","roughness":0.5},
+      "mulberry": {"kind":"standard","color":"#7a2f55","roughness":0.5},
+      "lid": {"kind":"standard","color":"#cfd3d6","roughness":0.4,"metalness":0.5},
+      "glass": {"kind":"standard","color":"#dbeef2","roughness":0.1,"transparent":true,"opacity":0.55},
+      "brioche": {"kind":"standard","color":"#d9a35c","roughness":0.8},
+      "lamp": {"kind":"basic","color":"#ffe2a8"},
+      "shutter": {"kind":"standard","color":"#7d8286","roughness":0.6,"metalness":0.5}
+    },
+    "grill": {
+      "footprint": [-0.4,-0.7,1,0.7],
+      "parts": [
+        {"kind":"box","size":[0.55,0.28,1.1],"material":"steel","at":[0,0.9,0],"shadow":true},
+        {"kind":"cylinder","size":[0.03,0.03,0.78,8],"material":"steel","at":[-0.22,0.39,-0.48]},
+        {"kind":"cylinder","size":[0.03,0.03,0.78,8],"material":"steel","at":[0.22,0.39,-0.48]},
+        {"kind":"cylinder","size":[0.03,0.03,0.78,8],"material":"steel","at":[-0.22,0.39,0.48]},
+        {"kind":"cylinder","size":[0.03,0.03,0.78,8],"material":"steel","at":[0.22,0.39,0.48]},
+        {"kind":"box","size":[0.46,0.04,1],"material":"coal","at":[0,1.03,0],"handle":"coal"},
+        {"kind":"food"},
+        {"kind":"box","size":[0.42,0.05,1.3],"material":"wood","at":[0.68,0.86,0],"shadow":true},
+        {"kind":"cylinder","size":[0.03,0.03,0.84,8],"material":"wood","at":[0.5,0.42,-0.55]},
+        {"kind":"cylinder","size":[0.03,0.03,0.84,8],"material":"wood","at":[0.86,0.42,-0.55]},
+        {"kind":"cylinder","size":[0.03,0.03,0.84,8],"material":"wood","at":[0.5,0.42,0.55]},
+        {"kind":"cylinder","size":[0.03,0.03,0.84,8],"material":"wood","at":[0.86,0.42,0.55]},
+        {"kind":"box","size":[0.3,0.07,0.36],"material":"pale","at":[0.62,0.92,-0.35]},
+        {"kind":"box","size":[0.26,0.05,0.3],"material":"green","at":[0.66,0.97,-0.3]},
+        {"kind":"box","size":[0.2,0.06,0.4],"material":"pile","at":[0.7,0.93,0.3]},
+        {"kind":"plane","size":[1.15,0.36],"material":"sign","at":[0.9,0.62,0],"rotation":[0,1.5707963267948966,0]},
+        {"kind":"cylinder","size":[0.025,0.025,2.3,8],"material":"pole","at":[-0.15,1.15,0]},
+        {"kind":"canopy","material":"umbrella","at":[0.05,2.35,0],"shadow":true},
+        {"kind":"glow","at":[0,1.15,0],"scale":[2,1.2,1],"handle":"glow"}
+      ],
+      "canopy": {
+        "size": [1.7,0.55,12,1,true],
+        "colors": ["#e9e0c8","#2f6b49"]
+      },
+      "variants": {
+        "stigghiola": {
+          "sign": ["STIGGHIOLA","#b8322a",96],
+          "food": {
+            "size": [0.014,0.014,0.52,5],
+            "count": 16,
+            "at": [0,1.08,-0.46],
+            "step": 0.061,
+            "palette": ["#4f7a3a","#7a4a2a","#8a5a34"]
+          }
+        },
+        "pollanche": {
+          "sign": ["POLLANCHE","#a8680e",84],
+          "food": {
+            "size": [0.045,0.04,0.42,7],
+            "count": 9,
+            "at": [0,1.1,-0.46],
+            "step": 0.115,
+            "palette": ["#e2b92e","#c98f22","#7a4a1e"]
+          }
+        }
+      }
+    },
+    "kiosk": {
+      "footprint": [-1.5,-1.8,1.85,1.8],
+      "parts": [
+        {"kind":"box","size":[2.9,0.12,3.5],"material":"plinth","at":[0,0.06,0]},
+        {"kind":"box","size":[0.12,2.4,3.4],"material":"wall","at":[-1.34,1.32,0],"shadow":true},
+        {"kind":"box","size":[2.8,2.4,0.12],"material":"wall","at":[0,1.32,-1.64],"shadow":true},
+        {"kind":"box","size":[2.8,2.4,0.12],"material":"wall","at":[0,1.32,1.64],"shadow":true},
+        {"kind":"box","size":[0.16,0.88,3.4],"material":"accent","at":[1.4,0.56,0],"shadow":true},
+        {"kind":"box","size":[0.16,0.9,0.5],"material":"wall","at":[1.4,1.45,-1.45]},
+        {"kind":"box","size":[0.16,0.9,0.5],"material":"wall","at":[1.4,1.45,1.45]},
+        {"kind":"box","size":[0.16,0.6,3.4],"material":"wall","at":[1.4,2.2,0]},
+        {"kind":"box","size":[0.5,0.06,3.4],"material":"white","at":[1.55,1,0],"shadow":true},
+        {"kind":"plane","size":[3,0.4],"material":"sign","at":[1.49,2.18,0],"rotation":[0,1.5707963267948966,0]},
+        {"kind":"box","size":[3.4,0.14,4],"material":"accent","at":[0,2.6,0],"shadow":true},
+        {"kind":"box","size":[3,0.1,3.6],"material":"white","at":[0,2.72,0]},
+        {
+          "kind": "group",
+          "parts": [
+            {"kind":"box","size":[0.7,0.05,0.52],"material":"accent","at":[0.35,0,-1.56],"shadow":true},
+            {"kind":"box","size":[0.7,0.05,0.52],"material":"white","at":[0.35,0,-1.04],"shadow":true},
+            {"kind":"box","size":[0.7,0.05,0.52],"material":"accent","at":[0.35,0,-0.52],"shadow":true},
+            {"kind":"box","size":[0.7,0.05,0.52],"material":"white","at":[0.35,0,0],"shadow":true},
+            {"kind":"box","size":[0.7,0.05,0.52],"material":"accent","at":[0.35,0,0.52],"shadow":true},
+            {"kind":"box","size":[0.7,0.05,0.52],"material":"white","at":[0.35,0,1.04],"shadow":true},
+            {"kind":"box","size":[0.7,0.05,0.52],"material":"accent","at":[0.35,0,1.56],"shadow":true}
+          ],
+          "at": [1.62,2.52,0],
+          "rotation": [0,0,-0.3]
+        },
+        {"kind":"box","size":[0.08,0.05,3],"material":"lamp","at":[1.56,1.86,0],"handle":"lamp"},
+        {"kind":"box","size":[2.58,0.48,3.2],"material":"plinth","at":[0.01,0.36,0]},
+        {"kind":"filling"},
+        {"kind":"box","size":[0.1,0.05,2.8],"material":"wall","at":[-1.2,1.7,0]},
+        {"kind":"cylinder","size":[0.05,0.05,0.28,8],"material":"lemon","at":[-1.2,1.88,-1.2]},
+        {"kind":"cylinder","size":[0.05,0.05,0.28,8],"material":"mulberry","at":[-1.2,1.88,-0.72]},
+        {"kind":"cylinder","size":[0.05,0.05,0.28,8],"material":"lemon","at":[-1.2,1.88,-0.24]},
+        {"kind":"cylinder","size":[0.05,0.05,0.28,8],"material":"mulberry","at":[-1.2,1.88,0.24]},
+        {"kind":"cylinder","size":[0.05,0.05,0.28,8],"material":"lemon","at":[-1.2,1.88,0.72]},
+        {"kind":"cylinder","size":[0.05,0.05,0.28,8],"material":"mulberry","at":[-1.2,1.88,1.2]},
+        {"kind":"cylinder","size":[0.06,0.06,0.14,8],"material":"glass","at":[1.6,1.1,-1]},
+        {"kind":"cylinder","size":[0.06,0.06,0.14,8],"material":"glass","at":[1.6,1.1,-0.86]},
+        {"kind":"cylinder","size":[0.06,0.06,0.14,8],"material":"glass","at":[1.6,1.1,-0.72]},
+        {"kind":"cylinder","size":[0.06,0.06,0.14,8],"material":"glass","at":[1.6,1.1,-0.58]},
+        {"kind":"cylinder","size":[0.2,0.2,0.03,8],"material":"white","at":[1.6,1.05,0.9]},
+        {"kind":"sphere","size":[0.11,8,6],"material":"brioche","at":[1.6,1.15,0.8],"scale":[1,0.7,1]},
+        {"kind":"sphere","size":[0.05,6,5],"material":"brioche","at":[1.6,1.24,0.8]},
+        {"kind":"sphere","size":[0.11,8,6],"material":"brioche","at":[1.6,1.15,0.9],"scale":[1,0.7,1]},
+        {"kind":"sphere","size":[0.05,6,5],"material":"brioche","at":[1.6,1.24,0.9]},
+        {"kind":"sphere","size":[0.11,8,6],"material":"brioche","at":[1.6,1.15,1],"scale":[1,0.7,1]},
+        {"kind":"sphere","size":[0.05,6,5],"material":"brioche","at":[1.6,1.24,1]}
+      ],
+      "sign": ["BARETTU","GRANITE","#2358a8"],
+      "granita": [
+        {"kind":"cylinder","size":[0.26,0.26,0.55,8],"material":"lemon","at":[0.85,0.9,-1.1]},
+        {"kind":"cylinder","size":[0.275,0.275,0.05,8],"material":"lid","at":[0.85,1.19,-1.1]},
+        {"kind":"cylinder","size":[0.26,0.26,0.55,8],"material":"almond","at":[0.85,0.9,-0.55]},
+        {"kind":"cylinder","size":[0.275,0.275,0.05,8],"material":"lid","at":[0.85,1.19,-0.55]},
+        {"kind":"cylinder","size":[0.26,0.26,0.55,8],"material":"coffee","at":[0.85,0.9,0]},
+        {"kind":"cylinder","size":[0.275,0.275,0.05,8],"material":"lid","at":[0.85,1.19,0]}
+      ],
+      "cornetti": [
+        {"kind":"box","size":[0.6,0.05,1.8],"material":"coffee","at":[0.85,1.03,-0.4]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[0.7,1.1,-1.1],"rotation":[0,-0.5,0],"scale":[1.6,0.7,0.9]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[0.7,1.1,-0.8200000000000001],"rotation":[0,0.5,0],"scale":[1.6,0.7,0.9]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[0.7,1.1,-0.54],"rotation":[0,-0.5,0],"scale":[1.6,0.7,0.9]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[0.7,1.1,-0.26],"rotation":[0,0.5,0],"scale":[1.6,0.7,0.9]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[0.7,1.1,0.020000000000000018],"rotation":[0,-0.5,0],"scale":[1.6,0.7,0.9]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[0.7,1.1,0.30000000000000004],"rotation":[0,0.5,0],"scale":[1.6,0.7,0.9]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[0.86,1.1,-1.1],"rotation":[0,-0.5,0],"scale":[1.6,0.7,0.9]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[0.86,1.1,-0.8200000000000001],"rotation":[0,0.5,0],"scale":[1.6,0.7,0.9]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[0.86,1.1,-0.54],"rotation":[0,-0.5,0],"scale":[1.6,0.7,0.9]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[0.86,1.1,-0.26],"rotation":[0,0.5,0],"scale":[1.6,0.7,0.9]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[0.86,1.1,0.020000000000000018],"rotation":[0,-0.5,0],"scale":[1.6,0.7,0.9]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[0.86,1.1,0.30000000000000004],"rotation":[0,0.5,0],"scale":[1.6,0.7,0.9]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[1.02,1.1,-1.1],"rotation":[0,-0.5,0],"scale":[1.6,0.7,0.9]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[1.02,1.1,-0.8200000000000001],"rotation":[0,0.5,0],"scale":[1.6,0.7,0.9]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[1.02,1.1,-0.54],"rotation":[0,-0.5,0],"scale":[1.6,0.7,0.9]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[1.02,1.1,-0.26],"rotation":[0,0.5,0],"scale":[1.6,0.7,0.9]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[1.02,1.1,0.020000000000000018],"rotation":[0,-0.5,0],"scale":[1.6,0.7,0.9]},
+        {"kind":"sphere","size":[0.1,8,6],"material":"brioche","at":[1.02,1.1,0.30000000000000004],"rotation":[0,0.5,0],"scale":[1.6,0.7,0.9]}
+      ],
+      "shutter": {"kind":"box","size":[0.12,1.5,3.3],"material":"shutter","at":[1.5,1.55,0],"handle":"shutter"}
+    }
+  }
+]

@@ -18,6 +18,7 @@
 //   env: { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, shout, game, vehicle, pedestrians, traffic, mapMarkers, mapRoute, world, placeAt, proj }
 // Test links: ?event=food:benny | fare:qc | urgent:u-stadio | race:olimpo | penna:massimo puts the lapa at that event (add &auto to accept at once; race:corse forces night).
 // Speech uses env.shout (src/shouts.js). Lines live in assets/missions/lines.json (review copy: lines.md).
+import { createFoodVendorBuilder } from './food-vendors.js';
 import { resultCard } from './hud.js';
 import { randomBetween, randomChoice } from './rng.js';
 import { clamp } from './math.js';
@@ -301,46 +302,15 @@ function build(env) {
 
   // ------------------------------------------------------------------------------------ stigghiulari
   const vendors = [];
-  const V = { sign: null };
-  {
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160;
-    const g = cv.getContext('2d');
-    g.fillStyle = '#eadfc2'; g.fillRect(0, 0, 512, 160);
-    g.strokeStyle = '#b8322a'; g.lineWidth = 10; g.strokeRect(8, 8, 496, 144);
-    g.fillStyle = '#b8322a'; g.font = '700 96px "Arial Narrow", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('STIGGHIOLA', 256, 84);
-    g.fillStyle = '#2f6b49'; g.fillRect(40, 132, 432, 6);
-    V.sign = new THREE.CanvasTexture(cv); V.sign.colorSpace = THREE.SRGBColorSpace; V.sign.anisotropy = 4;
-  }
-  function signTexture(text, col, line) {
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160; const g = cv.getContext('2d');
-    g.fillStyle = '#eadfc2'; g.fillRect(0, 0, 512, 160); g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(8, 8, 496, 144);
-    g.fillStyle = col; g.font = '700 84px "Arial Narrow", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 84);
-    g.fillStyle = line; g.fillRect(40, 132, 432, 6);
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-  }
+  const vendorArt = createFoodVendorBuilder(), { glowTex } = vendorArt;
   const std = (c, r = 0.85, extra) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...extra });
-  const M = {
-    steel: std('#2a2624', 0.6, { metalness: 0.4 }), rust: std('#7a3b2a', 0.9), wood: std('#8a6a44', 0.9), pale: std('#d8c8a0', 0.9),
-    coal: new THREE.MeshBasicMaterial({ color: 0xff6a22 }), skewer: std('#6b4a2b', 0.9), pile: std('#6b4a2b', 0.9), green: std('#4f7a3a', 0.9), pole: std('#bdbab2', 0.5, { metalness: 0.5 }),
-    sign: new THREE.MeshBasicMaterial({ map: V.sign, toneMapped: false }), signCorn: new THREE.MeshBasicMaterial({ map: signTexture('POLLANCHE', '#a8680e', '#2f6b49'), toneMapped: false }), umbrella: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }),
-  };
-  const glowTex = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(255,200,110,1)'); gr.addColorStop(0.35, 'rgba(255,110,40,.55)'); gr.addColorStop(1, 'rgba(255,80,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  })();
-  const umbrellaGeo = (() => {
-    const g = new THREE.ConeGeometry(1.7, 0.55, 12, 1, true).toNonIndexed(), p = g.attributes.position, col = new Float32Array(p.count * 3), a = new THREE.Color('#e9e0c8'), b = new THREE.Color('#2f6b49');
-    for (let i = 0; i < p.count; i += 3) {
-      const cx = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, cz = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
-      const c = (Math.floor((Math.atan2(cz, cx) + Math.PI) / (TAU / 12)) % 2) ? a : b;
-      for (let k = 0; k < 3; k++) col.set([c.r, c.g, c.b], (i + k) * 3);
+  function registerVendorFootprint([x0, z0, x1, z1], toWorld) {
+    const corners = [toWorld(x0, z0), toWorld(x1, z0), toWorld(x1, z1), toWorld(x0, z1)];
+    for (let i = 0; i < 4; i++) {
+      const [ax, az] = corners[i], [bx, bz] = corners[(i + 1) % 4];
+      walls2d.addSeg([ax, az, bx, bz], ax, az, bx, bz);
     }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
-  })();
-  const box = (w, h, d, mat, x, y, z, parent, shadow = false) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = shadow; parent.add(m); return m; };
-  const cyl = (r, h, mat, x, y, z, parent, rz = 0, shadow = false) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 8), mat); m.position.set(x, y, z); m.rotation.z = rz; m.castShadow = shadow; parent.add(m); return m; };
+  }
 
   // A cart or a kiosk stands still: with a box in world space the street-canyon culling (src/engine-lean.js, userData.leanMover, as for the boats in src/sea.js) leaves it out
   // while the buildings hide it, instead of drawing its 17 or so parts from across the quarter. Padded, so a sprite or an opening shutter is always inside. Again when the ground under it settles.
@@ -355,41 +325,15 @@ function build(env) {
   }
   // kind 'pollanche': the same cart with corn cobs instead of skewers (Monte Pellegrino, whole-city tiles; see the pollanche block below)
   function buildVendorAt(o, pl, px, pz, theta, kind) {
-    const corn = kind === 'pollanche';
     const gy = groundAt(px, pz);
     const g = new THREE.Group(); g.position.set(px, gy, pz); g.rotation.y = theta; scene.add(g);
-    // brazier on legs (front = +x, the road side)
-    box(0.55, 0.28, 1.1, M.steel, 0, 0.9, 0, g, true);
-    for (const [lx, lz] of [[-0.22, -0.48], [0.22, -0.48], [-0.22, 0.48], [0.22, 0.48]]) cyl(0.03, 0.78, M.steel, lx, 0.39, lz, g);
-    const coal = box(0.46, 0.04, 1.0, M.coal, 0, 1.03, 0, g);
-    const NSK = corn ? 9 : 16, sk = new THREE.InstancedMesh(corn ? new THREE.CylinderGeometry(0.045, 0.04, 0.42, 7) : new THREE.CylinderGeometry(0.014, 0.014, 0.52, 5), M.skewer, NSK), m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)), col = new THREE.Color();
-    for (let i = 0; i < NSK; i++) {
-      m4.compose(new THREE.Vector3(0.0, corn ? 1.1 : 1.08, -0.46 + i * (corn ? 0.115 : 0.061)), q, new THREE.Vector3(1, 1, 1)); sk.setMatrixAt(i, m4);
-      sk.setColorAt(i, col.set(corn ? (i % 3 === 0 ? '#e2b92e' : i % 3 === 1 ? '#c98f22' : '#7a4a1e') : i % 3 === 0 ? '#4f7a3a' : i % 3 === 1 ? '#7a4a2a' : '#8a5a34'));
-    }
-    g.add(sk);
-    // counter on the road side with the sign and a pile of skewers
-    box(0.42, 0.05, 1.3, M.wood, 0.68, 0.86, 0, g, true);
-    for (const lz of [-0.55, 0.55]) { cyl(0.03, 0.84, M.wood, 0.5, 0.42, lz, g); cyl(0.03, 0.84, M.wood, 0.86, 0.42, lz, g); }
-    box(0.3, 0.07, 0.36, M.pale, 0.62, 0.92, -0.35, g); box(0.26, 0.05, 0.3, M.green, 0.66, 0.97, -0.3, g); box(0.2, 0.06, 0.4, M.pile, 0.7, 0.93, 0.3, g);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.36), corn ? M.signCorn : M.sign); sign.position.set(0.9, 0.62, 0); sign.rotation.y = Math.PI / 2; g.add(sign);
-    // umbrella
-    cyl(0.025, 2.3, M.pole, -0.15, 1.15, 0.0, g);
-    const um = new THREE.Mesh(umbrellaGeo, M.umbrella); um.position.set(0.05, 2.35, 0); um.castShadow = true; g.add(um);
-    // glowing coals
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.9, fog: false }));
-    glow.scale.set(2.0, 1.2, 1); glow.position.set(0, 1.15, 0); g.add(glow);
+    const { coal, glow } = vendorArt.buildGrill(g, kind === 'pollanche' ? 'pollanche' : 'stigghiola');
     // vendor
     const vx0 = Math.sin(theta + Math.PI / 2), vz0 = Math.cos(theta + Math.PI / 2);   // world direction of local +x
     const cid = pedestrians.spawnScripted(o.skin || 'vendor', px - vx0 * 0.95, pz - vz0 * 0.95);
     if (cid >= 0) pedestrians.face(cid, px + vx0, pz + vz0);
-    // collision: a small box around brazier and counter
-    {
-      const lx = [-0.4, 1.0], lz = [-0.7, 0.7], cs = Math.cos(theta), sS = Math.sin(theta);
-      const W = (a, b) => [px + a * cs + b * sS, pz - a * sS + b * cs];
-      const c = [W(lx[0], lz[0]), W(lx[1], lz[0]), W(lx[1], lz[1]), W(lx[0], lz[1])];
-      for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; walls2d.addSeg([a[0], a[1], b[0], b[1]], a[0], a[1], b[0], b[1]); }
-    }
+    const cs = Math.cos(theta), sn = Math.sin(theta);
+    registerVendorFootprint(vendorArt.grillFootprint, (x, z) => [px + x * cs + z * sn, pz - x * sn + z * cs]);
     const v = { o, pl, kind: kind || 'stigghiola', x: px, z: pz, gy, g, coal, glow, cid, cd: 0, ring: null, marker: null, shoutT: randomBetween(2, 8), seed: Math.random() * 10 };
     v.ring = makeBeacon('#ff9d2e', 4.5, { beam: false }); v.ring.set(px + vx0 * 1.7, pz + vz0 * 1.7); v.ring.show(true);
     v.sx = px + vx0 * 1.7; v.sz = pz + vz0 * 1.7;
@@ -401,67 +345,20 @@ function build(env) {
 
   // U Barettu (Mondello), a small granita kiosk (sources, and the doubt about its exact spot: GRANITA in assets/missions/lines.json and places.md). Local frame like the carts:
   // +x is the road side, z runs along the front. Boxes and cylinders, the sign is drawn on a canvas, nothing is a photo.
-  function kioskSign(a = 'BARETTU', b = 'GRANITE', col = '#2358a8') {   // a: the name, b: what it sells (none: the name fills the board); col: the stripes and the name
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 80; const g = cv.getContext('2d');
-    g.fillStyle = '#f1efe6'; g.fillRect(0, 0, 512, 80); g.fillStyle = col; g.fillRect(0, 0, 512, 7); g.fillRect(0, 73, 512, 7);
-    g.font = '700 54px "Arial Narrow", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    if (!b && g.measureText(a).width > 440) {   // a long name goes on two lines, split at the middle space
-      const w = a.split(' '); let k = 1, best = 1e9; for (let i = 1; i < w.length; i++) { const d = Math.abs(w.slice(0, i).join(' ').length - w.slice(i).join(' ').length); if (d < best) { best = d; k = i; } }
-      g.font = '700 33px "Arial Narrow", Impact, sans-serif'; g.fillText(w.slice(0, k).join(' '), 256, 27); g.fillText(w.slice(k).join(' '), 256, 56);
-    } else g.fillText(a, b ? 188 : 256, 42);
-    if (b) { g.fillStyle = '#c4452e'; g.font = '700 28px "Arial Narrow", Impact, sans-serif'; g.fillText(b, 404, 42); }
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-  }
-  const MK = {
-    wall: std('#efe6cf'), blue: std('#2358a8', 0.7), white: std('#f1efe6', 0.8), dark: std('#2a2420', 0.95), plinth: std('#bdb4a0', 0.95),
-    lemon: std('#f2e36b', 0.5), almond: std('#efe8d4', 0.5), coffee: std('#7a5136', 0.5), mulberry: std('#7a2f55', 0.5), lid: std('#cfd3d6', 0.4, { metalness: 0.5 }),
-    glass: new THREE.MeshStandardMaterial({ color: '#dbeef2', roughness: 0.1, transparent: true, opacity: 0.55 }), brioche: std('#d9a35c', 0.8),
-    lamp: new THREE.MeshBasicMaterial({ color: 0xffe2a8 }), sign: new THREE.MeshBasicMaterial({ map: kioskSign(), toneMapped: false }),
-  };
   // o.sign [name, what it sells, stripe colour] and o.accent (a colour) dress it for another kiosk (the cornetto kiosks, src/friend-stops.js); o.hot puts a tray of hot cornetti on the counter
   // instead of the granita tubs; o.shutter adds a roll-down shutter over the hatch (v.parts.shutter, v.parts.lamp: the module opens and closes it); o.late: the seller is not spawned here (v.mkSeller).
   function buildKiosk(o, px, pz, theta) {
-    const gy = groundAt(px, pz), acc = o.accent ? std(o.accent, 0.7) : MK.blue, signMat = o.sign ? new THREE.MeshBasicMaterial({ map: kioskSign(...o.sign), toneMapped: false }) : MK.sign;
+    const gy = groundAt(px, pz);
     const g = new THREE.Group(); g.position.set(px, gy, pz); g.rotation.y = theta; scene.add(g);
-    box(2.9, 0.12, 3.5, MK.plinth, 0, 0.06, 0, g);
-    box(0.12, 2.4, 3.4, MK.wall, -1.34, 1.32, 0, g, true);                                                       // back
-    for (const s of [-1, 1]) box(2.8, 2.4, 0.12, MK.wall, 0, 1.32, s * 1.64, g, true);                           // sides
-    box(0.16, 0.88, 3.4, acc, 1.4, 0.56, 0, g, true);                                                        // the front below the hatch
-    for (const s of [-1, 1]) box(0.16, 0.9, 0.5, MK.wall, 1.4, 1.45, s * 1.45, g);                              // pillars either side of the hatch
-    box(0.16, 0.6, 3.4, MK.wall, 1.4, 2.2, 0, g);                                                               // lintel under the sign
-    box(0.5, 0.06, 3.4, MK.white, 1.55, 1.0, 0, g, true);                                                       // the counter
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.4), signMat); sign.position.set(1.49, 2.18, 0); sign.rotation.y = Math.PI / 2; g.add(sign);
-    box(3.4, 0.14, 4.0, acc, 0, 2.6, 0, g, true); box(3.0, 0.1, 3.6, MK.white, 0, 2.72, 0, g);              // roof, with a pale cap
-    const aw = new THREE.Group(); aw.position.set(1.62, 2.52, 0); aw.rotation.z = -0.3; g.add(aw);                // striped awning over the counter, sloping down towards the road
-    for (let i = 0; i < 7; i++) box(0.7, 0.05, 0.52, i % 2 ? MK.white : acc, 0.35, 0, -1.56 + i * 0.52, aw, true);
-    const lampStrip = box(0.08, 0.05, 3.0, MK.lamp, 1.56, 1.86, 0, g);                                                             // a strip lamp under the awning (a basic material: it glows at night)
-    // inside: a raised floor (the sprites are small: the vendor stands on it so that he shows over the counter), the granita tubs, a shelf with bottles
-    box(2.58, 0.48, 3.2, MK.plinth, 0.01, 0.36, 0, g);
-    if (o.hot) {   // a tray of hot cornetti: crescents (a squashed sphere each) in rows on a warm board
-      box(0.6, 0.05, 1.8, MK.coffee, 0.85, 1.03, -0.4, g);
-      for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++) { const c = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), MK.brioche); c.scale.set(1.6, 0.7, 0.9); c.rotation.y = 0.5 * (k % 2 ? 1 : -1); c.position.set(0.7 + r * 0.16, 1.1, -1.1 + k * 0.28); g.add(c); }
-    } else [[MK.lemon, -1.1], [MK.almond, -0.55], [MK.coffee, 0]].forEach(([m, z]) => { cyl(0.26, 0.55, m, 0.85, 0.9, z, g); cyl(0.275, 0.05, MK.lid, 0.85, 1.19, z, g); });
-    box(0.1, 0.05, 2.8, MK.wall, -1.2, 1.7, 0, g);
-    for (let i = 0; i < 6; i++) cyl(0.05, 0.28, i % 2 ? MK.mulberry : MK.lemon, -1.2, 1.88, -1.2 + i * 0.48, g);
-    // on the counter: a row of glasses and a plate of brioche with the tuppo
-    for (let i = 0; i < 4; i++) cyl(0.06, 0.14, MK.glass, 1.6, 1.1, -1.0 + i * 0.14, g);
-    cyl(0.2, 0.03, MK.white, 1.6, 1.05, 0.9, g);
-    for (let i = 0; i < 3; i++) {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), MK.brioche); b.position.set(1.6, 1.15, 0.8 + i * 0.1); b.scale.y = 0.7; g.add(b);
-      const t = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), MK.brioche); t.position.set(1.6, 1.24, 0.8 + i * 0.1); g.add(t);
-    }
+    const { lamp } = vendorArt.buildKiosk(g, o);
     const vx0 = Math.sin(theta + Math.PI / 2), vz0 = Math.cos(theta + Math.PI / 2);   // world direction of local +x (towards the road)
     const cs = Math.cos(theta), sS = Math.sin(theta), wl = (a, b) => [px + a * cs + b * sS, pz - a * sS + b * cs];   // local (x, z) to world, as the group's rotation does
     const [vsx, vsz] = wl(0.1, 0.8);
     const mkSeller = () => { const id = pedestrians.spawnScripted(o.skin || 'vendor2', vsx, vsz); if (id >= 0) pedestrians.attachTo(id, out => { out.x = vsx; out.y = gy + 0.6; out.z = vsz; out.th = Math.atan2(vx0, vz0); }); return id; };   // standing on the raised floor behind the counter, facing the road
     const cid = o.late ? -1 : mkSeller();
-    const shutter = o.shutter ? box(0.12, 1.5, 3.3, std('#7d8286', 0.6, { metalness: 0.5 }), 1.5, 1.55, 0, g) : null;   // rolled down over the hatch
-    {
-      const lx = [-1.5, 1.85], lz = [-1.8, 1.8];
-      const c = [wl(lx[0], lz[0]), wl(lx[1], lz[0]), wl(lx[1], lz[1]), wl(lx[0], lz[1])];
-      for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; walls2d.addSeg([a[0], a[1], b[0], b[1]], a[0], a[1], b[0], b[1]); }
-    }
-    const v = { o, pl: null, kind: 'granita', x: px, z: pz, gy, g, coal: null, glow: null, cid, cd: 0, ring: null, marker: o.marker || addMarker(px, pz, '#59c9e8', 5, 'triangle', 'granita'), shoutT: randomBetween(2, 8), seed: Math.random() * 10, mkSeller, parts: { shutter, lamp: lampStrip }, vx0, vz0, wl };
+    const shutter = o.shutter ? vendorArt.addShutter(g) : null;
+    registerVendorFootprint(vendorArt.kioskFootprint, wl);
+    const v = { o, pl: null, kind: 'granita', x: px, z: pz, gy, g, coal: null, glow: null, cid, cd: 0, ring: null, marker: o.marker || addMarker(px, pz, '#59c9e8', 5, 'triangle', 'granita'), shoutT: randomBetween(2, 8), seed: Math.random() * 10, mkSeller, parts: { shutter, lamp }, vx0, vz0, wl };
     v.sx = px + vx0 * 6.0; v.sz = pz + vz0 * 6.0;   // the stop: the carriageway edge in front of the counter
     v.ring = makeBeacon(o.ring || '#59c9e8', 4.5, { beam: false }); v.ring.set(v.sx, v.sz); v.ring.show(true);
     leanBox(g);
@@ -804,7 +701,7 @@ function build(env) {
     coalPulse();
   }
   let coalT = 0;
-  function coalPulse() { coalT = now(); M.coal.color.setRGB(1, 0.32 + 0.16 * Math.sin(coalT * 6.3) * Math.sin(coalT * 2.1), 0.1); }
+  function coalPulse() { coalT = now(); vendorArt.coalMaterial.color.setRGB(1, 0.32 + 0.16 * Math.sin(coalT * 6.3) * Math.sin(coalT * 2.1), 0.1); }
 
   // ------------------------------------------------------------------------------------ the leash (every event)
   // Each event has an area (a ride: the corridor from the pick-up to the destination; the food and pub hunts: the place; a race: its track; the rave missions say their own, slot.leash()).
