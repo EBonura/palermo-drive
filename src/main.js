@@ -46,10 +46,8 @@ import { createTapes } from './tapes.js'; // cassette tapes to collect, each pla
 import { createSea } from './sea.js';
 import { createRadio } from './radio.js';
 import { createCoords } from './diagnostics/coords.js'; // ?coords or Options: position on screen for bug reports
-import { createWalletHud } from './wallet-hud.js'; // the money you hold, always on the street (src/wallet-hud.js)
+import { createRewardHud } from './wallet-hud.js';
 import { garage as wallet } from './vehicles/garage.js';
-import { createHitPop } from './hit-pop.js'; // the reward floating up from the hit point (src/hit-pop.js)
-import { createHitPay } from './hit-pay.js'; // a few cents for a person knocked over or a car sent flying (src/hit-pay.js, numbers in assets/gameplay/economy.json)
 import { watchVersion } from './version.js'; // "new version" button on the title screen (src/version.js)
 import { createPerf } from './perf.js'; // Auto graphics: holds 60 fps on any device by moving resolution, draw distance, shadows and crowd (src/perf.js, docs/PERF.md)
 import { createClouds } from './clouds.js';   // 3D fair-weather cumulus round the camera, one draw (src/clouds.js)
@@ -768,9 +766,7 @@ function walkPhysics(dt) {
 }
 ramps.bindCar(car);   // the cones and the barrier boards of the work zones fly when the lapa hits them (src/ramps.js)
 zone('gauges').append(document.querySelector('.nosbar'));   // the nitro bar: inside the gauges pill, along its bottom edge (src/ui.css)
-const walletHud = createWalletHud({ garage: wallet });
-const hitPops = createHitPop(camera);
-createHitPay({ garage: wallet, onPay: amt => hitPops.pop(car.x + Math.sin(car.th) * 1.8 - Math.cos(car.th) * 1.2, groundY(car.x, car.z) + 1.3, car.z + Math.cos(car.th) * 1.8 + Math.sin(car.th) * 1.2, amt) });   // a little ahead of the nose and 1.2 m to the right, so it sits beside the path, not in it
+const rewardHud = createRewardHud({ wallet, camera, car, groundY });
 world?.bind({ placeAt }); // world: lets ?at=x,z / world.teleport place the car once the destination has streamed in
 
 // ---------- traffic and pedestrians (src/traffic.js, src/pedestrians.js) ----------
@@ -1105,7 +1101,7 @@ function frame(now) {
   net.update?.(dt);
   playlog.update(dt);
   shouts.update(game.state === 'pause' ? 0 : dt);
-  hitPops.update(game.state === 'pause' ? 0 : dt);
+  rewardHud.update(game.state === 'pause' ? 0 : dt);
   horn.update(dt, game.state === 'play');
   // sea.update animates the water; checkPlayer ends the run when the lapa drives into the sea.
   sea.update?.(dt, camera);
