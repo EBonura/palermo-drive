@@ -532,7 +532,7 @@ html.touch #pd-ui:is([data-screen=start], [data-screen=garage], [data-screen=opt
 .pd-mp-pt { font: 700 clamp(18px, calc(var(--vh, 1vh) * 4.2), 24px)/1.05 var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; color: #fff; overflow-wrap: anywhere; }
 .pd-mp-ps { margin-top: 3px; font: 600 clamp(11px, calc(var(--vh, 1vh) * 2.4), 14px)/1.1 var(--pd-cond); letter-spacing: .16em; text-transform: uppercase; color: var(--pd-amber); }
 .pd-mp-ps:empty { display: none; }
-.pd-mp-pop .pd-btn { margin-top: 9px; width: 100%; min-height: clamp(40px, calc(var(--vh, 1vh) * 8.4), 50px); font-size: clamp(16px, calc(var(--vh, 1vh) * 3.6), 22px); }
+.pd-mp-pop .pd-btn { margin: 9px 6px 0; width: calc(100% - 12px); min-height: clamp(34px, calc(var(--vh, 1vh) * 7), 42px); padding: 0 clamp(10px, calc(var(--vh, 1vh) * 2.2), 16px); font-size: clamp(14px, calc(var(--vh, 1vh) * 3.1), 19px); }   /* (6 px in from each side: the slant of the button would put its top corner past the card's edge) */
 .pd-mp-pop .pd-btn .pd-l1 { white-space: nowrap; padding-right: 14px; }   /* the button's words on one line: the box widens for them */
 .pd-mp-hint { position: absolute; z-index: 2; left: var(--pad-l); bottom: var(--pad-b); padding: 4px 10px; border-radius: 4px; background: rgba(11,7,9,.7); color: #fff; font: 600 12px/1.2 var(--pd-cond); letter-spacing: .08em; pointer-events: none; }
 html.touch .pd-mp-hint { display: none; }

@@ -26,7 +26,7 @@ const EV_KEY = 'palermoDrive.mapEvents';
 const L = {
   spot: ['Luogo di partenza', 'Start place'], granita: ['Granita', 'Granita kiosk'], grill: ['Stigghiola e pollanche', 'Stigghiola and corn stalls'], manci: ['Manci', 'Manci'], shrine: ['Santuzza', 'Santuzza shrine'], friend: ['Amico', 'Friend'],
   tape: ['Cassetta', 'Tape'], tapeGot: ['Cassetta presa', 'Tape collected'], player: ['Altro giocatore', 'Another player'], legend: ['Legenda', 'Legend'],
-  here: ['Amunì, paiti ri ccà', 'Start here'], there: ['Portami lì', 'Take me there'], events: ['Eventi', 'Events'], you: ['Sei qui', 'You are here'],
+  here: ['Amunì, paiti ri ccà', 'Start here'], events: ['Eventi', 'Events'], you: ['Sei qui', 'You are here'],
   fare: ['Cliente', 'Fare'], carro: ['Festino', 'Festino float'], urgent: ['Corsa urgente', 'Urgent fare'], food: ['Cibo', 'Food'], pub: ['Pub', 'Pub'], race: ['Gara', 'Race'], rave: ['Rave', 'Rave'], leaf: ['Fuogghi', 'Leaves'], horns: ['Missione', 'Mission'], dump: ['Discarica', 'Landfill'], penna: ['Pinni', 'Pens'], night: ['di notte', 'at night'],
   zin: ['Ingrandisci', 'Zoom in'], zout: ['Riduci', 'Zoom out'],
   hintPad: ['Levetta sinistra: muovi · destra: puntatore · A: clicca · LT e RT: zoom · X: eventi · Y: lista', 'Left stick: pan · right stick: pointer · A: click · LT and RT: zoom · X: events · Y: list'],
@@ -389,8 +389,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     popT.textContent = sel.name;
     popS.textContent = sel.sub;
     pop.querySelector('button').hidden = sel.kind === 'thing';
-    const lab = L[sel.kind === 'event' ? 'there' : 'here'];   // a mission does not start from here: the game asks on arrival (src/ui.js)
-    pop.querySelector('.pd-l1').textContent = lab[li()];   // one language: the one shown
+    pop.querySelector('.pd-l1').textContent = L.here[li()];   // the same words on every pin, an event's too (the owner, 2 Dec 2026); for an event the game still asks on arrival (src/ui.js). One language: the one shown
   }
   function pick(px, py, thr) { // the pin nearest to the point (its head, 12 px above its tip)
     let best = null, bd = thr * thr;
