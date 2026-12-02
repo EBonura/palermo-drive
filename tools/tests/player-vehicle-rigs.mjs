@@ -11,6 +11,7 @@ import { validatePlayerVehicleRig, validatePlayerVehicleAssembly } from '../../s
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 const args = new Map(process.argv.slice(2).map(argument => argument.split('=')));
 const fixture = new URL('./fixtures/player-vehicle-rigs.json', import.meta.url);
+const roundedBikeFixture = new URL('./fixtures/player-vehicle-rigs-rounded-bike.json', import.meta.url);
 const digest = value => createHash('sha256').update(value).digest('hex');
 const canonical = value => Array.isArray(value) ? value.map(canonical) :
   value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
@@ -57,12 +58,12 @@ async function loadRuntime(root, profile = '') {
     return { ...result, url: url.href };
   } });
   try {
-    const [factory, garage] = await Promise.all(['vehicles/vehicle-models', existsSync(path.join(root, 'src/vehicles/garage.js')) ? 'vehicles/garage' : 'garage'].map(name => {
+    const [factory, garage, kit] = await Promise.all(['vehicles/vehicle-models', existsSync(path.join(root, 'src/vehicles/garage.js')) ? 'vehicles/garage' : 'garage', 'vehicles/vehicle-kit'].map(name => {
       const url = new URL('src/' + name + '.js', project);
       if (profile) url.searchParams.set('vehicle-fixture', profile);
       return import(url);
     }));
-    return { ...factory, ...garage };
+    return { ...factory, ...garage, ...kit };
   } finally { hooks.deregister(); }
 }
 
@@ -145,6 +146,20 @@ const root = path.resolve(args.get('--source') ?? repo);
 const observed = {};
 for (const profile of ['', '?lapamat=off']) {
   const runtime = await loadRuntime(root, profile);
+  if (!args.has('--source')) {
+    const tire = runtime.bikeTyre(0.2, 0.1, 14);
+    assert.equal(tire, runtime.bikeTyre(0.2, 0.1, 14), 'bike tire geometry is shared');
+    const positions = tire.attributes.position, axial = new Set();
+    let outerEdge = 0, middle = 0;
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i), radius = Math.hypot(positions.getY(i), positions.getZ(i));
+      axial.add(x.toFixed(5));
+      if (Math.abs(x) > 0.045) outerEdge = Math.max(outerEdge, radius);
+      if (Math.abs(x) < 0.001) middle = Math.max(middle, radius);
+    }
+    assert.ok(axial.size >= 7 && middle > outerEdge && Math.abs(middle - 0.2) < 1e-5,
+      'bike tire has rounded shoulders and preserves the rolling radius');
+  }
   const results = observed[profile || 'palette'] = {};
   for (const { id } of [...runtime.VEHICLES, ...runtime.EVENT_VEHICLES]) {
     const livery = runtime.defaultLivery(id);
@@ -190,5 +205,16 @@ for (const profile of ['', '?lapamat=off']) {
 }
 const caseCount = Object.values(observed).flatMap(Object.values).reduce((sum, group) => sum + Object.keys(group).length, 0);
 if (args.has('--capture')) writeFileSync(path.resolve(args.get('--capture')), JSON.stringify(observed, null, 2) + '\n');
-else assert.deepEqual(observed, JSON.parse(readFileSync(fixture, 'utf8')));
+else {
+  // Keep the historical 490-case baseline intact. Only the three explicitly
+  // redesigned bike-wheel rigs use new geometry fingerprints; every other
+  // case must continue to match the original baseline exactly.
+  const expected = JSON.parse(readFileSync(fixture, 'utf8'));
+  const roundedBikes = JSON.parse(readFileSync(roundedBikeFixture, 'utf8'));
+  for (const profile of Object.keys(roundedBikes)) for (const id of Object.keys(roundedBikes[profile])) {
+    assert.deepEqual(Object.keys(roundedBikes[profile][id]), Object.keys(expected[profile][id]), `${profile} ${id} retains all historical cases`);
+    expected[profile][id] = roundedBikes[profile][id];
+  }
+  assert.deepEqual(observed, expected);
+}
 console.log(caseCount, 'player vehicle rigs match geometry, anchors, materials, animation, tuning and two independent instances');

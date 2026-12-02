@@ -15,6 +15,15 @@ export const box = (w, h, d) => G(`b${w},${h},${d}`, () => new THREE.BoxGeometry
 export const cyl = (r0, r1, h, s = 12, open = false, a0 = 0, a1 = TAU) => G(`c${r0},${r1},${h},${s},${open},${a0},${a1}`, () => new THREE.CylinderGeometry(r0, r1, h, s, 1, open, a0, a1));
 // cylinder along x (wheels, axles, handlebars)
 export const cylX = (r0, r1, len, s = 12, open = false, a0 = 0, a1 = TAU) => G(`cx${r0},${r1},${len},${s},${open},${a0},${a1}`, () => cyl(r0, r1, len, s, open, a0, a1).clone().rotateZ(PI / 2));
+// Rounded tire section for the baked player-vehicle wheel templates. Its
+// inner edge is hidden under the existing rim and its axle remains on X.
+export const bikeTyre = (r, width, segments = 14) => G(`bt${r},${width},${segments}`, () => {
+  const half = width * 0.5;
+  const profile = [[0.70, -0.82], [0.83, -1], [0.94, -0.9], [0.985, -0.65],
+    [1, 0], [0.985, 0.65], [0.94, 0.9], [0.83, 1], [0.70, 0.82]]
+    .map(([radius, axial]) => new THREE.Vector2(r * radius, half * axial));
+  return new THREE.LatheGeometry(profile, segments).rotateZ(PI / 2);
+});
 // cylinder along z (exhausts, lamps)
 export const cylZ = (r0, r1, len, s = 12, open = false) => G(`cz${r0},${r1},${len},${s},${open}`, () => cyl(r0, r1, len, s, open).clone().rotateX(PI / 2));
 export const sph = (r, ws = 10, hs = 8) => G(`s${r},${ws},${hs}`, () => new THREE.SphereGeometry(r, ws, hs));
