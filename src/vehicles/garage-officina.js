@@ -294,15 +294,12 @@ export function buildOfficina({ vehicle, day = true } = {}) {
   // -- the props: everything without a texture of its own, merged
   const P = new Bake(light);
   roomFurnishings ??= compileFurnishings(entries.find(({ definition }) => definition.id === 'officina-furnishings')?.definition);
-  for (const [, parts] of roomFurnishings) P.addParts(parts);
+  for (const [name, parts] of roomFurnishings) if (name !== 'emissive') P.addParts(parts);
   tris += P.tris; put(P, surface(null));
 
   // -- tubes, bulb and the candle flame glow on their own (not lit): added to the same kind of mesh
   const G = new Bake(light);
-  for (const z of [-1.6, 2.4]) { G.box('#f4f9ff', -1.2, 3.66, z, 0.1, 0.05, 1.5, 0, false); }
-  G.sph('#fff0c0', -3.95, 2.27, -2.9, 0.07, 8, false);
-  G.sph('#ffb040', 1.5, 1.37, Z0 + 0.1, 0.022, 6, false);
-  G.box('#ffb347', X0 + 0.56, 1.1, -3.55, 0.01, 0.034, 0.16, 0, false);   // the radio's dial
+  G.addParts(roomFurnishings.find(([name]) => name === 'emissive')[1]);
   tris += G.tris; put(G, surface(null));
 
   // -- decals on the floor: stains, the patch of light, the beam

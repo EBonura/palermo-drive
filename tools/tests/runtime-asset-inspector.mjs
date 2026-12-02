@@ -209,9 +209,9 @@ try {
   await page.select('#asset', 'officina-furnishings');
   await page.waitForFunction(() => /officina-furnishings \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
   const furnishings = await page.$$eval('#component option', options => options.slice(2).map(option => option.textContent.trim()));
-  assert.equal(furnishings.length, 14);
+  assert.equal(furnishings.length, 15);
   assert.deepEqual(furnishings.slice(0, 3), ['workbench', 'bench-accessories', 'pegboard-tools']);
-  assert.equal(furnishings.at(-1), 'fluorescent-housings');
+  assert.deepEqual(furnishings.slice(-2), ['fluorescent-housings', 'emissive']);
   assert.deepEqual(errors, []);
   console.log('Asset Inspector renders the catalog and exposes geometry and collision data.');
 } finally {
