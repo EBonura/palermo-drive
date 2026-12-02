@@ -269,6 +269,8 @@ Chrome checks exercised all 19 computed palette values in each of four themes, n
 
 The full JavaScript runner with Chrome, the production build and the asset compiler check passed. The dependency audit scanned 571 modules with zero cycles and violations. Python ran 88 cases with one optional osmium skip. The two-player local relay test passed the waiting notice, offer visibility, acceptance and payment, timeout and departure cases. The relay simulator logged a CORS warning for its unimplemented cloud-save route. Fresh desktop and landscape-mobile sessions passed identity dialog hit testing, privacy navigation and focus. Mobile portrait still displays the game's orientation prompt.
 
+The follow-on asset migration records per-family source and compiled data changes, geometry equivalence and the newer production size comparison. [Small asset inventory](SMALL-ASSET-INVENTORY.md)
+
 ## Instrumentation already available
 
 | Scope | Existing probe | Interpretation |
