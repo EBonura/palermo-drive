@@ -178,8 +178,9 @@ function bus() {
 }
 
 // ---------- two and three wheelers ----------
-function scooter(helmet) {
-  const b = new MB(), JEANS = col('#37445f'), JACKET = helmet ? col('#23262e') : col('#d9d4c6');
+// The vespa without its rider: the person on the saddle is a sprite of the crowd (src/traffic.js placeRider), seated.
+function scooter() {
+  const b = new MB();
   wheel(b, 0, 0.62, 0.25, 0.1, 8); wheel(b, 0, -0.58, 0.24, 0.12, 8);
   b.box(-0.2, 0.2, 0.28, 0.4, -0.15, 0.5, DARK);                       // floor
   b.wedge(-0.19, 0.19, 0.3, 0.38, 0.35, 0.58, 1.05, WHITE, 1, 0);      // leg shield
@@ -189,16 +190,6 @@ function scooter(helmet) {
   b.box(-0.36, 0.36, 1.0, 1.06, 0.44, 0.52, DARK);                     // handlebar
   b.box(-0.08, 0.08, 1.02, 1.17, 0.5, 0.62, LAMP);
   b.box(-0.07, 0.07, 0.62, 0.7, -0.92, -0.86, TAIL);
-  // rider
-  for (const s of [1, -1]) {
-    b.box(s * 0.2 - 0.06, s * 0.2 + 0.06, 0.78, 0.9, -0.3, 0.25, JEANS);  // thigh
-    b.box(s * 0.2 - 0.06, s * 0.2 + 0.06, 0.34, 0.9, 0.2, 0.3, JEANS);    // shin
-    b.box(s * 0.28 - 0.045, s * 0.28 + 0.045, 1.03, 1.34, -0.04, 0.46, JACKET); // arm
-  }
-  b.wedge(-0.2, 0.2, 0.88, -0.4, 1.46, -0.02, 1.4, JACKET, 0, 0);   // torso, leaning a touch
-  b.box(-0.09, 0.09, 1.46, 1.68, -0.24, -0.04, SKIN);
-  if (helmet) b.box(-0.115, 0.115, 1.55, 1.76, -0.28, 0.0, col('#e9e7e1'));
-  else b.box(-0.095, 0.095, 1.62, 1.72, -0.26, -0.03, col('#241a14'));
   return b;
 }
 
@@ -409,10 +400,10 @@ export const CARRETTO = CT;
 export const carrettoModel = () => carretto();   // the cart and its horse as one geometry (the standing one, src/carretto.js, uses it too)
 
 export function buildModels() {
-  const g = b => b.geometry ? b.geometry() : b;
+  const g = b => b.geometry ? b.geometry() : b, vespaG = g(scooter());
   return {
     panda: g(hatch(PANDA)), punto: g(hatch(PUNTO)), smart: g(hatch(SMART)), taxi: g(taxi()), van: g(van()), bus: g(bus()),
-    vespa: g(scooter(true)), vespaB: g(scooter(false)),
+    vespa: vespaG, vespaB: vespaG,
     apePick: g(apePick('')), apeCrate: g(apePick('crates')), apeFood: g(apeFood()), apeFrutta: g(apeFrutta()), apeSfincione: g(apeSfincione()),
     carrozza: carrozza(), carrozzaTour: carrozza(true), carretto: carretto(),
   };
