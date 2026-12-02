@@ -18,7 +18,7 @@ const select = el('asset'), variant = el('variant');
 const host = el('preview'), metadata = el('metadata');
 const started = performance.now();
 const catalog = createFurnitureCatalog(entries);
-const validatedMs = performance.now() - started;
+const registryMs = performance.now() - started;
 const models = new Map(), materials = new Map();
 const MeshBuilder = createMeshBuilder(THREE);
 const color = hex => new THREE.Color(hex);
@@ -665,7 +665,7 @@ function show() {
         + ' hits, ' + preview.stats.cacheMisses + ' misses',
     ...(component && asset.profile ? ['Landmark material colors | ' + colliders.children.length + ' collision footprints'] : []),
     new Set([...models.values()].map(model => model.geometry)).size + ' catalog geometries / ' + materials.size + ' materials',
-    'Registry ' + validatedMs.toFixed(2) + ' ms | generation ' + generatedMs.toFixed(2) + ' ms',
+    'Registry ' + registryMs.toFixed(2) + ' ms | generation ' + generatedMs.toFixed(2) + ' ms',
     'Catalog ' + manifest.hash.slice(0, 12),
   ].join('\n');
   render();

@@ -1,5 +1,4 @@
 import { AssetFactory, AssetRegistry } from '../engine/assets/registry.js';
-import { assetValidators } from '../engine/assets/validators.js';
 import { PrimitiveModelBuilder } from '../geometry/primitive-model.js';
 import { CompositionModelBuilder } from '../geometry/composition-model.js';
 import { wasteRecipe } from './seeded-waste.js';
@@ -15,34 +14,27 @@ export function createFurnitureMaterial(THREE, doubleSided) {
   });
 }
 
-export function createFurnitureCatalog(definitions) {
-  const registry = new AssetRegistry(definitions, assetValidators);
-  const props = new Map(), models = new Map(), sources = new Map();
-  for (const { definition, source } of definitions) sources.set(definition.id, source);
-  for (const { definition } of definitions) {
+export function createFurnitureCatalog(definitions, validators) {
+  const registry = new AssetRegistry(definitions, validators);
+  const props = new Map(), models = new Map();
+  for (const { definition, source } of definitions) {
     if (definition.category !== 'prop') continue;
     const add = variant => {
       const asset = registry.get(definition.id, variant);
       const key = variantKey(asset.id, variant);
-      if (registry.get(asset.material).category !== 'material') {
-        throw new TypeError(sources.get(asset.id) + ': asset ' + key + ', material: expected a material definition');
-      }
-      const companion = asset.placement?.companion;
-      if (companion && registry.get(companion.asset).category !== 'prop') {
-        throw new TypeError(sources.get(asset.id) + ': asset ' + key + ', placement.companion.asset: expected a prop definition');
-      }
       models.set(key, { asset, variant });
       return asset;
     };
     const asset = add();
     const kind = asset.placement?.kind;
     if (kind) {
-      if (props.has(kind)) throw new TypeError(sources.get(asset.id) + ': duplicate placement.kind ' + kind);
+      if (validators && props.has(kind)) throw new TypeError(source + ': duplicate placement.kind ' + kind);
       props.set(kind, asset);
     }
     for (const variant of Object.keys(definition.variants ?? {})) {
-      if (add(variant).placement?.kind !== kind) {
-        throw new TypeError(sources.get(asset.id) + ': asset ' + asset.id + ', variants.' + variant + '.placement.kind: must match base');
+      const selected = add(variant);
+      if (validators && selected.placement?.kind !== kind) {
+        throw new TypeError(source + ': asset ' + asset.id + ', variants.' + variant + '.placement.kind: must match base');
       }
     }
   }

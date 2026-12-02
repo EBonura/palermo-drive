@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from '../build/node_modules/three/build/three.module.js';
 import { entries } from '../../src/engine/assets/compiled.js';
+import { assetValidators } from '../../src/engine/assets/validators.js';
 import { createMeshBuilder } from '../../src/geometry/mesh-builder.js';
 import { createFurnitureCatalog } from '../../src/props/street-furniture.js';
 
 const source = 'tools/tests/fixtures/composed-reading-nook.json';
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/composed-reading-nook.json', import.meta.url), 'utf8'));
-const catalog = createFurnitureCatalog([...entries, ...fixture.map(definition => ({ source, definition }))]);
+const catalog = createFurnitureCatalog([...entries, ...fixture.map(definition => ({ source, definition }))], assetValidators);
 const models = new Map();
 catalog.register(createMeshBuilder(THREE), hex => new THREE.Color(hex), (id, geometry, material) => {
   models.set(id, { geometry, material });

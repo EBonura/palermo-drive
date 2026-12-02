@@ -19,6 +19,13 @@ const compiled = freezeCompiledEntries([entry('stand', {
   dimensions: [1, 2, 1], variants: { tall: { height: 3 } },
 }), entry('base')]);
 const shared = new AssetRegistry(compiled, validators);
+const fast = new AssetRegistry(compiled);
+assert.deepEqual(fast.byCategory('prop'), shared.byCategory('prop'));
+assert.deepEqual(fast.get('stand', 'tall'), shared.get('stand', 'tall'));
+assert.equal(fast.get('base'), shared.get('base'));
+assert.throws(() => fast.get('base', 'missing'), /Unknown variant/);
+assert.throws(() => new AssetRegistry([...compiled]), /require validators/);
+assert.throws(() => new AssetRegistry([...compiled, entry('bad', { height: -1 })], validators), /bad, height/);
 assert.equal(shared.get('base'), compiled[1].definition);
 assert.equal(shared.get('stand', 'tall').dimensions, compiled[0].definition.dimensions);
 assert.throws(() => shared.get('stand').dimensions.push(4), TypeError);

@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rename
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createFurnitureCatalog } from '../../src/props/street-furniture.js';
+import { assetValidators } from '../../src/engine/assets/validators.js';
 import { BUILDING_PROFILE_ID } from '../../src/building-profile.js';
 import { FENCE_PROFILE_ID } from '../../src/fence-profile.js';
 import { LANDMARK_FOOTPRINT_ID } from '../../src/engine/assets/landmark-footprint-schema.js';
@@ -72,7 +73,7 @@ export function compileAssets(root) {
     sources[source] = digest(JSON.stringify(canonical(definitions)));
   }
   if (!entries.length) throw new Error('assets/definitions: no asset definitions');
-  createFurnitureCatalog(entries);
+  createFurnitureCatalog(entries, assetValidators);
   entries.sort((a, b) => order(a.definition.id, b.definition.id));
   const byId = new Map(entries.map(({ definition }) => [definition.id, definition]));
   for (const [file, category, id] of requiredProfiles) {

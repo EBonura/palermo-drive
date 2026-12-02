@@ -221,6 +221,10 @@ function linkModel(def, get, fail) {
   if (def.material !== undefined && get(def.material).category !== 'material') {
     fail('material', 'expected a material dependency');
   }
+  const companion = def.placement?.companion;
+  if (companion && get(companion.asset).category !== 'prop') {
+    fail('placement.companion.asset', 'expected a prop definition');
+  }
   validateModelReferences(def, get, fail);
 }
 

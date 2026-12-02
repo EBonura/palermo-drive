@@ -82,6 +82,7 @@ const { buildPropBatches } = await import(pathToFileURL(path.resolve(path.dirnam
 const { createMeshBuilder } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'geometry/mesh-builder.js')));
 const MeshBuilder = createMeshBuilder(THREE);
 const { createFurnitureCatalog } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'props/street-furniture.js')));
+const { assetValidators } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'engine/assets/validators.js')));
 const { PrimitiveModelBuilder } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'geometry/primitive-model.js')));
 const { entries } = await import(pathToFileURL(path.resolve(path.dirname(process.argv[1]), 'engine/assets/compiled.js')));
 const furniture = createFurnitureCatalog(entries);
@@ -154,7 +155,7 @@ assert.equal(calls.length, 0);
 const fixture = path.resolve(path.dirname(process.argv[1]), '../tools/tests/fixtures/asset-planter.json');
 const fixtureEntries = JSON.parse(fs.readFileSync(fixture, 'utf8')).map(definition => ({ source: fixture, definition }));
 const fixtureIds = new Set(fixtureEntries.map(entry => entry.definition.id));
-const expanded = createFurnitureCatalog([...entries.filter(entry => !fixtureIds.has(entry.definition.id)), ...fixtureEntries]);
+const expanded = createFurnitureCatalog([...entries.filter(entry => !fixtureIds.has(entry.definition.id)), ...fixtureEntries], assetValidators);
 const testModels = new Map();
 expanded.register(MeshBuilder, hex => new THREE.Color(hex), (key, geo, mat) => testModels.set(key, { geo, mat }));
 const base = testModels.get('test-planter'), variant = testModels.get('test-planter:wall-facing');
