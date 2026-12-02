@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "profiles": {
+    "lossless": {
+      "label": "Original / Lossless",
+      "format": "pdt1",
+      "mipmaps": true,
+      "fallback": "procedural",
+      "maxTextureDim": 2048
+    },
+    "desktop_hq": {
+      "label": "Desktop High Quality",
+      "format": "ktx2",
+      "mode": "uastc_hq",
+      "alphaMode": "uastc_hq",
+      "mipmaps": true,
+      "preferredGpuFormats": ["bc7", "astc", "bc3", "etc2"],
+      "fallback": "pdt1",
+      "maxTextureDim": 1024
+    },
+    "balanced": {
+      "label": "Balanced (Desktop / Modern Mobile)",
+      "format": "ktx2",
+      "mode": "etc1s",
+      "alphaMode": "uastc",
+      "mipmaps": true,
+      "preferredGpuFormats": ["bc7", "astc", "etc2", "bc1", "bc3"],
+      "fallback": "pdt1",
+      "maxTextureDim": 512
+    },
+    "mobile": {
+      "label": "Mobile Optimized",
+      "format": "ktx2",
+      "mode": "etc1s",
+      "alphaMode": "uastc",
+      "mipmaps": true,
+      "preferredGpuFormats": ["astc", "etc2", "bc7", "bc1"],
+      "fallback": "webp",
+      "maxTextureDim": 512
+    }
+  }
+}
