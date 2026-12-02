@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
-const trace = [], frames = [], listeners = new Map(), selectors = new Map();
+const trace = [], frames = [], listeners = new Map(), documentListeners = new Map(), selectors = new Map();
+const listen = (target, name, fn) => {
+  if (!target.has(name)) target.set(name, []);
+  target.get(name).push(fn);
+};
 function node(label, props = {}) {
   return {
     label, classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
@@ -25,10 +29,12 @@ globalThis.document = {
   querySelector: selector => selectors.get(selector) ?? null,
   querySelectorAll: selector => selectors.get(selector) ?? [],
   elementFromPoint: () => node('map-canvas', { tagName: 'CANVAS' }),
+  addEventListener: (name, fn) => listen(documentListeners, name, fn),
+  dispatchEvent(event) { for (const fn of documentListeners.get(event.type) ?? []) fn(event); },
 };
 Object.defineProperty(globalThis.navigator, 'getGamepads', { value: () => pads });
 globalThis.requestAnimationFrame = fn => frames.push(fn);
-globalThis.addEventListener = (name, fn) => { if (!listeners.has(name)) listeners.set(name, []); listeners.get(name).push(fn); };
+globalThis.addEventListener = (name, fn) => listen(listeners, name, fn);
 globalThis.dispatchEvent = event => {
   if (event.code) trace.push([event.type, event.code, event.key]);
   else if (['pd-padmode', 'pd-map-drive'].includes(event.type)) trace.push([event.type, event.detail ?? null]);
@@ -68,9 +74,30 @@ selectors.set('[data-name=start].on', view); press([0, 1, 2, 3, 7, 9]); selector
 press([0, 1, 2, 3, 9, 12]);
 dispatchEvent({ type: 'pointerdown' });
 
-const digest = createHash('sha256').update(JSON.stringify(trace)).digest('hex');
+// The original baseline predates the full-trigger foot sprint.
+assert.deepEqual(trace.filter(([, code]) => code === 'ControlLeft'), [
+  ['keydown', 'ControlLeft', 'ControlLeft'],
+  ['keyup', 'ControlLeft', 'ControlLeft'],
+]);
+const digest = createHash('sha256').update(JSON.stringify(trace.filter(([, code]) => code !== 'ControlLeft'))).digest('hex');
 if (process.argv.includes('--capture')) console.log(digest, JSON.stringify(trace, null, 2));
 else {
   assert.equal(digest, '5c505f049e80724e700c31c7bedc4ecbc2b8537dafa243add66ec763595cd97d');
   console.log('Gamepad drive, foot, modal, offer, arrival, map and menu key/focus ordering matches baseline.');
 }
+
+game.state = 'play';
+press([7], [], false);
+assert.deepEqual(trace.at(-1), ['keydown', 'KeyW', 'w']);
+dispatchEvent({ type: 'blur' });
+assert.deepEqual(trace.at(-1), ['keyup', 'KeyW', 'w']);
+press([7], [], false);
+assert.deepEqual(trace.at(-1), ['keydown', 'KeyW', 'w']);
+const beforeVisible = trace.length;
+document.hidden = false;
+document.dispatchEvent({ type: 'visibilitychange' });
+assert.equal(trace.length, beforeVisible);
+document.hidden = true;
+document.dispatchEvent({ type: 'visibilitychange' });
+assert.deepEqual(trace.at(-1), ['keyup', 'KeyW', 'w']);
+console.log('Gamepad held keys release on blur and when the page becomes hidden.');
