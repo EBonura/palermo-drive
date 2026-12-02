@@ -1,6 +1,7 @@
 import S from '../assets/ui/menu-messages.json' with { type: 'json' };
 import controlHints from '../assets/ui/control-hints.json' with { type: 'json' };
-import { settingRowMarkup, settingChoicesMarkup, bindSettingRows } from './ui/settings.js';
+import { OPTS, OPT_TABS, LANG_OPT, applyStoredSettings, readSavedSettings, saveSettings,
+  settingRowMarkup, settingChoicesMarkup, bindSettingRows } from './ui/settings.js';
 import { logoSVG, mainMenuMarkup, menuMarkup } from './ui/menu.js';
 import { UI, setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
@@ -25,11 +26,9 @@ import { esc } from './esc.js';
 import { KIND_COLOR } from './event-calls.js';   // the colour of each kind of mission, for the Missioni list
 import { getLang, setLang } from './lang.js';   // the one language at a time (src/lang.js)
 import { sfx } from './sfx.js';
-import { STATIONS } from './radio.js';   // the radio's stations, for the Options row
+import STATIONS from '../assets/audio/radio-stations.json' with { type: 'json' };
 import { directionKeys, visibleControls } from './hud.js';
 import { formatWallet } from './wallet-hud.js';
-
-const SETTINGS_KEY = 'palermoDrive.settings.v1';
 
 // ---------------------------------------------------------------------------------------------
 // Small helpers
@@ -54,10 +53,6 @@ const ICON_STATION = '<svg viewBox="0 0 24 24"><path d="M12 12.5V21"/><circle cx
 const ICON_FULL = '<svg viewBox="0 0 48 48"><path d="M8 18V8h10M30 8h10v10M40 30v10H30M18 40H8V30" /></svg>';
 const ICON_EXIT = '<svg viewBox="0 0 48 48"><path d="M18 8v10H8M40 18H30V8M30 40V30h10M8 30h10v10" /></svg>';
 const CHEV = '<svg class="pd-chev" viewBox="0 0 12 18"><path d="M2 2l8 7-8 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
-function readSaved() {
-  try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null') || {}; } catch (e) { return {}; }
-}
 
 // ---------------------------------------------------------------------------------------------
 // credits.md -> html (assets/CREDITS.md is written by the driving agent and read at runtime)
@@ -140,25 +135,14 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
 
   // ---- settings: defaults from main.js, then localStorage, then validation ----
   const st = game.settings;
-  const saved = readSaved();
-  if (Number.isFinite(saved.volume)) st.volume = clamp(saved.volume, 0, 1);
-  st.musicVolume = Number.isFinite(saved.musicVolume) ? clamp(saved.musicVolume, 0, 1) : (st.musicVolume ?? 0.5); // car radio (src/radio.js)
-  st.radio = 'on'; st.radioStation = STATIONS[0].id;   // every game starts with the radio on, on Radio Abbanniata (the owner's choice, 21 Nov 2026); Options and the bar change it for the session. src/radio.js reads both
-  if (['kmh', 'mph'].includes(saved.units)) st.units = saved.units;
-  if (Number.isInteger(saved.camera) && saved.camera >= 0 && saved.camera <= 6) st.camera = saved.camera;
-  st.coords = saved.coords === 'on' ? 'on' : 'off';
-  st.fov = Number.isFinite(saved.fov) ? clamp(Math.round(saved.fov / 5) * 5, 50, 90) : 60; vehicle?.setFov?.(st.fov);   // the chase camera's field of view, degrees (src/vehicle.js)
-  st.mapPos = saved.mapPos === 'bottom' ? 'bottom' : 'top'; document.documentElement.classList.toggle('pd-map-low', st.mapPos === 'bottom');   // where the map capsule stands (src/ui.css, .pd-map-low)
-  st.balloons = ['s', 'm', 'l'].includes(saved.balloons) ? saved.balloons : 'm'; dispatchEvent(new CustomEvent('pd-balloon', { detail: st.balloons }));   // the size of the speech balloons (src/shouts.js)
-  st.balloonAlpha = Number.isFinite(saved.balloonAlpha) ? clamp(saved.balloonAlpha, 0, 0.8) : 0; dispatchEvent(new CustomEvent('pd-balloon-alpha', { detail: st.balloonAlpha }));
-  st.timeStart = ['morning', 'afternoon', 'sunset', 'night'].includes(saved.timeStart) ? saved.timeStart : (st.timeStart ?? 'morning'); // day/night clock (src/daynight.js reads these)
-  st.timeSpeed = ['off', 'slow', 'normal', 'fast'].includes(saved.timeSpeed) ? saved.timeSpeed : (st.timeSpeed ?? 'normal');
-  // handling: sphere (default) or classic physics (src/vehicle.js); a ?physics= link wins over the saved choice
-  st.handling = params.has('physics') ? (params.get('physics') === 'classic' ? 'classic' : 'sphere') : saved.handling === 'classic' ? 'classic' : 'sphere';   // the sphere is the default; the key is new so an old saved 'classic' default does not stick
+  let livery = applyStoredSettings(st, readSavedSettings(), params);
+  vehicle?.setFov?.(st.fov);
+  root.classList.toggle('pd-map-low', st.mapPos === 'bottom');
+  dispatchEvent(new CustomEvent('pd-balloon', { detail: st.balloons }));
+  dispatchEvent(new CustomEvent('pd-balloon-alpha', { detail: st.balloonAlpha }));
   vehicle?.setPhysics?.(st.handling);
-  let livery = typeof saved.livery === 'string' ? saved.livery : null;
-  let lang = getLang();   // ?lang=, then the saved choice, then Palermitan: decided in src/lang.js
-  const save = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...st, lang, livery })); } catch (e) { /* storage unavailable: fine */ } };
+  let lang = getLang();
+  const save = () => saveSettings(st, lang, livery);
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const baseFov = camera.fov;
 
@@ -188,27 +172,6 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
 `);
   mk('menu', '', mainMenuMarkup(two, CHEV));
   // options
-  const OPTS = [
-    { key: 'volume', tab: 'audio', label: 'volume', type: 'slider', min: 0, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
-    { key: 'musicVolume', tab: 'audio', label: 'musicVolume', type: 'slider', min: 0, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
-    { key: 'radio', tab: 'audio', label: 'radio', type: 'seg', vals: [['on', 'radioOn'], ['off', 'radioOff']] },
-    { key: 'radioStation', tab: 'audio', label: 'station', type: 'seg', vals: STATIONS.map(x => [x.id, null, x.name.replace(/^Radio /, ''), x.name]) },
-    { key: 'units', tab: 'drive', label: 'units', type: 'seg', vals: [['kmh', null, 'km/h'], ['mph', null, 'mph']] },
-    { key: 'camera', tab: 'drive', label: 'camera', type: 'seg', vals: [[0, 'cam0'], [1, 'cam1'], [2, 'cam2'], [3, 'cam3'], [4, 'cam4'], [5, 'cam5'], [6, 'cam6']] },
-    { key: 'fov', tab: 'drive', label: 'fov', type: 'slider', min: 50, max: 90, step: 5, fmt: v => v + '°' },
-    { key: 'mapPos', tab: 'drive', label: 'mapPos', type: 'seg', vals: [['top', 'mapTop'], ['bottom', 'mapBottom']] },
-    { key: 'handling', tab: 'drive', label: 'physics', type: 'seg', vals: [['sphere', 'phSphere'], ['classic', 'phClassic']] },
-    { key: 'timeStart', tab: 'time', label: 'timeStart', type: 'seg', vals: [['morning', 'tMorning'], ['afternoon', 'tAfternoon'], ['sunset', 'tSunset'], ['night', 'tNight']] },
-    { key: 'timeNow', tab: 'time', label: 'timeNow', type: 'slider', min: 0, max: 23.5, step: 0.5, fmt: v => `${Math.floor(v)}:${v % 1 ? '30' : '00'}` }, // sets the clock now (src/daynight.js)
-    { key: 'timeSpeed', tab: 'time', label: 'timeSpeed', type: 'seg', vals: [['off', 'tOff'], ['slow', 'tSlow'], ['normal', 'tNormal'], ['fast', 'tFast']] },
-    { key: 'balloons', tab: 'more', label: 'balloons', type: 'seg', vals: [['s', 'bS'], ['m', 'bM'], ['l', 'bL']] }, // how big the speech balloons are (src/shouts.js)
-    { key: 'balloonAlpha', tab: 'more', label: 'balloonAlpha', type: 'slider', min: 0, max: 0.8, step: 0.1, fmt: v => Math.round(v * 100) + '%' }, // how see-through they are (src/shouts.js)
-    { key: 'coords', tab: 'more', label: 'coords', type: 'seg', vals: [['off', 'cOff'], ['on', 'cOn']] }, // position on screen, for reporting a spot (src/coords.js)
-  ];
-  const OPT_TABS = [['audio', 'tabAudio'], ['drive', 'tabDrive'], ['time', 'tabTime'], ['more', 'tabMore']];   // Options in four tabs, each fits on a screen
-  const LANG_OPT = { key: 'lang', label: 'language', type: 'seg', vals: [['it', null, 'Sicilianu'], ['en', null, 'English']] };   // each language is named in itself; 'Sicilianu' is a draft for the owner
-  OPTS.push(LANG_OPT);
-  // the stations as two cards: the name, its line, and IN ONDA on the one playing (src/radio.js STATIONS; the card is a .pd-segb so the click and aria-pressed work as for any choice)
   // The station: one switch like the other choices of the tab (the short names, as on the welcome screen), and under it one line about the chosen station with the (i) of the music rights.
   const stationHTML = o => `<div class="pd-row pd-strow" data-opt="${o.key}">
       <div class="pd-lab"><span data-k="${o.label}" data-two></span></div>
@@ -1276,7 +1239,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
   // ---- boot ----
   applyLang();
   syncOptions();
-  let want = params.get('ui');
+  let want = params.get('ui') || document.body.dataset.startScreen;
   if (game.state !== 'play' && (want === 'garage' || want === 'welcome')) {
     try { await prepareGarageRoom(); }
     catch (error) { console.error('[garage] room not loaded', error); want = 'menu'; }

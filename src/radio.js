@@ -19,6 +19,7 @@
 // - The radio has no widget of its own. What the player should read (the label, the title, the credits, and whether a pub or a scene has borrowed the line) is one small
 //   `view`, and a change of it is announced with the window event 'pd-radio' (detail: the view); src/ui.js draws it in the bar and in the menu panel.
 
+import stationInfo from '../assets/audio/radio-stations.json' with { type: 'json' };
 import { onAudioRecover } from './audio-recover.js';
 import { musicUrl, musicCross } from './music-url.js';   // where the files are: next to the game, or a bucket
 
@@ -105,11 +106,8 @@ const PALIFORNIA = [   // [id, title, artist]
 // The credit line of the tapes (assets/missions/tapes.json): the Sessanta SeCunti YouTube Shorts of Dario Cascio (The Sicilian Wanderer), used with his authorization (23 Nov 2026). Credits: assets/music/CREDITS.md.
 export const SESSANTA_BY = 'Dario Cascio - Sicilian Wanderer';
 // The stations, in the order the station button goes through them. name: what the bar and the menu panel show before a track starts.
-export const STATIONS = [
-  { id: 'abbanniata', name: 'Radio Abbanniata', sub: ['Musica popolare', 'Folk and popular'], tracks: TRACKS },
-  { id: 'lamiera', name: 'Radio Lamiera', sub: ['Rock & metal', 'Rock & metal'], tracks: LAMIERA },   // sub: draft
-  { id: 'palifornia', name: 'Radio Palifornia', sub: ['Rap, funk & rock', 'Rap, funk & rock'], tracks: PALIFORNIA },   // sub: draft
-];
+const stationTracks = { abbanniata: TRACKS, lamiera: LAMIERA, palifornia: PALIFORNIA };
+export const STATIONS = stationInfo.map(station => ({ ...station, tracks: stationTracks[station.id] }));
 
 const XFADE = 4;          // seconds of overlap when a track runs out
 const PRELOAD = 30;       // start loading the next track when this many seconds of the current one are left

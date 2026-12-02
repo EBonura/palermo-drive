@@ -1,5 +1,6 @@
 ﻿import assert from 'node:assert/strict';
-import { settingRowMarkup, settingChoicesMarkup, bindSettingRows } from '../../src/ui/settings.js';
+import { OPTS, OPT_TABS, applyStoredSettings, readSavedSettings, saveSettings,
+  settingRowMarkup, settingChoicesMarkup, bindSettingRows } from '../../src/ui/settings.js';
 
 const language = { key: 'lang', label: 'language', type: 'seg', vals: [['it', null, 'Sicilianu'], ['en', null, 'English']] };
 const slider = { key: 'volume', label: 'volume', type: 'slider', min: 0, max: 1, fmt: v => Math.round(v * 100) + '%' };
@@ -32,3 +33,24 @@ assert.equal(en.attrs['aria-pressed'], 'true');
 assert.equal(range.attrs['aria-valuetext'], '100%');
 assert.equal(sliderStyles.get('--slider-fraction'), '1');
 console.log('Declarative settings tests passed.');
+
+const storage = new Map();
+Object.defineProperty(globalThis, 'localStorage', {
+  value: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+});
+const key = 'palermoDrive.settings.v1';
+storage.set(key, '{');
+assert.deepEqual(readSavedSettings(), {});
+saveSettings({ volume: 2, musicVolume: -0.5, camera: 6, units: 'mph', fov: 72,
+  mapPos: 'bottom', balloons: 'l', balloonAlpha: 0.9, coords: 'on', timeStart: 'night', timeSpeed: 'off',
+  handling: 'classic', radio: 'off', radioStation: 'lamiera' }, 'en', 'pink');
+assert.equal(JSON.parse(storage.get(key)).lang, 'en');
+const settings = { volume: 0.8, quality: 'high' };
+const livery = applyStoredSettings(settings, readSavedSettings(), new URLSearchParams('physics=sphere'));
+assert.equal(livery, 'pink');
+assert.deepEqual(settings, { volume: 1, quality: 'high', musicVolume: 0, radio: 'on', radioStation: 'abbanniata',
+  units: 'mph', camera: 6, coords: 'on', fov: 70, mapPos: 'bottom', balloons: 'l', balloonAlpha: 0.8,
+  timeStart: 'night', timeSpeed: 'off', handling: 'sphere' });
+assert.deepEqual(OPTS.find(o => o.key === 'radioStation').vals.map(([id]) => id), ['abbanniata', 'lamiera', 'palifornia']);
+assert.deepEqual(OPT_TABS.map(([id]) => id), ['audio', 'drive', 'time', 'more']);
+console.log('Settings storage compatibility and launch defaults passed.');
