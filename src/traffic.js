@@ -23,7 +23,7 @@ import { APPEARANCE_DATA, generateVehicleAppearance, writeTrafficPanelOverride }
 import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from './vehicles/parametric-vehicles.js';
 import { createTrafficDecalBatches } from './vehicles/traffic-decals.js';
 import { listTwoWheelModels } from './vehicles/two-wheel-builder.js';
-import { buildTwoWheelTrafficGeometry } from './vehicles/traffic-geometry.js';
+import { buildTwoWheelTrafficGeometry, trafficAttribute, trafficBatch, uploadTrafficInstances } from './vehicles/traffic-geometry.js';
 import { createTrafficRiderTexture, createTwoWheelRiderBatch } from './vehicles/two-wheel-riders.js';
 import { createTrafficLicensePlateGeometry, createTrafficLicensePlateMaterial, generatePlateText, getLicensePlateIndex } from './vehicles/plate-generator.js';
 import { createGraph, CLASS } from './traffic-graph.js';
@@ -240,54 +240,47 @@ export function createTraffic(env) {
   const CAP = MAXV + 16, MESH = {};
   const plateMaterial = createTrafficLicensePlateMaterial(), trafficPlateBatches = [];
   if (plateMaterial) for (const [width, height] of [[0.46, 0.12], [0.16, 0.05]]) {
-    const geometry = createTrafficLicensePlateGeometry(width, height).clone();
-    const index = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1);
-    index.setUsage(THREE.DynamicDrawUsage); geometry.setAttribute('plateIndex', index);
-    const mesh = new THREE.InstancedMesh(geometry, plateMaterial, CAP);
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.frustumCulled = false;
-    mesh.name = width < 0.2 ? 'traffic_plate_small' : 'traffic_plate'; scene.add(mesh);
+    const index = trafficAttribute(CAP);
+    const geometry = createTrafficLicensePlateGeometry(width, height).clone().setAttribute('plateIndex', index);
+    const mesh = trafficBatch(geometry, plateMaterial, CAP, width < 0.2 ? 'traffic_plate_small' : 'traffic_plate');
+    scene.add(mesh);
     trafficPlateBatches.push({ mesh, index, count: 0 });
   }
   const riderBatch = createTwoWheelRiderBatch(scene, createTrafficRiderTexture(), CAP);
   const riderInstances = [];
   for (let i = 0; i < CAP; i++) riderInstances.push({ modelId: '', x: 0, y: 0, z: 0, heading: 0, lean: 0, color: '#ffffff' });
   const trafficDecals = createTrafficDecalBatches(scene, CAP);
-  for (const name of Object.keys(MODELS)) {
-    if (MODELS[name].attributes.panelSlot) {
-      const values = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4);
-      values.setUsage(THREE.DynamicDrawUsage); MODELS[name].setAttribute('panelOverride', values);
-    }
-    if (WHEEL_ANIM_MODELS[name]) {
-      for (const attribute of ['wheelSpin', 'wheelSteer']) {
-        const values = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1);
-        values.setUsage(THREE.DynamicDrawUsage); MODELS[name].setAttribute(attribute, values);
-      }
-    }
-    const m = new THREE.InstancedMesh(MODELS[name], MAT, CAP);
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
-    m.instanceColor.setUsage(THREE.DynamicDrawUsage);
-    m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true;
-    m.name = 'traffic_' + name; scene.add(m); MESH[name] = m;   // named for the measuring tools (src/bench.js hides the traffic by it)
+  const wheelAttrs = ['wheelSpin', 'wheelSteer'];
+  for (const [name, geometry] of Object.entries(MODELS)) {
+    if (geometry.attributes.panelSlot) geometry.setAttribute('panelOverride', trafficAttribute(CAP, 4));
+    if (WHEEL_ANIM_MODELS[name]) for (const attr of wheelAttrs) geometry.setAttribute(attr, trafficAttribute(CAP));
+    const mesh = trafficBatch(geometry, MAT, CAP, 'traffic_' + name);
+    mesh.instanceColor = trafficAttribute(CAP, 3);
+    mesh.castShadow = mesh.receiveShadow = true;
+    scene.add(mesh); MESH[name] = mesh;
   }
-  const DECAL = makePoliceDecal(MESH.apePol, CAP); scene.add(DECAL);   // the word POLIZIA on the lapino
-  const CART_DECAL = makeCarrettoDecal(MESH.carretto, CAP); scene.add(CART_DECAL);   // the painted boards of the Sicilian cart
-  DECAL.name = CART_DECAL.name = 'traffic_decal';
+  // Linked layers share pose and count, and follow the same model into the player's rig.
+  const linked = [];
+  function addLayer(model, mesh, row) {
+    const layer = { body: MESH[model], mesh, row };
+    if (row) linked.unshift(layer); else linked.push(layer);
+    scene.add(mesh);
+  }
+  const policeDecal = makePoliceDecal(MESH.apePol, CAP); addLayer('apePol', policeDecal);
+  const cartDecal = makeCarrettoDecal(MESH.carretto, CAP); addLayer('carretto', cartDecal);
+  policeDecal.name = cartDecal.name = 'traffic_decal';
   const glassGeometry = busGlassGeometry();
   const glassMaterial = new THREE.MeshStandardMaterial({ color: '#b8d1d9', transparent: true, opacity: 0.24,
     roughness: 0.3, metalness: 0, depthWrite: false, side: THREE.FrontSide,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  const GLASS = {};
   for (const name of ['bus', 'teamBus']) {
-    const mesh = new THREE.InstancedMesh(glassGeometry, glassMaterial, CAP);
-    mesh.instanceMatrix = MESH[name].instanceMatrix; mesh.count = 0; mesh.frustumCulled = false;
+    const mesh = trafficBatch(glassGeometry, glassMaterial, CAP, 'traffic_' + name + '_glass', MESH[name].instanceMatrix);
     mesh.renderOrder = 2;
-    mesh.name = 'traffic_' + name + '_glass'; scene.add(mesh); GLASS[name] = mesh;
+    addLayer(name, mesh);
   }
   const TEAM_ROW = ROWS.length; if (BUS_ROUTES.length) ROWS.push({ ref: '', to: 'ROSANERO' });   // the team bus's LED board
   // LED destination boards: one atlas row per line, picked per instance
-  const SIGN_ROW = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1);
-  let SIGN = null, SIGN_T = null;
+  const SIGN_ROW = trafficAttribute(CAP), routeRow = v => v.plan ? v.plan.row : v.row || 0;
   if (ROWS.length) {
     // WebGL guarantees at least 2048 pixels per texture dimension. Pack rows into
     // columns rather than making an atlas taller than the device can upload.
@@ -313,14 +306,11 @@ export function createTraffic(env) {
         .replace('#include <uv_vertex>', `#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.x = (floor(row / ${perCol}.0) + (0.5 + uv.x * ${W - 1}.0) / ${W}.0) / ${cols}.0;\nvMapUv.y = (${perCol}.0 - mod(row, ${perCol}.0) - 1.0 + (0.5 + uv.y * ${H - 1}.0) / ${H}.0) / ${perCol}.0;\n#endif`);
     };
     mat.customProgramCacheKey = () => `bus-led-${cols}-${perCol}`;
-    const geo = busSignGeometry(); geo.setAttribute('row', SIGN_ROW);
-    SIGN = new THREE.InstancedMesh(geo, mat, CAP);
-    SIGN.instanceMatrix = MESH.bus.instanceMatrix; SIGN.count = 0; SIGN.frustumCulled = false;
-    SIGN_ROW.setUsage(THREE.DynamicDrawUsage); scene.add(SIGN);
-    const geoT = busSignGeometry(); geoT.setAttribute('row', new THREE.InstancedBufferAttribute(new Float32Array(CAP).fill(TEAM_ROW), 1));
-    SIGN_T = new THREE.InstancedMesh(geoT, mat, CAP);
-    SIGN_T.instanceMatrix = MESH.teamBus.instanceMatrix; SIGN_T.count = 0; SIGN_T.frustumCulled = false; scene.add(SIGN_T);
-    SIGN.name = SIGN_T.name = 'traffic_sign';
+    const teamRows = new THREE.InstancedBufferAttribute(new Float32Array(CAP).fill(TEAM_ROW), 1);
+    for (const [model, attribute, row] of [['bus', SIGN_ROW, routeRow], ['teamBus', teamRows, () => TEAM_ROW]]) {
+      const geometry = busSignGeometry().setAttribute('row', attribute);
+      addLayer(model, trafficBatch(geometry, mat, CAP, 'traffic_sign', MESH[model].instanceMatrix), row);
+    }
   }
   for (const t of Object.values(TYPES)) t.colObjs = t.cols.map(([h, w]) => [new THREE.Color(h), w]);
 
@@ -1248,7 +1238,7 @@ export function createTraffic(env) {
         m.geometry.attributes.wheelSpin.array[n] = advanceWheelSpin(v.wheelSpin, (v.v - (v.rv || 0)) * acc, wheelAnim.radius);
         m.geometry.attributes.wheelSteer.array[n] = v.wheelSteer || 0;
       }
-      if (v.name === 'bus') SIGN_ROW.array[n] = v.plan ? v.plan.row : v.row || 0;
+      if (v.name === 'bus') SIGN_ROW.array[n] = routeRow(v);
       const O = m.userData.owner || (m.userData.owner = new Int32Array(CAP));   // (a colour only goes to the GPU when another vehicle takes the slot)
       if (O[n] !== v.id) {
         O[n] = v.id; const C = m.instanceColor.array; C[n * 3] = v.col.r; C[n * 3 + 1] = v.col.g; C[n * 3 + 2] = v.col.b; m.instanceColor.needsUpdate = true;
@@ -1261,20 +1251,19 @@ export function createTraffic(env) {
     for (const batch of trafficPlateBatches) {
       const { mesh, count, index } = batch;
       mesh.count = count;
-      if (!count) continue;
-      mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, count * 16); mesh.instanceMatrix.needsUpdate = true;
-      index.clearUpdateRanges(); index.addUpdateRange(0, count); index.needsUpdate = true;
+      uploadTrafficInstances(mesh.instanceMatrix, count);
+      uploadTrafficInstances(index, count);
     }
     for (const k in MESH) {
       const m = MESH[k]; if (!m.count) continue;
-      const q = m.instanceMatrix; q.clearUpdateRanges(); q.addUpdateRange(0, m.count * 16); q.needsUpdate = true;
-      for (const name of ['wheelSpin', 'wheelSteer']) if (m.geometry.attributes[name]) {
-        const values = m.geometry.attributes[name]; values.clearUpdateRanges(); values.addUpdateRange(0, m.count); values.needsUpdate = true;
+      uploadTrafficInstances(m.instanceMatrix, m.count);
+      for (const name of wheelAttrs) {
+        const attribute = m.geometry.attributes[name];
+        if (attribute) uploadTrafficInstances(attribute, m.count);
       }
     }   // only the slots in use, and nothing for a model with no vehicle on the road
-    if (SIGN) { SIGN.count = MESH.bus.count; if (SIGN.count) SIGN_ROW.needsUpdate = true; SIGN_T.count = MESH.teamBus.count; }
-    GLASS.bus.count = MESH.bus.count; GLASS.teamBus.count = MESH.teamBus.count;
-    DECAL.count = MESH.apePol.count; CART_DECAL.count = MESH.carretto.count;
+    for (const { body, mesh } of linked) mesh.count = body.count;
+    if (ROWS.length && MESH.bus.count) SIGN_ROW.needsUpdate = true;
   }
 
   // ---------- tiles: roads in as tiles reach full detail, out when they drop ----------
@@ -1614,11 +1603,10 @@ export function createTraffic(env) {
     takeVehicle(v) {
       const i = vs.indexOf(v); if (i < 0 || v.dead || v.fly || !MODELS[v.ty.model]) return null;
       const model = v.ty.model, extras = [];
-      if (model === 'bus' && SIGN) extras.push({ geometry: SIGN.geometry, material: SIGN.material, row: v.plan ? v.plan.row : v.row || 0 });
-      if (model === 'teamBus' && SIGN_T) extras.push({ geometry: SIGN_T.geometry, material: SIGN_T.material, row: TEAM_ROW });
-      if (GLASS[model]) extras.push({ geometry: GLASS[model].geometry, material: GLASS[model].material });
-      if (model === 'apePol') extras.push({ geometry: DECAL.geometry, material: DECAL.material });
-      if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
+      for (const { body, mesh: { geometry, material }, row } of linked) {
+        if (body !== MESH[model]) continue;
+        extras.push(row ? { geometry, material, row: row(v) } : { geometry, material });
+      }
       const deckY = v.route[0]?.br ? topY(v.x, v.z) : NaN;
       const y = Number.isFinite(deckY) ? deckY : groundY(v.x, v.z);
       const plateText = v.appearance?.plateText || v.plateText || generatePlateText(`traffic:${v.id}`);

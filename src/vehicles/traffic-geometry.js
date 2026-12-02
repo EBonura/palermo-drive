@@ -3,6 +3,28 @@ import { buildTwoWheeler, getTwoWheelModel } from './two-wheel-builder.js';
 
 const FIXED_PIVOT = [-1, -1, 0, 0];
 
+export function trafficAttribute(capacity, width = 1) {
+  return new THREE.InstancedBufferAttribute(new Float32Array(capacity * width), width).setUsage(THREE.DynamicDrawUsage);
+}
+
+export function trafficBatch(geometry, material, capacity, name = '', sourceMatrix) {
+  // An overlay borrows its body's populated matrix stream.
+  const mesh = new THREE.InstancedMesh(geometry, material, sourceMatrix ? 0 : capacity);
+  if (sourceMatrix) mesh.instanceMatrix = sourceMatrix;
+  else mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.name = name;
+  mesh.count = 0;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+export function uploadTrafficInstances(attribute, count) {
+  if (!count) return;
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0, count * attribute.itemSize);
+  attribute.needsUpdate = true;
+}
+
 // Bake the rig into the instanced traffic shader's attribute layout.
 export function bakeTrafficGeometry(root, describeMesh, { generateNormals = false, missingAttributes } = {}) {
   root.updateMatrixWorld(true);

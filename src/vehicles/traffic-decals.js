@@ -1,6 +1,10 @@
 ﻿import * as THREE from 'three';
 import { APPEARANCE_DATA, acquireDecalTexture, releaseDecalTexture } from './appearance-engine.js';
 import { VEHICLE_FAMILIES } from './parametric-vehicles.js';
+import { trafficBatch, uploadTrafficInstances } from './traffic-geometry.js';
+
+const decalMaterial = texture => new THREE.MeshStandardMaterial({ map: texture, transparent: true, depthWrite: false,
+  polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.6 });
 
 /** Local-space side-door plane shared by traffic batches and takeover visuals. */
 export function createTrafficDecalGeometry(familyId, id) {
@@ -28,8 +32,7 @@ export function createTrafficDecalVisual(familyId, appearance, textureOptions = 
     if (!geometry) continue;
     const texture = acquireDecalTexture(id, textureOptions);
     if (!texture) { geometry.dispose(); continue; }
-    const material = new THREE.MeshStandardMaterial({ map: texture, transparent: true, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.6 });
+    const material = decalMaterial(texture);
     const mesh = new THREE.Mesh(geometry, material);
     root.add(mesh);
     resources.push({ id, geometry, material, texture });
@@ -57,8 +60,7 @@ export function createTrafficDecalBatches(scene, capacity, textureOptions = {}) 
     if (materials.has(id)) return materials.get(id);
     const texture = acquireDecalTexture(id, textureOptions);
     if (!texture) return null;
-    const material = new THREE.MeshStandardMaterial({ map: texture, transparent: true, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.6 });
+    const material = decalMaterial(texture);
     materials.set(id, material);
     return material;
   }
@@ -70,11 +72,7 @@ export function createTrafficDecalBatches(scene, capacity, textureOptions = {}) 
     if (!geometry) return null;
     const material = materialFor(id);
     if (!material) { geometry.dispose(); return null; }
-    const mesh = new THREE.InstancedMesh(geometry, material, capacity);
-    mesh.name = 'traffic_decal_' + key;
-    mesh.count = 0;
-    mesh.frustumCulled = false;
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const mesh = trafficBatch(geometry, material, capacity, 'traffic_decal_' + key);
     scene.add(mesh);
     batches.set(key, mesh);
     return mesh;
@@ -89,16 +87,15 @@ export function createTrafficDecalBatches(scene, capacity, textureOptions = {}) 
         const id = typeof decal === 'string' ? decal : decal?.id;
         const mesh = batchFor(familyId, id);
         if (!mesh || mesh.count >= capacity) continue;
-        mesh.instanceMatrix.array.set(matrixArray.subarray(offset, offset + 16), mesh.count++ * 16);
+        const array = mesh.instanceMatrix.array, start = mesh.count++ * 16;
+        if (array.buffer !== matrixArray.buffer && Number.isInteger(offset) && offset >= 0 && offset + 16 <= matrixArray.length) {
+          for (let i = 0; i < 16; i++) array[start + i] = matrixArray[offset + i];
+        } else array.set(matrixArray.subarray(offset, offset + 16), start);
       }
     },
     end() {
       if (disposed) return;
-      for (const mesh of batches.values()) if (mesh.count) {
-        mesh.instanceMatrix.clearUpdateRanges();
-        mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
-        mesh.instanceMatrix.needsUpdate = true;
-      }
+      for (const mesh of batches.values()) uploadTrafficInstances(mesh.instanceMatrix, mesh.count);
     },
     dispose() {
       if (disposed) return;

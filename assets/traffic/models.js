@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { entries } from '../../src/engine/assets/compiled.js';
 import { PUBLIC_TRAFFIC_BODIES_ID, SPECIAL_TRAFFIC_MODELS_ID, TRAFFIC_CAR_BODIES_ID } from './car-body-schema.js';
 import { SHARE } from '../../src/mat-share.js';
+import { trafficBatch } from '../../src/vehicles/traffic-geometry.js';
 
 const cc = new Map();
 const col = h => { let c = cc.get(h); if (!c) cc.set(h, c = new THREE.Color(h)); return c; };
@@ -589,7 +590,5 @@ export function makePoliceDecal(model, cap) {
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const geometry = vehiclePanelGeometry({ x: decal.side, height: decal.heights, length: decal.length });
   geometry.computeVertexNormals();
-  const m = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ map: tex, roughness, side: THREE.DoubleSide }), cap);
-  m.instanceMatrix = model.instanceMatrix; m.count = 0; m.frustumCulled = false;
-  return m;
+  return trafficBatch(geometry, new THREE.MeshStandardMaterial({ map: tex, roughness, side: THREE.DoubleSide }), cap, '', model.instanceMatrix);
 }

@@ -5,6 +5,7 @@ import DEFAULT_DRIVER_PNG from './driver-default.json' with { type: 'json' };
 import { entries } from '../engine/assets/compiled.js';
 import { readDriverProfile } from '../../assets/peds/people.js';
 import { getTwoWheelModel } from './two-wheel-builder.js';
+import { trafficAttribute, trafficBatch } from './traffic-geometry.js';
 
 const { sprite, seats } = readDriverProfile(entries);
 const { crop, frameSize, directions } = sprite;
@@ -33,8 +34,7 @@ export function createTwoWheelRiderBatch(scene, texture, capacity) {
   const height = crop.h * px, width = crop.w * px;
   const geometry = new THREE.PlaneGeometry(width, height)
     .translate(0, height / 2 - (frameSize - seats.hipRow) * px, 0);
-  const frames = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
-  frames.setUsage(THREE.DynamicDrawUsage);
+  const frames = trafficAttribute(capacity, 2);
   geometry.setAttribute('riderFrame', frames);
   const material = new THREE.MeshLambertMaterial({ map: texture, alphaTest: 0.5 });
   material.onBeforeCompile = shader => {
@@ -46,10 +46,7 @@ export function createTwoWheelRiderBatch(scene, texture, capacity) {
         #endif`);
   };
   material.customProgramCacheKey = () => 'two-wheel-rider-atlas-v1';
-  const mesh = new THREE.InstancedMesh(geometry, material, capacity);
-  mesh.name = 'traffic_two_wheel_riders'; mesh.count = 0;
-  mesh.frustumCulled = false;
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const mesh = trafficBatch(geometry, material, capacity, 'traffic_two_wheel_riders');
   scene.add(mesh);
 
   const matrix = new THREE.Matrix4(), vehicleQ = new THREE.Quaternion(), yawQ = new THREE.Quaternion();
