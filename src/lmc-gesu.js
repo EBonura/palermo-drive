@@ -8,7 +8,7 @@
 // and a big concave scroll each side that joins the upper order to the lower cornice, a statue at the foot of each scroll. Behind: a drum and a dome in blue and yellow majolica with a small lantern.
 // Heights relative to the width (27.9 m): lower cornice about 0.47, upper cornice about 0.71, pediment top about 0.88. Not known and not drawn: the exact position of the dome along the nave (put over the crossing by eye), the apse and chapel roofs (flat), the inscriptions.
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, clipFacadeFront } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, extrude, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, clipFacadeFront } from './lmc-kit.js';
 import { createFacadePainter } from './architecture/facade-painter.js';
 import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
 import { FP } from './landmark-footprints.js';
@@ -62,8 +62,7 @@ function buildGesu() {
   defMat('gsDome', 128, 128, [1, 1], (g, w, h) => { g.fillStyle = '#2f8aa0'; g.fillRect(0, 0, w, h); for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { if ((i + j) % 2) { g.fillStyle = '#e8bf3a'; g.beginPath(); g.moveTo(i * 16 + 8, j * 16); g.lineTo(i * 16 + 16, j * 16 + 8); g.lineTo(i * 16 + 8, j * 16 + 16); g.lineTo(i * 16, j * 16 + 8); g.fill(); } } noiseDots(g, w, h, 300, 2, 5141, ['rgba(255,255,255,0.1)', 'rgba(0,30,40,0.1)']); });
   begin(y0);
   const body = clipFacadeFront(pts, -0.1, toLocal, toWorld);
-  prism('gsBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
-  prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#a39a8c' });
+  cappedPrism('gsBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#a39a8c', uvo: [0, -y0 / EAVE] });
   // the nave: a gable roof in front of the crossing and another behind it, a flat piece under the drum between them
   const nz = (a, b) => ({ z0: a, z1: b });
   bx('gsNave', F, -NW, NW, EAVE, NAVE_TOP, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_TOP - EAVE)] });

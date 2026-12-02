@@ -52,7 +52,7 @@
 // five tall round-headed windows with fine glazing bars in grey frames (from about 4 to 12 m), and under them five bays: brown wooden doors in the outer two, pale panels, a dark central doorway.
 // Not verified and left plain: the sides and the body behind (plain pale plaster at the baked height), the rear footprint w279166296 stays a generic building, the iron fence is not drawn.
 import * as THREE from 'three';
-import { PI, part, box, bx, cyl, lathe, sphere, statue, extrude, prism, panel, rotY, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, RNG } from './lmc-kit.js';
+import { PI, part, box, bx, cyl, lathe, sphere, statue, extrude, prism, cappedPrism, panel, rotY, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 import { emitLandmarkInfill, landmarkPart } from './architecture/landmark-parts.js';
 
@@ -143,12 +143,10 @@ function buildOratorio() {
   // the plan: the three faces of the front, the footprint behind them
   const NJ = [SFX - hc, 0], SJ = [SFX + hc, 0], NO = [NJ[0] - SFS * ca, -SFS * sa], SO = [SJ[0] + SFS * ca, -SFS * sa];
   const set = [W(NO[0] + 0.9, NO[1] - 1.0), W(NJ[0] + 0.2, -0.68), W(SJ[0] - 0.2, -0.68), W(SO[0] - 0.38, SO[1] - 0.57), pts[3], pts[4], pts[5]];
-  prism('bpSFSide', set, lo, y0 + WTOP - 0.25, { uvo: [0, -y0 / WTOP] });
-  prism('flat', set, y0 + WTOP - 0.25, y0 + WTOP - 0.13, { c: '#88785d' });
+  cappedPrism('bpSFSide', set, lo, y0 + WTOP - 0.25, { roof: '#88785d', roofTop: y0 + WTOP - 0.13, uvo: [0, -y0 / WTOP] });
   // the roof block, set far enough back not to show over the front from the piazza
   const back = [W(-4.2, -5.2), W(6.3, -5.2), W(6.2, -9.9), W(5.5, -24.6), W(-5.0, -23.4)];
-  prism('bpSFSide', back, y0 + WTOP - 0.25, y0 + ROOF, { uvo: [0, -y0 / WTOP] });
-  prism('flat', back, y0 + ROOF, y0 + ROOF + 0.12, { c: '#977a64' });
+  cappedPrism('bpSFSide', back, y0 + WTOP - 0.25, y0 + ROOF, { roof: '#977a64', uvo: [0, -y0 / WTOP] });
   // the three painted faces, each with its stone behind
   const M0 = at(SFX, 0, 0), MN = mul(at(NJ[0], 0, 0), rotY(-SFA)), MS = mul(at(SJ[0], 0, 0), rotY(SFA));
   const face = (M, x0, x1, u0, ...top) => {   // outline from (x0, 0) to (x1, 0) and the top points right to left; u0 is where local x = 0 falls on the unrolled canvas
@@ -290,8 +288,7 @@ function buildSanNicolo() {
   defMat('bpSNHouse', 512, 288, [23.1, EAVEH], paintParish);
   begin(y0);
   // the church body, plain
-  prism('plaster', church, lo, y0 + 18.2, { c: '#d3bd92' });
-  prism('flat', church, y0 + 18.2, y0 + 18.35, { c: '#a8856a' });
+  cappedPrism('plaster', church, lo, y0 + 18.2, { roof: '#a8856a', roofTop: y0 + 18.35, c: '#d3bd92' });
   prism('plaster', pairsOf(NX), y0 + 18.0, y0 + 23.5, { c: '#d3bd92' });
   prism('flat', pairsOf(NX), y0 + 23.5, y0 + 23.65, { c: '#a8856a' });
   // the tower: plain stone on the footprint, the two photographed faces as panels just off the north and west walls
@@ -302,8 +299,7 @@ function buildSanNicolo() {
   face(-133.7, 447.2, -131.7, 453.5, -0.953, 0.303);
   bx('flat', FN, 1.2, 1.32, 12.4, 25.5, 0.02, 0.14, { c: '#2f2a26', noao: true });   // drain pipe
   // the parish house: cream plaster, the photographed front on its north wall, a tiled cap and an eave
-  prism('plaster', house, lo, y0 + EAVEH, { c: '#dccd9f' });
-  prism('flat', house, y0 + EAVEH, y0 + EAVEH + 0.2, { c: '#a8785c' });
+  cappedPrism('plaster', house, lo, y0 + EAVEH, { roof: '#a8785c', thickness: 0.2, c: '#dccd9f' });
   { const ax = -106.2, az = 436.5, cx = -127.6, cz = 445.3, nx = -0.38, nz = -0.925, L = Math.hypot(cx - ax, cz - az), F = frame((ax + cx) / 2 + nx * 0.05, y0, (az + cz) / 2 + nz * 0.05, nx, nz);
     panel('bpSNHouse', L, EAVEH, { M: F, noao: true });
     bx('flat', F, -L / 2, L / 2, EAVEH, EAVEH + 0.16, -0.1, 0.45, { c: '#9c6a4e', noao: true });
@@ -362,8 +358,7 @@ function buildSalvatore() {
   begin(y0);
   // the plan: the low wings at 12.6 m (cream, as on the west flank), set just behind the front slab
   const back = pts.map((q, i) => i === 0 ? [q[0] - 0.22, q[1] + 0.97] : i === 1 ? [q[0] - 0.22, q[1] + 0.97] : q);
-  prism('plaster', back, Math.min(gr.lo, y0) - 1.5, y0 + 12.6, { c: '#d9bd98' });
-  prism('flat', back, y0 + 12.6, y0 + 12.72, { c: '#8f8274' });
+  cappedPrism('plaster', back, Math.min(gr.lo, y0) - 1.5, y0 + 12.6, { roof: '#8f8274', roofTop: y0 + 12.72, c: '#d9bd98' });
   // the taller nave
   bx('bpSSBrick', F, X(16.5), X(3.0), 12.6, 19.0, -27, -1.0, { uvo: [0, -(y0 % 4) / 4] });
   bx('flat', F, X(16.5) - 0.15, X(3.0) + 0.15, 19.0, 19.2, -27.1, -1.0, { c: '#8f7a62', noao: true });
@@ -476,10 +471,8 @@ function buildErnesto() {
   begin(y0);
   const lo = Math.min(gr.lo, y0) - 1.5;
   const set = front.map((q, i) => i === 0 || i === 5 ? [q[0] + 0.22 * 0.6, q[1] + 0.975 * 0.6] : q);   // the block's front wall stands just behind the slab's face
-  prism('plaster', set, lo, y0 + SEE, { c: PALEWALL });
-  prism('flat', set, y0 + SEE, y0 + SEE + 0.1, { c: '#a5a096' });
-  prism('plaster', body, lo, y0 + 13.7, { c: '#d3cec2' });
-  prism('flat', body, y0 + 13.7, y0 + 13.82, { c: '#a3b0b2' });
+  cappedPrism('plaster', set, lo, y0 + SEE, { roof: '#a5a096', thickness: 0.1, c: PALEWALL });
+  cappedPrism('plaster', body, lo, y0 + 13.7, { roof: '#a3b0b2', roofTop: y0 + 13.82, c: '#d3cec2' });
   const s = new THREE.Shape(); s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, SEE); s.lineTo(0, SEA); s.lineTo(-hw, SEE); s.lineTo(-hw, 0);
   extrude('bpSEFront', s, 0.75, { M: at(0, 0, -0.75), uv: 'keep', uvk: [1 / SEW, 1 / SEA], uvo: [0.5, 0], noao: true });
   bx('flat', F, -0.06, 0.06, SEA, SEA + 1.4, -0.4, -0.3, { c: '#3a3a3a', noao: true });

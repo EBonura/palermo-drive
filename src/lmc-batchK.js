@@ -10,7 +10,7 @@
 // Sant'Andrea (degli Amalfitani, called Armatori in the map): Sant'Andrea - Facciata.jpg. Read: a white plastered front with golden stone pilasters, three bays and three doors (an arched middle portal between two columns under a broken pediment, a small pedimented door each side), framed windows above, a narrow upper order
 //   with a round window under a triangular pediment with a small cross on its apex, a scroll and a stone ball each side, an open bell gable behind on the left; a rusticated arched doorway in the plain wall on the left (put on the set back wing of the outline, its exact place not verified).
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, extrude, panel, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, balus, paintAshlar, RNG, clipFacadeFront } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, extrude, panel, prism, cappedPrism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, balus, paintAshlar, RNG, clipFacadeFront } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 import { emitLandmarkGable, emitLandmarkInfill, landmarkPart } from './architecture/landmark-parts.js';
 
@@ -116,8 +116,7 @@ function buildSfs() {
   defMat('bkSfFront', 384, 288, [SFW, SFH], paintSfsFront);
   defMat('bkSfWall', 256, 256, [7, 7], (g, w, h) => paintWall(g, w, h, 7, 7, '#c9a56c', '#a8854f', 8111, 1.3));
   begin(y0);
-  prism('bkSfWall', M.clipFront(pts, -0.1), Math.min(gr.lo, y0) - 1.5, y0 + SLO, { uvo: [0, -y0 / 7] });
-  prism('flat', M.clipFront(pts, -0.1), y0 + SLO, y0 + SLO + 0.12, { c: '#a39a8c' });
+  cappedPrism('bkSfWall', M.clipFront(pts, -0.1), Math.min(gr.lo, y0) - 1.5, y0 + SLO, { roof: '#a39a8c', uvo: [0, -y0 / 7] });
   // front slab: lower order full width, upper order narrow with a pediment, concave scrolls between
   const xc = SXC, s = new THREE.Shape();
   s.moveTo(-19, 0); s.lineTo(9, 0); s.lineTo(9, SLO); s.lineTo(xc + 8.3, SLO); s.bezierCurveTo(xc + 6.2, SLO + 0.2, xc + 5.1, SLO + 1.4, xc + 5.0, SLO + 4.6); s.lineTo(xc + 5.1, SLO + 6.2); s.lineTo(xc + 5.6, SLO + 6.6);
@@ -224,8 +223,7 @@ function buildMer() {
   defMat('bkMeFront', 288, 384, [MFW, MFH], paintMerFront);
   defMat('bkMeWall', 256, 256, [6, 6], (g, w, h) => paintWall(g, w, h, 6, 6, '#b99d78', '#8f7653', 8211, 1.2));
   begin(y0);
-  prism('bkMeWall', M.clipFront(pts, -0.1), Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / 6] });
-  prism('flat', M.clipFront(pts, -0.1), y0 + EAVE, y0 + EAVE + 0.12, { c: '#a39a8c' });
+  cappedPrism('bkMeWall', M.clipFront(pts, -0.1), Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#a39a8c', uvo: [0, -y0 / 6] });
   emitLandmarkGable(mercedeRoof, at(0, 0, -12));
   const s = new THREE.Shape(); s.moveTo(-5.6, 0); s.lineTo(5.6, 0); s.lineTo(5.6, MCO); s.lineTo(0, MCO + 2.9); s.lineTo(-5.6, MCO); s.lineTo(-5.6, 0);
   slab(F, 'bkMeFront', s, -5.6, MFW, MFH);

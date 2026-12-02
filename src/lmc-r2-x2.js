@@ -33,7 +33,7 @@
 import * as THREE from 'three';
 import { paintTranslatedFacadeRegion as region } from './architecture/facade-painter.js';
 import { shapeFromOutline as shapeOf } from './architecture/facade-atlas.js';
-import { emitLandmarkTriangles as tris, splitQuad as quad, emitHipRoofAlongX, ringSegs as ringWalls, PI, bx, box, cyl, cone, extrude, part, prism, lathe, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, streaks, pairsOf, groundRange, paintAshlar, archShape, RNG } from './lmc-kit.js';
+import { emitLandmarkTriangles as tris, splitQuad as quad, emitHipRoofAlongX, ringSegs as ringWalls, PI, bx, box, cyl, cone, extrude, part, prism, cappedPrism, lathe, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, streaks, pairsOf, groundRange, paintAshlar, archShape, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers
@@ -109,8 +109,7 @@ function buildTrinita() {
   const ch = pairsOf(TR.ch), nc = pairsOf(TR.nc), lo = Math.min(groundRange(ch).lo, y0) - 1.2;
   const STONE = '#c6ad8a', TRIM = '#a88a62', DARKT = '#8d7252';
   // ---- the church: body, painted front, orders
-  prism('tufa', ch, lo, y0 + 13.4, { c: STONE });
-  prism('flat', ch, y0 + 13.4, y0 + 13.48, { c: '#9b8e7e' });
+  cappedPrism('tufa', ch, lo, y0 + 13.4, { roof: '#9b8e7e', roofTop: y0 + 13.48, c: STONE });
   quadR('x2Trin', TR_CV, TR_R, F, -3.95, 3.95, 0, 13.4, 0.07);
   bx('tufa', F, -3.95, 3.95, -0.6, 0.35, 0, 0.22, { c: '#a99070' });
   for (const s of [-1, 1]) for (const x of [1.95, 2.85]) {
@@ -139,8 +138,7 @@ function buildTrinita() {
   for (const s of [-1, 1]) bx('flat', F, s * 1.5 - 0.5, s * 1.5 + 0.5, 13.9, 14.75, -1.32, -1.26, { c: '#5a4a3c', noao: true });
   hip(mul(at(0, 0, -10.25), rotY(PI / 2)), -9.35, 9.35, -4.05, 4.05, 14.95, 1.45, '#d9a478');
   // ---- the chapel: block, apse, drum and dome
-  prism('tufa', nc, lo, y0 + 8.9, { c: '#aea292' });
-  prism('flat', nc, y0 + 8.9, y0 + 8.98, { c: '#a8674a' });
+  cappedPrism('tufa', nc, lo, y0 + 8.9, { roof: '#a8674a', roofTop: y0 + 8.98, c: '#aea292' });
   const AX = -6.75, AZ = -0.68, AR = 1.55;
   cyl('tufa', AR, AR, 8.3 + y0 - lo, 14, { M: F, p: [AX, lo - y0, AZ], t0: -PI / 2, tl: PI, open: true, c: '#b2a695' });
   cyl('flat', AR + 0.08, AR + 0.08, 0.2, 14, { M: F, p: [AX, 8.25, AZ], t0: -PI / 2, tl: PI, c: '#a58c68', noao: true });
@@ -469,8 +467,7 @@ function buildLolli() {
   const P = pairsOf(LO.p), S = site(LO_O, LO_N, [[0, 0.8], [-25, 0.8], [25, 0.8]]), { F, y0, at } = S, lo = Math.min(groundRange(P).lo, y0) - 1.2;
   begin(y0);
   const cx = (LO_C0 + LO_C1) / 2, end0 = -34.2, end1 = 34.2;
-  prism('flat', P, lo, y0 + 9.2, { c: '#a99273' });
-  prism('flat', P, y0 + 9.2, y0 + 9.28, { c: '#8f8c86' });
+  cappedPrism('flat', P, lo, y0 + 9.2, { roof: '#8f8c86', roofTop: y0 + 9.28, c: '#a99273' });
   // the wings: arched bays, cornice and parapet
   for (const [a, b] of [[end0, LO_C0], [LO_C1, end1]]) {
     const n = Math.round((b - a) / 4.3), bw = (b - a) / n;

@@ -29,7 +29,7 @@
 import * as THREE from 'three';
 import { paintTranslatedFacadeRegion } from './architecture/facade-painter.js';
 import { shapeFromOutline as shapeOf } from './architecture/facade-atlas.js';
-import { emitLandmarkTriangles as tris, splitQuad as quad, emitHipRoofAlongX as hip, ringSegs as ringWalls, PI, bx, box, cyl, sphere, extrude, part, prism, lathe, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, panel, RNG } from './lmc-kit.js';
+import { emitLandmarkTriangles as tris, splitQuad as quad, emitHipRoofAlongX as hip, ringSegs as ringWalls, PI, bx, box, cyl, sphere, extrude, part, cappedPrism, lathe, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, panel, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 import { TREE_CLEAR } from './tree-clear.js';
 
@@ -263,8 +263,7 @@ function buildLoggiato() {
   defMat('x1Logg', LG_CV[0], LG_CV[1], [1, 1], lgPaint, { alphaTest: 0.5, side: THREE.DoubleSide });
   begin(y0);
   const body = behind(pts, LG_O, LG_N, -0.75);
-  prism('flat', body, lo, y0 + 19.7, { c: '#dedbd4' });
-  prism('flat', body, y0 + 19.7, y0 + 19.82, { c: '#a39e95', noao: true });
+  cappedPrism('flat', body, lo, y0 + 19.7, { roof: '#a39e95', roofTop: y0 + 19.82, roofNoAo: true, c: '#dedbd4' });
   const H = LGW / 2;
   // the white plaster round the loggia: the side strips, the lower wall with its three small windows
   for (const s of [-1, 1]) bx('flat', F, s * LGS, s * H, lo - y0, 20.35, -0.74, 0.02, { c: LGWHITE });
@@ -485,8 +484,7 @@ function buildArsenale() {
   defMat('x1Ars', AR_CV[0], AR_CV[1], [1, 1], arPaint);
   begin(y0);
   const body = behind(pts, AR_O, AR_N, -0.2);
-  prism('flat', body, lo, y0 + ARLO, { c: '#a68866' });
-  prism('flat', body, y0 + ARLO, y0 + ARTOP, { c: '#d9cdb2', noao: true });
+  cappedPrism('flat', body, lo, y0 + ARLO, { roof: '#d9cdb2', roofTop: y0 + ARTOP, roofNoAo: true, c: '#a68866' });
   // the front: two portal bays and four great arches between them
   const bays = [[arR.P, -ARHW + ARPORT / 2, ARPORT]]; for (const i of [-1.5, -0.5, 0.5, 1.5]) bays.push([arR.A, i * ARBAY, ARBAY]); bays.push([arR.P, ARHW - ARPORT / 2, ARPORT]);
   for (const [r, x, wd] of bays) {

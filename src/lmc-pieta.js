@@ -8,7 +8,7 @@
 // a broken crown with a small triangular pediment in the middle. The long side is a plain ochre wall without pilasters, lower than the front, with two rows of windows.
 // Not verified, not drawn: any dome (none is visible from the street in the photos), the real nave roof (a flat cap stands for it), the back of the church, the carved ornament (painted as light shapes).
 import * as THREE from 'three';
-import { PI, bx, cyl, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, clipFacadeFront } from './lmc-kit.js';
+import { PI, bx, cyl, extrude, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, clipFacadeFront } from './lmc-kit.js';
 import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
 import { FP } from './landmark-footprints.js';
 
@@ -69,8 +69,7 @@ function buildPieta() {
   defMat('pdWall', 128, 384, [5, EAVE], churchSideBayPainter('pieta', 'body', EAVE, 5211));
   begin(y0);
   const body = clipFacadeFront(pts, -0.6, toLocal, toWorld);
-  prism('pdWall', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
-  prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#9a9084' });
+  cappedPrism('pdWall', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#9a9084', uvo: [0, -y0 / EAVE] });
   // the front: one shape (the wide lower order, the narrower upper order, the scrolls and the crown with a small pediment) with the painted face on it
   const s = new THREE.Shape(), hw = FW / 2;
   s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, SIDE_T); s.lineTo(9.6, SIDE_T); s.quadraticCurveTo(9.2, 20.3, 7.6, 21.8); s.lineTo(7.6, 24.4); s.lineTo(3.2, 24.4); s.lineTo(0, FH); s.lineTo(-3.2, 24.4); s.lineTo(-7.6, 24.4); s.lineTo(-7.6, 21.8);

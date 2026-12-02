@@ -12,7 +12,7 @@ import { createFacadePainter } from './architecture/facade-painter.js';
 // a two-light window, and two stages of arches on colonnettes with round corner turrets; the Norman wall with tall stepped blind arches round small windows; an eight sided drum with a red dome.
 // Not verified and not drawn: the carving and mosaic inlay beyond a pattern, the south side, the east end beyond a plain wall and its low roof, the terrace wall and railing in front (the map's own).
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, pyramid, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, archShape, clipFacadeFront } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, cappedPrism, pyramid, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, archShape, clipFacadeFront } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 const MA = FP.osmW86870886;
 const O = [132.85, 98.65], N = [-0.0988, -0.9951];
@@ -177,8 +177,7 @@ function buildMartorana() {
   begin(y0);
   // the body: the whole footprint up to the Norman eaves, a flat roof; the baroque front stands in front of the western block. The painted arches line up with the real ones on the north wall.
   const body = clipFacadeFront(pts, -1.5, toLocal, toWorld), a0 = W(ARCHES[0], WALLZ), u0 = (a0[0] * N[1] - a0[1] * N[0]) / BAY;
-  prism('maWall', body, Math.min(gr.lo, y0) - 1.5, y0 + BODY, { uvo: [0.5 - u0 - Math.floor(0.5 - u0), -y0 / BODY] });
-  prism('flat', body, y0 + BODY, y0 + BODY + 0.14, { c: '#c2ab88' });
+  cappedPrism('maWall', body, Math.min(gr.lo, y0) - 1.5, y0 + BODY, { roof: '#c2ab88', thickness: 0.14, uvo: [0.5 - u0 - Math.floor(0.5 - u0), -y0 / BODY] });
   // the western block rises behind the front, under a low tiled roof
   prism('maWall', [W(-6.5, -1.5), W(6.5, -1.5), W(6.8, -19.2), W(-6.5, -19.2)], y0 + BODY, y0 + WEST, { uvo: [0, -(y0 + BODY - 6.4) / BODY] });
   pyramid('flat', 13.5, 18.0, 2.3, { M: at(0.05, WEST, -10.35), c: '#a8805c', noao: true });

@@ -8,7 +8,7 @@
 // and a concave scroll with a garland each side down to the lower cornice. Heights relative to the width (30.3 m): lower cornice about 0.34, upper cornice about 0.56, pediment top about 0.70.
 // Not known and not drawn: the roofs behind the front (tiles are assumed), the side walls (the aisles were bombed in the last war: plain walls), the bell tower if there is one.
 import * as THREE from 'three';
-import { PI, bx, sphere, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, clipFacadeFront } from './lmc-kit.js';
+import { PI, bx, sphere, extrude, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, clipFacadeFront } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
 const SC = FP.osmW49790462;
@@ -76,8 +76,7 @@ function buildSantaCita() {
   defMat('scNave', 128, 256, [4.5, NAVE_TOP - EAVE], (g, w, h) => paintWall(g, w, h, NAVE_TOP - EAVE, true, 6131));
   begin(y0);
   const body = clipFacadeFront(pts, -0.1, toLocal, toWorld);
-  prism('scBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
-  prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#a39a8c' });
+  cappedPrism('scBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#a39a8c', uvo: [0, -y0 / EAVE] });
   bx('scNave', F, -NW, NW, EAVE, NAVE_TOP, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_TOP - EAVE)] });
   gable('tile', 'scNave', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ0 - NZ1, NAVE_TOP, RISE, { ov: 0.35, c: '#b8744f', wc: '#dcc48c' });
   const hw = FW / 2, s = new THREE.Shape();

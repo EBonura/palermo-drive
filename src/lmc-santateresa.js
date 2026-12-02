@@ -8,7 +8,7 @@
 // two statue niches and four columns, a triangular pediment with a round coat of arms, a scroll ramp each side; colour a warm golden sandstone.
 // Not verified and not drawn: which wing carries the bell gable (the left one seen from the piazza is assumed), the carved ornament, the festive iron arch, the exact roof of the nave (a low tiled gable is assumed), the flying arches of the sides.
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, archBay, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, clipFacadeFront } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, panel, extrude, cappedPrism, archBay, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, clipFacadeFront } from './lmc-kit.js';
 import { createFacadePainter } from './architecture/facade-painter.js';
 import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
 import { FP } from './landmark-footprints.js';
@@ -73,8 +73,7 @@ function buildSantaTeresa() {
   defMat('stNave', 128, 256, [4.5, NAVE_TOP - EAVE], churchSideBayPainter('santa-teresa', 'nave', NAVE_TOP - EAVE, 6131));
   begin(y0);
   const body = clipFacadeFront(pts, WZ - 0.1, toLocal, toWorld);
-  prism('stWall', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
-  prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#a79b84' });
+  cappedPrism('stWall', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#a79b84', uvo: [0, -y0 / EAVE] });
   bx('stNave', F, -NW, NW, EAVE, NAVE_TOP, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_TOP - EAVE)] });
   gable('tile', 'plaster', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ1 - NZ0, NAVE_TOP, 2.4, { ov: 0.35, c: '#b97a55', wc: '#cdb487' });
   // the wings: two lower faces either side of the centre, at the plane z = WZ, a cornice on top

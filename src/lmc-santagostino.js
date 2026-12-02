@@ -10,7 +10,7 @@
 // a carved rose window with twelve spokes above, and a small square rosette each side of the portal at the springing height.
 // Not verified: the exact height of the side shoulders and the gable, the true carving (bands are painted flat), the steps count, the roof (hidden behind the front).
 import * as THREE from 'three';
-import { PI, bx, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, crenel, clipFacadeFront } from './lmc-kit.js';
+import { PI, bx, extrude, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, crenel, clipFacadeFront } from './lmc-kit.js';
 import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
 import { FP } from './landmark-footprints.js';
 
@@ -83,8 +83,7 @@ function buildSantAgostino() {
   begin(y0);
   // the body: the whole footprint up to the aisle roofs (not in front of the front), the nave raised above it
   const body = clipFacadeFront(pts, -0.1, toLocal, toWorld);
-  prism('agWall', body, Math.min(gr.lo, y0) - 1.5, y0 + AIS, { uvo: [0, -y0 / EAVE] });
-  prism('flat', body, y0 + AIS, y0 + AIS + 0.12, { c: '#9b958b' });
+  cappedPrism('agWall', body, Math.min(gr.lo, y0) - 1.5, y0 + AIS, { roof: '#9b958b', uvo: [0, -y0 / EAVE] });
   bx('agWall', F, -NH, NH, AIS, EAVE, -L - 0.6, -0.1, { c: '#c9aa7a' });
   // the gable roof of tiles along the nave; the ridge stays under the apex of the front
   gable('tile', 'agWall', at(0, 0, -L / 2 - 0.6), GW, L, EAVE, RISE, { ov: 0.2, c: '#b8744f', wc: '#d6c196' });

@@ -230,13 +230,29 @@ export function archBay(key, W, H, ow, oh, d, o = {}) {
 }
 export const archShape = (w, h, shape = new THREE.Shape()) => archInfillShape(shape, w, h);
 export function rectShape(w, h) { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h); s.lineTo(-w / 2, h); s.lineTo(-w / 2, 0); return s; }
-// polygon (array of [x,z]) extruded upward from y0 to y1 (walls and flat top); winding independent
-export function prism(key, pts, y0, y1, o = {}) {
-  const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], -p[1])));
-  for (const h of o.holes || []) s.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], -p[1]))));
-  const g = new THREE.ExtrudeGeometry(s, { depth: y1 - y0, bevelEnabled: false });
+function footprintShape(points, holes = []) {
+  const shape = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z)));
+  for (const hole of holes || []) shape.holes.push(new THREE.Path(hole.map(([x, z]) => new THREE.Vector2(x, -z))));
+  return shape;
+}
+
+function emitPrismShape(key, shape, y0, y1, o) {
+  const g = new THREE.ExtrudeGeometry(shape, { depth: y1 - y0, bevelEnabled: false });
   g.rotateX(-PI / 2); g.translate(0, y0, 0); // shape y = -z; extrusion +z becomes up
   part(key, g, { ...o, holes: undefined });
+}
+
+// Extrude a polygon of [x, z] points upward, independent of winding.
+export function prism(key, pts, y0, y1, o = {}) {
+  emitPrismShape(key, footprintShape(pts, o.holes), y0, y1, o);
+}
+
+export function cappedPrism(key, pts, bottom, top, {
+  roof, thickness = 0.12, roofTop = top + thickness, roofNoAo, ...wall
+}) {
+  const shape = footprintShape(pts, wall.holes);
+  emitPrismShape(key, shape, bottom, top, wall);
+  emitPrismShape('flat', shape, top, roofTop, { c: roof, noao: roofNoAo });
 }
 
 export const flatRoof = (points, y, color = '#9a948a', holes) =>
@@ -490,8 +506,7 @@ export function initShared() {
 // o.lo adds a stone foundation down to that level, o.cornice false skips the cornice, o.roof sets the cap colour, o.cc the cornice colour.
 export function shell(wallKey, pts, holes, y0, H, o = {}) {
   if (o.lo !== undefined && o.lo < y0) prism('stone', pts, o.lo, y0, { holes, c: '#a89c88' });
-  prism(wallKey, pts, y0, y0 + H, { holes });
-  prism('flat', pts, y0 + H, y0 + H + 0.15, { holes, c: o.roof || '#8f8a82' });
+  cappedPrism(wallKey, pts, y0, y0 + H, { roof: o.roof || '#8f8a82', thickness: 0.15, holes });
   if (o.cornice === false) return;
   for (let i = 0; i < pts.length; i++) {
     const A = pts[i], B = pts[(i + 1) % pts.length], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz); if (l < 1.2) continue;

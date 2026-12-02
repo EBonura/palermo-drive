@@ -11,7 +11,7 @@
 // NO main dome: the roof is a plain gable (tiles) behind the front. The column of the Immacolata in the square is drawn by src/lmc-monuments.js.
 // Not verified: heights (read off the photos by eye), the carving and the statues (white silhouettes), the flanks and back, the clock faces, the tile colour.
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, balus, clipFacadeFront } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, panel, extrude, cappedPrism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, balus, clipFacadeFront } from './lmc-kit.js';
 import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
 import { FP } from './landmark-footprints.js';
 
@@ -172,8 +172,7 @@ function buildSanDomenico() {
   begin(y0);
   // the body: the whole OSM footprint up to the aisle eaves (chapels and aisles), a flat roof over it
   const body = clipFacadeFront(pts, FZ - 0.1, toLocal, toWorld);   // (not in front of the front: the OSM outline steps out up to 2 m past it)
-  prism('sdBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
-  prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#9b958b' });
+  cappedPrism('sdBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#9b958b', uvo: [0, -y0 / EAVE] });
   // the nave on top of it, under a gable roof of tiles; the ridge stays under the crown of the front
   bx('sdNave', F, -NW, NW, EAVE, NAVE_TOP, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_TOP - EAVE)] });
   gable('tile', 'sdNave', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ1 - NZ0, NAVE_TOP, RISE, { ov: 0.4, c: '#b8744f', wc: '#d2b078' });

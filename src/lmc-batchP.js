@@ -13,7 +13,7 @@
 // with bells on the front, a low triangular pediment on top with a cross. Long plain side wall, a row of square windows high up, one low annexe block with an iron gate on the south side.
 // Heights relative to the front width (17.6 m): wing eave about 0.40, nave eave about 0.52, gable apex about 0.66. Not known and not drawn: the roof (tiles are assumed, hidden behind the gable), the interior.
 import * as THREE from 'three';
-import { PI, bx, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, clipFacadeFront } from './lmc-kit.js';
+import { PI, bx, extrude, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, clipFacadeFront } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 import { emitLandmarkGable, landmarkPart } from './architecture/landmark-parts.js';
 
@@ -79,8 +79,7 @@ function buildSantAgata() {
   defMat('bpSANave', 128, 64, [4.5, NE - LOW], paintNave);
   begin(y0);
   const body = clipFacadeFront(pts, -0.1, toLocal, toWorld);
-  prism('bpSABody', body, Math.min(gr.lo, y0) - 1.5, y0 + LOW, { uvo: [0, -y0 / LOW] });
-  prism('flat', body, y0 + LOW, y0 + LOW + 0.12, { c: '#a39a8c' });
+  cappedPrism('bpSABody', body, Math.min(gr.lo, y0) - 1.5, y0 + LOW, { roof: '#a39a8c', uvo: [0, -y0 / LOW] });
   bx('bpSANave', F, NX0, NX1, LOW, NE, -1.05, NZ1, { uvo: [0, -(y0 + LOW) / (NE - LOW)] });   // (from the back of the front slab: inside it the two share their side faces and flicker)
   emitLandmarkGable(naveRoof, at(NXC, 0, (-0.1 + NZ1) / 2));
   const hw = FW / 2, s = new THREE.Shape();

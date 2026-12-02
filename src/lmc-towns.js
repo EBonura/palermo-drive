@@ -26,7 +26,7 @@
 // the porch, the carving of the porch, the number of arches round each apse.
 // Belmonte Mezzagno and Capaci: their Chiesa Madre, see the notes over each model below for what is drawn from a photo and what from the type.
 import * as THREE from 'three';
-import { PI, begin, end, defMat, part, box, bx, cyl, cone, sphere, panel, prism, gable, extrude, pyramid, balus, rail, palm, ensureTrunk, gridMesh, mul, tr, rotY, frame, pairsOf, groundRange, groundY, initShared, paintFacade, paintAshlar, noiseDots, streaks } from './lmc-kit.js';
+import { PI, begin, end, defMat, part, box, bx, cyl, cone, sphere, panel, prism, cappedPrism, gable, extrude, pyramid, balus, rail, palm, ensureTrunk, gridMesh, mul, tr, rotY, frame, pairsOf, groundRange, groundY, initShared, paintFacade, paintAshlar, noiseDots, streaks } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
 const SANTAGATA = FP.osmW35582356;
@@ -74,8 +74,7 @@ function buildSantAgata() {
     bands: [{ y: 11.1, h: 0.5, c: '#f0e6c8' }], rows: [{ y0: 8.3, y1: 9.8, xs: [2.15], w: 2.4, kind: 'arch', fr: 0.16, sill: false }] });
   defMat('vbAgFront', 192, 256, [12.4, 16], paintAgataFront);
   prism('flat', pts, Math.min(gr.lo, y0) - 1.2, y0, { c: '#968768' });
-  prism('vbAgWall', pts, y0, y0 + H, { uvo: [0, -y0 / H] });
-  prism('flat', pts, y0 + H, y0 + H + 0.1, { c: '#8f8a82' });
+  cappedPrism('vbAgWall', pts, y0, y0 + H, { roof: '#8f8a82', thickness: 0.1, uvo: [0, -y0 / H] });
   // the roof: a gable from the front to the apse, the apse under half a cone of tiles
   const F = frame(AG_F[0], y0, AG_F[1], AG_N[0], AG_N[1]), apse = 5.6, gl = AG_L - apse;
   gable('tile', 'vbAgWall', mul(F, tr(0, H, -gl / 2)), AG_W, gl, 0, rise, { ov: 0.3, c: '#bd8466', wc: '#e2d2a8' });
@@ -563,8 +562,7 @@ function buildCrocifisso() {
   begin(y0);
   // the body: stone up to the floor of the church (the terrace level), white render to the eaves of the aisle and the front range, flat roofs; the nave above it under one gable roof
   prism('stone', pts, Math.min(gr.lo, y0) - 1.5, y0 + T, { c: '#d8c8a8' });
-  prism('crSide', pts, y0 + T, y0 + 12.5, { uvo: [0, -(y0 + T) / 9.3] });
-  prism('flat', pts, y0 + 12.5, y0 + 12.62, { c: '#a49d92' });
+  cappedPrism('crSide', pts, y0 + T, y0 + 12.5, { roof: '#a49d92', roofTop: y0 + 12.62, uvo: [0, -(y0 + T) / 9.3] });
   prism('flat', [W(-11.5, -12), W(11.5, -12), W(11.5, 0), W(-11.5, 0)], y0 + 12.5, y0 + 13.1, { c: '#ece6da' });
   bx('flat', F, -5.8, 5.8, 12.5, 17.4, -27.8, -0.3, { c: '#efeadf' });
   gable('tile', 'flat', at(0, 17.4, -14.05), 11.6, 27.5, 0, 3.2, { ov: 0.35, c: '#d9b071', wc: '#efeadf' });
@@ -683,8 +681,7 @@ function buildCapaci() {
   defMat('caSide', 128, 256, [4.5, 11], paintCapaciSide);
   begin(y0);
   // the body in grey render to 11 m, a flat roof over the side chapels, the nave above it under a gable roof
-  prism('caSide', pts, Math.min(gr.lo, y0) - 1.5, y0 + 11, { uvo: [0, -y0 / 11] });
-  prism('flat', pts, y0 + 11, y0 + 11.12, { c: '#9b958b' });
+  cappedPrism('caSide', pts, Math.min(gr.lo, y0) - 1.5, y0 + 11, { roof: '#9b958b', roofTop: y0 + 11.12, uvo: [0, -y0 / 11] });
   const NC = CA_FC, NW = 11.4;
   bx('flat', F, NC - NW / 2, NC + NW / 2, 11, 12.3, -36.2, -1.2, { c: '#c4bcab' });
   gable('tile', 'flat', at(NC, 12.3, -18.7), NW, 35.0, 0, 3.2, { ov: 0.35, c: '#b37a5a', wc: '#c4bcab' });   // the ridge (15.5 m) stays under the crest

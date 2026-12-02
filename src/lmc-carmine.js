@@ -9,7 +9,7 @@
 // a cream stucco drum with four atlantes between paired columns, a salmon band, the dome tiled in rib bands of blue chains with fish scale fields in green, yellow and cream, a cream lantern with a cap, a ball and an iron cross.
 // Not verified and not drawn: the exact position of the dome along the nave (put over the middle), the tiles' real pattern (a pattern in those colours is painted), the statues (white silhouettes), the transepts, the roofs of the chapels (flat).
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, archBay, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, RNG, clipFacadeFront } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, panel, extrude, cappedPrism, archBay, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, RNG, clipFacadeFront } from './lmc-kit.js';
 import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
 import { FP } from './landmark-footprints.js';
 
@@ -86,8 +86,7 @@ function buildCarmine() {
   defMat('caDome', 512, 256, [1, 1], paintDome);
   begin(y0);
   const body = clipFacadeFront(pts, FZ - 0.2, toLocal, toWorld);
-  prism('cmWall', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
-  prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#9b8f7d' });
+  cappedPrism('cmWall', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#9b8f7d', uvo: [0, -y0 / EAVE] });
   // the nave: two gable roofs, the one over the front bays and the one over the choir, with the square base of the dome between them
   const rz = [[-1.2, DZ + DR + 0.6], [DZ - DR - 0.6, -45.5]];
   for (const [za, zb] of rz) {

@@ -2,7 +2,7 @@ import { createFacadePainter } from '../architecture/facade-painter.js';
 import * as THREE from 'three';
 import {
   PI, begin, bx, clipFacadeFront, cone, defMat, end, extrude, frame, gable, initShared, mul, noiseDots,
-  paintAshlar, pairsOf, prism, pyramid, rotY, sphere, statue, streaks, tr,
+  paintAshlar, pairsOf, prism, cappedPrism, pyramid, rotY, sphere, statue, streaks, tr,
 } from '../lmc-kit.js';
 import { FP } from '../landmark-footprints.js';
 import { bandedFacadePainters, paintGrSide } from './banded-church-painters.js';
@@ -239,8 +239,7 @@ export function buildPaintedChurch(definition, { terrain, footprints = FP, onlyG
       return [dx * nz - dz * nx, dx * nx + dz * nz];
     };
     const body = clipFacadeFront(points, clip ?? -0.1 - setback, toLocal, toWorld);
-    prism(bodyKey, body, Math.min(lowest, base) - 1.5, base + eaves, { uvo: [0, -base / bodyHeight] });
-    prism('flat', body, base + eaves, base + eaves + 0.12, { c: '#a39a8c' });
+    cappedPrism(bodyKey, body, Math.min(lowest, base) - 1.5, base + eaves, { roof: '#a39a8c', uvo: [0, -base / bodyHeight] });
     solids.push([setback ? body.flat() : footprint, null, base + eaves]);
     if (nave) {
       const [x0, x1, z0, z1] = nave.bounds ?? [-nave.halfWidth, nave.halfWidth, naveFront, nave.back];

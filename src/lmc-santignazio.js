@@ -21,7 +21,7 @@
 // the iron railing along the front (not drawn: the columns, steps and front have collision walls of their own),
 // the number of drum sides (eight, from the piers in view), the lower drum (hidden in the photo, drawn plain), the far side of the dome, the drum height (kept from before).
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, clipFacadeFront } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, extrude, cappedPrism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, clipFacadeFront } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
 const SI = FP.osmW49786081;
@@ -118,8 +118,7 @@ function buildSantIgnazio() {
   begin(y0);
   // the body: the whole OSM footprint up to the aisle eaves, a flat roof over it
   const body = clipFacadeFront(pts, FZ - 0.1, toLocal, toWorld);
-  prism('siBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
-  prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#9b958b' });
+  cappedPrism('siBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#9b958b', uvo: [0, -y0 / EAVE] });
   // the nave on top of it, under a gable roof of tiles; the ridge (23.5 m) stays under the crest (24 m) of the front
   bx('siNave', F, -NW, NW, EAVE, NAVE_EAVE, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_EAVE - EAVE)] });
   gable('tile', 'siNave', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ1 - NZ0, NAVE_EAVE, RISE, { ov: 0.4, c: '#b8744f', wc: '#d8cdb2' });

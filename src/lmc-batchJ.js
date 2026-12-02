@@ -18,7 +18,7 @@ import { createFacadePainter } from './architecture/facade-painter.js';
 import { FP } from './landmark-footprints.js';
 import { facadeFootprint } from './architecture/footprints.js';
 import * as THREE from 'three';
-import { PI, bx, box, cyl, panel, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, paintAshlar, groundRange, gable, cone, RNG } from './lmc-kit.js';
+import { PI, bx, box, cyl, panel, extrude, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, paintAshlar, groundRange, gable, cone, RNG } from './lmc-kit.js';
 
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 function setup(footprint) {
@@ -107,8 +107,7 @@ function buildPs() {
   defMat('bjPsFront', 384, 352, [PS_W, PS_H], paintPsFront);
   defMat('bjPsWall', 128, 256, [5, PS_E], paintPsSide);
   begin(y0);
-  prism('bjPsWall', S.clip(-0.1), Math.min(gr.lo, y0) - 1.5, y0 + PS_E, { uvo: [0, -y0 / PS_E] });
-  prism('flat', S.clip(-0.1), y0 + PS_E, y0 + PS_E + 0.12, { c: '#9a8670' });
+  cappedPrism('bjPsWall', S.clip(-0.1), Math.min(gr.lo, y0) - 1.5, y0 + PS_E, { roof: '#9a8670', uvo: [0, -y0 / PS_E] });
   const sh = new THREE.Shape(); sh.moveTo(-hw, 0); sh.lineTo(hw, 0); sh.lineTo(hw, PS_H); sh.lineTo(-hw, PS_H); sh.lineTo(-hw, 0);
   extrude('bjPsFront', sh, 0.9, { M: mul(F, tr(0, 0, -0.95)), uv: 'keep', uvk: [1 / PS_W, 1 / PS_H], uvo: [0.5, 0], noao: true });
   // relief in the same stone: a plain colour a shade off the painted wall, lighter on top faces' edges, dark for the deep ledges
@@ -196,8 +195,7 @@ function buildPp() {
   defMat('bjPpFront', 384, 372, [PP_W, PP_H], paintPpFront);
   defMat('bjPpWall', 128, 256, [4.5, PP_NH], (g, w, h) => paintBay(g, w, h, PP_NH, '#c99c58', '#a97c46', 9211, [[2.8, 6.2, true], [9.0, 12.0, true]], '#dcc08a'));
   begin(y0);
-  prism('bjPpWall', S.clip(-0.1), Math.min(gr.lo, y0) - 1.5, y0 + PP_E, { uvo: [0, -y0 / PP_NH] });
-  prism('flat', S.clip(-0.1), y0 + PP_E, y0 + PP_E + 0.12, { c: '#a6552f' });
+  cappedPrism('bjPpWall', S.clip(-0.1), Math.min(gr.lo, y0) - 1.5, y0 + PP_E, { roof: '#a6552f', uvo: [0, -y0 / PP_NH] });
   const len = Math.min(S.fit(-PP_NW, PP_NW), 40), top = [];
   if (len > 8) {
     bx('bjPpWall', F, -PP_NW, PP_NW, PP_E, PP_NH, -len, -1.0, { uvo: [0, -y0 / PP_NH] });
@@ -244,8 +242,7 @@ function buildCr() {
   defMat('bjCrFront', 320, 352, [CR_W, CR_H], paintCrFront);
   defMat('bjCrWall', 128, 192, [4.5, WH], (g, w, h) => paintBay(g, w, h, WH, '#d4b574', '#b09056', 9311, [[1.9, 4.5, true]], '#e0c88e'));
   begin(y0);
-  prism('bjCrWall', S.clip(-0.1), Math.min(gr.lo, y0) - 1.5, y0 + CR_E, { uvo: [0, -y0 / WH] });
-  prism('flat', S.clip(-0.1), y0 + CR_E, y0 + CR_E + 0.12, { c: '#a6552f' });
+  cappedPrism('bjCrWall', S.clip(-0.1), Math.min(gr.lo, y0) - 1.5, y0 + CR_E, { roof: '#a6552f', uvo: [0, -y0 / WH] });
   const top = [], len = Math.min(S.fit(CR_TX, hw), 40), hn = (hw - CR_TX) / 2;
   if (len > 8) {
     bx('bjCrWall', F, CR_TX, hw, CR_E, CR_EV, -len, -1.0, { uvo: [0, -y0 / WH] });

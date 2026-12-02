@@ -16,7 +16,7 @@
 //  jagged on its left; behind a new low wall of pale blocks a plastered wall with two round arches; old brown tufa along the street, higher at the far corner with pilaster remains.
 //  Not verified: the wall tops are followed by eye; the north-west and south-west sides are not seen (low broken walls); the pitch and its chain-link fence outside the footprint are not built.
 import * as THREE from 'three';
-import { PI, bx, sphere, cyl, panel, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, paintAshlar, RNG, clipFacadeFront } from './lmc-kit.js';
+import { PI, bx, sphere, cyl, panel, extrude, prism, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, paintAshlar, RNG, clipFacadeFront } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers
@@ -97,8 +97,7 @@ function buildSanGioacchino() {
   defMat('bosgWall', 128, 192, [4.5, SGLOW], sgWall);
   begin(y0);
   const body = M.clipFront(pts, -0.1);
-  prism('bosgWall', body, Math.min(gr.lo, y0) - 1.5, y0 + SGLOW, { uvo: [0, -y0 / SGLOW] });
-  prism('flat', body, y0 + SGLOW, y0 + SGLOW + 0.12, { c: '#a39a8c' });
+  cappedPrism('bosgWall', body, Math.min(gr.lo, y0) - 1.5, y0 + SGLOW, { roof: '#a39a8c', uvo: [0, -y0 / SGLOW] });
   const NT = SGUP - 0.2;
   bx('bosgWall', F, -SGNW, SGNW, SGLOW, NT, SGNZ0, SGNZ1, { uvo: [0, -(y0 + SGLOW) / SGLOW] });
   gable('tile', 'bosgWall', at(0, 0, (SGNZ0 + SGNZ1) / 2), SGNW * 2, SGNZ0 - SGNZ1, NT, SGRISE, { ov: 0.3, c: '#b8744f', wc: '#d5bb86' });
@@ -184,8 +183,7 @@ function buildStefano() {
   defMat('bostDome', 128, 128, [4, 4], stDome);
   begin(y0);
   const body = M.clipFront(pts, -0.1);
-  prism('bostWall', body, Math.min(gr.lo, y0) - 1.5, y0 + STEAVE, { uvo: [0, -y0 / STEAVE] });
-  prism('flat', body, y0 + STEAVE, y0 + STEAVE + 0.12, { c: '#a39a8c' });
+  cappedPrism('bostWall', body, Math.min(gr.lo, y0) - 1.5, y0 + STEAVE, { roof: '#a39a8c', uvo: [0, -y0 / STEAVE] });
   gable('tile', 'bostWall', at(0, 0, -8.8), STNW * 2, 15.4, STEAVE, 1.5, { ov: 0.25, c: '#b8744f', wc: '#e8e1ce' });
   // the dome on a white drum over the crossing
   const dx = 0.7, dz = -21.8;

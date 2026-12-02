@@ -31,7 +31,7 @@
 //   Heights and spacing of the court arcade and of the Spasimo door and window are read off the photos by eye (no scale in them), so they are approximate; the court is drawn on every side of the OSM hole although the photos show two corners only.
 // Not known and not drawn: the interiors (cells of the Steri, the vault of the Spasimo), the Steri court floor level and what stands in the arcades, the outer west front of the Spasimo (the photos show only the inner face of the west wall, level at the top, and the room behind it), the bridge over the moat of the castle, the south-east flank and the apse of the Catena (drawn like the north-west flank), its window count and bay spacing (read by eye), the low garden wall below its flank.
 import * as THREE from 'three';
-import { PI, bx, cyl, panel, part, prism, extrude, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, paintAshlar, pairsOf, groundRange, RNG, archBay, statue } from './lmc-kit.js';
+import { PI, bx, cyl, panel, part, prism, cappedPrism, extrude, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, paintAshlar, pairsOf, groundRange, RNG, archBay, statue } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
 // ====================================================================================================
@@ -201,8 +201,7 @@ function buildSteri() {
   defMat('eStCourt', 256, 768, [SCB, SH], paintSteriCourt);
   defMat('eStWall', 256, 256, [4, 4], (g, w, h) => { paintAshlar(g, w, h, 4, 4, 0.52, 1.15, SGOLD, SJOINT, 8121, 1.3, 0.1); wear(g, w, h, 4, 4, 8122, { dens: 10, damp: 3, streaks: 5 }); });
   begin(y0);
-  prism('eStWall', pts, lo, top, { holes });
-  prism('flat', pts, top, top + 0.12, { holes, c: '#8d806c' });
+  cappedPrism('eStWall', pts, lo, top, { roof: '#8d806c', holes });
   const door = outer.length ? edges.indexOf(west) : -1;
   for (const e of outer) {
     if (e.l < 3) continue;
@@ -541,8 +540,7 @@ function buildSpasimo() {
   const westE = edgesOf(pts, holes).filter(q => q.hole && q.l < 15).reduce((a, q) => (q.mx < a.mx ? q : a));   // the short end of the nave that faces away from the apse
   defMat('eSpWest', 512, 384, [westE.l, SPW], (g, w, h) => paintSpWest(g, w, h, westE.l));
   begin(y0);
-  prism('eSpStone', pts, lo, y0 + SPT1, { holes });
-  prism('flat', pts, y0 + SPT1, y0 + SPT1 + 0.14, { holes, c: '#7e7567' });
+  cappedPrism('eSpStone', pts, lo, y0 + SPT1, { roof: '#7e7567', thickness: 0.14, holes });
   const edges = edgesOf(pts, holes), r = RNG(9811), westE2 = edges.find(q => q.hole && q.a === westE.a);
   for (const e of edges.filter(q => !q.hole)) {
     if (e.l < 3) continue;

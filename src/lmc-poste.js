@@ -8,7 +8,7 @@
 // with tall narrow windows (four rows: very tall on the ground floor, small, tall, small) in recessed bays between flat piers, each window on a projecting sill; the roof is flat, no tower and no clock on the front.
 // Not verified, not drawn: a curved corner (none shows in any photo looked at: "Palazzo delle Poste di Palermo, anni 30.jpg" and the front views show square corners; the footprint keeps them square), the winged relief figures at the ends of the frieze, the roof antennas, the exact stair depth and column count behind the first view (12 counted in the front photo).
 import * as THREE from 'three';
-import { PI, bx, begin, end, defMat, mul, tr, frame, prism, panel, pairsOf, groundRange, groundY, initShared, noiseDots, streaks, paintAshlar, clipFacadeFront } from './lmc-kit.js';
+import { PI, bx, begin, end, defMat, mul, tr, frame, cappedPrism, panel, pairsOf, groundRange, groundY, initShared, noiseDots, streaks, paintAshlar, clipFacadeFront } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 import { emitColumnRow, emitMoulding, landmarkColumnRow, landmarkPart, landmarkPartSink } from './architecture/landmark-parts.js';
 import { emitArchitecture } from './architecture/generators.js';
@@ -82,8 +82,7 @@ function buildPoste() {
   // the body behind the front 7 m: the footprint cut at z = -REC (Sutherland-Hodgman in the frame of the front)
   const toLocal = (p) => { const ddx = p[0] - mx, ddz = p[1] - mz; return [ddx * nz - ddz * nx, ddx * nx + ddz * nz]; };
   const clipped = clipFacadeFront(pts, -REC, toLocal, toWorld);
-  prism('poWall', clipped, lo, top, { holes, uvo: [0, -y0 / H] });
-  prism('flat', clipped, top, top + 0.15, { holes, c: '#9a948a' });
+  cappedPrism('poWall', clipped, lo, top, { roof: '#9a948a', thickness: 0.15, holes, uvo: [0, -y0 / H] });
   // the cornice along every outer edge of the body (not along the front)
   for (let i = 0; i < pts.length; i++) {
     if (i === 15) continue;

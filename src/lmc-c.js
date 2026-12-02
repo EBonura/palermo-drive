@@ -3,7 +3,7 @@
 // Each rebuilt model carries its photos and what is not verified above its builder; the photos were looked at only, nothing is stored.
 import * as THREE from 'three';
 import {
-  PI, bx, begin, end, defMat, part, box, cyl, lathe, sphere, cone, panel, archBay, prism, pyramid, gable,
+  PI, bx, begin, end, defMat, part, box, cyl, lathe, sphere, cone, panel, archBay, prism, cappedPrism, pyramid, gable,
   mul, tr, rotY, frame, pairsOf, obb, facing, groundRange, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG,
   statue, palm, rail, balus, extrude,
 } from './lmc-kit.js';
@@ -467,8 +467,7 @@ function buildIgiea() {
   begin(gy);
   defMat('igWall', 224, 384, [7, H], paintIgiea);
   prism('tufa', pts, gr.lo - 2, gy, { c: '#d2ac76' });
-  prism('igWall', pts, gy, gy + H, { uvo: [0, -gy / H] });
-  prism('flat', pts, gy + H, gy + H + 0.15, { c: '#b98a64' });
+  cappedPrism('igWall', pts, gy, gy + H, { roof: '#b98a64', thickness: 0.15, uvo: [0, -gy / H] });
   const merlons = (M, l) => panel('cren', l, 1.1, { M, uvk: [l / 1.25, 1], c: TUFA });
   for (let i = 0; i < pts.length; i++) {
     const A = pts[i], B = pts[(i + 1) % pts.length], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz); if (l < 1.2) continue;

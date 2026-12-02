@@ -9,7 +9,7 @@ import { createFacadePainter } from './architecture/facade-painter.js';
 //   a stone cartouche with two putti and two crown finials on a plain plaster panel, a carved frieze band at the top, a stone corner pilaster, steps up to the door, iron door in dark brown, weathered paint and damp. The photo shows only about 5 m of the front: the rest of the 13 m front is plain weathered wall by assumption.
 //  Oratori di Porto e Riporto and Santa Maria della Sapienza (Collegio, Piazza Magione): no photo of either exists on Commons (category search and file search found none), so both are kept simple and are NOT portraits: weathered plaster blocks in the palette of the other Kalsa photos, a stone portal, rows of windows.
 import * as THREE from 'three';
-import { PI, bx, cyl, cone, sphere, extrude, prism, shell, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, paintAshlar, RNG } from './lmc-kit.js';
+import { PI, bx, cyl, cone, sphere, extrude, cappedPrism, shell, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, paintAshlar, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers ----
@@ -79,8 +79,7 @@ function build(C) {
   defMat(K + 'W', 128, 256, [4.5, C.EAVE], (g, w, h) => paintBay(g, w, h, C.EAVE, C.wall));
   begin(y0);
   const body = clipFront(loc, -0.1, toW);
-  prism(K + 'W', body, Math.min(gr.lo, y0) - 1.5, y0 + C.EAVE, { uvo: [0, -y0 / C.EAVE] });
-  prism('flat', body, y0 + C.EAVE, y0 + C.EAVE + 0.12, { c: C.roof });
+  cappedPrism(K + 'W', body, Math.min(gr.lo, y0) - 1.5, y0 + C.EAVE, { roof: C.roof, uvo: [0, -y0 / C.EAVE] });
   const solids = [[C.p, null, y0 + C.EAVE]];
   const nave = C.nave ? fitNave(loc, C.nave[0], C.nave[1]) : null;
   if (nave) {

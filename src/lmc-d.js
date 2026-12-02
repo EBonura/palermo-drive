@@ -4,7 +4,7 @@
 // Footprints come from assets/definitions/landmarks/footprints.json (world tiles, OSM); coordinates of the places were checked against Wikipedia (see docs/faithfulness/landmarks.md).
 import * as THREE from 'three';
 import {
-  PI, bx, begin, end, defMat, part, box, cyl, lathe, sphere, cone, panel, archBay, prism, extrude, gable,
+  PI, bx, begin, end, defMat, part, box, cyl, lathe, sphere, cone, panel, archBay, prism, cappedPrism, extrude, gable,
   mul, tr, rotY, frame, pairsOf, centroid, obb, groundRange, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG,
   statue, palm, crenel, rail, balus,
 } from './lmc-kit.js';
@@ -42,8 +42,7 @@ function facadeMat(key, bayW, H, spec, px = 40) {
 // the building mass: optional foundation, walls with the repeating facade (v aligned to the base), flat roof cap, cornice round every edge
 function body(key, bayW, H, pts, holes, y0, o = {}) {
   if (o.lo !== undefined && o.lo < y0) prism('stone', pts, o.lo, y0, { holes, c: o.footC || '#d8d0bc' });
-  prism(key, pts, y0, y0 + H, { holes, uvo: [0, -y0 / H] });
-  prism('flat', pts, y0 + H, y0 + H + 0.2, { holes, c: o.roof || '#8f8a82' });
+  cappedPrism(key, pts, y0, y0 + H, { roof: o.roof || '#8f8a82', thickness: 0.2, holes, uvo: [0, -y0 / H] });
   const rings = [pts, ...(o.holeCornice ? holes : [])];
   for (const ring of rings) for (let i = 0; i < ring.length; i++) {
     const A = ring[i], B = ring[(i + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz); if (l < 1.2) continue;
@@ -400,8 +399,7 @@ function buildTonnara() {
   });
   for (const pts of all) {
     prism('tufa', pts, gr.lo - 1.5, gy, { c: '#a89a7c' });
-    prism('tnWall', pts, gy, gy + 7, { uvo: [0, -gy / 7] });
-    prism('flat', pts, gy + 7, gy + 7.15, { c: '#b49a80' });
+    cappedPrism('tnWall', pts, gy, gy + 7, { roof: '#b49a80', roofTop: gy + 7.15, uvo: [0, -gy / 7] });
     for (let i = 0; i < pts.length; i++) { const A = pts[i], B = pts[(i + 1) % pts.length], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz); if (l < 1.2) continue; bx('flat', frame((A[0] + B[0]) / 2, gy + 6.9, (A[1] + B[1]) / 2, -dz / l, dx / l), -l / 2, l / 2, 0, 0.55, -0.22, 0.22, { c: '#e8d8b8' }); }
   }
   // the mill tower: round and tapering to the gallery, a narrower drum above under a flat cap

@@ -19,7 +19,7 @@
 //  The palm and shrubs on the terrace in the photo are not drawn; only low pots.
 import * as THREE from 'three';
 import { shapeFromOutline as shapeOf, rectangleOutline as rect } from './architecture/facade-atlas.js';
-import { PI, bx, cyl, sphere, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, rail, RNG } from './lmc-kit.js';
+import { PI, bx, cyl, sphere, extrude, prism, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, rail, RNG } from './lmc-kit.js';
 
 // ---- shared helpers
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -128,8 +128,7 @@ function buildAusiliatrice() {
   sphere('flat', 0.17, { M: F, p: [0, 5.94, 0.04], seg: 6, kz: 0.6, c: '#e8e2b8', noao: true });
   bx('flat', F, -0.95, 0.95, 6.66, 6.76, 0, 0.16, { c: MAMO, noao: true });
   // the wing: brown stone to the street, the windows and the drain pipe beside the church
-  prism('stone', wp, lo, y0 + MAWING, { c: '#e4d3b8', uvo: [0, -y0 / 3.2] });
-  prism('flat', wp, y0 + MAWING, y0 + MAWING + 0.12, { c: '#8d8478', noao: true });
+  cappedPrism('stone', wp, lo, y0 + MAWING, { roof: '#8d8478', roofNoAo: true, c: '#e4d3b8', uvo: [0, -y0 / 3.2] });
   const E = edge([-921.1, -2795], [-940.7, -2816.1], y0, wp);
   const dir = Math.sign(new THREE.Vector3(-921.1, y0, -2795).applyMatrix4(E.M.clone().invert()).x) || 1;   // the end of the wing that touches the church
   const at = d => dir * (E.l / 2 - d);

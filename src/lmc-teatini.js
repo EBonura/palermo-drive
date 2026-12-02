@@ -15,7 +15,7 @@
 // Not verified: heights (read off the photos by eye against the Quattro Canti), the west flank beyond its side domes (seen only from above), the back, the carving, the twisted shafts of the bell tower (round here),
 // the two arched links beside the main portal (not drawn), the iron work (a rail panel).
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, extrude, panel, prism, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, statue, rail, balus, clipFacadeFront } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, extrude, panel, prism, cappedPrism, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, statue, rail, balus, clipFacadeFront } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
 const TP = FP.osmW424559529;
@@ -310,8 +310,7 @@ function buildTeatini() {
   const body = clipFacadeFront([...pts.slice(0, 10), ...qs, ...pts.slice(13)], -0.2, toLocal, toWorld);
   // the bays of the wall texture line up with the pilasters on Via Maqueda (and, below, on the nave)
   const e0 = edgeAt(PILS[0]), uBody = -(e0.x * e0.nz - e0.z * e0.nx) / BAY;
-  prism('tbBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [uBody - Math.floor(uBody), -y0 / EAVE] });
-  prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#a39a8c' });
+  cappedPrism('tbBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#a39a8c', uvo: [uBody - Math.floor(uBody), -y0 / EAVE] });
   const nv = W(-NW, -9 - PILS[0]), uNave = -(nv[0] * e0.nz - nv[1] * e0.nx) / BAY;
   bx('tbNave', F, -NW, NW, EAVE, NAVE_TOP, NZ1, NZ0, { uvo: [uNave - Math.floor(uNave), -(y0 + EAVE) / (NAVE_TOP - EAVE)] });   // (z from the back to the front: bx with the ends swapped makes the box inside out)
   for (const [z0, z1] of [[NZ0, TZ1], [TZ0, NZ1]]) gable('tile', 'tbNave', at(0, 0, (z0 + z1) / 2), NW * 2, z0 - z1, NAVE_TOP, RISE, { ov: 0.35, c: '#9a6a50', wc: '#dcc79e' });

@@ -11,7 +11,7 @@
 // a heavy dark cornice and a flat topped parapet; a small white round lantern with arched windows rises from the middle, under a ribbed dark metal cone with a ball finial.
 // Not verified: the exact pilaster count at the front corners, the drum faces out of view and the roof behind the parapet (plain), the drum and lantern sizes (judged by eye from the photos), the number of lantern windows, the statues (omitted).
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, panel, extrude, cappedPrism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange } from './lmc-kit.js';
 import { createFacadePainter } from './architecture/facade-painter.js';
 import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
 import { FP } from './landmark-footprints.js';
@@ -88,8 +88,7 @@ function buildSalvatore() {
   defMat('svDrum', 192, 128, [5.4, DRUM], paintDrum);
   begin(y0);
   // the body: the whole OSM footprint up to the eaves, a flat roof over it
-  prism('svWall', pts, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
-  prism('flat', pts, y0 + EAVE, y0 + EAVE + 0.12, { c: '#9b958b' });
+  cappedPrism('svWall', pts, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#9b958b', uvo: [0, -y0 / EAVE] });
   // the front: one shape (low wings with a balustrade, the centre rising to a segmental pediment) with the painted front on it
   const s = new THREE.Shape(), hw = FW / 2;
   s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, 15.0); s.lineTo(7.6, 15.0); s.lineTo(7.6, 20.4); s.lineTo(7.0, 20.4);

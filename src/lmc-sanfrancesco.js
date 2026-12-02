@@ -8,7 +8,7 @@
 // a plain rectangular door with a lintel in each side bay, about 3.5 m tall. Front about 22.8 m wide and 17 m to the apex.
 // Not known and not drawn: the exact rose tracery and portal carving, the apse and chapel roofs (flat here), the aisle doors' lintel carving.
 import * as THREE from 'three';
-import { PI, bx, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, clipFacadeFront } from './lmc-kit.js';
+import { PI, bx, extrude, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, clipFacadeFront } from './lmc-kit.js';
 import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
 import { FP } from './landmark-footprints.js';
 
@@ -64,8 +64,7 @@ function buildSanFrancesco() {
   defMat('sfNave', 128, 128, [4.5, NAVE_TOP - EAVE], churchSideBayPainter('san-francesco', 'nave', NAVE_TOP - EAVE, 0));
   begin(y0);
   const body = clipFacadeFront(pts, -0.6, toLocal, toWorld);
-  prism('sfBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
-  prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#9b958b' });
+  cappedPrism('sfBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#9b958b', uvo: [0, -y0 / EAVE] });
   bx('sfNave', F, -NW, NW, EAVE, NAVE_TOP, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_TOP - EAVE)] });
   gable('tile', 'sfNave', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ1 - NZ0, NAVE_TOP, 2.8, { ov: 0.3, c: '#a9755a', wc: '#c9b58e' });
   // the front: one gable-shaped plate (steep over the nave, flatter over the aisles) with the painted face on it

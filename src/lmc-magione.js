@@ -10,7 +10,7 @@
 // Not verified: the north flank (the aisle bays are repeated there, the tall part is plain), the faces of the tall part and of the roof block that the photo does not show (plain), the depth of the roof block,
 // the middle of the back of the apse, any side apses (none drawn), the roofs, the cloister. No dome, lantern or tower over the crossing shows in the photos, so none is drawn beyond that flat block.
 import * as THREE from 'three';
-import { PI, bx, panel, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, clipFacadeFront } from './lmc-kit.js';
+import { PI, bx, panel, extrude, prism, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, clipFacadeFront } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
 const MG = FP.osmW49769029;
@@ -137,8 +137,7 @@ function buildMagione() {
   const roof = (q, y, c) => prism('flat', q.map(v => W(v[0], v[1])), y, y + 0.12, { c });
   // the body under the aisle eaves (the footprint without the two points of the apse), then the nave and its low tile gable up to the tall part
   const body = clipFacadeFront(pts.filter((_, i) => i !== 7 && i !== 8), -0.45, toLocal, toWorld);
-  prism('mgSide', body, Math.min(gr.lo, y0) - 1.5, y0 + HM, { uvo: [0, -y0 / HM] });
-  prism('flat', body, y0 + HM, y0 + HM + 0.12, { c: '#9c9283' });
+  cappedPrism('mgSide', body, Math.min(gr.lo, y0) - 1.5, y0 + HM, { roof: '#9c9283', uvo: [0, -y0 / HM] });
   for (const s of [-1, 1]) { const x = NX + s * NHW; if (s > 0) run([x, NZ1], [x, TZ], HM, HR); else run([x, TZ], [x, NZ1], HM, HR); }
   gable('tile', 'flat', at(NX, 0, (TZ + NZ1) / 2), NHW * 2, NZ1 - TZ, HR, APEX - HR, { ov: 0.15, c: '#b07a5c', wc: '#c6a979' });
   // the tall eastern part: the photographed south wall from the ground, the other faces plain above the aisles, and the flat block on its roof

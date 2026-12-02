@@ -11,7 +11,7 @@ import { createFacadePainter } from './architecture/facade-painter.js';
 //   a statue in an arched niche, wings with two stacked panels and a balustrade band, corner piers with capitals; the flank in orange plaster with pilasters and tall arched windows, a tall drum with a majolica dome in orange and yellow and a lantern behind).
 // Not known and not drawn: the roofs behind the fronts (tiles assumed), the inscription text, the steps and railings that stand outside the footprints.
 import * as THREE from 'three';
-import { PI, bx, box, cyl, lathe, sphere, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, paintAshlar, archShape, clipFacadeFront } from './lmc-kit.js';
+import { PI, bx, box, cyl, lathe, sphere, extrude, cappedPrism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, paintAshlar, archShape, clipFacadeFront } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers
@@ -97,8 +97,7 @@ function buildVenera() {
   defMat('bnveNave', 128, 256, [4.5, V_EAVE], (g, w, h) => paintBay(g, w, h, V_EAVE, { course: 0.5, block: 1.2, base: '#bb9c6a', joint: '#8a7050', seed: 8131, plinth: '#9c8058', pil: null, win: 'narrow', frame: '#d2b47c', cornice: '#c0a272', stains: true, vary: 0.1 }));
   begin(y0);
   const body = VF.clipFront(pts, -0.1);
-  prism('bnveWall', body, Math.min(gr.lo, y0) - 1.5, y0 + V_LOW, { uvo: [0, -y0 / V_EAVE] });
-  prism('flat', body, y0 + V_LOW, y0 + V_LOW + 0.1, { c: '#b3a387' });
+  cappedPrism('bnveWall', body, Math.min(gr.lo, y0) - 1.5, y0 + V_LOW, { roof: '#b3a387', thickness: 0.1, uvo: [0, -y0 / V_EAVE] });
   bx('bnveNave', F, -V_NW, V_NW, V_LOW, V_EAVE, -0.1, -26.0, { uvo: [0, -(y0 + V_LOW) / V_EAVE] });
   bx('bnveNave', F, -V_NW, V_NW, 0, V_LOW, -0.1, -26.0, { uvo: [0, -y0 / V_EAVE] });
   gable('tile', 'bnveWall', at(0, 0, -13.6), V_NW * 2, 24.8, V_EAVE, V_RISE, { ov: 0.3, c: '#a8704c', wc: '#b79868' });
@@ -171,8 +170,7 @@ function buildNaufraghi() {
   defMat('bnnaTower', 128, 256, [4.5, N_TOWER - N_EAVE], (g, w, h) => paintBay(g, w, h, N_TOWER - N_EAVE, { course: 0.4, block: 1.0, base: '#cc9c56', joint: '#e0cd9e', seed: 8231, plinth: '#cc9c56', pil: '#d8ab66', win: 'none', cornice: '#e0b974', jw: 1.5, vary: 0.06 }));
   begin(y0);
   const body = NF.clipFront(pts, -0.1);
-  prism('bnnaWall', body, Math.min(gr.lo, y0) - 1.5, y0 + N_EAVE, { uvo: [0, -y0 / N_EAVE] });
-  prism('flat', body, y0 + N_EAVE, y0 + N_EAVE + 0.12, { c: '#a39a8c' });
+  cappedPrism('bnnaWall', body, Math.min(gr.lo, y0) - 1.5, y0 + N_EAVE, { roof: '#a39a8c', uvo: [0, -y0 / N_EAVE] });
   gable('tile', 'bnnaWall', at(N_NCX, 0, -10.5), N_NW, 20.6, N_EAVE, N_APEX - N_EAVE, { ov: 0.3, c: '#b87450', wc: '#cc9c56' });
   bx('bnnaTower', F, N_XN, N_FW / 2, N_EAVE, N_TOWER, -4.7, -0.1, { uvo: [0, -(y0 + N_EAVE) / (N_TOWER - N_EAVE)] });
   gable('tile', 'bnnaTower', at((N_XN + N_FW / 2) / 2, 0, -2.4), N_FW / 2 - N_XN, 4.9, N_TOWER, N_FH - N_TOWER, { ov: 0.2, c: '#b87450', wc: '#d0a05a' });
@@ -250,8 +248,7 @@ function buildRosalia() {
   });
   begin(y0);
   const body = RF.clipFront(pts, -0.1);
-  prism('bnroWall', body, Math.min(gr.lo, y0) - 1.5, y0 + R_EAVE, { uvo: [0, -y0 / R_EAVE] });
-  prism('flat', body, y0 + R_EAVE, y0 + R_EAVE + 0.12, { c: '#a39a8c' });
+  cappedPrism('bnroWall', body, Math.min(gr.lo, y0) - 1.5, y0 + R_EAVE, { roof: '#a39a8c', uvo: [0, -y0 / R_EAVE] });
   gable('tile', 'bnroWall', at(0, 0, -9.3), 9.6, 17.6, R_EAVE, R_RISE, { ov: 0.3, c: '#b0704c', wc: '#d79a68' });
   bx('flat', F, -5.1, 5.1, R_EAVE, R_EAVE + 0.25, -0.1, -17.8, { c: '#ddd2ba', noao: true });   // (no taller than this, or its edges show through the roof along the eaves)
   const s = new THREE.Shape(), hw = R_FW / 2;

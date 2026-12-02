@@ -24,7 +24,7 @@
 //   the plain bay texture of the front. On Via Roma the photo covers about 24 m of the 40.6 m edge: it is placed against the north corner (which end it belongs to is assumed) and the rest is left blank plaster over the plinth.
 //   Not drawn: the iron railing before the Olivella front (it would stand outside the collision outline), the flags over its portal, the lettering on the banners.
 import * as THREE from 'three';
-import { PI, bx, cyl, archBay, prism, panel, extrude, gable, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, initShared, noiseDots, streaks, pairsOf, statue, balus, rail, RNG, paintAshlar } from './lmc-kit.js';
+import { PI, bx, cyl, archBay, prism, cappedPrism, panel, extrude, gable, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, initShared, noiseDots, streaks, pairsOf, statue, balus, rail, RNG, paintAshlar } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
 // ---------- shared helpers ----------
@@ -284,8 +284,7 @@ function buildArciv() {
   defMat('bfArcWall', 320, 432, [2 * ARB, ARH], paintArWall);
   defMat('bfArcDet', 256, 256, [1, 1], paintArDet);
   begin(y0);
-  prism('bfArcWall', pts, Math.min(gr.lo, y0) - 1.5, y0 + ARH, { holes, uvo: [0, -y0 / ARH] });
-  prism('flat', pts, y0 + ARH, y0 + ARH + 0.2, { holes, c: '#a9765c' });   // terracotta roofs
+  cappedPrism('bfArcWall', pts, Math.min(gr.lo, y0) - 1.5, y0 + ARH, { roof: '#a9765c', thickness: 0.2, holes, uvo: [0, -y0 / ARH] });   // terracotta roofs
   const NE = [0, 1, 2, 3, 4, 5];   // the six edges of the long straight front on Via Matteo Bonello, towards the cathedral
   const sk = skins('bfArcWall', pts, holes, y0, ARH, ARB, 2, NE);
   cornice(sk.outer, ARH + 0.15, 0.55, 0.65, '#c29c60'); cornice(sk.outer, ARH + 0.35, 0.2, 0.85, '#d9bb82'); for (const e of sk.inner) cornice(e, ARH + 0.15, 0.5, 0.4, '#c29c60');
@@ -392,8 +391,7 @@ function buildSantaCaterina() {
   defMat('bfCatWall', 256, 448, [2 * SCB, SCH], paintScWall);
   defMat('bfCatClo', 192, 384, [3.6, SCH], (g, w, h) => paintArcade(g, w, h, 3.6, SCH, SC_PAL, 9501, true));
   begin(y0);
-  prism('bfCatWall', pts, Math.min(gr.lo, y0) - 1.5, top, { holes, uvo: [0, -(top - SCH) / SCH] });
-  prism('flat', pts, top, top + 0.15, { holes, c: '#a06f58' });
+  cappedPrism('bfCatWall', pts, Math.min(gr.lo, y0) - 1.5, top, { roof: '#a06f58', thickness: 0.15, holes, uvo: [0, -(top - SCH) / SCH] });
   const sk = { outer: skin('bfCatWall', pts, false, y0, SCH, SCB, 2, 3, pts.map((_, i) => i)) };
   for (const e of sk.outer) {
     const base = foot(pts[e.i], pts[(e.i + 1) % pts.length]); e.H = top - base; e.F = frame(e.mx, base, e.mz, e.nx, e.nz);

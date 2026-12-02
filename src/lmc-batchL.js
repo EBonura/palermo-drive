@@ -16,7 +16,7 @@
 //   the named "Kursaal Biondo" w215618518 is a different building near Via Dante), Comitini r4779716.0 (tile 0_0, anonymous; found by position: the bus stop "Maqueda - Palazzo Comitini" stands 4 m from its Via Maqueda edge,
 //   the footprint is a four storey courtyard block), Notarbartolo w24890500 (named).
 // Not verified: Comitini's footprint (the OSM block may cover only part of the real palace), which end of the Notarbartolo front the taller volume stands at (not drawn), the back and side walls of all three, the Biondo corner pavilion's curved pediments (not drawn).
-import { PI, bx, box, cyl, extrude, begin, end, defMat, mul, tr, frame, prism, panel, pairsOf, groundRange, groundY, initShared, noiseDots, streaks, RNG } from './lmc-kit.js';
+import { PI, bx, box, cyl, extrude, begin, end, defMat, mul, tr, frame, prism, cappedPrism, panel, pairsOf, groundRange, groundY, initShared, noiseDots, streaks, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 import * as THREE from 'three';
 
@@ -150,8 +150,7 @@ function buildBiondo() {
   defMat('blbWall', 256, 512, [BPITCH, BH], paintBWall);
   begin(y0);
   const lo = Math.min(gr.lo, y0) - 1.5, top = y0 + BH;
-  prism('blbWall', pts, lo, top, { uvo: [0, -y0 / BH] });
-  prism('flat', pts, top, top + 0.15, { c: '#8e867a' });
+  cappedPrism('blbWall', pts, lo, top, { roof: '#8e867a', thickness: 0.15, uvo: [0, -y0 / BH] });
   corniceRing(pts, top + 0.1, '#d6c49c', { d: 0.35, skip: i => i === 1, c2: '#8a7a5c' });
   // the front: the middle block and the two wings (the right wing mirrored), cornice, string course
   const wx = BCW / 2 + BWW / 2;
@@ -250,8 +249,7 @@ function buildComitini() {
   defMat('blcPortal', 256, 512, [CBW, CH], paintCPortal);
   begin(y0);
   const lo = Math.min(gr.lo, y0) - 1.5, top = y0 + CH;
-  prism('blcBay', pts, lo, top, { holes, uvo: [0, -y0 / CH] });
-  prism('flat', pts, top, top + 0.15, { holes, c: '#8e8576' });
+  cappedPrism('blcBay', pts, lo, top, { roof: '#8e8576', thickness: 0.15, holes, uvo: [0, -y0 / CH] });
   corniceRing(pts, top + 0.1, '#d6a860', { d: 0.4, c2: '#9b7d52' });
   for (const [A, B, main] of fronts) {
     const E = edgeF(A, B, cen, y0), n = Math.max(2, Math.round(E.L / CBW)), bw = E.L / n, F = E.F;
@@ -316,8 +314,7 @@ function buildNotar() {
   begin(y0);
   const lo = Math.min(gr.lo, y0) - 1.5, top = y0 + NH, Lp = pts.map(E.toLocal);
   const body = clipHalf(Lp, true, -NREC).map(q => E.toWorld(q[0], q[1])), strip = clipHalf(Lp, false, -NREC).map(q => E.toWorld(q[0], q[1]));
-  prism('blnWall', body, lo, top, { uvo: [0, -y0 / NH] });
-  prism('flat', body, top, top + 0.15, { c: '#9a958a' });
+  cappedPrism('blnWall', body, lo, top, { roof: '#9a958a', thickness: 0.15, uvo: [0, -y0 / NH] });
   // the glass wall under the canopy, across the width the footprint has at that depth
   const xs = clipHalf(Lp, true, -NREC).filter(q => Math.abs(q[1] + NREC) < 0.02).map(q => q[0]), xa = Math.min(...xs), xb = Math.max(...xs), gw = xb - xa;
   panel('blnGlass', gw, NGLASS, { M: at((xa + xb) / 2, 0, -NREC + 0.06), uvk: [gw / 3.5, 1], noao: true });

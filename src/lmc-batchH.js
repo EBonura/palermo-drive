@@ -20,7 +20,7 @@
 //   (next to the Palazzo dei Normanni side of Piazza della Vittoria, the 63 m edge runs 4 m off the road Piazza San Giovanni Decollato, and the real palace stands at 38.1125 N 13.3568 E).
 // Not verified: the number of bays of Abatellis, Butera and Mirto beyond what the photos show, the side and back walls of all four, Mirto's street front, which end of the Abatellis front has the tower (right seen from the street), the exact Butera tower position.
 import * as THREE from 'three';
-import { PI, extrude, bx, cyl, lathe, sphere, begin, end, defMat, mul, tr, frame, prism, panel, pairsOf, groundRange, groundY, initShared, noiseDots, streaks, paintAshlar, crenel, balus, rail, RNG } from './lmc-kit.js';
+import { PI, extrude, bx, cyl, lathe, sphere, begin, end, defMat, mul, tr, frame, prism, cappedPrism, panel, pairsOf, groundRange, groundY, initShared, noiseDots, streaks, paintAshlar, crenel, balus, rail, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
 // ---------- shared helpers ----------
@@ -145,8 +145,7 @@ function buildAbatellis() {
   begin(y0);
   const lo = Math.min(gr.lo, y0) - 1.5, top = y0 + AB_H - 0.8;
   const ua = (E.mx * E.nz - E.mz * E.nx) / AB_TW;   // aligns the world-tiled walls with the front tile (the front itself is the panel below)
-  prism('abFront', pts, lo, top, { uvo: [0, -y0 / AB_H] });
-  prism('flat', pts, top, top + 0.15, { c: '#8b8272' });
+  cappedPrism('abFront', pts, lo, top, { roof: '#8b8272', thickness: 0.15, uvo: [0, -y0 / AB_H] });
   corniceRing(pts, top - 0.55, '#bda57b', { d: 0.4 });
   // the front: one painted panel, string course, cornice with gargoyles, crenellated parapet
   panel('abFront', L, AB_H - 0.8, { M: aty(0, 0, 0.04), uvk: [L / AB_TW, (AB_H - 0.8) / AB_H], uvo: [0, 0.8 / AB_H] });
@@ -261,8 +260,7 @@ function buildMirto() {
   // the outline opened from the street to the first court (the nearer mapped court, a few metres behind the front): the gate stands in the gap as a screen
   const q = holes[1], onFront = (x) => E.W(x, 0), x0 = MI_CX - MI_GW / 2, x1 = MI_CX + MI_GW / 2;
   const cut = [pts[0], pts[1], pts[2], pts[3], pts[4], onFront(x0), q[3], q[2], q[1], q[0], onFront(x1)], rest = [holes[0]];
-  prism('miWall', cut, lo, top, { holes: rest, uvo: [0, -y0 / MI_H] });
-  prism('flat', cut, top, top + 0.15, { holes: rest, c: '#a8806a' });
+  cappedPrism('miWall', cut, lo, top, { roof: '#a8806a', thickness: 0.15, holes: rest, uvo: [0, -y0 / MI_H] });
   corniceRing(cut.slice(0, 6).concat(cut.slice(10)), top - 0.2, '#cfb685', { d: 0.4, skip: (i) => i === 5 });
   prism('stone', [onFront(x0), q[3], q[2], q[1], q[0], onFront(x1)], y0 - 0.5, y0 + 0.03, { c: '#8f8678' });   // the paving of the court
   // the front on Via Merlo: two plaster bays on each side of the gate
@@ -363,10 +361,8 @@ function buildButera() {
   const up = pts.map(p => p.slice());
   up[8] = lineX(off[7].p, off[7].d, off[8].p, off[8].d); up[9] = lineX(off[8].p, off[8].d, off[9].p, off[9].d); up[10] = lineX(off[9].p, off[9].d, off[10].p, off[10].d);
   up[7] = lineX(off[7].p, off[7].d, pts[6], [pts[7][0] - pts[6][0], pts[7][1] - pts[6][1]]); up[0] = lineX(off[10].p, off[10].d, pts[0], [pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]]);
-  prism('buTerr', pts, lo, tY, { uvo: [0, -y0 / BU_TERR] });
-  prism('flat', pts, tY, tY + 0.12, { c: '#85795c' });
-  prism('buFront', up, tY, roofY - 0.1, { uvo: [0, -tY / BU_PH] });
-  prism('flat', up, roofY - 0.1, roofY + 0.1, { c: '#8c8274' });
+  cappedPrism('buTerr', pts, lo, tY, { roof: '#85795c', uvo: [0, -y0 / BU_TERR] });
+  cappedPrism('buFront', up, tY, roofY - 0.1, { roof: '#8c8274', roofTop: roofY + 0.1, uvo: [0, -tY / BU_PH] });
   corniceRing(up, roofY - 0.1, '#bd9560', { d: 0.4, c2: '#8a7655', skip: i => fe.indexOf(i) >= 0 });
   for (const i of fe) {
     const T = edgeFrame(pts, i, cen, y0), U = edgeFrame(up, i, cen, tY), n = Math.max(2, Math.round(T.L / BU_TW)), tw = T.L / n;
@@ -482,8 +478,7 @@ function buildSclafani() {
   begin(y0);
   const lo = Math.min(gr.lo, y0) - 1.5, top = y0 + SC_H;
   prism('scLow', pts, lo, y0 + SC_LOW, { uvo: [0, -y0 / SC_LOW] });
-  prism('scUp', pts, y0 + SC_LOW, top, { uvo: [0, -(y0 + SC_LOW) / SC_UP] });
-  prism('flat', pts, top, top + 0.15, { c: '#8e8576' });
+  cappedPrism('scUp', pts, y0 + SC_LOW, top, { roof: '#8e8576', thickness: 0.15, uvo: [0, -(y0 + SC_LOW) / SC_UP] });
   corniceRing(pts, top + 0.1, '#c99a65', { d: 0.3, skip: i => i === 9 });
   // the front, bay by bay (alternate bays mirrored and tinted so the repeat reads less)
   const tint = ['#ffffff', '#f3e6d8', '#ead9c4', '#fbefe0', '#efdfca', '#f6e9d9', '#ffffff', '#ecdcc7', '#f7ebdb'];

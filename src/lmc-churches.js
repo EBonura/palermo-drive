@@ -7,7 +7,7 @@
 // The style of a church is picked from its hash, not from knowledge of the real front: these are churches in the manner of Palermo, not portraits. The hand-built churches (San Domenico, San Francesco,
 // Sant'Agostino, Salvatore, Sant'Ignazio) are in their own files. Nothing here claims a detail of a real front: statues are stone silhouettes, no inscriptions.
 import * as THREE from 'three';
-import { PI, bx, lathe, sphere, panel, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, cyl } from './lmc-kit.js';
+import { PI, bx, lathe, sphere, panel, extrude, cappedPrism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, cyl } from './lmc-kit.js';
 import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
 import { createFacadePainter } from './architecture/facade-painter.js';
 import { CHURCH_DATA } from './landmark-footprints.js';
@@ -106,8 +106,7 @@ function makeChurch([id, name, flat, fr, bh, hc]) {
     // the body up to the eaves in the footprint (cut off where it would stand in front of the front)
     const body = clipZ(loc, FZ - 0.15).map(q => toW(q[0], q[1]));
     if (body.length < 3) return end(name);
-    prism('cwWall', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / 12] });
-    prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#9b958b' });
+    cappedPrism('cwWall', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#9b958b', uvo: [0, -y0 / 12] });
     bx('flat', F, -FW / 2 - 0.2, FW / 2 + 0.2, EAVE - 0.3, EAVE + 0.1, FZ - 0.1, FZ + 0.4, { c: '#e9e1cc', noao: true });
     // a straight nave inside the footprint: the widest box behind the front that fits, under a gable roof of tiles
     let nave = null;

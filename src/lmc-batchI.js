@@ -18,7 +18,7 @@
 import { FP } from './landmark-footprints.js';
 import { facadeFootprint } from './architecture/footprints.js';
 import * as THREE from 'three';
-import { PI, bx, sphere, cone, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, groundRange, box, paintAshlar } from './lmc-kit.js';
+import { PI, bx, sphere, cone, extrude, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, groundRange, box, paintAshlar } from './lmc-kit.js';
 
 // ---------- shared helpers ----------
 const mk = (g, w, h, wm, hm, cx) => {   // metre canvas: x from -cx (centred fronts) or 0, y up from the base
@@ -66,8 +66,7 @@ function church(S) {
     defMat(wl.key, wl.w, wl.h, [wl.tw, EAVE], wl.paint);
     begin(y0);
     const body = clip(S.clip || -0.1);
-    prism(wl.key, body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
-    prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#a39a8c' });
+    cappedPrism(wl.key, body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#a39a8c', uvo: [0, -y0 / EAVE] });
     const R = S.roof, rd = R.z0 - R.z1, RY = R.y ?? EAVE;
     for (const sg of [-1, 1]) { const run = R.rw / 2 + 0.3 + 0 * sg, len = Math.hypot(R.rw / 2 + 0.3, R.rise), ang = Math.atan2(R.rise, R.rw / 2 + 0.3); box('tile', len, 0.25, rd + 0.6, { M: at(0, 0, (R.z0 + R.z1) / 2), p: [sg * run / 2, RY + R.rise / 2, 0], rz: -sg * ang, c: R.c, noao: true, uv: 'world' }); }
     const sh = new THREE.Shape(); sh.moveTo(-R.rw / 2, 0); sh.lineTo(R.rw / 2, 0); sh.lineTo(0, R.rise); sh.lineTo(-R.rw / 2, 0);
