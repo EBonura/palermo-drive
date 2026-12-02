@@ -89,7 +89,7 @@ html.pd-title :is(#hud, .tc) { visibility: hidden !important; }
 /* ---------- screens ---------- */
 .pd-screen {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  padding: var(--pad-t) var(--pad-r) var(--pad-b) var(--pad-l);
+  padding: calc(var(--pad-t) + 54px) var(--pad-r) calc(var(--pad-b) + 58px) var(--pad-l);   /* the radio bar above, Arrieri below: nothing is laid out under them */
   opacity: 0; visibility: hidden; transform: translateY(10px); pointer-events: none;
   transition: opacity .28s ease, transform .28s ease, visibility 0s linear .28s;
 }
@@ -233,12 +233,12 @@ html.touch .pd-row.pd-pin:not([hidden]) { display: flex; }
 /* the bar: one dark capsule like the map's. Only the buttons take taps. On the street and on the menus that leave the corner free (title, main menu, credits, garage, missions); not while the menu panel or the map picker is open */
 .pd-bar { position: absolute; z-index: 3; top: max(8px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); box-sizing: border-box; width: var(--bar-w); height: 50px; display: none; align-items: center; gap: 2px; padding: 0 14px 0 3px;
   border-radius: 25px; background: rgba(13,7,10,.8); box-shadow: 0 2px 10px rgba(0,0,0,.3); pointer-events: none; color: #fff; -webkit-user-select: none; user-select: none; }
-#pd-ui[data-st=play] .pd-bar, #pd-ui[data-st=title]:is([data-screen=title], [data-screen=menu], [data-screen=credits], [data-screen=garage], [data-screen=missions]) .pd-bar { display: flex; }
-/* the start map and the Garage keep it too, from the title and from the pause menu (the radio plays behind them). The map's top left is the Back button, so there the bar sits bottom left, over the map's hint; the tape offer under it is only for the street */
-#pd-ui:is([data-st=title], [data-st=pause]):is([data-screen=start], [data-screen=garage]) .pd-bar { display: flex; }
-#pd-ui[data-screen=start] .pd-bar { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 32px); }
-html.touch #pd-ui[data-screen=start] .pd-bar { bottom: max(10px, env(safe-area-inset-bottom)); }
+/* the same place on every screen, as while driving (the menus leave room for it: see .pd-screen); the tape offer under it is only for the street */
+#pd-ui .pd-bar { display: flex; }
 #pd-ui:not([data-st=play]) .pd-tapeoffer { display: none; }
+/* Arrieri (Back): one place and size on every screen that has one, bottom right (the screens' own buttons, the Garage's and the welcome's included); keys, pad and Escape go the same way as before */
+#pd-ui [data-do=back], #pd-ui [data-gx=back] { position: fixed; left: auto; top: auto; right: var(--pad-r); bottom: var(--pad-b); z-index: 8; margin: 0; width: auto; min-width: min(calc(var(--vw, 1vw) * 26), 150px); min-height: clamp(38px, calc(var(--vh, 1vh) * 8.4), 52px); padding: clamp(5px, calc(var(--vh, 1vh) * 1.1), 10px) 16px; font-size: clamp(18px, calc(var(--vh, 1vh) * 4.2), 26px); }
+#pd-ui [data-do=back] .pd-l1, #pd-ui [data-gx=back] .pd-l1 { font-size: inherit; white-space: nowrap; }
 .pd-bbtn, .pd-menubtn { flex: none; position: relative; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; cursor: pointer; pointer-events: auto;
   background: rgba(255,255,255,.1); touch-action: manipulation; -webkit-appearance: none; appearance: none; transition: background .12s; -webkit-tap-highlight-color: transparent; }
 .pd-bbtn::before, .pd-menubtn::before { content: ''; position: absolute; inset: -3px; }
@@ -485,7 +485,7 @@ html.touch #hud .nosbar { width: 84px; }
 .pd-btn.drive.sm { min-height: clamp(40px, calc(var(--vh, 1vh) * 9), 54px); font-size: clamp(18px, calc(var(--vh, 1vh) * 4.2), 26px); }
 html.touch #pd-ui:is([data-screen=start], [data-screen=garage], [data-screen=options], [data-screen=credits], [data-screen=side], [data-screen=collections]) .pd-fsbtn.ok { display: none; }
 .pd-sbar { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: flex; align-items: center; gap: clamp(8px, calc(var(--vw, 1vw) * 2), 20px); pointer-events: none;
-  padding: var(--pad-t) var(--pad-r) 14px var(--pad-l); background: linear-gradient(180deg, rgba(11,7,9,.9), rgba(11,7,9,.6) 62%, rgba(11,7,9,0)); }
+  padding: var(--pad-t) var(--pad-r) 14px calc(max(10px, env(safe-area-inset-left)) + var(--bar-w) + 14px); background: linear-gradient(180deg, rgba(11,7,9,.9), rgba(11,7,9,.6) 62%, rgba(11,7,9,0)); }
 .pd-sbar > * { pointer-events: auto; }
 .pd-sbar .pd-btn { width: auto; flex: 0 0 auto; min-width: min(calc(var(--vw, 1vw) * 26), 150px); }
 .pd-sbar .pd-h { flex: 1 1 auto; min-width: 0; font-size: clamp(18px, calc(var(--vh, 1vh) * 4.6), 30px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -494,7 +494,7 @@ html.touch #pd-ui:is([data-screen=start], [data-screen=garage], [data-screen=opt
 .pd-starttabs .pd-segb { min-height: clamp(36px, calc(var(--vh, 1vh) * 7.6), 46px); font-size: clamp(14px, calc(var(--vh, 1vh) * 3), 19px); }
 .pd-s-start[data-view=list] .pd-mp { display: none; }
 .pd-s-start[data-view=map] .pd-sl { display: none; }
-.pd-sl { position: absolute; right: var(--pad-r); top: calc(var(--pad-t) + clamp(50px, calc(var(--vh, 1vh) * 12), 66px)); bottom: var(--pad-b); width: min(calc(var(--vw, 1vw) * 54), 480px); max-height: none; z-index: 2; padding: 10px 6px 10px 10px; }
+.pd-sl { position: absolute; right: var(--pad-r); top: calc(var(--pad-t) + clamp(50px, calc(var(--vh, 1vh) * 12), 66px)); bottom: calc(var(--pad-b) + 62px); width: min(calc(var(--vw, 1vw) * 54), 480px); max-height: none; z-index: 2; padding: 10px 6px 10px 10px; }
 .pd-sl .pd-startlist { flex: 1 1 auto; min-height: 0; gap: clamp(5px, calc(var(--vh, 1vh) * 1.2), 9px); }
 .pd-sl .pd-btn { min-height: clamp(34px, calc(var(--vh, 1vh) * 7.4), 46px); font-size: clamp(15px, calc(var(--vh, 1vh) * 3.3), 21px); flex: 0 0 auto; }
 .pd-sl .pd-qh { background: linear-gradient(90deg, rgba(232,85,154,.62), rgba(232,85,154,.16)); letter-spacing: .12em; }
@@ -514,7 +514,7 @@ html.touch #pd-ui:is([data-screen=start], [data-screen=garage], [data-screen=opt
 /* the legend: its button under the events switch, its panel under that; every icon of the two maps with its name */
 .pd-mp-lg { top: calc(var(--pad-t) + clamp(46px, calc(var(--vh, 1vh) * 11), 60px) + 46px); padding: 0 14px; }
 .pd-mp-ev.pd-mp-lg[aria-pressed=false] { color: #fff; }
-.pd-mp-leg { position: absolute; z-index: 4; right: var(--pad-r); top: calc(var(--pad-t) + clamp(46px, calc(var(--vh, 1vh) * 11), 60px) + 92px); bottom: calc(var(--pad-b) + 8px); max-height: max-content; width: min(340px, calc(var(--vw, 1vw) * 70));
+.pd-mp-leg { position: absolute; z-index: 4; right: var(--pad-r); top: calc(var(--pad-t) + clamp(46px, calc(var(--vh, 1vh) * 11), 60px) + 92px); bottom: calc(var(--pad-b) + 70px); max-height: max-content; width: min(340px, calc(var(--vw, 1vw) * 70));
   display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 2px 10px; padding: 10px 12px; border-radius: 6px; background: rgba(14,8,11,.94); box-shadow: 0 6px 20px rgba(0,0,0,.4); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .pd-mp-leg[hidden] { display: none; }
 .pd-mp-leg div { display: flex; align-items: center; gap: 8px; min-height: 28px; color: #fff; font: 600 clamp(12px, calc(var(--vh, 1vh) * 3), 15px)/1.1 var(--pd-cond); letter-spacing: .04em; }
@@ -524,7 +524,8 @@ html.touch #pd-ui:is([data-screen=start], [data-screen=garage], [data-screen=opt
 .pd-mp-ev[aria-pressed=false] i { background: #8a7f84; }
 .pd-mp-ev:focus, .pd-mp-btn:focus { outline: none; }
 .pd-kb .pd-mp-ev:focus, .pd-kb .pd-mp-btn:focus { outline: 3px solid #fff; outline-offset: 2px; }
-.pd-mp-tools { position: absolute; z-index: 2; right: var(--pad-r); bottom: var(--pad-b); display: flex; flex-direction: column; gap: 8px; }
+.pd-mp-tools { position: absolute; z-index: 2; right: var(--pad-r); bottom: calc(var(--pad-b) + 62px);   /* above Arrieri */
+  display: flex; flex-direction: column; gap: 8px; }
 .pd-mp-btn { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; color: #fff; font: 600 26px/1 system-ui, sans-serif; touch-action: manipulation;
   background: rgba(11,7,9,.85); box-shadow: inset 0 0 0 2px rgba(245,169,201,.55), 0 3px 10px rgba(0,0,0,.3); -webkit-appearance: none; appearance: none; }
 @media (hover: hover) { .pd-mp-btn:hover, .pd-mp-ev:hover { background: rgba(60,20,40,.95); } }
@@ -545,10 +546,11 @@ html.touch .pd-mp-hint { display: none; }
 /* ---------- the menu panel (in game): slides in from the left, under the bar's corner, and the game keeps drawing beside it ---------- */
 .pd-s-side { padding: 0; justify-content: flex-start; align-items: stretch; transform: none; }
 .pd-side { width: min(calc(var(--vw, 1vw) * 88), 340px); height: 100%; display: flex; flex-direction: column; gap: clamp(6px, calc(var(--vh, 1vh) * 1.5), 12px); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
-  padding: max(8px, env(safe-area-inset-top)) 18px var(--pad-b) max(10px, env(safe-area-inset-left)); background: linear-gradient(180deg, rgba(28,18,24,.95), rgba(11,7,10,.97));
+  padding: calc(max(8px, env(safe-area-inset-top)) + 54px) 18px var(--pad-b) max(10px, env(safe-area-inset-left)); background: linear-gradient(180deg, rgba(28,18,24,.95), rgba(11,7,10,.97));
   box-shadow: inset -3px 0 0 var(--pd-pink), 16px 0 44px rgba(8,2,20,.55); transform: translateX(-104%); transition: transform .32s cubic-bezier(.2,.8,.2,1); touch-action: pan-y; }
 .pd-s-side.on .pd-side { transform: none; }
 /* now playing, on top: play or pause, next, and the label, the title and the credits */
+.pd-side .pd-np { display: none; }   /* the radio bar is on every screen, in the same place: its twin here would sit under it */
 .pd-np { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 56px; padding: 6px 12px 6px 6px; border-radius: 30px; background: rgba(255,255,255,.07); }
 .pd-np .pd-bbtn { width: 40px; height: 40px; background: rgba(255,255,255,.14); }
 .pd-np .pd-bbtn svg { width: 20px; height: 20px; }
@@ -583,7 +585,7 @@ html.touch .pd-mp-hint { display: none; }
 /* options, controls, collections and missions opened from the menu panel dock to the left too, so the game stays visible while you change things */
 #pd-ui[data-st=pause] :is(.pd-s-options, .pd-s-controls, .pd-s-missions) { justify-content: flex-start; align-items: stretch; padding: 0; }
 #pd-ui[data-st=pause] .pd-s-collections { justify-content: flex-start; }
-#pd-ui[data-st=pause] :is(.pd-s-options, .pd-s-controls) .pd-card { width: min(calc(var(--vw, 1vw) * 92), 430px); height: 100%; max-height: none; border-radius: 0; padding: calc(var(--pad-t) + 6px) 22px var(--pad-b) max(14px, env(safe-area-inset-left)); }
+#pd-ui[data-st=pause] :is(.pd-s-options, .pd-s-controls) .pd-card { width: min(calc(var(--vw, 1vw) * 92), 430px); height: 100%; max-height: none; border-radius: 0; padding: calc(var(--pad-t) + 54px) 22px var(--pad-b) max(14px, env(safe-area-inset-left)); }
 #pd-ui[data-st=pause] :is(.pd-s-options, .pd-s-controls) .pd-card::before, .pd-s-controls .pd-card::before { display: none; }
 #pd-ui[data-st=pause] :is(.pd-s-options, .pd-s-controls) .pd-grid { grid-template-columns: 1fr; flex: 1 1 auto; min-height: 0; }
 /* the options list is a scroll area: a chunky rail you can drag, a fade and a bouncing arrow while there is more below */
@@ -619,7 +621,7 @@ html.touch .pd-mp-hint { display: none; }
 .pd-colnote { margin-top: 4px; font: 600 clamp(10px, calc(var(--vh, 1vh) * 2.2), 13px)/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.62); }
 .pd-colbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--pd-pink), var(--pd-amber)); }
 @media (max-height: 460px) {
-  .pd-side { gap: 5px; padding-top: var(--pad-t); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .pd-side { gap: 5px; padding-top: calc(var(--pad-t) + 42px); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
   .pd-np { min-height: 48px; padding-top: 4px; padding-bottom: 4px; } .pd-np .pd-bbtn { width: 36px; height: 36px; } .pd-npn { font-size: 15px; } .pd-nps { font-size: 10px; }
   .pd-sidelist { gap: 4px; }
   .pd-side .pd-btn { padding-top: 4px; padding-bottom: 4px; }
@@ -673,8 +675,8 @@ html.touch .pd-mp-hint { display: none; }
 
 /* ---------- missions: every mission, grouped, a Vai button on each row (docked like the options in the side menu; the list uses the options rail) ---------- */
 .pd-s-missions { justify-content: flex-end; align-items: stretch; padding: 0; }
-.pd-ms { width: min(calc(var(--vw, 1vw) * 92), 430px); height: 100%; max-height: none; border-radius: 0; padding: calc(var(--pad-t) + 6px) var(--pad-r) var(--pad-b) 22px; gap: clamp(6px, calc(var(--vh, 1vh) * 1.4), 12px); }
-#pd-ui[data-st=pause] .pd-ms { padding: calc(var(--pad-t) + 6px) 22px var(--pad-b) var(--pad-l); }
+.pd-ms { width: min(calc(var(--vw, 1vw) * 92), 430px); height: 100%; max-height: none; border-radius: 0; padding: calc(var(--pad-t) + 6px) var(--pad-r) calc(var(--pad-b) + 58px) 22px; gap: clamp(6px, calc(var(--vh, 1vh) * 1.4), 12px); }
+#pd-ui[data-st=pause] .pd-ms { padding: calc(var(--pad-t) + 54px) 22px var(--pad-b) var(--pad-l); }
 .pd-ms::before { display: none; }
 .pd-mshead { display: flex; align-items: center; gap: clamp(10px, calc(var(--vw, 1vw) * 2), 18px); flex: 0 0 auto; }
 .pd-mshead .pd-btn { width: auto; flex: 0 0 auto; min-width: clamp(96px, calc(var(--vw, 1vw) * 24), 128px); padding-top: clamp(4px, calc(var(--vh, 1vh) * 1), 8px); padding-bottom: clamp(4px, calc(var(--vh, 1vh) * 1), 8px); }
@@ -813,9 +815,6 @@ html.pd-mp .pd-row.pd-name { display: flex; }
 .pd-welgo .pd-btn { flex: 1 1 auto; }
 .pd-weltop { display: flex; align-items: center; gap: 8px; }
 .pd-weltop .pd-welk { flex: 1 1 auto; min-width: 0; }
-.pd-welback { flex: none; display: flex; align-items: center; gap: 2px; height: 26px; padding: 0 9px 0 4px; border: 0; border-radius: 13px; background: rgba(255,255,255,.1); color: rgba(255,255,255,.85); cursor: pointer;
-  font: 700 clamp(10px, calc(var(--vh, 1vh) * 2.3), 12px)/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; }
-.pd-welback svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-aspect-ratio: 1/1) { .pd-s-welcome { align-items: flex-end; } .pd-wel { width: min(calc(var(--vw, 1vw) * 94), 480px); } }
 .pd-ctl { gap: clamp(6px, calc(var(--vh, 1vh) * 1.4), 12px); }
 .pd-ctlgrid { display: flex; flex-direction: column; gap: 0; }

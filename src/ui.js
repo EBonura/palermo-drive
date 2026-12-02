@@ -516,7 +516,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
 
   // welcome: after Guida from the title, before the start picker. Who you are (name, online or alone), your ride and what money unlocks, then the map
   mk('welcome', '', `<div class="pd-card pd-wel">
-      <div class="pd-weltop"><div class="pd-welk" data-k="welTitle"></div><button class="pd-welback" data-nav data-do="back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-k="back"></span></button></div>
+      <div class="pd-weltop"><div class="pd-welk" data-k="welTitle"></div><button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button></div>
       <div class="pd-welnamerow">
         <input class="pd-namein pd-welname" data-nav type="text" maxlength="16" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done">
         <div class="pd-welcash"><small data-k="welCash"></small><b></b></div>
