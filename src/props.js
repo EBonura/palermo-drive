@@ -1289,7 +1289,19 @@ function makePhysics(env) {
     }
     return false;
   }
-  return { collidePlayer, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel };
+  // is any solid prop (a parked car, a bin, a tree, a bench, a stall) within r metres of a spot: the folk dancers look for a bare patch of paving (src/dancers.js)
+  function solidWithin(x, z, r) {
+    for (let i = Math.floor((x - r - 4) / 8); i <= Math.floor((x + r + 4) / 8); i++) for (let j = Math.floor((z - r - 4) / 8); j <= Math.floor((z + r + 4) / 8); j++) {
+      const lst = grid.get(cellIJ(i, j)); if (!lst) continue;
+      for (let q = 0; q < lst.length; q++) {
+        const c = lst[q]; if (!c || c.dead || c.st === 'gone' || !c.circ) continue;
+        const cr = Math.cos(c.rot), sr = Math.sin(c.rot);
+        for (let k = 0; k < c.circ.length; k++) { const o = c.circ[k], wx = c.x + o[0] * cr + o[1] * sr, wz = c.z - o[0] * sr + o[1] * cr, rr = r + o[2]; if ((wx - x) * (wx - x) + (wz - z) * (wz - z) < rr * rr) return true; }
+      }
+    }
+    return false;
+  }
+  return { collidePlayer, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin };
 }
 
 // ------------------------------------------------------------------ district tables (zones come from src/districts.js zoneAt)

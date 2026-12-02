@@ -21,6 +21,7 @@ import { setupUI } from './ui.js';
 import { setupGamepad } from './gamepad.js';   // a controller drives and navigates everything (src/gamepad.js)
 import { createTraffic } from './traffic.js';
 import { createPedestrians } from './pedestrians.js';
+import { createDancers } from './dancers.js';
 import { createMissions } from './missions.js';
 import { createWarm } from './warm.js';   // shader programs linked before the first draw that needs them (src/warm.js)
 import { createDrunk } from './drunk.js';   // a drink at a pub's door or at the rave: the screen wobbles (src/drunk.js)
@@ -492,6 +493,7 @@ const playlog = createPlayLog({ game, car, renderer, perf, getName: () => net.st
 const suca = createSuca({ scene, D, skip: ctx.skip, drivable: DRIVABLE, mapMarkers, world, getVolume: () => game.settings.volume ?? 0.8 });
 if (window.game) window.game.suca = suca;
 let radio = null;   // (made below, after the UI)
+const dancers = createDancers({ pedestrians, props: propsApi, game, camera, anchor: proj(SPOTS.find(s => s[0] === 'Piazza Bellini')[1], SPOTS.find(s => s[0] === 'Piazza Bellini')[2]) });   // the folk dancers of Piazza Bellini on summer evenings (src/dancers.js)
 const tapes = createTapes({ scene, car, groundY, proj, mapMarkers, getRadio: () => radio, getVolume: () => game.settings.volume ?? 0.8, QUARTIERI });
 if (window.game) window.game.tapes = tapes;
 const drunk = createDrunk({ game, car, camera, missions });
@@ -618,6 +620,7 @@ function frame(now) {
     }
   } else acc = 0;
   if (game.state !== 'pause') { traffic.update?.(dt, camera); pedestrians.update?.(dt, camera); }
+  dancers.update(dt);   // after the crowd's step: the people it places are drawn by pedestrians.draw below; it holds still (and the song stops) while the game is paused
   cityAudio.update(dt, game.state === 'pause'); ambience.update(dt);
   if (game.state === 'play') missions.update?.(dt);
   drunk.update(dt);
