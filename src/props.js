@@ -363,7 +363,8 @@ function* generate(S, BUD) {
       roads.insertSegment(segment, ax, az, bx, bz);
     }
   }
-  const junctions = collectRoadJunctions(S.roads);
+  const junctions = S.roadJunctions ?? collectRoadJunctions(S.roads);
+  S.roadJunctions = undefined;
   for (const j of junctions) junctionGrid.insertSegment(j, j.x, j.z, j.x, j.z);
   function nearJunction(x, z, radius) {
     let junction = null;
@@ -2121,6 +2122,7 @@ export function buildProps(ctx) {
       x0, z0, x1, z1, aoi: [x0, z0, x1, z1], inBounds: (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1,
       idx: makeIndex(blds), bdata: blds, ownCount: d.buildings.length,   // (bdata[i] is the building of idx.bl[i]: its name and heights)
       sideZebras: t.sideZebras || [],   // the zebras at the mouths of side streets (src/streets.js sideZebrasIter, made with the tile's paint)
+      roadJunctions: job.roadLayout?.roads === d.roads ? job.roadLayout.junctions : undefined,
       roads: d.roads, hotRoads: d.roads.concat(nroads), curbs: st.curbs || [], asphalt: st.asphalt || [], paving: st.paving || [], green: (st.green || []).concat(st.verge || []),
       sand: sandRings(d),
       fences: d.fences || [], areas: d.areas || [], den, carCap: Math.round(420 * den), treeCap: Math.round(420 * den), megaCap: 10,
@@ -2133,7 +2135,7 @@ export function buildProps(ctx) {
   const BUD = { t: 0, over: () => performance.now() > BUD.t };
   function stepJob(job) {   // true when finished
     if (job.phase === 0) {
-      job.S = tileSource(job); job.nb = null; job.gen = generate(job.S, BUD); job.phase = 1;
+      job.S = tileSource(job); job.nb = null; job.roadLayout = null; job.gen = generate(job.S, BUD); job.phase = 1;
       if (BUD.over()) return false;
     }
     if (job.phase === 1) {
@@ -2180,10 +2182,10 @@ export function buildProps(ctx) {
   let lampTimer = 0;
   function lampsChanged() { clearTimeout(lampTimer); lampTimer = setTimeout(() => { try { dispatchEvent(new Event('pd-lamps-changed')); } catch (e) { /* no events */ } }, 300); }
 
-  function startTile(t) {
+  function startTile(t, roadLayout) {
     if (jobs.has(t.k) || !t.data) return;
     const group = new THREE.Group(); group.name = 'props_' + t.i + '_' + t.j; group.matrixAutoUpdate = false;   // at the origin for good: frozen, so the children are not forced to recompute their world matrices every frame
-    jobs.set(t.k, { t, k: t.k, nb: t.nb, phase: 0, group, cx: (t.i + 0.5) * T, cz: (t.j + 0.5) * T, t0: 0, lamps: false });
+    jobs.set(t.k, { t, k: t.k, nb: t.nb, roadLayout, phase: 0, group, cx: (t.i + 0.5) * T, cz: (t.j + 0.5) * T, t0: 0, lamps: false });
     tstats.tiles++;
   }
   function dropTile(t) {
@@ -2201,7 +2203,7 @@ export function buildProps(ctx) {
   }
   function attachWorld(world) {
     W = world;
-    world.onTile((kind, t) => { if (kind === 'full') startTile(t); else dropTile(t); });
+    world.onTile((kind, t, roadLayout) => { if (kind === 'full') startTile(t, roadLayout); else dropTile(t); });
   }
 
   // Distance culling per cell mesh, decided before each render (shadow pass included); also where the tile jobs get their slice of time.

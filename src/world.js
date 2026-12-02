@@ -258,7 +258,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // per-tile hooks for the modules that live on full-detail tiles (traffic, pedestrians, props, road wear, minimap):
   // fn('full', t) once a tile is at full detail (t.i, t.j, t.k, t.data), fn('drop', t) just before it leaves full detail
   const tileFns = new Set(), fullSet = new Set();
-  const emit = (kind, t) => { if (kind === 'full') { if (fullSet.has(t)) return; fullSet.add(t); } else if (!fullSet.delete(t)) return; for (const f of tileFns) { try { f(kind, t); } catch (e) { console.error('[world] tile hook', e); } } };
+  const emit = (kind, t, roadLayout) => { if (kind === 'full') { if (fullSet.has(t)) return; fullSet.add(t); } else if (!fullSet.delete(t)) return; for (const f of tileFns) { try { f(kind, t, roadLayout); } catch (e) { console.error('[world] tile hook', e); } } };
   let CITY = [];
   import('./landmarks-city.js').then(m => { CITY = m.CITY_LANDMARKS || []; PAVEZ = CITY.flatMap(l => (l.pave || []).map(pts => { const xs = pts.map(q => q[0]), zs = pts.map(q => q[1]); return { pts, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; })); }).catch(e => console.warn('city landmarks', e));
   let PAVEZ = [];   // ground polygons the landmarks ask to have paved (their `pave` lists)
@@ -1405,12 +1405,15 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.pvf = null;
     if (t.want < 2) { disposeObj(g); return; }
     yield* place(t, 'streetsHi', g);
+    let roadLayout;
     t.stage = 'paint'; {
       const aoi = D.streets && D.streets.aoi, inC = aoi ? (x, z) => x > aoi[0] && x < aoi[2] && z > aoi[1] && z < aoi[3] : null; // the centro's paint is src/roadwear.js
       const items = (t.data.props || {}).items || [];
       const crossings = items.filter(i => i.k === 'crossing').concat(t.data.signage?.crossings || []);
       // the zebras at the mouths of side streets: decided before the paint, which leaves them clear; src/props.js draws them (its tile seed, seed3 + 4241)
-      t.sideZebras = yield* sideZebrasIter(t.data.roads, { streets: t.data.streets, buildings: t.data.buildings, crossings, raised, seed: 4242 + t.i * 7919 + t.j * 104729 + 4241 });
+      const roads = t.data.roads;
+      t.sideZebras = yield* sideZebrasIter(roads, { streets: t.data.streets, buildings: t.data.buildings, crossings, raised, seed: 4242 + t.i * 7919 + t.j * 104729 + 4241 },
+        junctions => { roadLayout = { roads, junctions }; });
       const mk = yield* roadMarksIter(t.data.roads, crossings, inC, { streets: t.data.streets, signals: items.filter(i => i.k === 'signal'), zebras: t.sideZebras });
       if (t.want < 2) { if (mk) disposeObj(mk); return; }
       if (mk) yield* place(t, 'paint', mk);
@@ -1436,7 +1439,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     yield* place(t, 'bldFull', bg);
     setPart(t, 'bldLow', null);
     t.lod = 2;
-    onTileFull(t.k); emit('full', t);
+    onTileFull(t.k); emit('full', t, roadLayout);
     if (occ) hooks.occ.end(t, occ);
   }
   function* downgrade(t) {

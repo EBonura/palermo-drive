@@ -379,7 +379,7 @@ let paintMat = null;
 // tile: { streets, buildings, crossings (the tile's OSM crossing items), raised(x, z), seed }. Returns [{ x, z, tx, tz, e1, e2, jx, jz, ri, inbound, oneway }]: the centre,
 // (tx, tz) along the side street away from the junction, e1 / e2 the asphalt either side ((-tz, tx) and back), the junction, the road, and whether traffic arrives along it.
 const ZB_MAIN = new Set(['primary', 'secondary', 'tertiary']), ZB_SIDE = new Set(['residential', 'unclassified', 'living_street']);
-export function* sideZebrasIter(roads, tile) {
+export function* sideZebrasIter(roads, tile, onJunctions) {
   const st = tile && tile.streets, out = [];
   if (!st || !st.aoi || !st.asphalt || !st.asphalt.length) return out;
   const road = yield* rasterMaskIter([st.asphalt], st.aoi, 2);   // (the mask the paint and src/props.js use: made once)
@@ -400,6 +400,7 @@ export function* sideZebrasIter(roads, tile) {
   };
   const raised = tile.raised || (() => false);
   const junctions = collectRoadJunctions(roads);
+  onJunctions?.(junctions);
   yield;
   const done = (tile.crossings || []).map(c => [c.x, c.z]); // preserve both marked and explicitly unmarked crossings
   const zr = rng(tile.seed || 0);
