@@ -498,3 +498,20 @@ Compared `da67886` and the candidate through `50dcef8` using the same baseline `
 | Baseline 2 | 228 | 255 | 557 | 11,886 | 2,589 | 5,721 |
 
 The production build reported 5,427.7 KB raw and 1,850.6 KB summed per-file gzip for the baseline, versus 5,427.7 KB raw and 1,851.4 KB gzip for the candidate, each with 68 chunks. Critical CSS was 85.8 KB in both; lazy runtime CSS was 49.7 → 49.9 KB and online CSS 10.4 → 10.5 KB. The startup flow confirmed no core binary, world tiles or runtime CSS before selection. More repeated runs and the separate HUD/CPU/memory measurements remain necessary before concluding performance parity.
+
+### HUD trace (intermediate worktree snapshot)
+
+The `hudlayers.mjs` probe ran in headless Chrome with the same emulated 680×277 touch viewport, DPR 3, CPU throttling 1× and 3-second samples on the same host, in baseline/candidate/candidate/baseline order. Baseline is the `da67886` build; the candidate is an isolated build from a worktree containing changes subsequently committed as `569c8d1`, `0c25834`, `483a2f1` and `465124c`. It was not built from a single clean commit and is not final-revision evidence. The first pair used the older mission wait; the second waited for the mission card to become visible. Both arms within each pair used the same wait. Compare counts per frame within a pair; these short samples do not establish frame-time or memory parity.
+
+| Scenario | Run | Frames | DOM writes/frame | Style elements/frame | Layout/frame | Paint/frame |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Parked | Baseline 1 | 156 | 8.15 | 3.24 | 0.01 | 0.02 |
+| Parked | Candidate 1 | 175 | 0 | 0.99 | 0 | 0.01 |
+| Mission | Baseline 1 | 179 | 8.34 | 3.35 | 0.03 | 0.06 |
+| Mission | Candidate 1 | 182 | 1.21 | 2.45 | 0.02 | 0.07 |
+| Parked | Candidate 2 | 173 | 0 | 1.00 | 0 | 0.01 |
+| Parked | Baseline 2 | 179 | 6.96 | 3.00 | 0 | 0.01 |
+| Mission | Candidate 2 | 180 | 0.63 | 1.16 | 0.02 | 0.04 |
+| Mission | Baseline 2 | 180 | 8.22 | 3.21 | 0.02 | 0.04 |
+
+In the first baseline trace, repeated `hidden` writes on action buttons and the wheelie hint account for 1,251 of 1,272 parked-scene mutations; the candidate avoids those writes. Scene activity and animation timing still differ, so the results do not prove an overall repaint reduction. No page errors were recorded. The trace tool now uses the shared platform-specific Chrome launcher and requires a visible mission card instead of silently continuing after a missing debug state.
