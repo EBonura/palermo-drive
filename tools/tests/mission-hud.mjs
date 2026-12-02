@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createPipMeter, formatClock, missionDistance, showRaceResult, timedRouteCard } from '../../src/hud.js';
+import { createPipMeter, formatClock, missionDistance, missionDistanceTo, showRaceResult, timedRouteCard } from '../../src/hud.js';
 import { stopMissionRoute } from '../../src/route-guide.js';
 
 const samples = [0, 0.1, 0.999, 1, 1.99, 14.99, 15, 59.99, 60, 61.25, 99.02, 5960.75];
@@ -10,6 +10,9 @@ for (const seconds of samples) {
 }
 assert.deepEqual([0, 2.499, 2.5, 987.5, 999, 1000, 1049, 1051, 11102].map(missionDistance),
   ['0 m', '0 m', '5 m', '990 m', '1000 m', '1,0 km', '1,0 km', '1,1 km', '11,1 km']);
+for (const [x, z] of [[12, -9], [1012, -9], [-10, 1250]]) {
+  assert.equal(missionDistanceTo({ x: 12, z: -9 }, x, z), missionDistance(Math.hypot(x - 12, z + 9)));
+}
 
 const target = { x: 10, z: 20 };
 for (const lowAt of [12, 15, 40]) {

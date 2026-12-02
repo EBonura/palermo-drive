@@ -12,7 +12,7 @@ import { paintGeometry } from './geometry/mesh-builder.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
-import { missionDistance, timedRouteCard } from './hud.js';
+import { missionDistanceTo, timedRouteCard } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { getStreetLandmarkPackage as getLandmarkPackage } from './landmarks/package-lookup.js';
@@ -58,7 +58,6 @@ export function createHornsEvents(X, opts = {}) {
   const sGeo = new THREE.BufferGeometry(); sGeo.setAttribute('position', new THREE.BufferAttribute(sp.pos, 3));
   const sparks = new THREE.Points(sGeo, new THREE.PointsMaterial({ color: 0xffd24a, size: 0.15, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending })); sparks.frustumCulled = false; sparks.visible = false; scene.add(sparks);
   sp.pos.fill(-9999);
-  const dist = (x, z) => missionDistance(Math.hypot(x - car.x, z - car.z));
 
   // ------------------------------------------------------------------ sound: a screech and a laugh, from Web Audio oscillators (nothing recorded)
   let ac = null, noise = null;
@@ -183,7 +182,7 @@ export function createHornsEvents(X, opts = {}) {
       }
       if (e.left <= 0) { finish(false, 'late'); return; }
       X.aim(g.x, g.z, true);
-      hud.set(timedRouteCard(T('U Sinnacu a primavera', 'The Mayor in Spring'), T('Arcu ri Cutò', 'Arco di Cutò'), dist(g.x, g.z), g, e.left, e.limit));
+      hud.set(timedRouteCard(T('U Sinnacu a primavera', 'The Mayor in Spring'), T('Arcu ri Cutò', 'Arco di Cutò'), missionDistanceTo(car, g.x, g.z), g, e.left, e.limit));
       return;
     }
     if (e.phase === 'pass') {

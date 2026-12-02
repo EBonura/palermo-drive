@@ -9,7 +9,7 @@ import { showMissionTarget, hideMissionTarget, stopMissionRoute } from './route-
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
-import { missionDistance, timedRouteCard } from './hud.js';
+import { missionDistanceTo, timedRouteCard } from './hud.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { leafArt } from './item-art.js';
 import { createHuntItems } from './event-hunts.js';
@@ -35,7 +35,6 @@ export function createRaveEvents(X, rave) {
   let e = null, pedHit = false;
   if (pedestrians.onKnock) pedestrians.onKnock(() => { pedHit = true; });
   const pickups = createHuntItems(X, '#7ad65a'), homeBeacon = pickups.home;
-  const dist = (x, z) => missionDistance(Math.hypot(x - car.x, z - car.z));
   const headAt = (x, z, h = 2.4) => () => ({ x, y: groundAt(x, z) + h, z });
 
   // the two speaker stacks on the back of the lapa (they follow the vehicle's pose)
@@ -78,7 +77,7 @@ export function createRaveEvents(X, rave) {
       if (e.left <= 0) { finish(false, 'late'); return; }
       if (Math.hypot(car.x - e.dest.x, car.z - e.dest.z) < 12 && v < 7) { finish(true); return; }
       X.aim(e.dest.x, e.dest.z, true);
-      hud.set(timedRouteCard(T('Casse pû rave', 'Speakers for the rave'), e.dest.name, dist(e.dest.x, e.dest.z), e.dest, e.left, e.limit, 40, [T('Casse ', 'Speakers ') + Math.round(e.integ) + '%']));
+      hud.set(timedRouteCard(T('Casse pû rave', 'Speakers for the rave'), e.dest.name, missionDistanceTo(car, e.dest.x, e.dest.z), e.dest, e.left, e.limit, 40, [T('Casse ', 'Speakers ') + Math.round(e.integ) + '%']));
     } else {
       X.aim(0, 0, false);
       hud.set({ label: ok_(e) ? T('Si abballa!', 'Let\'s dance!') : T('Finiu', 'Over'), title: RAVE.site.name });
@@ -186,7 +185,7 @@ export function createRaveEvents(X, rave) {
       e.left -= dt; X.aim(A.x, A.z, true);
       if (e.left <= 0) { finishLeaf(false, 'late'); return; }
       if (Math.hypot(car.x - A.x, car.z - A.z) < 140) { startHunt(); return; }
-      hud.set(timedRouteCard(T('I fuogghi allegri', 'The happy leaves'), A.name, dist(A.x, A.z), A, e.left, e.limit));
+      hud.set(timedRouteCard(T('I fuogghi allegri', 'The happy leaves'), A.name, missionDistanceTo(car, A.x, A.z), A, e.left, e.limit));
     } else if (e.phase === 'hunt') {
       e.left -= dt; pickups.collect(e, tookLeaf, X.vehicle); pickups.updateMatrices(e);
       if (e.left <= 0 || e.got >= e.total) { if (e.got === 0) finishLeaf(false, 'none'); else startHand(); return; }

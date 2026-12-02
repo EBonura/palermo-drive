@@ -54,6 +54,8 @@ export function missionDistance(metres) {
   return metres >= 1000 ? (metres / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(metres / 5) * 5 + ' m';
 }
 
+export const missionDistanceTo = (car, x, z) => missionDistance(Math.hypot(x - car.x, z - car.z));
+
 export function timedRouteCard(label, title, sub, target, left, limit, lowAt = 40, ledger) {
   const card = { label, title, sub, time: formatClock(Math.max(0, left)), low: left < lowAt, frac: left / limit, target };
   if (ledger !== undefined) card.ledger = ledger;
