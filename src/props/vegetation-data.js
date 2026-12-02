@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { vegetationGeometry } from './vegetation-geometry.js';
-import { assetDefinition } from '../engine/assets/compiled.js';
+import { assetDefinition, entries } from '../engine/assets/compiled.js';
 import { SPECIES_DISTRIBUTION_ID } from './vegetation-schema.js';
 
 export const vegetationDistribution = assetDefinition(SPECIES_DISTRIBUTION_ID);
