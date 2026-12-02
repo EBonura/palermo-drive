@@ -6,15 +6,13 @@ registerHooks({ resolve(specifier, context, next) {
 } });
 const THREE = await import(threeUrl.href);
 globalThis.location = { search: '' };
-const { buildTwoWheeler, getTwoWheelModel } = await import('../../src/vehicles/two-wheel-builder.js');
+const { buildTwoWheeler, listTwoWheelModels } = await import('../../src/vehicles/two-wheel-builder.js');
 const { buildTwoWheelTrafficGeometry } = await import('../../src/vehicles/two-wheel-traffic.js');
 const { makeMaterial } = await import('../../assets/traffic/models.js');
 
-const ids = ['urban-scooter', 'sport-scooter', 'delivery-scooter', 'naked-moto', 'sport-moto', 'classic-moto'];
-assert.throws(() => buildTwoWheelTrafficGeometry('city-bike'), /Unsupported/);
 assert.throws(() => buildTwoWheelTrafficGeometry('invalid'), /Unsupported/);
-for (const id of ids) {
-  const model = getTwoWheelModel(id), rig = buildTwoWheeler(id), geometry = buildTwoWheelTrafficGeometry(id);
+for (const model of listTwoWheelModels()) {
+  const { id } = model, rig = buildTwoWheeler(id), geometry = buildTwoWheelTrafficGeometry(id);
   let triangles = 0;
   rig.root.traverse(node => { if (node.isMesh) triangles += (node.geometry.index?.count ?? node.geometry.attributes.position.count) / 3; });
   const count = geometry.attributes.position.count;
@@ -33,6 +31,10 @@ for (const id of ids) {
   rig.root.updateMatrixWorld(true);
   for (const [name, expected] of [['frontBrakeCaliper', 2], ...(model.category === 'motorcycle' ? [['rearBrakeCaliper', -1]] : [])]) {
     const part = rig.root.getObjectByName(name);
+    if (model.category === 'e-scooter' || (model.category === 'bicycle' && id !== 'mountain-bike')) {
+      assert.equal(part, undefined);
+      continue;
+    }
     const vertex = new THREE.Vector3().fromBufferAttribute(part.geometry.getAttribute('position'), 0).applyMatrix4(part.matrixWorld);
     let matched = false;
     for (let i = 0; i < count; i++) {

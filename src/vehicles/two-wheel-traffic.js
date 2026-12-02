@@ -1,4 +1,4 @@
-// Bake the actual scooter and motorcycle rigs into the traffic material's
+// Bake the actual two-wheel rigs into the traffic material's
 // non-indexed, vertex-coloured geometry contract. The caller owns the result.
 import * as THREE from 'three';
 import { bakeTrafficGeometry } from './traffic-geometry.js';
@@ -18,7 +18,7 @@ function belongsTo(node, ancestor) {
  */
 export function buildTwoWheelTrafficGeometry(modelId) {
   const model = getTwoWheelModel(modelId);
-  if (!model || (model.category !== 'scooter' && model.category !== 'motorcycle')) {
+  if (!model) {
     throw new RangeError(`Unsupported two-wheel traffic model: ${modelId}`);
   }
   const rig = buildTwoWheeler(modelId, { frameColor: PAINT_SENTINEL });
