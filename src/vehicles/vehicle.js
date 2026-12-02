@@ -1248,16 +1248,18 @@ export function createVehicle(env) {
 
     // bar
     if (active === nosHidden) { nosEl.hidden = !active; nosHidden = !active; }
-    const aloft = (car.flying && car.agl > 1) || car.nosFreeT > 0, q = aloft ? 1 : Math.round(Math.min(1, car.nos) * 200) / 200;   // the bar reads full while the nitro is free in the air
-    if (q !== nosShown) { nosShown = q; nosFill.style.setProperty('--nos-fill', q); }
-    const ov = Math.round(clamp((Math.max(aloft ? 1 : 0, car.nos) - 1) / (car.nosMax - 1), 0, 1) * 200) / 200;   // the overcharge from a stigghiola: a gold layer over the full bar
-    if (ov !== overShown) { overShown = ov; nosOver.style.setProperty('--nos-fill', ov); nosEl.classList.toggle('over', ov > 0); }
-    const flags = (car.nosAmt > 0.3 ? 1 : 0) | (car.nos < 0.15 && car.nosAmt < 0.3 ? 2 : 0) | (car.nos > 0.995 ? 4 : 0);
-    if (flags !== nosFlags) {
-      const changed = flags ^ nosFlags; nosFlags = flags;
-      if (changed & 1) nosEl.classList.toggle('on', !!(flags & 1));
-      if (changed & 2) nosEl.classList.toggle('low', !!(flags & 2));
-      if (changed & 4) nosEl.classList.toggle('full', !!(flags & 4));
+    if (active) {
+      const aloft = (car.flying && car.agl > 1) || car.nosFreeT > 0, q = aloft ? 1 : Math.round(Math.min(1, car.nos) * 200) / 200;   // the bar reads full while the nitro is free in the air
+      if (q !== nosShown) { nosShown = q; nosFill.style.setProperty('--nos-fill', q); }
+      const ov = Math.round(clamp((Math.max(aloft ? 1 : 0, car.nos) - 1) / (car.nosMax - 1), 0, 1) * 200) / 200;   // the overcharge from a stigghiola: a gold layer over the full bar
+      if (ov !== overShown) { overShown = ov; nosOver.style.setProperty('--nos-fill', ov); nosEl.classList.toggle('over', ov > 0); }
+      const flags = (car.nosAmt > 0.3 ? 1 : 0) | (car.nos < 0.15 && car.nosAmt < 0.3 ? 2 : 0) | (car.nos > 0.995 ? 4 : 0);
+      if (flags !== nosFlags) {
+        const changed = flags ^ nosFlags; nosFlags = flags;
+        if (changed & 1) nosEl.classList.toggle('on', !!(flags & 1));
+        if (changed & 2) nosEl.classList.toggle('low', !!(flags & 2));
+        if (changed & 4) nosEl.classList.toggle('full', !!(flags & 4));
+      }
     }
     return car.onFoot ? _actorPosition.set(car.x, groundY(car.x, car.z) + (car.deck || 0), car.z) : g.position;
   }
