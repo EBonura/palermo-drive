@@ -445,3 +445,47 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete 
     dispose,
   };
 }
+
+// Instant jobs share engine timing and keep their own objectives and HUD content.
+export function createTimedJob(X, id, { advance, render, result, afterResult }) {
+  const { car } = X;
+  let run = null;
+  const engine = createMissionEngine({
+    wallet: { add: amount => X.addFare(amount) },
+    onTransition({ to, reason }) {
+      if (run?.phase !== 'run' || (to !== 'completed' && to !== 'failed')) return;
+      const ok = to === 'completed', hold = ok ? 4.2 : 3.4;
+      run.phase = 'done'; run.t = 0; run.ok = ok; run.hold = hold; run.reason = reason;
+      X.setPhase('done');
+      result(run, ok, reason, hold);
+    },
+  });
+  return {
+    engine,
+    get active() { return run?.phase === 'run' ? run : null; },
+    start(data, { titleIt, titleEn, objective }) {
+      run = data; run.phase = 'run'; run.t = 0;
+      engine.registerMission({
+        id, titleIt, titleEn, timeLimit: run.secs, reward: run.pay,
+        startPosition: { x: car.x, z: car.z }, objectives: [objective],
+      });
+      engine.start(id);
+      X.setPhase('run');
+    },
+    update(dt) {
+      if (!run) return;
+      run.t += dt;
+      if (run.phase === 'run') {
+        if (advance?.(run, dt) === false) return;
+        engine.step(dt, { position: { x: car.x, z: car.z } });
+        if (run?.phase === 'run') render(run, engine.getRemainingTime() ?? Math.max(0, run.secs - run.t));
+      } else if (run.t >= run.hold) {
+        const { ok, reason } = run;
+        run = null;
+        X.endEvent(ok);
+        afterResult?.(reason);
+      }
+    },
+    stop() { engine.cancel('stopped'); run = null; },
+  };
+}
