@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { createPipMeter, formatClock, missionDistance, showRaceResult } from '../../src/hud.js';
+import { createPipMeter, formatClock, missionDistance, showRaceResult, timedRouteCard } from '../../src/hud.js';
+import { stopMissionRoute } from '../../src/route-guide.js';
 
 const samples = [0, 0.1, 0.999, 1, 1.99, 14.99, 15, 59.99, 60, 61.25, 99.02, 5960.75];
 for (const seconds of samples) {
@@ -9,6 +10,25 @@ for (const seconds of samples) {
 }
 assert.deepEqual([0, 2.499, 2.5, 987.5, 999, 1000, 1049, 1051, 11102].map(missionDistance),
   ['0 m', '0 m', '5 m', '990 m', '1000 m', '1,0 km', '1,0 km', '1,1 km', '11,1 km']);
+
+const target = { x: 10, z: 20 };
+for (const lowAt of [12, 15, 40]) {
+  for (const left of [-0.5, 0, lowAt - 0.1, lowAt, lowAt + 0.1, 61.25]) {
+    const time = Math.max(0, left);
+    const clock = Math.floor(time / 60) + ':' + String(Math.floor(time % 60)).padStart(2, '0');
+    const card = { label: 'Job', title: 'Destination', sub: '10 m', time: clock, low: left < lowAt, frac: left / 90, target };
+    assert.deepEqual(timedRouteCard('Job', 'Destination', '10 m', target, left, 90, lowAt), card);
+    assert.deepEqual(timedRouteCard('Job', 'Destination', '10 m', target, left, 90, lowAt, ['Fare']),
+      { ...card, ledger: ['Fare'] });
+  }
+}
+for (const [marker, alwaysDrop] of [[target, false], [null, true], [null, false]]) {
+  const steps = [];
+  const X = { destMarker: marker, destBeacon: { show: on => steps.push(['beacon', on]) },
+    dropMarker: value => steps.push(['drop', value]), guide: { off: () => steps.push(['guide', X.destMarker]) } };
+  stopMissionRoute(X, alwaysDrop);
+  assert.deepEqual(steps, [['beacon', false], ...(marker || alwaysDrop ? [['drop', marker]] : []), ['guide', null]]);
+}
 
 const trace = [];
 const element = id => ({ id, style: {}, get offsetWidth() { trace.push([id, 'layout']); return 1; }, classList: {

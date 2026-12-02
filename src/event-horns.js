@@ -6,13 +6,13 @@
 // The arch itself is modelled by another agent (src/lmc-*.js): the trigger is a gate across Via Chiappara al Carmine at the road point baked in assets/missions/event-routes.json (SNAP['horns:arch']: x, z and
 // the direction of travel towards Ballarò), so it works with or without the model.
 // createHornsEvents(X, { game }) -> { start(slot), update(dt), stop(), leashed(), active() }
-import { showMissionTarget, hideMissionTarget } from './route-guide.js';
+import { showMissionTarget, stopMissionRoute } from './route-guide.js';
 import { createNoiseBuffer } from './audio-profiles.js';
 import { paintGeometry } from './geometry/mesh-builder.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
-import { formatClock, missionDistance, resultCard } from './hud.js';
+import { missionDistance, resultCard, timedRouteCard } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { getLandmarkPackage } from './landmarks/package-builder.js';
@@ -183,7 +183,7 @@ export function createHornsEvents(X, opts = {}) {
       }
       if (e.left <= 0) { finish(false, 'late'); return; }
       X.aim(g.x, g.z, true);
-      hud.set({ label: T('U Sinnacu a primavera', 'The Mayor in Spring'), title: T('Arcu ri Cutò', 'Arco di Cutò'), sub: dist(g.x, g.z), time: formatClock(Math.max(0, e.left)), low: e.left < 40, frac: e.left / e.limit, target: g });
+      hud.set(timedRouteCard(T('U Sinnacu a primavera', 'The Mayor in Spring'), T('Arcu ri Cutò', 'Arco di Cutò'), dist(g.x, g.z), g, e.left, e.limit));
       return;
     }
     if (e.phase === 'pass') {
@@ -214,10 +214,10 @@ export function createHornsEvents(X, opts = {}) {
     // the people beyond the arch
     for (let i = 0; i < e.crowd.length; i++) { pedestrians.setBounce?.(e.crowd[i], true); say(randomChoice(HL.passers), X.charHead(e.crowd[i]), 0.9 + i * 0.7); }
     laugh(7, 0.9);
-    X.destMarker = hideMissionTarget(X, X.destMarker, true); X.guide.off();
+    stopMissionRoute(X, true);
   }
   function finish(ok, why) {
-    e.phase = 'done'; X.setPhase('done'); X.destMarker = hideMissionTarget(X, X.destMarker); X.guide.off();
+    e.phase = 'done'; X.setPhase('done'); stopMissionRoute(X);
     if (!ok) {
       e.thanks = 3.6; rig_.broken = 1; hornsMesh.visible = false; burst(car.x, groundAt(car.x, car.z) + roofY() + 0.6, car.z, 14, 4);
       hud.result(resultCard(T('Taiddu assai!', 'Far too late!'), [[T('I cuainna si li pigghiau n’autru', 'Somebody else took the horns')]]), 3);
@@ -245,8 +245,7 @@ export function createHornsEvents(X, opts = {}) {
     for (const id of e.crowd) pedestrians.remove(id);
     if (e.cit >= 0) pedestrians.remove(e.cit);
     if (e.passer >= 0) pedestrians.remove(e.passer);
-    X.destMarker = hideMissionTarget(X, X.destMarker);
-    X.guide.off(); rig.visible = false; hornsMesh.visible = false; sp.life.fill(0); sp.pos.fill(-9999); sGeo.attributes.position.needsUpdate = true; sparks.visible = false;
+    stopMissionRoute(X); rig.visible = false; hornsMesh.visible = false; sp.life.fill(0); sp.pos.fill(-9999); sGeo.attributes.position.needsUpdate = true; sparks.visible = false;
     audioStop(); e = null;
   }
   // the leash ended the mission (src/missions.js failEvent): the horns come off at once

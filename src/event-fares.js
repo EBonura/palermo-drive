@@ -3,10 +3,10 @@
 // (assets/missions/event-routes.json) before the clock runs out, drop. Pay = fare by distance + a tip that grows with speed (time left) + small tips for
 // drifts, two wheels and close calls. Hitting pedestrians or cars costs nothing. Pay goes to the Garage wallet through 'pd-fare' (src/garage.js).
 // createFares(X) -> { start(slot), update(dt), stop(), active(), stigghiola() }; X is the context built in src/missions.js.
-import { showMissionTarget, hideMissionTarget } from './route-guide.js';
+import { showMissionTarget, stopMissionRoute } from './route-guide.js';
 import { randomBetween, randomChoice } from './rng.js';
 import { clamp } from './math.js';
-import { formatClock, missionDistance, resultCard } from './hud.js';
+import { missionDistance, resultCard, timedRouteCard } from './hud.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 
@@ -167,7 +167,7 @@ export function createFares(X) {
 
   function finish(ok) {
     f.phase = 'drop'; f.dropT = ok ? 5.5 : 4; X.setPhase('drop');
-    X.destMarker = hideMissionTarget(X, X.destMarker, true); X.guide.off();
+    stopMissionRoute(X, true);
     const d = f.dest, dx = d.vx - d.x, dz = d.vz - d.z, dl = Math.hypot(dx, dz) || 1, step = ok ? Math.min(dl, 7) : 9;
     f.chars.forEach((c, i) => {
       pedestrians.detach(c.id); c.seated = false;
@@ -214,10 +214,9 @@ export function createFares(X) {
     // hud
     const tgt = f.phase === 'ride' ? f.dest : f.slot, dist = Math.hypot(tgt.x - car.x, tgt.z - car.z), ds = missionDistance(dist);
     if (f.phase === 'ride') {
-      const m = Math.max(0, f.left);
-      hud.set({ label: f.slot.title || (f.urgent ? T('Uiginti!', 'Urgent!') : f.sub === 'tourist' ? T('Puaittali a manciari', 'Take them to eat') : f.sub === 'pulle' ? T('A pulle', 'A pulle') : f.sub === 'nightc' ? (f.cl && f.cl.label ? T(f.cl.label[0], f.cl.label[1]) : T('Cliente ri nuttata', 'Night client')) : T('Cuoisa in taxi', 'Taxi ride')),
-        title: f.dest.name, sub: (f.dest.addr ? f.dest.addr + '  ·  ' : '') + ds, time: formatClock(m), low: m < 12, frac: f.left / f.limit,
-        target: f.dest, ledger: [T('Cuoisa ', 'Fare ') + eur(f.base + f.tips), T('Ncassu ', 'Total ') + eur(X.earned())] });
+      const label = f.slot.title || (f.urgent ? T('Uiginti!', 'Urgent!') : f.sub === 'tourist' ? T('Puaittali a manciari', 'Take them to eat') : f.sub === 'pulle' ? T('A pulle', 'A pulle') : f.sub === 'nightc' ? (f.cl && f.cl.label ? T(f.cl.label[0], f.cl.label[1]) : T('Cliente ri nuttata', 'Night client')) : T('Cuoisa in taxi', 'Taxi ride'));
+      hud.set(timedRouteCard(label, f.dest.name, (f.dest.addr ? f.dest.addr + '  ·  ' : '') + ds, f.dest, f.left, f.limit, 12,
+        [T('Cuoisa ', 'Fare ') + eur(f.base + f.tips), T('Ncassu ', 'Total ') + eur(X.earned())]));
       X.aim(f.dest.x, f.dest.z, true);
     } else if (f.phase === 'board') { hud.set({ label: f.slot.title || T('Acchianunu', 'Boarding'), title: f.dest.name, sub: '', time: '', frac: null, target: null }); X.aim(0, 0, false); }
     else { hud.set({ label: f.slot.title || T('Ni viremu', 'Goodbye'), title: f.dest.name, sub: '', time: '', frac: null, target: null }); X.aim(0, 0, false); }
@@ -227,7 +226,7 @@ export function createFares(X) {
     if (!f) return;
     for (const c of f.chars) { pedestrians.detach(c.id); pedestrians.remove(c.id); }
     if (f.glam) for (const g of f.glam) pedestrians.remove(g.id);
-    X.destMarker = hideMissionTarget(X, X.destMarker, true); X.guide.off();
+    stopMissionRoute(X, true);
     f = null;
   }
   // the stigghiola vendor (src/missions.js) fed the tourists

@@ -20,11 +20,11 @@
 // behind the procession); the sick person and a relative get in, then a timed run to the nearest hospital of the urgent runs (Civico, Policlinico or Villa Sofia, the ones the baked routes know), guided by
 // X.guide.to. Pay by distance times PAY_X and a tip by the time left, as the urgent runs (src/event-fares.js, whose state is private: this is a small ride of its own).
 // setup(X): called once by src/missions.js. Words: [italian or palermitan, english]; the mayor's line is the owner's own, the rest is Palermitan in his spelling, drafted from his rulings and passed by him on 22 Nov 2026.
-import { showMissionTarget, hideMissionTarget } from './route-guide.js';
+import { showMissionTarget, stopMissionRoute } from './route-guide.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
-import { formatClock, missionDistance, resultCard } from './hud.js';
+import { missionDistance, resultCard, timedRouteCard } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, rng } from './core.js';
 import { JOBS, KIND_COLOR, createMissionSlot } from './event-calls.js';
@@ -451,7 +451,7 @@ export default function setup(X) {
   let e = null;   // the ride: { chars, phase, dest, left, limit, base, tips, t, talkT }
   const fin = ok => {
     e.phase = 'drop'; e.dropT = ok ? 5.5 : 4; e.ok = ok; X.setPhase('done');
-    X.destMarker = hideMissionTarget(X, X.destMarker, true); X.guide.off(); X.aim(0, 0, false);
+    stopMissionRoute(X, true); X.aim(0, 0, false);
     const d = e.dest, dx = d.vx - d.x, dz = d.vz - d.z, dl = Math.hypot(dx, dz) || 1, step = ok ? Math.min(dl, 7) : 9;
     e.chars.forEach((c, i) => { pedestrians.detach(c.id); c.seated = false; pedestrians.walkTo(c.id, ok ? d.x + dx / dl * step + i * 0.8 : car.x + Math.sin(car.th + 1.2 + i) * 9, ok ? d.z + dz / dl * step : car.z + Math.cos(car.th + 1.2 + i) * 9, ok ? 2.2 : 3.2); });
     if (!ok) { X.say(tx(L.late), X.seatPos, 0.4); hud.result(resultCard(tx(L.timeUp), [[tx(L.noPay)]]), 3); e.total = 0; return; }
@@ -494,8 +494,8 @@ export default function setup(X) {
       } else if (e.phase === 'ride') {
         e.left -= dt; e.t += dt; e.talkT -= dt;
         if (e.talkT <= 0) { e.talkT = rnd(10, 16); X.say(tx(randomChoice(Math.random() < 0.5 ? L.sick : L.kin)), X.seatPos, 0); }
-        const d = Math.hypot(car.x - e.dest.x, car.z - e.dest.z), m = Math.max(0, e.left), ds = missionDistance(d);
-        hud.set({ label: tx(L.label), title: e.dest.name, sub: ds, time: formatClock(m), low: m < 12, frac: e.left / e.limit, target: e.dest, ledger: [tx(L.fare) + ' ' + eur(e.base + e.tips), ''] });
+        const d = Math.hypot(car.x - e.dest.x, car.z - e.dest.z);
+        hud.set(timedRouteCard(tx(L.label), e.dest.name, missionDistance(d), e.dest, e.left, e.limit, 12, [tx(L.fare) + ' ' + eur(e.base + e.tips), '']));
         X.aim(e.dest.x, e.dest.z, true);
         if (d < X.destBeacon.R && X.speed() < 2.0) fin(true); else if (e.left <= 0) fin(false);
       } else if (e.phase === 'drop') { e.dropT -= dt; if (e.dropT <= 0) X.endEvent(e.total > 0); }
@@ -503,7 +503,7 @@ export default function setup(X) {
     stop() {
       if (!e) { busy = false; return; }
       for (const c of e.chars) { pedestrians.detach(c.id); pedestrians.remove(c.id); }
-      X.destMarker = hideMissionTarget(X, X.destMarker, true); X.guide.off();
+      stopMissionRoute(X, true);
       e = null; busy = false;
     },
     tick,

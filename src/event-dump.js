@@ -7,11 +7,11 @@
 // not be left, and the leash and the clock end the mission like any other. The text is Palermitan written by an agent: it is all in assets/missions/lines.json (DUMP_LINES, CALL.dump) and in
 // the T(...) calls below, for the owner to correct; the title is the owner's.
 // createDumpEvents(X, dump) -> { start(slot), update(dt), stop(), leashed(), active() }
-import { showMissionTarget, hideMissionTarget } from './route-guide.js';
+import { showMissionTarget, stopMissionRoute } from './route-guide.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
-import { formatClock, missionDistance, resultCard } from './hud.js';
+import { missionDistance, resultCard, timedRouteCard } from './hud.js';
 import { PIT, YARD, FLOOR_D, dumpDepth } from './discarica-ground.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
@@ -50,7 +50,7 @@ export function createDumpEvents(X, dump) {
   const label = () => DUMP_TITLE;
   function win() {   // the lapa is in the pit
     e.phase = 'fall'; e.fallT = 0; X.setPhase('done');   // 'done': no leash, no arrow
-    X.destMarker = hideMissionTarget(X, X.destMarker); X.guide.off(); X.aim(0, 0, false);
+    stopMissionRoute(X); X.aim(0, 0, false);
     hud.toast(T('Bbaiecca!', 'Throw yourself!'), '');
     say(randomChoice(DL.fall), X.driverPos, 0.1);
   }
@@ -71,7 +71,7 @@ export function createDumpEvents(X, dump) {
       if (!e.atYard && inYard()) { e.atYard = true; hud.toast(T('Bbaiecca!', 'Throw yourself in!'), T('Ddà ’n funnu', 'Down there')); say(randomChoice(DL.rim), X.driverPos, 0.6); }
       if (e.left <= 0) { finish(false, 'late'); return; }
       if (e.atYard) X.aim(PIT.x, PIT.z, true); else X.aim(r.x, r.z, true);
-      hud.set({ label: label(), title: e.atYard ? T('A vasca', 'The cell') : T('Discarica ri Bellolampo', 'Bellolampo landfill'), sub: dist(e.atYard ? PIT.x : r.x, e.atYard ? PIT.z : r.z), time: formatClock(Math.max(0, e.left)), low: e.left < 40, frac: e.left / e.limit, target: e.atYard ? { x: PIT.x, z: PIT.z } : r });
+      hud.set(timedRouteCard(label(), e.atYard ? T('A vasca', 'The cell') : T('Discarica ri Bellolampo', 'Bellolampo landfill'), dist(e.atYard ? PIT.x : r.x, e.atYard ? PIT.z : r.z), e.atYard ? { x: PIT.x, z: PIT.z } : r, e.left, e.limit));
       return;
     }
     if (e.phase === 'fall') {
@@ -95,7 +95,7 @@ export function createDumpEvents(X, dump) {
   }
   function finish(ok, why) {
     const F = dump.state;
-    e.phase = 'done'; X.setPhase('done'); X.destMarker = hideMissionTarget(X, X.destMarker); X.guide.off();
+    e.phase = 'done'; X.setPhase('done'); stopMissionRoute(X);
     if (!ok) {
       e.thanks = 3.6;
       hud.result(resultCard(T('Taiddu assai!', 'Far too late!'), [[T('A munnizza s’a pigghiau n’autru', 'Somebody else took the rubbish')]]), 3);
@@ -118,8 +118,7 @@ export function createDumpEvents(X, dump) {
   function stop() {
     if (!e) return;
     if (e.cit >= 0) pedestrians.remove(e.cit);
-    X.destMarker = hideMissionTarget(X, X.destMarker);
-    X.guide.off(); moment(0); dump.hold(false); token++; e = null;
+    stopMissionRoute(X); moment(0); dump.hold(false); token++; e = null;
   }
   // the leash ended the mission (src/missions.js failEvent)
   function leashed() { if (e && e.phase !== 'done') moment(0); }

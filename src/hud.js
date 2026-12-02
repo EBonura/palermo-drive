@@ -58,6 +58,12 @@ export function missionDistance(metres) {
   return metres >= 1000 ? (metres / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(metres / 5) * 5 + ' m';
 }
 
+export function timedRouteCard(label, title, sub, target, left, limit, lowAt = 40, ledger) {
+  const card = { label, title, sub, time: formatClock(Math.max(0, left)), low: left < lowAt, frac: left / limit, target };
+  if (ledger !== undefined) card.ledger = ledger;
+  return card;
+}
+
 // A result panel is data: controllers keep the pay, timing and outcome decisions.
 export function resultCard(title, rows = []) {
   const indent = rows.length > 1 ? '\n      ' : '';

@@ -27,6 +27,11 @@ export function hideMissionTarget(X, marker, alwaysDrop = false) {
   return null;
 }
 
+export function stopMissionRoute(X, alwaysDrop) {
+  X.destMarker = hideMissionTarget(X, X.destMarker, alwaysDrop);
+  X.guide.off();
+}
+
 export function createRacePhases({ hud, vehicle, T }, { moveRivals, checkFinish, leave }) {
   return (state, dt, rivals) => {
     if (state.state === 'count') {
