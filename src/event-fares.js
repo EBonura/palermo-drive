@@ -3,6 +3,7 @@
 // (assets/missions/event-routes.json) before the clock runs out, drop. Pay = fare by distance + a tip that grows with speed (time left) + small tips for
 // drifts, two wheels and close calls. Hitting pedestrians or cars costs nothing. Pay goes to the Garage wallet through 'pd-fare' (src/garage.js).
 // createFares(X) -> { start(slot), update(dt), stop(), active(), stigghiola() }; X is the context built in src/missions.js.
+import { showMissionTarget, hideMissionTarget } from './route-guide.js';
 import { randomBetween, randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import { formatClock, missionDistance, resultCard } from './hud.js';
@@ -45,7 +46,7 @@ export function createFares(X) {
   const basePay = (slot, len) => Math.round((slot.kind === 'urgent' ? 8 + len / 90 : slot.sub === 'pulle' || slot.sub === 'nightc' ? 9 + len / 70 : 4 + len / 110) * PAY_X * 2) / 2;
   // quote(slot): the ride is chosen before the passenger is met, so that a call (src/mission-director.js) can say where it goes and what it pays; start() then takes that very ride
   function quote(slot) {
-    if (slot.street) { if (!slot.ride) return null; slot.quoted = slot.ride; }   // a ride from anywhere (src/fare-street.js): its destination and length are chosen there, and it has no baked route
+    if (slot.street) { if (!slot.ride) return null; slot.quoted = slot.ride; }   // a ride from anywhere (src/mission-director.js): its destination and length are chosen there, and it has no baked route
     else { const opts = routesOf(slot); if (!opts.length) return null; slot.quoted = randomChoice(opts); }
     return { pay: basePay(slot, slot.quoted[1]), dest: X.destInfo(slot.quoted[0]).name };
   }
@@ -78,7 +79,7 @@ export function createFares(X) {
     f.phase = 'ride'; X.setPhase('ride');
     X.calls.hideBeacon();
     if (f.pts) X.guide.path(f.pts); else X.guide.to(f.dest.x, f.dest.z);   // no baked route (a ride from anywhere): the guide finds the way
-    X.destBeacon.set(f.dest.x, f.dest.z); X.destBeacon.show(true); X.destMarker = X.addMarker(f.dest.x, f.dest.z, '#ffd24a', 8, 'target');
+    X.destMarker = showMissionTarget(X, f.dest.x, f.dest.z, '#ffd24a');
     if (f.urgent) { say(randomChoice(X.URGENT_DEF[f.slot.id].say), seatPos, 0.2); tline('board', 2.2); dline('board', 3.6); }
     else if (f.sub === 'pulle' || f.sub === 'nightc') {
       if (f.cl) { say(randomChoice(f.cl.client.ask), seatPos, 0.2); say(randomChoice(f.cl.driver.ask), driverPos, 2.6); say(randomChoice(f.cl.driver.depart), driverPos, 5); }
@@ -159,7 +160,7 @@ export function createFares(X) {
 
   function finish(ok) {
     f.phase = 'drop'; f.dropT = ok ? 5.5 : 4; X.setPhase('drop');
-    X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; X.guide.off();
+    X.destMarker = hideMissionTarget(X, X.destMarker, true); X.guide.off();
     const d = f.dest, dx = d.vx - d.x, dz = d.vz - d.z, dl = Math.hypot(dx, dz) || 1, step = ok ? Math.min(dl, 7) : 9;
     f.chars.forEach((c, i) => {
       pedestrians.detach(c.id); c.seated = false;
@@ -219,7 +220,7 @@ export function createFares(X) {
     if (!f) return;
     for (const c of f.chars) { pedestrians.detach(c.id); pedestrians.remove(c.id); }
     if (f.glam) for (const g of f.glam) pedestrians.remove(g.id);
-    X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; X.guide.off();
+    X.destMarker = hideMissionTarget(X, X.destMarker, true); X.guide.off();
     f = null;
   }
   // the stigghiola vendor (src/missions.js) fed the tourists

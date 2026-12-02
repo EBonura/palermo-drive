@@ -13,6 +13,19 @@
 // so only the part ahead is drawn, from the car. Nothing here allocates per frame (a reroute allocates its arrays, at most about once a second).
 
 import { clamp } from './math.js';
+
+export function showMissionTarget(X, x, z, color) {
+  X.destBeacon.set(x, z);
+  X.destBeacon.show(true);
+  if (color) return X.addMarker(x, z, color, 8, 'target');
+}
+
+export function hideMissionTarget(X, marker, alwaysDrop = false) {
+  X.destBeacon.show(false);
+  if (marker || alwaysDrop) X.dropMarker(marker);
+  return null;
+}
+
 export const GUIDE = {
   OFF_D: 35,        // m from the route that counts as off it ...
   OFF_T: 2,         // ... for this many seconds

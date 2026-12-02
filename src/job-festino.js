@@ -20,13 +20,14 @@
 // behind the procession); the sick person and a relative get in, then a timed run to the nearest hospital of the urgent runs (Civico, Policlinico or Villa Sofia, the ones the baked routes know), guided by
 // X.guide.to. Pay by distance times PAY_X and a tip by the time left, as the urgent runs (src/event-fares.js, whose state is private: this is a small ride of its own).
 // setup(X): called once by src/missions.js. Words: [italian or palermitan, english]; the mayor's line is the owner's own, the rest is Palermitan in his spelling, drafted from his rulings and passed by him on 22 Nov 2026.
+import { showMissionTarget, hideMissionTarget } from './route-guide.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
 import { formatClock, missionDistance, resultCard } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, rng } from './core.js';
-import { JOBS, KIND_COLOR } from './event-calls.js';
+import { JOBS, KIND_COLOR, createMissionSlot } from './event-calls.js';
 import { esc } from './esc.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 
@@ -141,8 +142,8 @@ export default function setup(X) {
   const C = { s: 0, dir: 1, pause: 0, x: 0, z: 0, gy: 0, yaw: 0, dirVis: 1, k: 1, tx: 0, tz: 1, held: false, qcT: 0, shoutT: 8, toasted: false, d: 1e9 };
   let marker = null;
   const pin = { id: 'carro:festino', kind: 'carro', plain: true, name: 'Carro di Santa Rosalia', x: 0, z: 0, go: null };   // read by the start map through missions.events() (X.pins)
-  const slot = { id: 'festino:1', kind: 'festino', sub: 'festino', name: 'Festino di Santa Rosalia', x: 0, z: 0, dx: 1, dz: 0, w: 6, callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null, ped: 'nonno', callLine: L.call,
-    leash: () => ({ a: [slot.x, slot.z], b: slot.dest ? [slot.dest.x, slot.dest.z] : [slot.x, slot.z], r: 520 }), dest: null };
+  const slot = createMissionSlot({ id: 'festino:1', kind: 'festino', sub: 'festino', name: 'Festino di Santa Rosalia', x: 0, z: 0, dx: 1, dz: 0, w: 6 }, { ped: 'nonno', callLine: L.call,
+    leash: () => ({ a: [slot.x, slot.z], b: slot.dest ? [slot.dest.x, slot.dest.z] : [slot.x, slot.z], r: 520 }), dest: null });
 
   // ---- a small kit: boxes, cylinders and spheres merged with their vertex colours
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
@@ -451,7 +452,7 @@ export default function setup(X) {
   let e = null;   // the ride: { chars, phase, dest, left, limit, base, tips, t, talkT }
   const fin = ok => {
     e.phase = 'drop'; e.dropT = ok ? 5.5 : 4; e.ok = ok; X.setPhase('done');
-    X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; X.guide.off(); X.aim(0, 0, false);
+    X.destMarker = hideMissionTarget(X, X.destMarker, true); X.guide.off(); X.aim(0, 0, false);
     const d = e.dest, dx = d.vx - d.x, dz = d.vz - d.z, dl = Math.hypot(dx, dz) || 1, step = ok ? Math.min(dl, 7) : 9;
     e.chars.forEach((c, i) => { pedestrians.detach(c.id); c.seated = false; pedestrians.walkTo(c.id, ok ? d.x + dx / dl * step + i * 0.8 : car.x + Math.sin(car.th + 1.2 + i) * 9, ok ? d.z + dz / dl * step : car.z + Math.cos(car.th + 1.2 + i) * 9, ok ? 2.2 : 3.2); });
     if (!ok) { X.say(tx(L.late), X.seatPos, 0.4); hud.result(resultCard(tx(L.timeUp), [[tx(L.noPay)]]), 3); e.total = 0; return; }
@@ -462,7 +463,7 @@ export default function setup(X) {
   };
   const ride = () => {
     e.phase = 'ride'; X.calls.hideBeacon(); X.guide.to(e.dest.x, e.dest.z);
-    X.destBeacon.set(e.dest.x, e.dest.z); X.destBeacon.show(true); X.destMarker = X.addMarker(e.dest.x, e.dest.z, '#ffd24a', 8, 'target');
+    X.destMarker = showMissionTarget(X, e.dest.x, e.dest.z, '#ffd24a');
     X.say(tx(L.start), X.driverPos, 0.2); const s = randomChoice(L.sick); X.say(tx(s), X.seatPos, 1.6);
   };
   X.kinds.festino = {
@@ -503,7 +504,7 @@ export default function setup(X) {
     stop() {
       if (!e) { busy = false; return; }
       for (const c of e.chars) { pedestrians.detach(c.id); pedestrians.remove(c.id); }
-      X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; X.guide.off();
+      X.destMarker = hideMissionTarget(X, X.destMarker, true); X.guide.off();
       e = null; busy = false;
     },
     tick,

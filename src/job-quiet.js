@@ -1,3 +1,5 @@
+import { createMissionSlot } from './event-calls.js';
+import { showMissionTarget, hideMissionTarget } from './route-guide.js';
 import { resultCard } from './hud.js';
 import { createMissionEngine } from './mission-engine.js';
 // The quiet job (a job module of the director, docs/missions-director.md): the owner's stealth mission. By night, in the worst quarters, carry something to a point inside the quarter
@@ -29,8 +31,8 @@ const GOLD = '#f5d27a';
 
 export default function setup(X) {
   const { car, T, hud, eur, speed } = X;
-  const slot = { id: 'quiet:1', kind: 'quiet', sub: 'quiet', name: 'Consegna silenziosa', x: 0, z: 0, dx: 0, dz: 1, w: 6, callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null,
-    leash: () => ({ a: [slot.ox, slot.oz], b: [slot.tx, slot.tz], r: LEASH_R }), ox: 0, oz: 0, tx: 0, tz: 0 };
+  const slot = createMissionSlot({ id: 'quiet:1', kind: 'quiet', sub: 'quiet', name: 'Consegna silenziosa', x: 0, z: 0, dx: 0, dz: 1, w: 6 }, {
+    leash: () => ({ a: [slot.ox, slot.oz], b: [slot.tx, slot.tz], r: LEASH_R }), ox: 0, oz: 0, tx: 0, tz: 0 });
   let job = null, e = null;     // job: what the ringing card promised { x, z, d, pay, secs, area }; e: the event while it runs
   const hudO = { label: '', title: '', sub: '', time: '', low: false, frac: 0, target: { x: 0, z: 0 } };
 
@@ -102,7 +104,7 @@ export default function setup(X) {
   };
 
   const finish = (ok, why) => {
-    e.phase = 'done'; e.t = 0; e.ok = ok; e.hold = ok ? CARD_T : FAIL_T; X.setPhase('done'); X.destBeacon.show(false); X.aim(0, 0, false);
+    e.phase = 'done'; e.t = 0; e.ok = ok; e.hold = ok ? CARD_T : FAIL_T; X.setPhase('done'); hideMissionTarget(X); X.aim(0, 0, false);
     if (ok) {
       hud.result(resultCard(T('Cunsignata, un s?arruspigghi? nuddu', 'Delivered, nobody woke up'), [[e.area || '', ''], [T('Picciuli', 'Pay'), eur(e.pay), true]]), CARD_T);
       hud.burst();
@@ -128,7 +130,7 @@ export default function setup(X) {
       });
       missionEngine.start('job-quiet');
       X.setPhase('run');
-      X.destBeacon.set(j.x, j.z); X.destBeacon.show(true); X.guide.to(j.x, j.z); hudO.target.x = j.x; hudO.target.z = j.z;
+      showMissionTarget(X, j.x, j.z); X.guide.to(j.x, j.z); hudO.target.x = j.x; hudO.target.z = j.z;
       hud.toast(T('Araciu araciu', 'Nice and slow'), T('Sutta i trenta all’ura, nianti clacson', 'Under 30 km/h, no horn'));
     },
     update(dt) {

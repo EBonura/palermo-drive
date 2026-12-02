@@ -1,3 +1,4 @@
+import { createMissionSlot } from './event-calls.js';
 import { resultCard } from './hud.js';
 import { createMissionEngine } from './mission-engine.js';
 // The hit job (a job module of the director, docs/missions-director.md): a shady character rings and wants N people knocked over in a time limit. "Prendi tot persone di petto."
@@ -21,8 +22,8 @@ const CARD_T = 4.2, LOW_T = 10;         // seconds the result card stays, and wh
 
 export default function setup(X) {
   const { car, T, hud, eur } = X;
-  const slot = { id: 'hit:1', kind: 'hit', sub: 'hit', name: 'Lavoretto', x: 0, z: 0, dx: 0, dz: 1, w: 6, callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null,
-    leash: () => ({ a: [slot.ox, slot.oz], b: [slot.ox, slot.oz], r: LEASH_R }), ox: 0, oz: 0 };
+  const slot = createMissionSlot({ id: 'hit:1', kind: 'hit', sub: 'hit', name: 'Lavoretto', x: 0, z: 0, dx: 0, dz: 1, w: 6 }, {
+    leash: () => ({ a: [slot.ox, slot.oz], b: [slot.ox, slot.oz], r: LEASH_R }), ox: 0, oz: 0 });
   let job = null, e = null;     // job: what the ringing card promised { n, secs, pay }; e: the event while it runs
   const hudO = { label: '', title: '', sub: '', time: '', low: false, frac: 0, target: null }, rnd = (a, b) => a + Math.random() * (b - a);
 

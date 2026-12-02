@@ -15,7 +15,8 @@ import * as THREE from 'three';
 import { formatClock, missionDistance, resultCard } from './hud.js';
 import { createMissionEngine } from './mission-engine.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { JOBS, KIND_COLOR } from './event-calls.js';
+import { JOBS, KIND_COLOR, createMissionSlot } from './event-calls.js';
+import { showMissionTarget, hideMissionTarget } from './route-guide.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { esc } from './esc.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
@@ -62,9 +63,9 @@ export default function setup(X) {
     if (!DELIVERY_SHOPS.includes(p.id)) return;
     const s = SNAP['food:' + p.id]; if (!s) return;
     const it = ITEMS[p.item], callLine = SHOUT.map(l => [l[0].replace('{items}', it.it), l[1].replace('{items}', it.en)]);   // the owner's own item in both languages (src/event-calls.js only fills {items} for the hunt)
-    slots.push({ id: 'delivery:' + p.id, kind: 'delivery', sub: 'delivery', key: 'food:' + p.id, num: i, item: p.item, who: p.who, g: p.g, name: p.name, ped: OWNER_POOL[i % OWNER_POOL.length], callLine,
-      x: s[0], z: s[1], dx: s[2], dz: s[3], w: s[4], road: s[5], callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null,
-      leash: () => { const r = run; return r ? { a: [r.slot.x, r.slot.z], b: [r.dest.x, r.dest.z], r: Math.max(520, r.d * 0.35 + 250) } : { a: [car.x, car.z], b: [car.x, car.z], r: 520 }; } });
+    slots.push(createMissionSlot({ id: 'delivery:' + p.id, kind: 'delivery', sub: 'delivery', key: 'food:' + p.id, num: i, item: p.item, who: p.who, g: p.g, name: p.name, ped: OWNER_POOL[i % OWNER_POOL.length], callLine,
+      x: s[0], z: s[1], dx: s[2], dz: s[3], w: s[4], road: s[5] }, {
+      leash: () => { const r = run; return r ? { a: [r.slot.x, r.slot.z], b: [r.dest.x, r.dest.z], r: Math.max(520, r.d * 0.35 + 250) } : { a: [car.x, car.z], b: [car.x, car.z], r: 520 }; } }));
   });
   for (const s of slots) X.slots.push(s);
 
@@ -114,7 +115,7 @@ export default function setup(X) {
     onObjectiveComplete: ({ objective }) => {
       if (!run || objective.id !== 'pickup-order' || run.phase !== 'load') return;
       run.phase = 'ride'; run.t = 0; X.setPhase('ride');
-      X.guide.to(run.dest.x, run.dest.z); beacon.set(run.dest.x, run.dest.z); beacon.show(true); run.marker = X.addMarker(run.dest.x, run.dest.z, COL, 8, 'target');
+      X.guide.to(run.dest.x, run.dest.z); run.marker = showMissionTarget(X, run.dest.x, run.dest.z, COL);
       run.ledger = [tx(L.base) + ' ' + eur(run.base)];
     },
     onTransition: ({ to }) => {
@@ -187,7 +188,7 @@ export default function setup(X) {
       X.scene.remove(r.mesh); r.g.dispose(); r.m.dispose();
       for (const id of r.owner) pedestrians.remove(id);
       if (r.customer >= 0) pedestrians.remove(r.customer);
-      beacon.show(false); if (r.marker) X.dropMarker(r.marker); X.guide.off();
+      hideMissionTarget(X, r.marker); X.guide.off();
     },
   };
   addEventListener('pd-drowned', () => { if (run && run.phase === 'ride') missionEngine.fail('drowned'); });   // the sea ends the run like the clock
@@ -199,7 +200,7 @@ export default function setup(X) {
   }
   function finish(r, ok) {
     r.phase = 'drop'; r.ok = ok; r.drop = ok ? DROP_T : 3.2; X.setPhase('drop');
-    beacon.show(false); if (r.marker) { X.dropMarker(r.marker); r.marker = null; } X.guide.off(); X.aim(0, 0, false);
+    r.marker = hideMissionTarget(X, r.marker); X.guide.off(); X.aim(0, 0, false);
     if (!ok) {
       r.mesh.visible = false;
       hud.result(resultCard(tx(L.late), [[tx(L.cold)]]), 3);

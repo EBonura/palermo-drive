@@ -7,6 +7,8 @@
 //   (src/missions.js) is the only way to fail it. Nothing is built while the job is not running except the slot record; the name tag is src/wanderer.js's one sprite.
 // He is a scripted pedestrian that src/wanderer.js owns: grab() takes him, give() lets him go. The words are [italian, english] pairs, Palermitan rewritten by me on 23 Nov 2026 to match the spelling of assets/missions/lines.json and the owner's rulings (puaittari, biedda, ccà, Paliaimmu, tuinnari, ntô, ’nu, ’na, grazzi, accura, araciu): still a DRAFT for him to correct.
 // setup(X): called once by src/missions.js.
+import { createMissionSlot } from './event-calls.js';
+import { showMissionTarget, hideMissionTarget } from './route-guide.js';
 import { randomChoice } from './rng.js';
 import { WANDERER_NAME } from './wanderer.js';
 import { missionDistance, resultCard } from './hud.js';
@@ -38,8 +40,8 @@ export default function setup(X) {
   };
   let run = null, hits = 0;
   if (pedestrians.onKnock) pedestrians.onKnock(() => { hits++; });
-  const slot = { id: 'wanderer:garraffello', kind: 'wanderer', sub: 'wanderer', name: WANDERER_NAME, x: 0, z: 0, dx: 0, dz: 1, w: 6, callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null, cool: COOL,
-    leash: () => { const r = run; if (!r) return { a: [car.x, car.z], b: [car.x, car.z], r: 520 }; return r.leg === 0 ? { a: r.s0, b: [home.x, home.z], r: 520 } : { a: [home.x, home.z], b: [dest.x, dest.z], r: Math.max(520, r.d * 0.35 + 250) }; } };
+  const slot = createMissionSlot({ id: 'wanderer:garraffello', kind: 'wanderer', sub: 'wanderer', name: WANDERER_NAME, x: 0, z: 0, dx: 0, dz: 1, w: 6 }, { cool: COOL,
+    leash: () => { const r = run; if (!r) return { a: [car.x, car.z], b: [car.x, car.z], r: 520 }; return r.leg === 0 ? { a: r.s0, b: [home.x, home.z], r: 520 } : { a: [home.x, home.z], b: [dest.x, dest.z], r: Math.max(520, r.d * 0.35 + 250) }; } });
   const quote = () => { const len = run ? run.len : (roads(), Math.hypot(dest.x - home.x, dest.z - home.z) * ROAD_K); return Math.round((4 + 2 * len / 110) * PAY_X * 2) / 2; };
 
   X.director.add('wanderer', far => {
@@ -52,8 +54,8 @@ export default function setup(X) {
 
   const hudO = { label: '', title: '', sub: '', time: '', low: false, frac: null, target: null, ledger: null };
   const head = X.charHead;
-  const mark = (r, p) => { X.destBeacon.set(p.x, p.z); X.destBeacon.show(true); r.marker = X.addMarker(p.x, p.z, COL, 8, 'target'); };
-  const unmark = r => { X.destBeacon.show(false); if (r.marker) { X.dropMarker(r.marker); r.marker = null; } };
+  const mark = (r, p) => { r.marker = showMissionTarget(X, p.x, p.z, COL); };
+  const unmark = r => { r.marker = hideMissionTarget(X, r.marker); };
   const target = r => r.leg === 0 ? home : r.leg === 1 ? dest : home;
 
   const missionEngine = createMissionEngine({

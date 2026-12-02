@@ -23,6 +23,10 @@ export const JOBS = new Set(['fare', 'urgent', 'food']);   // the jobs: they rea
 
 export const availableByTime = (slot, night) => (!slot.night || night) && (!slot.day || !night);
 
+export function createMissionSlot(location, details) {
+  return { ...location, callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null, ...details };
+}
+
 export function holdToAccept(slot, nearAndArmed, speed, dt) {
   slot.holdT = nearAndArmed && speed() < 2.2 ? (slot.holdT || 0) + dt : 0;
   return slot.holdT > 0.35;

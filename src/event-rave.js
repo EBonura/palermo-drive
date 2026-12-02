@@ -5,6 +5,7 @@
 // src/missions.js and src/event-calls.js, baked routes and hunt items (assets/missions/event-routes.json, assets/missions/snap-places.mjs), the card, the arrow and the minimap of src/event-hud.js.
 // The text is Palermitan, written by an agent: it is all in assets/missions/lines.json (RAVE_LINES, CALL.rave, CALL.leaf) and in the T(...) calls below, for the owner to correct.
 // createRaveEvents(X, rave) -> { start(slot), update(dt), stop(), active() }
+import { showMissionTarget, hideMissionTarget } from './route-guide.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
@@ -53,7 +54,7 @@ export function createRaveEvents(X, rave) {
     const R = X.ROUTES['rave:karcere'][0], S = SNAP['rave:site'], limit = R[1] / 9 + 55;
     e = { kind: 'rave', slot, phase: 'drive', len: R[1], limit, left: limit, integ: 100, prevV: 0, cool: 0, dest: { x: S[0], z: S[1], name: RAVE.site.name }, cargo: makeCargo(), t: 0, thanks: 0, pay: 0 };
     X.calls.hideBeacon(); X.setPhase('drive'); X.guide.path(R[2]);
-    X.destBeacon.set(S[0], S[1]); X.destBeacon.show(true); X.destMarker = X.addMarker(S[0], S[1], '#b16bff', 8, 'target');
+    X.destMarker = showMissionTarget(X, S[0], S[1], '#b16bff');
     hud.toast(T('Carica i casse!', 'Load the speakers!'), RAVE.karcere.name);
   }
   function updateRave(dt) {
@@ -78,7 +79,7 @@ export function createRaveEvents(X, rave) {
   }
   const ok_ = ev => ev.pay > 0;
   function finishRave(ok, why) {
-    e.phase = 'done'; e.thanks = ok ? 5.5 : 4; X.setPhase('done'); X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; X.guide.off(); e.cargo.visible = false;
+    e.phase = 'done'; e.thanks = ok ? 5.5 : 4; X.setPhase('done'); X.destMarker = hideMissionTarget(X, X.destMarker, true); X.guide.off(); e.cargo.visible = false;
     if (!ok) {
       hud.result(resultCard(why === 'broken' ? T('Casse rutte!', 'Speakers broken!') : T('Taiddu assai!', 'Far too late!'), [[why === 'broken' ? T('U rave un paiti', 'The rave is off') : T('A genti si ni iu', 'The people went home')]]), 3.4);
       say(randomChoice(why === 'broken' ? RL.broken : RL.late), X.driverPos, 0.4); return;
@@ -108,11 +109,14 @@ export function createRaveEvents(X, rave) {
     hud.toast(T('Si paiti!', 'Off we go!'), T('I fuogghi allegri', 'The happy leaves'));
   }
   function fsay(key, delay = 0) { const L = RL.friend[key]; if (e && e.fr && L && L.length) say(randomChoice(L), seatPos, delay); }
+  function showLeafRoute() {
+    const [x, z] = SNAP['rave:leaf'];
+    X.guide.path(X.ROUTES['rave:leaf'][0][2]);
+    X.destMarker = showMissionTarget(X, x, z, '#7ad65a');
+  }
   function seatFriend() {
     const F = e.fr; F.seated = true; pedHit = false; pedestrians.attachTo(F.id, seatFn(0), { seated: true, blend: 0.4 });
-    const R = X.ROUTES['rave:leaf'][0], L = SNAP['rave:leaf'];
-    e.phase = 'go'; e.left = e.limit; X.setPhase('ride'); X.guide.path(R[2]);
-    X.destBeacon.set(L[0], L[1]); X.destBeacon.show(true); X.destMarker = X.addMarker(L[0], L[1], '#7ad65a', 8, 'target');
+    e.phase = 'go'; e.left = e.limit; X.setPhase('ride'); showLeafRoute();
     hud.toast(T('Va’ a via Cipressi', 'Go to via Cipressi'), T('I fuogghi allegri', 'The happy leaves')); fsay('board', 0.4);
   }
   // the friend gets out and walks (ok: to the pal; else away from the lapa)
@@ -125,7 +129,7 @@ export function createRaveEvents(X, rave) {
   function updateBoard(dt) {
     const F = e.fr; F.t += dt;
     const info = F.id >= 0 ? pedestrians.info(F.id) : null;
-    if (!info) { F.id = -1; e.left = e.limit; X.setPhase('ride'); const R = X.ROUTES['rave:leaf'][0], L = SNAP['rave:leaf']; e.phase = 'go'; X.guide.path(R[2]); X.destBeacon.set(L[0], L[1]); X.destBeacon.show(true); X.destMarker = X.addMarker(L[0], L[1], '#7ad65a', 8, 'target'); return; }
+    if (!info) { F.id = -1; e.left = e.limit; X.setPhase('ride'); e.phase = 'go'; showLeafRoute(); return; }
     const sn = Math.sin(car.th), cs = Math.cos(car.th), side = ((info.x - car.x) * cs - (info.z - car.z) * sn) >= 0 ? 1 : -1;
     const tx = car.x + sn * -1.0 + cs * side * 1.0, tz = car.z + cs * -1.0 - sn * side * 1.0;
     F.next -= dt; if (F.next <= 0) { pedestrians.walkTo(F.id, tx, tz, 2.8); F.next = 0.25; }
@@ -146,7 +150,7 @@ export function createRaveEvents(X, rave) {
   }
   function startHunt() {
     const H = X.HUNT.leaf.hunt, n = Math.min(LEAF_COUNT, H.length / 2);
-    e.phase = 'hunt'; e.left = HUNT_TIME; X.guide.off(); X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null;
+    e.phase = 'hunt'; e.left = HUNT_TIME; X.guide.off(); X.destMarker = hideMissionTarget(X, X.destMarker, true);
     pickups.spawn(e, leafArt(), H, n);
     e.total = n; pickups.updateMatrices(e); X.seek(e.items);
     hud.toast(T('Attruova i fuogghi allegri!', 'Find the happy leaves!'), RAVE.leaf.name); fsay('arrive', 0.6);
@@ -197,7 +201,7 @@ export function createRaveEvents(X, rave) {
     if (c) pedestrians.walkTo(e.contact, x, z, 1.6); if (f) pedestrians.walkTo(e.fr.id, x + 0.8, z + 0.3, 1.7);
   }
   function finishLeaf(ok, why) {
-    e.phase = 'done'; e.thanks = ok ? 5 : 3.6; X.setPhase('done'); X.guide.off(); X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; homeBeacon.show(false); X.dropMarker(e.homeMarker); e.homeMarker = null;
+    e.phase = 'done'; e.thanks = ok ? 5 : 3.6; X.setPhase('done'); X.guide.off(); X.destMarker = hideMissionTarget(X, X.destMarker, true); homeBeacon.show(false); X.dropMarker(e.homeMarker); e.homeMarker = null;
     if (!ok) { friendOff(false); fsay('fail', 0.5); hud.result(resultCard(why === 'none' ? T('Nianti da purtari', 'Nothing to bring') : T('Taiddu assai!', 'Far too late!')), 3); if (why === 'none') say(randomChoice(RL.leafNone), X.driverPos, 2.6); return; }
     friendOff(true); fsay('off', 0.6);
     const L = SNAP['rave:leaf'], base = Math.round((6 + e.got * 3.5) * PAY_X * 2) / 2, bonus = e.got >= e.total ? 10 * PAY_X : 0, total = base + bonus; e.pay = total; X.addFare(total, 'food');
@@ -221,7 +225,7 @@ export function createRaveEvents(X, rave) {
     if (e.contact >= 0) pedestrians.remove(e.contact);
     if (e.fr && e.fr.id >= 0) { pedestrians.detach(e.fr.id); pedestrians.remove(e.fr.id); }
     homeBeacon.show(false); if (e.homeMarker) X.dropMarker(e.homeMarker);
-    X.destBeacon.show(false); if (X.destMarker) { X.dropMarker(X.destMarker); X.destMarker = null; }
+    X.destMarker = hideMissionTarget(X, X.destMarker);
     X.guide.off(); e = null;
   }
   // the leash ended the mission (src/missions.js failEvent): the friend gets out and complains

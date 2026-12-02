@@ -7,6 +7,7 @@
 // not be left, and the leash and the clock end the mission like any other. The text is Palermitan written by an agent: it is all in assets/missions/lines.json (DUMP_LINES, CALL.dump) and in
 // the T(...) calls below, for the owner to correct; the title is the owner's.
 // createDumpEvents(X, dump) -> { start(slot), update(dt), stop(), leashed(), active() }
+import { showMissionTarget, hideMissionTarget } from './route-guide.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
@@ -43,13 +44,13 @@ export function createDumpEvents(X, dump) {
   function begin() {
     const R = X.ROUTES.dump[0], r = rim();
     e.phase = 'go'; e.left = e.limit; X.setPhase('go'); X.guide.path(R[2]);
-    X.destBeacon.set(r.x, r.z); X.destBeacon.show(true); X.destMarker = X.addMarker(r.x, r.z, '#8a6a3a', 8, 'target');
+    X.destMarker = showMissionTarget(X, r.x, r.z, '#8a6a3a');
     hud.toast(T('Â discarica!', 'To the landfill!'), T('Pi Via Bellolampo', 'Up Via Bellolampo'));
   }
   const label = () => DUMP_TITLE;
   function win() {   // the lapa is in the pit
     e.phase = 'fall'; e.fallT = 0; X.setPhase('done');   // 'done': no leash, no arrow
-    X.destBeacon.show(false); if (X.destMarker) { X.dropMarker(X.destMarker); X.destMarker = null; } X.guide.off(); X.aim(0, 0, false);
+    X.destMarker = hideMissionTarget(X, X.destMarker); X.guide.off(); X.aim(0, 0, false);
     hud.toast(T('Bbaiecca!', 'Throw yourself!'), '');
     say(randomChoice(DL.fall), X.driverPos, 0.1);
   }
@@ -94,7 +95,7 @@ export function createDumpEvents(X, dump) {
   }
   function finish(ok, why) {
     const F = dump.state;
-    e.phase = 'done'; X.setPhase('done'); X.destBeacon.show(false); if (X.destMarker) { X.dropMarker(X.destMarker); X.destMarker = null; } X.guide.off();
+    e.phase = 'done'; X.setPhase('done'); X.destMarker = hideMissionTarget(X, X.destMarker); X.guide.off();
     if (!ok) {
       e.thanks = 3.6;
       hud.result(resultCard(T('Taiddu assai!', 'Far too late!'), [[T('A munnizza s’a pigghiau n’autru', 'Somebody else took the rubbish')]]), 3);
@@ -117,7 +118,7 @@ export function createDumpEvents(X, dump) {
   function stop() {
     if (!e) return;
     if (e.cit >= 0) pedestrians.remove(e.cit);
-    X.destBeacon.show(false); if (X.destMarker) { X.dropMarker(X.destMarker); X.destMarker = null; }
+    X.destMarker = hideMissionTarget(X, X.destMarker);
     X.guide.off(); moment(0); dump.hold(false); token++; e = null;
   }
   // the leash ended the mission (src/missions.js failEvent)

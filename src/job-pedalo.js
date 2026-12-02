@@ -19,6 +19,7 @@
 // The shore frame: the beach runs along t (towards +z, a little east), the sea is out along n; u along the shore, v out to sea, from O (on the waterline by the Stabilimento Charleston).
 //   Test link: ?debug&pedalo=1 puts the lapa on the sand at the start and, with &auto, starts the race 3 s later (the boats also show by night then).
 //   Words are [Italian, English] pairs; the first is Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026 (the document "new mission lines to rewrite"); the countdown and result words are the land races' own.
+import { createMissionSlot } from './event-calls.js';
 import { randomBetween } from './rng.js';
 import { clamp } from './math.js';
 import { createRacingLine } from './route-guide.js';
@@ -131,8 +132,8 @@ export default function setup(X) {
   let cx = 0, cz = 0; for (const b of buoyW) { cx += b[0] / buoyW.length; cz += b[1] / buoyW.length; }
   let leashR = 0; for (let i = 0; i < path.N; i++) leashR = Math.max(leashR, Math.hypot(path.x[i] - cx, path.z[i] - cz));
   leashR += 320;
-  const slot = { id: 'pedalo:mondello', kind: 'pedalo', sub: 'race', name: 'Pedalò ri Munnieddu', x: START[0], z: START[1], dx: NX, dz: NZ, w: 10, callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null, cool: 12,   // (Palermitan: the owner passed it on 22 Nov 2026)
-    leash: () => ({ a: [cx, cz], b: [cx, cz], r: leashR }) };
+  const slot = createMissionSlot({ id: 'pedalo:mondello', kind: 'pedalo', sub: 'race', name: 'Pedalò ri Munnieddu', x: START[0], z: START[1], dx: NX, dz: NZ, w: 10 }, { cool: 12,   // (Palermitan: the owner passed it on 22 Nov 2026)
+    leash: () => ({ a: [cx, cz], b: [cx, cz], r: leashR }) });
   slot.marker = X.addMarker(START[0], START[1], '#5ac8ff', 5);   // a pin on the minimap, like the landfill's
 
   // ---- the boats: ten of them, built near Mondello only
