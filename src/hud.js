@@ -17,6 +17,7 @@
 // the balloons (src/shouts.js) and the arrow to the target (event-hud edgeArrow), which keep inside the free part of the screen and go under the zones.
 import { sfx } from './sfx.js';
 import { esc } from './esc.js';
+import { clamp } from './math.js';
 
 export const zone = name => document.querySelector('#hud .hz-' + name);
 
@@ -78,6 +79,66 @@ export function showRaceResult(state, label, finished, T, hud) {
     [prize > 0 ? T('Premio', 'Prize') : T('Niente premio, ritenta', 'No prize, try again'), prize > 0 ? '€ ' + prize : '', true],
   ]), 5.5, prize > 0 ? 'cash' : 'fail');
   if (finished && place === 1) hud.burst();
+}
+
+export function createRaceCheckpoint(THREE, X, heightAt, describe) {
+  const { car, hud, scene } = X;
+  const width = 0.35;
+  let beacon, hoop;
+
+  function showHoop(x, z, tx, tz, on) {
+    const fade = on ? clamp((150 - Math.hypot(car.x - x, car.z - z)) / (150 - 95), 0, 1) : 0;
+    if (beacon) {
+      beacon.beam.visible = fade < 1;
+      const w = width * (1 - fade) + 0.001;
+      beacon.beam.scale.set(w, 1, w);
+    }
+    if (!hoop) {
+      if (!fade) return;
+      const material = color => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, toneMapped: false, fog: false });
+      hoop = { group: new THREE.Group(), tube: material('#5ac8ff'), core: material('#ffffff') };
+      hoop.group.add(new THREE.Mesh(new THREE.TorusGeometry(6.5, 0.5, 8, 40, Math.PI), hoop.tube),
+        new THREE.Mesh(new THREE.TorusGeometry(6.5, 0.2, 6, 40, Math.PI), hoop.core));
+      scene.add(hoop.group);
+    }
+    hoop.group.visible = fade > 0;
+    if (!fade) return;
+    hoop.group.position.set(x, heightAt(x, z) - 0.2, z);
+    hoop.group.rotation.y = Math.atan2(tx, tz);
+    hoop.group.scale.setScalar(0.7 + 0.3 * fade);
+    hoop.tube.opacity = 0.8 * fade; hoop.core.opacity = 0.95 * fade;
+  }
+
+  return {
+    prepare(initiallyHidden = false) {
+      if (beacon) return;
+      beacon = X.makeBeacon('#5ac8ff', 9);
+      beacon.beam.scale.set(width, 1, width);
+      if (initiallyHidden) beacon.show(false);
+    },
+    render(state, dt, x, z, tx, tz) {
+      const running = state.state === 'race';
+      if ((state.hudT -= dt) <= 0 && state.state !== 'finish') {
+        state.hudT = 0.1;
+        const { label, title, length } = describe(state);
+        state.hudO = { label, title, sub: Math.round(Math.max(0, length - state.total)) + ' m',
+          time: running ? formatClock(state.t, true) : '', frac: clamp(state.total / length, 0, 1), target: { x, z } };
+      }
+      if (!state.hudO) return;
+      hud.set(state.hudO);
+      const target = state.hudO.target;
+      if (!target) return;
+      target.x = x; target.z = z;
+      X.aim(x, z, running);
+      if (!beacon) return;
+      beacon.set(x, z); beacon.show(running);
+      showHoop(x, z, tx, tz, running);
+    },
+    hide() {
+      beacon?.show(false);
+      showHoop(0, 0, 0, 1, false);
+    },
+  };
 }
 
 let flash;

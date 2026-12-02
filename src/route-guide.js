@@ -13,6 +13,7 @@
 // so only the part ahead is drawn, from the car. Nothing here allocates per frame (a reroute allocates its arrays, at most about once a second).
 
 import { clamp } from './math.js';
+import { showRaceResult } from './hud.js';
 
 export function showMissionTarget(X, x, z, color) {
   X.destBeacon.set(x, z);
@@ -24,6 +25,76 @@ export function hideMissionTarget(X, marker, alwaysDrop = false) {
   X.destBeacon.show(false);
   if (marker || alwaysDrop) X.dropMarker(marker);
   return null;
+}
+
+export function createRacePhases({ hud, vehicle, T }, { moveRivals, checkFinish, leave }) {
+  return (state, dt, rivals) => {
+    if (state.state === 'count') {
+      const count = 3 - Math.floor(state.t - 0.3);
+      if (state.t > 0.3 && count !== state.lastCount) {
+        state.lastCount = count;
+        if (count > 0) hud.count(String(count), T('Pronti', 'Ready'));
+      }
+      moveRivals(dt, false);
+      if (state.t >= 3.3) {
+        state.state = 'race';
+        state.t = 0;
+        vehicle.holdSim(false);
+        hud.count(T('VIA!', 'GO!'));
+      }
+      return;
+    }
+    moveRivals(dt, true);
+    if (state.state === 'race') {
+      let rank = 1;
+      for (const rival of rivals) if (rival.done || rival.total > state.total) rank++;
+      state.rank = rank;
+      checkFinish(state);
+    } else if (state.state === 'finish' && (state.resultT -= dt) <= 0) leave();
+  };
+}
+
+export function updateRacePosition(state, track, car, hint, maxDistance) {
+  const progress = track.project(car.x, car.z, hint, 70, maxDistance);
+  if (!(progress >= 0)) return;
+  let delta = progress - state.prevS;
+  if (track.closed) {
+    if (delta > track.L / 2) delta -= track.L;
+    else if (delta < -track.L / 2) delta += track.L;
+  }
+  state.total += delta;
+  state.prevS = progress;
+}
+
+export function advanceRaceRival(rival, state, dt, go, finish, acceleration, brake, coast, track) {
+  if (!go) { rival.v = 0; return false; }
+  if (rival.done) {
+    rival.v = Math.max(0, rival.v - coast * dt);
+  } else {
+    const gap = rival.total - state.total;
+    const pace = rival.vmax * (gap < -60 ? 1.08 : gap > 70 ? 0.93 : 1);
+    const limit = track ? Math.min(pace, track.at(rival.s + 14).cap * 1.05) : pace;
+    const speed = limit * (0.96 + 0.04 * Math.sin(state.t * 0.8 + rival.wob));
+    rival.v += clamp(speed - rival.v, -brake * dt, acceleration * dt);
+  }
+  rival.total += rival.v * dt;
+  rival.s = rival.total;
+  if (rival.done || !(rival.total >= finish)) return false;
+  rival.done = true;
+  return true;
+}
+
+export function completeRace(X, state, finished, rivals, prizes, multiplier, id, label, afterCredit) {
+  state.state = 'finish'; state.resultT = 6; X.setPhase('finish');
+  const ahead = rivals.filter(rival => rival.done).length;
+  state.place = finished ? ahead + 1 : rivals.length + 1;
+  state.prize = finished ? (prizes[state.place - 1] || 0) * multiplier : 0;
+  if (state.prize > 0) {
+    X.vehicle.garage.credit(state.prize);
+    afterCredit?.();
+  }
+  X.addRaceResult(id, finished && state.place === 1);
+  showRaceResult(state, label(), finished, X.T, X.hud);
 }
 
 export const GUIDE = {

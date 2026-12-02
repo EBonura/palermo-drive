@@ -8,9 +8,9 @@
 // createRaces(X) -> { slots, update(dt, allowed) -> slot to start | null, start(slot), stop(), active(), stageOf() }
 import { randomBetween, randomChoice } from './rng.js';
 import { clamp } from './math.js';
-import { createRacingLine } from './route-guide.js';
+import { advanceRaceRival, completeRace, createRacingLine, createRacePhases, updateRacePosition } from './route-guide.js';
 import * as THREE from 'three';
-import { formatClock, showRaceResult } from './hud.js';
+import { createRaceCheckpoint, formatClock } from './hud.js';
 import { Kit, box, sph } from './vehicles/vehicle-kit.js';
 import { carriageModel, makeMaterial } from '../assets/traffic/models.js';
 import { SPEED_SCALE as SS } from './vehicles/vehicle.js';   // the player's speed scale (?speed=): opponents' speeds and accelerations follow it
@@ -60,14 +60,14 @@ export function createRaces(X) {
   const { scene, camera, car, vehicle, hud, T, groundAt, speed } = X;
   const audio = vehicle.audio;
   const noShadow = !!X.phone;
-  const defs = new Map(), tracks = new Map();
-  let slots = [], stage = null, R = null, beacon = null, startRing = null, phaseCool = 0;
+  const tracks = new Map();
+  let slots = [], stage = null, R = null, startRing = null;
   let raceCarriage = null, carMat = null;
   const forcedNight = () => X.params.get('event') === 'race:corse' || X.params.get('night') === '1';
   const trackOf = def => { let t = tracks.get(def.id); if (!t) { t = makeTrack(X.TRACKS[def.id]); tracks.set(def.id, t); } return t; };
 
   function buildSlots(list) {
-    slots = list; for (const s of slots) defs.set(s.id, s.def);
+    slots = list;
     startRing = X.makeBeacon('#5ac8ff', 14); startRing.beam.scale.set(0.25, 1, 0.25);
     return slots;
   }
@@ -98,9 +98,9 @@ export function createRaces(X) {
 
   // grid: two abreast, rows 7 m apart behind the line
   function gridSlot(k, trk) { const row = k >> 1, side = k & 1 ? 1 : -1, lat = clamp(trk.w * 0.18, 1.0, 2.2); return { s: -(5 + row * 7.5), lat: side * lat }; }
-  function place(r, s, lat, ahead = 0) {
+  function place(r, s, lat) {
     const a = R ? R.trk.at(s) : stage.trk.at(s), x = a.x - a.tz * lat, z = a.z + a.tx * lat;
-    r.rig.root.position.set(x, groundAt(x, z) + (r.kind === 'carrozza' ? 0 : 0), z); r.rig.root.rotation.y = Math.atan2(a.tx, a.tz); r.x = x; r.z = z;
+    r.rig.root.position.set(x, groundAt(x, z) + 0, z); r.rig.root.rotation.y = Math.atan2(a.tx, a.tz); r.x = x; r.z = z;
   }
 
   // ---- crowd and escorts (the night race has both; the day races only a few spectators)
@@ -208,7 +208,7 @@ export function createRaces(X) {
     const total = def.kind === 'laps' ? def.laps * trk.L : trk.L - 2;
     R = { slot, def, trk, rivals: S.rivals, crowd: S.crowd, spec: S.spec, escorts: S.escorts, state: 'prep', t: 0, clock: 0, total: 0, prevS: 0, laps: def.kind === 'laps' ? def.laps : 1, finishS: total, cps: [], cpi: 0, rank: 1, done: false, hudT: 0, tcount: 0, resultT: 0, order: 0, sulky: !!def.sulky };
     // checkpoints: four a lap (the line included), three on a sprint plus the finish
-    const per = def.kind === 'laps' ? 4 : 4;
+    const per = 4;
     for (let k = 1; k <= per * R.laps; k++) R.cps.push(k * (total / (per * R.laps)));
     X.setPhase('race');
     X.calls.hideBeacon(); if (startRing) startRing.show(false);
@@ -233,69 +233,41 @@ export function createRaces(X) {
     S.clock += dt;
     if (S.state === 'prep') { hud.set({ label: T(S.def.name, S.def.en), title: T('Alla griglia', 'To the grid'), sub: '', time: '', frac: null, target: null }); return; }
     S.t += dt;
-    crowdUpdate(S.crowd, S.clock, S.state !== 'prep');
+    crowdUpdate(S.crowd, S.clock, true);
     if (S.escorts) escortsUpdate(S.escorts, dt, S, S.state === 'race' || S.state === 'finish');
     // player progress along the line (a signed, unwrapped distance)
-    const ps = trk.project(car.x, car.z, S.prevS, 70, 60);
-    if (ps >= 0) {
-      let d = ps - S.prevS; if (trk.closed) { if (d > trk.L / 2) d -= trk.L; else if (d < -trk.L / 2) d += trk.L; }
-      S.total += d; S.prevS = ps;
-    }
-    if (S.state === 'count') {
-      const n = 3 - Math.floor(S.t - 0.3);
-      if (S.t > 0.3 && n !== S.lastCount) { S.lastCount = n; if (n > 0) hud.count(String(n), T('Pronti', 'Ready')); }
-      rivalsUpdate(dt, false);
-      if (S.t >= 3.3) { S.state = 'race'; S.t = 0; vehicle.holdSim(false); hud.count(T('VIA!', 'GO!')); }
-    } else {
-      rivalsUpdate(dt, true);
-      if (S.state === 'race') {
-        let rank = 1; for (const r of S.rivals) if (r.done || r.total > S.total) rank++; S.rank = rank;
-        while (S.cpi < S.cps.length - 1 && S.total >= S.cps[S.cpi]) { hud.toast(T('Checkpoint', 'Checkpoint'), formatClock(S.t, true)); S.cpi++; }
-        if (S.total >= S.finishS) endRace(true); else if (S.t > 40 + S.finishS / 9) endRace(false);
-      } else if (S.state === 'finish') {
-        S.resultT -= dt;
-        if (S.resultT <= 0) leave();
+    updateRacePosition(S, trk, car, S.prevS, 60);
+    updatePhase(S, dt, S.rivals);
+    const cp = S.cps[Math.min(S.cpi, S.cps.length - 1)], a = trk.at(cp);
+    checkpoint.render(S, dt, a.x, a.z, a.tx, a.tz);
+  }
+
+  const updatePhase = createRacePhases(X, {
+    moveRivals: rivalsUpdate, leave,
+    checkFinish(S) {
+      while (S.cpi < S.cps.length - 1 && S.total >= S.cps[S.cpi]) {
+        hud.toast(T('Checkpoint', 'Checkpoint'), formatClock(S.t, true));
+        S.cpi++;
       }
-    }
-    // hud: position, lap and distance (the card is set every frame, its text only changes a few times a second)
-    const cp = S.cps[Math.min(S.cpi, S.cps.length - 1)], a = trk.at(cp), ax = a.x, az = a.z;
-    if ((S.hudT -= dt) <= 0 && S.state !== 'finish') {
-      S.hudT = 0.1;
-      const lap = S.laps > 1 ? clamp(Math.floor(Math.max(0, S.total) / trk.L) + 1, 1, S.laps) : 1, left = Math.max(0, S.finishS - S.total), n = S.rivals.length + 1;
-      S.hudO = { label: T(S.def.name, S.def.en), title: (S.state === 'count' ? '' : S.rank + ' / ' + n) + (S.laps > 1 ? '   ' + T('Giro ', 'Lap ') + lap + '/' + S.laps : ''), sub: Math.round(left) + ' m', time: S.state === 'race' ? formatClock(S.t, true) : '', frac: clamp(S.total / S.finishS, 0, 1), target: { x: ax, z: az } };
-    }
-    if (S.hudO) { hud.set(S.hudO); if (S.hudO.target) { S.hudO.target.x = ax; S.hudO.target.z = az; X.aim(ax, az, S.state === 'race'); if (beacon) { beacon.set(ax, az); beacon.show(S.state === 'race'); hoopSet(ax, az, a.tx, a.tz, S.state === 'race'); } } }
-  }
-  // The next checkpoint: from far away the pillar of light (the beacon) says where it is; from HOOP_NEAR metres the pillar thins out and a half hoop across the road
-  // takes its place, whole at HOOP_FULL. It is only a sign: a checkpoint is still counted by the distance along the racing line, so driving beside it counts too.
-  const HOOP_R = 6.5, HOOP_NEAR = 150, HOOP_FULL = 95, BEAM_W = 0.35;
-  let hoop = null;
-  function hoopSet(x, z, tx, tz, on) {
-    const k = on ? clamp((HOOP_NEAR - Math.hypot(car.x - x, car.z - z)) / (HOOP_NEAR - HOOP_FULL), 0, 1) : 0;
-    if (beacon) { beacon.beam.visible = k < 1; const w = BEAM_W * (1 - k) + 0.001; beacon.beam.scale.set(w, 1, w); }
-    if (!hoop) {
-      if (!k) return;
-      const mat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, toneMapped: false, fog: false });
-      hoop = { g: new THREE.Group(), tube: mat('#5ac8ff'), core: mat('#ffffff') };
-      hoop.g.add(new THREE.Mesh(new THREE.TorusGeometry(HOOP_R, 0.5, 8, 40, PI), hoop.tube), new THREE.Mesh(new THREE.TorusGeometry(HOOP_R, 0.2, 6, 40, PI), hoop.core));   // half a torus standing on its two ends
-      X.scene.add(hoop.g);
-    }
-    hoop.g.visible = k > 0; if (!k) return;
-    hoop.g.position.set(x, groundAt(x, z) - 0.2, z); hoop.g.rotation.y = Math.atan2(tx, tz); hoop.g.scale.setScalar(0.7 + 0.3 * k);
-    hoop.tube.opacity = 0.8 * k; hoop.core.opacity = 0.95 * k;
-  }
+      if (S.total >= S.finishS) endRace(true);
+      else if (S.t > 40 + S.finishS / 9) endRace(false);
+    },
+  });
+  const raceLabel = S => T(S.def.name, S.def.en);
+  const checkpoint = createRaceCheckpoint(THREE, X, groundAt, S => {
+    const { trk, laps, total } = S;
+    const lap = laps > 1 ? clamp(Math.floor(Math.max(0, total) / trk.L) + 1, 1, laps) : 1;
+    const rank = S.state === 'count' ? '' : S.rank + ' / ' + (S.rivals.length + 1);
+    const label = raceLabel(S), title = rank + (laps > 1 ? '   ' + T('Giro ', 'Lap ') + lap + '/' + laps : '');
+    return { label, title, length: S.finishS };
+  });
+
   function rivalsUpdate(dt, go) {
     const trk = R.trk;
     for (const r of R.rivals) {
-      if (go) {
-        if (!r.done) {
-          const gap = r.total - R.total, rub = gap < -60 ? 1.08 : gap > 70 ? 0.93 : 1, look = trk.at(r.s + 14).cap;
-          const vt = Math.min(r.vmax * rub, look * 1.05) * (0.96 + 0.04 * Math.sin(R.t * 0.8 + r.wob));
-          r.v += clamp(vt - r.v, -9 * SS * dt, (r.kind === 'carrozza' ? 4 : 7) * SS * dt);
-          r.total += r.v * dt; r.s = r.total;
-          if (r.total >= R.finishS) { r.done = true; r.doneT = R.t; r.order = ++R.order; }
-        } else { r.v = Math.max(0, r.v - 8 * SS * dt); r.total += r.v * dt; r.s = r.total; }
-      } else r.v = 0;
+      if (advanceRaceRival(r, R, dt, go, R.finishS, (r.kind === 'carrozza' ? 4 : 7) * SS, 9 * SS, 8 * SS, trk)) {
+        r.doneT = R.t; r.order = ++R.order;
+      }
       const lat = r.lat + Math.sin(R.t * 0.5 + r.wob) * 0.5 * Math.min(1, r.v / 8), a = trk.at(r.s);
       const x = a.x - a.tz * lat, z = a.z + a.tx * lat; r.x = x; r.z = z; r.spin += r.v * dt / (r.rig.A ? (r.rig.A.wheelR || 0.3) : 0.5);
       r.rig.root.position.set(x, groundAt(x, z) + (r.kind === 'carrozza' ? Math.abs(Math.sin(r.spin * 0.6)) * 0.07 * Math.min(1, r.v / 6) : 0), z); r.rig.root.rotation.y = Math.atan2(a.tx, a.tz);
@@ -303,14 +275,9 @@ export function createRaces(X) {
     }
   }
   function endRace(finished) {
-    const S = R; S.state = 'finish'; S.resultT = 6; X.setPhase('finish');
-    const ahead = S.rivals.filter(r => r.done).length;
-    S.place = finished ? ahead + 1 : S.rivals.length + 1;
-    S.prize = finished ? (S.def.prize[S.place - 1] || 0) * PAY_X : 0;
-    if (S.prize > 0) vehicle.garage.credit(S.prize);
-    X.addRaceResult(S.def.id, finished && S.place === 1);
-    showRaceResult(S, T(S.def.name, S.def.en), finished, T, hud);
-    if (beacon) beacon.show(false); hoopSet(0, 0, 0, 1, false);
+    const S = R;
+    completeRace(X, S, finished, S.rivals, S.def.prize, PAY_X, S.def.id, () => raceLabel(S));
+    checkpoint.hide();
   }
   async function leave() {
     const S = R; if (!S || S.leaving) return; S.leaving = true;
@@ -330,7 +297,7 @@ export function createRaces(X) {
     disposeRivals(R.rivals); disposeCrowd(R.crowd); disposeSpec(R.spec); if (R.escorts) disposeEscorts(R.escorts);
     if (R.sulky) { vehicle.lockSwap(false); vehicle.preview(null); }
     vehicle.holdSim(false);
-    if (beacon) beacon.show(false); hoopSet(0, 0, 0, 1, false);
+    checkpoint.hide();
     R = null;
   }
   function stop() {
@@ -339,7 +306,7 @@ export function createRaces(X) {
   }
 
   function update(dt, allowed) {
-    if (!beacon) { beacon = X.makeBeacon('#5ac8ff', 9); beacon.beam.scale.set(BEAM_W, 1, BEAM_W); }
+    checkpoint.prepare();
     if (R) { raceUpdate(dt); return null; }
     if (!allowed) { if (stage) stageDown(); startRing.show(false); return null; }
     // stage the nearest race that is in range (the night race only after dark)

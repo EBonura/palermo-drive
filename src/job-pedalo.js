@@ -22,9 +22,9 @@
 import { createMissionSlot } from './event-calls.js';
 import { randomBetween } from './rng.js';
 import { clamp } from './math.js';
-import { createRacingLine } from './route-guide.js';
+import { advanceRaceRival, completeRace, createRacingLine, createRacePhases, updateRacePosition } from './route-guide.js';
 import * as THREE from 'three';
-import { formatClock, showRaceResult } from './hud.js';
+import { createRaceCheckpoint, formatClock } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SEA_Y } from './sea.js';
 import { SPEED_SCALE as SS } from './vehicles/vehicle.js';
@@ -44,7 +44,6 @@ const BUILD_R = 600, DROP_R = 700, JOIN_R = 16, RING_SHOW = 180;
 const P0 = [0, 30], BUOYS = [[-60, 140], [-80, 260], [20, 330], [110, 250], [90, 130]].map(b => [b[0] * 1.9, b[1] * 1.9]), FIN = [20, 25], PASS = 3.5;   // PASS: metres the racing line keeps inside each buoy
 const PRIZE = [55, 24, 10];                                     // euro for first, second, third, times PAY_X (RACES: 60 to 80 for 1.9 km of road, this is about 1.4 km of water)
 const VMAX = 23;                                                // m/s of the fastest rival (21 let a clean driver win by a quarter of a minute: no race) at SPEED_SCALE 1.5 (measured: the lapa on its floats holds 25 m/s there); scaled by SS / 1.5
-const HOOP_R = 6.5, HOOP_NEAR = 150, HOOP_FULL = 95, BEAM_W = 0.35;
 const COLS = ['#d8352a', '#f2c230', '#2f6fd0', '#f4f1ea'], BUOY_COLS = ['#f2a21a', '#e8e4d6'], NEXT_COL = '#ff4fa3';
 
 // ---------------------------------------------------------------------------------------------------- the model
@@ -137,7 +136,7 @@ export default function setup(X) {
   slot.marker = X.addMarker(START[0], START[1], '#5ac8ff', 5);   // a pin on the minimap, like the landfill's
 
   // ---- the boats: ten of them, built near Mondello only
-  let mats = null, geoA = null, geoB = null, geoBuoy = null, meshes = null, buoyMesh = null, built = false, ring = null, hoop = null, beacon = null;
+  let mats = null, geoA = null, geoB = null, geoBuoy = null, meshes = null, buoyMesh = null, built = false, ring = null;
   const boats = [], racers = [];
   let clk = 0, stopT = 0, dbgT = 0, dbgDone = false, dbgGo = 0, R = null;
   const night = () => X.isNight() && !DBG;
@@ -162,7 +161,7 @@ export default function setup(X) {
     BUOYS.forEach((b, i) => { buoyMesh.count = i + 1; setCol(buoyMesh, i, BUOY_COLS[i % 2]); _p.set(buoyW[i][0], SEA_Y + 0.1, buoyW[i][1]); buoyMesh.setMatrixAt(i, _m.compose(_p, _q.identity(), _s.setScalar(2.2))); });
     buoyMesh.instanceMatrix.needsUpdate = true;
     gridIdle();
-    if (!beacon) { beacon = X.makeBeacon('#5ac8ff', 9); beacon.beam.scale.set(BEAM_W, 1, BEAM_W); beacon.show(false); }
+    checkpoint.prepare(true);
     if (!ring) { ring = X.makeBeacon('#5ac8ff', 14); ring.beam.scale.set(0.25, 1, 0.25); ring.set(START[0], START[1]); ring.show(false); }
     built = true;
   }
@@ -198,22 +197,6 @@ export default function setup(X) {
     meshes[0].instanceMatrix.needsUpdate = true; meshes[1].instanceMatrix.needsUpdate = true;
   }
 
-  // ---- the next buoy's sign: a half hoop standing on the water across the line, the pillar of light while it is far (the same sign as src/races.js)
-  function hoopSet(x, z, tx, tz, on) {
-    const k = on ? clamp((HOOP_NEAR - Math.hypot(car.x - x, car.z - z)) / (HOOP_NEAR - HOOP_FULL), 0, 1) : 0;
-    if (beacon) { beacon.beam.visible = k < 1; const w = BEAM_W * (1 - k) + 0.001; beacon.beam.scale.set(w, 1, w); }
-    if (!hoop) {
-      if (!k) return;
-      const mt = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, toneMapped: false, fog: false });
-      hoop = { g: new THREE.Group(), tube: mt('#5ac8ff'), core: mt('#ffffff') };
-      hoop.g.add(new THREE.Mesh(new THREE.TorusGeometry(HOOP_R, 0.5, 8, 40, Math.PI), hoop.tube), new THREE.Mesh(new THREE.TorusGeometry(HOOP_R, 0.2, 6, 40, Math.PI), hoop.core));
-      scene.add(hoop.g);
-    }
-    hoop.g.visible = k > 0; if (!k) return;
-    hoop.g.position.set(x, SEA_Y - 0.2, z); hoop.g.rotation.y = Math.atan2(tx, tz); hoop.g.scale.setScalar(0.7 + 0.3 * k);
-    hoop.tube.opacity = 0.8 * k; hoop.core.opacity = 0.95 * k;
-  }
-
   // ---- the race
   const floatY = () => SEA_Y + 0.1 - X.groundAt(car.x, car.z);
   function start(s) {
@@ -246,51 +229,40 @@ export default function setup(X) {
     if (S.state === 'prep') { hud.set({ label: T('Pedalò', 'Pedalò'), title: T('Nta l’acqua', 'Into the water'), sub: '', time: '', frac: null, target: null }); return; }
     S.t += dt;
     if (S.state === 'count') { car.wet = 1; car.lift = floatY(); }   // held for the countdown: the lapa already sits on the water
-    const ps = path.project(car.x, car.z, Math.max(0, S.prevS), 70, 80);
-    if (ps >= 0) { S.total += ps - S.prevS; S.prevS = ps; }
-    if (S.state === 'count') {
-      const n = 3 - Math.floor(S.t - 0.3);
-      if (S.t > 0.3 && n !== S.lastCount) { S.lastCount = n; if (n > 0) hud.count(String(n), T('Pronti', 'Ready')); }
-      rivals(dt, false);
-      if (S.t >= 3.3) { S.state = 'race'; S.t = 0; vehicle.holdSim(false); hud.count(T('VIA!', 'GO!')); }
-    } else {
-      rivals(dt, true);
-      if (S.state === 'race') {
-        let rank = 1; for (const b of racers) if (b.done || b.total > S.total) rank++; S.rank = rank;
-        while (S.cpi < BUOYS.length && S.total >= cps[S.cpi]) { hud.toast(T('Boa ', 'Buoy ') + (S.cpi + 1) + '/' + BUOYS.length, formatClock(S.t, true)); S.cpi++; markNext(S.cpi < BUOYS.length ? S.cpi : -1); }
-        if (S.total >= path.L - 6 || (S.cpi >= BUOYS.length && Math.hypot(car.x - path.x[path.N - 1], car.z - path.z[path.N - 1]) < 16)) endRace(true); else if (S.t > 50 + path.L / 6) endRace(false);
-      } else if (S.state === 'finish') { S.resultT -= dt; if (S.resultT <= 0) leave(); }
-    }
-    // the card: position and what is left, set every frame, its text a few times a second; the sign stands on the next buoy, then on the finish
-    const ci = Math.min(S.cpi, BUOYS.length), a = path.at(cps[ci]), tx = a.tx, tz = a.tz, px = ci < BUOYS.length ? buoyW[ci][0] : a.x, pz = ci < BUOYS.length ? buoyW[ci][1] : a.z;
-    if ((S.hudT -= dt) <= 0 && S.state !== 'finish') {
-      S.hudT = 0.1;
-      S.hudO = { label: T('Cuoisa ri pedalò', 'Pedalò race'), title: S.state === 'count' ? '' : S.rank + ' / ' + (racers.length + 1), sub: Math.round(Math.max(0, path.L - S.total)) + ' m', time: S.state === 'race' ? formatClock(S.t, true) : '', frac: clamp(S.total / path.L, 0, 1), target: { x: px, z: pz } };
-    }
-    if (S.hudO) { hud.set(S.hudO); if (S.hudO.target) { S.hudO.target.x = px; S.hudO.target.z = pz; X.aim(px, pz, S.state === 'race'); beacon.set(px, pz); beacon.show(S.state === 'race'); hoopSet(px, pz, tx, tz, S.state === 'race'); } }
+    updateRacePosition(S, path, car, Math.max(0, S.prevS), 80);
+    updatePhase(S, dt, racers);
+    const ci = Math.min(S.cpi, BUOYS.length), a = path.at(cps[ci]);
+    const buoy = buoyW[ci];
+    checkpoint.render(S, dt, buoy ? buoy[0] : a.x, buoy ? buoy[1] : a.z, a.tx, a.tz);
   }
+  const updatePhase = createRacePhases(X, {
+    moveRivals: rivals, leave,
+    checkFinish(S) {
+      while (S.cpi < BUOYS.length && S.total >= cps[S.cpi]) {
+        hud.toast(T('Boa ', 'Buoy ') + (S.cpi + 1) + '/' + BUOYS.length, formatClock(S.t, true));
+        S.cpi++;
+        markNext(S.cpi < BUOYS.length ? S.cpi : -1);
+      }
+      if (S.total >= path.L - 6 || (S.cpi >= BUOYS.length && Math.hypot(car.x - path.x[path.N - 1], car.z - path.z[path.N - 1]) < 16)) endRace(true);
+      else if (S.t > 50 + path.L / 6) endRace(false);
+    },
+  });
+  const raceLabel = () => T('Cuoisa ri pedalò', 'Pedalò race');
+  const checkpoint = createRaceCheckpoint(THREE, X, () => SEA_Y, S => ({
+    label: raceLabel(), title: S.state === 'count' ? '' : S.rank + ' / ' + (racers.length + 1), length: path.L,
+  }));
+
   function rivals(dt, go) {
     for (const b of racers) {
-      if (go) {
-        if (!b.done) {
-          const gap = b.total - R.total, rub = gap < -60 ? 1.08 : gap > 70 ? 0.93 : 1, vt = b.vmax * rub * (0.96 + 0.04 * Math.sin(R.t * 0.8 + b.wob));
-          b.v += clamp(vt - b.v, -6 * SS * dt, 3.2 * SS * dt); b.total += b.v * dt; b.s = b.total;
-          if (b.total >= path.L - 6) b.done = true;
-        } else { b.v = Math.max(0, b.v - 3 * dt); b.total += b.v * dt; b.s = b.total; }
-      } else b.v = 0;
+      advanceRaceRival(b, R, dt, go, path.L - 6, 3.2 * SS, 6 * SS, 3);
       const lat = b.lat + Math.sin(R.t * 0.5 + b.wob) * 0.5 * Math.min(1, b.v / 6), a = path.at(b.s);
       b.x = a.x - a.tz * lat; b.z = a.z + a.tx * lat; b.yaw = Math.atan2(a.tx, a.tz);
     }
   }
   function endRace(finished) {
-    const S = R; S.state = 'finish'; S.resultT = 6; X.setPhase('finish');
-    const ahead = racers.filter(b => b.done).length;
-    S.place = finished ? ahead + 1 : racers.length + 1;
-    S.prize = finished ? (PRIZE[S.place - 1] || 0) * PAY_X : 0;
-    if (S.prize > 0) { vehicle.garage.credit(S.prize); car.floats = true; }   // the wallet, as the land races do (it is not a fare); the credit makes the Garage re-read the saved look, which drops the floats at once
-    X.addRaceResult('pedalo', finished && S.place === 1);
-    showRaceResult(S, T('Cuoisa ri pedalò', 'Pedalò race'), finished, T, hud);
-    beacon.show(false); hoopSet(0, 0, 0, 1, false); markNext(-1);
+    completeRace(X, R, finished, racers, PRIZE, PAY_X, 'pedalo', raceLabel, () => { car.floats = true; });
+    checkpoint.hide();
+    markNext(-1);
   }
   async function leave() {   // back to the sand with the lapa as it was
     const S = R; if (!S || S.leaving) return; S.leaving = true;
@@ -303,7 +275,7 @@ export default function setup(X) {
     if (isWater(car.x, car.z)) vehicle.teleport(START[0], START[1], TH0);
     car.floats = S.was; car.wet = 0;
     vehicle.holdSim(false); vehicle.lockSwap(false); if (S.preview) vehicle.preview(null);
-    if (beacon) { beacon.show(false); hoopSet(0, 0, 0, 1, false); }
+    checkpoint.hide();
     if (built) { markNext(-1); gridIdle(); }
   }
   function stop() { if (R) { restore(); R = null; } stopT = 0; }
