@@ -138,6 +138,11 @@ for (const model of allModels) {
   // Pedaling while moving rotates crankset
   bike.pose({ distance: 0.5, dt: 0.1, speed: 5.0, steer: 0.1, leanAngle: 0.05, pedaling: true });
   const afterPedal = bike.crankset.rotation.x;
+  assert.ok(bike.pedals.left && bike.pedals.right, 'Both pedals must be available to rider animation');
+  close(bike.pedals.left.rotation.x, -afterPedal);
+  close(bike.pedals.right.rotation.x, -afterPedal);
+  close(bike.pedals.left.position.y, -bike.pedals.right.position.y);
+  assert.ok(bike.frontWheel.getObjectByName('spokes').isInstancedMesh, 'Spokes should share a draw call');
   assert.ok(Math.abs(afterPedal) > 0.1, 'Crankset should rotate when pedaling at speed > 0.1');
 
   // Coasting while moving: wheels spin, crankset holds steady!
@@ -150,6 +155,20 @@ for (const model of allModels) {
   bike.pose({ distance: 0.005, dt: 0.1, speed: 0.05, steer: 0, leanAngle: 0, pedaling: true });
   assert.equal(bike.crankset.rotation.x, afterPedal, 'Crankset must stay stationary when speed <= 0.1');
 
+  bike.dispose();
+}
+
+// Brake rotors spin with their wheel, but calipers belong to the steering fork or frame.
+{
+  const bike = buildTwoWheeler('sport-moto');
+  const frontCaliper = bike.fork.getObjectByName('frontBrakeCaliper');
+  const rearCaliper = bike.lean.getObjectByName('rearBrakeCaliper');
+  assert.equal(frontCaliper.parent, bike.fork);
+  assert.equal(rearCaliper.parent, bike.lean);
+  bike.pose({ distance: 1, speed: 5, steer: 0.2 });
+  assert.notEqual(bike.frontWheel.rotation.x, 0);
+  assert.equal(frontCaliper.rotation.x, 0);
+  assert.equal(rearCaliper.rotation.x, 0);
   bike.dispose();
 }
 

@@ -169,12 +169,18 @@ function buildWheel(ctx, wheelGroup, model, isFront) {
       addCyl(wheelGroup, r * 0.28, r * 0.28, 0.006, 12, mats.chrome, [w * 0.55, 0, 0], [0, 0, PI / 2]);
     }
 
-    // Wire spokes
+    // One instanced draw per wheel keeps the fine wire spokes inexpensive.
     const spokeCount = 8;
+    const spokeGeometry = ctx.trackGeo(new THREE.BoxGeometry(0.004, 0.004, (majorR - tireTube * 0.8) * 2));
+    const spokes = new THREE.InstancedMesh(spokeGeometry, mats.chrome, spokeCount);
+    const spokeTransform = new THREE.Object3D();
     for (let i = 0; i < spokeCount; i++) {
-      const a = (i / spokeCount) * PI;
-      addBox(wheelGroup, 0.004, 0.004, (majorR - tireTube * 0.8) * 2, mats.chrome, [0, 0, 0], [a, 0, 0]);
+      spokeTransform.rotation.x = (i / spokeCount) * PI;
+      spokeTransform.updateMatrix();
+      spokes.setMatrixAt(i, spokeTransform.matrix);
     }
+    spokes.name = 'spokes';
+    wheelGroup.add(spokes);
     // Hub
     addCyl(wheelGroup, 0.022, 0.022, w * 1.4, 10, mats.alloy, [0, 0, 0], [0, 0, PI / 2]);
     return;
@@ -580,9 +586,23 @@ function buildBicycle(ctx, rig, model) {
   // Left crank arm down, right crank arm up
   const crankLen = 0.16;
   addBox(crankset, 0.014, crankLen, 0.022, mats.alloy, [0.05, -crankLen / 2, 0]);
-  addBox(crankset, 0.085, 0.018, 0.068, mats.dark, [0.095, -crankLen, 0]);
+  const leftPedal = new THREE.Group();
+  leftPedal.name = 'leftPedal';
+  leftPedal.position.set(0.095, -crankLen, 0);
+  crankset.add(leftPedal);
+  addBox(leftPedal, 0.085, 0.018, 0.068, mats.dark);
   addBox(crankset, 0.014, crankLen, 0.022, mats.alloy, [-0.05, crankLen / 2, 0]);
-  addBox(crankset, 0.085, 0.018, 0.068, mats.dark, [-0.095, crankLen, 0]);
+  const rightPedal = new THREE.Group();
+  rightPedal.name = 'rightPedal';
+  rightPedal.position.set(-0.095, crankLen, 0);
+  crankset.add(rightPedal);
+  addBox(rightPedal, 0.085, 0.018, 0.068, mats.dark);
+  rig.pedals = { left: leftPedal, right: rightPedal };
+
+  // Brake controls and cable hint follow the steered handlebar.
+  for (const side of [-1, 1]) {
+    addTube(handlebar, [side * (halfBarW - 0.08), 0, 0.01], [side * (halfBarW - 0.04), -0.035, -0.08], 0.005, mats.alloy, 6);
+  }
 }
 
 function buildEScooter(ctx, rig, model) {
@@ -648,6 +668,9 @@ function buildEScooter(ctx, rig, model) {
   addTube(handlebar, [-halfBarW, 0, 0], [halfBarW, 0, 0], 0.013, mats.dark);
   addCyl(handlebar, 0.018, 0.018, 0.10, 8, mats.rubber, [halfBarW - 0.045, 0, 0], [0, 0, PI / 2]);
   addCyl(handlebar, 0.018, 0.018, 0.10, 8, mats.rubber, [-halfBarW + 0.045, 0, 0], [0, 0, PI / 2]);
+  addTube(handlebar, [halfBarW - 0.07, 0, 0], [halfBarW - 0.03, -0.025, -0.08], 0.005, mats.alloy, 6);
+  // Folded kickstand is kept clear of the ground while riding.
+  addTube(lean, [-deckW * 0.45, deckY - 0.02, -0.12], [-deckW * 0.45, deckY - 0.03, -0.28], 0.006, mats.dark, 6);
 
   // Headlight on stem head
   addBox(handlebar, 0.045, 0.028, 0.03, mats.headlight, [0, -0.01, 0.03]);
@@ -669,8 +692,9 @@ function computeStats(root) {
     if (!node.isMesh || !node.geometry) return;
     const pos = node.geometry.attributes?.position;
     if (!pos) return;
-    vertices += pos.count;
-    triangles += node.geometry.index ? node.geometry.index.count / 3 : pos.count / 3;
+    const instances = node.isInstancedMesh ? node.count : 1;
+    vertices += pos.count * instances;
+    triangles += (node.geometry.index ? node.geometry.index.count / 3 : pos.count / 3) * instances;
   });
   return { triangles: Math.round(triangles), vertices };
 }
@@ -716,10 +740,24 @@ export function buildTwoWheeler(modelId, options = {}) {
     lean.add(crankset);
   }
 
-  const rigGroups = { root, lean, fork, handlebar, frontWheel, rearWheel, crankset };
+  const rigGroups = { root, lean, fork, handlebar, frontWheel, rearWheel, crankset, pedals: null };
 
   buildWheel(ctx, frontWheel, model, true);
   buildWheel(ctx, rearWheel, model, false);
+
+  // Rotors are children of the wheels; calipers stay on the steered fork/frame.
+  if (model.category === 'motorcycle' || model.category === 'scooter' || model.id === 'mountain-bike') {
+    const x = model.wheelWidth * (model.id === 'mountain-bike' ? 0.58 : 0.52);
+    const size = model.wheelRadius * 0.18;
+    const caliper = ctx.addBox(fork, 0.025, size, size * 0.85, ctx.mats.dark,
+      [x, model.wheelRadius + model.wheelRadius * 0.28, 0]);
+    caliper.name = 'frontBrakeCaliper';
+    if (model.category === 'motorcycle') {
+      const rearCaliper = ctx.addBox(lean, 0.025, size, size * 0.85, ctx.mats.dark,
+        [x, model.wheelRadius + model.wheelRadius * 0.28, -model.wheelbase / 2]);
+      rearCaliper.name = 'rearBrakeCaliper';
+    }
+  }
 
   if (model.category === 'scooter') {
     buildScooter(ctx, rigGroups, model);
@@ -757,12 +795,17 @@ export function buildTwoWheeler(modelId, options = {}) {
       const crankTravel = travel !== 0 ? travel : speed * dt;
       crankSpin = advanceWheelSpin(crankSpin, crankTravel, model.wheelRadius * 1.6);
       crankset.rotation.x = crankSpin;
+      rigGroups.pedals.left.rotation.x = -crankSpin;
+      rigGroups.pedals.right.rotation.x = -crankSpin;
     }
   }
 
   function dispose() {
     if (disposed) return;
     disposed = true;
+    root.traverse(node => {
+      if (node.isInstancedMesh) node.dispose();
+    });
     for (const geo of ctx.geometries) geo.dispose();
     for (const mat of ctx.materials) mat.dispose();
     ctx.geometries.clear();
@@ -778,6 +821,7 @@ export function buildTwoWheeler(modelId, options = {}) {
     frontWheel,
     rearWheel,
     crankset,
+    pedals: rigGroups.pedals,
     capabilities: model.capabilities,
     riderAnchors: model.riderAnchors,
     posture: model.posture,

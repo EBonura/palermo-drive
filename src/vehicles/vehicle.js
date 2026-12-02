@@ -21,7 +21,7 @@ import { clamp, smoothstep as sstep } from '../math.js';
 import { advanceWheelSpin } from './wheel-motion.js';
 import { tickShared } from './vehicle-art.js';
 import { buildVehicleModel, buildLocalRig, repaint, geoKey } from './vehicle-models.js';
-import { buildTwoWheeler, getTwoWheelerDrivingProfile } from './two-wheel-builder.js';
+import { buildTwoWheeler, getTwoWheelerDrivingProfile, getTwoWheelModel } from './two-wheel-builder.js';
 import { attachDecalToTarget, generateVehicleAppearance } from './appearance-engine.js';
 import { createVehicleAudio } from './vehicle-audio.js';
 import { MOVING_PART_PROFILES, computeAckermannAngles, createMovingPartsController, createVehicleLightingController } from './moving-parts.js';
@@ -62,7 +62,7 @@ export function createVehicle(env) {
   // ---------- the rig: the vehicle model currently driven (rebuilt when the vehicle or a geometry part changes) ----------
   // rig.root (world position and yaw) > lean (tips or banks) > tilt (pitch, roll) > [driver, bar, wheels, parts]. See vehicle-models.js.
   let rig = null, curLook = null, savedLook = null, previewing = false, vehicleVisible = true, streetVisual = null, streetData = null, parkedPose = null;
-  let twoWheelerRig = null, twoWheelerModelId = null, twoWheelerProfile = null;
+  let twoWheelerRig = null, twoWheelerModelId = null, twoWheelerProfile = null, twoWheelerOptions = null;
   const attachedDecals = [];
   let activePlateMat = null, activePlateTex = null;
   function clearAttachedDecals() {
@@ -127,8 +127,10 @@ export function createVehicle(env) {
     twoWheelerRig = null;
     twoWheelerModelId = null;
     twoWheelerProfile = null;
+    twoWheelerOptions = null;
     car.capabilities = null;
     car.riderPosture = null;
+    if (curLook) applyPreset(curLook.type);
     applyVehicleVisibility();
     return true;
   }
@@ -141,6 +143,15 @@ export function createVehicle(env) {
     twoWheelerRig = tw;
     twoWheelerModelId = modelId;
     twoWheelerProfile = profile;
+    twoWheelerOptions = { ...options };
+    const model = getTwoWheelModel(modelId);
+    T.nG = 1; T.cvt = true;
+    T.gearV = [0, profile.maxSpeed * SS];
+    T.gearA = [0, profile.accel * SS];
+    T.brake = profile.brake * SS;
+    T.lock = profile.maxSteer;
+    T.L = model.wheelbase; T.AXLE = model.wheelbase * 0.5;
+    car.gear = 1;
     scene.add(tw.root);
     if (rig?.root) {
       tw.root.position.copy(rig.root.position);
@@ -1341,8 +1352,9 @@ export function createVehicle(env) {
   let parkedId = 1, activeVehicleId = 1;
   api.activeVehicleId = () => activeVehicleId;
   api.getDimensions = (out = {}) => {
-    out.length = streetData?.length || rig?.A?.len || 3.2;
-    out.width = streetData?.width || Math.max(1, (rig?.A?.track || 0.7) * 2.2);
+    const model = twoWheelerModelId && getTwoWheelModel(twoWheelerModelId);
+    out.length = model?.dimensions[2] || streetData?.length || rig?.A?.len || 3.2;
+    out.width = model?.dimensions[0] || streetData?.width || Math.max(1, (rig?.A?.track || 0.7) * 2.2);
     return out;
   };
   api.streetInfo = () => streetData ? { id: activeVehicleId, model: streetData.model, color: streetData.color?.getHex?.() ?? null, ...api.getDimensions() } : null;
@@ -1350,7 +1362,10 @@ export function createVehicle(env) {
   api.detachParked = pose => {
     const look = cleanLook(curLook), data = streetData;
     let root, parkedRig = null, ownedGeometries = [];
-    if (streetVisual) {
+    const twoWheeler = twoWheelerModelId ? { modelId: twoWheelerModelId, options: { ...twoWheelerOptions } } : null;
+    if (twoWheeler) {
+      parkedRig = buildTwoWheeler(twoWheeler.modelId, twoWheeler.options); root = parkedRig.root;
+    } else if (streetVisual) {
       root = new THREE.Group();
       for (const child of streetVisual.children) root.add(child.clone(true));
       const originals = streetVisual.userData.ownedGeometries || [];
@@ -1363,7 +1378,7 @@ export function createVehicle(env) {
     root.position.set(pose.x, pose.y ?? groundY(pose.x, pose.z), pose.z); root.rotation.y = pose.th;
     root.visible = true; scene.add(root);
     const dimensions = api.getDimensions();
-    return { id: activeVehicleId, root, rig: parkedRig, ownedGeometries, look, streetData: data, appearance: car.appearance, stripped, pose: { ...pose }, ...dimensions };
+    return { id: activeVehicleId, root, rig: parkedRig, ownedGeometries, look, streetData: data, twoWheeler, appearance: car.appearance, stripped, pose: { ...pose }, ...dimensions };
   };
   api.disposeParked = record => {
     if (!record?.root) return;
@@ -1379,6 +1394,7 @@ export function createVehicle(env) {
     const look = record.look, data = record.streetData, appearance = record.appearance || null;
     previewing = false; stripped = record.stripped; garage.setVehicle(look.type); mount(look);
     setStreetVisual(data); parkedPose = null;
+    if (record.twoWheeler) mountTwoWheeler(record.twoWheeler.modelId, record.twoWheeler.options);
     if (appearance) applyVehicleAppearance(appearance);
     activeVehicleId = record.id;
     api.disposeParked(record); applyVehicleVisibility();
@@ -1404,6 +1420,13 @@ export function createVehicle(env) {
     setStreetVisual(street);
     applyVehicleAppearance(nextAppearance);
     applyVehicleVisibility();
+    return true;
+  };
+  api.takeTwoWheeler = record => {
+    if (!getTwoWheelModel(record?.modelId)) return false;
+    if (!api.takeStreetVehicle('motorino')) return false;
+    mountTwoWheeler(record.modelId, record.options);
+    applyVehicleAppearance(record.appearance || null);
     return true;
   };
   // used by src/vehicle-events.js (the ZEN gag and the night race)

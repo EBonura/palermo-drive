@@ -21,6 +21,7 @@ import { driver } from './vehicles/driver.js';
 import { setupUI } from './ui.js';
 import { setupGamepad } from './gamepad.js';   // a controller drives and navigates everything (src/gamepad.js)
 import { createTraffic } from './traffic.js';
+import { createParkedTwoWheelers } from './vehicles/parked-two-wheelers.js';
 import { footBox, collideFootTraffic, FOOT_RADIUS } from './foot-collisions.js';
 import { createVehiclePrompt } from './vehicles/vehicle-prompt.js';
 import { createInteractionEngine } from './interaction-engine.js';
@@ -247,6 +248,9 @@ function collideDrivenWithAbandoned() {
 let abandonedCleanupAt = 0;
 const INTERACTION_REACH = 1.65, INTERACTION_KEEP = 1.95;
 const nearbyParkedVehicles = [];
+const nearbyTwoWheelers = [];
+const parkedTwoWheelers = createParkedTwoWheelers(scene, parked);
+let twoWheelerRefreshAt = 0;
 function insideVehicle(x, z, v, margin = 0) {
   const p = v.pose || v, h = p.th ?? p.rot ?? p.h ?? 0, c = Math.cos(h), s = Math.sin(h);
   const dx = x - p.x, dz = z - p.z, lx = dx * c - dz * s, lz = dx * s + dz * c;
@@ -263,7 +267,7 @@ function clearVehicleApproach(x, z, target, kind) {
     p.x = car.x + dx * i / steps; p.z = car.z + dz * i / steps;
     const level = hooks.level?.(p.x, p.z, approachY + 0.3);
     p.footY = Number.isFinite(level) ? level : groundY(p.x, p.z);
-    if (propsApi.collideFoot?.(p, radius, true, kind === 'parked' ? target : null)) return false;
+    if (propsApi.collideFoot?.(p, radius, true, kind === 'parked' ? target : kind === 'twoWheeler' ? target.source : null)) return false;
     if (collideFootTraffic(p, traffic.vehicles, radius, true, traffic.vehicleY, target)) return false;
     for (const v of abandonedVehicles) {
       if (v === target || !v.root) continue;
@@ -503,6 +507,8 @@ function closestStealableVehicle(preferred = null) {
     consider('parked', v, v, (v.sp.L || 3.5) * (v.s || 1), (v.sp.W || 1.6) * (v.s || 1));
   }
   for (const v of traffic.vehicles) if (!v.dead && !v.fly && v.ty && Math.abs(v.v || 0) < 4) consider('traffic', v, v, v.ty.L, v.ty.W);
+  const tn = parkedTwoWheelers.near(car.x, car.z, 9, nearbyTwoWheelers);
+  for (let i = 0; i < tn; i++) { const v = nearbyTwoWheelers[i]; consider('twoWheeler', v, v.pose, v.length, v.width); }
   for (const v of abandonedVehicles) if (v.root) consider('abandoned', v, v.pose, v.length, v.width);
   return best;
 }
@@ -577,12 +583,13 @@ function stealNearbyCar() {
   if (!expected) return false;
   const target = closestStealableVehicle(expected);
   if (!target || target.kind !== expected.kind || target.vehicle !== expected.vehicle) return false;
-  const v = target.vehicle, street = target.kind === 'abandoned' ? null : target.kind === 'parked' ? parked.take(v) : traffic.takeVehicle(v);
+  const v = target.vehicle, street = target.kind === 'abandoned' ? null : target.kind === 'parked' ? parked.take(v) : target.kind === 'twoWheeler' ? parkedTwoWheelers.take(v) : traffic.takeVehicle(v);
   if (target.kind !== 'abandoned' && !street) return false;
   const old = lastVehiclePose && vehicle.detachParked(lastVehiclePose);
   if (old) { old.abandonedAt = performance.now(); abandonedVehicles.push(old); }
-  const pose = target.kind === 'abandoned' ? v.pose : { x: street.x, z: street.z, y: street.y, deck: street.deck, th: street.rot };
+  const pose = target.kind === 'abandoned' ? v.pose : target.kind === 'twoWheeler' ? street.pose : { x: street.x, z: street.z, y: street.y, deck: street.deck, th: street.rot };
   if (target.kind === 'abandoned') { vehicle.attachParked(v); abandonedVehicles.splice(abandonedVehicles.indexOf(v), 1); }
+  else if (target.kind === 'twoWheeler') vehicle.takeTwoWheeler(street);
   else vehicle.takeStreetVehicle(vehicleTypeForStreetModel(street.model), street);
   car.x = pose.x; car.z = pose.z; car.th = Number.isFinite(pose.th) ? pose.th : car.th;
   car.deck = Number.isFinite(pose.deck) ? pose.deck : 0;
@@ -1051,6 +1058,10 @@ renderer.setAnimationLoop(now => {
 });
 function frame(now) {
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); const away = now - last; last = now; // never negative (headless virtual time)
+  if (game.state === 'play' && now >= twoWheelerRefreshAt) {
+    twoWheelerRefreshAt = now + 500;
+    parkedTwoWheelers.update(car.x, car.z);
+  }
   if (game.garage) { // the Garage: draw its scene and nothing else, so the street is exactly as it was when we come back (the flyover clock is held too)
     if (titleT0 >= 0) titleT0 += Math.max(0, away);
     acc = 0; game.garage.frame(dt, now / 1000);

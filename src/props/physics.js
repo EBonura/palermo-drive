@@ -4,11 +4,14 @@ import { sfx } from '../sfx.js';
 // Parked cars retain their moved or taken state when the source tile is streamed out.
 export const PARKED_MOVED = new Map();
 export const PARKED_TAKEN = new Set();
+// Procedural scooter locations are gameplay approximations, not official parking data.
+const TWO_WHEEL_TAKEN = new Set();
+const twoWheelKey = c => `${Math.round(c.x0 * 10)},${Math.round(c.z0 * 10)}`;
 // The traffic's side (src/traffic.js): parked cars as obstacles beside its lanes, and what happens when a vehicle runs into one.
 //   near(x, z, r, out)  fills `out` (the caller's own scratch array) with the parked cars (standing, not flying) in the grid cells within r and returns how many: car.x, car.z, car.rot (nose direction), car.sp.L / W / m / c
 //   bump(car, nx, nz, pen, rel, vx, vz, mv, quiet)  a vehicle of mass mv overlaps `car` by pen, (nx, nz) pointing from the parked car to the vehicle, closing at rel m/s
 //     with velocity (vx, vz): 0 nothing, 1 the car was pushed (share of the overlap by mass), 2 it was launched (quiet: raises no police chaos)
-export const parked = { near() { return 0; }, bump() { return 0; }, take() { return false; } };
+export const parked = { near() { return 0; }, bump() { return 0; }, take() { return false; }, nearbyScooters() { return 0; }, showScooter() {}, takeScooter() { return false; } };
 
 export const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes a heap number per call; this runs thousands of times per frame
 
@@ -130,6 +133,27 @@ export function makePhysics(env, { THREE, models, specs, scaledModels, playSound
   }
   const moved = new Set();
   const grow = c => { if (!moved.has(c.im)) { moved.add(c.im); c.im.boundingSphere.radius += 60; } dirty.add(c); };   // the mesh's culling sphere has to cover where the car may go
+  parked.nearbyScooters = (x, z, r, out) => {
+    let n = 0;
+    for (let i = Math.floor((x - r) / 8); i <= Math.floor((x + r) / 8); i++) for (let j = Math.floor((z - r) / 8); j <= Math.floor((z + r) / 8); j++) {
+      const list = grid.get(cellIJ(i, j)); if (!list) continue;
+      for (const c of list) if (!c.dead && c.st === 0 && c.sp?.kind === 'scooter' && (c.x - x) ** 2 + (c.z - z) ** 2 <= r * r) out[n++] = c;
+    }
+    out.length = n;
+    return n;
+  };
+  parked.showScooter = (c, visible) => {
+    if (!c?.im || c.dead || c.st !== 0) return false;
+    if (visible) baseMatrix(c, mA); else mA.makeScale(0, 0, 0);
+    c.im.setMatrixAt(c.i, mA); c.im.instanceMatrix.needsUpdate = true;
+    return true;
+  };
+  parked.takeScooter = c => {
+    if (!c?.im || c.dead || c.st !== 0 || c.sp?.kind !== 'scooter') return false;
+    TWO_WHEEL_TAKEN.add(twoWheelKey(c));
+    c.st = 'gone'; gDel(c); mA.makeScale(0, 0, 0); c.im.setMatrixAt(c.i, mA); c.im.instanceMatrix.needsUpdate = true;
+    return true;
+  };
   const touch = c => { if (!moved.has(c.im)) { moved.add(c.im); c.im.boundingSphere.radius += 45; } broken.add(c); c.tb = simT; dirty.add(c); };
 
   // ---- state changes
@@ -496,7 +520,12 @@ export function makePhysics(env, { THREE, models, specs, scaledModels, playSound
   function add(list, meshOf) {
     for (const c of list) {
       c.im = meshOf[c.model + '|' + c.key];
-      if (c.im) { gAdd(c); nColl++; if (c.model === 'hedge' && goneHedge.has(hedgeKey(c))) { c.st = 'gone'; gDel(c); poseInstance(c); } }
+      if (c.im) {
+        gAdd(c); nColl++;
+        if (c.sp?.kind === 'scooter' && TWO_WHEEL_TAKEN.has(twoWheelKey(c))) {
+          c.st = 'gone'; gDel(c); mA.makeScale(0, 0, 0); c.im.setMatrixAt(c.i, mA); c.im.instanceMatrix.needsUpdate = true;
+        } else if (c.model === 'hedge' && goneHedge.has(hedgeKey(c))) { c.st = 'gone'; gDel(c); poseInstance(c); }
+      }
     }
   }
   function remove(list) {
