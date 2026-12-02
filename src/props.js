@@ -159,7 +159,7 @@ const SPECS = {
 const SCALE_R = new Set(Object.keys(vegetationModels));
 
 // Placement weights and colours are shared by all tiles. Runtime rules own the random draws.
-const { districts, roadClasses, treeMixes, palettes, parking } = placement;
+const { districts, roadClasses, treeMixes, palettes, parking, planting } = placement;
 
 // ------------------------------------------------------------------ building index (exact point test + nearest wall)
 function makeIndex(buildings) {
@@ -221,6 +221,16 @@ const CELL_OF = { panda: 100, punto: 100, smart: 100, van: 100 };
 function nearPoint(points, x, z, radius) {
   for (const point of points) if (hyp2(point[0] - x, point[1] - z) < radius) return true;
   return false;
+}
+
+function clippedPlantingArea(path, tile) {
+  const { pts, x0, x1, z0, z1 } = boundedRing(path);
+  if (pts.length < 3) return null;
+  const left = Math.max(x0, tile.x0), right = Math.min(x1, tile.x1);
+  const front = Math.max(z0, tile.z0), back = Math.min(z1, tile.z1);
+  if (right <= left || back <= front) return null;
+  const ratio = Math.min(1, (right - left) * (back - front) / Math.max(1, (x1 - x0) * (z1 - z0)));
+  return { pts, x0: left, x1: right, z0: front, z1: back, area: Math.abs(signedArea(pts)), ratio };
 }
 
 function segmentDistance(x, z, [ax, az, bx, bz]) {
@@ -407,10 +417,8 @@ function* generate(S, BUD) {
   }
   const nearFence = (x, z, r) => {
     for (let ix = Math.floor((x - r) / FC); ix <= Math.floor((x + r) / FC); ix++) for (let iz = Math.floor((z - r) / FC); iz <= Math.floor((z + r) / FC); iz++) {
-      const a = fgrid.get(ix * 4096 + iz); if (!a) continue;
-      for (const g of a) {
-        if (segmentDistance(x, z, g) < r) return true;
-      }
+      const segments = fgrid.get(ix * 4096 + iz);
+      if (segments && nearSegment(segments, x, z, r)) return true;
     }
     return false;
   };
@@ -1075,20 +1083,15 @@ function* generate(S, BUD) {
           const cx = ax + tx * s, cz = az + tz * s;
           if (!inBounds(cx, cz, 10)) continue;
           const jn = nearJunction(cx, cz, 8);
-          for (let side = 0; side < 2; side++) {
+          if (market) for (let side = 0; side < 2; side++) {
             const sg = side ? -1 : 1, nx = rx * sg, nz = rz * sg;
             const e = march(cx, cz, nx, nz, 9, road), e2 = march(cx, cz, -nx, -nz, 9, road);
-            if (e < 1.2) continue;
-            if (market) {
-              if (e + e2 > 3 && rand() < 0.45 && !jn) {
-                const d = e - 1.0, x = cx + nx * d, z = cz + nz * d;
-                if (wallClear(x, z, 0.5) && !occHit(x, z, 1.1)) {
-                  // stalls face the street centre line
-                  put('stall_table', x, groundY(x, z), z, Math.atan2(-nx, -nz)); occAdd(x, z, 1.1); stalls++;
-                  if (rand() < 0.75) put('umbrella', x, groundY(x, z), z, R(0, TAU), 1, C(pick(['#ece4ca', '#e8dfc0', '#2f6b49', '#2f5f93', '#b73a2c', '#d9a62a']))), occAdd(x, z, 1.1);
-                }
-              }
-              continue;
+            if (e < 1.2 || e + e2 <= 3 || rand() >= 0.45 || jn) continue;
+            const d = e - 1.0, x = cx + nx * d, z = cz + nz * d;
+            if (wallClear(x, z, 0.5) && !occHit(x, z, 1.1)) {
+              // Stalls face the street centre line.
+              put('stall_table', x, groundY(x, z), z, Math.atan2(-nx, -nz)); occAdd(x, z, 1.1); stalls++;
+              if (rand() < 0.75) put('umbrella', x, groundY(x, z), z, R(0, TAU), 1, C(pick(['#ece4ca', '#e8dfc0', '#2f6b49', '#2f5f93', '#b73a2c', '#d9a62a']))), occAdd(x, z, 1.1);
             }
           }
           // cassonetti: groups at the kerb every so often
@@ -1422,90 +1425,92 @@ function* generate(S, BUD) {
 
   // ---------- 9. vegetation: parks, green strips, piazza palms
   {
+    function scatterTrees({ pts, x0, x1, z0, z1 }, wanted, attempts, place) {
+      let count = 0;
+      for (let i = 0; count < wanted && i < wanted * attempts; i++) {
+        const x = R(x0, x1), z = R(z0, z1);
+        if (inPoly(pts, x, z) && place(x, z)) count++;
+      }
+      return count;
+    }
+
+    const { green, grove, median, square } = planting;
+    const greenTree = (x, z) => {
+      const { m, t } = treeSpec(x, z);
+      return placeTree(x, z, rand() < green.shrubChance ? 'shrub' : m, 1, t);
+    };
     let n = 0;
     for (const a of S.areas) {
       if (BUD.over()) yield;
-      if (a.k !== 'green') continue;
-      const pts = pairs(a.p); if (pts.length < 3) continue;
-      const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
-      const bx0 = Math.min(...xs), bx1 = Math.max(...xs), bz0 = Math.min(...zs), bz1 = Math.max(...zs);
-      const x0 = Math.max(bx0, S.x0), x1 = Math.min(bx1, S.x1), z0 = Math.max(bz0, S.z0), z1 = Math.min(bz1, S.z1);
-      if (x1 <= x0 || z1 <= z0) continue;
-      const area = Math.abs(signedArea(pts)) * Math.min(1, (x1 - x0) * (z1 - z0) / Math.max(1, (bx1 - bx0) * (bz1 - bz0)));   // the part inside this tile
-      const dens = area > 4000 ? 1 / 220 : 1 / 130;
-      const want = Math.min(90, Math.floor(area * dens * DEN));
-      if (n >= S.treeCap) continue;
-      for (let i = 0, tries = 0; i < want && tries < want * 5; tries++) {
-        const x = R(x0, x1), z = R(z0, z1);
-        if (!inPoly(pts, x, z)) continue;
-        const sp = treeSpec(x, z);
-        if (placeTree(x, z, rand() < 0.08 ? 'shrub' : sp.m, 1, sp.t)) { i++; n++; }
-      }
+      if (a.k !== 'green' || n >= S.treeCap) continue;
+      const bounds = clippedPlantingArea(a.p, S);
+      if (!bounds) continue;
+      const area = bounds.area * bounds.ratio;
+      const density = 1 / green.areaPerTree[area > green.largeArea ? 1 : 0];
+      n += scatterTrees(bounds, Math.min(green.cap, Math.floor(area * density * DEN)), green.attemptsPerTree, greenTree);
     }
     stats.trees_green = n;
-    // n4: groves. The CTR orchards (citrus in the Conca d'Oro) and olive groves, baked as land cover, are planted: one tree per ~100 m2 up to a cap per tile, species from src/species.js
+
+    // Plant the baked citrus orchards and olive groves.
+    const groveTree = (x, z, scale) => {
+      if (road(x, z) || raisedMask(x, z) || paving(x, z)) return false;
+      const { m, t } = treeSpec(x, z);
+      return placeTree(x, z, m, scale, t);
+    };
     let gv = 0;
-    const gvCap = Math.round(300 * DEN);
+    const gvCap = Math.round(grove.tileCap * DEN);
     for (const a of S.areas) {
       if (a.k !== 'orchard' && a.k !== 'olive') continue;
       if (BUD.over()) yield;
       if (gv >= gvCap) break;
-      const pts = pairs(a.p); if (pts.length < 3) continue;
-      const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
-      const bx0 = Math.min(...xs), bx1 = Math.max(...xs), bz0 = Math.min(...zs), bz1 = Math.max(...zs);
-      const x0 = Math.max(bx0, S.x0), x1 = Math.min(bx1, S.x1), z0 = Math.max(bz0, S.z0), z1 = Math.min(bz1, S.z1);
-      if (x1 <= x0 || z1 <= z0) continue;
-      const area = Math.abs(signedArea(pts)) * Math.min(1, (x1 - x0) * (z1 - z0) / Math.max(1, (bx1 - bx0) * (bz1 - bz0)));
-      const want = Math.min(gvCap - gv, Math.floor(area / 100 * DEN));
-      for (let i = 0, tries = 0; i < want && tries < want * 4; tries++) {
-        const x = R(x0, x1), z = R(z0, z1);
-        if (!inPoly(pts, x, z) || road(x, z) || raisedMask(x, z) || paving(x, z)) continue;
-        const sp = treeSpec(x, z);
-        if (placeTree(x, z, sp.m, a.k === 'orchard' ? 1.15 : 0.95, sp.t)) { i++; gv++; }
-      }
+      const bounds = clippedPlantingArea(a.p, S);
+      if (!bounds) continue;
+      const scale = a.k === 'orchard' ? grove.orchardScale : grove.oliveScale;
+      const wanted = Math.min(gvCap - gv, Math.floor(bounds.area * bounds.ratio / grove.areaPerTree * DEN));
+      gv += scatterTrees(bounds, wanted, grove.attemptsPerTree, (x, z) => groveTree(x, z, scale));
     }
     stats.trees_groves = gv;
-    // n4: oleanders on the medians of the avenues (Viale Regione Siciliana, the Libertà, Corso Calatafimi...): the narrow green and verge strips of the street layer beside those roads (the Comune draws Viale Regione Siciliana's median as a verge), one shrub in about 12 m2, now and then a plane tree
-    {
-      const MEDIAN_RE = /Regione Siciliana|Libert|Calatafimi|Corso dei Mille|Strasburgo|Notarbartolo|Viale Lazio|Viale Francia|Viale Campania|Leonardo da Vinci|Viale del Fante/;
-      let mn = 0;
-      for (const poly of S.green) {
-        if (BUD.over()) yield;
-        if (mn >= 220 * DEN) break;
-        const pts = pairs(poly[0]); if (pts.length < 4) continue;
-        let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-        for (const q of pts) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1]; }
-        let per = 0; for (let q = 0; q < pts.length; q++) per += hyp2(pts[(q + 1) % pts.length][0] - pts[q][0], pts[(q + 1) % pts.length][1] - pts[q][1]);
-        const ar = Math.abs(signedArea(pts));
-        if (Math.max(x1 - x0, z1 - z0) < 14 || 2 * ar / Math.max(per, 1) > 9) continue;   // a median is a long strip (mean width under 9 m)
-        const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, nr = nearRoad(cx, cz, 40);
-        if (!nr || !MEDIAN_RE.test(nr.road.n || '')) continue;
-        const want = Math.min(60, Math.floor(ar / 12));
-        for (let i = 0, tries = 0; i < want && tries < want * 5; tries++) {
-          const x = R(x0, x1), z = R(z0, z1);
-          if (!inPoly(pts, x, z) || !S.inBounds(x, z)) continue;
-          if (rand() < 0.08 ? placeTree(x, z, 'plane', 0.8, null) : placeTree(x, z, 'shrub', R(0.9, 1.4), null)) { i++; mn++; }
-        }
+
+    // Green strips beside the main avenues carry oleanders and occasional planes.
+    const MEDIAN_RE = /Regione Siciliana|Libert|Calatafimi|Corso dei Mille|Strasburgo|Notarbartolo|Viale Lazio|Viale Francia|Viale Campania|Leonardo da Vinci|Viale del Fante/;
+    const medianTree = (x, z) => S.inBounds(x, z) && (rand() < median.planeChance
+      ? placeTree(x, z, 'plane', median.planeScale, null)
+      : placeTree(x, z, 'shrub', R(...median.shrubScale), null));
+    let mn = 0;
+    for (const poly of S.green) {
+      if (BUD.over()) yield;
+      if (mn >= median.tileCap * DEN) break;
+      const bounds = boundedRing(poly[0]);
+      const { pts, x0, x1, z0, z1 } = bounds;
+      if (pts.length < 4) continue;
+      let perimeter = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        perimeter += hyp2(b[0] - a[0], b[1] - a[1]);
       }
-      stats.trees_median = mn;
+      const area = Math.abs(signedArea(pts));
+      if (Math.max(x1 - x0, z1 - z0) < median.minimumLength ||
+          2 * area / Math.max(perimeter, 1) > median.maximumMeanWidth) continue;
+      const nr = nearRoad((x0 + x1) / 2, (z0 + z1) / 2, median.roadReach);
+      if (!nr || !MEDIAN_RE.test(nr.road.n || '')) continue;
+      mn += scatterTrees(bounds, Math.min(median.cap, Math.floor(area / median.areaPerTree)), median.attemptsPerTree, medianTree);
     }
-    // piazza palms: big paved squares with only a few trees get a loose ring
+    stats.trees_median = mn;
+
+    // Large paved squares keep their loose ring of trees.
+    const squareTree = (x, z) => {
+      if (nearWall(x, z, square.wallClearance)) return false;
+      const { m, t } = treeSpec(x, z, rand() < square.tallChance ? { kd: 'tall' } : null);
+      return placeTree(x, z, m, 1, t);
+    };
     let pn = 0;
     for (const a of S.areas) {
       if (BUD.over()) yield;
       if (a.k !== 'plaza') continue;
-      const pts = pairs(a.p), area = Math.abs(signedArea(pts));
-      if (area < 1500 || area > 30000) continue;
-      const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
-      const x0 = Math.max(Math.min(...xs), S.x0), x1 = Math.min(Math.max(...xs), S.x1), z0 = Math.max(Math.min(...zs), S.z0), z1 = Math.min(Math.max(...zs), S.z1);
-      if (x1 <= x0 || z1 <= z0) continue;
-      const want = Math.floor(area / 500 * DEN * Math.min(1, (x1 - x0) * (z1 - z0) / Math.max(1, (Math.max(...xs) - Math.min(...xs)) * (Math.max(...zs) - Math.min(...zs)))));
-      for (let i = 0, tries = 0; i < want && tries < want * 12; tries++) {
-        const x = R(x0, x1), z = R(z0, z1);
-        if (!inPoly(pts, x, z) || nearWall(x, z, 3.5)) continue;
-        const sp = treeSpec(x, z, rand() < 0.5 ? { kd: 'tall' } : null);
-        if (placeTree(x, z, sp.m, 1, sp.t)) { i++; pn++; }
-      }
+      const bounds = clippedPlantingArea(a.p, S);
+      if (!bounds || bounds.area < square.areaRange[0] || bounds.area > square.areaRange[1]) continue;
+      const wanted = Math.floor(bounds.area / square.areaPerTree * DEN * bounds.ratio);
+      pn += scatterTrees(bounds, wanted, square.attemptsPerTree, squareTree);
     }
     stats.trees_piazza = pn;
     // street trees: sparse oranges / ficus on wide pavements of the bigger streets

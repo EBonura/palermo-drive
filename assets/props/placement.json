@@ -1,4 +1,48 @@
 {
+  "planting": {
+    "green": {
+      "largeArea": 4000,
+      "areaPerTree": [
+        130,
+        220
+      ],
+      "cap": 90,
+      "attemptsPerTree": 5,
+      "shrubChance": 0.08
+    },
+    "grove": {
+      "areaPerTree": 100,
+      "tileCap": 300,
+      "attemptsPerTree": 4,
+      "orchardScale": 1.15,
+      "oliveScale": 0.95
+    },
+    "median": {
+      "tileCap": 220,
+      "minimumLength": 14,
+      "maximumMeanWidth": 9,
+      "roadReach": 40,
+      "areaPerTree": 12,
+      "cap": 60,
+      "attemptsPerTree": 5,
+      "planeChance": 0.08,
+      "planeScale": 0.8,
+      "shrubScale": [
+        0.9,
+        1.4
+      ]
+    },
+    "square": {
+      "areaRange": [
+        1500,
+        30000
+      ],
+      "areaPerTree": 500,
+      "attemptsPerTree": 12,
+      "wallClearance": 3.5,
+      "tallChance": 0.5
+    }
+  },
   "districts": {
     "wear": {
       "zen": 0.95,
