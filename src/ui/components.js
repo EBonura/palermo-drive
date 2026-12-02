@@ -238,7 +238,8 @@ export class Component {
   setText(text) {
     if (!this.element) return this;
     const target = this.textElement || this.element;
-    target.textContent = text == null ? '' : String(text);
+    const next = text == null ? '' : String(text);
+    if (target.textContent !== next) target.textContent = next;
     return this;
   }
 
