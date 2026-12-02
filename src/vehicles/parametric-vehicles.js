@@ -507,22 +507,20 @@ export function buildParametricWheel(rimProfileId = 'steel-standard', radius = 0
   root.dispose = () => {
     if (disposed) return;
     disposed = true;
-    const geometries = new Set();
-    root.traverse((obj) => {
-      if (obj.isMesh && obj.geometry) {
-        geometries.add(obj.geometry);
-      }
-    });
-    for (const geo of geometries) {
-      geo.dispose();
-    }
-    for (const key of acquiredKeys) {
-      registry.release(key);
-    }
-    acquiredKeys.length = 0;
+    disposeMeshResources(root, registry, acquiredKeys);
   };
 
   return root;
+}
+
+function disposeMeshResources(root, registry, acquiredKeys) {
+  const geometries = new Set();
+  root.traverse((obj) => {
+    if (obj.isMesh && obj.geometry) geometries.add(obj.geometry);
+  });
+  for (const geo of geometries) geo.dispose();
+  for (const key of acquiredKeys) registry.release(key);
+  acquiredKeys.length = 0;
 }
 
 function addLightPair(parent, shape, xOffset, y, z, mat, isRear = false) {
@@ -753,23 +751,21 @@ export function buildParametricCar(familyId, appearance = {}) {
   const roofCenterZ = cabinCenterZ - windshieldLean * 0.5;
   const pillarGeo = new THREE.BoxGeometry(0.065, 1, 0.075);
   const vertical = new THREE.Vector3(0, 1, 0);
-  const makePillar = (name, bottom, top) => {
-    const pillar = new THREE.Mesh(pillarGeo, bodyMat);
-    const span = new THREE.Vector3().subVectors(top, bottom);
-    pillar.name = name;
-    pillar.position.copy(bottom).add(top).multiplyScalar(0.5);
-    pillar.scale.y = span.length() + 0.06;
-    pillar.quaternion.setFromUnitVectors(vertical, span.normalize());
-    body.add(pillar);
-  };
+  const top = new THREE.Vector3();
+  const span = new THREE.Vector3();
   for (const sign of [1, -1]) {
     const side = sign > 0 ? 'L' : 'R';
-    makePillar(`frontPillar_${side}`,
-      new THREE.Vector3(sign * width * 0.44, beltY, cabinFrontZ),
-      new THREE.Vector3(sign * roofW * 0.49, roofY - 0.04, roofCenterZ + roofLen * 0.49));
-    makePillar(`rearPillar_${side}`,
-      new THREE.Vector3(sign * width * 0.44, beltY, cabinRearZ),
-      new THREE.Vector3(sign * roofW * 0.49, roofY - 0.04, roofCenterZ - roofLen * 0.49));
+    for (const end of [1, -1]) {
+      const pillar = new THREE.Mesh(pillarGeo, bodyMat);
+      pillar.name = `${end > 0 ? 'front' : 'rear'}Pillar_${side}`;
+      pillar.position.set(sign * width * 0.44, beltY, end > 0 ? cabinFrontZ : cabinRearZ);
+      top.set(sign * roofW * 0.49, roofY - 0.04, roofCenterZ + end * (roofLen * 0.49));
+      span.subVectors(top, pillar.position);
+      pillar.position.add(top).multiplyScalar(0.5);
+      pillar.scale.y = span.length() + 0.06;
+      pillar.quaternion.setFromUnitVectors(vertical, span.normalize());
+      body.add(pillar);
+    }
   }
 
   // Delivery minivan sliding side door track & panel
@@ -1046,19 +1042,7 @@ export function buildParametricCar(familyId, appearance = {}) {
         wheel.dispose();
       }
     }
-    const geometries = new Set();
-    root.traverse((obj) => {
-      if (obj.isMesh && obj.geometry) {
-        geometries.add(obj.geometry);
-      }
-    });
-    for (const geo of geometries) {
-      geo.dispose();
-    }
-    for (const key of acquiredKeys) {
-      registry.release(key);
-    }
-    acquiredKeys.length = 0;
+    disposeMeshResources(root, registry, acquiredKeys);
     if (ownsRegistry) {
       registry.dispose();
     }
