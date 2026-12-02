@@ -171,6 +171,10 @@ export function createMovingPartsController(partDefs = MOVING_PART_PROFILES.car)
     return part ? smoothstep(part.rawProgress) : 0;
   }
 
+  function getObject(id) {
+    return parts.get(id)?.object3D || null;
+  }
+
   function isAnyAnimating() {
     if (disposed) return false;
     for (const part of parts.values()) {
@@ -198,6 +202,7 @@ export function createMovingPartsController(partDefs = MOVING_PART_PROFILES.car)
     step,
     getState,
     getProgress,
+    getObject,
     isAnyAnimating,
     dispose,
   };

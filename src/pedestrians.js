@@ -39,6 +39,7 @@ import { createPedAtlas } from '../assets/peds/atlas.js';
 import { LK } from '../assets/peds/model.js';
 import { sfx } from './sfx.js';
 import { CHARACTER_ANIMATION_PROFILES, evaluateCharacterAnimation, selectMovementAnimation } from './character-engine.js';
+import { pedestrianPersonalSpacePush } from './player-controller.js';
 
 const animScratch = { profile: 'idle', frameIndex: 0, frame: 0, normalizedPhase: 0 };
 
@@ -788,7 +789,7 @@ export function createPedestrians(env) {
   let agents = [], carSpd = 0;
   function trafficNear(x, z, rad) {
     for (let k = 0; k < agents.length; k++) { const a = agents[k], r = (a.r || 1.2) + rad, dx = a.x - x, dz = a.z - z; if (dx * dx + dz * dz < r * r) return true; }
-    if (carSpd > 2 && (car.x - x) ** 2 + (car.z - z) ** 2 < (rad + 3.5) ** 2) return true;
+    if (!car.onFoot && carSpd > 2 && (car.x - x) ** 2 + (car.z - z) ** 2 < (rad + 3.5) ** 2) return true;
     return false;
   }
   function steer(i, dt10) {
@@ -854,7 +855,7 @@ export function createPedestrians(env) {
   function stepDodgeChecks(dt) {
     // car heading towards a pedestrian: hop out of the way after a short reaction time
     const cvx = car.vx, cvz = car.vz, c2 = cvx * cvx + cvz * cvz;
-    if (c2 < 12) return;
+    if (car.onFoot || c2 < 12) return;
     const cs = Math.sqrt(c2), ux = cvx / cs, uz = cvz / cs;
     for (let i = 0; i < N.n; i++) {
       const st = ST[i]; if (st >= DODGE) continue;
@@ -1094,8 +1095,11 @@ export function createPedestrians(env) {
           if (X[i] > xb && Z[i] < za) apart(i, (a2 ^ b0) & M, dti); if (X[i] > xb) apart(i, (a2 ^ b1) & M, dti); if (X[i] > xb && Z[i] > zb) apart(i, (a2 ^ b2) & M, dti);
         }
         const cdx = X[i] - car.x, cdz = Z[i] - car.z;
-        if (cdx * cdx + cdz * cdz < 16) {
-          // distance to the lapa's centre line (3.2 m long)
+        if (car.onFoot) {
+          const d = hyp2(cdx, cdz), push = pedestrianPersonalSpacePush(d, dti);
+          if (push) pushOut(i, cdx / d, cdz / d, push);
+        } else if (cdx * cdx + cdz * cdz < 16) {
+          // Apply the larger evasive buffer to a driven vehicle, never to a person on foot.
           const al = clamp(cdx * sfx + cdz * sfz, -1.2, 1.2), qx = cdx - sfx * al, qz = cdz - sfz * al, qd = hyp2(qx, qz);
           if (qd < 1.7 && qd > 1e-4) pushOut(i, qx / qd, qz / qd, (1.7 - qd) * (1.5 + carSpd * 0.25) * dti * (carSpd > 0.3 ? 1 : 0.3));
         }

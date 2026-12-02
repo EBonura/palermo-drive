@@ -14,6 +14,9 @@ import { clamp, smoothstep as sstep } from '../math.js';
 import { WET_GRIP } from './vehicle-water.js';
 import { entries } from '../engine/assets/compiled.js';
 import { getPlayerDrivingTuning } from './vehicle-tuning.js';
+import { createCollisionScratch, resolveVehicleWallContact2D } from '../physics/collision-foundation.js';
+
+const _sphereScratch = createCollisionScratch();
 
 const PI = Math.PI;
 const wrap = a => a - 2 * PI * Math.floor((a + PI) / (2 * PI));
@@ -71,26 +74,27 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
   // ---------- the ball against the walls ----------
   // Two probe circles under the footprint (as the bicycle model has), but the response only moves the ball: its sideways bounce is small
   // and the scrape cheap, and the nose is swung to run along the wall, so a glancing hit keeps most of the speed and a head-on hit stops.
-  function collide() {
+  function collide(prevX = car.x, prevZ = car.z) {
     const sn = Math.sin(car.th), cs = Math.cos(car.th);
     let touched = false;
     for (const sgn of [1, -1]) {
       const a = T.AXLE * sgn, cx = car.x + sn * a, cz = car.z + cs * a;
+      const pcx = prevX + sn * a, pcz = prevZ + cs * a;
       let px = 0, pz = 0;
-      walls2d.query(cx - T.R, cz - T.R, cx + T.R, cz + T.R, s => {
+      const minX = Math.min(pcx, cx) - T.R, maxX = Math.max(pcx, cx) + T.R;
+      const minZ = Math.min(pcz, cz) - T.R, maxZ = Math.max(pcz, cz) + T.R;
+      walls2d.query(minX, minZ, maxX, maxZ, s => {
         if (s.lv !== undefined && (Math.abs(S.y - s.lv) > 2.6 || S.air)) return;   // a parapet or tunnel wall on another level (the road under a deck, a car in the air)
         if (car.flying && s.lv === undefined && S.y > (s.top !== undefined ? s.top : groundY((s[0] + s[2]) * 0.5, (s[1] + s[3]) * 0.5) + 4) - 1.2) return;   // a flying lapa clears a wall above its top (a roof, a fence, src/world.js); a roof is walked on 0.9 m under it
-        const [qx, qz] = closestOnSeg(cx + px, cz + pz, s);
-        const dx = cx + px - qx, dz = cz + pz - qz, d = Math.hypot(dx, dz);
-        if (d >= T.R) return;
-        if (s.fn && hooks.breakFence) { const nn = d > 1e-4 ? [dx / d, dz / d] : [0, 0], vs = -(car.vx * nn[0] + car.vz * nn[1]); if (vs > 0 && hooks.breakFence(s, vs, nn[0], nn[1], car)) return; }   // a fence panel: smashed above a speed (src/fences.js)
-        let nx, nz;
-        if (d > 1e-4) { nx = dx / d; nz = dz / d; }
-        else { const ex = s[2] - s[0], ez = s[3] - s[1], el = Math.hypot(ex, ez) || 1; nx = -ez / el; nz = ex / el; }
+        const curCx = cx + px, curCz = cz + pz;
+        if (!resolveVehicleWallContact2D(pcx, pcz, curCx, curCz, T.R, s, _sphereScratch)) return;
+        const nx = _sphereScratch.nx, nz = _sphereScratch.nz, push = _sphereScratch.pen;
+        if (s.fn && hooks.breakFence) { const vs = -(car.vx * nx + car.vz * nz); if (vs > 0 && hooks.breakFence(s, vs, nx, nz, car)) return; }   // a fence panel: smashed above a speed (src/fences.js)
         // a jump bridge (the Ponte Corleone, LANDMARK_ZONES in src/bridges.js): fast enough and fairly square on, the parapet is vaulted and the car flies
         if (s.jump && Math.hypot(car.vx, car.vz) > 11 && -(car.vx * nx + car.vz * nz) > 4.5) { S.air = true; S.fv = 2.5; return; }
-        px += nx * (T.R - d); pz += nz * (T.R - d);
+        px += nx * push; pz += nz * push;
         touched = true;
+        hooks.onContact?.('veh-wall', curCx, S.y, curCz, nx, nz, push);
         const vn = car.vx * nx + car.vz * nz;
         if (vn >= 0) return;
         const j = -(1 + P.e) * vn;
@@ -168,12 +172,13 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
       if (up > 0) { const k = Math.min(1, 14 * dt * clamp(ex / 0.15, 0, 1)); car.vx -= ux * up * k; car.vz -= uz * up * k; }
     }
 
-    // ----- move in sub-steps of at most 0.35 m, then collide -----
-    const v = Math.hypot(car.vx, car.vz), n = Math.min(10, Math.ceil(v * dt / 0.35)), sdt = dt / n;
+    // ----- move in sub-steps of at most 0.28 m, passing previous position for swept anti-tunneling -----
+    const v = Math.hypot(car.vx, car.vz), n = Math.max(1, Math.min(14, Math.ceil(v * dt / 0.28))), sdt = dt / n;
     let touched = false;
     for (let i = 0; i < n; i++) {
+      const ox = car.x, oz = car.z;
       car.x += car.vx * sdt; car.z += car.vz * sdt;
-      if (collide()) touched = true;
+      if (collide(ox, oz)) touched = true;
     }
     car.scrape = touched ? Math.hypot(car.vx, car.vz) : 0;
     sn = Math.sin(car.th); cs = Math.cos(car.th);

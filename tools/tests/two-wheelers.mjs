@@ -11,6 +11,7 @@ registerHooks({
 
 const THREE = await import(threeUrl.href);
 const { advanceWheelSpin } = await import('../../src/vehicles/wheel-motion.js');
+const { getWheelieProfile } = await import('../../src/vehicles/two-wheel-dynamics.js');
 const {
   TWO_WHEEL_MODELS,
   listTwoWheelModels,
@@ -63,10 +64,33 @@ for (const model of allModels) {
   assert.ok(rig.rearWheel.isObject3D);
   assert.equal(rig.posture, expectedPosture[model.category]);
 
+  if (getWheelieProfile(model.id).enabled) {
+    const rear = new THREE.Vector3(), front = new THREE.Vector3();
+    rig.root.updateMatrixWorld(true);
+    rig.rearWheel.getWorldPosition(rear); rig.frontWheel.getWorldPosition(front);
+    const rearY = rear.y, frontY = front.y;
+    rig.pose({ wheelieAngle: getWheelieProfile(model.id).maxAngle * 0.75 });
+    rig.root.updateMatrixWorld(true);
+    rig.rearWheel.getWorldPosition(rear); rig.frontWheel.getWorldPosition(front);
+    close(rear.y, rearY, 1e-5);
+    assert.ok(front.y > frontY + 0.05, `${model.id} raises the front wheel around rear contact`);
+  }
+
   if (model.category === 'bicycle') {
     assert.ok(rig.crankset && rig.crankset.isObject3D, `${model.id} should have a crankset`);
   } else {
     assert.equal(rig.crankset, null, `${model.id} should not have a crankset`);
+  }
+  if (model.category === 'scooter') {
+    for (const name of ['frontIndicatorL', 'frontIndicatorR', 'rearIndicatorL', 'rearIndicatorR']) {
+      const indicator = rig.root.getObjectByName(name);
+      assert.ok(indicator?.isMesh, `${model.id} missing ${name}`);
+      assert.equal(indicator.material.emissive.getHexString(), 'ff8a16');
+    }
+    if (model.id === 'delivery-scooter') {
+      assert.ok(rig.root.getObjectByName('rearIndicatorL').position.z < -model.wheelbase / 2 - 0.27,
+        'Delivery scooter rear indicators should clear the cargo box');
+    }
   }
 
   // Capabilities

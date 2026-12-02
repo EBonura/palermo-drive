@@ -31,7 +31,7 @@ export const LINES = {
   sea: ['Siemu na vaica!'],
 };
 
-export function createAir({ car, keys, groundY, floorAt, roofAt, detailAt, isWater, onEvent }) {
+export function createAir({ car, keys, input, groundY, floorAt, roofAt, detailAt, isWater, onEvent }) {
   const A = { y: 0, vy: 0, rest: false, said: -9 };
   const say = (kind, big) => {
     const now = performance.now() / 1000; if (now - A.said < 2.5) return; A.said = now;
@@ -43,7 +43,7 @@ export function createAir({ car, keys, groundY, floorAt, roofAt, detailAt, isWat
     reset() { off(); A.vy = 0; },
     // once per physics step, before the ball moves; base: the height of the wheels now (the ball's surface)
     step(dt, base) {
-      const fly = !!(keys.KeyF && car.wings);
+      const fly = !!((input ? input.isPressed('fly') : keys.KeyF) && car.wings);
       if (!car.flying) {
         if (!fly) return;
         car.flying = true; A.y = base; A.vy = 3; A.rest = false;

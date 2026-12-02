@@ -43,6 +43,8 @@ carCtrl.bind('frontLeftDoor', doorObj);
 carCtrl.bind('hood', hoodObj);
 
 assert.equal(carCtrl.getState('frontLeftDoor'), 'closed');
+assert.equal(carCtrl.getObject('frontLeftDoor'), doorObj, 'moving component target is available for attached decals');
+assert.equal(carCtrl.getObject('missing'), null);
 assert.equal(carCtrl.getProgress('frontLeftDoor'), 0);
 assert.equal(carCtrl.isAnyAnimating(), false);
 assert.equal(carCtrl.step(0.016), false);

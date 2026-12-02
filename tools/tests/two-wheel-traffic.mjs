@@ -8,15 +8,16 @@ const THREE = await import(threeUrl.href);
 globalThis.location = { search: '' };
 const { buildTwoWheeler, getTwoWheelModel } = await import('../../src/vehicles/two-wheel-builder.js');
 const { buildTwoWheelTrafficGeometry } = await import('../../src/vehicles/two-wheel-traffic.js');
+const { createTwoWheelRiderBatch } = await import('../../src/vehicles/two-wheel-riders.js');
 const { makeMaterial } = await import('../../assets/traffic/models.js');
 
-const ids = ['urban-scooter', 'sport-scooter', 'delivery-scooter', 'naked-moto', 'sport-moto', 'classic-moto'];
-assert.throws(() => buildTwoWheelTrafficGeometry('city-bike'), /Unsupported/);
+const ids = ['urban-scooter', 'sport-scooter', 'delivery-scooter', 'naked-moto', 'sport-moto', 'classic-moto',
+  'city-bike', 'mountain-bike', 'trekking-bike', 'urban-e-scooter', 'commuter-e-scooter'];
 assert.throws(() => buildTwoWheelTrafficGeometry('invalid'), /Unsupported/);
 for (const id of ids) {
   const model = getTwoWheelModel(id), rig = buildTwoWheeler(id), geometry = buildTwoWheelTrafficGeometry(id);
   let triangles = 0;
-  rig.root.traverse(node => { if (node.isMesh) triangles += (node.geometry.index?.count ?? node.geometry.attributes.position.count) / 3; });
+  rig.root.traverse(node => { if (node.isMesh) triangles += (node.geometry.index?.count ?? node.geometry.attributes.position.count) / 3 * (node.isInstancedMesh ? node.count : 1); });
   const count = geometry.attributes.position.count;
   assert.equal(count / 3, triangles, `${id} must retain all source triangles`);
   for (const key of ['normal', 'color', 'tint', 'panelSlot', 'wheelPivot']) assert.equal(geometry.attributes[key].count, count);
@@ -31,7 +32,9 @@ for (const id of ids) {
   }
   assert.deepEqual([...seen].sort(), [0, 1, 2], `${id} needs rear spin, front spin and steering-only vertices`);
   rig.root.updateMatrixWorld(true);
-  for (const [name, expected] of [['frontBrakeCaliper', 2], ...(model.category === 'motorcycle' ? [['rearBrakeCaliper', -1]] : [])]) {
+  const brakeParts = ['scooter', 'motorcycle'].includes(model.category) || model.id === 'mountain-bike'
+    ? [['frontBrakeCaliper', 2], ...(model.category === 'motorcycle' ? [['rearBrakeCaliper', -1]] : [])] : [];
+  for (const [name, expected] of brakeParts) {
     const part = rig.root.getObjectByName(name);
     const vertex = new THREE.Vector3().fromBufferAttribute(part.geometry.getAttribute('position'), 0).applyMatrix4(part.matrixWorld);
     let matched = false;
@@ -49,6 +52,19 @@ for (const id of ids) {
   mesh.dispose(); geometry.dispose(); assert.equal(disposed, 1);
   rig.dispose();
 }
+
+const riderScene = new THREE.Scene(), riderTexture = new THREE.Texture();
+const riders = createTwoWheelRiderBatch(riderScene, riderTexture, 4);
+assert.equal(riders.update([
+  { modelId: 'city-bike', x: 1, y: 2, z: 3, heading: 0, lean: 0.1, color: '#ff0000' },
+  { modelId: 'urban-e-scooter', x: 4, y: 2, z: 6, heading: 1, lean: 0.05, color: '#00ff00' },
+  { modelId: 'urban-scooter', x: 7, y: 2, z: 9, heading: 2, lean: 0.1 },
+  { modelId: 'unknown', x: 0, y: 0, z: 0, heading: 0 },
+], new THREE.Vector3(0, 0, 0)), 3, 'rider sprites should cover pedal, standing, and seated two-wheel categories');
+const riderMatrix = new THREE.Matrix4();
+riders.mesh.getMatrixAt(1, riderMatrix);
+assert.ok(riderMatrix.elements[13] > 2.5, 'standing e-scooter rider should be positioned above its deck');
+riders.dispose(); riderTexture.dispose();
 
 // Test the shader contract itself as well as the geometry markers. Legacy
 // flags 0 and 1 retain spin; flag 2 steers without applying wheel spin.

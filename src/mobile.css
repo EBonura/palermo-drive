@@ -54,6 +54,9 @@ html.pd-bike:not(.pd-on-foot) .tc-steer .p-wheelie { display: flex; left: var(--
 .tc-drive .p-nos { right: var(--edge-r); bottom: calc(var(--edge-b) + var(--pad) * 1.6); width: calc(var(--pad) * 1.05); height: calc(var(--pad) * .72); background-color: rgba(90,170,255,.15); }
 .tc-drive .p-nos.on { background-color: rgba(120,200,255,.45); }
 .tc-drive .p-nos i { width: 28%; }
+.tc-drive .p-sprint { display: none; }
+html.pd-on-foot .tc-drive .p-sprint { display: flex; right: var(--edge-r); bottom: calc(var(--edge-b) + var(--pad) * 2.36); width: calc(var(--pad) * 1.05); height: calc(var(--pad) * .62); color: #fff0a8; background-color: rgba(236,190,55,.18); }
+.tc-drive .p-sprint.on { background-color: rgba(236,190,55,.48); }
 .tc-drive .p-hb i { width: 30%; }
 .tc-drive .p-brake i { width: 34%; }
 

@@ -17,7 +17,7 @@ function belongsTo(node, ancestor) {
  */
 export function buildTwoWheelTrafficGeometry(modelId) {
   const model = getTwoWheelModel(modelId);
-  if (!model || (model.category !== 'scooter' && model.category !== 'motorcycle')) {
+  if (!model || !['bicycle', 'e-scooter', 'scooter', 'motorcycle'].includes(model.category)) {
     throw new RangeError(`Unsupported two-wheel traffic model: ${modelId}`);
   }
   const rig = buildTwoWheeler(modelId, { frameColor: PAINT_SENTINEL });
@@ -25,8 +25,9 @@ export function buildTwoWheelTrafficGeometry(modelId) {
     rig.root.updateMatrixWorld(true);
     const positions = [], normals = [], colors = [], tints = [], pivots = [], slots = [];
     const point = new THREE.Vector3(), normal = new THREE.Vector3(), normalMatrix = new THREE.Matrix3();
+    const instanceMatrix = new THREE.Matrix4(), worldMatrix = new THREE.Matrix4();
     rig.root.traverse(node => {
-      if (!node.isMesh || !node.geometry) return;
+      if (!node.isMesh || !node.geometry || node.userData?.licensePlate) return;
       const front = belongsTo(node, rig.frontWheel), rear = belongsTo(node, rig.rearWheel);
       // Marker 2 means steer without spin. It keeps the fork and front caliper
       // attached to the steering support, while wheel markers 0 and 1 spin.
@@ -41,14 +42,21 @@ export function buildTwoWheelTrafficGeometry(modelId) {
       try {
         const pos = geometry.getAttribute('position'), norm = geometry.getAttribute('normal');
         if (!pos || !norm) throw new Error(`Missing geometry attributes in ${modelId}`);
-        normalMatrix.getNormalMatrix(node.matrixWorld);
-        for (let i = 0; i < pos.count; i++) {
-          point.fromBufferAttribute(pos, i).applyMatrix4(node.matrixWorld);
-          normal.fromBufferAttribute(norm, i).applyMatrix3(normalMatrix).normalize();
-          positions.push(point.x, point.y, point.z);
-          normals.push(normal.x, normal.y, normal.z);
-          colors.push(color?.r ?? 1, color?.g ?? 1, color?.b ?? 1);
-          tints.push(paint ? 1 : 0); slots.push(0); pivots.push(...pivot);
+        const instances = node.isInstancedMesh ? node.count : 1;
+        for (let j = 0; j < instances; j++) {
+          if (node.isInstancedMesh) {
+            node.getMatrixAt(j, instanceMatrix);
+            worldMatrix.multiplyMatrices(node.matrixWorld, instanceMatrix);
+          } else worldMatrix.copy(node.matrixWorld);
+          normalMatrix.getNormalMatrix(worldMatrix);
+          for (let i = 0; i < pos.count; i++) {
+            point.fromBufferAttribute(pos, i).applyMatrix4(worldMatrix);
+            normal.fromBufferAttribute(norm, i).applyMatrix3(normalMatrix).normalize();
+            positions.push(point.x, point.y, point.z);
+            normals.push(normal.x, normal.y, normal.z);
+            colors.push(color?.r ?? 1, color?.g ?? 1, color?.b ?? 1);
+            tints.push(paint ? 1 : 0); slots.push(0); pivots.push(...pivot);
+          }
         }
       } finally {
         if (geometry !== node.geometry) geometry.dispose();

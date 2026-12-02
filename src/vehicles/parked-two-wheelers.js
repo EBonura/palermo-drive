@@ -39,12 +39,13 @@ export function createParkedTwoWheelers(scene, parked, { radius = 35, limit = 12
       const modelId = modelAt(source), model = getTwoWheelModel(modelId);
       if (source.im.instanceColor) source.im.getColorAt(source.i, color); else color.set(model.frameColor);
       const frameColor = `#${color.getHexString()}`;
-      const rig = buildTwoWheeler(modelId, { frameColor });
+      const vehicleId = `parked-two-wheel:${Math.round(source.x0 * 10)}:${Math.round(source.z0 * 10)}`;
+      const rig = buildTwoWheeler(modelId, { frameColor, vehicleId });
       rig.root.position.set(source.x, source.y0, source.z);
       rig.root.rotation.y = source.rot;
       scene.add(rig.root);
       if (!parked.showScooter(source, false)) { rig.dispose(); continue; }
-      records.set(source, { source, rig, modelId, model: modelId, options: { frameColor }, appearance: { mainColor: frameColor }, pose: { x: source.x, y: source.y0, z: source.z, th: source.rot }, width: model.dimensions[0], length: model.dimensions[2] });
+      records.set(source, { source, rig, modelId, model: modelId, options: { frameColor, vehicleId }, appearance: { mainColor: frameColor, plateText: rig.plates?.userData.plateText }, pose: { x: source.x, y: source.y0, z: source.z, th: source.rot }, width: model.dimensions[0], length: model.dimensions[2] });
     }
   }
 

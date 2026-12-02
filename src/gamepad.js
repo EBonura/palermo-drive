@@ -83,7 +83,7 @@ export function setupGamepad({ game, car, turnFootView }) {
   function setPadMode(on) { if (on === padMode) return; padMode = on; root.classList.toggle('pd-gp', on); dispatchEvent(new Event('pd-padmode')); }
   addEventListener('pointerdown', () => setPadMode(false), true);
   addEventListener('blur', releaseAll);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+  document.addEventListener?.('visibilitychange', () => { if (document.hidden) releaseAll(); });
 
   // ---- what the pad is talking to right now ----
   const wheelEl = () => { for (const s of document.querySelectorAll('svg[role=menu]')) { const w = s.closest('.pd-p2p'); if (w && w.style.display === 'block') return s; } return null; };
