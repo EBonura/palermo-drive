@@ -855,23 +855,37 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // 0.5 m cells, bit-packed, drawn band by band into one canvas: raised+green in the red channel, asphalt+paving+raised in green.
   // Anything not hard (park ground, dirt, hillside) is off-road for drivePlayer().
   const RK = 2, RW = T * RK, BAND = 50;
+  const maskLayers = [
+    ['asphalt', '#0f0'], ['paving', '#0f0'], ['raised', '#ff0'], ['median', '#ff0'],
+    ['green', '#f00'], ['verge', '#0f0'], ['sand', '#00f'],
+  ];
   let rcv = null, rg = null;
   function* buildRaised(t) {
-    const st = t.data.streets, ext = poly => { let lo = 1e9, hi = -1e9; const r0 = poly[0]; for (let i = 1; i < r0.length; i += 2) { lo = Math.min(lo, r0[i]); hi = Math.max(hi, r0[i]); } return [lo, hi]; };
-    const x0 = t.i * T, z0 = t.j * T, info = [];
-    for (const [layers, col] of [[['raised', 'median', 'green'], '#f00'], [['asphalt', 'paving', 'raised', 'median', 'verge'], '#0f0'], [['sand'], '#00f']])
-      for (const l of layers) for (const poly of st[l] || []) { const [lo, hi] = ext(poly); info.push({ poly, col, lo: (lo - z0) * RK, hi: (hi - z0) * RK }); }
-    if (!info.length) { t.raised = null; t.hard = null; t.sandb = null; buildGravel(t); return; }
+    const st = t.data.streets;
+    const x0 = t.i * T, z0 = t.j * T, bands = Array.from({ length: RW / BAND }, () => []);
+    let any = false;
+    for (const [layer, col] of maskLayers) for (const poly of st[layer] || []) {
+      any = true;
+      const outer = poly[0];
+      let lo = 1e9, hi = -1e9;
+      for (let i = 1; i < outer.length; i += 2) {
+        lo = Math.min(lo, outer[i]); hi = Math.max(hi, outer[i]);
+      }
+      const first = Math.max(0, Math.ceil((lo - z0) * RK / BAND) - 1);
+      const last = Math.min(bands.length - 1, Math.floor((hi - z0) * RK / BAND));
+      const entry = { poly, col };
+      for (let band = first; band <= last; band++) bands[band].push(entry);
+    }
+    if (!any) { t.raised = t.hard = t.sandb = null; buildGravel(t); return; }
     if (!rcv) { rcv = document.createElement('canvas'); rcv.width = RW; rcv.height = BAND; rg = rcv.getContext('2d', { willReadFrequently: true }); }
     const bitsR = new Uint8Array(RW * RW / 8), bitsH = new Uint8Array(RW * RW / 8);
     let bitsS = null;   // e6: beach sand, the third channel (null while the tile has none)
     if ((st.sand || []).length) bitsS = new Uint8Array(RW * RW / 8);
-    for (let band = 0; band < RW / BAND; band++) {
+    for (let band = 0; band < bands.length; band++) {
       const y0 = band * BAND;
       rg.setTransform(1, 0, 0, 1, 0, 0); rg.globalCompositeOperation = 'source-over'; rg.fillStyle = '#000'; rg.fillRect(0, 0, RW, BAND);
       rg.globalCompositeOperation = 'lighter';
-      for (const { poly, col, lo, hi } of info) {
-        if (hi < y0 || lo > y0 + BAND) continue;
+      for (const { poly, col } of bands[band]) {
         rg.fillStyle = col; rg.beginPath();
         for (const ring of poly) for (let i = 0; i < ring.length; i += 2) rg[i ? 'lineTo' : 'moveTo']((ring[i] - x0) * RK, (ring[i + 1] - z0) * RK - y0);
         rg.fill('evenodd');
