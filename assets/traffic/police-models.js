@@ -79,9 +79,9 @@ function monopattino() {
   wheel(b, 0, 0.46, 0.11, 0.05, 8); wheel(b, 0, -0.44, 0.1, 0.06, 8);
   b.box(-0.09, 0.09, 0.13, 0.19, -0.55, 0.42, WHITE, 1);                              // deck
   b.box(-0.07, 0.07, 0.19, 0.27, -0.55, -0.3, WHITE, 1);                               // battery bulge over the rear
-  b.wedge(-0.025, 0.025, 0.16, 0.42, 0.2, 0.48, 1.1, col('#c9ccd0'), 0, 0);            // stem
-  b.box(-0.29, 0.29, 1.08, 1.13, 0.4, 0.48, DARK);                                     // handlebar
-  b.box(-0.03, 0.03, 0.92, 1.0, 0.5, 0.54, LAMP);                                      // head lamp
+  b.wedge(-0.025, 0.025, 0.16, 0.42, 0.2, 0.48, 0.72, col('#c9ccd0'), 0, 0);           // stem (short: the bar is at the height of the rider's fists)
+  b.box(-0.29, 0.29, 0.70, 0.75, 0.4, 0.48, DARK);                                     // handlebar
+  b.box(-0.03, 0.03, 0.54, 0.62, 0.5, 0.54, LAMP);                                      // head lamp
   b.box(-0.06, 0.06, 0.22, 0.24, -0.6, -0.5, col('#9a1b1b'));
   return b;
 }
