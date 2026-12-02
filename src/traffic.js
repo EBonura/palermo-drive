@@ -397,7 +397,7 @@ Object.assign(MODELS, buildPoliceModels());
   }
   // The person on a monopattino is a sprite of the crowd (src/pedestrians.js spawnRider), standing on the deck with its feet at the deck's height, placed each frame where writeInstances puts the scooter
   // (the same look-ahead of the step, the kerb lift, a bridge deck, the height of a flight) and facing the way it points; it goes with the scooter, flying included, and is gone when the scooter is.
-  const RIDER_DECK = 0.19, RIDER_BACK = -0.14;
+  const RIDER_DECK = 0.19, RIDER_BACK = -0.04;
   function placeRider(v, o) {
     const c = Math.cos(v.h), s = Math.sin(v.h), ahead = (v.fly ? 0 : v.v * acc) - RIDER_BACK, px = v.x + s * ahead, pz = v.z + c * ahead;
     const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN;
