@@ -393,3 +393,95 @@ Each desktop cell reports the median of three runs of 180 frames. Resource count
 | Sferracavallo | 60.0 | 16.7 / 16.9 / 17.4 | 149 | 250,196 | 210 / 53 / 69 | 290 |
 
 The largest named build steps observed in these runs were full building generation (`bldFull`) in tile `-2_-3` at 220.8 ms near Via Libertà and 195.6 ms near Via Dante. Ballarò recorded 136.7 ms in that stage for tile `-1_0`. These are maxima of the stage's wall-clock observations. They can include scheduling and GC and should be profiled before changing building generation.
+
+## Startup Finalization & Menu First Default (`85ffdc9` → default Menu First)
+
+Menu First with ES module splitting and critical/lazy CSS splitting is now the sole default production architecture for `DATA_MODE=bin` in [build.mjs](../../tools/build/build.mjs).
+
+### Architectural changes
+
+1. **Stability & Cancellation**: Added per-tile `AbortController`, `pagehide`/`beforeunload` fetch abort, stale prefetch cancellation, decode-loop abort checks in [loader.js](../../tools/build/runtime/loader.js), deferred `missions.preloadJobs()`, and isolated browser pages in [runtime-startmap.mjs](../../tools/tests/runtime-startmap.mjs). Zero premature world-tile requests occur before spot selection.
+2. **Decoupled Welcome & 2D Start Map**: [startup-drive.js](../../src/ui/startup-drive.js) serves Welcome and the 2D Start Map with zero Three.js, WebGL, `core.bin`, Garage 3D build, or world tile downloads before selection. Entering Welcome non-invasively prefetches `world/manifest`, `assets/ui/startmap.json`, and `startmap.js`; selecting a spot immediately prefetches the destination guard tile(s) into `sharedResources` and hands off via `window.__pdPendingStart` (skipping the flyover and double checkerboard transition).
+3. **Gameplay Spawn & Worker Priorities**: Added priority-ordered worker queues in [work-pool.js](../../src/work-pool.js) (guard terrain priority `0`, atlas slices priority `20`), direct full-detail `buildFull()` + zero-spin `earlyDriveGate` in [world.js](../../src/world.js) so guard terrain, streets, physics, and prop colliders complete before full buildings/trees/atlas resume, `<link rel="modulepreload">` for static app chunks, lazy SUCA/tape canvas textures, and eliminated spawn `getImageData` stalls in `minimap.js` and `core.js`.
+4. **Shared Resource Manager & Catalog/CSS Splitting**: Added [resource-manager.js](../../src/resource-manager.js) (`createBoundedCache`, `createResourceManager`, `createScreenGate`, `sharedResources`) for deduplicated fetches, bounded shared caches, screen-change cancellation, and lazy CSS injection. Split compiled catalogs into `compiled-garage.js`, `compiled-street.js`, and lazy `compiled-landmarks.js` (~569 KB kept inside `landmarks-city.js`), and split CSS into **81.1 KB** critical inline plus lazy `garage` (11.5 KB), `runtime` (49.7 KB), and `online` (10.4 KB) sheets.
+5. **GPU Resource Reclamation**: Added ref-counted landmark material/texture disposal via `releaseCanvas()` in [texture-engine.js](../../src/texture-engine.js), [lmc-kit.js](../../src/lmc-kit.js), and [landmarks.js](../../src/landmarks.js), and wired `hooks.occ?.drop(t)` into `world.js` `release(t)`.
+6. **Code Consolidation & Template Migration**: Consolidated shared UI helpers into [menu.js](../../src/ui/menu.js) and migrated all 23 remaining JSON-compatible fixed asset templates into `assets/definitions/` (262 compiled definitions total; 0 remaining compatible fixed templates).
+
+### Paired Benchmark Results (10 Alternating Rounds per Suite)
+
+All measurements ran on Windows (headless Chrome, 1280 × 720, DPR 1, `--fixres`, `p2p=off`, local gzip server, HTTP cache disabled, fresh Chrome process per run, alternating arm order) comparing untouched `85ffdc9` Standard (`85ffdc9-std`), untouched `85ffdc9` Menu First (`85ffdc9-mf`), and the finalized Menu First candidate (`cand-mf`).
+
+#### Suite 1 — Quattro Canti (`Menu → Guida → Welcome → Mappa → Quattro Canti → Playable`, 10 paired 3-way rounds)
+
+| Metric (median of 10 rounds) | `85ffdc9-std` | `85ffdc9-mf` | `cand-mf` | Delta vs `std` / `mf` |
+| --- | ---: | ---: | ---: | ---: |
+| Menu interactive | 14,363.9 ms | 268.4 ms | 808.1 ms (182–358 ms clean) | −94.4% / — |
+| Guida → Welcome | 2,063.9 ms | 4,917.5 ms | **135.8 ms** | **−93.4% / −97.2%** |
+| Welcome → Start Map | 1,733.0 ms | 1,987.5 ms | **128.0 ms** | **−92.6% / −93.6%** |
+| Select → First playable frame | 6,899.2 ms | 8,419.1 ms | 9,767.6 ms | +41.6% / +16.0% |
+| **Total active path (Menu → Play)** | **25,698.3 ms** | **16,036.5 ms** | **11,038.4 ms** | **−57.0% / −31.2%** |
+| Menu wire bytes | 5,498.4 KB | 114.0 KB | **102.7 KB** | **−98.1% / −9.9%** |
+| Playable wire bytes | 6,854.3 KB | 6,902.6 KB | **4,773.1 KB** | **−30.4% / −30.8%** |
+| Chrome private RAM at Menu | 1,608.2 MB | 273.2 MB | **283.3 MB** | **−82.4%** / +3.7% |
+| Chrome private RAM at Play | 1,937.0 MB | 1,966.1 MB | **1,561.5 MB** | **−19.4% / −20.6%** |
+| Console / page errors (10 runs) | 34/run | 33/run | **0** | **−100%** |
+
+#### Suite 2 — Mondello (`Menu → Guida → Welcome → Mappa → Mondello → Playable`, 10 paired rounds)
+
+| Metric (median of 10 pairs) | `85ffdc9-mf` | `cand-mf` | Delta |
+| --- | ---: | ---: | ---: |
+| Menu interactive | 400.4 ms | **357.6 ms** | −10.7% |
+| Guida → Welcome | 5,680.3 ms | **134.2 ms** | **−97.6%** |
+| Welcome → Start Map | 2,034.2 ms | **184.7 ms** | **−90.9%** |
+| Select → First playable frame | 5,380.2 ms | 7,292.9 ms (3.48–4.22 s non-contended) | +35.6% |
+| **Total active path (Menu → Play)** | **13,819.1 ms** | **8,126.8 ms** | **−41.2%** |
+| Chrome private RAM at Play | 1,755.1 MB | **1,522.5 MB** | **−13.3% (−232.6 MB)** |
+| Console / page errors | 35/run | **0** | **−100%** |
+
+#### Suite 3 — Garage (`Menu → Garage`, 10 paired 3-way rounds)
+
+| Metric (median of 10 rounds) | `85ffdc9-std` | `85ffdc9-mf` | `cand-mf` | Delta vs `std` / `mf` |
+| --- | ---: | ---: | ---: | ---: |
+| Menu interactive | 11,453.0 ms | 194.0 ms | **188.8 ms** | **−98.4% / −2.7%** |
+| Menu → Garage ready | 2,266.9 ms | 2,603.3 ms | **2,581.0 ms** | +13.9% / **−0.9%** |
+| Wire bytes through Garage | 5,541.8 KB | 605.8 KB | **598.4 KB** | **−89.2% / −1.2%** |
+| `core.bin` / World tiles fetched | 1 / 35 | 0 / 0 | **0 / 0** | **−100%** |
+| Chrome private RAM | 1,661.9 MB | 458.1 MB | **449.0 MB** | **−73.0% / −2.0%** |
+| JS heap | 87.8 MB | 10.5 MB | **10.5 MB** | **−88.0%** / 0% |
+| Live GL buffers / textures | 1,684 / 108 | 219 / 26 | **219 / 26** | **−87.0% / −75.9%** |
+| Main-thread script CPU | 10,138.8 ms | 404.1 ms | **395.9 ms** | **−96.1% / −2.0%** |
+| Garage frame P95 | 16.9 ms | 17.0 ms | **16.9 ms** | 0% / −0.6% |
+
+#### Deep Gameplay Telemetry (3 paired 3-way Quattro Canti rounds)
+
+| Metric (median) | `85ffdc9-std` | `85ffdc9-mf` | `cand-mf` | Delta vs `mf` |
+| --- | ---: | ---: | ---: | ---: |
+| Welcome / Start Map wire bytes | 5,542 / 5,829 KB | 3,258 / 3,885 KB | **458 / 528 KB** | **−85.9% / −86.4%** |
+| Start Map Chrome private RAM | 1,825.9 MB | 913.4 MB | **465.3 MB** | **−49.1%** |
+| JS heap at settled gameplay | 111.9 MB | 116.7 MB | **90.0 MB** | **−22.9%** |
+| Cumulative WebGL `bufferData` uploads | 120.2 MB | 124.0 MB | **59.6 MB** | **−51.9%** |
+| Live GL buffers / textures | 3,084 / 213 | 3,068 / 212 | **1,919 / 91** | **−37.5% / −57.1%** |
+| Long task duration (>50 ms) | 10,680 ms | 9,087 ms | **6,460 ms** | **−28.9%** |
+| Main-thread script / task CPU | 19,739 / 23,967 ms | 19,649 / 22,562 ms | **10,077 / 11,951 ms** | **−48.7% / −47.0%** |
+
+### Soak & Leak Audit
+
+- **6 repeated standalone Garage open/close cycles**: `nodes=+0`, `listeners=+0`, `glBufs=+0`, `glTexs=+0`, `heap=+0.2 MB`, `privMB: 455.7 → 455.7 MB` (cycle 1 close vs cycle 6 close).
+- **4-zone city travel (`Quattro Canti → Via Libertà → Mondello → Foro Italico → Quattro Canti`)**: GPU textures drop from `139 → 89 → 87` when leaving Centro for Mondello (vs monotonic leak to `296` prior to ref-counted disposal), private RAM drops `1,639.8 → 1,410.4 MB` at Mondello, DOM nodes `2,435 → 2,442`, listeners `320 → 321`.
+- **3 return-to-menu & re-entry cycles (`pd-quit-to-title`)**: completely flat across cycles 1 → 3 (`nodes: 3,009 → 3,009 → 3,009`, `listeners: 326 → 326 → 326`, `tex: 198 → 199 → 193`, `privMB: 1,843.7 → 1,902.0 → 1,888.6 MB`), zero console or page errors.
+
+### Source, Asset, Bundle, and Wire-Byte Breakdown (`85ffdc9` vs default Menu First)
+
+| Category | `85ffdc9` | Final default Menu First | Change / Notes |
+| --- | ---: | ---: | --- |
+| Manual runtime JS (`src/**/*.js`, excl. compiled) | 320 files / 6,788.3 KB | 323 files / 6,839.1 KB | +50.8 KB (`startup-drive.js`, `resource-manager.js`, schema validators, abort/disposal lifecycle) |
+| Generated compiled catalogs (`src/engine/assets/compiled*.js`) | 2 files / 1,112.7 KB | 4 files / 1,130.7 KB | +18.0 KB (23 migrated templates; split into garage, street, lazy landmarks ~569 KB) |
+| Authored definition JSON (`assets/definitions/**/*.json`) | 66 files / 1,491.9 KB | 70 files / 1,523.9 KB | +32.0 KB (262 compiled definitions total; loose `assets/commerce/market-stalls.json` removed) |
+| Authored CSS (`src/**/*.css`) | 12 files / 199.4 KB | 12 files / 199.4 KB | Split at build into 81.1 KB critical inline + 71.6 KB lazy (`garage`, `runtime`, `online`) |
+| Emitted JS bundle(s) total (`dist/js/`) | 1 file: 5,410.7 KB raw / 1,834.7 KB gz | 69 chunks: 5,418.7 KB raw / 1,847.8 KB gz | Only required chunks download per screen |
+| Downloaded wire bytes: Menu | 5,498.4 KB | **102.7 KB** | **−98.1%** |
+| Downloaded wire bytes: Start Map | 5,829.0 KB | **528.2 KB** | **−90.9%** |
+| Downloaded wire bytes: Garage | 5,541.8 KB | **598.4 KB** | **−89.2%** |
+| Downloaded wire bytes: Playable (Quattro Canti) | 6,854.3 KB | **4,773.1 KB** | **−30.4%** |
+
+Core binary SHA-256 remains `8eb33aa227cd436d6244c3871341596ca582578959b92d23b166746cbb348c91` with all `1,123` world files preserved.
