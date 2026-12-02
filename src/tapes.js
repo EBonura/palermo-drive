@@ -69,19 +69,24 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
   const T = TAPES.map(t => { const [px, pz] = proj(t.lat, t.lon); return { ...t, px, pz, quartiere: nearestQ(px, pz), node: null, pop: -1 }; });
   const credit = t => ({ id: t.id, title: t.title, by: SESSANTA_BY, link: 'https://www.youtube.com/shorts/' + t.short });
 
-  // ---------- the cassette in the world ----------
-  const geo = new THREE.BoxGeometry(W, H, THICK);
-  const uv = geo.attributes.uv;   // the two big faces show the whole texture; the four thin sides sample one dark corner of it
-  for (let i = 0; i < 16; i++) uv.setXY(i, .01, .01);   // box vertices: +x, -x, +y, -y sides (0 to 15), then the +z and -z faces (16 to 23), each reading right from outside
-  const face = mkTex(512, 328, paintFace); face.anisotropy = 4;
-  const mat = new THREE.MeshBasicMaterial({ map: face });
-  const glowTex = mkTex(128, 128, paintGlow);
-  const beamGeo = new THREE.BufferGeometry();   // two crossed quads, so the beam shows from every side
-  beamGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0, 0, 0, -1, 0, 0, 1, 0, 1, 1, 0, 1, -1].map((v, i) => i % 3 === 0 ? v * BEAM_W / 2 : i % 3 === 2 ? v * BEAM_W / 2 : v * BEAM_H)), 3));
-  beamGeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1]), 2));
-  beamGeo.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
-  const beamMat = new THREE.MeshBasicMaterial({ map: mkTex(64, 256, paintBeam), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false });   // one pass: three.js draws a two-sided see-through material twice, back then front, choosing its program again each time (two lookups and a second draw per beam in view, every frame). Added light is the same in either order
+  // ---------- the cassette in the world (textures and shared geometry created on first visible tape) ----------
+  let geo = null, mat = null, glowTex = null, beamGeo = null, beamMat = null;
+  function ensureAssets() {
+    if (geo) return;
+    geo = new THREE.BoxGeometry(W, H, THICK);
+    const uv = geo.attributes.uv;   // the two big faces show the whole texture; the four thin sides sample one dark corner of it
+    for (let i = 0; i < 16; i++) uv.setXY(i, .01, .01);   // box vertices: +x, -x, +y, -y sides (0 to 15), then the +z and -z faces (16 to 23), each reading right from outside
+    const face = mkTex(512, 328, paintFace); face.anisotropy = 4;
+    mat = new THREE.MeshBasicMaterial({ map: face });
+    glowTex = mkTex(128, 128, paintGlow);
+    beamGeo = new THREE.BufferGeometry();   // two crossed quads, so the beam shows from every side
+    beamGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0, 0, 0, -1, 0, 0, 1, 0, 1, 1, 0, 1, -1].map((v, i) => i % 3 === 0 ? v * BEAM_W / 2 : i % 3 === 2 ? v * BEAM_W / 2 : v * BEAM_H)), 3));
+    beamGeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1]), 2));
+    beamGeo.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+    beamMat = new THREE.MeshBasicMaterial({ map: mkTex(64, 256, paintBeam), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false });   // one pass: three.js draws a two-sided see-through material twice, back then front, choosing its program again each time (two lookups and a second draw per beam in view, every frame). Added light is the same in either order
+  }
   function build(t) {
+    ensureAssets();
     const g = new THREE.Group(), m = new THREE.Mesh(geo, mat), bm = new THREE.Mesh(beamGeo, beamMat);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, opacity: .8 }));
     s.scale.set(GLOW, GLOW, 1); s.renderOrder = 3; bm.renderOrder = 2;

@@ -1006,7 +1006,15 @@ renderer.setOpaqueSort(cutoutsLast);   // solid draws, then cut-outs, then (as e
 const lean = params.get('engine') !== 'off' ? createLeanEngine({ renderer, scene, camera, sun, world, parts: (params.get('lean') || 'occ,shadow,walk').split(',') }) : null; if (lean && window.game) window.game.lean = lean;   // ?engine=off draws as three.js does on its own (for comparing)
 renderer.compile(scene, camera); // [perf pass] issue every program link up front so the driver compiles them in parallel instead of one by one on first use
 // and the ones that arrive later (a tile's bridge or fence, a mission's beams, the shadow pass's depth programs, the drink shader) are linked when they join the scene, not at their first draw; ?warm=off for comparing
-if (params.get('warm') !== 'off') { const warm = createWarm({ renderer, scene, camera, prewash: dayNight.prewash }); warm.warmDepth(); warm.warmLate(); hooks.prep = warm.prepare; hooks.initTex = t => renderer.initTexture(t);   /* initTex: a texture sent to the GPU now, not at its first draw (src/pubs.js) */ drunk.warm(renderer); if (window.game) window.game.warm = warm; }
+let warmLatePending = null;
+if (params.get('warm') !== 'off') {
+  const warm = createWarm({ renderer, scene, camera, prewash: dayNight.prewash });
+  warm.warmDepth();
+  hooks.prep = warm.prepare;
+  hooks.initTex = t => renderer.initTexture(t);   /* initTex: a texture sent to the GPU now, not at its first draw (src/pubs.js) */
+  warmLatePending = () => { warm.warmLate(); drunk.warm(renderer); };
+  if (window.game) window.game.warm = warm;
+}
 // ?bench: the device measures itself and shows the numbers (docs/PERF.md). A file of its own that only this link fetches: without the parameter nothing of it loads or runs.
 if (params.has('bench')) import('./diagnostics/bench.js').then(m => m.runBench({ game, renderer, scene, camera, vehicle, world, lean, cutoutsLast, canvasStats, roadVerts, CHUNKS0: SHADE && CHUNKS0, sys: { traffic, pedestrians, world, dayNight, clouds, weather, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }));
 // ?rec: the stutter recorder (docs/PERF.md). Also a file of its own that only this link fetches. `rec` stays null without the parameter: the loop below then does what it always did.
@@ -1031,14 +1039,18 @@ if (world) world.hurry = 2;   // 2: the long build budget of the first loading s
   const el = document.getElementById('loading');
   loadingUp = false;
   titleT0 = performance.now(); el.classList.add('out'); setTimeout(() => el.remove(), 500);
-  const scheduleMissionPreload = () => {
-    if (window.requestIdleCallback) window.requestIdleCallback(() => missions.preloadJobs());
-    else setTimeout(() => missions.preloadJobs(), 0);
+  const scheduleIdleTasks = () => {
+    const run = () => {
+      if (warmLatePending) { const fn = warmLatePending; warmLatePending = null; fn(); }
+      missions.preloadJobs();
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(run);
+    else setTimeout(run, 0);
   };
-  if (game.state === 'play' || (!game.noRender && !game.garage)) requestAnimationFrame(scheduleMissionPreload);
+  if (game.state === 'play' || (!game.noRender && !game.garage)) requestAnimationFrame(scheduleIdleTasks);
   else {
     const waitPlay = () => {
-      if (game.state === 'play') scheduleMissionPreload();
+      if (game.state === 'play') scheduleIdleTasks();
       else setTimeout(waitPlay, 250);
     };
     setTimeout(waitPlay, 250);

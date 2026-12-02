@@ -56,7 +56,7 @@ const ATLAS_SLICE = 8;
 function* paintAtlasInPool(data, mips) {
   let failed = null; const mine = [], jobs = [];
   for (let from = 0; from < LAYERS.length; from += ATLAS_SLICE) {
-    jobs.push(workPool.run('atlas', { from, to: Math.min(from + ATLAS_SLICE, LAYERS.length), mips: !!mips }).then(r => {
+    jobs.push(workPool.run('atlas', { from, to: Math.min(from + ATLAS_SLICE, LAYERS.length), mips: !!mips }, [], null, 20).then(r => {
       data.set(r.data, r.from * T * T * 4); mine.push(...r.left);
       if (mips) mips.forEach((m, l) => m.data.set(r.mips[l], r.from * m.w * m.w * 4));
     }).catch(e => { failed = e; }));

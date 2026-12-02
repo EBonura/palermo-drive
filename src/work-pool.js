@@ -83,9 +83,9 @@ function pump() {
   }
 }
 
-export function run(name, payload, transfer = [], signal = null) {
+export function run(name, payload, transfer = [], signal = null, priority = 10) {
   return new Promise((resolve, reject) => {
-    const job = { id: nextId++, name, payload, transfer, resolve, reject, signal, done: false };
+    const job = { id: nextId++, name, payload, transfer, resolve, reject, signal, priority, done: false };
     if (signal) {
       job.abort = () => {
         const i = queue.indexOf(job);
@@ -95,7 +95,9 @@ export function run(name, payload, transfer = [], signal = null) {
       if (signal.aborted) return job.abort();
       signal.addEventListener('abort', job.abort, { once: true });
     }
-    queue.push(job);
+    let at = queue.length;
+    while (at > 0 && queue[at - 1].priority > priority) at--;
+    queue.splice(at, 0, job);
     pump();
   });
 }

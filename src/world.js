@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { D, hooks, groundY, inNear, boundedRing, pairs, resamplePolyline, signedArea, inPoly, canvasTex, weld, SegmentBuckets } from './core.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, HIST_R0, HIST_R1 } from './streets.js';
 import * as workPool from './work-pool.js';
+import { sharedResources } from './resource-manager.js';
 import { PALETTE, PV_C, PV_M, inFlat, orthophotoTint, paveField, roadField, sampleField, smooth, terrainPalette, terrainVertices } from './terrain-task.js';
 import { slice, sliceOver } from './slice.js';
 import { buildBuildingsIter, warmBuildings } from './buildings.js';
@@ -53,7 +54,7 @@ const CFG = {
   budgetMs: +Q.get('wbudget') || 2,
   sliceMs: +Q.get('wslice') || 1.5,       // one build step (src/slice.js)
   loadMs: +Q.get('wload') || 40,         // ...and while the first loading screen is up (world.hurry === 2): nothing moves behind it, so a frame can be long
-  hurryMs: +Q.get('whurry') || 12,        // per-frame build budget while a loading screen or the start transition covers the game (world.hurry)
+  hurryMs: +Q.get('whurry') || 32,        // per-frame build budget while a loading screen or the start transition covers the game (world.hurry)
   viewMargin: 80,                         // metres the camera frustum is widened by when deciding what is in view (the car may turn)
   viewNear: 220,                          // tiles this close to the focus count as in view whichever way the camera points
   keepData: 6,
@@ -330,7 +331,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     addEventListener('beforeunload', abortAllFetches);
   }
 
-  fetch(url('manifest.json')).then(r => r.json()).then(m => {
+  const manifestPromise = sharedResources.acquire('world:manifest:' + CFG.base, signal =>
+    fetch(url('manifest.json'), { signal }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
+  { cache: true });
+  manifestPromise.then(m => {
     if (unloading) return;
     M = m;
     farM = gridSampler(M.far);
@@ -353,8 +357,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     hills = createHills({ root, url: new URL('assets/world/hills.bin', document.baseURI).href, mat: getLowMats().far, farM, colour: hillColour, free: m => freeAfterUpload(m, true) }); hills.load();
     farCity = createFarCity({ root, F: M.far, T, nk, url: new URL('assets/world/far.bin', document.baseURI).href, mat: getLowMats().roof, free: m => freeAfterUpload(m, true) });
     farCity.load().then(() => { wantedTimer = 99; }); // the budget needs the far triangle counts
-    // warm the facade atlas in slices while the first tiles download
-    const warm = warmBuildings(); tasks.push({ t: { pd: -1 }, gen: warm, wait: null, name: 'atlas' });
+    // warm the facade atlas in slices while the first tiles download; yield to guard terrain during earlyDrive
+    const warm = warmBuildings(); tasks.push({ t: { pd: earlyDrive ? 5e3 : -1 }, gen: warm, wait: null, name: 'atlas' });
     wantedTimer = 99;
   }
 
@@ -627,7 +631,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         for (const f of fld.rings) if (f) transfer.push(f.b.xy.buffer, f.s.xy.buffer);
         for (const f of fld.roads) if (f) transfer.push(f.xy.buffer);
       }
-      yield workPool.run('terrain', { ...vertexInput(), capacity: TERRCHECK ? nb : total, lat: latSent, lowY, fld }, transfer).then(r => { res = r; }, () => {});
+      const priority = t.d < CFG.guard ? 0 : t.vis ? 5 : 10;
+      yield workPool.run('terrain', { ...vertexInput(), capacity: TERRCHECK ? nb : total, lat: latSent, lowY, fld }, transfer, null, priority).then(r => { res = r; }, () => {});
       if (!res && !lat.length) { lat = new Float64Array(NL * NL); yield* fillLat(); }   // the task failed with the lattice already handed over to it (its buffer went with the message and is empty here): made again for the loop below, which read heights that were not numbers
       pooledRes = res; pooled = !!res;
       if (res) t.pvf = res.pvf;
@@ -1276,7 +1281,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         }
       }
     }
-    while (inflight < CFG.conc && pending.length) {
+    const maxConc = world.hurry ? Math.max(CFG.conc, 6) : CFG.conc;
+    while (inflight < maxConc && pending.length) {
       let bi = 0;
       if (destination) {
         bi = pending.indexOf(destination);
@@ -1287,8 +1293,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const t = pending.splice(bi, 1)[0]; inflight++;
       const ctrl = new AbortController();
       t.fetchCtrl = ctrl;
+      // Claim any tile already prefetched by the startup shell before issuing a network fetch.
+      const preKey = 'world:tile:' + t.id;
+      const preloaded = sharedResources.take(preKey) ?? sharedResources.peekInflight(preKey);
+      const tilePromise = preloaded
+        ? Promise.resolve(preloaded)
+        : fetch(url('tiles/' + t.id + '.json'), { signal: ctrl.signal }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); stat.bytes += +r.headers.get('content-length') || 0; return r.json(); });
       // (the production build serves the .bin twin through a fetch shim, tools/build/runtime/loader.js: always go through r.json())
-      fetch(url('tiles/' + t.id + '.json'), { signal: ctrl.signal }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); stat.bytes += +r.headers.get('content-length') || 0; return r.json(); }).then(d => {
+      tilePromise.then(d => {
         if (unloading || ctrl.signal.aborted || t.dead) return;
         // Verified paved parking joins the existing street geometry and surface masks.
         if (d.signage?.asphalt?.length && d.streets) {
@@ -1502,6 +1514,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
   function* buildFull(t) {
     t.hasFull = true;
+    if (!t.shaped) { t.stage = 'shape'; yield* computeShape(t); }
     t.stage = 'physics'; yield* registerPhysics(t);
     if (t.want < 2) return;
     t.stage = 'masks'; yield* buildRaised(t); t.masked = true; maskKick();
@@ -1511,6 +1524,12 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.stage = 'terrainFull'; yield* place(t, 'terrain', yield* terrainMesh(t, 1));
     onTileFull(t.k);   // (the tunnels' walls and portals at once: this terrain is cut away under them)
     yield;
+    if (!t.parts.streets) {
+      const gl = new THREE.Group(); t.stage = 'streetsLow';
+      yield* streetsIter(t.data.streets, gl, { layers: ['asphalt', 'paving', 'sand', 'water'], curbs: false, offset: true, drape: 18, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'asphalt' ? asphaltTint(tintFn(t, 'a')) : l === 'paving' ? tintFn(t, 'a') : null });
+      if (t.want < 2) { disposeObj(gl); t.pvf = null; return; }
+      yield* place(t, 'streets', gl);
+    }
     const g = new THREE.Group(); t.stage = 'streetsHi';
     yield* streetsIter(t.data.streets, g, { layers: ['raised', 'median', 'verge', 'green'], curbs: true, offset: true, drape: 9, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'green' ? tintFn(t, 't') : l === 'raised' ? tintFn(t, 'a') : null });
     t.pvf = null;
@@ -1531,6 +1550,12 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     t.stage = 'quays'; { const qg = buildQuayMeshes(t.k); if (qg) yield* place(t, 'quays', qg); }
     t.stage = 'fences'; { const fg = yield* buildFences(cityIn(t).reduce((f, l) => l.clearFences ? l.clearFences(f) : f, t.data.fences), t.k, t.data); if (t.want < 2) { if (fg) disposeObj(fg); dropFences(t.k); return; } if (fg) yield* place(t, 'fences', fg); }   // (a landmark may leave out the fences across its way in: the stadium's gate)
+    if (!t.parts.bldLow) {
+      t.stage = 'bldLow'; const low = yield* lowBuildings(t);
+      if (t.want < 2) { disposeObj(low); return; }
+      yield* place(t, 'bldLow', low);
+      if (t.lod === 0) { t.lod = 1; stat.built++; }
+    }
     t.driveReady = t.want === 2;
     // The usual full-detail listeners keep their established ordering. During a
     // covered first drive the prop job can start from the completed static data.
@@ -1597,7 +1622,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (!(yield* ensureData(t))) { if (t.want === 0) continue; return; }
       if (t.want !== want) continue;
       if (want === 2 && !t.nb) { yield* neighbourGround(t); if (t.want !== want) { t.nb = null; continue; } }   // before the low detail too: its street layers stay under the full detail
-      if (t.lod === 0) { yield* buildLow(t); if (t.want !== 2) t.nb = null; continue; }
+      if (t.lod === 0 && want === 1) { yield* buildLow(t); if (t.want !== 2) t.nb = null; continue; }
       if (want === 2 && t.lod < 2) {
         yield* buildFull(t);
         if (t.lod !== 2) { t.driveReady = false; dropEarlyDrive(t); }
@@ -1655,12 +1680,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     list.sort((a, b) => a.d - b.d);
     wantedOnce = true;
     for (const t of tiles.values()) if (!inKeys.has(t.k)) { t.want = 0; t.d = rectDist(fx, fz, t.i, t.j); }
-    // overview (the title flyover): only the tile under the camera gets full detail, so the budget goes to the low detail ring
-    const rFull = world.overview ? 1 : CFG.rFull, guard = world.overview ? 1 : CFG.guard;
+    // overview (the title flyover): only the tile under the camera gets full detail, so the budget goes to the low detail ring.
+    // During an early-drive covered spawn, focus full-detail work on the guard radius first so collisions and roads finish ASAP.
+    const rFull = earlyDrive ? CFG.guard : (world.overview ? 1 : CFG.rFull), guard = world.overview ? 1 : CFG.guard;
+    const rLow = earlyDrive ? CFG.guard + T : CFG.rLow;
     let est = 0;
     for (const t of list) {
       t.want = 0;
-      t.dw = t.d < rFull + (t.lod === 2 ? CFG.hyst : 0) ? 2 : t.d < CFG.rLow + (t.lod >= 1 ? CFG.hyst : 0) ? 1 : 0;
+      t.dw = t.d < rFull + (t.lod === 2 ? CFG.hyst : 0) ? 2 : t.d < rLow + (t.lod >= 1 ? CFG.hyst : 0) ? 1 : 0;
       est += estimate(t, 0);
     }
     if (farCity) est += farCity.trisAround(fx, fz, farRadius(), inKeys);
