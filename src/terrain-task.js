@@ -151,9 +151,8 @@ export function orthophotoTint(gt, x0, z0, gtSt, gtm = col()) {
   };
 }
 
-export function* terrainVertices(p, overBudget, ground, lowerGround, currentPaving) {
-  const { n, step, x0, z0, urban, lat, lowY, tint, gt, gtSt, gr, hist, pvf, rdf } = p, NL = n + 2;
-  let pavez = p.pavez;
+function terrainVertexWriter(p, ground, lowerGround) {
+  const { n, step, x0, z0, urban, uvs, lat, lowY, tint, gt, gtSt, gr, hist, pvf, rdf } = p, NL = n + 2;
   const C = {}; PALETTE.forEach((k, i) => { C[k] = col(p.pal[i * 3], p.pal[i * 3 + 1], p.pal[i * 3 + 2]); });
   const _c = col();
   const { terrainColor, cutBank, scratch: _r } = terrainPalette(C);
@@ -164,57 +163,76 @@ export function* terrainVertices(p, overBudget, ground, lowerGround, currentPavi
   const rowTint = [];
   const attributes = terrainBuffers(p.capacity ?? n * n);
   const { pos, nor, col: cl, uv, pav, yar, rda } = attributes;
-  for (let j = 0; j < n; j++) {
-    const z = z0 + j * step;
-    rowTint.length = 0;
-    if (tint) for (const a of tint) if (z >= a.z0 && z <= a.z1) rowTint.push(a);
-    for (let i = 0; i < n; i++) {
-      const v = j * n + i, x = x0 + i * step, k = v * 3, lk = (j + 1) * NL + i + 1, e = step;
-      let y = lowY ? lowY[v] : lat ? lat[lk] : ground(x, z);
-      if (lowerGround) y = lowerGround(x, z, y);
-      const dx = ((lat ? lat[lk + 1] : ground(x + e, z)) - (lat ? lat[lk - 1] : ground(x - e, z))) / (2 * e);
-      const dz = ((lat ? lat[lk + NL] : ground(x, z + e)) - (lat ? lat[lk - NL] : ground(x, z - e))) / (2 * e);
-      const l = Math.hypot(dx, 1, dz);
-      pos[k] = x; pos[k + 1] = y - 0.2; pos[k + 2] = z; nor[k] = -dx / l; nor[k + 1] = 1 / l; nor[k + 2] = -dz / l;
-      const noise = (Math.sin(x * 0.013 + z * 0.009) + Math.sin(x * 0.0037 - z * 0.013)) * 0.25 + 0.5;
-      const n2 = (Math.sin(x * 0.061 + z * 0.043) + Math.sin(x * 0.027 - z * 0.071 + 1.7)) * 0.25 + 0.5, slope = Math.hypot(dx, dz);
-      const roadDistance = rdf ? roadAt(rdf, x, z) : 0;
-      const road = rdf ? 1 - smooth(8, 26, roadDistance) : 0;
-      const garden = inGR(x, z);
-      rda[v] = road;
-      terrainColor(_c, y, slope, noise, n2, road);
-      if (urban > 0) lerp(_c, garden ? C.garden : C.urban, urban);
-      let covered = false, coverK = '';
-      for (const a of rowTint) {
-        if (x < a.x0 || x > a.x1 || !inFlat(a.poly, x, z)) continue;
-        covered = true;
-        lerp(_c, a.col, a.s);
-        if (a.cover !== 'sand' && slope > 0.45) { copy(_r, C.rockLo); lerp(_r, C.rock, noise); lerp(_c, _r, smooth(0.45, 0.9, slope) * 0.8 * (1 - 0.9 * road)); if (road > 0) cutBank(_c, road, smooth(0.14, 0.4, slope), noise); }
-        coverK = a.cover;
-        break;
+  let row = 0, column = 0;
+  function fill(pavez, overBudget) {
+    for (let j = row; j < n; j++) {
+      const z = z0 + j * step;
+      if (column === 0) {
+        rowTint.length = 0;
+        if (tint) for (const a of tint) if (z >= a.z0 && z <= a.z1) rowTint.push(a);
       }
-      let zoned = false;
-      for (const pz of pavez) if (x > pz.x0 - step && x < pz.x1 + step && z > pz.z0 - step && z < pz.z1 + step && inFlat(pz.poly, x, z)) { zoned = true; break; }
-      if (zoned) { pav[v] = 1; lerp(_c, C.pave, 0.9); }
-      else if (pvf && !covered && y > 1.6 && !garden) {
-        const dw = sampleField(pvf, pvf.dist, x, z), dp = sampleField(pvf, pvf.dr, x, z);
-        const w = (1 - smooth(28, 70, dw)) * smooth(0.06, 0.16, sampleField(pvf, pvf.dens, x, z)) * (1 - smooth(0.16, 0.34, slope)), hw = histW(x, z);
-        const sl = Math.max(hw, (1 - smooth(2.5, 4.5, dp)) * (1 - smooth(5, 8, dw)));
-        if (w * sl > 0.004) { pav[v] = w * sl; lerp(_c, C.pave, w * sl * 0.9); }
-        if (w * (1 - sl) > 0.004) { yar[v] = w * (1 - sl); lerp(_c, C.yard, Math.min(1, w * (1 - sl) * 1.15)); }
+      for (let i = column; i < n; i++) {
+        const v = j * n + i, x = x0 + i * step, k = v * 3, lk = (j + 1) * NL + i + 1;
+        let y = lowY ? lowY[v] : lat ? lat[lk] : ground(x, z);
+        if (lowerGround) y = lowerGround(x, z, y);
+        const dx = (lat ? lat[lk + 1] - lat[lk - 1] : ground(x + step, z) - ground(x - step, z)) / (2 * step);
+        const dz = (lat ? lat[lk + NL] - lat[lk - NL] : ground(x, z + step) - ground(x, z - step)) / (2 * step);
+        const l = Math.hypot(dx, 1, dz);
+        pos[k] = x; pos[k + 1] = y - 0.2; pos[k + 2] = z; nor[k] = -dx / l; nor[k + 1] = 1 / l; nor[k + 2] = -dz / l;
+        const noise = (Math.sin(x * 0.013 + z * 0.009) + Math.sin(x * 0.0037 - z * 0.013)) * 0.25 + 0.5;
+        const n2 = (Math.sin(x * 0.061 + z * 0.043) + Math.sin(x * 0.027 - z * 0.071 + 1.7)) * 0.25 + 0.5, slope = Math.hypot(dx, dz);
+        const roadDistance = rdf ? roadAt(rdf, x, z) : 0;
+        const road = rdf ? 1 - smooth(8, 26, roadDistance) : 0;
+        const garden = inGR(x, z);
+        rda[v] = road;
+        terrainColor(_c, y, slope, noise, n2, road);
+        if (urban > 0) lerp(_c, garden ? C.garden : C.urban, urban);
+        let covered = false, coverK = '';
+        for (const a of rowTint) {
+          if (x < a.x0 || x > a.x1 || !inFlat(a.poly, x, z)) continue;
+          covered = true;
+          lerp(_c, a.col, a.s);
+          if (a.cover !== 'sand' && slope > 0.45) { copy(_r, C.rockLo); lerp(_r, C.rock, noise); lerp(_c, _r, smooth(0.45, 0.9, slope) * 0.8 * (1 - 0.9 * road)); if (road > 0) cutBank(_c, road, smooth(0.14, 0.4, slope), noise); }
+          coverK = a.cover;
+          break;
+        }
+        let zoned = false, historic;
+        for (const pz of pavez) if (x > pz.x0 - step && x < pz.x1 + step && z > pz.z0 - step && z < pz.z1 + step && inFlat(pz.poly, x, z)) { zoned = true; break; }
+        if (zoned) { pav[v] = 1; lerp(_c, C.pave, 0.9); }
+        else if (pvf && !covered && y > 1.6 && !garden) {
+          const dw = sampleField(pvf, pvf.dist, x, z), dp = sampleField(pvf, pvf.dr, x, z);
+          const w = (1 - smooth(28, 70, dw)) * smooth(0.06, 0.16, sampleField(pvf, pvf.dens, x, z)) * (1 - smooth(0.16, 0.34, slope));
+          historic = histW(x, z);
+          const sl = Math.max(historic, (1 - smooth(2.5, 4.5, dp)) * (1 - smooth(5, 8, dw)));
+          if (w * sl > 0.004) { pav[v] = w * sl; lerp(_c, C.pave, w * sl * 0.9); }
+          if (w * (1 - sl) > 0.004) { yar[v] = w * (1 - sl); lerp(_c, C.yard, Math.min(1, w * (1 - sl) * 1.15)); }
+        }
+        if (tintAt) { const m = tintAt(x, z); _c.r *= m.r; _c.g *= m.g; _c.b *= m.b; }
+        if (y > 1.6 && coverK !== 'sand' && coverK !== 'pitch' && pav[v] < 0.3) {
+          if (rdf) lerp(_c, C.shoulder, (1 - smooth(4.5, 10, roadDistance)) * (1 - smooth(0.1, 0.35, slope)) * 0.55);
+          if (!garden) outskirtsGrade(_c, (1 - (historic ?? histW(x, z))) * (1 - 0.5 * Math.min(1, urban / 0.8)));
+        }
+        cl[k] = _c.r; cl[k + 1] = _c.g; cl[k + 2] = _c.b;
+        const q = v * 2; uv[q] = x * uvs; uv[q + 1] = z * uvs;
+        if (overBudget?.()) {
+          row = j;
+          column = i + 1;
+          return false;
+        }
       }
-      if (tintAt) { const m = tintAt(x, z); _c.r *= m.r; _c.g *= m.g; _c.b *= m.b; }
-      if (y > 1.6 && coverK !== 'sand' && coverK !== 'pitch' && pav[v] < 0.3) {
-        if (rdf) lerp(_c, C.shoulder, (1 - smooth(4.5, 10, roadDistance)) * (1 - smooth(0.1, 0.35, slope)) * 0.55);
-        outskirtsGrade(_c, (1 - histW(x, z)) * (garden ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)));
-      }
-      cl[k] = _c.r; cl[k + 1] = _c.g; cl[k + 2] = _c.b;
-      const q = v * 2; uv[q] = x * p.uvs; uv[q + 1] = z * p.uvs;
-      if (overBudget?.()) {
-        yield;
-        if (currentPaving) pavez = currentPaving();
-      }
+      column = 0;
     }
+    return true;
+  }
+  return { fill, attributes };
+}
+
+export function* terrainVertices(p, overBudget, ground, lowerGround, currentPaving) {
+  const { fill, attributes } = terrainVertexWriter(p, ground, lowerGround);
+  let pavez = p.pavez;
+  while (!fill(pavez, overBudget)) {
+    yield;
+    if (currentPaving) pavez = currentPaving();
   }
   return attributes;
 }
@@ -222,7 +240,8 @@ export function* terrainVertices(p, overBudget, ground, lowerGround, currentPavi
 export function terrainTask(p) {
   const pvf = p.pvf !== undefined ? p.pvf : paveField(p.fld);
   const rdf = p.rdf !== undefined ? p.rdf : roadField(p.fld);
-  const attributes = terrainVertices({ ...p, pvf, rdf }).next().value;
+  const { fill, attributes } = terrainVertexWriter({ ...p, pvf, rdf });
+  fill(p.pavez);
   const { pos, nor, col: cl, uv, pav, yar, rda } = attributes;
   const value = { ...attributes, pvf, rdf };
   return { value, transfer: [pos, nor, cl, uv, pav, yar, rda, ...(pvf ? [pvf.dist, pvf.dens, pvf.dr] : []), ...(rdf ? [rdf.dist] : [])].map(a => a.buffer) };
