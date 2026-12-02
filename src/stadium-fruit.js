@@ -6,6 +6,7 @@
 // Cheap: one InstancedMesh of squashed or round spheres for the fruit, the flecks and the splats on the ground (one draw call, 92 instances, no shadows), one for the stains, parented to the lapa's rig
 // (one more, only while there are stains); nothing is made per frame; nothing runs, and nothing is drawn, while the lapa is away from the pitch.
 // createFruit({ scene, camera, car, groundY, getRadio, seats, vehicle, onHit }) -> { update(dt, on), anger(k), reset(), debug }   seats(): [[x, y, z], ...]; vehicle: src/vehicle.js (its rig, for the stains); onHit(): a fruit landed on the lapa
+import { createNoiseBuffer } from './audio-profiles.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
 import { PITCH_Y } from './stadium-ground.js';
@@ -66,7 +67,7 @@ export function createFruit({ scene, camera, car, groundY, getRadio, seats, vehi
   function build() {
     const r = getRadio(), c = r && r.context; if (!c || c.state !== 'running') return false;
     ctx = c; master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
-    const nb = ctx.createBuffer(1, Math.round(ctx.sampleRate), ctx.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const nb = createNoiseBuffer(ctx, Math.round(ctx.sampleRate));
     voices = Array.from({ length: 2 }, () => {
       const o = ctx.createOscillator(), og = ctx.createGain(), n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain(), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
       o.type = 'sine'; o.frequency.value = 80; og.gain.value = 0; n.buffer = nb; n.loop = true; bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.8; ng.gain.value = 0;

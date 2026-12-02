@@ -5,6 +5,7 @@
 // are in, the stage is "powered": louder, brighter, more people). Built when the lapa is near, thrown away when it is far; the beams are four to six additive meshes and the
 // crowd is the pedestrians' own scripted slots, so a night at the rave costs a few draws and a dozen scripted people. Only the stage is solid.
 // createRave(env) -> { update(dt), setPowered(on), site: { x, z } (the middle of the floor), stage: { x, z }, live(), powered() }
+import { createNoiseBuffer } from './audio-profiles.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
 import { createRadio } from './radio.js';
@@ -40,7 +41,7 @@ export function createRave(env) {
     try {
       ac = new AC(); master = ac.createGain(); master.gain.value = 0;
       const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; master.connect(comp); comp.connect(ac.destination);
-      noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.4, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      noiseBuf = createNoiseBuffer(ac, ac.sampleRate * 0.4);
       nextT = ac.currentTime + 0.1; step = 0;
       timer = setInterval(schedule, 30);
     } catch (e) { ac = null; }

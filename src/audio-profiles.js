@@ -27,6 +27,21 @@ export function listAudioProfiles(category) {
   return Object.keys(AUDIO_PROFILES[category]);
 }
 
+export function createNoiseBuffer(context, frames, taper = false) {
+  const buffer = context.createBuffer(1, frames, context.sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) {
+    const sample = Math.random() * 2 - 1;
+    samples[i] = taper ? sample * (1 - i / samples.length) : sample;
+  }
+  return buffer;
+}
+
+export function fetchAudioBuffer(context, url) {
+  return fetch(url).then(response => response.arrayBuffer())
+    .then(bytes => new Promise((resolve, reject) => context.decodeAudioData(bytes, resolve, reject)));
+}
+
 export function createCollectionChime(id, getVolume) {
   const { notes, noteDecay, noteDuration, noiseDuration, taperNoise,
     bandFrequency, bandQ, bandSweep, noiseGain, noiseEnvelope } = collectionChimes[id];
@@ -39,12 +54,7 @@ export function createCollectionChime(id, getVolume) {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         if (!AudioContext) return;
         context = new AudioContext();
-        noise = context.createBuffer(1, context.sampleRate * noiseDuration, context.sampleRate);
-        const samples = noise.getChannelData(0);
-        for (let i = 0; i < samples.length; i++) {
-          const sample = Math.random() * 2 - 1;
-          samples[i] = taperNoise ? sample * (1 - i / samples.length) : sample;
-        }
+        noise = createNoiseBuffer(context, context.sampleRate * noiseDuration, taperNoise);
       }
       const volume = getVolume();
       if (!(volume > 0)) return;

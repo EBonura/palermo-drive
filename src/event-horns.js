@@ -6,6 +6,7 @@
 // The arch itself is modelled by another agent (src/lmc-*.js): the trigger is a gate across Via Chiappara al Carmine at the road point baked in assets/missions/event-routes.json (SNAP['horns:arch']: x, z and
 // the direction of travel towards Ballarò), so it works with or without the model.
 // createHornsEvents(X, { game }) -> { start(slot), update(dt), stop(), leashed(), active() }
+import { createNoiseBuffer } from './audio-profiles.js';
 import { paintGeometry } from './geometry/mesh-builder.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
@@ -64,7 +65,7 @@ export function createHornsEvents(X, opts = {}) {
   function audio() {
     if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return ac; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
-    try { ac = new AC(); noise = ac.createBuffer(1, ac.sampleRate * 1.2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } catch (er) { ac = null; }
+    try { ac = new AC(); noise = createNoiseBuffer(ac, ac.sampleRate * 1.2); } catch (er) { ac = null; }
     return ac;
   }
   function beep() {   // the censor's tone for the two blanks of the bleeped line

@@ -9,7 +9,7 @@
 //   event(): 'enter' (the referee blows, the stands boo), 'goal', 'groan' (arg true: a wide shot, with whistling), 'cheer' (arg 0..1), 'whistle' (arg: blasts), 'jeer'.
 import { clamp } from './math.js';
 import { audioGain, audioFilter } from './sfx.js';
-import { getAudioProfile, createScopedAudioHandle } from './audio-profiles.js';
+import { getAudioProfile, createScopedAudioHandle, createNoiseBuffer } from './audio-profiles.js';
 const BPM = 112;
 const KICK = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];     // the big drum on every beat
 const CLAP = [1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 0];     // "ale ale ale ale ... ro-sa-ne-ro": eight hands' worth of claps in two groups
@@ -28,7 +28,7 @@ export function createStadiumAudio({ getRadio }) {
     const r = getRadio(), c = r && r.context; if (!c) return false;   // no radio context yet: nobody has tapped the game
     ctx = c; srcs = [];
     if (!noiseBuf || noiseBuf.sampleRate !== ctx.sampleRate) {   // two seconds of white noise, shared by every noise voice
-      noiseBuf = ctx.createBuffer(1, Math.round(ctx.sampleRate * 2), ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      noiseBuf = createNoiseBuffer(ctx, Math.round(ctx.sampleRate * 2));
     }
     const osc = (type, f) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.start(); srcs.push(o); return o; };
     const noise = off => { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = stadiumLoop; s.start(0, off); srcs.push(s); return s; };

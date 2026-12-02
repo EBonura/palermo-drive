@@ -12,7 +12,7 @@
 import { clamp } from './math.js';
 import { audioGain, audioFilter, cameraPan } from './sfx.js';
 import { createNotes } from './pub-notes.js';
-import { getAudioProfile, createScopedAudioHandle } from './audio-profiles.js';
+import { getAudioProfile, createScopedAudioHandle, createNoiseBuffer, fetchAudioBuffer } from './audio-profiles.js';
 import MARKETS from '../assets/commerce/markets.json' with { type: 'json' };
 
 const url = name => new URL('../assets/audio/' + name + '.m4a', import.meta.url).href;
@@ -93,7 +93,7 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
   function load(key, file) {   // fetch and decode a recording once; the voices that need it simply wait for it
     if (buf[key] || loading[key] || !ctx) return;
     const c = ctx; loading[key] = true;
-    fetch(url(file)).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no)))
+    fetchAudioBuffer(c, url(file))
       .then(d => { if (c === ctx) buf[key] = d; }).catch(e => { loading[key] = false; if (!fail) { fail = true; console.warn('city audio: ' + file + ' did not load', e); } });
   }
 
@@ -104,8 +104,7 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
     const sources = [];
     const panner = () => ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     const chain = (...all) => { const ns = all.filter(Boolean); for (let i = 0; i + 1 < ns.length; i++) ns[i].connect(ns[i + 1]); };   // a null (no stereo panner in this browser) is skipped
-    const nb = ctx.createBuffer(1, Math.round(ctx.sampleRate * 2), ctx.sampleRate), nd = nb.getChannelData(0);   // two seconds of white noise, shared by every noise voice
-    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const nb = createNoiseBuffer(ctx, Math.round(ctx.sampleRate * 2));
     const noise = () => { const s = ctx.createBufferSource(); s.buffer = nb; s.loop = streetLoop; s.start(0, Math.random() * 1.8); sources.push(s); return s; };
     const bus = audioGain(ctx, 0), comp = ctx.createDynamicsCompressor();   // one gentle limiter for everything the city says at once
     comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.2;

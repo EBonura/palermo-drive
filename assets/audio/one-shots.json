@@ -1,0 +1,110 @@
+{
+  "tick": { "bus": "ui", "minimumGap": 0.03, "voices": [
+      {"kind": "tone", "pitch": 420, "duration": 0.07, "gain": 0.25, "wave": "sine", "sweep": 640}
+    ] },
+  "back": { "bus": "ui", "minimumGap": 0.03, "voices": [
+      {"kind": "tone", "pitch": 300, "duration": 0.09, "gain": 0.3, "wave": "sine", "sweep": 170}
+    ] },
+  "open": { "bus": "ui", "minimumGap": 0.1, "voices": [
+      {"kind": "tone", "pitch": [660,990], "duration": 0.2, "gain": 0.12, "wave": "sine"}
+    ] },
+  "close": { "bus": "ui", "minimumGap": 0.1, "voices": [
+      {"kind": "tone", "pitch": [495,742], "duration": 0.2, "gain": 0.12, "wave": "sine"}
+    ] },
+  "whoosh": { "bus": "ui", "minimumGap": 0.25, "voices": [
+      {"kind": "noise", "filter": "bandpass", "pitch": 500, "duration": 0.5, "gain": 0.25, "q": 0.9, "sweep": 2200, "attack": 0.16},
+      {"kind": "tone", "pitch": 70, "duration": 0.5, "gain": 0.3, "wave": "sine", "sweep": 150, "attack": 0.2}
+    ] },
+  "buy": { "bus": "ui", "minimumGap": 0.15, "voices": [
+      {"kind": "noise", "filter": "bandpass", "pitch": 3000, "duration": 0.02, "gain": 0.2, "q": 3, "count": 5, "step": 0.035},
+      {"kind": "tone", "pitch": 2093, "duration": 0.5, "gain": 0.2, "wave": "sine", "delay": 0.2}
+    ] },
+  "no": { "bus": "ui", "minimumGap": 0.15, "voices": [
+      {"kind": "tone", "pitch": 150, "duration": 0.32, "gain": 0.25, "wave": "sawtooth", "sweep": 120}
+    ] },
+  "ring": { "bus": "ui", "minimumGap": 0.5, "count": 2, "step": 0.42, "voices": [
+      {"kind": "tone", "pitch": [1100,1320,1100,1320,1100,1320], "duration": 0.05, "gain": 0.16, "wave": "square", "step": 0.05}
+    ] },
+  "toast": { "bus": "world", "minimumGap": 0.12, "voices": [
+      {"kind": "tone", "pitch": 1175, "duration": 0.4, "gain": 0.16, "wave": "sine"}
+    ] },
+  "warn": { "bus": "world", "minimumGap": 0.3, "voices": [
+      {"kind": "tone", "pitch": [880,880,880], "duration": 0.07, "gain": 0.18, "wave": "square", "step": 0.11}
+    ] },
+  "count": { "bus": "world", "minimumGap": 0.2, "voices": [
+      {"kind": "tone", "pitch": 880, "duration": 0.14, "gain": 0.25, "wave": "sine"},
+      {"kind": "noise", "filter": "highpass", "pitch": 4000, "duration": 0.01, "gain": 0.2}
+    ] },
+  "go": { "bus": "world", "minimumGap": 0.2, "voices": [
+      {"kind": "tone", "pitch": [440,554,659], "duration": 0.7, "gain": 0.14, "wave": "sawtooth"}
+    ] },
+  "start": { "bus": "world", "minimumGap": 0.3, "voices": [
+      {"kind": "clip", "clip": "jingle-start", "gain": 0.45}
+    ] },
+  "cash": { "bus": "world", "minimumGap": 0.3, "voices": [
+      {"kind": "tone", "pitch": 140, "duration": 0.12, "gain": 0.4, "wave": "sine", "sweep": 70},
+      {"kind": "tone", "pitch": [1760,2637], "duration": 0.8, "gain": 0.14, "wave": "sine", "delay": 0.09}
+    ] },
+  "win": { "bus": "world", "minimumGap": 0.5, "voices": [
+      {"kind": "clip", "clip": "jingle-win", "gain": 0.45}
+    ] },
+  "fail": { "bus": "world", "minimumGap": 0.5, "voices": [
+      {"kind": "clip", "clip": "jingle-fail", "gain": 0.45}
+    ] },
+  "treat": { "bus": "world", "minimumGap": 0.3, "voices": [
+      {"kind": "noise", "filter": "bandpass", "pitch": 900, "duration": 0.35, "gain": 0.15, "q": 1.2, "sweep": 4200, "attack": 0.05},
+      {"kind": "tone", "pitch": [784,988,1175,1568], "duration": 0.2, "gain": 0.15, "wave": "triangle", "delay": 0.05, "step": 0.06}
+    ] },
+  "heat": { "bus": "world", "minimumGap": 0.6, "count": 2, "step": 0.3, "voices": [
+      {"kind": "tone", "pitch": 740, "duration": 0.14, "gain": 0.18, "wave": "square"},
+      {"kind": "tone", "pitch": 560, "duration": 0.14, "gain": 0.18, "wave": "square", "delay": 0.15}
+    ] },
+  "cool": { "bus": "world", "minimumGap": 0.6, "voices": [
+      {"kind": "tone", "pitch": [659,523,392], "duration": 0.3, "gain": 0.16, "wave": "sine", "step": 0.11}
+    ] },
+  "bust": { "bus": "world", "minimumGap": 1 },
+  "metal-bin": { "bus": "world", "minimumGap": 0.09, "voices": [
+      {"kind": "clip", "clip": "bin-metal", "gain": 0.7, "scaled": true, "pitch": 0.94, "pitchVariance": 0.14}
+    ] },
+  "metal-sign": { "bus": "world", "minimumGap": 0.09, "voices": [
+      {"kind": "clip", "clip": "sign-metal", "gain": 0.7, "scaled": true, "pitch": 0.94, "pitchVariance": 0.14}
+    ] },
+  "metal-pole": { "bus": "world", "minimumGap": 0.09, "voices": [
+      {"kind": "clip", "clip": "pole-metal", "gain": 0.7, "scaled": true, "pitch": 0.94, "pitchVariance": 0.14}
+    ] },
+  "metal-rail": { "bus": "world", "minimumGap": 0.09, "voices": [
+      {"kind": "clip", "clip": "rail-metal", "gain": 0.7, "scaled": true, "pitch": 0.94, "pitchVariance": 0.14}
+    ] },
+  "tock": { "bus": "world", "minimumGap": 0.09, "voices": [
+      {"kind": "clip", "clip": "wood-break", "gain": 0.5, "scaled": true, "pitch": 0.92, "pitchVariance": 0.2}
+    ] },
+  "rustle": { "bus": "world", "minimumGap": 0.12, "voices": [
+      {"kind": "clip", "clip": ["bags1", "bags2"], "gain": 0.8, "scaled": true, "pitch": 0.9, "pitchVariance": 0.2}
+    ] },
+  "crunch": { "bus": "world", "minimumGap": 0.12 },
+  "splash": { "bus": "world", "minimumGap": 0.15, "voices": [
+      {"kind": "noise", "filter": "lowpass", "pitch": 3000, "duration": 1, "gain": 0.45, "scaled": true, "q": 0.6, "sweep": 300, "attack": 0.03},
+      {"kind": "tone", "pitch": 90, "duration": 0.4, "gain": 0.4, "wave": "sine", "scaled": true, "sweep": 40}
+    ] },
+  "bonk": { "bus": "world", "minimumGap": 0.08, "voices": [
+      {"kind": "clip", "clip": ["bonk1", "bonk2"], "gain": 0.7, "scaled": true, "pitch": 0.94, "pitchVariance": 0.14}
+    ] },
+  "thump": { "bus": "world", "minimumGap": 0.15, "count": 2, "step": 0.1, "voices": [
+      {"kind": "tone", "pitch": 130, "duration": 0.2, "gain": 0.45, "wave": "sine", "scaled": true, "sweep": 50, "attack": 0.004},
+      {"kind": "noise", "filter": "lowpass", "pitch": 700, "duration": 0.08, "gain": 0.25, "scaled": true}
+    ] },
+  "scatter": { "bus": "world", "minimumGap": 0.5, "voices": [
+      {"kind": "noise", "filter": "lowpass", "pitch": 700, "duration": 0.05, "gain": 0.3, "scaled": true, "count": 4, "step": 0.09}
+    ] },
+  "clop": { "bus": "world", "minimumGap": 0.07, "voices": [
+      {"kind": "tone", "pitch": 950, "duration": 0.045, "gain": 0.25, "wave": "triangle", "scaled": true, "pitchVariance": 250, "sweep": 600, "attack": 0.002},
+      {"kind": "tone", "pitch": 180, "duration": 0.07, "gain": 0.2, "wave": "sine", "scaled": true, "sweep": 90, "attack": 0.002}
+    ] },
+  "tram": { "bus": "world", "minimumGap": 4, "voices": [
+      {"kind": "clip", "clip": "tram-bell", "gain": 1.2, "scaled": true}
+    ] },
+  "bell": { "bus": "world", "minimumGap": 8, "voices": [
+      {"kind": "clip", "clip": "church-bell", "gain": 1.3, "scaled": true}
+    ] },
+  "gull": { "bus": "world", "minimumGap": 3 }
+}
