@@ -54,7 +54,12 @@ const PARAMETRIC_CAR_FAMILIES = Object.values(VEHICLE_FAMILIES).filter(family =>
 const TRAFFIC_TWO_WHEELERS = listTwoWheelModels().filter(model => model.traffic);
 const twoWheelChoices = models => models.map(({ id, traffic }) => [id, traffic.spawnWeight]);
 const TWO_WHEEL_CHOICES = twoWheelChoices(TRAFFIC_TWO_WHEELERS);
-const CYCLEWAY_CHOICES = twoWheelChoices(TRAFFIC_TWO_WHEELERS.filter(model => model.category === 'bicycle' || model.category === 'e-scooter'));
+const weightTotals = new WeakMap();
+function weighted(items) {
+  weightTotals.set(items, items.reduce((sum, item) => sum + item[1], 0));
+  return items;
+}
+const CYCLEWAY_CHOICES = weighted(twoWheelChoices(TRAFFIC_TWO_WHEELERS.filter(model => model.category === 'bicycle' || model.category === 'e-scooter')));
 const FAST_MOTORCYCLE_CHOICES = twoWheelChoices(TRAFFIC_TWO_WHEELERS.filter(model => model.category === 'motorcycle'));
 
 for (const model of TRAFFIC_TWO_WHEELERS) {
@@ -83,12 +88,18 @@ const INSTITUTIONAL_MODELS = new Set([
   'carrozza', 'carrozzaTour', 'carretto',
 ]);
 
-const pickW = list => {
-  let t = 0; for (const e of list) t += e[1];
-  let r = Math.random() * t;
-  for (const e of list) if ((r -= e[1]) <= 0) return e[0];
-  return list[0][0];
+const pickW = items => {
+  let r = Math.random() * weightTotals.get(items);
+  for (const item of items) if ((r -= item[1]) <= 0) return item[0];
+  return items[0][0];
 };
+const { road, street, transit, pedestrian } = trafficProfile.spawnWeights;
+const streetVehicles = street.concat(TWO_WHEEL_CHOICES);
+const streetChoices = narrow => weighted(road.map(([id, weight]) =>
+  [id, narrow && (id === 'van' || id === 'delivery-minivan') ? 0 : weight]).concat(streetVehicles));
+const STREET_WIDE = streetChoices(false), STREET_NARROW = streetChoices(true);
+const FAST_CHOICES = weighted(road.map(([id, , weight]) => [id, weight]).concat(FAST_MOTORCYCLE_CHOICES));
+const TRANSIT_CHOICES = weighted(transit), PEDESTRIAN_CHOICES = weighted(pedestrian);
 const wrapPi = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
 export function createTraffic(env) {
@@ -312,7 +323,7 @@ export function createTraffic(env) {
       addLayer(model, trafficBatch(geometry, mat, CAP, 'traffic_sign', MESH[model].instanceMatrix), row);
     }
   }
-  for (const t of Object.values(TYPES)) t.colObjs = t.cols.map(([h, w]) => [new THREE.Color(h), w]);
+  for (const t of Object.values(TYPES)) t.colObjs = weighted(t.cols.map(([h, w]) => [new THREE.Color(h), w]));
 
   // ---------- state ----------
   const vs = [];
@@ -392,7 +403,7 @@ export function createTraffic(env) {
     }
     v.row = old.row; v.plan = null;
   }
-  const laneOff = (e, v) => e.ow ? (e.w < 7 ? 0.55 : v.pref * Math.min(e.w / 4, 2.6)) : Math.min(e.w / 4, 2.6);
+  const laneOff = (e, pref) => e.ow ? (e.w < 7 ? 0.55 : pref * Math.min(e.w / 4, 2.6)) : Math.min(e.w / 4, 2.6);
 
   // ---------- spawning ----------
   let candAcc = 0, candLane = 0, candCx = 0, candCz = 0;
@@ -410,28 +421,9 @@ export function createTraffic(env) {
     target = clamp(Math.round(candLane / LANE_PER_CAR), 6, Math.max(6, Math.round(MAXV * densK)));
   }
   function chooseType(e) {
-    if (e.ped) {
-      if (e.transit) return pickW([['apePick', 2], ['van', 1], ['vespa', 2]]);
-      return pickW([['apeCrate', 2], ['apeFrutta', 2], ['apePick', 2], ['van', 2], ['delivery-minivan', 1.5], ['apeFood', 1.3], ['apeSfincione', 1.3], ['vespa', 2]]);
-    }
+    if (e.ped) return pickW(e.transit ? TRANSIT_CHOICES : PEDESTRIAN_CHOICES);
     if (e.cycleway) return pickW(CYCLEWAY_CHOICES);
-    if (e.fast) {
-      return pickW([
-        ['panda', 12], ['punto', 11], ['smart', 3],
-        ['city-micro', 4], ['modern-hatch', 9], ['compact-suv', 6], ['station-wagon', 5], ['urban-coupe', 4],
-        ['taxi', 4], ['van', 4], ['delivery-minivan', 4],
-        ...FAST_MOTORCYCLE_CHOICES,
-      ]);
-    }
-    const opts = [
-      ['panda', 14], ['punto', 12], ['smart', 5],
-      ['city-micro', 6], ['modern-hatch', 8], ['compact-suv', 5], ['station-wagon', 4], ['urban-coupe', 2.5],
-      ['taxi', 5], ['van', e.w >= 3.5 ? 4.5 : 0], ['delivery-minivan', e.w >= 3.5 ? 3.5 : 0],
-      ['vespa', 14], ['vespaB', 7],
-      ['apePick', 2.2], ['apeCrate', 1.4], ['apeFrutta', 1.6], ['apeFood', 1.1], ['apeSfincione', 1.1],
-      ...TWO_WHEEL_CHOICES,
-    ];   // the carrozze are not here: they run their own loop (tourPlan below)
-    return pickW(opts);
+    return pickW(e.fast ? FAST_CHOICES : e.w >= 3.5 ? STREET_WIDE : STREET_NARROW);
   }
   function inView(x, y, z, r) { fs.center.set(x, y, z); fs.radius = r; return frustum.intersectsSphere(fs); }
   function pickCandidateEdge() {
@@ -480,21 +472,36 @@ export function createTraffic(env) {
     const dx = (NX[e.a] + NX[e.b]) / 2 - cx, dz = (NZ[e.a] + NZ[e.b]) / 2 - cz, d2 = dx * dx + dz * dz;
     return d2 > R_SPAWN_MIN * R_SPAWN_MIN && d2 < R_SPAWN_MAX * R_SPAWN_MAX;
   }
+  const spawnPoint = { x: 0, z: 0, pref: 0 };
+  const spawnDistance = (e, ty) => Math.min(e.len - 0.5, ty.L * 0.5 + 0.5 + Math.random() * Math.max(0, e.len - ty.L - 1));
+  function placeSpawn(e, t, pref = Math.random() < 0.55 ? 1 : -1, off = laneOff(e, pref)) {
+    spawnPoint.x = NX[e.a] + e.dx * t + e.rx * off;
+    spawnPoint.z = NZ[e.a] + e.dz * t + e.rz * off;
+    spawnPoint.pref = pref;
+    return spawnPoint;
+  }
+  function spawnOccupied(x, z, length, gap, bounded = false) {
+    for (const other of vs) {
+      const dx = other.x - x, dz = other.z - z;
+      if ((!bounded || Math.abs(dx) < 14 && Math.abs(dz) < 14) && hyp2(dx, dz) < (length + other.ty.L) * 0.5 + gap) return true;
+    }
+    return false;
+  }
+  const spawnInView = (x, z, y, radius) => inView(x, groundY(x, z) + y, z, radius);
+  function spawnCameraBlocked(x, z, distance, height, radius) {
+    if (distance < R_FAR && spawnInView(x, z, height, radius)) return true;
+    return distance > R_KEEP_UNSEEN - 10 && !spawnInView(x, z, height, radius);
+  }
   function trySpawn() {
     if (!candEdges.length) return false;
     const e = pickCandidateEdge(), name = chooseType(e), ty = TYPES[name];
     if (!allowed(e, ty)) return false;
-    const t = Math.min(e.len - 0.5, ty.L * 0.5 + 0.5 + Math.random() * Math.max(0, e.len - ty.L - 1));
-    const pref = Math.random() < 0.55 ? 1 : -1;
-    const stub = { pref, ty };
-    const off = laneOff(e, stub);
-    const x = NX[e.a] + e.dx * t + e.rx * off, z = NZ[e.a] + e.dz * t + e.rz * off;
+    const t = spawnDistance(e, ty), { x, z, pref } = placeSpawn(e, t);
     const dc = hyp2(x - camera.position.x, z - camera.position.z);
     if (dc < R_SPAWN_MIN) return false;
-    if (dc < R_FAR && inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3)) return false;
-    if (dc > R_KEEP_UNSEEN - 10 && !inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3)) return false; // would be culled at once
+    if (spawnCameraBlocked(x, z, dc, 1, ty.L * 0.6 + 3)) return false;
     if (hyp2(x - car.x, z - car.z) < 18) return false;
-    for (const o of vs) if (Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14 && hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 4) return false;
+    if (spawnOccupied(x, z, ty.L, 4, true)) return false;
     const v = createAgent(name, e, t, x, z, pref, 0.88, 0.26);
     extendRoute(v);
     if (v.route.length < 2 && e.len < 40) return false;
@@ -515,12 +522,10 @@ export function createTraffic(env) {
     const list = cands || (name === 'bus' && busStopCand.length && Math.random() < 0.7 ? busStopCand : busCand); // most buses start a little before a stop
     const [pl, i] = list[(Math.random() * list.length) | 0], e = pl.edges[i], ty = TYPES[name];
     const t = ty.L * 0.5 + 1 + Math.random() * Math.max(0, e.len - ty.L - 2);
-    const x = NX[e.a] + e.dx * t + e.rx * Math.min(e.w / 4, 2.6), z = NZ[e.a] + e.dz * t + e.rz * Math.min(e.w / 4, 2.6);
+    const { x, z } = placeSpawn(e, t, 1, Math.min(e.w / 4, 2.6));
     const dc = hyp2(x - camera.position.x, z - camera.position.z);
     if (dc < R_SPAWN_MIN || hyp2(x - car.x, z - car.z) < 25) return false;
-    if (dc < R_FAR && inView(x, groundY(x, z) + 1.5, z, 9)) return false;
-    if (dc > R_KEEP_UNSEEN - 10 && !inView(x, groundY(x, z) + 1.5, z, 9)) return false;
-    for (const o of vs) if (hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 5) return false;
+    if (spawnCameraBlocked(x, z, dc, 1.5, 9) || spawnOccupied(x, z, ty.L, 5)) return false;
     let si = 0; while (si < pl.stops.length && (pl.stops[si].i < i || (pl.stops[si].i === i && pl.stops[si].t < t + 8))) si++;
     const v = createAgent(name, e, t, x, z, 1, 0.92, 0.16);
     Object.assign(v, { plan: pl, cur: i, pidx: i, si: name === 'bus' ? si : pl.stops.length, dwell: 0 });
@@ -634,7 +639,7 @@ export function createTraffic(env) {
   }
   function planOt(v, e0, o0) {
     OT.tried++;
-    const ty = v.ty, L2 = ty.L / 2, ax = NX[e0.a], az = NZ[e0.a], dx = e0.dx, dz = e0.dz, rx = e0.rx, rz = e0.rz, own = laneOff(e0, v), tv = v.t;
+    const ty = v.ty, L2 = ty.L / 2, ax = NX[e0.a], az = NZ[e0.a], dx = e0.dx, dz = e0.dz, rx = e0.rx, rz = e0.rz, own = laneOff(e0, v.pref), tv = v.t;
     // back in before the next junction and its stop line (or the one after, when the road only bends at a vertex)
     const n = e0.b, e1 = v.route[1];
     let lim = e0.len - Math.max(NBOX[n], 2) - 2 - (e0.sg ? STOP_BACK : 0);
@@ -863,7 +868,7 @@ export function createTraffic(env) {
         psh = clamp(lb > ub ? (lb + ub) / 2 : clamp(0, lb, ub), -2.4, 2.4);
         if (cg < 6) v0 = Math.min(v0, 4.5);
       }
-      if (psh !== 0 && !e0.ow) psh = Math.max(psh, ty.W / 2 + 0.1 - (laneOff(e0, v) + v.lat));   // a two-way road: keep to its own half, the oncoming traffic needs the other
+      if (psh !== 0 && !e0.ow) psh = Math.max(psh, ty.W / 2 + 0.1 - (laneOff(e0, v.pref) + v.lat));   // a two-way road: keep to its own half, the oncoming traffic needs the other
     }
     // junction: hold at the stop line when someone has priority, the light is red or the exit is blocked
     let hold = false;
@@ -910,7 +915,7 @@ export function createTraffic(env) {
     v.blocker = blocker; v.hold = hold; v.gap = minGap;
     v.qP = blocker === 'player' || !!(blocker && (blocker.qP || blocker.hold2));   // in a queue behind the lapa or a double-parked car: the ones behind do not give up on it and drive through
     if (!v.filtO) { // make room for a honking lapa: edge towards the kerb where the road allows
-      let room = 0; if (v.hornT > 0) room = clamp(e0.w / 2 - 0.45 - ty.W / 2 - laneOff(e0, v), 0, 1.3);
+      let room = 0; if (v.hornT > 0) room = clamp(e0.w / 2 - 0.45 - ty.W / 2 - laneOff(e0, v.pref), 0, 1.3);
       v.latT = room;
     }
     if (psh !== 0) v.latT = clamp(v.lat + psh, -2.4, 2.4);
@@ -920,7 +925,7 @@ export function createTraffic(env) {
       if (fo) {
         if ((fo.x - v.x) * fx + (fo.z - v.z) * fz < -(fo.ty.L / 2 + 1.5) || fo.dead) { v.filtO = null; v.latT = 0; }
       } else if (blocker && blocker !== 'player' && !blocker.ty.scooter && minGap < 12 && blocker.v < 0.65 * v0 && e0.w >= 6) {
-        const off = laneOff(e0, v), half = e0.w / 2 - 0.5;
+        const off = laneOff(e0, v.pref), half = e0.w / 2 - 0.5;
         let want = 0;
         if (Math.abs(off + 1.75) < half && (e0.ow || e0.w >= 8)) want = 1.75;
         else if (e0.ow && Math.abs(off - 1.75) < half) want = -1.75;
@@ -932,7 +937,7 @@ export function createTraffic(env) {
       const p = v.ot;
       if (!stepOt(v, p)) v.ot = null;
       else if (p.ph === 0) v0 = 0.6;
-      else { v.filtO = null; v.latT = p.ph === 1 ? clamp(p.lat - laneOff(e0, v), -5, 5) : 0; if (p.ph === 1) v0 = Math.min(v0, p.vmax); }
+      else { v.filtO = null; v.latT = p.ph === 1 ? clamp(p.lat - laneOff(e0, v.pref), -5, 5) : 0; if (p.ph === 1) v0 = Math.min(v0, p.vmax); }
     } else if (blocker && minGap < 9 && sp < 1 && !hold && !lit && !v.cop && !v.hold2 && !v.dp && !v.filtO && !e0.br && stopped(blocker)) {
       v.otW = (v.otW || 0) + dt;   // the beat: 1.2 to 2.8 s, longer behind a double-parker (time for the quarrel of src/gags.js)
       if (v.otW > 1.2 + (v.id % 5) * 0.4 + (blocker.dp ? 3.5 : 0) && time >= (v.otNext || 0)) {
@@ -972,10 +977,10 @@ export function createTraffic(env) {
     const Ld = v.ot && v.ot.ph === 1 && !v.ot.com ? 1.6 : Math.max(2.5, 2.0 + v.v * 0.55), s = v.t + Ld;   // (pulling out round an obstacle: a sharper turn)
     let tx, tz;
     if (s <= e0.len || !route[1]) {
-      const o = laneOff(e0, v) + v.lat;
+      const o = laneOff(e0, v.pref) + v.lat;
       tx = NX[e0.a] + e0.dx * s + e0.rx * o; tz = NZ[e0.a] + e0.dz * s + e0.rz * o;
     } else {
-      const e1 = route[1], s2 = Math.min(s - e0.len, e1.len), o = laneOff(e1, v) + v.lat;
+      const e1 = route[1], s2 = Math.min(s - e0.len, e1.len), o = laneOff(e1, v.pref) + v.lat;
       tx = NX[e1.a] + e1.dx * s2 + e1.rx * o; tz = NZ[e1.a] + e1.dz * s2 + e1.rz * o;
     }
     const err = wrapPi(Math.atan2(tx - v.x, tz - v.z) - v.h), maxYaw = v.v / ty.rmin;
@@ -1532,12 +1537,10 @@ export function createTraffic(env) {
     for (let k = 0; k < 40; k++) {
       const e = pickCandidateEdge(); if (!allowed(e, ty) || (ty.copV && e.ped)) continue;
       if (edgeOk && !edgeOk((NX[e.a] + NX[e.b]) / 2, (NZ[e.a] + NZ[e.b]) / 2, e)) continue;
-      const t = Math.min(e.len - 0.5, ty.L * 0.5 + 0.5 + Math.random() * Math.max(0, e.len - ty.L - 1)), pref = Math.random() < 0.55 ? 1 : -1;
-      const off = laneOff(e, { pref, ty }), x = NX[e.a] + e.dx * t + e.rx * off, z = NZ[e.a] + e.dz * t + e.rz * off;
+      const t = spawnDistance(e, ty), { x, z, pref } = placeSpawn(e, t);
       const dp = hyp2(x - car.x, z - car.z); if (dp < dmin || dp > dmax) continue;
-      if (hyp2(x - camera.position.x, z - camera.position.z) < R_SPAWN_MIN || inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3)) continue;
-      let clear = true; for (const o of vs) if (hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 4) { clear = false; break; }
-      if (!clear) continue;
+      if (hyp2(x - camera.position.x, z - camera.position.z) < R_SPAWN_MIN || spawnInView(x, z, 1, ty.L * 0.6 + 3)) continue;
+      if (spawnOccupied(x, z, ty.L, 4)) continue;
       const v = createAgent(name, e, t, x, z, pref, 0.9, 0.15);
       extendRoute(v);
       if (v.route.length < 2 && e.len < 40) continue;
@@ -1547,10 +1550,10 @@ export function createTraffic(env) {
   }
   function spawnAt(name, e, t, init) { // a new vehicle on edge e, t metres along it, not in the lapa's way nor in view close by (the knife-grinders take shape on their loops, src/arrotini.js); init(v) runs before its route is built
     const ty = TYPES[name]; if (!allowed(e, ty)) return null;
-    const pref = Math.random() < 0.55 ? 1 : -1, off = laneOff(e, { pref, ty }), x = NX[e.a] + e.dx * t + e.rx * off, z = NZ[e.a] + e.dz * t + e.rz * off;
+    const { x, z, pref } = placeSpawn(e, t);
     const dc = hyp2(x - camera.position.x, z - camera.position.z);
-    if (dc < R_SPAWN_MIN || hyp2(x - car.x, z - car.z) < 18 || (dc < R_FAR && inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3))) return null;
-    for (const o of vs) if (Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14 && hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 4) return null;
+    if (dc < R_SPAWN_MIN || hyp2(x - car.x, z - car.z) < 18 || (dc < R_FAR && spawnInView(x, z, 1, ty.L * 0.6 + 3))) return null;
+    if (spawnOccupied(x, z, ty.L, 4, true)) return null;
     const v = createAgent(name, e, t, x, z, pref, 0.9, 0.15);
     if (init) init(v);
     extendRoute(v);
@@ -1564,7 +1567,7 @@ export function createTraffic(env) {
       const ax = NX[e.a], az = NZ[e.a], t = (v.x - ax) * e.dx + (v.z - az) * e.dz;
       if (t < 0 || t > e.len) return;
       const cs = e.dx * fx + e.dz * fz; if (cs < 0.2) return;
-      const al = Math.abs((v.x - ax) * e.rx + (v.z - az) * e.rz - laneOff(e, v)); if (al > 14) return;
+      const al = Math.abs((v.x - ax) * e.rx + (v.z - az) * e.rz - laneOff(e, v.pref)); if (al > 14) return;
       const sc = al + (1 - cs) * 8; if (sc < bs) { bs = sc; best = e; bt = t; }
     });
     if (!best) return false;

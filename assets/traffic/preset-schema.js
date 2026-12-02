@@ -40,9 +40,9 @@ export function resolveTrafficPresets(definition, fail = (field, message) => { t
 }
 
 export function validateTrafficPresets(definition, fail) {
-  const { defaults, palettes, presets } = definition;
+  const { defaults, palettes, presets, spawnWeights } = definition;
   for (const key of Object.keys(definition)) {
-    if (!['id', 'category', 'schemaVersion', 'generator', 'dependencies', 'defaults', 'palettes', 'presets'].includes(key)) {
+    if (!['id', 'category', 'schemaVersion', 'generator', 'dependencies', 'defaults', 'palettes', 'presets', 'spawnWeights'].includes(key)) {
       fail(key, 'unknown traffic profile field');
     }
   }
@@ -68,5 +68,11 @@ export function validateTrafficPresets(definition, fail) {
       if (!valid) fail('presets.' + index + '.' + key, 'invalid vehicle parameter');
     }
   }
+  const sizes = { road: 3, street: 2, transit: 2, pedestrian: 2 };
+  if (!record(spawnWeights) || Object.keys(spawnWeights).length !== 4 || Object.entries(sizes).some(([group, size]) => {
+    const rows = spawnWeights[group];
+    return !Array.isArray(rows) || !rows.length || rows.some(row => !Array.isArray(row) ||
+      row.length !== size || !identifier(row[0]) || !row.slice(1).every(positive));
+  })) fail('spawnWeights', 'expected ordered vehicle IDs and positive weights for each road group');
   resolveTrafficPresets(definition, fail);
 }
