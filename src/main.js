@@ -20,12 +20,15 @@ import { createVehicle } from './vehicles/vehicle.js';
 import { driver } from './vehicles/driver.js';
 import { setupUI } from './ui.js';
 import { setupGamepad } from './gamepad.js';   // a controller drives and navigates everything (src/gamepad.js)
+import { InputEngine } from './input/index.js';
 import { createTraffic } from './traffic.js';
 import { createParkedTwoWheelers } from './vehicles/parked-two-wheelers.js';
 import { footBox, collideFootTraffic, FOOT_RADIUS } from './foot-collisions.js';
+import { advanceFootMotion, PLAYER_CONTROLLER } from './player-controller.js';
 import { createVehiclePrompt } from './vehicles/vehicle-prompt.js';
 import { createInteractionEngine } from './interaction-engine.js';
 import { resolveParkedContact } from './vehicles/vehicle-contact.js';
+import { setBakingRenderer, getBakingDiagnostics } from './baking/baking-runtime.js';
 import { createPedestrians } from './pedestrians.js';
 import { createMissions } from './missions.js';
 import { createWarm } from './warm.js';   // shader programs linked before the first draw that needs them (src/warm.js)
@@ -97,6 +100,8 @@ if (typeof __PD_PROD__ !== 'undefined') renderer.debug.checkShaderErrors = false
 const perf = createPerf({ renderer, apply: L => applyLevel(L), gate: () => game.state === 'play' && !game.garage }); // gate: frames are only measured while driving (not on the title, in menus or in the Garage)
 { const maxA = renderer.capabilities.getMaxAnisotropy(); renderer.capabilities.getMaxAnisotropy = () => Math.min(4, maxA); } // [perf pass] cap anisotropic filtering at 4x whatever the modules ask for, on every device // [perf pass] moves the pixel ratio up to the ceiling set in applySettings()
 setCanvasRenderer(renderer);   // (after the anisotropy cap above: the painted textures of the modules go up now)
+setBakingRenderer(renderer);
+if (location.search.includes('debug')) window.__bakingDiag = getBakingDiagnostics;
 renderer.shadowMap.enabled = true;
 // PCFSoftShadowMap was folded into PCFShadowMap in r182 (PCFShadowMap is the soft one now). [perf pass]
 renderer.shadowMap.type = +THREE.REVISION >= 182 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
@@ -207,24 +212,25 @@ function closestOnSeg(px, pz, s) {
 }
 
 const keys = {};
+const input = new InputEngine().syncLegacyKeys(keys).mount(window);
+input.setContext('drive');
+input.on('camera', ({ phase }) => { if (phase === 'press') vehicle.cycleCamera(); });
+input.on('resetCar', ({ phase }) => { if (phase === 'press') placeAt(car.x, car.z); });
+input.on('controls', ({ phase }) => { if (phase === 'press') dispatchEvent(new Event('pd-controls')); });
 addEventListener('keydown', e => {
-  keys[e.code] = true;
-  if (e.code === 'KeyC' && !e.repeat) vehicle.cycleCamera();
-  if (e.code === 'KeyR') placeAt(car.x, car.z);
-  if (e.code === 'Slash' || e.code === 'F1') { dispatchEvent(new Event('pd-controls')); e.preventDefault(); }   // the Controls screen of the menu (src/ui.js)
+  if (onFoot && e.ctrlKey && /^Key[WASD]$/.test(e.code)) e.preventDefault();
+  if (e.code === 'Slash' || e.code === 'F1') e.preventDefault();
   const n = parseInt(e.key, 10);
   if (n >= 1 && n <= SPOTS.length) { dispatchEvent(new Event('pd-drunk-reset')); const [x, z] = proj(SPOTS[n - 1][1], SPOTS[n - 1][2]); placeAt(x, z); world?.teleport(x, z, () => placeAt(x, z)); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
-addEventListener('keyup', e => { keys[e.code] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
 // ---------- player car (src/vehicle.js) ----------
 const ramps = createRamps({ scene, camera, groundY, walls2d, raisedMask, CURB });
 { const near = parked.near, bump = parked.bump;   // the traffic steers round the work zones of the ramps as round parked cars (src/ramps.js)
   parked.near = (x, z, r, out) => { near(x, z, r, out); return ramps.zonesNear(x, z, r, out); };
   parked.bump = (c, ...a) => c.ramp ? 1 : bump(c, ...a); }
-const vehicle = createVehicle({ rampAt: ramps.surfaceAt, scene, camera, keys, walls2d, closestOnSeg, raisedMask, CURB, roadVerts, viewBlock: propsApi.occlude, sea, world });   // sea, world: floats and wings (src/vehicle-water.js, src/vehicle-air.js)
+const vehicle = createVehicle({ rampAt: ramps.surfaceAt, scene, camera, keys, input, walls2d, closestOnSeg, raisedMask, CURB, roadVerts, viewBlock: propsApi.occlude, sea, world });   // sea, world: floats and wings (src/vehicle-water.js, src/vehicle-air.js)
 const { car, camState, placeAt, physics, updateCamera } = vehicle;
 let onFoot = false;
 let footDebug = null, footCollision = false;
@@ -246,7 +252,7 @@ function collideDrivenWithAbandoned() {
   }
 }
 let abandonedCleanupAt = 0;
-const INTERACTION_REACH = 1.65, INTERACTION_KEEP = 1.95;
+const INTERACTION_REACH = PLAYER_CONTROLLER.interaction.distance, INTERACTION_KEEP = INTERACTION_REACH + 0.3;
 const nearbyParkedVehicles = [];
 const nearbyTwoWheelers = [];
 const parkedTwoWheelers = createParkedTwoWheelers(scene, parked);
@@ -334,14 +340,16 @@ function safeExitPoint() {
   return null;
 }
 let footJump = 0, footJumpV = 0, footJumpHeld = false, footJumpRequested = false, footFallVelocity = 0;
+const footMotion = { vx: 0, vz: 0, heading: 0 };
 const pedestrian = (() => {
-  const geo = new THREE.PlaneGeometry(1.65, 1.65).translate(0, 0.825, 0), uv = geo.attributes.uv;
+  const h = PLAYER_CONTROLLER.actor.height;
+  const geo = new THREE.PlaneGeometry(1.65, h).translate(0, h * 0.5, 0), uv = geo.attributes.uv;
   const mat = new THREE.MeshBasicMaterial({ map: driver.streetTexture(), transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
   const sprite = new THREE.Mesh(geo, mat); sprite.frustumCulled = false; sprite.renderOrder = 3; sprite.visible = false; scene.add(sprite);
   sprite.name = 'player-on-foot';
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.28, 14), new THREE.MeshBasicMaterial({ color: 0x17151a, transparent: true, opacity: 0.25, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.025; shadow.visible = false; shadow.renderOrder = 1; scene.add(shadow);
-  return { sprite, shadow, uv, t: 0, cell: -1, flip: null, ready: false };
+  return { sprite, shadow, uv, t: 0, rate: PLAYER_CONTROLLER.animation.walkRate, cell: -1, flip: null, ready: false };
 })();
 function setOnFoot(on) {
   if (on === onFoot) return;
@@ -351,12 +359,13 @@ function setOnFoot(on) {
   if (on && !exit) { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: car.x, z: car.z, text: T('Un c\u2019è spazio pi scinniri!', 'No room to get out!') } })); return; }
   onFoot = on;
   car.onFoot = on;
+  input.setContext(on ? 'onFoot' : 'drive');
   document.documentElement.classList.toggle('pd-on-foot', on);
   car.vx = car.vz = car.vf = 0;
   car.wheelie = 0;
   footJump = footJumpV = 0;
   footFallVelocity = 0;
-  footJumpHeld = !!keys.Space;
+  footJumpHeld = input.isPressed('jump');
   footJumpRequested = false;
   if (on) {
     const dimensions = vehicle.getDimensions();
@@ -368,6 +377,7 @@ function setOnFoot(on) {
     car.lift = car.deck + (raisedMask(exit.x, exit.z) ? CURB : 0);
     ownInteractionAt = 0;
   } else {
+    if (document.pointerLockElement === canvas) document.exitPointerLock?.();
     vehicle.parkAt(null);
   }
   vehicle.setVehicleVisible(true);
@@ -585,11 +595,17 @@ function stealNearbyCar() {
   if (!target || target.kind !== expected.kind || target.vehicle !== expected.vehicle) return false;
   const v = target.vehicle, street = target.kind === 'abandoned' ? null : target.kind === 'parked' ? parked.take(v) : target.kind === 'twoWheeler' ? parkedTwoWheelers.take(v) : traffic.takeVehicle(v);
   if (target.kind !== 'abandoned' && !street) return false;
+  const trafficTwoWheeler = street?.twoWheeler ? {
+    ...street.twoWheeler,
+    appearance: street.appearance || street.twoWheeler.appearance,
+    trafficId: street.trafficId || street.id,
+    plateText: street.plateText || street.twoWheeler.plateText,
+  } : null;
   const old = lastVehiclePose && vehicle.detachParked(lastVehiclePose);
   if (old) { old.abandonedAt = performance.now(); abandonedVehicles.push(old); }
   const pose = target.kind === 'abandoned' ? v.pose : target.kind === 'twoWheeler' ? street.pose : { x: street.x, z: street.z, y: street.y, deck: street.deck, th: street.rot };
   if (target.kind === 'abandoned') { vehicle.attachParked(v); abandonedVehicles.splice(abandonedVehicles.indexOf(v), 1); }
-  else if (target.kind === 'twoWheeler') vehicle.takeTwoWheeler(street);
+  else if (target.kind === 'twoWheeler' || trafficTwoWheeler) vehicle.takeTwoWheeler(trafficTwoWheeler || street);
   else vehicle.takeStreetVehicle(vehicleTypeForStreetModel(street.model), street);
   car.x = pose.x; car.z = pose.z; car.th = Number.isFinite(pose.th) ? pose.th : car.th;
   car.deck = Number.isFinite(pose.deck) ? pose.deck : 0;
@@ -646,15 +662,15 @@ function enterOwnCar() {
   lastVehiclePose = null;
   return true;
 }
-addEventListener('keydown', e => {
-  if (e.repeat || game.state !== 'play' || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '') || e.target?.isContentEditable) return;
-  if (!onFoot && e.code === 'KeyE' && !actionButton.disabled) { setOnFoot(true); e.preventDefault(); }
-  else if (onFoot && e.code === 'KeyE') { if (stealNearbyCar()) e.preventDefault(); }
-  else if (onFoot && e.code === 'KeyQ') { if (enterOwnCar()) e.preventDefault(); }
-  else if (onFoot && e.code === 'KeyO') { if (interactNearbyVehiclePart()) e.preventDefault(); }
-  else if (onFoot && e.code === 'KeyF') { punchOnFoot(); e.preventDefault(); }
-  else if (onFoot && e.code === 'Space') { footJumpRequested = true; e.preventDefault(); }
+input.on('interact', ({ phase }) => {
+  if (phase !== 'press' || game.state !== 'play') return;
+  if (!onFoot && !actionButton.disabled) setOnFoot(true);
+  else if (onFoot) stealNearbyCar();
 });
+input.on('enterCar', ({ phase }) => { if (phase === 'press' && game.state === 'play' && onFoot) enterOwnCar(); });
+input.on('vehiclePart', ({ phase }) => { if (phase === 'press' && game.state === 'play' && onFoot) interactNearbyVehiclePart(); });
+input.on('punch', ({ phase }) => { if (phase === 'press' && game.state === 'play' && onFoot) punchOnFoot(); });
+input.on('jump', ({ phase }) => { if (phase === 'press' && game.state === 'play' && onFoot) footJumpRequested = true; });
 const actionButton = document.createElement('button');
 actionButton.type = 'button'; actionButton.className = 'pd-act'; actionButton.textContent = 'E · SCINNI'; actionButton.hidden = true;
 actionButton.setAttribute('aria-label', 'Scinni dalla macchina');
@@ -687,27 +703,18 @@ wheelieHint.setAttribute('aria-live', 'polite');
 wheelieHint.hidden = true;
 zone('act').appendChild(wheelieHint);
 function walkPhysics(dt) {
-  const look = Number(!!keys.KeyX) - Number(!!keys.KeyZ);
-  if (look) vehicle.turnFootView(look * 2.4 * dt);
-  const forward = Number(!!(keys.KeyW || keys.ArrowUp)) - Number(!!(keys.KeyS || keys.ArrowDown));
-  const strafe = Number(!!(keys.KeyD || keys.ArrowRight)) - Number(!!(keys.KeyA || keys.ArrowLeft));
-  const moveLen = Math.hypot(forward, strafe), run = !!(keys.ShiftLeft || keys.ShiftRight);
-  const speed = run ? 6.2 : 1.55;
-  let targetX = 0, targetZ = 0;
-  if (moveLen > 0) {
-    // Move relative to the chase camera: W/S forward and A/D strafe, as expected on foot.
-    const viewAngle = filmCam || freeCam
-      ? Math.atan2(car.x - camera.position.x, car.z - camera.position.z)
-      : car.footViewHeading;
-    const f = forward / moveLen, s = strafe / moveLen;
-    const dx = Math.sin(viewAngle) * f + Math.cos(viewAngle) * s;
-    const dz = Math.cos(viewAngle) * f - Math.sin(viewAngle) * s;
-    car.th = Math.atan2(dx, dz);
-    targetX = dx * speed; targetZ = dz * speed;
-  }
-  const blend = 1 - Math.exp(-(moveLen ? 12 : 18) * dt);
-  car.vx += (targetX - car.vx) * blend; car.vz += (targetZ - car.vz) * blend;
-  const jumpDown = !!keys.Space;
+  const look = Number(input.isPressed('wheelie')) - Number(!!keys.KeyZ);
+  if (look) vehicle.turnFootView(look * PLAYER_CONTROLLER.camera.keyboardYawSensitivity * dt);
+  const forward = input.getAxis('moveBackward', 'moveForward');
+  const strafe = input.getAxis('moveLeft', 'moveRight');
+  const viewAngle = filmCam || freeCam
+    ? Math.atan2(car.x - camera.position.x, car.z - camera.position.z)
+    : car.footViewHeading;
+  const run = input.isPressed('sprint'), sprint = run && !!(keys.ControlLeft || keys.ControlRight);
+  advanceFootMotion(car, forward, strafe, run, sprint, viewAngle, dt, footMotion);
+  car.vx = footMotion.vx; car.vz = footMotion.vz;
+  car.th += Math.atan2(Math.sin(footMotion.heading - car.th), Math.cos(footMotion.heading - car.th));
+  const jumpDown = input.isPressed('jump');
   if ((footJumpRequested || (jumpDown && !footJumpHeld)) && footJump <= 0.02 && footFallVelocity === 0) footJumpV = 5.2;
   footJumpRequested = false;
   footJumpHeld = jumpDown;
@@ -722,15 +729,24 @@ function walkPhysics(dt) {
   const oldFloor = groundY(ox, oz) + (car.deck || 0);
   const nx = car.x + car.vx * dt, nz = car.z + car.vz * dt;
   let px = nx, pz = nz;
-  walls2d.query(nx - 0.28, nz - 0.28, nx + 0.28, nz + 0.28, s => {
+  walls2d.query(nx - FOOT_RADIUS, nz - FOOT_RADIUS, nx + FOOT_RADIUS, nz + FOOT_RADIUS, s => {
     if (s.lv !== undefined && Math.abs(oldFloor - s.lv) > 2.6) return;
     const [qx, qz] = closestOnSeg(px, pz, s), dx = px - qx, dz = pz - qz, d = Math.hypot(dx, dz);
-    if (d < 0.28) {
+    if (d < FOOT_RADIUS) {
       const ex = s[2] - s[0], ez = s[3] - s[1], el = Math.hypot(ex, ez) || 1;
-      const ux = d > 1e-4 ? dx / d : -ez / el, uz = d > 1e-4 ? dz / d : ex / el, push = 0.28 - d;
+      const ux = d > 1e-4 ? dx / d : -ez / el, uz = d > 1e-4 ? dz / d : ex / el, push = FOOT_RADIUS - d;
       px += ux * push; pz += uz * push;
     }
   });
+  const terrainAtCandidate = groundY(px, pz);
+  const candidateLevel = hooks.level?.(px, pz, oldFloor + PLAYER_CONTROLLER.movement.maxStepHeight);
+  const candidateFloor = Number.isFinite(candidateLevel) ? candidateLevel : terrainAtCandidate + (car.deck || 0);
+  const horizontalStep = Math.hypot(px - ox, pz - oz);
+  const rise = candidateFloor - oldFloor;
+  if (rise > PLAYER_CONTROLLER.movement.maxStepHeight ||
+      (rise > 0.12 && horizontalStep > 0.02 && rise / horizontalStep > PLAYER_CONTROLLER.movement.maxSlope)) {
+    px = ox; pz = oz;
+  }
   let leavingLand = false;
   if (world?.manifest && !world.isLand(px, pz)) {
     const level = hooks.level?.(px, pz, oldFloor + 0.3);
@@ -749,7 +765,7 @@ function walkPhysics(dt) {
   const terrain = groundY(car.x, car.z);
   const level = hooks.level ? hooks.level(car.x, car.z, oldFloor + 0.3) : NaN;
   const destinationFloor = Number.isFinite(level) ? level : terrain;
-  if (destinationFloor > oldFloor + 0.65) {
+  if (destinationFloor > oldFloor + PLAYER_CONTROLLER.movement.maxStepHeight) {
     car.x = ox; car.z = oz; footFallVelocity = 0;
   } else {
     let floor = destinationFloor;
@@ -834,7 +850,7 @@ function updateHud(dt) {
 
 // ---------- loop ----------
 // Touch controls, landscape prompt and HUD layout for phones write into the same keys map.
-const mobile = setupMobile({ keys, camState, renderer, camera });
+const mobile = setupMobile({ keys, input, camState, renderer, camera });
 placeAt(0, 0);
 { // ?spot=2&cam=1&turn=135 starts at a teleport spot, camera mode and heading offset in degrees
   const q = new URLSearchParams(location.search), spot = +q.get('spot'), turn = +q.get('turn');
@@ -917,7 +933,7 @@ function showKeyHint() {
 const params = new URLSearchParams(location.search);
 if (params.has('footdebug')) import('./foot-debug.js').then(m => { footDebug = m.createFootDebug({ scene, groundY, props: propsApi, camera }); }).catch(e => console.warn('[footdebug]', e));
 if (params.has('bench')) try { performance.setResourceTimingBufferSize(4000); } catch (e) { /* the default of 250 files then */ }   // the bench reads the browser's record of every file to say what the loading was spent on
-horn = createHorn({ keys, car, getVolume: () => game.settings.volume ?? 0.8 });
+horn = createHorn({ keys, input, car, getVolume: () => game.settings.volume ?? 0.8 });
 // Game audio starts inside the user's tap: the shell dispatches 'pd-gesture' on the title tap, Drive and Resume (src/ui.js gesture(), which also calls vehicle.unlockAudio; the radio listens to the event too),
 // and the horn's own context is made here as well, so that the first honk does not create it outside a gesture.
 addEventListener('pd-gesture', () => { vehicle.unlockAudio?.(); horn.unlock(); });
@@ -949,22 +965,44 @@ const placeStart = (x, z) => new Promise(done => {
   world.teleport(x, z, () => { placeAt(x, z); clearTimeout(t); done(); });
 });
 const cloud = createCloudSave(); cloud.start();
-setupUI({ cloud, game, applySettings, missions, suca, tapes, mapMarkers, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, SPOTS, QUARTIERI, proj, groundY, D });
-setupGamepad({ game, car, turnFootView: vehicle.turnFootView });
+setupUI({ cloud, game, input, applySettings, missions, suca, tapes, mapMarkers, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, SPOTS, QUARTIERI, proj, groundY, D });
+setupGamepad({ game, car, input, turnFootView: (yaw, pitch) => vehicle.turnFootView(
+  yaw * PLAYER_CONTROLLER.camera.gamepadYawSensitivity / 2.7,
+  pitch * PLAYER_CONTROLLER.camera.gamepadPitchSensitivity / 1.5,
+) });
 let footLookDrag = null;
 const canLookOnFoot = () => game.state === 'play' && !game.garage && car.onFoot && !freeCam && !filmCam;
 canvas.addEventListener('pointerdown', e => {
   if (!canLookOnFoot() || footLookDrag || (e.button !== 0 && e.button !== 2)) return;
+  if (e.pointerType === 'mouse' && e.button === 0 && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+    try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* pointer lock is optional */ }
+    return;
+  }
   footLookDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
   canvas.setPointerCapture(e.pointerId);
   e.preventDefault();
 });
+document.addEventListener('mousemove', e => {
+  if (document.pointerLockElement !== canvas) return;
+  if (!canLookOnFoot()) { document.exitPointerLock?.(); return; }
+  vehicle.turnFootView(e.movementX * PLAYER_CONTROLLER.camera.mouseSensitivity,
+    -e.movementY * PLAYER_CONTROLLER.camera.pitchSensitivity);
+});
 canvas.addEventListener('pointermove', e => {
   if (!footLookDrag || footLookDrag.id !== e.pointerId || !canLookOnFoot()) return;
-  vehicle.turnFootView((e.clientX - footLookDrag.x) * 0.006, (e.clientY - footLookDrag.y) * 0.004);
+  vehicle.turnFootView((e.clientX - footLookDrag.x) * PLAYER_CONTROLLER.camera.mouseSensitivity,
+    -(e.clientY - footLookDrag.y) * PLAYER_CONTROLLER.camera.pitchSensitivity);
   footLookDrag.x = e.clientX;
   footLookDrag.y = e.clientY;
 });
+canvas.addEventListener('wheel', e => {
+  if (!canLookOnFoot()) return;
+  const { camera: cfg } = PLAYER_CONTROLLER;
+  car.footCameraDistance = Math.max(cfg.minDistance, Math.min(cfg.maxDistance,
+    (car.footCameraDistance || cfg.distance) + Math.sign(e.deltaY) * cfg.wheelZoomStep));
+  e.preventDefault();
+}, { passive: false });
+addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) footLookDrag = null; });
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   canvas.addEventListener(type, e => { if (footLookDrag?.id === e.pointerId) footLookDrag = null; });
 }
@@ -1057,7 +1095,9 @@ renderer.setAnimationLoop(now => {
   if (rec) rec.end(skip);
 });
 function frame(now) {
+  if (!canLookOnFoot() && document.pointerLockElement === canvas) document.exitPointerLock?.();
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); const away = now - last; last = now; // never negative (headless virtual time)
+  input.tick(dt * 1000);
   if (game.state === 'play' && now >= twoWheelerRefreshAt) {
     twoWheelerRefreshAt = now + 500;
     parkedTwoWheelers.update(car.x, car.z);
@@ -1117,8 +1157,12 @@ function frame(now) {
   drawBlend(true);
   const carPos = vehicle.updateVisual(dt);
   if (onFoot) {
-    const floorY = groundY(car.x, car.z) + (car.deck || 0) + (raisedMask(car.x, car.z) ? CURB : 0), moving = Math.abs(car.vf) > 0.12;
-    pedestrian.t += dt * (moving ? Math.min(1.5, Math.abs(car.vf) / 1.45) : 0);
+    const floorY = groundY(car.x, car.z) + (car.deck || 0) + (raisedMask(car.x, car.z) ? CURB : 0);
+    const speed = Math.hypot(car.vx, car.vz), moving = speed > 0.12;
+    const animationTarget = speed < PLAYER_CONTROLLER.movement.runSpeed ? PLAYER_CONTROLLER.animation.walkRate
+      : speed < PLAYER_CONTROLLER.movement.sprintSpeed ? PLAYER_CONTROLLER.animation.runRate : PLAYER_CONTROLLER.animation.sprintRate;
+    pedestrian.rate += (animationTarget - pedestrian.rate) * (1 - Math.exp(-PLAYER_CONTROLLER.animation.transitionRate * dt));
+    pedestrian.t += dt * (moving ? pedestrian.rate : 0);
     pedestrian.sprite.position.set(car.x, floorY + footJump, car.z);
     pedestrian.shadow.position.set(car.x, floorY + 0.025, car.z);
     const a = Math.atan2(camera.position.x - car.x, camera.position.z - car.z), rel = Math.atan2(Math.sin(a - car.th), Math.cos(a - car.th));

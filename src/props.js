@@ -6,6 +6,7 @@ import placement from '../assets/props/placement.json' with { type: 'json' };
 // Owned by the props work. Everything is vertex-coloured low-poly in shared InstancedMeshes,
 // bucketed into 250 m cells so frustum culling still works.
 import * as THREE from 'three';
+import { isBakingEnabled, prefetchRuntimeAssets } from './baking/baking-runtime.js';
 import { hyp2, makePhysics, PARKED_MOVED, PARKED_TAKEN } from './props/physics.js';
 import { buildPropBatches, disposePropBatches } from './props/tile-batches.js';
 import { createFurnitureCatalog, createFurnitureMaterial } from './props/street-furniture.js';
@@ -2107,6 +2108,22 @@ export function buildProps(ctx) {
   }
 
   const batchResources = { models: MODELS, materials: MATS, signMaterial: signMat, billboardModel };
+  if (isBakingEnabled() && typeof document !== 'undefined' && typeof fetch === 'function') {
+    prefetchRuntimeAssets({
+      baseUrl: './baking',
+      THREE,
+      onPropModel: (id, geo, lod) => {
+        const entry = MODELS[id];
+        if (!entry) return;
+        if (lod === 'lod0') {
+          if (!entry.proceduralGeo) entry.proceduralGeo = entry.geo;
+          entry.geo = geo;
+        } else {
+          entry[lod] = geo;
+        }
+      },
+    });
+  }
 
   // ---------- job steps
   const BUD = { t: 0, over: () => performance.now() > BUD.t };
@@ -2190,7 +2207,29 @@ export function buildProps(ctx) {
     camera.getWorldPosition(cp);
     pump(performance.now());
     // [perf pass] sqrt instead of Math.hypot: hypot boxed a heap number per cell mesh per frame
-    for (let i = 0; i < cull.length; i++) { const im = cull[i], b = im.boundingSphere, dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius; im.visible = d < im.userData.maxd; if (im.userData.shadowd) im.castShadow = d < im.userData.shadowd; }
+    for (let i = 0; i < cull.length; i++) {
+      const im = cull[i], b = im.boundingSphere, dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z;
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius;
+      const vis = d < im.userData.maxd;
+      im.visible = vis;
+      if (im.userData.shadowd) im.castShadow = d < im.userData.shadowd;
+      const lm = im.userData.lodModel;
+      if (vis && lm) {
+        let tier = im.userData.lodTier || 0;
+        if (tier === 0) {
+          if (d >= 125 && lm.lod3) tier = 3;
+          else if (d >= 73 && lm.lod2) tier = 2;
+        } else if (tier === 2) {
+          if (d >= 125 && lm.lod3) tier = 3;
+          else if (d < 67 || !lm.lod2) tier = 0;
+        } else {
+          if (d < 115 || !lm.lod3) tier = (d >= 73 && lm.lod2) ? 2 : (d < 67 || !lm.lod2) ? 0 : 2;
+        }
+        im.userData.lodTier = tier;
+        const nextGeo = tier === 3 ? lm.lod3 : tier === 2 ? lm.lod2 : lm.geo;
+        if (im.geometry !== nextGeo) im.geometry = nextGeo;
+      }
+    }
     phys.flush(cp); lamps.update();
     prev.call(this, r, sc, camera, ...rest);
   };

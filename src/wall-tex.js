@@ -8,6 +8,11 @@ import * as THREE from 'three';
 import * as workPool from './work-pool.js';
 import { S, LAYER, N_LAYERS, KINDS, seedOf, pixels } from './wall-paint.js';
 import { getTextureProfile, createMaterialRegistry } from './texture-engine.js';
+import { isWallBakingEnabled, prefetchWallTextures, getBakedWallPixels, isKtx2Enabled, getKtx2Mode, acquireBakedKtx2Texture } from './baking/baking-runtime.js';
+
+if (isWallBakingEnabled() && typeof document !== 'undefined' && typeof fetch === 'function') {
+  prefetchWallTextures({ baseUrl: './baking', THREE });
+}
 export { LAYER };
 
 const PLASTER_PROFILE = getTextureProfile('plaster-wall');
@@ -26,7 +31,7 @@ let TEX = null, DATA = null;
 // painted here. The pixels are seeded: the same ones come back wherever a layer is drawn.
 const have = new Set(), away = new Set();   // kinds whose pixels are in DATA; kinds a worker is painting
 let asked = false, waiting = false, force = false;
-const paintHere = k => { DATA.set(pixels(k, seedOf(k)), LAYER[k].i * S * S * 4); have.add(k); };
+const paintHere = k => { DATA.set(getBakedWallPixels(k) || pixels(k, seedOf(k)), LAYER[k].i * S * S * 4); have.add(k); };
 function sendToWorkers() {
   asked = true;
   if (!workPool.usesWorkers()) return;
@@ -42,6 +47,36 @@ function sendToWorkers() {
 }
 export function* wallTextureSteps() {
   if (TEX) return;
+  if (!force && isKtx2Enabled() && typeof document !== 'undefined') {
+    const ktxOpts = {
+      colorSpace: THREE.SRGBColorSpace,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      anisotropy: 4,
+    };
+    const file = `ktx2/wall_array_13.${getKtx2Mode('walls')}.ktx2`;
+    let ktxTex = null;
+    yield acquireBakedKtx2Texture('./baking', file, ktxOpts).then((t) => { ktxTex = t; });
+    if (ktxTex) {
+      TEX = ktxTex;
+      document.getElementById('view')?.addEventListener('webglcontextrestored', () => {
+        acquireBakedKtx2Texture('./baking', file, { ...ktxOpts, forceReload: true }).then((fresh) => {
+          if (fresh) {
+            TEX.mipmaps = fresh.mipmaps;
+            TEX.format = fresh.format;
+            TEX.type = fresh.type;
+            if (TEX.source) TEX.source.dataReady = true;
+            TEX.needsUpdate = true;
+            fresh.mipmaps = [];
+            fresh.dispose();
+          }
+        });
+      });
+      return;
+    }
+  }
   if (!DATA) DATA = new Uint8Array(S * S * 4 * N_LAYERS);
   if (!asked && !force) sendToWorkers();
   for (;;) {

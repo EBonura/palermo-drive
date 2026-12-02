@@ -18,6 +18,7 @@ import { entries as assetEntries } from './engine/assets/compiled.js';
 import { BUILDING_PROFILE_ID, prepareBuildingProfile } from './building-profile.js';
 import { BUILDING_PROFILES, resolveBuildingProfile } from './building-engine.js';
 import { buildingRoof } from './architecture/building-roofs.js';
+import { isKtx2Enabled, getKtx2Mode, acquireBakedKtx2Texture } from './baking/baking-runtime.js';
 export const buildingProfiles = BUILDING_PROFILES;
 export { BUILDING_PROFILES, resolveBuildingProfile };
 const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' hand-built fronts (src/pub-fronts.js) doors: see pubSign below
@@ -67,6 +68,40 @@ function* paintAtlasInPool(data, mips) {
   return true;
 }
 function* buildAtlasIter() {
+  if (isKtx2Enabled() && !/[?&]atlas=1/.test(location.search)) {
+    const ktxOpts = {
+      colorSpace: THREE.SRGBColorSpace,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      anisotropy: 8,
+    };
+    const file = `ktx2/buildings_atlas_239.${getKtx2Mode('buildings')}.ktx2`;
+    // Prefetch the wall array alongside buildings so both share the lazy Basis worker pool without waiting sequentially.
+    acquireBakedKtx2Texture('./baking', `ktx2/wall_array_13.${getKtx2Mode('walls')}.ktx2`, {
+      ...ktxOpts,
+      anisotropy: 4,
+    });
+    let ktxTex = null;
+    yield acquireBakedKtx2Texture('./baking', file, ktxOpts).then((t) => { ktxTex = t; });
+    if (ktxTex) {
+      document.getElementById('view')?.addEventListener('webglcontextrestored', () => {
+        acquireBakedKtx2Texture('./baking', file, { ...ktxOpts, forceReload: true }).then((fresh) => {
+          if (fresh) {
+            ktxTex.mipmaps = fresh.mipmaps;
+            ktxTex.format = fresh.format;
+            ktxTex.type = fresh.type;
+            if (ktxTex.source) ktxTex.source.dataReady = true;
+            ktxTex.needsUpdate = true;
+            fresh.mipmaps = [];
+            fresh.dispose();
+          }
+        });
+      });
+      return ktxTex;
+    }
+  }
   const data = new Uint8Array(T * T * 4 * LAYERS.length); let mips = newMips(LAYERS.length);
   let pooled = workPool.usesWorkers() && !/[?&]atlas=1/.test(location.search);
   if (pooled) yield workPool.workersDrawLikePage().then(v => { pooled = v; }, () => { pooled = false; });
