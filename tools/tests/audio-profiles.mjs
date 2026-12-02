@@ -356,7 +356,25 @@ function createMockAudioContext() {
       }),
     }),
   };
-  globalThis.fetch = () => Promise.resolve({ arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) });
+  const { setSfxSource, sfx } = await import('../../src/sfx.js');
+  const recordings = [];
+  globalThis.fetch = url => {
+    recordings.push(url);
+    return Promise.resolve({ arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) });
+  };
+  const effectsContext = new MockAudioContext();
+  setSfxSource(() => ({ context: effectsContext, sfxVolume: 1 }));
+  sfx('tick');
+  assert.deepEqual(recordings, [], 'Synthesized menu cues must leave recordings unloaded');
+  sfx('start');
+  effectsContext.currentTime = 1;
+  sfx('start');
+  assert.deepEqual(recordings.map(url => new URL(url).pathname.split('/').pop()), ['jingle-start.m4a']);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(createdBufferSources.filter(node => node.started).length, 2, 'The first cue and its repeat share one recording load');
+  setSfxSource(() => null);
+  createdBufferSources.length = 0;
+  createdGains.length = 0;
 
   const { createCityAudio } = await import('../../src/city-audio.js');
   const ctx = new MockAudioContext();

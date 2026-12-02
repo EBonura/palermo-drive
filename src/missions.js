@@ -621,9 +621,12 @@ function build(env) {
   }));
   // Aliases share a controller. The first entry sets its update and cleanup order.
   const eventControllers = new Set(builtInEvents.values());
-  for (const load of jobModules) load().then(module => module.default(X)).catch(error => {
-    if (X.params.has('debug')) console.warn('[missions] job module not loaded:', error && error.message);
-  });
+  let jobsReady, jobsLoaded = false;
+  function preloadJobs() {
+    return jobsReady ??= Promise.all(jobModules.map(load => load().then(module => module.default(X)).catch(error => {
+      if (params.has('debug')) console.warn('[missions] job module not loaded:', error && error.message);
+    }))).then(() => { jobsLoaded = true; });
+  }
   races.buildSlots(slots.filter(s => s.kind === 'race'));
   for (const s of slots) if (s.kind === 'race') s.coolUntil = 0;
 
@@ -748,10 +751,21 @@ function build(env) {
 
   // ------------------------------------------------------------------------------------ main update
   function update(dt) {
+    if (!jobsReady) preloadJobs();
     dt = clamp(dt, 0, 0.1);
     S.t += dt; hudUsed = false; aim.on = false;
     if (X.held && Math.hypot(car.x - X.held.x, car.z - X.held.z) > 40) X.held = null;
-    if (wantEv && !evPlaced && S.t > 1.2) { evPlaced = true; evSlot = slots.find(s => s.id === wantEv) || pubs.slots.find(s => s.id === wantEv) || null; if (evSlot && JOBS.has(evSlot.kind)) { director.cancel(); X.offer = evSlot; } if (evSlot) placeAtEvent(evSlot).then(() => { evSlot.testReady = S.t + 2.5; }); else console.warn('[missions] ?event=', wantEv, 'is not an event; ids:', slots.map(s => s.id).join(' ')); }
+    if (wantEv && !evPlaced && S.t > 1.2) {
+      evSlot = slots.find(s => s.id === wantEv) || pubs.slots.find(s => s.id === wantEv) || null;
+      if (evSlot) {
+        evPlaced = true;
+        if (JOBS.has(evSlot.kind)) { director.cancel(); X.offer = evSlot; }
+        placeAtEvent(evSlot).then(() => { evSlot.testReady = S.t + 2.5; });
+      } else if (jobsLoaded) {
+        evPlaced = true;
+        console.warn('[missions] ?event=', wantEv, 'is not an event; ids:', slots.map(s => s.id).join(' '));
+      }
+    }
     updateVendors(dt); updatePoll(dt); friend.update(dt); wanderer.update(dt); secrets.update(dt); rave.update(dt); dump.update(dt); pennas.tick(dt);
     night.update(dt, !S.ev);
     const idle = !S.ev;
@@ -788,7 +802,8 @@ function build(env) {
   const friend = createFriendStops({ env, scene, car, game, pedestrians, walls2d, groundAt, hud, toast, burst, T, say, isNight, busy: () => !!S.ev, speed, driverPos, makeBeacon, addMarker, dropMarker, buildKiosk, nitroTreat, std, glowTex, vendorArt });
   const wanderer = createWanderer({ env, car, pedestrians, params, scene });   // the Sicilian Wanderer, a likeness cameo standing in the Vucciria (src/wanderer.js)
   X.wanderer = wanderer;   // src/job-wanderer.js
-  const api = { mode: 'free', setMode, update, stop, events, progress, busy: () => !!S.ev, state: S, pubs, rave, status, describe, ready, stand, arrive };   // pubs and rave: src/drunk.js reads their doors and the stage
+  if (params.has('debug') || params.has('event') || params.has('pedalo') || params.has('works')) preloadJobs();
+  const api = { mode: 'free', setMode, update, stop, events, progress, busy: () => !!S.ev, state: S, pubs, rave, status, describe, ready, stand, arrive, preloadJobs };   // pubs and rave: src/drunk.js reads their doors and the stage
   if (params.has('debug')) window.__missions = { wanderer, S, slots, prog, polls, api, night, friend, vendors, calls, fares, food, races, pubs, secrets, X, director, rave, raves, horns, dump, dumps, pennas };
   return api;
 }
