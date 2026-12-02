@@ -1085,3 +1085,17 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 /* Shared actions for multiplayer offers and the identity dialog. */
 .pd-online-action { min-height:40px; margin-right:8px; padding:6px 14px; border-radius:9px; border:1.5px solid #e8559a; background:transparent; color:#fff; font:700 14px system-ui,sans-serif; cursor:pointer; }
 .pd-online-action.is-primary { background:#e8559a; color:#0d0709; }
+.pd-suca-toast, .pd-tape-toast { display: none; opacity: 0; width: max-content; max-width: var(--wide); box-sizing: border-box; padding: 4px 16px 5px; border-radius: 16px; pointer-events: none; text-align: center;
+  background: var(--capsule, rgba(13,7,10,.8)); box-shadow: 0 2px 10px rgba(0,0,0,.3); color: #fff;
+  font: 600 13px/1.25 system-ui, -apple-system, sans-serif; text-shadow: none; transition: opacity .3s, display .3s allow-discrete; }
+.pd-suca-toast { --pickup-accent: #e8559a; --pickup-glow: 232,85,154; --pickup-scale: 1.16; --pickup-spacing: .04em; }
+.pd-tape-toast { --pickup-accent: #ffb347; --pickup-glow: 255,179,71; --pickup-scale: 1.14; --pickup-spacing: .02em; }
+:is(.pd-suca-toast, .pd-tape-toast).on { display: block; opacity: 1; @starting-style { opacity: 0; } }
+:is(.pd-suca-toast, .pd-tape-toast).bump { animation: pd-collection-bump .55s cubic-bezier(.2, 1.5, .4, 1); }
+.pd-suca-toast.bump b { animation: pd-suca-num .55s ease-out; transform-origin: 0 50%; }
+@keyframes pd-collection-bump { 0% { transform: scale(.9); } 28% { transform: scale(var(--pickup-scale)); box-shadow: 0 0 22px rgba(var(--pickup-glow), .85); } 100% { transform: scale(1); box-shadow: 0 0 0 rgba(var(--pickup-glow), 0); } }
+@keyframes pd-suca-num { 0% { transform: scale(1); } 25% { transform: scale(1.4); color: #ffb347; } 100% { transform: scale(1); } }
+:is(.pd-suca-toast, .pd-tape-toast) small { display: block; font: 800 9.5px/1 system-ui, -apple-system, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--pickup-accent); margin-bottom: 3px; }
+:is(.pd-suca-toast, .pd-tape-toast) b { display: block; font-weight: 800; font-size: 15px; letter-spacing: var(--pickup-spacing); }
+@media (prefers-reduced-motion: reduce) { :is(.pd-suca-toast, .pd-tape-toast).bump, .pd-suca-toast.bump b { animation: none; } }
+@media (max-height: 460px) { :is(.pd-suca-toast, .pd-tape-toast) { font-size: 11px; padding: 4px 10px 5px 9px; } :is(.pd-suca-toast, .pd-tape-toast) b { font-size: 13px; } }

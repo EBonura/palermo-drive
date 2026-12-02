@@ -9,8 +9,9 @@
 // flecks of paint burst off the wall, a chime plays and the toast bounces ("SUCA 7/800"). Collected ids persist in localStorage; saved ids
 // that are not tags any more are moved (SUCA_MOVED) or dropped on load, so found never exceeds the total.
 // One atlas texture, one mesh for every live tag (rebuilt when a tile comes or goes). progress() is { found, total }, total always SUCA_TOTAL.
+import { createCollectionChime } from './audio-profiles.js';
 import * as THREE from 'three';
-import { zone } from './hud.js';
+import { createCollectionToast } from './hud.js';
 import { groundY, pairs, rng, freeCanvas } from './core.js';
 import { SUCA_TAGS, SUCA_TOTAL, SUCA_MOVED } from './suca-tags.js';
 
@@ -305,29 +306,8 @@ export function createSuca({ scene, mapMarkers, world = null, getVolume = () => 
     fxEnd = clock + 3; flecks.visible = true;
   }
 
-  // a short reward sound: a spray hiss and two rising notes (own AudioContext, made on the first collect, so after a key press)
-  let au = null, noise = null;
-  function chime() {
-    try {
-      if (!au) {
-        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-        au = new AC(); noise = au.createBuffer(1, au.sampleRate * .4, au.sampleRate);
-        const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      }
-      const v = getVolume(); if (!(v > 0)) return;
-      if (au.state === 'suspended') { au.resume().then(chime, () => {}); return; }   // a new context starts suspended: the first tag was always silent
-      const t = au.currentTime, out = au.createGain(); out.gain.value = .2 * v; out.connect(au.destination);
-      const hiss = au.createBufferSource(), band = au.createBiquadFilter(), env = au.createGain();
-      hiss.buffer = noise; band.type = 'bandpass'; band.Q.value = .8; band.frequency.setValueAtTime(2600, t); band.frequency.exponentialRampToValueAtTime(7500, t + .38);
-      env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(.55, t + .03); env.gain.exponentialRampToValueAtTime(.001, t + .4);
-      hiss.connect(band); band.connect(env); env.connect(out); hiss.start(t);
-      [[784, 0], [1175, .09]].forEach(([f, dt]) => {
-        const o = au.createOscillator(), e = au.createGain(); o.type = 'triangle'; o.frequency.value = f;
-        e.gain.setValueAtTime(0, t + dt); e.gain.linearRampToValueAtTime(.7, t + dt + .012); e.gain.exponentialRampToValueAtTime(.001, t + dt + .45);
-        o.connect(e); e.connect(out); o.start(t + dt); o.stop(t + dt + .5);
-      });
-    } catch (e) { /* no audio */ }
-  }
+  const chime = createCollectionChime('tag', getVolume);
+
   // a tile's picks become live tags: height from the ground along the wall, a hand above the pavement
   function addTile(t, picks) {
     if (L.some(o => o.tile === t)) return; // already up (a second 'full' without a 'drop' in between)
@@ -357,35 +337,8 @@ export function createSuca({ scene, mapMarkers, world = null, getVolume = () => 
   }
   world?.onTile(tileEvent);
 
-  // toast, the same dark capsule as the mission line; it has its own line under the mission card (src/hud.js), a new tag replaces the old one
-  const style = document.createElement('style');
-  style.textContent = `
-.pd-suca-toast { display: none; opacity: 0; width: max-content; max-width: var(--wide); box-sizing: border-box; padding: 4px 16px 5px; border-radius: 16px; pointer-events: none; text-align: center;
-  background: var(--capsule, rgba(13,7,10,.8)); box-shadow: 0 2px 10px rgba(0,0,0,.3); color: #fff;
-  font: 600 13px/1.25 system-ui, -apple-system, sans-serif; text-shadow: none; transition: opacity .3s, display .3s allow-discrete; }
-.pd-suca-toast.on { display: block; opacity: 1; @starting-style { opacity: 0; } }
-.pd-suca-toast.bump { animation: pd-suca-bump .55s cubic-bezier(.2, 1.5, .4, 1); }
-.pd-suca-toast.bump b { animation: pd-suca-num .55s ease-out; transform-origin: 0 50%; }
-@keyframes pd-suca-bump { 0% { transform: scale(.9); } 28% { transform: scale(1.16); box-shadow: 0 0 22px rgba(232,85,154,.85); } 100% { transform: scale(1); box-shadow: 0 0 0 rgba(232,85,154,0); } }
-@keyframes pd-suca-num { 0% { transform: scale(1); } 25% { transform: scale(1.4); color: #ffb347; } 100% { transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .pd-suca-toast.bump, .pd-suca-toast.bump b { animation: none; } }
-.pd-suca-toast small { display: block; font: 800 9.5px/1 system-ui, -apple-system, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #e8559a; margin-bottom: 3px; }
-.pd-suca-toast b { display: block; font-weight: 800; font-size: 15px; letter-spacing: .04em; }
-@media (max-height: 460px) { .pd-suca-toast { font-size: 11px; padding: 4px 10px 5px 9px; } .pd-suca-toast b { font-size: 13px; } }
-`;
-  document.head.appendChild(style);
-  const toast = document.createElement('div');
-  toast.className = 'pd-suca-toast'; toast.setAttribute('role', 'status'); toast.setAttribute('aria-live', 'polite');
-  zone('pick').appendChild(toast);
-  let toastTimer = 0;
+  const showToast = createCollectionToast('pd-suca-toast', 'Graffiti', 2600);
   const progress = () => ({ found: done.size, total: SUCA_TOTAL });
-  function showToast(word) {
-    const p = progress();
-    toast.innerHTML = `<small>Graffiti</small><b>${word} ${p.found}/${p.total}</b>`;
-    toast.classList.remove('bump'); void toast.offsetWidth; // restart the bounce when a second tag follows closely
-    toast.classList.add('on', 'bump');
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('on', 'bump'), 2600);
-  }
 
   // minimap: only the uncollected tags the map can show (~100 m), so the rim isn't a string of dots
   const markers = new Map();
@@ -401,7 +354,7 @@ export function createSuca({ scene, mapMarkers, world = null, getVolume = () => 
     const t = L[i];
     done.add(t.id); save();
     t.pop = 0;
-    showToast(t.word); emit(t); chime();
+    showToast(t.word, progress()); emit(t); chime();
   }
 
   let slow = 0;

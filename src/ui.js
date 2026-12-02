@@ -1,3 +1,5 @@
+import S from '../assets/ui/menu-messages.json' with { type: 'json' };
+import controlHints from '../assets/ui/control-hints.json' with { type: 'json' };
 import { settingRowMarkup, settingChoicesMarkup, bindSettingRows } from './ui/settings.js';
 import { menuMarkup } from './ui/menu.js';
 import { UI, setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
@@ -28,111 +30,6 @@ import { directionKeys, visibleControls } from './hud.js';
 import { formatWallet } from './wallet-hud.js';
 
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
-
-// ---------------------------------------------------------------------------------------------
-// Strings: [italiano, english]. The language option (src/lang.js) decides which one is shown; the other is never on screen beside it.
-// ---------------------------------------------------------------------------------------------
-const S = {
-  tapTouch: ['Tocca per iniziare', 'Tap to start'],
-  tapKey: ['Premi per iniziare', 'Press to start'],
-  drive: ['Guida', 'Drive'],
-  welTitle: ['Benvenutu m’Paliaimmu · cu guida?', 'Welcome to Palermo · who drives?'], welWho: ['Chi guida?', 'Who is driving?'], welNetOn: ['Guidi con gli altri giocatori in città.', 'You drive with the other players in town.'],
-  welNetOff: ['Guidi da solo: nessuno ti vede.', 'You drive alone: nobody sees you.'], welCash: ['Portafoglio', 'Wallet'], welRide: ['Il tuo mezzo', 'Your ride'],
-  welCustom: ['Vernici, cerchi, neon, adesivi', 'Paint, rims, neon, stickers'], welDriver: ['Capiddi, occhiali, vestiti', 'Hair, glasses, clothes'], welDriverT: ['Il tuo autista', 'Your driver'], welEdit: ['Personalizza', 'Customise'],
-  welCops: ['Accura ca ci su sbirri: si fai danni t’assicutanu, e si ti fiaimmi cu iddi vicinu paghi a multa.', 'Mind the cops: cause damage and they chase you, stop with them close and you pay a fine.'],
-  welRadio: ['Radio', 'Radio'],
-  welTips: ['Cunsigghi', 'Tips'],   // the small header over the two warnings; the loading screen's own tips are labelled Cunsigghiu / Tip (src/loading-tips.js)
-  welFermo: ['Ogni quaittiari talìa: si fai truappu buiddiellu ti fannu u fiermu e ti futtinu i picciuli. Quannu parti a barra, sutta u nomu, in avutu a destra, niesci ru quaittiari prima ca finisci.', 'Every quarter is watching: cause too much chaos and you get stopped and robbed. When a bar starts under its name, top right, leave the quarter before it runs out.'], welGo: ['Parti', 'Drive'], welNeedName: ['Scrivi un nome per guidare online, o scegli Offline.', 'Type a name to drive online, or pick Offline.'], welEarn: ['Guadagni euro con le missioni in città, e ti sblocchi mezzi, vernici e pezzi.', 'Earn euros from missions around town to unlock rides, paint and parts.'],
-  options: ['Opzioni', 'Options'],
-  credits: ['Crediti', 'Credits'],
-  back: ['Arrieri', 'Back'],
-  menu: ['Menu', 'Menu'],
-  quit: ['Menu principale', 'Main menu'],
-  toDrive: ['Torna a guidare', 'Back to driving'],
-  quitBusy: ['Lasci l’evento in corso', 'You drop the current event'],
-  collections: ['Collezioni', 'Collections'],
-  radioNext: ['Cambia brano', 'Next track'], radioPower: ['Radio accesa o spenta', 'Radio on or off'],
-  qCam: ['Camera', 'Camera'], qReset: ['In strada', 'On the road'], qFull: ['Schermo', 'Screen'],
-  colSuca: ['Graffiti SUCA e 800A', 'SUCA and 800A tags'], colTapes: ['Cassette', 'Tapes'], tapeLbl: ['Cassetta', 'Tape'], tapePlay: ['Ascolta', 'Play'], colSecrets: ['Segreti', 'Secrets'], colFood: ['Cibo ritrovato', 'Food found'], colRaces: ['Corse vinte', 'Races won'], colFares: ['Clienti portati', 'Fares driven'],
-  colNone: ['Ancora niente', 'Nothing yet'],
-  missions: ['Missioni', 'Missions'], mDone: ['completate', 'completed'], mGo: ['Amunì', 'Go'],
-  mKick: ['Missione', 'Mission'], mStart: ['Comincia missione', 'Start mission'], mNotNow: ['No mi siddia', 'Not now'],   // the card that asks whether to start (the owner's words)
-  mFare: ['Clienti', 'Fares'], mUrgent: ['Corse urgenti', 'Urgent runs'], mFood: ['Cibo', 'Food'], mRace: ['Gare', 'Races'], mPub: ['Pub', 'Pubs'], mMalu: ['Maluchiffari', 'Shady Business'],   // the group of the rave, the happy leaves and the horns (the English title is a draft for the owner)
-  mDoneRow: ['Fatta', 'Done'], mTodo: ['Da fare', 'To do'], mTried: ['Provata', 'Tried'], mBest: ['Migliore', 'Best'], mRunning: ['In corso', 'Running'],
-  mNight: ['Di notte', 'At night'], mDay: ['Di giorno', 'By day'], mAny: ['Sempre', 'Any time'], mLeafNote: ['Ti chiama un amico al rave', 'A friend calls you at the rave'],
-  mOnlyNight: ['Questa missione c’è solo di notte', 'This mission only runs at night'], mOnlyDay: ['Questa missione c’è solo di giorno', 'This mission only runs by day'],
-  mSkipNight: ['Salta alla notte, amunì', 'Skip to night and go'], mSkipDay: ['Salta al giorno, amunì', 'Skip to day and go'], mGoAnyway: ['Amunì lo stesso', 'Go anyway'],
-  quality: ['Grafica', 'Graphics'],
-  auto: ['Auto', 'Auto'], low: ['Bassa', 'Low'], medium: ['Media', 'Medium'], high: ['Alta', 'High'],
-  draw: ['Distanza', 'Draw distance'],
-  volume: ['Volume', 'Volume'],
-  musicVolume: ['Musica', 'Music'],
-  radio: ['Radio', 'Radio'],
-  radioOn: ['Accesa', 'On'], radioOff: ['Spenta', 'Off'], station: ['Stazione', 'Station'], stationRights: ['Tutti i brani e gli audio restano di proprietà dei rispettivi artisti, autori e titolari dei diritti, e sono trasmessi senza scopo di lucro per far conoscere la musica e la lingua palermitana. Per un credito diverso o la rimozione di un brano o di un audio scrivi su Instagram a @izzy88izzy. I dettagli sono nei Crediti.', 'All songs and recordings remain the property of their artists, authors and rights holders, played without profit to support the music and the language of Palermo. To have a song or recording credited differently or removed, write on Instagram to @izzy88izzy. Details are in the Credits.'], onAir: ['In onda', 'On air'],
-  tabAudio: ['Audio e radio', 'Audio & radio'], tabDrive: ['Guida e camera', 'Driving & camera'], tabTime: ['Tempo', 'Time'], tabMore: ['Altro', 'More'], radioStation: ['Cambia stazione', 'Change station'], radioVideo: ['Talìa u video', 'Watch the video'], radioChannel: ['Talìa u canali', 'Watch the channel'],
-  units: ['Unità', 'Units'],
-  camera: ['Camera', 'Camera'],
-  physics: ['Guida', 'Handling'], phClassic: ['Classica', 'Classic'], phSphere: ['Arcade', 'Arcade'],
-  fov: ['Campo visivo', 'Field of view'], mapPos: ['Minimappa', 'Minimap'], mapTop: ['In alto', 'Top'], mapBottom: ['In basso', 'Bottom'],
-  cam0: ['Esterna', 'Chase'], cam1: ['Interna / distante', 'Cockpit / far'], cam2: ['Cofano', 'Hood'], cam3: ['Distante / dall’alto', 'Far / top-down'], cam4: ['Tablet', 'Tablet'], cam5: ['Specchi', 'Mirrors'], cam6: ['Dall’alto', 'Top-down'],
-  language: ['Lingua', 'Language'],
-  cloudH: ['Salvataggio cloud', 'Cloud save'],
-  cloudNote: ['I tuoi progressi si salvano da soli sul nostro server (nell’UE) con questo codice casuale. Scrivilo da qualche parte: su un altro dispositivo, o se cancelli i dati del browser, serve per ritrovarli.', 'Your progress saves itself to our server (in the EU) under this random code. Write it down: on another device, or after you clear your browser data, you need it to get it back.'],
-  cloudCopy: ['Copia', 'Copy'], cloudCopied: ['Copiato', 'Copied'], cloudRestore: ['Ripristina', 'Restore'], cloudDelete: ['Cancella dal server', 'Delete from server'], cloudOn: ['Riattiva', 'Turn on'],
-  cloudNew: ['In attesa del primo salvataggio', 'Waiting for the first save'], cloudSaved: ['Salvato', 'Saved'], cloudBusy: ['Salvataggio…', 'Saving…'], cloudError: ['Nessuna rete: riprovo', 'No network: trying again'], cloudRefused: ['Il server non ha accettato questo salvataggio', 'The server did not accept this save'], cloudOff: ['Salvataggio cloud spento', 'Cloud save is off'],
-  cloudBad: ['Codice non valido', 'Not a valid code'], cloudNone: ['Nessun salvataggio con questo codice', 'No save with that code'], cloudNet: ['Server non raggiungibile', 'Server not reachable'], cloudGone: ['Cancellato dal server. Il salvataggio automatico è spento.', 'Deleted from the server. Automatic saving is off.'],
-  cloudAsk: ['Questo dispositivo ha più progressi del salvataggio cloud. Sostituirli?', 'This device has more progress than the cloud save. Replace it?'],
-  nameLabel: ['Il tuo nome', 'Your name'], namePh: ['Nome', 'Name'], netOn: ['Online', 'Online'], netOff: ['Offline', 'Offline'],
-  controls: ['Comandi', 'Controls'], ctlKb: ['Tastiera', 'Keyboard'], ctlPad: ['Controller', 'Gamepad'], ctlTouch: ['Schermo tattile', 'Touch screen'],
-  ctlDrive: ['Guida: gas, retro, sterzo', 'Drive: gas, reverse, steer'], ctlHand: ['Freno a mano / salta a piedi', 'Handbrake / jump on foot'], ctlNitro: ['Nitro / Shift corre a piedi', 'Nitro / Shift runs on foot'], ctlFootJump: ['Nitro / salta a piedi', 'Nitro / jump on foot'], ctlHorn: ['Clacson', 'Horn'],
-  ctlWheelie: ['Tieni W + X mentre acceleri su scooter, moto o bici', 'Hold W + X while accelerating on a scooter, motorcycle or bicycle'],
-  ctlDrink: ['Bevi (alla porta di un pub o al rave, dopo il tramonto)', 'Drink (at a pub door or the rave, after dark)'],
-  ctlFly: ['Vola (ci vonnu l’ali); a piedi F futti a lignati', 'Fly (needs wings); F throws hands on foot'],
-  ctlSwap: ['Cambia mezzo (ci vonnu dui mezzi tuoi)', 'Cycle your rides (you need at least two)'], ctlCam: ['Cambia visuale / centra la camera a piedi', 'Change view / centre camera on foot'], ctlReset: ['Torna in strada', 'Back on the road'],
-  ctlExitCar: ['Scinni dalla macchina e cammina', 'Get out and walk'], ctlEnterCar: ['Acchiana nella tua macchina', 'Get into your car'], ctlStealCar: ['Futti a machina vicina', 'Steal a nearby car'],
-  ctlPadWalk: ['Muoviti a piedi con la levetta', 'Move on foot with the stick'], ctlPadRun: ['Corri a piedi', 'Run on foot'], ctlPadPunch: ['Futti a lignati a piedi; in macchina rispondi alla chiamata', 'Throw hands on foot; answer a call in a vehicle'],
-  ctlFootLook: ['Guarda attorno a piedi', 'Look around on foot'],
-  ctlPadEnter: ['Acchiana nel mezzo lasciato', 'Get back into your vehicle'],
-  ctlPadExit: ['Scinni / acchiana', 'Get out / get in'],
-  ctlMap: ['Mappa grande, cambia posto (o clicca la minimappa)', 'Big map, change place (or click the minimap)'],
-  ctlJump: ['Salta a un punto di partenza (1 è i Quattro Canti)', 'Jump to a starting point (1 is Quattro Canti)'],
-  ctlNext: ['Brano dopo', 'Next track'], ctlStation: ['Cambia stazione radio', 'Change radio station'], ctlRadio: ['Radio accesa o spenta', 'Radio on or off'], ctlTalk: ['Parla con i giocatori vicini (online)', 'Talk to nearby players (online)'],
-  ctlMenu: ['Menu', 'Menu'], ctlThis: ['Questi comandi', 'This screen'],
-  ctlStart: ['Menu (Officina per cambiare mezzo)', 'Menu (Garage to change vehicle)'], ctlSelect: ['Mappa grande', 'Big map'], ctlPadGas: ['Gas', 'Gas'], ctlPadNitro: ['Nitro', 'Nitro'], ctlPadRev: ['Freno, retro e freno a mano in curva stretta', 'Brake, reverse, and handbrake in a hard turn'], ctlPadSteer: ['Sterza col mezzo; a piedi cammina', 'Steer the vehicle; walk on foot'], ctlPadWheelie: ['Tieni RT e tira giù la levetta destra su scooter, moto o bici', 'Hold RT and pull the right stick down on a scooter, motorcycle or bicycle'], ctlPadMore: ['Su: parla online. Giù: bevi dopo u tramontu. Sinistra: radio. Destra: canzone', 'Up: talk online. Down: drink after dark. Left: radio on or off. Right: next song'], ctlPadPlayers: ['Apri la lista dei giocatori online (se disponibile)', 'Open the online players list (if available)'], ctlPadMap: ['Mappa: lista o mappa', 'Picker: list or map'], ctlPadPan: ['Mappa: muovi', 'Map: pan'], ctlPadPoint: ['Mappa: puntatore e clic', 'Map: pointer, A clicks'], ctlPadZoom: ['Mappa: zoom', 'Map: zoom'], ctlMove: ['Muoviti nei menu', 'Move in menus'], ctlOk: ['Conferma', 'Confirm'], ctlBack: ['Arrieri', 'Back'],
-  ctlSectionVehicle: ['Mezzo', 'Vehicle'], ctlSectionFoot: ['A piedi', 'On foot'], ctlSectionAction: ['Mappa, radio e menu', 'Map, radio and menu'],
-  ctlWalk: ['Cammina con W/A/S/D o le frecce', 'Walk with W/A/S/D or the arrow keys'], ctlTouchWalk: ['Cammina coi pad di movimento', 'Walk with the movement pads'], ctlRun: ['Corri tenendo premuto Shift', 'Hold Shift to run'], ctlSprint: ['Tieni Shift + Ctrl per sprintare', 'Hold Shift + Ctrl to sprint'], ctlTouchRun: ['Tieni il pad Corri', 'Hold the Run pad'], ctlTouchSprint: ['Tieni Corri e Sprint insieme', 'Hold Run and Sprint together'], ctlPadSprint: ['Porta RT oltre il 92% per sprintare', 'Push RT past 92% to sprint'],
-  ctlJumpFoot: ['Salta', 'Jump'], ctlFootPunch: ['Futti a lignati', 'Throw hands'],
-  ctlHazards: ['Quattro frecce; su scooter, moto o bici W + X impennano', 'Hazard lights; on scooters, motorcycles and bicycles, hold W + X to wheelie'],
-  ctlLights: ['Cambia i fari', 'Cycle headlights'], ctlIndicators: ['Frecce sinistra / destra', 'Left / right indicators'],
-  ctlParts: ['A mezzo fermo: O porte, K cofano o bagagliaio se ci sono', 'When stopped: O doors, K hood or trunk if fitted'],
-  ctlExitSteal: ['Scinni dal tuo mezzo; a piedi futti quello vicino col prompt', 'Exit your vehicle; on foot, take a nearby one when prompted'],
-  ctlEnterOwn: ['A piedi, torna al tuo ultimo mezzo', 'On foot, get back into your last vehicle'],
-  ctlTouchExitSteal: ['Pulsante: scinni / acchiana; prompt: futti il mezzo vicino', 'Button: get out / in; prompt: take a nearby vehicle'],
-  ctlTouchEnterOwn: ['A piedi, tocca il pulsante Acchiana', 'On foot, tap the Get in button'],
-  ctlSteer: ['Sterza a sinistra e a destra', 'Steer left and right'], ctlGas: ['Accelera', 'Accelerate'], ctlRev: ['Retromarcia e freno', 'Reverse and brake'],
-  ctlTapMap: ['Tocca la minimappa: mappa grande, cambia posto', 'Tap the minimap: big map, change place'], ctlTapMenu: ['Menu: Officina, camera, in strada, schermo intero', 'Menu: Garage, camera, back on the road, full screen'],
-  ctlTapTalk: ['Parla con i giocatori vicini (online)', 'Talk to nearby players (online)'], ctlTapDrink: ['Bevi: il tasto compare ai pub e al rave', 'Drink: the button shows up at pubs and at the rave'],
-  timeStart: ['Ora di partenza', 'Start time'], tMorning: ['Mattina', 'Morning'], tAfternoon: ['Pomeriggio', 'Afternoon'], tSunset: ['Tramonto', 'Sunset'], tNight: ['Notte', 'Night'],
-  igMe: ['Creatore del gioco', 'Game creator'], igStudio: ['Lo studio, giochi PS1', 'The studio, PS1 games'], igHead: ['Palermitani, la radio è vostra', 'Palermo musicians, the radio is yours'], igMusic: ['Sei di Palermo e vuoi la tua musica aggiunta alla radiu ri stu iocu? Mandami un messaggiu su IG ca nn’uigganizzamu', 'From Palermo and want your music on this game\'s radio? Message me on IG and we\'ll sort it out'],
-  balloons: ['Fumetti', 'Speech balloons'], bS: ['Piccoli', 'Small'], bM: ['Medi', 'Medium'], bL: ['Grandi', 'Large'], balloonAlpha: ['Trasparenza fumetti', 'Balloon transparency'],
-  coords: ['Debug', 'Debug'], cOff: ['Spente', 'Off'], cOn: ['Accese', 'On'],
-  timeNow: ['Ora', 'Time'], timeSpeed: ['Scorrere del tempo', 'Time flow'], tOff: ['Fermo', 'Frozen'], tSlow: ['Lento', 'Slow'], tNormal: ['Normale', 'Normal'], tFast: ['Veloce', 'Fast'],
-  garage: ['Il tuo mezzo', 'Your ride'], garageName: ['Garage', 'Garage'],
-  startQ: ["Runni vo’ paittiri?", 'Where do you start?'], whereQ: ['Dove vai?', 'Where to?'], whereBusy: ['Dove vai? Lasci l’evento in corso', 'Where to? You drop the current event'],
-  tabMap: ['Mappa', 'Map'], tabList: ['Lista', 'List'],
-  pickLivery: ['Scegli la livrea', 'Choose a livery'],
-  pinH: ['Schermo intero come un’app', 'Full screen, like an app'],
-  pinDroid: ['Menu del browser (⋮), poi «Aggiungi a schermata Home». Si apre a schermo intero, senza barra.', 'Browser menu (⋮), then “Add to Home screen”. It opens full screen, with no browser bar.'],
-  pinIos: ['Tocca Condividi, poi «Aggiungi alla schermata Home». Si apre a schermo intero, senza barra.', 'Tap Share, then “Add to Home Screen”. It opens full screen, with no browser bar.'],
-  menuBtn: ['Menu', 'Menu'], openMap: ['Apri mappa', 'Open map'],
-  fullscreen: ['Schermo intero', 'Fullscreen'],
-  credCreated: ['Creato da', 'Created by'],
-  credData: ['Dati e mappe', 'Data and maps'],
-  credAssets: ['Modelli e suoni', 'Models and sound'],
-  credFonts: ['Caratteri', 'Fonts'],
-  credThanks: ['Grazie per aver guidato', 'Thanks for driving'],
-  credStreet: ['Palermo, centro storico (clacson incluso)', 'Palermo\'s historic centre (horn included)'],
-};
 
 // ---------------------------------------------------------------------------------------------
 // Logo: original artwork, built as inline SVG (also used by assets/ui/cover*.html).
@@ -1013,54 +910,17 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   let syncCtlRail = () => {};   // set where scrollRail is made, below
   function renderControls() {
     const i = lang === 'it' ? 0 : 1, touchUI = root.classList.contains('touch');
-    const keyboard = [
-      ['ctlSectionVehicle', [
-        [['W', 'A', 'S', 'D', '←↑↓→'], 'ctlDrive'], [['Space'], 'ctlHand'], [['Shift'], 'ctlNitro'], [['H'], 'ctlHorn'], [['F'], 'ctlFly'], [['W', '+', 'X'], 'ctlHazards'],
-        [['L'], 'ctlLights'], [['[', ']'], 'ctlIndicators'], [['O', '/', 'K'], 'ctlParts'], [['V'], 'ctlSwap'], [['C'], 'ctlCam'], [['R'], 'ctlReset'],
-      ]],
-      ['ctlSectionFoot', [
-        [['W', 'A', 'S', 'D', '←↑↓→'], 'ctlWalk'], [['Shift'], 'ctlRun'], [['Shift', '+', 'Ctrl'], 'ctlSprint'], [['Space'], 'ctlJumpFoot'], [['F'], 'ctlFootPunch'], [['Z', '/', 'X'], 'ctlFootLook'],
-      ]],
-      ['ctlSectionAction', [
-        [['E'], 'ctlExitSteal'], [['Q'], 'ctlEnterOwn'], [['G'], 'ctlMap'], [['1 - 9'], 'ctlJump'], [['T'], 'ctlTalk'], [['B'], 'ctlDrink'],
-        [['M'], 'ctlNext'], [['N'], 'ctlRadio'], [['K'], 'ctlStation'], [['Esc', 'P'], 'ctlMenu'], [['?', 'F1'], 'ctlThis'],
-      ]],
-    ];
-    const pad = [
-      ['ctlSectionVehicle', [
-        [['◎ L'], 'ctlPadSteer'], [['RT'], 'ctlPadGas'], [['LT'], 'ctlPadRev'], [['A'], 'ctlPadNitro'], [['B'], 'ctlHorn'], [['RT', '+', 'RS ↓'], 'ctlPadWheelie'],
-        [['RB'], 'ctlFly'], [['LB'], 'ctlPadExit'], [['RB'], 'ctlPadEnter'], [['Y'], 'ctlCam'], [['L3'], 'ctlReset'], [['X'], 'ctlPadPunch'],
-      ]],
-      ['ctlSectionFoot', [
-        [['◎ L'], 'ctlPadWalk'], [['RT'], 'ctlPadRun'], [['RT MAX'], 'ctlPadSprint'], [['A'], 'ctlFootJump'], [['RS'], 'ctlFootLook'],
-      ]],
-      ['ctlSectionAction', [
-        [['D-pad'], 'ctlPadMore'], [['R3'], 'ctlPadPlayers'], [['Start'], 'ctlStart'], [['Select'], 'ctlSelect'], [['D-pad', '◎'], 'ctlMove'],
-        [['A'], 'ctlOk'], [['B'], 'ctlBack'], [['Y'], 'ctlPadMap'], [['◎ L'], 'ctlPadPan'], [['◎ R', 'A'], 'ctlPadPoint'], [['LT', 'RT'], 'ctlPadZoom'],
-      ]],
-    ];
-    const touch = [
-      ['ctlSectionVehicle', [
-        [['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [[lang === 'it' ? 'IMPENNA' : 'WHEELIE'], 'ctlHazards'], [['RETRO'], 'ctlRev'], [['FRENO'], 'ctlHand'],
-        [['NOS'], 'ctlNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
-      ]],
-      ['ctlSectionFoot', [
-        [[], 'ctlTouchWalk'], [['CORRI'], 'ctlTouchRun'], [['SPRINT'], 'ctlTouchSprint'], [['SPACE'], 'ctlJumpFoot'], [['F'], 'ctlFootPunch'],
-      ]],
-      ['ctlSectionAction', [
-        [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink'], [[], 'ctlTouchExitSteal'], [[], 'ctlTouchEnterOwn'],
-      ]],
-    ];
     const hasPad = root.classList.contains('pd-gp-seen') || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
-    const groups = touchUI ? [['ctlTouch', touch], ...(hasPad ? [['ctlPad', pad]] : [])] : [['ctlKb', keyboard], ['ctlPad', pad]];
+    const groups = [touchUI ? ['ctlTouch', controlHints.touch] : ['ctlKb', controlHints.keyboard]];
+    if (hasPad) groups.push(['ctlPad', controlHints.gamepad]);
     ctlGrid.textContent = '';
     for (const [device, sections] of groups) {
       const heading = UI.heading(S[device][i], { tag: 'h3', className: 'pd-ctlh' });
       ctlGrid.appendChild(heading.element);
-      for (const [title, rows] of sections) {
+      for (const [title, rows] of Object.entries(sections)) {
         const subheading = UI.heading(S[title][i], { tag: 'h4', className: 'pd-ctlh' });
         ctlGrid.appendChild(subheading.element);
-        for (const [keys, label] of rows) ctlGrid.appendChild(UI.keyHint({ keys, text: S[label][i] }).element);
+        for (const [keys, label] of rows) ctlGrid.appendChild(UI.keyHint({ keys: keys.map(key => typeof key === 'string' ? key : key[lang]), text: S[label][i] }).element);
       }
     }
     ctlGrid.scrollTop = 0; syncCtlRail();

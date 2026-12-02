@@ -8,7 +8,7 @@
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
-import { formatClock, missionDistance } from './hud.js';
+import { formatClock, missionDistance, resultCard } from './hud.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { leafArt } from './item-art.js';
 import { createHuntItems } from './event-hunts.js';
@@ -80,17 +80,18 @@ export function createRaveEvents(X, rave) {
   function finishRave(ok, why) {
     e.phase = 'done'; e.thanks = ok ? 5.5 : 4; X.setPhase('done'); X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; X.guide.off(); e.cargo.visible = false;
     if (!ok) {
-      hud.result(`<h3>${why === 'broken' ? T('Casse rutte!', 'Speakers broken!') : T('Taiddu assai!', 'Far too late!')}</h3><div class="row"><span>${why === 'broken' ? T('U rave un paiti', 'The rave is off') : T('A genti si ni iu', 'The people went home')}</span></div>`, 3.4);
+      hud.result(resultCard(why === 'broken' ? T('Casse rutte!', 'Speakers broken!') : T('Taiddu assai!', 'Far too late!'), [[why === 'broken' ? T('U rave un paiti', 'The rave is off') : T('A genti si ni iu', 'The people went home')]]), 3.4);
       say(randomChoice(why === 'broken' ? RL.broken : RL.late), X.driverPos, 0.4); return;
     }
     const base = Math.round((12 + e.len / 500) * PAY_X * 2) / 2, got = Math.round(base * e.integ / 100 * 2) / 2, bonus = Math.round(8 * PAY_X * clamp(e.left / e.limit, 0, 1) * 2) / 2, total = got + bonus;
     e.pay = total; X.addFare(total, 'food'); rave.setPowered(true);
     say(randomChoice(RL.thanks), headAt(rave.stage.x, rave.stage.z, 2.6), 0.8);
-    hud.result(`<h3>${T('Rave ô Pellegrinu', 'The rave on Pellegrino')}</h3>
-      <div class="row"><span>${T('Casse sani', 'Speakers intact')}</span><span>${Math.round(e.integ)}%</span></div>
-      <div class="row"><span>${T('Paga', 'Pay')}</span><span>${eur(got)}</span></div>
-      ${bonus ? `<div class="row"><span>${T('Priestu!', 'In good time!')}</span><span>+ ${eur(bonus)}</span></div>` : ''}
-      <div class="row tot"><span>${T('Totale', 'Total')}</span><span>${eur(total)}</span></div>`, 4.4);
+    hud.result(resultCard(T('Rave ô Pellegrinu', 'The rave on Pellegrino'), [
+      [T('Casse sani', 'Speakers intact'), `${Math.round(e.integ)}%`],
+      [T('Paga', 'Pay'), eur(got)],
+      bonus && [T('Priestu!', 'In good time!'), `+ ${eur(bonus)}`],
+      [T('Totale', 'Total'), eur(total), true],
+    ]), 4.4);
     hud.burst();
   }
 
@@ -197,15 +198,16 @@ export function createRaveEvents(X, rave) {
   }
   function finishLeaf(ok, why) {
     e.phase = 'done'; e.thanks = ok ? 5 : 3.6; X.setPhase('done'); X.guide.off(); X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; homeBeacon.show(false); X.dropMarker(e.homeMarker); e.homeMarker = null;
-    if (!ok) { friendOff(false); fsay('fail', 0.5); hud.result(`<h3>${why === 'none' ? T('Nianti da purtari', 'Nothing to bring') : T('Taiddu assai!', 'Far too late!')}</h3>`, 3); if (why === 'none') say(randomChoice(RL.leafNone), X.driverPos, 2.6); return; }
+    if (!ok) { friendOff(false); fsay('fail', 0.5); hud.result(resultCard(why === 'none' ? T('Nianti da purtari', 'Nothing to bring') : T('Taiddu assai!', 'Far too late!')), 3); if (why === 'none') say(randomChoice(RL.leafNone), X.driverPos, 2.6); return; }
     friendOff(true); fsay('off', 0.6);
     const L = SNAP['rave:leaf'], base = Math.round((6 + e.got * 3.5) * PAY_X * 2) / 2, bonus = e.got >= e.total ? 10 * PAY_X : 0, total = base + bonus; e.pay = total; X.addFare(total, 'food');
     say(randomChoice(RL.leafThanks), headAt(L[0], L[1], 2.4), 3);
-    hud.result(`<h3>${T('Fuogghi allegri', 'Happy leaves')}</h3>
-      <div class="row"><span>${T('Purtati', 'Brought')}</span><span>${e.got} / ${e.total}</span></div>
-      <div class="row"><span>${T('Paga', 'Pay')}</span><span>${eur(base)}</span></div>
-      ${bonus ? `<div class="row"><span>${T('Tutti quanti!', 'All of them!')}</span><span>+ ${eur(bonus)}</span></div>` : ''}
-      <div class="row tot"><span>${T('Totale', 'Total')}</span><span>${eur(total)}</span></div>`, 4.2);
+    hud.result(resultCard(T('Fuogghi allegri', 'Happy leaves'), [
+      [T('Purtati', 'Brought'), `${e.got} / ${e.total}`],
+      [T('Paga', 'Pay'), eur(base)],
+      bonus && [T('Tutti quanti!', 'All of them!'), `+ ${eur(bonus)}`],
+      [T('Totale', 'Total'), eur(total), true],
+    ]), 4.2);
     hud.burst();
   }
 

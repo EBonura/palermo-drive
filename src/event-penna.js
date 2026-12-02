@@ -11,10 +11,10 @@
 // Every ending puts the slot on a COOL second cooldown, so passing the theatre again does not start it at once. The brothers walk back to the kerb and go when the lapa is far.
 // The text is Palermitan written by an agent (PENNA_LINES and CALL.penna in assets/missions/lines.json, and the T(...) calls below): drafts for the owner to correct.
 // createPennaEvents(X) -> { start(slot), update(dt), tick(dt), stop(), active(), state }   tick(dt) runs every frame, event or not (the brothers going home)
+import { resultCard } from './hud.js';
 import { randomBetween, randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import { garage } from './vehicles/garage.js';
-import { esc } from './esc.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 
 const { PENNA_LINES: PL } = missionLinesData;
@@ -103,18 +103,20 @@ export function createPennaEvents(X) {
     if (best && bd < 70) say(randomChoice(PL.escaped), X.charHead(best.id), 0.1);
     for (const b of e.bros) { const i = pedestrians.info(b.id); if (i) pedestrians.walkTo(b.id, i.x, i.z, 1); }   // they stop where they are, out of breath
     hud.toast(T('Scappasti!', 'You got away!'), T('A pinna arresta a iddi', 'They keep their pen'));
-    hud.result(`<h3>${esc(T('Scappasti!', 'You got away!'))}</h3>
-      <div class="row"><span>${esc(PENNA_TITLE)}</span><span>${esc(T('a mani vacanti', 'empty-handed'))}</span></div>
-      <div class="row tot"><span>${esc(T('Purtafogghiu', 'Wallet'))}</span><span class="${garage.cash < 0 ? 'neg' : ''}">${eur(garage.cash)}</span></div>`, CARD_T);
+    hud.result(resultCard(T('Scappasti!', 'You got away!'), [
+      [PENNA_TITLE, T('a mani vacanti', 'empty-handed')],
+      [T('Purtafogghiu', 'Wallet'), eur(garage.cash), true, garage.cash < 0],
+    ]), CARD_T);
     hud.burst();
     e.endT = CARD_T;
   }
 
   function card(what, took, head) {
     const c = garage.cash;
-    hud.result(`<h3>${esc(head || PENNA_TITLE)}</h3>
-      <div class="row"><span>${esc(what)}</span><span class="neg">${eur(-took)}</span></div>
-      <div class="row tot"><span>${esc(T('Purtafogghiu', 'Wallet'))}</span><span class="${c < 0 ? 'neg' : ''}">${eur(c)}</span></div>`, CARD_T);
+    hud.result(resultCard(head || PENNA_TITLE, [
+      [what, eur(-took), false, true],
+      [T('Purtafogghiu', 'Wallet'), eur(c), true, c < 0],
+    ]), CARD_T);
   }
 
   // a brother runs: straight at the lapa while he sees it, else along the crumbs of its track

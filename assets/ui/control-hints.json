@@ -1,0 +1,102 @@
+{
+  "keyboard": {
+    "ctlSectionVehicle": [
+      [["W","A","S","D","←↑↓→"],"ctlDrive"],
+      [["Space"],"ctlHand"],
+      [["Shift"],"ctlNitro"],
+      [["H"],"ctlHorn"],
+      [["F"],"ctlFly"],
+      [["W","+","X"],"ctlHazards"],
+      [["L"],"ctlLights"],
+      [["[","]"],"ctlIndicators"],
+      [["O","/","K"],"ctlParts"],
+      [["V"],"ctlSwap"],
+      [["C"],"ctlCam"],
+      [["R"],"ctlReset"]
+    ],
+    "ctlSectionFoot": [
+      [["W","A","S","D","←↑↓→"],"ctlWalk"],
+      [["Shift"],"ctlRun"],
+      [["Shift","+","Ctrl"],"ctlSprint"],
+      [["Space"],"ctlJumpFoot"],
+      [["F"],"ctlFootPunch"],
+      [["Z","/","X"],"ctlFootLook"]
+    ],
+    "ctlSectionAction": [
+      [["E"],"ctlExitSteal"],
+      [["Q"],"ctlEnterOwn"],
+      [["G"],"ctlMap"],
+      [["1 - 9"],"ctlJump"],
+      [["T"],"ctlTalk"],
+      [["B"],"ctlDrink"],
+      [["M"],"ctlNext"],
+      [["N"],"ctlRadio"],
+      [["K"],"ctlStation"],
+      [["Esc","P"],"ctlMenu"],
+      [["?","F1"],"ctlThis"]
+    ]
+  },
+  "gamepad": {
+    "ctlSectionVehicle": [
+      [["◎ L"],"ctlPadSteer"],
+      [["RT"],"ctlPadGas"],
+      [["LT"],"ctlPadRev"],
+      [["A"],"ctlPadNitro"],
+      [["B"],"ctlHorn"],
+      [["RT","+","RS ↓"],"ctlPadWheelie"],
+      [["RB"],"ctlFly"],
+      [["LB"],"ctlPadExit"],
+      [["RB"],"ctlPadEnter"],
+      [["Y"],"ctlCam"],
+      [["L3"],"ctlReset"],
+      [["X"],"ctlPadPunch"]
+    ],
+    "ctlSectionFoot": [
+      [["◎ L"],"ctlPadWalk"],
+      [["RT"],"ctlPadRun"],
+      [["RT MAX"],"ctlPadSprint"],
+      [["A"],"ctlFootJump"],
+      [["RS"],"ctlFootLook"]
+    ],
+    "ctlSectionAction": [
+      [["D-pad"],"ctlPadMore"],
+      [["R3"],"ctlPadPlayers"],
+      [["Start"],"ctlStart"],
+      [["Select"],"ctlSelect"],
+      [["D-pad","◎"],"ctlMove"],
+      [["A"],"ctlOk"],
+      [["B"],"ctlBack"],
+      [["Y"],"ctlPadMap"],
+      [["◎ L"],"ctlPadPan"],
+      [["◎ R","A"],"ctlPadPoint"],
+      [["LT","RT"],"ctlPadZoom"]
+    ]
+  },
+  "touch": {
+    "ctlSectionVehicle": [
+      [["‹","›"],"ctlSteer"],
+      [["GAS"],"ctlGas"],
+      [[{"it":"IMPENNA","en":"WHEELIE"}],"ctlHazards"],
+      [["RETRO"],"ctlRev"],
+      [["FRENO"],"ctlHand"],
+      [["NOS"],"ctlNitro"],
+      [["CLACSON"],"ctlHorn"],
+      [["VOLA"],"ctlFly"]
+    ],
+    "ctlSectionFoot": [
+      [[],"ctlTouchWalk"],
+      [["CORRI"],"ctlTouchRun"],
+      [["SPRINT"],"ctlTouchSprint"],
+      [["SPACE"],"ctlJumpFoot"],
+      [["F"],"ctlFootPunch"]
+    ],
+    "ctlSectionAction": [
+      [["☰"],"ctlTapMenu"],
+      [["◎"],"ctlTapMap"],
+      [["💬"],"ctlTapTalk"],
+      [["BERE"],"ctlTapDrink"],
+      [[],"ctlTouchExitSteal"],
+      [[],"ctlTouchEnterOwn"]
+    ]
+  }
+}

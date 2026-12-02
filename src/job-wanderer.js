@@ -9,7 +9,7 @@
 // setup(X): called once by src/missions.js.
 import { randomChoice } from './rng.js';
 import { WANDERER_NAME } from './wanderer.js';
-import { missionDistance } from './hud.js';
+import { missionDistance, resultCard } from './hud.js';
 import { createMissionEngine } from './mission-engine.js';
 import { esc } from './esc.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
@@ -172,11 +172,11 @@ export default function setup(X) {
     pedestrians.detach(r.id); r.homed = true; X.wanderer.give(true);
     say(tx(HOME[0]), head(r.id), 0.5); say(tx(HOME[1]), head(r.id), 4.2);
     r.ok = true; r.drop = DROP_T;
-    hud.result(`<h3>${esc(WANDERER_NAME)}</h3>
-      <div class="row"><span>${esc(tx(L.base))}</span><span>${eur(r.base)}</span></div>
-      <div class="row"><span>${esc(tx(L.bonus))}</span><span>+ ${eur(r.bonus)}</span></div>
-      <div class="row tot"><span>${esc(tx(L.total))}</span><span>${eur(r.total)}</span></div>
-      <div class="row"><a href="${CHANNEL}" target="_blank" rel="noopener noreferrer" style="pointer-events:auto;color:#f5a9c9;text-decoration:none;margin:6px auto 0;letter-spacing:.1em">▶ ${esc(tx(L.channel))}</a></div>`, DROP_T);
+    hud.result(resultCard(WANDERER_NAME, [
+      [tx(L.base), eur(r.base)],
+      [tx(L.bonus), `+ ${eur(r.bonus)}`],
+      [tx(L.total), eur(r.total), true],
+    ]) + `<div class="row"><a href="${CHANNEL}" target="_blank" rel="noopener noreferrer" style="pointer-events:auto;color:#f5a9c9;text-decoration:none;margin:6px auto 0;letter-spacing:.1em">▶ ${esc(tx(L.channel))}</a></div>`, DROP_T);
     if (r.bonus >= r.base * 0.25) hud.burst();
   }
 }

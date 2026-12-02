@@ -5,8 +5,7 @@
 // createFares(X) -> { start(slot), update(dt), stop(), active(), stigghiola() }; X is the context built in src/missions.js.
 import { randomBetween, randomChoice } from './rng.js';
 import { clamp } from './math.js';
-import { esc } from './esc.js';
-import { formatClock, missionDistance } from './hud.js';
+import { formatClock, missionDistance, resultCard } from './hud.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 
@@ -170,7 +169,7 @@ export function createFares(X) {
     if (!ok) {
       tline('fail'); dline('fail', 2.0);
       if (f.sub === 'pulle' && !f.pulleNight) say(randomChoice(PULLE.fail), seatPos, 0.5);
-      hud.result(`<h3>${T('Tiempu scadutu!', 'Time is up!')}</h3><div class="row"><span>${T('I passiggeri scinnunu e un pàganu', 'The passengers get out and do not pay')}</span></div>`, 3);
+      hud.result(resultCard(T('Tiempu scadutu!', 'Time is up!'), [[T('I passiggeri scinnunu e un pàganu', 'The passengers get out and do not pay')]]), 3);
       f.total = 0; return;
     }
     // tip by speed: the more of the clock is left, the bigger it is; a streak of small tips came on the way
@@ -186,12 +185,13 @@ export function createFares(X) {
       sorted.slice(0, 3).forEach((g, i) => say(FAVORITA.chorus[(i + (Math.random() < 0.5 ? 0 : 1)) % FAVORITA.chorus.length], X.charHead(g.id), 3.6 + i * 1.5));
       if (f.pulleNight && sorted.length && f.chars[0]) say(randomChoice(FAVORITA.client.caught), X.charHead(f.chars[0].id), 8);
     }
-    hud.result(`<h3>${esc(d.name)}</h3>
-      <div class="row"><span>${T('Cuoisa', 'Fare')}</span><span>${eur(f.base)}</span></div>
-      <div class="row"><span>${T('Mancia lesta', 'Speed tip')}</span><span>+ ${eur(speedTip)}</span></div>
-      <div class="row"><span>${T('Manci', 'Tips')}</span><span>+ ${eur(f.tips)}</span></div>
-      ${discretion ? `<div class="row"><span>${T('Silenziu (a palora)', 'Discretion (your word)')}</span><span>+ ${eur(discretion)}</span></div>` : ''}
-      <div class="row tot"><span>${T('Tutali', 'Total')}</span><span>${eur(total)}</span></div>`, 4.2);
+    hud.result(resultCard(d.name, [
+      [T('Cuoisa', 'Fare'), eur(f.base)],
+      [T('Mancia lesta', 'Speed tip'), `+ ${eur(speedTip)}`],
+      [T('Manci', 'Tips'), `+ ${eur(f.tips)}`],
+      discretion && [T('Silenziu (a palora)', 'Discretion (your word)'), `+ ${eur(discretion)}`],
+      [T('Tutali', 'Total'), eur(total), true],
+    ]), 4.2);
     if (total >= f.base * 1.4) hud.burst();
   }
 

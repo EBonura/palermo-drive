@@ -20,6 +20,31 @@ import { esc } from './esc.js';
 
 export const zone = name => document.querySelector('#hud .hz-' + name);
 
+export function createCollectionToast(className, label, duration, minWidth = 0) {
+  const toast = document.createElement('div');
+  toast.className = className;
+  toast.setAttribute('role', 'status');
+  toast.setAttribute('aria-live', 'polite');
+  const heading = document.createElement('small'), text = document.createElement('b');
+  heading.textContent = label;
+  toast.append(heading, text);
+  zone('pick').appendChild(toast);
+  let timer;
+  return (title, { found, total }) => {
+    text.textContent = `${title} ${found}/${total}`;
+    if (minWidth) {
+      const top = zone('pick');
+      if (toast.parentNode !== top) top.appendChild(toast);
+      if (parseFloat(getComputedStyle(toast).maxWidth) < minWidth) zone('act').appendChild(toast);
+    }
+    toast.classList.remove('bump');
+    void toast.offsetWidth; // Restart the animation for each pickup.
+    toast.classList.add('on', 'bump');
+    clearTimeout(timer);
+    timer = setTimeout(() => toast.classList.remove('on', 'bump'), duration);
+  };
+}
+
 export const directionKeys = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
 export const visibleControls = (root, selector) => [...root.querySelectorAll(selector)].filter(element => element.offsetParent !== null);
 
@@ -34,8 +59,13 @@ export function missionDistance(metres) {
 
 // A result panel is data: controllers keep the pay, timing and outcome decisions.
 export function resultCard(title, rows = []) {
-  return `<h3>${esc(title)}</h3>` + rows.map(([label, value, total]) =>
-    `<div class="row${total ? ' tot' : ''}"><span>${esc(label)}</span>${value === undefined ? '' : `<span>${esc(value)}</span>`}</div>`).join('');
+  const indent = rows.length > 1 ? '\n      ' : '';
+  return `<h3>${esc(title)}</h3>` + rows.map(row => {
+    if (!row) return indent;
+    const [label, value, total, negative] = row;
+    const amount = value === undefined ? '' : `<span${negative ? ' class="neg"' : ''}>${esc(value)}</span>`;
+    return `${indent}<div class="row${total ? ' tot' : ''}"><span>${esc(label)}</span>${amount}</div>`;
+  }).join('');
 }
 
 export function showRaceResult(state, label, finished, T, hud) {
@@ -43,9 +73,10 @@ export function showRaceResult(state, label, finished, T, hud) {
   const title = finished ? T(place + '° posto!', 'Place ' + place + '!') : T('Tempo scaduto', 'Time is up');
   const time = finished ? formatClock(t, true) : '';
   state.hudO = { frac: null, target: null, label, title, sub: '', time };
-  hud.result(`<h3>${title}</h3>
-      <div class="row"><span>${T('Tempo', 'Time')}</span><span>${time || '-'}</span></div>
-      <div class="row tot"><span>${prize > 0 ? T('Premio', 'Prize') : T('Niente premio, ritenta', 'No prize, try again')}</span><span>${prize > 0 ? '€ ' + prize : ''}</span></div>`, 5.5, prize > 0 ? 'cash' : 'fail');
+  hud.result(resultCard(title, [
+    [T('Tempo', 'Time'), time || '-'],
+    [prize > 0 ? T('Premio', 'Prize') : T('Niente premio, ritenta', 'No prize, try again'), prize > 0 ? '€ ' + prize : '', true],
+  ]), 5.5, prize > 0 ? 'cash' : 'fail');
   if (finished && place === 1) hud.burst();
 }
 

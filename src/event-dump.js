@@ -10,7 +10,7 @@
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
-import { formatClock, missionDistance } from './hud.js';
+import { formatClock, missionDistance, resultCard } from './hud.js';
 import { PIT, YARD, FLOOR_D, dumpDepth } from './discarica-ground.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
@@ -97,22 +97,22 @@ export function createDumpEvents(X, dump) {
     e.phase = 'done'; X.setPhase('done'); X.destBeacon.show(false); if (X.destMarker) { X.dropMarker(X.destMarker); X.destMarker = null; } X.guide.off();
     if (!ok) {
       e.thanks = 3.6;
-      hud.result(`<h3>${T('Taiddu assai!', 'Far too late!')}</h3><div class="row"><span>${T('A munnizza s’a pigghiau n’autru', 'Somebody else took the rubbish')}</span></div>`, 3);
+      hud.result(resultCard(T('Taiddu assai!', 'Far too late!'), [[T('A munnizza s’a pigghiau n’autru', 'Somebody else took the rubbish')]]), 3);
       say(randomChoice(DL.fail), X.driverPos, 0.4); return;
     }
     const jumped = F.lip >= JUMP_V, base = (10 + Math.round(e.len / 500)) * PAY_X, bonus = Math.round(6 * PAY_X * clamp(e.left / e.limit, 0, 1) * 2) / 2, jump = jumped ? 3 * PAY_X : 0, total = base + bonus + jump;
     e.pay = total; e.thanks = CARD_T; e.base = base; e.bonus = bonus; e.jump = jump; X.addFare(total, 'food');
     const what = jumped ? T('Sautu ri classi nta vasca!', 'A proper jump into the cell!') : T('Ti rruzzuliasti nta vasca', 'You rolled into the cell');
-    hud.result(`<h3>${esc(DUMP_TITLE)}</h3>
-      <div class="row"><span>${what}</span><span></span></div>
-      <div class="row"><span>${T('Sì nta munnizza finu ô coddu', 'Neck deep in the rubbish')}</span><span></span></div>
-      <div class="row"><span>${T('Paga', 'Pay')}</span><span>${eur(base)}</span></div>
-      ${bonus ? `<div class="row"><span>${T('Priestu!', 'In good time!')}</span><span>+ ${eur(bonus)}</span></div>` : ''}
-      ${jump ? `<div class="row"><span>${T('Sautu', 'Jump')}</span><span>+ ${eur(jump)}</span></div>` : ''}
-      <div class="row tot"><span>${T('Totale', 'Total')}</span><span>${eur(total)}</span></div>`, CARD_T);
+    hud.result(resultCard(DUMP_TITLE, [
+      [what, ''],
+      [T('Sì nta munnizza finu ô coddu', 'Neck deep in the rubbish'), ''],
+      [T('Paga', 'Pay'), eur(base)],
+      bonus && [T('Priestu!', 'In good time!'), `+ ${eur(bonus)}`],
+      jump && [T('Sautu', 'Jump'), `+ ${eur(jump)}`],
+      [T('Totale', 'Total'), eur(total), true],
+    ]), CARD_T);
     hud.burst();
   }
-  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   function update(dt) { if (!e) return; updateE(dt); }
   function stop() {
     if (!e) return;
