@@ -13,6 +13,8 @@ import { garage } from './garage.js';
 import { canvasTex, tickShared } from './vehicle-art.js';
 import { buildOfficina } from './garage-officina.js';
 import { soft } from './garage-kit.js';
+import { buildParametricCar } from './parametric-vehicles.js';
+import { createTrafficDecalVisual } from './traffic-decals.js';
 
 export const GARAGES = [
   { id: 'officina', name_it: 'Officina ru ziu Turiddu', name_en: 'Uncle Turiddu\'s workshop', unlock: () => true, build: buildOfficina },
@@ -122,6 +124,27 @@ export function createGarageScene({ renderer, vehicle, game }) {
     if (room.onLook) room.onLook(look);
   }
 
+  // Diagnostic only: this private model is never fitted to the player's vehicle.
+  function setDiagnosticLook(options) {
+    if (!room || !options) return;
+    const key = 'diagnostic|' + JSON.stringify(options);
+    if (shownKey === key) return;
+    shownKey = key; shownLook = null;
+    dropRig();
+    const built = buildParametricCar(options.family, {
+      bodyColor: options.bodyColor,
+      componentColors: options.componentColors,
+      rimProfile: options.rimProfile || undefined,
+    });
+    const decals = createTrafficDecalVisual(options.family, { decals: options.decal ? [options.decal] : [] });
+    built.root.add(decals.root);
+    const meshes = []; built.root.traverse(node => { if (node.isMesh) meshes.push(node); });
+    rig = { root: built.root, meshes, kind: 'car', pose() {}, dispose() { decals.dispose(); built.root.removeFromParent(); built.dispose(); } };
+    rig.root.position.y = room.top; room.turntable.add(rig.root);
+    kind = 'car'; measure();
+    blob.scale.set(size.wid * 1.5 + 0.4, 1, size.len * 1.2 + 0.4); blob.position.set(0, room.top + 0.012, 0);
+  }
+
   // ---- the camera: the turntable does the turning, the camera only stands, breathes and moves in on what is being looked at ----
   function frame(dt, sec) {
     if (!open || !room) return;
@@ -182,7 +205,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
     available: availableGarages,
     select(id) { if (GARAGES.some(d => d.id === id && d.unlock(garage))) current = id; return current; },
     get selected() { return current; },
-    setInput, setLook, testHorn() { hornT = 1.6; },
+    setInput, setLook, setDiagnosticLook, testHorn() { hornT = 1.6; },
     // what the camera looks at: { mode: 'orbit' | 'side' | 'rear', d, h, ly } (the garage UI picks one per category)
     setFocus(f) { focus = f || { mode: 'orbit', d: 8.4, h: 3.0, ly: 0.75 }; },
     enter(look) {

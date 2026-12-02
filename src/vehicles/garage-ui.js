@@ -14,6 +14,8 @@ import { garage, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleBy
 import { esc } from '../esc.js';
 import { sfx } from '../sfx.js';
 import { formatWallet } from '../wallet-hud.js';
+import { VEHICLE_FAMILIES, RIM_PROFILES } from './parametric-vehicles.js';
+import { APPEARANCE_DATA } from './appearance-engine.js';
 
 const S = {
   pick: ['Scegli il mezzo', 'Choose your ride'], custom: ['Personalizza', 'Customise'], step: ['Passo', 'Step'],
@@ -26,6 +28,7 @@ const S = {
   set: ['montati', 'fitted'],
   driver: ['Il tuo autista', 'Your driver'], who: ['Chi guida?', 'Who drives?'], driverBtn: ['Autista', 'Driver'], random: ['Casuale', 'Random'], orig: ['Originale', 'Original'], loading: ['Un attimo…', 'One moment…'],
   nameL: ['Nome', 'Name'], nameP: ['Scrivi il tuo nome', 'Type your name'],
+  diagnostic: ['Anteprima diagnostica', 'Diagnostic preview'], diagnosticNote: ['Solo anteprima: non si acquista e non si salva.', 'Preview only: nothing is purchased or saved.'],
   tBody: ['Corpo', 'Body'], tHair: ['Capelli', 'Hair'], tHead: ['Testa', 'Head'], tClothes: ['Vestiti', 'Clothes'],
   sBody: ['Corporatura', 'Build'], sAge: ['Età', 'Age'], sSkin: ['Pelle', 'Skin'], sEye: ['Occhi', 'Eyes'], sHair: ['Taglio', 'Style'], sHairCol: ['Colore', 'Colour'], sBeard: ['Barba', 'Beard'],
   sGlasses: ['Occhiali', 'Glasses'], sHat: ['Cappello', 'Hat'], sHatCol: ['Colore del cappello', 'Hat colour'], sTop: ['Maglia', 'Top'], sTopCol: ['Colore della maglia', 'Top colour'],
@@ -73,6 +76,7 @@ const CSS = `
 .gx-name input:focus { box-shadow: inset 0 0 0 2px var(--pd-amber); background: rgba(0,0,0,.55); }
 .gx-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: clamp(6px, calc(var(--vh, 1vh) * 1.5), 12px); }
 .gx-main[hidden], .gx-tabs[hidden] { display: none; }
+.gx-diagnostic-select { width: 100%; padding: 6px; color: #fff; background: #222; border: 1px solid #888; }
 
 /* step 1: the bases and the detail card */
 .gx-bases { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(5px, calc(var(--vh, 1vh) * 1.3), 9px) clamp(5px, calc(var(--vw, 1vw) * 1), 9px); padding: 2px 10px 2px 8px; flex: 0 0 auto; }
@@ -194,6 +198,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
 let wantDriver = false;
   const Q = new URLSearchParams(location.search);   // test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon
   let step = 1, sel = garage.type, cat = 'paint', pending = null, hv = null, popMsg = '', popT = 0, entered = false, lastPtr = 'mouse', downSel = null;
+  const diagnostic = { family: 'city-micro', bodyColor: APPEARANCE_DATA.colors.ivory, component: '', panelColor: APPEARANCE_DATA.colors.red, rim: '', decal: '' };
   const lastCat = {};
   const D = { dc: null, M: null, spec: null, tab: 'body', ver: 0, idle: null, wait: false };   // the driver screen: the composer (loaded on first use), its manifest, the options being edited
   const li = () => getLang() === 'it' ? 0 : 1;
@@ -227,6 +232,13 @@ let wantDriver = false;
     return l;
   }
   function showPreview() {
+    if (step === 4) {
+      scene.setFocus(null);
+      scene.setDiagnosticLook({ family: diagnostic.family, bodyColor: diagnostic.bodyColor,
+        componentColors: diagnostic.component ? { [diagnostic.component]: diagnostic.panelColor } : {},
+        rimProfile: diagnostic.rim, decal: diagnostic.decal });
+      return;
+    }
     scene.setFocus(step === 2 ? FOCUS[cat] : step === 3 ? FOCUS.driver : null);
     scene.setLook(previewLook());
   }
@@ -240,8 +252,8 @@ let wantDriver = false;
   }
   function paintHead() {
     const v = vehicleById(sel);
-    const crumb = popT > 0 ? `<span class="gx-crumb pop">${esc(popMsg)}</span>` : `<span class="gx-crumb">${step === 3 ? esc(tr('who')) : `${esc(tr('step'))} ${step} / 2`}</span>`;
-    elHead.innerHTML = `<div class="gx-ttl"><h2 class="pd-h">${esc(step === 1 ? tr('pick') : step === 3 ? tr('driver') : baseName(v))}</h2>${crumb}</div><div class="gx-cash${garage.cash < 0 ? ' neg' : ''}">${formatWallet(garage.cash)}</div>`;
+    const crumb = popT > 0 ? `<span class="gx-crumb pop">${esc(popMsg)}</span>` : `<span class="gx-crumb">${step === 4 ? esc(tr('diagnosticNote')) : step === 3 ? esc(tr('who')) : `${esc(tr('step'))} ${step} / 2`}</span>`;
+    elHead.innerHTML = `<div class="gx-ttl"><h2 class="pd-h">${esc(step === 1 ? tr('pick') : step === 3 ? tr('driver') : step === 4 ? tr('diagnostic') : baseName(v))}</h2>${crumb}</div><div class="gx-cash${garage.cash < 0 ? ' neg' : ''}">${formatWallet(garage.cash)}</div>`;
   }
   function paintBases() {
     elM1.innerHTML = `<div class="gx-bases">${ORDER.map(id => {
@@ -283,7 +295,8 @@ let wantDriver = false;
       <div class="gx-sec"><div class="gx-sh"><span class="gx-sn">${esc(tr('body'))}<small data-def="${esc(bodyHex ? palName('#' + bodyHex) : '')}">${esc(bodyHex ? palName('#' + bodyHex) : '')}</small></span></div>
         <div class="gx-chips">${bodyPal.map(p => chip('bd:' + hex(p.color), p.color, nm(p), !!cu && bodyHex === hex(p.color))).join('')}</div></div>
       <div class="gx-sec"><div class="gx-sh"><span class="gx-sn">${esc(tr('trim'))}<small data-def="${esc(trimHex ? palName('#' + trimHex) : (cu ? tr('auto') : ''))}">${esc(trimHex ? palName('#' + trimHex) : (cu ? tr('auto') : ''))}</small></span></div>
-        <div class="gx-chips">${chip('tr:', '#2a1c23', tr('auto'), !!cu && !trimHex, ' none')}${trimPal.map(p => chip('tr:' + hex(p.color), p.color, nm(p), !!cu && trimHex === hex(p.color))).join('')}</div></div>`;
+        <div class="gx-chips">${chip('tr:', '#2a1c23', tr('auto'), !!cu && !trimHex, ' none')}${trimPal.map(p => chip('tr:' + hex(p.color), p.color, nm(p), !!cu && trimHex === hex(p.color))).join('')}</div></div>
+      <div class="gx-sec">${buttonMarkup(null, 'data-gx="diagnostic"', esc(tr('diagnostic')))}<small>${esc(tr('diagnosticNote'))}</small></div>`;
   }
   // Shared section and choice renderers keep garage parts and driver options on the
   // same component path. The garage controller still owns every selection and price.
@@ -373,6 +386,13 @@ let wantDriver = false;
   function originalDrv() { driver.clear(); D.spec = null; D.idle = null; flash(tr('orig') + ' ✓'); toStep(1); }   // back to the default driver; the next visit starts again from the default person
   function paintBody() {
     if (step === 3) { elM3.innerHTML = '<div class="gx-port"><canvas width="192" height="64"></canvas></div><div class="gx-body"></div>'; elM3.querySelector('.gx-body').append(...paintDriver()); drawPortrait(); return; }
+    if (step === 4) {
+      const field = (name, label, values) => `<label class="gx-sec"><span class="gx-sn">${esc(label)}</span><select class="gx-diagnostic-select" data-diag="${name}">${values.map(([id, title]) => `<option value="${esc(id)}"${diagnostic[name] === id ? ' selected' : ''}>${esc(title)}</option>`).join('')}</select></label>`;
+      const colors = Object.entries(APPEARANCE_DATA.colors).map(([name, value]) => [value, name]);
+      const sideDecals = Object.values(APPEARANCE_DATA.decals).filter(d => d.targetComponent === 'frontLeftDoor' || d.targetComponent === 'frontRightDoor');
+      elM2.innerHTML = `<div class="gx-body"><p>${esc(tr('diagnosticNote'))}</p>${field('family', 'Vehicle', Object.values(VEHICLE_FAMILIES).map(f => [f.id, f.label]))}${field('bodyColor', 'Body color', colors)}${field('component', 'Component', [['', 'None'], ...['roof', 'hood', 'frontLeftDoor', 'frontRightDoor', 'trunk', 'frontBumper', 'rearBumper', 'mirrors'].map(id => [id, id])])}${field('panelColor', 'Component color', colors)}${field('rim', 'Rim', [['', 'Default'], ...Object.values(RIM_PROFILES).map(r => [r.id, r.label])])}${field('decal', 'Side decal', [['', 'None'], ...sideDecals.map(d => [d.id, d.label])])}</div>`;
+      return;
+    }
     const c = categoriesFor(sel).find(x => x.id === cat) || categoriesFor(sel)[0];
     elM2.innerHTML = '<div class="gx-body"></div>';
     const body = elM2.firstElementChild; if (c.paint) body.innerHTML = paintColour(); else body.append(...paintParts(c));
@@ -381,6 +401,7 @@ let wantDriver = false;
     const back = buttonMarkup(null, 'data-gx="back"', `${esc(step === 1 ? tr('back') : '◀ ' + tr('vehicles'))}`);
     const drv = buttonMarkup(null, 'data-gx="driver"', esc(tr('driverBtn')));
     let main = '';
+    if (step === 4) { elFoot.className = 'gx-foot'; elFoot.innerHTML = back; return; }
     if (step === 3) {
       elFoot.className = 'gx-foot f3'; elFoot.innerHTML = back
         + buttonMarkup(null, 'data-gx="drrnd"', esc(tr('random')))
@@ -403,9 +424,9 @@ let wantDriver = false;
   }
   function paintAll() {
     keep(() => {
-      elTabs.hidden = step === 1; elM1.hidden = step !== 1; elM2.hidden = step !== 2; elM3.hidden = step !== 3;
+      elTabs.hidden = step === 1 || step === 4; elM1.hidden = step !== 1; elM2.hidden = step !== 2 && step !== 4; elM3.hidden = step !== 3;
       paintHead(); paintName(); paintFoot();
-      if (step === 1) paintBases(); else { paintTabs(); paintBody(); }
+      if (step === 1) paintBases(); else { if (step !== 4) paintTabs(); paintBody(); }
     });
   }
 
@@ -429,6 +450,7 @@ let wantDriver = false;
   }
   function setCat(c) { if (c === cat) return; cat = c; lastCat[sel] = c; pending = null; hv = null; paintAll(); showPreview(); }
   function goBack() {
+    if (step === 4) { toStep(2); return true; }
     if (step === 2 || step === 3) { toStep(1); return true; }
     return false;
   }
@@ -493,6 +515,7 @@ let wantDriver = false;
     else if (k === 'bd' || k === 'tr') pickLiv(swatchLivery(k, a));
     else if (k === 'next') toStep(2);
     else if (k === 'driver') toDriver();
+    else if (k === 'diagnostic') { step = 4; pending = null; hv = null; paintAll(); showPreview(); }
     else if (k === 'dtab') { D.tab = a; paintAll(); }
     else if (k === 'dsp') setDrv(a, c);
     else if (k === 'dtg') toggleDrv(a);
@@ -525,6 +548,7 @@ let wantDriver = false;
   };
   new Component(root)
     .listen('click', click)
+    .listen('change', e => { const key = e.target?.dataset?.diag; if (step === 4 && Object.hasOwn(diagnostic, key)) { diagnostic[key] = e.target.value; showPreview(); } })
     .listen('pointerdown', e => { lastPtr = e.pointerType || 'mouse'; downSel = sel; }, true)
     .listen('focusin', e => {
       const b = e.target.closest && e.target.closest('[data-gx]'); if (!b) return;

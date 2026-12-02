@@ -13,7 +13,7 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
   const seen = new WeakMap(), depthMats = new Map(), keep = [];   // material > the kinds of object already compiled with it; depth variant key > its MeshDepthMaterial (kept, so the programs stay cached)
   const stats = { main: 0, depth: 0, ms: 0, busy: 0 };   // busy: inside a compile of ours (tools/perf/shaders.mjs reads it to tell a program linked ahead from one linked at its first draw)
   globalThis.__pdWarm = stats;
-  let rt = null, on = true;
+  let rt = null, mirrorRt = null, on = true, asyncPrepare = false;
   const SHADOW_SIDE = [THREE.BackSide, THREE.FrontSide, THREE.DoubleSide];   // three: shadowSide[FrontSide] = BackSide, and so on
   const kind = o => {
     const g = o.geometry, a = g && g.attributes;
@@ -29,7 +29,35 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     renderer.setRenderTarget(rt); scene.fog = null;
     try { fn(); } finally { scene.fog = fog; renderer.setRenderTarget(prev); }
   }
-  function compile(o) { stats.busy++; try { renderer.compile(o, camera, scene); } finally { stats.busy--; } }
+  function inMirrorPass(fn) {
+    const prev = renderer.getRenderTarget();
+    if (!mirrorRt) mirrorRt = new THREE.WebGLRenderTarget(1, 1, { generateMipmaps: false, depthBuffer: true, stencilBuffer: false });
+    renderer.setRenderTarget(mirrorRt);
+    try { fn(); } finally { renderer.setRenderTarget(prev); }
+  }
+  function compile(o, allowAsync = false) {
+    stats.busy++;
+    try {
+      if (allowAsync && typeof renderer.compileAsync === 'function') {
+        renderer.compileAsync(o, camera, scene).catch(() => {});
+      } else {
+        renderer.compile(o, camera, scene);
+      }
+    } finally { stats.busy--; }
+  }
+  function compileMirrorVariant(o) {
+    stats.busy++;
+    try {
+      inMirrorPass(() => {
+        if (typeof renderer.compileAsync === 'function') {
+          renderer.compileAsync(o, camera, scene).catch(() => {});
+        } else {
+          renderer.compile(o, camera, scene);
+        }
+      });
+      stats.mirror = (stats.mirror || 0) + 1;
+    } catch (e) { /* ignore fallback */ } finally { stats.busy--; }
+  }
   function depthKey(o, m) {
     if (m.displacementMap || m.alphaMap || m.alphaToCoverage || (m.clippingPlanes && m.clippingPlanes.length) || o.customDepthMaterial || o.isSkinnedMesh || o.isBatchedMesh || o.isPoints || o.isLine || o.isSprite) return -1;
     const side = m.shadowSide !== null && m.shadowSide !== undefined ? m.shadowSide : SHADOW_SIDE[m.side];
@@ -54,7 +82,8 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
       for (const m of list) { let set = seen.get(m); if (!set) seen.set(m, set = new Set()); if (!set.has(k)) { set.add(k); fresh = true; } }
       if (!fresh) return;   // every material of this mesh has been through here as this kind of object
       if (prewash) prewash(o);
-      try { compile(o); stats.main++; } catch (e) { /* the first draw will do it */ }
+      try { compile(o, asyncPrepare); stats.main++; } catch (e) { /* the first draw will do it */ }
+      compileMirrorVariant(o);
       for (const m of list) depth(o, m);
     });
     stats.ms += performance.now() - t0;
@@ -77,7 +106,8 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
       [new B({ vertexColors: true, side: THREE.DoubleSide }), geoC, false],                                          // and their unlit parts
     ];
     const t0 = performance.now();
-    for (const [m, g, rs] of list) { const o = new THREE.Mesh(g, m); o.receiveShadow = rs; if (prewash) prewash(o); try { compile(o); stats.late = (stats.late || 0) + 1; } catch (e) { /* the first draw will do it */ } keep.push(m); }
+    for (const [m, g, rs] of list) { const o = new THREE.Mesh(g, m); o.receiveShadow = rs; if (prewash) prewash(o); try { compile(o); stats.late = (stats.late || 0) + 1; } catch (e) { /* the first draw will do it */ } compileMirrorVariant(o); keep.push(m); }
+    inMirrorPass(() => { try { renderer.compile(scene, camera); } catch (e) {} });
     keep.push(tex, geo, geoC); stats.ms += performance.now() - t0;
   }
 
@@ -100,5 +130,5 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     queueMicrotask(() => { for (const o of objs) prepare(o); });
     return r;
   };
-  return { prepare, warmDepth, warmLate, stats, seen, kind, off() { on = false; } };
+  return { prepare, warmDepth, warmLate, stats, seen, kind, setAsync(v) { asyncPrepare = !!v; }, off() { on = false; } };
 }

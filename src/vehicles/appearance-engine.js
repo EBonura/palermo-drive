@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import rawAppearanceData from '../../assets/vehicles/appearance-palettes.json' with { type: 'json' };
 import { drawRoundedRect, drawFittedText } from '../texture-engine.js';
+import { generatePlateText } from './plate-generator.js';
 
 function deepFreeze(value) {
   if (!value || typeof value !== 'object') return value;
@@ -32,13 +33,6 @@ export function writeTrafficPanelOverride(appearance, array, offset = 0) {
   }
   return 0;
 }
-
-const DEFAULT_PLATES = Object.freeze([
-  'pigghia stu nummari i targa',
-  '800A',
-  'SUCA',
-  'Cuinnutu',
-]);
 
 const PROTECTED_FAMILY_SET = new Set(APPEARANCE_DATA.mismatchedPanels.protectedFamilies);
 const ALL_COLOR_NAMES = Object.freeze(Object.keys(APPEARANCE_DATA.colors));
@@ -173,12 +167,11 @@ export function generateVehicleAppearance({
     };
   }
 
-  const plateList = APPEARANCE_DATA.licensePlates?.length ? APPEARANCE_DATA.licensePlates : DEFAULT_PLATES;
-  const plateIndex = Math.min(plateList.length - 1, Math.floor(rng() * plateList.length));
-  let plateText = plateList[plateIndex];
+  let plateText = generatePlateText(effectiveSeed);
 
   let livery = null;
-  let decals = [];
+  const defaultDecals = APPEARANCE_DATA.vehicleDefaults?.[vehicleId]?.decals;
+  let decals = Array.isArray(defaultDecals) ? defaultDecals.map(resolveDecalSpec).filter(Boolean) : [];
 
   if (overrides && typeof overrides === 'object') {
     if (typeof overrides.livery === 'string' && Object.prototype.hasOwnProperty.call(APPEARANCE_DATA.commercialLiveries, overrides.livery)) {

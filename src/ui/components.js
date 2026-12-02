@@ -270,6 +270,23 @@ export const UI = {
     comp.textElement = label;
     return comp;
   },
+  keyHint: ({ keys = [], text = '', doc = null } = {}) => {
+    const el = createEl('div', 'pd-ui-container pd-ctlr', doc);
+    const keyList = createEl('span', 'pd-ctlk', doc);
+    for (const key of keys) {
+      const hint = createEl('kbd', '', doc);
+      hint.textContent = String(key);
+      keyList.appendChild(hint);
+    }
+    const label = createEl('span', 'pd-ctlt', doc);
+    label.textContent = text == null ? '' : String(text);
+    el.appendChild(keyList);
+    el.appendChild(label);
+    const comp = new Component(el, { keys: [...keys], text });
+    comp.keyElement = keyList;
+    comp.textElement = label;
+    return comp;
+  },
 
   // Containers & Layout
   panel: (opts = {}) => makeContainer('div', 'pd-ui-panel', opts),
