@@ -7,7 +7,7 @@
 //   Driver  "Il tuo autista" (from step 1): make the person who drives the lapa, from the Universal LPC layers (src/driver-compose.js, loaded when the screen opens); src/driver.js keeps and shows it.
 // Every base keeps its own setup (src/garage.js). Money comes from fares ("Turisti affamati" credits src/garage.js).
 // Test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon&gfix (still camera) &gnight / &gday (the workshop's light); &gstep=driver&gtab=clothes opens the driver screen (&gdrv=rnd: a random driver)
-import { Component, UI, setPressed } from '../ui/components.js';
+import { Component, createElement, setPressed } from '../ui/components.js';
 import { vp } from '../viewport.js';
 import { driver } from './driver.js';
 import { garage, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery, cleanName, readName, writeName, writeOffline } from './garage.js';
@@ -105,8 +105,8 @@ let wantDriver = false;
     return node;
   }
   function action(classes, key, selected, ...content) {
-    const button = UI.button().element;
-    button.className = classes;
+    const button = createElement('button', classes);
+    button.type = 'button';
     button.append(...content);
     button.dataset.nav = '';
     button.dataset.gx = key;
@@ -177,13 +177,13 @@ let wantDriver = false;
   // Shared section and choice renderers keep garage parts and driver options on the
   // same component path. The garage controller still owns every selection and price.
   function choiceSection({ title, hint, value, stock, choices, chips = false, swatchRow = false }) {
-    const section = (swatchRow ? UI.box() : UI.section()).element; section.className = 'gx-sec';
+    const section = createElement(swatchRow ? 'div' : 'section', 'gx-sec');
     const head = document.createElement('div'); head.className = 'gx-sh';
     const name = document.createElement('span'); name.className = 'gx-sn'; name.textContent = title;
     if (hint !== undefined) { const small = document.createElement('small'); small.textContent = hint; if (value) small.dataset.def = hint; name.append(small); }
     head.append(name);
     if (stock) head.append(action('gx-stock', stock.action, stock.selected, element('span', '', stock.label)));
-    const list = UI.gridList().element; list.className = chips ? 'gx-chips' : 'gx-grid';
+    const list = createElement('div', chips ? 'gx-chips' : 'gx-grid');
     for (const option of choices) {
       const button = action('', option.action, option.selected);
       if (chips) {
