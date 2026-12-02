@@ -485,3 +485,16 @@ All measurements ran on Windows (headless Chrome, 1280 × 720, DPR 1, `--fixres`
 | Downloaded wire bytes: Playable (Quattro Canti) | 6,854.3 KB | **4,773.1 KB** | **−30.4%** |
 
 Core binary SHA-256 remains `8eb33aa227cd436d6244c3871341596ca582578959b92d23b166746cbb348c91` with all `1,123` world files preserved.
+
+## UI integration comparison (intermediate)
+
+Compared `da67886` and the candidate through `50dcef8` using the same baseline `runtime-menu-first-flow.mjs` script, local server, machine, headless Chrome and desktop 1280×720. The ordering was baseline/candidate then candidate/baseline. Values below are milliseconds, not a statistically sufficient performance acceptance test; OS and GPU caches are uncontrolled. The same script also passed its emulated 844×390 mobile route for both builds.
+
+| Run | Menu | Welcome | Map | Quattro Canti selection to playable | Garage | Mondello selection to playable |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline 1 | 222 | 173 | 540 | 7,748 | 1,845 | 4,292 |
+| Candidate 1 | 204 | 241 | 663 | 7,718 | 1,954 | 3,418 |
+| Candidate 2 | 203 | 191 | 538 | 8,597 | 1,890 | 3,491 |
+| Baseline 2 | 228 | 255 | 557 | 11,886 | 2,589 | 5,721 |
+
+The production build reported 5,427.7 KB raw and 1,850.6 KB summed per-file gzip for the baseline, versus 5,427.7 KB raw and 1,851.4 KB gzip for the candidate, each with 68 chunks. Critical CSS was 85.8 KB in both; lazy runtime CSS was 49.7 → 49.9 KB and online CSS 10.4 → 10.5 KB. The startup flow confirmed no core binary, world tiles or runtime CSS before selection. More repeated runs and the separate HUD/CPU/memory measurements remain necessary before concluding performance parity.
