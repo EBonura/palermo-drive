@@ -1,3 +1,5 @@
+import crownProfiles from '../../assets/props/vegetation-crowns.json' with { type: 'json' };
+
 // Low-poly tree geometries that are shared by the props (single trees, src/props.js) and the forest instancing of the tiles (src/world.js):
 // the plane tree (Via della Liberta and the old avenues, leafy and bare), the stone pine (the umbrella pine of the Favorita, Viale Regione Siciliana and the Mondello villas), the Aleppo pine (Pellegrino, Monte Gallo and the hills),
 // the ficus (buttressed trunk, the big dark trees of the squares), the holm oak, a generic broadleaf, the orange, the jacaranda, the oleander shrub, and the fan and date palms.
@@ -24,7 +26,7 @@ function createBuilder(THREE) {
   const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   // a vector turned about the vertical axis, and tilted from the vertical by `tilt`: the direction of a branch that leaves its parent at that angle
   const dirOf = (yaw, tilt) => [Math.sin(tilt) * Math.cos(yaw), Math.cos(tilt), Math.sin(tilt) * Math.sin(yaw)];
-  const tint = (col, r, g, b) => col.clone().multiply(new THREE.Color(r, g, b));
+  const tint = (color, r, g, b) => new THREE.Color(color.r * r, color.g * g, color.b * b);
 
 
   // the unit icosahedron, subdivided `detail` times (cached): vertices and faces
@@ -68,14 +70,6 @@ function createBuilder(THREE) {
         this.tri(a, b, c, cc, jit, out, 0.9).tri(a, c, d, cc, jit, out, 0.9);
       }
       if (o.cap) { const e = rings[rings.length - 1], c0 = path[path.length - 1]; for (let k = 0; k < seg; k++) this.tri(c0, e[k], e[(k + 1) % seg], col, 0.9, [0, 1, 0], 0.8); }
-      return this;
-    }
-    // a faceted blob (a closed solid core of a dense crown, so no sky shows through the middle of an oak): an icosahedron stretched to the radii, the bottom flattened, every point pushed in or out
-    blob(c, rx, ry, rz, col, seed, o = {}) {
-      const r = rnd(seed), t = 1.618, P = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(v => { const n = norm(v), j = 1 + (r() - 0.5) * (o.jit ?? 0.3); return [n[0] * j, n[1] * j, n[2] * j]; });
-      const F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
-      const at = p => [c[0] + p[0] * rx, c[1] + p[1] * (p[1] < 0 ? ry * (o.flat ?? 0.6) : ry), c[2] + p[2] * rz];
-      for (const f of F) { const a = P[f[0]], b = P[f[1]], d = P[f[2]], cen = norm(add(add(a, b), d)), up = 0.5 + 0.5 * cen[1]; this.tri(at(a), at(b), at(d), col, (o.kLow ?? 0.55) + (1 - (o.kLow ?? 0.55)) * up * (0.85 + 0.3 * r()), cen, 0.8); }
       return this;
     }
     // one spray of leaves: o.disc points on an uneven ring that alternates long and short, fanned about the point c and cupped so the edge hangs below the middle (the underside of a canopy shows many of these as dark ragged rosettes), o.disc triangles;
@@ -278,20 +272,33 @@ function createBuilder(THREE) {
     return m.geo();
   }
 
+  function configuredTree(profile, recipe) {
+    const m = new Mini();
+    const { points = profile.trunk, radii, segments, bark, shade, ...trunkStyle } = recipe.trunk;
+    const trunkColor = C(bark), barkShade = C(shade);
+    m.tube(points, radii, segments, trunkColor, { ...trunkStyle, col2: barkShade });
+    let lobes = recipe.lobes;
+    if (recipe.branches) {
+      const { origin = points[points.length - 1], length, radius, seed, kids, secondaryBark, ...style } = recipe.branches;
+      const endpoints = boughs(m, origin, [0, 1, 0], length, radius, {
+        ...style, fan: 1, col: trunkColor, col2: secondaryBark ? barkShade : undefined,
+        kids: Array.isArray(kids) ? level => kids[level] : kids,
+      }, seed);
+      const { count, horizontal, lift, radii, sprays, detailed, vertical, flat } = recipe.tips;
+      lobes = endpoints.slice(0, count).map(({ p, d }, index) => ({
+        c: [p[0] + d[0] * horizontal, p[1] + lift + d[1] * vertical, p[2] + d[2] * horizontal],
+        r: radii[index % radii.length], n: sprays, d: index < detailed ? 1 : 0, flat,
+      })).concat(lobes);
+    }
+    const { palette, centre, radius, ...style } = recipe.canopy;
+    crown(m, lobes, { ...style, cols: palette.map(C), cen: centre, R: radius });
+    return m.geo();
+  }
+
   const families = {
-    // Platanus x acerifolia: a tall pale mottled trunk that forks high into big limbs, and a broad round crown of bright yellowish-green lumps with the sky between them
-    plane({ individual: v, trunk }) {   // v: the second individual (another trunk, another number of limbs, another crown), so a row of planes is not one tree repeated
-      const m = new Mini(), bark = C('#a8a28e'), bark2 = C('#7f7a66');
-      m.tube(trunk, [0.44, 0.34, 0.28], 6, bark, { col2: bark2, mot: 0.38, seed: 8 + v, dark: 0.8, jit: 0.15 });
-      const tips = boughs(m, trunk[2], [0, 1, 0], v ? 3.4 : 3.0, 0.24, { levels: 3, fan: 1, kids: lv => lv === 0 ? (v ? 3 : 4) : 2, fork0: v ? 0.7 : 0.62, fork: 0.55, shrink: 0.72, up: 0.3, wob: 0.35, col: bark, col2: bark2, mot: 0.3, nseg: [2, 2, 1], segs: [5, 4, 3] }, 23 + 40 * v);
-      const L = tips.slice(0, v ? 5 : 6).map((t, i) => ({ c: [t.p[0] + t.d[0] * 0.5, t.p[1] + 1.0 + t.d[1] * 0.3, t.p[2] + t.d[2] * 0.5], r: [3.5 + 0.4 * (i & 1), 2.6, 3.5 + 0.4 * (i & 1)], n: 2, d: i < 2 ? 1 : 0 }));
-      L.push({ c: [0.1, v ? 10.4 : 10.0, 0], r: [3.4, 2.4, 3.4], n: 2, d: 1 });
-      crown(m, L, { sat: 2, seed: 14 + 17 * v, cols: ['#648c48', '#6e9650', '#5a8340', '#779d54'].map(C), cen: [0.1, 8.6, 0], R: [6.3, 3.9, 6.3], size: 0.95, kLow: 0.55, gain: 1.1, inside: 0.62, bias: 0.55 });
-      return m.geo();
-    },
     // Pinus pinea: a tall straight trunk, orange-brown in plates, that rises bare to 9 m and spreads into a few stout limbs, and a wide, flat-topped umbrella of dark green clouds with the sky between
     stone({ individual: v, trunk }) {
-      const m = new Mini(), bark = C('#665040'), bark2 = C('#4b392e'), r = rnd(6 + v);
+      const m = new Mini(), bark = C('#665040'), bark2 = C('#4b392e');
       m.tube(trunk, [0.5, 0.38, 0.31, 0.27], 6, bark, { col2: bark2, mot: 0.4, seed: 4 + v, dark: 0.6, jit: 0.3 });
       const top = trunk[3], pads = v ? [[-0.6, 10.0, 0.3, 4.3, 2.3, 4.0], [-4.3, 9.1, 1.0, 3.1, 1.8, 3.0], [3.5, 9.5, -1.6, 3.3, 1.9, 3.2]] : [[0.3, 10.8, 0.2, 4.7, 2.4, 4.4], [4.2, 10.0, 1.6, 3.3, 1.9, 3.2], [-3.9, 10.2, -1.6, 3.5, 2.0, 3.3], [0.4, 9.9, -4.3, 3.0, 1.8, 2.9]];
       const L = pads.map(([x, y, z, rx, ry, rz], i) => { m.tube([top, [x * 0.7, y - 1.2, z * 0.7]], [0.27, 0.12], 4, bark, { seed: 11 + x, dark: 0.8 }); return { c: [x, y, z], r: [rx, ry, rz], n: 2, d: i < 1 ? 1 : 0, flat: 0.5 }; });
@@ -323,26 +330,6 @@ function createBuilder(THREE) {
       crown(m, L, { sat: 2, seed: 21, cols: ['#3a5e2a', '#456c30', '#2f5025', '#4d7634', '#3a5f2c'].map(C), cen: [0, 7.4, 0], R: [9.0, 3.6, 9.0], size: 1.15, gain: 1.0, kLow: 0.55, inside: 0.55, bias: 0.5 });
       return m.geo();
     },
-    // Quercus ilex and the other dark broadleaves of the Favorita (holm oak, carob, eucalyptus): a short thick forked trunk and a big, dense, very dark lobed dome that meets the next one along an avenue (the tunnel of Viale Diana)
-    holm({ individual: v, trunk }) {   // v: the second individual: a leaning trunk that forks lower into three heavy limbs
-      const m = new Mini(), bark = C('#4a4036'), bark2 = C('#352d26');
-      m.tube(trunk, [0.55, 0.42, 0.34], 6, bark, { col2: bark2, mot: 0.4, seed: 5 + v, dark: 0.7 });
-      const tips = boughs(m, trunk[2], [0, 1, 0], v ? 2.4 : 2.7, 0.3, { levels: 2, fan: 1, kids: v ? 3 : 4, fork0: v ? 1.1 : 0.95, fork: 0.85, shrink: 0.78, up: 0.25, wob: 0.3, col: bark, col2: bark2, mot: 0.3, nseg: 2, segs: [5, 4] }, 61 + 20 * v);
-      const L = tips.slice(0, 4).map((t, i) => ({ c: [t.p[0] + t.d[0] * 0.8, t.p[1] + 1.4, t.p[2] + t.d[2] * 0.8], r: [3.0, 2.5, 3.0], n: 2, d: i < 2 ? 1 : 0 }));
-      L.push({ c: [v ? -0.4 : 0.1, v ? 7.0 : 7.6, 0], r: [3.1, 2.4, 3.1], n: 2, d: 1 });
-      crown(m, L, { sat: 2, seed: 51 + v, cols: ['#24391f', '#2b4526', '#2e4a2f', '#213519', '#30492c'].map(C), cen: [0.1, 6.6, 0], R: [5.0, 3.4, 5.0], size: 1.1, gain: 0.95, kLow: 0.6, inside: 0.62, bias: 0.55 });
-      return m.geo();
-    },
-    // a generic broadleaf (carob, olive, jacaranda): a slim forked trunk and a rounder, smaller crown (the species tint of src/species.js turns it into each)
-    tree() {
-      const m = new Mini(), bark = C('#6e5a44'), bark2 = C('#52422f');
-      m.tube([[0, 0, 0], [0.1, 1.5, 0], [0.1, 2.8, 0]], [0.26, 0.2, 0.17], 5, bark, { col2: bark2, mot: 0.35, seed: 7 });
-      const tips = boughs(m, [0.1, 2.7, 0], [0, 1, 0], 1.9, 0.14, { levels: 2, fan: 1, kids: 3, fork0: 0.8, fork: 0.75, shrink: 0.7, up: 0.25, wob: 0.3, col: bark, nseg: 2, segs: [4, 4] }, 71);
-      const L = tips.slice(0, 3).map((t, i) => ({ c: [t.p[0] + t.d[0] * 0.6, t.p[1] + 0.9, t.p[2] + t.d[2] * 0.6], r: [1.9, 1.6, 1.9], n: 5, d: i === 0 ? 1 : 0 }));
-      L.push({ c: [0.1, 5.4, 0], r: [1.9, 1.5, 1.9], n: 5, d: 0 });
-      crown(m, L, { sat: 3, seed: 31, cols: ['#587e3a', '#648a40', '#527a38'].map(C), cen: [0, 4.8, 0], R: [3.2, 2.5, 3.2], size: 1.0, kLow: 0.55, inside: 0.62, bias: 0.5 });
-      return m.geo();
-    },
     // Nerium oleander: an upright vase-shaped clump of dark grey-green narrow leaves with pink flower clusters (the shrub of the medians and the verges): two stacked lobes, a few leaf sprays on the outline, flowers on the shell
     oleander() {
       const m = new Mini(), r = rnd(77), pink = ['#e0668c', '#ee86a6', '#d4547c'].map(C);
@@ -353,16 +340,6 @@ function createBuilder(THREE) {
         const p = [lb.c[0] + Math.cos(a) * rr * lb.r[0] * 1.02, lb.c[1] + y * lb.r[1], lb.c[2] + Math.sin(a) * rr * lb.r[2] * 1.02], nx = Math.cos(a) * rr, nz = Math.sin(a) * rr;
         m.tri([p[0] - nz * q, p[1] - q * 0.5, p[2] + nx * q], [p[0] + nz * q, p[1] - q * 0.4, p[2] - nx * q], [p[0] + nx * q * 0.6, p[1] + q, p[2] + nz * q * 0.6], pink[i % 3], 1.2, [nx, 0.5, nz], 0.6);
       }
-      return m.geo();
-    },
-    // Jacaranda mimosifolia (Via Ruggero Settimo, the squares of the old avenues in June): a spreading, slightly flat crown of light feathery green that is half lilac with blossom
-    jacaranda() {
-      const m = new Mini(), bark = C('#6b5d50'), bark2 = C('#4f443a');
-      m.tube([[0, 0, 0], [-0.15, 1.8, 0.1], [-0.05, 3.4, 0.25]], [0.32, 0.25, 0.2], 5, bark, { col2: bark2, mot: 0.35, seed: 13 });
-      const tips = boughs(m, [-0.05, 3.3, 0.25], [0, 1, 0], 2.4, 0.17, { levels: 2, fan: 1, kids: 3, fork0: 0.85, fork: 0.7, shrink: 0.7, up: 0.2, wob: 0.35, col: bark, nseg: 2, segs: [4, 4] }, 83);
-      const L = tips.slice(0, 3).map((t, i) => ({ c: [t.p[0] + t.d[0] * 0.8, t.p[1] + 0.9, t.p[2] + t.d[2] * 0.8], r: [2.8, 1.8, 2.8], n: 3, d: i < 2 ? 1 : 0, flat: 0.5 }));
-      L.push({ c: [0, 6.8, 0], r: [2.6, 1.6, 2.6], n: 3, d: 1, flat: 0.5 });
-      crown(m, L, { sat: 2, seed: 33, cols: ['#b9a6dc', '#a891d2', '#c4b4e4', '#9d88cc', '#8fb066', '#a2c27a'].map(C), cen: [0, 6.2, 0], R: [4.2, 2.5, 4.2], size: 0.9, kLow: 0.68, gain: 1.15, inside: 0.62, bias: 0.5 });
       return m.geo();
     },
     // bitter orange / citrus street tree: short trunk, small dense round crown with a few fruit
@@ -395,26 +372,15 @@ function createBuilder(THREE) {
       boughs(m, trunk[2], [0, 1, 0], 2.9, 0.36, { levels: 3, fan: 1, kids: lv => lv === 0 ? (v ? 5 : 4) : (v ? 2 : 3), fork0: v ? 0.7 : 0.62, fork: 0.85, shrink: 0.75, up: 0.3, wob: 0.4, col: bark, col2: twig, mot: 0.25, nseg: 2, segs: [5, 5, 4], twig: 1.5, twigN: 7 }, 23 + 40 * v);
       return m.geo();
     },
-    // the cheap shapes the woods of the tiles are planted with (src/world.js): a trunk and three solid lobes, 90 to 120 triangles
-    stone_lo() {
-      const m = new Mini(), bark = C('#665040'), bark2 = C('#4b392e');
-      m.tube([[0, 0, 0], [0.4, 5.0, 0], [0.3, 8.3, 0.05]], [0.46, 0.32, 0.26], 4, bark, { col2: bark2, mot: 0.4, seed: 4, dark: 0.6, jit: 0.3 });
-      crown(m, [[0.2, 9.6, 0.2, 4.4, 1.9, 4.2], [3.9, 9.1, 1.7, 3.2, 1.5, 3.1], [-3.7, 9.3, -1.7, 3.4, 1.5, 3.2]].map(([x, y, z, rx, ry, rz]) => ({ c: [x, y, z], r: [rx, ry, rz], n: 2, flat: 0.5 })), { seed: 12, cols: ['#2b4a2b', '#33563a', '#2e5033', '#37593b'].map(C), cen: [0.2, 9.4, 0], R: [5.8, 2.6, 5.8], size: 1.5, gain: 0.95, kLow: 0.62, bias: 0.6, jit: 0.42 });
-      return m.geo();
-    },
-    holm_lo() {
-      const m = new Mini(), bark = C('#4a4036'), bark2 = C('#352d26');
-      m.tube([[0, 0, 0], [0.1, 3.6, 0]], [0.5, 0.32], 4, bark, { col2: bark2, mot: 0.4, seed: 5, dark: 0.7 });
-      crown(m, [[2.0, 6.0, 0.6, 2.8, 2.2, 2.7], [-1.8, 6.3, -0.9, 2.7, 2.2, 2.6], [0.2, 7.6, 0, 2.8, 2.1, 2.7]].map(([x, y, z, rx, ry, rz]) => ({ c: [x, y, z], r: [rx, ry, rz], n: 2 })), { seed: 51, cols: ['#24391f', '#2b4526', '#2e4a2f', '#213519', '#30492c'].map(C), cen: [0.1, 6.8, 0], R: [5, 3.3, 5], size: 1.4, gain: 0.95, kLow: 0.6, bias: 0.55 });
-      return m.geo();
-    },
   };
 
   const cache = new WeakMap();
   return profile => {
     if (!cache.has(profile)) {
-      const { family, height, fronds, seed } = profile;
-      const geometry = family === 'fan-palm' ? fanPalm(height, fronds, seed)
+      const { family, height, fronds, seed, individual = 0 } = profile;
+      const configured = crownProfiles[family]?.[individual];
+      const geometry = configured ? configuredTree(profile, configured)
+        : family === 'fan-palm' ? fanPalm(height, fronds, seed)
         : family === 'date-palm' ? datePalm(height, fronds, seed) : families[family](profile);
       cache.set(profile, geometry);
     }
