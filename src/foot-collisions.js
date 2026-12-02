@@ -1,21 +1,24 @@
 // Two-dimensional pedestrian capsule against vehicle footprints. Coordinates
 // are metres; the player's vertical placement is handled by the world terrain.
 // The cap limits depenetration from a vehicle that has just driven into a player.
-export const FOOT_RADIUS = 0.3;
-export const FOOT_MAX_PUSH = 0.18;
+import { PLAYER_CONTROLLER } from './player-controller.js';
+
+export const FOOT_RADIUS = PLAYER_CONTROLLER.actor.colliderRadius;
+export const FOOT_MAX_PUSH = PLAYER_CONTROLLER.collision.maxCorrection;
 
 // Sample the short vehicle step in relative space, including its steering.
 // The caller only invokes this for a nearby pedestrian on the same road level.
 export function footBlocksVehicleStep(p, v, x, z, heading) {
   const { L, W } = v.ty;
+  const radius = Number.isFinite(p?.footprintRadius) && p.footprintRadius > 0 ? p.footprintRadius : FOOT_RADIUS;
   const dx = x - v.x, dz = z - v.z, turn = heading - v.h;
-  const steps = Math.max(1, Math.ceil((Math.hypot(dx, dz) + Math.abs(turn) * L / 2) / FOOT_RADIUS));
+  const steps = Math.max(1, Math.ceil((Math.hypot(dx, dz) + Math.abs(turn) * L / 2) / radius));
   // An overlap already being resolved by the walking controller must not
   // stop a vehicle that is moving out of the player's space.
-  if (footBox(p, v.x, v.z, v.h, L, W, FOOT_RADIUS, true)) return footBox(p, x, z, heading, L, W, FOOT_RADIUS, true);
+  if (footBox(p, v.x, v.z, v.h, L, W, radius, true)) return footBox(p, x, z, heading, L, W, radius, true);
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
-    if (footBox(p, v.x + dx * t, v.z + dz * t, v.h + turn * t, L, W, FOOT_RADIUS, true)) return true;
+    if (footBox(p, v.x + dx * t, v.z + dz * t, v.h + turn * t, L, W, radius, true)) return true;
   }
   return false;
 }

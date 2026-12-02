@@ -25,4 +25,6 @@ assert.equal(collideFootTraffic({ x: 1.1, z: 0, footY: 10 }, [npc], 0.3, true, (
 assert.equal(footBlocksVehicleStep({ x: 0, z: 3 }, npc, 0, 6, 0), true, 'swept checks catch a vehicle passing completely over the pedestrian');
 assert.equal(footBlocksVehicleStep({ x: 2, z: 3 }, npc, 0, 6, 0), false, 'a vehicle passing alongside can continue');
 assert.equal(footBlocksVehicleStep({ x: 0, z: -1.9 }, npc, 0, 1, 0), false, 'a vehicle can move away from an existing overlap');
+assert.equal(footBlocksVehicleStep({ x: 1.25, z: 3 }, npc, 0, 6, 0), true, 'default FOOT_RADIUS catches a pedestrian within 0.3m of the vehicle side');
+assert.equal(footBlocksVehicleStep({ x: 1.25, z: 3, footprintRadius: 0.2 }, npc, 0, 6, 0), false, 'optional footprintRadius overrides FOOT_RADIUS');
 console.log('foot collision geometry and traffic checks passed');
