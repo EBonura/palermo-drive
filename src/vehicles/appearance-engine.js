@@ -363,6 +363,10 @@ export function releaseDecalTexture(decalId) {
   const entry = decalTextureCache.get(cacheKey);
   if (!entry) return 0;
   entry.refCount = Math.max(0, entry.refCount - 1);
+  if (entry.refCount === 0 && entry.disposeWhenUnused) {
+    decalTextureCache.delete(cacheKey);
+    entry.texture?.dispose?.();
+  }
   return entry.refCount;
 }
 
@@ -377,10 +381,15 @@ export function getDecalCacheSize() {
 }
 
 export function disposeDecalCache() {
-  for (const entry of decalTextureCache.values()) {
-    entry?.texture?.dispose?.();
+  for (const [key, entry] of decalTextureCache) {
+    if (entry.refCount > 0) {
+      // An active mesh still owns this texture. Defer disposal until its last release.
+      entry.disposeWhenUnused = true;
+    } else {
+      decalTextureCache.delete(key);
+      entry.texture?.dispose?.();
+    }
   }
-  decalTextureCache.clear();
 }
 
 export function attachDecalToTarget(targetGroup, decalSpec, options = {}) {

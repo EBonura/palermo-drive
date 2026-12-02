@@ -376,7 +376,7 @@ function createMockCanvasFactory() {
   assert.equal(activeDisposals, 1, 'Released decal (refCount=0) must be evicted and disposed under LRU pressure');
   assert.equal(getDecalCacheSize(), 64);
 
-  // When >64 entries are all actively referenced, none are evicted until disposeDecalCache()
+  // Explicit cleanup must also preserve textures still owned by live meshes.
   disposeDecalCache();
   let batchDisposals = 0;
   for (let i = 0; i < 66; i++) {
@@ -394,7 +394,10 @@ function createMockCanvasFactory() {
   assert.equal(batchDisposals, 0, 'No actively referenced decal may be disposed during inserts');
 
   disposeDecalCache();
-  assert.equal(batchDisposals, 66, 'disposeDecalCache must dispose all cached textures cleanly');
+  assert.equal(batchDisposals, 0, 'cleanup must not dispose textures with live owners');
+  assert.equal(getDecalCacheSize(), 66);
+  for (let i = 0; i < 66; i++) releaseDecalTexture(`pinned-${i}`);
+  assert.equal(batchDisposals, 66, 'deferred cleanup must dispose each texture after its last release');
   assert.equal(getDecalCacheSize(), 0);
   assert.equal(getDecalRefCount('pinned-0'), 0);
 }

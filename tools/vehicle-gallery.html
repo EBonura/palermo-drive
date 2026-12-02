@@ -342,6 +342,7 @@
     <h1>Palermo Drive Vehicle Gallery <span class="badge">Diagnostic</span></h1>
     <nav class="tabs" id="category-tabs" aria-label="Gallery categories">
       <button type="button" data-tab="cars" class="active">Civilian Cars (6)</button>
+      <button type="button" data-tab="traffic">Traffic Geometry</button>
       <button type="button" data-tab="two-wheelers">Two-Wheelers (11)</button>
       <button type="button" data-tab="rims">Rims (11)</button>
       <button type="button" data-tab="colors">Colors &amp; 0.5% Rare Panels</button>
@@ -354,6 +355,7 @@
       <div class="stage-hud-top">
         <div class="hud-group" id="camera-presets" aria-label="Camera angle presets">
           <button type="button" data-cam="front34" class="active">3/4 Front</button>
+          <button type="button" data-cam="front">Front</button>
           <button type="button" data-cam="rear">Rear</button>
           <button type="button" data-cam="side">Side</button>
         </div>
@@ -427,7 +429,9 @@
       listRimProfiles,
       buildParametricCar,
       buildParametricWheel,
+      buildParametricTrafficGeometry,
     } from '../src/vehicles/parametric-vehicles.js';
+    import { buildModels, buildPoliceModels, makeMaterial } from '../assets/traffic/models.js';
     import {
       listTwoWheelModels,
       getTwoWheelModel,
@@ -447,10 +451,15 @@
     const DECAL_IDS = Object.keys(APPEARANCE_DATA.decals);
     const LIVERY_IDS = Object.keys(APPEARANCE_DATA.commercialLiveries);
     const COLOR_NAMES = Object.keys(APPEARANCE_DATA.colors);
+    const trafficModels = { ...buildModels(), ...buildPoliceModels() };
+    for (const id of CAR_IDS) trafficModels[id] = buildParametricTrafficGeometry(id);
+    const TRAFFIC_IDS = Object.keys(trafficModels);
+    const trafficMaterial = makeMaterial();
 
     const state = {
       tab: 'cars',
       carId: CAR_IDS[0] || 'city-micro',
+      trafficId: 'panda',
       twoWheelId: TWO_WHEEL_IDS[0] || 'urban-scooter',
       rimId: RIM_IDS[0] || 'steel-standard',
       seed: 'palermo-gallery-001',
@@ -540,6 +549,8 @@
 
       if (presetName === 'rear') {
         camera.position.set(-dist * 0.55, focusHeight + dist * 0.36, -dist * 0.85);
+      } else if (presetName === 'front') {
+        camera.position.set(0, focusHeight + dist * 0.2, dist);
       } else if (presetName === 'side') {
         camera.position.set(dist * 1.05, focusHeight + dist * 0.22, 0.01);
       } else {
@@ -665,7 +676,21 @@
       let focusHeight = 0.72;
       let previewDecals = [];
 
-      if (state.tab === 'cars' || state.tab === 'colors' || state.tab === 'decals') {
+      if (state.tab === 'traffic') {
+        const geometry = trafficModels[state.trafficId];
+        const instance = new THREE.InstancedMesh(geometry, trafficMaterial, 1);
+        instance.setMatrixAt(0, new THREE.Matrix4());
+        const app = generateVehicleAppearance({ seed: state.seed, overrides: state.colorOverride ? { mainColor: state.colorOverride } : null });
+        instance.setColorAt(0, new THREE.Color(app.mainColor));
+        stageRoot.add(instance);
+        const box = new THREE.Box3().setFromObject(instance);
+        const sphere = box.getBoundingSphere(new THREE.Sphere());
+        focusRadius = Math.max(0.65, sphere.radius);
+        focusHeight = Math.max(0.3, sphere.center.y);
+        const vertices = geometry.attributes.position.count;
+        statsPill.textContent = `${state.trafficId} · Instanced traffic geometry · ${Math.round(vertices / 3).toLocaleString()} triangles`;
+        resolvedPayload = { category: 'traffic', modelId: state.trafficId, appearance: app, vertices };
+      } else if (state.tab === 'cars' || state.tab === 'colors' || state.tab === 'decals') {
         const showLineup = state.tab === 'cars' && state.lineupMode;
         const idsToBuild = showLineup ? CAR_IDS : [state.carId];
         const spacing = 2.55;
@@ -852,7 +877,20 @@
       document.getElementById('decal-field').hidden = !isCarTab;
       document.getElementById('toggle-lineup').hidden = !(state.tab === 'cars' || state.tab === 'two-wheelers' || state.tab === 'rims');
 
-      if (state.tab === 'cars') {
+      if (state.tab === 'traffic') {
+        titleEl.textContent = `Instanced Traffic Models (${TRAFFIC_IDS.length})`;
+        const grid = document.createElement('div');
+        grid.className = 'item-grid';
+        for (const id of TRAFFIC_IDS) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'item-btn' + (state.trafficId === id ? ' active' : '');
+          btn.textContent = id;
+          btn.addEventListener('click', () => { state.trafficId = id; renderCatalogPanel(); rebuildScene(); });
+          grid.appendChild(btn);
+        }
+        bodyEl.appendChild(grid);
+      } else if (state.tab === 'cars') {
         titleEl.textContent = `Civilian Cars (${CAR_IDS.length})`;
         const gridEl = document.createElement('div');
         gridEl.className = 'item-grid';
@@ -1118,6 +1156,7 @@
     window.addEventListener('beforeunload', () => {
       clearStage();
       disposeDecalCache();
+      for (const geometry of Object.values(trafficModels)) geometry.dispose();
       renderer.dispose();
     });
 
