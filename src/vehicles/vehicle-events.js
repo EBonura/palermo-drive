@@ -16,17 +16,7 @@ import { createDanger, dangerAt, wakeSpot, cashLoss, toast, covered } from '../d
 
 const Q = new URLSearchParams(location.search);
 
-const CSS = `
-.vz-fade { position: fixed; inset: 0; z-index: 450; pointer-events: none; opacity: 0; --r: 120; display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(circle at 50% 50%, transparent calc(var(--r) * 1%), #000 calc(var(--r) * 1% + 30%)); }
-.vz-fade.on { opacity: 1; }
-.vz-fade b { font: 400 clamp(34px, 9vh, 70px)/1 'Racing Sans One','Barlow Condensed',Impact,sans-serif; letter-spacing: .3em; color: #f5a9c9; opacity: 0; transition: opacity .3s; }
-.vz-fade.dots b { opacity: .85; }
-`;
-
 export function createVehicleEvents({ scene, camera, car, groundY, roadVerts, api, audio, mobile }) {
-  const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
-  const el = (cls, html, parent = document.body) => { const e = document.createElement('div'); e.className = cls; if (html) e.innerHTML = html; parent.append(e); return e; };
   const log = (...a) => { if (Q.has('evlog')) console.warn('[ev]', ...a); };
   let gameT = 0, frozen = false;   // seconds of simulated play: every timer below runs on it, so a pause freezes everything
   const view = document.getElementById('view');
@@ -40,7 +30,11 @@ export function createVehicleEvents({ scene, camera, car, groundY, roadVerts, ap
   const danger = createDanger({ car });
 
   // =============================================================================================== the gang block
-  const vz = el('vz-fade', '<b>...</b>');
+  const vz = document.createElement('div'), dots = document.createElement('b');
+  vz.className = 'vz-fade';
+  dots.textContent = '...';
+  vz.append(dots);
+  document.body.append(vz);
   const Z = { state: 'out', t: 0, restoreAt: -1, wokeBalloon: false, lv: 1 };
   const LINES = ['Ti ficiru u tagliando completo!', 'Ma unni sunnu i sedili?!', 'Chi bellu telaiu, pulitu pulitu!', 'Bentuinnatu! Pi furtuna c’è u telaiu.'];
   const ZS = Q.has('dangerfast') ? +Q.get('dangerfast') || 0.15 : 1, FADE = 3.2 * ZS, BLACK = 1.5 * ZS, WAKE = 2.4 * ZS;   // dangerfast: a test link that plays the sequence in a fraction (0.15, or dangerfast=1 for the real length) of the time

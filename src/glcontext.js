@@ -12,13 +12,12 @@ export function watchGlContext(canvas) {
     timer = 0;
     if (!lost || card || document.hidden) return;
     card = document.createElement('div');
+    card.className = 'pd-gl-recovery';
     card.setAttribute('role', 'alert');
-    card.style.cssText = 'position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100000;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 32px);padding:12px 16px;border-radius:10px;background:rgba(11,7,9,.92);border:1px solid #e8559a;color:#fff;font:600 14px/1.3 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.5)';
     const msg = document.createElement('span');
     msg.textContent = T('La grafica si è fermata. Ricarica la pagina per continuare.', 'The graphics stopped. Reload the page to keep playing.');
     const btn = document.createElement('button');
     btn.type = 'button'; btn.textContent = T('Ricarica', 'Reload');
-    btn.style.cssText = 'flex:none;padding:8px 14px;border:0;border-radius:8px;background:#e8559a;color:#fff;font:700 14px system-ui,sans-serif;cursor:pointer';
     btn.addEventListener('click', () => location.reload());
     card.append(msg, btn);
     document.body.appendChild(card);
