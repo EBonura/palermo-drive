@@ -27,7 +27,7 @@ import { buildParkedModels, makeMaterial } from '../assets/traffic/models.js';  
 import busData from '../assets/traffic/bus-routes.json' with { type: 'json' };
 import { placed as rampZones } from './ramps.js';   // no parked cars inside the work zones
 import { signalSites, legPoint, signalMaterial, createSignalLamps, STOP_BACK, clock as signalClock, light as signalLight } from './signals.js';   // the traffic signals: where they stand, which road each head faces, the lamp it shows
-import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';   // the fast roads (the Viale's carriageways, and its lanes where nothing is built beside them): no parked cars, bins or crossings
+import { isFastRoad, isLane, builtAt, fastAt, isJunctionRoad, junctionKey, collectRoadJunctions, junctionPointIndex } from './road-class.js';   // the fast roads (the Viale's carriageways, and its lanes where nothing is built beside them): no parked cars, bins or crossings
 import { crossingHasPaint, paintZebraCrossing, zebraLengthForRoad } from './signage/markings.js';
 import { parkingBayFits, parkingBays, parkingLotBays } from './signage/parking.js';
 import { reservedCorridors, carIntersectsReservedCorridors } from './signage/reserved-lanes.js';
@@ -350,10 +350,9 @@ function* generate(S, BUD) {
   const road = (x, z) => asphalt(x, z) && !inB(x, z);
 
   // ---------- roads
-  const DRIVE = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service']);
-  const roads = new SegmentBuckets(24), junctionGrid = new SegmentBuckets(24), juncs = new Map();
-  S.roads.forEach((road, ri) => {
-    if (!DRIVE.has(road.k)) return;
+  const roads = new SegmentBuckets(24), junctionGrid = new SegmentBuckets(24);
+  for (const road of S.roads) {
+    if (!isJunctionRoad(road)) continue;
     const path = road.p;
     for (let i = 0; i + 3 < path.length; i += 2) {
       const ax = path[i], az = path[i + 1], bx = path[i + 2], bz = path[i + 3];
@@ -363,17 +362,8 @@ function* generate(S, BUD) {
       segment.visit = 0;
       roads.insertSegment(segment, ax, az, bx, bz);
     }
-    // Visit endpoints first. The first point in a rounded junction cell supplies its coordinates.
-    for (let point = 0; point < Math.max(2, path.length / 2); point++) {
-      const i = point === 0 ? 0 : point === 1 ? path.length - 2 : (point - 1) * 2;
-      const x = path[i], z = path[i + 1], key = Math.round(x * 10) + ',' + Math.round(z * 10);
-      let j = juncs.get(key);
-      if (!j) juncs.set(key, j = { x, z, roads: new Set(), n: 0 });
-      j.roads.add(ri);
-      j.n++;
-    }
-  });
-  const junctions = [...juncs.values()].filter(j => j.roads.size >= 2 || j.n >= 3);
+  }
+  const junctions = collectRoadJunctions(S.roads);
   for (const j of junctions) junctionGrid.insertSegment(j, j.x, j.z, j.x, j.z);
   function nearJunction(x, z, radius) {
     let junction = null;
@@ -851,19 +841,21 @@ function* generate(S, BUD) {
     }
     // the mouth of a side street on a main road: a zebra across the side street just past the flare of its mouth (src/streets.js sideZebrasIter decides where, with the paint, which
     // leaves it clear); drawn here with the junction it belongs to, so the zebras placed after it see it as before
-    const side = new Map(), jk = (x, z) => Math.round(x * 10) + ',' + Math.round(z * 10);
-    for (const q of S.sideZebras) { const k = jk(q.jx, q.jz); if (!side.has(k)) side.set(k, []); side.get(k).push(q); }
+    const side = new Map();
+    for (const q of S.sideZebras) { const k = junctionKey(q.jx, q.jz); if (!side.has(k)) side.set(k, []); side.get(k).push(q); }
     const zr = rng(S.seed3 + 4241);
     for (const j of junctions) {
-      for (const q of side.get(jk(j.x, j.z)) || []) zebra(q.x, q.z, q.tx, q.tz, zr, q);
+      for (const q of side.get(junctionKey(j.x, j.z)) || []) zebra(q.x, q.z, q.tx, q.tz, zr, q);
       // junction arms on real streets
       if (j.roads.size < 3 && j.n < 3) continue;
       for (const ri of j.roads) {
         const r = S.roads[ri]; if (!crossingRoad(r) || !(r.k === 'primary' || r.k === 'secondary' || r.k === 'tertiary')) continue;
-        const p = pairs(r.p); let idx = p.findIndex(v => Math.abs(v[0] - j.x) < 0.2 && Math.abs(v[1] - j.z) < 0.2); if (idx < 0) continue;
-        const o = idx === 0 ? p[1] : idx === p.length - 1 ? p[p.length - 2] : p[idx + 1]; if (!o) continue;
-        const L = hyp2(o[0] - j.x, o[1] - j.z); if (L < 14) continue;
-        const tx = (o[0] - j.x) / L, tz = (o[1] - j.z) / L, cx = j.x + tx * 6.5, cz = j.z + tz * 6.5;
+        const path = r.p, index = junctionPointIndex(path, j);
+        if (index < 0 || path.length < 4) continue;
+        const next = index === path.length - 2 ? index - 2 : index + 2;
+        const dx = path[next] - j.x, dz = path[next + 1] - j.z, L = hyp2(dx, dz);
+        if (L < 14) continue;
+        const tx = dx / L, tz = dz / L, cx = j.x + tx * 6.5, cz = j.z + tz * 6.5;
         if (done.some(d => hyp2(d[0] - cx, d[1] - cz) < 12) || !road(cx, cz) || rand() < 0.35 || fastAt(r, j.x, j.z)) continue;
         zebra(cx, cz, tx, tz);
       }
@@ -1763,7 +1755,7 @@ function* generate(S, BUD) {
     const CANOPY = [[/Ruggero Settimo|^Viale Lazio$|Imperatore Federico/, 'plane', 1.55, 11], [/^Viale Michelangelo$/, 'plane_bare', 1.55, 11], [/Ernesto Basile/, 'plane_bare', 1.15, 11], [/Filippo Paruta/, 'tree', 1.55, 10], [/Domenico Costantino/, 'ficus', 1.1, 14], [/Regione Siciliana/, 'pine', 1.15, 22]];   // (Viale Regione Siciliana: its outer edges here, the strip on the left of its one-way ways below)
     for (const r of S.roads) {
       const nm = r.n || '';
-      const lib = AVENUE.test(nm), front = FRONT.test(nm) && DRIVE.has(r.k), can = !lib && !front ? CANOPY.find(c => c[0].test(nm)) : null;
+      const lib = AVENUE.test(nm), front = FRONT.test(nm) && isJunctionRoad(r), can = !lib && !front ? CANOPY.find(c => c[0].test(nm)) : null;
       let grand = false;
       if (!lib && !front && !can && (r.k === 'primary' || r.k === 'secondary') && r.p.length >= 4) { const zn = zoneOf(r.p[0], r.p[1]); grand = zn === 'viaLib' || zn === 'sacco' || zn === 'resut'; }
       if (!lib && !front && !grand && !can) continue;
@@ -1967,7 +1959,7 @@ function* generate(S, BUD) {
     let np = 0, nl = 0, nw = 0;
     const POLE_CAP = Math.round(120 * DEN), LAMP_CAP = Math.round(60 * DEN);
     for (const r of S.roads) {
-      if (!DRIVE.has(r.k) || r.br || r.tn || r.j === 'roundabout' || r.p.length < 4) continue;
+      if (!isJunctionRoad(r) || r.br || r.tn || r.j === 'roundabout' || r.p.length < 4) continue;
       if (!POLE_ROADS.has(r.k)) continue;
       const L = pathLength(r.p);
       if (L < 30) continue;

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { groundY, FBuf, weld, pairs, canvasTex, rnd, rng, signedArea, speckle, rasterMaskIter, hooks } from './core.js';
 import { sliceOver } from './slice.js';
 import { gardenDraw, gardenPatch, GARDEN_REGION as GR } from './gardens.js';
-import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';
+import { isFastRoad, isLane, builtAt, fastAt, collectRoadJunctions, junctionPointIndex } from './road-class.js';
 import { crossingHasPaint, paintRoadStrip, zebraLengthForRoad } from './signage/markings.js';
 
 import streetPaint from '../assets/textures/street-paint.json' with { type: 'json' };
@@ -379,7 +379,6 @@ let paintMat = null;
 // tile: { streets, buildings, crossings (the tile's OSM crossing items), raised(x, z), seed }. Returns [{ x, z, tx, tz, e1, e2, jx, jz, ri, inbound, oneway }]: the centre,
 // (tx, tz) along the side street away from the junction, e1 / e2 the asphalt either side ((-tz, tx) and back), the junction, the road, and whether traffic arrives along it.
 const ZB_MAIN = new Set(['primary', 'secondary', 'tertiary']), ZB_SIDE = new Set(['residential', 'unclassified', 'living_street']);
-const ZB_DRIVE = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service']);
 export function* sideZebrasIter(roads, tile) {
   const st = tile && tile.streets, out = [];
   if (!st || !st.aoi || !st.asphalt || !st.asphalt.length) return out;
@@ -400,30 +399,25 @@ export function* sideZebrasIter(roads, tile) {
     return Math.max(0, Math.min(1, (a / (9 * BU * BU * Math.max(0.35, fx * fz)) - 0.05) / 0.1));
   };
   const raised = tile.raised || (() => false);
-  // the junctions, in the order src/props.js finds them
-  const juncs = new Map();
-  roads.forEach((r, ri) => {
-    if (!ZB_DRIVE.has(r.k)) return;
-    const p = pairs(r.p);
-    for (const v of [p[0], p[p.length - 1], ...p.slice(1, -1)]) {
-      const key = Math.round(v[0] * 10) + ',' + Math.round(v[1] * 10); let j = juncs.get(key);
-      if (!j) juncs.set(key, j = { x: v[0], z: v[1], roads: new Set(), n: 0 });
-      j.roads.add(ri); j.n++;
-    }
-  });
+  const junctions = collectRoadJunctions(roads);
   yield;
   const done = (tile.crossings || []).map(c => [c.x, c.z]); // preserve both marked and explicitly unmarked crossings
   const zr = rng(tile.seed || 0);
-  for (const j of juncs.values()) {
-    if (j.roads.size < 2 && j.n < 3) continue;
+  for (const j of junctions) {
     let arms = 0, main = false;
-    for (const ri of j.roads) { const r = roads[ri], q = r.p, last = q.length - 2; let ix = -1; for (let i = 0; i < q.length; i += 2) if (Math.abs(q[i] - j.x) < 0.2 && Math.abs(q[i + 1] - j.z) < 0.2) { ix = i; break; } arms += ix === 0 || ix === last ? 1 : 2; if (ZB_MAIN.has(r.k)) main = true; }
+    for (const ri of j.roads) {
+      const r = roads[ri], index = junctionPointIndex(r.p, j);
+      arms += index === 0 || index === r.p.length - 2 ? 1 : 2;
+      if (ZB_MAIN.has(r.k)) main = true;
+    }
     if (!main || arms < 3) continue;
     for (const ri of j.roads) {
       const r = roads[ri]; if (!ZB_SIDE.has(r.k) || r.br || r.tn) continue;
-      const p = pairs(r.p), idx = p.findIndex(v => Math.abs(v[0] - j.x) < 0.2 && Math.abs(v[1] - j.z) < 0.2); if (idx !== 0 && idx !== p.length - 1) continue;   // (the street has to end here)
-      const o = idx === 0 ? p[1] : p[p.length - 2], L = hyp(o[0] - j.x, o[1] - j.z), pick = zr(); if (L < 9) continue;
-      const tx = (o[0] - j.x) / L, tz = (o[1] - j.z) / L, wAt = d => { const x = j.x + tx * d, z = j.z + tz * d; return march(x, z, -tz, tx, 9) + march(x, z, tz, -tx, 9); };
+      const path = r.p, index = junctionPointIndex(path, j);
+      if (index !== 0 && index !== path.length - 2) continue;   // The street has to end at the junction.
+      const next = index === 0 ? 2 : path.length - 4;
+      const dx = path[next] - j.x, dz = path[next + 1] - j.z, L = hyp(dx, dz), pick = zr(); if (L < 9) continue;
+      const tx = dx / L, tz = dz / L, wAt = d => { const x = j.x + tx * d, z = j.z + tz * d; return march(x, z, -tz, tx, 9) + march(x, z, tz, -tx, 9); };
       const wref = Math.min(15, wAt(Math.min(L - 1, 30)));   // the street's own width, well in
       let cx = 0, cz = 0, ok = false;
       for (let d = 4; d <= Math.min(24, L - 3); d += 0.5) {   // past the flare of the mouth (a street meeting the main road at a slant is wide there, zw18 for 20 m): the first spot where it is its own width, and a step further
@@ -436,7 +430,7 @@ export function* sideZebrasIter(roads, tile) {
       const e1 = march(cx, cz, -tz, tx, 9), e2 = march(cx, cz, tz, -tx, 9);
       if (e1 + e2 < 4.5 || e1 + e2 > 16) continue;
       // traffic arrives at the junction along it unless it is one way out of the junction (o 1: along the line's own order)
-      const inbound = !(r.o === 1 && idx === 0) && !(r.o === -1 && idx === p.length - 1);
+      const inbound = !(r.o === 1 && index === 0) && !(r.o === -1 && index === path.length - 2);
       out.push({ x: cx, z: cz, tx, tz, e1, e2, jx: j.x, jz: j.z, ri, inbound, oneway: !!r.o });
       done.push([cx, cz]);
     }
