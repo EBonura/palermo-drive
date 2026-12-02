@@ -215,16 +215,28 @@ export function createHills({ root, url, mat, farM, colour, free }) {
     ch.level = level; ch.act = act;
     const nb = nn * nn, ns = CH * CH * 4 * (c + 1), nv = nb + ns;
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3);
+    // Sample one extra node around the grid for central differences. Three
+    // rows cover all vertices in the current row and fit either mesh detail.
+    const fillRow = (row, gj) => {
+      for (let i = 0; i < row.length; i++) row[i] = H(gi0 + (i - 1) * level, gj);
+    };
+    let north = new Float64Array(nn + 2), centre = new Float64Array(nn + 2), south = new Float64Array(nn + 2);
+    fillRow(north, gj0 - level);
+    fillRow(centre, gj0);
     let y0 = 1e9, y1 = -1e9;
     for (let j = 0; j < nn; j++) {
+      const gj = gj0 + j * level;
+      fillRow(south, gj + level);
       for (let i = 0; i < nn; i++) {
-        const gi = gi0 + i * level, gj = gj0 + j * level, k = (j * nn + i) * 3, y = H(gi, gj);
-        const e = step, dx = (H(gi + level, gj) - H(gi - level, gj)) / (2 * e), dz = (H(gi, gj + level) - H(gi, gj - level)) / (2 * e), l = Math.hypot(dx, 1, dz);
+        const gi = gi0 + i * level, k = (j * nn + i) * 3, y = centre[i + 1];
+        const dx = (centre[i + 2] - centre[i]) / (2 * step), dz = (south[i + 1] - north[i + 1]) / (2 * step), l = Math.hypot(dx, 1, dz);
         pos[k] = gi * STEP; pos[k + 1] = y - 0.6; pos[k + 2] = gj * STEP;
         nor[k] = -dx / l; nor[k + 1] = 1 / l; nor[k + 2] = -dz / l;
         colour(col, k, pos[k], y, pos[k + 2], dx, dz);
         if (y < y0) y0 = y; if (y > y1) y1 = y;
       }
+      const reuse = north;
+      north = centre; centre = south; south = reuse;
       if ((j & 7) === 7) yield;
     }
     // skirt vertices of every edge of every tile of the chunk (the index decides which are used)
