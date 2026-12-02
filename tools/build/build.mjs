@@ -1,8 +1,8 @@
 // Production build for Palermo Drive: node tools/build/build.mjs  (or: cd tools/build && npm run build)
 //
 // Reads the unmodified source tree (index.html, src/, assets/, the baked data files) and writes dist/:
-//   - one minified, tree-shaken ES module bundle (src/ + three.js + the addons actually imported), hashed name
-//   - index.html with the CSS inlined, the import map and the data <script> tags removed
+//   - Menu First split ES module bundles (lightweight startup shell + lazy app/feature chunks + three.js), hashed names
+//   - index.html with critical CSS inlined and lazy feature stylesheets (garage, runtime, online) emitted separately
 //   - the baked data converted to compact binary blobs (see codec.mjs) unless --data=raw
 //   - the other runtime assets copied (tooling and source-only files skipped)
 // The development tree and its import map / dev server are never touched.
@@ -24,9 +24,8 @@ const ROOT = path.resolve(flag('src', path.resolve(HERE, '../..')));   // --src=
 const DATA_MODE = flag('data', 'bin');
 const SMAP = flag('sourcemap', false);
 const DIAG_SOURCEMAP = SMAP === true || SMAP === 'true' || SMAP === 'external';
-const MENU_FIRST = flag('menu-first', false) === true || flag('menu-first', false) === 'true';
+const MENU_FIRST = DATA_MODE === 'bin';
 const SPLIT = MENU_FIRST || flag('split', false) === true || flag('split', false) === 'true';
-if (MENU_FIRST && DATA_MODE !== 'bin') throw new Error('--menu-first requires --data=bin');
 // the play log (src/playlog.js): the address in assets/online/endpoints.json, or --playlog=<url> for a local test build (which also lets it send from the test addresses and automated browsers)
 const { relay: RELAY_URL } = endpoints;
 const PLAYLOG = flag('playlog', '') || endpoints.playLog;

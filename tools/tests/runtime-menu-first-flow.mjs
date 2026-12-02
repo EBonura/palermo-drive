@@ -21,7 +21,7 @@ if (!hasMenuFirst(root)) {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-menu-first-'));
   const build = spawnSync(process.execPath, [
     path.resolve('tools/build/build.mjs'),
-    '--menu-first', '--split', '--out=' + tempDir,
+    '--out=' + tempDir,
   ], { cwd: path.resolve('.'), stdio: 'inherit' });
   if (build.status !== 0) {
     fs.rmSync(tempDir, { recursive: true, force: true });
