@@ -8,6 +8,7 @@ import { gardenDraw, gardenPatch, GARDEN_REGION as GR } from './gardens.js';
 import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';
 import { crossingHasPaint, paintRoadStrip, zebraLengthForRoad } from './signage/markings.js';
 
+import streetPaint from '../assets/textures/street-paint.json' with { type: 'json' };
 import { entries } from './engine/assets/compiled.js';
 import { CARRIAGEWAY_WIDTHS_ID, STREET_SURFACE_PROFILE_ID } from './engine/assets/road-profile-schema.js';
 
@@ -19,18 +20,38 @@ const surfaceLayers = new Map(surface.layers.map(layer => [layer.kind, layer]));
 surfaceLayers.set('yard', yard);
 export const CURB = curbProfile.height;
 
+// Paint order and random draws are part of the seeded texture recipes.
+function paintBlotches(g, size, { count, colors, chance, opacity, width, height, angle }) {
+  for (let i = 0; i < count; i++) {
+    const color = colors.length === 1 || Math.random() < chance ? colors[0] : colors[1];
+    g.fillStyle = `rgba(${color},${rnd(...opacity)})`;
+    g.beginPath();
+    g.ellipse(rnd(0, size), rnd(0, size), rnd(...width), rnd(...height), angle ? rnd(...angle) : 0, 0, 7);
+    g.fill();
+  }
+}
+
+function groundTexture({ size, metres, base, slabs, blotches, speckle: grain, speckleFirst }) {
+  return canvasTex(size, (g, S) => {
+    g.fillStyle = base;
+    g.fillRect(0, 0, S, S);
+    if (slabs) {
+      const { columns, rows, color, variation } = slabs, w = S / columns, h = S / rows;
+      for (let i = 0; i < columns; i++) for (let j = 0; j < rows; j++) {
+        const shift = rnd(-variation, variation);
+        g.fillStyle = `rgb(${color.map(c => Math.round(c + shift))})`;
+        g.fillRect(i * w + 2, j * h + 2, w - 4, h - 4);
+      }
+    }
+    if (!speckleFirst) paintBlotches(g, S, blotches);
+    speckle(g, S, grain.count, grain.colors, ...grain.size);
+    if (speckleFirst) paintBlotches(g, S, blotches);
+  }, metres);
+}
+
 // ---------- tiled ground materials (procedural, world-space UVs) ----------
 export const TEX = {
-  asphalt: canvasTex(512, (g, S) => {
-    // Palermo asphalt is sun-bleached, never black (style guide: base #7e7c76). Repair patches and cracks are not painted here: this tile repeats every 6 m, so anything
-    // drawn on it comes back as a grid of equal shapes (src/roadwear.js lays the patches and cracks, each in its own place).
-    g.fillStyle = '#7e7c76'; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 12; i++) { // stains
-      g.fillStyle = `rgba(${Math.random() < 0.6 ? '70,68,64' : '150,147,138'},${rnd(0.08, 0.2)})`;
-      g.beginPath(); g.ellipse(rnd(0, S), rnd(0, S), rnd(20, 90), rnd(15, 60), rnd(0, 3), 0, 7); g.fill();
-    }
-    speckle(g, S, 9000, ['#8c8a83', '#6c6a65', '#9a978f', '#74726c'], 1, 3);
-  }, 6),
+  asphalt: groundTexture(streetPaint.asphalt),
   balate: canvasTex(512, (g, S) => { // worn limestone slabs in running courses of irregular length
     g.fillStyle = '#4f4a43'; g.fillRect(0, 0, S, S);
     const rows = 5, h = S / rows;
@@ -48,29 +69,11 @@ export const TEX = {
       }
     }
     speckle(g, S, 5000, ['rgba(255,255,255,0.10)', 'rgba(0,0,0,0.09)'], 1, 3);
-    for (let i = 0; i < 5; i++) { g.fillStyle = `rgba(60,55,48,${rnd(0.06, 0.14)})`; g.beginPath(); g.ellipse(rnd(0, S), rnd(0, S), rnd(10, 35), rnd(8, 25), 0, 0, 7); g.fill(); }
+    paintBlotches(g, S, streetPaint.balate.blotches);
   }, 3),
-  sidewalk: canvasTex(512, (g, S) => { // pale grey stone slabs
-    g.fillStyle = '#8d8e86'; g.fillRect(0, 0, S, S);
-    const n = 4, w = S / n;
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      const v = rnd(-9, 9); g.fillStyle = `rgb(${[193, 195, 184].map(x => Math.round(x + v))})`;
-      g.fillRect(i * w + 2, j * w + 2, w - 4, w - 4);
-    }
-    speckle(g, S, 6000, ['rgba(0,0,0,0.12)', 'rgba(255,255,255,0.10)'], 1, 2);
-    for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(40,35,30,${rnd(0.05, 0.12)})`; g.beginPath(); g.ellipse(rnd(0, S), rnd(0, S), rnd(10, 40), rnd(8, 30), 0, 0, 7); g.fill(); }
-  }, 2),
-  median: canvasTex(256, (g, S) => { // the concrete strip between the two roadways of a dual carriageway: cast slabs, grey, not a pavement
-    g.fillStyle = '#6f706b'; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const v = rnd(-7, 7); g.fillStyle = `rgb(${[132, 133, 128].map(c => Math.round(c + v))})`; g.fillRect(i * (S / 4) + 2, j * (S / 2) + 2, S / 4 - 4, S / 2 - 4); }
-    speckle(g, S, 5000, ['rgba(0,0,0,0.14)', 'rgba(255,255,255,0.07)'], 1, 2);
-    for (let i = 0; i < 5; i++) { g.fillStyle = `rgba(30,28,25,${rnd(0.06, 0.14)})`; g.beginPath(); g.ellipse(rnd(0, S), rnd(0, S), rnd(10, 36), rnd(6, 20), 0, 0, 7); g.fill(); }
-  }, 2),
-  verge: canvasTex(256, (g, S) => { // the strip between kerb-less asphalt and the fields: trodden dry grass, grit and dust
-    g.fillStyle = '#8a8372'; g.fillRect(0, 0, S, S);   // dusty grey-brown urban dirt, not beach sand-yellow: it reads as the trodden ground beside a kerb
-    for (let i = 0; i < 14; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '104,98,84' : '140,131,112'},${rnd(0.12, 0.3)})`; g.beginPath(); g.ellipse(rnd(0, S), rnd(0, S), rnd(14, 46), rnd(8, 28), rnd(0, 3), 0, 7); g.fill(); }
-    speckle(g, S, 7000, ['#9a937f', '#736c5a', '#a39c88', '#675f4e', '#8a8370'], 1, 3);
-  }, 3),
+  sidewalk: groundTexture(streetPaint.sidewalk),
+  median: groundTexture(streetPaint.median),
+  verge: groundTexture(streetPaint.verge),
   yard: canvasTex(512, (g, S) => { // forecourts, lots and wide verges of the outskirts: cracked sun-bleached asphalt, packed dirt, dust, tufts of dry weeds (seamless: every blob is drawn at its nine wrapped positions)
     const all = fn => { for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) { g.save(); g.translate(dx, dy); fn(); g.restore(); } };
     g.fillStyle = '#a19e92'; g.fillRect(0, 0, S, S);
@@ -106,14 +109,7 @@ export const TEX = {
     for (let i = 0; i < 16; i++) { const x = rnd(0, S), y = rnd(0, S), r = rnd(3, 8); g.fillStyle = `rgba(${Math.random() < 0.7 ? '46,58,32' : '84,72,40'},${rnd(0.35, 0.6)})`; for (const dx of [0, -S]) for (const dy of [0, -S]) { g.beginPath(); g.ellipse(x + dx, y + dy, r, r * rnd(0.6, 0.9), rnd(0, 3), 0, 7); g.fill(); } }   // scrub and bramble clumps
     speckle(g, S, 7000, ['#7c7a48', '#5e5f36', '#8f8a52', '#675f3a', '#9a945c', '#4e4a2e'], 1, 3);
   }, 3),
-  sand: canvasTex(256, (g, S) => { // beaches of the world tiles (Mondello: pale, fine, slightly rippled sand)
-    g.fillStyle = '#ddd3b9'; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 26; i++) { // wind ripples and footprints-sized dimples
-      g.fillStyle = `rgba(${Math.random() < 0.5 ? '190,172,132' : '236,226,196'},${rnd(0.08, 0.2)})`;
-      g.beginPath(); g.ellipse(rnd(0, S), rnd(0, S), rnd(14, 46), rnd(3, 8), rnd(-0.3, 0.3), 0, 7); g.fill();
-    }
-    speckle(g, S, 3600, ['#e6dab6', '#c9ba90', '#d3c49a', '#ece2c2', '#bfae84'], 1, 2);
-  }, 6),
+  sand: groundTexture(streetPaint.sand),
   // Detail multiplied over the vertex-coloured terrain of the world tiles (world-space UVs, 48 m repeat). Near white on purpose:
   // the land cover colour comes from the vertices, this only breaks the flat colour up with rock flecks, scrub clumps and tufts.
   // On steep faces the world UVs stretch along the fall line, which reads as limestone weathering streaks.
