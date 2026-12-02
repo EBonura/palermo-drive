@@ -30,6 +30,7 @@ import { MOVING_PART_PROFILES, advanceWheelSpin, computeAckermannAngles, createM
 import { resolveVehiclePartTarget } from '../interaction-engine.js';
 import { createRadioTablet, createNavigationPhone, createCockpitMirrors, createCarCabin, createBusCabin, layoutCockpitDisplays } from '../cockpit-display.js';
 import { createVehicleEvents } from './vehicle-events.js';
+import { createWallCollision } from './vehicle-contact.js';
 import { createSphere } from './vehicle-sphere.js';
 import { createWater, WET_TOP, WET_GRIP } from './vehicle-water.js';   // floats: drive on the sea (src/vehicle-water.js)
 import { createAir, CAP as AIR_CAP } from './vehicle-air.js';   // wings: fly (src/vehicle-air.js)
@@ -353,52 +354,33 @@ export function createVehicle(env) {
   const I_YAW = 1.7;
   // ground under the classic model's car: the terrain, or the bridge deck / tunnel floor it is on (hooks.level, src/bridges.js); car.deck is its height over the terrain
   const gB = (x, z) => { if (hooks.level && car.deck) { const y = hooks.level(x, z, groundY(car.x, car.z) + car.deck + 0.3); if (y === y) return y; } return groundY(x, z); };
-  function collide() {
-    const sn = Math.sin(car.th), cs = Math.cos(car.th);
-    let touched = false;
-    for (const sgn of [1, -1]) {
-      const a = T.AXLE * sgn;
-      const cx = car.x + sn * a, cz = car.z + cs * a;
-      let px = 0, pz = 0;
-      walls2d.query(cx - T.R, cz - T.R, cx + T.R, cz + T.R, s => {
-        if (s.lv !== undefined && (Math.abs(groundY(car.x, car.z) + (car.deck || 0) - s.lv) > 2.6 || car.vault > 0)) return;   // a parapet or tunnel wall on another level, or a car in the air
-        if (car.flying && s.lv === undefined && car.fy > (s.top !== undefined ? s.top : groundY((s[0] + s[2]) * 0.5, (s[1] + s[3]) * 0.5) + 4) - 1.2) return;   // flying: a wall stops the lapa only below its top (as in src/vehicle-sphere.js)
-        const [qx, qz] = closestOnSeg(cx + px, cz + pz, s);
-        const dx = cx + px - qx, dz = cz + pz - qz, d = Math.hypot(dx, dz);
-        if (d >= T.R) return;
-        if (s.fn && hooks.breakFence) { const nn = d > 1e-4 ? [dx / d, dz / d] : [0, 0], vs = -(car.vx * nn[0] + car.vz * nn[1]); if (vs > 0 && hooks.breakFence(s, vs, nn[0], nn[1], car)) return; }   // a fence panel: smashed above a speed (src/fences.js)
-        // a jump bridge (LANDMARK_ZONES in src/bridges.js): fast and fairly square on, the parapet is vaulted and the car flies off the deck
-        if (s.jump && Math.hypot(car.vx, car.vz) > 11 && (car.vx * dx + car.vz * dz) / d < -4.5) { car.vault = 2.5; car.dfv = 2.5; return; }
-        let nx, nz;
-        if (d > 1e-4) { nx = dx / d; nz = dz / d; }
-        else { const ex = s[2] - s[0], ez = s[3] - s[1], el = Math.hypot(ex, ez) || 1; nx = -ez / el; nz = ex / el; }
-        const push = T.R - d;
-        px += nx * push; pz += nz * push;
-        touched = true;
-        // velocity of the contact point: translation plus yaw about the centre (lateral = l = (cs, -sn))
-        const lx = cs, lz = -sn;
-        const vpx = car.vx + car.w * a * lx, vpz = car.vz + car.w * a * lz;
-        const vn = vpx * nx + vpz * nz;
-        if (vn < 0) {
-          const ln = lx * nx + lz * nz, arm = a * ln;
-          const inv = 1 + arm * arm / I_YAW;
-          const j = -(1 + 0.16) * vn / inv;
-          car.vx += j * nx; car.vz += j * nz; car.w += clamp(j * arm / I_YAW * 0.7, -1.6, 1.6);
-          // scrape: friction along the wall, never more than a fraction of the normal impulse
-          const tx = -nz, tz = nx, vt = (car.vx + car.w * a * lx) * tx + (car.vz + car.w * a * lz) * tz;
-          const jt = clamp(-vt, -0.3 * j, 0.3 * j);
-          car.vx += jt * tx; car.vz += jt * tz;
-          if (-vn > hitMag) hitMag = -vn;
-        }
-      });
-      car.x += px; car.z += pz;
-    }
-    car.w = clamp(car.w, -3.2, 3.2);
-    const [x0, z0, x1, z1] = hooks.bounds; // world streaming (src/world.js) widens this to the whole city; defaults to D.bounds
-    if (car.x < x0 || car.x > x1) { car.x = clamp(car.x, x0, x1); car.vx = 0; }
-    if (car.z < z0 || car.z > z1) { car.z = clamp(car.z, z0, z1); car.vz = 0; }
-    return touched;
-  }
+  const collide = createWallCollision({ car, T, walls2d, closestOnSeg, groundY, hooks }, {
+    levelY: () => groundY(car.x, car.z) + (car.deck || 0),
+    airborne: () => car.vault > 0,
+    flightY: () => car.fy,
+    vault(dx, dz, distance) {
+      const inward = (car.vx * dx + car.vz * dz) / distance < -4.5;
+      if (inward) { car.vault = 2.5; car.dfv = 2.5; }
+      return inward;
+    },
+    beforeBounds() { car.w = clamp(car.w, -3.2, 3.2); },
+    respond(nx, nz, axle, sn, cs) {
+      // Velocity at the contact adds yaw to translation.
+      const lx = cs, lz = -sn;
+      const vpx = car.vx + car.w * axle * lx, vpz = car.vz + car.w * axle * lz;
+      const vn = vpx * nx + vpz * nz;
+      if (vn < 0) {
+        const ln = lx * nx + lz * nz, arm = axle * ln;
+        const inv = 1 + arm * arm / I_YAW;
+        const j = -(1 + 0.16) * vn / inv;
+        car.vx += j * nx; car.vz += j * nz; car.w += clamp(j * arm / I_YAW * 0.7, -1.6, 1.6);
+        const tx = -nz, tz = nx, vt = (car.vx + car.w * axle * lx) * tx + (car.vz + car.w * axle * lz) * tz;
+        const jt = clamp(-vt, -0.3 * j, 0.3 * j);
+        car.vx += jt * tx; car.vz += jt * tz;
+        if (-vn > hitMag) hitMag = -vn;
+      }
+    },
+  });
 
   // ---------- physics ----------
   const torque = r => r < 0.5 ? 0.7 + 0.6 * r : r < 0.82 ? 1 : 1 - 0.5 * (r - 0.82) / 0.18;

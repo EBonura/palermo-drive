@@ -1,3 +1,5 @@
+import { clamp } from '../math.js';
+
 // Road-plane contact against vehicle footprints. Position and velocity are
 // projected onto the separating axis; vertical placement stays with the world.
 const MAX_LEVEL_GAP = 2.6;
@@ -111,4 +113,56 @@ export function collideFootTraffic(p, vehicles, radius = FOOT_RADIUS, query = fa
     }
   }
   return hit;
+}
+
+
+// Both driving models use the same axle probes. Each supplies its level,
+// roof clearance, vault calculation and impulse response.
+export function createWallCollision({ car, T, walls2d, closestOnSeg, groundY, hooks }, {
+  levelY, airborne, flightY = levelY, vault, respond, beforeBounds,
+}) {
+  let sin, cos, axle, cx, cz, px, pz, touched;
+  function probe(segment) {
+    if (segment.lv !== undefined) {
+      if (Math.abs(levelY() - segment.lv) > MAX_LEVEL_GAP || airborne()) return;
+    } else if (car.flying && flightY() > (segment.top !== undefined ? segment.top : groundY(
+      (segment[0] + segment[2]) * 0.5, (segment[1] + segment[3]) * 0.5) + 4) - 1.2) return;
+    const [qx, qz] = closestOnSeg(cx + px, cz + pz, segment);
+    const dx = cx + px - qx, dz = cz + pz - qz, distance = Math.hypot(dx, dz);
+    if (distance >= T.R) return;
+
+    const outward = distance > 1e-4;
+    let nx = outward ? dx / distance : 0, nz = outward ? dz / distance : 0;
+    if (segment.fn && hooks.breakFence) {
+      const speed = -(car.vx * nx + car.vz * nz);
+      if (speed > 0 && hooks.breakFence(segment, speed, nx, nz, car)) return;
+    }
+    if (!outward) {
+      const ex = segment[2] - segment[0], ez = segment[3] - segment[1];
+      const length = Math.hypot(ex, ez) || 1;
+      nx = -ez / length; nz = ex / length;
+    }
+    if (segment.jump && Math.hypot(car.vx, car.vz) > 11 && vault(dx, dz, distance, nx, nz)) return;
+
+    const push = T.R - distance;
+    px += nx * push; pz += nz * push;
+    touched = true;
+    respond(nx, nz, axle, sin, cos);
+  }
+  return function collide() {
+    sin = Math.sin(car.th); cos = Math.cos(car.th);
+    touched = false;
+    for (let side = 1; side >= -1; side -= 2) {
+      axle = T.AXLE * side;
+      cx = car.x + sin * axle; cz = car.z + cos * axle;
+      px = pz = 0;
+      walls2d.query(cx - T.R, cz - T.R, cx + T.R, cz + T.R, probe);
+      car.x += px; car.z += pz;
+    }
+    beforeBounds?.();
+    const [x0, z0, x1, z1] = hooks.bounds;
+    if (car.x < x0 || car.x > x1) { car.x = clamp(car.x, x0, x1); car.vx = 0; }
+    if (car.z < z0 || car.z > z1) { car.z = clamp(car.z, z0, z1); car.vz = 0; }
+    return touched;
+  };
 }

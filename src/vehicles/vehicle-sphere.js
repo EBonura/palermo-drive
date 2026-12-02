@@ -11,6 +11,7 @@
 // and bumps become a soft rise of the body, never a stop. Steep ground acts like a wall (a slope limit) and the body is tilted to the
 // slope under its axles. The rest of the game still reads and writes the same car fields (x, z, vx, vz, th, w, vf, lift, ...).
 import { clamp, smoothstep as sstep } from '../math.js';
+import { createWallCollision } from './vehicle-contact.js';
 import { WET_GRIP } from './vehicle-water.js';
 import { entries } from '../engine/assets/compiled.js';
 import { getPlayerDrivingTuning } from './vehicle-tuning.js';
@@ -71,46 +72,29 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
   // ---------- the ball against the walls ----------
   // Two probe circles under the footprint (as the bicycle model has), but the response only moves the ball: its sideways bounce is small
   // and the scrape cheap, and the nose is swung to run along the wall, so a glancing hit keeps most of the speed and a head-on hit stops.
-  function collide() {
-    const sn = Math.sin(car.th), cs = Math.cos(car.th);
-    let touched = false;
-    for (const sgn of [1, -1]) {
-      const a = T.AXLE * sgn, cx = car.x + sn * a, cz = car.z + cs * a;
-      let px = 0, pz = 0;
-      walls2d.query(cx - T.R, cz - T.R, cx + T.R, cz + T.R, s => {
-        if (s.lv !== undefined && (Math.abs(S.y - s.lv) > 2.6 || S.air)) return;   // a parapet or tunnel wall on another level (the road under a deck, a car in the air)
-        if (car.flying && s.lv === undefined && S.y > (s.top !== undefined ? s.top : groundY((s[0] + s[2]) * 0.5, (s[1] + s[3]) * 0.5) + 4) - 1.2) return;   // a flying lapa clears a wall above its top (a roof, a fence, src/world.js); a roof is walked on 0.9 m under it
-        const [qx, qz] = closestOnSeg(cx + px, cz + pz, s);
-        const dx = cx + px - qx, dz = cz + pz - qz, d = Math.hypot(dx, dz);
-        if (d >= T.R) return;
-        if (s.fn && hooks.breakFence) { const nn = d > 1e-4 ? [dx / d, dz / d] : [0, 0], vs = -(car.vx * nn[0] + car.vz * nn[1]); if (vs > 0 && hooks.breakFence(s, vs, nn[0], nn[1], car)) return; }   // a fence panel: smashed above a speed (src/fences.js)
-        let nx, nz;
-        if (d > 1e-4) { nx = dx / d; nz = dz / d; }
-        else { const ex = s[2] - s[0], ez = s[3] - s[1], el = Math.hypot(ex, ez) || 1; nx = -ez / el; nz = ex / el; }
-        // a jump bridge (the Ponte Corleone, LANDMARK_ZONES in src/bridges.js): fast enough and fairly square on, the parapet is vaulted and the car flies
-        if (s.jump && Math.hypot(car.vx, car.vz) > 11 && -(car.vx * nx + car.vz * nz) > 4.5) { S.air = true; S.fv = 2.5; return; }
-        px += nx * (T.R - d); pz += nz * (T.R - d);
-        touched = true;
-        const vn = car.vx * nx + car.vz * nz;
-        if (vn >= 0) return;
-        const j = -(1 + P.e) * vn;
-        car.vx += j * nx; car.vz += j * nz;
-        let tx = -nz, tz = nx;
-        if (tx * car.vx + tz * car.vz < 0) { tx = -tx; tz = -tz; }   // along the wall, the way we are going
-        const vt = car.vx * tx + car.vz * tz, jt = Math.min(vt, P.mu * j);
-        car.vx -= jt * tx; car.vz -= jt * tz;
-        // swing the nose along the wall (not for a near head-on hit, which just stops)
-        const fwd = car.vx * sn + car.vz * cs >= 0, want = Math.atan2(tx, tz) + (fwd ? 0 : PI), eps = wrap(want - car.th);
-        if (Math.abs(eps) < 1.25) car.th += eps * 0.2 * sstep(1.25, 0.35, Math.abs(eps));
-        if (-vn > S.hit) S.hit = -vn;
-      });
-      car.x += px; car.z += pz;
-    }
-    const [x0, z0, x1, z1] = hooks.bounds;
-    if (car.x < x0 || car.x > x1) { car.x = clamp(car.x, x0, x1); car.vx = 0; }
-    if (car.z < z0 || car.z > z1) { car.z = clamp(car.z, z0, z1); car.vz = 0; }
-    return touched;
-  }
+  const collide = createWallCollision({ car, T, walls2d, closestOnSeg, groundY, hooks }, {
+    levelY: () => S.y,
+    airborne: () => S.air,
+    vault(_dx, _dz, _distance, nx, nz) {
+      const inward = -(car.vx * nx + car.vz * nz) > 4.5;
+      if (inward) { S.air = true; S.fv = 2.5; }
+      return inward;
+    },
+    respond(nx, nz, _axle, sn, cs) {
+      const vn = car.vx * nx + car.vz * nz;
+      if (vn >= 0) return;
+      const j = -(1 + P.e) * vn;
+      car.vx += j * nx; car.vz += j * nz;
+      let tx = -nz, tz = nx;
+      if (tx * car.vx + tz * car.vz < 0) { tx = -tx; tz = -tz; }
+      const vt = car.vx * tx + car.vz * tz, jt = Math.min(vt, P.mu * j);
+      car.vx -= jt * tx; car.vz -= jt * tz;
+      // Swing the nose along the wall after a glancing hit.
+      const fwd = car.vx * sn + car.vz * cs >= 0, want = Math.atan2(tx, tz) + (fwd ? 0 : PI), eps = wrap(want - car.th);
+      if (Math.abs(eps) < 1.25) car.th += eps * 0.2 * sstep(1.25, 0.35, Math.abs(eps));
+      if (-vn > S.hit) S.hit = -vn;
+    },
+  });
 
   // ---------- one step ----------
   // I: { hb, d (drift 0..1), against }. Called after vehicle.js has applied the engine and the brakes to the ball.
