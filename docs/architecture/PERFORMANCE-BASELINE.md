@@ -222,6 +222,53 @@ The Windows production comparison ran two fresh Chrome instances for each build 
 
 The ready-time and memory ranges overlap. The working set sum can include shared pages in multiple processes. Scene E rendered different triangle counts across arms (baseline 1.81–1.83 million, candidate 0.98–1.18 million) and had higher observed CPU and frame times in the candidate. The workload variance and two runs per build prevent attribution of those changes to the refactor.
 
+## UI presentation consolidation
+
+Source and production comparisons use `b4688a2` and `12d6c86`. JavaScript covers tracked files in `src` and `assets` excluding generated catalog data and opt-in diagnostics. Standalone CSS and static HTML style blocks are counted together in authored stylesheet sizes. The production selector census uses the stylesheet parsed by Chrome on initial navigation, before any baseline runtime injections.
+
+| Metric | Baseline | Candidate |
+| --- | ---: | ---: |
+| JavaScript files | 326 | 326 |
+| JavaScript lines | 89,945 | 89,364 |
+| JavaScript bytes | 6,914,494 | 6,842,417 |
+| JavaScript syntax tokens | 1,906,700 | 1,905,633 |
+| JavaScript AST decisions | 35,976 | 35,961 |
+| JavaScript function bodies | 11,510 | 11,510 |
+| Stylesheet files including component playground | 2 | 13 |
+| Authored stylesheet lines | 1,285 | 2,074 |
+| Authored stylesheet bytes | 131,219 | 200,619 |
+| Inline style attributes in game markup and runtime templates | 18 | 6 |
+| Runtime `style.cssText` sites | 29 | 3 |
+| Runtime style element creation sites | 19 | 0 |
+| Initial production CSS rules | 866 | 1,340 |
+| Initial production selector entries | 976 | 1,502 |
+| Initial production class names | 344 | 532 |
+| Production app JavaScript bytes, raw / gzip 9 | 5,593,454 / 1,893,028 | 5,522,632 / 1,870,081 |
+| Production index bytes, raw / gzip 9 | 106,689 / 22,269 | 162,956 / 33,477 |
+| Index plus app bytes, raw / gzip 9 | 5,700,143 / 1,915,297 | 5,685,588 / 1,903,558 |
+| Full build bytes, raw / estimated wire | 50,558,453 / 32,386,381 | 50,543,898 / 32,374,738 |
+
+Most of the JavaScript byte reduction comes from moving static presentation to CSS. The combined authored JavaScript and stylesheet measurement fell by 2,677 bytes. The theme token accessor and the two radial-menu hover callbacks were removed. The function-body total stays level as some screens now build DOM with shared controls. The app loads one inlined stylesheet with zero stylesheet requests. The larger initial CSS rule count includes feature rules that formerly appeared on first use. Opt-in diagnostic HUDs still supply their own styles. Runtime progress, position and gameplay palette values continue to use local custom properties and attributes. The full build includes 1,436 files per revision, with both build reports omitted and gzip level 6 applied to supported file extensions for the wire estimate.
+
+On local desktop Chrome with a single multiplayer offer and a 1.8 s countdown, three alternating runs per implementation produced these medians. The same fixture and visual endpoints were used with the former width animation and the current transform animation.
+
+| Metric | Width | Transform |
+| --- | ---: | ---: |
+| Animation frames observed | 111 | 111 |
+| Layouts | 110 | 1 |
+| Style recalculations | 110 | 110 |
+| Layout time, ms | 15.15 | 0.15 |
+| Paint events | 220 | 3 |
+| Main-thread paint time, ms | 25.37 | 0.21 |
+| Main-thread task time, ms | 118.08 | 61.49 |
+| Observed JavaScript heap growth, bytes | 5,724 | 5,748 |
+
+The timer experiment covers renderer main-thread counters and JavaScript heap growth for an isolated interface. The wider gameplay comparison in the preceding section includes GPU and process memory observations. Build `ec53a056d9` preserved all 1,123 world files and core binary byte for byte. Across the cumulative phase since `311a09f`, the runtime scope has seven fewer JavaScript files, 119,241 fewer bytes and 25,100 fewer syntax tokens. The app bundle is 195,872 bytes smaller raw and 65,163 bytes smaller at gzip level 9.
+
+Chrome checks exercised all 19 computed palette values in each of four themes, nested theme overrides, keyboard entry and horizontal overflow at seven viewport sizes from 320 × 568 to 1280 × 720. Targeted baseline comparisons covered the start picker, Garage, nitro, game overlays, HUD clock, update wall and WebGL recovery. Mouse and touch tests exercised radial menu selection, back and close at three viewport sizes, including both phone orientations.
+
+The full JavaScript runner with Chrome, the production build and the asset compiler check passed. The dependency audit scanned 571 modules with zero cycles and violations. Python ran 88 cases with one optional osmium skip. The two-player local relay test passed the waiting notice, offer visibility, acceptance and payment, timeout and departure cases. The relay simulator logged a CORS warning for its unimplemented cloud-save route. Fresh desktop and landscape-mobile sessions passed identity dialog hit testing, privacy navigation and focus. Mobile portrait still displays the game's orientation prompt.
+
 ## Instrumentation already available
 
 | Scope | Existing probe | Interpretation |
