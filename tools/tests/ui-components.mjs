@@ -108,6 +108,19 @@ const card = UI.card({ doc: mockDoc, gap: 12, theme: 'midnight' }).mount(root);
 assert.equal(root.children.length, 1);
 assert.equal(card.element.dataset.pdTheme, 'midnight');
 
+const layoutWrites = [];
+const layoutDoc = { createElement(tag) {
+  const el = new MockElement(tag);
+  el.style = new Proxy(el.style, { set(target, property, value) { layoutWrites.push([property, value]); target[property] = value; return true; } });
+  return el;
+} };
+const grid = UI.grid({ doc: layoutDoc, gap: 0, align: 'center', justify: 'end', padding: 8, width: '50%', height: 24, columns: 3, theme: 'midnight', preset: 'glass', tokens: { accent: '#123456' } });
+assert.deepEqual(Object.fromEntries(layoutWrites), { width: '50%', height: '24px', padding: '8px', gap: '0px', alignItems: 'center', justifyContent: 'end', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' });
+assert.equal(layoutWrites.length, 7, 'each layout property is assigned once');
+assert.equal(grid.element.dataset.pdTheme, 'midnight');
+assert.equal(grid.element.dataset.pdPreset, 'glass');
+assert.equal(grid.element.style.props.get('--pd-ui-accent'), '#123456');
+
 const heading = UI.heading('Garage', { doc: mockDoc });
 const price = UI.price(500, { doc: mockDoc });
 const prog = UI.progress({ value: 75, doc: mockDoc });

@@ -321,18 +321,6 @@ export function actionMarkup(classes, attributes, content, space = !!classes) {
   return `<button class="pd-btn sm${space ? ` ${classes}` : ''}" data-nav ${attributes} type="button">${content}</button>`;
 }
 
-function applyLayoutStyles(el, opts = {}) {
-  if (!el || !el.style) return;
-  if (opts.gap !== undefined) el.style.gap = toCssSize(opts.gap);
-  if (opts.align) el.style.alignItems = opts.align;
-  if (opts.justify) el.style.justifyContent = opts.justify;
-  if (opts.padding !== undefined) el.style.padding = toCssSize(opts.padding);
-  if (opts.width !== undefined) el.style.width = toCssSize(opts.width);
-  if (opts.height !== undefined) el.style.height = toCssSize(opts.height);
-  if (opts.columns !== undefined) el.style.gridTemplateColumns = typeof opts.columns === 'number' ? `repeat(${opts.columns}, minmax(0, 1fr))` : String(opts.columns);
-  if (opts.theme) applyTheme(el, opts.theme);
-}
-
 function normalizeValueOpts(valueOrOpts, opts = {}) {
   return typeof valueOrOpts === 'object' && valueOrOpts !== null ? valueOrOpts : { ...opts, value: valueOrOpts };
 }
@@ -349,7 +337,6 @@ function makeTextComponent(tag, baseClass, textOrOpts = '', maybeOpts = {}) {
 
 function makeContainer(tag, baseClass, opts = {}) {
   const el = createEl(opts.tag || tag, `pd-ui-container ${baseClass} ${opts.className || ''}`.trim(), opts.doc);
-  applyLayoutStyles(el, opts);
   const comp = new Component(el, opts);
   if (opts.state) comp.setState(opts.state);
   if (opts.visible === false) comp.hide();
