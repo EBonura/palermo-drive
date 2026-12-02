@@ -212,8 +212,10 @@ if (!profile) throw new Error('Missing compiled traffic car bodies. Regenerate t
 const { panda: PANDA, punto: PUNTO, smart: SMART, sedan: SEDAN } = profile.models;
 
 const { models: publicBodies, busDetails, busSigns, scooter: scooterProfile, ape, horseDrawn } = assetDefinition(PUBLIC_TRAFFIC_BODIES_ID);
+const MODEL_ORIGIN = [0, 0, 0];
 
-function emitTrafficParts(builder, parts, roofHeight, jacket) {
+function emitTrafficParts(builder, parts, { roofHeight, jacket, origin } = {}) {
+  const [x, y, z] = origin ?? MODEL_ORIGIN;
   for (const piece of parts) {
     const { kind, tint } = piece;
     const color = piece.color === 'jacket' ? jacket : piece.color;
@@ -225,28 +227,31 @@ function emitTrafficParts(builder, parts, roofHeight, jacket) {
     } else if (kind === 'cylinder') {
       builder.cyl(...piece.at, piece.radius, piece.length, col(color), tint, piece.segments, piece.axis);
     } else if (kind === 'loudspeaker') {
-      emitShiftedParts(builder, ape.loudspeaker, piece.at);
+      emitTrafficParts(builder, ape.loudspeaker, { origin: piece.at });
     } else if (kind === 'cart-wheel') {
       cartWheel(builder, ...piece.at, piece.radius, col(piece.rim), col(piece.spokes));
     } else if (kind === 'wedge') {
       builder.wedge(...piece.bounds, col(color), tint, piece.inset);
     } else if (kind === 'prism') {
-      builder.prism(piece.bottom, piece.floor, piece.top, piece.ceiling, col(color), tint);
+      const shift = ([x0, x1, z0, z1]) => [x + x0, x + x1, z + z0, z + z1];
+      builder.prism(origin ? shift(piece.bottom) : piece.bottom, y + piece.floor,
+        origin ? shift(piece.top) : piece.top, y + piece.ceiling, col(color), tint);
     } else if (kind === 'quad') {
       builder.face(piece.vertices, [0, 0, 0], col(color), tint ?? 0);
     } else if (kind === 'hexa') {
-      builder.hexa(piece.vertices, col(color), tint);
+      const vertices = origin ? piece.vertices.map(([dx, dy, dz]) => [x + dx, y + dy, z + dz]) : piece.vertices;
+      builder.hexa(vertices, col(color), tint);
     } else {
       const [x0, x1, y0, y1, z0, z1] = piece.bounds;
-      const y = piece.roofRelative ? roofHeight : 0, c = col(color);
-      builder.box(x0, x1, y + y0, y + y1, z0, z1, c, tint);
-      if (piece.mirrorX) builder.box(-x1, -x0, y + y0, y + y1, z0, z1, c, tint);
+      const base = piece.roofRelative ? roofHeight : y, c = col(color);
+      builder.box(x + x0, x + x1, base + y0, base + y1, z + z0, z + z1, c, tint);
+      if (piece.mirrorX) builder.box(x - x1, x - x0, base + y0, base + y1, z + z0, z + z1, c, tint);
     }
   }
   return builder;
 }
 
-const taxi = () => emitTrafficParts(hatch(SEDAN), publicBodies.taxi, SEDAN.height);
+const taxi = () => emitTrafficParts(hatch(SEDAN), publicBodies.taxi, { roofHeight: SEDAN.height });
 function van(flatHubs) {
   const b = new MB(flatHubs);
   b.animateWheels = !flatHubs;
@@ -267,9 +272,9 @@ function bus() {
   emitTrafficParts(b, publicBodies.bus);
   const { seats, occupants, fittings, hubSlots: slots, hubCap, plate } = busDetails;
   // Seats and occupants are part of the opaque batch, not separate animated objects.
-  for (const [x, z] of seats.positions) emitShiftedParts(b, seats.parts, [x, 0, z]);
+  for (const [x, z] of seats.positions) emitTrafficParts(b, seats.parts, { origin: [x, 0, z] });
   for (const { at: [x, z], shirt } of [occupants.driver, ...occupants.passengers]) {
-    emitShiftedParts(b, [{ kind: 'box', bounds: occupants.torso, color: shirt }, ...occupants.parts], [x, 0, z]);
+    emitTrafficParts(b, [{ kind: 'box', bounds: occupants.torso, color: shirt }, ...occupants.parts], { origin: [x, 0, z] });
   }
   emitTrafficParts(b, fittings);
   for (const { kind, at, radius, width } of publicBodies.bus) if (kind === 'wheel') {
@@ -362,7 +367,7 @@ function busDoors(b) {
 // ---------- two and three wheelers ----------
 function scooter(helmet) {
   const { jacket, head } = helmet ? scooterProfile.helmeted : scooterProfile.open;
-  const builder = emitTrafficParts(new MB(), scooterProfile.body, 0, jacket);
+  const builder = emitTrafficParts(new MB(), scooterProfile.body, { roofHeight: 0, jacket });
   return emitTrafficParts(builder, [head]);
 }
 
@@ -376,26 +381,12 @@ function apeVendor(name) {
   return emitTrafficParts(emitTrafficParts(new MB(), ape.cab), ape.vendors[name]);
 }
 
-function emitShiftedParts(builder, parts, [x, y, z]) {
-  for (const piece of parts) {
-    if (piece.kind === 'hexa') {
-      builder.hexa(piece.vertices.map(([dx, dy, dz]) => [x + dx, y + dy, z + dz]), col(piece.color), piece.tint);
-    } else if (piece.kind === 'prism') {
-      const offset = ([x0, x1, z0, z1]) => [x + x0, x + x1, z + z0, z + z1];
-      builder.prism(offset(piece.bottom), y + piece.floor, offset(piece.top), y + piece.ceiling, col(piece.color), piece.tint);
-    } else {
-      const [x0, x1, y0, y1, z0, z1] = piece.bounds;
-      builder.box(x + x0, x + x1, y + y0, y + y1, z + z0, z + z1, col(piece.color), piece.tint);
-    }
-  }
-}
-
 // ---------- horse-drawn ----------
 function horse(builder, z, plumage) {
   const { body, plume } = horseDrawn.horse;
   const origin = [0, 0, z];
-  emitShiftedParts(builder, body, origin);
-  if (plumage) emitShiftedParts(builder, plume, origin);
+  emitTrafficParts(builder, body, { origin });
+  if (plumage) emitTrafficParts(builder, plume, { origin });
 }
 
 function carrozza(tour = false) {
@@ -568,8 +559,9 @@ function addLightbar(builder, { height, z, halfWidth, roofRelative }) {
 function buildModel(model) {
   const { base, parts } = model, mount = lightbarMount(model);
   const builder = baseModel[base]();
-  emitTrafficParts(builder, parts, SEDAN.height);
-  if (base === 'sedan') emitTrafficParts(builder, sedanKit.parts, SEDAN.height);
+  const placement = { roofHeight: SEDAN.height };
+  emitTrafficParts(builder, parts, placement);
+  if (base === 'sedan') emitTrafficParts(builder, sedanKit.parts, placement);
   if (mount) addLightbar(builder, mount);
   return builder.geometry();
 }
