@@ -10,11 +10,23 @@ const segments = value => Number.isInteger(value) && value >= 3 && value <= 64;
 const box = value => Array.isArray(value) && (value.length === 7 || value.length === 8) &&
   value.slice(0, 3).every(Number.isFinite) && value.slice(3, 6).every(isPositive) &&
   isHexColor(value[6]) && (value.length === 7 || tint(value[7]));
+const courseParts = ['pedalo', 'slide', 'buoy'];
+const coursePrimitive = part => Array.isArray(part) && part.length === 12 &&
+  ['sphere', 'box', 'cylinder'].includes(part[0]) && isFiniteTuple(part.slice(1, 7), 6) &&
+  part.slice(7, 10).every(isPositive) && isHexColor(part[10]) && (part[11] === 0 || part[11] === 1);
+const colors = (value, count) => Array.isArray(value) && value.length === count && value.every(isHexColor);
 
 export function validateMarineFleet(definition, fail) {
-  validateFields(definition, ['id', 'category', 'schemaVersion', 'generator', 'dependencies', 'hullRows', 'models'], 'definition', fail);
+  validateFields(definition, ['id', 'category', 'schemaVersion', 'generator', 'dependencies', 'hullRows', 'models', 'course'], 'definition', fail);
   if (definition.id !== MARINE_FLEET_ID || definition.generator !== MARINE_FLEET_ID) fail('generator', 'expected marine-fleet');
-  const { hullRows, models } = definition;
+  const { hullRows, models, course } = definition;
+  validateFields(course, ['boatColors', 'buoyColors', ...courseParts], 'course', fail);
+  if (!colors(course.boatColors, 4) || !colors(course.buoyColors, 2)) fail('course', 'expected four boat colors and two buoy colors');
+  for (const key of courseParts) {
+    if (!Array.isArray(course[key]) || !course[key].length || !course[key].every(coursePrimitive)) {
+      fail('course.' + key, 'expected ordered primitives with center, rotation, scale, color and instance tint flag');
+    }
+  }
   if (!Array.isArray(hullRows) || hullRows.length !== 5 ||
       !hullRows.every((row, i) => isFiniteTuple(row, 2) && row.every(isUnitInterval) && (!i || row[0] > hullRows[i - 1][0])) ||
       hullRows[0][0] !== 0 || hullRows[4][0] !== 1 || hullRows[4][1] !== 0) {

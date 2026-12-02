@@ -12,6 +12,7 @@
 // overlay offers Riprova (Enter) or Menu (window event 'pd-quit-to-title', cancelable: the shell calls preventDefault()
 // to say it took care of it, else the page reloads). A window event 'pd-drowned' ({ x, z }) tells missions to fail the run.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const SEA_VCOLOR4 = !THREE.ShaderChunk.color_pars_vertex.includes('vec3 vColor');
 import { pairs, rng } from './core.js';
 import { smoothstep as smooth } from './math.js';
@@ -337,7 +338,7 @@ class Mesher {
   }
 }
 const C = h => new THREE.Color(h);
-const { models: marineModels, hullRows } = assetDefinition(MARINE_FLEET_ID);
+const { models: marineModels, hullRows, course: marineCourse } = assetDefinition(MARINE_FLEET_ID);
 
 // Lofted hull. z runs stern (-L/2) to bow (+L/2); y = 0 is the waterline.
 function loft(m, { length: L, beam: B, freeboard: F, draft, rise, transom, band, top, bottom, deck, segments: N }) {
@@ -387,6 +388,39 @@ export function buildMarineModel(kind, count) {
   else loftRings(m, rings);
   for (const [x, y, z, width, height, depth, color, tint] of boxes) m.box(x, y, z, width, height, depth, C(color), tint);
   return m.geometry(count);
+}
+
+export function createCourseModelBuilder(course = marineCourse) {
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _e2 = new THREE.Euler();
+  const SPH = new THREE.SphereGeometry(1, 12, 6), BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 10);
+  // a primitive baked into a list: geometry g, centre (x, y, z), turn (rx, ry, rz), size (sx, sy, sz), its own colour, and tint 1 when the colour of the instance multiplies it
+  function put(list, g, x, y, z, rx, ry, rz, sx, sy, sz, col, tint) {
+    const q = g.toNonIndexed(); q.deleteAttribute('uv');
+    q.applyMatrix4(_m.compose(_p.set(x, y, z), _q.setFromEuler(_e2.set(rx, ry, rz)), _s.set(sx, sy, sz)));
+    const n = q.attributes.position.count, cc = new Float32Array(n * 3), tt = new Float32Array(n).fill(tint); _c.set(col);
+    for (let i = 0; i < n; i++) { cc[i * 3] = _c.r; cc[i * 3 + 1] = _c.g; cc[i * 3 + 2] = _c.b; }
+    q.setAttribute('color', new THREE.BufferAttribute(cc, 3)); q.setAttribute('aTint', new THREE.BufferAttribute(tt, 1));
+    list.push(q);
+  }
+  const primitives = { sphere: SPH, box: BOX, cylinder: CYL };
+  function buildCourseModel(kind) {
+    const parts = kind === 'slide' ? [...course.pedalo, ...course.slide] : course[kind];
+    const geometry = [];
+    for (const [shape, ...transform] of parts) put(geometry, primitives[shape], ...transform);
+    const merged = mergeGeometries(geometry, false);
+    for (const part of geometry) part.dispose();
+    return merged;
+  }
+  return { buildCourseModel, boatColors: course.boatColors, buoyColors: course.buoyColors,
+    matrix: _m, quaternion: _q, poseEuler: _e, position: _p, scale: _s, color: _c };
+}
+
+export function createCourseMaterial() {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  mat.onBeforeCompile = sh => {   // the vertex colour times the instance colour only where aTint is 1
+    sh.vertexShader = 'attribute float aTint;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n vColor.xyz = color.xyz * mix(vec3(1.0), instanceColor.xyz, aTint);\n#endif');
+  };
+  return mat;
 }
 
 export function createMarineMaterial() {

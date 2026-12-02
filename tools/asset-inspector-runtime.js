@@ -87,20 +87,31 @@ export async function buildRuntimePreview(definition, look) {
     } };
   }
   if (definition.generator === 'marine-fleet') {
-    const { buildMarineModel, createMarineMaterial } = await import('../src/sea.js');
-    const root = new THREE.Group(), material = createMarineMaterial();
+    const { buildMarineModel, createMarineMaterial, createCourseModelBuilder, createCourseMaterial } = await import('../src/sea.js');
+    const { buildCourseModel } = createCourseModelBuilder(definition.course);
+    const root = new THREE.Group(), material = createMarineMaterial(), courseMaterial = createCourseMaterial();
     let edge = 0;
-    for (const [kind, { liveries }] of Object.entries(definition.models)) {
-      const geometry = buildMarineModel(kind, 1);
+    function append(kind, geometry, material) {
       geometry.computeBoundingBox();
-      const [primary, secondary] = liveries[0];
-      new THREE.Color(primary).toArray(geometry.attributes.iCol1.array);
-      new THREE.Color(secondary).toArray(geometry.attributes.iCol2.array);
       const model = new THREE.InstancedMesh(geometry, material, 1);
       model.name = kind;
       model.position.x = edge - geometry.boundingBox.min.x;
       edge = model.position.x + geometry.boundingBox.max.x + 3;
       root.add(model);
+      return model;
+    }
+    for (const [kind, { liveries }] of Object.entries(definition.models)) {
+      const geometry = buildMarineModel(kind, 1), [primary, secondary] = liveries[0];
+      new THREE.Color(primary).toArray(geometry.attributes.iCol1.array);
+      new THREE.Color(secondary).toArray(geometry.attributes.iCol2.array);
+      append(kind, geometry, material);
+    }
+    const { boatColors, buoyColors } = definition.course;
+    const coursePreviews = [
+      ['pedalo', 'pedalo', boatColors[0]], ['pedalo-slide', 'slide', boatColors[1]], ['course-buoy', 'buoy', buoyColors[0]],
+    ];
+    for (const [name, kind, color] of coursePreviews) {
+      append(name, buildCourseModel(kind), courseMaterial).setColorAt(0, new THREE.Color(color));
     }
     root.updateMatrixWorld(true);
     return { root, tree: snapshotObject(root, definition.id), walls: [], dispose() {
@@ -109,6 +120,7 @@ export async function buildRuntimePreview(definition, look) {
         mesh.dispose();
       }
       material.dispose();
+      courseMaterial.dispose();
     } };
   }
   if (definition.generator === 'collectible-mesh') {

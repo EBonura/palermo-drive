@@ -25,8 +25,7 @@ import { clamp } from './math.js';
 import { advanceRaceRival, completeRace, createRacingLine, createRacePhases, updateRacePosition } from './route-guide.js';
 import * as THREE from 'three';
 import { createRaceCheckpoint, formatClock } from './hud.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SEA_Y } from './sea.js';
+import { createCourseMaterial, createCourseModelBuilder, SEA_Y } from './sea.js';
 import { SPEED_SCALE as SS } from './vehicles/vehicle.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 
@@ -44,59 +43,11 @@ const BUILD_R = 600, DROP_R = 700, JOIN_R = 16, RING_SHOW = 180;
 const P0 = [0, 30], BUOYS = [[-60, 140], [-80, 260], [20, 330], [110, 250], [90, 130]].map(b => [b[0] * 1.9, b[1] * 1.9]), FIN = [20, 25], PASS = 3.5;   // PASS: metres the racing line keeps inside each buoy
 const PRIZE = [55, 24, 10];                                     // euro for first, second, third, times PAY_X (RACES: 60 to 80 for 1.9 km of road, this is about 1.4 km of water)
 const VMAX = 23;                                                // m/s of the fastest rival (21 let a clean driver win by a quarter of a minute: no race) at SPEED_SCALE 1.5 (measured: the lapa on its floats holds 25 m/s there); scaled by SS / 1.5
-const COLS = ['#d8352a', '#f2c230', '#2f6fd0', '#f4f1ea'], BUOY_COLS = ['#f2a21a', '#e8e4d6'], NEXT_COL = '#ff4fa3';
+const NEXT_COL = '#ff4fa3';
 
 // ---------------------------------------------------------------------------------------------------- the model
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _e2 = new THREE.Euler();
-const SPH = new THREE.SphereGeometry(1, 12, 6), BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 10);
-// a primitive baked into a list: geometry g, centre (x, y, z), turn (rx, ry, rz), size (sx, sy, sz), its own colour, and tint 1 when the colour of the instance multiplies it
-function put(list, g, x, y, z, rx, ry, rz, sx, sy, sz, col, tint) {
-  const q = g.toNonIndexed(); q.deleteAttribute('uv');
-  q.applyMatrix4(_m.compose(_p.set(x, y, z), _q.setFromEuler(_e2.set(rx, ry, rz)), _s.set(sx, sy, sz)));
-  const n = q.attributes.position.count, cc = new Float32Array(n * 3), tt = new Float32Array(n).fill(tint); _c.set(col);
-  for (let i = 0; i < n; i++) { cc[i * 3] = _c.r; cc[i * 3 + 1] = _c.g; cc[i * 3 + 2] = _c.b; }
-  q.setAttribute('color', new THREE.BufferAttribute(cc, 3)); q.setAttribute('aTint', new THREE.BufferAttribute(tt, 1));
-  list.push(q);
-}
-// one pedalò, origin on the waterline under the middle, +z the bow: two hulls with a white gunwale, the deck, two seats with backs, the pedals, the console; the slide (a ramp from a
-// platform over the stern, with two rails) only when `slide`
-function pedaloGeometry(slide) {
-  const L = [], W = '#f4f1ea', D = '#2a2d31';
-  for (const sx of [-1, 1]) {
-    put(L, SPH, sx * 0.64, 0.1, -0.05, 0, 0, 0, 0.3, 0.27, 1.75, W, 1);               // a hull, the colour of the instance
-    put(L, SPH, sx * 0.64, 0.17, 1.55, 0.35, 0, 0, 0.16, 0.14, 0.4, W, 1);              // the up-turned bow
-    put(L, BOX, sx * 0.64, 0.33, -0.1, 0, 0, 0, 0.1, 0.2, 2.6, W, 0);                   // the white strip along the top
-  }
-  put(L, BOX, 0, 0.45, -0.1, 0, 0, 0, 1.74, 0.09, 2.2, W, 0);                           // the deck
-  for (const sx of [-1, 1]) {
-    put(L, BOX, sx * 0.34, 0.6, -0.55, 0, 0, 0, 0.5, 0.14, 0.5, '#c0bcb0', 1);          // seat
-    put(L, BOX, sx * 0.34, 0.9, -0.82, -0.12, 0, 0, 0.5, 0.5, 0.1, '#c0bcb0', 1);       // back
-    put(L, BOX, sx * 0.3, 0.5, 0.08, 0, 0, 0, 0.1, 0.09, 0.5, D, 0);                    // pedals
-  }
-  put(L, BOX, 0, 0.64, 0.5, 0, 0, 0, 1.0, 0.28, 0.4, W, 0);                              // the console
-  put(L, CYL, 0, 0.95, 0.52, 0.5, 0, 0, 0.03, 0.55, 0.03, D, 0);                         // the steering stick
-  if (slide) {
-    for (const sx of [-1, 1]) put(L, BOX, sx * 0.72, 0.85, -1.1, 0, 0, 0, 0.06, 0.95, 0.06, W, 0);   // the posts of the platform
-    put(L, BOX, 0, 1.33, -1.1, 0, 0, 0, 1.6, 0.07, 0.5, W, 0);                          // the platform
-    put(L, BOX, 0, 0.72, -2.4, -0.5, 0, 0, 0.9, 0.06, 2.5, W, 1);                       // the ramp, down to the water behind the stern
-    for (const sx of [-1, 1]) put(L, BOX, sx * 0.46, 0.78, -2.4, -0.5, 0, 0, 0.06, 0.14, 2.5, W, 1);
-  }
-  const g = mergeGeometries(L, false); for (const q of L) q.dispose(); return g;
-}
-// a buoy of the course: a body in the colour of the instance, a white cap, a mast and a little flag (about 2 m tall at the scale it is drawn)
-function buoyGeometry() {
-  const L = [];
-  put(L, CYL, 0, 0.45, 0, 0, 0, 0, 0.5, 0.9, 0.5, '#ffffff', 1); put(L, SPH, 0, 0.95, 0, 0, 0, 0, 0.36, 0.36, 0.36, '#ffffff', 0);
-  put(L, CYL, 0, 1.5, 0, 0, 0, 0, 0.05, 1.1, 0.05, '#e8e4d6', 0); put(L, BOX, 0.18, 1.95, 0, 0, 0, 0, 0.34, 0.2, 0.03, '#ffffff', 1);
-  const g = mergeGeometries(L, false); for (const q of L) q.dispose(); return g;
-}
-function makeMaterial() {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  mat.onBeforeCompile = sh => {   // the vertex colour times the instance colour only where aTint is 1
-    sh.vertexShader = 'attribute float aTint;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n vColor.xyz = color.xyz * mix(vec3(1.0), instanceColor.xyz, aTint);\n#endif');
-  };
-  return mat;
-}
+const { buildCourseModel, boatColors: COLS, buoyColors: BUOY_COLS,
+  matrix: _m, quaternion: _q, poseEuler: _e, position: _p, scale: _s, color: _c } = createCourseModelBuilder();
 
 // ---------------------------------------------------------------------------------------------------- the racing line
 const STEP = 4;
@@ -143,7 +94,7 @@ export default function setup(X) {
   const setCol = (mesh, i, hex) => { mesh.setColorAt(i, _c.set(hex)); mesh.instanceColor.needsUpdate = true; };
 
   function build() {
-    if (!mats) { mats = makeMaterial(); geoA = pedaloGeometry(false); geoB = pedaloGeometry(true); geoBuoy = buoyGeometry(); }
+    if (!mats) { mats = createCourseMaterial(); geoA = buildCourseModel('pedalo'); geoB = buildCourseModel('slide'); geoBuoy = buildCourseModel('buoy'); }
     const mk = (g, n) => { const m = new THREE.InstancedMesh(g, mats, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; scene.add(m); return m; };
     meshes = [mk(geoA, 7), mk(geoB, 3)]; buoyMesh = mk(geoBuoy, BUOYS.length);
     boats.length = racers.length = 0;

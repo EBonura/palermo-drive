@@ -7,6 +7,7 @@ const root = new URL('../../', import.meta.url);
 registerHooks({
   resolve(specifier, context, next) {
     if (specifier === 'three') return next(new URL('tools/build/node_modules/three/build/three.module.js', root).href, context);
+    if (specifier.startsWith('three/addons/')) return next(new URL('tools/build/node_modules/three/examples/jsm/' + specifier.slice(13), root).href, context);
     return next(specifier, context);
   },
 });
