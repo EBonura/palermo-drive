@@ -1,13 +1,12 @@
 // Food and pub hunts share pickup, return and cleanup. Rave leaves reuse the pickups before a timed hand-off.
-import { paintGeometry } from './geometry/mesh-builder.js';
 import { randomChoice } from './rng.js';
 import * as THREE from 'three';
 import { formatClock, resultCard } from './hud.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FOOD_ART } from './item-art.js';
+import { buildCollectible, FOOD_ART } from './item-art.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 import missionLines from '../assets/missions/lines.json' with { type: 'json' };
 import pubPlaces from '../assets/missions/pub-places.json' with { type: 'json' };
+import huntModels from '../assets/missions/hunt-geometry.json' with { type: 'json' };
 import huntRules from '../assets/missions/collect-hunts.json' with { type: 'json' };
 
 const { PAY_X } = economyData;
@@ -15,62 +14,19 @@ const { FOOD } = missionLines;
 const { pickupRadius, handoffRadius, handoffSpeed, food, pub } = huntRules;
 const pickupDistanceSquared = pickupRadius ** 2;
 
-const col = (g, hex) => paintGeometry(THREE, g, hex);
-
-function foodGeometry(shape, c0, c1) {
-  const at = (g, x, y, z) => g.translate(x, y, z);
-  const P = [];
-  switch (shape) {
-    case 'disc': P.push(col(new THREE.CylinderGeometry(0.62, 0.62, 0.14, 16), c0), col(at(new THREE.CylinderGeometry(0.48, 0.48, 0.05, 16), 0, 0.09, 0), c1)); break;
-    case 'cone': P.push(col(at(new THREE.ConeGeometry(0.46, 0.95, 12), 0, 0.1, 0), c0), col(at(new THREE.TorusGeometry(0.3, 0.05, 6, 12).rotateX(Math.PI / 2), 0, 0.05, 0), c1)); break;
-    case 'slab': P.push(col(new THREE.BoxGeometry(1.0, 0.16, 0.72), c0), col(at(new THREE.BoxGeometry(0.82, 0.05, 0.56), 0, 0.1, 0), c1)); break;
-    case 'log': P.push(col(new THREE.CylinderGeometry(0.2, 0.2, 0.95, 10).rotateZ(Math.PI / 2), c0), col(at(new THREE.CylinderGeometry(0.205, 0.205, 0.1, 10).rotateZ(Math.PI / 2), 0.2, 0, 0), c1)); break;
-    case 'tube': P.push(col(new THREE.CylinderGeometry(0.17, 0.17, 1.0, 10).rotateZ(Math.PI / 2).rotateY(0.4), c0), col(at(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 10).rotateZ(Math.PI / 2).rotateY(0.4), 0.46, 0, 0.19), c1), col(at(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 10).rotateZ(Math.PI / 2).rotateY(0.4), -0.46, 0, -0.19), c1)); break;
-    case 'dome': P.push(col(new THREE.SphereGeometry(0.5, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), c0), col(at(new THREE.SphereGeometry(0.11, 8, 6), 0, 0.5, 0), c1)); break;
-    case 'ball': P.push(col(new THREE.SphereGeometry(0.42, 12, 10), c0), col(new THREE.TorusGeometry(0.4, 0.05, 6, 14).rotateX(Math.PI / 2), c1)); break;
-    default: P.push(col(new THREE.SphereGeometry(0.5, 12, 8).scale(1, 0.6, 1), c0), col(at(new THREE.SphereGeometry(0.28, 10, 6).scale(1, 0.5, 1), 0, 0.28, 0), c1)); // bun
+function huntGeometry(group, { shape, c }) {
+  const variants = huntModels[group];
+  if (group === 'pub' && Object.hasOwn(huntModels.crateVariants, shape)) {
+    const { rimHeight, palette } = huntModels.crateVariants[shape];
+    const { lift, scale, parts: [base, rim, bottles] } = variants.crate;
+    const [width, , depth] = rim.size;
+    return buildCollectible({
+      parts: [base, { ...rim, size: [width, rimHeight, depth] }, bottles],
+      lift, scale, palette, lit: false,
+    });
   }
-  const g = mergeGeometries(P); g.translate(0, 0.62, 0); g.scale(1.5, 1.5, 1.5); return g;
-}
-
-function pubGeometry(shape) {
-  const P = [];
-  if (shape === 'crate') {   // a red plastic crate of green bottles with gold caps
-    P.push(col(new THREE.BoxGeometry(0.62, 0.32, 0.42).translate(0, 0.16, 0), '#c8312a'), col(new THREE.BoxGeometry(0.66, 0.05, 0.46).translate(0, 0.33, 0), '#8a1f1a'));
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
-      const x = -0.2 + i * 0.2, z = -0.1 + j * 0.2;
-      P.push(col(new THREE.CylinderGeometry(0.05, 0.055, 0.28, 8).translate(x, 0.5, z), '#1f6b3a'), col(new THREE.CylinderGeometry(0.02, 0.05, 0.1, 8).translate(x, 0.69, z), '#1f6b3a'), col(new THREE.CylinderGeometry(0.025, 0.025, 0.03, 8).translate(x, 0.76, z), '#e0b84a'));
-    }
-  } else if (shape === 'pcrate') {   // Dal polacco: a white crate with a red rim (the Polish colours) of brown bottles with gold caps
-    P.push(col(new THREE.BoxGeometry(0.62, 0.32, 0.42).translate(0, 0.16, 0), '#ece8e0'), col(new THREE.BoxGeometry(0.66, 0.06, 0.46).translate(0, 0.33, 0), '#c8202e'));
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
-      const x = -0.2 + i * 0.2, z = -0.1 + j * 0.2;
-      P.push(col(new THREE.CylinderGeometry(0.05, 0.055, 0.28, 8).translate(x, 0.5, z), '#6a3a14'), col(new THREE.CylinderGeometry(0.02, 0.05, 0.1, 8).translate(x, 0.69, z), '#6a3a14'), col(new THREE.CylinderGeometry(0.025, 0.025, 0.03, 8).translate(x, 0.76, z), '#e0b84a'));
-    }
-  } else if (shape === 'beer') {   // Drunks: a black six-pack carrier with a yellow band (the colours of its sign) of brown bottles with yellow labels
-    P.push(col(new THREE.BoxGeometry(0.5, 0.22, 0.34).translate(0, 0.11, 0), '#1a1a1c'), col(new THREE.BoxGeometry(0.52, 0.05, 0.36).translate(0, 0.2, 0), '#e8c21e'), col(new THREE.BoxGeometry(0.06, 0.3, 0.3).translate(0, 0.37, 0), '#1a1a1c'));
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
-      const x = -0.16 + i * 0.16, z = -0.08 + j * 0.16;
-      P.push(col(new THREE.CylinderGeometry(0.05, 0.055, 0.3, 8).translate(x, 0.37, z), '#5a2e10'), col(new THREE.CylinderGeometry(0.056, 0.056, 0.1, 8).translate(x, 0.34, z), '#f0c828'), col(new THREE.CylinderGeometry(0.02, 0.05, 0.1, 8).translate(x, 0.57, z), '#5a2e10'));
-    }
-  } else if (shape === 'bottle') {   // three amber bottles with black labels in a cardboard case
-    P.push(col(new THREE.BoxGeometry(0.6, 0.25, 0.3).translate(0, 0.12, 0), '#a9803f'));
-    for (let i = 0; i < 3; i++) { const x = -0.18 + i * 0.18; P.push(col(new THREE.CylinderGeometry(0.06, 0.065, 0.34, 8).translate(x, 0.42, 0), '#9a5a14'), col(new THREE.CylinderGeometry(0.025, 0.06, 0.12, 8).translate(x, 0.65, 0), '#9a5a14'), col(new THREE.BoxGeometry(0.13, 0.14, 0.135).translate(x, 0.4, 0), '#161212'), col(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 8).translate(x, 0.73, 0), '#d8b848')); }
-  } else if (shape === 'flask') {   // a straw-bound wine flask with red wine
-    P.push(col(new THREE.SphereGeometry(0.28, 12, 10).scale(1, 1.1, 1).translate(0, 0.32, 0), '#7a1822'), col(new THREE.CylinderGeometry(0.06, 0.1, 0.3, 8).translate(0, 0.74, 0), '#7a1822'), col(new THREE.CylinderGeometry(0.075, 0.075, 0.06, 8).translate(0, 0.92, 0), '#d8b848'),
-      col(new THREE.CylinderGeometry(0.3, 0.3, 0.3, 12).translate(0, 0.12, 0), '#c8a45a'), col(new THREE.TorusGeometry(0.29, 0.025, 6, 14).rotateX(Math.PI / 2).translate(0, 0.3, 0), '#8a6a30'));
-  } else if (shape === 'vinyl') {   // a record leaning out of its sleeve
-    P.push(col(new THREE.BoxGeometry(0.66, 0.66, 0.03).translate(0, 0.4, 0), '#2a2a30'), col(new THREE.CylinderGeometry(0.31, 0.31, 0.02, 20).rotateX(Math.PI / 2).translate(0.12, 0.46, 0.02), '#0c0c0e'), col(new THREE.CylinderGeometry(0.1, 0.1, 0.022, 14).rotateX(Math.PI / 2).translate(0.12, 0.46, 0.022), '#d94abf'));
-  } else if (shape === 'keg') {   // a steel beer keg with two bands
-    P.push(col(new THREE.CylinderGeometry(0.27, 0.27, 0.62, 14).translate(0, 0.31, 0), '#aeb4ba'), col(new THREE.TorusGeometry(0.27, 0.03, 6, 16).rotateX(Math.PI / 2).translate(0, 0.08, 0), '#6c7278'), col(new THREE.TorusGeometry(0.27, 0.03, 6, 16).rotateX(Math.PI / 2).translate(0, 0.54, 0), '#6c7278'), col(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 8).translate(0, 0.65, 0), '#2a2a2e'));
-  } else if (shape === 'guitar') {   // an electric guitar leaning up, body and neck
-    P.push(col(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 14).scale(1, 1, 1.25).rotateX(Math.PI / 2).translate(0, 0.3, 0), '#c8312a'), col(new THREE.CylinderGeometry(0.15, 0.15, 0.085, 12).rotateX(Math.PI / 2).translate(0, 0.52, 0), '#c8312a'), col(new THREE.BoxGeometry(0.07, 0.6, 0.05).translate(0, 0.9, 0), '#7a4a22'), col(new THREE.BoxGeometry(0.1, 0.14, 0.05).translate(0, 1.26, 0), '#2a2a2e'), col(new THREE.BoxGeometry(0.12, 0.04, 0.1).translate(0, 0.32, 0.03), '#d8d4c8'));
-  } else if (shape === 'mug') {   // a glass beer mug with a foam head and a handle
-    P.push(col(new THREE.CylinderGeometry(0.17, 0.15, 0.4, 12).translate(0, 0.2, 0), '#e8a82a'), col(new THREE.CylinderGeometry(0.175, 0.175, 0.1, 12).translate(0, 0.45, 0), '#f6f2e4'), col(new THREE.TorusGeometry(0.1, 0.03, 6, 10, Math.PI).rotateZ(-Math.PI / 2).translate(0.17, 0.22, 0), '#d8dce0'));
-  } else if (shape === 'barrel') {   // half-barrel of a table: wood staves, iron hoops
-    P.push(col(new THREE.CylinderGeometry(0.34, 0.3, 0.7, 14).translate(0, 0.35, 0), '#8a5e30'), col(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 14).translate(0, 0.72, 0), '#b88a50'), col(new THREE.TorusGeometry(0.32, 0.025, 6, 14).rotateX(Math.PI / 2).translate(0, 0.14, 0), '#3a3a3e'), col(new THREE.TorusGeometry(0.325, 0.025, 6, 14).rotateX(Math.PI / 2).translate(0, 0.56, 0), '#3a3a3e'));
-  } else P.push(col(new THREE.SphereGeometry(0.4, 10, 8).translate(0, 0.5, 0), '#e0b84a'));
-  const g = mergeGeometries(P); g.translate(0, 0.62, 0); const k = shape === 'vinyl' ? 2.1 : shape === 'guitar' ? 1.2 : 1.5; g.scale(k, k, k); return g;
+  const model = Object.hasOwn(variants, shape) ? variants[shape] : variants.fallback;
+  return buildCollectible({ ...model, palette: c, lit: false });
 }
 
 export function createHuntItems(X, color) {
@@ -167,11 +123,11 @@ function createReturnHunt(X, isPub) {
       const { def, route } = subject, E = def.errand, item = pubPlaces.ITEMS[E.item];
       const time = Math.max(pub.minSeconds, Math.min(pub.maxSeconds, Math.round(route.tourLen / pub.tourSpeed + pub.extraSeconds)));
       e = { venue: subject, E, item, phase: 'hunt', got: 0, items: [], total: route.items.length / 2, t: 0, thanks: 0, pay: 0, time, left: time };
-      pickups.spawn(e, pubGeometry(item.shape), route.items, e.total);
+      pickups.spawn(e, huntGeometry('pub', item), route.items, e.total);
     } else {
       const item = X.ITEMS[subject.item], H = X.HUNT[subject.pid];
       e = { slot: subject, P: subject.food, item, phase: 'hunt', left: food.seconds, items: [], got: 0, huntGot: 0, cap: food.count, t: 0, thanks: 0, restT: 0 };
-      pickups.spawn(e, FOOD_ART[subject.item] ? FOOD_ART[subject.item]() : foodGeometry(item.shape, item.c[0], item.c[1]), H.hunt, food.count, true);
+      pickups.spawn(e, FOOD_ART[subject.item] ? FOOD_ART[subject.item]() : huntGeometry('food', item), H.hunt, food.count, true);
       e.total = e.items.length;
     }
     X.calls.hideBeacon(); X.setPhase('hunt'); X.seek(e.items);

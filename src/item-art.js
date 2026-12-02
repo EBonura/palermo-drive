@@ -14,13 +14,13 @@ const plate = r => [
   { shape: 'torus', size: [r, 0.03, 3, 9], transform: [['x', Math.PI / 2], ['move', 0, 0.05, 0]], color: '#d8cdb4' },
 ];
 
-function makePart({ shape, size, transform = [], color }, offset) {
+function makePart({ shape, size, transform = [], color }, offset, palette) {
   let geometry = new shapes[shape](...size);
   for (const [operation, ...args] of transform) geometry[methods[operation]](...args);
   if (offset) geometry.translate(...offset);
   if (geometry.index) geometry = geometry.toNonIndexed();
   geometry.deleteAttribute('uv');
-  const c = new THREE.Color(color), normal = geometry.attributes.normal;
+  const c = new THREE.Color(palette?.[color] ?? color), normal = geometry.attributes.normal;
   const colors = new THREE.Float32BufferAttribute(normal.count * 3, 3);
   for (let i = 0; i < normal.count; i++) colors.setXYZ(i, c.r, c.g, c.b);
   geometry.setAttribute('color', colors);
@@ -47,18 +47,33 @@ function scatteredPositions({ count, radius, height, cone }, random) {
   return positions;
 }
 
-export function buildCollectible({ parts, lift, scale, seed }) {
+function repeatedParts({ repeat, parts }, palette) {
+  const { columns, rows, startX, startZ, stepX, stepZ } = repeat;
+  const geometry = [];
+  for (let column = 0; column < columns; column++) {
+    for (let row = 0; row < rows; row++) {
+      const x = startX + column * stepX, z = startZ + row * stepZ;
+      for (const part of parts) geometry.push(makePart(part, [x, part.height, z], palette));
+    }
+  }
+  return geometry;
+}
+
+export function buildCollectible({ parts, lift, scale, seed, palette, lit = true }) {
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const geometry = mergeGeometries(parts.flatMap(recipe => {
     if (recipe.plate) return plate(recipe.plate).map(part => makePart(part));
     if (recipe.scatter) return scatteredPositions(recipe.scatter, random).map(position => makePart(recipe.part, position));
-    return [makePart(recipe)];
+    if (recipe.repeat) return repeatedParts(recipe, palette);
+    return [makePart(recipe, undefined, palette)];
   }));
-  const { normal, color } = geometry.attributes;
-  for (let i = 0; i < color.count; i++) {
-    const d = normal.getX(i) * LIGHT.x + normal.getY(i) * LIGHT.y + normal.getZ(i) * LIGHT.z;
-    const brightness = 0.62 + 0.46 * (d * 0.5 + 0.5);
-    color.setXYZ(i, Math.min(1, color.getX(i) * brightness), Math.min(1, color.getY(i) * brightness), Math.min(1, color.getZ(i) * brightness));
+  if (lit) {
+    const { normal, color } = geometry.attributes;
+    for (let i = 0; i < color.count; i++) {
+      const d = normal.getX(i) * LIGHT.x + normal.getY(i) * LIGHT.y + normal.getZ(i) * LIGHT.z;
+      const brightness = 0.62 + 0.46 * (d * 0.5 + 0.5);
+      color.setXYZ(i, Math.min(1, color.getX(i) * brightness), Math.min(1, color.getY(i) * brightness), Math.min(1, color.getZ(i) * brightness));
+    }
   }
   return geometry.translate(0, lift, 0).scale(scale, scale, scale);
 }
