@@ -1,0 +1,49 @@
+﻿# Vehicle browser verification
+
+## Observed on 2026-12-02
+
+A headless Puppeteer session launched `C:\Program Files\Google\Chrome\Application\chrome.exe` (Google Chrome 158.0.8127.37) using the existing `tools/build/browser.mjs` launcher and Puppeteer Core 25.16.0. The Inspector screenshot command below completed without the previously reported `TargetCloseError`. The existing launcher enables the GPU, selects ANGLE/D3D11 on Windows, and includes `--ignore-gpu-blocklist`; this result does not establish that other browser profiles or GPU configurations work.
+
+The Inspector rendered `parked-panda` and `player-rig-tascia`. The gallery loaded City Micro in the Civilian Cars tab, Panda in the Traffic Geometry tab, and Compact SUV in the Traffic Geometry tab. No page errors or console errors were reported in that session. The actual screenshots from this run were saved outside the repository in `%TEMP%\palermo-vehicle-shots`:
+
+- `vehicle-inspector-parked-panda.png`
+- `vehicle-inspector-player-rig-tascia.png`
+- `gallery-civilian.png`
+- `gallery-traffic-panda.png`
+- `gallery-traffic-suv.png`
+- `gallery-traffic-suv-after.png` (after the windshield pillar alignment change)
+- `gallery-traffic-suv-final.png` (after the subsequent door window alignment change)
+
+These are temporary local artifacts, not checked-in screenshots. In the initial traffic capture the Compact SUV windshield pillars appeared disconnected from the windshield and roof, and its body remained boxy. The Panda remains blocky. The gallery reported 716 triangles for the Panda and 6,724 for the Compact SUV; these counts do not measure scene performance.
+
+A subsequent fresh browser session captured `gallery-traffic-suv-after.png` after the pillar alignment change, with no page or console errors. In that 3/4 view the pillars now follow the windshield edges and meet the roof. The near-side window appears as a dark panel protruding forward beyond the frame, and the silhouette remains boxy. Other camera angles and the other five families were not rechecked after that change.
+
+A third fresh session captured `gallery-traffic-suv-final.png` after the door window change. In the same 3/4 view the near-side window now follows the frame, with the earlier protruding panel no longer visible. The model remains boxy. The gallery reported 6,704 triangles and no page or console errors. This check alone does not establish that the panes align in other views or during door animation.
+
+This was a static gallery/Inspector check, not a gameplay test. It does not verify parking placement, moving vehicles, steering, decals, rider posture, camera-motion flicker, performance, or every model. The traffic gallery shows the instanced base geometry; separate police decals, bus destination signs and other overlays are not represented there. No visual result should be inferred for models or views not listed above.
+
+## Reproduce the Inspector capture
+
+From the repository root in PowerShell, with build dependencies already installed:
+
+```powershell
+$vehicleShots = Join-Path $env:TEMP 'palermo-vehicle-shots'
+New-Item -ItemType Directory -Force -Path $vehicleShots | Out-Null
+node tools/build/vehicle-inspector-shots.mjs $vehicleShots
+```
+
+The command starts a temporary local server, launches the configured browser and writes the two Inspector PNG files. Set `PD_CHROME` to an authorized Chrome or Chromium executable if automatic discovery selects the wrong one. The script redirects the Three.js CDN imports to the locally installed `tools/build/node_modules/three` package.
+
+## Reproduce gallery inspection manually
+
+From the repository root, start a local server:
+
+```powershell
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+Open `http://127.0.0.1:8000/tools/vehicle-gallery.html` in a browser with WebGL and network access to the Three.js CDN. Open `http://127.0.0.1:8000/tools/asset-inspector.html` for the Inspector. Stop the server with Ctrl+C when finished. If port 8000 is occupied, choose a free port and change both URLs accordingly.
+
+In the gallery, select **Traffic Geometry**, select `panda`, then `compact-suv`, and use the 3/4 Front view. Set the seed to `palermo-gallery-001` and leave Color Override on Auto to reproduce the sampled appearance. Compare front, rear and side views as well; orbit the camera to check disconnected pieces, panel intersections, wheel contact and transparency. The gallery also provides Civilian Cars, Two-Wheelers, Rims, Colors and Decals tabs. The **Find 0.5% Rare Panel** button searches for a rare deterministic seed in the full civilian-car preview; this does not prove that the panel is rendered in moving or parked traffic. To inspect commercial configurations, select **Decals & Commercial Liveries** and each livery in turn; this is a preview, not verification of city traffic.
+
+For the bus, inspect it while moving the camera in the actual game before treating flicker as resolved. For the mandatory gameplay scenarios, use the normal game controls and record vehicle model, location, input method and observed result separately. Do not equate an isolated builder or gallery preview with a reachable gameplay feature.

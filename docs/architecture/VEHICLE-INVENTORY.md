@@ -144,3 +144,120 @@ Each affected body is still one geometry using the existing traffic material; th
   - `src/vehicles/appearance-engine.js` uses ref-counted LRU eviction (`acquireDecalTexture`, `releaseDecalTexture`, `getDecalRefCount`) so live decal textures are never disposed while referenced.
   - Standalone diagnostic gallery added at `tools/vehicle-gallery.html` (excluded from production `dist/`).
 - **Verified Production Bundle**: `dist/js/app.5873abe84c.js` (`5,582.9 KB` raw / `1,884.5 KB` gzip, up from `app.cd2bde069c.js` `5,520.3 KB` raw / `1,864.3 KB` gzip), confirming live bundle inclusion while preserving `core.8eb33aa227.bin` and all `1,123` world files.
+
+## Per-model capability audit (working tree, 2026-12-02)
+
+These rows are a conservative code-path audit, not a visual or end-to-end certification. The same ID appears separately when it has distinct player and traffic builders. **Partial** means an implementation or production route exists but is incomplete or has not passed the requested end-to-end checks; **Not verified** means the individual behavior has not been established here; **Not implemented** means no integration for that path was found; **Not applicable** means the capability does not apply to that representation. Completed and Blocked are reserved for demonstrated results and environment blocks respectively; neither is inferred from constructor tests. Earlier measurements and historical reports above describe their stated snapshots, not the current visual state.
+
+Geometry quality and visual improvements are **Partial for every row**: builders exist, but no model has a complete current imperfection audit or before/after visual verification. The two-wheel builders now use grouped bicycle spokes, level pedals, and stationary brake calipers; those are shared rig changes rather than visual approval of each model. Legacy player tuning and specific traffic exterior changes are described in the historical sections above. The parked two-wheel row means a deterministic replacement at an existing procedural scooter-prop location, not an official parking location; the distribution and spatial fit of each model have not been verified. Interaction and driving indicate an integrated path, not demonstrated input-device coverage. All multiplayer and browser cells are **Not verified** individually.
+
+| Model (representation) | Geometry / improvements | Moving traffic | Parked | Player interaction | Player driving | Garage | Wheel rotation | Steering | Lights | Moving parts | Rider animation |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `calessino` (player) | Partial | Not applicable | Partial | Partial | Partial | Partial | Partial | Partial | Partial | Partial | Not applicable |
+| `cassone` (player) | Partial | Not applicable | Partial | Partial | Partial | Partial | Partial | Partial | Partial | Partial | Not applicable |
+| `lapa50` (player) | Partial | Not applicable | Partial | Partial | Partial | Partial | Partial | Partial | Partial | Partial | Not applicable |
+| `vespa` (player) | Partial | Not applicable | Partial | Partial | Partial | Partial | Partial | Partial | Partial | Partial | Partial |
+| `scooterone` (player) | Partial | Not applicable | Partial | Partial | Partial | Partial | Partial | Partial | Partial | Partial | Partial |
+| `motorino` (player) | Partial | Not applicable | Partial | Partial | Partial | Partial | Partial | Partial | Partial | Partial | Partial |
+| `tascia` (player) | Partial | Not applicable | Partial | Partial | Partial | Partial | Partial | Partial | Partial | Partial | Not applicable |
+| `sulky` (player) | Partial | Not applicable | Partial | Partial | Partial | Partial | Partial | Partial | Partial | Partial | Partial |
+| `panda` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `punto` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `smart` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `taxi` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `van` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `bus` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `vespa` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Partial |
+| `vespaB` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Partial |
+| `apePick` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `apeCrate` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `apeFood` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `apeFrutta` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `apeSfincione` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `carrozza` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Partial |
+| `carrozzaTour` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Partial |
+| `carretto` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Partial |
+| `polizia` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `carab` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `apePol` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `monopattino` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Partial |
+| `teamBus` (traffic) | Partial | Partial | Not implemented | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `parked-panda` (parked) | Partial | Not applicable | Partial | Partial | Partial | Not implemented | Not applicable | Not applicable | Partial | Partial | Not applicable |
+| `parked-punto` (parked) | Partial | Not applicable | Partial | Partial | Partial | Not implemented | Not applicable | Not applicable | Partial | Partial | Not applicable |
+| `parked-smart` (parked) | Partial | Not applicable | Partial | Partial | Partial | Not implemented | Not applicable | Not applicable | Partial | Partial | Not applicable |
+| `parked-van` (parked) | Partial | Not applicable | Partial | Partial | Partial | Not implemented | Not applicable | Not applicable | Partial | Partial | Not applicable |
+| `city-micro` (family) | Partial | Partial | Not verified | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `modern-hatch` (family) | Partial | Partial | Not verified | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `compact-suv` (family) | Partial | Partial | Not verified | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `station-wagon` (family) | Partial | Partial | Not verified | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `urban-coupe` (family) | Partial | Partial | Not verified | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `delivery-minivan` (family) | Partial | Partial | Not verified | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not applicable |
+| `urban-scooter` (two-wheel) | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Not implemented |
+| `sport-scooter` (two-wheel) | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Not implemented |
+| `delivery-scooter` (two-wheel) | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Not implemented |
+| `naked-moto` (two-wheel) | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Not implemented |
+| `sport-moto` (two-wheel) | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Not implemented |
+| `classic-moto` (two-wheel) | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Not implemented |
+| `city-bike` (two-wheel) | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not implemented |
+| `mountain-bike` (two-wheel) | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not implemented |
+| `trekking-bike` (two-wheel) | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Partial | Partial | Partial | Partial | Not implemented |
+| `urban-e-scooter` (two-wheel) | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Not implemented |
+| `commuter-e-scooter` (two-wheel) | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Partial | Partial | Partial | Not implemented | Not implemented |
+
+| Model (representation) | Main color | Component colors | Rim variants | Decals | Commercial liveries | Persistence | Multiplayer | Browser verification |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `calessino` (player) | Partial | Not verified | Partial | Partial | Not applicable | Partial | Not verified | Not verified |
+| `cassone` (player) | Partial | Not verified | Partial | Partial | Not applicable | Partial | Not verified | Not verified |
+| `lapa50` (player) | Partial | Not verified | Partial | Partial | Not applicable | Partial | Not verified | Not verified |
+| `vespa` (player) | Partial | Not verified | Partial | Partial | Not applicable | Partial | Not verified | Not verified |
+| `scooterone` (player) | Partial | Not verified | Partial | Partial | Not applicable | Partial | Not verified | Not verified |
+| `motorino` (player) | Partial | Not verified | Partial | Partial | Not applicable | Partial | Not verified | Not verified |
+| `tascia` (player) | Partial | Not verified | Partial | Partial | Not applicable | Partial | Not verified | Not verified |
+| `sulky` (player) | Partial | Not verified | Partial | Partial | Not applicable | Partial | Not verified | Not verified |
+| `panda` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `punto` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `smart` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `taxi` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `van` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Partial | Partial | Not verified | Not verified |
+| `bus` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `vespa` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `vespaB` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `apePick` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `apeCrate` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `apeFood` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `apeFrutta` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `apeSfincione` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `carrozza` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `carrozzaTour` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `carretto` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `polizia` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `carab` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `apePol` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `monopattino` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `teamBus` (traffic) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `parked-panda` (parked) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `parked-punto` (parked) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `parked-smart` (parked) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `parked-van` (parked) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `city-micro` (family) | Partial | Partial | Partial | Partial | Not applicable | Partial | Not verified | Not verified |
+| `modern-hatch` (family) | Partial | Partial | Partial | Partial | Not applicable | Partial | Not verified | Not verified |
+| `compact-suv` (family) | Partial | Partial | Partial | Partial | Not applicable | Partial | Not verified | Not verified |
+| `station-wagon` (family) | Partial | Partial | Partial | Partial | Not applicable | Partial | Not verified | Not verified |
+| `urban-coupe` (family) | Partial | Partial | Partial | Partial | Not applicable | Partial | Not verified | Not verified |
+| `delivery-minivan` (family) | Partial | Partial | Partial | Partial | Partial | Partial | Not verified | Not verified |
+| `urban-scooter` (two-wheel) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `sport-scooter` (two-wheel) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `delivery-scooter` (two-wheel) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `naked-moto` (two-wheel) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `sport-moto` (two-wheel) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `classic-moto` (two-wheel) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `city-bike` (two-wheel) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `mountain-bike` (two-wheel) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `trekking-bike` (two-wheel) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `urban-e-scooter` (two-wheel) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+| `commuter-e-scooter` (two-wheel) | Partial | Not implemented | Not implemented | Not implemented | Not applicable | Partial | Not verified | Not verified |
+
+
+The two-wheel persistence status is Partial: model and frame color travel through the in-session take and abandoned-record path, and taken procedural props stay removed across tile reloads during the session. Save restoration is not implemented for those taken props. Wheel, steering, pedal and fixed-caliper behavior have constructor-level tests; rider-to-pedal alignment and normal gameplay have not been visually verified. NPC two-wheel traffic and its rider animation are not integrated. A parked two-wheeler's appearance currently carries its frame color; component colors, rim choice, decals, and livery are not established for that path.
+
+The appearance and rim cells for new car families refer to available builder or transfer functionality, not proof that each option is visible in the instanced moving and parked production representations. The **Not verified** parked-family status reflects the need to inspect actual bay selection and tile integration. Source-level existence is not evidence that rare panels, all decals, or commercial liveries render in traffic. Garage cells for non-player representations do not imply that taking a traffic vehicle makes its original appearance fully editable in the Garage.
