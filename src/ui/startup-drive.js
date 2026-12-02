@@ -10,8 +10,8 @@ import { esc } from '../esc.js';
 import { getLang } from '../lang.js';
 import { createScreenGate, sharedResources } from '../resource-manager.js';
 import { cleanName, formatWallet, garage, readName, VEHICLES, writeName, writeOffline } from '../vehicles/garage.js';
-import { actionMarkup, setPressed } from './components.js';
-import { bindNameInput, directionKeys, fitCardZoom, localizeTree, MENU_CHEVRON, MENU_KEYS, moveMenuFocus, startListMarkup, startScreenMarkup, stationSummary, visibleControls, welcomeMarkup } from './menu.js';
+import { actionMarkup, setPressed, setText } from './components.js';
+import { bindNameInput, createWelcomeSummary, directionKeys, fitCardZoom, localizeTree, MENU_CHEVRON, MENU_KEYS, moveMenuFocus, startListMarkup, startScreenMarkup, visibleControls, welcomeMarkup } from './menu.js';
 import { applyStoredSettings, DEFAULT_SETTINGS, OPTS, readSavedSettings, saveSettings, settingChoicesMarkup } from './settings.js';
 
 const LAT0 = 38.11572, LON0 = 13.36126;
@@ -155,6 +155,7 @@ export function openStartupDrive({ host, onBack, onGarage, onLaunch }) {
   const welName = welScreen.querySelector('.pd-welname');
   const welNet = [...welScreen.querySelectorAll('[data-wnet]')];
   const welNote = welScreen.querySelector('.pd-welnote');
+  const updateSummary = createWelcomeSummary(welScreen, { name: welName, readName, garage, vehicles: VEHICLES, stations: STATIONS, formatWallet, setPressed, setText });
   const startBox = startScreen.querySelector('.pd-startlist');
   const listeners = new AbortController();
   const { signal } = listeners;
@@ -186,13 +187,7 @@ export function openStartupDrive({ host, onBack, onGarage, onLaunch }) {
     localizeTree(welScreen, messages, value => value[i], true);
     localizeTree(startScreen, messages, value => value[i], true);
     welName.placeholder = messages.namePh[i];
-    if (document.activeElement !== welName) welName.value = readName();
-    const v = VEHICLES.find(x => x.id === garage.type) || VEHICLES[0];
-    welScreen.querySelector('.pd-welcash b').textContent = formatWallet(garage.cash);
-    welScreen.querySelector('.pd-welveh').textContent = i ? v.name_en : v.name_it;
-    const stn = STATIONS.find(x => x.id === settings.radioStation) || STATIONS[0];
-    for (const b of welScreen.querySelectorAll('.pd-welst3 button')) setPressed(b, b.dataset.st === stn.id);
-    welScreen.querySelector('.pd-welradnote').textContent = stationSummary(stn, i);
+    updateSummary(i, settings.radioStation);
     syncWelNet();
     startMap?.applyLang();
   }

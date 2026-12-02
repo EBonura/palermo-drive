@@ -1,5 +1,5 @@
 ﻿import assert from 'node:assert/strict';
-import { localizeElement, localizeTree, menuMarkup } from '../../src/ui/menu.js';
+import { createWelcomeSummary, localizeElement, localizeTree, menuMarkup } from '../../src/ui/menu.js';
 
 const html = menuMarkup([
   { action: 'drive', label: 'Drive', className: 'drive' },
@@ -47,4 +47,23 @@ assert.equal(plain.textContent, 'Ciao <mondo>');
 const unchanged = writes;
 localizeTree({ querySelectorAll: () => [plain] }, messages, value => value[0]);
 assert.equal(writes, unchanged);
+const name = { value: '' }, summary = { cash: {}, vehicle: {}, note: {} };
+const buttons = [{ dataset: { st: 'one' } }, { dataset: { st: 'two' } }];
+const root = { ownerDocument: { activeElement: null }, querySelector: selector => ({ '.pd-welcash b': summary.cash, '.pd-welveh': summary.vehicle, '.pd-welradnote': summary.note })[selector], querySelectorAll: () => buttons };
+const garage = { type: 'car', cash: 20 };
+const update = createWelcomeSummary(root, { name, readName: () => 'Luigi', garage,
+  vehicles: [{ id: 'car', name_it: 'Auto', name_en: 'Car' }],
+  stations: [{ id: 'one', name: 'Radio', sub: ['A', 'B'], trackCount: 2 }, { id: 'two', name: 'Alt', sub: ['C', 'D'], trackCount: 4 }],
+  formatWallet: value => String(value), setPressed: (button, on) => { button.selected = on; }, setText: (node, text) => { node.textContent = text; } });
+update(0, 'two');
+assert.equal(name.value, 'Luigi');
+assert.equal(summary.vehicle.textContent, 'Auto');
+assert.equal(summary.note.textContent, 'Alt · C · 4 brani');
+assert.deepEqual(buttons.map(button => button.selected), [false, true]);
+root.ownerDocument.activeElement = name; name.value = 'typing'; garage.cash = 30;
+update(1, 'one');
+assert.equal(name.value, 'typing', 'editing is preserved while the name input has focus');
+assert.equal(summary.cash.textContent, '30');
+assert.equal(summary.vehicle.textContent, 'Car');
+assert.equal(summary.note.textContent, 'Radio · B · 2 tracks');
 console.log('Declarative menu tests passed.');

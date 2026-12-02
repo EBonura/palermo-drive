@@ -192,6 +192,23 @@ export function stationSummary(station, langIndex) {
   return `${station.name} · ${station.sub[langIndex]} · ${station.trackCount} ${langIndex ? 'tracks' : 'brani'}`;
 }
 
+export function createWelcomeSummary(root, { name, readName, garage, vehicles, stations, formatWallet, setPressed, setText }) {
+  const cash = root.querySelector('.pd-welcash b'), vehicle = root.querySelector('.pd-welveh');
+  const note = root.querySelector('.pd-welradnote'), buttons = root.querySelectorAll('.pd-welst3 button');
+  return (language, stationId) => {
+    if (root.ownerDocument.activeElement !== name) {
+      const currentName = readName();
+      if (name.value !== currentName) name.value = currentName;
+    }
+    const ride = vehicles.find(item => item.id === garage.type) || vehicles[0];
+    const station = stations.find(item => item.id === stationId) || stations[0];
+    setText(cash, formatWallet(garage.cash));
+    setText(vehicle, language ? ride.name_en : ride.name_it);
+    for (const button of buttons) setPressed(button, button.dataset.st === station.id);
+    setText(note, stationSummary(station, language));
+  };
+}
+
 export function startListMarkup(quarters, spots, { actionMarkup, escape, chevron = MENU_CHEVRON }) {
   const byQuarter = new Map(quarters.map(q => [q.name, []]));
   spots.forEach((spot, index) => byQuarter.get(spot.q)?.push([spot, index]));

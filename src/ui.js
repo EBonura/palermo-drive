@@ -2,7 +2,7 @@ import S from '../assets/ui/menu-messages.json' with { type: 'json' };
 import controlHints from '../assets/ui/control-hints.json' with { type: 'json' };
 import { OPTS, OPT_TABS, LANG_OPT, applyStoredSettings, readSavedSettings, saveSettings,
   settingRowMarkup, settingChoicesMarkup, bindSettingRows } from './ui/settings.js';
-import { directionKeys, garagePanelMarkup, localizeElement, localizeTree, MENU_KEYS, moveMenuFocus, visibleControls, logoSVG, mainMenuMarkup, menuMarkup, MENU_CHEVRON as CHEV, welcomeMarkup, startScreenMarkup, bindNameInput as attachNameInput, fitCardZoom, stationSummary, startListMarkup } from './ui/menu.js';
+import { createWelcomeSummary, directionKeys, garagePanelMarkup, localizeElement, localizeTree, MENU_KEYS, moveMenuFocus, visibleControls, logoSVG, mainMenuMarkup, menuMarkup, MENU_CHEVRON as CHEV, welcomeMarkup, startScreenMarkup, bindNameInput as attachNameInput, fitCardZoom, stationSummary, startListMarkup } from './ui/menu.js';
 import { UI, createElement, setText, setStyle, setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
 import { zoneOutline, trouble, TUNE } from './danger.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
@@ -710,16 +710,11 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
   // The welcome panel always shows all of itself: when its rows are taller than the room it has, the whole panel is zoomed down until they fit (text, switches and Parti together),
   // never scrolled under Parti. Measured after every render and on every resize (the phone turning, the browser bars sliding).
   const welCard = W.querySelector('.pd-wel');
+  const updateWelcomeSummary = createWelcomeSummary(W, { name: welName, readName, garage, vehicles: VEHICLES, stations: STATIONS, formatWallet, setPressed, setText });
   function fitWelcome() { if (cur === 'welcome') fitCardZoom(welCard); }
   addEventListener('pd-viewport', () => setTimeout(fitWelcome, 30));
   function renderWelcome() {
-    const i = lang === 'it' ? 0 : 1, v = VEHICLES.find(x => x.id === garage.type) || VEHICLES[0];
-    if (document.activeElement !== welName) welName.value = readName();
-    W.querySelector('.pd-welcash b').textContent = formatWallet(garage.cash);
-    W.querySelector('.pd-welveh').textContent = i ? v.name_en : v.name_it;
-    const stn = STATIONS.find(x => x.id === st.radioStation) || STATIONS[0];   // the radio switch, and what the station is
-    for (const b of W.querySelectorAll('.pd-welst3 button')) setPressed(b, b.dataset.st === stn.id);
-    W.querySelector('.pd-welradnote').textContent = stationSummary(stn, i);
+    updateWelcomeSummary(lang === 'it' ? 0 : 1, st.radioStation);
     syncWelNet();
   }
 
