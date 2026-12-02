@@ -12,6 +12,13 @@ This audit describes the browser runtime on `feature/gameplay-e-diagnostica` as 
 
 The [consolidation measurements](PERFORMANCE-BASELINE.md#consolidation-phase-2) record scope, byte counts and paired checks.
 
+## Small-asset authoring
+
+- Fence panel style, paint dimensions and guardrail rows belong to the fence profile. The shared panel factory supplies both streamed instances and Inspector previews and reuses two geometry layouts across five styles. [Fence profile](../../assets/definitions/infrastructure/fence-profile.json) [Panel builder](../../src/fence-panels.js)
+- The vegetation entries contain growth recipes, including the forest LODs. Props, the world streamer and the Inspector share the cached geometry from the existing vegetation builder. [Urban plants](../../assets/definitions/vegetation/trees.json) [Forest LODs](../../assets/definitions/vegetation/distribution.json)
+- The garage catalog owns accessory assemblies and mount requirements. The player rig picks eligible recipes for the selected vehicle and keeps the existing garage save identifiers. The Officina catalog entry feeds the indexed `Bake` path for its fixtures and furnishings. [Garage catalog](../../assets/definitions/vehicles/garage-catalog.json) [Officina furnishings](../../assets/definitions/props/officina-furnishings.json)
+- Mission food vendor entries own the static cart and kiosk geometry, materials and footprints. The mission lifecycle owns NPCs, dialogue, payment and opening hours. Both gameplay and the Inspector use the vendor builder. [Vendor catalog](../../assets/definitions/commerce/food-vendors.json) [Vendor builder](../../src/food-vendors.js)
+
 ## Boot and composition
 
 ```mermaid

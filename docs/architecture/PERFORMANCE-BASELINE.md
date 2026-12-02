@@ -118,6 +118,59 @@ Production version `216d117164` is 5,702,499 app bytes raw and 1,933,112 gzipped
 
 The focused Chromium probe found an intermittent base-pixel difference in `zen_stair` at mip levels 0–2 on the accelerated worker route. Pure software and both page fallbacks matched. Two repeated paired runs matched the complete GPU atlas on both revisions. The controlled per-layer baseline comparison also matched all 239 layers. The probe now visits fallback layers in production index order. An experiment to force the stairwell through the page fallback produced the same intermittent hash, so the production routing remains shared.
 
+## Small-asset migration
+
+The comparison revision is `2cce509`. The initial catalog had 84 prop definitions, 13 collectibles and 34 components. It already contained ordinary benches, bins, planters, lighting, market and beach furniture, waste, road signs and representative architectural components. This pass migrated 51 models, variants or scene groups across five families. The 14 garage groups can be inspected separately and contribute to one baked gameplay mesh. Monuments, large landmarks and geographic data were outside this pass.
+
+| Family | Models or groups migrated | Production change and equivalence |
+| --- | ---: | --- |
+| Fence and guardrail panels | 5 | Four dedicated paint routines became slat, lattice and beam treatments. One geometry builder replaced the duplicated mesh writers. Ordered canvas commands, UVs, normals, batched positions and collision thresholds match. Both arms build five textures and materials and two shared geometries. |
+| Vegetation | 8 | Five dedicated plant constructors were retired. Two stone pines, two bare planes, urban and forest Aleppo pine, bitter orange and oleander use the common trunk, branching, canopy and decoration builder. Eight pre-existing recipes moved from the standalone crown file to the compiled catalog. All 19 urban buffers and three forest LODs, collider values, cache identity and species selection match. A build of all 22 models retains 1,238,112 attribute bytes in both arms. |
+| Vehicle accessories | 20 | The common accessory builder replaces the hard-coded option branches for spoilers, exhausts, roof fittings, rack loads, luggage, windscreens and speakers. It shares the existing player rig bake and keeps mount, mirror and applicability rules. All 490 rig fingerprints match. Chrome rendered all 20 variants and verified applicability across the eight rigs. |
+| Mission food carts and kiosks | 4 | Recipe-backed indexed primitives replace the original grill and kiosk geometry blocks. Stigghiola, pollanche, granita and cornetti keep child order, mesh and instance buffers, text painting, collision bounds, seller placement and RNG draws. Explicit Three.js allocations for a four-model cold build fell from 388 to 340. |
+| Officina furnishings | 14 | The room's existing `Bake` renderer replaces the dedicated `buildProps` block. Tyre stacks and drums share reusable assemblies. The 161 primitives generate the same indexed geometry, color and UV buffers by day and night. Gameplay uses one furnishings draw with 7,636 vertices and 6,240 triangles. Concatenated Inspector groups match the gameplay buffers. |
+
+The component benchmarks measure cold builds. All timing ranges overlap across the tested arms. Fence panel medians were 78.28 and 83.26 ms for 1,000 families per batch across nine pairs. Vegetation medians were 158.54 and 161.94 ms for ten complete sets across 19 pairs. Median paired change was +8.73 ms. Vendor medians were 4.119 and 4.508 ms for four models across 90 pairs, with median paired change −0.026 ms. Officina medians were 354.11 and 340.91 ms in nine pairs of 80 room bakes. The allocation and render counts above are direct measurements.
+
+| Source or build metric | `2cce509` | Small assets | Change |
+| --- | ---: | ---: | ---: |
+| Tracked runtime-scope JavaScript files | 323 | 326 | +3 |
+| Physical lines | 89,436 | 89,830 | +394 |
+| JavaScript bytes | 6,912,307 | 6,917,408 | +5,101 |
+| Syntax tokens | 1,910,322 | 1,908,499 | −1,823 |
+| Decisions | 35,845 | 36,029 | +184 |
+| Functions | 11,400 | 11,482 | +82 |
+| Classes | 28 | 28 | 0 |
+| Dependency sites | 1,315 | 1,324 | +9 |
+| Catalog definitions | 241 | 243 | +2 |
+| Production app bytes | 5,702,499 | 5,736,890 | +34,391 |
+| Production app bytes, gzip level 9 | 1,933,112 | 1,941,827 | +8,715 |
+
+The source scope excludes the generated catalog and Inspector code as in the earlier tables. The vendor builder, fence renderer and Officina schema account for the three new modules. The existing vehicle model source fell by 4,076 bytes. Mission vendor runtime code fell by 2,358 bytes including the moved builder. The registry, schema and fence profile files grew by 23,184 bytes. The remaining changed JavaScript shrank by 18,083 bytes. Authored JSON grew by a net 43,146 bytes after removing the 6,203-byte standalone vegetation crown file. The combined authored JavaScript and JSON grew by 48,247 bytes in this scope. Cumulatively since `311a09f`, the branch has seven fewer JavaScript files and 44,250 fewer JavaScript bytes. The local constructor consolidation has yet to produce an overall source or size reduction for the small-asset pass.
+
+The four active roadwork models remain in the indexed world-space renderer. Their terrain-dependent width, localized directional UVs, explicit normals and night-only lamp buffer need a parity-preserving route before migration. Other candidates include the delivery parcel, Ganci counter and its sign, small event speaker displays and workshop decoration textures. The five palm variants and the ficus keep their procedural frond and root growth. [Roadwork models](../../src/job-roadworks.js) [Delivery parcel](../../src/job-delivery.js) [Ganci stop](../../src/friend-stops.js) [Event speakers](../../src/event-rave.js) [Workshop textures](../../src/vehicles/garage-officina.js)
+
+Production version `d8d84b7408` retained all 241 existing catalog IDs. All 51 compiled landmark entry hashes match the comparison revision. Core and all 1,123 world files match by relative path and SHA-256. The full JavaScript runner passed with `--browser`, including the Asset Inspector, gameplay data, streamed walking and the two production signage tests. The dependency audit scanned 571 modules and reported zero eager cycles, potential cycles or violations. The Python runner passed 87 cases and skipped the optional `osmium` case.
+
+### Desktop comparison
+
+Two production pairs used fresh Chrome processes on the same Windows and Iris Xe host. The order was baseline, candidate, candidate, baseline. Each run used fixed resolution, high graphics, noon, clear weather, vsync and a local gzip server. Each 1.8 s static scene collected 12 valid full-renderer GPU samples.
+
+| Metric | Baseline 1 → Candidate 1 | Baseline 2 → Candidate 2 |
+| --- | ---: | ---: |
+| Startup to ready | 15.36 → 15.11 s | 14.50 → 13.72 s |
+| JS heap at ready | 131.4 → 159.9 MiB | 145.0 → 131.2 MiB |
+| Quattro Canti CPU render submit p50 | 9.2 → 9.4 ms | 8.1 → 8.0 ms |
+| Quattro Canti GPU render p50 | 8.99 → 8.07 ms | 9.50 → 8.14 ms |
+| Quattro Canti frame p95 | 16.9 → 16.9 ms | 33.3 → 33.2 ms |
+| Quattro Canti JS heap after sampling | 109.5 → 104.4 MiB | 103.4 → 99.8 MiB |
+| Mondello CPU render submit p50 | 10.2 → 4.8 ms | 6.4 → 10.8 ms |
+| Mondello GPU render p50 | 24.24 → 19.10 ms | 17.54 → 16.30 ms |
+| Mondello frame p95 | 50.1 → 33.4 ms | 33.4 → 49.9 ms |
+| Mondello JS heap after sampling | 141.1 → 145.5 MiB | 155.7 → 142.0 MiB |
+
+Quattro Canti submitted similar renderer triangle counts in both pairs, from 732,076 to 752,210 at p50. Mondello counts shifted with streaming, especially in the second pair, from 1,840,374 to 1,010,344. Startup was shorter and Quattro Canti GPU time fell in both samples. CPU, Mondello frame time and heap at ready varied. These observations cover the desktop sessions and V8 heap. They do not measure physical process memory or mobile GPU behavior.
+
 ## Instrumentation already available
 
 | Scope | Existing probe | Interpretation |
