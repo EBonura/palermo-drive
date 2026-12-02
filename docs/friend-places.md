@@ -11,7 +11,7 @@ treat as the stigghiola (0.8 on top of what you have, even past full, then 50 s)
 
 | Branch | Source | How sure |
 |---|---|---|
-| Via Cala 120 | gancisicilianfood.it (the shop's own page) | the street (OSM "Via della Cala") yes; the place along it is a guess, the house number is not on the map |
+| Via Cala 120 | gancisicilianfood.it (the shop's own page); position from the TripAdvisor listing (schema.org 38.12001, 13.3664, read 2 Dec 2026) and a local friend ("nella curva") | the stand is on the west kerb of Via della Cala, 0.4 m from the listing point, shop front against the building line |
 | Via Francesco Crispi 104 | gancisicilianfood.it | same |
 | Largo Salvatore Caronia Roberti, Addaura | gancisicilianfood.it | the square is not in OSM; the bus stop named after it is (Nominatim 38.19089, 13.34428, Lungomare Cristoforo Colombo): fair |
 | Via Brunelleschi 66 | gancisicilianfood.it | the street is "Via Filippo Brunelleschi", Inserra (the only one in Palermo itself); the place along it is a guess |
