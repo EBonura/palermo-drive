@@ -1,5 +1,5 @@
 ﻿import STATIONS from '../../assets/audio/radio-stations.json' with { type: 'json' };
-import { setPressed } from './components.js';
+import { setPressed, setText } from './components.js';
 
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -80,14 +80,16 @@ export function bindSettingRows(root, options, getValue) {
         if (el.buttons) for (const button of el.buttons) setPressed(button, String(button.dataset.v) === String(value));
         else {
           const text = o.fmt(value);
-          if (el.slider.type === 'range') el.slider.value = String(value);
-          else {
-            const fraction = (value - o.min) / (o.max - o.min);
-            el.slider.style.setProperty('--slider-fraction', String(fraction));
-            el.slider.setAttribute('aria-valuenow', value);
+          if (el.slider.type === 'range') {
+            if (el.slider.value !== String(value)) el.slider.value = String(value);
           }
-          el.value.textContent = text;
-          el.slider.setAttribute('aria-valuetext', text);
+          else {
+            const fraction = String((value - o.min) / (o.max - o.min));
+            if (el.slider.style.getPropertyValue('--slider-fraction') !== fraction) el.slider.style.setProperty('--slider-fraction', fraction);
+            if (el.slider.getAttribute('aria-valuenow') !== String(value)) el.slider.setAttribute('aria-valuenow', value);
+          }
+          setText(el.value, text);
+          if (el.slider.getAttribute('aria-valuetext') !== text) el.slider.setAttribute('aria-valuetext', text);
         }
       }
     }
