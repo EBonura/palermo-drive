@@ -40,14 +40,18 @@ function installTileShim() {
     if (!RE.test(url)) return orig(input, init);
     return orig(url.replace(/\.json(\?[^#]*)?(#.*)?$/, '.bin'), init).then(async r => {
       if (!r.ok) return r;
+      const signal = init?.signal;
+      if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
       const it = decodeSteps(new Uint8Array(await r.arrayBuffer()), 1.5);
       let obj;
       // a piece per frame while the game is running; all at once while a loading screen or a transition covers it (world.hurry)
       for (;;) {
+        if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
         const step = it.next();
         if (step.done) { obj = step.value; break; }
         if (window.__pdHurry && !window.__pdHurry()) await waitForDecodeFrame();
       }
+      if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
       return { ok: true, status: 200, statusText: 'OK', url: r.url, headers: r.headers, redirected: false, type: r.type,
         json: () => Promise.resolve(obj), text: () => Promise.resolve(JSON.stringify(obj)), clone() { return this; } };
     });

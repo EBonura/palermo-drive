@@ -288,11 +288,50 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // ---------- manifest and far terrain ----------
   const far = { chunks: new Map(), hidden: new Set(), holeVer: 0 };
   let hills = null, hillsVer = -1;
+  let unloading = false, prefetchKey = null, queuedPrefetch = null;
   const url = p => new URL(CFG.base + p, document.baseURI).href;
   // The opaque 2D picker uses the manifest, while a covered spawn or context rebuild still needs the city.
-  const scenerySuspended = () => isViewHidden?.() && world.hurry !== true && !tele;
+  const scenerySuspended = () => unloading || (isViewHidden?.() && world.hurry !== true && !tele);
+
+  function abortTileFetch(t) {
+    if (!t?.fetchCtrl) return;
+    const ctrl = t.fetchCtrl;
+    t.fetchCtrl = null;
+    ctrl.abort();
+  }
+  function cancelPrefetch() {
+    queuedPrefetch = null;
+    if (prefetchKey === null) return;
+    const key = prefetchKey;
+    prefetchKey = null;
+    const t = tiles.get(key);
+    if (!t || t.want > 0) return;
+    const idx = pending.indexOf(t);
+    if (idx >= 0) {
+      pending.splice(idx, 1);
+      t.fetchP = null;
+      const res = t.fetchRes; t.fetchRes = null; res?.();
+    }
+    abortTileFetch(t);
+  }
+  function abortAllFetches() {
+    unloading = true;
+    queuedPrefetch = null;
+    prefetchKey = null;
+    while (pending.length) {
+      const t = pending.pop();
+      t.fetchP = null;
+      const res = t.fetchRes; t.fetchRes = null; res?.();
+    }
+    for (const t of tiles.values()) abortTileFetch(t);
+  }
+  if (typeof addEventListener === 'function') {
+    addEventListener('pagehide', abortAllFetches);
+    addEventListener('beforeunload', abortAllFetches);
+  }
 
   fetch(url('manifest.json')).then(r => r.json()).then(m => {
+    if (unloading) return;
     M = m;
     farM = gridSampler(M.far);
     hooks.bounds = [M.bbox[0], M.bbox[1], M.bbox[2], M.bbox[3]];
@@ -301,7 +340,12 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     landPoly = boundedRing(M.land);
     landPoly.islands = (M.islands || []).map(pairs);
     world.manifest = M;
-  }).catch(e => console.error('[world] manifest failed', e));
+    if (queuedPrefetch) {
+      const target = queuedPrefetch;
+      queuedPrefetch = null;
+      prefetchDestinationTile(target.x, target.z);
+    }
+  }).catch(e => { if (!unloading) console.error('[world] manifest failed', e); });
 
   function startScenery() {
     initTrams({ raised: (x, z) => raised(x, z), scene: root });   // after hooks.fall: the trams wrap it
@@ -1222,9 +1266,15 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     return t.fetchP;
   }
   function pump(destination) {
+    if (unloading) return;
     if (!destination) {
       if (scenerySuspended()) return;
-      for (let i = pending.length - 1; i >= 0; i--) if (pending[i].want === 0) { const t = pending[i]; pending.splice(i, 1); t.fetchP = null; t.fetchRes(); }
+      for (let i = pending.length - 1; i >= 0; i--) {
+        if (pending[i].want === 0 && pending[i].k !== prefetchKey) {
+          const t = pending[i]; pending.splice(i, 1); t.fetchP = null;
+          const res = t.fetchRes; t.fetchRes = null; res?.();
+        }
+      }
     }
     while (inflight < CFG.conc && pending.length) {
       let bi = 0;
@@ -1235,8 +1285,11 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         for (let i = 1; i < pending.length; i++) if (pending[i].pd < pending[bi].pd) bi = i;
       }
       const t = pending.splice(bi, 1)[0]; inflight++;
+      const ctrl = new AbortController();
+      t.fetchCtrl = ctrl;
       // (the production build serves the .bin twin through a fetch shim, tools/build/runtime/loader.js: always go through r.json())
-      fetch(url('tiles/' + t.id + '.json')).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); stat.bytes += +r.headers.get('content-length') || 0; return r.json(); }).then(d => {
+      fetch(url('tiles/' + t.id + '.json'), { signal: ctrl.signal }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); stat.bytes += +r.headers.get('content-length') || 0; return r.json(); }).then(d => {
+        if (unloading || ctrl.signal.aborted || t.dead) return;
         // Verified paved parking joins the existing street geometry and surface masks.
         if (d.signage?.asphalt?.length && d.streets) {
           d.streets.asphalt = (d.streets.asphalt || []).concat(d.signage.asphalt);
@@ -1244,20 +1297,37 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         t.data = d; stat.fetched++;
         dropTwins(d);   // before anything is built from it
         applyDistrictHeights(d); // low and full detail agree on storeys, no height pop on LOD swap
-        if (destination && !t.want) stash(t);
+        if (!t.want) stash(t);
         else prepareTile(t);
-      }).catch(e => { if (!destination || t.want) t.failed = true; stat.errors++; console.warn('[world] tile', t.id, e); })
-        .finally(() => { inflight--; t.fetchP = null; t.fetchRes(); pump(); });
+      }).catch(e => {
+        if (unloading || ctrl.signal.aborted || e?.name === 'AbortError') return;
+        if (!destination || t.want) t.failed = true;
+        stat.errors++; console.warn('[world] tile', t.id, e);
+      }).finally(() => {
+        if (t.fetchCtrl === ctrl) t.fetchCtrl = null;
+        if (prefetchKey === t.k) prefetchKey = null;
+        inflight--; t.fetchP = null;
+        const res = t.fetchRes; t.fetchRes = null; res?.();
+        if (!unloading && !scenerySuspended()) pump();
+      });
       if (destination) return;
     }
   }
   function prefetchDestinationTile(x, z) {
-    if (farCity || !scenerySuspended() || inflight >= CFG.conc) return;
+    if (unloading || farCity || !scenerySuspended()) return;
+    if (!M) { queuedPrefetch = { x, z }; return; }
+    queuedPrefetch = null;
     const i = Math.floor(x / T), j = Math.floor(z / T);
-    if (!M?.tiles[i + '_' + j]) return;
+    if (!M.tiles[i + '_' + j]) return;
     const k = nk(i, j), existing = tiles.get(k);
-    if (cache.has(k) || existing?.data || existing?.fetchP || existing?.lod || existing?.failed) return;
+    if (prefetchKey !== null && prefetchKey !== k) cancelPrefetch();
+    if (cache.has(k) || existing?.data || existing?.fetchP || existing?.lod || existing?.failed) {
+      if (existing?.fetchP) prefetchKey = k;
+      return;
+    }
+    if (inflight >= CFG.conc) return;
     const tile = getTile(i, j);
+    prefetchKey = k;
     // Let the selected tile use a normal fetch slot while the covered teleport is pending.
     fetchTile(tile);
     pump(tile);
@@ -1610,7 +1680,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     // The tiles round one that gets full detail get low detail whatever the budget says: its border is built from their ground and their data (neighbourGround). Settled, the budget gives them that
     // anyway, being the nearest; while the first screen loads it could refuse one for a moment, and what the border came out as hung on that moment.
     for (const t of list) if (t.want === 2) for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const n = (di || dj) && tiles.get(nk(t.i + di, t.j + dj)); if (n && n.want === 0 && inKeys.has(n.k)) { n.want = 1; est += estimate(n, 1) - estimate(n, 0); } }
-    for (const t of tiles.values()) ensureTask(t);
+    for (const t of tiles.values()) {
+      if (t.want === 0 && t.k !== prefetchKey) abortTileFetch(t);
+      ensureTask(t);
+    }
     maskKick();
     ensureFarTask(fx, fz); ensureLmTask();
     world.estTris = est;
@@ -1811,6 +1884,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     driveReadyAt,
     tileData(i, j) { const k = nk(i, j), t = tiles.get(k); return (t && t.data) || cache.get(k) || null; },
     prefetchDestinationTile,
+    cancelPrefetch,
     focusDriveAt(x, z) {
       if (!earlyDrive || tele === earlyDrive) return;
       earlyDrive.x = x; earlyDrive.z = z;

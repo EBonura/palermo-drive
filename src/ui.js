@@ -503,6 +503,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
           await garageFrames(2);
           menuFirstDrive = false;
         } catch (error) {
+          if (world) { world.hurry = false; world.cancelPrefetch?.(); }
           game.titleCam = flyCam;
           go('start', { back: true });
           console.warn('[startup] start point not ready:', error);
