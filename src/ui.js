@@ -2,7 +2,7 @@ import S from '../assets/ui/menu-messages.json' with { type: 'json' };
 import controlHints from '../assets/ui/control-hints.json' with { type: 'json' };
 import { OPTS, OPT_TABS, LANG_OPT, applyStoredSettings, readSavedSettings, saveSettings,
   settingRowMarkup, settingChoicesMarkup, bindSettingRows } from './ui/settings.js';
-import { logoSVG, mainMenuMarkup, menuMarkup } from './ui/menu.js';
+import { logoSVG, mainMenuMarkup, menuMarkup, MENU_CHEVRON as CHEV } from './ui/menu.js';
 import { UI, setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
 // game.state: 'title' | 'play' | 'pause'; call game.start(), game.pause(), game.resume(). 'pause' is the side menu: the simulation is stopped, the
@@ -52,7 +52,6 @@ const YT_A = `<a class="pd-bbtn pd-byt" data-nav href="#" target="_blank" rel="n
 const ICON_STATION = '<svg viewBox="0 0 24 24"><path d="M12 12.5V21"/><circle cx="12" cy="10" r="2"/><path d="M8.5 6.5a5 5 0 0 0 0 7M15.5 6.5a5 5 0 0 1 0 7M5.6 3.6a9 9 0 0 0 0 12.8M18.4 3.6a9 9 0 0 1 0 12.8"/></svg>';   // another station
 const ICON_FULL = '<svg viewBox="0 0 48 48"><path d="M8 18V8h10M30 8h10v10M40 30v10H30M18 40H8V30" /></svg>';
 const ICON_EXIT = '<svg viewBox="0 0 48 48"><path d="M18 8v10H8M40 18H30V8M30 40V30h10M8 30h10v10" /></svg>';
-const CHEV = '<svg class="pd-chev" viewBox="0 0 12 18"><path d="M2 2l8 7-8 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 // ---------------------------------------------------------------------------------------------
 // credits.md -> html (assets/CREDITS.md is written by the driving agent and read at runtime)
@@ -628,7 +627,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
     {   // the station switch in Options: the line under it is about the chosen station, in the language shown, with IN ONDA while it is the one playing
       const stn = STATIONS.find(x => x.id === st.radioStation) || STATIONS[0];   // the chosen one, by the setting (the radio may still be on its way to it)
       const d = screens.options.querySelector('.pd-stdesc'), air = screens.options.querySelector('.pd-stair');
-      if (d) d.textContent = `${stn.name} · ${stn.sub[i]} · ${stn.tracks.length} ${i ? 'tracks' : 'brani'}`;
+      if (d) d.textContent = `${stn.name} · ${stn.sub[i]} · ${stn.trackCount} ${i ? 'tracks' : 'brani'}`;
       if (air) air.hidden = !(v && v.station === stn.id && playing);
     }
   }
@@ -755,7 +754,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
     W.querySelector('.pd-welveh').textContent = i ? v.name_en : v.name_it;
     const stn = STATIONS.find(x => x.id === st.radioStation) || STATIONS[0];   // the radio switch, and what the station is
     for (const b of W.querySelectorAll('.pd-welst3 button')) setPressed(b, b.dataset.st === stn.id);
-    W.querySelector('.pd-welradnote').textContent = `${stn.name} · ${stn.sub[i]} · ${stn.tracks.length} ${i ? 'tracks' : 'brani'}`;
+    W.querySelector('.pd-welradnote').textContent = `${stn.name} · ${stn.sub[i]} · ${stn.trackCount} ${i ? 'tracks' : 'brani'}`;
     syncWelNet();
   }
 
