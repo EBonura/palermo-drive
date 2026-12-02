@@ -60,18 +60,15 @@ export function timedRouteCard(label, title, sub, target, left, limit, lowAt = 4
   return card;
 }
 
-// A result panel is data: controllers keep the pay, timing and outcome decisions.
-export const resultCard = (title, rows = [], link = null) => ({ title, rows, link });
-
 export function showRaceResult(state, label, finished, T, hud) {
   const { place, prize, t } = state;
   const title = finished ? T(place + '° posto!', 'Place ' + place + '!') : T('Tempo scaduto', 'Time is up');
   const time = finished ? formatClock(t, true) : '';
   state.hudO = { frac: null, target: null, label, title, sub: '', time };
-  hud.result(resultCard(title, [
+  hud.result(title, [
     [T('Tempo', 'Time'), time || '-'],
     [prize > 0 ? T('Premio', 'Prize') : T('Niente premio, ritenta', 'No prize, try again'), prize > 0 ? '€ ' + prize : '', true],
-  ]), 5.5, prize > 0 ? 'cash' : 'fail');
+  ], 5.5, prize > 0 ? 'cash' : 'fail');
   if (finished && place === 1) hud.burst();
 }
 

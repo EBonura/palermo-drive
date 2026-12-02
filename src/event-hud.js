@@ -1,5 +1,5 @@
 // The overlay of the free-roam events (src/missions.js and its event-*.js modules, src/races.js): one small card at the top centre of two or three short lines (what it is and the time, what to do with its count, the place or distance, and a thin progress bar along its bottom edge), a big countdown, short lines one at a time and a results panel. They stand in the HUD's zones (src/hud.js).
-// createEventHud({ camera, car, groundY }) -> { set(o), clear(), count(big, sub), toast(text, sub, neg), result(card, secs), burst(), update(dt) }
+// createEventHud({ camera, car, groundY }) -> { set(o), clear(), count(big, sub), toast(text, sub, neg), result(title, rows, secs, tone, link), burst(), update(dt) }
 //   set({ label, title, sub, time (string), low (bool), frac (0..1 or null), target ({x, z} for the arrow at the edge of the screen or null), ledger ([text or { t, neg }, ...]) })   neg: drawn red
 //   While there is a target that is behind the camera or off the screen, an arrow at the edge of the screen points the way to it, with the distance (.ev-edge).
 import { randomBetween } from './rng.js';
@@ -94,21 +94,21 @@ export function createEventHud({ camera, car, groundY }) {
       else { clearTimeout(lineTimer); lineTimer = setTimeout(nextLine, Math.max(0, LINE_MIN - (performance.now() - live.t))); }
     },
     // the card's sound: a card that stays under four seconds is a failure (every event's "too late" card), a longer one is the pay; `tone` says it outright ('cash' | 'fail' | '')
-    result(card, secs, tone) {
+    result(title, rows, secs, tone, linkData) {
       sfx(tone ?? (secs < 4 ? 'fail' : 'cash'));
-      const nodes = [createElement('h3', '', String(card.title))];
-      for (const row of card.rows) {
+      const nodes = [createElement('h3', '', String(title))];
+      for (const row of rows) {
         if (!row) continue;
         const [label, value, total, negative] = row, el = createElement('div', total ? 'row tot' : 'row');
         el.appendChild(createElement('span', '', String(label)));
         if (value !== undefined) el.appendChild(createElement('span', negative ? 'neg' : '', String(value)));
         nodes.push(el);
       }
-      if (card.link) {
+      if (linkData) {
         try {
-          const url = new URL(card.link.href);
+          const url = new URL(linkData.href);
           if (url.protocol === 'https:') {
-            const el = createElement('div', 'row'), link = createElement('a', 'ev-result-channel', card.link.text);
+            const el = createElement('div', 'row'), link = createElement('a', 'ev-result-channel', linkData.text);
             link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer'; el.appendChild(link); nodes.push(el);
           }
         } catch { /* Invalid links are omitted. */ }

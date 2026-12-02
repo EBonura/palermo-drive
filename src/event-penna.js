@@ -11,7 +11,6 @@
 // Every ending puts the slot on a COOL second cooldown, so passing the theatre again does not start it at once. The brothers walk back to the kerb and go when the lapa is far.
 // The text is Palermitan written by an agent (PENNA_LINES and CALL.penna in assets/missions/lines.json, and the T(...) calls below): drafts for the owner to correct.
 // createPennaEvents(X) -> { start(slot), update(dt), tick(dt), stop(), active(), state }   tick(dt) runs every frame, event or not (the brothers going home)
-import { resultCard } from './hud.js';
 import { randomBetween, randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import { garage } from './vehicles/garage.js';
@@ -103,20 +102,20 @@ export function createPennaEvents(X) {
     if (best && bd < 70) say(randomChoice(PL.escaped), X.charHead(best.id), 0.1);
     for (const b of e.bros) { const i = pedestrians.info(b.id); if (i) pedestrians.walkTo(b.id, i.x, i.z, 1); }   // they stop where they are, out of breath
     hud.toast(T('Scappasti!', 'You got away!'), T('A pinna arresta a iddi', 'They keep their pen'));
-    hud.result(resultCard(T('Scappasti!', 'You got away!'), [
+    hud.result(T('Scappasti!', 'You got away!'), [
       [PENNA_TITLE, T('a mani vacanti', 'empty-handed')],
       [T('Purtafogghiu', 'Wallet'), eur(garage.cash), true, garage.cash < 0],
-    ]), CARD_T);
+    ], CARD_T);
     hud.burst();
     e.endT = CARD_T;
   }
 
   function card(what, took, head) {
     const c = garage.cash;
-    hud.result(resultCard(head || PENNA_TITLE, [
+    hud.result(head || PENNA_TITLE, [
       [what, eur(-took), false, true],
       [T('Purtafogghiu', 'Wallet'), eur(c), true, c < 0],
-    ]), CARD_T);
+    ], CARD_T);
   }
 
   // a brother runs: straight at the lapa while he sees it, else along the crumbs of its track

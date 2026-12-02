@@ -11,7 +11,7 @@ import { createMissionSlot } from './event-calls.js';
 import { showMissionTarget, hideMissionTarget } from './route-guide.js';
 import { randomChoice } from './rng.js';
 import { WANDERER_NAME } from './wanderer.js';
-import { missionDistance, resultCard } from './hud.js';
+import { missionDistance } from './hud.js';
 import { createMissionEngine } from './mission-engine.js';
 import { farePrice, fareTip } from './event-fares.js';
 import profile from '../assets/missions/job-wanderer.json' with { type: 'json' };
@@ -172,11 +172,11 @@ export default function setup(X) {
     pedestrians.detach(r.id); r.homed = true; X.wanderer.give(true);
     say(tx(HOME[0]), head(r.id), 0.5); say(tx(HOME[1]), head(r.id), 4.2);
     r.ok = true; r.drop = DROP_T;
-    hud.result(resultCard(WANDERER_NAME, [
+    hud.result(WANDERER_NAME, [
       [tx(L.base), eur(r.base)],
       [tx(L.bonus), `+ ${eur(r.bonus)}`],
       [tx(L.total), eur(r.total), true],
-    ], { href: CHANNEL, text: `▶ ${tx(L.channel)}` }), DROP_T);
+    ], DROP_T, undefined, { href: CHANNEL, text: `▶ ${tx(L.channel)}` });
     if (r.bonus >= r.base * 0.25) hud.burst();
   }
 }

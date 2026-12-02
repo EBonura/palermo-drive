@@ -1,7 +1,7 @@
 // Food and pub hunts share pickup, return and cleanup. Rave leaves reuse the pickups before a timed hand-off.
 import { randomChoice } from './rng.js';
 import * as THREE from 'three';
-import { formatClock, resultCard } from './hud.js';
+import { formatClock } from './hud.js';
 import { buildCollectible, FOOD_ART } from './item-art.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 import missionLines from '../assets/missions/lines.json' with { type: 'json' };
@@ -157,19 +157,19 @@ function createReturnHunt(X, isPub) {
   function finish(ok) {
     e.phase = 'done'; e.thanks = 5.5; X.setPhase('done'); X.guide.off();
     home.show(false); X.dropMarker(e.homeMarker); e.homeMarker = null;
-    if (!ok) { hud.result(resultCard(T('Nianti ri puaittari', 'Nothing to bring back')), 3); e.pay = 0; return; }
+    if (!ok) { hud.result(T('Nianti ri puaittari', 'Nothing to bring back'), [], 3); e.pay = 0; return; }
     const rate = isPub ? e.E.pay : food.payPerItem, allItemsBonus = isPub ? e.E.bonus : food.allItemsBonus;
     const base = Math.round(e.got * rate * PAY_X * 2) / 2, bonus = e.got >= e.total ? allItemsBonus * PAY_X : 0;
     const total = base + bonus; e.pay = total;
     X.addFare(total, 'food');
     say(isPub ? randomChoice(e.E.thanks) : randomChoice(FOOD.thanks)[0], callerHead, 0.6);
     if (isPub) X.pubs?.cheer(e.venue);
-    hud.result(resultCard(isPub ? e.venue.def.name : e.slot.name, [
+    hud.result(isPub ? e.venue.def.name : e.slot.name, [
       [`${isPub ? T('Puaittati narrè', 'Brought back') : T('Attruvati', 'Found')} ${iname(e.item)}`, `${e.got} / ${e.total}`],
       [T('Paga', 'Pay'), eur(base)],
       bonus && [T('Tutti quanti!', 'All of them!'), `+ ${eur(bonus)}`],
       [T('Totale', 'Total'), eur(total), true],
-    ]), 4.2);
+    ], 4.2);
     hud.burst();
   }
 

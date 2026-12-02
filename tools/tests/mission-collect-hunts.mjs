@@ -26,7 +26,7 @@ const arrayHash = value => hash(Buffer.from(value.buffer, value.byteOffset, valu
 
 // Normalize structured result data to the independently captured legacy markup
 // so the original trace fingerprints still cover all visible text and rows.
-function legacyResult({ title, rows }) {
+function legacyResult(title, rows) {
   const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const indent = rows.length > 1 ? '\n      ' : '';
   return `<h3>${escape(title)}</h3>` + rows.map(row => {
@@ -67,7 +67,7 @@ function scenario(family, intent, language, key) {
       walkTo: (...args) => record('walkTo', ...args), face: (...args) => record('face', ...args), setBounce: (...args) => record('bounce', ...args),
       remove: id => { actors.delete(id); record('removeActor', id); },
     },
-    hud: Object.fromEntries(['set', 'toast', 'result', 'burst'].map(key => [key, (...args) => record(key, ...(key === 'result' ? [legacyResult(args[0]), ...args.slice(1)] : args))])),
+    hud: Object.fromEntries(['set', 'toast', 'result', 'burst'].map(key => [key, (...args) => record(key, ...(key === 'result' ? [legacyResult(args[0], args[1]), ...args.slice(2)] : args))])),
     say: (line, point, delay) => record('say', line, point(), delay),
     addMarker: (...args) => { const marker = ++markerId; activeMarkers.add(marker); record('addMarker', marker, ...args); return marker; },
     dropMarker: marker => { activeMarkers.delete(marker); record('dropMarker', marker); },

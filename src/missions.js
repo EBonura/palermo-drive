@@ -19,7 +19,6 @@
 // Test links: ?event=food:benny | fare:qc | urgent:u-stadio | race:olimpo | penna:massimo puts the lapa at that event (add &auto to accept at once; race:corse forces night).
 // Speech uses env.shout (src/shouts.js). Lines live in assets/missions/lines.json (review copy: lines.md).
 import { createFoodVendorBuilder } from './food-vendors.js';
-import { resultCard } from './hud.js';
 import { randomBetween, randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import { lifeFor } from './shouts.js';
@@ -725,7 +724,7 @@ function build(env) {
   function failEvent() {   // too far for too long: the card, a short pause, then the event is over like any failed one
     const ev = S.ev; if (!ev || ev.failT > 0) return;
     ev.failT = 3.6; leash.t = LEASH_T; leash.out = false; hud.leash(false); aim.on = false; S.phase = 'done';
-    hud.result(resultCard(T('Finiu a missioni', 'Mission over'), [[T("Ma runni stai iennu? Cos’inutili!", 'Where are you going? You useless thing!')]]), 3.2);
+    hud.result(T('Finiu a missioni', 'Mission over'), [[T("Ma runni stai iennu? Cos’inutili!", 'Where are you going? You useless thing!')]], 3.2);
     say(randomChoice(LEASH_LINES), driverPos, 0.2); raves.leashed(); horns.leashed(); dumps.leashed();   // a friend riding along (src/event-rave.js) gets out
   }
   const LEASH_LINES = [['Unni stai iennu?! Era ri dda banna!', 'Where are you going?! It was somewhere else!'], ['Vabbè, lassamu piaiddiri. Un mi puazzu firari i nuddu.', 'Fine, I give up. You cannot count on anyone.']];

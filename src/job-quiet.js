@@ -1,6 +1,5 @@
 import { createMissionSlot } from './event-calls.js';
 import { showMissionTarget, hideMissionTarget } from './route-guide.js';
-import { resultCard } from './hud.js';
 import { createTimedJob } from './mission-engine.js';
 // The quiet job (a job module of the director, docs/missions-director.md): the owner's stealth mission. By night, in the worst quarters, carry something to a point inside the quarter
 // without waking it: go slowly and make no noise. Instant offer (nobody to meet: it starts when the call is answered).
@@ -98,10 +97,10 @@ export default function setup(X) {
   function result(e, ok, reason, hold) {
     hideMissionTarget(X); X.aim(0, 0, false);
     if (ok) {
-      hud.result(resultCard(T('Cunsignata, un s?arruspigghi? nuddu', 'Delivered, nobody woke up'), [[e.area || '', ''], [T('Picciuli', 'Pay'), eur(e.pay), true]]), hold);
+      hud.result(T('Cunsignata, un s?arruspigghi? nuddu', 'Delivered, nobody woke up'), [[e.area || '', ''], [T('Picciuli', 'Pay'), eur(e.pay), true]], hold);
       hud.burst();
-    } else if (reason === 'noise') hud.result(resultCard(T('U quaittiari s?arruspigghi?!', 'The quarter woke up!'), [[T('Truappu scrusciu. Scappa!', 'Too much noise. Run!'), '']]), hold);
-    else hud.result(resultCard(T('Truappu taiddu', 'Too late'), [[T('Gaetano un paga', 'Gaetano does not pay'), '']]), hold);
+    } else if (reason === 'noise') hud.result(T('U quaittiari s?arruspigghi?!', 'The quarter woke up!'), [[T('Truappu scrusciu. Scappa!', 'Too much noise. Run!'), '']], hold);
+    else hud.result(T('Truappu taiddu', 'Too late'), [[T('Gaetano un paga', 'Gaetano does not pay'), '']], hold);
   }
 
   function advance(e, dt) {

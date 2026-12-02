@@ -12,7 +12,7 @@
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
-import { formatClock, missionDistance, resultCard } from './hud.js';
+import { formatClock, missionDistance } from './hud.js';
 import { createMissionEngine } from './mission-engine.js';
 import { deliveryParcel } from './item-art.js';
 import { JOBS, KIND_COLOR, createMissionSlot } from './event-calls.js';
@@ -191,14 +191,14 @@ export default function setup(X) {
     r.marker = hideMissionTarget(X, r.marker); X.guide.off(); X.aim(0, 0, false);
     if (!ok) {
       r.mesh.visible = false;
-      hud.result(resultCard(tx(L.late), [[tx(L.cold)]]), 3);
+      hud.result(tx(L.late), [[tx(L.cold)]], 3);
       return;
     }
     const bonus = r.bonus, total = r.total;
     r.mesh.visible = false;
     const d = r.dest, sp = X.sideSpot({ x: d.x, z: d.z, dx: d.dx, dz: d.dz, w: d.w }, d.w / 2 + 1.5);   // the customer waits on the kerb and takes the parcel
     if (sp) { r.customer = pedestrians.spawnScripted(randomChoice(['suit', 'suit2', 'signora', 'ragazzo', 'shopper', 'nonno']), sp.x, sp.z); if (r.customer >= 0) { pedestrians.face(r.customer, car.x, car.z); say(tx(randomChoice(THANKS)), X.charHead(r.customer), 0.4); } }
-    hud.result(resultCard(d.name, [[tx(L.base), eur(r.base)], [tx(L.bonus), '+ ' + eur(bonus)], [tx(L.total), eur(total), true]]), 4.2);
+    hud.result(d.name, [[tx(L.base), eur(r.base)], [tx(L.bonus), '+ ' + eur(bonus)], [tx(L.total), eur(total), true]], 4.2);
     if (bonus >= r.base * 0.5) hud.burst();
   }
 }

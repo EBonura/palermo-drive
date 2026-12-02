@@ -1,5 +1,4 @@
 import { createMissionSlot } from './event-calls.js';
-import { resultCard } from './hud.js';
 import { createTimedJob } from './mission-engine.js';
 // The hit job (a job module of the director, docs/missions-director.md): a shady character rings and wants N people knocked over in a time limit. "Prendi tot persone di petto."
 // Nobody to meet, so the offer is instant: it starts the moment the call is answered, wherever the lapa is. The count is the police's own 'pd-chaos' of kind 'knock' (src/police.js
@@ -61,9 +60,9 @@ export default function setup(X) {
 
   function result(e, ok, _reason, hold) {
     if (ok) {
-      hud.result(resultCard(T('Fattu!', 'Done!'), [[T('Cristiani nterra', 'People down'), e.n], [T('Picciuli', 'Pay'), eur(e.pay), true]]), hold);
+      hud.result(T('Fattu!', 'Done!'), [[T('Cristiani nterra', 'People down'), e.n], [T('Picciuli', 'Pay'), eur(e.pay), true]], hold);
       hud.burst();
-    } else hud.result(resultCard(T('Truappu lientu', 'Too slow'), [[T('Cristiani nterra', 'People down'), `${e.got} / ${e.n}`], [T('Nino un paga', 'Nino does not pay'), '']]), hold);
+    } else hud.result(T('Truappu lientu', 'Too slow'), [[T('Cristiani nterra', 'People down'), `${e.got} / ${e.n}`], [T('Nino un paga', 'Nino does not pay'), '']], hold);
   }
 
   X.kinds.hit = {
