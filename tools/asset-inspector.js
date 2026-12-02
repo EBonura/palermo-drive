@@ -10,7 +10,7 @@ import { createFurnitureCatalog, createFurnitureMaterial } from '../src/props/st
 import { treeDetail } from '../src/tree-detail.js';
 import { registerParkedVehicles } from '../src/props/parked-vehicles.js';
 import { buildBusPreviewGeometry, busGlassGeometry, buildParkedModels, makeMaterial as makeParkedMaterial } from '../assets/traffic/models.js';
-import { buildRuntimePreview } from './asset-inspector-runtime.js';
+import { accessoryPreviewOptions, buildRuntimePreview } from './asset-inspector-runtime.js';
 import { APPEARANCE_DATA, generateVehicleAppearance, attachDecalToTarget } from '../src/vehicles/appearance-engine.js';
 
 const el = id => document.getElementById(id);
@@ -79,7 +79,6 @@ const profileSummaries = {
   commerce: asset => asset.brands ? asset.brands.length + ' supermarket signs' : asset.parts.length + ' pub front parts',
   collectible: asset => asset.parts.length + ' collectible parts',
   marine: asset => Object.keys(asset.models).length + ' fleet models',
-  fence: asset => asset.panelStyles.length + ' panel models',
 };
 const inspectable = entries.filter(({ definition }) =>
   definition.category === 'prop' || definition.category === 'component' || definition.category === 'parked'
@@ -443,8 +442,10 @@ function resolveProfile(asset) {
   if (!asset.profile || !asset.parameters) return asset;
   return resolveModel(asset, asset.parameters, (field, message) => { throw new Error(field + ': ' + message); });
 }
+let accessoryVariants = new Map();
+const selectedAccessory = () => accessoryVariants.get(variant.value);
 const selectedAsset = () => catalog.registry.get(select.value,
-  select.value === 'public-traffic-bodies' ? undefined : variant.value || undefined);
+  select.value === 'public-traffic-bodies' || selectedAccessory() ? undefined : variant.value || undefined);
 function showBusPreview(source, key, color) {
   busPreviewGeometry ||= buildBusPreviewGeometry();
   busPreviewGlass ||= busGlassGeometry();
@@ -486,6 +487,7 @@ function show() {
   const { source } = inspectable.find(entry => entry.definition.id === select.value);
   const authoring = editedAsset ?? selectedAsset();
   const asset = resolveProfile(authoring);
+  const accessory = selectedAccessory();
   el('architecture-parameters').hidden = !(asset.category === 'component' && asset.profile);
   el('profile').value = authoring.profile ? JSON.stringify(authoring.profile, null, 2) : '';
   el('parameter-fields').hidden = !authoring.parameters;
@@ -514,10 +516,11 @@ function show() {
   const physicalModel = asset.category === 'prop' || asset.category === 'parked';
   el('bounds').disabled = !physicalModel && !component;
   el('colliders').disabled = !physicalModel || asset.collider === null;
-  el('definition').textContent = JSON.stringify(asset, null, 2);
-  if (['package', 'player-vehicle-rig', 'pub-front', 'collectible-mesh', 'marine-fleet', 'fence-profile'].includes(asset.generator)) {
+  el('definition').textContent = JSON.stringify(accessory?.recipe ?? asset, null, 2);
+  if (['package', 'player-vehicle-rig', 'pub-front', 'collectible-mesh', 'marine-fleet', 'fence-profile',
+    'species-distribution', 'food-vendor', 'garage-bake-assembly'].includes(asset.generator)) {
     metadata.textContent = 'Building runtime preview';
-    buildRuntimePreview(asset).then(result => {
+    buildRuntimePreview(asset, accessory ? { parts: accessory.parts } : undefined).then(result => {
       if (version !== displayVersion) {
         result.dispose();
         return;
@@ -671,7 +674,9 @@ function show() {
 function selectAsset() {
   editedAsset = undefined;
   const { definition } = inspectable.find(entry => entry.definition.id === select.value);
+  accessoryVariants = new Map(accessoryPreviewOptions(definition).map(accessory => [accessory.id, accessory]));
   variant.replaceChildren(new Option('Base', ''), ...Object.keys(definition.variants ?? {}).map(id => new Option(id, id)),
+    ...Array.from(accessoryVariants.values(), accessory => new Option(accessory.label, accessory.id)),
     ...(definition.id === 'public-traffic-bodies' ? busPalette.map(([name, color]) => new Option(name, color)) : []));
   variant.disabled = variant.options.length < 2;
   show();
@@ -702,7 +707,7 @@ el('architecture-parameters').addEventListener('reset', event => {
   show();
 });
 el('export').addEventListener('click', () => {
-  const asset = resolveProfile(editedAsset ?? selectedAsset());
+  const asset = selectedAccessory()?.recipe ?? resolveProfile(editedAsset ?? selectedAsset());
   const url = URL.createObjectURL(new Blob([JSON.stringify([asset], null, 2) + '\n'], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;

@@ -1,6 +1,22 @@
 import * as THREE from 'three';
 import { entries } from '../src/engine/assets/compiled.js';
 import { getPlayerDrivingTuning } from '../src/vehicles/vehicle-tuning.js';
+import { accessoryProfiles, partById, partOpts } from '../src/vehicles/garage.js';
+
+export function accessoryPreviewOptions(definition) {
+  if (definition.generator !== 'player-vehicle-rig') return [];
+  return Object.entries(accessoryProfiles.parts).flatMap(([part, recipes]) =>
+    partOpts(part, definition.vehicle).flatMap(option => {
+      const recipe = recipes[option.id];
+      if (!recipe || !definition.anchors[recipe.anchor]) return [];
+      return [{
+        id: `accessory-${part}-${option.id}`,
+        label: partById(part).name_en + ' · ' + option.name_en,
+        parts: { [part]: option.id },
+        recipe,
+      }];
+    }));
+}
 
 function vehicleAnchors({ seats = [], exh = [], tails = [], ...anchors }) {
   const points = {};
@@ -29,9 +45,28 @@ function snapshotObject(object, name, anchors = {}, labels = new Map()) {
   };
 }
 
-export async function buildRuntimePreview(definition) {
+export async function buildRuntimePreview(definition, look) {
   // The actual runtime builders depend on core's terrain interface. The inspector supplies level terrain.
   window.PALERMO_DATA ??= { bounds: [0, 0, 0, 0] };
+  if (definition.generator === 'species-distribution') {
+    const [{ vegetationGeometry }, { treeDetail }] = await Promise.all([
+      import('../src/props/vegetation-geometry.js'), import('../src/tree-detail.js'),
+    ]);
+    const material = treeDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }));
+    const root = new THREE.Group();
+    let edge = 0;
+    for (const profile of definition.forests) {
+      const geometry = vegetationGeometry(THREE, profile);
+      geometry.computeBoundingBox();
+      const model = new THREE.Mesh(geometry, material);
+      model.name = profile.key;
+      model.position.x = edge - geometry.boundingBox.min.x;
+      edge = model.position.x + geometry.boundingBox.max.x + 1;
+      root.add(model);
+    }
+    root.updateMatrixWorld(true);
+    return { root, tree: snapshotObject(root, definition.id), walls: [], dispose: () => material.dispose() };
+  }
   if (definition.generator === 'fence-profile') {
     const { buildFencePanels } = await import('../src/fence-panels.js');
     const panels = buildFencePanels(THREE, definition);
@@ -91,9 +126,22 @@ export async function buildRuntimePreview(definition) {
     root.updateMatrixWorld(true);
     return { root, tree: snapshotObject(root, definition.id), dispose: () => front.dispose(), walls: [] };
   }
+  if (definition.generator === 'food-vendor') {
+    const { previewFoodVendors } = await import('../src/food-vendors.js');
+    const result = previewFoodVendors(definition);
+    return { ...result, tree: snapshotObject(result.root, definition.id) };
+  }
+  if (definition.generator === 'garage-bake-assembly') {
+    const [{ previewOfficinaFurnishings }, { disposeTree }] = await Promise.all([
+      import('../src/vehicles/garage-officina.js'), import('../src/vehicles/garage-kit.js'),
+    ]);
+    const root = previewOfficinaFurnishings(definition);
+    root.updateMatrixWorld(true);
+    return { root, tree: snapshotObject(root, definition.id), walls: [], dispose: () => disposeTree(root) };
+  }
   if (definition.generator === 'player-vehicle-rig') {
     const { previewPlayerVehicleRig } = await import('../src/vehicles/vehicle-models.js');
-    const rig = previewPlayerVehicleRig(definition);
+    const rig = previewPlayerVehicleRig(definition, look);
     rig.root.updateMatrixWorld(true);
     const { classic } = getPlayerDrivingTuning(entries);
     const { R, AXLE } = { ...classic.base, ...classic.presets[definition.vehicle] };

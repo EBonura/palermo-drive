@@ -58,7 +58,13 @@ try {
   assert.match(await page.$eval('#metadata', element => element.textContent), /14 facade styles \| 5 palettes/);
   assert.equal(await page.$eval('#bounds', element => element.disabled), true);
   await page.select('#asset', 'fence-profile');
-  assert.match(await page.$eval('#metadata', element => element.textContent), /13 wall types \| 5 panel styles/);
+  await page.waitForFunction(() => /fence-profile \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
+  const panels = await page.$$eval('#component option', options => options.map(option => option.textContent.trim()));
+  assert.deepEqual(panels.slice(2), ['railing', 'wooden', 'mesh', 'wbeam', 'wbeam2']);
+  await page.select('#asset', 'palermo-species');
+  await page.waitForFunction(() => /palermo-species \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
+  const forestModels = await page.$$eval('#component option', options => options.map(option => option.textContent.trim()));
+  for (const id of ['aleppo_lo', 'stone_lo', 'holm_lo']) assert.ok(forestModels.includes(id));
   await page.select('#asset', 'landmark-footprints');
   assert.match(await page.$eval('#metadata', element => element.textContent), /172 footprints \| 3 parametric churches/);
   await page.select('#asset', 'public-traffic-bodies');
@@ -90,6 +96,11 @@ try {
     assert.equal(await page.$eval('#colliders', element => element.disabled), true);
     assert.equal(await page.$$eval('#component option', options => options.length), meshCount + 2);
   }
+  await page.select('#asset', 'mission-food-vendors');
+  await page.waitForFunction(() => /mission-food-vendors \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
+  assert.match(await page.$eval('#metadata', element => element.textContent), /16 collision segments/);
+  const vendors = await page.$$eval('#component option', options => options.map(option => option.textContent.trim()));
+  for (const name of ['stigghiola', 'pollanche', 'granita', 'cornetti']) assert.ok(vendors.includes(name));
   for (const id of ['collectible-pizzette', 'collectible-leaf']) {
     await page.select('#asset', id);
     await page.waitForFunction(id => document.querySelector('#metadata').textContent.includes(id + ' | '), {}, id);
@@ -183,12 +194,24 @@ try {
   assert.match(await page.$eval('#metadata', element => element.textContent), /2 collision circles/);
   assert.ok(await page.$eval('#component', element =>
     [...element.options].some(option => option.textContent.trim().startsWith('Front wheel'))));
+  const baseVespa = await page.$eval('#metadata', element => element.textContent);
+  await page.select('#variant', 'accessory-screen-alto');
+  await page.waitForFunction(() => /player-rig-vespa:accessory-screen-alto \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
+  assert.equal(JSON.parse(await page.$eval('#definition', element => element.textContent)).anchor, 'screen');
+  const tallScreenVespa = await page.$eval('#metadata', element => element.textContent);
+  assert.ok(Number(tallScreenVespa.match(/(\d+) vertices/)[1]) > Number(baseVespa.match(/(\d+) vertices/)[1]));
   await page.select('#asset', 'marine-fleet');
   await page.waitForFunction(() => /marine-fleet \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
   const fleetModels = await page.$$eval('#component option', options => options.map(option => option.textContent.trim()));
   for (const kind of ['gozzo', 'yacht', 'ferry', 'buoy']) assert.ok(fleetModels.includes(kind));
   await page.select('#asset', 'player-rig-vespa');
   await page.waitForFunction(() => /player-rig-vespa \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
+  await page.select('#asset', 'officina-furnishings');
+  await page.waitForFunction(() => /officina-furnishings \| [1-9]\d* vertices/.test(document.querySelector('#metadata').textContent));
+  const furnishings = await page.$$eval('#component option', options => options.slice(2).map(option => option.textContent.trim()));
+  assert.equal(furnishings.length, 14);
+  assert.deepEqual(furnishings.slice(0, 3), ['workbench', 'bench-accessories', 'pegboard-tools']);
+  assert.equal(furnishings.at(-1), 'fluorescent-housings');
   assert.deepEqual(errors, []);
   console.log('Asset Inspector renders the catalog and exposes geometry and collision data.');
 } finally {
