@@ -16,7 +16,7 @@
 // close) are built before the rest of the ring, and visiblePending() counts what those tiles and the far city chunks in view still need,
 // so the loading screen and the start transition lift as soon as the view is complete instead of waiting for the whole ring.
 import * as THREE from 'three';
-import { D, hooks, groundY, inNear, boundedRing, pairs, signedArea, inPoly, canvasTex, weld, SegmentBuckets } from './core.js';
+import { D, hooks, groundY, inNear, boundedRing, pairs, resamplePolyline, signedArea, inPoly, canvasTex, weld, SegmentBuckets } from './core.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, HIST_R0, HIST_R1 } from './streets.js';
 import * as workPool from './work-pool.js';
 import { PALETTE, PV_C, PV_M, inFlat, orthophotoTint, paveField, roadField, sampleField, smooth, terrainPalette, terrainVertices } from './terrain-task.js';
@@ -813,8 +813,12 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const d = t.data;
     const roofs = t.roofs = new Map(), tops = new Map();   // roofs: cell -> records; tops: building id -> highest roof
     const addRing = (flat, top) => {
-      const p = pairs(flat);
-      for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], seg = [a[0], a[1], b[0], b[1]]; seg.top = top; wallGrid.addSeg(t.k, seg, a[0], a[1], b[0], b[1]); }
+      for (let i = 0; i < flat.length; i += 2) {
+        const j = (i + 2) % flat.length;
+        const seg = [flat[i], flat[i + 1], flat[j], flat[j + 1]];
+        seg.top = top;
+        wallGrid.addSeg(t.k, seg, ...seg);
+      }
     };
     // city landmarks may swap a footprint's walls for their own (the stadium's gate, the Politeama railing)
     const lms = cityIn(t).concat(CENTRO_LANDMARKS.filter(l => Math.floor(l.x / T) === t.i && Math.floor(l.z / T) === t.j)), drop = new Set(lms.flatMap(l => l.dropWalls || []));   // (the centro landmarks only bring walls: their models are built by lmJob)
@@ -832,11 +836,11 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     for (const l of lms) { let top = -1e9; for (const id of l.dropWalls || []) top = Math.max(top, tops.get(id) ?? -1e9); for (const w of l.walls || []) { w.top = top > -1e9 ? top : groundY(w[0], w[1]) + 25; wallGrid.addSeg(t.k, w, w[0], w[1], w[2], w[3]); } }
     for (const r of d.roads) {
-      const p = pairs(r.p);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1];
-        if (r.n) nameGrid.addSeg(t.k, [a[0], a[1], b[0], b[1], r.n, r.w], a[0], a[1], b[0], b[1]);
-        if (DRIVABLE.has(r.k) || r.k === 'track') { const v = [a[0], a[1], Math.atan2(b[0] - a[0], b[1] - a[1])]; v.t = t.k; roadVerts.push(v); }
+      const p = r.p, spawnable = DRIVABLE.has(r.k) || r.k === 'track';
+      for (let i = 2; i < p.length; i += 2) {
+        const ax = p[i - 2], az = p[i - 1], bx = p[i], bz = p[i + 1];
+        if (r.n) nameGrid.addSeg(t.k, [ax, az, bx, bz, r.n, r.w], ax, az, bx, bz);
+        if (spawnable) { const v = [ax, az, Math.atan2(bx - ax, bz - az)]; v.t = t.k; roadVerts.push(v); }
       }
       if (sliceOver()) yield;
     }
@@ -1064,9 +1068,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const out = [[], []].map(() => ({ P: [], N: [], Cc: [], UV: [], I: [] })), MS = [GROUND_TEX.verge.metres, GROUND_TEX.asphalt.metres];   // 0 earth, 1 the paved mouths
     const hard = (x, z, tx, tz) => maskAt(x, z, 'hard') === true || maskAt(x + tz * 2.5, z - tx * 2.5, 'hard') === true || maskAt(x - tz * 2.5, z + tx * 2.5, 'hard') === true;
     for (const r of roads) {
-      const q = pairs(r.p), hw = Math.max(r.w || 3.5, 2.2) * 0.34;
-      const p = [q[0]];   // resampled every MOUTH_STEP m, keeping the corners
-      for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / MOUTH_STEP)); for (let k = 1; k <= n; k++) p.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
+      const p = resamplePolyline(r.p, MOUTH_STEP), hw = Math.max(r.w || 3.5, 2.2) * 0.34;
       const tan = [], hd = [], arc = [0];
       for (let i = 0; i < p.length; i++) {
         const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)];
@@ -1143,13 +1145,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const wooded = (x, z) => { for (const a of areas) if (a.p > 0 && x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inPoly(a.pts, x, z)) return true; return false; };
     for (const r of d.roads || []) {
       if (r.k !== 'tertiary' && r.k !== 'secondary' && r.k !== 'primary' && r.k !== 'unclassified' && r.k !== 'residential' && r.k !== 'service') continue;
-      const rp = pairs(r.p), half = (r.w || 6) / 2;
-      for (let i = 0; i < rp.length - 1; i++) {
-        const a = rp[i], b = rp[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 1) continue;
+      const p = r.p, half = (r.w || 6) / 2;
+      for (let i = 2; i < p.length; i += 2) {
+        const ax = p[i - 2], az = p[i - 1], dx = p[i] - ax, dz = p[i + 1] - az;
+        const L = Math.hypot(dx, dz); if (L < 1) continue;
         const nx = -dz / L, nz = dx / L;
-        for (let qd = hash2(a[0], a[1]) * 7; qd < L; qd += 6.8 + hash2(a[0] + qd, a[1]) * 2.6) {
+        for (let qd = hash2(ax, az) * 7; qd < L; qd += 6.8 + hash2(ax + qd, az) * 2.6) {
           for (const sd of [-1, 1]) {
-            const off = half + 2.2 + hash2(qd * 1.7 + sd, a[1] * 0.3) * 2.6, x = a[0] + dx * qd / L + nx * sd * off, z = a[1] + dz * qd / L + nz * sd * off;
+            const off = half + 2.2 + hash2(qd * 1.7 + sd, az * 0.3) * 2.6, x = ax + dx * qd / L + nx * sd * off, z = az + dz * qd / L + nz * sd * off;
             if (x < t.i * T || x >= (t.i + 1) * T || z < t.j * T || z >= (t.j + 1) * T || !wooded(x, z)) continue;
             if (maskAt(x, z, 'hard') === true || inBld(x, z) || treeCleared(x, z) || nTrees() >= MAX) continue;
             const u = hash2(x * 0.7 + 3.3, z * 1.3 - 8.1), kind = HOLM_SHARE[zoneAt(x, z, '', 1e9)] && u < 0.62 ? (hash2(x * 1.9 + 5.1, z * 0.6 - 2.7) < 0.5 ? 'holm' : 'holm_b') : u < (STONE_SHARE[zoneAt(x, z, '', 1e9)] ?? 0.08) + 0.3 ? 'stone' : 'aleppo', s = (kind.startsWith('holm') ? 1.5 : 1.15) + hash2(x + 1.9, z + 4.2) * 0.45;
