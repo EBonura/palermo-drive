@@ -357,8 +357,15 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     hills = createHills({ root, url: new URL('assets/world/hills.bin', document.baseURI).href, mat: getLowMats().far, farM, colour: hillColour, free: m => freeAfterUpload(m, true) }); hills.load();
     farCity = createFarCity({ root, F: M.far, T, nk, url: new URL('assets/world/far.bin', document.baseURI).href, mat: getLowMats().roof, free: m => freeAfterUpload(m, true) });
     farCity.load().then(() => { wantedTimer = 99; }); // the budget needs the far triangle counts
-    // warm the facade atlas in slices while the first tiles download; yield to guard terrain during earlyDrive
-    const warm = warmBuildings(); tasks.push({ t: { pd: earlyDrive ? 5e3 : -1 }, gen: warm, wait: null, name: 'atlas' });
+    // warm the facade atlas in slices while the first tiles download; during earlyDrive wait until the cover lifts so guard terrain and colliders finish first
+    const warm = (function* () {
+      while (earlyDrive) {
+        if (!earlyDriveGateP) earlyDriveGateP = new Promise(res => { earlyDriveGateGo = res; });
+        yield earlyDriveGateP;
+      }
+      yield* warmBuildings();
+    })();
+    tasks.push({ t: { pd: earlyDrive ? 5e3 : -1 }, gen: warm, wait: null, name: 'atlas' });
     wantedTimer = 99;
   }
 
@@ -1564,6 +1571,13 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       earlyDriveTiles.set(t, record);
       updateEarlyDriveTile(t, record);
     }
+    // During an early-drive spawn, yield full-detail buildings/trees/landmarks until the
+    // cover lifts so every guard tile reaches driveReady and prop colliders finish first.
+    while (earlyDrive && t.want === 2) {
+      if (!earlyDriveGateP) earlyDriveGateP = new Promise(res => { earlyDriveGateGo = res; });
+      yield earlyDriveGateP;
+    }
+    if (t.want < 2) return;
     t.stage = 'tram'; { const tg = buildTram(t.data.tram, t.k); if (tg) yield* place(t, 'tram', tg); }
     t.stage = 'tracks'; { const tr = yield* buildTracks(t); if (tr) yield* place(t, 'tracks', tr); }
     if (t.want < 2) return;
@@ -1650,8 +1664,11 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       notifyTile(driveFns, 'drop', t);
     }
   }
+  let earlyDriveGateP = null, earlyDriveGateGo = null;
+  const earlyDriveKick = () => { if (earlyDriveGateGo) { const go = earlyDriveGateGo; earlyDriveGateP = earlyDriveGateGo = null; go(); } };
   function closeEarlyDrive(cancel) {
     earlyDrive = null; wantedTimer = 99;
+    earlyDriveKick();
     for (const [t, record] of earlyDriveTiles) if (cancel || !record.started) dropEarlyDrive(t);
   }
   function driveReadyAt(x, z, radius = CFG.guard) {
@@ -1797,7 +1814,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (t.top < 0) t.top = Math.max(farM(t.cx, t.cz), farM(t.cx - 250, t.cz - 250), farM(t.cx + 250, t.cz - 250), farM(t.cx - 250, t.cz + 250), farM(t.cx + 250, t.cz + 250)) + 80;
       if (!distancesReady) t.d = rectDist(focus.x, focus.z, t.i, t.j);
       t.vis = t.d < CFG.viewNear || seenBox(t.i * T, t.j * T, (t.i + 1) * T, (t.j + 1) * T, t.top);
-      t.pd = t.vis ? t.d : t.d + 1e4;
+      t.pd = (earlyDrive && t.want === 2 && !t.driveReady ? -1e4 : 0) + (t.vis ? t.d : t.d + 1e4);
     }
     if (farTask && !farTask.done) farTask.t.pd = farMissing > 0 ? 4e3 : 5e4; // the far chunks in view go before the tiles out of view
   }

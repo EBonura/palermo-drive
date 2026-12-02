@@ -255,7 +255,7 @@ export function* rasterMaskIter(layers, aoi, k) {
     items.push([poly, a, b, c, d]);
   }
   yield;
-  if (!rmCv) { rmCv = document.createElement('canvas'); rmCv.width = TS; rmCv.height = RM_BAND; rmG = rmCv.getContext('2d'); }   // GPU canvas on purpose: same rasteriser (and edge pixels) as the old whole-map canvas
+  if (!rmCv) { rmCv = document.createElement('canvas'); rmCv.width = TS; rmCv.height = RM_BAND; rmG = rmCv.getContext('2d', { willReadFrequently: true }); }
   const g = rmG;
   for (let ty = 0; ty < H; ty += RM_BAND) for (let tx = 0; tx < W; tx += TS) {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, TS, RM_BAND); g.fillStyle = '#fff';

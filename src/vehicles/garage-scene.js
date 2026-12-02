@@ -7,6 +7,7 @@
 // GARAGES is the list of places. A new garage is one entry: an id, names, an unlock rule and a builder (see src/garage-officina.js for what the
 // builder returns). Only the officina exists so far. available() / select(id) are the stubs the unlock screen will use.
 import { clamp } from '../math.js';
+import { sharedResources } from '../resource-manager.js';
 import { vp } from '../viewport.js';
 import * as THREE from 'three';
 import { garage } from './garage.js';
@@ -20,7 +21,11 @@ export const GARAGES = [
 ];
 export const availableGarages = () => GARAGES.filter(d => d.unlock(garage));
 export async function prepareGarageRoom() {
-  buildOfficina ??= (await import('./garage-officina.js')).buildOfficina;
+  const [, mod] = await Promise.all([
+    sharedResources.ensureFeatureStyles('garage'),
+    buildOfficina ? null : import('./garage-officina.js'),
+  ]);
+  if (mod) buildOfficina = mod.buildOfficina;
 }
 
 const Q = new URLSearchParams(location.search);   // test links: ?garage=officina  ?gfix (no turning, no sway)  ?gnight / ?gday

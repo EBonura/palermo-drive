@@ -5,7 +5,6 @@ import { OPTS, OPT_TABS, LANG_OPT, applyStoredSettings, readSavedSettings, saveS
 import { directionKeys, garagePanelMarkup, MENU_KEYS, moveMenuFocus, visibleControls, logoSVG, mainMenuMarkup, menuMarkup, MENU_CHEVRON as CHEV, welcomeMarkup, startScreenMarkup } from './ui/menu.js';
 import { UI, setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
 import { zoneOutline, trouble, TUNE } from './danger.js';
-import { sharedResources } from './resource-manager.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
 // game.state: 'title' | 'play' | 'pause'; call game.start(), game.pause(), game.resume(). 'pause' is the side menu: the simulation is stopped, the
 // world keeps drawing behind the panel so option changes show at once. Menu to game, game to menu and a new start point all go through
@@ -382,7 +381,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
   function enterTurntable(screen) {
     if (busy) return; busy = true; gesture();
     if (screen === 'welcome') welPick = null;   // every visit from the title starts on Online
-    transition(async () => { await Promise.all([sharedResources.ensureFeatureStyles('garage'), prepareGarageRoom()]); go(screen, { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
+    transition(async () => { await prepareGarageRoom(); go(screen, { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
   }
   function leaveWelcome() {
     if (busy) return; busy = true;
@@ -1249,7 +1248,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
     })();
   } else {
     if (game.state !== 'play' && (want === 'garage' || want === 'welcome')) {
-      try { await Promise.all([sharedResources.ensureFeatureStyles('garage'), prepareGarageRoom()]); }
+      try { await prepareGarageRoom(); }
       catch (error) { console.error('[garage] room not loaded', error); want = 'menu'; }
     }
     if (game.state === 'play') {

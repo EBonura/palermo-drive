@@ -247,7 +247,27 @@ mustReplace(/<script src="src\/loading-tips\.js" defer><\/script>/, MENU_FIRST ?
 let pageScript = `<script type="module" src="js/${appName}"></script>`;
 if (MENU_FIRST) {
   const name = path.basename(res.outputFiles.find(file => /^startup\..+\.js$/.test(path.basename(file.path))).path);
-  pageScript = `<template id="pd-game-preloads">${binaryPreloads.join('')}</template>\n<script type="module" src="js/${name}" data-game-entry="js/${appName}" data-loading-tips="js/${tipsName}"></script>`;
+  // Preload app, main chunk, and their static shared chunks in parallel with core.bin once the player starts a game.
+  const outKeys = Object.keys(res.metafile.outputs);
+  const appMetaKey = outKeys.find(k => path.basename(k) === appName);
+  const preloadChunks = new Set([appName]);
+  const visited = new Set();
+  const collectStatic = key => {
+    if (!key || visited.has(key)) return;
+    visited.add(key);
+    const info = res.metafile.outputs[key];
+    if (!info) return;
+    for (const imp of info.imports || []) {
+      const base = path.basename(imp.path);
+      if (imp.kind === 'import-statement' || (key === appMetaKey && /^chunk-main-/.test(base))) {
+        preloadChunks.add(base);
+        collectStatic(imp.path);
+      }
+    }
+  };
+  collectStatic(appMetaKey);
+  const jsPreloads = [...preloadChunks].map(f => `<link rel="modulepreload" href="js/${f}">`).join('');
+  pageScript = `<template id="pd-game-preloads">${binaryPreloads.join('')}${jsPreloads}</template>\n<script type="module" src="js/${name}" data-game-entry="js/${appName}" data-loading-tips="js/${tipsName}"></script>`;
 }
 html = html.replace('</body>', `${pageScript}\n</body>`);
 // minify the inline splash script

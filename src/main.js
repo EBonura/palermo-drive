@@ -1206,8 +1206,10 @@ function frame(now) {
   world?.update(dt, camera); // stream tiles around the camera
   if (game.starting && game.noRender) propsApi.pump?.(camera);
   clouds.update(dt); // after dayNight.update (it reads the lights and may thicken the fog inside a cloud) and once the camera is placed (the puffs face it and are sorted from it)
-  updateHud(dt);
-  minimap.draw(dt);
+  if (!game.noRender && game.state !== 'title') {
+    updateHud(dt);
+    minimap.draw(dt);
+  }
   groundGuide?.update(dt);
   if (loadingUp && LOAD_DRAW_MS > 0 && !(pendingBootStart && !game.noRender)) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) { propsApi.pump?.(camera); return; } loadDrawn = tn; }
   if (!game.noRender) {

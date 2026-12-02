@@ -2,7 +2,6 @@ import '../audio-recover.js';
 import { getGameRenderer, watchGlContext } from '../glcontext.js';
 import { setupGamepad } from '../gamepad.js';
 import { getLang } from '../lang.js';
-import { sharedResources } from '../resource-manager.js';
 import { transition } from '../transition.js';
 import { garagePanelMarkup, MENU_KEYS, moveMenuFocus, visibleControls } from '../ui/menu.js';
 import { readSavedSettings } from '../ui/settings.js';
@@ -13,7 +12,7 @@ import { getPlayerVehicleAudio } from './vehicle-audio.js';
 import { buildVehicleModel } from './vehicle-models.js';
 
 export async function createGarageEntry({ host, button, onBack }) {
-  await Promise.all([sharedResources.ensureFeatureStyles('garage'), prepareGarageRoom()]);
+  await prepareGarageRoom();
   const renderer = getGameRenderer();
   watchGlContext(renderer.domElement);
   const audio = getPlayerVehicleAudio();

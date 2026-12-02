@@ -144,7 +144,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
   // (three reads over 8 ms) and says itself when a 2D canvas is lost (contextlost, isContextLost) is asked only that from then on; one that reads slowly and does not say is read every 30 s instead of every 2.
   const TOLD = typeof CanvasRenderingContext2D !== 'undefined' && typeof CanvasRenderingContext2D.prototype.isContextLost === 'function' && typeof HTMLCanvasElement !== 'undefined' && 'oncontextlost' in HTMLCanvasElement.prototype;
   let slowReads = 0;
-  const dear = () => slowReads >= 3;
+  const dear = () => slowReads >= 1;
   function isBlank(p) {
     if (dear() && TOLD) return !!p.g.isContextLost();
     const t0 = performance.now(), b = isBlank0(p), ms = performance.now() - t0; stats.reads++; stats.readMs += ms; if (ms > stats.readMax) stats.readMax = ms; if (ms > 8) slowReads++;
