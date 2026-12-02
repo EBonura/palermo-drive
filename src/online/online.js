@@ -94,6 +94,10 @@ export function createOnline(env) {
   const WANT_K = localPage ? Math.round(num('k', 0, 0, 64)) : 0, SHOWN_TEST = localPage ? Math.round(num('shown', 0, 0, 64)) : 0;
   const shownCap = () => SHOWN_TEST || (document.documentElement.classList.contains('touch') ? SHOWN_TOUCH : SHOWN_DESKTOP);
   let started = false, lastChecked = -1e9, activeAt = -1e9;
+  // The start map is open (src/ui.js says so with 'pd-start-map'): a player who said yes joins the relay to see who is playing, before there is a car in the world. Only HELLO (name, vehicle, livery), ROSTER asks and INFO go out:
+  // sendState needs the game in play, so the relay holds no position for us and lists us nowhere until we drive.
+  let mapOpen = false;
+  addEventListener('pd-start-map', e => { mapOpen = !!e.detail; });
 
   // ---------- HUD (debug) ----------
   // In the HUD's status zone, under the slim music bar top left (src/hud.js), so the bar never covers it; the body if that zone is missing.
@@ -359,6 +363,7 @@ export function createOnline(env) {
   // A roster older than ROSTER_FRESH_MS (the relay did not answer, or it is a protocol 2 relay) is not trusted: the map falls back to the players we hold.
   const ROSTER_FRESH_MS = 15000;
   function mapPlayers() {
+    if (!online()) return [];   // solo, or not answered yet: nobody is asked and nobody shown
     const now = performance.now(); if (now - rosterAsked > ROSTER_EVERY_MS) askRoster(now);
     const held = rm.list(); if (!roster || now - rosterGot > ROSTER_FRESH_MS) return held;
     const out = rosterEntries().map(({ e, x, z }) => ({ id: e.handle, name: e.info.name, x, z })), seen = new Set(out.map(p => p.id));
@@ -755,10 +760,10 @@ export function createOnline(env) {
   function update(dt) {
     const now = performance.now();
     const playing = game.state === 'play', on = online();
-    if (playing) activeAt = now;
+    if (playing || (mapOpen && on)) activeAt = now;   // the start map counts as being played, for IDLE
     if (link.state === 'idle' && whyNot.state) whyNot.reset();   // not trying any more (solo, paused too long): an old reason is not shown when it starts again
     const why = on && !ready ? whyNot.state : null, bad = why && describe(why, lang(), Date.now());
-    netToasts(on, bad, why);
+    netToasts(on && (playing || started), bad, why);   // (nothing about the relay over the title or the start map before the first drive)
     const listHold = listPaused && game.state === 'pause';   // paused by the Online list: the capsule and the list stay
     if (!on || !(playing || listHold)) panel.set({ show: false, title: '', sub: '', label: '' });
     else if (!ready) {   // nobody to talk to: connecting (quiet), or the reason there is nobody
@@ -780,7 +785,7 @@ export function createOnline(env) {
     if (on && ready && playing) followTick(dt, now); else if (following && !on) stopFollow('');
     if (listOpen) { if (now - rosterAsked > ROSTER_EVERY_MS) askRoster(now); if (now - listAt > 250) { listAt = now; panel.setList(listView(now)); } }
     offerClocks(now, playing); if (playing) arrivals(now);
-    if (!started) { if (game.state !== 'play') return; started = true; ev('start', { x: Math.round(car.x), z: Math.round(car.z) }); if (!(named && agreed) && !answered && !screenshots) setTimeout(openName, 800); }
+    if (!started) { if (game.state !== 'play') { if (on && mapOpen) link.want(true); return; } started = true; ev('start', { x: Math.round(car.x), z: Math.round(car.z) }); if (!(named && agreed) && !answered && !screenshots) setTimeout(openName, 800); }
     link.want(on && now - activeAt < IDLE);
     if (!on) { rm.update(dt, now); return; }
     if (now - lastChecked > CHECK_MS) { lastChecked = now; rank(now); }

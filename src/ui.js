@@ -606,6 +606,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     if (name === 'welcome' && !game.garage) { document.documentElement.classList.add('pd-in-garage'); garageScene.enter(); }   // back from the Garage: its turntable again
     if (cur === 'welcome' && name !== 'welcome' && name !== 'garage') { garageScene.leave(); document.documentElement.classList.remove('pd-in-garage'); }
     if (cur === 'start' && name !== 'start') startMap.hide();
+    if ((cur === 'start') !== (name === 'start')) dispatchEvent(new CustomEvent('pd-start-map', { detail: name === 'start' }));   // the start map opens or closes (src/online/online.js joins the relay to show who is playing)
     cur = name;
     for (const k in screens) { screens[k].classList.toggle('on', k === name); if (k === name) screens[k].classList.toggle('pd-gone', false); }   // (.pd-gone comes back when it has faded out again)
     lockUntil = now() + 260;
@@ -1039,7 +1040,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   const startMap = createStartMap({
     host: screens.start.querySelector('.pd-mp'), world, D, spots: SP, quarters: QX, getLang: () => lang,
     getCar: () => game.state === 'pause' && vehicle && vehicle.car ? vehicle.car : null,
-    getPlayers: () => (game.state === 'pause' && net && net.mapPlayers ? net.mapPlayers() : []),
+    getPlayers: () => (net && net.mapPlayers ? net.mapPlayers() : []),   // (empty unless the player is online by their own yes)
     getTapes: () => tapes?.map?.() || [],
     getMarkers: () => mapMarkers || [],   // the minimap's markers: the stalls, the shrine and the friends' stops are on the big map too   // other players (src/online/online.js)
     getEvents: () => fakeEvents || (missions?.events?.() || []).filter(e => !e.call),   // the jobs come as calls (src/mission-director.js): they have no pin
