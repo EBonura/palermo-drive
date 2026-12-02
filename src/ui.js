@@ -597,7 +597,8 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
     const mode = v ? v.mode : st.radio === 'off' ? 'off' : 'idle', playing = mode === 'on';
     const title = v ? v.title : '', label = v ? v.label : '', sub = v ? v.sub : '';
     for (const b of ui.querySelectorAll('.pd-bpow')) {
-      b.innerHTML = playing ? ICON_PAUSE : ICON_PLAY; setPressed(b, playing);
+      if (!b.firstElementChild || b.getAttribute('aria-pressed') !== String(playing)) b.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+      setPressed(b, playing);
       b.setAttribute('aria-label', S.radioPower[i]); b.title = S.radioPower[i];
     }
     for (const b of ui.querySelectorAll('.pd-bnext')) { b.setAttribute('aria-label', S.radioNext[i]); b.title = S.radioNext[i]; }
@@ -608,12 +609,12 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
     if (v && v.station && lastStation && v.station !== lastStation && cur == null) openBar(true);   // a new station: the bar opens on it for a few seconds, its name under the title
     if (v && v.station) lastStation = v.station;
     slideTo(barS, label, 0); slideTo(barT, title, 70); slideTo(barA, v ? v.artist || '' : '', 140); bar.classList.toggle('loading', !!(v && v.loading)); bar.dataset.theme = v ? v.theme : ''; bar.dataset.mode = mode; bar.title = [label, title, sub].filter(Boolean).join(' · ');
-    npL.textContent = label; npN.textContent = title; npS.textContent = sub; screens.side.querySelector('.pd-np').dataset.theme = v ? v.theme : '';
+    setText(npL, label); setText(npN, title); setText(npS, sub); screens.side.querySelector('.pd-np').dataset.theme = v ? v.theme : '';
     {   // the station switch in Options: the line under it is about the chosen station, in the language shown, with IN ONDA while it is the one playing
       const stn = STATIONS.find(x => x.id === st.radioStation) || STATIONS[0];   // the chosen one, by the setting (the radio may still be on its way to it)
       const d = screens.options.querySelector('.pd-stdesc'), air = screens.options.querySelector('.pd-stair');
-      if (d) d.textContent = stationSummary(stn, i);
-      if (air) air.hidden = !(v && v.station === stn.id && playing);
+      if (d) setText(d, stationSummary(stn, i));
+      if (air) { const hidden = !(v && v.station === stn.id && playing); if (air.hidden !== hidden) air.hidden = hidden; }
     }
   }
   addEventListener('pd-radio', e => { syncRadio(e.detail); kickBars(); });
