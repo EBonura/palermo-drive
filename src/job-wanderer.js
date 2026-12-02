@@ -14,10 +14,9 @@ import { WANDERER_NAME } from './wanderer.js';
 import { missionDistance, resultCard } from './hud.js';
 import { createMissionEngine } from './mission-engine.js';
 import { esc } from './esc.js';
-import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+import { farePrice, fareTip } from './event-fares.js';
 import profile from '../assets/missions/job-wanderer.json' with { type: 'json' };
 
-const { PAY_X } = economyData;
 
 const {
   channelUrl: CHANNEL, accentColor: COL, destination: DEST,
@@ -42,7 +41,7 @@ export default function setup(X) {
   if (pedestrians.onKnock) pedestrians.onKnock(() => { hits++; });
   const slot = createMissionSlot({ id: 'wanderer:garraffello', kind: 'wanderer', sub: 'wanderer', name: WANDERER_NAME, x: 0, z: 0, dx: 0, dz: 1, w: 6 }, { cool: COOL,
     leash: () => { const r = run; if (!r) return { a: [car.x, car.z], b: [car.x, car.z], r: 520 }; return r.leg === 0 ? { a: r.s0, b: [home.x, home.z], r: 520 } : { a: [home.x, home.z], b: [dest.x, dest.z], r: Math.max(520, r.d * 0.35 + 250) }; } });
-  const quote = () => { const len = run ? run.len : (roads(), Math.hypot(dest.x - home.x, dest.z - home.z) * ROAD_K); return Math.round((4 + 2 * len / 110) * PAY_X * 2) / 2; };
+  const quote = () => { const len = run ? run.len : (roads(), Math.hypot(dest.x - home.x, dest.z - home.z) * ROAD_K); return farePrice(2 * len); };
 
   X.director.add('wanderer', far => {
     const w = X.wanderer; if (!w || X.now() < slot.coolUntil) return null;
@@ -62,7 +61,7 @@ export default function setup(X) {
     wallet: {
       add: baseAmount => {
         if (!run) return;
-        const bonus = Math.round(baseAmount * 0.4 * Math.max(0, 1 - run.bumps / 5) * 2) / 2;
+        const bonus = fareTip(baseAmount, 0.4, Math.max(0, 1 - run.bumps / 5));
         run.bonus = bonus;
         run.total = baseAmount + bonus;
         X.addFare(run.total);

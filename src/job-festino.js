@@ -29,9 +29,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, rng } from './core.js';
 import { JOBS, KIND_COLOR, createMissionSlot } from './event-calls.js';
 import { esc } from './esc.js';
-import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+import { farePrice, fareTip } from './event-fares.js';
 
-const { PAY_X } = economyData;
 
 const WALK = 1.2, PAUSE = 14, STEP = 2;            // m/s of the carro, seconds it waits at each end, metres between the resampled points of the route
 const BUILD_R = 500, DROP_R = 700, CALL_R = 1500, SKY_R = 2200;   // metres from the lapa: the cart and the crowd are built, dropped, a call may ring, the fireworks are drawn
@@ -445,7 +444,7 @@ export default function setup(X) {
     if (Math.hypot(car.x - C.x, car.z - C.z) > CALL_R) return null;
     const sn = placeCall(), hs = hospitalFor(sn.x, sn.z); if (!hs) return null;
     Object.assign(slot, { x: sn.x, z: sn.z, dx: sn.dx, dz: sn.dz, w: sn.w, kerb: null, coolUntil: 0, ped: randomChoice(LOOKS), dest: hs.dest });
-    const len = hs.d * 1.35, pay = Math.round((8 + len / 90) * PAY_X * 2) / 2; slot.len = len; slot.pay = pay;
+    const len = hs.d * 1.35, pay = farePrice(len, 'urgent'); slot.len = len; slot.pay = pay;
     return { slot, ped: X.director.face(slot), col: KIND_COLOR.festino, tag: T('Fistinu', 'Festino'), pay, note: T('cchiù i manci', 'plus tips'), where: '→ ' + hs.dest.name, who: tx(L.who), line: X.calls.lineFor(slot),
       drop: () => { slot.offerPed = null; slot.offerV = -1; } };
   });
@@ -456,7 +455,7 @@ export default function setup(X) {
     const d = e.dest, dx = d.vx - d.x, dz = d.vz - d.z, dl = Math.hypot(dx, dz) || 1, step = ok ? Math.min(dl, 7) : 9;
     e.chars.forEach((c, i) => { pedestrians.detach(c.id); c.seated = false; pedestrians.walkTo(c.id, ok ? d.x + dx / dl * step + i * 0.8 : car.x + Math.sin(car.th + 1.2 + i) * 9, ok ? d.z + dz / dl * step : car.z + Math.cos(car.th + 1.2 + i) * 9, ok ? 2.2 : 3.2); });
     if (!ok) { X.say(tx(L.late), X.seatPos, 0.4); hud.result(resultCard(tx(L.timeUp), [[tx(L.noPay)]]), 3); e.total = 0; return; }
-    const frac = clamp(e.left / e.limit, 0, 1), speedTip = Math.round(e.base * 1.4 * frac * 2) / 2, total = e.base + e.tips + speedTip;
+    const speedTip = fareTip(e.base, 1.4, clamp(e.left / e.limit, 0, 1)), total = e.base + e.tips + speedTip;
     e.total = total; X.addFare(total); X.say(tx(L.arrive), X.seatPos, 0.8);
     hud.result(resultCard(d.name, [[tx(L.fare), eur(e.base)], [tx(L.tipQ), '+ ' + eur(speedTip)], [tx(L.total), eur(total), true]]), 4.2);
     if (total >= e.base * 1.4) hud.burst();
@@ -469,7 +468,7 @@ export default function setup(X) {
   X.kinds.festino = {
     start(s) {
       busy = true;
-      const dest = s.dest || hospitalFor(s.x, s.z).dest, len = s.len || Math.hypot(dest.x - car.x, dest.z - car.z) * 1.35, base = s.pay || Math.round((8 + len / 90) * PAY_X * 2) / 2;
+      const dest = s.dest || hospitalFor(s.x, s.z).dest, len = s.len || Math.hypot(dest.x - car.x, dest.z - car.z) * 1.35, base = s.pay || farePrice(len, 'urgent');
       e = { slot: s, dest, phase: 'board', chars: s.callers.slice().map((id, i) => ({ id, seated: false, slot: i, next: 0 })), base, tips: 0, limit: len / 12 + 25, left: 0, t: 0, talkT: rnd(9, 14), doorT: 0, total: 0, dropT: 0 };
       e.left = e.limit; s.callers = [];
       const i0 = e.chars[0] && pedestrians.info(e.chars[0].id);

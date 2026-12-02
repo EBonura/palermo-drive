@@ -14,6 +14,13 @@ const { TOURIST, DRIVER, FAVORITA, NIGHT_CLIENTS, PULLE, URGENT_LINES, NATIONS, 
 const favoritaFor = id => FAVORITA_VARIANTS[id] ? { ...FAVORITA, client: { ...FAVORITA.client, ...FAVORITA_VARIANTS[id] } } : FAVORITA;
 const { PAY_X } = economyData;
 
+const fareRates = { taxi: [4, 110], urgent: [8, 90], night: [9, 70] };
+export function farePrice(length, type = 'taxi') {
+  const [base, metersPerEuro] = fareRates[type];
+  return Math.round((base + length / metersPerEuro) * PAY_X * 2) / 2;
+}
+export const fareTip = (base, rate, fraction) => Math.round(base * rate * fraction * 2) / 2;
+
 const TOURIST_POOL = ['tourist', 'tourist2', 'tourist', 'tourist2', 'borsa', 'signora2', 'teen2', 'suit2', 'kid2', 'teen'];
 const fmtTpl = (tpl, d) => tpl.replace('{place}', d.name).replace('{food_en}', d.food_en || '').replace('{food_de}', d.food_de || '').replace('{food_fr}', d.food_fr || '');
 
@@ -43,7 +50,7 @@ export function createFares(X) {
   function tip(amount, label) { amount *= PAY_X; f.tips += amount; toast('+' + eur(amount), label); }
 
   const routesOf = slot => (X.ROUTES[slot.key] || []).filter(r => r[0] !== lastDest || X.ROUTES[slot.key].length < 2);
-  const basePay = (slot, len) => Math.round((slot.kind === 'urgent' ? 8 + len / 90 : slot.sub === 'pulle' || slot.sub === 'nightc' ? 9 + len / 70 : 4 + len / 110) * PAY_X * 2) / 2;
+  const basePay = (slot, len) => farePrice(len, slot.kind === 'urgent' ? 'urgent' : slot.sub === 'pulle' || slot.sub === 'nightc' ? 'night' : 'taxi');
   // quote(slot): the ride is chosen before the passenger is met, so that a call (src/mission-director.js) can say where it goes and what it pays; start() then takes that very ride
   function quote(slot) {
     if (slot.street) { if (!slot.ride) return null; slot.quoted = slot.ride; }   // a ride from anywhere (src/mission-director.js): its destination and length are chosen there, and it has no baked route
@@ -174,7 +181,7 @@ export function createFares(X) {
       f.total = 0; return;
     }
     // tip by speed: the more of the clock is left, the bigger it is; a streak of small tips came on the way
-    const frac = clamp(f.left / f.limit, 0, 1), speedTip = Math.round(f.base * (f.urgent ? 1.4 : 0.9) * frac * 2) / 2;
+    const speedTip = fareTip(f.base, f.urgent ? 1.4 : 0.9, clamp(f.left / f.limit, 0, 1));
     let discretion = 0;
     if (f.sub === 'pulle' || f.sub === 'nightc') discretion = Math.round(f.base * 0.4 * 2) / 2;
     const total = f.base + f.tips + speedTip + discretion;

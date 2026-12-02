@@ -19,13 +19,12 @@ import { JOBS, KIND_COLOR, createMissionSlot } from './event-calls.js';
 import { showMissionTarget, hideMissionTarget } from './route-guide.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { esc } from './esc.js';
-import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+import { farePrice, fareTip } from './event-fares.js';
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
 import profile from '../assets/missions/job-delivery.json' with { type: 'json' };
 
 const { SNAP } = eventRoutes;
 
-const { PAY_X } = economyData;
 const { FOOD_PLACES, TAXI_DESTS, ITEMS, HUNT_PLACES } = eventPlacesData;
 
 const {
@@ -75,14 +74,13 @@ export default function setup(X) {
     if (dt >= MIN_D && dt <= MAX_D) c.push(t);
     return c.length ? randomChoice(c) : null;
   }
-  const pay = len => Math.round((4 + len / 110) * PAY_X * 2) / 2;   // the taxi fare of that length (src/event-fares.js basePay)
 
   // ---- the call
   let run = null;   // the running job
   X.director.add('delivery', far => {
     const s = X.director.place('delivery', far, k => !!customer(k)); if (!s) return null;
     const dest = customer(s), d = Math.hypot(dest.x - s.x, dest.z - s.z), len = d * ROAD_K, it = ITEMS[s.item];
-    s.quoted = { dest, d, len, pay: pay(len) };
+    s.quoted = { dest, d, len, pay: farePrice(len) };
     const f = { items: X.lang() === 'en' ? it.en : it.it, shop: s.name, dest: dest.name };
     return { slot: s, ped: X.director.face(s), col: COL, tag: tx(['Cunsigna', 'Delivery']), who: 'Tekkamancia', line: fill(tx(randomChoice(CARD)), f), pay: s.quoted.pay, note: tx(L.note), where: '→ ' + dest.name, drop: () => { s.quoted = null; s.offerPed = null; s.offerV = -1; } };
   });
@@ -96,7 +94,7 @@ export default function setup(X) {
         if (!run) return;
         const rem = missionEngine.getRemainingTime();
         const left = rem !== null ? rem : run.left;
-        const bonus = Math.round(baseAmount * 0.9 * clamp(left / run.limit, 0, 1) * 2) / 2;
+        const bonus = fareTip(baseAmount, 0.9, clamp(left / run.limit, 0, 1));
         run.bonus = bonus;
         run.total = baseAmount + bonus;
         X.addFare(run.total);
@@ -118,7 +116,7 @@ export default function setup(X) {
   X.kinds.delivery = {
     engine: missionEngine,
     start(slot) {
-      const q = slot.quoted || (() => { const dest = customer(slot) || tribunale(), d = Math.hypot(dest.x - slot.x, dest.z - slot.z); return { dest, d, len: d * ROAD_K, pay: pay(d * ROAD_K) }; })();
+      const q = slot.quoted || (() => { const dest = customer(slot) || tribunale(), d = Math.hypot(dest.x - slot.x, dest.z - slot.z); return { dest, d, len: d * ROAD_K, pay: farePrice(d * ROAD_K) }; })();
       slot.quoted = null;
       const g = deliveryParcel(ITEMS[slot.item].c), m = new THREE.MeshBasicMaterial({ vertexColors: true }), mesh = new THREE.Mesh(g, m);
       mesh.frustumCulled = false; mesh.rotation.order = 'YXZ'; mesh.scale.setScalar(0.001); mesh.visible = true; X.scene.add(mesh);
