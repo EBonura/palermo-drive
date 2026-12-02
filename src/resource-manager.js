@@ -129,9 +129,15 @@ export function createResourceManager() {
     return promise;
   }
 
+  function ensureFeatureStyles(name) {
+    if (typeof __PD_CSS__ === 'undefined' || !__PD_CSS__?.[name]) return Promise.resolve();
+    return ensureStylesheet(__PD_CSS__[name]);
+  }
+
   return {
     acquire,
     ensureStylesheet,
+    ensureFeatureStyles,
     get(key) { return cached.get(key); },
     set(key, value) { cached.set(key, value); return value; },
     has(key) { return cached.has(key) || inflight.has(key); },

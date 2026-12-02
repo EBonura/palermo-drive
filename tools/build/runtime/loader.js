@@ -19,7 +19,11 @@ export async function loadBlobs(base, blobs, opts = {}) {
   if (opts.tiles) installTileShim();
 }
 
-function installTileShim() {
+let tileShimInstalled = false;
+
+export function installTileShim() {
+  if (tileShimInstalled) return;
+  tileShimInstalled = true;
   const orig = window.fetch.bind(window);
   const RE = /(^|\/)(world\/(?:manifest|tiles\/[^/?#]+))\.json(\?[^#]*)?(#.*)?$/;
   let decodeFrame;

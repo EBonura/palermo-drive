@@ -2,8 +2,10 @@ import S from '../assets/ui/menu-messages.json' with { type: 'json' };
 import controlHints from '../assets/ui/control-hints.json' with { type: 'json' };
 import { OPTS, OPT_TABS, LANG_OPT, applyStoredSettings, readSavedSettings, saveSettings,
   settingRowMarkup, settingChoicesMarkup, bindSettingRows } from './ui/settings.js';
-import { directionKeys, garagePanelMarkup, MENU_KEYS, moveMenuFocus, visibleControls, logoSVG, mainMenuMarkup, menuMarkup, MENU_CHEVRON as CHEV } from './ui/menu.js';
+import { directionKeys, garagePanelMarkup, MENU_KEYS, moveMenuFocus, visibleControls, logoSVG, mainMenuMarkup, menuMarkup, MENU_CHEVRON as CHEV, welcomeMarkup, startScreenMarkup } from './ui/menu.js';
 import { UI, setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
+import { zoneOutline, trouble, TUNE } from './danger.js';
+import { sharedResources } from './resource-manager.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
 // game.state: 'title' | 'play' | 'pause'; call game.start(), game.pause(), game.resume(). 'pause' is the side menu: the simulation is stopped, the
 // world keeps drawing behind the panel so option changes show at once. Menu to game, game to menu and a new start point all go through
@@ -279,41 +281,13 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
   mk('garage', '', garagePanelMarkup);
 
   // welcome: after Guida from the title, before the start picker. Who you are (name, online or alone), your ride and what money unlocks, then the map
-  mk('welcome', '', `<div class="pd-card pd-wel">
-      <div class="pd-weltop"><div class="pd-welk" data-k="welTitle"></div><button class="pd-welback" data-nav data-do="back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-k="back"></span></button></div>
-      <div class="pd-welnamerow">
-        <input class="pd-namein pd-welname" data-nav type="text" maxlength="16" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done">
-        <div class="pd-welcash"><small data-k="welCash"></small><b></b></div>
-      </div>
-      <div class="pd-welsw">
-        <div class="pd-welnet" role="group"><button data-nav data-wnet="on" type="button" aria-pressed="false"><i></i><span data-k="netOn"></span></button><button data-nav data-wnet="off" type="button" aria-pressed="true"><span data-k="netOff"></span></button></div>
-        <div class="pd-welnote"></div>
-      </div>
-      <div class="pd-welsw">
-        ${settingChoicesMarkup(OPTS.find(o => o.key === 'radioStation'), { groupClass: 'pd-welnet pd-welst3', buttonClass: '', attribute: 'st', escape: esc })}
-        <div class="pd-welradnote"></div>
-      </div>
-      <div class="pd-welcust">
-        <button class="pd-welcard" data-nav data-do="garage" type="button"><small data-k="welRide"></small><b class="pd-welveh"></b><span data-k="welCustom"></span><svg class="pd-weled" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>
-        <button class="pd-welcard" data-nav data-do="welDriver" type="button"><small data-k="welDriverT"></small><b data-k="welEdit"></b><span data-k="welDriver"></span><svg class="pd-weled" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>
-      </div>
-      <div class="pd-weltips">
-        <div class="pd-weltiph" data-k="welTips"></div>
-        <p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18v-6a5 5 0 0 1 10 0v6"/><path d="M5 18h14v3H5z"/><path d="M12 2v2M4.2 5.2l1.4 1.4M19.8 5.2l-1.4 1.4"/></svg><span data-k="welCops"></span></p>
-        <p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg><span data-k="welFermo"></span></p>
-      </div>
-      <div class="pd-welearn" data-k="welEarn"></div>
-      <div class="pd-welgo"><button class="pd-btn drive" data-nav data-do="welGo" type="button">${two('welGo')}</button></div>
-    </div>`);   // the panel stands on the right, the garage's turntable shows the ride on the left (src/garage-scene.js)
+  mk('welcome', '', welcomeMarkup({
+    label: two,
+    radioChoices: settingChoicesMarkup(OPTS.find(o => o.key === 'radioStation'), { groupClass: 'pd-welnet pd-welst3', buttonClass: '', attribute: 'st', escape: esc }),
+  }));   // the panel stands on the right, the garage's turntable shows the ride on the left (src/garage-scene.js)
 
   // start picker: the map fills the screen, or a list grouped by quartiere docks on the right
-  mk('start', '', `<div class="pd-mp" data-view="map"></div>
-    <div class="pd-sbar">
-      ${actionMarkup('', 'data-do="back"', two('back'))}
-      <h2 class="pd-h" data-k="startQ" data-two></h2>
-      <div class="pd-seg pd-starttabs"><button class="pd-segb" data-nav data-do="viewMap" aria-pressed="true" type="button"><span data-k="tabMap"></span></button><button class="pd-segb" data-nav data-do="viewList" aria-pressed="false" type="button"><span data-k="tabList"></span></button></div>
-    </div>
-    <div class="pd-sl pd-card"><div class="pd-stack pd-liveries pd-startlist"></div></div>`);
+  mk('start', '', startScreenMarkup({ backButton: actionMarkup('', 'data-do="back"', two('back')) }));
 
   const menuBtn = h('button', 'pd-menubtn', ICON_MENU, { type: 'button', 'aria-label': 'Menu' });
   // The slim bar top left: the round menu button (while driving), play or pause for the radio, next track, and what is playing in one line. It is the radio's only face on the street and the menus
@@ -408,7 +382,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
   function enterTurntable(screen) {
     if (busy) return; busy = true; gesture();
     if (screen === 'welcome') welPick = null;   // every visit from the title starts on Online
-    transition(async () => { await prepareGarageRoom(); go(screen, { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
+    transition(async () => { await Promise.all([sharedResources.ensureFeatureStyles('garage'), prepareGarageRoom()]); go(screen, { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
   }
   function leaveWelcome() {
     if (busy) return; busy = true;
@@ -843,6 +817,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
     getPlayers: () => (game.state === 'pause' && net && net.players ? net.players() : []),
     getTapes: () => tapes?.map?.() || [],
     getMarkers: () => mapMarkers || [],   // the minimap's markers: the stalls, the shrine and the friends' stops are on the big map too   // other players (src/online/online.js)
+    getDangerZone: () => ({ zoneOutline, trouble, TUNE }),
     getEvents: () => fakeEvents || (missions?.events?.() || []).filter(e => !e.call),   // the jobs come as calls (src/mission-director.js): they have no pin
     onStart: (x, z, it) => it?.kind === 'event' && !it.ref.plain ? startAt(x, z, { ask: it.ref }) : it?.ref?.go ? startAt(it.ref.go[0], it.ref.go[1]) : startAt(x, z),
   });
@@ -1238,21 +1213,56 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
   // ---- boot ----
   applyLang();
   syncOptions();
+  const pendingStart = !params.has('ui') && game.state !== 'play' ? window.__pdPendingStart || null : null;
   let want = params.get('ui') || document.body.dataset.startScreen;
-  if (game.state !== 'play' && (want === 'garage' || want === 'welcome')) {
-    try { await prepareGarageRoom(); }
-    catch (error) { console.error('[garage] room not loaded', error); want = 'menu'; }
-  }
-  if (game.state === 'play') {
-    syncState(); lastState = 'play';
-    if (want === 'pause') setTimeout(openPause, 50);
-    if (want === 'collections') setTimeout(() => { openPause(); go('collections', { push: true }); }, 50);
-    if (want === 'missions') setTimeout(() => { openPause(); go('missions', { push: true }); }, 50);
-    if (want === 'controls') setTimeout(() => { openPause(); go('controls', { push: true }); }, 50);
-  } else {
+  if (pendingStart) {
+    delete window.__pdPendingStart;
+    game.noRender = true;
+    game.starting = true;
+    leaveTitleCam(); game.titleCam = null;
     syncState();
-    go(['menu', 'options', 'credits', 'garage', 'start', 'missions', 'welcome'].includes(want) ? want : want === 'none' ? null : 'title');
-    if (want === 'options' || want === 'credits' || want === 'garage' || want === 'start' || want === 'missions' || want === 'welcome') stack = ['menu'];
+    (async () => {
+      try {
+        if (world) world.hurry = 2;
+        await placeAt(pendingStart.x, pendingStart.z, { driveOnly: true });
+        if (typeof readyToDrive === 'function' && !await settle(12000, readyToDrive)) {
+          throw new Error('The roads around the start point are still loading');
+        }
+        if (pendingStart.onlineChoice) {
+          dispatchEvent(new CustomEvent('pd-net-mode', { detail: true }));
+          syncNet();
+        }
+        game.noRender = false;
+        game.start();
+        stack = [];
+        go(null);
+        await garageFrames(2);
+      } catch (error) {
+        if (world) { world.hurry = false; world.cancelPrefetch?.(); }
+        game.titleCam = flyCam;
+        go('start');
+        stack = ['menu'];
+        console.warn('[startup] pending start failed:', error);
+      } finally {
+        game.starting = false;
+      }
+    })();
+  } else {
+    if (game.state !== 'play' && (want === 'garage' || want === 'welcome')) {
+      try { await Promise.all([sharedResources.ensureFeatureStyles('garage'), prepareGarageRoom()]); }
+      catch (error) { console.error('[garage] room not loaded', error); want = 'menu'; }
+    }
+    if (game.state === 'play') {
+      syncState(); lastState = 'play';
+      if (want === 'pause') setTimeout(openPause, 50);
+      if (want === 'collections') setTimeout(() => { openPause(); go('collections', { push: true }); }, 50);
+      if (want === 'missions') setTimeout(() => { openPause(); go('missions', { push: true }); }, 50);
+      if (want === 'controls') setTimeout(() => { openPause(); go('controls', { push: true }); }, 50);
+    } else {
+      syncState();
+      go(['menu', 'options', 'credits', 'garage', 'start', 'missions', 'welcome'].includes(want) ? want : want === 'none' ? null : 'title');
+      if (want === 'options' || want === 'credits' || want === 'garage' || want === 'start' || want === 'missions' || want === 'welcome') stack = ['menu'];
+    }
   }
   lastState = game.state;
   requestAnimationFrame(tick);

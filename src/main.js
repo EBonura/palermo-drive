@@ -9,6 +9,7 @@ import { D, FLOOR, LAT0, LON0, KX, KZ, proj, HAS_NEAR, NEAR, nearH, farH, inNear
   Buf, pairs, signedArea, triUp, fillPoly, canvasTex, rnd, speckle, SegmentBuckets } from './core.js';
 import { hooks } from './core.js';
 import { T } from './lang.js';   // one language at a time (src/lang.js)
+import { sharedResources } from './resource-manager.js';
 import { writeOffline } from './vehicles/garage-ui.js';
 import { CURB } from './streets.js';
 import { createWorld } from './world.js';
@@ -805,7 +806,9 @@ function updateHud(dt) {
 // ---------- loop ----------
 // Touch controls, landscape prompt and HUD layout for phones write into the same keys map.
 const mobile = setupMobile({ keys, camState, renderer, camera });
+const pendingBootStart = !location.search.includes('ui=') && window.__pdPendingStart ? window.__pdPendingStart : null;
 placeAt(0, 0);
+if (pendingBootStart) { car.x = pendingBootStart.x; car.z = pendingBootStart.z; }
 { // ?spot=2&cam=1&turn=135 starts at a teleport spot, camera mode and heading offset in degrees
   const q = new URLSearchParams(location.search), spot = +q.get('spot'), turn = +q.get('turn');
   if (spot >= 1 && spot <= SPOTS.length) { // far spots wait for their tiles before the lapa looks for a road
@@ -903,13 +906,14 @@ let net = {};
 const onlineEnabled = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off';
 if (onlineEnabled) {
   const createOnline = mod => mod.createOnline({ ...worldEnv, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute });
-  if (!params.has('p2p') && !params.has('ui') && document.body.dataset.startScreen === 'welcome') {
+  const loadOnlineMod = () => Promise.all([sharedResources.ensureFeatureStyles('online'), import('./online/online.js')]).then(([, mod]) => mod);
+  if (!params.has('p2p') && !params.has('ui') && (document.body.dataset.startScreen === 'welcome' || pendingBootStart)) {
     // Keep the existing switches available while leaving the relay runtime behind the player's choice.
     document.documentElement.classList.add('pd-mp');
     let mode = null, nameRequested = false, loading;
     net.isOnline = () => mode === true;
     const changed = () => dispatchEvent(new Event('pd-net-changed'));
-    const load = () => loading ??= import('./online/online.js').then(mod => {
+    const load = () => loading ??= loadOnlineMod().then(mod => {
       if (!mode && !nameRequested) return;
       const online = createOnline(mod);
       removeEventListener('pd-net-mode', choose);
@@ -929,7 +933,7 @@ if (onlineEnabled) {
     const requestName = () => { nameRequested = true; load(); };
     addEventListener('pd-net-mode', choose);
     addEventListener('pd-open-name', requestName);
-  } else net = createOnline(await import('./online/online.js'));
+  } else net = createOnline(await loadOnlineMod());
 }
 const playlog = createPlayLog({ game, car, renderer, perf, getName: () => net.statsName?.() || '', getPlayers: () => net.players?.().length || 0, getMissionId: () => missions.state?.ev?.slot?.id, getShadow: () => renderer.shadowMap.enabled ? sun.shadow.mapSize.x : 0, getGfx: () => params.get('gfx') || 'high' });
 const suca = createSuca({ scene, D, skip: ctx.skip, drivable: DRIVABLE, mapMarkers, world, getVolume: () => game.settings.volume ?? 0.8 });
@@ -1032,7 +1036,15 @@ const LOAD_DRAW_MS = params.has('loaddraw') ? +params.get('loaddraw') : 250; let
 let drawnGarage = null;
 if (world) world.hurry = 2;   // 2: the long build budget of the first loading screen (src/world.js cfg.loadMs)
 (function waitForOpeningView(t0 = performance.now(), calm = 0) {
-  const ready = game.garage ? drawnGarage === game.garage : game.noRender ? game.isStartMapPainted() : !world || world.visiblePending() === 0;
+  const ready = game.starting
+    ? false
+    : pendingBootStart && game.state === 'play' && !game.noRender
+      ? true
+      : game.garage
+        ? drawnGarage === game.garage
+        : game.noRender
+          ? game.isStartMapPainted()
+          : !world || world.visiblePending() === 0;
   calm = ready ? calm + 1 : 0;
   if (calm < 2 && performance.now() - t0 < 25000) return requestAnimationFrame(() => waitForOpeningView(t0, calm));
   if (world) world.hurry = false;
@@ -1197,7 +1209,7 @@ function frame(now) {
   updateHud(dt);
   minimap.draw(dt);
   groundGuide?.update(dt);
-  if (loadingUp && LOAD_DRAW_MS > 0) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) { propsApi.pump?.(camera); return; } loadDrawn = tn; }
+  if (loadingUp && LOAD_DRAW_MS > 0 && !(pendingBootStart && !game.noRender)) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) { propsApi.pump?.(camera); return; } loadDrawn = tn; }
   if (!game.noRender) {
     vehicle.drawCockpitDisplays(renderer, radio?.view, now, pedestrians.draw, minimap, hudStreet || hudLand, game.settings.units);
     drunk.render(renderer, scene, camera, !!freeCam);

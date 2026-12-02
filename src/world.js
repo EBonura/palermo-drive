@@ -291,8 +291,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   let hills = null, hillsVer = -1;
   let unloading = false, prefetchKey = null, queuedPrefetch = null;
   const url = p => new URL(CFG.base + p, document.baseURI).href;
-  // The opaque 2D picker uses the manifest, while a covered spawn or context rebuild still needs the city.
-  const scenerySuspended = () => unloading || (isViewHidden?.() && world.hurry !== true && !tele);
+  // The opaque 2D picker uses the manifest, while a covered spawn, early drive, or context rebuild still needs the city.
+  const scenerySuspended = () => unloading || (isViewHidden?.() && world.hurry !== true && !tele && !earlyDrive);
 
   function abortTileFetch(t) {
     if (!t?.fetchCtrl) return;
@@ -1297,7 +1297,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const preKey = 'world:tile:' + t.id;
       const preloaded = sharedResources.take(preKey) ?? sharedResources.peekInflight(preKey);
       const tilePromise = preloaded
-        ? Promise.resolve(preloaded)
+        ? Promise.resolve(preloaded).then(d => { sharedResources.delete(preKey); return d; })
         : fetch(url('tiles/' + t.id + '.json'), { signal: ctrl.signal }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); stat.bytes += +r.headers.get('content-length') || 0; return r.json(); });
       // (the production build serves the .bin twin through a fetch shim, tools/build/runtime/loader.js: always go through r.json())
       tilePromise.then(d => {

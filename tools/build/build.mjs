@@ -53,6 +53,53 @@ if (DATA_MODE === 'bin') {
   ({ blobs: dataBlobs, tiles: hasTiles } = await buildDataBlobs({ ROOT, OUT, hash, prune: !flag('no-prune', false), simplify: +simp, log: console.log }));
 }
 
+// ---------- 1b. CSS (split into critical inline + lazy feature sheets for Menu First) ----------
+let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const stylesheet = /<link rel="stylesheet" href="(src\/[^"\r\n]+\.css)">\s*/g;
+const styleFiles = [...html.matchAll(stylesheet)].map(([, file]) => path.join(ROOT, file));
+if (!styleFiles.length) throw new Error('index.html must link the game stylesheets');
+async function bundleCss(files) {
+  const contents = files.map(file => `@import ${JSON.stringify(file)};`).join('\n');
+  const out = await esbuild.build({
+    stdin: { contents, resolveDir: ROOT, loader: 'css' }, bundle: true, minify: true, write: false, logLevel: 'warning',
+    outdir: OUT, loader: { '.woff2': 'file' }, assetNames: 'assets/ui/fonts/[name]-[hash]', target: ['chrome90', 'safari15'],
+  });
+  let text = '';
+  for (const f of out.outputFiles) {
+    if (f.path.endsWith('.css')) text = f.text;
+    else { fs.mkdirSync(path.dirname(f.path), { recursive: true }); fs.writeFileSync(f.path, f.contents); }
+  }
+  return text;
+}
+let css = '';
+let featureCss = null;
+if (MENU_FIRST) {
+  const criticalFiles = ['entry.css', 'themes.css', 'foundation.css', 'shell.css', 'screens.css', 'components.css']
+    .map(name => path.join(ROOT, 'src', 'styles', name));
+  css = await bundleCss(criticalFiles);
+  featureCss = {};
+  const cssDir = path.join(OUT, 'css');
+  fs.mkdirSync(cssDir, { recursive: true });
+  const featureGroups = {
+    garage: [path.join(ROOT, 'src', 'styles', 'garage.css')],
+    runtime: [
+      path.join(ROOT, 'src', 'mobile.css'),
+      path.join(ROOT, 'src', 'styles', 'hud.css'),
+      path.join(ROOT, 'src', 'styles', 'overlays.css'),
+    ],
+    online: [path.join(ROOT, 'src', 'styles', 'online.css')],
+  };
+  for (const [name, files] of Object.entries(featureGroups)) {
+    const text = await bundleCss(files);
+    const fileName = `${name}.${hash(Buffer.from(text))}.css`;
+    fs.writeFileSync(path.join(cssDir, fileName), text);
+    featureCss[name] = `css/${fileName}`;
+  }
+  console.log(`css split: critical ${kb(Buffer.byteLength(css))} inline; lazy ${Object.entries(featureCss).map(([k, v]) => `${k}=${kb(fs.statSync(path.join(OUT, v)).size)}`).join(', ')}`);
+} else {
+  css = await bundleCss(styleFiles);
+}
+
 // ---------- 2. JS bundle ----------
 // The entry imports the data loader first (top-level await), then main.js, so window.PALERMO_DATA & co exist
 // before core.js reads them. In raw mode the classic <script> data files are kept instead.
@@ -85,6 +132,11 @@ const plugin = {
     b.onResolve({ filter: /\/(bench|rec)\.js$/ }, a => a.kind === 'dynamic-import' && sideFiles[path.basename(a.path, '.js')] ? { path: './' + sideFiles[path.basename(a.path, '.js')], external: true } : null);
     b.onResolve({ filter: /^pd-game-app$/ }, () => ({ path: 'pd-game-app', namespace: 'pd-entry' }));
     b.onLoad({ filter: /.*/, namespace: 'pd-entry' }, () => ({ contents: entrySrc, resolveDir: ROOT, loader: 'js' }));
+    b.onResolve({ filter: /^pd-tile-shim$/ }, () => ({ path: 'pd-tile-shim', namespace: 'pd-tile-shim' }));
+    b.onLoad({ filter: /.*/, namespace: 'pd-tile-shim' }, () => ({
+      contents: `export { installTileShim } from ${JSON.stringify(path.join(HERE, 'runtime/loader.js'))};\n`,
+      resolveDir: ROOT, loader: 'js',
+    }));
     b.onResolve({ filter: /^pd-boot-data$/ }, () => ({ path: 'pd-boot-data', namespace: 'pd' }));
     b.onLoad({ filter: /.*/, namespace: 'pd' }, () => ({
       contents: `import { loadBlobs } from ${JSON.stringify(path.join(HERE, 'runtime/loader.js'))};\n` +
@@ -109,7 +161,7 @@ const res = await esbuild.build({
   // Keep the entry and chunks at the same URL depth for import.meta.url assets and workers.
   splitting: SPLIT, chunkNames: 'chunk-[name]-[hash]',
   nodePaths: [...(flag('nodes', '') ? [path.resolve(flag('nodes', ''))] : []), path.join(HERE, 'node_modules')],   // --nodes=<dir>: try another three.js version
-  define: { __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false' }, entryNames: MENU_FIRST ? '[name].[hash]' : SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
+  define: { __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false', __PD_CSS__: JSON.stringify(featureCss), __PD_TILES__: hasTiles ? 'true' : 'false' }, entryNames: MENU_FIRST ? '[name].[hash]' : SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
   plugins: [plugin],
 });
 const jsOut = path.join(OUT, 'js');
@@ -172,23 +224,7 @@ if (flag('meta', false)) {
   console.log(`  Three.js emitted ${kb(threeEmitted)} raw (~${kb(sizeReport.groups.three.gzipContributionEstimateBytes)} gzip estimated); app/other ${kb(appEmitted)} raw (~${kb(sizeReport.groups.applicationAndOther.gzipContributionEstimateBytes)} gzip estimated)`);
 }
 
-// ---------- 3. CSS (inlined into index.html) ----------
-let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const stylesheet = /<link rel="stylesheet" href="(src\/[^"\r\n]+\.css)">\s*/g;
-const styleFiles = [...html.matchAll(stylesheet)].map(([, file]) => path.join(ROOT, file));
-if (!styleFiles.length) throw new Error('index.html must link the game stylesheets');
-const cssEntry = styleFiles.map(file => `@import ${JSON.stringify(file)};`).join('\n');
-const cssRes = await esbuild.build({
-  stdin: { contents: cssEntry, resolveDir: ROOT, loader: 'css' }, bundle: true, minify: true, write: false, logLevel: 'warning',
-  outdir: OUT, loader: { '.woff2': 'file' }, assetNames: 'assets/ui/fonts/[name]-[hash]', target: ['chrome90', 'safari15'],
-});
-let css = '';
-for (const f of cssRes.outputFiles) {
-  if (f.path.endsWith('.css')) css = f.text;
-  else { fs.mkdirSync(path.dirname(f.path), { recursive: true }); fs.writeFileSync(f.path, f.contents); }
-}
-
-// ---------- 4. index.html ----------
+// ---------- 3. index.html ----------
 const mustReplace = (re, to, what) => { if (!re.test(html)) throw new Error('index.html changed: cannot find ' + what + ' (update tools/build/build.mjs)'); html = html.replace(re, to); };
 let inlinedStyle = false;
 html = html.replace(stylesheet, () => {

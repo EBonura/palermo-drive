@@ -312,6 +312,7 @@ html.pd-mp .pd-row.pd-name { display: flex; }
 .pd-netseg .pd-segb { padding: 0 clamp(10px, calc(var(--vw, 1vw) * 2), 18px); font-size: clamp(13px, calc(var(--vh, 1vh) * 3), 18px); }
 /* the welcome screen (src/ui.js 'welcome'): the ride on the Garage's turntable on the left, one panel on the right: who drives, online or alone, the wallet, the ride, what money unlocks, Parti */
 .pd-s-welcome { justify-content: flex-end; }
+.pd-s-welcome.pd-wel-standalone { justify-content: center; }
 #pd-ui[data-screen=welcome] .pd-fsbtn { display: none !important; }   /* it would sit on the panel's corner; full screen is in the title and the menus */
 #pd-ui[data-screen=welcome] .pd-scrim { opacity: 1; background: linear-gradient(270deg, rgba(10,6,9,.62) 0%, rgba(10,6,9,.3) 45%, rgba(10,6,9,0) 75%), linear-gradient(0deg, rgba(232,85,154,.18), transparent 40%); }
 /* if the screen is still too short for everything, the panel scrolls inside itself and Parti stays pinned to its bottom edge, so it can always be reached */

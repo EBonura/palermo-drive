@@ -215,18 +215,6 @@ font-family: 'Racing Sans One','Barlow Condensed',Impact,sans-serif; }
 .pd-mcard .sea-btn > span { padding-left: 0; }
 .pd-mcard .sea-btn.main { flex: 1.5 1 0; }
 
-/* Scene transitions */
-.pd-tr { position: fixed; inset: 0; z-index: 950; display: none; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; }
-.pd-tr.on { display: block; }
-.pd-tr canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.pd-tr-lapa { position: absolute; left: 50%; top: 50%; width: clamp(96px, 26vh, 180px); aspect-ratio: 1; margin: calc(clamp(96px, 26vh, 180px) / -2) 0 0 calc(clamp(96px, 26vh, 180px) / -2);
-  display: flex; align-items: center; justify-content: center; border-radius: 50%; opacity: 0; box-sizing: border-box; transition: opacity .18s ease; perspective: 600px;
-  background: #0b0709; box-shadow: 0 0 0 5px #f5a9c9, 0 0 0 10px #0b0709, 0 0 28px 10px rgba(232,85,154,.55); }
-.pd-tr.lapa .pd-tr-lapa { opacity: 1; }
-.pd-tr-lapa svg { width: 84%; height: auto; display: block; animation: pd-tr-spin 1.1s linear infinite; filter: drop-shadow(0 0 10px rgba(232,85,154,.8)); }
-@keyframes pd-tr-spin { to { transform: rotateY(360deg); } }
-@media (prefers-reduced-motion: reduce) { .pd-tr-lapa svg { animation-duration: 2.4s; } }
-
 /* Speech bubble variants */
 .shout.left { transform-origin: 100% 100%; }
 .shout.right { transform-origin: 0 100%; }

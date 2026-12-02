@@ -164,3 +164,37 @@ export function cleanLook(l) {
   return { type, livery, parts: type === 'sulky' ? {} : cleanParts(type, l && l.parts) };
 }
 export const lookKey = l => `${l.type}|${l.livery}|${PARTS.map(p => (l.parts && l.parts[p.id]) || '').join(',')}`;
+
+export function formatWallet(value) {
+  const rounded = Math.round(Math.abs(value) * 2) / 2;
+  return (value < 0 ? '−€ ' : '€ ') + rounded.toString().replace('.', ',');
+}
+
+// The player's name and offline toggle live in the multiplayer store (palermoDrive.net.v1).
+const NET_KEY = 'palermoDrive.net.v1', NAME_MAX = 16;
+let nameMem = null;
+export function cleanName(v) {
+  let t = String(v == null ? '' : v).replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\u115f\u1160\u3164\uffa0]/gu, '').trim().slice(0, NAME_MAX);
+  if (/[\ud800-\udbff]$/.test(t)) t = t.slice(0, -1);
+  return t.trim();
+}
+function netStore() {
+  try {
+    const o = JSON.parse(localStorage.getItem(NET_KEY) || 'null');
+    return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+  } catch (e) { return {}; }
+}
+export function readOffline() { return !!netStore().offline; }
+export function writeOffline(offline) {
+  try { localStorage.setItem(NET_KEY, JSON.stringify({ ...netStore(), offline })); } catch (e) { /* private mode: fine */ }
+}
+export function readName() {
+  if (nameMem !== null) return nameMem;
+  const n = netStore().name;
+  return typeof n === 'string' ? cleanName(n) : '';
+}
+export function writeName(name) {
+  nameMem = name;
+  try { localStorage.setItem(NET_KEY, JSON.stringify({ ...netStore(), name, offline: !!netStore().offline })); nameMem = null; } catch (e) { /* private mode: kept in memory */ }
+  try { window.dispatchEvent(new CustomEvent('pd-name')); } catch (e) { /* ignore */ }
+}

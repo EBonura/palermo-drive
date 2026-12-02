@@ -125,6 +125,45 @@ export function mainMenuMarkup(label, chevron = MENU_CHEVRON) {
 
 export const garagePanelMarkup = "<div class=\"pd-card pd-garage\"><div class=\"gx-root\"></div></div>";
 
+export function welcomeMarkup({ label, radioChoices }) {
+  return `<div class="pd-card pd-wel">
+      <div class="pd-weltop"><div class="pd-welk" data-k="welTitle"></div><button class="pd-welback" data-nav data-do="back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-k="back"></span></button></div>
+      <div class="pd-welnamerow">
+        <input class="pd-namein pd-welname" data-nav type="text" maxlength="16" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done">
+        <div class="pd-welcash"><small data-k="welCash"></small><b></b></div>
+      </div>
+      <div class="pd-welsw">
+        <div class="pd-welnet" role="group"><button data-nav data-wnet="on" type="button" aria-pressed="false"><i></i><span data-k="netOn"></span></button><button data-nav data-wnet="off" type="button" aria-pressed="true"><span data-k="netOff"></span></button></div>
+        <div class="pd-welnote"></div>
+      </div>
+      <div class="pd-welsw">
+        ${radioChoices}
+        <div class="pd-welradnote"></div>
+      </div>
+      <div class="pd-welcust">
+        <button class="pd-welcard" data-nav data-do="garage" type="button"><small data-k="welRide"></small><b class="pd-welveh"></b><span data-k="welCustom"></span><svg class="pd-weled" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>
+        <button class="pd-welcard" data-nav data-do="welDriver" type="button"><small data-k="welDriverT"></small><b data-k="welEdit"></b><span data-k="welDriver"></span><svg class="pd-weled" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>
+      </div>
+      <div class="pd-weltips">
+        <div class="pd-weltiph" data-k="welTips"></div>
+        <p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18v-6a5 5 0 0 1 10 0v6"/><path d="M5 18h14v3H5z"/><path d="M12 2v2M4.2 5.2l1.4 1.4M19.8 5.2l-1.4 1.4"/></svg><span data-k="welCops"></span></p>
+        <p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg><span data-k="welFermo"></span></p>
+      </div>
+      <div class="pd-welearn" data-k="welEarn"></div>
+      <div class="pd-welgo"><button class="pd-btn drive" data-nav data-do="welGo" type="button">${label('welGo')}</button></div>
+    </div>`;
+}
+
+export function startScreenMarkup({ backButton }) {
+  return `<div class="pd-mp" data-view="map"></div>
+    <div class="pd-sbar">
+      ${backButton}
+      <h2 class="pd-h" data-k="startQ" data-two></h2>
+      <div class="pd-seg pd-starttabs"><button class="pd-segb" data-nav data-do="viewMap" aria-pressed="true" type="button"><span data-k="tabMap"></span></button><button class="pd-segb" data-nav data-do="viewList" aria-pressed="false" type="button"><span data-k="tabList"></span></button></div>
+    </div>
+    <div class="pd-sl pd-card"><div class="pd-stack pd-liveries pd-startlist"></div></div>`;
+}
+
 export const directionKeys = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
 export const visibleControls = (root, selector) => [...root.querySelectorAll(selector)].filter(element => element.offsetParent !== null);
 

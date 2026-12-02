@@ -1,5 +1,6 @@
 import messages from '../../assets/ui/menu-messages.json' with { type: 'json' };
 import { getLang, one } from '../lang.js';
+import { createScreenGate, sharedResources } from '../resource-manager.js';
 import { directionKeys, mainMenuMarkup, MENU_KEYS, moveMenuFocus, visibleControls } from './menu.js';
 
 const script = document.querySelector('script[data-game-entry]');
@@ -8,10 +9,13 @@ const query = new URLSearchParams(location.search);
 
 function loadGame() {
   const critical = document.getElementById('pd-game-preloads');
-  document.head.append(critical.content);
-  critical.remove();
+  if (critical) {
+    document.head.append(critical.content);
+    critical.remove();
+  }
+  const styles = sharedResources.ensureFeatureStyles('runtime').catch(() => {});
   import(new URL(script.dataset.loadingTips, document.baseURI).href).catch(() => {});
-  return import(new URL(script.dataset.gameEntry, document.baseURI).href);
+  return Promise.all([styles, import(new URL(script.dataset.gameEntry, document.baseURI).href)]);
 }
 
 // Diagnostic and direct gameplay links retain their existing entry points.
@@ -40,6 +44,7 @@ if ([...query.keys()].some(key => !['lang', 'touch', 'p2p', 'fixres'].includes(k
 
   const listeners = new AbortController();
   const { signal } = listeners;
+  const gate = createScreenGate();
   const attachGamepad = async () => {
     const { setupGamepad } = await import('../gamepad.js');
     if (!signal.aborted) setupGamepad({ game: { state: 'title' } });
@@ -47,9 +52,9 @@ if ([...query.keys()].some(key => !['lang', 'touch', 'p2p', 'fixres'].includes(k
   addEventListener('gamepadconnected', attachGamepad, { once: true, signal });
   if ([...(navigator.getGamepads?.() || [])].some(pad => pad?.connected)) void attachGamepad();
 
-  let garageEntry, openingGarage = false, openingRuntime = false, openingOptions = false;
+  let garageEntry, driveEntry, opening = false, openingRuntime = false;
   addEventListener('keydown', event => {
-    if (screen.inert || openingGarage || openingOptions || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (screen.inert || opening || event.ctrlKey || event.metaKey || event.altKey) return;
     const action = MENU_KEYS[event.code];
     if (Object.hasOwn(directionKeys, action)) {
       event.preventDefault();
@@ -67,9 +72,13 @@ if ([...query.keys()].some(key => !['lang', 'touch', 'p2p', 'fixres'].includes(k
   async function openRuntime(action) {
     if (openingRuntime) return;
     openingRuntime = true;
+    gate.cancel();
     listeners.abort();
+    driveEntry?.dispose();
+    driveEntry = null;
     garageEntry?.dispose();
-    document.body.dataset.startScreen = action === 'drive' ? 'welcome' : action;
+    garageEntry = null;
+    if (action) document.body.dataset.startScreen = action;
     frame.remove();
     loading.hidden = false;
     try { await loadGame(); }
@@ -79,42 +88,77 @@ if ([...query.keys()].some(key => !['lang', 'touch', 'p2p', 'fixres'].includes(k
     } finally { delete document.body.dataset.startScreen; }
   }
 
+  async function openGarage({ button, driver = false, onBack }) {
+    const op = gate.begin();
+    const { createGarageEntry } = await import('../vehicles/garage-entry.js');
+    if (!op.isCurrent() || !frame.isConnected) return;
+    garageEntry ??= await createGarageEntry({ host: menu, button: button || screen.querySelector('[data-garage]'), onBack });
+    if (!op.isCurrent() || !frame.isConnected) return;
+    await garageEntry.open({ driver, onBack });
+  }
+
   screen.addEventListener('click', async event => {
     const button = event.target.closest('button[data-do]');
-    if (!button || openingGarage || openingOptions || openingRuntime) return;
+    if (!button || opening || openingRuntime) return;
     const restoreMenu = () => {
+      driveEntry = null;
       localizeMenu();
       menu.dataset.screen = 'menu';
       screen.inert = false;
       screen.classList.add('on');
       button.focus({ preventScroll: true });
     };
-    if (button.dataset.do === 'garage') {
-      openingGarage = true;
+    const action = button.dataset.do;
+    if (action === 'drive') {
+      opening = true;
+      const op = gate.begin();
       try {
-        garageEntry ??= await (await import('../vehicles/garage-entry.js')).createGarageEntry({ host: menu, button, onBack: restoreMenu });
+        const { openStartupDrive } = await import('./startup-drive.js');
+        if (!op.isCurrent() || !frame.isConnected) return;
         screen.classList.remove('on');
         screen.inert = true;
-        await garageEntry.open();
+        driveEntry = openStartupDrive({
+          host: menu,
+          onBack: restoreMenu,
+          onGarage: ({ driver, onReturn }) => openGarage({ button: screen.querySelector('[data-garage]'), driver, onBack: onReturn }),
+          onLaunch: () => void openRuntime(''),
+        });
       } catch (error) {
-        console.error('[startup] standalone garage could not load', error);
-        restoreMenu();
-        await openRuntime('garage');
-      } finally { openingGarage = false; }
+        console.error('[startup] drive flow could not load', error);
+        if (frame.isConnected) restoreMenu();
+        await openRuntime('welcome');
+      } finally { opening = false; }
       return;
     }
-    if (button.dataset.do !== 'options') return void openRuntime(button.dataset.do);
-    openingOptions = true;
-    try {
-      const { openStartupOptions } = await import('./startup-options.js');
-      if (!frame.isConnected) return;
-      screen.classList.remove('on');
-      screen.inert = true;
-      menu.dataset.screen = 'options';
-      openStartupOptions({ host: menu, onRuntime: () => openRuntime('options'), onBack: restoreMenu });
-    } catch (error) {
-      console.error('[startup] settings could not load', error);
-      if (frame.isConnected) restoreMenu();
-    } finally { openingOptions = false; }
+    if (action === 'garage') {
+      opening = true;
+      try {
+        screen.classList.remove('on');
+        screen.inert = true;
+        await openGarage({ button, driver: false, onBack: restoreMenu });
+      } catch (error) {
+        console.error('[startup] standalone garage could not load', error);
+        if (frame.isConnected) restoreMenu();
+        await openRuntime('garage');
+      } finally { opening = false; }
+      return;
+    }
+    if (action === 'options') {
+      opening = true;
+      const op = gate.begin();
+      try {
+        const { openStartupOptions } = await import('./startup-options.js');
+        if (!op.isCurrent() || !frame.isConnected) return;
+        screen.classList.remove('on');
+        screen.inert = true;
+        menu.dataset.screen = 'options';
+        openStartupOptions({ host: menu, onRuntime: () => openRuntime('options'), onBack: restoreMenu });
+      } catch (error) {
+        console.error('[startup] settings could not load', error);
+        if (frame.isConnected) restoreMenu();
+      } finally { opening = false; }
+      return;
+    }
+    void openRuntime(action);
   });
 }

@@ -4,14 +4,10 @@ import * as THREE from 'three';
 import { zone } from './hud.js';
 import { vp } from './viewport.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+export { formatWallet } from './vehicles/garage.js';
 
 const { HIT, HIT_GAP } = economyData;
 const ALPHA = 0.75, LIFE = 1.1, RISE = 1.7, MAX = 3;
-
-export function formatWallet(value) {
-  const rounded = Math.round(Math.abs(value) * 2) / 2;
-  return (value < 0 ? '−€ ' : '€ ') + rounded.toString().replace('.', ',');
-}
 
 function cents(value) {
   const n = Math.round(Math.abs(value) * 100);

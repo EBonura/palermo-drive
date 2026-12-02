@@ -2,6 +2,7 @@ import '../audio-recover.js';
 import { getGameRenderer, watchGlContext } from '../glcontext.js';
 import { setupGamepad } from '../gamepad.js';
 import { getLang } from '../lang.js';
+import { sharedResources } from '../resource-manager.js';
 import { transition } from '../transition.js';
 import { garagePanelMarkup, MENU_KEYS, moveMenuFocus, visibleControls } from '../ui/menu.js';
 import { readSavedSettings } from '../ui/settings.js';
@@ -12,7 +13,7 @@ import { getPlayerVehicleAudio } from './vehicle-audio.js';
 import { buildVehicleModel } from './vehicle-models.js';
 
 export async function createGarageEntry({ host, button, onBack }) {
-  await prepareGarageRoom();
+  await Promise.all([sharedResources.ensureFeatureStyles('garage'), prepareGarageRoom()]);
   const renderer = getGameRenderer();
   watchGlContext(renderer.domElement);
   const audio = getPlayerVehicleAudio();
@@ -33,6 +34,7 @@ export async function createGarageEntry({ host, button, onBack }) {
   const listeners = new AbortController();
   const options = { capture: true, signal: listeners.signal };
   let busy = false, previous = 0, width = 0, height = 0;
+  let activeBack = onBack;
   const ui = setupGarageUI({ screen, button, scene: garage, getLang, onExit: close });
   function draw(now) {
     if (width !== vp.w || height !== vp.h) {
@@ -55,7 +57,7 @@ export async function createGarageEntry({ host, button, onBack }) {
   async function close() {
     if (busy) return;
     busy = true;
-    try { await transition(() => { stop(); onBack(); }); }
+    try { await transition(() => { stop(); activeBack?.(); }); }
     finally { busy = false; }
   }
   addEventListener('keydown', event => {
@@ -74,8 +76,9 @@ export async function createGarageEntry({ host, button, onBack }) {
   }, options);
   addEventListener('pd-lang', ui.applyLang, { signal: listeners.signal });
   return {
-    async open() {
+    async open({ driver = false, onBack: nextBack } = {}) {
       busy = true;
+      activeBack = nextBack || onBack;
       try {
         await transition(() => {
           host.dataset.screen = 'garage';
@@ -83,6 +86,7 @@ export async function createGarageEntry({ host, button, onBack }) {
           screen.classList.add('on');
           audio.setVolume(readSavedSettings()?.volume ?? 0.8);
           if (navigator.userActivation?.isActive) audio.gesture();
+          if (driver) ui.driverNext?.();
           ui.enter();
           previous = 0;
           draw(performance.now());
