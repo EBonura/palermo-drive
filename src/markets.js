@@ -14,11 +14,14 @@ import stallModels from '../assets/commerce/market-stalls.json' with { type: 'js
 import { NIGHT } from './daynight.js';
 import { hooks } from './core.js';
 import { createMeshBuilder } from './geometry/mesh-builder.js';
+import { CompositionModelBuilder } from './geometry/composition-model.js';
+import { AssetRegistry } from './engine/assets/registry.js';
+import { entries } from './engine/assets/compiled.js';
 
-const C = h => new THREE.Color(h), WHITE = C('#ffffff');
+const C = h => new THREE.Color(h), MeshBuilder = createMeshBuilder(THREE);
 
 // ------------------------------------------------------------------ geometry builder (convex solids wind away from their centre)
-class G extends createMeshBuilder(THREE) {
+class G extends MeshBuilder {
   constructor() { super(); this.gp = []; this.gc = []; this.on = false; }   // separate goods for smashed stalls
   vert(a, col, k) { const p = this.on ? this.gp : this.p, c = this.on ? this.gc : this.c; p.push(a[0], a[1], a[2]); c.push(col.r * k, col.g * k, col.b * k); }
   face(col, vs, k = 1, ctr = null) { this.ctr = ctr; super.face(col, vs, k); this.ctr = null; }
@@ -41,12 +44,6 @@ class G extends createMeshBuilder(THREE) {
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.face(col, [b[i], b[j], t[j], t[i]], i % 2 ? 0.8 : 0.9, ctr); }
     return this;
   }
-  // a bulb: small octahedron
-  bulb(x, y, z, r, col) {
-    const p = [[x + r, y, z], [x - r, y, z], [x, y + r, z], [x, y - r, z], [x, y, z + r], [x, y, z - r]];
-    for (const [a, b, c] of [[0, 2, 4], [4, 2, 1], [1, 2, 5], [5, 2, 0], [4, 3, 0], [1, 3, 4], [5, 3, 1], [0, 3, 5]]) this.face(col, [p[a], p[b], p[c]], 1, [x, y, z]);
-    return this;
-  }
   geo(part) {   // the whole model, or only its 'frame' or its 'goods'
     const g = new THREE.BufferGeometry(), p = part === 'frame' ? this.p : part === 'goods' ? this.gp : this.p.concat(this.gp), c = part === 'frame' ? this.c : part === 'goods' ? this.gc : this.c.concat(this.gc);
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals();
@@ -55,7 +52,6 @@ class G extends createMeshBuilder(THREE) {
 }
 
 // ------------------------------------------------------------------ the models (front of the table is +z, y up, 2.2 m wide)
-const WOOD = C(stallModels.frame[0][7]);
 const LOOT = stallModels.stalls.map(({ spillColors }) => spillColors.map(C));
 const LUMP = stallModels.stalls.map(({ spillScale }) => spillScale);
 
@@ -69,35 +65,16 @@ export function buildMarketStall({ surface, extraFrame, goods }) {
   for (const part of goods) append(part);
   return g;
 }
-const AW = [['#c4281f', '#f4f0e6'], ['#2b7a45', '#f4f0e6'], ['#2a5aa0', '#f4f0e6'], ['#e0a820', '#f4f0e6']];
-function awning(pair) {   // striped canopy, sloping from the back (high) to the front (low), a valance on the front edge
-  const g = new G(), n = 10, W = 2.6, zb = -1.1, yb = 2.6, zf = 0.8, yf = 2.08, ca = C(AW[pair][0]), cb = C(AW[pair][1]);
-  for (let i = 0; i < n; i++) {
-    const x0 = -W / 2 + W * i / n, x1 = -W / 2 + W * (i + 1) / n, c = i % 2 ? cb : ca;
-    g.face(c, [[x0, yb, zb], [x1, yb, zb], [x1, yf, zf], [x0, yf, zf]], 1);
-    g.face(c, [[x0, yf, zf], [x1, yf, zf], [x1, yf - 0.22, zf + 0.02], [x0, yf - 0.22, zf + 0.02]], 0.82);
-  }
-  g.face(ca, [[-W / 2, yb, zb], [-W / 2, yf, zf], [-W / 2, yb - 0.3, zb]], 0.6); g.face(ca, [[W / 2, yb, zb], [W / 2, yb - 0.3, zb], [W / 2, yf, zf]], 0.6);
-  return g.geo();
-}
-function tarp() {   // one plain sheet, tinted per instance, slack in the middle
-  const g = new G(), W = 2.7, zb = -1.15, yb = 2.62, zf = 0.85, yf = 2.0, c = WHITE;
-  g.face(c, [[-W / 2, yb, zb], [0, yb - 0.05, zb], [0, yf - 0.1, zf], [-W / 2, yf, zf]], 1);
-  g.face(c, [[0, yb - 0.05, zb], [W / 2, yb + 0.04, zb], [W / 2, yf + 0.06, zf], [0, yf - 0.1, zf]], 0.92);
-  g.face(c, [[-W / 2, yf, zf], [0, yf - 0.1, zf], [0, yf - 0.34, zf], [-W / 2, yf - 0.24, zf]], 0.78); g.face(c, [[0, yf - 0.1, zf], [W / 2, yf + 0.06, zf], [W / 2, yf - 0.16, zf], [0, yf - 0.34, zf]], 0.74);
-  return g.geo();
-}
-function bulbs() {
-  const g = new G(), c = C('#fff0bc');
-  for (const x of [-0.9, -0.3, 0.3, 0.9]) g.bulb(x, 1.92, 0.82, 0.05, c);
-  g.box(-1.0, 2.0, 0.8, 1.0, 2.01, 0.82, C('#222222'));   // the wire
-  return g.geo();
-}
-function crates() {   // a pile of empty and full crates on the ground beside the stall
-  const g = new G(); const c1 = WOOD, c2 = C('#8f7448');
-  for (const [x, z, n] of [[0, 0, 3], [0.62, 0.05, 2]]) for (let k = 0; k < n; k++) { g.box(x - 0.28, k * 0.2, z - 0.2, x + 0.28, k * 0.2 + 0.19, z + 0.2, k % 2 ? c2 : c1); }
-  g.heap(0.34, -0.15, 0.9, 0.25, 0.4, 0.5, C('#e8841a'), 0.85);
-  return g.geo();
+function buildMarketAccessories() {
+  const registry = new AssetRegistry(entries);
+  const builder = new CompositionModelBuilder(MeshBuilder, C, registry);
+  const build = (id, variant) => builder.build(registry.get(id, variant)).batches[0].geometry;
+  return {
+    tarp: build('market-tarp-canopy'),
+    bulbs: build('market-lamp-string'),
+    crates: build('market-crate-pile'),
+    aw: [undefined, 'green', 'blue', 'yellow'].map(variant => build('market-striped-canopy', variant)),
+  };
 }
 
 // ------------------------------------------------------------------ the module
@@ -120,7 +97,7 @@ export function createMarkets(env) {
   const matD = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
   const bulbMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: C('#ffcf70'), emissiveIntensity: 0.15 });
   const bodyG = stallModels.stalls.map(buildMarketStall), bodyGeo = bodyG.map(g => g.geo());
-  const geos = { tarp: tarp(), bulbs: bulbs(), crates: crates(), aw: AW.map((_, i) => awning(i)) };
+  const geos = buildMarketAccessories();
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s1 = new THREE.Vector3(1, 1, 1), p3 = new THREE.Vector3(), col = new THREE.Color();
   const q = new URLSearchParams(location.search);
   const off = q.get('markets') === '0';
