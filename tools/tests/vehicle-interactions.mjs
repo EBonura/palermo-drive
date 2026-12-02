@@ -23,8 +23,12 @@ const plateWordsLower = new Set(plateCatalog.words.map(w => w.toLowerCase()));
 for (const text of EXPECTED_PLATES) {
   assert.ok(plateWordsLower.has(text.toLowerCase()), `plate-generator catalog must include license plate text: ${text}`);
 }
-for (const token of ['KeyL', 'BracketLeft', 'BracketRight', 'KeyX', 'KeyO', 'KeyK', 'computeAckermannAngles', 'LinearFilter', 'generateMipmaps = false', 'frontPlate', 'rearPlate']) {
+const plateGenSource = readFileSync(new URL('../../src/vehicles/plate-generator.js', import.meta.url), 'utf8');
+for (const token of ['KeyL', 'BracketLeft', 'BracketRight', 'KeyX', 'KeyO', 'KeyK', 'computeAckermannAngles', 'frontPlate', 'rearPlate']) {
   assert.ok(vehicleSource.includes(token), `vehicle.js must reference ${token}`);
+}
+for (const token of ['LinearFilter', 'generateMipmaps = false']) {
+  assert.ok(plateGenSource.includes(token), `plate-generator.js must reference ${token}`);
 }
 
 // 3. Lighting controller transitions (KeyL, BracketLeft, BracketRight, KeyX, brake, reverse)
