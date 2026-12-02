@@ -3,7 +3,8 @@
 // Etna in eruption); the bottom left is the dashboard (the Trinacria on red) and the bottom right the back board (a plumed knight and VIVA PALERMO). Nearest filtering and a
 // small canvas keep it a painted board seen at PS2 distance. Drawn once; the stationary cart (src/carretto.js) and the traffic one (src/traffic.js) share the texture.
 import * as THREE from 'three';
-import { CARRETTO_UV, carrettoDecalGeometry } from './models.js';
+import { carrettoDecalGeometry } from './models.js';
+import { trafficBatch } from '../../src/vehicles/traffic-geometry.js';
 
 const RED = '#c0261c', YEL = '#eab81c', BLUE = '#274f94', GRN = '#2c7a45', WHT = '#f3efe2', INK = '#17171a', GOLD = '#e0b64a';
 
@@ -92,8 +93,10 @@ export function paintCarretto() {
 let TEX = null;
 // The painted boards as an InstancedMesh that follows `model` (the cart's instanced mesh): same instance matrices, its own count (the traffic updates it with the model's)
 export function makeCarrettoDecal(model, cap) {
-  const m = new THREE.InstancedMesh(carrettoDecalGeometry(), new THREE.MeshStandardMaterial({ map: TEX || (TEX = paintCarretto()), roughness: 0.75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), cap);
-  m.instanceMatrix = model.instanceMatrix; m.count = 0; m.frustumCulled = false; m.receiveShadow = true;
-  return m;
+  const geometry = carrettoDecalGeometry();
+  const material = new THREE.MeshStandardMaterial({ map: TEX || (TEX = paintCarretto()), roughness: 0.75,
+    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mesh = trafficBatch(geometry, material, cap, '', model.instanceMatrix);
+  mesh.receiveShadow = true;
+  return mesh;
 }
-export { CARRETTO_UV };

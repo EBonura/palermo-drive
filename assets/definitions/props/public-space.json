@@ -1,0 +1,88 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "busstop",
+    "category": "prop",
+    "generator": "primitive",
+    "dependencies": ["prop-standard"],
+    "material": "prop-standard",
+    "geometry": [
+      ["prism", 0, 0, 0, 2.7, 0.04, 0.04, 6, "#7d8286"],
+      ["box", -0.25, 2.2, -0.02, 0.25, 2.7, 0.02, "#1f5aa8", 1, 1],
+      ["face", "#f0f0f0", [[-0.14, 2.3, 0.025], [0.14, 2.3, 0.025], [0.14, 2.55, 0.025], [-0.14, 2.55, 0.025]]]
+    ],
+    "placement": null,
+    "collider": {
+      "kind": "bend",
+      "c": [[0, 0, 0.12]],
+      "thr": 4.5,
+      "fly": 8,
+      "m": 0.4,
+      "he": [0.25, 1.35, 0.25],
+      "hc": 1.35,
+      "ghost": true,
+      "tilt": 1,
+      "H": 2.7
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "shelter",
+    "category": "prop",
+    "generator": "primitive",
+    "dependencies": ["prop-standard"],
+    "material": "prop-standard",
+    "geometry": [
+      ["box", -1.4, 2.3, -0.5, 1.4, 2.4, 0.5, "#5c6064", 1, 1],
+      ["box", -1.38, 0, -0.45, -1.32, 2.3, -0.4, "#5c6064", 1, 1, false],
+      ["box", 1.32, 0, -0.45, 1.38, 2.3, -0.4, "#5c6064", 1, 1, false],
+      ["box", -1.35, 0.5, -0.5, 1.35, 2.2, -0.45, "#9db8c0", 1, 1, false],
+      ["box", -0.8, 0.42, -0.4, 0.8, 0.46, -0.05, "#5c6064", 1, 1]
+    ],
+    "placement": null,
+    "collider": {
+      "kind": "solid",
+      "c": [[-1, 0, 0.6], [0, 0, 0.6], [1, 0, 0.6]]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "monument",
+    "category": "prop",
+    "generator": "primitive",
+    "dependencies": ["prop-standard"],
+    "material": "prop-standard",
+    "geometry": [
+      ["box", -0.7, 0, -0.7, 0.7, 1.2, 0.7, "#cdc6b4", 0.7, 1],
+      ["box", -0.55, 1.2, -0.55, 0.55, 1.6, 0.55, "#cdc6b4", 0.9, 1],
+      ["prism", 0, 0, 1.6, 3, 0.22, 0.14, 6, "#cdc6b4"],
+      ["lump", 0, 3.15, 0, 0.17, 0.2, 0.15, "#cdc6b4", 0, 0.08, 0.85],
+      ["box", -0.3, 2, -0.05, -0.1, 2.3, 0.35, "#cdc6b4", 1, 1]
+    ],
+    "placement": null,
+    "collider": {
+      "kind": "solid",
+      "c": [[0, 0, 0.85]]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "monument_s",
+    "category": "prop",
+    "generator": "primitive",
+    "dependencies": ["prop-standard"],
+    "material": "prop-standard",
+    "geometry": [
+      ["box", -0.45, 0, -0.45, 0.45, 0.9, 0.45, "#cdc6b4", 0.7, 1],
+      ["prism", 0, 0, 0.9, 2.1, 0.36, 0.2, 6, "#d8d4c6"],
+      ["box", -0.32, 1.95, -0.13, 0.32, 2.2, 0.13, "#d8d4c6", 0.9, 1],
+      ["lump", 0, 2.45, 0, 0.15, 0.18, 0.15, "#d8d4c6", 0, 0.08, 0.85],
+      ["box", 0.32, 1.7, -0.06, 0.42, 2.35, 0.06, "#d8d4c6", 1, 1]
+    ],
+    "placement": null,
+    "collider": {
+      "kind": "solid",
+      "c": [[0, 0, 0.85]]
+    }
+  }
+]

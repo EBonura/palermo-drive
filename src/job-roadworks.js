@@ -12,7 +12,7 @@
 // degree three or more) is liked best, because the cars turn off at the junction instead of queueing. It must have a detour (a bounded search over the graph from one end to the other without the
 // edge, both ways when the street is two-way, within 1600 m): never a dead end, never the only way in or out. It must be a street between walls: a ray across the road on either side of the works
 // finds a wall (long, not a breakable fence) within 15 m, and the barrier line is drawn and walled from wall to wall, so there is no pavement to slip along. Not within 45 m of a race track (src/
-// event-routes.js TRACKS: this does not need to know whether a race runs), nor within 70 m of a caller or a vendor, nor of where a running job is going.
+// assets/missions/event-routes.json TRACKS: this does not need to know whether a race runs), nor within 70 m of a caller or a vendor, nor of where a running job is going.
 //
 // How it blocks the lapa: two collision segments across the street (one at each barrier line, 3 m either side of the middle, so a lapa coming from either end stops at a barrier and never inside the
 // works) are added to walls2d and taken out again by name when the site goes (the Grid in src/main.js has no remove, so this file splices the segment out of the cells it was put in: walls2d.m,
@@ -41,8 +41,16 @@
 //
 // Test link: ?works=1 puts a site about 150 m ahead a few seconds into the drive. ?debug gives window.__works (the sites, the search state, the pool).
 // Words: the signs, as [italian, english] pairs, are plain Italian on purpose: they are road signs, and the real ones are in Italian (the owner passed them so on 22 Nov 2026).
+import { clamp } from './math.js';
 import * as THREE from 'three';
-import { TRACKS } from './event-routes.js';
+import { rng, randomBetween } from './rng.js';
+import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
+import { assetDefinition } from './engine/assets/compiled-street.js';
+
+const ROADWORK_KIT = assetDefinition('roadwork-kit');
+const hexInt = h => parseInt(h.slice(1), 16);
+
+const { TRACKS } = eventRoutes;
 
 const MAX_AUTO = 2, POOL = 4;                 // automatic sites alive at once, and places in the pool (the rest for closeRoadAt)
 const FIRST = [70, 110], EVERY = [150, 270];  // seconds into the drive, then between two automatic sites
@@ -59,8 +67,6 @@ const TEXT = {   // road signs: Italian, like the real ones
 let api = null;   // the one instance (setup was called), for closeRoadAt
 export function closeRoadAt(x, z, opt) { return api ? api.close(x, z, opt || {}) : null; }
 
-const rand = (a, b) => a + Math.random() * (b - a);
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 export default function setup(X) {
   const { car, scene, camera, traffic, groundAt, walls2d, pedestrians, guide, params } = X;
@@ -196,29 +202,37 @@ export default function setup(X) {
   // what is drawn at a site, from its frame and the two barrier lines (their reach across the street from the middle: lines[0] at -VOFF, lines[1] at +VOFF)
   function write(site) {
     const s = site.slot, b = s.buf, L = s.lamps; b.reset(); L.reset();
-    let sd0 = site.seed; const rr = (lo, hi) => { sd0 = (sd0 + 0x6D2B79F5) | 0; let t = Math.imul(sd0 ^ (sd0 >>> 15), 1 | sd0); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return lo + (((t ^ (t >>> 14)) >>> 0) / 4294967296) * (hi - lo); };   // the same heaps every time the site is written
+    const random = rng(site.seed), rr = (lo, hi) => lo + random() * (hi - lo);   // the same heaps every time the site is written
     F.cx = site.cx; F.cz = site.cz; F.ax = site.ax; F.az = site.az; F.vx = site.vx; F.vz = site.vz;
     const hw = site.hw, lampSpots = [];
+    const { trestle: TR, warningBoard: WB, cone: CN, lamp: LP } = ROADWORK_KIT;
+    const cTrBoard = hexInt(TR.boardColor), cTrLeg = hexInt(TR.legColor);
+    const cPost = hexInt(WB.postColor), cSign = hexInt(WB.boardColor);
+    const cConeBase = hexInt(CN.baseColor), cCone = hexInt(CN.color), cLamp = hexInt(LP.color);
+    const emitCone = (x, z, y) => {
+      b.box(x, z, y, CN.baseSize[0], CN.baseSize[1], CN.baseSize[2], 0, cConeBase);
+      b.cone(x, z, y + CN.baseSize[1], CN.radiusBottom, CN.radiusTop, CN.height, cCone);
+    };
     for (let li = 0; li < 2; li++) {
       const sd = li ? 1 : -1, ln = site.lines[li], span = ln.aMax - ln.aMin, n = Math.max(1, Math.round(span / 2.0)), w = span / n, v = sd * VOFF;
       for (let i = 0; i < n; i++) {   // the barriers: a striped board on two feet, side to side without a gap
-        const a = ln.aMin + w * (i + 0.5), x = wx(a, v), z = wz(a, v), y = gAt(a, v), bw = w - 0.05;
-        b.box(x, z, y + 0.78, bw, 0.3, 0.05, 0, 0xffffff, UV_S, UV_S);
-        for (const o of [-1, 1]) b.box(wx(a + o * (bw / 2 - 0.14), v), wz(a + o * (bw / 2 - 0.14), v), y, 0.05, 0.8, 0.46, 0, 0xcfcfcf);
-        if (i === 0 || i === n - 1 || i === (n >> 1)) lampSpots.push([a, v, y + 1.08 + 0.1]);
+        const a = ln.aMin + w * (i + 0.5), x = wx(a, v), z = wz(a, v), y = gAt(a, v), bw = w - TR.boardGap;
+        b.box(x, z, y + TR.boardY, bw, TR.boardHeight, TR.boardDepth, 0, cTrBoard, UV_S, UV_S);
+        for (const o of [-1, 1]) b.box(wx(a + o * (bw / 2 - TR.legInset), v), wz(a + o * (bw / 2 - TR.legInset), v), y, TR.legWidth, TR.legHeight, TR.legDepth, 0, cTrLeg);
+        if (i === 0 || i === n - 1 || i === (n >> 1)) lampSpots.push([a, v, y + LP.yOffset + LP.size[1] / 2]);
       }
       // the sign over the middle of the line ("strada chiusa"), on two thin posts, looking out
       const am = (ln.aMin + ln.aMax) / 2, vs = v + sd * 0.12, ys = gAt(am, vs);
-      for (const o of [-0.5, 0.5]) b.box(wx(am + o, vs), wz(am + o, vs), ys, 0.05, 1.2, 0.05, 0, 0x8a8a86);
-      b.box(wx(am, vs), wz(am, vs), ys + 1.2, 1.3, 0.62, 0.04, 0, 0xffffff, sd > 0 ? UV_2 : UV_WHITE, sd < 0 ? UV_2 : UV_WHITE);
+      for (const o of [-WB.closedPostOffset, WB.closedPostOffset]) b.box(wx(am + o, vs), wz(am + o, vs), ys, WB.closedPostSize, WB.closedPostHeight, WB.closedPostSize, 0, cPost);
+      b.box(wx(am, vs), wz(am, vs), ys + WB.closedBoardY, WB.closedBoardSize[0], WB.closedBoardSize[1], WB.closedBoardSize[2], 0, cSign, sd > 0 ? UV_2 : UV_WHITE, sd < 0 ? UV_2 : UV_WHITE);
       // the warning sign on a pole at the right-hand kerb of the approach (the barrier line is its mirror at the other end)
       const as = sd < 0 ? ln.aMax - 0.9 : ln.aMin + 0.9, vp = v + sd * 0.8, yp = gAt(as, vp);
-      b.box(wx(as, vp), wz(as, vp), yp, 0.07, 2.1, 0.07, 0, 0x8a8a86);
-      b.box(wx(as, vp), wz(as, vp), yp + 1.65, 0.9, 0.62, 0.04, 0, 0xffffff, sd > 0 ? UV_1 : UV_WHITE, sd < 0 ? UV_1 : UV_WHITE);
+      b.box(wx(as, vp), wz(as, vp), yp, WB.approachPostSize, WB.approachPostHeight, WB.approachPostSize, 0, cPost);
+      b.box(wx(as, vp), wz(as, vp), yp + WB.approachBoardY, WB.approachBoardSize[0], WB.approachBoardSize[1], WB.approachBoardSize[2], 0, cSign, sd > 0 ? UV_1 : UV_WHITE, sd < 0 ? UV_1 : UV_WHITE);
       // cones in front of the line, and two out in the road to lead into it
       const cs = [ln.aMin + 1.0, ln.aMin + span * 0.36, ln.aMin + span * 0.64, ln.aMax - 1.0];
-      for (const a of cs) { const x = wx(a, v + sd * 1.0), z = wz(a, v + sd * 1.0), y = gAt(a, v + sd * 1.0); b.box(x, z, y, 0.34, 0.03, 0.34, 0, 0x2a2826); b.cone(x, z, y + 0.03, 0.15, 0.04, 0.68, 0xffffff); }
-      for (const a of [-hw * 0.45, hw * 0.45]) { const vv = v + sd * 4.6, x = wx(a, vv), z = wz(a, vv), y = gAt(a, vv); b.box(x, z, y, 0.34, 0.03, 0.34, 0, 0x2a2826); b.cone(x, z, y + 0.03, 0.15, 0.04, 0.68, 0xffffff); }
+      for (const a of cs) emitCone(wx(a, v + sd * 1.0), wz(a, v + sd * 1.0), gAt(a, v + sd * 1.0));
+      for (const a of [-hw * 0.45, hw * 0.45]) { const vv = v + sd * 4.6; emitCone(wx(a, vv), wz(a, vv), gAt(a, vv)); }
     }
     // the works between the lines: an open trench (a dark floor, planks round it), the spoil beside it, a heap of rubble, two lengths of pipe
     const tw = Math.min(hw * 1.0, 4.6), tl = 3.0, ac = -hw * 0.22, tY = gAt(ac, 0); site.ac = ac; site.tw = tw; site.tl = tl;
@@ -232,7 +246,7 @@ export default function setup(X) {
       b.box(wx(aa, vv), wz(aa, vv), gAt(aa, vv), s2, h, s2 * rr(0.7, 1.3), rr(0, 3), [0x8a8782, 0x9b6a52, 0x6f6c68, 0xb7b0a2, 0x7e5a46][i % 5]); }
     for (let i = 0; i < 2; i++) { const aa = ac + tw / 2 + 0.3 + i * 0.35, vv = 1.4; b.box(wx(aa, vv), wz(aa, vv), gAt(aa, vv), 0.28, 0.28, 2.0, 0.08 * (i ? 1 : -1), 0xd5701c); }
     // the amber lamps on the barriers, written into their own buffer (night only)
-    for (const [a, v, y] of lampSpots) L.box(wx(a, v), wz(a, v), y - 0.1, 0.2, 0.2, 0.2, 0, 0xffffff);
+    for (const [a, v, y] of lampSpots) L.box(wx(a, v), wz(a, v), y - LP.size[1] / 2, LP.size[0], LP.size[1], LP.size[2], 0, cLamp);
     publish(s);
   }
 
@@ -359,7 +373,7 @@ export default function setup(X) {
   const sc = { e: null, t: 0, cx: 0, cz: 0, ax: 1, az: 0, vx: 0, vz: 1, hw: 0, lines: [{ aMin: 0, aMax: 0 }, { aMin: 0, aMax: 0 }] };
   // judge an edge (the dear checks): fills sc and returns true if a site can be made on it
   function judge(e, dmin, seen) {
-    const len = e.len, t = len < 34 ? len / 2 : len * rand(0.35, 0.65), cx = G.NX[e.a] + e.dx * t, cz = G.NZ[e.a] + e.dz * t, d = Math.hypot(cx - car.x, cz - car.z);
+    const len = e.len, t = len < 34 ? len / 2 : len * randomBetween(0.35, 0.65), cx = G.NX[e.a] + e.dx * t, cz = G.NZ[e.a] + e.dz * t, d = Math.hypot(cx - car.x, cz - car.z);
     if (d < dmin || placesNear(cx, cz) || tracksNear(cx, cz, TRACK_D)) return false;
     if (seen && d < SEEN_MIN && onScreen(cx, groundAt(cx, cz), cz)) return false;
     const ax = e.rx, az = e.rz, vx = e.dx, vz = e.dz;
@@ -388,7 +402,7 @@ export default function setup(X) {
     let tx, tz;
     const f = Math.hypot(car.vx, car.vz) > 2 ? [car.vx / Math.hypot(car.vx, car.vz), car.vz / Math.hypot(car.vx, car.vz)] : [Math.sin(car.th), Math.cos(car.th)], dist = (lo + hi) / 2;
     const rp = guide.has() && Math.random() < 0.3 ? guide.ahead(dist) : null;   // now and then on the way of a running job: the better surprise, but a detour on a timed ride can cost the pay, so not often
-    if (rp) { tx = rp.x; tz = rp.z; } else { const sd = rand(-0.35, 0.35); tx = car.x + (f[0] * Math.cos(sd) - f[1] * Math.sin(sd)) * dist; tz = car.z + (f[0] * Math.sin(sd) + f[1] * Math.cos(sd)) * dist; }
+    if (rp) { tx = rp.x; tz = rp.z; } else { const sd = randomBetween(-0.35, 0.35); tx = car.x + (f[0] * Math.cos(sd) - f[1] * Math.sin(sd)) * dist; tz = car.z + (f[0] * Math.sin(sd) + f[1] * Math.cos(sd)) * dist; }
     tgx = tx; tgz = tz;
     G.eachEdgeNear(tx, tz, 120, gather);
     const ord = candSc.map((s, i) => i).sort((a, b) => candSc[a] - candSc[b]), es = ord.map(i => cand[i]);
@@ -398,7 +412,7 @@ export default function setup(X) {
 
   // the state of the search, one step a frame
   const S = { mode: 'wait', at: 0, i: 0, tries: 0, auto: 0, firstDone: false };
-  let nextAt = now() + (force ? 3 : rand(FIRST[0], FIRST[1]));
+  let nextAt = now() + (force ? 3 : randomBetween(FIRST[0], FIRST[1]));
   function step(t) {
     if (S.mode === 'wait') {
       if (t < nextAt || Math.hypot(car.vx, car.vz) < 3 || car.flying) return;
@@ -414,7 +428,7 @@ export default function setup(X) {
       const e = cand[S.i++];
       if (!e.dead && judge(e, dmin, seenOn)) {
         const o = { cx: sc.cx, cz: sc.cz, ax: sc.ax, az: sc.az, vx: sc.vx, vz: sc.vz, hw: sc.hw, lines: [{ ...sc.lines[0] }, { ...sc.lines[1] }], edge: sc.e, auto: true, seconds: 0, workers: true };
-        if (openSite(o)) { S.auto++; S.firstDone = true; S.tries = 0; nextAt = t + rand(EVERY[0], EVERY[1]); S.mode = 'wait'; return; }
+        if (openSite(o)) { S.auto++; S.firstDone = true; S.tries = 0; nextAt = t + randomBetween(EVERY[0], EVERY[1]); S.mode = 'wait'; return; }
       }
     }
     if (S.i >= cand.length) { S.tries++; nextAt = t + (S.tries > 6 ? 40 : 8); S.mode = 'wait'; }

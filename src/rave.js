@@ -1,16 +1,17 @@
-// The rave in the woods of Monte Pellegrino (the clearing of src/rave-ground.js, the site in src/event-places.js RAVE): a round slab of a dance floor you drive onto along a gravel track
+// The rave in the woods of Monte Pellegrino (the clearing of src/rave-ground.js, the site in assets/missions/event-places.json RAVE): a round slab of a dance floor you drive onto along a gravel track
 // through the pines, a stage with two speaker stacks and a DJ booth on the far side of it, six coloured searchlight beams and two flashing floor discs that follow the beat, a ring
 // of lamps, a crowd of dancing people that scatters from the lapa, and a thumping house loop made with the Web Audio oscillators (a kick, a clap, an off-beat hat and a bass line:
 // nothing recorded, nothing copyrighted). The slab and the track are there day and night; the rest exists at night (src/event-rave.js adds the delivery of the speakers: once they
 // are in, the stage is "powered": louder, brighter, more people). Built when the lapa is near, thrown away when it is far; the beams are four to six additive meshes and the
 // crowd is the pedestrians' own scripted slots, so a night at the rave costs a few draws and a dozen scripted people. Only the stage is solid.
 // createRave(env) -> { update(dt), setPowered(on), site: { x, z } (the middle of the floor), stage: { x, z }, live(), powered() }
+import { createNoiseBuffer } from './audio-profiles.js';
+import { clamp } from './math.js';
 import * as THREE from 'three';
 import { createRadio } from './radio.js';
 import { CURB } from './streets.js';
 import { FLOOR, FLOOR_R, TRACK } from './rave-ground.js';
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const BPM = 138, BUILD_R = 560, CROWD_R = 300, CROWD_DROP = 380, HEAR_R = 360, FAR = 1e7;
 const COLS = [0xff2fa0, 0x32e0ff, 0x7dff3a, 0xffb02e, 0xb16bff, 0xff4a3a];
 const TAU = Math.PI * 2;
@@ -40,7 +41,7 @@ export function createRave(env) {
     try {
       ac = new AC(); master = ac.createGain(); master.gain.value = 0;
       const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; master.connect(comp); comp.connect(ac.destination);
-      noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.4, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      noiseBuf = createNoiseBuffer(ac, ac.sampleRate * 0.4);
       nextT = ac.currentTime + 0.1; step = 0;
       timer = setInterval(schedule, 30);
     } catch (e) { ac = null; }

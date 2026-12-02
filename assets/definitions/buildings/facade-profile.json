@@ -1,0 +1,357 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "building-facade-profile",
+    "category": "building",
+    "generator": "facade-profile",
+    "palettes": [
+      ["bar",["#c2a878","#b9a185","#c9b087","#bfa27a","#cdb892","#b49a72","#d0b88c","#c9a58a","#d4b894"]],
+      ["n19",["#d9cab7","#c9a293","#d8c48a","#c4b09a","#dcc9a6","#cfa88d","#e0d2b8","#c7a373","#af9c8d","#d8b0a0","#e3d28f","#e9e2d2","#d99a78","#bba898"]],
+      ["res",["#c7a373","#d8c48a","#cf9a6b","#e2d8c4","#b8aea0","#c98f78","#d6b58a","#bfae8e","#dcc7a0","#9fb0a6","#d99a78","#e3d28f","#cdb8a0","#c4a6a0","#e8e0cc","#a9b6a2"]],
+      ["pw",["#e0dcd2","#e4dccc","#dcd8cc","#e0d4b4","#dccb8c","#e2d6a0","#d0a08c","#d8b09c","#c98a6a","#d6cfc0","#cfcabe","#e6e0d4","#d9c9a8","#c8c2b4"]],
+      ["church",["#c9b78c","#bfae84","#d2c6a6","#b8a577","#c8bda6","#b09062","#d6cdb4","#a6875b"]]
+    ],
+    "styles": [
+      ["bar", {
+        "pal": "bar",
+        "bay": 4.2,
+        "g0": 4.9,
+        "fh": 4.4,
+        "parapet": 0.9,
+        "corn": 0.6,
+        "nobile": true,
+        "up": ["bar_up_g","bar_up_b"],
+        "nob": ["bar_nob_tri","bar_nob_seg"],
+        "rail": "rail_b",
+        "balcUpper": 0.2,
+        "pitch": 0.12,
+        "ground": [["g_arch",3],["g_shop_s",3],["g_shop_o",2],["g_door",2]]
+      }],
+      ["n19", {
+        "pal": "n19",
+        "bay": 3.8,
+        "g0": 4.4,
+        "fh": 3.9,
+        "parapet": 0.9,
+        "corn": 0.42,
+        "nobile": true,
+        "up": ["n19_up_g","n19_up_b","n19_up_t"],
+        "nob": ["n19_nob"],
+        "rail": "rail_a",
+        "balcUpper": 0.4,
+        "pitch": 0.22,
+        "ground": [["g_shop_s",4],["g_shop_o",3],["g_arch",1.4],["g_door",2]]
+      }],
+      ["res", {
+        "pal": "res",
+        "bay": 3.3,
+        "g0": 3.5,
+        "fh": 3.3,
+        "parapet": 0.8,
+        "corn": 0.2,
+        "nobile": false,
+        "up": ["res_a","res_b","res_c","res_d","res_e"],
+        "rail": "rail_a",
+        "balcUpper": 0,
+        "pitch": 0.5,
+        "ground": [["g_door2",2],["g_shop_s",1.8],["g_garage",1],["g_win",2.2],["g_door",1],["g_shop_o",1],["blank_g",0.8]]
+      }],
+      ["pw", {
+        "pal": "pw",
+        "bay": 3.5,
+        "g0": 4.2,
+        "fh": 3.1,
+        "parapet": 0.8,
+        "corn": 0,
+        "nobile": false,
+        "up": ["pww"],
+        "rail": "rail_s",
+        "balc": "pw",
+        "pitch": 0,
+        "pwf": {"pat":[0.06,0.36,0.22,0.22,0.14],"depth":[1.15,1.6],"pilot":0.45,"brick":0.06},
+        "ground": [["pwg",3],["g_lobby",1.6],["g_pilot",0.8],["pw_shop",1],["g_garage",0.8]]
+      }],
+      ["church", {
+        "pal": "church",
+        "rail": "rail_a",
+        "bay": 5,
+        "g0": 5.2,
+        "fh": 6.4,
+        "parapet": 0,
+        "corn": 0.3,
+        "nobile": false,
+        "up": ["ch_mid"],
+        "church": true,
+        "pitch": 0.6,
+        "ground": [["ch_base",6],["ch_door",1]]
+      }],
+      ["low", {
+        "pal": "res",
+        "bay": 4,
+        "g0": 99,
+        "fh": 3.3,
+        "parapet": 0.6,
+        "corn": 0,
+        "nobile": false,
+        "up": ["res_a"],
+        "rail": "rail_a",
+        "balcUpper": 0,
+        "pitch": 0.4,
+        "ground": [["g_shop_s",3],["g_garage",2],["g_door2",1.5],["blank_g",1]]
+      }],
+      ["lib", {
+        "pal": "res",
+        "bay": 4,
+        "g0": 4.3,
+        "fh": 3.8,
+        "parapet": 0.8,
+        "corn": 0.5,
+        "nobile": true,
+        "up": ["lib_up_a","lib_up_b"],
+        "nob": ["lib_nob"],
+        "rail": "rail_l",
+        "balcUpper": 0.5,
+        "pitch": 0.45,
+        "ground": [["g_lib",3],["g_door",1.5],["g_win",1.5],["g_shop_s",1]]
+      }],
+      ["blk", {
+        "pal": "pw",
+        "bay": 3.4,
+        "g0": 4.2,
+        "fh": 3.1,
+        "parapet": 0.9,
+        "corn": 0,
+        "nobile": false,
+        "up": ["pww"],
+        "rail": "rail_s",
+        "balc": "pw",
+        "pitch": 0,
+        "pwf": {"pat":[0.06,0.34,0.22,0.22,0.16],"depth":[1,1.45],"pilot":0.22,"brick":0.05},
+        "ground": [["pwg",3],["pw_shop",2],["g_lobby",1.6],["g_pilot",1],["g_garage",1]]
+      }],
+      ["pal", {
+        "pal": "pw",
+        "bay": 3.5,
+        "g0": 3.6,
+        "fh": 3.1,
+        "parapet": 0.9,
+        "corn": 0.15,
+        "nobile": false,
+        "up": ["pww"],
+        "rail": "rail_c",
+        "balc": "pw",
+        "pitch": 0.18,
+        "pwf": {"pat":[0.15,0.55,0.2,0,0.1],"depth":[0.85,1.2],"pilot":0.04,"brick":0.03},
+        "ground": [["g_garage",1.6],["g_door2",1.6],["g_lobby",1.4],["pwg",1.4],["g_win",1]]
+      }],
+      ["ins", {
+        "noShops": true,
+        "pal": "pw",
+        "bay": 4.4,
+        "g0": 3.6,
+        "fh": 3,
+        "parapet": 0.6,
+        "corn": 0,
+        "nobile": false,
+        "up": ["zen_up"],
+        "alt": "zen_stair",
+        "altP": 0.18,
+        "rail": "rail_c",
+        "balc": "none",
+        "pitch": 0,
+        "ground": [["g_pilot",3],["g_garage",3],["zen_g",1.2],["blank_g",0.5]]
+      }],
+      ["fish", {
+        "noShops": true,
+        "pal": "res",
+        "bay": 3.6,
+        "g0": 3.4,
+        "fh": 3,
+        "parapet": 0.55,
+        "corn": 0,
+        "nobile": false,
+        "up": ["fis_a","fis_win"],
+        "rail": "rail_a",
+        "balc": "none",
+        "pitch": 0.5,
+        "ground": [["fis_door",3],["fis_win",3],["g_garage",1],["blank_g",1]]
+      }],
+      ["ind", {
+        "pal": "pw",
+        "bay": 6,
+        "g0": 99,
+        "fh": 4.5,
+        "parapet": 0.3,
+        "corn": 0,
+        "nobile": false,
+        "up": ["ind_a"],
+        "rail": "rail_a",
+        "balc": "none",
+        "pitch": 0,
+        "ind": true,
+        "ground": [["ind_a",4],["ind_b",2],["ind_roll",1.5]]
+      }],
+      ["silo", {
+        "pal": "pw",
+        "bay": 4,
+        "g0": 99,
+        "fh": 4,
+        "parapet": 0,
+        "corn": 0,
+        "nobile": false,
+        "up": ["silo"],
+        "rail": "rail_a",
+        "balc": "none",
+        "pitch": 0,
+        "silo": true,
+        "ground": [["silo",1]]
+      }],
+      ["ruin", {
+        "pal": "res",
+        "bay": 3.6,
+        "g0": 99,
+        "fh": 3,
+        "parapet": 0,
+        "corn": 0,
+        "nobile": false,
+        "up": ["ruin_wall"],
+        "rail": "rail_a",
+        "balc": "none",
+        "pitch": 0,
+        "ruin": true,
+        "ground": [["ruin_wall",1]]
+      }]
+    ],
+    "styleOrder": ["bar","n19","res","pw","lib","blk","pal","ins","fish","ind"],
+    "oldPalette": ["#ae6a52","#b87258","#a46048","#cb9a86","#c48c7a","#c9a064","#d0aa70","#bf9158","#d6bf84","#dcc896","#d2b672","#dcd1ba","#d6cbb4","#bcb09c","#aea492","#d0a99c","#a2745a","#b5b8a4","#e4dfd2","#c29c70","#8f8474","#9a8c7c"],
+    "postwarRails": [["rail_s",2.2],["rail_m",2],["rail_x",2],["rail_c",1.6],["rail_a",1.6],["rail_g",0.8]],
+    "historicGround": [
+      ["market",[["og_shop",3],["g_mk_a",2.4],["g_mk_b",1.6],["g_mk_c",1.3],["g_bottega",1.2],["og_door",1],["g_portone",0.4],["g_bar",0.4],["og_low",0.5]]],
+      ["main",[["og_shop",2.6],["og_door",1.8],["g_bar",1.3],["g_tabacchi",0.7],["g_farm",0.5],["g_pane",0.5],["g_portone",0.8],["pw_shop",1],["g_shop_o",0.8],["og_low",0.8],["g_shop_s",1.4]]],
+      ["side",[["og_door",3],["og_shop",2],["og_low",1.5],["g_portone",1],["g_bar",0.35],["g_bottega",0.6],["g_shop_s",0.8]]],
+      ["minor",[["og_door",3.4],["og_low",2],["og_shop",1.2],["g_portone",0.6],["g_bottega",0.3]]]
+    ],
+    "townGround": [
+      ["market",[["g_mk_a",3],["g_mk_b",2],["g_mk_c",1.6],["g_bottega",1.4],["g_garage",1.5],["g_door2",1]]],
+      ["main",[["g_garage",2.4],["g_shop_s",2.2],["g_shop_o",1.3],["pw_shop",1.1],["g_door2",1.5],["g_bar",1.1],["g_tabacchi",0.5],["g_farm",0.5],["g_pane",0.5],["g_bottega",0.8],["g_portone",0.4],["g_mk_a",0.4]]],
+      ["side",[["g_garage",3.2],["g_door2",2.4],["og_door",1],["g_shop_s",1.2],["g_bottega",0.5],["g_bar",0.25],["g_pane",0.2],["og_low",0.8]]],
+      ["minor",[["g_garage",3.6],["g_door2",2.8],["og_door",1.2],["og_low",1.2],["g_shop_s",0.4]]]
+    ],
+    "repeatableGround": ["pwg","og_door","og_shop","og_low","g_shop_s","g_shop_o","g_win","pw_shop","g_garage","ch_low","ch_base","blank_g","ind_a","silo","ruin_wall","zen_g","bch_a","g_mk_a","g_mk_b","g_mk_c"],
+    "buildingOverrides": {
+      "r4779985.0": {"name":"Palazzo Galletti","style":"bar","floors":3,"g0":4.8,"win":"arch","balc":"none","ground":"rustic","corn":0.5,"stone":true,"col":"#b5a070","grime":0.35,"src":"https://commons.wikimedia.org/wiki/File:Palazzo_Galletti_-_Piazza_Marina_-_Palermo_-_Italy_2015.JPG"},
+      "w86870880": {"name":"Palazzo Guggino","style":"bar","floors":4,"g0":4.6,"nobH":5,"win":"ped","balc":"nobile","ground":"rustic","corn":0.6,"col":"#d9d6cc","grime":0.35,"src":"https://commons.wikimedia.org/wiki/File:Palazzo_Guggino_-_Palermo_-_Italy_2015.JPG"},
+      "r6457022.0": {"name":"Hotel de France","style":"n19","floors":5,"g0":4.4,"win":"rect","balc":"every","ground":"shops","corn":0.45,"col":"#e8e4dc","grime":0.2,"src":"https://commons.wikimedia.org/wiki/File:Hotel_de_France_Palermo.jpg"},
+      "r20108989.0": {"name":"Palazzo Alliata di Villafranca","style":"bar","floors":4,"g0":4.8,"win":"ped","balc":"alt","ground":"rustic","portal":{"bay":3},"corn":0.6,"stone":true,"col":"#a98a62","grime":0.6,"src":"https://commons.wikimedia.org/wiki/File:Palazzo_Alliata_di_Villafranca_(Palermo)_-_Exterior.jpg"},
+      "r3233025.0": {"name":"Palazzo Aiutamicristo","style":"bar","floors":4,"g0":5,"nobH":5.4,"win":"ped","balc":"nobile","ground":"rustic","corn":0.5,"stone":true,"col":"#8f8268","grime":0.7,"src":"https://commons.wikimedia.org/wiki/File:Palermo-Palazzo-Aiutamicristo-bjs2007-01.jpg"},
+      "w174497955": {"name":"Palazzo Fatta","style":"n19","floors":5,"g0":4.8,"win":"rect","balc":"every","ground":"arcade","corn":0.5,"col":"#e2ded4","grime":0.25,"src":"https://commons.wikimedia.org/wiki/File:Palermo-AP-p1070639.jpg"},
+      "r12541932.0": {"name":"Ex-Collegio Massimo dei Gesuiti","style":"n19","floors":4,"g0":5.2,"win":"rect","balc":"none","ground":"arcade","corn":0.6,"col":"#d6ab86","grime":0.3,"src":"https://commons.wikimedia.org/wiki/File:Palermo,_Convitto_Nazionale.jpg"},
+      "r3949534.0": {"name":"Palazzo Celestri di Santa Croce","style":"bar","floors":4,"g0":5,"nobH":5.4,"win":"ped","balc":"every","ground":"rustic","corn":0.6,"stone":true,"col":"#b8985c","grime":0.45,"src":"https://commons.wikimedia.org/wiki/File:Palazzo_Sant%27Elia.jpg"},
+      "r403465.0": {"name":"Palazzo Arcivescovile","style":"bar","floors":4,"g0":4.8,"win":"ped","balc":"nobile","ground":"blind","corn":0.5,"col":"#e6e2d8","grime":0.2,"src":"https://commons.wikimedia.org/wiki/File:Palermo-Palazzo-Arcivescovile-bjs-1.jpg"},
+      "w249119795": {"name":"Palazzo Asmundo","style":"bar","floors":4,"g0":5.5,"nobH":6.2,"win":"ped","balc":"cont","ground":"blind","corn":0.6,"col":"#d9a86a","grime":0.35,"src":"https://commons.wikimedia.org/wiki/File:Palazzo_asmundo.jpg"},
+      "w279881853": {"name":"Palazzo Conte Federico","style":"bar","floors":3,"g0":5,"win":"rect","balc":"alt","ground":"rustic","portal":{"bay":1},"corn":0.3,"stone":true,"col":"#b69362","grime":0.8,"src":"https://commons.wikimedia.org/wiki/File:Palazzo_Conte_Federico_02.jpg"},
+      "w558123501": {"name":"Monte di Pieta (Banca Carige)","style":"bar","floors":3,"g0":5.6,"win":"arch","balc":"none","ground":"blind","portal":{"bay":3},"corn":0.7,"col":"#dad6ca","grime":0.2,"src":"https://commons.wikimedia.org/wiki/File:Piazza_Monte_Piet%C3%A0,_Palermo_2026.jpg"},
+      "w926546486": {"name":"Palazzo Belmonte Riso","style":"bar","floors":3,"g0":6,"nobH":7.3,"balc":"none","corn":0.9,"stone":true,"col":"#d9b774","grime":0.35,"walls":{"5":{"bays":5,"bl":{"ground":["hr_riso_ga","hr_riso_ga","hr_riso_gp","hr_riso_ga","hr_riso_ga"],"nob":["hr_riso_nt","hr_riso_ns","hr_riso_na","hr_riso_ns","hr_riso_nt"],"up":["hr_riso_t"]}}},"src":"https://commons.wikimedia.org/wiki/File:Palazzo_Belmonte_Riso_Palermo_2024-07-26_11.52.14.jpg"},
+      "r4779709.0": {"name":"Palazzo Valguarnera-Gangi","style":"bar","floors":3,"g0":4.6,"nobH":7.2,"balc":"none","corn":0.7,"col":"#f4ebd6","grime":0.3,"walls":{"8":{"bays":5,"bl":{"ground":["hr_gangi_gs","hr_gangi_gw","hr_gangi_gp","hr_gangi_gw","hr_gangi_gd"],"nob":["hr_gangi_nt","hr_gangi_ns","hr_gangi_nm","hr_gangi_ns","hr_gangi_nt"],"up":["hr_gangi_u"]}}},"src":"https://commons.wikimedia.org/wiki/File:Palazzo_Gangi_(Palermo)_14_07_2024_01.jpg"},
+      "w182675995": {"name":"Grand Hotel Piazza Borsa","style":"bar","floors":4,"g0":6,"nobH":6.4,"balc":"none","corn":1.1,"stone":true,"col":"#dccfae","grime":0.4,"walls":{"8":{"bays":8,"bl":{"ground":["hr_borsa_g"],"nob":["hr_borsa_n"],"up":["hr_borsa_s"],"top":["hr_borsa_t0","hr_borsa_t1","hr_borsa_t2","hr_borsa_t3","hr_borsa_t4","hr_borsa_t5","hr_borsa_t6","hr_borsa_t7"]}}},"src":"https://commons.wikimedia.org/wiki/File:Cassa_di_Risparmio_(Palermo).jpg"},
+      "w143740363": {"name":"Teatro Biondo","style":"bar","floors":3,"g0":5.5,"nobH":8.2,"balc":"none","corn":0.9,"stone":true,"col":"#d3c6aa","grime":0.4,"walls":{"1":{"bays":9,"bal":[{"f":[1,1],"k":[0,9],"w":1.05,"dp":0.6}],"bl":{"ground":["hr_biondo_g","hr_biondo_g","hr_biondo_g","hr_biondo_g","hr_biondo_gc","hr_biondo_g","hr_biondo_g","hr_biondo_g","hr_biondo_g"],"nob":["hr_biondo_n"],"up":["hr_biondo_u"]}}},"src":"https://commons.wikimedia.org/wiki/File:Facciata_del_Teatro_Biondo.jpg"},
+      "w250508063": {"name":"Villa Malfitano","style":"bar","floors":2,"g0":6,"nobH":8.6,"balc":"none","corn":0.8,"col":"#e6dcc4","grime":0.4,"wtol":6.5,"walls":{"7":{"bays":7,"bl":{"ground":["hr_malf_w","hr_malf_w","hr_malf_pl","hr_malf_pc","hr_malf_pr","hr_malf_w","hr_malf_w"],"nob":["hr_malf_wu","hr_malf_wu","hr_malf_ul","hr_malf_uc","hr_malf_ur","hr_malf_wu","hr_malf_wu"],"up":["hr_malf_wu"]}}},"src":"https://commons.wikimedia.org/wiki/File:Villa_Malfitano_-_Fa%C3%A7ade_.jpg"},
+      "w278478513": {"name":"Grand Hotel et des Palmes","style":"n19","floors":5,"g0":4.4,"nobH":3.9,"balc":"none","corn":0.6,"col":"#f0e2ac","grime":0.3,"walls":{"2":{"bays":16,"bal":[{"f":[1,3],"k":[0,5]},{"f":[1,3],"k":[11,16]},{"f":[1,1],"k":[5,11],"run":true,"dp":0.8}],"canopy":{"k":[7.25,8.75],"dy":-1.2,"dp":2.2},"bl":{"ground":["hr_palm_gw","hr_palm_gw","hr_palm_gw","hr_palm_gw","hr_palm_gw","hr_palm_gh","hr_palm_gh","hr_palm_gel","hr_palm_ger","hr_palm_gh","hr_palm_gh","hr_palm_gw","hr_palm_gw","hr_palm_gw","hr_palm_gw","hr_palm_gw"],"nob":["hr_palm_w","hr_palm_w","hr_palm_w","hr_palm_w","hr_palm_w","hr_palm_c","hr_palm_cb","hr_palm_c","hr_palm_cb","hr_palm_c","hr_palm_cb","hr_palm_w","hr_palm_w","hr_palm_w","hr_palm_w","hr_palm_w"],"up":["hr_palm_w","hr_palm_w","hr_palm_w","hr_palm_w","hr_palm_w","hr_palm_c","hr_palm_c","hr_palm_c","hr_palm_c","hr_palm_c","hr_palm_c","hr_palm_w","hr_palm_w","hr_palm_w","hr_palm_w","hr_palm_w"],"top":["hr_palm_wt","hr_palm_wt","hr_palm_wt","hr_palm_wt","hr_palm_wt","hr_palm_ct","hr_palm_ct","hr_palm_ct","hr_palm_ct","hr_palm_ct","hr_palm_ct","hr_palm_wt","hr_palm_wt","hr_palm_wt","hr_palm_wt","hr_palm_wt"]}}},"src":"https://commons.wikimedia.org/wiki/File:Grand_Hotel_et_des_Palmes_(Palermo)_-_Fa%C3%A7ade.jpg"},
+      "w279882476": {"name":"Palazzo Jung","style":"n19","floors":4,"g0":4.5,"nobH":4.3,"balc":"none","corn":0.7,"col":"#f0ece0","grime":0.25,"walls":{"10":{"bays":13,"bl":{"ground":["hr_jung_g","hr_jung_g","hr_jung_g","hr_jung_g","hr_jung_g","hr_jung_g","hr_jung_gp","hr_jung_g","hr_jung_g","hr_jung_g","hr_jung_g","hr_jung_g","hr_jung_g"],"nob":["hr_jung_n","hr_jung_ns","hr_jung_n","hr_jung_ns","hr_jung_n","hr_jung_ns","hr_jung_n","hr_jung_ns","hr_jung_n","hr_jung_ns","hr_jung_n","hr_jung_ns","hr_jung_n"],"up":["hr_jung_u"],"top":["hr_jung_t"]}}},"src":"https://commons.wikimedia.org/wiki/File:Palermo,_Palazzo_Jung_01.jpg"}
+    },
+    "tuning": {
+      "historicZones": ["corso", "roma", "old", "centro", "kalsa", "alberg", "politeama", "stazione"],
+      "historicStyles": ["bar", "n19", "res", "lib", "fish"],
+      "postwarHeights": [
+        ["corso", 29],
+        ["old", 27],
+        ["kalsa", 26],
+        ["alberg", 26],
+        ["roma", 24],
+        ["centro", 22],
+        ["politeama", 22],
+        ["stazione", 23],
+        ["calat", 24],
+        ["borgoV", 22],
+        ["oreto", 21],
+        ["porto", 22]
+      ],
+      "postwarWeights": [
+        ["pw", 0.5],
+        ["blk", 0.3],
+        ["pal", 0.12]
+      ],
+      "namedColors": [
+        ["white", "#e6e3da"],
+        ["tan", "#c9ad82"],
+        ["beige", "#d6c9a8"],
+        ["yellow", "#dcc88a"],
+        ["red", "#b8705a"],
+        ["brown", "#9a7a5a"],
+        ["grey", "#b5b0a5"],
+        ["gray", "#b5b0a5"],
+        ["pink", "#d4a89a"],
+        ["orange", "#d49a6a"]
+      ],
+      "balconyHabits": {"palazzi": [["full", 0.38], ["nob", 0.3], ["mix", 0.22], ["none", 0.1]], "houses": [["full", 0.18], ["nob", 0.2], ["mix", 0.34], ["none", 0.28]]},
+      "streetGroundMix": [
+        ["market", {"k": 0.2, "sh": 0.3, "add": [["g_mk_a", 3], ["g_mk_b", 2], ["g_mk_c", 1.6], ["g_bottega", 1.4], ["g_shop_o", 0.8], ["g_pane", 0.5], ["g_portone", 0.7], ["g_bar", 0.6]]}],
+        ["main", {"k": 0.8, "sh": 0.55, "add": [["pw_shop", 1.6], ["g_bar", 1.5], ["g_tabacchi", 0.8], ["g_farm", 0.6], ["g_pane", 0.55], ["g_portone", 1.1], ["g_shop_o", 0.6]]}],
+        ["side", {"k": 1, "sh": 0.8, "add": [["g_portone", 1.7], ["g_bar", 0.45], ["g_bottega", 0.7], ["g_pane", 0.35], ["g_tabacchi", 0.35], ["g_farm", 0.15]]}],
+        ["minor", {"k": 1, "add": [["g_portone", 0.7], ["g_bottega", 0.3]]}]
+      ],
+      "groundModes": [
+        ["shops", [["g_shop_s", 3], ["g_shop_o", 2]]],
+        ["arcade", [["g_arch", 1]]],
+        ["blind", [["blank_g", 3], ["g_win", 1]]],
+        ["rustic", [["g_rust_win", 1]]]
+      ],
+      "windowProfiles": [
+        ["arch", {"stone": "st_arch_up", "green": "arch_up_g", "brown": "arch_up_b", "nobile": "bar_nob_seg"}],
+        ["ped", {"stone": "ped_up", "green": "ped_up", "brown": "ped_up", "nobile": "n19_nob"}]
+      ],
+      "surfaceColors": {"canopyGlass": "#8aa1ac", "flatRoof": "#d3ccbf", "tiledRoof": "#7d7f80"},
+      "roofProfile": {
+        "pitch": {
+          "maxArea": 520, "maxCorners": 14, "convexTolerance": 0.02,
+          "heightCutoffs": [9, 15], "probabilities": [0.7, 0.38, 0.2],
+          "churchMultiplier": 1.2, "probabilityCap": 0.95,
+          "minRise": 0.9, "maxRise": 3.2, "risePerRun": 0.42
+        },
+        "surfaces": {
+          "terraceCutoffs": [0.16, 0.27], "terraces": ["terrace_b", "terrace_c", "terrace"],
+          "industrial": "roof_metal", "ruin": "rubble", "beach": "deck",
+          "tiles": "tiles", "greyTiles": "tiles_grey", "greyChurchProbability": 0.35,
+          "orthophotoFlat": "terrace", "orthophotoPitch": "tiles_grey",
+          "flatUvScale": 3.5, "pitchUvScale": 3
+        },
+        "tint": {
+          "flatBase": 0.88, "flatSpread": 0.2, "flatGreen": 0.97, "flatBlue": 0.92,
+          "channelRange": [0.35, 1.8], "orthophotoBase": 0.97, "orthophotoSpread": 0.06
+        },
+        "accessories": {
+          "minArea": 40,
+          "attempts": 14,
+          "shade": [0.9, 0.1],
+          "stairBox": {
+            "minArea": 70, "probability": 0.55, "clearance": 2.4,
+            "width": [2, 1.4], "depth": [2.2, 1.6], "yawSpan": 3.14, "height": [2.3, 0.4],
+            "color": "#d9d0bc", "colorScale": 1.1
+          },
+          "tank": {
+            "probability": 0.65, "extraProbabilities": [0.5, 0.2],
+            "radius": [0.65, 0.35], "clearanceOffset": 1,
+            "standScale": 1.5, "standHeight": 0.35, "standColor": "#8a8a86", "standShade": 0.9,
+            "bodyHeight": [1.1, 0.6],
+            "colors": ["#e8e8e0", "#e2e2da", "#58687a", "#2c2e30", "#7a8f7c", "#d9d4c4"]
+          },
+          "antenna": {
+            "probability": 0.35, "clearance": 1, "color": "#444444",
+            "mastSize": 0.08, "mastHeight": [3.2, 1.5],
+            "barWidth": 1.1, "barDepth": 0.05, "barYawSpan": 3, "barY": [3, 3.06]
+          }
+        }
+      }
+    }
+  }
+]

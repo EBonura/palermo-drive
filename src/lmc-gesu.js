@@ -8,30 +8,20 @@
 // and a big concave scroll each side that joins the upper order to the lower cornice, a statue at the foot of each scroll. Behind: a drum and a dome in blue and yellow majolica with a small lantern.
 // Heights relative to the width (27.9 m): lower cornice about 0.47, upper cornice about 0.71, pediment top about 0.88. Not known and not drawn: the exact position of the dome along the nave (put over the crossing by eye), the apse and chapel roofs (flat), the inscriptions.
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, extrude, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, clipFacadeFront } from './lmc-kit.js';
+import { createFacadePainter } from './architecture/facade-painter.js';
+import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
+import { FP } from './landmark-footprints.js';
 
-const GP = { id: 'w332578307', p: [41.5, 296.1, 46.8, 304.9, 49.1, 303.5, 54.1, 311.8, 57.8, 318.2, 48.1, 319.5, 47.2, 318.8, 45.9, 318.1, 43.8, 319.3, 45.9, 322.9, 49.2, 328.5, 49.4, 330.8, 49.5, 332.9, 49.7, 335.1, 49.8, 336.6, 49, 338.3, 47.4, 339.7, 45.1, 340.4, 42.7, 339.8, 40.6, 338.4, 37.8, 336.5, 35.4, 333.3, 24, 341.5, 2.3, 312, -7.5, 299, -1.1, 294.3, -6.2, 287.5, 0.7, 282.5, 3, 280.9, 5.5, 279.1, 6.3, 278.4, 11.7, 274.8, 16.7, 271.5, 22, 279.3, 28.2, 275.1, 29.8, 277.6, 33.6, 283.4] };
+const GP = FP.osmW332578307;
 const O = [5.183, 279.455], N = [-0.5707, -0.8211];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-function clipFront(pts, zmax) {   // the footprint cut off where it stands out in front of the front (Sutherland-Hodgman against z = zmax, keeping z <= zmax)
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 const FW = 27.9, FH = 24.6, LOW = 13.0, UPC = 19.7, EAVE = 13.0, NAVE_TOP = 20.0, NW = 6.4, NZ0 = -1.5, NZ1 = -54, RISE = 4.0, DZ = -27;
 const CREAM = '#e8d29c', PIL = '#a9784c', PILH = '#c79d6c', DARK = '#1b1612', GLASS = '#26303a';
 
 function paintFront(g, w, h) {
-  const sx = w / FW, sy = h / FH, X = x => (x + FW / 2) * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const circ = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(X(x), Y(y), r * sx, 0, 2 * PI); g.fill(); };
-  const tri = (x0, x1, y, hh, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(X(x0), Y(y)); g.lineTo(X((x0 + x1) / 2), Y(y + hh)); g.lineTo(X(x1), Y(y)); g.fill(); };
+  const { X, Y, sx, sy, R, arch, circ, tri } = createFacadePainter(g, w, h, FW, FH, { originX: -FW / 2 });
   g.fillStyle = CREAM; g.fillRect(0, 0, w, h);
   noiseDots(g, w, h, w * h / 60, 2, 5101, ['rgba(150,110,60,0.07)', 'rgba(255,245,215,0.08)', 'rgba(120,80,50,0.05)']);
   for (let i = 0; i < 6; i++) { const cx = X(-11 + i * 4.4), cy = Y(5 + (i % 3) * 7), gr = g.createRadialGradient(cx, cy, 0, cx, cy, 5 * sx); gr.addColorStop(0, 'rgba(170,120,70,0.16)'); gr.addColorStop(1, 'rgba(170,120,70,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
@@ -61,32 +51,18 @@ function paintFront(g, w, h) {
   streaks(g, w, h, 34, 5102, 0.09, 110, '70,50,35');
   const gb = g.createLinearGradient(0, Y(0), 0, Y(3)); gb.addColorStop(0, 'rgba(40,28,18,0.3)'); gb.addColorStop(1, 'rgba(40,28,18,0)'); g.fillStyle = gb; g.fillRect(0, Y(3), w, 3 * sy);
 }
-function paintWall(g, w, h, hm, win, seed) {   // a side bay, 4.5 m wide: warm plaster, a pilaster half at each edge, an arched window high up (nave) or a small one (body), a cornice
-  const sx = w / 4.5, sy = h / hm, X = x => x * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  g.fillStyle = '#dcc48c'; g.fillRect(0, 0, w, h);
-  noiseDots(g, w, h, w * h / 70, 2, seed, ['rgba(150,110,60,0.08)', 'rgba(255,245,215,0.08)']);
-  R(0, 0, 0.55, hm, PIL); R(3.95, 0, 4.5, hm, PIL);
-  if (win) { arch(2.25, hm - 5.6, hm - 1.4, 1.7, '#b78758'); arch(2.25, hm - 5.35, hm - 1.65, 1.2, GLASS); }
-  else { R(0, 0, 4.5, 1.0, '#a98259'); arch(2.25, 5.2, 9.0, 1.4, '#b78758'); arch(2.25, 5.4, 8.8, 1.0, GLASS); }
-  R(0, hm - 0.7, 4.5, hm, PILH); R(0, hm - 1.1, 4.5, hm - 0.7, 'rgba(50,30,15,0.28)');
-  streaks(g, w, h, 10, seed + 5, 0.1, 80, '70,50,35');
-}
-
 function buildGesu() {
   initShared();
   const pts = pairsOf(GP.p), gr = groundRange(pts), W = toWorld;
   const y0 = Math.min(groundY(...W(-12, 2)), groundY(...W(12, 2)), groundY(...W(0, 3)));
   const F = frame(O[0], y0, O[1], N[0], N[1]), at = (x, y, z) => mul(F, tr(x, y, z));
   defMat('gsFront', 512, 448, [FW, FH], paintFront);
-  defMat('gsBody', 128, 256, [4.5, EAVE], (g, w, h) => paintWall(g, w, h, EAVE, false, 5121));
-  defMat('gsNave', 128, 256, [4.5, NAVE_TOP - EAVE], (g, w, h) => paintWall(g, w, h, NAVE_TOP - EAVE, true, 5131));
+  defMat('gsBody', 128, 256, [4.5, EAVE], churchSideBayPainter('gesu', 'body', EAVE, 5121));
+  defMat('gsNave', 128, 256, [4.5, NAVE_TOP - EAVE], churchSideBayPainter('gesu', 'nave', NAVE_TOP - EAVE, 5131));
   defMat('gsDome', 128, 128, [1, 1], (g, w, h) => { g.fillStyle = '#2f8aa0'; g.fillRect(0, 0, w, h); for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { if ((i + j) % 2) { g.fillStyle = '#e8bf3a'; g.beginPath(); g.moveTo(i * 16 + 8, j * 16); g.lineTo(i * 16 + 16, j * 16 + 8); g.lineTo(i * 16 + 8, j * 16 + 16); g.lineTo(i * 16, j * 16 + 8); g.fill(); } } noiseDots(g, w, h, 300, 2, 5141, ['rgba(255,255,255,0.1)', 'rgba(0,30,40,0.1)']); });
   begin(y0);
-  const body = clipFront(pts, -0.1);
-  prism('gsBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
-  prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#a39a8c' });
+  const body = clipFacadeFront(pts, -0.1, toLocal, toWorld);
+  cappedPrism('gsBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#a39a8c', uvo: [0, -y0 / EAVE] });
   // the nave: a gable roof in front of the crossing and another behind it, a flat piece under the drum between them
   const nz = (a, b) => ({ z0: a, z1: b });
   bx('gsNave', F, -NW, NW, EAVE, NAVE_TOP, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_TOP - EAVE)] });

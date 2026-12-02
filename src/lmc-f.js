@@ -6,7 +6,7 @@ import {
   PI, bx, begin, end, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, pyramid,
   mul, tr, rotY, frame, pairsOf, obb, facing, groundRange, groundY, initShared, ensureTrunk, paintAshlar, noiseDots, streaks, palm, crenel, rail,
 } from './lmc-kit.js';
-import { FP } from './landmarks-city-data.js';
+import { FP } from './landmark-footprints.js';
 import { TREE_CLEAR } from './tree-clear.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;

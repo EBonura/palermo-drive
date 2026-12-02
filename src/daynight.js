@@ -14,9 +14,10 @@
 // Settings (game.settings.timeStart 'morning'|'afternoon'|'sunset'|'night', timeSpeed 'off'|'slow'|'normal'|'fast') come from the
 // Options screen; ?time=HH (also 19.5) freezes the clock for screenshots, ?timespeed=MINUTES_PER_DAY lets it run again.
 // The weather (src/weather.js, stepped from here with the hour shown) bends the palette after it is blended: weatherPalette below.
+import { smoothstep } from './math.js';
 import * as THREE from 'three';
 import { D, groundY, proj, freeCanvas } from './core.js';
-import { MAT } from './vehicle-art.js';
+import { MAT } from './vehicles/vehicle-art.js';
 import { SHADE, envProbe } from './shading.js';
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from './clouds.js';
 import { WX } from './weather.js';
@@ -25,7 +26,6 @@ import { WX } from './weather.js';
 export const NIGHT = { win: { value: 0 } };
 
 const { clamp, lerp } = THREE.MathUtils;
-const ss = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); }; // GLSL smoothstep(e0, e1, x); e0 > e1 reverses it
 const DEG = Math.PI / 180;
 
 export const START_HOURS = { morning: 7, afternoon: 16.5, sunset: 18.5, night: 22.5 };
@@ -185,12 +185,18 @@ function radial(stops, size = 64) {
   g.fillStyle = gr; g.fillRect(0, 0, size, size);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+// Both light fields paint the same lamp pool in their own pixel coordinates.
+function paintLampDisc(g, x, z, rad) {
+  const gr = g.createRadialGradient(x, z, 0, x, z, rad);
+  gr.addColorStop(0, 'rgba(255,0,0,0.5)'); gr.addColorStop(0.5, 'rgba(255,0,0,0.2)'); gr.addColorStop(1, 'rgba(255,0,0,0)');
+  g.fillStyle = gr; g.fillRect(x - rad, z - rad, rad * 2, rad * 2);
+}
 function beamTex() { // bright at the bottom (near the lamp), fading with distance and sideways
   const w = 64, h = 128, c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d'), img = g.createImageData(w, h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const u = (x / (w - 1) - 0.5) * 2, v = 1 - y / (h - 1); // v: 0 at the lamp, 1 at the far end
-    const spread = 0.28 + 0.72 * v, lat = Math.exp(-(u * u) / (spread * spread) * 2.2), a = lat * Math.pow(1 - v, 0.95) * ss(0, 0.04, v);
+    const spread = 0.28 + 0.72 * v, lat = Math.exp(-(u * u) / (spread * spread) * 2.2), a = lat * Math.pow(1 - v, 0.95) * smoothstep(0, 0.04, v);
     const i = (y * w + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255; img.data[i + 3] = Math.round(255 * a);
   }
   g.putImageData(img, 0, 0);
@@ -240,7 +246,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   // Most materials reach the scene later (streamed tiles, props, landmarks, bridges, trams), so besides the ones here now, a material is
   // patched the first time it is drawn in this scene: MeshStandardMaterial.prototype.onBeforeRender runs just before three.js picks the
   // program, so a new material compiles once, already washed (no extra compile, no scene walk). Vehicle models (root userData.honestLight,
-  // src/vehicle-models.js: the player's lapa, rivals, remote players) stay honestly lit.
+  // src/vehicles/vehicle-models.js: the player's lapa, rivals, remote players) stay honestly lit.
   const NK = { value: new THREE.Vector4(0, 0.3, 0, 1) }; // x night amount (lamps on), y street bounce, z street level (m), w paving gloss
   const WET = { value: 0 };   // how wet the ground is (src/weather.js)
   const FLOOD = [ // [lat, lon, radius m, strength]
@@ -393,12 +399,12 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   function weatherSky(mixG, night, altD) {
     const W = WX, x = U.uWx.value, t = Math.max(mixG, night);
     U.showSunDisc.value = 1 - W.hide; U.uSunVis.value *= 1 - W.hide;   // behind cloud or dust the sun's own disc goes (the scirocco draws a pale one)
-    x.set(W.skyM * (1 - 0.85 * night), W.disc * ss(-1.5, 2, altD), W.deck, realNow % 100000);
+    x.set(W.skyM * (1 - 0.85 * night), W.disc * smoothstep(-1.5, 2, altD), W.deck, realNow % 100000);
     if (x.x <= 0.001) return;
     refH.copy(DAY_H).lerp(P.skyH, t); refZ.copy(DAY_Z).lerp(P.skyZ, t);   // the sky the clock paints now: the weather's takes its brightness, and at dusk a little of its colour
     U.uWxH.value.copy(W.skyH).multiplyScalar(LUM(refH) / LUM(DAY_H)).lerp(refH, 0.3 * mixG);
     U.uWxZ.value.copy(W.skyZ).multiplyScalar(LUM(refZ) / LUM(DAY_Z)).lerp(refZ, 0.3 * mixG);
-    U.uWxG.value.copy(W.glow).multiplyScalar(ss(-3, 8, altD));
+    U.uWxG.value.copy(W.glow).multiplyScalar(smoothstep(-3, 8, altD));
   }
 
   // ---- the sun's light
@@ -438,24 +444,30 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   let seaU = null, seaTries = 0;
   const DAY_SEA_H = C('#a8cbe6'), DAY_SEA_Z = C('#3d7fc4'), _seaSun = new THREE.Color();
 
-  // ---- the clock: a small chip on the lower rim of the round minimap (#pd-mapw, src/ui.css), half over the map and half under the capsule, with the sun or moon dot
-  let clockEl = null, clockShown = '';
+  // The minimap clock keeps its sun or moon dot and time text between updates.
+  let clockIcon, clockText, clockShown, clockSunUp;
   try {
     const info = document.getElementById('pd-mapw');
     if (info) {
-      const css = document.createElement('style');
-      css.textContent = '#pd-clock{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);display:flex;align-items:center;padding:3px 9px 3px 8px;border-radius:999px;background:rgba(13,7,10,.92);box-shadow:0 1px 6px rgba(0,0,0,.35);font:600 11px/1.1 var(--pd-cond,"Barlow Condensed",system-ui,sans-serif);letter-spacing:.08em;color:rgba(255,255,255,.85);white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}' +
-        '#pd-clock i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;background:#ffd36a;box-shadow:0 0 5px #ffd36a}#pd-clock i.n{background:#c8d4ff;box-shadow:inset -1.5px -1px 0 #5a6aa0,0 0 5px #aab8ff}';
-      document.head.appendChild(css);
-      clockEl = document.createElement('div'); clockEl.id = 'pd-clock'; info.append(clockEl);
+      const clock = document.createElement('div');
+      clock.id = 'pd-clock';
+      clockIcon = document.createElement('i');
+      clockText = document.createTextNode('');
+      clock.append(clockIcon, clockText);
+      info.append(clock);
     }
   } catch (e) { /* no HUD: fine */ }
   function showClock() {
-    if (!clockEl) return;
-    const m = Math.floor(vis * 60) % 1440, s = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') + (time.sunUp ? 'd' : 'n');
-    if (s === clockShown) return;
-    clockShown = s;
-    clockEl.innerHTML = `<i class="${time.sunUp ? '' : 'n'}"></i>${s.slice(0, 5)}`;
+    if (!clockText) return;
+    const minute = Math.floor(vis * 60) % 1440;
+    if (minute !== clockShown) {
+      clockShown = minute;
+      clockText.data = String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
+    }
+    if (time.sunUp !== clockSunUp) {
+      clockSunUp = time.sunUp;
+      clockIcon.classList.toggle('n', !clockSunUp);
+    }
   }
 
   // ------------------------------------------------------------------------------------------ street lamps
@@ -528,9 +540,8 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
         const cv = document.createElement('canvas'); cv.width = Math.ceil(W * S); cv.height = Math.ceil(H * S);
         const g = cv.getContext('2d');
         const disc = (px, pz, pr) => {
-          const x = (px - X0) * S, z = (pz - Z0) * S, rad = pr * 1.1 * S, gr = g.createRadialGradient(x, z, 0, x, z, rad);
-          gr.addColorStop(0, 'rgba(255,0,0,0.5)'); gr.addColorStop(0.5, 'rgba(255,0,0,0.2)'); gr.addColorStop(1, 'rgba(255,0,0,0)');
-          g.fillStyle = gr; g.fillRect(x - rad, z - rad, rad * 2, rad * 2);
+          const x = (px - X0) * S, z = (pz - Z0) * S, rad = pr * 1.1 * S;
+          paintLampDisc(g, x, z, rad);
         };
         const paintField = () => {   // everything known so far: the first paint, and again on a restored GL context
           g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round';
@@ -644,9 +655,8 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     }
     const L = wLamps.get(ck(i, j));
     if (L) for (let k = 0; k < L.length; k += 3) {
-      const x = L[k] * WS, z = L[k + 1] * WS, rad = L[k + 2] * 1.1 * WS, gr = g.createRadialGradient(x, z, 0, x, z, rad);
-      gr.addColorStop(0, 'rgba(255,0,0,0.5)'); gr.addColorStop(0.5, 'rgba(255,0,0,0.2)'); gr.addColorStop(1, 'rgba(255,0,0,0)');
-      g.fillStyle = gr; g.fillRect(x - rad, z - rad, rad * 2, rad * 2); any = true;
+      const x = L[k] * WS, z = L[k + 1] * WS, rad = L[k + 2] * 1.1 * WS;
+      paintLampDisc(g, x, z, rad); any = true;
     }
     if (any || win.lit[s]) { renderer.copyTextureToTexture(win.src, win.tex, null, win.at.set((i & 15) * WC, (j & 15) * WC)); win.lit[s] = any ? 1 : 0; }   // (a cell with nothing on it is already black)
     win.painted++;
@@ -794,7 +804,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
         const dx = a[i * 3] - car.x, dz = a[i * 3 + 2] - car.z, d = dx * dx + dz * dz;
         if (d < d0) { b1 = b0; d1 = d0; b0 = i; d0 = d; } else if (d < d1) { b1 = i; d1 = d; }
       }
-      [[b0, d0], [b1, d1]].forEach(([b, d], i) => { const p = rl.pts[i]; if (b < 0) return; p.tx = a[b * 3]; p.ty = a[b * 3 + 1] - 0.4; p.tz = a[b * 3 + 2]; p.k = 1 - ss(28, 52, Math.sqrt(d)); });
+      [[b0, d0], [b1, d1]].forEach(([b, d], i) => { const p = rl.pts[i]; if (b < 0) return; p.tx = a[b * 3]; p.ty = a[b * 3 + 1] - 0.4; p.tz = a[b * 3 + 2]; p.k = 1 - smoothstep(28, 52, Math.sqrt(d)); });
     }
     const f = 1 - Math.exp(-dt * 6);
     for (const p of rl.pts) {
@@ -844,13 +854,13 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     moonV.copy(sunV).negate();
     palette(vis);
     const altD = alt / DEG;
-    const night = ss(2.5, -9.5, altD);                // 0 in daylight, 1 once the sun is 9 degrees under
+    const night = smoothstep(2.5, -9.5, altD);                // 0 in daylight, 1 once the sun is 9 degrees under
     const sunI0 = P.sunI;                             // (the sun's share of the light's direction stays the clock's)
     weatherPalette(night);
     const dusk = Math.exp(-Math.pow((altD + 2) / 6.5, 2));     // peaks as the sun meets the sea
     const sunUp = altD > -0.6;
     time.hour = vis; time.night = night; time.day = 1 - night; time.dusk = dusk; time.isNight = night > 0.5; time.sunUp = sunUp;
-    const moonI0 = 0.5 * ss(-1, -9, altD) * ss(0.02, 0.14, moonV.y), moonI = moonI0 * (1 - WX.dark);
+    const moonI0 = 0.5 * smoothstep(-1, -9, altD) * smoothstep(0.02, 0.14, moonV.y), moonI = moonI0 * (1 - WX.dark);
     const wS = sunI0 / 2.9, wM = moonI0 / 0.5 * 0.75;
     lightDir.copy(sunV).multiplyScalar(wS + 1e-4).addScaledVector(moonV, wM);
     if (lightDir.lengthSq() < 1e-8) lightDir.copy(moonV);
@@ -867,17 +877,17 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     // (nothing below 30 m, 0.8 at the 100 m of the title flyover, 0.3 at 650 m) and let the day sky go bluer with it; the driving cameras (3 to 15 m) keep the old haze
     const camH = Math.max(0, camera.position.y - groundY(camera.position.x, camera.position.z));
     scene.fog.color.copy(P.fog); scene.fog.density = base * P.fogK / (1 + Math.max(0, camH - 30) / 260);
-    U.uDayG.value = lerp(0.4, 0.92, ss(20, 120, camH));
+    U.uDayG.value = lerp(0.4, 0.92, smoothstep(20, 120, camH));
     if (scene.background && scene.background.isColor) scene.background.copy(P.fog);
 
     // sky
-    const mixG = ss(11, 3, altD);
+    const mixG = smoothstep(11, 3, altD);
     U.sunPosition.value.copy(sunV);
     U.uMix.value = Math.max(mixG, night); U.uTime.value = realNow;
     U.uSkyH.value.copy(P.skyH); U.uSkyZ.value.copy(P.skyZ); U.uGlow.value.copy(P.glow); U.uDome.value.copy(P.dome);
-    U.uSunV.value.copy(sunV); U.uSunVis.value = ss(-2.5, 0.5, altD);
-    U.uMoonV.value.copy(moonV); U.uMoon.value = ss(-3, -11, altD) * ss(0, 0.08, moonV.y) * WX.stars;
-    U.uStars.value = ss(-6, -15, altD) * WX.stars;
+    U.uSunV.value.copy(sunV); U.uSunVis.value = smoothstep(-2.5, 0.5, altD);
+    U.uMoonV.value.copy(moonV); U.uMoon.value = smoothstep(-3, -11, altD) * smoothstep(0, 0.08, moonV.y) * WX.stars;
+    U.uStars.value = smoothstep(-6, -15, altD) * WX.stars;
     weatherSky(mixG, night, altD);
 
     // environment map
@@ -904,8 +914,8 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     }
 
     // lamps, windows, vehicle lights
-    const lampOn = ss(3.5, -6.5, altD);                       // street lamps fade in from the moment the sun touches the sea
-    const headOn = ss(5, -4, altD);
+    const lampOn = smoothstep(3.5, -6.5, altD);                       // street lamps fade in from the moment the sun touches the sea
+    const headOn = smoothstep(5, -4, altD);
     NIGHT.win.value = lampOn * P.win;
     NK.value.x = lampOn;
     if (car) NK.value.z = groundY(car.x, car.z); // street level near the player: the wash fades with height above it

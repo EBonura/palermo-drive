@@ -8,14 +8,17 @@
 // Police are ordinary traffic vehicles (instanced, yeetable): this module only steers them, draws the light-bar glow,
 // plays the siren and shows the rosanero HUD.
 import * as THREE from 'three';
-import { garage } from './garage.js';
-import { FINE_PER_LEVEL } from './economy.js';
+import { garage } from './vehicles/garage.js';
 import { dangerAt, areaId, covered, resetTrouble, trouble, gang } from './danger.js';
-import { createDangerHud, popPips } from './danger-hud.js';   // the area, its diamonds and the gang row, above the police row in the same capsule
+import { createDangerHud } from './danger-hud.js';
 import { vp } from './viewport.js';
-import { zone } from './hud.js';
+import { createPipMeter, zone } from './hud.js';
 import { li as langIdx } from './lang.js';   // one language at a time (src/lang.js)
 import { sfx } from './sfx.js';
+import { createElement, setText } from './ui/components.js';
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+
+const { FINE_PER_LEVEL } = economyData;
 
 const hyp = (a, b) => Math.sqrt(a * a + b * b);   // Math.hypot boxes a number per call (docs/PERF.md)
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -232,41 +235,6 @@ export function createPolice(env, T) {
   }
 
   // ---------- HUD ----------
-  const css = document.createElement('style');
-  css.textContent = `
-  /* the police line is a part of the map capsule, src/ui.css, under the area, its diamonds and the gang row (src/danger-hud.js) */
-  #pd-wanted { display: none; pointer-events: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 6px; margin-top: 5px;
-    font-family: 'Racing Sans One','Barlow Condensed',Impact,sans-serif; color: #fff; }   /* the police line stands in the words column, right under the area and its diamonds, which it lines up with */
-  #pd-wanted.on { display: flex; }
-  #pd-wanted .pw-l { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1 1 0; }
-  #pd-wanted .pw-ico { width: 15px; height: 15px; flex: 0 0 auto; }
-  #pd-wanted .pw-ico .d { transform-origin: 12px 18px; }
-  #pd-wanted.seen .pw-ico .b1 { animation: pw-b1 .34s steps(1) infinite; } #pd-wanted.seen .pw-ico .b2 { animation: pw-b2 .34s steps(1) infinite; }
-  @keyframes pw-b1 { 0% { fill: #f08cb4; } 50% { fill: #1a1114; } } @keyframes pw-b2 { 0% { fill: #1a1114; } 50% { fill: #f08cb4; } }
-  #pd-wanted .pw-t { font: 700 11px/1 'Barlow Condensed', system-ui, sans-serif; letter-spacing: .02em; color: #f5a9c9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* the condensed face: RIESTA AMMUCCIATU… does not fit beside the diamonds in Racing Sans One */
-  #pd-wanted .pw-pips { display: flex; gap: 2px; flex: 0 0 auto; }
-  #pd-wanted .pw-pips i { width: 9px; height: 6px; border-radius: 5px 5px 1px 1px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1.5px rgba(245,169,201,.55); }   /* five sirens, the twin of the quarter's five eyes (src/danger-hud.js) */
-  #pd-wanted .pw-pips i.f { background: #e8559a; box-shadow: 0 0 6px #ff4fa3, inset 0 0 0 1.5px #ffd1e6; }
-  #pd-wanted .pw-bar { flex: 0 0 100%; height: 2px; margin-top: 3px; border-radius: 1px; background: rgba(255,255,255,.14); overflow: hidden; }   /* how close the escape is, under the line */
-  #pd-wanted .pw-bar b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #f5a9c9, #e8559a); transition: width .3s linear; }
-  #pd-wanted.clear .pw-t { color: #fff; text-shadow: 0 0 8px #e8559a; }
-  #pd-busted { display: none; transform: skewX(-6deg); box-sizing: border-box; min-width: max(var(--obj), min(300px, 92vw)); max-width: var(--wide); padding: 10px 22px 12px; text-align: center; pointer-events: none;
-    background: linear-gradient(90deg, rgba(11,7,9,.92), rgba(48,12,32,.9)); border-top: 4px solid #e8559a; border-bottom: 4px solid #1a1114; box-shadow: 0 6px 30px rgba(0,0,0,.55), 0 0 0 2px #e8559a; color: #fff;
-    font-family: 'Racing Sans One','Barlow Condensed',Impact,sans-serif; }
-  #pd-busted.on { display: block; animation: pd-busted-in .25s ease-out; }
-  @keyframes pd-busted-in { from { opacity: 0; transform: skewX(-6deg) scale(.92); } }
-  .hz-moment:has(#pd-busted.on) .ev-result { display: none; }   /* one moment at a time: src/hud.js */
-  #pd-busted > * { transform: skewX(6deg); }
-  @media (max-width: 900px) {   /* a phone: the column it sits in is only as wide as the gap between the bars, so the card hangs centred under the top HUD instead, at its own width */
-    #pd-busted { position: absolute; left: 50%; top: calc(var(--mini) + 64px); width: max-content; max-width: 92vw; min-width: 0; transform: translateX(-50%) skewX(-6deg); }
-    #pd-busted.on { animation-name: pd-busted-in-n; }
-  }
-  @keyframes pd-busted-in-n { from { opacity: 0; transform: translateX(-50%) skewX(-6deg) scale(.92); } }
-  #pd-busted h3 { margin: 0 0 6px; font-weight: 400; font-size: clamp(18px, min(6vh, 6vw), 42px); line-height: 1; letter-spacing: .06em; white-space: nowrap; text-shadow: 0 0 14px #e8559a, 0 3px 0 #1a1114; }
-  #pd-busted p { margin: 0; font: 700 clamp(13px, 2.9vh, 18px)/1.25 system-ui, sans-serif; }
-  #pd-busted small { display: block; margin-top: 2px; font: 600 clamp(11px, 2.3vh, 14px)/1.2 system-ui, sans-serif; opacity: .75; }
-  #pd-busted .fine { margin-top: 9px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,.3); font-size: clamp(16px, 3.6vh, 24px); letter-spacing: .1em; color: #f5a9c9; }`;
-  document.head.appendChild(css);
   const hud = document.createElement('div');
   hud.id = 'pd-wanted';
   hud.innerHTML = `<div class="pw-l"><svg class="pw-ico" viewBox="0 0 24 24"><g class="d"><path class="b1" d="M5 18a7 7 0 0 1 7-9v9z" fill="#f08cb4"/><path class="b2" d="M19 18a7 7 0 0 0-7-9v9z" fill="#1a1114"/></g><rect x="3" y="18" width="18" height="3" rx="1" fill="#e8559a"/><path d="M12 2v3M4.5 5.5l2 2M19.5 5.5l-2 2" stroke="#f5a9c9" stroke-width="1.6" stroke-linecap="round"/></svg><div class="pw-t"></div></div><div class="pw-pips"><i></i><i></i><i></i><i></i><i></i></div><div class="pw-bar"><b></b></div>`;
@@ -276,7 +244,8 @@ export function createPolice(env, T) {
   // the words of the police line: the one place to change them
   const WANTED_TEXT = { escaped: 'SEMINATI!', seen: 'SBIRRI!', alert: 'ACCURA…', hidden: 'RIESTA AMMUCCIATU…' };
   const elT = hud.querySelector('.pw-t'), pips = [...hud.querySelectorAll('.pw-pips i')], elBar = hud.querySelector('.pw-bar b');
-  let hLevel = -1, hSeen = null, hText = '', hBar = -1;
+  const fillPips = createPipMeter(pips, () => 'rgba(232,85,154,.55)');
+  let hSeen = null, hText = '', hBar = -1;
   function drawHud() {
     const lv = level(), shown = (lv > 0 || toastT > 0) && !covered();
     dangerHud.draw();
@@ -284,7 +253,7 @@ export function createPolice(env, T) {
     if (!shown) return;
     const txt = toastT > 0 && lv === 0 ? WANTED_TEXT.escaped : seen ? WANTED_TEXT.seen : startT > time && !pursuers().length ? WANTED_TEXT.alert : WANTED_TEXT.hidden;
     if (txt !== hText) { hText = txt; elT.textContent = txt; hud.classList.toggle('clear', toastT > 0 && lv === 0); }
-    if (lv !== hLevel) { if (lv > hLevel && hLevel >= 0) { sfx('heat'); popPips(pips, hLevel, lv, 'rgba(232,85,154,.55)'); } hLevel = lv; pips.forEach((p, i) => p.classList.toggle('f', i < lv)); }
+    fillPips(lv);
     const sn = seen && lv > 0;
     if (sn !== hSeen) { hSeen = sn; hud.classList.toggle('seen', sn); }
     const bar = Math.round(heat / 5 * 100);
@@ -292,13 +261,15 @@ export function createPolice(env, T) {
   }
 
   // ---------- busted ----------
-  const card = document.createElement('div');
+  const card = createElement('div');
   card.id = 'pd-busted';
+  const bustedLine = createElement('p'), bustedFine = createElement('div', 'fine');
+  card.append(createElement('h3', '', 'T’INCUCCIARU!'), bustedLine, bustedFine);
   zone('moment').appendChild(card);
   function bust() {
     const lv = Math.max(1, level()), want = FINE_PER_LEVEL * lv, fine = garage.debit(Math.min(want, garage.cash));
     const line = BUSTED_LINES[(Math.random() * BUSTED_LINES.length) | 0][langIdx()];   // the line in the language shown, no subtitle
-    card.innerHTML = `<h3>T’INCUCCIARU!</h3><p>${line}</p><div class="fine">${fine > 0 ? 'MULTA −€' + fine : 'MULTA €0 · SEI AL VERDE'}</div>`;
+    setText(bustedLine, line); setText(bustedFine, fine > 0 ? 'MULTA −€' + fine : 'MULTA €0 · SEI AL VERDE');
     sfx('bust'); card.classList.add('on'); busted = 4.2; grace = 9; heat = 0; armed = false; bustT = 0; seen = false; unseenT = 0;
     for (const v of pursuers()) disengage(v);
     try { dispatchEvent(new CustomEvent('pd-busted', { detail: { fine } })); } catch (e) { /* no events */ }

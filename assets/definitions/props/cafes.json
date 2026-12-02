@@ -1,0 +1,33 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "cafe_set",
+    "category": "prop",
+    "generator": "composition",
+    "dependencies": ["prop-standard", "cafe-table", "cafe-chair"],
+    "material": "prop-standard",
+    "components": [
+      {"name":"table","asset":"cafe-table"},
+      {"name":"chair-left","asset":"cafe-chair","transform":{"translation":[-0.56,0,0],"rotation":[0,1.6307963267948966,0]}},
+      {"name":"chair-right","asset":"cafe-chair","transform":{"translation":[0.56,0,0],"rotation":[0,-1.6207963267948966,0]}},
+      {"name":"chair-front","asset":"cafe-chair","transform":{"translation":[0.04,0,0.56],"rotation":[0,3.221592653589793,0]}}
+    ],
+    "placement": null,
+    "collider": {"kind":"object","c":[[0,0,0.55]],"thr":2.2,"m":0.6,"he":[0.7,0.45,0.7],"hc":0.45,"ghost":true}
+  },
+  {
+    "schemaVersion": 1,
+    "id": "cafe_set_b",
+    "category": "prop",
+    "generator": "composition",
+    "dependencies": ["prop-standard", "cafe-table", "cafe-chair"],
+    "material": "prop-standard",
+    "components": [
+      {"name":"table","asset":"cafe-table","variant":"stone"},
+      {"name":"chair-left","asset":"cafe-chair","parameters":{"seatColor":"#b99a62","frameColor":"#2c2a28"},"transform":{"translation":[-0.58,0,0.02],"rotation":[0,1.5707963267948966,0]}},
+      {"name":"chair-right","asset":"cafe-chair","parameters":{"seatColor":"#b99a62","frameColor":"#2c2a28"},"transform":{"translation":[0.58,0,-0.02],"rotation":[0,-1.5707963267948966,0]}}
+    ],
+    "placement": null,
+    "collider": {"kind":"object","c":[[0,0,0.55]],"thr":2.2,"m":0.6,"he":[0.7,0.45,0.7],"hc":0.45,"ghost":true}
+  }
+]

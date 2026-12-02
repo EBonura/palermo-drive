@@ -1,0 +1,107 @@
+{
+  "postwar": {
+    "doors": [
+      {"windows":[{"options":{"blind":"palette","down":1}}]},
+      {"windows":[{"options":{"blind":"palette","down":0.45}}],"ac":[186,96]},
+      {"windows":[{"options":{"curt":0.5,"perc":"random","pst":"open"}}]},
+      {"enclosed":true},
+      {"windows":[{"options":{"blind":"palette","down":0.2}}],"laundry":128},
+      {"windows":[{"options":{"perc":"w","pst":"open","curt":0.3}}],"pots":[26,232,2]},
+      {"windows":[{"options":{"blind":"#4d6a4e","down":1}}],"ac":[186,70],"dish":[38,88]},
+      {"windows":[{"rect":[84,66,88,168],"options":{"curt":0.35}}],"awning":{"rect":[66,46,124],"height":[70,40],"colors":["#c9803a","#2f6a8a","#b8322e","#d8c070"]}},
+      {"windows":[{"options":{"blind":"#8c8a80","down":0.75}}],"decoration":"intercom"},
+      {"windows":[{"options":{"perc":"g","pst":"closed"}}],"laundry":112}
+    ],
+    "windows": [
+      {"windows":[{"options":{"blind":"palette","down":0.7,"sill":1}}]},
+      {"windows":[{"options":{"leaves":2,"perc":"w","pst":"closed","sill":1}}]},
+      {"windows":[{"rect":[108,98,40,54],"options":{"fr":4}}],"decoration":"meter"},
+      {"windows":[{"rect":[50,78,156,104],"options":{"leaves":3,"blind":"palette","down":0.4,"sill":1}}]},
+      {"windows":[{"rect":[84,86,88,112],"options":{"curt":0.4,"sill":1}}],"awning":{"rect":[70,52,116],"height":[40,50],"colors":["#c9803a","#4f7a5c","#b8322e","#d8c070"]}},
+      {"windows":[{"options":{"blind":"palette","down":0.35,"sill":1}}],"pots":[70,195,4]},
+      {"windows":[{"rect":[56,90,50,70],"options":{"fr":4,"sill":1,"blind":"palette","down":0.6}},{"rect":[148,90,50,70],"options":{"fr":4,"sill":1,"leaves":2,"perc":"w","pst":"closed"}}],"ac":[104,176]},
+      {"windows":[{"rect":[84,80,88,104],"options":{"leaves":2,"grille":1,"sill":1}}]},
+      {"windows":[{"rect":[50,78,156,104],"options":{"leaves":3,"perc":"w","pst":"open","sill":1}}],"dish":[224,56]},
+      {"windows":[{"options":{"blind":"palette","down":1,"sill":1}}],"ac":[182,130],"decoration":"conduit"}
+    ],
+    "brickDoors": [
+      {"windows":[{"options":{"blind":"#7f8588","down":0.5}}]},
+      {"windows":[{"options":{"curt":0.5,"perc":"g","pst":"open"}}]}
+    ],
+    "brickWindows": [
+      {"windows":[{"options":{"blind":"#7a5a3e","down":0.6,"sill":1}}]},
+      {"windows":[{"options":{"perc":"w","pst":"closed","sill":1}}]}
+    ],
+    "shops": [
+      {"txt":"OTTICA","sign":"#1f3f6e","ink":"#f1ede0","lit":"#e8dcb8","dark":"#6a6a5a","goods":["#cfd4d8","#8a9aa6","#e8e4d8"]},
+      {"txt":"ABBIGLIAMENTO","sign":"#7a1f24","ink":"#f1ede0","lit":"#f0d8a8","dark":"#7a5a3c","goods":["#3a5a8a","#c8423a","#e8e0d0","#2a2a2e"]},
+      {"txt":"PARRUCCHIERE","sign":"#1c1c1e","ink":"#d8b25a","lit":"#f0e4c8","dark":"#8a7a5a","goods":["#d8c8b0","#a85a4a","#3a3a3e"]},
+      {"txt":"FIORI E PIANTE","sign":"#2f5f35","ink":"#f1ede0","lit":"#dce8c0","dark":"#4a6a3a","goods":["#c8302a","#e8c830","#5d8a35","#d86aa0"]}
+    ]
+  },
+  "historic": {
+    "upper": [
+      {"windows":[{"options":{"st":"closed","sh":"g","hood":1}}]},
+      {"windows":[{"options":{"st":"open","sh":"o","curt":1,"ped":"seg"}}]},
+      {"windows":[{"options":{"st":"half","sh":"x","hood":1}}]},
+      {"windows":[{"options":{"blind":"#cfc8b6","hood":1},"acChance":0.5}]},
+      {"windows":[{"rect":[92,62,72,138],"options":{"st":"closed","sh":"o","sill":1,"pots":1}}]},
+      {"windows":[{"rect":[92,62,72,138],"options":{"sill":1,"curt":1}}],"laundry":true},
+      {"windows":[{"options":{"st":"closed","sh":"x","hood":1}}]},
+      {"blind":true}
+    ],
+    "noble": [
+      {"windows":[{"rect":[74,56,108,190],"options":{"st":"open","sh":"v","ped":"tri","fr":10}}]},
+      {"windows":[{"rect":[74,56,108,190],"options":{"st":"closed","sh":"o","ped":"seg","fr":10}}]},
+      {"windows":[{"rect":[70,46,116,200],"options":{"st":"half","sh":"x","hood":1,"fr":10}}]},
+      {"windows":[{"rect":[54,52,62,194],"options":{"st":"open","sh":"g","ped":"seg","fr":8}},{"rect":[140,52,62,194],"options":{"st":"closed","sh":"g","ped":"seg","fr":8}}]}
+    ],
+    "top": [
+      {"windows":[{"rect":[98,74,60,88],"options":{"st":"closed","sh":"g","sill":1,"fr":7}}]},
+      {"windows":[{"rect":[54,84,40,60],"options":{"st":"closed","sh":"o","fr":6}},{"rect":[162,84,40,60],"options":{"fr":6,"curt":1}}]},
+      {"windows":[{"rect":[96,70,64,100],"options":{"st":"half","sh":"x","sill":1,"pots":1,"fr":7}}]}
+    ]
+  },
+  "walls": {
+    "historic": [
+      {"wash":4,"patch":[2,0,0.5]},
+      {"wash":5,"streakBefore":{"count":3,"x":[30,190],"y":60,"length":[90,90],"width":[8,14],"opacity":0.12},"patch":[1,0,0.3]},
+      {"wash":3,"patch":[1,0.3,0.6],"crack":true},
+      {"wash":4,"patch":[1,0,0.4],"detail":"brickedOpening"},
+      {"wash":6,"patch":[2,0,0.2],"streakAfter":{"count":2,"x":[20,210],"length":[120,90],"width":[14,20],"opacity":0.09}},
+      {"wash":3,"foreground":"stairWindow","patch":[1,0,0.3]},
+      {"wash":4,"foreground":"drainpipe","patch":[1,0,0.2]},
+      {"wash":3,"detail":"demolishedRoof"}
+    ],
+    "upper": [
+      {"wash":4},
+      {"wash":5,"streakBefore":{"count":2,"x":[30,190],"y":40,"length":[120,90],"width":[18,24],"opacity":0.08}},
+      {"wash":3,"patch":[1,0,0.5]},
+      {"wash":4,"crack":true},
+      {"wash":6,"detail":"dampGradient"},
+      {"wash":3,"patch":[1,0,0.25],"streakAfter":{"count":2,"x":[20,210],"length":[100,100],"width":[14,20],"opacity":0.08}},
+      {"wash":3,"patch":[1,1,1,1.7]}
+    ],
+    "ground": [
+      {"wash":3,"dado":[70,0.38]},
+      {"wash":4,"dado":[54,0.46],"streakBefore":{"count":1,"x":[40,170],"length":[120,80],"width":[20,20],"opacity":0.08}},
+      {"wash":3,"dado":[80,0.34],"patch":[1,0,0.4]},
+      {"wash":5,"dado":[60,0.42],"crack":true},
+      {"wash":4,"dado":[64,0.4],"detail":"dampTide"},
+      {"wash":3,"dado":[58,0.4],"patch":[1,1,1,1.5]}
+    ],
+    "ashlar": [
+      {"wash":2},
+      {"wash":3,"patch":[1,0,0.3]}
+    ]
+  },
+  "streetShop": {
+    "default": {"peelChance":0.4},
+    "variants": [
+      {"shutter":"#8f8e86"},
+      {"shutter":"#7a7a74","display":true},
+      {"shutter":"#74695a"},
+      {"shutter":"#5f7062"}
+    ]
+  }
+}

@@ -3,18 +3,18 @@
 // the pitch sees faces whichever stand it looks at. All the animation is in the vertex shader (no per-frame JS work): the fans hop and, when a wave runs round the bowl every so often,
 // throw up their arms with the scarf (pose 1); while the lapa is on the pitch (crowdState.hype, set by src/stadium.js) they all jump and cheer. Lit like the rest of the scene (Lambert).
 import * as THREE from 'three';
-import { TIFOSI } from '../assets/peds/lpc/tifosi.js';
+import { rng } from './rng.js';
+import TIFOSI from '../assets/peds/lpc/tifosi.json' with { type: 'json' };
 
 export const crowdState = { hype: 0, seats: [] };   // seats: a few positions in the stands for the chant balloons (src/stadium.js)
 const URL_PNG = new URL('../assets/peds/lpc/tifosi.png', import.meta.url).href;
 const SCALE = 0.85, ROW = 1.0, SPACE = 1.05, FILL = 0.6;   // the fan is the crowd's person at this scale; rows 1 m up the slope, a fan every 1.05 m along them; the share of seats taken
-const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const lerp3 = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
 
 // ST[i][k]: the seat surface rows (x, y, z) of the bowl at sample k; tiers: [first row, second row, from, to]: the slopes the fans stand on; I, O: the inner and outer rings per sample;
 // skip(x, y, z): true where there must be nobody (the vehicle gate)
 export function buildCrowd({ ST, I, O, tiers, skip }) {
-  const N = I.length, R = mulberry(20260502), P = [], A = [];
+  const N = I.length, R = rng(20260502), P = [], A = [];
   for (const [ia, ib, f0, f1] of tiers) for (let k = 0; k < N; k++) {
     const k1 = (k + 1) % N, fx = I[k][0] - O[k][0], fz = I[k][1] - O[k][1], fl = Math.hypot(fx, fz) || 1, yaw = Math.atan2(fx / fl, fz / fl);   // facing the pitch
     const slope = Math.hypot(ST[ib][k][0] - ST[ia][k][0], ST[ib][k][1] - ST[ia][k][1], ST[ib][k][2] - ST[ia][k][2]) * (f1 - f0), nr = Math.max(2, Math.floor(slope / ROW));

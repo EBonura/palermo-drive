@@ -1,27 +1,30 @@
 // The pubs of the night life: a drawn front on the real facade (src/pub-fronts.js), a crowd of fitting people in front (pedestrians.spawnCrowd), the
-// song of the house where there is one (Krust plays Terrorage), and the night errand each pub asks (src/event-pubs.js). Owned by the missions work.
+// song of the house where there is one (Krust plays Terrorage), and the night errand each pub asks (src/event-hunts.js). Owned by the missions work.
 // Everything is built or spawned only when the lapa is near and goes away again when it is not; nothing is loaded for a venue that is far.
-//   venue: { def (src/pub-places.js), route (src/pub-routes.js), door {x,z}, n {x,z}, slot (the event slot), front, crowd [ids], caller id }
+//   venue: { def (assets/missions/pub-places.json), route (assets/missions/pub-routes.json), door {x,z}, n {x,z}, slot (the event slot), front, crowd [ids], caller id }
 // createPubs(X, { game }) -> { venues, slots, update(dt, idle) -> accepted slot | null, start(slot), updateEvent(dt), stop(), cheer(venue), music }
 //   Window event 'pd-pub-stop' { id, name, hour }: the lapa stood still at a pub's door after dark (src/achievements can listen).
 //   X is the helper object of src/missions.js. Test links: ?event=pub:krust (puts the lapa at the pub), &auto accepts at once.
+import { clamp } from './math.js';
 import { musicUrl, musicCross } from './music-url.js';
 import * as THREE from 'three';
 import { hooks } from './core.js';
-import { PUBS } from './pub-places.js';
-import { PUB_ROUTES } from './pub-routes.js';
+import PUB_ROUTES from '../assets/missions/pub-routes.json' with { type: 'json' };
 import { buildFrontIter } from './pub-fronts.js';
-import { createErrand } from './event-pubs.js';
+import { createErrand } from './event-hunts.js';
+import { holdToAccept } from './event-calls.js';
 import { createRadio } from './radio.js';
 import { createNotes } from './pub-notes.js';
 import { onAudioRecover } from './audio-recover.js';
+import pubPlacesData from '../assets/missions/pub-places.json' with { type: 'json' };
+
+const { PUBS } = pubPlacesData;
 
 const BUILD_R = 320, SHOW_R = 460, DROP_R = 900;                  // front: build, show, throw away (metres)
 const FRONT_MS = 2;                                               // what the build of the fronts may take of a frame (ms): the steps run until it is used up, one front at a time
 const CROWD_R = 140, CROWD_DROP = 210;                            // people in front
 const OFFER_R = 150, ACCEPT_R = 11;                               // the caller appears, the lapa stops next to them
 const MUSIC_URL = id => musicUrl(id + '.m4a');   // src/music-url.js: next to the game, or a bucket
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const inHours = (h, [a, b]) => (a <= b ? h >= a && h < b : h >= a || h < b);
 
 // ------------------------------------------------------------------------------------------------ the house song
@@ -184,7 +187,7 @@ export function createPubs(X, { game }) {
         if (dc < nd) { nd = dc; nearest = v; }
         // Taverna, Magione and Monkey have their door in a piazza 20 to 50 m from the road, which the lapa cannot reach from it: there the road point (the pin on the map, where the errand ends) counts too
         const here = dc < ACCEPT_R || (Math.hypot(v.kerb.x - v.slot.x, v.kerb.z - v.slot.z) > ACCEPT_R && Math.hypot(car.x - v.slot.x, car.z - v.slot.z) < ACCEPT_R);
-        if (armed && X.held !== v.slot && here && speed() < 2.2) { v.slot.holdT += dt; if (v.slot.holdT > 0.35) accepted = v.slot; } else v.slot.holdT = 0;
+        if (holdToAccept(v.slot, armed && X.held !== v.slot && here, speed, dt)) accepted = v.slot;
       } else if (slow && d < OFFER_R && car.type !== 'sulky') spawnCaller(v);
     }
     buildFronts();
@@ -211,11 +214,15 @@ export function createPubs(X, { game }) {
     errand.stop();
     for (const v of venues) if (v.ring) v.ring.show(false);
   }
+  function dispose() {
+    stop();
+    for (const v of venues) v.music?.destroy();
+  }
   function cheer(v) { for (const id of v.crowd) pedestrians.setBounce(id, true); v.cheerT = 12; }
   function clear() { for (const v of venues) { dropCaller(v); dropCrowd(v); if (v.slot.marker) { X.dropMarker(v.slot.marker); v.slot.marker = null; } } }
   // the music of the houses that have one: made on first use, they load their file only when the lapa is close
   for (const v of venues) if (v.def.music) v.music = createMusic(v.def, v.door, game, car, X.camera);
-  const api = { get building() { return cur; }, venues, slots: venues.map(v => v.slot), update, start, updateEvent: dt => errand.update(dt), stop, clear, cheer, errand, arm: () => { armed = true; }, disarm: () => { armed = false; } };
+  const api = { get building() { return cur; }, venues, slots: venues.map(v => v.slot), update, start, updateEvent: errand.update, stop, dispose, clear, cheer, errand, arm: () => { armed = true; }, disarm: () => { armed = false; } };
   X.pubs = api;
   return api;
 }

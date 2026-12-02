@@ -124,7 +124,7 @@ const frame = (t, grab) => p.evaluate((ks, ms, grab, hud) => {
   return grab && !hud ? window.game.renderer.domElement.toDataURL('image/jpeg', 0.95) : null;
 }, keysAt(t), 1000 / fps, grab, !!shot.hud);
 const pre = Math.round((shot.preroll ?? 1) * fps), n = Math.round(shot.seconds * fps), t0 = Date.now();
-// the clips have no sound: the game's own sound events (src/sfx.js, src/vehicle-audio.js) are logged with the clip's time, for the edit to lay a sound on each (sfx-<frames dir>.json beside it)
+// the clips have no sound: the game's own sound events (src/sfx.js, src/vehicles/vehicle-audio.js) are logged with the clip's time, for the edit to lay a sound on each (sfx-<frames dir>.json beside it)
 await p.evaluate(() => { window.__sfxLog = []; window.__filmN = 0; window.__sfxTap = (n, k) => window.__sfxLog.push([window.__filmN, n, Math.round(k * 100) / 100]); });
 for (let i = -pre; i < n; i++) {
   const url = await frame(i / fps, i >= 0);

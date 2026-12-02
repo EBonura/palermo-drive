@@ -23,9 +23,10 @@
 // The antimafia murals of Via Duca della Verdura (Andrea Buglisi, "La porta dei Giganti", 2021, the portraits of Falcone and Borsellino, as reported by regione.sicilia.it and artribune) are not
 // painted: a hand drawn copy of two real faces, and of a living artist's work, would not be a fit likeness. Their walls stay as they are.
 import * as THREE from 'three';
+import { monumentBlock as block, monumentRelief as drape, monumentRing as ring } from './landmarks/sculptural-parts.js';
 import { TREE_CLEAR } from './tree-clear.js';
-import { PI, bx, lathe, panel, extrude, begin, end, defMat, part, tr, rotY, mul, frame, groundY, rail, RNG } from './lmc-kit.js';
-import { setup, limb, blob, taper, figure, eagle, unit, wpt, siteSegs, siteRect, open, at, SQ } from './lmc-monuments.js';
+import { PI, bx, lathe, panel, begin, end, defMat, part, tr, rotY, mul, frame, groundY, rail, RNG } from './lmc-kit.js';
+import { setup, limb, blob, taper, figure, eagle, unit, wpt, siteSegs, siteRect, open, at, SQ, monumentSite as spec, monumentAtlasUV } from './lmc-monuments.js';
 
 const S = 'mnStone', D = 'r2m2';
 
@@ -52,17 +53,11 @@ function paintSheet(g) {
   for (let i = 0; i < 12; i++) { const lw = (tw - 24) * (0.6 + r() * 0.4); let u = tx + (tw - lw) / 2; while (u < tx + (tw + lw) / 2 - 2) { const k = 2 + r() * 5; g.fillRect(u, ty + 15 + i * 8.6, Math.min(k, tx + (tw + lw) / 2 - u), 2.4); u += k + 2; } }
 }
 const define = () => defMat(D, AT, AT, [1, 1], (g) => paintSheet(g), { alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85, noShadow: true });
-const uvOf = (k) => { const [x, y, w, h] = RG[k]; return { uvk: [(w - 1) / AT, (h - 1) / AT], uvo: [(x + 0.5) / AT, 1 - (y + h - 0.5) / AT] }; };
+const uvOf = key => monumentAtlasUV(RG[key], AT);
 
 // ---------------------------------------------------------------------------------------------------
 // solids
 // ---------------------------------------------------------------------------------------------------
-// a block on the plan pts [[x, z], ...] from y0 to y1
-function block(M, pts, y0, y1, c, key = S) {
-  const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], -p[1])));
-  const g = new THREE.ExtrudeGeometry(s, { depth: y1 - y0, bevelEnabled: false }); g.rotateX(-PI / 2); g.translate(0, y0, 0);
-  part(key, g, { M, c, noao: true });
-}
 // like open(), for a place on sloping ground: the model stands at a given height above the ground at its middle, its foundations reaching down past the lowest ground within r
 function level(Q, r, lift) {
   setup(); const y = groundY(Q.O[0], Q.O[1]) + lift; let lo = y;
@@ -75,8 +70,6 @@ const circle = (r, n, a0 = PI / n) => Array.from({ length: n }, (_, i) => [Math.
 const lobed = (r) => Array.from({ length: 16 }, (_, i) => { const a = i * PI / 8, k = [1, 0.975, 0.89, 0.975][i % 4]; return [Math.cos(a) * r * k, Math.sin(a) * r * k]; });
 const turned = (M, prof, seg, c, o = {}) => lathe(S, prof, seg, { M, c, noao: true, ...o });
 const water = (M, r, y, c = '#587069', n = 18, sz = 1) => turned(M, [[r, y], [0.001, y]], n, c, { s: [1, 1, sz] });   // from the rim inwards, so that it faces up
-const ring = (M, p, r, t, c, o = {}) => part(S, new THREE.TorusGeometry(r, t, 3, o.n || 8), { M, p, c, noao: true, rx: o.rx || 0, ry: o.ry || 0 });
-const drape = (M, pts, z, d, c) => { const s = new THREE.Shape(); pts.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])); extrude(S, s, d, { M, p: [0, 0, z], c, noao: true }); };
 // a limb along the points pts, its radius going from r0 to r1
 function chain(M, pts, r0, r1, c, seg = 4) { const n = pts.length - 1; for (let i = 0; i < n; i++) limb(M, pts[i], pts[i + 1], r0 + (r1 - r0) * i / n, r0 + (r1 - r0) * (i + 1) / n, c, seg); }
 // a heap of rough stones: n of them between the radius rad at y0 and a quarter of it at y1
@@ -360,7 +353,6 @@ function buildTritone() {
 // No tree or bollard within these circles [x, z, radius]: it would stand in a model or hide it. Round the sea horse the photos show palms and open lawn, not the broad trees the map put there.
 TREE_CLEAR.push([RO.O[0], RO.O[1], 5], [GE.O[0], GE.O[1], 4], [GA.O[0], GA.O[1], 5.2], [CM.O[0], CM.O[1], 14], [DR.O[0], DR.O[1], 6], [BE.O[0], BE.O[1], 5], [TR.O[0], TR.O[1], 5]);
 
-const spec = (name, Q, build, walls, more = {}) => ({ name, x: Q.O[0], z: Q.O[1], radius: 20, skipIds: [], build, walls, ...more });
 export const R2_M2 = [
   spec('Statua di Santa Rosalia al piano della Cattedrale', RO, buildRosalia, siteRect(RO, -2.95, 2.95, -2.95, 2.95)),
   spec('Genio di Palermo', GE, buildGenio, siteSegs(GE, circle(3.0, 14))),

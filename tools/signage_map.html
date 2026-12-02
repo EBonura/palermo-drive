@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mappa della segnaletica di Palermo Drive</title>
+<style>
+  :root { font: 15px system-ui, sans-serif; color: #172f39; background: #edf2f2; }
+  body { margin: 0 auto; max-width: 1440px; padding: 1.25rem; }
+  h1 { font-size: clamp(1.5rem, 3.2vw, 2.4rem); margin: 0 0 .45rem; }
+  p { margin: .65rem 0; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; margin: 1rem 0; }
+  select, input, button { font: inherit; }
+  input[type=search] { min-width: 12rem; }
+  svg { display: block; width: 100%; height: min(60vh, 640px); background: #132d37; border-radius: .55rem; touch-action: none; }
+  .mapped { color: #55dbac; } .inferred { color: #70bdff; }
+  .unresolved { color: #ffba68; } .unknown { color: #b6c4ca; }
+  label.mapped { color: #00684a; } label.inferred { color: #005b91; }
+  label.unresolved { color: #8b4400; } label.unknown { color: #4c5c62; }
+  .feature { stroke: currentColor; fill: none; stroke-width: 1.4px; vector-effect: non-scaling-stroke; }
+  .roads { stroke: #52717c; fill: none; stroke-width: 1px; vector-effect: non-scaling-stroke; pointer-events: none; }
+  circle.feature { fill: currentColor; }
+  .feature:focus, .feature:hover { color: #fff; stroke-width: 3px; cursor: pointer; }
+  .scroll { max-height: 48vh; overflow: auto; margin: .75rem 0; }
+  table { width: 100%; border-collapse: collapse; text-align: left; background: white; }
+  th, td { padding: .5rem; border-bottom: 1px solid #dfe7e7; vertical-align: top; }
+  th { position: sticky; top: 0; background: #dce8e7; }
+  td:nth-child(3), td:nth-child(4), td:nth-child(5), td:nth-child(6) { white-space: nowrap; text-align: right; }
+  output { display: block; min-height: 1.4em; }
+</style>
+<h1>Mappa della segnaletica di Palermo Drive</h1>
+<p>Posizioni in gioco. Per gli stalli AMAT l’ordinanza documenta l’assegnazione e il gioco ricostruisce la posizione.</p>
+<div class="controls">
+  <label class="mapped"><input type="checkbox" value="mapped" checked> Posizione mappata</label>
+  <label class="inferred"><input type="checkbox" value="inferred" checked> Posizione inferita</label>
+  <label class="unresolved"><input type="checkbox" value="unresolved" checked> Posizione o tratto irrisolto</label>
+  <label class="unknown"><input type="checkbox" value="unknown" checked> Provenienza non classificata</label>
+  <label>Livello <select id="layer"><option value="">Tutti</option></select></label>
+  <button id="reset" type="button">Ripristina vista</button>
+</div>
+<svg id="map" aria-label="Mappa della segnaletica. Trascina per spostarti e usa la rotella per ingrandire."></svg>
+<output id="detail" aria-live="polite"></output>
+<div class="controls">
+  <label>Zona <select id="zone"><option value="">Tutte</option></select></label>
+  <label>Cerca strada o tratto <input type="search" id="search"></label>
+  <label><input type="checkbox" id="only-missing"> Solo tratti irrisolti</label>
+</div>
+<output id="summary" aria-live="polite"></output>
+<div class="scroll"><table>
+  <thead><tr><th>Tratto</th><th>Disposizione</th><th>Documentati</th><th>Preesistenti</th><th>Nuovi</th><th>Irrisolti</th><th>Motivo o vincolo</th><th>Fonte</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table></div>
+<footer>Geometrie © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL).
+  Quote tariffarie da <a href="https://www.amat.pa.it/11-08-2026-sosta-tariffata-nuove-ordinanze-dettaglio-zone-confini-viari-nuovi-orari-e-semplificazione-abbonamenti/">AMAT e Comune di Palermo</a>.</footer>
+<script type="application/json" id="data">__SIGNAGE_DATA__</script>
+<script>
+  const {features, roads, rows} = JSON.parse(document.querySelector('#data').textContent);
+  const svg = document.querySelector('#map');
+  const layer = document.querySelector('#layer');
+  const zone = document.querySelector('#zone');
+  const search = document.querySelector('#search');
+  const missing = document.querySelector('#only-missing');
+  const detail = document.querySelector('#detail');
+  const labels = {
+    signs: 'Cartelli', bays: 'Stalli', lots: 'Parcheggi', controls: 'STOP e precedenza',
+    crossings: 'Attraversamenti', laneMarks: 'Marcature di corsia',
+    busCorridors: 'Corsie BUS', cycleCorridors: 'Corsie ciclabili',
+    meters: 'Parcometri', allocations: 'Tratti AMAT irrisolti'
+  };
+  for (const [value, label] of Object.entries(labels)) layer.add(new Option(label, value));
+  for (const value of [...new Set(rows.map(row => row.zone).filter(Boolean))].sort()) zone.add(new Option(value, value));
+  const filters = [...document.querySelectorAll('input[value]')];
+  const shown = new Map();
+  const bounds = [Infinity, Infinity, -Infinity, -Infinity];
+  let view, initial, drag;
+
+  const streetLines = document.createElementNS(svg.namespaceURI, 'path');
+  streetLines.setAttribute('class', 'roads');
+  streetLines.setAttribute('d', roads.map(line => {
+    let path = 'M';
+    for (let i = 0; i < line.length; i += 2) path += `${line[i]} ${line[i + 1]} `;
+    return path;
+  }).join(''));
+  svg.append(streetLines);
+
+  function draw(status, category, geometry, description, area = '') {
+    const point = geometry.length === 2;
+    const closed = ['bays', 'lots', 'busCorridors', 'cycleCorridors'].includes(category);
+    const mark = document.createElementNS(svg.namespaceURI, point ? 'circle' : closed ? 'polygon' : 'polyline');
+    let points = '';
+    for (let i = 0; i < geometry.length; i += 2) {
+      const [x, z] = [geometry[i], geometry[i + 1]];
+      bounds[0] = Math.min(bounds[0], x);
+      bounds[1] = Math.min(bounds[1], z);
+      bounds[2] = Math.max(bounds[2], x);
+      bounds[3] = Math.max(bounds[3], z);
+      points += `${x},${z} `;
+    }
+    if (point) {
+      mark.setAttribute('cx', geometry[0]);
+      mark.setAttribute('cy', geometry[1]);
+      mark.setAttribute('r', status === 'unresolved' ? 23 : 8);
+    } else mark.setAttribute('points', points.trim());
+    mark.setAttribute('class', `feature ${status}`);
+    const title = document.createElementNS(svg.namespaceURI, 'title');
+    title.textContent = description;
+    mark.append(title);
+    mark.addEventListener('click', () => { detail.textContent = description; });
+    const key = `${status}/${category}/${area}`;
+    if (!shown.has(key)) {
+      const group = document.createElementNS(svg.namespaceURI, 'g');
+      shown.set(key, {group, status, category, area});
+      svg.append(group);
+    }
+    shown.get(key).group.append(mark);
+  }
+
+  for (const [status, category, geometry, label, source, tile] of features) {
+    const area = typeof source === 'string' ? source.match(/Zona-([A-Z])/)?.[1] : '';
+    draw(status, category, geometry, `${labels[category]} · ${label || 'tile ' + tile}`, area);
+  }
+  const routeName = row => row.source_segment || [row.from, row.to].filter(Boolean).join(' → ');
+  for (const row of rows) {
+    if (row.unplaced > 0 && row.route_midpoint?.length === 2) {
+      draw('unresolved', 'allocations', row.route_midpoint,
+        `${row.zone} · ${row.street} · ${routeName(row)} · ${row.unplaced} irrisolti · punto indicativo`, row.zone);
+    }
+  }
+  initial = Number.isFinite(bounds[0]) ?
+    [bounds[0] - 200, bounds[1] - 200, bounds[2] - bounds[0] + 400, bounds[3] - bounds[1] + 400] :
+    [-500, -500, 1000, 1000];
+  function setView(next) { view = next; svg.setAttribute('viewBox', next.join(' ')); }
+  setView(initial);
+  const localPoint = event => new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  svg.addEventListener('wheel', event => {
+    event.preventDefault();
+    const p = localPoint(event);
+    const factor = Math.min(1.25, Math.max(.8, Math.exp(event.deltaY / 700)));
+    if (view[2] * factor < 40 || view[2] * factor > initial[2] * 2) return;
+    setView([p.x - (p.x - view[0]) * factor, p.y - (p.y - view[1]) * factor, view[2] * factor, view[3] * factor]);
+  }, {passive: false});
+  svg.addEventListener('pointerdown', event => {
+    if (event.target.closest('.feature')) return;
+    drag = localPoint(event);
+    svg.setPointerCapture(event.pointerId);
+  });
+  svg.addEventListener('pointermove', event => {
+    if (!drag) return;
+    const point = localPoint(event);
+    setView([view[0] + drag.x - point.x, view[1] + drag.y - point.y, view[2], view[3]]);
+  });
+  for (const event of ['pointerup', 'pointercancel']) svg.addEventListener(event, () => { drag = null; });
+  document.querySelector('#reset').addEventListener('click', () => setView(initial));
+  function render() {
+    const statuses = new Set(filters.filter(input => input.checked).map(input => input.value));
+    for (const {group, status, category, area} of shown.values()) {
+      const visible = statuses.has(status) && (!layer.value || layer.value === category) &&
+        (!area || !zone.value || zone.value === area);
+      group.style.display = visible ? '' : 'none';
+    }
+    const query = search.value.toLocaleLowerCase('it');
+    const results = rows.filter(row => (!zone.value || zone.value === row.zone) &&
+      (!missing.checked || row.unplaced > 0 || row.documented == null) &&
+      `${row.street} ${routeName(row)}`.toLocaleLowerCase('it').includes(query));
+    const sum = (field) => results.reduce((total, row) => total + (row[field] ?? 0), 0);
+    const documented = sum('documented'), accepted = sum('accepted');
+    document.querySelector('#summary').textContent =
+      `${results.length} ${results.length === 1 ? 'riga' : 'righe'} · ${accepted} di ${documented} posti con quota nota` +
+      (documented ? ` (${(accepted * 100 / documented).toFixed(1)}%)` : '') +
+      ' · I tratti senza coordinate restano consultabili nella tabella.';
+    const items = document.createDocumentFragment();
+    for (const row of results) {
+      const tr = items.appendChild(document.createElement('tr'));
+      const title = [row.zone, row.street, routeName(row)].filter(Boolean).join(' · ');
+      const reason = row.unplaced > 0 || row.documented == null ?
+        [row.route_reason, ...Object.entries(row.candidate_rejections ?? {}).map(([what, count]) => `${what} (${count} tentativi)`)]
+          .filter(Boolean).join(' · ') : '';
+      const location = tr.insertCell();
+      if (row.route_midpoint?.length === 2) {
+        const zoom = document.createElement('button');
+        zoom.type = 'button';
+        zoom.textContent = title;
+        zoom.addEventListener('click', () => {
+          const [x, z] = row.route_midpoint;
+          setView([x - 250, z - 180, 500, 360]);
+        });
+        location.append(zoom);
+      } else location.textContent = title;
+      const side = {left: 'sinistra', right: 'destra'}[row.side];
+      for (const value of [row.source_disposition || side, row.documented,
+        row.accepted - row.added, row.added, row.unplaced, reason]) {
+        tr.insertCell().textContent = value ?? '—';
+      }
+      const source = tr.insertCell();
+      if (row.source?.startsWith('https://')) {
+        const link = document.createElement('a');
+        link.href = row.source;
+        link.textContent = 'Ordinanza';
+        source.append(link);
+      }
+    }
+    document.querySelector('#rows').replaceChildren(items);
+  }
+  for (const input of [...filters, layer, zone, missing, search]) input.addEventListener('input', render);
+  render();
+</script>
+</html>

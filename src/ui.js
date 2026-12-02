@@ -1,219 +1,40 @@
+import S from '../assets/ui/menu-messages.json' with { type: 'json' };
+import controlHints from '../assets/ui/control-hints.json' with { type: 'json' };
+import { OPTS, OPT_TABS, LANG_OPT, applyStoredSettings, readSavedSettings, saveSettings,
+  settingRowMarkup, settingChoicesMarkup, bindSettingRows } from './ui/settings.js';
+import { createWelcomeSummary, directionKeys, garagePanelMarkup, localizeElement, localizeTree, MENU_KEYS, moveMenuFocus, visibleControls, logoSVG, mainMenuMarkup, menuMarkup, MENU_CHEVRON as CHEV, welcomeMarkup, startScreenMarkup, bindNameInput as attachNameInput, fitCardZoom, stationSummary, startListMarkup, updateStartTabs, updateWelcomeNetwork } from './ui/menu.js';
+import { UI, createElement, setText, setStyle, setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
+import { zoneOutline, trouble, TUNE } from './danger.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
 // game.state: 'title' | 'play' | 'pause'; call game.start(), game.pause(), game.resume(). 'pause' is the side menu: the simulation is stopped, the
 // world keeps drawing behind the panel so option changes show at once. Menu to game, game to menu and a new start point all go through
 // transition() (src/transition.js), which stays covered until the world around the start has streamed in.
 // Change game.settings ({ volume: 0..1,
-// units: 'kmh'|'mph', camera: 0..3 }) and then call applySettings().
+// units: 'kmh'|'mph', camera: 0..5 }) and then call applySettings().
 //
 // Everything is created from JS (styles in ui.css). Debug/test links: ?ui=menu|options|credits|spots
 // opens that screen (?ui=missions the Missioni list, ?ui=none hides the shell, ?rs=PX pre-scrolls the credits), ?play&ui=pause opens the side menu (?ui=collections the Collezioni
 // card, ?ui=start the picker, &view=list its list), ?tt=SECONDS shifts the title flyover, ?lang=en|it, ?ui=garage (with ?fakeliv to stub vehicle.LIVERIES),
 // ?fakeevents stubs missions.events() with a few pins (and ?fakeprogress the progress calls, the Cassette list too) until the events work lands.
 
-import { setupGarageUI, cleanName, readName, writeName } from './garage-ui.js';
+import { setupGarageUI, cleanName, readName, writeName } from './vehicles/garage-ui.js';
 import { vp } from './viewport.js';   // the one measured size of the page (menus scale from it)
-import { garage, VEHICLES } from './garage.js';   // the welcome screen shows the wallet and the ride   // the Garage screen (vehicles, paint, tamarro parts) lives in its own module
-import { createGarageScene } from './garage-scene.js';   // the place it happens in: its own scene, not the street
+import { garage, VEHICLES } from './vehicles/garage.js';   // the welcome screen shows the wallet and the ride   // the Garage screen (vehicles, paint, tamarro parts) lives in its own module
+import { createGarageScene, prepareGarageRoom } from './vehicles/garage-scene.js';
 import { transition } from './transition.js';     // rosanero squares + spinning lapa, covers loading
 import { createStartMap } from './startmap.js';   // the illustrated city map of the start picker
 import { esc } from './esc.js';
 import { KIND_COLOR } from './event-calls.js';   // the colour of each kind of mission, for the Missioni list
 import { getLang, setLang } from './lang.js';   // the one language at a time (src/lang.js)
 import { sfx } from './sfx.js';
-import { STATIONS } from './radio.js';   // the radio's stations, for the Options row
-
-const SETTINGS_KEY = 'palermoDrive.settings.v1';
-
-// ---------------------------------------------------------------------------------------------
-// Strings: [italiano, english]. The language option (src/lang.js) decides which one is shown; the other is never on screen beside it.
-// ---------------------------------------------------------------------------------------------
-const S = {
-  tapTouch: ['Tocca per iniziare', 'Tap to start'],
-  tapKey: ['Premi per iniziare', 'Press to start'],
-  drive: ['Guida', 'Drive'],
-  welTitle: ['Benvenutu m’Paliaimmu · cu guida?', 'Welcome to Palermo · who drives?'], welWho: ['Chi guida?', 'Who is driving?'], welNetOn: ['Guidi con gli altri giocatori in città.', 'You drive with the other players in town.'],
-  welNetOff: ['Guidi da solo: nessuno ti vede.', 'You drive alone: nobody sees you.'], welCash: ['Portafoglio', 'Wallet'], welRide: ['Il tuo mezzo', 'Your ride'],
-  welCustom: ['Vernici, cerchi, neon, adesivi', 'Paint, rims, neon, stickers'], welDriver: ['Capiddi, occhiali, vestiti', 'Hair, glasses, clothes'], welDriverT: ['Il tuo autista', 'Your driver'], welEdit: ['Personalizza', 'Customise'],
-  welCops: ['Accura ca ci su sbirri: si fai danni t’assicutanu, e si ti fiaimmi cu iddi vicinu paghi a multa.', 'Mind the cops: cause damage and they chase you, stop with them close and you pay a fine.'],
-  welRadio: ['Radio', 'Radio'],
-  welTips: ['Cunsigghi', 'Tips'],   // the small header over the two warnings; the loading screen's own tips are labelled Cunsigghiu / Tip (src/loading-tips.js)
-  welFermo: ['Ogni quaittiari talìa: si fai truappu buiddiellu ti fannu u fiermu e ti futtinu i picciuli. Quannu parti a barra, sutta u nomu, in avutu a destra, niesci ru quaittiari prima ca finisci.', 'Every quarter is watching: cause too much chaos and you get stopped and robbed. When a bar starts under its name, top right, leave the quarter before it runs out.'], welGo: ['Parti', 'Drive'], welNeedName: ['Scrivi un nome per guidare online, o scegli Offline.', 'Type a name to drive online, or pick Offline.'], welEarn: ['Guadagni euro con le missioni in città, e ti sblocchi mezzi, vernici e pezzi.', 'Earn euros from missions around town to unlock rides, paint and parts.'],
-  options: ['Opzioni', 'Options'],
-  credits: ['Crediti', 'Credits'],
-  back: ['Arrieri', 'Back'],
-  menu: ['Menu', 'Menu'],
-  quit: ['Menu principale', 'Main menu'],
-  toDrive: ['Torna a guidare', 'Back to driving'],
-  quitBusy: ['Lasci l’evento in corso', 'You drop the current event'],
-  collections: ['Collezioni', 'Collections'],
-  radioNext: ['Cambia brano', 'Next track'], radioPower: ['Radio accesa o spenta', 'Radio on or off'],
-  qCam: ['Camera', 'Camera'], qReset: ['In strada', 'On the road'], qFull: ['Schermo', 'Screen'],
-  colSuca: ['Graffiti SUCA e 800A', 'SUCA and 800A tags'], colTapes: ['Cassette', 'Tapes'], tapeLbl: ['Cassetta', 'Tape'], tapePlay: ['Ascolta', 'Play'], colSecrets: ['Segreti', 'Secrets'], colFood: ['Cibo ritrovato', 'Food found'], colRaces: ['Corse vinte', 'Races won'], colFares: ['Clienti portati', 'Fares driven'],
-  colNone: ['Ancora niente', 'Nothing yet'],
-  missions: ['Missioni', 'Missions'], mDone: ['completate', 'completed'], mGo: ['Amunì', 'Go'],
-  mKick: ['Missione', 'Mission'], mStart: ['Comincia missione', 'Start mission'], mNotNow: ['No mi siddia', 'Not now'],   // the card that asks whether to start (the owner's words)
-  mFare: ['Clienti', 'Fares'], mUrgent: ['Corse urgenti', 'Urgent runs'], mFood: ['Cibo', 'Food'], mRace: ['Gare', 'Races'], mPub: ['Pub', 'Pubs'], mMalu: ['Maluchiffari', 'Shady Business'],   // the group of the rave, the happy leaves and the horns (the English title is a draft for the owner)
-  mDoneRow: ['Fatta', 'Done'], mTodo: ['Da fare', 'To do'], mTried: ['Provata', 'Tried'], mBest: ['Migliore', 'Best'], mRunning: ['In corso', 'Running'],
-  mNight: ['Di notte', 'At night'], mDay: ['Di giorno', 'By day'], mAny: ['Sempre', 'Any time'], mLeafNote: ['Ti chiama un amico al rave', 'A friend calls you at the rave'],
-  mOnlyNight: ['Questa missione c’è solo di notte', 'This mission only runs at night'], mOnlyDay: ['Questa missione c’è solo di giorno', 'This mission only runs by day'],
-  mSkipNight: ['Salta alla notte, amunì', 'Skip to night and go'], mSkipDay: ['Salta al giorno, amunì', 'Skip to day and go'], mGoAnyway: ['Amunì lo stesso', 'Go anyway'],
-  quality: ['Grafica', 'Graphics'],
-  auto: ['Auto', 'Auto'], low: ['Bassa', 'Low'], medium: ['Media', 'Medium'], high: ['Alta', 'High'],
-  draw: ['Distanza', 'Draw distance'],
-  volume: ['Volume', 'Volume'],
-  musicVolume: ['Musica', 'Music'],
-  radio: ['Radio', 'Radio'],
-  radioOn: ['Accesa', 'On'], radioOff: ['Spenta', 'Off'], station: ['Stazione', 'Station'], stationRights: ['Tutti i brani e gli audio restano di proprietà dei rispettivi artisti, autori e titolari dei diritti, e sono trasmessi senza scopo di lucro per far conoscere la musica e la lingua palermitana. Per un credito diverso o la rimozione di un brano o di un audio scrivi su Instagram a @izzy88izzy. I dettagli sono nei Crediti.', 'All songs and recordings remain the property of their artists, authors and rights holders, played without profit to support the music and the language of Palermo. To have a song or recording credited differently or removed, write on Instagram to @izzy88izzy. Details are in the Credits.'], onAir: ['In onda', 'On air'],
-  tabAudio: ['Audio e radio', 'Audio & radio'], tabDrive: ['Guida e camera', 'Driving & camera'], tabTime: ['Tempo', 'Time'], tabMore: ['Altro', 'More'], radioStation: ['Cambia stazione', 'Change station'], radioVideo: ['Talìa u video', 'Watch the video'], radioChannel: ['Talìa u canali', 'Watch the channel'],
-  units: ['Unità', 'Units'],
-  camera: ['Camera', 'Camera'],
-  physics: ['Guida', 'Handling'], phClassic: ['Classica', 'Classic'], phSphere: ['Arcade', 'Arcade'],
-  fov: ['Campo visivo', 'Field of view'], mapPos: ['Minimappa', 'Minimap'], mapTop: ['In alto', 'Top'], mapBottom: ['In basso', 'Bottom'],
-  cam0: ['Dietro', 'Chase'], cam1: ['Alta', 'High'], cam2: ['Cabina', 'Cab'], cam3: ['Dall’alto', 'Top-down'],
-  language: ['Lingua', 'Language'],
-  cloudH: ['Salvataggio cloud', 'Cloud save'],
-  cloudNote: ['I tuoi progressi si salvano da soli sul nostro server (nell’UE) con questo codice casuale. Scrivilo da qualche parte: su un altro dispositivo, o se cancelli i dati del browser, serve per ritrovarli.', 'Your progress saves itself to our server (in the EU) under this random code. Write it down: on another device, or after you clear your browser data, you need it to get it back.'],
-  cloudCopy: ['Copia', 'Copy'], cloudCopied: ['Copiato', 'Copied'], cloudRestore: ['Ripristina', 'Restore'], cloudDelete: ['Cancella dal server', 'Delete from server'], cloudOn: ['Riattiva', 'Turn on'],
-  cloudNew: ['In attesa del primo salvataggio', 'Waiting for the first save'], cloudSaved: ['Salvato', 'Saved'], cloudBusy: ['Salvataggio…', 'Saving…'], cloudError: ['Nessuna rete: riprovo', 'No network: trying again'], cloudRefused: ['Il server non ha accettato questo salvataggio', 'The server did not accept this save'], cloudOff: ['Salvataggio cloud spento', 'Cloud save is off'],
-  cloudBad: ['Codice non valido', 'Not a valid code'], cloudNone: ['Nessun salvataggio con questo codice', 'No save with that code'], cloudNet: ['Server non raggiungibile', 'Server not reachable'], cloudGone: ['Cancellato dal server. Il salvataggio automatico è spento.', 'Deleted from the server. Automatic saving is off.'],
-  cloudAsk: ['Questo dispositivo ha più progressi del salvataggio cloud. Sostituirli?', 'This device has more progress than the cloud save. Replace it?'],
-  nameLabel: ['Il tuo nome', 'Your name'], namePh: ['Nome', 'Name'], netOn: ['Online', 'Online'], netOff: ['Offline', 'Offline'],
-  controls: ['Comandi', 'Controls'], ctlKb: ['Tastiera', 'Keyboard'], ctlPad: ['Controller', 'Gamepad'], ctlTouch: ['Schermo tattile', 'Touch screen'],
-  ctlDrive: ['Guida: gas, retro, sterzo', 'Drive: gas, reverse, steer'], ctlHand: ['Freno a mano', 'Handbrake'], ctlNitro: ['Nitro', 'Nitro'], ctlHorn: ['Clacson', 'Horn'],
-  ctlDrink: ['Bevi (alla porta di un pub o al rave, dopo il tramonto)', 'Drink (at a pub door or the rave, after dark)'],
-  ctlFly: ['Vola, tieni premuto per salire (con le ali del Garage)', 'Fly, hold to climb (with the wings from the Garage)'],
-  ctlSwap: ['Cambia mezzo', 'Swap vehicle'], ctlCam: ['Camera', 'Camera'], ctlReset: ['Torna in strada', 'Back on the road'],
-  ctlMap: ['Mappa grande, cambia posto (o clicca la minimappa)', 'Big map, change place (or click the minimap)'],
-  ctlJump: ['Salta a un punto di partenza (1 è i Quattro Canti)', 'Jump to a starting point (1 is Quattro Canti)'],
-  ctlNext: ['Brano dopo', 'Next track'], ctlStation: ['Cambia stazione radio', 'Change radio station'], ctlRadio: ['Radio accesa o spenta', 'Radio on or off'], ctlTalk: ['Parla con i giocatori vicini (online)', 'Talk to nearby players (online)'],
-  ctlMenu: ['Menu', 'Menu'], ctlThis: ['Questi comandi', 'This screen'],
-  ctlStart: ['Menu', 'Menu'], ctlSelect: ['Mappa grande', 'Big map'], ctlPadGas: ['Gas', 'Gas'], ctlPadRev: ['Freno, retro e freno a mano in curva', 'Brake, reverse, and handbrake when turning hard'], ctlPadSteer: ['Sterzo', 'Steer'], ctlPadMore: ['Su: parla. Giù: bevi. Sinistra: radio. Destra: canzone', 'Up: talk. Down: drink. Left: radio. Right: next song'], ctlPadPlayers: ['Giocatori online', 'Players online'], ctlPadMap: ['Mappa: lista o mappa', 'Picker: list or map'], ctlPadPan: ['Mappa: muovi', 'Map: pan'], ctlPadPoint: ['Mappa: puntatore e clic', 'Map: pointer, A clicks'], ctlPadZoom: ['Mappa: zoom', 'Map: zoom'], ctlMove: ['Muoviti nei menu', 'Move in menus'], ctlOk: ['Conferma', 'Confirm'], ctlBack: ['Arrieri', 'Back'],
-  ctlSteer: ['Sterza a sinistra e a destra', 'Steer left and right'], ctlGas: ['Accelera', 'Accelerate'], ctlRev: ['Retromarcia e freno', 'Reverse and brake'],
-  ctlTapMap: ['Tocca la minimappa: mappa grande, cambia posto', 'Tap the minimap: big map, change place'], ctlTapMenu: ['Menu: camera, in strada, schermo intero', 'Menu: camera, back on the road, full screen'],
-  ctlTapTalk: ['Parla con i giocatori vicini (online)', 'Talk to nearby players (online)'], ctlTapDrink: ['Bevi: il tasto compare ai pub e al rave', 'Drink: the button shows up at pubs and at the rave'],
-  timeStart: ['Ora di partenza', 'Start time'], tMorning: ['Mattina', 'Morning'], tAfternoon: ['Pomeriggio', 'Afternoon'], tSunset: ['Tramonto', 'Sunset'], tNight: ['Notte', 'Night'],
-  igMe: ['Creatore del gioco', 'Game creator'], igStudio: ['Lo studio, giochi PS1', 'The studio, PS1 games'], igHead: ['Palermitani, la radio è vostra', 'Palermo musicians, the radio is yours'], igMusic: ['Sei di Palermo e vuoi la tua musica aggiunta alla radiu ri stu iocu? Mandami un messaggiu su IG ca nn’uigganizzamu', 'From Palermo and want your music on this game\'s radio? Message me on IG and we\'ll sort it out'],
-  balloons: ['Fumetti', 'Speech balloons'], bS: ['Piccoli', 'Small'], bM: ['Medi', 'Medium'], bL: ['Grandi', 'Large'], balloonAlpha: ['Trasparenza fumetti', 'Balloon transparency'],
-  coords: ['Debug', 'Debug'], cOff: ['Spente', 'Off'], cOn: ['Accese', 'On'],
-  timeNow: ['Ora', 'Time'], timeSpeed: ['Scorrere del tempo', 'Time flow'], tOff: ['Fermo', 'Frozen'], tSlow: ['Lento', 'Slow'], tNormal: ['Normale', 'Normal'], tFast: ['Veloce', 'Fast'],
-  garage: ['Il tuo mezzo', 'Your ride'], garageName: ['Garage', 'Garage'],
-  startQ: ["Runni vo’ paittiri?", 'Where do you start?'], whereQ: ['Dove vai?', 'Where to?'], whereBusy: ['Dove vai? Lasci l’evento in corso', 'Where to? You drop the current event'],
-  tabMap: ['Mappa', 'Map'], tabList: ['Lista', 'List'],
-  pickLivery: ['Scegli la livrea', 'Choose a livery'],
-  pinH: ['Schermo intero come un’app', 'Full screen, like an app'],
-  pinDroid: ['Menu del browser (⋮), poi «Aggiungi a schermata Home». Si apre a schermo intero, senza barra.', 'Browser menu (⋮), then “Add to Home screen”. It opens full screen, with no browser bar.'],
-  pinIos: ['Tocca Condividi, poi «Aggiungi alla schermata Home». Si apre a schermo intero, senza barra.', 'Tap Share, then “Add to Home Screen”. It opens full screen, with no browser bar.'],
-  menuBtn: ['Menu', 'Menu'], openMap: ['Apri mappa', 'Open map'],
-  fullscreen: ['Schermo intero', 'Fullscreen'],
-  credCreated: ['Creato da', 'Created by'],
-  credData: ['Dati e mappe', 'Data and maps'],
-  credAssets: ['Modelli e suoni', 'Models and sound'],
-  credFonts: ['Caratteri', 'Fonts'],
-  credThanks: ['Grazie per aver guidato', 'Thanks for driving'],
-  credStreet: ['Palermo, centro storico (clacson incluso)', 'Palermo\'s historic centre (horn included)'],
-};
-
-// ---------------------------------------------------------------------------------------------
-// Logo: original artwork, built as inline SVG (also used by assets/ui/cover*.html).
-// Retro sunset disc with slats, a skyline of domes and palms, neon script plus a chrome racing sans.
-// `u` makes the gradient/filter ids unique when the logo appears more than once in a document.
-// ---------------------------------------------------------------------------------------------
-export function logoSVG(u = 'a') {
-  const id = n => `${n}-${u}`;
-  // sun disc: centre (360,136) radius 122, cut by slats that widen towards the horizon
-  const SY = 136, SR = 122;
-  const slats = [[SY + 18, 3], [SY + 36, 5], [SY + 55, 7], [SY + 76, 10], [SY + 100, 13]].map(([y, hh]) => `<rect x="200" y="${y}" width="320" height="${hh}" fill="#000"/>`).join('');
-  return `
-<svg viewBox="0 0 720 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Palermo Drive">
-  <defs>
-    <linearGradient id="${id('sun')}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffe3a0"/><stop offset=".42" stop-color="#ff9a6a"/><stop offset=".78" stop-color="#ee5a9a"/><stop offset="1" stop-color="#b83a82"/>
-    </linearGradient>
-    <mask id="${id('slats')}" maskUnits="userSpaceOnUse" x="200" y="0" width="320" height="320">
-      <rect x="200" y="0" width="320" height="320" fill="#fff"/>${slats}
-    </mask>
-    <radialGradient id="${id('halo')}" cx=".5" cy=".5" r=".5">
-      <stop offset="0" stop-color="#f5a9c9" stop-opacity=".45"/><stop offset=".6" stop-color="#e8559a" stop-opacity=".2"/><stop offset="1" stop-color="#e8559a" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="${id('sil')}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3a1a2a"/><stop offset=".7" stop-color="#170b12"/><stop offset="1" stop-color="#0b0709"/>
-    </linearGradient>
-    <linearGradient id="${id('neon')}" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#f5a9c9"/><stop offset=".5" stop-color="#f06fae"/><stop offset="1" stop-color="#e8559a"/>
-    </linearGradient>
-    <linearGradient id="${id('chrome')}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff"/><stop offset=".38" stop-color="#ffe3ef"/><stop offset=".5" stop-color="#f5a9c9"/>
-      <stop offset=".52" stop-color="#e8559a"/><stop offset="1" stop-color="#b8326f"/>
-    </linearGradient>
-    <linearGradient id="${id('streakL')}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e8559a" stop-opacity="0"/><stop offset="1" stop-color="#f5a9c9"/></linearGradient>
-    <linearGradient id="${id('streakR')}" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#e8559a" stop-opacity="0"/><stop offset="1" stop-color="#f5a9c9"/></linearGradient>
-    <linearGradient id="${id('hz')}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e8559a" stop-opacity="0"/><stop offset=".25" stop-color="#e8559a" stop-opacity=".8"/><stop offset=".75" stop-color="#e8559a" stop-opacity=".8"/><stop offset="1" stop-color="#e8559a" stop-opacity="0"/></linearGradient>
-    <filter id="${id('glow')}" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="9"/></filter>
-    <filter id="${id('soft')}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2"/></filter>
-    <symbol id="${id('palm')}" viewBox="-14 -30 140 206" overflow="visible">
-      <path d="M49 176 C53 132 45 92 56 42 L63 42 C56 92 64 132 64 176Z" fill="currentColor"/>
-      <g fill="currentColor" stroke="#f5a9c9" stroke-opacity=".5" stroke-width="1">
-        <path d="M58 40 Q20 6 -12 62 Q24 30 58 40Z"/><path d="M58 40 Q22 -6 -6 14 Q30 4 58 40Z"/>
-        <path d="M58 40 Q34 -22 14 -26 Q46 -12 58 40Z"/><path d="M58 40 Q50 -26 62 -34 Q72 -14 58 40Z"/>
-        <path d="M58 40 Q82 -22 102 -26 Q70 -12 58 40Z"/><path d="M58 40 Q94 -6 122 14 Q86 4 58 40Z"/>
-        <path d="M58 40 Q96 6 128 62 Q92 30 58 40Z"/>
-        <circle cx="55" cy="46" r="4.5"/><circle cx="63" cy="47" r="4.5"/>
-      </g>
-    </symbol>
-  </defs>
-
-  <ellipse cx="360" cy="170" rx="310" ry="160" fill="url(#${id('halo')})"/>
-  <circle cx="360" cy="${SY}" r="${SR}" fill="url(#${id('sun')})" mask="url(#${id('slats')})"/>
-
-  <!-- skyline: a great dome, the red domes of San Giovanni degli Eremiti, campanili, palms -->
-  <g fill="url(#${id('sil')})" stroke="#f5a9c9" stroke-width="1.4" stroke-opacity=".8">
-    <path d="M276 268 V226 H318 V198 H402 V226 H444 V268Z"/>
-    <path d="M318 198 C318 150 340 122 360 122 C380 122 402 150 402 198Z"/>
-    <path d="M352 124 H368 V102 H352Z"/><path d="M349 102 Q360 82 371 102Z"/><path d="M359 86 H361 V68 H359Z"/><circle cx="360" cy="66" r="3.6"/>
-    <path d="M300 226 V210 H312 V226Z" opacity=".0"/>
-    <path d="M178 268 V186 H196 V268Z"/><path d="M175 186 L187 160 L199 186Z"/>
-    <path d="M206 268 V222 H276 V268Z"/>
-    <path d="M210 222 Q226 186 242 222Z"/><path d="M244 222 Q256 196 268 222Z"/><path d="M225 192 H227 V178 H225Z"/><path d="M255 200 H257 V188 H255Z"/>
-    <path d="M120 268 V232 H178 V268Z"/>
-    <path d="M444 268 V230 H500 V268Z"/>
-    <path d="M450 230 Q470 192 490 230Z"/><path d="M469 196 H471 V182 H469Z"/>
-    <path d="M500 268 V196 H516 V268Z"/><path d="M498 196 L508 168 L518 196Z"/>
-    <path d="M516 268 V236 H586 V268Z"/>
-  </g>
-  <use href="#${id('palm')}" x="42" y="82" width="116" height="170" style="color:#1a0d14"/>
-  <use href="#${id('palm')}" x="126" y="152" width="70" height="104" style="color:#2c1722"/>
-  <use href="#${id('palm')}" x="566" y="92" width="112" height="164" style="color:#1a0d14"/>
-  <use href="#${id('palm')}" x="516" y="160" width="66" height="98" style="color:#2c1722"/>
-  <rect x="0" y="266" width="720" height="4" fill="url(#${id('hz')})"/>
-
-  <!-- PALERMO: neon script -->
-  <g transform="rotate(-5 360 300)" font-family="'Mr Dafoe','Brush Script MT',cursive" font-size="176" text-anchor="middle">
-    <text x="360" y="322" fill="none" stroke="url(#${id('neon')})" stroke-width="22" stroke-linejoin="round" filter="url(#${id('glow')})" opacity=".95">Palermo</text>
-    <text x="360" y="324" fill="#0b0709" stroke="#0b0709" stroke-width="14" stroke-linejoin="round" transform="translate(3 5)" opacity=".7" filter="url(#${id('soft')})">Palermo</text>
-    <text x="360" y="322" fill="none" stroke="url(#${id('neon')})" stroke-width="12" stroke-linejoin="round">Palermo</text>
-    <text x="360" y="322" fill="#ffffff">Palermo</text>
-  </g>
-
-  <!-- DRIVE: chrome racing sans with speed streaks -->
-  <g>
-    <path d="M18 352 H138 L130 359 H18Z" fill="url(#${id('streakL')})"/><path d="M40 370 H150 L143 376 H40Z" fill="url(#${id('streakL')})"/><path d="M70 388 H146 L141 393 H70Z" fill="url(#${id('streakL')})"/>
-    <path d="M702 352 H582 L590 359 H702Z" fill="url(#${id('streakR')})"/><path d="M680 370 H570 L577 376 H680Z" fill="url(#${id('streakR')})"/><path d="M650 388 H574 L579 393 H650Z" fill="url(#${id('streakR')})"/>
-    <g transform="translate(360 404) skewX(-12) translate(-360 -404)" font-family="'Racing Sans One','Barlow Condensed',Impact,sans-serif" font-size="108" text-anchor="middle" letter-spacing="26">
-      <text x="368" y="410" fill="#000" stroke="#000" stroke-width="16" stroke-linejoin="round" opacity=".85">DRIVE</text>
-      <text x="360" y="404" fill="none" stroke="#0b0709" stroke-width="13" stroke-linejoin="round">DRIVE</text>
-      <text x="360" y="404" fill="none" stroke="#e8559a" stroke-width="5" stroke-linejoin="round">DRIVE</text>
-      <text x="360" y="404" fill="url(#${id('chrome')})">DRIVE</text>
-    </g>
-  </g>
-</svg>`;
-}
+import STATIONS from '../assets/audio/radio-stations.json' with { type: 'json' };
+import { formatWallet } from './wallet-hud.js';
 
 // ---------------------------------------------------------------------------------------------
 // Small helpers
 // ---------------------------------------------------------------------------------------------
 function h(tag, cls, html, attrs) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
+  const e = createElement(tag, cls);
   if (html != null) e.innerHTML = html;
   for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
   return e;
@@ -230,11 +51,6 @@ const YT_A = `<a class="pd-bbtn pd-byt" data-nav href="#" target="_blank" rel="n
 const ICON_STATION = '<svg viewBox="0 0 24 24"><path d="M12 12.5V21"/><circle cx="12" cy="10" r="2"/><path d="M8.5 6.5a5 5 0 0 0 0 7M15.5 6.5a5 5 0 0 1 0 7M5.6 3.6a9 9 0 0 0 0 12.8M18.4 3.6a9 9 0 0 1 0 12.8"/></svg>';   // another station
 const ICON_FULL = '<svg viewBox="0 0 48 48"><path d="M8 18V8h10M30 8h10v10M40 30v10H30M18 40H8V30" /></svg>';
 const ICON_EXIT = '<svg viewBox="0 0 48 48"><path d="M18 8v10H8M40 18H30V8M30 40V30h10M8 30h10v10" /></svg>';
-const CHEV = '<svg class="pd-chev" viewBox="0 0 12 18"><path d="M2 2l8 7-8 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
-function readSaved() {
-  try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null') || {}; } catch (e) { return {}; }
-}
 
 // ---------------------------------------------------------------------------------------------
 // credits.md -> html (assets/CREDITS.md is written by the driving agent and read at runtime)
@@ -299,7 +115,7 @@ function creditsMarkdown(md, base) {
     head = null;
     if (!line || /^# /.test(line) || /^(-{3,}|\*{3,}|_{3,})$/.test(line)) { flush(); continue; }
     if (line.replace(/^\*\*|\*\*$/g, '') === MOTTO) { flush(); continue; }   // shown under the author's name instead
-    if (/^##+ /.test(line)) { flush(); out.push(`<h3 style="font-size:.8em;margin-top:calc(var(--vh, 1vh) * 3)">${inl(creditHead(line.replace(/^#+ /, '')))}</h3>`); }
+    if (/^##+ /.test(line)) { flush(); out.push(`<h3>${inl(creditHead(line.replace(/^#+ /, '')))}</h3>`); }
     else if (/^[-*] /.test(line)) { flush(); out.push(`<p>${inl(line.slice(2))}</p>`); }
     else para.push(line);
   }
@@ -310,32 +126,22 @@ function creditsMarkdown(md, base) {
 // ---------------------------------------------------------------------------------------------
 // The shell
 // ---------------------------------------------------------------------------------------------
-export function setupUI({ cloud, game, applySettings, missions, suca, tapes, mapMarkers, getRadio, world, net, camera, renderer, scene, vehicle, placeAt, SPOTS, QUARTIERI = [], proj, groundY, D }) {
+export async function setupUI({ cloud, game, applySettings, missions, suca, tapes, mapMarkers, getRadio, world, net, camera, renderer, scene, vehicle, placeAt, readyToDrive, SPOTS, QUARTIERI = [], proj, groundY, D }) {
   const params = new URLSearchParams(location.search);
+  let menuFirstDrive = !params.has('ui') && document.body.dataset.startScreen === 'welcome';
   const root = document.documentElement;
   if (params.get('layers') === '0') root.classList.add('pd-flat');   // test switch: the HUD's zones and the pads are not layers of their own (src/ui.css, .hz)
 
   // ---- settings: defaults from main.js, then localStorage, then validation ----
   const st = game.settings;
-  const saved = readSaved();
-  if (Number.isFinite(saved.volume)) st.volume = clamp(saved.volume, 0, 1);
-  st.musicVolume = Number.isFinite(saved.musicVolume) ? clamp(saved.musicVolume, 0, 1) : (st.musicVolume ?? 0.5); // car radio (src/radio.js)
-  st.radio = 'on'; st.radioStation = STATIONS[0].id;   // every game starts with the radio on, on Radio Abbanniata (the owner's choice, 21 Nov 2026); Options and the bar change it for the session. src/radio.js reads both
-  if (['kmh', 'mph'].includes(saved.units)) st.units = saved.units;
-  if (Number.isInteger(saved.camera) && saved.camera >= 0 && saved.camera <= 3) st.camera = saved.camera;
-  st.coords = saved.coords === 'on' ? 'on' : 'off';
-  st.fov = Number.isFinite(saved.fov) ? clamp(Math.round(saved.fov / 5) * 5, 50, 90) : 60; vehicle?.setFov?.(st.fov);   // the chase camera's field of view, degrees (src/vehicle.js)
-  st.mapPos = saved.mapPos === 'bottom' ? 'bottom' : 'top'; document.documentElement.classList.toggle('pd-map-low', st.mapPos === 'bottom');   // where the map capsule stands (src/ui.css, .pd-map-low)
-  st.balloons = ['s', 'm', 'l'].includes(saved.balloons) ? saved.balloons : 'm'; dispatchEvent(new CustomEvent('pd-balloon', { detail: st.balloons }));   // the size of the speech balloons (src/shouts.js)
-  st.balloonAlpha = Number.isFinite(saved.balloonAlpha) ? clamp(saved.balloonAlpha, 0, 0.8) : 0; dispatchEvent(new CustomEvent('pd-balloon-alpha', { detail: st.balloonAlpha }));
-  st.timeStart = ['morning', 'afternoon', 'sunset', 'night'].includes(saved.timeStart) ? saved.timeStart : (st.timeStart ?? 'morning'); // day/night clock (src/daynight.js reads these)
-  st.timeSpeed = ['off', 'slow', 'normal', 'fast'].includes(saved.timeSpeed) ? saved.timeSpeed : (st.timeSpeed ?? 'normal');
-  // handling: sphere (default) or classic physics (src/vehicle.js); a ?physics= link wins over the saved choice
-  st.handling = params.has('physics') ? (params.get('physics') === 'classic' ? 'classic' : 'sphere') : saved.handling === 'classic' ? 'classic' : 'sphere';   // the sphere is the default; the key is new so an old saved 'classic' default does not stick
+  let livery = applyStoredSettings(st, readSavedSettings(), params);
+  vehicle?.setFov?.(st.fov);
+  root.classList.toggle('pd-map-low', st.mapPos === 'bottom');
+  dispatchEvent(new CustomEvent('pd-balloon', { detail: st.balloons }));
+  dispatchEvent(new CustomEvent('pd-balloon-alpha', { detail: st.balloonAlpha }));
   vehicle?.setPhysics?.(st.handling);
-  let livery = typeof saved.livery === 'string' ? saved.livery : null;
-  let lang = getLang();   // ?lang=, then the saved choice, then Palermitan: decided in src/lang.js
-  const save = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...st, lang, livery })); } catch (e) { /* storage unavailable: fine */ } };
+  let lang = getLang();
+  const save = () => saveSettings(st, lang, livery);
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const baseFov = camera.fov;
 
@@ -363,59 +169,18 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     <div class="pd-tap" data-k="${coarse ? 'tapTouch' : 'tapKey'}" data-two></div>
     <div class="pd-vslot"></div>
 `);
-  // main menu
-  const IG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg>';
-  const igLink = (h, k) => `<a class="pd-ig" href="https://www.instagram.com/${h}/" target="_blank" rel="noopener noreferrer"><b>@${h}</b><small data-k="${k}"></small></a>`;
-  const igHandle = h => `<a href="https://www.instagram.com/${h}/" target="_blank" rel="noopener noreferrer">${IG}@${h}</a>`;   // the menu's neon handles
-  const NOTE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.2l12-2.2v13.5a3 3 0 1 1-2-2.83V7.4L9 8.87z"/></svg>';
-  mk('menu', '', `<div class="pd-mbody"><div class="pd-mleft"><div class="pd-logo">${logoSVG('m')}</div>
-      <div class="pd-msoc"><div class="pd-msh">${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="https://ig.me/m/izzy88izzy" target="_blank" rel="noopener noreferrer"><b>${NOTE}<span data-k="igHead"></span></b><span data-k="igMusic"></span></a></div></div>
-    <nav class="pd-menu">
-      <button class="pd-btn drive" data-nav data-do="drive" type="button" style="font-size:clamp(22px,calc(var(--vh, 1vh) * 5.4),34px)">${two('drive')}${CHEV}</button>
-      <button class="pd-btn" data-nav data-do="garage" data-garage type="button" hidden>${two('garageName')}${CHEV}</button>
-      <button class="pd-btn" data-nav data-do="missions" type="button">${two('missions')}${CHEV}</button>
-      <button class="pd-btn" data-nav data-do="options" type="button">${two('options')}${CHEV}</button>
-      <button class="pd-btn" data-nav data-do="credits" type="button">${two('credits')}${CHEV}</button>
-    </nav></div>
-    <div class="pd-mfoot"><div class="pd-vslot"></div></div>
-`);
+  mk('menu', '', mainMenuMarkup(two, CHEV));
   // options
-  const OPTS = [
-    { key: 'volume', tab: 'audio', label: 'volume', type: 'slider', min: 0, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
-    { key: 'musicVolume', tab: 'audio', label: 'musicVolume', type: 'slider', min: 0, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
-    { key: 'radio', tab: 'audio', label: 'radio', type: 'seg', vals: [['on', 'radioOn'], ['off', 'radioOff']] },
-    { key: 'radioStation', tab: 'audio', label: 'station', type: 'seg', vals: STATIONS.map(x => [x.id, null, x.name.replace(/^Radio /, '')]) },
-    { key: 'units', tab: 'drive', label: 'units', type: 'seg', vals: [['kmh', null, 'km/h'], ['mph', null, 'mph']] },
-    { key: 'camera', tab: 'drive', label: 'camera', type: 'seg', vals: [[0, 'cam0'], [1, 'cam1'], [2, 'cam2'], [3, 'cam3']] },
-    { key: 'fov', tab: 'drive', label: 'fov', type: 'slider', min: 50, max: 90, step: 5, fmt: v => v + '°' },
-    { key: 'mapPos', tab: 'drive', label: 'mapPos', type: 'seg', vals: [['top', 'mapTop'], ['bottom', 'mapBottom']] },
-    { key: 'handling', tab: 'drive', label: 'physics', type: 'seg', vals: [['sphere', 'phSphere'], ['classic', 'phClassic']] },
-    { key: 'timeStart', tab: 'time', label: 'timeStart', type: 'seg', vals: [['morning', 'tMorning'], ['afternoon', 'tAfternoon'], ['sunset', 'tSunset'], ['night', 'tNight']] },
-    { key: 'timeNow', tab: 'time', label: 'timeNow', type: 'slider', min: 0, max: 23.5, step: 0.5, fmt: v => `${Math.floor(v)}:${v % 1 ? '30' : '00'}` }, // sets the clock now (src/daynight.js)
-    { key: 'timeSpeed', tab: 'time', label: 'timeSpeed', type: 'seg', vals: [['off', 'tOff'], ['slow', 'tSlow'], ['normal', 'tNormal'], ['fast', 'tFast']] },
-    { key: 'balloons', tab: 'more', label: 'balloons', type: 'seg', vals: [['s', 'bS'], ['m', 'bM'], ['l', 'bL']] }, // how big the speech balloons are (src/shouts.js)
-    { key: 'balloonAlpha', tab: 'more', label: 'balloonAlpha', type: 'slider', min: 0, max: 0.8, step: 0.1, fmt: v => Math.round(v * 100) + '%' }, // how see-through they are (src/shouts.js)
-    { key: 'coords', tab: 'more', label: 'coords', type: 'seg', vals: [['off', 'cOff'], ['on', 'cOn']] }, // position on screen, for reporting a spot (src/coords.js)
-  ];
-  const OPT_TABS = [['audio', 'tabAudio'], ['drive', 'tabDrive'], ['time', 'tabTime'], ['more', 'tabMore']];   // Options in four tabs, each fits on a screen
-  const LANG_OPT = { key: 'lang', label: 'language', type: 'seg', vals: [['it', null, 'Sicilianu'], ['en', null, 'English']] };   // each language is named in itself; 'Sicilianu' is a draft for the owner
-  OPTS.push(LANG_OPT);
-  // the stations as two cards: the name, its line, and IN ONDA on the one playing (src/radio.js STATIONS; the card is a .pd-segb so the click and aria-pressed work as for any choice)
   // The station: one switch like the other choices of the tab (the short names, as on the welcome screen), and under it one line about the chosen station with the (i) of the music rights.
   const stationHTML = o => `<div class="pd-row pd-strow" data-opt="${o.key}">
       <div class="pd-lab"><span data-k="${o.label}" data-two></span></div>
       <div class="pd-stbox">
-        <div class="pd-seg pd-stcards" role="group">${STATIONS.map(x => `<button class="pd-segb pd-stcard" data-nav type="button" data-v="${x.id}" aria-pressed="false" title="${esc(x.name)}"><span>${esc(x.name.replace(/^Radio /, ''))}</span></button>`).join('')}</div>
+        ${settingChoicesMarkup(o, { groupClass: 'pd-seg pd-stcards', buttonClass: 'pd-segb pd-stcard', title: true, escape: esc })}
         <p class="pd-stline"><i class="pd-stair" data-k="onAir" hidden></i><span class="pd-stdesc"></span><button class="pd-stinfo" type="button" aria-expanded="false" aria-label="Diritti della musica · Music rights" title="Diritti della musica · Music rights">i</button></p>
       </div>
       <p class="pd-stnote" hidden data-k="stationRights"></p>
     </div>`;
-  const rowHTML = o => o.key === 'radioStation' ? stationHTML(o) : `<div class="pd-row" data-opt="${o.key}">
-      <div class="pd-lab"><span data-k="${o.label}" data-two></span>${o.type === 'slider' ? '<span class="pd-val"></span>' : ''}</div>
-      ${o.type === 'seg'
-        ? `<div class="pd-seg" role="group">${o.vals.map(v => `<button class="pd-segb" data-nav type="button" data-v="${v[0]}" aria-pressed="false"><span ${v[1] ? `data-k="${v[1]}"` : ''}>${v[2] || ''}</span></button>`).join('')}</div>`
-        : `<div class="pd-slider" data-nav role="slider" tabindex="0" aria-valuemin="${o.min}" aria-valuemax="${o.max}"><div class="pd-track"><div class="pd-fill"></div></div><div class="pd-thumb"></div></div>`}
-    </div>`;
+  const rowHTML = o => o.key === 'radioStation' ? stationHTML(o) : settingRowMarkup(o);
   // How to pin the game to the home screen (a phone in a browser tab; hidden once it runs standalone or fullscreen, in CSS and here for iOS): one platform, one language, no popup
   const IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   // the player's name (the store the Garage edits too, palermoDrive.net.v1) and next to it online or offline (src/online/online.js 'pd-net-mode'). Only when multiplayer exists (html.pd-mp, src/online/online.js)
@@ -435,53 +200,56 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       </div>
     </div>`;
   const PIN_ROW = `<div class="pd-row pd-pin"${navigator.standalone === true ? ' hidden' : ''}><div class="pd-lab"><span data-k="pinH"></span></div><p class="pd-pint" data-k="${IOS ? 'pinIos' : 'pinDroid'}"></p></div>`;
+  const MORE_BTN = `<button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>`;
+  const radioBtns = nav => {
+    const a = nav ? ' data-nav' : '';
+    return `<button class="pd-bbtn pd-bpow"${a} data-do="radioPower" type="button"></button><button class="pd-bbtn pd-bnext"${a} data-do="radioNext" type="button">${ICON_NEXT}</button><button class="pd-bbtn pd-bstation"${a} data-do="radioStation" type="button">${ICON_STATION}</button>`;
+  };
+  const QUICK_BTNS = [['qCam', ICON_CAM, ''], ['qReset', ICON_RESET, ''], ['qFull', ICON_FULL, ' pd-qfull']].map(([k, icon, cls]) => `<button class="pd-qbtn${cls}" data-nav data-do="${k}" type="button">${icon}<span data-k="${k}"></span></button>`).join('');
   mk('options', '', `<div class="pd-card">
       <div class="pd-head"><h2 class="pd-h" data-k="options" data-two></h2></div>
       <div class="pd-otabs" role="tablist">${OPT_TABS.map(([t, k]) => `<button class="pd-otab" data-nav data-do="optTab" data-tab="${t}" role="tab" type="button" aria-selected="false"><span data-k="${k}"></span></button>`).join('')}</div>
       <div class="pd-scrollwrap">
         <div class="pd-grid">${OPT_TABS.map(([t]) => `<div class="pd-tabp" data-tab="${t}">${t === 'more' ? rowHTML(LANG_OPT) : ''}${OPTS.filter(o => o.tab === t).map(rowHTML).join('')}${t === 'more' ? NAME_ROW + (cloud ? CLOUD_ROW : '') + PIN_ROW : ''}</div>`).join('')}</div>
         <div class="pd-rail" aria-hidden="true"><div class="pd-railthumb"></div></div>
-        <button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>
+        ${MORE_BTN}
       </div>
-      <div class="pd-actions"><button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button></div>
+      <div class="pd-actions">${actionMarkup('', 'data-do="back"', two('back'))}</div>
     </div>`);
   // the same two language buttons at the foot of the main menu's buttons, as wide as they are (the options screen, reached from the menu and from the side menu, has them too)
   { const btn = screens.options.querySelector('.pd-stinfo'), note = screens.options.querySelector('.pd-stnote');   // the (i) by Stazione: the music rights notice, short (the full one is in the credits)
     const show = on => { note.hidden = !on; btn.setAttribute('aria-expanded', String(on)); btn.classList.toggle('on', on); };
     btn.addEventListener('click', e => { e.stopPropagation(); show(note.hidden); }); note.addEventListener('click', e => { e.stopPropagation(); show(false); }); }   // a tap on the note closes it
-  { const row = h('div', 'pd-menulang', rowHTML(LANG_OPT).replace('class="pd-row"', 'class="pd-row pd-lang"').replace(/<div class="pd-lab">.*?<\/div>/s, '')); screens.menu.querySelector('.pd-menu').append(row); }
+  { const row = h('div', 'pd-menulang', settingRowMarkup(LANG_OPT, { className: 'pd-lang', label: false })); screens.menu.querySelector('.pd-menu').append(row); }
   // credits
   mk('credits', '', `<div class="pd-roll"><div class="pd-rollin"></div></div>
-    <div class="pd-actions"><button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button></div>`);
+    <div class="pd-actions">${actionMarkup('', 'data-do="back"', two('back'))}</div>`);
   // in-game side menu: slides in from the right while the game keeps drawing behind it
   mk('side', '', `<div class="pd-side" role="dialog">
       <div class="pd-np">
-        <button class="pd-bbtn pd-bpow" data-nav data-do="radioPower" type="button"></button>
-        <button class="pd-bbtn pd-bnext" data-nav data-do="radioNext" type="button">${ICON_NEXT}</button>
-        <button class="pd-bbtn pd-bstation" data-nav data-do="radioStation" type="button">${ICON_STATION}</button>
+        ${radioBtns(true)}
         ${YT_A}
         <div class="pd-npt"><small class="pd-npl"></small><b class="pd-npn"></b><span class="pd-nps"></span></div>
       </div>
       <div class="pd-stack pd-sidelist">
-        <button class="pd-btn sm drive" data-nav data-do="resume" type="button">${two('toDrive')}${CHEV}</button>
-        <button class="pd-btn sm" data-nav data-do="map" type="button">${two('openMap')}${CHEV}</button>
-        <div class="pd-sidepair"><button class="pd-btn sm" data-nav data-do="missions" type="button">${two('missions')}</button><button class="pd-btn sm" data-nav data-do="collections" type="button">${two('collections')}</button></div>
-        <button class="pd-btn sm" data-nav data-do="garage" type="button">${two('garageName')}${CHEV}</button>
-        <button class="pd-btn sm" data-nav data-do="controls" type="button">${two('controls')}${CHEV}</button>
-        <button class="pd-btn sm" data-nav data-do="options" type="button">${two('options')}${CHEV}</button>
+        ${menuMarkup([
+          { action: 'resume', label: 'toDrive', className: 'drive' },
+          { action: 'map', label: 'openMap' },
+          { className: 'pd-sidepair', entries: ['missions', 'collections'].map(action => ({ action, label: action, chevron: false })) },
+          { action: 'garage', label: 'garageName' },
+          ...['controls', 'options'].map(action => ({ action, label: action })),
+        ], { label: two, chevron: CHEV, compact: true })}
         <button class="pd-btn sm pd-grp pd-quit" data-nav data-do="quit" type="button"><span class="pd-in"><span class="pd-l1" data-k="quit"></span><span class="pd-l2 pd-quitsub" data-k="quitBusy" hidden></span></span>${CHEV}</button>
       </div>
       <div class="pd-quick">
-        <button class="pd-qbtn" data-nav data-do="qCam" type="button">${ICON_CAM}<span data-k="qCam"></span></button>
-        <button class="pd-qbtn" data-nav data-do="qReset" type="button">${ICON_RESET}<span data-k="qReset"></span></button>
-        <button class="pd-qbtn pd-qfull" data-nav data-do="qFull" type="button">${ICON_FULL}<span data-k="qFull"></span></button>
+        ${QUICK_BTNS}
       </div>
     </div>`);
   // collections: what the player has found or won so far
   mk('collections', '', `<div class="pd-card narrow pd-coll">
       <h2 class="pd-h" data-k="collections" data-two></h2>
       <div class="pd-colrows"></div>
-      <div class="pd-actions"><button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button></div>
+      <div class="pd-actions">${actionMarkup('', 'data-do="back"', two('back'))}</div>
     </div>`);
 
   // missions: every mission of the game, grouped, each with a Vai button (the rows are made in renderMissions(), from missions.events())
@@ -492,7 +260,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       <div class="pd-scrollwrap">
         <div class="pd-grid pd-mslist"></div>
         <div class="pd-rail" aria-hidden="true"><div class="pd-railthumb"></div></div>
-        <button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>
+        ${MORE_BTN}
       </div>
       <div class="pd-msask"></div>
     </div>`);
@@ -503,56 +271,26 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       <div class="pd-scrollwrap">
         <div class="pd-grid pd-ctlgrid"></div>
         <div class="pd-rail" aria-hidden="true"><div class="pd-railthumb"></div></div>
-        <button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>
+        ${MORE_BTN}
       </div>
-      <div class="pd-actions"><button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button></div>
+      <div class="pd-actions">${actionMarkup('', 'data-do="back"', two('back'))}</div>
     </div>`);
 
-  mk('garage', '', `<div class="pd-card pd-garage">
-      <div class="gx-root"></div>
-    </div>`);   // the garage draws its own Back / Done row (src/garage-ui.js): step 2 backs out to step 1
+  mk('garage', '', garagePanelMarkup);
 
   // welcome: after Guida from the title, before the start picker. Who you are (name, online or alone), your ride and what money unlocks, then the map
-  mk('welcome', '', `<div class="pd-card pd-wel">
-      <div class="pd-weltop"><div class="pd-welk" data-k="welTitle"></div><button class="pd-welback" data-nav data-do="back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-k="back"></span></button></div>
-      <div class="pd-welnamerow">
-        <input class="pd-namein pd-welname" data-nav type="text" maxlength="16" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done">
-        <div class="pd-welcash"><small data-k="welCash"></small><b></b></div>
-      </div>
-      <div class="pd-welsw">
-        <div class="pd-welnet" role="group"><button data-nav data-wnet="on" type="button" aria-pressed="false"><i></i><span data-k="netOn"></span></button><button data-nav data-wnet="off" type="button" aria-pressed="true"><span data-k="netOff"></span></button></div>
-        <div class="pd-welnote"></div>
-      </div>
-      <div class="pd-welsw">
-        <div class="pd-welnet pd-welst3" role="group">${STATIONS.map(x => `<button data-nav data-st="${x.id}" type="button" aria-pressed="false"><span>${esc(x.name.replace(/^Radio /, ''))}</span></button>`).join('')}</div>
-        <div class="pd-welradnote"></div>
-      </div>
-      <div class="pd-welcust">
-        <button class="pd-welcard" data-nav data-do="garage" type="button"><small data-k="welRide"></small><b class="pd-welveh"></b><span data-k="welCustom"></span><svg class="pd-weled" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>
-        <button class="pd-welcard" data-nav data-do="welDriver" type="button"><small data-k="welDriverT"></small><b data-k="welEdit"></b><span data-k="welDriver"></span><svg class="pd-weled" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>
-      </div>
-      <div class="pd-weltips">
-        <div class="pd-weltiph" data-k="welTips"></div>
-        <p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18v-6a5 5 0 0 1 10 0v6"/><path d="M5 18h14v3H5z"/><path d="M12 2v2M4.2 5.2l1.4 1.4M19.8 5.2l-1.4 1.4"/></svg><span data-k="welCops"></span></p>
-        <p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg><span data-k="welFermo"></span></p>
-      </div>
-      <div class="pd-welearn" data-k="welEarn"></div>
-      <div class="pd-welgo"><button class="pd-btn drive" data-nav data-do="welGo" type="button">${two('welGo')}</button></div>
-    </div>`);   // the panel stands on the right, the garage's turntable shows the ride on the left (src/garage-scene.js)
+  mk('welcome', '', welcomeMarkup({
+    label: two,
+    radioChoices: settingChoicesMarkup(OPTS.find(o => o.key === 'radioStation'), { groupClass: 'pd-welnet pd-welst3', buttonClass: '', attribute: 'st', escape: esc }),
+  }));   // the panel stands on the right, the garage's turntable shows the ride on the left (src/garage-scene.js)
 
   // start picker: the map fills the screen, or a list grouped by quartiere docks on the right
-  mk('start', '', `<div class="pd-mp" data-view="map"></div>
-    <div class="pd-sbar">
-      <button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button>
-      <h2 class="pd-h" data-k="startQ" data-two></h2>
-      <div class="pd-seg pd-starttabs"><button class="pd-segb" data-nav data-do="viewMap" aria-pressed="true" type="button"><span data-k="tabMap"></span></button><button class="pd-segb" data-nav data-do="viewList" aria-pressed="false" type="button"><span data-k="tabList"></span></button></div>
-    </div>
-    <div class="pd-sl pd-card"><div class="pd-stack pd-liveries pd-startlist"></div></div>`);
+  mk('start', '', startScreenMarkup({ backButton: actionMarkup('', 'data-do="back"', two('back')) }));
 
   const menuBtn = h('button', 'pd-menubtn', ICON_MENU, { type: 'button', 'aria-label': 'Menu' });
   // The slim bar top left: the round menu button (while driving), play or pause for the radio, next track, and what is playing in one line. It is the radio's only face on the street and the menus
   // (the menu panel has the same controls on top); the words come from the radio's view (src/radio.js, event 'pd-radio').
-  const bar = h('div', 'pd-bar', `<button class="pd-bbtn pd-bpow" data-do="radioPower" type="button"></button><button class="pd-bbtn pd-bnext" data-do="radioNext" type="button">${ICON_NEXT}</button><button class="pd-bbtn pd-bstation" data-do="radioStation" type="button">${ICON_STATION}</button><button class="pd-btitle" type="button" aria-expanded="false"><small class="pd-bt0"></small><span class="pd-bt1"></span><small class="pd-bt2"></small></button>${YT_A}<i class="pd-bspin" aria-hidden="true"></i><canvas class="pd-bbars" aria-hidden="true"></canvas>`, { role: 'group' });
+  const bar = h('div', 'pd-bar', `${radioBtns(false)}<button class="pd-btitle" type="button" aria-expanded="false"><small class="pd-bt0"></small><span class="pd-bt1"></span><small class="pd-bt2"></small></button>${YT_A}<i class="pd-bspin" aria-hidden="true"></i><canvas class="pd-bbars" aria-hidden="true"></canvas>`, { role: 'group' });
   bar.prepend(menuBtn);
   const canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen);
   const fsBtn = h('button', 'pd-fsbtn' + (canFull ? ' ok' : ''), ICON_FULL, { type: 'button', 'aria-label': 'Fullscreen' });
@@ -568,14 +306,10 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   ui.addEventListener('touchend', e => e.stopPropagation(), { passive: true });
 
   // ---- language ----
-  function applyLangTo(e) {
-    const i = lang === 'it' ? 0 : 1, s = S[e.dataset.k]; if (!s) return;
-    if (e.hasAttribute('data-sub')) e.innerHTML = `<span class="pd-l1">${esc(e.dataset.sub)}</span><span class="pd-l2">${esc(s[i])}</span>`;
-    else e.innerHTML = e.hasAttribute('data-two') ? `<span class="pd-l1">${esc(s[i])}</span>` : esc(s[i]);
-  }
+  const applyLangTo = e => localizeElement(e, S, value => value[lang === 'it' ? 0 : 1], true);
   function applyLang() {
     const i = lang === 'it' ? 0 : 1;
-    for (const e of ui.querySelectorAll('[data-k]')) applyLangTo(e);
+    localizeTree(ui, S, value => value[i], true);
     miniEl.setAttribute('aria-label', S.whereQ[i]); miniEl.title = S.whereQ[i];
     menuBtn.setAttribute('aria-label', S.menuBtn[i]);
     for (const e of ui.querySelectorAll('.pd-namein')) e.placeholder = S.namePh[i];
@@ -593,7 +327,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     ui.dataset.screen = cur || '';
     if (typeof kickBars === 'function') kickBars();   // the bar may have come on screen
   }
-  function focusables(name = cur) { return name ? [...screens[name].querySelectorAll('[data-nav]')].filter(e => e.offsetParent !== null) : []; }
+  function focusables(name = cur) { return name ? visibleControls(screens[name], '[data-nav]') : []; }
   function go(name, { push = false, back = false } = {}) {
     if (cur && push) stack.push(cur);
     if (!push && !back) stack = [];
@@ -615,7 +349,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       if (name === 'welcome') { renderWelcome(); setTimeout(fitWelcome, 30); }
       if (name === 'side') syncSide();
       if (name === 'collections') renderCollections();
-      if (name === 'missions') renderMissions();
+      if (name === 'missions') openMissions();
       if (name === 'controls') renderControls();
       let want = lastFocus[name];
       if (!want || !want.isConnected || !want.offsetParent) want = focusables(name)[0];
@@ -632,20 +366,17 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   }
   function goBack() {
     if (cur === 'garage') return leaveGarage();
-    if (stack.length) go(stack.pop(), { back: true });
+    if (stack.length) return revealCity(() => go(stack.pop(), { back: true }));
     else if (game.state === 'pause') closePause();   // the big map, opened from the minimap: straight back to the street
   }
   // The garage is a place of its own (src/garage-scene.js): in and out go through the checkerboard. While it is open main.js draws the garage
   // instead of the city and does not simulate it, so the street (title flyover or driving, camera, position, heading) is exactly as it was on the way out.
   const garageFrames = n => new Promise(r => { const f = () => (--n > 0 ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); });   // a few drawn frames, so the garage's shaders and textures are up before the reveal
-  function enterGarage() {
+  // Both screens build the turntable room under the checkerboard before revealing it.
+  function enterTurntable(screen) {
     if (busy) return; busy = true; gesture();
-    transition(async () => { go('garage', { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
-  }
-  function enterWelcome() {   // through the checkerboard, as the Garage: the turntable's room is built and drawn under it
-    if (busy) return; busy = true; gesture();
-    welPick = null;   // every visit from the title starts on Online
-    transition(async () => { go('welcome', { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
+    if (screen === 'welcome') welPick = null;   // every visit from the title starts on Online
+    transition(async () => { await prepareGarageRoom(); go(screen, { push: true }); await garageFrames(3); }).catch(() => {}).then(() => { busy = false; });
   }
   function leaveWelcome() {
     if (busy) return; busy = true;
@@ -698,36 +429,62 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   // Wait until everything the camera can see is built (world.visiblePending() is 0 for two frames, so a frame is drawn after the last
   // build) or maxMs. The rest of the ring keeps building behind the reveal. The first two frames are skipped: they still carry the
   // numbers of the camera's old position.
-  function settle(maxMs = 7000) {
+  function settle(maxMs = 7000, ready = () => world.visiblePending() === 0) {
     return new Promise(res => {
       if (!world || !world.visiblePending) return res();
       const t0 = now(); let calm = 0, n = 0;
       const poll = () => {
-        calm = ++n > 2 && world.visiblePending() === 0 ? calm + 1 : 0;
-        if (calm >= 2 || now() - t0 > maxMs) res(); else requestAnimationFrame(poll);
+        calm = ++n > 2 && ready() ? calm + 1 : 0;
+        if (calm >= 2 || now() - t0 > maxMs) res(calm >= 2); else requestAnimationFrame(poll);
       };
       requestAnimationFrame(poll);
     });
   }
   // The streamer gets most of every frame while the transition covers the screen (world.hurry): the hitches are not seen.
   const hurried = async work => { if (world) world.hurry = true; try { return await work(); } finally { if (world) world.hurry = false; } };
+  // A direct picker visit can leave before the 3D title has ever been built.
+  function revealCity(show) {
+    if (!game.noRender || !world || world.sceneryStarted) return show();
+    if (busy) return;
+    busy = true;
+    transition(() => hurried(async () => { show(); await settle(); })).catch(() => {}).then(() => { busy = false; });
+  }
   // Menu or picker to the game, or a new start point from the side menu: cover, place the lapa, wait for the world, reveal.
   // how (the Missioni list): { id: the mission to stand at (its caller is made ready), hour: jump the clock there first }; (a mission's pin on the big map): { ask: the mission }: stand at it, nothing starts until the answer
   function startAt(x, z, how = {}) {
     if (busy) return; busy = true; gesture(); answerArrival(false);
     const fromTitle = game.state === 'title';
+    const driveOnly = menuFirstDrive && fromTitle && cur === 'start' && game.noRender &&
+      !how.id && !how.ask && how.hour == null && typeof readyToDrive === 'function';
     dispatchEvent(new Event('pd-drunk-reset'));
+    if (fromTitle) world?.prefetchDestinationTile(x, z);
     transition(() => hurried(async () => {
       if (!fromTitle) missions?.stop?.();
       const at = how.id ? missions?.ready?.(how.id) : how.ask ? missions?.stand?.(how.ask.id) : (missions?.arrive?.(), null);   // the mission's own spot beside its caller
-      await placeAt(x, z); // main.js: places the lapa and resolves once the start tile is at full detail
+      if (driveOnly) {
+        game.starting = true;
+        try {
+          await placeAt(x, z, { driveOnly: true });
+          leaveTitleCam(); game.titleCam = null;
+          if (!await settle(12000, readyToDrive)) throw new Error('The roads around the start point are still loading');
+          game.noRender = false;
+          await garageFrames(2);
+          menuFirstDrive = false;
+        } catch (error) {
+          if (world) { world.hurry = false; world.cancelPrefetch?.(); }
+          game.titleCam = flyCam;
+          go('start', { back: true });
+          console.warn('[startup] start point not ready:', error);
+          return;
+        } finally { game.starting = false; }
+      } else await placeAt(x, z);
       if (at) vehicle.placeAt(...at);   // the nearest road vertex can be 30 m off on a long street: stand at the caller, facing along the road
       leaveTitleCam(); game.titleCam = null;
       if (fromTitle) game.start(); else game.resume();
       if (how.hour != null) { if (fromTitle) await garageFrames(2); dispatchEvent(new CustomEvent('pd-time-hour', { detail: how.hour })); }   // from the title the clock first goes to the start time (src/daynight.js), so the skip comes after it
       stack = []; go(null);
       if (how.ask) showArrival(how.ask);
-      await settle();
+      if (!driveOnly) await settle();
     })).catch(() => {}).then(() => { busy = false; });
   }
   game.goTo = (x, z) => startAt(x, z);   // the Online list's Raggiungi (src/online/online.js): the same cover, placing and streaming as the start map
@@ -782,7 +539,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   function act(name, el) {
     switch (name) {
       case 'optTab': return setOptTab(el.dataset.tab);
-      case 'drive': return game.state === 'title' ? enterWelcome() : go('start', { push: true });
+      case 'drive': return game.state === 'title' ? enterTurntable('welcome') : go('start', { push: true });
       case 'welGo': {   // Online is the default here (the owner, 22 Nov 2026): Parti with it still on puts the player online, and online needs a name
         welSaveName();
         if (welPick === null && !net?.isOnline?.()) {
@@ -791,12 +548,13 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
         }
         return leaveWelcome();
       }
-      case 'welDriver': garageUI.driverNext?.(); return enterGarage();
-      case 'viewMap': case 'viewList': { const v = name === 'viewMap' ? 'map' : 'list'; return v === startView ? undefined : setView(v); }
+      case 'welDriver': garageUI.driverNext?.(); return enterTurntable('garage');
+      case 'viewMap': return startView === 'map' ? undefined : setView('map');
+      case 'viewList': return startView === 'list' ? undefined : revealCity(() => setView('list'));
       case 'mapgo': return startMap.startSelected();
       case 'options': return go('options', { push: true });
       case 'credits': return go('credits', { push: true });
-      case 'garage': return enterGarage();
+      case 'garage': return enterTurntable('garage');
       case 'collections': return go('collections', { push: true });
       case 'missions': return go('missions', { push: true });
       case 'back': return goBack();
@@ -807,7 +565,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       case 'radioNext': getRadio?.()?.next(); return;
       case 'radioStation': { const r = getRadio?.(); if (!r) return; r.unlock(); r.setStation(); return; }   // the next station; a radio not started yet starts on it
       case 'radioPower': { const r = getRadio?.(); if (!r) return; const first = idleAtDown; idleAtDown = false; if (first || r.view.mode === 'idle') r.unlock(); else r.toggle(); return; }   // the very first tap only starts the radio, it does not also switch it off
-      case 'qCam': vehicle.camState.mode = (vehicle.camState.mode + 1) % 4; vehicle.camState.init = false; return;
+      case 'qCam': vehicle.cycleCamera?.(); return;
       case 'qReset': return vehicle.placeAt(vehicle.car.x, vehicle.car.z);
       case 'qFull': return fullscreen();
     }
@@ -839,7 +597,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     const mode = v ? v.mode : st.radio === 'off' ? 'off' : 'idle', playing = mode === 'on';
     const title = v ? v.title : '', label = v ? v.label : '', sub = v ? v.sub : '';
     for (const b of ui.querySelectorAll('.pd-bpow')) {
-      b.innerHTML = playing ? ICON_PAUSE : ICON_PLAY; b.setAttribute('aria-pressed', String(playing));
+      b.innerHTML = playing ? ICON_PAUSE : ICON_PLAY; setPressed(b, playing);
       b.setAttribute('aria-label', S.radioPower[i]); b.title = S.radioPower[i];
     }
     for (const b of ui.querySelectorAll('.pd-bnext')) { b.setAttribute('aria-label', S.radioNext[i]); b.title = S.radioNext[i]; }
@@ -854,7 +612,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     {   // the station switch in Options: the line under it is about the chosen station, in the language shown, with IN ONDA while it is the one playing
       const stn = STATIONS.find(x => x.id === st.radioStation) || STATIONS[0];   // the chosen one, by the setting (the radio may still be on its way to it)
       const d = screens.options.querySelector('.pd-stdesc'), air = screens.options.querySelector('.pd-stair');
-      if (d) d.textContent = `${stn.name} · ${stn.sub[i]} · ${stn.tracks.length} ${i ? 'tracks' : 'brani'}`;
+      if (d) d.textContent = stationSummary(stn, i);
       if (air) air.hidden = !(v && v.station === stn.id && playing);
     }
   }
@@ -894,14 +652,13 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
 
   // ---- the player's name (Options): the same store as the Garage, and the button that opens the name card of src/online/online.js ----
   const nameIn = screens.options.querySelector('.pd-namein');
+  const bindNameInput = input => attachNameInput(input, { cleanName, readName, writeName });
+  const saveName = bindNameInput(nameIn);
   const syncName = () => { if (document.activeElement !== nameIn) nameIn.value = readName(); };
-  function saveName() { const n = cleanName(nameIn.value); if (n && n !== readName()) writeName(n); nameIn.value = readName(); }
-  nameIn.addEventListener('change', saveName);
-  nameIn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (e.key === 'Enter') saveName(); else nameIn.value = readName(); nameIn.blur(); } });   // the keys of a text field stay in the field (the shell's own handler skips inputs)
   addEventListener('pd-name', syncName);
   // online or offline: online needs a name, so with none the box takes the focus and the toggle stays where it is
   const netBtns = [...screens.options.querySelectorAll('[data-net]')];
-  const syncNet = () => { const on = !!net?.isOnline?.(); for (const b of netBtns) b.setAttribute('aria-pressed', String((b.dataset.net === 'on') === on)); };
+  const syncNet = () => { const on = !!net?.isOnline?.(); for (const b of netBtns) setPressed(b, (b.dataset.net === 'on') === on); };
   for (const b of netBtns) b.addEventListener('click', () => {
     if (b.dataset.net === 'on') { saveName(); if (!readName()) { nameIn.focus(); return; } }
     dispatchEvent(new CustomEvent('pd-net-mode', { detail: b.dataset.net === 'on' }));
@@ -935,15 +692,11 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
 
   // ---- the welcome screen: the same name store and online switch as Options, the wallet, the ride, and the next things money buys ----
   const W = screens.welcome, welName = W.querySelector('.pd-welname'), welNet = [...W.querySelectorAll('[data-wnet]')];
-  const welEur = v => (v < 0 ? '−€ ' : '€ ') + (Math.round(Math.abs(v) * 2) / 2).toString().replace('.', ',');   // as the Garage writes it
-  function welSaveName() { const n = cleanName(welName.value); if (n && n !== readName()) writeName(n); welName.value = readName(); }
-  welName.addEventListener('change', welSaveName);
-  welName.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (e.key === 'Enter') welSaveName(); else welName.value = readName(); welName.blur(); } });
+  const welSaveName = bindNameInput(welName);
   let welPick = null;   // what the player pressed on this screen in this visit; null: nothing yet, and Online shows as chosen
   function syncWelNet() {
     const on = welPick === null || !!net?.isOnline?.(), i = lang === 'it' ? 0 : 1;
-    for (const b of welNet) b.setAttribute('aria-pressed', String((b.dataset.wnet === 'on') === on));
-    const note = W.querySelector('.pd-welnote'); note.textContent = S[on ? 'welNetOn' : 'welNetOff'][i]; note.classList.remove('warn');
+    updateWelcomeNetwork(welNet, W.querySelector('.pd-welnote'), on, S[on ? 'welNetOn' : 'welNetOff'][i], setPressed, setText);
   }
   for (const b of W.querySelectorAll('.pd-welst3 button')) b.addEventListener('click', () => { setOpt('radioStation', b.dataset.st); renderWelcome(); });   // the same setting as Options
   for (const b of welNet) b.addEventListener('click', () => {
@@ -956,21 +709,11 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   // The welcome panel always shows all of itself: when its rows are taller than the room it has, the whole panel is zoomed down until they fit (text, switches and Parti together),
   // never scrolled under Parti. Measured after every render and on every resize (the phone turning, the browser bars sliding).
   const welCard = W.querySelector('.pd-wel');
-  function fitWelcome() {
-    if (cur !== 'welcome') return;
-    welCard.style.zoom = '';
-    const need = welCard.scrollHeight, have = welCard.clientHeight;
-    if (need > have + 1) welCard.style.zoom = Math.max(0.5, have / need).toFixed(3);
-  }
+  const updateWelcomeSummary = createWelcomeSummary(W, { name: welName, readName, garage, vehicles: VEHICLES, stations: STATIONS, formatWallet, setPressed, setText });
+  function fitWelcome() { if (cur === 'welcome') fitCardZoom(welCard); }
   addEventListener('pd-viewport', () => setTimeout(fitWelcome, 30));
   function renderWelcome() {
-    const i = lang === 'it' ? 0 : 1, v = VEHICLES.find(x => x.id === garage.type) || VEHICLES[0];
-    if (document.activeElement !== welName) welName.value = readName();
-    W.querySelector('.pd-welcash b').textContent = welEur(garage.cash);
-    W.querySelector('.pd-welveh').textContent = i ? v.name_en : v.name_it;
-    const stn = STATIONS.find(x => x.id === st.radioStation) || STATIONS[0];   // the radio switch, and what the station is
-    for (const b of W.querySelectorAll('.pd-welst3 button')) b.setAttribute('aria-pressed', String(b.dataset.st === stn.id));
-    W.querySelector('.pd-welradnote').textContent = `${stn.name} · ${stn.sub[i]} · ${stn.tracks.length} ${i ? 'tracks' : 'brani'}`;
+    updateWelcomeSummary(lang === 'it' ? 0 : 1, st.radioStation);
     syncWelNet();
   }
 
@@ -979,22 +722,26 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   let syncCtlRail = () => {};   // set where scrollRail is made, below
   function renderControls() {
     const i = lang === 'it' ? 0 : 1, touchUI = root.classList.contains('touch');
-    const sect = k => `<div class="pd-ctlh">${esc(S[k][i])}</div>`;
-    const row = (keys, k) => `<div class="pd-ctlr"><span class="pd-ctlk">${keys.map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span><span class="pd-ctlt">${esc(S[k][i])}</span></div>`;
-    const kb = [[['W', 'A', 'S', 'D', '←↑↓→'], 'ctlDrive'], [['Space'], 'ctlHand'], [['Shift'], 'ctlNitro'], [['H'], 'ctlHorn'], [['B'], 'ctlDrink'], [['F'], 'ctlFly'], [['V'], 'ctlSwap'], [['C'], 'ctlCam'], [['R'], 'ctlReset'],
-      [['G'], 'ctlMap'], [['1 - 9'], 'ctlJump'], [['M'], 'ctlNext'], [['N'], 'ctlRadio'], [['K'], 'ctlStation'], [['T'], 'ctlTalk'], [['Esc', 'P'], 'ctlMenu'], [['?', 'F1'], 'ctlThis']];
-    const pad = [[['◎'], 'ctlPadSteer'], [['RT'], 'ctlPadGas'], [['LT'], 'ctlPadRev'], [['A'], 'ctlNitro'], [['B'], 'ctlHorn'], [['RB'], 'ctlFly'], [['Y'], 'ctlCam'], [['L3'], 'ctlReset'], [['R3'], 'ctlPadPlayers'], [['D-pad'], 'ctlPadMore'],
-      [['Start'], 'ctlStart'], [['Select'], 'ctlSelect'], [['D-pad', '◎'], 'ctlMove'], [['A'], 'ctlOk'], [['B'], 'ctlBack'], [['Y'], 'ctlPadMap'], [['◎ L'], 'ctlPadPan'], [['◎ R', 'A'], 'ctlPadPoint'], [['LT', 'RT'], 'ctlPadZoom']];
-    const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['RETRO'], 'ctlRev'], [['FRENO'], 'ctlHand'], [['NOS'], 'ctlNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
-      [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink']];
-    const hasPad = document.documentElement.classList.contains('pd-gp-seen') || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
-    ctlGrid.innerHTML = (touchUI ? sect('ctlTouch') + tc.map(r => row(...r)).join('') : sect('ctlKb') + kb.map(r => row(...r)).join('')) + (hasPad ? sect('ctlPad') + pad.map(r => row(...r)).join('') : '');
+    const hasPad = root.classList.contains('pd-gp-seen') || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
+    const groups = [touchUI ? ['ctlTouch', controlHints.touch] : ['ctlKb', controlHints.keyboard]];
+    if (hasPad) groups.push(['ctlPad', controlHints.gamepad]);
+    ctlGrid.textContent = '';
+    for (const [device, sections] of groups) {
+      const heading = UI.heading(S[device][i], { tag: 'h3', className: 'pd-ctlh' });
+      ctlGrid.appendChild(heading.element);
+      for (const [title, rows] of Object.entries(sections)) {
+        const subheading = UI.heading(S[title][i], { tag: 'h4', className: 'pd-ctlh' });
+        ctlGrid.appendChild(subheading.element);
+        for (const [keys, label] of rows) ctlGrid.appendChild(UI.keyHint({ keys: keys.map(key => typeof key === 'string' ? key : key[lang]), text: S[label][i] }).element);
+      }
+    }
     ctlGrid.scrollTop = 0; syncCtlRail();
   }
   addEventListener('pd-controls', () => { if (game.state === 'play' && !busy) { openPause(); go('controls', { push: true }); } });   // the ? key (src/main.js)
 
   // ---- collections: SUCA / 800A tags, food events, races, fares ----
   const colRows = screens.collections.querySelector('.pd-colrows'), fakeProg = params.has('fakeprogress');
+  let collectionsMarkup = null;
   const sucaProgress = () => suca?.progress?.() || (fakeProg ? { found: 14, total: 800 } : null);
   const missionProgress = () => missions?.progress?.() || (fakeProg ? { food: { done: 1, total: 4 }, races: { won: 2, total: 5 }, fares: 7 } : null);
   const FAKE_TAPES = Array.from({ length: 31 }, (_, n) => ({ id: 'fake' + n, title: 'Cassetta ' + (n + 1), place: 'Piazza di prova ' + (n + 1), quartiere: ['Kalsa', 'Capo', 'Zisa', 'Ballar\u00f2'][n % 4], link: 'https://www.youtube.com/shorts/fake' + n, found: n % 3 === 0 || n === 30 }));   // test stub: 31 like the real list, every third found
@@ -1009,7 +756,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   function renderCollections() {
     const i = lang === 'it' ? 0 : 1, sp = sucaProgress(), mp = missionProgress(), tp = tapeProgress();
     const bar = (label, done, total, note) => `<div class="pd-col"><div class="pd-colh"><span>${esc(label)}</span><b>${done == null ? '-' : total ? `${done} / ${total}` : done}</b></div>${total ? `<div class="pd-colbar"><i style="width:${Math.round(clamp(done / total, 0, 1) * 100)}%"></i></div>` : ''}${note ? `<div class="pd-colnote">${esc(note)}</div>` : ''}</div>`;
-    colRows.innerHTML = bar(S.colSuca[i], sp && sp.found, sp && sp.total)
+    const markup = bar(S.colSuca[i], sp && sp.found, sp && sp.total)
       + bar(S.colFood[i], mp && mp.food && mp.food.done, mp && mp.food && mp.food.total)
       + bar(S.colRaces[i], mp && mp.races && mp.races.won, mp && mp.races && mp.races.total)
       + bar(S.colFares[i], mp && mp.fares, 0)
@@ -1018,15 +765,15 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
         : `<div class="pd-tape"><span class="pd-tapem"><span class="pd-tapen">???</span><span class="pd-tapep">${esc(x.quartiere)}</span></span></div>`).join('')}</div>` : '')
       + (mp && mp.secrets && mp.secrets.length ? `<div class="pd-colh pd-sech"><span>${S.colSecrets[i]}</span><b>${mp.secrets.filter(x => x.on).length} / ${mp.secrets.length}</b></div>`   // secrets: a locked card shows only "???" (src/achievements.js)
         + mp.secrets.map(x => `<div class="pd-col pd-sec ${x.on ? 'on' : 'lock'}"><div class="pd-colh"><span>${x.on ? esc(x.title[i]) : '???'}</span><b>${x.on ? '\u2605' : ''}</b></div>${x.on ? `<div class="pd-colnote">${esc(x.note[i])}</div>` : ''}</div>`).join('') : '');
+    if (markup !== collectionsMarkup) { collectionsMarkup = markup; colRows.innerHTML = markup; }
     markTape();
   }
 
   // ---- start picker ("Da dove parti?"): the city map or a list grouped by quartiere. Both start through startAt(). ----
   const QX = QUARTIERI.map(([name, la, lo]) => { const [x, z] = proj(la, lo); return { name, x, z }; });
   const SP = SPOTS.map(sp => { // each start point belongs to the nearest quartiere, unless it names its group (a 4th item: Politeama and Via della Libertà are 800 m and more from the Il Capo and Matteotti centres they would fall into)
-    const [x, z] = proj(sp[1], sp[2]); let q = null, bd = Infinity;
-    for (const c of QX) { const d = (c.x - x) * (c.x - x) + (c.z - z) * (c.z - z); if (d < bd) { bd = d; q = c; } }
-    return { name: sp[0], x, z, q: sp[3] && QX.some(c => c.name === sp[3]) ? sp[3] : q ? q.name : '' };
+    const [x, z] = proj(sp[1], sp[2]);
+    return { name: sp[0], x, z, q: sp[3] && QX.some(c => c.name === sp[3]) ? sp[3] : nearestQ(x, z) };
   });
   let startView = params.get('view') === 'list' ? 'list' : 'map', listDone = false;
   const startBox = screens.start.querySelector('.pd-startlist');
@@ -1040,14 +787,16 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     getPlayers: () => (game.state === 'pause' && net && net.players ? net.players() : []),
     getTapes: () => tapes?.map?.() || [],
     getMarkers: () => mapMarkers || [],   // the minimap's markers: the stalls, the shrine and the friends' stops are on the big map too   // other players (src/online/online.js)
+    getDangerZone: () => ({ zoneOutline, trouble, TUNE }),
     getEvents: () => fakeEvents || (missions?.events?.() || []).filter(e => !e.call),   // the jobs come as calls (src/mission-director.js): they have no pin
     onStart: (x, z, it) => it?.kind === 'event' && !it.ref.plain ? startAt(x, z, { ask: it.ref }) : it?.ref?.go ? startAt(it.ref.go[0], it.ref.go[1]) : startAt(x, z),
   });
+  game.isStartMapPainted = () => startMap.painted;
   if (params.has('mapdebug')) window.__pdMap = startMap;
   function setView(v) {
     startView = v;
     screens.start.dataset.view = v;
-    for (const b of screens.start.querySelectorAll('.pd-starttabs [data-do]')) b.setAttribute('aria-pressed', String((b.dataset.do === 'viewMap') === (v === 'map')));
+    updateStartTabs(screens.start, v, setPressed);
     game.noRender = cur === 'start' && v === 'map';
     if (v === 'map') startMap.show(); else { startMap.hide(); renderList(); }
   }
@@ -1055,10 +804,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   function renderList() {
     if (!listDone) {
       listDone = true;
-      const by = new Map(QX.map(q => [q.name, []])); SP.forEach((s, i) => by.get(s.q)?.push([s, i]));
-      const order = QX.map((q, i) => [q, i]).sort((a, b) => (a[0].x * a[0].x + a[0].z * a[0].z) - (b[0].x * b[0].x + b[0].z * b[0].z));
-      startBox.innerHTML = order.map(([q, i]) => `<button class="pd-btn sm pd-qh" data-nav data-pt="q:${i}" type="button"><span class="pd-in">${esc(q.name)}</span>${CHEV}</button>`
-        + by.get(q.name).map(([s, j]) => `<button class="pd-btn sm pd-poi" data-nav data-pt="s:${j}" type="button"><span class="pd-in">${esc(s.name)}</span></button>`).join('')).join('');
+      startBox.innerHTML = startListMarkup(QX, SP, { actionMarkup, escape: esc, chevron: CHEV });
     }
     lastFocus.start = startBox.querySelector('[data-pt]');
   }
@@ -1099,19 +845,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   }
   setOptTab(optTab);
   const optValue = o => o.key === 'lang' ? lang : st[o.key];
-  function syncOptions() {
-    for (const o of OPTS) {
-      const row = screens.options.querySelector(`[data-opt="${o.key}"]`), v = optValue(o);
-      if (o.type === 'seg') for (const b of ui.querySelectorAll(`[data-opt="${o.key}"] .pd-segb`)) b.setAttribute('aria-pressed', String(String(b.dataset.v) === String(v)));   // ui, not just the options screen: the language is in the menu too
-      else {
-        const r = (v - o.min) / (o.max - o.min) * 100;
-        row.querySelector('.pd-fill').style.width = r + '%';
-        const th = row.querySelector('.pd-thumb'); th.style.left = `calc(8px + (100% - 16px) * ${r / 100})`;
-        row.querySelector('.pd-val').textContent = o.fmt(v);
-        const sl = row.querySelector('.pd-slider'); sl.setAttribute('aria-valuenow', v); sl.setAttribute('aria-valuetext', o.fmt(v));
-      }
-    }
-  }
+  const syncOptions = bindSettingRows(ui, OPTS, optValue);
   function sliderEvents(row, o) {
     const sl = row.querySelector('.pd-slider');
     const fromEvent = e => {
@@ -1121,11 +855,11 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     };
     // Mouse and pen grab the slider at once. A finger first has to prove it is going sideways: a vertical swipe is left to the browser
     // (the slider is touch-action: pan-y), so it scrolls the options list instead of moving the slider. A tap still sets the value.
-    let drag = false, id = -1, x0 = 0, y0 = 0, moved = false;
+    let drag = false, id = -1, x0 = 0, y0 = 0;
     sl.addEventListener('pointerdown', e => {
       sl.focus({ preventScroll: true });
       if (e.pointerType !== 'touch') { drag = true; sl.setPointerCapture(e.pointerId); fromEvent(e); e.preventDefault(); return; }
-      id = e.pointerId; x0 = e.clientX; y0 = e.clientY; moved = false;
+      id = e.pointerId; x0 = e.clientX; y0 = e.clientY;
     });
     sl.addEventListener('pointermove', e => {
       if (drag) return fromEvent(e);
@@ -1199,21 +933,34 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   const msScreen = screens.missions, msCard = msScreen.querySelector('.pd-ms'), msList = msScreen.querySelector('.pd-mslist'), msAsk = msScreen.querySelector('.pd-msask');
   const syncMsRail = scrollRail(msScreen);
   const msOpen = new Set();   // group keys the player has folded
-  let msRows = [], askFor = null;
+  let msRows = [], askFor = null, missionMarkup = null;
   const nightNow = () => game.state === 'title' ? st.timeStart === 'night' : !!(game.time && game.time.isNight);   // from the title the game opens at the chosen start time
   const eur = v => '€ ' + v.toFixed(2).replace('.', ',');
   const qRank = new Map(QX.map(c => [c.name, c.x * c.x + c.z * c.z]));
   function nearestQ(x, z) { let q = '', bd = Infinity; for (const c of QX) { const d = (c.x - x) * (c.x - x) + (c.z - z) * (c.z - z); if (d < bd) { bd = d; q = c.name; } } return q; }
-  function renderMissions() {
+  let missionListReady;
+  function openMissions() {
+    renderMissions();
+    missionListReady ??= missions?.preloadJobs?.().then(() => {
+      if (cur !== 'missions' || msRows.length === missions.events().filter(e => !e.plain).length) return;
+      const active = msList.contains(document.activeElement) ? document.activeElement : null;
+      const focus = active?.dataset.go ? 'go' : active?.dataset.grp ? 'grp' : null;
+      const scroll = msList.scrollTop;
+      renderMissions({ keepPrompt: true });
+      msList.scrollTop = scroll;
+      if (focus) msList.querySelector(`[data-${focus}="${CSS.escape(active.dataset[focus])}"]`)?.focus({ preventScroll: true });
+    });
+  }
+  function renderMissions({ keepPrompt = false } = {}) {
     const i = lang === 'it' ? 0 : 1, run = missions?.state?.ev?.slot?.id;
     msRows = (missions?.events?.() || []).filter(e => !e.plain).map((e, n) => ({ ...e, n, ...(missions?.status?.(e.id) || {}), q: nearestQ(e.x, e.z), g: MGROUP[e.kind] || e.kind }));
     const groups = [...new Set(msRows.map(r => r.g))].sort((a, b) => ((MORDER.indexOf(a) + 1) || 99) - ((MORDER.indexOf(b) + 1) || 99));
     const total = msRows.length, done = msRows.filter(r => r.done).length, pct = total ? Math.round(done / total * 100) : 0;
-    msScreen.querySelector('.pd-mscount b').textContent = `${done} / ${total}`;
-    msScreen.querySelector('.pd-mscount span').textContent = pct + '%';
-    msScreen.querySelector('.pd-colbar i').style.width = pct + '%';
+    setText(msScreen.querySelector('.pd-mscount b'), `${done} / ${total}`);
+    setText(msScreen.querySelector('.pd-mscount span'), pct + '%');
+    setStyle(msScreen.querySelector('.pd-colbar i'), 'width', pct + '%');
     const lab = k => S[MKIND[k]] ? S[MKIND[k]][i] : k.charAt(0).toUpperCase() + k.slice(1);
-    msList.innerHTML = total ? groups.map(g => {
+    const markup = total ? groups.map(g => {
       const rows = msRows.filter(r => r.g === g).sort((a, b) => (qRank.get(a.q) - qRank.get(b.q)) || a.n - b.n), open = msOpen.has(g), l1 = lab(g), col = MCOL[g] || 'var(--pd-pink)';
       return `<button class="pd-btn sm pd-qh pd-msgh" style="--k:${col}" data-nav data-grp="${esc(g)}" aria-expanded="${open}" type="button"><span class="pd-in"><span class="pd-l1">${esc(l1)}</span></span><b>${rows.filter(r => r.done).length} / ${rows.length}</b>${CHEV}</button>`
         + (open ? rows.map(r => {
@@ -1226,7 +973,9 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
               ${r.kind === 'leaf' ? `<span class="pd-msm hint">${S.mLeafNote[i]}</span>` : ''}</span>${tag}${CHEV}</button>`;
         }).join('') : '');
     }).join('') : `<div class="pd-colnote">${S.colNone[i]}</div>`;
-    closeAsk(true);
+    const changed = markup !== missionMarkup;
+    if (changed) { missionMarkup = markup; msList.innerHTML = markup; }
+    if (!keepPrompt) closeAsk(true);
     syncMsRail();
     setTimeout(fitMsNames, 0);
   }
@@ -1250,7 +999,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     const want = e.night ? true : e.day ? false : null, skip = want !== null && want !== nightNow(), drop = game.state === 'pause' && !!missions?.busy?.();
     if (!skip && !drop) return goMission(e);
     const i = lang === 'it' ? 0 : 1, msg = k => `<div class="pd-msq"><span class="pd-l1">${esc(S[k][i])}</span></div>`;
-    const btn = (a, k, cls = '') => `<button class="pd-btn sm ${cls}" data-nav data-ask="${a}" type="button"><span class="pd-in"><span class="pd-l1">${esc(S[k][i])}</span></span></button>`;
+    const btn = (a, k, cls = '') => buttonMarkup(cls, `data-ask="${a}"`, esc(S[k][i]));
     askFor = { e, hour: skip ? (want ? NIGHT_HOUR : DAY_HOUR) : undefined };
     msAsk.innerHTML = `<div class="pd-msinfo" style="--k:${MCOL[e.kind] || 'var(--pd-pink)'}"><div class="pd-msmain"><div class="pd-msn">${esc(e.title || e.name)}</div><div class="pd-msm"><span>${esc(e.q)}</span></div></div></div>`
       + (skip ? msg(want ? 'mOnlyNight' : 'mOnlyDay') : '') + (drop ? msg('quitBusy') : '')
@@ -1260,7 +1009,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   }
   function closeAsk(quiet) {   // true when an answer was open (Escape closes it before it leaves the screen)
     if (!askFor) return false;
-    const id = askFor.e.id; askFor = null; msAsk.innerHTML = ''; msCard.classList.remove('asking');
+    const id = askFor.e.id; askFor = null; msAsk.textContent = ''; msCard.classList.remove('asking');
     if (!quiet) { const b = msList.querySelector(`[data-go="${CSS.escape(id)}"]`); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView?.({ block: 'nearest' }); } }
     return true;
   }
@@ -1317,7 +1066,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       <h3>${T('credFonts')}</h3>
       <p><b>Mr Dafoe, Racing Sans One, Barlow, Barlow Condensed</b>SIL Open Font License 1.1 · Google Fonts</p>
       <div class="pd-end">${esc(S.credThanks[i])}</div>
-      <p style="margin-top:calc(var(--vh, 1vh) * 2);opacity:.7"><small>${esc(S.credStreet[i])}</small></p>`;
+      <p class="pd-credit-street"><small>${esc(S.credStreet[i])}</small></p>`;
   }
   function loadAssetCredits() {
     if (assetsLoaded) return; assetsLoaded = true;
@@ -1330,8 +1079,6 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
 
   // ---- input: keyboard, gamepad, pointer ----
   const setKb = on => root.classList.toggle('pd-kb', on);
-  const KEYMAP = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
-    Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyP: 'pause' };
   function move(dir) {
     if (cur === 'credits') { rollPause = now() + 3500; if (dir === 'up' || dir === 'down') { roll.scrollBy({ top: dir === 'up' ? -90 : 90 }); return; } }
     const items = focusables(), a = document.activeElement;
@@ -1339,27 +1086,13 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     if (cur === 'side' && items.includes(a) && sideMove(dir, a)) return;
     if (!items.includes(a)) { items[0].focus({ preventScroll: true }); return; }
     if (a.classList.contains('pd-slider') && (dir === 'left' || dir === 'right')) { stepSlider(a, dir === 'left' ? -1 : 1); return; }
-    const r = a.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    let best = null, bs = Infinity;
-    for (const it of items) {
-      if (it === a) continue;
-      const q = it.getBoundingClientRect(), dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy;
-      const along = dir === 'up' ? -dy : dir === 'down' ? dy : dir === 'left' ? -dx : dx;
-      const vert = dir === 'up' || dir === 'down';
-      const gap = vert ? Math.max(0, Math.max(r.left, q.left) - Math.min(r.right, q.right)) : Math.max(0, Math.max(r.top, q.top) - Math.min(r.bottom, q.bottom));   // how far off the line the two boxes are (0 when they overlap): a wide slider under a tab counts as straight below it
-      const off = gap * 2.2 + (vert ? Math.abs(dx) : Math.abs(dy)) * 0.25;
-      if (!vert && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) < Math.min(r.height, q.height) * 0.4) continue;   // Left and Right stay in their row
-      if (along < Math.max(4, (vert ? r.height : r.width) * 0.25)) continue;   // beside it, not just the 6 px a focused card slides over its neighbour
-      const s = along + off;
-      if (s < bs) { bs = s; best = it; }
-    }
-    if (best) { best.focus({ preventScroll: true }); best.scrollIntoView?.({ block: 'nearest' }); }
+    moveMenuFocus(dir, items, a);
   }
   // The side menu is one column (Up/Down walk it in order); the radio buttons on top, the Missions and Collections pair and the quick buttons are rows for Left/Right.
   function sideMove(dir, a) {
-    const side = screens.side, vis = list => list.filter(e => e.offsetParent !== null);
-    const col = vis([...side.querySelectorAll('.pd-bpow, .pd-sidelist > .pd-btn, .pd-sidepair > .pd-btn:first-child, .pd-qbtn:first-child')]);
-    const row = a.closest('.pd-quick') ? vis([...side.querySelectorAll('.pd-qbtn')]) : a.closest('.pd-np') ? [...side.querySelectorAll('.pd-np .pd-bbtn')] : a.closest('.pd-sidepair') ? [...a.parentNode.children] : null;
+    const side = screens.side;
+    const col = visibleControls(side, '.pd-bpow, .pd-sidelist > .pd-btn, .pd-sidepair > .pd-btn:first-child, .pd-qbtn:first-child');
+    const row = a.closest('.pd-quick') ? visibleControls(side, '.pd-qbtn') : a.closest('.pd-np') ? [...side.querySelectorAll('.pd-np .pd-bbtn')] : a.closest('.pd-sidepair') ? [...a.parentNode.children] : null;
     const i = row ? row.indexOf(a) : -1;
     if (dir === 'left' || dir === 'right') { if (row) row[clamp(i + (dir === 'left' ? -1 : 1), 0, row.length - 1)].focus({ preventScroll: true }); return true; }
     const at = a.closest('.pd-quick') ? col.length - 1 : a.closest('.pd-np') ? 0 : a.closest('.pd-sidepair') ? col.indexOf(a.parentNode.firstElementChild) : col.indexOf(a);
@@ -1375,13 +1108,12 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     if (a === 'pause' && game.state === 'pause') return closePause();
     if (a === 'back') { if (cur === 'garage' && garageUI.back()) return; if (cur === 'start' && startView === 'map' && startMap.closePop()) return; if (cur === 'missions' && closeAsk()) return; if (stack.length) goBack(); else if (game.state === 'pause') closePause(); return; }
     if (a === 'ok') { const el = document.activeElement; if (cur && screens[cur] && el && el.closest && screens[cur].contains(el)) el.click(); return; }
-    if (['up', 'down', 'left', 'right'].includes(a)) { if (cur === 'start' && startView === 'map') startMap.key(MAPKEY[a]); else move(a); }
+    if (Object.hasOwn(directionKeys, a)) { if (cur === 'start' && startView === 'map') startMap.key(directionKeys[a]); else move(a); }
   }
-  const MAPKEY = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
   addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return; // a text field (the driver's name in the Garage, the name card of src/online/online.js) types normally; it handles its own Enter and Escape
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const a = KEYMAP[e.code];
+    const a = MENU_KEYS[e.code];
     if (game.state === 'play') {
       if (arrived && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape')) { if (!e.repeat) input(e.code === 'Escape' ? 'back' : 'ok'); e.preventDefault(); e.stopImmediatePropagation(); }
       else if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) input('pause'); e.preventDefault(); e.stopImmediatePropagation(); }
@@ -1390,7 +1122,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     }
     e.stopImmediatePropagation(); // no driving shortcuts while a menu is up
     if (cur === 'start' && !busy) { // the picker: L swaps map and list; on the map arrows pan, +/- zoom, Tab walks the pins, E toggles events
-      if (e.code === 'KeyL') { e.preventDefault(); setKb(true); return setView(startView === 'map' ? 'list' : 'map'); }
+      if (e.code === 'KeyL') { e.preventDefault(); setKb(true); return act(startView === 'map' ? 'viewList' : 'viewMap'); }
       if (startView === 'map' && startMap.key(e.code, e.shiftKey)) { e.preventDefault(); setKb(true); return; }
     }
     if (e.code === 'Tab' || e.code.startsWith('F') && e.code.length <= 3) return;
@@ -1431,7 +1163,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   // the gamepad presses these same keys (src/gamepad.js)
 
   // ---- loop: state sync, gamepad, credits scroll ----
-  let lastT = now(), lastState = '', nextLivCheck = 0;
+  let lastT = now(), lastState = '';
   function tick(t) {
     const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
     if (game.state !== lastState) { lastState = game.state; syncState(); kickBars(); }
@@ -1450,24 +1182,63 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   // ---- boot ----
   applyLang();
   syncOptions();
-  const want = params.get('ui');
-  if (game.state === 'play') {
-    syncState(); lastState = 'play';
-    if (want === 'pause') setTimeout(openPause, 50);
-    if (want === 'collections') setTimeout(() => { openPause(); go('collections', { push: true }); }, 50);
-    if (want === 'missions') setTimeout(() => { openPause(); go('missions', { push: true }); }, 50);
-    if (want === 'controls') setTimeout(() => { openPause(); go('controls', { push: true }); }, 50);
-  } else {
+  const pendingStart = !params.has('ui') && game.state !== 'play' ? window.__pdPendingStart || null : null;
+  let want = params.get('ui') || document.body.dataset.startScreen;
+  if (pendingStart) {
+    delete window.__pdPendingStart;
+    game.noRender = true;
+    game.starting = true;
+    leaveTitleCam(); game.titleCam = null;
     syncState();
-    go(['menu', 'options', 'credits', 'garage', 'start', 'missions', 'welcome'].includes(want) ? want : want === 'none' ? null : 'title');
-    if (want === 'options' || want === 'credits' || want === 'garage' || want === 'start' || want === 'missions' || want === 'welcome') stack = ['menu'];
+    (async () => {
+      try {
+        if (world) world.hurry = 2;
+        await placeAt(pendingStart.x, pendingStart.z, { driveOnly: true });
+        if (typeof readyToDrive === 'function' && !await settle(12000, readyToDrive)) {
+          throw new Error('The roads around the start point are still loading');
+        }
+        if (pendingStart.onlineChoice) {
+          dispatchEvent(new CustomEvent('pd-net-mode', { detail: true }));
+          syncNet();
+        }
+        game.noRender = false;
+        game.start();
+        stack = [];
+        go(null);
+        await garageFrames(2);
+      } catch (error) {
+        if (world) { world.hurry = false; world.cancelPrefetch?.(); }
+        game.titleCam = flyCam;
+        go('start');
+        stack = ['menu'];
+        console.warn('[startup] pending start failed:', error);
+      } finally {
+        game.starting = false;
+      }
+    })();
+  } else {
+    if (game.state !== 'play' && (want === 'garage' || want === 'welcome')) {
+      try { await prepareGarageRoom(); }
+      catch (error) { console.error('[garage] room not loaded', error); want = 'menu'; }
+    }
+    if (game.state === 'play') {
+      syncState(); lastState = 'play';
+      if (want === 'pause') setTimeout(openPause, 50);
+      if (want === 'collections') setTimeout(() => { openPause(); go('collections', { push: true }); }, 50);
+      if (want === 'missions') setTimeout(() => { openPause(); go('missions', { push: true }); }, 50);
+      if (want === 'controls') setTimeout(() => { openPause(); go('controls', { push: true }); }, 50);
+    } else {
+      syncState();
+      go(['menu', 'options', 'credits', 'garage', 'start', 'missions', 'welcome'].includes(want) ? want : want === 'none' ? null : 'title');
+      if (want === 'options' || want === 'credits' || want === 'garage' || want === 'start' || want === 'missions' || want === 'welcome') stack = ['menu'];
+    }
   }
   lastState = game.state;
   requestAnimationFrame(tick);
   // The font swap would shift the logo: show the shell once the display fonts are in (or after a short timeout).
   if (document.fonts && document.fonts.load) {
-    ui.style.visibility = 'hidden';
-    const reveal = () => { ui.style.visibility = ''; };
+    ui.classList.add('pd-fonts-pending');
+    const reveal = () => ui.classList.remove('pd-fonts-pending');
     Promise.race([Promise.all([document.fonts.load('1em "Mr Dafoe"'), document.fonts.load('1em "Racing Sans One"'), document.fonts.load('700 1em "Barlow Condensed"')]), new Promise(r => setTimeout(r, 2500))]).then(reveal, reveal);
   }
 }

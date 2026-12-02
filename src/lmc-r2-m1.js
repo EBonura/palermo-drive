@@ -25,9 +25,11 @@
 // photos) and the plan of its folded plates (two dihedra, from how they look from the north, west and south west); the lamps of the Ignazio Florio railing (only its corner bases and plain posts).
 // The names of the thirteen victims and the Latin of the Charles V cartouche are not lettered: they cannot be read in the photos.
 import * as THREE from 'three';
+import { monumentBlock as block, monumentRelief as drape, monumentRing as ring } from './landmarks/sculptural-parts.js';
 import { TREE_CLEAR } from './tree-clear.js';
-import { PI, bx, box, lathe, panel, extrude, begin, end, defMat, part, gridMesh, mul, rotY, tr, frame, groundY, rail, RNG } from './lmc-kit.js';
-import { setup, limb, blob, taper, figure, eagle, unit, wpt, siteSegs, siteRect, open, at, SQ } from './lmc-monuments.js';
+import { getLandmarkPackage, landmarkPackage } from './landmarks/package-builder.js';
+import { PI, bx, box, lathe, panel, begin, end, defMat, part, gridMesh, mul, rotY, tr, frame, groundY, rail, RNG } from './lmc-kit.js';
+import { setup, limb, blob, taper, figure, eagle, unit, wpt, siteSegs, siteRect, open, at, SQ, monumentSite as spec, monumentAtlasUV } from './lmc-monuments.js';
 
 const S = 'mnStone', D = 'r2m1';
 
@@ -120,26 +122,18 @@ function paintSheet(g) {
 }
 function define() { setup(); defMat(D, AT, AT, [1, 1], (g) => paintSheet(g), { alphaTest: 0.5, roughness: 0.88, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); }
 const LAWN = 0.16;   // the map draws its lawns this far above the ground (the green layer of src/streets.js)
-const uvOf = (k) => { const [x, y, w, h] = RG[k]; return { uvk: [(w - 1) / AT, (h - 1) / AT], uvo: [(x + 0.5) / AT, 1 - (y + h - 0.5) / AT] }; };
+const uvOf = key => monumentAtlasUV(RG[key], AT);
 // region k painted w x h metres, base centre at (x, y, z) of the frame M, facing +z turned by ry
 const dec = (k, M, w, h, x, y, z, ry = 0, o = {}) => panel(D, w, h, { M, p: [x, y, z], ry, ...uvOf(k), ...o });
 
 // ---------------------------------------------------------------------------------------------------
 // solids
 // ---------------------------------------------------------------------------------------------------
-// a block on the plan pts [[x, z], ...] from y0 to y1
-function block(M, pts, y0, y1, c) {
-  const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], -p[1])));
-  const g = new THREE.ExtrudeGeometry(s, { depth: y1 - y0, bevelEnabled: false }); g.rotateX(-PI / 2); g.translate(0, y0, 0);
-  part(S, g, { M, c, noao: true });
-}
 // eight corners: the faces on the axes are a out, the faces on the diagonals d out (in order of rising angle from +x towards +z)
 const oct = (a, d) => { const t = Math.abs(a - d * Math.SQRT2), o = []; for (let k = 0; k < 4; k++) { const c = Math.cos(k * PI / 2), s = Math.sin(k * PI / 2); for (const [x, z] of [[a, -t], [a, t]]) o.push([x * c - z * s, x * s + z * c]); } return o; };
 const cham = (a, ch) => [[a, -a + ch], [a, a - ch], [a - ch, a], [-a + ch, a], [-a, a - ch], [-a, -a + ch], [-a + ch, -a], [a - ch, -a]];
 // the sides of a tapering block: plan p0 at y0 to plan p1 at y1
 function loft(M, p0, y0, p1, y1, c) { gridMesh(S, [p0.map(p => [p[0], y0, p[1]]), p1.map(p => [p[0], y1, p[1]])], (i, j, p) => [(p[0] + p[2]) / 2.6, p[1] / 2.6], { wrap: true, flip: true, M, c, noao: true }); }
-const drape = (M, pts, z, d, c) => { const s = new THREE.Shape(); pts.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])); extrude(S, s, d, { M, p: [0, 0, z], c, noao: true }); };
-const ring = (M, p, r, t, c, o = {}) => part(S, new THREE.TorusGeometry(r, t, 3, o.n || 8), { M, p, c, noao: true, rx: o.rx || 0, ry: o.ry || 0 });
 // a man standing in a long coat, h tall on y = 0 of M, facing +z. arms [right, left] as in figure(); hem: the coat's lower edge, flare: how wide it hangs there (shares of h)
 function coatMan(M, h, c, arms, o = {}) {
   figure(M, h, c, { robe: false, arms });
@@ -280,33 +274,7 @@ function buildMafia() {
 // The obelisk of the thirteen victims of 14 April 1860: a high square platform, three stepped tiers, a panelled die, a frieze of wreaths, the shaft with a dark framed panel low on each face and
 // the bronze star with its leaves on the point
 // ====================================================================================================
-const OB = { O: [295.9, -734.7], N: unit(0.13, -0.99) };
-function buildObelisco() {
-  define(); const { M, drop } = open(OB, 3.7), W = '#cdc9bc', W2 = '#b7b2a4', DK = '#8d897d', BR = '#3c4636';
-  SQ(M, S, 3.6, -drop, 1.35, '#a39f93'); SQ(M, S, 3.8, 1.35, 1.65, W2);
-  SQ(M, S, 2.08, 1.65, 2.35, W); SQ(M, S, 2.14, 2.35, 2.5, W2); SQ(M, S, 1.78, 2.5, 3.3, W); SQ(M, S, 1.52, 3.3, 3.9, W2); taper(M, 0, 0, 3.9, 4.5, 1.46, 1.46, 1.12, 1.12, W);
-  SQ(M, S, 1.05, 4.5, 6.9, W);
-  taper(M, 0, 0, 6.9, 7.15, 1.07, 1.07, 1.34, 1.34, W2); SQ(M, S, 1.4, 7.15, 7.45, W);
-  SQ(M, S, 0.94, 7.45, 8.5, W); SQ(M, S, 1.08, 8.5, 8.68, W2); taper(M, 0, 0, 8.68, 9.15, 0.94, 0.94, 0.64, 0.64, W);
-  taper(M, 0, 0, 9.15, 15.2, 0.6, 0.6, 0.34, 0.34, W); taper(M, 0, 0, 15.2, 15.9, 0.34, 0.34, 0.02, 0.02, W2);
-  for (let k = 0; k < 4; k++) {
-    const K = mul(M, rotY(k * PI / 2));
-    for (const x of [-0.82, 0, 0.82]) bx(S, K, x - 0.025, x + 0.025, 4.65, 6.75, 1.045, 1.065, { c: W2, noao: true });
-    for (const x of [-0.42, 0.42]) ring(K, [x, 7.98, 0.96], 0.28, 0.075, DK);
-    blob(K, [0, 7.8, 0.96], [0.12, 0.22, 0.07], DK);
-    // the framed panel on the shaft, leaning with the face
-    const lean = -0.043, T = mul(K, mul(tr(0, 9.3, 0.6), new THREE.Matrix4().makeRotationX(lean)));
-    drape(T, [[-0.34, 0], [0.34, 0], [0.26, 2.75], [-0.26, 2.75]], -0.012, 0.03, '#a8a395');
-    for (const s of [-1, 1]) limb(T, [s * 0.42, 0.05, 0.04], [s * 0.3, 2.9, 0.03], 0.05, 0.02, BR, 4);
-    ring(T, [0, 0.42, 0.04], 0.19, 0.06, '#8f8b7c', { n: 6 });
-  }
-  limb(M, [0, 15.85, 0], [0, 16.45, 0], 0.04, 0.04, BR, 5);
-  const star = [], leaf = (a, r, w) => [[Math.cos(a - w) * 0.2, 16.75 + Math.sin(a - w) * 0.2], [Math.cos(a) * r, 16.75 + Math.sin(a) * r], [Math.cos(a + w) * 0.2, 16.75 + Math.sin(a + w) * 0.2]];
-  for (let i = 0; i < 12; i++) { const a = PI / 2 + i * PI / 6, rr = i % 2 ? 0.2 : 0.55; star.push([Math.cos(a) * rr, 16.75 + Math.sin(a) * rr]); }
-  drape(M, star, -0.06, 0.12, '#56654a');
-  for (let i = 0; i < 6; i++) { const a = PI / 3 + i * PI / 3; for (const d of [-0.13, 0, 0.13]) drape(M, leaf(a + d, d ? 0.68 : 0.8, 0.12), -0.025, 0.05, BR); }
-  return end('Obelisco alle Tredici Vittime');
-}
+const obelisk = getLandmarkPackage('landmark-obelisk-tredici-vittime');
 
 // ====================================================================================================
 // Charles V in Piazza Bologni: four marble steps, a grey plinth, a band of carved arms, the die with its Latin inscription towards the Corso, corner volutes and a cartouche under the cornice,
@@ -415,15 +383,14 @@ const inFilippo = (f) => { if (!f.p) return false; for (let i = 0; i < f.p.lengt
 // ====================================================================================================
 // No tree or bollard within these circles [x, z, radius]: it would stand in a model or hide it (see the end of src/lmc-monuments.js). The photos show an open lawn round the steel memorial and open
 // ground round the others; the trees round Crispi are real and stay outside its base.
-TREE_CLEAR.push([VF.O[0], VF.O[1], 8], [IF.O[0], IF.O[1], 11], [CR.O[0], CR.O[1], 4], [305.5, -778, 34], [OB.O[0], OB.O[1], 13], [CV.O[0], CV.O[1], 7], [FV.O[0], FV.O[1], 21]);
+TREE_CLEAR.push([VF.O[0], VF.O[1], 8], [IF.O[0], IF.O[1], 11], [CR.O[0], CR.O[1], 4], [305.5, -778, 34], ...obelisk.placement.clearTrees, [CV.O[0], CV.O[1], 7], [FV.O[0], FV.O[1], 21]);
 
-const spec = (name, Q, build, walls, more = {}) => ({ name, x: Q.O[0], z: Q.O[1], radius: 20, skipIds: [], build, walls, ...more });
 export const R2_M1 = [
   spec('Monumento a Vincenzo Florio', VF, buildVincenzo, siteSegs(VF, cham(2.1, 0.7))),
   spec('Monumento a Ignazio Florio', IF, buildIgnazio, siteRect(IF, -3.85, 3.85, -3.85, 3.85)),
   spec('Monumento a Francesco Crispi', CR, buildCrispi, siteRect(CR, -3.15, 3.15, -2.9, 2.9)),
   spec('Monumento ai caduti nella lotta contro la mafia', MF, buildMafia, siteRect(MF, -2.2, 2.2, -1.85, 1.4)),
-  spec('Obelisco alle Tredici Vittime', OB, buildObelisco, siteRect(OB, -3.8, 3.8, -3.8, 3.8)),
+  landmarkPackage(obelisk.id, { prepareMaterials: define }),
   spec('Monumento a Carlo V', CV, buildCarlo, siteRect(CV, -2.75, 2.75, -2.75, 2.75)),
   spec('Teatro Marmoreo di Filippo V', FV, buildFilippo, siteSegs(FV, oct(FA, FD)), { radius: 25, clearFences: (f) => f.filter(o => !inFilippo(o)) }),
 ];

@@ -8,11 +8,16 @@
 // with tall narrow windows (four rows: very tall on the ground floor, small, tall, small) in recessed bays between flat piers, each window on a projecting sill; the roof is flat, no tower and no clock on the front.
 // Not verified, not drawn: a curved corner (none shows in any photo looked at: "Palazzo delle Poste di Palermo, anni 30.jpg" and the front views show square corners; the footprint keeps them square), the winged relief figures at the ends of the frieze, the roof antennas, the exact stair depth and column count behind the first view (12 counted in the front photo).
 import * as THREE from 'three';
-import { PI, bx, cyl, begin, end, defMat, mul, tr, frame, prism, panel, pairsOf, groundRange, groundY, initShared, noiseDots, streaks, paintAshlar } from './lmc-kit.js';
+import { PI, bx, begin, end, defMat, mul, tr, frame, cappedPrism, panel, pairsOf, groundRange, groundY, initShared, noiseDots, streaks, paintAshlar, clipFacadeFront } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
+import { emitColumnRow, emitMoulding, landmarkColumnRow, landmarkPart, landmarkPartSink } from './architecture/landmark-parts.js';
+import { emitArchitecture } from './architecture/generators.js';
 
-const P = { id: 'r10247654.0', p: [11.1, -533.6, -5.1, -527.3, -9, -537.4, -33.8, -527.8, -25.5, -506.7, -29, -505.3, -20.2, -482.9, -27.8, -480, -19.4, -458.5, -12, -461.3, -6.3, -446.7, -0.6, -448.8, 3.1, -439.3, 25.3, -447.9, 26.4, -445.3, 43.2, -451.8],
-  holes: [[-9.4, -492.7, 6.6, -498.8, 0.3, -515.1, -15.7, -509], [-1.9, -473.2, 4.9, -455.7, 21.7, -462.1, 15, -479.6]] };
-const H = 26.2, REC = 7.0, PODIUM = 2.4, PITCH = 3.4, CW = 2.2, XC = 22.2, XW = 43.95, BAY = (XW - XC) / 5, COLTOP = 19.6;
+const P = FP.osmR10247654Part0;
+const H = 26.2, REC = 7.0, PODIUM = 2.4, PITCH = 3.4, XC = 22.2, XW = 43.95, BAY = (XW - XC) / 5, COLTOP = 19.6;
+const colonnade = landmarkColumnRow(landmarkPart('poste-colonnade'), 'front');
+const entablature = landmarkPart('moulding-poste-entablature');
+const frontStairs = landmarkPart('stairs-poste-front');
 const MARB = '#cfd0cc', GLASS = '#2c3947', RED = '#98473a';
 
 function paintWall(g, w, h) {   // one wing bay, BAY m wide, H m tall (v = 0 at the ground)
@@ -76,9 +81,8 @@ function buildPoste() {
   const lo = Math.min(gr.lo, y0) - 1.5, top = y0 + H;
   // the body behind the front 7 m: the footprint cut at z = -REC (Sutherland-Hodgman in the frame of the front)
   const toLocal = (p) => { const ddx = p[0] - mx, ddz = p[1] - mz; return [ddx * nz - ddz * nx, ddx * nx + ddz * nz]; };
-  const clipped = (() => { const Lp = pts.map(toLocal), out = []; for (let i = 0; i < Lp.length; i++) { const a = Lp[i], b = Lp[(i + 1) % Lp.length], fa = -REC - a[1], fb = -REC - b[1]; if (fa >= 0) out.push(a); if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); } } return out.map(q => toWorld(q[0], q[1])); })();
-  prism('poWall', clipped, lo, top, { holes, uvo: [0, -y0 / H] });
-  prism('flat', clipped, top, top + 0.15, { holes, c: '#9a948a' });
+  const clipped = clipFacadeFront(pts, -REC, toLocal, toWorld);
+  cappedPrism('poWall', clipped, lo, top, { roof: '#9a948a', thickness: 0.15, holes, uvo: [0, -y0 / H] });
   // the cornice along every outer edge of the body (not along the front)
   for (let i = 0; i < pts.length; i++) {
     if (i === 15) continue;
@@ -97,25 +101,18 @@ function buildPoste() {
   }
   // the podium and the broad flight of low steps along the whole colonnade
   bx('stone', F, -XC, XC, -(y0 - lo), PODIUM, -REC, 0, { c: '#c4c0b6' });
-  const NS = 14, TD = 0.62;
-  for (let i = 0; i < NS; i++) bx('stone', F, -XC - 0.9 * (i / NS), XC + 0.9 * (i / NS), -(y0 - lo), PODIUM * (1 - (i + 1) / (NS + 1)) + 0.1, 0, TD * (i + 1), { c: '#bdb9af', noao: true });
-  for (const sg of [-1, 1]) bx('flat', F, sg > 0 ? XC + 0.2 : -XC - 1.3, sg > 0 ? XC + 1.3 : -XC - 0.2, -(y0 - lo), PODIUM + 0.6, 0, TD * NS + 0.2, { c: '#cac6bc', noao: true });
+  emitArchitecture(frontStairs, landmarkPartSink(F), 0, { base: -(y0 - lo) });
+  const { run, count } = frontStairs.profile.layered;
+  for (const sg of [-1, 1]) bx('flat', F, sg > 0 ? XC + 0.2 : -XC - 1.3, sg > 0 ? XC + 1.3 : -XC - 0.2, -(y0 - lo), PODIUM + 0.6, 0, run * count + 0.2, { c: '#cac6bc', noao: true });
   // the recessed wall (red, over a dark stone base) and the colonnade: 12 smooth marble columns
   panel('poRed', XC * 2, H, { M: at(0, 0, -REC + 0.05), uvk: [1, 1] });
   bx('flat', F, -XC, XC, PODIUM, PODIUM + 0.12, -REC, 0, { c: '#7d7a74', noao: true });
-  for (let i = 0; i < 12; i++) {
-    const x = (i - 5.5) * PITCH;
-    cyl('marble', CW / 2 * 0.9, CW / 2 * 1.05, COLTOP - PODIUM, 16, { M: at(x, PODIUM, -2.4), c: '#d0d4da' });
-    bx('flat', F, x - CW * 0.58, x + CW * 0.58, PODIUM, PODIUM + 0.3, -2.4 - CW * 0.58, -2.4 + CW * 0.58, { c: '#cbcdcb', noao: true });
-    bx('flat', F, x - CW * 0.55, x + CW * 0.55, COLTOP - 0.35, COLTOP, -2.4 - CW * 0.55, -2.4 + CW * 0.55, { c: '#cbcdcb', noao: true });
-  }
+  emitColumnRow(colonnade, landmarkPartSink(F));
   // the piers at each end, and the entablature over the colonnade: stepped architrave, the frieze with the lettering, the parapet band
   for (const sg of [-1, 1]) bx('flat', F, sg > 0 ? XC - 3.3 : -XC, sg > 0 ? XC : -XC + 3.3, PODIUM, COLTOP, -REC, 0, { c: '#d4d6d4', noao: true });
   bx('flat', F, -XC, XC, COLTOP, H, -REC, 0, { c: '#d1d3d1', noao: true });
   panel('poFrieze', XC * 2, H - COLTOP, { M: at(0, COLTOP, 0.03), uvk: [1, 1] });
-  bx('flat', F, -XC - 0.15, XC + 0.15, COLTOP + 1.9, COLTOP + 2.1, -REC, 0.45, { c: '#dadcda', noao: true });
-  bx('flat', F, -XC - 0.1, XC + 0.1, H - 1.9, H + 0.55, -REC, 0.6, { c: '#dcdedc', noao: true });
-  bx('flat', F, -XC - 0.1, XC + 0.1, H - 2.3, H - 1.9, -REC, 0.3, { c: '#8b8a86', noao: true });
+  emitMoulding(entablature, F, -XC, XC);
   const o = end('Palazzo delle Poste');
   o.userData.solids = [[P.p, null, top + 0.55]];
   return o;

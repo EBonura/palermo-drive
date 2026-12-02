@@ -1,6 +1,6 @@
 // Route guidance: the pink line on the minimap and the big arrow over the lapa (src/missions.js wires it in).
 //
-// A route is a flat x,z polyline. Missions give it a baked one (guide.path(pts), src/event-routes.js) or just a place (guide.to(x, z), for the
+// A route is a flat x,z polyline. Missions give it a baked one (guide.path(pts), assets/missions/event-routes.json) or just a place (guide.to(x, z), for the
 // legs that have no baked route: bringing the food back to the vendor, a ride from anywhere, a delivery; a place beyond the loaded tiles is led towards, part by part). The guide tracks the car along it (s0 = metres driven, d = metres off it),
 // and when the car strays it computes a new way from where it is with the traffic graph (src/traffic-graph.js plan):
 //   - destination on a loaded tile: straight to it;
@@ -11,6 +11,96 @@
 //
 // The minimap reads mapRoute (array of [x, z]) plus mapRoute.i0 (first vertex ahead of the car), .px/.pz (the car's projection on the route),
 // so only the part ahead is drawn, from the car. Nothing here allocates per frame (a reroute allocates its arrays, at most about once a second).
+
+import { clamp } from './math.js';
+import { showRaceResult } from './hud.js';
+
+export function showMissionTarget(X, x, z, color) {
+  X.destBeacon.set(x, z);
+  X.destBeacon.show(true);
+  if (color) return X.addMarker(x, z, color, 8, 'target');
+}
+
+export function hideMissionTarget(X, marker, alwaysDrop = false) {
+  X.destBeacon.show(false);
+  if (marker || alwaysDrop) X.dropMarker(marker);
+  return null;
+}
+
+export function stopMissionRoute(X, alwaysDrop) {
+  X.destMarker = hideMissionTarget(X, X.destMarker, alwaysDrop);
+  X.guide.off();
+}
+
+export function createRacePhases({ hud, vehicle, T }, { moveRivals, checkFinish, leave }) {
+  return (state, dt, rivals) => {
+    if (state.state === 'count') {
+      const count = 3 - Math.floor(state.t - 0.3);
+      if (state.t > 0.3 && count !== state.lastCount) {
+        state.lastCount = count;
+        if (count > 0) hud.count(String(count), T('Pronti', 'Ready'));
+      }
+      moveRivals(dt, false);
+      if (state.t >= 3.3) {
+        state.state = 'race';
+        state.t = 0;
+        vehicle.holdSim(false);
+        hud.count(T('VIA!', 'GO!'));
+      }
+      return;
+    }
+    moveRivals(dt, true);
+    if (state.state === 'race') {
+      let rank = 1;
+      for (const rival of rivals) if (rival.done || rival.total > state.total) rank++;
+      state.rank = rank;
+      checkFinish(state);
+    } else if (state.state === 'finish' && (state.resultT -= dt) <= 0) leave();
+  };
+}
+
+export function updateRacePosition(state, track, car, hint, maxDistance) {
+  const progress = track.project(car.x, car.z, hint, 70, maxDistance);
+  if (!(progress >= 0)) return;
+  let delta = progress - state.prevS;
+  if (track.closed) {
+    if (delta > track.L / 2) delta -= track.L;
+    else if (delta < -track.L / 2) delta += track.L;
+  }
+  state.total += delta;
+  state.prevS = progress;
+}
+
+export function advanceRaceRival(rival, state, dt, go, finish, acceleration, brake, coast, track) {
+  if (!go) { rival.v = 0; return false; }
+  if (rival.done) {
+    rival.v = Math.max(0, rival.v - coast * dt);
+  } else {
+    const gap = rival.total - state.total;
+    const pace = rival.vmax * (gap < -60 ? 1.08 : gap > 70 ? 0.93 : 1);
+    const limit = track ? Math.min(pace, track.at(rival.s + 14).cap * 1.05) : pace;
+    const speed = limit * (0.96 + 0.04 * Math.sin(state.t * 0.8 + rival.wob));
+    rival.v += clamp(speed - rival.v, -brake * dt, acceleration * dt);
+  }
+  rival.total += rival.v * dt;
+  rival.s = rival.total;
+  if (rival.done || !(rival.total >= finish)) return false;
+  rival.done = true;
+  return true;
+}
+
+export function completeRace(X, state, finished, rivals, prizes, multiplier, id, label, afterCredit) {
+  state.state = 'finish'; state.resultT = 6; X.setPhase('finish');
+  const ahead = rivals.filter(rival => rival.done).length;
+  state.place = finished ? ahead + 1 : rivals.length + 1;
+  state.prize = finished ? (prizes[state.place - 1] || 0) * multiplier : 0;
+  if (state.prize > 0) {
+    X.vehicle.garage.credit(state.prize);
+    afterCredit?.();
+  }
+  X.addRaceResult(id, finished && state.place === 1);
+  showRaceResult(state, label(), finished, X.T, X.hud);
+}
 
 export const GUIDE = {
   OFF_D: 35,        // m from the route that counts as off it ...
@@ -30,14 +120,91 @@ export const GUIDE = {
   AHEAD: 32,        // m ahead of the car the arrow points
 };
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const mk = () => ({ pts: null, cum: null, len: 0, cursor: 0, s0: 0, d: 0, px: 0, pz: 0, dx: 0, dz: 1 });
 const SC = { d: 0, s: 0, i: 0, px: 0, pz: 0, dx: 0, dz: 1 };
 
-function setPts(o, pts) {
+function cumulativeLengths(pts) {
   const n = pts.length >> 1, c = new Float64Array(n);
   for (let i = 1; i < n; i++) c[i] = c[i - 1] + Math.hypot(pts[i * 2] - pts[i * 2 - 2], pts[i * 2 + 1] - pts[i * 2 - 1]);
-  o.pts = pts; o.cum = c; o.len = c[n - 1]; o.cursor = 0; o.s0 = 0; o.d = 0;
+  return c;
+}
+
+function setPts(o, pts) {
+  const c = cumulativeLengths(pts);
+  o.pts = pts; o.cum = c; o.len = c[c.length - 1]; o.cursor = 0; o.s0 = 0; o.d = 0;
+}
+
+// Race controllers supply their own course, guards and speed limits. The
+// sampled line owns distance, tangents and projections for both land and water.
+export function createRacingLine(points, spacing, { closed, speedCaps = false } = {}) {
+  const cum = cumulativeLengths(points), length = cum[cum.length - 1];
+  const segments = Math.max(8, Math.round(length / spacing)), ds = length / segments;
+  const N = closed ? segments : segments + 1;
+  const x = new Float32Array(N), z = new Float32Array(N);
+  const tx = new Float32Array(N), tz = new Float32Array(N);
+  const vcap = speedCaps ? new Float32Array(N) : null;
+  const sample = { x: 0, z: 0, tx: 0, tz: 1 };
+  if (vcap) sample.cap = 60;
+  const indexAt = closed ? i => (i % N + N) % N : i => clamp(i, 0, N - 1);
+  let segment = 0;
+  for (let i = 0; i < N; i++) {
+    const s = i * ds;
+    while (segment < cum.length - 2 && cum[segment + 1] < s) segment++;
+    const l = cum[segment + 1] - cum[segment] || 1, u = clamp((s - cum[segment]) / l, 0, 1);
+    const j = segment * 2, dx = points[j + 2] - points[j], dz = points[j + 3] - points[j + 1];
+    x[i] = points[j] + dx * u;
+    z[i] = points[j + 1] + dz * u;
+    tx[i] = dx / l;
+    tz[i] = dz / l;
+  }
+
+  function at(s) {
+    if (closed) s = ((s % length) + length) % length;
+    else if (s <= 0 || s >= length) {
+      const i = s <= 0 ? 0 : N - 1, offset = i === 0 ? s : s - length;
+      sample.tx = tx[i]; sample.tz = tz[i];
+      sample.x = x[i] + tx[i] * offset;
+      sample.z = z[i] + tz[i] * offset;
+      if (vcap) sample.cap = vcap[i];
+      return sample;
+    }
+    const f = s / ds, raw = Math.floor(f), u = f - raw, i = indexAt(raw), j = indexAt(raw + 1);
+    sample.x = x[i] + (x[j] - x[i]) * u;
+    sample.z = z[i] + (z[j] - z[i]) * u;
+    const a = tx[i] + (tx[j] - tx[i]) * u, b = tz[i] + (tz[j] - tz[i]) * u;
+    const l = Math.hypot(a, b) || 1;
+    sample.tx = a / l; sample.tz = b / l;
+    if (vcap) sample.cap = Math.min(vcap[i], vcap[j]);
+    return sample;
+  }
+
+  function closestSample(px, pz, center, first, last, limitSquared) {
+    let best = 1e12, selected = -1;
+    for (let k = first; k <= last; k++) {
+      const sampleIndex = center + k, i = closed ? indexAt(sampleIndex) : sampleIndex;
+      if (i < 0 || i >= N) continue;
+      const d = (x[i] - px) ** 2 + (z[i] - pz) ** 2;
+      if (d < best) { best = d; selected = sampleIndex; }
+    }
+    return best > limitSquared ? -1 : selected;
+  }
+
+  // Keep the historical forward segment and lap index at the closest sample.
+  function project(px, pz, hint, window, maxDistance) {
+    const center = Math.round(hint / ds), radius = Math.ceil(window / ds);
+    const selected = closestSample(px, pz, center, -radius, radius, maxDistance * maxDistance);
+    if (selected < 0) return -1;
+    const i = indexAt(selected), j = indexAt(selected + 1);
+    const dx = x[j] - x[i], dz = z[j] - z[i], l2 = dx * dx + dz * dz;
+    const u = l2 ? clamp(((px - x[i]) * dx + (pz - z[i]) * dz) / l2, 0, 1) : 0;
+    return (selected + u) * ds;
+  }
+
+  function nearest(px, pz) {
+    return Math.max(0, closestSample(px, pz, 0, 0, N - 1, Infinity)) * ds;
+  }
+
+  return { L: length, N, ds, closed, x, z, tx, tz, vcap, indexAt, at, project, nearest };
 }
 // nearest point of segments [i0, i1) of o to (x, z), ignoring those that end before arc length minS; result in SC
 function scan(o, x, z, i0, i1, minS) {

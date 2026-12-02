@@ -10,21 +10,14 @@
 // a carved rose window with twelve spokes above, and a small square rosette each side of the portal at the springing height.
 // Not verified: the exact height of the side shoulders and the gable, the true carving (bands are painted flat), the steps count, the roof (hidden behind the front).
 import * as THREE from 'three';
-import { PI, bx, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, crenel } from './lmc-kit.js';
+import { PI, bx, extrude, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, crenel, clipFacadeFront } from './lmc-kit.js';
+import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
+import { FP } from './landmark-footprints.js';
 
-const SA = { id: 'w49786078', p: [-343, -257.1, -336.6, -258.7, -296.8, -269, -293.2, -257.6, -292.5, -255.2, -339.5, -243.7] };
+const SA = FP.osmW49786078;
 const O = [-341.25, -250.4], N = [-0.9675, 0.2527];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-function clipFront(pts, zmax) {   // the footprint cut off where it stands out in front of the front (keeps z <= zmax)
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 const FW = 13.9, FH = 18.0, AIS = 12.6, EAVE = 14.8, RISE = 3.2, GW = 10.4, NH = GW / 2;
 const DARKGLASS = '#262f3a';
 
@@ -78,15 +71,6 @@ function paintFront(g, w, h) {   // 13.9 m wide, 18 m tall from the ground; the 
   streaks(g, w, h, 26, 5102, 0.1, 120, '60,45,30');
   const gb = g.createLinearGradient(0, Y(0), 0, Y(3)); gb.addColorStop(0, 'rgba(40,30,20,0.3)'); gb.addColorStop(1, 'rgba(40,30,20,0)'); g.fillStyle = gb; g.fillRect(0, Y(3), w, 3 * sy);
 }
-function paintWall(g, w, h) {   // a side bay: 4.5 m wide, plain honey limestone, a cornice
-  const sx = w / 4.5, sy = h / EAVE, X = x => x * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  paintAshlar(g, w, h, 4.5, EAVE, 0.45, 1.0, '#c9aa7a', '#a58a62', 5111, 1.0, 0.07);
-  noiseDots(g, w, h, w * h / 120, 2, 5114, ['rgba(80,55,30,0.08)', 'rgba(255,240,210,0.06)']);
-  R(0, 0, 4.5, 0.6, '#b59a70');
-  R(0, EAVE - 0.4, 4.5, EAVE, '#d6c196'); R(0, EAVE - 0.6, 4.5, EAVE - 0.4, 'rgba(40,30,18,0.25)');
-  streaks(g, w, h, 8, 5115, 0.12, 80, '55,42,30');
-}
 
 function buildSantAgostino() {
   initShared();
@@ -95,12 +79,11 @@ function buildSantAgostino() {
   const F = frame(O[0], y0, O[1], N[0], N[1]), at = (x, y, z) => mul(F, tr(x, y, z));
   const zFar = Math.min(...pts.map(p => toLocal(p)[1])), L = -zFar - 1.2;
   defMat('saFront', 512, 512, [FW, FH], paintFront);
-  defMat('agWall', 128, 256, [4.5, EAVE], paintWall);
+  defMat('agWall', 128, 256, [4.5, EAVE], churchSideBayPainter('sant-agostino', 'body', EAVE, 5111));
   begin(y0);
   // the body: the whole footprint up to the aisle roofs (not in front of the front), the nave raised above it
-  const body = clipFront(pts, -0.1);
-  prism('agWall', body, Math.min(gr.lo, y0) - 1.5, y0 + AIS, { uvo: [0, -y0 / EAVE] });
-  prism('flat', body, y0 + AIS, y0 + AIS + 0.12, { c: '#9b958b' });
+  const body = clipFacadeFront(pts, -0.1, toLocal, toWorld);
+  cappedPrism('agWall', body, Math.min(gr.lo, y0) - 1.5, y0 + AIS, { roof: '#9b958b', uvo: [0, -y0 / EAVE] });
   bx('agWall', F, -NH, NH, AIS, EAVE, -L - 0.6, -0.1, { c: '#c9aa7a' });
   // the gable roof of tiles along the nave; the ridge stays under the apex of the front
   gable('tile', 'agWall', at(0, 0, -L / 2 - 0.6), GW, L, EAVE, RISE, { ov: 0.2, c: '#b8744f', wc: '#d6c196' });

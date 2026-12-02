@@ -15,8 +15,11 @@ html.touch, html.touch body {
 }
 html.touch canvas#view { touch-action: none; }
 
+html.touch :is(.tc, #hud) {
+  --pad: clamp(64px, calc(var(--pad-unit, 1vh) * 25), 108px);
+  --steer-pad-height: calc(var(--pad) * 1.3);
+}
 html.touch .tc {
-  --pad: clamp(64px, 25vh, 108px);
   --edge-l: max(10px, env(safe-area-inset-left));
   --edge-r: max(10px, env(safe-area-inset-right));
   --edge-b: max(10px, env(safe-area-inset-bottom));
@@ -40,9 +43,11 @@ html.touch .tc {
 .tc svg { width: 100%; height: auto; display: block; fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
 .tc .pad b { font: 800 10px/1 system-ui, -apple-system, sans-serif; letter-spacing: .08em; text-shadow: 0 1px 2px rgba(0,0,0,.55); }
 
-.tc-steer .pad { bottom: var(--edge-b); width: calc(var(--pad) * 1.05); height: calc(var(--pad) * 1.3); }
+.tc-steer .pad { bottom: var(--edge-b); width: calc(var(--pad) * 1.05); height: var(--steer-pad-height); }
 .tc-steer .p-left { left: var(--edge-l); }
 .tc-steer .p-right { left: calc(var(--edge-l) + var(--pad) * 1.05); }
+.tc .p-wheelie { display: none; }
+html.pd-bike:not(.pd-on-foot) .tc-steer .p-wheelie { display: flex; left: var(--edge-l); bottom: calc(var(--edge-b) + var(--steer-pad-height)); height: calc(var(--pad) * .68); }
 
 .tc-drive .p-gas { right: var(--edge-r); bottom: var(--edge-b); width: calc(var(--pad) * 1.05); height: calc(var(--pad) * 1.6); background-color: rgba(120,230,140,.14); }
 .tc-drive .p-gas.on { background-color: rgba(120,230,140,.42); }
@@ -83,9 +88,10 @@ html.touch .rot {
 .nosbar[hidden] { display: none; }
 .nosbar-l { font: 800 11px/1 system-ui, -apple-system, sans-serif; letter-spacing: .12em; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
 .nosbar-t { flex: 1; height: 9px; border-radius: 5px; background: rgba(0,0,0,.4); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.7); overflow: hidden; display: block; }
-.nosbar-t i { display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg, #2b7bff, #5fe0ff); }
+.nosbar-t :is(i, b) { display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(var(--nos-fill, 0)); }
+.nosbar-t i { background: linear-gradient(90deg, #2b7bff, #5fe0ff); }
 .nosbar-t { position: relative; }
-.nosbar-t b { position: absolute; left: 0; top: 0; display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg, #ffd34d, #fff1b0); }
+.nosbar-t b { position: absolute; left: 0; top: 0; background: linear-gradient(90deg, #ffd34d, #fff1b0); }
 .nosbar.over .nosbar-t { box-shadow: inset 0 0 0 1.5px #ffe27a, 0 0 10px 2px rgba(255,200,60,.7); }
 .nosbar.over .nosbar-l { color: #ffe27a; }
 .nosbar.on .nosbar-t { box-shadow: inset 0 0 0 1.5px #fff, 0 0 10px 2px rgba(95,224,255,.75); }

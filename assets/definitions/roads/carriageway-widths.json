@@ -1,0 +1,17 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "carriageway-widths",
+    "category": "road",
+    "generator": "carriageway-widths",
+    "widths": {
+      "motorway": 8, "motorway_link": 4.5,
+      "trunk": 9, "trunk_link": 4.5,
+      "primary": 10, "primary_link": 4.5,
+      "secondary": 9, "secondary_link": 4.5,
+      "tertiary": 8, "tertiary_link": 4.5,
+      "unclassified": 6, "residential": 5.5, "living_street": 4.5, "service": 3.5, "track": 3
+    },
+    "fallbackWidth": 6
+  }
+]

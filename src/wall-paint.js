@@ -1,6 +1,7 @@
 // The painters of the baked walls' texture array (src/wall-tex.js): one 512 px layer per kind, drawn with canvas 2D and a seeded generator. No THREE and no game data, so the same file runs on the main thread and in a
 // pool worker (src/wall-task.js, which gives the worker a document that makes OffscreenCanvas, as src/worker.js does for the buildings' atlas).
 import { rng } from './rng.js';
+import streaks from '../assets/textures/wall-streaks.json' with { type: 'json' };
 
 
 export const S = 512;
@@ -33,6 +34,26 @@ function wrap(x, y, w, h, fn) {
 const speckles = (g, r, n, cols, a = 1) => { for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; const s = 1 + r() * 2; g.fillStyle = cols[i % cols.length]; wrap(r() * S, r() * S, s, s, (X, Y) => g.fillRect(X, Y, s, s)); } };
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const jit = (c, k) => c.map(v => Math.max(0, Math.min(255, Math.round(v * k))));
+
+function fadingWash(g, x, y, width, length, color, alpha, fillWidth = width) {
+  const start = rgba(color, alpha), end = rgba(color, 0);
+  wrap(x, y, width, length, (X, Y) => {
+    const gradient = g.createLinearGradient(0, Y, 0, Y + length);
+    gradient.addColorStop(0, start);
+    gradient.addColorStop(1, end);
+    g.fillStyle = gradient;
+    g.fillRect(X, Y, fillWidth, length);
+  });
+}
+
+function paintStreaks(g, r, sx, sy, { count, yScale, length, width, color, opacity }) {
+  for (let i = 0; i < count; i++) {
+    const x = r() * S, y = r() * S * yScale;
+    const h = (length[0] + r() * length[1]) * sy, w = (width[0] + r() * width[1]) * sx;
+    const alpha = opacity.length === 1 ? opacity[0] : opacity[0] + r() * opacity[1];
+    fadingWash(g, x, y, w, h, color, alpha);
+  }
+}
 
 // courses of stones: rows of height `rh` (metres, +-var), stones of width `sw` (+-var), colours from `pal`, joints in `joint`; `round` rounds the corners (px)
 function courses(g, r, sx, sy, o) {
@@ -97,10 +118,7 @@ const PAINT = {
   w(g, r, sx, sy, clean) {   // plaster: pale lime wash, soft mottling, rain streaks, damp, a patch where the plaster has fallen, hairline cracks
     g.fillStyle = '#ece6d7'; g.fillRect(0, 0, S, S);
     for (let i = 0; i < 90; i++) { const x = r() * S, y = r() * S, rx = 40 + r() * 90, ry = 30 + r() * 70, c = r() < 0.6 ? rgba([125, 104, 72], 0.015 + r() * 0.03) : rgba([255, 252, 240], 0.03 + r() * 0.05); wrap(x - rx, y - ry, 2 * rx, 2 * ry, (X, Y) => { g.fillStyle = c; g.beginPath(); g.ellipse(X + rx, Y + ry, rx, ry, r() * 3, 0, 7); g.fill(); }); }
-    for (let i = 0; i < 44; i++) {   // rain streaks run down from a ledge or a crack
-      const x = r() * S, y = r() * S * 0.55, len = (0.4 + r() * 1.4) * sy, w = (0.015 + r() * 0.05) * sx, a = 0.04 + r() * 0.09;
-      wrap(x, y, w, len, (X, Y) => { const gr = g.createLinearGradient(0, Y, 0, Y + len); gr.addColorStop(0, rgba([98, 82, 58], a)); gr.addColorStop(1, rgba([98, 82, 58], 0)); g.fillStyle = gr; g.fillRect(X, Y, w, len); });
-    }
+    paintStreaks(g, r, sx, sy, streaks.lime);
     // places where the plaster has come off, each different: a few big and shallow ones at the damp foot or under the coping, several small ones, a tonal spread of the stone under
     // (grey, ochre, tufa), a ragged edge with a lip of render, a shadow along its top. The old three identical tan patches repeated every 4 m as a stamp.
     const stones = [[176, 164, 140], [190, 170, 126], [162, 156, 146], [196, 178, 142], [150, 142, 128]];
@@ -132,12 +150,12 @@ const PAINT = {
   },
   r(g, r, sx, sy) {   // retaining wall: small rough rubble in pale grey mortar, darker at the damp foot of the tile
     courses(g, r, sx, sy, { joint: '#9a9484', rh: 0.17, rv: 0.6, sw: 0.3, sv: 0.8, gap: 2.4, round: 4, pits: 2, pal: [[142, 136, 122], [158, 150, 132], [126, 122, 110], [168, 158, 136], [136, 130, 118]] });
-    for (let i = 0; i < 30; i++) { const x = r() * S, y = r() * S, w = (0.3 + r() * 0.9) * sx, a = 0.05 + r() * 0.1; wrap(x, y, w, S * 0.3, (X, Y) => { const gr = g.createLinearGradient(0, Y, 0, Y + S * 0.3); gr.addColorStop(0, rgba([40, 36, 28], a)); gr.addColorStop(1, rgba([40, 36, 28], 0)); g.fillStyle = gr; g.fillRect(X, Y, w * 0.2, S * 0.3); }); }
+    for (let i = 0; i < 30; i++) { const x = r() * S, y = r() * S, w = (0.3 + r() * 0.9) * sx, a = 0.05 + r() * 0.1; fadingWash(g, x, y, w, S * 0.3, [40, 36, 28], a, w * 0.2); }
     speckles(g, r, 3000, ['rgba(0,0,0,0.11)', 'rgba(255,255,255,0.08)']);
   },
   c(g, r, sx, sy) {   // city wall: big tufa blocks in running bond, honey colour, pitted, the odd repaired block
     courses(g, r, sx, sy, { joint: '#8d7b55', rh: 0.675, rv: 0.04, sw: 1.2, sv: 0.12, gap: 3.5, round: 5, pits: 22, pal: [[236, 220, 176], [226, 208, 162], [242, 228, 186], [218, 198, 152], [230, 214, 168]] });
-    for (let i = 0; i < 26; i++) { const x = r() * S, w = (0.02 + r() * 0.05) * sx, len = (0.6 + r() * 1.4) * sy, y = r() * S; wrap(x, y, w, len, (X, Y) => { const gr = g.createLinearGradient(0, Y, 0, Y + len); gr.addColorStop(0, 'rgba(70,56,34,0.16)'); gr.addColorStop(1, 'rgba(70,56,34,0)'); g.fillStyle = gr; g.fillRect(X, Y, w, len); }); }
+    for (let i = 0; i < 26; i++) { const x = r() * S, w = (0.02 + r() * 0.05) * sx, len = (0.6 + r() * 1.4) * sy, y = r() * S; fadingWash(g, x, y, w, len, [70, 56, 34], 0.16); }
     speckles(g, r, 4000, ['rgba(0,0,0,0.10)', 'rgba(255,250,230,0.10)']);
   },
   j(g, r, sx, sy) {   // cast concrete: board marks, panel seams every 1.5 m, tie holes, stains
@@ -145,7 +163,7 @@ const PAINT = {
     for (let y = 0; y < S; y += 0.15 * sy) { g.fillStyle = `rgba(${r() < 0.5 ? '60,58,52' : '255,255,250'},${0.03 + r() * 0.05})`; g.fillRect(0, y, S, 0.15 * sy * (0.4 + r() * 0.5)); }
     for (let x = 0; x < S; x += 1.5 * sx) { g.fillStyle = 'rgba(40,38,34,0.38)'; g.fillRect(x, 0, 2.5, S); g.fillStyle = 'rgba(255,255,250,0.2)'; g.fillRect(x + 2.5, 0, 1.5, S); }
     for (let x = 0.75 * sx; x < S; x += 1.5 * sx) for (const yy of [0.35, 1.1]) { g.fillStyle = 'rgba(40,38,34,0.5)'; g.beginPath(); g.arc(x, yy * sy, 3.2, 0, 7); g.fill(); g.fillStyle = 'rgba(120,70,40,0.25)'; g.fillRect(x - 1, yy * sy + 2, 2, 0.2 * sy); }
-    for (let i = 0; i < 70; i++) { const x = r() * S, y = r() * S * 0.7, len = (0.2 + r() * 0.7) * sy, w = (0.02 + r() * 0.05) * sx, a = 0.04 + r() * 0.09; wrap(x, y, w, len, (X, Y) => { const gr = g.createLinearGradient(0, Y, 0, Y + len); gr.addColorStop(0, rgba([60, 56, 48], a)); gr.addColorStop(1, rgba([60, 56, 48], 0)); g.fillStyle = gr; g.fillRect(X, Y, w, len); }); }
+    paintStreaks(g, r, sx, sy, streaks.concrete);
     speckles(g, r, 6000, ['rgba(0,0,0,0.10)', 'rgba(255,255,255,0.10)']);
   },
   h(g, r, sx, sy) {   // clipped hedge: dense small leaves in clumps, dark between the clumps; near neutral so the vertex green colours it
@@ -166,10 +184,7 @@ const PAINT = {
       const w = (0.4 + r() * 1.1) * sx, h = (0.3 + r() * 0.8) * sy, x = r() * S, y = r() * S, c = tones[(r() * tones.length) | 0];
       wrap(x, y, w, h, (X, Y) => { g.beginPath(); g.moveTo(X, Y); for (let q = 1; q <= 6; q++) g.lineTo(X + w * q / 6, Y + (r() - 0.5) * 5); for (let q = 1; q <= 5; q++) g.lineTo(X + w + (r() - 0.5) * 5, Y + h * q / 5); for (let q = 5; q >= 0; q--) g.lineTo(X + w * q / 6, Y + h + (r() - 0.5) * 5); for (let q = 4; q >= 1; q--) g.lineTo(X + (r() - 0.5) * 5, Y + h * q / 5); g.closePath(); g.fillStyle = rgba(c, 0.85); g.fill(); g.strokeStyle = 'rgba(80,66,48,0.35)'; g.lineWidth = 1.2; g.stroke(); });
     }
-    for (let i = 0; i < 34; i++) {   // rain streaks
-      const x = r() * S, y = r() * S * 0.55, len = (0.4 + r() * 1.4) * sy, w = (0.015 + r() * 0.05) * sx, a = 0.05 + r() * 0.1;
-      wrap(x, y, w, len, (X, Y) => { const gr = g.createLinearGradient(0, Y, 0, Y + len); gr.addColorStop(0, rgba([98, 82, 58], a)); gr.addColorStop(1, rgba([98, 82, 58], 0)); g.fillStyle = gr; g.fillRect(X, Y, w, len); });
-    }
+    paintStreaks(g, r, sx, sy, streaks.worn);
     // posters: pasted over one another along a band 0.5 to 1.5 m below the top; an off-white bill, a yellow one, a red one, a blue one, and the black-bordered death notice
     const pal = [[238, 236, 226], [232, 206, 90], [208, 74, 64], [112, 150, 204], [240, 168, 90], [244, 244, 238], [226, 226, 220], [238, 236, 226]];
     let px = r() * 0.3 * sx;
@@ -204,7 +219,7 @@ const PAINT = {
       g.fillStyle = 'rgba(36,34,30,0.8)'; g.fillRect(x - 0.05 * sx, 0, 0.1 * sx, S);
       for (const yy of [0.2, 1.0, 1.8, 2.6]) { g.fillStyle = 'rgba(20,18,16,0.7)'; g.beginPath(); g.arc(x + 0.12 * sx, yy * sy, 2.6, 0, 7); g.fill(); const gr = g.createLinearGradient(0, yy * sy, 0, yy * sy + 0.5 * sy); gr.addColorStop(0, 'rgba(140,70,30,0.45)'); gr.addColorStop(1, 'rgba(140,70,30,0)'); g.fillStyle = gr; g.fillRect(x + 0.1 * sx, yy * sy, 4, 0.5 * sy); }
     }
-    for (let i = 0; i < 18; i++) { const x = r() * S, y = r() * S * 0.6, len = (0.3 + r() * 1.2) * sy, w = (0.02 + r() * 0.06) * sx; wrap(x, y, w, len, (X, Y) => { const gr = g.createLinearGradient(0, Y, 0, Y + len); gr.addColorStop(0, 'rgba(130,66,32,0.4)'); gr.addColorStop(1, 'rgba(130,66,32,0)'); g.fillStyle = gr; g.fillRect(X, Y, w, len); }); }
+    paintStreaks(g, r, sx, sy, streaks.hoarding);
     // a run of identical pasted bills along one sheet, hand high, with a gap where one was torn off
     const bx = (r() < 0.5 ? 0.15 : 2.15) * sx, bw = 0.42 * sx, bh = 0.62 * sy, col = [[238, 234, 222], [238, 234, 222], [236, 224, 176], [228, 196, 184], [204, 216, 226]][(r() * 5) | 0];   // paper, not paint
     for (let k = 0; k < 4; k++) {
@@ -222,7 +237,7 @@ const PAINT = {
   },
   o(g, r, sx, sy) {   // old rubble grown over: weathered stones in dark mortar, moss in the joints and over the lower stones, ivy hanging from the top, weeds in the cracks
     courses(g, r, sx, sy, { joint: '#6f6a5c', rh: 0.21, rv: 0.75, sw: 0.4, sv: 1.0, gap: 2.8, round: 7, pits: 2, pal: [[168, 160, 140], [184, 172, 148], [150, 146, 132], [190, 180, 156], [158, 150, 128], [140, 138, 126]] });
-    for (let i = 0; i < 40; i++) { const x = r() * S, y = r() * S * 0.5, w = (0.1 + r() * 0.5) * sx, len = (0.5 + r() * 1.5) * sy, a = 0.06 + r() * 0.12; wrap(x, y, w, len, (X, Y) => { const gr = g.createLinearGradient(0, Y, 0, Y + len); gr.addColorStop(0, rgba([36, 38, 28], a)); gr.addColorStop(1, rgba([36, 38, 28], 0)); g.fillStyle = gr; g.fillRect(X, Y, w, len); }); }
+    for (let i = 0; i < 40; i++) { const x = r() * S, y = r() * S * 0.5, w = (0.1 + r() * 0.5) * sx, len = (0.5 + r() * 1.5) * sy, a = 0.06 + r() * 0.12; fadingWash(g, x, y, w, len, [36, 38, 28], a); }
     moss(g, r, 120, 0.05, 1.0, 0.3);
     moss(g, r, 90, 0.4, 1.0, 0.35);
     weeds(g, r, sx, sy, 26, 0.6);
@@ -232,7 +247,7 @@ const PAINT = {
   m(g, r, sx, sy) {   // old render: the lime wash gone grey, black algae running from the top, moss and damp, an ivy curtain, weeds at the foot
     PAINT.w(g, r, sx, sy, true);
     g.fillStyle = 'rgba(128,124,108,0.32)'; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 60; i++) { const x = r() * S, len = (0.3 + r() * 1.6) * sy, w = (0.04 + r() * 0.3) * sx, a = 0.08 + r() * 0.2; wrap(x, 0, w, len, (X, Y) => { const gr = g.createLinearGradient(0, Y, 0, Y + len); gr.addColorStop(0, rgba([34, 38, 30], a)); gr.addColorStop(1, rgba([34, 38, 30], 0)); g.fillStyle = gr; g.fillRect(X, Y, w, len); }); }
+    for (let i = 0; i < 60; i++) { const x = r() * S, len = (0.3 + r() * 1.6) * sy, w = (0.04 + r() * 0.3) * sx, a = 0.08 + r() * 0.2; fadingWash(g, x, 0, w, len, [34, 38, 30], a); }
     for (let i = 0; i < 14; i++) { const x = r() * S, y = (0.3 + r() * 0.7) * S, rad = 50 + r() * 90; wrap(x - rad, y - rad, 2 * rad, 2 * rad, (X, Y) => { const gr = g.createRadialGradient(X, Y, 1, X, Y, rad); gr.addColorStop(0, 'rgba(60,66,44,0.22)'); gr.addColorStop(1, 'rgba(60,66,44,0)'); g.fillStyle = gr; g.fillRect(X - rad, Y - rad, 2 * rad, 2 * rad); }); }
     moss(g, r, 80, 0.3, 1.0, 0.25);
     weeds(g, r, sx, sy, 14, 0.8);

@@ -7,17 +7,85 @@
 //   A new job type is one module that calls director.add (and, when it runs its own event, sets X.kinds[kind] = { start(slot), update(dt), stop(), tick(dt) }): see docs/missions-director.md.
 //   X.offer is the slot whose call was answered: src/event-calls.js puts a caller on a job's kerb only for that one.
 // Test link: ?call rings 3 s after the start instead of FIRST (and ?call=<type> asks for that type first: food, fare, urgent or one a module added; &street makes every ride one from anywhere).
-import { JOBS, KIND_COLOR } from './event-calls.js';
-import { PAY_X } from './economy.js';
-import { createStreetFares } from './fare-street.js';
+import { availableByTime, createMissionSlot, JOBS, KIND_COLOR } from './event-calls.js';
+import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
+import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+import huntRules from '../assets/missions/collect-hunts.json' with { type: 'json' };
+
+const { PAY_X } = economyData;
 
 const BEAT = 40, FIRST = 15, AFTER = 25;     // seconds of free driving before a call: the rule, the first one of a session, the one after a job
 const RING = 9;                              // seconds the card stays
 const NEAR = 90, FAR = 900, BEST = 350;      // metres: how close and how far the place of a call may be, and the distance liked best
 const FAR_OUT = 1800;                        // when no job of any type is within FAR (the outer quarters have few places), one this far will do
 const LOST_D = 500, LOST_T = 200;            // an answered call is lost when the lapa is this much farther from the caller than it was, or after this long
-const STREET = 0.35;                         // how often a ride is one from anywhere (src/fare-street.js) even when a fixed kerb is within reach
-const FOOD_MAX = 25 * PAY_X;                 // what a full food hunt pays (src/event-food.js: ten items at 1.5 and the bonus of 10, times PAY_X)
+const STREET = 0.35;                         // how often a ride is one from anywhere even when a fixed kerb is within reach
+const { count, payPerItem, allItemsBonus } = huntRules.food;
+const FOOD_MAX = (count * payPerItem + allItemsBonus) * PAY_X;
+
+const STREET_NEAR = 180, STREET_FAR = 420, ROAD_K = 1.4;
+const RIDE_RANGE = [700, 3800], URGENT_RANGE = [1200, 6500];
+const { TAXI_DESTS, URGENT } = eventPlacesData;
+const snappedTaxiStops = TAXI_DESTS.filter(dest => eventRoutes.SNAP['dest:' + dest.id]);
+const taxiStops = snappedTaxiStops.filter(dest => dest.id !== 'aeroporto');
+const stopPoints = new Map(snappedTaxiStops.map(dest => [dest.id, eventRoutes.SNAP['dest:' + dest.id]]));
+
+function pickOffer(entries, limit, ranked = false) {
+  if (!entries.length) return null;
+  if (ranked) entries.sort((a, b) => a[0] - b[0]);
+  return entries[(Math.random() * Math.min(limit, entries.length)) | 0];
+}
+
+// Reuse ordinary call slots for road pickups anywhere in the loaded city.
+function createStreetFares(X) {
+  const { car, T } = X, EF = { e: null, t: 0, d: 0 };
+  const makeSlot = (id, kind, sub) => createMissionSlot({
+    id, kind, sub, name: '', key: null, street: true, ride: null, x: 0, z: 0, dx: 0, dz: 1, w: 6, road: '',
+  });
+  const taxiSlot = makeSlot('fare:street', 'fare', 'taxi'), urgentSlot = makeSlot('urgent:' + URGENT[0].id, 'urgent', 'urgent');
+  X.slots.push(taxiSlot, urgentSlot);
+  // a street for the pick-up: a few tries ahead of the lapa, then any way round
+  function street(s) {
+    const tr = X.traffic, G = tr && tr.debug && tr.debug.G; if (!G || !tr.graph) return false;
+    const th = car.th;
+    for (let n = 0; n < 14; n++) {
+      const a = th + (n < 9 ? (Math.random() - 0.5) * 2.2 : Math.random() * 6.283), d = STREET_NEAR + Math.random() * (STREET_FAR - STREET_NEAR), qx = car.x + Math.sin(a) * d, qz = car.z + Math.cos(a) * d;
+      if (!tr.graph.edgeFor(qx, qz, 0, 0, 70, EF)) continue;
+      const e = EF.e; if (e.ped || e.fast || e.fr || e.br || e.svc || e.dead || e.rank < 2 || e.rank > 5 || e.w < 5 || e.len < 12) continue;
+      const t = Math.max(4, Math.min(e.len - 4, EF.t)), x = G.NX[e.a] + e.dx * t, z = G.NZ[e.a] + e.dz * t, dd = Math.hypot(x - car.x, z - car.z);
+      if (dd < STREET_NEAR * 0.8 || dd > STREET_FAR * 1.25) continue;
+      if (X.slots.some(o => o !== s && !o.street && Math.hypot(o.x - x, o.z - z) < 40)) continue;   // not on top of another caller's kerb
+      s.x = x; s.z = z; s.dx = e.dx; s.dz = e.dz; s.w = e.w; s.road = e.name || ''; s.kerb = null; s.coolUntil = 0;
+      return true;
+    }
+    return false;
+  }
+
+  function quote(slot, isTaxi) {
+    if (slot.callers.length || !street(slot)) return null;
+    const [min, max] = isTaxi ? RIDE_RANGE : URGENT_RANGE;
+    const candidates = [];
+    for (const definition of isTaxi ? taxiStops : URGENT) {
+      const id = isTaxi ? definition.id : definition.to;
+      const point = stopPoints.get(id);
+      if (!point) continue;
+      const distance = Math.hypot(point[0] - slot.x, point[1] - slot.z);
+      if (distance >= min && distance <= max) candidates.push([distance, id, definition]);
+    }
+    const chosen = pickOffer(candidates, isTaxi ? 4 : candidates.length, isTaxi);
+    if (!chosen) return null;
+    const [distance, id, definition] = chosen;
+    if (isTaxi) slot.name = slot.road || T('Un passiggeri', 'A passenger');
+    else {
+      slot.id = 'urgent:' + definition.id;
+      slot.name = definition.name;
+    }
+    slot.ride = [id, distance * ROAD_K, null];
+    return slot;
+  }
+  return { taxi: () => quote(taxiSlot, true), urgent: () => quote(urgentSlot, false) };
+}
 
 export function createDirector(X, { slots, fares, card }) {
   const { car, T, hud, speed } = X;
@@ -42,12 +110,11 @@ export function createDirector(X, { slots, fares, card }) {
   function place(kind, far = FAR, ok) {
     const t = X.now(), night = X.isNight(), fx = Math.sin(car.th), fz = Math.cos(car.th), c = [];
     for (const s of slots) {
-      if (s.kind !== kind || t < s.coolUntil || (s.night && !night) || (s.day && night) || (ok && !ok(s))) continue;
+      if (s.kind !== kind || t < s.coolUntil || !availableByTime(s, night) || (ok && !ok(s))) continue;
       const d = dist(s); if (d < NEAR || d > far) continue;
       c.push([Math.abs(d - BEST) + (((s.x - car.x) * fx + (s.z - car.z) * fz) < 0 ? 250 : 0), s]);
     }
-    c.sort((a, b) => a[0] - b[0]);
-    return c.length ? c[(Math.random() * Math.min(3, c.length)) | 0][1] : null;
+    return pickOffer(c, 3, true)?.[1] ?? null;
   }
   // the face on the card is the very person who will stand on the kerb: face(slot) chooses them (slot.offerPed the cast id, slot.offerV the cast number) and returns what the card wants
   function face(s) { s.offerPed = X.calls.variantFor(s); const vs = X.pedestrians.variantsOf?.(s.offerPed) || []; s.offerV = vs.length ? vs[(Math.random() * vs.length) | 0] : -1; return s.offerV >= 0 ? s.offerV : s.offerPed; }

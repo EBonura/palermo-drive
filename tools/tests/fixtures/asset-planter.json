@@ -1,0 +1,86 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "test-planter",
+    "category": "prop",
+    "generator": "primitive",
+    "dependencies": ["prop-standard"],
+    "material": "prop-standard",
+    "geometry": [
+      ["box", -0.3, 0, -0.3, 0.3, 0.55, 0.3, "#804e3b"],
+      ["box", -0.35, 0.55, -0.35, 0.35, 0.63, 0.35, "#493d32"]
+    ],
+    "placement": { "kind": "test_planter", "anchor": "sidewalk", "yaw": "fixed", "occupancy": 0.4 },
+    "collider": { "kind": "solid", "c": [[0, 0, 0.35]] },
+    "variants": {
+      "wall-facing": {
+        "placement": { "kind": "test_planter", "anchor": "sidewalk", "yaw": "wall-fixed", "occupancy": 0.5 },
+        "collider": { "kind": "solid", "c": [[0, 0, 0.45]] }
+      }
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "cabinet",
+    "category": "prop",
+    "generator": "primitive",
+    "material": "prop-standard",
+    "geometry": [
+      [
+        "box",
+        -0.45,
+        0,
+        -0.2,
+        0.45,
+        1.45,
+        0.2,
+        "#8d8f8e",
+        0.8,
+        1
+      ]
+    ],
+    "dependencies": [
+      "prop-standard"
+    ],
+    "placement": {
+      "kind": "street_cabinet",
+      "anchor": "sidewalk",
+      "yaw": "wall-random",
+      "occupancy": 0
+    },
+    "collider": {
+      "kind": "solid",
+      "c": [
+        [
+          -0.3,
+          0,
+          0.3
+        ],
+        [
+          0.3,
+          0,
+          0.3
+        ]
+      ]
+    },
+    "variants": {
+      "wide-footprint": {
+        "collider": {
+          "kind": "solid",
+          "c": [
+            [
+              -0.35,
+              0,
+              0.4
+            ],
+            [
+              0.35,
+              0,
+              0.4
+            ]
+          ]
+        }
+      }
+    }
+  }
+]

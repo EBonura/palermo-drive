@@ -1,21 +1,15 @@
 // The parametric character: a spec (see people.js for the fields and the generator) becomes a posed solid figure drawn into a raster.js Cell.
 // Owned by the pedestrian work. Everything is in design units (adult 44), y up from the ground, x to the viewer's right facing the viewer, z forward.
 // Poses: 0 idle, 1 step A (the near leg forward), 2 passing A (the far leg swings through), 3 step B, 4 passing B, 5 drink (the near forearm raises a bottle or glass).
-import { Cell, ci, mixc, shade, lumi, hs, tonesOf } from './raster.js';
+import { ci, mixc, shade, lumi, hs } from './raster.js';
+import fallbackProfile from './fallback-profile.json' with { type: 'json' };
 
 const rad = Math.PI / 180, SK = 1, HR = 2, HD = 3;   // tone styles: skin, hair, hard
-const SOLE_DARK = 0x2a2624;
-export const HK = 1.45, LK = 0.58, TK = 0.64;   // chibi proportions: the head (drawn in head units, then scaled by HK), the legs and the torso of the old 44 unit design shrink or grow by these
+const { scale, poses, stride } = fallbackProfile.raster;
+export const { head: HK, leg: LK, torso: TK } = scale;
+const { idle: IDLE, walking, chair, seated } = poses;
 
-// ---------- the walk cycle: thigh pitch, knee bend, arm pitch (degrees, forward positive) for the near (x+) and far (x-) side ----------
-const WALK = [
-  null,
-  { l: [26, 3], r: [-20, 16], al: -24, ar: 26 },
-  { l: [-3, 0], r: [14, 52], al: -6, ar: 6 },
-  { l: [-20, 16], r: [26, 3], al: 26, ar: -24 },
-  { l: [14, 52], r: [-3, 0], al: 6, ar: -6 }];
 const lerpPose = (a, b, t) => ({ l: [a.l[0] + (b.l[0] - a.l[0]) * t, a.l[1] + (b.l[1] - a.l[1]) * t], r: [a.r[0] + (b.r[0] - a.r[0]) * t, a.r[1] + (b.r[1] - a.r[1]) * t], al: a.al + (b.al - a.al) * t, ar: a.ar + (b.ar - a.ar) * t });
-const IDLE = { l: [0, 0], r: [0, 0], al: 3, ar: -3 };
 
 const D = (v, d) => v === undefined ? d : v;
 
@@ -33,7 +27,16 @@ function headKnots(f, hh, grow, yLo = -1e9, yHi = 1e9) {
   }
   return out.filter(k => k[0] >= yLo && k[0] <= yHi);
 }
-const halfW = (f, hh, y) => { const k = headKnots(f, hh, 0); for (let i = 1; i < k.length; i++) if (y <= k[i][0]) { const t = (y - k[i - 1][0]) / (k[i][0] - k[i - 1][0]); return k[i - 1][1] + (k[i][1] - k[i - 1][1]) * t; } return 0.5; };
+function halfWidth(knots, y) {
+  for (let i = 1; i < knots.length; i++) {
+    const [high, width] = knots[i];
+    if (!(y <= high)) continue;
+    const [low, base] = knots[i - 1];
+    return base + (width - base) * ((y - low) / (high - low));
+  }
+  return 0.5;
+}
+const placeHead = (knots, y, z, depth = 0) => knots.map(k => [k[0] + y, k[1], k[2] + depth, k[3], k[4] + z]);
 
 function faceDeco(sp, f, hy, hz, S, skin) {
   const hh = sp.hhU, ey = f.eyeY - 0.35, eg = f.eyeGap, m = 1 / S;
@@ -87,13 +90,13 @@ function faceDeco(sp, f, hy, hz, S, skin) {
 }
 
 // hair: a list of drawing steps on top of the head; hy/hz the head centre. The cap is the head profile grown a little and clipped by a hairline
-function drawHair(c, sp, f, hy, hz, S) {
+function drawHair(c, sp, f, hy, hz) {
   const st = sp.hairStyle, col = sp.hair, hh = sp.hhU, fw = f.fw;
   if (st === 'bald' || (sp.hat && (sp.hat.type === 'scarf' || sp.hat.type === 'helmet' || sp.hat.type === 'hood' || sp.hat.type === 'beanie'))) return;
   const hc = ci(col), o = { col: hc, style: HR, part: 6 };
-  const cap = (grow, hl, side, nape, xo, extra) => {
+  const cap = (grow, hl, side, nape, extra) => {
     grow *= 0.7;
-    const knots = headKnots(f, hh, grow, side - 1.6).map(k => [k[0] + hy, k[1], k[2], k[3], k[4] + hz]);
+    const knots = placeHead(headKnots(f, hh, grow, side - 1.6), hy, hz);
     knots.push([hy + hh / 2 + grow * 0.6, 0.4, 0.5, 0, hz - 0.45]);
     c.sweep(knots, { ...o, bias: 0.1, deco: (mx, my, mz) => {
       const x = mx, y = my - hy, z = mz - hz, ax = x < 0 ? -x : x;
@@ -116,7 +119,7 @@ function drawHair(c, sp, f, hy, hz, S) {
     cap(0.4, 3.1, 0.6, -3.2);
     c.blob(0.0, top - 0.25, hz + 0.4, fw * 0.82, 0.8, 3.5, { ...o, bias: 0.08 });
   } else if (st === 'curlylong') {   // shoulder-length waves with curled ends, parted, falling past the ears
-    cap(0.5, 2.2, 0.1, -1.0, 0, (x, z) => (x > 0.3 ? 0.4 : -0.4));
+    cap(0.5, 2.2, 0.1, -1.0, x => (x > 0.3 ? 0.4 : -0.4));
     const bottom = hy - hh / 2 - 3.6;
     c.sweep([[hy + 1.5, fw + 0.6, 2.2, 0, hz - fw * 0.8], [hy - 1.5, fw + 0.8, 2.3, 0, hz - fw * 0.85], [bottom + 1.2, fw + 0.6, 1.8, 0, hz - fw * 0.85], [bottom, fw + 0.2, 1.2, 0, hz - fw * 0.9]], { ...o, part: 7 });
     for (const s of [-1, 1]) {
@@ -154,7 +157,7 @@ function drawHair(c, sp, f, hy, hz, S) {
       c.blob(x * (Math.abs(x) > fw * 0.82 ? 1.05 : 1), y, Math.abs(x) > fw * 0.9 ? hz - 0.4 : z, 1.35, 1.5, 1.4, { ...o, bias: (hs(i, 5) - 0.5) * 0.25, part: 6 });
     }
   } else if (st === 'monk') {   // bald on top, grey ring over the ears and the back
-    c.sweep(headKnots(f, hh, 0.35, -2.4, 0.9).map(k => [k[0] + hy, k[1], k[2], k[3], k[4] + hz]), { ...o, deco: (mx, my, mz) => (mz - hz > 0.5 ? -2 : -1) });
+    c.sweep(placeHead(headKnots(f, hh, 0.35, -2.4, 0.9), hy, hz), { ...o, deco: (mx, my, mz) => (mz - hz > 0.5 ? -2 : -1) });
   }
 }
 
@@ -177,11 +180,11 @@ function drawHat(c, sp, f, hy, hz) {
       c.blob(0, top - 0.9, hz - (back ? 0 : 0), 0.6, 0.45, 0.6, { ...o, col: col2, part: 11 }); break;
     }
     case 'hood': {
-      const k = headKnots(f, hh, 0.85, -hh / 2 + 0.6).map(q => [q[0] + hy, q[1], q[2] + 0.2, q[3], q[4] + hz]); k.push([hy + hh / 2 + 0.7, 0.4, 0.5, 0, hz - 0.45]);
+      const k = placeHead(headKnots(f, hh, 0.85, -hh / 2 + 0.6), hy, hz, 0.2); k.push([hy + hh / 2 + 0.7, 0.4, 0.5, 0, hz - 0.45]);
       c.sweep(k, { ...o, deco: (mx, my, mz) => { const x = mx, y = my - hy, z = mz - hz, ax = x < 0 ? -x : x; if (z > 0.8 && ax < fw * 0.9 && y < hh * 0.5 - 0.7) return -2; return -1; } }); break;
     }
     case 'scarf': {   // a headscarf, knotted under the chin
-      const k = headKnots(f, hh, 0.3, -hh / 2 + 0.3).map(q => [q[0] + hy, q[1], q[2] + 0.1, q[3], q[4] + hz]); k.push([hy + hh / 2 + 0.3, 1.2, 1.4, 0, hz - 0.45]);
+      const k = placeHead(headKnots(f, hh, 0.3, -hh / 2 + 0.3), hy, hz, 0.1); k.push([hy + hh / 2 + 0.3, 1.2, 1.4, 0, hz - 0.45]);
       c.sweep(k, { ...o, deco: (mx, my, mz) => {
         const x = mx, y = my - hy, z = mz - hz, ax = x < 0 ? -x : x;
         if (z > 0.3 && (ax / (fw * 0.94)) ** 2 + ((y + 0.3) / (hh * 0.5)) ** 2 < 1) return -2;
@@ -199,13 +202,13 @@ function pitchDir(p, side, ab) { const r = p * rad; return [side * Math.sin(ab *
 export function drawCharacter(c, sp, pose) {
   const S = c.S, f = sp.face, run = !!sp.run, bounce = !!sp.bounce;
   const leg = D(sp.leg, 19) * LK, tor = D(sp.tor, 14) * TK, hh = sp.hhU, tw = D(sp.tw, 12), stoop = D(sp.stoop, 0);
-  const skin = ci(sp.skin), skT = tonesOf(skin, SK), top = ci(sp.top), B = sp.bottom, isRobe = B.type === 'robe', isSkirt = B.type === 'skirt', isShorts = B.type === 'shorts';
+  const skin = ci(sp.skin), top = ci(sp.top), B = sp.bottom, isRobe = B.type === 'robe', isSkirt = B.type === 'skirt', isShorts = B.type === 'shorts';
   const legCol = isRobe ? ci(B.col) : isSkirt ? ci(sp.legCol || sp.skin) : isShorts ? skin : ci(B.col), shoeC = ci(sp.shoes), sleeveLong = sp.sleeve !== 'short', fem = !!sp.fem;
-  const AMP = run ? 1.75 : bounce ? 0.85 : sp.slow ? 0.7 : 1;
-  let wp = pose === 0 || pose === 5 ? IDLE : WALK[pose];
-  if (sp.chair) wp = { l: [86, 86], r: [86, 86], al: 20, ar: 20 };
+  const AMP = run ? stride.running : bounce ? stride.bouncing : sp.slow ? stride.slow : 1;
+  let wp = pose === 0 || pose === 5 ? IDLE : walking[pose - 1];
+  if (sp.chair) wp = chair;
   const sit = pose === 6 || pose === 7;   // on the ground, knees up
-  if (sit) wp = { l: [100, 50], r: [113, 57], al: 12, ar: 12 };
+  if (sit) wp = seated;
   if (AMP !== 1 && wp !== IDLE) wp = lerpPose(IDLE, wp, AMP);
   // leg FK
   const hipJ = leg - 1, Lt = (hipJ - 2.1) * 0.5, Ls = (hipJ - 2.1) * 0.5, hx = 3.0 + (fem ? 0.1 : 0);
@@ -220,17 +223,13 @@ export function drawCharacter(c, sp, pose) {
   const reach = Math.min(ank[0][1], ank[1][1]);
   const bob = (pose === 2 || pose === 4) && !sp.chair ? (run ? 0.9 : 0.35) : 0, hipY = 2.1 - reach + bob + (sp.chair ? 2.4 : 0);   // the lowest ankle stands on the ground
   const shY = hipY + tor - 1, zl = y => stoop * 0.5 * Math.max(0, (y - hipY) / tor) * 3.2 + (run ? 0.35 * Math.max(0, y - hipY) / 3 : 0);   // forward lean
-  const part = n => n;
 
   // ----- legs
-  const legParts = [];
   for (const i of [1, 0]) {   // far leg first
     const side = i === 0 ? 1 : -1, h = [side * hx, hipY, 0], k = [kne[i][0], hipY + kne[i][1], kne[i][2]], a = [ank[i][0], hipY + ank[i][1], ank[i][2]];
-    const tn = B.type === 'trousers' ? tonesOf(legCol, 0) : null;
-    const dec = isShorts || (B.type === 'trousers' && (B.stripe || B.jeans || true)) ? (mx, my) => {
-      if (B.stripe && ((side > 0) === (mx - side * hx > 0.4))) { const o = Math.abs(mx - side * hx); if (o > 1.3 && o < 2.2) return ci(B.stripe); }
-      if (B.type === 'trousers' && (hs((my * 2) | 0, 3) < 0 && 0)) return -1;
-      return -1;
+    const dec = B.stripe && (isShorts || B.type === 'trousers') ? mx => {
+      const offset = mx - side * hx, d = Math.abs(offset);
+      return (side > 0) === (offset > 0.4) && d > 1.3 && d < 2.2 ? ci(B.stripe) : -1;
     } : undefined;
     limb(c, h, k, 3.3, 2.8, 3.2, 2.8, legCol, { part: 20 + i * 2, style: isShorts ? SK : 0, deco: dec, cut: isShorts ? { at: 0.5 + (B.len || 8) * 0.07, col: ci(B.col) } : null, fold: B.type === 'trousers' });
     limb(c, k, a, 2.9, 2.2, 2.8, 2.2, legCol, { part: 21 + i * 2, style: isShorts ? SK : 0, fold: B.type === 'trousers', cuff: B.type === 'trousers', ripped: B.ripped ? skin : -1, skin: B.ripped ? sp.skin : undefined });
@@ -238,8 +237,8 @@ export function drawCharacter(c, sp, pose) {
     if (sp.boots) limb(c, [a[0], a[1] + 3.2, a[2] - 0.2], a, 3.0, 2.7, 3.0, 2.7, ci(sp.boots), { part: 24 });
 
     // shoe
-    const sx = a[0], sy = a[1] - 2.1, sz = a[2], big = i === 0 ? 1 : 0;
-    const stC = tonesOf(shoeC, HD), light = lumi(shoeC) > 0.6, sole = light ? 0xc9c4b8 : mixc(shoeC, '#000000', 0.55);
+    const sx = a[0], sy = a[1] - 2.1, sz = a[2];
+    const sole = lumi(shoeC) > 0.6 ? 0xc9c4b8 : mixc(shoeC, '#000000', 0.55);
     c.sweep([[sy, 2.1, 3.2, sx, sz + 1.7], [sy + 1.0, 2.6, 3.9, sx, sz + 1.7], [sy + 2.6, 2.4, 3.2, sx, sz + 1.2], [sy + 3.7, 2.3, 2.3, sx, sz + 0.2]],
       { col: shoeC, style: HD, part: 25 + i, deco: (mx, my, mz) => my < sy + 0.95 ? sole : (my > sy + 1.6 && mz > sz + 2.2 + 0.0 && my < sy + 2.5 && (Math.floor(mz * 2.5) & 1)) ? shade(shoeC, 1.35) : -1 });
   }
@@ -256,11 +255,12 @@ export function drawCharacter(c, sp, pose) {
   const tcol = sp.vest && c.dir === 1 ? ci(sp.vest) : top, torsoOpt = { col: tcol, part: 15 };
   const hemY = sp.belt || isSkirt || isRobe ? hipY + 1 : hipY - D(sp.hem, 2.4);
   const bandolier = sp.bandolier ? ci(sp.bandolier) : -1, chain = sp.chain ? ci(sp.chain) : -1, tie = sp.tie ? ci(sp.tie) : -1, shirt = sp.shirt ? ci(sp.shirt) : -1, trim = sp.trim ? ci(sp.trim) : -1;
-  const collarC = sp.collar ? ci(sp.collar) : -1, zip = sp.zip, apron = sp.apron ? ci(sp.apron) : -1, vest = sp.vest ? ci(sp.vest) : -1, belt = sp.belt ? ci(sp.belt) : -1, stain = sp.stain ? ci(sp.stain) : -1;
-  const printC = sp.print ? ci(sp.print.col) : -1, tb = tonesOf(tcol, 0);
-  const frontV = c.dir === 0;
-  const torsoDeco = (mx, my, mz, dot) => {
-    const y = my - hipY, xx = mx - 0, ax = xx < 0 ? -xx : xx, front = (c.dir === 0 && mz > 0) || (c.dir === 2 && mz > 1.5 && ax < 3);
+  // A boolean selects the collared shirt style. It uses the shirt color unless a separate color is authored.
+  const collarC = sp.collar === true ? top : sp.collar ? ci(sp.collar) : -1;
+  const zip = sp.zip, apron = sp.apron ? ci(sp.apron) : -1, vest = sp.vest ? ci(sp.vest) : -1, belt = sp.belt ? ci(sp.belt) : -1, stain = sp.stain ? ci(sp.stain) : -1;
+  const printC = sp.print ? ci(sp.print.col) : -1;
+  const torsoDeco = (mx, my, mz) => {
+    const y = my - hipY, xx = mx - 0, ax = xx < 0 ? -xx : xx;
     if (belt !== -1 && y < 1.8 && y > 0.2) return belt;
     if (c.dir === 0 || c.dir === 2) {
       if (mz > 0) {
@@ -299,7 +299,6 @@ export function drawCharacter(c, sp, pose) {
     c.sweep([[neckY - 0.5, 3.0, 2.8, 0, zl(neckY)], [neckY + 1.5, 2.6, 2.5, 0, zl(neckY + 1)]], { col: s1, part: 19, deco: (mx, my) => ((Math.floor(my * 1.4) & 1) ? s2 : -1) });
     c.sweep([[hipY + tor * 0.45, 0.8, 0.45, 0.2, dep + 0.8 + zl(hipY + 8)], [shY - 0.3, 1.25, 0.5, 0.2, dep + 0.8 + zl(shY)]], { col: s1, part: 19, deco: (mx, my) => ((Math.floor(my * 1.4) & 1) ? s2 : -1) });
   }
-  if (sp.headphones && 0) { /* below, with the head */ }
 
   // ----- arms
   const aw = tw * 0.36 + 1.7, sY = shY - 1.0, Lu = tor * 0.46, Lf = tor * 0.44;
@@ -317,45 +316,45 @@ export function drawCharacter(c, sp, pose) {
     const [p1, elb] = armPose(side), ab = 9, s0 = [side * aw, sY, zl(sY) + (c.dir === 2 ? 0 : 0)];
     const d1 = pitchDir(p1, side, ab), el = [s0[0] + d1[0] * Lu, s0[1] + d1[1] * Lu, s0[2] + d1[2] * Lu];
     const d2 = pitchDir(p1 + elb, side, ab * 0.5), wr = [el[0] + d2[0] * Lf, el[1] + d2[1] * Lf, el[2] + d2[2] * Lf];
-    const sleeveEnd = sleeveLong ? 1.0 : 0.46, sc = ci(sp.sleeveCol || sp.top);
+    const sc = ci(sp.sleeveCol || sp.top);
     const tattoo = sp.tattoo ? ci(sp.tattoo) : -1, braceletC = sp.bracelet;
-    const sOpt = { part: side > 0 ? 30 : 32, deco: null };
+    const armPart = side > 0 ? 30 : 32;
     // upper arm: sleeve (or skin)
-    limb(c, s0, el, 2.4, 2.15, 2.4, 2.15, sleeveEnd > 0.9 || true ? sc : skin, { part: sOpt.part, style: sp.sleeve === 'none' ? SK : 0, tattooSleeve: sp.sleeveTattoo && sp.sleeve === 'short' ? tattoo : -1, skinFrom: sp.sleeve === 'short' ? 0.5 : sp.sleeve === 'none' ? 0 : 1.1, skin, stripe: sp.sleeveStripe ? ci(sp.sleeveStripe) : -1, side, trimC: trim });
+    limb(c, s0, el, 2.4, 2.15, 2.4, 2.15, sc, { part: armPart, style: sp.sleeve === 'none' ? SK : 0, tattooSleeve: sp.sleeveTattoo && sp.sleeve === 'short' ? tattoo : -1, skinFrom: sp.sleeve === 'short' ? 0.5 : sp.sleeve === 'none' ? 0 : 1.1, skin, stripe: sp.sleeveStripe ? ci(sp.sleeveStripe) : -1, side, trimC: trim });
     // forearm
-    limb(c, el, wr, 2.1, 1.8, 2.1, 1.8, sleeveLong && sp.sleeve !== 'none' ? sc : skin, { part: sOpt.part + 1, style: sleeveLong && sp.sleeve !== 'none' ? 0 : SK, skinFrom: sleeveLong ? 0.8 : 0, skin, tattooSleeve: tattoo !== -1 && sp.tattooForearm ? tattoo : -1, stripe: sp.sleeveStripe ? ci(sp.sleeveStripe) : -1, side, cuff: sleeveLong, braceletC });
+    limb(c, el, wr, 2.1, 1.8, 2.1, 1.8, sleeveLong && sp.sleeve !== 'none' ? sc : skin, { part: armPart + 1, style: sleeveLong && sp.sleeve !== 'none' ? 0 : SK, skinFrom: sleeveLong ? 0.8 : 0, skin, tattooSleeve: tattoo !== -1 && sp.tattooForearm ? tattoo : -1, stripe: sp.sleeveStripe ? ci(sp.sleeveStripe) : -1, side, cuff: sleeveLong, braceletC });
     hands[side > 0 ? 0 : 1] = { wr, d: d2 };
-    c.blob(wr[0], wr[1] - 1.1, wr[2] + 0.3, 2.0, 2.1, 1.9, { col: skin, style: SK, part: sOpt.part + 1 });
-    if (sp.ring && side > 0) c.blob(wr[0], wr[1] - 2.0, wr[2] + 0.4, 2.0, 0.35, 1.95, { col: ci('#e8d48a'), style: HD, part: sOpt.part + 1 });
+    c.blob(wr[0], wr[1] - 1.1, wr[2] + 0.3, 2.0, 2.1, 1.9, { col: skin, style: SK, part: armPart + 1 });
+    if (sp.ring && side > 0) c.blob(wr[0], wr[1] - 2.0, wr[2] + 0.4, 2.0, 0.35, 1.95, { col: ci('#e8d48a'), style: HD, part: armPart + 1 });
     // shoulder cap hides the seam
-    c.blob(s0[0] * 0.97, sY - 0.1, s0[2], 2.35, 2.1, 2.35, { col: sleeveLong || sp.sleeve === 'short' ? sc : skin, style: sleeveLong || sp.sleeve === 'short' ? 0 : SK, part: sOpt.part });
+    c.blob(s0[0] * 0.97, sY - 0.1, s0[2], 2.35, 2.1, 2.35, { col: sleeveLong || sp.sleeve === 'short' ? sc : skin, style: sleeveLong || sp.sleeve === 'short' ? 0 : SK, part: armPart });
   }
   // ----- carried things and extras
   carried(c, sp, hands, hipY, tor, pose, fem, run);
   // ----- head
   const headYr = neckY + 0.5 + hh * HK / 2, hzr = zl(headYr) + 0.4 + (stoop ? 1.0 : 0);
   c.ms = HK; const headY = headYr / HK, hz = hzr / HK, SH = S * HK;   // from here on everything is drawn in head units and scaled up
-  const hk = headKnots(f, hh, 0).map(k => [k[0] + headY, k[1], k[2], k[3], k[4] + hz]);
-  c.sweep(hk, { col: skin, style: SK, part: 40, bias: 0.22, deco: faceDeco(sp, f, headY, hz, SH, skin) });
+  const profile = headKnots(f, hh, 0);
+  c.sweep(placeHead(profile, headY, hz), { col: skin, style: SK, part: 40, bias: 0.22, deco: faceDeco(sp, f, headY, hz, SH, skin) });
   // ears
-  const eaY = headY - 0.35, earW = f.earSize;
-  for (const s of [-1, 1]) c.blob(s * (halfW(f, hh, -0.35) - 0.1 + 0.1), eaY, hz - 0.5, 0.4 + f.earOut * 0.35, 1.0 * earW, 0.8 * earW, { col: skin, style: SK, part: 41 });
+  const eaY = headY - 0.35, earW = f.earSize, earX = halfWidth(profile, -0.35);
+  for (const s of [-1, 1]) c.blob(s * (earX - 0.1 + 0.1), eaY, hz - 0.5, 0.4 + f.earOut * 0.35, 1.0 * earW, 0.8 * earW, { col: skin, style: SK, part: 41 });
   // nose: a wedge on the face
-  const nz = hz - 0.45 + (halfW(f, hh, -1.3) * 1.08 + 0.45) - 0.3, nY = headY - 1.0 + f.noseY;
+  const nz = hz - 0.45 + (halfWidth(profile, -1.3) * 1.08 + 0.45) - 0.3, nY = headY - 1.0 + f.noseY;
   c.blob(0, nY + 0.15, nz, 0.5 * f.noseW + 0.12, 0.8, 0.45 + f.noseLen * 0.5, { col: skin, style: SK, part: 42, bias: 0.04 });
   c.blob(0, nY - 0.35, nz + f.noseLen * 0.3, 0.62 * f.noseW + 0.1, 0.45, 0.45 + f.noseLen * 0.2, { col: skin, style: SK, part: 42 });
   // beard
-  drawBeard(c, sp, f, headY, hz, hh, SH);
+  drawBeard(c, sp, f, headY, hz, hh, SH, profile);
   // glasses
-  if (sp.glasses) drawGlasses(c, sp, f, headY, hz, SH);
-  drawHair(c, { ...sp, hhU: hh }, f, headY, hz, SH);
+  if (sp.glasses) drawGlasses(c, sp, f, headY, hz, SH, profile);
+  drawHair(c, sp, f, headY, hz);
   drawHat(c, sp, f, headY, hz);
   if (sp.headphones) {
-    const hp = ci(sp.headphones), hw2 = halfW(f, hh, 0) + 0.6;
+    const hp = ci(sp.headphones), hw2 = halfWidth(profile, 0) + 0.6;
     for (const s of [-1, 1]) c.blob(s * (hw2 + 0.3), headY - 0.2, hz - 0.5, 0.9, 2.0, 1.8, { col: hp, style: HD, part: 43 });
     c.sweep([[headY + hh / 2 + 0.3, hw2 + 0.1, 0.5, 0, hz - 0.5], [headY + 1.5, hw2 + 0.9, 0.5, 0, hz - 0.5]], { col: 0x1a1a1e, part: 43 });
   }
-  if (sp.earring) for (const s of [-1, 1]) c.blob(s * (halfW(f, hh, -0.35) + 0.6), eaY - 1.3, hz - 0.3, 0.3, 0.7, 0.3, { col: ci('#d8d8e0'), style: HD, part: 44 });
+  if (sp.earring) for (const s of [-1, 1]) c.blob(s * (earX + 0.6), eaY - 1.3, hz - 0.3, 0.3, 0.7, 0.3, { col: ci('#d8d8e0'), style: HD, part: 44 });
   c.ms = 1;
 }
 
@@ -408,12 +407,11 @@ function limb(c, a, b, ra0, ra1, rb0, rb1, col, o) {
   }
 }
 
-function drawBeard(c, sp, f, hy, hz, hh, S) {
+function drawBeard(c, sp, f, hy, hz, hh, S, profile) {
   const b = f.beard; if (!b) return;
   const bc = ci(f.beardCol || sp.hair), fw = f.fw, mY = hy - 2.75 + f.mouthY, mw = f.mouthW / 2, o = { col: bc, style: HR, part: 45 };
-  const prof = headKnots(f, hh, 0.32, -hh / 2 - 0.05, hy * 0 + 0.4).map(k => [k[0] + hy, k[1], k[2], k[3], k[4] + hz]);
   if (b === 'full' || b === 'goatee' || b === 'chinstrap') {
-    c.sweep(prof, { ...o, deco: (mx, my, mz) => {
+    c.sweep(placeHead(headKnots(f, hh, 0.32, -hh / 2 - 0.05, 0.4), hy, hz), { ...o, deco: (mx, my, mz) => {
       const x = mx, y = my - hy, z = mz - hz, ax = x < 0 ? -x : x;
       if (z < -1.0) return -2;
       if (b === 'goatee' && !(ax < 1.5 && y < -2.1 && z > 0.5)) return -2;
@@ -425,13 +423,13 @@ function drawBeard(c, sp, f, hy, hz, hh, S) {
       return -1;
     } });
   }
-  if (b === 'moustache' || b === 'full' || b === 'goatee') c.blob(0, mY + 0.95, hz + halfW(f, hh, -2.0) * 1.08 + 0.1 - 0.15, Math.min(mw + 0.3, 1.9), 0.5, 0.65, { ...o, bias: -0.05 });
+  if (b === 'moustache' || b === 'full' || b === 'goatee') c.blob(0, mY + 0.95, hz + halfWidth(profile, -2.0) * 1.08 + 0.1 - 0.15, Math.min(mw + 0.3, 1.9), 0.5, 0.65, { ...o, bias: -0.05 });
 }
 
-function drawGlasses(c, sp, f, hy, hz, S) {
+function drawGlasses(c, sp, f, hy, hz, S, profile) {
   const g = sp.glasses, fr = ci(g.frame || '#18161a'), eg = f.eyeGap, ey = hy + f.eyeY - 0.35 + 0.05, m = 1 / S;
   const big = g.style === 'big', round = g.style === 'round', lw = (g.w || (big ? 1.75 : round ? 1.55 : 1.62)) * (0.9 + f.eyeSize * 0.1), lh = g.h || (big ? 1.7 : round ? 1.65 : 1.35), rim = Math.max((g.rim || 0.4) * 0.7, m * 1.05), n = round ? 2 : 4;
-  const zf = hz - 0.45 + halfW(f, sp.hhU, f.eyeY - 0.35) * 1.08 + 0.45 + 0.35;
+  const zf = hz - 0.45 + halfWidth(profile, f.eyeY - 0.35) * 1.08 + 0.45 + 0.35;
   const tort = g.tortoise, tcol = ci(g.tcol || '#9a5a24'), tdark = ci('#2a1a14');
   // the outline of a lens: an ellipse for round frames, a rectangle with rounded corners for the others
   const outline = x0 => { const k = [], N = round || big ? 12 : 8; for (let i = 0; i <= N; i++) { const t = -1 + 2 * i / N, e = round ? Math.sqrt(Math.max(0, 1 - t * t)) : big ? Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(t), 3))) : 1 - 0.3 * Math.pow(Math.max(0, (Math.abs(t) - 0.62) / 0.38), 2); k.push([ey + t * lh, Math.max(0.2, lw * e), 0.35, x0, zf]); } return k; };

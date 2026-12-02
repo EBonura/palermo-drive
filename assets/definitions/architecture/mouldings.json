@@ -1,0 +1,90 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "moulding-cuto-cornice",
+    "category": "component",
+    "generator": "moulding",
+    "dependencies": ["architecture-flat"],
+    "profile": {
+      "width": 62.16487675046397,
+      "sections": [
+        {"material":"architecture-flat","bottom":19,"top":19.55,"back":0,"front":0.32,"tint":"#d3c7a6"},
+        {"material":"architecture-flat","bottom":19.55,"top":20.05,"back":0,"front":0.9,"tint":"#cfc3a1"},
+        {"material":"architecture-flat","bottom":20.05,"top":20.6,"back":0,"front":1.15,"tint":"#d6caa9"},
+        {"material":"architecture-flat","bottom":20.6,"top":20.85,"back":0.18,"front":0.7,"tint":"#cfc3a1"}
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "moulding-poste-entablature",
+    "category": "component",
+    "generator": "moulding",
+    "dependencies": ["architecture-flat"],
+    "profile": {
+      "width": 44.4,
+      "sections": [
+        {"material":"architecture-flat","extend":0.15,"bottom":21.5,"top":21.700000000000003,"back":-7,"front":0.45,"tint":"#dadcda","noAo":true},
+        {"material":"architecture-flat","extend":0.1,"bottom":24.3,"top":26.75,"back":-7,"front":0.6,"tint":"#dcdedc","noAo":true},
+        {"material":"architecture-flat","extend":0.1,"bottom":23.9,"top":24.3,"back":-7,"front":0.3,"tint":"#8b8a86","noAo":true}
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "moulding-dato-cornice",
+    "category": "component",
+    "generator": "moulding",
+    "dependencies": ["architecture-flat"],
+    "profile": {
+      "width": 16.9,
+      "sections": [
+        {"material":"architecture-flat","bottom":5.95,"top":6.4,"back":0,"front":0.17,"tint":"#cbbd9f","noAo":true},
+        {"material":"architecture-flat","extend":0.05,"bottom":19.68,"top":19.86,"back":0,"front":0.55,"tint":"#d3a456","noAo":true},
+        {"material":"architecture-flat","extend":0.05,"bottom":19.86,"top":20.18,"back":-0.25,"front":0.68,"tint":"#c49048","noAo":true}
+      ],
+      "brackets": {"material":"architecture-flat","start":0.25,"endInset":0.2,"spacing":0.9,"bottom":19.05,"width":0.22,"height":0.64,"depth":0.46,"tint":"#caa05c","noAo":true}
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "moulding-ziino-cornice",
+    "category": "component",
+    "generator": "moulding",
+    "dependencies": ["architecture-flat"],
+    "profile": {
+      "width": 24.7,
+      "sections": [
+        {"material":"architecture-flat","bottom":19.4,"top":19.9,"back":0,"front":0.2,"followFacade":true,"tint":"#efdcae","noAo":true},
+        {"material":"architecture-flat","extend":0.05,"bottom":20.25,"top":21,"back":-0.2,"front":0.62,"followFacade":true,"tint":"#dfc890","noAo":true}
+      ],
+      "brackets": {"material":"architecture-flat","start":0.3,"endInset":0.2,"spacing":0.95,"bottom":19.8,"width":0.24,"height":0.46,"depth":0.5,"followFacade":true,"tint":"#d9c18a","noAo":true}
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "moulding-branciforte-cornice",
+    "category": "component",
+    "generator": "moulding",
+    "dependencies": ["architecture-flat"],
+    "profile": {
+      "width": 52.5,
+      "sections": [
+        {"material":"architecture-flat","bottom":15.15,"top":15.55,"back":0,"front":0.2,"tint":"#cb9a45","noAo":true},
+        {"material":"architecture-flat","extend":0.05,"bottom":15.62,"top":16.12,"back":-0.2,"front":0.52,"tint":"#d3a652","noAo":true}
+      ],
+      "brackets": {"material":"architecture-flat","start":0.2,"endInset":0.2,"spacing":0.75,"bottom":15.3,"width":0.3,"height":0.34,"depth":0.42,"tint":"#e0b866","noAo":true}
+    },
+    "variants": {
+      "side": {
+        "profile": {
+          "width": 20,
+          "sections": [
+            {"material":"architecture-flat","bottom":15.15,"top":15.55,"back":-0.05,"front":0.16,"tint":"#cb9a45","noAo":true},
+            {"material":"architecture-flat","extend":0.1,"bottom":15.55,"top":16.12,"back":-0.2,"front":0.34,"tint":"#d3a652","noAo":true}
+          ]
+        }
+      }
+    }
+  }
+]

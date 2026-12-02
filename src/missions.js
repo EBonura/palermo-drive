@@ -2,10 +2,10 @@
 // Monte Pellegrino and the night gags of src/missions-night.js. Owned by the missions work.
 //
 // There are no modes any more. Events start when people call the lapa: a character waves and shouts from the kerb (src/event-calls.js); stop next
-// to them to accept. Every event place is a slot built from src/event-places.js (lat/lon, owner-editable) and src/event-routes.js (baked by
+// to them to accept. Every event place is a slot built from assets/missions/event-places.json (lat/lon, owner-editable) and assets/missions/event-routes.json (baked by
 // assets/missions/snap-places.mjs: road points, taxi routes, hunt items, race tracks).
 //   fares (src/event-fares.js)  tourists in the centro, regular taxi rides, "a pulle" (Viale Diana, the old A Favorita), urgent long runs; timer + tip
-//   food (src/event-food.js)    "Benny ha perso le sue pizzette": hunt the items close by, bring them back; one event type for many places
+//   food (src/event-hunts.js)   "Benny ha perso le sue pizzette": hunt the items close by, bring them back; one event type for many places
 //   races (src/races.js)        sprint and lap races with a grid start, plus the night Corse clandestine
 // The overlay is src/event-hud.js (top centre). Screen changes go through src/transition.js.
 //
@@ -17,20 +17,21 @@
 //   stand(id) -> [x, z, th]: the same spot, the caller there, but nothing starts: the big map (src/ui.js) asks first, ready(id) is the yes. arrive(): any other jump from the map, a caller next to it does not accept either
 //   env: { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, shout, game, vehicle, pedestrians, traffic, mapMarkers, mapRoute, world, placeAt, proj }
 // Test links: ?event=food:benny | fare:qc | urgent:u-stadio | race:olimpo | penna:massimo puts the lapa at that event (add &auto to accept at once; race:corse forces night).
-// Speech uses env.shout (src/shouts.js). Lines live in assets/missions/lines.js (review copy: lines.md).
+// Speech uses env.shout (src/shouts.js). Lines live in assets/missions/lines.json (review copy: lines.md).
+import { createFoodVendorBuilder } from './food-vendors.js';
+import { randomBetween, randomChoice } from './rng.js';
+import { clamp } from './math.js';
 import { lifeFor } from './shouts.js';
 import * as THREE from 'three';
 import { SHARE } from './mat-share.js';
-import { DRIVER, VENDOR, VENDOR_SERVE, DESTS, VENDORS, STIGGHIOLA_FAR, POLLANCHE, GRANITA, FAVORITA } from '../assets/missions/lines.js';
-import { WORLD, hooks } from './core.js';
+import { hooks } from './core.js';
 import { createNightLife } from './missions-night.js';
 import { createEventHud } from './event-hud.js';
-import { createCalls, KIND_COLOR, JOBS } from './event-calls.js';
+import { createCalls, KIND_COLOR, JOBS, createMissionSlot } from './event-calls.js';
 import { createDirector } from './mission-director.js';
 import { createCallCard } from './call-card.js';
-import { loadJobs } from './jobs.js';
 import { createFares } from './event-fares.js';
-import { createFood } from './event-food.js';
+import { createFood } from './event-hunts.js';
 import { createRaces } from './races.js';
 import { createPubs } from './pubs.js';
 import { createFriendStops } from './friend-stops.js';
@@ -42,16 +43,31 @@ import { createDiscarica } from './discarica.js';
 import { createDumpEvents, DUMP_TITLE } from './event-dump.js';
 import { createPennaEvents, PENNA_TITLE, PENNA_COOL } from './event-penna.js';
 import { createAchievements } from './achievements.js';
-import { ITEMS, FOOD_PLACES, HUNT_PLACES, TAXI_DESTS, FARE_SPOTS, PULLE_DEST, URGENT, RACES, RAVE, HORNS, DUMP, PENNA } from './event-places.js';
-import { SNAP, ROUTES, HUNT, TRACKS } from './event-routes.js';
+import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { createGuide, GUIDE } from './route-guide.js';
 import { transition } from './transition.js';
 import { sfx } from './sfx.js';
+import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
+import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
+
+const { SNAP, ROUTES, HUNT, TRACKS } = eventRoutes;
+
+const { DRIVER, VENDOR, VENDOR_SERVE, DESTS, VENDORS, STIGGHIOLA_FAR, POLLANCHE, GRANITA, FAVORITA } = missionLinesData;
+const { ITEMS, FOOD_PLACES, HUNT_PLACES: huntPlaces, TAXI_DESTS, FARE_SPOTS, PULLE_DEST, URGENT, RACES, RAVE, HORNS, DUMP, PENNA } = eventPlacesData;
+const HUNT_PLACES = new Set(huntPlaces);
+
+// Jobs register independently after the director is available.
+const jobModules = [
+  () => import('./job-hit.js'),         // hit so many people
+  () => import('./job-quiet.js'),       // the quiet job, by night in the worst quarters
+  () => import('./job-delivery.js'),    // Tekkamancia deliveries
+  () => import('./job-roadworks.js'),   // streets closed for works
+  () => import('./job-pedalo.js'),      // the pedalò of Mondello
+  () => import('./job-festino.js'),     // the Festino di Santa Rosalia
+  () => import('./job-wanderer.js'),    // the Sicilian Wanderer: a drive for his video, and back to do it again
+];
 
 const TAU = Math.PI * 2;
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const rand = (a, b) => a + Math.random() * (b - a);
-const pick = a => a[(Math.random() * a.length) | 0];
 const eur = v => (v < 0 ? '−€ ' : '€ ') + Math.abs(v).toFixed(2).replace('.', ',');   // below zero (a wallet in debt, src/event-penna.js): a minus sign in front
 const PROG_KEY = 'palermoDrive.events.v1';
 
@@ -70,7 +86,6 @@ function build(env) {
   const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'it');
   const T = (it, en) => (lang() === 'en' ? en : it);
   const now = () => performance.now() / 1000;
-  const worldOn = () => WORLD || !!window.PALERMO_WORLD;                       // the whole-city tiles (Favorita, Monte Pellegrino) are streamed in
   const isNight = () => !!(pedestrians.night && pedestrians.night().night);   // day/night via the pedestrians module (game.time), daytime if unknown
 
 
@@ -210,7 +225,7 @@ function build(env) {
   }
 
   // ------------------------------------------------------------------------------------ guidance
-  // The route (a baked polyline from src/event-routes.js, or one worked out from the car's place, guide.to) is followed and, when the car
+  // The route (a baked polyline from assets/missions/event-routes.json, or one worked out from the car's place, guide.to) is followed and, when the car
   // strays, recalculated by src/route-guide.js. The big arrow over the lapa points GUIDE.AHEAD m ahead along it, so it turns with the streets,
   // and the minimap draws the part still to drive (mapRoute). Without a route the arrow points straight at the target.
   const guide = createGuide({ car, mapRoute, graph: () => traffic && traffic.graph });
@@ -286,46 +301,15 @@ function build(env) {
 
   // ------------------------------------------------------------------------------------ stigghiulari
   const vendors = [];
-  const V = { sign: null };
-  {
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160;
-    const g = cv.getContext('2d');
-    g.fillStyle = '#eadfc2'; g.fillRect(0, 0, 512, 160);
-    g.strokeStyle = '#b8322a'; g.lineWidth = 10; g.strokeRect(8, 8, 496, 144);
-    g.fillStyle = '#b8322a'; g.font = '700 96px "Arial Narrow", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('STIGGHIOLA', 256, 84);
-    g.fillStyle = '#2f6b49'; g.fillRect(40, 132, 432, 6);
-    V.sign = new THREE.CanvasTexture(cv); V.sign.colorSpace = THREE.SRGBColorSpace; V.sign.anisotropy = 4;
-  }
-  function signTexture(text, col, line) {
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160; const g = cv.getContext('2d');
-    g.fillStyle = '#eadfc2'; g.fillRect(0, 0, 512, 160); g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(8, 8, 496, 144);
-    g.fillStyle = col; g.font = '700 84px "Arial Narrow", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 84);
-    g.fillStyle = line; g.fillRect(40, 132, 432, 6);
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-  }
+  const vendorArt = createFoodVendorBuilder(), { glowTex } = vendorArt;
   const std = (c, r = 0.85, extra) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...extra });
-  const M = {
-    steel: std('#2a2624', 0.6, { metalness: 0.4 }), rust: std('#7a3b2a', 0.9), wood: std('#8a6a44', 0.9), pale: std('#d8c8a0', 0.9),
-    coal: new THREE.MeshBasicMaterial({ color: 0xff6a22 }), skewer: std('#6b4a2b', 0.9), pile: std('#6b4a2b', 0.9), green: std('#4f7a3a', 0.9), pole: std('#bdbab2', 0.5, { metalness: 0.5 }),
-    sign: new THREE.MeshBasicMaterial({ map: V.sign, toneMapped: false }), signCorn: new THREE.MeshBasicMaterial({ map: signTexture('POLLANCHE', '#a8680e', '#2f6b49'), toneMapped: false }), umbrella: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }),
-  };
-  const glowTex = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(255,200,110,1)'); gr.addColorStop(0.35, 'rgba(255,110,40,.55)'); gr.addColorStop(1, 'rgba(255,80,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  })();
-  const umbrellaGeo = (() => {
-    const g = new THREE.ConeGeometry(1.7, 0.55, 12, 1, true).toNonIndexed(), p = g.attributes.position, col = new Float32Array(p.count * 3), a = new THREE.Color('#e9e0c8'), b = new THREE.Color('#2f6b49');
-    for (let i = 0; i < p.count; i += 3) {
-      const cx = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, cz = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
-      const c = (Math.floor((Math.atan2(cz, cx) + Math.PI) / (TAU / 12)) % 2) ? a : b;
-      for (let k = 0; k < 3; k++) col.set([c.r, c.g, c.b], (i + k) * 3);
+  function registerVendorFootprint([x0, z0, x1, z1], toWorld) {
+    const corners = [toWorld(x0, z0), toWorld(x1, z0), toWorld(x1, z1), toWorld(x0, z1)];
+    for (let i = 0; i < 4; i++) {
+      const [ax, az] = corners[i], [bx, bz] = corners[(i + 1) % 4];
+      walls2d.addSeg([ax, az, bx, bz], ax, az, bx, bz);
     }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
-  })();
-  const box = (w, h, d, mat, x, y, z, parent, shadow = false) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = shadow; parent.add(m); return m; };
-  const cyl = (r, h, mat, x, y, z, parent, rz = 0, shadow = false) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 8), mat); m.position.set(x, y, z); m.rotation.z = rz; m.castShadow = shadow; parent.add(m); return m; };
+  }
 
   // A cart or a kiosk stands still: with a box in world space the street-canyon culling (src/engine-lean.js, userData.leanMover, as for the boats in src/sea.js) leaves it out
   // while the buildings hide it, instead of drawing its 17 or so parts from across the quarter. Padded, so a sprite or an opening shutter is always inside. Again when the ground under it settles.
@@ -340,42 +324,16 @@ function build(env) {
   }
   // kind 'pollanche': the same cart with corn cobs instead of skewers (Monte Pellegrino, whole-city tiles; see the pollanche block below)
   function buildVendorAt(o, pl, px, pz, theta, kind) {
-    const corn = kind === 'pollanche';
     const gy = groundAt(px, pz);
     const g = new THREE.Group(); g.position.set(px, gy, pz); g.rotation.y = theta; scene.add(g);
-    // brazier on legs (front = +x, the road side)
-    box(0.55, 0.28, 1.1, M.steel, 0, 0.9, 0, g, true);
-    for (const [lx, lz] of [[-0.22, -0.48], [0.22, -0.48], [-0.22, 0.48], [0.22, 0.48]]) cyl(0.03, 0.78, M.steel, lx, 0.39, lz, g);
-    const coal = box(0.46, 0.04, 1.0, M.coal, 0, 1.03, 0, g);
-    const NSK = corn ? 9 : 16, sk = new THREE.InstancedMesh(corn ? new THREE.CylinderGeometry(0.045, 0.04, 0.42, 7) : new THREE.CylinderGeometry(0.014, 0.014, 0.52, 5), M.skewer, NSK), m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)), col = new THREE.Color();
-    for (let i = 0; i < NSK; i++) {
-      m4.compose(new THREE.Vector3(0.0, corn ? 1.1 : 1.08, -0.46 + i * (corn ? 0.115 : 0.061)), q, new THREE.Vector3(1, 1, 1)); sk.setMatrixAt(i, m4);
-      sk.setColorAt(i, col.set(corn ? (i % 3 === 0 ? '#e2b92e' : i % 3 === 1 ? '#c98f22' : '#7a4a1e') : i % 3 === 0 ? '#4f7a3a' : i % 3 === 1 ? '#7a4a2a' : '#8a5a34'));
-    }
-    g.add(sk);
-    // counter on the road side with the sign and a pile of skewers
-    box(0.42, 0.05, 1.3, M.wood, 0.68, 0.86, 0, g, true);
-    for (const lz of [-0.55, 0.55]) { cyl(0.03, 0.84, M.wood, 0.5, 0.42, lz, g); cyl(0.03, 0.84, M.wood, 0.86, 0.42, lz, g); }
-    box(0.3, 0.07, 0.36, M.pale, 0.62, 0.92, -0.35, g); box(0.26, 0.05, 0.3, M.green, 0.66, 0.97, -0.3, g); box(0.2, 0.06, 0.4, M.pile, 0.7, 0.93, 0.3, g);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.36), corn ? M.signCorn : M.sign); sign.position.set(0.9, 0.62, 0); sign.rotation.y = Math.PI / 2; g.add(sign);
-    // umbrella
-    cyl(0.025, 2.3, M.pole, -0.15, 1.15, 0.0, g);
-    const um = new THREE.Mesh(umbrellaGeo, M.umbrella); um.position.set(0.05, 2.35, 0); um.castShadow = true; g.add(um);
-    // glowing coals
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.9, fog: false }));
-    glow.scale.set(2.0, 1.2, 1); glow.position.set(0, 1.15, 0); g.add(glow);
+    const { coal, glow } = vendorArt.buildGrill(g, kind === 'pollanche' ? 'pollanche' : 'stigghiola');
     // vendor
     const vx0 = Math.sin(theta + Math.PI / 2), vz0 = Math.cos(theta + Math.PI / 2);   // world direction of local +x
     const cid = pedestrians.spawnScripted(o.skin || 'vendor', px - vx0 * 0.95, pz - vz0 * 0.95);
     if (cid >= 0) pedestrians.face(cid, px + vx0, pz + vz0);
-    // collision: a small box around brazier and counter
-    {
-      const lx = [-0.4, 1.0], lz = [-0.7, 0.7], cs = Math.cos(theta), sS = Math.sin(theta);
-      const W = (a, b) => [px + a * cs + b * sS, pz - a * sS + b * cs];
-      const c = [W(lx[0], lz[0]), W(lx[1], lz[0]), W(lx[1], lz[1]), W(lx[0], lz[1])];
-      for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; walls2d.addSeg([a[0], a[1], b[0], b[1]], a[0], a[1], b[0], b[1]); }
-    }
-    const v = { o, pl, kind: kind || 'stigghiola', x: px, z: pz, gy, g, coal, glow, cid, cd: 0, ring: null, marker: null, shoutT: rand(2, 8), seed: Math.random() * 10 };
+    const cs = Math.cos(theta), sn = Math.sin(theta);
+    registerVendorFootprint(vendorArt.grillFootprint, (x, z) => [px + x * cs + z * sn, pz - x * sn + z * cs]);
+    const v = { o, pl, kind: kind || 'stigghiola', x: px, z: pz, gy, g, coal, glow, cid, cd: 0, ring: null, marker: null, shoutT: randomBetween(2, 8), seed: Math.random() * 10 };
     v.ring = makeBeacon('#ff9d2e', 4.5, { beam: false }); v.ring.set(px + vx0 * 1.7, pz + vz0 * 1.7); v.ring.show(true);
     v.sx = px + vx0 * 1.7; v.sz = pz + vz0 * 1.7;
     v.marker = o.marker || addMarker(px, pz, '#ff7a1a', 4, undefined, 'grill');
@@ -384,69 +342,22 @@ function build(env) {
   }
   for (const o of VENDORS) { try { vendors.push(buildVendor(o)); } catch (e) { console.warn('[missions] vendor', o.id, e); } }
 
-  // U Barettu (Mondello), a small granita kiosk (sources, and the doubt about its exact spot: GRANITA in assets/missions/lines.js and places.md). Local frame like the carts:
+  // U Barettu (Mondello), a small granita kiosk (sources, and the doubt about its exact spot: GRANITA in assets/missions/lines.json and places.md). Local frame like the carts:
   // +x is the road side, z runs along the front. Boxes and cylinders, the sign is drawn on a canvas, nothing is a photo.
-  function kioskSign(a = 'BARETTU', b = 'GRANITE', col = '#2358a8') {   // a: the name, b: what it sells (none: the name fills the board); col: the stripes and the name
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 80; const g = cv.getContext('2d');
-    g.fillStyle = '#f1efe6'; g.fillRect(0, 0, 512, 80); g.fillStyle = col; g.fillRect(0, 0, 512, 7); g.fillRect(0, 73, 512, 7);
-    g.font = '700 54px "Arial Narrow", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    if (!b && g.measureText(a).width > 440) {   // a long name goes on two lines, split at the middle space
-      const w = a.split(' '); let k = 1, best = 1e9; for (let i = 1; i < w.length; i++) { const d = Math.abs(w.slice(0, i).join(' ').length - w.slice(i).join(' ').length); if (d < best) { best = d; k = i; } }
-      g.font = '700 33px "Arial Narrow", Impact, sans-serif'; g.fillText(w.slice(0, k).join(' '), 256, 27); g.fillText(w.slice(k).join(' '), 256, 56);
-    } else g.fillText(a, b ? 188 : 256, 42);
-    if (b) { g.fillStyle = '#c4452e'; g.font = '700 28px "Arial Narrow", Impact, sans-serif'; g.fillText(b, 404, 42); }
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-  }
-  const MK = {
-    wall: std('#efe6cf'), blue: std('#2358a8', 0.7), white: std('#f1efe6', 0.8), dark: std('#2a2420', 0.95), plinth: std('#bdb4a0', 0.95),
-    lemon: std('#f2e36b', 0.5), almond: std('#efe8d4', 0.5), coffee: std('#7a5136', 0.5), mulberry: std('#7a2f55', 0.5), lid: std('#cfd3d6', 0.4, { metalness: 0.5 }),
-    glass: new THREE.MeshStandardMaterial({ color: '#dbeef2', roughness: 0.1, transparent: true, opacity: 0.55 }), brioche: std('#d9a35c', 0.8),
-    lamp: new THREE.MeshBasicMaterial({ color: 0xffe2a8 }), sign: new THREE.MeshBasicMaterial({ map: kioskSign(), toneMapped: false }),
-  };
   // o.sign [name, what it sells, stripe colour] and o.accent (a colour) dress it for another kiosk (the cornetto kiosks, src/friend-stops.js); o.hot puts a tray of hot cornetti on the counter
   // instead of the granita tubs; o.shutter adds a roll-down shutter over the hatch (v.parts.shutter, v.parts.lamp: the module opens and closes it); o.late: the seller is not spawned here (v.mkSeller).
   function buildKiosk(o, px, pz, theta) {
-    const gy = groundAt(px, pz), acc = o.accent ? std(o.accent, 0.7) : MK.blue, signMat = o.sign ? new THREE.MeshBasicMaterial({ map: kioskSign(...o.sign), toneMapped: false }) : MK.sign;
+    const gy = groundAt(px, pz);
     const g = new THREE.Group(); g.position.set(px, gy, pz); g.rotation.y = theta; scene.add(g);
-    box(2.9, 0.12, 3.5, MK.plinth, 0, 0.06, 0, g);
-    box(0.12, 2.4, 3.4, MK.wall, -1.34, 1.32, 0, g, true);                                                       // back
-    for (const s of [-1, 1]) box(2.8, 2.4, 0.12, MK.wall, 0, 1.32, s * 1.64, g, true);                           // sides
-    box(0.16, 0.88, 3.4, acc, 1.4, 0.56, 0, g, true);                                                        // the front below the hatch
-    for (const s of [-1, 1]) box(0.16, 0.9, 0.5, MK.wall, 1.4, 1.45, s * 1.45, g);                              // pillars either side of the hatch
-    box(0.16, 0.6, 3.4, MK.wall, 1.4, 2.2, 0, g);                                                               // lintel under the sign
-    box(0.5, 0.06, 3.4, MK.white, 1.55, 1.0, 0, g, true);                                                       // the counter
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.4), signMat); sign.position.set(1.49, 2.18, 0); sign.rotation.y = Math.PI / 2; g.add(sign);
-    box(3.4, 0.14, 4.0, acc, 0, 2.6, 0, g, true); box(3.0, 0.1, 3.6, MK.white, 0, 2.72, 0, g);              // roof, with a pale cap
-    const aw = new THREE.Group(); aw.position.set(1.62, 2.52, 0); aw.rotation.z = -0.3; g.add(aw);                // striped awning over the counter, sloping down towards the road
-    for (let i = 0; i < 7; i++) box(0.7, 0.05, 0.52, i % 2 ? MK.white : acc, 0.35, 0, -1.56 + i * 0.52, aw, true);
-    const lampStrip = box(0.08, 0.05, 3.0, MK.lamp, 1.56, 1.86, 0, g);                                                             // a strip lamp under the awning (a basic material: it glows at night)
-    // inside: a raised floor (the sprites are small: the vendor stands on it so that he shows over the counter), the granita tubs, a shelf with bottles
-    box(2.58, 0.48, 3.2, MK.plinth, 0.01, 0.36, 0, g);
-    if (o.hot) {   // a tray of hot cornetti: crescents (a squashed sphere each) in rows on a warm board
-      box(0.6, 0.05, 1.8, MK.coffee, 0.85, 1.03, -0.4, g);
-      for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++) { const c = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), MK.brioche); c.scale.set(1.6, 0.7, 0.9); c.rotation.y = 0.5 * (k % 2 ? 1 : -1); c.position.set(0.7 + r * 0.16, 1.1, -1.1 + k * 0.28); g.add(c); }
-    } else [[MK.lemon, -1.1], [MK.almond, -0.55], [MK.coffee, 0]].forEach(([m, z]) => { cyl(0.26, 0.55, m, 0.85, 0.9, z, g); cyl(0.275, 0.05, MK.lid, 0.85, 1.19, z, g); });
-    box(0.1, 0.05, 2.8, MK.wall, -1.2, 1.7, 0, g);
-    for (let i = 0; i < 6; i++) cyl(0.05, 0.28, i % 2 ? MK.mulberry : MK.lemon, -1.2, 1.88, -1.2 + i * 0.48, g);
-    // on the counter: a row of glasses and a plate of brioche with the tuppo
-    for (let i = 0; i < 4; i++) cyl(0.06, 0.14, MK.glass, 1.6, 1.1, -1.0 + i * 0.14, g);
-    cyl(0.2, 0.03, MK.white, 1.6, 1.05, 0.9, g);
-    for (let i = 0; i < 3; i++) {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), MK.brioche); b.position.set(1.6, 1.15, 0.8 + i * 0.1); b.scale.y = 0.7; g.add(b);
-      const t = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), MK.brioche); t.position.set(1.6, 1.24, 0.8 + i * 0.1); g.add(t);
-    }
+    const { lamp } = vendorArt.buildKiosk(g, o);
     const vx0 = Math.sin(theta + Math.PI / 2), vz0 = Math.cos(theta + Math.PI / 2);   // world direction of local +x (towards the road)
     const cs = Math.cos(theta), sS = Math.sin(theta), wl = (a, b) => [px + a * cs + b * sS, pz - a * sS + b * cs];   // local (x, z) to world, as the group's rotation does
     const [vsx, vsz] = wl(0.1, 0.8);
     const mkSeller = () => { const id = pedestrians.spawnScripted(o.skin || 'vendor2', vsx, vsz); if (id >= 0) pedestrians.attachTo(id, out => { out.x = vsx; out.y = gy + 0.6; out.z = vsz; out.th = Math.atan2(vx0, vz0); }); return id; };   // standing on the raised floor behind the counter, facing the road
     const cid = o.late ? -1 : mkSeller();
-    const shutter = o.shutter ? box(0.12, 1.5, 3.3, std('#7d8286', 0.6, { metalness: 0.5 }), 1.5, 1.55, 0, g) : null;   // rolled down over the hatch
-    {
-      const lx = [-1.5, 1.85], lz = [-1.8, 1.8];
-      const c = [wl(lx[0], lz[0]), wl(lx[1], lz[0]), wl(lx[1], lz[1]), wl(lx[0], lz[1])];
-      for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; walls2d.addSeg([a[0], a[1], b[0], b[1]], a[0], a[1], b[0], b[1]); }
-    }
-    const v = { o, pl: null, kind: 'granita', x: px, z: pz, gy, g, coal: null, glow: null, cid, cd: 0, ring: null, marker: o.marker || addMarker(px, pz, '#59c9e8', 5, 'triangle', 'granita'), shoutT: rand(2, 8), seed: Math.random() * 10, mkSeller, parts: { shutter, lamp: lampStrip }, vx0, vz0, wl };
+    const shutter = o.shutter ? vendorArt.addShutter(g) : null;
+    registerVendorFootprint(vendorArt.kioskFootprint, wl);
+    const v = { o, pl: null, kind: 'granita', x: px, z: pz, gy, g, coal: null, glow: null, cid, cd: 0, ring: null, marker: o.marker || addMarker(px, pz, '#59c9e8', 5, 'triangle', 'granita'), shoutT: randomBetween(2, 8), seed: Math.random() * 10, mkSeller, parts: { shutter, lamp }, vx0, vz0, wl };
     v.sx = px + vx0 * 6.0; v.sz = pz + vz0 * 6.0;   // the stop: the carriageway edge in front of the counter
     v.ring = makeBeacon(o.ring || '#59c9e8', 4.5, { beam: false }); v.ring.set(v.sx, v.sz); v.ring.show(true);
     leanBox(g);
@@ -515,7 +426,7 @@ function build(env) {
   // so they are built lazily: the plume and the marker at once, the cart and the vendor when the lapa comes within 420 m.
   const polls = [];
   let pollPlume = null, farPlume = null;
-  if (worldOn()) {
+  {
     for (const o of POLLANCHE.sites) {
       const [px0, pz0] = env.proj(o.lat, o.lon);
       polls.push({ o, x: px0, z: pz0, gy: groundAt(px0, pz0), built: false, v: null, marker: addMarker(px0, pz0, '#ff7a1a', 5, 'triangle', 'grill') });
@@ -565,10 +476,10 @@ function build(env) {
     let best = null, bs = -Infinity;
     for (let k = 0; k < 48; k++) {
       let x, z;
-      if (ahead) { const d = rand(minD, maxD), lat = (Math.random() < 0.5 ? 1 : -1) * rand(3.5, 6.5); x = car.x + Math.sin(car.th) * d + Math.cos(car.th) * lat; z = car.z + Math.cos(car.th) * d - Math.sin(car.th) * lat; }   // beside the road ahead
-      else { const a = rand(0, TAU), d = rand(minD, maxD); x = car.x + Math.sin(a) * d; z = car.z + Math.cos(a) * d; }
+      if (ahead) { const d = randomBetween(minD, maxD), lat = (Math.random() < 0.5 ? 1 : -1) * randomBetween(3.5, 6.5); x = car.x + Math.sin(car.th) * d + Math.cos(car.th) * lat; z = car.z + Math.cos(car.th) * d - Math.sin(car.th) * lat; }   // beside the road ahead
+      else { const a = randomBetween(0, TAU), d = randomBetween(minD, maxD); x = car.x + Math.sin(a) * d; z = car.z + Math.cos(a) * d; }
       const wd = wallDist(x, z); if (wd < 0.9 || !pathClear(car.x, car.z, x, z)) continue;
-      const sc = (raisedMask(x, z) ? 3 : 0) + Math.min(wd, 2.5) + rand(0, 0.6);
+      const sc = (raisedMask(x, z) ? 3 : 0) + Math.min(wd, 2.5) + randomBetween(0, 0.6);
       if (sc > bs) { bs = sc; best = { x, z }; }
     }
     return best;
@@ -581,8 +492,15 @@ function build(env) {
   let session = 0;
   const S = { ev: null, phase: 'off', t: 0 };
   const speed = () => Math.hypot(car.vx, car.vz);
-  const dline = (key, delay = 1.4) => say(pick(DRIVER[key]), driverPos, delay);
+  const dline = (key, delay = 1.4) => say(randomChoice(DRIVER[key]), driverPos, delay);
   const charHead = id => () => { const i = pedestrians.info(id); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: groundAt(car.x, car.z) + 2.4, z: car.z }; };
+  async function teleportRaceStart(x, z, heading) {
+    if (env.world) await new Promise(resolve => {
+      const timeout = setTimeout(resolve, 9000);
+      env.world.teleport(x, z, () => { clearTimeout(timeout); resolve(); });
+    });
+    vehicle.teleport(x, z, heading);
+  }
   const SEAT_X = [-0.26, 0.26], SEAT_Z = -1.1, SEAT_Y = 1.04;
   const seatFn = i => out => {
     // Seats come from the vehicle being driven (src/vehicle.js: lape have two on the bench, bikes have one pillion seat); the constants are the fallback.
@@ -602,9 +520,9 @@ function build(env) {
   // The missions that are not in the main game: the rides to the pulle and the two night clients after the same, and the happy leaves. They exist only with ?vm18 in the address
   // (no pin, no caller, no line in the Missioni list without it). U cuinnutu says nothing explicit and stays in.
   const VM18 = params.has('vm18'), vm18 = o => o.kind === 'leaf' || o.sub === 'pulle' || (o.sub === 'nightc' && o.nc !== 'cuinnutu');
-  const mkSlot = (o, key) => { if (!VM18 && vm18(o)) return; const s = SNAP[key]; if (!s) { console.warn('[missions] no road point for', key, '(run assets/missions/snap-places.mjs)'); return; } slots.push({ ...o, key, x: s[0], z: s[1], dx: s[2], dz: s[3], w: s[4], road: s[5], callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null }); };
+  const mkSlot = (o, key) => { if (!VM18 && vm18(o)) return; const s = SNAP[key]; if (!s) { console.warn('[missions] no road point for', key, '(run assets/missions/snap-places.mjs)'); return; } slots.push(createMissionSlot({ ...o, key, x: s[0], z: s[1], dx: s[2], dz: s[3], w: s[4], road: s[5] })); };
   FOOD_PLACES.forEach((p, i) => HUNT_PLACES.has(p.id) && mkSlot({ id: 'food:' + p.id, kind: 'food', sub: 'food', num: i, item: p.item, who: p.who, g: p.g, name: p.name, food: p, pid: p.id }, 'food:' + p.id));
-  FARE_SPOTS.forEach(f => mkSlot({ id: 'fare:' + f.id, kind: 'fare', sub: f.kind, name: f.name, ...(f.title ? { title: f.title } : {}), ...(f.ped ? { ped: f.ped } : {}), ...(f.nc ? { nc: f.nc, night: !f.day } : {}) }, 'fare:' + f.id));   // nc: a night client (assets/missions/lines.js NIGHT_CLIENTS)
+  FARE_SPOTS.forEach(f => mkSlot({ id: 'fare:' + f.id, kind: 'fare', sub: f.kind, name: f.name, ...(f.title ? { title: f.title } : {}), ...(f.ped ? { ped: f.ped } : {}), ...(f.nc ? { nc: f.nc, night: !f.day } : {}) }, 'fare:' + f.id));   // nc: a night client (assets/missions/lines.json NIGHT_CLIENTS)
   URGENT.forEach(u => mkSlot({ id: 'urgent:' + u.id, kind: 'urgent', sub: 'urgent', name: u.name }, 'urgent:' + u.id));
   // the rave missions (night): the sound man at the centro sociale ExKarcere, and the friend at the rave (docs/rave.md). Each brings its own leash area: the line between its two places and a
   // radius wide enough for the baked road, which climbs and winds a long way from the straight line (the mountain road to the rave swings 1 km out to the east): the radius is the farthest
@@ -675,7 +593,7 @@ function build(env) {
     scene, camera, car, vehicle, pedestrians, traffic, params, world: env.world, groundAt, T, lang, now, isNight, hud, eur, speed, say, driverPos, seatPos, seatFn, toast,
     pins, makeBeacon, addMarker, dropMarker, guide, destBeacon, destMarker: null, vendors, charHead, ITEMS, ROUTES, HUNT, TRACKS, URGENT_DEF, destInfo, transition, phone: !!(window.matchMedia && matchMedia('(pointer: coarse)').matches),
     URGENT_TIGHT: Object.fromEntries(URGENT.map(u => ['urgent:' + u.id, u.tight])), FAVORITA_FLAG: FAVORITA.client.flag,
-    sideSpot, pathClear,
+    sideSpot, pathClear, teleportRaceStart,
     aim: (x, z, on) => { aim.x = x; aim.z = z; aim.on = on; },
     setPhase: p => { S.phase = p; },
     earned: () => session,
@@ -695,7 +613,19 @@ function build(env) {
   X.kinds = {}; X.slots = slots; X.start = slot => startEvent(slot); X.snapRoad = snapRoad; X.findSpot = findSpot; X.walls2d = walls2d; X.game = game; X.proj = env.proj;   // for the job modules
   const director = X.director = createDirector(X, { slots, fares, card: createCallCard({ T, eur }) });   // the jobs come as calls (src/mission-director.js)
   pubs = createPubs(X, { game });
-  loadJobs(X);
+  const builtInEvents = new Map(Object.entries({
+    fare: fares, urgent: fares, food,
+    pub: { start: pubs.start, update: pubs.updateEvent, stop: pubs.stop },
+    rave: raves, leaf: raves, horns, dump: dumps, penna: pennas,
+  }));
+  // Aliases share a controller. The first entry sets its update and cleanup order.
+  const eventControllers = new Set(builtInEvents.values());
+  let jobsReady, jobsLoaded = false;
+  function preloadJobs() {
+    return jobsReady ??= Promise.all(jobModules.map(load => load().then(module => module.default(X)).catch(error => {
+      if (params.has('debug')) console.warn('[missions] job module not loaded:', error && error.message);
+    }))).then(() => { jobsLoaded = true; });
+  }
   races.buildSlots(slots.filter(s => s.kind === 'race'));
   for (const s of slots) if (s.kind === 'race') s.coolUntil = 0;
 
@@ -707,20 +637,13 @@ function build(env) {
     sfx('start');
     dispatchEvent(new CustomEvent('pd-event-busy', { detail: true }));   // src/vehicle-events.js: the ZEN gag waits
     talkQ.length = 0;
-    if (slot.kind === 'fare' || slot.kind === 'urgent') fares.start(slot);
-    else if (slot.kind === 'food') food.start(slot);
-    else if (slot.kind === 'pub') pubs.start(slot);
-    else if (slot.kind === 'rave' || slot.kind === 'leaf') raves.start(slot);
-    else if (slot.kind === 'horns') horns.start(slot);
-    else if (slot.kind === 'dump') dumps.start(slot);
-    else if (slot.kind === 'penna') pennas.start(slot);
-    else if (X.kinds[slot.kind]) X.kinds[slot.kind].start(slot);   // a job module (src/mission-director.js)
-    else races.start(slot);
+    (builtInEvents.get(slot.kind) ?? X.kinds[slot.kind] ?? races).start(slot);
   }
   function endEvent(ok, aborted) {
     const ev = S.ev; if (!ev) return;
     seek(null);
-    fares.stop(); food.stop(); pubs.stop(); raves.stop(); horns.stop(); dumps.stop(); pennas.stop(); for (const k in X.kinds) X.kinds[k].stop?.();
+    for (const controller of eventControllers) controller.stop();
+    for (const k in X.kinds) X.kinds[k].stop?.();
     if (aborted && ev.slot.kind === 'race') races.stop();
     if (ev.slot.kind === 'food' && ok) { prog.food[ev.slot.pid] = 1; saveProg(); }
     if (ev.slot.kind === 'pub' && ok) { prog.pubs[ev.slot.id] = 1; saveProg(); }
@@ -739,7 +662,7 @@ function build(env) {
     v.cd = 50;
     car.nos = Math.min(car.nosMax, car.nos + 0.8); car.nosLock = false;   // a pollanche is 0.5 up to full
     toast(title, sub); burst(); sfx('treat');
-    say(pick(serve), () => ({ x: v.x, y: v.gy + 0.2, z: v.z }), 0);
+    say(randomChoice(serve), () => ({ x: v.x, y: v.gy + 0.2, z: v.z }), 0);
   }
   function eatStigghiola(v) {
     nitroTreat(v, 'STIGGHIOLA!', T('Nitro in più, anche oltre il pieno', 'Extra nitro, even past full'), VENDOR_SERVE);
@@ -748,13 +671,13 @@ function build(env) {
   }
   function eatGranita(v) {
     nitroTreat(v, 'GRANITA!', T(GRANITA.toast[0], GRANITA.toast[1]), GRANITA.serve);
-    say(pick(GRANITA.driver), driverPos, 2.0);
+    say(randomChoice(GRANITA.driver), driverPos, 2.0);
   }
   function eatPollanche(v) {   // a small bonus: half a tank of nitro
     v.cd = 45;
     car.nos = Math.min(1, car.nos + 0.5); car.nosLock = false;
     toast('POLLANCHE!', T('Un po\' di nitro', 'A bit of nitro')); sfx('treat');
-    say(pick(POLLANCHE.serve), () => ({ x: v.x, y: v.gy + 0.2, z: v.z }), 0);
+    say(randomChoice(POLLANCHE.serve), () => ({ x: v.x, y: v.gy + 0.2, z: v.z }), 0);
   }
   const KINDS = {   // what each kind of vendor does: the pin colour, how far its cries carry, and what you get
     stigghiola: { pin: '#ff7a1a', hear: 38, cry: VENDOR, eat: eatStigghiola },
@@ -775,12 +698,12 @@ function build(env) {
       if (v.cd <= 0 && d < 4.5 && sp < 2.2) K.eat(v);
       // street cries when the lapa is close
       v.shoutT -= dt;
-      if (v.shoutT <= 0 && d < K.hear) { v.shoutT = rand(7, 13); say(pick(K.cry), () => ({ x: v.x, y: v.gy + 0.3, z: v.z }), 0); }
+      if (v.shoutT <= 0 && d < K.hear) { v.shoutT = randomBetween(7, 13); say(randomChoice(K.cry), () => ({ x: v.x, y: v.gy + 0.3, z: v.z }), 0); }
     }
     coalPulse();
   }
   let coalT = 0;
-  function coalPulse() { coalT = now(); M.coal.color.setRGB(1, 0.32 + 0.16 * Math.sin(coalT * 6.3) * Math.sin(coalT * 2.1), 0.1); }
+  function coalPulse() { coalT = now(); vendorArt.coalMaterial.color.setRGB(1, 0.32 + 0.16 * Math.sin(coalT * 6.3) * Math.sin(coalT * 2.1), 0.1); }
 
   // ------------------------------------------------------------------------------------ the leash (every event)
   // Each event has an area (a ride: the corridor from the pick-up to the destination; the food and pub hunts: the place; a race: its track; the rave missions say their own, slot.leash()).
@@ -801,8 +724,8 @@ function build(env) {
   function failEvent() {   // too far for too long: the card, a short pause, then the event is over like any failed one
     const ev = S.ev; if (!ev || ev.failT > 0) return;
     ev.failT = 3.6; leash.t = LEASH_T; leash.out = false; hud.leash(false); aim.on = false; S.phase = 'done';
-    hud.result(`<h3>${T('Finiu a missioni', 'Mission over')}</h3><div class="row"><span>${T("Ma runni stai iennu? Cos’inutili!", 'Where are you going? You useless thing!')}</span></div>`, 3.2);
-    say(pick(LEASH_LINES), driverPos, 0.2); raves.leashed(); horns.leashed(); dumps.leashed();   // a friend riding along (src/event-rave.js) gets out
+    hud.result(T('Finiu a missioni', 'Mission over'), [[T("Ma runni stai iennu? Cos’inutili!", 'Where are you going? You useless thing!')]], 3.2);
+    say(randomChoice(LEASH_LINES), driverPos, 0.2); raves.leashed(); horns.leashed(); dumps.leashed();   // a friend riding along (src/event-rave.js) gets out
   }
   const LEASH_LINES = [['Unni stai iennu?! Era ri dda banna!', 'Where are you going?! It was somewhere else!'], ['Vabbè, lassamu piaiddiri. Un mi puazzu firari i nuddu.', 'Fine, I give up. You cannot count on anyone.']];
   function updateLeash(dt) {
@@ -827,11 +750,22 @@ function build(env) {
 
   // ------------------------------------------------------------------------------------ main update
   function update(dt) {
+    if (!jobsReady) preloadJobs();
     dt = clamp(dt, 0, 0.1);
     S.t += dt; hudUsed = false; aim.on = false;
     if (X.held && Math.hypot(car.x - X.held.x, car.z - X.held.z) > 40) X.held = null;
-    if (wantEv && !evPlaced && S.t > 1.2) { evPlaced = true; evSlot = slots.find(s => s.id === wantEv) || pubs.slots.find(s => s.id === wantEv) || null; if (evSlot && JOBS.has(evSlot.kind)) { director.cancel(); X.offer = evSlot; } if (evSlot) placeAtEvent(evSlot).then(() => { evSlot.testReady = S.t + 2.5; }); else console.warn('[missions] ?event=', wantEv, 'is not an event; ids:', slots.map(s => s.id).join(' ')); }
-    updateVendors(dt); updatePoll(dt); friend?.update(dt); wanderer?.update(dt); secrets.update(dt); rave.update(dt); dump.update(dt); pennas.tick(dt);
+    if (wantEv && !evPlaced && S.t > 1.2) {
+      evSlot = slots.find(s => s.id === wantEv) || pubs.slots.find(s => s.id === wantEv) || null;
+      if (evSlot) {
+        evPlaced = true;
+        if (JOBS.has(evSlot.kind)) { director.cancel(); X.offer = evSlot; }
+        placeAtEvent(evSlot).then(() => { evSlot.testReady = S.t + 2.5; });
+      } else if (jobsLoaded) {
+        evPlaced = true;
+        console.warn('[missions] ?event=', wantEv, 'is not an event; ids:', slots.map(s => s.id).join(' '));
+      }
+    }
+    updateVendors(dt); updatePoll(dt); friend.update(dt); wanderer.update(dt); secrets.update(dt); rave.update(dt); dump.update(dt); pennas.tick(dt);
     night.update(dt, !S.ev);
     const idle = !S.ev;
     const accepted = calls.update(dt, idle), raceGo = races.update(dt, idle), pubGo = pubs.update(dt, idle);
@@ -842,7 +776,11 @@ function build(env) {
       else if (raceGo) startEvent(raceGo);
       else if (pubGo) startEvent(pubGo);
     } else if (S.ev.failT > 0) { if ((S.ev.failT -= dt) <= 0) endEvent(false, S.ev.slot.kind === 'race'); }
-    else { fares.update(dt); food.update(dt); pubs.updateEvent(dt); raves.update(dt); horns.update(dt); dumps.update(dt); pennas.update(dt); for (const k in X.kinds) X.kinds[k].update?.(dt); updateLeash(dt); }
+    else {
+      for (const controller of eventControllers) controller.update(dt);
+      for (const k in X.kinds) X.kinds[k].update?.(dt);
+      updateLeash(dt);
+    }
     updateTalk(dt);
     hud.update(dt);
     if (!hudUsed) hud.hide();
@@ -858,12 +796,13 @@ function build(env) {
     director.cancel(); calls.clear(); guide.off(); aim.on = false; hud.clear(); talkQ.length = 0;
   }
 
-  const night = createNightLife({ env, say, groundAt, findSpot, isNight, worldOn, driverPos });
+  const night = createNightLife({ env, say, groundAt, findSpot, isNight, driverPos, charHead });
   // Ganci, the shrines of Santa Rosalia and the night cornetto kiosks (src/friend-stops.js); they share the drawing helpers and the nitro treat of the vendors above
-  const friend = worldOn() ? createFriendStops({ env, scene, car, game, pedestrians, walls2d, groundAt, hud, toast, burst, T, say, isNight, busy: () => !!S.ev, speed, driverPos, makeBeacon, addMarker, dropMarker, buildKiosk, nitroTreat, std, glowTex }) : null;
-  const wanderer = worldOn() ? createWanderer({ env, car, pedestrians, params, scene }) : null;   // the Sicilian Wanderer, a likeness cameo standing in the Vucciria (src/wanderer.js)
+  const friend = createFriendStops({ env, scene, car, game, pedestrians, walls2d, groundAt, hud, toast, burst, T, say, isNight, busy: () => !!S.ev, speed, driverPos, makeBeacon, addMarker, dropMarker, buildKiosk, nitroTreat, std, glowTex, vendorArt });
+  const wanderer = createWanderer({ env, car, pedestrians, params, scene });   // the Sicilian Wanderer, a likeness cameo standing in the Vucciria (src/wanderer.js)
   X.wanderer = wanderer;   // src/job-wanderer.js
-  const api = { mode: 'free', setMode, update, stop, events, progress, busy: () => !!S.ev, state: S, pubs, rave, status, describe, ready, stand, arrive };   // pubs and rave: src/drunk.js reads their doors and the stage
+  if (params.has('debug') || params.has('event') || params.has('pedalo') || params.has('works')) preloadJobs();
+  const api = { mode: 'free', setMode, update, stop, events, progress, busy: () => !!S.ev, state: S, pubs, rave, status, describe, ready, stand, arrive, preloadJobs };   // pubs and rave: src/drunk.js reads their doors and the stage
   if (params.has('debug')) window.__missions = { wanderer, S, slots, prog, polls, api, night, friend, vendors, calls, fares, food, races, pubs, secrets, X, director, rave, raves, horns, dump, dumps, pennas };
   return api;
 }

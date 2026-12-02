@@ -58,6 +58,16 @@ Stu gioco è gratis e open source, si u pagaisti ti futtiaru i picciuli.
 | Horn | H | CLACSON |
 | Menu | Esc or P | the button top left |
 | Radio | M next track, N on/off | in the menu |
+| Switch driving view / centre the camera on foot | C | Camera in the menu |
+| Get out at low speed (**Scinni**) | E | Scinni button |
+| Get back in (**Acchiana**) | Q near the last vehicle | Acchiana button |
+| Take a nearby vehicle (**Futti a machina**) | E when the prompt appears, or click it | tap the prompt |
+| Walk / run on foot | WASD or arrow keys / hold Shift | movement pads |
+| Look around on foot | drag the scene with the mouse, or use Z / X | drag the scene |
+| Jump / punch (**Futti a lignati**) on foot | Space / F | jump / punch buttons |
+| Wheelie on a motorcycle | Hold W + X while accelerating on a motorcycle, or hold RT and pull the right stick down on a controller | Hold Impenna while using Gas |
+
+In a car or bus, C cycles through chase, interior, bonnet or front, distant chase, interior with tablet, interior with mirrors, and overhead. See the [gameplay audit](docs/gameplay-piedi/AUDIT.md) for the controls and verification details.
 
 ## Run it locally
 
@@ -116,7 +126,7 @@ The game's code is under the MIT licence, see [LICENSE](LICENSE). That covers th
 - Terrain: AWS Terrain Tiles (Mapzen terrarium; sources include SRTM).
 - Radio music: Alamia e Sperandeo (Seamusica S.r.l.) and CC BY 4.0, CC0 and public domain tracks; Terrorage plays outside the Krust pub. Full attribution in `assets/music/CREDITS.md`.
 - Vehicles and textures are drawn in code. Sound effects are CC0, see `assets/CREDITS.md`.
-- Pedestrian sprites (the street crowd, the stadium's tifosi, the coachmen and the driver in every vehicle, the default one or the one you make in the Garage) are composed from layers of the Universal LPC Spritesheet Character Generator (Liberated Pixel Cup contributors) with our own painted details; authors, licences and links of every layer are in `assets/peds/lpc/CREDITS.md`, the licence note for that folder is `assets/peds/lpc/LICENSE.md`, and the atlas is rebuilt with `node tools/lpc/build.mjs`. The default driver is baked into `src/driver-default.js` by `node tools/lpc/default-driver.mjs` (run it again after changing `defaultSpec()` in `src/driver-compose.js`).
+- Pedestrian sprites (the street crowd, the stadium's tifosi, the coachmen and the driver in every vehicle, the default one or the one you make in the Garage) are composed from layers of the Universal LPC Spritesheet Character Generator (Liberated Pixel Cup contributors) with our own painted details; authors, licences and links of every layer are in `assets/peds/lpc/CREDITS.md`, the licence note for that folder is `assets/peds/lpc/LICENSE.md`, and the atlas is rebuilt with `node tools/lpc/build.mjs`. The default driver is baked into `src/driver-default.js` by `node tools/lpc/default-driver.mjs` (run it again after changing `defaultSpec()` in `src/vehicles/driver-compose.js`).
 - three.js (MIT). Fonts: SIL Open Font License.
 
 Design notes, faithfulness reviews, performance and security notes: `docs/` (`PERF.md`, `SECURITY.md`).

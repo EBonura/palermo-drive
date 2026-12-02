@@ -3,7 +3,7 @@
 // edge of the ring inwards it climbs to that level over a ramp RAMP metres wide. src/world.js passes the terrain through pitchGround() when it answers hooks.ground, so the lapa, the
 // pedestrians, the props and the street layers all see the same surface the pitch is drawn on (before, the pitch floated 0.8 m over the ground the lapa drove on, and the lapa sank into it).
 // Where the vehicle gate meets the ring the ground climbs the ramp, so there is no step. Outside the ring's bounding circle this costs one comparison.
-import { FP } from './landmarks-city-data.js';
+import { FP } from './landmark-footprints.js';
 
 export const PITCH_Y = 48.0, PITCH_RAMP = 6;
 const flat = FP.stadio.holes[0], ring = []; for (let i = 0; i < flat.length; i += 2) ring.push([flat[i], flat[i + 1]]);

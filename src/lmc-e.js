@@ -4,10 +4,10 @@
 // Proportions come from Wikimedia Commons photographs (nothing of them is stored); the notes are in docs/faithfulness/landmarks.md.
 import * as THREE from 'three';
 import {
-  PI, bx, begin, end, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, prism, pyramid, shell,
+  PI, bx, begin, end, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, prism, cappedPrism, pyramid, shell,
   mul, tr, rotY, frame, pairsOf, centroid, obb, facing, groundRange, groundY, initShared, ensureTrunk, paintAshlar, noiseDots, streaks, palm, rail,
 } from './lmc-kit.js';
-import { FP } from './landmarks-city-data.js';
+import { FP } from './landmark-footprints.js';
 
 const TWO = PI * 2;
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -265,8 +265,7 @@ function buildNormanni() {
   const underTower = (A) => [fb, [-688.5, 477.1]].some((c) => Math.hypot(A[0] - c[0], A[1] - c[1]) < 0.2);   // the edges the Torre Pisana covers (src/landmarks.js)
   // the base's small arched windows, where it stands high enough over the street (not behind the two fronts, which cover it)
   const arch = (hw, y0, top) => { const q = new THREE.Shape(); q.moveTo(-hw, y0); q.lineTo(hw, y0); q.lineTo(hw, top - hw); q.absarc(0, top - hw, hw, 0, PI, false); q.lineTo(-hw, y0); return q; };
-  prism('noWall', pts, gy, gy + WH, { holes, uvo: [0, -gy / WH] });
-  prism('flat', pts, gy + WH, gy + WH + 0.15, { holes, c: '#8f8a82' });
+  cappedPrism('noWall', pts, gy, gy + WH, { roof: '#8f8a82', thickness: 0.15, holes, uvo: [0, -gy / WH] });
   for (let i = 0; i < pts.length; i++) { const A = pts[i], B = pts[(i + 1) % pts.length], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz); if (l < 1.2 || underTower(A)) continue;
     bx('flat', frame((A[0] + B[0]) / 2, gy + WH - 0.45, (A[1] + B[1]) / 2, -dz / l, dx / l), -l / 2, l / 2, 0, 0.8, -0.5, 0.5, { c: '#e2c8a0' }); }
   for (let i = 0; i < pts.length; i++) { const A = pts[i], B = pts[(i + 1) % pts.length], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz); if (l < 8 || onFront(A) || underTower(A)) continue;

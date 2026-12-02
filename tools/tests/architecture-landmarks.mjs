@@ -1,0 +1,300 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+
+// The game resolves Three through its import map. Use the same installed version here.
+const three = new URL('../build/node_modules/three/', import.meta.url);
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === 'three') return next(new URL('build/three.module.js', three).href, context);
+    if (specifier.startsWith('three/addons/')) return next(new URL('examples/jsm/' + specifier.slice(13), three).href, context);
+    return next(specifier, context);
+  },
+});
+
+globalThis.window = {};
+await import('../../palermo-data.js');
+globalThis.location = { search: '' };
+const packages = process.argv.includes('--packages');
+const urbanFamilies = process.argv.includes('--urban-families');
+const palaceChurchMonument = process.argv.includes('--palace-church-monument');
+const canvasTrace = [];
+// Model painters execute their original commands and texture setup. Browser QA checks the resulting pixels.
+const noPaint = () => {};
+globalThis.requestAnimationFrame = noPaint;
+const context = new Proxy({
+  measureText: text => ({ width: text.length * 8 }),
+  createLinearGradient: () => ({ addColorStop: noPaint }),
+  createRadialGradient: () => ({ addColorStop: noPaint }),
+}, { get: (target, key) => Reflect.has(target, key) ? target[key] : noPaint });
+function tracedCanvas() {
+  const operations = [];
+  const styles = {};
+  const trace = new Proxy(styles, {
+    get(target, key) {
+      if (key === 'measureText') return value => {
+        operations.push([key, value]);
+        const fontSize = Number(/(\d+)px/.exec(target.font)?.[1] ?? 12);
+        return { width: value.length * fontSize * 0.6 };
+      };
+      if (key === 'createLinearGradient' || key === 'createRadialGradient') return (...args) => {
+        operations.push([key, ...args]);
+        return { addColorStop: (...stop) => operations.push(['addColorStop', ...stop]) };
+      };
+      return Reflect.has(target, key) ? target[key] : (...args) => operations.push([key, ...args]);
+    },
+    set(target, key, value) {
+      operations.push([key, value]);
+      return Reflect.set(target, key, value);
+    },
+  });
+  const canvas = { getContext: () => trace };
+  canvasTrace.push({ canvas, operations });
+  return canvas;
+}
+globalThis.document = {
+  createElement: () => packages || urbanFamilies || palaceChurchMonument ? tracedCanvas() : { getContext: () => context }, getElementById: () => null,
+};
+
+const { hooks } = await import('../../src/core.js');
+hooks.ground = (x, z) => 12 + x / 1024 - z / 2048;
+const { getLandmarkPackage, landmarkPackage } = await import('../../src/landmarks/package-builder.js');
+const { passageNavigation } = await import('../../src/landmarks/passage-parts.js');
+const ARCO_CUTO = landmarkPackage('landmark-arco-di-cuto');
+const CUTO_PASSAGE = passageNavigation(getLandmarkPackage('landmark-arco-di-cuto').passage);
+const { PONTE_AMM } = await import('../../src/lmc-g.js');
+const { POLITEAMA, SANTUARIO } = await import('../../src/lmc-a.js');
+const { POSTE } = await import('../../src/lmc-poste.js');
+const { R2_G1 } = await import('../../src/lmc-r2-g1.js');
+const { BATCH_I } = await import('../../src/lmc-batchI.js');
+const { BATCH_J } = await import('../../src/lmc-batchJ.js');
+const { CENTRO_LANDMARKS } = await import('../../src/landmarks.js');
+
+const hash = data => createHash('sha256').update(data).digest('hex');
+function bytes(array) {
+  return Buffer.from(array.buffer, array.byteOffset, array.byteLength);
+}
+
+function snapshot(landmark, allowEmpty) {
+  const { build, clearFences, ...placement } = landmark;
+  const firstContext = { skip: new Set() };
+  const group = build(firstContext);
+  if (group === null && allowEmpty) return { placement: { ...placement, replaced: [...firstContext.skip] }, meshes: [], userData: null };
+  const materials = group.children.map(mesh => mesh.material);
+  group.updateMatrixWorld(true);
+  const meshes = group.children.map(mesh => {
+    const { geometry, material } = mesh;
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+    return {
+      name: mesh.name,
+      matrix: mesh.matrixWorld.toArray(),
+      shadow: [mesh.castShadow, mesh.receiveShadow],
+      groups: geometry.groups,
+      index: geometry.index && hash(bytes(geometry.index.array)),
+      attributes: Object.fromEntries(Object.entries(geometry.attributes).map(([name, attribute]) =>
+        [name, [attribute.count, attribute.itemSize, hash(bytes(attribute.array))]])),
+      box: [geometry.boundingBox.min.toArray(), geometry.boundingBox.max.toArray()],
+      sphere: [geometry.boundingSphere.center.toArray(), geometry.boundingSphere.radius],
+      material: {
+        type: material.type, color: material.color?.getHex(), roughness: material.roughness, metalness: material.metalness,
+        side: material.side, alphaTest: material.alphaTest, vertexColors: material.vertexColors,
+        emissive: material.emissive?.getHex(), emissiveIntensity: material.emissiveIntensity,
+        texture: material.map && [
+          material.map.image.width, material.map.image.height, material.map.wrapS, material.map.wrapT,
+          material.map.colorSpace, material.map.anisotropy,
+        ],
+      },
+    };
+  });
+  if (!allowEmpty) assert.ok(meshes.length > 0, landmark.name);
+  const secondContext = { skip: new Set() };
+  const second = build(secondContext);
+  assert.deepEqual(secondContext.skip, firstContext.skip, landmark.name);
+  assert.equal(second.children.length, group.children.length, landmark.name);
+  for (const [i, mesh] of second.children.entries()) {
+    assert.equal(mesh.material, materials[i], landmark.name + ' reuses materials');
+    assert.notEqual(mesh.geometry, group.children[i].geometry, landmark.name + ' owns tile geometry');
+    let disposed = false;
+    mesh.geometry.addEventListener('dispose', () => { disposed = true; });
+    mesh.geometry.dispose();
+    assert.ok(disposed, landmark.name);
+    group.children[i].geometry.dispose();
+  }
+  return { placement: { ...placement, replaced: [...firstContext.skip] }, meshes, userData: group.userData };
+}
+
+async function selectedLandmarkFingerprints() {
+  const { R2_P1 } = await import('../../src/lmc-r2.js');
+  const landmarks = [
+    ...BATCH_I, ...BATCH_J,
+    ARCO_CUTO, PONTE_AMM, POLITEAMA, POSTE, SANTUARIO,
+    R2_G1.find(landmark => landmark.name === 'Mura delle Cattive'),
+    CENTRO_LANDMARKS.find(landmark => landmark.name === 'Teatro Massimo'),
+    ...R2_P1.filter(landmark => ['Palazzo Utveggio', 'Palazzo Dato', 'Palazzo Ziino'].includes(landmark.name)),
+  ];
+  return { ...Object.fromEntries(landmarks.map(landmark => [landmark.name, fingerprint(landmark)])), passage: CUTO_PASSAGE };
+}
+function fingerprint(landmark, allowEmpty = false) {
+  const { placement, meshes, userData } = snapshot(landmark, allowEmpty);
+  return {
+    placement: hash(JSON.stringify(placement)),
+    userData: hash(JSON.stringify(userData)),
+    batchOrder: hash(JSON.stringify(meshes.map(mesh => mesh.name))),
+    meshes: Object.fromEntries(meshes.map(mesh => [mesh.name, hash(JSON.stringify(mesh))])),
+  };
+}
+
+async function geographicFingerprints() {
+  const { CITY_LANDMARKS } = await import('../../src/landmarks-city.js');
+  const { R2_P1, R2_P2 } = await import('../../src/lmc-r2.js');
+  const active = new Set(CITY_LANDMARKS);
+  const modules = [
+    'lmc-batchA', 'lmc-batchB', 'lmc-batchC', 'lmc-batchD', 'lmc-batchE', 'lmc-batchF', 'lmc-batchG',
+    'lmc-batchH', 'lmc-batchK', 'lmc-batchL', 'lmc-batchM', 'lmc-batchN', 'lmc-batchO', 'lmc-batchP',
+    'lmc-batchQ', 'lmc-batchR', 'lmc-batchT', 'lmc-carmine', 'lmc-gesu', 'lmc-magione', 'lmc-martorana',
+    'lmc-pieta', 'lmc-port', 'lmc-poste', 'lmc-r2-c1', 'lmc-r2-g2', 'lmc-r2-p1', 'lmc-r2-p2', 'lmc-r2-v1',
+    'lmc-r2-v2', 'lmc-r2-x1', 'lmc-r2-x2', 'lmc-r2-c2', 'lmc-salvatore', 'lmc-sandomenico', 'lmc-sanfrancesco',
+    'lmc-santacita', 'lmc-santagostino', 'lmc-santateresa', 'lmc-santignazio', 'lmc-teatini', 'lmc-towns',
+  ];
+  const paintedChurchNames = new Set([
+    'Chiesa di Santa Ninfa dei Crociferi', 'Chiesa di San Matteo al Cassaro',
+    "Chiesa di Sant'Anna la Misericordia", 'Chiesa di Santa Maria degli Angeli (La Gancia)',
+  ]);
+  const masonryChurchNames = new Set([
+    'Chiesa di San Giorgio dei Genovesi', 'Chiesa di Santa Maria la Nova',
+    "Chiesa di Sant'Eulalia dei Catalani", 'Chiesa di San Sebastiano',
+  ]);
+  const terracedChurchNames = new Set([
+    'Chiesa di San Nicolo da Tolentino', 'Chiesa di San Mattia e Noviziato dei Crociferi',
+    "Chiesa di Sant'Antonio abate", 'Chiesa di Santa Maria di Valverde',
+  ]);
+  const bandedChurchNames = new Set([
+    "Chiesa di Sant'Orsola", 'Chiesa della Madonna del Lume',
+    "Chiesa di Sant'Antonio di Padova", 'Chiesa di Santa Maria della Grotta al Cassaro',
+  ]);
+  const result = {};
+  for (const name of modules) {
+    const sites = name === 'lmc-port' ? CITY_LANDMARKS.filter(site => site.name === 'Floating dock')
+      : name === 'lmc-batchA' ? CITY_LANDMARKS.filter(site => paintedChurchNames.has(site.name))
+      : name === 'lmc-batchB' ? CITY_LANDMARKS.filter(site => masonryChurchNames.has(site.name))
+      : name === 'lmc-batchC' ? CITY_LANDMARKS.filter(site => terracedChurchNames.has(site.name))
+      : name === 'lmc-batchD' ? CITY_LANDMARKS.filter(site => bandedChurchNames.has(site.name))
+      : name === 'lmc-r2-p1' ? R2_P1
+      : name === 'lmc-r2-p2' ? R2_P2
+      : [...new Set(Object.values(await import('../../src/' + name + '.js')).flat().filter(site => active.has(site)))];
+    assert.ok(sites.length > 0, name + ' owns at least one active landmark');
+    // Some city descriptors replace a footprint or pave a forecourt without emitting meshes.
+    const entries = sites.map(site => [site.name, fingerprint(site, true)]);
+    result[name] = { siteCount: entries.length, hash: hash(JSON.stringify(entries)) };
+  }
+  return result;
+}
+
+async function packageFingerprints() {
+  const { CITY_LANDMARKS } = await import('../../src/landmarks-city.js');
+  const { TREE_CLEAR } = await import('../../src/tree-clear.js');
+  const names = ['Floating dock', 'Hotel Eufemia (sign)', 'Stele di Capaci', 'Porta Carini, west pylon', 'Porta Carini, east pylon'];
+  const entries = names.map(name => {
+    const site = CITY_LANDMARKS.find(candidate => candidate.name === name);
+    assert.ok(site, name);
+    for (const segment of site.walls ?? []) {
+      // The streamed wall grid adds the terrain-dependent top to this runtime segment.
+      segment.top = 25;
+      assert.equal(segment.top, 25);
+      delete segment.top;
+    }
+    const count = canvasTrace.length;
+    const data = fingerprint(site);
+    const canvases = canvasTrace.slice(count).map(({ canvas, operations }) =>
+      [canvas.width, canvas.height, operations.length, hash(JSON.stringify(operations))]);
+    return [name, { ...data, canvases }];
+  });
+  const inventory = CITY_LANDMARKS.map(({ build, clearFences, ...descriptor }) =>
+    [descriptor, typeof build === 'function', typeof clearFences === 'function']);
+  return {
+    ...Object.fromEntries(entries),
+    inventory: { city: inventory.length, descriptors: hash(JSON.stringify(inventory)), treeClear: hash(JSON.stringify(TREE_CLEAR)) },
+  };
+}
+
+async function urbanFamilyFingerprints() {
+  const { CITY_LANDMARKS } = await import('../../src/landmarks-city.js');
+  const { TREE_CLEAR } = await import('../../src/tree-clear.js');
+  const { R2_G2 } = await import('../../src/lmc-r2-g2.js');
+  const names = new Set([
+    'Mondello cabins north', 'Mondello cabins centre', 'Mondello cabins Valdesi 1', 'Mondello cabins Valdesi 2',
+    'Mondello lamps north', 'Mondello lamps middle', 'Mondello lamps south', 'Mondello harbour and tower',
+    'Mondello harbour front', 'Hotel La Torre', 'Palazzo on Piazza Mondello', 'Giardino Inglese', 'Piazza Mondello',
+    'Porta Nuova (passage)', 'Porta dei Greci', "Porta Sant'Agata", 'Porta Carini, west pylon', 'Porta Carini, east pylon',
+    ...R2_G1.map(site => site.name), ...R2_G2.map(site => site.name), ARCO_CUTO.name, 'Porta Nuova',
+  ]);
+  const sites = [...CITY_LANDMARKS, ...CENTRO_LANDMARKS].filter(site => names.has(site.name));
+  assert.equal(sites.length, 34);
+  assert.equal(sites.length, names.size);
+  const terrains = {
+    slope: hooks.ground,
+    intertidal: (x, z) => z < -9000 && z > -10200 && x > -3200 && x < -2500
+      ? 0.3 + Math.sin(z / 8) / 4 : 12 + x / 1024 - z / 2048,
+  };
+  const scenes = Object.fromEntries(Object.entries(terrains).map(([name, terrain]) => {
+    hooks.ground = terrain;
+    return [name, Object.fromEntries(sites.map(site => {
+      const start = canvasTrace.length;
+      const model = fingerprint(site, site.name === 'Porta Nuova (passage)');
+      const canvases = canvasTrace.slice(start).map(({ canvas, operations }) =>
+        [canvas.width, canvas.height, operations.length, hash(JSON.stringify(operations))]);
+      return [site.name, { ...model, canvases }];
+    }))];
+  }));
+  return {
+    order: sites.map(site => site.name), scenes, passage: CUTO_PASSAGE,
+    treeClear: hash(JSON.stringify(TREE_CLEAR)),
+  };
+}
+
+const geography = process.argv.includes('--geography');
+// R2_P2 and Batches C, B and D were captured at 4005f15, 779bba0, 57a32dd and 0822d9f with their original renderers.
+const palaceChurchMonumentReference = palaceChurchMonument && JSON.parse(readFileSync(new URL(
+  './fixtures/palace-church-monument-78ffa66.json', import.meta.url,
+), 'utf8'));
+async function palaceChurchMonumentFingerprints() {
+  const { CITY_LANDMARKS } = await import('../../src/landmarks-city.js');
+  const { TREE_CLEAR } = await import('../../src/tree-clear.js');
+  const { groups } = palaceChurchMonumentReference;
+  const names = new Set(Object.values(groups).flat());
+  const sites = CITY_LANDMARKS.filter(site => names.has(site.name));
+  assert.equal(sites.length, names.size);
+  const terrains = { slope: hooks.ground, alternating: (x, z) => 12 + x / 1024 - z / 2048 + Math.sin(x / 8 + z / 6) * 0.9 };
+  const scenes = Object.fromEntries(Object.entries(terrains).map(([name, terrain]) => {
+    hooks.ground = terrain;
+    return [name, Object.fromEntries(sites.map(site => {
+      const model = fingerprint(site);
+      const canvases = canvasTrace.splice(0).map(({ canvas, operations }) =>
+        [canvas.width, canvas.height, operations.length, hash(JSON.stringify(operations))]);
+      return [site.name, { ...model, canvases }];
+    }))];
+  }));
+  return { groups, order: sites.map(site => site.name), scenes, treeClear: hash(JSON.stringify(TREE_CLEAR)) };
+}
+const actual = palaceChurchMonument ? await palaceChurchMonumentFingerprints()
+  : urbanFamilies ? await urbanFamilyFingerprints() : packages ? await packageFingerprints()
+    : geography ? await geographicFingerprints() : await selectedLandmarkFingerprints();
+
+if (process.argv.includes('--snapshot')) {
+  console.log(JSON.stringify(actual, null, 2));
+} else {
+  const fixture = packages ? 'landmark-packages-2242da8.json' : geography ? 'architecture-geography-2242da8.json'
+    : 'architecture-landmarks-2242da8.json';
+  const expected = palaceChurchMonumentReference || JSON.parse(readFileSync(urbanFamilies
+    ? new URL('./fixtures/urban-families-78ffa66.json', import.meta.url)
+    : new URL('./fixtures/' + fixture, import.meta.url), 'utf8'));
+  assert.deepEqual(actual, expected);
+  if (palaceChurchMonument || urbanFamilies) console.log(`Landmark geometry, collision, placement and canvas commands match across two terrains for ${actual.order.length} sites.`);
+  else if (packages) console.log('Complete landmarks match geometry, collision, placement and canvas commands.');
+  else if (geography) {
+    const count = Object.values(actual).reduce((total, entry) => total + entry.siteCount, 0);
+    console.log(`Geometry, materials, bounds, collisions and placement match the pre-extraction snapshot for ${count} city landmarks.`);
+  } else console.log('Landmark geometry, UVs, colors, material batches, bounds, collisions and placement match 2242da8.');
+}

@@ -8,21 +8,14 @@
 // a plain rectangular door with a lintel in each side bay, about 3.5 m tall. Front about 22.8 m wide and 17 m to the apex.
 // Not known and not drawn: the exact rose tracery and portal carving, the apse and chapel roofs (flat here), the aisle doors' lintel carving.
 import * as THREE from 'three';
-import { PI, bx, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable } from './lmc-kit.js';
+import { PI, bx, extrude, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, clipFacadeFront } from './lmc-kit.js';
+import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
+import { FP } from './landmark-footprints.js';
 
-const SF = { id: 'w49769037', p: [453.2, -97.9, 500.7, -122.6, 505.3, -117.4, 516.7, -123.5, 522.5, -114.5, 520.6, -107.1, 513.8, -103.4, 516.5, -95.9, 492.8, -85.4, 490.2, -90.7, 487.1, -88.7, 489.3, -83.7, 482.1, -80.7, 477, -79.9, 474.5, -82.5, 463.6, -77.6] };
+const SF = FP.osmW49769037;
 const O = [458.4, -87.75], N = [-0.890, 0.456];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-function clipFront(pts, zmax) {   // the footprint cut off where it stands out in front of the front (Sutherland-Hodgman against z = zmax, keeping z <= zmax)
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 const FW = 22.8, FH = 17.4, EAVE = 11.4, NAVE_TOP = 14.2, NW = 5.6, NZ0 = -53, NZ1 = -0.7;
 const PROF = [[-11.4, 11.6], [-5.0, 14.6], [0, 17.2], [5.0, 14.6], [11.4, 11.6]];   // the gable outline of the front
 const DARK = '#1c1713', GLASS = '#232b35', STONE = '#cdb78d', TRIM = '#dccaa0', SHADE = '#a8946e';
@@ -60,17 +53,6 @@ function paintFront(g, w, h) {
   const gb = g.createLinearGradient(0, Y(0), 0, Y(3.5)); gb.addColorStop(0, 'rgba(30,25,18,0.28)'); gb.addColorStop(1, 'rgba(30,25,18,0)'); g.fillStyle = gb; g.fillRect(0, Y(3.5), w, 3.5 * sy);
   streaks(g, w, h, 34, 4202, 0.09, 110, '60,50,40');
 }
-function paintWall(g, w, h, hm, nave) {   // a side bay, 4.5 m wide: ashlar, a small pointed window on the nave, a taller one on the body
-  const sx = w / 4.5, sy = h / hm, X = x => x * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const pointed = (x, y0, y1, ww, c) => { const r = ww / 2, sp = y1 - r * 1.15; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(sp)); g.quadraticCurveTo(X(x - r), Y(sp + r * 0.9), X(x), Y(y1)); g.quadraticCurveTo(X(x + r), Y(sp + r * 0.9), X(x + r), Y(sp)); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  paintAshlar(g, w, h, 4.5, hm, 0.45, 1.2, '#c9b58e', '#a39068', nave ? 4211 : 4212, 1.0, 0.06);
-  noiseDots(g, w, h, w * h / 120, 2, 4215, ['rgba(110,85,55,0.07)', 'rgba(255,250,235,0.06)']);
-  if (nave) { pointed(2.25, 0.4, hm - 0.5, 0.8, TRIM); pointed(2.25, 0.6, hm - 0.8, 0.5, GLASS); }
-  else { R(0, 0, 4.5, 0.7, '#b8a47c'); pointed(2.25, 5.5, 9.5, 1.1, TRIM); pointed(2.25, 5.8, 9.2, 0.7, GLASS); }
-  R(0, hm - 0.5, 4.5, hm, TRIM); R(0, hm - 0.8, 4.5, hm - 0.5, 'rgba(40,30,18,0.3)');
-  streaks(g, w, h, 10, 4216, 0.1, 80, '55,48,40');
-}
 
 function buildSanFrancesco() {
   initShared();
@@ -78,12 +60,11 @@ function buildSanFrancesco() {
   const y0 = Math.min(groundY(...W(-8, 3)), groundY(...W(8, 3)), groundY(...W(0, 5)));
   const F = frame(O[0], y0, O[1], N[0], N[1]), at = (x, y, z) => mul(F, tr(x, y, z));
   defMat('sfFront', 512, 512, [FW, FH], paintFront);
-  defMat('sfBody', 128, 256, [4.5, EAVE], (g, w, h) => paintWall(g, w, h, EAVE, false));
-  defMat('sfNave', 128, 128, [4.5, NAVE_TOP - EAVE], (g, w, h) => paintWall(g, w, h, NAVE_TOP - EAVE, true));
+  defMat('sfBody', 128, 256, [4.5, EAVE], churchSideBayPainter('san-francesco', 'body', EAVE, 0));
+  defMat('sfNave', 128, 128, [4.5, NAVE_TOP - EAVE], churchSideBayPainter('san-francesco', 'nave', NAVE_TOP - EAVE, 0));
   begin(y0);
-  const body = clipFront(pts, -0.6);
-  prism('sfBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
-  prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#9b958b' });
+  const body = clipFacadeFront(pts, -0.6, toLocal, toWorld);
+  cappedPrism('sfBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#9b958b', uvo: [0, -y0 / EAVE] });
   bx('sfNave', F, -NW, NW, EAVE, NAVE_TOP, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_TOP - EAVE)] });
   gable('tile', 'sfNave', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ1 - NZ0, NAVE_TOP, 2.8, { ov: 0.3, c: '#a9755a', wc: '#c9b58e' });
   // the front: one gable-shaped plate (steep over the nave, flatter over the aisles) with the painted face on it

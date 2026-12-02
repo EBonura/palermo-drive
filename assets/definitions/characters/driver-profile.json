@@ -1,0 +1,39 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "driver-profile",
+    "category": "character",
+    "generator": "driver-profile",
+    "appearance": {
+      "v": 1, "body": "male", "old": false, "skin": "olive", "eye": "brown",
+      "hair": "short", "hairCol": "black", "beard": "none", "glasses": "none",
+      "hat": "none", "hatCol": "brown", "top": "tshirt", "topCol": "tan",
+      "bottom": "pants", "botCol": "navy", "shoes": "shoes", "shoeCol": "white",
+      "scarf": false, "chain": false, "earring": false, "tattoo": false, "leather": false
+    },
+    "randomization": {
+      "male": 0.5, "old": 0.2, "beard": 0.4, "glasses": 0.3, "hat": 0.3,
+      "scarf": 0.12, "chain": 0.2, "earring": 0.2, "tattoo": 0.15, "leather": 0.15
+    },
+    "sprite": {
+      "frameSize": 64,
+      "directions": ["front", "left", "back"],
+      "sourceRows": {"back": 0, "left": 1, "front": 2},
+      "poses": {"sit": 2, "idle": 0, "walk": [1, 3, 5, 7]},
+      "crop": {"x": 12, "y": 6, "w": 40, "h": 58}
+    },
+    "seats": {
+      "metersPerPixel": 0.0215,
+      "hipRow": 47,
+      "tricyclePivotHeight": 0.45,
+      "tricycleSeat": {"y": 1.06, "z": 0.14},
+      "offsets": {
+        "vespa": [0, 0.188, 0.2628],
+        "scooterone": [0, 0.298, 0.5803],
+        "motorino": [0, 0.103, 0.3056],
+        "tascia": [0.3, -0.367, 0.1064],
+        "sulky": [0, 0.0792, -0.333]
+      }
+    }
+  }
+]

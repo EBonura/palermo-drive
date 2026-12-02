@@ -266,7 +266,7 @@ Now (city-wide, from OSM `bridge=yes|viaduct|movable|aqueduct`, `tunnel=yes`, `l
   pour that drifts along the wall. The portals use the same concrete a little cleaner. One material for every tunnel (it replaced the flat one), so no draw call was added; the layer adds 1 MB
   to the array (1.3 with mips).
 - **Cars.** `car.deck` is the height of the deck or floor above the terrain (negative in a tunnel); `car.lift` includes it, so everything that adds `lift` to `groundY` (missions, mounts)
-  follows. Both driving models use it (`src/vehicle.js` classic, `src/vehicle-sphere.js`); driving off a deck is a free fall; the camera stays above the deck and under a tunnel roof.
+  follows. Both driving models use it (`src/vehicles/vehicle.js` classic, `src/vehicles/vehicle-sphere.js`); driving off a deck is a free fall; the camera stays above the deck and under a tunnel roof.
   Traffic on a road flagged `br` (graph edges carry it) is placed on the highest deck; pedestrians do not walk on decks (the street layers are cut there).
 - **Not done:** rail bridges (railways are not extracted), a `man_made=bridge` footprint, lamps and lane paint on tunnel floors, pedestrians on decks, tunnel portal frames,
   `layer` stacking beyond two levels at one point.
@@ -297,7 +297,7 @@ from the map; the Regione Siciliana CTR lines (`data/walls.json`) were prepared 
   thick (0.55 dry-stone, 0.5 retaining, 1.3 city wall); fences are 2.5 m panels with an alpha-tested texture: railing (dark bars), wooden, or mesh (OSM `fence_type` decides, else a hash).
 - **Runtime** (`src/fences.js`, wired in `src/world.js` buildFull and downgrade): per full tile one merged wall mesh plus at most three instanced fence meshes (at most 1,400 panels a
   tile, OSM first). All pieces go into the wall grid, so cars, traffic and pedestrians are stopped by walls and by intact fences. City walls (`c`) and retaining walls that hold up ground are solid at any speed, so are the walls of buildings and landmarks; the other walls break (below).
-- **Fences break.** The two collide() functions (`src/vehicle.js`, `src/vehicle-sphere.js`) ask `hooks.breakFence(seg, speedIntoIt, nx, nz, car)`: at 3 m/s and more the panel is smashed (it
+- **Fences break.** The two collide() functions (`src/vehicles/vehicle.js`, `src/vehicles/vehicle-sphere.js`) ask `hooks.breakFence(seg, speedIntoIt, nx, nz, car)`: at 3 m/s and more the panel is smashed (it
   flies off as a spinning piece, ten in the air at a time per fence style, gone after six seconds), the car loses a fifth of its speed into the fence, window event `pd-fence` fires, and the
   gap stays open for the session (`broken` ids survive a tile reloading). Slower, a fence is a wall. `hooks.tick` moves the flying pieces from the same physics step. `?nofences` hides
   all of it (debug).
@@ -335,7 +335,7 @@ from the map; the Regione Siciliana CTR lines (`data/walls.json`) were prepared 
 
 - **Buses.** `assets/traffic/bake-bus.cjs` now reads `data/bus_routes.json` (AMAT GTFS, 67 routes) instead of the OSM relations: the busiest pattern of each direction (132 patterns, shapes
   thinned to 2 m), so the 27 routes OSM lacked run, including the 806 to Mondello (and N1 to N7, 516, 606 ...); the OSM relations stay as the fallback. Stops: all 1,594 GTFS stops plus the OSM bus
-  stops more than 8 m from one (the buses' stop list). 481 GTFS stops have no OSM stop within 40 m and become named `busstop` props in the tiles. `bus-routes.js` shrinks from 317 to 226 KB.
+  stops more than 8 m from one (the buses' stop list). 481 GTFS stops have no OSM stop within 40 m and become named `busstop` props in the tiles. `bus-routes.json` shrinks from 317 to 226 KB.
 - **Tram** (data/tram.json: OSM tracks, AMAT stops and timetable, 4 lines, 93 track chains, 74 stops): per tile `tram = {r rails, s stops with platform line, o poles}` and the railing in
   `fences`. `src/trams.js` draws the rails (a ballast strip with two rails, above whatever street layer the track lies in), the platforms with glass shelters and benches, dark red catenary
   poles (instanced) and the wire (one line mesh over every track not in the carriageway), and runs the trams: three articulated modules following the line path, as many trams per direction as the
@@ -375,7 +375,7 @@ Bridge decks, tunnel floors and the river trenches follow automatically (their e
 (the `track` strips, and every `path`, `footway`, `cycleway`, `bridleway` that is not beside a street (9 m) or among houses (28 m): the paths of the Favorita and the hills; `buildGravel`, per tile),
 2 grass (the `green` layer), 3 beach sand (the `sand` layer, a third channel of the 0.5 m surface mask: `t.sandb`), 4 rough ground (scrub, hillside, fields: everything else that is not surfaced).
 Each class has `[grip lost, drag per second, bump size, bump spacing]` in `SURF`: gravel 0.22 / 0.06, grass 0.38 / 0.14, sand 0.70 / 0.55, rough 0.50 / 0.20 (grip lost works like a pothole: `car.gripLoss` caps the cornering).
-`src/vehicle.js` (one line, in the longitudinal part shared with the sphere model): `aDrive *= 1 - 0.4 gripLoss`, `brakeA *= 1 - 0.5 gripLoss`, so the tyres spin and lock on loose ground (and a little after a pothole).
+`src/vehicles/vehicle.js` (one line, in the longitudinal part shared with the sphere model): `aDrive *= 1 - 0.4 gripLoss`, `brakeA *= 1 - 0.5 gripLoss`, so the tyres spin and lock on loose ground (and a little after a pothole).
 Measured on 55 m straights (full throttle 2.5 s, then full left at 14 m/s for 1.3 s): top speed 21.6 asphalt, 17.2 gravel, 17.7 grass, 9.6 sand; heading change in the carve 96, 85, 79, 75 degrees (before: 21.6, 17.4, 20.2, 18.8 and 95, 90, 84, 86).
 
 **Monte Pellegrino**: the OSM route from Via Isaac Rabin up Via Pietro Bonanno to the Santuario (9.3 km, 2,879 points every 3 m) and to the Castello Utveggio (6.9 km) is one connected drivable chain (unclassified, 6 m wide, then service roads of 4 m).
@@ -416,7 +416,7 @@ The 839 nodes of the first run are in 48 tiles, all on Monte Pellegrino, Monte G
 
 ### Sferracavallo (board item b2): already inside the baked area
 
-The bake box (`BBOX_LL` in `tools/tiles.py`, 38.045..38.230 N, 13.235..13.455 E, game x -11,058 m at the west edge) already holds Sferracavallo (OSM place at -7,366, -9,147), its harbour (-7,545, -9,379), Punta di Barcarello (-7,009, -10,559), Tommaso Natale, Isola delle Femmine and Capaci. Tiles `-17_-19` to `-12_-22` carry them with buildings (812 in `-15_-19`), roads (Via Sferracavallo, Via Marina, Piazza Sferracavallo, the Galleria), trees, walls, a 10 m or 5 m near grid with the same lidar and TIN pinning and the harbour piers; the drivable box (`hooks.bounds`, the manifest bbox) and the start map take in the whole box. The drivable road graph (all drivable OSM classes, ends joined at 0.6 m) puts Sferracavallo, Tommaso Natale, Mondello, Isola delle Femmine and Capaci in the one big component. The start picker lists "Sferracavallo (la piazza)" and "Sferracavallo (il porticciolo)" (`POI_SPOTS` in `src/pub-places.js`, appended to `SPOTS` by `main.js`; the quartiere centre "Sferracavallo" in `main.js` names the group).
+The bake box (`BBOX_LL` in `tools/tiles.py`, 38.045..38.230 N, 13.235..13.455 E, game x -11,058 m at the west edge) already holds Sferracavallo (OSM place at -7,366, -9,147), its harbour (-7,545, -9,379), Punta di Barcarello (-7,009, -10,559), Tommaso Natale, Isola delle Femmine and Capaci. Tiles `-17_-19` to `-12_-22` carry them with buildings (812 in `-15_-19`), roads (Via Sferracavallo, Via Marina, Piazza Sferracavallo, the Galleria), trees, walls, a 10 m or 5 m near grid with the same lidar and TIN pinning and the harbour piers; the drivable box (`hooks.bounds`, the manifest bbox) and the start map take in the whole box. The drivable road graph (all drivable OSM classes, ends joined at 0.6 m) puts Sferracavallo, Tommaso Natale, Mondello, Isola delle Femmine and Capaci in the one big component. The start picker lists "Sferracavallo (la piazza)" and "Sferracavallo (il porticciolo)" (`POI_SPOTS` in `assets/missions/pub-places.json`, appended to `SPOTS` by `main.js`; the quartiere centre "Sferracavallo" in `main.js` names the group).
 
 ### Hills outside the first TIN window (t7) and the Pellegrino shade (t6)
 

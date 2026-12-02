@@ -1,0 +1,26 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "street-surface-profile",
+    "category": "road",
+    "generator": "street-surface-profile",
+    "curb": { "height": 0.15, "topWidth": 0.28, "topClearance": 0.005, "color": "#d6d1cb", "roughness": 0.8 },
+    "layers": [
+      { "kind": "asphalt", "lift": 0, "texture": "asphalt", "roughness": 0.85, "polygonOffset": [-2, -2] },
+      { "kind": "paving", "lift": 0.01, "texture": "balate", "roughness": 0.95, "polygonOffset": [-3, -3] },
+      { "kind": "sand", "lift": 0.005, "texture": "sand", "roughness": 0.95, "polygonOffset": [-1, -1] },
+      { "kind": "verge", "lift": 0.004, "texture": "verge", "roughness": 0.95, "polygonOffset": [-1, -1] },
+      { "kind": "water", "lift": -0.25, "texture": null, "roughness": 0.1, "polygonOffset": [0, 0], "color": "#2a6f8c" },
+      { "kind": "raised", "lift": 0, "relativeToCurb": true, "texture": "sidewalk", "roughness": 0.95, "polygonOffset": [-4, -4] },
+      { "kind": "median", "lift": 0, "relativeToCurb": true, "texture": "median", "roughness": 0.95, "polygonOffset": [-4, -4] },
+      { "kind": "green", "lift": 0.01, "relativeToCurb": true, "texture": "grass", "roughness": 0.95, "polygonOffset": [-5, -5] }
+    ],
+    "yard": {
+      "texture": "yard", "roughness": 0.95, "polygonOffset": [-4, -4], "colorScale": [1.8, 1.78, 1.72],
+      "width": { "raised": 4.6, "paving": 9 }, "islandWidth": 6.5, "sparseWallDensity": 0.1,
+      "historic": { "slabRadius": 1800, "fadeStart": 2200, "fadeEnd": 3000 },
+      "portBounds": { "x0": 0, "x1": 1500, "z0": -3500, "z1": 0 },
+      "fastRoadDistance": 9, "fastRoadMargin": 4
+    }
+  }
+]

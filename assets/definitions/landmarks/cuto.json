@@ -1,0 +1,1280 @@
+[{
+  "schemaVersion": 1,
+  "id": "landmark-arco-di-cuto",
+  "category": "landmark",
+  "generator": "package",
+  "dependencies": [
+    "arch-cuto-facade",
+    "cuto-front-colonnade",
+    "balcony-cuto-palace",
+    "moulding-cuto-cornice"
+  ],
+  "placement": {
+    "name": "Arco di Cutò",
+    "renderName": "Arco di Cutò",
+    "origin": [277.5, 527.8],
+    "radius": 48,
+    "skipIds": [
+      "w279885875",
+      "w279886315",
+      "w279886103",
+      "w279883157",
+      "w279884041",
+      "w279884788"
+    ],
+    "dropWalls": [
+      "w279884788"
+    ]
+  },
+  "passage": {
+    "origin": [277.5, 527.8],
+    "normal": [0.888854683897473, -0.4581892086393166],
+    "length": 11.7,
+    "arch": {
+      "id": "arch-cuto-facade"
+    },
+    "halfBlock": 3.75,
+    "columns": {
+      "id": "cuto-front-colonnade"
+    },
+    "rows": [
+      "central-arch",
+      "north-portal",
+      "south-portal"
+    ],
+    "reverseFirst": true
+  },
+  "materialLibrary": "cut-through-palace",
+  "materials": [],
+  "elevation": {
+    "terrain": [277.5, 527.8]
+  },
+  "groups": [
+    {
+      "name": "central-facade",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        }
+      },
+      "parts": [
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "arch-cuto-facade"
+          },
+          "uvScale": [0.0625, 0.04672897196261683],
+          "uvOffset": [0.5, 0]
+        }
+      ]
+    },
+    {
+      "name": "north-facade-bay-1",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [9.85, 0, 0]
+        }
+      },
+      "parts": [
+        {
+          "kind": "panel",
+          "material": "cuWing",
+          "size": [3.7, 21.4],
+          "uvScale": [0.25, 1],
+          "uvOffset": [0, 0]
+        }
+      ]
+    },
+    {
+      "name": "north-facade-bay-2",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [13.549999999999999, 0, 0]
+        }
+      },
+      "parts": [
+        {
+          "kind": "panel",
+          "material": "cuWing",
+          "size": [3.7, 21.4],
+          "uvScale": [0.25, 1],
+          "uvOffset": [0, 0]
+        }
+      ]
+    },
+    {
+      "name": "north-facade-bay-3",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [25.332438375231987, 0, 0]
+        }
+      },
+      "parts": [
+        {
+          "kind": "panel",
+          "material": "cuWing",
+          "size": [3.7, 21.4],
+          "uvScale": [0.25, 1],
+          "uvOffset": [0, 0]
+        }
+      ]
+    },
+    {
+      "name": "north-facade-bay-4",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [29.032438375231987, 0, 0]
+        }
+      },
+      "parts": [
+        {
+          "kind": "panel",
+          "material": "cuWing",
+          "size": [3.7, 21.4],
+          "uvScale": [0.25, 1],
+          "uvOffset": [0, 0]
+        }
+      ]
+    },
+    {
+      "name": "north-portal-facade",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [19.441219187615992, 0, 0]
+        }
+      },
+      "parts": [
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "arch-cuto-facade",
+            "variant": "outer-portal"
+          },
+          "uvScale": [0.06186251930261688, 0.04672897196261683],
+          "uvOffset": [0.75, 0]
+        }
+      ]
+    },
+    {
+      "name": "south-facade-bay-1",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [-9.85, 0, 0]
+        }
+      },
+      "parts": [
+        {
+          "kind": "panel",
+          "material": "cuWing",
+          "size": [3.7, 21.4],
+          "uvScale": [0.25, 1],
+          "uvOffset": [0, 0]
+        }
+      ]
+    },
+    {
+      "name": "south-facade-bay-2",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [-13.549999999999999, 0, 0]
+        }
+      },
+      "parts": [
+        {
+          "kind": "panel",
+          "material": "cuWing",
+          "size": [3.7, 21.4],
+          "uvScale": [0.25, 1],
+          "uvOffset": [0, 0]
+        }
+      ]
+    },
+    {
+      "name": "south-facade-bay-3",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [-25.332438375231987, 0, 0]
+        }
+      },
+      "parts": [
+        {
+          "kind": "panel",
+          "material": "cuWing",
+          "size": [3.7, 21.4],
+          "uvScale": [0.25, 1],
+          "uvOffset": [0, 0]
+        }
+      ]
+    },
+    {
+      "name": "south-facade-bay-4",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [-29.032438375231987, 0, 0]
+        }
+      },
+      "parts": [
+        {
+          "kind": "panel",
+          "material": "cuWing",
+          "size": [3.7, 21.4],
+          "uvScale": [0.25, 1],
+          "uvOffset": [0, 0]
+        }
+      ]
+    },
+    {
+      "name": "south-portal-facade",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [-19.441219187615992, 0, 0]
+        }
+      },
+      "parts": [
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "arch-cuto-facade",
+            "variant": "outer-portal"
+          },
+          "uvScale": [0.06186251930261688, 0.04672897196261683],
+          "uvOffset": [0.75, 0]
+        }
+      ]
+    },
+    {
+      "name": "north-portal-reveals",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [19.441219187615992, 0, 0]
+        }
+      },
+      "parts": [
+        {
+          "kind": "bounds",
+          "material": "stone",
+          "bounds": [-1.47, -1.43, 0, 3.15, -0.8, 0.02],
+          "tint": "#a89c80"
+        },
+        {
+          "kind": "bounds",
+          "material": "stone",
+          "bounds": [1.43, 1.47, 0, 3.15, -0.8, 0.02],
+          "tint": "#a89c80"
+        },
+        {
+          "kind": "interior-vault",
+          "material": "stone",
+          "radius": 1.45,
+          "length": 0.8,
+          "segments": 10,
+          "at": [0, 3.15, 0],
+          "noAo": true,
+          "tint": "#a89c80"
+        }
+      ]
+    },
+    {
+      "name": "north-portal-door",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [19.441219187615992, 0, 0],
+          "inset": {
+            "at": [0, 0, -0.8]
+          }
+        }
+      },
+      "parts": [
+        {
+          "kind": "arch-panel",
+          "material": "dark",
+          "radius": 1.45,
+          "spring": 3.15,
+          "segments": 12,
+          "tint": "#3a281b",
+          "noAo": true
+        }
+      ]
+    },
+    {
+      "name": "north-portal-door-seam",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [19.441219187615992, 0, 0]
+        }
+      },
+      "parts": [
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-0.025, 0.025, 0, 4.5, -0.79, -0.76],
+          "tint": "#1a120c",
+          "noAo": true
+        }
+      ]
+    },
+    {
+      "name": "north-portal-column-row",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        }
+      },
+      "parts": [
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "cuto-front-colonnade"
+          },
+          "row": "north-portal"
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [16.541219187615994, 22.34121918761599],
+          "y": 7.65,
+          "depth": 1.45,
+          "railHeight": 1.05,
+          "corbels": false
+        }
+      ]
+    },
+    {
+      "name": "south-portal-reveals",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [-19.441219187615992, 0, 0]
+        }
+      },
+      "parts": [
+        {
+          "kind": "bounds",
+          "material": "stone",
+          "bounds": [-1.47, -1.43, 0, 3.15, -0.8, 0.02],
+          "tint": "#a89c80"
+        },
+        {
+          "kind": "bounds",
+          "material": "stone",
+          "bounds": [1.43, 1.47, 0, 3.15, -0.8, 0.02],
+          "tint": "#a89c80"
+        },
+        {
+          "kind": "interior-vault",
+          "material": "stone",
+          "radius": 1.45,
+          "length": 0.8,
+          "segments": 10,
+          "at": [0, 3.15, 0],
+          "noAo": true,
+          "tint": "#a89c80"
+        }
+      ]
+    },
+    {
+      "name": "south-portal-door",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [-19.441219187615992, 0, 0],
+          "inset": {
+            "at": [0, 0, -0.8]
+          }
+        }
+      },
+      "parts": [
+        {
+          "kind": "arch-panel",
+          "material": "dark",
+          "radius": 1.45,
+          "spring": 3.15,
+          "segments": 12,
+          "tint": "#3a281b",
+          "noAo": true
+        }
+      ]
+    },
+    {
+      "name": "south-portal-door-seam",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [-19.441219187615992, 0, 0]
+        }
+      },
+      "parts": [
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-0.025, 0.025, 0, 4.5, -0.79, -0.76],
+          "tint": "#1a120c",
+          "noAo": true
+        }
+      ]
+    },
+    {
+      "name": "south-portal-column-row",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        }
+      },
+      "parts": [
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "cuto-front-colonnade"
+          },
+          "row": "south-portal"
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [-22.34121918761599, -16.541219187615994],
+          "y": 7.65,
+          "depth": 1.45,
+          "railHeight": 1.05,
+          "corbels": false
+        }
+      ]
+    },
+    {
+      "name": "central-columns-and-lamps",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        }
+      },
+      "parts": [
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "cuto-front-colonnade"
+          },
+          "row": "central-arch"
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-3.3200000000000003, -3, 3.35, 3.4, 0.68, 0.76],
+          "tint": "#26262b",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "cuLamp",
+          "bounds": [-3.4600000000000004, -3.18, 3.42, 3.92, 0.6, 0.88],
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-3.5000000000000004, -3.14, 3.92, 3.98, 0.56, 0.92],
+          "tint": "#26262b",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [3, 3.3200000000000003, 3.35, 3.4, 0.68, 0.76],
+          "tint": "#26262b",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "cuLamp",
+          "bounds": [3.18, 3.4600000000000004, 3.42, 3.92, 0.6, 0.88],
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [3.14, 3.5000000000000004, 3.92, 3.98, 0.56, 0.92],
+          "tint": "#26262b",
+          "noAo": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [-4.1, 4.1],
+          "y": 7.65,
+          "depth": 1.5,
+          "railHeight": 1.05,
+          "corbels": false
+        }
+      ]
+    },
+    {
+      "name": "palace-balconies",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        }
+      },
+      "parts": [
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [8.799999999999999, 10.9],
+          "y": 7.65,
+          "depth": 0.8,
+          "railHeight": 1,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [9.049999999999999, 10.65],
+          "y": 14,
+          "depth": 0.62,
+          "railHeight": 0.95,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [12.5, 14.600000000000001],
+          "y": 7.65,
+          "depth": 0.8,
+          "railHeight": 1,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [12.75, 14.350000000000001],
+          "y": 14,
+          "depth": 0.62,
+          "railHeight": 0.95,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [24.282438375231987, 26.382438375231988],
+          "y": 7.65,
+          "depth": 0.8,
+          "railHeight": 1,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [24.532438375231987, 26.132438375231988],
+          "y": 14,
+          "depth": 0.62,
+          "railHeight": 0.95,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [27.982438375231986, 30.082438375231987],
+          "y": 7.65,
+          "depth": 0.8,
+          "railHeight": 1,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [28.232438375231986, 29.832438375231987],
+          "y": 14,
+          "depth": 0.62,
+          "railHeight": 0.95,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [4.6000000000000005, 6.7],
+          "y": 7.65,
+          "depth": 0.8,
+          "railHeight": 1,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [4.8500000000000005, 6.45],
+          "y": 14,
+          "depth": 0.62,
+          "railHeight": 0.95,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [-10.9, -8.799999999999999],
+          "y": 7.65,
+          "depth": 0.8,
+          "railHeight": 1,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [-10.65, -9.049999999999999],
+          "y": 14,
+          "depth": 0.62,
+          "railHeight": 0.95,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [-14.600000000000001, -12.5],
+          "y": 7.65,
+          "depth": 0.8,
+          "railHeight": 1,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [-14.350000000000001, -12.75],
+          "y": 14,
+          "depth": 0.62,
+          "railHeight": 0.95,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [-26.382438375231988, -24.282438375231987],
+          "y": 7.65,
+          "depth": 0.8,
+          "railHeight": 1,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [-26.132438375231988, -24.532438375231987],
+          "y": 14,
+          "depth": 0.62,
+          "railHeight": 0.95,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [-30.082438375231987, -27.982438375231986],
+          "y": 7.65,
+          "depth": 0.8,
+          "railHeight": 1,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [-29.832438375231987, -28.232438375231986],
+          "y": 14,
+          "depth": 0.62,
+          "railHeight": 0.95,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [-6.7, -4.6000000000000005],
+          "y": 7.65,
+          "depth": 0.8,
+          "railHeight": 1,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [-6.45, -4.8500000000000005],
+          "y": 14,
+          "depth": 0.62,
+          "railHeight": 0.95,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [18.64121918761599, 20.241219187615993],
+          "y": 14,
+          "depth": 0.62,
+          "railHeight": 0.95,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [-20.241219187615993, -18.64121918761599],
+          "y": 14,
+          "depth": 0.62,
+          "railHeight": 0.95,
+          "corbels": true
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "balcony-cuto-palace"
+          },
+          "span": [-0.8, 0.8],
+          "y": 14,
+          "depth": 0.62,
+          "railHeight": 0.95,
+          "corbels": true
+        }
+      ]
+    },
+    {
+      "name": "cornice-and-quoins",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        }
+      },
+      "parts": [
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [4.1, 30.882438375231985, 7, 7.4, 0, 0.3],
+          "tint": "#d3c7a6"
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-30.882438375231985, -4.1, 7, 7.4, 0, 0.3],
+          "tint": "#d3c7a6"
+        },
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "moulding-cuto-cornice"
+          },
+          "span": [-31.082438375231984, 31.082438375231984]
+        },
+        {
+          "kind": "bounds",
+          "material": "stone",
+          "bounds": [30.182438375231985, 31.032438375231983, 0, 21.4, -0.45, 0.14],
+          "tint": "#cbbd98"
+        },
+        {
+          "kind": "bounds",
+          "material": "stone",
+          "bounds": [-31.032438375231983, -30.182438375231985, 0, 21.4, -0.45, 0.14],
+          "tint": "#cbbd98"
+        }
+      ]
+    },
+    {
+      "name": "south-passage-wall",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [-1.95, 0, -5.85],
+          "yaw": 1.5707963267948966,
+          "offsetInParent": true
+        }
+      },
+      "parts": [
+        {
+          "kind": "panel",
+          "material": "cuLining",
+          "size": [11.7, 3.85],
+          "uvScale": [1, 0.3333333333333333],
+          "uvOffset": [0, 0.6666666666666666]
+        }
+      ]
+    },
+    {
+      "name": "north-passage-wall",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [1.95, 0, -5.85],
+          "yaw": -1.5707963267948966,
+          "offsetInParent": true
+        }
+      },
+      "parts": [
+        {
+          "kind": "panel",
+          "material": "cuLining",
+          "size": [11.7, 3.85],
+          "uvScale": [1, 0.3333333333333333],
+          "uvOffset": [0, 0.3333333333333333]
+        }
+      ]
+    },
+    {
+      "name": "vault-underpass",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        }
+      },
+      "parts": [
+        {
+          "kind": "interior-vault",
+          "material": "cuLining",
+          "radius": 1.94,
+          "length": 11.7,
+          "segments": 14,
+          "at": [0, 3.85, 0],
+          "noAo": true,
+          "uvScale": [1, 0.3333333333333333],
+          "uvOffset": [0, 0]
+        }
+      ]
+    },
+    {
+      "name": "rear-arch",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        },
+        "local": {
+          "at": [0, 0, -11.7],
+          "yaw": 3.141592653589793,
+          "offsetInParent": true
+        }
+      },
+      "parts": [
+        {
+          "kind": "architecture",
+          "asset": {
+            "id": "arch-cuto-facade",
+            "variant": "rear"
+          },
+          "uvScale": [0.03333333333333333, 0.04672897196261683],
+          "uvOffset": [0.375, 0]
+        }
+      ]
+    },
+    {
+      "name": "passage-lantern",
+      "frame": {
+        "origin": [277.5, 527.8],
+        "normal": [0.888854683897473, -0.4581892086393166],
+        "elevation": {
+          "base": true
+        }
+      },
+      "parts": [
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-0.02, 0.02, 5.2, 5.75, -3.02, -2.98],
+          "tint": "#26262b",
+          "noAo": true
+        },
+        {
+          "kind": "bounds",
+          "material": "cuLamp",
+          "bounds": [-0.14, 0.14, 4.699999999999999, 5.2, -3.14, -2.86],
+          "noAo": true
+        }
+      ]
+    },
+    {
+      "name": "passage-floor",
+      "parts": [
+        {
+          "kind": "ground-grid",
+          "material": "cuFloor",
+          "origin": [277.5, 527.8],
+          "normal": [0.888854683897473, -0.4581892086393166],
+          "columns": [-1.95, -0.65, 0.65, 1.95],
+          "length": 11.7,
+          "segments": 6,
+          "lift": 0.03,
+          "uvBasis": [0.8, 0.6],
+          "uvMeters": 3,
+          "noAo": true
+        }
+      ]
+    },
+    {
+      "name": "vault-roof",
+      "parts": [
+        {
+          "kind": "prism",
+          "material": "flat",
+          "plan": [
+            [279.21820953239745, 531.1332050646155],
+            [275.78179046760255, 524.4667949353844],
+            [265.3821906660021, 529.8276086764645],
+            [268.818609730797, 536.4940188056955]
+          ],
+          "vertical": [
+            21.4,
+            {
+              "base": true,
+              "offset": [21.4, 0.2]
+            }
+          ],
+          "tint": "#8f8a82"
+        }
+      ]
+    },
+    {
+      "name": "palace-block-279885875",
+      "parts": [
+        {
+          "kind": "prism",
+          "material": "cuSide",
+          "plan": [
+            [263.0117571836536, 500.3485841840183],
+            [275.6349265983171, 524.8366407516872],
+            [273.9, 525.2],
+            [262.5, 503],
+            [247.8, 509.3],
+            [247, 508]
+          ],
+          "vertical": [-0.6, 21.4],
+          "uvHeight": 8.6
+        },
+        {
+          "kind": "prism",
+          "material": "flat",
+          "plan": [
+            [263.0117571836536, 500.3485841840183],
+            [275.6349265983171, 524.8366407516872],
+            [273.9, 525.2],
+            [262.5, 503],
+            [247.8, 509.3],
+            [247, 508]
+          ],
+          "vertical": [
+            21.4,
+            {
+              "base": true,
+              "offset": [21.4, 0.2]
+            }
+          ],
+          "tint": "#8f8a82"
+        }
+      ]
+    },
+    {
+      "name": "palace-block-279886315",
+      "parts": [
+        {
+          "kind": "prism",
+          "material": "cuSide",
+          "plan": [
+            [262.5, 503],
+            [273.9, 525.2],
+            [265.1, 529],
+            [258.1, 516.1],
+            [252.9, 518.8],
+            [247.8, 509.3]
+          ],
+          "vertical": [-0.6, 21.4],
+          "uvHeight": 8.6
+        },
+        {
+          "kind": "prism",
+          "material": "flat",
+          "plan": [
+            [262.5, 503],
+            [273.9, 525.2],
+            [265.1, 529],
+            [258.1, 516.1],
+            [252.9, 518.8],
+            [247.8, 509.3]
+          ],
+          "vertical": [
+            21.4,
+            {
+              "base": true,
+              "offset": [21.4, 0.2]
+            }
+          ],
+          "tint": "#8f8a82"
+        }
+      ]
+    },
+    {
+      "name": "palace-block-279886103",
+      "parts": [
+        {
+          "kind": "prism",
+          "material": "cuSide",
+          "plan": [
+            [258.1, 516.1],
+            [265.1, 529],
+            [257.2, 532.6],
+            [254.3, 526.8],
+            [256.6, 525.4],
+            [252.9, 518.8]
+          ],
+          "vertical": [-0.6, 21.4],
+          "uvHeight": 8.6
+        },
+        {
+          "kind": "prism",
+          "material": "flat",
+          "plan": [
+            [258.1, 516.1],
+            [265.1, 529],
+            [257.2, 532.6],
+            [254.3, 526.8],
+            [256.6, 525.4],
+            [252.9, 518.8]
+          ],
+          "vertical": [
+            21.4,
+            {
+              "base": true,
+              "offset": [21.4, 0.2]
+            }
+          ],
+          "tint": "#8f8a82"
+        }
+      ]
+    },
+    {
+      "name": "palace-block-279883157",
+      "parts": [
+        {
+          "kind": "prism",
+          "material": "cuSide",
+          "plan": [
+            [268.2, 535.5],
+            [278.83176059134445, 531.0382727734964],
+            [284.58975608270725, 542.2083771012639],
+            [273.2, 547.8],
+            [271.2, 543.6],
+            [257.2, 550.9],
+            [262, 560.3],
+            [276.1, 553.8],
+            [275.2, 551.8],
+            [286.82384557391276, 546.5423528280195],
+            [291.3117571836536, 555.2485841840183],
+            [261.5, 569.7],
+            [253.5, 552.5],
+            [245.3, 556.1],
+            [241.6, 549]
+          ],
+          "vertical": [-0.6, 21.4],
+          "uvHeight": 8.6
+        },
+        {
+          "kind": "prism",
+          "material": "flat",
+          "plan": [
+            [268.2, 535.5],
+            [278.83176059134445, 531.0382727734964],
+            [284.58975608270725, 542.2083771012639],
+            [273.2, 547.8],
+            [271.2, 543.6],
+            [257.2, 550.9],
+            [262, 560.3],
+            [276.1, 553.8],
+            [275.2, 551.8],
+            [286.82384557391276, 546.5423528280195],
+            [291.3117571836536, 555.2485841840183],
+            [261.5, 569.7],
+            [253.5, 552.5],
+            [245.3, 556.1],
+            [241.6, 549]
+          ],
+          "vertical": [
+            21.4,
+            {
+              "base": true,
+              "offset": [21.4, 0.2]
+            }
+          ],
+          "tint": "#8f8a82"
+        }
+      ]
+    },
+    {
+      "name": "palace-block-279884041",
+      "parts": [
+        {
+          "kind": "prism",
+          "material": "cuSide",
+          "plan": [
+            [284.58975608270725, 542.2083771012639],
+            [286.82384557391276, 546.5423528280195],
+            [275.2, 551.8],
+            [273.2, 547.8]
+          ],
+          "vertical": [-0.6, 21.4],
+          "uvHeight": 8.6
+        },
+        {
+          "kind": "prism",
+          "material": "flat",
+          "plan": [
+            [284.58975608270725, 542.2083771012639],
+            [286.82384557391276, 546.5423528280195],
+            [275.2, 551.8],
+            [273.2, 547.8]
+          ],
+          "vertical": [
+            21.4,
+            {
+              "base": true,
+              "offset": [21.4, 0.2]
+            }
+          ],
+          "tint": "#8f8a82"
+        }
+      ]
+    }
+  ]
+}]

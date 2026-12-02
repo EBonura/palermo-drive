@@ -27,13 +27,13 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { snapshotParser, analyse } from './heapsnap.mjs';
+import { CHROME, GPU_ARGS } from '../build/browser.mjs';
+import { startServer } from '../build/serve.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '../..');
 const puppeteer = createRequire(path.join(REPO, 'tools/build/package.json'))('puppeteer-core');
-const { startServer } = await import(path.join(REPO, 'tools/build/serve.mjs'));
 const arg = (k, d) => { const A = process.argv, i = A.findIndex(x => x === '--' + k || x.startsWith('--' + k + '=')); if (i < 0) return d; if (A[i].includes('=')) return A[i].split('=').slice(1).join('='); return A[i + 1] && !A[i + 1].startsWith('--') ? A[i + 1] : true; };
 const ROOT = path.resolve(arg('root', path.join(REPO, 'dist'))), PHONE = !!arg('phone', false), STARTS = +arg('starts', 6), SNAP = String(arg('snap', 'drive')), Q = arg('q', ''), JSON_OUT = arg('json', '');
-const CHROME = process.env.PD_CHROME; if (!CHROME) { console.error('PD_CHROME is not set: run through tools/release/withbrowser.sh'); process.exit(2); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MB = b => +(b / 1048576).toFixed(1);
 
@@ -137,8 +137,8 @@ function probe() {
 
 // ---------- browser side ----------
 const { server, port } = await startServer(ROOT, ROOT);
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'shell', protocolTimeout: 900000,
-  args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: process.platform === 'win32' ? true : 'shell', protocolTimeout: 900000,
+  args: [...GPU_ARGS, '--enable-precise-memory-info', '--autoplay-policy=no-user-gesture-required'] });
 browser.on('disconnected', () => console.log('  [browser disconnected]', new Date().toISOString(), 'exit', browser.process()?.exitCode, browser.process()?.signalCode));
 const bye = async c => { clearInterval(poll); await browser.close().catch(() => {}); server.close(); process.exit(c); };
 process.on('uncaughtException', e => { console.error(e); bye(1); });
@@ -154,6 +154,7 @@ const cdp = await page.createCDPSession();
 await cdp.send('HeapProfiler.enable');
 
 async function procs() {   // physical footprint (MB) of the renderer of this page and of the GPU process, macOS `footprint`
+  if (process.platform !== 'darwin') return null;
   const c = await browser.target().createCDPSession(); const { processInfo } = await c.send('SystemInfo.getProcessInfo'); await c.detach();
   const out = {};
   for (const p of processInfo) {
@@ -173,7 +174,8 @@ async function measure(label) {
   const hu = await cdp.send('Runtime.getHeapUsage');
   const t = await page.evaluate(tally), pr = await procs();
   const r = { label, peak: pk, heapPreGC: pre, heap: hu.usedSize, heapTotal: hu.totalSize, arrayBuffers: hu.backingStorageSize || 0, embedder: hu.embedderHeapUsedSize || 0, process: pr, ...t };
-  const row = `${label.padEnd(12)} peak ${MB(pk)} | heap pre-GC ${MB(pre)} | heap ${MB(hu.usedSize)} + ArrayBuffers ${MB(r.arrayBuffers)} MB | canvas2d ${MB(t.canvas.canvas2d)} (${t.canvas.n2d}) | geometry JS ${MB(t.geometry.total)} | GPU ${MB(t.gpu.total)} (buf ${MB(t.gpu.buffers)}, tex ${MB(t.gpu.textures)}, rb ${MB(t.gpu.renderbuffers)}, fb ${MB(t.gpu.drawingBuffer)}) | audio ${MB(t.audio.bytes)} | renderer ${MB(pr.renderer || 0)} GPU proc ${MB(pr.GPU || 0)} MB | tiles ${t.world.full}/${t.world.low}/${t.world.far} data ${t.world.withData} lru ${t.world.cache}`;
+  const footprint = pr ? `renderer ${MB(pr.renderer || 0)} GPU proc ${MB(pr.GPU || 0)} MB` : 'process footprint unavailable';
+  const row = `${label.padEnd(12)} peak ${MB(pk)} | heap pre-GC ${MB(pre)} | heap ${MB(hu.usedSize)} + ArrayBuffers ${MB(r.arrayBuffers)} MB | canvas2d ${MB(t.canvas.canvas2d)} (${t.canvas.n2d}) | geometry JS ${MB(t.geometry.total)} | GPU ${MB(t.gpu.total)} (buf ${MB(t.gpu.buffers)}, tex ${MB(t.gpu.textures)}, rb ${MB(t.gpu.renderbuffers)}, fb ${MB(t.gpu.drawingBuffer)}) | audio ${MB(t.audio.bytes)} | ${footprint} | tiles ${t.world.full}/${t.world.low}/${t.world.far} data ${t.world.withData} lru ${t.world.cache}`;
   console.log(row);
   console.log(`             geometry by owner (MB): ${t.geometry.byOwner.join(', ')}\n             big canvases:\n               ${t.canvas.big.join('\n               ')}\n             big textures (MB): ${t.gpu.bigTextures.join(', ')}`);
   return r;

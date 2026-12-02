@@ -1,6 +1,6 @@
 // Alternating, fresh-Chrome startup A/B using the shared measure harness.
 // Example:
-// node tools/build/desktop-startup-ab.mjs --a dist --b dist-candidate --query-a "debug&fixres" --query-b "debug&fixres&loaddraw=1000" --out-dir %TEMP%/opencode/startup-ab-01
+// node tools/build/desktop-startup-ab.mjs --a dist --b dist-candidate --query-a "debug&fixres" --query-b "debug&fixres&loaddraw=1000" --out-dir startup-ab-01
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';

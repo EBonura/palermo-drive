@@ -32,13 +32,14 @@
 //  a swelling iron balcony on two posts, pale green shutters, the court gate beside it; cream wings with green shutters; a round hall with a red and a green band, a shallow grey dome and a
 //  spire of discs. Not verified: the outer and north faces (the cream bay repeated), the arched windows round the front block (one is seen), the heights beyond those mapped.
 import * as THREE from 'three';
-import { PI, bx, box, cyl, sphere, extrude, prism, panel, part, obb, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, pairsOf, initShared, noiseDots, streaks, RNG } from './lmc-kit.js';
+import { shapeFromOutline as shapeOf } from './architecture/facade-atlas.js';
+import { emitLandmarkTriangles, PI, bx, box, cyl, sphere, extrude, prism, panel, part, obb, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, pairsOf, initShared, noiseDots, streaks, RNG } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 import { TREE_CLEAR } from './tree-clear.js';
 
 // ---- shared helpers of this batch
 const r1 = (v) => Math.round(v * 10) / 10;
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
-const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
 // a flat coloured solid from a 2D outline in the frame M, from z0 to z1
 const slab = (M, p, z0, z1, c) => extrude('flat', shapeOf(p), z1 - z0, { M, p: [0, 0, z0], c, noao: true });
 const fb = (M, x0, x1, y0, y1, z0, z1, c) => bx('flat', M, x0, x1, y0, y1, z0, z1, { c, noao: true });
@@ -131,7 +132,7 @@ function balusRun(M, x0, z0, x1, z1, y, h, c = '#e8d5ac', y1 = y) {
 // =====================================================================================================
 // Villa Boscogrande
 // =====================================================================================================
-const BO = { id: 'w191810308', p: [-5414.1, -6772.5, -5406.1, -6760.0, -5418.7, -6753.5, -5410.8, -6740.8, -5399.5, -6747.4, -5391.5, -6733.9, -5379.3, -6740.0, -5402.8, -6779.1] };
+const BO = FP.osmW191810308;
 const BO_O = [-5414.75, -6747.15], BO_N = [-0.849, 0.528], BOH = 15.8, BOW = 13.8, BOR = 13.4, BOGZ = 60, BOTUF = '#cfa87c';
 const boAt = atlas('v2Bosco', 512, 320, 19.2, [
   ['front', 15, 15.8, 0, 0, (p) => {   // the middle block: the arched door (behind the stair), three tall openings, cornice and attic
@@ -307,14 +308,10 @@ const laAt = atlas('v2Lamp', 512, 384, 12, [
 ]);
 // a low hipped roof over the box of a footprint, in flat tile colour
 function hip(pts, y, rise, c) {
-  const o = obb(pts), L = o.w / 2 + 0.12, D = o.d / 2 + 0.12, r = Math.max(0.2, L - D), V = [];
+  const o = obb(pts), L = o.w / 2 + 0.12, D = o.d / 2 + 0.12, r = Math.max(0.2, L - D);
   const P = (u, v, h) => [o.cx + o.ux * u + o.vx * v, y + h, o.cz + o.uz * u + o.vz * v];
-  const a = P(-L, -D, 0), b = P(L, -D, 0), cc = P(L, D, 0), d = P(-L, D, 0), e = P(-r, 0, rise), f = P(r, 0, rise);
-  for (const [p0, p1, p2] of [[a, e, f], [a, f, b], [cc, f, e], [cc, e, d], [b, f, cc], [d, e, a]]) V.push(...p0, ...p1, ...p2);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3));
-  g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) { for (let i = 0; i < V.length; i += 9) for (let k = 0; k < 3; k++) { const t = V[i + 3 + k]; V[i + 3 + k] = V[i + 6 + k]; V[i + 6 + k] = t; } g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); g.computeVertexNormals(); }
-  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(V.length / 3 * 2), 2));
-  part('flat', g, { c, noao: true });
+  const a = P(-L, -D, 0), b = P(L, -D, 0), c0 = P(L, D, 0), d = P(-L, D, 0), e = P(-r, 0, rise), f = P(r, 0, rise);
+  emitLandmarkTriangles('flat', undefined, [[a, e, f], [a, f, b], [c0, f, e], [c0, e, d], [b, f, c0], [d, e, a]], c, 'first-up');
 }
 function buildLampedusa() {
   initShared(); laAt.def();
@@ -377,7 +374,7 @@ function laWalls() {
 // =====================================================================================================
 // Villa Pantelleria
 // =====================================================================================================
-const PT = { id: 'w280096427', p: [-3496.0, -4758.6, -3485.0, -4748.2, -3508.6, -4722.9, -3519.9, -4732.9] };
+const PT = FP.osmW280096427;
 const PT_O = [-3490.5, -4753.4], PT_N = [0.687, -0.727], PTH = 11.4, PTL = 5.2, PTD = 4.5, PTS = '#d9c4a0';
 function ptStone(p, w, h, seed) {   // weathered plaster over rubble: pale above, patches of bare brown stone
   ground(p, '#d6c3a0', seed, 0.12); const r = RNG(seed + 1);
@@ -461,7 +458,7 @@ function buildPantelleria() {
 // Villa Resuttano
 // =====================================================================================================
 // the footprint's parts as mapped: the house and the south wing are high, the ends of the wings are one storey
-const RS = { id: 'w223971359', p: [-2382.6, -3881.5, -2342.0, -3907.4, -2337.9, -3901.0, -2337.1, -3899.8, -2339.0, -3898.6, -2365.5, -3881.7, -2352.8, -3862.1, -2341.1, -3869.6, -2340.4, -3868.5, -2326.2, -3877.6, -2323.6, -3879.4, -2320.2, -3874.2, -2336.4, -3863.8, -2335.1, -3861.9, -2359.7, -3846.2] };
+const RS = FP.osmW223971359;
 const RS_HI = [[-2359.4, -3846.4, -2346.8, -3854.4, -2352.1, -3862.6, -2352.8, -3862.1, -2365.5, -3881.7, -2352.8, -3889.8, -2357.7, -3897.4, -2382.6, -3881.5, -2364.2, -3853.2], [-2352.8, -3862.1, -2346.8, -3854.4, -2335.4, -3862.2, -2336.4, -3863.8, -2335.6, -3864.3, -2339.2, -3869.3, -2340.4, -3868.5, -2341.0, -3869.4]];
 const RS_LO = [[-2352.8, -3889.8, -2340.3, -3898.2, -2338.4, -3900.7, -2342.4, -3907.2, -2357.7, -3897.4], [-2324.2, -3879.0, -2339.2, -3869.3, -2335.6, -3864.3, -2320.8, -3873.8], [-2337.9, -3901.0, -2340.3, -3898.2, -2340.1, -3897.9, -2337.1, -3899.8]];
 const RS_O = [-2359.15, -3871.9], RS_N = [0.839, -0.544], RSH = 13.4, RSL = 5.9, RSY = '#d7a65c';
@@ -547,7 +544,7 @@ const rsWalls = () => run(mapW(RS_O, RS_N), [[-9.5, 0.1], [-9.5, 3.3], [9.5, 3.3
 // =====================================================================================================
 // Villa Bordonaro ai Colli
 // =====================================================================================================
-const BD = { id: 'w234822297', p: [-2126.4, -4512.3, -2149.7, -4546.3, -2101.3, -4579.0, -2077.1, -4543.9, -2083.2, -4539.7, -2099.6, -4563.7, -2134.2, -4540.3, -2118.6, -4517.6] };
+const BD = FP.osmW234822297;
 // the mapped parts: the house, the tower storey over its middle, the two low arms with their terraces
 const BD_MAIN = [-2142.2, -4535.3, -2094.2, -4568.5, -2102.7, -4578.1, -2149.7, -4546.2];
 const BD_ARMS = [[-2094.2, -4568.5, -2100.5, -4564.2, -2099.6, -4563.7, -2083.3, -4539.9, -2077.2, -4544.1, -2100.2, -4577.6, -2102.7, -4578.1], [-2136.5, -4539.3, -2142.2, -4535.3, -2126.4, -4512.3, -2120.6, -4516.2]];

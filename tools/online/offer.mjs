@@ -4,7 +4,7 @@
 //   tools/release/withbrowser.sh node tools/online/offer.mjs --root <dist built with --test-relay> [--out dir]
 import { createRequire } from 'node:module';
 import { start, player, sleep, arg } from './lib.mjs';
-const sharp = createRequire(new URL('../build/package.json', import.meta.url).pathname)('sharp');
+const sharp = createRequire(new URL('../build/package.json', import.meta.url))('sharp');
 const out = arg('out', '/private/tmp/claude-501/online');
 const h = await start();
 let bad = 0; const ok = (label, v, extra = '') => { console.log(label.padEnd(66), v ? 'OK  ' : 'FAIL', extra); if (!v) bad++; };
@@ -12,7 +12,7 @@ const watch = P => P.page.evaluate(() => { window.__t = []; const feed = () => {
 const toasts = P => P.page.evaluate(() => window.__t.slice());
 const clear = P => P.page.evaluate(() => { window.__t.length = 0; });
 const cardText = P => P.page.evaluate(() => { const c = document.querySelector('[role=alertdialog]'); return c ? c.textContent : null; });
-const pillText = P => P.page.evaluate(() => { const d = [...document.querySelectorAll('.pd-online')].find(x => x.style.bottom === '90px'); return d && d.style.display !== 'none' ? d.textContent : ''; });
+const pillText = P => P.page.evaluate(() => document.querySelector('.pd-online-notice:not([hidden])')?.textContent ?? '');
 const press = (P, txt) => P.page.evaluate(t => { const b = document.querySelector('[role=alertdialog] button[data-act=' + (t === 'Accetta' ? 'yes' : 'no') + ']'); if (b) b.click(); return !!b; }, txt);
 const until = async (fn, ms = 8000) => { for (let t = 0; t < ms; t += 150) { const v = await fn(); if (v) return v; await sleep(150); } return null; };
 const has = async (P, re, ms = 6000) => !!(await until(async () => (await toasts(P)).some(t => re.test(t)), ms));

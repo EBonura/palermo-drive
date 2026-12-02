@@ -7,15 +7,61 @@
 // The meshes are two merged geometries (one per kind, built once, all ramps of a kind in one draw call each) that are only visible within SEE metres.
 // Each piece stands on the right of its street as road works do: barrier boards on both flanks from 6 m before the foot to 3 m after the lip, cones, a "lavori in corso" sign
 // on its pole. The boards on the traffic side are walls for the lapa below 3.2 m/s and break off above it, and the cones fly when it hits them: both are bodies (gravity, spin, bounces, then they lie where they fell). The traffic steers round the whole zone (it sees it as one long parked obstacle, zonesNear below) and no
-// car is parked inside it (src/props.js reads the same list, src/ramp-spots.js).
+// car is parked inside it (src/props.js reads the same list).
 // ?ramp=x,z,th[,kind][;x,z,th...] puts ramps there instead (screenshots, tests); kind is 'ramp' or 'truck'.
 import * as THREE from 'three';
-import { KINDS, placed, ZONE_BEFORE, ZONE_AFTER } from './ramp-spots.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
+import { ROADWORK_RAMPS_ID } from './engine/assets/road-profile-schema.js';
 import { hooks } from './core.js';
-import { sfx } from './sfx.js';   // where they stand and the shapes (shared with the props and the traffic)
+import { sfx } from './sfx.js';
 
-const SEE = 450, EDGE = 0.3;
-const STICKER_TEXT = ['PROPERTY OF', 'EDDY'];   // the easter egg on the cones of the work zones   // metres: drawn within SEE, the sides fall away over EDGE
+const definition = assetDefinition(ROADWORK_RAMPS_ID);
+if (!definition) throw new Error('Missing compiled roadwork ramps. Regenerate the asset catalog.');
+const { kinds: KINDS, spots: SPOTS, palette: C, sticker: STICKER_TEXT, workZone } = definition;
+const { before: ZONE_BEFORE, after: ZONE_AFTER, kerbGap: KERB_GAP, widthExtra } = workZone;
+const SEE = 450, EDGE = 0.3;   // metres: draw distance and the taper from the deck to the side
+
+// Shared by the ramp mesh, traffic and parked-car placement. The surveyed spots are on the centreline;
+// a negative local x moves each ramp to the right of the direction of travel.
+export function placed(list = SPOTS) {
+  return list.map(([cx, cz, th, kind, kerb]) => {
+    const K = KINDS[kind], L = K.profile[K.profile.length - 1][0], w = K.w, off = -(kerb - KERB_GAP - w / 2);
+    const sn = Math.sin(th), cs = Math.cos(th), x = cx + cs * off, z = cz - sn * off;
+    const zl = L + ZONE_BEFORE + ZONE_AFTER, mid = (L + ZONE_AFTER - ZONE_BEFORE) / 2;
+    return { x, z, th, kind, L, w, zx: x + sn * mid, zz: z + cs * mid, zl, zw: w + widthExtra };
+  });
+}
+
+function deckHeight(profile, station) {
+  for (let i = 1; i < profile.length; i++) {
+    const [s1, h1] = profile[i];
+    if (station <= s1) {
+      const [s0, h0] = profile[i - 1];
+      return h0 + (h1 - h0) * (station - s0) / (s1 - s0);
+    }
+  }
+  return profile[profile.length - 1][1];
+}
+
+// Coloured roadwork surfaces share winding and the same open-bottom box.
+function rampSurface() {
+  const P = [], Cc = [];
+  const tri = (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) Cc.push(...col); };
+  const quad = (a, b, c, d, col) => { tri(a, b, c, col); tri(a, c, d, col); };
+  const box = (x0, x1, y0, y1, z0, z1, col) => {
+    quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col); quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col);
+    quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col); quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col);
+    quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], col);
+  };
+  function geometry() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
+    g.computeVertexNormals();
+    return g;
+  }
+  return { tri, quad, box, geometry };
+}
 
 export function createRamps(env) {
   const { scene, camera, groundY, walls2d, raisedMask, CURB } = env;   // raisedMask, CURB: a kerb or pavement is a little above the terrain (the cones stand on it)
@@ -32,19 +78,14 @@ export function createRamps(env) {
     for (const s of [0, r.L * 0.5, r.L]) for (const t of [-r.hw, 0, r.hw]) y = Math.min(y, groundY(r.x + r.sn * s + r.cs * t, r.z + r.cs * s - r.sn * t));
     return y - 0.02;
   }
-  const heightAt = (K, s) => {
-    const p = K.profile; if (s < p[0][0] || s > p[p.length - 1][0]) return NaN;
-    for (let i = 1; i < p.length; i++) if (s <= p[i][0]) return p[i - 1][1] + (p[i][1] - p[i - 1][1]) * (s - p[i - 1][0]) / (p[i][0] - p[i - 1][0]);
-    return p[p.length - 1][1];
-  };
   // absolute height of the top at (x, z), or NaN: for the physics. A handful of ramps, so a plain loop after a cheap distance test.
   function surfaceAt(x, z) {
     for (let i = 0; i < list.length; i++) {
       const r = list[i], dx = x - r.x, dz = z - r.z;
       if (dx > r.reach || dx < -r.reach || dz > r.reach || dz < -r.reach || r.base !== r.base) continue;
       const s = dx * r.sn + dz * r.cs, t = Math.abs(dx * r.cs - dz * r.sn);
-      if (t > r.hw) continue;
-      const h = heightAt(r.K, s); if (h !== h) continue;
+      if (t > r.hw || s < r.K.profile[0][0] || s > r.L) continue;
+      const h = deckHeight(r.K.profile, s);
       return r.base + h * Math.min(1, (r.hw - t) / EDGE);
     }
     return NaN;
@@ -74,20 +115,10 @@ export function createRamps(env) {
         diffuseColor.rgb *= 1.0 - 0.2 * smoothstep(0.58, 0.95, st) * smoothstep(0.0, 1.6, vWP.y); }`);
   };
   mat.customProgramCacheKey = () => 'ramps-weathered';
-  const C = {
-    yellow: [0.96, 0.74, 0.05], black: [0.1, 0.1, 0.11], plate: [0.44, 0.46, 0.5], plateD: [0.3, 0.32, 0.36], rust: [0.4, 0.27, 0.12], dark: [0.13, 0.13, 0.14], tyre: [0.06, 0.06, 0.07],
-    white: [0.92, 0.92, 0.9], red: [0.75, 0.1, 0.08], orange: [0.97, 0.4, 0.04], amber: [1, 0.62, 0.02], blue: [0.12, 0.3, 0.62], deck: [0.36, 0.38, 0.42], mesh: [0.62, 0.64, 0.66], sand: [0.6, 0.52, 0.36], grey: [0.6, 0.6, 0.6],
-  };
   function geo(kind) {
-    const K = KINDS[kind], P = [], Cc = [], SG = [], SGU = [], NT = [], NTU = [], hw = K.w / 2, p = K.profile, L = p[p.length - 1][0], truck = kind === 'truck', hL = p[p.length - 1][1];
-    const tri = (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) Cc.push(...col); };
-    const quad = (a, b, c, d, col) => { tri(a, b, c, col); tri(a, c, d, col); };
+    const K = KINDS[kind], SG = [], SGU = [], NT = [], NTU = [], hw = K.w / 2, p = K.profile, L = p[p.length - 1][0], truck = kind === 'truck', hL = p[p.length - 1][1];
+    const { tri, quad, box, geometry } = rampSurface();
     const tri2 = (a, b, c, col) => { tri(a, b, c, col); tri(a, c, b, col); };   // seen from both sides (signs)
-    const box = (x0, x1, y0, y1, z0, z1, col) => {   // local x lateral, y up, z forward; closed
-      quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col); quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col);
-      quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col); quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col);
-      quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], col);
-    };
     const cyl = (cx, cy, cz, r, w, col, n = 10) => {   // a wheel with its axle along x
       for (let i = 0; i < n; i++) {
         const a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832, y0 = cy + Math.cos(a0) * r, z0 = cz + Math.sin(a0) * r, y1 = cy + Math.cos(a1) * r, z1 = cz + Math.sin(a1) * r;
@@ -95,7 +126,7 @@ export function createRamps(env) {
         tri([cx + w, cy, cz], [cx + w, y0, z0], [cx + w, y1, z1], col); tri([cx - w, cy, cz], [cx - w, y1, z1], [cx - w, y0, z0], col);
       }
     };
-    const hAt = s => { for (let i = 1; i < p.length; i++) if (s <= p[i][0]) return p[i - 1][1] + (p[i][1] - p[i - 1][1]) * (s - p[i - 1][0]) / (p[i][0] - p[i - 1][0]); return hL; };
+    const hAt = s => deckHeight(p, s);
     // a side panel under the deck between z0 and z1, from y0 up to the deck line, on the side sg (+1 left x=+hw, -1 right), pushed out by o
     const side = (sg, z0, z1, y0, col, o = 0) => { const x = sg * (hw + o), a = hAt(z0), b = hAt(z1); if (a <= y0 && b <= y0) return; sg > 0 ? quad([x, y0, z1], [x, y0, z0], [x, Math.max(y0, a), z0], [x, Math.max(y0, b), z1], col) : quad([x, y0, z0], [x, y0, z1], [x, Math.max(y0, b), z1], [x, Math.max(y0, a), z0], col); };
 
@@ -126,16 +157,17 @@ export function createRamps(env) {
       for (const sg of [-1, 1]) for (let k = 0; k < 4; k++) quad([sg * (hw + 0.13), hL + 0.001, L - 0.7 + k * 0.2], [sg * (hw + 0.13), hL + 0.001, L - 0.7 + k * 0.2 + 0.1], [sg * (hw + 0.13), hL - 0.14, L - 0.7 + k * 0.2 + 0.1], [sg * (hw + 0.13), hL - 0.14, L - 0.7 + k * 0.2], k % 2 ? C.red : C.white);   // reflective lip marks (thin, on the outside)
     } else {
       // the car transporter trailer: the loading ramp (steel sides), then the bed with a white body skirt over a dark chassis, rails, three axles, a landing leg, a blue band
+      const bedStart = p[1][0];
       for (const sg of [-1, 1]) {
-        side(sg, 0, 6, 0, C.plate);                          // the loading ramp's sides
-        side(sg, 6, L, 0.62, C.white);                       // the skirt, 0.62 m off the ground
+        side(sg, 0, bedStart, 0, C.plate);                   // the loading ramp's sides
+        side(sg, bedStart, L, 0.62, C.white);                // the skirt, 0.62 m off the ground
         const x0 = sg > 0 ? hw : -hw - 0.02, x1 = sg > 0 ? hw + 0.02 : -hw;
-        box(x0, x1, 0.95, 1.2, 6, L, C.blue);                // the band along the skirt
+        box(x0, x1, 0.95, 1.2, bedStart, L, C.blue);         // the band along the skirt
         for (let z = 8.8; z < L - 0.2; z += 2.2) { box(sg > 0 ? hw : -hw - 0.012, sg > 0 ? hw + 0.012 : -hw, 0.66, hAt(z), z - 0.03, z + 0.03, [0.78, 0.8, 0.82]); }   // the seams of the skirt panels
         for (let z = 6.6; z < L - 0.2; z += 2.2) { const h = hAt(z); box(sg > 0 ? hw : -hw - 0.06, sg > 0 ? hw + 0.06 : -hw, h, h + 0.95, z - 0.04, z + 0.04, C.plateD); }   // posts of the side rail
         for (const dy of [0.45, 0.9]) { for (let z = 6.6; z < L - 2.4; z += 2.2) { const h0 = hAt(z), h1 = hAt(z + 2.2); tri2([sg * (hw + 0.06), h0 + dy, z], [sg * (hw + 0.06), h1 + dy, z + 2.2], [sg * (hw + 0.06), h1 + dy + 0.07, z + 2.2], C.plateD), tri2([sg * (hw + 0.06), h0 + dy, z], [sg * (hw + 0.06), h1 + dy + 0.07, z + 2.2], [sg * (hw + 0.06), h0 + dy + 0.07, z], C.plateD); } }
       }
-      box(-hw + 0.35, hw - 0.35, 0.62, 1.0, 6, L - 0.4, C.dark);   // the chassis under the bed
+      box(-hw + 0.35, hw - 0.35, 0.62, 1.0, bedStart, L - 0.4, C.dark);   // the chassis under the bed
       for (const z of [9.6, 11.0, 12.4]) for (const sg of [-1, 1]) { cyl(sg * (hw + 0.04), 0.5, z, 0.5, 0.15, [0.09, 0.09, 0.1], 14); cyl(sg * (hw + 0.2), 0.5, z, 0.24, 0.02, C.grey, 10); }   // wheels standing out of the skirt, with a hub
       for (const sg of [-1, 1]) box(sg > 0 ? hw - 0.1 : -hw - 0.4, sg > 0 ? hw + 0.4 : -hw + 0.1, 1.04, 1.1, 8.9, 13.1, C.dark);   // mudguards over the wheels
       for (const sg of [-1, 1]) box(sg * (hw - 0.5) - 0.05, sg * (hw - 0.5) + 0.05, 0, 0.9, 6.6, 6.7, C.dark);   // the landing legs
@@ -165,7 +197,6 @@ export function createRamps(env) {
     NT.push(xK, 0.08, bx0, xK, 0.08, bx1, xK, NET_H, bx1, xK, 0.08, bx0, xK, NET_H, bx1, xK, NET_H, bx0); { const u1 = (bx1 - bx0) / 0.3, v1 = (NET_H - 0.08) / 0.3; NTU.push(0, 0, u1, 0, u1, v1, 0, 0, u1, v1, 0, v1); }
     for (let a = bx0; a <= bx1 + 0.01; a += 2) { const z = Math.min(a, bx1 - 0.03); box(xK - 0.025, xK + 0.025, 0, NET_H + 0.12, z, z + 0.05, [0.2, 0.4, 0.2]); box(xK - 0.04, xK + 0.04, NET_H + 0.12, NET_H + 0.2, z - 0.01, z + 0.06, C.orange); }
     signX(R_LAV, xK + 0.035, 0.85, bx0 + 3.4, 0.55, 0.85); signX(R_VIE, xK + 0.035, 0.85, bx0 + 4.5, 0.55, 0.85);
-    const cone = null;   // (the cones are their own instances, see coneGeos)
     const sandbag = (x, s, col = C.sand) => box(x - 0.2, x + 0.2, 0, 0.13, s - 0.12, s + 0.12, col);
     { const x = hw + 1.3, s = bx0 - 0.5;   // the triangle sign on a folding stand (two legs apart at the bottom), an orange sandbag on its foot
       for (const dx of [-1, 1]) {   // splayed legs, flat steel: wide at the ground, close together under the sign
@@ -179,11 +210,9 @@ export function createRamps(env) {
       signZ(R_BLUE, bx, 1.0, bs - 0.04, 0.8, 0.8);
     }
     sandbag(xT + 0.2, bx1 + 0.3, orangeBag); sandbag(xT + 0.2, bx1 + 0.45, orangeBag);
-    const g = new THREE.BufferGeometry();
+    const g = geometry();
     const uvg = (pos, uv) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); q.computeVertexNormals(); return q; };
     g.userData.signs = uvg(SG, SGU); g.userData.net = uvg(NT, NTU);
-    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
-    g.computeVertexNormals();
     return g;
   }
   // the sticker: white label, black letters, a red rule (a canvas texture, one for all the cones)
@@ -238,14 +267,7 @@ export function createRamps(env) {
   }
   // ----- the cones: one cone (with its square foot and the sticker) instanced for all of them, each standing on the ground under it, not on the ramp's base (a kerb or a camber would bury it) -----
   const coneGeos = (() => {
-    const P = [], Cc = [], SP = [], SU = [];
-    const tri = (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) Cc.push(...col); };
-    const quad = (a, b, c, d, col) => { tri(a, b, c, col); tri(a, c, d, col); };
-    const box = (x0, x1, y0, y1, z0, z1, col) => {
-      quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col); quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col);
-      quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col); quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col);
-      quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], col);
-    };
+    const SP = [], SU = [], { quad, box, geometry } = rampSurface();
     const x = 0, s = 0, n = 8, r0 = 0.15, r1 = 0.035, h = 0.7, y0 = 0.085, rr = y => r0 + (r1 - r0) * (y / h), band = [0.34, 0.5];
     box(x - 0.23, x + 0.23, 0, 0.02, s - 0.23, s + 0.23, [0.2, 0.2, 0.21]); box(x - 0.23, x + 0.23, 0.02, 0.055, s - 0.23, s + 0.23, C.dark); box(x - 0.2, x + 0.2, 0.055, y0, s - 0.2, s + 0.2, C.dark);   // the square rubber foot, in three steps
     const ring = (ya, yb, col) => { for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832, ra = rr(ya), rb = rr(yb);
@@ -253,7 +275,7 @@ export function createRamps(env) {
     ring(0, band[0], C.orange); ring(band[0], band[1], C.white); ring(band[1], h, C.orange);
     { const zz = -0.09, yc = y0 + 0.42, w = 0.07, hh = 0.045;   // the sticker on the white band, facing back along the ramp's direction, towards the traffic coming up the street (the easter egg: STICKER_TEXT)
       SP.push(x + w, yc - hh, zz, x - w, yc - hh, zz, x - w, yc + hh, zz, x + w, yc - hh, zz, x - w, yc + hh, zz, x + w, yc + hh, zz); SU.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.computeVertexNormals();
+    const g = geometry();
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(SU, 2)); sg.computeVertexNormals();
     return { g, sg };
   })();
@@ -273,14 +295,7 @@ export function createRamps(env) {
   // ----- the barrier boards: 2 m of striped board on its folding frame, each one its own instance, so the lapa can smash it; a lamp on the first and the last -----
   const PL = 2.0, BOARD_THR = 3.2;   // metres of board per piece; the speed into it (m/s) above which a piece breaks instead of being a wall
   const panelGeo = (() => {
-    const P = [], Cc = [];
-    const tri = (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) Cc.push(...col); };
-    const quad = (a, b, c, d, col) => { tri(a, b, c, col); tri(a, c, d, col); };
-    const box = (x0, x1, y0, y1, z0, z1, col) => {
-      quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col); quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col);
-      quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col); quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col);
-      quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], col);
-    };
+    const { quad, box, geometry } = rampSurface();
     const cl = v => Math.min(PL, Math.max(0, v)), white = C.white;
     for (let a = -0.5; a < PL; a += 0.5) {   // diagonal stripes: the bottom edge of a stripe is 0.45 m behind its top edge, clipped to the piece
       const col = Math.round(a / 0.5) % 2 ? white : C.red, b0 = cl(a), b1 = cl(a + 0.5), t0 = cl(a + 0.45), t1 = cl(a + 0.95);
@@ -290,19 +305,12 @@ export function createRamps(env) {
     box(-0.02, 0.04, 0.5, 1.0, 0, PL, [0.8, 0.8, 0.8]); box(-0.02, 0.05, 0.48, 0.5, 0, PL, C.dark); box(-0.02, 0.05, 1.0, 1.02, 0, PL, C.dark);   // the board behind the stripes and its rims
     for (const sg of [-0.28, 0.28]) box(-0.02, 0.02, 0, 0.55, 1.0 + sg, 1.0 + sg + 0.035, [0.55, 0.57, 0.6]);   // the folding frame: two legs ...
     box(-0.26, 0.26, 0, 0.03, 0.7, 1.3, [0.55, 0.57, 0.6]);                                                       // ... and a spreader foot
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.computeVertexNormals(); return g;
+    return geometry();
   })();
   const lampGeo = (() => {
-    const P = [], Cc = [];
-    const tri = (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) Cc.push(...col); };
-    const quad = (a, b, c, d, col) => { tri(a, b, c, col); tri(a, c, d, col); };
-    const box = (x0, x1, y0, y1, z0, z1, col) => {
-      quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col); quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col);
-      quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col); quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col);
-      quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], col);
-    };
+    const { box, geometry } = rampSurface();
     box(-0.09, 0.09, 1.0, 1.1, 0, 0.12, C.dark); box(-0.07, 0.07, 1.1, 1.22, 0.01, 0.11, C.amber);
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.computeVertexNormals(); return g;
+    return geometry();
   })();
 
   // ----- the pieces that can move: every cone and every board is a body. Standing it is static; a blow turns it into a flyer (gravity, spin, bounces), and after a few bounces it lies where it fell for the session -----

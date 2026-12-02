@@ -31,10 +31,12 @@
 //  cornice, an attic and marble tablets, tall iron lattice gates, the stone boundary wall with pilasters. The gates are drawn open. Not verified: anything behind the gate; the wall is only drawn for 24 m south of it.
 // Not built: Conservatorio di Musica (r1291641.0). Only its portal is clearly photographed and its place on the 85 m block could not be fixed; no photo found shows the street fronts for certain, so it stays generic.
 import * as THREE from 'three';
-import { PI, bx, box, cyl, cone, extrude, part, prism, lathe, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, streaks, pairsOf, groundRange, paintAshlar, archShape, RNG } from './lmc-kit.js';
+import { paintTranslatedFacadeRegion as region } from './architecture/facade-painter.js';
+import { shapeFromOutline as shapeOf } from './architecture/facade-atlas.js';
+import { emitLandmarkTriangles as tris, splitQuad as quad, emitHipRoofAlongX, ringSegs as ringWalls, PI, bx, box, cyl, cone, extrude, part, prism, cappedPrism, lathe, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, streaks, pairsOf, groundRange, paintAshlar, archShape, RNG } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers
-const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 // the frame of a place: origin O on the ground, outward normal N
 function site(O, N, probe = [[0, 0.6]]) {
@@ -49,18 +51,6 @@ function edge(a, b, poly, y) {
   if (inPoly(poly, mx + nx * 0.3, mz + nz * 0.3)) { nx = -nx; nz = -nz; }
   return { M: frame(mx, y, mz, nx, nz), l, nx, nz };
 }
-// painter for one region r = [px, py, pw, ph, Wm, Hm] of a canvas: metres, x centred, y up from the bottom of the region
-function region(g, r, draw) {
-  const [px, py, pw, ph, Wm, Hm] = r, sx = pw / Wm, sy = ph / Hm, X = x => (x + Wm / 2) * sx, Y = y => ph - y * sy;
-  g.save(); g.translate(px, py); g.beginPath(); g.rect(0, 0, pw, ph); g.clip();
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const poly = (p, c) => { g.fillStyle = c; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); g.closePath(); g.fill(); };
-  const arch = (x, y0, y1, ww, c, rise = ww / 2) => { const rr = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - rr), Y(y0)); g.lineTo(X(x - rr), Y(y1 - rise)); g.ellipse(X(x), Y(y1 - rise), rr * sx, rise * sy, 0, PI, 0); g.lineTo(X(x + rr), Y(y0)); g.closePath(); g.fill(); };
-  const circ = (x, y, rr, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(X(x), Y(y), rr * sx, rr * sy, 0, 0, 2 * PI); g.fill(); };
-  const line = (x0, y0, x1, y1, t, c) => { g.strokeStyle = c; g.lineWidth = Math.max(1, t * sx); g.beginPath(); g.moveTo(X(x0), Y(y0)); g.lineTo(X(x1), Y(y1)); g.stroke(); };
-  draw({ R, poly, arch, circ, line, X, Y, sx, sy, Wm, Hm, pw, ph });
-  g.restore();
-}
 // a flat textured rectangle x0..x1, y0..y1 at depth z of the frame M, showing the region r of a cw x ch canvas (the part u0..u1 of its width, v0..v1 of its height, v beyond 1 repeats)
 function quadR(key, [cw, ch], r, M, x0, x1, y0, y1, z, u0 = 0, u1 = 1, v0 = 0, v1 = 1) {
   const [px, py, pw, ph] = r;
@@ -71,13 +61,6 @@ function faceR(key, [cw, ch], r, M, p, z, ox = 0, oy = 0) {
   const [px, py, pw, ph, Wm, Hm] = r, ku = pw / Wm / cw, kv = ph / Hm / ch;
   part(key, new THREE.ShapeGeometry(shapeOf(p)), { M, p: [0, 0, z], uv: 'keep', uvk: [ku, kv], uvo: [(px + pw / 2) / cw - ox * ku, 1 - (py + ph) / ch - oy * kv], noao: true });
 }
-// loose triangles (points in the frame M, anticlockwise seen from the side that shows)
-function tris(key, M, T, c) {
-  const pos = []; for (const t of T) for (const p of t) pos.push(p[0], p[1], p[2]);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2)); g.computeVertexNormals();
-  part(key, g, { M, c, noao: true });
-}
-const quad = (a, b, c, d) => [[a, b, c], [a, c, d]];
 const both = (a, b, c, d) => [...quad(a, b, c, d), ...quad(d, c, b, a)];
 // a straight member from a to b in the frame M
 function beam(M, a, b, r, c, seg = 3) {
@@ -85,11 +68,8 @@ function beam(M, a, b, r, c, seg = 3) {
   cyl('flat', r, r, l, seg, { M: mul(M, new THREE.Matrix4().compose(new THREE.Vector3(...a), q, new THREE.Vector3(1, 1, 1))), open: true, c, noao: true });
 }
 // a hipped roof over x0..x1, z0..z1 from height y, ridge along x
-function hip(M, x0, x1, z0, z1, y, rise, c, key = 'tile') {
-  const zm = (z0 + z1) / 2, run = Math.min((z1 - z0) / 2, (x1 - x0) / 2 - 0.1), a = [x0, y, z1], b = [x1, y, z1], cc = [x1, y, z0], d = [x0, y, z0], r0 = [x0 + run, y + rise, zm], r1 = [x1 - run, y + rise, zm];
-  tris(key, M, [...quad(a, b, r1, r0), ...quad(cc, d, r0, r1), [b, cc, r1], [d, a, r0]], c);
-}
-const ringWalls = (P) => P.map((p, i) => [...p, ...P[(i + 1) % P.length]]);
+const hip = (M, x0, x1, z0, z1, y, rise, tint, key = 'tile') =>
+  emitHipRoofAlongX(M, x0, x1, z0, z1, y, rise, tint, key, 0.1);
 const pathWalls = (P) => P.slice(1).map((q, i) => [...P[i], ...q]);
 
 // =====================================================================================================
@@ -129,8 +109,7 @@ function buildTrinita() {
   const ch = pairsOf(TR.ch), nc = pairsOf(TR.nc), lo = Math.min(groundRange(ch).lo, y0) - 1.2;
   const STONE = '#c6ad8a', TRIM = '#a88a62', DARKT = '#8d7252';
   // ---- the church: body, painted front, orders
-  prism('tufa', ch, lo, y0 + 13.4, { c: STONE });
-  prism('flat', ch, y0 + 13.4, y0 + 13.48, { c: '#9b8e7e' });
+  cappedPrism('tufa', ch, lo, y0 + 13.4, { roof: '#9b8e7e', roofTop: y0 + 13.48, c: STONE });
   quadR('x2Trin', TR_CV, TR_R, F, -3.95, 3.95, 0, 13.4, 0.07);
   bx('tufa', F, -3.95, 3.95, -0.6, 0.35, 0, 0.22, { c: '#a99070' });
   for (const s of [-1, 1]) for (const x of [1.95, 2.85]) {
@@ -159,8 +138,7 @@ function buildTrinita() {
   for (const s of [-1, 1]) bx('flat', F, s * 1.5 - 0.5, s * 1.5 + 0.5, 13.9, 14.75, -1.32, -1.26, { c: '#5a4a3c', noao: true });
   hip(mul(at(0, 0, -10.25), rotY(PI / 2)), -9.35, 9.35, -4.05, 4.05, 14.95, 1.45, '#d9a478');
   // ---- the chapel: block, apse, drum and dome
-  prism('tufa', nc, lo, y0 + 8.9, { c: '#aea292' });
-  prism('flat', nc, y0 + 8.9, y0 + 8.98, { c: '#a8674a' });
+  cappedPrism('tufa', nc, lo, y0 + 8.9, { roof: '#a8674a', roofTop: y0 + 8.98, c: '#aea292' });
   const AX = -6.75, AZ = -0.68, AR = 1.55;
   cyl('tufa', AR, AR, 8.3 + y0 - lo, 14, { M: F, p: [AX, lo - y0, AZ], t0: -PI / 2, tl: PI, open: true, c: '#b2a695' });
   cyl('flat', AR + 0.08, AR + 0.08, 0.2, 14, { M: F, p: [AX, 8.25, AZ], t0: -PI / 2, tl: PI, c: '#a58c68', noao: true });
@@ -377,7 +355,8 @@ function buildGasometro() {
 // =====================================================================================================
 // Torre Sperlinga
 // =====================================================================================================
-const SP = { id: 'w25091496', p: [-1589.7, -2384.1, -1582.2, -2369.2, -1565.7, -2376.7, -1559.6, -2365.5, -1543.1, -2372.9, -1549.9, -2385.6, -1536.4, -2393.1, -1543.9, -2406.5, -1557.4, -2399.8, -1564.2, -2413.2, -1579.2, -2405.0, -1573.2, -2392.3], H: 60.6, n: 19 };
+const SP = FP.osmW25091496;
+const SP_FLOORS = 19;
 const SP_CV = [256, 64], spR = { L: [0, 0, 192, 64, 14, 3.19], P: [192, 0, 64, 64, 4.6, 3.19] };
 function spPaint(g, w, h) {
   g.fillStyle = '#ecebe5'; g.fillRect(0, 0, w, h);
@@ -396,39 +375,39 @@ function spPaint(g, w, h) {
 function buildSperlinga() {
   initShared();
   defMat('x2Sper', SP_CV[0], SP_CV[1], [14, 3.19], spPaint);
-  const P = pairsOf(SP.p), G = groundRange(P), y0 = G.lo, lo = y0 - 1.5, fh = SP.H / SP.n;
+  const P = pairsOf(SP.p), G = groundRange(P), y0 = G.lo, lo = y0 - 1.5, fh = SP.h / SP_FLOORS;
   begin(y0);
   // which corners point outward: an arm end is a face between two of them
   const area = P.reduce((a, p, i) => { const q = P[(i + 1) % P.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0);
   const convex = P.map((p, i) => { const a = P[(i + P.length - 1) % P.length], b = P[(i + 1) % P.length]; return ((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0])) * area > 0; });
-  prism('flat', P, lo, y0 + SP.H, { c: '#e4e2da' });
+  prism('flat', P, lo, y0 + SP.h, { c: '#e4e2da' });
   for (let i = 0; i < P.length; i++) {
     const j = (i + 1) % P.length, E = edge(P[i], P[j], P, y0), hl = E.l / 2;
     if (convex[i] && convex[j]) {
-      quadR('x2Sper', SP_CV, spR.L, E.M, -hl, hl, fh, SP.H, 0.06, 0, 1, 1, SP.n);
-      for (let k = 2; k <= SP.n; k++) bx('flat', E.M, -hl * 0.79, hl * 0.79, k * fh - 0.14, k * fh + 0.04, 0, 0.75, { c: '#f0efea', noao: true });
-      for (const s of [-1, 1]) bx('flat', E.M, s * hl - 0.35, s * hl + 0.35, 0, SP.H + 1.1, -0.35, 0.22, { c: '#eeede7' });
+      quadR('x2Sper', SP_CV, spR.L, E.M, -hl, hl, fh, SP.h, 0.06, 0, 1, 1, SP_FLOORS);
+      for (let k = 2; k <= SP_FLOORS; k++) bx('flat', E.M, -hl * 0.79, hl * 0.79, k * fh - 0.14, k * fh + 0.04, 0, 0.75, { c: '#f0efea', noao: true });
+      for (const s of [-1, 1]) bx('flat', E.M, s * hl - 0.35, s * hl + 0.35, 0, SP.h + 1.1, -0.35, 0.22, { c: '#eeede7' });
     } else {
       const n = Math.max(1, Math.round(E.l / 4.6)), bw = E.l / n;
-      for (let k = 0; k < n; k++) quadR('x2Sper', SP_CV, spR.P, E.M, -hl + k * bw, -hl + (k + 1) * bw, fh, SP.H, 0.05, 0, 1, 1, SP.n);
+      for (let k = 0; k < n; k++) quadR('x2Sper', SP_CV, spR.P, E.M, -hl + k * bw, -hl + (k + 1) * bw, fh, SP.h, 0.05, 0, 1, 1, SP_FLOORS);
     }
     // the ground floor and the parapet
     bx('flat', E.M, -hl, hl, 0, fh - 0.3, -0.05, 0.08, { c: '#8f8a80' }); bx('flat', E.M, -hl, hl, fh - 0.3, fh + 0.05, 0, 0.7, { c: '#e8e6de', noao: true });
-    bx('flat', E.M, -hl, hl, SP.H, SP.H + 0.9, -0.25, 0.06, { c: '#e9e8e1', noao: true });
+    bx('flat', E.M, -hl, hl, SP.h, SP.h + 0.9, -0.25, 0.06, { c: '#e9e8e1', noao: true });
   }
   // the round plant floor on the roof
   const DC = [-1560.9, -2390.0];
-  cyl('flat', 7.6, 7.6, 2.8, 20, { p: [DC[0], y0 + SP.H, DC[1]], c: '#d8d5cc', noao: true });
-  cyl('flat', 7.9, 7.9, 0.3, 20, { p: [DC[0], y0 + SP.H + 2.65, DC[1]], c: '#ecebe4', noao: true });
+  cyl('flat', 7.6, 7.6, 2.8, 20, { p: [DC[0], y0 + SP.h, DC[1]], c: '#d8d5cc', noao: true });
+  cyl('flat', 7.9, 7.9, 0.3, 20, { p: [DC[0], y0 + SP.h + 2.65, DC[1]], c: '#ecebe4', noao: true });
   const o = end('Torre Sperlinga');
-  o.userData.solids = [[SP.p, null, y0 + SP.H]];
+  o.userData.solids = [[SP.p, null, y0 + SP.h]];
   return o;
 }
 
 // =====================================================================================================
 // Ex Stazione Lolli
 // =====================================================================================================
-const LO = { id: 'w278802638', p: [-1347.0, -877.9, -1345.9, -878.4, -1320.1, -814.9, -1332.1, -810.3, -1358.0, -873.8] };
+const LO = FP.osmW278802638;
 const LO_O = [-1333.0, -846.65], LO_N = [0.9265, -0.3763];
 const LO_C0 = -17.5, LO_C1 = 12.5, LO_W = LO_C1 - LO_C0;   // the middle block along the front (local x, positive to the north)
 const LO_CV = [512, 384], loR = { C: [0, 0, 512, 262, 30, 14.5], W: [0, 266, 112, 118, 4.3, 9.2], K: [128, 266, 120, 80, 4.6, 3.1] };
@@ -488,8 +467,7 @@ function buildLolli() {
   const P = pairsOf(LO.p), S = site(LO_O, LO_N, [[0, 0.8], [-25, 0.8], [25, 0.8]]), { F, y0, at } = S, lo = Math.min(groundRange(P).lo, y0) - 1.2;
   begin(y0);
   const cx = (LO_C0 + LO_C1) / 2, end0 = -34.2, end1 = 34.2;
-  prism('flat', P, lo, y0 + 9.2, { c: '#a99273' });
-  prism('flat', P, y0 + 9.2, y0 + 9.28, { c: '#8f8c86' });
+  cappedPrism('flat', P, lo, y0 + 9.2, { roof: '#8f8c86', roofTop: y0 + 9.28, c: '#a99273' });
   // the wings: arched bays, cornice and parapet
   for (const [a, b] of [[end0, LO_C0], [LO_C1, end1]]) {
     const n = Math.round((b - a) / 4.3), bw = (b - a) / n;
@@ -516,7 +494,7 @@ function buildLolli() {
 // =====================================================================================================
 // Ippodromo della Favorita: the grandstand
 // =====================================================================================================
-const IP = { id: 'w280101532', p: [-1532.8, -3962.4, -1509.4, -3903.2, -1525.9, -3896.7, -1535.1, -3920.1, -1540.2, -3932.7, -1549.3, -3956.0] };
+const IP = FP.osmW280101532;
 const IP_O = [-1521.1, -3932.8], IP_N = [0.93, -0.3678];
 const IP_CV = [256, 160], ipR = [0, 0, 256, 160, 8, 5];
 function ipPaint(g, w, h) {

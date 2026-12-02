@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Palermo Drive — UI Engine Playground</title>
+  <link rel="stylesheet" href="../src/styles/themes.css">
+  <link rel="stylesheet" href="../src/styles/components.css">
+  <style>
+    body { margin: 0; padding: 24px; font-family: system-ui, sans-serif; background: var(--pd-deep); color: var(--pd-cream); }
+    .pg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 16px; }
+    .pg-box { padding: 14px; border-radius: var(--pd-ui-radius, 12px); background: var(--pd-comp-bg, var(--pd-ui-surface)); border: var(--pd-comp-border, 1px solid var(--pd-ui-border)); box-shadow: var(--pd-comp-shadow, none); }
+  </style>
+</head>
+<body data-pd-theme="rosanero">
+  <div id="pg-root"></div>
+  <script type="module">
+    import { UI, PRESETS, THEMES, applyTheme } from '../src/ui/components.js';
+    const root = document.getElementById('pg-root');
+
+    // Theme & Preset switcher
+    const bar = UI.toolbar({ gap: 10, padding: 12, preset: 'elevated' }).mount(root);
+    bar.add(UI.heading('Palermo Drive UI Engine Playground', { fontSize: 18 }));
+    for (const key of Object.keys(THEMES)) {
+      bar.add(UI.button({ text: THEMES[key].label, onClick: () => applyTheme(document.body, key) }));
+    }
+
+    const grid = UI.grid({ columns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16, margin: '16px 0 0 0' }).mount(root);
+
+    // Presets & Shapes
+    const presetCard = UI.card({ title: 'Presets & Shapes', preset: 'solid', padding: 14, gap: 8 }).mount(grid);
+    const pRow = UI.row({ gap: 6, className: 'pg-wrap' }).mount(presetCard);
+    pRow.element.style.flexWrap = 'wrap';
+    for (const p of PRESETS) {
+      pRow.add(UI.button({ text: p, preset: p, shape: p === 'arcade' ? 'chamfer' : p === 'retro' ? 'rect' : 'pill' }));
+    }
+
+    // Live HUD Gauges (dirty-checked)
+    const hudCard = UI.card({ title: 'HUD Gauges (Dirty-Checked)', preset: 'glass', padding: 14, gap: 10 }).mount(grid);
+    const speedo = UI.speedometer({ value: 64 }).mount(hudCard);
+    const fuel = UI.fuelGauge({ value: 75 }).mount(hudCard);
+    const health = UI.healthBar({ value: 88 }).mount(hudCard);
+    const timer = UI.timer({ text: '01:30' }).mount(hudCard);
+    const mission = UI.missionIndicator({ title: 'Quattro Canti', status: 'IN CORSO' }).mount(hudCard);
+    hudCard.add(UI.slider({
+      label: 'Speed', min: 0, max: 180, value: 64,
+      onChange: v => { speedo.setValue(v); fuel.setValue(Math.max(0, 100 - v * 0.5)); health.setValue(Math.max(10, 100 - v * 0.4)); },
+    }));
+
+    // Composite Controls & JSON Config
+    const compCard = UI.fromConfig({
+      type: 'card', title: 'JSON Config + Composite', preset: 'metallic', padding: 14, gap: 10,
+      children: [
+        { type: 'statusIndicator', text: 'Online Ready', state: 'ok' },
+        { type: 'dropdown', text: 'Actions', items: [{ label: 'Garage' }, { label: 'Mappa' }, { label: 'Opzioni' }] },
+        { type: 'radialMenu', items: [{ label: 'N' }, { label: 'E' }, { label: 'S' }, { label: 'O' }] },
+      ],
+    }).mount(grid);
+  </script>
+</body>
+</html>

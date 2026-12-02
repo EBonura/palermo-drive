@@ -18,7 +18,8 @@
 // Not verified: the sides, back and roof (plain), the inside of the porch beyond its pale walls and a dark door, the relief in detail, the right hand end of the front (cut off in the photo).
 //  The palm and shrubs on the terrace in the photo are not drawn; only low pots.
 import * as THREE from 'three';
-import { PI, bx, cyl, sphere, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, rail, RNG } from './lmc-kit.js';
+import { shapeFromOutline as shapeOf, rectangleOutline as rect } from './architecture/facade-atlas.js';
+import { PI, bx, cyl, sphere, extrude, prism, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, rail, RNG } from './lmc-kit.js';
 
 // ---- shared helpers
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -39,8 +40,6 @@ function wear(g, w, h, seed, n, a = 0.08) {
   for (let i = 0; i < 6; i++) { const x = r() * w, y = r() * h, rad = (0.12 + r() * 0.2) * Math.max(w, h), k = r() < 0.6 ? '60,42,25' : '255,246,225', gr = g.createRadialGradient(x, y, 1, x, y, rad); gr.addColorStop(0, `rgba(${k},${a * (0.6 + r() * 0.6)})`); gr.addColorStop(1, `rgba(${k},0)`); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
   streaks(g, w, h, n, seed + 3, a, h * 0.14, '60,46,32');
 }
-const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
-const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 // a flat coloured solid from a 2D outline, in the frame M, from z0 to z1
 const slab = (M, p, z0, z1, c) => extrude('flat', shapeOf(p), z1 - z0, { M, p: [0, 0, z0], c, noao: true });
 
@@ -129,8 +128,7 @@ function buildAusiliatrice() {
   sphere('flat', 0.17, { M: F, p: [0, 5.94, 0.04], seg: 6, kz: 0.6, c: '#e8e2b8', noao: true });
   bx('flat', F, -0.95, 0.95, 6.66, 6.76, 0, 0.16, { c: MAMO, noao: true });
   // the wing: brown stone to the street, the windows and the drain pipe beside the church
-  prism('stone', wp, lo, y0 + MAWING, { c: '#e4d3b8', uvo: [0, -y0 / 3.2] });
-  prism('flat', wp, y0 + MAWING, y0 + MAWING + 0.12, { c: '#8d8478', noao: true });
+  cappedPrism('stone', wp, lo, y0 + MAWING, { roof: '#8d8478', roofNoAo: true, c: '#e4d3b8', uvo: [0, -y0 / 3.2] });
   const E = edge([-921.1, -2795], [-940.7, -2816.1], y0, wp);
   const dir = Math.sign(new THREE.Vector3(-921.1, y0, -2795).applyMatrix4(E.M.clone().invert()).x) || 1;   // the end of the wing that touches the church
   const at = d => dir * (E.l / 2 - d);

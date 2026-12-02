@@ -8,7 +8,7 @@ const ok = l => l === 'it' || l === 'en';
 
 let cur = 'it';
 try {
-  const q = new URLSearchParams(location.search).get('lang');
+  const q = document.body?.dataset.startScreen ? document.documentElement.lang : new URLSearchParams(location.search).get('lang');
   const saved = (JSON.parse(localStorage.getItem(KEY) || 'null') || {}).lang;
   cur = ok(q) ? q : ok(saved) ? saved : 'it';
 } catch (e) { /* storage unavailable: Palermitan */ }

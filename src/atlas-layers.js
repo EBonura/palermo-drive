@@ -3,6 +3,9 @@
 // gives itself a document that makes OffscreenCanvas). Every layer is seeded by its index (paintLayer): the same pixels come back wherever it is drawn.
 import { heroLayers } from './hero-facades.js';
 import { rng } from './rng.js';
+import atlasBays from '../assets/facades/atlas-bays.json' with { type: 'json' };
+
+const { postwar: postwarBays, historic: historicBays } = atlasBays;
 
 
 export const T = 256;
@@ -211,15 +214,23 @@ layer('g_arch', (g, r) => {
   g.fillStyle = '#b9ae98'; g.fillRect(40, T - 8, 176, 8);
   dado(g, 40, .35);
 });
-layer('g_shop_s', (g, r) => {
-  plaster(g, r, '#e2dccd', { peel: r() < .4 ? 1 : 0 });
+function paintStreetShop(g, r, { peelChance, display, shutter }) {
+  plaster(g, r, '#e2dccd', { peel: peelChance && r() < peelChance ? 1 : 0 });
   g.fillStyle = '#f1ebdb'; g.fillRect(0, 0, 14, T); g.fillRect(T - 14, 0, 14, T);
   sign(g, r, 24, 24, 208, 40);
   g.fillStyle = '#d9d2c0'; g.fillRect(20, 66, 216, 4);
-  rollShutter(g, r, 26, 70, 204, 170);
+  if (display) {
+    glassFront(g, 28, 96, 200, 138, '#ecd49a', '#7a5a34');
+    for (let i = 0; i < 7; i++) {
+      g.fillStyle = PRODUCE[(r() * PRODUCE.length) | 0];
+      g.fillRect(40 + i * 26, 160 + (i % 2) * 14, 18, 22);
+    }
+  }
+  rollShutter(g, r, 26, 70, 204, display ? 30 : 170, shutter);
   g.fillStyle = '#c6bda7'; g.fillRect(14, 240, 228, 16);
   dado(g, 30, .3);
-});
+}
+layer('g_shop_s', (g, r) => paintStreetShop(g, r, atlasBays.streetShop.default));
 layer('g_shop_o', (g, r) => {
   plaster(g, r, '#e2dccd', { peel: 0 });
   g.fillStyle = '#f1ebdb'; g.fillRect(0, 0, 12, T); g.fillRect(T - 12, 0, 12, T);
@@ -448,14 +459,27 @@ layer('n19_nob', (g, r) => {
   streak(g, 90, 6, 34, 9);
 });
 
+const CLOTHES = ['#e8e8e0', '#c8423a', '#3a64a8', '#e8c43a', '#f2f2f2', '#6aa05a'];
+function paintLaundry(g, r, y, { color = '#555', line, clothes }) {
+  const [start, end, rise] = line;
+  g.strokeStyle = color; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(start, y); g.lineTo(end, y + rise); g.stroke();
+  const { count, x, gap, drop, width, height } = clothes;
+  for (let i = 0; i < count; i++) {
+    g.fillStyle = CLOTHES[(r() * CLOTHES.length) | 0];
+    g.fillRect(x + i * gap, y + drop[0] + i * drop[1], width[0] + r() * width[1], height[0] + r() * height[1]);
+  }
+}
+const residentialLaundry = { line: [8, 248, 8], clothes: { count: 6, x: 18, gap: 38, drop: [2, 1.3], width: [18, 10], height: [26, 20] } };
+const postwarLaundry = { line: [40, 216, 5], clothes: { count: 5, x: 48, gap: 34, drop: [1, 1], width: [16, 10], height: [26, 20] } };
+const historicLaundry = { line: [8, 248, 8], color: '#666', clothes: { count: 6, x: 16, gap: 38, drop: [2, 1.3], width: [16, 12], height: [24, 22] } };
+
 // ---- plain residential
 layer('res_a', (g, r) => { plaster(g, r, '#e7e0d0', { peel: 1 }); win(g, 98, 56, 60, 112, { sh: 'g', st: 'closed', fr: 4, frc: '#d9d0bc' }); streak(g, 110, 190, 50, 10); });
 layer('res_b', (g, r) => { plaster(g, r, '#e7e0d0', { peel: 1 }); win(g, 98, 56, 60, 112, { sh: 'b', st: 'open', fr: 4, frc: '#d9d0bc' }); streak(g, 150, 190, 60, 10); });
 layer('res_c', (g, r) => { // laundry
   plaster(g, r, '#e5dfcf', { peel: 1 }); win(g, 98, 70, 60, 112, { sh: 'g', st: 'open', fr: 4, frc: '#d9d0bc' });
-  g.strokeStyle = '#555'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(8, 30); g.lineTo(248, 38); g.stroke();
-  const cl = ['#e8e8e0', '#c8423a', '#3a64a8', '#e8c43a', '#f2f2f2', '#6aa05a'];
-  for (let i = 0; i < 6; i++) { g.fillStyle = cl[(r() * cl.length) | 0]; g.fillRect(18 + i * 38, 32 + i * 1.3, 18 + r() * 10, 26 + r() * 20); }
+  paintLaundry(g, r, 30, residentialLaundry);
 });
 layer('res_d', (g, r) => { // roller blind + AC unit
   plaster(g, r, '#e7e0d0', { peel: 1 }); win(g, 98, 60, 60, 106, { fr: 4, frc: '#d9d0bc' });
@@ -742,42 +766,72 @@ function pwWin(g, r, x, y, w, h, o = {}) {   // a flat's window or French window
   if (o.sill) { sillStain(g, r, x - fr, y + h + fr + 8, w + 2 * fr); g.fillStyle = '#eeeae0'; g.fillRect(x - fr - 5, y + h + fr, w + 2 * fr + 10, 6); g.fillStyle = 'rgba(30,20,10,.35)'; g.fillRect(x - fr - 5, y + h + fr + 6, w + 2 * fr + 10, 3); }
   if (o.grille) grilleAt(g, x, y, w, h);
 }
-function pwLaundry(g, r, y) { g.strokeStyle = '#555'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(40, y); g.lineTo(216, y + 5); g.stroke(); const cl = ['#e8e8e0', '#c8423a', '#3a64a8', '#e8c43a', '#f2f2f2', '#6aa05a']; for (let i = 0; i < 5; i++) { g.fillStyle = cl[(r() * cl.length) | 0]; g.fillRect(48 + i * 34, y + 1 + i, 16 + r() * 10, 26 + r() * 20); } }
 const PWBL = ['#7f8588', '#7a5a3e', '#4d6a4e', '#8c8a80', '#6a4e3a'];   // tapparella colours: grey, brown, green, putty, dark brown
 const pwBl = r => PWBL[(r() * PWBL.length) | 0];
-const PWD = [   // bays with the balcony door
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, blind: pwBl(r), down: 1 }); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, blind: pwBl(r), down: .45 }); acUnit(g, 186, 96); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, curt: .5, perc: r() < .5 ? 'w' : 'g', pst: 'open' }); },
-  (g, r) => { pwRender(g, r); g.fillStyle = '#d8dad6'; g.fillRect(34, 62, 188, 172); const gr = g.createLinearGradient(0, 68, 0, 230); gr.addColorStop(0, '#6a7f94'); gr.addColorStop(1, '#222d3a'); g.fillStyle = gr; g.fillRect(40, 68, 176, 162);   // a balcony closed in with aluminium and glass (veranda)
-    g.fillStyle = '#d8dad6'; for (const x of [84, 128, 172]) g.fillRect(x - 2, 68, 4, 162); g.fillRect(40, 124, 176, 4); g.fillStyle = 'rgba(240,235,222,.55)'; g.fillRect(44, 72, 38, 100); g.fillRect(132, 72, 36, 70); g.fillStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.moveTo(40, 220); g.lineTo(120, 68); g.lineTo(150, 68); g.lineTo(40, 230); g.fill(); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, blind: pwBl(r), down: .2 }); pwLaundry(g, r, 128); },
-  // [texround2] more bays with the balcony door, so a column of balconies does not repeat one flat
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, perc: 'w', pst: 'open', curt: .3 }); potRow(g, r, 26, T - 24, 2); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, blind: '#4d6a4e', down: 1 }); acUnit(g, 186, 70); dishAt(g, 38, 88); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 66, 88, 168, { door: 1, leaves: 2, curt: .35 }); awnDrop(g, 66, 46, 124, 70 + r() * 40, ['#c9803a', '#2f6a8a', '#b8322e', '#d8c070'][(r() * 4) | 0]); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, blind: '#8c8a80', down: .75 }); g.fillStyle = '#eceae4'; g.fillRect(30, 150, 26, 22); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(30, 172, 26, 3); g.fillStyle = '#7a8088'; g.fillRect(34, 156, 18, 2.5); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, perc: 'g', pst: 'closed' }); pwLaundry(g, r, 112); },
-];
-const PWW = [   // plain bays
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 70, 88, 118, { blind: pwBl(r), down: .7, sill: 1 }); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 70, 88, 118, { leaves: 2, perc: 'w', pst: 'closed', sill: 1 }); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 108, 98, 40, 54, { fr: 4 }); g.fillStyle = '#9a9a92'; g.fillRect(190, 0, 7, T - 24); g.fillStyle = '#d4d0c4'; g.fillRect(52, 150, 26, 36); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(52, 186, 26, 3); },   // a stair or bathroom window, a drainpipe, a meter box
-  (g, r) => { pwRender(g, r); pwWin(g, r, 50, 78, 156, 104, { leaves: 3, blind: pwBl(r), down: .4, sill: 1 }); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 86, 88, 112, { curt: .4, sill: 1 }); awnDrop(g, 70, 52, 116, 40 + r() * 50, ['#c9803a', '#4f7a5c', '#b8322e', '#d8c070'][(r() * 4) | 0]); },
-  // [texround2] more plain bays: a grille, pots on the sill, two small windows with a split unit, a dish on the wall, a wide window with white persiane
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 70, 88, 118, { blind: pwBl(r), down: .35, sill: 1 }); potRow(g, r, 70, 70 + 118 + 5 + 2, 4); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 56, 90, 50, 70, { fr: 4, sill: 1, blind: pwBl(r), down: .6 }); pwWin(g, r, 148, 90, 50, 70, { fr: 4, sill: 1, leaves: 2, perc: 'w', pst: 'closed' }); acUnit(g, 104, 176); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 80, 88, 104, { leaves: 2, grille: 1, sill: 1 }); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 50, 78, 156, 104, { leaves: 3, perc: 'w', pst: 'open', sill: 1 }); dishAt(g, 224, 56); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 70, 88, 118, { blind: pwBl(r), down: 1, sill: 1 }); acUnit(g, 182, 130); g.strokeStyle = '#6a6a66'; g.lineWidth = 2; g.beginPath(); g.moveTo(190, 156); g.lineTo(190, 200); g.stroke(); },
-];
-const brickBay = (door, o) => (g, r) => {
-  pwBrick(g, r); const y = door ? 58 : 70, h = door ? 176 : 118; g.fillStyle = '#e4e0d4'; g.fillRect(70, y - 22, 116, 12); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(70, y - 10, 116, 3);   // a concrete lintel
-  pwWin(g, r, 84, y, 88, h, { ...o, door: door ? 1 : 0, leaves: door ? 2 : 1, frame: '#e8e4da' });
+function enclosedBalcony(g) {
+  g.fillStyle = '#d8dad6'; g.fillRect(34, 62, 188, 172);
+  const gr = g.createLinearGradient(0, 68, 0, 230);
+  gr.addColorStop(0, '#6a7f94'); gr.addColorStop(1, '#222d3a');
+  g.fillStyle = gr; g.fillRect(40, 68, 176, 162);
+  g.fillStyle = '#d8dad6';
+  for (const x of [84, 128, 172]) g.fillRect(x - 2, 68, 4, 162);
+  g.fillRect(40, 124, 176, 4);
+  g.fillStyle = 'rgba(240,235,222,.55)';
+  g.fillRect(44, 72, 38, 100); g.fillRect(132, 72, 36, 70);
+  g.fillStyle = 'rgba(255,255,255,.14)';
+  g.beginPath(); g.moveTo(40, 220); g.lineTo(120, 68); g.lineTo(150, 68); g.lineTo(40, 230); g.fill();
+}
+
+const bayDecorations = {
+  intercom(g) {
+    g.fillStyle = '#eceae4'; g.fillRect(30, 150, 26, 22);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(30, 172, 26, 3);
+    g.fillStyle = '#7a8088'; g.fillRect(34, 156, 18, 2.5);
+  },
+  meter(g) {
+    g.fillStyle = '#9a9a92'; g.fillRect(190, 0, 7, T - 24);
+    g.fillStyle = '#d4d0c4'; g.fillRect(52, 150, 26, 36);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(52, 186, 26, 3);
+  },
+  conduit(g) {
+    g.strokeStyle = '#6a6a66'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(190, 156); g.lineTo(190, 200); g.stroke();
+  },
 };
-const PWBD = [brickBay(1, { blind: '#7f8588', down: .5 }), brickBay(1, { curt: .5, perc: 'g', pst: 'open' })];
-const PWBW = [brickBay(0, { blind: '#7a5a3e', down: .6, sill: 1 }), brickBay(0, { perc: 'w', pst: 'closed', sill: 1 })];
+
+function postwarGroup(profiles, door, brick = false) {
+  const opening = [84, door ? 58 : 70, 88, door ? 176 : 118];
+  const defaults = door ? { door: 1, leaves: 2 } : {};
+  if (brick) defaults.frame = '#e8e4da';
+  return profiles.map(profile => (g, r) => {
+    if (brick) {
+      pwBrick(g, r);
+      const y = opening[1];
+      g.fillStyle = '#e4e0d4'; g.fillRect(70, y - 22, 116, 12);
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(70, y - 10, 116, 3);
+    } else {
+      pwRender(g, r);
+    }
+    if (profile.enclosed) { enclosedBalcony(g); return; }
+    for (const { rect = opening, options } of profile.windows) {
+      const o = { ...defaults, ...options };
+      if (o.blind === 'palette') o.blind = pwBl(r);
+      if (o.perc === 'random') o.perc = r() < .5 ? 'w' : 'g';
+      pwWin(g, r, ...rect, o);
+    }
+    if (profile.ac) acUnit(g, ...profile.ac);
+    if (profile.dish) dishAt(g, ...profile.dish);
+    if (profile.laundry) paintLaundry(g, r, profile.laundry, postwarLaundry);
+    if (profile.pots) potRow(g, r, ...profile.pots);
+    if (profile.awning) {
+      const { rect, height: [base, span], colors } = profile.awning;
+      awnDrop(g, ...rect, base + r() * span, colors[(r() * colors.length) | 0]);
+    }
+    if (profile.decoration) bayDecorations[profile.decoration](g);
+  });
+}
+const PWD = postwarGroup(postwarBays.doors, true), PWW = postwarGroup(postwarBays.windows, false);
+const PWBD = postwarGroup(postwarBays.brickDoors, true, true), PWBW = postwarGroup(postwarBays.brickWindows, false, true);
 function pwShop(g, r, o) {   // a glass shop front under the slab: coloured fascia with the name, a big window, a glass door
   plaster(g, r, '#e4e0d6', { peel: 0 });
   g.fillStyle = '#cfccc2'; g.fillRect(0, 0, 14, T); g.fillRect(T - 14, 0, 14, T);
@@ -788,12 +842,7 @@ function pwShop(g, r, o) {   // a glass shop front under the slab: coloured fasc
   g.fillStyle = '#2a2420'; g.fillRect(184, 82, 46, 150); g.fillStyle = 'rgba(210,225,240,.2)'; g.fillRect(188, 86, 38, 142); g.fillStyle = '#c8c0a0'; g.fillRect(192, 150, 3, 18);
   g.fillStyle = '#b9b4a6'; g.fillRect(14, 236, 228, 20); dado(g, 30, .25);
 }
-const PWG = [
-  { txt: 'OTTICA', sign: '#1f3f6e', ink: '#f1ede0', lit: '#e8dcb8', dark: '#6a6a5a', goods: ['#cfd4d8', '#8a9aa6', '#e8e4d8'] },
-  { txt: 'ABBIGLIAMENTO', sign: '#7a1f24', ink: '#f1ede0', lit: '#f0d8a8', dark: '#7a5a3c', goods: ['#3a5a8a', '#c8423a', '#e8e0d0', '#2a2a2e'] },
-  { txt: 'PARRUCCHIERE', sign: '#1c1c1e', ink: '#d8b25a', lit: '#f0e4c8', dark: '#8a7a5a', goods: ['#d8c8b0', '#a85a4a', '#3a3a3e'] },
-  { txt: 'FIORI E PIANTE', sign: '#2f5f35', ink: '#f1ede0', lit: '#dce8c0', dark: '#4a6a3a', goods: ['#c8302a', '#e8c830', '#5d8a35', '#d86aa0'] },
-].map(o => (g, r) => pwShop(g, r, o));
+const PWG = postwarBays.shops.map(profile => (g, r) => pwShop(g, r, profile));
 layer('rail_s', (g, r) => {   // solid parapet, rendered and capped, with a trailing plant (tinted by the building colour)
   g.clearRect(0, 0, T, T); g.fillStyle = '#e6e2d8'; g.fillRect(0, 34, T, T - 34); g.fillStyle = '#f4f1ea'; g.fillRect(0, 24, T, 14); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(0, 38, T, 6);
   g.fillStyle = 'rgba(70,60,50,.1)'; for (let i = 0; i < 5; i++) g.fillRect(r() * T, 50 + r() * 150, 30 + r() * 60, 30);
@@ -1157,29 +1206,36 @@ function crack(g, r) {   // a hairline crack, faint
   g.strokeStyle = 'rgba(60,48,36,.28)'; g.lineWidth = 1; let x = 40 + r() * 170, y = 20 + r() * 40; g.beginPath(); g.moveTo(x, y);
   for (let k = 0; k < 8; k++) { x += (r() - .5) * 14; y += 8 + r() * 14; g.lineTo(x, y); } g.stroke();
 }
-const F0 = 34, FH = 188;   // a French window: from the top of the cell to the floor
-// upper floors (one bay of one floor each)
-const OUP = [
-  (g, r) => owin(g, r, 90, F0, 76, FH, { st: 'closed', sh: 'g', hood: 1 }),
-  (g, r) => owin(g, r, 90, F0, 76, FH, { st: 'open', sh: 'o', curt: 1, ped: 'seg' }),
-  (g, r) => owin(g, r, 90, F0, 76, FH, { st: 'half', sh: 'x', hood: 1 }),
-  (g, r) => owin(g, r, 90, F0, 76, FH, { blind: '#cfc8b6', ac: r() < .5, hood: 1 }),
-  (g, r) => owin(g, r, 92, 62, 72, 138, { st: 'closed', sh: 'o', sill: 1, pots: 1 }),
-  (g, r) => { owin(g, r, 92, 62, 72, 138, { sill: 1, curt: 1 }); g.strokeStyle = '#666'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(8, 30); g.lineTo(248, 38); g.stroke(); const cl = ['#e8e8e0', '#c8423a', '#3a64a8', '#e8c43a', '#f2f2f2', '#6aa05a']; for (let i = 0; i < 6; i++) { g.fillStyle = cl[(r() * cl.length) | 0]; g.fillRect(16 + i * 38, 32 + i * 1.3, 16 + r() * 12, 24 + r() * 22); } },
-  (g, r) => owin(g, r, 90, F0, 76, FH, { st: 'closed', sh: 'x', hood: 1 }),
-  (g, r) => { g.fillStyle = '#f1ebdb'; g.fillRect(78, 54, 100, 160); g.fillStyle = 'rgba(40,30,20,.14)'; g.fillRect(88, 64, 80, 140); g.fillStyle = 'rgba(40,30,20,.25)'; g.fillRect(88, 64, 80, 5); g.fillRect(88, 64, 5, 140); },   // a painted-in blind window
-].map((f, i) => (g, r) => { ofloor(g, r); f(g, r); streak(g, 100 + (i % 3) * 20, 214, 34, 9, .14); streak(g, 60 + i * 12, 0, 50, 12, .12); });
-const ONOB = [
-  (g, r) => owin(g, r, 74, 56, 108, 190, { st: 'open', sh: 'v', ped: 'tri', fr: 10 }),
-  (g, r) => owin(g, r, 74, 56, 108, 190, { st: 'closed', sh: 'o', ped: 'seg', fr: 10 }),
-  (g, r) => owin(g, r, 70, 46, 116, 200, { st: 'half', sh: 'x', hood: 1, fr: 10 }),
-  (g, r) => { owin(g, r, 54, 52, 62, 194, { st: 'open', sh: 'g', ped: 'seg', fr: 8 }); owin(g, r, 140, 52, 62, 194, { st: 'closed', sh: 'g', ped: 'seg', fr: 8 }); },
-].map(f => (g, r) => { ofloor(g, r); f(g, r); g.fillStyle = '#e2d9c2'; g.fillRect(0, T - 12, T, 6); });
-const OTOP = [
-  (g, r) => owin(g, r, 98, 74, 60, 88, { st: 'closed', sh: 'g', sill: 1, fr: 7 }),
-  (g, r) => { owin(g, r, 54, 84, 40, 60, { st: 'closed', sh: 'o', fr: 6 }); owin(g, r, 162, 84, 40, 60, { fr: 6, curt: 1 }); },
-  (g, r) => owin(g, r, 96, 70, 64, 100, { st: 'half', sh: 'x', sill: 1, pots: 1, fr: 7 }),
-].map(f => (g, r) => { ofloor(g, r, false); const gr = g.createLinearGradient(0, 0, 0, 46); gr.addColorStop(0, 'rgba(40,30,20,.32)'); gr.addColorStop(1, 'rgba(40,30,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, T, 46); f(g, r); });
+const frenchWindow = [90, 34, 76, 188];
+function historicUpper(profiles, floor) {
+  return profiles.map((profile, index) => (g, r) => {
+    ofloor(g, r, floor !== 'top');
+    if (floor === 'top') {
+      const gr = g.createLinearGradient(0, 0, 0, 46);
+      gr.addColorStop(0, 'rgba(40,30,20,.32)'); gr.addColorStop(1, 'rgba(40,30,20,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, T, 46);
+    }
+    if (profile.blind) {
+      g.fillStyle = '#f1ebdb'; g.fillRect(78, 54, 100, 160);
+      g.fillStyle = 'rgba(40,30,20,.14)'; g.fillRect(88, 64, 80, 140);
+      g.fillStyle = 'rgba(40,30,20,.25)'; g.fillRect(88, 64, 80, 5); g.fillRect(88, 64, 5, 140);
+    } else {
+      for (const { rect = frenchWindow, options, acChance } of profile.windows) {
+        owin(g, r, ...rect, acChance === undefined ? options : { ...options, ac: r() < acChance });
+      }
+    }
+    if (profile.laundry) paintLaundry(g, r, 30, historicLaundry);
+    if (floor === 'upper') {
+      streak(g, 100 + (index % 3) * 20, 214, 34, 9, .14);
+      streak(g, 60 + index * 12, 0, 50, 12, .12);
+    } else if (floor === 'noble') {
+      g.fillStyle = '#e2d9c2'; g.fillRect(0, T - 12, T, 6);
+    }
+  });
+}
+const OUP = historicUpper(historicBays.upper, 'upper');
+const ONOB = historicUpper(historicBays.noble, 'noble');
+const OTOP = historicUpper(historicBays.top, 'top');
 // ground floors: doors, small shops, low windows
 const ODOOR = [
   (g, r) => {   // arched double door in a stone ring
@@ -1239,50 +1295,60 @@ const OLOW = [
   (g, r) => { obase(g); oskirt(g); opatch(g, r, 1); owin(g, r, 50, 78, 56, 84, { st: 'closed', sh: 'o', fr: 7 }); owin(g, r, 150, 78, 56, 84, { st: 'open', sh: 'o', curt: 1, fr: 7 }); },
   (g, r) => { obase(g); oskirt(g); g.fillStyle = 'rgba(40,30,20,.1)'; g.fillRect(0, 0, T, T - 44); opatch(g, r, 2); g.fillStyle = '#d8d0bc'; g.fillRect(180, 90, 34, 40); g.fillStyle = '#6a6a66'; g.fillRect(186, 96, 22, 4); g.fillRect(186, 104, 22, 4); g.fillStyle = '#9a9a92'; g.fillRect(40, 40, 7, T - 84); },   // blank wall: meter box, drainpipe
 ];
-const OWALL = [   // blind side and party walls: worn plaster with soft tonal variation, a few stains and a patch or two; no hard features, so a run of tiles does not show a grid (the group picks another variant per tile)
-  (g, r) => { obase(g); wash(g, r, 4); opatch(g, r, 2, [0, .5]); },
-  (g, r) => { obase(g); wash(g, r, 5); for (let i = 0; i < 3; i++) streak(g, 30 + r() * 190, r() * 60, 90 + r() * 90, 8 + r() * 14, .12); opatch(g, r, 1, [0, .3]); },
-  (g, r) => { obase(g); wash(g, r, 3); opatch(g, r, 1, [.3, .6]); crack(g, r); },
-  (g, r) => { obase(g); wash(g, r, 4); opatch(g, r, 1, [0, .4]); g.fillStyle = 'rgba(70,58,44,.10)'; g.fillRect(96, 50, 64, 110); g.fillStyle = 'rgba(40,32,24,.14)'; g.fillRect(96, 50, 64, 3); g.fillRect(96, 50, 3, 110); g.fillStyle = 'rgba(214,202,176,.35)'; g.fillRect(92, 160, 72, 4); },   // a bricked-up opening, hardly there
-  (g, r) => { obase(g); wash(g, r, 6); opatch(g, r, 2, [0, .2]); for (let i = 0; i < 2; i++) streak(g, 20 + r() * 210, 0, 120 + r() * 90, 14 + r() * 20, .09); },
-  // [oldtown] the blind faces are not all blind: a flank wall that stands above its neighbour has the odd small window, a drainpipe, the ghost of a house that is gone. Three variants of those, so an exposed flank has some relief
-  (g, r) => { obase(g); wash(g, r, 3); owin(g, r, 112, 64, 34, 70, { fr: 5, st: r() < .5 ? 'closed' : 'none', sh: r() < .5 ? 'g' : 'o' }); if (r() < .6) grilleAt(g, 112, 64, 34, 70); opatch(g, r, 1, [0, .3]); },   // a stair or bathroom window, small, in a plain frame (some with an iron grille)
-  (g, r) => { obase(g); wash(g, r, 4); const x = 50 + r() * 150; g.fillStyle = 'rgba(40,32,24,.28)'; g.fillRect(x + 5, 0, 8, T); g.fillStyle = '#8c887c'; g.fillRect(x, 0, 8, T); g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(x, 0, 2, T); g.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 20; y < T; y += 70) g.fillRect(x - 2, y, 12, 4);   // a drainpipe with its brackets, a meter box, a cable
-    g.fillStyle = '#d4cdba'; g.fillRect(x + 22, 118, 30, 38); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x + 22, 156, 30, 3); g.fillStyle = 'rgba(30,26,22,.55)'; g.fillRect(x + 8, 128, 14, 1.6); g.fillRect(x + 52, 135, 60 + r() * 60, 1.6); opatch(g, r, 1, [0, .2]); },
-  (g, r) => { obase(g); wash(g, r, 3); const cut = 70 + r() * 80; g.fillStyle = 'rgba(255,248,230,.20)'; g.beginPath(); g.moveTo(-4, T + 4); g.lineTo(-4, cut); g.lineTo(T * (.55 + r() * .3), cut + 50 * (r() - .5)); g.lineTo(T * (.55 + r() * .3), T + 4); g.closePath(); g.fill();   // the ghost of a demolished neighbour: a paler patch with the slope of its roof, the line of its floors
-    g.strokeStyle = 'rgba(70,56,40,.22)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, cut); g.lineTo(T * .7, cut + 8); g.stroke(); g.fillStyle = 'rgba(70,56,40,.12)'; for (let y = cut + 70; y < T; y += 92) g.fillRect(0, y, T * .62, 3); },
-];
-// [texround2] Plain walls (party walls and short edges: L.blank, 4 m tiles; the blind ground floors of the suburbs: blank_g) used to be one tile with one tan patch, so the patch came back every 4 m in a grid.
-// Now groups of seven and six variants on the same render (obase, so the tiles meet without a seam): big soft clouds of wash, damp and rain, the odd crack, and one variant in seven with a single large patch of stone.
-const BLANKW = [
-  (g, r) => { obase(g); wash(g, r, 4); },
-  (g, r) => { obase(g); wash(g, r, 5); for (let i = 0; i < 2; i++) streak(g, 30 + r() * 190, r() * 40, 120 + r() * 90, 18 + r() * 24, .08); },
-  (g, r) => { obase(g); wash(g, r, 3); opatch(g, r, 1, [0, .5]); },
-  (g, r) => { obase(g); wash(g, r, 4); crack(g, r); },
-  (g, r) => { obase(g); wash(g, r, 6); const gr = g.createLinearGradient(0, T * .55, 0, T); gr.addColorStop(0, 'rgba(70,58,44,0)'); gr.addColorStop(1, 'rgba(70,58,44,.14)'); g.fillStyle = gr; g.fillRect(0, T * .55, T, T * .45); },
-  (g, r) => { obase(g); wash(g, r, 3); opatch(g, r, 1, [0, .25]); for (let i = 0; i < 2; i++) streak(g, 20 + r() * 210, 0, 100 + r() * 100, 14 + r() * 20, .08); },
-  (g, r) => { obase(g); wash(g, r, 3); opatch(g, r, 1, [1, 1], 1.7); },
-];
-const BLANKG = [   // the blind ground floor: the same, with the damp foot of the wall
-  (g, r) => { obase(g); wash(g, r, 3); dado(g, 70, .38); },
-  (g, r) => { obase(g); wash(g, r, 4); dado(g, 54, .46); streak(g, 40 + r() * 170, 0, 120 + r() * 80, 20 + r() * 20, .08); },
-  (g, r) => { obase(g); wash(g, r, 3); dado(g, 80, .34); opatch(g, r, 1, [0, .4]); },
-  (g, r) => { obase(g); wash(g, r, 5); dado(g, 60, .42); crack(g, r); },
-  (g, r) => { obase(g); wash(g, r, 4); dado(g, 64, .4); g.fillStyle = 'rgba(70,58,44,.10)'; for (let x = 0; x < T; x += 8) g.fillRect(x, T - 92 - ((x * 7) % 11), 8, 11); },   // a ragged tide mark of rising damp
-  (g, r) => { obase(g); wash(g, r, 3); dado(g, 58, .4); opatch(g, r, 1, [1, 1], 1.5); },
-];
-const SHOPS = [   // the plain street shop (g_shop_s) in four states: shutters of different colours, one half raised on a lit window
-  (g, r) => { plaster(g, r, '#e2dccd', { peel: 0 }); g.fillStyle = '#f1ebdb'; g.fillRect(0, 0, 14, T); g.fillRect(T - 14, 0, 14, T); sign(g, r, 24, 24, 208, 40); g.fillStyle = '#d9d2c0'; g.fillRect(20, 66, 216, 4); rollShutter(g, r, 26, 70, 204, 170, '#8f8e86'); g.fillStyle = '#c6bda7'; g.fillRect(14, 240, 228, 16); dado(g, 30, .3); },
-  (g, r) => { plaster(g, r, '#e2dccd', { peel: 0 }); g.fillStyle = '#f1ebdb'; g.fillRect(0, 0, 14, T); g.fillRect(T - 14, 0, 14, T); sign(g, r, 24, 24, 208, 40); g.fillStyle = '#d9d2c0'; g.fillRect(20, 66, 216, 4); glassFront(g, 28, 96, 200, 138, '#ecd49a', '#7a5a34'); for (let i = 0; i < 7; i++) { g.fillStyle = PRODUCE[(r() * PRODUCE.length) | 0]; g.fillRect(40 + i * 26, 160 + (i % 2) * 14, 18, 22); } rollShutter(g, r, 26, 70, 204, 30, '#7a7a74'); g.fillStyle = '#c6bda7'; g.fillRect(14, 240, 228, 16); dado(g, 30, .3); },
-  (g, r) => { plaster(g, r, '#e2dccd', { peel: 0 }); g.fillStyle = '#f1ebdb'; g.fillRect(0, 0, 14, T); g.fillRect(T - 14, 0, 14, T); sign(g, r, 24, 24, 208, 40); g.fillStyle = '#d9d2c0'; g.fillRect(20, 66, 216, 4); rollShutter(g, r, 26, 70, 204, 170, '#74695a'); g.fillStyle = '#c6bda7'; g.fillRect(14, 240, 228, 16); dado(g, 30, .3); },
-  (g, r) => { plaster(g, r, '#e2dccd', { peel: 0 }); g.fillStyle = '#f1ebdb'; g.fillRect(0, 0, 14, T); g.fillRect(T - 14, 0, 14, T); sign(g, r, 24, 24, 208, 40); g.fillStyle = '#d9d2c0'; g.fillRect(20, 66, 216, 4); rollShutter(g, r, 26, 70, 204, 170, '#5f7062'); g.fillStyle = '#c6bda7'; g.fillRect(14, 240, 228, 16); dado(g, 30, .3); },
-];
+// Weathering recipes for rendered and stone side walls.
+const wallDetails = {
+  brickedOpening(g) {
+    g.fillStyle = 'rgba(70,58,44,.10)'; g.fillRect(96, 50, 64, 110); g.fillStyle = 'rgba(40,32,24,.14)'; g.fillRect(96, 50, 64, 3); g.fillRect(96, 50, 3, 110); g.fillStyle = 'rgba(214,202,176,.35)'; g.fillRect(92, 160, 72, 4);
+  },
+  stairWindow(g, r) {
+    owin(g, r, 112, 64, 34, 70, { fr: 5, st: r() < .5 ? 'closed' : 'none', sh: r() < .5 ? 'g' : 'o' }); if (r() < .6) grilleAt(g, 112, 64, 34, 70);
+  },
+  drainpipe(g, r) {
+    const x = 50 + r() * 150; g.fillStyle = 'rgba(40,32,24,.28)'; g.fillRect(x + 5, 0, 8, T); g.fillStyle = '#8c887c'; g.fillRect(x, 0, 8, T); g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(x, 0, 2, T); g.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 20; y < T; y += 70) g.fillRect(x - 2, y, 12, 4);   // a drainpipe with its brackets, a meter box, a cable
+    g.fillStyle = '#d4cdba'; g.fillRect(x + 22, 118, 30, 38); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x + 22, 156, 30, 3); g.fillStyle = 'rgba(30,26,22,.55)'; g.fillRect(x + 8, 128, 14, 1.6); g.fillRect(x + 52, 135, 60 + r() * 60, 1.6);
+  },
+  demolishedRoof(g, r) {
+    const cut = 70 + r() * 80; g.fillStyle = 'rgba(255,248,230,.20)'; g.beginPath(); g.moveTo(-4, T + 4); g.lineTo(-4, cut); g.lineTo(T * (.55 + r() * .3), cut + 50 * (r() - .5)); g.lineTo(T * (.55 + r() * .3), T + 4); g.closePath(); g.fill();   // the ghost of a demolished neighbour: a paler patch with the slope of its roof, the line of its floors
+    g.strokeStyle = 'rgba(70,56,40,.22)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, cut); g.lineTo(T * .7, cut + 8); g.stroke(); g.fillStyle = 'rgba(70,56,40,.12)'; for (let y = cut + 70; y < T; y += 92) g.fillRect(0, y, T * .62, 3);
+  },
+  dampGradient(g) {
+    const gr = g.createLinearGradient(0, T * .55, 0, T); gr.addColorStop(0, 'rgba(70,58,44,0)'); gr.addColorStop(1, 'rgba(70,58,44,.14)'); g.fillStyle = gr; g.fillRect(0, T * .55, T, T * .45);
+  },
+  dampTide(g) {
+    g.fillStyle = 'rgba(70,58,44,.10)'; for (let x = 0; x < T; x += 8) g.fillRect(x, T - 92 - ((x * 7) % 11), 8, 11);
+  },
+};
+function wallStreaks(g, r, { count, x, y, length, width, opacity }) {
+  for (let i = 0; i < count; i++) {
+    streak(g, x[0] + r() * x[1], y ? r() * y : 0, length[0] + r() * length[1], width[0] + r() * width[1], opacity);
+  }
+}
+
+function blankWall(profile) {
+  return (g, r) => {
+    obase(g); wash(g, r, profile.wash);
+    if (profile.dado) dado(g, ...profile.dado);
+    if (profile.foreground) wallDetails[profile.foreground](g, r);
+    if (profile.streakBefore) wallStreaks(g, r, profile.streakBefore);
+    if (profile.patch) {
+      const [count, stone, fresh, scale] = profile.patch;
+      opatch(g, r, count, [stone, fresh], scale);
+    }
+    if (profile.crack) crack(g, r);
+    if (profile.streakAfter) wallStreaks(g, r, profile.streakAfter);
+    if (profile.detail) wallDetails[profile.detail](g, r);
+  };
+}
+const OWALL = atlasBays.walls.historic.map(blankWall);
+const BLANKW = atlasBays.walls.upper.map(blankWall);
+const BLANKG = atlasBays.walls.ground.map(blankWall);
+const SHOPS = atlasBays.streetShop.variants.map(profile => (g, r) => paintStreetShop(g, r, profile));
 export const GMAP = { g_shop_s: 'g_shops', g_garage: 'g_gars', blank_g: 'g_blank' };   // ground-floor layer -> its group
 // Stone fronts of the old town (isStone: a third or more of the buildings in the oldest zones) had the plain stoneUp window, one pane in a flat frame, whatever the street: here are the same windows, surrounds, shutters
 // and hoods as the rendered fronts, on ashlar (fewer variants, to keep the atlas small), for the storeys, the piano nobile, the top floor and the blind walls.
 const stonify = list => list.map(f => (g, r) => { STONEF = true; try { f(g, r); } finally { STONEF = false; } });
 const OSTUP = stonify(OUP.slice(0, 5)), OSTNOB = stonify(ONOB.slice(0, 3)), OSTTOP = stonify(OTOP.slice(0, 2));
-const OSTWALL = stonify([(g, r) => { obase(g); wash(g, r, 2); }, OWALL[5], OWALL[6], (g, r) => { obase(g); wash(g, r, 3); opatch(g, r, 1, [0, .3]); }]);
+const OSTWALL = stonify([blankWall(atlasBays.walls.ashlar[0]), OWALL[5], OWALL[6], blankWall(atlasBays.walls.ashlar[1])]);
 const OGROUPS = { zen_up: ZENUP, blank_v: BLANKW, g_blank: BLANKG, old_wall: OWALL, g_shops: SHOPS, old_up: OUP, old_nob: ONOB, old_top: OTOP, og_door: ODOOR, og_shop: OSHOP, og_low: OLOW, g_gars: GARS, pwd: PWD, pww: PWW, pwbd: PWBD, pwbw: PWBW, pwg: PWG, ost_up: OSTUP, ost_nob: OSTNOB, ost_top: OSTTOP, ost_wall: OSTWALL };
 // the hand-drawn facades of the best known buildings (src/hero-facades.js): layers named hr_*, used by the walls whose spec says so (`bl`)
 for (const [name, fn] of heroLayers({ T, obase, opatch, ofloor, owin, orust, ovouss, oskirt, archPath, oleaf, oshut, oshutOpen, oped, softNoise, wash, streak, SH })) layer(name, fn);

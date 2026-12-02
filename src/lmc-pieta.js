@@ -8,21 +8,14 @@
 // a broken crown with a small triangular pediment in the middle. The long side is a plain ochre wall without pilasters, lower than the front, with two rows of windows.
 // Not verified, not drawn: any dome (none is visible from the street in the photos), the real nave roof (a flat cap stands for it), the back of the church, the carved ornament (painted as light shapes).
 import * as THREE from 'three';
-import { PI, bx, cyl, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange } from './lmc-kit.js';
+import { PI, bx, cyl, extrude, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, clipFacadeFront } from './lmc-kit.js';
+import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
+import { FP } from './landmark-footprints.js';
 
-const PT = { id: 'w49786080', p: [889.7, -129.5, 897.3, -114.4, 898, -114.7, 898.1, -114.2, 898.9, -114.6, 903.6, -116.8, 905.2, -113, 948.4, -135.1, 938.5, -154.3] };
+const PT = FP.osmW49786080;
 const O = [943.45, -144.7], N = [0.8888, -0.4583];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-function clipFront(pts, zmax) {   // the footprint cut off where it stands out in front of the front (Sutherland-Hodgman against z = zmax, keeping z <= zmax)
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 const FW = 21.6, FH = 25.7, EAVE = 16.0, PL = 4.6, LE = 14.8, LT = 17.4, UP = 19.0, UC = 22.9, UT = 23.7, SIDE_T = 18.4;
 const TUFA = '#b98f5e', JOINT = '#8c6b47', STONEL = '#d2c3a2', DARK = '#1f1a16', GLASS = '#252c38', MARB = '#dedacd';
 
@@ -66,16 +59,6 @@ function paintFront(g, w, h) {   // 21.6 x 25.7 m, y up from the ground
   const gb = g.createLinearGradient(0, Y(0), 0, Y(3.5)); gb.addColorStop(0, 'rgba(25,18,10,0.35)'); gb.addColorStop(1, 'rgba(25,18,10,0)'); g.fillStyle = gb; g.fillRect(0, Y(3.5), w, 3.5 * sy);
   streaks(g, w, h, 36, 5202, 0.1, 110, '55,40,28');
 }
-function paintWall(g, w, h) {   // a side bay, 5 m wide, EAVE m tall: ochre plaster with two rows of windows and a cornice
-  const sx = w / 5, sy = h / EAVE, X = x => x * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  g.fillStyle = '#c3a176'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, w * h / 70, 2, 5211, ['rgba(110,80,50,0.12)', 'rgba(240,220,185,0.12)', 'rgba(70,55,40,0.1)']);
-  R(0, 0, 5, 1.1, '#a38762');
-  for (const [y0, y1] of [[4.2, 6.4], [9.4, 11.8]]) { R(1.7, y0 - 0.15, 3.3, y1 + 0.2, '#d0bb92'); R(1.85, y0, 3.15, y1, '#2d2a28'); R(2.45, y0, 2.55, y1, '#7b6a52'); }
-  R(1.55, 4.05, 3.45, 4.2, '#b9a47c');
-  R(0, EAVE - 0.8, 5, EAVE, '#cdb78d'); R(0, EAVE - 1.0, 5, EAVE - 0.8, 'rgba(40,28,18,0.3)');
-  streaks(g, w, h, 9, 5212, 0.12, 90, '60,45,30');
-}
 
 function buildPieta() {
   initShared();
@@ -83,11 +66,10 @@ function buildPieta() {
   const y0 = Math.min(groundY(...W(-6, 3)), groundY(...W(6, 3)), groundY(...W(0, 5)));
   const F = frame(O[0], y0, O[1], N[0], N[1]), at = (x, y, z) => mul(F, tr(x, y, z));
   defMat('pdFront', 512, 512, [FW, FH], paintFront);
-  defMat('pdWall', 128, 384, [5, EAVE], paintWall);
+  defMat('pdWall', 128, 384, [5, EAVE], churchSideBayPainter('pieta', 'body', EAVE, 5211));
   begin(y0);
-  const body = clipFront(pts, -0.6);
-  prism('pdWall', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
-  prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#9a9084' });
+  const body = clipFacadeFront(pts, -0.6, toLocal, toWorld);
+  cappedPrism('pdWall', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#9a9084', uvo: [0, -y0 / EAVE] });
   // the front: one shape (the wide lower order, the narrower upper order, the scrolls and the crown with a small pediment) with the painted face on it
   const s = new THREE.Shape(), hw = FW / 2;
   s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, SIDE_T); s.lineTo(9.6, SIDE_T); s.quadraticCurveTo(9.2, 20.3, 7.6, 21.8); s.lineTo(7.6, 24.4); s.lineTo(3.2, 24.4); s.lineTo(0, FH); s.lineTo(-3.2, 24.4); s.lineTo(-7.6, 24.4); s.lineTo(-7.6, 21.8);

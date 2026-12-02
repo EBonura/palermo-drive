@@ -1,4 +1,4 @@
-// Tests the cassette tapes (src/tapes.js, src/tapes-data.js, radio.playTape, the Collezioni list) on the running game, muted and headless:
+// Tests the cassette tapes (src/tapes.js, assets/missions/tapes.json, radio.playTape, the Collezioni list) on the running game, muted and headless:
 //   PD_CHROME=<headless chrome> node tools/tapes-test.mjs outdir [folder with the 31 encoded files]
 //   1. the baked road points (no two under 40 m, tools/tapes-bake.mjs --check), the radio switches (a tape with the radio off, play from the list, stations, a saved 'sessanta')
 //   2. a real drive: the lapa starts about 80 m before a tape and the accelerator is held (key events) in the centre and at Mondello: pickup, toast, and the audio element really advancing

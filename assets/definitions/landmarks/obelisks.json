@@ -1,0 +1,532 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "landmark-obelisk-piazza-indipendenza",
+    "category": "landmark",
+    "generator": "package",
+    "materialLibrary": "monument-atlas",
+    "materials": [],
+    "placement": {
+      "name": "Obelisco di Piazza Indipendenza",
+      "renderName": "Obelisco di Piazza Indipendenza",
+      "origin": [-893.4, 560.1],
+      "radius": 20,
+      "skipIds": [],
+      "walls": [
+        [-898.7, 562.2, -895.5, 554.8],
+        [-895.5, 554.8, -888.1, 558],
+        [-888.1, 558, -891.3, 565.4],
+        [-891.3, 565.4, -898.7, 562.2]
+      ],
+      "clearTrees": [
+        [-893.4, 560.1, 13]
+      ]
+    },
+    "terrainRegions": {
+      "foundation": [
+        [-893.4, 560.1],
+        [-887.9, 557.9],
+        [-891.2, 565.6],
+        [-895.6, 554.6],
+        [-898.9, 562.3]
+      ]
+    },
+    "elevation": {
+      "region": "foundation",
+      "fraction": 1
+    },
+    "components": {
+      "fence-rail": [
+        {"kind": "rail", "material": "rail", "size": [7.9, 1]}
+      ],
+      "fence-post": [
+        {"kind": "bounds", "material": "mnStone", "bounds": [3.88, 4.02, -0.5, 1.2, 3.88, 4.02], "bottomElevation": {"region": "foundation", "fraction": 0}, "tint": "#2a2a2c", "noAo": true}
+      ],
+      "plaques-and-wreath": [
+        {"kind": "panel", "material": "mnDec", "size": [1.65, 1.15], "at": [0, 2.15, 1.07], "uvScale": [0.248046875, 0.248046875], "uvOffset": [0.7509765625, 0.7509765625]},
+        {"kind": "panel", "material": "mnDec", "size": [1.1, 0.55], "at": [0, 4.28, 0.93], "uvScale": [0.248046875, 0.248046875], "uvOffset": [0.7509765625, 0.7509765625]},
+        {"kind": "torus", "material": "mnStone", "radius": 0.36, "tube": 0.075, "segments": [4, 10], "at": [0, 10, 0.67], "tint": "#4f5637", "noAo": true, "pitch": -0.027}
+      ]
+    },
+    "groups": [
+      {
+        "name": "section-1",
+        "frame": {
+          "origin": [-893.4, 560.1],
+          "normal": [0.9165926650704528, 0.3998223184603938],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {"kind": "bounds", "material": "mnStone", "bounds": [-3.5, 3.5, -0.5, 0.25, -3.5, 3.5], "bottomElevation": {"region": "foundation", "fraction": 0}, "tint": "#cdc7b8", "noAo": true},
+          {"kind": "bounds", "material": "mnStone", "bounds": [-2.95, 2.95, 0.25, 0.5, -2.95, 2.95], "tint": "#bdb7a8", "noAo": true},
+          {"kind": "bounds", "material": "mnStone", "bounds": [-2.4, 2.4, 0.5, 0.75, -2.4, 2.4], "tint": "#cdc7b8", "noAo": true}
+        ]
+      },
+      {
+        "name": "section-2",
+        "frame": {
+          "origin": [-893.4, 560.1],
+          "normal": [0.9165926650704528, 0.3998223184603938],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 0,
+            "inset": {
+              "at": [0, 0, 3.95]
+            }
+          }
+        },
+        "component": "fence-rail"
+      },
+      {
+        "name": "section-3",
+        "frame": {
+          "origin": [-893.4, 560.1],
+          "normal": [0.9165926650704528, 0.3998223184603938],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 0
+          }
+        },
+        "component": "fence-post"
+      },
+      {
+        "name": "section-4",
+        "frame": {
+          "origin": [-893.4, 560.1],
+          "normal": [0.9165926650704528, 0.3998223184603938],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 1.5707963267948966,
+            "inset": {
+              "at": [0, 0, 3.95]
+            }
+          }
+        },
+        "component": "fence-rail"
+      },
+      {
+        "name": "section-5",
+        "frame": {
+          "origin": [-893.4, 560.1],
+          "normal": [0.9165926650704528, 0.3998223184603938],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 1.5707963267948966
+          }
+        },
+        "component": "fence-post"
+      },
+      {
+        "name": "section-6",
+        "frame": {
+          "origin": [-893.4, 560.1],
+          "normal": [0.9165926650704528, 0.3998223184603938],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 3.141592653589793,
+            "inset": {
+              "at": [0, 0, 3.95]
+            }
+          }
+        },
+        "component": "fence-rail"
+      },
+      {
+        "name": "section-7",
+        "frame": {
+          "origin": [-893.4, 560.1],
+          "normal": [0.9165926650704528, 0.3998223184603938],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 3.141592653589793
+          }
+        },
+        "component": "fence-post"
+      },
+      {
+        "name": "section-8",
+        "frame": {
+          "origin": [-893.4, 560.1],
+          "normal": [0.9165926650704528, 0.3998223184603938],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 4.71238898038469,
+            "inset": {
+              "at": [0, 0, 3.95]
+            }
+          }
+        },
+        "component": "fence-rail"
+      },
+      {
+        "name": "section-9",
+        "frame": {
+          "origin": [-893.4, 560.1],
+          "normal": [0.9165926650704528, 0.3998223184603938],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 4.71238898038469
+          }
+        },
+        "component": "fence-post"
+      },
+      {
+        "name": "section-10",
+        "frame": {
+          "origin": [-893.4, 560.1],
+          "normal": [0.9165926650704528, 0.3998223184603938],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {"kind": "taper", "material": "mnStone", "center": [0, 0], "vertical": [0.75, 1.35], "halfWidths": [1.48, 1.48, 1.38, 1.38], "tint": "#cbb48a", "noAo": true},
+          {"kind": "taper", "material": "mnStone", "center": [0, 0], "vertical": [1.35, 1.6], "halfWidths": [1.38, 1.38, 1.1, 1.1], "tint": "#b29c73", "noAo": true},
+          {"kind": "bounds", "material": "mnAsh", "bounds": [-1.05, 1.05, 1.6, 3.8, -1.05, 1.05], "tint": "#cbb48a", "noAo": true},
+          {"kind": "bounds", "material": "mnStone", "bounds": [-1.2, 1.2, 3.8, 3.96, -1.2, 1.2], "tint": "#b29c73", "noAo": true},
+          {"kind": "bounds", "material": "mnStone", "bounds": [-1.34, 1.34, 3.96, 4.15, -1.34, 1.34], "tint": "#cbb48a", "noAo": true},
+          {"kind": "bounds", "material": "mnStone", "bounds": [-0.92, 0.92, 4.15, 4.95, -0.92, 0.92], "tint": "#cbb48a", "noAo": true},
+          {"kind": "bounds", "material": "mnStone", "bounds": [-1.1, 1.1, 4.95, 5.15, -1.1, 1.1], "tint": "#b29c73", "noAo": true},
+          {"kind": "taper", "material": "mnAsh", "center": [0, 0], "vertical": [5.15, 16.45], "halfWidths": [0.79, 0.79, 0.49, 0.49], "tint": "#cbb48a", "noAo": true},
+          {"kind": "taper", "material": "mnStone", "center": [0, 0], "vertical": [16.45, 17.35], "halfWidths": [0.49, 0.49, 0.02, 0.02], "tint": "#b29c73", "noAo": true}
+        ]
+      },
+      {
+        "name": "section-11",
+        "frame": {
+          "origin": [-893.4, 560.1],
+          "normal": [0.9165926650704528, 0.3998223184603938],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 0
+          }
+        },
+        "component": "plaques-and-wreath"
+      },
+      {
+        "name": "section-12",
+        "frame": {
+          "origin": [-893.4, 560.1],
+          "normal": [0.9165926650704528, 0.3998223184603938],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 1.5707963267948966
+          }
+        },
+        "component": "plaques-and-wreath"
+      },
+      {
+        "name": "section-13",
+        "frame": {
+          "origin": [-893.4, 560.1],
+          "normal": [0.9165926650704528, 0.3998223184603938],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 3.141592653589793
+          }
+        },
+        "component": "plaques-and-wreath"
+      },
+      {
+        "name": "section-14",
+        "frame": {
+          "origin": [-893.4, 560.1],
+          "normal": [0.9165926650704528, 0.3998223184603938],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 4.71238898038469
+          }
+        },
+        "component": "plaques-and-wreath"
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-obelisk-tredici-vittime",
+    "category": "landmark",
+    "generator": "package",
+    "materialLibrary": "monument-atlas",
+    "materials": [],
+    "placement": {
+      "name": "Obelisco alle Tredici Vittime",
+      "renderName": "Obelisco alle Tredici Vittime",
+      "origin": [295.9, -734.7],
+      "radius": 20,
+      "skipIds": [],
+      "walls": [
+        [299.2, -730.4, 291.6, -731.4],
+        [291.6, -731.4, 292.6, -739],
+        [292.6, -739, 300.2, -738],
+        [300.2, -738, 299.2, -730.4]
+      ],
+      "clearTrees": [
+        [295.9, -734.7, 13]
+      ]
+    },
+    "terrainRegions": {
+      "foundation": [
+        [295.9, -734.7],
+        [292.7, -738.9],
+        [300.1, -737.9],
+        [291.7, -731.5],
+        [299.1, -730.5]
+      ]
+    },
+    "elevation": {
+      "region": "foundation",
+      "fraction": 1
+    },
+    "components": {
+      "die-ornaments": [
+        {"kind": "bounds", "material": "mnStone", "bounds": [-0.845, -0.7949999999999999, 4.65, 6.75, 1.045, 1.065], "tint": "#b7b2a4", "noAo": true},
+        {"kind": "bounds", "material": "mnStone", "bounds": [-0.025, 0.025, 4.65, 6.75, 1.045, 1.065], "tint": "#b7b2a4", "noAo": true},
+        {"kind": "bounds", "material": "mnStone", "bounds": [0.7949999999999999, 0.845, 4.65, 6.75, 1.045, 1.065], "tint": "#b7b2a4", "noAo": true},
+        {"kind": "torus", "material": "mnStone", "radius": 0.28, "tube": 0.075, "segments": [3, 8], "at": [-0.42, 7.98, 0.96], "tint": "#8d897d", "noAo": true},
+        {"kind": "torus", "material": "mnStone", "radius": 0.28, "tube": 0.075, "segments": [3, 8], "at": [0.42, 7.98, 0.96], "tint": "#8d897d", "noAo": true},
+        {"kind": "ellipsoid", "material": "mnStone", "at": [0, 7.8, 0.96], "radii": [0.12, 0.22, 0.07], "tint": "#8d897d", "detail": 0, "noAo": true}
+      ],
+      "shaft-tablet": [
+        {"kind": "extruded-polygon", "material": "mnStone", "outline": [[-0.34, 0], [0.34, 0], [0.26, 2.75], [-0.26, 2.75]], "at": [0, 0, -0.012], "depth": 0.03, "tint": "#a8a395", "noAo": true},
+        {"kind": "limb", "material": "mnStone", "ends": [[-0.42, 0.05, 0.04], [-0.3, 2.9, 0.03]], "radii": [0.05, 0.02], "segments": 4, "tint": "#3c4636", "noAo": true},
+        {"kind": "limb", "material": "mnStone", "ends": [[0.42, 0.05, 0.04], [0.3, 2.9, 0.03]], "radii": [0.05, 0.02], "segments": 4, "tint": "#3c4636", "noAo": true},
+        {"kind": "torus", "material": "mnStone", "radius": 0.19, "tube": 0.06, "segments": [3, 6], "at": [0, 0.42, 0.04], "tint": "#8f8b7c", "noAo": true}
+      ]
+    },
+    "groups": [
+      {
+        "name": "section-1",
+        "frame": {
+          "origin": [295.9, -734.7],
+          "normal": [0.1301954398497621, -0.9914883496251113],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {"kind": "bounds", "material": "mnStone", "bounds": [-3.6, 3.6, -0.5, 1.35, -3.6, 3.6], "bottomElevation": {"region": "foundation", "fraction": 0}, "tint": "#a39f93", "noAo": true},
+          {"kind": "bounds", "material": "mnStone", "bounds": [-3.8, 3.8, 1.35, 1.65, -3.8, 3.8], "tint": "#b7b2a4", "noAo": true},
+          {"kind": "bounds", "material": "mnStone", "bounds": [-2.08, 2.08, 1.65, 2.35, -2.08, 2.08], "tint": "#cdc9bc", "noAo": true},
+          {"kind": "bounds", "material": "mnStone", "bounds": [-2.14, 2.14, 2.35, 2.5, -2.14, 2.14], "tint": "#b7b2a4", "noAo": true},
+          {"kind": "bounds", "material": "mnStone", "bounds": [-1.78, 1.78, 2.5, 3.3, -1.78, 1.78], "tint": "#cdc9bc", "noAo": true},
+          {"kind": "bounds", "material": "mnStone", "bounds": [-1.52, 1.52, 3.3, 3.9, -1.52, 1.52], "tint": "#b7b2a4", "noAo": true},
+          {"kind": "taper", "material": "mnStone", "center": [0, 0], "vertical": [3.9, 4.5], "halfWidths": [1.46, 1.46, 1.12, 1.12], "tint": "#cdc9bc", "noAo": true},
+          {"kind": "bounds", "material": "mnStone", "bounds": [-1.05, 1.05, 4.5, 6.9, -1.05, 1.05], "tint": "#cdc9bc", "noAo": true},
+          {"kind": "taper", "material": "mnStone", "center": [0, 0], "vertical": [6.9, 7.15], "halfWidths": [1.07, 1.07, 1.34, 1.34], "tint": "#b7b2a4", "noAo": true},
+          {"kind": "bounds", "material": "mnStone", "bounds": [-1.4, 1.4, 7.15, 7.45, -1.4, 1.4], "tint": "#cdc9bc", "noAo": true},
+          {"kind": "bounds", "material": "mnStone", "bounds": [-0.94, 0.94, 7.45, 8.5, -0.94, 0.94], "tint": "#cdc9bc", "noAo": true},
+          {"kind": "bounds", "material": "mnStone", "bounds": [-1.08, 1.08, 8.5, 8.68, -1.08, 1.08], "tint": "#b7b2a4", "noAo": true},
+          {"kind": "taper", "material": "mnStone", "center": [0, 0], "vertical": [8.68, 9.15], "halfWidths": [0.94, 0.94, 0.64, 0.64], "tint": "#cdc9bc", "noAo": true},
+          {"kind": "taper", "material": "mnStone", "center": [0, 0], "vertical": [9.15, 15.2], "halfWidths": [0.6, 0.6, 0.34, 0.34], "tint": "#cdc9bc", "noAo": true},
+          {"kind": "taper", "material": "mnStone", "center": [0, 0], "vertical": [15.2, 15.9], "halfWidths": [0.34, 0.34, 0.02, 0.02], "tint": "#b7b2a4", "noAo": true}
+        ]
+      },
+      {
+        "name": "section-2",
+        "frame": {
+          "origin": [295.9, -734.7],
+          "normal": [0.1301954398497621, -0.9914883496251113],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 0
+          }
+        },
+        "component": "die-ornaments"
+      },
+      {
+        "name": "section-3",
+        "frame": {
+          "origin": [295.9, -734.7],
+          "normal": [0.1301954398497621, -0.9914883496251113],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 0,
+            "inset": {
+              "at": [0, 9.3, 0.6],
+              "pitch": -0.043
+            }
+          }
+        },
+        "component": "shaft-tablet"
+      },
+      {
+        "name": "section-4",
+        "frame": {
+          "origin": [295.9, -734.7],
+          "normal": [0.1301954398497621, -0.9914883496251113],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 1.5707963267948966
+          }
+        },
+        "component": "die-ornaments"
+      },
+      {
+        "name": "section-5",
+        "frame": {
+          "origin": [295.9, -734.7],
+          "normal": [0.1301954398497621, -0.9914883496251113],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 1.5707963267948966,
+            "inset": {
+              "at": [0, 9.3, 0.6],
+              "pitch": -0.043
+            }
+          }
+        },
+        "component": "shaft-tablet"
+      },
+      {
+        "name": "section-6",
+        "frame": {
+          "origin": [295.9, -734.7],
+          "normal": [0.1301954398497621, -0.9914883496251113],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 3.141592653589793
+          }
+        },
+        "component": "die-ornaments"
+      },
+      {
+        "name": "section-7",
+        "frame": {
+          "origin": [295.9, -734.7],
+          "normal": [0.1301954398497621, -0.9914883496251113],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 3.141592653589793,
+            "inset": {
+              "at": [0, 9.3, 0.6],
+              "pitch": -0.043
+            }
+          }
+        },
+        "component": "shaft-tablet"
+      },
+      {
+        "name": "section-8",
+        "frame": {
+          "origin": [295.9, -734.7],
+          "normal": [0.1301954398497621, -0.9914883496251113],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 4.71238898038469
+          }
+        },
+        "component": "die-ornaments"
+      },
+      {
+        "name": "section-9",
+        "frame": {
+          "origin": [295.9, -734.7],
+          "normal": [0.1301954398497621, -0.9914883496251113],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 0, 0],
+            "yaw": 4.71238898038469,
+            "inset": {
+              "at": [0, 9.3, 0.6],
+              "pitch": -0.043
+            }
+          }
+        },
+        "component": "shaft-tablet"
+      },
+      {
+        "name": "section-10",
+        "frame": {
+          "origin": [295.9, -734.7],
+          "normal": [0.1301954398497621, -0.9914883496251113],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {"kind": "limb", "material": "mnStone", "ends": [[0, 15.85, 0], [0, 16.45, 0]], "radii": [0.04, 0.04], "segments": 5, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[3.367778697655222e-17, 17.3], [-0.09999999999999996, 16.923205080756887], [-0.4763139720814412, 17.025], [-0.2, 16.75], [-0.4763139720814414, 16.475], [-0.09999999999999992, 16.576794919243113], [-1.0103336092965664e-16, 16.2], [0.09999999999999987, 16.576794919243113], [0.47631397208144116, 16.475], [0.2, 16.75], [0.4763139720814413, 17.025], [0.10000000000000012, 16.923205080756887]], "at": [0, 0, -0.06], "depth": 0.12, "tint": "#56654a", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[0.1397428649133179, 16.89308015832329], [0.4134722371434281, 17.2898524882888], [0.1017270219818663, 16.922196437241602]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[0.12001562611644921, 16.90998827922031], [0.40000000000000013, 17.44282032302755], [0.07854610105432411, 16.933930720678095]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[0.0982629781014668, 16.924196403908436], [0.2607898505826278, 17.378003705270192], [0.05403961942881105, 16.942560950174197]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[-0.054039619428811025, 16.942560950174197], [-0.26078985058262777, 17.378003705270192], [-0.09826297810146678, 16.924196403908436]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[-0.07854610105432401, 16.933930720678095], [-0.39999999999999986, 17.44282032302755], [-0.12001562611644917, 16.90998827922031]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[-0.10172702198186621, 16.922196437241602], [-0.4134722371434279, 17.2898524882888], [-0.13974286491331786, 16.89308015832329]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[-0.19378248434212897, 16.799480791850904], [-0.674262087726056, 16.83815121698139], [-0.19999000008333306, 16.751999966666833]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[-0.19856172717077325, 16.773942441457784], [-0.8, 16.75], [-0.19856172717077325, 16.726057558542216]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[-0.19999000008333306, 16.748000033333167], [-0.674262087726056, 16.66184878301861], [-0.19378248434212897, 16.700519208149096]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[-0.13974286491331797, 16.60691984167671], [-0.4134722371434283, 16.2101475117112], [-0.10172702198186633, 16.577803562758398]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[-0.12001562611644928, 16.59001172077969], [-0.40000000000000036, 16.05717967697245], [-0.07854610105432414, 16.566069279321905]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[-0.09826297810146689, 16.575803596091564], [-0.2607898505826282, 16.121996294729808], [-0.054039619428811164, 16.557439049825803]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[0.054039619428810914, 16.557439049825803], [0.26078985058262744, 16.121996294729808], [0.09826297810146667, 16.575803596091564]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[0.07854610105432391, 16.566069279321905], [0.39999999999999947, 16.05717967697245], [0.12001562611644907, 16.59001172077969]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[0.10172702198186612, 16.577803562758398], [0.41347223714342757, 16.2101475117112], [0.13974286491331778, 16.606919841676707]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[0.19378248434212897, 16.700519208149096], [0.6742620877260559, 16.66184878301861], [0.19999000008333306, 16.748000033333167]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[0.19856172717077325, 16.726057558542216], [0.8, 16.75], [0.19856172717077325, 16.773942441457784]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true},
+          {"kind": "extruded-polygon", "material": "mnStone", "outline": [[0.19999000008333306, 16.751999966666833], [0.674262087726056, 16.83815121698139], [0.19378248434212897, 16.799480791850904]], "at": [0, 0, -0.025], "depth": 0.05, "tint": "#3c4636", "noAo": true}
+        ]
+      }
+    ]
+  }
+]

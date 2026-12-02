@@ -11,7 +11,7 @@ Since 22 Nov 2026 the jobs reach the lapa as calls while it drives (`src/mission
 
 ## Adding a job type
 
-One file, `src/job-<name>.js`, with a default export `setup(X)`, listed in `src/jobs.js`. Keep everything of the job in that file, its words too (Italian or Palermitan first, English second, as `[it, en]` pairs or `X.T(it, en)`); Palermitan written by us is a DRAFT for the owner and is marked so in a comment.
+One file, `src/job-<name>.js`, with a default export `setup(X)`, listed in `src/missions.js`. Keep everything of the job in that file, its words too (Italian or Palermitan first, English second, as `[it, en]` pairs or `X.T(it, en)`); Palermitan written by us is a DRAFT for the owner and is marked so in a comment.
 
 ```js
 export default function setup(X) {
@@ -24,7 +24,7 @@ export default function setup(X) {
 ```
 
 - `X.kinds[kind]`: `start(slot)` when the event begins, `update(dt)` every frame while any event runs (return at once unless yours is the one), `stop()` when any event ends (clean up; called for every kind), `tick(dt, idle)` every frame always (for things that live in the world).
-- End your event with `X.endEvent(ok)`. Pay with `X.addFare(euro)` (multiply your base numbers by `PAY_X` from `src/economy.js`). Show progress with `X.hud.set({ label, title, sub, time, frac, target })` every frame, results with `X.hud.result(html, secs)`, short lines with `X.hud.toast(text, sub)`.
+- End your event with `X.endEvent(ok)`. Pay with `X.addFare(euro)` (multiply your base numbers by `PAY_X` from `assets/gameplay/economy.json`). Show progress with `X.hud.set({ label, title, sub, time, frac, target })` every frame, results with `X.hud.result(html, secs)`, short lines with `X.hud.toast(text, sub)`.
 - The leash: an event is failed when the lapa strays 520 m from `slot.x, slot.z`. A job that moves gives its slot `leash: () => ({ a: [x, z], b: [x, z], r })`.
 - A job with a caller pushes a slot into `X.slots` shaped like the ones `mkSlot` makes in `src/missions.js` (`id, kind, sub, name, x, z, dx, dz, w, callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null`, plus `ped` for the look and `callLine` for what they shout), adds its kind to `JOBS` and a colour to `KIND_COLOR` (both from `src/event-calls.js`), and uses `X.director.place(kind, far)` and `X.director.face(slot)` in its `find`.
 - Useful on `X`: `car, vehicle, pedestrians, traffic, scene, camera, game, params, groundAt, now, isNight, speed, say, driverPos, seatPos, seatFn, guide, aim, makeBeacon, addMarker, dropMarker, destBeacon, snapRoad, sideSpot, findSpot, walls2d, proj(lat, lon), T, lang, eur, hud, toast`.

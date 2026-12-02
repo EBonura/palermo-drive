@@ -6,18 +6,28 @@
 //                               the landfill: the road up Via Bellolampo and the track to the pit  src/event-dump.js    ROUTES.dump
 //                               rave: the delivery and the ride to Via Cipressi                 src/event-rave.js    ROUTES['rave:karcere'], ROUTES['rave:leaf']
 //                               races (fixed racing line, laps repeated)                        src/races.js         TRACKS[id]
-//   guide.to(x, z)              food: the way back to the vendor from wherever the car is        src/event-food.js    start points = the ten HUNT items of the place
-//                               pubs: the way back to the pub                                    src/event-pubs.js    start points = the errand items of PUB_ROUTES
+//   guide.to(x, z)              food: the way back to the vendor from wherever the car is        src/event-hunts.js    start points = the ten HUNT items of the place
+//                               pubs: the way back to the pub                                    src/event-hunts.js    start points = the errand items of PUB_ROUTES
 //                               rave: the way to the pal in Via Cipressi                         src/event-rave.js    start points = the leaf items HUNT.leaf
 // There is no guidance line from the car to a pickup: the person who waves is found by the beacon and the beam, not by the pink line. The food and pub hunts have no line either.
 // The ride legs also have the line the guide computes when the car leaves it (replans): see check.mjs.
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { existsSync } from 'node:fs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export async function loadLegs(root = ROOT) {   // root: the source tree whose data is read (default: this one; another checkout compares an older state)
   const load = rel => import(pathToFileURL(path.join(root, rel)).href);
-  const [{ SNAP, ROUTES, HUNT, TRACKS }, places, { PUB_ROUTES }] = await Promise.all([load('src/event-routes.js'), load('src/event-places.js'), load('src/pub-routes.js')]);
+  const loadData = (json, legacy, key) => {
+    const file = path.join(root, 'assets/missions', json + '.json');
+    if (existsSync(file)) return import(pathToFileURL(file).href, { with: { type: 'json' } }).then(module => module.default);
+    return load(legacy).then(module => key ? module[key] : module);
+  };
+  const [{ SNAP, ROUTES, HUNT, TRACKS }, places, PUB_ROUTES] = await Promise.all([
+    loadData('event-routes', 'src/event-routes.js'),
+    loadData('event-places', 'src/event-places.js'),
+    loadData('pub-routes', 'src/pub-routes.js', 'PUB_ROUTES'),
+  ]);
   const kindOfFare = Object.fromEntries(places.FARE_SPOTS.map(f => ['fare:' + f.id, f.kind]));
   const baked = [], returns = [];
   for (const [key, arr] of Object.entries(ROUTES)) {

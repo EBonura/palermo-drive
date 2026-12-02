@@ -1,0 +1,50 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "demo-reading-nook",
+    "category": "prop",
+    "generator": "composition",
+    "dependencies": ["prop-standard", "cafe-table", "cafe-chair", "market-umbrella-pole"],
+    "material": "prop-standard",
+    "parameters": {
+      "covered": false
+    },
+    "components": [
+      {
+        "name": "seating",
+        "anchors": {"front": [0, 0, 0.1]},
+        "components": [
+          {"name": "table", "asset": "cafe-table", "variant": "stone"},
+          {
+            "name": "chair",
+            "asset": "cafe-chair",
+            "anchors": {"feet": [0, 0, 0]},
+            "attach": {"parent": "front", "self": "feet"},
+            "transform": {"translation": [0.65, 0, 0], "rotation": [0, -1.5707963267948966, 0]},
+            "mirror": "x"
+          }
+        ]
+      },
+      {
+        "name": "shade",
+        "when": {"parameter": "covered", "equals": true},
+        "transform": {"translation": [0, 0, -0.5]},
+        "components": [
+          {"name": "support", "asset": "market-umbrella-pole"},
+          {
+            "name": "canopy",
+            "geometry": [["frust", 2.4, [-1.25, -0.75, 1.25, 0.75], 2.85, [-0.06, -0.06, 0.06, 0.06], "#37617c"]]
+          }
+        ]
+      }
+    ],
+    "placement": {"kind": "demo_reading_nook", "anchor": "sidewalk", "yaw": "fixed", "occupancy": 1.05},
+    "collider": {"kind": "solid", "c": [[-0.64, 0.1, 0.22], [0, 0, 0.43], [0.64, 0.1, 0.22]]},
+    "variants": {
+      "covered": {
+        "parameters": {"covered": true},
+        "collider": {"kind": "solid", "c": [[-0.64, 0.1, 0.22], [0, 0, 0.43], [0.64, 0.1, 0.22], [0, -0.5, 0.12]]}
+      }
+    }
+  }
+]

@@ -7,6 +7,7 @@
 // The pads write into the same `keys` map as the keyboard. Camera, back on the road, swap vehicle and fullscreen are in the in-game
 // side menu (src/ui.js), not on the screen. ?touch forces the touch UI on a desktop browser (for testing).
 import { T, onLang } from './lang.js';   // one language at a time (src/lang.js)
+import { createElement } from './ui/components.js';
 const params = typeof location === 'object' ? new URLSearchParams(location.search) : new URLSearchParams();
 const coarse = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches ||
   (navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches));
@@ -17,7 +18,7 @@ export const QUALITY = { mobile: touch, pixelRatio: 2 };
 
 // Bulb-horn shape for the CLACSON pad.
 const HORN_ICON = '<svg viewBox="0 0 24 24"><path d="M3 10v4h3l7 5V5L6 10H3z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
-const KEYS = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'ShiftLeft', 'KeyH', 'KeyF'];
+const KEYS = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'ShiftLeft', 'KeyH', 'KeyF', 'KeyX'];
 
 const ICON = {
   left: '<svg viewBox="0 0 48 48"><path d="M28 10 14 24l14 14" /></svg>',
@@ -29,14 +30,6 @@ const ICON = {
   wing: '<svg viewBox="0 0 48 48"><path d="M6 30c4-1 8-5 10-10 2 3 3 6 3 9 2-2 4-6 4-10 3 3 4 7 3 11 4-1 7-4 9-9 1 5-1 11-5 14-5 3-14 3-24-5z" /></svg>',
 };
 
-function el(tag, cls, html, attrs) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (html) e.innerHTML = html;
-  for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
-  return e;
-}
-
 export function setupMobile({ keys, camState, renderer, camera }) {
   const root = document.documentElement;
   let enabled = false;
@@ -44,7 +37,7 @@ export function setupMobile({ keys, camState, renderer, camera }) {
   // ---- viewport / gesture lockdown (applies once the touch UI is on) ----
   function lockPage() {
     let m = document.querySelector('meta[name=viewport]');
-    if (!m) { m = el('meta'); m.name = 'viewport'; document.head.appendChild(m); }
+    if (!m) { m = createElement('meta'); m.name = 'viewport'; document.head.appendChild(m); }
     m.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content';
     const stop = e => e.preventDefault();
     // Safari ignores user-scalable=no: block pinch gestures and rubber-banding explicitly.
@@ -59,13 +52,14 @@ export function setupMobile({ keys, camState, renderer, camera }) {
   }
 
   // ---- orientation prompt + fullscreen ----
-  const rotate = el('div', 'rot', `
+  const rotate = createElement('div', 'rot');
+  rotate.innerHTML = `
     <div class="rot-ring">
       <svg class="rot-arc" viewBox="0 0 120 120" aria-hidden="true"><path d="M24 40 A42 42 0 0 1 96 36" /><path class="rot-head" d="M97 20 L97 38 L79 36" /></svg>
       <svg class="rot-phone" viewBox="0 0 64 64" aria-hidden="true"><rect x="19" y="5" width="26" height="54" rx="6" /><path d="M28 10h8" /><circle cx="32" cy="53" r="1.8" /></svg>
     </div>
     <div class="rot-t"></div>
-    <div class="rot-card"><i aria-hidden="true">i</i><p class="rot-it"></p></div>`);
+    <div class="rot-card"><i aria-hidden="true">i</i><p class="rot-it"></p></div>`;
   const rotateText = () => {   // in the language shown, and again when it changes
     rotate.querySelector('.rot-t').textContent = T('Ruota il telefono in orizzontale', 'Turn your phone sideways');
     rotate.querySelector('.rot-it').textContent = T('Se la pagina non gira (succede aprendo il link da Instagram o Facebook), aprila nel browser del telefono: menu \u22ee o \u22ef, poi "Apri nel browser".', 'If the page doesn\'t rotate (it happens inside Instagram or Facebook), open it in your phone\'s browser: menu \u22ee or \u22ef, then "Open in browser".');
@@ -97,19 +91,34 @@ export function setupMobile({ keys, camState, renderer, camera }) {
   });
   function showHomeScreenHint() {
     try { if (localStorage.getItem('palermoDrive.a2hs')) return; localStorage.setItem('palermoDrive.a2hs', '1'); } catch (e) { /* private mode */ }
-    const hint = el('div', 'a2hs', `
-      ${T('<b>Schermo intero</b> tocca <span class="a2hs-share"></span> Condividi e poi <i>Aggiungi alla schermata Home</i>', '<b>Full screen</b>: tap <span class="a2hs-share"></span> Share, then <i>Add to Home Screen</i>')}`);
+    const hint = createElement('div', 'a2hs');
+    hint.append(createElement('b', '', T('Schermo intero', 'Full screen')), document.createTextNode(T(' tocca ', ': tap ')), createElement('span', 'a2hs-share'), document.createTextNode(T(' Condividi e poi ', ' Share, then ')), createElement('i', '', T('Aggiungi alla schermata Home', 'Add to Home Screen')));
     hint.addEventListener('pointerdown', () => hint.remove());
     document.body.appendChild(hint);
     setTimeout(() => hint.remove(), 9000);
   }
 
   // ---- touch controls ----
-  const ui = el('div', 'tc');
-  const pad = (cls, key, icon, label) => el('div', 'pad ' + cls, `<i>${icon}</i>${label ? `<b>${label}</b>` : ''}`, { 'data-key': key });
-  const steer = el('div', 'tc-steer');
+  const ui = createElement('div', 'tc');
+  const pads = new Map();
+  const pad = (cls, key, icon, label) => {
+    const element = createElement('div', 'pad ' + cls), picture = createElement('i');
+    picture.innerHTML = icon; element.dataset.key = key; element.append(picture);
+    if (label) element.append(createElement('b', '', label));
+    pads.set(key, element); return element;
+  };
+  const steer = createElement('div', 'tc-steer');
   steer.append(pad('p-left', 'KeyA', ICON.left), pad('p-right', 'KeyD', ICON.right));
-  const drive = el('div', 'tc-drive');
+  const wheeliePad = pad('p-wheelie', 'KeyX', ICON.up, T('IMPENNA', 'WHEELIE'));
+  const wheelieLabel = wheeliePad.querySelector('b');
+  wheeliePad.setAttribute('aria-label', wheelieLabel.textContent);
+  onLang(() => {
+    const label = T('IMPENNA', 'WHEELIE');
+    wheelieLabel.textContent = label;
+    wheeliePad.setAttribute('aria-label', label);
+  });
+  steer.append(wheeliePad);
+  const drive = createElement('div', 'tc-drive');
   drive.append(
     pad('p-hb', 'Space', ICON.brake, 'FRENO'),
     pad('p-brake', 'KeyS', ICON.down, 'RETRO'),
@@ -126,9 +135,8 @@ export function setupMobile({ keys, camState, renderer, camera }) {
     const down = new Set(fingers.values());
     for (const k of KEYS) {
       const want = down.has(k);
-      if (!!applied[k] !== want) { applied[k] = want; keys[k] = want; }
+      if (!!applied[k] !== want) { applied[k] = want; keys[k] = want; pads.get(k)?.classList.toggle('on', want); }
     }
-    for (const p of ui.querySelectorAll('.pad')) p.classList.toggle('on', down.has(p.dataset.key));
   }
   function padAt(x, y) {
     const e = document.elementFromPoint(x, y);

@@ -11,21 +11,14 @@
 // NO main dome: the roof is a plain gable (tiles) behind the front. The column of the Immacolata in the square is drawn by src/lmc-monuments.js.
 // Not verified: heights (read off the photos by eye), the carving and the statues (white silhouettes), the flanks and back, the clock faces, the tile colour.
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, balus } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, panel, extrude, cappedPrism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, balus, clipFacadeFront } from './lmc-kit.js';
+import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
+import { FP } from './landmark-footprints.js';
 
-const SD = { id: 'w49754802', p: [158.1, -369.6, 165.7, -375.2, 191.3, -393, 195.9, -396.3, 195.1, -397.4, 200.3, -401.3, 208.3, -407.1, 218.2, -393.8, 233.2, -405.4, 239.8, -406.7, 243.2, -404.4, 245.4, -400.3, 245.9, -395.8, 243.3, -391.8, 246, -387.6, 238.5, -382.8, 242.6, -377.3, 234.5, -371.7, 237.1, -368.7, 223.7, -359.9, 220, -364.4, 180.5, -336.3, 171.3, -349.9] };
+const SD = FP.osmW49754802;
 const O = [175, -355], N = [-0.868, 0.496];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };   // x along the front, z out of it
-function clipFront(pts, zmax) {   // the footprint cut off where it stands out in front of the front (Sutherland-Hodgman against z = zmax, keeping z <= zmax)
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 // FW: the front's width; E1, E2: top of the lower and the upper entablature; CT: top of the crown; TX, TW: tower axes and width; UW: width of the towers above the front
 const FW = 39.2, FZ = 5.5, TX = 16.15, TW = 7.0, UW = 5.9, E1 = 12.1, E2 = 23.8, CT = 32.4, TH = 33, EAVE = 17, NAVE_TOP = 25.5, RISE = 3.2, NW = 10.0, NZ0 = -66, NZ1 = 3.6;
 const OCH = '#bfa57c', OCHD = '#a58c66', CREAM = '#ece7da', GREY = '#b6b8b8', GREEN = '#5c7048', DARKGLASS = '#262f3a', WHITE = '#efebe1', LEDGE = '#d3c2a0';
@@ -88,18 +81,6 @@ function paintTower(g, w, h) {   // one face of a tower above the front: UW m wi
   arch(m, 3.6, 7.5, 2.9, CREAM); arch(m, 3.6, 7.15, 2.15, '#15110d'); g.fillStyle = '#6f5a36'; g.beginPath(); g.arc(X(m), Y(5.6), 0.55 * sx, PI, 0); g.lineTo(X(m + 0.65), Y(4.75)); g.lineTo(X(m - 0.65), Y(4.75)); g.fill(); R(m - 1.08, 5.95, m + 1.08, 6.1, '#5a4a30');
   R(0, 7.7, UW, 8.4, LEDGE); R(0, 7.5, UW, 7.7, 'rgba(60,40,20,0.35)');
   streaks(g, w, h, 12, 4112, 0.1, 90, '55,48,40');
-}
-function paintWall(g, w, h, hm, win, seed) {   // a side bay of the body or of the nave: 4.5 m wide, hm m tall, a tall arched window high up and a cornice
-  const sx = w / 4.5, sy = h / hm, X = x => x * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  paintAshlar(g, w, h, 4.5, hm, 0.6, 1.4, '#d2b078', '#b08d56', seed, 1.0, 0.05);
-  noiseDots(g, w, h, w * h / 120, 2, seed + 3, ['rgba(120,90,60,0.07)', 'rgba(255,250,235,0.06)']);
-  R(0, 0.0, 0.5, hm, 'rgba(255,250,235,0.18)'); R(4.0, 0, 4.5, hm, 'rgba(60,45,30,0.14)');   // a pilaster half at each edge
-  if (win) { arch(2.25, 0.6, hm - 1.0, 1.9, '#e6d3a8'); arch(2.25, 0.9, hm - 1.3, 1.3, '#16120f'); arch(2.25, 0.9, hm - 1.5, 1.1, DARKGLASS); R(2.2, 0.9, 2.3, hm - 2.4, '#d9d0b8'); }
-  else { R(0, 0, 4.5, 1.1, '#b8975c'); R(0, 6.6, 4.5, 7.2, '#e2c88f'); arch(2.25, 3.0, 6.2, 1.4, '#cfb27c'); arch(2.25, 3.2, 6.0, 1.0, '#2a2420'); }
-  R(0, hm - 0.7, 4.5, hm, '#e2c88f'); R(0, hm - 1.1, 4.5, hm - 0.7, 'rgba(40,30,18,0.3)');
-  streaks(g, w, h, 10, seed + 5, 0.1, 80, '55,48,40');
 }
 
 
@@ -186,13 +167,12 @@ function buildSanDomenico() {
   const F = frame(O[0], y0, O[1], N[0], N[1]), at = (x, y, z) => mul(F, tr(x, y, z));
   defMat('sdFront', 512, 448, [FW, TH], paintFront);
   defMat('sdTower', 128, 192, [UW, 8.4], paintTower);
-  defMat('sdBody', 128, 256, [4.5, EAVE], (g, w, h) => paintWall(g, w, h, EAVE, false, 4121));
-  defMat('sdNave', 128, 256, [4.5, NAVE_TOP - EAVE], (g, w, h) => paintWall(g, w, h, NAVE_TOP - EAVE, true, 4131));
+  defMat('sdBody', 128, 256, [4.5, EAVE], churchSideBayPainter('san-domenico', 'body', EAVE, 4121));
+  defMat('sdNave', 128, 256, [4.5, NAVE_TOP - EAVE], churchSideBayPainter('san-domenico', 'nave', NAVE_TOP - EAVE, 4131));
   begin(y0);
   // the body: the whole OSM footprint up to the aisle eaves (chapels and aisles), a flat roof over it
-  const body = clipFront(pts, FZ - 0.1);   // (not in front of the front: the OSM outline steps out up to 2 m past it)
-  prism('sdBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
-  prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#9b958b' });
+  const body = clipFacadeFront(pts, FZ - 0.1, toLocal, toWorld);   // (not in front of the front: the OSM outline steps out up to 2 m past it)
+  cappedPrism('sdBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#9b958b', uvo: [0, -y0 / EAVE] });
   // the nave on top of it, under a gable roof of tiles; the ridge stays under the crown of the front
   bx('sdNave', F, -NW, NW, EAVE, NAVE_TOP, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_TOP - EAVE)] });
   gable('tile', 'sdNave', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ1 - NZ0, NAVE_TOP, RISE, { ov: 0.4, c: '#b8744f', wc: '#d2b078' });

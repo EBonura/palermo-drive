@@ -6,7 +6,7 @@ Every place in the city has a danger level from 1 (quiet) to 5 (the ZEN). The le
 
 ## How the lookup works
 
-- `tools/danger.py` rebuilds the UPL outlines from the 3,600 census-section polygons of ISTAT's `Palermo.html` map (each section carries its UPL code), rasterises them on a 100 m grid in game metres, and writes `src/danger-data.js` (about 5.5 KB: the run-length coded grid plus a name and a level per UPL). Cells in no section but touching one take that UPL (street gaps); the rest is no data.
+- `tools/danger.py` rebuilds the UPL outlines from the 3,600 census-section polygons of ISTAT's `Palermo.html` map (each section carries its UPL code), rasterises them on a 100 m grid in game metres, and writes `assets/gameplay/danger-zones.json` (about 5.5 KB: the run-length coded grid plus a name and a level per UPL). Cells in no section but touching one take that UPL (street gaps); the rest is no data.
 - `src/danger.js` looks a position up: `dangerAt(x, z)`, `areaAt(x, z)`. It is independent of the game's style zones (`src/districts.js`) and of the QUARTIERI points.
 - One level per UPL. Where one UPL holds quartieri with different calls, the call that fits the area best won (below).
 - **No data** (port, open country, parks, sea front without residents): level 2. Parks and countryside are not safe at night, but nobody lives there to set the tone; 2 also gives Parco della Favorita the level the owner asked for. No-data places have no name (the capsule says Palermo) and share one score between them.

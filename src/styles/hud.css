@@ -1,0 +1,135 @@
+/* ---------- the HUD: one place for each kind of message (the map of who goes where is in src/hud.js) ---------- */
+:root { --bar-w: min(336px, calc(var(--vw, 1vw) * 38)); }
+html.touch { --bar-w: min(296px, calc(var(--vw, 1vw) * 40)); }
+html.touch #hud { --bar-w: calc(min(296px, calc(var(--vw, 1vw) * 40)) * var(--ui-z, 1)); --pad-unit: var(--rvh, 1vh); }
+#hud { position: fixed; inset: 0; z-index: 50; pointer-events: none; color: #fff;
+  --bar-w: calc(min(336px, calc(var(--vw, 1vw) * 38)) * var(--ui-z, 1));   /* the slim bar is in the scaled layer (#pd-ui): its real width, for the HUD that is not */
+  --sl: max(10px, env(safe-area-inset-left)); --sr: max(12px, env(safe-area-inset-right)); --st: max(8px, env(safe-area-inset-top)); --sb: max(10px, env(safe-area-inset-bottom));
+  --obj: min(360px, calc(var(--rvw, 1vw) * 36)); --wide: max(var(--obj), min(520px, calc(var(--rvw, 1vw) * 100) - 2 * (var(--bar-w) + 70px))); --mini: clamp(100px, calc(var(--rvh, 1vh) * 16), 128px); --cap: 360px; --capsule: rgba(13,7,10,.8); }   /* --obj: the width of the big moments (mission poster, caught card, result). --wide: the most any line under the mission line may take. --mini and --cap: the map capsule's height (the round map fills it) and width */
+.hz { position: absolute; display: flex; flex-direction: column; }
+/* Each zone is a layer of its own for the browser's compositor: will-change: opacity asks for the layer and moves nothing (soft edges and gradients come out one level in 255 away here and there,
+   because the browser's dither starts from the layer's corner). Left to itself Chrome merges whatever stands over the 3D canvas into one or two layers as big as all they hold together, nearly a screen each: blended over the whole picture on every frame,
+   and painted again whole for one digit of the speed. A zone's own layer is as big as the zone, and a new digit repaints the bottom zone alone. The two thin bars in the map capsule (how long the gang's
+   patience or the police's chase lasts, src/danger-hud.js and src/police.js) move all the time they are shown: as layers they are repainted alone, not the capsule. Measured with tools/perf/hudlayers.mjs, docs/PERF.md.
+   ?layers=0 in the address (the class pd-flat, src/ui.js) leaves it all to Chrome as before, for comparing; the pads of src/mobile.css with it. */
+#hud .hz, #hud :is(.pg-bar, .pw-bar) { will-change: opacity; }
+html.pd-flat #hud :is(.hz, .pg-bar, .pw-bar), html.pd-flat :is(.tc-steer, .tc-drive) { will-change: auto; }
+.hz-status { left: var(--sl); bottom: var(--sb); align-items: flex-start; gap: 6px; }   /* bottom left (the coordinates, a debug option): above the steering pads on a touch screen, above the map capsule when it is at the bottom */
+html.touch .hz-status { bottom: calc(var(--sb) + var(--steer-pad-height) + 8px); }
+html.pd-map-low .hz-status { bottom: calc(var(--sb) + var(--mini) + 10px); }
+html.touch.pd-map-low .hz-status { bottom: calc(var(--sb) + var(--steer-pad-height) + var(--mini) + 18px); }
+/* The mission column is always top centre (the owner's layout, 21 Nov 2026): the top left is the music bar and the players section under it, the top right the map capsule.
+   --gap is the room between them, the same on both sides so the column stays centred; the mission card and the lines under it are never wider. */
+#hud { --gap: calc(calc(var(--rvw, 1vw) * 100) - 2 * (max(var(--bar-w) + var(--sl), var(--cap) + var(--sr)) + 10px)); }
+html.pd-map-low #hud { --gap: calc(calc(var(--rvw, 1vw) * 100) - 2 * (var(--bar-w) + var(--sl) + 10px)); }
+.hz-top { left: 50%; top: var(--st); transform: translateX(-50%); width: max-content; align-items: center; --obj: min(360px, calc(var(--rvw, 1vw) * 36), var(--gap)); --wide: min(max(var(--obj), min(520px, calc(var(--rvw, 1vw) * 100) - 2 * (var(--bar-w) + 70px))), var(--gap)); }
+.hz-top > * { display: flex; flex-direction: column; align-items: center; }
+.hz-top > :not(.hz-obj) > * { margin-top: 5px; }
+.hz-obj { gap: 5px; }
+.hz-map { right: var(--sr); top: var(--st); align-items: flex-end; }
+/* The map capsule: one dark shape, fully rounded, with the round minimap as its right end and the words to its left: street (or the landmark beside you), then the area with its danger diamonds,
+   then (only from "noticed" on) the neighbourhood row, then (only while the police care) the police line across the bottom. Parts: #street and #landmark (src/main.js), #pd-hood (area and danger) and #pd-gang (the neighbourhood row), src/danger-hud.js, #pd-wanted (police), src/police.js, #pd-clock src/daynight.js, the "Apri mappa" tag (src/ui.js);
+   */
+#where { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; text-shadow: none; }
+#pd-card { position: relative; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) var(--mini); width: var(--cap); border-radius: calc(var(--mini) / 2); background: var(--capsule); box-shadow: 0 2px 10px rgba(0,0,0,.3); }
+#pd-card:not(:has(#pd-hood.on)) { display: none; }   /* not while the screen is covered (title, loading, transition): police.js */
+#pd-info { grid-area: 1 / 1; min-width: 0; align-self: center; padding: 7px 12px 7px calc(var(--mini) * .26); text-align: left; }   /* the column of words: the street, the area with its diamonds, the neighbourhood row, the police line (the clock is a chip on the map's lower rim) */
+#pd-mapw { grid-area: 1 / 2; align-self: center; position: relative; width: var(--mini); height: var(--mini); }
+/* Air: the words never reach the capsule's top and bottom edges. The clock is not in the words column: it is a chip on the lower rim of the round map (src/daynight.js), so the capsule keeps 9px clear under it.
+   While both the neighbourhood row and the police line are up, the spelt out "neighbourhood danger" steps aside (the owner, 22 Nov: too busy). */
+#pd-card { margin-bottom: 9px; }
+#pd-info:has(#pd-gang.on):has(#pd-wanted.on) #pd-hood .ph-t { display: none; }
+#pd-loc { font: 700 18px/1.12 var(--pd-cond); color: #fff; }
+#pd-loc > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#street:empty, #landmark:empty, #pd-loc:has(#landmark:not(:empty)) #street { display: none; }   /* a landmark takes the street's place; no street and no landmark: no row at all */
+.hz-social { left: var(--sl); top: calc(var(--st) + 58px); flex-direction: column-reverse; align-items: flex-start; width: max-content; max-width: var(--bar-w); pointer-events: none; }   /* the multiplayer section (src/online/panel.js), bottom left; on a touch screen it stands above the steering pads (src/mobile.css, .tc-steer: edge + 1.3 pads high) */
+.hz-bottom { left: 50%; bottom: var(--sb); transform: translateX(-50%); width: max-content; align-items: center; gap: 8px; }
+.hz-act { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.pd-context {
+  position: absolute; bottom: calc(100% + 9px); width: min(292px, 85vw); box-sizing: border-box;
+  display: flex; align-items: center; gap: 12px; text-align: left;
+  padding: 10px 13px; border: 1px solid rgba(245,169,201,.52); border-radius: 16px;
+  color: #fff3f9; background: linear-gradient(120deg, #34202e, #20131d 66%);
+  box-shadow: 0 8px 26px #12090e9c; cursor: pointer; touch-action: manipulation;
+  opacity: 0; transform: translateY(6px) scale(.98); visibility: hidden; pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease, border-color .18s ease, visibility 0s linear .18s;
+}
+.pd-context.is-visible { opacity: 1; transform: translateY(0) scale(1); visibility: visible; pointer-events: auto; transition-delay: 0s; }
+.pd-context:hover, .pd-context:focus-visible { border-color: #f5a9c9; }
+.pd-context:focus-visible { outline: 2px solid #fff3f9; outline-offset: 3px; }
+.pd-context.is-visible:active { transform: translateY(1px) scale(.98); }
+.pd-context-copy { display: grid; align-content: center; gap: 4px; min-width: 0; flex: 1; }
+.pd-context-copy strong { font: 800 17px/1 var(--pd-cond, system-ui, sans-serif); overflow-wrap: anywhere; }
+.pd-context-copy small { color: #e6bed5; font: 650 12px/1.1 system-ui, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-context kbd { border: 1px solid #f5a9c984; border-radius: 7px; padding: 4px 8px; color: #fff; font: 800 13px/1 system-ui, sans-serif; background: #472941; }
+.pd-context kbd[hidden] { display: none; }
+.pd-context-arrow { color: #f5a9c9; font: 700 24px/1 var(--pd-cond, system-ui, sans-serif); }
+@media (prefers-reduced-motion: reduce) { .pd-context, .pd-context.is-visible { transition: none; } }
+.pd-act { border: 1px solid rgba(245,169,201,.72); border-radius: 999px; padding: 8px 16px; color: #fff; background: rgba(27,13,20,.92); box-shadow: 0 2px 10px rgba(0,0,0,.35); font: 800 13px/1 var(--pd-cond, system-ui, sans-serif); letter-spacing: .08em; cursor: pointer; touch-action: manipulation; }
+.pd-act[hidden] { display: none; }
+.pd-wheelie-hint { display: inline-flex; align-items: center; justify-content: center; padding: 10px 18px; border: 1px solid rgba(255,199,92,.85); border-radius: 999px; color: #fff5d8; background: linear-gradient(110deg, rgba(54,34,11,.96), rgba(25,17,14,.94)); box-shadow: 0 3px 18px rgba(255,178,42,.22); font: 850 14px/1 var(--pd-cond, system-ui, sans-serif); letter-spacing: .1em; text-shadow: 0 1px 5px #000; pointer-events: none; }
+.pd-wheelie-hint[hidden] { display: none; }
+.pd-wheelie-hint.is-active { color: #fff; border-color: #ffe28a; background: linear-gradient(110deg, rgba(130,73,9,.98), rgba(73,35,12,.96)); box-shadow: 0 0 24px rgba(255,194,61,.5); }
+html.touch .pd-act { min-height: 44px; }
+.hz-gauges { display: flex; align-items: center; gap: 16px; position: relative; padding: 8px 32px 22px; border-radius: 999px; background: var(--capsule); box-shadow: 0 2px 10px rgba(0,0,0,.3); }   /* one pill like the map capsule (#pd-card): wallet | speed | nitro (src/wallet-hud.js), phone and desktop */
+.hz-gauges #speed, .hz-gauges #pd-wallet { font-family: var(--pd-cond); font-weight: 700; font-size: 30px; letter-spacing: .01em; text-shadow: none; }   /* the condensed face of the map capsule's street name */
+.hz-gauges #speed small, .hz-gauges #pd-wallet small, #hud .hz-gauges .nosbar-l { font-family: var(--pd-cond); font-weight: 600; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #f5a9c9; text-shadow: none; margin-left: 4px; }   /* every unit and label in the pink of the map capsule's area name */
+#hud .hz-gauges .nosbar { position: absolute; left: 16px; right: 16px; bottom: 8px; width: auto; padding: 0; background: none; gap: 9px; align-items: flex-start; }   /* the nitro: inside the pill along its bottom edge, under the money and the speed, its label at the left end (the owner, 22 Nov) */
+#hud .hz-gauges .nosbar-l { font-size: 10px; line-height: 6px; letter-spacing: .2em; margin: 0; }
+#hud .hz-gauges .nosbar-t { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); box-shadow: none; overflow: visible; transition: transform .2s; }
+#hud .hz-gauges .nosbar-t i { border-radius: 3px; }
+/* The overcharge (a stigghiola, src/vehicle.js): a second, gold bar under the first, on its own track; the pill grows to hold it. */
+#hud .hz-gauges .nosbar-t b { top: calc(100% + 4px); height: 100%; border-radius: 3px; }
+#hud .hz-gauges .nosbar-t::after { content: ''; position: absolute; left: 0; right: 0; top: calc(100% + 4px); height: 100%; border-radius: 3px; background: rgba(255,210,80,.14); display: none; }
+#hud .hz-gauges .nosbar.over .nosbar-t::after { display: block; }
+.hz-gauges:has(.nosbar.over) { padding-bottom: 32px; }   /* 10 px taller: the blue bar keeps its place under the numbers, the gold one fits under it, inside the pill */
+#hud .hz-gauges .nosbar.over { bottom: 18px; }
+html.touch .hz-gauges:has(.nosbar.over) { padding-bottom: 27px; }
+html.touch #hud .hz-gauges .nosbar.over { bottom: 15px; }
+/* Boosting: the bars burn. The fill turns into a flame running towards its tip (blue at the root, white hot at the end; gold for the overcharge), the glow flickers, the label lights up. */
+#hud .hz-gauges .nosbar.on .nosbar-l { color: #bff3ff; text-shadow: 0 0 6px rgba(95,224,255,.9); }
+#hud .hz-gauges .nosbar.on .nosbar-t { animation: pd-nos-flicker .14s steps(2) infinite; }
+#hud .hz-gauges .nosbar.on .nosbar-t i { background: repeating-linear-gradient(90deg, #1f6bff 0 8px, #4fd2ff 8px 14px, #e8fbff 14px 16px), linear-gradient(90deg, #2b7bff, #fff); background-size: 32px 100%, 100% 100%; background-blend-mode: screen; animation: pd-nos-burn .35s linear infinite; }
+#hud .hz-gauges .nosbar.on .nosbar-t b { background: repeating-linear-gradient(90deg, #ff9d1a 0 8px, #ffd34d 8px 14px, #fff6d0 14px 16px), linear-gradient(90deg, #ffb52e, #fff); background-size: 32px 100%, 100% 100%; background-blend-mode: screen; animation: pd-nos-burn .35s linear infinite; box-shadow: 0 0 8px 1px rgba(255,200,60,.7); }
+#hud .hz-gauges .nosbar.over .nosbar-t { box-shadow: none; }
+@keyframes pd-nos-burn { to { background-position: 32px 0, 0 0; } }
+@keyframes pd-nos-flicker { 0% { box-shadow: 0 0 6px 1px rgba(95,224,255,.6), 0 -2px 10px rgba(120,200,255,.35); } 100% { box-shadow: 0 0 11px 2px rgba(150,235,255,.9), 0 -3px 14px rgba(120,200,255,.5); } }
+@media (prefers-reduced-motion: reduce) { #hud .hz-gauges .nosbar.on .nosbar-t, #hud .hz-gauges .nosbar.on .nosbar-t i, #hud .hz-gauges .nosbar.on .nosbar-t b { animation: none; } }
+#mini { display: block; width: 100%; height: 100%; border-radius: 50%; pointer-events: auto; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: filter .12s; }   /* a tap opens the big map (src/ui.js) */
+@media (hover: hover) { #mini:hover { filter: brightness(1.1) saturate(1.1); } }
+#mini:active { filter: brightness(.92); }
+#hud .nosbar { position: static; transform: none; width: clamp(84px, calc(var(--rvw, 1vw) * 8), 120px); gap: 6px; }   /* src/mobile.css draws the bar, it only stands in the row here */
+#hud .nosbar-l { font-size: 9px; }
+#hud .nosbar-t { height: 6px; }
+html.pd-in-garage :is(#hud, .ev-edge) { visibility: hidden !important; }
+.pd-menu .pd-menulang { flex: none; margin-top: clamp(2px, calc(var(--rvh, 1vh) * 1), 8px); }   /* under the menu's buttons, as wide as they are */
+.pd-menulang .pd-lang { width: 100%; }
+.pd-menulang .pd-segb { min-height: clamp(34px, calc(var(--rvh, 1vh) * 7.4), 42px); font-size: clamp(14px, calc(var(--rvh, 1vh) * 3.1), 19px); }
+@media (orientation: landscape) {
+  html.touch #hud { --mini: clamp(76px, calc(var(--rvh, 1vh) * 24), 98px); --cap: 300px; }   /* about 240 x 76 at 844 x 390: clear of the NOS pad below it and the mission column beside it */
+  html.touch #pd-loc { font-size: 16px; }
+}
+/* a narrow desktop window: a smaller map capsule (the mission column stays top centre, narrower: --gap) */
+@media (max-width: 1100px) {
+  html:not(.touch) #hud { --cap: 310px; --mini: 100px; }
+}
+/* The map capsule at the bottom left instead (Options, Minimappa: In basso; html.pd-map-low, src/ui.js): the round map becomes its left end.
+   On a touch screen the capsule stands above the steering pads (src/mobile.css, .tc-steer: edge + 1.3 pads high); the mission column, top centre, gets wider (--gap). */
+html.pd-map-low .hz-map { right: auto; top: auto; left: var(--sl); bottom: var(--sb); align-items: flex-start; }
+html.pd-map-low #where { align-items: flex-start; }
+html.pd-map-low #pd-card { grid-template-columns: var(--mini) minmax(0, 1fr); }
+html.pd-map-low #pd-mapw { grid-area: 1 / 1; }
+html.pd-map-low #pd-info { grid-area: 1 / 2; padding: 7px calc(var(--mini) * .26) 7px 12px; }
+html.touch.pd-map-low .hz-map { bottom: calc(var(--sb) + var(--steer-pad-height) + 8px); }
+@media (max-width: 1100px) {   /* a narrow desktop window: with the capsule gone from the top right the mission column goes back to the top centre */
+}
+html.touch .hz-gauges { gap: 12px; padding: 6px 22px 18px; }
+html.touch #hud .hz-gauges .nosbar { left: 12px; right: 12px; width: auto; bottom: 6px; gap: 7px; }
+html.touch #hud .hz-gauges .nosbar-t { height: 5px; }
+html.touch #hud .hz-gauges .nosbar-l { line-height: 5px; }
+.hz-gauges > :not(:first-child):not([hidden]) { padding-left: 16px; background: linear-gradient(rgba(255,255,255,.14), rgba(255,255,255,.14)) left center / 1px 64% no-repeat; }   /* short hairlines between wallet, speed and nitro */
+html.touch .hz-gauges > :not(:first-child):not([hidden]) { padding-left: 12px; }
+html.touch .hz-gauges #speed, html.touch .hz-gauges #pd-wallet { font-size: 22px; }
+html.touch .hz-gauges #speed small, html.touch .hz-gauges #pd-wallet small { font-size: 9px; }
+html.touch #hud .hz-gauges .nosbar-l { font-size: 9px; }
+html.touch #hud .nosbar { width: 84px; }

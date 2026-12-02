@@ -1,8 +1,8 @@
 // Production build for Palermo Drive: node tools/build/build.mjs  (or: cd tools/build && npm run build)
 //
 // Reads the unmodified source tree (index.html, src/, assets/, the baked data files) and writes dist/:
-//   - one minified, tree-shaken ES module bundle (src/ + three.js + the addons actually imported), hashed name
-//   - index.html with the CSS inlined, the import map and the data <script> tags removed
+//   - Menu First split ES module bundles (lightweight startup shell + lazy app/feature chunks + three.js), hashed names
+//   - index.html with critical CSS inlined and lazy feature stylesheets (garage, runtime, online) emitted separately
 //   - the baked data converted to compact binary blobs (see codec.mjs) unless --data=raw
 //   - the other runtime assets copied (tooling and source-only files skipped)
 // The development tree and its import map / dev server are never touched.
@@ -15,9 +15,8 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildDataBlobs } from './data.mjs';
-import { RELAY_URL } from '../../src/online/relay-url.js';
+import endpoints from '../../assets/online/endpoints.json' with { type: 'json' };
 import { MUSIC_BASE } from '../../src/music-url.js';   // the music in a bucket: left out of the site, allowed by the policy
-import { PLAYLOG_URL } from '../../src/playlog-url.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const flag = (k, d) => { const a = process.argv.find(x => x === '--' + k || x.startsWith('--' + k + '=')); return a ? (a.includes('=') ? a.split('=')[1] : true) : d; };
@@ -25,12 +24,23 @@ const ROOT = path.resolve(flag('src', path.resolve(HERE, '../..')));   // --src=
 const DATA_MODE = flag('data', 'bin');
 const SMAP = flag('sourcemap', false);
 const DIAG_SOURCEMAP = SMAP === true || SMAP === 'true' || SMAP === 'external';
-const SPLIT = flag('split', false) === true || flag('split', false) === 'true';
-// the play log (src/playlog.js): the address in src/playlog-url.js, or --playlog=<url> for a local test build (which also lets it send from the test addresses and automated browsers)
-const PLAYLOG = flag('playlog', '') || PLAYLOG_URL;
+const MENU_FIRST = DATA_MODE === 'bin';
+const SPLIT = MENU_FIRST || flag('split', false) === true || flag('split', false) === 'true';
+// the play log (src/playlog.js): the address in assets/online/endpoints.json, or --playlog=<url> for a local test build (which also lets it send from the test addresses and automated browsers)
+const { relay: RELAY_URL } = endpoints;
+const PLAYLOG = flag('playlog', '') || endpoints.playLog;
 const OUT = path.resolve(ROOT, flag('out', 'dist'));
 const hash = buf => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10);
 const kb = n => (n / 1024).toFixed(1) + ' KB';
+
+if (fs.existsSync(path.join(ROOT, 'assets', 'definitions')) ||
+    fs.existsSync(path.join(ROOT, 'src', 'engine', 'assets', 'compiled.js'))) {
+  const started = performance.now();
+  const checkoutCompiler = path.join(ROOT, 'tools', 'build', 'assets.mjs');
+  const { syncAssetModule } = await import(fs.existsSync(checkoutCompiler) ? pathToFileURL(checkoutCompiler).href : './assets.mjs');
+  const assets = syncAssetModule(ROOT, { check: true });
+  console.log(`assets: ${assets.count} definitions, ${assets.sourceBytes} B source, ${assets.compiledBytes} B module (${(performance.now() - started).toFixed(1)} ms)`);
+}
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, 'js'), { recursive: true });
@@ -42,21 +52,72 @@ if (DATA_MODE === 'bin') {
   ({ blobs: dataBlobs, tiles: hasTiles } = await buildDataBlobs({ ROOT, OUT, hash, prune: !flag('no-prune', false), simplify: +simp, log: console.log }));
 }
 
+// ---------- 1b. CSS (split into critical inline + lazy feature sheets for Menu First) ----------
+let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const stylesheet = /<link rel="stylesheet" href="(src\/[^"\r\n]+\.css)">\s*/g;
+const styleFiles = [...html.matchAll(stylesheet)].map(([, file]) => path.join(ROOT, file));
+if (!styleFiles.length) throw new Error('index.html must link the game stylesheets');
+async function bundleCss(files) {
+  const contents = files.map(file => `@import ${JSON.stringify(file)};`).join('\n');
+  const out = await esbuild.build({
+    stdin: { contents, resolveDir: ROOT, loader: 'css' }, bundle: true, minify: true, write: false, logLevel: 'warning',
+    outdir: OUT, loader: { '.woff2': 'file' }, assetNames: 'assets/ui/fonts/[name]-[hash]', target: ['chrome90', 'safari15'],
+  });
+  let text = '';
+  for (const f of out.outputFiles) {
+    if (f.path.endsWith('.css')) text = f.text;
+    else { fs.mkdirSync(path.dirname(f.path), { recursive: true }); fs.writeFileSync(f.path, f.contents); }
+  }
+  return text;
+}
+let css = '';
+let featureCss = null;
+if (MENU_FIRST) {
+  const criticalFiles = ['entry.css', 'themes.css', 'foundation.css', 'shell.css', 'screens.css', 'components.css']
+    .map(name => path.join(ROOT, 'src', 'styles', name));
+  css = await bundleCss(criticalFiles);
+  featureCss = {};
+  const cssDir = path.join(OUT, 'css');
+  fs.mkdirSync(cssDir, { recursive: true });
+  const featureGroups = {
+    garage: [path.join(ROOT, 'src', 'styles', 'garage.css')],
+    runtime: [
+      path.join(ROOT, 'src', 'mobile.css'),
+      path.join(ROOT, 'src', 'styles', 'hud.css'),
+      path.join(ROOT, 'src', 'styles', 'overlays.css'),
+    ],
+    online: [path.join(ROOT, 'src', 'styles', 'online.css')],
+  };
+  for (const [name, files] of Object.entries(featureGroups)) {
+    const text = await bundleCss(files);
+    const fileName = `${name}.${hash(Buffer.from(text))}.css`;
+    fs.writeFileSync(path.join(cssDir, fileName), text);
+    featureCss[name] = `css/${fileName}`;
+  }
+  console.log(`css split: critical ${kb(Buffer.byteLength(css))} inline; lazy ${Object.entries(featureCss).map(([k, v]) => `${k}=${kb(fs.statSync(path.join(OUT, v)).size)}`).join(', ')}`);
+} else {
+  css = await bundleCss(styleFiles);
+}
+
 // ---------- 2. JS bundle ----------
 // The entry imports the data loader first (top-level await), then main.js, so window.PALERMO_DATA & co exist
 // before core.js reads them. In raw mode the classic <script> data files are kept instead.
+const mainModule = JSON.stringify(path.join(ROOT, 'src/main.js'));
+// In split builds, a static dependency can evaluate from a shared chunk
+// before the bundled loader has populated the globals.
 const entrySrc = DATA_MODE === 'bin'
-  ? `import ${JSON.stringify('pd-boot-data')};\nimport ${JSON.stringify(path.join(ROOT, 'src/main.js'))};\n`
-  : `import ${JSON.stringify(path.join(ROOT, 'src/main.js'))};\n`;
+  ? `import 'pd-boot-data';\n${SPLIT ? `await import(${mainModule});` : `import ${mainModule};`}\n`
+  : `import ${mainModule};\n`;
 
 // Optional diagnostics are emitted as separate files next to the app bundle. The
 // game imports them dynamically only for their query modes, so ordinary players
 // never download them and the application bundle does not absorb the dashboard.
 const sideFiles = {};
-const sideEntries = { bench: 'src/bench.js', rec: 'src/rec.js' };
-for (const [side, rel] of Object.entries(sideEntries)) {
-  if (!fs.existsSync(path.join(ROOT, rel))) continue;
-  const code = esbuild.transformSync(fs.readFileSync(path.join(ROOT, rel), 'utf8'), { minify: flag('minify', 'true') !== 'false', format: 'esm', target: ['chrome90', 'safari15', 'firefox90'], charset: 'utf8' }).code;
+for (const side of ['bench', 'rec']) {
+  // --src can build an archived checkout from before the diagnostics move.
+  const entry = [path.join(ROOT, 'src', 'diagnostics', side + '.js'), path.join(ROOT, 'src', side + '.js')].find(file => fs.existsSync(file));
+  if (!entry) continue;
+  const code = esbuild.transformSync(fs.readFileSync(entry, 'utf8'), { minify: flag('minify', 'true') !== 'false', format: 'esm', target: ['chrome90', 'safari15', 'firefox90'], charset: 'utf8' }).code;
   sideFiles[side] = `${side}.${hash(Buffer.from(code))}.js`; fs.writeFileSync(path.join(OUT, 'js', sideFiles[side]), code);
 }
 
@@ -68,36 +129,46 @@ const plugin = {
   name: 'pd',
   setup(b) {
     b.onResolve({ filter: /\/(bench|rec)\.js$/ }, a => a.kind === 'dynamic-import' && sideFiles[path.basename(a.path, '.js')] ? { path: './' + sideFiles[path.basename(a.path, '.js')], external: true } : null);
+    b.onResolve({ filter: /^pd-game-app$/ }, () => ({ path: 'pd-game-app', namespace: 'pd-entry' }));
+    b.onLoad({ filter: /.*/, namespace: 'pd-entry' }, () => ({ contents: entrySrc, resolveDir: ROOT, loader: 'js' }));
+    b.onResolve({ filter: /^pd-tile-shim$/ }, () => ({ path: 'pd-tile-shim', namespace: 'pd-tile-shim' }));
+    b.onLoad({ filter: /.*/, namespace: 'pd-tile-shim' }, () => ({
+      contents: `export { installTileShim } from ${JSON.stringify(path.join(HERE, 'runtime/loader.js'))};\n`,
+      resolveDir: ROOT, loader: 'js',
+    }));
     b.onResolve({ filter: /^pd-boot-data$/ }, () => ({ path: 'pd-boot-data', namespace: 'pd' }));
     b.onLoad({ filter: /.*/, namespace: 'pd' }, () => ({
       contents: `import { loadBlobs } from ${JSON.stringify(path.join(HERE, 'runtime/loader.js'))};\n` +
         `await loadBlobs(new URL('../', import.meta.url).href, ${JSON.stringify(dataBlobs)}, { tiles: ${hasTiles} });\n`,
       resolveDir: ROOT, loader: 'js',
     }));
-    // Baked data that modules import as ES modules (assets/traffic/bus-routes.js) comes out of the decoded blobs.
-    b.onResolve({ filter: /bus-routes\.js$/ }, a => DATA_MODE === 'bin' ? { path: path.resolve(a.resolveDir, a.path), namespace: 'pd-bus' } : null);
-    b.onLoad({ filter: /.*/, namespace: 'pd-bus' }, () => ({ contents: 'const B = window.PD_BUS_ROUTES; export const BUS_ROUTES = B.BUS_ROUTES, BUS_STOPS = B.BUS_STOPS;', loader: 'js' }));
+    // The binary build uses the decoded bus data instead of bundling a second copy.
+    b.onResolve({ filter: /bus-routes\.(?:json|js)$/ }, a => DATA_MODE === 'bin' ? { path: path.resolve(a.resolveDir, a.path), namespace: 'pd-bus' } : null);
+    b.onLoad({ filter: /\.json$/, namespace: 'pd-bus' }, () => ({ contents: 'export default window.PD_BUS_ROUTES;', loader: 'js' }));
+    b.onLoad({ filter: /\.js$/, namespace: 'pd-bus' }, () => ({ contents: 'const B = window.PD_BUS_ROUTES; export const BUS_ROUTES = B.BUS_ROUTES, BUS_STOPS = B.BUS_STOPS;', loader: 'js' }));
   },
 };
 
 const t0 = Date.now();
 const res = await esbuild.build({
-  stdin: { contents: entrySrc, resolveDir: ROOT, sourcefile: 'entry.js' },
+  ...(MENU_FIRST
+    ? { entryPoints: { app: 'pd-game-app', startup: path.join(ROOT, 'src/ui/startup-menu.js') } }
+    : { stdin: { contents: entrySrc, resolveDir: ROOT, sourcefile: 'entry.js' } }),
   bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'],
   minify: flag('minify', 'true') !== 'false', treeShaking: true, legalComments: 'external', charset: 'utf8',
   sourcemap: DIAG_SOURCEMAP ? 'external' : false, sourcesContent: !!DIAG_SOURCEMAP,
-  splitting: SPLIT, chunkNames: 'chunks/[name]-[hash]',
+  // Keep the entry and chunks at the same URL depth for import.meta.url assets and workers.
+  splitting: SPLIT, chunkNames: 'chunk-[name]-[hash]',
   nodePaths: [...(flag('nodes', '') ? [path.resolve(flag('nodes', ''))] : []), path.join(HERE, 'node_modules')],   // --nodes=<dir>: try another three.js version
-  define: { __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false' }, entryNames: SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
+  define: { __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false', __PD_CSS__: JSON.stringify(featureCss), __PD_TILES__: hasTiles ? 'true' : 'false' }, entryNames: MENU_FIRST ? '[name].[hash]' : SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
   plugins: [plugin],
 });
 const jsOut = path.join(OUT, 'js');
-const appJs = res.outputFiles.find(f => /[\\/]app(?:\.[^\\/]+|-\w+)\.js$/.test(f.path) || path.basename(f.path) === 'app.js');
+const appJs = res.outputFiles.find(f => /^app(?:[.-].+)?\.js$/.test(path.basename(f.path)));
 if (!appJs) throw new Error('esbuild output did not contain the app entry bundle');
 let appName;
 if (SPLIT) {
-  // Diagnostic experiment only. Preserve esbuild's relative chunk graph and
-  // generated paths so the module imports in the app keep resolving.
+  // Preserve esbuild's relative chunk graph and generated paths.
   for (const f of res.outputFiles) {
     const rel = path.relative(jsOut, f.path), dest = path.join(jsOut, rel);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
@@ -152,35 +223,52 @@ if (flag('meta', false)) {
   console.log(`  Three.js emitted ${kb(threeEmitted)} raw (~${kb(sizeReport.groups.three.gzipContributionEstimateBytes)} gzip estimated); app/other ${kb(appEmitted)} raw (~${kb(sizeReport.groups.applicationAndOther.gzipContributionEstimateBytes)} gzip estimated)`);
 }
 
-// ---------- 3. CSS (inlined into index.html) ----------
-const cssEntry = `@import ${JSON.stringify(path.join(ROOT, 'src/mobile.css'))};\n@import ${JSON.stringify(path.join(ROOT, 'src/ui.css'))};\n`;
-const cssRes = await esbuild.build({
-  stdin: { contents: cssEntry, resolveDir: ROOT, loader: 'css' }, bundle: true, minify: true, write: false, logLevel: 'warning',
-  outdir: OUT, loader: { '.woff2': 'file' }, assetNames: 'assets/ui/fonts/[name]-[hash]', target: ['chrome90', 'safari15'],
-});
-let css = '';
-for (const f of cssRes.outputFiles) {
-  if (f.path.endsWith('.css')) css = f.text;
-  else { fs.mkdirSync(path.dirname(f.path), { recursive: true }); fs.writeFileSync(f.path, f.contents); }
-}
-
-// ---------- 4. index.html ----------
-let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+// ---------- 3. index.html ----------
 const mustReplace = (re, to, what) => { if (!re.test(html)) throw new Error('index.html changed: cannot find ' + what + ' (update tools/build/build.mjs)'); html = html.replace(re, to); };
-html = html.replace(/<link rel="stylesheet" href="src\/(mobile|ui)\.css">\s*/g, '');
-mustReplace(/<\/style>/, `</style>\n<style>${css}</style>`, 'the inline <style> block');
+let inlinedStyle = false;
+html = html.replace(stylesheet, () => {
+  if (inlinedStyle) return '';
+  inlinedStyle = true;
+  return `<style>${css}</style>\n`;
+});
 html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\s*/, '');
 if (DATA_MODE === 'bin') html = html.replace(/<script src="(palermo|props|context)-data\.js"><\/script>\s*/g, '');
 mustReplace(/<script type="module" src="src\/main\.js"><\/script>/, '', 'the main.js module script');
 html = html.replace(/<link rel="preload" as="font"[^>]*>\s*/g, '');   // index.html preloads the first screen's fonts by their source names: the hashed ones below replace them
 const fontPre = [...css.matchAll(/url\("?([^)"]*(?:mr-dafoe|racing-sans-one|barlow)[^)"]*\.woff2)"?\)/g)].map(m => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${m[1].replace(/^\.\//, '')}">`); // title fonts and the Barlow faces of the loading tips: fetch them with the HTML, not after the CSS is parsed
-const preloads = [...fontPre, `<link rel="modulepreload" href="js/${appName}">`, ...dataBlobs.filter(b => !b.late).map(b => `<link rel="preload" as="fetch" crossorigin href="${b.file}">`)];
+const binaryPreloads = dataBlobs.filter(b => !b.late).map(b => `<link rel="preload" as="fetch" crossorigin href="${b.file}">`);
+const preloads = MENU_FIRST ? [] : [...fontPre, `<link rel="modulepreload" href="js/${appName}">`, ...binaryPreloads];
 html = html.replace('<link rel="manifest"', preloads.join('\n') + '\n<link rel="manifest"');
-html = html.replace('</body>', `<script type="module" src="js/${appName}"></script>\n</body>`);
 // the loading tips (src/loading-tips.js): a classic deferred script with no imports that runs before the bundle has arrived, so it is a small file of its own, minified, hashed
 const tipsMin = esbuild.transformSync(fs.readFileSync(path.join(ROOT, 'src/loading-tips.js'), 'utf8'), { minify: true, target: ['chrome90', 'safari15'] }).code, tipsName = `tips.${hash(Buffer.from(tipsMin))}.js`;
 fs.writeFileSync(path.join(OUT, 'js', tipsName), tipsMin);
-mustReplace(/<script src="src\/loading-tips\.js" defer><\/script>/, `<script src="js/${tipsName}" defer></script>`, 'the loading tips script');
+mustReplace(/<script src="src\/loading-tips\.js" defer><\/script>/, MENU_FIRST ? '' : `<script src="js/${tipsName}" defer></script>`, 'the loading tips script');
+let pageScript = `<script type="module" src="js/${appName}"></script>`;
+if (MENU_FIRST) {
+  const name = path.basename(res.outputFiles.find(file => /^startup\..+\.js$/.test(path.basename(file.path))).path);
+  // Preload app, main chunk, and their static shared chunks in parallel with core.bin once the player starts a game.
+  const outKeys = Object.keys(res.metafile.outputs);
+  const appMetaKey = outKeys.find(k => path.basename(k) === appName);
+  const preloadChunks = new Set([appName]);
+  const visited = new Set();
+  const collectStatic = key => {
+    if (!key || visited.has(key)) return;
+    visited.add(key);
+    const info = res.metafile.outputs[key];
+    if (!info) return;
+    for (const imp of info.imports || []) {
+      const base = path.basename(imp.path);
+      if (imp.kind === 'import-statement' || (key === appMetaKey && /^chunk-main-/.test(base))) {
+        preloadChunks.add(base);
+        collectStatic(imp.path);
+      }
+    }
+  };
+  collectStatic(appMetaKey);
+  const jsPreloads = [...preloadChunks].map(f => `<link rel="modulepreload" href="js/${f}">`).join('');
+  pageScript = `<template id="pd-game-preloads">${binaryPreloads.join('')}${jsPreloads}</template>\n<script type="module" src="js/${name}" data-game-entry="js/${appName}" data-loading-tips="js/${tipsName}"></script>`;
+}
+html = html.replace('</body>', `${pageScript}\n</body>`);
 // minify the inline splash script
 html = html.replace(/<script>([\s\S]*?)<\/script>/, (m, code) => `<script>${esbuild.transformSync(code, { minify: true }).code.trim()}</script>`);
 html = html.replace(/\n\s*\n+/g, '\n');
@@ -192,8 +280,8 @@ mustReplace(/<head>/, `<head>\n<meta name="pd-version" content="${version}" data
 // Content-Security-Policy as a <meta> (GitHub Pages cannot send headers): the published page runs only its own bundle (no inline script, no eval), takes images, audio and fonts from itself
 // (plus data: and blob: pictures), and may talk to itself. Style is 'unsafe-inline' because the modules add their own <style> blocks.
 // Checked on the built site: title, play, Garage, a race event and the credits raise no violation. The dev tree has no policy. If a new feature loads something from elsewhere, widen it here.
-// The multiplayer client (docs/ONLINE.md) talks to one host, the relay in src/online/relay-url.js: the socket (wss) and the one GET /status it asks after a failed connect (https, named too so that it never depends on a browser matching wss to https). Its origin is added only when that constant is set, so with it empty the policy allows no relay at all. --test-relay also allows a relay on this machine (tools/online), for a build that is only run in tests.
-// The play log (src/playlog.js) needs its one service host, the origin of PLAYLOG_URL (src/playlog-url.js): added only when that constant is set, so with it empty the policy allows no extra host.
+// The multiplayer client (docs/ONLINE.md) talks to one host, the relay in assets/online/endpoints.json: the socket (wss) and the one GET /status it asks after a failed connect (https, named too so that it never depends on a browser matching wss to https). Its origin is added only when that constant is set, so with it empty the policy allows no relay at all. --test-relay also allows a relay on this machine (tools/online), for a build that is only run in tests.
+// The play log (src/playlog.js) needs its one service host, the origin of playLog in assets/online/endpoints.json: added only when that constant is set, so with it empty the policy allows no extra host.
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:" + (MUSIC_BASE ? ' ' + new URL(MUSIC_BASE).origin : '') + "; font-src 'self'; connect-src 'self'" + (flag('online', true) !== 'false' && RELAY_URL ? ' ' + new URL(RELAY_URL).origin + ' https://' + new URL(RELAY_URL).host : '') + (flag('test-relay', false) ? ' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*' : '') + (PLAYLOG ? ' ' + new URL(PLAYLOG).origin : '') + "; object-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'self'";
 mustReplace(/<head>/, `<head>\n<meta http-equiv="Content-Security-Policy" content="${CSP}">\n<meta name="referrer" content="strict-origin-when-cross-origin">`, 'the <head> tag (policy)');
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
@@ -202,16 +290,16 @@ fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ v: version, na
 // ---------- 5. static files ----------
 const SKIP_DIR = new Set(['cover-src', '_test', 'node_modules']);
 const SKIP_FILE = /(\.(md|cjs|mjs|sh|html|py|js)$|^cover-portrait\.png$|^contact-sheet)/;   // .js under assets/ is bundled, not served
-function copyTree(src, dst) {
+function copyTree(src, dst, assetRoot = false) {
   for (const e of fs.readdirSync(src, { withFileTypes: true })) {
     if (e.name.startsWith('.')) continue;
     const s = path.join(src, e.name), d = path.join(dst, e.name);
-    if (e.isDirectory()) { if (!SKIP_DIR.has(e.name)) copyTree(s, d); }
+    if (e.isDirectory()) { if (!SKIP_DIR.has(e.name) && !(assetRoot && e.name === 'definitions')) copyTree(s, d); }
     else if (MUSIC_BASE && path.basename(src) === 'music' && /\.(m4a|mp3|opus|ogg)$/.test(e.name)) continue;   // served from the bucket (src/music-url.js)
     else if (!SKIP_FILE.test(e.name) || e.name === 'CREDITS.md') { fs.mkdirSync(dst, { recursive: true }); fs.copyFileSync(s, d); }
   }
 }
-copyTree(path.join(ROOT, 'assets'), path.join(OUT, 'assets'));
+copyTree(path.join(ROOT, 'assets'), path.join(OUT, 'assets'), true);
 fs.copyFileSync(path.join(ROOT, 'manifest.webmanifest'), path.join(OUT, 'manifest.webmanifest'));
 // the files a search engine asks for at the site root
 for (const f of ['favicon.ico', 'robots.txt', 'sitemap.xml']) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));

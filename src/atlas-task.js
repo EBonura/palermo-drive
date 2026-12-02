@@ -8,7 +8,17 @@ export const MIPS = Math.log2(T);   // the levels below the first: 128 down to 1
 const S2L = new Float32Array(256), L2S = new Uint8Array(4096);   // sRGB to linear light and back: the colours of a mipmap are averaged in linear light, as a GPU does for an sRGB texture
 for (let i = 0; i < 256; i++) { const c = i / 255; S2L[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
 for (let i = 0; i < 4096; i++) { const l = i / 4095, c = l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055; L2S[i] = Math.round(255 * c); }
-export const newMips = layers => Array.from({ length: MIPS }, (_, i) => { const w = T >> (i + 1); return { w, data: new Uint8Array(w * w * 4 * layers) }; });
+export function newMips(layers) {
+  // The powers-of-four series contains every pixel below the base level.
+  const backing = new Uint8Array((T * T - 1) / 3 * 4 * layers);
+  let offset = 0;
+  return Array.from({ length: MIPS }, (_, i) => {
+    const w = T >> (i + 1), end = offset + w * w * 4 * layers;
+    const data = backing.subarray(offset, end);
+    offset = end;
+    return { w, data };
+  });
+}
 // one layer's mipmaps: each level the 2x2 mean of the one above (alpha as it is, not through the light curve)
 export function mipLayer(data, mips, k) {
   let src = data, w = T;
@@ -54,8 +64,9 @@ export function atlasChunk(p) {
     flipInto(data, g.getImageData(0, 0, T, T).data, k);
     if (mips) mipLayer(data, mips, k);
   }
-  const levels = mips ? mips.map(m => m.data) : [];
-  return { value: { from: p.from, data, mips: levels, left }, transfer: [data.buffer, ...levels.map(a => a.buffer)] };
+  const levels = mips ? mips.map(m => m.data) : [], transfer = [data.buffer];
+  if (levels.length) transfer.push(levels[0].buffer);
+  return { value: { from: p.from, data, mips: levels, left }, transfer };
 }
 
 // Does a worker's canvas draw what the page's canvas draws? In Chrome it does apart from text and clip (see taint.js); in WebKit it differs by a level or more in nearly every layer (measured, also for an OffscreenCanvas

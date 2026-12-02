@@ -22,6 +22,24 @@ const AREA = { green: '#93b46a', forest: '#86a862', water: SEA, plaza: '#f2ead8'
 const PRE = 130; // metres beyond the visible radius that are painted ahead of time
 const EXTRA_ROADS = new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link']);
 
+function routeDirection(route, car) {
+  if (route.length < 2) return null;
+  const first = route.i0 || 0;
+  let x = route.i0 ? route.px : car.x, z = route.i0 ? route.pz : car.z;
+  let distance = Math.hypot(car.x - x, car.z - z), prevX = 0, prevZ = 0;
+  for (let i = first; i < route.length; i++) {
+    const [nx, nz] = route[i], dx = nx - x, dz = nz - z;
+    const length = Math.hypot(dx, dz);
+    if (length < 0.1) continue;
+    const turn = Math.atan2(prevX * dz - prevZ * dx, prevX * dx + prevZ * dz);
+    if (Math.abs(turn) > Math.PI / 5 && distance > 2) return { kind: turn > 0 ? 'right' : 'left', distance };
+    if (distance + length > 90) return { kind: 'straight', distance: 0 };
+    prevX = dx; prevZ = dz;
+    distance += length; x = nx; z = nz;
+  }
+  return { kind: 'arrival', distance };
+}
+
 export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRoute, followRoute = [] }) {   // followRoute: the way to a player we follow (src/online/online.js), drawn in blue
   const mini = canvas.getContext('2d');
   const RES = 256, S = RES / T, CAP = 18; // px per tile side, px per metre, pieces kept
@@ -48,11 +66,11 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
   // shape are read as: diamond a pickup, target where to go now, cross a SUCA tag, ring another player. One with neither is a plain dot.
   const NO_RIM = new Set(['granita', 'grill', 'ganci', 'shrine', 'friend', 'arrotino', 'dump']);   // places that stay put: on the map when they are near, not pinned to the rim from far away (a dozen stalls round the rim said nothing)
   const SHAPE_ICON = { diamond: 'pickup', target: 'target', cross: 'suca', ring: 'player', tape: 'tape' };
-  function drawMarker(x, y, m, off, rs) {
+  function drawMarker(x, y, m, off, rs, ctx = mini) {
     const kind = m.icon || SHAPE_ICON[m.shape], color = m.color || '#e8559a';
-    if (!kind) { mini.fillStyle = color; mini.strokeStyle = '#000'; mini.lineWidth = 1.5; mini.beginPath(); mini.arc(x, y, off ? 4 : rs, 0, Math.PI * 2); mini.fill(); mini.stroke(); return; }
+    if (!kind) { ctx.fillStyle = color; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, off ? 4 : rs, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); return; }
     const r = off ? 5 : kind === 'player' ? (rs + 1) * 12 / 9 : kind === 'target' ? rs + 1 : kind === 'suca' ? 5.5 : kind === 'pickup' ? 7 : 7.5;
-    drawIcon(mini, kind, x, y, r, m.icon && ICON_COLOR[kind] && kind !== 'pickup' && kind !== 'target' ? undefined : { color });   // a pickup and a target take the job's colour, and so does a kind the icons have no colour for; the rest their own
+    drawIcon(ctx, kind, x, y, r, m.icon && ICON_COLOR[kind] && kind !== 'pickup' && kind !== 'target' ? undefined : { color });   // a pickup and a target take the job's colour, and so does a kind the icons have no colour for; the rest their own
   }
   function buildLand(M) { // the coastline (and islands) as one Path2D in world metres, built once
     landPath = new Path2D();
@@ -126,7 +144,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
   // (three reads over 8 ms) and says itself when a 2D canvas is lost (contextlost, isContextLost) is asked only that from then on; one that reads slowly and does not say is read every 30 s instead of every 2.
   const TOLD = typeof CanvasRenderingContext2D !== 'undefined' && typeof CanvasRenderingContext2D.prototype.isContextLost === 'function' && typeof HTMLCanvasElement !== 'undefined' && 'oncontextlost' in HTMLCanvasElement.prototype;
   let slowReads = 0;
-  const dear = () => slowReads >= 3;
+  const dear = () => slowReads >= 1;
   function isBlank(p) {
     if (dear() && TOLD) return !!p.g.isContextLost();
     const t0 = performance.now(), b = isBlank0(p), ms = performance.now() - t0; stats.reads++; stats.readMs += ms; if (ms > stats.readMax) stats.readMax = ms; if (ms > 8) slowReads++;
@@ -167,13 +185,67 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     return false;
   }
 
-  function drawTiles(R) {
+  function drawTiles(R, ctx = mini) {
     const x0 = car.x - R, x1 = car.x + R, z0 = car.z - R, z1 = car.z + R, e = 1; // e: overlap in metres so rotated seams never show the sea
     for (const p of active) {
       const px = p.i * T, pz = p.j * T;
       if (px > x1 || px + T < x0 || pz > z1 || pz + T < z0) continue;
-      mini.drawImage(p.c, px - car.x - e, pz - car.z - e, T + 2 * e, T + 2 * e);
+      ctx.drawImage(p.c, px - car.x - e, pz - car.z - e, T + 2 * e, T + 2 * e);
     }
+  }
+
+  function paintRoute(ctx, route, color, cx, cy, ca, sa, k) {
+    if (route.length < 2) return;
+    ctx.lineCap = ctx.lineJoin = 'round';
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.strokeStyle = pass ? color : '#120a0e';
+      ctx.lineWidth = pass ? 4 : 7;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      if (route.i0 > 0) {
+        const dx = (route.px - car.x) * k, dz = (route.pz - car.z) * k;
+        ctx.lineTo(cx + dx * ca - dz * sa, cy + dx * sa + dz * ca);
+      }
+      for (let i = route.i0 || 0; i < route.length; i++) {
+        const dx = (route[i][0] - car.x) * k, dz = (route[i][1] - car.z) * k;
+        ctx.lineTo(cx + dx * ca - dz * sa, cy + dx * sa + dz * ca);
+      }
+      ctx.stroke();
+    }
+  }
+
+  function paintArrow(ctx, x, y) {
+    ctx.fillStyle = '#c41e2a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x + 6, y + 7);
+    ctx.lineTo(x - 6, y + 7); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+
+  function drawPortrait(ctx, w, h) {
+    const cx = w / 2, cy = h * 0.6;
+    const k = zoom * 1.65, angle = car.th - Math.PI, ca = Math.cos(angle), sa = Math.sin(angle);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
+    ctx.fillStyle = SEA; ctx.fillRect(0, 0, w, h);
+    ctx.save();
+    ctx.translate(cx, cy); ctx.rotate(angle); ctx.scale(k, k);
+    if (landPath) {
+      ctx.save(); ctx.translate(-car.x, -car.z); ctx.fillStyle = LAND; ctx.fill(landPath); ctx.restore();
+    }
+    drawTiles(Math.hypot(cx, cy) / k, ctx);
+    ctx.restore();
+    paintRoute(ctx, followRoute, '#00c8f0', cx, cy, ca, sa, k);
+    paintRoute(ctx, mapRoute, '#e8559a', cx, cy, ca, sa, k);
+    for (const m of mapMarkers) {
+      const dx = (m.x - car.x) * k, dz = (m.z - car.z) * k;
+      const x = dx * ca - dz * sa, y = dx * sa + dz * ca;
+      const edge = Math.max(Math.abs(x) / (cx - 9), y / (h - cy - 9), -y / (cy - 9));
+      if (edge > 1 && NO_RIM.has(m.icon)) continue;
+      const factor = 1 / Math.max(1, edge);
+      drawMarker(cx + x * factor, cy + y * factor, m, edge > 1, m.size || 5, ctx);
+    }
+    paintArrow(ctx, cx, cy);
+    ctx.restore();
+    return routeDirection(mapRoute.length > 1 ? mapRoute : followRoute, car);
   }
 
   // ---------- frame ----------
@@ -234,13 +306,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     const drawRoute = (route, color) => {
       if (route.length < 2) return;
       mini.save(); mini.beginPath(); mini.arc(W / 2, W / 2, W / 2, 0, Math.PI * 2); mini.clip();
-      mini.lineCap = mini.lineJoin = 'round';
-      for (let pass = 0; pass < 2; pass++) {   // outline, then the colour; only the part still to drive, from the car (route.i0 and .px/.pz: src/route-guide.js)
-        mini.strokeStyle = pass ? color : '#120a0e'; mini.lineWidth = pass ? 4 : 7; mini.beginPath(); mini.moveTo(W / 2, W / 2);
-        if (route.i0 > 0) { const dx = (route.px - car.x) * k, dz = (route.pz - car.z) * k; mini.lineTo(W / 2 + dx * ca - dz * sa, W / 2 + dx * sa + dz * ca); }
-        for (let i = route.i0 || 0; i < route.length; i++) { const m = route[i], dx = (m[0] - car.x) * k, dz = (m[1] - car.z) * k; mini.lineTo(W / 2 + dx * ca - dz * sa, W / 2 + dx * sa + dz * ca); }
-        mini.stroke();
-      }
+      paintRoute(mini, route, color, W / 2, W / 2, ca, sa, k);
       mini.restore();
     };
     if (zone) {   // the quarter that has its eyes on you: its border, and an arrow on the rim towards the nearest way out (amber, red and blinking in the hunt)
@@ -294,12 +360,11 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
       const w = mini.measureText(m.name).width, left = x + 12 + w > W - 6; mini.textAlign = left ? 'right' : 'left';
       const tx = left ? x - 12 : x + 12; mini.lineWidth = 3.5; mini.strokeStyle = 'rgba(11,7,9,.85)'; mini.strokeText(m.name, tx, y); mini.fillStyle = '#e8fbff'; mini.fillText(m.name, tx, y); mini.textAlign = 'start';
     }
-    mini.fillStyle = '#c41e2a'; mini.strokeStyle = '#fff'; mini.lineWidth = 2;
-    mini.beginPath(); mini.moveTo(W / 2, W / 2 - 9); mini.lineTo(W / 2 + 6, W / 2 + 7); mini.lineTo(W / 2 - 6, W / 2 + 7); mini.closePath(); mini.fill(); mini.stroke();
+    paintArrow(mini, W / 2, W / 2);
     const ms = performance.now() - t0; stats.frames++; stats.drawMs += ms; if (ms > stats.drawMax) stats.drawMax = ms;
   }
 
-  const api = { draw, pieces, peaks() { const r = { reads: stats.reads, readMax: stats.readMax, maxMs: stats.maxMs, baseMax: stats.baseMax }; stats.reads = stats.readMax = stats.maxMs = stats.baseMax = 0; return r; },   /* the longest of each since the last asking (?bench) */ stats: () => ({ ...stats, zoom, active: active.length, res: RES, cap: CAP, avgDrawMs: stats.drawMs / Math.max(1, stats.frames) }) };
+  const api = { draw, drawPortrait, get revision() { return stats.frames; }, pieces, peaks() { const r = { reads: stats.reads, readMax: stats.readMax, maxMs: stats.maxMs, baseMax: stats.baseMax }; stats.reads = stats.readMax = stats.maxMs = stats.baseMax = 0; return r; },   /* the longest of each since the last asking (?bench) */ stats: () => ({ ...stats, zoom, active: active.length, res: RES, cap: CAP, avgDrawMs: stats.drawMs / Math.max(1, stats.frames) }) };
   if (location.search.includes('debug')) window.__pdMinimap = api;
   return api;
 }

@@ -1,0 +1,148 @@
+{
+  "food": {
+    "disc": {
+      "lift": 0.62, "scale": 1.5,
+      "parts": [
+        {"shape":"cylinder","size":[0.62,0.62,0.14,16],"color":0},
+        {"shape":"cylinder","size":[0.48,0.48,0.05,16],"transform":[["move",0,0.09,0]],"color":1}
+      ]
+    },
+    "cone": {
+      "lift": 0.62, "scale": 1.5,
+      "parts": [
+        {"shape":"cone","size":[0.46,0.95,12],"transform":[["move",0,0.1,0]],"color":0},
+        {"shape":"torus","size":[0.3,0.05,6,12],"transform":[["x",1.5707963267948966],["move",0,0.05,0]],"color":1}
+      ]
+    },
+    "slab": {
+      "lift": 0.62, "scale": 1.5,
+      "parts": [
+        {"shape":"box","size":[1,0.16,0.72],"color":0},
+        {"shape":"box","size":[0.82,0.05,0.56],"transform":[["move",0,0.1,0]],"color":1}
+      ]
+    },
+    "log": {
+      "lift": 0.62, "scale": 1.5,
+      "parts": [
+        {"shape":"cylinder","size":[0.2,0.2,0.95,10],"transform":[["z",1.5707963267948966]],"color":0},
+        {"shape":"cylinder","size":[0.205,0.205,0.1,10],"transform":[["z",1.5707963267948966],["move",0.2,0,0]],"color":1}
+      ]
+    },
+    "tube": {
+      "lift": 0.62, "scale": 1.5,
+      "parts": [
+        {"shape":"cylinder","size":[0.17,0.17,1,10],"transform":[["z",1.5707963267948966],["y",0.4]],"color":0},
+        {"shape":"cylinder","size":[0.15,0.15,0.04,10],"transform":[["z",1.5707963267948966],["y",0.4],["move",0.46,0,0.19]],"color":1},
+        {"shape":"cylinder","size":[0.15,0.15,0.04,10],"transform":[["z",1.5707963267948966],["y",0.4],["move",-0.46,0,-0.19]],"color":1}
+      ]
+    },
+    "dome": {
+      "lift": 0.62, "scale": 1.5,
+      "parts": [
+        {"shape":"sphere","size":[0.5,12,8,0,6.283185307179586,0,1.5707963267948966],"color":0},
+        {"shape":"sphere","size":[0.11,8,6],"transform":[["move",0,0.5,0]],"color":1}
+      ]
+    },
+    "ball": {
+      "lift": 0.62, "scale": 1.5,
+      "parts": [
+        {"shape":"sphere","size":[0.42,12,10],"color":0},
+        {"shape":"torus","size":[0.4,0.05,6,14],"transform":[["x",1.5707963267948966]],"color":1}
+      ]
+    },
+    "fallback": {
+      "lift": 0.62, "scale": 1.5,
+      "parts": [
+        {"shape":"sphere","size":[0.5,12,8],"transform":[["scale",1,0.6,1]],"color":0},
+        {"shape":"sphere","size":[0.28,10,6],"transform":[["scale",1,0.5,1],["move",0,0.28,0]],"color":1}
+      ]
+    }
+  },
+  "pub": {
+    "crate": {
+      "lift": 0.62, "scale": 1.5,
+      "parts": [
+        {"shape":"box","size":[0.62,0.32,0.42],"transform":[["move",0,0.16,0]],"color":0},
+        {"shape":"box","size":[0.66,0.05,0.46],"transform":[["move",0,0.33,0]],"color":1},
+        {"repeat":{"columns":3,"rows":2,"startX":-0.2,"stepX":0.2,"startZ":-0.1,"stepZ":0.2},"parts":[{"shape":"cylinder","size":[0.05,0.055,0.28,8],"color":2,"height":0.5},{"shape":"cylinder","size":[0.02,0.05,0.1,8],"color":2,"height":0.69},{"shape":"cylinder","size":[0.025,0.025,0.03,8],"color":3,"height":0.76}]}
+      ]
+    },
+    "beer": {
+      "lift": 0.62, "scale": 1.5,
+      "parts": [
+        {"shape":"box","size":[0.5,0.22,0.34],"transform":[["move",0,0.11,0]],"color":"#1a1a1c"},
+        {"shape":"box","size":[0.52,0.05,0.36],"transform":[["move",0,0.2,0]],"color":"#e8c21e"},
+        {"shape":"box","size":[0.06,0.3,0.3],"transform":[["move",0,0.37,0]],"color":"#1a1a1c"},
+        {"repeat":{"columns":3,"rows":2,"startX":-0.16,"stepX":0.16,"startZ":-0.08,"stepZ":0.16},"parts":[{"shape":"cylinder","size":[0.05,0.055,0.3,8],"color":"#5a2e10","height":0.37},{"shape":"cylinder","size":[0.056,0.056,0.1,8],"color":"#f0c828","height":0.34},{"shape":"cylinder","size":[0.02,0.05,0.1,8],"color":"#5a2e10","height":0.57}]}
+      ]
+    },
+    "bottle": {
+      "lift": 0.62, "scale": 1.5,
+      "parts": [
+        {"shape":"box","size":[0.6,0.25,0.3],"transform":[["move",0,0.12,0]],"color":"#a9803f"},
+        {"repeat":{"columns":3,"rows":1,"startX":-0.18,"stepX":0.18,"startZ":0,"stepZ":0},"parts":[{"shape":"cylinder","size":[0.06,0.065,0.34,8],"color":"#9a5a14","height":0.42},{"shape":"cylinder","size":[0.025,0.06,0.12,8],"color":"#9a5a14","height":0.65},{"shape":"box","size":[0.13,0.14,0.135],"color":"#161212","height":0.4},{"shape":"cylinder","size":[0.03,0.03,0.03,8],"color":"#d8b848","height":0.73}]}
+      ]
+    },
+    "flask": {
+      "lift": 0.62, "scale": 1.5,
+      "parts": [
+        {"shape":"sphere","size":[0.28,12,10],"transform":[["scale",1,1.1,1],["move",0,0.32,0]],"color":"#7a1822"},
+        {"shape":"cylinder","size":[0.06,0.1,0.3,8],"transform":[["move",0,0.74,0]],"color":"#7a1822"},
+        {"shape":"cylinder","size":[0.075,0.075,0.06,8],"transform":[["move",0,0.92,0]],"color":"#d8b848"},
+        {"shape":"cylinder","size":[0.3,0.3,0.3,12],"transform":[["move",0,0.12,0]],"color":"#c8a45a"},
+        {"shape":"torus","size":[0.29,0.025,6,14],"transform":[["x",1.5707963267948966],["move",0,0.3,0]],"color":"#8a6a30"}
+      ]
+    },
+    "vinyl": {
+      "lift": 0.62, "scale": 2.1,
+      "parts": [
+        {"shape":"box","size":[0.66,0.66,0.03],"transform":[["move",0,0.4,0]],"color":"#2a2a30"},
+        {"shape":"cylinder","size":[0.31,0.31,0.02,20],"transform":[["x",1.5707963267948966],["move",0.12,0.46,0.02]],"color":"#0c0c0e"},
+        {"shape":"cylinder","size":[0.1,0.1,0.022,14],"transform":[["x",1.5707963267948966],["move",0.12,0.46,0.022]],"color":"#d94abf"}
+      ]
+    },
+    "keg": {
+      "lift": 0.62, "scale": 1.5,
+      "parts": [
+        {"shape":"cylinder","size":[0.27,0.27,0.62,14],"transform":[["move",0,0.31,0]],"color":"#aeb4ba"},
+        {"shape":"torus","size":[0.27,0.03,6,16],"transform":[["x",1.5707963267948966],["move",0,0.08,0]],"color":"#6c7278"},
+        {"shape":"torus","size":[0.27,0.03,6,16],"transform":[["x",1.5707963267948966],["move",0,0.54,0]],"color":"#6c7278"},
+        {"shape":"cylinder","size":[0.08,0.08,0.06,8],"transform":[["move",0,0.65,0]],"color":"#2a2a2e"}
+      ]
+    },
+    "guitar": {
+      "lift": 0.62, "scale": 1.2,
+      "parts": [
+        {"shape":"cylinder","size":[0.2,0.2,0.08,14],"transform":[["scale",1,1,1.25],["x",1.5707963267948966],["move",0,0.3,0]],"color":"#c8312a"},
+        {"shape":"cylinder","size":[0.15,0.15,0.085,12],"transform":[["x",1.5707963267948966],["move",0,0.52,0]],"color":"#c8312a"},
+        {"shape":"box","size":[0.07,0.6,0.05],"transform":[["move",0,0.9,0]],"color":"#7a4a22"},
+        {"shape":"box","size":[0.1,0.14,0.05],"transform":[["move",0,1.26,0]],"color":"#2a2a2e"},
+        {"shape":"box","size":[0.12,0.04,0.1],"transform":[["move",0,0.32,0.03]],"color":"#d8d4c8"}
+      ]
+    },
+    "mug": {
+      "lift": 0.62, "scale": 1.5,
+      "parts": [
+        {"shape":"cylinder","size":[0.17,0.15,0.4,12],"transform":[["move",0,0.2,0]],"color":"#e8a82a"},
+        {"shape":"cylinder","size":[0.175,0.175,0.1,12],"transform":[["move",0,0.45,0]],"color":"#f6f2e4"},
+        {"shape":"torus","size":[0.1,0.03,6,10,3.141592653589793],"transform":[["z",-1.5707963267948966],["move",0.17,0.22,0]],"color":"#d8dce0"}
+      ]
+    },
+    "barrel": {
+      "lift": 0.62, "scale": 1.5,
+      "parts": [
+        {"shape":"cylinder","size":[0.34,0.3,0.7,14],"transform":[["move",0,0.35,0]],"color":"#8a5e30"},
+        {"shape":"cylinder","size":[0.36,0.36,0.05,14],"transform":[["move",0,0.72,0]],"color":"#b88a50"},
+        {"shape":"torus","size":[0.32,0.025,6,14],"transform":[["x",1.5707963267948966],["move",0,0.14,0]],"color":"#3a3a3e"},
+        {"shape":"torus","size":[0.325,0.025,6,14],"transform":[["x",1.5707963267948966],["move",0,0.56,0]],"color":"#3a3a3e"}
+      ]
+    },
+    "fallback": {
+      "lift": 0.62, "scale": 1.5,
+      "parts": [
+        {"shape":"sphere","size":[0.4,10,8],"transform":[["move",0,0.5,0]],"color":"#e0b84a"}
+      ]
+    }
+  },
+  "crateVariants": {"crate":{"palette":["#c8312a","#8a1f1a","#1f6b3a","#e0b84a"],"rimHeight":0.05},"pcrate":{"palette":["#ece8e0","#c8202e","#6a3a14","#e0b84a"],"rimHeight":0.06}}
+}

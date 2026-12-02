@@ -1,0 +1,35 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "player-driving-tuning",
+    "category": "vehicle",
+    "generator": "player-driving-tuning",
+    "dependencies": ["garage-catalog"],
+    "classic": {
+      "base": {"L":1.85,"lock":0.72,"lockV":12,"aGrip":12.5,"aDrift":8.5,"kGrip":16,"kDrift":2.4,"sigMax":0.6,"scrubSlip":4,"scrubDrift":0.8,"driftV":5,"brakeTurnV":10,"nG":5,"gearV":[0,7,12,18.5,24.5,30],"gearA":[0,9.2,7,5.2,4,3.1],"cvt":false,"brake":14,"hbrake":4.5,"reverseV":6,"reverseA":5,"drag":0.0012,"roll":0.35,"nosTime":3.4,"nosThrust":6,"nosTop":1.17,"nosTorque":1.3,"nosDriftFill":0.24,"nosSpeedFill":0.04,"tipA0":8.5,"tipA1":3,"tipMax":0.17,"tipGrip":0.12,"rollGain":0.0085,"rollMax":0.16,"pitchK":0.0075,"pitchMax":0.09,"bike":false,"bankGain":0,"bankMax":0.6,"wheelie":0,"wheelV":14,"R":0.74,"AXLE":0.72,"camK":1,"camH":1.3,"eye":1.55},
+      "presets": {
+        "calessino": {},
+        "cassone": {"L":2.1,"lock":0.66,"aGrip":11,"aDrift":7.6,"gearV":[0,6,10.5,16,21.5,26],"gearA":[0,7.4,5.7,4.2,3.2,2.5],"brake":12,"tipA0":7.2,"tipMax":0.2,"nosThrust":5,"AXLE":0.82,"camK":1.12,"camH":1.5,"eye":1.62},
+        "lapa50": {"L":1.55,"lock":0.82,"aGrip":11.5,"aDrift":7.8,"gearV":[0,6,10,15,20,25],"gearA":[0,8.4,6.2,4.6,3.5,2.7],"tipA0":7.4,"tipMax":0.2,"R":0.64,"AXLE":0.58,"camK":0.92,"camH":1.25,"eye":1.45,"nosThrust":5},
+        "vespa": {"bike":true,"nG":4,"gearV":[0,7,13,21,28],"gearA":[0,9.6,7.2,5.2,3.9],"L":1.2,"lock":0.55,"aGrip":11.5,"aDrift":8.2,"kGrip":18,"tipGrip":0,"tipA0":99,"rollGain":0,"rollMax":0,"bankGain":0.047,"bankMax":0.62,"wheelie":0.34,"wheelV":13,"pitchK":0.016,"pitchMax":0.17,"R":0.46,"AXLE":0.5,"camK":0.84,"camH":1.15,"eye":1.62,"brake":12.5,"hbrake":4,"scrubSlip":3.2},
+        "scooterone": {"bike":true,"nG":1,"cvt":true,"gearV":[0,32],"gearA":[0,6.6],"L":1.4,"lock":0.5,"aGrip":12.5,"aDrift":8.8,"kGrip":18,"tipGrip":0,"tipA0":99,"rollGain":0,"rollMax":0,"bankGain":0.04,"bankMax":0.58,"wheelie":0.13,"wheelV":11,"pitchK":0.016,"pitchMax":0.15,"R":0.5,"AXLE":0.56,"camK":0.88,"camH":1.25,"eye":1.7,"brake":13.5,"nosThrust":6.4},
+        "motorino": {"bike":true,"nG":5,"gearV":[0,8,14,20,27,34],"gearA":[0,11,8.2,6.2,4.8,3.8],"L":1.3,"lock":0.5,"aGrip":12.8,"aDrift":8.8,"kGrip":19,"tipGrip":0,"tipA0":99,"rollGain":0,"rollMax":0,"bankGain":0.05,"bankMax":0.72,"wheelie":0.62,"wheelV":17,"pitchK":0.018,"pitchMax":0.18,"R":0.44,"AXLE":0.52,"camK":0.84,"camH":1.15,"eye":1.55,"brake":14,"nosThrust":6.6,"sigMax":0.65},
+        "sulky": {"L":3.2,"lock":0.45,"lockV":18,"aGrip":8.5,"aDrift":6.5,"kGrip":9,"sigMax":0.5,"nG":1,"cvt":true,"gearV":[0,25],"gearA":[0,8.8],"brake":9,"hbrake":3.5,"tipA0":99,"tipMax":0,"tipGrip":0,"rollGain":0.002,"rollMax":0.04,"pitchK":0.004,"R":0.6,"AXLE":1,"camK":1.25,"camH":1.6,"eye":1.9,"nosThrust":4,"nosTop":1.1},
+        "tascia": {"L":2.4,"lock":0.62,"aGrip":15.5,"aDrift":10.8,"kGrip":18,"gearV":[0,8,14,21,28,35],"gearA":[0,9.8,7.6,5.8,4.5,3.6],"tipA0":99,"tipMax":0,"tipGrip":0,"rollGain":0.0042,"rollMax":0.08,"pitchK":0.006,"R":0.8,"AXLE":0.95,"camK":1.1,"camH":1.2,"eye":1.25,"brake":16,"hbrake":5.5,"nosThrust":6.4}
+      }
+    },
+    "rolling": {
+      "base": {"kGrip":10,"kSlide":1.6,"wDrift":1.6,"hbKick":1,"keep":0.85,"keepD":0.8,"e":0.14,"mu":0.1,"resp":11,"align":0.9,"bumpK":1,"slopeMax":0.8,"wMul":1},
+      "presets": {
+        "calessino": {},
+        "cassone": {"kGrip":8.5,"kSlide":1.6,"wDrift":1.45,"hbKick":0.7,"e":0.1,"resp":8.5,"bumpK":1.4,"wMul":1,"slopeMax":0.75},
+        "lapa50": {"kGrip":10.5,"kSlide":2.1,"wDrift":1.6,"hbKick":1,"e":0.18,"resp":12.5,"bumpK":0.8,"slopeMax":0.7},
+        "vespa": {"kGrip":11,"kSlide":2.3,"wDrift":1.8,"hbKick":1,"e":0.22,"mu":0.14,"resp":15,"align":1.1,"bumpK":0.6,"slopeMax":0.85},
+        "scooterone": {"kGrip":11,"kSlide":2.1,"wDrift":1.65,"hbKick":0.9,"e":0.2,"mu":0.14,"resp":14,"bumpK":0.55,"slopeMax":0.85},
+        "motorino": {"kGrip":11.5,"kSlide":2.5,"wDrift":1.95,"hbKick":1.2,"e":0.22,"mu":0.14,"resp":16,"align":1.2,"bumpK":0.5,"slopeMax":0.9},
+        "sulky": {"kGrip":6.5,"kSlide":2.5,"wDrift":1,"hbKick":0.3,"e":0.12,"resp":8,"align":1.2,"bumpK":0.9,"wMul":1},
+        "tascia": {"kGrip":14,"kSlide":2.4,"wDrift":1.3,"hbKick":0.85,"keep":0.9,"e":0.1,"mu":0.08,"resp":13,"bumpK":0.7,"slopeMax":0.85,"wMul":1}
+      }
+    }
+  }
+]

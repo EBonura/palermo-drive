@@ -19,13 +19,18 @@
 // The job, kind 'festino': while it is on and the lapa is within CALL_R of the cart, a call rings: somebody in the crowd feels sick. The caller waits on a kerb 40 to 80 m from the cart (a side street, or
 // behind the procession); the sick person and a relative get in, then a timed run to the nearest hospital of the urgent runs (Civico, Policlinico or Villa Sofia, the ones the baked routes know), guided by
 // X.guide.to. Pay by distance times PAY_X and a tip by the time left, as the urgent runs (src/event-fares.js, whose state is private: this is a small ride of its own).
-// setup(X): called once by src/jobs.js. Words: [italian or palermitan, english]; the mayor's line is the owner's own, the rest is Palermitan in his spelling, drafted from his rulings and passed by him on 22 Nov 2026.
+// setup(X): called once by src/missions.js. Words: [italian or palermitan, english]; the mayor's line is the owner's own, the rest is Palermitan in his spelling, drafted from his rulings and passed by him on 22 Nov 2026.
+import { showMissionTarget, stopMissionRoute } from './route-guide.js';
+import { randomChoice } from './rng.js';
+import { clamp } from './math.js';
 import * as THREE from 'three';
+import { missionDistance, timedRouteCard } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { D } from './core.js';
-import { JOBS, KIND_COLOR } from './event-calls.js';
-import { PAY_X } from './economy.js';
+import { D, rng } from './core.js';
+import { JOBS, KIND_COLOR, createMissionSlot } from './event-calls.js';
 import { esc } from './esc.js';
+import { farePrice, fareTip } from './event-fares.js';
+
 
 const WALK = 1.2, PAUSE = 14, STEP = 2;            // m/s of the carro, seconds it waits at each end, metres between the resampled points of the route
 const BUILD_R = 500, DROP_R = 700, CALL_R = 1500, SKY_R = 2200;   // metres from the lapa: the cart and the crowd are built, dropped, a call may ring, the fireworks are drawn
@@ -63,11 +68,8 @@ const L = {
 };
 const LOOKS = ['nonno', 'signora', 'signora2', 'coppola', 'ragazzo', 'ragazzo2', 'borsa', 'shopper', 'teen'];   // who may be taken ill (cast ids of src/event-calls.js LOCAL_POOL)
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rnd = (a, b) => a + Math.random() * (b - a);
-const pick = a => a[(Math.random() * a.length) | 0];
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
-const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 export default function setup(X) {
   const { scene, car, T, hud, eur, pedestrians, groundAt, walls2d, now } = X;
@@ -79,7 +81,7 @@ export default function setup(X) {
   // ---- the evening and the draw of the night
   let seed = 0; try { seed = +localStorage.getItem('palermoDrive.festino.seed') || 0; if (!seed) { seed = 1 + ((Math.random() * 1e9) | 0); localStorage.setItem('palermoDrive.festino.seed', String(seed)); } } catch (e) { seed = 7; }
   let nightN = Math.floor(Date.now() / 864e5), eve = null, tonight = false, on = false;
-  const drawNight = () => real || mulberry(seed ^ (nightN * 2654435761))() < SHARE;
+  const drawNight = () => real || rng(seed ^ (nightN * 2654435761))() < SHARE;
 
   // ---- the route: the Cassaro chained from the road data, smoothed, resampled (RX, RZ, TX, TZ every STEP metres)
   let RX = null, RZ = null, TX = null, TZ = null, RL = 0, N = 0, S_QC = 0, S_MIN = 0, S_MAX = 0, endSky = null;
@@ -139,8 +141,8 @@ export default function setup(X) {
   const C = { s: 0, dir: 1, pause: 0, x: 0, z: 0, gy: 0, yaw: 0, dirVis: 1, k: 1, tx: 0, tz: 1, held: false, qcT: 0, shoutT: 8, toasted: false, d: 1e9 };
   let marker = null;
   const pin = { id: 'carro:festino', kind: 'carro', plain: true, name: 'Carro di Santa Rosalia', x: 0, z: 0, go: null };   // read by the start map through missions.events() (X.pins)
-  const slot = { id: 'festino:1', kind: 'festino', sub: 'festino', name: 'Festino di Santa Rosalia', x: 0, z: 0, dx: 1, dz: 0, w: 6, callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null, ped: 'nonno', callLine: L.call,
-    leash: () => ({ a: [slot.x, slot.z], b: slot.dest ? [slot.dest.x, slot.dest.z] : [slot.x, slot.z], r: 520 }), dest: null };
+  const slot = createMissionSlot({ id: 'festino:1', kind: 'festino', sub: 'festino', name: 'Festino di Santa Rosalia', x: 0, z: 0, dx: 1, dz: 0, w: 6 }, { ped: 'nonno', callLine: L.call,
+    leash: () => ({ a: [slot.x, slot.z], b: slot.dest ? [slot.dest.x, slot.dest.z] : [slot.x, slot.z], r: 520 }), dest: null });
 
   // ---- a small kit: boxes, cylinders and spheres merged with their vertex colours
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
@@ -219,7 +221,7 @@ export default function setup(X) {
   function buildCrowd() {
     const n = phone ? CROWD_PHONE : CROWD_N;
     crowd = pedestrians.spriteCrowd ? pedestrians.spriteCrowd(n, CAST) : null; if (crowd && !crowd.cast.length) { crowd.dispose(); crowd = null; }
-    const R = mulberry(14071), P = people; P.n = crowd ? n : 0; P.du = new Float32Array(n); P.lv = new Float32Array(n); P.h = new Float32Array(n); P.y = new Float32Array(n); P.x = new Float32Array(n); P.z = new Float32Array(n); P.v = new Uint16Array(n); P.kind = new Uint8Array(n); P.jit = new Float32Array(n);
+    const R = rng(14071), P = people; P.n = crowd ? n : 0; P.du = new Float32Array(n); P.lv = new Float32Array(n); P.h = new Float32Array(n); P.y = new Float32Array(n); P.x = new Float32Array(n); P.z = new Float32Array(n); P.v = new Uint16Array(n); P.kind = new Uint8Array(n); P.jit = new Float32Array(n);
     if (!crowd) return;
     for (let i = 0; i < n; i++) {
       const r = R(); let du, lv, kind;
@@ -299,7 +301,7 @@ export default function setup(X) {
   const FW_K = 8, FW_S = 48, FW_PERIOD = 2.4, FW_LIFE = 3.4;
   function fireworksOn() {
     if (fw) return;
-    const n = FW_K * FW_S, pos = new Float32Array(n * 3), seed4 = new Float32Array(n * 4), R = mulberry(77);
+    const n = FW_K * FW_S, pos = new Float32Array(n * 3), seed4 = new Float32Array(n * 4), R = rng(77);
     for (let k = 0; k < FW_K; k++) for (let j = 0; j < FW_S; j++) { const i = k * FW_S + j; seed4[i * 4] = k; seed4[i * 4 + 1] = R(); seed4[i * 4 + 2] = R(); seed4[i * 4 + 3] = R(); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aS', new THREE.BufferAttribute(seed4, 4));
     const mat = new THREE.ShaderMaterial({
@@ -441,36 +443,36 @@ export default function setup(X) {
     if (!on || !RX || !X.slots.includes(slot)) return null;
     if (Math.hypot(car.x - C.x, car.z - C.z) > CALL_R) return null;
     const sn = placeCall(), hs = hospitalFor(sn.x, sn.z); if (!hs) return null;
-    Object.assign(slot, { x: sn.x, z: sn.z, dx: sn.dx, dz: sn.dz, w: sn.w, kerb: null, coolUntil: 0, ped: pick(LOOKS), dest: hs.dest });
-    const len = hs.d * 1.35, pay = Math.round((8 + len / 90) * PAY_X * 2) / 2; slot.len = len; slot.pay = pay;
+    Object.assign(slot, { x: sn.x, z: sn.z, dx: sn.dx, dz: sn.dz, w: sn.w, kerb: null, coolUntil: 0, ped: randomChoice(LOOKS), dest: hs.dest });
+    const len = hs.d * 1.35, pay = farePrice(len, 'urgent'); slot.len = len; slot.pay = pay;
     return { slot, ped: X.director.face(slot), col: KIND_COLOR.festino, tag: T('Fistinu', 'Festino'), pay, note: T('cchiù i manci', 'plus tips'), where: '→ ' + hs.dest.name, who: tx(L.who), line: X.calls.lineFor(slot),
       drop: () => { slot.offerPed = null; slot.offerV = -1; } };
   });
   let e = null;   // the ride: { chars, phase, dest, left, limit, base, tips, t, talkT }
   const fin = ok => {
     e.phase = 'drop'; e.dropT = ok ? 5.5 : 4; e.ok = ok; X.setPhase('done');
-    X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; X.guide.off(); X.aim(0, 0, false);
+    stopMissionRoute(X, true); X.aim(0, 0, false);
     const d = e.dest, dx = d.vx - d.x, dz = d.vz - d.z, dl = Math.hypot(dx, dz) || 1, step = ok ? Math.min(dl, 7) : 9;
     e.chars.forEach((c, i) => { pedestrians.detach(c.id); c.seated = false; pedestrians.walkTo(c.id, ok ? d.x + dx / dl * step + i * 0.8 : car.x + Math.sin(car.th + 1.2 + i) * 9, ok ? d.z + dz / dl * step : car.z + Math.cos(car.th + 1.2 + i) * 9, ok ? 2.2 : 3.2); });
-    if (!ok) { X.say(tx(L.late), X.seatPos, 0.4); hud.result(`<h3>${esc(tx(L.timeUp))}</h3><div class="row"><span>${esc(tx(L.noPay))}</span></div>`, 3); e.total = 0; return; }
-    const frac = clamp(e.left / e.limit, 0, 1), speedTip = Math.round(e.base * 1.4 * frac * 2) / 2, total = e.base + e.tips + speedTip;
+    if (!ok) { X.say(tx(L.late), X.seatPos, 0.4); hud.result(tx(L.timeUp), [[tx(L.noPay)]], 3); e.total = 0; return; }
+    const speedTip = fareTip(e.base, 1.4, clamp(e.left / e.limit, 0, 1)), total = e.base + e.tips + speedTip;
     e.total = total; X.addFare(total); X.say(tx(L.arrive), X.seatPos, 0.8);
-    hud.result(`<h3>${esc(d.name)}</h3><div class="row"><span>${esc(tx(L.fare))}</span><span>${eur(e.base)}</span></div><div class="row"><span>${esc(tx(L.tipQ))}</span><span>+ ${eur(speedTip)}</span></div><div class="row tot"><span>${esc(tx(L.total))}</span><span>${eur(total)}</span></div>`, 4.2);
+    hud.result(d.name, [[tx(L.fare), eur(e.base)], [tx(L.tipQ), '+ ' + eur(speedTip)], [tx(L.total), eur(total), true]], 4.2);
     if (total >= e.base * 1.4) hud.burst();
   };
   const ride = () => {
     e.phase = 'ride'; X.calls.hideBeacon(); X.guide.to(e.dest.x, e.dest.z);
-    X.destBeacon.set(e.dest.x, e.dest.z); X.destBeacon.show(true); X.destMarker = X.addMarker(e.dest.x, e.dest.z, '#ffd24a', 8, 'target');
-    X.say(tx(L.start), X.driverPos, 0.2); const s = pick(L.sick); X.say(tx(s), X.seatPos, 1.6);
+    X.destMarker = showMissionTarget(X, e.dest.x, e.dest.z, '#ffd24a');
+    X.say(tx(L.start), X.driverPos, 0.2); const s = randomChoice(L.sick); X.say(tx(s), X.seatPos, 1.6);
   };
   X.kinds.festino = {
     start(s) {
       busy = true;
-      const dest = s.dest || hospitalFor(s.x, s.z).dest, len = s.len || Math.hypot(dest.x - car.x, dest.z - car.z) * 1.35, base = s.pay || Math.round((8 + len / 90) * PAY_X * 2) / 2;
+      const dest = s.dest || hospitalFor(s.x, s.z).dest, len = s.len || Math.hypot(dest.x - car.x, dest.z - car.z) * 1.35, base = s.pay || farePrice(len, 'urgent');
       e = { slot: s, dest, phase: 'board', chars: s.callers.slice().map((id, i) => ({ id, seated: false, slot: i, next: 0 })), base, tips: 0, limit: len / 12 + 25, left: 0, t: 0, talkT: rnd(9, 14), doorT: 0, total: 0, dropT: 0 };
       e.left = e.limit; s.callers = [];
       const i0 = e.chars[0] && pedestrians.info(e.chars[0].id);
-      if (i0) { const id = pedestrians.spawnScripted(pick(LOOKS), i0.x + 0.8, i0.z + 0.4); if (id >= 0) e.chars.push({ id, seated: false, slot: 1, next: 0 }); }
+      if (i0) { const id = pedestrians.spawnScripted(randomChoice(LOOKS), i0.x + 0.8, i0.z + 0.4); if (id >= 0) e.chars.push({ id, seated: false, slot: 1, next: 0 }); }
       hud.toast(tx(L.start), dest.name);
     },
     update(dt) {
@@ -491,9 +493,9 @@ export default function setup(X) {
         hud.set({ label: tx(L.label), title: e.dest.name, sub: tx(L.board), time: '', frac: null, target: null }); X.aim(0, 0, false);
       } else if (e.phase === 'ride') {
         e.left -= dt; e.t += dt; e.talkT -= dt;
-        if (e.talkT <= 0) { e.talkT = rnd(10, 16); X.say(tx(pick(Math.random() < 0.5 ? L.sick : L.kin)), X.seatPos, 0); }
-        const d = Math.hypot(car.x - e.dest.x, car.z - e.dest.z), m = Math.max(0, e.left), ds = d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m';
-        hud.set({ label: tx(L.label), title: e.dest.name, sub: ds, time: Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0'), low: m < 12, frac: e.left / e.limit, target: e.dest, ledger: [tx(L.fare) + ' ' + eur(e.base + e.tips), ''] });
+        if (e.talkT <= 0) { e.talkT = rnd(10, 16); X.say(tx(randomChoice(Math.random() < 0.5 ? L.sick : L.kin)), X.seatPos, 0); }
+        const d = Math.hypot(car.x - e.dest.x, car.z - e.dest.z);
+        hud.set(timedRouteCard(tx(L.label), e.dest.name, missionDistance(d), e.dest, e.left, e.limit, 12, [tx(L.fare) + ' ' + eur(e.base + e.tips), '']));
         X.aim(e.dest.x, e.dest.z, true);
         if (d < X.destBeacon.R && X.speed() < 2.0) fin(true); else if (e.left <= 0) fin(false);
       } else if (e.phase === 'drop') { e.dropT -= dt; if (e.dropT <= 0) X.endEvent(e.total > 0); }
@@ -501,7 +503,7 @@ export default function setup(X) {
     stop() {
       if (!e) { busy = false; return; }
       for (const c of e.chars) { pedestrians.detach(c.id); pedestrians.remove(c.id); }
-      X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; X.guide.off();
+      stopMissionRoute(X, true);
       e = null; busy = false;
     },
     tick,

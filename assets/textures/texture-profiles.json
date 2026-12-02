@@ -1,0 +1,53 @@
+{
+  "plaster-wall": {
+    "size": [512, 512],
+    "palette": ["#ece6d7", "#dcd3bf", "#c9bea6", "#e4dac7"],
+    "grain": 0.14,
+    "bands": 4,
+    "roughness": 0.95
+  },
+  "tufo-stone": {
+    "size": [512, 512],
+    "palette": ["#d8c39b", "#c8b084", "#b89f74", "#e0cca6"],
+    "courseHeight": 64,
+    "mortarWidth": 4,
+    "roughness": 0.95
+  },
+  "shutter-wood": {
+    "size": [256, 512],
+    "palette": ["#2f5238", "#3b6345", "#24402b", "#477252"],
+    "slatCount": 18,
+    "borderWidth": 16
+  },
+  "shop-sign": {
+    "size": [512, 128],
+    "background": "#f7f2e6",
+    "border": "#2d241c",
+    "fontWeight": "700",
+    "fontFamily": "Georgia, serif",
+    "padding": 16
+  },
+  "road-sign": {
+    "size": [512, 256],
+    "background": "#ffffff",
+    "border": "#1b3f8b",
+    "fontWeight": "700",
+    "fontFamily": "system-ui, sans-serif",
+    "padding": 14
+  },
+  "license-plate": {
+    "size": [512, 128],
+    "background": "#ffffff",
+    "bandColor": "#003399",
+    "textColor": "#000000",
+    "fontWeight": "900",
+    "fontFamily": "system-ui"
+  },
+  "bus-led": {
+    "size": [512, 32],
+    "background": "#080604",
+    "textColor": "#ffae1a",
+    "fontWeight": "700",
+    "fontFamily": "monospace"
+  }
+}

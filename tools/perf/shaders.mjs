@@ -4,7 +4,7 @@
 // (the scenario's phase), the program's SHADER_NAME and, as the defines that differ from the nearest earlier program of the same name, what made it a new one (a light count, fog, a define, the shadow receive, a texture slot).
 // With ?debug (window.game) the material and the first object that draws with it are found a frame later (renderer.properties.get(material).currentProgram.program), so the cause is named.
 // Scenarios, each its own page load (so each starts from the programs the loading screen made):
-//   base    ?debug (which starts in play): a drive, the bench's SPOTS (src/bench.js), the clock round 24 hours without ?time (so dusk is crossed for real), horn, NOS, reverse, drinks
+//   base    ?debug (which starts in play): a drive, the bench's SPOTS (src/diagnostics/bench.js), the clock round 24 hours without ?time (so dusk is crossed for real), horn, NOS, reverse, drinks
 //   night   ?time=22 from the title: Drive > start > a drive through three places
 //   title   the title for a while, then Drive > the start picker > start (the start of play)
 //   garage  title > Garage > through its tabs > back > play > Garage again
@@ -29,7 +29,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const { server, port } = await startServer(path.resolve(arg('root', path.join(REPO, 'dist'))), '');
 const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', protocolTimeout: 600000, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu'] });
 const LAT0 = 38.11572, LON0 = 13.36126, KX = Math.cos(LAT0 * Math.PI / 180) * 111320, KZ = 110540, ll = (lat, lon) => [+((lon - LON0) * KX).toFixed(1), +(-(lat - LAT0) * KZ).toFixed(1)];
-const SPOTS = [['qc', 15, 5], ['mondello', -3033.1, -10177.4], ['monreale', -6125, 3752], ['regione', ...ll(38.090479, 13.343314)], ['castiglia', -2019, 18], ['ballaro', 24.9, 488.6], ['vucciria', 210, -182]];   // src/bench.js SPOTS
+const SPOTS = [['qc', 15, 5], ['mondello', -3033.1, -10177.4], ['monreale', -6125, 3752], ['regione', ...ll(38.090479, 13.343314)], ['castiglia', -2019, 18], ['ballaro', 24.9, 488.6], ['vucciria', 210, -182]];   // src/diagnostics/bench.js SPOTS
 
 // in the page, before it runs: the watcher
 function install() {

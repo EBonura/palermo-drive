@@ -1,5 +1,8 @@
 // Shared data access, terrain lookup and geometry helpers. Owned by the core; modules import from here.
 import * as THREE from 'three';
+import { freeCanvas } from './texture-engine.js';
+
+export { freeCanvas, releaseCanvas, setCanvasRenderer } from './texture-engine.js';
 
 export const D = window.PALERMO_DATA;
 export const FLOOR = 3.4, BAY = 3.6, TEX_FLOORS = 8;
@@ -30,12 +33,76 @@ export const farH = D.far ? sampler(D.far) : () => 0;
 export const inNear = (x, z) => x >= NEAR.x0 && x <= NEAR.x1 && z >= NEAR.z0 && z <= NEAR.z1;
 // World streaming (src/world.js): hooks.ground(x, z) answers from the loaded tiles' near grids and the
 // whole-city far grid, or returns undefined to fall through to the baked centro data below. hooks.bounds is the driveable box.
-export const WORLD = true; // the whole city always streams in tiles (kept for modules that still read it)
 export const hooks = { ground: null, bounds: D.bounds, level: null, fall: null, breakFence: null, tick: null, plunge: null, cutPieces: null, inCut: null, prep: null, initTex: null };   // level(x, z, yRef): deck or tunnel floor under a car (src/bridges.js); fall(car, ball): jump-spot tick; plunge(car, ball): the sphere model's last word on the ball (src/discarica.js: the lapa goes over the rim of the landfill pit); cutPieces, inCut: a triangle split along the walls of the tunnels' cuttings, a point inside one (src/bridges.js)
 export const groundY = (x, z) => {
   if (hooks.ground) { const y = hooks.ground(x, z); if (y !== undefined) return y; }
   return inNear(x, z) ? nearH(x, z) : farH(x, z);
 };
+
+const cellKey = (ix, iz) => ix * 100003 + iz;
+
+// Rectangular buckets preserve cell and insertion order, including repeated visits to a segment spanning several cells.
+export class SegmentBuckets {
+  constructor(cell) { this.cell = cell; this.m = new Map(); }
+  key(ix, iz) { return cellKey(ix, iz); }
+  insertSegment(seg, x0, z0, x1, z1, keys) {
+    const c = this.cell;
+    for (let ix = Math.floor(Math.min(x0, x1) / c); ix <= Math.floor(Math.max(x0, x1) / c); ix++)
+      for (let iz = Math.floor(Math.min(z0, z1) / c); iz <= Math.floor(Math.max(z0, z1) / c); iz++) {
+        const k = this.key(ix, iz); let a = this.m.get(k); if (!a) this.m.set(k, a = []);
+        a.push(seg); keys?.add(k);
+      }
+  }
+  query(x0, z0, x1, z1, fn) {
+    const c = this.cell;
+    for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
+      for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) { const a = this.m.get(this.key(ix, iz)); if (a) for (const s of a) fn(s); }
+  }
+  some(x0, z0, x1, z1, fn) {
+    const c = this.cell;
+    for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
+      for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) { const a = this.m.get(this.key(ix, iz)); if (a) for (let i = 0; i < a.length; i++) if (fn(a[i])) return true; }
+    return false;
+  }
+}
+
+// Wrapped occupancy counts reject empty terrain queries before the exact cell lookup.
+const wrapCell = (ix, iz) => (ix & 63) | ((iz & 63) << 6);
+export class TerrainBuckets {
+  constructor(cell) { this.cell = cell; this.buckets = new Map(); this.hits = new Uint16Array(4096); }
+  get size() { return this.buckets.size; }
+  at(ix, iz) { return this.buckets.get(cellKey(ix, iz)); }
+  mayContain(ix, iz) { return this.hits[wrapCell(ix, iz)] !== 0; }
+  add(x0, z0, x1, z1, item) {
+    const c = this.cell;
+    for (let ix = Math.floor(Math.min(x0, x1) / c); ix <= Math.floor(Math.max(x0, x1) / c); ix++) {
+      for (let iz = Math.floor(Math.min(z0, z1) / c); iz <= Math.floor(Math.max(z0, z1) / c); iz++) {
+        const key = cellKey(ix, iz);
+        let bucket = this.buckets.get(key);
+        if (!bucket) {
+          bucket = [];
+          bucket.hit = wrapCell(ix, iz);
+          this.buckets.set(key, bucket);
+          this.hits[bucket.hit]++;
+        }
+        bucket.push(item);
+      }
+    }
+  }
+  remove(matches) {
+    for (const [key, bucket] of this.buckets) {
+      let write = 0;
+      for (const item of bucket) if (!matches(item)) bucket[write++] = item;
+      if (write) bucket.length = write;
+      else { this.buckets.delete(key); this.hits[bucket.hit]--; }
+    }
+  }
+}
+
+export function detachOwnedGeometry(group) {
+  group.removeFromParent();
+  group.traverse(object => object.geometry?.dispose());
+}
 
 
 // ---------- geometry helpers ----------
@@ -88,8 +155,8 @@ export function weld(g) {
   const names = Object.keys(g.attributes), n = g.attributes.position.count, A = names.map(k => g.attributes[k]), old = g.index ? g.index.array : null;
   if (n < 12 || A.some(a => !(a.array instanceof Float32Array) || a.isInterleavedBufferAttribute)) return g;
   const W = A.map(a => new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.length)), S = A.map(a => a.itemSize), m = A.length;
-  let bits = 16; while ((1 << bits) < n * 2) bits++;
-  const size = 1 << bits, mask = size - 1, table = new Int32Array(size).fill(-1), map = new Uint32Array(n), keep = new Uint32Array(n);
+  let size = 32; while (size < n * 2) size *= 2;
+  const mask = size - 1, table = new Int32Array(size).fill(-1), map = new Uint32Array(n), keep = new Uint32Array(n);
   let u = 0;
   for (let i = 0; i < n; i++) {
     let h = 0x811c9dc5 | 0;
@@ -112,6 +179,25 @@ export function weld(g) {
 }
 
 export const pairs = flat => { const out = []; for (let i = 0; i < flat.length; i += 2) out.push([flat[i], flat[i + 1]]); return out; };
+
+export function resamplePolyline(p, step) { // flat polyline -> points about `step` apart, keeping the corners
+  const out = [[p[0], p[1]]];
+  for (let k = 2; k < p.length; k += 2) {
+    const ax = p[k - 2], az = p[k - 1], bx = p[k], bz = p[k + 1], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / step));
+    for (let i = 1; i <= n; i++) out.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]);
+  }
+  return out;
+}
+
+export function boundedRing(flat) {
+  const pts = pairs(flat);
+  let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+  for (const [x, z] of pts) {
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+    z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+  }
+  return { pts, x0, z0, x1, z1 };
+}
 export const signedArea = pts => { let a = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
 
 // Emit a horizontal triangle facing up regardless of input winding.
@@ -130,28 +216,6 @@ export function fillPoly(buf, flat, holes, y, col) {
 
 
 // ---------- procedural texture helpers ----------
-// A painted texture that never changes needs its canvas only until it is on the GPU: the canvas then shrinks to a pixel (a canvas's pixels are memory the JS heap does not even show), and a lost GL context
-// (phones can do this in the background) paints it again before the next frame. paint(g, w, h) must be able to run again on the same canvas.
-// The upload does not wait for the first draw (a texture of something behind the camera would hold its canvas until then): one texture a frame goes up from a queue, so a landmark's dozen textures do not all land in one frame.
-const repaint = [], queue = [];
-let glr = null, toUpload = [], pumping = false;
-document.getElementById('view')?.addEventListener('webglcontextrestored', () => { for (const f of repaint) f(); });   // (this listener runs before three's own: the uploads wait for the next frame, by the queue)
-export function setCanvasRenderer(r) { glr = r; for (const t of toUpload) r.initTexture(t); toUpload = []; }   // main.js, once there is a renderer: what the modules painted before it goes up now
-const pump = () => {
-  const t = queue.shift();
-  if (t) { if (!glr) toUpload.push(t); else if (!glr.getContext().isContextLost()) glr.initTexture(t); }
-  if (queue.length) requestAnimationFrame(pump); else pumping = false;
-};
-const uploadSoon = t => { queue.push(t); if (!pumping) { pumping = true; requestAnimationFrame(pump); } };
-export function freeCanvas(t, paint) {
-  const c = t.image, w = c.width, h = c.height;
-  const again = () => { c.width = w; c.height = h; paint(c.getContext('2d'), w, h); t.needsUpdate = true; uploadSoon(t); };
-  t.onUpdate = () => { c.width = c.height = 1; };
-  uploadSoon(t);
-  t.addEventListener('dispose', again);   // (disposed and used later: three uploads it again from the canvas)
-  repaint.push(again);
-  return t;
-}
 export function canvasTex(size, draw, metres) {
   const cv = document.createElement('canvas'); cv.width = cv.height = size;
   draw(cv.getContext('2d'), size);
@@ -191,7 +255,7 @@ export function* rasterMaskIter(layers, aoi, k) {
     items.push([poly, a, b, c, d]);
   }
   yield;
-  if (!rmCv) { rmCv = document.createElement('canvas'); rmCv.width = TS; rmCv.height = RM_BAND; rmG = rmCv.getContext('2d'); }   // GPU canvas on purpose: same rasteriser (and edge pixels) as the old whole-map canvas
+  if (!rmCv) { rmCv = document.createElement('canvas'); rmCv.width = TS; rmCv.height = RM_BAND; rmG = rmCv.getContext('2d', { willReadFrequently: true }); }
   const g = rmG;
   for (let ty = 0; ty < H; ty += RM_BAND) for (let tx = 0; tx < W; tx += TS) {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, TS, RM_BAND); g.fillStyle = '#fff';

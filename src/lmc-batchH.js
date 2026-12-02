@@ -20,7 +20,8 @@
 //   (next to the Palazzo dei Normanni side of Piazza della Vittoria, the 63 m edge runs 4 m off the road Piazza San Giovanni Decollato, and the real palace stands at 38.1125 N 13.3568 E).
 // Not verified: the number of bays of Abatellis, Butera and Mirto beyond what the photos show, the side and back walls of all four, Mirto's street front, which end of the Abatellis front has the tower (right seen from the street), the exact Butera tower position.
 import * as THREE from 'three';
-import { PI, extrude, bx, cyl, lathe, sphere, begin, end, defMat, mul, tr, frame, prism, panel, pairsOf, groundRange, groundY, initShared, noiseDots, streaks, paintAshlar, crenel, balus, rail, RNG } from './lmc-kit.js';
+import { PI, extrude, bx, cyl, lathe, sphere, begin, end, defMat, mul, tr, frame, prism, cappedPrism, panel, pairsOf, groundRange, groundY, initShared, noiseDots, streaks, paintAshlar, crenel, balus, rail, RNG } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
 // ---------- shared helpers ----------
 const mk = (g, w, h, wm, hm) => { const sx = w / wm, sy = h / hm, X = x => x * sx, Y = y => h - y * sy; return { sx, sy, X, Y, R: (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); } }; };
@@ -74,7 +75,7 @@ function lineX(p, d, q, e) { const den = d[0] * e[1] - d[1] * e[0], t = ((q[0] -
 // ====================================================================================================
 // 1. Palazzo Abatellis
 // ====================================================================================================
-const AB = { id: 'w143737450', p: [841.3, -103.6, 877.8, -121.4, 894.8, -85, 859.4, -68.4] };
+const AB = FP.osmW143737450;
 const AB_H = 13.8, AB_GF = 6.6, AB_N = 8, AB_L = Math.hypot(36.5, 17.8), AB_BW = AB_L / AB_N, AB_TW = AB_BW * 2;
 function abWin3(g, m, cx, y0, y1, w) {   // the triple-light Gothic window: label frame, trefoil band, two white colonnettes, bars, curtains
   const { R, X, Y, sx, sy } = m;
@@ -144,8 +145,7 @@ function buildAbatellis() {
   begin(y0);
   const lo = Math.min(gr.lo, y0) - 1.5, top = y0 + AB_H - 0.8;
   const ua = (E.mx * E.nz - E.mz * E.nx) / AB_TW;   // aligns the world-tiled walls with the front tile (the front itself is the panel below)
-  prism('abFront', pts, lo, top, { uvo: [0, -y0 / AB_H] });
-  prism('flat', pts, top, top + 0.15, { c: '#8b8272' });
+  cappedPrism('abFront', pts, lo, top, { roof: '#8b8272', thickness: 0.15, uvo: [0, -y0 / AB_H] });
   corniceRing(pts, top - 0.55, '#bda57b', { d: 0.4 });
   // the front: one painted panel, string course, cornice with gargoyles, crenellated parapet
   panel('abFront', L, AB_H - 0.8, { M: aty(0, 0, 0.04), uvk: [L / AB_TW, (AB_H - 0.8) / AB_H], uvo: [0, 0.8 / AB_H] });
@@ -176,7 +176,7 @@ export const ABATELLIS = { name: 'Palazzo Abatellis', x: 868, z: -95, radius: 45
 // ====================================================================================================
 // 2. Palazzo Mirto
 // ====================================================================================================
-const MI = { id: 'r403480.0', p: [579.5, -100.1, 599.8, -62, 621.9, -80.7, 617.8, -89.4, 609, -107.9], holes: [[598, -84.6, 601.7, -78.3, 609.3, -83.6, 605.4, -90.4], [592.7, -95.7, 595.4, -89.9, 602.8, -93.7, 600.3, -98.4]] };
+const MI = FP.osmR403480Part0;
 const MI_H = 20.2, MI_BW = 5.4, MI_CW = 8.4;
 const MI_CX = -0.4, MI_GW = 7.9, MI_GH = 7.5, MI_AR = 1.75, MI_SPR = 3.4;   // the gate screen: its middle along the front, width, height to the top of the attic, half width and springing of the arch
 function paintMiWall(g, w, h) {   // one bay 5.4 m wide, 20.2 m tall: ochre plaster, blue shutters, curved iron balconies
@@ -260,8 +260,7 @@ function buildMirto() {
   // the outline opened from the street to the first court (the nearer mapped court, a few metres behind the front): the gate stands in the gap as a screen
   const q = holes[1], onFront = (x) => E.W(x, 0), x0 = MI_CX - MI_GW / 2, x1 = MI_CX + MI_GW / 2;
   const cut = [pts[0], pts[1], pts[2], pts[3], pts[4], onFront(x0), q[3], q[2], q[1], q[0], onFront(x1)], rest = [holes[0]];
-  prism('miWall', cut, lo, top, { holes: rest, uvo: [0, -y0 / MI_H] });
-  prism('flat', cut, top, top + 0.15, { holes: rest, c: '#a8806a' });
+  cappedPrism('miWall', cut, lo, top, { roof: '#a8806a', thickness: 0.15, holes: rest, uvo: [0, -y0 / MI_H] });
   corniceRing(cut.slice(0, 6).concat(cut.slice(10)), top - 0.2, '#cfb685', { d: 0.4, skip: (i) => i === 5 });
   prism('stone', [onFront(x0), q[3], q[2], q[1], q[0], onFront(x1)], y0 - 0.5, y0 + 0.03, { c: '#8f8678' });   // the paving of the court
   // the front on Via Merlo: two plaster bays on each side of the gate
@@ -307,7 +306,7 @@ export const MIRTO = { name: 'Palazzo Mirto', x: 600, z: -85, radius: 40, skipId
 // ====================================================================================================
 // 3. Palazzo Butera
 // ====================================================================================================
-const BU = { id: 'w86882286', p: [923.7, -269.7, 904.8, -256.5, 843.9, -361.5, 847.7, -362.6, 847.1, -365.8, 858.8, -370.7, 857, -377.4, 862.4, -378.8, 872.6, -351.9, 885.4, -320.9, 910.2, -283.2] };
+const BU = FP.osmW86882286;
 const BU_TERR = 6.0, BU_PH = 15.0, BU_BAL = 1.5, BU_BP = 4.2, BU_TW = BU_BP * 2, BU_SET = 4.5;
 function paintBuFront(g, w, h) {   // two bays 8.4 m wide, 15 m tall: cream plaster, honey stone strips and frames, curved hoods, iron balconies
   const m = mk(g, w, h, BU_TW, BU_PH), { R, X, Y, sx, sy } = m;
@@ -362,10 +361,8 @@ function buildButera() {
   const up = pts.map(p => p.slice());
   up[8] = lineX(off[7].p, off[7].d, off[8].p, off[8].d); up[9] = lineX(off[8].p, off[8].d, off[9].p, off[9].d); up[10] = lineX(off[9].p, off[9].d, off[10].p, off[10].d);
   up[7] = lineX(off[7].p, off[7].d, pts[6], [pts[7][0] - pts[6][0], pts[7][1] - pts[6][1]]); up[0] = lineX(off[10].p, off[10].d, pts[0], [pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]]);
-  prism('buTerr', pts, lo, tY, { uvo: [0, -y0 / BU_TERR] });
-  prism('flat', pts, tY, tY + 0.12, { c: '#85795c' });
-  prism('buFront', up, tY, roofY - 0.1, { uvo: [0, -tY / BU_PH] });
-  prism('flat', up, roofY - 0.1, roofY + 0.1, { c: '#8c8274' });
+  cappedPrism('buTerr', pts, lo, tY, { roof: '#85795c', uvo: [0, -y0 / BU_TERR] });
+  cappedPrism('buFront', up, tY, roofY - 0.1, { roof: '#8c8274', roofTop: roofY + 0.1, uvo: [0, -tY / BU_PH] });
   corniceRing(up, roofY - 0.1, '#bd9560', { d: 0.4, c2: '#8a7655', skip: i => fe.indexOf(i) >= 0 });
   for (const i of fe) {
     const T = edgeFrame(pts, i, cen, y0), U = edgeFrame(up, i, cen, tY), n = Math.max(2, Math.round(T.L / BU_TW)), tw = T.L / n;
@@ -397,7 +394,7 @@ export const BUTERA = { name: 'Palazzo Butera', x: 884, z: -320, radius: 80, ski
 // ====================================================================================================
 // 4. Palazzo Sclafani
 // ====================================================================================================
-const SC = { id: 'w279883571', p: [-413.4, 352.2, -407.1, 349, -400.9, 345.9, -397.6, 352.3, -395.3, 356.7, -382.8, 380.7, -357.6, 367.7, -347.8, 362.7, -343.3, 371.4, -354.8, 377.2, -410.6, 405.7, -420.5, 386.6, -411.8, 382.2, -408.9, 387.9, -393, 379.8, -403.8, 358.9, -419.4, 366.8, -414.9, 375.6, -423.8, 380.1, -431.5, 363, -417, 354.6] };
+const SC = FP.osmW279883571;
 const SC_H = 23.1, SC_LOW = 12.9, SC_UP = SC_H - SC_LOW, SC_GF = 5.6, SC_N = 9, SC_L = Math.hypot(-410.6 + 354.8, 405.7 - 377.2), SC_BW = SC_L / SC_N, SC_PB = 6;   // portal bay (0-based)
 function paintScLow(g, w, h) {   // one bay, 12.9 m: ground floor with barred windows, first floor with small windows, string course, wires
   const m = mk(g, w, h, SC_BW, SC_LOW), { R, X, Y, sx, sy } = m, cx = SC_BW / 2;
@@ -481,8 +478,7 @@ function buildSclafani() {
   begin(y0);
   const lo = Math.min(gr.lo, y0) - 1.5, top = y0 + SC_H;
   prism('scLow', pts, lo, y0 + SC_LOW, { uvo: [0, -y0 / SC_LOW] });
-  prism('scUp', pts, y0 + SC_LOW, top, { uvo: [0, -(y0 + SC_LOW) / SC_UP] });
-  prism('flat', pts, top, top + 0.15, { c: '#8e8576' });
+  cappedPrism('scUp', pts, y0 + SC_LOW, top, { roof: '#8e8576', thickness: 0.15, uvo: [0, -(y0 + SC_LOW) / SC_UP] });
   corniceRing(pts, top + 0.1, '#c99a65', { d: 0.3, skip: i => i === 9 });
   // the front, bay by bay (alternate bays mirrored and tinted so the repeat reads less)
   const tint = ['#ffffff', '#f3e6d8', '#ead9c4', '#fbefe0', '#efdfca', '#f6e9d9', '#ffffff', '#ecdcc7', '#f7ebdb'];

@@ -1,4 +1,4 @@
-// Route check: can the car really drive the pink guidance line of every mission? (src/route-guide.js, src/event-routes.js)
+// Route check: can the car really drive the pink guidance line of every mission? (src/route-guide.js, assets/missions/event-routes.json)
 //
 //   /private/tmp/claude-501/withbrowser.sh node tools/route-check/check.mjs [--root dist] [--only <regexp on leg id>] [--drive N] [--drive-only <regexp>] [--src <checkout>] [--no-returns] [--no-replans] [--out dir]
 //
@@ -36,7 +36,7 @@ fs.mkdirSync(OUT, { recursive: true });
 // ---- thresholds
 export const CFG = {
   STEP: 2,            // m between samples
-  CAR_R: 0.74,        // half width of the lapa (R in src/vehicle.js)
+  CAR_R: 0.74,        // half width of the lapa (R in src/vehicles/vehicle.js)
   MARGIN: 0.10,       // a wall closer than CAR_R + MARGIN to the line blocks it
   OFFROAD_RUN: 5,     // m of non-road before it counts
   LEVEL_STEP: 1.2,    // m of height change in one 2 m step (the car steps up onto a deck at most 1.2 m above it: hooks.level in src/bridges.js)
@@ -46,7 +46,7 @@ export const CFG = {
 };
 
 const t0 = Date.now(), log = (...a) => console.error(((Date.now() - t0) / 1000).toFixed(0).padStart(5) + 's', ...a);
-const { baked, returns, SNAP } = await loadLegs(path.resolve(arg("src", REPO)));   // --src <checkout>: the data (event-routes.js, event-places.js, ...) of another source tree, with --root its dist
+const { baked, returns, SNAP } = await loadLegs(path.resolve(arg("src", REPO)));   // --src <checkout>: mission places and baked routes of another source tree, with --root its dist
 let legs = baked.filter(l => !ONLY || ONLY.test(l.id)), rets = flag('no-returns') ? [] : returns.filter(l => !ONLY || ONLY.test(l.id));
 
 // ---- sampling

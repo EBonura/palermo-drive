@@ -1,4 +1,4 @@
-// The ground of the rave (src/rave.js, the site in src/event-places.js RAVE): a round dance floor in the forest of Monte Pellegrino, on a bench of the mountain 295 m up, and a track of
+// The ground of the rave (src/rave.js, the site in assets/missions/event-places.json RAVE): a round dance floor in the forest of Monte Pellegrino, on a bench of the mountain 295 m up, and a track of
 // packed gravel from the forest service road (Via Padre Ennio Pintacuda) to it, 38 m through the trees. The terrain there is the gentlest of the woods near a road (1.65 m of relief
 // over the floor, 2 m of fall along the track), so there is no cut and no wall: inside the floor the ground is FLOOR_Y exactly (src/world.js passes the terrain through raveGround()
 // when it answers hooks.ground, like the stadium's pitch, src/stadium-ground.js), so the lapa, the dancers and the street layers all stand on the surface the slab is drawn on, and it
@@ -7,7 +7,9 @@
 // src/tree-clear.js); the pines are not solid, so the track is cleared too or the lapa would drive through trunks. No wall of the tiles is in the way. A second, finer planting thickens the wood round the clearing (raveWood). Everything is one comparison
 // away from the site: this costs nothing anywhere else.
 import { proj } from './core.js';
-import { RAVE } from './event-places.js';
+import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
+
+const { RAVE } = eventPlacesData;
 
 export const FLOOR_R = 15;       // the dance floor (slab), metres
 const FLAT_R = 20, RAMP = 11;    // the ground is level out to FLAT_R (a 5 m terrain cell that touches the slab is level too) and eases back over RAMP

@@ -1,12 +1,12 @@
 // City landmarks, batch Q (five churches). Registered through BATCH_Q in src/landmarks-city.js.
 // Of the eleven churches that were still drawn by the generic builder, exterior photos were found for five: two on Wikimedia Commons (Oratorio di San Filippo Neri, San Nicolo di Bari)
-// and three only on Mapillary (Santissimo Salvatore, San Giovanni Bosco, Sant'Ernesto). Their generic rows are removed from src/lmc-churches-data.js.
+// and three only on Mapillary (Santissimo Salvatore, San Giovanni Bosco, Sant'Ernesto). Their generic rows are removed from assets/definitions/landmarks/footprints.json.
 // No usable photo was found then for the other six. Sacra Famiglia w81301748, Maria SS. Ausiliatrice w1160934383 and its unnamed second footprint w278478959 were built later (src/lmc-batchS.js).
 // Three stay generic: Annunciazione del Signore w71805652, ex chiesa dello Spirito Santo w143736594 (the Commons category Spirito Santo (Palermo) shows a 1938 brick church elsewhere)
 // and the unnamed low strip w278476174 beside the Chiesa di Terrasanta.
 //
 // Oratorio di San Filippo Neri (Piazza Olivella, next to Sant'Ignazio all'Olivella). The unnamed footprint w543069968 is this building: the Commons geosearch puts the oratorio category 8 m from the footprint's centre,
-// the front edge faces the piazza like the Sant'Ignazio front beside it, and the photos show Sant'Ignazio's big column on the left of the front. The generic church row for w543069968 is removed from src/lmc-churches-data.js.
+// the front edge faces the piazza like the Sant'Ignazio front beside it, and the photos show Sant'Ignazio's big column on the left of the front. The generic church row for w543069968 is removed from assets/definitions/landmarks/footprints.json.
 // Frame F: origin on the ground in the middle of the 8.1 m footprint edge, +z out of the front (west-north-west, onto the piazza), +x towards the south (to the right seen from the piazza).
 // Reference photos (Wikimedia Commons, looked at, nothing copied): Palermo - San Filippo Neri 0417.JPG; Oratorio di San Filippo (Palermo) 01.jpg; S. Ignazio all'Olivella - panoramio.jpg;
 // Sant'Ignazio all'Olivella (Palermo) 20 06 2026 01.jpg and 02.jpg. (The 09 07 2022 set of Sant'Ignazio shows the inside of the church, nothing of this front.)
@@ -52,9 +52,16 @@
 // five tall round-headed windows with fine glazing bars in grey frames (from about 4 to 12 m), and under them five bays: brown wooden doors in the outer two, pale panels, a dark central doorway.
 // Not verified and left plain: the sides and the body behind (plain pale plaster at the baked height), the rear footprint w279166296 stays a generic building, the iron fence is not drawn.
 import * as THREE from 'three';
-import { PI, part, box, bx, cyl, lathe, sphere, statue, extrude, prism, panel, archShape, rotY, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, RNG } from './lmc-kit.js';
+import { PI, part, box, bx, cyl, lathe, sphere, statue, extrude, prism, cappedPrism, panel, rotY, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, RNG } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
+import { emitLandmarkInfill, landmarkPart } from './architecture/landmark-parts.js';
 
-const OR = { id: 'w543069968', p: [-71.2, -518.8, -69.4, -510.9, -66.6, -508.6, -59.2, -510.7, -44.5, -514.9, -48.3, -525.3] };
+const salvatoreTowerWindow = landmarkPart('arch-salvatore-tower-window');
+const salvatoreWingWindow = landmarkPart('arch-salvatore-side-window');
+const salvatoreNaveWindow = landmarkPart('arch-salvatore-side-window', 'nave');
+const boscoTowerWindow = landmarkPart('arch-bosco-tower-window');
+
+const OR = FP.osmW543069968;
 const O = [-70.3, -514.85], N = [-0.975, 0.222];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 // the front: a middle face SFC wide centred at x = SFX on z = 0, a bay SFS wide canted back by SFA on each side; SFH is the top of the painted canvas (the pediment apex)
@@ -136,12 +143,10 @@ function buildOratorio() {
   // the plan: the three faces of the front, the footprint behind them
   const NJ = [SFX - hc, 0], SJ = [SFX + hc, 0], NO = [NJ[0] - SFS * ca, -SFS * sa], SO = [SJ[0] + SFS * ca, -SFS * sa];
   const set = [W(NO[0] + 0.9, NO[1] - 1.0), W(NJ[0] + 0.2, -0.68), W(SJ[0] - 0.2, -0.68), W(SO[0] - 0.38, SO[1] - 0.57), pts[3], pts[4], pts[5]];
-  prism('bpSFSide', set, lo, y0 + WTOP - 0.25, { uvo: [0, -y0 / WTOP] });
-  prism('flat', set, y0 + WTOP - 0.25, y0 + WTOP - 0.13, { c: '#88785d' });
+  cappedPrism('bpSFSide', set, lo, y0 + WTOP - 0.25, { roof: '#88785d', roofTop: y0 + WTOP - 0.13, uvo: [0, -y0 / WTOP] });
   // the roof block, set far enough back not to show over the front from the piazza
   const back = [W(-4.2, -5.2), W(6.3, -5.2), W(6.2, -9.9), W(5.5, -24.6), W(-5.0, -23.4)];
-  prism('bpSFSide', back, y0 + WTOP - 0.25, y0 + ROOF, { uvo: [0, -y0 / WTOP] });
-  prism('flat', back, y0 + ROOF, y0 + ROOF + 0.12, { c: '#977a64' });
+  cappedPrism('bpSFSide', back, y0 + WTOP - 0.25, y0 + ROOF, { roof: '#977a64', uvo: [0, -y0 / WTOP] });
   // the three painted faces, each with its stone behind
   const M0 = at(SFX, 0, 0), MN = mul(at(NJ[0], 0, 0), rotY(-SFA)), MS = mul(at(SJ[0], 0, 0), rotY(SFA));
   const face = (M, x0, x1, u0, ...top) => {   // outline from (x0, 0) to (x1, 0) and the top points right to left; u0 is where local x = 0 falls on the unrolled canvas
@@ -224,10 +229,10 @@ function buildOratorio() {
   return o;
 }
 
-const NC = { id: 'w1248124755', p: [-102, 441.9, -101.2, 441.9, -100.4, 442.1, -99.8, 442.7, -99.4, 443.4, -99.3, 444.1, -99.5, 444.9, -99.8, 445.5, -99.8, 445.8, -99.1, 445.6, -97.2, 445.8, -95.6, 446.7, -94.9, 447.4, -94.4, 448.1, -93.8, 449.9, -93.9, 451.7, -94.6, 453.4, -95.1, 453.9, -95.9, 454.7, -97.6, 455.4, -96.2, 459.5, -100.1, 461.7, -108.8, 465, -125.9, 471.3, -127.3, 466.9, -130.3, 457.7, -131.7, 453.5, -125.8, 451.2, -115.6, 447.3, -107.1, 444, -102.8, 442.3] };
+const NC = FP.osmW1248124755;
 const NX = [-109.7, 457.9, -103.7, 457.9, -103.7, 453.9, -99.7, 453.9, -99.7, 449.9, -101.7, 449.9, -101.7, 451.9, -109.7, 451.9];   // the raised crossing (baked building part)
-const NT = { id: 'w279884510', p: [-127.6, 445.3, -125.8, 451.2, -131.7, 453.5, -133.7, 447.2] };
-const NH = { id: 'w279885675', p: [-106.2, 436.5, -102.8, 442.3, -107.1, 444, -115.6, 447.3, -125.8, 451.2, -127.6, 445.3] };
+const NT = FP.osmW279884510;
+const NH = FP.osmW279885675;
 const TH = 27, EAVEH = 12.4, TSTONE = '#b3a084';
 
 function paintTowerStone(g, w, h) { paintAshlar(g, w, h, 4, 4, 0.36, 0.7, TSTONE, '#8d7c63', 5201, 1, 0.1); streaks(g, w, h, 7, 5202, 0.12, 60, '70,55,40'); }
@@ -283,8 +288,7 @@ function buildSanNicolo() {
   defMat('bpSNHouse', 512, 288, [23.1, EAVEH], paintParish);
   begin(y0);
   // the church body, plain
-  prism('plaster', church, lo, y0 + 18.2, { c: '#d3bd92' });
-  prism('flat', church, y0 + 18.2, y0 + 18.35, { c: '#a8856a' });
+  cappedPrism('plaster', church, lo, y0 + 18.2, { roof: '#a8856a', roofTop: y0 + 18.35, c: '#d3bd92' });
   prism('plaster', pairsOf(NX), y0 + 18.0, y0 + 23.5, { c: '#d3bd92' });
   prism('flat', pairsOf(NX), y0 + 23.5, y0 + 23.65, { c: '#a8856a' });
   // the tower: plain stone on the footprint, the two photographed faces as panels just off the north and west walls
@@ -295,8 +299,7 @@ function buildSanNicolo() {
   face(-133.7, 447.2, -131.7, 453.5, -0.953, 0.303);
   bx('flat', FN, 1.2, 1.32, 12.4, 25.5, 0.02, 0.14, { c: '#2f2a26', noao: true });   // drain pipe
   // the parish house: cream plaster, the photographed front on its north wall, a tiled cap and an eave
-  prism('plaster', house, lo, y0 + EAVEH, { c: '#dccd9f' });
-  prism('flat', house, y0 + EAVEH, y0 + EAVEH + 0.2, { c: '#a8785c' });
+  cappedPrism('plaster', house, lo, y0 + EAVEH, { roof: '#a8785c', thickness: 0.2, c: '#dccd9f' });
   { const ax = -106.2, az = 436.5, cx = -127.6, cz = 445.3, nx = -0.38, nz = -0.925, L = Math.hypot(cx - ax, cz - az), F = frame((ax + cx) / 2 + nx * 0.05, y0, (az + cz) / 2 + nz * 0.05, nx, nz);
     panel('bpSNHouse', L, EAVEH, { M: F, noao: true });
     bx('flat', F, -L / 2, L / 2, EAVEH, EAVEH + 0.16, -0.1, 0.45, { c: '#9c6a4e', noao: true });
@@ -320,7 +323,7 @@ const facePaint = (g, w, h, Wm, Hm) => { const sx = w / Wm, sy = h / Hm, X = x =
 };
 
 // ---------- Santissimo Salvatore, Brancaccio ----------
-const SS = { id: 'w80924196', p: [2327.2, 1814.9, 2350.4, 1820.1, 2343.2, 1846.8, 2336.3, 1845.5, 2333.1, 1852.6, 2310.3, 1845.5, 2312.2, 1837.5, 2314.3, 1825.6, 2319.6, 1829.6, 2320.5, 1826.9, 2324.2, 1828.2] };
+const SS = FP.osmW80924196;
 const SSW = 23.8, SSH = 22.7, SSTW = 6.4, SSTH = 27.5, BRICK = '#ab8a60';
 function paintSalvBrick(g, w, h) { paintAshlar(g, w, h, 4, 4, 0.3, 0.6, BRICK, '#87704f', 5301, 0.8, 0.09); streaks(g, w, h, 6, 5302, 0.13, 60, '70,55,40'); }
 function paintSalvFront(g, w, h) {   // canvas left edge is the east end of the front (the viewer's left); a() takes metres from the west corner, as measured
@@ -355,8 +358,7 @@ function buildSalvatore() {
   begin(y0);
   // the plan: the low wings at 12.6 m (cream, as on the west flank), set just behind the front slab
   const back = pts.map((q, i) => i === 0 ? [q[0] - 0.22, q[1] + 0.97] : i === 1 ? [q[0] - 0.22, q[1] + 0.97] : q);
-  prism('plaster', back, Math.min(gr.lo, y0) - 1.5, y0 + 12.6, { c: '#d9bd98' });
-  prism('flat', back, y0 + 12.6, y0 + 12.72, { c: '#8f8274' });
+  cappedPrism('plaster', back, Math.min(gr.lo, y0) - 1.5, y0 + 12.6, { roof: '#8f8274', roofTop: y0 + 12.72, c: '#d9bd98' });
   // the taller nave
   bx('bpSSBrick', F, X(16.5), X(3.0), 12.6, 19.0, -27, -1.0, { uvo: [0, -(y0 % 4) / 4] });
   bx('flat', F, X(16.5) - 0.15, X(3.0) + 0.15, 19.0, 19.2, -27.1, -1.0, { c: '#8f7a62', noao: true });
@@ -374,20 +376,19 @@ function buildSalvatore() {
   const mx = (tx0 + tx1) / 2, mz = (tz - 0.08) / 2;
   for (const [dx, dz, ry] of [[0, 1, 0], [-1, 0, -PI / 2]]) for (const k of [-1, 0, 1]) {   // north and east faces, the ones photographed
     const M = mul(F, mul(tr(mx + dx * (SSTW / 2 + 0.01), 22.3, mz + dz * (SSTW / 2 + 0.01)), rotY(ry)));
-    extrude('flat', archShape(1.7, 3.5), 0.03, { M, p: [k * 1.95, 0, -0.01], c: '#c6a97c', noao: true });
-    extrude('flat', archShape(1.3, 3.2), 0.05, { M, p: [k * 1.95, 0, 0], c: '#2a231c', noao: true });
+    emitLandmarkInfill(salvatoreTowerWindow, M, k * 1.95);
     bx('flat', M, k * 1.95 - 0.3, k * 1.95 + 0.3, 1.2, 1.9, 0.02, 0.08, { c: '#5a4c34', noao: true });
   }
   // the west flank: two arched windows in the cream wing, two small ones in the nave above
-  for (const z of [-3.4, -9.1]) extrude('flat', archShape(1.3, 1.8), 0.05, { M: mul(F, mul(tr(HW2, 8.6, z), rotY(PI / 2))), c: '#3a3a38', noao: true });
-  for (const z of [-3.2, -7.6]) extrude('flat', archShape(1.2, 1.6), 0.05, { M: mul(F, mul(tr(X(3.0), 13.5, z), rotY(PI / 2))), c: '#3a3f46', noao: true });
+  for (const z of [-3.4, -9.1]) emitLandmarkInfill(salvatoreWingWindow, mul(F, mul(tr(HW2, 8.6, z), rotY(PI / 2))));
+  for (const z of [-3.2, -7.6]) emitLandmarkInfill(salvatoreNaveWindow, mul(F, mul(tr(X(3.0), 13.5, z), rotY(PI / 2))));
   const o = end('Chiesa del Santissimo Salvatore a Brancaccio');
   o.userData.solids = [[SS.p, null, y0 + 12.6]];
   return o;
 }
 
 // ---------- San Giovanni Bosco ----------
-const GB = { id: 'w49790463', p: [2343, 1161.1, 2361, 1129, 2370.2, 1134.1, 2352.2, 1166.2] };
+const GB = FP.osmW49790463;
 const GBH = 17, GBW = 10.52, GBS = 4, TAN = '#d3bb90', WHITEWALL = '#ded8ca';
 function paintBosco(g, w, h) {   // left 10.52 m: the north-east end (x from the viewer's left, the east corner); the next 4 m: the first bay of the long west side
   const { sx, Y, R } = facePaint(g, w, h, GBW + GBS, GBH);
@@ -429,7 +430,7 @@ function buildBosco() {
   for (const ry of [0, PI / 2, -PI / 2]) {   // the road face, the west and the east face
     const M = mul(F, mul(tr(tx, 20.6, tz), mul(rotY(ry), tr(0, 0, TW / 2 + 0.01))));
     bx('flat', M, -1.45, 1.45, 0, 6.5, -0.01, 0.01, { c: '#b9a480', noao: true });
-    for (const x of [-0.6, 0.6]) extrude('flat', archShape(0.85, 5.2), 0.04, { M, p: [x, 0.5, 0], c: '#3b332a', noao: true });
+    for (const x of [-0.6, 0.6]) emitLandmarkInfill(boscoTowerWindow, M, x);
     bx('flat', M, -1.1, 1.1, 1.7, 1.78, 0.05, 0.09, { c: '#26282a', noao: true });
     for (let x = -1.05; x < 1.1; x += 0.35) bx('flat', M, x, x + 0.05, 0.5, 1.7, 0.05, 0.08, { c: '#26282a', noao: true });
   }
@@ -442,8 +443,8 @@ function buildBosco() {
 }
 
 // ---------- Sant'Ernesto ----------
-const SE = { id: 'w279174001', p: [-2347.1, -1382.8, -2342.6, -1363.4, -2350, -1363.8, -2357.1, -1360.2, -2360.2, -1379.5] };
-const SEF = { id: 'w279175519', p: [-2346.4, -1388.5, -2344.7, -1384.1, -2347.1, -1382.8, -2360.2, -1379.5, -2364.3, -1379.2, -2364.6, -1384.4] };
+const SE = FP.osmW279174001;
+const SEF = FP.osmW279175519;
 const SEW = 18.66, SEE = 15.2, SEA = 16.4, PALEWALL = '#d9d5ca';
 function paintErnesto(g, w, h) {   // 18.66 m wide, 16.4 m to the apex
   const { sx, sy, X, Y, R, arch } = facePaint(g, w, h, SEW, SEA);
@@ -470,10 +471,8 @@ function buildErnesto() {
   begin(y0);
   const lo = Math.min(gr.lo, y0) - 1.5;
   const set = front.map((q, i) => i === 0 || i === 5 ? [q[0] + 0.22 * 0.6, q[1] + 0.975 * 0.6] : q);   // the block's front wall stands just behind the slab's face
-  prism('plaster', set, lo, y0 + SEE, { c: PALEWALL });
-  prism('flat', set, y0 + SEE, y0 + SEE + 0.1, { c: '#a5a096' });
-  prism('plaster', body, lo, y0 + 13.7, { c: '#d3cec2' });
-  prism('flat', body, y0 + 13.7, y0 + 13.82, { c: '#a3b0b2' });
+  cappedPrism('plaster', set, lo, y0 + SEE, { roof: '#a5a096', thickness: 0.1, c: PALEWALL });
+  cappedPrism('plaster', body, lo, y0 + 13.7, { roof: '#a3b0b2', roofTop: y0 + 13.82, c: '#d3cec2' });
   const s = new THREE.Shape(); s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, SEE); s.lineTo(0, SEA); s.lineTo(-hw, SEE); s.lineTo(-hw, 0);
   extrude('bpSEFront', s, 0.75, { M: at(0, 0, -0.75), uv: 'keep', uvk: [1 / SEW, 1 / SEA], uvo: [0.5, 0], noao: true });
   bx('flat', F, -0.06, 0.06, SEA, SEA + 1.4, -0.4, -0.3, { c: '#3a3a3a', noao: true });

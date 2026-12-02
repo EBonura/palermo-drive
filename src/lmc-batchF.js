@@ -24,7 +24,8 @@
 //   the plain bay texture of the front. On Via Roma the photo covers about 24 m of the 40.6 m edge: it is placed against the north corner (which end it belongs to is assumed) and the rest is left blank plaster over the plinth.
 //   Not drawn: the iron railing before the Olivella front (it would stand outside the collision outline), the flags over its portal, the lettering on the banners.
 import * as THREE from 'three';
-import { PI, bx, cyl, archBay, prism, panel, extrude, gable, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, initShared, noiseDots, streaks, pairsOf, statue, balus, rail, RNG, paintAshlar } from './lmc-kit.js';
+import { PI, bx, cyl, archBay, prism, cappedPrism, panel, extrude, gable, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, initShared, noiseDots, streaks, pairsOf, statue, balus, rail, RNG, paintAshlar } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
 // ---------- shared helpers ----------
 function pip(p, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
@@ -102,7 +103,7 @@ function skins(key, ring, holes, y0, H, bay, per, skip) { return { outer: skin(k
 // ===================================================================================================
 // 1. Museo Archeologico Regionale Antonio Salinas
 // ===================================================================================================
-const SA = { id: 'r20998804.0', p: [-91, -574.6, 1.5, -598.5, 8.8, -558.6, -19, -550.9, -22, -562.5, -43.3, -557, -83.6, -546.5, -85.1, -552.3], holes: [[-69.6, -572.3, -81.9, -568.8, -77.7, -554.3, -65.4, -557.8], [-58.8, -574, -55.4, -561.7, -25.3, -569.7, -28.6, -582]] };
+const SA = FP.osmR20998804Part0;
 const SAH = 14, SAB = 5.5;
 const HONEY = '#cdb184';
 function paintSalWall(g, w, h) {
@@ -216,8 +217,7 @@ export const SALINAS = { name: 'Museo Archeologico Regionale Antonio Salinas', x
 // ===================================================================================================
 // 2. Palazzo Arcivescovile
 // ===================================================================================================
-const AR = { id: 'r403465.0', p: [-538.8, 150.2, -519.9, 178.5, -519.3, 179.5, -515.4, 184.9, -511.2, 191.5, -492.3, 219.6, -472.9, 248.5, -488.7, 256.7, -523.3, 274.3, -536.7, 281.2, -558.4, 292.3, -565.2, 295.8, -580.8, 303.8, -596, 271.2, -572, 258.1, -554.9, 248.9, -557.1, 244.8, -550.9, 241.5, -553.8, 236, -547.6, 232.7, -542.3, 242.7, -547.6, 245.5, -535.5, 268.3, -528.4, 264.6, -522.9, 261.4, -529.1, 250, -532.4, 245.1, -531.4, 244.3, -546, 222.3, -543.9, 220.7, -545.2, 218.9, -539.2, 214.4, -540.4, 212.6, -530.1, 205.6, -531.6, 203, -524.6, 198.3, -529.7, 190.7, -523.9, 186.9, -525.9, 184, -526.7, 182.9, -538.2, 190.5, -547, 179.1, -552.9, 171.3],
-  holes: [[-535.4, 217.8, -516.7, 204.4, -490.1, 244.4, -510.7, 255.4], [-578.9, 275.1, -573.8, 285.1, -562.8, 279.2, -567.8, 269.1], [-534.6, 180.5, -544.6, 167.6, -538.5, 163.5, -529.3, 176.7]] };
+const AR = FP.osmR403465Part0;
 const ARH = 15.2, ARB = 4.5;   // the height to the roof, one bay of the long front
 const ARSTONE = '#c6a97c', ARJOINT = '#917a55', ARFR = '#bd955a', ARDK = '#3f3b36';
 // two bays of the palace wall, 9 m: dark weathered stone with small barred windows below, the shuttered windows of the first floor in ochre stone frames under a triangular (left) and a curved (right) pediment, small square windows on top
@@ -284,8 +284,7 @@ function buildArciv() {
   defMat('bfArcWall', 320, 432, [2 * ARB, ARH], paintArWall);
   defMat('bfArcDet', 256, 256, [1, 1], paintArDet);
   begin(y0);
-  prism('bfArcWall', pts, Math.min(gr.lo, y0) - 1.5, y0 + ARH, { holes, uvo: [0, -y0 / ARH] });
-  prism('flat', pts, y0 + ARH, y0 + ARH + 0.2, { holes, c: '#a9765c' });   // terracotta roofs
+  cappedPrism('bfArcWall', pts, Math.min(gr.lo, y0) - 1.5, y0 + ARH, { roof: '#a9765c', thickness: 0.2, holes, uvo: [0, -y0 / ARH] });   // terracotta roofs
   const NE = [0, 1, 2, 3, 4, 5];   // the six edges of the long straight front on Via Matteo Bonello, towards the cathedral
   const sk = skins('bfArcWall', pts, holes, y0, ARH, ARB, 2, NE);
   cornice(sk.outer, ARH + 0.15, 0.55, 0.65, '#c29c60'); cornice(sk.outer, ARH + 0.35, 0.2, 0.85, '#d9bb82'); for (const e of sk.inner) cornice(e, ARH + 0.15, 0.5, 0.4, '#c29c60');
@@ -359,7 +358,7 @@ export const ARCIVESCOVILE = { name: 'Palazzo Arcivescovile', x: -534, z: 227, r
 // ===================================================================================================
 // 3. Monastero di Santa Caterina
 // ===================================================================================================
-const SC = { id: 'r1291574.0', p: [158.6, -25.1, 159.1, -16.2, 122.4, 1, 134.4, 41.9, 130.8, 43.3, 133.4, 53.4, 178.9, 41.8, 179.6, 16.7, 178.4, 1.1, 176.1, 1.2, 174.2, -26.6], holes: [[131.3, 15.6, 156.5, 4.3, 159.9, 32.6, 138.5, 38.8]] };
+const SC = FP.osmR1291574Part0;
 const SCH = 17, SCB = 2.9;   // the height to the roof, one column of windows
 // two columns of the convent wall, 5.8 m: a dark stone foot with its doorways, blind arched openings in stone frames, a small arched window in a square frame, two rows of square windows behind iron grilles, the moulded eaves cornice
 function paintScWall(g, w, h) {
@@ -392,8 +391,7 @@ function buildSantaCaterina() {
   defMat('bfCatWall', 256, 448, [2 * SCB, SCH], paintScWall);
   defMat('bfCatClo', 192, 384, [3.6, SCH], (g, w, h) => paintArcade(g, w, h, 3.6, SCH, SC_PAL, 9501, true));
   begin(y0);
-  prism('bfCatWall', pts, Math.min(gr.lo, y0) - 1.5, top, { holes, uvo: [0, -(top - SCH) / SCH] });
-  prism('flat', pts, top, top + 0.15, { holes, c: '#a06f58' });
+  cappedPrism('bfCatWall', pts, Math.min(gr.lo, y0) - 1.5, top, { roof: '#a06f58', thickness: 0.15, holes, uvo: [0, -(top - SCH) / SCH] });
   const sk = { outer: skin('bfCatWall', pts, false, y0, SCH, SCB, 2, 3, pts.map((_, i) => i)) };
   for (const e of sk.outer) {
     const base = foot(pts[e.i], pts[(e.i + 1) % pts.length]); e.H = top - base; e.F = frame(e.mx, base, e.mz, e.nx, e.nz);
@@ -434,8 +432,7 @@ export const MONASTERO_SC = { name: 'Monastero di Santa Caterina', x: 151, z: 13
 // ===================================================================================================
 // 4. Palazzo Alliata di Villafranca
 // ===================================================================================================
-const AL = { id: 'r20108989.0', p: [-87, 147.3, -84.5, 151.8, -88.3, 156.2, -89.8, 157.9, -100.5, 167.3, -105.7, 160.3, -113.2, 147.2, -110.9, 141.9, -117.3, 130.2, -123.8, 127.8, -124.3, 126.9, -132.7, 111.6, -121.3, 105.4, -122.1, 104, -118.9, 102.3, -117.5, 104.7, -111.4, 101.6, -110.7, 102.9, -95.6, 131.6],
-  holes: [[-119.9, 121.3, -115.7, 119.1, -119.1, 112.2, -123.6, 114.6], [-102.2, 158, -94.5, 154.1, -95.8, 152.1, -99, 146.6, -106.4, 150.6]] };
+const AL = FP.osmR20108989Part0;
 const ALH = 18;
 const STONE_AL = '#bf9f6c', PLASTER_AL = '#d9c9a5';
 function paintAlWall(g, w, h) {

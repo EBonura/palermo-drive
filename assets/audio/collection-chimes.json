@@ -1,0 +1,23 @@
+{
+  "tape": {
+    "notes": [[659, 0.05], [988, 0.14]],
+    "noteDecay": 0.5,
+    "noteDuration": 0.55,
+    "noiseDuration": 0.08,
+    "taperNoise": true,
+    "bandFrequency": 1800,
+    "bandQ": 1.2,
+    "noiseGain": 0.6
+  },
+  "tag": {
+    "notes": [[784, 0], [1175, 0.09]],
+    "noteDecay": 0.45,
+    "noteDuration": 0.5,
+    "noiseDuration": 0.4,
+    "bandFrequency": 2600,
+    "bandQ": 0.8,
+    "bandSweep": [7500, 0.38],
+    "noiseGain": 0.55,
+    "noiseEnvelope": [0.03, 0.4]
+  }
+}

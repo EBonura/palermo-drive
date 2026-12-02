@@ -6,26 +6,25 @@
 //      the car gently rocking on its suspension. Strictly innuendo: the fog hides the glass, nobody is visible. Only the horn sounding
 //      nearby disturbs them (the rocking stops, the windows flash and somebody yells); the headlights do nothing. They need the whole-city
 //      tiles, so they are built only when the lapa gets near.
-// createNightLife(h) -> { update(dt, allowed), inZone() }. h = { env, say, groundAt, findSpot, isNight, worldOn, driverPos }
-// (helpers from src/missions.js). Lines and places: assets/missions/lines.js (SPACCIA, SPACCIA_ZONES, APPARTATI).
+// createNightLife(h) -> { update(dt, allowed), inZone() }. h = { env, say, groundAt, findSpot, isNight, driverPos, charHead }
+// (helpers from src/missions.js). Lines and places: assets/missions/lines.json (SPACCIA, SPACCIA_ZONES, APPARTATI).
+import { randomChoice } from './rng.js';
 import * as THREE from 'three';
 import { createNotes } from './pub-notes.js';
-import { SPACCIA, SPACCIA_ZONES, APPARTATI } from '../assets/missions/lines.js';
+import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
+
+const { SPACCIA, SPACCIA_ZONES, APPARTATI } = missionLinesData;
 
 const TAU = Math.PI * 2;
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const rand = (a, b) => a + Math.random() * (b - a);
-const pick = a => a[(Math.random() * a.length) | 0];
 
 export function createNightLife(h) {
-  const { env, say, groundAt, findSpot, isNight, worldOn, driverPos } = h;
+  const { env, say, groundAt, findSpot, isNight, driverPos, charHead } = h;
   const { scene, car, walls2d, pedestrians } = env;
 
   // ==================================================================================== u spacciaturi
   const zones = SPACCIA_ZONES.map(zn => { const [x, z] = env.proj(zn.lat, zn.lon); return { ...zn, x, z }; });
   const inZone = () => zones.find(zn => Math.hypot(car.x - zn.x, car.z - zn.z) < zn.r) || null;
   const sp = { phase: 'idle', stopT: 0, armed: true, cool: 8, id: -1, t: 0, from: null };
-  const headOf = id => () => { const i = pedestrians.info(id); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: groundAt(car.x, car.z) + 2.4, z: car.z }; };
   function endSpaccia() { if (sp.id >= 0) pedestrians.remove(sp.id); sp.id = -1; sp.phase = 'idle'; sp.cool = 75; sp.stopT = 0; }
   function leave() {
     sp.phase = 'leave'; sp.t = 0;
@@ -46,8 +45,8 @@ export function createNightLife(h) {
       pedestrians.face(id, car.x, car.z);
       pedestrians.walkTo(id, tx, tz, 1.8, () => {
         sp.phase = 'talk'; sp.t = 0; pedestrians.face(id, car.x, car.z);
-        say(SPACCIA.hail, headOf(id), 0);                                       // the owner's line, as written
-        say(pick(SPACCIA.driver), driverPos, 2.2);
+        say(SPACCIA.hail, charHead(id), 0);                                     // the owner's line, as written
+        say(randomChoice(SPACCIA.driver), driverPos, 2.2);
       });
       return;
     }
@@ -71,7 +70,7 @@ export function createNightLife(h) {
   };
   let texPlain = null, texHeart = null;
   const sites = [];
-  if (worldOn()) for (const o of APPARTATI.sites) { const [x, z] = env.proj(o.lat, o.lon); sites.push({ o, x, z, built: false, near: false }); }
+  for (const o of APPARTATI.sites) { const [x, z] = env.proj(o.lat, o.lon); sites.push({ o, x, z, built: false, near: false }); }
 
   function buildCar(s) {
     texPlain = texPlain || fogTex(false); texHeart = texHeart || fogTex(true);
@@ -114,8 +113,8 @@ export function createNightLife(h) {
   function disturb(s) {
     s.state = 'angry'; s.at = 0; s.cd = 40; s.horn = false;
     const head = () => ({ x: s.x, y: s.gy + 2.1, z: s.z });
-    say(pick(APPARTATI.yell), head, 0.35);
-    if (Math.random() < 0.6) say(pick(APPARTATI.yell), head, 2.6);
+    say(randomChoice(APPARTATI.yell), head, 0.35);
+    if (Math.random() < 0.6) say(randomChoice(APPARTATI.yell), head, 2.6);
   }
   function updateAppartati(dt) {
     if (!sites.length) return;

@@ -8,29 +8,20 @@
 // two statue niches and four columns, a triangular pediment with a round coat of arms, a scroll ramp each side; colour a warm golden sandstone.
 // Not verified and not drawn: which wing carries the bell gable (the left one seen from the piazza is assumed), the carved ornament, the festive iron arch, the exact roof of the nave (a low tiled gable is assumed), the flying arches of the sides.
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, archBay, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable } from './lmc-kit.js';
+import { PI, bx, cyl, lathe, sphere, panel, extrude, cappedPrism, archBay, begin, end, defMat, mul, tr, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, clipFacadeFront } from './lmc-kit.js';
+import { createFacadePainter } from './architecture/facade-painter.js';
+import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
+import { FP } from './landmark-footprints.js';
 
-const ST = { id: 'w49786082', p: [974.3, -16, 1019.9, -41.5, 1035.1, -13.1, 989.7, 12.3] };
+const ST = FP.osmW49786082;
 const O = [1027.5, -27.3], N = [0.882, -0.472];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-function clipFront(pts, zmax) {   // the footprint cut off in front of z = zmax (Sutherland-Hodgman, keeping z <= zmax)
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 const FW = 32.2, BW = 22.4, BH = 21.8, WZ = -2.4, WH = 12.6, EAVE = 12.4, NAVE_TOP = 17.6, NW = 9.8, NZ0 = -50, NZ1 = -3;
 const GOLD = '#cfae78', CREAM = '#e4d3ae', DARKGLASS = '#2a2f38';
 
 function paintBlock(g, w, h) {   // the projecting centre, 22.4 m wide, 21.8 m tall (to the crest of the pediment)
-  const sx = w / BW, sy = h / BH, X = x => (x + BW / 2) * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const circ = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(X(x), Y(y), r * sx, 0, 2 * PI); g.fill(); };
+  const { X, Y, sx, sy, R, arch, circ } = createFacadePainter(g, w, h, BW, BH, { originX: -BW / 2 });
   paintAshlar(g, w, h, BW, BH, 0.6, 1.5, '#c8a468', '#a07f4c', 6101, 1.0, 0.05);
   for (let i = 0; i < 5; i++) { const cx = X(-8 + i * 4), cy = Y(4 + (i % 3) * 6), gr = g.createRadialGradient(cx, cy, 0, cx, cy, 4.5 * sx); gr.addColorStop(0, 'rgba(140,100,60,0.16)'); gr.addColorStop(1, 'rgba(140,100,60,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
   R(-BW / 2, 0, BW / 2, 1.2, '#b79a68');                                                       // plinth
@@ -62,8 +53,7 @@ function paintBlock(g, w, h) {   // the projecting centre, 22.4 m wide, 21.8 m t
   const gb = g.createLinearGradient(0, Y(0), 0, Y(3)); gb.addColorStop(0, 'rgba(30,22,12,0.3)'); gb.addColorStop(1, 'rgba(30,22,12,0)'); g.fillStyle = gb; g.fillRect(0, Y(3), w, 3 * sy);
 }
 function paintWing(g, w, h) {   // a lower wing of the front, 4.9 m wide, WH metres tall: plaster, a window, a cornice
-  const sx = w / 4.9, sy = h / WH, X = x => x * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
+  const { R } = createFacadePainter(g, w, h, 4.9, WH);
   paintAshlar(g, w, h, 4.9, WH, 0.6, 1.5, '#d9c49a', '#b69d70', 6111, 1.0, 0.05);
   noiseDots(g, w, h, w * h / 120, 2, 6114, ['rgba(120,90,60,0.07)', 'rgba(255,245,220,0.06)']);
   R(0, 0, 4.9, 1.0, '#b79a68'); R(0, 0, 0.5, WH, 'rgba(255,245,220,0.2)'); R(4.4, 0, 4.9, WH, 'rgba(60,40,20,0.14)');
@@ -72,19 +62,6 @@ function paintWing(g, w, h) {   // a lower wing of the front, 4.9 m wide, WH met
   R(0, WH - 0.9, 4.9, WH, '#e4d3ae'); R(0, WH - 1.3, 4.9, WH - 0.9, 'rgba(40,25,10,0.3)');
   streaks(g, w, h, 8, 6115, 0.1, 80, '70,50,30');
 }
-function paintWall(g, w, h, hm, win, seed) {   // a side bay, 4.5 m wide
-  const sx = w / 4.5, sy = h / hm, X = x => x * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  paintAshlar(g, w, h, 4.5, hm, 0.6, 1.5, '#cdb487', '#a88f62', seed, 1.0, 0.06);
-  noiseDots(g, w, h, w * h / 120, 2, seed + 3, ['rgba(120,90,60,0.08)', 'rgba(255,245,220,0.06)']);
-  R(0, 0, 0.5, hm, 'rgba(255,245,220,0.18)'); R(4.0, 0, 4.5, hm, 'rgba(60,40,20,0.15)');
-  if (win) { arch(2.25, hm - 5.6, hm - 1.2, 1.7, '#e0cfa6'); arch(2.25, hm - 5.3, hm - 1.4, 1.2, '#2a2f38'); }
-  else { R(0, 0, 4.5, 1.0, '#b79a68'); arch(2.25, 5.6, 9.4, 1.3, '#d9c79c'); arch(2.25, 5.8, 9.2, 0.9, '#2a2f38'); }
-  R(0, hm - 0.7, 4.5, hm, '#e0cfa6'); R(0, hm - 1.1, 4.5, hm - 0.7, 'rgba(40,25,10,0.3)');
-  streaks(g, w, h, 8, seed + 5, 0.1, 80, '70,50,30');
-}
-
 function buildSantaTeresa() {
   initShared();
   const pts = pairsOf(ST.p), gr = groundRange(pts), W = toWorld;
@@ -92,12 +69,11 @@ function buildSantaTeresa() {
   const F = frame(O[0], y0, O[1], N[0], N[1]), at = (x, y, z) => mul(F, tr(x, y, z));
   defMat('stBlock', 512, 512, [BW, BH], paintBlock);
   defMat('stWing', 128, 256, [4.9, WH], paintWing);
-  defMat('stWall', 128, 256, [4.5, EAVE], (g, w, h) => paintWall(g, w, h, EAVE, false, 6121));
-  defMat('stNave', 128, 256, [4.5, NAVE_TOP - EAVE], (g, w, h) => paintWall(g, w, h, NAVE_TOP - EAVE, true, 6131));
+  defMat('stWall', 128, 256, [4.5, EAVE], churchSideBayPainter('santa-teresa', 'body', EAVE, 6121));
+  defMat('stNave', 128, 256, [4.5, NAVE_TOP - EAVE], churchSideBayPainter('santa-teresa', 'nave', NAVE_TOP - EAVE, 6131));
   begin(y0);
-  const body = clipFront(pts, WZ - 0.1);
-  prism('stWall', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
-  prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#a79b84' });
+  const body = clipFacadeFront(pts, WZ - 0.1, toLocal, toWorld);
+  cappedPrism('stWall', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { roof: '#a79b84', uvo: [0, -y0 / EAVE] });
   bx('stNave', F, -NW, NW, EAVE, NAVE_TOP, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_TOP - EAVE)] });
   gable('tile', 'plaster', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ1 - NZ0, NAVE_TOP, 2.4, { ov: 0.35, c: '#b97a55', wc: '#cdb487' });
   // the wings: two lower faces either side of the centre, at the plane z = WZ, a cornice on top

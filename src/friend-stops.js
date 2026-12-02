@@ -4,55 +4,36 @@
 //                                for PRAY_S seconds: the wanted level and the neighbourhood's trouble are wiped ('pd-blessed', src/police.js), then a shared cooldown of COOL_S seconds
 //   "Cornetto i menzannuatti"    two cornetto kiosks (the kiosk of U Barettu in src/missions.js, buildKiosk), shuttered by day, open from CORNETTO_HOURS[0] to [1]: seller, a small queue of night people,
 //                                a glow, a pin on the minimap and a nitro treat while open
-// Where each one stands and where that comes from: src/friend-places.js and docs/friend-places.md. The lines (all drafts): assets/missions/lines.js GANCI, PREGHIERA, CORNETTO.
+// Where each one stands and where that comes from: assets/missions/friend-places.json and docs/friend-places.md. The lines (all drafts): assets/missions/lines.json GANCI, PREGHIERA, CORNETTO.
 // Each kind of stop registers KIND[kind] = { build(s), update(s, dt) } below. A stop is built when the lapa comes within BUILD_R of it (they are all in the whole-city tiles); the pins are there from the
 // start. createFriendStops(h) -> { update(dt), stops, debug }
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GANCI } from '../assets/missions/lines.js';
-import { GANCI_SITES } from './friend-places.js';
-import { PREGHIERA } from '../assets/missions/lines.js';
-import { SANTUZZA, COOL_S, PRAY_S, CARRO } from './friend-places.js';
+import { createSolidBatch as Bin, vendorMaterial } from './food-vendors.js';
 import { trouble } from './danger.js';
-import { CORNETTO } from '../assets/missions/lines.js';
-import { CORNETTO_HOURS, CORNETTI } from './friend-places.js';
+import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
+import friendPlacesData from '../assets/missions/friend-places.json' with { type: 'json' };
+
+const { GANCI, PREGHIERA, CORNETTO } = missionLinesData;
+const { GANCI_SITES, SANTUZZA, COOL_S, PRAY_S, CARRO, CORNETTO_HOURS, CORNETTI } = friendPlacesData;
+
+
 
 const BUILD_R = 420;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[(Math.random() * a.length) | 0];
 
 export function createFriendStops(h) {
-  const { env, scene, car, game, pedestrians, walls2d, groundAt, hud, toast, burst, T, say, busy, speed, driverPos, makeBeacon, addMarker, dropMarker, buildKiosk, nitroTreat, std, glowTex } = h;
+  const { env, scene, car, game, pedestrians, walls2d, groundAt, hud, toast, burst, T, say, busy, speed, driverPos, makeBeacon, addMarker, dropMarker, buildKiosk, nitroTreat, std, glowTex, vendorArt } = h;
   const stops = [], KIND = {};
   const nightK = () => (game.time && Number.isFinite(game.time.night) ? game.time.night : 0);
   const headAt = s => () => ({ x: s.x, y: s.gy + 0.4, z: s.z });
   const ownMat = (c, r = 0.85, extra) => std(c, r, extra);
 
-  // ---------------------------------------------------------------------------------------------------- small drawing kit: boxes, cylinders and spheres merged per material
-  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
-  function Bin() {
-    const by = new Map();
-    const add = (mat, g, x, y, z, o = {}) => {   // g is always a geometry made for this one piece (box, cyl, sph below), so it is moved in place: copying it first was most of what building a stop cost (a frame of 130 to 146 ms on four phones when the carro came into range)
-      _e.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'); _q.setFromEuler(_e);
-      _m.compose(_p.set(x, y, z), _q, _s.set(o.sx ?? 1, o.sy ?? 1, o.sz ?? 1)); g.applyMatrix4(_m);
-      let l = by.get(mat); if (!l) by.set(mat, l = []); l.push(g);
-    };
-    return {
-      box: (mat, w, hh, d, x, y, z, o) => add(mat, new THREE.BoxGeometry(w, hh, d), x, y, z, o),   // y: the centre
-      cyl: (mat, rt, rb, hh, x, y, z, o, seg = 10) => add(mat, new THREE.CylinderGeometry(rt, rb, hh, seg), x, y, z, o),
-      sph: (mat, r, x, y, z, o, seg = 8) => add(mat, new THREE.SphereGeometry(r, seg, Math.max(5, seg - 2)), x, y, z, o),
-      build(parent, shadow = true) {
-        for (const [mat, l] of by) { const m = new THREE.Mesh(mergeGeometries(l, false), mat); m.castShadow = shadow && !mat.transparent; m.receiveShadow = true; parent.add(m); for (const g of l) g.dispose(); }
-        by.clear();
-      },
-    };
-  }
-  const plane = (w, hh, mat, x, y, z, ry, parent) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), mat); m.position.set(x, y, z); m.rotation.y = ry; parent.add(m); return m; };
-  const canvasTex = (w, hh, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = hh; draw(cv.getContext('2d'), w, hh); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const paint = id => vendorMaterial(vendorArt.storefront.materials[id]);
   const M = {
-    cream: ownMat('#efe2c4'), ivory: ownMat('#f1e8d2', 0.8), marble: ownMat('#f4f0e6', 0.6), red: ownMat('#9e2a26', 0.8), wood: ownMat('#6e4a2a', 0.9), dark: ownMat('#2a2420', 0.95), stone: ownMat('#c3b8a0', 0.95),
-    gold: ownMat('#d4a73c', 0.45, { metalness: 0.5 }), rose: ownMat('#e0668f', 0.8), rose2: ownMat('#f3b6c9', 0.8), leaf: ownMat('#4f7a3a', 0.9), fry: ownMat('#d9a54a', 0.7), candle: ownMat('#f6efe0', 0.8),
-    glass: new THREE.MeshStandardMaterial({ color: '#dbeef2', roughness: 0.1, transparent: true, opacity: 0.4 }), lamp: new THREE.MeshBasicMaterial({ color: 0xffe2a8 }), iron: ownMat('#26282b', 0.7, { metalness: 0.4 }),
+    cream: paint('cream'), ivory: ownMat('#f1e8d2', 0.8), marble: paint('marble'), red: paint('red'), wood: paint('wood'), dark: ownMat('#2a2420', 0.95), stone: ownMat('#c3b8a0', 0.95),
+    gold: ownMat('#d4a73c', 0.45, { metalness: 0.5 }), rose: ownMat('#e0668f', 0.8), rose2: paint('rose2'), leaf: ownMat('#4f7a3a', 0.9), fry: paint('fry'), candle: ownMat('#f6efe0', 0.8),
+    glass: paint('glass'), lamp: paint('lamp'), iron: paint('iron'),
     rosePink: ownMat('#c9507a', 0.8), pot: ownMat('#a8603a', 0.9),
   };
   const glowMat = (c0, op) => new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: op, fog: false, color: c0 });
@@ -78,31 +59,17 @@ export function createFriendStops(h) {
   }
 
   // ---------------------------------------------------------------------------------------------------- Ganci: a shopfront on the kerb with a sign
-  const signTex = (a, b) => canvasTex(512, 160, (g, w, hh) => {
-    g.fillStyle = '#f3ead2'; g.fillRect(0, 0, w, hh); g.strokeStyle = '#8c1f22'; g.lineWidth = 10; g.strokeRect(8, 8, w - 16, hh - 16);
-    g.fillStyle = '#8c1f22'; g.textAlign = 'center'; g.textBaseline = 'middle'; let fs = 104; g.font = `700 ${fs}px "Arial Narrow", Impact, sans-serif`; while (g.measureText(a).width > w - 60 && fs > 40) { fs -= 4; g.font = `700 ${fs}px "Arial Narrow", Impact, sans-serif`; }
-    g.fillText(a, w / 2, b ? 66 : 82); if (b) { g.fillStyle = '#2f6b49'; g.font = '700 34px "Arial Narrow", Impact, sans-serif'; g.fillText(b, w / 2, 124); }
-  });
-  function buildGanci(s) {
-    const o = s.o, g = place(s), B = Bin(), sign = new THREE.MeshBasicMaterial({ map: signTex(o.sign, o.sub), toneMapped: false, side: THREE.DoubleSide });
-    B.box(M.cream, 0.14, 3.0, 3.6, -1.1, 1.5, 0); B.box(M.red, 0.16, 0.9, 3.6, -1.09, 0.45, 0);                    // the shop front behind the counter, with a dark red plinth
-    B.box(M.wood, 0.9, 1.0, 3.2, 0.25, 0.5, 0); B.box(M.marble, 1.0, 0.06, 3.3, 0.28, 1.03, 0);                       // counter
-    B.box(M.glass, 0.7, 0.42, 2.9, 0.1, 1.3, 0);                                                                       // the glass case on it, and the pezzi in it
-    for (let i = 0; i < 9; i++) B.box(i % 3 ? M.fry : M.rose2, 0.28, 0.12, 0.26, 0.1, 1.15, -1.25 + i * 0.31, { ry: 0.3 * (i % 2 ? 1 : -1) });
-    B.box(M.cream, 2.9, 0.1, 3.6, 0.4, 2.62, 0);                                                                       // flat awning over the counter, red and cream valance in front
-    for (let i = 0; i < 9; i++) B.box(i % 2 ? M.cream : M.red, 0.06, 0.34, 0.4, 1.84, 2.42, -1.6 + i * 0.4);
-    B.box(M.lamp, 0.08, 0.05, 3.2, 1.7, 2.3, 0);                                                                       // a strip lamp under the awning (a basic material: it glows)
-    B.cyl(M.iron, 0.04, 0.04, 3.6, 1.9, 1.8, 1.85, {});                                                                // the pole of the blade sign
-    B.build(g);
-    plane(3.0, 0.66, sign, 1.88, 2.9, 0, Math.PI / 2, g);                                                              // the sign over the awning, facing the road
-    plane(0.95, 0.95, sign, 1.9, 3.35, 1.86, 0, g); plane(0.95, 0.95, sign, 1.9, 3.35, 1.84, Math.PI, g);          // a blade sign on the corner, seen from along the street (one board each way, so the letters never read backwards)
-    addGlow(g, 1.2, 1.5, 0, 4.2, 2.4, 0.18, 0.9, 0xffd9a0);
-    const [vsx, vsz] = s.wl(-0.55, 0); s.cid = pedestrians.spawnScripted('vendor', vsx, vsz);
+  function placeStorefront(s) {
+    const g = place(s), { footprint, light, seller, interaction } = vendorArt.storefront;
+    vendorArt.buildStorefront(g, s.o.sign, s.o.sub, M);
+    addGlow(g, ...light.at, ...light.size, ...light.opacity, light.color);
+    const [vsx, vsz] = s.wl(...seller); s.cid = pedestrians.spawnScripted('vendor', vsx, vsz);
     if (s.cid >= 0) { pedestrians.attachTo(s.cid, out => { out.x = vsx; out.y = s.gy; out.z = vsz; out.th = Math.atan2(s.vx0, s.vz0); }); }
-    wallBox(s.x, s.z, s.wl, [-1.2, 1.2], [-1.9, 1.9]);
-    stopRing(s, 4.2, '#ff7a3a');
+    const [x0, z0, x1, z1] = footprint;
+    wallBox(s.x, s.z, s.wl, [x0, x1], [z0, z1]);
+    stopRing(s, interaction.offset, interaction.color);
   }
-  KIND.ganci = { build: buildGanci, update: (s, dt) => vendorUpdate(s, dt, { pin: '#ff5a36', title: 'PEZZO NNI GANCI!', L: GANCI, hear: 40 }) };
+  KIND.ganci = { build: placeStorefront, update: (s, dt) => vendorUpdate(s, dt, { pin: '#ff5a36', title: 'PEZZO NNI GANCI!', L: GANCI, hear: 40 }) };
   for (const o of GANCI_SITES) stops.push(frame(o, 'ganci', { marker: addMarker(...env.proj(o.lat, o.lon), '#ff5a36', 5, 'triangle', 'ganci'), label: 'ganci:' + o.id }));
 
   // ---------------------------------------------------------------------------------------------------- a statue of Santa Rosalia: robe, head, a crown of roses, arms open with roses in the hands

@@ -11,7 +11,7 @@
 //   cloud.restore(text)   -> { ok: true } (reloads the page) | { ok: false, why: 'bad' | 'none' | 'net' } | { ok: false, why: 'ask', local, cloud, apply() } when this device has more progress
 //   cloud.remove()        deletes the server's copy and stops uploading from this device; cloud.enable() turns it back on
 // ?cloud=off keeps a page from uploading (tests); ?relay=ws://127.0.0.1:8799/r on a local page points it at a local relay.
-import { RELAY_URL } from './online/relay-url.js';
+import endpoints from '../assets/online/endpoints.json' with { type: 'json' };
 import { getLang } from './lang.js';
 
 const STORE = 'palermoDrive.cloud.v1';
@@ -24,7 +24,7 @@ export function createCloudSave() {
   const q = new URLSearchParams(location.search);
   const local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   const override = local ? q.get('relay') : null;
-  const wss = override && /^wss?:\/\/[\w.:-]+(\/[\w./-]*)?$/.test(override) ? override : RELAY_URL;
+  const wss = override && /^wss?:\/\/[\w.:-]+(\/[\w./-]*)?$/.test(override) ? override : endpoints.relay;
   const BASE = wss ? wss.replace(/^ws/, 'http').replace(/\/r$/, '') : '';
   const rd = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const wr = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };

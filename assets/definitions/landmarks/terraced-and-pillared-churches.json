@@ -1,0 +1,1352 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "landmark-church-san-nicolo-tolentino",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": ["landmark-footprints"],
+    "placement": {
+      "name": "Chiesa di San Nicolo da Tolentino",
+      "renderName": "Chiesa di San Nicolo da Tolentino",
+      "origin": [160, 205],
+      "radius": 50,
+      "skipIds": ["w49772131"]
+    },
+    "church": {
+      "key": "tn",
+      "facade": {
+        "painter": "san-nicolo-tolentino",
+        "width": 29.8,
+        "height": 21.6,
+        "texture": [384, 278],
+        "path": [
+          ["moveTo", -14.9, 0],
+          ["lineTo", 14.9, 0],
+          ["lineTo", 14.9, 12.4],
+          ["lineTo", 8.3, 12.4],
+          ["lineTo", 8.3, 14.3],
+          ["lineTo", 5.7, 14.3],
+          ["lineTo", 6.1000000000000005, 17.55],
+          ["lineTo", 0, 20.6],
+          ["lineTo", -6.1000000000000005, 17.55],
+          ["lineTo", -5.7, 14.3],
+          ["lineTo", -8.3, 14.3],
+          ["lineTo", -8.3, 12.4],
+          ["lineTo", -14.9, 12.4],
+          ["lineTo", -14.9, 0]
+        ]
+      },
+      "outline": "osmW49772131",
+      "origin": [134.4, 209.2],
+      "normal": [-0.986, 0.168],
+      "terrainSamples": [
+        [-12, 2],
+        [12, 2],
+        [0, 3]
+      ],
+      "eaves": 12.4,
+      "nave": {
+        "top": 17,
+        "bounds": [-5.7, 5.7, -1.5, -46],
+        "rise": 3.6
+      },
+      "wall": {
+        "style": "pilastered",
+        "base": "#dcb08c",
+        "trim": "#d9967a",
+        "highlight": "#e6b494"
+      },
+      "seed": 7121,
+      "ornaments": [
+        {"kind": "bounds", "material": "flat", "bounds": [-15.1, 15.1, 12.25, 12.55, -1.35, 0.5], "tint": "#e8b494", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.2, 6.2, 17.1, 17.4, -1.35, 0.5], "tint": "#e8b494", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.2, -3.4, 0.9, 10.700000000000001, -0.05, 0.3], "tint": "#e0a583", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-15.200000000000001, -13.4, 0.9, 10.700000000000001, -0.05, 0.22], "tint": "#e0a583", "noAo": true},
+        {
+          "kind": "sphere",
+          "material": "flat",
+          "radius": 0.4,
+          "segments": 6,
+          "at": [0, 0, 0],
+          "tint": "#e8b494",
+          "frame": [
+            ["translate", -3, 6.9, -0.4]
+          ]
+        },
+        {"kind": "bounds", "material": "flat", "bounds": [3.4, 5.2, 0.9, 10.700000000000001, -0.05, 0.3], "tint": "#e0a583", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [13.4, 15.200000000000001, 0.9, 10.700000000000001, -0.05, 0.22], "tint": "#e0a583", "noAo": true},
+        {
+          "kind": "sphere",
+          "material": "flat",
+          "radius": 0.4,
+          "segments": 6,
+          "at": [0, 0, 0],
+          "tint": "#e8b494",
+          "frame": [
+            ["translate", 3, 6.9, -0.4]
+          ]
+        },
+        {"kind": "bounds", "material": "stone", "bounds": [-2.2, 2.2, -0.2, 0.2, -0.05, 0.6], "tint": "#d9d1be"},
+        {"kind": "bounds", "material": "stone", "bounds": [-2, 2, 0.2, 0.4, -0.05, 0.3], "tint": "#d9d1be"},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.12, 0.12, 20.5, 22, -0.8, -0.55], "tint": "#3a3836", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.55, 0.55, 21.2, 21.35, -0.8, -0.55], "tint": "#3a3836", "noAo": true}
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-church-san-mattia-crociferi",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": ["landmark-footprints"],
+    "placement": {
+      "name": "Chiesa di San Mattia e Noviziato dei Crociferi",
+      "renderName": "Chiesa di San Mattia ai Crociferi",
+      "origin": [1014, -113],
+      "radius": 50,
+      "skipIds": ["w86882287"]
+    },
+    "church": {
+      "key": "mt",
+      "facade": {
+        "painter": "san-mattia-crociferi",
+        "width": 28.9,
+        "height": 21,
+        "texture": [384, 279],
+        "path": [
+          ["moveTo", -14.45, 0],
+          ["lineTo", 14.45, 0],
+          ["lineTo", 14.45, 17.6],
+          ["lineTo", 6, 17.6],
+          ["lineTo", 6, 17.15],
+          ["lineTo", -3.3000000000000003, 20.35],
+          ["lineTo", -14.45, 17.15],
+          ["lineTo", -14.45, 0]
+        ]
+      },
+      "outline": "osmW86882287",
+      "origin": [1032.15, -122.75],
+      "normal": [0.806, -0.592],
+      "terrainSamples": [
+        [-12, 2],
+        [12, 2],
+        [0, 3]
+      ],
+      "eaves": 15.5,
+      "nave": {
+        "top": 17,
+        "bounds": [-11.2, 2.8, -1.5, -24],
+        "rise": 3.3
+      },
+      "wall": {
+        "style": "pilastered",
+        "base": "#d6b98c",
+        "trim": "#a98a5a",
+        "highlight": "#c0a272"
+      },
+      "seed": 7221,
+      "ornaments": [
+        {"kind": "bounds", "material": "flat", "bounds": [-14.649999999999999, 6.2, 9.45, 9.75, -1.35, 0.55], "tint": "#cdb284", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-14.649999999999999, 6.2, 17, 17.3, -1.35, 0.5], "tint": "#cdb284", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [6, 14.649999999999999, 17.5, 17.900000000000002, -1.35, 0.4], "tint": "#cdb284", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-7.3, -5.8999999999999995, 0.8, 7.8999999999999995, -0.05, 0.28], "tint": "#c4a672", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-7.25, -5.949999999999999, 9.6, 16.1, -0.05, 0.22], "tint": "#c4a672", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-11.5, -10.100000000000001, 0.8, 7.8999999999999995, -0.05, 0.28], "tint": "#c4a672", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-11.450000000000001, -10.15, 9.6, 16.1, -0.05, 0.22], "tint": "#c4a672", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.5, -1.1000000000000003, 0.8, 7.8999999999999995, -0.05, 0.28], "tint": "#c4a672", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.45, -1.1500000000000004, 9.6, 16.1, -0.05, 0.22], "tint": "#c4a672", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [1.6999999999999995, 3.0999999999999996, 0.8, 7.8999999999999995, -0.05, 0.28], "tint": "#c4a672", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [1.7499999999999996, 3.0499999999999994, 9.6, 16.1, -0.05, 0.22], "tint": "#c4a672", "noAo": true},
+        {"kind": "bounds", "material": "stone", "bounds": [-6.300000000000001, -2.1, -0.2, 0.2, -0.05, 0.6], "tint": "#c9b88e"},
+        {"kind": "bounds", "material": "stone", "bounds": [-6.1, -2.3000000000000003, 0.2, 0.4, -0.05, 0.3], "tint": "#c9b88e"},
+        {
+          "kind": "sphere",
+          "material": "flat",
+          "radius": 0.45,
+          "segments": 6,
+          "at": [0, 0, 0],
+          "tint": "#cdb284",
+          "frame": [
+            ["translate", -14.149999999999999, 17.7, -0.3]
+          ]
+        },
+        {
+          "kind": "sphere",
+          "material": "flat",
+          "radius": 0.45,
+          "segments": 6,
+          "at": [0, 0, 0],
+          "tint": "#cdb284",
+          "frame": [
+            ["translate", 5.7, 17.7, -0.3]
+          ]
+        },
+        {
+          "kind": "sphere",
+          "material": "flat",
+          "radius": 0.4,
+          "segments": 6,
+          "at": [0, 0, 0],
+          "tint": "#cdb284",
+          "frame": [
+            ["translate", -3.3000000000000003, 20.6, -0.3]
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-church-sant-antonio-abate",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": ["landmark-footprints"],
+    "placement": {
+      "name": "Chiesa di Sant'Antonio abate",
+      "renderName": "Chiesa di Sant'Antonio abate",
+      "origin": [208, -152],
+      "radius": 40,
+      "skipIds": ["w49864836", "w279883860"]
+    },
+    "church": {
+      "key": "an",
+      "facade": {
+        "painter": "sant-antonio-abate",
+        "width": 18.9,
+        "height": 13,
+        "texture": [384, 264],
+        "path": [
+          ["moveTo", -9.45, 0],
+          ["lineTo", 9.45, 0],
+          ["lineTo", 9.45, 12.6],
+          ["lineTo", 7.9, 12.6],
+          ["lineTo", 7.9, 12.4],
+          ["lineTo", 3.75, 12.4],
+          ["lineTo", 3.75, 12.6],
+          ["lineTo", 2.45, 12.6],
+          ["lineTo", 2.45, 12.4],
+          ["lineTo", -2.45, 12.4],
+          ["lineTo", -2.45, 12.6],
+          ["lineTo", -3.75, 12.6],
+          ["lineTo", -3.75, 12.4],
+          ["lineTo", -7.9, 12.4],
+          ["lineTo", -7.9, 12.6],
+          ["lineTo", -9.45, 12.6],
+          ["lineTo", -9.45, 0]
+        ]
+      },
+      "outline": "osmW49864836",
+      "origin": [200.25, -150.15],
+      "normal": [-0.927, 0.376],
+      "terrainSamples": [
+        [-8, 2],
+        [8, 2],
+        [0, 3]
+      ],
+      "eaves": 14.8,
+      "wall": {
+        "style": "pilastered",
+        "base": "#c9b08a",
+        "trim": "#a98d66",
+        "highlight": "#d8c298"
+      },
+      "sidePainter": "antonio-side",
+      "terrace": {
+        "setback": 2.6,
+        "lift": 3.4,
+        "railing": "antonio-rail"
+      },
+      "seed": 7321,
+      "ornaments": [
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.55, 0.55, 0, 6.1, -0.1, 0.16],
+          "tint": "#c6ab7c",
+          "noAo": true,
+          "frame": [
+            ["translate", -8.55, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.5, 0.5, 6.75, 11.05, -0.1, 0.13],
+          "tint": "#c6ab7c",
+          "noAo": true,
+          "frame": [
+            ["translate", -8.55, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.29, 0.29, 1.25, 5.75, -0.1, 0.19],
+          "tint": "#e0cba2",
+          "noAo": true,
+          "frame": [
+            ["translate", -8.55, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.29, 0.29, 7.1, 10.75, -0.1, 0.16],
+          "tint": "#e0cba2",
+          "noAo": true,
+          "frame": [
+            ["translate", -8.55, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.75, 0.75, 0, 0.9, -0.1, 0.34],
+          "tint": "#bea274",
+          "noAo": true,
+          "frame": [
+            ["translate", -8.55, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.55, 0.55, 0, 6.1, -0.1, 0.16],
+          "tint": "#c6ab7c",
+          "noAo": true,
+          "frame": [
+            ["translate", -3.1, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.5, 0.5, 6.75, 11.05, -0.1, 0.13],
+          "tint": "#c6ab7c",
+          "noAo": true,
+          "frame": [
+            ["translate", -3.1, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.29, 0.29, 1.25, 5.75, -0.1, 0.19],
+          "tint": "#e0cba2",
+          "noAo": true,
+          "frame": [
+            ["translate", -3.1, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.29, 0.29, 7.1, 10.75, -0.1, 0.16],
+          "tint": "#e0cba2",
+          "noAo": true,
+          "frame": [
+            ["translate", -3.1, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.75, 0.75, 0, 0.9, -0.1, 0.34],
+          "tint": "#bea274",
+          "noAo": true,
+          "frame": [
+            ["translate", -3.1, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.55, 0.55, 0, 6.1, -0.1, 0.16],
+          "tint": "#c6ab7c",
+          "noAo": true,
+          "frame": [
+            ["translate", 3.1, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.5, 0.5, 6.75, 11.05, -0.1, 0.13],
+          "tint": "#c6ab7c",
+          "noAo": true,
+          "frame": [
+            ["translate", 3.1, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.29, 0.29, 1.25, 5.75, -0.1, 0.19],
+          "tint": "#e0cba2",
+          "noAo": true,
+          "frame": [
+            ["translate", 3.1, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.29, 0.29, 7.1, 10.75, -0.1, 0.16],
+          "tint": "#e0cba2",
+          "noAo": true,
+          "frame": [
+            ["translate", 3.1, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.75, 0.75, 0, 0.9, -0.1, 0.34],
+          "tint": "#bea274",
+          "noAo": true,
+          "frame": [
+            ["translate", 3.1, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.55, 0.55, 0, 6.1, -0.1, 0.16],
+          "tint": "#c6ab7c",
+          "noAo": true,
+          "frame": [
+            ["translate", 8.55, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.5, 0.5, 6.75, 11.05, -0.1, 0.13],
+          "tint": "#c6ab7c",
+          "noAo": true,
+          "frame": [
+            ["translate", 8.55, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.29, 0.29, 1.25, 5.75, -0.1, 0.19],
+          "tint": "#e0cba2",
+          "noAo": true,
+          "frame": [
+            ["translate", 8.55, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.29, 0.29, 7.1, 10.75, -0.1, 0.16],
+          "tint": "#e0cba2",
+          "noAo": true,
+          "frame": [
+            ["translate", 8.55, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.75, 0.75, 0, 0.9, -0.1, 0.34],
+          "tint": "#bea274",
+          "noAo": true,
+          "frame": [
+            ["translate", 8.55, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-9.469999999999999, 9.469999999999999, 6.25, 6.7, -1.2, 0.38],
+          "tint": "#d8c298",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-9.469999999999999, 9.469999999999999, 11.15, 11.620000000000001, -1.2, 0.45],
+          "tint": "#d8c298",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.68, 0.68, 12.48, 12.719999999999999, -1.3, 0.12],
+          "tint": "#d8c298",
+          "noAo": true,
+          "frame": [
+            ["translate", -8.55, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.68, 0.68, 12.48, 12.719999999999999, -1.3, 0.12],
+          "tint": "#d8c298",
+          "noAo": true,
+          "frame": [
+            ["translate", -3.1, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.68, 0.68, 12.48, 12.719999999999999, -1.3, 0.12],
+          "tint": "#d8c298",
+          "noAo": true,
+          "frame": [
+            ["translate", 3.1, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.68, 0.68, 12.48, 12.719999999999999, -1.3, 0.12],
+          "tint": "#d8c298",
+          "noAo": true,
+          "frame": [
+            ["translate", 8.55, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -2.165, 3.178],
+            ["lineTo", -2.165, 3.178],
+            ["quadraticCurveTo", -2.165, 4.83836, 0, 5.856],
+            ["quadraticCurveTo", 2.165, 4.83836, 2.165, 3.178],
+            ["lineTo", 1.925, 3.178],
+            ["quadraticCurveTo", 1.925, 4.630039999999999, 0, 5.52],
+            ["quadraticCurveTo", -1.925, 4.630039999999999, -1.925, 3.178],
+            ["lineTo", -2.165, 3.178]
+          ],
+          "depth": 0.2,
+          "tint": "#d8c298",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 3.4, -2.62]
+          ],
+          "curveSegments": 5
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-2.1799999999999997, -1.92, 0, 3.178, -0.1, 0.17],
+          "tint": "#e0cba2",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [1.92, 2.1799999999999997, 0, 3.178, -0.1, 0.17],
+          "tint": "#e0cba2",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -1.715, 3.0360000000000005],
+            ["lineTo", -1.715, 3.0360000000000005],
+            ["quadraticCurveTo", -1.715, 4.3504000000000005, 0, 5.156000000000001],
+            ["quadraticCurveTo", 1.715, 4.3504000000000005, 1.715, 3.0360000000000005],
+            ["lineTo", 1.475, 3.0360000000000005],
+            ["quadraticCurveTo", 1.475, 4.14208, 0, 4.82],
+            ["quadraticCurveTo", -1.475, 4.14208, -1.475, 3.0360000000000005],
+            ["lineTo", -1.715, 3.0360000000000005]
+          ],
+          "depth": 0.2,
+          "tint": "#d8c298",
+          "noAo": true,
+          "frame": [
+            ["translate", -6.2, 3.4, -2.62]
+          ],
+          "curveSegments": 5
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-1.73, -1.4700000000000002, 0, 3.0360000000000005, -0.1, 0.17],
+          "tint": "#e0cba2",
+          "noAo": true,
+          "frame": [
+            ["translate", -6.2, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [1.4700000000000002, 1.73, 0, 3.0360000000000005, -0.1, 0.17],
+          "tint": "#e0cba2",
+          "noAo": true,
+          "frame": [
+            ["translate", -6.2, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -1.715, 3.0360000000000005],
+            ["lineTo", -1.715, 3.0360000000000005],
+            ["quadraticCurveTo", -1.715, 4.3504000000000005, 0, 5.156000000000001],
+            ["quadraticCurveTo", 1.715, 4.3504000000000005, 1.715, 3.0360000000000005],
+            ["lineTo", 1.475, 3.0360000000000005],
+            ["quadraticCurveTo", 1.475, 4.14208, 0, 4.82],
+            ["quadraticCurveTo", -1.475, 4.14208, -1.475, 3.0360000000000005],
+            ["lineTo", -1.715, 3.0360000000000005]
+          ],
+          "depth": 0.2,
+          "tint": "#d8c298",
+          "noAo": true,
+          "frame": [
+            ["translate", 6.2, 3.4, -2.62]
+          ],
+          "curveSegments": 5
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-1.73, -1.4700000000000002, 0, 3.0360000000000005, -0.1, 0.17],
+          "tint": "#e0cba2",
+          "noAo": true,
+          "frame": [
+            ["translate", 6.2, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [1.4700000000000002, 1.73, 0, 3.0360000000000005, -0.1, 0.17],
+          "tint": "#e0cba2",
+          "noAo": true,
+          "frame": [
+            ["translate", 6.2, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -1.2, 8.950000000000001],
+            ["lineTo", -1.2, 8.950000000000001],
+            ["quadraticCurveTo", -1.2, 9.8242, 0, 10.36],
+            ["quadraticCurveTo", 1.2, 9.8242, 1.2, 8.950000000000001],
+            ["lineTo", 1, 8.950000000000001],
+            ["quadraticCurveTo", 1, 9.6506, 0, 10.08],
+            ["quadraticCurveTo", -1, 9.6506, -1, 8.950000000000001],
+            ["lineTo", -1.2, 8.950000000000001]
+          ],
+          "depth": 0.17,
+          "tint": "#d8c298",
+          "noAo": true,
+          "frame": [
+            ["translate", -5.8, 3.4, -2.62]
+          ],
+          "curveSegments": 5
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-1.275, 1.275, 6.8, 7, -0.1, 0.24],
+          "tint": "#d8c298",
+          "noAo": true,
+          "frame": [
+            ["translate", -5.8, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -1.2, 8.950000000000001],
+            ["lineTo", -1.2, 8.950000000000001],
+            ["quadraticCurveTo", -1.2, 9.8242, 0, 10.36],
+            ["quadraticCurveTo", 1.2, 9.8242, 1.2, 8.950000000000001],
+            ["lineTo", 1, 8.950000000000001],
+            ["quadraticCurveTo", 1, 9.6506, 0, 10.08],
+            ["quadraticCurveTo", -1, 9.6506, -1, 8.950000000000001],
+            ["lineTo", -1.2, 8.950000000000001]
+          ],
+          "depth": 0.17,
+          "tint": "#d8c298",
+          "noAo": true,
+          "frame": [
+            ["translate", 5.8, 3.4, -2.62]
+          ],
+          "curveSegments": 5
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-1.275, 1.275, 6.8, 7, -0.1, 0.24],
+          "tint": "#d8c298",
+          "noAo": true,
+          "frame": [
+            ["translate", 5.8, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 1.2, 0, 6.283185307179586, false]
+          ],
+          "holes": [
+            [
+              ["absarc", 0, 0, 0.94, 0, 6.283185307179586, true]
+            ]
+          ],
+          "depth": 0.18,
+          "tint": "#d8c298",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 11.85, -2.62]
+          ],
+          "curveSegments": 10
+        },
+        {
+          "kind": "statue",
+          "material": "flat",
+          "height": 0.85,
+          "at": [0, 0, 0],
+          "tint": "#e6e0d0",
+          "frame": [
+            ["translate", 0, 10.1, -2.4]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.55, 0.55, 0, 1.75, -0.05, 0.95],
+          "tint": "#cbb890",
+          "frame": [
+            ["translate", -3.15, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.66, 0.66, 1.75, 1.95, -0.05, 1.05],
+          "tint": "#ddcca8",
+          "frame": [
+            ["translate", -3.15, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "statue",
+          "material": "flat",
+          "height": 2,
+          "at": [0, 0, 0],
+          "tint": "#ece6d6",
+          "frame": [
+            ["translate", -3.15, 5.35, -2.1]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.55, 0.55, 0, 1.75, -0.05, 0.95],
+          "tint": "#cbb890",
+          "frame": [
+            ["translate", 3.15, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.66, 0.66, 1.75, 1.95, -0.05, 1.05],
+          "tint": "#ddcca8",
+          "frame": [
+            ["translate", 3.15, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "statue",
+          "material": "flat",
+          "height": 2,
+          "at": [0, 0, 0],
+          "tint": "#ece6d6",
+          "frame": [
+            ["translate", 3.15, 5.35, -2.1]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.45, 0.45, 12.4, 13.049999999999999, -0.75, -0.15],
+          "tint": "#d8c298",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.09, 0.09, 13.049999999999999, 14.35, -0.5, -0.34],
+          "tint": "#eee8da",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 3.4, -2.6]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-0.48, 0.48, 13.75, 13.93, -0.5, -0.34],
+          "tint": "#eee8da",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 3.4, -2.6]
+          ]
+        },
+        {"kind": "bounds", "material": "tufa", "bounds": [-9.45, 9.45, -1.2, 3.15, -2.8000000000000003, -0.42], "tint": "#a4967e"},
+        {"kind": "bounds", "material": "flat", "bounds": [-9.45, 9.45, 3.15, 3.44, -2.8000000000000003, -0.08], "tint": "#bdb096"},
+        {
+          "kind": "panel",
+          "material": "anRail",
+          "size": [18.9, 1.05],
+          "tint": "#d6ccb8",
+          "frame": [
+            ["translate", 0, 3.44, -0.3]
+          ],
+          "uvScale": [18, 1]
+        },
+        {"kind": "bounds", "material": "flat", "bounds": [-9.45, -9.009999999999998, 3.44, 4.54, -0.46, -0.12], "tint": "#c0b49c", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.373333333333332, -5.933333333333333, 3.44, 4.54, -0.46, -0.12], "tint": "#c0b49c", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.2966666666666664, -2.856666666666666, 3.44, 4.54, -0.46, -0.12], "tint": "#c0b49c", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.22, 0.22, 3.44, 4.54, -0.46, -0.12], "tint": "#c0b49c", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [2.856666666666666, 3.2966666666666664, 3.44, 4.54, -0.46, -0.12], "tint": "#c0b49c", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [5.933333333333333, 6.373333333333332, 3.44, 4.54, -0.46, -0.12], "tint": "#c0b49c", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [9.009999999999998, 9.45, 3.44, 4.54, -0.46, -0.12], "tint": "#c0b49c", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-9.45, 9.45, 4.47, 4.6, -0.42, -0.18], "tint": "#c9bea6", "noAo": true},
+        {"kind": "bounds", "material": "dark", "bounds": [-7.75, -5.050000000000001, 0, 2.35, -0.5, -0.39], "tint": "#241c18", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-7.9, -4.9, 2.35, 2.77, -0.5, -0.28], "tint": "#8e2f28", "noAo": true},
+        {"kind": "bounds", "material": "dark", "bounds": [-4, -2.5999999999999996, 0, 2.35, -0.5, -0.39], "tint": "#241c18", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-4.15, -2.4499999999999997, 2.35, 2.77, -0.5, -0.28], "tint": "#8e2f28", "noAo": true},
+        {
+          "kind": "extrude",
+          "material": "dark",
+          "path": [
+            ["moveTo", -0.75, 0],
+            ["lineTo", 0.75, 0],
+            ["lineTo", 0.75, 1.75],
+            ["absarc", 0, 1.75, 0.75, 0, 3.141592653589793, false],
+            ["lineTo", -0.75, 0]
+          ],
+          "depth": 0.1,
+          "tint": "#2a201a",
+          "noAo": true,
+          "frame": [
+            ["translate", 1.2, 0, -0.47]
+          ],
+          "curveSegments": 6
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -0.9299999999999999, 1.7],
+            ["lineTo", -0.9299999999999999, 1.7],
+            ["quadraticCurveTo", -0.9299999999999999, 2.35224, 0, 2.752],
+            ["quadraticCurveTo", 0.9299999999999999, 2.35224, 0.9299999999999999, 1.7],
+            ["lineTo", 0.75, 1.7],
+            ["quadraticCurveTo", 0.75, 2.1959999999999997, 0, 2.5],
+            ["quadraticCurveTo", -0.75, 2.1959999999999997, -0.75, 1.7],
+            ["lineTo", -0.9299999999999999, 1.7]
+          ],
+          "depth": 0.12,
+          "tint": "#bfae8e",
+          "noAo": true,
+          "frame": [
+            ["translate", 1.2, 0, -0.43]
+          ],
+          "curveSegments": 5
+        },
+        {
+          "kind": "extrude",
+          "material": "tufa",
+          "path": [
+            ["moveTo", 3.4, -0.3],
+            ["lineTo", 9.399999999999999, -0.3],
+            ["lineTo", 9.399999999999999, 0.35],
+            ["lineTo", 3.4, 3.3],
+            ["lineTo", 3.4, -0.3]
+          ],
+          "depth": 0.36,
+          "tint": "#b2a48a",
+          "frame": [
+            ["translate", 0, 0, -0.43]
+          ]
+        },
+        {
+          "kind": "panel",
+          "material": "anRail",
+          "size": [6.685992820815767, 0.9],
+          "tint": "#d6ccb8",
+          "frame": [
+            ["translate", 6.3999999999999995, 1.825, -0.1],
+            ["roll", -0.4569587455471334],
+            ["translate", 0, 0.04, -0.02]
+          ],
+          "uvScale": [6.685992820815767, 1]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-3.3429964104078835, 3.3429964104078835, 0.9, 1.04, -0.1, 0.06],
+          "tint": "#c9bea6",
+          "noAo": true,
+          "frame": [
+            ["translate", 6.3999999999999995, 1.825, -0.1],
+            ["roll", -0.4569587455471334]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "flat",
+          "bounds": [-3.3429964104078835, 3.3429964104078835, -0.14, 0.06, -0.1, 0.08],
+          "tint": "#c0b49c",
+          "noAo": true,
+          "frame": [
+            ["translate", 6.3999999999999995, 1.825, -0.1],
+            ["roll", -0.4569587455471334]
+          ]
+        },
+        {"kind": "bounds", "material": "flat", "bounds": [3.36, 3.68, 3.191, 4.340999999999999, -0.16, -0.02], "tint": "#c0b49c", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [6.239999999999998, 6.559999999999999, 1.775, 2.925, -0.16, -0.02], "tint": "#c0b49c", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [9.119999999999997, 9.439999999999998, 0.35900000000000026, 1.5090000000000003, -0.16, -0.02], "tint": "#c0b49c", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-9.67, -9.17, 14.65, 15.350000000000001, -18.76, -3.9000000000000004], "tint": "#c9ad82", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [9.225, 9.725, 14.65, 15.350000000000001, -9.34, -3.9000000000000004], "tint": "#c9ad82", "noAo": true},
+        {"kind": "prism", "material": "tufa", "outline": [221.2, -148.4, 222.9, -144, 223.4, -142.8, 214.4, -140.8, 212.5, -144.8], "bottom": "terrain-foot", "top": 12.2, "tint": "#c6b494"},
+        {"kind": "prism", "material": "flat", "outline": [221.2, -148.4, 222.9, -144, 223.4, -142.8, 214.4, -140.8, 212.5, -144.8], "bottom": 12.2, "top": 12.35, "tint": "#a39a8c"},
+        {"kind": "bounds", "material": "tufa", "bounds": [9.62, 14.35, 12, 21.6, -14.6, -9.7], "tint": "#cabc9e"},
+        {"kind": "bounds", "material": "flat", "bounds": [9.479999999999999, 14.49, 14.6, 14.879999999999999, -14.74, -9.559999999999999], "tint": "#a89374", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [9.479999999999999, 14.49, 19.5, 19.78, -14.74, -9.559999999999999], "tint": "#a89374", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [9.479999999999999, 14.49, 21.5, 21.78, -14.74, -9.559999999999999], "tint": "#a89374", "noAo": true},
+        {"kind": "bounds", "material": "tufa", "bounds": [9.62, 11.069999999999999, 21.6, 26.8, -14.6, -13.15], "tint": "#cabc9e"},
+        {"kind": "bounds", "material": "flat", "bounds": [9.54, 11.149999999999999, 26.8, 27.1, -14.68, -13.07], "tint": "#a89374", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [10.02, 10.669999999999998, 27.1, 27.400000000000002, -14.2, -13.55], "tint": "#b7a184", "noAo": true},
+        {"kind": "bounds", "material": "tufa", "bounds": [9.62, 11.069999999999999, 21.6, 26.8, -11.149999999999999, -9.7], "tint": "#cabc9e"},
+        {"kind": "bounds", "material": "flat", "bounds": [9.54, 11.149999999999999, 26.8, 27.1, -11.229999999999999, -9.62], "tint": "#a89374", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [10.02, 10.669999999999998, 27.1, 27.400000000000002, -10.749999999999998, -10.1], "tint": "#b7a184", "noAo": true},
+        {"kind": "bounds", "material": "tufa", "bounds": [12.9, 14.35, 21.6, 26.8, -14.6, -13.15], "tint": "#cabc9e"},
+        {"kind": "bounds", "material": "flat", "bounds": [12.82, 14.43, 26.8, 27.1, -14.68, -13.07], "tint": "#a89374", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [13.3, 13.95, 27.1, 27.400000000000002, -14.2, -13.55], "tint": "#b7a184", "noAo": true},
+        {"kind": "bounds", "material": "tufa", "bounds": [12.9, 14.35, 21.6, 26.8, -11.149999999999999, -9.7], "tint": "#cabc9e"},
+        {"kind": "bounds", "material": "flat", "bounds": [12.82, 14.43, 26.8, 27.1, -11.229999999999999, -9.62], "tint": "#a89374", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [13.3, 13.95, 27.1, 27.400000000000002, -10.749999999999998, -10.1], "tint": "#b7a184", "noAo": true},
+        {"kind": "bounds", "material": "tufa", "bounds": [9.67, 14.299999999999999, 21.6, 22.6, -14.549999999999999, -9.75], "tint": "#bcae92"},
+        {"kind": "bounds", "material": "dark", "bounds": [10.92, 13.049999999999999, 26.1, 26.3, -13.98, -13.82], "tint": "#33291f", "noAo": true},
+        {"kind": "bounds", "material": "dark", "bounds": [10.92, 13.049999999999999, 26.1, 26.3, -10.479999999999999, -10.319999999999999], "tint": "#33291f", "noAo": true},
+        {"kind": "bounds", "material": "dark", "bounds": [10.239999999999998, 10.399999999999999, 26.1, 26.3, -13.299999999999999, -11], "tint": "#33291f", "noAo": true},
+        {"kind": "bounds", "material": "dark", "bounds": [13.57, 13.73, 26.1, 26.3, -13.299999999999999, -11], "tint": "#33291f", "noAo": true},
+        {"kind": "bounds", "material": "bronze", "bounds": [11.485, 12.485, 24.200000000000003, 25.3, -12.649999999999999, -11.649999999999999], "tint": "#3f4438", "noAo": true},
+        {"kind": "bounds", "material": "dark", "bounds": [11.865, 12.104999999999999, 25.3, 26.3, -12.269999999999998, -12.03], "tint": "#33291f", "noAo": true},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -0.875, 0],
+            ["lineTo", 0.875, 0],
+            ["lineTo", 0.875, 1.875],
+            ["absarc", 0, 1.875, 0.875, 0, 3.141592653589793, false],
+            ["lineTo", -0.875, 0]
+          ],
+          "depth": 0.08,
+          "tint": "#b49d7c",
+          "noAo": true,
+          "frame": [
+            ["translate", 11.985, 0, -9.7],
+            ["translate", 0, 14.9, -0.03]
+          ],
+          "curveSegments": 6
+        },
+        {
+          "kind": "extrude",
+          "material": "dark",
+          "path": [
+            ["moveTo", -0.625, 0],
+            ["lineTo", 0.625, 0],
+            ["lineTo", 0.625, 1.8250000000000002],
+            ["absarc", 0, 1.8250000000000002, 0.625, 0, 3.141592653589793, false],
+            ["lineTo", -0.625, 0]
+          ],
+          "depth": 0.1,
+          "tint": "#6e3f2a",
+          "noAo": true,
+          "frame": [
+            ["translate", 11.985, 0, -9.7],
+            ["translate", 0, 14.92, -0.02]
+          ],
+          "curveSegments": 6
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-0.03, 0.03, 14.95, 17.2, 0.07, 0.1],
+          "tint": "#2a160e",
+          "noAo": true,
+          "frame": [
+            ["translate", 11.985, 0, -9.7]
+          ]
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.78, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.08,
+          "tint": "#6b5c46",
+          "noAo": true,
+          "frame": [
+            ["translate", 11.985, 0, -9.7],
+            ["translate", 0, 18.3, -0.02]
+          ],
+          "curveSegments": 10
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.66, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.11,
+          "tint": "#ede7d8",
+          "noAo": true,
+          "frame": [
+            ["translate", 11.985, 0, -9.7],
+            ["translate", 0, 18.3, -0.02]
+          ],
+          "curveSegments": 10
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-0.04, 0.04, 18.3, 18.85, 0.09, 0.12],
+          "tint": "#222018",
+          "noAo": true,
+          "frame": [
+            ["translate", 11.985, 0, -9.7]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [0, 0.4, 18.27, 18.34, 0.09, 0.12],
+          "tint": "#222018",
+          "noAo": true,
+          "frame": [
+            ["translate", 11.985, 0, -9.7]
+          ]
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -0.875, 0],
+            ["lineTo", 0.875, 0],
+            ["lineTo", 0.875, 1.875],
+            ["absarc", 0, 1.875, 0.875, 0, 3.141592653589793, false],
+            ["lineTo", -0.875, 0]
+          ],
+          "depth": 0.08,
+          "tint": "#b49d7c",
+          "noAo": true,
+          "frame": [
+            ["translate", 9.62, 0, -12.149999999999999],
+            ["yaw", -1.5707963267948966],
+            ["translate", 0, 14.9, -0.03]
+          ],
+          "curveSegments": 6
+        },
+        {
+          "kind": "extrude",
+          "material": "dark",
+          "path": [
+            ["moveTo", -0.625, 0],
+            ["lineTo", 0.625, 0],
+            ["lineTo", 0.625, 1.8250000000000002],
+            ["absarc", 0, 1.8250000000000002, 0.625, 0, 3.141592653589793, false],
+            ["lineTo", -0.625, 0]
+          ],
+          "depth": 0.1,
+          "tint": "#6e3f2a",
+          "noAo": true,
+          "frame": [
+            ["translate", 9.62, 0, -12.149999999999999],
+            ["yaw", -1.5707963267948966],
+            ["translate", 0, 14.92, -0.02]
+          ],
+          "curveSegments": 6
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-0.03, 0.03, 14.95, 17.2, 0.07, 0.1],
+          "tint": "#2a160e",
+          "noAo": true,
+          "frame": [
+            ["translate", 9.62, 0, -12.149999999999999],
+            ["yaw", -1.5707963267948966]
+          ]
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.78, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.08,
+          "tint": "#6b5c46",
+          "noAo": true,
+          "frame": [
+            ["translate", 9.62, 0, -12.149999999999999],
+            ["yaw", -1.5707963267948966],
+            ["translate", 0, 18.3, -0.02]
+          ],
+          "curveSegments": 10
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.66, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.11,
+          "tint": "#ede7d8",
+          "noAo": true,
+          "frame": [
+            ["translate", 9.62, 0, -12.149999999999999],
+            ["yaw", -1.5707963267948966],
+            ["translate", 0, 18.3, -0.02]
+          ],
+          "curveSegments": 10
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-0.04, 0.04, 18.3, 18.85, 0.09, 0.12],
+          "tint": "#222018",
+          "noAo": true,
+          "frame": [
+            ["translate", 9.62, 0, -12.149999999999999],
+            ["yaw", -1.5707963267948966]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [0, 0.4, 18.27, 18.34, 0.09, 0.12],
+          "tint": "#222018",
+          "noAo": true,
+          "frame": [
+            ["translate", 9.62, 0, -12.149999999999999],
+            ["yaw", -1.5707963267948966]
+          ]
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -0.875, 0],
+            ["lineTo", 0.875, 0],
+            ["lineTo", 0.875, 1.875],
+            ["absarc", 0, 1.875, 0.875, 0, 3.141592653589793, false],
+            ["lineTo", -0.875, 0]
+          ],
+          "depth": 0.08,
+          "tint": "#b49d7c",
+          "noAo": true,
+          "frame": [
+            ["translate", 14.35, 0, -12.149999999999999],
+            ["yaw", 1.5707963267948966],
+            ["translate", 0, 14.9, -0.03]
+          ],
+          "curveSegments": 6
+        },
+        {
+          "kind": "extrude",
+          "material": "dark",
+          "path": [
+            ["moveTo", -0.625, 0],
+            ["lineTo", 0.625, 0],
+            ["lineTo", 0.625, 1.8250000000000002],
+            ["absarc", 0, 1.8250000000000002, 0.625, 0, 3.141592653589793, false],
+            ["lineTo", -0.625, 0]
+          ],
+          "depth": 0.1,
+          "tint": "#6e3f2a",
+          "noAo": true,
+          "frame": [
+            ["translate", 14.35, 0, -12.149999999999999],
+            ["yaw", 1.5707963267948966],
+            ["translate", 0, 14.92, -0.02]
+          ],
+          "curveSegments": 6
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-0.03, 0.03, 14.95, 17.2, 0.07, 0.1],
+          "tint": "#2a160e",
+          "noAo": true,
+          "frame": [
+            ["translate", 14.35, 0, -12.149999999999999],
+            ["yaw", 1.5707963267948966]
+          ]
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.78, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.08,
+          "tint": "#6b5c46",
+          "noAo": true,
+          "frame": [
+            ["translate", 14.35, 0, -12.149999999999999],
+            ["yaw", 1.5707963267948966],
+            ["translate", 0, 18.3, -0.02]
+          ],
+          "curveSegments": 10
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.66, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.11,
+          "tint": "#ede7d8",
+          "noAo": true,
+          "frame": [
+            ["translate", 14.35, 0, -12.149999999999999],
+            ["yaw", 1.5707963267948966],
+            ["translate", 0, 18.3, -0.02]
+          ],
+          "curveSegments": 10
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [-0.04, 0.04, 18.3, 18.85, 0.09, 0.12],
+          "tint": "#222018",
+          "noAo": true,
+          "frame": [
+            ["translate", 14.35, 0, -12.149999999999999],
+            ["yaw", 1.5707963267948966]
+          ]
+        },
+        {
+          "kind": "bounds",
+          "material": "dark",
+          "bounds": [0, 0.4, 18.27, 18.34, 0.09, 0.12],
+          "tint": "#222018",
+          "noAo": true,
+          "frame": [
+            ["translate", 14.35, 0, -12.149999999999999],
+            ["yaw", 1.5707963267948966]
+          ]
+        }
+      ],
+      "extraSolids": [
+        {
+          "outline": [221.2, -148.4, 222.9, -144, 223.4, -142.8, 214.4, -140.8, 212.5, -144.8],
+          "height": 12.2
+        },
+        {
+          "outline": [217.40132, -146.72186, 219.1798, -142.33715, 214.6375, -140.49475, 212.85902, -144.87946],
+          "height": 21.6
+        }
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-church-santa-maria-valverde",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": ["landmark-footprints"],
+    "placement": {
+      "name": "Chiesa di Santa Maria di Valverde",
+      "renderName": "Chiesa di Santa Maria di Valverde",
+      "origin": [222, -508],
+      "radius": 45,
+      "skipIds": ["w279882881"]
+    },
+    "church": {
+      "key": "vv",
+      "facade": {
+        "painter": "santa-maria-valverde",
+        "width": 27.5,
+        "height": 12.4,
+        "texture": [384, 173],
+        "path": [
+          ["moveTo", -13.75, 0],
+          ["lineTo", 13.75, 0],
+          ["lineTo", 13.75, 11.299999999999999],
+          ["lineTo", -13.75, 11.299999999999999],
+          ["lineTo", -13.75, 0]
+        ]
+      },
+      "outline": "osmW279882881",
+      "origin": [228.95, -502.55],
+      "normal": [0.21, 0.978],
+      "terrainSamples": [
+        [-8, 2],
+        [8, 2],
+        [0, 3]
+      ],
+      "eaves": 11.2,
+      "nave": {
+        "top": 12.7,
+        "bounds": [-13, 13, -1.2, -11],
+        "rise": 2.4,
+        "quarterTurn": true
+      },
+      "wall": {
+        "style": "pilastered",
+        "base": "#dba98f",
+        "trim": "#e4c4a8",
+        "highlight": "#ead2b8"
+      },
+      "seed": 7421,
+      "ornaments": [
+        {"kind": "bounds", "material": "flat", "bounds": [-13.95, 13.95, 11.1, 11.5, -1.35, 0.45], "tint": "#ecd0b8", "noAo": true},
+        {"kind": "bounds", "material": "stone", "bounds": [-1.85, 2.65, -0.2, 0.2, -0.05, 0.6], "tint": "#b8b4aa"},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.25, -1.35, 0.9, 5.6, -0.05, 0.3], "tint": "#a8a8a2", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [2.15, 3.0500000000000003, 0.9, 5.6, -0.05, 0.3], "tint": "#a8a8a2", "noAo": true},
+        {"kind": "bounds", "material": "stone", "bounds": [-24, -15, 0, 20, -11.5, -1.5], "tint": "#d9bd86"},
+        {"kind": "bounds", "material": "flat", "bounds": [-24.25, -14.75, 20, 20.5, -11.75, -1.25], "tint": "#cdb078"},
+        {"kind": "bounds", "material": "flat", "bounds": [-24.1, -14.9, 20.5, 21.5, -11.6, -11.2], "tint": "#c4a670"},
+        {"kind": "bounds", "material": "flat", "bounds": [-24.1, -14.9, 20.5, 21.5, -1.8, -1.4], "tint": "#c4a670"},
+        {"kind": "bounds", "material": "flat", "bounds": [-24.1, -23.7, 20.5, 21.5, -11.5, -1.5], "tint": "#c4a670"},
+        {"kind": "bounds", "material": "flat", "bounds": [-15.3, -14.9, 20.5, 21.5, -11.5, -1.5], "tint": "#c4a670"},
+        {"kind": "bounds", "material": "dark", "bounds": [-22, -17, 15, 18.6, -1.5, -1.44], "tint": "#2a1f18", "noAo": true},
+        {"kind": "bounds", "material": "dark", "bounds": [-15, -14.94, 15, 18.6, -9, -4], "tint": "#2a1f18", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-24.2, -14.8, 9.8, 10.2, -11.7, -1.3], "tint": "#cdb078"}
+      ]
+    }
+  }
+]
