@@ -16,20 +16,7 @@ const SURF = PITCH_Y + 0.2, G = 9.8, STAY_FULL = 80;           // the grass, gra
 const TOMATO = [0.74, 0.07, 0.05], ORANGE = [0.96, 0.48, 0.05];
 const UP = new THREE.Vector3(0, 1, 0);
 
-const CSS = `
-.st-splat { position: fixed; z-index: 54; left: var(--x); top: var(--y); width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); pointer-events: none; display: none; will-change: transform, opacity;
-  background: radial-gradient(circle at 50% 50%, var(--c) 0 31%, transparent 33%), radial-gradient(circle at 22% 30%, var(--c) 0 7%, transparent 8.5%), radial-gradient(circle at 80% 24%, var(--c) 0 5%, transparent 6.5%),
-    radial-gradient(circle at 74% 78%, var(--c) 0 8%, transparent 9.5%), radial-gradient(circle at 16% 72%, var(--c) 0 4%, transparent 5.5%), radial-gradient(circle at 50% 50%, var(--c) 0 44%, transparent 46%); filter: blur(.6px) drop-shadow(0 0 4px rgba(50,0,0,.45)); }
-.st-splat::after { content: ''; position: absolute; left: 44%; top: 46%; width: 12%; height: 62%; border-radius: 0 0 50% 50%; background: linear-gradient(var(--c) 55%, transparent); transform-origin: 50% 0; transform: scaleY(0); }
-.st-splat.on { display: block; animation: st-splat 4.4s cubic-bezier(.4,0,.9,.7) forwards; }
-.st-splat.on::after { animation: st-drip 4.4s ease-in forwards; }
-@keyframes st-splat { 0% { transform: scale(.25); opacity: 0; } 4% { transform: scale(1.18); opacity: .95; } 10% { transform: scale(1); opacity: .95; } 62% { opacity: .85; } 100% { transform: translateY(var(--slide)) scale(.9, 1.3); opacity: 0; } }
-@keyframes st-drip { 0% { transform: scaleY(0); } 15% { transform: scaleY(.2); } 100% { transform: scaleY(1.7); } }
-html.pd-title .st-splat { display: none !important; }
-`;
-
 export function createFruit({ scene, camera, car, groundY, getRadio, seats, vehicle, onHit }) {
-  const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   const splats = Array.from({ length: 3 }, () => { const e = document.createElement('div'); e.className = 'st-splat'; document.body.appendChild(e); return e; });
 
   // ---- one InstancedMesh: [0, NF) fruit, [NF, NF + NK) flecks, [NF + NK, N) splats on the grass

@@ -26,30 +26,6 @@ export function watchVersion(game, { busy: missionBusy = () => false, keys = nul
   if (!cur) return;
   let latest = null, latestName = '', el = null, busy = false;
   if (test) setTimeout(() => { latest = 'test'; }, 1000 * (+new URLSearchParams(location.search).get('updatewall') || 0));   // ?updatewall=20: the new version 'appears' after 20 s
-  const style = document.createElement('style');
-  style.textContent = `
-.pd-verdock { display: flex; align-items: flex-end; pointer-events: auto; }
-.pd-verdock[hidden], .pd-vertag[hidden], .pd-update[hidden] { display: none; }
-.pd-vertag { padding: 2px 4px; font: 600 11px/1.2 system-ui, -apple-system, sans-serif; letter-spacing: .06em; color: rgba(255,255,255,.72); text-shadow: 0 1px 2px rgba(0,0,0,.8); }
-.pd-update { display: flex; align-items: center; gap: 12px; padding: clamp(4px, 1vh, 7px) 7px clamp(4px, 1vh, 7px) 14px; border-radius: 3px; color: #fff; transform: skewX(-11deg);
-  background: linear-gradient(90deg, rgba(34,22,28,.92), rgba(14,9,12,.84)); box-shadow: inset 0 0 0 1px rgba(232,85,154,.8); font: 700 clamp(12px, 2.4vh, 15px)/1.15 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; letter-spacing: .03em; white-space: nowrap; }
-.pd-update > * { transform: skewX(11deg); }
-.pd-update small { display: block; font: 500 clamp(10px, 2vh, 12px)/1.15 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; opacity: .8; }
-.pd-upwall { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  background: radial-gradient(ellipse 85% 65% at 50% 45%, rgba(11,7,9,.88), rgba(11,7,9,.97)), linear-gradient(180deg, rgba(11,7,9,.3) 40%, rgba(90,25,60,.6) 85%, rgba(232,85,154,.35)); color: #fff; pointer-events: auto; touch-action: none; text-align: center; }
-.pd-upwall > .pd-ui-modal { display: contents; }
-.pd-upwall .pd-ui-modal-title { display: none; }
-.pd-upwall .pd-ui-modal-body { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 2.4vh, 18px); max-width: 560px; }
-.pd-upwall h2 { margin: 0; font: 400 clamp(38px, 11vh, 76px)/1.05 'Mr Dafoe', 'Brush Script MT', cursive; color: #fff; text-shadow: 0 0 22px rgba(232,85,154,.85), 0 3px 0 rgba(10,6,9,.9); transform: rotate(-2deg); }
-.pd-upwall p { margin: 0; font: 600 clamp(15px, 3.4vh, 21px)/1.25 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; letter-spacing: .03em; opacity: .92; }
-.pd-upwall small { font: 600 clamp(12px, 2.6vh, 15px)/1.2 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; letter-spacing: .12em; color: #ffc46b; }
-.pd-upwall button { margin-top: clamp(4px, 1.4vh, 10px); min-height: clamp(48px, 11vh, 64px); padding: 0 clamp(28px, 6vw, 48px); border: 0; border-radius: 4px; background: #e8559a; color: #fff; cursor: pointer; transform: skewX(-11deg);
-  font: 700 clamp(22px, 5.4vh, 32px)/1 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; letter-spacing: .08em; text-transform: uppercase; box-shadow: 0 0 22px rgba(232,85,154,.6); }
-.pd-upwall button > span { display: inline-block; transform: skewX(11deg); }
-.pd-upwall button:focus { outline: none; }
-.pd-upwall button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-.pd-update button { flex: none; min-height: 32px; border: 0; border-radius: 3px; padding: 0 12px; background: #e8559a; color: #fff; font: 700 clamp(13px, 2.6vh, 16px)/1 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }`;
-  document.head.appendChild(style);
   // the version in small print, and the update notice in its place when there is one. They live in the .pd-vslot of the title or the main menu,
   // so that screen's layout makes room for them and they fade with it.
   const dock = document.createElement('div');
@@ -107,9 +83,13 @@ export function watchVersion(game, { busy: missionBusy = () => false, keys = nul
     if (keys) for (const k in keys) keys[k] = false;   // a key held down when the wall came up is let go
     button.focus();
   }
+  let noticeTitle, noticeVersions, noticeButton;
   function fill() {
-    if (el) el.innerHTML = `<div>${T('Nuova versione', 'New version')}${curName && latestName ? `<small>v${curName} \u2192 v${latestName}</small>` : ''}</div><button type="button">${T('Aggiorna', 'Update')}</button>`;
-    el?.querySelector('button')?.addEventListener('click', reload);
+    if (!el) return;
+    noticeTitle.data = T('Nuova versione', 'New version');
+    noticeVersions.hidden = !(curName && latestName);
+    noticeVersions.textContent = noticeVersions.hidden ? '' : `v${curName} \u2192 v${latestName}`;
+    noticeButton.textContent = T('Aggiorna', 'Update');
   }
   addEventListener('pd-lang', fill);
 
@@ -117,6 +97,14 @@ export function watchVersion(game, { busy: missionBusy = () => false, keys = nul
     if (el) return;
     el = document.createElement('div');
     el.className = 'pd-update'; el.setAttribute('role', 'status');
+    const label = document.createElement('div');
+    noticeTitle = document.createTextNode('');
+    noticeVersions = document.createElement('small');
+    noticeButton = document.createElement('button');
+    noticeButton.type = 'button';
+    noticeButton.addEventListener('click', reload);
+    label.append(noticeTitle, noticeVersions);
+    el.append(label, noticeButton);
     fill();
     tag.hidden = true;
     dock.appendChild(el);
