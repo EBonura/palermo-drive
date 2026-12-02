@@ -209,6 +209,16 @@ export function createWelcomeSummary(root, { name, readName, garage, vehicles, s
   };
 }
 
+export function updateWelcomeNetwork(buttons, note, on, text, setPressed, setText) {
+  for (const button of buttons) setPressed(button, (button.dataset.wnet === 'on') === on);
+  setText(note, text);
+  note.classList.remove('warn');
+}
+
+export function updateStartTabs(screen, view, setPressed) {
+  for (const button of screen.querySelectorAll('.pd-starttabs [data-do]')) setPressed(button, (button.dataset.do === 'viewMap') === (view === 'map'));
+}
+
 export function startListMarkup(quarters, spots, { actionMarkup, escape, chevron = MENU_CHEVRON }) {
   const byQuarter = new Map(quarters.map(q => [q.name, []]));
   spots.forEach((spot, index) => byQuarter.get(spot.q)?.push([spot, index]));

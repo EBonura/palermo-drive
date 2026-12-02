@@ -1,5 +1,5 @@
 ﻿import assert from 'node:assert/strict';
-import { createWelcomeSummary, localizeElement, localizeTree, menuMarkup } from '../../src/ui/menu.js';
+import { createWelcomeSummary, localizeElement, localizeTree, menuMarkup, updateStartTabs, updateWelcomeNetwork } from '../../src/ui/menu.js';
 
 const html = menuMarkup([
   { action: 'drive', label: 'Drive', className: 'drive' },
@@ -66,4 +66,13 @@ assert.equal(name.value, 'typing', 'editing is preserved while the name input ha
 assert.equal(summary.cash.textContent, '30');
 assert.equal(summary.vehicle.textContent, 'Car');
 assert.equal(summary.note.textContent, 'Radio · B · 2 tracks');
+const network = [{ dataset: { wnet: 'on' } }, { dataset: { wnet: 'off' } }], note = { classList: { remove: value => { note.removed = value; } } };
+const setPressed = (button, selected) => { button.selected = selected; }, setText = (node, text) => { node.textContent = text; };
+updateWelcomeNetwork(network, note, false, 'Offline', setPressed, setText);
+assert.deepEqual(network.map(button => button.selected), [false, true]);
+assert.equal(note.textContent, 'Offline');
+assert.equal(note.removed, 'warn');
+const tabs = [{ dataset: { do: 'viewMap' } }, { dataset: { do: 'viewList' } }];
+updateStartTabs({ querySelectorAll: () => tabs }, 'list', setPressed);
+assert.deepEqual(tabs.map(button => button.selected), [false, true]);
 console.log('Declarative menu tests passed.');

@@ -2,7 +2,7 @@ import S from '../assets/ui/menu-messages.json' with { type: 'json' };
 import controlHints from '../assets/ui/control-hints.json' with { type: 'json' };
 import { OPTS, OPT_TABS, LANG_OPT, applyStoredSettings, readSavedSettings, saveSettings,
   settingRowMarkup, settingChoicesMarkup, bindSettingRows } from './ui/settings.js';
-import { createWelcomeSummary, directionKeys, garagePanelMarkup, localizeElement, localizeTree, MENU_KEYS, moveMenuFocus, visibleControls, logoSVG, mainMenuMarkup, menuMarkup, MENU_CHEVRON as CHEV, welcomeMarkup, startScreenMarkup, bindNameInput as attachNameInput, fitCardZoom, stationSummary, startListMarkup } from './ui/menu.js';
+import { createWelcomeSummary, directionKeys, garagePanelMarkup, localizeElement, localizeTree, MENU_KEYS, moveMenuFocus, visibleControls, logoSVG, mainMenuMarkup, menuMarkup, MENU_CHEVRON as CHEV, welcomeMarkup, startScreenMarkup, bindNameInput as attachNameInput, fitCardZoom, stationSummary, startListMarkup, updateStartTabs, updateWelcomeNetwork } from './ui/menu.js';
 import { UI, createElement, setText, setStyle, setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
 import { zoneOutline, trouble, TUNE } from './danger.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
@@ -696,8 +696,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
   let welPick = null;   // what the player pressed on this screen in this visit; null: nothing yet, and Online shows as chosen
   function syncWelNet() {
     const on = welPick === null || !!net?.isOnline?.(), i = lang === 'it' ? 0 : 1;
-    for (const b of welNet) setPressed(b, (b.dataset.wnet === 'on') === on);
-    const note = W.querySelector('.pd-welnote'); note.textContent = S[on ? 'welNetOn' : 'welNetOff'][i]; note.classList.remove('warn');
+    updateWelcomeNetwork(welNet, W.querySelector('.pd-welnote'), on, S[on ? 'welNetOn' : 'welNetOff'][i], setPressed, setText);
   }
   for (const b of W.querySelectorAll('.pd-welst3 button')) b.addEventListener('click', () => { setOpt('radioStation', b.dataset.st); renderWelcome(); });   // the same setting as Options
   for (const b of welNet) b.addEventListener('click', () => {
@@ -797,7 +796,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
   function setView(v) {
     startView = v;
     screens.start.dataset.view = v;
-    for (const b of screens.start.querySelectorAll('.pd-starttabs [data-do]')) setPressed(b, (b.dataset.do === 'viewMap') === (v === 'map'));
+    updateStartTabs(screens.start, v, setPressed);
     game.noRender = cur === 'start' && v === 'map';
     if (v === 'map') startMap.show(); else { startMap.hide(); renderList(); }
   }

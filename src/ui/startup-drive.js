@@ -11,7 +11,7 @@ import { getLang } from '../lang.js';
 import { createScreenGate, sharedResources } from '../resource-manager.js';
 import { cleanName, formatWallet, garage, readName, VEHICLES, writeName, writeOffline } from '../vehicles/garage.js';
 import { actionMarkup, setPressed, setText } from './components.js';
-import { bindNameInput, createWelcomeSummary, directionKeys, fitCardZoom, localizeTree, MENU_CHEVRON, MENU_KEYS, moveMenuFocus, startListMarkup, startScreenMarkup, visibleControls, welcomeMarkup } from './menu.js';
+import { bindNameInput, createWelcomeSummary, directionKeys, fitCardZoom, localizeTree, MENU_CHEVRON, MENU_KEYS, moveMenuFocus, startListMarkup, startScreenMarkup, updateStartTabs, updateWelcomeNetwork, visibleControls, welcomeMarkup } from './menu.js';
 import { applyStoredSettings, DEFAULT_SETTINGS, OPTS, readSavedSettings, saveSettings, settingChoicesMarkup } from './settings.js';
 
 const LAT0 = 38.11572, LON0 = 13.36126;
@@ -173,9 +173,7 @@ export function openStartupDrive({ host, onBack, onGarage, onLaunch }) {
 
   function syncWelNet() {
     const on = onlineAllowed && welPick !== false;
-    for (const b of welNet) setPressed(b, (b.dataset.wnet === 'on') === on);
-    welNote.textContent = messages[on ? 'welNetOn' : 'welNetOff'][li()];
-    welNote.classList.remove('warn');
+    updateWelcomeNetwork(welNet, welNote, on, messages[on ? 'welNetOn' : 'welNetOff'][li()], setPressed, setText);
   }
 
   function fitWelcome() {
@@ -204,9 +202,7 @@ export function openStartupDrive({ host, onBack, onGarage, onLaunch }) {
   function setStartView(view) {
     startView = view;
     startScreen.dataset.view = view;
-    for (const b of startScreen.querySelectorAll('.pd-starttabs [data-do]')) {
-      setPressed(b, (b.dataset.do === 'viewMap') === (view === 'map'));
-    }
+    updateStartTabs(startScreen, view, setPressed);
     if (view === 'map') startMap?.show();
     else { startMap?.hide(); renderList(); }
   }
