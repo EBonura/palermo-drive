@@ -211,7 +211,7 @@ const {
     balconyHabits: { palazzi: HAB_P, houses: HAB_H }, streetGroundMix: SHOP_EXTRA, groundModes: GROUND_MODES,
     windowProfiles: WINDOW_PROFILES,
     surfaceColors: { canopyGlass: CANOPY_GLASS, flatRoof: ROOF_BASE_FLAT, tiledRoof: ROOF_BASE_TILE },
-    roofProfile: { pitch: ROOF_PITCH, surfaces: ROOF_SURFACES, tint: ROOF_TINT },
+    roofProfile: { pitch: ROOF_PITCH, surfaces: ROOF_SURFACES, tint: ROOF_TINT, accessories: ROOF_ACC },
   },
 } = prepareBuildingProfile(assetDefinition(BUILDING_PROFILE_ID), C);
 const TPAL = new Map();   // the plaster palette of a town zone as colours, for the houses of a long street wall (oldHouses)
@@ -383,7 +383,6 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       if (i >= 1 && i <= sides - 2) gb.tUp([cx + Math.cos(0) * rad, y1, cz + Math.sin(0) * rad, 1, .5, k], [x0, y1, z0, 0, 0, k], [x1, y1, z1, 1, 0, k], L, col);
     }
   }
-  const ROOF_ACC = ROOF_PROFILE.accessories;
   const tankCols = ROOF_ACC.tank.colors.map(C);
   function roofProps(gb, outer, holes, y, area, r) {
     if (area < ROOF_ACC.minArea) return;

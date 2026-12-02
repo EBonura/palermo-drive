@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { assetDefinition as streetDef } from '../../src/engine/assets/compiled-street.js';
 import { assetDefinition as garageDef } from '../../src/engine/assets/compiled-garage.js';
+import { BUILDING_PROFILE_ID, prepareBuildingProfile } from '../../src/building-profile.js';
 
 // 1. Five market stall bodies in compiled street catalog
 const stalls = streetDef('market-stalls');
@@ -21,9 +22,10 @@ assert.equal(pubFurn.chair.legs.offsets.length, 4);
 assert.equal(pubFurn.table.defaultRadius, 0.38);
 assert.equal(pubFurn.parasol.defaultHeight, 2.3);
 
-// 4. Three rooftop accessories inside building-facade-profile
-const building = streetDef('building-facade-profile');
-const acc = building?.tuning?.roofProfile?.accessories;
+// 4. Three rooftop accessories inside building-facade-profile (raw + prepared)
+const building = streetDef(BUILDING_PROFILE_ID);
+const prepared = prepareBuildingProfile(building, hex => ({ hex }));
+const acc = prepared?.tuning?.roofProfile?.accessories;
 assert.ok(acc && acc.stairBox && acc.tank && acc.antenna);
 assert.equal(acc.tank.colors.length, 6);
 
