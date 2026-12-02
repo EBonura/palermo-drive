@@ -3,7 +3,7 @@
 // It exists only while the player is online (the owner of the page calls set({ show })), so solo mode has no trace of it in the page's picture.
 // Names come from other players: every word here is set with textContent, never as HTML.
 //   const panel = createPanel({ zone, onTalk });
-//   panel.set({ show, title, sub, label, key, idle, open, tone, msg });   (strings are made by the page, in the language shown; tone: '' connected, or 'wait' | 'full' | 'done' | 'off' for the colour of the capsule when there is nobody to talk to, and msg the sentence that says why)
+//   panel.set({ show, title, sub, label, idle, open, tone, msg });   (strings are made by the page, in the language shown; tone: '' connected, or 'wait' | 'full' | 'done' | 'off' for the colour of the capsule when there is nobody to talk to, and msg the sentence that says why)
 //   panel.line(name, verb, text, mine);   panel.clear();   panel.talk is the button
 const LINE_MS = 7000, FADE_MS = 900, MAX_LINES = 3;
 const CSS = `
@@ -30,7 +30,7 @@ const CSS = `
 .mpx.t-wait { --mpx-tone: #8a949a; } .mpx.t-full { --mpx-tone: #ffb020; } .mpx.t-done { --mpx-tone: #ff5a5a; } .mpx.t-off { --mpx-tone: #b5a0ff; }   /* waiting: grey, relay full: amber, finished for today: red, cannot reach it: violet */
 .mpx.t-wait .mpx-ring { border-color: rgba(138,148,154,.8); border-style: dotted; }
 .mpx.t-full .mpx-ring, .mpx.t-done .mpx-ring, .mpx.t-off .mpx-ring { background: var(--mpx-tone); border-color: var(--mpx-tone); }
-.mpx.t-wait .mpx-talk, .mpx.t-full .mpx-talk, .mpx.t-done .mpx-talk, .mpx.t-off .mpx-talk, .mpx.t-wait .mpx-key, .mpx.t-full .mpx-key, .mpx.t-done .mpx-key, .mpx.t-off .mpx-key { display: none; }   /* nobody to talk to */
+.mpx.t-wait .mpx-talk, .mpx.t-full .mpx-talk, .mpx.t-done .mpx-talk, .mpx.t-off .mpx-talk { display: none; }   /* nobody to talk to */
 .mpx.t-wait .mpx-cap, .mpx.t-full .mpx-cap, .mpx.t-done .mpx-cap, .mpx.t-off .mpx-cap { padding-right: 12px; }
 @media (max-height: 460px) { .mpx-msg { max-width: min(300px, 46vw); padding: 4px 8px 4px 7px; font-size: 12px; line-height: 1.25; } }
 .mpx-talk { width: auto; gap: 6px; margin-left: 2px; padding: 0 12px 0 9px; border-radius: 17px; pointer-events: auto; touch-action: manipulation; }   /* an icon and a word */
@@ -44,10 +44,8 @@ const CSS = `
 .mpx-talk::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; background: rgba(245,169,201,.14); box-shadow: inset 0 0 0 1.5px rgba(245,169,201,.8); }
 .mpx-talk.call::after { animation: mpx-breathe 3.6s ease-in-out infinite; }   /* somebody is within shouting range and the wheel is shut: a slow soft glow (class set when that changes, never per frame) */
 @keyframes mpx-breathe { 0%, 55%, 100% { opacity: 0; } 25% { opacity: 1; } }
-html.touch .mpx-cap { height: 46px; } html.touch .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px; }   /* a thumb: at least 40 px high */
-@media (pointer: coarse) { .mpx-cap { height: 46px; } .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px; } }
-.mpx-key { display: none; flex: none; padding: 1px 6px; border-radius: 4px; background: rgba(255,255,255,.16); font: 700 11px/1.3 system-ui, sans-serif; }
-html:not(.touch) .mpx-key { display: block; }
+html.touch .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px; }   /* a thumb: at least 40 px high, filling the 40 px capsule so nothing under it moves */
+@media (pointer: coarse) { .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px; } }
 @media (max-width: 720px) { .mpx.wheel .mpx-feed { opacity: 0; } }   /* the ring of the wheel reaches this far left on a small screen */
 @media (max-height: 460px) { .mpx-feed > :nth-last-child(n+3) { display: none; } .mpx, .mpx-feed { gap: 3px; } .mpx-line { padding-top: 3px; padding-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }   /* a short screen has room for two single lines, under the mission card and its messages */
 @media (prefers-reduced-motion: reduce) { .mpx-line { transition: none; } .mpx-talk.call::after { animation: none; } }
@@ -84,11 +82,11 @@ export function createPanel({ zone, onTalk, onList, onGo }) {
   const cap = el('div', 'mpx-cap'), ring = el('span', 'mpx-ring'), txt = el('div', 'mpx-txt'), t1 = el('span'), t2 = el('small');
   txt.append(t1, t2);
   const talk = el('button', 'pd-bbtn mpx-talk'); talk.type = 'button'; talk.innerHTML = ICON; const tw = el('span', 'mpx-tw'); talk.appendChild(tw); talk.setAttribute('aria-haspopup', 'true'); talk.setAttribute('aria-expanded', 'false');
-  const key = el('span', 'mpx-key', 'T'); key.setAttribute('aria-hidden', 'true');
   const msg = el('div', 'mpx-msg'); msg.setAttribute('role', 'status');   // the sentence that says why there is nobody (relay full, over for today, cannot be reached)
   const chev = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); chev.setAttribute('viewBox', '0 0 24 24'); chev.setAttribute('class', 'mpx-chev'); chev.innerHTML = '<path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>';
   const list = el('div', 'mpx-list'); list.setAttribute('role', 'list');
-  cap.append(ring, txt, chev, key, talk); const box = el('div', 'mpx-box'); box.append(cap, list); root.append(feed, msg, box);
+  // no T chip beside the button: the key is in the Controls screen (the owner, 2 Dec 2026)
+  cap.append(ring, txt, chev, talk); const box = el('div', 'mpx-box'); box.append(cap, list); root.append(feed, msg, box);
   (zone || document.body).appendChild(root);
   // Taps act on the press, not on the click: a phone's click waits for the finger to lift without moving, and a thumb on the move while driving often fails that,
   // so the talk button, the capsule and the list's buttons took two or three tries. A mouse or the keyboard still uses click (Enter, Space).
