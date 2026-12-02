@@ -120,13 +120,11 @@ export function terrainBuffers(vertices) {
     uv: new Float32Array(vertices * 2), pav: new Float32Array(vertices), yar: new Float32Array(vertices), rda: new Float32Array(vertices) };
 }
 
-export function terrainTask(p) {
-  const { n, step, x0, z0, urban, lat, lowY, tint, pavez, gt, gtSt, gr, hist } = p, NL = n + 2;
-  const pvf = p.pvf !== undefined ? p.pvf : paveField(p.fld), rdf = p.rdf !== undefined ? p.rdf : roadField(p.fld);
-  const C = {}; PALETTE.forEach((k, i) => { C[k] = col(p.pal[i * 3], p.pal[i * 3 + 1], p.pal[i * 3 + 2]); });
-  const _c = col(), _r = col();
+// The far terrain and the streamed tiles use the same base palette and interpolation.
+export function terrainPalette(C) {
+  const _r = col();
   const cutBank = (out, road, steep, noise) => { copy(_r, C.cut); lerp(_r, C.scrub, 0.2 + noise * 0.5); return lerp(out, _r, road * steep * 0.85); };
-  const terrainColor = (out, y, slope, noise, n2, road) => {
+  const terrainColor = (out, y, slope, noise, n2 = 0.5, road = 0) => {
     if (y < 1.6) { copy(out, C.shore); lerp(out, C.sand, 0.25 * noise); return out; }
     const hill = smooth(55, 130, y), steep = smooth(0.14, 0.4, slope);
     copy(out, C.plain); lerp(out, C.grove, noise * 0.5); lerp(out, C.dry, n2 * 0.4);
@@ -139,17 +137,30 @@ export function terrainTask(p) {
     }
     return road > 0 ? cutBank(out, road, steep, noise) : out;
   };
-  const outskirtsGrade = (c, k) => { if (k > 0) { const l = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; scale(c, 1 - 0.4 * k); c.r += (l * 0.86 - c.r) * 0.4 * k; c.g += (l * 1.04 - c.g) * 0.4 * k; c.b += (l * 0.76 - c.b) * 0.4 * k; } return c; };
-  const histW = (x, z) => { const t = Math.min(1, Math.max(0, (Math.hypot(x, z) - hist[0]) / (hist[1] - hist[0]))); return 1 - t * t * (3 - 2 * t); };
-  const inGR = (x, z) => x > gr.x0 && x < gr.x1 && z > gr.z0 && z < gr.z1;
-  const gtm = col();
-  const tintAt = (x, z) => {   // src/world.js tintFn: a multiplier from the orthophoto's relative colours, 20 m cells
+  return { terrainColor, cutBank, scratch: _r };
+}
+
+// A colour multiplier from the orthophoto's relative colours, sampled at 20 m cells.
+export function orthophotoTint(gt, x0, z0, gtSt, gtm = col()) {
+  return (x, z) => {
     const fx = Math.max(0, Math.min(23.999, (x - x0) / 20 - 0.5)), fz = Math.max(0, Math.min(23.999, (z - z0) / 20 - 0.5)), i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, k = (j * 25 + i) * 2;
     const l = (gt[k] * (1 - tx) + gt[k + 2] * tx) * (1 - tz) + (gt[k + 50] * (1 - tx) + gt[k + 52] * tx) * tz, w = (gt[k + 1] * (1 - tx) + gt[k + 3] * tx) * (1 - tz) + (gt[k + 51] * (1 - tx) + gt[k + 53] * tx) * tz;
     const f = Math.exp((l - 8) * 0.045), dw = (w - 8) * gtSt;
     gtm.r = Math.min(1.45, f * Math.exp(dw / 2)); gtm.g = f; gtm.b = Math.min(1.45, f * Math.exp(-dw / 2));
     return gtm;
   };
+}
+
+export function* terrainVertices(p, overBudget, ground, lowerGround, currentPaving) {
+  const { n, step, x0, z0, urban, lat, lowY, tint, gt, gtSt, gr, hist, pvf, rdf } = p, NL = n + 2;
+  let pavez = p.pavez;
+  const C = {}; PALETTE.forEach((k, i) => { C[k] = col(p.pal[i * 3], p.pal[i * 3 + 1], p.pal[i * 3 + 2]); });
+  const _c = col();
+  const { terrainColor, cutBank, scratch: _r } = terrainPalette(C);
+  const outskirtsGrade = (c, k) => { if (k > 0) { const l = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; scale(c, 1 - 0.4 * k); c.r += (l * 0.86 - c.r) * 0.4 * k; c.g += (l * 1.04 - c.g) * 0.4 * k; c.b += (l * 0.76 - c.b) * 0.4 * k; } return c; };
+  const histW = (x, z) => { const t = Math.min(1, Math.max(0, (Math.hypot(x, z) - hist[0]) / (hist[1] - hist[0]))); return 1 - t * t * (3 - 2 * t); };
+  const inGR = (x, z) => x > gr.x0 && x < gr.x1 && z > gr.z0 && z < gr.z1;
+  const tintAt = gt ? orthophotoTint(gt, x0, z0, gtSt) : null;
   const rowTint = [];
   const attributes = terrainBuffers(p.capacity ?? n * n);
   const { pos, nor, col: cl, uv, pav, yar, rda } = attributes;
@@ -158,8 +169,12 @@ export function terrainTask(p) {
     rowTint.length = 0;
     if (tint) for (const a of tint) if (z >= a.z0 && z <= a.z1) rowTint.push(a);
     for (let i = 0; i < n; i++) {
-      const v = j * n + i, x = x0 + i * step, k = v * 3, lk = (j + 1) * NL + i + 1, y = lowY ? lowY[v] : lat[lk], e = step;
-      const dx = (lat[lk + 1] - lat[lk - 1]) / (2 * e), dz = (lat[lk + NL] - lat[lk - NL]) / (2 * e), l = Math.hypot(dx, 1, dz);
+      const v = j * n + i, x = x0 + i * step, k = v * 3, lk = (j + 1) * NL + i + 1, e = step;
+      let y = lowY ? lowY[v] : lat ? lat[lk] : ground(x, z);
+      if (lowerGround) y = lowerGround(x, z, y);
+      const dx = ((lat ? lat[lk + 1] : ground(x + e, z)) - (lat ? lat[lk - 1] : ground(x - e, z))) / (2 * e);
+      const dz = ((lat ? lat[lk + NL] : ground(x, z + e)) - (lat ? lat[lk - NL] : ground(x, z - e))) / (2 * e);
+      const l = Math.hypot(dx, 1, dz);
       pos[k] = x; pos[k + 1] = y - 0.2; pos[k + 2] = z; nor[k] = -dx / l; nor[k + 1] = 1 / l; nor[k + 2] = -dz / l;
       const noise = (Math.sin(x * 0.013 + z * 0.009) + Math.sin(x * 0.0037 - z * 0.013)) * 0.25 + 0.5;
       const n2 = (Math.sin(x * 0.061 + z * 0.043) + Math.sin(x * 0.027 - z * 0.071 + 1.7)) * 0.25 + 0.5, slope = Math.hypot(dx, dz);
@@ -188,15 +203,27 @@ export function terrainTask(p) {
         if (w * sl > 0.004) { pav[v] = w * sl; lerp(_c, C.pave, w * sl * 0.9); }
         if (w * (1 - sl) > 0.004) { yar[v] = w * (1 - sl); lerp(_c, C.yard, Math.min(1, w * (1 - sl) * 1.15)); }
       }
-      if (gt) { const m = tintAt(x, z); _c.r *= m.r; _c.g *= m.g; _c.b *= m.b; }
+      if (tintAt) { const m = tintAt(x, z); _c.r *= m.r; _c.g *= m.g; _c.b *= m.b; }
       if (y > 1.6 && coverK !== 'sand' && coverK !== 'pitch' && pav[v] < 0.3) {
         if (rdf) lerp(_c, C.shoulder, (1 - smooth(4.5, 10, roadDistance)) * (1 - smooth(0.1, 0.35, slope)) * 0.55);
         outskirtsGrade(_c, (1 - histW(x, z)) * (garden ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)));
       }
       cl[k] = _c.r; cl[k + 1] = _c.g; cl[k + 2] = _c.b;
       const q = v * 2; uv[q] = x * p.uvs; uv[q + 1] = z * p.uvs;
+      if (overBudget?.()) {
+        yield;
+        if (currentPaving) pavez = currentPaving();
+      }
     }
   }
+  return attributes;
+}
+
+export function terrainTask(p) {
+  const pvf = p.pvf !== undefined ? p.pvf : paveField(p.fld);
+  const rdf = p.rdf !== undefined ? p.rdf : roadField(p.fld);
+  const attributes = terrainVertices({ ...p, pvf, rdf }).next().value;
+  const { pos, nor, col: cl, uv, pav, yar, rda } = attributes;
   const value = { ...attributes, pvf, rdf };
   return { value, transfer: [pos, nor, cl, uv, pav, yar, rda, ...(pvf ? [pvf.dist, pvf.dens, pvf.dr] : []), ...(rdf ? [rdf.dist] : [])].map(a => a.buffer) };
 }

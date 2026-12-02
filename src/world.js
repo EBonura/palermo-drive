@@ -17,9 +17,9 @@
 // so the loading screen and the start transition lift as soon as the view is complete instead of waiting for the whole ring.
 import * as THREE from 'three';
 import { D, hooks, groundY, inNear, boundedRing, pairs, signedArea, inPoly, canvasTex, weld, SegmentBuckets } from './core.js';
-import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from './streets.js';
+import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, HIST_R0, HIST_R1 } from './streets.js';
 import * as workPool from './work-pool.js';
-import { PALETTE, PV_C, PV_M, RF_M, chamfer, inFlat, paintRoadEdge, pavingRaster, roadAt, sampleField, smooth, terrainBuffers, wallDensity } from './terrain-task.js';
+import { PALETTE, PV_C, PV_M, RF_M, chamfer, inFlat, orthophotoTint, paintRoadEdge, pavingRaster, sampleField, smooth, terrainPalette, terrainVertices, wallDensity } from './terrain-task.js';
 import { slice, sliceOver } from './slice.js';
 import { buildBuildingsIter, warmBuildings } from './buildings.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
@@ -105,32 +105,12 @@ const COVER = {
   green: [C.green, 0.85, 5], scrub: [C.scrub, 0.85, 6], cemetery: [C.cemetery, 0.7, 7], farm: [C.farm, 0.8, 8], dirt: [C.dirt, 0.85, 9],
   rail: [C.rail, 0.8, 10], grass: [C.dry, 0.8, 11],
 };
-const _c = new THREE.Color(), _r = new THREE.Color(), HAZE = new THREE.Color('#7297b4');
+const _c = new THREE.Color(), HAZE = new THREE.Color('#7297b4');
 const PAL = Float64Array.from(PALETTE.flatMap(k => [C[k].r, C[k].g, C[k].b]));   // the terrain palette as numbers, for the pool's terrain task (src/terrain-task.js)
 const u32eq = (a, b) => { if (a.length !== b.length) return false; const A = new Uint32Array(a.buffer, a.byteOffset, a.length), B = new Uint32Array(b.buffer, b.byteOffset, b.length); for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) return false; return true; };
 const TERRCHECK = /[?&]terrcheck(&|$)/.test(location.search);
 const memoised = f => { const M = new Map(); return (x, z) => { const k = x + ',' + z; let y = M.get(k); if (y === undefined) { y = f(x, z); M.set(k, y); } return y; }; };   // ?terrcheck: every tile's vertices are made both ways and compared (window.__terrCheck)
-// h: ground height (m), slope: |gradient|, noise 0..1 (low frequency), n2 0..1 (a second, finer pattern), road 0..1 (how close to a carriageway the ground is, roadField below: the bench a road is cut into
-// is a cut or a fill of earth and scrub, not limestone, wherever it is steep)
-function terrainColor(out, h, slope, noise, n2 = 0.5, road = 0) {
-  if (h < 1.6) { out.copy(C.shore).lerp(C.sand, 0.25 * noise); return out; } // rocky or built-up shore; beaches are OSM sand polygons
-  const hill = smooth(55, 130, h), steep = smooth(0.14, 0.4, slope);
-  // lowland: dry grass, straw and ochre patches; hills: khaki scrub with dry tan clearings (nothing here is lawn green: that is the OSM and Comune green set)
-  out.copy(C.plain).lerp(C.grove, noise * 0.5).lerp(C.dry, n2 * 0.4);
-  _r.copy(C.scrub).lerp(C.dry, n2 * 0.4).lerp(C.grove, noise * 0.2);
-  out.lerp(_r, Math.max(hill, steep * 0.8));
-  // limestone: grey-ochre, paler on the high ledges, with faint strata bands
-  const rock = smooth(0.38, 0.85, slope) * (1 - 0.9 * road);
-  if (rock > 0) {
-    _r.copy(C.rockLo).lerp(C.rock, Math.min(1, 0.35 + noise * 0.5 + smooth(120, 420, h) * 0.3)).multiplyScalar(0.94 + 0.06 * Math.sin(h * 0.9));
-    out.lerp(_r, rock);
-  }
-  return road > 0 ? cutBank(out, road, steep, noise) : out;
-}
-function cutBank(out, road, steep, noise) { _r.copy(C.cut).lerp(C.scrub, 0.2 + noise * 0.5); return out.lerp(_r, road * steep * 0.85); }   // the bank of a cut or a fill beside a carriageway: earth and scrub
-// The ground away from the old city, graded: the orthophotos' summer colours (dirt, farmland, dry grass, bare scrub, boosted by the tile's own tint) read as pale ochre sand beside every outskirts road,
-// where Mapillary shows scrub, dry grass and a hard shoulder, darker and greener (k 0 in the old city, half in the built-up tiles, 1 well out in the open; beaches, pitches, paved plazas, the villa quarters of Mondello and the shore are left alone)
-function outskirtsGrade(c, k) { if (k > 0) { const l = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; c.multiplyScalar(1 - 0.4 * k); c.r += (l * 0.86 - c.r) * 0.4 * k; c.g += (l * 1.04 - c.g) * 0.4 * k; c.b += (l * 0.76 - c.b) * 0.4 * k; } return c; }
+const { terrainColor } = terrainPalette(C);
 
 // Terrain detail texture, triplanar on steep faces: the world-space (x, z) UVs smear along the fall line on cliffs (Monte Pellegrino), so
 // once the slope passes ~45 degrees the detail is also projected on the x/y and z/y planes and blended in by the normal.
@@ -545,14 +525,23 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const clip = stride === 1 && cutTouches(x0, z0, x0 + T, z0 + T);
     const g0 = clip ? (x, z) => { const y = tileGround(x, z); return y === undefined ? groundY(x, z) : dumpGround(x, z, raveGround(x, z, pitchGround(x, z, carveQuay(x, z, carve(x, z, y, true))))); } : groundY;
     const g = TERRCHECK ? memoised(g0) : g0;   // ?terrcheck: one answer for one place
-    let pvf = null, rdf = null;   // the paving and road fields: made by the pool's task with the vertices, else here (below)
-    const nb = n * n, total = nb + 4 * n;   // the grid, then the skirt (below): one set of arrays, sized for both
-    const tint = t.tint, urban = t.urban, UVS = 1 / GROUND_TEX.terrain.metres;
-    const gtT = tintFn(t, 't');   // the orthophoto's ground colours, relative
+    const nb = n * n, total = nb + 4 * n;   // the grid, then the skirt (below)
+    const urban = t.urban;
+    const vertexInput = () => ({
+      n, capacity: total, step, x0, z0, urban, uvs: 1 / GROUND_TEX.terrain.metres,
+      tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: t.gt?.t || null,
+      gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL,
+    });
     // Low detail cells cannot follow a road bench: on a steep hillside a coarse cell would cover the road for hundreds of metres (the
     // owner saw hidden roads under Monte Pellegrino). On benched tiles each low detail vertex drops to the lowest ground within 5 m,
     // so the terrain never rises above a road beside it; the notch this leaves is far below what is visible at that distance.
-    const lowEnv = t.benched && stride > 1;
+    const lowerGround = t.benched && stride > 1 ? (x, z, y) => {
+      for (let q = 0; q < 8; q++) {
+        const angle = q * 0.7853982, height = g(x + Math.cos(angle) * 5, z + Math.sin(angle) * 5);
+        if (height < y) y = height;
+      }
+      return y;
+    } : null;
     // The ground is asked for the vertex and a step to each side of it: those are the grid's own points, so the grid (and one ring round it) is sampled once, a fifth of the calls. Exact only when the
     // steps add up without rounding (x0 and z0 are multiples of 500, so any step that is a multiple of 0.5 does): otherwise each point asks as before.
     const NL = n + 2; let lat = step * 2 === Math.round(step * 2) ? new Float64Array(NL * NL) : null;
@@ -563,7 +552,13 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const held = t.nb ? t.nb.map((d, q) => q === 4 ? t.data : d) : null, nbData = held || (pooled || TERRCHECK ? neighbourData(t) : null);   // the full detail's own (neighbourGround), else fixed now, for the task and (?terrcheck) for the fields made here
     if (pooled) {
       let lowY = null;
-      if (lowEnv) { lowY = new Float64Array(nb); for (let j = 0; j < n; j++) { for (let i = 0; i < n; i++) { const x = x0 + i * step, z = z0 + j * step; let y = lat[(j + 1) * NL + i + 1]; for (let q = 0; q < 8; q++) { const a = q * 0.7853982, m = g(x + Math.cos(a) * 5, z + Math.sin(a) * 5); if (m < y) y = m; } lowY[j * n + i] = y; } if (sliceOver()) yield; } }
+      if (lowerGround) {
+        lowY = new Float64Array(nb);
+        for (let j = 0; j < n; j++) {
+          for (let i = 0; i < n; i++) lowY[j * n + i] = lowerGround(x0 + i * step, z0 + j * step, lat[(j + 1) * NL + i + 1]);
+          if (sliceOver()) yield;
+        }
+      }
       const fld = yield* fieldsPayload(t, nbData);
       let res = null;
       const latSent = TERRCHECK ? lat.slice() : lat;
@@ -575,67 +570,26 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         for (const f of fld.rings) if (f) transfer.push(f.b.xy.buffer, f.b.off.buffer, f.s.xy.buffer, f.s.off.buffer);
         for (const f of fld.roads) if (f) transfer.push(f.xy.buffer, f.off.buffer);
       }
-      yield workPool.run('terrain', { n, capacity: TERRCHECK ? nb : total, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, transfer).then(r => { res = r; }, () => {});
+      yield workPool.run('terrain', { ...vertexInput(), capacity: TERRCHECK ? nb : total, lat: latSent, lowY, fld }, transfer).then(r => { res = r; }, () => {});
       if (!res && !lat.length) { lat = new Float64Array(NL * NL); yield* fillLat(); }   // the task failed with the lattice already handed over to it (its buffer went with the message and is empty here): made again for the loop below, which read heights that were not numbers
       pooledRes = res; pooled = !!res;
-      if (res) { pvf = t.pvf = res.pvf; rdf = res.rdf; }
+      if (res) t.pvf = res.pvf;
     }
-    // The returned attributes already have room for the skirt and are owned by this tile.
-    const { pos, nor, col, uv, pav, yar, rda } = pooled && !TERRCHECK ? pooledRes : terrainBuffers(total);
+    // The worker attributes already have room for the skirt and are owned by this tile.
+    let attributes = pooledRes;
     if (!pooled || TERRCHECK) {
-      const ds = held || (TERRCHECK && pooledRes ? nbData : undefined), pv = yield* paveFieldIter(t, ds), rd = yield* roadFieldIter(t, ds);
+      const ds = held || (TERRCHECK && pooledRes ? nbData : undefined);
+      const pvf = yield* paveFieldIter(t, ds), rdf = yield* roadFieldIter(t, ds);
       if (TERRCHECK && pooledRes) {   // ?terrcheck: the pool's fields against these
         const eq = (A, B, ks) => A === null ? B === null : B !== null && ks.every(k => u32eq(A[k], B[k]) && A.x0 === B.x0 && A.z0 === B.z0 && A.n === B.n);
         const chk = window.__terrCheck || (window.__terrCheck = { tiles: 0, vertices: 0, bad: [] });
         if (!eq(pv, pooledRes.pvf, ['dist', 'dens', 'dr']) || !eq(rd, pooledRes.rdf, ['dist'])) chk.bad.push(t.id + ' stride ' + stride + ': the paving or road field differs');
         (chk.fields || (chk.fields = { tiles: 0 })).tiles++;
       }
-      pvf = t.pvf = pv; rdf = rd;
+      t.pvf = pvf;
+      attributes = yield* terrainVertices({ ...vertexInput(), lat, pvf, rdf }, sliceOver, g, lowerGround, pavezFlat);
     }
-    for (let j = 0; j < (pooled && !TERRCHECK ? 0 : n); j++) {
-      for (let i = 0; i < n; i++) {
-        const x = x0 + i * step, z = z0 + j * step, k = (j * n + i) * 3, lk = (j + 1) * NL + i + 1;
-        let y = lat ? lat[lk] : g(x, z);
-        if (lowEnv) for (let q = 0; q < 8; q++) { const a = q * 0.7853982, m = g(x + Math.cos(a) * 5, z + Math.sin(a) * 5); if (m < y) y = m; }
-        const e = step;
-        const dx = ((lat ? lat[lk + 1] : g(x + e, z)) - (lat ? lat[lk - 1] : g(x - e, z))) / (2 * e), dz = ((lat ? lat[lk + NL] : g(x, z + e)) - (lat ? lat[lk - NL] : g(x, z - e))) / (2 * e), l = Math.hypot(dx, 1, dz);
-        pos[k] = x; pos[k + 1] = y - 0.2; pos[k + 2] = z; nor[k] = -dx / l; nor[k + 1] = 1 / l; nor[k + 2] = -dz / l;
-        const noise = (Math.sin(x * 0.013 + z * 0.009) + Math.sin(x * 0.0037 - z * 0.013)) * 0.25 + 0.5;
-        const n2 = (Math.sin(x * 0.061 + z * 0.043) + Math.sin(x * 0.027 - z * 0.071 + 1.7)) * 0.25 + 0.5, slope = Math.hypot(dx, dz);
-        const road = rdf ? 1 - smooth(8, 26, roadAt(rdf, x, z)) : 0;
-        rda[j * n + i] = road;
-        terrainColor(_c, y, slope, noise, n2, road);
-        if (urban > 0) _c.lerp(x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1 ? C.garden : C.urban, urban); // the villa quarters of Mondello read green from afar (src/gardens.js)
-        let covered = false, coverK = '';
-        if (tint) for (const a of tint) {
-          if (x < a.x0 || x > a.x1 || z < a.z0 || z > a.z1 || !inPoly(a.pts, x, z)) continue;
-          covered = true;
-          _c.lerp(a.col, a.s); // woods, scrub and lawns give way to bare limestone where the ground is steep (but not on a road bench: that is earth, see cutBank)
-          if (a.cover !== 'sand' && slope > 0.45) { _r.copy(C.rockLo).lerp(C.rock, noise); _c.lerp(_r, smooth(0.45, 0.9, slope) * 0.8 * (1 - 0.9 * road)); if (road > 0) cutBank(_c, road, smooth(0.14, 0.4, slope), noise); }
-          coverK = a.cover;
-          break;
-        }
-        let zoned = false;
-        for (const pz of PAVEZ) if (x > pz.x0 - step && x < pz.x1 + step && z > pz.z0 - step && z < pz.z1 + step && inPoly(pz.pts, x, z)) { zoned = true; break; }
-        if (zoned) { pav[j * n + i] = 1; _c.lerp(C.pave, 0.9); }
-        else if (pvf && !covered && y > 1.6 && !(x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1)) {   // built-up ground with no paving polygon and no land cover over it
-          const dw = sampleField(pvf, pvf.dist, x, z), dp = sampleField(pvf, pvf.dr, x, z);
-          const w = (1 - smooth(28, 70, dw)) * smooth(0.06, 0.16, sampleField(pvf, pvf.dens, x, z)) * (1 - smooth(0.16, 0.34, slope)), h = histW(x, z);
-          // the first 3 m of ground beside the edge of a pavement or square polygon with a wall near (the apron of a row of shops or garages) is part of that pavement wherever it is; open ground further out is not
-          const sl = Math.max(h, (1 - smooth(2.5, 4.5, dp)) * (1 - smooth(5, 8, dw)));
-          if (w * sl > 0.004) { pav[j * n + i] = w * sl; _c.lerp(C.pave, w * sl * 0.9); }   // old town, or a strip: stone slabs
-          if (w * (1 - sl) > 0.004) { yar[j * n + i] = w * (1 - sl); _c.lerp(C.yard, Math.min(1, w * (1 - sl) * 1.15)); }   // elsewhere: a yard (see histW)
-        }
-        if (gtT) { const m = gtT(x, z); _c.r *= m.r; _c.g *= m.g; _c.b *= m.b; }
-        if (y > 1.6 && coverK !== 'sand' && coverK !== 'pitch' && pav[j * n + i] < 0.3) {
-          if (rdf) _c.lerp(C.shoulder, (1 - smooth(4.5, 10, roadAt(rdf, x, z))) * (1 - smooth(0.1, 0.35, slope)) * 0.55);   // worn hard shoulder beside the asphalt, on flat ground only
-          outskirtsGrade(_c, (1 - histW(x, z)) * (x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1 ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)));   // half as much in the built-up tiles (their yards and open lots were the same pale tan), none in the villa quarters of Mondello
-        }
-        col[k] = _c.r; col[k + 1] = _c.g; col[k + 2] = _c.b;
-        const q = (j * n + i) * 2; uv[q] = x * UVS; uv[q + 1] = z * UVS;
-        if (sliceOver()) yield;
-      }
-    }
+    const { pos, nor, col, uv, pav, yar, rda } = attributes;
     if (TERRCHECK && pooledRes) {   // the pool's arrays against the loop's
       const chk = window.__terrCheck || (window.__terrCheck = { tiles: 0, vertices: 0, bad: [], poolBad: [] }), bad = [];
       for (const [name, a, b, len] of [['pos', pos, pooledRes.pos, nb * 3], ['nor', nor, pooledRes.nor, nb * 3], ['col', col, pooledRes.col, nb * 3], ['uv', uv, pooledRes.uv, nb * 2], ['pav', pav, pooledRes.pav, nb], ['yar', yar, pooledRes.yar, nb], ['rda', rda, pooledRes.rda, nb]]) {
@@ -1309,15 +1263,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     return { T, i: t.i, j: t.j, rings, roads };
   }
-  function tintFn(t, grp) { // -> (x, z) -> Color multiplier (shared object), or null
-    const g = t.gt && t.gt[grp]; if (!g) return null;
-    const x0 = t.i * T, z0 = t.j * T, st = GT_STEP[grp];
-    return (x, z) => {
-      const fx = Math.max(0, Math.min(23.999, (x - x0) / 20 - 0.5)), fz = Math.max(0, Math.min(23.999, (z - z0) / 20 - 0.5)), i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, k = (j * 25 + i) * 2;
-      const l = (g[k] * (1 - tx) + g[k + 2] * tx) * (1 - tz) + (g[k + 50] * (1 - tx) + g[k + 52] * tx) * tz, w = (g[k + 1] * (1 - tx) + g[k + 3] * tx) * (1 - tz) + (g[k + 51] * (1 - tx) + g[k + 53] * tx) * tz;
-      const f = Math.exp((l - 8) * 0.045), dw = (w - 8) * st;
-      return _gt.setRGB(Math.min(1.45, f * Math.exp(dw / 2)), f, Math.min(1.45, f * Math.exp(-dw / 2)));
-    };
+  function tintFn(t, grp) {
+    const grid = t.gt?.[grp];
+    return grid ? orthophotoTint(grid, t.i * T, t.j * T, GT_STEP[grp], _gt) : null;
   }
   // Some footprints come twice in the map data (two OSM ways for one building: the same corners and height, often starting from another corner):
   // drawn twice, every wall of the pair fights for the same pixels and flickers. The richer copy (more fields: type, levels) stays.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { getEventListeners } from 'node:events';
-import { PALETTE, terrainBuffers, terrainTask } from '../../src/terrain-task.js';
+import { PALETTE, terrainBuffers, terrainTask, terrainVertices } from '../../src/terrain-task.js';
 
 const attrs = Object.keys(terrainBuffers(0));
 const tile = () => ({ n: 3, step: 5, x0: 0, z0: 0, urban: 0.3, uvs: 0.125,
@@ -25,6 +25,22 @@ assert.deepEqual(both, firstCover, 'overlapping terrain cover preserves preceden
 assert.notDeepEqual(both.subarray(12, 15), grid.value.col.subarray(12, 15), 'lower bounding edge still paints the vertex');
 assert.deepEqual(both.subarray(0, 9), grid.value.col.subarray(0, 9), 'earlier grid row remains outside the cover');
 assert.deepEqual(both.subarray(18, 27), grid.value.col.subarray(18, 27), 'later grid row remains outside the cover');
+
+// A browser without workers can build the same vertices directly from ground
+// samples and yield between them. The lattice covers one extra cell per edge.
+const input = { ...tile(), tint: [patch] };
+const ground = (x, z) => input.lat[(z / input.step + 1) * 5 + x / input.step + 1];
+const lowerGround = (x, z, y) => y - (x + z) / 100;
+const lowY = Float64Array.from({ length: 9 }, (_, i) => {
+  const x = (i % 3) * input.step, z = Math.floor(i / 3) * input.step;
+  return lowerGround(x, z, ground(x, z));
+});
+const sliced = terrainVertices({ ...input, lat: null }, () => true, ground, lowerGround);
+for (let i = 0; i < lowY.length; i++) assert.equal(sliced.next().done, false, 'yields after each vertex');
+const result = sliced.next();
+assert.equal(result.done, true);
+const expected = terrainTask({ ...input, lowY }).value;
+for (const name of attrs) assert.deepEqual(result.value[name], expected[name], name + ' direct ground parity');
 
 globalThis.location = { search: '?workers=1' };
 globalThis.OffscreenCanvas = class {};
