@@ -2,7 +2,7 @@
 // Each mission keeps ownership of its own instanced mesh and disposes that geometry on exit.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { assetDefinition, entries } from './engine/assets/compiled.js';
+import { assetDefinition, entries } from './engine/assets/compiled-street.js';
 import { paintGeometry } from './geometry/mesh-builder.js';
 
 const shapes = { box: THREE.BoxGeometry, cone: THREE.ConeGeometry, cylinder: THREE.CylinderGeometry,

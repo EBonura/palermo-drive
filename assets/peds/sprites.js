@@ -2,7 +2,7 @@
 import { hashString } from '../../src/rng.js';
 import { makePerson, PEDESTRIAN_CAST_ID } from './people.js';
 import { CELL_U } from './raster.js';
-import { assetDefinition } from '../../src/engine/assets/compiled.js';
+import { assetDefinition } from '../../src/engine/assets/compiled-street.js';
 export const CELL_W = CELL_U.w, CELL_H = CELL_U.h, GROUND = CELL_U.ground;
 export const POSES = 8, DIRS = 4, DIRS_DRAWN = 3;   // poses: idle, four walking, drink, sit (on the ground, knees up), sit and sip; directions: front, back, left, right (right is the mirror of left)
 export const POSE_DRINK = 5, POSE_SIT = 6, POSE_SIT_SIP = 7;

@@ -9,7 +9,7 @@
 // createDiscarica(env) -> { update(dt), plunge(car, ball), recover(), state, site, built(), inPit(), hold(on), burst(x, y, z, n, speed) }
 import * as THREE from 'three';
 import { rng } from './rng.js';
-import { assetDefinition } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
 import { buildCollectible as buildFixtureGeometry } from './item-art.js';
 import { transition } from './transition.js';
 import { PIT, YARD, TRACK, HA, HB, RIM_Y, FLOOR_D, pitSd, dumpDepth } from './discarica-ground.js';

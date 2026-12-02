@@ -8,7 +8,7 @@ import {
   prepareLandmarkGeometry, landmarkTriangleGeometry, createLandmarkPrimitives, basePanel, archShape, rectShape, frame,
   mul, tr, rotY, RNG as R_, noiseDots, streaks, paintAshlar, pairsOf, centroid,
 } from './lmc-kit.js';
-import { getLandmarkPackage } from './landmarks/package-builder.js';
+import { getStreetLandmarkPackage as getLandmarkPackage } from './landmarks/package-lookup.js';
 import { createCentroPartEmitter } from './landmarks/centro-parts.js';
 
 const PI = Math.PI, TWO = PI * 2;

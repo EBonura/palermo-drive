@@ -11,7 +11,7 @@
 //   * where OSM maps a guard rail or a concrete barrier within 3 m, that one stays and nothing is added.
 // Design values, not data: the 0.9 m offset, the 14 m, the 7.5 m shortest run, the beam heights. ?noexpressway turns the rule off.
 import { rasterMask } from './core.js';
-import { assetDefinition } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
 import { CARRIAGEWAY_WIDTHS_ID } from './engine/assets/road-profile-schema.js';
 
 const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noexpressway');

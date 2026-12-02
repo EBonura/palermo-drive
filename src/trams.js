@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { Buf, groundY, hooks } from './core.js';
 import TRAM_PATTERNS from '../assets/traffic/tram-lines.json' with { type: 'json' };
-import { assetDefinition } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
 import { TRAM_VEHICLE_ID } from '../assets/traffic/car-body-schema.js';
 
 let raisedFn = () => false, root = null;

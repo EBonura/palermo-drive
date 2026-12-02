@@ -1,4 +1,4 @@
-import { entries } from './engine/assets/compiled.js';
+import { entries } from './engine/assets/compiled-street.js';
 import { LANDMARK_FOOTPRINT_ID } from './engine/assets/landmark-footprint-schema.js';
 
 const profile = entries.find(({ definition }) => definition.id === LANDMARK_FOOTPRINT_ID)?.definition;

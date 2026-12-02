@@ -11,7 +11,7 @@
 // Bikes bank into corners instead, pop wheelies on a launch and can be high-sided by a big pothole. The car just grips more.
 // The rolling-ball model in src/vehicle-sphere.js is the default for the yaw, grip, movement and wall part (same inputs and car fields); ?physics=classic gets the bicycle model.
 // ?speed=N scales every vehicle's speed and acceleration (default 1.5, 1 is the original feel); see SPEED_SCALE.
-import { entries } from '../engine/assets/compiled.js';
+import { entries } from '../engine/assets/compiled-street.js';
 import { getPlayerDrivingTuning } from './vehicle-tuning.js';
 
 import * as THREE from 'three';

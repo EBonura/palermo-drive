@@ -13,7 +13,7 @@
 import { clamp, smoothstep as sstep } from '../math.js';
 import { createWallCollision } from './vehicle-contact.js';
 import { WET_GRIP } from './vehicle-water.js';
-import { entries } from '../engine/assets/compiled.js';
+import { entries } from '../engine/assets/compiled-street.js';
 import { getPlayerDrivingTuning } from './vehicle-tuning.js';
 
 const PI = Math.PI;

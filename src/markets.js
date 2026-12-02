@@ -16,7 +16,7 @@ import { hooks } from './core.js';
 import { createMeshBuilder } from './geometry/mesh-builder.js';
 import { CompositionModelBuilder } from './geometry/composition-model.js';
 import { AssetRegistry } from './engine/assets/registry.js';
-import { entries } from './engine/assets/compiled.js';
+import { entries } from './engine/assets/compiled-street.js';
 
 const C = h => new THREE.Color(h), MeshBuilder = createMeshBuilder(THREE);
 

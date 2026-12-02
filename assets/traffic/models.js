@@ -3,7 +3,7 @@
 // the driver's right is -x. Each model is one non-indexed geometry with per-vertex colour and a
 // `tint` attribute: 1 = multiplied by the per-instance colour (body paint), 0 = fixed colour.
 import * as THREE from 'three';
-import { assetDefinition } from '../../src/engine/assets/compiled.js';
+import { assetDefinition } from '../../src/engine/assets/compiled-street.js';
 import { PUBLIC_TRAFFIC_BODIES_ID, SPECIAL_TRAFFIC_MODELS_ID, TRAFFIC_CAR_BODIES_ID } from './car-body-schema.js';
 import { SHARE } from '../../src/mat-share.js';
 import { trafficBatch } from '../../src/vehicles/traffic-geometry.js';

@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { missionDistance, resultCard, timedRouteCard } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
-import { getLandmarkPackage } from './landmarks/package-builder.js';
+import { getStreetLandmarkPackage as getLandmarkPackage } from './landmarks/package-lookup.js';
 import { passageNavigation } from './landmarks/passage-parts.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };

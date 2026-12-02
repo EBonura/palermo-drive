@@ -14,7 +14,7 @@ import PUB_ROUTES from '../assets/missions/pub-routes.json' with { type: 'json' 
 import { T, LAYERS, LID, GROUP_SPAN, GMAP, UPGRP, paintLayer, releaseLayerCanvases } from './atlas-layers.js';   // the painters of the wall atlas (they run in the work pool's workers too)
 import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
 import * as workPool from './work-pool.js';
-import { assetDefinition } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
 import { BUILDING_PROFILE_ID, prepareBuildingProfile } from './building-profile.js';
 import { BUILDING_PROFILES, resolveBuildingProfile } from './building-engine.js';
 import { buildingRoof } from './architecture/building-roofs.js';

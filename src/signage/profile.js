@@ -1,4 +1,4 @@
-import { assetDefinition } from '../engine/assets/compiled.js';
+import { assetDefinition } from '../engine/assets/compiled-street.js';
 import { SIGNAGE_CATALOG_ID } from './profile-schema.js';
 
 const profile = assetDefinition(SIGNAGE_CATALOG_ID);

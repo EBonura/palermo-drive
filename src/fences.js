@@ -26,7 +26,7 @@ import { dressWalls } from './wall-looks.js';
 import { expresswayRails, isFastRoad } from './expressway.js';
 import { buildSigns } from './direction-signs.js';
 import { sfx } from './sfx.js';
-import { assetDefinition } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
 import { FENCE_PROFILE_ID, prepareFenceProfile, buildFencePanels } from './fence-profile.js';
 
 const profile = prepareFenceProfile(assetDefinition(FENCE_PROFILE_ID));

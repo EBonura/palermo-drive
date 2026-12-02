@@ -2,7 +2,7 @@
 // The texture is borrowed; the batch owns its material, geometry and instance buffers.
 import * as THREE from 'three';
 import DEFAULT_DRIVER_PNG from './driver-default.json' with { type: 'json' };
-import { entries } from '../engine/assets/compiled.js';
+import { entries } from '../engine/assets/compiled-street.js';
 import { readDriverProfile } from '../../assets/peds/people.js';
 import { getTwoWheelModel } from './two-wheel-builder.js';
 import { trafficAttribute, trafficBatch } from './traffic-geometry.js';

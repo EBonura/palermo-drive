@@ -19,7 +19,7 @@ import { smoothstep as smooth } from './math.js';
 import { li, T } from './lang.js';   // the game over card is written in the language shown, one at a time (src/lang.js)
 import { createWake } from './sea-wake.js';   // the wake of a lapa on floats (src/sea-wake.js)
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from './clouds.js';   // the clouds' shadows on the water
-import { assetDefinition } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
 import { MARINE_FLEET_ID } from './sea-model-schema.js';
 
 export const SEA_Y = -0.2;   // the water surface (src/vehicle-water.js floats on it)

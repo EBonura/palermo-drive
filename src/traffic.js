@@ -11,7 +11,7 @@
 // ring) is broken by unjam(); a vehicle that has stood in one place too long is taken away once nobody sees it (cull). tools/perf/gridlock.mjs counts gridlocks.
 // A vehicle stopped behind something that is not going to move (the lapa standing still, a double-parked car, a bus at its stop) goes round it when there is room (planOt).
 import * as THREE from 'three';
-import { assetDefinition } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
 import { resolveTrafficPresets, TRAFFIC_PRESETS_ID } from '../assets/traffic/preset-schema.js';
 import { clamp } from './math.js';
 import { proj, freeCanvas } from './core.js';

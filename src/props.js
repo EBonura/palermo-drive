@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { hyp2, makePhysics, PARKED_MOVED, PARKED_TAKEN } from './props/physics.js';
 import { buildPropBatches, disposePropBatches } from './props/tile-batches.js';
 import { createFurnitureCatalog, createFurnitureMaterial } from './props/street-furniture.js';
-import { entries as assetEntries } from './engine/assets/compiled.js';
+import { entries as assetEntries } from './engine/assets/compiled-street.js';
 import { groundY, boundedRing, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas, SegmentBuckets } from './core.js';
 import { paintAtlas, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS } from './adverts.js';   // the thirteen adverts on the billboards
 import { NIGHT } from './daynight.js';   // (read only: its shared night uniform lights the billboards)

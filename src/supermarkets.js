@@ -3,7 +3,7 @@
 // real buildings (a fascia over a glazed shopfront, a colour band, a totem at the car park). All names and slogans are DRAFTS for the owner to correct;
 // the Palermitan lines follow the owner's spelling. No three.js here: tools can import it to paint a sign on its own.
 import { head, fit } from './adverts.js';
-import { assetDefinition } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
 import { SUPERMARKET_SIGNS_ID } from './engine/assets/commerce-schema.js';
 
 export const DW = 512, DH = 128;                 // design units of one sign

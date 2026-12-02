@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { assetDefinition } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
 import friendPlaces from '../assets/missions/friend-places.json' with { type: 'json' };
 
 const constructors = { box: THREE.BoxGeometry, cylinder: THREE.CylinderGeometry,

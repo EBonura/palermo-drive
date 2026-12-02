@@ -10,7 +10,7 @@
 // car is parked inside it (src/props.js reads the same list).
 // ?ramp=x,z,th[,kind][;x,z,th...] puts ramps there instead (screenshots, tests); kind is 'ramp' or 'truck'.
 import * as THREE from 'three';
-import { assetDefinition } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
 import { ROADWORK_RAMPS_ID } from './engine/assets/road-profile-schema.js';
 import { hooks } from './core.js';
 import { sfx } from './sfx.js';

@@ -8,7 +8,7 @@
 //   The canvases share one random stream (rnd): they are painted in the order of the code, and a front is built whole before the next one starts, so the picture does not depend on the slicing.
 // The photos these are drawn from are listed in docs/pubs.md (reference only, nothing is copied from them).
 import { SHARE } from './mat-share.js';
-import { entries } from './engine/assets/compiled.js';
+import { entries } from './engine/assets/compiled-street.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import paintProfiles from '../assets/commerce/pub-paint.json' with { type: 'json' };

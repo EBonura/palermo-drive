@@ -9,7 +9,7 @@ import { isFastRoad, isLane, builtAt, fastAt, collectRoadJunctions, junctionPoin
 import { crossingHasPaint, paintRoadStrip, zebraLengthForRoad } from './signage/markings.js';
 
 import streetPaint from '../assets/textures/street-paint.json' with { type: 'json' };
-import { assetDefinition } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
 import { CARRIAGEWAY_WIDTHS_ID, STREET_SURFACE_PROFILE_ID } from './engine/assets/road-profile-schema.js';
 
 const surface = assetDefinition(STREET_SURFACE_PROFILE_ID);
