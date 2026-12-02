@@ -16,6 +16,7 @@ import { vp } from './viewport.js';
 import { zone } from './hud.js';
 import { li as langIdx } from './lang.js';   // one language at a time (src/lang.js)
 import { sfx } from './sfx.js';
+import { createCanotti } from './police-canotti.js';   // the police boats that go after a lapa on its floats (the cars stop at the shore)
 
 const hyp = (a, b) => Math.sqrt(a * a + b * b);   // Math.hypot boxes a number per call (docs/PERF.md)
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -60,6 +61,7 @@ const BUSTED_LINES = [
 
 export function createPolice(env, T) {
   const { camera, car, walls2d, raisedMask } = env;
+  const sea = env.sea, onWater = (x, z) => !!sea && sea.isWater(x, z);
   const MAXCOPS = 4;
   const vs = T.vs;
   let heat = 0, unseenT = 0, seen = false, startT = 0, time = 0, tickT = 0, nextSpawn = 0, nextPatrol = 12;
@@ -183,6 +185,9 @@ export function createPolice(env, T) {
   }
   // the police do not go into a quarter that is hunting you: they stop at its border and wait, and pick you up again when you come out
   function holdAtBorder(v, nx, nz) { return mobArea >= 0 && areaId(nx, nz) === mobArea; }
+  // and no car or scooter drives into the sea (a lapa on floats does, and the canotti, src/police-canotti.js, go after it): a step onto water is refused as a border is, unless it
+  // is already on water (a quay, a bridge) and the step does not take it deeper
+  function holdAtSea(v, nx, nz) { return onWater(nx, nz) && (!onWater(v.x, v.z) || sea.shoreAt(nx, nz) >= sea.shoreAt(v.x, v.z)); }
 
   // Off-graph "box in" driving, 30 Hz from traffic.integrate. Targets a slot around the player; never rams at speed.
   function mobTarget(c) {   // the picciotti: one cuts in ahead, the others ride at the lapa's flanks, closer than the police
@@ -217,7 +222,7 @@ export function createPolice(env, T) {
     v.v += clamp(vd - v.v, -9 * dt, 4.5 * dt);
     if (v.stopT > 0) { v.stopT = Math.max(0, v.stopT - dt); v.v *= 0.9; }
     const nx = v.x + (Math.sin(v.h) * v.v + v.ex) * dt, nz = v.z + (Math.cos(v.h) * v.v + v.ez) * dt;
-    if (c.mob ? areaId(nx, nz) !== c.area : holdAtBorder(v, nx, nz)) { v.v *= 0.6; v.ex *= 0.5; v.ez *= 0.5; c.stuckT = 0; }   // the border: the picciotti stay in, the police stay out
+    if ((c.mob ? areaId(nx, nz) !== c.area : holdAtBorder(v, nx, nz)) || holdAtSea(v, nx, nz)) { v.v *= 0.6; v.ex *= 0.5; v.ez *= 0.5; c.stuckT = 0; }   // the border: the picciotti stay in, the police stay out; the shore: they stop
     else { v.x = nx; v.z = nz; }
     const damp = Math.exp(-4 * dt); v.ex *= damp; v.ez *= damp;
     for (const o of vs) { // keep clear of the rest of the traffic
@@ -230,6 +235,9 @@ export function createPolice(env, T) {
     v.age += dt; v.stuck = 0;
     c.stuckT = v.v < 1 && d > 10 ? c.stuckT + dt : 0;
   }
+
+  // ---------- the canotti (src/police-canotti.js) ----------
+  const canotti = createCanotti({ scene: env.scene, car, sea, T, slotTarget, los });
 
   // ---------- HUD ----------
   const css = document.createElement('style');
@@ -301,6 +309,7 @@ export function createPolice(env, T) {
     card.innerHTML = `<h3>T’INCUCCIARU!</h3><p>${line}</p><div class="fine">${fine > 0 ? 'MULTA −€' + fine : 'MULTA €0 · SEI AL VERDE'}</div>`;
     sfx('bust'); card.classList.add('on'); busted = 4.2; grace = 9; heat = 0; armed = false; bustT = 0; seen = false; unseenT = 0;
     for (const v of pursuers()) disengage(v);
+    canotti.release();
     try { dispatchEvent(new CustomEvent('pd-busted', { detail: { fine } })); } catch (e) { /* no events */ }
   }
 
@@ -354,6 +363,7 @@ export function createPolice(env, T) {
         if (c.awayT > 1.8 && d > 25 && time > (c.uCool || 0)) { c.awayT = 0; c.uCool = time + 6; T.uturn(v); }
       } else c.prevD = d;
     }
+    if (canotti.look()) any = true;   // a canotto sees the lapa too
     seen = any;
     if (mobArea >= 0) for (const v of ps) if (!v.fly && areaId(v.x, v.z) === mobArea) v.stopT = Math.max(v.stopT || 0, 0.4);   // inside the quarter that hunts you: the police stand and wait
     if (heat > 0) {
@@ -373,10 +383,11 @@ export function createPolice(env, T) {
     // busted?
     if (busted <= 0 && grace <= 0 && lv > 0) {
       let n = 0; for (const v of ps) if (!v.fly && hyp(v.x - car.x, v.z - car.z) < 9.5) n++;
+      n += canotti.near(9.5);   // stopped among the canotti on the water is the same
       if (n > 0 && sp < 3.5 && !(car.agl > 3)) { bustT += dt * (1 + 0.4 * (n - 1)); if (bustT >= 2.2) bust(); } else bustT = Math.max(0, bustT - dt * 0.5);
     }
     // reinforcements
-    if (lv > 0 && mobArea < 0 && time >= startT && time >= nextSpawn && ps.length < Math.min(MAXCOPS, lv)) {
+    if (lv > 0 && mobArea < 0 && !canotti.active() && time >= startT && time >= nextSpawn && ps.length < Math.min(MAXCOPS, lv)) {
       let lapini = 0; for (const v of ps) if (v.ty.model === 'apePol') lapini++;
       const name = lv >= 2 && lapini === 0 && Math.random() < 0.28 ? 'apePol' : Math.random() < 0.5 ? 'polizia' : 'carab';
       const v = T.spawnCop(name, 70, 135, true);
@@ -433,13 +444,15 @@ export function createPolice(env, T) {
     }
     sirenUpdate(near, pan);
     mobMark.place(mobs());
+    canotti.update(dt, level(), mobArea >= 0 || busted > 0 || time < startT);
     glow(fx);
+    canotti.glow(fx, night, time);
     drawHud();
   }
   // the lapa is frozen while the busted card is up (120 Hz hook from traffic.collidePlayer)
   function collide(pc) { if (busted > 0) { pc.vx = pc.vz = pc.w = pc.vf = 0; } }
 
-  if (location.search.includes('debug')) window.pdPolice = { stat, vs, chaos, level, mobs };   // test hook
+  if (location.search.includes('debug')) window.pdPolice = { stat, vs, chaos, level, mobs, canotti };   // test hook
   return {
     update, drive, chaos, collide, isCop, makeCop, engage,
     stat, heat: () => heat, level, isNight: () => night,
