@@ -53,6 +53,8 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
 let wantDriver = false;
   const Q = new URLSearchParams(location.search);   // test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon
   let step = 1, sel = garage.type, cat = 'paint', pending = null, hv = null, popMsg = '', popT = 0, entered = false, lastPtr = 'mouse', downSel = null;
+  let localMutation = 0;
+  const mutate = fn => { localMutation++; try { return fn(); } finally { localMutation--; } };
   const lastCat = {};
   const D = { dc: null, M: null, spec: null, tab: 'body', ver: 0, idle: null, wait: false };   // the driver screen: the composer (loaded on first use), its manifest, the options being edited
   const li = () => getLang() === 'it' ? 0 : 1;
@@ -311,7 +313,7 @@ let wantDriver = false;
   }
   function toStep(n) {
     step = n; pending = null; hv = null; D.ver++;
-    if (n === 2) { garage.setVehicle(sel); const cats = categoriesFor(sel); cat = cats.some(c => c.id === lastCat[sel]) ? lastCat[sel] : 'paint'; if (Q.get('gcat') && cats.some(c => c.id === Q.get('gcat')) && !lastCat[sel]) cat = Q.get('gcat'); }
+    if (n === 2) { mutate(() => garage.setVehicle(sel)); const cats = categoriesFor(sel); cat = cats.some(c => c.id === lastCat[sel]) ? lastCat[sel] : 'paint'; if (Q.get('gcat') && cats.some(c => c.id === Q.get('gcat')) && !lastCat[sel]) cat = Q.get('gcat'); }
     paintAll(); showPreview(); focusFirst();
   }
   function setCat(c) { if (c === cat) return; cat = c; lastCat[sel] = c; pending = null; hv = null; paintAll(); showPreview(); }
@@ -321,7 +323,7 @@ let wantDriver = false;
   }
   function buyVehicle() {
     const had = garage.ownsVehicle(sel);
-    if (!garage.buyVehicle(sel)) { sfx('no'); return; }
+    if (!mutate(() => garage.buyVehicle(sel))) { sfx('no'); return; }
     if (!had) sfx('buy');
     flash(tr('bought')); toStep(2);
   }
@@ -329,8 +331,8 @@ let wantDriver = false;
     if (!pending) return;
     const p = pending;
     const had = garage.ownsPart(p.part, p.id);
-    if (!garage.buyPart(p.part, p.id)) sfx('no');
-    else { if (!had) sfx('buy'); pending = null; garage.setPart(p.part, p.id, sel); flash(tr('bought')); paintAll(); showPreview(); }
+    if (!mutate(() => garage.buyPart(p.part, p.id))) sfx('no');
+    else { if (!had) sfx('buy'); pending = null; mutate(() => garage.setPart(p.part, p.id, sel)); flash(tr('bought')); paintAll(); showPreview(); }
   }
   function pickBase(id, e) {
     const was = downSel; sel = id; pending = null;
@@ -340,26 +342,26 @@ let wantDriver = false;
     if (!garage.ownsVehicle(id) && !touchFirst && garage.cash < vehicleById(id).price) denyBuy();   // a click on a vehicle that is not yours and not affordable
   }
   function pickOpt(part, id) {
-    if (id === '' || garage.ownsPart(part, id)) { pending = null; garage.setPart(part, id, sel); } else pending = { k: 'part', part, id };
+    if (id === '' || garage.ownsPart(part, id)) { pending = null; mutate(() => garage.setPart(part, id, sel)); } else pending = { k: 'part', part, id };
     if (part === 'horn' && id) scene.testHorn();
     hv = { k: 'part', part, id };
     paintAll(); showPreview();
     if (pending && garage.cash < garage.partPrice(pending.part, pending.id)) denyBuy();   // the part is not yours and not affordable
   }
-  function pickLiv(id) { pending = null; hv = null; garage.setLivery(id, sel); paintAll(); showPreview(); }
+  function pickLiv(id) { pending = null; hv = null; mutate(() => garage.setLivery(id, sel)); paintAll(); showPreview(); }
   // Casuale: a new look from what is free and what the wallet already owns, so it never spends money: a colour (a body and a details colour, or a preset for the horse),
   // and for every part either stock or one of the options that are yours. The sea floats and the wings stay as they are.
   function randomLook() {
     const pick = a => a[(Math.random() * a.length) | 0];
-    if (sel === 'sulky') garage.setLivery(pick(LIVERIES.sulky).id, sel);
+    if (sel === 'sulky') mutate(() => garage.setLivery(pick(LIVERIES.sulky).id, sel));
     else {
       const col = id => PALETTE.find(p => p.id === id).color;
-      garage.setLivery(customLivery(col(pick(BODY_IDS)), Math.random() < 0.3 ? null : col(pick(TRIM_IDS))), sel);
+      mutate(() => garage.setLivery(customLivery(col(pick(BODY_IDS)), Math.random() < 0.3 ? null : col(pick(TRIM_IDS))), sel));
     }
     for (const pid of categoriesFor(sel).flatMap(c => c.parts || [])) {
       if (pid === 'swim' || pid === 'fly') continue;
       const mine = partOpts(pid, sel).filter(o => garage.ownsPart(pid, o.id));
-      if (!mine.length || Math.random() < 0.4) garage.setPart(pid, '', sel); else garage.setPart(pid, pick(mine).id, sel);
+      mutate(() => garage.setPart(pid, !mine.length || Math.random() < 0.4 ? '' : pick(mine).id, sel));
     }
     pending = null; hv = null; sfx('tick'); paintAll(); showPreview();
   }
@@ -429,7 +431,7 @@ let wantDriver = false;
       else { browse(hvOf(b)); caption(b); }
     })
     .listen('pointerleave', e => { if (e.pointerType === 'mouse') { if (hv) browse(null); caption(null); } });
-  const unsubscribe = garage.onChange(() => { if (entered) { paintAll(); } });   // a fare paid while the garage is open updates the wallet
+  const unsubscribe = garage.onChange(() => { if (entered && !localMutation) paintAll(); });   // a fare paid while the garage is open updates the wallet
 
   return {
     enter() {

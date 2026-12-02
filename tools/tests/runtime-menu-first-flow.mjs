@@ -196,6 +196,29 @@ try {
       // Back from Driver tab -> step 1 -> Back to Welcome
       await page.keyboard.press('Escape');
       await page.waitForSelector('.pd-s-garage.on .gx-m1:not([hidden]) [data-gx^="base:"]', wait);
+      const paints = await page.evaluate(() => {
+        const head = document.querySelector('.pd-s-garage .gx-head');
+        const observer = new MutationObserver(() => {});
+        observer.observe(head, { childList: true });
+        const run = selector => {
+          const button = document.querySelector(selector);
+          if (!button) throw new Error('Garage control missing: ' + selector);
+          button.click();
+          return observer.takeRecords().length;
+        };
+        const enter = run('.pd-s-garage [data-gx=next]');
+        const swatch = run('.pd-s-garage .gx-chip');
+        const random = run('.pd-s-garage [data-gx=rndlook]');
+        const before = head.querySelector('.gx-cash').textContent;
+        window.dispatchEvent(new CustomEvent('pd-fare', { detail: { amount: 7 } }));
+        const external = observer.takeRecords().length;
+        const cashChanged = head.querySelector('.gx-cash').textContent !== before;
+        observer.disconnect();
+        return { enter, swatch, random, external, cashChanged };
+      });
+      assert.deepEqual(paints, { enter: 1, swatch: 1, random: 1, external: 1, cashChanged: true }, 'Garage actions repaint once and external fare updates remain immediate');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.pd-s-garage.on .gx-m1:not([hidden]) [data-gx^="base:"]', wait);
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => !!document.querySelector('.pd-s-welcome.on [data-do=welGo]')
         && !document.querySelector('.pd-tr.on'), wait);
