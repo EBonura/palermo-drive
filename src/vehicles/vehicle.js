@@ -24,6 +24,8 @@ import { buildVehicleModel, buildLocalRig, repaint, geoKey } from './vehicle-mod
 import { buildTwoWheeler, getTwoWheelerDrivingProfile, getTwoWheelModel } from './two-wheel-builder.js';
 import { attachSeatSprite } from './driver.js';
 import { attachDecalToTarget, generateVehicleAppearance, writeTrafficPanelOverride } from './appearance-engine.js';
+import { VEHICLE_FAMILIES } from './parametric-vehicles.js';
+import { createTrafficDecalVisual } from './traffic-decals.js';
 import { createVehicleAudio } from './vehicle-audio.js';
 import { MOVING_PART_PROFILES, computeAckermannAngles, createMovingPartsController, createVehicleLightingController } from './moving-parts.js';
 import { resolveVehiclePartTarget } from '../interaction-engine.js';
@@ -65,10 +67,14 @@ export function createVehicle(env) {
   let rig = null, curLook = null, savedLook = null, previewing = false, vehicleVisible = true, streetVisual = null, streetData = null, parkedPose = null;
   let twoWheelerRig = null, twoWheelerModelId = null, twoWheelerProfile = null, twoWheelerOptions = null, twoWheelerRider = null;
   const attachedDecals = [];
+  let streetDecals = null;
   let activePlateMat = null, activePlateTex = null;
   function clearAttachedDecals() {
+    streetDecals?.dispose();
+    streetDecals = null;
     while (attachedDecals.length) {
       const mesh = attachedDecals.pop();
+      if (mesh.userData?.dispose) { mesh.userData.dispose(); continue; }
       if (mesh.parent) mesh.parent.remove(mesh);
       mesh.geometry?.dispose?.();
       if (Array.isArray(mesh.material)) mesh.material.forEach(m => m?.dispose?.());
@@ -99,6 +105,12 @@ export function createVehicle(env) {
       applyPlateText(appearance.plateText);
     }
     const target = streetVisual || twoWheelerRig?.lean || rig?.tilt;
+    if (streetVisual && VEHICLE_FAMILIES[streetData?.model]) {
+      streetDecals = createTrafficDecalVisual(streetData.model, appearance);
+      streetDecals.root.name = 'street-decal-visual';
+      streetVisual.add(streetDecals.root);
+      return;
+    }
     if (target && Array.isArray(appearance.decals)) {
       for (const decalSpec of appearance.decals) {
         const mesh = attachDecalToTarget(target, decalSpec);
@@ -1373,13 +1385,18 @@ export function createVehicle(env) {
   // An abandoned vehicle owns its visual separately from the active driving rig.
   api.detachParked = pose => {
     const look = cleanLook(curLook), data = streetData;
-    let root, parkedRig = null, ownedGeometries = [];
+    let root, parkedRig = null, parkedDecals = null, ownedGeometries = [];
+    const parkedAttachedDecals = [];
     const twoWheeler = twoWheelerModelId ? { modelId: twoWheelerModelId, options: { ...twoWheelerOptions } } : null;
     if (twoWheeler) {
       parkedRig = buildTwoWheeler(twoWheeler.modelId, twoWheeler.options); root = parkedRig.root;
     } else if (streetVisual) {
       root = new THREE.Group();
-      for (const child of streetVisual.children) root.add(child.clone(true));
+      for (const child of streetVisual.children) if (child.name !== 'street-decal-visual' && !child.name.startsWith('decal:')) root.add(child.clone(true));
+      if (VEHICLE_FAMILIES[data?.model]) {
+        parkedDecals = createTrafficDecalVisual(data.model, car.appearance);
+        root.add(parkedDecals.root);
+      }
       const originals = streetVisual.userData.ownedGeometries || [];
       root.traverse(node => { if (node.isMesh && originals.includes(node.geometry)) { node.geometry = node.geometry.clone(); ownedGeometries.push(node.geometry); } });
     } else {
@@ -1387,14 +1404,23 @@ export function createVehicle(env) {
       parkedRig.setStripped(stripped);
       if (parkedRig.driver) parkedRig.driver.visible = false;
     }
+    if (!parkedDecals && Array.isArray(car.appearance?.decals)) {
+      const target = parkedRig?.lean || parkedRig?.tilt || root;
+      for (const spec of car.appearance.decals) {
+        const mesh = attachDecalToTarget(target, spec);
+        if (mesh) parkedAttachedDecals.push(mesh);
+      }
+    }
     root.position.set(pose.x, pose.y ?? groundY(pose.x, pose.z), pose.z); root.rotation.y = pose.th;
     root.visible = true; scene.add(root);
     const dimensions = api.getDimensions();
-    return { id: activeVehicleId, root, rig: parkedRig, ownedGeometries, look, streetData: data, twoWheeler, appearance: car.appearance, stripped, pose: { ...pose }, ...dimensions };
+    return { id: activeVehicleId, root, rig: parkedRig, parkedDecals, parkedAttachedDecals, ownedGeometries, look, streetData: data, twoWheeler, appearance: car.appearance, stripped, pose: { ...pose }, ...dimensions };
   };
   api.disposeParked = record => {
     if (!record?.root) return;
     scene.remove(record.root);
+    record.parkedDecals?.dispose();
+    for (const mesh of record.parkedAttachedDecals || []) mesh.userData?.dispose?.();
     if (record.rig) record.rig.dispose();
     else record.root.traverse(node => { if (node.isInstancedMesh) node.dispose(); });
     for (const geometry of record.ownedGeometries || []) geometry.dispose();
