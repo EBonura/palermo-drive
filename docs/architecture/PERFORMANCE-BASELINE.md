@@ -287,6 +287,12 @@ Relative to `fe5306f`, the integrated source saves 60 runtime JavaScript bytes a
 
 The production file comparison matched all 1,123 world files and the core binary by SHA-256, as well as the hashes of all 51 compiled landmark definitions. The dependency audit found zero violations or cycles across 572 modules. The Python suite passed 87 cases with one optional skip.
 
+## Resource loading investigation
+
+The existing esbuild split option emitted 40 JavaScript files in a separate build. The static dependency closure contained 25 files, totaling 4,266,857 bytes raw and 1,386,322 bytes at gzip level 6. Multiplayer and Hit mission code appear outside that closure. The game awaits the multiplayer import during startup when enabled, so the static closure undercounts startup requests. Officina is still statically reachable through the Garage scene. These figures describe output dependencies. Startup timing and first-use latency require browser measurements.
+
+Binary tile decoders now share one pending animation-frame callback and its timeout across concurrent responses. When either resumes the decoders, both handles are cleared. A deterministic test forced two decoders through five shared rounds, exercised both wake-up paths and confirmed the existing hurry mode can decode without scheduling a wait.
+
 ## Instrumentation already available
 
 | Scope | Existing probe | Interpretation |

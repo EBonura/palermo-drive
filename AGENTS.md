@@ -24,6 +24,10 @@
 - Preserve visible keyboard focus, touch targets, safe-area insets and reduced-motion behavior. Check compact landscape and portrait as well as desktop before removing a layout or style rule.
 - Check markup, CSS and JavaScript for dynamically assigned classes before deleting selectors. Verify static style migrations in Chrome against the same UI states, viewport and input method.
 
+## Resource Loading
+- Reuse the existing world scheduler, worker pool and resource ownership rules for streaming. Coalesce equivalent pending work and preserve independent subscribers when cancelling requests.
+- Check the production dependency graph and browser requests before treating a dynamic import as deferred. Measure first use as well as startup, and keep decoded and GPU resources under their owning cache or lifecycle.
+
 ## Verification
 - Run targeted Node tests (`node tools/tests/<name>.mjs`), Python tests (`python -m unittest discover -s tools/tests -p "test_*.py"`), and production build (`node tools/build/build.mjs`) after changes.
 - Never claim a test or build passed while it is still running or if an environment blocker prevented execution; document blockers honestly.
