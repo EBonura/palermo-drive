@@ -1,5 +1,6 @@
 import { weightedChoice } from './rng.js';
 import { createMeshBuilder, hash3 } from './geometry/mesh-builder.js';
+import { createBuildingCoverage } from './streets.js';
 import placement from '../assets/props/placement.json' with { type: 'json' };
 // Street props and vegetation for the whole city: real OSM street furniture (tile.data.props, baked by tools/tiles.py) plus procedural fill
 // along the tile's roads, curbs, buildings and areas, per district (zoneAt). Built per tile when it reaches full detail, disposed when it drops.
@@ -298,6 +299,15 @@ function* placementSegments(path, minimumLength) {
   }
 }
 
+function setFacadeEdge(edge, ring, index, minimumLength) {
+  const A = ring[index], B = ring[(index + 1) % ring.length];
+  const dx = B[0] - A[0], dz = B[1] - A[1], L = hyp2(dx, dz);
+  if (L < minimumLength) return false;
+  edge.A = A; edge.dx = dx; edge.dz = dz; edge.L = L;
+  edge.mx = (A[0] + B[0]) / 2; edge.mz = (A[1] + B[1]) / 2;
+  return true;
+}
+
 function pathLength(path) {
   let total = 0;
   for (let i = 0; i + 3 < path.length; i += 2) total += hyp2(path[i + 2] - path[i], path[i + 3] - path[i + 1]);
@@ -395,6 +405,15 @@ function* generate(S, BUD) {
   }
   const march = (cx, cz, nx, nz, maxd, pred) => { let d = 0; for (let s = 0.3; s <= maxd; s += 0.3) { if (!pred(cx + nx * s, cz + nz * s)) break; d = s; } return d; };
 
+  // Reuse the same wall sample in all of the facade placement passes.
+  const facadeEdge = { A: null, dx: 0, dz: 0, L: 0, mx: 0, mz: 0, nx: 0, nz: 0 };
+  function outward(edge) {
+    const { dx, dz, L, mx, mz } = edge, nx = dz / L, nz = -dx / L;
+    const inward = inB(mx + nx * 0.5, mz + nz * 0.5);
+    edge.nx = inward ? -nx : nx; edge.nz = inward ? -nz : nz;
+    return edge;
+  }
+
   // ---------- districts: which zone a spot is in (cached per 40 m), and what that changes
   const zcache = new Map();
   function zoneOf(x, z) {
@@ -406,20 +425,12 @@ function* generate(S, BUD) {
   const distEff = (x, z) => { const d = hyp2(x, z); return d < 1100 ? d : (districts.effectiveCenterDistance[zoneOf(x, z)] ?? 1300); };   // beyond the centro the zone says how built-up it is
   const zoneCars = r => districts.parkingDensity[zoneOf(r.p[r.p.length >> 2 << 1], r.p[(r.p.length >> 2 << 1) + 1])] ?? 1;
   const burntCar = (x, z) => zoneOf(x, z) === 'zen' && rand() < 0.07 ? C(pick(['#2a2420', '#3a2a20', '#4a3022', '#241f1c'])) : null;
-  // How built-up a spot is, 0 (open country) to 1 (a street of houses): the share of the 120 m square around it that is covered by buildings. The district seeds reach only so far;
-  // a village or suburb street outside them is "rural" to the zone tables (a third of the cars) though the houses stand on both sides of it.
-  const BU = 40, BU0 = 0.05, BU1 = 0.15, bCov = new Map();
+  const { add: addCoverage, at: builtUp } = createBuildingCoverage(S, 0.15 - 0.05);
   for (let bi = 0; bi < bl.length; bi++) {
-    const o = bl[bi], k = Math.floor((o.x0 + o.x1) / 2 / BU) * 4096 + Math.floor((o.z0 + o.z1) / 2 / BU); bCov.set(k, (bCov.get(k) || 0) + Math.abs(signedArea(o.outer)));
+    const o = bl[bi];
+    addCoverage(o.outer, o.x0, o.z0, o.x1, o.z1);
     if ((bi & 255) === 255 && BUD.over()) yield;
   }
-  const builtUp = (x, z) => {
-    const ci = Math.floor(x / BU), cj = Math.floor(z / BU); let a = 0;
-    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) a += bCov.get(i * 4096 + j) || 0;
-    // where the square runs over the tile edge the neighbour's houses are not known (a 6 m margin only): divide by the part that is
-    const fx = (Math.min((ci + 2) * BU, S.x1 + 6) - Math.max((ci - 1) * BU, S.x0 - 6)) / (3 * BU), fz = (Math.min((cj + 2) * BU, S.z1 + 6) - Math.max((cj - 1) * BU, S.z0 - 6)) / (3 * BU);
-    return Math.max(0, Math.min(1, (a / (9 * BU * BU * Math.max(0.35, fx * fz)) - BU0) / (BU1 - BU0)));
-  };
   // the old centre and the belts of the 1960s grid keep the planting, the cars and the lamps they have (the rules for the outskirts below leave them alone)
   const viale = (r, x, z) => /Regione Siciliana/.test(r.n || '') && !(isLane(r) && builtAt(x, z));   // a stretch of the Viale that is a fast road (its lanes are city streets where houses line them: src/road-class.js)
   const OLD_ZONES = new Set(['corso', 'roma', 'old', 'alberg', 'kalsa', 'centro', 'politeama', 'viaLib', 'sacco', 'avenue', 'calat', 'fiera', 'resut', 'stazione', 'porto']);
@@ -953,13 +964,11 @@ function* generate(S, BUD) {
       if (BUD.over()) yield;
       const ring = o.outer;
       for (let q = 0; q < ring.length; q++) {
-        const A = ring[q], B = ring[(q + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], L = hyp2(dx, dz);
-        if (L < 7) continue;
-        const cxm = (A[0] + B[0]) / 2, czm = (A[1] + B[1]) / 2;
+        if (!setFacadeEdge(facadeEdge, ring, q, 7)) continue;
+        const { A, dx, dz, L, mx: cxm, mz: czm } = facadeEdge;
         if (!inBounds(cxm, czm)) continue;
         const dist = distEff(cxm, czm), pk = Math.max(0.04, 0.5 - dist / 1700) * DEN;
-        let nx = dz / L, nz = -dx / L;
-        if (inB(cxm + nx * 0.5, czm + nz * 0.5)) { nx = -nx; nz = -nz; }
+        const { nx, nz } = outward(facadeEdge);
         for (let s = R(3, 14); s < L - 3; s += R(22, 38)) {
           if (rand() > pk) continue;
           const x = A[0] + dx * s / L, z = A[1] + dz * s / L;
@@ -1275,12 +1284,10 @@ function* generate(S, BUD) {
       if (BUD.over()) yield;
       const ring = o.outer;
       for (let q = 0; q < ring.length; q++) {
-        const A = ring[q], B = ring[(q + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], L = hyp2(dx, dz);
-        if (L < 6) continue;
-        const cxm = (A[0] + B[0]) / 2, czm = (A[1] + B[1]) / 2;
+        if (!setFacadeEdge(facadeEdge, ring, q, 6)) continue;
+        const { A, dx, dz, L, mx: cxm, mz: czm } = facadeEdge;
         if (!inBounds(cxm, czm, 10)) continue;
-        let nx = dz / L, nz = -dx / L;
-        if (inB(cxm + nx * 0.5, czm + nz * 0.5)) { nx = -nx; nz = -nz; }
+        const { nx, nz } = outward(facadeEdge);
         const dist = distEff(cxm, czm), pk = 0.075 * Math.max(0.2, 1 - dist / 1500) * DEN;
         for (let s = R(1, 10); s < L - 1.5; s += R(18, 40)) {
           if (rand() > pk) continue;
@@ -1370,10 +1377,9 @@ function* generate(S, BUD) {
       if (church) {
         let best = null;
         for (let q = 0; q < ring.length; q++) {
-          const A = ring[q], B = ring[(q + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], L = hyp2(dx, dz);
-          if (L < 6) continue;
-          let nx = dz / L, nz = -dx / L; const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2;
-          if (inB(mx + nx * 0.5, mz + nz * 0.5)) { nx = -nx; nz = -nz; }
+          if (!setFacadeEdge(facadeEdge, ring, q, 6)) continue;
+          const { dx, dz, L, mx, mz } = facadeEdge;
+          const { nx, nz } = outward(facadeEdge);
           if (!inBounds(mx, mz, 6) || !walkable(mx + nx * 1.2, mz + nz * 1.2)) continue;
           if (!best || L > best.L) best = { L, mx, mz, nx, nz, tx: dx / L, tz: dz / L };
         }
@@ -1384,11 +1390,10 @@ function* generate(S, BUD) {
       const dist = distEff(o.outer[0][0], o.outer[0][1]);
       if (dist > 900) continue;
       for (let q = 0; q < ring.length; q++) {
-        const A = ring[q], B = ring[(q + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], L = hyp2(dx, dz);
-        if (L < 7 || rand() > 0.07 * DEN) continue;
-        let nx = dz / L, nz = -dx / L; const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2;
+        if (!setFacadeEdge(facadeEdge, ring, q, 7) || rand() > 0.07 * DEN) continue;
+        const { dx, dz, L, mx, mz } = facadeEdge;
         if (!inBounds(mx, mz, 6)) continue;
-        if (inB(mx + nx * 0.5, mz + nz * 0.5)) { nx = -nx; nz = -nz; }
+        const { nx, nz } = outward(facadeEdge);
         if (!paving(mx + nx * 1.2, mz + nz * 1.2)) continue;
         flank(mx + nx * 0.4, mz + nz * 0.4, dx / L, dz / L, nx, nz, false);
       }
@@ -1631,10 +1636,10 @@ function* generate(S, BUD) {
       if (BUD.over()) yield;
       const ring = o.outer;
       for (let q = 0; q < ring.length; q++) {
-        const A = ring[q], B = ring[(q + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], L = hyp2(dx, dz);
-        if (L < 5) continue;
-        const cxm = (A[0] + B[0]) / 2, czm = (A[1] + B[1]) / 2; if (!inBounds(cxm, czm, 8)) continue;
-        let nx = dz / L, nz = -dx / L; if (inB(cxm + nx * 0.5, czm + nz * 0.5)) { nx = -nx; nz = -nz; }
+        if (!setFacadeEdge(facadeEdge, ring, q, 5)) continue;
+        const { A, dx, dz, L, mx: cxm, mz: czm } = facadeEdge;
+        if (!inBounds(cxm, czm, 8)) continue;
+        const { nx, nz } = outward(facadeEdge);
         const sq = squalor(cxm, czm);
         for (let s = RT(1, 14); s < L - 1; s += RT(28, 60)) {
           if (sq > 0.8 && rt() < (zoneOf(cxm, czm) === 'zen' ? 0.16 : 0.06)) { const [mx, mz] = wallSpot(A, nx, nz, s, L, dx, dz, 0.0); if (tryMega(mx, mz, nx, nz)) continue; }

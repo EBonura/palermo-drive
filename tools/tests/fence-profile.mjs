@@ -2,12 +2,11 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import * as THREE from '../build/node_modules/three/build/three.module.js';
-import { FENCE_PROFILE_ID, prepareFenceProfile, validateFenceProfile } from '../../src/fence-profile.js';
+import { FENCE_PROFILE_ID, prepareFenceProfile, validateFenceProfile, buildFencePanels } from '../../src/fence-profile.js';
 import { assetDefinition, entries } from '../../src/engine/assets/compiled.js';
 import { AssetRegistry } from '../../src/engine/assets/registry.js';
 import { assetValidators } from '../../src/engine/assets/validators.js';
 import { LAYER } from '../../src/wall-paint.js';
-import { buildFencePanels } from '../../src/fence-panels.js';
 
 const source = 'assets/definitions/infrastructure/fence-profile.json';
 const read = file => readFileSync(new URL('../../' + file, import.meta.url), 'utf8');

@@ -373,6 +373,25 @@ const NOEXP = typeof location !== 'undefined' && new URLSearchParams(location.se
 const fastRoad = isFastRoad;   // (src/road-class.js: the motorways, the expressways and their slip roads, and the Viale's carriageways whatever the data says their class is)
 let paintMat = null;
 
+const coverageKey = (i, j) => i * 4096 + j;
+// Footprint coverage in the 120 m square around a point, clipped to known tile bounds.
+export function createBuildingCoverage({ x0, z0, x1, z1 }, densitySpan) {
+  const areas = new Map(), cellSize = 40;
+  return {
+    add(points, left, bottom, right, top) {
+      const cell = coverageKey(Math.floor((left + right) / 2 / cellSize), Math.floor((bottom + top) / 2 / cellSize));
+      areas.set(cell, (areas.get(cell) || 0) + Math.abs(signedArea(points)));
+    },
+    at(x, z) {
+      const ci = Math.floor(x / cellSize), cj = Math.floor(z / cellSize); let area = 0;
+      for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) area += areas.get(coverageKey(i, j)) || 0;
+      const fx = (Math.min((ci + 2) * cellSize, x1 + 6) - Math.max((ci - 1) * cellSize, x0 - 6)) / (3 * cellSize);
+      const fz = (Math.min((cj + 2) * cellSize, z1 + 6) - Math.max((cj - 1) * cellSize, z0 - 6)) / (3 * cellSize);
+      return Math.max(0, Math.min(1, (area / (9 * cellSize * cellSize * Math.max(0.35, fx * fz)) - 0.05) / densitySpan));
+    },
+  };
+}
+
 // The zebra across the mouth of a side street on a main road (zw18, Via Bronte at Via Castellana; the survey's "a zebra at the corner" all over the west), just past the flare of
 // its mouth. Decided here, before the paint, so the paint leaves it clear and puts the side street's stop line beside it; src/props.js draws the stripes (tile.sideZebras).
 // A side street that ends on a main road running through is a junction of two ways and three arms. Its own random stream, seeded by the tile, so these change nothing else.
@@ -385,19 +404,12 @@ export function* sideZebrasIter(roads, tile, onJunctions) {
   const road = yield* rasterMaskIter([st.asphalt], st.aoi, 2);   // (the mask the paint and src/props.js use: made once)
   const [x0, z0, x1, z1] = st.aoi, inBounds = (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1, hyp = (a, b) => Math.sqrt(a * a + b * b);
   const march = (cx, cz, nx, nz, maxd) => { let d = 0; for (let s = 0.3; s <= maxd; s += 0.3) { if (!road(cx + nx * s, cz + nz * s)) break; d = s; } return d; };
-  // how built-up a spot is (src/props.js builtUp: the share of the 120 m square round it covered by the tile's buildings)
-  const BU = 40, bCov = new Map();
+  const { add: addCoverage, at: builtUp } = createBuildingCoverage({ x0, z0, x1, z1 }, 0.1);
   for (const b of tile.buildings || []) {
     const q = pairs(b.p); let a0 = 1e9, a1 = -1e9, c0 = 1e9, c1 = -1e9;
     for (const [x, z] of q) { if (x < a0) a0 = x; if (x > a1) a1 = x; if (z < c0) c0 = z; if (z > c1) c1 = z; }
-    const k = Math.floor((a0 + a1) / 2 / BU) * 4096 + Math.floor((c0 + c1) / 2 / BU); bCov.set(k, (bCov.get(k) || 0) + Math.abs(signedArea(q)));
+    addCoverage(q, a0, c0, a1, c1);
   }
-  const builtUp = (x, z) => {
-    const ci = Math.floor(x / BU), cj = Math.floor(z / BU); let a = 0;
-    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) a += bCov.get(i * 4096 + j) || 0;
-    const fx = (Math.min((ci + 2) * BU, x1 + 6) - Math.max((ci - 1) * BU, x0 - 6)) / (3 * BU), fz = (Math.min((cj + 2) * BU, z1 + 6) - Math.max((cj - 1) * BU, z0 - 6)) / (3 * BU);
-    return Math.max(0, Math.min(1, (a / (9 * BU * BU * Math.max(0.35, fx * fz)) - 0.05) / 0.1));
-  };
   const raised = tile.raised || (() => false);
   const junctions = collectRoadJunctions(roads);
   onJunctions?.(junctions);

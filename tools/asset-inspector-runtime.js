@@ -68,7 +68,7 @@ export async function buildRuntimePreview(definition, look) {
     return { root, tree: snapshotObject(root, definition.id), walls: [], dispose: () => material.dispose() };
   }
   if (definition.generator === 'fence-profile') {
-    const { buildFencePanels } = await import('../src/fence-panels.js');
+    const { buildFencePanels } = await import('../src/fence-profile.js');
     const panels = buildFencePanels(THREE, definition);
     const root = new THREE.Group();
     for (const [index, panel] of panels.entries()) {
