@@ -21,6 +21,7 @@
 //   Words are [Italian, English] pairs; the first is Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026 (the document "new mission lines to rewrite"); the countdown and result words are the land races' own.
 import { randomBetween } from './rng.js';
 import { clamp } from './math.js';
+import { createRacingLine } from './route-guide.js';
 import * as THREE from 'three';
 import { formatClock, showRaceResult } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -103,38 +104,10 @@ function makePath(ctrl) {
   const dense = [], n = ctrl.length;
   for (let i = 0; i < n - 1; i++) {   // Catmull-Rom through the points, 16 samples a segment
     const a = ctrl[Math.max(i - 1, 0)], b = ctrl[i], c = ctrl[i + 1], d = ctrl[Math.min(i + 2, n - 1)];
-    for (let k = 0; k < 16; k++) { const t = k / 16, t2 = t * t, t3 = t2 * t, f = j => 0.5 * (2 * b[j] + (-a[j] + c[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (-a[j] + 3 * b[j] - 3 * c[j] + d[j]) * t3); dense.push([f(0), f(1)]); }
+    for (let k = 0; k < 16; k++) { const t = k / 16, t2 = t * t, t3 = t2 * t, f = j => 0.5 * (2 * b[j] + (-a[j] + c[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (-a[j] + 3 * b[j] - 3 * c[j] + d[j]) * t3); dense.push(f(0), f(1)); }
   }
-  dense.push(ctrl[n - 1]);
-  const cum = [0]; for (let i = 1; i < dense.length; i++) cum.push(cum[i - 1] + Math.hypot(dense[i][0] - dense[i - 1][0], dense[i][1] - dense[i - 1][1]));
-  const L = cum[cum.length - 1], N = Math.max(8, Math.round(L / STEP)) + 1, ds = L / (N - 1), x = new Float32Array(N), z = new Float32Array(N), tx = new Float32Array(N), tz = new Float32Array(N);
-  let seg = 0;
-  for (let i = 0; i < N; i++) {
-    const s = i * ds; while (seg < dense.length - 2 && cum[seg + 1] < s) seg++;
-    const l = cum[seg + 1] - cum[seg] || 1, u = clamp((s - cum[seg]) / l, 0, 1);
-    x[i] = dense[seg][0] + (dense[seg + 1][0] - dense[seg][0]) * u; z[i] = dense[seg][1] + (dense[seg + 1][1] - dense[seg][1]) * u;
-    tx[i] = (dense[seg + 1][0] - dense[seg][0]) / l; tz[i] = (dense[seg + 1][1] - dense[seg][1]) / l;
-  }
-  const A = { x: 0, z: 0, tx: 0, tz: 1 };
-  return {
-    L, N, ds, x, z,
-    at(s) {   // the point at arc length s (a straight extension before the start and after the end), into a shared object
-      if (s <= 0) { A.tx = tx[0]; A.tz = tz[0]; A.x = x[0] + tx[0] * s; A.z = z[0] + tz[0] * s; return A; }
-      if (s >= L) { A.tx = tx[N - 1]; A.tz = tz[N - 1]; A.x = x[N - 1] + tx[N - 1] * (s - L); A.z = z[N - 1] + tz[N - 1] * (s - L); return A; }
-      const i = Math.floor(s / ds), u = s / ds - i, j = Math.min(i + 1, N - 1);
-      A.x = x[i] + (x[j] - x[i]) * u; A.z = z[i] + (z[j] - z[i]) * u;
-      const a = tx[i] + (tx[j] - tx[i]) * u, b = tz[i] + (tz[j] - tz[i]) * u, l = Math.hypot(a, b) || 1; A.tx = a / l; A.tz = b / l; return A;
-    },
-    // arc length of the nearest point within +-win m of hint; -1 when the lapa is further than maxD from the line there
-    project(px, pz, hint, win, maxD) {
-      const c = Math.round(hint / ds), r = Math.ceil(win / ds); let best = 1e12, bi = -1;
-      for (let k = -r; k <= r; k++) { const i = c + k; if (i < 0 || i >= N) continue; const d = (x[i] - px) ** 2 + (z[i] - pz) ** 2; if (d < best) { best = d; bi = i; } }
-      if (bi < 0 || best > maxD * maxD) return -1;
-      const j = Math.min(bi + 1, N - 1), dx = x[j] - x[bi], dz = z[j] - z[bi], l2 = dx * dx + dz * dz, u = l2 ? clamp(((px - x[bi]) * dx + (pz - z[bi]) * dz) / l2, 0, 1) : 0;
-      return (bi + u) * ds;
-    },
-    nearest(px, pz) { let best = 1e12, bi = 0; for (let i = 0; i < N; i++) { const d = (x[i] - px) ** 2 + (z[i] - pz) ** 2; if (d < best) { best = d; bi = i; } } return bi * ds; },
-  };
+  dense.push(...ctrl[n - 1]);
+  return createRacingLine(dense, STEP);
 }
 
 export default function setup(X) {

@@ -34,10 +34,88 @@ export const GUIDE = {
 const mk = () => ({ pts: null, cum: null, len: 0, cursor: 0, s0: 0, d: 0, px: 0, pz: 0, dx: 0, dz: 1 });
 const SC = { d: 0, s: 0, i: 0, px: 0, pz: 0, dx: 0, dz: 1 };
 
-function setPts(o, pts) {
+function cumulativeLengths(pts) {
   const n = pts.length >> 1, c = new Float64Array(n);
   for (let i = 1; i < n; i++) c[i] = c[i - 1] + Math.hypot(pts[i * 2] - pts[i * 2 - 2], pts[i * 2 + 1] - pts[i * 2 - 1]);
-  o.pts = pts; o.cum = c; o.len = c[n - 1]; o.cursor = 0; o.s0 = 0; o.d = 0;
+  return c;
+}
+
+function setPts(o, pts) {
+  const c = cumulativeLengths(pts);
+  o.pts = pts; o.cum = c; o.len = c[c.length - 1]; o.cursor = 0; o.s0 = 0; o.d = 0;
+}
+
+// Race controllers supply their own course, guards and speed limits. The
+// sampled line owns distance, tangents and projections for both land and water.
+export function createRacingLine(points, spacing, { closed, speedCaps = false } = {}) {
+  const cum = cumulativeLengths(points), length = cum[cum.length - 1];
+  const segments = Math.max(8, Math.round(length / spacing)), ds = length / segments;
+  const N = closed ? segments : segments + 1;
+  const x = new Float32Array(N), z = new Float32Array(N);
+  const tx = new Float32Array(N), tz = new Float32Array(N);
+  const vcap = speedCaps ? new Float32Array(N) : null;
+  const sample = { x: 0, z: 0, tx: 0, tz: 1 };
+  if (vcap) sample.cap = 60;
+  const indexAt = closed ? i => (i % N + N) % N : i => clamp(i, 0, N - 1);
+  let segment = 0;
+  for (let i = 0; i < N; i++) {
+    const s = i * ds;
+    while (segment < cum.length - 2 && cum[segment + 1] < s) segment++;
+    const l = cum[segment + 1] - cum[segment] || 1, u = clamp((s - cum[segment]) / l, 0, 1);
+    const j = segment * 2, dx = points[j + 2] - points[j], dz = points[j + 3] - points[j + 1];
+    x[i] = points[j] + dx * u;
+    z[i] = points[j + 1] + dz * u;
+    tx[i] = dx / l;
+    tz[i] = dz / l;
+  }
+
+  function at(s) {
+    if (closed) s = ((s % length) + length) % length;
+    else if (s <= 0 || s >= length) {
+      const i = s <= 0 ? 0 : N - 1, offset = i === 0 ? s : s - length;
+      sample.tx = tx[i]; sample.tz = tz[i];
+      sample.x = x[i] + tx[i] * offset;
+      sample.z = z[i] + tz[i] * offset;
+      if (vcap) sample.cap = vcap[i];
+      return sample;
+    }
+    const f = s / ds, raw = Math.floor(f), u = f - raw, i = indexAt(raw), j = indexAt(raw + 1);
+    sample.x = x[i] + (x[j] - x[i]) * u;
+    sample.z = z[i] + (z[j] - z[i]) * u;
+    const a = tx[i] + (tx[j] - tx[i]) * u, b = tz[i] + (tz[j] - tz[i]) * u;
+    const l = Math.hypot(a, b) || 1;
+    sample.tx = a / l; sample.tz = b / l;
+    if (vcap) sample.cap = Math.min(vcap[i], vcap[j]);
+    return sample;
+  }
+
+  function closestSample(px, pz, center, first, last, limitSquared) {
+    let best = 1e12, selected = -1;
+    for (let k = first; k <= last; k++) {
+      const sampleIndex = center + k, i = closed ? indexAt(sampleIndex) : sampleIndex;
+      if (i < 0 || i >= N) continue;
+      const d = (x[i] - px) ** 2 + (z[i] - pz) ** 2;
+      if (d < best) { best = d; selected = sampleIndex; }
+    }
+    return best > limitSquared ? -1 : selected;
+  }
+
+  // Keep the historical forward segment and lap index at the closest sample.
+  function project(px, pz, hint, window, maxDistance) {
+    const center = Math.round(hint / ds), radius = Math.ceil(window / ds);
+    const selected = closestSample(px, pz, center, -radius, radius, maxDistance * maxDistance);
+    if (selected < 0) return -1;
+    const i = indexAt(selected), j = indexAt(selected + 1);
+    const dx = x[j] - x[i], dz = z[j] - z[i], l2 = dx * dx + dz * dz;
+    const u = l2 ? clamp(((px - x[i]) * dx + (pz - z[i]) * dz) / l2, 0, 1) : 0;
+    return (selected + u) * ds;
+  }
+
+  function nearest(px, pz) {
+    return Math.max(0, closestSample(px, pz, 0, 0, N - 1, Infinity)) * ds;
+  }
+
+  return { L: length, N, ds, closed, x, z, tx, tz, vcap, indexAt, at, project, nearest };
 }
 // nearest point of segments [i0, i1) of o to (x, z), ignoring those that end before arc length minS; result in SC
 function scan(o, x, z, i0, i1, minS) {

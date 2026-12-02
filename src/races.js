@@ -8,6 +8,7 @@
 // createRaces(X) -> { slots, update(dt, allowed) -> slot to start | null, start(slot), stop(), active(), stageOf() }
 import { randomBetween, randomChoice } from './rng.js';
 import { clamp } from './math.js';
+import { createRacingLine } from './route-guide.js';
 import * as THREE from 'three';
 import { formatClock, showRaceResult } from './hud.js';
 import { Kit, box, sph } from './vehicles/vehicle-kit.js';
@@ -22,18 +23,8 @@ const STAGE_R = 230, UNSTAGE_R = 460, JOIN_R = 26, STEP = 5;
 
 // ------------------------------------------------------------------------------------------------ the racing line
 function makeTrack(T) {
-  const raw = [], P = T.pts; for (let i = 0; i < P.length; i += 2) raw.push([P[i], P[i + 1]]);
-  const cum = [0]; for (let i = 1; i < raw.length; i++) cum.push(cum[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
-  const L = cum[cum.length - 1], n = Math.max(8, Math.round(L / STEP)), ds = L / n, N = T.closed ? n : n + 1;
-  const x = new Float32Array(N), z = new Float32Array(N), tx = new Float32Array(N), tz = new Float32Array(N), vcap = new Float32Array(N);
-  let seg = 0;
-  for (let i = 0; i < N; i++) {
-    const s = i * ds; while (seg < raw.length - 2 && cum[seg + 1] < s) seg++;
-    const l = cum[seg + 1] - cum[seg] || 1, u = clamp((s - cum[seg]) / l, 0, 1);
-    x[i] = raw[seg][0] + (raw[seg + 1][0] - raw[seg][0]) * u; z[i] = raw[seg][1] + (raw[seg + 1][1] - raw[seg][1]) * u;
-    tx[i] = (raw[seg + 1][0] - raw[seg][0]) / l; tz[i] = (raw[seg + 1][1] - raw[seg][1]) / l;
-  }
-  const W = T.closed ? (i => (i % N + N) % N) : (i => clamp(i, 0, N - 1));
+  const track = createRacingLine(T.pts, STEP, { closed: T.closed, speedCaps: true });
+  const { N, ds, tx, tz, vcap, indexAt: W } = track;
   // corner speed from the heading change over +-3 samples, then braking distance backwards (a = 7 m/s2, times SS), a few passes round a loop
   for (let i = 0; i < N; i++) {
     const a = Math.atan2(tx[W(i - 3)], tz[W(i - 3)]), b = Math.atan2(tx[W(i + 3)], tz[W(i + 3)]);
@@ -43,32 +34,8 @@ function makeTrack(T) {
   for (let pass = 0; pass < (T.closed ? 3 : 1); pass++) for (let i = N - 1 + (T.closed ? N : 0); i >= 0; i--) {
     const j = W(i), k = W(i + 1); vcap[j] = Math.min(vcap[j], Math.sqrt(vcap[k] * vcap[k] + 2 * 7 * SS * ds));
   }
-  const A = { x: 0, z: 0, tx: 0, tz: 1, cap: 60 };
-  const trk = {
-    closed: T.closed, w: T.w, L, ds, N,
-    at(s) {
-      let i, u;
-      if (T.closed) { s = ((s % L) + L) % L; i = Math.floor(s / ds); u = s / ds - i; }
-      else if (s <= 0) { A.tx = tx[0]; A.tz = tz[0]; A.x = x[0] + tx[0] * s; A.z = z[0] + tz[0] * s; A.cap = vcap[0]; return A; }
-      else if (s >= L) { A.tx = tx[N - 1]; A.tz = tz[N - 1]; A.x = x[N - 1] + tx[N - 1] * (s - L); A.z = z[N - 1] + tz[N - 1] * (s - L); A.cap = vcap[N - 1]; return A; }
-      else { i = Math.floor(s / ds); u = s / ds - i; }
-      const j = W(i + 1); i = W(i);
-      A.x = x[i] + (x[j] - x[i]) * u; A.z = z[i] + (z[j] - z[i]) * u;
-      let a = tx[i] + (tx[j] - tx[i]) * u, b = tz[i] + (tz[j] - tz[i]) * u; const l = Math.hypot(a, b) || 1; A.tx = a / l; A.tz = b / l; A.cap = Math.min(vcap[i], vcap[j]); return A;
-    },
-    // arc length of the nearest point within +-win m of hint; -1 when the lapa is further than maxD from the line there
-    project(px, pz, hint, win, maxD) {
-      const c = Math.round(hint / ds), r = Math.ceil(win / ds); let best = 1e12, bi = -1;
-      for (let k = -r; k <= r; k++) {
-        const i = T.closed ? W(c + k) : c + k; if (i < 0 || i >= N) continue;
-        const d = (x[i] - px) ** 2 + (z[i] - pz) ** 2; if (d < best) { best = d; bi = T.closed ? c + k : i; }
-      }
-      if (bi < 0 || best > maxD * maxD) return -1;
-      const i = W(bi), j = W(bi + 1), dx = x[j] - x[i], dz = z[j] - z[i], l2 = dx * dx + dz * dz, u = l2 ? clamp(((px - x[i]) * dx + (pz - z[i]) * dz) / l2, 0, 1) : 0;
-      return (bi + u) * ds;
-    },
-  };
-  return trk;
+  track.w = T.w;
+  return track;
 }
 
 // ------------------------------------------------------------------------------------------------ the crowd
