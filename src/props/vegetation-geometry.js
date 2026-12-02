@@ -1,5 +1,3 @@
-import crownProfiles from '../../assets/props/vegetation-crowns.json' with { type: 'json' };
-
 // Low-poly tree geometries that are shared by the props (single trees, src/props.js) and the forest instancing of the tiles (src/world.js):
 // the plane tree (Via della Liberta and the old avenues, leafy and bare), the stone pine (the umbrella pine of the Favorita, Viale Regione Siciliana and the Mondello villas), the Aleppo pine (Pellegrino, Monte Gallo and the hills),
 // the ficus (buttressed trunk, the big dark trees of the squares), the holm oak, a generic broadleaf, the orange, the jacaranda, the oleander shrub, and the fan and date palms.
@@ -168,7 +166,7 @@ function createBuilder(THREE) {
   function boughs(m, p0, d0, L0, r0, o, seed, level = 0, out = []) {
     const r = rnd(seed + level * 17.3), wob = o.wob ?? 0.25, up = o.up ?? 0.18, n = Array.isArray(o.nseg) ? o.nseg[Math.min(level, o.nseg.length - 1)] : (o.nseg ?? 3);   // (nseg: segments of a bough, one number or one per level)
     if (o.fan && level === 0) {   // no bough of its own: the first fork is the trunk top, the limbs leave it at once
-      const kids = typeof o.kids === 'function' ? o.kids(0, r) : (o.kids ?? 2);
+      const kids = Array.isArray(o.kids) ? o.kids[0] : (o.kids ?? 2);
       for (let k = 0; k < kids; k++) { const yaw = r() * TAU + k * TAU / kids, tilt = (o.fork0 ?? o.fork ?? 0.7) * (0.7 + 0.6 * r()); boughs(m, p0, norm(add(mul(d0, 0.35), mul(dirOf(yaw, tilt), 0.9))), L0, r0, o, seed + 53 * (k + 1), 1, out); }
       return out;
     }
@@ -180,7 +178,7 @@ function createBuilder(THREE) {
       if (o.twig) m.tuft(p, d, o.twig, o.col2 || o.col, seed + 5, { n: o.twigN ?? 5, spread: 0.9, wide: 0.05, hint: [0, 1, 0], w: 0.5 });   // a broom of bare twigs on the end of a bare limb
       out.push({ p, d, r: r1, level }); return out;
     }
-    const kids = typeof o.kids === 'function' ? o.kids(level, r) : (o.kids ?? 2);
+    const kids = Array.isArray(o.kids) ? o.kids[level] : (o.kids ?? 2);
     for (let k = 0; k < kids; k++) {
       const yaw = r() * TAU + k * TAU / kids, tilt = (o.fork ?? 0.7) * (0.65 + 0.7 * r());
       const dk = norm(add(mul(d, 0.55), mul(dirOf(yaw, tilt), 0.9)));
@@ -272,116 +270,94 @@ function createBuilder(THREE) {
     return m.geo();
   }
 
-  function configuredTree(profile, recipe) {
+  function configuredTree(recipe) {
     const m = new Mini();
-    const { points = profile.trunk, radii, segments, bark, shade, ...trunkStyle } = recipe.trunk;
-    const trunkColor = C(bark), barkShade = C(shade);
-    m.tube(points, radii, segments, trunkColor, { ...trunkStyle, col2: barkShade });
+    let points, trunkColor;
+    if (recipe.trunk) {
+      const { points: localPoints, radii, segments, bark, shade, ...style } = recipe.trunk;
+      points = localPoints;
+      trunkColor = C(bark);
+      m.tube(points, radii, segments, trunkColor, { ...style, col2: shade && C(shade) });
+    }
+    if (recipe.limbs) {
+      const { radii, segments, paths, ...style } = recipe.limbs;
+      for (const [from, end, seed] of paths) {
+        m.tube([points[from], end], radii, segments, trunkColor, { ...style, seed });
+      }
+    }
     let lobes = recipe.lobes;
     if (recipe.branches) {
-      const { origin = points[points.length - 1], length, radius, seed, kids, secondaryBark, ...style } = recipe.branches;
+      const { origin = points[points.length - 1], length, radius, seed, shade, ...style } = recipe.branches;
       const endpoints = boughs(m, origin, [0, 1, 0], length, radius, {
-        ...style, fan: 1, col: trunkColor, col2: secondaryBark ? barkShade : undefined,
-        kids: Array.isArray(kids) ? level => kids[level] : kids,
+        ...style, fan: 1, col: trunkColor, col2: shade && C(shade),
       }, seed);
-      const { count, horizontal, lift, radii, sprays, detailed, vertical, flat } = recipe.tips;
-      lobes = endpoints.slice(0, count).map(({ p, d }, index) => ({
-        c: [p[0] + d[0] * horizontal, p[1] + lift + d[1] * vertical, p[2] + d[2] * horizontal],
-        r: radii[index % radii.length], n: sprays, d: index < detailed ? 1 : 0, flat,
-      })).concat(lobes);
+      if (recipe.tips) {
+        const { count, horizontal, lift, radii, sprays, detailed, vertical, flat } = recipe.tips;
+        lobes = endpoints.slice(0, count).map(({ p, d }, index) => ({
+          c: [p[0] + d[0] * horizontal, p[1] + lift + d[1] * vertical, p[2] + d[2] * horizontal],
+          r: radii[index % radii.length], n: sprays, d: index < detailed ? 1 : 0, flat,
+        })).concat(lobes);
+      }
     }
-    const { palette, centre, radius, ...style } = recipe.canopy;
-    crown(m, lobes, { ...style, cols: palette.map(C), cen: centre, R: radius });
+    if (recipe.canopy) {
+      const { palette, centre, radius, ...style } = recipe.canopy;
+      crown(m, lobes, { ...style, cols: palette.map(C), cen: centre, R: radius });
+    }
+    if (recipe.fruit) {
+      const color = C(recipe.fruit.color);
+      for (const [x, y, z] of recipe.fruit.positions) {
+        m.tri([x - 0.2, y, z], [x + 0.2, y, z], [x, y + 0.22, z + 0.05], color, 1.1, [x, 0.3, z], 0.8);
+      }
+    }
+    if (recipe.blossoms) addBlossoms(m, lobes, recipe.blossoms);
     return m.geo();
   }
 
-  const families = {
-    // Pinus pinea: a tall straight trunk, orange-brown in plates, that rises bare to 9 m and spreads into a few stout limbs, and a wide, flat-topped umbrella of dark green clouds with the sky between
-    stone({ individual: v, trunk }) {
-      const m = new Mini(), bark = C('#665040'), bark2 = C('#4b392e');
-      m.tube(trunk, [0.5, 0.38, 0.31, 0.27], 6, bark, { col2: bark2, mot: 0.4, seed: 4 + v, dark: 0.6, jit: 0.3 });
-      const top = trunk[3], pads = v ? [[-0.6, 10.0, 0.3, 4.3, 2.3, 4.0], [-4.3, 9.1, 1.0, 3.1, 1.8, 3.0], [3.5, 9.5, -1.6, 3.3, 1.9, 3.2]] : [[0.3, 10.8, 0.2, 4.7, 2.4, 4.4], [4.2, 10.0, 1.6, 3.3, 1.9, 3.2], [-3.9, 10.2, -1.6, 3.5, 2.0, 3.3], [0.4, 9.9, -4.3, 3.0, 1.8, 2.9]];
-      const L = pads.map(([x, y, z, rx, ry, rz], i) => { m.tube([top, [x * 0.7, y - 1.2, z * 0.7]], [0.27, 0.12], 4, bark, { seed: 11 + x, dark: 0.8 }); return { c: [x, y, z], r: [rx, ry, rz], n: 2, d: i < 1 ? 1 : 0, flat: 0.5 }; });
-      crown(m, L, { sat: 2, seed: 12 + v, cols: ['#2b4a2b', '#33563a', '#2e5033', '#37593b'].map(C), cen: [0.2, 10.2, 0], R: [6.4, 3.0, 6.4], size: 1.1, kLow: 0.6, gain: 1.0, inside: 0.7, bias: 0.6, jit: 0.42 });
-      return m.geo();
-    },
-    // Ficus macrophylla / magnolioides (the big dark trees of the squares and the avenues): a huge fluted trunk on flaring buttress roots that splits at once into heavy limbs, a very wide, dense, dark dome, aerial roots hanging
-    ficus() {
-      // Commons "Il ficus magnolioides piazza Marina" and "Ficus macrophylla - Piazza Marina": several huge smooth grey-brown trunks fused together and fluted, flaring into buttress roots, heavy limbs that twist out
-      // nearly level, a broad crown that is airier than a dome (light comes through it), and curtains of hanging aerial roots round the trunks and under the limbs.
-      const m = new Mini(), bark = C('#8f8474'), bark2 = C('#665b4c'), r = rnd(41);
-      m.tube([[0, 0, 0], [0.1, 1.2, 0], [0.05, 2.6, 0.1]], [1.7, 1.35, 1.05], 9, bark, { col2: bark2, mot: 0.35, seed: 2, flute: 0.3, dark: 0.72 });
-      for (let k = 0; k < 2; k++) { const a = k * 2.4 + 0.6; m.tube([[Math.cos(a) * 1.3, 0, Math.sin(a) * 1.3], [Math.cos(a) * 1.5, 1.6, Math.sin(a) * 1.5], [Math.cos(a) * 1.0, 3.2, Math.sin(a) * 1.0]], [0.8, 0.62, 0.45], 7, bark, { col2: bark2, mot: 0.35, seed: 3 + k, flute: 0.22, dark: 0.72 }); }   // two more trunks grown into the first
-      const nf = 12;
-      for (let i = 0; i < nf; i++) {   // buttress roots: wedges that run up the trunk and out over the ground
-        const a = TAU * i / nf + r() * 0.4, h = 1.6 + 1.5 * r(), out = 2.6 + 1.8 * r(), w = 0.3 + 0.2 * r(), ca = Math.cos(a), sa = Math.sin(a);
-        const T = [ca * 1.25, h + 0.4, sa * 1.25], O = [ca * out * 1.3, 0.0, sa * out * 1.3], S1 = [ca * 1.65 - sa * w, 0, sa * 1.65 + ca * w], S2 = [ca * 1.65 + sa * w, 0, sa * 1.65 - ca * w];
-        m.tri(T, S1, O, bark2, 0.9, [ca, 0.4, sa], 0.7).tri(T, O, S2, bark2, 0.8, [ca, 0.4, sa], 0.7);
-      }
-      const tips = boughs(m, [0, 2.5, 0], [0, 1, 0], 4.4, 0.8, { levels: 3, fan: 1, kids: lv => lv === 0 ? 5 : lv === 1 ? 3 : 2, fork0: 1.2, fork: 0.8, shrink: 0.8, up: 0.12, wob: 0.55, col: bark, col2: bark2, mot: 0.3, nseg: [3, 2, 2], segs: [7, 5, 4] }, 41);
-      const L = tips.map((t, i) => ({ c: [t.p[0] + t.d[0] * 1.2, t.p[1] + 1.1, t.p[2] + t.d[2] * 1.2], r: [2.3 + 0.5 * (i % 3), 1.5, 2.3 + 0.5 * ((i + 1) % 3)], n: 2, d: i < 3 ? 1 : 0 }));
-      L.push({ c: [0, 8.8, 0], r: [2.8, 1.9, 2.8], n: 2, d: 1 });
-      // aerial roots: a curtain of thin columns from the limbs to the ground, and a few thick ones against the trunks
-      for (let i = 0; i < 16; i++) {
-        const t = tips[i % tips.length], k = 0.25 + 0.7 * ((i * 0.37) % 1), x = t.p[0] * k, z = t.p[2] * k, y0 = (t.p[1] - 2.6) * k + 2.7, sway = 0.15 * Math.sin(i * 1.7);
-        m.tube([[x, y0, z], [x * 1.01 + sway, y0 * 0.55, z * 1.01], [x * 1.02, 0.12, z * 1.02 - sway]], [0.07 + 0.03 * (i % 3), 0.06, 0.05], 4, bark2, { seed: 5 + i, dark: 0.85 });
-      }
-      for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, rr = 1.9 + 0.5 * (i % 2); m.tube([[Math.cos(a) * 1.4, 3.0, Math.sin(a) * 1.4], [Math.cos(a) * rr, 1.5, Math.sin(a) * rr], [Math.cos(a) * rr * 1.05, 0.0, Math.sin(a) * rr * 1.05]], [0.16, 0.14, 0.17], 5, bark2, { seed: 15 + i, dark: 0.8, flute: 0.2 }); }
-      crown(m, L, { sat: 2, seed: 21, cols: ['#3a5e2a', '#456c30', '#2f5025', '#4d7634', '#3a5f2c'].map(C), cen: [0, 7.4, 0], R: [9.0, 3.6, 9.0], size: 1.15, gain: 1.0, kLow: 0.55, inside: 0.55, bias: 0.5 });
-      return m.geo();
-    },
-    // Nerium oleander: an upright vase-shaped clump of dark grey-green narrow leaves with pink flower clusters (the shrub of the medians and the verges): two stacked lobes, a few leaf sprays on the outline, flowers on the shell
-    oleander() {
-      const m = new Mini(), r = rnd(77), pink = ['#e0668c', '#ee86a6', '#d4547c'].map(C);
-      const L = [{ c: [0, 0.6, 0], r: [1.0, 1.1, 1.0], d: 0, n: 3, flat: 0.55 }, { c: [0.12, 1.6, 0.06], r: [0.8, 0.95, 0.8], d: 0, n: 3, flat: 0.6 }];
-      crown(m, L, { seed: 77, cols: ['#4c6e3c', '#58793f', '#42643a', '#5f8244'].map(C), cen: [0.05, 1.4, 0.03], R: [1.1, 1.6, 1.1], size: 0.6, kLow: 0.6, inside: 0.7, bias: 0.5, jit: 0.4, gain: 1.15 });
-      for (let i = 0; i < 6; i++) {   // flower clusters: small bright triangles on the outside of the upper lobe
-        const lb = L[i < 4 ? 1 : 0], a = i * 2.4 + r(), y = 0.25 + 0.7 * r(), rr = Math.sqrt(1 - y * y), q = 0.24 + 0.08 * r();
-        const p = [lb.c[0] + Math.cos(a) * rr * lb.r[0] * 1.02, lb.c[1] + y * lb.r[1], lb.c[2] + Math.sin(a) * rr * lb.r[2] * 1.02], nx = Math.cos(a) * rr, nz = Math.sin(a) * rr;
-        m.tri([p[0] - nz * q, p[1] - q * 0.5, p[2] + nx * q], [p[0] + nz * q, p[1] - q * 0.4, p[2] - nx * q], [p[0] + nx * q * 0.6, p[1] + q, p[2] + nz * q * 0.6], pink[i % 3], 1.2, [nx, 0.5, nz], 0.6);
-      }
-      return m.geo();
-    },
-    // bitter orange / citrus street tree: short trunk, small dense round crown with a few fruit
-    orange() {
-      const m = new Mini();
-      m.tube([[0, 0, 0], [0, 1.0, 0], [0, 1.9, 0]], [0.16, 0.13, 0.1], 4, C('#5b4a3a'), { seed: 9 });
-      crown(m, [{ c: [0, 3.0, 0], r: [1.7, 1.4, 1.7], d: 1, n: 5 }, { c: [0.9, 2.5, 0.5], r: [1.1, 0.9, 1.1], d: 0, n: 3 }, { c: [-0.8, 2.6, -0.5], r: [1.1, 0.9, 1.1], d: 0, n: 3 }, { c: [0.1, 3.9, -0.3], r: [1.2, 0.9, 1.2], d: 0, n: 3 }], { sat: 3, seed: 41, cols: ['#46703a', '#527c40', '#3f6a34'].map(C), cen: [0, 3.0, 0], R: [1.9, 1.5, 1.9], size: 0.8, kLow: 0.55, inside: 0.6, bias: 0.6 });
-      for (const [x, y, z] of [[1.5, 2.9, 0.7], [-1.2, 3.5, 1.0], [0.3, 4.0, -1.2], [-0.6, 2.5, -1.4]]) m.tri([x - 0.2, y, z], [x + 0.2, y, z], [x, y + 0.22, z + 0.05], C('#e48a1c'), 1.1, [x, 0.3, z], 0.8);   // a few oranges: small bright triangles on the outside of the crown
-      return m.geo();
-    },
-    // Pinus halepensis: a slender, often leaning grey-red trunk and a thin, irregular crown in light olive-green with the sky showing between the tufts of needles
-    aleppo({ forest: lo, trunk }) {   // lo: the cheaper one the woods of the tiles are planted with (src/world.js); the full one stands along roads and as single props
-      const m = new Mini(), bark = C('#7b5c48'), bark2 = C('#5e4636');
-      const tips = [];
-      m.tube(trunk, lo ? [0.32, 0.22, 0.12] : [0.34, 0.26, 0.2, 0.12], lo ? 4 : 5, bark, { col2: bark2, mot: 0.35, seed: 3, dark: 0.7 });
-      if (lo) tips.push(trunk[2], [-1.3, 5.2, -0.4]);
-      else {
-        for (const [p, d, L] of [[trunk[2], [0.75, 0.55, 0.2], 2.6], [trunk[1], [-0.8, 0.55, -0.3], 2.8], [trunk[3], [0.2, 0.9, -0.5], 1.6]]) { const e = add(p, mul(norm(d), L)); m.tube([p, e], [0.13, 0.06], 4, bark, { seed: 7 }); tips.push(e); }
-        tips.push(trunk[3]);
-      }
-      // thin, flat, slightly ragged pads at the ends of the branches: the sky shows between them
-      const L = tips.map((p, i) => ({ c: [p[0], p[1] + 0.45, p[2]], r: [(lo ? 2.1 : 1.9) - 0.25 * (i & 1), 0.8, lo ? 2.0 : 1.8], n: lo ? 2 : 3, flat: 0.45 }));
-      crown(m, L, { sat: lo ? 0 : 1, seed: 9, cols: ['#718f42', '#678640', '#779545', '#7e9b4a'].map(C), cen: [0.4, 6.0, 0.1], R: [3.2, 2.2, 3.2], size: lo ? 1.3 : 1.0, gain: 1.0, kLow: 0.65, bias: 0.4, cup: 0.45, jit: 0.45 });
-      return m.geo();
-    },
-    // the same plane in winter, and as the street planes of Via Ernesto Basile and Viale Michelangelo are in the photos: no leaves, big pale limbs that fork and fork again, a broom of twigs on every end
-    plane_bare({ individual: v, trunk }) {
-      const m = new Mini(), bark = C('#9a9582'), bark2 = C('#6f6a58'), twig = C('#5f5849');
-      m.tube(trunk, [0.52, 0.4, 0.34], 7, bark, { col2: bark2, mot: 0.38, seed: 8, dark: 0.7, jit: 0.2 });
-      boughs(m, trunk[2], [0, 1, 0], 2.9, 0.36, { levels: 3, fan: 1, kids: lv => lv === 0 ? (v ? 5 : 4) : (v ? 2 : 3), fork0: v ? 0.7 : 0.62, fork: 0.85, shrink: 0.75, up: 0.3, wob: 0.4, col: bark, col2: twig, mot: 0.25, nseg: 2, segs: [5, 5, 4], twig: 1.5, twigN: 7 }, 23 + 40 * v);
-      return m.geo();
-    },
-  };
+  function addBlossoms(mesh, lobes, profile) {
+    const random = rnd(profile.seed), palette = profile.palette.map(C);
+    for (const [i, lobe] of profile.lobes.entries()) {
+      const { c, r } = lobes[lobe];
+      const a = i * 2.4 + random(), y = 0.25 + 0.7 * random(), rr = Math.sqrt(1 - y * y);
+      const q = 0.24 + 0.08 * random(), nx = Math.cos(a) * rr, nz = Math.sin(a) * rr;
+      const x = c[0] + nx * r[0] * 1.02, z = c[2] + nz * r[2] * 1.02, h = c[1] + y * r[1];
+      mesh.tri([x - nz * q, h - q * 0.5, z + nx * q], [x + nz * q, h - q * 0.4, z - nx * q],
+        [x + nx * q * 0.6, h + q, z + nz * q * 0.6], palette[i % palette.length], 1.2, [nx, 0.5, nz], 0.6);
+    }
+  }
+
+  // Ficus macrophylla / magnolioides (the big dark trees of the squares and the avenues): a huge fluted trunk on flaring buttress roots that splits at once into heavy limbs, a very wide, dense, dark dome, aerial roots hanging
+  function ficus() {
+    // Commons "Il ficus magnolioides piazza Marina" and "Ficus macrophylla - Piazza Marina": several huge smooth grey-brown trunks fused together and fluted, flaring into buttress roots, heavy limbs that twist out
+    // nearly level, a broad crown that is airier than a dome (light comes through it), and curtains of hanging aerial roots round the trunks and under the limbs.
+    const m = new Mini(), bark = C('#8f8474'), bark2 = C('#665b4c'), r = rnd(41);
+    m.tube([[0, 0, 0], [0.1, 1.2, 0], [0.05, 2.6, 0.1]], [1.7, 1.35, 1.05], 9, bark, { col2: bark2, mot: 0.35, seed: 2, flute: 0.3, dark: 0.72 });
+    for (let k = 0; k < 2; k++) { const a = k * 2.4 + 0.6; m.tube([[Math.cos(a) * 1.3, 0, Math.sin(a) * 1.3], [Math.cos(a) * 1.5, 1.6, Math.sin(a) * 1.5], [Math.cos(a) * 1.0, 3.2, Math.sin(a) * 1.0]], [0.8, 0.62, 0.45], 7, bark, { col2: bark2, mot: 0.35, seed: 3 + k, flute: 0.22, dark: 0.72 }); }   // two more trunks grown into the first
+    const nf = 12;
+    for (let i = 0; i < nf; i++) {   // buttress roots: wedges that run up the trunk and out over the ground
+      const a = TAU * i / nf + r() * 0.4, h = 1.6 + 1.5 * r(), out = 2.6 + 1.8 * r(), w = 0.3 + 0.2 * r(), ca = Math.cos(a), sa = Math.sin(a);
+      const T = [ca * 1.25, h + 0.4, sa * 1.25], O = [ca * out * 1.3, 0.0, sa * out * 1.3], S1 = [ca * 1.65 - sa * w, 0, sa * 1.65 + ca * w], S2 = [ca * 1.65 + sa * w, 0, sa * 1.65 - ca * w];
+      m.tri(T, S1, O, bark2, 0.9, [ca, 0.4, sa], 0.7).tri(T, O, S2, bark2, 0.8, [ca, 0.4, sa], 0.7);
+    }
+    const tips = boughs(m, [0, 2.5, 0], [0, 1, 0], 4.4, 0.8, { levels: 3, fan: 1, kids: [5, 3, 2], fork0: 1.2, fork: 0.8, shrink: 0.8, up: 0.12, wob: 0.55, col: bark, col2: bark2, mot: 0.3, nseg: [3, 2, 2], segs: [7, 5, 4] }, 41);
+    const L = tips.map((t, i) => ({ c: [t.p[0] + t.d[0] * 1.2, t.p[1] + 1.1, t.p[2] + t.d[2] * 1.2], r: [2.3 + 0.5 * (i % 3), 1.5, 2.3 + 0.5 * ((i + 1) % 3)], n: 2, d: i < 3 ? 1 : 0 }));
+    L.push({ c: [0, 8.8, 0], r: [2.8, 1.9, 2.8], n: 2, d: 1 });
+    // aerial roots: a curtain of thin columns from the limbs to the ground, and a few thick ones against the trunks
+    for (let i = 0; i < 16; i++) {
+      const t = tips[i % tips.length], k = 0.25 + 0.7 * ((i * 0.37) % 1), x = t.p[0] * k, z = t.p[2] * k, y0 = (t.p[1] - 2.6) * k + 2.7, sway = 0.15 * Math.sin(i * 1.7);
+      m.tube([[x, y0, z], [x * 1.01 + sway, y0 * 0.55, z * 1.01], [x * 1.02, 0.12, z * 1.02 - sway]], [0.07 + 0.03 * (i % 3), 0.06, 0.05], 4, bark2, { seed: 5 + i, dark: 0.85 });
+    }
+    for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, rr = 1.9 + 0.5 * (i % 2); m.tube([[Math.cos(a) * 1.4, 3.0, Math.sin(a) * 1.4], [Math.cos(a) * rr, 1.5, Math.sin(a) * rr], [Math.cos(a) * rr * 1.05, 0.0, Math.sin(a) * rr * 1.05]], [0.16, 0.14, 0.17], 5, bark2, { seed: 15 + i, dark: 0.8, flute: 0.2 }); }
+    crown(m, L, { sat: 2, seed: 21, cols: ['#3a5e2a', '#456c30', '#2f5025', '#4d7634', '#3a5f2c'].map(C), cen: [0, 7.4, 0], R: [9.0, 3.6, 9.0], size: 1.15, gain: 1.0, kLow: 0.55, inside: 0.55, bias: 0.5 });
+    return m.geo();
+  }
 
   const cache = new WeakMap();
   return profile => {
     if (!cache.has(profile)) {
-      const { family, height, fronds, seed, individual = 0 } = profile;
-      const configured = crownProfiles[family]?.[individual];
-      const geometry = configured ? configuredTree(profile, configured)
+      const { family, height, fronds, seed, growth } = profile;
+      const geometry = growth ? configuredTree(growth)
         : family === 'fan-palm' ? fanPalm(height, fronds, seed)
-        : family === 'date-palm' ? datePalm(height, fronds, seed) : families[family](profile);
+        : family === 'date-palm' ? datePalm(height, fronds, seed) : ficus();
       cache.set(profile, geometry);
     }
     return cache.get(profile);

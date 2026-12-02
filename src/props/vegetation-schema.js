@@ -2,9 +2,6 @@ import { hasOwn, isPositive as positive, isHexColor as color, isRecord as record
 
 export const SPECIES_DISTRIBUTION_ID = 'palermo-species';
 
-const forked = { plane: 3, plane_bare: 3, stone: 4, holm: 3 };
-const fixed = ['ficus', 'orange', 'tree', 'jacaranda', 'oleander'];
-const forestOnly = ['stone_lo', 'holm_lo'];
 const palms = ['fan-palm', 'date-palm'];
 const mixes = ['foro', 'botanic', 'marina', 'villa', 'favorita', 'mondello', 'lido', 'viaLib', 'avenue',
   'oldAv', 'centro', 'suburb', 'rural', 'hill', 'orchard', 'orchardHill'];
@@ -16,28 +13,73 @@ const rows = value => list(value, row => Array.isArray(row) && row.length === 2 
   new Set(value.map(([key]) => key)).size === value.length;
 
 const fields = checkedFields('invalid vegetation value', 'expected a vegetation record');
+const point = tuple(3, finite), radii = tuple(3, positive);
+const count = value => Number.isSafeInteger(value) && value >= 0;
+const shortCount = value => count(value) && value <= 64;
+const segments = value => shortCount(value) && value >= 3;
+const interval = value => finite(value) && value >= 0 && value <= 1;
+const palette = value => list(value, color);
+
+function validateGrowth(growth, path, fail) {
+  fields(growth, { trunk: optional(record), limbs: optional(record), branches: optional(record),
+    tips: optional(record), lobes: optional(value => list(value, record)), canopy: optional(record),
+    fruit: optional(record), blossoms: optional(record) }, path, fail);
+  const { trunk, limbs, branches, tips, lobes, canopy, fruit, blossoms } = growth;
+  if (!trunk && !(canopy && lobes)) fail(path, 'expected a trunk or canopy');
+  if (trunk) fields(trunk, { points: value => list(value, point) && value.length >= 2,
+    radii: tuple(trunk.points?.length, positive), segments, bark: color, shade: optional(color),
+    seed: finite, mot: optional(interval), dark: optional(interval), jit: optional(interval),
+  }, path + '.trunk', fail);
+  if (limbs) fields(limbs, { radii: tuple(2, positive), segments, dark: optional(interval),
+    paths: value => list(value, row => Array.isArray(row) && row.length === 3 &&
+      count(row[0]) && row[0] < trunk?.points.length && point(row[1]) && finite(row[2])),
+  }, path + '.limbs', fail);
+  if (branches) {
+    if (!trunk) fail(path + '.branches', 'expected a trunk');
+    fields(branches, { origin: optional(point), length: positive, radius: positive, seed: finite,
+      levels: value => count(value) && value > 0 && value <= 5,
+      kids: value => shortCount(value) || tuple(branches.levels, shortCount)(value),
+      nseg: value => positive(value) && shortCount(value) || list(value, n => positive(n) && shortCount(n)),
+      segs: value => list(value, segments), fork0: positive, fork: positive, shrink: positive,
+      up: finite, wob: positive, shade: optional(color), mot: optional(interval),
+      twig: optional(positive), twigN: optional(shortCount),
+    }, path + '.branches', fail);
+  }
+  if (tips && !(branches && canopy)) fail(path + '.tips', 'expected branches and canopy');
+  if (tips) fields(tips, { count: shortCount, horizontal: finite, lift: finite, vertical: finite,
+    radii: value => list(value, radii), sprays: shortCount, detailed: shortCount, flat: optional(positive),
+  }, path + '.tips', fail);
+  if (lobes && !canopy) fail(path + '.lobes', 'expected a canopy');
+  for (const [index, lobe] of (lobes ?? []).entries()) fields(lobe, { c: point, r: radii,
+    n: optional(shortCount), d: optional(value => value === 0 || value === 1), flat: optional(positive),
+  }, path + '.lobes.' + index, fail);
+  if (canopy) {
+    if (!lobes) fail(path + '.canopy', 'expected lobes');
+    fields(canopy, { seed: finite, palette, centre: point, radius: radii, size: positive,
+      sat: optional(shortCount), kLow: optional(interval), gain: optional(positive), inside: optional(interval),
+      bias: optional(interval), jit: optional(interval), cup: optional(positive),
+    }, path + '.canopy', fail);
+  }
+  if (fruit) fields(fruit, { color, positions: value => list(value, point) }, path + '.fruit', fail);
+  if (blossoms) fields(blossoms, { seed: finite, palette,
+    lobes: value => list(value, index => count(index) && index < lobes?.length),
+  }, path + '.blossoms', fail);
+}
 
 function validateGeometry(g, path, fail, forests = false) {
   const family = g?.family;
-  const trunk = length => value => tuple(length, tuple(3, finite))(value) &&
-    value.every((point, index) => !index || point[1] > value[index - 1][1]);
-  const rules = { key: name, family: value => value === family, detailShading: value => typeof value === 'boolean' };
+  const rules = { key: name, family: value => name(value) || palms.includes(value), detailShading: value => typeof value === 'boolean' };
   if (!forests) {
     rules.clearance = optional(tuple(2, positive));
     rules.alternate = optional(name);
   }
-  if (!forests && hasOwn(forked, family)) {
-    rules.trunk = trunk(forked[family]);
-    rules.individual = value => value === 0 || value === 1;
-  } else if (family === 'aleppo') {
-    rules.trunk = trunk(forests ? 3 : 4);
-    if (forests) rules.forest = value => value === true;
-  } else if (!forests && palms.includes(family)) {
+  if (!forests && palms.includes(family)) {
     rules.height = positive;
-    rules.fronds = value => Number.isInteger(value) && value >= 3 && value <= 64;
+    rules.fronds = segments;
     rules.seed = Number.isSafeInteger;
-  } else if (!(forests ? forestOnly : fixed).includes(family)) fail(path + '.family', 'unknown vegetation family');
+  } else if (forests || family !== 'ficus') rules.growth = record;
   fields(g, rules, path, fail);
+  if (g.growth) validateGrowth(g.growth, path + '.growth', fail);
 }
 
 export function validateVegetation(definition, fail) {
