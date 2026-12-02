@@ -58,14 +58,15 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
   // one 2 km chunk: all its tiles' boxes in one geometry, index ranges per tile
   function* buildChunk(key) {
     const t0 = performance.now(), tiles = byChunk.get(key), { x: bx, z: bz, w: bw, d: bd, q: bq, c: bc, m: bm, cell } = cols;
-    let nv = 0, ni = 0;
-    for (const e of tiles) for (let b = e.off; b < e.off + e.n; b++) { const m = bm[b], s = (m & 1) + (m >> 1 & 1) + (m >> 2 & 1) + (m >> 3 & 1); nv += 4 + 4 * s; ni += 6 + 6 * s; }
+    let triangles = 0;
+    for (const e of tiles) triangles += e.tris;
+    const nv = triangles * 2, ni = triangles * 3;
     const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), col = new Float32Array(nv * 3), idx = new (nv <= 65536 ? Uint16Array : Uint32Array)(ni), ranges = [];
     let v = 0, ii = 0, nbx = 0;
-    const quad = (ax, ay, az, bx2, by, bz2, y1, y0, nx, ny, nz, c) => { // wall: bottom edge a->b, normal given; or roof when y0 === null
+    const quad = (ax, az, bx, bz, cx, cz, dx, dz, y0, y1, nx, ny, nz, c) => {
       const o = v * 3;
-      pos[o] = ax; pos[o + 1] = y0; pos[o + 2] = az; pos[o + 3] = bx2; pos[o + 4] = y0; pos[o + 5] = bz2;
-      pos[o + 6] = bx2; pos[o + 7] = y1; pos[o + 8] = bz2; pos[o + 9] = ax; pos[o + 10] = y1; pos[o + 11] = az;
+      pos[o] = ax; pos[o + 1] = y0; pos[o + 2] = az; pos[o + 3] = bx; pos[o + 4] = y0; pos[o + 5] = bz;
+      pos[o + 6] = cx; pos[o + 7] = y1; pos[o + 8] = cz; pos[o + 9] = dx; pos[o + 10] = y1; pos[o + 11] = dz;
       for (let k = 0; k < 4; k++) { nor[(v + k) * 4] = nx * 127; nor[(v + k) * 4 + 1] = ny * 127; nor[(v + k) * 4 + 2] = nz * 127; col[o + k * 3] = c.r; col[o + k * 3 + 1] = c.g; col[o + k * 3 + 2] = c.b; }
       idx[ii++] = v; idx[ii++] = v + 1; idx[ii++] = v + 2; idx[ii++] = v; idx[ii++] = v + 2; idx[ii++] = v + 3; v += 4;
     };
@@ -75,15 +76,11 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
         const xa = x0 + bx[b] * cell, za = z0 + bz[b] * cell, xb = Math.min(x0 + T, xa + bw[b] * cell), zb = Math.min(z0 + T, za + bd[b] * cell), m = bm[b], p = pal[bc[b]];
         const g = Math.min(ground(xa, za), ground(xb, za), ground(xa, zb), ground(xb, zb), ground((xa + xb) / 2, (za + zb) / 2));
         const top = g + HQ[bq[b]], bot = g - SKIRT;
-        // roof: (xa,za) (xa,zb) (xb,zb) (xb,za) wound so the normal is +y (the quad helper takes a bottom edge, so write it by hand)
-        { const o = v * 3;
-          pos[o] = xa; pos[o + 1] = top; pos[o + 2] = za; pos[o + 3] = xa; pos[o + 4] = top; pos[o + 5] = zb; pos[o + 6] = xb; pos[o + 7] = top; pos[o + 8] = zb; pos[o + 9] = xb; pos[o + 10] = top; pos[o + 11] = za;
-          for (let k = 0; k < 4; k++) { nor[(v + k) * 4 + 1] = 127; col[o + k * 3] = p.roof.r; col[o + k * 3 + 1] = p.roof.g; col[o + k * 3 + 2] = p.roof.b; }
-          idx[ii++] = v; idx[ii++] = v + 1; idx[ii++] = v + 2; idx[ii++] = v; idx[ii++] = v + 2; idx[ii++] = v + 3; v += 4; }
-        if (m & 1) quad(xb, 0, za, xa, 0, za, top, bot, 0, 0, -1, p.wall);
-        if (m & 2) quad(xb, 0, zb, xb, 0, za, top, bot, 1, 0, 0, p.wall);
-        if (m & 4) quad(xa, 0, zb, xb, 0, zb, top, bot, 0, 0, 1, p.wall);
-        if (m & 8) quad(xa, 0, za, xa, 0, zb, top, bot, -1, 0, 0, p.wall);
+        quad(xa, za, xa, zb, xb, zb, xb, za, top, top, 0, 1, 0, p.roof);
+        if (m & 1) quad(xb, za, xa, za, xa, za, xb, za, bot, top, 0, 0, -1, p.wall);
+        if (m & 2) quad(xb, zb, xb, za, xb, za, xb, zb, bot, top, 1, 0, 0, p.wall);
+        if (m & 4) quad(xa, zb, xb, zb, xb, zb, xa, zb, bot, top, 0, 0, 1, p.wall);
+        if (m & 8) quad(xa, za, xa, zb, xa, zb, xa, za, bot, top, -1, 0, 0, p.wall);
         if ((++nbx & 255) === 0) yield;
       }
       ranges.push({ k: e.k, start, count: ii - start });
