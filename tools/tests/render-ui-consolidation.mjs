@@ -52,3 +52,36 @@ for (const screen of ['garage', 'welcome']) {
   ]);
 }
 console.log('Lamp-disc Canvas commands match 077719d and turntable entry prepares the room before opening.');
+
+const openMissionsSource = ui.match(/  function openMissions\(\) \{[\s\S]*?\n  \}/)?.[0];
+assert.ok(openMissionsSource, 'mission list entry');
+for (const stay of [true, false]) {
+  let resolveJobs;
+  const ready = new Promise(resolve => { resolveJobs = resolve; });
+  const events = [{ id: 'existing' }], refreshes = [], focused = [];
+  const activeElement = { dataset: { go: 'existing' } };
+  const msList = {
+    scrollTop: 79,
+    contains: el => el === activeElement,
+    querySelector: selector => ({ focus: options => focused.push([selector, options.preventScroll]) }),
+  };
+  const setup = new Function('missions', 'msList', 'doc', 'CSS', 'refreshes', `
+    const document = doc;
+    let cur = 'missions', missionListReady, msRows;
+    const renderMissions = options => { msRows = missions.events().slice(); refreshes.push(options); msList.scrollTop = 0; };
+    ${openMissionsSource}
+    return { openMissions, leave: () => { cur = 'menu'; } };
+  `);
+  const { openMissions, leave } = setup({ events: () => events, preloadJobs: () => ready }, msList,
+    { activeElement }, { escape: value => value }, refreshes);
+  openMissions();
+  msList.scrollTop = 79;
+  if (!stay) leave();
+  events.push({ id: 'delivery' });
+  resolveJobs();
+  await ready;
+  assert.deepEqual(refreshes, stay ? [undefined, { keepPrompt: true }] : [undefined]);
+  assert.deepEqual(focused, stay ? [['[data-go="existing"]', true]] : []);
+  assert.equal(msList.scrollTop, 79);
+}
+console.log('An open mission list refreshes after job registration and retains focus, prompt and scroll.');

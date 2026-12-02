@@ -228,7 +228,7 @@ function creditsMarkdown(md, base) {
 // ---------------------------------------------------------------------------------------------
 // The shell
 // ---------------------------------------------------------------------------------------------
-export function setupUI({ cloud, game, applySettings, missions, suca, tapes, mapMarkers, getRadio, world, net, camera, renderer, scene, vehicle, placeAt, SPOTS, QUARTIERI = [], proj, groundY, D }) {
+export async function setupUI({ cloud, game, applySettings, missions, suca, tapes, mapMarkers, getRadio, world, net, camera, renderer, scene, vehicle, placeAt, SPOTS, QUARTIERI = [], proj, groundY, D }) {
   const params = new URLSearchParams(location.search);
   const root = document.documentElement;
   if (params.get('layers') === '0') root.classList.add('pd-flat');   // test switch: the HUD's zones and the pads are not layers of their own (src/ui.css, .hz)
@@ -530,7 +530,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       if (name === 'welcome') { renderWelcome(); setTimeout(fitWelcome, 30); }
       if (name === 'side') syncSide();
       if (name === 'collections') renderCollections();
-      if (name === 'missions') renderMissions();
+      if (name === 'missions') openMissions();
       if (name === 'controls') renderControls();
       let want = lastFocus[name];
       if (!want || !want.isConnected || !want.offsetParent) want = focusables(name)[0];
@@ -1126,7 +1126,20 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   const eur = v => '€ ' + v.toFixed(2).replace('.', ',');
   const qRank = new Map(QX.map(c => [c.name, c.x * c.x + c.z * c.z]));
   function nearestQ(x, z) { let q = '', bd = Infinity; for (const c of QX) { const d = (c.x - x) * (c.x - x) + (c.z - z) * (c.z - z); if (d < bd) { bd = d; q = c.name; } } return q; }
-  function renderMissions() {
+  let missionListReady;
+  function openMissions() {
+    renderMissions();
+    missionListReady ??= missions?.preloadJobs?.().then(() => {
+      if (cur !== 'missions' || msRows.length === missions.events().filter(e => !e.plain).length) return;
+      const active = msList.contains(document.activeElement) ? document.activeElement : null;
+      const focus = active?.dataset.go ? 'go' : active?.dataset.grp ? 'grp' : null;
+      const scroll = msList.scrollTop;
+      renderMissions({ keepPrompt: true });
+      msList.scrollTop = scroll;
+      if (focus) msList.querySelector(`[data-${focus}="${CSS.escape(active.dataset[focus])}"]`)?.focus({ preventScroll: true });
+    });
+  }
+  function renderMissions({ keepPrompt = false } = {}) {
     const i = lang === 'it' ? 0 : 1, run = missions?.state?.ev?.slot?.id;
     msRows = (missions?.events?.() || []).filter(e => !e.plain).map((e, n) => ({ ...e, n, ...(missions?.status?.(e.id) || {}), q: nearestQ(e.x, e.z), g: MGROUP[e.kind] || e.kind }));
     const groups = [...new Set(msRows.map(r => r.g))].sort((a, b) => ((MORDER.indexOf(a) + 1) || 99) - ((MORDER.indexOf(b) + 1) || 99));
@@ -1148,7 +1161,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
               ${r.kind === 'leaf' ? `<span class="pd-msm hint">${S.mLeafNote[i]}</span>` : ''}</span>${tag}${CHEV}</button>`;
         }).join('') : '');
     }).join('') : `<div class="pd-colnote">${S.colNone[i]}</div>`;
-    closeAsk(true);
+    if (!keepPrompt) closeAsk(true);
     syncMsRail();
     setTimeout(fitMsNames, 0);
   }
@@ -1372,7 +1385,11 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   // ---- boot ----
   applyLang();
   syncOptions();
-  const want = params.get('ui');
+  let want = params.get('ui');
+  if (game.state !== 'play' && (want === 'garage' || want === 'welcome')) {
+    try { await prepareGarageRoom(); }
+    catch (error) { console.error('[garage] room not loaded', error); want = 'menu'; }
+  }
   if (game.state === 'play') {
     syncState(); lastState = 'play';
     if (want === 'pause') setTimeout(openPause, 50);
