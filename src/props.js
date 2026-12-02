@@ -10,7 +10,7 @@ import { hyp2, makePhysics, PARKED_MOVED, PARKED_TAKEN } from './props/physics.j
 import { buildPropBatches, disposePropBatches } from './props/tile-batches.js';
 import { createFurnitureCatalog, createFurnitureMaterial } from './props/street-furniture.js';
 import { entries as assetEntries } from './engine/assets/compiled.js';
-import { groundY, boundedRing, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas } from './core.js';
+import { groundY, boundedRing, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas, SegmentBuckets } from './core.js';
 import { paintAtlas, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS } from './adverts.js';   // the thirteen adverts on the billboards
 import { NIGHT } from './daynight.js';   // (read only: its shared night uniform lights the billboards)
 import { paintAtlas as paintSigns, COLS as SIGN_COLS, ROWS as SIGN_ROWS, CELL_W as SIGN_W, CELL_H as SIGN_H, BRANDS, brandOf } from './supermarkets.js';   // the supermarkets' parody signs
@@ -162,53 +162,77 @@ const SCALE_R = new Set(Object.keys(vegetationModels));
 const { districts, roadClasses, treeMixes, palettes, parking, planting } = placement;
 
 // ------------------------------------------------------------------ building index (exact point test + nearest wall)
-function makeIndex(buildings) {
-  const BC = 32, bgrid = new Map(), bl = [];
-  const bkey = (ix, iz) => (ix + 512) * 1024 + (iz + 512);
-  for (const b of buildings) {
-    const outer = pairs(b.p), holes = (b.holes || []).map(pairs);
-    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-    for (const [x, z] of outer) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
-    const o = { outer, holes, x0, z0, x1, z1, h: b.h || 0 }; bl.push(o);
-    for (let ix = Math.floor(x0 / BC); ix <= Math.floor(x1 / BC); ix++) for (let iz = Math.floor(z0 / BC); iz <= Math.floor(z1 / BC); iz++) {
-      const k = bkey(ix, iz); let a = bgrid.get(k); if (!a) bgrid.set(k, a = []); a.push(o);
-    }
+function makeSegment(ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az;
+  return { ax, az, dx, dz, lengthSquared: dx * dx + dz * dz };
+}
+
+function segmentFraction(x, z, { ax, az, dx, dz, lengthSquared }) {
+  return Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (lengthSquared || 1)));
+}
+
+function updateClosest(result, x, z, segment) {
+  const t = segmentFraction(x, z, segment);
+  const px = segment.ax + segment.dx * t, pz = segment.az + segment.dz * t;
+  const distance = hyp2(x - px, z - pz);
+  if (distance < result.d) {
+    result.d = distance;
+    result.px = px;
+    result.pz = pz;
+    result.dx = segment.dx;
+    result.dz = segment.dz;
+    result.lengthSquared = segment.lengthSquared;
+    result.road = segment.road;
   }
-  const cellB = (x, z) => bgrid.get(bkey(Math.floor(x / BC), Math.floor(z / BC)));
-  function bAt(x, z) {   // the building at (x, z), or null
-    const a = cellB(x, z); if (!a) return null;
+}
+
+function makeIndex(buildings) {
+  const cell = 32, buckets = new SegmentBuckets(cell), bl = [];
+  for (const b of buildings) {
+    const { pts: outer, x0, z0, x1, z1 } = boundedRing(b.p);
+    const o = { outer, holes: (b.holes || []).map(pairs), x0, z0, x1, z1, h: b.h || 0, visit: 0 };
+    bl.push(o);
+    if (outer.length) buckets.insertSegment(o, x0, z0, x1, z1);
+  }
+  function bAt(x, z) {
+    const a = buckets.m.get(buckets.key(Math.floor(x / cell), Math.floor(z / cell)));
+    if (!a) return null;
     for (const o of a) {
       if (x < o.x0 || x > o.x1 || z < o.z0 || z > o.z1) continue;
-      if (inPoly(o.outer, x, z)) { let hole = false; for (const h of o.holes) if (inPoly(h, x, z)) { hole = true; break; } if (!hole) return o; }
+      if (inPoly(o.outer, x, z) && !o.holes.some(hole => inPoly(hole, x, z))) return o;
     }
     return null;
   }
   const inB = (x, z) => bAt(x, z) !== null;
-  // nearest wall edge within maxd: {d, px, pz, nx, nz} with n pointing away from the building
-  function nearWall(x, z, maxd) {
-    let best = null;
-    const i0 = Math.floor((x - maxd) / BC), i1 = Math.floor((x + maxd) / BC), j0 = Math.floor((z - maxd) / BC), j1 = Math.floor((z + maxd) / BC);
-    const seen = new Set();
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const a = bgrid.get(bkey(i, j)); if (!a) continue;
-      for (const o of a) {
-        if (seen.has(o)) continue; seen.add(o);
-        if (x < o.x0 - maxd || x > o.x1 + maxd || z < o.z0 - maxd || z > o.z1 + maxd) continue;
-        const ring = o.outer;
-        for (let q = 0; q < ring.length; q++) {
-          const A = ring[q], B = ring[(q + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], l2 = dx * dx + dz * dz;
-          if (l2 < 0.01) continue;
-          const t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / l2)), px = A[0] + dx * t, pz = A[1] + dz * t;
-          const d = hyp2(x - px, z - pz);
-          if (d < maxd && (!best || d < best.d)) {
-            const l = Math.sqrt(l2); let nx = dz / l, nz = -dx / l;
-            if (inB(px + nx * 0.4, pz + nz * 0.4)) { nx = -nx; nz = -nz; }
-            best = { d, px, pz, nx, nz };
-          }
-        }
+  const edge = makeSegment(0, 0, 0, 0), closest = {};
+  let wallVisit = 0;
+  function nearWall(x, z, radius) {
+    const visit = ++wallVisit;
+    closest.d = radius;
+    closest.lengthSquared = 0;
+    buckets.query(x - radius, z - radius, x + radius, z + radius, building => {
+      if (building.visit === visit) return;
+      building.visit = visit;
+      if (x < building.x0 - radius || x > building.x1 + radius ||
+          z < building.z0 - radius || z > building.z1 + radius) return;
+      const ring = building.outer;
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length];
+        edge.ax = a[0];
+        edge.az = a[1];
+        edge.dx = b[0] - a[0];
+        edge.dz = b[1] - a[1];
+        edge.lengthSquared = edge.dx * edge.dx + edge.dz * edge.dz;
+        if (edge.lengthSquared < 0.01) continue;
+        updateClosest(closest, x, z, edge);
       }
-    }
-    return best;
+    });
+    const { d, px, pz, dx, dz, lengthSquared } = closest;
+    if (!lengthSquared) return null;
+    const length = Math.sqrt(lengthSquared);
+    let nx = dz / length, nz = -dx / length;
+    if (inB(px + nx * 0.4, pz + nz * 0.4)) { nx = -nx; nz = -nz; }
+    return { d, px, pz, nx, nz };
   }
   return { bl, inB, bAt, nearWall };
 }
@@ -233,10 +257,9 @@ function clippedPlantingArea(path, tile) {
   return { pts, x0: left, x1: right, z0: front, z1: back, area: Math.abs(signedArea(pts)), ratio };
 }
 
-function segmentDistance(x, z, [ax, az, bx, bz]) {
-  const dx = bx - ax, dz = bz - az, length2 = dx * dx + dz * dz || 1;
-  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / length2));
-  return hyp2(x - ax - dx * t, z - az - dz * t);
+function segmentDistance(x, z, segment) {
+  const t = segmentFraction(x, z, segment);
+  return hyp2(x - segment.ax - segment.dx * t, z - segment.az - segment.dz * t);
 }
 
 function nearSegment(segments, x, z, radius) {
@@ -250,7 +273,7 @@ function tramSegments(S, margin) {
     const ax = line[i], az = line[i + 1], bx = line[i + 2], bz = line[i + 3];
     if (Math.max(ax, bx) > S.x0 - margin && Math.min(ax, bx) < S.x1 + margin &&
         Math.max(az, bz) > S.z0 - margin && Math.min(az, bz) < S.z1 + margin) {
-      segments.push([ax, az, bx, bz]);
+      segments.push(makeSegment(ax, az, bx, bz));
     }
   }
   return segments;
@@ -328,46 +351,56 @@ function* generate(S, BUD) {
 
   // ---------- roads
   const DRIVE = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service']);
-  const RC = 24, rgrid = new Map(), rkey = (i, j) => (i + 1024) * 2048 + (j + 1024);
-  const juncs = new Map();
-  S.roads.forEach((r, ri) => {
-    if (!DRIVE.has(r.k)) return;
-    const p = pairs(r.p);
-    for (let i = 0; i < p.length - 1; i++) {
-      const a = p[i], b = p[i + 1], seg = [a[0], a[1], b[0], b[1], ri];
-      for (let ix = Math.floor(Math.min(a[0], b[0]) / RC); ix <= Math.floor(Math.max(a[0], b[0]) / RC); ix++)
-        for (let iz = Math.floor(Math.min(a[1], b[1]) / RC); iz <= Math.floor(Math.max(a[1], b[1]) / RC); iz++) {
-          const k = rkey(ix, iz); let q = rgrid.get(k); if (!q) rgrid.set(k, q = []); q.push(seg);
-        }
+  const roads = new SegmentBuckets(24), junctionGrid = new SegmentBuckets(24), juncs = new Map();
+  S.roads.forEach((road, ri) => {
+    if (!DRIVE.has(road.k)) return;
+    const path = road.p;
+    for (let i = 0; i + 3 < path.length; i += 2) {
+      const ax = path[i], az = path[i + 1], bx = path[i + 2], bz = path[i + 3];
+      const segment = makeSegment(ax, az, bx, bz);
+      if (segment.lengthSquared < 1e-6) continue;
+      segment.road = road;
+      segment.visit = 0;
+      roads.insertSegment(segment, ax, az, bx, bz);
     }
-    for (const v of [p[0], p[p.length - 1], ...p.slice(1, -1)]) {
-      const key = Math.round(v[0] * 10) + ',' + Math.round(v[1] * 10); let j = juncs.get(key);
-      if (!j) juncs.set(key, j = { x: v[0], z: v[1], roads: new Set(), n: 0 });
-      j.roads.add(ri); j.n++;
+    // Visit endpoints first. The first point in a rounded junction cell supplies its coordinates.
+    for (let point = 0; point < Math.max(2, path.length / 2); point++) {
+      const i = point === 0 ? 0 : point === 1 ? path.length - 2 : (point - 1) * 2;
+      const x = path[i], z = path[i + 1], key = Math.round(x * 10) + ',' + Math.round(z * 10);
+      let j = juncs.get(key);
+      if (!j) juncs.set(key, j = { x, z, roads: new Set(), n: 0 });
+      j.roads.add(ri);
+      j.n++;
     }
   });
   const junctions = [...juncs.values()].filter(j => j.roads.size >= 2 || j.n >= 3);
-  const jgrid = new Map();
-  for (const j of junctions) { const k = rkey(Math.floor(j.x / RC), Math.floor(j.z / RC)); let q = jgrid.get(k); if (!q) jgrid.set(k, q = []); q.push(j); }
-  function nearJunction(x, z, r) {
-    for (let i = Math.floor((x - r) / RC); i <= Math.floor((x + r) / RC); i++) for (let j = Math.floor((z - r) / RC); j <= Math.floor((z + r) / RC); j++) {
-      const a = jgrid.get(rkey(i, j)); if (a) for (const q of a) if (hyp2(q.x - x, q.z - z) < r) return q;
-    }
-    return null;
+  for (const j of junctions) junctionGrid.insertSegment(j, j.x, j.z, j.x, j.z);
+  function nearJunction(x, z, radius) {
+    let junction = null;
+    junctionGrid.some(x - radius, z - radius, x + radius, z + radius, point => {
+      if (!(hyp2(point.x - x, point.z - z) < radius)) return false;
+      junction = point;
+      return true;
+    });
+    return junction;
   }
-  // nearest drivable centreline: {d, px, pz, tx, tz, road}
-  function nearRoad(x, z, maxd, accept = null) {
-    let best = null;
-    for (let i = Math.floor((x - maxd) / RC); i <= Math.floor((x + maxd) / RC); i++) for (let j = Math.floor((z - maxd) / RC); j <= Math.floor((z + maxd) / RC); j++) {
-      const a = rgrid.get(rkey(i, j)); if (!a) continue;
-      for (const s of a) {
-        if (accept && !accept(S.roads[s[4]])) continue;
-        const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz; if (l2 < 1e-6) continue;
-        const t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / l2)), px = s[0] + dx * t, pz = s[1] + dz * t, d = hyp2(x - px, z - pz);
-        if (d < maxd && (!best || d < best.d)) { const l = Math.sqrt(l2); best = { d, px, pz, tx: dx / l, tz: dz / l, road: S.roads[s[4]] }; }
-      }
-    }
-    return best;
+  let roadVisit = 0;
+  const closestRoad = {};
+  function nearRoad(x, z, radius, accept = null) {
+    const visit = ++roadVisit;
+    closestRoad.d = radius;
+    closestRoad.lengthSquared = 0;
+    roads.query(x - radius, z - radius, x + radius, z + radius, segment => {
+      // The first cell visit preserves the existing tie order for shared segments.
+      if (segment.visit === visit) return;
+      segment.visit = visit;
+      if (accept && !accept(segment.road)) return;
+      updateClosest(closestRoad, x, z, segment);
+    });
+    const { d, px, pz, dx, dz, lengthSquared, road } = closestRoad;
+    if (!lengthSquared) return null;
+    const length = Math.sqrt(lengthSquared);
+    return { d, px, pz, tx: dx / length, tz: dz / length, road };
   }
   const march = (cx, cz, nx, nz, maxd, pred) => { let d = 0; for (let s = 0.3; s <= maxd; s += 0.3) { if (!pred(cx + nx * s, cz + nz * s)) break; d = s; } return d; };
 
@@ -404,33 +437,27 @@ function* generate(S, BUD) {
     const zn = zoneOf(x, z); return OLD_ZONES.has(zn) && !(zn === 'avenue' && d > 4500 && /Regione Siciliana/.test(n));   // (the far ends of the Viale Regione Siciliana are the outskirts)
   };
   // the tile's mapped fences and walls (their pieces are built and collided in src/fences.js; the line is the same whatever the style): a tree or a pole does not stand in one
-  const fgrid = new Map(), FC = 16;
+  const fences = new SegmentBuckets(16);
   for (let fi = 0; fi < S.fences.length; fi++) {
     if ((fi & 63) === 63 && BUD.over()) yield;
-    const p = S.fences[fi].p; if (!p || p.length < 4) continue;
+    const p = S.fences[fi].p;
+    if (!p) continue;
     for (let i = 0; i + 3 < p.length; i += 2) {
-      const sg = [p[i], p[i + 1], p[i + 2], p[i + 3]];
-      for (let ix = Math.floor(Math.min(sg[0], sg[2]) / FC); ix <= Math.floor(Math.max(sg[0], sg[2]) / FC); ix++) for (let iz = Math.floor(Math.min(sg[1], sg[3]) / FC); iz <= Math.floor(Math.max(sg[1], sg[3]) / FC); iz++) {
-        const k = ix * 4096 + iz; let a = fgrid.get(k); if (!a) fgrid.set(k, a = []); a.push(sg);
-      }
+      const ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3];
+      fences.insertSegment(makeSegment(ax, az, bx, bz), ax, az, bx, bz);
     }
   }
-  const nearFence = (x, z, r) => {
-    for (let ix = Math.floor((x - r) / FC); ix <= Math.floor((x + r) / FC); ix++) for (let iz = Math.floor((z - r) / FC); iz <= Math.floor((z + r) / FC); iz++) {
-      const segments = fgrid.get(ix * 4096 + iz);
-      if (segments && nearSegment(segments, x, z, r)) return true;
+  const nearFence = (x, z, r) => fences.some(x - r, z - r, x + r, z + r, segment => segmentDistance(x, z, segment) < r);
+  // Under or beside a bridge deck, a pole or tree would stand through it.
+  const bridges = [];
+  for (const road of S.roads) if (road.br) {
+    const p = road.p, radius = (road.w || 8) / 2 + 6;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const segment = makeSegment(p[i], p[i + 1], p[i + 2], p[i + 3]);
+      bridges.push({ segment, radius });
     }
-    return false;
-  };
-  // under or beside a bridge deck: a pole or a tree that tall would stand through it
-  const brSegs = [];
-  for (const r of S.roads) if (r.br && r.p.length >= 4) for (let i = 0; i + 3 < r.p.length; i += 2) brSegs.push([r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3], (r.w || 8) / 2 + 6]);
-  const nearBridge = (x, z) => {
-    for (const g of brSegs) {
-      if (segmentDistance(x, z, g) < g[4]) return true;
-    }
-    return false;
-  };
+  }
+  const nearBridge = (x, z) => bridges.some(({ segment, radius }) => segmentDistance(x, z, segment) < radius);
 
   // the steepest fall of the ground within 2 m of a spot (m per m): a trunk or a pole on a bank stands on the drawn terrain only roughly
   const fall = (x, z) => Math.max(Math.abs(groundY(x + 2, z) - groundY(x - 2, z)), Math.abs(groundY(x, z + 2) - groundY(x, z - 2))) / 4;
