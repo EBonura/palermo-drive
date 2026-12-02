@@ -22,6 +22,19 @@ export async function loadBlobs(base, blobs, opts = {}) {
 function installTileShim() {
   const orig = window.fetch.bind(window);
   const RE = /(^|\/)(world\/(?:manifest|tiles\/[^/?#]+))\.json(\?[^#]*)?(#.*)?$/;
+  let decodeFrame;
+  function waitForDecodeFrame() {
+    return decodeFrame ??= new Promise(resolve => {
+      const resume = () => {
+        cancelAnimationFrame(frame);
+        clearTimeout(timeout);
+        decodeFrame = undefined;
+        resolve();
+      };
+      const frame = requestAnimationFrame(resume);
+      const timeout = setTimeout(resume, 100);
+    });
+  }
   window.fetch = function (input, init) {
     const url = typeof input === 'string' ? input : input && input.url ? input.url : String(input);
     if (!RE.test(url)) return orig(input, init);
@@ -30,7 +43,11 @@ function installTileShim() {
       const it = decodeSteps(new Uint8Array(await r.arrayBuffer()), 1.5);
       let obj;
       // a piece per frame while the game is running; all at once while a loading screen or a transition covers it (world.hurry)
-      for (;;) { const s = it.next(); if (s.done) { obj = s.value; break; } if (window.__pdHurry && !window.__pdHurry()) await new Promise(res => { requestAnimationFrame(res); setTimeout(res, 100); }); }
+      for (;;) {
+        const step = it.next();
+        if (step.done) { obj = step.value; break; }
+        if (window.__pdHurry && !window.__pdHurry()) await waitForDecodeFrame();
+      }
       return { ok: true, status: 200, statusText: 'OK', url: r.url, headers: r.headers, redirected: false, type: r.type,
         json: () => Promise.resolve(obj), text: () => Promise.resolve(JSON.stringify(obj)), clone() { return this; } };
     });
