@@ -18,21 +18,20 @@
 import { sfx } from './sfx.js';
 import { esc } from './esc.js';
 import { clamp } from './math.js';
+import { createElement, setText } from './ui/components.js';
 
 export const zone = name => document.querySelector('#hud .hz-' + name);
 
 export function createCollectionToast(className, label, duration, minWidth = 0) {
-  const toast = document.createElement('div');
-  toast.className = className;
+  const toast = createElement('div', className);
   toast.setAttribute('role', 'status');
   toast.setAttribute('aria-live', 'polite');
-  const heading = document.createElement('small'), text = document.createElement('b');
-  heading.textContent = label;
+  const heading = createElement('small', '', label), text = createElement('b');
   toast.append(heading, text);
   zone('pick').appendChild(toast);
   let timer;
   return (title, { found, total }) => {
-    text.textContent = `${title} ${found}/${total}`;
+    setText(text, `${title} ${found}/${total}`);
     if (minWidth) {
       const top = zone('pick');
       if (toast.parentNode !== top) top.appendChild(toast);

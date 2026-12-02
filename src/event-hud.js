@@ -8,12 +8,13 @@ import { vp } from './viewport.js';
 import { esc } from './esc.js';
 import { zone } from './hud.js';
 import { sfx } from './sfx.js';   // the sounds of the lines, the countdown and the result card
+import { createElement, setText, setStyle } from './ui/components.js';
 
 
 
 
 export function createEventHud({ camera, car, groundY }) {
-  const mk = (cls, html, parent = document.body, tag = 'div') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; parent.appendChild(e); return e; };
+  const mk = (cls, html, parent = document.body, tag = 'div') => { const e = createElement(tag, cls); if (html != null) e.innerHTML = html; parent.appendChild(e); return e; };
   const root = mk('', `<div class="ev-card"><div class="ev-r1"><span class="ev-lab"></span><span class="ev-time"></span></div><div class="ev-title"></div><div class="ev-sub"></div><div class="ev-bar off"><i></i></div></div>
     <div class="ev-ledger"></div>`, zone('obj'));
   root.id = 'ev-hud';
@@ -24,8 +25,7 @@ export function createEventHud({ camera, car, groundY }) {
   const leashB = leashEl.querySelector('b'), leashS = leashEl.querySelector('small');
   let target = null, resultT = 0, countT = 0, cache = '';
   const _p = new THREE.Vector3();
-  let edgeText = '', edgeOn = false, leashOn = false;
-  const put = (el, v, html) => { if (el._v !== v) { el._v = v; if (html) el.innerHTML = v; else el.textContent = v; } };   // (._v: what this module last wrote there)
+  let edgeText = '', edgeOn = false, leashOn = false, low = null, barOff = null, ledgerKey = null;
   let shown = false; const show = on => { if (on !== shown) { shown = on; root.classList.toggle('on', on); } };   // set() is called on every frame of a mission, and classList.add writes the attribute again even when the class is there
   const setEdge = on => { if (on !== edgeOn) { edgeOn = on; edge.classList.toggle('on', on); } };   // a class write every frame restyles the page even when nothing changes
   // the arrow at the edge of the screen: where the target is in the camera's own frame (x right, y up, the view down -z); on the screen it needs no arrow, off it or behind it the arrow sits where the
@@ -65,14 +65,20 @@ export function createEventHud({ camera, car, groundY }) {
     // text is written only when it changed (called a few times per second at most)
     set(o) {
       show(true);
-      const key = [o.label, o.title, o.sub, o.time, o.low, o.frac == null ? '' : o.frac.toFixed(3), o.ledger && o.ledger.map(t => typeof t === 'object' ? t.t + (t.neg ? '-' : '') : t).join('|')].join('~');
+      const nextLedger = JSON.stringify(o.ledger || []);
+      const key = JSON.stringify([o.label, o.title, o.sub, o.time, o.low, o.frac == null ? null : o.frac.toFixed(3), nextLedger]);
       target = o.target || null;
       if (key === cache) return; cache = key;
       // each part on its own: the seconds or the metres change several times a second, and writing the four lines and the ledger again each time has the browser lay out all of them
-      put(elLab, o.label || ''); put(elTitle, o.title || ''); put(elSub, o.sub || ''); put(elTime, o.time || '');
-      elTime.classList.toggle('low', !!o.low); elBar.classList.toggle('off', o.frac == null); elBar.classList.toggle('low', !!o.low);
-      if (o.frac != null) elBarI.style.transform = `scaleX(${Math.min(1, Math.max(0, o.frac)).toFixed(3)})`;
-      put(elLedger, o.ledger ? o.ledger.map(t => typeof t === 'object' ? `<span${t.neg ? ' class="neg"' : ''}>${esc(t.t)}</span>` : `<span>${esc(t)}</span>`).join('') : '', true);
+      setText(elLab, o.label || ''); setText(elTitle, o.title || ''); setText(elSub, o.sub || ''); setText(elTime, o.time || '');
+      if (!!o.low !== low) { low = !!o.low; elTime.classList.toggle('low', low); elBar.classList.toggle('low', low); }
+      if ((o.frac == null) !== barOff) { barOff = o.frac == null; elBar.classList.toggle('off', barOff); }
+      if (o.frac != null) setStyle(elBarI, 'transform', `scaleX(${Math.min(1, Math.max(0, o.frac)).toFixed(3)})`);
+      if (nextLedger !== ledgerKey) {
+        ledgerKey = nextLedger;
+        elLedger.replaceChildren(...(o.ledger || []).map(item => item && typeof item === 'object'
+          ? createElement('span', item.neg ? 'neg' : '', item.t ?? '') : createElement('span', '', item ?? '')));
+      }
     },
     // the leash (src/missions.js): a red banner while the lapa is too far from the mission area, with the seconds left; leash(false) hides it
     leash(on, big, sub) { if (!on) { if (leashOn) { leashOn = false; leashEl.classList.remove('on'); } return; } if (leashB.textContent !== big) leashB.textContent = big; if (leashS.textContent !== sub) leashS.textContent = sub; if (!leashOn) { leashOn = true; leashEl.classList.add('on'); } },

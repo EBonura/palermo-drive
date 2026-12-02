@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { zone } from './hud.js';
 import { vp } from './viewport.js';
+import { createElement, setText } from './ui/components.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 export { formatWallet } from './vehicles/garage.js';
 
@@ -17,13 +18,10 @@ function cents(value) {
 function mountWallet(wallet) {
   const gauges = zone('gauges');
   if (!gauges) return;
-  const el = document.createElement('div'), label = document.createElement('span');
+  const el = createElement('div', 'hud'), label = createElement('span');
   el.id = 'pd-wallet';
-  el.className = 'hud';
   el.setAttribute('aria-label', 'Wallet');
-  const amount = document.createTextNode(''), fraction = document.createElement('span'), unit = document.createElement('small');
-  fraction.className = 'c';
-  unit.textContent = '€';
+  const amount = document.createTextNode(''), fraction = createElement('span', 'c'), unit = createElement('small', '', '€');
   label.append(amount, fraction, unit);
   el.append(label);
   gauges.prepend(el);
@@ -33,7 +31,7 @@ function mountWallet(wallet) {
     if (balance === shown) return;
     const [euro, cent] = cents(balance);
     amount.textContent = (balance < 0 ? '−' : '') + euro;
-    fraction.textContent = ',' + cent;
+    setText(fraction, ',' + cent);
     el.classList.toggle('neg', balance < 0);
     if (shown !== null) {
       el.classList.remove('up', 'down');
@@ -49,8 +47,7 @@ function mountWallet(wallet) {
 
 export function createRewardHud({ wallet, camera, car, groundY }) {
   mountWallet(wallet);
-  const layer = document.createElement('div');
-  layer.className = 'pd-hitpops';
+  const layer = createElement('div', 'pd-hitpops');
   document.body.appendChild(layer);
   const live = [], projected = new THREE.Vector3();
   let last = -1e9;
@@ -67,9 +64,7 @@ export function createRewardHud({ wallet, camera, car, groundY }) {
     const { x, z, th } = car, sin = Math.sin(th), cos = Math.cos(th);
     // A little ahead of the car and to the right, clear of its path.
     const position = new THREE.Vector3(x + sin * 1.8 - cos * 1.2, groundY(x, z) + 1.3, z + cos * 1.8 + sin * 1.2);
-    const [euro, cent] = cents(pay), element = document.createElement('div');
-    element.className = pay >= 1 ? 'pd-hitpop big' : 'pd-hitpop';
-    element.textContent = `+${euro},${cent} €`;
+    const [euro, cent] = cents(pay), element = createElement('div', pay >= 1 ? 'pd-hitpop big' : 'pd-hitpop', `+${euro},${cent} €`);
     layer.appendChild(element);
     live.push({ element, position, age: 0 });
   });
