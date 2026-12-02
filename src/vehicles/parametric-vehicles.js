@@ -866,13 +866,30 @@ export function buildParametricCar(familyId, appearance = {}) {
     panel.position.set(0, 0, -doorLen * 0.5);
     group.add(panel);
 
-    // Door window frame & tinted glass
-    const winH = cabinH * 0.72;
-    const winGeo = new THREE.BoxGeometry(0.025, winH, doorLen * 0.82);
+    // Fit the door pane to the tapered greenhouse instead of projecting a
+    // rectangular box through the windshield and beyond the side of the car.
+    // Its coordinates are local to the hinge so it still opens with the door.
+    const paneFront = Math.min(doorFrontZ - 0.03, cabinFrontZ - 0.08);
+    const paneRear = Math.max(cabinRearZ + 0.08, paneFront - doorLen * 0.8);
+    const rearRatio = THREE.MathUtils.clamp((paneRear - cabinRearZ) / cabinLen, 0, 1);
+    const frontRatio = THREE.MathUtils.clamp((paneFront - cabinRearZ) / cabinLen, 0, 1);
+    const panePoint = (heightFraction, longitudinalRatio) => {
+      const ny = (heightFraction + 0.02) / 0.92;
+      const halfAtHeight = cabinLen * 0.5 * (1 + (cabinTopScaleZ - 1) * ny);
+      const rear = cabinCenterZ - halfAtHeight;
+      const front = cabinCenterZ + halfAtHeight - windshieldLean * ny;
+      const x = sideSign * (width * 0.44 * (1 + (cabinTopScaleX - 1) * ny) + 0.008);
+      return [x - group.position.x, beltY + cabinH * heightFraction - group.position.y,
+        THREE.MathUtils.lerp(rear, front, longitudinalRatio) - group.position.z];
+    };
+    const corners = [panePoint(0.04, frontRatio), panePoint(0.04, rearRatio),
+      panePoint(0.77, rearRatio), panePoint(0.77, frontRatio)];
+    const order = sideSign > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+    const winGeo = new THREE.BufferGeometry();
+    winGeo.setAttribute('position', new THREE.Float32BufferAttribute(order.flatMap(i => corners[i]), 3));
+    winGeo.computeVertexNormals();
     const win = new THREE.Mesh(winGeo, glassMat);
     win.name = 'doorWindow';
-    win.position.set(-sideSign * 0.04, doorH * 0.5 + winH * 0.45, -doorLen * 0.52);
-    win.rotation.z = sideSign * 0.14;
     group.add(win);
 
     // Door handle

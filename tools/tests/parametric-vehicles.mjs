@@ -124,6 +124,24 @@ for (const familyId of EXPECTED_FAMILIES) {
     const top = pillar.localToWorld(new THREE.Vector3(0, 0.5, 0));
     assert.ok(roofBounds.containsPoint(top), `${familyId} ${end} ${side} pillar must meet the roof`);
   }
+  for (const group of [car.groups.frontLeftDoor, car.groups.frontRightDoor]) {
+    const pane = group.getObjectByName('doorWindow');
+    const pos = pane.geometry.attributes.position;
+    const topScaleX = familyId === 'delivery-minivan' ? 0.92 : familyId === 'urban-coupe' ? 0.78 : 0.84;
+    const topScaleZ = familyId === 'delivery-minivan' ? 0.96 : familyId === 'station-wagon' ? 0.9 : 0.8;
+    const cabinH = family.roofHeight - family.beltlineHeight;
+    const lean = Math.min(0.45, family.windshieldSlope * cabinH * 0.85);
+    for (let i = 0; i < pos.count; i++) {
+      const point = pane.localToWorld(new THREE.Vector3().fromBufferAttribute(pos, i));
+      const ny = ((point.y - family.beltlineHeight) / cabinH + 0.02) / 0.92;
+      const halfLength = family.cabinLength * 0.5 * (1 + (topScaleZ - 1) * ny);
+      const rear = family.cabinOffsetZ - halfLength;
+      const front = family.cabinOffsetZ + halfLength - lean * ny;
+      const side = family.dimensions[0] * 0.44 * (1 + (topScaleX - 1) * ny) + 0.008;
+      assert.ok(Math.abs(Math.abs(point.x) - side) < 1e-5 && point.z >= rear - 1e-5 && point.z <= front + 1e-5,
+        `${familyId} door glass must stay on the greenhouse surface`);
+    }
+  }
   const hull = car.groups.body.getObjectByName('lowerHull');
   const sideRay = new THREE.Raycaster();
   for (const z of [-family.wheelbase / 2, family.wheelbase / 2]) {
