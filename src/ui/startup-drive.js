@@ -11,7 +11,7 @@ import { getLang } from '../lang.js';
 import { createScreenGate, sharedResources } from '../resource-manager.js';
 import { cleanName, formatWallet, garage, readName, VEHICLES, writeName, writeOffline } from '../vehicles/garage.js';
 import { actionMarkup, setPressed } from './components.js';
-import { bindNameInput, directionKeys, fitCardZoom, MENU_CHEVRON, MENU_KEYS, moveMenuFocus, startListMarkup, startScreenMarkup, stationSummary, visibleControls, welcomeMarkup } from './menu.js';
+import { bindNameInput, directionKeys, fitCardZoom, localizeTree, MENU_CHEVRON, MENU_KEYS, moveMenuFocus, startListMarkup, startScreenMarkup, stationSummary, visibleControls, welcomeMarkup } from './menu.js';
 import { applyStoredSettings, DEFAULT_SETTINGS, OPTS, readSavedSettings, saveSettings, settingChoicesMarkup } from './settings.js';
 
 const LAT0 = 38.11572, LON0 = 13.36126;
@@ -170,14 +170,6 @@ export function openStartupDrive({ host, onBack, onGarage, onLaunch }) {
   let startMap = null, startView = 'map', listDone = false, inGarage = false, closed = false;
   const li = () => getLang() === 'it' ? 0 : 1;
 
-  function applyLangTo(el) {
-    const s = messages[el.dataset.k];
-    if (!s) return;
-    const text = s[li()];
-    if (el.hasAttribute('data-two')) el.innerHTML = `<span class="pd-l1">${esc(text)}</span>`;
-    else el.textContent = text;
-  }
-
   function syncWelNet() {
     const on = onlineAllowed && welPick !== false;
     for (const b of welNet) setPressed(b, (b.dataset.wnet === 'on') === on);
@@ -191,8 +183,8 @@ export function openStartupDrive({ host, onBack, onGarage, onLaunch }) {
 
   function renderWelcome() {
     const i = li();
-    for (const el of welScreen.querySelectorAll('[data-k]')) applyLangTo(el);
-    for (const el of startScreen.querySelectorAll('[data-k]')) applyLangTo(el);
+    localizeTree(welScreen, messages, value => value[i], true);
+    localizeTree(startScreen, messages, value => value[i], true);
     welName.placeholder = messages.namePh[i];
     if (document.activeElement !== welName) welName.value = readName();
     const v = VEHICLES.find(x => x.id === garage.type) || VEHICLES[0];

@@ -2,7 +2,7 @@ import S from '../assets/ui/menu-messages.json' with { type: 'json' };
 import controlHints from '../assets/ui/control-hints.json' with { type: 'json' };
 import { OPTS, OPT_TABS, LANG_OPT, applyStoredSettings, readSavedSettings, saveSettings,
   settingRowMarkup, settingChoicesMarkup, bindSettingRows } from './ui/settings.js';
-import { directionKeys, garagePanelMarkup, MENU_KEYS, moveMenuFocus, visibleControls, logoSVG, mainMenuMarkup, menuMarkup, MENU_CHEVRON as CHEV, welcomeMarkup, startScreenMarkup, bindNameInput as attachNameInput, fitCardZoom, stationSummary, startListMarkup } from './ui/menu.js';
+import { directionKeys, garagePanelMarkup, localizeElement, localizeTree, MENU_KEYS, moveMenuFocus, visibleControls, logoSVG, mainMenuMarkup, menuMarkup, MENU_CHEVRON as CHEV, welcomeMarkup, startScreenMarkup, bindNameInput as attachNameInput, fitCardZoom, stationSummary, startListMarkup } from './ui/menu.js';
 import { UI, setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
 import { zoneOutline, trouble, TUNE } from './danger.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
@@ -307,14 +307,10 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
   ui.addEventListener('touchend', e => e.stopPropagation(), { passive: true });
 
   // ---- language ----
-  function applyLangTo(e) {
-    const i = lang === 'it' ? 0 : 1, s = S[e.dataset.k]; if (!s) return;
-    if (e.hasAttribute('data-sub')) e.innerHTML = `<span class="pd-l1">${esc(e.dataset.sub)}</span><span class="pd-l2">${esc(s[i])}</span>`;
-    else e.innerHTML = e.hasAttribute('data-two') ? `<span class="pd-l1">${esc(s[i])}</span>` : esc(s[i]);
-  }
+  const applyLangTo = e => localizeElement(e, S, value => value[lang === 'it' ? 0 : 1], true);
   function applyLang() {
     const i = lang === 'it' ? 0 : 1;
-    for (const e of ui.querySelectorAll('[data-k]')) applyLangTo(e);
+    localizeTree(ui, S, value => value[i], true);
     miniEl.setAttribute('aria-label', S.whereQ[i]); miniEl.title = S.whereQ[i];
     menuBtn.setAttribute('aria-label', S.menuBtn[i]);
     for (const e of ui.querySelectorAll('.pd-namein')) e.placeholder = S.namePh[i];

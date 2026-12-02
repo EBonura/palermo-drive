@@ -200,11 +200,33 @@ export function startListMarkup(quarters, spots, { actionMarkup, escape, chevron
     + byQuarter.get(q.name).map(([spot, spotIndex]) => actionMarkup('pd-poi', `data-pt="s:${spotIndex}"`, `<span class="pd-in">${escape(spot.name)}</span>`)).join('')).join('');
 }
 
-export function localizeTree(root, messages, pick) {
-  for (const element of root.querySelectorAll('[data-k]')) {
-    const value = messages[element.dataset.k];
-    if (value !== undefined) element.textContent = pick(value);
+export function localizeElement(element, messages, pick, formatted = false) {
+  const value = messages[element.dataset.k];
+  if (value === undefined) return;
+  const text = String(pick(value));
+  const sub = formatted && element.hasAttribute('data-sub');
+  if (formatted && (sub || element.hasAttribute('data-two'))) {
+    const count = sub ? 2 : 1;
+    let lines = element.children;
+    if (element.childNodes.length !== count || lines.length !== count ||
+        [...lines].some((line, i) => line.tagName !== 'SPAN' || line.className !== `pd-l${i + 1}`)) {
+      lines = Array.from({ length: count }, (_, i) => {
+        const line = element.ownerDocument.createElement('span');
+        line.className = `pd-l${i + 1}`;
+        return line;
+      });
+      element.replaceChildren(...lines);
+    }
+    const first = sub ? element.dataset.sub : text;
+    if (lines[0].textContent !== first) lines[0].textContent = first;
+    if (sub && lines[1].textContent !== text) lines[1].textContent = text;
+  } else if (element.children.length || element.textContent !== text) {
+    element.textContent = text;
   }
+}
+
+export function localizeTree(root, messages, pick, formatted = false) {
+  for (const element of root.querySelectorAll('[data-k]')) localizeElement(element, messages, pick, formatted);
 }
 
 export const directionKeys = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
