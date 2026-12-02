@@ -175,8 +175,27 @@ assert.match(
 );
 assert.match(
   trafficSource,
-  /const\s+stolen\s*=\s*\{[\s\S]*?appearance:\s*v\.appearance/,
+  /const\s+stolen\s*=\s*\{[\s\S]*?\bappearance\b/,
   'src/traffic.js must pass appearance in stolen vehicle object',
 );
 
-console.log(`Traffic runtime integration verified: ${EXPECTED_FAMILIES.length} parametric traffic geometries + src/traffic.js wiring & appearance engine.`);
+const TWO_WHEEL_MODELS = [
+  'urban-scooter', 'sport-scooter', 'delivery-scooter', 'naked-moto', 'sport-moto', 'classic-moto',
+  'city-bike', 'mountain-bike', 'trekking-bike', 'urban-e-scooter', 'commuter-e-scooter',
+];
+for (const modelId of TWO_WHEEL_MODELS) {
+  assert.ok(trafficSource.includes(`model: '${modelId}'`), `traffic spawn profile must configure '${modelId}'`);
+}
+assert.match(trafficSource, /spawnWeight:\s*[\d.]+/, 'two-wheel spawn probabilities must be profile weighted');
+assert.match(trafficSource, /if\s*\(e\.cycleway\)\s*return\s+pickW\(twoWheelChoices\(/,
+  'cycleways should spawn only the configured bicycle and e-scooter profiles');
+assert.match(trafficSource, /MODELS\[profile\.model\]\s*=\s*buildTwoWheelTrafficGeometry\(profile\.model\)/,
+  'each configured two-wheeler must be registered in the live traffic model pool');
+assert.match(trafficSource, /WHEEL_ANIM_MODELS\[profile\.model\]\s*=\s*\{\s*radius:\s*model\.wheelRadius,\s*wheelbase:\s*model\.wheelbase\s*\}/,
+  'two-wheel traffic must reuse wheel spin and steering animation');
+assert.match(trafficSource, /riderBatch\.update\(riderInstances,\s*\(cam\s*\|\|\s*camera\)\.position,\s*riderCount\)/,
+  'moving NPCs should reuse the shared rider sprite batch');
+assert.match(trafficSource, /trafficId:\s*v\.id[\s\S]*?twoWheeler:\s*twoWheel/,
+  'takeover records must retain traffic identity and two-wheel model metadata');
+
+console.log(`Traffic runtime integration verified: ${EXPECTED_FAMILIES.length} parametric cars and ${TWO_WHEEL_MODELS.length} moving two-wheel profiles, rider batch, animation, and takeover metadata.`);

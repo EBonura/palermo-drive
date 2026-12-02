@@ -17,9 +17,11 @@ execFileSync(process.execPath, ['--check', vehiclePath], { cwd: repoRoot, stdio:
 
 // 2. Verify license plate text list & key wiring in src/vehicles/vehicle.js
 const vehicleSource = readFileSync(vehiclePath, 'utf8');
+const plateCatalog = JSON.parse(readFileSync(new URL('../../assets/vehicles/license-plates.json', import.meta.url), 'utf8'));
 const EXPECTED_PLATES = ['pigghia stu nummari i targa', '800A', 'SUCA', 'Cuinnutu'];
+const plateWordsLower = new Set(plateCatalog.words.map(w => w.toLowerCase()));
 for (const text of EXPECTED_PLATES) {
-  assert.ok(vehicleSource.includes(`'${text}'`), `vehicle.js must include license plate text: ${text}`);
+  assert.ok(plateWordsLower.has(text.toLowerCase()), `plate-generator catalog must include license plate text: ${text}`);
 }
 for (const token of ['KeyL', 'BracketLeft', 'BracketRight', 'KeyX', 'KeyO', 'KeyK', 'computeAckermannAngles', 'LinearFilter', 'generateMipmaps = false', 'frontPlate', 'rearPlate']) {
   assert.ok(vehicleSource.includes(token), `vehicle.js must reference ${token}`);
