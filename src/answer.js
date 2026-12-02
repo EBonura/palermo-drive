@@ -14,11 +14,8 @@ const CSS = `
 .pa-yes { flex-grow: 1.3; background: linear-gradient(90deg, #ff9a2e, #ff2d95); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.5), 0 0 14px rgba(232,85,154,.4); }
 .pa-no { background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1.5px rgba(245,169,201,.45); }
 .pa-fill { position: absolute; z-index: 0; inset: 0; background: rgba(245,169,201,.5); transform-origin: left; pointer-events: none; }
-.pa button > span, .pa button > b { position: relative; }
+.pa button > span { position: relative; }
 .pa button > span { overflow: hidden; text-overflow: ellipsis; }
-.pa b { min-width: 16px; padding: 2px 4px; border-radius: 4px; background: rgba(255,255,255,.92); color: #14090e; text-align: center; font: 700 11px/1 ${COND}; letter-spacing: 0; }
-.pa-no b { background: rgba(255,255,255,.75); }
-html.touch .pa b { display: none; }
 html.touch .pa button { min-height: 42px; font-size: 14px; }
 .pa button:active { filter: brightness(1.25); }
 `;
@@ -42,10 +39,9 @@ export function createAnswer({ T, rank = 0 }) {
   yes.addEventListener('click', e => { e.stopPropagation(); self.press('yes'); });
   no.addEventListener('click', e => { e.stopPropagation(); self.press('no'); });
   function retext(o) {
-    const gp = document.documentElement.classList.contains('pd-gp');
     yes.setAttribute('aria-label', o.yes); no.setAttribute('aria-label', o.no);   // (a slim button shows a sign, src/tapes.js)
-    yes.innerHTML = `<span>${esc(o.yes)}</span><b>${gp ? 'X' : 'Q'}</b>`;
-    no.innerHTML = `<i class="pa-fill"></i><span>${esc(o.no)}</span><b>${gp ? 'LB' : 'E'}</b>`;
+    yes.innerHTML = `<span>${esc(o.yes)}</span>`;   // no key on the button: Q and E (X and LB on a pad) are in the Controls screen (the owner, 2 Dec 2026)
+    no.innerHTML = `<i class="pa-fill"></i><span>${esc(o.no)}</span>`;
     drain();
   }
   function show(o) {

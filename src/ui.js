@@ -86,6 +86,8 @@ const S = {
   ctlMap: ['Mappa grande, cambia posto (o clicca la minimappa)', 'Big map, change place (or click the minimap)'],
   ctlJump: ['Salta a un punto di partenza (1 è i Quattro Canti)', 'Jump to a starting point (1 is Quattro Canti)'],
   ctlNext: ['Brano dopo', 'Next track'], ctlStation: ['Cambia stazione radio', 'Change radio station'], ctlRadio: ['Radio accesa o spenta', 'Radio on or off'], ctlTalk: ['Parla con i giocatori vicini (online)', 'Talk to nearby players (online)'],
+  ctlAnswer: ['Rispondi a una chiamata, ascolta una cassetta', 'Answer a call, play a tape'], ctlRefuse: ['Rifiuta una chiamata o una cassetta', 'Refuse a call or a tape'],
+  ctlOffer: ['Accetta o rifiuta un cicchetto offerto da un giocatore', 'Accept or refuse a drink a player offers you'],
   ctlMenu: ['Menu', 'Menu'], ctlThis: ['Questi comandi', 'This screen'],
   ctlStart: ['Menu', 'Menu'], ctlSelect: ['Mappa grande', 'Big map'], ctlPadGas: ['Gas', 'Gas'], ctlPadRev: ['Freno, retro e freno a mano in curva', 'Brake, reverse, and handbrake when turning hard'], ctlPadSteer: ['Sterzo', 'Steer'], ctlPadMore: ['Su: parla. Giù: bevi. Sinistra: radio. Destra: canzone', 'Up: talk. Down: drink. Left: radio. Right: next song'], ctlPadPlayers: ['Giocatori online', 'Players online'], ctlPadMap: ['Mappa: lista o mappa', 'Picker: list or map'], ctlPadPan: ['Mappa: muovi', 'Map: pan'], ctlPadPoint: ['Mappa: puntatore e clic', 'Map: pointer, A clicks'], ctlPadZoom: ['Mappa: zoom', 'Map: zoom'], ctlMove: ['Muoviti nei menu', 'Move in menus'], ctlOk: ['Conferma', 'Confirm'], ctlBack: ['Arrieri', 'Back'],
   ctlSteer: ['Sterza a sinistra e a destra', 'Steer left and right'], ctlGas: ['Accelera', 'Accelerate'], ctlRev: ['Retromarcia e freno', 'Reverse and brake'],
@@ -982,8 +984,8 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     const sect = k => `<div class="pd-ctlh">${esc(S[k][i])}</div>`;
     const row = (keys, k) => `<div class="pd-ctlr"><span class="pd-ctlk">${keys.map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span><span class="pd-ctlt">${esc(S[k][i])}</span></div>`;
     const kb = [[['W', 'A', 'S', 'D', '←↑↓→'], 'ctlDrive'], [['Space'], 'ctlHand'], [['Shift'], 'ctlNitro'], [['H'], 'ctlHorn'], [['B'], 'ctlDrink'], [['F'], 'ctlFly'], [['V'], 'ctlSwap'], [['C'], 'ctlCam'], [['R'], 'ctlReset'],
-      [['G'], 'ctlMap'], [['1 - 9'], 'ctlJump'], [['M'], 'ctlNext'], [['N'], 'ctlRadio'], [['K'], 'ctlStation'], [['T'], 'ctlTalk'], [['Esc', 'P'], 'ctlMenu'], [['?', 'F1'], 'ctlThis']];
-    const pad = [[['◎'], 'ctlPadSteer'], [['RT'], 'ctlPadGas'], [['LT'], 'ctlPadRev'], [['A'], 'ctlNitro'], [['B'], 'ctlHorn'], [['RB'], 'ctlFly'], [['Y'], 'ctlCam'], [['L3'], 'ctlReset'], [['R3'], 'ctlPadPlayers'], [['D-pad'], 'ctlPadMore'],
+      [['G'], 'ctlMap'], [['1 - 9'], 'ctlJump'], [['M'], 'ctlNext'], [['N'], 'ctlRadio'], [['K'], 'ctlStation'], [['T'], 'ctlTalk'], [['Q'], 'ctlAnswer'], [['E'], 'ctlRefuse'], [['Y', 'N'], 'ctlOffer'], [['Esc', 'P'], 'ctlMenu'], [['?', 'F1'], 'ctlThis']];
+    const pad = [[['◎'], 'ctlPadSteer'], [['RT'], 'ctlPadGas'], [['LT'], 'ctlPadRev'], [['A'], 'ctlNitro'], [['B'], 'ctlHorn'], [['RB'], 'ctlFly'], [['Y'], 'ctlCam'], [['L3'], 'ctlReset'], [['R3'], 'ctlPadPlayers'], [['X'], 'ctlAnswer'], [['LB'], 'ctlRefuse'], [['D-pad'], 'ctlPadMore'],
       [['Start'], 'ctlStart'], [['Select'], 'ctlSelect'], [['D-pad', '◎'], 'ctlMove'], [['A'], 'ctlOk'], [['B'], 'ctlBack'], [['Y'], 'ctlPadMap'], [['◎ L'], 'ctlPadPan'], [['◎ R', 'A'], 'ctlPadPoint'], [['LT', 'RT'], 'ctlPadZoom']];
     const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['RETRO'], 'ctlRev'], [['FRENO'], 'ctlHand'], [['NOS'], 'ctlNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
       [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink']];
