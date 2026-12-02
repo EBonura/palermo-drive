@@ -57,3 +57,11 @@ For the bus, inspect it while moving the camera in the actual game before treati
 ## Streamed two-wheel player access
 
 `node tools/tests/runtime-two-wheeler-access.mjs` passed in local Chrome on 2026-12-02. It locates a streamed procedural replacement using debug inspection, positions the player nearby, then uses normal keyboard controls to mount a sport motorcycle, drive, dismount and re-enter. The test checks the visible model, in-memory vehicle identity and appearance and reports no page errors. This covers one model and keyboard input; it does not verify touch, gamepad, rider posture, other models, save restoration or multiplayer.
+
+## Static NPC rider review
+
+On 2026-12-02, a local headless Chrome/Puppeteer browser rendered the six fused traffic scooter and motorcycle geometries with the proposed instanced rider batch in isolated scenes. The capture used the actual builders, traffic material and default seated-driver atlas. No page or console errors were reported. The screenshots show all six models from the [front](vehicle-rider-review/front.png), [side](vehicle-rider-review/side.png), and [three-quarter view](vehicle-rider-review/three-quarter.png).
+
+**NPC spawning remains disabled for these models.** In the side views, the rider's hands remain in the lap rather than reaching the handlebars on all six models. Scooter feet hang ahead of or above the footboards. Motorcycle feet are mostly obscured, so contact with the footpegs cannot be established. The sport-motorcycle rider remains too upright for a sport posture. Every instance uses the same unhelmeted default character; helmet and clothing variation are missing. The sprite also intersects or obscures parts of some bodies, and the delivery scooter's opaque fused windshield hides the rider's face from the front. These problems require suitable rider artwork or pose geometry and a further visual review before enabling traffic spawning.
+
+These are static isolated captures, not gameplay or performance tests. They do not establish movement, turning lean, rider animation, lighting in the city, navigation, draw calls or frame time. No pedestrian walking animation was used as bicycle pedaling; bicycles and e-scooters are not included in this rider batch.

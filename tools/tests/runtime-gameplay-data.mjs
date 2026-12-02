@@ -14,6 +14,7 @@ const requested = process.argv[2];
 const modes = requested ? [requested] : ['source', 'production'];
 const sourceDataPaths = [
   '/assets/gameplay/arrotino-routes.json', '/assets/gameplay/danger-zones.json', '/assets/gameplay/economy.json',
+  '/assets/gameplay/interactions.json', '/assets/gameplay/mission-objectives.json',
   '/assets/gameplay/stadium-lines.json', '/assets/gameplay/start-points.json',
   '/assets/missions/collect-hunts.json',
   '/assets/missions/event-places.json', '/assets/missions/event-routes.json',
