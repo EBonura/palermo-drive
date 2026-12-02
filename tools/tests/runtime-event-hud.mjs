@@ -31,13 +31,26 @@ try {
     hud.hide();
     hud.set({ ...base, title: 'New destination', low: true, frac: null });
     const reopened = { title: root.querySelector('.ev-title').textContent, low: root.querySelector('.ev-time').classList.contains('low'), off: root.querySelector('.ev-bar').classList.contains('off'), visible: root.classList.contains('on') };
+    hud.result({ title: '<script>bad()</script>', rows: [['Prize', '<img src=x>', true, true], false, ['No value']],
+      link: { href: 'https://www.youtube.com/@TheSicilianWanderer', text: '▶ Channel' } }, 2);
+    const panel = document.querySelector('.ev-result'), link = panel.querySelector('a');
+    const card = { title: panel.querySelector('h3').textContent, rows: [...panel.querySelectorAll('.row')].map(row => row.textContent),
+      total: panel.querySelector('.tot .neg').textContent, href: link.href, rel: link.rel, target: link.target,
+      unsafe: panel.querySelectorAll('script, img').length, visible: panel.classList.contains('on') };
+    hud.update(2.1);
+    card.expired = !panel.classList.contains('on');
+    hud.result({ title: 'Invalid URL', rows: [], link: { href: 'javascript:alert(1)', text: 'Unsafe' } }, 1);
+    card.unsafeLink = !!panel.querySelector('a');
     observer.disconnect();
-    return { first, changes, reopened };
+    return { first, changes, reopened, card };
   });
   assert.deepEqual(result.first, { text: ['<img src=x onerror=alert(1)>', '€ 2'], negative: true, images: 0 });
   assert.equal(result.changes.some(change => /ev-bar|ev-ledger/.test(change.name)), false, 'time changes do not rewrite the ledger or bar');
   assert.deepEqual(result.reopened, { title: 'New destination', low: true, off: true, visible: true });
-  console.log('Event HUD renders ledger text safely, avoids unrelated mutations, and refreshes on reopen.');
+  assert.deepEqual(result.card, { title: '<script>bad()</script>', rows: ['Prize<img src=x>', 'No value', '▶ Channel'],
+    total: '<img src=x>', href: 'https://www.youtube.com/@TheSicilianWanderer', rel: 'noopener noreferrer', target: '_blank',
+    unsafe: 0, visible: true, expired: true, unsafeLink: false });
+  console.log('Event HUD updates, reopening, results, safe links and expiry passed.');
 } finally {
   await browser?.close();
   server.close();

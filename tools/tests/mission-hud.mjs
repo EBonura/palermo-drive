@@ -64,9 +64,9 @@ showRaceResult(loss, 'Sprint', false, T, hud);
 assert.deepEqual(win.hudO, { frac: null, target: null, label: 'Pedalò race', title: 'Place 1!', sub: '', time: '1:00.2' });
 assert.deepEqual(loss.hudO, { frac: null, target: null, label: 'Sprint', title: 'Time is up', sub: '', time: '' });
 assert.deepEqual(trace.splice(0), [
-  ['result', '<h3>Place 1!</h3>\n      <div class="row"><span>Time</span><span>1:00.2</span></div>\n      <div class="row tot"><span>Prize</span><span>€ 165</span></div>', 5.5, 'cash'],
+  ['result', { title: 'Place 1!', rows: [['Time', '1:00.2'], ['Prize', '€ 165', true]], link: null }, 5.5, 'cash'],
   ['burst'],
-  ['result', '<h3>Time is up</h3>\n      <div class="row"><span>Time</span><span>-</span></div>\n      <div class="row tot"><span>No prize, try again</span><span></span></div>', 5.5, 'fail'],
+  ['result', { title: 'Time is up', rows: [['Time', '-'], ['No prize, try again', '', true]], link: null }, 5.5, 'fail'],
 ]);
 
 const { availableByTime, holdToAccept } = await import('../../src/event-calls.js');

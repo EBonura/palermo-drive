@@ -16,7 +16,6 @@
 // Not in a zone: the big centre words (countdown, GOL, one at a time by nature), full-screen scenes (gang block, game over, transitions), and what belongs to the world:
 // the balloons (src/shouts.js) and the arrow to the target (event-hud edgeArrow), which keep inside the free part of the screen and go under the zones.
 import { sfx } from './sfx.js';
-import { esc } from './esc.js';
 import { clamp } from './math.js';
 import { createElement, setText } from './ui/components.js';
 
@@ -62,15 +61,7 @@ export function timedRouteCard(label, title, sub, target, left, limit, lowAt = 4
 }
 
 // A result panel is data: controllers keep the pay, timing and outcome decisions.
-export function resultCard(title, rows = []) {
-  const indent = rows.length > 1 ? '\n      ' : '';
-  return `<h3>${esc(title)}</h3>` + rows.map(row => {
-    if (!row) return indent;
-    const [label, value, total, negative] = row;
-    const amount = value === undefined ? '' : `<span${negative ? ' class="neg"' : ''}>${esc(value)}</span>`;
-    return `${indent}<div class="row${total ? ' tot' : ''}"><span>${esc(label)}</span>${amount}</div>`;
-  }).join('');
-}
+export const resultCard = (title, rows = [], link = null) => ({ title, rows, link });
 
 export function showRaceResult(state, label, finished, T, hud) {
   const { place, prize, t } = state;

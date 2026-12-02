@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { createMissionEngine, MISSION_OBJECTIVE_SCHEMA } from '../../src/mission-engine.js';
 
@@ -373,7 +373,7 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
     }
     assert.equal(hit.engine.getState(), 'completed');
     assert.deepEqual(X.fares, [35]);
-    assert.ok(X.results.at(-1).includes('Fattu!'));
+    assert.ok(X.results.at(-1).title.includes('Fattu!'));
 
     // Extra knockdowns / updates must never double-pay
     dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind: 'knock' } }));
@@ -386,7 +386,7 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
     hit.update(45.5);
     assert.equal(hit.engine.getState(), 'failed');
     assert.deepEqual(X.fares, [35], 'Timeout must not grant reward');
-    assert.ok(X.results.at(-1).includes('Truappu lientu'));
+    assert.ok(X.results.at(-1).title.includes('Truappu lientu'));
 
     // Cancel on stop()
     hit.start(slot);
@@ -522,7 +522,7 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
     assert.equal(delivery.engine.getState(), 'completed');
     assert.equal(X.fares.length, 1);
     assert.ok(X.fares[0] >= quoted1.pay, 'Delivery payout includes base + speed bonus');
-    assert.ok(X.results.at(-1).includes(quoted1.dest.name));
+    assert.ok(X.results.at(-1).title.includes(quoted1.dest.name));
 
     // Repeated updates / deliver events after completion must never double-pay
     const paidFirst = X.fares[0];
@@ -543,7 +543,7 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
     delivery.update(lim2 + 1);
     assert.equal(delivery.engine.getState(), 'failed');
     assert.deepEqual(X.fares, [paidFirst], 'Timeout must not grant reward');
-    assert.ok(X.results.at(-1).includes('Truappu taiddu'));
+    assert.ok(X.results.at(-1).title.includes('Truappu taiddu'));
     delivery.stop();
 
     // Drowned failure path
@@ -665,7 +665,7 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
     assert.equal(wanderer.state().phase, 'drop');
     assert.equal(gaveWalkHome, true);
     assert.deepEqual(X.fares, [expectedBase + expectedBonus]);
-    assert.ok(X.results.at(-1).includes('The Sicilian Wanderer'));
+    assert.ok(X.results.at(-1).title.includes('The Sicilian Wanderer'));
 
     // Repeated updates after completion must never double-pay
     wanderer.update(0.5);

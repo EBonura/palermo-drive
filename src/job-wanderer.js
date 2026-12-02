@@ -13,7 +13,6 @@ import { randomChoice } from './rng.js';
 import { WANDERER_NAME } from './wanderer.js';
 import { missionDistance, resultCard } from './hud.js';
 import { createMissionEngine } from './mission-engine.js';
-import { esc } from './esc.js';
 import { farePrice, fareTip } from './event-fares.js';
 import profile from '../assets/missions/job-wanderer.json' with { type: 'json' };
 
@@ -177,7 +176,7 @@ export default function setup(X) {
       [tx(L.base), eur(r.base)],
       [tx(L.bonus), `+ ${eur(r.bonus)}`],
       [tx(L.total), eur(r.total), true],
-    ]) + `<div class="row"><a class="ev-result-channel" href="${CHANNEL}" target="_blank" rel="noopener noreferrer">▶ ${esc(tx(L.channel))}</a></div>`, DROP_T);
+    ], { href: CHANNEL, text: `▶ ${tx(L.channel)}` }), DROP_T);
     if (r.bonus >= r.base * 0.25) hud.burst();
   }
 }
