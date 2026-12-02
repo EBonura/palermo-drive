@@ -79,8 +79,8 @@ for (const t of Object.values(TYPES)) {
 }
 
 // The ambient monopattini (the owner tunes these): their weight in the spawn lottery on ordinary roads (vespa has 14) and on pedestrian streets (vespa has 2), the share of them
-// that ride on the pavement where there is one, and the speed they keep up there (m/s).
-const MONOPATTINO_ROAD = 14, MONOPATTINO_PED_STREET = 5, PAVEMENT_SHARE = 1 / 3, PAVEMENT_SPEED = 3;
+// that ride on the pavement where there is one, the speed they keep up there, and the slower one at which they go round a person (m/s).
+const MONOPATTINO_ROAD = 28, MONOPATTINO_PED_STREET = 10, PAVEMENT_SHARE = 1 / 3, PAVEMENT_SPEED = 3, PAVEMENT_PASS_SPEED = 1.5;
 
 const pickW = list => {
   let t = 0; for (const e of list) t += e[1];
@@ -361,7 +361,7 @@ Object.assign(MODELS, buildPoliceModels());
       lat: 0, latT: 0, drv: 0.88 + Math.random() * 0.26, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9,
       yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null,
     };
-    if (name === 'monopattino') Object.assign(v, { amb: true, pavy: Math.random() < PAVEMENT_SHARE, pavO: 0, pavNext: 0, walkNo: 0, ky: 0 });   // (not a lookout of the gags: those are v.look)
+    if (name === 'monopattino') Object.assign(v, { amb: true, pavy: Math.random() < PAVEMENT_SHARE, pavO: 0, pavD: 0, pavDT: 0, pavNext: 0, sideT: 0, walkNo: 0, ky: 0 });   // (not a lookout of the gags: those are v.look)
     extendRoute(v);
     if (v.route.length < 2 && e.len < 40) return false;
     vs.push(v); counts[name] = (counts[name] || 0) + 1;
@@ -626,24 +626,43 @@ Object.assign(MODELS, buildPoliceModels());
   // says pavement under the rider and for a few metres ahead, and the rider eases out to it and back to its lane like any other sideways move. Where the mask has no pavement (it ends,
   // a side street, a wall, a tile whose mask is not drawn yet) the line is 0 and the rider is back in the lane before it gets there. (The widths of the graph's edges are not the
   // roads' real ones, so the pavement is looked for in the mask, not at the edge's width.)
-  const PAVE_REACH = 11, PAVE_LOOK = [0.5, 3, 6.5], PAVE_SIDE = [-0.3, 0, 0.3];   // how far out from the centre line to look for it, how far ahead the line must hold, and the width that must be clear
+  const PAVE_REACH = 11, PAVE_AHEAD = 16, PAVE_GAP = 8, PAVE_SIDE = [-0.3, 0, 0.3];   // how far out from the centre line to look for it, how far ahead the line must hold, the longest break in it that is ridden across, and the width that must be clear
+  // is the pavement under the line l (metres across the edge) at s metres along it, with the width of the rider clear?
+  const paveAt = (e0, ax, az, s, l) => {
+    for (let q = 0; q < 3; q++) if (!peds.pavementAt(ax + e0.dx * s + e0.rx * (l + PAVE_SIDE[q]), az + e0.dz * s + e0.rz * (l + PAVE_SIDE[q]))) return false;
+    return true;
+  };
   function pavementLine(v, e0) {
     if (e0.br || e0.ped || !peds) return 0;   // (a pedestrian street is all pavement: the rider is among the people in its lane)
     const side = laneOff(e0, v) < 0 ? -1 : 1, ax = NX[e0.a] + e0.dx * v.t, az = NZ[e0.a] + e0.dz * v.t;
-    let a = 0;   // where the nearest pavement on that side starts, and where it ends
+    let a = 0, o = 0;   // where the nearest pavement on that side starts, and where it ends
     for (let l = 0.5; l <= PAVE_REACH && !a; l += 0.5) if (peds.pavementAt(ax + e0.rx * side * l, az + e0.rz * side * l)) a = l;
-    if (!a) return 0;
-    let b = a; while (b < PAVE_REACH + 3 && peds.pavementAt(ax + e0.rx * side * (b + 0.5), az + e0.rz * side * (b + 0.5))) b += 0.5;
-    const o = side * (a + Math.min(1, (b - a) / 2));   // a metre in from the kerb, or the middle of a narrow one
-    for (let k = 0; k < 3; k++) for (let q = 0; q < 3; q++) {
-      const s = PAVE_LOOK[k], l = o + PAVE_SIDE[q];
-      if (!peds.pavementAt(ax + e0.dx * s + e0.rx * l, az + e0.dz * s + e0.rz * l)) return 0;
+    if (a) {
+      let b = a; while (b < PAVE_REACH + 3 && peds.pavementAt(ax + e0.rx * side * (b + 0.5), az + e0.rz * side * (b + 0.5))) b += 0.5;
+      o = side * (a + Math.min(1, (b - a) / 2));   // a metre in from the kerb, or the middle of a narrow one
+    } else if (v.pavO * side > 0) o = v.pavO;   // none under it: it is in a break of the pavement (a side street's mouth), and keeps its line if the pavement is there again soon
+    if (!o) return 0;
+    let gap = 0;
+    for (let s = 0.5; s <= PAVE_AHEAD; s++) {
+      if (paveAt(e0, ax, az, s, o)) gap = 0; else if (++gap >= PAVE_GAP) return 0;
     }
     return o;
   }
+  // The rider's way round a person on its line: a line a little to either side that is pavement all the way past them and has nobody on it. 0 when there is none.
+  const GO_ROUND = [0.6, -0.6, 1.2, -1.2, 1.8, -1.8];
+  function lineRound(v, e0, fx, fz, len, half) {
+    const ax = NX[e0.a] + e0.dx * v.t, az = NZ[e0.a] + e0.dz * v.t, lc = (v.x - NX[e0.a]) * e0.rx + (v.z - NZ[e0.a]) * e0.rz;
+    for (const k of GO_ROUND) {
+      const l = v.pavO + k;
+      if (!(paveAt(e0, ax, az, 0.5, l) && paveAt(e0, ax, az, len * 0.5, l) && paveAt(e0, ax, az, len + 1.5, l)) || !(paveAt(e0, ax, az, 0.5, l + 0.3 * Math.sign(k)) && paveAt(e0, ax, az, len + 1.5, l + 0.3 * Math.sign(k)))) continue;   // (and a little more room on the side of the kerb or the wall)
+      if (peds.walkerAhead(v.x + e0.rx * (l - lc), v.z + e0.rz * (l - lc), fx, fz, len, half) >= 1e9) return l;
+    }
+    return 0;
+  }
   function pavement(v, e0) {
-    if (time >= v.pavNext || e0 !== v.pavE) { v.pavNext = time + 0.3; v.pavE = e0; v.pavO = pavementLine(v, e0); }
-    v.pav = v.pavO !== 0 && Math.abs((v.x - NX[e0.a]) * e0.rx + (v.z - NZ[e0.a]) * e0.rz - v.pavO) < 0.5;   // on it, not just on its way there: only then it is out of the road's queues and keeps the pavement's pace
+    if (time >= v.pavNext || e0 !== v.pavE) { if (e0 !== v.pavE) v.pavD = 0; v.pavNext = time + 0.3; v.pavE = e0; v.pavO = pavementLine(v, e0); }   // (a line round a person is across the old edge: not kept onto the next)
+    if (v.pavD && (!v.pavO || time >= v.pavDT)) v.pavD = 0;   // back to the line once it is past
+    v.pav = v.pavO !== 0 && Math.abs((v.x - NX[e0.a]) * e0.rx + (v.z - NZ[e0.a]) * e0.rz - (v.pavD || v.pavO)) < 0.5;   // on it, not just on its way there: only then it is out of the road's queues and keeps the pavement's pace
   }
 
   function control(v, dt) {
@@ -666,7 +685,7 @@ Object.assign(MODELS, buildPoliceModels());
       if (dist > 70) break;
     }
     if (v.hornT > 0) { v.hornT -= dt; v0 *= 0.55; }
-    if (v.pav) v0 = Math.min(v0, PAVEMENT_SPEED);
+    if (v.pav) v0 = Math.min(v0, v.pavD ? PAVEMENT_PASS_SPEED : PAVEMENT_SPEED);
     v0 = Math.max(v0, 0.6);
     if (v.hold2) { v.acc = v.hold2 === 2 ? -Math.min(b * 2.2, sp * 4 + 1) : -clamp(sp * 1.1 + 0.6, 0, 4.5); return; } // double-parked (src/gags.js): 1 pulling up, 2 stopped
     if (v.stopT > 0) { v.acc = -Math.min(b * 2.2, sp * 4 + 1); return; }
@@ -756,11 +775,18 @@ Object.assign(MODELS, buildPoliceModels());
       if (psh !== 0 && !e0.ow) psh = Math.max(psh, ty.W / 2 + 0.1 - (laneOff(e0, v) + v.lat));   // a two-way road: keep to its own half, the oncoming traffic needs the other
     }
     if (v.pav && psh !== 0) { v.pavO = 0; v.pavNext = time + 6; v.pav = false; }   // a parked car in the way on the pavement: the road's way round it, and the pavement again later
-    if (v.amb && (v.pav || e0.ped) && time >= v.walkNo) {   // people on foot ahead, on the pavement or in a pedestrian street: the crowd does not step aside for a rider, so the rider slows for them
-      const wd = peds ? peds.walkerAhead(v.x, v.z, fx, fz, 2 + sp * 1.2, ty.W / 2 + 0.2) : 1e9;
+    if (v.amb && (v.pav || e0.ped) && time >= v.walkNo) {   // people on foot ahead, on the pavement or in a pedestrian street: the crowd does not step aside for a rider, so the rider goes round them where the pavement has room, else slows
+      const half = ty.W / 2 + 0.3, len = 2 + sp * 1.2;
+      const lc = (v.x - NX[e0.a]) * e0.rx + (v.z - NZ[e0.a]) * e0.rz, sh = v.pav ? (v.pavD || v.pavO) - lc : 0;   // (the strip is asked along the line it is following)
+      const wd = peds ? peds.walkerAhead(v.x + e0.rx * sh, v.z + e0.rz * sh, fx, fz, len, half) : 1e9;
       if (wd < 1e9) {
-        interact(wd - L2, 0, null);
-        if (v.stuck > 2) { v.walkNo = time + 4; v.pavO = 0; v.pavNext = time + 8; }   // held up too long: down to the road, or on through slowly where there is no road to go to
+        const l = v.pav && time >= v.sideT ? lineRound(v, e0, fx, fz, len, half) : 0;
+        if (l) { v.pavD = l; v.pavDT = time + clamp((wd + 2) / PAVEMENT_PASS_SPEED, 1, 4); v.sideT = time + 0.3; }
+        else {
+          if (v.pav) v.sideT = time + 0.5;
+          interact(wd - L2 - 0.5, 0, null);   // (a gap of its own to show)
+          if (v.stuck > 2) { v.walkNo = time + 4; v.pavO = 0; v.pavNext = time + 8; }   // held up too long: down to the road, or on through slowly where there is no road to go to
+        }
       }
     }
     // junction: hold at the stop line when someone has priority, the light is red or the exit is blocked
@@ -812,7 +838,7 @@ Object.assign(MODELS, buildPoliceModels());
       v.latT = room;
     }
     if (psh !== 0) v.latT = clamp(v.lat + psh, -2.4, 2.4);
-    if (v.pavO) v.latT = v.pavO - laneOff(e0, v);   // out to the pavement line
+    if (v.pavO) v.latT = (v.pavD || v.pavO) - laneOff(e0, v);   // out to the pavement line, or to the line round a person
     // scooters slip past slow traffic where the road is wide enough
     if (ty.scooter && !v.pavO) {
       const fo = v.filtO;
