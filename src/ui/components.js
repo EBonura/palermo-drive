@@ -1,4 +1,4 @@
-import { applyTheme } from './theme.js';
+import { applyPreset, applyTheme, applyThemeConfig, applyTokens } from './theme.js';
 
 function getDoc(doc) {
   if (doc) return doc;
@@ -17,6 +17,72 @@ function toCssSize(value) {
   return typeof value === 'number' ? `${value}px` : String(value);
 }
 
+const SHAPE_CLIP = {
+  polygon: 'polygon(8% 0%, 92% 0%, 100% 50%, 92% 100%, 8% 100%, 0% 50%)',
+  chamfer: 'polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px)',
+};
+
+export function applyVisualProps(el, opts = {}) {
+  if (!el || !el.style || !opts || typeof opts !== 'object') return;
+  const s = el.style;
+  if (opts.theme || opts.preset || opts.tokens) applyThemeConfig(el, opts);
+  // Colors, backgrounds, gradients, opacity
+  if (opts.color !== undefined) s.color = opts.color;
+  if (opts.gradient !== undefined) s.background = opts.gradient;
+  else if (opts.bg !== undefined) s.background = opts.bg;
+  if (opts.bgOpacity !== undefined) s.setProperty('--pd-comp-bg-opacity', String(opts.bgOpacity));
+  if (opts.opacity !== undefined) s.opacity = String(opts.opacity);
+  // Borders & independent/uniform corners
+  if (opts.border !== undefined) s.border = opts.border;
+  if (opts.borderWidth !== undefined) s.borderWidth = toCssSize(opts.borderWidth);
+  if (opts.borderColor !== undefined) s.borderColor = opts.borderColor;
+  if (opts.borderStyle !== undefined) s.borderStyle = opts.borderStyle;
+  if (opts.radius !== undefined) s.borderRadius = toCssSize(opts.radius);
+  if (opts.radiusTopLeft !== undefined) s.borderTopLeftRadius = toCssSize(opts.radiusTopLeft);
+  if (opts.radiusTopRight !== undefined) s.borderTopRightRadius = toCssSize(opts.radiusTopRight);
+  if (opts.radiusBottomRight !== undefined) s.borderBottomRightRadius = toCssSize(opts.radiusBottomRight);
+  if (opts.radiusBottomLeft !== undefined) s.borderBottomLeftRadius = toCssSize(opts.radiusBottomLeft);
+  // Shadows & 3D depth/relief
+  const shadows = [];
+  if (opts.shadow) shadows.push(opts.shadow);
+  if (opts.innerShadow) shadows.push(`inset ${opts.innerShadow}`);
+  if (shadows.length) s.boxShadow = shadows.join(', ');
+  if (opts.depth !== undefined && el.dataset) el.dataset.pdDepth = String(opts.depth);
+  // Shapes
+  if (opts.shape !== undefined) {
+    if (el.dataset) el.dataset.pdShape = opts.shape;
+    if (opts.shape === 'circle') s.borderRadius = '50%';
+    else if (opts.shape === 'pill') s.borderRadius = '999px';
+    else if (opts.shape === 'rect') s.borderRadius = '0';
+    else if (SHAPE_CLIP[opts.shape]) s.clipPath = SHAPE_CLIP[opts.shape];
+  }
+  if (opts.clipPath !== undefined) s.clipPath = opts.clipPath;
+  // Sizing & spacing
+  if (opts.width !== undefined) s.width = toCssSize(opts.width);
+  if (opts.height !== undefined) s.height = toCssSize(opts.height);
+  if (opts.minWidth !== undefined) s.minWidth = toCssSize(opts.minWidth);
+  if (opts.maxWidth !== undefined) s.maxWidth = toCssSize(opts.maxWidth);
+  if (opts.minHeight !== undefined) s.minHeight = toCssSize(opts.minHeight);
+  if (opts.maxHeight !== undefined) s.maxHeight = toCssSize(opts.maxHeight);
+  if (opts.padding !== undefined) s.padding = toCssSize(opts.padding);
+  if (opts.margin !== undefined) s.margin = toCssSize(opts.margin);
+  if (opts.gap !== undefined) s.gap = toCssSize(opts.gap);
+  // Alignment, anchoring, positioning & layout
+  if (opts.align !== undefined) s.alignItems = opts.align;
+  if (opts.justify !== undefined) s.justifyContent = opts.justify;
+  if (opts.position !== undefined) s.position = opts.position;
+  if (opts.zIndex !== undefined) s.zIndex = String(opts.zIndex);
+  if (opts.anchor !== undefined && el.dataset) el.dataset.pdAnchor = opts.anchor;
+  if (opts.layout !== undefined && el.dataset) el.dataset.pdLayout = opts.layout;
+  if (opts.columns !== undefined) s.gridTemplateColumns = typeof opts.columns === 'number' ? `repeat(${opts.columns}, minmax(0, 1fr))` : String(opts.columns);
+  // Typography & transitions
+  if (opts.fontSize !== undefined) s.fontSize = toCssSize(opts.fontSize);
+  if (opts.fontWeight !== undefined) s.fontWeight = String(opts.fontWeight);
+  if (opts.fontFamily !== undefined) s.fontFamily = opts.fontFamily;
+  if (opts.transition !== undefined) s.transition = opts.transition;
+  if (opts.animate !== undefined && el.dataset) el.dataset.pdAnimate = opts.animate;
+}
+
 // A component owns only the listeners and timers it registers; callers own the element.
 export class Component {
   constructor(element, options = {}) {
@@ -29,6 +95,10 @@ export class Component {
     this._abortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
     this._state = options.state ?? null;
     this._value = options.value ?? null;
+    applyVisualProps(element, options);
+    if (options.selected !== undefined) this.setSelected(options.selected);
+    if (options.loading !== undefined) this.setLoading(options.loading);
+    if (options.disabled) this.disable();
   }
 
   listen(type, handler, options) {
@@ -87,12 +157,45 @@ export class Component {
   update(patch = {}) {
     if (!patch || typeof patch !== 'object') return this;
     Object.assign(this.options, patch);
+    applyVisualProps(this.element, patch);
     if ('text' in patch) this.setText(patch.text);
     if ('value' in patch) this.setValue(patch.value);
     if ('state' in patch) this.setState(patch.state);
     if ('visible' in patch) this.setVisible(patch.visible);
+    if ('selected' in patch) this.setSelected(patch.selected);
+    if ('loading' in patch) this.setLoading(patch.loading);
     if ('disabled' in patch) patch.disabled ? this.disable() : this.enable();
-    if ('theme' in patch && patch.theme) applyTheme(this.element, patch.theme);
+    return this;
+  }
+
+  isVisible() {
+    return Boolean(this.element && !this.element.hidden);
+  }
+
+  setTheme(themeName, tokens) {
+    applyTheme(this.element, themeName, tokens);
+    return this;
+  }
+
+  setPreset(preset) {
+    applyPreset(this.element, preset);
+    return this;
+  }
+
+  setSelected(selected) {
+    if (!this.element) return this;
+    const on = Boolean(selected);
+    this.element.classList?.toggle('is-selected', on);
+    this.element.setAttribute?.('aria-selected', String(on));
+    return this;
+  }
+
+  setLoading(loading) {
+    if (!this.element) return this;
+    const on = Boolean(loading);
+    this.element.classList?.toggle('is-loading', on);
+    if (on) this.element.setAttribute?.('aria-busy', 'true');
+    else this.element.removeAttribute?.('aria-busy');
     return this;
   }
 
