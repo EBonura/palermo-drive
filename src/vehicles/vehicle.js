@@ -1248,9 +1248,9 @@ export function createVehicle(env) {
     // bar
     if (active === nosHidden) { nosEl.hidden = !active; nosHidden = !active; }
     const aloft = (car.flying && car.agl > 1) || car.nosFreeT > 0, q = aloft ? 1 : Math.round(Math.min(1, car.nos) * 200) / 200;   // the bar reads full while the nitro is free in the air
-    if (q !== nosShown) { nosShown = q; nosFill.style.transform = `scaleX(${q})`; }
+    if (q !== nosShown) { nosShown = q; nosFill.style.setProperty('--nos-fill', q); }
     const ov = Math.round(clamp((Math.max(aloft ? 1 : 0, car.nos) - 1) / (car.nosMax - 1), 0, 1) * 200) / 200;   // the overcharge from a stigghiola: a gold layer over the full bar
-    if (ov !== overShown) { overShown = ov; nosOver.style.transform = `scaleX(${ov})`; nosEl.classList.toggle('over', ov > 0); }
+    if (ov !== overShown) { overShown = ov; nosOver.style.setProperty('--nos-fill', ov); nosEl.classList.toggle('over', ov > 0); }
     nosEl.classList.toggle('on', car.nosAmt > 0.3);
     nosEl.classList.toggle('low', car.nos < 0.15 && car.nosAmt < 0.3);
     nosEl.classList.toggle('full', car.nos > 0.995);
