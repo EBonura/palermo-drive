@@ -72,6 +72,15 @@ try {
   assert.match(await page.$eval('#metadata', element => element.textContent), /three right-side doors \| transparent glazing/i);
   await page.select('#variant', '#356f9f');
   assert.match(await page.$eval('#metadata', element => element.textContent), /#356f9f/);
+  await page.$eval('#vehicle-steer', element => { element.value = '21'; element.dispatchEvent(new Event('input', { bubbles: true })); });
+  assert.equal(await page.$eval('#vehicle-steer-value', element => element.textContent), '21°');
+  await page.$eval('#vehicle-steer', element => { element.value = '-12'; element.dispatchEvent(new Event('change', { bubbles: true })); });
+  assert.equal(await page.$eval('#vehicle-steer-value', element => element.textContent), '-12°');
+  await page.click('#vehicle-headlights');
+  assert.equal(await page.$eval('#vehicle-headlights', element => element.checked), true);
+  await page.click('#vehicle-reset');
+  assert.equal(await page.$eval('#vehicle-steer-value', element => element.textContent), '0°');
+  assert.equal(await page.$eval('#vehicle-headlights', element => element.checked), false);
   await (await page.$('#preview')).screenshot({ path: path.join(process.env.TEMP || '.', 'palermo-asset-inspector-bus-blue.png') });
   for (const [id, summary] of [
     ['traffic-car-bodies', /4 traffic car body profiles/],

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setText } from '../src/ui/components.js';
 
 export function createCompositionPreview(scene, panel, materialFor) {
   const select = panel.querySelector('select');
@@ -55,7 +56,7 @@ export function createCompositionPreview(scene, panel, materialFor) {
       vertices: node.geometry?.attributes.position.count,
       triangles: node.geometry && (node.geometry.index?.count ?? node.geometry.attributes.position.count) / 3,
     });
-    details.textContent = JSON.stringify(selected ? describe(selected) : nodes.map(describe), null, 2);
+    setText(details, JSON.stringify(selected ? describe(selected) : nodes.map(describe), null, 2));
     render?.(Boolean(selected), selected?.node);
   }
 

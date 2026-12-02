@@ -12,6 +12,7 @@ import { registerParkedVehicles } from '../src/props/parked-vehicles.js';
 import { buildBusPreviewGeometry, busGlassGeometry, buildParkedModels, makeMaterial as makeParkedMaterial } from '../assets/traffic/models.js';
 import { accessoryPreviewOptions, buildRuntimePreview } from './asset-inspector-runtime.js';
 import { APPEARANCE_DATA, generateVehicleAppearance, attachDecalToTarget } from '../src/vehicles/appearance-engine.js';
+import { Component, createElement, setText } from '../src/ui/components.js';
 
 const el = id => document.getElementById(id);
 const select = el('asset'), variant = el('variant');
@@ -83,7 +84,6 @@ const profileSummaries = {
 const inspectable = entries.filter(({ definition }) =>
   definition.category === 'prop' || definition.category === 'component' || definition.category === 'parked'
   || Object.prototype.hasOwnProperty.call(profileSummaries, definition.category));
-metadata.style.whiteSpace = 'pre-line';
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 host.append(renderer.domElement);
@@ -123,7 +123,7 @@ new ResizeObserver(() => {
 let mesh, bounds, editedAsset, runtimePreview, isolatedRuntime;
 let displayVersion = 0;
 
-const vehicleControls = document.createElement('section');
+const vehicleControls = createElement('section');
 vehicleControls.id = 'vehicle-controls';
 vehicleControls.hidden = true;
 vehicleControls.setAttribute('aria-label', 'Vehicle preview controls');
@@ -386,16 +386,15 @@ function attachVehiclePreview({ box, anchors, setSteer, setSpin, setTint, resetT
   syncVehicleAnimation();
 }
 
-for (const input of [vehicleInputs.steer, vehicleInputs.headlights, vehicleInputs.brake, vehicleInputs.reverse, vehicleInputs.hazard, vehicleInputs.spin]) {
-  input.addEventListener('input', () => { updateVehiclePreviewState(); syncVehicleAnimation(); });
-  input.addEventListener('change', () => { updateVehiclePreviewState(); syncVehicleAnimation(); });
-}
+const motionInputs = new Set([vehicleInputs.steer, vehicleInputs.headlights, vehicleInputs.brake, vehicleInputs.reverse, vehicleInputs.hazard, vehicleInputs.spin]);
+const updateMotion = event => { if (motionInputs.has(event.target)) { updateVehiclePreviewState(); syncVehicleAnimation(); } };
+new Component(vehicleControls).listen('input', updateMotion).listen('change', updateMotion);
 vehicleInputs.color.addEventListener('change', () => {
   if (!vehiclePreview) return;
   const hex = vehicleInputs.color.value;
   if (hex) vehiclePreview.setTint?.(hex);
   else vehiclePreview.resetTint?.();
-  vehicleInputs.appearanceStatus.textContent = hex ? `Preview tint: ${hex}` : '';
+  setText(vehicleInputs.appearanceStatus, hex ? `Preview tint: ${hex}` : '');
   render();
 });
 vehicleInputs.decal.addEventListener('change', () => {
