@@ -4,13 +4,19 @@ import { mainMenuMarkup } from './menu.js';
 
 const script = document.querySelector('script[data-game-entry]');
 const loading = document.getElementById('loading');
-const runtime = () => import(new URL(script.dataset.gameEntry, document.baseURI).href);
 const query = new URLSearchParams(location.search);
+
+function loadGame() {
+  const critical = document.getElementById('pd-game-preloads');
+  document.head.append(critical.content);
+  critical.remove();
+  import(new URL(script.dataset.loadingTips, document.baseURI).href).catch(() => {});
+  return import(new URL(script.dataset.gameEntry, document.baseURI).href);
+}
 
 // Diagnostic and direct gameplay links retain their existing entry points.
 if ([...query.keys()].some(key => !['lang', 'touch', 'p2p', 'fixres'].includes(key))) {
-  import(new URL(script.dataset.loadingTips, document.baseURI).href);
-  await runtime();
+  await loadGame();
 } else {
   const frame = document.createElement('div');
   frame.id = 'pd-uiframe';
@@ -21,25 +27,52 @@ if ([...query.keys()].some(key => !['lang', 'touch', 'p2p', 'fixres'].includes(k
   const screen = document.createElement('section');
   screen.className = 'pd-screen pd-s-menu on';
   screen.innerHTML = mainMenuMarkup(key => `<span class="pd-in" data-k="${key}"></span>`);
-  for (const element of screen.querySelectorAll('[data-k]')) element.textContent = one(messages[element.dataset.k]);
+  function localizeMenu() {
+    for (const element of screen.querySelectorAll('[data-k]')) element.textContent = one(messages[element.dataset.k]);
+  }
+  localizeMenu();
   screen.querySelector('[data-garage]').hidden = false;
   menu.append(screen);
   frame.append(menu);
   document.documentElement.classList.add('pd-title');
-  loading.style.display = 'none';
+  loading.hidden = true;
   document.body.append(frame);
 
-  screen.addEventListener('click', async event => {
-    const button = event.target.closest('button[data-do]');
-    if (!button) return;
-    document.body.dataset.startScreen = button.dataset.do === 'drive' ? 'welcome' : button.dataset.do;
+  async function openRuntime(action) {
+    document.body.dataset.startScreen = action === 'drive' ? 'welcome' : action;
     frame.remove();
-    loading.style.removeProperty('display');
-    import(new URL(script.dataset.loadingTips, document.baseURI).href);
-    try { await runtime(); }
+    loading.hidden = false;
+    try { await loadGame(); }
     catch (error) {
       console.error('[startup] game could not load', error);
       loading.textContent = getLang() === 'en' ? 'Reload the page to try again.' : 'Ricarica la pagina per riprovare.';
     } finally { delete document.body.dataset.startScreen; }
+  }
+
+  let openingOptions = false;
+  screen.addEventListener('click', async event => {
+    const button = event.target.closest('button[data-do]');
+    if (!button) return;
+    if (button.dataset.do !== 'options') return void openRuntime(button.dataset.do);
+    if (openingOptions) return;
+    openingOptions = true;
+    const restoreMenu = () => {
+      localizeMenu();
+      menu.dataset.screen = 'menu';
+      screen.inert = false;
+      screen.classList.add('on');
+      button.focus({ preventScroll: true });
+    };
+    try {
+      const { openStartupOptions } = await import('./startup-options.js');
+      if (!frame.isConnected) return;
+      screen.classList.remove('on');
+      screen.inert = true;
+      menu.dataset.screen = 'options';
+      openStartupOptions({ host: menu, onRuntime: () => openRuntime('options'), onBack: restoreMenu });
+    } catch (error) {
+      console.error('[startup] settings could not load', error);
+      if (frame.isConnected) restoreMenu();
+    } finally { openingOptions = false; }
   });
 }

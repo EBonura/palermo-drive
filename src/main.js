@@ -19,6 +19,7 @@ import { QUALITY, setupMobile } from './mobile.js';
 import { createVehicle } from './vehicles/vehicle.js';
 import { driver } from './vehicles/driver.js';
 import { setupUI } from './ui.js';
+import { DEFAULT_SETTINGS } from './ui/settings.js';
 import { setupGamepad } from './gamepad.js';   // a controller drives and navigates everything (src/gamepad.js)
 import { createTraffic } from './traffic.js';
 import { createParkedTwoWheelers } from './vehicles/parked-two-wheelers.js';
@@ -871,7 +872,7 @@ if (window.game) window.game.mapRoute = mapRoute;
 const game = {
   state: 'title', titleCam: null, noRender: false, garage: null, // garage: set while the Garage is open (src/garage-scene.js): its own scene, the city is neither simulated nor drawn
   time: { hour: 16.5, isNight: false, night: 0, dusk: 0 }, // [day/night] filled in by src/daynight.js every frame; modules may also listen for 'pd-time'
-  settings: { quality: 'high', drawDistance: 1, volume: 0.8, units: 'kmh', camera: 0, ...{} },
+  settings: { ...DEFAULT_SETTINGS },
   start() { this.state = 'play'; camState.mode = this.settings.camera; camState.init = false; showKeyHint(); },
   pause() { if (this.state === 'play') this.state = 'pause'; },
   resume() { if (this.state === 'pause') { this.state = 'play'; last = performance.now(); } },

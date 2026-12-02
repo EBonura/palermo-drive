@@ -198,7 +198,8 @@ if (DATA_MODE === 'bin') html = html.replace(/<script src="(palermo|props|contex
 mustReplace(/<script type="module" src="src\/main\.js"><\/script>/, '', 'the main.js module script');
 html = html.replace(/<link rel="preload" as="font"[^>]*>\s*/g, '');   // index.html preloads the first screen's fonts by their source names: the hashed ones below replace them
 const fontPre = [...css.matchAll(/url\("?([^)"]*(?:mr-dafoe|racing-sans-one|barlow)[^)"]*\.woff2)"?\)/g)].map(m => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${m[1].replace(/^\.\//, '')}">`); // title fonts and the Barlow faces of the loading tips: fetch them with the HTML, not after the CSS is parsed
-const preloads = MENU_FIRST ? [] : [...fontPre, `<link rel="modulepreload" href="js/${appName}">`, ...dataBlobs.filter(b => !b.late).map(b => `<link rel="preload" as="fetch" crossorigin href="${b.file}">`)];
+const binaryPreloads = dataBlobs.filter(b => !b.late).map(b => `<link rel="preload" as="fetch" crossorigin href="${b.file}">`);
+const preloads = MENU_FIRST ? [] : [...fontPre, `<link rel="modulepreload" href="js/${appName}">`, ...binaryPreloads];
 html = html.replace('<link rel="manifest"', preloads.join('\n') + '\n<link rel="manifest"');
 // the loading tips (src/loading-tips.js): a classic deferred script with no imports that runs before the bundle has arrived, so it is a small file of its own, minified, hashed
 const tipsMin = esbuild.transformSync(fs.readFileSync(path.join(ROOT, 'src/loading-tips.js'), 'utf8'), { minify: true, target: ['chrome90', 'safari15'] }).code, tipsName = `tips.${hash(Buffer.from(tipsMin))}.js`;
@@ -206,13 +207,14 @@ fs.writeFileSync(path.join(OUT, 'js', tipsName), tipsMin);
 mustReplace(/<script src="src\/loading-tips\.js" defer><\/script>/, MENU_FIRST ? '' : `<script src="js/${tipsName}" defer></script>`, 'the loading tips script');
 let pageScript = `<script type="module" src="js/${appName}"></script>`;
 if (MENU_FIRST) {
-  const [startup] = (await esbuild.build({
-    entryPoints: [path.join(ROOT, 'src/ui/startup-menu.js')], bundle: true, minify: true,
-    format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], write: false,
-  })).outputFiles;
-  const name = `startup.${hash(startup.contents)}.js`;
-  fs.writeFileSync(path.join(OUT, 'js', name), startup.contents);
-  pageScript = `<script type="module" src="js/${name}" data-game-entry="js/${appName}" data-loading-tips="js/${tipsName}"></script>`;
+  const { outputFiles } = await esbuild.build({
+    entryPoints: { startup: path.join(ROOT, 'src/ui/startup-menu.js') }, bundle: true, minify: true,
+    format: 'esm', splitting: true, outdir: jsOut, entryNames: '[name].[hash]', chunkNames: 'startup-chunk-[name]-[hash]',
+    platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], write: false,
+  });
+  for (const file of outputFiles) fs.writeFileSync(file.path, file.contents);
+  const name = path.basename(outputFiles.find(file => path.basename(file.path).startsWith('startup.')).path);
+  pageScript = `<template id="pd-game-preloads">${binaryPreloads.join('')}</template>\n<script type="module" src="js/${name}" data-game-entry="js/${appName}" data-loading-tips="js/${tipsName}"></script>`;
 }
 html = html.replace('</body>', `${pageScript}\n</body>`);
 // minify the inline splash script

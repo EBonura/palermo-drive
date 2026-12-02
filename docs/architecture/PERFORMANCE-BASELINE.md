@@ -307,11 +307,26 @@ Binary tile decoders now share one pending animation-frame callback and its time
 
 ## Menu-first startup
 
-The opt-in production probe uses `node tools/build/build.mjs --menu-first --split`. It keeps the existing game entry and binary loader behind the first menu action and omits the game, binary-data and font preload list from the initial HTML. Diagnostic and direct gameplay links retain their usual boot route. The menu uses the runtime's original logo, controls and localized labels. HTML still contains the shared game styles. Screen-specific entry points for Settings, Garage, multiplayer and missions remain separate implementation work. The probe currently hands those actions to the existing game runtime.
+The opt-in production probe uses `node tools/build/build.mjs --menu-first --split`. It keeps the existing game entry and binary loader behind a runtime action. Critical binary preloads stay inert until that action and then start alongside the game import. Diagnostic and direct gameplay links retain their usual boot route. The menu uses the runtime's original logo, controls and localized labels. HTML still contains the shared game styles. Settings opens a separate chunk and applies saved preferences locally. Its All settings action reaches the existing runtime controls for live audio, time, network and cloud features. Garage, multiplayer and missions still use the existing game runtime.
 
-The shared settings descriptors and storage validation can now run without the radio client. The live station records retain all 65 tracks in their original order. Garage vehicle art now shares the existing canvas texture upload and restoration queue through the texture engine without importing the street terrain core. An independent Garage entry still needs to separate its dependency-closed 12-record subset from the full 256-record catalog and reuse the renderer lifecycle.
+The shared settings descriptors and storage validation can now run without the radio client. The live station records retain all 65 tracks in their original order. Garage vehicle art shares the existing canvas texture upload and restoration queue without importing the street terrain core. The compiler emits 12 Garage records in a lightweight module. The full catalog shares those same frozen rows and preserves all 256 definitions and manifest hash `fab54d9056d4`. An isolated Garage scene bundle with Three.js external fell from 196,539 to 36,034 bytes gzip. The independent Garage screen still needs a renderer handoff with the street runtime.
 
 In local Chrome without throttling, the menu accepted keyboard input after 520 ms at 1280 × 720, 165 ms at 844 × 390, and 350 ms at 390 × 844. Before input, Chrome made 8–9 requests for 111–112 kB on the wire, with zero requests for app chunks, world tiles, core data, workers, loading tips or audio. Enter on the Drive button then loaded the runtime and reached Welcome at all three viewport sizes. The startup script was 25,064 bytes raw. These smoke samples measure menu readiness and the Drive handoff. Full drive-to-play latency needs a separate comparison.
+
+Paired menu-ready samples used the same Chrome instance, a fresh context per build and a local gzip server. The standard path included dismissing its title screen. Each pair is one observation with other integration tests running on the host. The phone preset used Slow 4G, touch, device pixel ratio 3 and 4× CPU throttling.
+
+| Profile and HTTP cache | Standard time and wire bytes | Menu-first time and wire bytes |
+| --- | ---: | ---: |
+| Desktop cold | 20.813 s / 5,391,586 B | 0.207 s / 105,349 B |
+| Desktop warm | 10.013 s / 33,731 B | 0.171 s / 33,577 B |
+| Phone cold | 72.931 s / 5,391,586 B | 5.268 s / 105,349 B |
+| Phone warm | 77.119 s / 181,533 B | 4.249 s / 33,577 B |
+
+In the integrated build, Chrome fetched the Options chunk only when selected. The first opening transferred 22,396 bytes in total, with zero requests for the street runtime or its data. Changing language and units survived returning to the menu and entering Welcome. The binary core was requested once after Drive, confirming that the loader reused the activated preload.
+
+A desktop spawn trace sampled the direct picker at Quattro Canti, Mondello and Palazzo dei Normanni. The selected tile reached full detail in 6.0–6.3 s and the cover released in 13.7–14.0 s. The complete actor-centered 150 m guard, including adjacent tiles, often became ready after cover release. In a separate Quattro Canti run, nearby building physics, raised masks, low streets and full terrain were ready at 14.69 s. The cover released at 15.53 s and full detail in that radius finished at 23.06 s. These traces support measuring essential collision readiness separately from the decorative completion gate.
+
+The direct picker now requests the selected tile during the cover animation using the existing streaming queue and parsed cache. Chrome observed the Quattro Canti request start 3 ms after the click, compared with 765 ms in the baseline. Mondello and Palazzo dei Normanni started at 1 ms. The candidate fetched each selected tile once, including a Quattro Canti run with the response held for three seconds so teleport had to claim an in-flight request. The test preserved snapped spawn positions, exit and re-entry interactions, and normal neighbor acquisition. The sampling did not establish a faster end-to-end start.
 
 ## Facade bands, wheel construction and timed missions
 
