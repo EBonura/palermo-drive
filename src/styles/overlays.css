@@ -330,3 +330,5 @@ html.pd-title .st-splat { display: none !important; }
   letter-spacing: .08em; color: rgba(255,255,255,.85); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
 #pd-clock i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; background: #ffd36a; box-shadow: 0 0 5px #ffd36a; }
 #pd-clock i.n { background: #c8d4ff; box-shadow: inset -1.5px -1px 0 #5a6aa0, 0 0 5px #aab8ff; }
+.pd-coords { pointer-events: none; white-space: pre; font: 600 11px/1.3 ui-monospace,Menlo,Consolas,monospace; color: #fff;
+  background: rgba(11,7,9,.78); border-left: 3px solid #e8559a; padding: 5px 8px; border-radius: 4px; }
