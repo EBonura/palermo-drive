@@ -1,18 +1,16 @@
+import { createFacadePainter } from '../architecture/facade-painter.js';
 import { PI, noiseDots, paintAshlar, streaks } from '../lmc-kit.js';
 
 // The painted bays and front atlases preserve the original command and seed order.
 function tools(g, w, h, FW, FH) {
-  const sx = w / FW, sy = h / FH, X = x => (x + FW / 2) * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const pointed = (x, y0, ys, ww, ya, c) => { const r = ww / 2, yc = ys + (ya - ys) * 0.55; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(ys)); g.quadraticCurveTo(X(x - r), Y(yc), X(x), Y(ya)); g.quadraticCurveTo(X(x + r), Y(yc), X(x + r), Y(ys)); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const tri = (x0, x1, y, hh, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(X(x0), Y(y)); g.lineTo(X((x0 + x1) / 2), Y(y + hh)); g.lineTo(X(x1), Y(y)); g.fill(); };
-  const ell = (x, y, rx, ry, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(X(x), Y(y), rx * sx, ry * sy, 0, 0, 2 * PI); g.fill(); };
+  const painter = createFacadePainter(g, w, h, FW, FH, { originX: -FW / 2 });
+  const { R } = painter;
+  const pointed = (x, base, spring, width, top, color) => painter.pointed(x, base, top, width, color, spring, spring + (top - spring) * 0.55);
   const pil = (x, y0, y1, ww, c, ch = '#d8c298') => {
     R(x - ww / 2, y0, x + ww / 2, y1, c); R(x - ww / 2, y0, x - ww / 2 + 0.12, y1, 'rgba(255,240,200,0.35)'); R(x + ww / 2 - 0.14, y0, x + ww / 2, y1, 'rgba(60,40,20,0.35)');
     R(x - ww / 2 - 0.12, y1 - 0.5, x + ww / 2 + 0.12, y1, ch); R(x - ww / 2 - 0.1, y0, x + ww / 2 + 0.1, y0 + 0.35, ch);
   };
-  return { sx, sy, X, Y, R, arch, pointed, tri, ell, pil };
+  return { ...painter, pointed, pil };
 }
 const finish = (g, w, h, t, seed, ys, col = '70,50,35') => {
   for (const y of ys) { const gs = g.createLinearGradient(0, t.Y(y - 1.4), 0, t.Y(y - 2.9)); gs.addColorStop(0, 'rgba(50,30,15,0.26)'); gs.addColorStop(1, 'rgba(50,30,15,0)'); g.fillStyle = gs; g.fillRect(0, t.Y(y - 1.4), w, 1.5 * t.sy); }

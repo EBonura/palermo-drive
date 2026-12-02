@@ -1,20 +1,16 @@
+import { createFacadePainter } from '../architecture/facade-painter.js';
 import { PI, noiseDots, streaks, RNG } from '../lmc-kit.js';
 
 // Facade textures retain their original painting functions and command order.
 function region(g, px, py, pw, ph, Wm, Hm) {
-  const sx = pw / Wm, sy = ph / Hm, X = x => px + x * sx, Y = y => py + ph - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const poly = (p, c) => { g.fillStyle = c; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); g.closePath(); g.fill(); };
-  const arch = (x, y0, y1, w, c) => { const r = w / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.ellipse(X(x), Y(y1 - r), r * sx, r * sy, 0, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const circ = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(X(x), Y(y), r * sx, r * sy, 0, 0, 2 * PI); g.fill(); };
+  const painter = createFacadePainter(g, pw, ph, Wm, Hm, { pixelsX: px, pixelsY: py, elliptical: true });
+  const { sx, sy, X, Y, R } = painter;
   const line = (pts, t, c) => { g.strokeStyle = c; g.lineWidth = Math.max(1, t * sx); g.beginPath(); pts.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); g.stroke(); };
-  // a curve [start, control, end, control, end, ...]
   const curve = (p, t, c) => { g.strokeStyle = c; g.lineWidth = Math.max(1, t * sx); g.beginPath(); g.moveTo(X(p[0][0]), Y(p[0][1])); for (let i = 1; i + 1 < p.length; i += 2) g.quadraticCurveTo(X(p[i][0]), Y(p[i][1]), X(p[i + 1][0]), Y(p[i + 1][1])); g.stroke(); };
   const blob = (p, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(X(p[0][0]), Y(p[0][1])); for (let i = 1; i + 1 < p.length; i += 2) g.quadraticCurveTo(X(p[i][0]), Y(p[i][1]), X(p[i + 1][0]), Y(p[i + 1][1])); g.closePath(); g.fill(); };
   const text = (t, x, y, h, w, c, rot = 0, font = 'serif') => { g.save(); g.translate(X(x), Y(y)); g.rotate(rot); const len = w * (rot ? sy : sx), ht = h * (rot ? sx : sy); g.fillStyle = c; g.font = `bold ${Math.max(5, Math.round(ht))}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 0, 0, len); g.restore(); };
-  // louvred shutters or a closed leaf filling x0..x1
   const louvre = (x0, y0, x1, y1, c, mid = true) => { R(x0, y0, x1, y1, c); for (let y = y0 + 0.14; y < y1 - 0.05; y += 0.19) R(x0, y, x1, y + 0.05, 'rgba(0,0,0,0.3)'); if (mid) R((x0 + x1) / 2 - 0.035, y0, (x0 + x1) / 2 + 0.035, y1, 'rgba(0,0,0,0.45)'); };
-  return { sx, sy, X, Y, R, poly, arch, circ, line, curve, blob, text, louvre };
+  return { ...painter, line, curve, blob, text, louvre };
 }
 // panel() options that show the part x0..x1, y0..y1 (metres) of such a region
 function base(g, w, h, c, seed, a = 0.07) {

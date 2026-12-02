@@ -29,6 +29,7 @@
 //  wooden door standing open on steps, a round dark red sign, a round bronze plate, a house number, damp at the foot. Not verified: where along the wall the door stands, every other wall of the hall
 //  (left plain in the same orange) and the roof.
 import * as THREE from 'three';
+import { shapeFromOutline as shapeOf, rectangleOutline as rect } from './architecture/facade-atlas.js';
 import { PI, bx, cyl, extrude, prism, flatRoof, lathe, sphere, part, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, pyramid, RNG } from './lmc-kit.js';
 import { FP as landmarkFootprints } from './landmark-footprints.js';
 
@@ -77,8 +78,6 @@ function wear(g, w, h, seed, n, foot = 0.14, a = 0.1) {
   streaks(g, w, h, n, seed + 3, a * 1.2, h * 0.16, '60,46,32');
   if (foot > 0) { const gb = g.createLinearGradient(0, h, 0, h * (1 - foot)); gb.addColorStop(0, 'rgba(40,28,18,0.3)'); gb.addColorStop(1, 'rgba(40,28,18,0)'); g.fillStyle = gb; g.fillRect(0, h * (1 - foot), w, h * foot); }
 }
-const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
-const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 // a flat coloured solid from a 2D outline, in the frame M, from z0 to z1
 const slab = (M, p, z0, z1, c) => extrude('flat', shapeOf(p), z1 - z0, { M, p: [0, 0, z0], c, noao: true });
 // a painted face: the outline p textured with the canvas T = [x0, FW, FH] at the same metres, shifted by ox

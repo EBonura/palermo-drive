@@ -1,22 +1,15 @@
+import { createFacadePainter } from '../architecture/facade-painter.js';
 import { PI, noiseDots, streaks } from '../lmc-kit.js';
 
 // Atlas resources for themed facades and the terrace balustrade.
 function tools(g, w, h, FW, FH) {
-  const sx = w / FW, sy = h / FH, X = x => (x + FW / 2) * sx, Y = y => h - y * sy;
-  return {
-    X, Y, sx, sy,
-    R: (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); },
-    arch: (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); },
-    point: (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r * 1.4)); g.quadraticCurveTo(X(x - r), Y(y1 - r * 0.6), X(x), Y(y1)); g.quadraticCurveTo(X(x + r), Y(y1 - r * 0.6), X(x + r), Y(y1 - r * 1.4)); g.lineTo(X(x + r), Y(y0)); g.fill(); },
-    tri: (x0, x1, y, hh, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(X(x0), Y(y)); g.lineTo(X((x0 + x1) / 2), Y(y + hh)); g.lineTo(X(x1), Y(y)); g.fill(); },
-    circ: (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(X(x), Y(y), r * sx, 0, 2 * PI); g.fill(); },
-  };
+  const painter = createFacadePainter(g, w, h, FW, FH, { originX: -FW / 2 });
+  const point = (x, base, top, width, color) => painter.pointed(x, base, top, width, color, top - width / 2 * 1.4, top - width / 2 * 0.6);
+  return { ...painter, point };
 }
 // a side bay of 4.5 m (the sides of the body and of the nave): plaster, a pilaster half at each edge, an arched window high up, a cornice
 export function paintPilasteredWall(g, w, h, hm, win, seed, C) {
-  const sx = w / 4.5, sy = h / hm, X = x => x * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
+  const { R, arch } = createFacadePainter(g, w, h, 4.5, hm);
   g.fillStyle = C.base; g.fillRect(0, 0, w, h);
   noiseDots(g, w, h, w * h / 70, 2, seed, ['rgba(150,110,60,0.09)', 'rgba(255,245,215,0.08)']);
   R(0, 0, 0.5, hm, C.trim); R(4.0, 0, 4.5, hm, C.trim);

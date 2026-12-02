@@ -18,6 +18,7 @@
 // Not verified: the sides, back and roof (plain), the inside of the porch beyond its pale walls and a dark door, the relief in detail, the right hand end of the front (cut off in the photo).
 //  The palm and shrubs on the terrace in the photo are not drawn; only low pots.
 import * as THREE from 'three';
+import { shapeFromOutline as shapeOf, rectangleOutline as rect } from './architecture/facade-atlas.js';
 import { PI, bx, cyl, sphere, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, rail, RNG } from './lmc-kit.js';
 
 // ---- shared helpers
@@ -39,8 +40,6 @@ function wear(g, w, h, seed, n, a = 0.08) {
   for (let i = 0; i < 6; i++) { const x = r() * w, y = r() * h, rad = (0.12 + r() * 0.2) * Math.max(w, h), k = r() < 0.6 ? '60,42,25' : '255,246,225', gr = g.createRadialGradient(x, y, 1, x, y, rad); gr.addColorStop(0, `rgba(${k},${a * (0.6 + r() * 0.6)})`); gr.addColorStop(1, `rgba(${k},0)`); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
   streaks(g, w, h, n, seed + 3, a, h * 0.14, '60,46,32');
 }
-const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
-const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 // a flat coloured solid from a 2D outline, in the frame M, from z0 to z1
 const slab = (M, p, z0, z1, c) => extrude('flat', shapeOf(p), z1 - z0, { M, p: [0, 0, z0], c, noao: true });
 

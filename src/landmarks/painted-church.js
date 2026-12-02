@@ -1,3 +1,4 @@
+import { createFacadePainter } from '../architecture/facade-painter.js';
 import * as THREE from 'three';
 import {
   PI, begin, bx, clipFacadeFront, cone, defMat, end, extrude, frame, gable, initShared, mul, noiseDots,
@@ -10,15 +11,12 @@ import { paintAnSide, paintAntonioRail, paintPilasteredWall, pilasteredFacadePai
 
 // Fa?ade painters also serve texture restoration, preserving the original drawing order.
 function tb(g, w, h, FW, FH) {
-  const sx = w / FW, sy = h / FH, X = x => (x + FW / 2) * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const pointed = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r * 1.1)); g.quadraticCurveTo(X(x - r), Y(y1 - r * 0.2), X(x), Y(y1)); g.quadraticCurveTo(X(x + r), Y(y1 - r * 0.2), X(x + r), Y(y1 - r * 1.1)); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const tri = (x0, x1, y, hh, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(X(x0), Y(y)); g.lineTo(X((x0 + x1) / 2), Y(y + hh)); g.lineTo(X(x1), Y(y)); g.fill(); };
-  const ell = (x, y, rx, ry, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(X(x), Y(y), rx * sx, ry * sy, 0, 0, 2 * PI); g.fill(); };
+  const painter = createFacadePainter(g, w, h, FW, FH, { originX: -FW / 2 });
+  const { sx, X, Y, R, ell } = painter;
+  const pointed = (x, base, top, width, color) => painter.pointed(x, base, top, width, color, top - width / 2 * 1.1, top - width / 2 * 0.2);
   const vol = (x, y, r, c, d) => { ell(x, y, r, r, c); g.strokeStyle = d; g.lineWidth = Math.max(1, 0.12 * sx); g.beginPath(); for (let a = 0; a < 9; a += 0.2) { const rr = r * (1 - a / 10); g.lineTo(X(x + Math.cos(a) * rr), Y(y + Math.sin(a) * rr)); } g.stroke(); };
   const win = (x, y0, y1, ww, glass, frame) => { R(x - ww / 2 - 0.25, y0 - 0.2, x + ww / 2 + 0.25, y1 + 0.2, frame); R(x - ww / 2, y0, x + ww / 2, y1, glass); for (let y = y0 + 0.5; y < y1; y += 0.55) R(x - ww / 2, y, x + ww / 2, y + 0.05, 'rgba(0,0,0,0.3)'); R(x - 0.04, y0, x + 0.04, y1, 'rgba(0,0,0,0.35)'); };
-  return { sx, sy, X, Y, R, arch, pointed, tri, ell, vol, win };
+  return { ...painter, pointed, vol, win };
 }
 function ground(g, w, h, T, seed, ys, col) {   // weathering: stains, shadow under cornices, dark foot
   noiseDots(g, w, h, w * h / 55, 2, seed, ['rgba(120,85,50,0.09)', 'rgba(255,240,210,0.07)', 'rgba(70,50,30,0.07)']);
@@ -27,9 +25,7 @@ function ground(g, w, h, T, seed, ys, col) {   // weathering: stains, shadow und
   const gb = g.createLinearGradient(0, T.Y(0), 0, T.Y(3)); gb.addColorStop(0, 'rgba(30,22,14,0.34)'); gb.addColorStop(1, 'rgba(30,22,14,0)'); g.fillStyle = gb; g.fillRect(0, T.Y(3), w, 3 * T.sy);
 }
 function paintWall(g, w, h, hm, seed, c) {   // a side bay 4.5 m wide: plain wall, a pilaster edge each side, one arched window, a cornice
-  const sx = w / 4.5, sy = h / hm, X = x => x * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, col) => { g.fillStyle = col; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, col) => { const r = ww / 2; g.fillStyle = col; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
+  const { R, arch } = createFacadePainter(g, w, h, 4.5, hm);
   g.fillStyle = c.base; g.fillRect(0, 0, w, h);
   noiseDots(g, w, h, w * h / 70, 2, seed, ['rgba(120,85,50,0.1)', 'rgba(255,240,210,0.08)']);
   R(0, 0, 0.5, hm, c.trim); R(4.0, 0, 4.5, hm, c.trim);

@@ -3,7 +3,11 @@
 // All models are assembled from merged parts (one mesh per material) in local frames, on groundY.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { D, groundY, rng, freeCanvas, weld } from './core.js';
+import { D, groundY, freeCanvas, weld } from './core.js';
+import {
+  prepareLandmarkGeometry, createLandmarkPrimitives, basePanel, archShape, rectShape, frame,
+  mul, tr, rotY, RNG as R_, noiseDots, streaks, paintAshlar, pairsOf, centroid,
+} from './lmc-kit.js';
 import { getLandmarkPackage } from './landmarks/package-builder.js';
 import { createCentroPartEmitter } from './landmarks/centro-parts.js';
 
@@ -29,83 +33,33 @@ function mkTex(w, h, draw) { return { make() {
 } }; }
 function defMat(key, map, texM, opts = {}) { if (MATS[key]) { MATS[key].texM = texM; return; } MATS[key] = { map: map && map.make ? map.make() : map, texM, opts }; BINS[key] = []; }
 
-const UB = new THREE.BoxGeometry(1, 1, 1); UB.translate(0, 0.5, 0);   // base-centred unit box
 const GEO = {};
 const geo = (k, f) => GEO[k] || (GEO[k] = f());
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color(), _n = new THREE.Vector3();
 
 // Add a geometry to a material bin. o: p [x,y,z], ry/rx/rz, s [sx,sy,sz], M parent matrix, c tint,
 // uv 'world' (metric, from world position and normal) or 'keep' (geometry uv times uvk).
-function part(key, g0, o = {}) {
-  const bin = BINS[key]; if (!bin) throw new Error('no material ' + key);
-  const g = g0.index ? g0.toNonIndexed() : g0.clone();
-  _e.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'); _q.setFromEuler(_e);
-  _m.compose(V3(o.p || [0, 0, 0]), _q, V3(o.s || [1, 1, 1]));
-  if (o.M) _m.premultiply(o.M);
-  g.applyMatrix4(_m);
-  const pos = g.attributes.position, nor = g.attributes.normal, n = pos.count;
-  const uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
-  const tm = MATS[key].texM;
-  _c.set(o.c || '#ffffff');
-  const keep = o.uv === 'keep', uk = o.uvk || [1, 1], uo = o.uvo || [0, 0];
-  for (let i = 0; i < n; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    if (keep) { uv[i * 2] = g.attributes.uv.getX(i) * uk[0] + uo[0]; uv[i * 2 + 1] = g.attributes.uv.getY(i) * uk[1] + uo[1]; }
-    else {
-      const nx = nor.getX(i), ny = nor.getY(i), nz = nor.getZ(i);
-      if (Math.abs(ny) > 0.6) { uv[i * 2] = x / tm[0]; uv[i * 2 + 1] = z / tm[1]; }
-      else { uv[i * 2] = (x * nz - z * nx) / tm[0]; uv[i * 2 + 1] = y / tm[1]; }
-      uv[i * 2] += uo[0]; uv[i * 2 + 1] += uo[1];
-    }
-    const ao = o.noao ? 1 : 0.74 + 0.26 * Math.min(1, Math.max(0, (y - BASEY) / 5));
-    col[i * 3] = _c.r * ao; col[i * 3 + 1] = _c.g * ao; col[i * 3 + 2] = _c.b * ao;
-  }
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.deleteAttribute('uv1');
+function part(key, geometry, options = {}) {
+  const bin = BINS[key];
+  if (!bin) throw new Error('no material ' + key);
+  const g = prepareLandmarkGeometry(geometry, options, MATS[key].texM, BASEY, false);
   bin.push(g);
-  STATS[CUR] = (STATS[CUR] || 0) + n / 3;
+  STATS[CUR] = (STATS[CUR] || 0) + g.attributes.position.count / 3;
 }
 
-// Convenience primitives (base-centred; p is the base centre)
-const box = (key, sx, sy, sz, o = {}) => part(key, UB, { ...o, s: [sx, sy, sz] });
-function cyl(key, rt, rb, h, seg, o = {}) {
-  const g = new THREE.CylinderGeometry(rt, rb, h, seg, 1, !!o.open); g.translate(0, h / 2, 0);
-  part(key, g, { uv: 'keep', uvk: [2 * PI * Math.max(rt, rb) / MATS[key].texM[0], h / MATS[key].texM[1]], ...o });
-}
-function lathe(key, prof, seg, o = {}) {
-  const g = new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), seg);
-  part(key, g, o);
-}
-function sphere(key, r, o = {}) {
-  const g = geo('sph' + (o.seg || 8), () => new THREE.SphereGeometry(1, o.seg || 8, Math.max(4, (o.seg || 8) >> 1)));
-  part(key, g, { ...o, s: [r, r * (o.ky || 1), r] });
-}
+const { box, cyl, lathe, sphere, balus, rail, statue: figure } =
+  createLandmarkPrimitives(part, key => MATS[key].texM);
+
 function shapeGeo(shape, depth, hole) {
   if (hole) shape.holes.push(hole);
   return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 8 });
-}
-function archShape(w, h, shape = new THREE.Shape()) {
-  const r = w / 2;
-  shape.moveTo(-r, 0); shape.lineTo(r, 0); shape.lineTo(r, h - r);
-  shape.absarc(0, h - r, r, 0, PI, false); shape.lineTo(-r, 0);
-  return shape;
 }
 function archPath(w, h) { // hole path (clockwise opposite of the outer) for frames
   const r = w / 2, p = new THREE.Path();
   p.moveTo(-r, 0.03); p.lineTo(-r, h - r); p.absarc(0, h - r, r, PI, 0, true); p.lineTo(r, 0.03); p.lineTo(-r, 0.03);
   return p;
 }
-function rectShape(w, h) { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h); s.lineTo(-w / 2, h); s.lineTo(-w / 2, 0); return s; }
 
 // Local frame: origin (x,y,z), facing outward normal angle: local +z points along (nx, nz), local x is to the right when viewed from the front.
-function frame(x, y, z, nx, nz) {
-  const m = new THREE.Matrix4().makeRotationY(Math.atan2(nx, nz));
-  m.setPosition(x, y, z); return m;
-}
-const mul = (a, b) => new THREE.Matrix4().multiplyMatrices(a, b);
-const tr = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
-const rotY = (a) => new THREE.Matrix4().makeRotationY(a);
 
 function finish(parent) {
   const out = {};
@@ -125,36 +79,7 @@ function finish(parent) {
 }
 
 // ---------- painters ----------
-const R_ = (seed) => rng(seed);
-function noiseDots(g, w, h, n, r, seed, cols) {
-  const r_ = R_(seed);
-  for (let i = 0; i < n; i++) { g.fillStyle = cols[(i % cols.length)]; const s = r * (0.4 + r_()); g.fillRect(r_() * w, r_() * h, s, s); }
-}
-function streaks(g, w, h, n, seed, alpha, len) {
-  const r_ = R_(seed);
-  for (let i = 0; i < n; i++) {
-    const x = r_() * w, y = r_() * h, l = len * (0.4 + r_()), ww = 1 + r_() * 4;
-    const gr = g.createLinearGradient(0, y, 0, y + l); gr.addColorStop(0, `rgba(30,22,14,${alpha})`); gr.addColorStop(1, 'rgba(30,22,14,0)');
-    g.fillStyle = gr; g.fillRect(x, y, ww, l);
-  }
-}
 // ashlar blocks: tile covers tw x th metres on a w x h canvas
-function paintAshlar(g, w, h, tw, th, course, block, base, joint, seed, jointW = 2, vary = 0.07) {
-  const r_ = R_(seed), pm = w / tw, rows = Math.round(th / course);
-  g.fillStyle = joint; g.fillRect(0, 0, w, h);
-  const b = new THREE.Color(base), c = new THREE.Color();
-  for (let j = 0; j < rows; j++) {
-    const y0 = j * course * (h / th), hh = course * (h / th);
-    let x = -r_() * block * pm;
-    while (x < w) {
-      const bw = block * pm * (0.7 + r_() * 0.6), k = 1 + (r_() - 0.5) * 2 * vary;
-      c.setRGB(Math.min(1, b.r * k), Math.min(1, b.g * k), Math.min(1, b.b * k));
-      g.fillStyle = '#' + c.getHexString(); g.fillRect(x + jointW / 2, y0 + jointW / 2, bw - jointW, hh - jointW);
-      x += bw;
-    }
-  }
-  noiseDots(g, w, h, w * h / 140, 1.6, seed + 7, ['rgba(60,45,30,0.10)', 'rgba(255,240,210,0.07)']);
-}
 
 // ---------- shared materials ----------
 let READY = false;
@@ -202,34 +127,19 @@ function initMaterials() {
 }
 
 // white stone balustrade panel (same convention as rail)
-function balus(M, len, h, o = {}) {
-  const g = geo('plane', () => { const p = new THREE.PlaneGeometry(1, 1); p.translate(0, 0.5, 0); return p; });
-  part('balus', g, { M, s: [len, h, 1], uv: 'keep', uvk: [len / h, 1], noao: true, ...o });
-}
 // iron railing panel: len x h metres, in a local frame with the panel centred on x, standing on y=0 at z
-function rail(M, len, h, o = {}) {
-  const g = geo('plane', () => { const p = new THREE.PlaneGeometry(1, 1); p.translate(0, 0.5, 0); return p; });
-  part('rail', g, { M, s: [len, h, 1], uv: 'keep', uvk: [len / 0.5 * 0.5, 1], noao: true, ...o });
-}
 // small robed statue standing on y=0 in the frame M; h = total height
-function statue(key, M, h, o = {}) {
-  const c = o.c || '#d6d2c4', k = h, na = !!o.noao;
-  // robe, shoulders, head, hanging arms, a cloak behind
-  lathe(key, [[0, 0], [0.23 * k, 0], [0.24 * k, 0.12 * k], [0.19 * k, 0.45 * k], [0.15 * k, 0.62 * k], [0.19 * k, 0.7 * k], [0.08 * k, 0.74 * k], [0.04 * k, 0.77 * k]], 8, { M, c, noao: na });
-  box(key, 0.42 * k, 0.1 * k, 0.17 * k, { M, p: [0, 0.62 * k, 0], c, noao: na });
-  sphere(key, 0.075 * k, { M, p: [0, 0.84 * k, 0.005 * k], c, seg: 6, noao: na });
-  box(key, 0.07 * k, 0.3 * k, 0.08 * k, { M, p: [0.22 * k, 0.4 * k, 0.04 * k], rz: 0.12, c, noao: na });
-  box(key, 0.07 * k, 0.3 * k, 0.08 * k, { M, p: [-0.22 * k, 0.4 * k, 0.04 * k], rz: -0.12, c, noao: na });
-  box(key, 0.36 * k, 0.62 * k, 0.05 * k, { M, p: [0, 0.1 * k, -0.15 * k], c: o.cloak || '#c8c3b3', noao: na });
-  if (o.crown) cyl(key, 0.08 * k, 0.06 * k, 0.07 * k, 6, { M, p: [0, 0.9 * k, 0], c });
+function statue(key, M, h, options = {}) {
+  figure(key, M, h, options);
+  const c = options.c || '#d6d2c4', noao = !!options.noao;
+  box(key, 0.36 * h, 0.62 * h, 0.05 * h, { M, p: [0, 0.1 * h, -0.15 * h], c: options.cloak || '#c8c3b3', noao });
+  if (options.crown) cyl(key, 0.08 * h, 0.06 * h, 0.07 * h, 6, { M, p: [0, 0.9 * h, 0], c });
 }
 // base height for a footprint
 const baseAt = (x, z) => groundY(x, z);
 function minGround(pts) { let m = Infinity; for (const p of pts) m = Math.min(m, groundY(p[0], p[1])); return m; }
 const byId = (id) => D.buildings.find(b => b.id === id);
 const relH = (b, dflt) => (b && b.r !== undefined && b.g !== undefined) ? b.r - b.g : (b ? b.h : dflt);
-const pairsOf = (flat) => { const o = []; for (let i = 0; i < flat.length; i += 2) o.push([flat[i], flat[i + 1]]); return o; };
-const centroid = (pts) => { let x = 0, z = 0; for (const p of pts) { x += p[0]; z += p[1]; } return [x / pts.length, z / pts.length]; };
 
 // ====================================================================================================
 // 1. Quattro Canti
@@ -1722,7 +1632,7 @@ function buildTeatro(ctx) {
   for (const sg of [-1, 1]) for (const z of [71.1, 67.0]) teColumn(mul(P, tr(sg * 8.85, 3.8, z)), 12.5, 0.74, '#eedcbc');
   slab('ashlar', P, -9.75, 9.75, 16.3, 17.2, 63.8, 76.05, TRIM);
   slab('ashlar', P, -9.65, 9.65, 17.2, 18.4, 63.8, 75.98, GOLD);
-  part('teInscr', geo('plane', () => { const p = new THREE.PlaneGeometry(1, 1); p.translate(0, 0.5, 0); return p; }), { M: mul(P, tr(0, 17.22, 76.0)), s: [18.9, 1.16, 1], uv: 'keep', noao: true });
+  part('teInscr', basePanel(), { M: mul(P, tr(0, 17.22, 76.0)), s: [18.9, 1.16, 1], uv: 'keep', noao: true });
   slab('ashlar', P, -10.2, 10.2, 18.4, 18.75, 63.8, 76.45, GOLD);
   for (let x = -9.8; x <= 9.81; x += 0.7) slab('ashlar', P, x - 0.18, x + 0.18, 18.4, 18.75, 76.45, 76.75, TRIM);
   slab('ashlar', P, -10.6, 10.6, 18.75, 19.2, 63.8, 76.95, TRIM);
@@ -1919,8 +1829,8 @@ function buildCattedrale(ctx) {
     if (clock) {   // the clock on the south face, under a bracket cornice, with its inscription below
       const yc = y0 + Hs - 4.2;
       box('ashlar', 4.6, 0.5, 0.9, { M: M(yc + 2.3), c: '#d5b985' });
-      part('clock', geo('plane', () => { const p = new THREE.PlaneGeometry(1, 1); p.translate(0, 0.5, 0); return p; }), { M: mul(M(yc - 0.1), tr(0, 0, 2.86)), s: [3.3, 3.3, 1], uv: 'keep', noao: true, c: '#ffffff' });
-      part('inscr', geo('plane', () => { const p = new THREE.PlaneGeometry(1, 1); p.translate(0, 0.5, 0); return p; }), { M: mul(M(yc - 0.75), tr(0, 0, 2.86)), s: [4.2, 0.55, 1], uv: 'keep', noao: true, c: '#ffffff' });
+      part('clock', basePanel(), { M: mul(M(yc - 0.1), tr(0, 0, 2.86)), s: [3.3, 3.3, 1], uv: 'keep', noao: true, c: '#ffffff' });
+      part('inscr', basePanel(), { M: mul(M(yc - 0.75), tr(0, 0, 2.86)), s: [4.2, 0.55, 1], uv: 'keep', noao: true, c: '#ffffff' });
     }
   };
   tower(-49, -11.5, 31, 5); tower(-46, 17, 34, 5, true); tower(44, -9.5, 29, 3); tower(49, 10.5, 29, 3);

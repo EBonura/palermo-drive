@@ -1,22 +1,18 @@
+import { createFacadePainter } from '../architecture/facade-painter.js';
 import { PI, noiseDots, streaks } from '../lmc-kit.js';
 
 // Facade texture resources for the banded bay and stucco church family.
 function P(g, w, h, FW, FH) {
-  const sx = w / FW, sy = h / FH, X = x => (x + FW / 2) * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const tri = (x0, x1, y, hh, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(X(x0), Y(y)); g.lineTo(X((x0 + x1) / 2), Y(y + hh)); g.lineTo(X(x1), Y(y)); g.fill(); };
-  const circ = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(X(x), Y(y), r * sx, 0, 2 * PI); g.fill(); };
+  const painter = createFacadePainter(g, w, h, FW, FH, { originX: -FW / 2 });
+  const { sy, Y, R } = painter;
   const pil = (x, y0, y1, ww, c, hi = 'rgba(255,240,205,0.30)', sh = 'rgba(50,30,15,0.30)') => { R(x - ww / 2, y0, x + ww / 2, y1, c); R(x - ww / 2, y0, x - ww / 2 + 0.1, y1, hi); R(x + ww / 2 - 0.12, y0, x + ww / 2, y1, sh); R(x - ww / 2 - 0.1, y1 - 0.4, x + ww / 2 + 0.1, y1, c); R(x - ww / 2 - 0.1, y1 - 0.4, x + ww / 2 + 0.1, y1 - 0.34, sh); };
   const shade = (yTop, len) => { const gs = g.createLinearGradient(0, Y(yTop), 0, Y(yTop - len)); gs.addColorStop(0, 'rgba(50,30,15,0.28)'); gs.addColorStop(1, 'rgba(50,30,15,0)'); g.fillStyle = gs; g.fillRect(0, Y(yTop), w, len * sy); };
   const foot = () => { const gb = g.createLinearGradient(0, Y(0), 0, Y(3)); gb.addColorStop(0, 'rgba(40,28,18,0.32)'); gb.addColorStop(1, 'rgba(40,28,18,0)'); g.fillStyle = gb; g.fillRect(0, Y(3), w, 3 * sy); };
-  return { sx, sy, X, Y, R, arch, tri, circ, pil, shade, foot };
+  return { ...painter, pil, shade, foot };
 }
 // side wall bay 4.5 m wide: plaster, a stone pilaster edge each side, one arched window, a cornice
 export function paintBandedWall(g, w, h, hm, seed, { base, trim: stone, highlight: trim }) {
-  const sx = w / 4.5, sy = h / hm, X = x => x * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
+  const { R, arch } = createFacadePainter(g, w, h, 4.5, hm);
   g.fillStyle = base; g.fillRect(0, 0, w, h);
   noiseDots(g, w, h, w * h / 70, 2, seed, ['rgba(130,105,70,0.09)', 'rgba(255,248,230,0.08)']);
   R(0, 0, 0.5, hm, stone); R(4.0, 0, 4.5, hm, stone);

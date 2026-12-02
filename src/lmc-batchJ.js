@@ -1,3 +1,4 @@
+import { createFacadePainter } from './architecture/facade-painter.js';
 // City landmarks, batch J: Santa Maria di Porto Salvo, Chiesa dei Santi Pietro e Paolo, Santa Croce (the Anglican church of the Holy Cross). Registered in src/landmarks-city.js.
 // Santa Caterina da Siena (w279882644) is not in this batch: no photo of its exterior had been found then. It was built later in src/lmc-batchR.js.
 // Each church: frame F with the origin on the ground in the middle of the real front, +z out of the front, local x along the front (right as seen from the street).
@@ -30,13 +31,9 @@ function setup(footprint) {
 const centre = (flat) => { let x = 0, z = 0; const n = flat.length / 2; for (let i = 0; i < n; i++) { x += flat[2 * i]; z += flat[2 * i + 1]; } return [x / n, z / n]; };
 // painting helpers: a canvas covering FW x FH metres, x centred, y up from the ground
 function tools(g, w, h, FW, FH) {
-  const sx = w / FW, sy = h / FH, X = x => (x + FW / 2) * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const pnt = (x, y0, y1, ww, c) => { const r = ww / 2, ys = y1 - 1.3 * r; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(ys)); g.quadraticCurveTo(X(x - r), Y(ys + r * 1.05), X(x), Y(y1)); g.quadraticCurveTo(X(x + r), Y(ys + r * 1.05), X(x + r), Y(ys)); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const circ = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(X(x), Y(y), r * sx, 0, 2 * PI); g.fill(); };
-  const poly = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.closePath(); g.fill(); };
-  return { sx, sy, X, Y, R, arch, pnt, circ, poly };
+  const painter = createFacadePainter(g, w, h, FW, FH, { originX: -FW / 2 });
+  const pnt = (x, base, top, width, color) => { const radius = width / 2, spring = top - 1.3 * radius; painter.pointed(x, base, top, width, color, spring, spring + radius * 1.05); };
+  return { ...painter, pnt };
 }
 // stone with real wear: ashlar, big blotches of damp and sun, streaks from the ledges, grime at the foot
 function stone(g, w, h, tw, th, base, joint, seed, course = 0.5, block = 1.1) {

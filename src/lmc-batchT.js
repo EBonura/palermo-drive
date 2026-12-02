@@ -1,3 +1,4 @@
+import { createFacadePainter } from './architecture/facade-painter.js';
 // City landmarks, batch T: eight buildings that were drawn by the generic builder. Registered through BATCH_T in src/landmarks-city.js.
 // Photos (Wikimedia Commons file names, Mapillary image numbers, news pages) were only looked at, nothing is copied. Plan shapes come from the footprints and from a look at the Regione Siciliana
 // orthophoto (SITR, 2012-13). Heights and positions on the fronts of Via Roma, Palazzo d'Orleans and Palazzo delle Finanze were read by fitting the camera of a Mapillary frame to the footprint
@@ -37,6 +38,7 @@
 //  face to the footprint edge in the 2015 photo (9.5 to 11.5 m depending on which edge the face is).
 //  Not verified: the other faces, the annex's openings, the fence and the retaining wall (not drawn).
 import * as THREE from 'three';
+import { shapeFromOutline as shapeOf } from './architecture/facade-atlas.js';
 import { PI, bx, box, cyl, cone, sphere, extrude, prism, flatRoof, part, archBay, panel, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, streaks, pairsOf, groundRange, statue, pyramid, paintAshlar, archShape, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
@@ -79,15 +81,10 @@ function hip(q, y, rise, c = '#d9a184', ov = 0.3, key = 'tile') {
 }
 // painter for the rectangle (px, py, pw, ph) of a canvas covering FW x FH metres; x from the left edge, y up from the foot
 function painter(g, px, py, pw, ph, FW, FH) {
-  const sx = pw / FW, sy = ph / FH, X = x => px + x * sx, Y = y => py + ph - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const poly = (p, c) => { g.fillStyle = c; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); g.closePath(); g.fill(); };
-  const arch = (x, y0, y1, w, c) => { const r = w / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.ellipse(X(x), Y(y1 - r), r * sx, r * sy, 0, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const circ = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(X(x), Y(y), r * sx, r * sy, 0, 0, 2 * PI); g.fill(); };
-  const line = (x0, y0, x1, y1, t, c) => { g.strokeStyle = c; g.lineWidth = Math.max(1, t * sx); g.beginPath(); g.moveTo(X(x0), Y(y0)); g.lineTo(X(x1), Y(y1)); g.stroke(); };
+  const painter = createFacadePainter(g, pw, ph, FW, FH, { pixelsX: px, pixelsY: py, elliptical: true });
+  const { sx, sy, X, Y } = painter;
   const text = (s, x, y, h, c, maxW, font = 'serif') => { g.fillStyle = c; g.font = `bold ${Math.max(6, Math.round(h * sy))}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, X(x), Y(y), maxW ? maxW * sx : undefined); };
-  const clip = (f) => { g.save(); g.beginPath(); g.rect(px, py, pw, ph); g.clip(); f(); g.restore(); };
-  return { sx, sy, X, Y, R, poly, arch, circ, line, text, clip };
+  return { ...painter, text };
 }
 // stone or plaster ground: colour, grain, soft stains and streaks, inside one rectangle of the canvas
 function ground(g, x, y, w, h, c, seed, k = 1) {
@@ -105,7 +102,6 @@ function pane(p, x, y0, y1, w, frameC, fr = 0.18, glass = GLASS, mull = '#d8d4c8
   p.R(x - w / 2 - fr, y0 - fr, x + w / 2 + fr, y1 + fr, frameC); p.R(x - w / 2, y0, x + w / 2, y1, glass); p.R(x - w / 2, y1 - (y1 - y0) * 0.16, x + w / 2, y1, 'rgba(0,0,0,0.28)');
   p.R(x - 0.05, y0, x + 0.05, y1, mull); p.R(x - w / 2, y0 + (y1 - y0) * 0.66, x + w / 2, y0 + (y1 - y0) * 0.66 + 0.08, mull);
 }
-const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
 const slab = (M, p, z0, z1, c, key = 'flat') => extrude(key, shapeOf(p), z1 - z0, { M, p: [0, 0, z0], c, noao: true, cs: 6 });
 const disc = (M, x, y, z, r, d, c, seg = 10) => cyl('flat', r, r, d, seg, { M, p: [x, y, z], rx: PI / 2, c, noao: true });
 // a frame in the middle of the edge a-b (+z out), and a point of it in world coordinates

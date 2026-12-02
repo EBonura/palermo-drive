@@ -1,3 +1,4 @@
+import { createFacadePainter } from './architecture/facade-painter.js';
 // City landmark: Santa Maria dell'Ammiraglio, "La Martorana" (Piazza Bellini, Palermo). Registered in src/landmarks-city.js.
 // It replaces the OSM footprint w86870886: the concave baroque front across the western block, the Norman bell tower behind it to the west, and the Norman body with its small dome to the east.
 // Frame F: origin on the ground in the middle of the north edge of the western block of the footprint, +z out of the front (north, onto Piazza Bellini), local +x to the right seen from the piazza (west).
@@ -28,15 +29,14 @@ const XS = [-6.55, -4.61, -4.6, -4.0, -3.3, -2.6, -2.2, 0, 2.2, 2.6, 3.3, 4.0, 4
 const MA_WALLS = [[[-6.65, 0], [-6.65, 0.48], [-4.5, 0.48], [-4.5, 0]], [[4.5, 0], [4.5, 0.48], [6.65, 0.48], [6.65, 0]], [[-6.6, WALLZ], [-6.9, WALLZ + 0.3], [-22.5, WALLZ + 0.3], [-22.8, WALLZ]]]
   .flatMap(r => r.slice(1).map((q, i) => [...toWorld(...r[i]), ...toWorld(...q)]));
 
-function painter(g, w, h, wm, hm, x0 = 0) {   // drawing helpers in metres
-  const sx = w / wm, sy = h / hm, X = x => (x - x0) * sx, Y = y => h - y * sy;
-  const R = (a, b, c, d, col) => { g.fillStyle = col; g.fillRect(X(a), Y(d), (c - a) * sx, (d - b) * sy); };
-  const arch = (x, y0, y1, ww, col, point) => {
-    const r = ww / 2, ys = y1 - r * (point ? 1.25 : 1); g.fillStyle = col; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(ys));
-    if (point) { g.quadraticCurveTo(X(x - r), Y(y1 - r * 0.25), X(x), Y(y1)); g.quadraticCurveTo(X(x + r), Y(y1 - r * 0.25), X(x + r), Y(ys)); } else g.arc(X(x), Y(ys), r * sx, PI, 0);
-    g.lineTo(X(x + r), Y(y0)); g.fill();
+function painter(g, w, h, wm, hm, x0 = 0) {
+  const facade = createFacadePainter(g, w, h, wm, hm, { originX: x0 });
+  const arch = (x, base, top, width, color, pointed) => {
+    const radius = width / 2;
+    if (pointed) facade.pointed(x, base, top, width, color, top - radius * 1.25, top - radius * 0.25);
+    else facade.arch(x, base, top, width, color);
   };
-  return { sx, sy, X, Y, R, arch };
+  return { ...facade, arch };
 }
 function paintFront(g, w, h) {   // 13.15 m wide, 12.6 m tall
   const { sx, sy, X, Y, R, arch } = painter(g, w, h, FW, FH, -FW / 2);

@@ -31,11 +31,12 @@
 //  cornice, an attic and marble tablets, tall iron lattice gates, the stone boundary wall with pilasters. The gates are drawn open. Not verified: anything behind the gate; the wall is only drawn for 24 m south of it.
 // Not built: Conservatorio di Musica (r1291641.0). Only its portal is clearly photographed and its place on the 85 m block could not be fixed; no photo found shows the street fronts for certain, so it stays generic.
 import * as THREE from 'three';
+import { paintTranslatedFacadeRegion as region } from './architecture/facade-painter.js';
+import { shapeFromOutline as shapeOf } from './architecture/facade-atlas.js';
 import { PI, bx, box, cyl, cone, extrude, part, prism, lathe, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, streaks, pairsOf, groundRange, paintAshlar, archShape, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers
-const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 // the frame of a place: origin O on the ground, outward normal N
 function site(O, N, probe = [[0, 0.6]]) {
@@ -49,18 +50,6 @@ function edge(a, b, poly, y) {
   const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2; let nx = -dz / l, nz = dx / l;
   if (inPoly(poly, mx + nx * 0.3, mz + nz * 0.3)) { nx = -nx; nz = -nz; }
   return { M: frame(mx, y, mz, nx, nz), l, nx, nz };
-}
-// painter for one region r = [px, py, pw, ph, Wm, Hm] of a canvas: metres, x centred, y up from the bottom of the region
-function region(g, r, draw) {
-  const [px, py, pw, ph, Wm, Hm] = r, sx = pw / Wm, sy = ph / Hm, X = x => (x + Wm / 2) * sx, Y = y => ph - y * sy;
-  g.save(); g.translate(px, py); g.beginPath(); g.rect(0, 0, pw, ph); g.clip();
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const poly = (p, c) => { g.fillStyle = c; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); g.closePath(); g.fill(); };
-  const arch = (x, y0, y1, ww, c, rise = ww / 2) => { const rr = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - rr), Y(y0)); g.lineTo(X(x - rr), Y(y1 - rise)); g.ellipse(X(x), Y(y1 - rise), rr * sx, rise * sy, 0, PI, 0); g.lineTo(X(x + rr), Y(y0)); g.closePath(); g.fill(); };
-  const circ = (x, y, rr, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(X(x), Y(y), rr * sx, rr * sy, 0, 0, 2 * PI); g.fill(); };
-  const line = (x0, y0, x1, y1, t, c) => { g.strokeStyle = c; g.lineWidth = Math.max(1, t * sx); g.beginPath(); g.moveTo(X(x0), Y(y0)); g.lineTo(X(x1), Y(y1)); g.stroke(); };
-  draw({ R, poly, arch, circ, line, X, Y, sx, sy, Wm, Hm, pw, ph });
-  g.restore();
 }
 // a flat textured rectangle x0..x1, y0..y1 at depth z of the frame M, showing the region r of a cw x ch canvas (the part u0..u1 of its width, v0..v1 of its height, v beyond 1 repeats)
 function quadR(key, [cw, ch], r, M, x0, x1, y0, y1, z, u0 = 0, u1 = 1, v0 = 0, v1 = 1) {

@@ -27,30 +27,21 @@
 //  each, scrolls at the crowns; a ledge with an iron rail; a pale upper storey with stone strips and one framed window to a bay; the royal eagle, inscription and two shields in the middle; a cornice
 //  and a tiled hipped roof. Not verified: the east portal (taken as the twin of the west one), the doors in the arch fills, the ends and the north side (plain), the bay widths (fitted from one oblique view).
 import * as THREE from 'three';
+import { paintTranslatedFacadeRegion } from './architecture/facade-painter.js';
+import { shapeFromOutline as shapeOf } from './architecture/facade-atlas.js';
 import { PI, bx, box, cyl, sphere, extrude, part, prism, lathe, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, panel, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 import { TREE_CLEAR } from './tree-clear.js';
 
+const region = (g, atlas, draw) => paintTranslatedFacadeRegion(g, atlas, draw, true);
+
 // ---- shared helpers
-const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
 // the frame of a place: origin O on the ground, outward normal N
 function site(O, N, probe = [[0, 0.6]]) {
   const W = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
   const y0 = Math.min(...probe.map(q => groundY(...W(...q))));
   const F = frame(O[0], y0, O[1], N[0], N[1]);
   return { W, y0, F, at: (x, y, z) => mul(F, tr(x, y, z)) };
-}
-// painter for one region r = [px, py, pw, ph, Wm, Hm] of a canvas: metres, x centred, y up from the bottom of the region
-function region(g, r, draw) {
-  const [px, py, pw, ph, Wm, Hm] = r, sx = pw / Wm, sy = ph / Hm, X = x => (x + Wm / 2) * sx, Y = y => ph - y * sy;
-  g.save(); g.translate(px, py); g.beginPath(); g.rect(0, 0, pw, ph); g.clip();
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const poly = (p, c) => { g.fillStyle = c; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); g.closePath(); g.fill(); };
-  const arch = (x, y0, y1, ww, c, pt = 0) => { const rr = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - rr), Y(y0)); g.lineTo(X(x - rr), Y(y1 - rr)); if (pt) { g.quadraticCurveTo(X(x - rr), Y(y1 - rr * 0.15), X(x), Y(y1 + pt)); g.quadraticCurveTo(X(x + rr), Y(y1 - rr * 0.15), X(x + rr), Y(y1 - rr)); } else g.ellipse(X(x), Y(y1 - rr), rr * sx, rr * sy, 0, PI, 0); g.lineTo(X(x + rr), Y(y0)); g.closePath(); g.fill(); };
-  const circ = (x, y, rr, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(X(x), Y(y), rr * sx, rr * sy, 0, 0, 2 * PI); g.fill(); };
-  const line = (x0, y0, x1, y1, t, c) => { g.strokeStyle = c; g.lineWidth = Math.max(1, t * sx); g.beginPath(); g.moveTo(X(x0), Y(y0)); g.lineTo(X(x1), Y(y1)); g.stroke(); };
-  draw({ R, poly, arch, circ, line, X, Y, sx, sy, Wm, Hm, pw, ph });
-  g.restore();
 }
 // a flat textured face: the outline p (metres, in the frame M) at depth z, showing region r of a cw x ch canvas at the same metres, shifted by (ox, oy)
 function face(key, [cw, ch], r, M, p, z, ox = 0, oy = 0, holes = []) {

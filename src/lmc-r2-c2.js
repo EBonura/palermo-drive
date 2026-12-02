@@ -32,8 +32,18 @@
 //  behind the right aisle the bell tower with a clock, a balustraded bell arch, paired arches and a small pediment. The front is wider than the footprint by about a metre each side, up to the buildings beside it.
 //  Not verified: the flanks, back and roofs, the exact setback of the tower.
 import * as THREE from 'three';
+import {
+  facadeArchOutline as archLine, facadeRegion as reg, emitFacadeSheet as sheet,
+  rectangleOutline as rect, shapeFromOutline as shapeOf, createFacadeAtlas,
+} from './architecture/facade-atlas.js';
 import { PI, bx, cyl, extrude, prism, sphere, part, gridMesh, begin, end, defMat, mul, tr, frame, groundY, initShared, pairsOf, groundRange, gable, statue, pyramid, rail, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
+
+const region = createFacadeAtlas({
+  ledgeDepth: 0.22, ledgeShadow: 'rgba(45,28,15,0.38)', stripEdge: 0.08,
+  jointWidth: 0.05, courseShade: 0.32, rainLength: 0.22,
+  dampScale: 0.86, dampHeight: 0.14, dampColor: 'rgba(40,28,18,0.3)', dampLimit: 0.1,
+});
 
 // ---- shared helpers
 // the site of one building: footprint, frame (origin O on the front, outward normal N), the ground
@@ -55,60 +65,8 @@ function behind(S, flat, zmax) {
 const outline = (O, N, p) => { const W = q => [O[0] + q[0] * N[1] + q[1] * N[0], O[1] - q[0] * N[0] + q[1] * N[1]]; return p.slice(1).map((q, i) => { const a = W(p[i]), b = W(q); return [a[0], a[1], b[0], b[1]]; }); };
 const B = (M, x0, x1, y0, y1, z0, z1, c, o) => bx('flat', M, x0, x1, y0, y1, z0, z1, { c, noao: true, ...o });
 const cross = (M, x, y, z, h, c = '#4a4036', t = 0.1) => { B(M, x - t / 2, x + t / 2, y, y + h, z - t / 2, z + t / 2, c); B(M, x - h * 0.28, x + h * 0.28, y + h * 0.64, y + h * 0.64 + t, z - t / 2, z + t / 2, c); };
-const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
-const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-// the line of an arch from the left springing to the right one: half width r, springing s, rise v; pointed if k
-const archLine = (x, r, s, v, k, n = 6) => {
-  const o = [];
-  if (!k) { for (let i = 0; i <= 2 * n; i++) { const a = PI - i / (2 * n) * PI; o.push([x + Math.cos(a) * r, s + Math.sin(a) * v]); } return o; }
-  const q = (a, b, c, t) => [(1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * b[0] + t * t * c[0], (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * b[1] + t * t * c[1]];
-  for (let i = 0; i <= n; i++) o.push(q([x - r, s], [x - r, s + v * 0.68], [x, s + v], i / n));
-  for (let i = 1; i <= n; i++) o.push(q([x, s + v], [x + r, s + v * 0.68], [x + r, s], i / n));
-  return o;
-};
 // the inside face of an opening, running back from z0 to z1 along the line p (left to right over the top)
 const reveal = (M, p, z0, z1, c) => gridMesh('flat', [p.map(q => [q[0], q[1], z0]), p.map(q => [q[0], q[1], z1])], () => [0, 0], { flip: true, M, c, noao: true });
-// atlas regions: metres (x0.., y0.. up) drawn into the pixel rectangle px, py, pw, ph of a CW x CH canvas
-const reg = (x0, y0, x1, y1, px, py, pw, ph) => ({ x0, y0, w: x1 - x0, h: y1 - y0, px, py, pw, ph });
-// the outline p (region metres) as a one sided painted sheet at depth z of the frame M
-const sheet = (key, CW, CH, A, M, p, z) => part(key, new THREE.ShapeGeometry(shapeOf(p), 1), { M, p: [0, 0, z], uv: 'keep', uvk: [A.pw / (A.w * CW), A.ph / (A.h * CH)], uvo: [(A.px - A.x0 * A.pw / A.w) / CW, (CH - A.py - A.ph - A.y0 * A.ph / A.h) / CH], noao: true });
-// painter for one region
-function pen(g, A) {
-  const sx = A.pw / A.w, sy = A.ph / A.h, X = x => A.px + (x - A.x0) * sx, Y = y => A.py + A.ph - (y - A.y0) * sy;
-  const R = (a, y0, b, y1, c) => { g.fillStyle = c; g.fillRect(X(a), Y(y1), (b - a) * sx, (y1 - y0) * sy); };
-  const poly = (p, c) => { g.fillStyle = c; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); g.closePath(); g.fill(); };
-  const circ = (x, y, r, c, ry) => { g.fillStyle = c; g.beginPath(); g.ellipse(X(x), Y(y), r * sx, (ry || r) * sy, 0, 0, 2 * PI); g.fill(); };
-  const ring = (x, y, r, t, c) => { g.strokeStyle = c; g.lineWidth = Math.max(1, t * sx); g.beginPath(); g.ellipse(X(x), Y(y), r * sx, r * sy, 0, 0, 2 * PI); g.stroke(); };
-  const line = (a, y0, b, y1, t, c) => { g.strokeStyle = c; g.lineWidth = Math.max(1, t * sx); g.beginPath(); g.moveTo(X(a), Y(y0)); g.lineTo(X(b), Y(y1)); g.stroke(); };
-  const path = (p, t, c) => { for (let i = 1; i < p.length; i++) line(p[i - 1][0], p[i - 1][1], p[i][0], p[i][1], t, c); };
-  const arch = (x, y0, y1, ww, c, k) => { const r = ww / 2, v = k ? Math.min(y1 - y0, r * 1.35) : r; poly([[x - r, y0], ...archLine(x, r, y1 - v, v, k), [x + r, y0]], c); };
-  // a ledge: lit on top, shadow under it
-  const ledge = (a, y0, b, y1, c) => { R(a, y0, b, y1, c); R(a, y1 - Math.min(0.14, (y1 - y0) / 2), b, y1, 'rgba(255,240,215,0.35)'); R(a, y0 - 0.22, b, y0, 'rgba(45,28,15,0.38)'); };
-  // an upright strip with a lit and a shaded edge, optionally fluted
-  const strip = (a, y0, b, y1, c, flutes = 0) => { R(a, y0, b, y1, c); R(a, y0, a + 0.08, y1, 'rgba(255,240,215,0.32)'); R(b, y0, b + 0.13, y1, 'rgba(45,28,15,0.34)'); for (let i = 1; i <= flutes; i++) { const x = a + (b - a) * i / (flutes + 1); R(x - 0.04, y0 + 0.2, x + 0.03, y1 - 0.2, 'rgba(45,28,15,0.3)'); } };
-  // ashlar courses
-  const ashlar = (a, y0, b, y1, c, seed, course = 0.5, block = 1.1, k = 1) => {
-    R(a, y0, b, y1, c); const r = RNG(seed);
-    for (let y = y0; y < y1 - 0.01; y += course) {
-      let x = a - r() * block; const t = Math.min(y1, y + course);
-      while (x < b) { const bw = block * (0.7 + r() * 0.6), l = Math.max(a, x), q = Math.min(b, x + bw); if (q > l) { const v = r(); R(l, y, q, t, v < 0.5 ? `rgba(55,33,15,${v * 0.3 * k})` : `rgba(255,230,190,${(v - 0.5) * 0.28 * k})`); R(l, y, l + 0.05, t, `rgba(60,38,20,${0.28 * k})`); } x += bw; }
-      R(a, y, b, y + 0.05, `rgba(60,38,20,${0.32 * k})`);
-    }
-  };
-  return { g, A, X, Y, R, poly, circ, ring, line, path, arch, ledge, strip, ashlar };
-}
-// paints one region: clipped, with the base colour, the painter, then stains, streaks, foot grime and grain
-function region(g, A, base, seed, wear, fn) {
-  g.save(); g.beginPath(); g.rect(A.px, A.py, A.pw, A.ph); g.clip();
-  g.fillStyle = base; g.fillRect(A.px, A.py, A.pw, A.ph);
-  fn(pen(g, A));
-  const r = RNG(seed), { px, py, pw, ph } = A;
-  for (let i = 0; i < 7; i++) { const x = px + r() * pw, y = py + r() * ph, rad = (0.12 + r() * 0.22) * Math.max(pw, ph), c = r() < 0.6 ? '55,38,22' : '255,244,222', gr = g.createRadialGradient(x, y, 1, x, y, rad); gr.addColorStop(0, `rgba(${c},${wear * (0.6 + r() * 0.8)})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(px, py, pw, ph); }
-  for (let i = 0; i < pw / 7; i++) { const x = px + r() * pw, y = py + r() * ph * 0.8, len = ph * (0.06 + r() * 0.22), gr = g.createLinearGradient(0, y, 0, y + len); gr.addColorStop(0, `rgba(40,30,20,${wear * (0.5 + r())})`); gr.addColorStop(1, 'rgba(40,30,20,0)'); g.fillStyle = gr; g.fillRect(x, y, 1 + r() * 2.5, len); }
-  if (A.y0 <= 0.1) { const gb = g.createLinearGradient(0, py + ph, 0, py + ph * 0.86); gb.addColorStop(0, 'rgba(40,28,18,0.3)'); gb.addColorStop(1, 'rgba(40,28,18,0)'); g.fillStyle = gb; g.fillRect(px, py + ph * 0.86, pw, ph * 0.14); }
-  for (let i = 0; i < pw * ph / 60; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,250,235,0.08)' : 'rgba(50,40,28,0.1)'; g.fillRect(px + r() * pw, py + r() * ph, 1 + r() * 1.3, 1 + r() * 1.3); }
-  g.restore();
-}
 
 // =====================================================================================================
 // Chiesa Valdese

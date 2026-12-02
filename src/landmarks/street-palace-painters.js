@@ -1,22 +1,16 @@
+import { createFacadePainter } from '../architecture/facade-painter.js';
 import { PI, noiseDots, streaks, RNG } from '../lmc-kit.js';
 
 // The painted bays and the atlas weathering retain their original texture scale and seeds.
 function area(g, [px, py, pw, ph], L, H) {
-  const sx = pw / L, sy = ph / H, U = (u) => px + u * sx, V = (h) => py + ph - h * sy;
-  const R = (u0, h0, u1, h1, c) => { g.fillStyle = c; g.fillRect(U(u0), V(h1), (u1 - u0) * sx, (h1 - h0) * sy); };
-  const poly = (p, c) => { g.fillStyle = c; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(U(q[0]), V(q[1])) : g.moveTo(U(q[0]), V(q[1]))); g.closePath(); g.fill(); };
-  const arch = (u, h0, h1, w, c) => { const r = w / 2; g.fillStyle = c; g.beginPath(); g.moveTo(U(u - r), V(h0)); g.lineTo(U(u - r), V(h1 - r)); g.ellipse(U(u), V(h1 - r), r * sx, r * sy, 0, PI, 0); g.lineTo(U(u + r), V(h0)); g.fill(); };
-  const point = (u, h0, h1, w, c) => { const r = w / 2, s = h1 - w * 0.75; g.fillStyle = c; g.beginPath(); g.moveTo(U(u - r), V(h0)); g.lineTo(U(u - r), V(s)); g.quadraticCurveTo(U(u - r), V(h1 - r * 0.35), U(u), V(h1)); g.quadraticCurveTo(U(u + r), V(h1 - r * 0.35), U(u + r), V(s)); g.lineTo(U(u + r), V(h0)); g.fill(); };
-  const circ = (u, h, r, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(U(u), V(h), r * sx, r * sy, 0, 0, 2 * PI); g.fill(); };
-  const line = (u0, h0, u1, h1, t, c) => { g.strokeStyle = c; g.lineWidth = Math.max(1, t * sx); g.beginPath(); g.moveTo(U(u0), V(h0)); g.lineTo(U(u1), V(h1)); g.stroke(); };
-  const clip = (fn) => { g.save(); g.beginPath(); g.rect(px, py, pw, ph); g.clip(); fn(); g.restore(); };
-  // louvred shutters or a glazed window in the opening
+  const painter = createFacadePainter(g, pw, ph, L, H, { pixelsX: px, pixelsY: py, elliptical: true });
+  const { R, X: U, Y: V } = painter;
+  const point = (x, base, top, width, color) => painter.pointed(x, base, top, width, color, top - width * 0.75, top - width / 2 * 0.35);
   const shut = (u, h0, h1, w, c, dark = 'rgba(0,0,0,0.3)') => { R(u - w / 2, h0, u + w / 2, h1, c); for (let h = h0 + 0.12; h < h1; h += 0.17) R(u - w / 2, h, u + w / 2, h + 0.04, dark); R(u - 0.03, h0, u + 0.03, h1, dark); };
   const glass = (u, h0, h1, w, c = '#2e333a', bar = '#c9c2b0') => { R(u - w / 2, h0, u + w / 2, h1, c); R(u - w / 2, h0 + (h1 - h0) * 0.5, u + w / 2, h1, 'rgba(150,175,200,0.18)'); R(u - 0.03, h0, u + 0.03, h1, bar); R(u - w / 2, h0 + (h1 - h0) * 0.68, u + w / 2, h0 + (h1 - h0) * 0.68 + 0.05, bar); };
   const grille = (u, h0, h1, w) => { R(u - w / 2, h0, u + w / 2, h1, '#2a2420'); for (let k = u - w / 2 + 0.14; k < u + w / 2; k += 0.24) R(k, h0, k + 0.04, h1, '#6a5c4c'); for (let h = h0 + 0.2; h < h1; h += 0.28) R(u - w / 2, h, u + w / 2, h + 0.04, '#6a5c4c'); };
-  // horizontal grooves (rustication) with a few upright joints
   const courses = (u0, u1, h0, h1, step, c, hi, seed) => { const r = RNG(seed); for (let h = h0 + step; h < h1 - 0.1; h += step) { R(u0, h, u1, h + 0.06, c); R(u0, h + 0.06, u1, h + 0.1, hi); if (seed) for (let u = u0 + r() * 1.5; u < u1; u += 1.2 + r()) R(u, h - step + 0.1, u + 0.045, h, c); } };
-  return { sx, sy, U, V, R, poly, arch, point, circ, line, clip, shut, glass, grille, courses, L, H };
+  return { ...painter, point, shut, glass, grille, courses, L, H, U, V };
 }
 // stains, streaks and grain over the whole canvas
 function grime(g, w, h, seed, k = 1) {

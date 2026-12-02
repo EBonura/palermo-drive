@@ -1,14 +1,12 @@
-import { defMat, noiseDots, PI, RNG, streaks } from '../lmc-kit.js';
+import { createFacadePainter } from '../architecture/facade-painter.js';
+import { defMat, noiseDots, RNG, streaks } from '../lmc-kit.js';
 
 // canvas painter in metres
 function painter(g, w, h, FW, FH, x0 = -FW / 2) {
-  const sx = w / FW, sy = h / FH, X = x => (x - x0) * sx, Y = y => h - y * sy;
-  const R = (a, b, c, d, col) => { g.fillStyle = col; g.fillRect(X(a), Y(d), (c - a) * sx, (d - b) * sy); };
-  const poly = (p, col) => { g.fillStyle = col; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); g.closePath(); g.fill(); };
-  const line = (a, b, c, d, t, col) => { g.strokeStyle = col; g.lineWidth = Math.max(1, t * sx); g.beginPath(); g.moveTo(X(a), Y(b)); g.lineTo(X(c), Y(d)); g.stroke(); };
-  const arch = (x, y0, y1, ww, col) => { const r = ww / 2; g.fillStyle = col; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.ellipse(X(x), Y(y1 - r), r * sx, r * sy, 0, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const blob = (x, y, rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(X(x), Y(y), rx * sx, ry * sy, 0, 0, 2 * PI); g.fill(); };
-  return { R, poly, line, arch, blob, X, Y, sx, sy };
+  const painter = createFacadePainter(g, w, h, FW, FH, { originX: x0, elliptical: true });
+  const { ell } = painter;
+  const blob = painter.ell;
+  return { ...painter, blob };
 }
 const VW = 5.8, VH = 20.1, VOCH = '#caa674';
 function vicFront(g, w, h) {

@@ -30,6 +30,7 @@
 //  statue of the Madonna on a bracket with a marble plaque beside it, shop doors, rust red drain pipes, a lantern. Not verified: the part of the front south of the church door beyond the rhythm of the
 //  windows; the third row of windows is only partly in frame, so its size is estimated and the eaves height is the baked one; the side and back walls stay plain.
 import * as THREE from 'three';
+import { shapeFromOutline as shapeOf } from './architecture/facade-atlas.js';
 import { PI, bx, box, cyl, cone, sphere, extrude, prism, flatRoof, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, pyramid, paintAshlar, archShape, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
@@ -68,7 +69,6 @@ function wear(g, w, h, seed, n, foot = 0.14, a = 0.1) {
   streaks(g, w, h, n, seed + 3, a, h * 0.18, '60,46,32');
   if (foot > 0) { const gb = g.createLinearGradient(0, h, 0, h * (1 - foot)); gb.addColorStop(0, 'rgba(40,28,18,0.28)'); gb.addColorStop(1, 'rgba(40,28,18,0)'); g.fillStyle = gb; g.fillRect(0, h * (1 - foot), w, h * foot); }
 }
-const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
 const rect = (x0, y0, x1, y1) => shapeOf([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
 // a flat coloured solid from a 2D outline, in the frame M, from z0 to z1
 const slab = (M, p, z0, z1, c, key = 'flat') => extrude(key, shapeOf(p), z1 - z0, { M, p: [0, 0, z0], c, noao: true });

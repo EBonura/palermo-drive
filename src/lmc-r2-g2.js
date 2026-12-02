@@ -31,6 +31,7 @@
 //  towards the footpath), the other sides.
 // The Hotel La Torre package includes the Capo Mondello watchtower w285428887.
 import * as THREE from 'three';
+import { shapeFromOutline as shapeOf } from './architecture/facade-atlas.js';
 import { getLandmarkPackage, landmarkPackage } from './landmarks/package-builder.js';
 import { area, broken, defRubble, ragged } from './landmarks/ruined-masonry.js';
 import { PI, bx, box, cyl, sphere, lathe, extrude, prism, part, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, pairsOf, initShared, noiseDots, streaks, RNG } from './lmc-kit.js';
@@ -40,7 +41,6 @@ import { TREE_CLEAR } from './tree-clear.js';
 
 // ---- shared helpers
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
 // a flat face: the shape's own metres pick the part of a canvas that covers FW x FH metres, shifted right by u0 metres
 const face = (key, M, shape, z, FW, FH, u0 = FW / 2, o = {}) => part(key, new THREE.ShapeGeometry(shape, 6), { M: mul(M, tr(0, 0, z)), uv: 'keep', uvk: [1 / FW, 1 / FH], uvo: [u0 / FW, 0], noao: true, ...o });
 const ring = (cx, cz, r, n, a0 = 0) => Array.from({ length: n }, (_, i) => [cx + Math.cos(a0 + i / n * 2 * PI) * r, cz + Math.sin(a0 + i / n * 2 * PI) * r]);

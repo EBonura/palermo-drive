@@ -32,6 +32,7 @@
 //  a swelling iron balcony on two posts, pale green shutters, the court gate beside it; cream wings with green shutters; a round hall with a red and a green band, a shallow grey dome and a
 //  spire of discs. Not verified: the outer and north faces (the cream bay repeated), the arched windows round the front block (one is seen), the heights beyond those mapped.
 import * as THREE from 'three';
+import { shapeFromOutline as shapeOf } from './architecture/facade-atlas.js';
 import { PI, bx, box, cyl, sphere, extrude, prism, panel, part, obb, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, pairsOf, initShared, noiseDots, streaks, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 import { TREE_CLEAR } from './tree-clear.js';
@@ -39,7 +40,6 @@ import { TREE_CLEAR } from './tree-clear.js';
 // ---- shared helpers of this batch
 const r1 = (v) => Math.round(v * 10) / 10;
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
-const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
 // a flat coloured solid from a 2D outline in the frame M, from z0 to z1
 const slab = (M, p, z0, z1, c) => extrude('flat', shapeOf(p), z1 - z0, { M, p: [0, 0, z0], c, noao: true });
 const fb = (M, x0, x1, y0, y1, z0, z1, c) => bx('flat', M, x0, x1, y0, y1, z0, z1, { c, noao: true });

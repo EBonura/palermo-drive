@@ -1,3 +1,4 @@
+import { createFacadePainter } from './architecture/facade-painter.js';
 // City landmarks, batch N: Chiesa di Santa Venera (w279885668), Santa Maria dei Naufraghi (w232901239), Chiesa di Santa Rosalia (w278478111). Registered in src/landmarks-city.js.
 // Santa Lucia Vergine Maria (w82636565) is not in this batch: no photo of its exterior is on Wikimedia Commons or Wikipedia. It was built later, from photos found elsewhere, in src/lmc-batchR.js.
 // Each church has its own frame F: origin on the ground in the middle of the front, +z out of the front, local x along the front (to the right seen from outside). The front edge was chosen from the footprint and the streets.
@@ -23,22 +24,18 @@ function mkFrame(O, N) {
 }
 // painter tools for a front of FW x FH metres, x from -FW/2, y up from the ground
 function tools(g, w, h, FW, FH) {
-  const sx = w / FW, sy = h / FH, X = x => (x + FW / 2) * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const point = (x, y0, y1, ww, c) => { const r = ww / 2, ys = y1 - 1.3 * r; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(ys)); g.quadraticCurveTo(X(x - r), Y(ys + r * 1.05), X(x), Y(y1)); g.quadraticCurveTo(X(x + r), Y(ys + r * 1.05), X(x + r), Y(ys)); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const tri = (x0, x1, y, hh, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(X(x0), Y(y)); g.lineTo(X((x0 + x1) / 2), Y(y + hh)); g.lineTo(X(x1), Y(y)); g.fill(); };
+  const painter = createFacadePainter(g, w, h, FW, FH, { originX: -FW / 2 });
+  const { sy, Y } = painter;
+  const point = (x, base, top, width, color) => { const radius = width / 2, spring = top - 1.3 * radius; painter.pointed(x, base, top, width, color, spring, spring + radius * 1.05); };
   const foot = (hm, a) => { const gb = g.createLinearGradient(0, Y(0), 0, Y(hm)); gb.addColorStop(0, `rgba(40,28,18,${a})`); gb.addColorStop(1, 'rgba(40,28,18,0)'); g.fillStyle = gb; g.fillRect(0, Y(hm), w, hm * sy); };
   const under = (y, d, a) => { const gs = g.createLinearGradient(0, Y(y), 0, Y(y - d)); gs.addColorStop(0, `rgba(40,28,15,${a})`); gs.addColorStop(1, 'rgba(40,28,15,0)'); g.fillStyle = gs; g.fillRect(0, Y(y), w, d * sy); };
   const stains = (n, seed, col) => { const r = RNGs(seed); for (let i = 0; i < n; i++) { const cx = r() * w, cy = r() * h, rad = (0.08 + r() * 0.14) * Math.max(w, h), gr = g.createRadialGradient(cx, cy, 0, cx, cy, rad); gr.addColorStop(0, `rgba(${col},${0.08 + r() * 0.1})`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(cx - rad, cy - rad, 2 * rad, 2 * rad); } };
-  return { sx, sy, X, Y, R, arch, point, tri, foot, under, stains };
+  return { ...painter, point, foot, under, stains };
 }
 const RNGs = (seed) => { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
 // a bay of flank wall, 4.5 m wide and hm tall: ashlar or rubble in the church's colour, a pilaster half at each edge, a plinth, an optional window, a cornice, wear
 function paintBay(g, w, h, hm, o) {
-  const sx = w / 4.5, sy = h / hm, X = x => x * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
+  const { Y, sy, R, arch } = createFacadePainter(g, w, h, 4.5, hm);
   paintAshlar(g, w, h, 4.5, hm, o.course, o.block, o.base, o.joint, o.seed, o.jw || 1.2, o.vary || 0.07);
   noiseDots(g, w, h, w * h / 60, 2, o.seed + 3, ['rgba(120,85,45,0.1)', 'rgba(255,240,210,0.09)', 'rgba(60,40,25,0.08)']);
   if (o.stains) { for (let i = 0; i < 5; i++) { const cx = ((i * 0.37 + 0.1) % 1) * w, cy = ((i * 0.53 + 0.2) % 1) * h, gr = g.createRadialGradient(cx, cy, 0, cx, cy, 0.5 * w); gr.addColorStop(0, 'rgba(250,244,225,0.18)'); gr.addColorStop(1, 'rgba(250,244,225,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); } }

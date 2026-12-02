@@ -28,6 +28,7 @@
 //  a tall palm over it. Height from a single street frame, about 10 m (rough). Not verified: the garden inside, the east end of the north face, the tree positions. The Wikidata point of "Mura di Palermo" lies on
 //  the walls of the Palazzo Reale at Piazza Indipendenza, which the map data already draws; they are unchanged.
 import * as THREE from 'three';
+import { shapeFromOutline as shapeOf } from './architecture/facade-atlas.js';
 import { PI, bx, cyl, sphere, lathe, extrude, part, gridMesh, begin, end, mul, tr, rotY, frame, groundY, initShared, RNG } from './lmc-kit.js';
 import { TREE_CLEAR } from './tree-clear.js';
 import { landmarkPackage } from './landmarks/package-builder.js';
@@ -35,7 +36,6 @@ import { emitArchitecture } from './architecture/generators.js';
 import { landmarkPart, landmarkPartSink } from './architecture/landmark-parts.js';
 
 // ---- shared helpers
-const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
 // the outline of a thing standing before a frame, as wall segments in world metres
 const wallsOf = (M, L) => { const P = L.map(([x, z]) => new THREE.Vector3(x, 0, z).applyMatrix4(M)); return P.slice(1).map((b, i) => [P[i].x, P[i].z, b.x, b.z]); };
 const pathWalls = (P) => P.slice(1).map((b, i) => [P[i][0], P[i][1], b[0], b[1]]);

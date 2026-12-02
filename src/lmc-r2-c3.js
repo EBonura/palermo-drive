@@ -40,7 +40,27 @@
 //  railing along the street, the banner's lettering, the plain wall between the tower and the apses. Not verified: every other face (plain), the roofs. The Commons pictures titled with this palace's name that
 //  show a garden court belong to the monastery next door and were not used.
 import * as THREE from 'three';
+import {
+  facadeArchOutline as archLine, facadeRegion as reg, emitFacadeSheet as sheet,
+  rectangleOutline as rect, shapeFromOutline as shapeOf, createFacadeAtlas,
+} from './architecture/facade-atlas.js';
 import { PI, bx, box, cyl, cone, sphere, extrude, prism, part, panel, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, pairsOf, groundRange, gable, pyramid, rail, RNG } from './lmc-kit.js';
+
+const region = createFacadeAtlas({
+  ledgeDepth: 0.2, ledgeShadow: 'rgba(45,28,15,0.36)', stripEdge: 0.09,
+  jointWidth: 0.06, courseShade: 0.3, rainLength: 0.2,
+  dampScale: 0.88, dampHeight: 0.12, dampColor: 'rgba(40,28,18,0.24)',
+});
+
+function paintRegion(g, A, base, seed, wear, draw) {
+  region(g, A, base, seed, wear, painter => {
+    const { R, circ, poly } = painter;
+    const rubble = (a, y0, b, y1, seed, cols, n, r0 = 0.28) => { const r = RNG(seed); for (let i = 0; i < n; i++) circ(a + r() * (b - a), y0 + r() * (y1 - y0), r0 * (0.4 + r() * 0.8), cols[Math.floor(r() * cols.length)], r0 * (0.25 + r() * 0.5)); };
+    const patches = (a, y0, b, y1, seed, c, n, r0 = 1.2) => { const r = RNG(seed); for (let i = 0; i < n; i++) { const x = a + r() * (b - a), y = y0 + r() * (y1 - y0), rr = r0 * (0.3 + r()); const q = []; for (let k = 0; k < 9; k++) { const t = k / 9 * 2 * PI, s = rr * (0.5 + r() * 0.7); q.push([x + Math.cos(t) * s, y + Math.sin(t) * s * 0.8]); } poly(q, c); } };
+    const win = (x, y0, y1, ww, glass, frameC, bars) => { if (frameC) R(x - ww / 2 - 0.18, y0 - 0.18, x + ww / 2 + 0.18, y1 + 0.18, frameC); R(x - ww / 2, y0, x + ww / 2, y1, glass); R(x - ww / 2, y1 - 0.14, x + ww / 2, y1, 'rgba(0,0,0,0.35)'); if (bars) { for (let u = x - ww / 2 + ww / 4; u < x + ww / 2 - 0.05; u += ww / 4) R(u - 0.03, y0, u + 0.03, y1, bars); for (let v = y0 + 0.4; v < y1 - 0.1; v += 0.45) R(x - ww / 2, v - 0.03, x + ww / 2, v + 0.03, bars); } };
+    draw({ ...painter, rubble, patches, win });
+  });
+}
 
 // ---- shared helpers
 const B = (M, x0, x1, y0, y1, z0, z1, c, o) => bx('flat', M, x0, x1, y0, y1, z0, z1, { c, noao: true, ...o });
@@ -48,69 +68,11 @@ const B = (M, x0, x1, y0, y1, z0, z1, c, o) => bx('flat', M, x0, x1, y0, y1, z0,
 let SOLIDS = [];
 const body = (pts, y0, y1, c, roof = '#8a7e72') => { prism('flat', pts, y0, y1, { c }); prism('flat', pts, y1, y1 + 0.14, { c: roof, noao: true }); SOLIDS.push([pts.flat(), null, y1]); };
 const done = (name) => { const o = end(name); o.userData.solids = SOLIDS; SOLIDS = []; return o; };
-const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
-const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 // a frame in the middle of the wall from a (its left end seen from outside) to b, at height y, +z out of the wall
 function face(a, b, y) { const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return { M: frame((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, -dz / l, dx / l), l }; }
 const segs = (pts) => pts.map((a, i) => { const b = pts[(i + 1) % pts.length]; return [a[0], a[1], b[0], b[1]]; });
 const lowest = (pts) => groundRange(pts).lo - 1.2;
-// the line of an arch from the left springing to the right one: middle x, half width r, springing s, rise v; pointed if k
-function archLine(x, r, s, v, k, n = 6) {
-  const o = [];
-  if (!k) { for (let i = 0; i <= 2 * n; i++) { const a = PI - i / (2 * n) * PI; o.push([x + Math.cos(a) * r, s + Math.sin(a) * v]); } return o; }
-  const q = (a, b, c, t) => [(1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * b[0] + t * t * c[0], (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * b[1] + t * t * c[1]];
-  for (let i = 0; i <= n; i++) o.push(q([x - r, s], [x - r, s + v * 0.68], [x, s + v], i / n));
-  for (let i = 1; i <= n; i++) o.push(q([x, s + v], [x + r, s + v * 0.68], [x + r, s], i / n));
-  return o;
-}
-// atlas regions: metres (x0.., y0.. up) drawn into the pixel rectangle px, py, pw, ph of the canvas
-const reg = (x0, y0, x1, y1, px, py, pw, ph) => ({ x0, y0, w: x1 - x0, h: y1 - y0, px, py, pw, ph });
-// the outline p (region metres) as a one sided painted sheet at depth z of the frame M
-const sheet = (key, CW, CH, A, M, p, z = 0.05) => part(key, new THREE.ShapeGeometry(shapeOf(p), 1), { M, p: [0, 0, z], uv: 'keep', uvk: [A.pw / (A.w * CW), A.ph / (A.h * CH)], uvo: [(A.px - A.x0 * A.pw / A.w) / CW, (CH - A.py - A.ph - A.y0 * A.ph / A.h) / CH], noao: true });
 const full = (A) => rect(A.x0, A.y0, A.x0 + A.w, A.y0 + A.h);
-// painter for one region
-function pen(g, A) {
-  const sx = A.pw / A.w, sy = A.ph / A.h, X = x => A.px + (x - A.x0) * sx, Y = y => A.py + A.ph - (y - A.y0) * sy;
-  const R = (a, y0, b, y1, c) => { g.fillStyle = c; g.fillRect(X(a), Y(y1), (b - a) * sx, (y1 - y0) * sy); };
-  const poly = (p, c) => { g.fillStyle = c; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); g.closePath(); g.fill(); };
-  const circ = (x, y, r, c, ry) => { g.fillStyle = c; g.beginPath(); g.ellipse(X(x), Y(y), r * sx, (ry || r) * sy, 0, 0, 2 * PI); g.fill(); };
-  const ring = (x, y, r, t, c) => { g.strokeStyle = c; g.lineWidth = Math.max(1, t * sx); g.beginPath(); g.ellipse(X(x), Y(y), r * sx, r * sy, 0, 0, 2 * PI); g.stroke(); };
-  const line = (a, y0, b, y1, t, c) => { g.strokeStyle = c; g.lineWidth = Math.max(1, t * sx); g.beginPath(); g.moveTo(X(a), Y(y0)); g.lineTo(X(b), Y(y1)); g.stroke(); };
-  const path = (p, t, c) => { for (let i = 1; i < p.length; i++) line(p[i - 1][0], p[i - 1][1], p[i][0], p[i][1], t, c); };
-  const arch = (x, y0, y1, ww, c, k) => { const r = ww / 2, v = k ? Math.min(y1 - y0, r * 1.35) : r; poly([[x - r, y0], ...archLine(x, r, y1 - v, v, k), [x + r, y0]], c); };
-  // a ledge: lit on top, shadow under it
-  const ledge = (a, y0, b, y1, c) => { R(a, y0, b, y1, c); R(a, y1 - Math.min(0.14, (y1 - y0) / 2), b, y1, 'rgba(255,240,215,0.35)'); R(a, y0 - 0.2, b, y0, 'rgba(45,28,15,0.36)'); };
-  // an upright strip with a lit and a shaded edge
-  const strip = (a, y0, b, y1, c) => { R(a, y0, b, y1, c); R(a, y0, a + 0.09, y1, 'rgba(255,240,215,0.32)'); R(b, y0, b + 0.13, y1, 'rgba(45,28,15,0.34)'); };
-  // ashlar courses
-  const ashlar = (a, y0, b, y1, c, seed, course = 0.5, block = 1.1, k = 1) => {
-    R(a, y0, b, y1, c); const r = RNG(seed);
-    for (let y = y0; y < y1 - 0.01; y += course) {
-      let x = a - r() * block; const t = Math.min(y1, y + course);
-      while (x < b) { const bw = block * (0.7 + r() * 0.6), l = Math.max(a, x), q = Math.min(b, x + bw); if (q > l) { const v = r(); R(l, y, q, t, v < 0.5 ? `rgba(55,33,15,${v * 0.3 * k})` : `rgba(255,230,190,${(v - 0.5) * 0.28 * k})`); R(l, y, l + 0.06, t, `rgba(60,38,20,${0.28 * k})`); } x += bw; }
-      R(a, y, b, y + 0.06, `rgba(60,38,20,${0.3 * k})`);
-    }
-  };
-  // rubble: small stones of mixed colour
-  const rubble = (a, y0, b, y1, seed, cols, n, r0 = 0.28) => { const r = RNG(seed); for (let i = 0; i < n; i++) circ(a + r() * (b - a), y0 + r() * (y1 - y0), r0 * (0.4 + r() * 0.8), cols[Math.floor(r() * cols.length)], r0 * (0.25 + r() * 0.5)); };
-  // patches of bare or damp plaster
-  const patches = (a, y0, b, y1, seed, c, n, r0 = 1.2) => { const r = RNG(seed); for (let i = 0; i < n; i++) { const x = a + r() * (b - a), y = y0 + r() * (y1 - y0), rr = r0 * (0.3 + r()); const q = []; for (let k = 0; k < 9; k++) { const t = k / 9 * 2 * PI, s = rr * (0.5 + r() * 0.7); q.push([x + Math.cos(t) * s, y + Math.sin(t) * s * 0.8]); } poly(q, c); } };
-  // a rectangular window in a frame, with a grille or glazing bars
-  const win = (x, y0, y1, ww, glass, frameC, bars) => { if (frameC) R(x - ww / 2 - 0.18, y0 - 0.18, x + ww / 2 + 0.18, y1 + 0.18, frameC); R(x - ww / 2, y0, x + ww / 2, y1, glass); R(x - ww / 2, y1 - 0.14, x + ww / 2, y1, 'rgba(0,0,0,0.35)'); if (bars) { for (let u = x - ww / 2 + ww / 4; u < x + ww / 2 - 0.05; u += ww / 4) R(u - 0.03, y0, u + 0.03, y1, bars); for (let v = y0 + 0.4; v < y1 - 0.1; v += 0.45) R(x - ww / 2, v - 0.03, x + ww / 2, v + 0.03, bars); } };
-  return { g, A, X, Y, R, poly, circ, ring, line, path, arch, ledge, strip, ashlar, rubble, patches, win };
-}
-// paints one region: clipped, with the base colour, the painter, then stains, streaks, foot grime and grain
-function region(g, A, base, seed, wear, fn) {
-  g.save(); g.beginPath(); g.rect(A.px, A.py, A.pw, A.ph); g.clip();
-  g.fillStyle = base; g.fillRect(A.px, A.py, A.pw, A.ph);
-  fn(pen(g, A));
-  const r = RNG(seed), { px, py, pw, ph } = A;
-  for (let i = 0; i < 7; i++) { const x = px + r() * pw, y = py + r() * ph, rad = (0.12 + r() * 0.22) * Math.max(pw, ph), c = r() < 0.6 ? '55,38,22' : '255,244,222', gr = g.createRadialGradient(x, y, 1, x, y, rad); gr.addColorStop(0, `rgba(${c},${wear * (0.6 + r() * 0.8)})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(px, py, pw, ph); }
-  for (let i = 0; i < pw / 7; i++) { const x = px + r() * pw, y = py + r() * ph * 0.8, len = ph * (0.06 + r() * 0.2), gr = g.createLinearGradient(0, y, 0, y + len); gr.addColorStop(0, `rgba(40,30,20,${wear * (0.5 + r())})`); gr.addColorStop(1, 'rgba(40,30,20,0)'); g.fillStyle = gr; g.fillRect(x, y, 1 + r() * 2.5, len); }
-  const gb = g.createLinearGradient(0, py + ph, 0, py + ph * 0.88); gb.addColorStop(0, 'rgba(40,28,18,0.24)'); gb.addColorStop(1, 'rgba(40,28,18,0)'); g.fillStyle = gb; g.fillRect(px, py + ph * 0.88, pw, ph * 0.12);
-  for (let i = 0; i < pw * ph / 60; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,250,235,0.08)' : 'rgba(50,40,28,0.1)'; g.fillRect(px + r() * pw, py + r() * ph, 1 + r() * 1.3, 1 + r() * 1.3); }
-  g.restore();
-}
 const cross = (M, x, y, z, h, c = '#4a4036', t = 0.09) => { B(M, x - t / 2, x + t / 2, y, y + h, z - t / 2, z + t / 2, c); B(M, x - h * 0.28, x + h * 0.28, y + h * 0.62, y + h * 0.62 + t, z - t / 2, z + t / 2, c); };
 
 // =====================================================================================================
@@ -119,7 +81,7 @@ const cross = (M, x, y, z, h, c = '#4a4036', t = 0.09) => { B(M, x - t / 2, x + 
 const AM_P = [[-5449.4, 7810.2], [-5454.3, 7836.6], [-5456.0, 7844.5], [-5460.8, 7843.6], [-5465.8, 7842.7], [-5465.5, 7841.0], [-5464.9, 7838.1], [-5463.9, 7832.8], [-5461.9, 7822.4], [-5460.5, 7814.8], [-5460.0, 7812.4], [-5459.3, 7808.4]];
 const amF = reg(-5, -2.4, 5, 13.2, 0, 0, 160, 256), amB = reg(-5, -2.4, 5, 17, 160, 0, 96, 256);
 function amTex(g) {
-  region(g, amF, '#e3d5c0', 31001, 0.07, (p) => {
+  paintRegion(g, amF, '#e3d5c0', 31001, 0.07, (p) => {
     const { R, circ, ring, poly, arch, ledge, strip, line } = p, OR = '#c48a60';
     R(-5, -2.4, 5, 0.5, '#aaa092');
     for (const s of [-1, 1]) strip(s * 4.55 - 0.42, 0.5, s * 4.55 + 0.42, 11.8, OR);
@@ -135,7 +97,7 @@ function amTex(g) {
     for (const s of [-1, 1]) for (let y = 0.8; y < 3.4; y += 0.65) { R(s * 0.56 - 0.38, y, s * 0.56 + 0.38, y + 0.5, '#4e7d66'); circ(s * 0.56, y + 0.25, 0.14, '#2f5444'); }
     for (let k = 0; k < 7; k++) { const a = PI * (k + 1) / 8; line(0, 3.75, Math.cos(a) * 1.05, 3.75 + Math.sin(a) * 1.05, 0.05, '#1f352c'); }
   });
-  region(g, amB, '#eadcc8', 31002, 0.09, (p) => {
+  paintRegion(g, amB, '#eadcc8', 31002, 0.09, (p) => {
     const { R, circ, ring, ledge, line, patches } = p;
     patches(-5, 0, 5, 7, 31003, 'rgba(150,120,90,0.12)', 12, 1.0);
     ledge(-5, 16.4, 5, 16.85, '#e2c2a4'); ledge(-5, 13.2, 5, 13.45, '#d9c4aa');
@@ -190,7 +152,7 @@ const SM_L = 11.55, smN = reg(-5.8, -2.0, 5.8, 9.0, 0, 0, 256, 224);
 const SM_LOBES = [[-3.85, 8.55], [0, 8.9], [3.85, 8.55]];   // middle and crown of each rounded gable
 const smTop = () => { const p = []; for (const [x, top] of SM_LOBES) p.push(...archLine(x, 1.9, 7.25, top - 7.25, 0, 5)); return p; };
 function smTex(g) {
-  region(g, smN, '#c3b6a1', 31101, 0.13, (p) => {
+  paintRegion(g, smN, '#c3b6a1', 31101, 0.13, (p) => {
     const { R, circ, arch, ledge, patches, line, path } = p;
     patches(-5.8, -1, 5.8, 8.5, 31102, 'rgba(235,222,200,0.28)', 22, 0.9); patches(-5.8, -1, 5.8, 6, 31103, 'rgba(90,74,55,0.16)', 18, 0.7);
     for (const x of [-3.85, 0, 3.85]) { arch(x, 5.85, 7.4, 0.82, '#8d7c64'); arch(x + 0.08, 5.92, 7.3, 0.55, '#e6e2d6'); for (let y = 6.0; y < 7.2; y += 0.17) for (let u = -0.14; u < 0.3; u += 0.17) circ(x + u, y, 0.045, '#4c4438'); }
@@ -235,7 +197,7 @@ const clF = reg(-8.86, -5.0, 8.86, 17.4, 0, 0, 192, 256), clS = reg(-12.36, -8.0
 const CL_W = '#ece5d4', CL_C = '#e2d3b2', CL_ST = '#b0a591';
 const clFrontOutline = (y0) => { const p = [[-8.86, y0], [8.86, y0], [8.86, 13.2]]; p.push([8.1, 13.2], [6.7, 13.45], [5.9, 14.1], [5.65, 15.0], [5.2, 15.0], [0, 17.35], [-5.2, 15.0], [-5.65, 15.0], [-5.9, 14.1], [-6.7, 13.45], [-8.1, 13.2], [-8.86, 13.2]); return p; };
 function clTex(g) {
-  region(g, clF, CL_W, 31201, 0.05, (p) => {
+  paintRegion(g, clF, CL_W, 31201, 0.05, (p) => {
     const { R, circ, ring, poly, arch, ledge, strip, line, path } = p;
     R(-8.86, -5, 8.86, 0, CL_ST); for (let y = -4.4; y < 0; y += 0.8) R(-8.86, y, 8.86, y + 0.06, 'rgba(70,55,40,0.25)');
     for (const s of [-1, 1]) { strip(s * 8.3 - 0.45, 0, s * 8.3 + 0.45, 13.2, CL_C); strip(s * 5.0 - 0.4, 0, s * 5.0 + 0.4, 15, CL_C); }
@@ -247,7 +209,7 @@ function clTex(g) {
     ledge(-2.5, 5.3, 2.5, 5.75, '#cbc1ae'); R(-0.6, 5.8, 0.6, 6.7, '#c4baa8'); circ(0, 6.25, 0.3, '#a2978a');
     R(-1.45, 0, 1.45, 4.95, '#cdc3b0'); R(-1.15, 0, 1.15, 4.55, '#3d5a4a'); R(-0.04, 0, 0.04, 4.55, '#1c2c24'); for (const s of [-1, 1]) for (let y = 0.3; y < 4.1; y += 0.85) R(s * 0.58 - 0.38, y, s * 0.58 + 0.38, y + 0.65, '#4a6c5a');
   });
-  region(g, clS, CL_W, 31202, 0.1, (p) => {
+  paintRegion(g, clS, CL_W, 31202, 0.1, (p) => {
     const { R, circ, arch, ledge, strip, win, poly, line } = p, X = u => u - 12.36;
     // the stone base with the balustrade of the terrace
     R(-12.36, -8, 12.36, 0, CL_ST); for (let y = -7.4; y < -1.5; y += 0.75) R(-12.36, y, 12.36, y + 0.07, 'rgba(70,55,40,0.28)');
@@ -260,7 +222,7 @@ function clTex(g) {
     win(X(23.4), 5.5, 7.6, 0.7, '#4a4038', '#d6c6a4', '#8a8070');
     ledge(-12.36, 12.2, 12.36, 12.55, CL_C); R(-12.36, 12.55, 12.36, 13.2, '#e6dcc4');
   });
-  region(g, clT, '#dbc0aa', 31203, 0.09, (p) => {
+  paintRegion(g, clT, '#dbc0aa', 31203, 0.09, (p) => {
     const { R, arch, ledge, win, strip } = p;
     for (const s of [-1, 1]) strip(s * 2.15 - 0.35, 6, s * 2.15 + 0.35, 20.4, '#e4d2bc');
     arch(0, 16.2, 18.8, 1.7, '#ead9c4'); arch(0, 16.3, 18.6, 1.25, '#2e2824'); R(-0.5, 16.3, 0.5, 17.3, '#463a30');
@@ -314,7 +276,7 @@ const BD_TUFA = '#bc8c62', BD_OCH = '#dcb785', BD_PALE = '#e9e3d0', BD_SEAM = -7
 const BD_ARCH = [[-3.35, 0.98, 4.55, 1.6], [0.0, 1.3, 4.9, 1.85], [3.45, 0.98, 4.55, 1.6]];   // the porch: middle, half width, springing, rise
 const bdGable = [[-4.75, 8.4], [4.75, 8.4], [4.75, 10.9], [0, 14.0], [-4.75, 10.9]];
 function bdTex(g) {
-  region(g, bdN, BD_PALE, 31301, 0.07, (p) => {
+  paintRegion(g, bdN, BD_PALE, 31301, 0.07, (p) => {
     const { R, arch, win, ledge, ashlar, circ, path, poly } = p, FR = '#cfb27e', GL = '#4a2f2a';
     const w = (x, y, ww, hh, bars) => win(x, y, y + hh, ww, '#33302e', FR, bars || '#7a4538');
     const door = (x, y1, ww) => { arch(x, 0, y1 + 0.25, ww + 0.55, FR); arch(x, 0, y1, ww, GL); R(x - 0.03, 0, x + 0.03, y1 - 0.4, '#24140e'); };
@@ -333,7 +295,7 @@ function bdTex(g) {
     for (const x of [8.4, 11.2, 14.0, 16.8, 19.6, 22.3]) { w(x, 8.7, 0.95, 1.35); w(x, 5.2, 0.95, 1.45); w(x, 1.35, 1.15, 1.8, '#2a2624'); }
     R(-24.1, -0.2, 24.1, 0.45, '#c9c0aa');
   });
-  region(g, bdO, BD_OCH, 31303, 0.07, (p) => {
+  paintRegion(g, bdO, BD_OCH, 31303, 0.07, (p) => {
     const { R, circ, ring, poly, arch, ledge, strip, ashlar, patches, line } = p, LT = '#e8cb9c';
     ashlar(-4.65, -0.6, -3.75, 4.0, '#b99768', 31304, 0.22, 0.3, 1.4); ashlar(3.75, -0.6, 4.65, 4.0, '#b99768', 31305, 0.22, 0.3, 1.4);
     for (const s of [-1, 1]) strip(s * 3.95 - 0.55, 4.0, s * 3.95 + 0.55, 12.0, LT);
@@ -345,7 +307,7 @@ function bdTex(g) {
     arch(0, 3.0, 4.45, 1.9, '#d8cdb2'); arch(0, 3.15, 4.3, 1.6, '#7f9aae'); circ(-0.2, 3.55, 0.28, '#b08060'); circ(0.3, 3.45, 0.22, '#d8c080');
     R(-1.3, -0.1, 1.3, 3.0, '#e6dfd0'); ledge(-1.45, 2.75, 1.45, 3.02, '#e9e2d2'); R(-0.85, -0.1, 0.85, 2.5, '#6a2a1e'); R(-0.03, -0.1, 0.03, 2.5, '#30120a'); for (const s of [-1, 1]) for (let y = 0.2; y < 2.2; y += 0.65) R(s * 0.42 - 0.27, y, s * 0.42 + 0.27, y + 0.46, '#7e3828');
   });
-  region(g, bdC, BD_TUFA, 31306, 0.13, (p) => {
+  paintRegion(g, bdC, BD_TUFA, 31306, 0.13, (p) => {
     const { R, circ, path, poly, ashlar, patches, arch } = p;
     patches(-5.65, 0, 5.65, 9, 31307, 'rgba(230,205,170,0.3)', 34, 0.6); patches(-5.65, 0, 5.65, 9, 31308, 'rgba(120,70,35,0.22)', 30, 0.8); patches(-5.65, -1, 5.65, 2.2, 31309, 'rgba(40,32,26,0.32)', 16, 0.7);
     R(4.6, 0, 5.2, 5.5, 'rgba(50,38,28,0.3)');
@@ -354,7 +316,7 @@ function bdTex(g) {
     poly([[0, 6.75], [0.75, 7.45], [0, 8.15], [-0.75, 7.45]], '#ded4c2'); poly([[0, 7.0], [0.42, 7.45], [0, 7.95], [-0.42, 7.45]], '#b4a890'); circ(0, 7.45, 0.18, '#d8cebb');
     R(-5.65, 8.55, 5.65, 8.8, '#d1ae80'); R(-5.65, 8.4, 5.65, 8.55, 'rgba(70,40,20,0.35)');
   });
-  region(g, bdG, '#b98b63', 31310, 0.13, (p) => {
+  paintRegion(g, bdG, '#b98b63', 31310, 0.13, (p) => {
     const { R, circ, line, path, arch, patches, strip } = p;
     patches(-4.8, 8.4, 4.8, 14.2, 31311, 'rgba(228,205,172,0.32)', 24, 0.55); patches(-4.8, 8.4, 4.8, 14, 31312, 'rgba(110,66,36,0.2)', 14, 0.6); R(3.9, 8.4, 4.8, 11, 'rgba(60,45,32,0.3)');
     // the corbel course under the raking edges
@@ -365,7 +327,7 @@ function bdTex(g) {
     arch(0, 9.5, 12.0, 2.25, '#cfa874', 1); arch(0, 9.5, 11.8, 1.85, '#a87a50', 1); arch(0, 9.5, 11.55, 1.55, '#d2ac78', 1);
     for (const x of [-0.38, 0.38]) arch(x, 9.5, 10.95, 0.62, '#4a2a1c', 1); R(-0.07, 9.5, 0.07, 10.6, '#e4d6bc'); circ(0, 11.12, 0.17, '#8a5c3c');
   });
-  region(g, bdI, '#cbb59a', 31313, 0.08, (p) => {
+  paintRegion(g, bdI, '#cbb59a', 31313, 0.08, (p) => {
     const { R, arch, ledge } = p;
     for (const [x, r] of [[-3.35, 1.2], [0, 1.5], [3.45, 1.2]]) arch(x, -1, 6.9, r * 2, '#bda488', 1);
     R(-1.45, 0, 1.45, 4.5, '#8a4a30'); R(-1.15, 0, 1.15, 4.1, '#5e2e20'); R(-0.7, 0, 0.7, 3.2, '#1f1410'); ledge(-1.55, 4.4, 1.55, 4.7, '#9a5a3c'); R(-5.65, -1, 5.65, 0.05, '#8f8578');
@@ -466,7 +428,7 @@ function gsPortal(p, x, y0, w, apex, orders) {
   p.R(x - iw / 2, y0 + (apex - y0) * 0.5, x + iw / 2, y0 + (apex - y0) * 0.5 + 0.1, '#6a4630');
 }
 function gsTex(g) {
-  region(g, gsT, GS_PL, 31401, 0.12, (p) => {   // the tall block, towards the square
+  paintRegion(g, gsT, GS_PL, 31401, 0.12, (p) => {   // the tall block, towards the square
     const { R, arch, ashlar, ledge, circ, win, line } = p;
     gsStone(p, gsT, 31402);
     for (let y = -2.6, i = 0; y < 11.5; y += 0.42, i++) { const w = i % 2 ? 0.75 : 1.2; ashlar(-5.5, y, -5.5 + w, y + 0.4, '#a67e5c', 31403 + i, 0.4, 0.8); }
@@ -478,13 +440,13 @@ function gsTex(g) {
     for (let i = 0; i < 4; i++) R(-1.7 - (3 - i) * 0.25, -0.5 + i * 0.22, 1.7 + (3 - i) * 0.25, -0.3 + i * 0.22, '#a69a88');
     gsTiles(p, gsT, 12.1);
   });
-  region(g, gsS, GS_PL, 31411, 0.12, (p) => {
+  paintRegion(g, gsS, GS_PL, 31411, 0.12, (p) => {
     const { ashlar, win } = p;
     gsStone(p, gsS, 31412);
     for (let y = -2.6, i = 0; y < 11.5; y += 0.42, i++) { const w = i % 2 ? 0.65 : 1.05; ashlar(2.95 - w, y, 2.95, y + 0.4, '#a67e5c', 31413 + i, 0.4, 0.8); }
     p.circ(-0.4, 7.4, 0.5, '#b2906c'); p.circ(-0.4, 7.4, 0.3, '#3a2c22'); gsTiles(p, gsS, 12.1);
   });
-  region(g, gsC, '#d3bda2', 31421, 0.12, (p) => {   // the church wall with its gothic portal up the steps
+  paintRegion(g, gsC, '#d3bda2', 31421, 0.12, (p) => {   // the church wall with its gothic portal up the steps
     const { R, circ, arch, ledge, win, poly } = p;
     gsStone(p, gsC, 31422);
     for (let i = 0; i < 6; i++) { const w = 2.9 - i * 0.14; R(-w, -0.2 + i * 0.25, w, -0.2 + i * 0.25 + 0.17, '#a29888'); R(-w, -0.03 + i * 0.25, w, 0.05 + i * 0.25, '#665e54'); }
@@ -496,14 +458,14 @@ function gsTex(g) {
     for (const s of [-1, 1]) { R(s * 2.65 - 0.14, 4.4, s * 2.65 + 0.14, 5.05, '#2e2a26'); }
     gsTiles(p, gsC, 10.2);
   });
-  region(g, gsW, '#a8947c', 31431, 0.15, (p) => {   // the darker wall with the second doorway
+  paintRegion(g, gsW, '#a8947c', 31431, 0.15, (p) => {   // the darker wall with the second doorway
     const { R, ledge, rubble } = p;
     gsStone(p, gsW, 31432, ['rgba(70,56,44,0.4)', 'rgba(190,170,145,0.35)', 'rgba(60,48,38,0.35)']);
     gsPortal(p, 0, 0.7, 2.9, 4.5, 3); R(-1.9, -0.1, 1.9, 0.7, '#8f8576'); R(-1.9, 0.62, 1.9, 0.72, '#b4aa98');
     for (const x of [-3.0, 2.9]) { R(x - 0.5, 1.4, x + 0.5, 2.6, '#cfc8ba'); p.circ(x, 3.3, 0.45, '#d4ccbc'); }
     ledge(-4.43, 6.15, 4.43, 6.5, '#b8a48a');
   });
-  region(g, gsH, '#c49a66', 31441, 0.13, (p) => {   // the small chapel with its gable
+  paintRegion(g, gsH, '#c49a66', 31441, 0.13, (p) => {   // the small chapel with its gable
     const { R, poly, line, strip, ledge, arch } = p;
     gsStone(p, gsH, 31442);
     R(-2.6, -0.2, 2.6, 4.9, '#c79c68'); for (const s of [-1, 1]) strip(s * 2.15 - 0.28, -0.2, s * 2.15 + 0.28, 4.7, '#d4ac76');
@@ -511,7 +473,7 @@ function gsTex(g) {
     R(-1.4, -0.2, 1.4, 3.8, '#d6ae78'); R(-1.0, -0.2, 1.0, 3.4, '#4a2c1c'); R(-0.03, -0.2, 0.03, 3.4, '#1e100a'); ledge(-1.5, 3.55, 1.5, 3.85, '#dfbc8a');
     gsTiles(p, reg(-5.76, 0, -2.75, 1, gsH.px, gsH.py, 1, 1), 5.0);
   });
-  region(g, gsK, '#cdb298', 31451, 0.14, (p) => {   // the convent wing
+  paintRegion(g, gsK, '#cdb298', 31451, 0.14, (p) => {   // the convent wing
     const { R, win, patches } = p;
     gsStone(p, gsK, 31452); patches(-4.6, -1, 4.6, 5, 31453, 'rgba(120,90,70,0.2)', 14, 1.2);
     for (const [x, y, w, h] of [[-2.4, 6.4, 0.9, 1.35], [0.7, 6.3, 0.8, 1.1], [2.8, 4.2, 0.9, 1.2], [-1.0, 3.6, 0.6, 0.7]]) win(x, y, y + h, w, '#3c322a', '#d8c6ac', '#6e5c4a');
@@ -667,7 +629,7 @@ function muGround() {   // the balcony level and the ground at each of the nine 
 }
 function muTex(g) {
   const { rel } = muGround();
-  region(g, muF, MU_OCH, 31601, 0.06, (p) => {
+  paintRegion(g, muF, MU_OCH, 31601, 0.06, (p) => {
     const { R, circ, ring, poly, arch, ledge, strip, line, ashlar } = p, SHUT = '#5e3b30';
     const shutters = (x, y0, y1, w) => { R(x - w / 2, y0, x + w / 2, y1, SHUT); R(x - 0.03, y0, x + 0.03, y1, '#2e1c16'); for (let y = y0 + 0.2; y < y1; y += 0.3) R(x - w / 2 + 0.08, y, x + w / 2 - 0.08, y + 0.09, '#744c3e'); };
     for (let i = 0; i < 9; i++) {
@@ -735,7 +697,7 @@ function paStone(p, A, seed) {
   for (const s of [-1, 1]) for (let y = A.y0, i = 0; y < A.y0 + A.h; y += 0.5, i++) { const w = i % 2 ? 0.6 : 1.0; p.ashlar(s > 0 ? A.x0 + A.w - w : A.x0, y, s > 0 ? A.x0 + A.w : A.x0 + w, y + 0.47, '#bda98a', seed + 3 + i, 0.47, 0.8); }
 }
 function paTex(g) {
-  region(g, paG, '#e6e2da', 31701, 0.06, (p) => {   // the white gateway
+  paintRegion(g, paG, '#e6e2da', 31701, 0.06, (p) => {   // the white gateway
     const { R, circ, ring, poly, arch, ledge, strip, line, ashlar } = p, SAL = '#ddac8c';
     R(-6.5, -4, 6.5, -0.2, '#a89c8a');
     for (const s of [-1, 1]) { strip(s * 2.9 - 0.68, -0.2, s * 2.9 + 0.68, 6.45, SAL); ledge(s * 2.9 - 0.85, 6.1, s * 2.9 + 0.85, 6.45, SAL); }
@@ -749,8 +711,8 @@ function paTex(g) {
     R(4.2, 3.45, 6.0, 4.05, '#d8d2c4'); for (let y = 3.55; y < 3.95; y += 0.15) R(4.35, y, 5.85, y + 0.04, '#8c8578');
     R(4.15, -0.2, 6.05, 3.35, '#d9d4c8'); arch(5.1, -0.2, 3.2, 1.55, '#33231a'); R(5.07, -0.2, 5.13, 2.7, '#160d08');
   });
-  region(g, paU, '#e4e2dc', 31702, 0.04, (p) => { const { win, ledge } = p; for (const y of [10.4, 6.8]) win(3.5, y, y + 2.1, 1.15, '#2c3a34', '#cfccc4', '#4c5a54'); ledge(1.4, 13.7, 5.6, 14.0, '#c9c6be'); });
-  region(g, paT, '#b2a288', 31705, 0.13, (p) => {   // the tower's north face
+  paintRegion(g, paU, '#e4e2dc', 31702, 0.04, (p) => { const { win, ledge } = p; for (const y of [10.4, 6.8]) win(3.5, y, y + 2.1, 1.15, '#2c3a34', '#cfccc4', '#4c5a54'); ledge(1.4, 13.7, 5.6, 14.0, '#c9c6be'); });
+  paintRegion(g, paT, '#b2a288', 31705, 0.13, (p) => {   // the tower's north face
     const { R, arch, win, ledge } = p;
     paStone(p, paT, 31706);
     arch(0.8, 13.6, 16.5, 1.9, '#cdbb9c'); arch(0.8, 13.75, 16.25, 1.35, '#241d18'); R(0.74, 13.75, 0.86, 15.6, '#8a7a62');
@@ -759,7 +721,7 @@ function paTex(g) {
     R(-2.9, 2.2, -0.3, 10.2, '#e9e4d8'); R(-2.75, 8.1, -0.45, 10.0, '#7c5a2c'); R(-2.1, 8.35, -1.1, 9.7, '#b4893c'); for (let y = 2.9; y < 7.6; y += 0.5) R(-2.55, y, -0.8, y + 0.12, y < 5.0 ? '#a03828' : '#58524a');
     ledge(-5.0, 11.9, 5.0, 12.12, '#c0ae90'); ledge(-5.0, 20.1, 5.0, 20.5, '#c8b696');
   });
-  region(g, paS, '#a8977d', 31703, 0.14, (p) => {   // the tower's east face: balcony door, barred windows, the diamond frieze
+  paintRegion(g, paS, '#a8977d', 31703, 0.14, (p) => {   // the tower's east face: balcony door, barred windows, the diamond frieze
     const { R, win, ledge, poly } = p;
     paStone(p, paS, 31704);
     R(0.2, 13.4, 1.7, 16.6, '#2b221b'); R(0.0, 16.6, 1.9, 16.85, '#c8b89c'); R(0.92, 13.4, 0.98, 16.6, '#6a5a48');

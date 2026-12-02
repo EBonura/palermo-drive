@@ -1,3 +1,4 @@
+import { createFacadePainter } from './architecture/facade-painter.js';
 // City landmarks, batch G: Oratorio del Rosario di Santa Cita, Oratori di Porto e Riporto, Madonna dei Rimedi, Chiesa e Collegio di Santa Maria della Sapienza (Palermo). Registered in src/landmarks-city.js.
 // Each replaces its OSM footprint (skipIds). Frame F per monument: origin on the ground in the middle of the front, +z out of the front, local x along the front. The real front was chosen from the footprint edge that faces the named street.
 // Reference photos (Wikimedia Commons, looked at, nothing copied):
@@ -35,13 +36,6 @@ function fitNave(loc, hwMax, minLen) {   // the widest straight box behind the f
   return null;
 }
 // a canvas toolbox in metres: x from the left edge, y up from the bottom
-function tools(g, w, h, mw, mh, x0 = 0) {
-  const sx = w / mw, sy = h / mh, X = x => (x - x0) * sx, Y = y => h - y * sy;
-  const R = (a, b, c, d, col) => { g.fillStyle = col; g.fillRect(X(a), Y(d), (c - a) * sx, (d - b) * sy); };
-  const arch = (x, y0, y1, ww, col) => { const r = ww / 2; g.fillStyle = col; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const tri = (a, c, y, hh, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(X(a), Y(y)); g.lineTo(X((a + c) / 2), Y(y + hh)); g.lineTo(X(c), Y(y)); g.fill(); };
-  return { sx, sy, X, Y, R, arch, tri };
-}
 // wear: mottled stains, rain streaks, soot under ledges, damp at the foot and patches where the plaster has fallen and the stone shows through
 function weather(g, w, h, T, seed, o = {}) {
   const r = RNG(seed), { sx, sy, X, Y } = T, mw = w / sx, mh = h / sy;
@@ -68,7 +62,7 @@ function weather(g, w, h, T, seed, o = {}) {
 }
 // side wall bay (4.5 m wide, hm high): plaster, plinth, a cornice, one arched window per row, worn
 function paintBay(g, w, h, hm, o) {
-  const T = tools(g, w, h, 4.5, hm), { R, arch } = T;
+  const T = createFacadePainter(g, w, h, 4.5, hm, { originX: 0 }), { R, arch } = T;
   g.fillStyle = o.base; g.fillRect(0, 0, w, h); noiseDots(g, w, h, w * h / 60, 2, o.seed, ['rgba(150,110,60,0.09)', 'rgba(255,245,215,0.08)']);
   R(0, 0, 4.5, 0.9, o.plinth); R(0, hm - 0.7, 4.5, hm, o.cornice); R(0, hm - 1.0, 4.5, hm - 0.7, 'rgba(50,30,15,0.30)');
   for (const y of o.rows) { arch(2.25, y, y + o.wh, 1.5, o.frame); arch(2.25, y + 0.2, y + o.wh - 0.15, 1.1, '#2b3238'); R(2.2, y + 0.2, 2.3, y + o.wh - 0.5, '#6b5a44'); R(0.8, y - 0.12, 3.7, y, o.frame); }
@@ -106,7 +100,7 @@ const RM = FP.osmW1185704646;
 const RFW = 21.1, RLOW = 8.6, RUPC = 15.0, RPED = 2.8, RFH = 19.2;
 const PINK = '#c4806a', PINKD = '#9f6552', PINKL = '#d99b86', WHT = '#ebe6de';
 function paintRimedi(g, w, h) {
-  const T = tools(g, w, h, RFW, RFH, -RFW / 2), { R, arch, tri, X, Y, sx, sy } = T;
+  const T = createFacadePainter(g, w, h, RFW, RFH, { originX: -RFW / 2 }), { R, arch, tri, X, Y, sx, sy } = T;
   g.fillStyle = WHT; g.fillRect(0, 0, w, h); noiseDots(g, w, h, w * h / 60, 2, 8101, ['rgba(120,130,150,0.07)', 'rgba(255,255,255,0.10)', 'rgba(150,120,90,0.06)']);
   const pil = (x, y0, y1, ww) => { R(x - ww / 2, y0, x + ww / 2, y1, PINK); R(x - ww / 2, y0, x - ww / 2 + 0.1, y1, 'rgba(255,225,205,0.4)'); R(x + ww / 2 - 0.14, y0, x + ww / 2, y1, 'rgba(70,30,20,0.32)'); R(x - ww / 2 - 0.12, y1 - 0.55, x + ww / 2 + 0.12, y1, PINKL); R(x - ww / 2 - 0.1, y0, x + ww / 2 + 0.1, y0 + 0.45, PINKL); for (let k = 0; k < 4; k++) R(x - ww / 2 + 0.05, y1 - 0.5, x + ww / 2 - 0.05, y1 - 0.5 + 0.05 + k * 0.0, 'rgba(70,30,20,0.0)'); };
   R(-RFW / 2, 0, RFW / 2, 1.0, PINKD); R(-RFW / 2, 1.0, RFW / 2, 1.15, PINKL);
@@ -173,7 +167,7 @@ const MADONNA_REMEDI = {
 const OR = FP.osmW143736591;
 const OFW = 13.1, OFH = 8.6, OSTN = '#c3a276', OSTD = '#a98a60', OPAN = '#cbbd9c';
 function paintOratorio(g, w, h) {
-  const T = tools(g, w, h, OFW, OFH, -OFW / 2), { R, arch, X, Y, sx, sy } = T;
+  const T = createFacadePainter(g, w, h, OFW, OFH, { originX: -OFW / 2 }), { R, arch, X, Y, sx, sy } = T;
   paintAshlar(g, w, h, OFW, OFH, 0.42, 1.1, OSTN, '#917852', 8201, 2, 0.08);
   // the plaster panel of the middle and right, over the stone
   R(-2.4, 5.6, 6.3, 8.0, OPAN); R(-6.55, 0, -2.7, 8.6, 'rgba(0,0,0,0)');
@@ -217,7 +211,7 @@ const ORATORIO_SANTA_CITA = {
 const PR = FP.osmW223122620;
 const PFW = 14.1, PFH = 9.2, PPL = '#d3bb8a', PST = '#bfa07a';
 function paintPorto(g, w, h) {
-  const T = tools(g, w, h, PFW, PFH, -PFW / 2), { R, arch, tri } = T;
+  const T = createFacadePainter(g, w, h, PFW, PFH, { originX: -PFW / 2 }), { R, arch, tri } = T;
   g.fillStyle = PPL; g.fillRect(0, 0, w, h); noiseDots(g, w, h, w * h / 60, 2, 8301, ['rgba(150,110,60,0.09)', 'rgba(255,245,215,0.08)']);
   R(-PFW / 2, 0, PFW / 2, 0.9, '#a98a62');
   for (const s of [-1, 1]) { R(s * 6.8 - 0.35, 0.9, s * 6.8 + 0.35, 7.4, PST); R(s * 2.9 - 0.3, 0.9, s * 2.9 + 0.3, 7.4, PST); arch(s * 4.85, 2.6, 6.0, 1.4, PST); arch(s * 4.85, 2.8, 5.8, 1.0, '#2b3238'); R(s * 4.85 - 0.8, 2.5, s * 4.85 + 0.8, 2.7, PST); }
@@ -241,7 +235,7 @@ const ORATORI_PORTO = {
 const SA = FP.osmR6201052Part0;
 const SH = 12.4, SW = 9, SPH = 10.2;
 function paintSapienzaFront(g, w, h) {
-  const T = tools(g, w, h, SW, SPH, -SW / 2), { R, arch, tri } = T, ST = '#c2a47a', STD = '#a6875f';
+  const T = createFacadePainter(g, w, h, SW, SPH, { originX: -SW / 2 }), { R, arch, tri } = T, ST = '#c2a47a', STD = '#a6875f';
   g.fillStyle = ST; g.fillRect(0, 0, w, h); noiseDots(g, w, h, w * h / 60, 2, 8401, ['rgba(150,110,60,0.10)', 'rgba(255,245,215,0.08)']);
   paintAshlar(g, w, h, SW, SPH, 0.4, 1.0, ST, '#8f7550', 8402, 1.5, 0.07);
   R(-1.6, 0.0, 1.6, 4.8, STD); R(-1.35, 0.0, 1.35, 4.6, ST); arch(0, 0.0, 4.0, 2.2, '#1e1612'); R(-1.9, 4.8, 1.9, 5.2, '#b6986c'); tri(-2.1, 2.1, 5.2, 0.9, STD);
