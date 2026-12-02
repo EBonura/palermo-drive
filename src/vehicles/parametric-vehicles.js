@@ -258,6 +258,48 @@ function createWheelArchFlare(archRadius, flareWidth, thickness = 0.045) {
   return geo;
 }
 
+/** A closed lower shell with actual wheel-well openings, instead of a solid box
+ * intersecting the tires. The section is extruded across the vehicle so that
+ * the openings also remain visible from beneath and through the wheel spokes.
+ */
+function createWheelWellHull(width, height, length, wheelbase, wheelRadius, groundClearance, taperFront, taperRear) {
+  const halfLength = length * 0.5;
+  const bottom = -height * 0.5;
+  const top = height * 0.5;
+  const wheelCenterY = wheelRadius - groundClearance - height * 0.5;
+  const wellRadius = wheelRadius + 0.045;
+  const bottomAngle = Math.asin(THREE.MathUtils.clamp((bottom - wheelCenterY) / wellRadius, -1, 1));
+  const shape = new THREE.Shape();
+  shape.moveTo(-halfLength, bottom);
+  for (const center of [-wheelbase * 0.5, wheelbase * 0.5]) {
+    for (let i = 0; i <= 12; i++) {
+      const angle = Math.PI - bottomAngle - (Math.PI - 2 * bottomAngle) * i / 12;
+      shape.lineTo(center + Math.cos(angle) * wellRadius, wheelCenterY + Math.sin(angle) * wellRadius);
+    }
+  }
+  shape.lineTo(halfLength, bottom);
+  shape.lineTo(halfLength, top - 0.03);
+  shape.lineTo(halfLength * 0.72, top);
+  shape.lineTo(-halfLength * 0.72, top - 0.03);
+  shape.lineTo(-halfLength, top - 0.08);
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false });
+  geo.translate(0, 0, -width * 0.5);
+  geo.rotateY(Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const heightFactor = THREE.MathUtils.clamp((y - bottom) / height, 0, 1);
+    const endFactor = Math.min(1, Math.abs(z) / halfLength);
+    const taper = z >= 0 ? taperFront : taperRear;
+    pos.setX(i, x * (1 - 0.06 * heightFactor) * (1 - taper * endFactor * endFactor));
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
 /**
  * Builds a parametric 3D wheel (contoured tire, recessed rim barrel, spokes/hubcap,
  * center hub, and optional brake disc + stationary caliper mount).
@@ -334,6 +376,35 @@ export function buildParametricWheel(rimProfileId = 'steel-standard', radius = 0
   capMesh.name = 'hubEmblem';
   capMesh.position.x = faceX + (side === 0 ? 0 : side * safeWidth * 0.12);
   spinGroup.add(capMesh);
+
+  // Lug bolts belong to the rotating hub, on the exposed side of the wheel.
+  if (side !== 0 && profile.style !== 'wire' && profile.style !== 'scooter') {
+    const boltRadius = Math.max(0.004, safeRadius * 0.018);
+    const boltGeo = new THREE.CylinderGeometry(boltRadius, boltRadius, safeWidth * 0.025, 6);
+    boltGeo.rotateZ(Math.PI / 2);
+    const boltTriangles = boltGeo.toNonIndexed();
+    const boltPositions = [];
+    const boltNormals = [];
+    for (let i = 0; i < 5; i++) {
+      const angle = i * Math.PI * 2 / 5;
+      const positions = boltTriangles.attributes.position;
+      const normals = boltTriangles.attributes.normal;
+      for (let j = 0; j < positions.count; j++) {
+        boltPositions.push(positions.getX(j) + faceX * 0.75 + side * safeWidth * 0.19,
+          positions.getY(j) + Math.cos(angle) * hubRadius * 0.76,
+          positions.getZ(j) + Math.sin(angle) * hubRadius * 0.76);
+        boltNormals.push(normals.getX(j), normals.getY(j), normals.getZ(j));
+      }
+    }
+    boltGeo.dispose();
+    boltTriangles.dispose();
+    const boltsGeo = new THREE.BufferGeometry();
+    boltsGeo.setAttribute('position', new THREE.Float32BufferAttribute(boltPositions, 3));
+    boltsGeo.setAttribute('normal', new THREE.Float32BufferAttribute(boltNormals, 3));
+    const bolts = new THREE.Mesh(boltsGeo, hubCapMat);
+    bolts.name = 'wheelBolts';
+    spinGroup.add(bolts);
+  }
 
   // 4. Parametric Spokes / Hubcap
   const spokeGroup = new THREE.Group();
@@ -650,21 +721,16 @@ export function buildParametricCar(familyId, appearance = {}) {
 
   // --- 1. MAIN BODY CHASSIS & GREENHOUSE ---
   const coreLength = length - 0.34;
-  const lowerHullGeo = createSculptedBox(width * 0.96, lowerH, coreLength, {
-    topScaleX: 0.94,
-    frontDropY: 0.08,
-    rearDropY: family.id === 'urban-coupe' ? 0.07 : 0.03,
-    frontTaperX: family.taperFront,
-    rearTaperX: family.taperRear,
-    crownY: 0.025,
-  });
+  const lowerHullGeo = createWheelWellHull(width * 0.96, lowerH, coreLength,
+    family.wheelbase, wheelR, gc, family.taperFront, family.taperRear);
   const lowerHull = new THREE.Mesh(lowerHullGeo, bodyMat);
   lowerHull.name = 'lowerHull';
   lowerHull.position.set(0, gc + lowerH * 0.5, 0);
   body.add(lowerHull);
 
   // Dark underbody floor pan
-  const underbodyGeo = new THREE.BoxGeometry(width * 0.82, 0.06, coreLength * 0.88);
+  const underbodyWidth = Math.min(width * 0.82, family.trackWidth - wheelW - 0.04);
+  const underbodyGeo = new THREE.BoxGeometry(underbodyWidth, 0.06, coreLength * 0.88);
   const underbody = new THREE.Mesh(underbodyGeo, trimMat);
   underbody.position.set(0, gc + 0.03, 0);
   body.add(underbody);
@@ -706,20 +772,30 @@ export function buildParametricCar(familyId, appearance = {}) {
   greenhouse.position.set(0, beltY + cabinH * 0.44, cabinCenterZ);
   body.add(greenhouse);
 
-  // A-pillars & C/D-pillars
-  const pillarGeo = new THREE.BoxGeometry(0.065, cabinH * 0.94, 0.075);
+  // Align each pillar with the corresponding greenhouse and roof corners.
+  // A fixed rotation leaves visible gaps when the cabin slope or length changes.
+  const roofLen = (cabinLen * cabinTopScaleZ - windshieldLean) * 0.98;
+  const roofW = width * 0.86 * cabinTopScaleX;
+  const roofCenterZ = cabinCenterZ - windshieldLean * 0.5;
+  const pillarGeo = new THREE.BoxGeometry(0.065, 1, 0.075);
+  const vertical = new THREE.Vector3(0, 1, 0);
+  const makePillar = (name, bottom, top) => {
+    const pillar = new THREE.Mesh(pillarGeo, bodyMat);
+    const span = new THREE.Vector3().subVectors(top, bottom);
+    pillar.name = name;
+    pillar.position.copy(bottom).add(top).multiplyScalar(0.5);
+    pillar.scale.y = span.length() + 0.06;
+    pillar.quaternion.setFromUnitVectors(vertical, span.normalize());
+    body.add(pillar);
+  };
   for (const sign of [1, -1]) {
-    const aPillar = new THREE.Mesh(pillarGeo, bodyMat);
-    aPillar.position.set(sign * (width * 0.41), beltY + cabinH * 0.45, cabinFrontZ - windshieldLean * 0.45);
-    aPillar.rotation.x = -Math.atan2(windshieldLean, cabinH);
-    aPillar.rotation.z = sign * 0.14;
-    body.add(aPillar);
-
-    const rearPillar = new THREE.Mesh(pillarGeo, bodyMat);
-    rearPillar.position.set(sign * (width * 0.41), beltY + cabinH * 0.45, cabinRearZ + 0.08);
-    rearPillar.rotation.x = family.id === 'delivery-minivan' ? 0.04 : 0.24;
-    rearPillar.rotation.z = sign * 0.12;
-    body.add(rearPillar);
+    const side = sign > 0 ? 'L' : 'R';
+    makePillar(`frontPillar_${side}`,
+      new THREE.Vector3(sign * width * 0.44, beltY, cabinFrontZ),
+      new THREE.Vector3(sign * roofW * 0.49, roofY - 0.04, roofCenterZ + roofLen * 0.49));
+    makePillar(`rearPillar_${side}`,
+      new THREE.Vector3(sign * width * 0.44, beltY, cabinRearZ),
+      new THREE.Vector3(sign * roofW * 0.49, roofY - 0.04, roofCenterZ - roofLen * 0.49));
   }
 
   // Delivery minivan sliding side door track & panel
@@ -865,9 +941,7 @@ export function buildParametricCar(familyId, appearance = {}) {
   }
 
   // --- 5. ROOF (independent roof panel + optional roof rails) ---
-  const roofLen = cabinLen * cabinTopScaleZ * 0.94;
-  const roofW = width * 0.86 * cabinTopScaleX;
-  roof.position.set(0, roofY - 0.04, cabinCenterZ - windshieldLean * 0.35);
+  roof.position.set(0, roofY - 0.04, roofCenterZ);
 
   const roofGeo = createSculptedBox(roofW, 0.07, roofLen, {
     topScaleX: 0.94,

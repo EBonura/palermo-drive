@@ -10,9 +10,9 @@ const { entries } = await import('../../src/engine/assets/compiled.js');
 const profiles = entries.find(({ definition }) => definition.id === 'traffic-car-bodies').definition.models;
 const moving = buildModels(), parked = buildParkedModels();
 const originalBounds = {
-  panda: [[-0.94, 0.022074936, -1.865], [0.94, 1.55, 1.865]],
-  punto: [[-0.965, 0.022836139, -2.07], [0.965, 1.48, 2.07]],
-  smart: [[-0.9, 0.020552525, -1.385], [0.9, 1.55, 1.385]],
+  panda: [[-0.94, 0, -1.865], [0.94, 1.55, 1.865]],
+  punto: [[-0.965, 0, -2.07], [0.965, 1.48, 2.07]],
+  smart: [[-0.9, 0, -1.385], [0.9, 1.55, 1.385]],
 };
 const color = hex => new THREE.Color(hex).toArray();
 const near = (a, b) => Math.abs(a - b) < 1e-6;
@@ -62,6 +62,17 @@ for (const name of ['panda', 'punto', 'smart']) {
       assert.equal(geometry.attributes.wheelPivot.itemSize, 4);
       assert.equal(geometry.attributes.wheelPivot.count, position.count);
       assert.ok(geometry.attributes.wheelPivot.array.some((value, i) => i % 4 === 2 && value === 1));
+      const pivot = geometry.attributes.wheelPivot;
+      const frontX = hw - 0.1, frontZ = f - body.wheelOverhang;
+      const tireVertices = [];
+      for (let i = 0; i < position.count; i++) {
+        if (near(pivot.getX(i), body.wheelRadius) && near(pivot.getY(i), frontZ) && near(pivot.getW(i), frontX)
+          && sameColor([colors.getX(i), colors.getY(i), colors.getZ(i)], wheelColors[0])) {
+          tireVertices.push([position.getX(i), position.getY(i)]);
+        }
+      }
+      assert.ok(tireVertices.some(([x, y]) => near(x, frontX + 0.076) && near(y, 0)), `${name} front tread touches ground`);
+      assert.ok(tireVertices.some(([x]) => near(x, frontX + 0.1)), `${name} front tire has an outer sidewall`);
     }
     assert.ok(position.count / 3 < 800, `${name} ${variant} triangle budget`);
     for (const value of [...position.array, ...normal.array, ...colors.array]) assert.ok(Number.isFinite(value));

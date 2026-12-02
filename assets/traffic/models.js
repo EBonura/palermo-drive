@@ -72,8 +72,27 @@ class MB {
 const TYRE = col('#151517'), HUB = col('#a7aaae'), DARK = col('#222326'), GLASS = col('#27343d'), WHITE = col('#ffffff'),
   LAMP = col('#f1eedd'), TAIL = col('#9a1b1b');
 
-function wheel(b, x, z, r, w, seg = 8) {
-  b.cyl(x, r, z, r, w, TYRE, 0, seg);
+function wheel(b, x, z, r, w, seg = 8, contoured = false) {
+  if (contoured) {
+    // A three-band tire gives the original cars a rounded shoulder while
+    // retaining a single merged, wheel-animated traffic geometry.  The tread
+    // radius compensates for the polygon's flat bottom so it meets the road.
+    const treadRadius = r / Math.cos(Math.PI / seg);
+    const rings = [[-0.5, 0.86], [-0.38, 1], [0.38, 1], [0.5, 0.86]].map(([axial, scale]) =>
+      Array.from({ length: seg }, (_, i) => {
+        const angle = i * Math.PI * 2 / seg + Math.PI / seg;
+        return [x + axial * w, r + Math.cos(angle) * treadRadius * scale, z + Math.sin(angle) * treadRadius * scale];
+      }));
+    const center = [x, r, z];
+    for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < seg; i++) {
+      const j = (i + 1) % seg;
+      b.face([rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]], center, TYRE, 0);
+    }
+    b.face(rings[0], center, TYRE, 0);
+    b.face(rings[rings.length - 1], center, TYRE, 0);
+  } else {
+    b.cyl(x, r, z, r, w, TYRE, 0, seg);
+  }
   if (b.flatHubs) { // parked hubs are outer discs
     const xo = x + Math.sign(x) * (w / 2 + 0.012), rr = r * 0.58, ring = [];
     for (let i = 0; i < seg; i++) { const a = (i / seg) * Math.PI * 2 + Math.PI / seg; ring.push([xo, r + Math.cos(a) * rr, z + Math.sin(a) * rr]); }
@@ -141,7 +160,7 @@ function hatch(body, flatHubs) {
   for (const s of [1, -1]) for (const z of [wz, -wz]) {
     const wx = s * (hw - 0.1);
     if (b.animateWheels) b.wheelPivot = [body.wheelRadius, z, z > 0 ? 1 : 0, wx];
-    wheel(b, wx, z, body.wheelRadius, wheelWidth);
+    wheel(b, wx, z, body.wheelRadius, wheelWidth, 8, true);
     b.wheelPivot = null;
   }
   if (body.doors) {

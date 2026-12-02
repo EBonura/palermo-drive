@@ -51,8 +51,8 @@ function bounds(g, min, max) {
   close(g.boundingBox.max.toArray(), max);
 }
 
-for (const [name, x, y, low, z] of [['panda', 0.94, 1.55, 0.022074936, 1.865], ['punto', 0.965, 1.48, 0.022836139, 2.07],
-  ['smart', 0.9, 1.55, 0.020552525, 1.385]]) {
+for (const [name, x, y, low, z] of [['panda', 0.94, 1.55, 0, 1.865], ['punto', 0.965, 1.48, 0, 2.07],
+  ['smart', 0.9, 1.55, 0, 1.385]]) {
   for (const g of [moving[name], parked[name]]) bounds(g, [-x, low, -z], [x, y, z]);
 }
 assert.equal(glass.attributes.position.count, 72);
@@ -102,7 +102,7 @@ assert.deepEqual(LIGHTBARS.polizia, LIGHTBARS.carab);
 close([LIGHTBARS.polizia.x, LIGHTBARS.polizia.y, LIGHTBARS.polizia.z], [0.32, 1.62, 0]);
 for (const [name, livery] of [['polizia', '1b3f94'], ['carab', 'b3202a']]) {
   const g = special[name];
-  bounds(g, [-1.01, 0.02359734, -2.29], [1.01, 1.6, 2.29]);
+  bounds(g, [-1.01, 0, -2.29], [1.01, 1.6, 2.29]);
   for (const s of [-1, 1]) {
     surface(g, [s * 2, 0.67, -0.45], [-s, 0, 0], livery);
     surface(g, [s * 2, 0.83, 0.28], [-s, 0, 0], '222326');

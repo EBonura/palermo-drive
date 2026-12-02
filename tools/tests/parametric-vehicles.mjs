@@ -117,6 +117,21 @@ for (const familyId of EXPECTED_FAMILIES) {
 
   // Validate bounding box
   car.root.updateMatrixWorld(true);
+  const roofBounds = new THREE.Box3().setFromObject(car.groups.roof.getObjectByName('roofPanel')).expandByScalar(0.06);
+  for (const end of ['front', 'rear']) for (const side of ['L', 'R']) {
+    const pillar = car.groups.body.getObjectByName(`${end}Pillar_${side}`);
+    assert.ok(pillar, `${familyId} missing ${end} ${side} pillar`);
+    const top = pillar.localToWorld(new THREE.Vector3(0, 0.5, 0));
+    assert.ok(roofBounds.containsPoint(top), `${familyId} ${end} ${side} pillar must meet the roof`);
+  }
+  const hull = car.groups.body.getObjectByName('lowerHull');
+  const sideRay = new THREE.Raycaster();
+  for (const z of [-family.wheelbase / 2, family.wheelbase / 2]) {
+    sideRay.set(new THREE.Vector3(3, family.wheelRadius, z), new THREE.Vector3(-1, 0, 0));
+    assert.equal(sideRay.intersectObject(hull).length, 0, `${familyId} wheel well intersects tire center`);
+  }
+  sideRay.set(new THREE.Vector3(3, family.wheelRadius, 0), new THREE.Vector3(-1, 0, 0));
+  assert.ok(sideRay.intersectObject(hull).length > 0, `${familyId} lower shell must remain closed between wheel wells`);
   const box = new THREE.Box3().setFromObject(car.root);
   const size = new THREE.Vector3();
   box.getSize(size);

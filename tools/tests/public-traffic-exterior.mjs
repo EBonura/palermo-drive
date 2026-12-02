@@ -36,7 +36,7 @@ for (const [name, x, y0, y1, z, previousVertices] of [
   ['bus', 1.5, 0.02447174, 3.4, 5.981, 2268],
   ['teamBus', 1.5, 0.02447174, 3.4, 5.981, 2700],
   ['van', 1.04, 0.02435855, 1.92, 2.265, 1284],
-  ['taxi', 1.01, 0.02359734, 1.63, 2.29, 1572],
+  ['taxi', 1.01, 0, 1.63, 2.29, 1572],
 ]) {
   const geometry = after[name];
   checkBounds(geometry, [-x, y0, -z], [x, y1, z], name);
