@@ -202,6 +202,14 @@ export function eagle(M, c) {
 // placement: a site is its centre O and the front normal N (local +z; local +x is (nz, -nx))
 // ---------------------------------------------------------------------------------------------------
 const r1 = (v) => Math.round(v * 10) / 10;
+export const monumentSite = (name, { O }, build, walls, more = {}) =>
+  ({ name, x: O[0], z: O[1], radius: 20, skipIds: [], build, walls, ...more });
+
+export function monumentAtlasUV([x, y, width, height], size) {
+  return { uvk: [(width - 1) / size, (height - 1) / size],
+    uvo: [(x + 0.5) / size, 1 - (y + height - 0.5) / size] };
+}
+
 export const unit = (x, z) => { const l = Math.hypot(x, z); return [x / l, z / l]; };
 export const wpt = (S, x, z) => [r1(S.O[0] + x * S.N[1] + z * S.N[0]), r1(S.O[1] - x * S.N[0] + z * S.N[1])];
 const lineSegs = (pts, closed = true) => { const o = []; for (let i = 0; i < pts.length - (closed ? 0 : 1); i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; o.push([a[0], a[1], b[0], b[1]]); } return o; };

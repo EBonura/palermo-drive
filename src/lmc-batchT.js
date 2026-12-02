@@ -39,7 +39,7 @@ import { createFacadePainter } from './architecture/facade-painter.js';
 //  Not verified: the other faces, the annex's openings, the fence and the retaining wall (not drawn).
 import * as THREE from 'three';
 import { shapeFromOutline as shapeOf } from './architecture/facade-atlas.js';
-import { PI, bx, box, cyl, cone, sphere, extrude, prism, flatRoof, part, archBay, panel, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, streaks, pairsOf, groundRange, statue, pyramid, paintAshlar, archShape, RNG } from './lmc-kit.js';
+import { emitLandmarkTriangles, PI, bx, box, cyl, cone, sphere, extrude, prism, flatRoof, part, archBay, panel, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, streaks, pairsOf, groundRange, statue, pyramid, paintAshlar, archShape, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers
@@ -64,12 +64,7 @@ function quad(key, a, b, y0, y1, u0, u1, v0, v1, n, c) {
   part(key, g, { uv: 'keep', noao: true, c });
 }
 // flat shaded triangles (each turned to face up)
-function tris(key, list, c) {
-  const pos = [];
-  for (const t of list) { const [a, b, d] = t, ny = (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]); for (const q of ny >= 0 ? [a, b, d] : [a, d, b]) pos.push(q[0], q[1], q[2]); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals();
-  part(key, g, { c, noao: true });
-}
+const tris = (key, triangles, color) => emitLandmarkTriangles(key, undefined, triangles, color, 'up');
 // hip roof over the four cornered plan q at height y
 function hip(q, y, rise, c = '#d9a184', ov = 0.3, key = 'tile') {
   const cx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, cz = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4;

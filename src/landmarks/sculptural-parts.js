@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PI, extrude, gridMesh, part } from '../lmc-kit.js';
+import { PI, extrude, gridMesh, part, prism } from '../lmc-kit.js';
 
 const up = new THREE.Vector3(0, 1, 0), direction = new THREE.Vector3(), rotation = new THREE.Quaternion();
 
@@ -43,6 +43,33 @@ export function taper(M, x, z, y0, y1, a0, b0, a1, b1, c, key = 'mnStone') {
   geometry.dispose();
 }
 
+export function monumentBlock(M, points, base, top, c, key = 'mnStone') {
+  prism(key, points, base, top, { M, c, noao: true });
+}
+
+function polygonShape(points, close = false) {
+  const shape = new THREE.Shape();
+  points.forEach(([x, y], i) => i ? shape.lineTo(x, y) : shape.moveTo(x, y));
+  if (close) shape.closePath();
+  return shape;
+}
+
+export function monumentRelief(M, points, z, depth, c) {
+  extrude('mnStone', polygonShape(points), depth, { M, p: [0, 0, z], c, noao: true });
+}
+
+function emitTorus(key, radius, tube, segments, options) {
+  const geometry = new THREE.TorusGeometry(radius, tube, ...segments);
+  part(key, geometry, options);
+  geometry.dispose();
+}
+
+export function monumentRing(M, point, radius, tube, c, options = {}) {
+  emitTorus('mnStone', radius, tube, [3, options.n || 8], {
+    M, p: point, c, noao: true, rx: options.rx || 0, ry: options.ry || 0,
+  });
+}
+
 export const sculpturalPartEmitters = {
   taper(item, { M, c }) {
     taper(M, ...item.center, ...item.vertical, ...item.halfWidths, c, item.material);
@@ -54,9 +81,7 @@ export const sculpturalPartEmitters = {
     blob(M, p, item.radii, c, item.detail, rx, rz, item.material);
   },
   torus(item, options) {
-    const geometry = new THREE.TorusGeometry(item.radius, item.tube, ...item.segments);
-    part(item.material, geometry, options);
-    geometry.dispose();
+    emitTorus(item.material, item.radius, item.tube, item.segments, options);
   },
   'horizontal-plane'(item, options) {
     const geometry = new THREE.PlaneGeometry(...item.size).rotateX(item.up ? -Math.PI / 2 : Math.PI / 2);
@@ -74,10 +99,7 @@ export const sculpturalPartEmitters = {
     gridMesh(item.material, rows, (i, j) => [j, i], { flip, c, noao: true });
   },
   'extruded-polygon'(item, options) {
-    const [first, ...rest] = item.outline;
-    const shape = new THREE.Shape().moveTo(...first);
-    for (const point of rest) shape.lineTo(...point);
-    if (item.close) shape.closePath();
+    const shape = polygonShape(item.outline, item.close);
     for (const [x, y, radius, height] of item.archedHoles ?? []) {
       const path = new THREE.Path();
       const spring = y + height - radius;

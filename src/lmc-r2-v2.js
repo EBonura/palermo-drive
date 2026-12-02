@@ -33,7 +33,7 @@
 //  spire of discs. Not verified: the outer and north faces (the cream bay repeated), the arched windows round the front block (one is seen), the heights beyond those mapped.
 import * as THREE from 'three';
 import { shapeFromOutline as shapeOf } from './architecture/facade-atlas.js';
-import { PI, bx, box, cyl, sphere, extrude, prism, panel, part, obb, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, pairsOf, initShared, noiseDots, streaks, RNG } from './lmc-kit.js';
+import { emitLandmarkTriangles, PI, bx, box, cyl, sphere, extrude, prism, panel, part, obb, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, pairsOf, initShared, noiseDots, streaks, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 import { TREE_CLEAR } from './tree-clear.js';
 
@@ -308,14 +308,10 @@ const laAt = atlas('v2Lamp', 512, 384, 12, [
 ]);
 // a low hipped roof over the box of a footprint, in flat tile colour
 function hip(pts, y, rise, c) {
-  const o = obb(pts), L = o.w / 2 + 0.12, D = o.d / 2 + 0.12, r = Math.max(0.2, L - D), V = [];
+  const o = obb(pts), L = o.w / 2 + 0.12, D = o.d / 2 + 0.12, r = Math.max(0.2, L - D);
   const P = (u, v, h) => [o.cx + o.ux * u + o.vx * v, y + h, o.cz + o.uz * u + o.vz * v];
-  const a = P(-L, -D, 0), b = P(L, -D, 0), cc = P(L, D, 0), d = P(-L, D, 0), e = P(-r, 0, rise), f = P(r, 0, rise);
-  for (const [p0, p1, p2] of [[a, e, f], [a, f, b], [cc, f, e], [cc, e, d], [b, f, cc], [d, e, a]]) V.push(...p0, ...p1, ...p2);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3));
-  g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) { for (let i = 0; i < V.length; i += 9) for (let k = 0; k < 3; k++) { const t = V[i + 3 + k]; V[i + 3 + k] = V[i + 6 + k]; V[i + 6 + k] = t; } g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); g.computeVertexNormals(); }
-  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(V.length / 3 * 2), 2));
-  part('flat', g, { c, noao: true });
+  const a = P(-L, -D, 0), b = P(L, -D, 0), c0 = P(L, D, 0), d = P(-L, D, 0), e = P(-r, 0, rise), f = P(r, 0, rise);
+  emitLandmarkTriangles('flat', undefined, [[a, e, f], [a, f, b], [c0, f, e], [c0, e, d], [b, f, c0], [d, e, a]], c, 'first-up');
 }
 function buildLampedusa() {
   initShared(); laAt.def();

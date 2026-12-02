@@ -29,7 +29,7 @@
 import * as THREE from 'three';
 import { paintTranslatedFacadeRegion } from './architecture/facade-painter.js';
 import { shapeFromOutline as shapeOf } from './architecture/facade-atlas.js';
-import { PI, bx, box, cyl, sphere, extrude, part, prism, lathe, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, panel, RNG } from './lmc-kit.js';
+import { emitLandmarkTriangles as tris, splitQuad as quad, emitHipRoofAlongX as hip, ringSegs as ringWalls, PI, bx, box, cyl, sphere, extrude, part, prism, lathe, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, panel, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 import { TREE_CLEAR } from './tree-clear.js';
 
@@ -50,23 +50,10 @@ function face(key, [cw, ch], r, M, p, z, ox = 0, oy = 0, holes = []) {
   part(key, new THREE.ShapeGeometry(s), { M, p: [0, 0, z], uv: 'keep', uvk: [ku, kv], uvo: [(px + pw / 2) / cw + ox * ku, 1 - (py + ph) / ch + oy * kv], noao: true });
 }
 const rectP = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-// loose triangles (points in the frame M, anticlockwise seen from the side that shows)
-function tris(key, M, T, c) {
-  const pos = []; for (const t of T) for (const p of t) pos.push(p[0], p[1], p[2]);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2)); g.computeVertexNormals();
-  part(key, g, { M, c, noao: true });
-}
-const quad = (a, b, c, d) => [[a, b, c], [a, c, d]];
-// a hipped roof over x0..x1, z0..z1 from height y, ridge along x
-function hip(M, x0, x1, z0, z1, y, rise, c, key = 'tile') {
-  const zm = (z0 + z1) / 2, run = (z1 - z0) / 2, a = [x0, y, z1], b = [x1, y, z1], cc = [x1, y, z0], d = [x0, y, z0], r0 = [x0 + run, y + rise, zm], r1 = [x1 - run, y + rise, zm];
-  tris(key, M, [...quad(a, b, r1, r0), ...quad(cc, d, r0, r1), [b, cc, r1], [d, a, r0]], c);
-}
 const OCTA = new THREE.OctahedronGeometry(1);
 const ball = (M, x, y, z, r, c) => part('flat', OCTA, { M, p: [x, y + r, z], s: [r, r * 1.2, r], ry: PI / 4, c, noao: true });
 // wall collision for a box round the line a-b (world points), half width h
 const wallBox = (a, b, h = 0.3) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, ox = -dz / l * h, oz = dx / l * h, P = [[a[0] + ox, a[1] + oz], [b[0] + ox, b[1] + oz], [b[0] - ox, b[1] - oz], [a[0] - ox, a[1] - oz]]; return P.map((p, i) => [...p, ...P[(i + 1) % 4]]); };
-const ringWalls = (P) => P.map((p, i) => [...p, ...P[(i + 1) % P.length]]);
 
 // =====================================================================================================
 // Stand Florio

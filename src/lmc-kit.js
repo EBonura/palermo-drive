@@ -132,6 +132,45 @@ export function part(key, geometry, o = {}) {
 }
 
 // ---------- primitives ----------
+const emptyTriangleUV = new THREE.BufferAttribute(new Float32Array(0), 2);
+export function landmarkTriangleGeometry(triangles, winding = 'preserve', uvFirst = false) {
+  const positions = new Float32Array(triangles.length * 9);
+  let offset = 0;
+  for (const [a, b, c] of triangles) {
+    positions.set(a, offset);
+    const flip = winding === 'up' &&
+      (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) < 0;
+    positions.set(flip ? c : b, offset + 3);
+    positions.set(flip ? b : c, offset + 6);
+    offset += 9;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  // The city batches reserve the UV slot before normals. The part writer fills the slot.
+  if (uvFirst) geometry.setAttribute('uv', emptyTriangleUV);
+  geometry.computeVertexNormals();
+  // Some local-frame roofs use their first Float32 normal to orient the batch.
+  if (winding === 'first-up' && geometry.attributes.normal.getY(0) < 0) {
+    rewind(geometry);
+    geometry.computeVertexNormals();
+  }
+  return geometry;
+}
+
+export function emitLandmarkTriangles(key, M, triangles, c, winding) {
+  part(key, landmarkTriangleGeometry(triangles, winding, winding !== 'first-up'), { M, c, noao: true });
+}
+
+export const splitQuad = (a, b, c, d) => [[a, b, c], [a, c, d]];
+
+export function emitHipRoofAlongX(M, x0, x1, z0, z1, y, rise, c, key = 'tile', clearance) {
+  const centre = (z0 + z1) / 2, depth = (z1 - z0) / 2;
+  const run = clearance === undefined ? depth : Math.min(depth, (x1 - x0) / 2 - clearance);
+  const a = [x0, y, z1], b = [x1, y, z1], c0 = [x1, y, z0], d = [x0, y, z0];
+  const r0 = [x0 + run, y + rise, centre], r1 = [x1 - run, y + rise, centre];
+  emitLandmarkTriangles(key, M, [...splitQuad(a, b, r1, r0), ...splitQuad(c0, d, r0, r1), [b, c0, r1], [d, a, r0]], c);
+}
+
 export const basePanel = () => geo('plane', () => {
   const panel = new THREE.PlaneGeometry(1, 1);
   panel.translate(0, 0.5, 0);

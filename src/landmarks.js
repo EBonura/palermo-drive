@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, groundY, freeCanvas, weld } from './core.js';
 import {
-  prepareLandmarkGeometry, createLandmarkPrimitives, basePanel, archShape, rectShape, frame,
+  prepareLandmarkGeometry, landmarkTriangleGeometry, createLandmarkPrimitives, basePanel, archShape, rectShape, frame,
   mul, tr, rotY, RNG as R_, noiseDots, streaks, paintAshlar, pairsOf, centroid,
 } from './lmc-kit.js';
 import { getLandmarkPackage } from './landmarks/package-builder.js';
@@ -1456,15 +1456,8 @@ function slopeBalus(M, xa, ya, xb, yb, h, z) {
   part('balus', g, { M, uv: 'keep', noao: true });
 }
 // any faces from a list of triangles [[x, y, z] x 3, ...] in the frame M, each turned to look upwards (roofs)
-function roofTris(key, M, tris, c) {
-  const P = [];
-  for (let [a, b, d] of tris) {
-    if ((b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]) < 0) [b, d] = [d, b];
-    P.push(...a, ...b, ...d);
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
-  part(key, g, { M, c, noao: true });
-}
+const roofTris = (key, M, triangles, c) =>
+  part(key, landmarkTriangleGeometry(triangles, 'up'), { M, c, noao: true });
 // hipped roof over the rectangle, the ridge along its longer side
 function hip(key, M, x0, x1, z0, z1, y, h, c) {
   const w = x1 - x0, d = z1 - z0, k = Math.min(w, d) / 2;

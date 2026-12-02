@@ -25,10 +25,11 @@
 // photos) and the plan of its folded plates (two dihedra, from how they look from the north, west and south west); the lamps of the Ignazio Florio railing (only its corner bases and plain posts).
 // The names of the thirteen victims and the Latin of the Charles V cartouche are not lettered: they cannot be read in the photos.
 import * as THREE from 'three';
+import { monumentBlock as block, monumentRelief as drape, monumentRing as ring } from './landmarks/sculptural-parts.js';
 import { TREE_CLEAR } from './tree-clear.js';
 import { getLandmarkPackage, landmarkPackage } from './landmarks/package-builder.js';
-import { PI, bx, box, lathe, panel, extrude, begin, end, defMat, part, gridMesh, mul, rotY, tr, frame, groundY, rail, RNG } from './lmc-kit.js';
-import { setup, limb, blob, taper, figure, eagle, unit, wpt, siteSegs, siteRect, open, at, SQ } from './lmc-monuments.js';
+import { PI, bx, box, lathe, panel, begin, end, defMat, part, gridMesh, mul, rotY, tr, frame, groundY, rail, RNG } from './lmc-kit.js';
+import { setup, limb, blob, taper, figure, eagle, unit, wpt, siteSegs, siteRect, open, at, SQ, monumentSite as spec, monumentAtlasUV } from './lmc-monuments.js';
 
 const S = 'mnStone', D = 'r2m1';
 
@@ -121,26 +122,18 @@ function paintSheet(g) {
 }
 function define() { setup(); defMat(D, AT, AT, [1, 1], (g) => paintSheet(g), { alphaTest: 0.5, roughness: 0.88, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); }
 const LAWN = 0.16;   // the map draws its lawns this far above the ground (the green layer of src/streets.js)
-const uvOf = (k) => { const [x, y, w, h] = RG[k]; return { uvk: [(w - 1) / AT, (h - 1) / AT], uvo: [(x + 0.5) / AT, 1 - (y + h - 0.5) / AT] }; };
+const uvOf = key => monumentAtlasUV(RG[key], AT);
 // region k painted w x h metres, base centre at (x, y, z) of the frame M, facing +z turned by ry
 const dec = (k, M, w, h, x, y, z, ry = 0, o = {}) => panel(D, w, h, { M, p: [x, y, z], ry, ...uvOf(k), ...o });
 
 // ---------------------------------------------------------------------------------------------------
 // solids
 // ---------------------------------------------------------------------------------------------------
-// a block on the plan pts [[x, z], ...] from y0 to y1
-function block(M, pts, y0, y1, c) {
-  const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], -p[1])));
-  const g = new THREE.ExtrudeGeometry(s, { depth: y1 - y0, bevelEnabled: false }); g.rotateX(-PI / 2); g.translate(0, y0, 0);
-  part(S, g, { M, c, noao: true });
-}
 // eight corners: the faces on the axes are a out, the faces on the diagonals d out (in order of rising angle from +x towards +z)
 const oct = (a, d) => { const t = Math.abs(a - d * Math.SQRT2), o = []; for (let k = 0; k < 4; k++) { const c = Math.cos(k * PI / 2), s = Math.sin(k * PI / 2); for (const [x, z] of [[a, -t], [a, t]]) o.push([x * c - z * s, x * s + z * c]); } return o; };
 const cham = (a, ch) => [[a, -a + ch], [a, a - ch], [a - ch, a], [-a + ch, a], [-a, a - ch], [-a, -a + ch], [-a + ch, -a], [a - ch, -a]];
 // the sides of a tapering block: plan p0 at y0 to plan p1 at y1
 function loft(M, p0, y0, p1, y1, c) { gridMesh(S, [p0.map(p => [p[0], y0, p[1]]), p1.map(p => [p[0], y1, p[1]])], (i, j, p) => [(p[0] + p[2]) / 2.6, p[1] / 2.6], { wrap: true, flip: true, M, c, noao: true }); }
-const drape = (M, pts, z, d, c) => { const s = new THREE.Shape(); pts.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])); extrude(S, s, d, { M, p: [0, 0, z], c, noao: true }); };
-const ring = (M, p, r, t, c, o = {}) => part(S, new THREE.TorusGeometry(r, t, 3, o.n || 8), { M, p, c, noao: true, rx: o.rx || 0, ry: o.ry || 0 });
 // a man standing in a long coat, h tall on y = 0 of M, facing +z. arms [right, left] as in figure(); hem: the coat's lower edge, flare: how wide it hangs there (shares of h)
 function coatMan(M, h, c, arms, o = {}) {
   figure(M, h, c, { robe: false, arms });
@@ -392,7 +385,6 @@ const inFilippo = (f) => { if (!f.p) return false; for (let i = 0; i < f.p.lengt
 // ground round the others; the trees round Crispi are real and stay outside its base.
 TREE_CLEAR.push([VF.O[0], VF.O[1], 8], [IF.O[0], IF.O[1], 11], [CR.O[0], CR.O[1], 4], [305.5, -778, 34], ...obelisk.placement.clearTrees, [CV.O[0], CV.O[1], 7], [FV.O[0], FV.O[1], 21]);
 
-const spec = (name, Q, build, walls, more = {}) => ({ name, x: Q.O[0], z: Q.O[1], radius: 20, skipIds: [], build, walls, ...more });
 export const R2_M1 = [
   spec('Monumento a Vincenzo Florio', VF, buildVincenzo, siteSegs(VF, cham(2.1, 0.7))),
   spec('Monumento a Ignazio Florio', IF, buildIgnazio, siteRect(IF, -3.85, 3.85, -3.85, 3.85)),

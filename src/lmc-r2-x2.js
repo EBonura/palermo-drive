@@ -33,7 +33,7 @@
 import * as THREE from 'three';
 import { paintTranslatedFacadeRegion as region } from './architecture/facade-painter.js';
 import { shapeFromOutline as shapeOf } from './architecture/facade-atlas.js';
-import { PI, bx, box, cyl, cone, extrude, part, prism, lathe, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, streaks, pairsOf, groundRange, paintAshlar, archShape, RNG } from './lmc-kit.js';
+import { emitLandmarkTriangles as tris, splitQuad as quad, emitHipRoofAlongX, ringSegs as ringWalls, PI, bx, box, cyl, cone, extrude, part, prism, lathe, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, streaks, pairsOf, groundRange, paintAshlar, archShape, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers
@@ -61,13 +61,6 @@ function faceR(key, [cw, ch], r, M, p, z, ox = 0, oy = 0) {
   const [px, py, pw, ph, Wm, Hm] = r, ku = pw / Wm / cw, kv = ph / Hm / ch;
   part(key, new THREE.ShapeGeometry(shapeOf(p)), { M, p: [0, 0, z], uv: 'keep', uvk: [ku, kv], uvo: [(px + pw / 2) / cw - ox * ku, 1 - (py + ph) / ch - oy * kv], noao: true });
 }
-// loose triangles (points in the frame M, anticlockwise seen from the side that shows)
-function tris(key, M, T, c) {
-  const pos = []; for (const t of T) for (const p of t) pos.push(p[0], p[1], p[2]);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2)); g.computeVertexNormals();
-  part(key, g, { M, c, noao: true });
-}
-const quad = (a, b, c, d) => [[a, b, c], [a, c, d]];
 const both = (a, b, c, d) => [...quad(a, b, c, d), ...quad(d, c, b, a)];
 // a straight member from a to b in the frame M
 function beam(M, a, b, r, c, seg = 3) {
@@ -75,11 +68,8 @@ function beam(M, a, b, r, c, seg = 3) {
   cyl('flat', r, r, l, seg, { M: mul(M, new THREE.Matrix4().compose(new THREE.Vector3(...a), q, new THREE.Vector3(1, 1, 1))), open: true, c, noao: true });
 }
 // a hipped roof over x0..x1, z0..z1 from height y, ridge along x
-function hip(M, x0, x1, z0, z1, y, rise, c, key = 'tile') {
-  const zm = (z0 + z1) / 2, run = Math.min((z1 - z0) / 2, (x1 - x0) / 2 - 0.1), a = [x0, y, z1], b = [x1, y, z1], cc = [x1, y, z0], d = [x0, y, z0], r0 = [x0 + run, y + rise, zm], r1 = [x1 - run, y + rise, zm];
-  tris(key, M, [...quad(a, b, r1, r0), ...quad(cc, d, r0, r1), [b, cc, r1], [d, a, r0]], c);
-}
-const ringWalls = (P) => P.map((p, i) => [...p, ...P[(i + 1) % P.length]]);
+const hip = (M, x0, x1, z0, z1, y, rise, tint, key = 'tile') =>
+  emitHipRoofAlongX(M, x0, x1, z0, z1, y, rise, tint, key, 0.1);
 const pathWalls = (P) => P.slice(1).map((q, i) => [...P[i], ...q]);
 
 // =====================================================================================================

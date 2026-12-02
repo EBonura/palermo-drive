@@ -30,7 +30,7 @@
 //  golf club's board. The street front is otherwise hidden by trees in every photo found: the other bays carry only the pilasters, cornice and parapet, no windows. Not verified: those bays, the exact
 //  place of the portal along the front, the back and the courtyard.
 import * as THREE from 'three';
-import { PI, bx, box, cyl, cone, sphere, panel, part, prism, pyramid, extrude, begin, end, defMat, mul, tr, frame, groundY, initShared, pairsOf, groundRange, RNG } from './lmc-kit.js';
+import { emitLandmarkTriangles, PI, bx, box, cyl, cone, sphere, panel, part, prism, pyramid, extrude, begin, end, defMat, mul, tr, frame, groundY, initShared, pairsOf, groundRange, RNG } from './lmc-kit.js';
 import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers
@@ -80,12 +80,7 @@ function bays(A, E, y0, y1, u, v, bw, o = {}) {
 }
 const foot = (E, depth, c) => { if (depth < 0) bx('flat', E.M, -E.l / 2, E.l / 2, depth, 0, -0.2, 0, { c, noao: true }); };
 // roof triangles in the frame M, wound so that every face looks up
-function roofTris(M, tris, c) {
-  const pos = [];
-  for (const [a, b, d] of tris) { const ny = (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]); for (const q of ny < 0 ? [a, d, b] : [a, b, d]) pos.push(q[0], q[1], q[2]); }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); geo.computeVertexNormals();
-  part('flat', geo, { M, c, noao: true });
-}
+const roofTris = (M, triangles, color) => emitLandmarkTriangles('flat', M, triangles, color, 'up');
 // a hip roof over x0..x1, z0..z1 of the frame M, eaves at y
 function hip(M, x0, x1, z0, z1, y, rise, c, c2 = c) {
   const w = x1 - x0, d = z1 - z0, s = Math.min(w, d) / 2, along = w >= d;
