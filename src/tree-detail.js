@@ -1,4 +1,4 @@
-// A detail texture for the trees (src/treegeo.js geometry is vertex coloured and has no uvs): one small tiling canvas of leaf-sized dabs, sampled in world space from two sides, multiplied into the
+// A detail texture for the trees (src/props/vegetation-geometry.js output is vertex coloured and has no uvs): one small tiling canvas of leaf-sized dabs, sampled in world space from two sides, multiplied into the
 // vertex colour. It breaks the flat facets of a crown into clusters of leaves and the bark into mottled patches, at the price of two texture reads per pixel of a tree and no geometry.
 // It fades out with distance (where a texel is smaller than a pixel it is only noise). Used by the tree materials of src/props.js and src/world.js (the woods and the street trees of the tiles).
 import * as THREE from 'three';

@@ -6,7 +6,7 @@ import { registerHooks } from 'node:module';
 const three = new URL('../build/node_modules/three/build/three.module.js', import.meta.url);
 registerHooks({ resolve(id, context, next) { return next(id === 'three' ? three.href : id, context); } });
 const THREE = await import('three');
-const { treeGeo } = await import('../../src/treegeo.js');
+const { treeGeo } = await import('../../src/props/vegetation-data.js');
 const { SP, speciesFor } = await import('../../src/species.js');
 const { entries } = await import('../../src/engine/assets/compiled.js');
 const { createMeshBuilder } = await import('../../src/geometry/mesh-builder.js');
