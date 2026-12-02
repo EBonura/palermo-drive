@@ -42,10 +42,10 @@ try {
       else if (sawLoading) { timing.loadingGoneMs = performance.now(); observer.disconnect(); }
     }).observe(document, { childList: true, subtree: true });
     function checkPaint() {
-      const cv = document.querySelector('.pd-screen.on .pd-mp-cv');
-      if (cv && cv.width > 1 && cv.style.opacity !== '0') timing.paintedMs ??= performance.now();
+      const cv = document.querySelector('.pd-screen.on .pd-mp-cv.is-painted');
+      if (cv && cv.width > 1 && getComputedStyle(cv).opacity === '1') timing.paintedMs ??= performance.now();
       if (timing.paintedMs !== null && timing.loadingGoneMs !== null
-          && document.getElementById('pd-ui')?.style.visibility !== 'hidden') timing.interactiveMs = performance.now();
+          && !document.getElementById('pd-ui')?.classList.contains('pd-fonts-pending')) timing.interactiveMs = performance.now();
       else requestAnimationFrame(checkPaint);
     }
     requestAnimationFrame(checkPaint);

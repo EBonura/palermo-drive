@@ -15,8 +15,11 @@ html.touch, html.touch body {
 }
 html.touch canvas#view { touch-action: none; }
 
+html.touch :is(.tc, #hud) {
+  --pad: clamp(64px, calc(var(--pad-unit, 1vh) * 25), 108px);
+  --steer-pad-height: calc(var(--pad) * 1.3);
+}
 html.touch .tc {
-  --pad: clamp(64px, 25vh, 108px);
   --edge-l: max(10px, env(safe-area-inset-left));
   --edge-r: max(10px, env(safe-area-inset-right));
   --edge-b: max(10px, env(safe-area-inset-bottom));
@@ -40,11 +43,11 @@ html.touch .tc {
 .tc svg { width: 100%; height: auto; display: block; fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
 .tc .pad b { font: 800 10px/1 system-ui, -apple-system, sans-serif; letter-spacing: .08em; text-shadow: 0 1px 2px rgba(0,0,0,.55); }
 
-.tc-steer .pad { bottom: var(--edge-b); width: calc(var(--pad) * 1.05); height: calc(var(--pad) * 1.3); }
+.tc-steer .pad { bottom: var(--edge-b); width: calc(var(--pad) * 1.05); height: var(--steer-pad-height); }
 .tc-steer .p-left { left: var(--edge-l); }
 .tc-steer .p-right { left: calc(var(--edge-l) + var(--pad) * 1.05); }
 .tc .p-wheelie { display: none; }
-html.pd-bike:not(.pd-on-foot) .tc-steer .p-wheelie { display: flex; left: var(--edge-l); bottom: calc(var(--edge-b) + var(--pad) * 1.3); height: calc(var(--pad) * .68); }
+html.pd-bike:not(.pd-on-foot) .tc-steer .p-wheelie { display: flex; left: var(--edge-l); bottom: calc(var(--edge-b) + var(--steer-pad-height)); height: calc(var(--pad) * .68); }
 
 .tc-drive .p-gas { right: var(--edge-r); bottom: var(--edge-b); width: calc(var(--pad) * 1.05); height: calc(var(--pad) * 1.6); background-color: rgba(120,230,140,.14); }
 .tc-drive .p-gas.on { background-color: rgba(120,230,140,.42); }

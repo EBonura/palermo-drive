@@ -1388,8 +1388,8 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   requestAnimationFrame(tick);
   // The font swap would shift the logo: show the shell once the display fonts are in (or after a short timeout).
   if (document.fonts && document.fonts.load) {
-    ui.style.visibility = 'hidden';
-    const reveal = () => { ui.style.visibility = ''; };
+    ui.classList.add('pd-fonts-pending');
+    const reveal = () => ui.classList.remove('pd-fonts-pending');
     Promise.race([Promise.all([document.fonts.load('1em "Mr Dafoe"'), document.fonts.load('1em "Racing Sans One"'), document.fonts.load('700 1em "Barlow Condensed"')]), new Promise(r => setTimeout(r, 2500))]).then(reveal, reveal);
   }
 }

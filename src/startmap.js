@@ -53,7 +53,6 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
       <button class="pd-btn sm drive" type="button" data-nav data-do="mapgo"><span class="pd-in"><span class="pd-l1" data-t="here"></span></span></button></div>
     <div class="pd-mp-hint"></div>`;
   const cv = host.querySelector('.pd-mp-cv'), g = cv.getContext('2d');
-  cv.style.opacity = '0';   // shown only once every layer is in (the owner, 22 Nov 2026: wait a moment longer rather than see the map fill in)
   const pop = host.querySelector('.pd-mp-pop'), popT = pop.querySelector('.pd-mp-pt'), popS = pop.querySelector('.pd-mp-ps'), hint = host.querySelector('.pd-mp-hint');
   const evBtn = host.querySelector('.pd-mp-ev'), lgBtn = host.querySelector('.pd-mp-lg'), legEl = host.querySelector('.pd-mp-leg');
   const li = () => getLang() === 'it' ? 0 : 1;
@@ -364,9 +363,10 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     if (M && !data) load();
     if (data && !haveBld) centroBuildings();
     if (dirty) draw();
-    if (cv.style.opacity === '0' && isReady()) cv.style.opacity = '';   // the first frame with everything drawn
+    const ready = isReady();
+    if (ready && !cv.classList.contains('is-painted')) cv.classList.add('is-painted');
     placePop();
-    if (terrainJob || !M || !data || !isReady()) schedule();
+    if (!ready) schedule();
   }
 
   // ---------- popup ----------
@@ -504,9 +504,9 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   }
 
   return {
-    get painted() { return shown && W > 0 && H > 0 && cv.style.opacity !== '0'; },
+    get painted() { return shown && W > 0 && H > 0 && cv.classList.contains('is-painted'); },
     show() {
-      shown = true; closePop(); cv.style.opacity = '0';   // (again: the canvas was emptied by hide(); the next whole frame shows it)
+      shown = true; closePop(); cv.classList.remove('is-painted');   // Wait for the first complete frame after the canvas was cleared.
       clearInterval(playersT); playersT = setInterval(() => { if (shown && getPlayers && getPlayers().length) mark(); }, 700);   // the others keep moving while this is open
       events = (getEvents && getEvents()) || []; evBtn.hidden = !events.length; buildPins(); buildThings();
       evBtn.setAttribute('aria-pressed', String(showEvents));

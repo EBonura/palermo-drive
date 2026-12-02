@@ -80,9 +80,15 @@ const context = ctxQ.includes('old') ? null : canvas.getContext('webgl2', { alph
 // until it is restarted) or the device has none. The loading screen says what to do instead of hanging.
 function noWebGL(e) {
   const el = document.getElementById('loading'), it = !/^en/i.test(navigator.language || '');
-  if (el) el.innerHTML = `<div style="max-width:min(88vw,560px);text-align:center;line-height:1.35;text-transform:none;letter-spacing:0;color:#fff">${it
-    ? '<b style="font-size:1.2em">Il browser ha bloccato la grafica 3D</b><br><br>Chiudi del tutto il browser (tutte le finestre, o chiudi l\'app) e riaprilo, poi torna su palermo-drive.it.'
-    : '<b style="font-size:1.2em">Your browser has blocked 3D graphics</b><br><br>Close the browser completely (every window, or quit the app), reopen it and come back to palermo-drive.it.'}</div>`;
+  if (el) {
+    const message = document.createElement('div'), title = document.createElement('b');
+    message.className = 'pd-loading-error';
+    title.textContent = it ? 'Il browser ha bloccato la grafica 3D' : 'Your browser has blocked 3D graphics';
+    const help = it ? "Chiudi del tutto il browser (tutte le finestre, o chiudi l'app) e riaprilo, poi torna su palermo-drive.it."
+      : 'Close the browser completely (every window, or quit the app), reopen it and come back to palermo-drive.it.';
+    message.append(title, document.createElement('br'), document.createElement('br'), help);
+    el.replaceChildren(message);
+  }
   throw e;
 }
 let renderer;
@@ -850,7 +856,7 @@ placeAt(0, 0);
     if (!q.has('hud')) document.querySelectorAll('.hud').forEach(e => e.style.display = 'none');
   }
   // ?clean: the picture only, no HUD, menu, minimap or toasts (the share images, assets/ui/make-cover.sh)
-  if (q.has('clean')) { const st = document.createElement('style'); st.textContent = 'body > :not(#view) { visibility: hidden !important; }'; document.head.appendChild(st); }
+  if (q.has('clean')) document.documentElement.classList.add('pd-clean');
 }
 const signageParams = new URLSearchParams(location.search);
 const signage = createSignageEngine({ scene, world, car, groundY, raisedMask, curb: CURB,
@@ -907,7 +913,7 @@ function showKeyHint() {
   el.id = 'keyhint';
   el.textContent = T('Premi ? per i comandi', 'Press ? for controls');
   zone('act').appendChild(el);
-  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 700); }, 4500);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 700); }, 4500);
 }
 const params = new URLSearchParams(location.search);
 if (params.has('footdebug')) import('./foot-debug.js').then(m => { footDebug = m.createFootDebug({ scene, groundY, props: propsApi, camera }); }).catch(e => console.warn('[footdebug]', e));
