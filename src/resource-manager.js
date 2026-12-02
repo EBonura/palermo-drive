@@ -70,7 +70,7 @@ export function createResourceManager() {
       try { started = Promise.resolve(loader(controller.signal)); }
       catch (error) { started = Promise.reject(error); }
       const promise = started.then(value => {
-        if (cache) cached.set(key, value);
+        if (cache && !controller.signal.aborted) cached.set(key, value);
         return value;
       }).finally(() => {
         if (inflight.get(key) === entry) inflight.delete(key);
@@ -88,7 +88,10 @@ export function createResourceManager() {
       if (signal) {
         sub.onAbort = () => {
           cleanup();
-          if (entry.subscribers.size === 0) entry.controller.abort();
+          if (entry.subscribers.size === 0) {
+            if (inflight.get(key) === entry) inflight.delete(key);
+            entry.controller.abort();
+          }
           reject(abortError());
         };
         if (signal.aborted) return sub.onAbort();

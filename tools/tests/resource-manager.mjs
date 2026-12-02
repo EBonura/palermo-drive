@@ -66,7 +66,24 @@ import { createBoundedCache, createResourceManager, createScreenGate } from '../
   assert.equal(underlyingAborted, true);
 }
 
-// 4. Screen gate invalidates previous screen transitions
+// 4. Immediate reacquisition and stale completion after cancellation
+{
+  const rm = createResourceManager(), controller = new AbortController();
+  let oldResolve, newResolve, calls = 0;
+  const loader = () => new Promise(resolve => { if (++calls === 1) oldResolve = resolve; else newResolve = resolve; });
+  const old = rm.acquire('map', loader, { cache: true, signal: controller.signal });
+  controller.abort();
+  const next = rm.acquire('map', loader, { cache: true });
+  assert.equal(calls, 2, 'a new subscriber never joins an already cancelled request');
+  await assert.rejects(old, { name: 'AbortError' });
+  newResolve('new');
+  assert.equal(await next, 'new');
+  oldResolve('obsolete');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(rm.get('map'), 'new', 'a cancelled loader cannot overwrite the new cached value');
+}
+
+// 5. Screen gate invalidates previous screen transitions
 {
   const gate = createScreenGate();
   const first = gate.begin();
