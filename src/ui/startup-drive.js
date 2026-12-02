@@ -199,32 +199,6 @@ export function openStartupDrive({ host, onBack, onGarage, onLaunch }) {
 
   const saveName = bindNameInput(welName, { cleanName, readName, writeName, signal });
 
-  for (const b of welScreen.querySelectorAll('.pd-welst3 button')) {
-    b.addEventListener('click', () => {
-      settings.radioStation = b.dataset.st;
-      saveSettings({ ...saved, ...settings }, getLang(), livery);
-      renderWelcome();
-    }, { signal });
-  }
-
-  for (const b of welNet) {
-    b.addEventListener('click', () => {
-      if (b.dataset.wnet === 'on') {
-        if (!onlineAllowed) return;
-        saveName();
-        if (!readName()) {
-          welNote.textContent = messages.welNeedName[li()];
-          welNote.classList.add('warn');
-          welName.focus();
-          return;
-        }
-      }
-      welPick = b.dataset.wnet === 'on';
-      writeOffline(!welPick);
-      syncWelNet();
-    }, { signal });
-  }
-
   function renderList() {
     if (listDone) return;
     listDone = true;
@@ -337,8 +311,30 @@ export function openStartupDrive({ host, onBack, onGarage, onLaunch }) {
 
   welScreen.addEventListener('click', e => {
     if (inGarage || closed) return;
-    const btn = e.target.closest('button[data-do]');
+    const btn = e.target.closest('button');
     if (!btn) return;
+    if (btn.dataset.st !== undefined) {
+      settings.radioStation = btn.dataset.st;
+      saveSettings({ ...saved, ...settings }, getLang(), livery);
+      renderWelcome();
+      return;
+    }
+    if (btn.dataset.wnet !== undefined) {
+      if (btn.dataset.wnet === 'on') {
+        if (!onlineAllowed) return;
+        saveName();
+        if (!readName()) {
+          welNote.textContent = messages.welNeedName[li()];
+          welNote.classList.add('warn');
+          welName.focus();
+          return;
+        }
+      }
+      welPick = btn.dataset.wnet === 'on';
+      writeOffline(!welPick);
+      syncWelNet();
+      return;
+    }
     if (btn.dataset.do === 'back') { close(true); onBack?.(); return; }
     if (btn.dataset.do === 'garage') return openGarageFromWelcome(false);
     if (btn.dataset.do === 'welDriver') return openGarageFromWelcome(true);

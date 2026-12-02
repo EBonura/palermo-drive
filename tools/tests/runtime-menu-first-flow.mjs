@@ -103,6 +103,11 @@ try {
       assert.deepEqual(requests.filter(isScenery), [], 'Welcome does not fetch world tiles');
       assert.deepEqual(requests.filter(u => isFeatureCss(u, 'garage') || isFeatureCss(u, 'runtime')), [], 'Welcome does not fetch garage/runtime CSS');
       assert.equal(await page.evaluate(() => window.__mf.draws), 0, 'Welcome performs zero WebGL draws');
+      await page.click('.pd-welst3 [data-st=lamiera] span');
+      assert.equal(await page.$eval('.pd-welst3 [data-st=lamiera]', button => button.getAttribute('aria-pressed')), 'true', 'Nested radio label clicks select the station');
+      await page.focus('.pd-welst3 [data-st=abbanniata]');
+      await page.keyboard.press('Enter');
+      assert.equal(await page.$eval('.pd-welst3 [data-st=abbanniata]', button => button.getAttribute('aria-pressed')), 'true', 'Keyboard activation selects the station');
 
       // Parti -> Lightweight 2D Start Map
       const tMap = performance.now();
