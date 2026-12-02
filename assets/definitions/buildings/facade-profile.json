@@ -328,6 +328,28 @@
         "tint": {
           "flatBase": 0.88, "flatSpread": 0.2, "flatGreen": 0.97, "flatBlue": 0.92,
           "channelRange": [0.35, 1.8], "orthophotoBase": 0.97, "orthophotoSpread": 0.06
+        },
+        "accessories": {
+          "minArea": 40,
+          "attempts": 14,
+          "shade": [0.9, 0.1],
+          "stairBox": {
+            "minArea": 70, "probability": 0.55, "clearance": 2.4,
+            "width": [2, 1.4], "depth": [2.2, 1.6], "yawSpan": 3.14, "height": [2.3, 0.4],
+            "color": "#d9d0bc", "colorScale": 1.1
+          },
+          "tank": {
+            "probability": 0.65, "extraProbabilities": [0.5, 0.2],
+            "radius": [0.65, 0.35], "clearanceOffset": 1,
+            "standScale": 1.5, "standHeight": 0.35, "standColor": "#8a8a86", "standShade": 0.9,
+            "bodyHeight": [1.1, 0.6],
+            "colors": ["#e8e8e0", "#e2e2da", "#58687a", "#2c2e30", "#7a8f7c", "#d9d4c4"]
+          },
+          "antenna": {
+            "probability": 0.35, "clearance": 1, "color": "#444444",
+            "mastSize": 0.08, "mastHeight": [3.2, 1.5],
+            "barWidth": 1.1, "barDepth": 0.05, "barYawSpan": 3, "barY": [3, 3.06]
+          }
         }
       }
     }

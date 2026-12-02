@@ -383,9 +383,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       if (i >= 1 && i <= sides - 2) gb.tUp([cx + Math.cos(0) * rad, y1, cz + Math.sin(0) * rad, 1, .5, k], [x0, y1, z0, 0, 0, k], [x1, y1, z1, 1, 0, k], L, col);
     }
   }
-  const tankCols = [C('#e8e8e0'), C('#e2e2da'), C('#58687a'), C('#2c2e30'), C('#7a8f7c'), C('#d9d4c4')];
+  const ROOF_ACC = ROOF_PROFILE.accessories;
+  const tankCols = ROOF_ACC.tank.colors.map(C);
   function roofProps(gb, outer, holes, y, area, r) {
-    if (area < 40) return;
+    if (area < ROOF_ACC.minArea) return;
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (const p of outer) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
     const rings = [outer, ...holes];
@@ -398,7 +399,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       return m;
     };
     const spot = (cl) => {
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < ROOF_ACC.attempts; i++) {
         const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0);
         if (!inPoly(outer, x, z)) continue;
         if (holes.some(h => inPoly(h, x, z))) continue;
@@ -406,20 +407,28 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       }
       return null;
     };
-    const k = 0.9 + r() * 0.1;
-    if (area > 70 && r() < 0.55) { // stair / lift box
-      const s = spot(2.4); if (s) boxAt(gb, s[0], s[1], 2 + r() * 1.4, 2.2 + r() * 1.6, r() * 3.14, y, y + 2.3 + r() * 0.4, C('#d9d0bc').multiplyScalar(1.1), k);
+    const k = ROOF_ACC.shade[0] + r() * ROOF_ACC.shade[1];
+    const sb = ROOF_ACC.stairBox;
+    if (area > sb.minArea && r() < sb.probability) { // stair / lift box
+      const s = spot(sb.clearance);
+      if (s) boxAt(gb, s[0], s[1], sb.width[0] + r() * sb.width[1], sb.depth[0] + r() * sb.depth[1], r() * sb.yawSpan, y, y + sb.height[0] + r() * sb.height[1], C(sb.color).multiplyScalar(sb.colorScale), k);
     }
-    const nt = r() < 0.65 ? 1 + (r() < 0.5) + (r() < 0.2) : 0;
+    const tk = ROOF_ACC.tank;
+    const nt = r() < tk.probability ? 1 + (r() < tk.extraProbabilities[0]) + (r() < tk.extraProbabilities[1]) : 0;
     for (let i = 0; i < nt; i++) {
-      const rad = 0.65 + r() * 0.35, s = spot(rad + 1.0); if (!s) continue;
+      const rad = tk.radius[0] + r() * tk.radius[1], s = spot(rad + tk.clearanceOffset); if (!s) continue;
       const col = tankCols[(r() * tankCols.length) | 0];
-      boxAt(gb, s[0], s[1], rad * 1.5, rad * 1.5, 0, y, y + 0.35, C('#8a8a86'), 0.9, false); // stand (the tank hides its top)
-      cylAt(gb, s[0], s[1], rad, y + 0.35, y + 0.35 + 1.1 + r() * 0.6, col, 1.0);
+      boxAt(gb, s[0], s[1], rad * tk.standScale, rad * tk.standScale, 0, y, y + tk.standHeight, C(tk.standColor), tk.standShade, false); // stand (the tank hides its top)
+      cylAt(gb, s[0], s[1], rad, y + tk.standHeight, y + tk.standHeight + tk.bodyHeight[0] + r() * tk.bodyHeight[1], col, 1.0);
       stats.tanks++;
     }
-    if (r() < 0.35) { // antenna mast
-      const s = spot(1.0); if (s) { boxAt(gb, s[0], s[1], .08, .08, 0, y, y + 3.2 + r() * 1.5, C('#444'), 1, false); boxAt(gb, s[0], s[1], 1.1, .05, r() * 3, y + 3.0, y + 3.06, C('#444'), 1, false); }   // [tri budget] no tops on the thin parts
+    const an = ROOF_ACC.antenna;
+    if (r() < an.probability) { // antenna mast
+      const s = spot(an.clearance);
+      if (s) {
+        boxAt(gb, s[0], s[1], an.mastSize, an.mastSize, 0, y, y + an.mastHeight[0] + r() * an.mastHeight[1], C(an.color), 1, false);
+        boxAt(gb, s[0], s[1], an.barWidth, an.barDepth, r() * an.barYawSpan, y + an.barY[0], y + an.barY[1], C(an.color), 1, false);
+      }   // [tri budget] no tops on the thin parts
     }
   }
 

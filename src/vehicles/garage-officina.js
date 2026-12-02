@@ -279,21 +279,18 @@ export function buildOfficina({ vehicle, day = true } = {}) {
   const street = new THREE.Mesh(new THREE.PlaneGeometry(14, 8.4), str); street.position.set((DX0 + DX1) / 2, 4.2, Z0 - 3.6); group.add(street); meshes.push(street); tris += 2;
 
   // -- decor on the walls (one atlas)
-  const dec = new Bake(light), quad = (k, cx, cy, cz, w, h, face = 'z', hang = 0) => {
+  const officinaDef = entries.find(({ definition }) => definition.id === 'officina-furnishings')?.definition;
+  const dec = new Bake(light), quad = (k, cx, cy, cz, w, h, face = 'z') => {
     const [u0, v0, u1, v1] = uvOf(k);
     if (face === 'z') dec.grid([cx - w / 2, cy - h / 2, cz], [w, 0, 0], [0, h, 0], 3, 3, '#ffffff', [u0, v0, u1, v1]);
     else dec.grid([cx, cy - h / 2, cz + w / 2], [0, 0, -w], [0, h, 0], 3, 3, '#ffffff', [u0, v0, u1, v1]);   // facing +x (left wall)
   };
-  quad('sign', (DX0 + DX1) / 2, 3.36, Z0 + 0.015, 2.0, 0.5);   // just above the shutter box (2.7 to 3.1 m), low enough for the turntable camera to see it whole
-  quad('saint', 1.6, 1.95, Z0 + 0.03, 0.62, 0.78);
-  quad('cal', 2.62, 1.88, Z0 + 0.02, 0.5, 0.75);
-  quad('peg', X0 + 0.02, 1.95, -2.55, 3.2, 1.6, 'x');
-  quad('note', X0 + 0.015, 2.85, -0.9, 0.62, 0.35, 'x');
+  for (const d of officinaDef.decorations) quad(d.key, d.center[0], d.center[1], d.center[2], d.size[0], d.size[1], d.face);
   tris += dec.tris; put(dec, surface(T(decorAtlas())));
 
   // -- the props: everything without a texture of its own, merged
   const P = new Bake(light);
-  roomFurnishings ??= compileFurnishings(entries.find(({ definition }) => definition.id === 'officina-furnishings')?.definition);
+  roomFurnishings ??= compileFurnishings(officinaDef);
   for (const [name, parts] of roomFurnishings) if (name !== 'emissive') P.addParts(parts);
   tris += P.tris; put(P, surface(null));
 

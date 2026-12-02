@@ -1,4 +1,8 @@
-{
+[{
+  "schemaVersion": 1,
+  "id": "market-stalls",
+  "category": "commerce",
+  "generator": "market-stalls",
   "frame": [
     ["box",-1.05,0.74,-0.42,1.05,0.8,0.42,"#a98a5a"],
     ["box",-0.98,0,-0.34,-0.9,0.74,0.34,"#6b5238"],
@@ -135,4 +139,4 @@
       ]
     }
   ]
-}
+}]

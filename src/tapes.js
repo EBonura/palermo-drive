@@ -11,9 +11,13 @@ import { createCollectionToast } from './hud.js';
 import { freeCanvas } from './core.js';
 import TAPES from '../assets/missions/tapes.json' with { type: 'json' };
 import { SESSANTA_BY } from './radio.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
 
 const KEY = 'palermoDrive.tapes.v1';
-const SHOW_R = 320, MAP_R = 150, R_COLLECT = 5.5, HOVER = 3.3, W = 3.6, H = W * 0.64, THICK = 0.44, GLOW = 13, BEAM_H = 40, BEAM_W = 10, POP = 0.55;
+const CASSETTE = assetDefinition('mission-cassette');
+const SHOW_R = 320, MAP_R = 150, R_COLLECT = 5.5, POP = 0.55;
+const HOVER = CASSETTE.hover, W = CASSETTE.width, H = W * CASSETTE.aspect, THICK = CASSETTE.thickness;
+const GLOW = CASSETTE.glowSize, BEAM_H = CASSETTE.beamHeight, BEAM_W = CASSETTE.beamWidth;
 
 // ---------- the look: one cassette face and one glow, painted once ----------
 const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
@@ -75,7 +79,7 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
     if (geo) return;
     geo = new THREE.BoxGeometry(W, H, THICK);
     const uv = geo.attributes.uv;   // the two big faces show the whole texture; the four thin sides sample one dark corner of it
-    for (let i = 0; i < 16; i++) uv.setXY(i, .01, .01);   // box vertices: +x, -x, +y, -y sides (0 to 15), then the +z and -z faces (16 to 23), each reading right from outside
+    for (let i = 0; i < 16; i++) uv.setXY(i, CASSETTE.sideUv[0], CASSETTE.sideUv[1]);   // box vertices: +x, -x, +y, -y sides (0 to 15), then the +z and -z faces (16 to 23), each reading right from outside
     const face = mkTex(512, 328, paintFace); face.anisotropy = 4;
     mat = new THREE.MeshBasicMaterial({ map: face });
     glowTex = mkTex(128, 128, paintGlow);

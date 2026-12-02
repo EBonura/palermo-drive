@@ -17,6 +17,9 @@ import huntRules from '../assets/missions/collect-hunts.json' with { type: 'json
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
+import { assetDefinition } from './engine/assets/compiled-street.js';
+
+const RAVE_CARGO = assetDefinition('mission-rave-cargo');
 
 const { SNAP } = eventRoutes;
 
@@ -37,10 +40,16 @@ export function createRaveEvents(X, rave) {
 
   // the two speaker stacks on the back of the lapa (they follow the vehicle's pose)
   function makeCargo() {
-    const g = new THREE.Group(), bm = new THREE.MeshStandardMaterial({ color: 0x1a1a20, roughness: 0.8 }), cm = new THREE.MeshStandardMaterial({ color: 0x55555e, roughness: 0.7 });
-    for (const sx of [-0.32, 0.32]) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.85, 0.46), bm); b.position.set(sx, 0.42, 0); g.add(b);
-      for (const y of [0.25, 0.62]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 10), cm); c.rotation.x = Math.PI / 2; c.position.set(sx, y, -0.24); g.add(c); }
+    const t = RAVE_CARGO;
+    const g = new THREE.Group();
+    const bm = new THREE.MeshStandardMaterial({ color: t.cabinetMaterial.color, roughness: t.cabinetMaterial.roughness });
+    const cm = new THREE.MeshStandardMaterial({ color: t.driverMaterial.color, roughness: t.driverMaterial.roughness });
+    for (const sx of t.stackOffsetsX) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(...t.cabinetSize), bm); b.position.set(sx, t.cabinetY, 0); g.add(b);
+      for (const y of t.driverOffsetsY) {
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(t.driverRadius, t.driverRadius, t.driverDepth, t.driverSegments), cm);
+        c.rotation.x = Math.PI / 2; c.position.set(sx, y, t.driverZ); g.add(c);
+      }
     }
     g.visible = false; scene.add(g); return g;
   }

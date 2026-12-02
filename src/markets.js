@@ -10,13 +10,14 @@
 // goods of the table, which the intact stall draws as one mesh); src/props.js flies them (throwPiece). A smashed stall stays smashed for the session.
 import * as THREE from 'three';
 import MARKETS from '../assets/commerce/markets.json' with { type: 'json' };
-import stallModels from '../assets/commerce/market-stalls.json' with { type: 'json' };
 import { NIGHT } from './daynight.js';
 import { hooks } from './core.js';
 import { createMeshBuilder } from './geometry/mesh-builder.js';
 import { CompositionModelBuilder } from './geometry/composition-model.js';
 import { AssetRegistry } from './engine/assets/registry.js';
-import { entries } from './engine/assets/compiled-street.js';
+import { assetDefinition, entries } from './engine/assets/compiled-street.js';
+
+const stallModels = assetDefinition('market-stalls');
 
 const C = h => new THREE.Color(h), MeshBuilder = createMeshBuilder(THREE);
 

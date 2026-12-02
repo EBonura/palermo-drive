@@ -100,8 +100,8 @@ function validateTuning(tuning, styleIds, fail) {
 
 function validateRoofProfile(roof, fail) {
   const field = 'tuning.roofProfile';
-  profileFields(roof, ['pitch', 'surfaces', 'tint'], field, fail);
-  const { pitch, surfaces, tint } = roof;
+  profileFields(roof, ['pitch', 'surfaces', 'tint', 'accessories'], field, fail);
+  const { pitch, surfaces, tint, accessories } = roof;
   const pitchDimensions = ['maxArea', 'churchMultiplier', 'minRise', 'maxRise', 'risePerRun'];
   profileFields(pitch, [...pitchDimensions, 'maxCorners', 'convexTolerance', 'heightCutoffs', 'probabilities', 'probabilityCap'],
     field + '.pitch', fail);
@@ -125,6 +125,33 @@ function validateRoofProfile(roof, fail) {
   profileFields(tint, [...tintValues, 'channelRange'], field + '.tint', fail);
   for (const key of tintValues) if (!nonnegative(tint[key])) fail(field + '.tint.' + key, 'expected a nonnegative tint');
   if (!orderedPair(tint.channelRange, positive)) fail(field + '.tint.channelRange', 'expected two ordered channel limits');
+  if (accessories !== undefined) {
+    const af = field + '.accessories';
+    profileFields(accessories, ['minArea', 'attempts', 'shade', 'stairBox', 'tank', 'antenna'], af, fail);
+    const pair2 = (v, c) => Array.isArray(v) && v.length === 2 && v.every(c);
+    if (!positive(accessories.minArea) || !Number.isInteger(accessories.attempts) || accessories.attempts < 1 || !pair2(accessories.shade, nonnegative)) {
+      fail(af, 'invalid rooftop accessory limits');
+    }
+    const { stairBox, tank, antenna } = accessories;
+    profileFields(stairBox, ['minArea', 'probability', 'clearance', 'width', 'depth', 'yawSpan', 'height', 'color', 'colorScale'], af + '.stairBox', fail);
+    if (!positive(stairBox.minArea) || !probability(stairBox.probability) || !positive(stairBox.clearance)
+      || !pair2(stairBox.width, positive) || !pair2(stairBox.depth, positive) || !positive(stairBox.yawSpan)
+      || !pair2(stairBox.height, positive) || !hexColor(stairBox.color) || !positive(stairBox.colorScale)) {
+      fail(af + '.stairBox', 'invalid stairBox template');
+    }
+    profileFields(tank, ['probability', 'extraProbabilities', 'radius', 'clearanceOffset', 'standScale', 'standHeight', 'standColor', 'standShade', 'bodyHeight', 'colors'], af + '.tank', fail);
+    if (!probability(tank.probability) || !pair2(tank.extraProbabilities, probability) || !pair2(tank.radius, positive)
+      || !nonnegative(tank.clearanceOffset) || !positive(tank.standScale) || !positive(tank.standHeight)
+      || !hexColor(tank.standColor) || !positive(tank.standShade) || !pair2(tank.bodyHeight, positive) || !colorList(tank.colors)) {
+      fail(af + '.tank', 'invalid tank template');
+    }
+    profileFields(antenna, ['probability', 'clearance', 'color', 'mastSize', 'mastHeight', 'barWidth', 'barDepth', 'barYawSpan', 'barY'], af + '.antenna', fail);
+    if (!probability(antenna.probability) || !positive(antenna.clearance) || !hexColor(antenna.color)
+      || !positive(antenna.mastSize) || !pair2(antenna.mastHeight, positive) || !positive(antenna.barWidth)
+      || !positive(antenna.barDepth) || !positive(antenna.barYawSpan) || !orderedPair(antenna.barY, positive)) {
+      fail(af + '.antenna', 'invalid antenna template');
+    }
+  }
 }
 
 function validateBuildingOverrides(overrides, styleIds, fail) {

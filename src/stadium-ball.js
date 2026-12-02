@@ -11,8 +11,10 @@ import { FP } from './landmark-footprints.js';
 import { PITCH_Y } from './stadium-ground.js';
 import { obb } from './lmc-kit.js';
 import { zone } from './hud.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
 
-const R = 0.5, SURF = PITCH_Y + 0.2, G = 24, MOUTH = 3.7, BAR = 2.44, LINE = 52.5;
+const BALL_DEF = assetDefinition('mission-stadium-ball');
+const R = BALL_DEF.radius, SURF = PITCH_Y + 0.2, G = 24, MOUTH = 3.7, BAR = 2.44, LINE = 52.5;
 const BEST_KEY = 'palermoDrive.stadium.best.v1', PAY = 2, PAY_COOLDOWN = 20, STREAK_WINDOW = 45;
 const lang = () => (document.documentElement.lang === 'en' ? 1 : 0);
 const GOL_CHANTS = ['GOOOOL!', 'Gol! Gol! Gol!', 'Alé alé rosanero!', 'FORZA PALERMO!'];
@@ -29,9 +31,9 @@ export function createBall({ scene, car, shout, seat, boost, react = {} }) {
     for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#e8559a' : '#16101a'; g.fillRect(i * 32, 0, 16, 128); }
     g.fillStyle = '#f6f1e6'; g.fillRect(0, 54, 256, 20); g.fillStyle = '#16101a'; for (let i = 0; i < 8; i++) { g.beginPath(); g.arc(i * 32 + 16, 64, 8, 0, 7); g.fill(); } }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(R, 20, 14), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 })); mesh.visible = false; scene.add(mesh);
-  const ghost = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ color: 0xffb0d0, transparent: true, opacity: 0.55, depthWrite: false, depthFunc: THREE.GreaterDepth })); ghost.renderOrder = 3; mesh.add(ghost);   // drawn only where something stands in front of the ball (the lapa, a post), so a ball straight ahead of the chase camera never disappears behind the cabin
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 18), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(R, BALL_DEF.segments[0], BALL_DEF.segments[1]), new THREE.MeshStandardMaterial({ map: tex, roughness: BALL_DEF.roughness })); mesh.visible = false; scene.add(mesh);
+  const ghost = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ color: BALL_DEF.ghostColor, transparent: true, opacity: BALL_DEF.ghostOpacity, depthWrite: false, depthFunc: THREE.GreaterDepth })); ghost.renderOrder = 3; mesh.add(ghost);   // drawn only where something stands in front of the ball (the lapa, a post), so a ball straight ahead of the chase camera never disappears behind the cabin
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(BALL_DEF.shadowRadius, BALL_DEF.shadowSegments), new THREE.MeshBasicMaterial({ color: BALL_DEF.shadowColor, transparent: true, opacity: BALL_DEF.shadowOpacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   shadow.rotation.x = -Math.PI / 2; shadow.visible = false; scene.add(shadow);
   const axis = new THREE.Vector3();
 

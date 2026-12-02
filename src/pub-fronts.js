@@ -8,10 +8,12 @@
 //   The canvases share one random stream (rnd): they are painted in the order of the code, and a front is built whole before the next one starts, so the picture does not depend on the slicing.
 // The photos these are drawn from are listed in docs/pubs.md (reference only, nothing is copied from them).
 import { SHARE } from './mat-share.js';
-import { entries } from './engine/assets/compiled-street.js';
+import { assetDefinition, entries } from './engine/assets/compiled-street.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import paintProfiles from '../assets/commerce/pub-paint.json' with { type: 'json' };
+
+const PUB_FURN = assetDefinition('pub-furniture-templates');
 
 const TAU = Math.PI * 2;
 const hex = h => new THREE.Color(h);
@@ -94,16 +96,25 @@ class Front {
   }
   // street furniture (rotated about y by ry)
   place(g, x, y, z, ry, color) { if (ry) g.rotateY(ry); return this.push(g.translate(x, y, z), color); }
-  chair(x, z, ry, color = '#1c1c1e') {
-    const c = Math.cos(ry), s = Math.sin(ry), W = (a, b) => [x + a * c + b * s, z - a * s + b * c];   // local (a right, b forward) -> world
-    this.place(new THREE.BoxGeometry(0.42, 0.05, 0.42), x, 0.45, z, ry, color);
-    const [bx, bz] = W(0, -0.2); this.place(new THREE.BoxGeometry(0.42, 0.45, 0.04), bx, 0.7, bz, ry, color);
-    for (const [a, b] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) { const [lx, lz] = W(a, b); this.cyl(lx, 0, lz, 0.015, 0.45, color, 5); }
+  chair(x, z, ry, color = PUB_FURN.chair.defaultColor) {
+    const t = PUB_FURN.chair, c = Math.cos(ry), s = Math.sin(ry), W = (a, b) => [x + a * c + b * s, z - a * s + b * c];
+    this.place(new THREE.BoxGeometry(...t.seat.size), x, t.seat.y, z, ry, color);
+    const [bx, bz] = W(...t.back.offset); this.place(new THREE.BoxGeometry(...t.back.size), bx, t.back.y, bz, ry, color);
+    for (const [a, b] of t.legs.offsets) { const [lx, lz] = W(a, b); this.cyl(lx, 0, lz, t.legs.radius, t.legs.height, color, t.legs.segments); }
     return this;
   }
-  table(x, z, r = 0.38, h = 0.74, color = '#2a2420', top = '#cfc8b8') { this.cyl(x, 0, z, 0.03, h, color, 6); this.cyl(x, h, z, r, 0.035, top, 14); this.cyl(x, 0, z, 0.2, 0.03, color, 8); return this; }
-  parasol(x, z, color = '#e8dfc6', r = 1.5, y = 2.3) {
-    this.cyl(x, 0, z, 0.025, y, '#c8c4bc', 6); this.push(new THREE.ConeGeometry(r, 0.45, 8).translate(x, y + 0.22, z), color); this.cyl(x, y + 0.42, z, 0.03, 0.12, '#c8c4bc', 5);
+  table(x, z, r = PUB_FURN.table.defaultRadius, h = PUB_FURN.table.defaultHeight, color = PUB_FURN.table.defaultColor, top = PUB_FURN.table.defaultTop) {
+    const t = PUB_FURN.table;
+    this.cyl(x, 0, z, t.post.radius, h, color, t.post.segments);
+    this.cyl(x, h, z, r, t.top.thickness, top, t.top.segments);
+    this.cyl(x, 0, z, t.base.radius, t.base.height, color, t.base.segments);
+    return this;
+  }
+  parasol(x, z, color = PUB_FURN.parasol.defaultColor, r = PUB_FURN.parasol.defaultRadius, y = PUB_FURN.parasol.defaultHeight) {
+    const t = PUB_FURN.parasol;
+    this.cyl(x, 0, z, t.pole.radius, y, t.poleColor, t.pole.segments);
+    this.push(new THREE.ConeGeometry(r, t.canopy.height, t.canopy.segments).translate(x, y + t.canopy.yOffset, z), color);
+    this.cyl(x, y + t.finial.yOffset, z, t.finial.radius, t.finial.height, t.poleColor, t.finial.segments);
     return this;
   }
   sphere(x, y, z, r, color) { return this.push(new THREE.SphereGeometry(r, 14, 10).translate(x, y + r, z), color); }

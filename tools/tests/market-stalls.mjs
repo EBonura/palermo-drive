@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import profiles from '../../assets/commerce/market-stalls.json' with { type: 'json' };
+import { assetDefinition } from '../../src/engine/assets/compiled-street.js';
+
+const profiles = assetDefinition('market-stalls');
 
 const root = new URL('../../', import.meta.url);
 const three = new URL('tools/build/node_modules/three/', root);

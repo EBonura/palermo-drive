@@ -13,12 +13,13 @@ import { TRAFFIC_PRESETS_ID, validateTrafficPresets } from '../../../assets/traf
 import { GARAGE_CATALOG_ID, validateGarageCatalog } from '../../../assets/traffic/garage-schema.js';
 import { PLAYER_VEHICLE_RIG, PLAYER_VEHICLE_ASSEMBLY, validatePlayerVehicleRig, validatePlayerVehicleAssembly } from '../../vehicles/vehicle-rig-data.js';
 import { PLAYER_DRIVING_TUNING_ID, validatePlayerDrivingTuning, linkPlayerDrivingTuning } from '../../vehicles/vehicle-tuning.js';
-import { validateCarriagewayWidths, STREET_SURFACE_PROFILE_ID, validateStreetSurfaceProfile, ROADWORK_RAMPS_ID, validateRoadworkRamps } from './road-profile-schema.js';
+import { validateCarriagewayWidths, STREET_SURFACE_PROFILE_ID, validateStreetSurfaceProfile, ROADWORK_RAMPS_ID, validateRoadworkRamps, ROADWORK_KIT_ID, validateRoadworkKit } from './road-profile-schema.js';
 import { validateSeededWaste } from '../../props/seeded-waste.js';
 import { validateVegetation, validateSpeciesDistribution } from '../../props/vegetation-schema.js';
 import { validateParkedVehicle } from '../../props/parked-vehicles.js';
 import { validateDecoratedProp } from '../../props/decorated-props.js';
-import { FOOD_VENDOR_GENERATOR, PUB_FRONT_GENERATOR, validateFoodVendor, validatePubFront, validateSupermarketSigns } from './commerce-schema.js';
+import { FOOD_VENDOR_GENERATOR, MARKET_STALLS_GENERATOR, PUB_FRONT_GENERATOR, PUB_FURNITURE_GENERATOR,
+  validateFoodVendor, validateMarketStalls, validatePubFront, validatePubFurnitureTemplates, validateSupermarketSigns } from './commerce-schema.js';
 import { validateSignageProfile } from '../../signage/profile-schema.js';
 import { validateMarineFleet } from '../../sea-model-schema.js';
 import { isRecord as record, isPositive as positive, isBoolean, isCollisionCircle, hasOwn, isFiniteTuple, isHexColor,
@@ -152,6 +153,7 @@ export const assetValidators = {
   road(def, fail) {
     if (def.generator === STREET_SURFACE_PROFILE_ID) validateStreetSurfaceProfile(def, fail);
     else if (def.generator === ROADWORK_RAMPS_ID) validateRoadworkRamps(def, fail);
+    else if (def.generator === ROADWORK_KIT_ID) validateRoadworkKit(def, fail);
     else validateCarriagewayWidths(def, fail);
   },
   signage: validateSignageProfile,
@@ -160,6 +162,8 @@ export const assetValidators = {
   parked: validateParkedVehicle,
   commerce(def, fail) {
     if (def.generator === PUB_FRONT_GENERATOR) validatePubFront(def, fail);
+    else if (def.generator === PUB_FURNITURE_GENERATOR) validatePubFurnitureTemplates(def, fail);
+    else if (def.generator === MARKET_STALLS_GENERATOR) validateMarketStalls(def, fail);
     else if (def.generator === FOOD_VENDOR_GENERATOR) validateFoodVendor(def, fail);
     else validateSupermarketSigns(def, fail);
   },
@@ -201,8 +205,33 @@ export const assetValidators = {
       }
       return;
     }
+    if (def.generator === 'mission-prop-template') {
+      if (def.id === 'mission-cassette') {
+        fields(def, [...common, 'width', 'aspect', 'thickness', 'hover', 'glowSize', 'beamWidth', 'beamHeight', 'sideUv'], 'definition', fail);
+        if (![def.width, def.aspect, def.thickness, def.hover, def.glowSize, def.beamWidth, def.beamHeight].every(positive)
+          || !isFiniteTuple(def.sideUv, 2)) fail('definition', 'invalid cassette template');
+      } else if (def.id === 'mission-stadium-ball') {
+        fields(def, [...common, 'radius', 'segments', 'roughness', 'ghostColor', 'ghostOpacity', 'shadowRadius', 'shadowSegments', 'shadowColor', 'shadowOpacity'], 'definition', fail);
+        if (!positive(def.radius) || !Array.isArray(def.segments) || def.segments.length !== 2 || !def.segments.every(segments)
+          || !isUnitInterval(def.roughness) || !isHexColor(def.ghostColor) || !isUnitInterval(def.ghostOpacity)
+          || !positive(def.shadowRadius) || !segments(def.shadowSegments) || !isHexColor(def.shadowColor) || !isUnitInterval(def.shadowOpacity)) {
+          fail('definition', 'invalid stadium ball template');
+        }
+      } else if (def.id === 'mission-rave-cargo') {
+        fields(def, [...common, 'cabinetMaterial', 'driverMaterial', 'stackOffsetsX', 'cabinetSize', 'cabinetY', 'driverRadius', 'driverDepth', 'driverSegments', 'driverZ', 'driverOffsetsY'], 'definition', fail);
+        const matOk = m => record(m) && isHexColor(m.color) && isUnitInterval(m.roughness);
+        if (!matOk(def.cabinetMaterial) || !matOk(def.driverMaterial) || !Array.isArray(def.stackOffsetsX) || !def.stackOffsetsX.length
+          || !def.stackOffsetsX.every(Number.isFinite) || !isFiniteTuple(def.cabinetSize, 3) || !def.cabinetSize.every(positive)
+          || !Number.isFinite(def.cabinetY) || !positive(def.driverRadius) || !positive(def.driverDepth)
+          || !segments(def.driverSegments) || !Number.isFinite(def.driverZ) || !Array.isArray(def.driverOffsetsY)
+          || !def.driverOffsetsY.length || !def.driverOffsetsY.every(Number.isFinite)) {
+          fail('definition', 'invalid rave cargo template');
+        }
+      } else fail('id', 'unknown mission prop template');
+      return;
+    }
     if (def.generator === GARAGE_BAKE_ASSEMBLY) {
-      fields(def, [...common, 'assemblies', 'groups'], 'definition', fail);
+      fields(def, [...common, 'assemblies', 'groups', 'decorations'], 'definition', fail);
       compileGarageAssembly(def, fail);
       return;
     }

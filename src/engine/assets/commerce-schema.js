@@ -188,3 +188,68 @@ export function validateFoodVendor(definition, fail) {
   parts(new Set(), storefront.signboards, 'storefront.signboards', []);
   if (!storefront.signboards.every(({ kind, material }) => kind === 'plane' && material === 'sign')) fail('storefront.signboards', 'expected sign planes');
 }
+
+export const MARKET_STALLS_GENERATOR = 'market-stalls';
+export function validateMarketStalls(definition, fail) {
+  validateFields(definition, ['id', 'category', 'schemaVersion', 'generator', 'dependencies', 'frame', 'stalls'], 'definition', fail);
+  if (definition.id !== MARKET_STALLS_GENERATOR || definition.generator !== MARKET_STALLS_GENERATOR) {
+    fail('generator', 'expected market-stalls');
+  }
+  const part = (row, path) => {
+    if (!Array.isArray(row) || row.length < 8 || row.length > 9) fail(path, 'expected stall primitive tuple');
+    const [shape] = row;
+    if (shape !== 'box' && shape !== 'heap') fail(path + '.0', 'expected box or heap');
+    for (let i = 1; i <= 6; i++) if (!Number.isFinite(row[i])) fail(path + '.' + i, 'expected finite coordinate');
+    if (!isHexColor(row[7])) fail(path + '.7', 'expected hex color');
+    if (row.length === 9 && !(shape === 'heap' ? isPositive(row[8]) : isBoolean(row[8]))) fail(path + '.8', 'invalid primitive option');
+  };
+  if (!Array.isArray(definition.frame) || !definition.frame.length) fail('frame', 'expected shared stall frame');
+  definition.frame.forEach((row, i) => part(row, 'frame.' + i));
+  if (!Array.isArray(definition.stalls) || !definition.stalls.length) fail('stalls', 'expected stall profiles');
+  definition.stalls.forEach((stall, i) => {
+    const p = 'stalls.' + i;
+    validateFields(stall, ['kind', 'spillColors', 'spillScale', 'surface', 'extraFrame', 'goods'], p, fail);
+    if (typeof stall.kind !== 'string' || !/^[a-z][a-z0-9-]*$/.test(stall.kind)) fail(p + '.kind', 'invalid stall kind');
+    if (!Array.isArray(stall.spillColors) || !stall.spillColors.length || !stall.spillColors.every(isHexColor)) fail(p + '.spillColors', 'expected hex colors');
+    if (!isPositive(stall.spillScale) || !isHexColor(stall.surface)) fail(p, 'invalid stall spillScale or surface');
+    if (!Array.isArray(stall.extraFrame) || !Array.isArray(stall.goods) || !stall.goods.length) fail(p, 'expected extraFrame and goods arrays');
+    stall.extraFrame.forEach((row, j) => part(row, `${p}.extraFrame.${j}`));
+    stall.goods.forEach((row, j) => part(row, `${p}.goods.${j}`));
+  });
+}
+
+export const PUB_FURNITURE_GENERATOR = 'pub-furniture-templates';
+export function validatePubFurnitureTemplates(definition, fail) {
+  validateFields(definition, ['id', 'category', 'schemaVersion', 'generator', 'dependencies', 'chair', 'table', 'parasol'], 'definition', fail);
+  if (definition.id !== PUB_FURNITURE_GENERATOR || definition.generator !== PUB_FURNITURE_GENERATOR) {
+    fail('generator', 'expected pub-furniture-templates');
+  }
+  const { chair, table, parasol } = definition;
+  validateFields(chair, ['defaultColor', 'seat', 'back', 'legs'], 'chair', fail);
+  if (!isHexColor(chair.defaultColor)) fail('chair.defaultColor', 'expected hex color');
+  validateFields(chair.seat, ['size', 'y'], 'chair.seat', fail);
+  if (!size(chair.seat.size, 3) || !Number.isFinite(chair.seat.y)) fail('chair.seat', 'invalid seat');
+  validateFields(chair.back, ['size', 'offset', 'y'], 'chair.back', fail);
+  if (!size(chair.back.size, 3) || !position(chair.back.offset, 2) || !Number.isFinite(chair.back.y)) fail('chair.back', 'invalid backrest');
+  validateFields(chair.legs, ['radius', 'height', 'segments', 'offsets'], 'chair.legs', fail);
+  if (!positive(chair.legs.radius) || !positive(chair.legs.height) || !segments(chair.legs.segments)
+    || !Array.isArray(chair.legs.offsets) || !chair.legs.offsets.every(o => position(o, 2))) fail('chair.legs', 'invalid legs');
+
+  validateFields(table, ['defaultRadius', 'defaultHeight', 'defaultColor', 'defaultTop', 'post', 'top', 'base'], 'table', fail);
+  if (!positive(table.defaultRadius) || !positive(table.defaultHeight) || !isHexColor(table.defaultColor) || !isHexColor(table.defaultTop)) fail('table', 'invalid table defaults');
+  validateFields(table.post, ['radius', 'segments'], 'table.post', fail);
+  if (!positive(table.post.radius) || !segments(table.post.segments)) fail('table.post', 'invalid post');
+  validateFields(table.top, ['thickness', 'segments'], 'table.top', fail);
+  if (!positive(table.top.thickness) || !segments(table.top.segments)) fail('table.top', 'invalid top');
+  validateFields(table.base, ['radius', 'height', 'segments'], 'table.base', fail);
+  if (!positive(table.base.radius) || !positive(table.base.height) || !segments(table.base.segments)) fail('table.base', 'invalid base');
+
+  validateFields(parasol, ['defaultColor', 'defaultRadius', 'defaultHeight', 'poleColor', 'pole', 'canopy', 'finial'], 'parasol', fail);
+  if (!isHexColor(parasol.defaultColor) || !positive(parasol.defaultRadius) || !positive(parasol.defaultHeight) || !isHexColor(parasol.poleColor)) fail('parasol', 'invalid parasol defaults');
+  validateFields(parasol.pole, ['radius', 'segments'], 'parasol.pole', fail);
+  if (!positive(parasol.pole.radius) || !segments(parasol.pole.segments)) fail('parasol.pole', 'invalid pole');
+  validateFields(parasol.canopy, ['height', 'segments', 'yOffset'], 'parasol.canopy', fail);
+  if (!positive(parasol.canopy.height) || !segments(parasol.canopy.segments) || !Number.isFinite(parasol.canopy.yOffset)) fail('parasol.canopy', 'invalid canopy');
+  validateFields(parasol.finial, ['radius', 'height', 'segments', 'yOffset'], 'parasol.finial', fail);
+  if (!positive(parasol.finial.radius) || !positive(parasol.finial.height) || !segments(parasol.finial.segments) || !Number.isFinite(parasol.finial.yOffset)) fail('parasol.finial', 'invalid finial');
+}

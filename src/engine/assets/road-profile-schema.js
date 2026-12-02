@@ -3,6 +3,7 @@ import { isPositive as positive, isNonnegative as nonnegative, isUnitInterval as
 export const CARRIAGEWAY_WIDTHS_ID = 'carriageway-widths';
 export const STREET_SURFACE_PROFILE_ID = 'street-surface-profile';
 export const ROADWORK_RAMPS_ID = 'roadwork-ramps';
+export const ROADWORK_KIT_ID = 'roadwork-kit';
 
 export function validateCarriagewayWidths(definition, fail) {
   const { generator, widths, fallbackWidth } = definition;
@@ -119,5 +120,32 @@ export function validateStreetSurfaceProfile(definition, fail) {
   record(portBounds, 'yard.portBounds.', ['x0', 'x1', 'z0', 'z1']);
   if (!Object.values(portBounds).every(Number.isFinite) || portBounds.x0 >= portBounds.x1 || portBounds.z0 >= portBounds.z1) {
     fail('yard.portBounds', 'expected ascending finite bounds');
+  }
+}
+
+export function validateRoadworkKit(definition, fail) {
+  const fields = ['id', 'schemaVersion', 'category', 'generator', 'dependencies', 'trestle', 'warningBoard', 'cone', 'lamp'];
+  for (const key of Object.keys(definition)) if (!fields.includes(key)) fail(key, 'unknown roadwork kit field');
+  if (definition.id !== ROADWORK_KIT_ID || definition.generator !== ROADWORK_KIT_ID) fail('generator', 'expected roadwork-kit');
+  const pos3 = v => isFiniteTuple(v, 3) && v.every(positive);
+  const { trestle, warningBoard, cone, lamp } = definition;
+  if (!isRecord(trestle) || !positive(trestle.boardY) || !positive(trestle.boardHeight) || !positive(trestle.boardDepth)
+    || !nonnegative(trestle.boardGap) || !color(trestle.boardColor) || !positive(trestle.legWidth)
+    || !positive(trestle.legHeight) || !positive(trestle.legDepth) || !nonnegative(trestle.legInset) || !color(trestle.legColor)) {
+    fail('trestle', 'invalid roadwork trestle template');
+  }
+  if (!isRecord(warningBoard) || !positive(warningBoard.closedPostOffset) || !positive(warningBoard.closedPostSize)
+    || !positive(warningBoard.closedPostHeight) || !pos3(warningBoard.closedBoardSize) || !positive(warningBoard.closedBoardY)
+    || !positive(warningBoard.approachPostSize) || !positive(warningBoard.approachPostHeight)
+    || !pos3(warningBoard.approachBoardSize) || !positive(warningBoard.approachBoardY)
+    || !color(warningBoard.postColor) || !color(warningBoard.boardColor)) {
+    fail('warningBoard', 'invalid roadwork warning board template');
+  }
+  if (!isRecord(cone) || !pos3(cone.baseSize) || !color(cone.baseColor) || !positive(cone.radiusBottom)
+    || !positive(cone.radiusTop) || !positive(cone.height) || !color(cone.color)) {
+    fail('cone', 'invalid roadwork cone template');
+  }
+  if (!isRecord(lamp) || !pos3(lamp.size) || !positive(lamp.yOffset) || !color(lamp.color)) {
+    fail('lamp', 'invalid roadwork lamp template');
   }
 }

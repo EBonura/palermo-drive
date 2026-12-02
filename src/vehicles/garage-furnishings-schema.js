@@ -47,9 +47,22 @@ function readParts(parts, path, fail) {
   return parts;
 }
 
-export function compileGarageAssembly({ assemblies, groups }, fail) {
+export function compileGarageAssembly({ assemblies, groups, decorations }, fail) {
   if (!isRecord(assemblies) || !Array.isArray(groups) || !groups.length || groups.length > 64) {
     fail('groups', 'expected assemblies and an ordered group list');
+  }
+  if (decorations !== undefined) {
+    if (!Array.isArray(decorations) || !decorations.length || decorations.length > 32) {
+      fail('decorations', 'expected a list of wall decoration placements');
+    }
+    for (const [i, item] of decorations.entries()) {
+      requireFields(item, {
+        key: id,
+        center: value => Array.isArray(value) && value.length === 3 && value.every(isAssetCoordinate),
+        size: value => Array.isArray(value) && value.length === 2 && value.every(isPositive),
+        face: value => value === 'x' || value === 'z',
+      }, 'decorations.' + i, fail);
+    }
   }
   for (const [name, assembly] of Object.entries(assemblies)) {
     const path = 'assemblies.' + name;
