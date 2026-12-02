@@ -277,38 +277,73 @@ export function createGraph() {
     return best;
   };
 
+  // The searches are synchronous and share a queue and lazily initialized node state.
+  let cost = new Float32Array(0), previous = new Int32Array(0), target = new Int32Array(0);
+  let seen = new Uint32Array(0), closed = new Uint32Array(0), stamp = 0;
+  const frontier = [], priority = [];
+  function beginSearch() {
+    if (cost.length < NX.length) {
+      const capacity = Math.max(NX.length + 256, cost.length * 2);
+      cost = new Float32Array(capacity); previous = new Int32Array(capacity); target = new Int32Array(capacity);
+      seen = new Uint32Array(capacity); closed = new Uint32Array(capacity);
+    }
+    stamp = (stamp + 1) >>> 0;
+    if (!stamp) { seen.fill(0); closed.fill(0); stamp = 1; }
+    frontier.length = priority.length = 0;
+  }
+  function push(index, score) {
+    let child = frontier.length;
+    while (child > 0) {
+      const parent = (child - 1) >> 1;
+      if (priority[parent] <= score) break;
+      frontier[child] = frontier[parent]; priority[child] = priority[parent];
+      child = parent;
+    }
+    frontier[child] = index; priority[child] = score;
+  }
+  function pop() {
+    const first = frontier[0], index = frontier.pop(), score = priority.pop();
+    if (frontier.length) {
+      let parent = 0;
+      for (;;) {
+        const left = parent * 2 + 1, right = left + 1;
+        let child = parent, lowest = score;
+        if (left < frontier.length && priority[left] < lowest) { child = left; lowest = priority[left]; }
+        if (right < frontier.length && priority[right] < lowest) { child = right; lowest = priority[right]; }
+        if (child === parent) break;
+        frontier[parent] = frontier[child]; priority[parent] = lowest;
+        parent = child;
+      }
+      frontier[parent] = index; priority[parent] = score;
+    }
+    return first;
+  }
+
   // A* over the drivable edges of the resident tiles (one-ways respected, no pedestrian streets), cost = travel time.
   // Returns { pts: [x, z, ...], len, complete, nodes } or null when there is no road near the start. When the destination
   // is not resident (or not reachable) the path ends at the reachable node closest to it and `complete` is false.
   G.path = function (x0, z0, x1, z1, maxExpand = 40000, vehicleClass = 0) {
     const s = G.nearestNode(x0, z0, 80, true, vehicleClass), g = G.nearestNode(x1, z1, 60, true, vehicleClass);
     if (s < 0) return null;
-    const n = NX.length, gc = new Float32Array(n).fill(1e9), prev = new Int32Array(n).fill(-1), closed = new Uint8Array(n);
+    beginSearch();
     const gx = g >= 0 ? NX[g] : x1, gz = g >= 0 ? NZ[g] : z1;
-    const heap = [], hf = []; // binary heap of node ids keyed by f
-    const push = (i, f) => { let c = heap.length; heap.push(i); hf.push(f); while (c > 0) { const p = (c - 1) >> 1; if (hf[p] <= hf[c]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; [hf[p], hf[c]] = [hf[c], hf[p]]; c = p; } };
-    const pop = () => {
-      const top = heap[0], li = heap.pop(), lf = hf.pop();
-      if (heap.length) { heap[0] = li; hf[0] = lf; let c = 0; for (;;) { let l = c * 2 + 1, r = l + 1, m = c; if (l < heap.length && hf[l] < hf[m]) m = l; if (r < heap.length && hf[r] < hf[m]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; [hf[m], hf[c]] = [hf[c], hf[m]]; c = m; } }
-      return top;
-    };
     const h = i => hyp2(NX[i] - gx, NZ[i] - gz) / 22;
-    gc[s] = 0; push(s, h(s));
+    seen[s] = stamp; cost[s] = 0; push(s, h(s));
     let bestN = s, bestH = h(s), found = false, expanded = 0;
-    while (heap.length && expanded++ < maxExpand) {
-      const i = pop(); if (closed[i]) continue; closed[i] = 1;
+    while (frontier.length && expanded++ < maxExpand) {
+      const i = pop(); if (closed[i] === stamp) continue; closed[i] = stamp;
       if (i === g) { found = true; break; }
       const hi = h(i); if (hi < bestH) { bestH = hi; bestN = i; }
       const outs = NOUT[i];
       for (let k = 0; k < outs.length; k++) {
         const e = outs[k]; if (vehicleClass === 0 ? (e.ped && !e.transit) || e.cycleway : !G.baseAllowed(e, vehicleClass)) continue;
-        const c = gc[i] + e.len / Math.max(2, e.v);
-        if (c < gc[e.b]) { gc[e.b] = c; prev[e.b] = e.id; push(e.b, c + h(e.b)); }
+        const c = cost[i] + e.len / Math.max(2, e.v);
+        if (c < (seen[e.b] === stamp ? cost[e.b] : 1e9)) { seen[e.b] = stamp; cost[e.b] = c; previous[e.b] = e.id; push(e.b, c + h(e.b)); }
       }
     }
     const end = found ? g : bestN, pts = [], rev = [];
     let len = 0;
-    for (let i = end; i !== s && prev[i] >= 0;) { const e = EDGES[prev[i]]; rev.push(i); len += e.len; i = e.a; }
+    for (let i = end; i !== s && previous[i] >= 0;) { const e = EDGES[previous[i]]; rev.push(i); len += e.len; i = e.a; }
     pts.push(NX[s], NZ[s]);
     for (let k = rev.length - 1; k >= 0; k--) pts.push(NX[rev[k]], NZ[rev[k]]);
     return { pts, len, complete: found, nodes: rev.length + 1 };
@@ -342,8 +377,7 @@ export function createGraph() {
   // used, service roads cost more. Bounded to o.max node expansions (12000 by default; measured about 0.8 ms per thousand, and the resident graph of 4 tiles has about 1400 nodes).
   // Returns o { pts: [x, z, ...] from the car to the winning target's node, ti (index in tg / 3), cost, len, expanded, why } or null (o.why:
   // 'noroad' none within 35 m of the car, 'notarget' none near a road, 'noway' no way through, 'cap' the bound was hit).
-  let sg = new Float32Array(0), sn = new Int32Array(0), ss = new Uint32Array(0), sT = new Int32Array(0), sc = new Uint32Array(0), stamp = 0;
-  const hI = [], hF = [], SE = { e: null, t: 0, d: 0 }, PLAN = { pts: null, ti: -1, cost: 0, len: 0, expanded: 0, why: '' };
+  const SE = { e: null, t: 0, d: 0 }, PLAN = { pts: null, ti: -1, cost: 0, len: 0, expanded: 0, why: '' };
   const SVC = 2.5, UTURN = 12, SEED_MAX = 16, NN = new Int32Array(SEED_MAX), NND = new Float32Array(SEED_MAX);
   function nodesNear(x, z, r, kmax) {   // the kmax drivable nodes nearest to (x, z) within r into NN (ids) and NND (metres), nearest first; how many
     let m = 0;
@@ -361,48 +395,40 @@ export function createGraph() {
   G.plan = function (x, z, hx, hz, tg, o) {
     const res = o || PLAN, max = res.max || 12000, seedR = res.seedR || 40, seedN = Math.min(SEED_MAX, res.seeds || 4); res.why = ''; res.expanded = 0;
     if (!G.edgeFor(x, z, hx, hz, 35, SE)) { res.why = 'noroad'; return null; }
-    if (sg.length < NX.length) { const m = Math.max(NX.length + 256, sg.length * 2); sg = new Float32Array(m); sn = new Int32Array(m); ss = new Uint32Array(m); sT = new Int32Array(m); sc = new Uint32Array(m); }
-    stamp++;
-    hI.length = hF.length = 0;
-    const push = (i, f) => { let c = hI.length; hI.push(i); hF.push(f); while (c > 0) { const p = (c - 1) >> 1; if (hF[p] <= hF[c]) break; const ti = hI[p], tf = hF[p]; hI[p] = hI[c]; hF[p] = hF[c]; hI[c] = ti; hF[c] = tf; c = p; } };
-    const pop = () => {
-      const top = hI[0], li = hI.pop(), lf = hF.pop();
-      if (hI.length) { hI[0] = li; hF[0] = lf; let c = 0; for (;;) { const l = c * 2 + 1, r = l + 1; let m = c; if (l < hI.length && hF[l] < hF[m]) m = l; if (r < hI.length && hF[r] < hF[m]) m = r; if (m === c) break; const ti = hI[m], tf = hF[m]; hI[m] = hI[c]; hF[m] = hF[c]; hI[c] = ti; hF[c] = tf; c = m; } }
-      return top;
-    };
+    beginSearch();
     const h = i => hyp2(NX[i] - x, NZ[i] - z) / 22;
     let seeded = 0;
     for (let k = 0; k + 2 < tg.length; k += 3) {   // each target starts the search from the o.seeds (4) drivable nodes nearest to it within o.seedR (40 m): the very nearest can be a spur nobody can leave, or on the far side of a tile that is not here
       const m = nodesNear(tg[k], tg[k + 1], seedR, seedN);
       for (let q = 0; q < m; q++) {
         const n = NN[q], c0 = tg[k + 2] + NND[q] / 8;
-        if (ss[n] === stamp && sg[n] <= c0) continue;
-        ss[n] = stamp; sg[n] = c0; sn[n] = -1; sT[n] = k / 3; seeded++; push(n, c0 + h(n));
+        if (seen[n] === stamp && cost[n] <= c0) continue;
+        seen[n] = stamp; cost[n] = c0; previous[n] = -1; target[n] = k / 3; seeded++; push(n, c0 + h(n));
       }
     }
     if (!seeded) { res.why = 'notarget'; return null; }
     const e0 = SE.e, v0 = Math.max(2, e0.v), nb = e0.b, na = e0.rev >= 0 ? e0.a : -1;
     const offB = (e0.len - SE.t) / v0, offA = SE.t / v0 + UTURN;
     let best = 1e9, start = -1, expanded = 0;
-    while (hI.length && expanded < max) {
-      const f = hF[0], i = pop();
+    while (frontier.length && expanded < max) {
+      const f = priority[0], i = pop();
       if (f >= best) break;
-      if (sc[i] === stamp) continue;
-      sc[i] = stamp; expanded++;
-      if (i === nb || i === na) { const tot = sg[i] + (i === nb ? offB : offA); if (tot < best) { best = tot; start = i; } }
-      const ins = NIN[i], gi = sg[i];
+      if (closed[i] === stamp) continue;
+      closed[i] = stamp; expanded++;
+      if (i === nb || i === na) { const tot = cost[i] + (i === nb ? offB : offA); if (tot < best) { best = tot; start = i; } }
+      const ins = NIN[i], gi = cost[i];
       for (let k = 0; k < ins.length; k++) {
         const e = ins[k]; if ((e.ped && !e.transit) || e.cycleway) continue;
-        const a = e.a; if (sc[a] === stamp) continue;
+        const a = e.a; if (closed[a] === stamp) continue;
         const c = gi + e.len / Math.max(2, e.v) * (e.svc ? SVC : 1);
-        if (ss[a] !== stamp || c < sg[a]) { ss[a] = stamp; sg[a] = c; sn[a] = e.id; push(a, c + h(a)); }
+        if (seen[a] !== stamp || c < cost[a]) { seen[a] = stamp; cost[a] = c; previous[a] = e.id; push(a, c + h(a)); }
       }
     }
     res.expanded = expanded;
     if (start < 0) { res.why = expanded >= max ? 'cap' : 'noway'; return null; }
     const pts = [x, z, NX[start], NZ[start]]; let n = start, len = hyp2(NX[start] - x, NZ[start] - z);
-    for (let g = 0; sn[n] >= 0 && g < 4000; g++) { const e = EDGES[sn[n]]; n = e.b; pts.push(NX[n], NZ[n]); len += e.len; }
-    res.pts = pts; res.ti = sT[n]; res.cost = best; res.len = len;
+    for (let g = 0; previous[n] >= 0 && g < 4000; g++) { const e = EDGES[previous[n]]; n = e.b; pts.push(NX[n], NZ[n]); len += e.len; }
+    res.pts = pts; res.ti = target[n]; res.cost = best; res.len = len;
     return res;
   };
   return G;
