@@ -24,6 +24,7 @@ import { buildTwoWheeler, getTwoWheelerDrivingProfile, getTwoWheelModel } from '
 import { attachSeatSprite } from './driver.js';
 import { attachDecalToTarget, generateVehicleAppearance, writeTrafficPanelOverride } from './appearance-engine.js';
 import { VEHICLE_FAMILIES } from './parametric-vehicles.js';
+import { createPlayerPlate, LICENSE_PLATE_GEOMETRY, PLAYER_PLATE_TEXTS } from './plate-generator.js';
 import { createTrafficDecalVisual } from './traffic-decals.js';
 import { createVehicleAudio } from './vehicle-audio.js';
 import { MOVING_PART_PROFILES, advanceWheelSpin, computeAckermannAngles, createMovingPartsController, createVehicleLightingController } from './moving-parts.js';
@@ -54,7 +55,7 @@ export const SPEED_SCALE = +new URLSearchParams(location.search).get('speed') ||
 const SS = SPEED_SCALE;
 const T = { ...BASE };
 const MODEL_LEN = 3.1;
-export const PLAYER_PLATE_TEXTS = ['pigghia stu nummari i targa', '800A', 'SUCA', 'Cuinnutu'];
+export { PLAYER_PLATE_TEXTS };
 const CAR_MOVING_PART_IDS = ['frontLeftDoor', 'frontRightDoor', 'hood', 'trunk'];
 
 export function createVehicle(env) {
@@ -68,7 +69,7 @@ export function createVehicle(env) {
   let twoWheelerRig = null, twoWheelerModelId = null, twoWheelerProfile = null, twoWheelerOptions = null, twoWheelerRider = null;
   const attachedDecals = [];
   let streetDecals = null;
-  let activePlateMat = null, activePlateTex = null;
+  let activePlate = null;
   function clearAttachedDecals() {
     streetDecals?.dispose();
     streetDecals = null;
@@ -81,28 +82,13 @@ export function createVehicle(env) {
       else mesh.material?.dispose?.();
     }
   }
-  function applyPlateText(plateText) {
-    if (!plateText || !activePlateMat) return;
-    const nextTex = createLicensePlateTexture(plateText);
-    if (!nextTex) return;
-    const prevTex = activePlateTex;
-    activePlateMat.map = nextTex;
-    activePlateMat.needsUpdate = true;
-    activePlateTex = nextTex;
-    runtimeDisposables.push(nextTex);
-    if (prevTex) {
-      const idx = runtimeDisposables.indexOf(prevTex);
-      if (idx !== -1) runtimeDisposables.splice(idx, 1);
-      prevTex.dispose();
-    }
-  }
   function applyVehicleAppearance(appearance) {
     clearAttachedDecals();
     car.appearance = appearance || null;
     if (!appearance) return;
     if (appearance.plateText) {
       car.plateText = appearance.plateText;
-      applyPlateText(appearance.plateText);
+      activePlate?.setText(appearance.plateText);
     }
     const target = streetVisual || twoWheelerRig?.lean || rig?.tilt;
     if (streetVisual && VEHICLE_FAMILIES[streetData?.model]) {
@@ -238,7 +224,6 @@ export function createVehicle(env) {
   const reverseMat = new THREE.MeshBasicMaterial({ color: '#f4f8ff', transparent: true, opacity: 0, depthWrite: false, fog: false });
   const reverseLamps = [];
   const REV_G = new THREE.BoxGeometry(0.08, 0.055, 0.04);
-  const PLATE_G = new THREE.PlaneGeometry(0.46, 0.12);
   const EXH_PIPE_G = (() => { const g = new THREE.CylinderGeometry(0.055, 0.065, 0.28, 12); g.rotateX(PI / 2); return g; })();
   const EXH_BORE_G = (() => { const g = new THREE.CylinderGeometry(0.042, 0.042, 0.04, 10); g.rotateX(PI / 2); return g; })();
   const exhaustSteelMat = new THREE.MeshStandardMaterial({ color: '#c4cad2', roughness: 0.28, metalness: 0.85 });
@@ -250,40 +235,6 @@ export function createVehicle(env) {
   const cargoCarpetMat = new THREE.MeshStandardMaterial({ color: '#262930', roughness: 0.92, metalness: 0.05 });
   const runtimeDisposables = [];
   let engineBay = null, cargoBay = null;
-  function createLicensePlateTexture(text) {
-    if (typeof document === 'undefined') return null;
-    const c = document.createElement('canvas');
-    c.width = 512; c.height = 128;
-    const ctx = c.getContext('2d');
-    if (!ctx) return null;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, 512, 128);
-    ctx.fillStyle = '#003399';
-    ctx.fillRect(0, 0, 50, 128);
-    ctx.fillRect(466, 0, 46, 128);
-    ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(3, 3, 506, 122);
-    ctx.beginPath(); ctx.arc(25, 42, 13, 0, TAU); ctx.strokeStyle = '#ffd52e'; ctx.lineWidth = 3.5; ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 34px sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('I', 25, 94);
-    ctx.font = '900 24px sans-serif';
-    ctx.fillText('PA', 489, 88);
-    ctx.fillStyle = '#000000';
-    const label = String(text || '800A');
-    const fontSize = label.length > 14 ? 30 : label.length > 8 ? 48 : 74;
-    ctx.font = `900 ${fontSize}px sans-serif`;
-    ctx.fillText(label, 258, 68, 404);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.generateMipmaps = false;
-    tex.needsUpdate = true;
-    return tex;
-  }
   const glowTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -911,8 +862,7 @@ export function createVehicle(env) {
       return;
     }
     clearAttachedDecals();
-    activePlateMat = null;
-    activePlateTex = null;
+    activePlate = null;
     while (runtimeDisposables.length) runtimeDisposables.pop().dispose();
     for (const id of CAR_MOVING_PART_IDS) movingParts.bind(id, null);
     engineBay = null;
@@ -959,18 +909,15 @@ export function createVehicle(env) {
     if (A.kind === 'car') {
       const plateText = car.appearance?.plateText || PLAYER_PLATE_TEXTS[Math.floor(Math.random() * PLAYER_PLATE_TEXTS.length)];
       car.plateText = plateText;
-      const plateTex = createLicensePlateTexture(plateText);
-      if (plateTex) {
-        const plateMat = new THREE.MeshBasicMaterial({ map: plateTex, fog: false });
-        activePlateMat = plateMat;
-        activePlateTex = plateTex;
-        const rearPlate = new THREE.Mesh(PLATE_G, plateMat);
+      activePlate = createPlayerPlate(plateText);
+      if (activePlate) {
+        const rearPlate = new THREE.Mesh(LICENSE_PLATE_GEOMETRY, activePlate.material);
         rearPlate.position.set(-tp[0], 0.52 - tp[1], (A.back?.z ?? -1.8) - tp[2] - 0.012);
         rearPlate.rotation.y = PI;
-        const frontPlate = new THREE.Mesh(PLATE_G, plateMat);
+        const frontPlate = new THREE.Mesh(LICENSE_PLATE_GEOMETRY, activePlate.material);
         frontPlate.position.set(-tp[0], 0.5 - tp[1], (A.len ? A.len * 0.5 : 1.8) - tp[2] + 0.012);
         rig.tilt.add(rearPlate, frontPlate);
-        runtimeDisposables.push(plateTex, plateMat);
+        runtimeDisposables.push(activePlate);
       }
       if (A.exh?.length && !curLook?.parts?.exhaust) {
         const [ex0, ey0, ez0] = A.exh[0];

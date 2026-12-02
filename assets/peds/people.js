@@ -87,7 +87,6 @@ export function finalize(sp) {
 }
 
 // ---------- the generator ----------
-export const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const pick = (r, a) => a[Math.floor(r() * a.length) % a.length];
 const wpick = (r, pairs) => { let t = 0; for (const p of pairs) t += p[1]; let x = r() * t; for (const p of pairs) if ((x -= p[1]) <= 0) return p[0]; return pairs[0][0]; };
 const rng2 = (r, a, b) => a + (b - a) * r();

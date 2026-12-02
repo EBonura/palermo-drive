@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import rawAppearanceData from '../../assets/vehicles/appearance-palettes.json' with { type: 'json' };
 import { drawRoundedRect, drawFittedText } from '../texture-engine.js';
+import { hashString, rng as seededRandom } from '../rng.js';
+import { PLAYER_PLATE_TEXTS } from './plate-generator.js';
 
 function deepFreeze(value) {
   if (!value || typeof value !== 'object') return value;
@@ -10,7 +12,7 @@ function deepFreeze(value) {
   return Object.freeze(value);
 }
 
-export const APPEARANCE_DATA = deepFreeze(rawAppearanceData);
+export const APPEARANCE_DATA = deepFreeze({ ...rawAppearanceData, licensePlates: PLAYER_PLATE_TEXTS });
 
 // Slot zero means no replacement; these values are shared by the traffic baker
 // and the per-instance shader attribute. Only one replacement is generated.
@@ -33,38 +35,11 @@ export function writeTrafficPanelOverride(appearance, array, offset = 0) {
   return 0;
 }
 
-const DEFAULT_PLATES = Object.freeze([
-  'pigghia stu nummari i targa',
-  '800A',
-  'SUCA',
-  'Cuinnutu',
-]);
-
 const PROTECTED_FAMILY_SET = new Set(APPEARANCE_DATA.mismatchedPanels.protectedFamilies);
 const ALL_COLOR_NAMES = Object.freeze(Object.keys(APPEARANCE_DATA.colors));
 const MAX_DECAL_CACHE_ENTRIES = 64;
 
 const decalTextureCache = new Map();
-
-function hashSeed(input) {
-  const str = input === null || input === undefined ? 'default-vehicle' : String(input);
-  let h = 2166136261 >>> 0;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return h >>> 0;
-}
-
-function createPrng(seedValue) {
-  let state = hashSeed(seedValue);
-  return function nextFloat() {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function resolveColorHex(value) {
   if (typeof value !== 'string' || !value.length) return null;
@@ -125,7 +100,7 @@ export function generateVehicleAppearance({
   overrides = null,
 } = {}) {
   const effectiveSeed = seed ?? vehicleId ?? 'default-vehicle';
-  const rng = createPrng(effectiveSeed);
+  const rng = seededRandom(hashString(String(effectiveSeed)));
   const isProtected = PROTECTED_FAMILY_SET.has(family);
 
   const paletteKey = Object.prototype.hasOwnProperty.call(APPEARANCE_DATA.palettes, palette)
@@ -173,7 +148,7 @@ export function generateVehicleAppearance({
     };
   }
 
-  const plateList = APPEARANCE_DATA.licensePlates?.length ? APPEARANCE_DATA.licensePlates : DEFAULT_PLATES;
+  const plateList = PLAYER_PLATE_TEXTS;
   const plateIndex = Math.min(plateList.length - 1, Math.floor(rng() * plateList.length));
   let plateText = plateList[plateIndex];
 

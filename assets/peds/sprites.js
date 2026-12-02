@@ -1,5 +1,6 @@
 // The ordered pedestrian cast defines Palermitan character types, outfits and crowd weights per zone.
-import { makePerson, hashStr, PEDESTRIAN_CAST_ID } from './people.js';
+import { hashString } from '../../src/rng.js';
+import { makePerson, PEDESTRIAN_CAST_ID } from './people.js';
 import { CELL_U } from './raster.js';
 import { entries } from '../../src/engine/assets/compiled.js';
 export const CELL_W = CELL_U.w, CELL_H = CELL_U.h, GROUND = CELL_U.ground;
@@ -25,7 +26,7 @@ export const VARIANTS = [];
     const wz = [...dayWeights, dayWeights[3]];
     const wn = nightWeights ?? [...dayWeights.map(weight => weight * nightMultiplier), pubNightWeight];
     for (let k = 0; k < n; k++) {
-      const seed = hashStr(t.id) + k * 7919;
+      const seed = hashString(t.id) + k * 7919;
       let sp;
       if (t.pair) sp = { ...t, pair: t.pair.map((p, i) => makePerson({ ...p, sex: i ? 'f' : 'm', age: 'young', gen: true }, k + i, seed + i * 101)), skin: '#000', top: '#000', bottom: { type: 'trousers', col: '#000' }, shoes: '#000', hair: '#000' };
       else { sp = makePerson(t, k, seed); if (t.bare) sp.top = sp.skin; }
