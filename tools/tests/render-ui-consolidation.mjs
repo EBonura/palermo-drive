@@ -29,16 +29,17 @@ const entrySource = ui.match(/  function enterTurntable\(screen\) \{[\s\S]*?\n  
 assert.ok(entrySource, 'turntable entry');
 async function entryTrace(screen, initialBusy) {
   const events = [];
-  const setup = new Function('events', `
+  const setup = new Function('events', 'nextTurn', `
     let busy = ${initialBusy}, welPick = 'selected';
     const gesture = () => events.push('gesture');
+    const prepareGarageRoom = async () => { await nextTurn(); events.push('prepare-room'); };
     const go = (...args) => events.push(['go', ...args]);
     const garageFrames = async n => events.push(['frames', n]);
     const transition = f => (events.push('transition'), f());
     ${entrySource}
     return { run: screen => enterTurntable(screen), state: () => [busy, welPick] };
   `);
-  const entry = setup(events);
+  const entry = setup(events, () => new Promise(resolve => setImmediate(resolve)));
   entry.run(screen);
   await new Promise(resolve => setImmediate(resolve));
   return [events, entry.state()];
@@ -46,8 +47,8 @@ async function entryTrace(screen, initialBusy) {
 for (const screen of ['garage', 'welcome']) {
   assert.deepEqual(await entryTrace(screen, true), [[], [true, 'selected']]);
   assert.deepEqual(await entryTrace(screen, false), [
-    ['gesture', 'transition', ['go', screen, { push: true }], ['frames', 3]],
+    ['gesture', 'transition', 'prepare-room', ['go', screen, { push: true }], ['frames', 3]],
     [false, screen === 'welcome' ? null : 'selected'],
   ]);
 }
-console.log('Lamp-disc Canvas commands and turntable entry traces match 077719d.');
+console.log('Lamp-disc Canvas commands match 077719d and turntable entry prepares the room before opening.');
