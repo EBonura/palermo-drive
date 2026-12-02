@@ -19,14 +19,13 @@ import * as THREE from 'three';
 import { D, hooks, groundY, inNear, boundedRing, pairs, signedArea, inPoly, canvasTex, weld, SegmentBuckets } from './core.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, HIST_R0, HIST_R1 } from './streets.js';
 import * as workPool from './work-pool.js';
-import { PALETTE, PV_C, PV_M, RF_M, chamfer, inFlat, orthophotoTint, paintRoadEdge, pavingRaster, sampleField, smooth, terrainPalette, terrainVertices, wallDensity } from './terrain-task.js';
+import { PALETTE, PV_C, PV_M, inFlat, orthophotoTint, paveField, roadField, sampleField, smooth, terrainPalette, terrainVertices } from './terrain-task.js';
 import { slice, sliceOver } from './slice.js';
 import { buildBuildingsIter, warmBuildings } from './buildings.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
 import { treeGeo as makeTreeGeo } from './treegeo.js';
 import { treeDetail } from './tree-detail.js';
-import { createFarCity } from './context.js';
-import { createHills } from './hills.js';   // finer far mesh for the hill tiles (assets/world/hills.bin)
+import { createFarCity, createHills } from './context.js';
 import { GARDEN_REGION as GR } from './gardens.js';
 import { fastIndex } from './expressway.js';   // where the fast roads are: the pavements along them are shoulders
 import { initFences, buildFences, dropFences } from './fences.js';   // walls and fences
@@ -322,7 +321,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // the road a tile drapes along its edge is the same whether or not the neighbour has loaded (else it drapes on the coarse far grid, metres off).
   const groundFor = t => (x, z) => { const y = tileGround(x, z, t); return y === undefined ? groundY(x, z) : dumpGround(x, z, raveGround(x, z, pitchGround(x, z, carveQuay(x, z, carve(x, z, y))))); };
 
-  // vertex colour of a fine hill node (src/hills.js): the same ground colours as the far grid, by height and slope
+  // vertex colour of a fine hill node (src/context.js): the same ground colours as the far grid, by height and slope
   function hillColour(col, k, x, y, z, dx, dz) {
     const noise = (Math.sin(x * 0.013 + z * 0.009) + Math.sin(x * 0.0037 - z * 0.013)) * 0.25 + 0.5, n2 = (Math.sin(x * 0.061 + z * 0.043) + Math.sin(x * 0.027 - z * 0.071 + 1.7)) * 0.25 + 0.5;
     terrainColor(_c, y, Math.hypot(dx, dz), noise, n2);
@@ -467,49 +466,44 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     contextDirty = true;
   }
 
-  // ---------- paving of built-up ground (board item 4) ----------
-  // Where the tile data has no paving polygon, the terrain between blocks (a square, a courtyard, the yard of a housing estate) was drawn as the pale blotchy ground of the open country.
-  // A 5 m field over the tile and 50 m beyond it (the neighbours' buildings count, so a tile border shows no seam) gives the distance to the nearest wall and how crowded the walls are
-  // within 45 m; terrainMesh paves the ground that is both close to walls and in a built-up quarter, unless a land cover polygon (park, wood, sand, field) says otherwise.
-  const PV_N = Math.round((T + 2 * PV_M) / PV_C) + 1;
-  function* paveFieldIter(t, ds) {   // ds: the data of the tile and its eight neighbours (neighbourData), when the caller has fixed them
-    const x0 = t.i * T - PV_M, z0 = t.j * T - PV_M, n = PV_N, seed = new Uint8Array(n * n), seedR = new Uint8Array(n * n);
-    const raster = pavingRaster(x0, z0, n);
-    const ring = (p, cells = seed) => raster.paintRing(p, 0, p.length, cells);
-    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
-      const o = di === 0 && dj === 0 ? t : tiles.get(nk(t.i + di, t.j + dj)), d = ds ? ds[(di + 1) * 3 + dj + 1] : (o && o.data) || cache.get(nk(t.i + di, t.j + dj));
-      if (d && d.buildings) for (const b of d.buildings) { if (b.yb) continue; ring(b.p); if (b.holes) for (const h of b.holes) ring(h); if (sliceOver()) yield; }
-      if (d && d.streets) for (const l of ['raised', 'paving']) for (const poly of d.streets[l] || []) { ring(poly[0], seedR); if (sliceOver()) yield; }
-    }
-    if (!raster.seeded) return null;
-    const dist = yield* chamfer(seed, n, null, sliceOver), dr = yield* chamfer(seedR, n, null, sliceOver);
-    const dens = yield* wallDensity(seed, n, sliceOver);
-    return { x0, z0, n, dist, dens, dr };
+  // Read each neighbour when its turn starts. Low detail can see arrivals
+  // during a time slice, while full detail uses the snapshot taken before building.
+  function tileData(t, q) {
+    if (q === 4) return t.data || cache.get(t.k) || null;
+    const k = nk(t.i + Math.floor(q / 3) - 1, t.j + q % 3 - 1);
+    return tiles.get(k)?.data || cache.get(k) || null;
   }
 
-  // ---------- the ground beside a carriageway ----------
-  // A 5 m field over the tile and 30 m beyond it: the distance (m) to the nearest drivable road centre line (bridges and tunnels do not count; the neighbours' roads do, so a tile border shows no seam).
-  // terrainMesh paints the bank of a road bench as earth and scrub instead of limestone, and the first metres of flat ground beside the asphalt as a worn shoulder (photos of the outskirts: scrub,
-  // dry grass and a hard shoulder up to the kerb, where the terrain was pale ochre limestone all the way).
-  const RF_N = Math.round((T + 2 * RF_M) / PV_C) + 1;
-  function* roadFieldIter(t, ds) {
-    const x0 = t.i * T - RF_M, z0 = t.j * T - RF_M, n = RF_N, x1 = x0 + (n - 1) * PV_C, z1 = z0 + (n - 1) * PV_C, dist = new Float32Array(n * n).fill(1e4);
-    let seeded = false;
-    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
-      const o = di === 0 && dj === 0 ? t : tiles.get(nk(t.i + di, t.j + dj)), d = ds ? ds[(di + 1) * 3 + dj + 1] : (o && o.data) || cache.get(nk(t.i + di, t.j + dj));
-      if (!d || !d.roads) continue;
-      for (const r of d.roads) {
-        if (r.tn || r.br || !DRIVABLE.has(r.k) || r.k === 'service' || !r.p) continue;
-        const p = r.p;
-        for (let q = 0; q + 3 < p.length; q += 2) {
-          if (paintRoadEdge(dist, x0, z0, x1, z1, n, p[q], p[q + 1], p[q + 2], p[q + 3])) seeded = true;
-        }
+  const PAVEMENT_LAYERS = ['raised', 'paving'];
+  const hasSurfaceRoad = r => !r.tn && !r.br && DRIVABLE.has(r.k) && r.k !== 'service' && r.p;
+  const PV_N = Math.round((T + 2 * PV_M) / PV_C) + 1;
+
+  function* paintPaving(t, neighbours, paint) {
+    for (let q = 0; q < 9; q++) {
+      const data = neighbours ? neighbours[q] : tileData(t, q);
+      if (data?.buildings) for (const building of data.buildings) {
+        if (building.yb) continue;
+        paint(building.p, 0, building.p.length);
+        if (building.holes) for (const hole of building.holes) paint(hole, 0, hole.length);
+        if (sliceOver()) yield;
+      }
+      if (data?.streets) for (const layer of PAVEMENT_LAYERS) for (const [outer] of data.streets[layer] || []) {
+        paint(outer, 0, outer.length, true);
         if (sliceOver()) yield;
       }
     }
-    if (!seeded) return null;
-    yield* chamfer(null, n, dist, sliceOver);
-    return { x0, z0, n, dist };
+  }
+
+  function* paintRoads(t, neighbours, paint) {
+    for (let q = 0; q < 9; q++) {
+      const data = neighbours ? neighbours[q] : tileData(t, q);
+      if (!data?.roads) continue;
+      for (const road of data.roads) {
+        if (!hasSurfaceRoad(road)) continue;
+        paint(road.p, 0, road.p.length);
+        if (sliceOver()) yield;
+      }
+    }
   }
 
   // how crowded with walls the ground is within 45 m (0 to 1), asked for by the street layers that may turn a wide pavement into a yard (src/streets.js); the field is the one terrainMesh has just made for this stage
@@ -567,8 +561,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         transfer.push(lat.buffer);
         if (lowY) transfer.push(lowY.buffer);
         // The clipped rings belong to this task. Tile caches and colour tables remain on the main thread.
-        for (const f of fld.rings) if (f) transfer.push(f.b.xy.buffer, f.b.off.buffer, f.s.xy.buffer, f.s.off.buffer);
-        for (const f of fld.roads) if (f) transfer.push(f.xy.buffer, f.off.buffer);
+        for (const f of fld.rings) if (f) transfer.push(f.b.xy.buffer, f.s.xy.buffer);
+        for (const f of fld.roads) if (f) transfer.push(f.xy.buffer);
       }
       yield workPool.run('terrain', { ...vertexInput(), capacity: TERRCHECK ? nb : total, lat: latSent, lowY, fld }, transfer).then(r => { res = r; }, () => {});
       if (!res && !lat.length) { lat = new Float64Array(NL * NL); yield* fillLat(); }   // the task failed with the lattice already handed over to it (its buffer went with the message and is empty here): made again for the loop below, which read heights that were not numbers
@@ -579,7 +573,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     let attributes = pooledRes;
     if (!pooled || TERRCHECK) {
       const ds = held || (TERRCHECK && pooledRes ? nbData : undefined);
-      const pvf = yield* paveFieldIter(t, ds), rdf = yield* roadFieldIter(t, ds);
+      const pvf = yield* paveField(T, t.i, t.j, paint => paintPaving(t, ds, paint), sliceOver);
+      const rdf = yield* roadField(T, t.i, t.j, paint => paintRoads(t, ds, paint), sliceOver);
       if (TERRCHECK && pooledRes) {   // ?terrcheck: the pool's fields against these
         const eq = (A, B, ks) => A === null ? B === null : B !== null && ks.every(k => u32eq(A[k], B[k]) && A.x0 === B.x0 && A.z0 === B.z0 && A.n === B.n);
         const chk = window.__terrCheck || (window.__terrCheck = { tiles: 0, vertices: 0, bad: [] });
@@ -1225,40 +1220,57 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   const tintFlat = t => t.tintFlat || (t.tintFlat = t.tint.map(a => ({ x0: a.x0, z0: a.z0, x1: a.x1, z1: a.z1, s: a.s, cover: a.cover, col: { r: a.col.r, g: a.col.g, b: a.col.b }, poly: flatPoly(a.pts) })));
   let pavezFlatOf = null, pavezFlatList = null;
   const pavezFlat = () => pavezFlatOf === PAVEZ ? pavezFlatList : (pavezFlatOf = PAVEZ, pavezFlatList = PAVEZ.map(p => ({ x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, poly: flatPoly(p.pts) })));
-  // The rings of a tile's buildings, its pavement and square polygons and its drivable roads, as flat arrays for the pool's field maker (src/terrain-task.js): made once for a tile's data and kept
-  // (made again if the list of buildings has been replaced since, see dropTwins). The tile and its eight neighbours go in a task.
-  const flatRings = list => {
-    let m = 0; for (const p of list) m += p.length;
-    const xy = new Float64Array(m), off = new Int32Array(list.length + 1), bb = new Float64Array(list.length * 4); let k = 0;   // bb: low x, high x, low z, high z of each
-    list.forEach((p, q) => {
+  // The tile already owns the coordinates. Cache just the path references
+  // and bounds, then copy only the paths intersecting the worker's field.
+  const indexRings = paths => {
+    const bounds = new Float64Array(paths.length * 4);
+    paths.forEach((p, q) => {
       let lx = 1e9, hx = -1e9, lz = 1e9, hz = -1e9;
-      for (let i = 0; i < p.length; i += 2) { const x = p[i], z = p[i + 1]; if (x < lx) lx = x; if (x > hx) hx = x; if (z < lz) lz = z; if (z > hz) hz = z; xy[k++] = x; xy[k++] = z; }
-      off[q + 1] = k; bb[q * 4] = lx; bb[q * 4 + 1] = hx; bb[q * 4 + 2] = lz; bb[q * 4 + 3] = hz;
+      for (let i = 0; i < p.length; i += 2) {
+        const x = p[i], z = p[i + 1];
+        if (x < lx) lx = x; if (x > hx) hx = x;
+        if (z < lz) lz = z; if (z > hz) hz = z;
+      }
+      bounds[q * 4] = lx; bounds[q * 4 + 1] = hx;
+      bounds[q * 4 + 2] = lz; bounds[q * 4 + 3] = hz;
     });
-    return { xy, off, bb };
+    return { paths, bounds };
   };
-  // the rings (or road lines) whose box touches a box: all the field maker looks at (it drops the others at once), so a task carries the strip of each neighbour that matters, not the neighbour
-  const ringsIn = (o, x0, x1, z0, z1) => {
-    const keep = []; let m = 0;
-    for (let r = 0; r + 1 < o.off.length; r++) { const q = r * 4; if (o.bb[q + 1] < x0 || o.bb[q] > x1 || o.bb[q + 3] < z0 || o.bb[q + 2] > z1) continue; keep.push(r); m += o.off[r + 1] - o.off[r]; }
-    const xy = new Float64Array(m), off = new Int32Array(keep.length + 1); let k = 0;
-    keep.forEach((r, q) => { xy.set(o.xy.subarray(o.off[r], o.off[r + 1]), k); k += o.off[r + 1] - o.off[r]; off[q + 1] = k; });
+  const ringsIn = ({ paths, bounds }, x0, x1, z0, z1) => {
+    const selected = [];
+    let length = 0;
+    for (let r = 0; r < paths.length; r++) {
+      const q = r * 4;
+      if (bounds[q + 1] < x0 || bounds[q] > x1 || bounds[q + 3] < z0 || bounds[q + 2] > z1) continue;
+      selected.push(paths[r]);
+      length += paths[r].length;
+    }
+    const coordinateBytes = length * Float64Array.BYTES_PER_ELEMENT;
+    const buffer = new ArrayBuffer(coordinateBytes + (selected.length + 1) * Int32Array.BYTES_PER_ELEMENT);
+    const xy = new Float64Array(buffer, 0, length), off = new Int32Array(buffer, coordinateBytes);
+    let cursor = 0;
+    for (let i = 0; i < selected.length; i++) {
+      const path = selected[i];
+      xy.set(path, cursor);
+      cursor += path.length;
+      off[i + 1] = cursor;
+    }
     return { xy, off };
   };
-  const flatData = new WeakMap();
-  function* flatOf(d) {   // a step between rings: a tile's lists are a few milliseconds of work, nine of them at once were a frame of a quarter of a second on a slow phone
-    let f = flatData.get(d); if (f && f.bref === d.buildings) return f;
+  const ringIndices = new WeakMap();
+  function* ringIndex(d) {   // a step between rings: a tile's lists are a few milliseconds of work, nine of them at once were a frame of a quarter of a second on a slow phone
+    let f = ringIndices.get(d); if (f && f.bref === d.buildings) return f;
     const b = [], st = [], rd = [];
     if (d.buildings) { let q = 0; for (const bd of d.buildings) { if (bd.yb) continue; b.push(bd.p); if (bd.holes) for (const h of bd.holes) b.push(h); if ((++q & 127) === 0 && sliceOver()) yield; } }
-    if (d.streets) for (const l of ['raised', 'paving']) for (const poly of d.streets[l] || []) st.push(poly[0]);
-    if (d.roads) for (const r of d.roads) { if (r.tn || r.br || !DRIVABLE.has(r.k) || r.k === 'service' || !r.p) continue; rd.push(r.p); }
-    f = { bref: d.buildings, b: flatRings(b), s: flatRings(st), r: flatRings(rd) }; flatData.set(d, f); return f;
+    if (d.streets) for (const l of PAVEMENT_LAYERS) for (const poly of d.streets[l] || []) st.push(poly[0]);
+    if (d.roads) for (const r of d.roads) if (hasSurfaceRoad(r)) rd.push(r.p);
+    f = { bref: d.buildings, b: indexRings(b), s: indexRings(st), r: indexRings(rd) }; ringIndices.set(d, f); return f;
   }
-  const neighbourData = t => { const ds = []; for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const o = di === 0 && dj === 0 ? t : tiles.get(nk(t.i + di, t.j + dj)); ds.push((o && o.data) || cache.get(nk(t.i + di, t.j + dj)) || null); } return ds; };
+  const neighbourData = t => Array.from({ length: 9 }, (_, q) => tileData(t, q));
   function* fieldsPayload(t, ds) {
     const rings = [], roads = [], bx0 = t.i * T - PV_M, bz0 = t.j * T - PV_M, bx1 = bx0 + (PV_N - 1) * PV_C, bz1 = bz0 + (PV_N - 1) * PV_C;   // the box of the paving field (the road field's is inside it)
     for (const d of ds) {
-      const f = d ? yield* flatOf(d) : null;
+      const f = d ? yield* ringIndex(d) : null;
       rings.push(f ? { b: ringsIn(f.b, bx0, bx1, bz0, bz1), s: ringsIn(f.s, bx0, bx1, bz0, bz1) } : null); roads.push(f && d.roads ? ringsIn(f.r, bx0, bx1, bz0, bz1) : null);
     }
     return { T, i: t.i, j: t.j, rings, roads };

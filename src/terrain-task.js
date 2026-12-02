@@ -1,13 +1,13 @@
 // The number work of a terrain tile's vertices (src/world.js terrainMesh): slope and normal from the ground heights, the colour (height, slope, road bench, land cover, paving, yards, the orthophoto's tint) and the
 // pavement, yard and road weights of each vertex of the grid. It runs in a pool worker (src/work-pool.js), so it uses no THREE and reads no game state: everything it needs comes in the payload, and it is the same
 // arithmetic, in the same order, as the loop it replaced (a THREE.Color is three numbers and lerp, copy and multiplyScalar are one line each), so the arrays it returns are the same bytes.
-// What stays on the main thread: the ground heights (they come from closures over the streamed tiles, the bridges, the quays: terrainMesh samples them into the payload), the paving and road distance fields,
-// and everything after the grid (skirt, indices, the tunnel cuts, the geometry).
+// What stays on the main thread: the ground heights (they come from closures over the streamed tiles, the bridges, the quays: terrainMesh samples them into the payload), and everything after the grid (skirt, indices, the tunnel cuts, the geometry).
 // payload: n (vertices a side), step, x0, z0, urban, uvs (uv per metre), lat (Float64Array, (n + 2) a side: the ground at every vertex and one ring round the grid, so a vertex's neighbours a step away are its neighbours in the lattice), lowY (the vertices' own heights when they were taken from lower ground, else null), rdf and pvf (the fields,
 // or null), tint (land cover polygons, see tintFlat in world.js), pavez (landmark paving polygons, same shape), gt (the orthophoto tint, 25 x 25 x 2 nibbles, or null) with gtSt, gr (the garden region),
 // hist (the two radii of histW in src/streets.js), pal (the palette, 3 numbers each, in PALETTE order)
 export const PALETTE = ['shore', 'sand', 'plain', 'grove', 'dry', 'scrub', 'rockLo', 'rock', 'cut', 'urban', 'garden', 'pave', 'yard', 'shoulder'];
-export const PV_C = 5, PV_M = 50, RF_M = 30;
+export const PV_C = 5, PV_M = 50;
+const RF_M = 30;
 export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const inFlat = (f, x, z) => { let c = false; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) { const xi = f[i], zi = f[i + 1], xj = f[j], zj = f[j + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 export const sampleField = (f, a, x, z) => {
@@ -22,10 +22,10 @@ const copy = (o, c) => { o.r = c.r; o.g = c.g; o.b = c.b; return o; };
 const lerp = (o, c, a) => { o.r += (c.r - o.r) * a; o.g += (c.g - o.g) * a; o.b += (c.b - o.b) * a; return o; };
 const scale = (o, s) => { o.r *= s; o.g *= s; o.b *= s; return o; };
 
-// ---- the distance fields (src/world.js paveFieldIter and roadFieldIter), made from the flattened rings and roads of the tile and its eight neighbours: { xy, off } is every ring (or road line) one after another,
+// ---- the distance fields (paveField and roadField), made from the flattened rings and roads of the tile and its eight neighbours: { xy, off } is every ring (or road line) one after another,
 // off the start of each (and the end of the last). Seeds are cells set to 1 whatever the order, so the order of rings does not matter.
 // The main-thread fallback yields at row boundaries, while the worker runs to completion.
-export function* chamfer(sd, n, seeded, overBudget) {
+function* chamfer(sd, n, seeded, overBudget) {
   const dist = seeded || new Float32Array(n * n).fill(1e4), D2 = PV_C * Math.SQRT2;
   if (!seeded) for (let q = 0; q < n * n; q++) if (sd[q]) dist[q] = 0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -43,7 +43,7 @@ export function* chamfer(sd, n, seeded, overBudget) {
   return dist;
 }
 // The share of cells with a wall within 45 m, using a summed-area table.
-export function* wallDensity(seed, n, overBudget) {
+function* wallDensity(seed, n, overBudget) {
   const S = new Int32Array((n + 1) * (n + 1)), dens = new Float32Array(n * n), R = 9;
   for (let j = 0; j < n; j++) { let row = 0; for (let i = 0; i < n; i++) { row += seed[j * n + i]; S[(j + 1) * (n + 1) + i + 1] = S[j * (n + 1) + i + 1] + row; } }
   for (let j = 0; j < n; j++) {
@@ -55,64 +55,61 @@ export function* wallDensity(seed, n, overBudget) {
   }
   return dens;
 }
-// Seed field edges from either authored rings or packed worker data.
-export function pavingRaster(x0, z0, n) {
-  const x1 = x0 + (n - 1) * PV_C, z1 = z0 + (n - 1) * PV_C;
-  let any = 0;
-  const mark = (ax, az, bx, bz, sd) => {
-    const len = Math.hypot(bx - ax, bz - az), k = Math.max(1, Math.ceil(len / (PV_C * 0.5)));
-    for (let q = 0; q <= k; q++) {
-      const x = ax + (bx - ax) * q / k, z = az + (bz - az) * q / k, i = Math.round((x - x0) / PV_C), j = Math.round((z - z0) / PV_C);
-      if (i >= 0 && j >= 0 && i < n && j < n) { sd[j * n + i] = 1; any++; }
-    }
-  };
-  const paintRing = (p, a, b, cells) => {   // p[a .. b): one ring, x and z in turn
-    const m = (b - a) >> 1; if (m < 3) return;
-    let lx = 1e9, hx = -1e9, lz = 1e9, hz = -1e9;
-    for (let q = 0; q < m; q++) { const x = p[a + 2 * q], z = p[a + 2 * q + 1]; if (x < lx) lx = x; if (x > hx) hx = x; if (z < lz) lz = z; if (z > hz) hz = z; }
-    if (hx < x0 || lx > x1 || hz < z0 || lz > z1) return;
-    for (let q = 0; q < m; q++) { const r = (q + 1) % m; mark(p[a + 2 * q], p[a + 2 * q + 1], p[a + 2 * r], p[a + 2 * r + 1], cells); }
-  };
-  return { paintRing, get seeded() { return any !== 0; } };
-}
-
-export function paintRoadEdge(dist, x0, z0, x1, z1, n, ax, az, bx, bz) {
-  if (Math.max(ax, bx) < x0 || Math.min(ax, bx) > x1 || Math.max(az, bz) < z0 || Math.min(az, bz) > z1) return false;
-  const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / (PV_C * 0.5)));
+function paintEdge(cells, value, x0, z0, n, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (PV_C * 0.5)));
   let seeded = false;
-  for (let u = 0; u <= steps; u++) {
-    const i = Math.round((ax + (bx - ax) * u / steps - x0) / PV_C);
-    const j = Math.round((az + (bz - az) * u / steps - z0) / PV_C);
-    if (i >= 0 && j >= 0 && i < n && j < n) { dist[j * n + i] = 0; seeded = true; }
+  for (let q = 0; q <= steps; q++) {
+    const i = Math.round((ax + dx * q / steps - x0) / PV_C);
+    const j = Math.round((az + dz * q / steps - z0) / PV_C);
+    if (i >= 0 && j >= 0 && i < n && j < n) { cells[j * n + i] = value; seeded = true; }
   }
   return seeded;
 }
 
-export function paveField(f) {
-  const T = f.T, x0 = f.i * T - PV_M, z0 = f.j * T - PV_M, n = Math.round((T + 2 * PV_M) / PV_C) + 1, seed = new Uint8Array(n * n), seedR = new Uint8Array(n * n);
-  const raster = pavingRaster(x0, z0, n);
-  for (const o of f.rings) {
-    if (!o) continue;
-    for (let r = 0; r + 1 < o.b.off.length; r++) raster.paintRing(o.b.xy, o.b.off[r], o.b.off[r + 1], seed);
-    for (let r = 0; r + 1 < o.s.off.length; r++) raster.paintRing(o.s.xy, o.s.off[r], o.s.off[r + 1], seedR);
-  }
-  if (!raster.seeded) return null;
-  const dist = chamfer(seed, n).next().value, dr = chamfer(seedR, n).next().value;
-  const dens = wallDensity(seed, n).next().value;
+export function* paveField(size, i, j, paint, overBudget) {
+  const x0 = i * size - PV_M, z0 = j * size - PV_M, n = Math.round((size + 2 * PV_M) / PV_C) + 1;
+  const seed = new Uint8Array(n * n), seedR = new Uint8Array(n * n);
+  const x1 = x0 + (n - 1) * PV_C, z1 = z0 + (n - 1) * PV_C;
+  let seeded = false;
+  yield* paint((p, start, end, pavement) => {
+    const count = (end - start) >> 1;
+    if (count < 3) return;
+    let lx = 1e9, hx = -1e9, lz = 1e9, hz = -1e9;
+    for (let q = 0; q < count; q++) {
+      const x = p[start + 2 * q], z = p[start + 2 * q + 1];
+      if (x < lx) lx = x; if (x > hx) hx = x;
+      if (z < lz) lz = z; if (z > hz) hz = z;
+    }
+    if (hx < x0 || lx > x1 || hz < z0 || lz > z1) return;
+    const cells = pavement ? seedR : seed;
+    for (let q = 0; q < count; q++) {
+      const a = start + 2 * q, b = start + 2 * ((q + 1) % count);
+      if (paintEdge(cells, 1, x0, z0, n, p[a], p[a + 1], p[b], p[b + 1])) seeded = true;
+    }
+  });
+  if (!seeded) return null;
+  const dist = yield* chamfer(seed, n, null, overBudget), dr = yield* chamfer(seedR, n, null, overBudget);
+  const dens = yield* wallDensity(seed, n, overBudget);
   return { x0, z0, n, dist, dens, dr };
 }
-export function roadField(f) {
-  const T = f.T, x0 = f.i * T - RF_M, z0 = f.j * T - RF_M, n = Math.round((T + 2 * RF_M) / PV_C) + 1, x1 = x0 + (n - 1) * PV_C, z1 = z0 + (n - 1) * PV_C, dist = new Float32Array(n * n).fill(1e4);
+
+export function* roadField(size, i, j, paint, overBudget) {
+  const x0 = i * size - RF_M, z0 = j * size - RF_M, n = Math.round((size + 2 * RF_M) / PV_C) + 1;
+  const x1 = x0 + (n - 1) * PV_C, z1 = z0 + (n - 1) * PV_C;
+  const dist = new Float32Array(n * n).fill(1e4);
   let seeded = false;
-  for (const o of f.roads) {
-    if (!o) continue;
-    const p = o.xy;
-    for (let r = 0; r + 1 < o.off.length; r++) for (let q = o.off[r]; q + 3 < o.off[r + 1]; q += 2) {
-      if (paintRoadEdge(dist, x0, z0, x1, z1, n, p[q], p[q + 1], p[q + 2], p[q + 3])) seeded = true;
+  yield* paint((p, start, end) => {
+    for (let q = start; q + 3 < end; q += 2) {
+      const ax = p[q], az = p[q + 1], bx = p[q + 2], bz = p[q + 3];
+      if (Math.max(ax, bx) < x0 || Math.min(ax, bx) > x1 || Math.max(az, bz) < z0 || Math.min(az, bz) > z1) continue;
+      if (paintEdge(dist, 0, x0, z0, n, ax, az, bx, bz)) seeded = true;
     }
-  }
-  if (!seeded) return null;
-  return { x0, z0, n, dist: chamfer(null, n, dist).next().value };
+  });
+  return seeded ? { x0, z0, n, dist: yield* chamfer(null, n, dist, overBudget) } : null;
+}
+
+function paintPacked({ xy, off }, paint, pavement) {
+  for (let r = 1; r < off.length; r++) paint(xy, off[r - 1], off[r], pavement);
 }
 
 export function terrainBuffers(vertices) {
@@ -238,8 +235,16 @@ export function* terrainVertices(p, overBudget, ground, lowerGround, currentPavi
 }
 
 export function terrainTask(p) {
-  const pvf = p.pvf !== undefined ? p.pvf : paveField(p.fld);
-  const rdf = p.rdf !== undefined ? p.rdf : roadField(p.fld);
+  const f = p.fld;
+  const pvf = p.pvf !== undefined ? p.pvf : paveField(f.T, f.i, f.j, function* (paint) {
+    for (const entry of f.rings) if (entry) {
+      paintPacked(entry.b, paint, false);
+      paintPacked(entry.s, paint, true);
+    }
+  }).next().value;
+  const rdf = p.rdf !== undefined ? p.rdf : roadField(f.T, f.i, f.j, function* (paint) {
+    for (const entry of f.roads) if (entry) paintPacked(entry, paint);
+  }).next().value;
   const { fill, attributes } = terrainVertexWriter({ ...p, pvf, rdf });
   fill(p.pavez);
   const { pos, nor, col: cl, uv, pav, yar, rda } = attributes;

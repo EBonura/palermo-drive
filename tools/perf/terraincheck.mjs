@@ -1,5 +1,5 @@
 // Is the terrain the pool builds the terrain the main thread builds? The game is loaded with ?terrcheck, which makes every tile's terrain the pool's way (src/terrain-task.js: the vertices, and the paving and road fields)
-// and the main thread's way (src/world.js terrainMesh with paveFieldIter and roadFieldIter), and compares them bit for bit: the seven attribute arrays, the fields, and the ground lattice against each vertex asking for its
+// and the main thread's way (src/world.js terrainMesh with authored tile paths), and compares them bit for bit: the seven attribute arrays, the fields, and the ground lattice against each vertex asking for its
 // own ground and its neighbours'. window.__terrCheck keeps the counts and the tiles that differ.
 // A page per start spot, each left until no new tile has been compared for a while.
 //   tools/release/withbrowser.sh node tools/perf/terraincheck.mjs --root <dist> [--spots 1,19,39] [--q 'extra=query'] [--still 12] [--wait 240]
