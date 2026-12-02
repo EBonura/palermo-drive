@@ -66,9 +66,9 @@ export const toast = (text, sub, neg) => dispatchEvent(new CustomEvent('pd-toast
 // ---------- the rates: the one table to tune by playing ----------
 export const TUNE = {
   // Touchiness: score points one unit of police chaos adds, by the area's level 1..5 (a car sent flying is 0.7 units, a person knocked over 0.45).
-  // Five eyes (80 points) take about 229 cars sent flying in level 1, 76 in level 2, 38 in level 3, 23 in level 4 and 14 in the ZEN (the owner, 22 Nov 2026: it filled after a little mess,
-  // and 7 cars in the ZEN was still too few; it was 2, 6, 12, 24, 46, three cars in the ZEN, then 1, 3, 6, 10, 16).
-  gain: [0.5, 1.5, 3, 5, 8],
+  // Five eyes (80 points) take about 457 cars sent flying in level 1, 152 in level 2, 76 in level 3, 46 in level 4 and 29 in the ZEN (halved again on 2 Dec 2026, the owner: the bars fill up too
+  // quickly; on 22 Nov: it filled after a little mess, and 7 cars in the ZEN was still too few; it was 2, 6, 12, 24, 46, three cars in the ZEN, then 1, 3, 6, 10, 16, then 0.5, 1.5, 3, 5, 8).
+  gain: [0.25, 0.75, 1.5, 2.5, 4],
   // How much of the police's chaos each kind counts for the gang. Fast driving through crowds is a stream of small events, so it counts less.
   kind: { yeet: 1, chain: 1, knock: 1, hitcop: 0.5, fence: 1, hedge: 1, wall: 1, market: 0.35, sidewalk: 0.35 },
   night: 1.3,        // the same damage counts for this much more at night

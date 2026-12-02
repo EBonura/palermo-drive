@@ -74,7 +74,7 @@ export function createPolice(env, T) {
 
   // ---------- chaos in ----------
   const GAIN = { yeet: 0.7, chain: 0.15, knock: 0.45, hitcop: 1.1, fence: 0.08, hedge: 0.06, wall: 0.2 }, LIMIT = { yeet: 0.3, chain: 0.3, knock: 0.12, hitcop: 0.5, fence: 0.4, hedge: 0.4, wall: 0.5 };   // fence, hedge and wall: smashed garden walls and fences (src/fences.js, src/props.js)
-  const HEAT_RATE = 0.3;   // halved on 22 Nov 2026 (the owner: a little mess and the sirens were full)
+  const HEAT_RATE = 0.15;   // halved on 22 Nov 2026 (the owner: a little mess and the sirens were full) and halved again on 2 Dec 2026 (the owner: the bars fill up too quickly)
   function chaos(kind, amt) {
     if (busted > 0 || grace > 0) return;
     const lim = LIMIT[kind];
