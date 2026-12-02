@@ -44,6 +44,8 @@ const C = {
 };
 
 export function createStartMap({ host, world, D, spots, quarters, getLang, getCar, getEvents, getPlayers, getTapes, getMarkers, getDangerZone, onStart }) {
+  const lifecycle = new AbortController();
+  let destroyed = false, buildingsTimer = 0;
   host.innerHTML = `<canvas class="pd-mp-cv" aria-hidden="true"></canvas>
     <button class="pd-mp-ev" type="button" data-nav data-map="events" aria-pressed="true"><i></i><span data-t="events"></span></button>
     <button class="pd-mp-ev pd-mp-lg" type="button" data-nav data-map="legend" aria-pressed="false"><span data-t="legend"></span></button>
@@ -144,7 +146,8 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     sharedResources.acquire('startmap:data', signal => fetch(ASSET, { signal }).then(r => {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
-    }), { cache: true }).then(j => {
+    }), { cache: true, signal: lifecycle.signal }).then(j => {
+      if (destroyed) return;
       data = true;   // (a flag: the raw lists are kept as the cells below, typed)
       for (const t of ['a', 'b', 'c']) roads[t] = cellsOf(j.roads[t] || [], j.q);
       for (const t in j.areas) areas[t] = cellsOf(j.areas[t], j.q);
@@ -159,8 +162,8 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
       for (let i = 0; i < n; i++) { const v = Math.sqrt(a[i]); if (v < 0.02) continue; const o = i * 4; d[o] = C.haze[0]; d[o + 1] = C.haze[1]; d[o + 2] = C.haze[2]; d[o + 3] = Math.round(v * 0.62 * 255); }
       c.getContext('2d').putImageData(id, 0, 0); built = { c, x: b.x0, z: b.z0, w: b.nx * b.s, h: b.nz * b.s };
       dirty = true; schedule();
-      setTimeout(centroBuildings, 300); // the one big Path2D, built now rather than in the frame that first needs it
-    }).catch(e => { loading = false; console.warn('[startmap] data', e); });
+      buildingsTimer = setTimeout(centroBuildings, 300); // the one big Path2D, built now rather than in the frame that first needs it
+    }).catch(e => { loading = false; if (e.name !== 'AbortError') console.warn('[startmap] data', e); });
   }
   function centroBuildings() { // the centro's own footprints (D.buildings), one Path2D
     if (bldPath || !D || !D.buildings) return;
@@ -346,6 +349,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     const t0 = performance.now();
     return new Promise(res => {
       const step = () => {
+        if (destroyed) { res(false); return; }
         if (!M) prepManifest();
         if (M && !data) load();
         if (terrainJob && terrainJob(24)) terrainJob = null;
@@ -489,9 +493,9 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     if (d.dx || d.dy) pan(d.dx, d.dy);
     if (d.zoom && d.zoom !== 1) zoomAt(d.zoom, px, py);
     if (d.click) { const hit = pick(px, py, 18); if (hit) openPop(itemOf(hit), false); else closePop(); }
-  });
+  }, { signal: lifecycle.signal });
   function setHint() { hint.textContent = (document.documentElement.classList.contains('pd-gp') ? L.hintPad : L.hint)[li()]; }   // the pad's buttons while a pad is in use (src/gamepad.js)
-  addEventListener('pd-padmode', setHint);
+  addEventListener('pd-padmode', setHint, { signal: lifecycle.signal });
   function applyLang() {
     for (const e of host.querySelectorAll('[data-t]')) {
       const key = e.dataset.t, i = li();
@@ -506,9 +510,12 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     mark();
   }
 
+  function hide() { shown = false; clearInterval(playersT); closePop(); toggleLegend(false); if (raf) { cancelAnimationFrame(raf); raf = 0; } cv.width = cv.height = 1; }
+
   return {
     get painted() { return shown && W > 0 && H > 0 && cv.classList.contains('is-painted'); },
     show() {
+      if (destroyed) return;
       shown = true; closePop(); cv.classList.remove('is-painted');   // Wait for the first complete frame after the canvas was cleared.
       clearInterval(playersT); playersT = setInterval(() => { if (shown && getPlayers && getPlayers().length) mark(); }, 700);   // the others keep moving while this is open
       events = (getEvents && getEvents()) || []; evBtn.hidden = !events.length; buildPins(); buildThings();
@@ -516,10 +523,11 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
       prepManifest(); applyLang(); load();
       // the screen may still be hidden or mid-transition when this runs: fit and centre only once the map has a real size
       let tries = 0;
-      const place = () => { W = 0; resize(); if (!W && shown && tries++ < 60) { requestAnimationFrame(place); return; } limits(); fit(); clampView(); mark(); };
+      const place = () => { if (!shown) return; W = 0; resize(); if (!W && tries++ < 60) { requestAnimationFrame(place); return; } limits(); fit(); clampView(); mark(); };
       place();
     },
-    hide() { shown = false; clearInterval(playersT); closePop(); toggleLegend(false); if (raf) { cancelAnimationFrame(raf); raf = 0; } cv.width = cv.height = 1; },   // a full-screen canvas is 15 MB at pixel ratio 2: show() sizes it again
+    hide,   // a full-screen canvas is 15 MB at pixel ratio 2: show() sizes it again
+    destroy() { if (destroyed) return; destroyed = true; hide(); clearTimeout(buildingsTimer); lifecycle.abort(); },
     resize,
     applyLang,
     isOpenPop: () => !!sel,

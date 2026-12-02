@@ -49,6 +49,15 @@ async function attachHooks(page, requests, errors) {
   });
   await page.evaluateOnNewDocument(() => {
     const t = window.__mf = { draws: 0, canvasDraws: 0 };
+    t.mapListeners = { 'pd-map-drive': 0, 'pd-padmode': 0 };
+    const add = window.addEventListener;
+    window.addEventListener = function (type, listener, options) {
+      if (Object.hasOwn(t.mapListeners, type)) {
+        t.mapListeners[type]++;
+        options?.signal?.addEventListener('abort', () => { t.mapListeners[type]--; }, { once: true });
+      }
+      return add.call(this, type, listener, options);
+    };
     const gl = WebGL2RenderingContext.prototype;
     const buffers = new WeakMap(), bind = gl.bindFramebuffer;
     gl.bindFramebuffer = function (target, buffer) {
@@ -115,6 +124,18 @@ try {
       await page.click('[data-do=welGo]');
       await page.waitForSelector('.pd-s-start.on .pd-mp-cv.is-painted', wait);
       const mapMs = Math.round(performance.now() - tMap);
+      assert.deepEqual(await page.evaluate(() => window.__mf.mapListeners), { 'pd-map-drive': 1, 'pd-padmode': 1 });
+      await page.click('.pd-s-start [data-do=back]');
+      await page.waitForSelector('.pd-s-welcome.on [data-do=back]', wait);
+      await page.click('.pd-s-welcome [data-do=back]');
+      await page.waitForSelector('.pd-s-menu.on [data-do=drive]', wait);
+      assert.deepEqual(await page.evaluate(() => window.__mf.mapListeners), { 'pd-map-drive': 0, 'pd-padmode': 0 }, 'Closing Welcome releases map listeners');
+      await page.click('[data-do=drive]');
+      await page.waitForSelector('.pd-s-welcome.on [data-do=welGo]', wait);
+      await page.click('[data-wnet=off]');
+      await page.click('[data-do=welGo]');
+      await page.waitForSelector('.pd-s-start.on .pd-mp-cv.is-painted', wait);
+      assert.deepEqual(await page.evaluate(() => window.__mf.mapListeners), { 'pd-map-drive': 1, 'pd-padmode': 1 }, 'Reopening creates only one active map');
 
       // Verify all 47 start spots exist in the list view and switch back to map
       await page.click('[data-do=viewList]');

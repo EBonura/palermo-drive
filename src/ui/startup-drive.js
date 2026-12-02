@@ -285,7 +285,8 @@ export function openStartupDrive({ host, onBack, onGarage, onLaunch }) {
     if (abortPreloads) preloadGate.cancel();
     listeners.abort();
     unsubscribeGarage();
-    startMap?.hide();
+    startMap?.destroy();
+    if (window.__pdMap === startMap) delete window.__pdMap;
     welScreen.remove();
     startScreen.remove();
   }
