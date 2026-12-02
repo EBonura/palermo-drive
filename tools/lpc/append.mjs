@@ -10,16 +10,16 @@ if (!ONLY.length) throw new Error('say which entries: ONLY=id,id');
 const index = JSON.parse(fs.readFileSync(path.join(OUT, 'index.json'))), [CW, CH] = index.cell, cols = index.cols;
 const raw = await sharp(path.join(OUT, 'atlas.png')).raw().toBuffer({ resolveWithObject: true }), W = raw.info.width;
 const cells = [], redo = [];
-for (const id of ONLY) {
-  const e = VARIANTS.findIndex(v => v.id === id); if (e < 0) throw new Error('no such entry ' + id);
+for (const id of ONLY) for (const e of VARIANTS.flatMap((v, i) => v.id === id ? [i] : [])) {   // every person of a type (a type id has several entries)
+  if (e < 0) throw new Error('no such entry ' + id);
   if (index.entries[e] && Object.keys(index.entries[e].cells).length) {
     if (!process.env.REDO) { console.log(id, 'is already in the atlas (entry', e + '); REDO=1 paints it again in the cells it has'); continue; }
-    const sp = VARIANTS[e], r = await personFrames(stackOf(sp, e), { drink: !!sp.drink && !sp.chair, sit: !!sp.sit });
-    for (const dir of ['front', 'back', 'left']) for (let pose = 0; pose < 8; pose++) { const n = index.entries[e].cells[DI[dir] * 8 + pose], f = r.frames[dir + pose]; if (n != null && f) redo.push([n, f]); }
+    const sp = VARIANTS[e], r = await personFrames(stackOf(sp, e), { drink: !!sp.drink && !sp.chair, sit: !!sp.sit, ride: !!sp.ride });
+    for (const dir of ['front', 'back', 'left']) for (let pose = 0; pose < 8; pose++) { const n = index.entries[e].cells[DI[dir] * 8 + pose], f = r.frames[dir + pose]; if (n != null && f) redo.push([n, f]); else if (n == null && f) cells.push([e, DI[dir] * 8 + pose, f]); }   // a pose the entry has no cell for yet (the ride pose): a new cell at the end
     continue;
   }
   if (e !== index.entries.length) throw new Error(`${id} is entry ${e} but the atlas has ${index.entries.length}: only the last entries of VARIANTS can be appended, in order`);
-  const sp = VARIANTS[e], r = await personFrames(stackOf(sp, e), { drink: !!sp.drink && !sp.chair, sit: !!sp.sit });
+  const sp = VARIANTS[e], r = await personFrames(stackOf(sp, e), { drink: !!sp.drink && !sp.chair, sit: !!sp.sit, ride: !!sp.ride });
   index.entries.push({ id, cells: {} });
   for (const dir of ['front', 'back', 'left']) for (let pose = 0; pose < 8; pose++) if (r.frames[dir + pose]) cells.push([e, DI[dir] * 8 + pose, r.frames[dir + pose]]);
 }

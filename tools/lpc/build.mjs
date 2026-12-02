@@ -16,7 +16,7 @@ for (let e = 0; e < VARIANTS.length; e++) {
     const sw = {}; for (const k of Object.keys(b.frames)) sw[k] = b.frames[k.slice(0, -1) + swapPose(+k.slice(-1))] || b.frames[k];
     frames = mergePair(a.frames, sw, 4);
   } else {
-    const P = stackOf(sp, e), r = await personFrames(P, { drink: !!sp.drink && !sp.chair, sit: !!sp.sit && !P.noSit }); frames = r.frames; allUsed.push(...r.used);
+    const P = stackOf(sp, e), r = await personFrames(P, { drink: !!sp.drink && !sp.chair, sit: !!sp.sit && !P.noSit, ride: !!sp.ride }); frames = r.frames; allUsed.push(...r.used);
   }
   list.push({ sp, frames });
   if (e % 20 === 0) console.log('entry', e, sp.id);

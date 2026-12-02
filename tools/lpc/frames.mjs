@@ -1,8 +1,8 @@
 // All the frames (direction x pose, 64x64) of one person: LPC layers composed, then our painted extras on top.
-// Poses: 0 idle, 1-4 walk (run for the runners), 5 a drink held, 6 sitting on the ground, 7 sitting and sipping.
+// Poses: 0 idle, 1-4 walk (run for the runners), 5 a drink held, 6 sitting on the ground, 7 sitting and sipping (for the riders of the monopattini, who cannot sit, 7 is the ride pose).
 import { composeAnim, frameOf, ramp, plainFile, loadSheet, FRAME, ROW } from './lib.mjs';
 import * as X from './extras.mjs';
-const DIRS = ['back', 'left', 'front'], WALKF = [1, 3, 5, 7];
+const DIRS = ['back', 'left', 'front'], WALKF = [1, 3, 5, 7], RIDE_FRAME = 1;   // the ride pose is frame 1 of the source's own spellcast animation: both hands together in front of the belly, drawn the same from the front, the side and the back
 const isHead = id => /heads\/human/.test(id), isTorso = id => /torso\/(shirts|aprons)/.test(id) && !/sleeves\/torso_clothes_shortsleeves2/.test(id);
 const rgbKey = c => (c[0] << 16) | (c[1] << 8) | c[2];
 async function chairFrame(variant, dir, idx, part) {
@@ -11,19 +11,19 @@ async function chairFrame(variant, dir, idx, part) {
 const under = (f, bg) => { if (!bg) return; for (let i = 0; i < FRAME * FRAME; i++) if (!f[i * 4 + 3] && bg[i * 4 + 3]) { f[i * 4] = bg[i * 4]; f[i * 4 + 1] = bg[i * 4 + 1]; f[i * 4 + 2] = bg[i * 4 + 2]; f[i * 4 + 3] = 255; } };
 const over = (f, fg) => { if (!fg) return; for (let i = 0; i < FRAME * FRAME; i++) if (fg[i * 4 + 3]) { f[i * 4] = fg[i * 4]; f[i * 4 + 1] = fg[i * 4 + 1]; f[i * 4 + 2] = fg[i * 4 + 2]; f[i * 4 + 3] = 255; } };
 
-export async function personFrames(P, want) {   // want: { drink, sit } which optional poses to make
-  const used = [], frames = {}, sheets = {}, filming = P.extras.some(e => e[0] === 'filming'), anims = ['walk', 'idle', 'sit'].concat(P.run ? ['run'] : []).concat(filming ? ['thrust'] : []);   // filming: he stands in a frame of the source's own thrust animation, where one arm is drawn reaching forward with the hand closed (assets/peds/lpc/extras.js filming)
+export async function personFrames(P, want) {   // want: { drink, sit, ride } which optional poses to make
+  const used = [], frames = {}, sheets = {}, filming = P.extras.some(e => e[0] === 'filming'), anims = ['walk', 'idle', 'sit'].concat(P.run ? ['run'] : []).concat(filming ? ['thrust'] : []).concat(want.ride ? ['spellcast'] : []);   // filming: he stands in a frame of the source's own thrust animation, where one arm is drawn reaching forward with the hand closed (assets/peds/lpc/extras.js filming)
   const subs = { head: P.layers.filter(l => isHead(l.id)), torso: P.layers.filter(l => isTorso(l.id)) }, subSheets = {};
   if (P.layers.length) for (const a of anims) { sheets[a] = await composeAnim(P, a); if (sheets[a]) used.push(...sheets[a].used); for (const k of ['head', 'torso']) subSheets[k + a] = subs[k].length ? await composeAnim({ body: P.body, layers: subs[k] }, a) : null; }
   const skinRamp = P.layers.length ? ramp('body', P.skinName).map(rgbKey) : [], skinSet = new Set(skinRamp), skinRGB = P.layers.length ? ramp('body', P.skinName) : [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
-  const poses = [0, 1, 2, 3, 4].concat(want.drink ? [5] : []).concat(want.sit ? (want.drink ? [6, 7] : [6]) : []);   // pose 7 (sitting and sipping) only for those who hold a drink
+  const poses = [0, 1, 2, 3, 4].concat(want.drink ? [5] : []).concat(want.sit ? (want.drink ? [6, 7] : [6]) : []).concat(want.ride ? [7] : []);   // pose 7 (sitting and sipping) only for those who hold a drink
   for (const dir of DIRS) for (const pose of poses) {
     let anim, idx;
-    if (P.chair) { anim = 'sit'; idx = 2; } else if (pose === 0) { anim = filming ? 'thrust' : 'idle'; idx = filming ? 5 : 0; } else if (pose <= 4) { anim = P.run ? 'run' : 'walk'; idx = WALKF[pose - 1]; } else if (pose === 5) { anim = 'idle'; idx = 1; } else if (pose === 6) { anim = 'sit'; idx = 1; } else { anim = 'sit'; idx = 0; }
+    if (P.chair) { anim = 'sit'; idx = 2; } else if (want.ride && pose === 7) { anim = 'spellcast'; idx = RIDE_FRAME; } else if (pose === 0) { anim = filming ? 'thrust' : 'idle'; idx = filming ? 5 : 0; } else if (pose <= 4) { anim = P.run ? 'run' : 'walk'; idx = WALKF[pose - 1]; } else if (pose === 5) { anim = 'idle'; idx = 1; } else if (pose === 6) { anim = 'sit'; idx = 1; } else { anim = 'sit'; idx = 0; }
     const f = P.layers.length ? frameOf(sheets[anim], anim, dir, idx) : new Uint8ClampedArray(FRAME * FRAME * 4);
     const hd = P.layers.length ? X.bbox(frameOf(subSheets['head' + anim], anim, dir, idx)) : null;
     if (hd) {
-      const A = { hd, dir, sit: pose === 7, torso: subSheets['torso' + anim] ? X.maskOf(frameOf(subSheets['torso' + anim], anim, dir, idx)) : new Uint8Array(FRAME * FRAME), skinAt: (x, y) => { if (x < 0 || y < 0 || x >= FRAME || y >= FRAME) return false; const i = (y * FRAME + x) * 4; return f[i + 3] && skinSet.has((f[i] << 16) | (f[i + 1] << 8) | f[i + 2]); }, bodyMask: X.maskOf(f) };
+      const A = { hd, dir, sit: pose === 7 && !want.ride, torso: subSheets['torso' + anim] ? X.maskOf(frameOf(subSheets['torso' + anim], anim, dir, idx)) : new Uint8Array(FRAME * FRAME), skinAt: (x, y) => { if (x < 0 || y < 0 || x >= FRAME || y >= FRAME) return false; const i = (y * FRAME + x) * 4; return f[i + 3] && skinSet.has((f[i] << 16) | (f[i + 1] << 8) | f[i + 2]); }, bodyMask: X.maskOf(f) };
       const hands = X.handsOf(f, A, hd.y1 + 6, hd.y1 + 34), sipPose = pose === 5 || pose === 7;
       for (const [kind, ...a] of P.extras) {
         switch (kind) {
@@ -42,7 +42,7 @@ export async function personFrames(P, want) {   // want: { drink, sit } which op
       }
     }
     for (const [kind, ...a] of P.extras) if (kind === 'wheelchair') { const ci = pose >= 1 && pose <= 4 ? pose & 1 : 0; under(f, await chairFrame(a[0], dir, ci, 'background')); over(f, await chairFrame(a[0], dir, ci, 'foreground')); }
-    if (pose >= 6) { f.copyWithin(0, FRAME * 2 * 4); f.fill(0, FRAME * (FRAME - 2) * 4); }   // sitting figures are drawn 2 pixels low in the LPC sheets: lift them to the same ground line
+    if (pose >= 6 && !want.ride) { f.copyWithin(0, FRAME * 2 * 4); f.fill(0, FRAME * (FRAME - 2) * 4); }   // sitting figures are drawn 2 pixels low in the LPC sheets: lift them to the same ground line
     frames[dir + pose] = f;
   }
   return { frames, used };
