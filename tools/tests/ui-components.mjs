@@ -184,8 +184,14 @@ speedo.hide();
 speedo.setValue(90); // skipped while hidden
 assert.equal(speedo.isVisible(), false);
 speedo.show();
-speedo.setValue(90, true);
 assert.equal(speedo._value, 90);
+assert.equal(speedo.element.children.at(-1).textContent, '90 km/h');
+const hiddenProgress = UI.progress({ doc: mockDoc, value: 10, showValue: true });
+hiddenProgress.hide().setValue(55);
+assert.equal(hiddenProgress.element.children[0].style.width, '10%');
+hiddenProgress.show();
+assert.equal(hiddenProgress.element.children[0].style.width, '55%');
+assert.equal(hiddenProgress.element.children[1].textContent, '55%');
 
 const timer = UI.timer({ doc: mockDoc });
 timer.setSeconds(65);

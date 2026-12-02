@@ -650,6 +650,13 @@ export const UI = {
       }
       return this;
     };
+    const setVisible = comp.setVisible;
+    comp.setVisible = function (visible) {
+      const wasHidden = el.hidden;
+      setVisible.call(this, visible);
+      if (wasHidden && !el.hidden) this.setValue(this._value);
+      return this;
+    };
     comp.setValue(opts.value ?? min, true);
     return comp;
   },
