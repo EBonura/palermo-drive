@@ -15,7 +15,7 @@
 // The first press of a button on a page is what makes the browser announce a pad ('gamepadconnected'): the popup says so, and says so again when it goes.
 import { vp } from './viewport.js';
 import { T } from './lang.js';
-import { directionKeys, visibleControls } from './hud.js';
+import { directionKeys, visibleControls } from './ui/menu.js';
 
 const root = document.documentElement;
 const KEYNAME = { Enter: 'Enter', Escape: 'Escape', Backspace: 'Backspace', Tab: 'Tab', Space: ' ', Equal: '=', Minus: '-', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', ShiftLeft: 'Shift' };
@@ -28,7 +28,18 @@ function releaseAll() { for (const c of [...heldKeys]) hold(c, false); }
 
 const ICON = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9.5 9h13a5 5 0 0 1 4.9 4l1.5 8a3.2 3.2 0 0 1-5.6 2.4L20 20.5h-8L8.2 23.4A3.2 3.2 0 0 1 2.6 21l1.5-8a5 5 0 0 1 4.9-4z"/><path d="M9 13v4M7 15h4"/><circle cx="21" cy="13.5" r=".8"/><circle cx="23.5" cy="16" r=".8"/></svg>';
 
+let attachGamepad;
+
 export function setupGamepad({ game, car, turnFootView }) {
+  if (attachGamepad) {
+    attachGamepad({ game, car, turnFootView });
+    return;
+  }
+  attachGamepad = next => {
+    releaseAll();
+    ({ game, car, turnFootView } = next);
+    ctxAt = -Infinity;
+  };
 
   // ---- the popup: a pad came, a pad went ----
   // Wording to be corrected by the owner (Palermitan).

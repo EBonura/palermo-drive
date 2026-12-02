@@ -49,7 +49,13 @@ const HORNS = {
   bip: { kind: 'notes', dt: 0.12, wave: 'square', notes: [740, 740, 0, 740, 740, 0, 0, 0, 0] },
 };
 
-export function createVehicleAudio(env) {
+let playerAudio;
+
+export function getPlayerVehicleAudio() {
+  return playerAudio ??= createVehicleAudio();
+}
+
+export function createVehicleAudio() {
   const a = { ctx: null, vol: 0.8, ready: false, started: false, master: null, skid: null, nos: null, engine: null, impact: null };
   let engKey = '', hornKey = '', bassOn = false, wantEng = null;
   const state = { engType: 'calessino', exhaust: '' };

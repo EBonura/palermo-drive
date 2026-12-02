@@ -2162,6 +2162,7 @@ export function buildProps(ctx) {
       tstats.built++; tstats.instances += inst.total; tstats.tris += inst.tris; tstats.lamps += job.lamps ? 1 : 0;
       job.ms = performance.now() - job.t0; tstats.ms += job.ms; tstats.cpu += job.cpu || 0; if (job.ms > tstats.msMax) tstats.msMax = job.ms;
       job.stats = res.stats; job.S = null; job.res = null; job.phase = 3;
+      job.t.propCollidersReady = true;
       if (job.lamps) lampsChanged();
       return true;
     }
@@ -2194,6 +2195,7 @@ export function buildProps(ctx) {
     tstats.tiles++;
   }
   function dropTile(t) {
+    t.propCollidersReady = false;
     const job = jobs.get(t.k); if (!job) return;
     jobs.delete(t.k);
     if (job.gen && job.gen.return) job.gen.return();
@@ -2209,6 +2211,7 @@ export function buildProps(ctx) {
   function attachWorld(world) {
     W = world;
     world.onTile((kind, t, roadLayout) => { if (kind === 'full') startTile(t, roadLayout); else dropTile(t); });
+    world.onDriveTile((kind, t, roadLayout) => { if (kind === 'drive') startTile(t, roadLayout); else dropTile(t); });
   }
 
   // Distance culling per cell mesh, decided before each render (shadow pass included); also where the tile jobs get their slice of time.

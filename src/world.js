@@ -257,8 +257,27 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // Instantiated with the full-detail tile that contains (x, z), their skipIds left out of that tile's generic buildings, disposed with the tile.
   // per-tile hooks for the modules that live on full-detail tiles (traffic, pedestrians, props, road wear, minimap):
   // fn('full', t) once a tile is at full detail (t.i, t.j, t.k, t.data), fn('drop', t) just before it leaves full detail
-  const tileFns = new Set(), fullSet = new Set();
-  const emit = (kind, t, roadLayout) => { if (kind === 'full') { if (fullSet.has(t)) return; fullSet.add(t); } else if (!fullSet.delete(t)) return; for (const f of tileFns) { try { f(kind, t, roadLayout); } catch (e) { console.error('[world] tile hook', e); } } };
+  const tileFns = new Set(), fullSet = new Set(), driveFns = new Set(), earlyDriveTiles = new Map();
+  function notifyTile(fns, kind, t, roadLayout) {
+    for (const f of fns) {
+      try { f(kind, t, roadLayout); } catch (e) { console.error('[world] tile hook', e); }
+    }
+  }
+  function dropEarlyDrive(t) {
+    const record = earlyDriveTiles.get(t);
+    earlyDriveTiles.delete(t);
+    if (record?.started) notifyTile(driveFns, 'drop', t);
+  }
+  function emit(kind, t, roadLayout) {
+    if (kind === 'full') {
+      if (fullSet.has(t)) return;
+      fullSet.add(t); earlyDriveTiles.delete(t);
+    } else if (!fullSet.delete(t)) {
+      dropEarlyDrive(t);
+      return;
+    }
+    notifyTile(tileFns, kind, t, roadLayout);
+  }
   let CITY = [];
   import('./landmarks-city.js').then(m => { CITY = m.CITY_LANDMARKS || []; PAVEZ = CITY.flatMap(l => (l.pave || []).map(pts => { const xs = pts.map(q => q[0]), zs = pts.map(q => q[1]); return { pts, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; })); }).catch(e => console.warn('city landmarks', e));
   let PAVEZ = [];   // ground polygons the landmarks ask to have paved (their `pave` lists)
@@ -393,7 +412,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const k = nk(i, j); let t = tiles.get(k);
     if (!t) {
       t = { i, j, k, id: i + '_' + j, cx: (i + 0.5) * T, cz: (j + 0.5) * T, meta: M.tiles[i + '_' + j], want: 0, lod: 0, d: 1e9, data: null, nearS: null, parts: {}, tris: {}, task: null,
-        nb: null, masked: false, fetchP: null, fetchRes: null, failed: false, hasFull: false, vis: false, pd: 1e9, top: -1, raised: null, hard: undefined, shape: null, shaped: false, tint: null, dead: false, urban: 0 };
+        nb: null, masked: false, driveReady: false, propCollidersReady: false, fetchP: null, fetchRes: null, failed: false, hasFull: false, vis: false, pd: 1e9, top: -1, raised: null, hard: undefined, shape: null, shaped: false, tint: null, dead: false, urban: 0 };
       tiles.set(k, t);
     }
     return t;
@@ -847,6 +866,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.phys = true;
   }
   function unregisterPhysics(t) {
+    t.driveReady = false;
     if (!t.phys) return;
     t.roofs = null;
     wallGrid.removeTile(t.k); nameGrid.removeTile(t.k);
@@ -1441,6 +1461,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     t.stage = 'quays'; { const qg = buildQuayMeshes(t.k); if (qg) yield* place(t, 'quays', qg); }
     t.stage = 'fences'; { const fg = yield* buildFences(cityIn(t).reduce((f, l) => l.clearFences ? l.clearFences(f) : f, t.data.fences), t.k, t.data); if (t.want < 2) { if (fg) disposeObj(fg); dropFences(t.k); return; } if (fg) yield* place(t, 'fences', fg); }   // (a landmark may leave out the fences across its way in: the stadium's gate)
+    t.driveReady = t.want === 2;
+    // The usual full-detail listeners keep their established ordering. During a
+    // covered first drive the prop job can start from the completed static data.
+    if (earlyDrive && t.driveReady && driveFns.size) {
+      const record = { roadLayout, started: false };
+      earlyDriveTiles.set(t, record);
+      updateEarlyDriveTile(t, record);
+    }
     t.stage = 'tram'; { const tg = buildTram(t.data.tram, t.k); if (tg) yield* place(t, 'tram', tg); }
     t.stage = 'tracks'; { const tr = yield* buildTracks(t); if (tr) yield* place(t, 'tracks', tr); }
     if (t.want < 2) return;
@@ -1500,16 +1528,46 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (t.want !== want) continue;
       if (want === 2 && !t.nb) { yield* neighbourGround(t); if (t.want !== want) { t.nb = null; continue; } }   // before the low detail too: its street layers stay under the full detail
       if (t.lod === 0) { yield* buildLow(t); if (t.want !== 2) t.nb = null; continue; }
-      if (want === 2 && t.lod < 2) { yield* buildFull(t); t.nb = null; continue; }
+      if (want === 2 && t.lod < 2) {
+        yield* buildFull(t);
+        if (t.lod !== 2) { t.driveReady = false; dropEarlyDrive(t); }
+        t.nb = null; continue;
+      }
       if (want === 1 && (t.lod === 2 || t.hasFull)) { yield* downgrade(t); continue; }
       return;
     }
   }
 
   // ---------- which tile wants which lod ----------
-  function rectDist(x, z, t) {
-    const x0 = t.i * T, z0 = t.j * T, dx = Math.max(x0 - x, 0, x - (x0 + T)), dz = Math.max(z0 - z, 0, z - (z0 + T));
+  function rectDist(x, z, i, j) {
+    const x0 = i * T, z0 = j * T, dx = Math.max(x0 - x, 0, x - (x0 + T)), dz = Math.max(z0 - z, 0, z - (z0 + T));
     return Math.hypot(dx, dz);
+  }
+  const canDrive = tile => !!tile?.driveReady && tile.want === 2 && !tile.dead && !tile.failed && !tile.lost;
+  const driveTileReady = tile => canDrive(tile) && tile.propCollidersReady;
+  function updateEarlyDriveTile(t, record) {
+    const inGuard = canDrive(t) && rectDist(earlyDrive.x, earlyDrive.z, t.i, t.j) < CFG.guard;
+    if (inGuard && !record.started) {
+      record.started = true;
+      notifyTile(driveFns, 'drive', t, record.roadLayout);
+    } else if (!inGuard && record.started && !t.propCollidersReady) {
+      record.started = false;
+      notifyTile(driveFns, 'drop', t);
+    }
+  }
+  function closeEarlyDrive(cancel) {
+    earlyDrive = null; wantedTimer = 99;
+    for (const [t, record] of earlyDriveTiles) if (cancel || !record.started) dropEarlyDrive(t);
+  }
+  function driveReadyAt(x, z, radius = CFG.guard) {
+    if (!M || !driveTileReady(tiles.get(nk(Math.floor(x / T), Math.floor(z / T))))) return false;
+    for (let i = Math.floor((x - radius) / T); i <= Math.floor((x + radius) / T); i++) {
+      for (let j = Math.floor((z - radius) / T); j <= Math.floor((z + radius) / T); j++) {
+        if (!M.tiles[i + '_' + j]) continue;
+        if (rectDist(x, z, i, j) < radius && !driveTileReady(tiles.get(nk(i, j)))) return false;
+      }
+    }
+    return true;
   }
   // Budget allocation. Every tile in range is always covered: the baked far boxes cost a few hundred triangles and never go away, so
   // a tile that gets nothing better is not a hole. Order of grants: (1) tiles within `guard` of the camera get full detail whatever it
@@ -1522,11 +1580,11 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const list = [], inKeys = new Set();
     for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) {
       if (!M.tiles[i + '_' + j]) continue;
-      const t = getTile(i, j); t.d = rectDist(fx, fz, t); list.push(t); inKeys.add(t.k);
+      const t = getTile(i, j); t.d = rectDist(fx, fz, i, j); list.push(t); inKeys.add(t.k);
     }
     list.sort((a, b) => a.d - b.d);
     wantedOnce = true;
-    for (const t of tiles.values()) if (!inKeys.has(t.k)) { t.want = 0; t.d = rectDist(fx, fz, t); }
+    for (const t of tiles.values()) if (!inKeys.has(t.k)) { t.want = 0; t.d = rectDist(fx, fz, t.i, t.j); }
     // overview (the title flyover): only the tile under the camera gets full detail, so the budget goes to the low detail ring
     const rFull = world.overview ? 1 : CFG.rFull, guard = world.overview ? 1 : CFG.guard;
     let est = 0;
@@ -1637,7 +1695,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (const p of _fr.planes) p.constant += CFG.viewMargin;
     for (const t of tiles.values()) {
       if (t.top < 0) t.top = Math.max(farM(t.cx, t.cz), farM(t.cx - 250, t.cz - 250), farM(t.cx + 250, t.cz - 250), farM(t.cx - 250, t.cz + 250), farM(t.cx + 250, t.cz + 250)) + 80;
-      if (!distancesReady) t.d = rectDist(focus.x, focus.z, t);
+      if (!distancesReady) t.d = rectDist(focus.x, focus.z, t.i, t.j);
       t.vis = t.d < CFG.viewNear || seenBox(t.i * T, t.j * T, (t.i + 1) * T, (t.j + 1) * T, t.top);
       t.pd = t.vis ? t.d : t.d + 1e4;
     }
@@ -1686,7 +1744,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
 
   // ---------- public ----------
-  let binding = null, tele = null, overviewOn = false;
+  let binding = null, tele = null, earlyDrive = null, overviewOn = false;
   function streetSurfaceContains(x, z, layer) {
     const key = nk(Math.floor(x / T), Math.floor(z / T));
     const data = tiles.get(key)?.data || cache.get(key);
@@ -1744,14 +1802,32 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     // Move the player somewhere far: stream the destination in first, then place the car (placeAt snaps to the nearest road vertex).
     freeAfterUpload,   // for src/roadwear.js
     onTile(fn) { tileFns.add(fn); for (const t of fullSet) fn('full', t); return () => tileFns.delete(fn); },
+    onDriveTile(fn) { driveFns.add(fn); return () => driveFns.delete(fn); },
     fullTiles() { return [...fullSet]; },
     // Parsed data of tile (i, j) if it is resident or in the parsed-tile LRU (full or low detail), else null. Read-only (minimap).
     // How many in-view tiles and far chunks still need building (markView above); 0 = everything the camera can see is built.
     // Computed at the end of update(), so call it after a frame or two when the camera has just moved.
     visiblePending() { return visPending; },
+    driveReadyAt,
     tileData(i, j) { const k = nk(i, j), t = tiles.get(k); return (t && t.data) || cache.get(k) || null; },
     prefetchDestinationTile,
-    teleport(x, z, done) { tele = { x, z, done }; wantedTimer = 99; },
+    focusDriveAt(x, z) {
+      if (!earlyDrive || tele === earlyDrive) return;
+      earlyDrive.x = x; earlyDrive.z = z;
+      wantedTimer = 99;
+      for (const [t, record] of earlyDriveTiles) updateEarlyDriveTile(t, record);
+    },
+    teleport(x, z, done, { driveOnly = false } = {}) {
+      const request = { x, z, done, driveOnly };
+      tele = request; wantedTimer = 99;
+      if (earlyDrive) closeEarlyDrive(true);
+      earlyDrive = driveOnly ? request : null;
+      return () => {
+        if (earlyDrive === request) closeEarlyDrive(true);
+        if (tele !== request) return;
+        tele = null; wantedTimer = 99;
+      };
+    },
     // A lost GL context took the buffers, and the meshes that gave up their arrays cannot upload again: they leave the frame now (before the next render), and their tiles are released and streamed in again, nearest first.
     contextRestored() {
       for (const t of tiles.values()) {
@@ -1765,12 +1841,13 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       hills?.contextRestored(); farCity?.contextRestored();
     },
     update(dt, cam) {
+      if (earlyDrive && !tele && !world.hurry) closeEarlyDrive(false);
       if (scenerySuspended()) return;
       drawTrams();   // first, on the ground as the physics steps of this frame saw it
       if (!M) { if (tasks.length) runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs); return; }
       if (!farCity) startScenery();
       const t0 = performance.now();
-      const f = tele || cam.position;
+      const f = tele || earlyDrive || cam.position;
       focus.x = f.x; focus.z = f.z;
       wantedTimer += dt;
       const refreshWanted = wantedTimer > 0.5 || Math.hypot(focus.x - lastWanted.x, focus.z - lastWanted.z) > 30;
@@ -1785,7 +1862,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       for (const t of tiles.values()) if (!t.task && !t.dead) ensureTask(t);
       if (tele) {
         const t = tiles.get(nk(Math.floor(tele.x / T), Math.floor(tele.z / T)));
-        if (t && t.lod === 2) { const d = tele.done; tele = null; d && d(); }
+        if (tele.driveOnly ? canDrive(t) : t?.lod === 2) { const d = tele.done; tele = null; d && d(); }
       }
       if (hills) { hills.refresh(far.hidden, far.holeVer); if (hills.ver !== hillsVer) { hillsVer = hills.ver; for (const c of far.chunks.values()) c.dirty = true; } }
       farUpdate();

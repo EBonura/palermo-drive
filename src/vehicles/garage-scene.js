@@ -65,7 +65,12 @@ export function createGarageScene({ renderer, vehicle, game }) {
     U.zoom = clamp(U.zoom * Math.exp(e.deltaY * 0.0012), 0.65, 1.5); U.last = nowS(); e.preventDefault();
   };
   function setInput(el, ignore) {   // el: the full-screen element over the canvas; ignore: the panel inside it
-    inputEl = el; inputIgnore = ignore; el.style.touchAction = 'none';
+    if (inputEl) {
+      inputEl.removeEventListener('pointerdown', onDown); inputEl.removeEventListener('wheel', onWheel);
+      removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp);
+    }
+    inputEl = el; inputIgnore = ignore;
+    if (!el) return;
     el.addEventListener('pointerdown', onDown); el.addEventListener('wheel', onWheel, { passive: false });
     addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
   }
@@ -201,6 +206,13 @@ export function createGarageScene({ renderer, vehicle, game }) {
       open = false; game.garage = null; renderer.toneMappingExposure = savedExposure;
       dropRig(); shownKey = '';
       if (vehicle.audio) { vehicle.audio.bassUpdate(false, 0, FAR, FAR); vehicle.audio.hornUpdate('', false, 0, FAR, FAR); }
+    },
+    dispose() {
+      api.leave();
+      setInput(null);
+      blob.removeFromParent();
+      teardown();
+      blob.geometry.dispose(); blob.material.map.dispose(); blob.material.dispose();
     },
   };
   return api;

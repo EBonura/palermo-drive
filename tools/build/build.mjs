@@ -24,8 +24,8 @@ const ROOT = path.resolve(flag('src', path.resolve(HERE, '../..')));   // --src=
 const DATA_MODE = flag('data', 'bin');
 const SMAP = flag('sourcemap', false);
 const DIAG_SOURCEMAP = SMAP === true || SMAP === 'true' || SMAP === 'external';
-const SPLIT = flag('split', false) === true || flag('split', false) === 'true';
 const MENU_FIRST = flag('menu-first', false) === true || flag('menu-first', false) === 'true';
+const SPLIT = MENU_FIRST || flag('split', false) === true || flag('split', false) === 'true';
 if (MENU_FIRST && DATA_MODE !== 'bin') throw new Error('--menu-first requires --data=bin');
 // the play log (src/playlog.js): the address in assets/online/endpoints.json, or --playlog=<url> for a local test build (which also lets it send from the test addresses and automated browsers)
 const { relay: RELAY_URL } = endpoints;
@@ -83,6 +83,8 @@ const plugin = {
   name: 'pd',
   setup(b) {
     b.onResolve({ filter: /\/(bench|rec)\.js$/ }, a => a.kind === 'dynamic-import' && sideFiles[path.basename(a.path, '.js')] ? { path: './' + sideFiles[path.basename(a.path, '.js')], external: true } : null);
+    b.onResolve({ filter: /^pd-game-app$/ }, () => ({ path: 'pd-game-app', namespace: 'pd-entry' }));
+    b.onLoad({ filter: /.*/, namespace: 'pd-entry' }, () => ({ contents: entrySrc, resolveDir: ROOT, loader: 'js' }));
     b.onResolve({ filter: /^pd-boot-data$/ }, () => ({ path: 'pd-boot-data', namespace: 'pd' }));
     b.onLoad({ filter: /.*/, namespace: 'pd' }, () => ({
       contents: `import { loadBlobs } from ${JSON.stringify(path.join(HERE, 'runtime/loader.js'))};\n` +
@@ -98,23 +100,24 @@ const plugin = {
 
 const t0 = Date.now();
 const res = await esbuild.build({
-  stdin: { contents: entrySrc, resolveDir: ROOT, sourcefile: 'entry.js' },
+  ...(MENU_FIRST
+    ? { entryPoints: { app: 'pd-game-app', startup: path.join(ROOT, 'src/ui/startup-menu.js') } }
+    : { stdin: { contents: entrySrc, resolveDir: ROOT, sourcefile: 'entry.js' } }),
   bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'],
   minify: flag('minify', 'true') !== 'false', treeShaking: true, legalComments: 'external', charset: 'utf8',
   sourcemap: DIAG_SOURCEMAP ? 'external' : false, sourcesContent: !!DIAG_SOURCEMAP,
   // Keep the entry and chunks at the same URL depth for import.meta.url assets and workers.
   splitting: SPLIT, chunkNames: 'chunk-[name]-[hash]',
   nodePaths: [...(flag('nodes', '') ? [path.resolve(flag('nodes', ''))] : []), path.join(HERE, 'node_modules')],   // --nodes=<dir>: try another three.js version
-  define: { __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false' }, entryNames: SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
+  define: { __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false' }, entryNames: MENU_FIRST ? '[name].[hash]' : SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
   plugins: [plugin],
 });
 const jsOut = path.join(OUT, 'js');
-const appJs = res.outputFiles.find(f => /[\\/]app(?:\.[^\\/]+|-\w+)\.js$/.test(f.path) || path.basename(f.path) === 'app.js');
+const appJs = res.outputFiles.find(f => /^app(?:[.-].+)?\.js$/.test(path.basename(f.path)));
 if (!appJs) throw new Error('esbuild output did not contain the app entry bundle');
 let appName;
 if (SPLIT) {
-  // Diagnostic experiment only. Preserve esbuild's relative chunk graph and
-  // generated paths so the module imports in the app keep resolving.
+  // Preserve esbuild's relative chunk graph and generated paths.
   for (const f of res.outputFiles) {
     const rel = path.relative(jsOut, f.path), dest = path.join(jsOut, rel);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
@@ -207,13 +210,7 @@ fs.writeFileSync(path.join(OUT, 'js', tipsName), tipsMin);
 mustReplace(/<script src="src\/loading-tips\.js" defer><\/script>/, MENU_FIRST ? '' : `<script src="js/${tipsName}" defer></script>`, 'the loading tips script');
 let pageScript = `<script type="module" src="js/${appName}"></script>`;
 if (MENU_FIRST) {
-  const { outputFiles } = await esbuild.build({
-    entryPoints: { startup: path.join(ROOT, 'src/ui/startup-menu.js') }, bundle: true, minify: true,
-    format: 'esm', splitting: true, outdir: jsOut, entryNames: '[name].[hash]', chunkNames: 'startup-chunk-[name]-[hash]',
-    platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], write: false,
-  });
-  for (const file of outputFiles) fs.writeFileSync(file.path, file.contents);
-  const name = path.basename(outputFiles.find(file => path.basename(file.path).startsWith('startup.')).path);
+  const name = path.basename(res.outputFiles.find(file => /^startup\..+\.js$/.test(path.basename(file.path))).path);
   pageScript = `<template id="pd-game-preloads">${binaryPreloads.join('')}</template>\n<script type="module" src="js/${name}" data-game-entry="js/${appName}" data-loading-tips="js/${tipsName}"></script>`;
 }
 html = html.replace('</body>', `${pageScript}\n</body>`);

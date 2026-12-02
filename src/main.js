@@ -6,9 +6,10 @@ import { SHADE, CHUNKS0 } from './shading.js';   // cheaper shader chunks, befor
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { D, FLOOR, LAT0, LON0, KX, KZ, proj, HAS_NEAR, NEAR, nearH, farH, inNear, groundY,
-  Buf, pairs, signedArea, triUp, fillPoly, canvasTex, rnd, speckle, setCanvasRenderer, SegmentBuckets } from './core.js';
+  Buf, pairs, signedArea, triUp, fillPoly, canvasTex, rnd, speckle, SegmentBuckets } from './core.js';
 import { hooks } from './core.js';
 import { T } from './lang.js';   // one language at a time (src/lang.js)
+import { writeOffline } from './vehicles/garage-ui.js';
 import { CURB } from './streets.js';
 import { createWorld } from './world.js';
 import { buildBuildings } from './buildings.js';
@@ -55,7 +56,7 @@ import { createDayNight } from './daynight.js'; // day/night cycle: sun, sky, fo
 import { createWeather } from './weather.js';   // the day's weather: clear, cumulus, overcast, scirocco, rain (src/weather.js), stepped by the day/night cycle
 import { createMinimap } from './minimap.js'; // round minimap, per-tile pieces (src/minimap.js)
 import { zone } from './hud.js'; // the HUD's zones: one place for each kind of message (src/hud.js)
-import { watchGlContext } from './glcontext.js';
+import { getGameRenderer, watchGlContext } from './glcontext.js';
 import { createPlayLog } from './playlog.js'; // anonymous play and performance counts to our own service, off until assets/online/endpoints.json has an address (src/playlog.js)
 import { townAt } from './districts.js';   // (?rec names the district a stutter happened in)
 import { areaAt } from './danger.js';
@@ -71,41 +72,8 @@ const SPOTS = [...spots, ...POI_SPOTS, ...towns, landfill];
 
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('view');
-// The browser composites this canvas under the HUD every frame. An opaque canvas is laid down without blending and nothing behind it is drawn; a canvas with alpha is blended over the page's background, all of it.
-// three asks for alpha: true whatever it is given (and keeps the picture opaque with a clear alpha of 1), so the context is made here, with the attributes three would ask for but alpha, and handed to it.
-// In the address: ?ctx=old is three's own context as before, for comparing; ?ctx=desync (desynchronized), ?ctx=hp and ?ctx=lp (powerPreference high-performance, low-power) are for measuring only. docs/PERF.md
-const ctxQ = (new URLSearchParams(location.search).get('ctx') || '').split(','), aaQ = new URLSearchParams(location.search).get('aa'), antialias = aaQ === '1';   // no MSAA on any device (measured 1 to 2.5 ms a frame on a phone); ?aa=1 turns it on, for comparison
-const context = ctxQ.includes('old') ? null : canvas.getContext('webgl2', { alpha: false, depth: true, stencil: false, antialias, premultipliedAlpha: true, preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: false,
-  powerPreference: ctxQ.includes('hp') ? 'high-performance' : ctxQ.includes('lp') ? 'low-power' : 'default', desynchronized: ctxQ.includes('desync') });
-// No 3D at all: the browser has blocked WebGL for the site (after the graphics chip crashed or reset once, Chrome says "Web page caused context loss and was blocked"
-// until it is restarted) or the device has none. The loading screen says what to do instead of hanging.
-function noWebGL(e) {
-  const el = document.getElementById('loading'), it = !/^en/i.test(navigator.language || '');
-  if (el) {
-    const message = document.createElement('div'), title = document.createElement('b');
-    message.className = 'pd-loading-error';
-    title.textContent = it ? 'Il browser ha bloccato la grafica 3D' : 'Your browser has blocked 3D graphics';
-    const help = it ? "Chiudi del tutto il browser (tutte le finestre, o chiudi l'app) e riaprilo, poi torna su palermo-drive.it."
-      : 'Close the browser completely (every window, or quit the app), reopen it and come back to palermo-drive.it.';
-    message.append(title, document.createElement('br'), document.createElement('br'), help);
-    el.replaceChildren(message);
-  }
-  throw e;
-}
-let renderer;
-try { renderer = new THREE.WebGLRenderer(context ? { canvas, context, antialias } : { canvas, antialias }); }   // no WebGL 2: three says so itself
-catch (e) { noWebGL(e); }
-renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio));
-// [perf pass] The production build defines __PD_PROD__: skipping the per-program compile/link status query lets the browser compile shaders in parallel.
-if (typeof __PD_PROD__ !== 'undefined') renderer.debug.checkShaderErrors = false;
+const renderer = getGameRenderer();
 const perf = createPerf({ renderer, apply: L => applyLevel(L), gate: () => game.state === 'play' && !game.garage }); // gate: frames are only measured while driving (not on the title, in menus or in the Garage)
-{ const maxA = renderer.capabilities.getMaxAnisotropy(); renderer.capabilities.getMaxAnisotropy = () => Math.min(4, maxA); } // [perf pass] cap anisotropic filtering at 4x whatever the modules ask for, on every device // [perf pass] moves the pixel ratio up to the ceiling set in applySettings()
-setCanvasRenderer(renderer);   // (after the anisotropy cap above: the painted textures of the modules go up now)
-renderer.shadowMap.enabled = true;
-// PCFSoftShadowMap was folded into PCFShadowMap in r182 (PCFShadowMap is the soft one now). [perf pass]
-renderer.shadowMap.type = +THREE.REVISION >= 182 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.85;
 
 const HAZE = new THREE.Color('#a9c4da'); // distance haze, towards the hazed-blue mountains
 const scene = new THREE.Scene();
@@ -870,7 +838,7 @@ if (window.game) window.game.mapRoute = mapRoute;
 // state: 'title' (menus over a flyover, no driving), 'play', 'pause'. ui.js may set game.titleCam
 // to a function (camera, seconds) that moves the camera while not playing.
 const game = {
-  state: 'title', titleCam: null, noRender: false, garage: null, // garage: set while the Garage is open (src/garage-scene.js): its own scene, the city is neither simulated nor drawn
+  state: 'title', titleCam: null, noRender: false, garage: null, starting: false, // garage: set while the Garage is open (src/garage-scene.js): its own scene, the city is neither simulated nor drawn
   time: { hour: 16.5, isNight: false, night: 0, dusk: 0 }, // [day/night] filled in by src/daynight.js every frame; modules may also listen for 'pd-time'
   settings: { ...DEFAULT_SETTINGS },
   start() { this.state = 'play'; camState.mode = this.settings.camera; camState.init = false; showKeyHint(); },
@@ -931,7 +899,38 @@ if (['spot', 'campos', 'debug', 'play', 'bench'].some(k => params.has(k))) game.
 // playing); they draw their own DOM and push minimap markers into mapMarkers.
 const missions = createMissions({ ...worldEnv, game, vehicle, pedestrians, traffic, mapMarkers, mapRoute, placeAt, proj });
 // Multiplayer goes through one relay (src/online/online.js, docs/ONLINE.md), and nothing connects until the player says yes on its name card. ?p2p=off leaves it out: the game then has no multiplayer UI at all.
-const net = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off' ? (await import('./online/online.js')).createOnline({ ...worldEnv, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute }) : {};
+let net = {};
+const onlineEnabled = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off';
+if (onlineEnabled) {
+  const createOnline = mod => mod.createOnline({ ...worldEnv, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute });
+  if (!params.has('p2p') && !params.has('ui') && document.body.dataset.startScreen === 'welcome') {
+    // Keep the existing switches available while leaving the relay runtime behind the player's choice.
+    document.documentElement.classList.add('pd-mp');
+    let mode = null, nameRequested = false, loading;
+    net.isOnline = () => mode === true;
+    const changed = () => dispatchEvent(new Event('pd-net-changed'));
+    const load = () => loading ??= import('./online/online.js').then(mod => {
+      if (!mode && !nameRequested) return;
+      const online = createOnline(mod);
+      removeEventListener('pd-net-mode', choose);
+      removeEventListener('pd-open-name', requestName);
+      Object.defineProperties(net, Object.getOwnPropertyDescriptors(online));
+      if (mode !== null) dispatchEvent(new CustomEvent('pd-net-mode', { detail: mode }));
+      if (nameRequested) dispatchEvent(new Event('pd-open-name'));
+    }).catch(error => {
+      mode = false; nameRequested = false; changed();
+      console.warn('[startup] Online could not load:', error);
+    }).finally(() => { loading = null; });
+    const choose = event => {
+      mode = !!event.detail;
+      if (mode) load(); else writeOffline(true);
+      changed();
+    };
+    const requestName = () => { nameRequested = true; load(); };
+    addEventListener('pd-net-mode', choose);
+    addEventListener('pd-open-name', requestName);
+  } else net = createOnline(await import('./online/online.js'));
+}
 const playlog = createPlayLog({ game, car, renderer, perf, getName: () => net.statsName?.() || '', getPlayers: () => net.players?.().length || 0, getMissionId: () => missions.state?.ev?.slot?.id, getShadow: () => renderer.shadowMap.enabled ? sun.shadow.mapSize.x : 0, getGfx: () => params.get('gfx') || 'high' });
 const suca = createSuca({ scene, D, skip: ctx.skip, drivable: DRIVABLE, mapMarkers, world, getVolume: () => game.settings.volume ?? 0.8 });
 if (window.game) window.game.suca = suca;
@@ -944,14 +943,31 @@ if (window.game) window.game.traffic = traffic;
 traffic.bindClock(game.time);   // the knife-grinders work from 07:30 to 20:00 (src/arrotini.js)
 // With the streamed world, a far start spot has to load before the lapa can find a road there. Returns a Promise that resolves once the start
 // tile is at full detail and the lapa stands on its road (or after 12 s, so a shell transition never stays covered for ever).
-const placeStart = (x, z) => new Promise(done => {
-  try { placeAt(x, z); } catch (e) { /* no road yet */ }
-  if (!world) return done();
-  const t = setTimeout(done, 12000);
-  world.teleport(x, z, () => { placeAt(x, z); clearTimeout(t); done(); });
+const placeStart = (x, z, { driveOnly = false } = {}) => new Promise((done, reject) => {
+  if (!driveOnly || !world) {
+    try { placeAt(x, z); } catch (e) { /* no road yet */ }
+    if (!world) return done();
+    const t = setTimeout(done, 12000);
+    world.teleport(x, z, () => { placeAt(x, z); clearTimeout(t); done(); });
+    return;
+  }
+  let cancel;
+  const t = setTimeout(() => {
+    cancel?.();
+    reject(new Error('The selected start tile did not load'));
+  }, 12000);
+  cancel = world.teleport(x, z, () => {
+    clearTimeout(t);
+    try {
+      placeAt(x, z);
+      world.focusDriveAt(car.x, car.z);
+      done();
+    } catch (error) { reject(error); }
+  }, { driveOnly: true });
 });
+const readyToDrive = world?.driveReadyAt ? () => world.driveReadyAt(car.x, car.z) : null;
 const cloud = createCloudSave(); cloud.start();
-await setupUI({ cloud, game, applySettings, missions, suca, tapes, mapMarkers, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, SPOTS, QUARTIERI, proj, groundY, D });
+await setupUI({ cloud, game, applySettings, missions, suca, tapes, mapMarkers, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, readyToDrive, SPOTS, QUARTIERI, proj, groundY, D });
 setupGamepad({ game, car, turnFootView: vehicle.turnFootView });
 let footLookDrag = null;
 const canLookOnFoot = () => game.state === 'play' && !game.garage && car.onFoot && !freeCam && !filmCam;
@@ -1152,10 +1168,11 @@ function frame(now) {
   else if ((game.state === 'title' || game.state === 'pause') && game.titleCam) { vehicle.hideCockpit(); if (camera.near !== 1.5) { camera.near = 1.5; camera.updateProjectionMatrix(); } game.titleCam(camera, titleT0 < 0 ? 0 : (now - titleT0) / 1000); }   // flyover on the title, the garage turntable from the side menu; high above the roofs, so a far near plane and a sharp depth buffer
   else updateCamera(game.state === 'pause' ? 0 : dt);   // paused, the lapa stands still but keeps its speed: with time going on the camera's buzz (it grows with speed) shook the whole picture
   drawBlend(false);
-  if (world) world.overview = game.state === 'title';
+  if (world) world.overview = game.state === 'title' && !game.starting;
   pedestrians.draw(camera); // the crowd's instances, for where the camera is now
   traffic.draw?.(camera, SUN_DIR, (!game.noRender && vehicle.needsMirrorFrame(now)) || drunk.level > 0.001 || drunk.post); // keep rear traffic on frames that refresh the mirrors
   world?.update(dt, camera); // stream tiles around the camera
+  if (game.starting && game.noRender) propsApi.pump?.(camera);
   clouds.update(dt); // after dayNight.update (it reads the lights and may thicken the fog inside a cloud) and once the camera is placed (the puffs face it and are sorted from it)
   updateHud(dt);
   minimap.draw(dt);

@@ -47,6 +47,9 @@ export function cleanName(v) {
   return t.trim();
 }
 function netStore() { try { const o = JSON.parse(localStorage.getItem(NET_KEY) || 'null'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+export function writeOffline(offline) {
+  try { localStorage.setItem(NET_KEY, JSON.stringify({ ...netStore(), offline })); } catch (e) { /* private mode: fine */ }
+}
 export function readName() { if (nameMem !== null) return nameMem; const n = netStore().name; return typeof n === 'string' ? cleanName(n) : ''; }
 export function writeName(name) {
   nameMem = name;
@@ -445,7 +448,7 @@ let wantDriver = false;
       else { browse(hvOf(b)); caption(b); }
     })
     .listen('pointerleave', e => { if (e.pointerType === 'mouse') { if (hv) browse(null); caption(null); } });
-  garage.onChange(() => { if (entered) { paintAll(); } });   // a fare paid while the garage is open updates the wallet
+  const unsubscribe = garage.onChange(() => { if (entered) { paintAll(); } });   // a fare paid while the garage is open updates the wallet
 
   return {
     enter() {
@@ -458,6 +461,7 @@ let wantDriver = false;
     },
     driverNext() { wantDriver = true; },
     leave() { entered = false; if (document.activeElement === elNameIn) elNameIn.blur(); pending = null; hv = null; scene.leave(); document.documentElement.classList.remove('pd-in-garage'); },
+    dispose() { unsubscribe(); scene.dispose(); },
     render() { if (entered) paintAll(); },
     applyLang() { if (entered) paintAll(); },
     // Esc / B: one step back; returns false at step 1 so the shell leaves the garage

@@ -122,3 +122,32 @@ export function mainMenuMarkup(label, chevron = MENU_CHEVRON) {
     <div class="pd-mfoot"><div class="pd-vslot"></div></div>
 `;
 }
+
+export const garagePanelMarkup = "<div class=\"pd-card pd-garage\"><div class=\"gx-root\"></div></div>";
+
+export const directionKeys = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+export const visibleControls = (root, selector) => [...root.querySelectorAll(selector)].filter(element => element.offsetParent !== null);
+
+export const MENU_KEYS = { ...Object.fromEntries(Object.entries(directionKeys).map(([direction, key]) => [key, direction])),
+  KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
+  Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyP: 'pause' };
+
+export function moveMenuFocus(dir, items, a = document.activeElement) {
+  if (!items.length) return;
+  if (!items.includes(a)) { items[0].focus({ preventScroll: true }); return; }
+  const r = a.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let best = null, bs = Infinity;
+  for (const it of items) {
+    if (it === a) continue;
+    const q = it.getBoundingClientRect(), dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy;
+    const along = dir === 'up' ? -dy : dir === 'down' ? dy : dir === 'left' ? -dx : dx;
+    const vert = dir === 'up' || dir === 'down';
+    const gap = vert ? Math.max(0, Math.max(r.left, q.left) - Math.min(r.right, q.right)) : Math.max(0, Math.max(r.top, q.top) - Math.min(r.bottom, q.bottom));   // how far off the line the two boxes are (0 when they overlap): a wide slider under a tab counts as straight below it
+    const off = gap * 2.2 + (vert ? Math.abs(dx) : Math.abs(dy)) * 0.25;
+    if (!vert && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) < Math.min(r.height, q.height) * 0.4) continue;   // Left and Right stay in their row
+    if (along < Math.max(4, (vert ? r.height : r.width) * 0.25)) continue;   // beside it, not just the 6 px a focused card slides over its neighbour
+    const s = along + off;
+    if (s < bs) { bs = s; best = it; }
+  }
+  if (best) { best.focus({ preventScroll: true }); best.scrollIntoView?.({ block: 'nearest' }); }
+}

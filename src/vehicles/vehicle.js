@@ -26,7 +26,7 @@ import { attachDecalToTarget, generateVehicleAppearance, writeTrafficPanelOverri
 import { VEHICLE_FAMILIES } from './parametric-vehicles.js';
 import { createPlayerPlate, LICENSE_PLATE_GEOMETRY, PLAYER_PLATE_TEXTS } from './plate-generator.js';
 import { createTrafficDecalVisual } from './traffic-decals.js';
-import { createVehicleAudio } from './vehicle-audio.js';
+import { getPlayerVehicleAudio } from './vehicle-audio.js';
 import { MOVING_PART_PROFILES, advanceWheelSpin, computeAckermannAngles, createMovingPartsController, createVehicleLightingController } from './moving-parts.js';
 import { resolveVehiclePartTarget } from '../interaction-engine.js';
 import { createRadioTablet, createNavigationPhone, createCockpitMirrors, createCarCabin, createBusCabin, layoutCockpitDisplays } from '../cockpit-display.js';
@@ -61,7 +61,7 @@ const CAR_MOVING_PART_IDS = ['frontLeftDoor', 'frontRightDoor', 'hood', 'trunk']
 export function createVehicle(env) {
   const { scene, camera, keys, walls2d, closestOnSeg, raisedMask, CURB, roadVerts, viewBlock, sea, world } = env;   // viewBlock(x0, z0, x1, z1): where tall props hide the car from the chase camera (props.js occlude), optional
   let baseFov = camera.fov;   // the player's field of view (Options, api.setFov); speed and nitro widen it from here
-  const audio = createVehicleAudio({ keys });
+  const audio = getPlayerVehicleAudio();
 
   // ---------- the rig: the vehicle model currently driven (rebuilt when the vehicle or a geometry part changes) ----------
   // rig.root (world position and yaw) > lean (tips or banks) > tilt (pitch, roll) > [driver, bar, wheels, parts]. See vehicle-models.js.

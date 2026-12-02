@@ -46,8 +46,6 @@ export function createCollectionToast(className, label, duration, minWidth = 0) 
   };
 }
 
-export const directionKeys = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
-export const visibleControls = (root, selector) => [...root.querySelectorAll(selector)].filter(element => element.offsetParent !== null);
 
 export function formatClock(seconds, tenths = false) {
   const clock = Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');

@@ -2,7 +2,7 @@ import S from '../assets/ui/menu-messages.json' with { type: 'json' };
 import controlHints from '../assets/ui/control-hints.json' with { type: 'json' };
 import { OPTS, OPT_TABS, LANG_OPT, applyStoredSettings, readSavedSettings, saveSettings,
   settingRowMarkup, settingChoicesMarkup, bindSettingRows } from './ui/settings.js';
-import { logoSVG, mainMenuMarkup, menuMarkup, MENU_CHEVRON as CHEV } from './ui/menu.js';
+import { directionKeys, garagePanelMarkup, MENU_KEYS, moveMenuFocus, visibleControls, logoSVG, mainMenuMarkup, menuMarkup, MENU_CHEVRON as CHEV } from './ui/menu.js';
 import { UI, setPressed, buttonMarkup, actionMarkup } from './ui/components.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
 // game.state: 'title' | 'play' | 'pause'; call game.start(), game.pause(), game.resume(). 'pause' is the side menu: the simulation is stopped, the
@@ -27,7 +27,6 @@ import { KIND_COLOR } from './event-calls.js';   // the colour of each kind of m
 import { getLang, setLang } from './lang.js';   // the one language at a time (src/lang.js)
 import { sfx } from './sfx.js';
 import STATIONS from '../assets/audio/radio-stations.json' with { type: 'json' };
-import { directionKeys, visibleControls } from './hud.js';
 import { formatWallet } from './wallet-hud.js';
 
 // ---------------------------------------------------------------------------------------------
@@ -127,8 +126,9 @@ function creditsMarkdown(md, base) {
 // ---------------------------------------------------------------------------------------------
 // The shell
 // ---------------------------------------------------------------------------------------------
-export async function setupUI({ cloud, game, applySettings, missions, suca, tapes, mapMarkers, getRadio, world, net, camera, renderer, scene, vehicle, placeAt, SPOTS, QUARTIERI = [], proj, groundY, D }) {
+export async function setupUI({ cloud, game, applySettings, missions, suca, tapes, mapMarkers, getRadio, world, net, camera, renderer, scene, vehicle, placeAt, readyToDrive, SPOTS, QUARTIERI = [], proj, groundY, D }) {
   const params = new URLSearchParams(location.search);
+  let menuFirstDrive = !params.has('ui') && document.body.dataset.startScreen === 'welcome';
   const root = document.documentElement;
   if (params.get('layers') === '0') root.classList.add('pd-flat');   // test switch: the HUD's zones and the pads are not layers of their own (src/ui.css, .hz)
 
@@ -276,9 +276,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
       <div class="pd-actions">${actionMarkup('', 'data-do="back"', two('back'))}</div>
     </div>`);
 
-  mk('garage', '', `<div class="pd-card pd-garage">
-      <div class="gx-root"></div>
-    </div>`);   // the garage draws its own Back / Done row (src/garage-ui.js): step 2 backs out to step 1
+  mk('garage', '', garagePanelMarkup);
 
   // welcome: after Guida from the title, before the start picker. Who you are (name, online or alone), your ride and what money unlocks, then the map
   mk('welcome', '', `<div class="pd-card pd-wel">
@@ -463,13 +461,13 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
   // Wait until everything the camera can see is built (world.visiblePending() is 0 for two frames, so a frame is drawn after the last
   // build) or maxMs. The rest of the ring keeps building behind the reveal. The first two frames are skipped: they still carry the
   // numbers of the camera's old position.
-  function settle(maxMs = 7000) {
+  function settle(maxMs = 7000, ready = () => world.visiblePending() === 0) {
     return new Promise(res => {
       if (!world || !world.visiblePending) return res();
       const t0 = now(); let calm = 0, n = 0;
       const poll = () => {
-        calm = ++n > 2 && world.visiblePending() === 0 ? calm + 1 : 0;
-        if (calm >= 2 || now() - t0 > maxMs) res(); else requestAnimationFrame(poll);
+        calm = ++n > 2 && ready() ? calm + 1 : 0;
+        if (calm >= 2 || now() - t0 > maxMs) res(calm >= 2); else requestAnimationFrame(poll);
       };
       requestAnimationFrame(poll);
     });
@@ -488,19 +486,36 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
   function startAt(x, z, how = {}) {
     if (busy) return; busy = true; gesture(); answerArrival(false);
     const fromTitle = game.state === 'title';
+    const driveOnly = menuFirstDrive && fromTitle && cur === 'start' && game.noRender &&
+      !how.id && !how.ask && how.hour == null && typeof readyToDrive === 'function';
     dispatchEvent(new Event('pd-drunk-reset'));
     if (fromTitle) world?.prefetchDestinationTile(x, z);
     transition(() => hurried(async () => {
       if (!fromTitle) missions?.stop?.();
       const at = how.id ? missions?.ready?.(how.id) : how.ask ? missions?.stand?.(how.ask.id) : (missions?.arrive?.(), null);   // the mission's own spot beside its caller
-      await placeAt(x, z); // main.js: places the lapa and resolves once the start tile is at full detail
+      if (driveOnly) {
+        game.starting = true;
+        try {
+          await placeAt(x, z, { driveOnly: true });
+          leaveTitleCam(); game.titleCam = null;
+          if (!await settle(12000, readyToDrive)) throw new Error('The roads around the start point are still loading');
+          game.noRender = false;
+          await garageFrames(2);
+          menuFirstDrive = false;
+        } catch (error) {
+          game.titleCam = flyCam;
+          go('start', { back: true });
+          console.warn('[startup] start point not ready:', error);
+          return;
+        } finally { game.starting = false; }
+      } else await placeAt(x, z);
       if (at) vehicle.placeAt(...at);   // the nearest road vertex can be 30 m off on a long street: stand at the caller, facing along the road
       leaveTitleCam(); game.titleCam = null;
       if (fromTitle) game.start(); else game.resume();
       if (how.hour != null) { if (fromTitle) await garageFrames(2); dispatchEvent(new CustomEvent('pd-time-hour', { detail: how.hour })); }   // from the title the clock first goes to the start time (src/daynight.js), so the skip comes after it
       stack = []; go(null);
       if (how.ask) showArrival(how.ask);
-      await settle();
+      if (!driveOnly) await settle();
     })).catch(() => {}).then(() => { busy = false; });
   }
   game.goTo = (x, z) => startAt(x, z);   // the Online list's Raggiungi (src/online/online.js): the same cover, placing and streaming as the start map
@@ -1119,9 +1134,6 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
 
   // ---- input: keyboard, gamepad, pointer ----
   const setKb = on => root.classList.toggle('pd-kb', on);
-  const KEYMAP = { ...Object.fromEntries(Object.entries(directionKeys).map(([direction, key]) => [key, direction])),
-    KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
-    Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyP: 'pause' };
   function move(dir) {
     if (cur === 'credits') { rollPause = now() + 3500; if (dir === 'up' || dir === 'down') { roll.scrollBy({ top: dir === 'up' ? -90 : 90 }); return; } }
     const items = focusables(), a = document.activeElement;
@@ -1129,21 +1141,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
     if (cur === 'side' && items.includes(a) && sideMove(dir, a)) return;
     if (!items.includes(a)) { items[0].focus({ preventScroll: true }); return; }
     if (a.classList.contains('pd-slider') && (dir === 'left' || dir === 'right')) { stepSlider(a, dir === 'left' ? -1 : 1); return; }
-    const r = a.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    let best = null, bs = Infinity;
-    for (const it of items) {
-      if (it === a) continue;
-      const q = it.getBoundingClientRect(), dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy;
-      const along = dir === 'up' ? -dy : dir === 'down' ? dy : dir === 'left' ? -dx : dx;
-      const vert = dir === 'up' || dir === 'down';
-      const gap = vert ? Math.max(0, Math.max(r.left, q.left) - Math.min(r.right, q.right)) : Math.max(0, Math.max(r.top, q.top) - Math.min(r.bottom, q.bottom));   // how far off the line the two boxes are (0 when they overlap): a wide slider under a tab counts as straight below it
-      const off = gap * 2.2 + (vert ? Math.abs(dx) : Math.abs(dy)) * 0.25;
-      if (!vert && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) < Math.min(r.height, q.height) * 0.4) continue;   // Left and Right stay in their row
-      if (along < Math.max(4, (vert ? r.height : r.width) * 0.25)) continue;   // beside it, not just the 6 px a focused card slides over its neighbour
-      const s = along + off;
-      if (s < bs) { bs = s; best = it; }
-    }
-    if (best) { best.focus({ preventScroll: true }); best.scrollIntoView?.({ block: 'nearest' }); }
+    moveMenuFocus(dir, items, a);
   }
   // The side menu is one column (Up/Down walk it in order); the radio buttons on top, the Missions and Collections pair and the quick buttons are rows for Left/Right.
   function sideMove(dir, a) {
@@ -1170,7 +1168,7 @@ export async function setupUI({ cloud, game, applySettings, missions, suca, tape
   addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return; // a text field (the driver's name in the Garage, the name card of src/online/online.js) types normally; it handles its own Enter and Escape
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const a = KEYMAP[e.code];
+    const a = MENU_KEYS[e.code];
     if (game.state === 'play') {
       if (arrived && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape')) { if (!e.repeat) input(e.code === 'Escape' ? 'back' : 'ok'); e.preventDefault(); e.stopImmediatePropagation(); }
       else if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) input('pause'); e.preventDefault(); e.stopImmediatePropagation(); }
