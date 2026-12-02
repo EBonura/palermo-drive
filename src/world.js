@@ -1498,20 +1498,19 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // make them flap. The far boxes outside the list count against the budget too (the ring that is not in the list, within the fog).
   function updateWanted(fx, fz) {
     const R = Math.ceil((CFG.rLow + CFG.hyst) / T) + 1, ci = Math.floor(fx / T), cj = Math.floor(fz / T);
-    const list = [];
+    const list = [], inKeys = new Set();
     for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) {
       if (!M.tiles[i + '_' + j]) continue;
-      const t = getTile(i, j); t.d = rectDist(fx, fz, t); list.push(t);
+      const t = getTile(i, j); t.d = rectDist(fx, fz, t); list.push(t); inKeys.add(t.k);
     }
     list.sort((a, b) => a.d - b.d);
-    const inList = new Set(list), inKeys = new Set();
     wantedOnce = true;
-    for (const t of tiles.values()) if (!inList.has(t)) { t.want = 0; t.d = rectDist(fx, fz, t); }
+    for (const t of tiles.values()) if (!inKeys.has(t.k)) { t.want = 0; t.d = rectDist(fx, fz, t); }
     // overview (the title flyover): only the tile under the camera gets full detail, so the budget goes to the low detail ring
     const rFull = world.overview ? 1 : CFG.rFull, guard = world.overview ? 1 : CFG.guard;
     let est = 0;
     for (const t of list) {
-      inKeys.add(t.k); t.want = 0;
+      t.want = 0;
       t.dw = t.d < rFull + (t.lod === 2 ? CFG.hyst : 0) ? 2 : t.d < CFG.rLow + (t.lod >= 1 ? CFG.hyst : 0) ? 1 : 0;
       est += estimate(t, 0);
     }
@@ -1531,12 +1530,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     // The tiles round one that gets full detail get low detail whatever the budget says: its border is built from their ground and their data (neighbourGround). Settled, the budget gives them that
     // anyway, being the nearest; while the first screen loads it could refuse one for a moment, and what the border came out as hung on that moment.
-    for (const t of list) if (t.want === 2) for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const n = (di || dj) && tiles.get(nk(t.i + di, t.j + dj)); if (n && n.want === 0 && inList.has(n)) { n.want = 1; est += estimate(n, 1) - estimate(n, 0); } }
-    markView();
+    for (const t of list) if (t.want === 2) for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const n = (di || dj) && tiles.get(nk(t.i + di, t.j + dj)); if (n && n.want === 0 && inKeys.has(n.k)) { n.want = 1; est += estimate(n, 1) - estimate(n, 0); } }
     for (const t of tiles.values()) ensureTask(t);
     maskKick();
     ensureFarTask(fx, fz); ensureLmTask();
-    pump();
     world.estTris = est;
   }
   const farRadius = () => Math.min(14000, CFG.farFog / Math.max(1e-6, scene.fog ? scene.fog.density : 0.00014));
@@ -1613,13 +1610,13 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // that are not built (and 1 until the manifest, the first allocation and the far city file are in): 0 means everything on screen is built.
   const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _bb = new THREE.Box3(), _v0 = new THREE.Vector3(), _v1 = new THREE.Vector3();
   function seenBox(x0, z0, x1, z1, top = 200) { _v0.set(x0, -10, z0); _v1.set(x1, top, z1); return _fr.intersectsBox(_bb.set(_v0, _v1)); }
-  function markView() {
+  function markView(distancesReady) {
     camera.updateMatrixWorld();
     _fr.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const p of _fr.planes) p.constant += CFG.viewMargin;
     for (const t of tiles.values()) {
       if (t.top < 0) t.top = Math.max(farM(t.cx, t.cz), farM(t.cx - 250, t.cz - 250), farM(t.cx + 250, t.cz - 250), farM(t.cx - 250, t.cz + 250), farM(t.cx + 250, t.cz + 250)) + 80;
-      t.d = rectDist(focus.x, focus.z, t);
+      if (!distancesReady) t.d = rectDist(focus.x, focus.z, t);
       t.vis = t.d < CFG.viewNear || seenBox(t.i * T, t.j * T, (t.i + 1) * T, (t.j + 1) * T, t.top);
       t.pd = t.vis ? t.d : t.d + 1e4;
     }
@@ -1754,11 +1751,12 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const f = tele || cam.position;
       focus.x = f.x; focus.z = f.z;
       wantedTimer += dt;
-      if (wantedTimer > 0.5 || Math.hypot(focus.x - lastWanted.x, focus.z - lastWanted.z) > 30) {
+      const refreshWanted = wantedTimer > 0.5 || Math.hypot(focus.x - lastWanted.x, focus.z - lastWanted.z) > 30;
+      if (refreshWanted) {
         wantedTimer = 0; lastWanted.x = focus.x; lastWanted.z = focus.z;
         updateWanted(focus.x, focus.z);
       }
-      markView();
+      markView(refreshWanted);
       pump();
       runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs);
       freeStep();
