@@ -185,7 +185,8 @@ export class Component {
   setSelected(selected) {
     if (!this.element) return this;
     const on = Boolean(selected);
-    this.element.classList?.toggle('is-selected', on);
+    if (on) this.element.classList?.add('is-selected');
+    else this.element.classList?.remove('is-selected');
     this.element.setAttribute?.('aria-selected', String(on));
     return this;
   }
@@ -193,9 +194,13 @@ export class Component {
   setLoading(loading) {
     if (!this.element) return this;
     const on = Boolean(loading);
-    this.element.classList?.toggle('is-loading', on);
-    if (on) this.element.setAttribute?.('aria-busy', 'true');
-    else this.element.removeAttribute?.('aria-busy');
+    if (on) {
+      this.element.classList?.add('is-loading');
+      this.element.setAttribute?.('aria-busy', 'true');
+    } else {
+      this.element.classList?.remove('is-loading');
+      this.element.removeAttribute?.('aria-busy');
+    }
     return this;
   }
 
@@ -571,8 +576,8 @@ export const UI = {
     if (mode === 'circular') {
       const r = 18, c = 2 * Math.PI * r;
       el.innerHTML = `<svg viewBox="0 0 44 44" class="pd-ui-ring"><circle cx="22" cy="22" r="${r}" class="pd-ui-ring-bg"/><circle cx="22" cy="22" r="${r}" class="pd-ui-ring-fg" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${c.toFixed(2)}"/></svg>`;
-      arc = el.querySelector('.pd-ui-ring-fg');
-      arc._c = c;
+      arc = el.querySelector?.('.pd-ui-ring-fg') || null;
+      if (arc) arc._c = c;
     } else if (mode === 'segmented') {
       const count = Math.max(2, opts.segments ?? 10);
       segs = [];
@@ -654,7 +659,8 @@ export const UI = {
     const dot = createEl('span', 'pd-ui-status-dot', opts.doc);
     const lbl = createEl('span', 'pd-ui-status-label', opts.doc);
     lbl.textContent = opts.text ?? '';
-    el.append(dot, lbl);
+    el.appendChild(dot);
+    el.appendChild(lbl);
     const comp = new Component(el, opts);
     comp.textElement = lbl;
     if (opts.state) comp.setState(opts.state);

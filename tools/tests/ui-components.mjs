@@ -141,7 +141,7 @@ assert.equal(themeTarget.dataset.pdTheme, 'rosanero');
 
 // Shared visual props, presets, shapes, and states
 const styled = UI.card({
-  doc,
+  doc: mockDoc,
   preset: 'arcade',
   shape: 'chamfer',
   depth: 2,
@@ -159,7 +159,7 @@ assert.equal(styled.element.classList.contains('is-selected'), true);
 assert.equal(styled.element.classList.contains('is-loading'), true);
 
 // Dirty-checked HUD gauges & visibility gating
-const speedo = UI.speedometer({ doc, value: 40 });
+const speedo = UI.speedometer({ doc: mockDoc, value: 40 });
 speedo.setValue(40); // unchanged
 speedo.hide();
 speedo.setValue(90); // skipped while hidden
@@ -168,7 +168,7 @@ speedo.show();
 speedo.setValue(90, true);
 assert.equal(speedo._value, 90);
 
-const timer = UI.timer({ doc });
+const timer = UI.timer({ doc: mockDoc });
 timer.setSeconds(65);
 assert.equal(timer.element.textContent, '01:05');
 
@@ -182,7 +182,7 @@ const composed = UI.fromConfig({
     { type: 'dropdown', text: 'Menu', items: [{ label: 'A' }, { label: 'B' }] },
     { type: 'radialMenu', items: [{ label: 'N' }, { label: 'S' }] },
   ],
-}, doc);
+}, mockDoc);
 assert.equal(composed.children.length, 4);
 
 console.log('All UI component, primitive, dialog, and theme tests passed.');
