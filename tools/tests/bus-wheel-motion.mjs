@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { advanceWheelSpin } from '../../src/vehicles/wheel-motion.js';
+import { advanceWheelSpin } from '../../src/vehicles/moving-parts.js';
 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 close(advanceWheelSpin(0, 0.5, 0.5), 1);

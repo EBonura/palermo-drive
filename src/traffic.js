@@ -19,12 +19,12 @@ import { topY } from './bridges.js';   // the highest deck at a point: traffic o
 import { parked } from './props.js';   // the cars parked along the kerbs: obstacles to steer round, and to run into
 import { footBlocksVehicleStep, FOOT_RADIUS } from './foot-collisions.js';
 import { resolveParkedContact } from './vehicles/vehicle-contact.js';
-import { advanceWheelSpin } from './vehicles/wheel-motion.js';
+import { advanceWheelSpin } from './vehicles/moving-parts.js';
 import { APPEARANCE_DATA, generateVehicleAppearance, writeTrafficPanelOverride } from './vehicles/appearance-engine.js';
 import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from './vehicles/parametric-vehicles.js';
 import { createTrafficDecalBatches } from './vehicles/traffic-decals.js';
 import { listTwoWheelModels } from './vehicles/two-wheel-builder.js';
-import { buildTwoWheelTrafficGeometry } from './vehicles/two-wheel-traffic.js';
+import { buildTwoWheelTrafficGeometry } from './vehicles/traffic-geometry.js';
 import { createTrafficRiderTexture, createTwoWheelRiderBatch } from './vehicles/two-wheel-riders.js';
 import { createTrafficLicensePlateGeometry, createTrafficLicensePlateMaterial, generatePlateText, getLicensePlateIndex } from './vehicles/plate-generator.js';
 import { createGraph, CLASS } from './traffic-graph.js';

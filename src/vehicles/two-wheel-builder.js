@@ -2,7 +2,7 @@
 // Coordinate convention matches Palermo Drive vehicle rigs:
 // origin on the ground (y = 0) under the middle of the vehicle, +z forward, +x left, +y up.
 import * as THREE from 'three';
-import { advanceWheelSpin } from './wheel-motion.js';
+import { advanceWheelSpin } from './moving-parts.js';
 import rawTwoWheelers from '../../assets/vehicles/two-wheelers.json' with { type: 'json' };
 
 const PI = Math.PI;

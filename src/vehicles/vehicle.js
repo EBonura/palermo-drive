@@ -18,7 +18,6 @@ import * as THREE from 'three';
 import { D, groundY, hooks } from '../core.js';
 import { garage, cleanLook, lookKey, LIVERIES as ALL_LIVERIES, VEHICLES } from './garage.js';
 import { clamp, smoothstep as sstep } from '../math.js';
-import { advanceWheelSpin } from './wheel-motion.js';
 import { tickShared } from './vehicle-art.js';
 import { buildVehicleModel, buildLocalRig, repaint, geoKey } from './vehicle-models.js';
 import { buildTwoWheeler, getTwoWheelerDrivingProfile, getTwoWheelModel } from './two-wheel-builder.js';
@@ -27,7 +26,7 @@ import { attachDecalToTarget, generateVehicleAppearance, writeTrafficPanelOverri
 import { VEHICLE_FAMILIES } from './parametric-vehicles.js';
 import { createTrafficDecalVisual } from './traffic-decals.js';
 import { createVehicleAudio } from './vehicle-audio.js';
-import { MOVING_PART_PROFILES, computeAckermannAngles, createMovingPartsController, createVehicleLightingController } from './moving-parts.js';
+import { MOVING_PART_PROFILES, advanceWheelSpin, computeAckermannAngles, createMovingPartsController, createVehicleLightingController } from './moving-parts.js';
 import { resolveVehiclePartTarget } from '../interaction-engine.js';
 import { createRadioTablet, createNavigationPhone, createCockpitMirrors, createCarCabin, createBusCabin, layoutCockpitDisplays } from '../cockpit-display.js';
 import { createVehicleEvents } from './vehicle-events.js';

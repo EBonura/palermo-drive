@@ -10,7 +10,7 @@ registerHooks({
 });
 
 const THREE = await import(threeUrl.href);
-const { advanceWheelSpin } = await import('../../src/vehicles/wheel-motion.js');
+const { advanceWheelSpin } = await import('../../src/vehicles/moving-parts.js');
 const {
   TWO_WHEEL_MODELS,
   listTwoWheelModels,

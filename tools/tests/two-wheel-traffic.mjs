@@ -7,7 +7,7 @@ registerHooks({ resolve(specifier, context, next) {
 const THREE = await import(threeUrl.href);
 globalThis.location = { search: '' };
 const { buildTwoWheeler, listTwoWheelModels } = await import('../../src/vehicles/two-wheel-builder.js');
-const { buildTwoWheelTrafficGeometry } = await import('../../src/vehicles/two-wheel-traffic.js');
+const { buildTwoWheelTrafficGeometry } = await import('../../src/vehicles/traffic-geometry.js');
 const { makeMaterial } = await import('../../assets/traffic/models.js');
 
 assert.throws(() => buildTwoWheelTrafficGeometry('invalid'), /Unsupported/);

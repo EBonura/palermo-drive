@@ -6,6 +6,12 @@ const DEFAULT_ACKERMANN = MOVING_PART_PROFILES.steering.ackermann;
 const DEFAULT_BLINK_HZ = MOVING_PART_PROFILES.lighting.blinkHz;
 const LIGHT_MODES = MOVING_PART_PROFILES.lighting.modes;
 
+const TAU = Math.PI * 2;
+
+export function advanceWheelSpin(angle, distance, radius) {
+  return (((angle || 0) + distance / radius + Math.PI) % TAU + TAU) % TAU - Math.PI;
+}
+
 function clamp01(value) {
   return value <= 0 ? 0 : value >= 1 ? 1 : value;
 }
