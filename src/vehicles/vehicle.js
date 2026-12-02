@@ -894,6 +894,33 @@ export function createVehicle(env) {
     sphere.tune(type);
     car.gear = Math.min(car.gear, T.nG);
   }
+  function groupAt(x, y, z) {
+    const group = new THREE.Group();
+    group.position.set(x, y, z);
+    return group;
+  }
+
+  function addMeshAt(parent, geometry, material, x, y, z, visible = true) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.visible = visible;
+    parent.add(mesh);
+    return mesh;
+  }
+
+  function runtimeBox(width, height, length) {
+    const geometry = new THREE.BoxGeometry(width, height, length);
+    runtimeDisposables.push(geometry);
+    return geometry;
+  }
+
+  function mountLid(id, pivot, bodyMat, width, length, offset) {
+    addMeshAt(pivot, runtimeBox(width, 0.032, length), bodyMat, 0, 0.01, offset);
+    addMeshAt(pivot, runtimeBox(width - 0.08, 0.014, length - 0.08), panelTrimMat, 0, -0.008, offset);
+    rig.tilt.add(pivot);
+    movingParts.bind(id, pivot);
+  }
+
   function mount(look) {
     look = cleanLook(look);
     const prev = rig;
@@ -918,11 +945,9 @@ export function createVehicle(env) {
     brakeLamps.length = 0;
     reverseLamps.length = 0;
     const addInd = (side, x, y, z) => {
-      const m = new THREE.Mesh(IND_G, side === 'left' ? leftIndMat : rightIndMat);
-      m.position.set(x - tp[0], y - tp[1], z - tp[2]);
-      m.visible = false;
-      rig.tilt.add(m);
-      (side === 'left' ? leftIndLamps : rightIndLamps).push(m);
+      const left = side === 'left';
+      const lamps = left ? leftIndLamps : rightIndLamps;
+      lamps.push(addMeshAt(rig.tilt, IND_G, left ? leftIndMat : rightIndMat, x - tp[0], y - tp[1], z - tp[2], false));
     };
     const headPositions = A.heads?.length ? A.heads
       : A.kind === 'car' ? [[-Math.max(0.38, (A.track || 0.78) * 0.67), 0.55, (A.len || 3.6) * 0.488], [Math.max(0.38, (A.track || 0.78) * 0.67), 0.55, (A.len || 3.6) * 0.488]]
@@ -930,11 +955,7 @@ export function createVehicle(env) {
       : A.kind === 'bike' ? [[0, 0.9, (A.len || 1.9) * 0.42]]
       : [];
     for (const [x, y, z] of headPositions) {
-      const h = new THREE.Mesh(HEAD_G, headMat);
-      h.position.set(x - tp[0], y - tp[1], z - tp[2] + 0.015);
-      h.visible = headMat.opacity > 0;
-      rig.tilt.add(h);
-      headLamps.push(h);
+      headLamps.push(addMeshAt(rig.tilt, HEAD_G, headMat, x - tp[0], y - tp[1], z - tp[2] + 0.015, headMat.opacity > 0));
       if (Math.abs(x) > 0.05) {
         addInd(x > 0 ? 'left' : 'right', x + Math.sign(x) * 0.16, y, z + 0.02);
       } else {
@@ -944,8 +965,9 @@ export function createVehicle(env) {
       }
     }
     for (const [x, y, z] of A.tails) {
-      const m = new THREE.Mesh(BRAKE_G, brakeMat); m.position.set(x - tp[0], y - tp[1], z - tp[2] - 0.02); m.visible = brakeMat.opacity > 0; rig.tilt.add(m); brakeLamps.push(m);
-      const r = new THREE.Mesh(REV_G, reverseMat); r.position.set((x - tp[0]) * 0.84, y - tp[1] - 0.01, z - tp[2] - 0.02); r.visible = reverseMat.opacity > 0; rig.tilt.add(r); reverseLamps.push(r);
+      const lx = x - tp[0], ly = y - tp[1], lz = z - tp[2] - 0.02;
+      brakeLamps.push(addMeshAt(rig.tilt, BRAKE_G, brakeMat, lx, ly, lz, brakeMat.opacity > 0));
+      reverseLamps.push(addMeshAt(rig.tilt, REV_G, reverseMat, lx * 0.84, ly - 0.01, lz, reverseMat.opacity > 0));
       if (Math.abs(x) > 0.05) {
         addInd(x > 0 ? 'left' : 'right', x + Math.sign(x) * 0.15, y, z - 0.025);
       } else if (A.kind === 'bike') {
@@ -971,11 +993,8 @@ export function createVehicle(env) {
       }
       if (A.exh?.length && !curLook?.parts?.exhaust) {
         const [ex0, ey0, ez0] = A.exh[0];
-        const pipe = new THREE.Mesh(EXH_PIPE_G, exhaustSteelMat);
-        pipe.position.set(ex0 - tp[0], ey0 - tp[1], ez0 - tp[2] + 0.08);
-        const bore = new THREE.Mesh(EXH_BORE_G, exhaustBoreMat);
-        bore.position.set(ex0 - tp[0], ey0 - tp[1], ez0 - tp[2] - 0.055);
-        rig.tilt.add(pipe, bore);
+        addMeshAt(rig.tilt, EXH_PIPE_G, exhaustSteelMat, ex0 - tp[0], ey0 - tp[1], ez0 - tp[2] + 0.08);
+        addMeshAt(rig.tilt, EXH_BORE_G, exhaustBoreMat, ex0 - tp[0], ey0 - tp[1], ez0 - tp[2] - 0.055);
       }
     }
     if (A.kind === 'car') {
@@ -984,85 +1003,47 @@ export function createVehicle(env) {
       const doorY = (A.flank?.y ?? 0.42) + 0.14;
       const doorFrontZ = (A.flank?.z ?? -0.1) + 0.52;
       const doorLen = 0.92, doorH = 0.44;
-      const buildDoor = (id, side) => {
-        const pivot = new THREE.Group();
-        pivot.position.set(side * halfW - tp[0], doorY - tp[1], doorFrontZ - tp[2]);
-        const outerG = new THREE.BoxGeometry(0.036, doorH, doorLen);
-        const outer = new THREE.Mesh(outerG, bodyMat);
-        outer.position.set(side * 0.012, 0, -doorLen * 0.5);
-        const innerG = new THREE.BoxGeometry(0.024, doorH - 0.06, doorLen - 0.08);
-        const inner = new THREE.Mesh(innerG, panelTrimMat);
-        inner.position.set(-side * 0.012, 0, -doorLen * 0.5);
-        const handleG = new THREE.BoxGeometry(0.026, 0.04, 0.14);
-        const handle = new THREE.Mesh(handleG, panelTrimMat);
-        handle.position.set(side * 0.032, 0.08, -doorLen * 0.72);
-        pivot.add(outer, inner, handle);
+      const doorOuter = runtimeBox(0.036, doorH, doorLen);
+      const doorInner = runtimeBox(0.024, doorH - 0.06, doorLen - 0.08);
+      const doorHandle = runtimeBox(0.026, 0.04, 0.14);
+      for (const [id, side] of [['frontLeftDoor', 1], ['frontRightDoor', -1]]) {
+        const pivot = groupAt(side * halfW - tp[0], doorY - tp[1], doorFrontZ - tp[2]);
+        addMeshAt(pivot, doorOuter, bodyMat, side * 0.012, 0, -doorLen * 0.5);
+        addMeshAt(pivot, doorInner, panelTrimMat, -side * 0.012, 0, -doorLen * 0.5);
+        addMeshAt(pivot, doorHandle, panelTrimMat, side * 0.032, 0.08, -doorLen * 0.72);
         rig.tilt.add(pivot);
-        runtimeDisposables.push(outerG, innerG, handleG);
         movingParts.bind(id, pivot);
-      };
-      buildDoor('frontLeftDoor', 1);
-      buildDoor('frontRightDoor', -1);
+      }
 
       const hoodY = (A.hood?.y ?? 0.745) + 0.008;
       const hoodLen = A.hood?.l ?? 0.86;
       const hoodW = Math.max(1.16, A.hood?.w ?? 1.24);
       const hoodRearZ = (A.hood?.z ?? 1.05) - hoodLen * 0.5;
-      const hoodPivot = new THREE.Group();
-      hoodPivot.position.set(-tp[0], hoodY - tp[1], hoodRearZ - tp[2]);
-      const hoodPanelG = new THREE.BoxGeometry(hoodW, 0.032, hoodLen);
-      const hoodPanel = new THREE.Mesh(hoodPanelG, bodyMat);
-      hoodPanel.position.set(0, 0.01, hoodLen * 0.5);
-      const hoodUnderG = new THREE.BoxGeometry(hoodW - 0.08, 0.014, hoodLen - 0.08);
-      const hoodUnder = new THREE.Mesh(hoodUnderG, panelTrimMat);
-      hoodUnder.position.set(0, -0.008, hoodLen * 0.5);
-      hoodPivot.add(hoodPanel, hoodUnder);
-      rig.tilt.add(hoodPivot);
-      runtimeDisposables.push(hoodPanelG, hoodUnderG);
-      movingParts.bind('hood', hoodPivot);
+      const hoodPivot = groupAt(-tp[0], hoodY - tp[1], hoodRearZ - tp[2]);
+      mountLid('hood', hoodPivot, bodyMat, hoodW, hoodLen, hoodLen * 0.5);
 
-      engineBay = new THREE.Group();
-      engineBay.position.set(-tp[0], hoodY - 0.06 - tp[1], (A.hood?.z ?? 1.05) - tp[2]);
-      const bayFloorG = new THREE.BoxGeometry(hoodW - 0.1, 0.02, hoodLen - 0.08);
-      const engBlockG = new THREE.BoxGeometry(0.46, 0.14, 0.42);
-      const engCoverG = new THREE.BoxGeometry(0.32, 0.04, 0.34);
-      const radBarG = new THREE.BoxGeometry(hoodW - 0.18, 0.07, 0.06);
-      const bayFloor = new THREE.Mesh(bayFloorG, panelTrimMat);
-      const engBlock = new THREE.Mesh(engBlockG, engineBlockMat); engBlock.position.set(0, 0.06, -0.02);
-      const engCover = new THREE.Mesh(engCoverG, engineAccentMat); engCover.position.set(0, 0.135, -0.02);
-      const radBar = new THREE.Mesh(radBarG, engineBlockMat); radBar.position.set(0, 0.05, hoodLen * 0.36);
-      engineBay.add(bayFloor, engBlock, engCover, radBar);
+      engineBay = groupAt(-tp[0], hoodY - 0.06 - tp[1], (A.hood?.z ?? 1.05) - tp[2]);
+      addMeshAt(engineBay, runtimeBox(hoodW - 0.1, 0.02, hoodLen - 0.08), panelTrimMat, 0, 0, 0);
+      addMeshAt(engineBay, runtimeBox(0.46, 0.14, 0.42), engineBlockMat, 0, 0.06, -0.02);
+      addMeshAt(engineBay, runtimeBox(0.32, 0.04, 0.34), engineAccentMat, 0, 0.135, -0.02);
+      addMeshAt(engineBay, runtimeBox(hoodW - 0.18, 0.07, 0.06), engineBlockMat, 0, 0.05, hoodLen * 0.36);
       engineBay.visible = movingParts.getProgress('hood') > 0.01;
       rig.tilt.add(engineBay);
-      runtimeDisposables.push(bayFloorG, engBlockG, engCoverG, radBarG);
 
       const trunkW = Math.max(1.1, (A.back?.w ?? 1.2) * 0.96);
       const trunkLen = 0.48;
       const trunkY = 0.83;
       const trunkFrontZ = (A.back?.z ?? -1.8) + trunkLen;
-      const trunkPivot = new THREE.Group();
-      trunkPivot.position.set(-tp[0], trunkY - tp[1], trunkFrontZ - tp[2]);
-      const trunkLidG = new THREE.BoxGeometry(trunkW, 0.032, trunkLen);
-      const trunkLid = new THREE.Mesh(trunkLidG, bodyMat);
-      trunkLid.position.set(0, 0.01, -trunkLen * 0.5);
-      const trunkLipG = new THREE.BoxGeometry(trunkW - 0.08, 0.014, trunkLen - 0.08);
-      const trunkLip = new THREE.Mesh(trunkLipG, panelTrimMat);
-      trunkLip.position.set(0, -0.008, -trunkLen * 0.5);
-      trunkPivot.add(trunkLid, trunkLip);
-      rig.tilt.add(trunkPivot);
-      runtimeDisposables.push(trunkLidG, trunkLipG);
-      movingParts.bind('trunk', trunkPivot);
+      const trunkPivot = groupAt(-tp[0], trunkY - tp[1], trunkFrontZ - tp[2]);
+      mountLid('trunk', trunkPivot, bodyMat, trunkW, trunkLen, -trunkLen * 0.5);
 
-      cargoBay = new THREE.Group();
-      cargoBay.position.set(-tp[0], trunkY - 0.08 - tp[1], trunkFrontZ - trunkLen * 0.5 - tp[2]);
-      const cargoFloorG = new THREE.BoxGeometry(trunkW - 0.1, 0.02, trunkLen - 0.06);
-      const spareG = new THREE.CylinderGeometry(0.18, 0.18, 0.07, 12);
-      const cargoFloor = new THREE.Mesh(cargoFloorG, cargoCarpetMat);
-      const spare = new THREE.Mesh(spareG, panelTrimMat); spare.position.set(-0.18, 0.045, 0);
-      cargoBay.add(cargoFloor, spare);
+      cargoBay = groupAt(-tp[0], trunkY - 0.08 - tp[1], trunkFrontZ - trunkLen * 0.5 - tp[2]);
+      addMeshAt(cargoBay, runtimeBox(trunkW - 0.1, 0.02, trunkLen - 0.06), cargoCarpetMat, 0, 0, 0);
+      const spare = new THREE.CylinderGeometry(0.18, 0.18, 0.07, 12);
+      addMeshAt(cargoBay, spare, panelTrimMat, -0.18, 0.045, 0);
+      runtimeDisposables.push(spare);
       cargoBay.visible = movingParts.getProgress('trunk') > 0.01;
       rig.tilt.add(cargoBay);
-      runtimeDisposables.push(cargoFloorG, spareG);
     }
     flames = [];
     const ex = A.kind === 'bike' ? A.exh.slice(0, 1) : A.exh;
