@@ -12,8 +12,8 @@
 // createAchievements({ game, car, groundY }) -> { update(dt), unlock(id), has(id), list() }
 //   list() -> [{ id, on, title, note, at }] in the order of SECRETS; locked entries still carry title and note (the UI must not show them).
 import * as THREE from 'three';
-import { esc } from './esc.js';
 import { zone } from './hud.js';
+import { createElement, setText } from './ui/components.js';
 
 const KEY = 'palermoDrive.secrets.v1';
 const clamp = THREE.MathUtils.clamp;
@@ -47,7 +47,10 @@ export function createAchievements({ game, car, groundY }) {
   const byId = new Map(SECRETS.map(s => [s.id, s]));
   const has = id => !!saved[id];
 
-  const box = document.createElement('div'); box.className = 'pd-secret'; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite'); zone('moment').appendChild(box);
+  const box = createElement('div', 'pd-secret'); box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite'); zone('moment').appendChild(box);
+  const sparks = Array.from({ length: 14 }, () => createElement('i'));
+  const heading = createElement('small'), title = createElement('b'), note = createElement('span');
+  box.append(...sparks, heading, title, note);
   const queue = []; let showing = false;
 
   let ac = null;
@@ -70,8 +73,8 @@ export function createAchievements({ game, car, groundY }) {
     if (queue.length && document.querySelector('.ev-result.on, #pd-busted.on')) { showing = true; setTimeout(next, 500); return; }   // one moment at a time (src/hud.js): a secret waits for the mission's result
     const s = queue.shift(); if (!s) { showing = false; return; }
     showing = true; const l = lang();
-    let sparks = ''; for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + Math.random() * 0.3, r = 110 + Math.random() * 90; sparks += `<i style="--x:${Math.round(Math.cos(a) * r * 1.5)}px;--y:${Math.round(Math.sin(a) * r * 0.6)}px;--d:${(0.1 + Math.random() * 0.25).toFixed(2)}s"></i>`; }
-    box.innerHTML = `${sparks}<small>${l ? 'SECRET UNLOCKED' : 'SEGRETO SBLOCCATO'}</small><b>${esc(s.title[l])}</b><span>${esc(s.note[l])}</span>`;
+    sparks.forEach((spark, k) => { const a = k / 14 * Math.PI * 2 + Math.random() * 0.3, r = 110 + Math.random() * 90; spark.style.setProperty('--x', Math.round(Math.cos(a) * r * 1.5) + 'px'); spark.style.setProperty('--y', Math.round(Math.sin(a) * r * 0.6) + 'px'); spark.style.setProperty('--d', (0.1 + Math.random() * 0.25).toFixed(2) + 's'); });
+    setText(heading, l ? 'SECRET UNLOCKED' : 'SEGRETO SBLOCCATO'); setText(title, s.title[l]); setText(note, s.note[l]);
     box.className = 'pd-secret'; void box.offsetWidth; box.className = 'pd-secret on'; chime();
     setTimeout(() => { box.className = 'pd-secret off'; setTimeout(next, 650); }, 5200);
   }
