@@ -4,6 +4,18 @@ The functional baseline is `72ff61f`. It includes the AMAT overlays and streetsc
 
 The benchmark campaign was paused when implementation shifted to the street furniture refactor. The startup, fixed-scene and walking results belong to the functional baseline. Long streaming, memory retention and the complete profiler overhead comparison are pending.
 
+## Permanent performance constraint
+
+Performance work is continuous architecture work, not a final optimization phase. New features must account for their steady-state and lifecycle costs from the start, and existing paths retain a performance budget as content and device support evolve.
+
+- Reuse or merge geometry and materials; batch repeated objects; use shared texture atlases where content and update patterns permit. Avoid per-instance duplication of expensive geometry, materials and static textures.
+- Bound caches and define who owns/releases each entry. Use reference counts where multiple live users can share a resource so eviction cannot dispose something still in use.
+- Build expensive optional presentation lazily. The cockpit views follow this pattern: cabins, displays and the mirror target are created when the corresponding view is entered, then toggled rather than rebuilt on every camera change.
+- Do not allocate in per-frame paths. Reuse scratch objects and buffers, update only changed texture/attribute data, and never issue redundant GPU uploads. A necessary exception needs a measured bound and a documented reason. Dirty flags and capped refresh rates are useful implementation evidence, not a substitute for profiling.
+- Quality degradation must preserve essential function. Reduce resolution, draw distance, shadows and optional crowd/detail before controls, collision, simulation or access to core UI. A tier must not trade away a required action without an explicit product decision.
+
+These are permanent decision rules, not claims that every current subsystem satisfies them or that a particular optimization improves frame time. Exceptions and costs need a measured reason and an explicit scope.
+
 ## Run and compare
 
 ```powershell
@@ -19,6 +31,18 @@ Write benchmark outputs and summaries under the ignored `data/` tree. Use the sa
 The runner reuses the current probes. It alternates fresh-process and primed-cache starts and uses isolated Chrome processes across the startup arms. The primed arm loads once, navigates away, resets request counters and measures a second navigation. Only that arm gives local assets a cache lifetime. Check the observed wire bytes to confirm cache use. Filesystem, driver and OS caches vary independently. The scene and drive runs wait for loading to finish and settle before collecting frames. The drive is the existing kinematic route. Input and vehicle interactions use the separate runtime and gameplay probes.
 
 Pass the first summary as the optional second argument to [baseline-summary.mjs](../../tools/build/baseline-summary.mjs) when summarizing a candidate. The comparison flags repeated measurements that cross the threshold and whose observed ranges separate. A flag calls for a paired rerun. Overlapping ranges need more observations to establish equivalence. Thresholds start at 3% for frame P95 or startup and 5% for JS heap. Review draw calls, triangles, allocation traces and size separately.
+
+## Measurement contract
+
+Every new result should make its comparison reproducible and its scope legible. Record:
+
+- Source/build identity: Git HEAD, whether the worktree is dirty, generated catalog/build version, command and exit status. Do not present a dirty-worktree run as a clean baseline.
+- Machine and runtime: OS, CPU and memory, GPU and graphics backend/driver where available, browser/version, Node/tool versions, and whether the run used a physical phone, desktop, emulated viewport or CPU-throttled profile. CPU throttling does not emulate a phone GPU or thermal behavior.
+- Workload: named scene/route and camera mode, game state, traffic/crowd density, weather/time, input activity, online state, graphics tier, pixel ratio/DPR, viewport, and network/cache arm.
+- Sampling: startup warm-up, settle criteria, discarded frames, measured duration/frame count, repetitions, process/profile reset, and whether a run is paired or alternated. Report sample count and median plus distribution/spread (at least P50/P95/P99 for frame intervals when available), not just a best FPS.
+- Evidence type: identify whether the result is an assertion/smoke test, a screenshot, an aggregate frame measurement or an instrumented component measurement. A screenshot verifies pixels at one configuration, not frame cost; a whole-frame number does not attribute cost to one subsystem.
+
+Keep historical results under their original revision and methodology. If either changes, label the comparison as unmatched and do not infer a regression or improvement until a controlled paired run is available.
 
 ## Instrumentation already available
 
@@ -69,3 +93,9 @@ Each desktop cell reports the median of three runs of 180 frames. Resource count
 | Sferracavallo | 60.0 | 16.7 / 16.9 / 17.4 | 149 | 250,196 | 210 / 53 / 69 | 290 |
 
 The largest named build steps observed in these runs were full building generation (`bldFull`) in tile `-2_-3` at 220.8 ms near Via Libertà and 195.6 ms near Via Dante. Ballarò recorded 136.7 ms in that stage for tile `-1_0`. These are maxima of the stage's wall-clock observations. They can include scheduling and GC and should be profiled before changing building generation.
+
+## Cockpit evidence and gaps
+
+The current cockpit/display implementation and the exact scope of its existing screenshots and tests are recorded in [VEHICLE-INTERIORS.md](VEHICLE-INTERIORS.md). The old whole-scene baseline above is not a cockpit-mode comparison. A recorded three-second Quattro Canti mode sample in `docs/gameplay-piedi/AUDIT.md` reported 56.9 FPS and 279 draw calls while walking and 60 FPS and 192 draw calls in the cabin on build `app.b31f494c7d.js`; the note does not report repeated runs or hardware for that sample. Treat it as a limited historical observation, not a before/after attribution or present-worktree result.
+
+No controlled cockpit-specific CPU/GPU pass time, phone GPU result, long-session resource-retention result, thermal soak, or matched before/after cockpit benchmark is recorded here. The current screenshots and mode checks do not fill those gaps.

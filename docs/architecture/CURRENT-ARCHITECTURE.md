@@ -2,6 +2,16 @@
 
 This audit describes the browser runtime on `feature/gameplay-e-diagnostica` as inspected on 2026-12-01. The source paths and symbols are the entry points for tracing behavior. See [the world format and bake notes](../TILES.md) for asset provenance and [the engine measurements](../PERF-ENGINE.md) for historical rendering experiments.
 
+## Performance as a permanent constraint
+
+Performance is an architectural constraint throughout feature design and maintenance, not a later polish pass. A feature is not complete merely because it works on one desktop scene; its ongoing CPU, GPU, memory, upload, loading and thermal costs must be bounded and its claims measured at the scope they describe.
+
+- Prefer shared/merged geometry and materials, instancing for repeated objects, and existing texture atlases over per-object resources or duplicate canvases. Keep any cache bounded; when resources can outlive a caller, make ownership and reference-counted release explicit.
+- Create expensive views and supporting resources lazily when their mode is entered. The cockpit is one current example; hidden optional views should not impose their full rendering cost on the normal exterior view.
+- Do not allocate in per-frame paths or issue repeated uploads. Reuse scratch storage, update only dirty ranges or changed textures, and do not set GPU update flags when the underlying content has not changed. A measured exception must have a documented reason; a source-level pattern is not itself proof of a frame-time improvement.
+- Quality tiers should shed optional visual cost progressively. They must preserve core control, simulation, collision and access to essential gameplay/UI functions; do not make a game action disappear to meet a rendering budget.
+- Every performance claim must state the build/revision and dirty-worktree status, hardware and browser/render backend, real device versus emulation/throttling, mode and scene, viewport/DPR/quality settings, warm-up and sample duration/count, and the reported statistic and spread. Keep screenshot checks, whole-frame timings and component attribution separate. See [the measurement contract](PERFORMANCE-BASELINE.md#measurement-contract).
+
 ## Boot and composition
 
 ```mermaid
@@ -161,3 +171,7 @@ Bus wheel vertices carry local pivots and front-axle flags. The existing traffic
 `src/vehicles/parked-two-wheelers.js` reuses existing procedural scooter-prop positions from the props physics grid as approximate gameplay parking; these positions are not asserted to be official facilities. Every 500 ms during play, `src/main.js` refreshes up to 12 full replacement rigs within 35 m. A deterministic coordinate hash chooses one of the eleven models, and the original prop's instance color supplies the frame color. The original prop remains the collision owner while its visible instance is hidden. Existing access checks include these records and exclude the source collider from the reach probe; taking one removes the prop collider and transfers model, color and pose into the player vehicle path.
 
 The replacement rig owns its geometries, materials and spoke instance buffers and is disposed when it leaves the active set or its source tile unloads; a live source prop is restored when no replacement is displayed. The source prop's taken coordinate is retained in memory across tile unloading and reloading, but is not saved across game sessions. An abandoned active two-wheeler has its own rebuilt visual and retains its model and builder options in its in-memory record. This does not establish save or multiplayer compatibility, suitable clearance at every procedural location, rider positioning, or a completed mount/dismount loop in browser gameplay. Full rigs add rendering cost; mixed-density performance has not been measured. The normal NPC traffic system does not yet spawn these eleven two-wheel models.
+
+## Cockpit and display runtime
+
+The current camera-space car/bus cabins, navigation phone, radio tablet and shared mirror render target are described in [Vehicle Cockpit and Display Architecture](VEHICLE-INTERIORS.md). Its source-path inventory is distinct from the dated exterior/interior history above: screenshots and smoke checks establish only their stated views and assertions, not visual parity or a cockpit-specific performance budget.

@@ -11,7 +11,7 @@
     - **Collections**: `list`, `gridList`, `slot`, `itemCard` (states: `empty`, `available`, `locked`, `purchased`, `selected`, `disabled`, `equipped`)
     - **Indicators**: `progress`, `timer`, `badge`, `meter`, `currency`, `score`
     - **Dialogs & Notifications**: `modal`, `confirm`, `toast`, `tooltip`, `prompt`
-  - **Shared Primitives**: `setPressed(element, pressed)`, `buttonMarkup(classes, attributes, label)`, `actionMarkup(classes, attributes, content, space)`.
+  - **Shared Primitives**: `setPressed(element, pressed)`, `buttonMarkup(classes, attributes, label)`, `actionMarkup(classes, attributes, content, space)`, and `UI.keyHint({ keys, text })` for safe keycap-and-label rows.
   - All dynamic text uses `textContent` (never interpolating untrusted strings into `innerHTML`).
 
 - [src/ui/theme.js](../../src/ui/theme.js):
