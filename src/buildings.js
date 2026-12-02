@@ -358,6 +358,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
   const white = new THREE.Color(1, 1, 1);
 
   const chunks = new Map(), CH = 250; // [perf pass] was 400 for the centro: smaller chunks cull better (view and shadow pass): -16% triangles at Quattro Canti for +5% draw calls
+  const endpoints = [[], []];
   const chunkOf = (x, z) => { const k = Math.floor(x / CH) + ',' + Math.floor(z / CH); let c = chunks.get(k); if (!c) chunks.set(k, c = { m: new GB(), r: new GB() }); return c; };
 
   const stats = { styles: {}, balconies: 0, tanks: 0, tiled: 0, flat: 0, specs: 0, osmCol: 0 };
@@ -467,15 +468,36 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       const { ax, az, bx, bz, dx, dz, ux, uz, nx, nz, len, kind } = E;
       let col = B.col, stoneC = B.stone, slabC = B.slab, hs = null, nb = 0, bts = null; const L = LID;
       const bt = i => bts ? bts[i] : i / nb;   // where bay i starts along the wall, as a share of its length   // col, stoneC, slabC: the house being emitted (an old-town front is several houses, below)
-      const kc = t => (t === 0 && E.reflexA) || (t === 1 && E.reflexB) ? 0.86 : 1;
       const uo = B.uo + (Math.abs(Math.floor(ax * 3 + az * 7)) % 37);   // every wall starts at another bay of the layer groups
       let grec = 0;   // pilotis: how far the ground-floor wall stands back from the facade line (set around the ground runs)
+      // Reuse the two most recent samples across adjacent strips and repeated floor bands.
+      endpoints[0][4] = endpoints[1][4] = NaN;
+      let nextEndpoint = 0;
+      const point = t => {
+        const [a, b] = endpoints;
+        if (a[4] === t && a[5] === grec) return a;
+        if (b[4] === t && b[5] === grec) return b;
+        const endpoint = endpoints[nextEndpoint];
+        nextEndpoint ^= 1;
+        const offset = (stack !== undefined ? 0.03 : 0) - grec;
+        const x = ax + dx * t + nx * offset, z = az + dz * t + nz * offset;
+        endpoint[0] = x; endpoint[1] = z;
+        endpoint[2] = (t === 0 && E.reflexA) || (t === 1 && E.reflexB) ? 0.86 : 1;
+        endpoint[3] = 0.95 + 0.1 * hh(x, z);
+        endpoint[4] = t; endpoint[5] = grec;
+        return endpoint;
+      };
       const strip = (t0, t1, yb0, yb1, yt0, yt1, v0, v1, lay, k0, k1, u0, u1) => {
-        const so = (stack !== undefined ? 0.03 : 0) - grec; // stacked volumes sit 3 cm proud of the base mass parapet below them
-        const x0 = ax + dx * t0 + nx * so, z0 = az + dz * t0 + nz * so, x1 = ax + dx * t1 + nx * so, z1 = az + dz * t1 + nz * so;
-        const c0 = kc(t0), c1 = kc(t1), j0 = 0.95 + 0.1 * hh(x0, z0), j1 = 0.95 + 0.1 * hh(x1, z1);
+        const [x0, z0, c0, j0] = point(t0), [x1, z1, c1, j1] = point(t1);
         gbuf.q([x0, yb0, z0, u0 + uo, v0, k0 * c0 * j0], [x1, yb1, z1, u1 + uo, v0, k0 * c1 * j1], [x1, yt1, z1, u1 + uo, v1, k1 * c1 * j1], [x0, yt0, z0, u0 + uo, v1, k1 * c0 * j0], nx, 0, nz, lay, col);
       };
+      const band = (t0, t1, y0, y1, rows, layer, shade0, shade1, u0, u1) =>
+        strip(t0, t1, y0, y0, y1, y1, 0, rows, layer, shade0, shade1, u0, u1);
+      function topFloorBand(t0, t1, y0, floors, layer, u0, u1) {
+        const y = y0 + (yTop - y0) * (floors - 1) / floors;
+        band(t0, t1, y0, y, floors - 1, L[layer], 0.97, 0.945, u0, u1);
+        band(t0, t1, y, yTop, 1, layer === 'ost_up' ? L.ost_top : L.old_top, 0.945, 0.93, u0, u1);
+      }
       const foot0 = E.ga - 0.3, foot1 = E.gb - 0.3;
       let W = sp, bm = null;
       if (B.spec && B.spec.walls) {
@@ -485,7 +507,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       if ((kind === 'party' && !S.silo || len < 2.6 && !S.silo) && S.church && yTop - Math.min(foot0, foot1) > 12) {   // a church wall nobody fronts: pilastered nave wall with the cornice and the clerestory window at the top (it is what shows over the roofs round it)
         const yc = yTop - 6.4, lo = Math.min(foot0, foot1);
         strip(0, 1, foot0, foot1, yc, yc, 0, (yc - lo) / 6.4, L.ch_mid, 0.72, 0.97, 0, len / 5);
-        strip(0, 1, yc, yc, yTop, yTop, 0, 1, L.ch_top, 0.97, 0.93, 0, len / 5);
+        band(0, 1, yc, yTop, 1, L.ch_top, 0.97, 0.93, 0, len / 5);
       } else if (kind === 'party' && !S.silo || len < 2.6 && !S.silo) {
         strip(0, 1, foot0, foot1, yTop, yTop, 0, (yTop - Math.min(foot0, foot1)) / 4, B.stoneWall ? (B.old ? L.ost_wall : S.church ? L.ch_mid : L.ch_low) : B.old ? L.old_wall : L.blank_v, 0.72, 0.97, 0, len / 4);
       } else {
@@ -553,10 +575,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
             for (const h of hs.h) {
               col = h.col;
               const fhH = (yTop - yg) / h.nUp; let start = 1, y0 = yg;
-              if (hasNob) { strip(bt(h.i0), bt(h.i1), yg, yg, yg + fhH, yg + fhH, 0, 1, L[nobT], 0.94, 0.98, h.i0, h.i1); start = 2; y0 = yg + fhH; }
+              if (hasNob) { band(bt(h.i0), bt(h.i1), yg, yg + fhH, 1, L[nobT], 0.94, 0.98, h.i0, h.i1); start = 2; y0 = yg + fhH; }
               const nf = h.nUp - start + 1;
-              if ((upT === 'old_up' || upT === 'ost_up') && nf >= 2) { const yt = y0 + (yTop - y0) * (nf - 1) / nf; strip(bt(h.i0), bt(h.i1), y0, y0, yt, yt, 0, nf - 1, L[upT], 0.97, 0.945, h.i0, h.i1); strip(bt(h.i0), bt(h.i1), yt, yt, yTop, yTop, 0, 1, upT === 'ost_up' ? L.ost_top : L.old_top, 0.945, 0.93, h.i0, h.i1); }   // the top floor has its own, smaller windows
-              else if (nf >= 1) strip(bt(h.i0), bt(h.i1), y0, y0, yTop, yTop, 0, nf, L[upT], 0.97, 0.93, h.i0, h.i1);
+              if ((upT === 'old_up' || upT === 'ost_up') && nf >= 2) topFloorBand(bt(h.i0), bt(h.i1), y0, nf, upT, h.i0, h.i1);
+              else if (nf >= 1) band(bt(h.i0), bt(h.i1), y0, yTop, nf, L[upT], 0.97, 0.93, h.i0, h.i1);
             }
             col = B.col;
           } else if (S.church) {
@@ -564,31 +586,31 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
             let dB = -1; for (let i = 0, a = 0; i < runs.length; a += runs[i++].n) if (runs[i].lay === 'ch_door') { dB = a; break; }
             const wall = (b0, b1, rose) => {
               const t0 = b0 / nb, t1 = b1 / nb, yc = yg + fh * (nUp - 1);
-              if (rose && nUp >= 2) { strip(t0, t1, yg, yg, yg + fh, yg + fh, 0, 1, L.ch_rose, 0.95, 0.97, b0, b1); if (nUp >= 3) strip(t0, t1, yg + fh, yg + fh, yc, yc, 0, nUp - 2, L.ch_mid, 0.95, 0.97, b0, b1); }
-              else if (nUp >= 2) strip(t0, t1, yg, yg, yc, yc, 0, nUp - 1, L.ch_mid, 0.95, 0.97, b0, b1);
-              strip(t0, t1, yc, yc, yTop, yTop, 0, 1, L.ch_top, 0.97, 0.93, b0, b1);
+              if (rose && nUp >= 2) { band(t0, t1, yg, yg + fh, 1, L.ch_rose, 0.95, 0.97, b0, b1); if (nUp >= 3) band(t0, t1, yg + fh, yc, nUp - 2, L.ch_mid, 0.95, 0.97, b0, b1); }
+              else if (nUp >= 2) band(t0, t1, yg, yc, nUp - 1, L.ch_mid, 0.95, 0.97, b0, b1);
+              band(t0, t1, yc, yTop, 1, L.ch_top, 0.97, 0.93, b0, b1);
             };
             if (dB < 0) wall(0, nb, false); else { if (dB > 0) wall(0, dB, false); wall(dB, dB + 1, true); if (dB + 1 < nb) wall(dB + 1, nb, false); }
           } else {
             let start = 1, y0 = yg;
-            if (hasNob && W.bl && W.bl.nob) { for (let i = 0; i < nb; i++) strip(i / nb, (i + 1) / nb, yg, yg, yg + fh1, yg + fh1, 0, 1, L[W.bl.nob[(nb - 1 - i) % W.bl.nob.length]], 0.94, 0.98, 0, 1); start = 2; y0 = yg + fh1; }
-            else if (hasNob && kind === 'street') { strip(0, 1, yg, yg, yg + fh1, yg + fh1, 0, 1, L[nobT], 0.94, 0.98, 0, nb); start = 2; y0 = yg + fh1; }
+            if (hasNob && W.bl && W.bl.nob) { for (let i = 0; i < nb; i++) band(i / nb, (i + 1) / nb, yg, yg + fh1, 1, L[W.bl.nob[(nb - 1 - i) % W.bl.nob.length]], 0.94, 0.98, 0, 1); start = 2; y0 = yg + fh1; }
+            else if (hasNob && kind === 'street') { band(0, 1, yg, yg + fh1, 1, L[nobT], 0.94, 0.98, 0, nb); start = 2; y0 = yg + fh1; }
             const nf = nUp - start + 1;
-            if (B.old && (upT === 'old_up' || upT === 'ost_up') && nf >= 2) { const yt = y0 + (yTop - y0) * (nf - 1) / nf; strip(0, 1, y0, y0, yt, yt, 0, nf - 1, L[upT], 0.97, 0.945, 0, nb); strip(0, 1, yt, yt, yTop, yTop, 0, 1, upT === 'ost_up' ? L.ost_top : L.old_top, 0.945, 0.93, 0, nb); }   // the top floor has its own, smaller windows
+            if (B.old && (upT === 'old_up' || upT === 'ost_up') && nf >= 2) topFloorBand(0, 1, y0, nf, upT, 0, nb);
             else if (nf >= 1 && W.bl && W.bl.up) {   // a hand-drawn facade: a layer per bay, the top floor on its own when it has layers of its own
               const top = W.bl.top && nf >= 2, yt = top ? y0 + (yTop - y0) * (nf - 1) / nf : yTop, nfu = top ? nf - 1 : nf;
               for (let i = 0; i < nb; i++) {
-                strip(i / nb, (i + 1) / nb, y0, y0, yt, yt, 0, nfu, L[W.bl.up[(nb - 1 - i) % W.bl.up.length]], 0.97, top ? 0.945 : 0.93, 0, 1);
-                if (top) strip(i / nb, (i + 1) / nb, yt, yt, yTop, yTop, 0, 1, L[W.bl.top[(nb - 1 - i) % W.bl.top.length]], 0.945, 0.93, 0, 1);
+                band(i / nb, (i + 1) / nb, y0, yt, nfu, L[W.bl.up[(nb - 1 - i) % W.bl.up.length]], 0.97, top ? 0.945 : 0.93, 0, 1);
+                if (top) band(i / nb, (i + 1) / nb, yt, yTop, 1, L[W.bl.top[(nb - 1 - i) % W.bl.top.length]], 0.945, 0.93, 0, 1);
               }
             }
             else if (nf >= 1 && pcol) {   // one strip per run of bays with the same kind of window: balcony doors or plain windows
               for (let i = 0, j; i < nb; i = j) {
                 for (j = i; j < nb && pcol[j] === pcol[i]; j++);
-                strip(i / nb, j / nb, y0, y0, yTop, yTop, 0, nf, L[pcol[i] ? (B.brick ? 'pwbd' : 'pwd') : (B.brick ? 'pwbw' : 'pww')], 0.97, 0.93, i, j);
+                band(i / nb, j / nb, y0, yTop, nf, L[pcol[i] ? (B.brick ? 'pwbd' : 'pwd') : (B.brick ? 'pwbw' : 'pww')], 0.97, 0.93, i, j);
               }
             }
-            else if (nf >= 1) strip(0, 1, y0, y0, yTop, yTop, 0, nf, L[upT], 0.97, 0.93, 0, nb);
+            else if (nf >= 1) band(0, 1, y0, yTop, nf, L[upT], 0.97, 0.93, 0, nb);
           }
         }
         // balconies on street fronts (per-spec pattern, otherwise palazzi styles get the default pattern)
@@ -730,8 +752,8 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       // parapet around the terrace
       if (!pitched && parH > 0 && kind !== 'party' && len >= 1.5) {
         const t = 0.25, ext = len > 1 ? t : 0, sA = E.reflexA ? 0 : ext, sB = E.reflexB ? 0 : ext;
-        if (hs) { for (const h of hs.h) { col = h.col; strip(bt(h.i0), bt(h.i1), yTop, yTop, yTop + parH, yTop + parH, 0, parH / 4, L.blank, 0.9, 1, bt(h.i0) * len / 4, bt(h.i1) * len / 4); } col = B.col; }
-        else strip(0, 1, yTop, yTop, yTop + parH, yTop + parH, 0, parH / 4, L.blank, 0.9, 1, 0, len / 4);
+        if (hs) { for (const h of hs.h) { col = h.col; band(bt(h.i0), bt(h.i1), yTop, yTop + parH, parH / 4, L.blank, 0.9, 1, bt(h.i0) * len / 4, bt(h.i1) * len / 4); } col = B.col; }
+        else band(0, 1, yTop, yTop + parH, parH / 4, L.blank, 0.9, 1, 0, len / 4);
         const x0 = ax - ux * sA, z0 = az - uz * sA, x1 = bx + ux * sB, z1 = bz + uz * sB, ix0 = x0 - nx * t, iz0 = z0 - nz * t, ix1 = x1 - nx * t, iz1 = z1 - nz * t;
         gbuf.q([ix0, yTop, iz0, 0, 0, .85], [ix1, yTop, iz1, len / 4, 0, .85], [ix1, yTop + parH, iz1, len / 4, parH / 4, 1], [ix0, yTop + parH, iz0, 0, parH / 4, 1], -nx, 0, -nz, L.blank, col);
         gbuf.q([x0, yTop + parH, z0, 0, 0, 1], [x1, yTop + parH, z1, 1, 0, 1], [ix1, yTop + parH, iz1, 1, .2, 1], [ix0, yTop + parH, iz0, 0, .2, 1], 0, 1, 0, L.blank, B.stone);
