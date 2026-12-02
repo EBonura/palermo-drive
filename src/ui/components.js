@@ -557,23 +557,194 @@ export const UI = {
     return comp;
   },
 
-  // Indicators
+  // Indicators & HUD gauges (dirty-checked partial DOM updates; skipped when hidden)
   progress: (opts = {}) => {
-    const el = createEl('div', `pd-ui-progress ${opts.className || ''}`.trim(), opts.doc);
-    const bar = createEl('div', 'pd-ui-progress-bar', opts.doc);
-    el.appendChild(bar);
+    const mode = opts.orientation === 'vertical' ? 'vertical' : opts.mode || 'horizontal';
+    const el = createEl('div', `pd-ui-progress pd-ui-progress-${mode} ${opts.className || ''}`.trim(), opts.doc);
+    const min = opts.min ?? 0;
+    const max = opts.max ?? 100;
+    const unit = opts.unit ?? '%';
+    const thresholds = opts.thresholds || null; // e.g. [{ upTo: 25, color: 'var(--pd-ui-danger)' }, { upTo: 60, color: 'var(--pd-ui-warning)' }]
+    const doc = opts.doc;
+    let bar = null, arc = null, segs = null, labelEl = null;
+
+    if (mode === 'circular') {
+      const r = 18, c = 2 * Math.PI * r;
+      el.innerHTML = `<svg viewBox="0 0 44 44" class="pd-ui-ring"><circle cx="22" cy="22" r="${r}" class="pd-ui-ring-bg"/><circle cx="22" cy="22" r="${r}" class="pd-ui-ring-fg" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${c.toFixed(2)}"/></svg>`;
+      arc = el.querySelector('.pd-ui-ring-fg');
+      arc._c = c;
+    } else if (mode === 'segmented') {
+      const count = Math.max(2, opts.segments ?? 10);
+      segs = [];
+      for (let i = 0; i < count; i++) {
+        const s = createEl('span', 'pd-ui-seg', doc);
+        el.appendChild(s);
+        segs.push(s);
+      }
+    } else {
+      bar = createEl('div', 'pd-ui-progress-bar', doc);
+      el.appendChild(bar);
+    }
+    if (opts.showValue) {
+      labelEl = createEl('span', 'pd-ui-progress-val', doc);
+      el.appendChild(labelEl);
+    }
+
     const comp = new Component(el, opts);
-    comp.setValue = function (val) {
-      const pct = Math.max(0, Math.min(100, Number(val) || 0));
-      this._value = pct;
-      if (bar.style) bar.style.width = `${pct}%`;
+    let lastPct = -1, lastText = '', lastColor = '';
+    comp.setValue = function (val, force = false) {
+      const num = Number(val) || 0;
+      const ratio = max > min ? Math.max(0, Math.min(1, (num - min) / (max - min))) : 0;
+      const pct = Math.round(ratio * 1000) / 10;
+      this._value = num;
+      if (!force && el.hidden) return this;
+      if (force || pct !== lastPct) {
+        lastPct = pct;
+        if (arc) {
+          arc.style.strokeDashoffset = String((arc._c * (1 - ratio)).toFixed(2));
+        } else if (segs) {
+          const lit = Math.round(ratio * segs.length);
+          for (let i = 0; i < segs.length; i++) segs[i].classList.toggle('is-on', i < lit);
+        } else if (bar) {
+          if (mode === 'vertical') bar.style.height = `${pct}%`;
+          else bar.style.width = `${pct}%`;
+        }
+      }
+      if (thresholds) {
+        let color = opts.color || '';
+        for (const t of thresholds) {
+          if (num <= t.upTo) { color = t.color; break; }
+        }
+        if (color !== lastColor) {
+          lastColor = color;
+          el.style.setProperty('--pd-meter-color', color || 'var(--pd-ui-accent)');
+        }
+      }
+      if (labelEl) {
+        const nextText = opts.format ? opts.format(num, pct) : `${Math.round(num)}${unit}`;
+        if (nextText !== lastText) {
+          lastText = nextText;
+          labelEl.textContent = nextText;
+        }
+      }
       return this;
     };
-    comp.setValue(opts.value ?? 0);
+    comp.setValue(opts.value ?? min, true);
     return comp;
   },
-  timer: (opts = {}) => makeTextComponent('span', 'pd-ui-timer', { ...opts, text: opts.text ?? '00:00' }),
+  timer: (opts = {}) => {
+    const comp = makeTextComponent('span', 'pd-ui-timer', { ...opts, text: opts.text ?? '00:00' });
+    let lastFormatted = comp.element.textContent;
+    comp.setSeconds = function (sec) {
+      const s = Math.max(0, Math.floor(Number(sec) || 0));
+      const m = String(Math.floor(s / 60)).padStart(2, '0');
+      const r = String(s % 60).padStart(2, '0');
+      const next = `${m}:${r}`;
+      if (next !== lastFormatted) {
+        lastFormatted = next;
+        this.setText(next);
+      }
+      return this;
+    };
+    return comp;
+  },
   badge: (textOrOpts, opts) => makeTextComponent('span', 'pd-ui-badge', textOrOpts, opts),
+  statusIndicator: (opts = {}) => {
+    const el = createEl('span', `pd-ui-status ${opts.className || ''}`.trim(), opts.doc);
+    const dot = createEl('span', 'pd-ui-status-dot', opts.doc);
+    const lbl = createEl('span', 'pd-ui-status-label', opts.doc);
+    lbl.textContent = opts.text ?? '';
+    el.append(dot, lbl);
+    const comp = new Component(el, opts);
+    comp.textElement = lbl;
+    if (opts.state) comp.setState(opts.state);
+    return comp;
+  },
+  gauge: (opts = {}) => UI.progress({ mode: 'circular', showValue: true, unit: '', ...opts, className: `pd-ui-gauge ${opts.className || ''}`.trim() }),
+  tachometer: (opts = {}) => UI.gauge({ min: 0, max: 8000, unit: ' RPM', ...opts, className: `pd-ui-tach ${opts.className || ''}`.trim() }),
+  speedometer: (opts = {}) => UI.gauge({ min: 0, max: 180, unit: ' km/h', ...opts, className: `pd-ui-speedo ${opts.className || ''}`.trim() }),
+  fuelGauge: (opts = {}) => UI.progress({
+    mode: 'segmented', segments: 8, showValue: true, unit: '%',
+    thresholds: [{ upTo: 20, color: 'var(--pd-ui-danger)' }, { upTo: 40, color: 'var(--pd-ui-warning)' }],
+    ...opts, className: `pd-ui-fuel ${opts.className || ''}`.trim(),
+  }),
+  nitroGauge: (opts = {}) => UI.progress({ mode: 'horizontal', showValue: true, unit: '%', ...opts, className: `pd-ui-nitro ${opts.className || ''}`.trim() }),
+  healthBar: (opts = {}) => UI.progress({
+    mode: 'horizontal', showValue: true, unit: ' HP',
+    thresholds: [{ upTo: 25, color: 'var(--pd-ui-danger)' }, { upTo: 55, color: 'var(--pd-ui-warning)' }],
+    ...opts, className: `pd-ui-health ${opts.className || ''}`.trim(),
+  }),
+  missionIndicator: (opts = {}) => {
+    const comp = makeContainer('div', `pd-ui-mission ${opts.className || ''}`.trim(), { layout: 'row', gap: 8, align: 'center', ...opts });
+    const title = UI.text(opts.title ?? '', { doc: opts.doc, className: 'pd-ui-mission-title' });
+    const status = UI.badge(opts.status ?? '', { doc: opts.doc });
+    comp.add(title, status);
+    comp.titleComponent = title;
+    comp.statusComponent = status;
+    comp.setMission = (nextTitle, nextStatus) => {
+      if (nextTitle !== undefined) title.setText(nextTitle);
+      if (nextStatus !== undefined) status.setText(nextStatus);
+      return comp;
+    };
+    return comp;
+  },
+  buttonGroup: (opts = {}) => makeContainer('div', `pd-ui-btngroup ${opts.className || ''}`.trim(), { layout: 'row', gap: 6, ...opts }),
+  section: (opts = {}) => makeContainer('section', `pd-ui-section ${opts.className || ''}`.trim(), { layout: 'column', gap: 10, ...opts }),
+  navBar: (opts = {}) => makeContainer('nav', `pd-ui-navbar ${opts.className || ''}`.trim(), { layout: 'row', gap: 10, align: 'center', ...opts }),
+  toolbar: (opts = {}) => makeContainer('div', `pd-ui-toolbar ${opts.className || ''}`.trim(), { layout: 'row', gap: 8, align: 'center', ...opts }),
+  popup: (opts = {}) => {
+    const comp = makeContainer('div', `pd-ui-popup ${opts.className || ''}`.trim(), { preset: 'elevated', ...opts });
+    if (opts.text) comp.add(UI.text(opts.text, { doc: opts.doc }));
+    return comp;
+  },
+  dropdown: (opts = {}) => {
+    const comp = makeContainer('div', `pd-ui-dropdown ${opts.className || ''}`.trim(), opts);
+    const trigger = UI.button({ text: opts.text ?? 'Menu', doc: opts.doc, onClick: () => menu.setVisible(!menu.isVisible()) });
+    const menu = makeContainer('div', 'pd-ui-dropdown-menu', { doc: opts.doc, visible: false, preset: 'elevated' });
+    for (const item of opts.items || []) {
+      menu.add(UI.button({
+        text: item.label ?? String(item),
+        variant: 'ghost',
+        doc: opts.doc,
+        onClick: () => { menu.hide(); item.onClick?.(item); opts.onSelect?.(item); },
+      }));
+    }
+    comp.add(trigger, menu);
+    comp.trigger = trigger;
+    comp.menu = menu;
+    return comp;
+  },
+  radialMenu: (opts = {}) => {
+    const comp = makeContainer('div', `pd-ui-radial ${opts.className || ''}`.trim(), { shape: 'circle', ...opts });
+    const items = opts.items || [];
+    const radius = opts.radiusPx ?? 72;
+    items.forEach((item, idx) => {
+      const angle = (idx / Math.max(1, items.length)) * Math.PI * 2 - Math.PI / 2;
+      const btn = UI.button({
+        text: item.label ?? String(item),
+        shape: 'pill',
+        doc: opts.doc,
+        className: 'pd-ui-radial-item',
+        onClick: () => { item.onClick?.(item); opts.onSelect?.(item, idx); },
+      });
+      btn.element.style.transform = `translate(${Math.round(Math.cos(angle) * radius)}px, ${Math.round(Math.sin(angle) * radius)}px)`;
+      comp.add(btn);
+    });
+    return comp;
+  },
+  fromConfig: (config, doc = null) => {
+    if (!config || typeof config !== 'object') return null;
+    const { type = 'panel', children, ...rest } = config;
+    const factory = typeof UI[type] === 'function' ? UI[type] : UI.panel;
+    const comp = factory({ ...rest, doc });
+    if (Array.isArray(children)) {
+      for (const child of children) {
+        const built = child instanceof Component ? child : UI.fromConfig(child, doc);
+        if (built) comp.add(built);
+      }
+    }
+    return comp;
+  },
   meter: (opts = {}) => UI.progress({ ...opts, className: `pd-ui-meter ${opts.className || ''}`.trim() }),
   currency: (valueOrOpts, opts = {}) => {
     const o = normalizeValueOpts(valueOrOpts, opts);
