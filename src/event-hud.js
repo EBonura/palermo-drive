@@ -5,7 +5,6 @@
 import { randomBetween } from './rng.js';
 import * as THREE from 'three';
 import { vp } from './viewport.js';
-import { esc } from './esc.js';
 import { zone } from './hud.js';
 import { sfx } from './sfx.js';   // the sounds of the lines, the countdown and the result card
 import { createElement, setText, setStyle } from './ui/components.js';
@@ -50,14 +49,27 @@ export function createEventHud({ camera, car, groundY }) {
   }
 
   const LINE_MS = 1900, LINE_MIN = 900, lineQ = [];
+  const textWithSub = element => {
+    const text = document.createTextNode(''), sub = createElement('small'); element.appendChild(text);
+    return (value, subtitle) => {
+      setText(text, String(value));
+      if (subtitle) { setText(sub, String(subtitle)); if (!sub.parentNode) element.appendChild(sub); } else sub.remove();
+    };
+  };
+  const toast = createElement('div', 'ev-toast'), toastBody = createElement('span'), setToast = textWithSub(toastBody), setCount = textWithSub(count);
+  toast.appendChild(toastBody);
   let live = null, lineTimer = 0;
   function showLine(text, sub, neg, ms) {   // ms: how long, for a line with a sentence in it (src/online/online.js); the usual is LINE_MS
     sfx(neg ? 'warn' : 'toast');
-    toasts.innerHTML = `<div class="ev-toast${neg ? ' neg' : ''}"${ms ? ` style="animation-duration:${ms | 0}ms"` : ''}><span>${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></div>`;
+    const duration = ms | 0;
+    toast.classList.toggle('neg', !!neg); toast.style.animationDuration = ms && duration >= 0 ? `${duration}ms` : '';
+    setToast(text, sub);
+    if (toast.parentNode !== toasts) toasts.appendChild(toast);
+    else for (const animation of toast.getAnimations()) { animation.currentTime = 0; animation.play(); }
     live = { text, t: performance.now() };
     clearTimeout(lineTimer); lineTimer = setTimeout(nextLine, ms || LINE_MS);
   }
-  function nextLine() { const m = lineQ.shift(); if (m) showLine(m.text, m.sub, m.neg, m.ms); else { live = null; toasts.innerHTML = ''; } }
+  function nextLine() { const m = lineQ.shift(); if (m) showLine(m.text, m.sub, m.neg, m.ms); else { live = null; toast.remove(); } }
 
   addEventListener('pd-toast', e => { const d = e.detail || {}; api.toast(d.text, d.sub, d.neg, d.ms); });   // other modules (src/danger.js) show a toast without owning the HUD
 
@@ -84,7 +96,7 @@ export function createEventHud({ camera, car, groundY }) {
     leash(on, big, sub) { if (!on) { if (leashOn) { leashOn = false; leashEl.classList.remove('on'); } return; } if (leashB.textContent !== big) leashB.textContent = big; if (leashS.textContent !== sub) leashS.textContent = sub; if (!leashOn) { leashOn = true; leashEl.classList.add('on'); } },
     hide() { show(false); setEdge(false); target = null; cache = ''; },
     clear() { show(false); if (leashOn) { leashOn = false; leashEl.classList.remove('on'); } setEdge(false); target = null; cache = ''; result.classList.remove('on'); count.classList.remove('on'); resultT = 0; },   // the queue of lines runs out by itself
-    count(big, sub) { sfx(/^\d+$/.test(big) ? 'count' : 'go'); count.innerHTML = `${esc(big)}${sub ? `<small>${esc(sub)}</small>` : ''}`; count.classList.remove('on'); void count.offsetWidth; count.classList.add('on'); countT = 1.1; },
+    count(big, sub) { sfx(/^\d+$/.test(big) ? 'count' : 'go'); setCount(big, sub); count.classList.remove('on'); void count.offsetWidth; count.classList.add('on'); countT = 1.1; },
     // one line at a time: a warning (neg) goes to the front of the queue, the queue keeps the newest three, the same line again just restarts, and a waiting line cuts the one on screen short
     toast(text, sub, neg, ms) {
       if (live && live.text === text) { showLine(text, sub, neg, ms); return; }
