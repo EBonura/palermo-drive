@@ -13,12 +13,15 @@ The Inspector rendered `parked-panda` and `player-rig-tascia`. The gallery loade
 - `gallery-traffic-suv.png`
 - `gallery-traffic-suv-after.png` (after the windshield pillar alignment change)
 - `gallery-traffic-suv-final.png` (after the subsequent door window alignment change)
+- `traffic-panel-suv.png` (isolated instanced shader test, white body with a forced red front-left door)
 
 These are temporary local artifacts, not checked-in screenshots. In the initial traffic capture the Compact SUV windshield pillars appeared disconnected from the windshield and roof, and its body remained boxy. The Panda remains blocky. The gallery reported 716 triangles for the Panda and 6,724 for the Compact SUV; these counts do not measure scene performance.
 
 A subsequent fresh browser session captured `gallery-traffic-suv-after.png` after the pillar alignment change, with no page or console errors. In that 3/4 view the pillars now follow the windshield edges and meet the roof. The near-side window appears as a dark panel protruding forward beyond the frame, and the silhouette remains boxy. Other camera angles and the other five families were not rechecked after that change.
 
 A third fresh session captured `gallery-traffic-suv-final.png` after the door window change. In the same 3/4 view the near-side window now follows the frame, with the earlier protruding panel no longer visible. The model remains boxy. The gallery reported 6,704 triangles and no page or console errors. This check alone does not establish that the panes align in other views or during door animation.
+
+An isolated browser rendering of a Compact SUV InstancedMesh with a forced red front-left door produced `traffic-panel-suv.png`: the selected door was red and the rest of the body remained white, with no console or page errors. The moving traffic pool now writes a per-instance override for the six parametric car families; the shader represents at most one override per instance. Legacy moving models and parked batches do not use this path. This synthetic scene does not prove a naturally generated rare panel is visible through the game's traffic entry point, or verify other panel slots visually.
 
 This was a static gallery/Inspector check, not a gameplay test. It does not verify parking placement, moving vehicles, steering, decals, rider posture, camera-motion flicker, performance, or every model. The traffic gallery shows the instanced base geometry; separate police decals, bus destination signs and other overlays are not represented there. No visual result should be inferred for models or views not listed above.
 

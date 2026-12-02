@@ -12,6 +12,27 @@ function deepFreeze(value) {
 
 export const APPEARANCE_DATA = deepFreeze(rawAppearanceData);
 
+// Slot zero means no replacement; these values are shared by the traffic baker
+// and the per-instance shader attribute. Only one replacement is generated.
+export const TRAFFIC_PANEL_SLOTS = Object.freeze({
+  frontLeftDoor: 1, frontRightDoor: 2, hood: 3, trunk: 4,
+  frontBumper: 5, rearBumper: 6, leftMirror: 7, rightMirror: 8,
+});
+
+/** Write the first supported panel override as linear RGB and slot, or zero. */
+export function writeTrafficPanelOverride(appearance, array, offset = 0) {
+  array.fill(0, offset, offset + 4);
+  for (const [component, value] of Object.entries(appearance?.componentColors || {})) {
+    const slot = TRAFFIC_PANEL_SLOTS[component];
+    const color = resolveColorHex(value);
+    if (!slot || !color) continue;
+    const c = new THREE.Color(color);
+    array[offset] = c.r; array[offset + 1] = c.g; array[offset + 2] = c.b; array[offset + 3] = slot;
+    return slot;
+  }
+  return 0;
+}
+
 const DEFAULT_PLATES = Object.freeze([
   'pigghia stu nummari i targa',
   '800A',

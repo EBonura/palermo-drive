@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TRAFFIC_PANEL_SLOTS } from './appearance-engine.js';
 import { createMaterialRegistry } from '../texture-engine.js';
 import rawVehicleData from '../../assets/vehicles/vehicle-families.json' with { type: 'json' };
 
@@ -1174,6 +1175,7 @@ export function buildParametricTrafficGeometry(familyId) {
     const colors = [];
     const tints = [];
     const wheelPivots = [];
+    const panelSlots = [];
 
     const tmpPos = new THREE.Vector3();
     const tmpNorm = new THREE.Vector3();
@@ -1204,6 +1206,12 @@ export function buildParametricTrafficGeometry(familyId) {
       }
 
       const tint = isTrafficPaintableMesh(obj, topGroupName) ? 1.0 : 0.0;
+      let panelSlot = tint ? (TRAFFIC_PANEL_SLOTS[topGroupName] || 0) : 0;
+      if (topGroupName === 'frontBumper' && obj.name === 'frontBumperMain') panelSlot = TRAFFIC_PANEL_SLOTS.frontBumper;
+      if (topGroupName === 'rearBumper' && obj.name === 'rearBumperMain') panelSlot = TRAFFIC_PANEL_SLOTS.rearBumper;
+      if (topGroupName === 'mirrors' && obj.material?.roughness < 0.5) {
+        panelSlot = obj.parent?.name === 'mirror_L' ? TRAFFIC_PANEL_SLOTS.leftMirror : TRAFFIC_PANEL_SLOTS.rightMirror;
+      }
       const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
       const col = tint > 0.5 ? null : (mat?.color || fallbackColor);
       const cr = col ? col.r : 1.0;
@@ -1228,6 +1236,7 @@ export function buildParametricTrafficGeometry(familyId) {
 
           colors.push(cr, cg, cb);
           tints.push(tint);
+          panelSlots.push(panelSlot);
           wheelPivots.push(pivotX, pivotY, pivotZ, pivotW);
         }
       } finally {
@@ -1242,6 +1251,7 @@ export function buildParametricTrafficGeometry(familyId) {
     merged.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
     merged.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     merged.setAttribute('tint', new THREE.Float32BufferAttribute(tints, 1));
+    merged.setAttribute('panelSlot', new THREE.Float32BufferAttribute(panelSlots, 1));
     merged.setAttribute('wheelPivot', new THREE.Float32BufferAttribute(wheelPivots, 4));
     merged.computeBoundingBox();
     merged.computeBoundingSphere();

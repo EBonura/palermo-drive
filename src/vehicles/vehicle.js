@@ -23,7 +23,7 @@ import { tickShared } from './vehicle-art.js';
 import { buildVehicleModel, buildLocalRig, repaint, geoKey } from './vehicle-models.js';
 import { buildTwoWheeler, getTwoWheelerDrivingProfile, getTwoWheelModel } from './two-wheel-builder.js';
 import { attachSeatSprite } from './driver.js';
-import { attachDecalToTarget, generateVehicleAppearance } from './appearance-engine.js';
+import { attachDecalToTarget, generateVehicleAppearance, writeTrafficPanelOverride } from './appearance-engine.js';
 import { createVehicleAudio } from './vehicle-audio.js';
 import { MOVING_PART_PROFILES, computeAckermannAngles, createMovingPartsController, createVehicleLightingController } from './moving-parts.js';
 import { resolveVehiclePartTarget } from '../interaction-engine.js';
@@ -174,10 +174,15 @@ export function createVehicle(env) {
   }
   function setStreetVisual(data) {
     if (!data?.geometry || !data.material) { clearStreetVisual(); return; }
-    const geometry = data.wheelRadius ? data.geometry.clone() : data.geometry;
+    const geometry = data.wheelRadius || data.geometry.attributes.panelSlot ? data.geometry.clone() : data.geometry;
     if (data.wheelRadius) {
       geometry.setAttribute('wheelSpin', new THREE.InstancedBufferAttribute(new Float32Array([data.wheelSpin || 0]), 1));
       geometry.setAttribute('wheelSteer', new THREE.InstancedBufferAttribute(new Float32Array([data.wheelSteer || 0]), 1));
+    }
+    if (geometry.attributes.panelSlot) {
+      const values = new Float32Array(4);
+      writeTrafficPanelOverride(data.appearance, values);
+      geometry.setAttribute('panelOverride', new THREE.InstancedBufferAttribute(values, 4));
     }
     clearStreetVisual();
     streetData = geometry === data.geometry ? data : { ...data, geometry };
@@ -1415,10 +1420,16 @@ export function createVehicle(env) {
     // so a later sync (or re-entry after walking) cannot restore the old garage car.
     previewing = false;
     stripped = false;
-    const nextAppearance = street?.appearance || generateVehicleAppearance({
+    let nextAppearance = street?.appearance || generateVehicleAppearance({
       vehicleId: street?.model || type,
       seed: street?.seed ?? `${street?.model || type}:${activeVehicleId}`,
+      family: street?.model || type,
     });
+    if (street?.color && !street.appearance) {
+      // Parked props currently render only their instance color. Do not invent
+      // unseen replacement panels when transferring one to the player.
+      nextAppearance = { ...nextAppearance, mainColor: `#${street.color.getHexString()}`, componentColors: {}, mismatchedPanel: null, decals: [] };
+    }
     garage.setVehicle(type);
     if (curLook.type !== type) mount(cleanLook({ type, livery: ALL_LIVERIES[type]?.[0]?.id, parts: {} }));
     applyStrip();

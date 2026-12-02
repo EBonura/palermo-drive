@@ -19,7 +19,18 @@ const {
   attachDecalToTarget,
   getDecalCacheSize,
   disposeDecalCache,
+  writeTrafficPanelOverride,
+  TRAFFIC_PANEL_SLOTS,
 } = await import('../../src/vehicles/appearance-engine.js');
+
+{
+  const data = new Float32Array(8).fill(1);
+  assert.equal(writeTrafficPanelOverride({ componentColors: { frontLeftDoor: '#ff0000' } }, data, 4), TRAFFIC_PANEL_SLOTS.frontLeftDoor);
+  assert.deepEqual(Array.from(data.slice(4)), [1, 0, 0, TRAFFIC_PANEL_SLOTS.frontLeftDoor]);
+  writeTrafficPanelOverride(null, data, 4);
+  assert.deepEqual(Array.from(data.slice(4)), [0, 0, 0, 0]);
+  assert.deepEqual(Array.from(data.slice(0, 4)), [1, 1, 1, 1]);
+}
 
 // 1. Schema & immutability checks
 const EXPECTED_COLORS = [

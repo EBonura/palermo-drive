@@ -483,10 +483,10 @@ let SHARED = null;   // the parked cars (src/props.js), the traffic, the carrett
 export function makeMaterial() {
   if (SHARE && SHARED) return SHARED;
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.25 });
-  m.defaultAttributeValues = { wheelPivot: [-1, -1, 0, 0], wheelSpin: [0], wheelSteer: [0] };
+  m.defaultAttributeValues = { wheelPivot: [-1, -1, 0, 0], wheelSpin: [0], wheelSteer: [0], panelSlot: [0], panelOverride: [0, 0, 0, 0] };
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float tint;\nattribute vec4 wheelPivot;\nattribute float wheelSpin;\nattribute float wheelSteer;')
+      .replace('#include <common>', '#include <common>\nattribute float tint;\nattribute vec4 wheelPivot;\nattribute float wheelSpin;\nattribute float wheelSteer;\nattribute float panelSlot;\nattribute vec4 panelOverride;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         if (wheelPivot.x >= 0.0) {
           float cs = cos(wheelSpin), sn = sin(wheelSpin);
@@ -511,9 +511,9 @@ export function makeMaterial() {
         }`)
       .replace('#include <color_vertex>',
         // vColor became a vec4 in r180: initialise it as one when this three.js has the vec4 chunk
-        `${V4 ? 'vColor = vec4(1.0);' : 'vColor = vec3(1.0);'}\n#ifdef USE_COLOR\nvColor.rgb *= color.rgb;\n#endif\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb *= mix(vec3(1.0), instanceColor.xyz, tint);\n#endif`);
+        `${V4 ? 'vColor = vec4(1.0);' : 'vColor = vec3(1.0);'}\n#ifdef USE_COLOR\nvColor.rgb *= color.rgb;\n#endif\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb *= mix(vec3(1.0), instanceColor.xyz, tint);\n#endif\nif (panelSlot > 0.5 && abs(panelSlot - panelOverride.w) < 0.25) vColor.rgb = panelOverride.rgb;`);
   };
-  m.customProgramCacheKey = () => 'traffic-tint-wheel-spin-v1';
+  m.customProgramCacheKey = () => 'traffic-tint-wheel-spin-panel-v2';
   if (SHARE) SHARED = m;
   return m;
 }

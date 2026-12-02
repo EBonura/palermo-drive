@@ -20,7 +20,7 @@ import { parked } from './props.js';   // the cars parked along the kerbs: obsta
 import { footBlocksVehicleStep, FOOT_RADIUS } from './foot-collisions.js';
 import { resolveParkedContact } from './vehicles/vehicle-contact.js';
 import { advanceWheelSpin } from './vehicles/wheel-motion.js';
-import { generateVehicleAppearance } from './vehicles/appearance-engine.js';
+import { generateVehicleAppearance, writeTrafficPanelOverride } from './vehicles/appearance-engine.js';
 import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from './vehicles/parametric-vehicles.js';
 import { createGraph, CLASS } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
@@ -242,6 +242,10 @@ export function createTraffic(env) {
   }
   const CAP = MAXV + 16, MESH = {};
   for (const name of Object.keys(MODELS)) {
+    if (MODELS[name].attributes.panelSlot) {
+      const values = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4);
+      values.setUsage(THREE.DynamicDrawUsage); MODELS[name].setAttribute('panelOverride', values);
+    }
     if (WHEEL_ANIM_MODELS[name]) {
       for (const attribute of ['wheelSpin', 'wheelSteer']) {
         const values = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1);
@@ -1213,7 +1217,11 @@ export function createTraffic(env) {
       }
       if (v.name === 'bus') SIGN_ROW.array[n] = v.plan ? v.plan.row : v.row || 0;
       const O = m.userData.owner || (m.userData.owner = new Int32Array(CAP));   // (a colour only goes to the GPU when another vehicle takes the slot)
-      if (O[n] !== v.id) { O[n] = v.id; const C = m.instanceColor.array; C[n * 3] = v.col.r; C[n * 3 + 1] = v.col.g; C[n * 3 + 2] = v.col.b; m.instanceColor.needsUpdate = true; }
+      if (O[n] !== v.id) {
+        O[n] = v.id; const C = m.instanceColor.array; C[n * 3] = v.col.r; C[n * 3 + 1] = v.col.g; C[n * 3 + 2] = v.col.b; m.instanceColor.needsUpdate = true;
+        const panel = m.geometry.attributes.panelOverride;
+        if (panel) { writeTrafficPanelOverride(v.appearance, panel.array, n * 4); panel.needsUpdate = true; }
+      }
     }
     for (const k in MESH) {
       const m = MESH[k]; if (!m.count) continue;
