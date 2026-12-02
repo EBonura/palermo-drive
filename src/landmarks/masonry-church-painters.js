@@ -1,5 +1,33 @@
+import sideBayProfiles from '../../assets/facades/church-side-bays.json' with { type: 'json' };
 import { createFacadePainter } from '../architecture/facade-painter.js';
 import { PI, noiseDots, paintAshlar, streaks } from '../lmc-kit.js';
+
+export function churchSideBayPainter(id, openingId, metresHigh, seed) {
+  const { surface, grain, pilasters, cornice, weather, openings } = sideBayProfiles[id];
+  const { plinth, arches, fromTop, plinthBeforePilasters } = openings[openingId];
+  return (g, w, h) => {
+    const metresWide = 4.5;
+    const { R, arch } = createFacadePainter(g, w, h, metresWide, metresHigh);
+    if (surface.ashlar) {
+      const [course, block, base, joint, jointWidth, variation] = surface.ashlar;
+      paintAshlar(g, w, h, metresWide, metresHigh, course, block, base, joint, seed, jointWidth, variation);
+    } else {
+      g.fillStyle = surface.color;
+      g.fillRect(0, 0, w, h);
+    }
+    const [noiseArea, noiseSeedOffset, noiseColors] = grain;
+    noiseDots(g, w, h, w * h / noiseArea, 2, seed + noiseSeedOffset, noiseColors);
+    if (plinthBeforePilasters) R(0, 0, metresWide, ...plinth);
+    for (const [left, right, c] of pilasters) R(left, 0, right, metresHigh, c);
+    if (plinth && !plinthBeforePilasters) R(0, 0, metresWide, ...plinth);
+    const origin = fromTop ? metresHigh : 0;
+    for (const [base, top, width, c] of arches) arch(2.25, origin + base, origin + top, width, c);
+    R(0, metresHigh - 0.7, metresWide, metresHigh, cornice[0]);
+    R(0, metresHigh - 1.1, metresWide, metresHigh - 0.7, cornice[1]);
+    const [count, seedOffset, color] = weather;
+    streaks(g, w, h, count, seed + seedOffset, 0.1, 80, color);
+  };
+}
 
 // The painted bays and front atlases preserve the original command and seed order.
 function tools(g, w, h, FW, FH) {

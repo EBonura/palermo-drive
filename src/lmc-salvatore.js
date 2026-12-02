@@ -12,6 +12,8 @@
 // Not verified: the exact pilaster count at the front corners, the drum faces out of view and the roof behind the parapet (plain), the drum and lantern sizes (judged by eye from the photos), the number of lantern windows, the statues (omitted).
 import * as THREE from 'three';
 import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange } from './lmc-kit.js';
+import { createFacadePainter } from './architecture/facade-painter.js';
+import { churchSideBayPainter } from './landmarks/masonry-church-painters.js';
 import { FP } from './landmark-footprints.js';
 
 const SV = FP.osmW49750035;
@@ -21,10 +23,7 @@ const FW = 26.4, FH = 25.0, EAVE = 14.0, DZ = -17.0, DRX = 10.5, DRZ = 13.0, DRU
 const STONE = '#cfab72', DARKGLASS = '#262f3a', WHITE = '#eee8da';
 
 function paintFront(g, w, h) {   // 26.4 m wide, 24 m tall
-  const sx = w / FW, sy = h / FH, X = x => (x + FW / 2) * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const circ = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(X(x), Y(y), r * sx, 0, 2 * PI); g.fill(); };
+  const { X, Y, sx, sy, R, arch, circ } = createFacadePainter(g, w, h, FW, FH, { originX: -FW / 2 });
   const tri = (x0, x1, y0, ya, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(X(x0), Y(y0)); g.lineTo(X((x0 + x1) / 2), Y(ya)); g.lineTo(X(x1), Y(y0)); g.closePath(); g.fill(); };
   const shell = (x, y, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(X(x), Y(y), 0.6 * sx, 0.5 * sy, 0, PI, 0); g.fill(); R(x - 0.25, y - 0.7, x + 0.25, y - 0.1, c); };
   paintAshlar(g, w, h, FW, FH, 0.6, 1.4, '#cba66d', '#a38559', 4601, 1.0, 0.07);
@@ -67,17 +66,6 @@ function paintFront(g, w, h) {   // 26.4 m wide, 24 m tall
   streaks(g, w, h, 30, 4602, 0.1, 110, '60,50,40');
   const gb = g.createLinearGradient(0, Y(0), 0, Y(3)); gb.addColorStop(0, 'rgba(30,25,18,0.3)'); gb.addColorStop(1, 'rgba(30,25,18,0)'); g.fillStyle = gb; g.fillRect(0, Y(3), w, 3 * sy);
 }
-function paintWall(g, w, h) {   // a side bay: 4.5 m wide, EAVE m tall; a window under the cornice
-  const sx = w / 4.5, sy = h / EAVE, X = x => x * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  paintAshlar(g, w, h, 4.5, EAVE, 0.9, 2.4, '#e4ddc9', '#d9d1bb', 4611, 0.6, 0.03);
-  noiseDots(g, w, h, w * h / 120, 2, 4614, ['rgba(120,90,60,0.07)', 'rgba(255,250,235,0.06)']);
-  R(0, 0, 4.5, 1.1, '#c2b8a0'); R(0, 0, 0.45, EAVE, 'rgba(255,250,235,0.18)'); R(4.05, 0, 4.5, EAVE, 'rgba(60,45,30,0.14)');
-  arch(2.25, 8.4, 12.0, 1.5, '#ece4cf'); arch(2.25, 8.6, 11.8, 1.1, '#16120f'); arch(2.25, 8.6, 11.6, 0.9, DARKGLASS);
-  R(0, EAVE - 0.7, 4.5, EAVE, '#e9e1cc'); R(0, EAVE - 1.1, 4.5, EAVE - 0.7, 'rgba(40,30,18,0.3)');
-  streaks(g, w, h, 10, 4615, 0.1, 80, '55,48,40');
-}
 function paintDrum(g, w, h) {   // one facet of the twelve sided drum: 5.4 m wide, DRUM m tall: pilaster strips at the corners, an open arch with a balustrade, the entablature
   const sx = w / 5.4, sy = h / DRUM, X = x => x * sx, Y = y => h - y * sy;
   const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
@@ -96,7 +84,7 @@ function buildSalvatore() {
   const y0 = Math.min(groundY(...W(-12, 2)), groundY(...W(12, 2)), groundY(...W(0, 3)));
   const F = frame(O[0], y0, O[1], N[0], N[1]), at = (x, y, z) => mul(F, tr(x, y, z));
   defMat('svFront', 512, 512, [FW, FH], paintFront);
-  defMat('svWall', 128, 256, [4.5, EAVE], paintWall);
+  defMat('svWall', 128, 256, [4.5, EAVE], churchSideBayPainter('salvatore', 'body', EAVE, 4611));
   defMat('svDrum', 192, 128, [5.4, DRUM], paintDrum);
   begin(y0);
   // the body: the whole OSM footprint up to the eaves, a flat roof over it
