@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import * as THREE from '../build/node_modules/three/build/three.module.js';
 import { FENCE_PROFILE_ID, prepareFenceProfile, validateFenceProfile } from '../../src/fence-profile.js';
-import { entries } from '../../src/engine/assets/compiled.js';
+import { assetDefinition, entries } from '../../src/engine/assets/compiled.js';
 import { AssetRegistry } from '../../src/engine/assets/registry.js';
 import { assetValidators } from '../../src/engine/assets/validators.js';
 import { LAYER } from '../../src/wall-paint.js';
@@ -48,11 +48,11 @@ const wallMaterial = () => new THREE.MeshBasicMaterial();
 const dressWalls = list => list;
 const hooks = {};
 const build = new Function('THREE', 'Buf', 'Grow', 'buildFencePanels', 'groundY', 'hooks', 'sliceOver', 'wallTextureSteps',
-  'wallMaterial', 'LAYER', 'dressWalls', 'assetEntries', 'FENCE_PROFILE_ID', 'prepareFenceProfile', 'resamplePolyline',
+  'wallMaterial', 'LAYER', 'dressWalls', 'assetDefinition', 'FENCE_PROFILE_ID', 'prepareFenceProfile', 'resamplePolyline',
   read('src/fences.js').replace(/^import .*$/gm, '').replace(/^export /gm, '') +
   '\nreturn { initFences, buildFences, breakSpeed, fenceStats };');
 const runtime = build(THREE, Buf, Grow, buildFencePanels, groundY, hooks, () => false, wallTextureSteps,
-  wallMaterial, LAYER, dressWalls, entries, FENCE_PROFILE_ID, prepareFenceProfile, resamplePolyline);
+  wallMaterial, LAYER, dressWalls, assetDefinition, FENCE_PROFILE_ID, prepareFenceProfile, resamplePolyline);
 
 const segments = [];
 const wall = { addSeg: (_, segment) => segments.push(segment) };

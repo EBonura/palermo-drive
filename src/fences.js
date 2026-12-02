@@ -26,11 +26,11 @@ import { dressWalls } from './wall-looks.js';
 import { expresswayRails, isFastRoad } from './expressway.js';
 import { buildSigns } from './direction-signs.js';
 import { sfx } from './sfx.js';
-import { entries as assetEntries } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled.js';
 import { FENCE_PROFILE_ID, prepareFenceProfile } from './fence-profile.js';
 import { buildFencePanels } from './fence-panels.js';
 
-const profile = prepareFenceProfile(assetEntries.find(({ definition }) => definition.id === FENCE_PROFILE_ID)?.definition);
+const profile = prepareFenceProfile(assetDefinition(FENCE_PROFILE_ID));
 const { wallKinds: KIND, layers: LAYER_OF, dimensions, breakage } = profile;
 const { panelLength: PANEL, panelMinLength, panelSink, wallPieceLength, wallMinLength, wallDepth, retaining } = dimensions;
 const { panel: BREAK_SPEED, expressway: EX_BREAK, guard: GUARD_BREAK, loss: LOSS, tallWallAt } = breakage;

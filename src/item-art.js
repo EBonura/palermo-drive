@@ -2,7 +2,7 @@
 // Each mission keeps ownership of its own instanced mesh and disposes that geometry on exit.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { entries } from './engine/assets/compiled.js';
+import { assetDefinition, entries } from './engine/assets/compiled.js';
 import { paintGeometry } from './geometry/mesh-builder.js';
 
 const shapes = { box: THREE.BoxGeometry, cone: THREE.ConeGeometry, cylinder: THREE.CylinderGeometry,
@@ -81,8 +81,8 @@ export function buildCollectible({ parts, lift, scale, seed, palette, lit = true
 
 const prefix = 'collectible-';
 const deliveryId = prefix + 'delivery';
-const delivery = entries.find(({ definition }) => definition.id === deliveryId);
-export const deliveryParcel = palette => buildCollectible({ ...delivery.definition, palette }).deleteAttribute('normal');
+const delivery = assetDefinition(deliveryId);
+export const deliveryParcel = palette => buildCollectible({ ...delivery, palette }).deleteAttribute('normal');
 
 const collectibles = Object.fromEntries(entries.filter(({ definition }) => definition.category === 'collectible' && definition.id !== deliveryId)
   .map(({ definition }) => [definition.id.slice(prefix.length), () => buildCollectible(definition)]));

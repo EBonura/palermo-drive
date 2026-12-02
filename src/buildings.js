@@ -14,7 +14,7 @@ import PUB_ROUTES from '../assets/missions/pub-routes.json' with { type: 'json' 
 import { T, LAYERS, LID, GROUP_SPAN, GMAP, UPGRP, paintLayer, releaseLayerCanvases } from './atlas-layers.js';   // the painters of the wall atlas (they run in the work pool's workers too)
 import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
 import * as workPool from './work-pool.js';
-import { entries as assetEntries } from './engine/assets/compiled.js';
+import { assetDefinition } from './engine/assets/compiled.js';
 import { BUILDING_PROFILE_ID, prepareBuildingProfile } from './building-profile.js';
 import { BUILDING_PROFILES, resolveBuildingProfile } from './building-engine.js';
 import { buildingRoof } from './architecture/building-roofs.js';
@@ -213,7 +213,7 @@ const {
     surfaceColors: { canopyGlass: CANOPY_GLASS, flatRoof: ROOF_BASE_FLAT, tiledRoof: ROOF_BASE_TILE },
     roofProfile: { pitch: ROOF_PITCH, surfaces: ROOF_SURFACES, tint: ROOF_TINT },
   },
-} = prepareBuildingProfile(assetEntries.find(({ definition }) => definition.id === BUILDING_PROFILE_ID)?.definition, C);
+} = prepareBuildingProfile(assetDefinition(BUILDING_PROFILE_ID), C);
 const TPAL = new Map();   // the plaster palette of a town zone as colours, for the houses of a long street wall (oldHouses)
 
 // =====================================================================================
