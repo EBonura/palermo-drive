@@ -996,7 +996,7 @@ if (params.has('bench')) import('./diagnostics/bench.js').then(m => m.runBench({
 // ?rec: the stutter recorder (docs/PERF.md). Also a file of its own that only this link fetches. `rec` stays null without the parameter: the loop below then does what it always did.
 let rec = null;
 if (params.has('rec')) import('./diagnostics/rec.js').then(m => { rec = m.startRec({ game, renderer, camera, vehicle, world, perf, T, district: (x, z) => townAt(x, z) || areaAt(x, z) || 'Palermo', sys: { traffic, pedestrians, world, dayNight, clouds, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }); });
-// The loading screen waits for the painted 2D start map or everything the first 3D view can see (world.visiblePending() is 0 for two frames).
+// Wait for the opening screen: a drawn Garage, a painted start map, or the visible street tiles.
 // The flyover clock holds at 0 meanwhile (a moving camera
 // would bring new tiles into view), and world.hurry lets the streamer use most of each frame while the screen is covered. The wait is
 // capped so a slow phone still gets in.
@@ -1005,11 +1005,12 @@ let titleT0 = -1;
 // textures and buffers and links programs, so it is not stopped; a longer gap made the load slower), the rest of each frame goes to the streamer, and the props builders, which take their turn in a draw, get it in every frame (drawing
 // every frame instead built them no sooner). ?loaddraw=0 draws every frame, as before.
 const LOAD_DRAW_MS = params.has('loaddraw') ? +params.get('loaddraw') : 250; let loadingUp = true, loadDrawn = -1e9;
+let drawnGarage = null;
 if (world) world.hurry = 2;   // 2: the long build budget of the first loading screen (src/world.js cfg.loadMs)
-(function waitForCity(t0 = performance.now(), calm = 0) {
-  const ready = game.noRender ? game.isStartMapPainted() : !world || world.visiblePending() === 0;
+(function waitForOpeningView(t0 = performance.now(), calm = 0) {
+  const ready = game.garage ? drawnGarage === game.garage : game.noRender ? game.isStartMapPainted() : !world || world.visiblePending() === 0;
   calm = ready ? calm + 1 : 0;
-  if (calm < 2 && performance.now() - t0 < 25000) return requestAnimationFrame(() => waitForCity(t0, calm));
+  if (calm < 2 && performance.now() - t0 < 25000) return requestAnimationFrame(() => waitForOpeningView(t0, calm));
   if (world) world.hurry = false;
   const el = document.getElementById('loading');
   loadingUp = false;
@@ -1073,6 +1074,7 @@ function frame(now) {
     acc = 0; game.garage.frame(dt, now / 1000);
     clouds.noShadows?.();   // the vehicles' materials carry the clouds' shadows, and the Garage stands at the city's origin
     renderer.render(game.garage.scene, game.garage.camera);
+    if (loadingUp) drawnGarage = game.garage;
     return;
   }
   // the "turn your phone" prompt covers the screen in portrait: the game waits behind it (paused, with no menu opened) and goes on when the phone is turned
