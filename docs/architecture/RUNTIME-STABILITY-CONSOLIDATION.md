@@ -180,3 +180,11 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Geometry baseline**: added `buildings-geometry-golden.mjs`, capturing complete building mesh attribute/index hashes and style/triangle counts for real tiles `0_0` and `-5_-6`. Both hashes and counts match after consolidation. The canvas is stubbed, so this protects generated geometry and vertex data, not rendered facade pixels or texture appearance.
 - **Verification**: `buildings-geometry-golden.mjs`, `building-engine.mjs`, `building-profile.mjs`, and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped; optional lidar/DEM inputs unavailable. Production build passed to a temporary output directory: 1,436 files / 55,734.9 KB raw / 37,737.1 KB estimated gzip.
 - **Status**: `VERIFIED OFFLINE`; geometry parity is exact on one historic-centre and one peripheral tile. Next: use the new harness to audit repeated slab/bracket emission and extend fixtures if the additional modes are not represented.
+
+## Continuous Architecture Reengineering — Checkpoint 19
+
+- **Area**: mission reward aggregation. Replaced the `filter().reduce()` chain for per-item rewards with a single `reduce()` that includes only `collect-item` objectives. This keeps the same reward calculation while avoiding the intermediate filtered array.
+- **Code size**: `src/mission-engine.js` decreased by 2 lines and increased by 1 normalized UTF-8 byte versus the prior branch head; this is a small allocation reduction, not a meaningful source-size win.
+- **Verification**: `mission-engine.mjs` (lifecycle, multi-objective progression, timer precision, reward idempotency, job wiring, and cleanup), `architecture-gates.mjs` (364 runtime modules, 0 cycles), Python (88 passed, 1 skipped), and production build passed. Optional lidar/DEM inputs were unavailable. Build output: 1,436 files / 55,734.9 KB raw / 37,737.1 KB estimated gzip.
+- **Candidate review**: balcony slab emission was trialed against the geometry goldens and reverted because it increased `src/buildings.js` by 116 normalized bytes. Continue prioritizing larger source reductions and use the building geometry fixture for any later surface consolidation.
+- **Status**: `VERIFIED OFFLINE`; the reward path is covered by the mission-engine suite. No in-game performance profile was captured.

@@ -90,9 +90,7 @@ function computeFinalReward(mission) {
       total += Math.floor(mission.remainingTime * preset.timeBonusPerSecond);
     }
     if (Number.isFinite(preset.perItemReward) && preset.perItemReward > 0) {
-      const collected = mission.objectives
-        .filter(o => o.type === 'collect-item')
-        .reduce((sum, o) => sum + o.progress, 0);
+      const collected = mission.objectives.reduce((sum, objective) => sum + (objective.type === 'collect-item' ? objective.progress : 0), 0);
       total += collected * preset.perItemReward;
     }
   }
