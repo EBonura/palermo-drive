@@ -218,3 +218,10 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Code size**: `src/props.js` decreased by 1 line and 81 normalized UTF-8 bytes versus the prior branch head.
 - **Verification**: `props-lifecycle.mjs`, `props-spatial-context.mjs`, `mission-engine.mjs`, and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped. Production build: 1,436 files / 55,734.9 KB raw / 37,737.1 KB estimated gzip. Optional lidar/DEM inputs were unavailable.
 - **Status**: `VERIFIED OFFLINE`; this is direct dead-code removal with no runtime behavior change. Continue the architecture audit.
+
+## Continuous Architecture Reengineering — Checkpoint 24
+
+- **Area**: removed the uncalled `taken` closure from the real OSM furniture setup in `props.js`; repository search found no invocation.
+- **Code size**: `src/props.js` decreased by 1 line and 55 normalized UTF-8 bytes versus the prior branch head.
+- **Verification**: `props-lifecycle.mjs`, `props-spatial-context.mjs`, `mission-engine.mjs`, and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped. Production build: 1,436 files / 55,734.8 KB raw / 37,736.8 KB estimated gzip. Optional lidar/DEM inputs were unavailable.
+- **Status**: `VERIFIED OFFLINE`; direct dead-code removal, no runtime behavior change. Continue checking nearby generation helpers and their actual call sites.
