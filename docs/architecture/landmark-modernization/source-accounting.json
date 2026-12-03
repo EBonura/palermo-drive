@@ -1,0 +1,80 @@
+{
+  "scope": "Authored game rendering, compiler inputs and outputs, inspector tooling and tests changed by the three conversions.",
+  "revisions": {
+    "baseline": "72811c11c05984675d9902d7679746db2693df08",
+    "theatre": "11410fdae4d468a7e4c74924f8d003a38dd878a1",
+    "fountain": "a1afea0f1f1ebdc3a671234a72ae3636ecefccaf",
+    "integrated": {
+      "base": "a1afea0f1f1ebdc3a671234a72ae3636ecefccaf",
+      "commit": "d02396c14e5f8cf0a57e97149c801be7ce31f11e",
+      "change": "San Cataldo implementation and tests",
+      "accountedFileSetSha256": "bdb9900d165a816519c03eb7f6c3ea5e2cf005d1f96ba061b8700be1ccabd203"
+    }
+  },
+  "versionOrder": ["baseline","theatre","fountain","integrated"],
+  "units": ["physicalLines","javascriptSourceLines","utf8Bytes"],
+  "method": [
+    "Every file row contains four snapshots in versionOrder. A missing file has zero lines and bytes. Files use normalized LF endings. Physical lines include comments and blank lines inside the file. JavaScript SLOC counts lines containing an ECMAScript lexical token other than EOF. JSON has no JavaScript SLOC.",
+    "The integrated file-set digest hashes the sorted paths, a NUL delimiter, the LF-normalized UTF-8 contents and one final NUL per file. This identifies the measured San Cataldo tree independently of the subsequent report commit.",
+    "Authored game JavaScript sums the central renderer, shared rendering/streaming and fountain-family renderer. The latter is counted as specialist runtime code because only the fountain uses it. Schema validation runs through the asset compiler. The inspector, diagnostics, generated catalogs and source JSON have separate budgets.",
+    "Functions are counted from their declaration through the closing brace. The three historical builder bodies include inline painters or layout where present. Gross removal of those bodies overlaps file deltas and includes functionality retained in other forms. Dedicated painter bodies for Teatro and San Cataldo remain in the central renderer.",
+    "The compact baseline constructors table in candidate-baseline.json covers all twelve candidates. This ledger measures source deltas for the three migrated models; raw source bytes do not measure minified or transferred production bundle size."
+  ],
+  "sourceFiles": {
+    "centralGameRenderer": {"src/landmarks.js":[[2517,2156,217633],[2384,2039,205824],[2193,1873,185249],[2161,1847,182600]]},
+    "sharedGameRenderingAndStreaming": {
+      "src/landmarks/centro-parts.js": [[87,84,4609],[172,165,9374],[172,165,9374],[184,177,9761]],
+      "src/landmarks/rebuild-cache.js": [[0,0,0],[0,0,0],[79,70,3259],[79,70,3259]],
+      "src/world.js": [[2186,1958,150229],[2186,1958,150229],[2188,1960,150333],[2188,1960,150333]]
+    },
+    "fountainFamilyRenderer": {"src/landmarks/fountain-parts.js":[[0,0,0],[0,0,0],[191,175,15560],[191,175,15560]]},
+    "authoringValidation": {"src/landmarks/centro-schema.js":[[116,112,8324],[168,164,12656],[170,166,12786],[179,175,13369]],"src/landmarks/fountain-schema.js":[[0,0,0],[0,0,0],[79,77,6277],[79,77,6277]]},
+    "offlineCompiler": {"tools/build/assets.mjs":[[235,225,11084],[235,225,11078],[235,225,11078],[235,225,11078]]},
+    "inspectorTool": {"tools/asset-inspector-runtime.js":[[211,205,10756],[218,212,10906],[218,212,10906],[218,212,10906]]},
+    "authoredDefinitions": {
+      "assets/definitions/landmarks/teatro-massimo.json": [[0,null,0],[538,null,31865],[538,null,31865],[538,null,31865]],
+      "assets/definitions/landmarks/fontana-pretoria.json": [[0,null,0],[0,null,0],[377,null,25461],[377,null,25461]],
+      "assets/definitions/landmarks/san-cataldo.json": [[0,null,0],[0,null,0],[0,null,0],[636,null,16487]]
+    },
+    "generatedCatalogs": {
+      "src/engine/assets/compiled-street.js": [[220,219,436097],[221,220,458740],[222,221,479949],[223,222,487945]],
+      "src/engine/assets/compiled.js": [[271,270,29016],[272,271,29131],[273,272,29248],[274,273,29360]]
+    },
+    "testPrograms": {
+      "tools/tests/architecture-landmarks.mjs": [[300,284,16103],[351,334,19311],[400,383,22109],[455,434,25285]],
+      "tools/tests/landmark-registry.mjs": [[141,133,7905],[142,134,7960],[142,134,7960],[142,134,7960]],
+      "tools/tests/landmark-rebuild-cache.mjs": [[0,0,0],[0,0,0],[81,78,3863],[81,78,3863]]
+    },
+    "testFixtures": {"tools/tests/fixtures/teatro-massimo-modernization.json":[[0,null,0],[10,null,559],[10,null,559],[10,null,559]]}
+  },
+  "categoryTotals": {
+    "centralGameRenderer": [[2517,2156,217633],[2384,2039,205824],[2193,1873,185249],[2161,1847,182600]],
+    "sharedGameRenderingAndStreaming": [[2273,2042,154838],[2358,2123,159603],[2439,2195,162966],[2451,2207,163353]],
+    "fountainFamilyRenderer": [[0,0,0],[0,0,0],[191,175,15560],[191,175,15560]],
+    "authoringValidation": [[116,112,8324],[168,164,12656],[249,243,19063],[258,252,19646]],
+    "offlineCompiler": [[235,225,11084],[235,225,11078],[235,225,11078],[235,225,11078]],
+    "inspectorTool": [[211,205,10756],[218,212,10906],[218,212,10906],[218,212,10906]],
+    "authoredDefinitions": [[0,null,0],[538,null,31865],[915,null,57326],[1551,null,73813]],
+    "generatedCatalogs": [[491,489,465113],[493,491,487871],[495,493,509197],[497,495,517305]],
+    "testPrograms": [[441,417,24008],[493,468,27271],[623,595,33932],[678,646,37108]],
+    "testFixtures": [[0,null,0],[10,null,559],[10,null,559],[10,null,559]]
+  },
+  "authoredGameJavaScript": {
+    "snapshots": [[4790,4198,372471],[4742,4162,365427],[4823,4243,363775],[4803,4229,361513]],
+    "stageDeltas": [[-48,-36,-7044],[81,81,-1652],[-20,-14,-2262]],
+    "totalDelta": [13,31,-10958]
+  },
+  "namedBuilderAndPainterBodies": {
+    "buildTeatro": [[116,109,9316],null,null,null],
+    "buildPretoria": [[230,204,22677],[230,204,22677],null,null],
+    "buildSanCataldo": [[33,31,2496],[33,31,2496],[33,31,2496],null],
+    "prepareFountainMaterials": [null,null,[26,22,2716],[26,22,2716]],
+    "pretoriaCentre": [[10,10,505],[10,10,505],null,null],
+    "paintTeBay": [[21,21,1940],[21,21,1940],[21,21,1940],[21,21,1940]],
+    "paintTeDome": [[9,9,660],[9,9,660],[9,9,660],[9,9,660]],
+    "paintTeInscr": [[7,7,579],[7,7,579],[7,7,579],[7,7,579]],
+    "paintScBay": [[16,16,1678],[16,16,1678],[16,16,1678],[16,16,1678]]
+  },
+  "offlineGeometryGeneratorBytesAdded": 0,
+  "shippedLandmarkBinaryAssetBytesAdded": 0
+}
