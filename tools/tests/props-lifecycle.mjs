@@ -145,4 +145,25 @@ function tileFingerprint(scene) {
   assert.equal(tileFingerprint(scene), '3f2b8c1813c69f4d4a8f384bf0cd3893006d6bc7d8c65cdb40809cce5f7cadfc', 'Dense mapped-lamp tile output must remain deterministic');
 }
 
+// 4. Reattaching the streamer must unsubscribe old events and cancel its tile jobs.
+{
+  const scene = new THREE.Scene();
+  const api = buildProps({ scene, raisedMask: () => false, CURB: 0.14 });
+  const baseChildren = scene.children.length;
+  let oldListener, newListener;
+  const oldWorld = { onTile(fn) { oldListener = fn; return () => { oldListener = null; }; }, parkingSurfaceAt: () => false, tiles: new Map() };
+  const newWorld = { onTile(fn) { newListener = fn; return () => { newListener = null; }; }, parkingSurfaceAt: () => false, tiles: new Map() };
+  api.attachWorld(oldWorld);
+  oldListener('full', tileObj);
+  assert.equal(api.tileStats.queued(), 1);
+  api.attachWorld(newWorld);
+  assert.equal(oldListener, null, 'Replaced streamer must be unsubscribed');
+  assert.equal(api.tileStats.queued(), 0, 'Replaced streamer jobs must be canceled');
+  assert.equal(scene.children.length, baseChildren, 'Canceled streamer groups must be removed');
+  api.attachWorld(newWorld);
+  assert.equal(api.tileStats.queued(), 0, 'Attaching the same streamer must be idempotent');
+  newListener('full', tileObj);
+  assert.equal(api.tileStats.queued(), 1, 'Current streamer events must still be handled');
+}
+
 console.log('props-lifecycle: cancellation, reload determinism, and dense-tile output budgets verified.');

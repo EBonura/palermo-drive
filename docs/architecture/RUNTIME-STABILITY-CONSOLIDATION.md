@@ -331,3 +331,11 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Verification**: `signage-parking.mjs` directly checks the shared projection and scratch-buffer contract plus mapped/inferred bay behavior; `props-lifecycle.mjs` confirms central and dense generated tile fingerprints; `props-spatial-context.mjs` and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,734.9 KB raw / 37,736.7 KB estimated gzip.
 - **Measurement limit**: three `props-lifecycle.mjs` runs measured a 1,215.4 ms baseline median and a 1,216.3 ms candidate median; this harness does not resolve a performance change. No performance gain is claimed.
 - **Status**: `VERIFIED OFFLINE`; full deterministic prop output remains on its existing fingerprints.
+
+## Continuous Architecture Reengineering — Checkpoint 39
+
+- **Area**: deterministic props/world-streamer lifecycle in `src/props.js`. `attachWorld()` now retains the existing `world.onTile()` unsubscribe callback. Replacing a streamer unsubscribes its event handler and drops all props jobs and batches owned by the previous streamer; attaching the same streamer again is idempotent.
+- **Code size**: one runtime module changed by 5 net lines; the lifecycle test gained 21 lines. Runtime module count is unchanged. This adds explicit teardown state but closes the existing subscription/job leak on streamer replacement.
+- **Verification**: `props-lifecycle.mjs` passed existing cancellation, reload fingerprints and dense tile golden plus new reattach/unsubscribe/cancel/idempotence checks. `architecture-gates.mjs` verified 364 runtime modules, 0 cycles. `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.0 KB raw / ~37,736.8 KB gzip.
+- **Limits**: no runtime frame-time benefit was measured or claimed; normal application startup attaches once, so the repair targets teardown/restart robustness.
+- **Status**: **VERIFIED OFFLINE**; deterministic prop output remains on its existing fingerprints.

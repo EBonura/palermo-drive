@@ -1918,7 +1918,7 @@ const MARKET_OR_POOR = new RegExp(`${MARKET_RE.source}|${POOR_RE.source}`);
 export function buildProps(ctx) {
   const { scene, raisedMask, CURB } = ctx;
   const T = 500;
-  let W = null, cull = [];
+  let W = null, cull = [], detachWorld = null;
   const jobs = new Map();       // tile key -> job
   const tileIdx = new Map();    // tile (i * 4096 + j) -> building index of a built tile
   const tkey = (i, j) => i * 4096 + j;
@@ -2054,8 +2054,13 @@ export function buildProps(ctx) {
     if (job.lamps) lampsChanged();
   }
   function attachWorld(world) {
+    if (W === world) return;
+    if (detachWorld) {
+      detachWorld(); detachWorld = null;
+      for (const job of [...jobs.values()]) dropTile(job.t);
+    }
     W = world;
-    world.onTile((kind, t) => { if (kind === 'full') startTile(t); else dropTile(t); });
+    detachWorld = world.onTile((kind, t) => { if (kind === 'full') startTile(t); else dropTile(t); });
   }
 
   // Distance culling per cell mesh, decided before each render (shadow pass included); also where the tile jobs get their slice of time.
