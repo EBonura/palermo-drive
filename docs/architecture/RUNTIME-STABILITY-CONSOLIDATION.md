@@ -270,3 +270,10 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Code size**: the declaration decreased by 208 ASCII/UTF-8 bytes; runtime file count unchanged.
 - **Verification**: `props-lifecycle.mjs` (deterministic reload and dense-tile budgets), `props-spatial-context.mjs`, `market-stalls.mjs`, `market-and-garden-assets.mjs` (all nine legacy geometries/materials/colliders), and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.4 KB raw / 37,737.1 KB estimated gzip.
 - **Status**: `VERIFIED OFFLINE`; matching inputs are unchanged by source composition. No in-game performance claim is made.
+
+## Continuous Architecture Reengineering — Checkpoint 31
+
+- **Area**: shared wall materials in `wall-tex.js`. Wall and tunnel builders requested reference-counted `acquire()` on every streamed tile/structure, but neither caller releases those references. Changed both calls to `getOrCreate()` because the two materials are module-wide application-lifetime cache entries shared across these owners; this keeps their refcounts from growing with streaming while retaining the same shared material instances. Added a source guard in `texture-engine.mjs` for both cache lookups.
+- **Verification**: `texture-engine.mjs`, `fence-profile.mjs`, `world-lifecycle.mjs`, `world-collision-integration.mjs` (100k queries), and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.4 KB raw / 37,737.1 KB estimated gzip.
+- **Limits**: the materials intentionally remain cached for the application lifetime; this change corrects per-owner reference accounting and does not claim GPU-memory reduction.
+- **Status**: `VERIFIED OFFLINE`; tile and bridge geometry/collision checks passed. No in-game streaming soak was run.

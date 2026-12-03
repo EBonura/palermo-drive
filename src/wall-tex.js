@@ -19,7 +19,7 @@ const PLASTER_PROFILE = getTextureProfile('plaster-wall');
 const TUFO_PROFILE = getTextureProfile('tufo-stone');
 const WALL_ROUGHNESS = PLASTER_PROFILE?.roughness ?? 0.95;
 const CONCRETE_ROUGHNESS = TUFO_PROFILE?.roughness ?? 0.95;
-const wallMaterials = createMaterialRegistry({ maxEntries: 8 });
+const wallMaterials = createMaterialRegistry({ maxEntries: 8 });   // the two materials below are application-lifetime and shared by streamed tiles
 
 const GLSL = `
 float wtH( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
@@ -101,7 +101,7 @@ export function wallTexture() {
 }
 // the one material of every wall mesh and of the flying chunks: attributes aUv (metres over the layer's size) and aLayer (the layer index)
 export function wallMaterial() {
-  return wallMaterials.acquire('wall-array-v1', () => {
+  return wallMaterials.getOrCreate('wall-array-v1', () => {
     const tex = wallTexture();
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: WALL_ROUGHNESS, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
@@ -125,7 +125,7 @@ export function wallMaterial() {
 const CGLSL = `
 float cN( float x ) { float i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f ); return mix( wtH( vec2( i, 0.5 ) ), wtH( vec2( i + 1.0, 0.5 ) ), f ); }`;
 export function concreteMaterial() {
-  return wallMaterials.acquire('conc-array-v1', () => {
+  return wallMaterials.getOrCreate('conc-array-v1', () => {
     const tex = wallTexture(), L = LAYER.t, f = v => v.toFixed(6);
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: CONCRETE_ROUGHNESS, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {

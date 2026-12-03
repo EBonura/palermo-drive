@@ -352,6 +352,8 @@ assert.match(wallTexSource, /from '\.\/texture-engine\.js'/);
 assert.match(wallTexSource, /getTextureProfile\('plaster-wall'\)/);
 assert.match(wallTexSource, /getTextureProfile\('tufo-stone'\)/);
 assert.match(wallTexSource, /createMaterialRegistry\(/);
+assert.equal((wallTexSource.match(/wallMaterials\.getOrCreate\(/g) || []).length, 2);
+assert.doesNotMatch(wallTexSource, /wallMaterials\.acquire\(/);
 assert.match(wallTexSource, /export \{ LAYER \}/);
 assert.match(wallTexSource, /export function\* wallTextureSteps\(\)/);
 assert.match(wallTexSource, /export function wallTexture\(\)/);
