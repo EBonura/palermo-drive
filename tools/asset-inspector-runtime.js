@@ -196,7 +196,14 @@ export async function buildRuntimePreview(definition, look) {
       material: materials ?? [...new Set(parts.flatMap(part => part.material ?? []))],
     };
   });
-  const dispose = object => object.traverse(child => child.geometry?.dispose());
+  const dispose = object => object.traverse(child => {
+    child.geometry?.dispose();
+    const release = child.userData.releaseMaterial;
+    if (release) {
+      child.userData.releaseMaterial = null;
+      release();
+    }
+  });
   const walls = [...(definition.placement.walls ?? []), ...(definition.centro?.passage?.walls ?? [])];
   if (definition.passage) {
     const { passageWalls } = await import('../src/landmarks/passage-parts.js');

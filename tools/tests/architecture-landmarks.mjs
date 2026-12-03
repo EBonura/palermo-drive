@@ -69,7 +69,7 @@ const { POSTE } = await import('../../src/lmc-poste.js');
 const { R2_G1 } = await import('../../src/lmc-r2-g1.js');
 const { BATCH_I } = await import('../../src/lmc-batchI.js');
 const { BATCH_J } = await import('../../src/lmc-batchJ.js');
-const { CENTRO_LANDMARKS } = await import('../../src/landmarks.js');
+const { CENTRO_LANDMARKS, buildCentroPackage } = await import('../../src/landmarks.js');
 
 const hash = data => createHash('sha256').update(data).digest('hex');
 function bytes(array) {
@@ -126,6 +126,7 @@ function snapshot(landmark, allowEmpty) {
 }
 
 async function selectedLandmarkFingerprints() {
+  verifyTeatroArchitecture();
   const { R2_P1 } = await import('../../src/lmc-r2.js');
   const landmarks = [
     ...BATCH_I, ...BATCH_J,
@@ -135,6 +136,49 @@ async function selectedLandmarkFingerprints() {
     ...R2_P1.filter(landmark => ['Palazzo Utveggio', 'Palazzo Dato', 'Palazzo Ziino'].includes(landmark.name)),
   ];
   return { ...Object.fromEntries(landmarks.map(landmark => [landmark.name, fingerprint(landmark)])), passage: CUTO_PASSAGE };
+}
+function verifyTeatroArchitecture() {
+  const definition = getLandmarkPackage('landmark-teatro-massimo');
+  const { centre, normal, frames, groups } = definition.centro;
+  const columnRow = groups.find(group => group.name === 'corinthian-colonnade');
+  assert.equal(columnRow.instances.length, 10);
+  assert.equal(columnRow.instances.filter(site => site.at[2] === 75.2).length, 6, 'hexastyle entrance');
+  const release = group => group.children.forEach(mesh => { mesh.geometry.dispose(); mesh.userData.releaseMaterial(); });
+  const domeAt = terrain => buildCentroPackage(definition, { onlyGroup: 'auditorium', terrain });
+  const level = domeAt(() => 0);
+  const sloping = domeAt(hooks.ground);
+  const mesh = level.getObjectByName('landmarks-teDome');
+  const other = sloping.getObjectByName(mesh.name);
+  const [offsetX, , offsetZ] = frames.auditorium.offset;
+  const length = Math.hypot(...normal);
+  const x = centre[0] + (normal[1] * offsetX + normal[0] * offsetZ) / length;
+  const z = centre[1] + (-normal[0] * offsetX + normal[1] * offsetZ) / length;
+  const points = mesh.geometry.attributes.position;
+  let eave = 0;
+  for (let i = 0; i < points.count; i++) eave = Math.max(eave, Math.hypot(points.getX(i) - x, points.getZ(i) - z));
+  assert.ok(Math.abs(2 * eave - 28.73) < 0.001, 'documented auditorium dome diameter');
+  const footprint = window.PALERMO_DATA.buildings.find(site => site.id === definition.centro.footprint).p;
+  let datum = Infinity;
+  for (let i = 0; i < footprint.length; i += 2) datum = Math.min(datum, hooks.ground(footprint[i], footprint[i + 1]));
+  assert.ok(Math.abs(other.geometry.attributes.position.getY(0) - points.getY(0) - datum) < 0.0001, 'lowest footprint terrain sample');
+  assert.equal(mesh.material, other.material);
+  assert.notEqual(mesh.geometry, other.geometry);
+  let disposals = 0;
+  mesh.material.addEventListener('dispose', () => disposals++);
+  release(level);
+  assert.equal(disposals, 0, 'second tile still owns the shared dome material');
+  release(sloping);
+  assert.equal(disposals, 1, 'last tile releases the material');
+  const rebuilt = domeAt(() => 0);
+  assert.deepEqual(rebuilt.getObjectByName(mesh.name).geometry.attributes.position.array, points.array);
+  release(rebuilt);
+  const stairs = buildCentroPackage(definition, { onlyGroup: 'monumental-stair', terrain: () => 0 });
+  const stairPositions = stairs.children[0].geometry.attributes.position;
+  const levels = new Set();
+  for (let i = 0; i < stairPositions.count; i++) if (stairPositions.getY(i) > 0) levels.add(stairPositions.getY(i).toFixed(4));
+  assert.equal(levels.size, 24, 'one tread per physical riser');
+  assert.ok(levels.has('3.8000'));
+  release(stairs);
 }
 function fingerprint(landmark, allowEmpty = false) {
   const { placement, meshes, userData } = snapshot(landmark, allowEmpty);
@@ -290,11 +334,18 @@ if (process.argv.includes('--snapshot')) {
   const expected = palaceChurchMonumentReference || JSON.parse(readFileSync(urbanFamilies
     ? new URL('./fixtures/urban-families-78ffa66.json', import.meta.url)
     : new URL('./fixtures/' + fixture, import.meta.url), 'utf8'));
+  if (!packages && !urbanFamilies && !geography && !palaceChurchMonument) {
+    const updated = JSON.parse(readFileSync(new URL('./fixtures/teatro-massimo-modernization.json', import.meta.url), 'utf8'));
+    // Keep the historical placement, material ordering, wing masonry and front inscription hash checks.
+    const teatro = expected['Teatro Massimo'];
+    teatro.userData = updated.userData;
+    Object.assign(teatro.meshes, updated.meshes);
+  }
   assert.deepEqual(actual, expected);
   if (palaceChurchMonument || urbanFamilies) console.log(`Landmark geometry, collision, placement and canvas commands match across two terrains for ${actual.order.length} sites.`);
   else if (packages) console.log('Complete landmarks match geometry, collision, placement and canvas commands.');
   else if (geography) {
     const count = Object.values(actual).reduce((total, entry) => total + entry.siteCount, 0);
     console.log(`Geometry, materials, bounds, collisions and placement match the pre-extraction snapshot for ${count} city landmarks.`);
-  } else console.log('Landmark geometry, UVs, colors, material batches, bounds, collisions and placement match 2242da8.');
+  } else console.log('Landmark geometry and placement match the original fixtures and the Teatro Massimo architectural revisions.');
 }

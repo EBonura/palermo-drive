@@ -34,7 +34,7 @@ function mkTex(w, h, draw) { return { make() {
 function defMat(key, map, texM, opts = {}) {
   if (MATS[key]) { MATS[key].texM = texM; return; }
   const hasMaker = !!(map && map.make);
-  MATS[key] = { maker: hasMaker ? map : null, map: hasMaker ? map.make() : map, mat: null, refs: 0, texM, opts };
+  MATS[key] = { maker: hasMaker ? map : null, map: hasMaker ? null : map, mat: null, refs: 0, texM, opts };
   BINS[key] = [];
 }
 function acquireMat(key) {
@@ -67,7 +67,7 @@ function part(key, geometry, options = {}) {
   STATS[CUR] = (STATS[CUR] || 0) + g.attributes.position.count / 3;
 }
 
-const { box, cyl, lathe, sphere, balus, rail, statue: figure } =
+const { box, cyl, lathe, sphere, balus, rail, panel, statue: figure } =
   createLandmarkPrimitives(part, key => MATS[key].texM);
 
 function shapeGeo(shape, depth, hole) {
@@ -1489,14 +1489,6 @@ function hip(key, M, x0, x1, z0, z1, y, h, c) {
 // ====================================================================================================
 // 3. Teatro Massimo
 // ====================================================================================================
-// Reference photos (Wikimedia Commons, looked at, nothing copied or stored): "Teatro Massimo Palermo", "Palermo-Teatro-Massimo-bjs2007-01, -02", "Main facade - Teatro Massimo - Palermo - Italy 2015" (and "(2)"),
-// "Teatro Massimo (Palermo) 19 06 2026 01", "Teatro Massimo Fianco meridionale", "Teatro Massimo PA 07"; Mapillary on the street along the south side (April 2024: no steps on that side).
-// The front looks east north east, across the gardens towards Via Maqueda: the footprint has the portico as the 20 x 12 m piece at that end, a round pavilion on each flank, and the street view and the corner
-// photos agree. Built: the portico of six giant Corinthian columns with two behind each corner one, the inscribed frieze and the pediment above the level of the wings, the stair between the two pedestals with the
-// bronze lions and their riders, two storeys of arched windows between giant pilasters under one entablature and attic, the lower round pavilions with conical tiled roofs, hipped tile roofs, the auditorium drum
-// with its lunettes and cornices, the shallow ribbed dome of green bronze scales with its vase finial, the fly tower with its gables.
-// Not verified: heights are read off the photos against the footprint (the columns' spacing fits the 20 m piece); the rear (west) front and the sculpture of the tympanum are left plain.
-const TEATRO = { C: [-377.05, -486.46], N: [0.898, -0.440], PX: -3.7 };   // the frame's origin and the outward direction of the front (local +z); PX: the portico's axis across
 function paintTeBay(g, w, h) {   // one bay, 4.8 x 20 m: rusticated foot, the ground floor arch, the balustrade panel and the tall arched window of the upper floor
   const Wm = 4.8, Hm = 20, sx = w / Wm, sy = h / Hm, X = (s) => s * sx, Y = (y) => h - y * sy;
   paintAshlar(g, w, h, Wm, Hm, 0.55, 1.2, '#b8996c', '#80663f', 91, 2, 0.07);
@@ -1534,145 +1526,6 @@ function paintTeInscr(g, w, h) {   // the two lines of the frieze, as on the pho
   g.font = `bold ${(h * 0.4) | 0}px serif`; g.fillText("L'ARTE RINNOVA I POPOLI E NE RIVELA LA VITA", w / 2, h * 0.29, w * 0.94);
   g.font = `bold ${(h * 0.31) | 0}px serif`; g.fillText("VANO DELLE SCENE IL DILETTO OVE NON MIRI A PREPARAR L'AVVENIRE", w / 2, h * 0.73, w * 0.94);
 }
-function lion(M, c = '#3a3126') {   // a walking bronze lion, head towards +z
-  cyl('bronze', 0.42, 0.5, 1.7, 8, { M: mul(M, tr(0, 1.0, -1.15)), rx: PI / 2, c });                       // the barrel of the body
-  sphere('bronze', 0.5, { M, p: [0, 1.0, -1.15], c, seg: 8 });
-  sphere('bronze', 0.68, { M, p: [0, 1.2, 0.55], c, seg: 8, ky: 1.1 });                                    // chest and mane
-  sphere('bronze', 0.5, { M, p: [0, 1.68, 0.86], c, seg: 8 });
-  sphere('bronze', 0.3, { M, p: [0, 1.62, 1.3], c, seg: 6, ky: 0.9 });                                     // face and muzzle
-  slab('bronze', M, -0.18, 0.18, 1.35, 1.55, 1.3, 1.62, c);
-  for (const sx of [-0.34, 0.34]) {
-    sphere('bronze', 0.13, { M, p: [sx * 0.8, 2.08, 0.95], c, seg: 5 });
-    box('bronze', 0.2, 1.05, 0.24, { M, p: [sx, 0, 0.7], c, rx: sx < 0 ? -0.22 : 0.1 });
-    box('bronze', 0.2, 1.0, 0.3, { M, p: [sx, 0, -1.05], c, rx: sx < 0 ? 0.2 : -0.14 });
-    slab('bronze', M, sx - 0.15, sx + 0.15, 0, 0.14, sx < 0 ? 0.75 : 0.5, sx < 0 ? 1.15 : 0.9, c);
-  }
-  box('bronze', 0.1, 0.1, 1.15, { M, p: [0.15, 1.15, -1.5], c, rx: -2.6 });
-}
-function teColumn(M, h, r, c) {
-  slab('ashlar', M, -r * 1.35, r * 1.35, 0, 0.35, -r * 1.35, r * 1.35, c);
-  cyl('ashlar', r * 1.08, r * 1.2, 0.35, 12, { M: mul(M, tr(0, 0.35, 0)), c });
-  cyl('ashlar', r * 0.84, r, h - 2.15, 12, { M: mul(M, tr(0, 0.7, 0)), c });
-  lathe('ashlar', [[r * 0.86, 0], [r * 1.02, 0.1], [r * 0.98, 0.3], [r * 1.22, 0.7], [r * 1.12, 0.78], [r * 1.48, 1.2], [0, 1.2]], 10, { M: mul(M, tr(0, h - 1.45, 0)), c });
-  slab('ashlar', M, -r * 1.5, r * 1.5, h - 0.25, h, -r * 1.5, r * 1.5, c);
-}
-function buildTeatro(ctx) {
-  CUR = 'Teatro Massimo';
-  const b = byId('w24937131'); if (!b) return;
-  defMat('teWing', mkTex(256, 1024, paintTeBay), [4.8, 20]);
-  defMat('teDome', mkTex(64, 256, paintTeDome), [1, 1]);
-  defMat('teInscr', mkTex(1024, 64, paintTeInscr), [1, 1]);
-  const pts = pairsOf(b.p), gy = minGround(pts); BASEY = gy;
-  const { C, N, PX } = TEATRO, F = frame(C[0], gy, C[1], N[0], N[1]);
-  const loc = ([x, z]) => [(x - C[0]) * N[1] - (z - C[1]) * N[0], (x - C[0]) * N[0] + (z - C[1]) * N[1]];
-  const GOLD = '#dccab2', GOLD2 = '#cdbba6', TRIM = '#f2e6cc';
-  // the footprint in three pieces: the body (without the portico's front corners and the bulge of the round pavilions) and the two pavilions
-  const bulge = ([x, z]) => z > 5 && z < 33 && (x > 24 || x < -31);
-  const body = pts.filter(p => { const q = loc(p); return q[1] < 66 && !bulge(q); });
-  const round = [1, -1].map(sg => pts.filter(p => { const [x, z] = loc(p); return z > 5 && z < 34.5 && sg * x > (sg > 0 ? 20 : 29); }));
-  // one outside wall: the painted bays, the giant pilasters between them, frieze, cornice and attic. k squeezes the order (the pavilions are lower)
-  const wall = (e, k, ends) => {
-    const n = e.len < 3.2 ? 0 : Math.max(1, Math.round(e.len / 4.8)), top = 19.1 * k;
-    const u = n ? [0, n] : [-e.len / 9.6, e.len / 9.6];
-    wallQuad('teWing', e.L, e.R, gy - 0.8, gy + top, [u[0], -0.8 / (20 * k), u[1], top / (20 * k)], '#ffffff');
-    const M = frame((e.L[0] + e.R[0]) / 2, gy, (e.L[1] + e.R[1]) / 2, e.nx, e.nz), h = e.len / 2;
-    for (let i = 0; n && i <= n; i++) {
-      if (!ends && i === n) break;
-      const x = Math.max(-h + 0.42, Math.min(h - 0.42, -h + i * e.len / n));
-      slab('ashlar', M, x - 0.62, x + 0.62, -0.5, 3.8 * k, 0, 0.34, GOLD2);
-      slab('ashlar', M, x - 0.4, x + 0.4, 3.8 * k, 15.1 * k, 0, 0.4, '#fff4dc');
-      slab('ashlar', M, x - 0.58, x + 0.58, 15.1 * k, 16.3 * k, 0, 0.48, TRIM);
-    }
-    slab('ashlar', M, -h, h, 16.3 * k, 18.3 * k, -0.1, 0.34, GOLD);
-    slab('ashlar', M, -h - 0.35, h + 0.35, 18.3 * k, 19.1 * k, -0.1, 0.8, TRIM);
-    slab('ashlar', M, -h, h, 19.1 * k, 19.1 * k + 1.0, -0.4, 0.05, GOLD);
-  };
-  for (let i = 0; i < body.length; i++) {
-    const e = edgeLR(body, i), m = loc([(e.L[0] + e.R[0]) / 2, (e.L[1] + e.R[1]) / 2]);
-    if (m[1] > 62 && Math.abs(m[0] - PX) < 6) continue;                                   // the portico's back wall, built below
-    if (m[1] > 4 && m[1] < 35 && ((m[0] > 18 && m[0] < 25) || (m[0] < -28 && m[0] > -31))) continue;   // the chords inside the pavilions
-    wall(e, 1, true);
-  }
-  roofPoly('flat', body, gy + 19.15, '#8e5a4c', { noao: true });
-  for (const ring of round) {
-    const c = centroid([ring[0], ring[ring.length - 1]]), cl = loc(c), apex = [cl[0], 18.8, cl[1]];
-    for (let i = 0; i + 1 < ring.length; i++) {
-      const e = edgeLR(ring, i); wall(e, 0.8, false);
-      const a = loc(e.L), d = loc(e.R); roofTris('tile', F, [[[a[0], 16.1, a[1]], [d[0], 16.1, d[1]], apex]], '#bca29c');
-    }
-    roofPoly('flat', ring, gy + 15.4, '#8e5a4c', { noao: true });
-  }
-  // the hipped tile roofs behind the attic
-  for (const [x0, x1, z0, z1, h] of [[-35.8, 30.2, 51.2, 63.6, 3.0], [-29.2, 22.8, 33.0, 50.8, 2.8], [-38.3, 29.2, -25.6, -12.0, 2.6], [-21.0, 10.0, -43.4, -27.0, 2.6]]) hip('tile', F, x0, x1, z0, z1, 19.5, h, '#bca29c');
-  // ---- the auditorium: the drum with its lunettes, the cornices, the dome of scales and the vase on top
-  const D = mul(F, tr(-3.1, 0, 20));
-  const ring = (r, y, h, c, n = 32) => cyl('ashlar', r, r, h, n, { M: mul(D, tr(0, y, 0)), c });
-  ring(13.8, 19.0, 10.4, GOLD); ring(14.2, 22.6, 0.4, TRIM); ring(14.25, 27.9, 0.35, TRIM); ring(14.9, 29.4, 0.9, TRIM); ring(13.5, 30.3, 0.9, GOLD2);
-  for (let k = 0; k < 16; k++) {
-    const R = mul(D, mul(rotY((k + 0.5) * TWO / 16), tr(0, 0, 13.7)));
-    arched('ashlar', R, 0, 23.2, 3.8, 2.15, 0, 0.18, TRIM, { noao: false });
-    arched('flat', R, 0, 23.45, 3.0, 1.6, 0.1, 0.14, '#33343a');
-  }
-  for (let k = 0; k < 32; k++) { const R = mul(D, mul(rotY(k * TWO / 32), tr(0, 0, 14.45))); slab('ashlar', R, -0.2, 0.2, 30.3, 30.95, -0.15, 0.2, TRIM); }
-  lathe('teDome', [[13.25, 0], [13.0, 0.45], [12.45, 0.55], [11.5, 2.2], [9.5, 3.9], [6.9, 5.2], [4.3, 5.95], [2.4, 6.2], [1.9, 6.9], [0.02, 7.15]], 32, { M: mul(D, tr(0, 31.2, 0)), uv: 'keep', uvk: [40, 1], noao: true });
-  const BZ = '#55604a';
-  cyl('bronze', 0.9, 1.7, 0.8, 10, { M: mul(D, tr(0, 38.0, 0)), c: BZ });
-  lathe('bronze', [[0.55, 0], [0.45, 0.9], [1.0, 1.4], [1.75, 2.2], [1.85, 2.7], [1.2, 2.75], [0.5, 3.4], [0.02, 3.8]], 10, { M: mul(D, tr(0, 38.7, 0)), c: BZ });
-  for (let k = 0; k < 4; k++) { const R = mul(D, rotY(k * PI / 2 + PI / 4)); box('bronze', 0.22, 2.0, 0.22, { M: R, p: [0, 39.5, 1.5], rx: 0.5, c: BZ }); sphere('bronze', 0.3, { M: R, p: [0, 41.35, 2.5], c: BZ, seg: 6 }); }
-  // ---- the fly tower behind it
-  slab('ashlar', F, -23.5, 17.5, 19.0, 31.8, -24.0, 5.2, GOLD);
-  slab('ashlar', F, -24.1, 18.1, 31.8, 32.7, -24.6, 5.8, TRIM);
-  slab('ashlar', F, -22.8, 16.8, 32.7, 34.4, -23.3, 4.5, GOLD);
-  triPed('ashlar', F, -3.0, 34.4, 39.6, 4.8, -23.3, 27.8, GOLD2);
-  triPed('ashlar', F, -3.0, 34.75, 32.0, 3.5, 4.5, 0.12, '#b8925c');
-  for (const sg of [-1, 1]) roofTris('tile', F, [[[-3 + sg * 20.1, 34.45, -23.5], [-3, 39.35, -23.5], [-3, 39.35, 4.7]], [[-3 + sg * 20.1, 34.45, -23.5], [-3, 39.35, 4.7], [-3 + sg * 20.1, 34.45, 4.7]]], '#c89a88');
-  for (const sg of [-1, 1]) for (let i = 0; i < 6; i++) { const x = -3 + sg * 20.52, z = -21 + i * 4.6; slab('flat', F, x - 0.06, x + 0.06, 27.0, 29.2, z, z + 1.4, '#3a3230', { noao: true }); }
-  // ---- the portico
-  const P = mul(F, tr(PX, 0, 0));
-  slab('ashlar', P, -10.1, 10.1, -0.5, 3.8, 63.6, 76.6, GOLD2);
-  slab('flat', P, -10.0, 10.0, 3.8, 16.4, 63.8, 64.5, '#7c3a34');                            // the red wall at the back
-  slab('ashlar', P, -2.6, 2.6, 3.8, 13.9, 64.45, 64.62, TRIM);
-  slab('flat', P, -2.1, 2.1, 3.8, 13.3, 64.6, 64.66, '#241f1e', { noao: true });
-  for (const x of [-0.75, 0.75]) slab('flat', P, x - 0.06, x + 0.06, 3.8, 13.3, 64.66, 64.7, '#8a7a5c', { noao: true });
-  for (const y of [7.6, 9.8, 10.6, 11.9]) slab('flat', P, -2.1, 2.1, y, y + 0.14, 64.66, 64.7, '#8a7a5c', { noao: true });
-  slab('ashlar', P, -3.2, 3.2, 14.4, 14.95, 64.45, 65.0, TRIM);
-  for (const x of [-6.2, 6.2]) {
-    archRing('ashlar', P, x, 4.6, 3.2, 8.6, 0.35, 64.45, 0.22, TRIM);
-    arched('flat', P, x, 4.6, 3.2, 8.6, 64.5, 0.06, '#b9863f');
-    slab('bronze', P, x - 0.08, x + 0.08, 3.8, 9.6, 64.9, 65.06, '#3c3428'); sphere('bronze', 0.35, { M: P, p: [x, 9.9, 65.0], c: '#6a5a38', seg: 6 });
-  }
-  for (const x of [-8.85, -5.31, -1.77, 1.77, 5.31, 8.85]) teColumn(mul(P, tr(x, 3.8, 75.2)), 12.5, 0.74, '#eedcbc');
-  for (const sg of [-1, 1]) for (const z of [71.1, 67.0]) teColumn(mul(P, tr(sg * 8.85, 3.8, z)), 12.5, 0.74, '#eedcbc');
-  slab('ashlar', P, -9.75, 9.75, 16.3, 17.2, 63.8, 76.05, TRIM);
-  slab('ashlar', P, -9.65, 9.65, 17.2, 18.4, 63.8, 75.98, GOLD);
-  part('teInscr', basePanel(), { M: mul(P, tr(0, 17.22, 76.0)), s: [18.9, 1.16, 1], uv: 'keep', noao: true });
-  slab('ashlar', P, -10.2, 10.2, 18.4, 18.75, 63.8, 76.45, GOLD);
-  for (let x = -9.8; x <= 9.81; x += 0.7) slab('ashlar', P, x - 0.18, x + 0.18, 18.4, 18.75, 76.45, 76.75, TRIM);
-  slab('ashlar', P, -10.6, 10.6, 18.75, 19.2, 63.8, 76.95, TRIM);
-  triPed('ashlar', P, 0, 19.2, 21.0, 4.2, 63.8, 12.65, GOLD);
-  triPed('ashlar', P, 0, 19.5, 16.6, 3.1, 76.45, 0.08, '#b9935e');
-  for (const x of [-3.4, -1.4, 0.5, 2.6]) { sphere('ashlar', 0.55, { M: P, p: [x, 20.35 - Math.abs(x) * 0.08, 76.5], c: GOLD, ky: 1.5, seg: 6 }); }
-  const ang = Math.atan2(4.2, 10.5), len = Math.hypot(10.5, 4.2);
-  for (const sg of [-1, 1]) {
-    box('ashlar', len + 0.4, 0.55, 0.65, { M: P, p: [sg * 5.28, 21.2, 76.65], rz: -sg * ang, c: TRIM });
-    roofTris('tile', P, [[[sg * 10.65, 19.75, 63.8], [0, 24.0, 63.8], [0, 24.0, 76.35]], [[sg * 10.65, 19.75, 63.8], [0, 24.0, 76.35], [sg * 10.65, 19.75, 76.35]]], '#bca29c');
-    slab('ashlar', P, sg * 9.5, sg * 10.7, 19.2, 20.5, 75.9, 76.9, TRIM); sphere('ashlar', 0.55, { M: P, p: [sg * 10.1, 20.95, 76.4], c: TRIM, seg: 6 });
-  }
-  slab('ashlar', P, -0.7, 0.7, 23.5, 24.2, 75.8, 76.9, TRIM); lathe('ashlar', [[0.35, 0], [0.75, 0.6], [0.3, 0.9], [0.55, 1.3], [0.02, 1.6]], 8, { M: mul(P, tr(0, 24.2, 76.35)), c: TRIM });
-  // ---- the stair, the cheek walls, the pedestals with the lions and their riders (La Lirica, La Tragedia)
-  for (let i = 0; i < 24; i++) slab('ashlar', P, -9.6, 9.6, -0.5, 3.8 * (24 - i) / 24, 76.6 + i * 0.42, 77.02 + i * 0.42, i & 1 ? '#c9bda4' : '#d8ccb2');
-  for (const sg of [-1, 1]) {
-    slab('ashlar', P, sg * 9.6, sg * 11.2, -0.5, 4.1, 76.5, 81.2, GOLD2);
-    slab('ashlar', P, sg * 9.75, sg * 14.55, -0.5, 0.8, 80.8, 86.75, GOLD2);
-    slab('ashlar', P, sg * 10.05, sg * 14.25, 0.8, 4.5, 81.05, 86.45, GOLD);
-    slab('ashlar', P, sg * 9.75, sg * 14.55, 4.5, 5.0, 80.8, 86.75, TRIM);
-    slab('ashlar', P, sg * 10.9, sg * 13.4, 1.4, 3.8, 86.4, 86.55, '#b8925c');
-    const L = mul(P, mul(tr(sg * 12.15, 5.0, 83.6), mul(rotY(-sg * 0.85), new THREE.Matrix4().makeScale(1.45, 1.45, 1.45))));
-    lion(L, '#55523c'); statue('bronze', mul(L, tr(0, 1.35, -0.45)), 2.0, { c: '#67634a', cloak: '#4f4c34' });
-  }
-  ctx.skip.add(b.id);
-}
-
 // ====================================================================================================
 // 4. Cattedrale
 // ====================================================================================================
@@ -1926,34 +1779,53 @@ function paintMajolica(g, w, h) {   // one side of the Porta Nuova roof: small g
   g.beginPath(); g.arc(w / 2, h * 0.34, w * 0.045, 0, TWO); g.fill(); g.stroke();
   g.fillRect(w / 2 - w * 0.06, h * 0.23, w * 0.12, h * 0.045);
 }
+const TEATRO_PACKAGE = getLandmarkPackage('landmark-teatro-massimo');
 const PORTA_NUOVA_PACKAGE = getLandmarkPackage('landmark-porta-nuova');
 const emitCentroParts = createCentroPartEmitter({
   slab, box, cyl, lathe, sphere, part, archPath, archRing, arched, coarse, rectShape, shapeGeo,
-  ledge, winP, plate, disc, pil, segPed, balus, mul, tr, rotY,
+  ledge, winP, plate, disc, pil, segPed, balus, mul, tr, rotY, triPed, hip, roofTris, panel, statue,
+  frame, centroid, edgeLR, wallQuad, roofPoly,
 });
 
-function centroPackageFrame(model, terrain) {
+const centroPainters = { majolica: paintMajolica, teWing: paintTeBay, teDome: paintTeDome, teInscr: paintTeInscr, scWall: paintScBay };
+
+function centroPackageFrame(model, terrain, outline) {
   const [x, z] = model.centre;
-  return frame(x, terrain(x, z), z, ...model.normal);
+  const y = model.ground === 'footprint-min' && outline?.length
+    ? Math.min(...outline.map(point => terrain(...point))) : terrain(x, z);
+  return frame(x, y, z, ...model.normal);
 }
 
 function emitCentroPackage({ centro }, ctx, { terrain = groundY, onlyGroup } = {}) {
-  if (ctx && !byId(centro.footprint)) return;
-  const { key, size, scale, doubleSided } = centro.texture;
-  defMat(key, mkTex(...size, paintMajolica), scale, doubleSided ? { side: THREE.DoubleSide } : {});
-  const matrix = centroPackageFrame(centro, terrain);
+  const building = centro.footprint && byId(centro.footprint);
+  if (centro.footprint && !building && (ctx || centro.ground === 'footprint-min')) return;
+  for (const { key, size, scale, doubleSided } of centro.textures ?? (centro.texture ? [centro.texture] : [])) {
+    defMat(key, mkTex(...size, centroPainters[key]), scale, doubleSided ? { side: THREE.DoubleSide } : {});
+  }
+  const outline = building && pairsOf(building.p);
+  const matrix = centroPackageFrame(centro, terrain, outline);
   BASEY = matrix.elements[13];
-  emitCentroParts(centro, matrix, onlyGroup);
-  ctx?.skip.add(centro.footprint);
+  emitCentroParts(centro, matrix, onlyGroup, outline);
+  if (ctx && building) ctx.skip.add(centro.footprint);
 }
 
 export function centroPackageFrames({ centro }, { terrain = groundY } = {}) {
-  const matrix = centroPackageFrame(centro, terrain);
-  return centro.groups.map(group => ({
-    name: group.name,
-    matrix: (group.yaw === undefined ? matrix : mul(matrix, rotY(group.yaw))).toArray(),
-    materials: [...new Set((group.parts ?? centro.components[group.component]).map(item => item.material))],
-  }));
+  const building = centro.footprint && byId(centro.footprint);
+  const matrix = centroPackageFrame(centro, terrain, building && pairsOf(building.p));
+  return centro.groups.map(group => {
+    const parts = group.parts ?? centro.components[group.component];
+    const materials = new Set(parts.map(item => item.material));
+    for (const item of parts) {
+      if (item.kind !== 'footprint-colonnade') continue;
+      materials.add('ashlar').add('flat');
+      if (item.roof) materials.add('tile');
+    }
+    let pivot = matrix;
+    if (group.radial) pivot = mul(pivot, tr(...group.radial.centre));
+    else if (group.instances) pivot = mul(pivot, tr(...group.instances[0].at));
+    if (group.yaw !== undefined) pivot = mul(pivot, rotY(group.yaw));
+    return { name: group.name, matrix: pivot.toArray(), materials: [...materials] };
+  });
 }
 
 export function buildCentroPackage(definition, options = {}) {
@@ -2429,7 +2301,7 @@ const BUILDERS = [
   ['Quattro Canti', buildQuattroCanti],
   ['Fontana Pretoria', buildPretoria],
   ['Palazzo delle Aquile', buildAquile],
-  ['Teatro Massimo', buildTeatro],
+  [TEATRO_PACKAGE.placement.name, ctx => emitCentroPackage(TEATRO_PACKAGE, ctx), TEATRO_PACKAGE.placement],
   ['Cattedrale', buildCattedrale],
   [PORTA_NUOVA_PACKAGE.placement.name, ctx => emitCentroPackage(PORTA_NUOVA_PACKAGE, ctx), PORTA_NUOVA_PACKAGE.placement],
   ['Porta Felice', buildPortaFelice],
@@ -2438,7 +2310,7 @@ const BUILDERS = [
   ['Palazzo dei Normanni', buildNormanni],
 ];
 
-const SKIP_IDS = ['w28002543', 'w24937131', 'w49750033', PORTA_NUOVA_PACKAGE.centro.footprint, 'r6309453.0', 'r6309453.1', 'w86870896', 'w49750065'];
+const SKIP_IDS = ['w28002543', TEATRO_PACKAGE.centro.footprint, 'w49750033', PORTA_NUOVA_PACKAGE.centro.footprint, 'r6309453.0', 'r6309453.1', 'w86870896', 'w49750065'];
 export function prepareLandmarks(ctx) { for (const id of SKIP_IDS) ctx.skip.add(id); }
 
 // The centro landmarks are built like the city landmarks (src/landmarks-city.js): by the streamer, once the tile they stand on (and the tiles their footprint reaches
@@ -2476,11 +2348,6 @@ const COLLISION = (() => {
   { const f = qcFountains(); if (f.length) out['Quattro Canti'] = [...f.flatMap(c => ringSegs(circleRing(c[0], c[1], 2.65, 12))), ...qcCandelabra().flatMap(c => ringSegs(circleRing(c[0], c[1], 0.32, 6)))]; }
   // Fontana Pretoria: the iron railing on the precinct (the mapped walls there leave gaps on two sides, and break), and the two older rings inside it (r 12.05 and 10.45): the fountain is not for driving in
   { const c = pretoriaCentre(); out['Fontana Pretoria'] = [...ringSegs(PRET.fence), ...ringSegs(circleRing(c[0], c[1], 12.05, 32)), ...ringSegs(circleRing(c[0], c[1], 10.45, 24))]; }
-  // Teatro Massimo: the stair in front of the portico (24 risers of 16 cm over 10 m, a climb for people: the lapa's wheels are no bigger than the steps) with its cheek walls, and the two
-  // pedestals of the lions beside its foot. The portico's podium and the rest of the building are inside the footprint, which has walls of its own.
-  { const R = (x0, x1, z0, z1) => ringSegs(localRect(TEATRO.C, TEATRO.N[0], TEATRO.N[1], TEATRO.PX + x0, TEATRO.PX + x1, z0, z1));
-    out['Teatro Massimo'] = [...R(-11.3, 11.3, 76.4, 86.8), ...R(-14.7, -9.7, 80.7, 86.9), ...R(9.7, 14.7, 80.7, 86.9)];
-  }
   // Santa Caterina: the double stair on Piazza Bellini, one block along the front (the footprint has the front wall), and the pilasters and the portal that stand out from the flank on Piazza Pretoria
   { const O = [106.2, 23.6], n = [-0.969, 0.247];
     out['Santa Caterina'] = [...ringSegs(localRect(SCA.O, SCA.N[0], SCA.N[1], -10.05, 10.05, -0.1, 3.35)), ...ringSegs(localRect(O, n[0], n[1], -35.2, 35.2, -0.3, 0.45)), ...ringSegs(localRect(O, n[0], n[1], -3.0, 3.0, -0.3, 0.75))];
@@ -2493,7 +2360,7 @@ const COLLISION = (() => {
   return out;
 })();
 const BUILD_AT = {
-  'Quattro Canti': [0, 0, 60], 'Fontana Pretoria': [72, 26, 40], 'Palazzo delle Aquile': [85, 65, 50], 'Teatro Massimo': [-358, -491, 90], 'Cattedrale': [-456, 151, 110],
+  'Quattro Canti': [0, 0, 60], 'Fontana Pretoria': [72, 26, 40], 'Palazzo delle Aquile': [85, 65, 50], 'Cattedrale': [-456, 151, 110],
   'Porta Felice': [875, -436, 50], 'San Cataldo': [105, 106, 30], 'Santa Caterina': [119, 27, 42], 'Palazzo dei Normanni': [-700, 502, 120],
 };
 export const CENTRO_LANDMARKS = BUILDERS.map(([name, fn, placement]) => ({

@@ -61,7 +61,13 @@ async function load(root) {
   for (const { definition, source } of entries) {
     if (definition.category !== 'landmark' || definition.generator !== 'package') continue;
     for (const variant of [undefined, ...Object.keys(definition.variants ?? {})]) {
-      const options = definition.centro ? { variant, passage: true } : { variant };
+      const reference = { id: definition.id, variant: variant ?? null, source };
+      if (definition.centro) {
+        const { name, origin: [x, z], radius, walls, dropWalls } = definition.placement;
+        recordPackage({ name, x, z, radius, walls: walls ?? [], dropWalls: dropWalls ?? [] }, { ...reference, role: 'centre' });
+        if (!definition.centro.passage) continue;
+      }
+      const options = { variant, passage: Boolean(definition.centro) };
       const descriptor = landmarkPackage(definition.id, options);
       if (descriptor.walls?.length || descriptor.dropWalls?.length) {
         const independent = landmarkPackage(definition.id, options);
@@ -79,12 +85,7 @@ async function load(root) {
           descriptor.dropWalls[0] = first;
         }
       }
-      const reference = { id: definition.id, variant: variant ?? null, source };
-      if (definition.centro) {
-        const { name, origin: [x, z], radius, walls, dropWalls } = definition.placement;
-        recordPackage({ name, x, z, radius, walls, dropWalls }, { ...reference, role: 'centre' });
-        recordPackage(descriptor, { ...reference, role: 'passage' });
-      } else recordPackage(descriptor, reference);
+      recordPackage(descriptor, definition.centro ? { ...reference, role: 'passage' } : reference);
     }
   }
 

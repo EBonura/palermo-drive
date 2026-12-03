@@ -64,7 +64,7 @@ function garageAssetIds(definitions) {
   return ids;
 }
 
-const EAGER_LANDMARK_IDS = new Set([LANDMARK_FOOTPRINT_ID, 'landmark-porta-nuova', 'landmark-arco-di-cuto']);
+const EAGER_LANDMARK_IDS = new Set([LANDMARK_FOOTPRINT_ID, 'landmark-arco-di-cuto']);
 function streetAssetIds(definitions, garageIds) {
   const ids = new Set(garageIds);
   function include(id) {
@@ -72,9 +72,9 @@ function streetAssetIds(definitions, garageIds) {
     ids.add(id);
     for (const dependency of definitions.get(id).dependencies ?? []) include(dependency);
   }
-  for (const [id, { category }] of definitions) {
+  for (const [id, { category, centro }] of definitions) {
     if (category !== 'landmark' && category !== 'architecture') include(id);
-    else if (EAGER_LANDMARK_IDS.has(id)) include(id);
+    else if (centro || EAGER_LANDMARK_IDS.has(id)) include(id);
   }
   return ids;
 }
