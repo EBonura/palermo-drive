@@ -15,6 +15,7 @@
 import { releaseMissionPassengers, setMissionPhase, takeMissionCallers } from './mission-engine.js';
 import { clamp } from './math.js';
 import { showRaceResult } from './hud.js';
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 
 export function showMissionTarget(X, x, z, color) {
   X.destBeacon.set(x, z);
@@ -34,7 +35,6 @@ export function stopMissionRoute(X, alwaysDrop, owner = X, markerKey = 'destMark
   if (!guideFirst) X.guide.off();
 }
 
-// Keep the route and passenger teardown in the same order for both ride types.
 // Scripted roadside introductions hand off to the same timed route sequence.
 export function createRouteIntroduction(X, mission, { route, pace, margin, caller, duration, target, color, present, departure }) {
   const { car, pedestrians } = X;
@@ -69,6 +69,28 @@ export function createRouteIntroduction(X, mission, { route, pace, margin, calle
   };
 }
 
+export function finishRouteEncounter(X, state, ok, hold, { failure, success }) {
+  setMissionPhase(X, state, 'done');
+  stopMissionRoute(X);
+  state.resultLeft = ok ? hold : 3.6;
+  if (!ok) {
+    failure();
+    return;
+  }
+  success();
+  X.hud.burst();
+}
+
+export function creditRouteEncounter(X, state, base, timedBonus, extra = 0) {
+  const { PAY_X } = economyData;
+  base *= PAY_X;
+  const bonus = timedBonus ? Math.round(6 * PAY_X * clamp(state.left / state.limit, 0, 1) * 2) / 2 : 0;
+  state.pay = base + bonus + extra;
+  X.addFare(state.pay, 'food');
+  return { base, bonus, total: state.pay };
+}
+
+// Keep the route and passenger teardown in the same order for both ride types.
 export function finishPassengerRide(X, ride, ok, { phase = 'drop', clearAim = false } = {}) {
   ride.phase = 'drop';
   ride.resultLeft = ok ? 5.5 : 4;

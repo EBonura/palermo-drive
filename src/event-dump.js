@@ -7,9 +7,8 @@
 // not be left, and the leash and the clock end the mission like any other. The text is Palermitan written by an agent: it is all in assets/missions/lines.json (DUMP_LINES, CALL.dump) and in
 // the T(...) calls below, for the owner to correct; the title is the owner's.
 // createDumpEvents(X, dump) -> { start(slot), update(dt), stop(), leashed(), active() }
-import { createRouteIntroduction, stopMissionRoute } from './route-guide.js';
+import { creditRouteEncounter, createRouteIntroduction, finishRouteEncounter, stopMissionRoute } from './route-guide.js';
 import { randomChoice } from './rng.js';
-import { clamp } from './math.js';
 import { MISSION_OBJECTIVE_SCHEMA, createRouteEncounter, setMissionPhase, updateMissionResult } from './mission-engine.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { missionDistanceTo, timedRouteCard } from './hud.js';
@@ -91,26 +90,28 @@ export function createDumpEvents(X, dump) {
     })) return;
   }
   function finish(ok) {
-    const F = dump.state;
-    setMissionPhase(X, e, 'done'); stopMissionRoute(X);
-    if (!ok) {
-      e.resultLeft = 3.6;
-      hud.result(T('Taiddu assai!', 'Far too late!'), [[T('A munnizza s’a pigghiau n’autru', 'Somebody else took the rubbish')]], 3);
-      say(randomChoice(DL.fail), X.driverPos, 0.4); return;
-    }
-    const jumped = F.lip >= JUMP_V, base = (10 + Math.round(e.len / 500)) * PAY_X, bonus = Math.round(6 * PAY_X * clamp(e.left / e.limit, 0, 1) * 2) / 2, jump = jumped ? 3 * PAY_X : 0, total = base + bonus + jump;
-    e.pay = total; e.resultLeft = CARD_T; e.base = base; e.bonus = bonus; e.jump = jump; X.addFare(total, 'food');
-    const what = jumped ? T('Sautu ri classi nta vasca!', 'A proper jump into the cell!') : T('Ti rruzzuliasti nta vasca', 'You rolled into the cell');
-    hud.result(DUMP_TITLE, [
-      [what, ''],
-      [T('Sì nta munnizza finu ô coddu', 'Neck deep in the rubbish'), ''],
-      [T('Paga', 'Pay'), eur(base)],
-      bonus && [T('Priestu!', 'In good time!'), `+ ${eur(bonus)}`],
-      jump && [T('Sautu', 'Jump'), `+ ${eur(jump)}`],
-      [T('Totale', 'Total'), eur(total), true],
-    ], CARD_T);
-    hud.burst();
+    finishRouteEncounter(X, e, ok, CARD_T, {
+      failure() {
+        hud.result(T('Taiddu assai!', 'Far too late!'), [[T('A munnizza s’a pigghiau n’autru', 'Somebody else took the rubbish')]], 3);
+        say(randomChoice(DL.fail), X.driverPos, 0.4);
+      },
+      success() {
+        const jumped = dump.state.lip >= JUMP_V, jump = jumped ? 3 * PAY_X : 0;
+        const { base, bonus, total } = creditRouteEncounter(X, e, 10 + Math.round(e.len / 500), true, jump);
+        e.base = base; e.bonus = bonus; e.jump = jump;
+        const what = jumped ? T('Sautu ri classi nta vasca!', 'A proper jump into the cell!') : T('Ti rruzzuliasti nta vasca', 'You rolled into the cell');
+        hud.result(DUMP_TITLE, [
+          [what, ''],
+          [T('Sì nta munnizza finu ô coddu', 'Neck deep in the rubbish'), ''],
+          [T('Paga', 'Pay'), eur(base)],
+          bonus && [T('Priestu!', 'In good time!'), `+ ${eur(bonus)}`],
+          jump && [T('Sautu', 'Jump'), `+ ${eur(jump)}`],
+          [T('Totale', 'Total'), eur(total), true],
+        ], CARD_T);
+      },
+    });
   }
+
   function update(dt) { if (!e) return; updateE(dt); }
   function stop() {
     if (!e) return;

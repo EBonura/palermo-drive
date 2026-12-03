@@ -1,5 +1,11 @@
 # Mission and event consolidation progress
 
+## Roadside route encounter outcomes
+
+Horns and Dump now share the result phase, route teardown, result hold, payout channel and timed bonus calculation. The controllers still choose their own result cards and bonus eligibility. Horns dispatches its achievement after credit and Dump keeps the jump supplement and vehicle recovery after the card. The runtime changes add 23 physical lines across three existing modules. The production build emitted 1,516 files and 66 additional chunks. Horns, Dump, Mission Engine, architecture and diff checks passed. Python ran 88 tests with one skip.
+
+The next group is route completion in the remaining event controllers. Compare cargo failure, destination arrival and passenger handoff before sharing outcome behavior, since the controllers intentionally process those conditions in different orders.
+
 ## Roadside route encounter introductions
 
 Horns and Dump now share the roadside introduction sequence in `route-guide.js`. It claims or spawns the caller, initializes the approach state and deadline, runs the introduction presentation and hands off to the existing Mission Engine route and map marker. Each encounter supplies its own timing, path, target and dialogue. Directional crossing and pit recovery remain in their respective controllers. Rave starts driving immediately, and Leaf boards a passenger before starting its route, so the roadside introduction does not apply to either.

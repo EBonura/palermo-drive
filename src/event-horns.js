@@ -6,7 +6,7 @@
 // The arch itself is modelled by another agent (src/lmc-*.js): the trigger is a gate across Via Chiappara al Carmine at the road point baked in assets/missions/event-routes.json (SNAP['horns:arch']: x, z and
 // the direction of travel towards Ballarò), so it works with or without the model.
 // createHornsEvents(X, { game }) -> { start(slot), update(dt), stop(), leashed(), active() }
-import { createRouteIntroduction, stopMissionRoute } from './route-guide.js';
+import { creditRouteEncounter, createRouteIntroduction, finishRouteEncounter, stopMissionRoute } from './route-guide.js';
 import { createNoiseBuffer } from './audio-profiles.js';
 import { paintGeometry } from './geometry/mesh-builder.js';
 import { randomChoice } from './rng.js';
@@ -18,13 +18,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { getStreetLandmarkPackage as getLandmarkPackage } from './landmarks/package-lookup.js';
 import { passageNavigation } from './landmarks/passage-parts.js';
-import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
 
 const { SNAP } = eventRoutes;
 
-const { PAY_X } = economyData;
 const { HORNS_LINES: HL } = missionLinesData;
 const { HORNS } = eventPlacesData;
 const CUTO_PASSAGE = passageNavigation(getLandmarkPackage('landmark-arco-di-cuto').passage);
@@ -216,24 +214,26 @@ export function createHornsEvents(X, opts = {}) {
     stopMissionRoute(X, true);
   }
   function finish(ok) {
-    setMissionPhase(X, e, 'done'); stopMissionRoute(X);
-    if (!ok) {
-      e.resultLeft = 3.6; rig_.broken = 1; hornsMesh.visible = false; burst(car.x, groundAt(car.x, car.z) + roofY() + 0.6, car.z, 14, 4);
-      hud.result(T('Taiddu assai!', 'Far too late!'), [[T('I cuainna si li pigghiau n’autru', 'Somebody else took the horns')]], 3);
-      say(randomChoice(HL.fail), X.driverPos, 0.4); return;
-    }
-    const base = (e.kind === 'good' ? 10 : 7) * PAY_X, bonus = e.kind === 'good' ? Math.round(6 * PAY_X * clamp(e.left / e.limit, 0, 1) * 2) / 2 : 0, total = base + bonus;
-    e.pay = total; e.resultLeft = 5; X.addFare(total, 'food');
-    dispatchEvent(new CustomEvent('pd-horns', { detail: { kind: e.kind } }));   // the secret of src/achievements.js
-    const what = e.kind === 'good' ? T('Pulitu, cû cuainna!', 'Clean, with the horns!') : e.kind === 'careful' ? T('Truappu araciu', 'Far too slow') : T('Truappu prestu: cuainna rutti', 'Far too fast: broken horns');
-    hud.result(T('U Sinnacu a primavera', 'The Mayor in Spring'), [
-      [what, ''],
-      [T('Paga', 'Pay'), eur(base)],
-      bonus && [T('Priestu!', 'In good time!'), `+ ${eur(bonus)}`],
-      [T('Totale', 'Total'), eur(total), true],
-    ], 4.4);
-    hud.burst();
+    finishRouteEncounter(X, e, ok, 5, {
+      failure() {
+        rig_.broken = 1; hornsMesh.visible = false; burst(car.x, groundAt(car.x, car.z) + roofY() + 0.6, car.z, 14, 4);
+        hud.result(T('Taiddu assai!', 'Far too late!'), [[T('I cuainna si li pigghiau n’autru', 'Somebody else took the horns')]], 3);
+        say(randomChoice(HL.fail), X.driverPos, 0.4);
+      },
+      success() {
+        const { base, bonus, total } = creditRouteEncounter(X, e, e.kind === 'good' ? 10 : 7, e.kind === 'good');
+        dispatchEvent(new CustomEvent('pd-horns', { detail: { kind: e.kind } }));   // the secret of src/achievements.js
+        const what = e.kind === 'good' ? T('Pulitu, cû cuainna!', 'Clean, with the horns!') : e.kind === 'careful' ? T('Truappu araciu', 'Far too slow') : T('Truappu prestu: cuainna rutti', 'Far too fast: broken horns');
+        hud.result(T('U Sinnacu a primavera', 'The Mayor in Spring'), [
+          [what, ''],
+          [T('Paga', 'Pay'), eur(base)],
+          bonus && [T('Priestu!', 'In good time!'), `+ ${eur(bonus)}`],
+          [T('Totale', 'Total'), eur(total), true],
+        ], 4.4);
+      },
+    });
   }
+
   function update(dt) {
     if (sparks.visible) updateSparks(dt);
     if (!e) { if (rig.visible) rig.visible = false; return; }
