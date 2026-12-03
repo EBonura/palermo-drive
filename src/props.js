@@ -32,7 +32,7 @@ import { placed as rampZones } from './ramps.js';   // no parked cars inside the
 import { signalSites, legPoint, signalMaterial, createSignalLamps, STOP_BACK, clock as signalClock, light as signalLight } from './signals.js';   // the traffic signals: where they stand, which road each head faces, the lamp it shows
 import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';   // the fast roads (the Viale's carriageways, and its lanes where nothing is built beside them): no parked cars, bins or crossings
 import { crossingHasPaint, paintZebraCrossing, zebraLengthForRoad } from './signage/markings.js';
-import { parkingBayFits, parkingBays, parkingLotBays } from './signage/parking.js';
+import { parkingBayFits, parkingBays, parkingLotBays, projectedBounds } from './signage/parking.js';
 import { reservedCorridors, carIntersectsReservedCorridors } from './signage/reserved-lanes.js';
 
 export { parked } from './props/physics.js';
@@ -1270,8 +1270,7 @@ function* generate(S, BUD) {
       let best = 0, ang = 0;
       for (let i = 0; i < pts.length - 1; i++) { const l = hyp2(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); if (l > best) { best = l; ang = Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]); } }
       const ca = Math.cos(ang), sa = Math.sin(ang);
-      const u = pts.map(p => p[0] * ca + p[1] * sa), v = pts.map(p => -p[0] * sa + p[1] * ca);
-      const u0 = Math.min(...u), u1 = Math.max(...u), v0 = Math.min(...v), v1 = Math.max(...v);
+      const [u0, u1, v0, v1] = projectedBounds(pts, ca, sa);
       const wide = (v1 - v0) > 9;   // two rows of nose-in cars, else parallel
       for (let uu = u0 + 1.3; uu < u1; uu += wide ? 2.5 : 5.3) for (let vv = v0 + 2.3; vv < v1; vv += wide ? 5.2 : 2.6) {
         const rEmpty = rl(), rm = rl(), rcol = rl(), rshade = rl(), rf1 = rl(), rf2 = rl();
