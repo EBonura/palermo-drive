@@ -322,9 +322,9 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete 
     if (disposed || state !== 'active' || !activeMission) return false;
     const obj = activeMission.objectives[activeMission.currentObjectiveIndex];
     if (!obj || obj.completed) return false;
+    if ((eventType === 'collect' || eventType === 'deliver') && obj.itemId && payload?.itemId && payload.itemId !== obj.itemId) return false;
 
     if (eventType === 'collect' && (obj.type === 'collect-item' || obj.type === 'timed-objective')) {
-      if (obj.itemId && payload?.itemId && payload.itemId !== obj.itemId) return false;
       const amount = Number.isFinite(payload?.amount)
         ? payload.amount
         : (Number.isFinite(payload?.count) ? payload.count : 1);
@@ -347,7 +347,6 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete 
     }
 
     if (eventType === 'deliver' && (obj.type === 'deliver-item' || obj.type === 'timed-objective')) {
-      if (obj.itemId && payload?.itemId && payload.itemId !== obj.itemId) return false;
       obj.delivered = true;
       obj.progress = 1;
       completeCurrentObjective();
