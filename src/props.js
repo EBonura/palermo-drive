@@ -357,7 +357,8 @@ function* generate(S, BUD) {
   const osm = P.items.filter(i => inBounds(i.x, i.z));
   const taken = (it, r) => { occAdd(it.x, it.z, r); };
   const nearAny = (list, x, z, r) => list.some(q => hyp2(q.x - x, q.z - z) < r);
-  const lampsReal = [];
+  let lampGrid = null;
+  const addRealLamp = (x, z) => (lampGrid ||= new PointGrid2D(24)).add(x, z, true);
   // n4: the species of a tree from where it stands (src/species.js): explicit OSM / register species first, then the crown kind, then the mix of the place
   const landList = (S.areas || []).filter(a => a.k === 'orchard' || a.k === 'olive' || a.k === 'farm' || a.k === 'forest' || a.k === 'scrub').map(a => {
     const ring = boundedRing(a.p);
@@ -445,8 +446,8 @@ function* generate(S, BUD) {
     }
     if (k === 'lamp') {
       const w = nearWall(it.x, it.z, 3), drawn = DRAWN_LAMPS.some(q => hyp2(it.x - q[0], it.z - q[1]) < 0.5);
-      if (w && (it.mount === 'wall' || w.d < 1.5)) { const y = groundY(w.px, w.pz) + (raisedMask(w.px + w.nx, w.pz + w.nz) ? CURB : 0); if (!drawn) put('lamp_wall', w.px, y, w.pz, Math.atan2(w.nx, w.nz)); lampsReal.push(it); }
-      else { const sp = snapOff(it.x, it.z); if (sp && !occHit(sp[0], sp[1], 0.3)) { const rot = R(0, TAU); if (!drawn) put('lamp_pole', sp[0], gy(sp[0], sp[1]), sp[1], rot); occAdd(sp[0], sp[1], 0.4); lampsReal.push(it); } }
+      if (w && (it.mount === 'wall' || w.d < 1.5)) { const y = groundY(w.px, w.pz) + (raisedMask(w.px + w.nx, w.pz + w.nz) ? CURB : 0); if (!drawn) put('lamp_wall', w.px, y, w.pz, Math.atan2(w.nx, w.nz)); addRealLamp(it.x, it.z); }
+      else { const sp = snapOff(it.x, it.z); if (sp && !occHit(sp[0], sp[1], 0.3)) { const rot = R(0, TAU); if (!drawn) put('lamp_pole', sp[0], gy(sp[0], sp[1]), sp[1], rot); occAdd(sp[0], sp[1], 0.4); addRealLamp(it.x, it.z); } }
       continue;
     }
     if (k === 'signal') continue;   // placed per approach before this loop
@@ -710,7 +711,7 @@ function* generate(S, BUD) {
 
   const QC5 = proj(38.1151, 13.3622);
   // ---------- 4. procedural street lamps
-  const lampNear = (x, z, r) => lampsReal.some(q => hyp2(q.x - x, q.z - z) < r) || occHit(x, z, r * 0.5);
+  const lampNear = (x, z, r) => (lampGrid && lampGrid.find(x, z, r) !== null) || occHit(x, z, r * 0.5);
   {
     // tall pole lamps along the curbs of the wide streets
     const lampPts = [];
@@ -1790,7 +1791,7 @@ function* generate(S, BUD) {
       }
     };
     const lampHere = (x, z, r) => {   // a lamp pole of any of the rows so far (the real ones, the kerb rows of 4 and 12 c, these)
-      if (lampsReal.some(q => hyp2(q.x - x, q.z - z) < r)) return true;
+      if (lampGrid && lampGrid.find(x, z, r) !== null) return true;
       const b = buckets.lamp_pole; if (b) for (const e of b.values()) for (let i = 0; i < e.m.length; i += 5) if (hyp2(e.m[i] - x, e.m[i + 2] - z) < r) return true;
       return false;
     };
