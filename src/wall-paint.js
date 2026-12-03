@@ -31,7 +31,7 @@ function wrap(x, y, w, h, fn) {
     fn(X, Y);
   }
 }
-const speckles = (g, r, n, cols, a = 1) => { for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; const s = 1 + r() * 2; g.fillStyle = cols[i % cols.length]; wrap(r() * S, r() * S, s, s, (X, Y) => g.fillRect(X, Y, s, s)); } };
+const speckles = (g, r, n, cols) => { for (let i = 0; i < n; i++) { const s = 1 + r() * 2; g.fillStyle = cols[i % cols.length]; wrap(r() * S, r() * S, s, s, (X, Y) => g.fillRect(X, Y, s, s)); } };
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const jit = (c, k) => c.map(v => Math.max(0, Math.min(255, Math.round(v * k))));
 

@@ -225,3 +225,9 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Code size**: `src/props.js` decreased by 1 line and 55 normalized UTF-8 bytes versus the prior branch head.
 - **Verification**: `props-lifecycle.mjs`, `props-spatial-context.mjs`, `mission-engine.mjs`, and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped. Production build: 1,436 files / 55,734.8 KB raw / 37,736.8 KB estimated gzip. Optional lidar/DEM inputs were unavailable.
 - **Status**: `VERIFIED OFFLINE`; direct dead-code removal, no runtime behavior change. Continue checking nearby generation helpers and their actual call sites.
+
+## Continuous Architecture Reengineering ? Checkpoint 25
+
+- **Area**: wall texture painter `speckles()` in `src/wall-paint.js`. Removed a duplicate `fillStyle` assignment and its unused `a` parameter; every call already supplies alpha in the color strings.
+- **Verification**: `texture-engine.mjs`, `fence-profile.mjs`, and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,734.8 KB raw / 37,736.8 KB estimated gzip.
+- **Status**: `VERIFIED OFFLINE`; the cleanup changes no draw calls, random-number consumption, colors, or output pixels. Continue the architecture audit.
