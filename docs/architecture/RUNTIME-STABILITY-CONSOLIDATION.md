@@ -300,3 +300,10 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Code size**: the three runtime modules decreased by 94 normalized UTF-8 bytes net; runtime file count unchanged.
 - **Parity and verification**: `buildings-geometry-golden.mjs` preserves historic-centre and peripheral mesh hashes; `building-engine.mjs`, `fence-profile.mjs`, `traffic-graph-road-class.mjs` (including fast-road gap integration), `props-spatial-context.mjs`, and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.3 KB raw / 37,737.0 KB estimated gzip.
 - **Status**: `VERIFIED OFFLINE`; existing building output hashes and road-width-adjusted query cases remain unchanged. No runtime timing claim is made.
+
+## Continuous Architecture Reengineering — Checkpoint 35
+
+- **Area**: removed three more point-to-segment implementations by migrating event leash calculations in `missions.js`, route/track proximity in `job-roadworks.js`, and seafront species classification in `species.js` to `math.js:distanceToSegment()`. The roadworks module also no longer imports `clamp` solely for its removed helper.
+- **Code size**: these three runtime modules decreased by 492 normalized UTF-8 bytes; runtime file count unchanged.
+- **Verification**: `props-lifecycle.mjs` (central and dense full-output fingerprints), `mission-engine.mjs`, `mission-collect-hunts.mjs` (14 independent traces), `mission-hud.mjs`, `roadwork-ramps.mjs`, and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.0 KB raw / 37,736.7 KB estimated gzip.
+- **Status**: `VERIFIED OFFLINE`; prop output, mission traces, route geometry, and roadwork fixtures remain within their existing baselines. No performance claim is made.
