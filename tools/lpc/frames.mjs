@@ -16,15 +16,16 @@ export async function personFrames(P, want) {   // want: { drink, sit, ride } wh
   const used = [], frames = {}, sheets = {}, filming = P.extras.some(e => e[0] === 'filming'), anims = ['walk', 'idle', 'sit'].concat(P.run ? ['run'] : []).concat(filming ? ['thrust'] : []).concat(want.ride ? ['spellcast', 'thrust'] : []).concat(want.dance ? ['spellcast', 'emote'] : []);   // filming: he stands in a frame of the source's own thrust animation, where one arm is drawn reaching forward with the hand closed (assets/peds/lpc/extras.js filming)
   const subs = { head: P.layers.filter(l => isHead(l.id)), torso: P.layers.filter(l => isTorso(l.id)) }, subSheets = {};
   if (P.layers.length) for (const a of anims) { sheets[a] = await composeAnim(P, a); if (sheets[a]) used.push(...sheets[a].used); for (const k of ['head', 'torso']) subSheets[k + a] = subs[k].length ? await composeAnim({ body: P.body, layers: subs[k] }, a) : null; }
+  const eyeKeys = new Set(['blue', 'green', 'brown', 'gray'].flatMap(n => ramp('eye', n).map(rgbKey)));   // every colour an eye can have in the head layer (an elderly head keeps the generator's blue): the glasses are placed from them
   const skinRamp = P.layers.length ? ramp('body', P.skinName).map(rgbKey) : [], skinSet = new Set(skinRamp), skinRGB = P.layers.length ? ramp('body', P.skinName) : [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
   const poses = [0, 1, 2, 3, 4].concat(want.drink ? [5] : []).concat(want.sit ? (want.drink ? [6, 7] : [6]) : []).concat(want.ride ? [7] : []).concat(want.dance ? [5, 6, 7] : []);   // pose 7 (sitting and sipping) only for those who hold a drink
   for (const dir of DIRS) for (const pose of poses) {
     let anim, idx;
     if (P.chair) { anim = 'sit'; idx = 2; } else if (want.ride && pose === 7) { [anim, idx] = RIDE_FRAME[dir]; } else if (want.dance && pose >= 5) { [anim, idx] = DANCE_FRAME[pose - 5]; } else if (pose === 0) { anim = filming ? 'thrust' : 'idle'; idx = filming ? 5 : 0; } else if (pose <= 4) { anim = P.run ? 'run' : 'walk'; idx = WALKF[pose - 1]; } else if (pose === 5) { anim = 'idle'; idx = 1; } else if (pose === 6) { anim = 'sit'; idx = 1; } else { anim = 'sit'; idx = 0; }
     const f = P.layers.length ? frameOf(sheets[anim], anim, dir, idx) : new Uint8ClampedArray(FRAME * FRAME * 4);
-    const hd = P.layers.length ? X.bbox(frameOf(subSheets['head' + anim], anim, dir, idx)) : null;
+    const headF = P.layers.length ? frameOf(subSheets['head' + anim], anim, dir, idx) : null, hd = headF ? X.bbox(headF) : null;
     if (hd) {
-      const A = { hd, dir, sit: pose === 7 && !want.ride && !want.dance, torso: subSheets['torso' + anim] ? X.maskOf(frameOf(subSheets['torso' + anim], anim, dir, idx)) : new Uint8Array(FRAME * FRAME), skinAt: (x, y) => { if (x < 0 || y < 0 || x >= FRAME || y >= FRAME) return false; const i = (y * FRAME + x) * 4; return f[i + 3] && skinSet.has((f[i] << 16) | (f[i + 1] << 8) | f[i + 2]); }, bodyMask: X.maskOf(f) };
+      const A = { hd, dir, eyes: X.eyesOf(headF, hd, dir, eyeKeys), sit: pose === 7 && !want.ride && !want.dance, torso: subSheets['torso' + anim] ? X.maskOf(frameOf(subSheets['torso' + anim], anim, dir, idx)) : new Uint8Array(FRAME * FRAME), skinAt: (x, y) => { if (x < 0 || y < 0 || x >= FRAME || y >= FRAME) return false; const i = (y * FRAME + x) * 4; return f[i + 3] && skinSet.has((f[i] << 16) | (f[i + 1] << 8) | f[i + 2]); }, bodyMask: X.maskOf(f) };
       const hands = X.handsOf(f, A, hd.y1 + 6, hd.y1 + 34), sipPose = pose === 5 || pose === 7;
       for (const [kind, ...a] of P.extras) {
         switch (kind) {

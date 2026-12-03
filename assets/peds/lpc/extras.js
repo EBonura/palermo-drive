@@ -89,19 +89,70 @@ export function fazzoletto(f, A, col = 'black') {
 }
 // ---------- glasses, stubble ----------
 const GL = [[18, 14, 20], [58, 34, 24], [150, 96, 44], [236, 236, 244]];   // near-black frame, a tortoiseshell brown, amber flecks, the glint on the lens
-export function roundGlasses(f, A, tort = true) {   // round frames, big enough to read: two rings of 5 pixels wide, a bridge and temples
+function oldRound(f, A, tort = true) {   // round frames, big enough to read: two rings of 5 pixels wide, a bridge and temples
   const { hd: h, dir } = A, ey = A.ey ?? h.y0 + Math.round(h.h * 0.5), cx = Math.round(h.cx);
   const ring = (x, y) => { for (const [dx, dy] of [[-1, -2], [0, -2], [1, -2], [2, -1], [2, 0], [2, 1], [1, 2], [0, 2], [-1, 2], [-2, 1], [-2, 0], [-2, -1]]) put(f, x + dx, y + dy, (dx === -1 && dy === -2 || dx === 2 && dy === 1) && tort ? GL[2] : GL[0]); put(f, x - 1, y - 1, GL[3]); };
   if (dir === 'back') return;
   if (dir === 'front') { ring(cx - 4, ey); ring(cx + 4, ey); put(f, cx - 1, ey - 1, GL[0]); put(f, cx, ey - 1, GL[0]); put(f, cx + 1, ey - 1, GL[0]); put(f, cx - 7, ey - 1, GL[0]); put(f, cx + 7, ey - 1, GL[0]); }
   else { const s = sideOf(dir); ring(cx + s * 3, ey); for (let k = 0; k < 6; k++) put(f, cx + s * (5 + k), ey - 1, GL[0]); }
 }
-export function rectGlasses(f, A) {   // big dark rectangular frames, thick on the top
+function oldRect(f, A) {   // big dark rectangular frames, thick on the top
   const { hd: h, dir } = A, ey = A.ey ?? h.y0 + Math.round(h.h * 0.5), cx = Math.round(h.cx), K = GL[0], Br = GL[1];
   const box = (x, y, w) => { for (let i = 0; i < w; i++) { put(f, x + i, y - 3, K); put(f, x + i, y - 2, K); put(f, x + i, y + 1, Br); } for (const yy of [-1, 0]) { put(f, x, y + yy, K); put(f, x + w - 1, y + yy, K); } put(f, x + 1, y - 1, GL[3]); };
   if (dir === 'back') return;
   if (dir === 'front') { box(cx - 7, ey, 6); box(cx + 1, ey, 6); put(f, cx - 1, ey - 2, K); put(f, cx, ey - 2, K); put(f, cx - 8, ey - 2, K); put(f, cx + 7, ey - 2, K); }
   else { const s = sideOf(dir); box(s < 0 ? cx - 7 : cx + 2, ey, 5); for (let k = 0; k < 6; k++) put(f, cx + s * (3 + k), ey - 2, K); }
+}
+// Where the eyes are, read from the head layer itself: [{ x0, x1, y0, y1 }], two for the front (left of the head's middle first), one for a side, none for the back or when the layer shows none.
+// The seeds are the pixels in the eye's own ramp (`keys`, the iris); the white of the eye and the dark lashes beside them, which are inside the head's outline (they do not touch its edge), are taken in
+// up to three steps from a seed. An elderly head draws its eyes as dark dots only: then the dark pixels inside the outline are the seeds.
+export function eyesOf(head, h, dir, keys) {
+  if (dir === 'back') return [];
+  const px = (x, y) => (head[(y * F + x) * 4] << 16) | (head[(y * F + x) * 4 + 1] << 8) | head[(y * F + x) * 4 + 2], op = (x, y) => x >= 0 && y >= 0 && x < F && y < F && head[(y * F + x) * 4 + 3] > 0;
+  const inside = (x, y) => op(x, y) && op(x - 1, y) && op(x + 1, y) && op(x, y - 1) && op(x, y + 1), white = (x, y) => px(x, y) === 0xf2f7f8, dark = (x, y) => head[(y * F + x) * 4] < 45 && head[(y * F + x) * 4 + 1] < 40;
+  const x0 = Math.round(h.x0), x1 = Math.round(h.x1), mid = Math.round(h.cx), got = new Set();
+  const seed = (test) => { for (let y = h.y0 + 1; y < h.y1; y++) for (let x = x0 + 1; x < x1; x++) if (inside(x, y) && test(x, y)) got.add(x + y * F); };
+  seed((x, y) => keys.has(px(x, y)) && !white(x, y));
+  if (!got.size) seed(dark);
+  if (dir !== 'front' && got.size) {   // a side: only the eye at the face's edge, not other dark pixels of the head
+    const xs = [...got].map(k => k % F), fx = sideOf(dir) < 0 ? Math.min(...xs) : Math.max(...xs);
+    for (const k of [...got]) if (Math.abs(k % F - fx) > 3) got.delete(k);
+  }
+  const sy = [...got].map(k => (k / F) | 0), ya = Math.min(...sy) - 1, yb = Math.max(...sy) + 1;   // (the rows of the seeds, one more either way)
+  for (let step = 0; step < 3; step++) for (const k of [...got]) { const x = k % F, y = (k / F) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (yy >= ya && yy <= yb && inside(xx, yy) && (white(xx, yy) || dark(xx, yy))) got.add(xx + yy * F); } }
+  const groups = dir === 'front' ? [[], []] : [[]];
+  for (const k of got) { const x = k % F, y = (k / F) | 0; groups[dir === 'front' ? (x < mid ? 0 : 1) : 0].push([x, y]); }
+  const out = [];
+  for (const g of groups) if (g.length) {
+    const e = { x0: Math.min(...g.map(q => q[0])), x1: Math.max(...g.map(q => q[0])), y0: Math.min(...g.map(q => q[1])), y1: Math.max(...g.map(q => q[1])) };
+    for (let n = 0; e.x1 - e.x0 < 3; n++) { if (n & 1) e.x0--; else e.x1++; }   // a lens is at least 4 wide and 3 high inside, whatever the eye is
+    while (e.y1 - e.y0 < 2) { e.y1++; if (e.y1 - e.y0 < 2) e.y0--; }
+    out.push(e);
+  }
+  return out.length === groups.length ? out : [];
+}
+// a lens frame round an eye: one pixel of frame all round, the top on two rows when `thick`; the glint is left out so the eye shows
+const lens = (f, e, col, thick, round) => {   // round: the four corners are left out
+  for (let x = e.x0 - 1; x <= e.x1 + 1; x++) { const edge = round && (x === e.x0 - 1 || x === e.x1 + 1); if (!edge) { put(f, x, e.y0 - 1, col); if (thick) put(f, x, e.y0 - 2, col); put(f, x, e.y1 + 1, col); } }
+  for (let y = e.y0; y <= e.y1; y++) { put(f, e.x0 - 1, y, col); put(f, e.x1 + 1, y, col); }
+};
+// the arm of the side view: from the back edge of the lens, along the top of the eye, to the ear; the bridge of the front: between the two lenses at the top of the eye; a short temple stub outside each lens
+function frameParts(f, A, K) {
+  const { hd: h, dir, eyes } = A;
+  if (dir === 'front') { const [l, r] = eyes; for (let x = l.x1 + 2; x < r.x0 - 1; x++) put(f, x, l.y0, K); put(f, l.x0 - 2, l.y0, K); put(f, r.x1 + 2, r.y0, K); }
+  else { const s = sideOf(dir), e = eyes[0]; for (let x = s < 0 ? e.x1 + 2 : e.x0 - 2, n = 0; n < 6; n++, x -= s) put(f, x, e.y0, K); }
+}
+export function roundGlasses(f, A, tort = true) {   // round frames over the eyes (tortoiseshell flecks if asked)
+  const { dir, eyes } = A; if (dir === 'back') return;
+  if (!eyes || !eyes.length) return oldRound(f, A, tort);
+  for (const e of eyes) { lens(f, e, GL[0], false, true); if (tort) { put(f, e.x0, e.y0 - 1, GL[2]); put(f, e.x1 + 1, e.y1, GL[2]); } }
+  frameParts(f, A, GL[0]);
+}
+export function rectGlasses(f, A) {   // thin dark rectangular frames round the eyes
+  const { dir, eyes } = A; if (dir === 'back') return;
+  if (!eyes || !eyes.length) return oldRect(f, A);
+  for (const e of eyes) lens(f, e, GL[0], true);
+  frameParts(f, A, GL[0]);
 }
 export function stubble(f, A, skin) {
   const { hd: h, dir } = A; if (dir === 'back') return; const D = [skin[1], skin[0]], y0 = h.y0 + Math.round(h.h * 0.62), y1 = h.y1 - 1;
