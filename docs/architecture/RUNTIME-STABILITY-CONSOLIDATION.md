@@ -430,3 +430,11 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Behavioral issue addressed**: subtracting the route length only once left these distances outside `[0, routeLength)` after a long frame or a vehicle lost from its route, which could then clamp the next vehicle spawn to the end of an edge.
 - **Verification**: new `arrotini-routes.mjs` passed for all six authored routes with a deterministic 100,000-second step; `architecture-gates.mjs` verified 364 runtime modules and 0 cycles; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.2 KB raw / ~37,736.8 KB gzip. `runtime-gameplay-data.mjs` remains failing on four generic browser 404 errors (the same class of headless errors noted in prior profile records); that test does not report the missing URLs, so this run cannot attribute them to the route change.
 - **Status**: **TARGETED ROUTE CHECKS VERIFIED; BROWSER INTEGRATION CHECK INCONCLUSIVE**.
+
+
+## Continuous Architecture Reengineering - Checkpoint 52
+
+- **Area**: made `runtime-gameplay-data.mjs` independent of generated bake outputs by adding `baking=off` to its source and production browser runs. The test focuses on mission/gameplay JSON lifecycle and the optional baked resources are outside that contract. Added failed-response URL/status details to its failure report.
+- **Finding**: the four prior 404s were requests for optional `/baking/pack-proto/vegetation-lod.pdp` and KTX2 arrays; the source test server does not publish generated bake outputs. Disabling baking removes those unrelated requests, rather than masking other browser errors.
+- **Verification**: `runtime-gameplay-data.mjs` passed in source mode (19 gameplay JSON requests) and production mode (0 separate JSON requests); `architecture-gates.mjs` verified 364 runtime modules and 0 cycles; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.2 KB raw / ~37,736.8 KB gzip.
+- **Status**: **VERIFIED SOURCE AND PRODUCTION**; mission gameplay checks pass in both serving modes, with useful failed-URL diagnostics retained.

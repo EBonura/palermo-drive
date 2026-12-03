@@ -33,13 +33,14 @@ try {
     const serving = mode === 'source' && sourceUrl ? null : await startServer(path.resolve(mode === 'source' ? '.' : 'dist'), cdnRoot);
     const base = serving ? new URL('http://127.0.0.1:' + serving.port) : new URL(sourceUrl);
     let page;
-    const errors = [], dataResponses = [];
+    const errors = [], failedResponses = [], dataResponses = [];
     try {
       page = await browser.newPage();
       page.on('pageerror', error => errors.push(error.message));
       page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
       page.on('response', response => {
         const url = new URL(response.url());
+        if (response.status() >= 400) failedResponses.push({ url: response.url(), status: response.status() });
         if (/^\/assets\/(?:gameplay|missions|online)\/.*\.json$/.test(url.pathname)) {
           dataResponses.push({ path: url.pathname, status: response.status(), type: response.headers()['content-type'] });
         }
@@ -51,7 +52,7 @@ try {
         return request.respond({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' },
           body: readFileSync(path.join(cdnRoot, cdn[1])) });
       });
-      base.search = 'play&debug&help=0&p2p=off&fixres&time=12&weather=clear&gfx=low';
+      base.search = 'play&debug&help=0&p2p=off&fixres&time=12&weather=clear&gfx=low&baking=off';
       await page.goto(base.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
       await page.waitForFunction(() => window.__missions?.slots?.length > 0 && !document.getElementById('loading'), { timeout: 120000, polling: 250 });
       if (mode === 'source') await page.evaluate(async () => { await import('/src/online/wire.js'); });
@@ -136,7 +137,7 @@ try {
       }
       console.log(mode, JSON.stringify(state), dataResponses.length, 'gameplay JSON files requested');
     } catch (error) {
-      console.error(mode, JSON.stringify({ errors, dataResponses }));
+      console.error(mode, JSON.stringify({ errors, failedResponses, dataResponses }));
       throw error;
     } finally {
       if (page) await page.close();
