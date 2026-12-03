@@ -1,5 +1,5 @@
 import { pairs, inPoly, groundY } from '../core.js';
-import { hyp2 } from '../math.js';
+import { clamp, hyp2 } from '../math.js';
 
 const GRID_STRIDE = 16384;
 const GRID_BIAS = 8192;
@@ -59,7 +59,7 @@ export class SegmentGrid2D {
           if (accept && !accept(s[4])) continue;
           const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz;
           if (l2 < 1e-6) continue;
-          const t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / l2));
+          const t = clamp(((x - s[0]) * dx + (z - s[1]) * dz) / l2, 0, 1);
           const px = s[0] + dx * t, pz = s[1] + dz * t;
           const d = hyp2(x - px, z - pz);
           if (d < maxd && (!best || d < best.d)) {
@@ -86,7 +86,7 @@ export class SegmentGrid2D {
           if (s[5] === queryId) continue;
           s[5] = queryId;
           const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz || 1;
-          const t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / l2));
+          const t = clamp(((x - s[0]) * dx + (z - s[1]) * dz) / l2, 0, 1);
           const r = radius ?? s[4];
           if (hyp2(x - s[0] - dx * t, z - s[1] - dz * t) < r) return true;
         }
@@ -261,7 +261,7 @@ export function* buildBuildingIndexIter(buildings, BUD = null) {
             const A = ring[q], B = ring[(q + 1) % ring.length];
             const dx = B[0] - A[0], dz = B[1] - A[1], l2 = dx * dx + dz * dz;
             if (l2 < 0.01) continue;
-            const t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / l2));
+            const t = clamp(((x - A[0]) * dx + (z - A[1]) * dz) / l2, 0, 1);
             const px = A[0] + dx * t, pz = A[1] + dz * t, d = hyp2(x - px, z - pz);
             if (d < maxd && (!best || d < best.d)) {
               const l = Math.sqrt(l2);

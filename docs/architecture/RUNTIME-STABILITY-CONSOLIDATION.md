@@ -307,3 +307,11 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Code size**: these three runtime modules decreased by 492 normalized UTF-8 bytes; runtime file count unchanged.
 - **Verification**: `props-lifecycle.mjs` (central and dense full-output fingerprints), `mission-engine.mjs`, `mission-collect-hunts.mjs` (14 independent traces), `mission-hud.mjs`, `roadwork-ramps.mjs`, and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.0 KB raw / 37,736.7 KB estimated gzip.
 - **Status**: `VERIFIED OFFLINE`; prop output, mission traces, route geometry, and roadwork fixtures remain within their existing baselines. No performance claim is made.
+
+## Continuous Architecture Reengineering — Checkpoint 36
+
+- **Area**: consolidated the three repeated segment-projection clamps in `props/spatial-context.js` on the existing `math.js:clamp()` helper. The spatial queries retain their existing projection, radius, and tie-breaking logic.
+- **Code size**: one runtime module changed; normalized UTF-8 source decreased by 32 bytes. Runtime module count is unchanged.
+- **Verification**: `props-spatial-context.mjs`, `props-lifecycle.mjs` (central and dense full-output fingerprints), `prop-tile-batches.mjs`, `architecture-gates.mjs` (364 runtime modules, 0 cycles), and `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,734.9 KB raw / 37,736.7 KB estimated gzip.
+- **Limits**: a small standalone clamp microbenchmark was noisy across warm-up runs; no performance gain is claimed. Next, resume the props generation and placement audit, measuring candidate reduction against deterministic output before adding a broader abstraction.
+- **Status**: `VERIFIED OFFLINE`; spatial behavior and generated props match the existing offline fixtures.
