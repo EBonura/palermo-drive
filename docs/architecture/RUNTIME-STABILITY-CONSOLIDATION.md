@@ -293,3 +293,10 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Code size and performance**: `src/props.js` increased by 33 normalized UTF-8 bytes; runtime file count unchanged. Repeated work now uses bounded-cell queries after a one-time pass over existing poles. No in-game or microbenchmark timing was captured, so no frame-time gain is claimed.
 - **Verification**: `props-lifecycle.mjs`, `props-spatial-context.mjs`, `prop-tile-batches.mjs`, and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.5 KB raw / 37,737.1 KB estimated gzip.
 - **Status**: `VERIFIED OFFLINE`; strict-distance behavior and deterministic output match on the central and dense mapped-lamp fixtures.
+
+## Continuous Architecture Reengineering — Checkpoint 34
+
+- **Area**: shared 2D point-to-segment distance in `src/math.js`. Replaced the duplicate implementations in `buildings.js` and `expressway.js` with the shared pure helper. Degenerate segments, endpoint clamping, and Euclidean distance are covered directly; a fast-road index integration check confirms width-adjusted gaps still use the helper.
+- **Code size**: the three runtime modules decreased by 94 normalized UTF-8 bytes net; runtime file count unchanged.
+- **Parity and verification**: `buildings-geometry-golden.mjs` preserves historic-centre and peripheral mesh hashes; `building-engine.mjs`, `fence-profile.mjs`, `traffic-graph-road-class.mjs` (including fast-road gap integration), `props-spatial-context.mjs`, and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.3 KB raw / 37,737.0 KB estimated gzip.
+- **Status**: `VERIFIED OFFLINE`; existing building output hashes and road-width-adjusted query cases remain unchanged. No runtime timing claim is made.

@@ -8,6 +8,7 @@ import { weightedChoice } from './rng.js';
 import { sliceOver } from './slice.js';
 import * as THREE from 'three';
 import { D, groundY, boundedRing, pairs, signedArea, rng, inPoly } from './core.js';
+import { distanceToSegment } from './math.js';
 import { NIGHT } from './daynight.js'; // [day/night] shared uniform: share of lit windows (0 by day)
 import { ZONES, zoneAt, floorsAt, applyDistrictHeights } from './districts.js';
 import PUB_ROUTES from '../assets/missions/pub-routes.json' with { type: 'json' };
@@ -261,13 +262,6 @@ const TPAL = new Map();   // the plaster palette of a town zone as colours, for 
 // =====================================================================================
 // Spatial lookups
 // =====================================================================================
-function segmentDistance(x, z, ax, az, bx, bz) {
-  const dx = bx - ax, dz = bz - az, length2 = dx * dx + dz * dz;
-  const along = length2 > 0 ? ((x - ax) * dx + (z - az) * dz) / length2 : 0;
-  const t = along < 0 ? 0 : along > 1 ? 1 : along;
-  return Math.hypot(x - ax - dx * t, z - az - dz * t);
-}
-
 function* buildLookupsIter(data = D) {
   const BC = 30, bgrid = new Map(), binfo = [];
   for (let i = 0; i < data.buildings.length; i++) {
@@ -302,7 +296,7 @@ function* buildLookupsIter(data = D) {
     const l = rgrid.get(Math.floor(x / RC) * 100003 + Math.floor(z / RC)); let best = 1e9, br = null;
     if (!l) return { d: best, r: br };
     for (const s of l) {
-      const d = segmentDistance(x, z, s.x1, s.z1, s.x2, s.z2) - s.hw;
+      const d = distanceToSegment(x, z, s.x1, s.z1, s.x2, s.z2) - s.hw;
       if (d < best) { best = d; br = s.r; }
     }
     return { d: best, r: br };
@@ -435,7 +429,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       let m = 1e9;
       for (const ring of rings) for (let i = 0; i < ring.length; i++) {
         const a = ring[i], b = ring[(i + 1) % ring.length];
-        m = Math.min(m, segmentDistance(x, z, a[0], a[1], b[0], b[1]));
+        m = Math.min(m, distanceToSegment(x, z, a[0], a[1], b[0], b[1]));
       }
       return m;
     };

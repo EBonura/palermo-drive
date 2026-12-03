@@ -15,6 +15,11 @@ globalThis.window = { PALERMO_DATA: { bounds: [-10_000, -10_000, 10_000, 10_000]
 globalThis.document = { getElementById: () => null };
 
 const { SegmentGrid2D, PointGrid2D, buildBuildingIndexIter } = await import('../../src/props/spatial-context.js');
+const { distanceToSegment } = await import('../../src/math.js');
+
+assert.equal(distanceToSegment(4, 3, 0, 0, 8, 0), 3);
+assert.equal(distanceToSegment(-3, 0, 0, 0, 8, 0), 3, 'points before the segment clamp to its first endpoint');
+assert.equal(distanceToSegment(2, 4, 2, 1, 2, 1), 3, 'a degenerate segment is treated as one point');
 
 const grid = new SegmentGrid2D(24);
 grid.addSegment(-100, -12, 100, -12, 'west-road');

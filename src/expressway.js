@@ -13,6 +13,7 @@
 import { rasterMask } from './core.js';
 import { entries } from './engine/assets/compiled.js';
 import { CARRIAGEWAY_WIDTHS_ID } from './engine/assets/road-profile-schema.js';
+import { distanceToSegment } from './math.js';
 
 const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noexpressway');
 const profile = entries.find(({ definition }) => definition.id === CARRIAGEWAY_WIDTHS_ID)?.definition;
@@ -56,11 +57,6 @@ export function fastIndex(roads) {
   return { fast: (x, z) => gap(cells[0], x, z), other: (x, z) => gap(cells[1], x, z) };
 }
 
-function distanceToSegment(x, z, x0, z0, x1, z1) {
-  const dx = x1 - x0, dz = z1 - z0, length2 = dx * dx + dz * dz;
-  const t = length2 > 0 ? Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / length2)) : 0;
-  return hh(x0 + dx * t - x, z0 + dz * t - z);
-}
 const distSeg = (x, z, s) => distanceToSegment(x, z, s.x0, s.z0, s.x1, s.z1);
 
 export function expresswayRails(data, fences) {

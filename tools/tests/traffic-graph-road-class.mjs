@@ -1,5 +1,24 @@
 import assert from 'node:assert/strict';
+import path from 'node:path';
+import { registerHooks } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { createGraph } from '../../src/traffic-graph.js';
+
+const threeUrl = pathToFileURL(path.resolve('tools/build/node_modules/three')).href;
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === 'three') return { url: `${threeUrl}/build/three.module.js`, shortCircuit: true };
+    return next(specifier, context);
+  },
+});
+globalThis.window = { PALERMO_DATA: { bounds: [-10_000, -10_000, 10_000, 10_000] } };
+globalThis.document = { getElementById: () => null };
+const { fastIndex, hwOf } = await import('../../src/expressway.js');
+
+const motorway = { k: 'motorway', w: 10, p: [0, 0, 100, 0] }, residential = { k: 'residential', w: 6, p: [0, 40, 100, 40] };
+const spatialIndex = fastIndex([motorway, residential]);
+assert.equal(spatialIndex.fast(50, 8), 4, 'fast-road gap uses point-to-segment distance minus half width');
+assert.equal(spatialIndex.other(50, 40), -hwOf(residential), 'other-road gap uses the shared point-to-segment distance');
 
 const graph = createGraph();
 const roads = [
