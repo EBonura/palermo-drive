@@ -10,11 +10,20 @@ export class SegmentGrid2D {
   constructor(cellSize = 24) {
     this.cellSize = cellSize;
     this.cells = new Map();
+    this.queryId = 0;
+  }
+
+  #nextQueryId() {
+    if (this.queryId >= Number.MAX_SAFE_INTEGER) {
+      for (const bucket of this.cells.values()) for (const segment of bucket) segment[5] = 0;
+      this.queryId = 0;
+    }
+    return ++this.queryId;
   }
 
   addSegment(x0, z0, x1, z1, payload = null) {
     const cs = this.cellSize;
-    const seg = [x0, z0, x1, z1, payload];
+    const seg = [x0, z0, x1, z1, payload, 0];
     const i0 = Math.floor(Math.min(x0, x1) / cs), i1 = Math.floor(Math.max(x0, x1) / cs);
     const j0 = Math.floor(Math.min(z0, z1) / cs), j1 = Math.floor(Math.max(z0, z1) / cs);
     for (let ix = i0; ix <= i1; ix++) {
@@ -36,6 +45,7 @@ export class SegmentGrid2D {
 
   nearest(x, z, maxd, accept = null) {
     const cs = this.cellSize;
+    const queryId = this.#nextQueryId();
     let best = null;
     const i0 = Math.floor((x - maxd) / cs), i1 = Math.floor((x + maxd) / cs);
     const j0 = Math.floor((z - maxd) / cs), j1 = Math.floor((z + maxd) / cs);
@@ -44,6 +54,8 @@ export class SegmentGrid2D {
         const bucket = this.cells.get(cellKey(i, j));
         if (!bucket) continue;
         for (const s of bucket) {
+          if (s[5] === queryId) continue;
+          s[5] = queryId;
           if (accept && !accept(s[4])) continue;
           const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz;
           if (l2 < 1e-6) continue;
@@ -62,6 +74,7 @@ export class SegmentGrid2D {
 
   anyWithin(x, z, radius = null, maxPayloadRadius = 20) {
     const cs = this.cellSize;
+    const queryId = this.#nextQueryId();
     const search = radius ?? maxPayloadRadius;
     const i0 = Math.floor((x - search) / cs), i1 = Math.floor((x + search) / cs);
     const j0 = Math.floor((z - search) / cs), j1 = Math.floor((z + search) / cs);
@@ -70,6 +83,8 @@ export class SegmentGrid2D {
         const bucket = this.cells.get(cellKey(i, j));
         if (!bucket) continue;
         for (const s of bucket) {
+          if (s[5] === queryId) continue;
+          s[5] = queryId;
           const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz || 1;
           const t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / l2));
           const r = radius ?? s[4];
