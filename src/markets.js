@@ -252,7 +252,6 @@ export function createMarkets(env) {
       const id = peds.spawnScripted(VEND[s[3]], x, z); if (id < 0) break;
       peds.face(id, s[0] + Math.sin(r) * 3, s[1] + Math.cos(r) * 3); mk.ids[i] = id; active.push(i); activeCount++;
     }
-    active.sort((a, b) => a - b);
     return activeCount;
   }
   function update(dt) {
