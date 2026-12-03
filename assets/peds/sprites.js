@@ -141,8 +141,9 @@ const TYPES = [
     hoops: true, wandererFace: true, tattoo: '#2f3f52', tattooForearm: true, tattooSide: 'right', chestInk: true, filming: true, bottom: { type: 'trousers', col: '#c9b998' }, shoes: '#ecebe6', speed: 0.9 },
   { id: 'wanderer_tweed', gen: false, age: 'adult', tw: 14, skin: '#b48c5c', hair: '#9a9894', hairStyle: 'bald', face: { beard: 'full', beardCol: '#8f8d89', mustacheCol: '#2e2a27' }, top: '#7b7e82', collar: true, sleeve: 'long', ramps: { skin: 'olive', top: 'slate', shoes: 'white', beard: 'white', mustache: 'dark_gray' },
     hat: { type: 'flatcap', col: '#6d6e70' }, hoops: true, wandererFace: true, filming: true, bottom: { type: 'trousers', col: '#33363b' }, shoes: '#ecebe6', speed: 0.9 },
-  // ---- the founder of the folk group that dances in Piazza Bellini (src/dancers.js): bald, a full brown beard, a black leather jacket worn open over a white tee, and blue jeans. Not in the crowd; he stands among the onlookers of the dance.
-  { id: 'founder', gen: false, glasses: false, age: 'adult', sex: 'm', skin: '#cf9d78', hair: '#2a2018', hairStyle: 'bald', beard: '#6b4426', top: '#1c1a1e', sleeve: 'long', jacket: true, tee: '#f0eee8', bottom: { type: 'trousers', col: '#3a5a8c', jeans: true }, shoes: '#ecebe6', speed: 1.0 },
+  // ---- the founder of the folk group that dances in Piazza Bellini (src/dancers.js), as he made his own driver in the game (the creator's settings he sent, 3 Dec 2026): bald, light skin, a full dark brown beard,
+  // a white t-shirt, navy shorts, black shoes, no glasses. The ramps are the creator's own colour names, so the look is the same. Not in the crowd; he stands among the onlookers of the dance.
+  { id: 'founder', gen: false, glasses: false, age: 'adult', sex: 'm', skin: '#e4a47c', hair: '#421603', hairStyle: 'bald', beard: '#421603', top: '#f0eee8', sleeve: 'short', bottom: { type: 'shorts', col: '#322d6a' }, shoes: '#22282a', ramps: { skin: 'light', top: 'white', bottom: 'navy', shoes: 'black', beard: 'dark_brown' }, speed: 1.0 },
 ];
 
 // who is who: sex (default m) and age group (default adult); varyTop / varyBottom let the generator change the colours of the generic everyday types
