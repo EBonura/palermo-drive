@@ -1788,11 +1788,13 @@ function* generate(S, BUD) {
         px = x; py = y; pz = z;
       }
     };
-    const lampHere = (x, z, r) => {   // a lamp pole of any of the rows so far (the real ones, the kerb rows of 4 and 12 c, these)
-      if (lampGrid && lampGrid.find(x, z, r) !== null) return true;
-      const b = buckets.lamp_pole; if (b) for (const e of b.values()) for (let i = 0; i < e.m.length; i += 5) if (hyp2(e.m[i] - x, e.m[i + 2] - z) < r) return true;
-      return false;
-    };
+    let poleGrid = null;
+    const poles = buckets.lamp_pole;
+    if (poles) {
+      poleGrid = new PointGrid2D(24);
+      for (const e of poles.values()) for (let i = 0; i < e.m.length; i += 5) poleGrid.add(e.m[i], e.m[i + 2], true);
+    }
+    const lampHere = (x, z, r) => (lampGrid && lampGrid.find(x, z, r) !== null) || (poleGrid && poleGrid.find(x, z, r) !== null);
     let np = 0, nl = 0, nw = 0;
     const POLE_CAP = Math.round(120 * DEN), LAMP_CAP = Math.round(60 * DEN);
     for (const r of S.roads) {
@@ -1852,7 +1854,7 @@ function* generate(S, BUD) {
             const x = cx + nx * (e + 0.7), z = cz + nz * (e + 0.7);
             if (!inBounds(x, z) || road(x, z) || raisedMask(x, z) || inB(x, z) || nearWall(x, z, 0.8) || nearJunction(x, z, 6) || hasPoint(zebraGrid, x, z, 3) || lampHere(x, z, 30) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z)) continue;
             const y = groundY(x, z); if (y < 0.8 || Math.abs(y - groundY(cx, cz)) > 1.8 || fall(x, z) > 0.4) continue;
-            put('lamp_pole', x, y, z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5); nl++;
+            put('lamp_pole', x, y, z, Math.atan2(nx, nz) + Math.PI / 2); (poleGrid ||= new PointGrid2D(24)).add(x, z, true); occAdd(x, z, 0.5); nl++;
           }
         });
       }

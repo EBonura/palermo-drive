@@ -285,3 +285,11 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Evidence**: before freezing the clock, per-mesh hashes showed all 54 of 55 meshes unchanged; only `prop_signal` varied, matching the time-driven light code. With the clock fixed, the whole-process test produced the same fingerprint in five consecutive runs (three sequential and two concurrent), then passed again with the committed assertion. Temporary diagnostic logs were removed.
 - **Verification**: `props-lifecycle.mjs`, `props-spatial-context.mjs`, and `git diff --check` passed.
 - **Status**: `VERIFIED OFFLINE`; the test now separates deterministic prop output from the intentionally time-varying signal phase. No production behavior changed.
+
+## Continuous Architecture Reengineering — Checkpoint 33
+
+- **Area**: procedural rural lamp placement in `src/props.js`. Replaced the per-candidate scan across every existing `lamp_pole` bucket with a local `PointGrid2D`: seed it once from the same bucket coordinates, then add each accepted rural pole as it is placed. The mapped-lamp grid remains separate and is queried with the original strict radius.
+- **Parity**: `props-lifecycle.mjs` retains exact central-tile output and now checks the dense tile's full fingerprint, instance count, and triangle budget; both tiles match their committed goldens. This covers selected positions and generated mesh attributes, not only aggregate counts.
+- **Code size and performance**: `src/props.js` increased by 33 normalized UTF-8 bytes; runtime file count unchanged. Repeated work now uses bounded-cell queries after a one-time pass over existing poles. No in-game or microbenchmark timing was captured, so no frame-time gain is claimed.
+- **Verification**: `props-lifecycle.mjs`, `props-spatial-context.mjs`, `prop-tile-batches.mjs`, and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.5 KB raw / 37,737.1 KB estimated gzip.
+- **Status**: `VERIFIED OFFLINE`; strict-distance behavior and deterministic output match on the central and dense mapped-lamp fixtures.
