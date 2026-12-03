@@ -134,3 +134,10 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Code size**: removed five net lines and `339 B` from `src/world.js` (`1` line added, `6` removed). No new module or wrapper was introduced.
 - **Verification**: `world-workers.mjs`, `world-collision-integration.mjs` (100k hot-loop queries), `world-construction-foundation.mjs`, `architecture-gates.mjs` (`364` runtime modules, 0 cycles), Python (`88` passed, `1` skipped), and production build passed. Optional lidar/DEM inputs remain unavailable. Production output: `1,436` files / `55,735.6 KB` raw / `37,737.2 KB` estimated gzip.
 - **Status**: `VERIFIED OFFLINE`; the scan predicate is shared and the timeout/readiness branches remain in place. Next: audit the remaining tile task state transitions for repeated disposal/registration sequences with real consumers before consolidating.
+
+## Continuous Architecture Reengineering — Checkpoint 12
+
+- **Area**: world tile release lifecycle. Full tile release now drops its lean-renderer occlusion grid before unregistering the tile's other resources, matching the existing downgrade path. This prevents a released tile's occlusion raster from remaining registered.
+- **Regression guard**: added `world-lifecycle.mjs`, a static source guard requiring both downgrade and full release to drop their occlusion grid, with release ordering checked before other teardown. This is a source-level guard, not a browser streaming soak test.
+- **Verification**: `world-lifecycle.mjs`, `world-workers.mjs`, `world-collision-integration.mjs` (100k queries), `world-construction-foundation.mjs` (5 pilots), and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped; optional lidar/DEM inputs unavailable. Production build passed to a temporary output directory: 1,436 files / 55,735.6 KB raw / 37,737.2 KB estimated gzip.
+- **Status**: `VERIFIED OFFLINE`; no in-game tile-streaming soak was performed. Continue auditing concrete world resource transitions and props placement duplication.
