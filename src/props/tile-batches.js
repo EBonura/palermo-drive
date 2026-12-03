@@ -50,8 +50,8 @@ export function* buildPropBatches(res, parent, BUD, { models, materials, signMat
         im.userData.lampPts = new Float32Array(lp);
       }
       meshes.push(im); meshOf[name + '|' + ckey] = im; parent.add(im); tris += per * n; total += n;
+      if (BUD.over()) yield;
     }
-    if (BUD.over()) yield;
   }
   function append(geometry, material, { name = '', castShadow = false, receiveShadow = true, cull } = {}) {
     const mesh = new THREE.Mesh(geometry, material);

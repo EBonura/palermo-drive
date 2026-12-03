@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { isBakingEnabled, prefetchRuntimeAssets } from './baking/baking-runtime.js';
 import { hyp2, makePhysics, PARKED_MOVED, PARKED_TAKEN } from './props/physics.js';
 import { buildPropBatches, disposePropBatches } from './props/tile-batches.js';
+import { SegmentGrid2D, PointGrid2D, forEachSeg, forEachWallEdge, polylineLength, clippedPolyBounds, makeSurfaceElevation, buildBuildingIndexIter } from './props/spatial-context.js';
 import { createFurnitureCatalog, createFurnitureMaterial } from './props/street-furniture.js';
 import { entries as assetEntries } from './engine/assets/compiled.js';
 import { groundY, boundedRing, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas } from './core.js';
@@ -107,73 +108,46 @@ const billboardModel = furniture.registry.get('billboard').geometry;
 // textures. The instance colour's red channel is the advert (posterCol); uv says the part (poster 0..1, frame -1, lamp lens -2). At night (NIGHT.win, daynight.js) the lamps
 // glow and the poster takes a soft light, stronger at the top under them. No extra draw: one InstancedMesh per props cell, as before.
 const posterCol = k => new THREE.Color((k + 0.5) / 16, 0, 0);
-function posterMaterial() {
-  const cv = document.createElement('canvas'); cv.width = POSTER_COLS * CELL_W; cv.height = POSTER_ROWS * CELL_H;
+function createAtlasMaterial(w, h, paintFn, roughness, cacheKey, { lazyFonts = false, vertexAtlas = false, emissiveGlsl }) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  const paint = () => { paintAtlas(cv.getContext('2d'), cv.width, cv.height); map.needsUpdate = true; freeCanvas(map, (g, w, h) => paintAtlas(g, w, h)); };
-  // Painted and uploaded when the first billboard is placed (userData.need, called where a tile's props put one), not at the start: the billboards stand along the fast
-  // roads only, and until one is near the atlas would hold 11 MB of the GPU's memory for nothing. A tile is built over many frames, so the atlas
-  // is there before its billboards are drawn.
+  const paint = () => { paintFn(cv.getContext('2d'), cv.width, cv.height); map.needsUpdate = true; freeCanvas(map, paintFn); };
   let asked = false;
   const need = () => {
     if (asked) return; asked = true;
-    // the headlines are Impact; a device without it uses Barlow Condensed, which the page loads (src/ui.css): wait for it there, a little
     const pc = document.createElement('canvas'); pc.width = pc.height = 1;
     const probe = pc.getContext('2d'); probe.font = '40px monospace'; const a = probe.measureText('MWMWiiii').width; probe.font = '40px Impact, monospace';
     if (probe.measureText('MWMWiiii').width !== a || !document.fonts?.load) paint();
     else Promise.race([document.fonts.load('700 40px "Barlow Condensed"'), new Promise(r => setTimeout(r, 4000))]).then(paint, paint);
   };
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 0.75, metalness: 0.0 });
-  m.userData.need = need;
+  if (!lazyFonts) paint();
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness, metalness: 0.0 });
+  if (lazyFonts) m.userData.need = need;
   m.onBeforeCompile = sh => {
     sh.uniforms.uWin = NIGHT.win;
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vPart;')
-      .replace('#include <color_vertex>', `vColor = vec4( 1.0 );
-#ifdef USE_COLOR
-vColor.rgb *= color;
-#endif`)
-      .replace('#include <uv_vertex>', `#include <uv_vertex>
-{ float k = floor( instanceColor.r * 16.0 ); vec2 cell = vec2( mod( k, ${POSTER_COLS}.0 ), floor( k / ${POSTER_COLS}.0 ) );
-  vPart = uv.x < -1.5 ? -2.0 : uv.x < -0.5 ? -1.0 : uv.y;
-  vMapUv = uv.x < -0.5 ? vec2( -1.0 ) : vec2( ( cell.x + 0.002 + uv.x * 0.996 ) / ${POSTER_COLS}.0, 1.0 - ( cell.y + 0.004 + ( 1.0 - uv.y ) * 0.992 ) / ${POSTER_ROWS}.0 ); }`);
+    if (vertexAtlas) {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying float vPart;')
+        .replace('#include <color_vertex>', 'vColor = vec4( 1.0 );\n#ifdef USE_COLOR\nvColor.rgb *= color;\n#endif')
+        .replace('#include <uv_vertex>', `#include <uv_vertex>\n{ float k = floor( instanceColor.r * 16.0 ); vec2 cell = vec2( mod( k, ${POSTER_COLS}.0 ), floor( k / ${POSTER_COLS}.0 ) );\n  vPart = uv.x < -1.5 ? -2.0 : uv.x < -0.5 ? -1.0 : uv.y;\n  vMapUv = uv.x < -0.5 ? vec2( -1.0 ) : vec2( ( cell.x + 0.002 + uv.x * 0.996 ) / ${POSTER_COLS}.0, 1.0 - ( cell.y + 0.004 + ( 1.0 - uv.y ) * 0.992 ) / ${POSTER_ROWS}.0 ); }`);
+    }
+    const mapCond = vertexAtlas ? 'vPart >= 0.0' : 'vMapUv.x >= 0.0';
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uWin;\nvarying float vPart;')
-      .replace('#include <map_fragment>', `vec4 sampledDiffuseColor = texture2D( map, max( vMapUv, 0.0 ) );
-if ( vPart >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-{ float nk = smoothstep( 0.0, 0.08, uWin );
-  if ( vPart < -1.5 ) totalEmissiveRadiance += vec3( 1.0, 0.86, 0.62 ) * 2.5 * nk;
-  else if ( vPart >= 0.0 ) totalEmissiveRadiance += diffuseColor.rgb * ( 0.25 + 0.35 * vPart ) * nk; }`);
+      .replace('#include <common>', `#include <common>\nuniform float uWin;${vertexAtlas ? '\nvarying float vPart;' : ''}`)
+      .replace('#include <map_fragment>', `vec4 sampledDiffuseColor = texture2D( map, max( vMapUv, 0.0 ) );\nif ( ${mapCond} ) diffuseColor *= sampledDiffuseColor;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{ float nk = smoothstep( 0.0, 0.08, uWin );\n${emissiveGlsl} }`);
   };
-  m.customProgramCacheKey = () => 'billboard-poster';
+  m.customProgramCacheKey = () => cacheKey;
   return m;
 }
-// The supermarkets' material (generate, 2b): the atlas of the sixteen parody signs (src/supermarkets.js, 1024 x 1024, 5.6 MB with its mipmaps), made with the first tile that
-// has a store and freed after upload like the posters. uv inside 0..1 reads the atlas; uv.x -1 is a part in its vertex colour that glows warm by uv.y at night (the shop
-// windows), uv.x -2 one that glows in its own colour by uv.y (the bands, the sign boxes). The sign faces glow as a backlit sign does.
+const posterMaterial = () => createAtlasMaterial(POSTER_COLS * CELL_W, POSTER_ROWS * CELL_H, paintAtlas, 0.75, 'billboard-poster', {
+  lazyFonts: true, vertexAtlas: true,
+  emissiveGlsl: '  if ( vPart < -1.5 ) totalEmissiveRadiance += vec3( 1.0, 0.86, 0.62 ) * 2.5 * nk;\n  else if ( vPart >= 0.0 ) totalEmissiveRadiance += diffuseColor.rgb * ( 0.25 + 0.35 * vPart ) * nk;',
+});
 let SIGN_MAT = null;
-function signMat() {
-  if (SIGN_MAT) return SIGN_MAT;
-  const cv = document.createElement('canvas'); cv.width = SIGN_COLS * SIGN_W; cv.height = SIGN_ROWS * SIGN_H;
-  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  paintSigns(cv.getContext('2d'), cv.width, cv.height); map.needsUpdate = true; freeCanvas(map, (g, w, h) => paintSigns(g, w, h));   // (the fonts are the page's own by the time a tile builds)
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 0.6, metalness: 0.0 });
-  m.onBeforeCompile = sh => {
-    sh.uniforms.uWin = NIGHT.win;
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uWin;')
-      .replace('#include <map_fragment>', `vec4 sampledDiffuseColor = texture2D( map, max( vMapUv, 0.0 ) );
-if ( vMapUv.x >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-{ float nk = smoothstep( 0.0, 0.08, uWin );
-  if ( vMapUv.x >= 0.0 ) totalEmissiveRadiance += diffuseColor.rgb * 0.55 * nk;
-  else if ( vMapUv.x > -1.5 ) totalEmissiveRadiance += vec3( 1.0, 0.82, 0.58 ) * vMapUv.y * nk;
-  else totalEmissiveRadiance += diffuseColor.rgb * vMapUv.y * nk; }`);
-  };
-  m.customProgramCacheKey = () => 'supermarket-sign';
-  return SIGN_MAT = m;
-}
+const signMat = () => SIGN_MAT || (SIGN_MAT = createAtlasMaterial(SIGN_COLS * SIGN_W, SIGN_ROWS * SIGN_H, paintSigns, 0.6, 'supermarket-sign', {
+  emissiveGlsl: '  if ( vMapUv.x >= 0.0 ) totalEmissiveRadiance += diffuseColor.rgb * 0.55 * nk;\n  else if ( vMapUv.x > -1.5 ) totalEmissiveRadiance += vec3( 1.0, 0.82, 0.58 ) * vMapUv.y * nk;\n  else totalEmissiveRadiance += diffuseColor.rgb * vMapUv.y * nk;',
+}));
 const MATS = {
   std: createFurnitureMaterial(THREE, false),
   dbl: createFurnitureMaterial(THREE, true),
@@ -194,58 +168,6 @@ const SCALE_R = new Set(Object.keys(vegetationModels));
 
 // Placement weights and colours are shared by all tiles. Runtime rules own the random draws.
 const { districts, roadClasses, treeMixes, palettes, parking } = placement;
-
-// ------------------------------------------------------------------ building index (exact point test + nearest wall)
-function makeIndex(buildings) {
-  const BC = 32, bgrid = new Map(), bl = [];
-  const bkey = (ix, iz) => (ix + 512) * 1024 + (iz + 512);
-  for (const b of buildings) {
-    const outer = pairs(b.p), holes = (b.holes || []).map(pairs);
-    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-    for (const [x, z] of outer) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
-    const o = { outer, holes, x0, z0, x1, z1, h: b.h || 0 }; bl.push(o);
-    for (let ix = Math.floor(x0 / BC); ix <= Math.floor(x1 / BC); ix++) for (let iz = Math.floor(z0 / BC); iz <= Math.floor(z1 / BC); iz++) {
-      const k = bkey(ix, iz); let a = bgrid.get(k); if (!a) bgrid.set(k, a = []); a.push(o);
-    }
-  }
-  const cellB = (x, z) => bgrid.get(bkey(Math.floor(x / BC), Math.floor(z / BC)));
-  function bAt(x, z) {   // the building at (x, z), or null
-    const a = cellB(x, z); if (!a) return null;
-    for (const o of a) {
-      if (x < o.x0 || x > o.x1 || z < o.z0 || z > o.z1) continue;
-      if (inPoly(o.outer, x, z)) { let hole = false; for (const h of o.holes) if (inPoly(h, x, z)) { hole = true; break; } if (!hole) return o; }
-    }
-    return null;
-  }
-  const inB = (x, z) => bAt(x, z) !== null;
-  // nearest wall edge within maxd: {d, px, pz, nx, nz} with n pointing away from the building
-  function nearWall(x, z, maxd) {
-    let best = null;
-    const i0 = Math.floor((x - maxd) / BC), i1 = Math.floor((x + maxd) / BC), j0 = Math.floor((z - maxd) / BC), j1 = Math.floor((z + maxd) / BC);
-    const seen = new Set();
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const a = bgrid.get(bkey(i, j)); if (!a) continue;
-      for (const o of a) {
-        if (seen.has(o)) continue; seen.add(o);
-        if (x < o.x0 - maxd || x > o.x1 + maxd || z < o.z0 - maxd || z > o.z1 + maxd) continue;
-        const ring = o.outer;
-        for (let q = 0; q < ring.length; q++) {
-          const A = ring[q], B = ring[(q + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], l2 = dx * dx + dz * dz;
-          if (l2 < 0.01) continue;
-          const t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / l2)), px = A[0] + dx * t, pz = A[1] + dz * t;
-          const d = hyp2(x - px, z - pz);
-          if (d < maxd && (!best || d < best.d)) {
-            const l = Math.sqrt(l2); let nx = dz / l, nz = -dx / l;
-            if (inB(px + nx * 0.4, pz + nz * 0.4)) { nx = -nx; nz = -nz; }
-            best = { d, px, pz, nx, nz };
-          }
-        }
-      }
-    }
-    return best;
-  }
-  return { bl, inB, bAt, nearWall };
-}
 
 // Parked cars use 100 m cells to keep distance culling fine in a 500 m tile.
 const CELL_OF = { panda: 100, punto: 100, smart: 100, van: 100 };
@@ -268,7 +190,7 @@ function* generate(S, BUD) {
   const pick = arr => arr[Math.floor(rand() * arr.length)];
   const wpick = items => weightedChoice(items, rand());
   const inBounds = S.inBounds, DEN = S.den;
-  const gy = (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0);
+  const gy = makeSurfaceElevation(raisedMask, CURB);
 
   // ---------- instance buckets
   const colls = [];
@@ -291,6 +213,7 @@ function* generate(S, BUD) {
     if (sp) colls.push({ model, key, i: e.m.length / 5 - 1, x, y, z, rot, s, sp, st: 0, im: null, circ: sp.c, x0: x, z0: z, y0: y, rot0: rot, slot });
   }
 
+  S.idx = yield* buildBuildingIndexIter(S.bdata, BUD);
   const bl = S.idx.bl, own = bl.slice(0, S.ownCount), inB = S.idx.inB, nearWall = S.idx.nearWall;
   const wallClear = (x, z, r) => !inB(x, z) && !nearWall(x, z, r);
 
@@ -302,46 +225,28 @@ function* generate(S, BUD) {
 
   // ---------- roads
   const DRIVE = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service']);
-  const RC = 24, rgrid = new Map(), rkey = (i, j) => (i + 1024) * 2048 + (j + 1024);
+  const roadGrid = new SegmentGrid2D(24);
   const juncs = new Map();
-  S.roads.forEach((r, ri) => {
-    if (!DRIVE.has(r.k)) return;
+  for (let ri = 0; ri < S.roads.length; ri++) {
+    const r = S.roads[ri];
+    if (!DRIVE.has(r.k)) continue;
+    roadGrid.addFlatPolyline(r.p, r);
     const p = pairs(r.p);
-    for (let i = 0; i < p.length - 1; i++) {
-      const a = p[i], b = p[i + 1], seg = [a[0], a[1], b[0], b[1], ri];
-      for (let ix = Math.floor(Math.min(a[0], b[0]) / RC); ix <= Math.floor(Math.max(a[0], b[0]) / RC); ix++)
-        for (let iz = Math.floor(Math.min(a[1], b[1]) / RC); iz <= Math.floor(Math.max(a[1], b[1]) / RC); iz++) {
-          const k = rkey(ix, iz); let q = rgrid.get(k); if (!q) rgrid.set(k, q = []); q.push(seg);
-        }
-    }
     for (const v of [p[0], p[p.length - 1], ...p.slice(1, -1)]) {
       const key = Math.round(v[0] * 10) + ',' + Math.round(v[1] * 10); let j = juncs.get(key);
       if (!j) juncs.set(key, j = { x: v[0], z: v[1], roads: new Set(), n: 0 });
       j.roads.add(ri); j.n++;
     }
-  });
-  const junctions = [...juncs.values()].filter(j => j.roads.size >= 2 || j.n >= 3);
-  const jgrid = new Map();
-  for (const j of junctions) { const k = rkey(Math.floor(j.x / RC), Math.floor(j.z / RC)); let q = jgrid.get(k); if (!q) jgrid.set(k, q = []); q.push(j); }
-  function nearJunction(x, z, r) {
-    for (let i = Math.floor((x - r) / RC); i <= Math.floor((x + r) / RC); i++) for (let j = Math.floor((z - r) / RC); j <= Math.floor((z + r) / RC); j++) {
-      const a = jgrid.get(rkey(i, j)); if (a) for (const q of a) if (hyp2(q.x - x, q.z - z) < r) return q;
-    }
-    return null;
+    if ((ri & 63) === 63 && BUD.over()) yield;
   }
+  const junctions = [];
+  const juncGrid = new PointGrid2D(24);
+  for (const j of juncs.values()) if (j.roads.size >= 2 || j.n >= 3) { junctions.push(j); juncGrid.add(j.x, j.z, j); }
+  const nearJunction = (x, z, r) => juncGrid.find(x, z, r);
   // nearest drivable centreline: {d, px, pz, tx, tz, road}
   function nearRoad(x, z, maxd, accept = null) {
-    let best = null;
-    for (let i = Math.floor((x - maxd) / RC); i <= Math.floor((x + maxd) / RC); i++) for (let j = Math.floor((z - maxd) / RC); j <= Math.floor((z + maxd) / RC); j++) {
-      const a = rgrid.get(rkey(i, j)); if (!a) continue;
-      for (const s of a) {
-        if (accept && !accept(S.roads[s[4]])) continue;
-        const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz; if (l2 < 1e-6) continue;
-        const t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / l2)), px = s[0] + dx * t, pz = s[1] + dz * t, d = hyp2(x - px, z - pz);
-        if (d < maxd && (!best || d < best.d)) { const l = Math.sqrt(l2); best = { d, px, pz, tx: dx / l, tz: dz / l, road: S.roads[s[4]] }; }
-      }
-    }
-    return best;
+    const hit = roadGrid.nearest(x, z, maxd, accept);
+    return hit ? { d: hit.d, px: hit.px, pz: hit.pz, tx: hit.tx, tz: hit.tz, road: hit.payload } : null;
   }
   const march = (cx, cz, nx, nz, maxd, pred) => { let d = 0; for (let s = 0.3; s <= maxd; s += 0.3) { if (!pred(cx + nx * s, cz + nz * s)) break; d = s; } return d; };
 
@@ -378,37 +283,21 @@ function* generate(S, BUD) {
     const zn = zoneOf(x, z); return OLD_ZONES.has(zn) && !(zn === 'avenue' && d > 4500 && /Regione Siciliana/.test(n));   // (the far ends of the Viale Regione Siciliana are the outskirts)
   };
   // the tile's mapped fences and walls (their pieces are built and collided in src/fences.js; the line is the same whatever the style): a tree or a pole does not stand in one
-  const fgrid = new Map(), FC = 16;
+  const fenceGrid = new SegmentGrid2D(16);
   for (let fi = 0; fi < S.fences.length; fi++) {
     if ((fi & 63) === 63 && BUD.over()) yield;
-    const p = S.fences[fi].p; if (!p || p.length < 4) continue;
-    for (let i = 0; i + 3 < p.length; i += 2) {
-      const sg = [p[i], p[i + 1], p[i + 2], p[i + 3]];
-      for (let ix = Math.floor(Math.min(sg[0], sg[2]) / FC); ix <= Math.floor(Math.max(sg[0], sg[2]) / FC); ix++) for (let iz = Math.floor(Math.min(sg[1], sg[3]) / FC); iz <= Math.floor(Math.max(sg[1], sg[3]) / FC); iz++) {
-        const k = ix * 4096 + iz; let a = fgrid.get(k); if (!a) fgrid.set(k, a = []); a.push(sg);
-      }
-    }
+    fenceGrid.addFlatPolyline(S.fences[fi].p);
   }
-  const nearFence = (x, z, r) => {
-    for (let ix = Math.floor((x - r) / FC); ix <= Math.floor((x + r) / FC); ix++) for (let iz = Math.floor((z - r) / FC); iz <= Math.floor((z + r) / FC); iz++) {
-      const a = fgrid.get(ix * 4096 + iz); if (!a) continue;
-      for (const g of a) {
-        const dx = g[2] - g[0], dz = g[3] - g[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - g[0]) * dx + (z - g[1]) * dz) / l2));
-        if (hyp2(x - g[0] - dx * t, z - g[1] - dz * t) < r) return true;
-      }
-    }
-    return false;
-  };
+  const nearFence = (x, z, r) => fenceGrid.anyWithin(x, z, r);
   // under or beside a bridge deck: a pole or a tree that tall would stand through it
-  const brSegs = [];
-  for (const r of S.roads) if (r.br && r.p.length >= 4) for (let i = 0; i + 3 < r.p.length; i += 2) brSegs.push([r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3], (r.w || 8) / 2 + 6]);
-  const nearBridge = (x, z) => {
-    for (const g of brSegs) {
-      const dx = g[2] - g[0], dz = g[3] - g[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - g[0]) * dx + (z - g[1]) * dz) / l2));
-      if (hyp2(x - g[0] - dx * t, z - g[1] - dz * t) < g[4]) return true;
-    }
-    return false;
-  };
+  const bridgeGrid = new SegmentGrid2D(32);
+  let maxBridgeR = 0;
+  for (const r of S.roads) if (r.br && r.p?.length >= 4) {
+    const br = (r.w || 8) / 2 + 6;
+    if (br > maxBridgeR) maxBridgeR = br;
+    bridgeGrid.addFlatPolyline(r.p, br);
+  }
+  const nearBridge = (x, z) => maxBridgeR > 0 && bridgeGrid.anyWithin(x, z, null, maxBridgeR);
 
   // the steepest fall of the ground within 2 m of a spot (m per m): a trunk or a pole on a bank stands on the drawn terrain only roughly
   const fall = (x, z) => Math.max(Math.abs(groundY(x + 2, z) - groundY(x - 2, z)), Math.abs(groundY(x, z + 2) - groundY(x, z - 2))) / 4;
@@ -439,16 +328,9 @@ function* generate(S, BUD) {
   const binSites = [];
 
   // ---------- occupancy (avoid stacking props)
-  const occ = new Map();
-  const okey = (i, j) => (i + 8192) * 16384 + (j + 8192);
-  const occAdd = (x, z, r) => { const k = okey(Math.floor(x / 4), Math.floor(z / 4)); let a = occ.get(k); if (!a) occ.set(k, a = []); a.push(x, z, r); };
-  function occHit(x, z, r) {
-    for (let i = Math.floor((x - r - 3) / 4); i <= Math.floor((x + r + 3) / 4); i++) for (let j = Math.floor((z - r - 3) / 4); j <= Math.floor((z + r + 3) / 4); j++) {
-      const a = occ.get(okey(i, j)); if (!a) continue;
-      for (let q = 0; q < a.length; q += 3) if (hyp2(a[q] - x, a[q + 1] - z) < a[q + 2] + r) return true;
-    }
-    return false;
-  }
+  const occGrid = new PointGrid2D(4, 3);
+  const occAdd = (x, z, r) => occGrid.add(x, z, r);
+  const occHit = (x, z, r) => occGrid.hitsRadius(x, z, r);
 
   // pavement furniture: nudge off the carriageway onto the nearest bit of non-asphalt
   function snapOff(x, z) {
@@ -487,7 +369,7 @@ function* generate(S, BUD) {
   const landAt = (x, z) => { for (const a of landList) if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inPoly(a.pts, x, z)) return a.k; return ''; };
   const TINTS = {}, tintOf = hex => hex ? (TINTS[hex] ||= new THREE.Color(hex)) : null;
   // the planes of Piazza Indipendenza (photo ce12, February) stand bare, like those of Via Ernesto Basile and Viale Michelangelo (CANOPY below): a bare plane is a real thing here for four months of the year, and the survey photos are of all seasons
-  const bareAt = (x, z) => Math.hypot(x + 795.7, z - 576.4) < 140;
+  const bareAt = (x, z) => hyp2(x + 795.7, z - 576.4) < 140;
   const treeSpec = (x, z, it = null) => {
     const code = speciesFor(x, z, groundY(x, z), zoneOf(x, z), it, landList.length ? landAt(x, z) : '');
     const [model, hex] = SP[code];
@@ -581,8 +463,8 @@ function* generate(S, BUD) {
     if (k === 'monument') {
       if (it.tour === 'artwork' && it.support === 'ground' && !it.mem) continue;   // mosaics and the like
       if (inB(it.x, it.z) || road(it.x, it.z)) continue;
-      if (BRONZES.some(q => Math.hypot(it.x - q[0], it.z - q[1]) < 4)) continue;   // Nautica, I Senzatetto and Lavoro in Piazza Castelnuovo are modelled (src/lmc-piazza.js)
-      const dp = it.art === 'statue' ? Math.hypot(it.x - 71.5, it.z - 25.8) : 99;   // Fontana Pretoria (src/landmarks.js): the statues of its precinct are figures; the one in the middle of the basin is in the model, behind a fence
+      if (BRONZES.some(q => hyp2(it.x - q[0], it.z - q[1]) < 4)) continue;   // Nautica, I Senzatetto and Lavoro in Piazza Castelnuovo are modelled (src/lmc-piazza.js)
+      const dp = it.art === 'statue' ? hyp2(it.x - 71.5, it.z - 25.8) : 99;   // Fontana Pretoria (src/landmarks.js): the statues of its precinct are figures; the one in the middle of the basin is in the model, behind a fence
       if (dp < 10) continue;
       const rot = R(0, TAU);
       if (!MODELLED.some(q => hyp2(it.x - q[0], it.z - q[1]) < 4)) put(dp < 24 ? 'monument_s' : 'monument', it.x, gy(it.x, it.z), it.z, rot, it.mem === 'bust' ? 0.7 : 1);
@@ -835,12 +717,11 @@ function* generate(S, BUD) {
     const lampPts = [];
     for (const flat of S.curbs) {
       if (BUD.over()) yield;
-      const p = pairs(flat); let acc = R(0, 25);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 0.01) continue;
-        const nx = -dz / L, nz = dx / L;
+      let acc = R(0, 25);
+      forEachSeg(pairs(flat), 0.01, (a, b, dx, dz, L, tx, tz) => {
+        const nx = -tz, nz = tx;
         for (let s = acc; s < L; s += 34 + R(0, 8)) {
-          const x = a[0] + dx * s / L - nx * 0.55, z = a[1] + dz * s / L - nz * 0.55;
+          const x = a[0] + tx * s - nx * 0.55, z = a[1] + tz * s - nz * 0.55;
           acc = s - L;
           if (!inBounds(x, z) || !raisedMask(x, z) || inB(x, z)) continue;
           const nr = nearRoad(x, z, 14); if (!nr || !(nr.road.k === 'primary' || nr.road.k === 'secondary' || nr.road.k === 'tertiary')) continue;
@@ -851,7 +732,7 @@ function* generate(S, BUD) {
           put('lamp_pole', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5);
         }
         acc = Math.max(0, acc);
-      }
+      });
     }
     stats.lamp_poles_proc = lampPts.length;
   }
@@ -886,10 +767,8 @@ function* generate(S, BUD) {
     for (const r of S.roads) {
       if (!isFastRoad(r) || r.k === 'motorway_link' || r.o === -1) continue;
       if (BUD.over()) yield;
-      const p = pairs(r.p);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 3) continue;
-        const tx = dx / L, tz = dz / L, nx = -tz, nz = tx;   // right of travel
+      forEachSeg(pairs(r.p), 3, (a, b, dx, dz, L, tx, tz) => {
+        const nx = -tz, nz = tx;   // right of travel
         for (let s = BB_STEP * hash3(a[0], a[1], 6.1); s < L; s += BB_STEP) {
           const cx = a[0] + tx * s, cz = a[1] + tz * s;
           if (hash3(cx * 0.13, cz * 0.17, 8.3) > BB_STEP / BB_EVERY || !inBounds(cx, cz) || !road(cx, cz) || nearJunction(cx, cz, 25) || !fastAt(r, cx, cz)) continue;
@@ -898,13 +777,12 @@ function* generate(S, BUD) {
           if (!inBounds(x, z) || march(x, z, -nx, -nz, BB_OFF - 1.5, (qx, qz) => !road(qx, qz)) < BB_OFF - 1.8 || road(x + nx * 2, z + nz * 2) || road(x + tx * 3.5, z + tz * 3.5) || road(x - tx * 3.5, z - tz * 3.5) || inB(x, z) || nearWall(x, z, 4) || occHit(x, z, 3.2) || nearJunction(x, z, 25)) continue;
           if (Math.abs(gy(x, z) - gy(cx, cz)) > 1.5 || bbs.some(q => hyp2(q[0] - x, q[1] - z) < 40)) continue;
           const fx = -tx * 0.85 - nx * 0.53, fz = -tz * 0.85 - nz * 0.53;   // facing the oncoming traffic, turned 32 degrees to the road
-          // the advert: a fixed hash of the position (the same for everyone), stepped on past the ones the billboards of this tile within 800 m already show
           const near = bbs.filter(q => hyp2(q[0] - x, q[1] - z) < 800).map(q => q[2]);
           let k = Math.floor(hash3(x, z, 1.7) * POSTERS) % POSTERS;
-          for (let j = 0; j < POSTERS && near.includes(k); j++) k = (k + 5) % POSTERS;   // (5 and 13 are coprime: the steps visit every advert)
+          for (let j = 0; j < POSTERS && near.includes(k); j++) k = (k + 5) % POSTERS;
           MATS.poster.userData.need(); put('billboard', x, gy(x, z), z, Math.atan2(fx, fz), 1, posterCol(k)); occAdd(x, z, 3.2); bbs.push([x, z, k]); n++;
         }
-      }
+      });
     }
     stats.billboards = n;
   }
@@ -947,16 +825,14 @@ function* generate(S, BUD) {
       if (area < 600 || area > 25000) continue;
       const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
       if (!inBounds(cx, cz)) continue;
-      for (let i = 0; i < pts.length; i++) {
-        const A = pts[i], B = pts[(i + 1) % pts.length], L = hyp2(B[0] - A[0], B[1] - A[1]); if (L < 5) continue;
-        const ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L;
+      forEachWallEdge(pts, 5, null, (A, B, dx, dz, L, ux, uz) => {
         const inward = inPoly(pts, A[0] + (-uz) * 1.5, A[1] + ux * 1.5) ? 1 : -1;
         for (let s = 3; s < L - 2; s += 24) {
           const x = A[0] + ux * s + (-uz) * inward * 1.4, z = A[1] + uz * s + ux * inward * 1.4;
           if (!inBounds(x, z) || inB(x, z) || road(x, z) || nearWall(x, z, 0.8) || lampNear(x, z, 16)) continue;
           put('candelabra', x, gy(x, z), z, R(0, TAU)); occAdd(x, z, 6); n++;
         }
-      }
+      });
     }
     stats.candelabra = n;
   }
@@ -965,23 +841,21 @@ function* generate(S, BUD) {
   {
     let n = 0, cap = 260;
     for (const poly of S.paving) {
-      const ring = pairs(poly[0]);
-      for (let i = 0; i < ring.length && n < cap; i++) {
-        const A = ring[i], B = ring[(i + 1) % ring.length], L = hyp2(B[0] - A[0], B[1] - A[1]); if (L < 1) continue;
-        const ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L;
+      if (n >= cap) break;
+      forEachWallEdge(pairs(poly[0]), 1, null, (A, B, dx, dz, L, ux, uz) => {
+        if (n >= cap) return;
         for (let s = 0.5; s < L; s += 6.5) {
           const x = A[0] + ux * s, z = A[1] + uz * s;
           if (!inBounds(x, z)) continue;
-          // road must be on one side only, within a metre
           const a1 = asphalt(x - uz * 0.9, z + ux * 0.9), a2 = asphalt(x + uz * 0.9, z - ux * 0.9);
           const hush = hushed(x, z);
-          if (a1 === a2 || inB(x, z) || (!hush && treeCleared(x, z))) continue;   // (the access road of the stadium crosses a pavement here: no bollards across it)
+          if (a1 === a2 || inB(x, z) || (!hush && treeCleared(x, z))) continue;
           const sx = x + (a1 ? -uz : uz) * 0.1, sz = z + (a1 ? ux : -ux) * 0.1;
           if (road(sx, sz) || occHit(sx, sz, 0.3) || nearWall(sx, sz, 0.4)) continue;
           if (!hush) put('bollard', sx, groundY(sx, sz) + (raisedMask(sx, sz) ? CURB : 0.01), sz);
           occAdd(sx, sz, 0.3); n++;
         }
-      }
+      });
     }
     stats.bollards_proc = n;
   }
@@ -1027,7 +901,7 @@ function* generate(S, BUD) {
     }
     for (const bay of mappedBay ? nearbyBays : reservedBayFootprints) {
       if (Math.abs(bay.x - x) > 8 || Math.abs(bay.z - z) > 8) continue;
-      if (Math.hypot(bay.x - x, bay.z - z) < Math.hypot(bay.length, bay.width) / 2 + L / 2) return false;
+      if (hyp2(bay.x - x, bay.z - z) < hyp2(bay.length, bay.width) / 2 + L / 2) return false;
     }
     for (const sign of mappedSignPosts) if (Math.abs(sign.x - x) < L && Math.abs(sign.z - z) < L) {
       const dx = sign.x - x, dz = sign.z - z;
@@ -1119,23 +993,21 @@ function* generate(S, BUD) {
     const PK_CAP = Math.round(900 * S.den / 0.8);
     const stops = P.items.filter(i => i.k === 'busstop').map(i => [i.x, i.z]);
     for (let i = 0; i + 1 < BUS_STOPS.length; i += 2) { const x = BUS_STOPS[i], z = BUS_STOPS[i + 1]; if (x > S.x0 - 40 && x < S.x1 + 40 && z > S.z0 - 40 && z < S.z1 + 40) stops.push([x, z]); }
-    const rails = [];   // tram rail segments near the tile
+    const railGrid = new SegmentGrid2D(20);
+    let hasRails = false;
     for (const ln of S.tram || []) for (let i = 0; i + 3 < ln.length; i += 2) {
       const ax = ln[i], az = ln[i + 1], bx = ln[i + 2], bz = ln[i + 3];
-      if (Math.max(ax, bx) > S.x0 - 20 && Math.min(ax, bx) < S.x1 + 20 && Math.max(az, bz) > S.z0 - 20 && Math.min(az, bz) < S.z1 + 20) rails.push([ax, az, bx, bz]);
+      if (Math.max(ax, bx) > S.x0 - 20 && Math.min(ax, bx) < S.x1 + 20 && Math.max(az, bz) > S.z0 - 20 && Math.min(az, bz) < S.z1 + 20) {
+        railGrid.addSegment(ax, az, bx, bz);
+        hasRails = true;
+      }
     }
     const RZ = rampZones(), inRampZone = (x, z) => { for (const q of RZ) if (hyp2(q.zx - x, q.zz - z) < q.zl / 2 + 4) return true; return false; };
-    const nearRail = (x, z, r) => {
-      for (const q of rails) {
-        const dx = q[2] - q[0], dz = q[3] - q[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - q[0]) * dx + (z - q[1]) * dz) / l2));
-        if (hyp2(x - q[0] - dx * t, z - q[1] - dz * t) < r) return true;
-      }
-      return false;
-    };
+    const nearRail = (x, z, r) => hasRails && railGrid.anyWithin(x, z, r);
     const blocked = (x, z, hx, hz, L) => {   // the car's centre and its two ends
       for (const k of [0, -0.45, 0.45]) {
         const px = x + hx * L * k, pz = z + hz * L * k;
-        if (nearJunction(px, pz, 6) || nearPoint(zebras, px, pz, 3.2) || nearPoint(stops, px, pz, 12) || inRampZone(px, pz) || (rails.length && nearRail(px, pz, 2.7))) return true;
+        if (nearJunction(px, pz, 6) || nearPoint(zebras, px, pz, 3.2) || nearPoint(stops, px, pz, 12) || inRampZone(px, pz) || nearRail(px, pz, 2.7)) return true;
       }
       return false;
     };
@@ -1252,22 +1124,16 @@ function* generate(S, BUD) {
     };
     for (const o of own) {
       if (BUD.over()) yield;
-      const ring = o.outer;
-      for (let q = 0; q < ring.length; q++) {
-        const A = ring[q], B = ring[(q + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], L = hyp2(dx, dz);
-        if (L < 6) continue;
-        const cxm = (A[0] + B[0]) / 2, czm = (A[1] + B[1]) / 2;
-        if (!inBounds(cxm, czm, 10)) continue;
-        let nx = dz / L, nz = -dx / L;
-        if (inB(cxm + nx * 0.5, czm + nz * 0.5)) { nx = -nx; nz = -nz; }
+      forEachWallEdge(o.outer, 6, inB, (A, B, dx, dz, L, tx, tz, nx, nz, cxm, czm) => {
+        if (!inBounds(cxm, czm, 10)) return;
         const dist = distEff(cxm, czm), pk = 0.075 * Math.max(0.2, 1 - dist / 1500) * DEN;
         for (let s = R(1, 10); s < L - 1.5; s += R(18, 40)) {
           if (rand() > pk) continue;
-          const x = A[0] + dx * s / L + nx * 0.62, z = A[1] + dz * s / L + nz * 0.62;
+          const x = A[0] + tx * s + nx * 0.62, z = A[1] + tz * s + nz * 0.62;
           if (nearJunction(x, z, 5)) continue;
-          park(x, z, dx / L, dz / L, 1 + Math.floor(rand() * rand() * 6));
+          park(x, z, tx, tz, 1 + Math.floor(rand() * rand() * 6));
         }
-      }
+      });
     }
     stats.scooters_proc = n;
     // Apetaxi at the cathedral, Quattro Canti and Teatro Massimo piazze
@@ -1348,29 +1214,20 @@ function* generate(S, BUD) {
       // a church: the pair of pots flanking the middle of the longest side that gives onto walkable ground (the door is usually in the middle of the front)
       if (church) {
         let best = null;
-        for (let q = 0; q < ring.length; q++) {
-          const A = ring[q], B = ring[(q + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], L = hyp2(dx, dz);
-          if (L < 6) continue;
-          let nx = dz / L, nz = -dx / L; const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2;
-          if (inB(mx + nx * 0.5, mz + nz * 0.5)) { nx = -nx; nz = -nz; }
-          if (!inBounds(mx, mz, 6) || !walkable(mx + nx * 1.2, mz + nz * 1.2)) continue;
-          if (!best || L > best.L) best = { L, mx, mz, nx, nz, tx: dx / L, tz: dz / L };
-        }
+        forEachWallEdge(ring, 6, inB, (A, B, dx, dz, L, tx, tz, nx, nz, mx, mz) => {
+          if (!inBounds(mx, mz, 6) || !walkable(mx + nx * 1.2, mz + nz * 1.2)) return;
+          if (!best || L > best.L) best = { L, mx, mz, nx, nz, tx, tz };
+        });
         if (best) flank(best.mx + best.nx * 0.5, best.mz + best.nz * 0.5, best.tx, best.tz, best.nx, best.nz, true);
         continue;
       }
       // other fronts on pedestrian stone: a pot beside the door now and then
       const dist = distEff(o.outer[0][0], o.outer[0][1]);
       if (dist > 900) continue;
-      for (let q = 0; q < ring.length; q++) {
-        const A = ring[q], B = ring[(q + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], L = hyp2(dx, dz);
-        if (L < 7 || rand() > 0.07 * DEN) continue;
-        let nx = dz / L, nz = -dx / L; const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2;
-        if (!inBounds(mx, mz, 6)) continue;
-        if (inB(mx + nx * 0.5, mz + nz * 0.5)) { nx = -nx; nz = -nz; }
-        if (!paving(mx + nx * 1.2, mz + nz * 1.2)) continue;
-        flank(mx + nx * 0.4, mz + nz * 0.4, dx / L, dz / L, nx, nz, false);
-      }
+      forEachWallEdge(ring, 7, inB, (A, B, dx, dz, L, tx, tz, nx, nz, mx, mz) => {
+        if (rand() > 0.07 * DEN || !inBounds(mx, mz, 6) || !paving(mx + nx * 1.2, mz + nz * 1.2)) return;
+        flank(mx + nx * 0.4, mz + nz * 0.4, tx, tz, nx, nz, false);
+      });
     }
     // Via Maqueda between Piazza Verdi and the Quattro Canti: long dark troughs of box and flowers down both kerbs, one every few metres (Commons "Via maqueda.JPG", Teatro Massimo view)
     {
@@ -1378,10 +1235,7 @@ function* generate(S, BUD) {
       const inRun = (x, z) => { const t = ((x - ax) * abx + (z - az) * abz) / ab2; if (t < 0.02 || t > 0.98) return false; const qx = ax + abx * t - x, qz = az + abz * t - z; return qx * qx + qz * qz < 45 * 45; };
       S.roads.forEach(r => {
         if (!r.n || !/maqueda/i.test(r.n)) return;
-        const p = pairs(r.p);
-        for (let i = 0; i < p.length - 1; i++) {
-          const A = p[i], B = p[i + 1], dx = B[0] - A[0], dz = B[1] - A[1], L = hyp2(dx, dz); if (L < 3) continue;
-          const tx = dx / L, tz = dz / L;
+        forEachSeg(pairs(r.p), 3, (A, B, dx, dz, L, tx, tz) => {
           for (let s = 2 + 3 * hash3(A[0], A[1], 4.4); s < L - 1; s += 5) {
             const cx = A[0] + tx * s, cz = A[1] + tz * s; if (!inBounds(cx, cz) || !inRun(cx, cz) || nearJunction(cx, cz, 7)) continue;
             for (const side of [-1, 1]) {
@@ -1390,7 +1244,7 @@ function* generate(S, BUD) {
               put('planter' + Math.floor(hash3(x, z, 1.9) * 3), x, gy(x, z), z, Math.atan2(-tz, tx), 1); occAdd(x, z, 0.8); pots++;
             }
           }
-        }
+        });
       });
     }
     stats.pots = pots;
@@ -1429,16 +1283,13 @@ function* generate(S, BUD) {
       if (BUD.over()) yield;
       if (a.k !== 'green') continue;
       const pts = pairs(a.p); if (pts.length < 3) continue;
-      const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
-      const bx0 = Math.min(...xs), bx1 = Math.max(...xs), bz0 = Math.min(...zs), bz1 = Math.max(...zs);
-      const x0 = Math.max(bx0, S.x0), x1 = Math.min(bx1, S.x1), z0 = Math.max(bz0, S.z0), z1 = Math.min(bz1, S.z1);
-      if (x1 <= x0 || z1 <= z0) continue;
-      const area = Math.abs(signedArea(pts)) * Math.min(1, (x1 - x0) * (z1 - z0) / Math.max(1, (bx1 - bx0) * (bz1 - bz0)));   // the part inside this tile
+      const b = clippedPolyBounds(pts, S.x0, S.x1, S.z0, S.z1); if (!b) continue;
+      const area = Math.abs(signedArea(pts)) * b.overlap;   // the part inside this tile
       const dens = area > 4000 ? 1 / 220 : 1 / 130;
       const want = Math.min(90, Math.floor(area * dens * DEN));
       if (n >= S.treeCap) continue;
       for (let i = 0, tries = 0; i < want && tries < want * 5; tries++) {
-        const x = R(x0, x1), z = R(z0, z1);
+        const x = R(b.x0, b.x1), z = R(b.z0, b.z1);
         if (!inPoly(pts, x, z)) continue;
         const sp = treeSpec(x, z);
         if (placeTree(x, z, rand() < 0.08 ? 'shrub' : sp.m, 1, sp.t)) { i++; n++; }
@@ -1453,14 +1304,11 @@ function* generate(S, BUD) {
       if (BUD.over()) yield;
       if (gv >= gvCap) break;
       const pts = pairs(a.p); if (pts.length < 3) continue;
-      const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
-      const bx0 = Math.min(...xs), bx1 = Math.max(...xs), bz0 = Math.min(...zs), bz1 = Math.max(...zs);
-      const x0 = Math.max(bx0, S.x0), x1 = Math.min(bx1, S.x1), z0 = Math.max(bz0, S.z0), z1 = Math.min(bz1, S.z1);
-      if (x1 <= x0 || z1 <= z0) continue;
-      const area = Math.abs(signedArea(pts)) * Math.min(1, (x1 - x0) * (z1 - z0) / Math.max(1, (bx1 - bx0) * (bz1 - bz0)));
+      const b = clippedPolyBounds(pts, S.x0, S.x1, S.z0, S.z1); if (!b) continue;
+      const area = Math.abs(signedArea(pts)) * b.overlap;
       const want = Math.min(gvCap - gv, Math.floor(area / 100 * DEN));
       for (let i = 0, tries = 0; i < want && tries < want * 4; tries++) {
-        const x = R(x0, x1), z = R(z0, z1);
+        const x = R(b.x0, b.x1), z = R(b.z0, b.z1);
         if (!inPoly(pts, x, z) || road(x, z) || raisedMask(x, z) || paving(x, z)) continue;
         const sp = treeSpec(x, z);
         if (placeTree(x, z, sp.m, a.k === 'orchard' ? 1.15 : 0.95, sp.t)) { i++; gv++; }
@@ -1498,12 +1346,10 @@ function* generate(S, BUD) {
       if (a.k !== 'plaza') continue;
       const pts = pairs(a.p), area = Math.abs(signedArea(pts));
       if (area < 1500 || area > 30000) continue;
-      const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
-      const x0 = Math.max(Math.min(...xs), S.x0), x1 = Math.min(Math.max(...xs), S.x1), z0 = Math.max(Math.min(...zs), S.z0), z1 = Math.min(Math.max(...zs), S.z1);
-      if (x1 <= x0 || z1 <= z0) continue;
-      const want = Math.floor(area / 500 * DEN * Math.min(1, (x1 - x0) * (z1 - z0) / Math.max(1, (Math.max(...xs) - Math.min(...xs)) * (Math.max(...zs) - Math.min(...zs)))));
+      const b = clippedPolyBounds(pts, S.x0, S.x1, S.z0, S.z1); if (!b) continue;
+      const want = Math.floor(area / 500 * DEN * b.overlap);
       for (let i = 0, tries = 0; i < want && tries < want * 12; tries++) {
-        const x = R(x0, x1), z = R(z0, z1);
+        const x = R(b.x0, b.x1), z = R(b.z0, b.z1);
         if (!inPoly(pts, x, z) || nearWall(x, z, 3.5)) continue;
         const sp = treeSpec(x, z, rand() < 0.5 ? { kd: 'tall' } : null);
         if (placeTree(x, z, sp.m, 1, sp.t)) { i++; pn++; }
@@ -1514,20 +1360,18 @@ function* generate(S, BUD) {
     let sn = 0;
     for (const flat of S.curbs) {
       if (BUD.over()) yield;
-      const p = pairs(flat);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 12) continue;
-        const nx = -dz / L, nz = dx / L;
+      forEachSeg(pairs(flat), 12, (a, b, dx, dz, L, tx, tz) => {
+        const nx = -tz, nz = tx;
         for (let s = R(6, 20); s < L; s += R(11, 15)) {
           if (rand() > 0.35) continue;
-          const x = a[0] + dx * s / L - nx * 1.4, z = a[1] + dz * s / L - nz * 1.4;
+          const x = a[0] + tx * s - nx * 1.4, z = a[1] + tz * s - nz * 1.4;
           if (!inBounds(x, z) || !raisedMask(x, z) || !raisedMask(x - nx * 1.4, z - nz * 1.4)) continue;   // wide pavements only
           const nr = nearRoad(x, z, 16); if (!nr || !(nr.road.k === 'primary' || nr.road.k === 'secondary' || nr.road.k === 'tertiary')) continue;
           if (nearJunction(x, z, 6) || lampNear(x, z, 3)) continue;
           const sp = treeSpec(x, z, { r: 2.6 });
           if (placeTree(x, z, sp.m, 1, sp.t)) sn++;
         }
-      }
+      });
     }
     stats.trees_street = sn;
   }
@@ -1608,12 +1452,8 @@ function* generate(S, BUD) {
     // along building walls: loose piles, dumped junk, litter
     for (const o of own) {
       if (BUD.over()) yield;
-      const ring = o.outer;
-      for (let q = 0; q < ring.length; q++) {
-        const A = ring[q], B = ring[(q + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], L = hyp2(dx, dz);
-        if (L < 5) continue;
-        const cxm = (A[0] + B[0]) / 2, czm = (A[1] + B[1]) / 2; if (!inBounds(cxm, czm, 8)) continue;
-        let nx = dz / L, nz = -dx / L; if (inB(cxm + nx * 0.5, czm + nz * 0.5)) { nx = -nx; nz = -nz; }
+      forEachWallEdge(o.outer, 5, inB, (A, B, dx, dz, L, tx, tz, nx, nz, cxm, czm) => {
+        if (!inBounds(cxm, czm, 8)) return;
         const sq = squalor(cxm, czm);
         for (let s = RT(1, 14); s < L - 1; s += RT(28, 60)) {
           if (sq > 0.8 && rt() < (zoneOf(cxm, czm) === 'zen' ? 0.16 : 0.06)) { const [mx, mz] = wallSpot(A, nx, nz, s, L, dx, dz, 0.0); if (tryMega(mx, mz, nx, nz)) continue; }
@@ -1631,7 +1471,7 @@ function* generate(S, BUD) {
           } else if (kind < 0.78) { put('cardboard', x, gy(x, z), z, Math.atan2(nx, nz) + RT(-0.3, 0.3), RT(0.8, 1.1)); st.cardboard++; occAdd(x, z, 0.7); }
           else { put('litter' + (rt() < 0.5 ? 0 : 1), x, gy(x, z) + 0.01, z, RT(0, TAU), RT(0.9, 1.3)); st.litter++; }
         }
-      }
+      });
     }
     // cardboard left outside real shops
     for (const it of osm) {
@@ -1644,26 +1484,22 @@ function* generate(S, BUD) {
     // kerb litter in the gutter, thicker in the poor quarters
     for (const flat of S.curbs) {
       if (BUD.over()) yield;
-      const p = pairs(flat);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 4) continue;
-        const nx = -dz / L, nz = dx / L;
+      forEachSeg(pairs(flat), 4, (a, b, dx, dz, L, tx, tz) => {
+        const nx = -tz, nz = tx;
         for (let s = RT(0, 10); s < L; s += RT(14, 34)) {
-          const x = a[0] + dx * s / L, z = a[1] + dz * s / L; if (!inBounds(x, z, 8)) continue;
+          const x = a[0] + tx * s, z = a[1] + tz * s; if (!inBounds(x, z, 8)) continue;
           if (rt() > 0.02 + 0.2 * squalor(x, z) ** 2) continue;
           const gx = x + nx * 0.3, gz = z + nz * 0.3;
           if (!road(gx, gz) || occHit(gx, gz, 0.3)) continue;
           put('litter' + (rt() < 0.5 ? 0 : 1), gx, groundY(gx, gz) + 0.012, gz, Math.atan2(dx, dz) + RT(-0.3, 0.3), RT(0.8, 1.2)); st.litter++;
         }
-      }
+      });
     }
     // market streets: crates, cabbage leaves and cardboard against the walls
     for (const r of S.roads) {
       if (!MARKET_RE.test(r.n || '')) continue;
-      const p = pairs(r.p);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 1) continue;
-        const tx = dx / L, tz = dz / L;
+      if (BUD.over()) yield;
+      forEachSeg(pairs(r.p), 1, (a, b, dx, dz, L, tx, tz) => {
         for (let s = RT(1, 8); s < L; s += RT(7, 14)) {
           const cx = a[0] + tx * s, cz = a[1] + tz * s; if (!inBounds(cx, cz, 8) || nearJunction(cx, cz, 5)) continue;
           for (const sg of [1, -1]) {
@@ -1678,7 +1514,7 @@ function* generate(S, BUD) {
             if (k < 0.45 && rt() < 0.6) { const x2 = x + tx * RT(-1.5, 1.5), z2 = z + tz * RT(-1.5, 1.5); if (free(x2, z2) && lane(x2, z2)) { put('mwaste' + Math.floor(rt() * 2), x2, gy(x2, z2) + 0.012, z2, RT(0, TAU), RT(0.8, 1.2)); st.market++; } }
           }
         }
-      }
+      });
     }
     // butts and paper outside the bars
     for (const it of osm) {
@@ -1745,10 +1581,7 @@ function* generate(S, BUD) {
       if (!lib && !front && !can && (r.k === 'primary' || r.k === 'secondary') && r.p.length >= 4) { const zn = zoneOf(r.p[0], r.p[1]); grand = zn === 'viaLib' || zn === 'sacco' || zn === 'resut'; }
       if (!lib && !front && !grand && !can) continue;
       if (BUD.over()) yield;
-      const p = pairs(r.p);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 3) continue;
-        const tx = dx / L, tz = dz / L;
+      forEachSeg(pairs(r.p), 3, (a, b, dx, dz, L, tx, tz, i) => {
         for (let s = can ? 1 + 5 * hash3(a[0], a[1], i) : RF(1, 6); s < L; s += front ? 13 : lib ? 10.5 : can ? can[3] : 15) {   // (the canopy streets take no number from the flavour generator, so nothing after them moves)
           const cx = a[0] + tx * s, cz = a[1] + tz * s;
           if (nearJunction(cx, cz, 7) && !front) continue;
@@ -1761,7 +1594,7 @@ function* generate(S, BUD) {
             if (front ? placeTree(x, z, pickF(['palm_fan_a', 'palm_fan_b', 'palm_fan_a', 'palm_date_a'])) : can ? placeTree(x, z, can[1] === 'plane' && /Ruggero Settimo/.test(nm) && hash3(x * 0.37, z * 0.59, 9.1) < 0.22 ? 'jacaranda' : can[1], can[2], null) : placeTree(x, z, lib || grand ? 'plane' : 'tree', lib ? 1.45 : 0.9, null)) { if (front) st.palms++; else st.plane++; }
           }
         }
-      }
+      });
     }
 
     // Viale Regione Siciliana's separators (tr9; photos su08, su09, zs12, zs20, zw47, lm24): a row of stone pines, a palm now and then, down the middle of the strip between the two carriageways and
@@ -1776,10 +1609,8 @@ function* generate(S, BUD) {
       for (const r of S.roads) {
         if (!VDRIVE.has(r.k) || r.o !== 1 || r.tn || r.br || r.j === 'roundabout' || !VIALE.test(r.n || '') || r.p.length < 4) continue;
         if (BUD.over()) yield;
-        const p = pairs(r.p);
-        for (let i = 0; i < p.length - 1; i++) {
-          const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 3) continue;
-          const tx = dx / L, tz = dz / L, nx = tz, nz = -tx;   // (nx, nz): left of travel
+        forEachSeg(pairs(r.p), 3, (a, b, dx, dz, L, tx, tz) => {
+          const nx = tz, nz = -tx;   // (nx, nz): left of travel
           for (let s = ROW_STEP * hash3(a[0], a[1], 4.4); s < L; s += ROW_STEP) {
             const cx = a[0] + tx * s, cz = a[1] + tz * s;
             if (!inBounds(cx, cz) || nearJunction(cx, cz, 9)) continue;
@@ -1793,7 +1624,7 @@ function* generate(S, BUD) {
             const u = hash3(x * 0.61, z * 0.37, 2.9), kind = u < 0.12 ? 'palm_fan_a' : u < 0.2 ? 'palm_date_a' : 'pine';
             if (placeTree(x, z, kind, kind === 'pine' ? 1.15 : 1.0, null)) sn++;
           }
-        }
+        });
       }
       st.viale_sep = sn;
     }
@@ -1802,10 +1633,7 @@ function* generate(S, BUD) {
     for (const r of S.roads) {
       if (!AVENUE.test(r.n || '')) continue;
       if (BUD.over()) yield;
-      const p = pairs(r.p);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 3) continue;
-        const tx = dx / L, tz = dz / L;
+      forEachSeg(pairs(r.p), 3, (a, b, dx, dz, L, tx, tz) => {
         for (let s = 1.5; s < L - 1.5; s += 3.1) {
           const cx = a[0] + tx * s, cz = a[1] + tz * s;
           if (nearJunction(cx, cz, 9)) continue;
@@ -1816,7 +1644,7 @@ function* generate(S, BUD) {
             put('hedge', x, gy(x, z), z, Math.atan2(-tz, tx), 1, C('#ffffff').multiplyScalar(RF(0.9, 1.08))); st.hedges = (st.hedges || 0) + 1;
           }
         }
-      }
+      });
     }
 
     // c) street lamps on the residential grid (the procedural poles above only follow the primary to tertiary roads)
@@ -1824,10 +1652,7 @@ function* generate(S, BUD) {
     for (const r of S.roads) {
       if (r.k !== 'residential' && r.k !== 'unclassified' && r.k !== 'living_street') continue;
       if (BUD.over()) yield;
-      const p = pairs(r.p);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 8) continue;
-        const tx = dx / L, tz = dz / L;
+      forEachSeg(pairs(r.p), 8, (a, b, dx, dz, L, tx, tz) => {
         for (let s = RF(4, 16); s < L; s += 34 + RF(0, 12)) {
           if (rf() > 0.62 * Math.min(1, DEN + 0.25)) continue;
           const cx = a[0] + tx * s, cz = a[1] + tz * s, sg = rf() < 0.5 ? 1 : -1, nx = -tz * sg, nz = tx * sg;
@@ -1838,7 +1663,7 @@ function* generate(S, BUD) {
           if (lampNear(x, z, 24) || rl.some(q => hyp2(q[0] - x, q[1] - z) < 24)) continue;
           rl.push([x, z]); put('lamp_pole', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5); st.lamps++;
         }
-      }
+      });
     }
     // d) the villa quarters of Mondello, Valdesi and Partanna (src/gardens.js turns their yards green): Aleppo and umbrella pines, palms, ficus,
     // citrus and oleander between the houses, as on the aerial photos where the roofs sit in a dark green canopy; pavements and the piazzas stay clear
@@ -1892,7 +1717,7 @@ function* generate(S, BUD) {
     for (const r of S.roads) {
       const cl = roadClasses.treeSpacingAndChance[r.k]; if (!cl || r.br || r.tn || r.j === 'roundabout' || r.p.length < 4) continue;
       if (BUD.over()) yield;
-      const p = pairs(r.p); let L = 0; for (let i = 0; i < p.length - 1; i++) L += hyp2(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]);
+      const p = pairs(r.p), L = polylineLength(p);
       if (L < 16) continue;
       const mid = p[p.length >> 1];
       if (oldCity(mid[0], mid[1], r.n)) continue;
@@ -1907,9 +1732,7 @@ function* generate(S, BUD) {
       if (tn >= TREE_CAP) break;
       if (BUD.over()) yield;
       const mix = fast ? treeMixes.fast : bu > 0.5 ? (r.k === 'residential' || r.k === 'unclassified' || r.k === 'living_street' || r.k === 'service' ? treeMixes.town : treeMixes.main) : bu > 0.2 ? treeMixes.edge : treeMixes.open;
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp2(dx, dz); if (L < 3) continue;
-        const tx = dx / L, tz = dz / L;
+      forEachSeg(p, 3, (a, b, dx, dz, L, tx, tz) => {
         for (let s = cl[0] * (0.3 + 0.7 * tspot(a[0], a[1], 7)); s < L; s += cl[0]) {
           const cx = a[0] + tx * s, cz = a[1] + tz * s;
           if (!inBounds(cx, cz) || nearJunction(cx, cz, 8) || nearPoint(zebras, cx, cz, 5)) continue;
@@ -1923,7 +1746,7 @@ function* generate(S, BUD) {
             if (placeTree(x, z, sp.m, 1.05 + 0.25 * tspot(x, z, 9), sp.t)) tn++;
           }
         }
-      }
+      });
     }
     stats.trees_street2 = tn;
   }
@@ -1936,17 +1759,15 @@ function* generate(S, BUD) {
     const POLE_ROADS = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'service']);   // (half of the service lanes)
     const pspot = (x, z, k) => hash3(x * 0.41 + k, z * 0.29, k * 2.3);
     // the tram avenues carry their own overhead lines: no pole row of this beside them (a tram rail within 35 m)
-    const trams = [];
+    const tramGrid = new SegmentGrid2D(40);
+    let hasTrams = false;
     for (const ln of S.tram || []) for (let i = 0; i + 3 < ln.length; i += 2) {
-      if (Math.max(ln[i], ln[i + 2]) > S.x0 - 40 && Math.min(ln[i], ln[i + 2]) < S.x1 + 40 && Math.max(ln[i + 1], ln[i + 3]) > S.z0 - 40 && Math.min(ln[i + 1], ln[i + 3]) < S.z1 + 40) trams.push([ln[i], ln[i + 1], ln[i + 2], ln[i + 3]]);
-    }
-    const nearTram = (x, z) => {
-      for (const q of trams) {
-        const dx = q[2] - q[0], dz = q[3] - q[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - q[0]) * dx + (z - q[1]) * dz) / l2));
-        if (hyp2(x - q[0] - dx * t, z - q[1] - dz * t) < 35) return true;
+      if (Math.max(ln[i], ln[i + 2]) > S.x0 - 40 && Math.min(ln[i], ln[i + 2]) < S.x1 + 40 && Math.max(ln[i + 1], ln[i + 3]) > S.z0 - 40 && Math.min(ln[i + 1], ln[i + 3]) < S.z1 + 40) {
+        tramGrid.addSegment(ln[i], ln[i + 1], ln[i + 2], ln[i + 3]);
+        hasTrams = true;
       }
-      return false;
-    };
+    }
+    const nearTram = (x, z) => hasTrams && tramGrid.anyWithin(x, z, 35);
     const wm = new MB(), wcol = C('#1c1c1f');
     // a wire from (a) to (b) hanging by `sag` in the middle: a flat ribbon and an upright one crossed, 0.05 m wide
     const wire = (ax, ay, az, bx, by, bz, sag) => {
@@ -1969,7 +1790,7 @@ function* generate(S, BUD) {
     for (const r of S.roads) {
       if (!DRIVE.has(r.k) || r.br || r.tn || r.j === 'roundabout' || r.p.length < 4) continue;
       if (!POLE_ROADS.has(r.k)) continue;
-      const p = pairs(r.p); let L = 0; for (let i = 0; i < p.length - 1; i++) L += hyp2(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]);
+      const p = pairs(r.p), L = polylineLength(p);
       if (L < 30) continue;
       const mid = p[p.length >> 1];
       if (oldCity(mid[0], mid[1], r.n)) continue;
@@ -1988,7 +1809,7 @@ function* generate(S, BUD) {
           if (!inBounds(cx, cz) || nearJunction(cx, cz, 5) || nearPoint(zebras, cx, cz, 3)) { prev = null; continue; }
           const e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) { prev = null; continue; }
           const x = cx + nx * (e + 1.0), z = cz + nz * (e + 1.0);
-          if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 0.9) || occHit(x, z, 0.5) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z) || (trams.length && nearTram(x, z))) { prev = null; continue; }
+          if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 0.9) || occHit(x, z, 0.5) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z) || nearTram(x, z)) { prev = null; continue; }
           const y = groundY(x, z); if (y < 0.8 || Math.abs(y - groundY(cx, cz)) > 1.8 || fall(x, z) > 0.4) { prev = null; continue; }
           if (np >= POLE_CAP) break;
           const conc = pspot(x, z, 6) < 0.45;   // concrete poles in the new quarters, wood elsewhere
@@ -2014,9 +1835,8 @@ function* generate(S, BUD) {
         const bu = builtUp(mid[0], mid[1]); if (bu < 0.25) continue;
         if (BUD.over()) yield;
         const side = pspot(p[0][0], p[0][1], 9) < 0.5 ? 1 : -1;
-        for (let i = 0; i < p.length - 1; i++) {
-          const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = hyp2(dx, dz); if (L2 < 8) continue;
-          const tx = dx / L2, tz = dz / L2, nx = -tz * side, nz = tx * side;
+        forEachSeg(p, 8, (a, b, dx, dz, L2, tx, tz) => {
+          const nx = -tz * side, nz = tx * side;
           for (let s = 6 + 14 * pspot(a[0], a[1], 10); s < L2 - 3; s += 40 + 12 * pspot(a[0] + s, a[1], 11)) {
             const cx = a[0] + tx * s, cz = a[1] + tz * s;
             if (!inBounds(cx, cz) || pspot(cx, cz, 12) > 0.5 + 0.5 * bu) continue;
@@ -2026,7 +1846,7 @@ function* generate(S, BUD) {
             const y = groundY(x, z); if (y < 0.8 || Math.abs(y - groundY(cx, cz)) > 1.8 || fall(x, z) > 0.4) continue;
             put('lamp_pole', x, y, z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5); nl++;
           }
-        }
+        });
       }
     }
     // c) street lamps hung on a wire across the street from facade to facade, as in the blocks of flats of the 1960s and 70s quarters (zs22, Via Guadagna): on a built-up
@@ -2047,9 +1867,9 @@ function* generate(S, BUD) {
         const p = pairs(r.p), mid = p[p.length >> 1];
         if (hyp2(mid[0], mid[1]) < 1100 || pspot(p[0][0], p[0][1], 21) > 0.5 || builtUp(mid[0], mid[1]) < 0.6) continue;   // (not in the walled town: its lamps are on brackets on the walls)
         if (BUD.over()) yield;
-        for (let i = 0; i < p.length - 1 && nc < CAT_CAP; i++) {
-          const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = hyp2(dx, dz); if (L2 < 10) continue;
-          const tx = dx / L2, tz = dz / L2, nx = -tz, nz = tx;
+        forEachSeg(p, 10, (a, b, dx, dz, L2, tx, tz) => {
+          if (nc >= CAT_CAP) return;
+          const nx = -tz, nz = tx;
           for (let s = 8 + 12 * pspot(a[0], a[1], 22); s < L2 - 6; s += 26 + 12 * pspot(a[0] + s, a[1], 23)) {
             const cx = a[0] + tx * s, cz = a[1] + tz * s;
             if (!inBounds(cx, cz) || nearJunction(cx, cz, 10) || !road(cx, cz)) continue;
@@ -2058,7 +1878,6 @@ function* generate(S, BUD) {
             const lx = cx + nx * (fl[0] - 0.35), lz = cz + nz * (fl[0] - 0.35), rx = cx - nx * (fr[0] - 0.35), rz = cz - nz * (fr[0] - 0.35);
             const y = Math.max(groundY(lx, lz), groundY(rx, rz), groundY(cx, cz)) + Math.min(7.4, Math.min(fl[1].h, fr[1].h) - 1.5), span = fl[0] + fr[0], sag = 0.012 * span + 0.15;
             wire(lx, y, lz, rx, y, rz, sag);
-            // the lamp: a short stem from the lowest point of the wire and a flat shade with a pale lens under it
             const mx = (lx + rx) / 2, mz = (lz + rz) / 2, my = y - sag, hs = 0.28;
             wm.box(mx - 0.03, my - 0.45, mz - 0.03, mx + 0.03, my, mz + 0.03, lampCol);
             wm.frust(my - 0.62, [mx - hs, mz - hs, mx + hs, mz + hs], my - 0.45, [mx - 0.1, mz - 0.1, mx + 0.1, mz + 0.1], lampCol, 0.7, 1, false);
@@ -2066,7 +1885,7 @@ function* generate(S, BUD) {
             const gm = groundY(mx, mz); wireLamps.push(mx, gm, mz, my - 0.66 - gm);
             nc++; nw++;
           }
-        }
+        });
       }
     }
     if (nw) { res.wires = wm.geo(); if (wireLamps.length) res.wireLamps = new Float32Array(wireLamps); }
@@ -2095,7 +1914,7 @@ export function buildProps(ctx) {
   const tileIdx = new Map();    // tile (i * 4096 + j) -> building index of a built tile
   const tkey = (i, j) => i * 4096 + j;
   const inBAny = (x, z) => { const t = tileIdx.get(tkey(Math.floor(x / T), Math.floor(z / T))); return t ? t.inB(x, z) : false; };
-  const gy = (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0);
+  const gy = makeSurfaceElevation(raisedMask, CURB);
   const phys = makePhysics({ inB: inBAny, gy, scene }, { THREE, models: MODELS, specs: SPECS, scaledModels: SCALE_R, obbs: PROP_OBBS });
   const lamps = createSignalLamps();   // the lit lens of every signal head in the scene
   const tstats = { tiles: 0, built: 0, instances: 0, tris: 0, ms: 0, msMax: 0, lamps: 0, stepMax: 0, cpu: 0, queued: () => [...jobs.values()].filter(j => j.phase < 3).length };
@@ -2129,7 +1948,7 @@ export function buildProps(ctx) {
       ctx, tk: t.k, tram, P, seed: 1868 + k, seed2: 7011 + k, seed3: 4242 + k, cell: 250,
       signage: d.signage, nearbyBays, nearbySigns, parkingSurfaceAt: W?.parkingSurfaceAt,
       x0, z0, x1, z1, aoi: [x0, z0, x1, z1], inBounds: (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1,
-      idx: makeIndex(blds), bdata: blds, ownCount: d.buildings.length,   // (bdata[i] is the building of idx.bl[i]: its name and heights)
+      idx: null, bdata: blds, ownCount: d.buildings.length,   // (bdata[i] is the building of idx.bl[i]: its name and heights; idx built yieldably in generate())
       sideZebras: t.sideZebras || [],   // the zebras at the mouths of side streets (src/streets.js sideZebrasIter, made with the tile's paint)
       roads: d.roads, hotRoads: d.roads.concat(nroads), curbs: st.curbs || [], asphalt: st.asphalt || [], paving: st.paving || [], green: (st.green || []).concat(st.verge || []),
       sand: sandRings(d),
