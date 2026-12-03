@@ -398,3 +398,11 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Verification**: `world-workers.mjs` passed worker handoff, buffer ownership, cancellation and CPU fallback; `world-construction-foundation.mjs` passed 5 pilots and PDG1 round-trip; `world-lifecycle.mjs` and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.0 KB raw / ~37,736.8 KB gzip.
 - **Backlog**: measure market entry/exit in the actual game before claiming a frame-time benefit from the vendor-query changes; retain the synthetic 491-stall benchmark only as offline evidence. Continue second-pass props/buildings consolidation using deterministic full-output fixtures; wall and market source reductions remain open. No in-game result is inferred from the current offline suite.
 - **Status**: **VERIFIED OFFLINE**; worker and world-construction checks pass. Terrain colour output was not separately compared as a rendered image.
+
+
+## Continuous Architecture Reengineering ? Checkpoint 48
+
+- **Area**: reviewed the outstanding in-game market-entry/exit measurement with the integrated headless benchmark at Ballaro (`bs=ballaro&bv=props0&benchaa=0&bt=90`, four-times CPU throttling).
+- **Result**: the `props0` comparison reported `-3.61 ms +/- 3.6 ms` against a `180.54 ms` baseline (`n=6`), inside the measured noise. The variant disables props, trees, and stalls together, so it cannot attribute any difference to markets. The browser also used Microsoft's Basic Render Driver through ANGLE, and the sample did not surface `markets.update` as a separately timed system.
+- **Decision**: this run does not support a runtime-performance claim for the market vendor changes. Defer more market micro-optimizations until a capture isolates market entry/exit on a representative GPU. Keep the existing deterministic stall and synthetic candidate benchmarks as offline behavior/algorithm evidence only.
+- **Status**: **INCONCLUSIVE MEASUREMENT**; no source behavior changed in this checkpoint.
