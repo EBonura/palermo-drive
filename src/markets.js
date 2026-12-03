@@ -14,6 +14,7 @@ import stallModels from '../assets/commerce/market-stalls.json' with { type: 'js
 import { NIGHT } from './daynight.js';
 import { hooks } from './core.js';
 import { createMeshBuilder } from './geometry/mesh-builder.js';
+import { PointGrid2D } from './props/spatial-context.js';
 
 const C = h => new THREE.Color(h), WHITE = C('#ffffff');
 
@@ -128,6 +129,8 @@ export function createMarkets(env) {
 
   const markets = MARKETS.map(M => {
     const n = M.s.length, S = M.s;
+    const vendorGrid = new PointGrid2D(24);
+    S.forEach((s, i) => vendorGrid.add(s[0], s[1], i));
     // which stalls go to which mesh
     const byBody = [[], [], [], [], []], byAw = [[], [], [], []], tarps = [], cr = [];
     S.forEach((s, i) => { byBody[s[3]].push(i); if (s[4] < 4) byAw[s[4]].push(i); else tarps.push(i); if (s[5]) cr.push(i); });
@@ -157,7 +160,7 @@ export function createMarkets(env) {
       box({ mk: null, i, part: 1, thr: THR_STALL, segs: [], gone: false }, s[0], s[1], s[2], -1.1, -0.45, 1.1, 0.45);
       if (s[5]) { const [px, pz] = cratePos(s); box({ mk: null, i, part: 2, thr: THR_CRATES, segs: [], gone: false }, px, pz, s[2], -0.3, -0.22, 0.92, 0.27); }
     });
-    const m = { M, n, S, parts, bulb, meshes, where, ent, dead: new Uint8Array(n), on: false, y: new Float32Array(n), ids: new Int32Array(n).fill(-1), t0: 0, again: false };
+    const m = { M, n, S, parts, bulb, meshes, where, ent, dead: new Uint8Array(n), on: false, y: new Float32Array(n), ids: new Int32Array(n).fill(-1), vendorGrid, vendorSlots: [], t0: 0, again: false };
     for (const e of ent) e.mk = m;
     return m;
   });
@@ -231,17 +234,27 @@ export function createMarkets(env) {
     smash(e, vs, nx, nz, car); return true;
   };
 
-  let peds = null, tick = 0, t = 0, open = true, hour = 12, vendorTotal = 0;
+  let peds = null, tick = 0, t = 0, open = true, hour = 12;
   function vendors(mk, cx, cz) {
-    const S = mk.S, near = [];
-    for (let i = 0; i < mk.n; i++) { const d = Math.hypot(S[i][0] - cx, S[i][1] - cz); if (mk.ids[i] >= 0) { if (d > FAR_V || !open) { peds.remove(mk.ids[i]); mk.ids[i] = -1; vendorTotal--; } } else if (open && d < NEAR_V && !(mk.dead[i] & 1)) near.push([d, i]); }   // (no new vendor for a smashed stall; the one standing there stays until they are far)
-    near.sort((a, b) => a[0] - b[0]);
+    const S = mk.S, near = [], active = mk.vendorSlots;
+    let activeCount = 0;
+    for (const market of markets) activeCount += market.vendorSlots.length;
+    for (let j = 0; j < active.length;) {
+      const i = active[j], s = S[i];
+      if (!open || Math.hypot(s[0] - cx, s[1] - cz) > FAR_V) { peds.remove(mk.ids[i]); mk.ids[i] = -1; active.splice(j, 1); activeCount--; }
+      else j++;
+    }
+    if (open) mk.vendorGrid.forEachWithin(cx, cz, NEAR_V, (_x, _z, i, d) => {
+      if (mk.ids[i] < 0 && !(mk.dead[i] & 1)) near.push([d, i]);
+    });
+    near.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     for (const [, i] of near) {
-      if (vendorTotal >= MAX_V) break;
+      if (activeCount >= MAX_V) break;
       const s = S[i], r = s[2], x = s[0] - Math.sin(r) * 0.78, z = s[1] - Math.cos(r) * 0.78;   // behind the table
       const id = peds.spawnScripted(VEND[s[3]], x, z); if (id < 0) break;
-      peds.face(id, s[0] + Math.sin(r) * 3, s[1] + Math.cos(r) * 3); mk.ids[i] = id; vendorTotal++;
+      peds.face(id, s[0] + Math.sin(r) * 3, s[1] + Math.cos(r) * 3); mk.ids[i] = id; active.push(i); activeCount++;
     }
+    active.sort((a, b) => a - b);
   }
   function update(dt) {
     t += dt; tick += dt; if (tick < 0.5) return; tick = 0;

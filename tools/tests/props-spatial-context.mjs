@@ -38,6 +38,13 @@ points.add(-8, 0, true);
 assert.equal(points.find(0, 0, 8), null, 'radius boundary remains exclusive across a negative cell edge');
 assert.equal(points.find(0, 0, 8.01), true);
 assert.equal(points.find(0, 0, 7.99), null);
+const nearbyPoints = [];
+const neighbors = new PointGrid2D(8);
+neighbors.add(-8, 0, 'boundary');
+neighbors.add(-7.99, 0, 'inside');
+neighbors.add(0, 8, 'other-boundary');
+assert.equal(neighbors.forEachWithin(0, 0, 8, (_x, _z, value) => nearbyPoints.push(value)), 1);
+assert.deepEqual(nearbyPoints, ['inside'], 'radius enumeration is strict and reports each point once');
 
 const buildings = [{
   p: [-100, -100, 100, -100, 100, 0, 0, 0, 0, 100, -100, 100],

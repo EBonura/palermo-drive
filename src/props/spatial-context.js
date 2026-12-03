@@ -96,7 +96,7 @@ export class SegmentGrid2D {
   }
 }
 
-/** Compact 2D point/circle occupancy grid for junctions, props, and squalor fields. */
+/** Compact 2D point grid for strict-radius queries across world geometry and props. */
 export class PointGrid2D {
   constructor(cellSize = 4, pad = 0) {
     this.cellSize = cellSize;
@@ -127,6 +127,24 @@ export class PointGrid2D {
       }
     }
     return null;
+  }
+
+  forEachWithin(x, z, radius, fn) {
+    const cs = this.cellSize, sr = radius + this.pad;
+    const i0 = Math.floor((x - sr) / cs), i1 = Math.floor((x + sr) / cs);
+    const j0 = Math.floor((z - sr) / cs), j1 = Math.floor((z + sr) / cs);
+    let count = 0;
+    for (let i = i0; i <= i1; i++) {
+      for (let j = j0; j <= j1; j++) {
+        const bucket = this.cells.get(cellKey(i, j));
+        if (!bucket) continue;
+        for (let q = 0; q < bucket.length; q += 3) {
+          const bx = bucket[q], bz = bucket[q + 1], d = hyp2(bx - x, bz - z);
+          if (d < radius) { count++; fn(bx, bz, bucket[q + 2], d); }
+        }
+      }
+    }
+    return count;
   }
 
   hitsRadius(x, z, r) {

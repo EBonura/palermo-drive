@@ -56,30 +56,45 @@ for (const [index, profile] of profiles.stalls.entries()) {
 }
 
 const firstMarket = marketsData[0], camera = new THREE.PerspectiveCamera();
-camera.position.set(firstMarket.s[0][0], 0, firstMarket.s[0][1]);
+const anchor = firstMarket.s.map(s => ({ s, n: firstMarket.s.filter(q => Math.hypot(q[0] - s[0], q[1] - s[1]) < 62).length }))
+  .sort((a, b) => b.n - a.n)[0].s;
+camera.position.set(anchor[0], 0, anchor[1]);
 const expectedVendors = Math.min(36, marketsData.reduce((n, market) => n + market.s.filter(s => Math.hypot(s[0] - camera.position.x, s[1] - camera.position.z) < 62).length, 0));
 const runtimeMarkets = createMarkets({
   scene: new THREE.Scene(), camera, groundY: () => 0,
   walls2d: { addSeg() {} }, props: { throwPiece() {} },
 });
 let nextPed = 0;
+let hour = 12;
 const livePeds = new Set();
+const spawned = [];
 runtimeMarkets.bindPedestrians({
-  night: () => ({ hour: 12 }),
-  spawnScripted() { const id = nextPed++; livePeds.add(id); return id; },
+  night: () => ({ hour }),
+  spawnScripted(kind, x, z) { const id = nextPed++; livePeds.add(id); spawned.push([kind, x, z]); return id; },
   face() {}, remove(id) { livePeds.delete(id); },
 });
 const vendorCount = () => runtimeMarkets.stats().reduce((n, market) => n + market.vendors, 0);
+const expectedSpawns = firstMarket.s.map((s, i) => ({ s, i, d: Math.hypot(s[0] - camera.position.x, s[1] - camera.position.z) }))
+  .filter(({ d }) => d < 62)
+  .sort((a, b) => a.d - b.d || a.i - b.i)
+  .slice(0, 36)
+  .map(({ s }) => [ ['fruttivendolo', 'vendor', 'pescivendolo', 'macellaio', 'vendor2'][s[3]], s[0] - Math.sin(s[2]) * 0.78, s[1] - Math.cos(s[2]) * 0.78 ]);
 runtimeMarkets.update(0.5);
 assert.equal(vendorCount(), expectedVendors, 'nearby markets spawn eligible vendors under the shared cap');
+assert.equal(vendorCount(), 36, 'the active vendor cap is enforced in the densest test area');
 assert.equal(livePeds.size, expectedVendors, 'spawned vendors match live pedestrian slots');
+assert.deepEqual(spawned, expectedSpawns, 'vendor selection and nearest-first order remain unchanged');
 camera.position.set(1e5, 0, 1e5);
 runtimeMarkets.update(0.5);
 assert.equal(vendorCount(), 0, 'vendors leave when every market is out of range');
 assert.equal(livePeds.size, 0, 'removed vendors leave the pedestrian pool');
-camera.position.set(firstMarket.s[0][0], 0, firstMarket.s[0][1]);
+camera.position.set(anchor[0], 0, anchor[1]);
 runtimeMarkets.update(0.5);
 assert.equal(vendorCount(), expectedVendors, 'vendors can be spawned again after leaving range');
 assert.equal(livePeds.size, expectedVendors, 'respawned vendors match live pedestrian slots');
+hour = 22;
+runtimeMarkets.update(0.5);
+assert.equal(vendorCount(), 0, 'market closing removes its active vendors');
+assert.equal(livePeds.size, 0, 'market closing releases the pedestrian slots');
 
 console.log('Market stall geometry fingerprints and vendor lifecycle limits are preserved.');
