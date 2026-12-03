@@ -12,7 +12,7 @@
 // The minimap reads mapRoute (array of [x, z]) plus mapRoute.i0 (first vertex ahead of the car), .px/.pz (the car's projection on the route),
 // so only the part ahead is drawn, from the car. Nothing here allocates per frame (a reroute allocates its arrays, at most about once a second).
 
-import { releaseMissionPassengers } from './mission-engine.js';
+import { releaseMissionPassengers, setMissionPhase, takeMissionCallers } from './mission-engine.js';
 import { clamp } from './math.js';
 import { showRaceResult } from './hud.js';
 
@@ -35,6 +35,40 @@ export function stopMissionRoute(X, alwaysDrop, owner = X, markerKey = 'destMark
 }
 
 // Keep the route and passenger teardown in the same order for both ride types.
+// Scripted roadside introductions hand off to the same timed route sequence.
+export function createRouteIntroduction(X, mission, { route, pace, margin, caller, duration, target, color, present, departure }) {
+  const { car, pedestrians } = X;
+  return {
+    start(slot) {
+      const len = route()[1], limit = len / pace + margin;
+      let cit = takeMissionCallers(slot)[0] ?? -1;
+      if (cit < 0 || !pedestrians.info(cit)) {
+        cit = pedestrians.spawnScripted(caller, car.x + Math.cos(car.th) * 2.6, car.z - Math.sin(car.th) * 2.6);
+      }
+      if (cit >= 0) {
+        pedestrians.face(cit, car.x, car.z);
+        pedestrians.setBounce?.(cit, true);
+      }
+      return { slot, phase: 'give', len, limit, left: limit, t: 0, cit, pay: 0, resultLeft: 0 };
+    },
+    update(state, dt) {
+      state.t += dt;
+      if (state.phase !== 'give') return false;
+      present(state);
+      if (state.t > duration) {
+        const { x, z } = target(state);
+        state.left = state.limit;
+        mission.start(state.limit);
+        setMissionPhase(X, state, 'go');
+        X.guide.path(route()[2]);
+        X.destMarker = showMissionTarget(X, x, z, color);
+        departure();
+      }
+      return true;
+    },
+  };
+}
+
 export function finishPassengerRide(X, ride, ok, { phase = 'drop', clearAim = false } = {}) {
   ride.phase = 'drop';
   ride.resultLeft = ok ? 5.5 : 4;

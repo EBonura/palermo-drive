@@ -6,14 +6,14 @@
 // The arch itself is modelled by another agent (src/lmc-*.js): the trigger is a gate across Via Chiappara al Carmine at the road point baked in assets/missions/event-routes.json (SNAP['horns:arch']: x, z and
 // the direction of travel towards Ballarò), so it works with or without the model.
 // createHornsEvents(X, { game }) -> { start(slot), update(dt), stop(), leashed(), active() }
-import { showMissionTarget, stopMissionRoute } from './route-guide.js';
+import { createRouteIntroduction, stopMissionRoute } from './route-guide.js';
 import { createNoiseBuffer } from './audio-profiles.js';
 import { paintGeometry } from './geometry/mesh-builder.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
 import { missionDistanceTo, timedRouteCard } from './hud.js';
-import { disposeOwnedMeshTree, takeMissionCallers, createRouteEncounter, setMissionPhase, updateMissionResult } from './mission-engine.js';
+import { disposeOwnedMeshTree, createRouteEncounter, setMissionPhase, updateMissionResult } from './mission-engine.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { getStreetLandmarkPackage as getLandmarkPackage } from './landmarks/package-lookup.js';
@@ -132,25 +132,27 @@ export function createHornsEvents(X, opts = {}) {
   }
 
   // ------------------------------------------------------------------ the mission
+  const intro = createRouteIntroduction(X, mission, {
+    route: () => X.ROUTES.horns[0], pace: 5, margin: 90, caller: 'nonno', duration: GIVE_T, target: state => state.gate, color: '#ffb02e',
+    departure() { hud.toast(T('Va’ ô Cutò', 'Go to the Cutò arch'), T('Pi Via Maqueda', 'By Via Maqueda')); },
+    present(state) {
+      if (!state.gave && state.t > 0.3) { state.gave = true; if (state.cit >= 0) { say(randomChoice(HL.bip), X.charHead(state.cit), 0); beep(); say(randomChoice(HL.give), X.charHead(state.cit), 1.6); say(randomChoice(HL.notme), X.charHead(state.cit), 3.2); } }
+      if (!state.laughed && state.t > 2.2) { state.laughed = true; if (state.passer >= 0) { pedestrians.setBounce?.(state.passer, true); say(randomChoice(HL.passers), X.charHead(state.passer), 0.2); } laugh(5, 0.1); }
+      X.aim(0, 0, false);
+      hud.set({ label: T('U Sinnacu a primavera', 'The Mayor in Spring'), title: T('Mittiti i cuainna', 'Put on the horns') });
+    },
+  });
+
   function start(slot) {
     if (disposed) return;
-    const R = X.ROUTES.horns[0], G = SNAP['horns:arch'], limit = R[1] / 5 + 90;
-    e = { slot, phase: 'give', len: R[1], limit, left: limit, t: 0, cit: takeMissionCallers(slot)[0] ?? -1, pass: null, passT: 0, armed: false, prevS: null, wrongT: 0, resultLeft: 0, pay: 0, kind: '', fx: 0,
+    const G = SNAP['horns:arch'];
+    e = { ...intro.start(slot), pass: null, passT: 0, armed: false, prevS: null, wrongT: 0, kind: '', fx: 0,
       gate: CUTO_PASSAGE ? { x: CUTO_PASSAGE.x, z: CUTO_PASSAGE.z, ux: Math.sin(CUTO_PASSAGE.thIn), uz: Math.cos(CUTO_PASSAGE.thIn) } : { x: G[0], z: G[1], ux: G[2], uz: G[3] }, crowd: [], crowdMade: false, passer: -1, gave: false, laughed: false };
-    if (e.cit < 0 || !pedestrians.info(e.cit)) e.cit = pedestrians.spawnScripted('nonno', car.x + Math.cos(car.th) * 2.6, car.z - Math.sin(car.th) * 2.6);
-    if (e.cit >= 0) { pedestrians.face(e.cit, car.x, car.z); pedestrians.setBounce?.(e.cit, true); }
     e.passer = pedestrians.spawnScripted('signora2', car.x - Math.cos(car.th) * 6, car.z + Math.sin(car.th) * 6); if (e.passer >= 0) pedestrians.face(e.passer, car.x, car.z);
     X.calls.hideBeacon(); X.setPhase('give');
     rig_.appear = 0; rig_.roll = rig_.pitch = rig_.rollV = rig_.pitchV = 0; rig_.pvx = car.vx; rig_.pvz = car.vz; rig_.broken = 0; rig_.t = 0;
     hud.toast(T('Teni i cuainna!', 'Take the horns!'), T('Piazza Pretoria', 'Piazza Pretoria'));
     audio();   // made now, while the key press that stopped the lapa still counts as a gesture
-  }
-  function begin() {
-    const R = X.ROUTES.horns[0], g = e.gate;
-    e.left = e.limit;
-    mission.start(e.limit); setMissionPhase(X, e, 'go'); X.guide.path(R[2]);
-    X.destMarker = showMissionTarget(X, g.x, g.z, '#ffb02e');
-    hud.toast(T('Va’ ô Cutò', 'Go to the Cutò arch'), T('Pi Via Maqueda', 'By Via Maqueda'));
   }
   function makeCrowd() {   // two people waiting beyond the arch, towards Ballarò: they laugh when the horns come through
     e.crowdMade = true; const g = e.gate;
@@ -161,15 +163,7 @@ export function createHornsEvents(X, opts = {}) {
     return [car.x + cs * lx + sn * 0.2, y + Math.random() * 1.4, car.z - sn * lx + cs * 0.2];
   }
   function updateE(dt) {
-    e.t += dt;
-    if (e.phase === 'give') {
-      if (!e.gave && e.t > 0.3) { e.gave = true; if (e.cit >= 0) { say(randomChoice(HL.bip), X.charHead(e.cit), 0); beep(); say(randomChoice(HL.give), X.charHead(e.cit), 1.6); say(randomChoice(HL.notme), X.charHead(e.cit), 3.2); } }
-      if (!e.laughed && e.t > 2.2) { e.laughed = true; if (e.passer >= 0) { pedestrians.setBounce?.(e.passer, true); say(randomChoice(HL.passers), X.charHead(e.passer), 0.2); } laugh(5, 0.1); }
-      X.aim(0, 0, false);
-      hud.set({ label: T('U Sinnacu a primavera', 'The Mayor in Spring'), title: T('Mittiti i cuainna', 'Put on the horns') });
-      if (e.t > GIVE_T) begin();
-      return;
-    }
+    if (intro.update(e, dt)) return;
     if (e.phase === 'go') {
       const g = e.gate, dx = car.x - g.x, dz = car.z - g.z, s = dx * g.ux + dz * g.uz, lat = -dx * g.uz + dz * g.ux, near = Math.hypot(dx, dz);
       if (!e.crowdMade && near < 160) makeCrowd();

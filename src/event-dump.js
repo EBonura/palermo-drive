@@ -7,10 +7,10 @@
 // not be left, and the leash and the clock end the mission like any other. The text is Palermitan written by an agent: it is all in assets/missions/lines.json (DUMP_LINES, CALL.dump) and in
 // the T(...) calls below, for the owner to correct; the title is the owner's.
 // createDumpEvents(X, dump) -> { start(slot), update(dt), stop(), leashed(), active() }
-import { showMissionTarget, stopMissionRoute } from './route-guide.js';
+import { createRouteIntroduction, stopMissionRoute } from './route-guide.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
-import { MISSION_OBJECTIVE_SCHEMA, takeMissionCallers, createRouteEncounter, setMissionPhase, updateMissionResult } from './mission-engine.js';
+import { MISSION_OBJECTIVE_SCHEMA, createRouteEncounter, setMissionPhase, updateMissionResult } from './mission-engine.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { missionDistanceTo, timedRouteCard } from './hud.js';
 import { PIT, YARD, FLOOR_D, dumpDepth } from './discarica-ground.js';
@@ -36,20 +36,20 @@ export function createDumpEvents(X, dump) {
   const inYard = () => car.x > YARD.x0 - 6 && car.x < YARD.x1 + 6 && car.z > YARD.z0 - 6 && car.z < YARD.z1 + 6;
   const moment = k => { if (vehicle && vehicle.camMoment) vehicle.camMoment(k); };
 
+  const intro = createRouteIntroduction(X, mission, {
+    route: () => X.ROUTES.dump[0], pace: 9, margin: 55, caller: 'tuta', duration: GIVE_T, target: rim, color: '#8a6a3a',
+    departure() { hud.toast(T('Â discarica!', 'To the landfill!'), T('Pi Via Bellolampo', 'Up Via Bellolampo')); },
+    present(state) {
+      if (!state.told && state.t > 0.3) { state.told = true; if (state.cit >= 0) { say(randomChoice(DL.give), X.charHead(state.cit), 0); say(randomChoice(DL.sendoff), X.charHead(state.cit), 2.2); } }
+      X.aim(0, 0, false);
+      hud.set({ label: DUMP_TITLE, title: T('Â discarica!', 'To the landfill!') });
+    },
+  });
+
   function start(slot) {
-    const R = X.ROUTES.dump[0], limit = R[1] / 9 + 55;   // the same pace as the rave: length / 9 m/s and 55 s over
-    e = { slot, phase: 'give', len: R[1], limit, left: limit, t: 0, cit: takeMissionCallers(slot)[0] ?? -1, told: false, atYard: false, fallT: 0, mom: 0, pay: 0, resultLeft: 0, base: 0, bonus: 0, jump: 0, floorSaid: false, recovering: false };
-    if (e.cit < 0 || !pedestrians.info(e.cit)) e.cit = pedestrians.spawnScripted('tuta', car.x + Math.cos(car.th) * 2.6, car.z - Math.sin(car.th) * 2.6);
-    if (e.cit >= 0) { pedestrians.face(e.cit, car.x, car.z); pedestrians.setBounce?.(e.cit, true); }
+    e = { ...intro.start(slot), told: false, atYard: false, fallT: 0, mom: 0, base: 0, bonus: 0, jump: 0, floorSaid: false, recovering: false };
     X.calls.hideBeacon(); X.setPhase('give'); dump.hold(true); dump.state.lip = 0; token++;
     hud.toast(T("Bbaiecca a munnizza!", 'Throw yourself in the rubbish!'), T('Discarica ri Bellolampo', 'Bellolampo landfill'));
-  }
-  function begin() {
-    const R = X.ROUTES.dump[0], r = rim();
-    e.left = e.limit;
-    mission.start(e.limit); setMissionPhase(X, e, 'go'); X.guide.path(R[2]);
-    X.destMarker = showMissionTarget(X, r.x, r.z, '#8a6a3a');
-    hud.toast(T('Â discarica!', 'To the landfill!'), T('Pi Via Bellolampo', 'Up Via Bellolampo'));
   }
   function win() {   // the lapa is in the pit
     e.fallT = 0; setMissionPhase(X, e, 'fall', 'done');   // 'done': no leash, no arrow
@@ -58,15 +58,8 @@ export function createDumpEvents(X, dump) {
     say(randomChoice(DL.fall), X.driverPos, 0.1);
   }
   function updateE(dt) {
-    e.t += dt;
     const F = dump.state;
-    if (e.phase === 'give') {
-      if (!e.told && e.t > 0.3) { e.told = true; if (e.cit >= 0) { say(randomChoice(DL.give), X.charHead(e.cit), 0); say(randomChoice(DL.sendoff), X.charHead(e.cit), 2.2); } }
-      X.aim(0, 0, false);
-      hud.set({ label: DUMP_TITLE, title: T('Â discarica!', 'To the landfill!') });
-      if (e.t > GIVE_T) begin();
-      return;
-    }
+    if (intro.update(e, dt)) return;
     if (e.phase === 'go') {
       const r = rim();
       if (dump.inPit()) { e.left = mission.remainingAfter(dt); mission.arrive(); return; }

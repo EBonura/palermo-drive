@@ -1,5 +1,11 @@
 # Mission and event consolidation progress
 
+## Roadside route encounter introductions
+
+Horns and Dump now share the roadside introduction sequence in `route-guide.js`. It claims or spawns the caller, initializes the approach state and deadline, runs the introduction presentation and hands off to the existing Mission Engine route and map marker. Each encounter supplies its own timing, path, target and dialogue. Directional crossing and pit recovery remain in their respective controllers. Rave starts driving immediately, and Leaf boards a passenger before starting its route, so the roadside introduction does not apply to either.
+
+The two consumers dropped 13 physical lines net, and the shared module added 34, for a net increase of 21. The change removes the duplicated phase sequence and adds no runtime modules. Horns, Dump, Mission Engine and architecture checks passed. The Python suite ran 88 tests with one skip. The production build emitted 1,517 files and 67 additional chunks. Compare the remaining outcome and resource ownership paths before extending the route abstraction.
+
 ## Instant job module consolidation
 
 Hit and Quiet now load from `src/job-instant.js` and share the same call slot constructor and Mission Engine controller registration. The two setup functions run independently and retain their offer order and availability, localized text, objectives, outcomes and rewards. The runtime entry points `job-hit.js` and `job-quiet.js` were removed. The two job sources went from 200 to 180 physical lines and from two modules to one. The dispatcher gained one physical line to resolve the named setups alongside the existing job modules.
