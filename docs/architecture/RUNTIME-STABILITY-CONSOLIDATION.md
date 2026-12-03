@@ -368,3 +368,10 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Complexity**: eliminates O(V log V) sorting for each processed market update, where V is its active vendor count. No frame-time gain is claimed.
 - **Verification**: `market-stalls.mjs` passed exact nearest-first spawn order, global cap and market open/close/range lifecycle; `market-and-garden-assets.mjs` passed all nine legacy geometry/material/collider checks; `architecture-gates.mjs` verified 364 runtime modules and 0 cycles; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,734.9 KB raw / ~37,736.8 KB gzip.
 - **Status**: **VERIFIED OFFLINE**; observed market behavior remains unchanged in lifecycle tests.
+
+## Continuous Architecture Reengineering — Checkpoint 44
+
+- **Area**: gravel road-surface queries in `src/world.js`. Kept the segment AABB broadphase, but replaced the duplicated exact point-to-segment projection and distance calculation in `onGravel()` with the established `math.js:distanceToSegment()` helper.
+- **Consolidation**: the same degenerate-segment handling, clamped projection, and Euclidean distance now come from the shared geometry utility used elsewhere. Runtime file count is unchanged; no speedup is claimed because no isolated before/after benchmark for this query was run.
+- **Verification**: `world-collision-integration.mjs`, `world-lifecycle.mjs`, `world-construction-foundation.mjs` (5 pilots and PDG1 round-trip), `props-spatial-context.mjs`, and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,734.8 KB raw / ~37,736.8 KB gzip.
+- **Status**: **VERIFIED OFFLINE**; world collision, lifecycle, and construction fixtures pass. The collision test's own hot-loop benchmark does not measure `onGravel()` and is not used as performance evidence for this change.

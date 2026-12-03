@@ -17,6 +17,7 @@
 // so the loading screen and the start transition lift as soon as the view is complete instead of waiting for the whole ring.
 import * as THREE from 'three';
 import { D, hooks, groundY, inNear, boundedRing, pairs, signedArea, inPoly, canvasTex, weld, SegmentBuckets } from './core.js';
+import { distanceToSegment } from './math.js';
 import { signedAreaFlat2D, SpatialQueryAdapter } from './physics/collision-foundation.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from './streets.js';
 import * as workPool from './work-pool.js';
@@ -1014,8 +1015,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const g = t.gsegs; if (!g) return false;
     for (let i = 0; i < g.length; i++) {
       const s = g[i]; if (x < s[5] || x > s[7] || z < s[6] || z > s[8]) continue;
-      const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz, u = l2 > 0 ? Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / l2)) : 0;
-      if (Math.hypot(x - s[0] - dx * u, z - s[1] - dz * u) < s[4]) return true;
+      if (distanceToSegment(x, z, s[0], s[1], s[2], s[3]) < s[4]) return true;
     }
     return false;
   }
