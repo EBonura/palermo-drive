@@ -14,7 +14,7 @@ registerHooks({
 globalThis.window = { PALERMO_DATA: { bounds: [-10_000, -10_000, 10_000, 10_000] } };
 globalThis.document = { getElementById: () => null };
 
-const { SegmentGrid2D } = await import('../../src/props/spatial-context.js');
+const { SegmentGrid2D, buildBuildingIndexIter } = await import('../../src/props/spatial-context.js');
 
 const grid = new SegmentGrid2D(24);
 grid.addSegment(-100, -12, 100, -12, 'west-road');
@@ -32,5 +32,19 @@ assert.equal(accepted, 2, 'each indexed segment is evaluated once across overlap
 assert.equal(grid.anyWithin(0, -7, 4), false);
 assert.equal(grid.anyWithin(0, -7, 6), true);
 assert.equal(grid.nearest(0, 7, 20)?.payload, 'east-road');
+
+const buildings = [{
+  p: [-100, -100, 100, -100, 100, 0, 0, 0, 0, 100, -100, 100],
+  holes: [[-70, 30, -30, 30, -30, 70, -70, 70]],
+}];
+const buildingIndexIter = buildBuildingIndexIter(buildings);
+const buildingIndexResult = buildingIndexIter.next();
+assert.equal(buildingIndexResult.done, true);
+const buildingIndex = buildingIndexResult.value;
+assert.equal(buildingIndex.inB(-50, 50), false, 'courtyard holes remain unoccupied');
+assert.equal(buildingIndex.inB(50, 50), false, 'concave footprint notches remain outside');
+assert.equal(buildingIndex.inB(-50, 0), true);
+assert.equal(buildingIndex.nearWall(50, 50, 60)?.d, 50);
+assert.equal(buildingIndex.nearWall(50, 50, 60)?.d, 50, 'repeated cell queries return the same nearest wall');
 
 console.log('props spatial context: ok');

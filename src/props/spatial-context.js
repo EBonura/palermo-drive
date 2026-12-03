@@ -206,6 +206,7 @@ export function* buildBuildingIndexIter(buildings, BUD = null) {
     }
     if (BUD && (bi & 63) === 63 && BUD.over()) yield;
   }
+  let wallQueryId = 0;
   function bAt(x, z) {
     const a = bgrid.get(cellKey(Math.floor(x / BC), Math.floor(z / BC)));
     if (!a) return null;
@@ -221,17 +222,21 @@ export function* buildBuildingIndexIter(buildings, BUD = null) {
   }
   const inB = (x, z) => bAt(x, z) !== null;
   function nearWall(x, z, maxd) {
+    if (wallQueryId >= Number.MAX_SAFE_INTEGER) {
+      for (const building of bl) building.queryId = 0;
+      wallQueryId = 0;
+    }
+    const queryId = ++wallQueryId;
     let best = null;
     const i0 = Math.floor((x - maxd) / BC), i1 = Math.floor((x + maxd) / BC);
     const j0 = Math.floor((z - maxd) / BC), j1 = Math.floor((z + maxd) / BC);
-    const seen = new Set();
     for (let i = i0; i <= i1; i++) {
       for (let j = j0; j <= j1; j++) {
         const a = bgrid.get(cellKey(i, j));
         if (!a) continue;
         for (const o of a) {
-          if (seen.has(o)) continue;
-          seen.add(o);
+          if (o.queryId === queryId) continue;
+          o.queryId = queryId;
           if (x < o.x0 - maxd || x > o.x1 + maxd || z < o.z0 - maxd || z > o.z1 + maxd) continue;
           const ring = o.outer;
           for (let q = 0; q < ring.length; q++) {
