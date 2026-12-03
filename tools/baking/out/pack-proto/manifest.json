@@ -1,0 +1,27 @@
+{
+  "dedup": {
+    "totalModels": 84,
+    "uniqueGeos": 84,
+    "duplicateGroups": 0,
+    "totalRawBytes": 2644628,
+    "uniqueRawBytes": 2644628,
+    "savedBytes": 0
+  },
+  "packs": {
+    "props": {
+      "count": 4,
+      "rawBytes": 15412,
+      "brotliBytes": 1548
+    },
+    "vegetation": {
+      "count": 5,
+      "rawBytes": 388708,
+      "brotliBytes": 124504
+    },
+    "vegetationLod": {
+      "count": 12,
+      "rawBytes": 118352,
+      "brotliBytes": 91534
+    }
+  }
+}

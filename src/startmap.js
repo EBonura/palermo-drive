@@ -1,3 +1,4 @@
+import { setPressed } from './ui/components.js';
 // Start picker map: an illustrated 2D map of the whole city, drawn from the game's own baked data. Owned by the game-shell work.
 //   - sea, coastline and islands, and the terrain grid (Monte Pellegrino and the hills shaded) come from world/manifest.json (world.manifest);
 //   - roads in three tiers, parks / woods / farmland / sand, and a built-up haze come from assets/ui/startmap.json (tools/startmap.py bakes
@@ -461,10 +462,10 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   }
   function toggleLegend(v) {
     const on = v === undefined ? legEl.hidden : v; if (on) fillLegend();
-    legEl.hidden = !on; lgBtn.setAttribute('aria-pressed', String(on));
+    legEl.hidden = !on; setPressed(lgBtn, on);
   }
   function toggleEvents(v) {
-    showEvents = v === undefined ? !showEvents : v; evBtn.setAttribute('aria-pressed', String(showEvents));
+    showEvents = v === undefined ? !showEvents : v; setPressed(evBtn, showEvents);
     try { localStorage.setItem(EV_KEY, showEvents ? '1' : '0'); } catch (e) { /* private mode */ }
     if (!showEvents && sel && sel.kind === 'event') closePop();
     buildPins(); mark();
@@ -509,7 +510,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
       shown = true; closePop(); cv.style.opacity = '0';   // (again: the canvas was emptied by hide(); the next whole frame shows it)
       clearInterval(playersT); playersT = setInterval(() => { if (shown && getPlayers && getPlayers().length) mark(); }, 700);   // the others keep moving while this is open
       events = (getEvents && getEvents()) || []; evBtn.hidden = !events.length; buildPins(); buildThings();
-      evBtn.setAttribute('aria-pressed', String(showEvents));
+      setPressed(evBtn, showEvents);
       prepManifest(); applyLang(); load();
       // the screen may still be hidden or mid-transition when this runs: fit and centre only once the map has a real size
       let tries = 0;

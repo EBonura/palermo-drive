@@ -1,0 +1,182 @@
+{
+  "mode": "net",
+  "generatedAt": "2026-12-02T20:50:20.283Z",
+  "rows": [
+    {
+      "net": "local",
+      "cache": "cold",
+      "cfg": "B",
+      "loadingMs": 12744,
+      "fcpMs": 1048,
+      "wireReqs": 40,
+      "wireBytes": 4922852,
+      "heapMB": 212.3,
+      "errors": 0
+    },
+    {
+      "net": "local",
+      "cache": "cold",
+      "cfg": "C",
+      "loadingMs": 10713.6,
+      "fcpMs": 1008,
+      "wireReqs": 43,
+      "wireBytes": 10957067,
+      "heapMB": 390.8,
+      "errors": 0
+    },
+    {
+      "net": "local",
+      "cache": "warm",
+      "cfg": "B",
+      "loadingMs": 8056.2,
+      "fcpMs": 76,
+      "wireReqs": 3,
+      "wireBytes": 37551,
+      "heapMB": 218.9,
+      "errors": 0
+    },
+    {
+      "net": "local",
+      "cache": "warm",
+      "cfg": "C",
+      "loadingMs": 6828.9,
+      "fcpMs": 64,
+      "wireReqs": 3,
+      "wireBytes": 37551,
+      "heapMB": 378.6,
+      "errors": 0
+    },
+    {
+      "net": "100mbps",
+      "cache": "cold",
+      "cfg": "B",
+      "loadingMs": 12285.4,
+      "fcpMs": 1140,
+      "wireReqs": 39,
+      "wireBytes": 4907083,
+      "heapMB": 203.5,
+      "errors": 0
+    },
+    {
+      "net": "100mbps",
+      "cache": "cold",
+      "cfg": "C",
+      "loadingMs": 10817.6,
+      "fcpMs": 1112,
+      "wireReqs": 43,
+      "wireBytes": 10957067,
+      "heapMB": 381,
+      "errors": 0
+    },
+    {
+      "net": "100mbps",
+      "cache": "warm",
+      "cfg": "B",
+      "loadingMs": 8012.1,
+      "fcpMs": 92,
+      "wireReqs": 3,
+      "wireBytes": 37551,
+      "heapMB": 274.8,
+      "errors": 0
+    },
+    {
+      "net": "100mbps",
+      "cache": "warm",
+      "cfg": "C",
+      "loadingMs": 6642.7,
+      "fcpMs": 260,
+      "wireReqs": 3,
+      "wireBytes": 37551,
+      "heapMB": 347.9,
+      "errors": 0
+    },
+    {
+      "net": "30mbps",
+      "cache": "cold",
+      "cfg": "B",
+      "loadingMs": 13015.7,
+      "fcpMs": 1012,
+      "wireReqs": 39,
+      "wireBytes": 4907083,
+      "heapMB": 231.1,
+      "errors": 0
+    },
+    {
+      "net": "30mbps",
+      "cache": "cold",
+      "cfg": "C",
+      "loadingMs": 11942.1,
+      "fcpMs": 1160,
+      "wireReqs": 44,
+      "wireBytes": 10972836,
+      "heapMB": 366.7,
+      "errors": 0
+    },
+    {
+      "net": "30mbps",
+      "cache": "warm",
+      "cfg": "B",
+      "loadingMs": 8099.8,
+      "fcpMs": 148,
+      "wireReqs": 3,
+      "wireBytes": 37551,
+      "heapMB": 211.5,
+      "errors": 0
+    },
+    {
+      "net": "30mbps",
+      "cache": "warm",
+      "cfg": "C",
+      "loadingMs": 6445.5,
+      "fcpMs": 120,
+      "wireReqs": 2,
+      "wireBytes": 21782,
+      "heapMB": 390.8,
+      "errors": 0
+    },
+    {
+      "net": "10mbps",
+      "cache": "cold",
+      "cfg": "B",
+      "loadingMs": 14476.3,
+      "fcpMs": 1412,
+      "wireReqs": 39,
+      "wireBytes": 4907083,
+      "heapMB": 222.8,
+      "errors": 0
+    },
+    {
+      "net": "10mbps",
+      "cache": "cold",
+      "cfg": "C",
+      "loadingMs": 16176.7,
+      "fcpMs": 1384,
+      "wireReqs": 44,
+      "wireBytes": 10972836,
+      "heapMB": 352.2,
+      "errors": 0
+    },
+    {
+      "net": "10mbps",
+      "cache": "warm",
+      "cfg": "B",
+      "loadingMs": 8381.6,
+      "fcpMs": 148,
+      "wireReqs": 2,
+      "wireBytes": 21782,
+      "heapMB": 269.1,
+      "errors": 0
+    },
+    {
+      "net": "10mbps",
+      "cache": "warm",
+      "cfg": "C",
+      "loadingMs": 6700.3,
+      "fcpMs": 188,
+      "wireReqs": 2,
+      "wireBytes": 21782,
+      "heapMB": 349.9,
+      "errors": 0
+    }
+  ]
+}

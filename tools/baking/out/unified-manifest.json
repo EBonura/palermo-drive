@@ -1,0 +1,193 @@
+{
+  "version": 2,
+  "assets": {
+    "bollard": {
+      "type": "geometry",
+      "category": "prop",
+      "format": "PDG1",
+      "file": "bollard.pdg",
+      "byteLength": 1528,
+      "transferBytes": 363,
+      "sha256": "ca7615d9b0b656e34b63cbd9566ec58e04df9789b38f02b10381bd26f032b0f8",
+      "material": "prop-standard"
+    },
+    "bench": {
+      "type": "geometry",
+      "category": "prop",
+      "format": "PDG1",
+      "file": "bench.pdg",
+      "byteLength": 7036,
+      "transferBytes": 504,
+      "sha256": "adbdd432020e87e478cb60ee9e2394ce30042b88033d41db0b3be1ba5bc8a738",
+      "material": "prop-standard"
+    },
+    "bin_big": {
+      "type": "geometry",
+      "category": "prop",
+      "format": "PDG1",
+      "file": "bin_big.pdg",
+      "byteLength": 3364,
+      "transferBytes": 499,
+      "sha256": "14b0f75ebdb3deea078cd1b9cf63fd479c71aba3c15f4701917bafc084826b66",
+      "material": "prop-double-sided"
+    },
+    "busstop": {
+      "type": "geometry",
+      "category": "prop",
+      "format": "PDG1",
+      "file": "busstop.pdg",
+      "byteLength": 3364,
+      "transferBytes": 447,
+      "sha256": "08971470e8588c635bad041d9057ec9ac564de8823a17c8c3427e5131198b42a",
+      "material": "prop-standard"
+    },
+    "pine": {
+      "type": "geometry",
+      "category": "vegetation",
+      "format": "PDG1",
+      "file": "pine.pdg",
+      "byteLength": 35008,
+      "transferBytes": 11540,
+      "sha256": "24d3f8210f3076ed95a956eb7284fdc223d317b2ec6be8a228d23f8180290038",
+      "material": "prop-double-sided-tinted"
+    },
+    "palm_date_a": {
+      "type": "geometry",
+      "category": "vegetation",
+      "format": "PDG1",
+      "file": "palm_date_a.pdg",
+      "byteLength": 123136,
+      "transferBytes": 44187,
+      "sha256": "d14926aacacff9baf95578cd7933cae68d7f93fb95099f8cbb9303a066d9a06e",
+      "material": "prop-double-sided-tinted"
+    },
+    "ficus": {
+      "type": "geometry",
+      "category": "vegetation",
+      "format": "PDG1",
+      "file": "ficus.pdg",
+      "byteLength": 190528,
+      "transferBytes": 56445,
+      "sha256": "a5f5c0d30f8427ada1fef8acc188373fe661200b2f3d2726f68e5929eec872fd",
+      "material": "prop-double-sided-tinted"
+    },
+    "shrub": {
+      "type": "geometry",
+      "category": "vegetation",
+      "format": "PDG1",
+      "file": "shrub.pdg",
+      "byteLength": 6820,
+      "transferBytes": 2609,
+      "sha256": "38af840567206a0ed0ee68067213a31c963382f5202d647405396d8ef0042c51",
+      "material": "prop-double-sided"
+    },
+    "orange": {
+      "type": "geometry",
+      "category": "vegetation",
+      "format": "PDG1",
+      "file": "orange.pdg",
+      "byteLength": 33064,
+      "transferBytes": 10857,
+      "sha256": "bc0ff1a1fef4aff7646d13dffbb8ea4b27c9f337488e691407cb6b29629bf3a0",
+      "material": "prop-double-sided-tinted"
+    },
+    "wall_w": {
+      "type": "texture",
+      "category": "wall",
+      "file": "wall-textures/wall_w.pdt",
+      "ktx2": {
+        "etc1s": "ktx2/wall_w.etc1s.ktx2",
+        "uastc": "ktx2/wall_w.uastc.ktx2"
+      },
+      "byteLength": 1048652,
+      "transferBytes": 282944,
+      "sha256": "2aeceaeaae5f4c6e0782631d60672bf24d3a35e46299f45537fba402fd40f836"
+    },
+    "wall_c": {
+      "type": "texture",
+      "category": "wall",
+      "file": "wall-textures/wall_c.pdt",
+      "ktx2": {
+        "etc1s": "ktx2/wall_c.etc1s.ktx2",
+        "uastc": "ktx2/wall_c.uastc.ktx2"
+      },
+      "byteLength": 1048652,
+      "transferBytes": 134303,
+      "sha256": "01f778c53b9dc6dab522f78c3a73fb73e9e49615ffaae82283214a6784af7e39"
+    },
+    "wall_t": {
+      "type": "texture",
+      "category": "wall",
+      "file": "wall-textures/wall_t.pdt",
+      "ktx2": {
+        "etc1s": "ktx2/wall_t.etc1s.ktx2",
+        "uastc": "ktx2/wall_t.uastc.ktx2"
+      },
+      "byteLength": 1048652,
+      "transferBytes": 609695,
+      "sha256": "3a5f4f4fc59c36efa1ad3b4405084dead7c0fe0acc819a8e72d732461f6db8cc"
+    },
+    "wall_d": {
+      "type": "texture",
+      "category": "wall",
+      "file": "wall-textures/wall_d.pdt",
+      "ktx2": {
+        "etc1s": "ktx2/wall_d.etc1s.ktx2",
+        "uastc": "ktx2/wall_d.uastc.ktx2"
+      },
+      "byteLength": 1048652,
+      "transferBytes": 81192,
+      "sha256": "6b73aa60baf51553c5608f2ad95ec5d93b1c8d5b2d873101041ad4c0f86ffb81"
+    },
+    "wall_r": {
+      "type": "texture",
+      "category": "wall",
+      "file": "wall-textures/wall_r.pdt",
+      "ktx2": {
+        "etc1s": "ktx2/wall_r.etc1s.ktx2",
+        "uastc": "ktx2/wall_r.uastc.ktx2"
+      },
+      "byteLength": 1048652,
+      "transferBytes": 152717,
+      "sha256": "97aa79c0c1cda99c851147274c385e42c8aaf54b9368e53af141c98f28aa43e4"
+    },
+    "wall_array_3": {
+      "type": "texture-array",
+      "format": "PDT1",
+      "file": "atlas-proto/wall_array_3.pdt",
+      "ktx2": "ktx2/wall_array_3.uastc.ktx2",
+      "layers": [
+        "w",
+        "c",
+        "t"
+      ],
+      "byteLength": 3145804,
+      "transferBytes": 772800
+    },
+    "static_colliders": {
+      "type": "colliders",
+      "format": "json",
+      "file": "colliders/colliders.json",
+      "byteLength": 2058,
+      "transferBytes": 432,
+      "sha256": "cca140159f074649ae0d04c1c8d152b4f207dcf9893c2437596e1a8b2a05d23f"
+    }
+  },
+  "packs": {
+    "props": {
+      "count": 4,
+      "rawBytes": 15412,
+      "brotliBytes": 1548
+    },
+    "vegetation": {
+      "count": 5,
+      "rawBytes": 388708,
+      "brotliBytes": 124504
+    },
+    "vegetationLod": {
+      "count": 12,
+      "rawBytes": 118352,
+      "brotliBytes": 91534
+    }
+  }
+}

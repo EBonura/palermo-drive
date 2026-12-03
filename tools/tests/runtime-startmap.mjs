@@ -76,7 +76,7 @@ try {
   for (const entry of cases) {
     console.error('Opening picker for ' + entry.name);
     requests.length = 0;
-    await page.goto(base + '/?ui=start&mapdebug&fixres&time=12&weather=clear&help=0&p2p=off&radio=off&cloud=off&coords&wstats'
+    await page.goto(base + '/?ui=start&mapdebug&fixres&time=12&weather=clear&help=0&p2p=off&radio=off&cloud=off&coords&wstats&baking=off'
       + (entry.touch ? '&touch' : ''), { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => Number.isFinite(window.__pickerTiming?.interactiveMs) && window.__pdMap?.debug().data
       && !document.getElementById('loading'), wait);

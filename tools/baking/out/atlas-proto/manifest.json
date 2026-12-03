@@ -1,0 +1,28 @@
+{
+  "id": "wall_array_3",
+  "layers": [
+    "w",
+    "c",
+    "t"
+  ],
+  "width": 512,
+  "height": 512,
+  "depth": 3,
+  "rawBytes": 3145804,
+  "gzipBytes": 1024214,
+  "brotliBytes": 772800,
+  "layerHashes": [
+    {
+      "kind": "w",
+      "sha256": "ae4cee1497d928080c815281a85149ca7e50670536969799c23e6af53537c1a5"
+    },
+    {
+      "kind": "c",
+      "sha256": "4407f9538f939706f10b76abcd15165313fbd31ca4199681e9e2f8810d4b110c"
+    },
+    {
+      "kind": "t",
+      "sha256": "e23e5534b708a61ca99f512ac8f9853c07a39d36d4ff108f1da56196ab1d2457"
+    }
+  ]
+}
