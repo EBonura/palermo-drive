@@ -414,3 +414,11 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Safety and behavior**: user-visible text that resembles HTML remains literal text. The unlock queue, localization, animation classes, sound, persistence, and duplicate-unlock guard are unchanged.
 - **Verification**: `achievements-ui.mjs` passed literal-markup rendering, unlock, and duplicate-guard checks; `architecture-gates.mjs` verified 364 runtime modules and 0 cycles; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.2 KB raw / ~37,736.8 KB gzip.
 - **Status**: **VERIFIED OFFLINE**; dynamic achievement text is now rendered as text nodes.
+
+
+## Continuous Architecture Reengineering - Checkpoint 50
+
+- **Area**: removed the unused `time` accumulator from `src/ambience.js`. The module continues to derive time-of-day behavior from `game.time`; the deleted value was only incremented in `update()` and never read or exposed.
+- **Behavior**: sound levels, cadence accumulator, ambience debug output, and all sound triggers are unchanged. This removes one write to an unobserved variable per frame.
+- **Verification**: `audio-profiles.mjs` and `tram-vehicle.mjs` passed; `architecture-gates.mjs` verified 364 runtime modules and 0 cycles; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.2 KB raw / ~37,736.8 KB gzip.
+- **Status**: **VERIFIED OFFLINE**; audio and tram behavior checks pass.
