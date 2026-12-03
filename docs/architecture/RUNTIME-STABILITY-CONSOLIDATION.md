@@ -382,3 +382,11 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Architecture**: the street mesh path and worker terrain path now share one curve implementation while continuing to pass their own historic radius parameters. Runtime file count is unchanged; no performance gain is claimed.
 - **Verification**: `world-workers.mjs` passed worker handoff, buffer ownership, cancellation and CPU fallback; `world-construction-foundation.mjs` passed 5 pilots and PDG1 round-trip; `world-lifecycle.mjs` and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,734.8 KB raw / ~37,736.8 KB gzip.
 - **Status**: **VERIFIED OFFLINE**; worker and world-construction checks pass. No dedicated rendered-image comparison was run for the terrain colour transition.
+
+## Continuous Architecture Reengineering — Checkpoint 46
+
+- **Area**: market vendor candidate ranking in `src/markets.js`. Replaced per-update allocation of one `[distance, stallIndex]` pair per eligible vendor with reusable candidate records owned by each market. The active candidate list is cleared and refilled each update; its stable pool retains only the maximum candidate count observed for that market.
+- **Behavior**: distance/index comparator and candidate traversal order are unchanged, preserving nearest-first selection and index tie-breaking. Pool memory is bounded by the maximum nearby candidate count observed per market.
+- **Verification**: `market-stalls.mjs` passed geometry fingerprints, exact nearest-first spawn order, global cap and lifecycle; it also checks pool capacity remains when candidates disappear. `market-and-garden-assets.mjs` passed all nine legacy geometry/material/collider checks; `architecture-gates.mjs` verified 364 runtime modules and 0 cycles; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.0 KB raw / ~37,736.9 KB gzip.
+- **Limits**: no heap or frame-time benchmark was run; reduced recurring candidate-record allocations are an implementation-level observation, not a measured runtime improvement.
+- **Status**: **VERIFIED OFFLINE**; market ranking and lifecycle outputs match existing checks.

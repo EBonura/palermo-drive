@@ -84,10 +84,13 @@ assert.equal(vendorCount(), expectedVendors, 'nearby markets spawn eligible vend
 assert.equal(vendorCount(), 36, 'the active vendor cap is enforced in the densest test area');
 assert.equal(livePeds.size, expectedVendors, 'spawned vendors match live pedestrian slots');
 assert.deepEqual(spawned, expectedSpawns, 'vendor selection and nearest-first order remain unchanged');
+const candidatePoolSizes = runtimeMarkets.markets.map(market => market.vendorCandidatePool.length);
+assert.ok(candidatePoolSizes.some(size => size > 0), 'vendor candidates are retained in reusable per-market pools');
 camera.position.set(1e5, 0, 1e5);
 runtimeMarkets.update(0.5);
 assert.equal(vendorCount(), 0, 'vendors leave when every market is out of range');
 assert.equal(livePeds.size, 0, 'removed vendors leave the pedestrian pool');
+assert.deepEqual(runtimeMarkets.markets.map(market => market.vendorCandidatePool.length), candidatePoolSizes, 'candidate pools retain capacity when nearby candidates disappear');
 camera.position.set(anchor[0], 0, anchor[1]);
 runtimeMarkets.update(0.5);
 assert.equal(vendorCount(), expectedVendors, 'vendors can be spawned again after leaving range');
