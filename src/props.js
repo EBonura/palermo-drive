@@ -867,11 +867,14 @@ function* generate(S, BUD) {
   const inferredBays = parkingLotBays(SIGNAGE_BAYS ? S.signage?.lots : undefined, mappedBays.concat(nearbyBays), inPoly, parkingSurfaceAt);
   const allBays = mappedBays.concat(inferredBays);
   const reservedBayFootprints = allBays.concat(nearbyBays);
-  const mappedSignPosts = SIGNAGE_VERTICAL ? (S.signage?.signs || []).concat(S.nearbySigns || [])
-    .filter(sign => sign.mount !== 'wall' && Number.isFinite(sign.x) && Number.isFinite(sign.z)) : [];
+  const signGrid = new PointGrid2D(12);
+  if (SIGNAGE_VERTICAL) for (const sign of (S.signage?.signs || []).concat(S.nearbySigns || [])) {
+    if (sign.mount !== 'wall' && Number.isFinite(sign.x) && Number.isFinite(sign.z)) signGrid.add(sign.x, sign.z, sign);
+  }
   const laneCorridors = reservedCorridors(S.signage?.busCorridors, 'bus')
     .concat(reservedCorridors(S.signage?.cycleCorridors, 'cycle'));
-  const reservedLaneMarks = S.signage?.laneMarks?.filter(mark => mark.k === 'cycle') || [];
+  const laneMarkGrid = new PointGrid2D(12);
+  for (const mark of S.signage?.laneMarks || []) if (mark.k === 'cycle') laneMarkGrid.add(mark.x, mark.z, mark);
   const allowsBayCar = (x, z, hx, hz, spec, bay) => {
     for (const end of [-1, 1]) for (const side of [-1, 1]) {
       const px = x + hx * end * spec.L / 2 - hz * side * spec.W / 2;
@@ -901,16 +904,17 @@ function* generate(S, BUD) {
       if (Math.abs(bay.x - x) > 8 || Math.abs(bay.z - z) > 8) continue;
       if (hyp2(bay.x - x, bay.z - z) < hyp2(bay.length, bay.width) / 2 + L / 2) return false;
     }
-    for (const sign of mappedSignPosts) if (Math.abs(sign.x - x) < L && Math.abs(sign.z - z) < L) {
-      const dx = sign.x - x, dz = sign.z - z;
-      if (Math.abs(dx * hx + dz * hz) < L / 2 + 0.3 && Math.abs(-dx * hz + dz * hx) < W / 2 + 0.3) return false;
-    }
-    for (const mark of reservedLaneMarks) {
-      const dx = x - mark.x, dz = z - mark.z;
-      if (Math.abs(dx) > 10 || Math.abs(dz) > 10) continue;
-      if (Math.abs(dx * mark.dx + dz * mark.dz) < 6 + L / 2 &&
-          Math.abs(dx * mark.dz - dz * mark.dx) < 0.75 + W / 2) return false;
-    }
+    if (signGrid.find(x, z, L * 1.415, (signX, signZ, sign) => {
+      const dx = signX - x, dz = signZ - z;
+      return Math.abs(dx) < L && Math.abs(dz) < L &&
+        Math.abs(dx * hx + dz * hz) < L / 2 + 0.3 && Math.abs(-dx * hz + dz * hx) < W / 2 + 0.3;
+    })) return false;
+    if (laneMarkGrid.find(x, z, 14.143, (markX, markZ, mark) => {
+      const dx = x - markX, dz = z - markZ;
+      return Math.abs(dx) <= 10 && Math.abs(dz) <= 10 &&
+        Math.abs(dx * mark.dx + dz * mark.dz) < 6 + L / 2 &&
+        Math.abs(dx * mark.dz - dz * mark.dx) < 0.75 + W / 2;
+    })) return false;
     const fx = hx * L / 2, fz = hz * L / 2, wx = -hz * (W / 2 + 0.08 - inset), wz = hx * (W / 2 + 0.08 - inset);
     for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const px = x + fx * a + wx * b, pz = z + fz * a + wz * b;

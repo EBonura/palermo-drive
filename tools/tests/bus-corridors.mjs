@@ -36,12 +36,19 @@ assert.ok(start >= 0 && end > start);
 const context = {
   S: { signage: { busCorridors: records,
     cycleCorridors: [{ k: 'cycle', p: [25, 8, 90, 8, 90, 9.5, 25, 9.5] }],
-    laneMarks: [{ k: 'cycle', x: 120, z: 8, dx: 1, dz: 0 }] } }, SIGNAGE_BAYS: false,
+    laneMarks: [{ k: 'cycle', x: 120, z: 8, dx: 1, dz: 0 }, { k: 'cycle', x: 400, z: 100, dx: 1, dz: 0 }] } }, SIGNAGE_BAYS: false,
   reservedCorridors, carIntersectsReservedCorridors, SPECS: { van: { L: 4.45, W: 1.82 } },
+  PointGrid2D: class { constructor() { this.points = []; } add(x, z, value) { this.points.push([x, z, value]); }
+    find(x, z, radius, test) { for (const [px, pz, value] of this.points) if (Math.hypot(px - x, pz - z) < radius && test(px, pz, value)) return value; return null; } },
   zebraFootprintGrid: { points: [], find(x, z, radius, test) {
     for (const [px, pz, value] of this.points) if (Math.hypot(px - x, pz - z) < radius && test(px, pz, value)) return value;
     return null;
-  } }, nearbyBays: [], reservedBayFootprints: [], mappedSignPosts: [],
+  } },
+  signGrid: { points: [], find(x, z, radius, test) {
+    for (const [px, pz, value] of this.points) if (Math.hypot(px - x, pz - z) < radius && test(px, pz, value)) return value;
+    return null;
+  } },
+  nearbyBays: [], reservedBayFootprints: [],
   road: () => true, nearWall: () => false, occHit: () => false, occAdd: () => {},
   groundY: () => 0, put: () => {}, carCount: 0,
 };
@@ -56,4 +63,9 @@ assert.equal(context.tryCar(120, 8.5, 1, 0, 'van', 1), false, 'legacy cycle mark
 context.zebraFootprintGrid.points.push([200, 100, { tx: 1, tz: 0, e1: 2, e2: 2, length: 8 }]);
 assert.equal(context.tryCar(200, 100, 1, 0, 'van', 1), false, 'nearby zebra footprint blocks parking');
 assert.equal(context.tryCar(200, 80, 1, 0, 'van', 1), true, 'distant zebra footprint does not block parking');
+context.signGrid.points.push([300, 100, {}]);
+assert.equal(context.tryCar(300, 100, 1, 0, 'van', 1), false, 'nearby mapped sign blocks parking');
+assert.equal(context.tryCar(300, 110, 1, 0, 'van', 1), true, 'distant mapped sign does not block parking');
+assert.equal(context.tryCar(400, 100, 1, 0, 'van', 1), false, 'nearby cycle mark blocks parking');
+assert.equal(context.tryCar(400, 120, 1, 0, 'van', 1), true, 'distant cycle mark does not block parking');
 console.log('Reserved BUS and cycle geometry and placeCar integration passed.');
