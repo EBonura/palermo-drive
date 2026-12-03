@@ -174,7 +174,7 @@ const CELL_OF = { panda: 100, punto: 100, smart: 100, van: 100 };
 // beyond this distance (m, to the cell's nearest instance) a mesh stops drawing into the shadow map (the shadow pass doubles what it draws). Parked cars at 60 m; [perf pass] so do the
 // things narrower than about a metre (their shadow is one to three texels of the 1024 map there, 0.31 m each, and the cell is still drawn), and the ones up to two metres at 80 m.
 
-const hasPoint = (grid, x, z, radius) => grid.find(x, z, radius) !== null;
+const hasPoint = (grid, x, z, radius) => grid ? grid.find(x, z, radius) !== null : false;
 
 // ------------------------------------------------------------------ one source of props = one 500 m tile
 // generate() is a generator: it yields now and then so the caller can spread the work over frames (BUD.over()).
@@ -625,7 +625,7 @@ function* generate(S, BUD) {
 
   // ---------- 3. zebra crossings (decals) from OSM nodes plus junction arms
   const zebraGrid = new PointGrid2D(8);   // crossings reserve parking clearance even without paint
-  const zebraFootprintGrid = new PointGrid2D(24);
+  let zebraFootprintGrid = null;
   {
     const zb = new MB(), col = C('#d9d7cc'), colw = C('#bdbcb2');
     let nz = 0, mapped = 0; const done = [];
@@ -667,7 +667,7 @@ function* generate(S, BUD) {
         nz++;
         if (mappedRoad) mapped++;
         const footprint = { x: cx, z: cz, tx, tz, e1, e2, length };
-        zebraFootprintGrid.add(cx, cz, footprint);
+        (zebraFootprintGrid ||= new PointGrid2D(24)).add(cx, cz, footprint);
       }
       done.push([cx, cz]); zebraGrid.add(cx, cz, true);
     };
@@ -866,18 +866,19 @@ function* generate(S, BUD) {
   const nearbyBays = parkingBays(SIGNAGE_BAYS ? S.nearbyBays : undefined);
   const inferredBays = parkingLotBays(SIGNAGE_BAYS ? S.signage?.lots : undefined, mappedBays.concat(nearbyBays), inPoly, parkingSurfaceAt);
   const allBays = mappedBays.concat(inferredBays);
-  const nearbyBayGrid = new PointGrid2D(12);
+  const nearbyBayGrid = nearbyBays.length ? new PointGrid2D(12) : null;
   for (const bay of nearbyBays) nearbyBayGrid.add(bay.x, bay.z, bay);
-  const reservedBayGrid = new PointGrid2D(12);
+  const reservedBayGrid = allBays.length || nearbyBays.length ? new PointGrid2D(12) : null;
   for (const bay of allBays) reservedBayGrid.add(bay.x, bay.z, bay);
   for (const bay of nearbyBays) reservedBayGrid.add(bay.x, bay.z, bay);
-  const signGrid = new PointGrid2D(12);
-  if (SIGNAGE_VERTICAL) for (const sign of (S.signage?.signs || []).concat(S.nearbySigns || [])) {
+  const signData = SIGNAGE_VERTICAL ? (S.signage?.signs || []).concat(S.nearbySigns || []) : [];
+  const signGrid = signData.some(sign => sign.mount !== 'wall' && Number.isFinite(sign.x) && Number.isFinite(sign.z)) ? new PointGrid2D(12) : null;
+  if (signGrid) for (const sign of signData) {
     if (sign.mount !== 'wall' && Number.isFinite(sign.x) && Number.isFinite(sign.z)) signGrid.add(sign.x, sign.z, sign);
   }
   const laneCorridors = reservedCorridors(S.signage?.busCorridors, 'bus')
     .concat(reservedCorridors(S.signage?.cycleCorridors, 'cycle'));
-  const laneMarkGrid = new PointGrid2D(12);
+  const laneMarkGrid = S.signage?.laneMarks?.some(mark => mark.k === 'cycle') ? new PointGrid2D(12) : null;
   for (const mark of S.signage?.laneMarks || []) if (mark.k === 'cycle') laneMarkGrid.add(mark.x, mark.z, mark);
   const allowsBayCar = (x, z, hx, hz, spec, bay) => {
     for (const end of [-1, 1]) for (const side of [-1, 1]) {
@@ -893,7 +894,7 @@ function* generate(S, BUD) {
     const sp = SPECS[model], L = sp.L, W = sp.W;
     if (mappedBay && !allowsBayCar(x, z, hx, hz, sp, mappedBay)) return false;
     if (laneCorridors.length && carIntersectsReservedCorridors(laneCorridors, x, z, hx, hz, L, W)) return false;
-    if (zebraFootprintGrid.find(x, z, 21.214, (crossingX, crossingZ, crossing) => {
+    if (zebraFootprintGrid?.find(x, z, 21.214, (crossingX, crossingZ, crossing) => {
       const dx = x - crossingX, dz = z - crossingZ;
       if (Math.abs(dx) > 15 || Math.abs(dz) > 15) return false;
       const { tx, tz, e1, e2, length } = crossing;
@@ -905,16 +906,16 @@ function* generate(S, BUD) {
           across > -e2 - carAcross - 0.2 && across < e1 + carAcross + 0.2;
     })) return false;
     const bayGrid = mappedBay ? nearbyBayGrid : reservedBayGrid;
-    if (bayGrid.find(x, z, 11.314, (bayX, bayZ, bay) => {
+    if (bayGrid?.find(x, z, 11.314, (bayX, bayZ, bay) => {
       if (Math.abs(bayX - x) > 8 || Math.abs(bayZ - z) > 8) return false;
       return hyp2(bayX - x, bayZ - z) < hyp2(bay.length, bay.width) / 2 + L / 2;
     })) return false;
-    if (signGrid.find(x, z, L * 1.415, (signX, signZ, sign) => {
+    if (signGrid?.find(x, z, L * 1.415, (signX, signZ, sign) => {
       const dx = signX - x, dz = signZ - z;
       return Math.abs(dx) < L && Math.abs(dz) < L &&
         Math.abs(dx * hx + dz * hz) < L / 2 + 0.3 && Math.abs(-dx * hz + dz * hx) < W / 2 + 0.3;
     })) return false;
-    if (laneMarkGrid.find(x, z, 14.143, (markX, markZ, mark) => {
+    if (laneMarkGrid?.find(x, z, 14.143, (markX, markZ, mark) => {
       const dx = x - markX, dz = z - markZ;
       return Math.abs(dx) <= 10 && Math.abs(dz) <= 10 &&
         Math.abs(dx * mark.dx + dz * mark.dz) < 6 + L / 2 &&
@@ -998,9 +999,9 @@ function* generate(S, BUD) {
   // reaches was counted as countryside (a third of the cars), and at the kerb a footprint that fits the asphalt by a hand's width often failed the 0.5 m cells of its mask.
   {
     const PK_CAP = Math.round(900 * S.den / 0.8);
-    const stopGrid = new PointGrid2D(12);
-    for (const item of P.items) if (item.k === 'busstop') stopGrid.add(item.x, item.z, true);
-    for (let i = 0; i + 1 < BUS_STOPS.length; i += 2) { const x = BUS_STOPS[i], z = BUS_STOPS[i + 1]; if (x > S.x0 - 40 && x < S.x1 + 40 && z > S.z0 - 40 && z < S.z1 + 40) stopGrid.add(x, z, true); }
+    let stopGrid = null;
+    for (const item of P.items) if (item.k === 'busstop') (stopGrid ||= new PointGrid2D(12)).add(item.x, item.z, true);
+    for (let i = 0; i + 1 < BUS_STOPS.length; i += 2) { const x = BUS_STOPS[i], z = BUS_STOPS[i + 1]; if (x > S.x0 - 40 && x < S.x1 + 40 && z > S.z0 - 40 && z < S.z1 + 40) (stopGrid ||= new PointGrid2D(12)).add(x, z, true); }
     const railGrid = new SegmentGrid2D(20);
     let hasRails = false;
     for (const ln of S.tram || []) for (let i = 0; i + 3 < ln.length; i += 2) {
