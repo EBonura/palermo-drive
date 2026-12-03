@@ -406,3 +406,11 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Result**: the `props0` comparison reported `-3.61 ms +/- 3.6 ms` against a `180.54 ms` baseline (`n=6`), inside the measured noise. The variant disables props, trees, and stalls together, so it cannot attribute any difference to markets. The browser also used Microsoft's Basic Render Driver through ANGLE, and the sample did not surface `markets.update` as a separately timed system.
 - **Decision**: this run does not support a runtime-performance claim for the market vendor changes. Defer more market micro-optimizations until a capture isolates market entry/exit on a representative GPU. Keep the existing deterministic stall and synthetic candidate benchmarks as offline behavior/algorithm evidence only.
 - **Status**: **INCONCLUSIVE MEASUREMENT**; no source behavior changed in this checkpoint.
+
+
+## Continuous Architecture Reengineering - Checkpoint 49
+
+- **Area**: achievement banner rendering in `src/achievements.js`. Removed the unused Three.js import and replaced the interpolated HTML template with explicit DOM nodes. Banner labels, achievement titles, and notes are assigned through `textContent`; decorative sparks retain their existing count, random spread, CSS variables, and order.
+- **Safety and behavior**: user-visible text that resembles HTML remains literal text. The unlock queue, localization, animation classes, sound, persistence, and duplicate-unlock guard are unchanged.
+- **Verification**: `achievements-ui.mjs` passed literal-markup rendering, unlock, and duplicate-guard checks; `architecture-gates.mjs` verified 364 runtime modules and 0 cycles; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.2 KB raw / ~37,736.8 KB gzip.
+- **Status**: **VERIFIED OFFLINE**; dynamic achievement text is now rendered as text nodes.

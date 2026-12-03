@@ -11,8 +11,6 @@
 //
 // createAchievements({ game, car, groundY }) -> { update(dt), unlock(id), has(id), list() }
 //   list() -> [{ id, on, title, note, at }] in the order of SECRETS; locked entries still carry title and note (the UI must not show them).
-import * as THREE from 'three';
-import { esc } from './esc.js';
 import { zone } from './hud.js';
 import { clamp } from './math.js';
 
@@ -91,8 +89,18 @@ export function createAchievements({ game, car, groundY }) {
     if (queue.length && document.querySelector('.ev-result.on, #pd-busted.on')) { showing = true; setTimeout(next, 500); return; }   // one moment at a time (src/hud.js): a secret waits for the mission's result
     const s = queue.shift(); if (!s) { showing = false; return; }
     showing = true; const l = lang();
-    let sparks = ''; for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + Math.random() * 0.3, r = 110 + Math.random() * 90; sparks += `<i style="--x:${Math.round(Math.cos(a) * r * 1.5)}px;--y:${Math.round(Math.sin(a) * r * 0.6)}px;--d:${(0.1 + Math.random() * 0.25).toFixed(2)}s"></i>`; }
-    box.innerHTML = `${sparks}<small>${l ? 'SECRET UNLOCKED' : 'SEGRETO SBLOCCATO'}</small><b>${esc(s.title[l])}</b><span>${esc(s.note[l])}</span>`;
+    const sparks = [];
+    for (let k = 0; k < 14; k++) {
+      const a = k / 14 * Math.PI * 2 + Math.random() * 0.3, r = 110 + Math.random() * 90, spark = document.createElement('i');
+      spark.style.setProperty('--x', `${Math.round(Math.cos(a) * r * 1.5)}px`);
+      spark.style.setProperty('--y', `${Math.round(Math.sin(a) * r * 0.6)}px`);
+      spark.style.setProperty('--d', `${(0.1 + Math.random() * 0.25).toFixed(2)}s`);
+      sparks.push(spark);
+    }
+    const label = document.createElement('small'), title = document.createElement('b'), note = document.createElement('span');
+    label.textContent = l ? 'SECRET UNLOCKED' : 'SEGRETO SBLOCCATO';
+    title.textContent = s.title[l]; note.textContent = s.note[l];
+    box.replaceChildren(...sparks, label, title, note);
     box.className = 'pd-secret'; void box.offsetWidth; box.className = 'pd-secret on'; chime();
     setTimeout(() => { box.className = 'pd-secret off'; setTimeout(next, 650); }, 5200);
   }
