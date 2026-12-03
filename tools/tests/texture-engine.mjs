@@ -342,6 +342,12 @@ const wallTexPath = path.join(repoRoot, 'src/wall-tex.js');
 execFileSync(process.execPath, ['--check', wallTexPath], { stdio: 'pipe' });
 
 const wallTexSource = fs.readFileSync(wallTexPath, 'utf8');
+const wallPaintPath = path.join(repoRoot, 'src/wall-paint.js');
+const wallPaintSource = fs.readFileSync(wallPaintPath, 'utf8');
+const taskSource = fs.readFileSync(path.join(repoRoot, 'src/tasks.js'), 'utf8');
+assert.match(wallPaintSource, /export function wallsTask\(p\)/);
+assert.match(taskSource, /import \{ wallsTask \} from '\.\/wall-paint\.js'/);
+assert.equal(fs.existsSync(path.join(repoRoot, 'src/wall-task.js')), false);
 assert.match(wallTexSource, /from '\.\/texture-engine\.js'/);
 assert.match(wallTexSource, /getTextureProfile\('plaster-wall'\)/);
 assert.match(wallTexSource, /getTextureProfile\('tufo-stone'\)/);

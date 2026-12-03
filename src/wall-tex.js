@@ -27,7 +27,7 @@ float wtN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2
 
 let TEX = null, DATA = null;
 // The layers are painted one per call, so the first tile with walls can spread the work (a generator step between layers) instead of stalling a frame for all of them. With a pool they are painted in the workers
-// (src/wall-task.js) once the pool confirms worker canvases match the page; what a worker leaves (text, clip) and what has not come back when the texture is wanted at once (wallTexture) is
+// (src/wall-paint.js) once the pool confirms worker canvases match the page; what a worker leaves (text, clip) and what has not come back when the texture is wanted at once (wallTexture) is
 // painted here. The pixels are seeded: the same ones come back wherever a layer is drawn.
 const have = new Set(), away = new Set();   // kinds whose pixels are in DATA; kinds a worker is painting
 let asked = false, waiting = false, force = false;
