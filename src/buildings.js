@@ -871,7 +871,8 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       if (Z.elig && pts0.length >= 10 && area > 25) { let per = 0; for (let i = 0; i < pts0.length; i++) { const a = pts0[i], q = pts0[(i + 1) % pts0.length]; per += Math.hypot(q[0] - a[0], q[1] - a[1]); } round = 4 * Math.PI * area / (per * per) > 0.82; }
       const key = spec && spec.style || chooseStyle(b, H0, area, zone, r, { fl: nFl, round, u: hh(cx * 1.7 + .3, cz * 2.3 + .7), u2: hh(cx * 0.9 + 5.1, cz * 1.9 + 1.3) });
       if (b.r === undefined || key === 'ruin') {
-        const street = Math.max(...pts0.map(p => groundY(p[0], p[1])));
+        let street = -Infinity;
+        for (const p of pts0) street = Math.max(street, groundY(p[0], p[1]));
         if (key === 'ruin') solids.push([b.p, b.holes, street + 1.7 + 3.2 * hh(cz * 0.7, cx * 1.1)]); // a shell or a rubble lot, never a full building
         else solids.push([b.p, b.holes, street + (nFl ? H0 : b.h)]);
       } else {
