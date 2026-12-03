@@ -1,6 +1,6 @@
 # Gameplay histories integration - working report
 
-Status: merge in progress; the requested essential pre-commit checks pass. Merge commit and remote publication are pending.
+Status: integration merged and published on `feature/gameplay-e-diagnostica`; post-publication verification passed.
 
 ## History and backup
 
@@ -146,4 +146,8 @@ The production build passed (1,519 output files). After the second owner fix, th
 
 Verified on the current merge worktree: no unmerged paths; both requested commits remain the two merge inputs; the sole staged source deletion is the intentional `src/wall-task.js` adapter move, covered by the texture-engine test and documented migration. No untracked files were present. `git diff --check HEAD` passed. Architecture gates passed for 366 runtime modules with zero cycles, boundary violations or duplicate-math/unused-import findings. The production build passed with 1,519 files. Latest targeted world, fence, bridge, building and lifecycle tests passed. Latest Chromium streaming/gameplay/collision test passed seven districts and repeat teardown; latest KTX2 test passed uploads, four teleports, WebGL loss/restore and fallback with no errors. The pre-existing full Node and Python suite results are recorded above; they were not rerun because the final edits were confined to world/fence lifecycle and covered by the targeted/browser checks.
 
-Deferred backlog, no longer commit gates under the updated closure request: 30-minute sessions; extensive stress and ten full application reinitialization cycles; comparative benchmark expansion; full application lifecycle teardown/restart; native browser back/forward navigation; and the remaining browser matrix. Their absence is a limitation, not a claim of completion. Merge commit and push remain pending the final remote ancestry check.
+Deferred backlog, no longer commit gates under the updated closure request: 30-minute sessions; extensive stress and ten full application reinitialization cycles; comparative benchmark expansion; full application lifecycle teardown/restart; native browser back/forward navigation; and the remaining browser matrix. Their absence is a limitation, not a claim of completion.
+
+## Publication result
+
+The merge commit is `dcb1dae5c74a31f83ce0efd105c2752749f8a5ee`, with parents `0a3787995a59c4eac9e14a6219dd750e46aa7d42` and `b0655c6a5b7a01c1c49efdbb6446e4b40eb4b486`. A normal push to `origin/feature/gameplay-e-diagnostica` succeeded. Post-push `git ls-remote` matched the local merge commit; both source commits are ancestors, the branch has zero ahead/behind commits, and the worktree is clean.
