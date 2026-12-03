@@ -38,6 +38,7 @@ const context = {
     cycleCorridors: [{ k: 'cycle', p: [25, 8, 90, 8, 90, 9.5, 25, 9.5] }],
     laneMarks: [{ k: 'cycle', x: 120, z: 8, dx: 1, dz: 0 }, { k: 'cycle', x: 400, z: 100, dx: 1, dz: 0 }] } }, SIGNAGE_BAYS: false,
   reservedCorridors, carIntersectsReservedCorridors, SPECS: { van: { L: 4.45, W: 1.82 } },
+  hyp2: (x, z) => Math.hypot(x, z),
   PointGrid2D: class { constructor() { this.points = []; } add(x, z, value) { this.points.push([x, z, value]); }
     find(x, z, radius, test) { for (const [px, pz, value] of this.points) if (Math.hypot(px - x, pz - z) < radius && test(px, pz, value)) return value; return null; } },
   zebraFootprintGrid: { points: [], find(x, z, radius, test) {
@@ -48,7 +49,14 @@ const context = {
     for (const [px, pz, value] of this.points) if (Math.hypot(px - x, pz - z) < radius && test(px, pz, value)) return value;
     return null;
   } },
-  nearbyBays: [], reservedBayFootprints: [],
+  nearbyBayGrid: { points: [], find(x, z, radius, test) {
+    for (const [px, pz, value] of this.points) if (Math.hypot(px - x, pz - z) < radius && test(px, pz, value)) return value;
+    return null;
+  } },
+  reservedBayGrid: { points: [], find(x, z, radius, test) {
+    for (const [px, pz, value] of this.points) if (Math.hypot(px - x, pz - z) < radius && test(px, pz, value)) return value;
+    return null;
+  } },
   road: () => true, nearWall: () => false, occHit: () => false, occAdd: () => {},
   groundY: () => 0, put: () => {}, carCount: 0,
 };
@@ -68,4 +76,7 @@ assert.equal(context.tryCar(300, 100, 1, 0, 'van', 1), false, 'nearby mapped sig
 assert.equal(context.tryCar(300, 110, 1, 0, 'van', 1), true, 'distant mapped sign does not block parking');
 assert.equal(context.tryCar(400, 100, 1, 0, 'van', 1), false, 'nearby cycle mark blocks parking');
 assert.equal(context.tryCar(400, 120, 1, 0, 'van', 1), true, 'distant cycle mark does not block parking');
+context.reservedBayGrid.points.push([500, 100, { length: 5, width: 2 }]);
+assert.equal(context.tryCar(500, 100, 1, 0, 'van', 1), false, 'nearby reserved bay blocks parking');
+assert.equal(context.tryCar(500, 112, 1, 0, 'van', 1), true, 'distant reserved bay does not block parking');
 console.log('Reserved BUS and cycle geometry and placeCar integration passed.');

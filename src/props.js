@@ -866,7 +866,11 @@ function* generate(S, BUD) {
   const nearbyBays = parkingBays(SIGNAGE_BAYS ? S.nearbyBays : undefined);
   const inferredBays = parkingLotBays(SIGNAGE_BAYS ? S.signage?.lots : undefined, mappedBays.concat(nearbyBays), inPoly, parkingSurfaceAt);
   const allBays = mappedBays.concat(inferredBays);
-  const reservedBayFootprints = allBays.concat(nearbyBays);
+  const nearbyBayGrid = new PointGrid2D(12);
+  for (const bay of nearbyBays) nearbyBayGrid.add(bay.x, bay.z, bay);
+  const reservedBayGrid = new PointGrid2D(12);
+  for (const bay of allBays) reservedBayGrid.add(bay.x, bay.z, bay);
+  for (const bay of nearbyBays) reservedBayGrid.add(bay.x, bay.z, bay);
   const signGrid = new PointGrid2D(12);
   if (SIGNAGE_VERTICAL) for (const sign of (S.signage?.signs || []).concat(S.nearbySigns || [])) {
     if (sign.mount !== 'wall' && Number.isFinite(sign.x) && Number.isFinite(sign.z)) signGrid.add(sign.x, sign.z, sign);
@@ -900,10 +904,11 @@ function* generate(S, BUD) {
       return Math.abs(along) < length / 2 + carAlong + 0.35 &&
           across > -e2 - carAcross - 0.2 && across < e1 + carAcross + 0.2;
     })) return false;
-    for (const bay of mappedBay ? nearbyBays : reservedBayFootprints) {
-      if (Math.abs(bay.x - x) > 8 || Math.abs(bay.z - z) > 8) continue;
-      if (hyp2(bay.x - x, bay.z - z) < hyp2(bay.length, bay.width) / 2 + L / 2) return false;
-    }
+    const bayGrid = mappedBay ? nearbyBayGrid : reservedBayGrid;
+    if (bayGrid.find(x, z, 11.314, (bayX, bayZ, bay) => {
+      if (Math.abs(bayX - x) > 8 || Math.abs(bayZ - z) > 8) return false;
+      return hyp2(bayX - x, bayZ - z) < hyp2(bay.length, bay.width) / 2 + L / 2;
+    })) return false;
     if (signGrid.find(x, z, L * 1.415, (signX, signZ, sign) => {
       const dx = signX - x, dz = signZ - z;
       return Math.abs(dx) < L && Math.abs(dz) < L &&
