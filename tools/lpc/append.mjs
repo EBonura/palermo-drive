@@ -1,4 +1,4 @@
-// Adds the given cast entries to the atlas that is already built, without rebuilding the rest: ONLY=wanderer,wanderer_tweed node tools/lpc/append.mjs
+// Adds the given cast entries to the atlas that is already built, without rebuilding the rest: ONLY=wanderer,wanderer_tweed node tools/lpc/append.mjs (an entry number in place of a type: ONLY=106,70)
 // REDO=1 paints entries that are already there again, in the cells they have (after a change to how they are drawn).
 // The full build (build.mjs) needs the generator's clone for the layers of every type; this one only needs the layers of the entries it adds. The entries must be the LAST ones of VARIANTS
 // (assets/peds/sprites.js) so the cell numbers of everyone else stay as they are. It keeps the cell size and the crop of the existing atlas (12, 8 of the 64 px frame, found by matching a known figure).
@@ -10,7 +10,7 @@ if (!ONLY.length) throw new Error('say which entries: ONLY=id,id');
 const index = JSON.parse(fs.readFileSync(path.join(OUT, 'index.json'))), [CW, CH] = index.cell, cols = index.cols;
 const raw = await sharp(path.join(OUT, 'atlas.png')).raw().toBuffer({ resolveWithObject: true }), W = raw.info.width;
 const cells = [], redo = [];
-for (const id of ONLY) for (const e of VARIANTS.flatMap((v, i) => v.id === id ? [i] : [])) {   // every person of a type (a type id has several entries)
+for (const id of ONLY) for (const e of /^\d+$/.test(id) ? [+id] : VARIANTS.flatMap((v, i) => v.id === id ? [i] : [])) {   // every person of a type (a type id has several entries), or one entry by its number
   if (e < 0) throw new Error('no such entry ' + id);
   if (index.entries[e] && Object.keys(index.entries[e].cells).length) {
     if (!process.env.REDO) { console.log(id, 'is already in the atlas (entry', e + '); REDO=1 paints it again in the cells it has'); continue; }
@@ -20,7 +20,7 @@ for (const id of ONLY) for (const e of VARIANTS.flatMap((v, i) => v.id === id ? 
   }
   if (e !== index.entries.length) throw new Error(`${id} is entry ${e} but the atlas has ${index.entries.length}: only the last entries of VARIANTS can be appended, in order`);
   const sp = VARIANTS[e], r = await personFrames(stackOf(sp, e), { drink: !!sp.drink && !sp.chair, sit: !!sp.sit, ride: !!sp.ride, dance: !!sp.dance });
-  index.entries.push({ id, cells: {} });
+  index.entries.push({ id: sp.id, cells: {} });
   for (const dir of ['front', 'back', 'left']) for (let pose = 0; pose < 8; pose++) if (r.frames[dir + pose]) cells.push([e, DI[dir] * 8 + pose, r.frames[dir + pose]]);
 }
 if (!cells.length && !redo.length) process.exit(0);

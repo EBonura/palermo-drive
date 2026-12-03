@@ -99,6 +99,9 @@ function teamBus() {
   return b;
 }
 
+// the parked patrol car of Piazza Bellini (src/dancers.js): the polizia model on its own, no light bar glow, no chase
+export const buildPolizia = () => polizia().geometry();
+
 export function buildPoliceModels() {
   return { polizia: polizia().geometry(), carab: carab().geometry(), apePol: apePol().geometry(), monopattino: monopattino().geometry(), teamBus: teamBus().geometry() };
 }

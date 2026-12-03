@@ -1,6 +1,6 @@
 // All the frames (direction x pose, 64x64) of one person: LPC layers composed, then our painted extras on top.
 // Poses: 0 idle, 1-4 walk (run for the runners), 5 a drink held, 6 sitting on the ground, 7 sitting and sipping (for the riders of the monopattini and the vespas, who cannot sit on the ground, 7 is the ride pose).
-// The dancers (DANCE_TYPES) have three more poses, 5, 6 and 7, each a frame of the source's own animations (DANCE_FRAME): emote 3 (both arms up, a leap), spellcast 5 (both arms out) and spellcast 6 (both arms raised).
+// The dancers (DANCE_CAST of assets/peds/sprites.js) have three more poses, 5, 6 and 7, each a frame of the source's own animations (DANCE_FRAME): emote 3 (both arms up, a leap), spellcast 5 (both arms out) and spellcast 6 (both arms raised).
 import { composeAnim, frameOf, ramp, plainFile, loadSheet, FRAME, ROW } from './lib.mjs';
 import * as X from './extras.mjs';
 const DIRS = ['back', 'left', 'front'], WALKF = [1, 3, 5, 7], DANCE_FRAME = [['emote', 2], ['spellcast', 4], ['spellcast', 5]], RIDE_FRAME = { front: ['spellcast', 6], back: ['spellcast', 6], left: ['thrust', 5] };   // the ride pose, as the owner chose it per direction, each a frame of the source's own animations (frames are counted from 1 in talk, from 0 here): front and back spellcast 7, the side thrust 6

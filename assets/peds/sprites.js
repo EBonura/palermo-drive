@@ -9,7 +9,7 @@ export const POSES = 8, DIRS = 4, DIRS_DRAWN = 3;   // poses: idle, four walking
 export const POSE_DRINK = 5, POSE_SIT = 6, POSE_SIT_SIP = 7;
 export const POSE_RIDE = 7;   // standing with both hands forward at the handlebar of a monopattino: the slot of sit-and-sip, which the riders (none can sit or hold a drink) do not use
 export const POSE_UP = 5, POSE_JUMP = 6, POSE_SIDE = 7;   // the dancers' own cells (src/pedestrians.js): arms up on the accent, a hop, the arms out to the side; the slots of drink, sit and sit-and-sip, which no dancer uses
-export const DANCE_TYPES = ['folk_w', 'folk_w2', 'folk_m', 'folk_m2'];   // the LPC atlas holds the dance cells for these only (3 entries each)
+export const DANCE_CAST = [106, 70, 60, 19, 62, 41, 30, 124, 73, 16, 88, 68];   // the entries of the cast (numbers in VARIANTS) who dance in Piazza Bellini, ordinary people of the crowd (src/dancers.js): the six men first, then the six women. The LPC atlas holds the dance cells for these entries only; none of them sits, holds a drink or rides, whose cells the dance poses share
 export const RIDE_TYPES = ['teen', 'teen2', 'ragazzo', 'ragazzo2', 'skinny', 'motorino', 'summer_m', 'summer_w', 'borsa', 'shopper'];   // who rides the monopattini of the traffic (src/pedestrians.js spawnRider); the LPC atlas holds the ride cell for these only
 export const CELLS_PER_ENTRY = DIRS_DRAWN * POSES;   // cell number inside an entry = direction * POSES + pose
 export const FRONT = 0, BACK = 1, LEFT = 2, RIGHT = 3;
@@ -141,11 +141,8 @@ const TYPES = [
     hoops: true, wandererFace: true, tattoo: '#2f3f52', tattooForearm: true, tattooSide: 'right', chestInk: true, filming: true, bottom: { type: 'trousers', col: '#c9b998' }, shoes: '#ecebe6', speed: 0.9 },
   { id: 'wanderer_tweed', gen: false, age: 'adult', tw: 14, skin: '#b48c5c', hair: '#9a9894', hairStyle: 'bald', face: { beard: 'full', beardCol: '#8f8d89', mustacheCol: '#2e2a27' }, top: '#7b7e82', collar: true, sleeve: 'long', ramps: { skin: 'olive', top: 'slate', shoes: 'white', beard: 'white', mustache: 'dark_gray' },
     hat: { type: 'flatcap', col: '#6d6e70' }, hoops: true, wandererFace: true, filming: true, bottom: { type: 'trousers', col: '#33363b' }, shoes: '#ecebe6', speed: 0.9 },
-  // ---- the folk dancers of Piazza Bellini (src/pedestrians.js, the dancers): a white blouse or shirt, a full skirt or a dark waistcoat, a red kerchief at the neck. Not in the crowd; the LPC atlas holds their dance cells (DANCE_TYPES).
-  { id: 'folk_w', gen: true, ramps: { top: 'white' }, age: 'adult', sex: 'f', skin: '#d9a98a', hair: '#2a1a14', hairStyle: 'long', top: '#f0eee8', sleeve: 'short', scarf: ['#d9443c', '#f0eee8'], bottom: { type: 'skirt', col: '#b8382c', len: 12 }, legCol: '#d9a98a', shoes: '#2a1c14', speed: 1.1 },
-  { id: 'folk_w2', gen: true, ramps: { top: 'white' }, age: 'adult', sex: 'f', skin: '#cf9d7c', hair: '#4a2a1a', hairStyle: 'bun', top: '#f0eee8', sleeve: 'short', scarf: ['#3f6bb0', '#f0eee8'], bottom: { type: 'skirt', col: '#2d3a55', len: 12 }, legCol: '#cf9d7c', shoes: '#2a1c14', speed: 1.1 },
-  { id: 'folk_m', gen: true, ramps: { top: 'white' }, age: 'adult', skin: '#cf9d78', hair: '#2a2018', hairStyle: 'short', hat: { type: 'flatcap', col: '#3a3a40' }, top: '#f0eee8', vest: '#2a2a30', sleeve: 'long', scarf: ['#d9443c', '#f0eee8'], belt: '#2a2018', bottom: { type: 'trousers', col: '#2a2a30' }, shoes: '#2a1c14', speed: 1.1 },
-  { id: 'folk_m2', gen: true, ramps: { top: 'white' }, age: 'adult', skin: '#c99872', hair: '#6b645c', hairStyle: 'short', top: '#f0eee8', vest: '#6a3a2a', sleeve: 'long', scarf: ['#d9443c', '#f0eee8'], belt: '#2a2018', bottom: { type: 'trousers', col: '#3a3a40' }, shoes: '#2a1c14', speed: 1.1 },
+  // ---- the founder of the folk group that dances in Piazza Bellini (src/dancers.js): bald, a beard, a white t-shirt and blue jeans. Not in the crowd; he stands among the onlookers of the dance.
+  { id: 'founder', gen: false, glasses: false, ramps: { top: 'white' }, age: 'adult', sex: 'm', skin: '#cf9d78', hair: '#2a2018', hairStyle: 'bald', beard: '#2a2018', top: '#f0eee8', sleeve: 'short', bottom: { type: 'trousers', col: '#3a5a8c', jeans: true }, shoes: '#ecebe6', speed: 1.0 },
 ];
 
 // who is who: sex (default m) and age group (default adult); varyTop / varyBottom let the generator change the colours of the generic everyday types
@@ -165,7 +162,7 @@ const W = {
   tifoso: [4, 5, 2, 3, 14], tifoso2: [3, 4, 2, 2, 12], tifosa: [3, 4, 1, 2, 10], tifoso_kid: [2, 2, 1, 1, 6], tifoso_nonno: [1.5, 1.5, 1.5, 0.5, 5],
   tuta: [5, 4, 3, 2, 3], skinny: [4, 5, 3, 3, 3], motorino: [3, 2, 3, 1, 2], motorina: [2, 2, 2, 1, 2], nonno_gilet: [5, 2, 5, 1, 1], nonna2: [6, 3, 7, 1, 1.5], nonna3: [5, 2, 5, 1, 1],
   pescivendolo: [0.5, 0, 8, 0, 0], macellaio: [0.3, 0, 4, 0, 0], shopper: [2, 5, 3, 3, 3], beach_m: [0.5, 1.5, 0.5, 3, 0.5], beach_w: [0.5, 1.5, 0.5, 3, 0.5], mamma: [3, 3, 2, 2, 2],
-  wheelchair: [0.5, 1.2, 2, 0.8, 0.3], healed: [0, 0, 0, 0, 0], chair_empty: [0, 0, 0, 0, 0], cocchiere: [0, 0, 0, 0, 0], carrettiere: [0, 0, 0, 0, 0], wanderer: [0, 0, 0, 0, 0], wanderer_tweed: [0, 0, 0, 0, 0], folk_w: [0, 0, 0, 0, 0], folk_w2: [0, 0, 0, 0, 0], folk_m: [0, 0, 0, 0, 0], folk_m2: [0, 0, 0, 0, 0],
+  wheelchair: [0.5, 1.2, 2, 0.8, 0.3], healed: [0, 0, 0, 0, 0], chair_empty: [0, 0, 0, 0, 0], cocchiere: [0, 0, 0, 0, 0], carrettiere: [0, 0, 0, 0, 0], wanderer: [0, 0, 0, 0, 0], wanderer_tweed: [0, 0, 0, 0, 0], founder: [0, 0, 0, 0, 0],
   swim_m: [0, 0, 0, 0, 0], swim_w: [0, 0, 0, 0, 0], swim_w2: [0, 0, 0, 0, 0], summer_m: [0, 0, 0, 0, 0], summer_w: [0, 0, 0, 0, 0],   // the places add these (see the header of the summer types above)
   scuola: [2, 1, 1, 1, 1], suora: [1, 1, 0.3, 3, 0.2], vigile: [0.5, 1.5, 0.5, 1.5, 1.5], cameriere: [1, 3, 1, 3, 1],
 };
@@ -195,7 +192,7 @@ for (const id of ['metal_long', 'metal_vest', 'metal_leather', 'metal_bald', 'me
 // Every type becomes n different people (more for the common types), each built once by the generator with a fixed seed so the crowd looks the same on every load.
 // A cast entry is the spec of one person plus what the crowd needs: id (its type), w / wn (day and night weights per zone, already divided by the entries of the type), n.
 export const CAST_SIZE = 84;   // entries shared out by crowd weight; the minimums below come on top
-const ENTRY_MIN = { folk_w: 3, folk_w2: 3, folk_m: 3, folk_m2: 3, swim_m: 4, swim_w: 4, swim_w2: 3, summer_m: 3, summer_w: 3, beach_m: 4, beach_w: 4, vendor: 3, vendor2: 3, fruttivendolo: 2, pescivendolo: 2, macellaio: 2, tifoso: 3, tifoso2: 3, tifosa: 3, tifoso_kid: 2, tifoso_nonno: 2, jogger: 2, jogger2: 2, dogwalker: 2, dogwalker2: 2, dogwalker3: 2, metal_long: 3, metal_vest: 3, metal_leather: 3, metal_bald: 2, metal_f: 3, metal_f2: 2, nightboy: 2, nightboy2: 2, nightgirl: 2, nightgirl2: 2, nightgirl3: 2, wheelchair: 1 };
+const ENTRY_MIN = { swim_m: 4, swim_w: 4, swim_w2: 3, summer_m: 3, summer_w: 3, beach_m: 4, beach_w: 4, vendor: 3, vendor2: 3, fruttivendolo: 2, pescivendolo: 2, macellaio: 2, tifoso: 3, tifoso2: 3, tifosa: 3, tifoso_kid: 2, tifoso_nonno: 2, jogger: 2, jogger2: 2, dogwalker: 2, dogwalker2: 2, dogwalker3: 2, metal_long: 3, metal_vest: 3, metal_leather: 3, metal_bald: 2, metal_f: 3, metal_f2: 2, nightboy: 2, nightboy2: 2, nightgirl: 2, nightgirl2: 2, nightgirl3: 2, wheelchair: 1 };
 const wsum = id => { const w = W[id] || [1, 1, 1, 1, 1], n = NW[id] || w.map((x, z) => x * (NIGHT_MULT[id] ?? 1)); return w.reduce((a, b) => a + b, 0) + n.reduce((a, b) => a + b, 0) * 0.6; };
 export const VARIANTS = [];
 {
@@ -210,7 +207,7 @@ export const VARIANTS = [];
       else { sp = makePerson(t, k, seed); if (t.bare) sp.top = sp.skin; }
       sp.n = n; sp.w = wz.map(x => x / n); sp.wn = wn.map(x => x / n);
       sp.sit = !sp.pair && !sp.dog && !sp.chair && !sp.stroller && !t.run && !(t.hat && (t.hat.type === 'peaked' || t.hat.type === 'helmet')) && (!!sp.drink || SIT_TYPES.has(t.id));   // can sit on the ground (spawnCrowd pose 'sit'): people with a drink and the young everyday types
-      sp.ride = RIDE_TYPES.includes(t.id); sp.dance = DANCE_TYPES.includes(t.id);
+      sp.ride = RIDE_TYPES.includes(t.id); sp.dance = DANCE_CAST.includes(VARIANTS.length);
       VARIANTS.push(sp);
     }
   }
