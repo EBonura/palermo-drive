@@ -25,12 +25,11 @@ import * as THREE from 'three';
 import { pairs, rng, rasterMaskIter } from './core.js';
 import { zoneAt } from './districts.js';
 import { isFastRoad } from './expressway.js';
-const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes a heap number per call; this runs thousands of times per frame
+import { clamp, hyp2 } from './math.js';
 
 const MINHIT = 0.11;   // holes smaller than this are only drawn: a wheel does not feel a hole under a hand's width
 const TAU = Math.PI * 2, CELL = 100, TS = 500, LIFT = 0.04, UVM = 2.2, MARK_LIFT = 0.041;
 const SUNH = [-0.924, 0.381];   // horizontal direction towards the sun (WSW), as set in main.js
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const hash = (a, b, c = 0) => {
   let h = Math.imul(Math.round(a * 100) ^ 0x9e3779b1, 0x85ebca6b) ^ Math.imul(Math.round(b * 100) + c, 0xc2b2ae35);
   h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); h ^= h >>> 15;

@@ -17,7 +17,6 @@ import { createMissionEngine } from './mission-engine.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { JOBS, KIND_COLOR } from './event-calls.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
-import { esc } from './esc.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
 import profile from '../assets/missions/job-delivery.json' with { type: 'json' };

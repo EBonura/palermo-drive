@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { entries } from './engine/assets/compiled.js';
 import { resolveTrafficPresets, TRAFFIC_PRESETS_ID } from '../assets/traffic/preset-schema.js';
-import { clamp } from './math.js';
+import { clamp, wrapPi } from './math.js';
 import { proj, freeCanvas } from './core.js';
 import { topY } from './bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
 import { parked } from './props.js';   // the cars parked along the kerbs: obstacles to steer round, and to run into
@@ -27,7 +27,7 @@ import { getTwoWheelModel } from './vehicles/two-wheel-builder.js';
 import { buildTwoWheelTrafficGeometry } from './vehicles/two-wheel-traffic.js';
 import { createTrafficRiderTexture, createTwoWheelRiderBatch } from './vehicles/two-wheel-riders.js';
 import { createTrafficLicensePlateGeometry, createTrafficLicensePlateMaterial, generatePlateText, getLicensePlateIndex } from './vehicles/plate-generator.js';
-import { createGraph, CLASS } from './traffic-graph.js';
+import { createGraph } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
 import { buildModels, makeMaterial, busSignGeometry, busGlassGeometry, buildPoliceModels, makePoliceDecal } from '../assets/traffic/models.js';
 import busData from '../assets/traffic/bus-routes.json' with { type: 'json' };
@@ -129,7 +129,6 @@ const pickW = list => {
   for (const e of list) if ((r -= e[1]) <= 0) return e[0];
   return list[0][0];
 };
-const wrapPi = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
 export function createTraffic(env) {
   const { scene, camera, car, groundY, walls2d, closestOnSeg, D } = env;

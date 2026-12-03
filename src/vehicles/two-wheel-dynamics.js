@@ -1,6 +1,6 @@
 import WHEELIE_SOURCE from '../../assets/vehicles/wheelie-profiles.json' with { type: 'json' };
+import { clamp } from '../math.js';
 
-const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
 const LIMITS = {
   minSpeed: [0, 60], maxSpeed: [1, 70], minThrottle: [0, 1], maxAngle: [0, 0.9],
   liftRate: [0.1, 12], lowerRate: [0.1, 16], sensitivity: [0.1, 2], stability: [0.1, 1],

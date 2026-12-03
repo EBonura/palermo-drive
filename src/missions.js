@@ -26,7 +26,7 @@ import { SHARE } from './mat-share.js';
 import { hooks } from './core.js';
 import { createNightLife } from './missions-night.js';
 import { createEventHud } from './event-hud.js';
-import { createCalls, KIND_COLOR, JOBS } from './event-calls.js';
+import { createCalls, JOBS } from './event-calls.js';
 import { createDirector } from './mission-director.js';
 import { createCallCard } from './call-card.js';
 import { createFares } from './event-fares.js';

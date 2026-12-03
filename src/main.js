@@ -12,7 +12,6 @@ import { T } from './lang.js';   // one language at a time (src/lang.js)
 import { CURB } from './streets.js';
 import { frameBudget } from './slice.js';
 import { createWorld } from './world.js';
-import { buildBuildings } from './buildings.js';
 import { buildProps, parked } from './props.js';
 import { createSignageEngine } from './signage/engine.js';
 import { prepareLandmarks } from './landmarks.js';   // the centro landmarks themselves are built by the streamer (world.js, CENTRO_LANDMARKS)

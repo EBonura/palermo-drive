@@ -5,7 +5,7 @@
 // vehicle, +z forward, +x left, y up) by src/vehicles/vehicle-kit.js, one merged mesh per material per group. A few thousand triangles each.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Kit, box, cyl, cylX, cylZ, bikeTyre, sph, tor, plane, hexa, prism, PI, TAU } from './vehicle-kit.js';
+import { Kit, box, cyl, cylX, cylZ, bikeTyre, sph, tor, plane, prism, PI } from './vehicle-kit.js';
 import { MAT, colMat, paintedSet, paintSet, acquirePaintedSet, releasePaintedSet, neonMats, stkUV, plainMat, makePalette, dropPalette, paintMaterial } from './vehicle-art.js';
 import customization from '../../assets/vehicles/customization.json' with { type: 'json' };
 import wheelProfiles from '../../assets/vehicles/wheels.json' with { type: 'json' };

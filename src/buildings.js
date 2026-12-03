@@ -7,7 +7,7 @@ import { weightedChoice } from './rng.js';
 // alpha-tested mesh (balcony railings).
 import { sliceOver } from './slice.js';
 import * as THREE from 'three';
-import { D, HAS_NEAR, groundY, proj, boundedRing, pairs, signedArea, rng, inPoly } from './core.js';
+import { D, groundY, boundedRing, pairs, signedArea, rng, inPoly } from './core.js';
 import { NIGHT } from './daynight.js'; // [day/night] shared uniform: share of lit windows (0 by day)
 import { ZONES, zoneAt, floorsAt, applyDistrictHeights } from './districts.js';
 import PUB_ROUTES from '../assets/missions/pub-routes.json' with { type: 'json' };

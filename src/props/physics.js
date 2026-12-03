@@ -16,7 +16,8 @@ const twoWheelKey = c => `${Math.round(c.x0 * 10)},${Math.round(c.z0 * 10)}`;
 //     with velocity (vx, vz): 0 nothing, 1 the car was pushed (share of the overlap by mass), 2 it was launched (quiet: raises no police chaos)
 export const parked = { near() { return 0; }, bump() { return 0; }, take() { return false; }, nearbyScooters() { return 0; }, showScooter() {}, takeScooter() { return false; } };
 
-export const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes a heap number per call; this runs thousands of times per frame
+import { clamp, wrapPi, hyp2 } from '../math.js';
+export { hyp2 };
 
 // which recording a metal thing makes when the lapa hits it (src/sfx.js: one for each kind of metal). A metal thing not listed here sounds like a sign, the lightest and most general of the four.
 const METAL = {
@@ -30,8 +31,6 @@ export function makePhysics(env, { THREE, models, specs, scaledModels, obbs = nu
   let nColl = 0;
   const PR = 0.74, PAX = 0.72, I_YAW = 1.7, E = 0.25, G = 9.8;
   const up = new THREE.Vector3(0, 1, 0), mA = new THREE.Matrix4(), mB = new THREE.Matrix4(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), vA = new THREE.Vector3(), vB = new THREE.Vector3(), sA = new THREE.Vector3();
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const wrapPi = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
   const cellIJ = (i, j) => (i + 4096) * 8192 + (j + 4096);   // whole city: x within +-6.7 km, z within -12 .. +5.6 km
   const cellK = (x, z) => cellIJ(Math.floor(x / 8), Math.floor(z / 8));
   const grid = new Map();

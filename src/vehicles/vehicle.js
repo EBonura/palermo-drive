@@ -16,7 +16,7 @@ import { getPlayerDrivingTuning } from './vehicle-tuning.js';
 
 import * as THREE from 'three';
 import { D, groundY, hooks } from '../core.js';
-import { garage, cleanLook, lookKey, LIVERIES as ALL_LIVERIES, VEHICLES } from './garage.js';
+import { garage, cleanLook, LIVERIES as ALL_LIVERIES, VEHICLES } from './garage.js';
 import { clamp, smoothstep as sstep } from '../math.js';
 import { advanceWheelSpin } from './wheel-motion.js';
 import { tickShared } from './vehicle-art.js';

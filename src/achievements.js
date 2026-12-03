@@ -14,9 +14,9 @@
 import * as THREE from 'three';
 import { esc } from './esc.js';
 import { zone } from './hud.js';
+import { clamp } from './math.js';
 
 const KEY = 'palermoDrive.secrets.v1';
-const clamp = THREE.MathUtils.clamp;
 // Baby Luna: src/bridges.js (the bridge model) fires the window event 'pd-landmark' { id: 'baby-luna-jump', x, z, fall } when the lapa falls off the Ponte Corleone.
 // A first version of this module guessed it from the ground height under the lapa near the bridge; with a modelled deck that guess would fire on every crossing
 // (the terrain is carved under the deck), so it was removed.

@@ -1,4 +1,5 @@
 // Car radio: shuffled Sicilian / southern-Italian tracks with crossfades. Owned by the music work.
+import { clamp } from './math.js';
 //
 //   import { createRadio } from './radio.js';
 //   createRadio({ game });          // once, after setupUI(); everything else is automatic
@@ -116,7 +117,6 @@ const PRELOAD = 30;       // start loading the next track when this many seconds
 const SKIP_FADE = 1.2;    // seconds when the player skips or switches on
 const OFF_FADE = 0.5;
 const DUCK = { play: 1, pause: 0.22, title: 0.6, over: 0.3 };
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 const T = {   // [italiano, english]
   now: ['In onda', 'Now playing'],

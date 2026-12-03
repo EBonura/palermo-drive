@@ -10,6 +10,7 @@
 //          (the other bits must be 0); curvature of the path in 1/10000 per metre; acceleration in 1/10 m/s2; height: tenths of a metre above the ground at x, z (a bridge deck, a roof, the air), sent only above 0.6 m
 
 import onlinePhrasesData from '../../assets/online/phrases.json' with { type: 'json' };
+import { clamp } from '../math.js';
 
 const { PHRASES } = onlinePhrasesData;
 export const PROTOCOL = 3, MAX_FRAME = 96, MAX_BATCH = 16, MAX_BATCH_FRAME = 2 + MAX_BATCH * 22, MAX_SET = 64;   // MAX_FRAME is what the relay may send in one frame, a BATCH aside: it is what a client may send
@@ -23,7 +24,6 @@ const STATE_LEN = 18, MAX_LIFT = 1000, LIFT_MIN = 0.6;   // metres: the ceiling 
 const POS_UNITS = 20, POS_MID = 1 << 19, POS_MAX = (1 << 20) - 1, WORLD = 20000;   // the map is inside 13 km of the origin; anything beyond 20 km is a lie
 const TAU = Math.PI * 2;
 
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const q8 = (v, scale) => clamp(Math.round(v / scale * 127), -127, 127);
 
 // a name from a stranger, or from the player's own box: plain text only (control, zero width, direction override and line separator characters removed, whitespace collapsed), 16 characters

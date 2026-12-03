@@ -27,7 +27,6 @@ import { formatClock, missionDistance, resultCard } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, rng } from './core.js';
 import { JOBS, KIND_COLOR } from './event-calls.js';
-import { esc } from './esc.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 
 const { PAY_X } = economyData;

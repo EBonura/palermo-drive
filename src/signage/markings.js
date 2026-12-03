@@ -2,6 +2,7 @@
 // the caller owns the resulting geometries and materials and decides when to migrate them.
 
 import { SIGNAGE_PROFILE } from './profile.js';
+import { clamp } from '../math.js';
 
 const { markings } = SIGNAGE_PROFILE;
 export const MARKING_CATALOG = Object.freeze(Object.fromEntries(markings.catalog.map(({ id, color, width, kind }) =>
@@ -10,7 +11,6 @@ const DEFAULTS = markings.options;
 const EDGE_CLASSES = new Set(markings.edgeClasses);
 
 const finite = Number.isFinite;
-const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const { localLength: LOCAL_ZEBRA_LENGTH, wideLength: WIDE_ZEBRA_LENGTH, wideClasses } = markings.zebra;
 const WIDER_CROSSING_ROADS = new Set(wideClasses);
 

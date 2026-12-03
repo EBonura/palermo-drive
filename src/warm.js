@@ -132,7 +132,7 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     ];
     const t0 = performance.now();
     for (const [m, g, rs] of list) { const o = new THREE.Mesh(g, m); o.receiveShadow = rs; if (prewash) prewash(o); try { compile(o); stats.late = (stats.late || 0) + 1; } catch (e) { /* the first draw will do it */ } compileMirrorVariant(o); keep.push(m); }
-    inMirrorPass(() => { try { renderer.compile(scene, camera); } catch (e) {} });
+    inMirrorPass(() => { try { renderer.compile(scene, camera); } catch (e) { /* deferred to first draw */ } });
     keep.push(tex, geo, geoC); stats.ms += performance.now() - t0;
   }
 

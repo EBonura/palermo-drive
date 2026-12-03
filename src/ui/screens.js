@@ -41,7 +41,3 @@ export class ScreenManager {
     while (this.stack.length) this.pop();
   }
 }
-
-export function createScreenManager(root = null) {
-  return new ScreenManager(root);
-}

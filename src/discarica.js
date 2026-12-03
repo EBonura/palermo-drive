@@ -14,10 +14,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { transition } from './transition.js';
 import { PIT, YARD, TRACK, HA, HB, RIM_Y, FLOOR_D, pitSd, dumpDepth } from './discarica-ground.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
+import { clamp } from './math.js';
 
 const { SNAP } = eventRoutes;
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const TAU = Math.PI * 2, FAR = 1e7;
 const BUILD_R = 520, SMOKE_R = 900, GULL_R = 260, ZONE = 100, IN_PIT = 5.5, HAUL_T = 7;   // metres from the camera; the plunge zone round the pit; depth (m under the rim) that counts as being in the pit; seconds in it before the lapa is recovered
 const BAGS = [0x16161a, 0x16161a, 0x1c1c22, 0x1c1c22, 0x23232b, 0xe8e6de, 0xd8d6cc, 0x3b78c8, 0x4f9a4a, 0xd9c23a, 0xd9513a, 0xc86a9a, 0x9a9aa4];   // bin bags (mostly black), a few of every colour

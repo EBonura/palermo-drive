@@ -17,7 +17,6 @@ import { createMissionEngine } from './mission-engine.js';
 // Nothing is built or drawn while the job is not running (the one beacon is the missions' own destBeacon). The words are Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026.
 // setup(X): called once by src/missions.js.
 import { dangerAt, areaAt } from './danger.js';
-import { esc } from './esc.js';
 
 const NEAR_R = 900, GRID = 100;                     // metres: how far an area of level 4 or 5 may be for the call, and the step of the search for a place in one
 const MIN_D = 400, MAX_D = 900;                     // metres: how far the place is from the lapa

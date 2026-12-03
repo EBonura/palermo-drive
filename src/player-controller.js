@@ -1,4 +1,5 @@
 import PROFILE from '../assets/characters/player-controller.json' with { type: 'json' };
+import { clamp } from './math.js';
 
 const LIMITS = {
   actor: { width: [0.3, 1.2], height: [1, 2.4], massKg: [25, 180], colliderRadius: [0.16, 0.6] },
@@ -27,8 +28,6 @@ const FALLBACK = {
   collision: { maxCorrection: 0.12, maxObjectImpulse: 0 },
   animation: { walkRate: 1.4, runRate: 2.2, sprintRate: 2.8, transitionRate: 8 },
 };
-
-const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
 export function validatePlayerControllerProfile(input) {
   const result = {};
