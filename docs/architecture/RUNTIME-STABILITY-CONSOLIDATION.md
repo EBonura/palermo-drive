@@ -155,3 +155,9 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Code size**: `src/props.js` stayed at 2,097 lines and decreased by 5 normalized UTF-8 bytes versus the prior branch head; this is effectively no source-size reduction.
 - **Parity and verification**: `props-lifecycle.mjs` (mid-build cancellation and reload determinism), `props-spatial-context.mjs`, `bus-corridors.mjs`, `prop-tile-batches.mjs`, and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped; optional lidar/DEM inputs unavailable. Production build passed to a temporary output directory: 1,436 files / 55,735.7 KB raw / 37,737.3 KB estimated gzip.
 - **Status**: `VERIFIED OFFLINE`; the fixture lifecycle test protects deterministic output, but this narrow change has no dedicated timing benchmark. Continue prioritizing larger repeated placement paths and maintained-code reduction.
+
+## Continuous Architecture Reengineering — Checkpoint 15
+
+- **Area**: lazy allocation for the checkpoint 14 crosswalk duplicate index. The `PointGrid2D` now exists only after a mapped or generated crossing is admitted to the duplicate set; tiles with no crossing avoid allocating its internal `Map`. Candidate checks remain strict-radius queries and the golden tile remains unchanged.
+- **Verification**: `props-lifecycle.mjs` (mid-build cancellation and reload determinism), `props-spatial-context.mjs`, and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped; optional lidar/DEM inputs unavailable. Production build passed to a temporary output directory: 1,436 files / 55,735.7 KB raw / 37,737.3 KB estimated gzip.
+- **Status**: `VERIFIED OFFLINE`; the golden fixture confirms parity, but memory and in-game timing were not directly profiled. Continue seeking larger source-level consolidation opportunities in props placement and construction.
