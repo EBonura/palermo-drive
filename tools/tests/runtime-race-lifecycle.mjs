@@ -4,6 +4,8 @@ import puppeteer from '../build/node_modules/puppeteer-core/lib/puppeteer/puppet
 import { CHROME, GPU_ARGS } from '../build/browser.mjs';
 import { startServer } from '../build/serve.mjs';
 import { readFileSync } from 'node:fs';
+import encounterRoutes from '../../assets/missions/event-routes.json' with { type: 'json' };
+import { distanceToSegment } from '../../src/math.js';
 
 const cdnRoot = path.resolve('tools/build/node_modules/three');
 const server = await startServer(path.resolve('.'), cdnRoot);
@@ -21,12 +23,45 @@ try {
     return request.respond({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' },
       body: readFileSync(path.join(cdnRoot, cdn[1])) });
   });
-  await page.goto(`http://127.0.0.1:${server.port}/?play&debug&help=0&p2p=off&fixres&time=12&weather=clear&gfx=low&baking=off`,
+  await page.goto(`http://127.0.0.1:${server.port}/?play&debug&vm18&help=0&p2p=off&fixres&time=12&weather=clear&gfx=low&baking=off`,
     { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => window.__missions?.races?.slots().length && !document.getElementById('loading'),
     { timeout: 120000, polling: 250 });
+  const encounterIds = ['rave:karcere', 'leaf:rave', 'horns:cuto', 'dump:bellolampo', 'penna:massimo'];
+  const encounters = await page.evaluate(ids => ids.map(id => {
+    const { api, slots } = window.__missions;
+    const slot = slots.find(s => s.id === id);
+    return { key: slot.key, area: slot.leash?.() ?? null, description: api.describe(id), cool: slot.cool ?? null };
+  }), encounterIds);
+  const boundaries = [
+    ['rave:karcere', 'rave:site', 650, 'rave:karcere'], ['rave:site', 'rave:leaf', 700, 'rave:leaf'],
+    ['horns:start', 'horns:arch', 330], ['dump:start', 'dump:rim', 650, 'dump'],
+  ];
+  for (const [i, [start, end, minimum, route]] of boundaries.entries()) {
+    const a = encounterRoutes.SNAP[start].slice(0, 2), b = encounterRoutes.SNAP[end].slice(0, 2);
+    const path = route ? encounterRoutes.ROUTES[route][0][2] : [];
+    let r = minimum;
+    for (let j = 0; j + 1 < path.length; j += 2) r = Math.max(r, distanceToSegment(path[j], path[j + 1], ...a, ...b) + 300);
+    assert.equal(encounters[i].key, start);
+    assert.deepEqual(encounters[i].area, { a, b, r }, encounterIds[i]);
+  }
+  assert.equal(encounters[4].cool, 300);
+  assert.equal(encounters[4].area, null);
+  assert.ok(encounters.every(e => e.description?.length === 2));
   const trace = await page.evaluate(async () => {
     const { X, races, slots, api } = window.__missions;
+    for (const raceSlot of races.slots()) {
+      const points = X.TRACKS[raceSlot.def.id].pts;
+      const count = points.length / 2;
+      let x = 0, z = 0, radius = 0;
+      for (let i = 0; i < points.length; i += 2) { x += points[i]; z += points[i + 1]; }
+      x /= count; z /= count;
+      for (let i = 0; i < points.length; i += 2) radius = Math.max(radius, Math.hypot(points[i] - x, points[i + 1] - z));
+      const area = raceSlot.leash();
+      if (area !== raceSlot.leash() || area.a[0] !== x || area.a[1] !== z || area.b[0] !== x || area.b[1] !== z || area.r !== radius + 320) {
+        throw new Error('Race area changed for ' + raceSlot.id);
+      }
+    }
     const slot = slots.find(item => item.id === 'race:olimpo');
     if (!slot) throw new Error('Olimpo race slot is missing');
     const ended = [];

@@ -10,7 +10,24 @@ registerHooks({
   },
 });
 
-const { createVendorStopUpdater } = await import('../../src/food-vendors.js');
+const { createVendorStopUpdater, createVenueFootprints } = await import('../../src/food-vendors.js');
+
+{
+  const added = [], removed = [];
+  const footprints = createVenueFootprints({
+    addSeg: (...args) => { added.push(args); args[5]?.add('cell'); },
+    removeSegments: (segments, keys) => removed.push([segments, keys]),
+  });
+  assert.equal(footprints.add([-1, -2, 1, 2], (x, z) => [x + 10, z + 20]), true);
+  assert.equal(added.length, 4);
+  assert.deepEqual(added[0].slice(0, 5), [[9, 18, 11, 18], 9, 18, 11, 18]);
+  assert.equal(added[0][5], added[1][5], 'one footprint shares its registered bucket keys');
+  assert.equal(footprints.add([0, 0, 1, 1]), true);
+  assert.equal(footprints.dispose(), true);
+  assert.equal(footprints.dispose(), false, 'manager disposal is idempotent');
+  assert.equal(removed.length, 1, 'one owner releases its complete footprint set once');
+  assert.equal(footprints.add([0, 0, 1, 1]), false);
+}
 
 function fixture({ cooldown = 0, shout = 0, x = 0, z = 0, speed = 0 } = {}) {
   const calls = [];

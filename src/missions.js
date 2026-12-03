@@ -18,7 +18,7 @@
 //   env: { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, shout, game, vehicle, pedestrians, traffic, mapMarkers, mapRoute, world, placeAt, proj }
 // Test links: ?event=food:benny | fare:qc | urgent:u-stadio | race:olimpo | penna:massimo puts the lapa at that event (add &auto to accept at once; race:corse forces night).
 // Speech uses env.shout (src/shouts.js). Lines live in assets/missions/lines.json (review copy: lines.md).
-import { createFoodVendorBuilder, createVendorStopUpdater } from './food-vendors.js';
+import { createFoodVendorBuilder, createVenueFootprints, createVendorStopUpdater } from './food-vendors.js';
 import { randomBetween, randomChoice } from './rng.js';
 import { clamp, distanceToSegment } from './math.js';
 import { lifeFor } from './shouts.js';
@@ -40,13 +40,13 @@ import { createRave } from './rave.js';
 import { createRaveEvents } from './event-rave.js';
 import { createHornsEvents } from './event-horns.js';
 import { createDiscarica } from './discarica.js';
-import { createDumpEvents, DUMP_TITLE } from './event-dump.js';
-import { createPennaEvents, PENNA_TITLE, PENNA_COOL } from './event-penna.js';
+import { createDumpEvents } from './event-dump.js';
+import { createPennaEvents } from './event-penna.js';
 import { createAchievements } from './achievements.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { createGuide, GUIDE } from './route-guide.js';
 import { transition } from './transition.js';
-import { disposeOwnedMeshTree, requestMissionWorldPosition, runMissionCleanup } from './mission-engine.js';
+import { MISSION_OBJECTIVE_SCHEMA, disposeOwnedMeshTree, requestMissionWorldPosition, runMissionCleanup } from './mission-engine.js';
 import { sfx } from './sfx.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
@@ -321,14 +321,9 @@ function build(env) {
   // ------------------------------------------------------------------------------------ stigghiulari
   const vendors = [];
   const vendorArt = createFoodVendorBuilder(), { glowTex } = vendorArt;
+  const venueFootprints = createVenueFootprints(walls2d);
   const std = (c, r = 0.85, extra) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...extra });
-  function registerVendorFootprint([x0, z0, x1, z1], toWorld) {
-    const corners = [toWorld(x0, z0), toWorld(x1, z0), toWorld(x1, z1), toWorld(x0, z1)];
-    for (let i = 0; i < 4; i++) {
-      const [ax, az] = corners[i], [bx, bz] = corners[(i + 1) % 4];
-      walls2d.addSeg([ax, az, bx, bz], ax, az, bx, bz);
-    }
-  }
+  const registerVendorFootprint = (bounds, toWorld) => venueFootprints.add(bounds, toWorld);
 
   // A cart or a kiosk stands still: with a box in world space the street-canyon culling (src/engine-lean.js, userData.leanMover, as for the boats in src/sea.js) leaves it out
   // while the buildings hide it, instead of drawing its 17 or so parts from across the quarter. Padded, so a sprite or an opening shutter is always inside. Again when the ground under it settles.
@@ -546,22 +541,27 @@ function build(env) {
   FOOD_PLACES.forEach((p, i) => HUNT_PLACES.has(p.id) && mkSlot({ id: 'food:' + p.id, kind: 'food', sub: 'food', num: i, item: p.item, who: p.who, g: p.g, name: p.name, food: p, pid: p.id }, 'food:' + p.id));
   FARE_SPOTS.forEach(f => mkSlot({ id: 'fare:' + f.id, kind: 'fare', sub: f.kind, name: f.name, ...(f.title ? { title: f.title } : {}), ...(f.ped ? { ped: f.ped } : {}), ...(f.nc ? { nc: f.nc, night: !f.day } : {}) }, 'fare:' + f.id));   // nc: a night client (assets/missions/lines.json NIGHT_CLIENTS)
   URGENT.forEach(u => mkSlot({ id: 'urgent:' + u.id, kind: 'urgent', sub: 'urgent', name: u.name }, 'urgent:' + u.id));
-  // the rave missions (night): the sound man at the centro sociale ExKarcere, and the friend at the rave (docs/rave.md). Each brings its own leash area: the line between its two places and a
-  // radius wide enough for the baked road, which climbs and winds a long way from the straight line (the mountain road to the rave swings 1 km out to the east): the radius is the farthest
-  // the baked route strays from the line plus 300 m, never under the 650 and 700 m of a plain city run (the same rule as the fares, `leashArea`).
-  const raveLeash = (id, from, to, base) => { let r = 0; return () => {
-    const a = SNAP[from], b = SNAP[to], p = ROUTES[id] && ROUTES[id][0] && ROUTES[id][0][2] || [];
-    if (!r) { r = base; for (let i = 0; i + 1 < p.length; i += 2) r = Math.max(r, distanceToSegment(p[i], p[i + 1], a[0], a[1], b[0], b[1]) + 300); }
-    return { a: [a[0], a[1]], b: [b[0], b[1]], r };
-  }; };
-  mkSlot({ id: 'rave:karcere', kind: 'rave', sub: 'rave', name: RAVE.karcere.name, night: true, leash: raveLeash('rave:karcere', 'rave:karcere', 'rave:site', 650) }, 'rave:karcere');
-  mkSlot({ id: 'leaf:rave', kind: 'leaf', sub: 'leaf', name: 'Fuogghi allegri', night: true, leash: raveLeash('rave:leaf', 'rave:site', 'rave:leaf', 700) }, 'rave:site');
-  // the horns mission (day or night): the citizen in Piazza Pretoria, the arch of Cutò (docs/horns.md)
-  mkSlot({ id: 'horns:cuto', kind: 'horns', sub: 'horns', name: 'U Sinnacu a primavera', leash: () => { const a = SNAP['horns:start'], b = SNAP['horns:arch']; return { a: [a[0], a[1]], b: [b[0], b[1]], r: 330 }; } }, 'horns:start');
-  // the landfill mission (day or night): a caller on Via Bellolampo, the pit of the landfill of Bellolampo up the service road (docs/discarica.md); its area is the line from the caller to the rim and the baked road's own bends
-  mkSlot({ id: 'dump:bellolampo', kind: 'dump', sub: 'dump', name: DUMP.site.name, title: DUMP_TITLE, leash: raveLeash('dump', 'dump:start', 'dump:rim', 650) }, 'dump:start');
-  // Fratelli La Penna (by day): three pen sellers in front of the Teatro Massimo stop the lapa as it passes (src/event-penna.js); `cool`: the same long cooldown whatever the ending
-  mkSlot({ id: 'penna:' + PENNA.id, kind: 'penna', sub: 'penna', name: PENNA.name, title: PENNA_TITLE, day: true, cool: PENNA_COOL }, 'penna:' + PENNA.id);   // the usual 520 m leash round the spot
+  // A fixed encounter combines its existing place with its caller, menu and boundary profile.
+  const encounterPlaces = { rave: RAVE.karcere, leaf: RAVE.site, horns: HORNS.start, dump: DUMP.site, penna: PENNA };
+  for (const [kind, place] of Object.entries(encounterPlaces)) {
+    const { id = place.id, snap, name = place.name, area, ...details } = MISSION_OBJECTIVE_SCHEMA.encounterProfiles[kind];
+    const eventId = kind + ':' + id, key = snap ?? eventId;
+    const slot = { ...details, id: eventId, kind, sub: kind, name };
+    if (area) {
+      let bounds;
+      slot.leash = () => {
+        if (bounds) return bounds;
+        const a = SNAP[key].slice(0, 2), b = SNAP[area.to].slice(0, 2);
+        const path = ROUTES[area.route]?.[0]?.[2] ?? [];
+        let r = area.radius;
+        for (let i = 0; i + 1 < path.length; i += 2) {
+          r = Math.max(r, distanceToSegment(path[i], path[i + 1], ...a, ...b) + 300);
+        }
+        return bounds = { a, b, r };
+      };
+    }
+    mkSlot(slot, key);
+  }
   for (const r of RACES) if (TRACKS[r.id]) mkSlot({ id: 'race:' + r.id, kind: 'race', sub: 'race', def: r, name: r.name, night: !!r.night }, 'race:' + r.id);
   // the shell asks for the pins in the language it shows
   const secrets = createAchievements({ game, car, groundY, signal });   // secret achievements (src/achievements.js), listed in Collezioni through progress().secrets
@@ -583,13 +583,9 @@ function build(env) {
     const s = slots.find(x => x.id === id), v = !s && pubs && pubs.venues.find(x => x.slot.id === id);
     if (v) { const st = v.def.errand.start; return [bare(st[0]) + ' e puaittali narrè.', bare(st[1]) + ' and take them back.']; }
     if (!s) return null;
+    if (s.description) return [...s.description];
     switch (s.kind) {
       case 'food': return ['Attruova ' + ITEMS[s.item].it + ' e puaittali narrè.', 'Find the ' + ITEMS[s.item].en + ' and take them back.'];
-      case 'rave': return ['Carica i casse e puaittali ’n cima ô Pellegrinu, ma araciu, ca sunnu dilicati.', 'Load the speakers and take them up on Pellegrino, nice and slow: they are delicate.'];
-      case 'leaf': return ['Va’ a via Cipressi, attruova i fuogghi allegri e puaittali ô cumpari.', 'Go to via Cipressi, find the happy leaves and take them to the pal.'];
-      case 'dump': return ['Acchiana â discarica ri Bellolampo e ieccati nta vasca cû lapa.', 'Climb up to the Bellolampo landfill and throw the lapa and yourself into the cell.'];
-      case 'horns': return ['Mittiti i cuainna e passa sutta l’Arcu ri Cutò.', 'Put on the horns and drive under the Arch of Cutò.'];
-      case 'penna': return ['Passa ravanti ô Teatru Massimu. Si ti fiaimmanu, o paghi a pinna o scappi.', 'Drive past the Teatro Massimo. If they stop you, pay for the pen or get away.'];   // DRAFT
       case 'race': return ['Fermati ccà e curri cu nuavutri: i primi tri vincinu i picciuli.', 'Stop here and race: the first three win a prize.'];   // DRAFT; the first half is the line the racers shout
       case 'urgent': { const u = URGENT.find(x => 'urgent:' + x.id === id), d = u ? destName(u.to) : ''; return d ? ['Curri! Puaitta u passiggeri a ' + d + ' e un fari taiddu.', 'Hurry! Take the passenger to ' + d + ' and do not be late.'] : null; }   // DRAFT
       case 'fare': {
@@ -637,7 +633,7 @@ function build(env) {
   pubs = createPubs(X, { game });
   Object.assign(X.kinds, {
     fare: fares, urgent: fares, food,
-    pub: { start: pubs.start, update: pubs.updateEvent, stop: pubs.stop },
+    pub: { start: pubs.start, update: pubs.updateEvent, stop: pubs.stop, dispose: pubs.dispose },
     rave: raves, leaf: raves, horns, dump: dumps, penna: pennas,
     race: { start: races.start, stop: aborted => { if (aborted) races.stop(); } },
   });
@@ -773,7 +769,6 @@ function build(env) {
       if (f && f.pts && !f.leashR) { let m = 0; for (let i = 0; i + 1 < f.pts.length; i += 2) m = Math.max(m, distanceToSegment(f.pts[i], f.pts[i + 1], A[0], A[1], B[0], B[1])); f.leashR = Math.max(520, m + 300); }
       return { a: A, b: B, r: f && f.leashR || 520 };
     }
-    if (s.kind === 'race') { const T0 = TRACKS[s.def.id], p = T0 && T0.pts; if (p && p.length > 1) { let cx = 0, cz = 0; for (let i = 0; i < p.length; i += 2) { cx += p[i]; cz += p[i + 1]; } cx /= p.length / 2; cz /= p.length / 2; let r = 0; for (let i = 0; i < p.length; i += 2) r = Math.max(r, Math.hypot(p[i] - cx, p[i + 1] - cz)); return { a: [cx, cz], b: [cx, cz], r: r + 320 }; } }
     return { a: [s.x, s.z], b: [s.x, s.z], r: s.kind === 'pub' ? 480 : 520 };
   }
   function failEvent() {   // too far for too long: the card, a short pause, then the event is over like any failed one
@@ -871,19 +866,41 @@ function build(env) {
     runMissionCleanup([
       stop,
       () => lifetime.abort(),
-      ...Object.keys(jobModules).map(kind => () => X.kinds[kind]?.dispose?.()),
+      ...Array.from(new Set(Object.values(X.kinds)), controller => () => controller.dispose?.()),
       () => races.dispose(),
+      () => { if (hooks.plunge === dump.plunge) hooks.plunge = null; },
+      () => dump.dispose(),
+      () => rave.dispose(),
+      () => wanderer.dispose(),
+      () => night.dispose(),
+      () => { scene.remove(arrow3d); disposeOwnedMeshTree(arrow3d); },
       () => director.dispose(),
       () => runMissionCleanup(Array.from(beacons, beacon => () => beacon.dispose())),
       () => { for (const marker of ownedMarkers) dropMarker(marker); },
       () => { ambientJobs.length = 0; },
+      disposeVenues,
+      () => venueFootprints.dispose(),
       () => { if (window.__missions?.X === X) delete window.__missions; },
     ]);
   }
 
   const night = createNightLife({ env, signal, say, groundAt, findSpot, isNight, driverPos, charHead });
   // Ganci, the shrines of Santa Rosalia and the night cornetto kiosks (src/friend-stops.js); they share the drawing helpers and the nitro treat of the vendors above
-  const friend = createFriendStops({ env, signal, scene, car, game, pedestrians, walls2d, groundAt, hud, toast, burst, T, say, isNight, busy: () => !!S.ev, speed, driverPos, makeBeacon, addMarker, dropMarker, buildKiosk, nitroTreat, std, glowTex, vendorArt });
+  const friend = createFriendStops({ env, signal, scene, car, game, pedestrians, walls2d, footprints: venueFootprints, groundAt, hud, toast, burst, T, say, isNight, busy: () => !!S.ev, speed, driverPos, makeBeacon, addMarker, dropMarker, buildKiosk, nitroTreat, std, glowTex, vendorArt });
+  function disposeVenues() {
+    const root = new THREE.Group(), added = new Set();
+    for (const vendor of vendors) {
+      if (vendor.cid >= 0) pedestrians.remove(vendor.cid);
+      vendor.cid = -1;
+      if (vendor.g && !added.has(vendor.g)) { root.add(vendor.g); added.add(vendor.g); }
+    }
+    for (const plume of [plumeStig, pollPlume, farPlume]) if (plume?.mesh && !added.has(plume.mesh)) {
+      root.add(plume.mesh); added.add(plume.mesh);
+    }
+    const owned = friend.dispose();
+    if (owned?.root && !added.has(owned.root)) root.add(owned.root);
+    vendorArt.dispose(root, owned?.materials);
+  }
   const wanderer = createWanderer({ env, car, pedestrians, params, scene });   // the Sicilian Wanderer, a likeness cameo standing in the Vucciria (src/wanderer.js)
   X.wanderer = wanderer;   // src/job-wanderer.js
   if (params.has('debug') || params.has('event') || params.has('pedalo') || params.has('works')) preloadJobs();

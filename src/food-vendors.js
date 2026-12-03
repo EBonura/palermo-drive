@@ -94,6 +94,31 @@ export function createSolidBatch() {
   };
 }
 
+export function createVenueFootprints(walls2d) {
+  const segments = new Set(), keys = new Set();
+  let disposed = false;
+  return {
+    add([x0, z0, x1, z1], toWorld = (x, z) => [x, z]) {
+      if (disposed) return false;
+      const corners = [toWorld(x0, z0), toWorld(x1, z0), toWorld(x1, z1), toWorld(x0, z1)];
+      for (let i = 0; i < 4; i++) {
+        const [ax, az] = corners[i], [bx, bz] = corners[(i + 1) % 4];
+        const segment = [ax, az, bx, bz];
+        segments.add(segment);
+        walls2d.addSeg(segment, ax, az, bx, bz, keys);
+      }
+      return true;
+    },
+    dispose() {
+      if (disposed) return false;
+      disposed = true;
+      walls2d.removeSegments?.(segments, keys);
+      segments.clear(); keys.clear();
+      return true;
+    },
+  };
+}
+
 export function vendorMaterial({ kind, doubleSided, ...props }) {
   const Material = kind === 'basic' ? THREE.MeshBasicMaterial : THREE.MeshStandardMaterial;
   return new Material({ ...props, ...(doubleSided ? { side: THREE.DoubleSide } : {}) });
@@ -212,9 +237,9 @@ export function createFoodVendorBuilder(definition = assetDefinition('mission-fo
       batch.build(parent);
       addParts(parent, storefront.signboards, { sign }, {});
     },
-    dispose(root) {
+    dispose(root, extraMaterials = []) {
       const geometries = new Set([canopy]);
-      const usedMaterials = new Set([...Object.values(materials), ...Object.values(signs), granitaSign]);
+      const usedMaterials = new Set([...Object.values(materials), ...Object.values(signs), granitaSign, ...extraMaterials]);
       root.traverse(node => {
         if (node.geometry && !node.isSprite) geometries.add(node.geometry);
         if (node.material) usedMaterials.add(node.material);

@@ -10,7 +10,7 @@
 import { showMissionTarget, stopMissionRoute } from './route-guide.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
-import { takeMissionCallers, createRouteEncounter, setMissionPhase, updateMissionResult } from './mission-engine.js';
+import { MISSION_OBJECTIVE_SCHEMA, takeMissionCallers, createRouteEncounter, setMissionPhase, updateMissionResult } from './mission-engine.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { missionDistanceTo, timedRouteCard } from './hud.js';
 import { PIT, YARD, FLOOR_D, dumpDepth } from './discarica-ground.js';
@@ -22,7 +22,7 @@ const { SNAP } = eventRoutes;
 const { DUMP_LINES: DL } = missionLinesData;
 const { PAY_X } = economyData;
 
-export const DUMP_TITLE = "Bbaiecca a munnizza, e a chi ci sì bbaieccati puru tu";   // the owner's title, exactly as written
+const DUMP_TITLE = MISSION_OBJECTIVE_SCHEMA.encounterProfiles.dump.title;
 const GIVE_T = 3.4, MOMENT_T = 0.5, STAY_T = 1.3, FALL_MAX = 6.5, CARD_T = 4.6, JUMP_V = 8;   // JUMP_V: m/s at the rim from which it is a jump and not a roll
 
 export function createDumpEvents(X, dump) {

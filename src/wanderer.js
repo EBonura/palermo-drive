@@ -26,8 +26,9 @@ export function createWanderer(h) {
   const { env, car, pedestrians, params, scene } = h;
   const [x, z] = env.proj(WANDERER.lat, WANDERER.lon), [lx, lz] = env.proj(WANDERER.look.lat, WANDERER.look.lon);
   const look = (params && params.get('wanderer')) === 'tweed' ? 'wanderer_tweed' : 'wanderer';
-  let cid = -1, held = false, home = false, label = null;
+  let cid = -1, held = false, home = false, label = null, disposed = false;
   function update() {
+    if (disposed) return;
     if (cid >= 0 && !pedestrians.info(cid)) cid = -1;   // the crowd system dropped him
     const d = Math.hypot(car.x - x, car.z - z);
     if (!held) {
@@ -42,6 +43,7 @@ export function createWanderer(h) {
     } else if (label) label.visible = false;
   }
   function grab() {
+    if (disposed) return -1;
     if (cid < 0) { cid = pedestrians.spawnScripted(look, x, z); if (cid >= 0) pedestrians.face(cid, lx, lz); }
     held = true; home = false; return cid;
   }
@@ -49,5 +51,15 @@ export function createWanderer(h) {
     held = false;
     if (cid >= 0 && walkHome) { pedestrians.detach(cid); pedestrians.walkTo(cid, x, z, 2.2); home = true; }
   }
-  return { update, id: () => cid, x, z, lx, lz, grab, give };
+  function dispose() {
+    disposed = true;
+    if (cid >= 0) { pedestrians.remove(cid); cid = -1; }
+    if (label) {
+      label.removeFromParent();
+      label.material.map.dispose();
+      label.material.dispose();
+      label = null;
+    }
+  }
+  return { update, dispose, id: () => cid, x, z, lx, lz, grab, give };
 }

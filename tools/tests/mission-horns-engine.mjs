@@ -36,7 +36,7 @@ function fixture() {
   };
   const controller = createHornsEvents(X);
   const slot = { callers: [] };
-  return { controller, slot, car, phases, fares, outcomes, events, removed };
+  return { controller, slot, car, scene: X.scene, phases, fares, outcomes, events, removed };
 }
 
 {
@@ -79,6 +79,20 @@ function fixture() {
   f.controller.stop();
   assert.equal(f.controller.active(), false, 'stop cancels the Mission Engine run');
   assert.equal(f.removed.length, 2, 'stop releases both scripted pedestrians');
+  f.controller.start(f.slot);
+  const disposals = [];
+  f.scene.traverse(node => {
+    for (const resource of [node.geometry, node.material]) {
+      resource?.addEventListener('dispose', () => disposals.push(resource));
+    }
+  });
+  f.controller.dispose();
+  f.controller.dispose();
+  f.controller.start(f.slot);
+  assert.equal(f.scene.children.length, 0);
+  assert.equal(f.controller.active(), false);
+  assert.equal(disposals.length, 4);
+  assert.equal(new Set(disposals).size, 4);
 }
 
 console.log('Horns mission engine tests passed: route timeout, directional crossing, ordered completion, payout and cancellation.');

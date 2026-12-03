@@ -68,6 +68,24 @@ export function createRaces(X) {
 
   function buildSlots(list) {
     slots = list;
+    for (const slot of slots) {
+      const points = X.TRACKS[slot.def.id]?.pts;
+      if (!points || points.length < 2) continue;
+      let area;
+      slot.leash = () => {
+        if (area) return area;
+        const center = [0, 0], count = points.length / 2;
+        for (let i = 0; i < points.length; i += 2) {
+          center[0] += points[i]; center[1] += points[i + 1];
+        }
+        center[0] /= count; center[1] /= count;
+        let radius = 0;
+        for (let i = 0; i < points.length; i += 2) {
+          radius = Math.max(radius, Math.hypot(points[i] - center[0], points[i + 1] - center[1]));
+        }
+        return area = { a: center, b: center, r: radius + 320 };
+      };
+    }
     startRing = X.makeBeacon('#5ac8ff', 14); startRing.beam.scale.set(0.25, 1, 0.25);
     return slots;
   }

@@ -8,7 +8,7 @@
 // Each kind of stop registers KIND[kind] = { build(s), update(s, dt) } below. A stop is built when the lapa comes within BUILD_R of it (they are all in the whole-city tiles); the pins are there from the
 // start. createFriendStops(h) -> { update(dt), stops, debug }
 import * as THREE from 'three';
-import { createSolidBatch as Bin, createVendorStopUpdater, vendorMaterial } from './food-vendors.js';
+import { createSolidBatch as Bin, createVenueFootprints, createVendorStopUpdater, vendorMaterial } from './food-vendors.js';
 import { trouble } from './danger.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import friendPlacesData from '../assets/missions/friend-places.json' with { type: 'json' };
@@ -24,7 +24,9 @@ const pick = a => a[(Math.random() * a.length) | 0];
 
 export function createFriendStops(h) {
   const { env, scene, car, game, pedestrians, walls2d, groundAt, hud, toast, burst, T, say, busy, speed, driverPos, makeBeacon, addMarker, dropMarker, buildKiosk, nitroTreat, std, glowTex, vendorArt } = h;
+  const ownsFootprints = !h.footprints, footprints = h.footprints || createVenueFootprints(walls2d);
   const stops = [], KIND = {};
+  let disposed = false;
   const nightK = () => (game.time && Number.isFinite(game.time.night) ? game.time.night : 0);
   const headAt = s => () => ({ x: s.x, y: s.gy + 0.4, z: s.z });
   const ownMat = (c, r = 0.85, extra) => std(c, r, extra);
@@ -39,7 +41,7 @@ export function createFriendStops(h) {
   const glowMat = (c0, op) => new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: op, fog: false, color: c0 });
   const glows = [];   // [{ s: sprite, day, night }]: warm glows that grow with the dark
   function addGlow(parent, x, y, z, sx, sy, day, nightOp, col = 0xffffff) { const s = new THREE.Sprite(glowMat(col, nightOp)); s.scale.set(sx, sy, 1); s.position.set(x, y, z); parent.add(s); const gl = { s, day, night: nightOp }; glows.push(gl); return gl; }
-  const wallBox = (px, pz, wl, lx, lz) => { const c = [wl(lx[0], lz[0]), wl(lx[1], lz[0]), wl(lx[1], lz[1]), wl(lx[0], lz[1])]; for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; walls2d.addSeg([a[0], a[1], b[0], b[1]], a[0], a[1], b[0], b[1]); } };
+  const wallBox = (_px, _pz, wl, lx, lz) => footprints.add([lx[0], lz[0], lx[1], lz[1]], wl);
 
   // ---------------------------------------------------------------------------------------------------- a stop: where, the group, the ring, the pin
   function frame(o, kind, extra) {
@@ -194,6 +196,7 @@ export function createFriendStops(h) {
   let carroOut = false; addEventListener('pd-festino', e => { carroOut = !!e.detail; }, { signal: h.signal });
   let slowT = 0;
   function update(dt) {
+    if (disposed) return;
     const nk = nightK();
     for (const gl of glows) { const op = gl.day + (gl.night - gl.day) * nk; if (gl.s.material.opacity !== op) gl.s.material.opacity = op; }
     for (const k of Object.values(KIND)) if (k.tick) k.tick(dt);
@@ -212,5 +215,24 @@ export function createFriendStops(h) {
       if (s.built || K.always) K.update(s, dt);
     }
   }
-  return { update, stops, debug: { bless: () => { blessCd = 0; bless(shrine); }, cd: () => blessCd, shrine } };
+  function dispose() {
+    if (disposed) return null;
+    disposed = true;
+    const actors = new Set(), ownedRoot = new THREE.Group();
+    for (const stop of stops) {
+      if (stop.cid >= 0) actors.add(stop.cid);
+      if (stop.k?.cid >= 0) actors.add(stop.k.cid);
+      for (const id of stop.queue || []) if (id >= 0) actors.add(id);
+      stop.cid = -1;
+      if (stop.k) stop.k.cid = -1;
+      if (stop.queue) stop.queue.length = 0;
+      if (stop.g) { scene.remove(stop.g); ownedRoot.add(stop.g); stop.g = null; }
+      stop.built = false;
+    }
+    for (const id of actors) pedestrians.remove(id);
+    scene.remove(ownedRoot);
+    if (ownsFootprints) footprints.dispose();
+    return { root: ownedRoot, materials: Object.values(M) };
+  }
+  return { update, dispose, stops, debug: { bless: () => { if (!disposed) { blessCd = 0; bless(shrine); } }, cd: () => blessCd, shrine } };
 }

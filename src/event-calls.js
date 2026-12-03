@@ -6,7 +6,7 @@
 // createCalls(X) -> { slots, setSlots(list), update(dt, allowed) -> accepted slot | null, release(slot), clear(), hideBeacon() }
 import { randomBetween, randomChoice } from './rng.js';
 import { ICON_COLOR } from './map-icons.js';
-import { PENNA_LOOKS } from './event-penna.js';
+import { MISSION_OBJECTIVE_SCHEMA } from './mission-engine.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 
 const { CALL, FRIEND, NIGHT_CLIENTS, HORNS_LINES } = missionLinesData;
@@ -61,7 +61,7 @@ export function createCalls(X) {
       s.kerb = { x: sp.x, z: sp.z };
     }
     if (s.kind === 'penna') {   // the three brothers in a row along the kerb, facing the road
-      PENNA_LOOKS.forEach((v, k) => { const o = (k - 1) * 1.5, id = pedestrians.spawnScripted(v, s.kerb.x + s.dx * o, s.kerb.z + s.dz * o); if (id >= 0) { pedestrians.face(id, s.x + s.dx * o, s.z + s.dz * o); s.callers.push(id); } });
+      MISSION_OBJECTIVE_SCHEMA.encounterProfiles.penna.callerLooks.forEach((v, k) => { const o = (k - 1) * 1.5, id = pedestrians.spawnScripted(v, s.kerb.x + s.dx * o, s.kerb.z + s.dz * o); if (id >= 0) { pedestrians.face(id, s.x + s.dx * o, s.z + s.dz * o); s.callers.push(id); } });
       s.friend = null; s.shoutT = randomBetween(1, 3); return;
     }
     const v = s.offerPed || variantFor(s), id = pedestrians.spawnScripted(s.offerPed && s.offerV >= 0 ? s.offerV : v, s.kerb.x, s.kerb.z); if (id < 0) return;   // offerPed, offerV: the very person whose face was on the call card (src/mission-director.js)
@@ -90,8 +90,10 @@ export function createCalls(X) {
     const t = X.now(), night = X.isNight();
     for (const s of slots) {
       if (s.kind === 'race') continue;
-      const d = Math.hypot(car.x - s.x, car.z - s.z), ready = allowed && t >= s.coolUntil && availableByTime(s, night) && (!JOBS.has(s.kind) || X.offer === s);   // a job has a caller only once its call was answered (src/mission-director.js)
+      const ready = allowed && t >= s.coolUntil && availableByTime(s, night) && (!JOBS.has(s.kind) || X.offer === s);
       if (!ready) { if (s.callers.length) despawn(s); continue; }
+      if (!s.callers.length && !doSpawn) continue;
+      const d = Math.hypot(car.x - s.x, car.z - s.z);
       if (s.callers.length) {
         if (d > DROP_R) { despawn(s); continue; }
         for (const id of s.callers) pedestrians.setBounce(id, d < 130);
@@ -112,7 +114,8 @@ export function createCalls(X) {
     if (markT <= 0) {
       markT = 1;
       for (const s of slots) {
-        const d = Math.hypot(car.x - s.x, car.z - s.z), want = allowed && (JOBS.has(s.kind) ? X.offer === s : d < 750) && t >= s.coolUntil && availableByTime(s, night);
+        const want = allowed && t >= s.coolUntil && availableByTime(s, night) &&
+          (JOBS.has(s.kind) ? X.offer === s : Math.hypot(car.x - s.x, car.z - s.z) < 750);
         if (want && !s.marker) s.marker = X.addMarker(s.x, s.z, COLORS[s.kind], 6, undefined, s.kind === 'festino' ? 'carro' : s.kind);
         else if (!want && s.marker) { X.dropMarker(s.marker); s.marker = null; }
       }

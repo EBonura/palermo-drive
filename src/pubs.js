@@ -17,6 +17,7 @@ import { createRadio } from './radio.js';
 import { createNotes } from './pub-notes.js';
 import { onAudioRecover } from './audio-recover.js';
 import pubPlacesData from '../assets/missions/pub-places.json' with { type: 'json' };
+import { runMissionCleanup } from './mission-engine.js';
 
 const { PUBS } = pubPlacesData;
 
@@ -33,7 +34,7 @@ const inHours = (h, [a, b]) => (a <= b ? h >= a && h < b : h >= a || h < b);
 // (radio.duckFor) and its card is borrowed while the song is audible (radio.takeover / release, themed 'metal', the bars follow an analyser tapped before the gain).
 function createMusic(def, door, game, car, camera) {
   const NEAR = 5, FAR = 28, LOAD = 90, DROP = 170, url = MUSIC_URL(def.music), info = def.musicInfo || { label: def.name, title: def.name, artist: '' };
-  let el = null, ctx = null, gain = null, pan = null, ana = null, lvl = 0, wantPlay = false, taken = false;
+  let el = null, ctx = null, gain = null, pan = null, ana = null, lvl = 0, wantPlay = false, taken = false, destroyed = false;
   const radio = () => { try { return createRadio({ game }); } catch (e) { return null; } };
   const mv = () => Number.isFinite(game?.settings?.musicVolume) ? game.settings.musicVolume : 0.5;
   function open() {
@@ -47,8 +48,9 @@ function createMusic(def, door, game, car, camera) {
     } catch (e) { gain = null; pan = null; ana = null; }
   }
   function close() {
-    if (!el) return;
-    el.pause(); el.removeAttribute('src'); el.load(); el = null; gain = null; pan = null; ana = null; wantPlay = false; lvl = 0; duck(0); borrow(false);
+    const audio = el; el = null;
+    if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
+    gain = null; pan = null; ana = null; wantPlay = false; lvl = 0; duck(0); borrow(false);
   }
   function duck(k) {   // k: 0 (ours is silent) .. 1 (ours is full): the radio goes down to 12 % of its own volume (src/radio.js duckFor)
     radio()?.duckFor?.(k > 0.02 ? k : 0);
@@ -59,6 +61,7 @@ function createMusic(def, door, game, car, camera) {
     if (on) r.takeover?.({ label: info.label, title: info.title, artist: info.artist, theme: 'metal', analyser: ana, level: () => lvl }); else r.release?.();
   }
   function tick(dt) {
+    if (destroyed) return;
     const d = Math.hypot(car.x - door.x, car.z - door.z);
     if (d > DROP) { close(); return; }
     if (d < LOAD) open();
@@ -81,7 +84,18 @@ function createMusic(def, door, game, car, camera) {
   const timer = setInterval(() => { const n = performance.now(), dt = Math.min(0.5, (n - last) / 1000); last = n; try { tick(dt); } catch (e) { /* keep ticking */ } }, 100);
   // the browser pauses the song in the background: the contexts come back by themselves (src/audio-recover.js), the element is started again here
   const unhook = onAudioRecover(() => { if (el && wantPlay && el.paused) el.play().catch(() => { wantPlay = false; }); });
-  return { get level() { return lvl; }, get loaded() { return !!el; }, get element() { return el; }, get taken() { return taken; }, destroy() { clearInterval(timer); unhook(); close(); } };
+  return {
+    get level() { return lvl; }, get loaded() { return !!el; }, get element() { return el; }, get taken() { return taken; },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      const context = ctx; ctx = null;
+      runMissionCleanup([
+        () => clearInterval(timer), unhook, close,
+        () => { if (context && context.state !== 'closed') context.close()?.catch?.(() => {}); },
+      ]);
+    },
+  };
 }
 
 // ------------------------------------------------------------------------------------------------ the venues
@@ -96,11 +110,20 @@ export function createPubs(X, { game }) {
     slot.venue = v; venues.push(v);
   }
   const errand = createErrand(X);
-  let armed = false, tick = 0, markT = 0;
+  let armed = false, tick = 0, markT = 0, disposed = false;
   // the fronts in the making: v.build is the generator of src/pub-fronts.js (a canvas painted or a few pieces of furniture a step), queued is the order they were asked in. One at a time, because the
   // canvases share one random stream and a front must come out the same whenever it is built; the nearest of those waiting goes first. A front joins the scene when it is whole.
   const queued = [], uploads = []; let cur = null;
-  function stopBuild(v) { if (!v.build) return; v.build.return(); v.build = null; const i = queued.indexOf(v); if (i >= 0) queued.splice(i, 1); if (cur === v) cur = null; }
+  function stopBuild(v) {
+    const build = v.build; v.build = null;
+    const i = queued.indexOf(v); if (i >= 0) queued.splice(i, 1);
+    if (cur === v) cur = null;
+    if (build) build.return();
+  }
+  function dropFront(v) {
+    const front = v.front; v.front = null; v.shown = false; v.up = null;
+    if (front) runMissionCleanup([() => scene.remove(front.group), () => front.dispose()]);
+  }
   function buildFronts() {   // steps until the budget would be passed by one more step of the length of the last (a step is not cut short)
     // a finished front's pictures go to the GPU one a frame before it is shown: shown at once, three.js sent them all in the frame of its first draw (a wall is 1 to 1.7 million pixels), 145 to 185 ms on two phones
     if (uploads.length) { const v = uploads[0]; if (!v.front) uploads.shift(); else { hooks.initTex(v.up.pop()); if (!v.up.length) uploads.shift(); return; } }
@@ -134,8 +157,14 @@ export function createPubs(X, { game }) {
     v.crowd = pedestrians.spawnCrowd({ x, z, radius: C.r, count, mix: C.mix, props: C.props, pose: C.pose, anywhere: C.anywhere });   // pose: 'sit' (on the ground) where the record says so
     v.crowdTry = v.crowd.length >= count * 0.6 ? 9 : v.crowdTry + 1;
   }
-  function dropCrowd(v) { if (v.crowd.length) pedestrians.removeCrowd(v.crowd); v.crowd = []; v.crowdKind = ''; v.crowdTry = 0; }
-  function dropCaller(v) { if (v.caller >= 0) pedestrians.remove(v.caller); v.caller = -1; if (v.ring) v.ring.show(false); }
+  function dropCrowd(v) {
+    const crowd = v.crowd; v.crowd = []; v.crowdKind = ''; v.crowdTry = 0;
+    if (crowd.length) pedestrians.removeCrowd(crowd);
+  }
+  function dropCaller(v) {
+    const caller = v.caller, ring = v.ring; v.caller = -1;
+    runMissionCleanup([() => { if (caller >= 0) pedestrians.remove(caller); }, () => ring?.show(false)]);
+  }
 
   function spawnCaller(v) {
     const k = { x: v.door.x + v.n.x * 1.9 + v.n.z * 1.3, z: v.door.z + v.n.z * 1.9 - v.n.x * 1.3 };
@@ -149,6 +178,7 @@ export function createPubs(X, { game }) {
 
   // idle: true while no event runs. Returns the slot of a pub whose errand the lapa has just accepted.
   function update(dt, idle) {
+    if (disposed) return null;
     if (idle && speed() > 4) armed = true;
     tick -= dt; const slow = tick <= 0; if (slow) tick = 0.5;
     const t = now(); let accepted = null, nearest = null, nd = 1e9;
@@ -160,7 +190,7 @@ export function createPubs(X, { game }) {
         else if (v.build && d > DROP_R) stopBuild(v);
         if (v.front) {
           const sh = d < SHOW_R && !(v.up && v.up.length); if (sh !== v.shown) { v.shown = sh; v.front.group.visible = sh; }
-          if (d > DROP_R) { scene.remove(v.front.group); v.front.dispose(); v.front = null; v.shown = false; v.up = null; }
+          if (d > DROP_R) dropFront(v);
           else if ((v.yT -= 0.5) <= 0) { v.yT = 3; const gy = groundAt(v.door.x + v.n.x * 0.8, v.door.z + v.n.z * 0.8); if (Math.abs(gy - v.y) > 0.2) place(v); }
         }
         // people in front: the crowd of the hour, replaced when the hour changes from day to open
@@ -205,21 +235,40 @@ export function createPubs(X, { game }) {
   }
 
   function start(slot) {
+    if (disposed) return;
     const v = slot.venue; armed = false;
     if (slot.marker) { X.dropMarker(slot.marker); slot.marker = null; }
     if (v.ring) v.ring.show(false);
     errand.start(v);
   }
   function stop() {
-    errand.stop();
-    for (const v of venues) if (v.ring) v.ring.show(false);
+    armed = false;
+    runMissionCleanup([errand.stop, ...venues.map(v => () => v.ring?.show(false))]);
   }
   function dispose() {
-    stop();
-    for (const v of venues) v.music?.destroy();
+    if (disposed) return;
+    disposed = true;
+    queued.length = uploads.length = 0; cur = null;
+    runMissionCleanup([
+      stop,
+      clear,
+      ...venues.flatMap(v => [
+        () => stopBuild(v),
+        () => dropFront(v),
+        () => { const notes = v.notes; v.notes = null; notes?.dispose(); },
+        () => { const ring = v.ring; v.ring = null; ring?.dispose(); },
+        () => { const music = v.music; v.music = null; music?.destroy(); },
+      ]),
+      () => errand.dispose?.(),
+    ]);
   }
-  function cheer(v) { for (const id of v.crowd) pedestrians.setBounce(id, true); v.cheerT = 12; }
-  function clear() { for (const v of venues) { dropCaller(v); dropCrowd(v); if (v.slot.marker) { X.dropMarker(v.slot.marker); v.slot.marker = null; } } }
+  function cheer(v) { if (disposed) return; for (const id of v.crowd) pedestrians.setBounce(id, true); v.cheerT = 12; }
+  function clear() {
+    runMissionCleanup(venues.map(v => () => {
+      const marker = v.slot.marker; v.slot.marker = null;
+      runMissionCleanup([() => dropCaller(v), () => dropCrowd(v), () => { if (marker) X.dropMarker(marker); }]);
+    }));
+  }
   // the music of the houses that have one: made on first use, they load their file only when the lapa is close
   for (const v of venues) if (v.def.music) v.music = createMusic(v.def, v.door, game, car, X.camera);
   const api = { get building() { return cur; }, venues, slots: venues.map(v => v.slot), update, start, updateEvent: errand.update, stop, dispose, clear, cheer, errand, arm: () => { armed = true; }, disarm: () => { armed = false; } };

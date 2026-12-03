@@ -749,3 +749,37 @@ export function createTimedJob(X, id, { advance, render, result, afterResult, ev
     stop: session.stop,
   };
 }
+
+// Compose the timed lifecycle with an instant offer and its controller registration.
+export function createInstantTimedJob(X, id, { kind, order, slot, find, start, advance, render, result, afterResult, events }) {
+  const controller = createTimedJob(X, id, { advance, render, result, afterResult, events });
+  let pending = null;
+  X.director.add(kind, () => {
+    const prepared = find();
+    if (!prepared) return null;
+    pending = prepared;
+    slot.x = X.car.x; slot.z = X.car.z;
+    return {
+      ...prepared.offer,
+      slot,
+      instant: true,
+      drop() {
+        if (pending !== prepared) return;
+        pending = null;
+      },
+    };
+  }, order);
+
+  const registered = {
+    engine: controller.engine,
+    update: controller.update,
+    stop: controller.stop,
+    start(callSlot) {
+      const prepared = pending;
+      pending = null;
+      start(callSlot, prepared?.data);
+    },
+  };
+  X.kinds[kind] = registered;
+  return controller;
+}

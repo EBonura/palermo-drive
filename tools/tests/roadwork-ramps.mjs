@@ -39,14 +39,15 @@ globalThis.location = { search: '' };
 const { hooks, SegmentBuckets } = await import('../../src/core.js');
 {
   const grid = new SegmentBuckets(16), keys = new Set();
-  const cart = [], wall = [];
+  const cart = [], wall = [1], fence = [2];
   grid.insertSegment(cart, -1, 0, 17, 0, keys);
   grid.insertSegment(wall, 1, 0, 1, 0);
   grid.insertSegment(cart, 1, 0, 1, 0, keys);
+  grid.insertSegment(fence, 1, 0, 1, 0);
   grid.removeSegments([cart], keys);
   grid.removeSegments([cart], keys);
   assert.equal(grid.m.size, 1);
-  assert.deepEqual(grid.m.get(grid.key(0, 0)), [wall]);
+  assert.deepEqual(grid.m.get(grid.key(0, 0)), [wall, fence], 'remaining collision checks keep insertion order');
 }
 const { createRamps, placed } = await import('../../src/ramps.js');
 const { entries } = await import('../../src/engine/assets/compiled.js');

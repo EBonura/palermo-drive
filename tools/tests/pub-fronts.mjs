@@ -60,6 +60,7 @@ const mode = process.argv.at(-1);
 globalThis.location = { search: mode === 'unshared' ? '?mats=off' : '' };
 globalThis.document = { createElement: makeCanvas };
 const { buildFrontIter } = await import(new URL('src/pub-fronts.js', root));
+const THREE = await import('three');
 
 function state(group) {
   return group.children.map(({ material, visible, position, quaternion, scale, renderOrder, castShadow }) =>
@@ -115,4 +116,20 @@ const actual = { models: Object.fromEntries(kinds.map(kind => [kind, run(kind)])
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures/pub-fronts-ffc43d1.json', import.meta.url), 'utf8'));
 for (const kind of kinds) assert.deepEqual(actual.models[kind], fixtures[mode].models[kind], kind);
 assert.deepEqual(actual.rebuild, fixtures[mode].rebuild, 'Krust rebuild after disposal');
+const disposedTypes = [];
+const originalTextureDispose = THREE.Texture.prototype.dispose;
+const originalMaterialDispose = THREE.Material.prototype.dispose;
+THREE.Texture.prototype.dispose = function () { disposedTypes.push('texture'); return originalTextureDispose.call(this); };
+THREE.Material.prototype.dispose = function () { disposedTypes.push('material'); return originalMaterialDispose.call(this); };
+try {
+  const partial = (await import(new URL('src/pub-fronts.js', root))).buildFrontDefinitionIter({ parts: [
+    { kind: 'quad', painter: 'krustSign', at: [0, 0, 0], size: [1, 1] },
+  ] });
+  assert.equal(partial.next().done, false, 'canvas texture ownership yields before quad creation');
+  partial.return();
+  assert.deepEqual(disposedTypes.sort(), ['material', 'texture'], 'cancelling a partial front releases owned material and painted texture');
+} finally {
+  THREE.Texture.prototype.dispose = originalTextureDispose;
+  THREE.Material.prototype.dispose = originalMaterialDispose;
+}
 console.log(`11 pub fronts match mesh, materials, painting, frame yields, visibility and disposal (${mode}).`);

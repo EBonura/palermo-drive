@@ -11,6 +11,7 @@ import { SHARE } from './mat-share.js';
 import { assetDefinition, entries } from './engine/assets/compiled-street.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { runMissionCleanup } from './mission-engine.js';
 import paintProfiles from '../assets/commerce/pub-paint.json' with { type: 'json' };
 
 const PUB_FURN = assetDefinition('pub-furniture-templates');
@@ -60,9 +61,10 @@ function glowTexture() {
 // Collects the pieces of one front
 class Front {
   constructor() {
-    this.group = new THREE.Group(); this.parts = []; this.owned = []; this.lights = []; this.signs = []; this.pools = []; this.doorways = [];
-    this.solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }); this.owned.push(this.solidMat);
+    this.group = new THREE.Group(); this.parts = []; this.owned = new Set(); this.lights = []; this.signs = []; this.pools = []; this.doorways = []; this.disposed = false;
+    this.solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }); this.owned.add(this.solidMat);
   }
+  own(resource) { if (resource) this.owned.add(resource); return resource; }
   // solids: x, z centre, y bottom
   box(x, y, z, w, h, d, color) { return this.push(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), color); }
   cyl(x, y, z, r, h, color, seg = 10, r2 = r) { return this.push(new THREE.CylinderGeometry(r2, r, h, seg).translate(x, y + h / 2, z), color); }
@@ -78,20 +80,20 @@ class Front {
       : new THREE.MeshStandardMaterial({ map: tex, roughness: o.rough ?? 0.9, transparent: !!o.alpha, emissive: o.glow ? '#ffffff' : '#000000', emissiveMap: o.glow ? tex : null, emissiveIntensity: 0 });
     if (o.offset) { mat.polygonOffset = true; mat.polygonOffsetFactor = -o.offset; mat.polygonOffsetUnits = -o.offset; }
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y + h / 2, z); if (o.ry) m.rotation.y = o.ry;
-    this.group.add(m); this.owned.push(mat, tex, m.geometry);
+    this.group.add(m); this.own(mat); this.own(tex); this.own(m.geometry);
     if (o.glow) this.signs.push({ mat, k: o.glow });
     return m;
   }
   // a soft light: sprite on the wall (lantern halo) with a night-dependent opacity
   light(x, y, z, size, color, k = 1) {
     const mat = new THREE.SpriteMaterial({ map: glowTexture(), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false });
-    const s = new THREE.Sprite(mat); s.scale.set(size, size, 1); s.position.set(x, y, z); this.group.add(s); this.owned.push(mat);
+    const s = new THREE.Sprite(mat); s.scale.set(size, size, 1); s.position.set(x, y, z); this.group.add(s); this.own(mat);
     this.lights.push({ mat, k, o: s }); return s;
   }
   // warm pool of light on the pavement in front of the door
   pool(x, z, r, color, k = 0.5) {
     const mat = new THREE.MeshBasicMaterial({ map: glowTexture(), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2).rotateX(-Math.PI / 2), mat); m.position.set(x, 0.05, z); m.renderOrder = 2; this.group.add(m); this.owned.push(mat, m.geometry);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2).rotateX(-Math.PI / 2), mat); m.position.set(x, 0.05, z); m.renderOrder = 2; this.group.add(m); this.own(mat); this.own(m.geometry);
     this.pools.push({ mat, k, o: m }); return m;
   }
   // street furniture (rotated about y by ry)
@@ -119,7 +121,12 @@ class Front {
   }
   sphere(x, y, z, r, color) { return this.push(new THREE.SphereGeometry(r, 14, 10).translate(x, y + r, z), color); }
   finish() {
-    if (this.parts.length) { const g = mergeGeometries(this.parts); this.parts.length = 0; const m = new THREE.Mesh(g, this.solidMat); m.castShadow = false; this.group.add(m); this.owned.push(g); }
+    if (this.parts.length) {
+      const parts = this.parts.splice(0); let geometry;
+      try { geometry = mergeGeometries(parts); }
+      finally { for (const part of parts) part.dispose(); }
+      const mesh = new THREE.Mesh(geometry, this.solidMat); mesh.castShadow = false; this.group.add(mesh); this.own(geometry);
+    }
     return this;
   }
   update(night, open, t) {
@@ -129,7 +136,13 @@ class Front {
     for (const p of this.pools) { p.mat.opacity = p.k * night; if (SHARE) p.o.visible = p.mat.opacity > 0; }
     for (const { mesh, state } of this.doorways) mesh.visible = state === (open ? 'open' : 'closed');
   }
-  dispose() { for (const o of this.owned) o.dispose?.(); }
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    const owned = [...this.owned, ...this.parts]; this.owned.clear();
+    this.parts.length = this.lights.length = this.signs.length = this.pools.length = this.doorways.length = 0;
+    runMissionCleanup([() => this.group.clear(), ...owned.map(resource => () => resource.dispose?.())]);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------- Krust
@@ -609,23 +622,30 @@ const fronts = new Map(entries.filter(({ definition }) => definition.generator =
 function* assembleFront(parts) {
   if (!parts) return null;
   const front = new Front();
-  for (const part of parts) {
-    if (part.kind === 'frame') yield;
-    else if (part.kind === 'quad') {
-      const paint = painters[part.painter];
-      const result = paint();
-      let texture;
-      if (typeof result.next === 'function') texture = yield* result;
-      else { texture = result; yield; }
-      const quad = front.quad(texture, ...part.at, ...part.size, part.options);
-      if (part.pitch !== undefined) quad.rotation.x = part.pitch;
-      if (part.visibility) front.doorways.push({ mesh: quad, state: part.visibility });
-    } else append[part.kind](front, part);
+  let transferred = false;
+  try {
+    for (const part of parts) {
+      if (part.kind === 'frame') yield;
+      else if (part.kind === 'quad') {
+        const result = painters[part.painter]();
+        let texture;
+        if (typeof result.next === 'function') texture = yield* result;
+        else { texture = front.own(result); yield; }
+        const quad = front.quad(texture, ...part.at, ...part.size, part.options);
+        if (part.pitch !== undefined) quad.rotation.x = part.pitch;
+        if (part.visibility) front.doorways.push({ mesh: quad, state: part.visibility });
+      } else append[part.kind](front, part);
+    }
+    front.finish();
+    const built = { group: front.group, update: (n, o, t) => front.update(n, o, t), dispose: () => front.dispose() };
+    transferred = true;
+    return built;
+  } finally {
+    if (!transferred) front.dispose();
   }
-  front.finish();
-  return { group: front.group, update: (n, o, t) => front.update(n, o, t), dispose: () => front.dispose() };
 }
 export function* buildFrontIter(kind) { return yield* assembleFront(fronts.get(kind)); }
+export function* buildFrontDefinitionIter(definition) { return yield* assembleFront(definition?.parts); }
 
 function finishFront(parts) {
   const iterator = assembleFront(parts);

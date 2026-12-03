@@ -72,6 +72,72 @@
       { "id": "quiet-delivery", "type": "complete-interaction", "interactionId": "quiet-deliver" }
     ]
   },
+  "encounterProfiles": {
+    "rave": {
+      "night": true,
+      "area": {
+        "to": "rave:site",
+        "radius": 650,
+        "route": "rave:karcere"
+      },
+      "description": [
+        "Carica i casse e puaittali ’n cima ô Pellegrinu, ma araciu, ca sunnu dilicati.",
+        "Load the speakers and take them up on Pellegrino, nice and slow: they are delicate."
+      ]
+    },
+    "leaf": {
+      "id": "rave",
+      "snap": "rave:site",
+      "name": "Fuogghi allegri",
+      "night": true,
+      "area": {
+        "to": "rave:leaf",
+        "radius": 700,
+        "route": "rave:leaf"
+      },
+      "description": [
+        "Va’ a via Cipressi, attruova i fuogghi allegri e puaittali ô cumpari.",
+        "Go to via Cipressi, find the happy leaves and take them to the pal."
+      ]
+    },
+    "horns": {
+      "id": "cuto",
+      "snap": "horns:start",
+      "name": "U Sinnacu a primavera",
+      "area": {
+        "to": "horns:arch",
+        "radius": 330
+      },
+      "description": [
+        "Mittiti i cuainna e passa sutta l’Arcu ri Cutò.",
+        "Put on the horns and drive under the Arch of Cutò."
+      ]
+    },
+    "dump": {
+      "id": "bellolampo",
+      "snap": "dump:start",
+      "area": {
+        "to": "dump:rim",
+        "radius": 650,
+        "route": "dump"
+      },
+      "title": "Bbaiecca a munnizza, e a chi ci sì bbaieccati puru tu",
+      "description": [
+        "Acchiana â discarica ri Bellolampo e ieccati nta vasca cû lapa.",
+        "Climb up to the Bellolampo landfill and throw the lapa and yourself into the cell."
+      ]
+    },
+    "penna": {
+      "callerLooks": ["vendor", "vendor", "vendor"],
+      "day": true,
+      "cool": 300,
+      "title": "Fratelli La Penna",
+      "description": [
+        "Passa ravanti ô Teatru Massimu. Si ti fiaimmanu, o paghi a pinna o scappi.",
+        "Drive past the Teatro Massimo. If they stop you, pay for the pen or get away."
+      ]
+    }
+  },
   "rewardPresets": {
     "standard-delivery": {
       "baseReward": 35,

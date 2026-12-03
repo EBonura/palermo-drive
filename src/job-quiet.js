@@ -1,6 +1,6 @@
 import { createMissionSlot } from './event-calls.js';
 import { showMissionTarget, hideMissionTarget } from './route-guide.js';
-import { createMissionObjectives, createTimedJob } from './mission-engine.js';
+import { createMissionObjectives, createInstantTimedJob } from './mission-engine.js';
 // The quiet job (a job module of the director, docs/missions-director.md): the owner's stealth mission. By night, in the worst quarters, carry something to a point inside the quarter
 // without waking it: go slowly and make no noise. Instant offer (nobody to meet: it starts when the call is answered).
 //   OFFERED only at night and only when the lapa is in, or within NEAR_R metres of, an area of danger level 4 or 5 (dangerAt of src/danger.js, the baked grid of the ISTAT outlines:
@@ -30,15 +30,8 @@ export default function setup(X) {
   const { car, T, hud, eur, speed } = X;
   const slot = createMissionSlot({ id: 'quiet:1', kind: 'quiet', sub: 'quiet', name: 'Consegna silenziosa', x: 0, z: 0, dx: 0, dz: 1, w: 6 }, {
     leash: () => ({ a: [slot.ox, slot.oz], b: [slot.tx, slot.tz], r: LEASH_R }), ox: 0, oz: 0, tx: 0, tz: 0 });
-  let job = null;
   const hudO = { label: '', title: '', sub: '', time: '', low: false, frac: 0, target: { x: 0, z: 0 } };
-  const controller = createTimedJob(X, 'job-quiet', {
-    advance, render, result,
-    events: { 'pd-horn': e => { e.m += HORN; }, 'pd-chaos': e => { e.m += HIT; } },
-    afterResult(reason) {
-      if (reason === 'noise') dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind: 'wall', amt: WAKE_AMT } }));
-    },
-  });
+  let controller;
 
   // the place: a road point 400 to 900 m away whose own cell is of level 4 or 5. The cells are looked at on a coarse grid round the lapa, in a random order, and the first that gives a good
   // road point wins. Two road sources: the traffic graph (the roads of the tiles at full detail, which is where the lapa is; the outer quarters like Brancaccio have no other) and X.snapRoad
@@ -67,18 +60,16 @@ export default function setup(X) {
     return false;
   }
 
-  X.director.add('quiet', () => {
+  function findOffer() {
     if (!X.isNight() || !near()) return null;
     const p = findPlace(); if (!p) return null;
     const pay = Math.round((PAY_BASE + p.d / PAY_PER_M) / 5) * 5, secs = Math.round(LIMIT_BASE + p.d * LIMIT_PER_M), area = areaAt(p.x, p.z);
-    job = { x: p.x, z: p.z, d: p.d, pay, secs, area };
-    slot.x = car.x; slot.z = car.z;
-    return { slot, instant: true, ped: 'nightboy', col: '#7d8cff', tag: T('Mutu e araciu', 'Quiet job'), pay, who: 'Gaetano',
+    const data = { x: p.x, z: p.z, d: p.d, pay, secs, area };
+    return { data, offer: { ped: 'nightboy', col: '#7d8cff', tag: T('Mutu e araciu', 'Quiet job'), pay, who: 'Gaetano',
       line: T('Puaitta sta busta rintra ô quaittiari. Araciu araciu, sienza fari scrusciu: un s’avi a arruspigghiari nuddu.', 'Take this envelope into the quarter. Slowly, no noise: nobody must wake up.'),
       note: T('araciu araciu', 'nice and slow'),
-      where: area || T('quaittiari', 'quarter'),
-      drop: () => { job = null; } };
-  }, 4);
+      where: area || T('quaittiari', 'quarter') } };
+  }
 
   function render(e, remaining) {
     const noise = Math.min(100, Math.round(e.m * 100)), left = Math.max(0, Math.ceil(remaining)), d = Math.round(Math.hypot(car.x - e.x, car.z - e.z) / 10) * 10;
@@ -116,10 +107,14 @@ export default function setup(X) {
     if (e.still >= HOLD) { controller.engine.recordEvent('interact', { interactionId: 'quiet-deliver' }); return false; }
   }
 
-  X.kinds.quiet = {
-    engine: controller.engine, update: controller.update, stop: controller.stop,
-    start(s) {
-      const j = job; job = null; if (!j) { X.endEvent(false); return; }   // no call, no place: nothing to do
+  controller = createInstantTimedJob(X, 'job-quiet', {
+    kind: 'quiet', order: 4, slot, find: findOffer, advance, render, result,
+    events: { 'pd-horn': e => { e.m += HORN; }, 'pd-chaos': e => { e.m += HIT; } },
+    afterResult(reason) {
+      if (reason === 'noise') dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind: 'wall', amt: WAKE_AMT } }));
+    },
+    start(s, j) {
+      if (!j) { X.endEvent(false); return; }   // no call, no place: nothing to do
       s.ox = car.x; s.oz = car.z; s.tx = j.x; s.tz = j.z;
       controller.start({ ...j, m: 0, still: 0, shownN: -1, shownT: -1, shownD: -1 }, {
         titleIt: j.area || T('Quaittiari', 'Quarter'), titleEn: j.area || 'Quarter',
@@ -128,5 +123,5 @@ export default function setup(X) {
       showMissionTarget(X, j.x, j.z); X.guide.to(j.x, j.z); hudO.target.x = j.x; hudO.target.z = j.z;
       hud.toast(T('Araciu araciu', 'Nice and slow'), T('Sutta i trenta all’ura, nianti clacson', 'Under 30 km/h, no horn'));
     },
-  };
+  });
 }

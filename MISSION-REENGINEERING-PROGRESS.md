@@ -1,6 +1,36 @@
 # Mission and event consolidation progress
 
-## Current verified checkpoint
+## Fixed encounters, instant jobs and scene ownership
+
+Five fixed encounters now use the same registration path. Their profiles in `assets/gameplay/mission-objectives.json` bind the existing place, road anchor, bilingual menu description, availability and boundary rules. Rave, Leaf, Horns and Dump cache their route boundaries on first use. Penna retains its 300-second cooldown and three vendor actors. The four land races cache the original track boundary. The Chromium fixture compares all four race boundaries to the original two-pass computation and exercises all five fixed encounter slots, including the opt-in Leaf mission.
+
+Hit and Quiet register their offer and timed controller in a single declaration through `createInstantTimedJob`. A stale dropped offer cannot clear the prepared data of its successor. Penna uses the session lifecycle for the conversation and chase, with terminal cleanup for the brothers walking home. Food, Pub and Leaf share collection mechanics. Passenger boarding and release are shared by Fare and Festino. The separate fare dialogue and tipping rules, Festino procession, Rave cargo damage, road placement, and Pedalo vehicle handling still have distinct implementations. The extension guide includes both a data-only food hunt and a timed job declaration in `docs/missions-director.md`.
+
+The caller update now samples location only when eligibility, spawn cadence or live actors require it. A synthetic benchmark with 60 distant slots, 45 unoffered fare slots, 15 encounters and a 60 Hz update measured 36,600 distance evaluations at baseline and 510 after the change in 600 frames. Nine measured alternating pairs of 100,000 updates after three warmup pairs took median 102.72 ms and 39.45 ms. These are isolated caller-loop timings on this machine. A regression fixture also verifies collision bucket insertion order after removing a mission's walls while other geometry remains in the same cell.
+
+### Catalog and history checks
+
+Git compared 368 tracked asset paths and 1,123 world files to `e672bc2`. Only the mission objective schema differs. A recursive comparison found all baseline schema values and array entries in the same order. The 41 food places, 21 hunt sites, 12 food types, 18 taxi destinations, 23 fixed fares, 4 urgent variants, 11 pubs, 4 land races, 111 baked anchors, 31 route groups and 42 hunt layouts are in the original catalogs. The unchanged dialogue catalog includes 17 stories and three night clients. Across the 347 baseline JavaScript modules in `src`, an AST scan found all 227 distinct bilingual `T(...)` text patterns in the worktree. The scan preserves literal text and substitutes a placeholder for computed expressions. It establishes text coverage, not whether each line plays at the same instant. The five moved menu description pairs were also compared separately.
+
+Vehicle and pedestrian preservation tests confirmed 490 rig configurations, 21 traffic presets, 174 pedestrian variants and 2,910 fallback poses, including matching RGBA for all 2,880 original poses. The two-browser local relay simulator passed offer rejection and acceptance, the recipient's drink effect and offline cleanup in separate Chromium contexts. The actual Rust Worker end-to-end results for the integrated base are recorded in `docs/architecture/INTEGRATION-REPORT.md`.
+
+### Verification and remaining scope
+
+The isolated production build produced 69 chunks. The gameplay-data browser fixture passed against source and production. Chromium completed Olimpo and Pedalo through placement, countdown, checkpoints, finish, return and cleanup. The Hit mission completed at 844×390 and 390×844 in mobile emulation. The two-context local simulator passed on the final relay-enabled build. Architecture gates found zero cycles across 366 runtime modules. The Python suite ran 88 tests with one skip.
+
+The runtime comparison uses the same file boundaries and Acorn counting method on both revisions. Tests, documentation, JSON and generated artifacts are excluded. The baseline is the published integration at `e672bc2`.
+
+| Runtime scope | Files, before / after | Physical lines | SLOC | Source bytes | Functions | Classes | Exports |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mission core | 20 / 20 | 5,562 / 6,282 | 4,790 / 5,472 | 389,353 / 410,163 | 779 / 923 | 1 / 1 | 46 / 62 |
+| Including mission consumers | 29 / 29 | 8,168 / 9,009 | 7,083 / 7,884 | 557,855 / 582,969 | 1,151 / 1,310 | 7 / 7 | 105 / 123 |
+| Including ambient scene owners | 34 / 34 | 9,660 / 10,645 | 8,359 / 9,304 | 686,730 / 716,747 | 1,385 / 1,576 | 8 / 8 | 114 / 133 |
+
+The core grew by 682 SLOC (14.2%) and 20,810 bytes (5.3%). The shared registrations and controller migrations have removed duplicated paths within modules. Overall code and module reduction remains open. Fare dialogue and tips, Festino procession, vehicle handling and encounter-specific graphics still require specialized behavior.
+
+Three alternating Chromium pairs measured the active Hit mission at spawn at 1280×720 and DPR 1. Median p50/p95/p99 frame times were 16.7/33.4/50.0 ms at baseline and 16.7/33.3/50.3 ms after migration. Three seconds per sample and six error-free samples establish short-run behavior only. Physical-device input, prolonged play, repeated reinitialization and full comparative performance testing remain open.
+
+## Verified checkpoint at 9ad4a536
 
 A terminal mission shutdown now runs when the page leaves permanently. A cached page and the ordinary return to menu retain a playable session. The dispatcher stops late job setup, cancels pending event placement, and releases job controllers, registered beacons, map markers, call UI, mission HUD, achievement banners and their subscriptions. The actual production dispatcher passed a Chromium test for both pagehide variants and repeated disposal. Mission lifetime ownership for every static world prop has yet to be verified.
 
@@ -9,9 +39,9 @@ Festino releases its actors, cart, effects and route collision registrations. Ro
 | Scope | Revision | Modules | Physical lines | Token-bearing lines | UTF-8 bytes | Functions | Classes | Exports |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Fixed mission boundary | e672bc2 | 20 | 5,562 | 4,790 | 389,353 | 779 | 1 | 46 |
-| Fixed mission boundary | Current | 20 | 6,161 | 5,351 | 409,036 | 896 | 1 | 65 |
+| Fixed mission boundary | 9ad4a536 | 20 | 6,161 | 5,351 | 409,036 | 896 | 1 | 65 |
 | Expanded runtime | e672bc2 | 29 | 8,168 | 7,083 | 557,855 | 1,151 | 7 | 105 |
-| Expanded runtime | Current | 29 | 8,820 | 7,696 | 579,490 | 1,276 | 7 | 125 |
+| Expanded runtime | 9ad4a536 | 29 | 8,820 | 7,696 | 579,490 | 1,276 | 7 | 125 |
 
 The expanded boundary adds missions-night, friend-stops, call-card, wallet-hud, main, core, food-vendors, achievements and hud. Counts use LF-normalized sources. Acorn counts lines occupied by JavaScript tokens, including multiline literals, function and arrow expressions and declarations, class expressions and declarations, and top-level exports. The table excludes JSON, tests and documentation. No runtime files have been removed. The fixed boundary grew by 599 physical lines, including teardown and gameplay-preservation code. The goal of a net reduction and equivalent performance across all activities remains open.
 

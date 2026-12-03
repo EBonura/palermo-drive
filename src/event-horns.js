@@ -13,7 +13,7 @@ import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
 import { missionDistanceTo, timedRouteCard } from './hud.js';
-import { takeMissionCallers, createRouteEncounter, setMissionPhase, updateMissionResult } from './mission-engine.js';
+import { disposeOwnedMeshTree, takeMissionCallers, createRouteEncounter, setMissionPhase, updateMissionResult } from './mission-engine.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { getStreetLandmarkPackage as getLandmarkPackage } from './landmarks/package-lookup.js';
@@ -51,7 +51,7 @@ function hornsGeo() {
 export function createHornsEvents(X, opts = {}) {
   const { scene, car, pedestrians, T, hud, eur, speed, say, groundAt, vehicle } = X;
   const game = opts.game;
-  let e = null;
+  let e = null, disposed = false;
   const mission = createRouteEncounter({
     id: 'horns-arch', titleIt: 'U Sinnacu a primavera', titleEn: 'The Mayor in Spring',
     arrival: 'cross-arch', action: 'clear-arch', onArrival: crossed, onOutcome: finish,
@@ -133,6 +133,7 @@ export function createHornsEvents(X, opts = {}) {
 
   // ------------------------------------------------------------------ the mission
   function start(slot) {
+    if (disposed) return;
     const R = X.ROUTES.horns[0], G = SNAP['horns:arch'], limit = R[1] / 5 + 90;
     e = { slot, phase: 'give', len: R[1], limit, left: limit, t: 0, cit: takeMissionCallers(slot)[0] ?? -1, pass: null, passT: 0, armed: false, prevS: null, wrongT: 0, resultLeft: 0, pay: 0, kind: '', fx: 0,
       gate: CUTO_PASSAGE ? { x: CUTO_PASSAGE.x, z: CUTO_PASSAGE.z, ux: Math.sin(CUTO_PASSAGE.thIn), uz: Math.cos(CUTO_PASSAGE.thIn) } : { x: G[0], z: G[1], ux: G[2], uz: G[3] }, crowd: [], crowdMade: false, passer: -1, gave: false, laughed: false };
@@ -240,7 +241,7 @@ export function createHornsEvents(X, opts = {}) {
     hud.burst();
   }
   function update(dt) {
-    updateSparks(dt);
+    if (sparks.visible) updateSparks(dt);
     if (!e) { if (rig.visible) rig.visible = false; return; }
     placeHorns(dt); updateE(dt);
   }
@@ -255,5 +256,13 @@ export function createHornsEvents(X, opts = {}) {
   }
   // the leash ended the mission (src/missions.js failEvent): the horns come off at once
   function leashed() { if (e && e.phase !== 'done') { rig_.broken = 1; hornsMesh.visible = false; burst(car.x, groundAt(car.x, car.z) + roofY() + 0.6, car.z, 12, 4); say(randomChoice(HL.fail), X.driverPos, 0.3); } }
-  return { start, update, stop, leashed, active: () => !!e, shown: () => rig.visible && hornsMesh.visible, get state() { return e; } };
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    stop();
+    scene.remove(rig, sparks);
+    disposeOwnedMeshTree(rig);
+    disposeOwnedMeshTree(sparks);
+  }
+  return { start, update, stop, dispose, leashed, active: () => !!e, shown: () => rig.visible && hornsMesh.visible, get state() { return e; } };
 }

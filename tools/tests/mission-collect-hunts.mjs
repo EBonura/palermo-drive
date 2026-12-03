@@ -70,7 +70,7 @@ function scenario(family, intent, language, key) {
   const car = { x: 0, z: 0, th: 0, scrape: 0 };
   let markerId = 0, actorId = 0, rolls = 0, seconds = 0, velocity = 0, controller;
   const beacon = (id, R) => ({ R, beam: { scale: { set: (...args) => record('beaconScale', id, ...args) } },
-    set: (...args) => record('beaconSet', id, ...args), show: on => record('beaconShow', id, on) });
+    set: (...args) => record('beaconSet', id, ...args), show: on => record('beaconShow', id, on), dispose: () => record('beaconDispose', id) });
   const actor = (x, z) => ({ x, y: 1.5, z });
   const X = {
     car, scene, ITEMS: eventPlaces.ITEMS, ROUTES, HUNT,
@@ -132,6 +132,16 @@ function scenario(family, intent, language, key) {
     car.x = subject.x ?? home.x; car.z = subject.z ?? home.z;
     controller.start(subject);
     assert.equal(knockListeners.size, family === 'leaf' ? 1 : 0, `${family} registers only its active knock behavior`);
+    if (intent === 'dispose') {
+      if (family === 'leaf') { tick(4.1); tick(0.1, home); }
+      controller.dispose(); controller.dispose();
+      assert.equal(controller.active(), false, `${family} terminal dispose stops the controller`);
+      assert.equal(knockListeners.size, 0, `${family} terminal dispose removes subscriptions`);
+      assert.equal(scene.children.length, 0, `${family} terminal dispose releases meshes`);
+      assert.equal(activeMarkers.size, 0, `${family} terminal dispose releases markers`);
+      assert.equal(trace.filter(([type]) => type === 'beaconDispose').length, 1, `${family} releases its owned beacon once`);
+      return { trace, frames, rolls };
+    }
     if (family === 'leaf') { tick(4.1); tick(0.1, home); }
     if (family === 'rave') {
       const state = controller.state;
@@ -194,6 +204,8 @@ const cases = [
   ...['full', 'partial', 'empty', 'cancel'].map(intent => ['leaf', intent, intent === 'partial' ? 'it' : 'en']),
 ];
 for (const [family, key] of [['food', 'benny'], ['pub', 'krust'], ['leaf', undefined]]) scenario(family, 'replace', 'en', key);
+for (const [family, key] of [['food', 'benny'], ['pub', 'krust'], ['leaf', undefined]]) scenario(family, 'dispose', 'en', key);
+scenario('rave', 'dispose', 'en');
 for (const intent of ['success', 'deadline', 'broken']) scenario('rave', intent, 'en');
 const result = Object.fromEntries(cases.map(([family, intent, ...args]) => {
   const { trace, frames, rolls } = scenario(family, intent, ...args);

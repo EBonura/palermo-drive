@@ -4,6 +4,7 @@ import lines from '../../assets/missions/lines.json' with { type: 'json' };
 
 const events = new EventTarget();
 globalThis.addEventListener = events.addEventListener.bind(events);
+globalThis.removeEventListener = events.removeEventListener.bind(events);
 globalThis.dispatchEvent = events.dispatchEvent.bind(events);
 
 const three = new URL('../build/node_modules/three/', import.meta.url);
@@ -29,7 +30,10 @@ function makeLife({ activeZone = false, activeSite = -1 } = {}) {
   };
   const canvasContext = new Proxy({ createRadialGradient: () => ({ addColorStop() {} }) }, { get(target, key) { return key in target ? target[key] : () => {}; } });
   globalThis.document = { createElement: () => ({ getContext: () => canvasContext }) };
-  const scene = new THREE.Scene(), walls2d = { addSeg: (...segment) => walls.push(segment) };
+  const scene = new THREE.Scene(), walls2d = {
+    addSeg: segment => walls.push(segment),
+    removeSegments: segments => { for (const segment of segments) walls.splice(walls.indexOf(segment), 1); },
+  };
   const env = {
     scene, car, walls2d, pedestrians,
     proj(lat, lon) {
@@ -76,6 +80,11 @@ function makeLife({ activeZone = false, activeSite = -1 } = {}) {
   assert.equal(state.spawned.length, 1, 'the cooldown remains active just before expiry');
   state.life.update(0.02, true);
   assert.equal(state.spawned.length, 2, 'the caller can return after its cooldown once the lapa has re-armed');
+  state.life.dispose();
+  state.walks.at(-1).done();
+  state.life.update(90, true);
+  assert.deepEqual(state.removed, [1, 2]);
+  assert.equal(state.speech.length, 2, 'an abandoned approach cannot start a conversation');
 }
 
 {
@@ -102,6 +111,15 @@ function makeLife({ activeZone = false, activeSite = -1 } = {}) {
   dispatchEvent(new CustomEvent('pd-horn', { detail: { x: 0, z: 0 } }));
   state.life.update(0.1, true);
   assert.equal(state.sites[0].state, 'rock', 'the disturbance cooldown blocks a new horn event');
+  let releases = 0;
+  for (const texture of new Set(state.sites[0].glass.map(material => material.map))) {
+    texture.addEventListener('dispose', () => releases++);
+  }
+  state.life.dispose();
+  state.life.dispose();
+  assert.equal(releases, 2);
+  assert.equal(state.scene.children.length, 0);
+  assert.equal(state.walls.length, 0);
 }
 
 console.log('Night activity lifecycle checks passed');

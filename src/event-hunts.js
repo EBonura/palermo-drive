@@ -2,7 +2,7 @@
 import { randomChoice } from './rng.js';
 import * as THREE from 'three';
 import { formatClock } from './hud.js';
-import { createMissionCollection, beginMissionResult, setMissionPhase, updateMissionResult } from './mission-engine.js';
+import { createMissionCollection, beginMissionResult, setMissionPhase, updateMissionResult, runMissionCleanup } from './mission-engine.js';
 import { buildCollectible, FOOD_ART } from './item-art.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 import missionLines from '../assets/missions/lines.json' with { type: 'json' };
@@ -40,8 +40,12 @@ export function createHuntItems(X, color) {
   home.beam.scale.set(0.35, 1, 0.35);
   const matrix = new THREE.Matrix4(), rotation = new THREE.Quaternion(), position = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0), scale = new THREE.Vector3(1, 1, 1);
+  const states = new Set();
+  let destroyed = false;
 
   function spawn(state, geometry, coordinates, capacity, countByPlacements = false) {
+    if (destroyed) { geometry.dispose?.(); return; }
+    states.add(state);
     const mesh = state.mesh = new THREE.InstancedMesh(geometry, itemMat, capacity);
     const beams = state.beams = new THREE.InstancedMesh(beamGeo, beamMat, capacity);
     mesh.frustumCulled = beams.frustumCulled = false;
@@ -56,6 +60,7 @@ export function createHuntItems(X, color) {
   }
 
   function updateMatrices({ mesh, beams, items }) {
+    if (destroyed || !mesh || !beams) return;
     for (let i = 0; i < items.length; i++) {
       const { x, y, z, ph, got } = items[i];
       if (got) {
@@ -73,6 +78,7 @@ export function createHuntItems(X, color) {
   }
 
   function update(state, onPickup) {
+    if (destroyed) return;
     for (const it of state.items) {
       if (it.got || !((it.x - car.x) ** 2 + (it.z - car.z) ** 2 < pickupDistanceSquared)) continue;
       it.got = true;
@@ -103,19 +109,39 @@ export function createHuntItems(X, color) {
   }
 
   function dispose(state) {
-    clearMarkers(state.items);
+    if (!state || !states.delete(state)) return;
     const { mesh, beams } = state;
     state.mesh = state.beams = null;
-    if (mesh) { scene.remove(mesh, beams); mesh.geometry.dispose(); mesh.dispose?.(); beams?.dispose?.(); }
+    const cleanup = (state.items ?? []).flatMap(item => {
+      const marker = item.marker; item.marker = null;
+      return marker ? [() => X.dropMarker(marker)] : [];
+    });
+    if (mesh) cleanup.push(
+      () => scene.remove(mesh, beams),
+      () => mesh.geometry.dispose(),
+      () => mesh.dispose?.(),
+      () => beams?.dispose?.(),
+    );
+    runMissionCleanup(cleanup);
+  }
+
+  function destroy() {
+    if (destroyed) return;
+    destroyed = true;
+    const cleanup = [...states].map(state => () => dispose(state));
+    cleanup.push(() => home.dispose?.(), () => beamGeo.dispose(), () => beamMat.dispose(), () => itemMat.dispose());
+    runMissionCleanup(cleanup);
   }
 
   function showReturn(state, x, z) {
+    if (destroyed) return;
     home.set(x, z);
     home.show(true);
     state.homeMarker = X.addMarker(x, z, '#6bbf59', 8, 'target');
   }
 
   function hideReturn(state, alwaysDrop = false) {
+    if (destroyed) return;
     home.show(false);
     if (state.homeMarker || alwaysDrop) X.dropMarker(state.homeMarker);
     state.homeMarker = null;
@@ -125,13 +151,14 @@ export function createHuntItems(X, color) {
     return Math.hypot(car.x - x, car.z - z) < home.R && speed() < handoffSpeed;
   }
 
-  return { spawn, updateMatrices, update, aimAtNext, clearMarkers, dispose, showReturn, hideReturn, canHandOff };
+  return { spawn, updateMatrices, update, aimAtNext, clearMarkers, dispose, destroy, showReturn, hideReturn, canHandOff };
 }
 
 function createReturnHunt(X, isPub) {
   const { T, hud, eur, say, groundAt } = X;
   const pickups = createHuntItems(X, isPub ? '#ffb02e' : '#ffd24a');
   let e = null;
+  let destroyed = false;
   const collection = createMissionCollection();
   const iname = it => T(it.it, it.en);
   const tookItem = () => {
@@ -150,6 +177,7 @@ function createReturnHunt(X, isPub) {
   }
 
   function start(subject) {
+    if (destroyed) return;
     if (e) { if (e.phase === 'hunt') X.seek(null); stop(); }
     collection.stop();
     if (isPub) {
@@ -214,7 +242,7 @@ function createReturnHunt(X, isPub) {
   }
 
   function update(dt) {
-    if (!e) return;
+    if (destroyed || !e) return;
     e.t += dt;
     const slot = isPub ? e.venue.slot : e.slot, who = isPub ? e.venue.def.name : slot.who;
     if (e.phase === 'hunt') {
@@ -245,7 +273,13 @@ function createReturnHunt(X, isPub) {
     e = null;
   }
 
-  const methods = { start, update, stop, active: () => !!e };
+  function dispose() {
+    if (destroyed) return;
+    destroyed = true;
+    runMissionCleanup([stop, () => pickups.destroy()]);
+  }
+
+  const methods = { start, update, stop, dispose, active: () => !!e };
   return isPub ? { ...methods, get state() { return e; } }
     : { ...methods, get got() { return e ? e.got : 0; }, get items() { return e ? e.items : []; }, get state() { return e; } };
 }

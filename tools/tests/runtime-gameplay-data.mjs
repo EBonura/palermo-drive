@@ -30,7 +30,8 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: true,
 try {
   for (const mode of modes) {
     assert.ok(['source', 'production'].includes(mode), 'expected source or production');
-    const serving = mode === 'source' && sourceUrl ? null : await startServer(path.resolve(mode === 'source' ? '.' : 'dist'), cdnRoot);
+    const root = mode === 'source' ? '.' : process.env.PD_TEST_BUILD_DIR || 'dist';
+    const serving = mode === 'source' && sourceUrl ? null : await startServer(path.resolve(root), cdnRoot);
     const base = serving ? new URL('http://127.0.0.1:' + serving.port) : new URL(sourceUrl);
     let page;
     const errors = [], failedResponses = [], dataResponses = [];
@@ -279,6 +280,9 @@ try {
       }
       const shutdown = await page.evaluate(async () => {
         const { api, X } = window.__missions;
+        const shutdownErrors = [];
+        const recordError = event => shutdownErrors.push(event.message);
+        addEventListener('error', recordError);
         await api.preloadJobs();
         const beacon = X.makeBeacon('#ffffff', 8);
         const disposed = [];
@@ -294,10 +298,12 @@ try {
         const released = !card.isConnected && !beacon.group.parent && !hud.isConnected && !secret.isConnected;
         api.dispose();
         api.update(0.1);
+        removeEventListener('error', recordError);
         return { reusable, released,
-          disposed, stopped: time === api.state.t, debugReleased: !window.__missions };
+          disposed, stopped: time === api.state.t, debugReleased: !window.__missions, shutdownErrors };
       });
-      assert.deepEqual(shutdown, { reusable: true, released: true, disposed: ['geometry', 'material'], stopped: true, debugReleased: true });
+      assert.deepEqual(shutdown, { reusable: true, released: true, disposed: ['geometry', 'material'], stopped: true, debugReleased: true, shutdownErrors: [] });
+      assert.deepEqual(errors, []);
       console.log(mode, JSON.stringify(state), dataResponses.length, 'gameplay JSON files requested');
     } catch (error) {
       console.error(mode, JSON.stringify({ errors, failedResponses, dataResponses }));

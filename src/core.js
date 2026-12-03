@@ -54,16 +54,13 @@ export class SegmentBuckets {
       }
   }
   removeSegments(segments, keys) {
+    const removed = segments instanceof Set ? segments : new Set(segments);
     for (const key of keys) {
       const bucket = this.m.get(key);
       if (!bucket) continue;
-      for (const segment of segments) {
-        let index;
-        while ((index = bucket.indexOf(segment)) >= 0) {
-          bucket[index] = bucket[bucket.length - 1];
-          bucket.pop();
-        }
-      }
+      let kept = 0;
+      for (const segment of bucket) if (!removed.has(segment)) bucket[kept++] = segment;
+      bucket.length = kept;
       if (!bucket.length) this.m.delete(key);
     }
   }

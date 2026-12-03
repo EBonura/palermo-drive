@@ -33,7 +33,7 @@ const { count: LEAF_COUNT, huntSeconds: HUNT_TIME, handoffSeconds: HAND_TIME } =
 
 export function createRaveEvents(X, rave) {
   const { scene, car, pedestrians, T, hud, eur, speed, say, groundAt, seatPos, seatFn } = X;
-  let e = null, pedHit = false, collectionStarted = false;
+  let e = null, pedHit = false, collectionStarted = false, disposed = false;
   const missionEngine = createMissionEngine({
     onOutcome({ ok, reason }) {
       if (e?.kind === 'rave' && e.phase === 'drive') finishRave(ok, reason === 'broken' ? 'broken' : 'late');
@@ -256,8 +256,8 @@ export function createRaveEvents(X, rave) {
   }
 
   const finish = (ok, why) => e.kind === 'rave' ? finishRave(ok, why) : finishLeaf(ok, why);
-  function start(slot) { if (e) { if (e.phase === 'hunt') X.seek(null); stop(); } if (slot.kind === 'rave') startRave(slot); else startLeaf(slot); }
-  function update(dt) { if (!e) return; e.t += dt; if (e.kind === 'rave') updateRave(dt); else updateLeaf(dt); }
+  function start(slot) { if (disposed) return; if (e) { if (e.phase === 'hunt') X.seek(null); stop(); } if (slot.kind === 'rave') startRave(slot); else startLeaf(slot); }
+  function update(dt) { if (disposed || !e) return; e.t += dt; if (e.kind === 'rave') updateRave(dt); else updateLeaf(dt); }
   function stop() {
     missionEngine.cancel('stopped');
     clearPedKnocks();
@@ -272,7 +272,13 @@ export function createRaveEvents(X, rave) {
     pickups.hideReturn(e);
     stopMissionRoute(X); e = null;
   }
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    stop();
+    pickups.destroy();
+  }
   // the leash ended the mission (src/missions.js failEvent): the friend gets out and complains
   function leashed() { if (e && e.kind === 'leaf' && e.fr && e.fr.seated) { friendOff(false); fsay('fail', 0.8); } }
-  return { start, update, stop, leashed, active: () => !!e, get state() { return e; } };
+  return { start, update, stop, dispose, leashed, active: () => !!e, get state() { return e; } };
 }

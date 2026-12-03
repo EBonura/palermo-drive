@@ -13,15 +13,13 @@
 // createPennaEvents(X) -> { start(slot), update(dt), tick(dt), stop(), active(), state }   tick(dt) runs every frame, event or not (the brothers going home)
 import { randomBetween, randomChoice } from './rng.js';
 import { clamp } from './math.js';
-import { takeMissionCallers, beginMissionResult, createMissionEngine, createMissionObjectives, setMissionPhase, updateMissionResult } from './mission-engine.js';
+import { MISSION_OBJECTIVE_SCHEMA, takeMissionCallers, beginMissionResult, createMissionObjectives, createMissionSession, setMissionPhase, updateMissionResult } from './mission-engine.js';
 import { garage } from './vehicles/garage.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 
 const { PENNA_LINES: PL } = missionLinesData;
 
-export const PENNA_TITLE = 'Fratelli La Penna';
-export const PENNA_LOOKS = ['vendor', 'vendor', 'vendor'];   // three of a kind, so they read as brothers: the crowd's generic street seller (assets/peds/sprites.js, white shirt, red apron); the first one stops the lapa
-export const PENNA_COOL = 300;                                 // seconds before they are back on the kerb after any ending (src/missions.js endEvent reads slot.cool)
+const { title: PENNA_TITLE, callerLooks: PENNA_LOOKS } = MISSION_OBJECTIVE_SCHEMA.encounterProfiles.penna;
 const PRICE = 150, CAUGHT_PRICE = PRICE;                       // euro for one pen, and what being caught costs
 const STOP_T = 1.2, ASK_T = 3.4, CHOICE_T = 7, ASK_AT = 3.6, ASK_SIDE = 1.2;   // seconds: "stop!", the ask (the lapa is held until ASK_T), then the time to answer; where he asks: metres in front of the lapa and to its road side
 const REFUSE_V = 3, REFUSE_D = 4;                              // m/s and metres: driving off
@@ -34,8 +32,8 @@ const priced = l => [l[0].replace('{price}', PRICE), l[1].replace('{price}', PRI
 
 export function createPennaEvents(X) {
   const { car, pedestrians, vehicle, T, hud, eur, speed, say } = X;
-  let e = null, held = false;
-  const mission = createMissionEngine({
+  let e = null, held = false, disposed = false;
+  const missionSession = createMissionSession({
     onObjectiveComplete({ objective }) {
       if (objective.id === 'penna-stop' && e?.phase === 'stop') {
         e.phase = 'ask'; X.setPhase('ask');
@@ -52,6 +50,7 @@ export function createPennaEvents(X) {
       }
     },
   });
+  const mission = missionSession.engine;
   const home = [];   // brothers walking back to the kerb after an ending: { id, slot }
   const hold = on => { if (on !== held) { held = on; vehicle.holdSim?.(on); } if (on) { car.vx = car.vz = car.vf = 0; if ('w' in car) car.w = 0; } };   // on the spot: no speed left on the gauge either (as the police's busted hold)
   const wallet = () => { const c = garage.cash; return { t: T('Purtafogghiu ', 'Wallet ') + eur(c), neg: c < 0 }; };
@@ -63,6 +62,7 @@ export function createPennaEvents(X) {
   };
 
   function start(slot) {
+    if (disposed) return;
     const ids = takeMissionCallers(slot);
     for (let k = ids.length; k < PENNA_LOOKS.length; k++) { const id = pedestrians.spawnScripted(PENNA_LOOKS[k], car.x + randomBetween(-3, 3), car.z + randomBetween(-3, 3)); if (id >= 0) ids.push(id); }
     const ks = slot.kerb ? Math.sign((slot.kerb.x - car.x) * side()[0] + (slot.kerb.z - car.z) * side()[1]) || 1 : 1;   // which side of the lapa the pavement is on
@@ -76,18 +76,16 @@ export function createPennaEvents(X) {
     e.bros.forEach((b, k) => { const [x, z] = at(spot[k % 3], ks); pedestrians.walkTo(b.id, x, z, k ? 4.5 : 7); });
     e.spot = at;
     X.calls.hideBeacon(); X.setPhase('stop');
-    mission.registerMission({ id: 'penna-conversation', titleIt: PENNA_TITLE, titleEn: PENNA_TITLE, objectives: createMissionObjectives('penna-conversation', [
+    missionSession.start(e, { id: 'penna-conversation', titleIt: PENNA_TITLE, titleEn: PENNA_TITLE, objectives: createMissionObjectives('penna-conversation', [
       { timeLimit: STOP_T }, { timeLimit: ASK_T - STOP_T }, { timeLimit: CHOICE_T },
     ]) });
-    mission.start('penna-conversation');
     if (e.bros[0]) say(randomChoice(PL.stop), X.charHead(e.bros[0].id), 0.1);
     hud.toast(T('Ti fiaimmaru!', 'They stopped you!'), PENNA_TITLE, true);
   }
 
   function refuse() {
     e.t = 0; e.chaseT = 0; setMissionPhase(X, e, 'chase');
-    mission.registerMission({ id: 'penna-chase', titleIt: PENNA_TITLE, titleEn: PENNA_TITLE, timeLimit: CHASE_T, objectives: createMissionObjectives('penna-chase') });
-    mission.start('penna-chase');
+    missionSession.start(e, { id: 'penna-chase', titleIt: PENNA_TITLE, titleEn: PENNA_TITLE, timeLimit: CHASE_T, objectives: createMissionObjectives('penna-chase') });
     hold(false);
     if (e.bros[0]) { const [x, z] = e.spot([ASK_AT, -2.8], e.ks); pedestrians.walkTo(e.bros[0].id, x, z, 7); }   // the one in front jumps out of the way
     e.crumbs = [{ x: e.at.x, z: e.at.z }];
@@ -162,7 +160,7 @@ export function createPennaEvents(X) {
   }
 
   function update(dt) {
-    if (!e) return;
+    if (disposed || !e) return;
     e.t += dt;
     const sp = speed();
     if (e.phase === 'stop' || e.phase === 'ask') {
@@ -211,6 +209,7 @@ export function createPennaEvents(X) {
 
   // every frame: brothers left after an ending walk back to their kerb and go once the lapa is far
   function tick() {
+    if (disposed) return;
     for (let k = home.length - 1; k >= 0; k--) {
       const h = home[k], i = pedestrians.info(h.id);
       if (!i || Math.hypot(i.x - car.x, i.z - car.z) > HOME_R || Math.hypot(h.slot.x - car.x, h.slot.z - car.z) > HOME_R * 1.5 || X.now() >= h.slot.coolUntil) { pedestrians.remove(h.id); home.splice(k, 1); }
@@ -219,12 +218,22 @@ export function createPennaEvents(X) {
 
   function stop() {
     if (!e) return;
-    mission.cancel('stopped');
+    missionSession.stop('stopped');
     hold(false);
     const s = e.slot, kb = s.kerb || { x: s.x, z: s.z };
     for (const b of e.bros) { if (!pedestrians.info(b.id)) continue; pedestrians.walkTo(b.id, kb.x + s.dx * (b.k - 1) * 1.5, kb.z + s.dz * (b.k - 1) * 1.5, 1.3); home.push({ id: b.id, slot: s }); }
     e = null;
   }
 
-  return { start, update, tick, stop, active: () => !!e, get state() { return e; } };
+  function dispose() {
+    if (disposed) return false;
+    disposed = true;
+    stop();
+    mission.dispose();
+    for (const { id } of home) pedestrians.remove(id);
+    home.length = 0;
+    return true;
+  }
+
+  return { start, update, tick, stop, dispose, active: () => !!e, get state() { return e; } };
 }
