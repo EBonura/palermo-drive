@@ -1178,7 +1178,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 - Un triplo! Panella, crocchè e muddica: u cuntu u fai doppu.  
   _A triplo! Panelle, croquette and breadcrumbs: do the maths afterwards._
-- Cu veni ri ’u Tour ra Morti mancia ccà ô secunnu pizzuddu.  
+- Cu veni ri u Tour ra Morti mancia ccà ô secunnu pizzuddu.  
   _Whoever comes on the Tour of Death eats here at the second leg._
 
 ### stop 2: the seller when you eat
@@ -1252,8 +1252,8 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
   _Total_
 - Zio Fabrì: “Bravu, picciuttieddu. A to età iu u facia ântra tri uri.”  
   _Zio Fabrì: “Well done, lad. At your age I did it in three hours.”_
-- Tour ancora ’n corsu…  
-  _The Tour is not done…_
+- Tiempu scadutu!  
+  _Time is up!_
 - Tappi  
   _Stops_
 - Nianti picciuli, ritenta  

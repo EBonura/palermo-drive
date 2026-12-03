@@ -658,7 +658,7 @@ export const TOUR = {
   card: {
     time: ['Tiempu', 'Time'], base: ['Tour finutu', 'Tour done'], bonus: ['Bonus pû tiempu', 'Time bonus'], total: ['Tutali', 'Total'],
     zio: ['Zio Fabrì: “Bravu, picciuttieddu. A to età iu u facia ântra tri uri.”', 'Zio Fabrì: “Well done, lad. At your age I did it in three hours.”'],
-    failTitle: ['Tour ancora ’n corsu…', 'The Tour is not done…'], stops: ['Tappi', 'Stops'], noPay: ['Nianti picciuli, ritenta', 'No pay, try again'],
+    failTitle: ['Tiempu scadutu!', 'Time is up!'], stops: ['Tappi', 'Stops'], noPay: ['Nianti picciuli, ritenta', 'No pay, try again'],
     zioFail: ['Zio Fabrì: “Ti l’avia dittu. A to età…”', 'Zio Fabrì: “I told you so. At your age…”'],
   },
 };
