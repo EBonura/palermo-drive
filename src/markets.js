@@ -235,10 +235,8 @@ export function createMarkets(env) {
   };
 
   let peds = null, tick = 0, t = 0, open = true, hour = 12;
-  function vendors(mk, cx, cz) {
+  function vendors(mk, cx, cz, activeCount) {
     const S = mk.S, near = [], active = mk.vendorSlots;
-    let activeCount = 0;
-    for (const market of markets) activeCount += market.vendorSlots.length;
     for (let j = 0; j < active.length;) {
       const i = active[j], s = S[i];
       if (!open || Math.hypot(s[0] - cx, s[1] - cz) > FAR_V) { peds.remove(mk.ids[i]); mk.ids[i] = -1; active.splice(j, 1); activeCount--; }
@@ -255,6 +253,7 @@ export function createMarkets(env) {
       peds.face(id, s[0] + Math.sin(r) * 3, s[1] + Math.cos(r) * 3); mk.ids[i] = id; active.push(i); activeCount++;
     }
     active.sort((a, b) => a - b);
+    return activeCount;
   }
   function update(dt) {
     t += dt; tick += dt; if (tick < 0.5) return; tick = 0;
@@ -262,14 +261,15 @@ export function createMarkets(env) {
     if (peds && peds.night) { const nt = peds.night(); hour = nt.hour; open = hour > 6.5 && hour < 20.5; }
     const lit = open ? Math.min(1, NIGHT.win.value * 3) : 0;
     bulbMat.emissiveIntensity = 0.15 + 3.2 * lit;
-    let any = false;
+    let any = false, activeCount = 0;
+    if (peds) for (const mk of markets) activeCount += mk.vendorSlots.length;
     for (const mk of markets) {
       const d = Math.hypot(mk.M.cx - cx, mk.M.cz - cz), near = !off && open && d < mk.M.r + SEE;
       if (near && !mk.on) { place(mk); mk.t0 = t; mk.again = false; }
       else if (near && !mk.again && t - mk.t0 > 4) { place(mk); mk.again = true; }   // once more after the ground tiles around have had a moment
       if (near !== mk.on) { for (const im of mk.meshes) im.visible = near; mk.on = near; wake(mk, near); }
       if (near) any = true;
-      if (peds && (near || mk.ids.some(v => v >= 0))) vendors(mk, cx, cz);
+      if (peds && (near || mk.ids.some(v => v >= 0))) activeCount = vendors(mk, cx, cz, activeCount);
     }
     for (const im of wreckMeshes) im.visible = any;
   }

@@ -347,3 +347,10 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Verification**: `buildings-geometry-golden.mjs` passed for historic-centre and peripheral styles with existing hashes; `building-engine.mjs` passed (5 profiles); `architecture-gates.mjs` verified 364 runtime modules and 0 cycles; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,734.9 KB raw / ~37,736.8 KB gzip.
 - **Limits**: no performance claim; the change consolidates math and keeps output exact on the existing geometry fixtures.
 - **Status**: **VERIFIED OFFLINE**; fixture coverage includes historic-centre and peripheral building styles.
+
+## Continuous Architecture Reengineering — Checkpoint 41
+
+- **Area**: market vendor lifecycle in `src/markets.js`. The active vendor-slot total is now counted once per market update and passed through each market's spawn/despawn pass, instead of rescanning every market from every `vendors()` call. The count is incremented/decremented in the same mutation order as before, preserving the global cap.
+- **Complexity**: for M markets and P markets that run vendor processing, active-slot aggregation changes from O(P × M) scans to O(M + P) per 0.5-second update. No FPS or wall-clock gain is claimed.
+- **Verification**: `market-stalls.mjs` preserved all five stall geometry fingerprints, global 36-vendor cap, exact nearest-first spawn order, despawn and respawn behavior. `market-and-garden-assets.mjs` passed all nine legacy geometry/material/collider checks. `architecture-gates.mjs` verified 364 runtime modules and 0 cycles; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,734.9 KB raw / ~37,736.8 KB gzip.
+- **Status**: **VERIFIED OFFLINE**; deterministic geometry and vendor lifecycle traces remain unchanged.
