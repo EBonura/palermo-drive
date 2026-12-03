@@ -356,6 +356,35 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
   const { default: setupQuiet } = await import('../../src/job-quiet.js');
   const { default: setupDelivery, DELIVERY_SHOPS } = await import('../../src/job-delivery.js');
   const { default: setupWanderer } = await import('../../src/job-wanderer.js');
+  const { createFares } = await import('../../src/event-fares.js');
+
+  {
+    const listeners = new Set(), phases = [], results = [], actors = new Map([[7, { x: 1, y: 0, z: -1 }]]);
+    const car = { x: 0, z: 0, th: 0, scrape: 0, drift: 0, tip: 0, vx: 0, vz: 0 };
+    const pedestrians = {
+      onKnock(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+      info: id => actors.get(id), attachTo() {}, detach() {}, walkTo() {}, remove() {},
+    };
+    const fares = createFares({
+      car, pedestrians, T: (_it, en) => en, hud: { toast() {}, set() {}, result: html => results.push(html), burst() {} },
+      eur: String, speed: () => 0, say() {}, driverPos: () => ({}), seatPos: () => ({}), seatFn: () => () => ({}), toast() {},
+      isNight: () => false, ROUTES: {}, destInfo: () => ({ name: 'Test destination', x: 30, z: 30, vx: 31, vz: 31 }),
+      setPhase: phase => phases.push(phase), URGENT_TIGHT: {}, URGENT_DEF: {}, earned: () => 0, addFare() {}, endEvent() {}, aim() {},
+      calls: { hideBeacon() {} }, guide: { path() {}, to() {}, off() {} }, destBeacon: { R: 8, set() {}, show() {} }, addMarker: () => 1, dropMarker() {},
+    });
+    const makeSlot = () => ({ id: 'fare:test', kind: 'fare', sub: 'taxi', key: 'fare:test', x: 0, z: 0, callers: [7], quoted: ['destination', 100, null] });
+    fares.start(makeSlot());
+    assert.equal(listeners.size, 1, 'fare subscribes to pedestrian knocks only while active');
+    fares.update(0.2); fares.update(0.2);
+    assert.equal(fares.state.phase, 'ride');
+    listeners.values().next().value();
+    fares.drowned();
+    assert.equal(listeners.size, 0, 'fare outcome removes its temporary knock listener');
+    fares.stop();
+    assert.equal(listeners.size, 0, 'fare cleanup leaves no knock listeners');
+    assert.ok(results.length > 0);
+    assert.ok(phases.includes('ride'));
+  }
 
   const createMockX = () => {
     const fares = [];
@@ -630,9 +659,10 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
     X.guide = { to() {}, off() {} };
     const pedPos = { x: 1, z: -1 };
     let pedPresent = true;
+    const knockListeners = new Set();
     X.pedestrians = {
       near: () => 20,
-      onKnock() {},
+      onKnock(fn) { knockListeners.add(fn); return () => knockListeners.delete(fn); },
       face() {},
       walkTo(_id, x, z) { pedPos.x = x; pedPos.z = z; },
       attachTo() {},
@@ -658,6 +688,7 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
 
     // Start -> objective 0: pickup-wanderer
     wanderer.start();
+    assert.equal(knockListeners.size, 1, 'wanderer listens for knocks only while the job is active');
     assert.equal(wanderer.engine.getState(), 'active');
     assert.equal(wanderer.engine.getActiveMission().currentObjectiveIndex, 0);
     assert.equal(wanderer.engine.getActiveMission().currentObjective.id, 'pickup-wanderer');
@@ -710,6 +741,7 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
     const expectedBonus = Math.round(expectedBase * 0.4 * Math.max(0, 1 - expectedBumps / 5) * 2) / 2;
     wanderer.update(0.1);
     assert.equal(wanderer.engine.getState(), 'completed');
+    assert.equal(knockListeners.size, 0, 'successful completion removes the knock listener');
     assert.equal(wanderer.state().phase, 'drop');
     assert.equal(gaveWalkHome, true);
     assert.deepEqual(X.fares, [expectedBase + expectedBonus]);
@@ -727,6 +759,7 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
     pedPos.x = 1;
     pedPos.z = -1;
     wanderer.start();
+    assert.equal(knockListeners.size, 1);
     wanderer.update(0.4); // goto -> board
     wanderer.update(0.1); // board -> ride
     assert.equal(wanderer.state().phase, 'ride');
@@ -734,6 +767,7 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
     const endsBefore = X.ends.length;
     dispatchEvent(new CustomEvent('pd-drowned', {}));
     assert.equal(wanderer.engine.getState(), 'failed');
+    assert.equal(knockListeners.size, 0, 'failure removes the knock listener');
     assert.equal(X.ends.length, endsBefore + 1);
     assert.equal(X.ends.at(-1), false);
     assert.deepEqual(X.fares, [expectedBase + expectedBonus], 'Drowning must not grant reward');
@@ -741,9 +775,11 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
 
     // Cancel on stop()
     wanderer.start();
+    assert.equal(knockListeners.size, 1);
     assert.equal(wanderer.engine.getState(), 'active');
     wanderer.stop();
     assert.equal(wanderer.engine.getState(), 'cancelled');
+    assert.equal(knockListeners.size, 0, 'cancellation removes the knock listener');
     assert.deepEqual(X.fares, [expectedBase + expectedBonus]);
   }
 }

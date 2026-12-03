@@ -32,6 +32,7 @@ function fingerprints(scene) {
 
 function scenario(family, intent, language, key) {
   const trace = [], frames = [], activeMarkers = new Set(), actors = new Map(), scene = new Scene();
+  const knockListeners = new Set();
   const record = (event, ...args) => trace.push(structuredClone([event, ...args]));
   const car = { x: 0, z: 0, th: 0, scrape: 0 };
   let markerId = 0, actorId = 0, rolls = 0, seconds = 0, velocity = 0, controller;
@@ -51,6 +52,7 @@ function scenario(family, intent, language, key) {
     pubs: { cheer: venue => record('cheer', venue.def.id) },
     pedestrians: {
       info: id => actors.get(id), spawnScripted(kind, x, z) { const id = ++actorId; actors.set(id, actor(x, z)); record('spawn', kind, id, x, z); return id; },
+      onKnock(fn) { knockListeners.add(fn); return () => knockListeners.delete(fn); },
       attachTo: (id, seat, options) => record('attach', id, seat(), options), detach: id => record('detach', id),
       walkTo: (...args) => record('walkTo', ...args), face: (...args) => record('face', ...args), setBounce: (...args) => record('bounce', ...args),
       remove: id => { actors.delete(id); record('removeActor', id); },
@@ -96,6 +98,7 @@ function scenario(family, intent, language, key) {
     }
     car.x = subject.x ?? home.x; car.z = subject.z ?? home.z;
     controller.start(subject);
+    assert.equal(knockListeners.size, family === 'leaf' ? 1 : 0, `${family} registers only its active knock behavior`);
     if (family === 'leaf') { tick(4.1); tick(0.1, home); }
     if (intent === 'cancel') {
       tick(0.1);
@@ -114,6 +117,7 @@ function scenario(family, intent, language, key) {
       tick(6.0);
     }
     assert.equal(controller.active(), false, `${family} ${intent} inactive after cleanup`);
+    assert.equal(knockListeners.size, 0, `${family} ${intent} removed temporary knock listeners`);
     assert.equal(scene.children.length, 0, `${family} ${intent} released meshes`);
     assert.equal(activeMarkers.size, 0, `${family} ${intent} released markers`);
     return { trace, frames, rolls };

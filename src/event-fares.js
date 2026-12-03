@@ -19,8 +19,9 @@ const fmtTpl = (tpl, d) => tpl.replace('{place}', d.name).replace('{food_en}', d
 
 export function createFares(X) {
   const { car, pedestrians, T, hud, eur, speed, say, driverPos, seatPos, seatFn, toast } = X;
-  let f = null, lastDest = null, pedHits = 0, prevScrape = 0, prevSpeed = 0, clockT = 0;
-  if (pedestrians.onKnock) pedestrians.onKnock(() => { pedHits++; });
+  let f = null, lastDest = null, pedHits = 0, prevScrape = 0, prevSpeed = 0, clockT = 0, removePedKnock = null;
+  const clearPedKnock = () => { removePedKnock?.(); removePedKnock = null; };
+  const watchPedKnocks = () => { clearPedKnock(); pedHits = 0; removePedKnock = pedestrians.onKnock?.(() => { pedHits++; }) || null; };
   const natPick = () => { let r = Math.random() * NATIONS.reduce((a, n) => a + n[1], 0); for (const [k, w] of NATIONS) if ((r -= w) <= 0) return k; return 'en'; };
   const tline = (key, delay = 0) => {
     if (!f) return;
@@ -59,6 +60,7 @@ export function createFares(X) {
     const pts = flat;
     f = { slot, sub, urgent, friend: slot.friend || null, nat: natPick(), pulleNight: sub === 'pulle' && night, cl: slot.nc ? NIGHT_CLIENTS[slot.nc] : sub === 'pulle' && night ? favoritaFor(slot.id) : null, story: slot.kind === 'fare' && !slot.friend ? STORIES[slot.id.slice(5)] || null : null, storyN: 0, dest, len, pts, chars: slot.callers.slice().map((id, i) => ({ id, seated: false, slot: i, next: 0 })), phase: 'board', doorT: 0,
       base: 0, tips: 0, limit: 0, left: 0, ev: {}, wantsStig: sub === 'tourist' && Math.random() < 0.45, stigDone: false, sniffed: false, lateSaid: false, glam: null, discretion: 0, seqN: 0, said: {} };
+    watchPedKnocks();
     slot.callers = [];
     // a second tourist sometimes
     if (sub === 'tourist' && f.chars.length === 1 && Math.random() < 0.4) {
@@ -159,6 +161,7 @@ export function createFares(X) {
   }
 
   function finish(ok) {
+    clearPedKnock();
     f.phase = 'drop'; f.dropT = ok ? 5.5 : 4; X.setPhase('drop');
     X.destBeacon.show(false); X.dropMarker(X.destMarker); X.destMarker = null; X.guide.off();
     const d = f.dest, dx = d.vx - d.x, dz = d.vz - d.z, dl = Math.hypot(dx, dz) || 1, step = ok ? Math.min(dl, 7) : 9;
@@ -216,6 +219,7 @@ export function createFares(X) {
   }
 
   function stop(why) {
+    clearPedKnock();
     if (!f) return;
     for (const c of f.chars) { pedestrians.detach(c.id); pedestrians.remove(c.id); }
     if (f.glam) for (const g of f.glam) pedestrians.remove(g.id);
