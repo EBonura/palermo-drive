@@ -650,6 +650,7 @@ function build(env) {
       case 'dump': return ['Acchiana â discarica ri Bellolampo e ieccati nta vasca cû lapa.', 'Climb up to the Bellolampo landfill and throw the lapa and yourself into the cell.'];
       case 'horns': return ['Mittiti i cuainna e passa sutta l’Arcu ri Cutò.', 'Put on the horns and drive under the Arch of Cutò.'];
       case 'penna': return ['Passa ravanti ô Teatru Massimu. Si ti fiaimmanu, o paghi a pinna o scappi.', 'Drive past the Teatro Massimo. If they stop you, pay for the pen or get away.'];   // DRAFT
+      case 'tour': return ['Mancia a mafalda, u triplo e a brioscia cu gelato prima ca finisci u tiempu.', 'Eat the mafalda, the triplo and the brioche with gelato before the time is up.'];   // DRAFT
       case 'race': return ['Fermati ccà e curri cu nuavutri: i primi tri vincinu i picciuli.', 'Stop here and race: the first three win a prize.'];   // DRAFT; the first half is the line the racers shout
       case 'urgent': { const u = URGENT.find(x => 'urgent:' + x.id === id), d = u ? destName(u.to) : ''; return d ? ['Curri! Puaitta u passiggeri a ' + d + ' e un fari taiddu.', 'Hurry! Take the passenger to ' + d + ' and do not be late.'] : null; }   // DRAFT
       case 'fare': {

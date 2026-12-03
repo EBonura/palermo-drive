@@ -7,6 +7,7 @@ const MODULES = [
   () => import('./job-roadworks.js'),   // streets closed for works
   () => import('./job-pedalo.js'),      // the pedalò of Mondello
   () => import('./job-festino.js'),     // the Festino di Santa Rosalia
+  () => import('./job-tour.js'),        // the Tour della Morte: three food stops for zio Fabri
   () => import('./job-wanderer.js'),    // the Sicilian Wanderer: a drive for his video, and back to do it again
 ];
 export function loadJobs(X) {

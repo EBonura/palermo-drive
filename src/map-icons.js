@@ -19,10 +19,10 @@
 const INK = '#0b0709';
 export const ICON_COLOR = {
   fare: '#ffc83d', urgent: '#ff4a3a', food: '#ff8a3d', pub: '#ffb02e', race: '#fdfdfd', rave: '#b16bff', leaf: '#7ad65a', horns: '#ffb02e', dump: '#8a6a3a', penna: '#3a8dde', carro: '#f5d77a',
-  granita: '#59c9e8', grill: '#ff7a1a', manci: '#ff5a36', shrine: '#f5d77a', friend: '#ff9ec4', arrotino: '#c9d3da',
+  granita: '#59c9e8', grill: '#ff7a1a', manci: '#ff5a36', shrine: '#f5d77a', friend: '#ff9ec4', arrotino: '#c9d3da', tour: '#e2573d',
   pickup: '#ffd24a', target: '#e8559a', suca: '#ff4fd8', player: '#00e1ff', tape: '#ffb347',
 };
-const SQUARE = new Set(['food', 'pub', 'granita', 'grill', 'manci']);
+const SQUARE = new Set(['food', 'pub', 'granita', 'grill', 'manci', 'tour']);
 
 function rrect(g, x, y, w, h, r) { if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
 
@@ -43,6 +43,7 @@ function glyph(g, kind) {
     case 'granita': g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -1.6, 4.8, Math.PI, 0); g.closePath(); g.fill(); g.fillStyle = INK; g.beginPath(); g.moveTo(-5, -0.6); g.lineTo(5, -0.6); g.lineTo(2.8, 7); g.lineTo(-2.8, 7); g.closePath(); g.fill(); break;   // a cup with its heap of ice
     case 'grill': g.lineWidth = 1.8; g.beginPath(); g.moveTo(-6, 6); g.lineTo(6, -6); g.stroke(); for (const t of [-3.3, 0, 3.3]) { g.beginPath(); g.arc(t, -t, 2.4, 0, 7); g.fill(); } break;   // a skewer
     case 'manci': g.lineWidth = 2.8; g.beginPath(); g.moveTo(3, -6.6); g.lineTo(3, 2.4); g.arc(-0.2, 2.4, 3.2, 0, Math.PI); g.stroke(); break;   // a butcher's hook
+    case 'tour': g.beginPath(); g.arc(0, -1.6, 5.4, 0, 7); g.fill(); g.fillRect(-3.2, 1.4, 6.4, 5.4); g.fillStyle = '#ffe3d6'; g.beginPath(); g.arc(-2.1, -1.8, 1.5, 0, 7); g.arc(2.1, -1.8, 1.5, 0, 7); g.fill(); g.fillRect(-0.7, 2.4, 1.4, 3.2); break;   // a skull: the Tour of Death
     case 'shrine': g.fillRect(-1.4, -5, 2.8, 12); g.fillRect(-4.4, -2, 8.8, 2.8); break;   // a cross
     case 'friend': g.beginPath(); g.arc(0, -3.6, 3.1, 0, 7); g.fill(); g.beginPath(); g.arc(0, 6.6, 5.4, Math.PI, 0); g.closePath(); g.fill(); break;   // head and shoulders
     case 'arrotino': g.rotate(-Math.PI / 4); g.fillRect(-7.8, -1.5, 5, 3); g.beginPath(); g.moveTo(-1.6, -2.3); g.lineTo(7.8, -2.3); g.lineTo(4.6, 1.9); g.lineTo(-1.6, 1.9); g.closePath(); g.fill(); break;   // the knife he sharpens: handle and blade

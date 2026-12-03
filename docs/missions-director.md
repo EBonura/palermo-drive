@@ -1,6 +1,6 @@
 # The mission director
 
-Since 22 Nov 2026 the jobs reach the lapa as calls while it drives (`src/mission-director.js`, `src/call-card.js`). The encounters (pen sellers, races, rave, landfill, horns, pubs) stay at their places and never ring.
+Since 22 Nov 2026 the jobs reach the lapa as calls while it drives (`src/mission-director.js`, `src/call-card.js`). The encounters (pen sellers, races, rave, landfill, horns, pubs, the pedalò, the Tour della Morte of `src/job-tour.js`) stay at their places and never ring.
 
 ## How a call goes
 
