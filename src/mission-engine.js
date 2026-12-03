@@ -90,16 +90,23 @@ export function approachMissionVehicle(pedestrians, car, actor, info, dt, timerK
   return Math.hypot(info.x - x, info.z - z) < 0.6;
 }
 
-export function createPassengerBoarding({ car, pedestrians, speed, seatFn, endEvent }, onBoard) {
+export function createPassengerBoarder({ car, pedestrians, seatFn }, { timerKey, force } = {}) {
+  return (passenger, info, dt) => {
+    if (!info || (!approachMissionVehicle(pedestrians, car, passenger, info, dt, timerKey) && !force?.())) return false;
+    passenger.seated = true;
+    pedestrians.attachTo(passenger.id, seatFn(passenger.slot ?? 0), { seated: true, blend: 0.4 });
+    return true;
+  };
+}
+
+export function createPassengerBoarding(X, onBoard) {
+  const { car, pedestrians, speed, endEvent } = X;
+  const board = createPassengerBoarder(X);
   return (ride, dt, depart) => {
     const velocity = speed();
     for (const passenger of ride.chars) {
       if (passenger.seated) continue;
-      const info = pedestrians.info(passenger.id);
-      if (!info || !approachMissionVehicle(pedestrians, car, passenger, info, dt)) continue;
-      passenger.seated = true;
-      pedestrians.attachTo(passenger.id, seatFn(passenger.slot), { seated: true, blend: 0.4 });
-      onBoard?.(passenger);
+      if (board(passenger, pedestrians.info(passenger.id), dt)) onBoard?.(passenger);
     }
     if (ride.chars.length && ride.chars.every(passenger => passenger.seated)) {
       ride.doorT += dt;

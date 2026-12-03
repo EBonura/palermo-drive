@@ -6,7 +6,7 @@
 // The text is Palermitan, written by an agent: it is all in assets/missions/lines.json (RAVE_LINES, CALL.rave, CALL.leaf) and in the T(...) calls below, for the owner to correct.
 // createRaveEvents(X, rave) -> { start(slot), update(dt), stop(), active() }
 import { startMissionRouteGuidance, stopMissionRoute } from './route-guide.js';
-import { disposeOwnedMeshTree, takeMissionCallers, createMissionCollection, createMissionEngine, createMissionLeg, createMissionSubscription, approachMissionVehicle, beginMissionResult, updateMissionResult, setMissionPhase } from './mission-engine.js';
+import { disposeOwnedMeshTree, takeMissionCallers, createMissionCollection, createMissionEngine, createMissionLeg, createMissionSubscription, createPassengerBoarder, beginMissionResult, updateMissionResult, setMissionPhase } from './mission-engine.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
@@ -32,7 +32,7 @@ const { leaf } = huntRules;
 const { count: LEAF_COUNT, huntSeconds: HUNT_TIME, handoffSeconds: HAND_TIME } = leaf;
 
 export function createRaveEvents(X, rave) {
-  const { scene, car, pedestrians, T, hud, eur, speed, say, groundAt, seatPos, seatFn } = X;
+  const { scene, car, pedestrians, T, hud, eur, speed, say, groundAt, seatPos } = X;
   let e = null, pedHit = false, collectionStarted = false, disposed = false;
   const missionEngine = createMissionEngine({
     onOutcome({ ok, reason }) {
@@ -142,11 +142,9 @@ export function createRaveEvents(X, rave) {
     const [x, z] = SNAP['rave:leaf'];
     X.destMarker = startMissionRouteGuidance(X, x, z, '#7ad65a', X.ROUTES['rave:leaf'][0][2]);
   }
-  function seatFriend() {
-    const F = e.fr; F.seated = true; pedHit = false; pedestrians.attachTo(F.id, seatFn(0), { seated: true, blend: 0.4 });
-    startLeafRoute();
-    hud.toast(T('Va’ a via Cipressi', 'Go to via Cipressi'), T('I fuogghi allegri', 'The happy leaves')); fsay('board', 0.4);
-  }
+  const boardFriend = createPassengerBoarder(X, {
+    force: () => e.fr.t > 4 || (speed() > 3.5 && Math.hypot(car.x - e.slot.x, car.z - e.slot.z) > 12),
+  });
   function startLeafRoute() {
     e.left = e.limit; setMissionPhase(X, e, 'go', 'ride'); showLeafRoute();
     approach.start(e.limit);
@@ -163,7 +161,11 @@ export function createRaveEvents(X, rave) {
     const info = F.id >= 0 ? pedestrians.info(F.id) : null;
     if (!info) { F.id = -1; X.setPhase('ride'); startLeafRoute(); return; }
     // in at the door, or at once when the lapa pulls away (the friend must not be left behind)
-    if (approachMissionVehicle(pedestrians, car, F, info, dt) || F.t > 4 || (speed() > 3.5 && Math.hypot(car.x - e.slot.x, car.z - e.slot.z) > 12)) seatFriend();
+    if (boardFriend(F, info, dt)) {
+      pedHit = false;
+      startLeafRoute();
+      hud.toast(T('Va’ a via Cipressi', 'Go to via Cipressi'), T('I fuogghi allegri', 'The happy leaves')); fsay('board', 0.4);
+    }
     X.aim(0, 0, false);
     hud.set({ label: T('Acchianunu', 'Boarding'), title: e.anchor.name });
   }

@@ -12,7 +12,7 @@ import { startMissionRouteGuidance, stopMissionRoute } from './route-guide.js';
 import { randomChoice } from './rng.js';
 import { WANDERER_NAME } from './wanderer.js';
 import { missionDistance } from './hud.js';
-import { createMissionObjectives, createMissionSession, createMissionSubscription, approachMissionVehicle, updateMissionResult, setMissionPhase } from './mission-engine.js';
+import { createMissionObjectives, createMissionSession, createMissionSubscription, createPassengerBoarder, updateMissionResult, setMissionPhase } from './mission-engine.js';
 import { farePrice, fareTip } from './event-fares.js';
 import profile from '../assets/missions/job-wanderer.json' with { type: 'json' };
 
@@ -136,11 +136,11 @@ export default function setup(X) {
   };
 
   // he walks to the lapa and sits down (the same as the passengers of src/event-fares.js)
+  const boardWanderer = createPassengerBoarder(X, { timerKey: 'nx' });
   function board(r, dt) {
     const i = pedestrians.info(r.id); if (!i) { missionEngine.fail('missing-pedestrian'); return; }
     hudO.title = tx(L.goto); hudO.sub = ''; hud.set(hudO); X.aim(0, 0, false);
-    if (approachMissionVehicle(pedestrians, car, r, i, dt, 'nx')) {
-      pedestrians.attachTo(r.id, X.seatFn(0), { seated: true, blend: 0.4 });
+    if (boardWanderer(r, i, dt)) {
       r.leg = r.leg === 0 ? 1 : 2; setMissionPhase(X, r, 'ride'); r.chat = 10; r.nx = 0;
       const p = target(r); r.marker = startMissionRouteGuidance(X, p.x, p.z, COL);
       if (r.leg === 1) { missionEngine.recordEvent('interact', { interactionId: 'pickup-wanderer' }); say(tx(BOARD[0]), X.seatPos, 0.3, 9); hud.toast(tx(L.toast), DEST.name); } else say(tx(randomChoice(AGAIN)), X.seatPos, 0.3, 9);
@@ -159,7 +159,7 @@ export default function setup(X) {
     stopMissionRoute(X, false, r, 'marker');
     r.t = 0; setMissionPhase(X, r, 'out', 'speech');
     const sn = Math.sin(car.th), cs = Math.cos(car.th);
-    pedestrians.detach(r.id); pedestrians.walkTo(r.id, car.x + cs * 3.2 - sn * 1.0, car.z - sn * 3.2 - cs * 1.0, 2.2);
+    pedestrians.detach(r.id); r.seated = false; pedestrians.walkTo(r.id, car.x + cs * 3.2 - sn * 1.0, car.z - sn * 3.2 - cs * 1.0, 2.2);
     const s = (t, f) => [t, f];
     r.script = [s(1.6, () => { pedestrians.face(r.id, car.x - cs * 8, car.z + sn * 8); say(tx(ARRIVE[0]), head(r.id), 0); }), s(5.4, () => say(tx(ARRIVE[1]), head(r.id), 0)),
       s(8.6, () => say(tx(ARRIVE[2]), head(r.id), 0)), s(12.4, () => { say(tx(ARRIVE[3]), head(r.id), 0); hud.toast(WANDERER_NAME, tx(L.back)); }),
@@ -169,7 +169,7 @@ export default function setup(X) {
     clearPedKnock();
     stopMissionRoute(X, false, r, 'marker');
     setMissionPhase(X, r, 'drop');
-    pedestrians.detach(r.id); r.homed = true; X.wanderer.give(true);
+    pedestrians.detach(r.id); r.seated = false; r.homed = true; X.wanderer.give(true);
     say(tx(HOME[0]), head(r.id), 0.5); say(tx(HOME[1]), head(r.id), 4.2);
     r.ok = true; r.resultLeft = DROP_T;
     hud.result(WANDERER_NAME, [

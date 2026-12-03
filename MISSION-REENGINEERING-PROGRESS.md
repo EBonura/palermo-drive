@@ -1,5 +1,11 @@
 # Mission and event consolidation progress
 
+## Passenger boarding across mission families
+
+Fare, Festino, Leaf and Wanderer now use the same Mission Engine boarding operation from approaching a door through attachment to the seat. The group controller retains its departure rules. Leaf retains its four-second and pull-away fallbacks. Wanderer retains the missing-actor failure and reboards for the return leg. Distinct disembarkation paths remain because Leaf can walk off with another actor, Wanderer can return to the ambient system, and Fare and Festino release groups at the destination.
+
+The change adds nine physical runtime lines across existing modules and removes duplicate seat attachment from three boarding paths. Mission Engine, all 14 Collection baseline traces, Festino disposal, architecture and production build passed. Python ran 88 tests with one skip. Next, inspect the repeated disposal logic in the dispatcher and mission actors, with particular attention to ambient ownership transfers.
+
 ## Passenger route lifecycle
 
 Fare and Festino now use one passenger route controller for objective startup, guidance, remaining time, stopped arrival and cancellation. The existing boarding and passenger release behaviors remain shared. Fare retains its published ride phase, moving tips and passenger reactions. Festino retains its own phase publication, dialogue and scene lifecycle. Arrival keeps priority on the deadline frame, and the per-frame path reuses callbacks without allocating a result object.
