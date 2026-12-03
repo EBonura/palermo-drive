@@ -1599,12 +1599,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const a = lmAnchor(l); if (!a || a.dead || a.lod < 1) return 0;   // 0: its tile is not there yet
     if (!lmSince.has(l)) lmSince.set(l, now);
     if (now - lmSince.get(l) > 8000) return 2;
-    for (let i = Math.floor((l.x - l.radius) / T); i <= Math.floor((l.x + l.radius) / T); i++) for (let j = Math.floor((l.z - l.radius) / T); j <= Math.floor((l.z + l.radius) / T); j++) {
-      if (!M.tiles[i + '_' + j]) continue;
-      const n = tiles.get(nk(i, j));
-      if (n && n.lod < 1 && n.want > 0 && !n.failed) return 1;   // a neighbour is on its way
-    }
-    return 2;
+    return lmNeighboursPending(l) ? 1 : 2;
   }
   function* lmJob() {
     for (;;) {
