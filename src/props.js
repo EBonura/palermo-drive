@@ -174,10 +174,7 @@ const CELL_OF = { panda: 100, punto: 100, smart: 100, van: 100 };
 // beyond this distance (m, to the cell's nearest instance) a mesh stops drawing into the shadow map (the shadow pass doubles what it draws). Parked cars at 60 m; [perf pass] so do the
 // things narrower than about a metre (their shadow is one to three texels of the 1024 map there, 0.31 m each, and the cell is still drawn), and the ones up to two metres at 80 m.
 
-function nearPoint(points, x, z, radius) {
-  for (const point of points) if (hyp2(point[0] - x, point[1] - z) < radius) return true;
-  return false;
-}
+const hasPoint = (grid, x, z, radius) => grid.find(x, z, radius) !== null;
 
 // ------------------------------------------------------------------ one source of props = one 500 m tile
 // generate() is a generator: it yields now and then so the caller can spread the work over frames (BUD.over()).
@@ -383,7 +380,7 @@ function* generate(S, BUD) {
     for (let d = 0.5; d <= max; d += 0.5) for (let k = 0; k < 12; k++) { const a = k * 0.5236, ca = Math.cos(a), sa = Math.sin(a); if (asphalt(x + ca * d, z + sa * d)) return [d - 0.25, ca, sa]; }
     return [max, 0, 0];
   };
-  const treePts = [];   // where the trees stand (the street trees of 13 keep their distance)
+  const treeGrid = new PointGrid2D(8);   // trees keep their distance without scanning every earlier planting
   const hushed = (x, z) => { for (let i = OWN_CLEARS; i < TREE_CLEAR.length; i++) { const c = TREE_CLEAR[i]; if (hyp2(x - c[0], z - c[1]) < c[2]) return true; } return false; };
   const placeTree = (x, z, kind, canopy = 0.95, tc = null) => {
     const hush = hushed(x, z);
@@ -409,7 +406,7 @@ function* generate(S, BUD) {
     const tint = C('#ffffff').multiplyScalar(R(0.85, 1.12)); if (tc) tint.multiply(tc);
     const rot = R(0, TAU);
     if (!hush) put(kind, x, gy(x, z), z, rot, s, tint);
-    occAdd(x, z, Math.min(r, 1.6) * 0.6); treePts.push([x, z]);
+    occAdd(x, z, Math.min(r, 1.6) * 0.6); treeGrid.add(x, z, true);
     return true;
   };
   // Traffic signals: one head on its pole (or mast arm) per road that arrives at a mapped signal, at the right kerb by the stop line (src/streets.js), facing the
@@ -627,7 +624,7 @@ function* generate(S, BUD) {
   }
 
   // ---------- 3. zebra crossings (decals) from OSM nodes plus junction arms
-  const zebras = [];   // where they are: no car parks on a crossing (6b)
+  const zebraGrid = new PointGrid2D(8);   // crossings reserve parking clearance even without paint
   const zebraFootprints = [];
   {
     const zb = new MB(), col = C('#d9d7cc'), colw = C('#bdbcb2');
@@ -671,11 +668,11 @@ function* generate(S, BUD) {
         if (mappedRoad) mapped++;
         zebraFootprints.push({ x: cx, z: cz, tx, tz, e1, e2, length });
       }
-      done.push([cx, cz]); zebras.push([cx, cz]);
+      done.push([cx, cz]); zebraGrid.add(cx, cz, true);
     };
     for (const it of osm) {
       if (it.k !== 'crossing') continue;
-      zebras.push([it.x, it.z]);   // marked or not: nobody parks on a crossing
+      zebraGrid.add(it.x, it.z, true);   // marked or not: nobody parks on a crossing
       if (!crossingHasPaint(it)) { done.push([it.x, it.z]); continue; }
       if (done.some(d => hyp2(d[0] - it.x, d[1] - it.z) < 10)) continue;
       const nr = nearRoad(it.x, it.z, 5, crossingRoad); if (!nr) continue;
@@ -991,8 +988,9 @@ function* generate(S, BUD) {
   // reaches was counted as countryside (a third of the cars), and at the kerb a footprint that fits the asphalt by a hand's width often failed the 0.5 m cells of its mask.
   {
     const PK_CAP = Math.round(900 * S.den / 0.8);
-    const stops = P.items.filter(i => i.k === 'busstop').map(i => [i.x, i.z]);
-    for (let i = 0; i + 1 < BUS_STOPS.length; i += 2) { const x = BUS_STOPS[i], z = BUS_STOPS[i + 1]; if (x > S.x0 - 40 && x < S.x1 + 40 && z > S.z0 - 40 && z < S.z1 + 40) stops.push([x, z]); }
+    const stopGrid = new PointGrid2D(12);
+    for (const item of P.items) if (item.k === 'busstop') stopGrid.add(item.x, item.z, true);
+    for (let i = 0; i + 1 < BUS_STOPS.length; i += 2) { const x = BUS_STOPS[i], z = BUS_STOPS[i + 1]; if (x > S.x0 - 40 && x < S.x1 + 40 && z > S.z0 - 40 && z < S.z1 + 40) stopGrid.add(x, z, true); }
     const railGrid = new SegmentGrid2D(20);
     let hasRails = false;
     for (const ln of S.tram || []) for (let i = 0; i + 3 < ln.length; i += 2) {
@@ -1007,7 +1005,7 @@ function* generate(S, BUD) {
     const blocked = (x, z, hx, hz, L) => {   // the car's centre and its two ends
       for (const k of [0, -0.45, 0.45]) {
         const px = x + hx * L * k, pz = z + hz * L * k;
-        if (nearJunction(px, pz, 6) || nearPoint(zebras, px, pz, 3.2) || nearPoint(stops, px, pz, 12) || inRampZone(px, pz) || nearRail(px, pz, 2.7)) return true;
+        if (nearJunction(px, pz, 6) || hasPoint(zebraGrid, px, pz, 3.2) || hasPoint(stopGrid, px, pz, 12) || inRampZone(px, pz) || nearRail(px, pz, 2.7)) return true;
       }
       return false;
     };
@@ -1620,7 +1618,7 @@ function* generate(S, BUD) {
             const o = nearRoad(cx + nx * (e + g + 1.5), cz + nz * (e + g + 1.5), 6);
             if (!o || o.road === r || !VIALE.test(o.road.n || '') || Math.abs(o.tx * tx + o.tz * tz) < 0.8) continue;
             const d = g < SEP_RAIL ? e + g / 2 + ROW_RAIL : g <= SEP_ONE ? e + g / 2 : e + SEP_EDGE, x = cx + nx * d, z = cz + nz * d;
-            if (!inBounds(x, z) || nearPoint(treePts, x, z, ROW_GAP) || nearJunction(x, z, 9)) continue;
+            if (!inBounds(x, z) || hasPoint(treeGrid, x, z, ROW_GAP) || nearJunction(x, z, 9)) continue;
             const u = hash3(x * 0.61, z * 0.37, 2.9), kind = u < 0.12 ? 'palm_fan_a' : u < 0.2 ? 'palm_date_a' : 'pine';
             if (placeTree(x, z, kind, kind === 'pine' ? 1.15 : 1.0, null)) sn++;
           }
@@ -1735,12 +1733,12 @@ function* generate(S, BUD) {
       forEachSeg(p, 3, (a, b, dx, dz, L, tx, tz) => {
         for (let s = cl[0] * (0.3 + 0.7 * tspot(a[0], a[1], 7)); s < L; s += cl[0]) {
           const cx = a[0] + tx * s, cz = a[1] + tz * s;
-          if (!inBounds(cx, cz) || nearJunction(cx, cz, 8) || nearPoint(zebras, cx, cz, 5)) continue;
+          if (!inBounds(cx, cz) || nearJunction(cx, cz, 8) || hasPoint(zebraGrid, cx, cz, 5)) continue;
           for (const sg of [1, -1]) {
             if (tspot(cx, cz, sg + 11) > cl[1] * f * scale) continue;
             const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) continue;
             const x = cx + nx * (e + (fast ? 3.5 : 1.7)), z = cz + nz * (e + (fast ? 3.5 : 1.7));
-            if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 1.7) || (!hushed(x, z) && treeCleared(x, z)) || nearJunction(x, z, 8) || nearPoint(zebras, x, z, 4) || nearPoint(treePts, x, z, 6) || lampNear(x, z, 2.5) || nearFence(x, z, 1.3) || nearBridge(x, z)) continue;
+            if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 1.7) || (!hushed(x, z) && treeCleared(x, z)) || nearJunction(x, z, 8) || hasPoint(zebraGrid, x, z, 4) || hasPoint(treeGrid, x, z, 6) || lampNear(x, z, 2.5) || nearFence(x, z, 1.3) || nearBridge(x, z)) continue;
             const y = groundY(x, z); if (y < 1.0 || Math.abs(y - groundY(cx, cz)) > 1.5 || fall(x, z) > 0.3) continue;
             const sp = spOf(weightedChoice(mix, tspot(x, z, 5)), x, z);
             if (placeTree(x, z, sp.m, 1.05 + 0.25 * tspot(x, z, 9), sp.t)) tn++;
@@ -1806,7 +1804,7 @@ function* generate(S, BUD) {
         let s = carry;
         for (; s < L2; s += 38 + 8 * pspot(a[0] + s, a[1], 4)) {
           const cx = a[0] + tx * s, cz = a[1] + tz * s;
-          if (!inBounds(cx, cz) || nearJunction(cx, cz, 5) || nearPoint(zebras, cx, cz, 3)) { prev = null; continue; }
+          if (!inBounds(cx, cz) || nearJunction(cx, cz, 5) || hasPoint(zebraGrid, cx, cz, 3)) { prev = null; continue; }
           const e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) { prev = null; continue; }
           const x = cx + nx * (e + 1.0), z = cz + nz * (e + 1.0);
           if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 0.9) || occHit(x, z, 0.5) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z) || nearTram(x, z)) { prev = null; continue; }
@@ -1842,7 +1840,7 @@ function* generate(S, BUD) {
             if (!inBounds(cx, cz) || pspot(cx, cz, 12) > 0.5 + 0.5 * bu) continue;
             const e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) continue;
             const x = cx + nx * (e + 0.7), z = cz + nz * (e + 0.7);
-            if (!inBounds(x, z) || road(x, z) || raisedMask(x, z) || inB(x, z) || nearWall(x, z, 0.8) || nearJunction(x, z, 6) || nearPoint(zebras, x, z, 3) || lampHere(x, z, 30) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z)) continue;
+            if (!inBounds(x, z) || road(x, z) || raisedMask(x, z) || inB(x, z) || nearWall(x, z, 0.8) || nearJunction(x, z, 6) || hasPoint(zebraGrid, x, z, 3) || lampHere(x, z, 30) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z)) continue;
             const y = groundY(x, z); if (y < 0.8 || Math.abs(y - groundY(cx, cz)) > 1.8 || fall(x, z) > 0.4) continue;
             put('lamp_pole', x, y, z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5); nl++;
           }

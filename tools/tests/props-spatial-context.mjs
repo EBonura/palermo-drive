@@ -14,7 +14,7 @@ registerHooks({
 globalThis.window = { PALERMO_DATA: { bounds: [-10_000, -10_000, 10_000, 10_000] } };
 globalThis.document = { getElementById: () => null };
 
-const { SegmentGrid2D, buildBuildingIndexIter } = await import('../../src/props/spatial-context.js');
+const { SegmentGrid2D, PointGrid2D, buildBuildingIndexIter } = await import('../../src/props/spatial-context.js');
 
 const grid = new SegmentGrid2D(24);
 grid.addSegment(-100, -12, 100, -12, 'west-road');
@@ -32,6 +32,12 @@ assert.equal(accepted, 2, 'each indexed segment is evaluated once across overlap
 assert.equal(grid.anyWithin(0, -7, 4), false);
 assert.equal(grid.anyWithin(0, -7, 6), true);
 assert.equal(grid.nearest(0, 7, 20)?.payload, 'east-road');
+
+const points = new PointGrid2D(8);
+points.add(-8, 0, true);
+assert.equal(points.find(0, 0, 8), null, 'radius boundary remains exclusive across a negative cell edge');
+assert.equal(points.find(0, 0, 8.01), true);
+assert.equal(points.find(0, 0, 7.99), null);
 
 const buildings = [{
   p: [-100, -100, 100, -100, 100, 0, 0, 0, 0, 100, -100, 100],

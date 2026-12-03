@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -57,6 +58,22 @@ function pumpSteps(api, cam, maxSteps) {
   return steps;
 }
 
+function tileFingerprint(scene) {
+  const hash = createHash('sha256');
+  for (const group of scene.children) for (const mesh of group.children) {
+    hash.update(`${mesh.name}|${mesh.userData.kind || ''}|${mesh.count || 0}|`);
+    if (mesh.isInstancedMesh) {
+      hash.update(Buffer.from(mesh.instanceMatrix.array.buffer, mesh.instanceMatrix.array.byteOffset, mesh.count * 16 * 4));
+      if (mesh.instanceColor) hash.update(Buffer.from(mesh.instanceColor.array.buffer, mesh.instanceColor.array.byteOffset, mesh.count * 3 * 4));
+    } else {
+      for (const attribute of Object.values(mesh.geometry?.attributes || {})) {
+        hash.update(Buffer.from(attribute.array.buffer, attribute.array.byteOffset, attribute.array.byteLength));
+      }
+    }
+  }
+  return hash.digest('hex');
+}
+
 // 1. Mid-generation cancellation must leave zero orphan meshes or queued jobs
 {
   const scene = new THREE.Scene();
@@ -89,6 +106,8 @@ function pumpSteps(api, cam, maxSteps) {
   pumpSteps(api, cam, 2000);
   const firstInstances = api.tileStats.instances;
   const firstTris = api.tileStats.tris;
+  const firstFingerprint = tileFingerprint(scene);
+  assert.equal(firstFingerprint, '2a1d7e04369e6443e1d0cdc5485d202f1b4f0dc2fe034e49ded997eda1ac52c6', 'Generated instance transforms and colors must match the captured tile output');
   assert.ok(firstInstances > 100 && scene.children.length === baseChildren + 1);
 
   onTile('drop', tileObj);
@@ -98,6 +117,7 @@ function pumpSteps(api, cam, maxSteps) {
   pumpSteps(api, cam, 2000);
   assert.equal(api.tileStats.instances, firstInstances * 2, 'Reloaded tile must produce identical instance count');
   assert.equal(api.tileStats.tris, firstTris * 2, 'Reloaded tile must produce identical triangle count');
+  assert.equal(tileFingerprint(scene), firstFingerprint, 'Reloaded tile must preserve exact instance transforms and colors');
   assert.equal(scene.children.length, baseChildren + 1);
 }
 
