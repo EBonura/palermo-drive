@@ -1439,10 +1439,10 @@ function* generate(S, BUD) {
       globalThis.__megaTap?.(px, pz, nx, nz, name);   // tools/film: where the big heaps are
       return true;
     };
-    const free = (x, z) => !inB(x, z) && !occHit(x, z, 0.55);
     // a pile or dump must leave the carriageway passable: on a pavement, or at least 3 m of street across from it
     const passable = (x, z, nx, nz) => raisedMask(x, z) || paving(x, z) || march(x, z, nx, nz, 5, (a, b) => !inB(a, b)) >= 3.1;
     const lane = (x, z) => road(x, z) || raisedMask(x, z) || paving(x, z);
+    const freeLane = (x, z) => !inB(x, z) && !occHit(x, z, 0.55) && lane(x, z);
     const wallSpot = (A, nx, nz, s, L, dx, dz, off) => { const x = A[0] + dx * s / L + nx * off, z = A[1] + dz * s / L + nz * off; return [x, z]; };
     // piles beside the real and procedural cassonetti
     for (const [x, z, nx, nz, tx, tz, over] of binSites) {
@@ -1451,12 +1451,12 @@ function* generate(S, BUD) {
       const nn = 1 + (rt() < 0.3 * sq ? 1 : 0) + (over && rt() < 0.4 ? 1 : 0);
       for (let q = 0; q < nn; q++) {
         const px = x + tx * (q ? RT(-1.7, 1.7) : RT(-0.9, 0.9)) + nx * RT(-0.15, 0.35), pz = z + tz * (q ? RT(-1.7, 1.7) : RT(-0.9, 0.9)) + nz * RT(-0.15, 0.35);
-        if (!free(px, pz) || !lane(px, pz) || !passable(px, pz, nx, nz)) continue;
+        if (!freeLane(px, pz) || !passable(px, pz, nx, nz)) continue;
         put(pileName(), px, gy(px, pz), pz, RT(0, TAU), RT(0.85, 1.15)); occAdd(px, pz, 0.5); st.piles++;
       }
     }
     for (const it of osm) {
-      if (it.k === 'bin_big' && !inB(it.x, it.z) && rt() < 0.6) { const px = it.x + RT(-1.2, 1.2), pz = it.z + RT(-1.2, 1.2); if (free(px, pz) && lane(px, pz)) { put(pileName(), px, gy(px, pz), pz, RT(0, TAU)); occAdd(px, pz, 0.5); st.piles++; } }
+      if (it.k === 'bin_big' && !inB(it.x, it.z) && rt() < 0.6) { const px = it.x + RT(-1.2, 1.2), pz = it.z + RT(-1.2, 1.2); if (freeLane(px, pz)) { put(pileName(), px, gy(px, pz), pz, RT(0, TAU)); occAdd(px, pz, 0.5); st.piles++; } }
     }
     // along building walls: loose piles, dumped junk, litter
     for (const o of own) {
@@ -1469,7 +1469,7 @@ function* generate(S, BUD) {
           const u = rt();
           if (u > 0.55 * sq * sq + 0.02) continue;
           const [x, z] = wallSpot(A, nx, nz, s, L, dx, dz, 0.5);
-          if (!free(x, z) || !lane(x, z) || nearJunction(x, z, 3.5) || !passable(x, z, nx, nz)) continue;
+          if (!freeLane(x, z) || nearJunction(x, z, 3.5) || !passable(x, z, nx, nz)) continue;
           const kind = rt();
           if (kind < 0.55) { put(pileName(), x, gy(x, z), z, RT(0, TAU), RT(1.0, 1.5)); st.piles++; occAdd(x, z, 0.6); }
           else if (kind < 0.62) {
@@ -1487,7 +1487,7 @@ function* generate(S, BUD) {
       if (it.k !== 'shop' || rt() > 0.05 + 0.1 * squalor(it.x, it.z)) continue;
       const w = nearWall(it.x, it.z, 8); if (!w) continue;
       const x = w.px + w.nx * 0.55 + (-w.nz) * RT(-1.5, 1.5), z = w.pz + w.nz * 0.55 + w.nx * RT(-1.5, 1.5);
-      if (!free(x, z) || !lane(x, z) || !passable(x, z, w.nx, w.nz)) continue;
+      if (!freeLane(x, z) || !passable(x, z, w.nx, w.nz)) continue;
       put('cardboard', x, gy(x, z), z, Math.atan2(w.nx, w.nz) + RT(-0.3, 0.3), RT(0.8, 1.1)); occAdd(x, z, 0.7); st.cardboard++;
     }
     // kerb litter in the gutter, thicker in the poor quarters
@@ -1517,10 +1517,10 @@ function* generate(S, BUD) {
             if (e < 1.4 || e + e2 < 4) continue;
             if (rt() < 0.3) { if (tryMega(cx + nx * e, cz + nz * e, -nx, -nz)) continue; }
             const d = e - 0.55, x = cx + nx * d, z = cz + nz * d;
-            if (!free(x, z) || !lane(x, z)) continue;
+            if (!freeLane(x, z)) continue;
             const rot = Math.atan2(-nx, -nz) + RT(-0.4, 0.4), k = rt();
             put(k < 0.45 ? 'mwaste' + Math.floor(rt() * 2) : k < 0.7 ? 'mcrates' : k < 0.85 ? 'cardboard' : pileName(), x, gy(x, z) + (k < 0.45 ? 0.012 : 0), z, rot, RT(0.85, 1.15)); occAdd(x, z, 0.7); st.market++;
-            if (k < 0.45 && rt() < 0.6) { const x2 = x + tx * RT(-1.5, 1.5), z2 = z + tz * RT(-1.5, 1.5); if (free(x2, z2) && lane(x2, z2)) { put('mwaste' + Math.floor(rt() * 2), x2, gy(x2, z2) + 0.012, z2, RT(0, TAU), RT(0.8, 1.2)); st.market++; } }
+            if (k < 0.45 && rt() < 0.6) { const x2 = x + tx * RT(-1.5, 1.5), z2 = z + tz * RT(-1.5, 1.5); if (freeLane(x2, z2)) { put('mwaste' + Math.floor(rt() * 2), x2, gy(x2, z2) + 0.012, z2, RT(0, TAU), RT(0.8, 1.2)); st.market++; } }
           }
         }
       });
