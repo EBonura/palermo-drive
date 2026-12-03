@@ -354,3 +354,10 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Complexity**: for M markets and P markets that run vendor processing, active-slot aggregation changes from O(P × M) scans to O(M + P) per 0.5-second update. No FPS or wall-clock gain is claimed.
 - **Verification**: `market-stalls.mjs` preserved all five stall geometry fingerprints, global 36-vendor cap, exact nearest-first spawn order, despawn and respawn behavior. `market-and-garden-assets.mjs` passed all nine legacy geometry/material/collider checks. `architecture-gates.mjs` verified 364 runtime modules and 0 cycles; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,734.9 KB raw / ~37,736.8 KB gzip.
 - **Status**: **VERIFIED OFFLINE**; deterministic geometry and vendor lifecycle traces remain unchanged.
+
+## Continuous Architecture Reengineering — Checkpoint 42
+
+- **Area**: market vendor dispatch in `src/markets.js`. Replaced a per-market scan of every stall ID (`ids.some`) with the maintained `vendorSlots.length` count to determine whether a distant market has vendors requiring despawn checks.
+- **Complexity**: avoids O(N) ID inspection for each distant market on each market update; uses the already-maintained active slot list. No frame-time gain is claimed.
+- **Verification**: `market-stalls.mjs` passed nearest-first order, vendor cap and enter/leave/night lifecycle; `market-and-garden-assets.mjs` retained all nine legacy geometry/material/collider checks; `architecture-gates.mjs` verified 364 runtime modules and 0 cycles; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,734.9 KB raw / ~37,736.8 KB gzip.
+- **Status**: **VERIFIED OFFLINE**; market lifecycle behavior remains on its existing deterministic checks.

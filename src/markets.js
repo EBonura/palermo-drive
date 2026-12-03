@@ -269,7 +269,7 @@ export function createMarkets(env) {
       else if (near && !mk.again && t - mk.t0 > 4) { place(mk); mk.again = true; }   // once more after the ground tiles around have had a moment
       if (near !== mk.on) { for (const im of mk.meshes) im.visible = near; mk.on = near; wake(mk, near); }
       if (near) any = true;
-      if (peds && (near || mk.ids.some(v => v >= 0))) activeCount = vendors(mk, cx, cz, activeCount);
+      if (peds && (near || mk.vendorSlots.length)) activeCount = vendors(mk, cx, cz, activeCount);
     }
     for (const im of wreckMeshes) im.visible = any;
   }
