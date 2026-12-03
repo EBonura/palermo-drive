@@ -868,6 +868,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
   function* registerPhysics(t) {
     const d = t.data;
+    t.physicsBuilding = true;
     const roofs = t.roofs = new Map(), tops = new Map();   // roofs: cell -> records; tops: building id -> highest roof
     const addRing = (flat, top, isHole = false, buildingId = null) => {
       if (!flat || flat.length < 6) return;
@@ -914,12 +915,13 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       }
       if (sliceOver()) yield;
     }
-    t.phys = true;
+    t.phys = true; t.physicsBuilding = false;
   }
   function unregisterPhysics(t) {
     const hasPendingSegs = wallGrid.byTile.has(t.k) || nameGrid.byTile.has(t.k);
-    if (!t.phys && !hasPendingSegs) return;
     t.roofs = null;
+    if (!t.phys && !t.physicsBuilding && !hasPendingSegs) return;
+    t.physicsBuilding = false;
     wallGrid.removeTile(t.k); nameGrid.removeTile(t.k);
     let w = 0; for (let r = 0; r < roadVerts.length; r++) if (roadVerts[r].t !== t.k) roadVerts[w++] = roadVerts[r];
     roadVerts.length = w;
