@@ -422,3 +422,11 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Behavior**: sound levels, cadence accumulator, ambience debug output, and all sound triggers are unchanged. This removes one write to an unobserved variable per frame.
 - **Verification**: `audio-profiles.mjs` and `tram-vehicle.mjs` passed; `architecture-gates.mjs` verified 364 runtime modules and 0 cycles; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.2 KB raw / ~37,736.8 KB gzip.
 - **Status**: **VERIFIED OFFLINE**; audio and tram behavior checks pass.
+
+
+## Continuous Architecture Reengineering - Checkpoint 51
+
+- **Area**: route-distance wrap in `src/arrotini.js`. Both the ambient point's `s` and a vehicle's fallback `sKnown` now use the remainder after a full loop when a time step crosses one or more complete routes. Ordinary steps under one route length keep the same distances; negative startup staggering remains unchanged.
+- **Behavioral issue addressed**: subtracting the route length only once left these distances outside `[0, routeLength)` after a long frame or a vehicle lost from its route, which could then clamp the next vehicle spawn to the end of an edge.
+- **Verification**: new `arrotini-routes.mjs` passed for all six authored routes with a deterministic 100,000-second step; `architecture-gates.mjs` verified 364 runtime modules and 0 cycles; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.2 KB raw / ~37,736.8 KB gzip. `runtime-gameplay-data.mjs` remains failing on four generic browser 404 errors (the same class of headless errors noted in prior profile records); that test does not report the missing URLs, so this run cannot attribute them to the route change.
+- **Status**: **TARGETED ROUTE CHECKS VERIFIED; BROWSER INTEGRATION CHECK INCONCLUSIVE**.
