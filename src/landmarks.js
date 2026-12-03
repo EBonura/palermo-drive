@@ -9,7 +9,9 @@ import {
   mul, tr, rotY, RNG as R_, noiseDots, streaks, paintAshlar, pairsOf, centroid,
 } from './lmc-kit.js';
 import { getStreetLandmarkPackage as getLandmarkPackage } from './landmarks/package-lookup.js';
+import { emitRadialFountain } from './landmarks/fountain-parts.js';
 import { createCentroPartEmitter } from './landmarks/centro-parts.js';
+import { buildWithLandmarkSnapshot } from './landmarks/rebuild-cache.js';
 
 const PI = Math.PI, TWO = PI * 2;
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -82,17 +84,22 @@ function archPath(w, h) { // hole path (clockwise opposite of the outer) for fra
 
 // Local frame: origin (x,y,z), facing outward normal angle: local +z points along (nx, nz), local x is to the right when viewed from the front.
 
+function attachLandmarkMesh(parent, key, geometry) {
+  const mesh = new THREE.Mesh(geometry, acquireMat(key));
+  mesh.userData.releaseMaterial = () => releaseMat(key);
+  mesh.castShadow = !MATS[key].opts.noShadow;
+  mesh.receiveShadow = true;
+  mesh.name = 'landmarks-' + key;
+  parent.add(mesh);
+}
+
 function finish(parent) {
   const out = {};
   for (const k in MATS) {
     if (!BINS[k].length) continue;
     const merged = mergeGeometries(BINS[k], false);
-    const m = MATS[k];
-    const mat = acquireMat(k);
-    const mesh = new THREE.Mesh(merged, mat);
-    mesh.userData.releaseMaterial = () => releaseMat(k);
-    mesh.castShadow = !m.opts.noShadow; mesh.receiveShadow = true; mesh.name = 'landmarks-' + k;
-    parent.add(mesh); out[k] = merged.attributes.position.count / 3;
+    attachLandmarkMesh(parent, k, merged);
+    out[k] = merged.attributes.position.count / 3;
     weld(merged);
     BINS[k] = [];
   }
@@ -851,29 +858,6 @@ function roofPoly(key, pts, y, c, o = {}) {
 // wording of the plaques (strokes, no words), the places of the lamps and palm pots to the metre, and the other faces of the palace (one bay repeated from the corner seen towards Via Maqueda).
 // Heights are read off the photos by eye. The walk leans with the piazza and stands somewhat higher than the real one on its low sides, to cover the inner walls the map draws inside the
 // precinct (src/fences.js).
-const PRET = (() => {
-  const C = [71.9, 26.25], R = 18.5;
-  // the railing: along the mapped precinct on the west, south and east (the 0.45 m plinth src/fences.js draws there), round an arc on the north, outside the herms
-  const fence = [[55.4, 18], [53.7, 20.2], [53.7, 30.9], [54.8, 35.6], [57.4, 38.9], [63, 42.6], [66.6, 43.9], [70, 44.2], [75, 43.7], [81.4, 42.2], [86.1, 37.7], [91.2, 24.5]];
-  const a0 = Math.atan2(24.5 - C[1], 91.2 - C[0]), a1 = Math.atan2(18 - C[1], 55.4 - C[0]);
-  for (let i = 1; i < 12; i++) { const a = a0 + (a1 - a0) * i / 12; fence.push([C[0] + R * Math.cos(a), C[1] + R * Math.sin(a)]); }
-  // the eight herms (mapped as statues; src/props.js stands a plain figure on each spot, which these cover), two at each entrance
-  const herms = [[65, 10.2], [69.9, 8.7], [55, 26.7], [58.3, 35.8], [89.6, 26.5], [87.3, 17.1], [79.5, 41.4], [74.9, 42.7]];
-  // the four river groups on the diagonals (mapped statues too); the last has the horse
-  const rivers = [[76.9, 15.4], [61.3, 20.5], [65.4, 36.3], [81.4, 33.5]];
-  return { C, fence, herms, rivers, stairs: [-105, -15, 75, 165].map(a => a * PI / 180) };
-})();
-function pretoriaCentre() {   // the middle of the baked water polygons round (72, 26): the centre of the two inner collision rings
-  let sx = 0, sz = 0, n = 0;
-  for (const poly of (D.streets && D.streets.water) || []) {
-    const o = poly[0]; let x = 0, z = 0; const m = o.length / 2;
-    for (let i = 0; i < o.length; i += 2) { x += o[i]; z += o[i + 1]; }
-    x /= m; z /= m;
-    if (Math.hypot(x - 72, z - 26) < 30 && m > 8) { sx += x; sz += z; n++; }
-  }
-  return n ? [sx / n, sz / n] : [71, 25.6];
-}
-
 // flat quads gathered by colour and handed to part() once per colour: q(colour, normal-side hint, four corners)
 function quadSet(key) {
   const sets = {};
@@ -934,7 +918,7 @@ function blob(M, p, r, c, o = {}) {
   stamp(o.key || 'marble', g, _T, c);
 }
 // the colours of the fountain's marble; MOTTLE is where the weathered stone is in the 'pret' texture
-const PM = { white: '#f3efe4', shade: '#bdb39b', drape: '#ddd5c0', stone: '#cbc3b1', dim: '#a39a87', water: '#4a765f' };
+const defaultSculptureStone = { white: '#f3efe4', shade: '#bdb39b', drape: '#ddd5c0' };
 const MOTTLE = (i) => [(i * 0.37) % 1, 0.64];
 // A standing figure of h metres in the frame M (feet at the origin, facing +z): two legs in contrapposto, waist, chest and shoulders, neck, head with hair, jointed arms.
 const ARMS = {
@@ -942,6 +926,7 @@ const ARMS = {
   fore: [[-0.19, 0.61, 0.05], [-0.2, 0.62, 0.2]], hip: [[-0.27, 0.65, -0.01], [-0.11, 0.55, 0.05]], low: [[-0.17, 0.6, 0.05], [-0.03, 0.5, 0.11]], out: [[-0.28, 0.73, 0.03], [-0.4, 0.8, 0.1]],
 };
 function figureP(M, h, o = {}) {
+  const PM = o.palette ?? defaultSculptureStone;
   const i = o.i || 0, far = !!o.far, nl = far ? 4 : 5, key = o.key || 'pret', c = o.c || PM.white, sh = PM.shade, s = i & 1 ? -1 : 1, lx = 0.022 * s, uvo = MOTTLE(i);
   const P = (x, y, z) => [x * h, y * h, z * h];
   const T = (a, b, ra, rb, n, col, x = {}) => taper(key, M, P(...a), P(...b), ra * h, rb * h, n, col || c, { uvo, ...x });
@@ -970,11 +955,9 @@ function figureP(M, h, o = {}) {
   if (o.pet) { T([0.19 * s, 0, 0.03], [0.16 * s, 0.17, 0.08], 0.065, 0.04, 5, PM.drape); L([0.155 * s, 0.21, 0.11], 0.048, PM.drape, { ky: 1.1 }); }
 }
 
-function buildPretoria() {
-  CUR = 'Fontana Pretoria';
-  const C = PRET.C;
+function prepareFountainMaterials({ marble, railing }) {
   // one stone texture for the whole model: plain at the bottom (every part mapped from a point lands there), one niche of the pool walls in the middle, weathered marble for the figures at the top
-  defMat('pret', mkTex(256, 256, (g, w, h) => {
+  defMat('pret', mkTex(...marble.size, (g, w, h) => {
     g.fillStyle = '#ece8dc'; g.fillRect(0, 0, w, h);
     const r_ = R_(31);
     // weathered marble (v 0.6 to 1): soft grey and ochre blotches
@@ -988,217 +971,15 @@ function buildPretoria() {
     arch(88, y0 + 22, '#f0ebdf'); arch(76, y0 + 30, '#8b826e'); arch(62, y0 + 40, '#6a6252');
     g.fillStyle = '#e6e0d0'; g.fillRect(0, y1 - 12, w, 12); g.fillStyle = 'rgba(60,70,50,.35)'; g.fillRect(0, y1 - 3, w, 3);
     noiseDots(g, w, y1, 420, 2.2, 33, ['rgba(90,80,60,0.10)', 'rgba(255,255,250,0.14)']);
-  }), [4000, 4000]);
+  }), marble.scale);
   // the railing: bars, the band of medallions near the top, spear points, the scrolls at the foot
-  defMat('pretrail', mkTex(128, 128, (g, w, h) => {
+  defMat('pretrail', mkTex(...railing.size, (g, w, h) => {
     g.clearRect(0, 0, w, h); g.fillStyle = '#383a41';
     for (let x = 8; x < w; x += 16) { g.fillRect(x - 1.7, 8, 3.4, h - 10); g.beginPath(); g.moveTo(x - 4.5, 14); g.lineTo(x, 0); g.lineTo(x + 4.5, 14); g.fill(); g.fillRect(x - 3, 68, 6, 8); }
     g.fillRect(0, 17, w, 3); g.fillRect(0, 35, w, 3); g.fillRect(0, h - 15, w, 3); g.fillRect(0, h - 4, w, 4);
     for (let x = 0; x <= w; x += 16) { g.beginPath(); g.arc(x, 27.5, 8, 0, 7); g.fill(); g.beginPath(); g.arc(x, h - 8, 5, 0, 7); g.lineWidth = 2.5; g.strokeStyle = '#383a41'; g.stroke(); }
     g.fillStyle = '#5c5f66'; for (let x = 0; x <= w; x += 16) { g.beginPath(); g.arc(x, 27.5, 3.5, 0, 7); g.fill(); }
-  }), [1, 1], { alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.7, noShadow: true });
-  // levels: the walk (A, at the centre), the terrace 1.5 m above it, the pool water just under the outer rim. The piazza falls to the south, and the walk with it: everything outside the central
-  // basin is built level and then sheared by `lean` (height only, so the figures stay upright), as little as still covers the mapped walls inside the precinct
-  const A = groundY(C[0], C[1]) + 0.26, T = A + 1.5, WY = A + 0.36; BASEY = A - 2;
-  const lean = (x, z) => { const dx = x - C[0], dz = z - C[1], w = Math.min(1, Math.max(0, (Math.hypot(dx, dz) - 4.8) / 3.2)); return w * (-0.004 * dx - 0.032 * dz); };
-  const Q = quadSet('pret');
-  const P = (r, a, y) => [C[0] + r * Math.cos(a), y, C[1] + r * Math.sin(a)];
-  const arc = (a0, a1, n, f) => { for (let k = 0; k < n; k++) f(a0 + (a1 - a0) * k / n, a0 + (a1 - a0) * (k + 1) / n); };
-  const ring = (col, r0, r1, y, a0, a1, n) => arc(a0, a1, n, (p, q) => Q.q(col, [0, 1, 0], P(r0, p, y), P(r1, p, y), P(r1, q, y), P(r0, q, y)));
-  const wall = (col, r, y0, y1, a0, a1, n, out = 1) => arc(a0, a1, n, (p, q) => Q.q(col, [out * Math.cos((p + q) / 2), 0, out * Math.sin((p + q) / 2)], P(r, p, y0), P(r, q, y0), P(r, q, y1), P(r, p, y1)));
-  const endCap = (col, r0, r1, y0, y1, a, dir) => Q.q(col, [-Math.sin(a) * dir, 0, Math.cos(a) * dir], P(r0, a, y0), P(r1, a, y0), P(r1, a, y1), P(r0, a, y1));
-  // a curved bar of stone: top, both faces, both ends
-  const curb = (col, side, r0, r1, y0, y1, a0, a1, n) => { ring(col, r0, r1, y1, a0, a1, n); wall(side, r1, y0, y1, a0, a1, n, 1); wall(side, r0, y0, y1, a0, a1, n, -1); endCap(side, r0, r1, y0, y1, a0, -1); endCap(side, r0, r1, y0, y1, a1, 1); };
-  const balu = geo('balu', () => { const g = new THREE.LatheGeometry([[0.55, 0], [1, 0.3], [0.45, 1]].map(p => new THREE.Vector2(p[0], p[1])), 4).toNonIndexed(); g.computeVertexNormals(); return g; });
-  const baluster = (p, h, r = 0.11) => part('pret', balu, { p, s: [r, h, r], ry: PI / 4, c: PM.white, noao: true });
-
-  // ---- outside in: the steps, the walk, the balustrade
-  const RW = 15.9, NS = 8, RUN = 0.19, RISE = 0.2, RS = RW + NS * RUN, YS = A - NS * RISE;
-  for (let i = 0; i < NS; i++) {
-    const r0 = RW + i * RUN, y = A - (i + 1) * RISE;
-    ring('#bdb4a1', r0, r0 + RUN, y, 0, TWO, 40); wall('#8f8674', r0, y, y + RISE, 0, TWO, 40);
-  }
-  // the walk: bands of grey and rose marble with white joints between them
-  [[7.2, 11.45, '#a8a298'], [11.45, 12.25, '#bab4ad'], [12.25, 12.6, '#e0d9ca'], [12.6, 14.35, '#ab9995'], [14.35, 14.75, '#ded7c8'], [14.75, RW, '#a29e97']].forEach(([r0, r1, col], j) => {
-    for (let k = 0; k < 24; k++) { const a = PRET.stairs[0] + k * TWO / 24; ring((k + j) % 2 && r1 - r0 > 0.7 ? '#9d988f' : col, r0, r1, A + 0.004 * (j % 2), a, a + TWO / 24, 2); }
-  });
-  // the balustrade round the walk, open at the four entrances (the angles of each pair of herms)
-  const hang = PRET.herms.map(h => Math.atan2(h[1] - C[1], h[0] - C[0]));
-  const gaps = [0, 1, 2, 3].map(k => { let a = hang[2 * k], b = hang[2 * k + 1]; if (Math.abs(a - b) > PI) { if (a < b) a += TWO; else b += TWO; } return [Math.min(a, b) - 0.035, Math.max(a, b) + 0.035]; })
-    .map(([a, b]) => { const m = (a + b) / 2, w = ((m % TWO) + TWO) % TWO; return [w - (b - a) / 2, w + (b - a) / 2]; }).sort((p, q) => p[0] - q[0]);
-  for (let k = 0; k < 4; k++) {
-    const a0 = gaps[k][1], a1 = k < 3 ? gaps[k + 1][0] : gaps[0][0] + TWO; if (a1 - a0 < 0.1) continue;
-    const R = 15.7, n = Math.ceil((a1 - a0) * R / 1.8);
-    curb(PM.stone, '#c4bba7', R - 0.17, R + 0.17, A, A + 0.14, a0, a1, n);
-    curb(PM.white, PM.drape, R - 0.2, R + 0.2, A + 0.74, A + 0.92, a0, a1, n);
-    const m = Math.max(2, Math.round((a1 - a0) * R / 0.5));
-    for (let i = 0; i < m; i++) baluster(P(R, a0 + (a1 - a0) * (i + 0.5) / m, A + 0.14), 0.6);
-    for (const a of [a0, a1]) { const p = P(R, a, A); box('pret', 0.46, 1.04, 0.46, { p, ry: -a, c: PM.stone, noao: true }); blob(tr(p[0], A + 1.2, p[2]), [0, 0, 0], 0.17, PM.white, { key: 'pret' }); }
-  }
-
-  // ---- the four pools and their walls
-  const SW = 2.35, RO = 11.1, Rin = (phi) => 7.95 - 0.55 * Math.cos(4 * phi);   // half width of a stair; the pool's outer edge; the terrace edge, 7.4 m at the stairs and 8.5 m on the diagonals
-  const dA = (r) => Math.asin(SW / r), TH0 = PRET.stairs[0];
-  for (let k = 0; k < 4; k++) {
-    const th = PRET.stairs[k], n = 12;
-    // inner and outer edge of the pool at step u of the sector: both stop on the straight flanks of the stairs
-    const inner = (u) => { let a = th + dA(7.7) + (PI / 2 - 2 * dA(7.7)) * u; const r = Rin(a - TH0); a = th + dA(r) + (PI / 2 - 2 * dA(r)) * u; return [Rin(a - TH0), a]; };
-    const outer = (u) => [RO, th + dA(RO) + (PI / 2 - 2 * dA(RO)) * u];
-    for (let i = 0; i < n; i++) {
-      const [r0, a0] = inner(i / n), [r1, a1] = inner((i + 1) / n), [, b0] = outer(i / n), [, b1] = outer((i + 1) / n);
-      Q.q(PM.water, [0, 1, 0], P(r0, a0, WY), P(RO, b0, WY), P(RO, b1, WY), P(r1, a1, WY));
-      // the niche wall: six niches in the quarter, from under the water to the cornice
-      const am = (a0 + a1) / 2, u0 = i / n * 6, u1 = (i + 1) / n * 6;
-      Q.q('#ffffff', [Math.cos(am), 0, Math.sin(am)], P(r0, a0, A), P(r1, a1, A), P(r1, a1, T - 0.22), P(r0, a0, T - 0.22), [[u0, 0.103], [u1, 0.103], [u1, 0.597], [u0, 0.597]]);
-      Q.q(PM.white, [Math.cos(am), 0, Math.sin(am)], P(r0 + 0.16, a0, T - 0.22), P(r1 + 0.16, a1, T - 0.22), P(r1 + 0.16, a1, T + 0.06), P(r0 + 0.16, a0, T + 0.06));
-      Q.q(PM.dim, [0, -1, 0], P(r0, a0, T - 0.22), P(r1, a1, T - 0.22), P(r1 + 0.16, a1, T - 0.22), P(r0 + 0.16, a0, T - 0.22));
-      Q.q(PM.stone, [0, 1, 0], P(r0 - 0.35, a0, T + 0.06), P(r1 - 0.35, a1, T + 0.06), P(r1 + 0.16, a1, T + 0.06), P(r0 + 0.16, a0, T + 0.06));
-      // the rail over the cornice, on its small supports
-      const y0 = T + 0.5, y1 = T + 0.64;
-      Q.q(PM.white, [0, 1, 0], P(r0 - 0.22, a0, y1), P(r1 - 0.22, a1, y1), P(r1 + 0.02, a1, y1), P(r0 + 0.02, a0, y1));
-      for (const [d, out] of [[0.02, 1], [-0.22, -1]]) Q.q(PM.drape, [out * Math.cos(am), 0, out * Math.sin(am)], P(r0 + d, a0, y0), P(r1 + d, a1, y0), P(r1 + d, a1, y1), P(r0 + d, a0, y1));
-    }
-    for (let i = 0; i <= 8; i++) { const [r, a] = inner(i / 8); baluster(P(r - 0.1, a, T + 0.06), 0.45, 0.12); }
-    for (let j = 0; j < 6; j++) {   // an animal's head in each niche, spouting over the pool
-      const [r, a] = inner((j + 0.5) / 6), M = frame(...P(r, a, A + 0.72), Math.cos(a), Math.sin(a));
-      taper('pret', M, [0, 0.1, -0.05], [0, -0.04, 0.4], 0.21, 0.1, 5, PM.white, { uvo: MOTTLE(j) });
-      blob(M, [0, -0.07, 0.4], 0.11, PM.drape, { key: 'pret' });
-      for (const sg of [-1, 1]) blob(M, [sg * 0.15, 0.27, 0.07], 0.08, PM.drape, { key: 'pret', ky: 1.6, kx: 0.7 });
-    }
-    const o0 = outer(0)[1], o1 = outer(1)[1];
-    curb(PM.white, PM.stone, RO - 0.08, RO + 0.7, A, A + 0.5, o0, o1, 14);
-  }
-  // ---- the terrace and the round basin
-  for (let k = 0; k < 48; k++) {
-    const a = TH0 + k * TWO / 48, b = a + TWO / 48, ra = Rin(a - TH0), rb = Rin(b - TH0);
-    Q.q(k % 2 ? '#aaa294' : '#a19a8d', [0, 1, 0], P(5.5, a, T), P(ra - 0.1, a, T), P(rb - 0.1, b, T), P(5.5, b, T));
-    Q.q('#c6bdac', [0, 1, 0], P(4.4, a, T + 0.003), P(5.5, a, T + 0.003), P(5.5, b, T + 0.003), P(4.4, b, T + 0.003));
-  }
-  lathe('pret', [[4.5, 0], [4.28, 0.14], [4.3, 0.52], [4.58, 0.66], [4.55, 0.8], [4.08, 0.8], [3.95, 0.6]], 36, { M: tr(C[0], T, C[1]), c: PM.stone, noao: true });
-  ring('#73a184', 0, 4.0, T + 0.62, 0, TWO, 36);
-
-  // ---- the four stairs, their sloping balustrades, the statues at the foot and the head of each and the little tubs
-  const ZB = 11.5, ZT = 7.25, NR = 9;
-  let fi = 0;
-  const KIT = [['chest', 'down', 0], ['fore', 'hip', 1], ['raise', 'down', 0], ['low', 'chest', 1], ['hip', 'fore', 0], ['down', 'out', 0], ['chest', 'low', 1], ['raise', 'fore', 0]];
-  const statueP = (M, h, o = {}) => { const j = fi++, k = KIT[(j * 3) % KIT.length]; figureP(M, h, { i: j, al: k[0], ar: k[1], skirt: !!k[2] && j % 2 === 0, beard: j % 5 === 2, pet: j % 3 === 1, ...o }); };
-  const pedestal = (M, x, z, y0, h) => { box('pret', 0.72, h - 0.14, 0.72, { M, p: [x, y0, z], c: PM.stone, noao: true }); box('pret', 0.86, 0.14, 0.86, { M, p: [x, y0 + h - 0.14, z], c: PM.white, noao: true }); };
-  const tub = (M, x, y, z, r, kz) => { part('pret', geo('tub', () => new THREE.LatheGeometry([[0.45, 0], [0.9, 0.4], [1.05, 1], [0.84, 1], [0.8, 0.82]].map(p => new THREE.Vector2(p[0], p[1])), 10)), { M, p: [x, y, z], s: [r, 0.55, r * kz], c: PM.stone, noao: true }); part('pret', geo('disc', () => { const g = new THREE.CircleGeometry(1, 10); g.rotateX(-PI / 2); return g; }), { M, p: [x, y + 0.47, z], s: [r * 0.84, 1, r * kz * 0.84], c: PM.water, noao: true }); };
-  for (let k = 0; k < 4; k++) {
-    const th = PRET.stairs[k], M = frame(C[0], 0, C[1], Math.cos(th), Math.sin(th)), run = (ZB - ZT) / NR;
-    for (let i = 0; i < NR; i++) box('pret', 2 * SW, 0.3 + (T - A) * (NR - i) / NR, run, { M, p: [0, A - 0.3, ZT + (i + 0.5) * run], c: i % 2 ? '#bcb3a0' : '#c3baa7', noao: true });
-    const flat = ZB - 0.2 - ZT, slope = Math.atan2(T - A, flat), len = Math.hypot(T - A, flat), zm = ZT + flat / 2;
-    for (const sg of [-1, 1]) {
-      const x = sg * (SW + 0.02), W = (xx, y, z) => new THREE.Vector3(xx, y, z).applyMatrix4(M).toArray();
-      for (const out of [-1, 1]) Q.q(PM.white, [-Math.sin(th) * out * sg, 0, Math.cos(th) * out * sg].map(v => -v), W(x + out * sg * 0.17, A, ZT), W(x + out * sg * 0.17, A, ZB - 0.2), W(x + out * sg * 0.17, A + 0.3, ZB - 0.2), W(x + out * sg * 0.17, T + 0.3, ZT));
-      box('pret', 0.4, 0.14, len, { M, p: [x, (T + A) / 2 + 0.2, zm], rx: slope, c: PM.stone, noao: true });
-      box('pret', 0.42, 0.17, len, { M, p: [x, (T + A) / 2 + 0.92, zm], rx: slope, c: PM.white, noao: true });
-      for (let i = 0; i < 8; i++) { const z = ZT + 0.4 + (ZB - ZT - 0.75) * i / 7.4; baluster(W(x, A + 0.3 + (T - A) * (ZB - 0.2 - z) / flat, z), 0.66); }
-      pedestal(M, x, ZB + 0.1, A, 1.05); statueP(mul(M, tr(x, A + 1.05, ZB + 0.1)), 1.9);
-      pedestal(M, x, ZT - 0.05, T, 1.05); statueP(mul(M, tr(x, T + 1.05, ZT - 0.05)), 1.8);
-      tub(M, x, A, ZB + 0.95, 0.56, 0.85);
-    }
-  }
-  // ---- the river groups: a mass of rock, the river lying against it (an arm on its urn), a standing figure on a pedestal at each side, the oval tub in front
-  PRET.rivers.forEach(([x, z], k) => {
-    const a = Math.atan2(z - C[1], x - C[0]), M = frame(x, A, z, Math.cos(a), Math.sin(a)), beard = k === 0 || k === 2, uvo = MOTTLE(k + 3);
-    const rock = (p, r, o) => blob(M, p, r, PM.drape, { key: 'pret', fine: true, ...o });
-    box('pret', 2.7, 0.45, 1.25, { M, p: [0, 0, 0.1], c: PM.stone, noao: true });
-    rock([0, 0.75, -0.2], 0.66, { ky: 1.15 }); rock([-0.85, 0.62, -0.1], 0.46); rock([0.8, 0.58, -0.15], 0.42);
-    const L = (p, q, ra, rb, col = PM.white, kz = 1, n = 5) => taper('pret', M, p, q, ra, rb, n, col, { kz, uvo });
-    L([0.12, 0.78, 0.38], [0.82, 1.0, 0.45], 0.19, 0.12); L([0.82, 1.0, 0.45], [1.38, 0.56, 0.52], 0.12, 0.07);
-    L([0.1, 0.7, 0.52], [0.75, 0.68, 0.66], 0.17, 0.11); L([0.75, 0.68, 0.66], [1.46, 0.52, 0.62], 0.11, 0.06);
-    L([0.28, 0.72, 0.42], [-0.12, 0.98, 0.34], 0.2, 0.16, PM.white, 0.75, 6); L([-0.1, 0.95, 0.34], [-0.34, 1.38, 0.32], 0.17, 0.25, PM.white, 0.65, 6); L([-0.34, 1.37, 0.32], [-0.39, 1.51, 0.32], 0.25, 0.07, PM.white, 0.65, 6);
-    L([-0.39, 1.47, 0.32], [-0.44, 1.64, 0.34], 0.07, 0.065, PM.white, 1, 4);
-    blob(M, [-0.45, 1.74, 0.36], 0.14, PM.white, { key: 'pret', fine: true, ky: 1.2 }); blob(M, [-0.46, 1.8, 0.28], 0.15, PM.shade, { key: 'pret', fine: true });
-    if (beard) blob(M, [-0.44, 1.64, 0.46], 0.11, PM.shade, { key: 'pret', ky: 1.4 });
-    L([-0.58, 1.36, 0.34], [-0.92, 1.0, 0.45], 0.09, 0.065, PM.white, 1, 4); L([-0.92, 1.0, 0.45], [-0.66, 0.88, 0.62], 0.065, 0.045, PM.white, 1, 4);
-    L([-0.1, 1.34, 0.38], [0.22, 1.12, 0.5], 0.09, 0.065, PM.white, 1, 4); L([0.22, 1.12, 0.5], [0.58, 1.08, 0.55], 0.065, 0.045, PM.white, 1, 4);
-    L([-0.2, 0.9, 0.48], [0.62, 0.84, 0.58], 0.17, 0.1, PM.shade, 0.7);
-    L([-1.42, 0.55, 0.4], [-1.08, 0.67, 0.49], 0.1, 0.25, PM.stone, 1, 8); L([-1.08, 0.67, 0.49], [-0.82, 0.76, 0.55], 0.25, 0.09, PM.stone, 1, 8); L([-0.82, 0.76, 0.55], [-0.68, 0.81, 0.58], 0.09, 0.13, PM.dim, 1, 8);
-    if (k === 3) {   // the horse beside the south-east river
-      L([0.95, 0.65, -0.05], [1.02, 1.6, 0.18], 0.32, 0.17, PM.white, 0.7, 6); L([1.02, 1.6, 0.18], [1.46, 1.38, 0.5], 0.17, 0.08, PM.white, 0.8);
-      blob(M, [1.46, 1.37, 0.51], 0.09, PM.drape, { key: 'pret' }); blob(M, [0.82, 1.45, -0.02], 0.2, PM.shade, { key: 'pret', ky: 1.7, kx: 0.6 });
-      for (const sg of [-1, 1]) blob(M, [1.0 + sg * 0.1, 1.83, 0.18], 0.07, PM.white, { key: 'pret', ky: 1.8 });
-    }
-    for (const sg of [-1, 1]) { pedestal(M, sg * 1.98, -0.45, 0, 0.9); statueP(mul(M, tr(sg * 1.98, 0.9, -0.45)), 1.9, { pet: false }); }
-    tub(M, 0, 0, 1.55, 1.15, 0.66);
-  });
-  // ---- the herms of the entrances: a tapering shaft with scrolls at its sides and a mask, the half figure on it with crossed arms
-  const herms = () => PRET.herms.forEach(([x, z], k) => {
-    const gy = groundY(x, z), a = Math.atan2(z - C[1], x - C[0]), M = frame(x, gy, z, Math.cos(a), Math.sin(a)), t = Math.max(2.0, A + lean(x, z) + 0.45 - gy), uvo = MOTTLE(k);
-    box('pret', 1.3, 0.65, 1.05, { M, p: [0, -0.25, 0], c: PM.stone, noao: true });
-    box('pret', 0.94, t - 0.4, 0.8, { M, p: [0, 0.4, 0], c: PM.drape, noao: true });
-    box('pret', 1.1, 0.14, 0.92, { M, p: [0, t - 0.12, 0], c: PM.white, noao: true });
-    blob(M, [0, t - 0.52, 0.4], 0.2, PM.white, { key: 'pret', fine: true, ky: 1.2, kz: 0.55 }); blob(M, [0, t - 0.74, 0.4], 0.13, PM.shade, { key: 'pret', ky: 1.5, kz: 0.6 });
-    for (const sg of [-1, 1]) { part('pret', geo('scroll', () => new THREE.CylinderGeometry(1, 1, 1, 9)), { M, p: [sg * 0.55, 0.74, 0], rx: PI / 2, s: [0.33, 0.55, 0.33], c: PM.white, noao: true }); blob(M, [sg * 0.55, 0.74, 0.3], 0.1, PM.shade, { key: 'pret', kz: 0.5 }); }
-    const L = (p, q, ra, rb, col = PM.white, kz = 1, n = 5) => taper('pret', M, p, q, ra, rb, n, col, { kz, uvo });
-    L([0, t, 0], [0, t + 0.62, 0.02], 0.35, 0.45, k % 2 ? PM.drape : PM.white, 0.66, 7); L([0, t + 0.61, 0.02], [0, t + 0.86, 0], 0.45, 0.2, PM.white, 0.6, 7);
-    L([0, t + 0.82, 0], [0, t + 0.98, 0.02], 0.12, 0.11, PM.white, 1, 4);
-    blob(M, [0, t + 1.13, 0.05], 0.2, PM.white, { key: 'pret', fine: true, ky: 1.2 }); blob(M, [0, t + 1.2, -0.05], 0.21, PM.shade, { key: 'pret', fine: true, ky: k % 2 ? 1.05 : 0.9 });
-    if (!(k % 2)) blob(M, [0, t + 0.98, 0.18], 0.13, PM.shade, { key: 'pret', ky: 1.5 });
-    for (const sg of [-1, 1]) { L([sg * 0.45, t + 0.7, 0], [sg * 0.46, t + 0.3, 0.17], 0.13, 0.1, PM.white, 1, 4); L([sg * 0.46, t + 0.3, 0.17], [-sg * 0.12, t + 0.42 + sg * 0.07, 0.33], 0.1, 0.06, PM.drape, 1, 4); }
-  });
-  // ---- the stem in the middle of the basin: three bowls, each carried by figures, horses' heads between, and on top the small figure with the horn
-  {
-    const O = tr(C[0], 0, C[1]), B1 = T + 2.05, B2 = B1 + 3.0, B3 = B2 + 1.55;
-    const bowl = (y, r, d) => lathe('pret', [[0.28, -d], [r * 0.55, -d * 0.86], [r * 0.66, -d * 0.62], [r * 0.95, -d * 0.3], [r, -0.02], [r * 0.97, 0.05], [r * 0.8, -0.04], [0.2, -d * 0.22]].map(q => [q[0], q[1]]), 20, { M: mul(O, tr(0, y, 0)), c: '#dcd8c2', noao: true, uv: 'keep', uvk: [3, 0.3], uvo: [0, 0.65] });
-    const stem = (y0, y1, ra, rb) => taper('pret', O, [0, y0, 0], [0, y1, 0], ra, rb, 8, PM.shade, { uvo: MOTTLE(2) });
-    const around = (n, r, y, f, off = 0) => { for (let i = 0; i < n; i++) { const a = off + i * TWO / n; f(frame(C[0] + r * Math.cos(a), y, C[1] + r * Math.sin(a), Math.cos(a), Math.sin(a)), i); } };
-    stem(T, T + 1.0, 1.15, 0.7);
-    around(3, 0.62, T + 0.72, (M, i) => figureP(M, 1.15, { i, far: true, al: 'raise', ar: 'raise', c: PM.drape }), TH0 + 0.5);
-    stem(T + 0.9, B1 - 0.2, 0.5, 0.4);
-    bowl(B1, 1.62, 0.62);
-    around(4, 1.62, B1 - 0.02, (M) => blob(M, [0, 0, 0], 0.17, PM.stone, { key: 'pret', kx: 1.6, ky: 0.7 }), TH0 + PI / 4);
-    stem(B1 - 0.15, B1 + 0.85, 0.42, 0.26);
-    around(4, 0.3, B1 + 0.55, (M, i) => { taper('pret', M, [0, -0.35, -0.05], [0, 0.18, 0.14], 0.19, 0.13, 5, PM.drape, { uvo: MOTTLE(i) }); taper('pret', M, [0, 0.18, 0.14], [0, -0.05, 0.5], 0.13, 0.065, 5, PM.white, { uvo: MOTTLE(i + 1) }); }, TH0);
-    lathe('pret', [[0.2, 0], [0.74, 0.04], [0.78, 0.14], [0.2, 0.18]], 14, { M: mul(O, tr(0, B1 + 0.8, 0)), c: PM.shade, noao: true });
-    stem(B1 + 0.9, B2 - 0.5, 0.26, 0.2);
-    around(3, 0.42, B1 + 0.98, (M, i) => figureP(M, 1.4, { far: true, i: i + 4, al: i === 1 ? 'chest' : 'raise', ar: i === 2 ? 'hip' : 'raise' }), TH0);
-    around(5, 0.4, B2 - 0.62, (M) => blob(M, [0, 0, 0], 0.22, PM.drape, { key: 'pret', fine: true }), TH0 + 0.3);
-    bowl(B2, 1.12, 0.5);
-    stem(B2 - 0.1, B3 - 0.3, 0.2, 0.13);
-    around(3, 0.22, B2 + 0.04, (M, i) => figureP(M, 1.1, { far: true, i: i + 1, al: 'raise', ar: 'chest', c: PM.drape }), TH0 + 1.0);
-    bowl(B3, 0.78, 0.36);
-    stem(B3 - 0.1, B3 + 0.1, 0.24, 0.2);
-    const M = frame(C[0], B3 + 0.08, C[1], 0.97, -0.25);
-    figureP(M, 1.3, { i: 8, al: 'chest', ar: 'low' });
-    taper('pret', M, [-0.04, 0.34, 0.14], [-0.27, 1.0, 0.18], 0.05, 0.15, 6, PM.drape, { cap: true }); for (const [dx, dy] of [[-0.3, 1.06], [-0.19, 1.08], [-0.34, 0.96]]) blob(M, [dx, dy, 0.18], 0.08, PM.white, { key: 'pret' });
-  }
-  Q.flush(); flushStamps();
-  for (const g of BINS.pret) { const p = g.attributes.position.array; for (let i = 0; i < p.length; i += 3) p[i + 1] += lean(p[i], p[i + 2]); }
-  // what stands on the real ground is built after the shear: the footing under the lowest step, and the herms
-  for (let i = 0; i < 40; i++) {
-    const [p, q] = [i, i + 1].map(k => [C[0] + RS * Math.cos(k * TWO / 40), C[1] + RS * Math.sin(k * TWO / 40)]), top = YS + Math.max(lean(p[0], p[1]), lean(q[0], q[1])) + 0.02, low = Math.min(groundY(p[0], p[1]), groundY(q[0], q[1])) - 0.3;
-    if (low < top) wallQuad('pret', q, p, low, top, [0, 0, 0, 0], '#a39a87', { noao: true });
-  }
-  herms(); flushStamps();
-
-  // ---- the iron railing on the precinct, its posts (a small figure on every other one), and a lamp beside each pair of herms
-  {
-    const F = PRET.fence, iron = '#303238'; let post = 0;
-    for (let i = 0; i < F.length; i++) {
-      const p = F[i], q = F[(i + 1) % F.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.round(L / 2.6));
-      for (let k = 0; k < n; k++) {
-        const a = [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n], b = [p[0] + (q[0] - p[0]) * (k + 1) / n, p[1] + (q[1] - p[1]) * (k + 1) / n];
-        const ya = groundY(a[0], a[1]), yb = groundY(b[0], b[1]);
-        // a panel that follows the ground: its foot on the two posts
-        wallQuad('pretrail', a, b, 0, 1, [0, 0, L / n / 1.28, 1], '#ffffff', { noao: true });
-        const g = BINS.pretrail[BINS.pretrail.length - 1].attributes.position;
-        for (let v = 0; v < g.count; v++) { const top = g.getY(v) > 0.5, atA = Math.hypot(g.getX(v) - a[0], g.getZ(v) - a[1]) < 0.01; g.setY(v, (atA ? ya : yb) + (top ? 1.72 : 0.02)); }
-        box('dark', 0.13, 1.92, 0.13, { p: [a[0], ya - 0.05, a[1]], c: iron, noao: true });
-        if (!(post++ % 2)) { blob(tr(a[0], ya + 2.0, a[1]), [0, 0, 0], 0.12, iron, { key: 'dark' }); blob(tr(a[0], ya + 2.17, a[1]), [0, 0, 0], 0.075, iron, { key: 'dark' }); }
-      }
-    }
-    for (const [x, z] of [F[1], F[7], F[11], F[19]]) {
-      const y = groundY(x, z);
-      cyl('dark', 0.07, 0.17, 3.3, 6, { p: [x, y, z], c: iron, noao: true });
-      cyl('pret', 0.26, 0.17, 0.44, 6, { p: [x, y + 3.3, z], c: '#d9cfa6', noao: true, uv: 'world' });
-      cyl('dark', 0.03, 0.33, 0.24, 6, { p: [x, y + 3.74, z], c: iron, noao: true });
-    }
-  }
-  flushStamps();   // the finials of the posts
-  (KEEPOUT.circles || (KEEPOUT.circles = [])).push({ name: 'Fontana Pretoria', x: C[0], z: C[1], r: 19 });
+  }), railing.scale, { alphaTest: railing.alphaTest, side: THREE.DoubleSide, roughness: railing.roughness, noShadow: true });
 }
 
 // ---- Palazzo delle Aquile ----
@@ -1780,6 +1561,8 @@ function paintMajolica(g, w, h) {   // one side of the Porta Nuova roof: small g
   g.fillRect(w / 2 - w * 0.06, h * 0.23, w * 0.12, h * 0.045);
 }
 const TEATRO_PACKAGE = getLandmarkPackage('landmark-teatro-massimo');
+const FOUNTAIN_PACKAGE = getLandmarkPackage('landmark-fontana-pretoria');
+const fountainKit = { quadSet, box, cyl, lathe, part, geo, taper, blob, figureP, flushStamps, wallQuad, bins: BINS };
 const PORTA_NUOVA_PACKAGE = getLandmarkPackage('landmark-porta-nuova');
 const emitCentroParts = createCentroPartEmitter({
   slab, box, cyl, lathe, sphere, part, archPath, archRing, arched, coarse, rectShape, shapeGeo,
@@ -1796,7 +1579,20 @@ function centroPackageFrame(model, terrain, outline) {
   return frame(x, y, z, ...model.normal);
 }
 
-function emitCentroPackage({ centro }, ctx, { terrain = groundY, onlyGroup } = {}) {
+function emitCentroPackage({ centro, placement }, ctx, { terrain = groundY, onlyGroup } = {}) {
+  if (centro.fountain) {
+    prepareFountainMaterials(centro.fountain.materials);
+    BASEY = terrain(...centro.centre) + centro.fountain.walkElevation - 2;
+    emitRadialFountain(centro, fountainKit, terrain, onlyGroup);
+    if (ctx) {
+      const circles = KEEPOUT.circles ??= [];
+      if (!circles.some(circle => circle.name === placement.name)) {
+        const [x, z] = centro.centre;
+        circles.push({ name: placement.name, x, z, r: centro.fountain.keepoutRadius });
+      }
+    }
+    return;
+  }
   const building = centro.footprint && byId(centro.footprint);
   if (centro.footprint && !building && (ctx || centro.ground === 'footprint-min')) return;
   for (const { key, size, scale, doubleSided } of centro.textures ?? (centro.texture ? [centro.texture] : [])) {
@@ -2297,11 +2093,25 @@ function buildNormanni() {
 // ====================================================================================================
 // entry points
 // ====================================================================================================
+function cachedCentroEntry(definition) {
+  return [definition.placement.name, (ctx, group) => {
+    const footprint = definition.centro.footprint;
+    const outline = footprint ? byId(footprint)?.p : undefined;
+    if (footprint && !outline) return {};
+    const perMaterial = buildWithLandmarkSnapshot(ctx, definition, outline, group, groundY, terrain => {
+      emitCentroPackage(definition, ctx, { terrain });
+      return finish(group);
+    }, attachLandmarkMesh);
+    if (footprint) ctx.skip.add(footprint);
+    return perMaterial;
+  }, definition.placement];
+}
+
 const BUILDERS = [
   ['Quattro Canti', buildQuattroCanti],
-  ['Fontana Pretoria', buildPretoria],
+  cachedCentroEntry(FOUNTAIN_PACKAGE),
   ['Palazzo delle Aquile', buildAquile],
-  [TEATRO_PACKAGE.placement.name, ctx => emitCentroPackage(TEATRO_PACKAGE, ctx), TEATRO_PACKAGE.placement],
+  cachedCentroEntry(TEATRO_PACKAGE),
   ['Cattedrale', buildCattedrale],
   [PORTA_NUOVA_PACKAGE.placement.name, ctx => emitCentroPackage(PORTA_NUOVA_PACKAGE, ctx), PORTA_NUOVA_PACKAGE.placement],
   ['Porta Felice', buildPortaFelice],
@@ -2346,8 +2156,6 @@ const COLLISION = (() => {
   const out = {};
   // Quattro Canti: the four fountains are solid (the lowest step is 2.78 m in radius): the lapa, and the camera's line to it, used to go straight through the basins
   { const f = qcFountains(); if (f.length) out['Quattro Canti'] = [...f.flatMap(c => ringSegs(circleRing(c[0], c[1], 2.65, 12))), ...qcCandelabra().flatMap(c => ringSegs(circleRing(c[0], c[1], 0.32, 6)))]; }
-  // Fontana Pretoria: the iron railing on the precinct (the mapped walls there leave gaps on two sides, and break), and the two older rings inside it (r 12.05 and 10.45): the fountain is not for driving in
-  { const c = pretoriaCentre(); out['Fontana Pretoria'] = [...ringSegs(PRET.fence), ...ringSegs(circleRing(c[0], c[1], 12.05, 32)), ...ringSegs(circleRing(c[0], c[1], 10.45, 24))]; }
   // Santa Caterina: the double stair on Piazza Bellini, one block along the front (the footprint has the front wall), and the pilasters and the portal that stand out from the flank on Piazza Pretoria
   { const O = [106.2, 23.6], n = [-0.969, 0.247];
     out['Santa Caterina'] = [...ringSegs(localRect(SCA.O, SCA.N[0], SCA.N[1], -10.05, 10.05, -0.1, 3.35)), ...ringSegs(localRect(O, n[0], n[1], -35.2, 35.2, -0.3, 0.45)), ...ringSegs(localRect(O, n[0], n[1], -3.0, 3.0, -0.3, 0.75))];
@@ -2360,7 +2168,7 @@ const COLLISION = (() => {
   return out;
 })();
 const BUILD_AT = {
-  'Quattro Canti': [0, 0, 60], 'Fontana Pretoria': [72, 26, 40], 'Palazzo delle Aquile': [85, 65, 50], 'Cattedrale': [-456, 151, 110],
+  'Quattro Canti': [0, 0, 60], 'Palazzo delle Aquile': [85, 65, 50], 'Cattedrale': [-456, 151, 110],
   'Porta Felice': [875, -436, 50], 'San Cataldo': [105, 106, 30], 'Santa Caterina': [119, 27, 42], 'Palazzo dei Normanni': [-700, 502, 120],
 };
 export const CENTRO_LANDMARKS = BUILDERS.map(([name, fn, placement]) => ({
@@ -2372,8 +2180,9 @@ export const CENTRO_LANDMARKS = BUILDERS.map(([name, fn, placement]) => ({
     const t0 = performance.now();
     initMaterials();
     const group = new THREE.Group(); group.name = placement?.renderName ?? 'landmark ' + name;
-    try { CUR = name; fn(ctx); } catch (e) { console.error('landmark ' + name + ' failed', e); }
-    const per = finish(group), tris = Object.values(per).reduce((a, b) => a + b, 0);
+    let per;
+    try { CUR = name; per = fn(ctx, group); } catch (e) { console.error('landmark ' + name + ' failed', e); }
+    const tris = Object.values(per ?? finish(group)).reduce((a, b) => a + b, 0);
     STATS[name] = tris; group.userData.tris = tris;
     if (name === 'Quattro Canti' && QC_LAMPS.length) { group.userData.lampPts = new Float32Array(QC_LAMPS); setTimeout(() => dispatchEvent(new Event('pd-lamps-changed')), 0); }
     window.__landmarkTris = { total: Math.round(Object.values(STATS).reduce((a, b) => a + b, 0)), per: STATS };

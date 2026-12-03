@@ -42,6 +42,7 @@ import { raveGround, raveSurf, raveWood, raveWoodTile } from './rave-ground.js';
 import { treeCleared } from './tree-clear.js';
 import { initQuays, registerQuays, unregisterQuays, carve as carveQuay, tileQuays, buildQuayMeshes, clearQuayMeshRegistration } from './quays.js';   // the harbour's quays (board item n10)
 import { CENTRO_LANDMARKS } from './landmarks.js';   // the centro landmark models: built here, when the tiles under them have loaded
+import { clearLandmarkRebuilds } from './landmarks/rebuild-cache.js';
 
 const T = 500;
 const nk = (i, j) => (i + 200) * 1000 + (j + 200);
@@ -2013,6 +2014,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     stopStreaming() {
       if (streamingStopped) return;
       streamingStopped = true;
+      clearLandmarkRebuilds(ctx);
       tele = null;
       if (earlyDrive) closeEarlyDrive(true);
       cancelPrefetch();

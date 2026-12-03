@@ -1,3 +1,4 @@
+import { validateRadialFountain } from './fountain-schema.js';
 import { isAssetCoordinate as finite, isAssetCoordinateTuple as tuple, isHexColor, isPositive, validateFields } from '../engine/assets/validation.js';
 
 const identifier = value => typeof value === 'string' && /^[a-z][a-z0-9-]*$/.test(value);
@@ -87,6 +88,7 @@ function recipes(items, frames, materials, model, path, fail) {
 }
 
 export function validateCentroPackage(model, fail) {
+  if (model?.fountain) return validateRadialFountain(model, fail);
   validateFields(model, ['footprint', 'ground', 'centre', 'normal', 'texture', 'textures', 'orders', 'frames', 'groups', 'components', 'passage'], 'centro', fail);
   if ((model.footprint !== undefined && !osm(model.footprint)) || !tuple(model.centre, 2) || !tuple(model.normal, 2) || !model.normal.some(Boolean) ||
       (model.ground !== undefined && (model.ground !== 'footprint-min' || !model.footprint))) {

@@ -127,6 +127,7 @@ function snapshot(landmark, allowEmpty) {
 
 async function selectedLandmarkFingerprints() {
   verifyTeatroArchitecture();
+  await verifyFountainArchitecture();
   const { R2_P1 } = await import('../../src/lmc-r2.js');
   const landmarks = [
     ...BATCH_I, ...BATCH_J,
@@ -136,6 +137,54 @@ async function selectedLandmarkFingerprints() {
     ...R2_P1.filter(landmark => ['Palazzo Utveggio', 'Palazzo Dato', 'Palazzo Ziino'].includes(landmark.name)),
   ];
   return { ...Object.fromEntries(landmarks.map(landmark => [landmark.name, fingerprint(landmark)])), passage: CUTO_PASSAGE };
+}
+async function verifyFountainArchitecture() {
+  const definition = getLandmarkPackage('landmark-fontana-pretoria');
+  const { groups, fountain } = definition.centro;
+  const find = name => groups.find(group => group.name === name);
+  const { validateRadialFountain } = await import('../../src/landmarks/fountain-schema.js');
+  const invalid = (change, expected) => {
+    const model = structuredClone(definition.centro);
+    change(model);
+    assert.throws(() => validateRadialFountain(model, (path, reason) => { throw Error(path + ' ' + reason); }), expected);
+  };
+  invalid(model => { model.groups.find(g => g.name === 'basins').spouts[0][0] = 'missing'; }, /spouts/);
+  invalid(model => { model.groups.find(g => g.name === 'precinct').postSpacing = 1e-10; }, /postSpacing/);
+  invalid(model => { model.fountain.carvings['river-beard'][0].extra = true; }, /extra/);
+  assert.equal(find('herms').placements.length, 8);
+  assert.equal(find('rivers').placements.length, 4);
+  assert.equal(find('stairs').risers, 9);
+  const spouts = find('basins').spouts.flat();
+  assert.equal(spouts.length, 24);
+  assert.equal(new Set(spouts).size, 5);
+  const tazze = fountain.carvings[find('shaft').carving].filter(p => p.kind === 'profile' && p.uvScale);
+  assert.equal(tazze.length, 3);
+  assert.ok(tazze.every(bowl => bowl.scale[0] > bowl.scale[2]));
+  const walls = definition.placement.walls;
+  const fence = find('precinct').fence;
+  assert.equal(walls.length, fence.length + 32 + 24);
+  assert.deepEqual(walls.slice(0, fence.length), fence.map((p, i) =>
+    [...p, ...fence[(i + 1) % fence.length]].map(n => Math.round(n * 10) / 10)));
+  const release = group => group.children.forEach(mesh => { mesh.geometry.dispose(); mesh.userData.releaseMaterial(); });
+  const options = { terrain: hooks.ground };
+  const entire = buildCentroPackage(definition, options);
+  assert.equal(entire.children.length, 3);
+  assert.equal(entire.getObjectByName('landmarks-pretrail').material.alphaTest, 0.45);
+  let triangles = 0;
+  for (const { name } of groups) {
+    const group = buildCentroPackage(definition, { ...options, onlyGroup: name });
+    assert.ok(group.children.length > 0, name);
+    for (const mesh of group.children) {
+      const { attributes, index } = mesh.geometry;
+      assert.deepEqual(Object.keys(attributes).sort(), ['color', 'normal', 'position', 'uv']);
+      assert.ok(Object.values(attributes).every(a => a.count === attributes.position.count && a.array.every(Number.isFinite)));
+      assert.ok(index.array.every(i => i < attributes.position.count));
+      triangles += index.count / 3;
+    }
+    release(group);
+  }
+  assert.equal(triangles, entire.userData.tris, 'independent architecture groups cover the complete fountain');
+  release(entire);
 }
 function verifyTeatroArchitecture() {
   const definition = getLandmarkPackage('landmark-teatro-massimo');
