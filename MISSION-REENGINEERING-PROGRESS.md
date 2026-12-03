@@ -1,5 +1,46 @@
 # Mission and event consolidation progress
 
+## Phase closeout against e672bc2
+
+The Mission Engine now owns objective sequencing, deadlines, idempotent rewards, scoped subscriptions, passenger boarding and timed route progression. The dispatcher uses a single controller registry, with independent lazy job activation and stable offer order. The shared collection behavior is used by Food, Pub and Leaf. Fare and Festino share the passenger ride lifecycle. Horns and Dump share roadside preparation and results. Hit and Quiet share one lazy module. Scene teardown clears owned actors, audio, graphics, listeners and markers, with protections for pending builds, late callbacks and resources shared between props.
+
+The two replaced entry points are `src/job-hit.js` and `src/job-quiet.js`. Their implementation is now in `src/job-instant.js`. JSON defines reusable objective profiles and five fixed encounter registrations, including their bilingual descriptions and leash boundaries. Controller code still owns event-specific behavior, dialogue timing, rendering and world effects. The universal mission catalog remains future work.
+
+| Activities and facilities | Preservation evidence and coverage |
+| --- | --- |
+| Taxi, tourist, urgent and night fares | Chromium verifies the public slot inventory, quote calculation, caller acceptance, actor transfer, boarding, stopped arrival, payout, cooldown and cleanup for a representative fare. The individual dialogue and tipping variants have partial gameplay coverage. |
+| Festino | Chromium drives the registered controller through boarding, a stopped arrival at the hospital, payout and actor cleanup on source and production. Actor positions and the vehicle are placed by the fixture. The separate disposal test checks the procession's scene, slots, pins, actors and walls. |
+| Hit, Quiet, Delivery and Wanderer | Production-controller tests cover offer preparation, ordering, activation, outcomes, timer and payout rules, cancellation and scoped listeners. The Director tests also cover expiration, displacement and late registration. |
+| Food, Pub, Rave and Leaf | All 14 independent collection traces match. The same fixture checks Rave success, deadline and broken speakers. Separate tests check all 11 pub fronts and release of audio, actor and scene resources during complete and partial construction. |
+| Horns, Dump and Penna | The controller tests cover ordered objectives, payout and cancellation. Horns checks directional crossing, Dump checks pit entry and recovery, and Penna checks session restart and terminal cleanup. Fixed encounter registration and boundaries are exercised by the browser race fixture. |
+| Land races and Pedalo | Catalog and placement checks cover all four land route boundaries. The browser fixture drives Olimpo and Pedalo through countdown, checkpoint traversal, finish, return and cleanup. |
+| Roadworks, night and ambient activities | Node tests cover Roadworks placement, walls, vehicle interaction and GPU cleanup, plus night activity lifecycle, food vendors and friend stops. The fixture checks representative paths and ownership. |
+| HUD, notifications, achievements and progress | HUD clock and result formatting, literal DOM text and duplicate achievement protection pass. Chromium checks the runtime entry point and mission lifecycle. Exhaustive save migration and every achievement trigger remain unverified. |
+| World data, characters and assets | The comparison of 368 tracked asset paths and 1,123 world files finds only additive mission objective schema changes. The preservation fixtures cover 490 vehicle rigs, 21 traffic presets, 174 pedestrian variants and 2,910 fallback poses. The original catalogs preserve route coordinates, actor and object definitions, and the dialogue and audio asset references. Playback of every dialogue and effect remains unverified. |
+| Multiplayer | The two-context browser smoke passed rejection, acceptance, animation and offline cleanup with the isolated local relay simulator. The Rust Worker end-to-end pass belongs to the integrated baseline and is recorded in `docs/architecture/INTEGRATION-REPORT.md`. |
+
+| Runtime scope | Modules | Physical lines | SLOC | Source bytes | Functions | Classes | Exports |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mission core | 20 / 19 | 5,562 / 6,377 | 4,790 / 5,577 | 389,353 / 407,876 | 779 / 972 | 1 / 1 | 46 / 70 |
+| Including mission consumers | 29 / 28 | 8,168 / 9,104 | 7,083 / 7,989 | 557,855 / 580,682 | 1,151 / 1,359 | 7 / 7 | 105 / 131 |
+| Including ambient scene owners | 34 / 33 | 9,660 / 10,740 | 8,359 / 9,409 | 686,730 / 714,460 | 1,385 / 1,625 | 8 / 8 | 114 / 141 |
+
+The columns compare the baseline and final runtime using normalized LF bytes and Acorn token-bearing lines. JSON, tests, generated output and documentation are excluded. The core gained 787 SLOC (16.4%) and 18,523 bytes (4.8%) and has one fewer module. Total code reduction remains open.
+
+The standard production build emitted 1,516 files and 66 additional chunks with 1,926.5 KB of app JavaScript gzip. The simulator used a separate relay-enabled build with the same app bundle hash.
+
+The earlier nine-pair synthetic caller benchmark reduced median loop time from 102.72 to 39.45 ms, with 36,600 to 510 distance evaluations over 600 frames. Three matched short Chromium Hit samples per version measured median p50/p95/p99 of 16.7/33.4/50.0 ms at baseline and 16.7/33.3/50.3 ms at the measured checkpoint. Those results cover the caller loop and one short gameplay condition. The closeout build was not subjected to another whole-game benchmark.
+
+The phase fixed stale offer data after displacement, cleanup after partial start or scene construction, late recovery callbacks, collision bucket order after removal, and release of scripted actors and audio subscriptions. The final targeted Node pass covered 24 scripts. Python ran 88 tests with one optional skip. Architecture gates passed across 365 runtime modules with zero cycles. A comparison of modified runtime modules found all 180 sampled bilingual literal pairs in the final tree. A recursive comparison confirmed every original mission schema value and array entry.
+
+### Deferred backlog
+
+- Universal JSON mission catalog and further controller consolidation.
+- Net source and module reduction, and additional performance optimization.
+- Prolonged stress sessions and deeper comparative benchmarks.
+- Physical mobile input and device coverage.
+- Exhaustive gameplay variants, including authored dialogue and audio triggers, save migration and broader multiplayer coverage.
+
 ## Mission-owned prop teardown
 
 Horns, Rave, Delivery and the dispatcher now use the same scene removal and GPU resource disposal path for exclusively owned props. It deduplicates geometry and materials across roots and continues cleanup after a failing dispose. Rave and Delivery clear their run references before teardown, and release actors, route guidance and pickup state even when a prop cleanup fails. Delivery no longer stores redundant geometry and material references alongside its mesh.

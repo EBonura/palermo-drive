@@ -85,7 +85,8 @@ try {
         const { X, calls, fares, slots, api } = window.__missions;
         const slot = slots.find(item => item.id === 'fare:qc');
         const allCallSlots = calls.slots;
-        const { x, z, vx, vz, vf } = X.car;
+        const { x, z, th, vx, vz, vf } = X.car;
+        const info = X.pedestrians.info;
         try {
           calls.setSlots([slot]);
           Object.assign(X.car, { x: slot.x, z: slot.z, vx: 0, vz: 0, vf: 0 });
@@ -100,18 +101,66 @@ try {
           X.start(accepted);
           const transferred = !slot.callers.length && fares.state.chars.some(actor => actor.id === caller);
           const usedQuote = fares.state.dest.name === X.destInfo(destination).name;
-          X.endEvent(false, true);
+          const ride = fares.state;
+          const passengerIds = new Set(ride.chars.map(actor => actor.id));
+          X.car.th = 0;
+          X.pedestrians.info = id => passengerIds.has(id) ? { ...info(id), x: X.car.x + 1, z: X.car.z - 1 } : info(id);
+          fares.update(0.31);
+          X.pedestrians.info = info;
+          const boarded = ride.phase === 'ride' && ride.chars[0].seated;
+          Object.assign(X.car, { x: ride.dest.x, z: ride.dest.z });
+          fares.update(0.1);
+          const completed = ride.phase === 'drop' && ride.total >= ride.base;
+          fares.update(6);
           X.offer = slot;
           calls.update(0.5, true);
-          return { transferred, usedQuote, idle: !api.busy(), removed: !X.pedestrians.info(caller),
+          return { transferred, usedQuote, boarded, completed, idle: !api.busy(), removed: !info(caller),
             coolingDown: slot.coolUntil > X.now() && slot.callers.length === 0 };
         } finally {
+          X.pedestrians.info = info;
+          if (api.busy()) X.endEvent(false, true);
           calls.setSlots(allCallSlots);
           X.offer = null;
-          Object.assign(X.car, { x, z, vx, vz, vf });
+          Object.assign(X.car, { x, z, th, vx, vz, vf });
         }
       });
-      assert.deepEqual(fareLifecycle, { transferred: true, usedQuote: true, idle: true, removed: true, coolingDown: true });
+      assert.deepEqual(fareLifecycle, { transferred: true, usedQuote: true, boarded: true, completed: true, idle: true, removed: true, coolingDown: true });
+
+      const festinoLifecycle = await page.evaluate(async () => {
+        const { X, api } = window.__missions;
+        await api.preloadJobs();
+        const festino = window.__festino, slot = festino.slot;
+        const { car, pedestrians } = X;
+        const { x, z, th, vx, vz, vf } = car;
+        const info = pedestrians.info;
+        const dest = X.destInfo('ospedale');
+        try {
+          Object.assign(car, { th: 0, vx: 0, vz: 0, vf: 0 });
+          const caller = pedestrians.spawnScripted('nonno', car.x + 1, car.z - 1);
+          if (caller < 0 || !dest) throw new Error('Festino fixture could not place the caller or hospital');
+          slot.callers = [caller];
+          slot.dest = dest;
+          slot.len = 500;
+          slot.pay = 25;
+          X.start(slot);
+          const run = festino.e;
+          const ids = run.chars.map(actor => actor.id);
+          pedestrians.info = id => ids.includes(id) ? { ...info(id), x: car.x + 1, z: car.z - 1 } : info(id);
+          festino.controller.update(0.31);
+          pedestrians.info = info;
+          const boarded = run.phase === 'ride' && run.chars.every(actor => actor.seated);
+          Object.assign(car, { x: dest.x, z: dest.z });
+          festino.controller.update(0.1);
+          const completed = run.phase === 'drop' && run.ok === true && run.total >= 25;
+          festino.controller.update(6);
+          return { boarded, completed, idle: !api.busy(), removed: ids.every(id => !info(id)) };
+        } finally {
+          pedestrians.info = info;
+          if (api.busy()) X.endEvent(false, true);
+          Object.assign(car, { x, z, th, vx, vz, vf });
+        }
+      });
+      assert.deepEqual(festinoLifecycle, { boarded: true, completed: true, idle: true, removed: true });
 
       const failedStart = await page.evaluate(() => {
         const { X, api } = window.__missions;
