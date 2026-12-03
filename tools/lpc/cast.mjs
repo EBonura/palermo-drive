@@ -52,7 +52,7 @@ export function stackOf(sp, idx) {
   if (sp.trim && !longS && !kid && !sp.vestOver) L.push({ id: 'torso/shirts/sleeves/torso_clothes_shortsleeves2', mat: { cloth: cloth(sp.trim) } });
   if (sp.apron && !kid) { const def = getDef('torso/aprons/torso_aprons_apron'); L.push({ id: 'torso/aprons/torso_aprons_apron', variant: pickVariant(def, cloth(sp.apron)) }); }
   if (sp.shirt && sp.tie && !kid) X.push(['suit', 'red']);
-  if (sp.jacket && !kid) X.push(['leather', 'black', true]);   // a black leather jacket worn open over a plain tee (the founder)
+  if (sp.jacket && !kid) X.push(['leather', 'black', true, sp.tee]);   // a black leather jacket worn open over a plain tee (the founder); the jacket is the top layer, sp.tee the colour of the tee between its fronts
   if (sp.zip && !sp.vestOver && sp.sleeve === 'long' && lumOf(sp.top) < 0.2 && !sp.apron) X.push(['leather', 'black']);
   if (sp.print && !kid) X.push(['print', sp.print.kind, 'white', !!sp.print.back]);
   if (sp.bandolier) X.push(['bandolier', lumOf(sp.bandolier) > 0.5 ? 'white' : 'charcoal']);
