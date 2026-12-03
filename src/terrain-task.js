@@ -168,6 +168,7 @@ export function terrainTask(p) {
       const roadDistance = rdf ? roadAt(rdf, x, z) : 0;
       const road = rdf ? 1 - smooth(8, 26, roadDistance) : 0;
       const garden = inGR(x, z);
+      let historicWeight;
       rda[v] = road;
       terrainColor(_c, y, slope, noise, n2, road);
       if (urban > 0) lerp(_c, garden ? C.garden : C.urban, urban);
@@ -185,15 +186,16 @@ export function terrainTask(p) {
       if (zoned) { pav[v] = 1; lerp(_c, C.pave, 0.9); }
       else if (pvf && !covered && y > 1.6 && !garden) {
         const dw = sampleField(pvf, pvf.dist, x, z), dp = sampleField(pvf, pvf.dr, x, z);
-        const w = (1 - smooth(28, 70, dw)) * smooth(0.06, 0.16, sampleField(pvf, pvf.dens, x, z)) * (1 - smooth(0.16, 0.34, slope)), hw = histW(x, z);
-        const sl = Math.max(hw, (1 - smooth(2.5, 4.5, dp)) * (1 - smooth(5, 8, dw)));
+        const w = (1 - smooth(28, 70, dw)) * smooth(0.06, 0.16, sampleField(pvf, pvf.dens, x, z)) * (1 - smooth(0.16, 0.34, slope));
+        historicWeight = histW(x, z);
+        const sl = Math.max(historicWeight, (1 - smooth(2.5, 4.5, dp)) * (1 - smooth(5, 8, dw)));
         if (w * sl > 0.004) { pav[v] = w * sl; lerp(_c, C.pave, w * sl * 0.9); }
         if (w * (1 - sl) > 0.004) { yar[v] = w * (1 - sl); lerp(_c, C.yard, Math.min(1, w * (1 - sl) * 1.15)); }
       }
       if (gt) { const m = tintAt(x, z); _c.r *= m.r; _c.g *= m.g; _c.b *= m.b; }
       if (y > 1.6 && coverK !== 'sand' && coverK !== 'pitch' && pav[v] < 0.3) {
         if (rdf) lerp(_c, C.shoulder, (1 - smooth(4.5, 10, roadDistance)) * (1 - smooth(0.1, 0.35, slope)) * 0.55);
-        outskirtsGrade(_c, (1 - histW(x, z)) * (garden ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)));
+        outskirtsGrade(_c, (1 - (historicWeight ??= histW(x, z))) * (garden ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)));
       }
       cl[k] = _c.r; cl[k + 1] = _c.g; cl[k + 2] = _c.b;
       const q = v * 2; uv[q] = x * p.uvs; uv[q + 1] = z * p.uvs;
