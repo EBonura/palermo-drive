@@ -151,7 +151,7 @@ export function roundGlasses(f, A, tort = true) {   // round frames over the eye
 export function rectGlasses(f, A) {   // thin dark rectangular frames round the eyes
   const { dir, eyes } = A; if (dir === 'back') return;
   if (!eyes || !eyes.length) return oldRect(f, A);
-  for (const e of eyes) lens(f, e, GL[0], true);
+  for (const e of eyes) lens(f, e, GL[0], false);
   frameParts(f, A, GL[0]);
 }
 export function stubble(f, A, skin) {
