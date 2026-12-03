@@ -89,8 +89,7 @@ Changes made to every track: leading silence trimmed, loudness normalised to abo
 | Seed of Revenge (`throne-of-molok-seed-of-revenge`) | Throne of Molok | https://www.youtube.com/watch?v=w9pvc7a17Vs |
 | To The Truth (`lamiera-to-the-truth`) | Lamiera (from the EP To the Truth, promo 2011) | https://www.youtube.com/watch?v=IlTmMmuC2vo (LamieraOfficial) |
 | The Fall (`meet-my-maker-the-fall`) | Meet My Maker (the band's most viewed video) | https://www.youtube.com/watch?v=1tXDad5Sa2k |
-| Let Me Rot (`eraser-let-me-rot`) | Eraser (from the demo Fuck Off And Grind, recorded 14 February 2015; the band's most viewed song on its channel) | https://www.youtube.com/watch?v=f_oHLJYdgFk (Eraser Grind) |
-| Mutual Overkill Deterrence (`eraser-mutual-overkill-deterrence`) | Eraser (title track of the LP Mutual Overkill Deterrence, Night Animal Records) | https://www.youtube.com/watch?v=k9My8Dro5SM (Night Animal Records) |
+| Curriculum Mortis (`eraser-curriculum-mortis`) | Eraser (a new song, not on a release) | Audio file sent by the band by WhatsApp on 1 December 2026 |
 | No Work (`stesso-sporco-sangue-no-work`) | Stesso Sporco Sangue | Audio file sent by WhatsApp |
 | Beer! Sex!... And Fuckin' Roll!!! (`inside-the-hole-beer-sex-and-fuckin-roll`) | Inside The Hole (from Impressions, 2011) | https://www.youtube.com/watch?v=5CaJfw7rFS0 (Inside the Hole - Topic) |
 | Playboy (`lemmerde-playboy`) | Lemmerde (from Catarsiaddosso) | File shared by Francesco Less on Google Drive |

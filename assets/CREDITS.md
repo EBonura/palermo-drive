@@ -182,8 +182,7 @@ Rock and metal from Palermo bands. Re-encoded for the web and loudness normalise
 | Seed of Revenge | Throne of Molok | Helvete & Hate Records | Album Chtonian A.E.O.N. 1010011010 (2007) |
 | To The Truth | Lamiera | Independent release | EP To the Truth (promo, 2010) |
 | The Fall | Meet My Maker | Music by Meet My Maker; lyrics by Marco Cappugi and Davide Nicosia | Single The Fall (2022) |
-| Let Me Rot | Eraser | Independent release | Demo Fuck Off And Grind (2015) |
-| Mutual Overkill Deterrence | Eraser | Night Animal Records | LP Mutual Overkill Deterrence (2020) |
+| Curriculum Mortis | Eraser |  | A new song, not on a release: audio file sent by the band by WhatsApp |
 | No Work | Stesso Sporco Sangue |  | Audio file sent by WhatsApp |
 | Beer! Sex!... And Fuckin' Roll!!! | Inside The Hole | ℗ 2011 Rosalino Zappia | Album Impressions (2011) |
 | Playboy | Lemmerde |  | Album Catarsiaddosso |
