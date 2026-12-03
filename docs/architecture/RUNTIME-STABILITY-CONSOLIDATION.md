@@ -375,3 +375,10 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Consolidation**: the same degenerate-segment handling, clamped projection, and Euclidean distance now come from the shared geometry utility used elsewhere. Runtime file count is unchanged; no speedup is claimed because no isolated before/after benchmark for this query was run.
 - **Verification**: `world-collision-integration.mjs`, `world-lifecycle.mjs`, `world-construction-foundation.mjs` (5 pilots and PDG1 round-trip), `props-spatial-context.mjs`, and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,734.8 KB raw / ~37,736.8 KB gzip.
 - **Status**: **VERIFIED OFFLINE**; world collision, lifecycle, and construction fixtures pass. The collision test's own hot-loop benchmark does not measure `onGravel()` and is not used as performance evidence for this change.
+
+## Continuous Architecture Reengineering — Checkpoint 45
+
+- **Area**: historic-centre radial fade in `src/streets.js` and `src/terrain-task.js`. Migrated both duplicate inverse-smoothstep calculations to the existing `math.js:smoothstep()` and removed the repeated clamp/polynomial expressions.
+- **Architecture**: the street mesh path and worker terrain path now share one curve implementation while continuing to pass their own historic radius parameters. Runtime file count is unchanged; no performance gain is claimed.
+- **Verification**: `world-workers.mjs` passed worker handoff, buffer ownership, cancellation and CPU fallback; `world-construction-foundation.mjs` passed 5 pilots and PDG1 round-trip; `world-lifecycle.mjs` and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,734.8 KB raw / ~37,736.8 KB gzip.
+- **Status**: **VERIFIED OFFLINE**; worker and world-construction checks pass. No dedicated rendered-image comparison was run for the terrain colour transition.

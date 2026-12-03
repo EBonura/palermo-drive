@@ -2,6 +2,7 @@
 // Moved out of main.js so the centro map (D.streets) and the streamed world tiles (src/world.js) build the same way.
 // The world streamer advances streetsIter over several frames.
 import * as THREE from 'three';
+import { smoothstep } from './math.js';
 import { groundY, FBuf, weld, pairs, canvasTex, rnd, rng, signedArea, speckle, rasterMaskIter, hooks } from './core.js';
 import { sliceOver } from './slice.js';
 import { gardenDraw, gardenPatch, GARDEN_REGION as GR } from './gardens.js';
@@ -148,7 +149,7 @@ export const TEX = {
 // polygon: YARD_WIDTH.paving), few walls stand within 45 m of it (opts.density: a wide pavement in front of a row of buildings is a pavement), and it is not a kerbed island between two carriageways (kerbs all round it
 // and under ISLAND_WIDTH wide: the median of Viale Regione Siciliana, su09). Mondello (the garden region, src/gardens.js) is left alone: its piazza and promenade are real. The terrain does the same with its own inferred paving (src/world.js).
 export const { fadeStart: HIST_R0, fadeEnd: HIST_R1, slabRadius: OLD_R } = yard.historic;
-export const histW = (x, z) => { const t = Math.min(1, Math.max(0, (Math.hypot(x, z) - HIST_R0) / (HIST_R1 - HIST_R0))); return 1 - t * t * (3 - 2 * t); };
+export const histW = (x, z) => 1 - smoothstep(HIST_R0, HIST_R1, Math.hypot(x, z));
 const { width: YARD_WIDTH, islandWidth: ISLAND_WIDTH, sparseWallDensity: SPARSE, portBounds: PORT } = yard;
 
 const CHUNK_M = 62.5;

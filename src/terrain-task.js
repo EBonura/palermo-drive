@@ -1,3 +1,5 @@
+import { smoothstep } from './math.js';
+
 // The number work of a terrain tile's vertices (src/world.js terrainMesh): slope and normal from the ground heights, the colour (height, slope, road bench, land cover, paving, yards, the orthophoto's tint) and the
 // pavement, yard and road weights of each vertex of the grid. It runs in a pool worker (src/work-pool.js), so it uses no THREE and reads no game state: everything it needs comes in the payload, and it is the same
 // arithmetic, in the same order, as the loop it replaced (a THREE.Color is three numbers and lerp, copy and multiplyScalar are one line each), so the arrays it returns are the same bytes.
@@ -140,7 +142,7 @@ export function terrainTask(p) {
     return road > 0 ? cutBank(out, road, steep, noise) : out;
   };
   const outskirtsGrade = (c, k) => { if (k > 0) { const l = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; scale(c, 1 - 0.4 * k); c.r += (l * 0.86 - c.r) * 0.4 * k; c.g += (l * 1.04 - c.g) * 0.4 * k; c.b += (l * 0.76 - c.b) * 0.4 * k; } return c; };
-  const histW = (x, z) => { const t = Math.min(1, Math.max(0, (Math.hypot(x, z) - hist[0]) / (hist[1] - hist[0]))); return 1 - t * t * (3 - 2 * t); };
+  const histW = (x, z) => 1 - smoothstep(hist[0], hist[1], Math.hypot(x, z));
   const inGR = (x, z) => x > gr.x0 && x < gr.x1 && z > gr.z0 && z < gr.z1;
   const gtm = col();
   const tintAt = (x, z) => {   // src/world.js tintFn: a multiplier from the orthophoto's relative colours, 20 m cells
