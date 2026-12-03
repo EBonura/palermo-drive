@@ -629,7 +629,7 @@ function* generate(S, BUD) {
   let zebraFootprintGrid = null;
   {
     const zb = new MB(), col = C('#d9d7cc'), colw = C('#bdbcb2');
-    let nz = 0, mapped = 0; const done = [];
+    let nz = 0, mapped = 0; const done = new PointGrid2D(12);
     const paintable = (x, z) => road(x, z) && !raisedMask(x, z);
     const crossingRoad = r => !r.br && !r.tn;
     const zebra = (cx, cz, tx, tz, rnd = rand, ext = null, mappedRoad = null) => {   // (rnd: the side-street zebras below draw from their own stream, so that adding them moves nothing else in the tile; ext: their measured width)
@@ -670,13 +670,13 @@ function* generate(S, BUD) {
         const footprint = { x: cx, z: cz, tx, tz, e1, e2, length };
         (zebraFootprintGrid ||= new PointGrid2D(24)).add(cx, cz, footprint);
       }
-      done.push([cx, cz]); zebraGrid.add(cx, cz, true);
+      done.add(cx, cz, true); zebraGrid.add(cx, cz, true);
     };
     for (const it of osm) {
       if (it.k !== 'crossing') continue;
       zebraGrid.add(it.x, it.z, true);   // marked or not: nobody parks on a crossing
-      if (!crossingHasPaint(it)) { done.push([it.x, it.z]); continue; }
-      if (done.some(d => hyp2(d[0] - it.x, d[1] - it.z) < 10)) continue;
+      if (!crossingHasPaint(it)) { done.add(it.x, it.z, true); continue; }
+      if (done.find(it.x, it.z, 10) !== null) continue;
       const nr = nearRoad(it.x, it.z, 5, crossingRoad); if (!nr) continue;
       if (nr.road.k === 'service' && rand() < 0.5 || fastAt(nr.road, nr.px, nr.pz)) continue;
       zebra(nr.px, nr.pz, nr.tx, nr.tz, rand, null, nr.road);
@@ -696,7 +696,7 @@ function* generate(S, BUD) {
         const o = idx === 0 ? p[1] : idx === p.length - 1 ? p[p.length - 2] : p[idx + 1]; if (!o) continue;
         const L = hyp2(o[0] - j.x, o[1] - j.z); if (L < 14) continue;
         const tx = (o[0] - j.x) / L, tz = (o[1] - j.z) / L, cx = j.x + tx * 6.5, cz = j.z + tz * 6.5;
-        if (done.some(d => hyp2(d[0] - cx, d[1] - cz) < 12) || !road(cx, cz) || rand() < 0.35 || fastAt(r, j.x, j.z)) continue;
+        if (done.find(cx, cz, 12) !== null || !road(cx, cz) || rand() < 0.35 || fastAt(r, j.x, j.z)) continue;
         zebra(cx, cz, tx, tz);
       }
     }
