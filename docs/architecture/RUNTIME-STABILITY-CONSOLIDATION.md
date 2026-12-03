@@ -203,7 +203,7 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Dense workload fixture**: extended `props-lifecycle.mjs` with tile `-2_-5`, which has 36 mapped lamp records (the maximum in the 1,122-file inventory). The fixture guards completion, 240 instances, and 167,217 triangles. Dense-tile fingerprints varied across repeated headless runs even with the committed source, so this fixture does not assert attribute-level parity; the stable full fingerprint and repeat-load assertion remain on the central tile.
 - **Code size**: `src/props.js` stayed at 2,098 lines and increased by 68 normalized UTF-8 bytes versus the prior branch head; the trade replaces growing coordinate arrays and scans with the shared spatial index. No in-game timing benchmark was captured.
 - **Verification**: `props-lifecycle.mjs` (central full fingerprint/reload parity and dense-tile output budgets), `props-spatial-context.mjs`, `prop-tile-batches.mjs`, `architecture-gates.mjs` (364 runtime modules, 0 cycles), Python (88 passed, 1 skipped), and production build passed. Optional lidar/DEM inputs were unavailable. Build output: 1,436 files / 55,734.9 KB raw / 37,736.9 KB estimated gzip.
-- **Status**: `VERIFIED OFFLINE`; the central fixture protects exact output and the dense fixture protects the full build counts. The source of dense-fixture fingerprint variation remains unaudited.
+- **Status**: `VERIFIED OFFLINE`; the central fixture protects exact output and the dense fixture protects the full build counts. The dense-fingerprint clock variance reported here was traced and fixed in checkpoint 32.
 
 ## Continuous Architecture Reengineering — Checkpoint 22
 
@@ -277,3 +277,11 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Verification**: `texture-engine.mjs`, `fence-profile.mjs`, `world-lifecycle.mjs`, `world-collision-integration.mjs` (100k queries), and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.4 KB raw / 37,737.1 KB estimated gzip.
 - **Limits**: the materials intentionally remain cached for the application lifetime; this change corrects per-owner reference accounting and does not claim GPU-memory reduction.
 - **Status**: `VERIFIED OFFLINE`; tile and bridge geometry/collision checks passed. No in-game streaming soak was run.
+
+## Continuous Architecture Reengineering — Checkpoint 32
+
+- **Area**: deterministic dense prop fixture in `tools/tests/props-lifecycle.mjs`. The dense tile fingerprint varied because the test called `lamps.update()`, which writes signal instance colours from `Date.now()` through the replaceable clock in `signals.js`. The generated geometry and placements were deterministic; the test was hashing a time-dependent traffic-light state.
+- **Change**: froze the exported signal clock at zero in the fixture and added the dense tile's full fingerprint `3f2b8c1813c69f4d4a8f384bf0cd3893006d6bc7d8c65cdb40809cce5f7cadfc` alongside the existing instance and triangle budgets. The fixture now checks its 240 instances, 167,217 triangles, and exact fingerprint.
+- **Evidence**: before freezing the clock, per-mesh hashes showed all 54 of 55 meshes unchanged; only `prop_signal` varied, matching the time-driven light code. With the clock fixed, the whole-process test produced the same fingerprint in five consecutive runs (three sequential and two concurrent), then passed again with the committed assertion. Temporary diagnostic logs were removed.
+- **Verification**: `props-lifecycle.mjs`, `props-spatial-context.mjs`, and `git diff --check` passed.
+- **Status**: `VERIFIED OFFLINE`; the test now separates deterministic prop output from the intentionally time-varying signal phase. No production behavior changed.

@@ -30,6 +30,8 @@ globalThis.PALERMO_DATA = { bounds: [-10000, -10000, 10000, 10000], far: manifes
 
 const THREE = await import('three');
 const { proj } = await import('../../src/core.js');
+const { clock: signalClock } = await import('../../src/signals.js');
+signalClock.now = () => 0;   // keep signal instance colours independent of the wall clock in geometry fingerprints
 const { buildProps } = await import('../../src/props.js');
 
 const tilesDir = path.resolve('world/tiles');
@@ -140,6 +142,7 @@ function tileFingerprint(scene) {
   assert.equal(api.tileStats.instances, 240);
   assert.equal(api.tileStats.tris, 167217);
   assert.equal(api.tileStats.built, 1, 'Dense mapped-lamp tile must finish building');
+  assert.equal(tileFingerprint(scene), '3f2b8c1813c69f4d4a8f384bf0cd3893006d6bc7d8c65cdb40809cce5f7cadfc', 'Dense mapped-lamp tile output must remain deterministic');
 }
 
 console.log('props-lifecycle: cancellation, reload determinism, and dense-tile output budgets verified.');
