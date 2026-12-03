@@ -356,7 +356,6 @@ function* generate(S, BUD) {
   // ---------- 1. real OSM furniture
   const osm = P.items.filter(i => inBounds(i.x, i.z));
   const taken = (it, r) => { occAdd(it.x, it.z, r); };
-  const nearAny = (list, x, z, r) => list.some(q => hyp2(q.x - x, q.z - z) < r);
   let lampGrid = null;
   const addRealLamp = (x, z) => (lampGrid ||= new PointGrid2D(24)).add(x, z, true);
   // n4: the species of a tree from where it stands (src/species.js): explicit OSM / register species first, then the crown kind, then the mix of the place

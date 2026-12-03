@@ -211,3 +211,10 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Code size**: `src/mission-engine.js` decreased by 1 line and 34 normalized UTF-8 bytes versus the prior branch head.
 - **Verification**: `mission-engine.mjs` (lifecycle, multi-objective progression, timer precision, reward idempotency, job wiring, and cleanup), `architecture-gates.mjs` (364 runtime modules, 0 cycles), Python (88 passed, 1 skipped), and production build passed. Optional lidar/DEM inputs were unavailable. Build output: 1,436 files / 55,734.9 KB raw / 37,737.0 KB estimated gzip.
 - **Status**: `VERIFIED OFFLINE`; the shared item filter is covered by the mission-engine suite. Continue auditing gameplay flow and larger maintenance reductions.
+
+## Continuous Architecture Reengineering — Checkpoint 23
+
+- **Area**: removed the unused `nearAny` helper from `props.js`; repository search found only its declaration and no call sites. Proximity checks continue through their existing dedicated paths.
+- **Code size**: `src/props.js` decreased by 1 line and 81 normalized UTF-8 bytes versus the prior branch head.
+- **Verification**: `props-lifecycle.mjs`, `props-spatial-context.mjs`, `mission-engine.mjs`, and `architecture-gates.mjs` (364 runtime modules, 0 cycles) passed. Python: 88 passed, 1 skipped. Production build: 1,436 files / 55,734.9 KB raw / 37,737.1 KB estimated gzip. Optional lidar/DEM inputs were unavailable.
+- **Status**: `VERIFIED OFFLINE`; this is direct dead-code removal with no runtime behavior change. Continue the architecture audit.
