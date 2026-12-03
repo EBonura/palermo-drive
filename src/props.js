@@ -1909,7 +1909,7 @@ function* generate(S, BUD) {
 const PDEN = 0.8, PBUD = 3;
 
 // ------------------------------------------------------------------ the module
-const MARKET_OR_POOR = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraffello|Cassari|Argenteria|Capo\b|Carini|Beati Paoli|Albergheria|Casa Professa|Divisi|Lattarini|Biscottari|Bandiera|Alloro|Cala\b|Sant'Agostino|Schioppettieri|Ponticello|Sant'Anna|Collegio di Maria|Marina/;
+const MARKET_OR_POOR = new RegExp(`${MARKET_RE.source}|${POOR_RE.source}`);
 
 // ctx: { scene, raisedMask, CURB }. Props now exist per tile only: call api.attachWorld(world) once the streamer exists; every tile that
 // reaches full detail gets its props (parked cars, bins, rubbish, scooters, trees, lamps, benches, kiosks, stalls ...), built in slices of a few
