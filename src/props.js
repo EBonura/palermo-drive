@@ -625,7 +625,7 @@ function* generate(S, BUD) {
 
   // ---------- 3. zebra crossings (decals) from OSM nodes plus junction arms
   const zebraGrid = new PointGrid2D(8);   // crossings reserve parking clearance even without paint
-  const zebraFootprints = [];
+  const zebraFootprintGrid = new PointGrid2D(24);
   {
     const zb = new MB(), col = C('#d9d7cc'), colw = C('#bdbcb2');
     let nz = 0, mapped = 0; const done = [];
@@ -666,7 +666,8 @@ function* generate(S, BUD) {
         if (!measured) for (const fragment of fragments) emit(fragment.corners, fragment.bar);
         nz++;
         if (mappedRoad) mapped++;
-        zebraFootprints.push({ x: cx, z: cz, tx, tz, e1, e2, length });
+        const footprint = { x: cx, z: cz, tx, tz, e1, e2, length };
+        zebraFootprintGrid.add(cx, cz, footprint);
       }
       done.push([cx, cz]); zebraGrid.add(cx, cz, true);
     };
@@ -885,17 +886,17 @@ function* generate(S, BUD) {
     const sp = SPECS[model], L = sp.L, W = sp.W;
     if (mappedBay && !allowsBayCar(x, z, hx, hz, sp, mappedBay)) return false;
     if (laneCorridors.length && carIntersectsReservedCorridors(laneCorridors, x, z, hx, hz, L, W)) return false;
-    for (const crossing of zebraFootprints) {
-      const dx = x - crossing.x, dz = z - crossing.z;
-      if (Math.abs(dx) > 15 || Math.abs(dz) > 15) continue;
+    if (zebraFootprintGrid.find(x, z, 21.214, (crossingX, crossingZ, crossing) => {
+      const dx = x - crossingX, dz = z - crossingZ;
+      if (Math.abs(dx) > 15 || Math.abs(dz) > 15) return false;
       const { tx, tz, e1, e2, length } = crossing;
       const along = dx * tx + dz * tz, across = -dx * tz + dz * tx;
       const alignment = Math.abs(hx * tx + hz * tz), perpendicular = Math.abs(-hx * tz + hz * tx);
       const carAlong = (L * alignment + W * perpendicular) / 2;
       const carAcross = (L * perpendicular + W * alignment) / 2;
-      if (Math.abs(along) < length / 2 + carAlong + 0.35 &&
-          across > -e2 - carAcross - 0.2 && across < e1 + carAcross + 0.2) return false;
-    }
+      return Math.abs(along) < length / 2 + carAlong + 0.35 &&
+          across > -e2 - carAcross - 0.2 && across < e1 + carAcross + 0.2;
+    })) return false;
     for (const bay of mappedBay ? nearbyBays : reservedBayFootprints) {
       if (Math.abs(bay.x - x) > 8 || Math.abs(bay.z - z) > 8) continue;
       if (hyp2(bay.x - x, bay.z - z) < hyp2(bay.length, bay.width) / 2 + L / 2) return false;

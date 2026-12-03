@@ -38,7 +38,10 @@ const context = {
     cycleCorridors: [{ k: 'cycle', p: [25, 8, 90, 8, 90, 9.5, 25, 9.5] }],
     laneMarks: [{ k: 'cycle', x: 120, z: 8, dx: 1, dz: 0 }] } }, SIGNAGE_BAYS: false,
   reservedCorridors, carIntersectsReservedCorridors, SPECS: { van: { L: 4.45, W: 1.82 } },
-  zebraFootprints: [], nearbyBays: [], reservedBayFootprints: [], mappedSignPosts: [],
+  zebraFootprintGrid: { points: [], find(x, z, radius, test) {
+    for (const [px, pz, value] of this.points) if (Math.hypot(px - x, pz - z) < radius && test(px, pz, value)) return value;
+    return null;
+  } }, nearbyBays: [], reservedBayFootprints: [], mappedSignPosts: [],
   road: () => true, nearWall: () => false, occHit: () => false, occAdd: () => {},
   groundY: () => 0, put: () => {}, carCount: 0,
 };
@@ -50,4 +53,7 @@ assert.equal(context.tryCar(101, 1.6, 1, 0, 'van', 1), false, 'tile seam remains
 assert.equal(context.tryCar(77, 9.8, 1, 0, 'van', 1), false, 'cycle lane footprint blocks the body away from cycle symbols');
 assert.equal(context.tryCar(77, 11, 1, 0, 'van', 1), true, 'space beside the cycle corridor remains available');
 assert.equal(context.tryCar(120, 8.5, 1, 0, 'van', 1), false, 'legacy cycle marks protect parking with paint disabled');
+context.zebraFootprintGrid.points.push([200, 100, { tx: 1, tz: 0, e1: 2, e2: 2, length: 8 }]);
+assert.equal(context.tryCar(200, 100, 1, 0, 'van', 1), false, 'nearby zebra footprint blocks parking');
+assert.equal(context.tryCar(200, 80, 1, 0, 'van', 1), true, 'distant zebra footprint does not block parking');
 console.log('Reserved BUS and cycle geometry and placeCar integration passed.');
