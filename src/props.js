@@ -1,4 +1,5 @@
 import { weightedChoice } from './rng.js';
+import { frameBudget } from './slice.js';
 import { createMeshBuilder, hash3 } from './geometry/mesh-builder.js';
 import placement from '../assets/props/placement.json' with { type: 'json' };
 // Street props and vegetation for the whole city: real OSM street furniture (tile.data.props, baked by tools/tiles.py) plus procedural fill
@@ -2190,7 +2191,7 @@ export function buildProps(ctx) {
   function pump(now) {
     if (now - lastPump < 2) return;
     lastPump = now;
-    BUD.t = now + PBUD;
+    BUD.t = now + frameBudget.claim(PBUD, 0.35, 3.5);
     for (;;) {
       let best = null, bd = 1e18;
       for (const j of jobs.values()) if (j.phase < 3) { const dx = j.cx - cp.x, dz = j.cz - cp.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } }
@@ -2234,7 +2235,6 @@ export function buildProps(ctx) {
   scene.onBeforeRender = function (r, sc, camera, ...rest) {
     if (camera.userData.cockpitMirror) { prev.call(this, r, sc, camera, ...rest); return; }
     camera.getWorldPosition(cp);
-    pump(performance.now());
     // [perf pass] sqrt instead of Math.hypot: hypot boxed a heap number per cell mesh per frame
     for (let i = 0; i < cull.length; i++) {
       const im = cull[i], b = im.boundingSphere, dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z;

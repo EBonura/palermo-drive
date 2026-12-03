@@ -10,6 +10,7 @@ import { D, FLOOR, LAT0, LON0, KX, KZ, proj, HAS_NEAR, NEAR, nearH, farH, inNear
 import { hooks } from './core.js';
 import { T } from './lang.js';   // one language at a time (src/lang.js)
 import { CURB } from './streets.js';
+import { frameBudget } from './slice.js';
 import { createWorld } from './world.js';
 import { buildBuildings } from './buildings.js';
 import { buildProps, parked } from './props.js';
@@ -31,7 +32,7 @@ import {
   segmentIntersect2D,
   closestPointOnSegment2D,
 } from './physics/collision-foundation.js';
-import { advanceFootMotion, PLAYER_CONTROLLER } from './player-controller.js';
+import { advanceFootMotion, updatePedestrianSprite, PLAYER_CONTROLLER } from './player-controller.js';
 import { createVehiclePrompt } from './vehicles/vehicle-prompt.js';
 import { createInteractionEngine } from './interaction-engine.js';
 import { resolveParkedContact } from './vehicles/vehicle-contact.js';
@@ -1148,6 +1149,7 @@ renderer.setAnimationLoop(now => {
   if (rec) rec.end(skip);
 });
 function frame(now) {
+  frameBudget.beginFrame(now, perf.governor?.get?.()?.period || 16.67, Boolean(world?.hurry));
   if (!canLookOnFoot() && document.pointerLockElement === canvas) document.exitPointerLock?.();
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); const away = now - last; last = now; // never negative (headless virtual time)
   input.tick(dt * 1000);
@@ -1211,25 +1213,7 @@ function frame(now) {
   const carPos = vehicle.updateVisual(dt);
   if (onFoot) {
     const floorY = groundY(car.x, car.z) + (car.deck || 0) + (raisedMask(car.x, car.z) ? CURB : 0);
-    const speed = Math.hypot(car.vx, car.vz), moving = speed > 0.12;
-    const animationTarget = speed < PLAYER_CONTROLLER.movement.runSpeed ? PLAYER_CONTROLLER.animation.walkRate
-      : speed < PLAYER_CONTROLLER.movement.sprintSpeed ? PLAYER_CONTROLLER.animation.runRate : PLAYER_CONTROLLER.animation.sprintRate;
-    pedestrian.rate += (animationTarget - pedestrian.rate) * (1 - Math.exp(-PLAYER_CONTROLLER.animation.transitionRate * dt));
-    pedestrian.t += dt * (moving ? pedestrian.rate : 0);
-    pedestrian.sprite.position.set(car.x, floorY + footJump, car.z);
-    pedestrian.shadow.position.set(car.x, floorY + 0.025, car.z);
-    const a = Math.atan2(camera.position.x - car.x, camera.position.z - car.z), rel = Math.atan2(Math.sin(a - car.th), Math.cos(a - car.th));
-    let dir = 1, flip = false;
-    if (Math.abs(rel) < Math.PI / 4) dir = 0;
-    else if (Math.abs(rel) > Math.PI * 3 / 4) dir = 2;
-    else { dir = 1; flip = rel > 0; }
-    const phase = Math.floor(pedestrian.t * 4) % 4, cell = moving ? 3 + phase * 3 + dir : dir;
-    if (cell !== pedestrian.cell || flip !== pedestrian.flip) {
-      const u0 = cell / 15, u1 = (cell + 1) / 15, l = flip ? u1 : u0, r = flip ? u0 : u1;
-      pedestrian.uv.setXY(0, l, 1); pedestrian.uv.setXY(1, r, 1); pedestrian.uv.setXY(2, l, 0); pedestrian.uv.setXY(3, r, 0); pedestrian.uv.needsUpdate = true;
-      pedestrian.cell = cell; pedestrian.flip = flip;
-    }
-    pedestrian.sprite.rotation.y = a;
+    updatePedestrianSprite(pedestrian, car, camera.position, floorY, footJump, dt);
   }
   if (footDebug) footDebug.update({ actor: car, onFoot, traffic: traffic.vehicles, abandoned: abandonedVehicles, current: onFoot ? lastVehiclePose : { x: car.x, z: car.z, th: car.th, ...vehicle.getDimensions() }, selected: stealTarget, interactionRadius: INTERACTION_REACH, collision: footCollision });
   const sunY = car.flying ? Math.min(carPos.y, groundY(car.x, car.z) + 25) : carPos.y;   // up in the air the shadows stay on the city below (the shadow box is 320 m wide)
@@ -1245,6 +1229,10 @@ function frame(now) {
   pedestrians.draw(camera); // the crowd's instances, for where the camera is now
   traffic.draw?.(camera, SUN_DIR, (!game.noRender && vehicle.needsMirrorFrame(now)) || drunk.level > 0.001 || drunk.post); // keep rear traffic on frames that refresh the mirrors
   world?.update(dt, camera); // stream tiles around the camera
+  if (!loadingUp) {
+    propsApi.pump?.(camera);
+    game.warm?.pump?.(frameBudget.claim(1.0, 0.25, 4.0), 1);
+  }
   clouds.update(dt); // after dayNight.update (it reads the lights and may thicken the fog inside a cloud) and once the camera is placed (the puffs face it and are sorted from it)
   updateHud(dt);
   minimap.draw(dt);

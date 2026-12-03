@@ -85,3 +85,41 @@ export function pedestrianPersonalSpacePush(distance, dt) {
   const step = Math.max(0, dt);
   return Math.min(0.7 * step, (space - distance) * urgency * step);
 }
+
+/** Update on-foot billboard sprite position, shadow, and directional walk cycle UVs. */
+export function updatePedestrianSprite(pedestrian, actor, cameraPos, floorY, footJump, dt) {
+  const speed = Math.sqrt(actor.vx * actor.vx + actor.vz * actor.vz);
+  const moving = speed > 0.12;
+  const animationTarget = speed < PLAYER_CONTROLLER.movement.runSpeed
+    ? PLAYER_CONTROLLER.animation.walkRate
+    : speed < PLAYER_CONTROLLER.movement.sprintSpeed
+      ? PLAYER_CONTROLLER.animation.runRate
+      : PLAYER_CONTROLLER.animation.sprintRate;
+  pedestrian.rate += (animationTarget - pedestrian.rate) * (1 - Math.exp(-PLAYER_CONTROLLER.animation.transitionRate * dt));
+  pedestrian.t += dt * (moving ? pedestrian.rate : 0);
+  pedestrian.sprite.position.set(actor.x, floorY + footJump, actor.z);
+  pedestrian.shadow.position.set(actor.x, floorY + 0.025, actor.z);
+  const a = Math.atan2(cameraPos.x - actor.x, cameraPos.z - actor.z);
+  const rel = Math.atan2(Math.sin(a - actor.th), Math.cos(a - actor.th));
+  let dir = 1;
+  let flip = false;
+  if (Math.abs(rel) < Math.PI / 4) dir = 0;
+  else if (Math.abs(rel) > Math.PI * 3 / 4) dir = 2;
+  else { dir = 1; flip = rel > 0; }
+  const phase = Math.floor(pedestrian.t * 4) % 4;
+  const cell = moving ? 3 + phase * 3 + dir : dir;
+  if (cell !== pedestrian.cell || flip !== pedestrian.flip) {
+    const u0 = cell / 15;
+    const u1 = (cell + 1) / 15;
+    const l = flip ? u1 : u0;
+    const r = flip ? u0 : u1;
+    pedestrian.uv.setXY(0, l, 1);
+    pedestrian.uv.setXY(1, r, 1);
+    pedestrian.uv.setXY(2, l, 0);
+    pedestrian.uv.setXY(3, r, 0);
+    pedestrian.uv.needsUpdate = true;
+    pedestrian.cell = cell;
+    pedestrian.flip = flip;
+  }
+  pedestrian.sprite.rotation.y = a;
+}

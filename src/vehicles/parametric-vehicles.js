@@ -1316,7 +1316,7 @@ export function buildParametricTrafficGeometry(familyId, options = {}) {
     throw new RangeError(`Unknown vehicle family: ${familyId}`);
   }
 
-  const lodLevel = Number(options.lodLevel || 0);
+  const lodLevel = Number(options.lodLevel ?? 1);
   const car = buildParametricCar(familyId, {
     lodLevel,
     bodyColor: '#ffffff',

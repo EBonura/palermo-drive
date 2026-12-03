@@ -21,7 +21,7 @@ import { signedAreaFlat2D, SpatialQueryAdapter } from './physics/collision-found
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from './streets.js';
 import * as workPool from './work-pool.js';
 import { PALETTE, PV_C, PV_M, RF_M, chamfer, inFlat, paintRoadEdge, pavingRaster, roadAt, sampleField, smooth, terrainBuffers, wallDensity } from './terrain-task.js';
-import { slice, sliceOver } from './slice.js';
+import { slice, sliceOver, frameBudget } from './slice.js';
 import { buildBuildingsIter, warmBuildings } from './buildings.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
 import { treeGeo as makeTreeGeo } from './treegeo.js';
@@ -384,11 +384,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     farUpdate();
   }
-  function farUpdate() {
+  function farUpdate(maxChunks = Infinity) {
     if (!M) return;
     const F = M.far, s = F.s;
+    let built = 0;
     for (const c of far.chunks.values()) {
       if (!c.dirty) continue;
+      if (built >= maxChunks) break;
+      if (built > 0 && frameBudget.over(3.5)) break;
       c.dirty = false;
       let n = 0; const idx = c.idx;
       for (let j = 0; j < c.vz - 1; j++) for (let i = 0; i < c.vx - 1; i++) {
@@ -401,6 +404,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       c.mesh.geometry.setDrawRange(0, n);
       c.mesh.geometry.index.needsUpdate = true;
       c.mesh.visible = n > 0;
+      built++;
     }
   }
   function farHole(t, on) {
@@ -1820,7 +1824,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     update(dt, cam) {
       if (scenerySuspended()) return;
       drawTrams();   // first, on the ground as the physics steps of this frame saw it
-      if (!M) { if (tasks.length) runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs); return; }
+      const baseBudget = world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs;
+      if (!M) { if (tasks.length) runTasks(world.hurry ? baseBudget : frameBudget.claim(baseBudget, 0.4, 4.5)); return; }
       if (!farCity) startScenery();
       const t0 = performance.now();
       const f = tele || cam.position;
@@ -1832,7 +1837,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       }
       markView();
       pump();
-      runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs);
+      runTasks(world.hurry ? baseBudget : frameBudget.claim(baseBudget, 0.4, 4.5));
       freeStep();
       for (const t of tiles.values()) if (!t.task && !t.dead) ensureTask(t);
       if (tele) {
@@ -1840,8 +1845,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         if (t && t.lod === 2 && t.phys) { const d = tele.done; tele = null; d && d(); }
       }
       if (hills) { hills.refresh(far.hidden, far.holeVer); if (hills.ver !== hillsVer) { hillsVer = hills.ver; for (const c of far.chunks.values()) c.dirty = true; } }
-      farUpdate();
-      if (contextDirty) refreshContext();
+      farUpdate(world.hurry ? Infinity : 1);
+      if (contextDirty && (world.hurry || !frameBudget.over(3.5))) refreshContext();
       visPending = countPending();
       const w = performance.now() - t0;
       stat.frames++; stat.work = w; stat.workSum += w; if (w > stat.workMax) stat.workMax = w; if (w > 8) stat.hitches++;

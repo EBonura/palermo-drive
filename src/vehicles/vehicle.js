@@ -43,6 +43,11 @@ import { sfx } from '../sfx.js';
 import { PLAYER_CONTROLLER } from '../player-controller.js';
 import { createCollisionScratch, resolveVehicleWallContact2D } from '../physics/collision-foundation.js';
 const _classicScratch = createCollisionScratch();
+const _streetMat4 = new THREE.Matrix4();
+const _streetPos = new THREE.Vector3();
+const _streetQuat = new THREE.Quaternion();
+const _streetScale = new THREE.Vector3();
+const _streetColor = new THREE.Color(0xffffff);
 import { attachLicensePlatePair, generatePlateText } from './plate-generator.js';
 import { getWheelieProfile, stepWheelie } from './two-wheel-dynamics.js';
 import PLAYER_LIGHTING from '../../assets/vehicles/player-lighting.json' with { type: 'json' };
@@ -209,10 +214,12 @@ export function createVehicle(env) {
     }
     clearStreetVisual();
     streetData = geometry === data.geometry ? data : { ...data, geometry };
-    const root = new THREE.Group(), mesh = new THREE.InstancedMesh(geometry, data.material, 1), m = new THREE.Matrix4();
+    const root = new THREE.Group(), mesh = new THREE.InstancedMesh(geometry, data.material, 1);
     root.name = 'player-street-vehicle';
-    m.compose(new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(...(data.scale || [1, 1, 1])));
-    mesh.setMatrixAt(0, m); mesh.setColorAt(0, data.color || new THREE.Color(0xffffff)); mesh.instanceMatrix.needsUpdate = true;
+    const sc = data.scale;
+    _streetScale.set(sc ? sc[0] : 1, sc ? sc[1] : 1, sc ? sc[2] : 1);
+    _streetMat4.compose(_streetPos.set(0, 0, 0), _streetQuat.identity(), _streetScale);
+    mesh.setMatrixAt(0, _streetMat4); mesh.setColorAt(0, data.color || _streetColor); mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.frustumCulled = false; root.add(mesh);
     root.userData.ownedGeometries = geometry === data.geometry ? [] : [geometry];
