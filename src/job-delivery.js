@@ -13,7 +13,7 @@ import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
 import { formatClock, missionDistance } from './hud.js';
-import { takeMissionCallers, beginMissionResult, createMissionObjectives, createMissionSession, setMissionPhase, updateMissionResult } from './mission-engine.js';
+import { takeMissionCallers, beginMissionResult, createMissionObjectives, createMissionSession, removeMissionProps, runMissionCleanup, setMissionPhase, updateMissionResult } from './mission-engine.js';
 import { deliveryParcel } from './item-art.js';
 import { JOBS, KIND_COLOR, createMissionSlot } from './event-calls.js';
 import { startMissionRouteGuidance, stopMissionRoute } from './route-guide.js';
@@ -119,7 +119,7 @@ export default function setup(X) {
       const g = deliveryParcel(ITEMS[slot.item].c), m = new THREE.MeshBasicMaterial({ vertexColors: true }), mesh = new THREE.Mesh(g, m);
       mesh.frustumCulled = false; mesh.rotation.order = 'YXZ'; mesh.scale.setScalar(0.001); mesh.visible = true; X.scene.add(mesh);
       const limit = q.len / V_AVG + SLACK;
-      run = { slot, dest: q.dest, d: q.d, len: q.len, base: q.pay, limit, phase: 'load', t: 0, mesh, g, m, owner: takeMissionCallers(slot), customer: -1, marker: null, bonus: 0, total: 0, ok: false, said: false };
+      run = { slot, dest: q.dest, d: q.d, len: q.len, base: q.pay, limit, phase: 'load', t: 0, mesh, owner: takeMissionCallers(slot), customer: -1, marker: null, bonus: 0, total: 0, ok: false, said: false };
       session.start(run, {
         id: 'job-delivery',
         titleIt: q.dest.name,
@@ -169,12 +169,17 @@ export default function setup(X) {
       updateMissionResult(X, r, dt, r.ok);
     },
     stop() {
-      session.stop();
-      const r = run; if (!r) return; run = null;
-      X.scene.remove(r.mesh); r.g.dispose(); r.m.dispose();
-      for (const id of r.owner) pedestrians.remove(id);
-      if (r.customer >= 0) pedestrians.remove(r.customer);
-      stopMissionRoute(X, false, r, 'marker');
+      const r = run;
+      run = null;
+      runMissionCleanup([
+        session.stop,
+        ...(r ? [
+          () => removeMissionProps(X.scene, r.mesh),
+          ...r.owner.map(id => () => pedestrians.remove(id)),
+          () => { if (r.customer >= 0) pedestrians.remove(r.customer); },
+          () => stopMissionRoute(X, false, r, 'marker'),
+        ] : []),
+      ]);
     },
   };
 

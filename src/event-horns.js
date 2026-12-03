@@ -13,7 +13,7 @@ import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
 import { missionDistanceTo, timedRouteCard } from './hud.js';
-import { disposeOwnedMeshTree, createRouteEncounter, setMissionPhase, updateMissionResult } from './mission-engine.js';
+import { removeMissionProps, runMissionCleanup, createRouteEncounter, setMissionPhase, updateMissionResult } from './mission-engine.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { getStreetLandmarkPackage as getLandmarkPackage } from './landmarks/package-lookup.js';
@@ -253,10 +253,7 @@ export function createHornsEvents(X, opts = {}) {
   function dispose() {
     if (disposed) return;
     disposed = true;
-    stop();
-    scene.remove(rig, sparks);
-    disposeOwnedMeshTree(rig);
-    disposeOwnedMeshTree(sparks);
+    runMissionCleanup([stop, () => removeMissionProps(scene, rig, sparks)]);
   }
   return { start, update, stop, dispose, leashed, active: () => !!e, shown: () => rig.visible && hornsMesh.visible, get state() { return e; } };
 }

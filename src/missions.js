@@ -46,7 +46,7 @@ import { createAchievements } from './achievements.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { createGuide, GUIDE } from './route-guide.js';
 import { transition } from './transition.js';
-import { MISSION_OBJECTIVE_SCHEMA, disposeOwnedMeshTree, requestMissionWorldPosition, runMissionCleanup } from './mission-engine.js';
+import { MISSION_OBJECTIVE_SCHEMA, disposeOwnedMeshTree, removeMissionProps, requestMissionWorldPosition, runMissionCleanup } from './mission-engine.js';
 import { sfx } from './sfx.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
@@ -874,7 +874,7 @@ function build(env) {
       () => rave.dispose(),
       () => wanderer.dispose(),
       () => night.dispose(),
-      () => { scene.remove(arrow3d); disposeOwnedMeshTree(arrow3d); },
+      () => removeMissionProps(scene, arrow3d),
       () => director.dispose(),
       () => runMissionCleanup(Array.from(beacons, beacon => () => beacon.dispose())),
       () => { for (const marker of ownedMarkers) dropMarker(marker); },

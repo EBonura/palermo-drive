@@ -23,15 +23,19 @@ export function createMissionObjectives(profileId, overrides = []) {
 }
 
 // Only use for trees whose geometries and materials are owned by the caller.
-export function disposeOwnedMeshTree(root) {
+export function disposeOwnedMeshTree(...roots) {
   const resources = new Set();
-  root.traverse(({ geometry, material }) => {
+  for (const root of roots) root.traverse(({ geometry, material }) => {
     if (geometry) resources.add(geometry);
     if (Array.isArray(material)) {
       for (const entry of material) if (entry) resources.add(entry);
     } else if (material) resources.add(material);
   });
-  for (const resource of resources) resource.dispose();
+  runMissionCleanup(Array.from(resources, resource => () => resource.dispose()));
+}
+
+export function removeMissionProps(scene, ...roots) {
+  runMissionCleanup([() => scene.remove(...roots), () => disposeOwnedMeshTree(...roots)]);
 }
 
 // Transfer the actor list to the activity so the call system cannot despawn it.

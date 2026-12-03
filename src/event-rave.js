@@ -6,7 +6,7 @@
 // The text is Palermitan, written by an agent: it is all in assets/missions/lines.json (RAVE_LINES, CALL.rave, CALL.leaf) and in the T(...) calls below, for the owner to correct.
 // createRaveEvents(X, rave) -> { start(slot), update(dt), stop(), active() }
 import { startMissionRouteGuidance, stopMissionRoute } from './route-guide.js';
-import { disposeOwnedMeshTree, takeMissionCallers, createMissionCollection, createMissionEngine, createMissionLeg, createMissionSubscription, createPassengerBoarder, beginMissionResult, updateMissionResult, setMissionPhase } from './mission-engine.js';
+import { removeMissionProps, runMissionCleanup, takeMissionCallers, createMissionCollection, createMissionEngine, createMissionLeg, createMissionSubscription, createPassengerBoarder, beginMissionResult, updateMissionResult, setMissionPhase } from './mission-engine.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
@@ -259,24 +259,28 @@ export function createRaveEvents(X, rave) {
   function start(slot) { if (disposed) return; if (e) { if (e.phase === 'hunt') X.seek(null); stop(); } if (slot.kind === 'rave') startRave(slot); else startLeaf(slot); }
   function update(dt) { if (disposed || !e) return; e.t += dt; if (e.kind === 'rave') updateRave(dt); else updateLeaf(dt); }
   function stop() {
-    missionEngine.cancel('stopped');
-    clearPedKnocks();
-    if (!e) return;
-    pickups.dispose(e);
-    if (e.cargo) {
-      scene.remove(e.cargo);
-      disposeOwnedMeshTree(e.cargo);
-    }
-    if (e.contact >= 0) pedestrians.remove(e.contact);
-    if (e.fr && e.fr.id >= 0) { pedestrians.detach(e.fr.id); pedestrians.remove(e.fr.id); }
-    pickups.hideReturn(e);
-    stopMissionRoute(X); e = null;
+    const run = e;
+    e = null;
+    runMissionCleanup([
+      () => missionEngine.cancel('stopped'),
+      clearPedKnocks,
+      ...(run ? [
+        () => pickups.dispose(run),
+        () => { if (run.cargo) removeMissionProps(scene, run.cargo); },
+        () => { if (run.contact >= 0) pedestrians.remove(run.contact); },
+        () => {
+          if (!(run.fr?.id >= 0)) return;
+          runMissionCleanup([() => pedestrians.detach(run.fr.id), () => pedestrians.remove(run.fr.id)]);
+        },
+        () => pickups.hideReturn(run),
+        () => stopMissionRoute(X),
+      ] : []),
+    ]);
   }
   function dispose() {
     if (disposed) return;
     disposed = true;
-    stop();
-    pickups.destroy();
+    runMissionCleanup([stop, () => pickups.destroy()]);
   }
   // the leash ended the mission (src/missions.js failEvent): the friend gets out and complains
   function leashed() { if (e && e.kind === 'leaf' && e.fr && e.fr.seated) { friendOff(false); fsay('fail', 0.8); } }

@@ -2,6 +2,19 @@
 import { registerHooks } from 'node:module';
 import { createMissionEngine, createMissionSubscription, approachMissionVehicle, retainBoardedPassengers, releaseMissionPassengers, requestMissionWorldPosition, beginMissionResult, setMissionPhase, updateMissionResult, createMissionLeg, createRouteEncounter, createMissionObjectives, MISSION_OBJECTIVE_SCHEMA } from '../../src/mission-engine.js';
 import { stopMissionRoute } from '../../src/route-guide.js';
+import { removeMissionProps } from '../../src/mission-engine.js';
+
+{
+  const calls = [];
+  const failure = new Error('dispose failed');
+  const shared = { dispose() { calls.push('shared'); throw failure; } };
+  const geometry = { dispose() { calls.push('geometry'); } };
+  const first = { traverse(visit) { visit({ material: shared }); } };
+  const second = { traverse(visit) { visit({ geometry, material: shared }); } };
+  const scene = { remove(...roots) { assert.deepEqual(roots, [first, second]); calls.push('remove'); } };
+  assert.throws(() => removeMissionProps(scene, first, second), error => error === failure);
+  assert.deepEqual(calls, ['remove', 'shared', 'geometry']);
+}
 
 for (const arrivalFirst of [true, false]) {
   const mission = createMissionEngine();

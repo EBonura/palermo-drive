@@ -1,5 +1,11 @@
 # Mission and event consolidation progress
 
+## Mission-owned prop teardown
+
+Horns, Rave, Delivery and the dispatcher now use the same scene removal and GPU resource disposal path for exclusively owned props. It deduplicates geometry and materials across roots and continues cleanup after a failing dispose. Rave and Delivery clear their run references before teardown, and release actors, route guidance and pickup state even when a prop cleanup fails. Delivery no longer stores redundant geometry and material references alongside its mesh.
+
+The changes add ten physical lines across existing runtime modules. The Mission Engine fixture verifies single disposal across two roots and cleanup after a thrown error. Mission Engine, Horns, the 14 Collection baseline traces, architecture gates and production build passed. Python ran 88 tests with one skip. Next, measure controller code by responsibility and identify obsolete paths that can be removed entirely.
+
 ## Passenger boarding across mission families
 
 Fare, Festino, Leaf and Wanderer now use the same Mission Engine boarding operation from approaching a door through attachment to the seat. The group controller retains its departure rules. Leaf retains its four-second and pull-away fallbacks. Wanderer retains the missing-actor failure and reboards for the return leg. Distinct disembarkation paths remain because Leaf can walk off with another actor, Wanderer can return to the ambient system, and Fare and Festino release groups at the destination.
