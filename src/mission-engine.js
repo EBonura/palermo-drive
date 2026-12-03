@@ -138,7 +138,7 @@ function snapshotMission(mission) {
   };
 }
 
-export function createMissionEngine({ wallet, onTransition, onObjectiveComplete } = {}) {
+export function createMissionEngine({ wallet, onTransition, onObjectiveComplete, onOutcome } = {}) {
   const registry = new Map();
   let state = 'available';
   let activeMission = null;
@@ -153,13 +153,10 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete 
     if (prevState === nextState) return;
     state = nextState;
     if (typeof onTransition === 'function') {
-      onTransition({
-        from: prevState,
-        to: nextState,
-        reason,
-        mission: snapshotMission(missionForEvent),
-      });
+      onTransition({ from: prevState, to: nextState, reason, mission: snapshotMission(missionForEvent) });
     }
+    if ((nextState === 'completed' || nextState === 'failed') && typeof onOutcome === 'function')
+      onOutcome({ ok: nextState === 'completed', reason, mission: snapshotMission(missionForEvent) });
   }
 
   function registerMission(def) {

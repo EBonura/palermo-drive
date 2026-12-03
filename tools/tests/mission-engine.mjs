@@ -97,11 +97,13 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
   const wallet = createMockWallet(100);
   const transitions = [];
   const completedObjectives = [];
+  const outcomes = [];
 
   const engine = createMissionEngine({
     wallet,
     onTransition: ev => transitions.push(`${ev.from}->${ev.to}`),
     onObjectiveComplete: ev => completedObjectives.push(ev.objective.type),
+    onOutcome: ev => outcomes.push({ ok: ev.ok, reason: ev.reason, missionId: ev.mission.id }),
   });
 
   assert.equal(engine.getState(), 'available');
@@ -176,6 +178,7 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
     'deliver-item',
     'return-to-start',
   ]);
+  assert.deepEqual(outcomes, [{ ok: true, reason: 'objectives-complete', missionId: 'market-run' }]);
 
   // Reward granted exactly once
   assert.equal(wallet.getBalance(), 175);
@@ -272,9 +275,11 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
 {
   const wallet = createMockWallet(20);
   const reasons = [];
+  const outcomes = [];
   const engine = createMissionEngine({
     wallet,
     onTransition: ev => reasons.push({ to: ev.to, reason: ev.reason }),
+    onOutcome: ev => outcomes.push({ ok: ev.ok, reason: ev.reason, missionId: ev.mission.id }),
   });
 
   engine.registerMission({
@@ -293,6 +298,11 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
   assert.equal(engine.getRemainingTime(), null);
   assert.equal(wallet.getBalance(), 20, 'Cancelled mission must not grant reward');
   assert.equal(reasons.at(-1).reason, 'player-aborted');
+  assert.deepEqual(outcomes, [], 'cancellation is not reported as a completed or failed outcome');
+
+  assert.equal(engine.start('cancel-me'), true);
+  assert.equal(engine.fail('test-failure'), true);
+  assert.deepEqual(outcomes, [{ ok: false, reason: 'test-failure', missionId: 'cancel-me' }]);
 
   // Restart then dispose() while active
   assert.equal(engine.start('cancel-me'), true);

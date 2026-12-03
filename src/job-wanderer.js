@@ -70,10 +70,10 @@ export default function setup(X) {
       if (!run || objective.id !== 'drive-to-castle' || run.phase !== 'ride' || run.leg !== 1) return;
       arriveCastle(run);
     },
-    onTransition: ({ to }) => {
+    onOutcome: ({ ok }) => {
       if (!run) return;
-      if (to === 'completed' && run.phase !== 'drop') finishSuccess(run);
-      else if (to === 'failed') X.endEvent(false);
+      if (ok && run.phase !== 'drop') finishSuccess(run);
+      else if (!ok) X.endEvent(false);
     },
   });
 

@@ -27,10 +27,9 @@ export default function setup(X) {
 
   const missionEngine = createMissionEngine({
     wallet: { add: amount => X.addFare(amount) },
-    onTransition: ({ to }) => {
+    onOutcome: ({ ok }) => {
       if (!e || e.phase !== 'run') return;
-      if (to === 'completed') finish(true);
-      else if (to === 'failed') finish(false);
+      finish(ok);
     },
   });
 

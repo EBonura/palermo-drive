@@ -116,10 +116,9 @@ export default function setup(X) {
       X.guide.to(run.dest.x, run.dest.z); beacon.set(run.dest.x, run.dest.z); beacon.show(true); run.marker = X.addMarker(run.dest.x, run.dest.z, COL, 8, 'target');
       run.ledger = [tx(L.base) + ' ' + eur(run.base)];
     },
-    onTransition: ({ to }) => {
+    onOutcome: ({ ok }) => {
       if (!run || run.phase === 'drop') return;
-      if (to === 'completed') finish(run, true);
-      else if (to === 'failed') finish(run, false);
+      finish(run, ok);
     },
   });
 
