@@ -12,7 +12,7 @@
 // The minimap reads mapRoute (array of [x, z]) plus mapRoute.i0 (first vertex ahead of the car), .px/.pz (the car's projection on the route),
 // so only the part ahead is drawn, from the car. Nothing here allocates per frame (a reroute allocates its arrays, at most about once a second).
 
-import { releaseMissionPassengers, setMissionPhase, takeMissionCallers } from './mission-engine.js';
+import { createRouteEncounter, releaseMissionPassengers, setMissionPhase, takeMissionCallers } from './mission-engine.js';
 import { clamp } from './math.js';
 import { showRaceResult } from './hud.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
@@ -103,6 +103,35 @@ export function finishPassengerRide(X, ride, ok, { phase = 'drop', clearAim = fa
   stopMissionRoute(X, true);
   if (clearAim) X.aim(0, 0, false);
   releaseMissionPassengers(X.pedestrians, ride.chars, X.car, ride.dest, ok);
+}
+
+export function createPassengerRoute(X, id, onOutcome) {
+  const mission = createRouteEncounter({ id, onOutcome });
+  return {
+    start(ride, publishPhase = true) {
+      mission.start(ride.limit, ride.dest.name);
+      if (publishPhase) setMissionPhase(X, ride, 'ride');
+      else ride.phase = 'ride';
+      X.calls.hideBeacon();
+      X.destMarker = startMissionRouteGuidance(X, ride.dest.x, ride.dest.z, '#ffd24a', ride.pts);
+    },
+    update(ride, dt, present, speed) {
+      ride.left = mission.remainingAfter(dt);
+      const distance = present(dt, speed);
+      if (distance < X.destBeacon.R && (speed ?? X.speed()) < 2) mission.arrive();
+      else mission.step(dt);
+    },
+    stop(ride, beforeRouteCleanup) {
+      mission.stop();
+      for (const { id } of ride.chars) {
+        X.pedestrians.detach(id);
+        X.pedestrians.remove(id);
+      }
+      beforeRouteCleanup?.();
+      stopMissionRoute(X, true);
+    },
+    fail: mission.fail,
+  };
 }
 
 export function createRacePhases({ hud, vehicle, T }, { moveRivals, checkFinish, leave }) {

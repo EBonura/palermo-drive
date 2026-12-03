@@ -1,5 +1,11 @@
 # Mission and event consolidation progress
 
+## Passenger route lifecycle
+
+Fare and Festino now use one passenger route controller for objective startup, guidance, remaining time, stopped arrival and cancellation. The existing boarding and passenger release behaviors remain shared. Fare retains its published ride phase, moving tips and passenger reactions. Festino retains its own phase publication, dialogue and scene lifecycle. Arrival keeps priority on the deadline frame, and the per-frame path reuses callbacks without allocating a result object.
+
+The two consumers dropped three physical lines net, while the shared module gained 29, for a net increase of 26 with no new module. Mission Engine, Festino disposal, architecture and production build passed. Python ran 88 tests with one skip. Full Festino gameplay in Chromium remains unverified for this checkpoint. The next comparison is Wanderer and Leaf passenger custody, whose boarding and multiple destinations differ from Fare and Festino.
+
 ## Route guidance ownership
 
 Fare, Festino, Delivery, Wanderer, Rave, Leaf, Horns and Dump now share the route guidance activation path for a destination marker and beacon. The caller still supplies a baked route when available. Dynamically targeted legs retain guide routing to the current destination. Wanderer now uses the existing guide-first teardown at boarding and its local marker adapters are gone. Leaf handoff retains its pickup-owned marker and Pedalo retains its fixed checkpoint guide.

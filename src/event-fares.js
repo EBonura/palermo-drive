@@ -3,8 +3,8 @@
 // (assets/missions/event-routes.json) before the clock runs out, drop. Pay = fare by distance + a tip that grows with speed (time left) + small tips for
 // drifts, two wheels and close calls. Hitting pedestrians or cars costs nothing. Pay goes to the Garage wallet through 'pd-fare' (src/garage.js).
 // createFares(X) -> { start(slot), update(dt), stop(), active(), stigghiola() }; X is the context built in src/missions.js.
-import { startMissionRouteGuidance, stopMissionRoute, finishPassengerRide } from './route-guide.js';
-import { takeMissionCallers, createRouteEncounter, createMissionSubscription, createPassengerBoarding, setMissionPhase, updateMissionResult } from './mission-engine.js';
+import { createPassengerRoute, finishPassengerRide } from './route-guide.js';
+import { takeMissionCallers, createMissionSubscription, createPassengerBoarding, updateMissionResult } from './mission-engine.js';
 import { randomBetween, randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import { missionDistance, timedRouteCard } from './hud.js';
@@ -28,7 +28,7 @@ const fmtTpl = (tpl, d) => tpl.replace('{place}', d.name).replace('{food_en}', d
 export function createFares(X) {
   const { car, pedestrians, T, hud, eur, speed, say, driverPos, seatPos, toast } = X;
   let f = null, lastDest = null, pedHits = 0, prevScrape = 0, prevSpeed = 0, clockT = 0;
-  const mission = createRouteEncounter({ id: 'fare-ride', onOutcome: finish });
+  const mission = createPassengerRoute(X, 'fare-ride', finish);
   const knocks = createMissionSubscription(fn => pedestrians.onKnock?.(fn), () => { pedHits++; });
   const clearPedKnock = () => knocks.stop();
   const watchPedKnocks = () => { pedHits = 0; knocks.start(); };
@@ -87,10 +87,7 @@ export function createFares(X) {
   }
 
   function startRide() {
-    mission.start(f.limit, f.dest.name);
-    setMissionPhase(X, f, 'ride');
-    X.calls.hideBeacon();
-    X.destMarker = startMissionRouteGuidance(X, f.dest.x, f.dest.z, '#ffd24a', f.pts);
+    mission.start(f);
     if (f.urgent) { say(randomChoice(X.URGENT_DEF[f.slot.id].say), seatPos, 0.2); tline('board', 2.2); dline('board', 3.6); }
     else if (f.sub === 'pulle' || f.sub === 'nightc') {
       if (f.cl) { say(randomChoice(f.cl.client.ask), seatPos, 0.2); say(randomChoice(f.cl.driver.ask), driverPos, 2.6); say(randomChoice(f.cl.driver.depart), driverPos, 5); }
@@ -106,9 +103,13 @@ export function createFares(X) {
   });
 
   function updateRide(dt) {
-    const sp = speed(), ev = f.ev;
+    const sp = speed();
     if (f.sub === 'pulle' && !f.glam && Math.hypot(car.x - f.dest.x, car.z - f.dest.z) < 450) spawnGlam();
-    f.left = mission.remainingAfter(dt);
+    mission.update(f, dt, rideFeedback, sp);
+  }
+
+  function rideFeedback(dt, sp) {
+    const ev = f.ev;
     for (const k in ev) if (ev[k] > 0) ev[k] = Math.max(0, ev[k] - dt);
     ev.drift = ev.drift || 0; ev.wheels = ev.wheels || 0; ev.miss = ev.miss || 0; ev.wall = ev.wall || 0; ev.ped = ev.ped || 0; ev.fast = ev.fast || 0; ev.chat = ev.chat === undefined ? (f.story ? randomBetween(16, 22) : randomBetween(10, 18)) : ev.chat;   // a story's first line comes after the ask; this timer is counted down twice as fast (the loop over ev above takes it too), so 8 to 11 s
     // small tips
@@ -135,8 +136,7 @@ export function createFares(X) {
     if (f.left < 12 && !f.lateSaid) { f.lateSaid = true; tline('late'); dline('late'); }
     const d = Math.hypot(car.x - f.dest.x, car.z - f.dest.z);
     if (f.cl && f.cl.stages) for (const [r, k] of f.cl.stages) if (d < r && !f.said[k]) { f.said[k] = 1; tline(k); dline(k, 2.2); }   // lines said once, this far from the destination
-    if (d < X.destBeacon.R && sp < 2) mission.arrive();
-    else mission.step(dt);
+    return d;
   }
 
   // the glam night folk of Viale Diana: fully clothed, cheerful, and in on the joke (the old A Favorita mission)
@@ -204,10 +204,9 @@ export function createFares(X) {
   function stop(why) {
     clearPedKnock();
     if (!f) return;
-    mission.stop();
-    for (const c of f.chars) { pedestrians.detach(c.id); pedestrians.remove(c.id); }
-    if (f.glam) for (const g of f.glam) pedestrians.remove(g.id);
-    stopMissionRoute(X, true);
+    mission.stop(f, () => {
+      if (f.glam) for (const g of f.glam) pedestrians.remove(g.id);
+    });
     f = null;
   }
   // the stigghiola vendor (src/missions.js) fed the tourists

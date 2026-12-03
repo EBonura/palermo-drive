@@ -20,8 +20,8 @@
 // behind the procession); the sick person and a relative get in, then a timed run to the nearest hospital of the urgent runs (Civico, Policlinico or Villa Sofia, the ones the baked routes know), guided by
 // X.guide.to. Pay by distance times PAY_X and a tip by the time left, as the urgent runs (src/event-fares.js, whose state is private: this is a small ride of its own).
 // setup(X): called once by src/missions.js. Words: [italian or palermitan, english]; the mayor's line is the owner's own, the rest is Palermitan in his spelling, drafted from his rulings and passed by him on 22 Nov 2026.
-import { startMissionRouteGuidance, stopMissionRoute, finishPassengerRide } from './route-guide.js';
-import { disposeOwnedMeshTree, takeMissionCallers, createRouteEncounter, createPassengerBoarding, updateMissionResult } from './mission-engine.js';
+import { createPassengerRoute, finishPassengerRide } from './route-guide.js';
+import { disposeOwnedMeshTree, takeMissionCallers, createPassengerBoarding, updateMissionResult } from './mission-engine.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
@@ -451,7 +451,7 @@ export default function setup(X) {
     return { slot, ped: X.director.face(slot), col: KIND_COLOR.festino, tag: T('Fistinu', 'Festino'), pay, note: T('cchiù i manci', 'plus tips'), where: '→ ' + hs.dest.name, who: tx(L.who), line: X.calls.lineFor(slot) };
   }, 6);
   let e = null;   // the ride: { chars, phase, dest, left, limit, base, tips, t, talkT }
-  const mission = createRouteEncounter({ id: 'festino-ride', onOutcome: ok => fin(ok) });
+  const mission = createPassengerRoute(X, 'festino-ride', ok => fin(ok));
   const fin = ok => {
     e.ok = ok;
     finishPassengerRide(X, e, ok, { phase: 'done', clearAim: true });
@@ -463,11 +463,17 @@ export default function setup(X) {
     if (total >= e.base * 1.4) hud.burst();
   };
   const ride = () => {
-    mission.start(e.limit, e.dest.name);
-    e.phase = 'ride'; X.calls.hideBeacon();
-    X.destMarker = startMissionRouteGuidance(X, e.dest.x, e.dest.z, '#ffd24a');
+    mission.start(e, false);
     X.say(tx(L.start), X.driverPos, 0.2); const s = randomChoice(L.sick); X.say(tx(s), X.seatPos, 1.6);
   };
+  function rideFeedback(dt) {
+    e.t += dt; e.talkT -= dt;
+    if (e.talkT <= 0) { e.talkT = rnd(10, 16); X.say(tx(randomChoice(Math.random() < 0.5 ? L.sick : L.kin)), X.seatPos, 0); }
+    const d = Math.hypot(car.x - e.dest.x, car.z - e.dest.z);
+    hud.set(timedRouteCard(tx(L.label), e.dest.name, missionDistance(d), e.dest, e.left, e.limit, 12, [tx(L.fare) + ' ' + eur(e.base + e.tips), '']));
+    X.aim(e.dest.x, e.dest.z, true);
+    return d;
+  }
   const updateBoard = createPassengerBoarding(X);
   const controller = X.kinds.festino = {
     start(s) {
@@ -486,20 +492,12 @@ export default function setup(X) {
         if (!updateBoard(e, dt, ride)) return;
         hud.set({ label: tx(L.label), title: e.dest.name, sub: tx(L.board) }); X.aim(0, 0, false);
       } else if (e.phase === 'ride') {
-        e.left = mission.remainingAfter(dt); e.t += dt; e.talkT -= dt;
-        if (e.talkT <= 0) { e.talkT = rnd(10, 16); X.say(tx(randomChoice(Math.random() < 0.5 ? L.sick : L.kin)), X.seatPos, 0); }
-        const d = Math.hypot(car.x - e.dest.x, car.z - e.dest.z);
-        hud.set(timedRouteCard(tx(L.label), e.dest.name, missionDistance(d), e.dest, e.left, e.limit, 12, [tx(L.fare) + ' ' + eur(e.base + e.tips), '']));
-        X.aim(e.dest.x, e.dest.z, true);
-        if (d < X.destBeacon.R && X.speed() < 2) mission.arrive();
-        else mission.step(dt);
+        mission.update(e, dt, rideFeedback);
       } else if (e.phase === 'drop') updateMissionResult(X, e, dt, e.total > 0);
     },
     stop() {
       if (!e) { busy = false; return; }
-      mission.stop();
-      for (const c of e.chars) { pedestrians.detach(c.id); pedestrians.remove(c.id); }
-      stopMissionRoute(X, true);
+      mission.stop(e);
       e = null; busy = false;
     },
     dispose() {
