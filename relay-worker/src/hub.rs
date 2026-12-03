@@ -34,6 +34,9 @@ pub struct Conn {
     pub helloed: bool,
     pub connected_ms: u64,
     pub info: Vec<u8>,
+    /// The Garage parts it wears (codes, see T_PARTS) and whether it said it understands T_PARTS (by sending one). Saved in the attachment.
+    pub parts: Vec<u8>,
+    pub parts_ok: bool,
     pub pos: Option<(f32, f32)>,
     /// Who this player receives.
     pub set: Vec<u16>,
@@ -57,6 +60,7 @@ pub struct Conn {
     say: Bucket,
     to: Bucket,
     last_info_ms: Option<u64>,
+    last_parts_ms: Option<u64>,
     /// When this player was last sent the roster (memory only).
     last_roster_ms: Option<u64>,
     malformed: u32,
@@ -76,6 +80,8 @@ impl Conn {
             helloed: false,
             connected_ms: now,
             info: vec![],
+            parts: vec![],
+            parts_ok: false,
             pos: None,
             set: vec![],
             watchers: vec![],
@@ -92,6 +98,7 @@ impl Conn {
             say: Bucket::full(RATE_SAY, now),
             to: Bucket::full(RATE_TO, now),
             last_info_ms: None,
+            last_parts_ms: None,
             last_roster_ms: None,
             malformed: 0,
             rate_strikes: 0,
@@ -122,6 +129,9 @@ impl Conn {
         }
         o.push(self.ver);
         o.push(self.k as u8);
+        o.push(self.parts_ok as u8);
+        o.push(self.parts.len() as u8);
+        o.extend_from_slice(&self.parts);
         o
     }
 
@@ -177,6 +187,14 @@ impl Conn {
             c.k = r.u8()? as usize;
             if (c.ver != VERSION && c.ver != VERSION_3) || c.k == 0 || c.k > K_MAX {
                 return None;
+            }
+            if !r.0.is_empty() {   // written since the parts: an attachment from before has nothing here
+                c.parts_ok = r.u8()? != 0;
+                let n = r.u8()? as usize;
+                if n > MAX_PARTS {
+                    return None;
+                }
+                c.parts = r.take(n)?.to_vec();
             }
         }
         Some(c)
@@ -486,6 +504,7 @@ impl Hub {
             (true, Frame::Say { phrase }) => self.on_say(handle, phrase, now, &mut acts),
             (true, Frame::To { handle: target, direct }) => self.on_to(handle, target, direct, now, &mut acts),
             (true, Frame::Roster { long }) => self.on_roster(handle, long, now, &mut acts),
+            (true, Frame::Parts { codes }) => self.on_parts(handle, codes, now, &mut acts),
         }
         self.piggyback_online(handle, now, &mut acts);
         self.flush_due(now, &mut acts);
@@ -527,6 +546,30 @@ impl Hub {
         // A repeated ENTER is how a receiver learns a changed name or livery.
         let frame = enter(handle, info);
         acts.extend(c.watchers.iter().map(|w| Action::Send(*w, frame.clone())));
+    }
+
+    /// The parts a v3 player wears. The first one it sends is also its yes to T_PARTS: it is then sent the parts of everybody it holds, and from then on every change. Those who hold it and said yes are told of a change.
+    fn on_parts(&mut self, handle: u16, codes: &[u8], now: u64, acts: &mut Vec<Action>) {
+        let c = self.conns.get_mut(&handle).unwrap();
+        if c.ver != VERSION_3 || c.last_parts_ms.is_some_and(|t| now < t + PARTS_EVERY_MS) {
+            self.count_drop("parts rate");
+            return;
+        }
+        c.last_parts_ms = Some(now);
+        let first = !c.parts_ok;
+        let changed = c.parts != codes;
+        c.parts_ok = true;
+        c.parts = codes.to_vec();
+        acts.push(Action::Persist(handle));
+        if changed {
+            let frame = parts_frame(handle, codes);
+            let watchers = self.conns[&handle].watchers.clone();
+            acts.extend(watchers.into_iter().filter(|w| self.conns.get(w).is_some_and(|r| r.parts_ok)).map(|w| Action::Send(w, frame.clone())));
+        }
+        if first {
+            let held = self.conns[&handle].set.clone();
+            acts.extend(held.into_iter().filter_map(|m| self.conns.get(&m).filter(|o| !o.parts.is_empty()).map(|o| Action::Send(handle, parts_frame(m, &o.parts)))));
+        }
     }
 
     fn on_state(&mut self, handle: u16, body: &[u8], x: f32, z: f32, now: u64, acts: &mut Vec<Action>) {
@@ -775,10 +818,14 @@ impl Hub {
             }
             self.conns.get_mut(&handle).unwrap().last_fwd.retain(|e| e.0 != m);
         }
+        let wants_parts = self.conns[&handle].parts_ok;
         for m in added.iter().copied() {
             let o = self.conns.get_mut(&m).unwrap();
             o.watchers.push(handle);
             acts.push(Action::Send(handle, enter(m, &o.info)));
+            if !o.parts.is_empty() && wants_parts {
+                acts.push(Action::Send(handle, parts_frame(m, &o.parts)));
+            }
             // Its latest state goes right after the ENTER, so the new neighbour appears at once instead of at its next one.
             let latest = o.last_state.clone();
             if let Some(body) = latest {
@@ -1801,6 +1848,48 @@ mod tests {
         assert!(got as f64 <= RATE_ALL.0 * secs + RATE_ALL.1 + 5.0, "{got} frames in 10 s into one victim: at most the sender's own limit of {} a second and a burst of {}", RATE_ALL.0, RATE_ALL.1);
     }
 
+    // [7][codes] from a v3 player: sent to the players that hold it and said yes, never to one that did not, and kept over a hibernation
+    #[test]
+    fn parts_go_only_to_players_that_said_they_understand() {
+        let mut hub = Hub::new(1);
+        let a = spawn3(&mut hub, "a", 0.0, 0.0, 0);   // wears parts
+        let b = spawn3(&mut hub, "b", 5.0, 0.0, 0);   // understands them
+        let c = spawn3(&mut hub, "c", 8.0, 0.0, 0);   // a game from before: never says
+        let acts = hub.on_binary(b, &[7], 1_000);
+        assert!(of_type(&acts, b, T_PARTS).is_empty(), "nobody wears any yet");
+        assert!(hub.conn(b).unwrap().parts_ok && !hub.conn(c).unwrap().parts_ok);
+        let acts = hub.on_binary(a, &[7, 9, 42], 1_000);
+        assert_eq!(of_type(&acts, b, T_PARTS), vec![&parts_frame(a, &[9, 42])], "the one that understands is told");
+        assert!(of_type(&acts, c, T_PARTS).is_empty(), "the one that does not never is");
+        assert!(sent(&acts, c).iter().all(|f| f[0] != T_PARTS));
+        // the same again is not news; a change, to nothing, is
+        assert!(of_type(&hub.on_binary(a, &[7, 9, 42], 4_000), b, T_PARTS).is_empty());
+        assert_eq!(of_type(&hub.on_binary(a, &[7], 7_000), b, T_PARTS), vec![&parts_frame(a, &[])]);
+        // too fast: dropped
+        assert!(of_type(&hub.on_binary(a, &[7, 1], 7_500), b, T_PARTS).is_empty());
+        assert_eq!(hub.stats.dropped["parts rate"], 1);
+        // a player that says yes late is sent what the others wear
+        hub.on_binary(a, &[7, 3], 10_000);
+        let acts = hub.on_binary(c, &[7], 10_000);
+        assert_eq!(of_type(&acts, c, T_PARTS), vec![&parts_frame(a, &[3])]);
+        // a player that wears them comes into range of one that said yes: the ENTER, then the parts
+        let far = spawn3(&mut hub, "far", 5000.0, 0.0, 12_000);
+        hub.on_binary(far, &[7, 5], 12_000);
+        let mut got = vec![];
+        for t in 1..8u64 {
+            let acts = hub.on_binary(far, &state(3.0, 0.0), 12_000 + t * 1_000);
+            got.extend(sent(&acts, b).into_iter().filter(|f| f[1..3] == far.to_le_bytes() && (f[0] == 2 || f[0] == T_PARTS)).map(|f| f[0]));
+            let acts = hub.on_binary(b, &state(5.0, 0.0), 12_000 + t * 1_000);
+            got.extend(sent(&acts, b).into_iter().filter(|f| f[1..3] == far.to_le_bytes() && (f[0] == 2 || f[0] == T_PARTS)).map(|f| f[0]));
+        }
+        assert_eq!(got, vec![2, T_PARTS], "ENTER and then PARTS, once");
+        assert_eq!(Conn::decode(&hub.conn(far).unwrap().encode(), 0).unwrap().parts, vec![5], "kept over a hibernation");
+        // a v2 player's [7] is dropped
+        let v2 = join(&mut hub, "old", "ipx", 15_000);
+        assert!(!hub.on_binary(v2, &[7, 1], 16_000).iter().any(|x| matches!(x, Action::Send(_, f) if f[0] == T_PARTS)));
+        assert!(!hub.conn(v2).unwrap().parts_ok);
+    }
+
     #[test]
     fn the_attachment_keeps_the_version_and_the_set_size() {
         let mut hub = Hub::new(1);
@@ -1814,17 +1903,22 @@ mod tests {
         // a record of the version before this one (a relay that was asleep over a deploy) is a v2 player
         let mut old = hub.conn(b).unwrap().encode();
         old[0] = 2;
-        old.truncate(old.len() - 2);
+        old.truncate(old.len() - 4);   // the version, the size and the parts block
         let o = Conn::decode(&old, 5).unwrap();
         assert_eq!((o.ver, o.k), (2, 8));
         // a record with a bad version or size is refused
         let mut bad = hub.conn(b).unwrap().encode();
         let n = bad.len();
-        bad[n - 2] = 9;
+        bad[n - 4] = 9;
         assert!(Conn::decode(&bad, 5).is_none());
         let mut bad = hub.conn(b).unwrap().encode();
-        bad[n - 1] = 0;
+        bad[n - 3] = 0;
         assert!(Conn::decode(&bad, 5).is_none());
+        // a record of this version from before the parts (a relay asleep over a deploy) has none, and still decodes
+        let mut before = hub.conn(b).unwrap().encode();
+        before.truncate(n - 2);
+        let o = Conn::decode(&before, 5).unwrap();
+        assert_eq!((o.ver, o.k, o.parts_ok, o.parts.len()), (3, 17, false, 0));
         // 64 holders still fit the socket attachment (2 KiB limit, hex doubles it)
         let mut big = hub.conn(b).unwrap().clone();
         big.set = (1..=64).collect();

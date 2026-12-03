@@ -251,3 +251,16 @@ export function cleanLook(l) {
   return { type, livery, parts: type === 'sulky' ? {} : cleanParts(type, l && l.parts) };
 }
 export const lookKey = l => `${l.type}|${l.livery}|${PARTS.map(p => (l.parts && l.parts[p.id]) || '').join(',')}`;
+
+// Parts on the wire (src/online/wire.js carries them as invisible tag characters after the name): one 7 bit code for each fitted part, part index in PARTS (4 bits) then option index in that part (3 bits).
+// PARTS and every part's options may only grow at the end, or a page from before would read the codes wrongly.
+export const partCodes = (type, parts) => {
+  const out = [];
+  if (parts && type !== 'sulky') PARTS.forEach((p, pi) => { const oi = p.opts.findIndex(o => o.id === parts[p.id]); if (oi >= 0 && oi < 8 && pi < 16 && partApplies(type, p.id, parts[p.id])) out.push(pi << 3 | oi); });
+  return out;
+};
+export const partsFromCodes = (type, codes) => {
+  const parts = {};
+  for (const c of codes || []) { const p = PARTS[c >> 3], o = p && p.opts[c & 7]; if (o) parts[p.id] = o.id; }
+  return cleanParts(type, parts);
+};

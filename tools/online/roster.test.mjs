@@ -87,11 +87,11 @@ test('an entry with handle 0, a name over 64 bytes, a bad name or a position out
   }
 });
 
-test('CAPS: two bytes, bit 0 is the long roster, other bits are ignored', () => {
-  assert.deepEqual(parseFrame(Uint8Array.of(12, 1)), { type: IN.CAPS, rosterLong: true });
-  assert.deepEqual(parseFrame(Uint8Array.of(12, 0)), { type: IN.CAPS, rosterLong: false });
-  assert.deepEqual(parseFrame(Uint8Array.of(12, 0xfe)), { type: IN.CAPS, rosterLong: false });
-  assert.deepEqual(parseFrame(Uint8Array.of(12, 3)), { type: IN.CAPS, rosterLong: true });
+test('CAPS: two bytes, bit 0 is the long roster, bit 1 the parts, other bits are ignored', () => {
+  assert.deepEqual(parseFrame(Uint8Array.of(12, 1)), { type: IN.CAPS, rosterLong: true, parts: false });
+  assert.deepEqual(parseFrame(Uint8Array.of(12, 0)), { type: IN.CAPS, rosterLong: false, parts: false });
+  assert.deepEqual(parseFrame(Uint8Array.of(12, 0xfe)), { type: IN.CAPS, rosterLong: false, parts: true });
+  assert.deepEqual(parseFrame(Uint8Array.of(12, 3)), { type: IN.CAPS, rosterLong: true, parts: true });
   assert.equal(parseFrame(Uint8Array.of(12)), null);
   assert.equal(parseFrame(Uint8Array.of(12, 1, 0)), null);
 });

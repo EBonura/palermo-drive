@@ -20,8 +20,8 @@ import { zone } from '../hud.js';
 import { createLink } from './link.js';
 import { RELAY_URL } from './relay-url.js';
 import { createReach, describe, TEXT } from './status.js';   // why there is nobody: the relay is full, over for today, or cannot be reached
-import { IN, AUDIENCE_LOW, packInfo, helloFrame, infoFrame, sayFrame, toFrame, rosterFrame, stateFrame, readState, parseFrame, toBytes, cleanName as clean } from './wire.js';
-import { garage, VEHICLES, LIVERIES } from '../garage.js';
+import { IN, AUDIENCE_LOW, packInfo, helloFrame, infoFrame, partsFrame, sayFrame, toFrame, rosterFrame, stateFrame, readState, parseFrame, toBytes, cleanName as clean } from './wire.js';
+import { garage, VEHICLES, LIVERIES, partCodes, partsFromCodes } from '../garage.js';
 import { townAt } from '../districts.js';
 import { createGuide } from '../route-guide.js';
 import { areaAt } from '../danger.js';
@@ -127,12 +127,20 @@ export function createOnline(env) {
     panel.clear(); wheel.close();
     for (const p of others.values()) if (p.shown) rm.remove(p.handle);
     others.clear(); myOffer = null; incoming = null; closeCard(); note(null);
-    ready = false; selfHandle = 0; last = null; forceState = false; audience = null; relayVer = 0; rosterLong = false; roster = null;
+    ready = false; selfHandle = 0; last = null; forceState = false; audience = null; relayVer = 0; rosterLong = false; roster = null; partsAllowed = false; sentParts = null;
   }
 
   // ---------- outgoing ----------
+  // the parts of the car on the street go as their own frame, once the relay has said it takes them (CAPS): the info stays name only, which every relay and every game takes
+  let partsAllowed = false, sentParts = null, partsAt = -1e9;
+  const myParts = () => partCodes(car.type, VEHICLES.some(v => v.id === car.type) ? garage.partsOf(car.type) : null);   // the parts the car on the street wears
   const infoKey = () => myName + '|' + vehId() + '|' + livId();
   let sentInfoKey = '', infoAt = -1e9;
+  function sendParts(now) {
+    if (!partsAllowed) return;
+    const codes = myParts(), key = codes.join(); if (key === sentParts || now - partsAt < INFO_GAP_MS) return;
+    if (tx(partsFrame(codes))) { sentParts = key; partsAt = now; }
+  }
   function sendInfo(now) {   // the name, vehicle or livery changed: once, and not faster than the relay allows
     const key = infoKey(); if (key === sentInfoKey || now - infoAt < INFO_GAP_MS) return;
     if (tx(infoFrame(packInfo(vehId(), livId(), myName)))) { sentInfoKey = key; infoAt = now; }
@@ -213,7 +221,7 @@ export function createOnline(env) {
     }
     if (!ready) { stats.rxBad++; return; }   // nothing else means anything before that
     if (f.type === IN.ONLINE) { onlineCount = f.online; return; }
-    if (f.type === IN.CAPS) { rosterLong = f.rosterLong; return; }   // sent after WELCOME by a relay that has the long roster; an older one sends nothing, and then we ask the old way
+    if (f.type === IN.CAPS) { rosterLong = f.rosterLong; partsAllowed = f.parts && relayVer >= 3; return; }   // sent after WELCOME by a relay that has the long roster; an older one sends nothing, and then we ask the old way
     if (f.type === IN.ROSTER) { roster = f.list; onlineCount = f.online; rosterGot = performance.now(); return; }
     if (f.type === IN.AUDIENCE) {   // how far the nearest holder is: a nearer one than before, or the first, is owed a state at once (it holds our latest, possibly old, from its ENTER)
       if (relayVer < 3) { stats.rxBad++; return; }
@@ -229,6 +237,12 @@ export function createOnline(env) {
         if (!takeGlobal(now) || !admit(q, now)) { stats.rxDropped++; continue; }
         stats.states++; onState(q, e.s, now);
       }
+      return;
+    }
+    if (f.type === IN.PARTS) {   // what a player we hold wears; kept as sent and cleaned for its vehicle whenever it is used
+      const q = others.get(f.handle); if (!q) { stats.rxDropped++; return; }
+      q.codes = f.codes; q.parts = partsFromCodes(q.vehicle, q.codes);
+      if (q.shown) rm.setInfo(rm.remotes.get(q.handle), q.name || 'Player', q.livery, q.vehicle, q.parts);
       return;
     }
     if (f.type === IN.SAY_FAR) return onSayFar(f, now);
@@ -255,8 +269,8 @@ export function createOnline(env) {
     if (p.infoKey && now - p.infoAt < INFO_GAP_MS * 0.4) { stats.rxDropped++; return; }   // faster than a real client changes its name
     p.infoKey = key; p.infoAt = now;
     const v = VEHICLES[f.info.vehicle] || VEHICLES[0];   // untrusted: an unknown vehicle is the lapa, an unknown livery its first
-    p.vehicle = v.id; p.livery = f.info.livery < LIVERIES[v.id].length ? f.info.livery : 0; p.name = f.info.name || 'Player';
-    if (p.shown) rm.setInfo(rm.remotes.get(p.handle), p.name, p.livery, p.vehicle);
+    p.vehicle = v.id; p.livery = f.info.livery < LIVERIES[v.id].length ? f.info.livery : 0; p.name = f.info.name || 'Player'; p.parts = partsFromCodes(p.vehicle, p.codes);
+    if (p.shown) rm.setInfo(rm.remotes.get(p.handle), p.name, p.livery, p.vehicle, p.parts);
   }
   function onLeave(handle) {
     const p = others.get(handle); if (!p) return;
@@ -273,7 +287,7 @@ export function createOnline(env) {
     if (!p.shown) {
       rank(now);   // a newcomer is ranked before anything is built for it: thirty players arriving together must not all become cars for an instant
       p.shown = true; p.far = p.held === false || Math.hypot(s.x - car.x, s.z - car.z) > DRAW_R;
-      const r = rm.ensure(p.handle); rm.setFar(r, p.far); rm.setInfo(r, p.name || 'Player', p.livery, p.vehicle);
+      const r = rm.ensure(p.handle); rm.setFar(r, p.far); rm.setInfo(r, p.name || 'Player', p.livery, p.vehicle, p.parts);
       ev('firstState', { handle: p.handle });
     }
     const rem = rm.remotes.get(p.handle); if (rem) rm.addSnap(rem, s);
@@ -790,7 +804,7 @@ export function createOnline(env) {
     if (!on) { rm.update(dt, now); return; }
     if (now - lastChecked > CHECK_MS) { lastChecked = now; rank(now); }
     if (playing) trackKin(now);
-    sendInfo(now); sendState(now);
+    sendInfo(now); sendParts(now); sendState(now);
     for (const p of others.values()) {
       if (now - p.lastRx > FORGET_MS) { if (p.shown) rm.remove(p.handle); others.delete(p.handle); ev('drop', { handle: p.handle, why: 'forgotten' }); }
       else if (p.shown && now - p.lastRx > staleMs(p)) {
@@ -817,6 +831,7 @@ export function createOnline(env) {
     debug: { mapPlayers, log, stats, bump: bump.stats, peers: others, remotes: rm.remotes, DRAW_R, shownCap, maxTracked: () => maxTracked, audience: () => audience, relayVer: () => relayVer, cars: () => [...rm.remotes.values()].filter(r => !r.far).length,
       relay: () => ({ url: relayUrl, state: link.state, fails: link.fails, waitMs: Math.round(link.waitMs), ready, handle: selfHandle, online: onlineCount, why: whyNot.state, asks: whyNot.asks }),
       peerInfo: () => [...others.values()].map(p => ({ handle: p.handle, name: p.name, shown: p.shown, held: p.held, far: p.far, age: Math.round(performance.now() - p.lastRx), x: Math.round(p.x) })),
+      garage, peerParts: handle => { const p = others.get(handle); return p && p.parts; },   // test hooks (tools/online/parts.mjs)
       wallet: () => garage.cash, free: () => freeLeft(), spend: n => garage.debit(n),   // test hooks (tools/online/offer.mjs)
       resetOffers(keepMute) { lastOfferAt = -1e9; for (const p of others.values()) { p.lastOffer = 0; if (!keepMute) p.mutedUntil = 0; } },
       inMission, forceBusy: b => { busyForce = b; },

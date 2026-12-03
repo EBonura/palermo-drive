@@ -19,7 +19,7 @@ for (let i = 0; i < N; i++) others.push(await join3('p' + i, 60 * (i + 1), 0));
 const v2 = raw(await Client.open({ ip: freshIp() })); v2.send(Uint8Array.from([1, 2, ...infoBytes('old')])); await v2.next(f => f.t === 'WELCOME', 3000); v2.send(stateFrame(5, 5));
 await sleep(1200);
 
-ok('a v3 client is told the relay takes the long roster (CAPS [12][1]) right after WELCOME', asker.frames.some(f => f[0] === 12 && f.length === 2 && f[1] === 1));
+ok('a v3 client is told the relay takes the long roster (CAPS [12][1]) right after WELCOME', asker.frames.some(f => f[0] === 12 && f.length === 2 && (f[1] & 1) === 1));
 ok('a v2 client gets no CAPS', !v2.frames.some(f => f[0] === 12));
 
 asker.frames.length = 0; asker.send(Uint8Array.from([6]));

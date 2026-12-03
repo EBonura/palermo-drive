@@ -85,6 +85,18 @@ pub const ROSTER_LONG_MAX: usize = MAX_CONNS;
 /// Bit 0 (CAP_ROSTER_LONG): the relay answers [6][1]. Other bits are for later and are ignored by a reader that does not know them.
 pub const T_CAPS: u8 = 12;
 pub const CAP_ROSTER_LONG: u8 = 1;
+/// Bit 1 (CAP_PARTS): the relay takes [7][codes] from the client (see `parts_frame`).
+pub const CAP_PARTS: u8 = 2;
+/// The Garage parts a vehicle wears (owner, 3 Dec 2026), kept out of the info so that names stay whole and an old game, which rejects an ENTER with anything after the name, is never sent them.
+/// A game that was told CAP_PARTS sends [7][code] x n, 0 to MAX_PARTS codes, each code below PART_CODE_LIMIT (the game's part index in 4 bits then the option index in 3: src/garage.js partCodes), and sending it,
+/// even empty, is also its way of saying it understands [14][handle u16][code] x n, which the relay then sends it for every player it holds that wears parts, and again whenever one of them changes (empty: it took them all off).
+/// The relay knows nothing of the parts themselves. A game from before never sends [7] and is never sent [14].
+pub const T_PARTS: u8 = 14;
+pub const OUT_PARTS: u8 = 7;
+pub const MAX_PARTS: usize = 16;
+pub const PART_CODE_LIMIT: u8 = 128;
+/// Least time between two [7] frames of one player.
+pub const PARTS_EVERY_MS: u64 = 2_000;
 pub const ROSTER_GRID_M: f32 = 50.0;
 /// Least time between two ROSTER answers to one player (a request inside it is dropped and counted).
 pub const ROSTER_EVERY_MS: u64 = 3_000;
@@ -119,6 +131,8 @@ pub enum Frame<'a> {
     To { handle: u16, direct: &'a [u8] },
     /// `long`: the request was [6][1], the long form (everybody); the bare [6] is the old form (the nearest ROSTER_MAX).
     Roster { long: bool },
+    /// [7][code] x n: the parts this player wears, and that it understands [14].
+    Parts { codes: &'a [u8] },
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -211,6 +225,7 @@ pub fn parse(b: &[u8]) -> Result<Frame<'_>, ParseError> {
         5 if (4..=3 + MAX_DIRECT).contains(&b.len()) => Ok(Frame::To { handle: u16::from_le_bytes([b[1], b[2]]), direct: &b[3..] }),
         6 if b.len() == 1 => Ok(Frame::Roster { long: false }),
         6 if b.len() == 2 && b[1] == 1 => Ok(Frame::Roster { long: true }),
+        7 if b.len() <= 1 + MAX_PARTS && b[1..].iter().all(|c| *c < PART_CODE_LIMIT) => Ok(Frame::Parts { codes: &b[1..] }),
         _ => Err(Malformed),
     }
 }
@@ -276,7 +291,15 @@ pub fn say_frame(from: u16, phrase: u8) -> Vec<u8> {
 }
 
 pub fn caps_frame() -> Vec<u8> {
-    vec![T_CAPS, CAP_ROSTER_LONG]
+    vec![T_CAPS, CAP_ROSTER_LONG | CAP_PARTS]
+}
+
+/// `[14][handle u16][code] x n`: what the player wears, to a player that said it understands.
+pub fn parts_frame(handle: u16, codes: &[u8]) -> Vec<u8> {
+    let mut o = vec![T_PARTS];
+    o.extend_from_slice(&handle.to_le_bytes());
+    o.extend_from_slice(codes);
+    o
 }
 
 /// `entries`: (handle, x, z, info) of the players to list, nearest first, already cut to ROSTER_MAX.
@@ -457,7 +480,7 @@ pub mod tests {
         for bad in [&[6u8, 0][..], &[6, 2], &[6, 1, 0], &[6, 0, 1], &[6, 1, 1, 1]] {
             assert_eq!(parse(bad), Err(ParseError::Malformed), "{bad:?}");
         }
-        assert_eq!(caps_frame(), vec![12, 1]);
+        assert_eq!(caps_frame(), vec![12, 3]);
         let e: &[(u16, f32, f32, &[u8])] = &[(7, 120.0, -60.0, &[1, 2, 1, b'a'])];
         assert_eq!(roster_frame(5, e), vec![11, 5, 0, 1, 7, 0, 2, 0, 255, 255, 1, 2, 1, b'a']);
         assert_eq!(roster_long_frame(5, e), vec![13, 5, 0, 1, 0, 7, 0, 2, 0, 255, 255, 1, 2, 1, b'a'], "the same entry behind a u16 count");
@@ -488,6 +511,17 @@ pub mod tests {
         short.pop();
         assert_eq!(parse(&short), Err(ParseError::BadHello));
         assert_eq!(parse(&[1, 2, 0, 0, 65, 0]), Err(ParseError::BadHello), "name over 64 bytes");
+    }
+
+    #[test]
+    fn parts_rules() {
+        assert_eq!(parse(&[7]), Ok(Frame::Parts { codes: &[] }), "none: nothing worn, and a game that understands");
+        assert_eq!(parse(&[7, 8, 127, 0]), Ok(Frame::Parts { codes: &[8, 127, 0] }));
+        assert_eq!(parse(&[&[7u8][..], &[5u8; MAX_PARTS][..]].concat()), Ok(Frame::Parts { codes: &[5; MAX_PARTS] }));
+        assert_eq!(parse(&[&[7u8][..], &[5u8; MAX_PARTS + 1][..]].concat()), Err(ParseError::Malformed), "too many");
+        assert_eq!(parse(&[7, 128]), Err(ParseError::Malformed), "a code out of range");
+        assert_eq!(parts_frame(0x0102, &[9, 10]), vec![14, 2, 1, 9, 10]);
+        assert_eq!(caps_frame()[1] & CAP_PARTS, CAP_PARTS);
     }
 
     #[test]

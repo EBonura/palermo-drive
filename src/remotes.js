@@ -122,16 +122,17 @@ export function createRemotes(env) {
   }
   // liv indexes the livery list of `type` (a vehicle id); without a type it is the old relay call: the local vehicle's list, drawn as a lapa.
   // Both come from the network, so an unknown vehicle is a lapa and an unknown livery is the first one of its vehicle.
-  function setInfo(r, name, liv, type) {
-    r.info = [name, liv, type];
+  function setInfo(r, name, liv, type, parts) {
+    r.info = [name, liv, type, parts];
     if (r.far) { r.name = name; r.marker.name = name; return; }   // a player far away is a dot with a name on the maps, not a car: nothing is built until setFar(r, false)
     const vt = type && ALL_LIVERIES[type] && type !== 'sulky' ? type : 'calessino', list = type ? ALL_LIVERIES[vt] : vehicle.LIVERIES;
     const lid = (list && list[liv] && list[liv].id) || ALL_LIVERIES[vt][0].id;
-    if (r.livery !== liv || r.type !== vt || !r.model) {
+    const pk = parts ? Object.keys(parts).sort().map(k => k + parts[k]).join() : '';   // parts from the network were cleaned for this vehicle by the caller (garage.partsFromCodes)
+    if (r.livery !== liv || r.type !== vt || r.pk !== pk || !r.model) {
       const old = r.model;
       if (old) { old.root.remove(...old.root.children.filter(c => c === r.tag || (r.bubble && c === r.bubble.sprite))); old.dispose(); r.fadeMats = null; }
-      r.livery = liv; r.type = vt;
-      r.model = vehicle.buildVehicleModel ? vehicle.buildVehicleModel({ type: vt, livery: lid }) : vehicle.buildLapa(lid);
+      r.livery = liv; r.type = vt; r.pk = pk;
+      r.model = vehicle.buildVehicleModel ? vehicle.buildVehicleModel({ type: vt, livery: lid, parts: parts || {} }) : vehicle.buildLapa(lid);
       if (r.model) {
         r.model.root.visible = r.shown; scene.add(r.model.root);   // a rebuilt model of a car that is already on the street stays on it
         const A = r.model.A, tp = r.model.tpl.spec.tiltPivot, ex = A.exh ? (A.kind === 'bike' ? A.exh.slice(0, 1) : A.exh) : [];
