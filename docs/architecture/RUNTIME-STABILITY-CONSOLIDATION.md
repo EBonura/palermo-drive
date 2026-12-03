@@ -339,3 +339,11 @@ Identical headless Chrome runs (`?debug&fixres&gfx=medium&ui=none&rec`, `1280x80
 - **Verification**: `props-lifecycle.mjs` passed existing cancellation, reload fingerprints and dense tile golden plus new reattach/unsubscribe/cancel/idempotence checks. `architecture-gates.mjs` verified 364 runtime modules, 0 cycles. `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,735.0 KB raw / ~37,736.8 KB gzip.
 - **Limits**: no runtime frame-time benefit was measured or claimed; normal application startup attaches once, so the repair targets teardown/restart robustness.
 - **Status**: **VERIFIED OFFLINE**; deterministic prop output remains on its existing fingerprints.
+
+## Continuous Architecture Reengineering — Checkpoint 40
+
+- **Area**: building generation in `src/buildings.js`. Replaced seven repeated nested `Math.min`/`Math.max` clamps in facade-era ramps, floor-count interpolation, pitched-roof projection, and orthophoto roof tint channels with the existing `math.js:clamp()` helper.
+- **Code size**: one runtime module changed; line count is unchanged. This removes a second expression of clamp semantics and centralizes bounded-value behavior without adding an abstraction or file.
+- **Verification**: `buildings-geometry-golden.mjs` passed for historic-centre and peripheral styles with existing hashes; `building-engine.mjs` passed (5 profiles); `architecture-gates.mjs` verified 364 runtime modules and 0 cycles; `git diff --check` passed. Python: 88 passed, 1 skipped because optional LiDAR/DEM inputs are unavailable. Production build: 1,436 files / 55,734.9 KB raw / ~37,736.8 KB gzip.
+- **Limits**: no performance claim; the change consolidates math and keeps output exact on the existing geometry fixtures.
+- **Status**: **VERIFIED OFFLINE**; fixture coverage includes historic-centre and peripheral building styles.

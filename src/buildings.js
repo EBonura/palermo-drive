@@ -8,7 +8,7 @@ import { weightedChoice } from './rng.js';
 import { sliceOver } from './slice.js';
 import * as THREE from 'three';
 import { D, groundY, boundedRing, pairs, signedArea, rng, inPoly } from './core.js';
-import { distanceToSegment } from './math.js';
+import { clamp, distanceToSegment } from './math.js';
 import { NIGHT } from './daynight.js'; // [day/night] shared uniform: share of lit windows (0 by day)
 import { ZONES, zoneAt, floorsAt, applyDistrictHeights } from './districts.js';
 import PUB_ROUTES from '../assets/missions/pub-routes.json' with { type: 'json' };
@@ -352,7 +352,7 @@ function chooseStyle(b, H, area, zone, r, o = {}) {
   if (Z.elig) {
     const f = o.fl || Math.max(1, Math.round((H - 1.7) / (Z.fh || 3.2)));
     const ks = [], ws = []; let tot = 0;
-    const pe = PWH[zone] === undefined ? 0 : Math.min(1, Math.max(0, (H - PWH[zone] + 2) / 5)), mid = Z.mid ? Math.min(1, Math.max(0, (f - 2) / 2)) : 0;   // era ramp of old-prior zones; apartments from 3 to 4 storeys up in the modern belts
+    const pe = PWH[zone] === undefined ? 0 : clamp((H - PWH[zone] + 2) / 5, 0, 1), mid = Z.mid ? clamp((f - 2) / 2, 0, 1) : 0;   // era ramp of old-prior zones; apartments from 3 to 4 storeys up in the modern belts
     for (const k of STYLE_KEYS) {
       let w0 = ZW[k] || 0;
       if (PWH[zone] !== undefined) { if (OLDSTY.has(k)) w0 *= 1 - 0.9 * pe; else if (PWB[k] !== undefined) w0 = (k === 'pal' ? w0 : w0 * pe) + PWB[k] * pe; }
@@ -366,7 +366,7 @@ function chooseStyle(b, H, area, zone, r, o = {}) {
   let w = H >= 17 && zone !== 'corso' ? { ...ZW, pw: ZW.pw + .1, res: Math.max(0.05, ZW.res - .1) } : ZW;
   const u = r();
   if (OLDZ.has(zone)) w = { ...w, pw: w.pw * 0.5 };   // the old town is mostly 19th c. palazzi; the 1950s blocks are the exception
-  const pe = PWH[zone] === undefined ? 0 : Math.min(1, Math.max(0, (H - PWH[zone] + 2) / 5));
+  const pe = PWH[zone] === undefined ? 0 : clamp((H - PWH[zone] + 2) / 5, 0, 1);
   if (pe && area > 100 && o.u2 < pe) return u < .6 ? 'pw' : u < .88 ? 'blk' : 'pal';   // old-prior zone, tall enough: a post-war block
   let t = u * (w.bar + w.n19 + w.res + w.pw);
   for (const k of ['bar', 'n19', 'res', 'pw']) { t -= w[k]; if (t <= 0) { if (k !== 'pw' || !PWH[zone]) return k; const v = o.u2 * (w.bar + w.n19 + w.res); return v < w.bar ? 'bar' : v < w.bar + w.n19 ? 'n19' : 'res'; } }   // where a block would be drawn but the height says old: one of the old kinds
@@ -827,7 +827,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
     } else {
       const { ax, az, ua, ub, vm } = ridge, lay = B.pitchLay ?? (B.greyRoof ? ROOF_SURFACES.greyTiles : ROOF_SURFACES.tiles), k = B.roofK;
       const scale = ROOF_SURFACES.pitchUvScale;
-      const RP = p => { const u = p[0] * ax + p[1] * az, uc = Math.min(ub, Math.max(ua, u)); return [uc * ax - vm * az, uc * az + vm * ax, uc]; };
+      const RP = p => { const u = p[0] * ax + p[1] * az, uc = clamp(u, ua, ub); return [uc * ax - vm * az, uc * az + vm * ax, uc]; };
       const Eave = p => { const u = p[0] * ax + p[1] * az, v = -p[0] * az + p[1] * ax; return [p[0], yTop, p[1], u / scale, Math.abs(v - vm) * 1.15 / scale, k]; };   // the texture is laid on the plan (along the ridge, across it), so a hip end is not stretched into streaks
       const Rid = q => [q[0], roofY, q[1], q[2] / scale, 0, k];
       const N = outerPts.length;
@@ -935,7 +935,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       if (b.rc && !S.ind && !S.ruin && !Z.beach && key !== 'church') { // the roof colour of the 2012-13 orthophoto (derived colour only): grey and dusty tan, not terracotta
         RC.set('#' + b.rc);
         const [min, max] = ROOF_TINT.channelRange;
-        const tint = (c0, base) => new THREE.Color(Math.min(max, Math.max(min, c0.r / base.r)), Math.min(max, Math.max(min, c0.g / base.g)), Math.min(max, Math.max(min, c0.b / base.b)));
+        const tint = (c0, base) => new THREE.Color(clamp(c0.r / base.r, min, max), clamp(c0.g / base.g, min, max), clamp(c0.b / base.b, min, max));
         B.terrLay = ROOF_SURFACES.orthophotoFlat; B.pitchLay = ROOF_SURFACES.orthophotoPitch;
         B.roofCol = tint(RC, ROOF_BASE_FLAT).multiplyScalar(ROOF_TINT.orthophotoBase + ROOF_TINT.orthophotoSpread * r());
         B.roofColP = tint(RC, ROOF_BASE_TILE).multiplyScalar(ROOF_TINT.orthophotoBase + ROOF_TINT.orthophotoSpread * r());
