@@ -20,7 +20,7 @@ const SPOT = {                          // where the bottom middle of the sprite
   vespa: [0, 0.188, 0.2628], scooterone: [0, 0.298, 0.5803], motorino: [0, 0.103, 0.3056], tascia: [0.3, -0.367, 0.1064], sulky: [0, 0.0792, -0.333],
 };
 
-const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _c = new THREE.Vector3(), _f = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0);
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _c = new THREE.Vector3(), _f = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0), _z = new THREE.Vector3(0, 0, 1), _u = new THREE.Vector3(), _q3 = new THREE.Quaternion();
 let spec = null, made = false;
 const listeners = new Set();
 
@@ -61,10 +61,13 @@ function dressTo(rig, own) {
   const geo = new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0), uv = geo.attributes.uv;
   const mat = new THREE.MeshLambertMaterial({ map: (own ? mine : stock).tex, alphaTest: 0.5 });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.position.set(...at);
-  mesh.onBeforeRender = (r, sc, cam) => {   // upright, towards the camera; the picture that matches the angle between the vehicle's nose and the camera
+  mesh.onBeforeRender = (r, sc, cam) => {   // towards the camera and leaning with the vehicle; the picture that matches the angle between the vehicle's nose and the camera
     const par = mesh.parent; par.getWorldQuaternion(_q); _f.set(0, 0, 1).applyQuaternion(_q); _f.y = 0;
     mesh.getWorldPosition(_p); cam.getWorldPosition(_c); const dx = _c.x - _p.x, dz = _c.z - _p.z, a = Math.atan2(dx, dz);
-    _q2.setFromAxisAngle(_y, a); mesh.quaternion.copy(_q).invert().multiply(_q2);
+    _q2.setFromAxisAngle(_y, a);
+    const e = cam.matrixWorld.elements; _u.set(0, 1, 0).applyQuaternion(_q);   // the vehicle's up as the camera sees it: its angle from the screen's up is how far the cab is rolled, so the sprite turns in its own plane by that much
+    _q3.setFromAxisAngle(_z, -Math.atan2(_u.x * e[0] + _u.y * e[1] + _u.z * e[2], _u.x * e[4] + _u.y * e[5] + _u.z * e[6]));
+    mesh.quaternion.copy(_q).invert().multiply(_q2).multiply(_q3);
     const fl = Math.hypot(_f.x, _f.z) || 1, fx = _f.x / fl, fz = _f.z / fl, right = fx * Math.cos(a) - fz * Math.sin(a), toCam = fx * Math.sin(a) + fz * Math.cos(a), th = Math.atan2(right, toCam);
     let cell = 0, flip = false; if (Math.abs(th) < Math.PI / 4) cell = 0; else if (Math.abs(th) > Math.PI * 3 / 4) cell = 2; else { cell = 1; flip = th > 0; }
     const u0 = cell / 3, u1 = (cell + 1) / 3, l = flip ? u1 : u0, rr = flip ? u0 : u1;
