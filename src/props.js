@@ -38,6 +38,9 @@ import { reservedCorridors, carIntersectsReservedCorridors } from './signage/res
 export { parked } from './props/physics.js';
 
 const { BUS_STOPS } = busData;
+const MARKET_STALL_RE = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraffello|Cassari|Argenteria/;
+const MARKET_RE = new RegExp(`${MARKET_STALL_RE.source}|Capo\\b|Carini|Beati Paoli`);
+const POOR_RE = /Albergheria|Casa Professa|Divisi|Lattarini|Biscottari|Bandiera|Alloro|Cala\b|Sant'Agostino|Schioppettieri|Ponticello|Sant'Anna|Collegio di Maria|Marina/;
 const signageParams = new URLSearchParams(location.search);
 const SIGNAGE_BAYS = signageParams.get('signageBays') !== 'off';
 const SIGNAGE_VERTICAL = signageParams.get('signageVertical') !== 'off';
@@ -301,8 +304,6 @@ function* generate(S, BUD) {
 
   // ---------- squalor: how run-down / market-busy a spot is (0..1). Markets and the old poor quarters are
   // found from street names; elsewhere it follows the road class (grand roads stay clean).
-  const MARKET_RE = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraffello|Cassari|Argenteria|Capo\b|Carini|Beati Paoli/;
-  const POOR_RE = /Albergheria|Casa Professa|Divisi|Lattarini|Biscottari|Bandiera|Alloro|Cala\b|Sant'Agostino|Schioppettieri|Ponticello|Sant'Anna|Collegio di Maria|Marina/;
   const hotGrid = new Map(), hk = (i, j) => (i + 512) * 1024 + (j + 512);
   const hotAdd = (x, z, v) => { const k = hk(Math.floor(x / 100), Math.floor(z / 100)); let a = hotGrid.get(k); if (!a) hotGrid.set(k, a = []); a.push(x, z, v); };
   for (const r of S.hotRoads) {
@@ -932,13 +933,12 @@ function* generate(S, BUD) {
     occAdd(x, z, L * 0.36); occAdd(x + hx * L * 0.3, z + hz * L * 0.3, 0.9); occAdd(x - hx * L * 0.3, z - hz * L * 0.3, 0.9);
     carCount++; return true;
   };
-  const MARKET = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraffello|Cassari|Argenteria/;
   {
     let bins = 0, stalls = 0;
     for (let ri = 0; ri < S.roads.length; ri++) {
       const r = S.roads[ri]; if (BUD.over()) yield;
       const base = roadClasses.parkedCarChance[r.k] * zoneCars(r); if (!base) continue;
-      const market = MARKET.test(r.n || '');
+      const market = MARKET_STALL_RE.test(r.n || '');
       const p = pairs(r.p); let carry = R(0, 5);
       let binGap = R(10, 40);
       for (let i = 0; i < p.length - 1; i++) {

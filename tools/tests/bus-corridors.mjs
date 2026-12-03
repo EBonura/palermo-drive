@@ -30,8 +30,14 @@ assert.equal(carIntersectsBusCorridors(bend, 10.7, 3.3, 1, 0, 0.2, 0.2), false, 
 
 // Execute the actual placeCar closure and its corridor setup with signageBays off.
 const source = readFileSync(new URL('../../src/props.js', import.meta.url), 'utf8');
+const marketRules = source.split(/\r?\n/).filter(line => /^const (MARKET_STALL_RE|MARKET_RE|POOR_RE) = /.test(line)).join('\n');
+const { MARKET_RE, MARKET_STALL_RE, POOR_RE } = vm.runInNewContext(`${marketRules}; ({ MARKET_RE, MARKET_STALL_RE, POOR_RE })`);
+assert.equal(MARKET_STALL_RE.test('Via Ballarò'), true);
+assert.equal(MARKET_STALL_RE.test('Via del Capo'), false);
+assert.equal(MARKET_RE.test('Via del Capo'), true);
+assert.equal(POOR_RE.test('Albergheria'), true);
 const start = source.indexOf('  const laneCorridors = ');
-const end = source.indexOf('  const MARKET = ', start);
+const end = source.lastIndexOf('  {', source.indexOf('    let bins = 0, stalls = 0;', start));
 assert.ok(start >= 0 && end > start);
 const context = {
   S: { signage: { busCorridors: records,
