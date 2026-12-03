@@ -5,7 +5,7 @@
 // src/missions.js and src/event-calls.js, baked routes and hunt items (assets/missions/event-routes.json, assets/missions/snap-places.mjs), the card, the arrow and the minimap of src/event-hud.js.
 // The text is Palermitan, written by an agent: it is all in assets/missions/lines.json (RAVE_LINES, CALL.rave, CALL.leaf) and in the T(...) calls below, for the owner to correct.
 // createRaveEvents(X, rave) -> { start(slot), update(dt), stop(), active() }
-import { showMissionTarget, stopMissionRoute } from './route-guide.js';
+import { startMissionRouteGuidance, stopMissionRoute } from './route-guide.js';
 import { disposeOwnedMeshTree, takeMissionCallers, createMissionCollection, createMissionEngine, createMissionLeg, createMissionSubscription, approachMissionVehicle, beginMissionResult, updateMissionResult, setMissionPhase } from './mission-engine.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
@@ -82,8 +82,8 @@ export function createRaveEvents(X, rave) {
     const R = X.ROUTES['rave:karcere'][0], S = SNAP['rave:site'], limit = R[1] / 9 + 55;
     e = { kind: 'rave', slot, phase: 'drive', len: R[1], limit, left: limit, integ: 100, prevV: 0, cool: 0, dest: { x: S[0], z: S[1], name: RAVE.site.name }, cargo: makeCargo(), t: 0, resultLeft: 0, pay: 0 };
     delivery.start(limit);
-    X.calls.hideBeacon(); X.setPhase('drive'); X.guide.path(R[2]);
-    X.destMarker = showMissionTarget(X, S[0], S[1], '#b16bff');
+    X.calls.hideBeacon(); X.setPhase('drive');
+    X.destMarker = startMissionRouteGuidance(X, S[0], S[1], '#b16bff', R[2]);
     hud.toast(T('Carica i casse!', 'Load the speakers!'), RAVE.karcere.name);
   }
   function updateRave(dt) {
@@ -140,8 +140,7 @@ export function createRaveEvents(X, rave) {
   function fsay(key, delay = 0) { const L = RL.friend[key]; if (e && e.fr && L && L.length) say(randomChoice(L), seatPos, delay); }
   function showLeafRoute() {
     const [x, z] = SNAP['rave:leaf'];
-    X.guide.path(X.ROUTES['rave:leaf'][0][2]);
-    X.destMarker = showMissionTarget(X, x, z, '#7ad65a');
+    X.destMarker = startMissionRouteGuidance(X, x, z, '#7ad65a', X.ROUTES['rave:leaf'][0][2]);
   }
   function seatFriend() {
     const F = e.fr; F.seated = true; pedHit = false; pedestrians.attachTo(F.id, seatFn(0), { seated: true, blend: 0.4 });

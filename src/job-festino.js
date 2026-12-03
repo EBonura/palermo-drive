@@ -20,7 +20,7 @@
 // behind the procession); the sick person and a relative get in, then a timed run to the nearest hospital of the urgent runs (Civico, Policlinico or Villa Sofia, the ones the baked routes know), guided by
 // X.guide.to. Pay by distance times PAY_X and a tip by the time left, as the urgent runs (src/event-fares.js, whose state is private: this is a small ride of its own).
 // setup(X): called once by src/missions.js. Words: [italian or palermitan, english]; the mayor's line is the owner's own, the rest is Palermitan in his spelling, drafted from his rulings and passed by him on 22 Nov 2026.
-import { showMissionTarget, stopMissionRoute, finishPassengerRide } from './route-guide.js';
+import { startMissionRouteGuidance, stopMissionRoute, finishPassengerRide } from './route-guide.js';
 import { disposeOwnedMeshTree, takeMissionCallers, createRouteEncounter, createPassengerBoarding, updateMissionResult } from './mission-engine.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
@@ -464,8 +464,8 @@ export default function setup(X) {
   };
   const ride = () => {
     mission.start(e.limit, e.dest.name);
-    e.phase = 'ride'; X.calls.hideBeacon(); X.guide.to(e.dest.x, e.dest.z);
-    X.destMarker = showMissionTarget(X, e.dest.x, e.dest.z, '#ffd24a');
+    e.phase = 'ride'; X.calls.hideBeacon();
+    X.destMarker = startMissionRouteGuidance(X, e.dest.x, e.dest.z, '#ffd24a');
     X.say(tx(L.start), X.driverPos, 0.2); const s = randomChoice(L.sick); X.say(tx(s), X.seatPos, 1.6);
   };
   const updateBoard = createPassengerBoarding(X);

@@ -16,7 +16,7 @@ import { formatClock, missionDistance } from './hud.js';
 import { takeMissionCallers, beginMissionResult, createMissionObjectives, createMissionSession, setMissionPhase, updateMissionResult } from './mission-engine.js';
 import { deliveryParcel } from './item-art.js';
 import { JOBS, KIND_COLOR, createMissionSlot } from './event-calls.js';
-import { showMissionTarget, stopMissionRoute } from './route-guide.js';
+import { startMissionRouteGuidance, stopMissionRoute } from './route-guide.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { farePrice, fareTip } from './event-fares.js';
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
@@ -100,7 +100,7 @@ export default function setup(X) {
     onObjectiveComplete: ({ objective }) => {
       if (!run || objective.id !== 'pickup-order' || run.phase !== 'load') return;
       run.t = 0; setMissionPhase(X, run, 'ride');
-      X.guide.to(run.dest.x, run.dest.z); run.marker = showMissionTarget(X, run.dest.x, run.dest.z, COL);
+      run.marker = startMissionRouteGuidance(X, run.dest.x, run.dest.z, COL);
       run.ledger = [tx(L.base) + ' ' + eur(run.base)];
     },
     onOutcome: ({ ok }) => {

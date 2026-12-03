@@ -3,7 +3,7 @@
 // (assets/missions/event-routes.json) before the clock runs out, drop. Pay = fare by distance + a tip that grows with speed (time left) + small tips for
 // drifts, two wheels and close calls. Hitting pedestrians or cars costs nothing. Pay goes to the Garage wallet through 'pd-fare' (src/garage.js).
 // createFares(X) -> { start(slot), update(dt), stop(), active(), stigghiola() }; X is the context built in src/missions.js.
-import { showMissionTarget, stopMissionRoute, finishPassengerRide } from './route-guide.js';
+import { startMissionRouteGuidance, stopMissionRoute, finishPassengerRide } from './route-guide.js';
 import { takeMissionCallers, createRouteEncounter, createMissionSubscription, createPassengerBoarding, setMissionPhase, updateMissionResult } from './mission-engine.js';
 import { randomBetween, randomChoice } from './rng.js';
 import { clamp } from './math.js';
@@ -90,8 +90,7 @@ export function createFares(X) {
     mission.start(f.limit, f.dest.name);
     setMissionPhase(X, f, 'ride');
     X.calls.hideBeacon();
-    if (f.pts) X.guide.path(f.pts); else X.guide.to(f.dest.x, f.dest.z);   // no baked route (a ride from anywhere): the guide finds the way
-    X.destMarker = showMissionTarget(X, f.dest.x, f.dest.z, '#ffd24a');
+    X.destMarker = startMissionRouteGuidance(X, f.dest.x, f.dest.z, '#ffd24a', f.pts);
     if (f.urgent) { say(randomChoice(X.URGENT_DEF[f.slot.id].say), seatPos, 0.2); tline('board', 2.2); dline('board', 3.6); }
     else if (f.sub === 'pulle' || f.sub === 'nightc') {
       if (f.cl) { say(randomChoice(f.cl.client.ask), seatPos, 0.2); say(randomChoice(f.cl.driver.ask), driverPos, 2.6); say(randomChoice(f.cl.driver.depart), driverPos, 5); }

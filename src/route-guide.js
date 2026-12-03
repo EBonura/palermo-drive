@@ -23,6 +23,12 @@ export function showMissionTarget(X, x, z, color) {
   if (color) return X.addMarker(x, z, color, 8, 'target');
 }
 
+export function startMissionRouteGuidance(X, x, z, color, points) {
+  if (points) X.guide.path(points);
+  else X.guide.to(x, z);
+  return showMissionTarget(X, x, z, color);
+}
+
 export function hideMissionTarget(X, marker, alwaysDrop = false) {
   X.destBeacon.show(false);
   if (marker || alwaysDrop) X.dropMarker(marker);
@@ -60,8 +66,7 @@ export function createRouteIntroduction(X, mission, { route, pace, margin, calle
         state.left = state.limit;
         mission.start(state.limit);
         setMissionPhase(X, state, 'go');
-        X.guide.path(route()[2]);
-        X.destMarker = showMissionTarget(X, x, z, color);
+        X.destMarker = startMissionRouteGuidance(X, x, z, color, route()[2]);
         departure();
       }
       return true;

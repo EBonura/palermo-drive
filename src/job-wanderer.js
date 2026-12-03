@@ -8,7 +8,7 @@
 // He is a scripted pedestrian that src/wanderer.js owns: grab() takes him, give() lets him go. The words are [italian, english] pairs, Palermitan rewritten by me on 23 Nov 2026 to match the spelling of assets/missions/lines.json and the owner's rulings (puaittari, biedda, ccà, Paliaimmu, tuinnari, ntô, ’nu, ’na, grazzi, accura, araciu): still a DRAFT for him to correct.
 // setup(X): called once by src/missions.js.
 import { createMissionSlot } from './event-calls.js';
-import { showMissionTarget, hideMissionTarget, stopMissionRoute } from './route-guide.js';
+import { startMissionRouteGuidance, stopMissionRoute } from './route-guide.js';
 import { randomChoice } from './rng.js';
 import { WANDERER_NAME } from './wanderer.js';
 import { missionDistance } from './hud.js';
@@ -54,8 +54,6 @@ export default function setup(X) {
 
   const hudO = { label: '', title: '', sub: '', time: '', low: false, frac: null, target: null, ledger: null };
   const head = X.charHead;
-  const mark = (r, p) => { r.marker = showMissionTarget(X, p.x, p.z, COL); };
-  const unmark = r => { r.marker = hideMissionTarget(X, r.marker); };
   const target = r => r.leg === 0 ? home : r.leg === 1 ? dest : home;
 
   const session = createMissionSession({
@@ -100,7 +98,7 @@ export default function setup(X) {
           { target: { x: home.x, z: home.z }, distanceThreshold: X.destBeacon.R, labelIt: tx(L.back), labelEn: L.back[1] },
         ]),
       });
-      X.calls.hideBeacon(); X.setPhase('goto'); X.guide.to(home.x, home.z); mark(run, home);
+      X.calls.hideBeacon(); X.setPhase('goto'); run.marker = startMissionRouteGuidance(X, home.x, home.z, COL);
       hud.toast(WANDERER_NAME, tx(L.goto));
     },
     update(dt) {
@@ -111,7 +109,7 @@ export default function setup(X) {
         missionEngine.step(dt, {});
         const i = w.id() >= 0 ? pedestrians.info(w.id()) : null, dh = i ? Math.hypot(car.x - i.x, car.z - i.z) : d;
         hudO.title = tx(L.goto); hudO.sub = missionDistance(dh); hudO.target = home; hud.set(hudO); X.aim(home.x, home.z, true);
-        if (i && dh < 14 && speed() < 2.2) { r.hold += dt; if (r.hold > 0.35) { r.id = w.grab(); r.t = 0; setMissionPhase(X, r, 'board'); X.guide.off(); unmark(r); X.aim(0, 0, false); pedestrians.face(r.id, car.x, car.z); say(tx(randomChoice(GREET)), head(r.id), 0.2); } } else r.hold = 0;
+        if (i && dh < 14 && speed() < 2.2) { r.hold += dt; if (r.hold > 0.35) { r.id = w.grab(); r.t = 0; setMissionPhase(X, r, 'board'); stopMissionRoute(X, false, r, 'marker', true); X.aim(0, 0, false); pedestrians.face(r.id, car.x, car.z); say(tx(randomChoice(GREET)), head(r.id), 0.2); } } else r.hold = 0;
         return;
       }
       if (r.phase === 'board') { missionEngine.step(dt, {}); board(r, dt); return; }
@@ -144,7 +142,7 @@ export default function setup(X) {
     if (approachMissionVehicle(pedestrians, car, r, i, dt, 'nx')) {
       pedestrians.attachTo(r.id, X.seatFn(0), { seated: true, blend: 0.4 });
       r.leg = r.leg === 0 ? 1 : 2; setMissionPhase(X, r, 'ride'); r.chat = 10; r.nx = 0;
-      const p = target(r); X.guide.to(p.x, p.z); mark(r, p);
+      const p = target(r); r.marker = startMissionRouteGuidance(X, p.x, p.z, COL);
       if (r.leg === 1) { missionEngine.recordEvent('interact', { interactionId: 'pickup-wanderer' }); say(tx(BOARD[0]), X.seatPos, 0.3, 9); hud.toast(tx(L.toast), DEST.name); } else say(tx(randomChoice(AGAIN)), X.seatPos, 0.3, 9);
       r.prevSp = speed();
     }

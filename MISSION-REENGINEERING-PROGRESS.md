@@ -1,5 +1,11 @@
 # Mission and event consolidation progress
 
+## Route guidance ownership
+
+Fare, Festino, Delivery, Wanderer, Rave, Leaf, Horns and Dump now share the route guidance activation path for a destination marker and beacon. The caller still supplies a baked route when available. Dynamically targeted legs retain guide routing to the current destination. Wanderer now uses the existing guide-first teardown at boarding and its local marker adapters are gone. Leaf handoff retains its pickup-owned marker and Pedalo retains its fixed checkpoint guide.
+
+The six changed runtime files gained one physical line net, with no module added. Mission Engine, Collection parity, Festino disposal, Horns, Dump, architecture gates and production build passed. Python ran 88 tests with one skip. Next, inspect the data and progression boundaries of Festino and the remaining passenger activities for a consolidation that removes controller code.
+
 ## Rave and Leaf route progression
 
 The speaker delivery, drive to the Leaf collection area and Leaf handoff now delegate objective startup, countdown and arrival to one Mission Engine behavior. Speaker damage remains ahead of the timer and the speaker timer remains ahead of arrival. Each Leaf route checks arrival before expiry. All three keep the same engine instance across phases and preserve the original objective IDs.
