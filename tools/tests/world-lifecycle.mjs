@@ -17,12 +17,15 @@ assert.match(downgrade, /hooks\.occ\?\.drop\(t\)/, 'downgrade drops the tile occ
 assert.match(release, /hooks\.occ\?\.drop\(t\)/, 'release drops the tile occlusion grid');
 assert.ok(release.indexOf('hooks.occ?.drop(t)') < release.indexOf('onTileDrop(t.k)'),
   'release drops occlusion before other tile teardown');
-assert.match(registerPhysics, /t\.physicsBuilding = true/, 'physics registration marks its in-progress state');
-assert.match(registerPhysics, /t\.phys = true; t\.physicsBuilding = false/,
-  'physics registration clears its in-progress state on completion');
-assert.match(unregisterPhysics, /t\.roofs = null;[\s\S]*if \(!t\.phys && !t\.physicsBuilding && !hasPendingSegs\) return;/,
-  'physics teardown clears partial roofs and checks the in-progress state');
-assert.match(unregisterPhysics, /t\.physicsBuilding = false;[\s\S]*roadVerts\.length = w/,
-  'physics teardown clears partial road vertices');
+assert.match(registerPhysics, /const roofs = t\.roofs = new Map\(\)/,
+  'physics registration allocates its partial-state marker before yielding');
+assert.ok(registerPhysics.indexOf('const roofs = t.roofs = new Map()') < registerPhysics.indexOf('yield'),
+  'partial-state marker exists before the first registration yield');
+assert.match(registerPhysics, /t\.phys = true;/, 'physics becomes complete only after registration finishes');
+assert.match(unregisterPhysics, /if \(!t\.phys && t\.roofs == null && !hasPendingSegs\) return;[\s\S]*t\.roofs = null;/,
+  'physics teardown recognizes and clears partial roof state');
+assert.match(unregisterPhysics, /wallGrid\.removeTile\(t\.k\); nameGrid\.removeTile\(t\.k\);[\s\S]*roadVerts\.length = w/,
+  'physics teardown removes partial grid segments and road vertices');
+assert.doesNotMatch(source, /physicsBuilding/, 'tile lifecycle does not duplicate partial state in a boolean');
 
 console.log('world tile lifecycle guards passed');
