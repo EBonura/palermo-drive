@@ -231,19 +231,18 @@ export function createMarkets(env) {
     smash(e, vs, nx, nz, car); return true;
   };
 
-  let peds = null, tick = 0, t = 0, open = true, hour = 12;
+  let peds = null, tick = 0, t = 0, open = true, hour = 12, vendorTotal = 0;
   function vendors(mk, cx, cz) {
     const S = mk.S, near = [];
-    for (let i = 0; i < mk.n; i++) { const d = Math.hypot(S[i][0] - cx, S[i][1] - cz); if (mk.ids[i] >= 0) { if (d > FAR_V || !open) { peds.remove(mk.ids[i]); mk.ids[i] = -1; } } else if (open && d < NEAR_V && !(mk.dead[i] & 1)) near.push([d, i]); }   // (no new vendor for a smashed stall; the one standing there stays until they are far)
+    for (let i = 0; i < mk.n; i++) { const d = Math.hypot(S[i][0] - cx, S[i][1] - cz); if (mk.ids[i] >= 0) { if (d > FAR_V || !open) { peds.remove(mk.ids[i]); mk.ids[i] = -1; vendorTotal--; } } else if (open && d < NEAR_V && !(mk.dead[i] & 1)) near.push([d, i]); }   // (no new vendor for a smashed stall; the one standing there stays until they are far)
     near.sort((a, b) => a[0] - b[0]);
     for (const [, i] of near) {
-      if (vendorCount() >= MAX_V) break;
+      if (vendorTotal >= MAX_V) break;
       const s = S[i], r = s[2], x = s[0] - Math.sin(r) * 0.78, z = s[1] - Math.cos(r) * 0.78;   // behind the table
       const id = peds.spawnScripted(VEND[s[3]], x, z); if (id < 0) break;
-      peds.face(id, s[0] + Math.sin(r) * 3, s[1] + Math.cos(r) * 3); mk.ids[i] = id;
+      peds.face(id, s[0] + Math.sin(r) * 3, s[1] + Math.cos(r) * 3); mk.ids[i] = id; vendorTotal++;
     }
   }
-  const vendorCount = () => { let n = 0; for (const mk of markets) for (let i = 0; i < mk.n; i++) if (mk.ids[i] >= 0) n++; return n; };
   function update(dt) {
     t += dt; tick += dt; if (tick < 0.5) return; tick = 0;
     const cx = camera.position.x, cz = camera.position.z;
