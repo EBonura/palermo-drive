@@ -30,7 +30,7 @@ export async function personFrames(P, want) {   // want: { drink, sit, ride } wh
       for (const [kind, ...a] of P.extras) {
         switch (kind) {
           case 'stubble': X.stubble(f, A, skinRGB); break; case 'roundGlasses': X.roundGlasses(f, A, a[1]); break; case 'rectGlasses': X.rectGlasses(f, A); break;
-          case 'print': X.bandPrint(f, A, a[0], a[1], a[2]); break; case 'suit': X.suitFront(f, A, a[0]); break; case 'leather': X.leatherJacket(f, A, a[0]); break; case 'patches': X.patches(f, A); break;
+          case 'print': X.bandPrint(f, A, a[0], a[1], a[2]); break; case 'suit': X.suitFront(f, A, a[0]); break; case 'leather': X.leatherJacket(f, A, a[0], a[1]); break; case 'patches': X.patches(f, A); break;
           case 'rosaScarf': X.rosaScarf(f, A, a[0] || 'rosanero', a[1] || 'black'); break; case 'bandolier': X.bandolier(f, A, a[0]); break; case 'chain': X.chain(f, A); break; case 'stripe': X.stripe(f, A); break;
           case 'tattoo': X.tattoo(f, A, a[0], a[1]); break; case 'rip': X.ripKnees(f, A, skinRGB); break; case 'earring': X.earring(f, A); break; case 'hoops': X.hoops(f, A); break; case 'chestInk': X.chestInk(f, A); break; case 'wandererFace': X.wandererFace(f, A, skinRGB); break; case 'filming': if (pose === 0) X.filming(f, A, skinRGB); break;
           case 'backpack': X.backpack(f, A, a[0]); break; case 'bib': X.bib(f, A, a[0]); break; case 'rag': X.rag(f, A, a[0]); break;

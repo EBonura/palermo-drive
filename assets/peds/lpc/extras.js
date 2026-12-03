@@ -177,11 +177,13 @@ export function suitFront(f, A, tie = 'red') {   // a white shirt V and a tie be
   if (dir === 'front') { for (let k = 0; k < 6; k++) for (let dx = -Math.max(0, 2 - (k >> 1)); dx <= Math.max(0, 2 - (k >> 1)); dx++) putOn(f, torso, cx + dx, y + 2 + k, W[4]); }
   for (let k = 0; k < 9; k++) putOn(f, torso, cx, y + 3 + k, k < 2 ? T[4] : T[3]); putOn(f, torso, cx, y + 12, T[2]);
 }
-export function leatherJacket(f, A, col = 'black') {   // a sheen on the shoulders and arms, a zip, a collar: leather over the plain long-sleeve layer
+export function leatherJacket(f, A, col = 'black', open = false) {   // open: worn open, the tee showing in a strip down the front (no zip)   // a sheen on the shoulders and arms, a zip, a collar: leather over the plain long-sleeve layer
   const { hd: h, dir, torso } = A, R = ramp('cloth', col), cx = Math.round(h.cx), y1 = h.y1;
   for (let y = 0; y < F; y++) for (let x = 0; x < F; x++) if (torso[y * F + x] && y >= y1 + 1 && y <= y1 + 4 && ((x + y) % 3 === 0)) put(f, x, y, R[4]);
-  if (dir !== 'back') for (let y = y1 + 3; y < y1 + 15; y++) putOn(f, torso, cx + (dir === 'front' ? 0 : -sideOf(dir)), y, y % 2 ? [150, 150, 160] : R[1]);
-  if (dir === 'front') { putOn(f, torso, cx - 2, y1 + 2, R[4]); putOn(f, torso, cx + 2, y1 + 2, R[4]); putOn(f, torso, cx - 1, y1 + 3, R[5]); putOn(f, torso, cx + 1, y1 + 3, R[5]); }
+  if (open) {   // the tee between the two fronts of the jacket, from the collar to the waist, the edges of the jacket lit
+    if (dir === 'front') for (let y = y1 + 3; y < y1 + 17; y++) { for (let x = cx - 1; x <= cx + 1; x++) putOn(f, torso, x, y, [44, 44, 52]); putOn(f, torso, cx - 2, y, R[3]); putOn(f, torso, cx + 2, y, R[3]); }
+  } else if (dir !== 'back') for (let y = y1 + 3; y < y1 + 15; y++) putOn(f, torso, cx + (dir === 'front' ? 0 : -sideOf(dir)), y, y % 2 ? [150, 150, 160] : R[1]);
+  if (dir === 'front' && !open) { putOn(f, torso, cx - 2, y1 + 2, R[4]); putOn(f, torso, cx + 2, y1 + 2, R[4]); putOn(f, torso, cx - 1, y1 + 3, R[5]); putOn(f, torso, cx + 1, y1 + 3, R[5]); }
   for (let y = y1 + 5; y < y1 + 15; y++) for (let x = 0; x < F; x++) if (torso[y * F + x] && (!torso[y * F + x - 1] || !torso[y * F + x + 1]) && (x + y) % 2) put(f, x, y, R[3]);
 }
 export function patches(f, A, cols = ['red', 'white', 'sky', 'yellow']) {   // patches on a denim vest, most on the back
