@@ -60,8 +60,8 @@ const HUNT_PLACES = new Set(huntPlaces);
 // Jobs register independently after the director is available.
 // Offer order follows this list after the three built-in call types; the modules can finish loading in any order.
 const jobModules = {
-  hit: () => import('./job-hit.js'),         // hit so many people
-  quiet: () => import('./job-quiet.js'),       // the quiet job, by night in the worst quarters
+  hit: () => import('./job-instant.js').then(module => module.setupHit),         // hit so many people
+  quiet: () => import('./job-instant.js').then(module => module.setupQuiet),       // the quiet job, by night in the worst quarters
   delivery: () => import('./job-delivery.js'),    // Tekkamancia deliveries
   roadworks: () => import('./job-roadworks.js'),   // streets closed for works
   pedalo: () => import('./job-pedalo.js'),      // the pedalò of Mondello
@@ -643,7 +643,8 @@ function build(env) {
     if (disposed) return Promise.resolve();
     const loadJob = async ([kind, load]) => {
       try {
-        const { default: setup } = await load();
+        const job = await load();
+        const setup = job.default ?? job;
         if (disposed) return;
         setup(X);
         if (X.kinds[kind]?.tick) ambientJobs.push(X.kinds[kind]);

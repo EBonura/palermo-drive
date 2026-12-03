@@ -160,7 +160,7 @@ Bus wheel vertices carry local pivots and front-axle flags. The existing traffic
   - `src/main.js` instantiates `createInteractionEngine` and wires `vehicle.getNearestPartPrompt` / `vehicle.interactNearestPart` (`KeyO` on foot + click on `vehiclePrompt`) without overriding vehicle entry (`KeyQ`), theft (`KeyE`), or mission prompts.
   - `src/vehicles/vehicle.js` imports `resolveVehiclePartTarget`.
 - **Mission Engine (in production)**:
-  - `src/job-hit.js` and `src/job-quiet.js` use `createMissionEngine` for state transitions (`active`, `completed`, `failed`, `cancelled`), countdown tracking, and idempotent single-payout reward distribution.
+  - `src/job-instant.js` use `createMissionEngine` for state transitions (`active`, `completed`, `failed`, `cancelled`), countdown tracking, and idempotent single-payout reward distribution.
 - **Audio Profiles (in production)**:
   - `src/horn.js` and `src/vehicles/vehicle-audio.js` use `getAudioProfile` and `createScopedAudioHandle` for profile-driven horn pitch/volume/maxDuration and clean disposal silencing.
 - **Character Engine (in production)**:

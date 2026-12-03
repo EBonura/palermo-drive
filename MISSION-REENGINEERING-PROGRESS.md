@@ -1,5 +1,11 @@
 # Mission and event consolidation progress
 
+## Instant job module consolidation
+
+Hit and Quiet now load from `src/job-instant.js` and share the same call slot constructor and Mission Engine controller registration. The two setup functions run independently and retain their offer order and availability, localized text, objectives, outcomes and rewards. The runtime entry points `job-hit.js` and `job-quiet.js` were removed. The two job sources went from 200 to 180 physical lines and from two modules to one. The dispatcher gained one physical line to resolve the named setups alongside the existing job modules.
+
+The Mission Engine and instant-offer fixtures passed. Architecture gates passed across 365 runtime modules with zero cycles. Python ran 88 tests with one skip. The isolated production build emitted 1,517 files and 67 additional chunks, with 1,926.4 KB of app JavaScript gzip. The gameplay-data Chromium fixture passed against source and production. The next group to evaluate is the remaining encounter route and scene controllers, where the engine already owns progression and the remaining overlap must be measured separately from distinct actor and environment behavior.
+
 ## Fixed encounters, instant jobs and scene ownership
 
 Five fixed encounters now use the same registration path. Their profiles in `assets/gameplay/mission-objectives.json` bind the existing place, road anchor, bilingual menu description, availability and boundary rules. Rave, Leaf, Horns and Dump cache their route boundaries on first use. Penna retains its 300-second cooldown and three vendor actors. The four land races cache the original track boundary. The Chromium fixture compares all four race boundaries to the original two-pass computation and exercises all five fixed encounter slots, including the opt-in Leaf mission.

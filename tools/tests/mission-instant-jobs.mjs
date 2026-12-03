@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { createInstantTimedJob } from '../../src/mission-engine.js';
-import setupHit from '../../src/job-hit.js';
 
 const slot = { id: 'hit:1', kind: 'hit', x: 0, z: 0 };
 const offers = [];
@@ -65,6 +64,11 @@ try {
     addFare: value => fares.push(value), setPhase() {}, endEvent() {}, params: new URLSearchParams(), kinds: {},
     pedestrians: { near: () => 8 }, director: { add(_kind, find, order) { director.find = find; director.order = order; } },
   };
+  Object.assign(globalThis, {
+    innerWidth: 0, innerHeight: 0, devicePixelRatio: 1, window: {}, location: { search: '' },
+    document: { documentElement: {}, createElement: () => ({ isConnected: true, setAttribute() {} }) },
+  });
+  const { setupHit } = await import('../../src/job-instant.js');
   setupHit(X);
   assert.equal(director.order, 3);
   const offer = director.find();

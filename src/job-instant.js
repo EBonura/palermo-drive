@@ -1,23 +1,77 @@
-import { createMissionSlot } from './event-calls.js';
-import { showMissionTarget, hideMissionTarget } from './route-guide.js';
-import { createMissionObjectives, createInstantTimedJob } from './mission-engine.js';
-// The quiet job (a job module of the director, docs/missions-director.md): the owner's stealth mission. By night, in the worst quarters, carry something to a point inside the quarter
-// without waking it: go slowly and make no noise. Instant offer (nobody to meet: it starts when the call is answered).
-//   OFFERED only at night and only when the lapa is in, or within NEAR_R metres of, an area of danger level 4 or 5 (dangerAt of src/danger.js, the baked grid of the ISTAT outlines:
-//   Brancaccio and the ZEN are 5, Roccella, Ciaculli, Zisa and Borgo Nuovo are 4). The place is a road point 400 to 900 m from the lapa, snapped from a cell of such an area.
-//   THE NOISE METER (0 to 1, drawn as the HUD bar) fills with what makes noise and drains slowly when the lapa is quiet:
-//     speed over QUIET_V (30 km/h)  RATE_V per second for each QUIET_V of speed above it    the horn ('pd-horn', every 0.25 s while held)  HORN each
-//     the nitro (car.nosOn) NITRO per second                                                  people and cars hit ('pd-chaos', any kind)  HIT each
-//     scraping a wall (car.scrape, src/vehicle-sphere.js, in m/s of wall contact) SCRAPE per second over SCRAPE_V        quiet: DRAIN per second
-//   FULL METER: failed, and the quarter wakes up: the job sends the neighbourhood score of src/danger.js over its hunt limit with a big 'pd-chaos' of kind 'wall' (nothing pays for
-//   that kind in src/wallet-hud.js), once the event is over; the HUD of the quarter then runs the hunt and the picciotti come as for any damage done there. That is the public way
-//   src/danger.js offers (it listens to pd-chaos), no private call is needed.
-//   ARRIVING: inside the ring (destBeacon) and stopped for HOLD seconds: paid PAY_BASE + the distance / PAY_PER_M euro, rounded to 5. It is the best paid job per minute (the
-//   speed limit makes it slow and a mistake costs the pay and the quarter). Time limit: LIMIT_BASE seconds plus LIMIT_PER_M seconds a metre. The slot's leash covers the line from
-//   where it started to the place, with LEASH_R metres either side. Final euro, not multiplied by PAY_X.
-// Nothing is built or drawn while the job is not running (the one beacon is the missions' own destBeacon). The words are Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026.
-// setup(X): called once by src/missions.js.
 import { dangerAt, areaAt } from './danger.js';
+import { createMissionSlot } from './event-calls.js';
+import { createMissionObjectives, createInstantTimedJob } from './mission-engine.js';
+import { showMissionTarget, hideMissionTarget } from './route-guide.js';
+
+function createInstantSlot(kind, name, radius) {
+  const slot = createMissionSlot({
+    id: kind + ':1', kind, sub: kind, name, x: 0, z: 0, dx: 0, dz: 1, w: 6,
+  }, {
+    ox: 0, oz: 0,
+    leash: () => ({ a: [slot.ox, slot.oz], b: [slot.tx ?? slot.ox, slot.tz ?? slot.oz], r: radius }),
+  });
+  return slot;
+}
+
+const MIN_N = 5, MAX_N = 10;            // people to knock over
+const PER_PERSON = 6, MARGIN = 10, JITTER = 0.2;   // seconds each, seconds on top, and how much the per-person time may wander (+-)
+const BASE = 10, PER_HEAD = 5;          // euro: 35 for five people, 60 for ten
+const CROWD_R = 60, CROWD_MIN = 8;      // metres and people: the crowd round the lapa that makes it a place for this job
+const HIT_LEASH_R = 3000;                   // metres from where it started: effectively never (the time limit is the end of it)
+const LOW_T = 10;                      // seconds left when the clock turns red
+
+export function setupHit(X) {
+  const { car, T, hud, eur } = X;
+  const slot = createInstantSlot('hit', 'Lavoretto', HIT_LEASH_R);
+  const hudO = { label: '', title: '', sub: '', time: '', low: false, frac: 0, target: null }, rnd = (a, b) => a + Math.random() * (b - a);
+  let controller;
+
+  function render(e, remaining) {
+    const left = Math.max(0, Math.ceil(remaining)), got = controller.engine.getObjectiveProgress('knock-targets');
+    if (left !== e.shownT || got !== e.shownN) {
+      e.shownT = left; e.shownN = got;
+      hudO.label = T('Travagghieddu', 'Job');
+      hudO.title = T('Pigghiali ri piattu', 'Knock them over');
+      hudO.sub = `${got} / ${e.n}  ·  ${eur(e.pay)}`;
+      hudO.time = left + ' s';
+    }
+    hudO.low = remaining < LOW_T; hudO.frac = remaining / e.secs;
+    hud.set(hudO);
+  }
+
+  function result(e, ok, _reason, hold) {
+    if (ok) {
+      hud.result(T('Fattu!', 'Done!'), [[T('Cristiani nterra', 'People down'), e.n], [T('Picciuli', 'Pay'), eur(e.pay), true]], hold);
+      hud.burst();
+    } else hud.result(T('Truappu lientu', 'Too slow'), [[T('Cristiani nterra', 'People down'), `${controller.engine.getObjectiveProgress('knock-targets')} / ${e.n}`], [T('Nino un paga', 'Nino does not pay'), '']], hold);
+  }
+
+  controller = createInstantTimedJob(X, 'job-hit', {
+    kind: 'hit', order: 3, slot, render, result,
+    events: { 'pd-chaos'(_run, ev) {
+      if (ev.detail?.kind === 'knock') controller.engine.recordEvent('collect', { itemId: 'knock' });
+    } },
+    find() {
+      if (!X.pedestrians.near || X.pedestrians.near(car.x, car.z, CROWD_R) < CROWD_MIN) return null;
+      const n = MIN_N + ((Math.random() * (MAX_N - MIN_N + 1)) | 0), secs = Math.round(n * PER_PERSON * rnd(1 - JITTER, 1 + JITTER) + MARGIN), pay = BASE + n * PER_HEAD;
+      return {
+        data: { n, secs, pay },
+        offer: { ped: 'tuta', col: '#ff5a4a', tag: T('Travagghieddu', 'Job'), pay, who: 'Nino',
+          line: T(`Pigghia ri piattu ${n} cristiani nta ${secs} sicunni. Nianti dumanni.`, `Knock ${n} people over in ${secs} seconds. No questions.`),
+          note: T('si ci a fai', 'if you make it'), where: T('uora uora', 'right now') },
+      };
+    },
+    start(s, data) {
+      const j = data || { n: MIN_N, secs: 45, pay: BASE + MIN_N * PER_HEAD };   // started without a call (a test): the smallest one
+      s.ox = car.x; s.oz = car.z;
+      controller.start({ ...j, shownT: -1, shownN: -1 }, {
+        titleIt: T('Pigghiali ri piattu', 'Knock them over'), titleEn: 'Knock them over',
+        objective: createMissionObjectives('hit', [{ count: j.n }])[0],
+      });
+      hud.toast(T(`${j.n} cristiani, ${j.secs} sicunni`, `${j.n} people, ${j.secs} seconds`), T('Amunì!', 'Go!'));
+    },
+  });
+}
 
 const NEAR_R = 900, GRID = 100;                     // metres: how far an area of level 4 or 5 may be for the call, and the step of the search for a place in one
 const MIN_D = 400, MAX_D = 900;                     // metres: how far the place is from the lapa
@@ -26,10 +80,9 @@ const RATE_V = 0.14, HORN = 0.12, NITRO = 0.6, HIT = 0.5, SCRAPE = 0.2, SCRAPE_V
 const HOLD = 0.8, PAY_BASE = 60, PAY_PER_M = 10, LIMIT_BASE = 40, LIMIT_PER_M = 0.2, LEASH_R = 450;
 const WAKE_AMT = 4;                                // the chaos amount that wakes the quarter
 
-export default function setup(X) {
+export function setupQuiet(X) {
   const { car, T, hud, eur, speed } = X;
-  const slot = createMissionSlot({ id: 'quiet:1', kind: 'quiet', sub: 'quiet', name: 'Consegna silenziosa', x: 0, z: 0, dx: 0, dz: 1, w: 6 }, {
-    leash: () => ({ a: [slot.ox, slot.oz], b: [slot.tx, slot.tz], r: LEASH_R }), ox: 0, oz: 0, tx: 0, tz: 0 });
+  const slot = createInstantSlot('quiet', 'Consegna silenziosa', LEASH_R);
   const hudO = { label: '', title: '', sub: '', time: '', low: false, frac: 0, target: { x: 0, z: 0 } };
   let controller;
 

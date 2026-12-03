@@ -514,7 +514,7 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
   assert.equal(wallet.getBalance(), 20);
 }
 
-// 6. Production wiring: src/job-hit.js & src/job-quiet.js
+// 6. Production wiring: src/job-instant.js (Hit and Quiet)
 {
   const listeners = new Map();
   globalThis.addEventListener = (type, fn) => {
@@ -618,8 +618,7 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
     } finally { Math.random = originalRandom; }
   }
 
-  const { default: setupHit } = await import('../../src/job-hit.js');
-  const { default: setupQuiet } = await import('../../src/job-quiet.js');
+  const { setupHit, setupQuiet } = await import('../../src/job-instant.js');
   const { default: setupDelivery, DELIVERY_SHOPS } = await import('../../src/job-delivery.js');
   const { default: setupWanderer } = await import('../../src/job-wanderer.js');
   const { default: setupFestino } = await import('../../src/job-festino.js');
@@ -786,7 +785,7 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
     delete window.__festino;
   }
 
-  // 6a. src/job-hit.js lifecycle, countdown, idempotent payout, timeout, cancel
+  // 6a. Hit lifecycle, countdown, idempotent payout, timeout, cancel
   {
     const X = createMockX();
     setupHit(X);
@@ -849,7 +848,7 @@ for (const preset of ['standard-delivery', 'timed-bonus', 'collection-complete']
     hit.stop();
   }
 
-  // 6b. src/job-quiet.js lifecycle, countdown, idempotent payout, noise fail, timeout, cancel
+  // 6b. Quiet lifecycle, countdown, idempotent payout, noise fail, timeout, cancel
   {
     const X = createMockX();
     setupQuiet(X);
