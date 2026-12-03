@@ -44,6 +44,7 @@
 import * as THREE from 'three';
 import { TRACKS } from './event-routes.js';
 import { dbgStruct, topY } from './bridges.js';
+import { navBlock, navUnblock } from './nav-graph.js';   // the guide's city-wide graph leaves a shut street out too
 
 const MAX_AUTO = 2, POOL = 4;                 // automatic sites alive at once, and places in the pool (the rest for closeRoadAt)
 const FIRST = [70, 110], EVERY = [150, 270];  // seconds into the drive, then between two automatic sites
@@ -307,6 +308,7 @@ export default function setup(X) {
       addWall(seg); site.walls.push(seg);
     }
     if (o.edge) closeEdges(site, o.edge);
+    site.nav = navBlock(site.cx, site.cz, 5, site.vx, site.vz);   // before the guide is asked for a way round, just below
     write(site);
     // a running job whose route passes the works asks for a way round
     if (guide.has()) { const p = guide.route(); let hit = false; for (let i = 0; i + 3 < p.length && !hit; i += 2) hit = segDist(site.cx, site.cz, p[i], p[i + 1], p[i + 2], p[i + 3]) < 14; if (hit) guide.replan('works'); }
@@ -317,7 +319,7 @@ export default function setup(X) {
   function closeSite(site) {
     if (site.gone) return; site.gone = true;
     for (const w of site.walls) removeWall(w); site.walls.length = 0;
-    openEdges(site);
+    openEdges(site); if (site.nav) { navUnblock(site.nav); site.nav = 0; }
     for (const id of site.ids) pedestrians.remove?.(id); site.ids.length = 0;
     release(site.slot);
     const i = sites.indexOf(site); if (i >= 0) sites.splice(i, 1);

@@ -6,6 +6,9 @@
 //   - destination on a loaded tile: straight to it;
 //   - else to the best point of the rest of the baked route that is on loaded tiles (lowest driving time to it plus the time left on the
 //     route from there), and on along the baked route from that point. More tiles load as the car goes on; nothing is planned again until it strays again.
+// With the city-wide routing graph loaded (src/nav-graph.js, every drivable road of the city), a new way is planned on that instead, all the way to the destination,
+// and the steps above are only the fallback (while it downloads, or for a place off its roads such as the dump on Bellolampo). A turn off the route is noticed sooner
+// then (TURN_*: off the line and heading away from it), and so is a parallel street (PAR_*), since a new plan is cheap and right.
 // Straying is: far from the route for a while, or moving away from it fast, or driving along it the wrong way. A race passes { fixed: true }:
 // its racing line is the route, always. With no road near the car (off road, flying, afloat) the old route stays and the arrow points at it.
 //
@@ -28,7 +31,18 @@ export const GUIDE = {
   MAXC: 140,        // candidates at most
   REACH: 3500,      // m of the rest of the baked route that are looked at
   AHEAD: 32,        // m ahead of the car the arrow points
+  // with the city-wide graph (src/nav-graph.js)
+  NAV_HOLD: 1.5,    // s after a new route before the next one
+  TURN_D: 6,        // m off the route ...
+  TURN_ANG: 0.6,    // ... with the car's heading this far from the route's (cosine at most) ...
+  TURN_T: 0.6,      // ... for this many seconds, above TURN_V m/s: a turn off the route
+  TURN_V: 3,
+  PAR_D: 14,        // m off the route, going along it, for PAR_T s: a parallel street
+  PAR_T: 3,
+  NAV_FAR: 60,      // m: a plan that ends farther than this from the place is not used (the place is off the graph's roads): the steps of the traffic graph then
 };
+
+import { navGraph, navRoute } from './nav-graph.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const mk = () => ({ pts: null, cum: null, len: 0, cursor: 0, s0: 0, d: 0, px: 0, pz: 0, dx: 0, dz: 1 });
@@ -66,9 +80,10 @@ function at(o, s, out) {
 }
 
 export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffic.graph (or nothing: then the route is never recalculated)
+  navGraph();   // the city-wide graph starts downloading now (about 430 KB), so the first route of the drive is already a whole one
   const R = mk(), B = mk();            // R: the route followed now; B: the baked route it came from (null for guide.to)
   let mode = 0, fixed = false, rIsB = false, dest = null, bS = 0, bMax = 0;
-  let clk = 0, hold = 0, nextTry = 0, since = 99, offT = 0, awayN = 0, awayT = 0, lastOff = 0, wrongT = 0;
+  let clk = 0, hold = 0, nextTry = 0, since = 99, offT = 0, awayN = 0, awayT = 0, lastOff = 0, wrongT = 0, turnT = 0, parT = 0;
   const st = { plans: 0, fails: 0, why: '', reason: '', ms: 0, worstMs: 0, expanded: 0, worstExp: 0, cost: 0, kind: '', lastAt: -1 };
   const opt = { max: 5000 }, DE = { e: null, t: 0, d: 0 }, P = { x: 0, z: 0 }, tg = [], ts = [];   // opt.max: node expansions per search at most (about 1 ms per thousand; the resident graph has about 1400 nodes)
 
@@ -77,25 +92,25 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
     const p = R.pts; for (let i = 0; i < p.length; i += 2) mapRoute.push([p[i], p[i + 1]]);
     mapRoute.i0 = 1; mapRoute.px = p[0]; mapRoute.pz = p[1];
   }
-  function reset() { offT = awayN = awayT = wrongT = 0; lastOff = 0; since = 0; }
+  function reset() { offT = awayN = awayT = wrongT = turnT = parT = 0; lastOff = 0; since = 0; }
   function off() {
     R.pts = B.pts = null; mode = 0; fixed = false; rIsB = false; dest = null; bS = bMax = 0; nextTry = 0;
     mapRoute.length = 0; mapRoute.i0 = 0; reset();
   }
   function path(pts, o) {
-    off();
+    off(); navGraph();
     if (!pts || pts.length < 4) return;
     setPts(B, pts); R.pts = B.pts; R.cum = B.cum; R.len = B.len; R.cursor = R.s0 = R.d = 0; rIsB = true;
     mode = 1; fixed = !!(o && o.fixed); dest = { x: pts[pts.length - 2], z: pts[pts.length - 1] };
     fillMap(); reset(); hold = clk + 2;
   }
   function to(x, z) {   // no baked route: the way from the car to (x, z), found on the graph (or none yet: the arrow points straight)
-    off(); mode = 2; dest = { x, z }; replan('start');
+    off(); navGraph(); mode = 2; dest = { x, z }; replan('start');
   }
 
   // ---- the new route
   function install(pts, kind) {
-    setPts(R, pts); rIsB = false; fillMap(); reset(); hold = clk + GUIDE.HOLD; st.kind = kind;
+    setPts(R, pts); rIsB = false; fillMap(); reset(); hold = clk + (kind === 'nav' ? GUIDE.NAV_HOLD : GUIDE.HOLD); st.kind = kind;
     scanAround(R, car.x, car.z, -1); R.s0 = SC.s; R.d = SC.d;
   }
   function candidates(sFrom, g) {   // points of the rest of the baked route on loaded tiles: [x, z, time left from there] into tg, their arc lengths into ts
@@ -114,11 +129,19 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
   }
   function replan(why) {
     const g = graph && graph(); since = 0;
-    if (!g || !g.plan || car.flying || (car.wet || 0) > 0.3) { nextTry = clk + GUIDE.RETRY; return false; }
+    if (car.flying || (car.wet || 0) > 0.3) { nextTry = clk + GUIDE.RETRY; return false; }
     const sp = Math.hypot(car.vx, car.vz), hx = sp > 2.5 ? car.vx / sp : Math.sin(car.th), hz = sp > 2.5 ? car.vz / sp : Math.cos(car.th);
     const t0 = performance.now(); let res = null, kind = '';
     st.reason = why;
-    if (dest && g.tileLoaded(dest.x, dest.z)) {   // the destination is here: straight to it
+    if (dest && navGraph()) {   // the whole city: straight to the place
+      const r = navRoute(car.x, car.z, hx, hz, dest.x, dest.z);
+      if (r && r.pts.length >= 4) {
+        const p = r.pts, ex = dest.x - p[p.length - 2], ez = dest.z - p[p.length - 1], far = ex * ex + ez * ez;
+        if (far < GUIDE.NAV_FAR * GUIDE.NAV_FAR) { if (far > 4) p.push(dest.x, dest.z); res = { pts: p, cost: r.secs }; kind = 'nav'; opt.expanded = r.expanded; }
+      }
+    }
+    if (!res && (!g || !g.plan)) { nextTry = clk + GUIDE.RETRY; st.fails++; st.why = 'no graph'; return false; }
+    if (!res && dest && g.tileLoaded(dest.x, dest.z)) {   // the destination is here: straight to it
       // The destination is a point on a road, not a node of the graph. Aim for the ends of the road segment it is on and finish along that segment (a one-way segment only from
       // the end it can be entered from), so the last stretch of the line is the road. Seeding the nodes near the point and closing with a straight line (as the first version did)
       // drew the last 20 to 70 m across whatever stood between the nearest node and the door: houses, in the old town.
@@ -151,9 +174,25 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
     const ms = performance.now() - t0, ex = opt.expanded | 0;
     st.ms = ms; if (ms > st.worstMs) st.worstMs = ms; st.expanded = ex; if (ex > st.worstExp) st.worstExp = ex;
     if (!res) { st.fails++; st.why = opt.why || 'none'; nextTry = clk + GUIDE.RETRY; return false; }
+    // the same way as the one shown (the car is off the graph's roads, on a square or a pavement, so it looks off the line while it is on the way): keep the line that is
+    // there, so the marks do not jump, and look again a little later
+    if (kind === 'nav' && R.pts && st.kind === 'nav' && same(res.pts)) { st.same = (st.same || 0) + 1; hold = clk + GUIDE.HOLD; reset(); return true; }
     st.plans++; st.cost = res.cost; st.lastAt = clk; st.why = '';
     install(res.pts, kind);
     return true;
+  }
+
+  // is the new line the rest of the one shown: about as long as what is left of it, and its end, middle and start on it
+  function same(p) {
+    let len = 0; for (let i = 2; i < p.length; i += 2) len += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
+    if (Math.abs(len - (R.len - R.s0)) > Math.max(20, 0.04 * len)) return false;
+    const on = i => { scan(R, p[i], p[i + 1], 0, R.cum.length - 1, R.s0 - 30); return SC.d < 6; };
+    const n = p.length >> 1;
+    // it must start on the shown line, going its way: a plan from a side street, or one that turns back to the line, is a new way to show
+    let ok = n >= 2 && on(0); if (ok) { const k = Math.min(n - 1, 1) * 2, dx = p[k] - p[0], dz = p[k + 1] - p[1], l = Math.hypot(dx, dz) || 1; ok = (dx * SC.dx + dz * SC.dz) / l > 0.7; }
+    ok = ok && on(Math.min(n - 1, 2) * 2) && on((n >> 1) * 2) && on((n - 1) * 2);
+    scanAround(R, car.x, car.z, -1); R.cursor = SC.i;   // (scan moved the shared result: put the car's place back)
+    return ok;
   }
 
   // ---- every frame
@@ -182,7 +221,13 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
     }
     // 3. along the route, the wrong way
     if (R.d < GUIDE.AWAY_D && sp > GUIDE.WRONG_V && (car.vx * R.dx + car.vz * R.dz) / sp < -0.5) wrongT += dt; else wrongT = Math.max(0, wrongT - dt);
-    const why = offT >= GUIDE.OFF_T ? 'off' : awayN >= 2 ? 'away' : wrongT >= GUIDE.WRONG_T ? 'wrong' : '';
+    // 4. (with the city-wide graph) off the line and heading away from it: a turn the route does not take; or along it on a parallel street
+    if (navGraph()) {
+      const cosR = sp > 0.1 ? (car.vx * R.dx + car.vz * R.dz) / sp : 1;
+      if (R.d > GUIDE.TURN_D && sp > GUIDE.TURN_V && cosR < GUIDE.TURN_ANG) turnT += dt; else turnT = Math.max(0, turnT - 2 * dt);
+      if (R.d > GUIDE.PAR_D && sp > GUIDE.TURN_V && cosR > 0.8) parT += dt; else parT = Math.max(0, parT - dt);
+    }
+    const why = offT >= GUIDE.OFF_T ? 'off' : awayN >= 2 ? 'away' : wrongT >= GUIDE.WRONG_T ? 'wrong' : turnT >= GUIDE.TURN_T ? 'turn' : parT >= GUIDE.PAR_T ? 'parallel' : '';
     if (why && clk >= hold && clk >= nextTry && since >= GUIDE.RATE) replan(why);
   }
 
@@ -191,6 +236,6 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
     if (!R.pts || R.len <= 0) return null;
     return at(R, Math.min(R.len, R.s0 + dist * clamp(1 - (R.d - 25) / 40, 0, 1)), P);
   }
-  const state = () => ({ mode, fixed, dest, rIsB, bS, bMax, s0: R.s0, d: R.d, len: R.len, pts: R.pts ? R.pts.length / 2 : 0, mapN: mapRoute.length, i0: mapRoute.i0, offT, awayN, wrongT, hold, clk, ...st });
+  const state = () => ({ mode, fixed, dest, rIsB, bS, bMax, s0: R.s0, d: R.d, len: R.len, pts: R.pts ? R.pts.length / 2 : 0, mapN: mapRoute.length, i0: mapRoute.i0, offT, awayN, wrongT, turnT, parT, hold, clk, nav: !!navGraph(), ...st });
   return { path, to, off, update, ahead, state, has: () => !!R.pts, replan, route: () => R.pts, base: () => B.pts };
 }
