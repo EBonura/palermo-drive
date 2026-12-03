@@ -714,7 +714,7 @@ function* generate(S, BUD) {
   const lampNear = (x, z, r) => (lampGrid && lampGrid.find(x, z, r) !== null) || occHit(x, z, r * 0.5);
   {
     // tall pole lamps along the curbs of the wide streets
-    const lampPts = [];
+    let lampPts = null, lampCount = 0;
     for (const flat of S.curbs) {
       if (BUD.over()) yield;
       let acc = R(0, 25);
@@ -726,15 +726,15 @@ function* generate(S, BUD) {
           if (!inBounds(x, z) || !raisedMask(x, z) || inB(x, z)) continue;
           const nr = nearRoad(x, z, 14); if (!nr || !(nr.road.k === 'primary' || nr.road.k === 'secondary' || nr.road.k === 'tertiary')) continue;
           if (nr.road.k === 'tertiary' && rand() < 0.45) continue;
-          if (lampNear(x, z, 20) || lampPts.some(q => hyp2(q[0] - x, q[1] - z) < 22) || nearWall(x, z, 0.5)) continue;
+          if (lampNear(x, z, 20) || (lampPts && lampPts.find(x, z, 22) !== null) || nearWall(x, z, 0.5)) continue;
           if (nearJunction(x, z, 4) || hyp2(x, z) < 45 || hyp2(x - QC5[0], z - QC5[1]) < 50) continue;
-          lampPts.push([x, z]);
+          (lampPts ||= new PointGrid2D(24)).add(x, z, true); lampCount++;
           put('lamp_pole', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5);
         }
         acc = Math.max(0, acc);
       });
     }
-    stats.lamp_poles_proc = lampPts.length;
+    stats.lamp_poles_proc = lampCount;
   }
   {
     // the fast roads (src/expressway.js) stand under tall double-arm poles beside the rail, every 40 m on the right of the carriageway (photos nw29, nw30, zs12); where a mapped lamp is near, that one is the pole
@@ -1658,7 +1658,7 @@ function* generate(S, BUD) {
     }
 
     // c) street lamps on the residential grid (the procedural poles above only follow the primary to tertiary roads)
-    const rl = [];
+    let rl = null;
     for (const r of S.roads) {
       if (r.k !== 'residential' && r.k !== 'unclassified' && r.k !== 'living_street') continue;
       if (BUD.over()) yield;
@@ -1670,8 +1670,8 @@ function* generate(S, BUD) {
           const e = march(cx, cz, nx, nz, 9, road); if (e < 1) continue;
           const x = cx + nx * (e + 0.55), z = cz + nz * (e + 0.55);
           if (!inBounds(x, z) || !(raisedMask(x, z) || paving(x, z)) || inB(x, z) || nearWall(x, z, 0.6) || nearJunction(x, z, 5)) continue;
-          if (lampNear(x, z, 24) || rl.some(q => hyp2(q[0] - x, q[1] - z) < 24)) continue;
-          rl.push([x, z]); put('lamp_pole', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5); st.lamps++;
+          if (lampNear(x, z, 24) || (rl && rl.find(x, z, 24) !== null)) continue;
+          (rl ||= new PointGrid2D(24)).add(x, z, true); put('lamp_pole', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5); st.lamps++;
         }
       });
     }

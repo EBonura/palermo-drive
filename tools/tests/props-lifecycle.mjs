@@ -121,4 +121,25 @@ function tileFingerprint(scene) {
   assert.equal(scene.children.length, baseChildren + 1);
 }
 
-console.log('props-lifecycle: mid-build cancellation and reload determinism verified.');
+// 3. Dense mapped-lamp tile must preserve generated props after proximity indexing.
+{
+  const i = -2, j = -5, data = loadTile(i, j), nb = [];
+  assert.ok(data, `Expected dense lamp tile ${i}_${j}`);
+  for (let di = -1; di <= 1; di++) {
+    for (let dj = -1; dj <= 1; dj++) nb.push(di === 0 && dj === 0 ? null : loadTile(i + di, j + dj));
+  }
+  const tile = { i, j, k: (i + 200) * 1000 + (j + 200), data, nb, sideZebras: [] };
+  const scene = new THREE.Scene();
+  let onTile = null;
+  const api = buildProps({ scene, raisedMask: () => false, CURB: 0.14 });
+  api.attachWorld({ onTile: fn => { onTile = fn; }, parkingSurfaceAt: () => false, tiles: new Map() });
+  const cam = new THREE.PerspectiveCamera();
+  cam.position.set((i + 0.5) * 500, 10, (j + 0.5) * 500);
+  onTile('full', tile);
+  pumpSteps(api, cam, 4000);
+  assert.equal(api.tileStats.instances, 240);
+  assert.equal(api.tileStats.tris, 167217);
+  assert.equal(tileFingerprint(scene), 'dd7dfde8ffe54c01e4b166dabb28b16266aa5e435787eda6cd67ac26c234ed70', 'Dense mapped-lamp tile output must remain exact');
+}
+
+console.log('props-lifecycle: cancellation, reload determinism, and dense mapped-lamp parity verified.');
