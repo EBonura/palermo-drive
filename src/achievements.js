@@ -9,7 +9,7 @@
 //   poll   (dt, env) => boolean     checked every frame while driving; env = { car, groundY, speed, game }
 // Any other module can also unlock a secret directly: dispatchEvent(new CustomEvent('pd-secret', { detail: { id } })).
 //
-// createAchievements({ game, car, groundY }) -> { update(dt), unlock(id), has(id), list() }
+// createAchievements({ game, car, groundY, signal }) -> { update(dt), unlock(id), has(id), list() }
 //   list() -> [{ id, on, title, note, at }] in the order of SECRETS; locked entries still carry title and note (the UI must not show them).
 import { clamp } from './math.js';
 import { zone } from './hud.js';
@@ -37,7 +37,7 @@ export const SECRETS = [
 ];
 
 // ------------------------------------------------------------------------------------------------ banner and chime
-export function createAchievements({ game, car, groundY }) {
+export function createAchievements({ game, car, groundY, signal }) {
   const speed = () => Math.hypot(car.vx, car.vz);
   const lang = () => (document.documentElement.lang === 'en' ? 1 : 0);
   let saved = {};
@@ -68,14 +68,15 @@ export function createAchievements({ game, car, groundY }) {
     } catch (e) { /* no audio: the banner is enough */ }
   }
 
+  let bannerTimer;
   function next() {
-    if (queue.length && document.querySelector('.ev-result.on, #pd-busted.on')) { showing = true; setTimeout(next, 500); return; }   // one moment at a time (src/hud.js): a secret waits for the mission's result
+    if (queue.length && document.querySelector('.ev-result.on, #pd-busted.on')) { showing = true; bannerTimer = setTimeout(next, 500); return; }   // one moment at a time (src/hud.js): a secret waits for the mission's result
     const s = queue.shift(); if (!s) { showing = false; return; }
     showing = true; const l = lang();
     sparks.forEach((spark, k) => { const a = k / 14 * Math.PI * 2 + Math.random() * 0.3, r = 110 + Math.random() * 90; spark.style.setProperty('--x', Math.round(Math.cos(a) * r * 1.5) + 'px'); spark.style.setProperty('--y', Math.round(Math.sin(a) * r * 0.6) + 'px'); spark.style.setProperty('--d', (0.1 + Math.random() * 0.25).toFixed(2) + 's'); });
     setText(heading, l ? 'SECRET UNLOCKED' : 'SEGRETO SBLOCCATO'); setText(title, s.title[l]); setText(note, s.note[l]);
     box.className = 'pd-secret'; void box.offsetWidth; box.className = 'pd-secret on'; chime();
-    setTimeout(() => { box.className = 'pd-secret off'; setTimeout(next, 650); }, 5200);
+    bannerTimer = setTimeout(() => { box.className = 'pd-secret off'; bannerTimer = setTimeout(next, 650); }, 5200);
   }
   function unlock(id) {
     const s = byId.get(id); if (!s || saved[id]) return false;
@@ -83,8 +84,14 @@ export function createAchievements({ game, car, groundY }) {
     return true;
   }
   // window events
-  for (const s of SECRETS) if (s.on) addEventListener(s.on.event, e => { if (!s.on.when || s.on.when(e.detail || {})) unlock(s.id); });
-  addEventListener('pd-secret', e => { if (e.detail && e.detail.id) unlock(e.detail.id); });
+  for (const s of SECRETS) if (s.on) addEventListener(s.on.event, e => { if (!s.on.when || s.on.when(e.detail || {})) unlock(s.id); }, { signal });
+  addEventListener('pd-secret', e => { if (e.detail && e.detail.id) unlock(e.detail.id); }, { signal });
+  signal?.addEventListener('abort', () => {
+    clearTimeout(bannerTimer);
+    queue.length = 0;
+    box.remove();
+    ac?.close().catch(() => {});
+  }, { once: true });
 
   const env = { car, groundY, speed, game };
   function update(dt) { for (const s of SECRETS) if (s.poll && !saved[s.id] && s.poll(dt, env)) unlock(s.id); }

@@ -36,6 +36,7 @@
     "complete-interaction": {
       "distanceThreshold": 6,
       "timed": false,
+      "completeOnTimeout": false,
       "labelIt": "Completa l'interazione",
       "labelEn": "Complete interaction"
     },
@@ -45,6 +46,31 @@
       "labelIt": "Torna al punto di partenza",
       "labelEn": "Return to start"
     }
+  },
+  "missionProfiles": {
+    "delivery": [
+      { "id": "pickup-order", "type": "complete-interaction", "interactionId": "load-parcel" },
+      { "id": "deliver-order", "type": "deliver-item" }
+    ],
+    "wanderer": [
+      { "id": "pickup-wanderer", "type": "complete-interaction", "interactionId": "pickup-wanderer" },
+      { "id": "drive-to-castle", "type": "reach-location" },
+      { "id": "return-to-garraffello", "type": "return-to-start" }
+    ],
+    "penna-conversation": [
+      { "id": "penna-stop", "type": "complete-interaction", "completeOnTimeout": true },
+      { "id": "penna-ask", "type": "complete-interaction", "completeOnTimeout": true },
+      { "id": "penna-choice", "type": "complete-interaction", "completeOnTimeout": true }
+    ],
+    "penna-chase": [
+      { "id": "escape-brothers", "type": "complete-interaction", "interactionId": "penna-escape" }
+    ],
+    "hit": [
+      { "id": "knock-targets", "type": "collect-item", "itemId": "knock", "count": 1 }
+    ],
+    "quiet": [
+      { "id": "quiet-delivery", "type": "complete-interaction", "interactionId": "quiet-deliver" }
+    ]
   },
   "rewardPresets": {
     "standard-delivery": {

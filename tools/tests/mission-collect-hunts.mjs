@@ -18,11 +18,25 @@ registerHooks({
   },
 });
 
-const { Scene } = await import('three');
-const { createFood, createErrand } = await import('../../src/event-hunts.js');
+const { Scene, BoxGeometry } = await import('three');
+const { createFood, createErrand, createHuntItems } = await import('../../src/event-hunts.js');
 const { createRaveEvents } = await import('../../src/event-rave.js');
 const hash = value => createHash('sha256').update(value).digest('hex');
 const arrayHash = value => hash(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
+
+{
+  const scene = new Scene(), dropped = [], geometry = new BoxGeometry();
+  let disposals = 0;
+  geometry.addEventListener('dispose', () => disposals++);
+  const pickups = createHuntItems({ car: { x: 0, z: 0 }, scene, groundAt: () => 0, now: () => 0,
+    makeBeacon: () => ({ beam: { scale: { set() {} } } }), addMarker: () => 1, dropMarker: id => dropped.push(id) }, '#ffffff');
+  const state = { items: [] };
+  pickups.spawn(state, geometry, [0, 0], 1);
+  pickups.dispose(state); pickups.dispose(state);
+  assert.deepEqual(dropped, [1]);
+  assert.equal(disposals, 1);
+  assert.equal(scene.children.length, 0);
+}
 
 // Normalize structured result data to the independently captured legacy markup
 // so the original trace fingerprints still cover all visible text and rows.
@@ -88,7 +102,7 @@ function scenario(family, intent, language, key) {
     if (target) { car.x = target.x; car.z = target.z; }
     velocity = speed; seconds += dt; controller.update(dt);
     const state = controller.state;
-    frames.push(state ? [state.phase, state.left, state.t, state.got, state.huntGot, state.total, state.pay, state.thanks,
+    frames.push(state ? [state.phase, state.left, state.t, state.got, state.huntGot, state.total, state.pay, state.resultLeft ?? state.thanks,
       state.items?.map(({ x, z, y, ph, got, marker }) => [x, z, y, ph, got, marker]), fingerprints(scene)] : null);
   }
   const oldRandom = Math.random;
@@ -111,15 +125,43 @@ function scenario(family, intent, language, key) {
       controller = createErrand(X);
     } else {
       const [x, z] = SNAP['rave:site'];
-      subject = { id: 'rave:leaf', kind: 'leaf', x, z, callers: [] };
+      subject = { id: 'rave:' + family, kind: family, x, z, callers: [] };
       home = { x: SNAP['rave:leaf'][0], z: SNAP['rave:leaf'][1] };
-      controller = createRaveEvents(X, { stage: { x, z } });
+      controller = createRaveEvents(X, { stage: { x, z }, setPowered: on => record('powered', on) });
     }
     car.x = subject.x ?? home.x; car.z = subject.z ?? home.z;
     controller.start(subject);
     assert.equal(knockListeners.size, family === 'leaf' ? 1 : 0, `${family} registers only its active knock behavior`);
     if (family === 'leaf') { tick(4.1); tick(0.1, home); }
-    if (intent === 'cancel') {
+    if (family === 'rave') {
+      const state = controller.state;
+      const disposals = new Map();
+      state.cargo.traverse(({ material }) => {
+        if (!material || disposals.has(material)) return;
+        disposals.set(material, 0);
+        material.addEventListener('dispose', () => disposals.set(material, disposals.get(material) + 1));
+      });
+      const away = { x: state.dest.x + 450, z: state.dest.z };
+      if (intent === 'broken') {
+        for (let hit = 0; hit < 3; hit++) {
+          tick(1, away, 20);
+          tick(0.1, hit === 2 ? state.dest : away);
+        }
+      } else tick(intent === 'deadline' ? state.limit : 0.1, state.dest);
+      assert.equal(state.phase, 'done');
+      assert.equal(trace.filter(([type]) => type === 'reward').length, intent === 'success' ? 1 : 0);
+      assert.equal(trace.filter(([type]) => type === 'powered').length, intent === 'success' ? 1 : 0);
+      if (intent !== 'success') assert.match(trace.find(([type]) => type === 'result')[1],
+        intent === 'broken' ? /^<h3>Speakers broken!<\/h3>/ : /^<h3>Far too late!<\/h3>/);
+      tick(6);
+      assert.deepEqual([...disposals.values()], [1, 1]);
+    } else if (intent === 'replace') {
+      const before = trace.length;
+      controller.start(subject);
+      assert.deepEqual(trace[before], ['seek', null], `${family} clears the old pickup navigation before replacement`);
+      assert.equal(knockListeners.size, family === 'leaf' ? 1 : 0);
+      controller.stop(); controller.stop();
+    } else if (intent === 'cancel') {
       tick(0.1);
       controller.stop(); controller.stop();
     } else {
@@ -130,7 +172,10 @@ function scenario(family, intent, language, key) {
       for (const item of state.items.slice(0, count)) tick(0.13, item, 25);
       if (state.phase === 'hunt') tick(state.left, { x: home.x + 450, z: home.z });
       if (state.phase === 'return' || state.phase === 'hand') {
+        const matrixVersions = [state.mesh.instanceMatrix.version, state.beams.instanceMatrix.version];
         tick(0.1, home, 6);
+        assert.deepEqual([state.mesh.instanceMatrix.version, state.beams.instanceMatrix.version], matrixVersions,
+          'hidden pickups do not upload instance transforms during the return');
         tick(0.1, home, 5.999);
       }
       tick(6.0);
@@ -148,6 +193,8 @@ const cases = [
   ...['full', 'partial', 'empty', 'cancel'].map(intent => ['pub', intent, intent === 'partial' ? 'it' : 'en', 'krust']),
   ...['full', 'partial', 'empty', 'cancel'].map(intent => ['leaf', intent, intent === 'partial' ? 'it' : 'en']),
 ];
+for (const [family, key] of [['food', 'benny'], ['pub', 'krust'], ['leaf', undefined]]) scenario(family, 'replace', 'en', key);
+for (const intent of ['success', 'deadline', 'broken']) scenario('rave', intent, 'en');
 const result = Object.fromEntries(cases.map(([family, intent, ...args]) => {
   const { trace, frames, rolls } = scenario(family, intent, ...args);
   return [family + ':' + intent, { trace: hash(JSON.stringify(trace)), frames: hash(JSON.stringify(frames)), rolls,

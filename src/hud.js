@@ -131,6 +131,17 @@ export function createRaceCheckpoint(THREE, X, heightAt, describe) {
       beacon?.show(false);
       showHoop(0, 0, 0, 1, false);
     },
+    dispose() {
+      beacon?.dispose();
+      beacon = null;
+      if (!hoop) return;
+      scene.remove(hoop.group);
+      for (const mesh of hoop.group.children) {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      }
+      hoop = null;
+    },
   };
 }
 

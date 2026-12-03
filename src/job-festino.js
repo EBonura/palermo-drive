@@ -20,7 +20,8 @@
 // behind the procession); the sick person and a relative get in, then a timed run to the nearest hospital of the urgent runs (Civico, Policlinico or Villa Sofia, the ones the baked routes know), guided by
 // X.guide.to. Pay by distance times PAY_X and a tip by the time left, as the urgent runs (src/event-fares.js, whose state is private: this is a small ride of its own).
 // setup(X): called once by src/missions.js. Words: [italian or palermitan, english]; the mayor's line is the owner's own, the rest is Palermitan in his spelling, drafted from his rulings and passed by him on 22 Nov 2026.
-import { showMissionTarget, stopMissionRoute } from './route-guide.js';
+import { showMissionTarget, stopMissionRoute, finishPassengerRide } from './route-guide.js';
+import { disposeOwnedMeshTree, takeMissionCallers, createRouteEncounter, createPassengerBoarding, updateMissionResult } from './mission-engine.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
@@ -79,7 +80,7 @@ export default function setup(X) {
 
   // ---- the evening and the draw of the night
   let seed = 0; try { seed = +localStorage.getItem('palermoDrive.festino.seed') || 0; if (!seed) { seed = 1 + ((Math.random() * 1e9) | 0); localStorage.setItem('palermoDrive.festino.seed', String(seed)); } } catch (e) { seed = 7; }
-  let nightN = Math.floor(Date.now() / 864e5), eve = null, tonight = false, on = false;
+  let nightN = Math.floor(Date.now() / 864e5), eve = null, tonight = false, on = false, disposed = false;
   const drawNight = () => real || rng(seed ^ (nightN * 2654435761))() < SHARE;
 
   // ---- the route: the Cassaro chained from the road data, smoothed, resampled (RX, RZ, TX, TZ every STEP metres)
@@ -254,15 +255,16 @@ export default function setup(X) {
   }
 
   // ---- the solid box (walls2d): registered along the route once, moved in place, out of play (FAR) when the cart is not drawn
-  let wallSegs = null;
+  let wallSegs = null, wallKeys = null;
   function makeWalls() {
     wallSegs = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+    wallKeys = new Set();
     const cells = new Set(), c = 16, R = 22;
     for (let s = 0; s <= RL; s += 6) {
       at(s, _o);
       for (let ix = Math.floor((_o.x - R) / c); ix <= Math.floor((_o.x + R) / c); ix++) for (let iz = Math.floor((_o.z - R) / c); iz <= Math.floor((_o.z + R) / c); iz++) {
         const k = ix * 100003 + iz; if (cells.has(k)) continue; cells.add(k);
-        for (const sg of wallSegs) walls2d.addSeg(sg, (ix + 0.5) * c, (iz + 0.5) * c, (ix + 0.5) * c, (iz + 0.5) * c);   // a degenerate box: exactly this cell
+        for (const sg of wallSegs) walls2d.addSeg(sg, (ix + 0.5) * c, (iz + 0.5) * c, (ix + 0.5) * c, (iz + 0.5) * c, wallKeys);   // a degenerate box: exactly this cell
       }
     }
     wakeWalls(false);
@@ -336,6 +338,7 @@ export default function setup(X) {
 
   // ---- on and off
   function setOn(v) {
+    if (disposed && v) return;
     if (v === on) return;
     on = v;
     dispatchEvent(new CustomEvent('pd-festino', { detail: on }));   // the carro on the Foro Italico lawn is away while this one walks (src/friend-stops.js): there is one carro
@@ -354,7 +357,7 @@ export default function setup(X) {
     }
   }
   function build() {
-    if (built) return; built = true;
+    if (disposed || built) return; built = true;
     cart = buildCart(); scene.add(cart);
     buildCrowd(); if (!wallSegs) makeWalls();
     mayorOn(); groundCur = groundAt(C.x, C.z); for (let i = 0; i < people.n; i++) people.y[i] = groundCur;
@@ -362,7 +365,7 @@ export default function setup(X) {
   }
   function unbuild() {
     if (!built) return; built = false;
-    if (cart) { scene.remove(cart); cart.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); cart = null; }
+    if (cart) { scene.remove(cart); disposeOwnedMeshTree(cart); cart = null; }
     if (crowd) { crowd.dispose(); crowd = null; } people.n = 0;
     if (mayor >= 0) { pedestrians.remove(mayor); mayor = -1; }
     wakeWalls(false);
@@ -390,6 +393,7 @@ export default function setup(X) {
 
   let miracleCd = 0;
   function tick(dt, idle) {
+    if (disposed) return;
     // one hour comparison when it is off
     const h = hourNow(), ev = h >= 0 && (h >= EVE0 || h < EVE1);
     if (h >= 0 && ev !== eve) { if (ev) { nightN++; tonight = drawNight(); } else tonight = false; eve = ev; }
@@ -444,15 +448,14 @@ export default function setup(X) {
     const sn = placeCall(), hs = hospitalFor(sn.x, sn.z); if (!hs) return null;
     Object.assign(slot, { x: sn.x, z: sn.z, dx: sn.dx, dz: sn.dz, w: sn.w, kerb: null, coolUntil: 0, ped: randomChoice(LOOKS), dest: hs.dest });
     const len = hs.d * 1.35, pay = farePrice(len, 'urgent'); slot.len = len; slot.pay = pay;
-    return { slot, ped: X.director.face(slot), col: KIND_COLOR.festino, tag: T('Fistinu', 'Festino'), pay, note: T('cchiù i manci', 'plus tips'), where: '→ ' + hs.dest.name, who: tx(L.who), line: X.calls.lineFor(slot),
-      drop: () => { slot.offerPed = null; slot.offerV = -1; } };
-  });
+    return { slot, ped: X.director.face(slot), col: KIND_COLOR.festino, tag: T('Fistinu', 'Festino'), pay, note: T('cchiù i manci', 'plus tips'), where: '→ ' + hs.dest.name, who: tx(L.who), line: X.calls.lineFor(slot) };
+  }, 6);
   let e = null;   // the ride: { chars, phase, dest, left, limit, base, tips, t, talkT }
+  const mission = createRouteEncounter({ id: 'festino-ride', onOutcome: ok => fin(ok) });
   const fin = ok => {
-    e.phase = 'drop'; e.dropT = ok ? 5.5 : 4; e.ok = ok; X.setPhase('done');
-    stopMissionRoute(X, true); X.aim(0, 0, false);
-    const d = e.dest, dx = d.vx - d.x, dz = d.vz - d.z, dl = Math.hypot(dx, dz) || 1, step = ok ? Math.min(dl, 7) : 9;
-    e.chars.forEach((c, i) => { pedestrians.detach(c.id); c.seated = false; pedestrians.walkTo(c.id, ok ? d.x + dx / dl * step + i * 0.8 : car.x + Math.sin(car.th + 1.2 + i) * 9, ok ? d.z + dz / dl * step : car.z + Math.cos(car.th + 1.2 + i) * 9, ok ? 2.2 : 3.2); });
+    e.ok = ok;
+    finishPassengerRide(X, e, ok, { phase: 'done', clearAim: true });
+    const d = e.dest;
     if (!ok) { X.say(tx(L.late), X.seatPos, 0.4); hud.result(tx(L.timeUp), [[tx(L.noPay)]], 3); e.total = 0; return; }
     const speedTip = fareTip(e.base, 1.4, clamp(e.left / e.limit, 0, 1)), total = e.base + e.tips + speedTip;
     e.total = total; X.addFare(total); X.say(tx(L.arrive), X.seatPos, 0.8);
@@ -460,53 +463,71 @@ export default function setup(X) {
     if (total >= e.base * 1.4) hud.burst();
   };
   const ride = () => {
+    mission.start(e.limit, e.dest.name);
     e.phase = 'ride'; X.calls.hideBeacon(); X.guide.to(e.dest.x, e.dest.z);
     X.destMarker = showMissionTarget(X, e.dest.x, e.dest.z, '#ffd24a');
     X.say(tx(L.start), X.driverPos, 0.2); const s = randomChoice(L.sick); X.say(tx(s), X.seatPos, 1.6);
   };
-  X.kinds.festino = {
+  const updateBoard = createPassengerBoarding(X);
+  const controller = X.kinds.festino = {
     start(s) {
+      if (disposed) return;
       busy = true;
       const dest = s.dest || hospitalFor(s.x, s.z).dest, len = s.len || Math.hypot(dest.x - car.x, dest.z - car.z) * 1.35, base = s.pay || farePrice(len, 'urgent');
-      e = { slot: s, dest, phase: 'board', chars: s.callers.slice().map((id, i) => ({ id, seated: false, slot: i, next: 0 })), base, tips: 0, limit: len / 12 + 25, left: 0, t: 0, talkT: rnd(9, 14), doorT: 0, total: 0, dropT: 0 };
-      e.left = e.limit; s.callers = [];
+      e = { slot: s, dest, phase: 'board', chars: takeMissionCallers(s).map((id, i) => ({ id, seated: false, slot: i, next: 0 })), base, tips: 0, limit: len / 12 + 25, left: 0, t: 0, talkT: rnd(9, 14), doorT: 0, total: 0, resultLeft: 0 };
+      e.left = e.limit;
       const i0 = e.chars[0] && pedestrians.info(e.chars[0].id);
       if (i0) { const id = pedestrians.spawnScripted(randomChoice(LOOKS), i0.x + 0.8, i0.z + 0.4); if (id >= 0) e.chars.push({ id, seated: false, slot: 1, next: 0 }); }
       hud.toast(tx(L.start), dest.name);
     },
     update(dt) {
-      if (!e) return;
+      if (disposed || !e) return;
       if (e.phase === 'board') {
-        const sp = X.speed(), sn = Math.sin(car.th), cs = Math.cos(car.th);
-        for (const c of e.chars) {
-          if (c.seated) continue;
-          const info = pedestrians.info(c.id); if (!info) continue;
-          const side = ((info.x - car.x) * cs - (info.z - car.z) * sn) >= 0 ? 1 : -1, tx2 = car.x + sn * -1.0 + cs * side * 1.0, tz2 = car.z + cs * -1.0 - sn * side * 1.0;
-          c.next -= dt; if (c.next <= 0) { pedestrians.walkTo(c.id, tx2, tz2, 2.8); c.next = 0.25; }
-          if (Math.hypot(info.x - tx2, info.z - tz2) < 0.6) { c.seated = true; pedestrians.attachTo(c.id, X.seatFn(c.slot), { seated: true, blend: 0.4 }); }
-        }
-        if (e.chars.length && e.chars.every(c => c.seated)) { e.doorT += dt; if (e.doorT > 0.3) ride(); }
-        else if (sp > 3.5 && Math.hypot(car.x - e.slot.x, car.z - e.slot.z) > 12) {   // pulling away: whoever is aboard is the fare
-          if (e.chars.some(c => c.seated)) { for (const c of e.chars.filter(c => !c.seated)) pedestrians.remove(c.id); e.chars = e.chars.filter(c => c.seated); ride(); } else { X.endEvent(false, true); return; }
-        }
+        if (!updateBoard(e, dt, ride)) return;
         hud.set({ label: tx(L.label), title: e.dest.name, sub: tx(L.board) }); X.aim(0, 0, false);
       } else if (e.phase === 'ride') {
-        e.left -= dt; e.t += dt; e.talkT -= dt;
+        e.left = mission.remainingAfter(dt); e.t += dt; e.talkT -= dt;
         if (e.talkT <= 0) { e.talkT = rnd(10, 16); X.say(tx(randomChoice(Math.random() < 0.5 ? L.sick : L.kin)), X.seatPos, 0); }
         const d = Math.hypot(car.x - e.dest.x, car.z - e.dest.z);
         hud.set(timedRouteCard(tx(L.label), e.dest.name, missionDistance(d), e.dest, e.left, e.limit, 12, [tx(L.fare) + ' ' + eur(e.base + e.tips), '']));
         X.aim(e.dest.x, e.dest.z, true);
-        if (d < X.destBeacon.R && X.speed() < 2.0) fin(true); else if (e.left <= 0) fin(false);
-      } else if (e.phase === 'drop') { e.dropT -= dt; if (e.dropT <= 0) X.endEvent(e.total > 0); }
+        if (d < X.destBeacon.R && X.speed() < 2) mission.arrive();
+        else mission.step(dt);
+      } else if (e.phase === 'drop') updateMissionResult(X, e, dt, e.total > 0);
     },
     stop() {
       if (!e) { busy = false; return; }
+      mission.stop();
       for (const c of e.chars) { pedestrians.detach(c.id); pedestrians.remove(c.id); }
       stopMissionRoute(X, true);
       e = null; busy = false;
     },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      controller.stop();
+      setOn(false);
+      unbuild();
+      fireworksOff();
+      if (wallSegs) {
+        wakeWalls(false);
+        walls2d.removeSegments?.(new Set(wallSegs), wallKeys);
+        wallSegs = wallKeys = null;
+      }
+      if (X.slots.includes(slot)) X.slots.splice(X.slots.indexOf(slot), 1);
+      if (X.pins) {
+        const index = X.pins.indexOf(pin);
+        if (index >= 0) X.pins.splice(index, 1);
+      }
+      for (const id of slot.callers.splice(0)) pedestrians.remove(id);
+      RX = RZ = TX = TZ = null; RL = N = S_QC = S_MIN = S_MAX = 0; endSky = null;
+      hosp.clear();
+      people.n = 0;
+      people.du = people.lv = people.h = people.y = people.x = people.z = people.v = people.kind = people.jit = null;
+      if (window.__festino?.controller === controller) delete window.__festino;
+    },
     tick,
   };
   JOBS.add('festino'); KIND_COLOR.festino = '#f5d77a';
-  if (X.params.has('debug')) window.__festino = { C, people, U, get on() { return on; }, get built() { return built; }, get route() { return { RL, S_QC, S_MIN, S_MAX, N }; }, setS(s) { C.s = s; }, forceOn() { setOn(true); }, share(n) { let k = 0; for (let i = 0; i < n; i++) { nightN++; if (drawNight()) k++; } return k / n; }, get tonight() { return tonight; }, at: s => { const o = {}; at(s, o); return o; }, get cart() { return cart; }, get mayor() { return mayor; },get bodies() { return bodies; }, get heads() { return heads; }, get fw() { return fw; }, get slot() { return slot; }, get endSky() { return endSky; }, shout: shoutViva, get e() { return e; } };
+  if (X.params.has('debug')) window.__festino = { controller, C, people, U, get on() { return on; }, get built() { return built; }, get route() { return { RL, S_QC, S_MIN, S_MAX, N }; }, setS(s) { C.s = s; }, forceOn() { setOn(true); }, share(n) { let k = 0; for (let i = 0; i < n; i++) { nightN++; if (drawNight()) k++; } return k / n; }, get tonight() { return tonight; }, at: s => { const o = {}; at(s, o); return o; }, get cart() { return cart; }, get mayor() { return mayor; },get bodies() { return bodies; }, get heads() { return heads; }, get fw() { return fw; }, get slot() { return slot; }, get endSky() { return endSky; }, shout: shoutViva, get e() { return e; } };
 }

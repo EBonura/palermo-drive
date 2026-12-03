@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createPipMeter, formatClock, missionDistance, missionDistanceTo, showRaceResult, timedRouteCard } from '../../src/hud.js';
-import { stopMissionRoute } from '../../src/route-guide.js';
+import { advanceRaceCheckpoints, stopMissionRoute } from '../../src/route-guide.js';
 import { setText } from '../../src/ui/components.js';
+
+{
+  const state = { cpi: 0, total: 25 }, passed = [];
+  const notify = (_state, next) => passed.push(next);
+  advanceRaceCheckpoints(state, [10, 20, 25], 2, notify);
+  assert.deepEqual(passed, [1, 2], 'one update can cross multiple checkpoints without counting the finish');
+  state.total = 5;
+  advanceRaceCheckpoints(state, [10, 20, 25], 2, notify);
+  assert.equal(state.cpi, 2, 'backtracking does not reopen checkpoints');
+}
 
 const leashMethod = readFileSync(new URL('../../src/event-hud.js', import.meta.url), 'utf8').match(/    leash\(on, big, sub\) \{.*\},/)?.[0];
 assert.ok(leashMethod, 'leash update');

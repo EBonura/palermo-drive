@@ -36,7 +36,7 @@ try {
     const errors = [], failedResponses = [], dataResponses = [];
     try {
       page = await browser.newPage();
-      page.on('pageerror', error => errors.push(error.message));
+      page.on('pageerror', error => errors.push(error.stack || error.message));
       page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
       page.on('response', response => {
         const url = new URL(response.url());
@@ -80,7 +80,82 @@ try {
       assert.equal(state.quote.dest, lines.DESTS.find(entry => entry.id === state.destinationId)?.name);
       assert.equal(state.quote.pay, Math.round((4 + state.routeLength / 110) * economy.PAY_X * 2) / 2);
 
-      const hunts = await page.evaluate(() => {
+      const fareLifecycle = await page.evaluate(() => {
+        const { X, calls, fares, slots, api } = window.__missions;
+        const slot = slots.find(item => item.id === 'fare:qc');
+        const allCallSlots = calls.slots;
+        const { x, z, vx, vz, vf } = X.car;
+        try {
+          calls.setSlots([slot]);
+          Object.assign(X.car, { x: slot.x, z: slot.z, vx: 0, vz: 0, vf: 0 });
+          X.offer = slot;
+          slot.coolUntil = 0;
+          calls.arm();
+          calls.update(0.5, true);
+          const caller = slot.callers[0];
+          const accepted = calls.update(0.4, true);
+          if (accepted !== slot || caller === undefined) throw new Error('Fare caller did not accept the stop');
+          const destination = slot.quoted[0];
+          X.start(accepted);
+          const transferred = !slot.callers.length && fares.state.chars.some(actor => actor.id === caller);
+          const usedQuote = fares.state.dest.name === X.destInfo(destination).name;
+          X.endEvent(false, true);
+          X.offer = slot;
+          calls.update(0.5, true);
+          return { transferred, usedQuote, idle: !api.busy(), removed: !X.pedestrians.info(caller),
+            coolingDown: slot.coolUntil > X.now() && slot.callers.length === 0 };
+        } finally {
+          calls.setSlots(allCallSlots);
+          X.offer = null;
+          Object.assign(X.car, { x, z, vx, vz, vf });
+        }
+      });
+      assert.deepEqual(fareLifecycle, { transferred: true, usedQuote: true, idle: true, removed: true, coolingDown: true });
+
+      const failedStart = await page.evaluate(() => {
+        const { X, api } = window.__missions;
+        const slot = { id: 'fixture:failed-start', kind: 'fixture', callers: [] };
+        let stopped = 0, ambientStopped = 0, message;
+        const pedalo = X.kinds.pedalo;
+        X.kinds.pedalo = { stop() { ambientStopped++; } };
+        const busy = [];
+        const onBusy = event => busy.push(event.detail);
+        addEventListener('pd-event-busy', onBusy);
+        X.kinds.fixture = {
+          start() { throw new Error('fixture start'); },
+          stop() { stopped++; throw new Error('fixture stop'); },
+        };
+        try { X.start(slot); }
+        catch (error) { message = error.errors?.map(cause => cause.message); }
+        finally {
+          delete X.kinds.fixture;
+          if (pedalo) X.kinds.pedalo = pedalo;
+          else delete X.kinds.pedalo;
+          removeEventListener('pd-event-busy', onBusy);
+        }
+        return { stopped, ambientStopped, message, busy, idle: !api.busy() };
+      });
+      assert.deepEqual(failedStart, { stopped: 1, ambientStopped: 1, message: ['fixture start', 'fixture stop'], busy: [true, false], idle: true });
+
+      const failedShutdown = await page.evaluate(() => {
+        const { X, api, calls } = window.__missions;
+        const trace = [], clear = calls.clear;
+        calls.clear = () => { trace.push('callers'); clear(); };
+        X.kinds.fixture = { start() {}, stop() { trace.push('controller'); throw new Error('fixture shutdown'); } };
+        try {
+          X.start({ id: 'fixture:shutdown', kind: 'fixture', callers: [] });
+          api.stop();
+        } catch (error) {
+          trace.push(error.message);
+        } finally {
+          calls.clear = clear;
+          delete X.kinds.fixture;
+        }
+        return { trace, idle: !api.busy() };
+      });
+      assert.deepEqual(failedShutdown, { trace: ['controller', 'callers', 'fixture shutdown'], idle: true });
+
+      const hunts = await page.evaluate(async () => {
         const { X, api, slots, food, pubs } = window.__missions;
         const completed = [], rewards = [];
         const end = event => completed.push(event.detail);
@@ -91,31 +166,51 @@ try {
         const krust = pubs.slots.find(slot => slot.id === 'pub:krust');
         const { x, z, vx, vz } = X.car;
         const before = api.progress();
+        const write = Storage.prototype.setItem, writes = [];
+        Storage.prototype.setItem = function (key, value) {
+          if (key === 'palermoDrive.events.v1') writes.push(JSON.parse(value));
+          return write.call(this, key, value);
+        };
+        const streamTeleport = X.world.teleport;
+        const vehicleTeleport = X.vehicle.teleport;
         const place = target => Object.assign(X.car, { x: target.x, z: target.z, vx: 0, vz: 0 });
         try {
           benny.kerb = X.sideSpot(benny, benny.w / 2 + 1.5);
           place(benny);
           X.start(benny);
           const firstPhase = food.state.phase;
-          for (const item of food.items) { place(item); food.update(0.1); }
+          for (const item of food.items) { place(item); api.update(0.1); }
           const returnPhase = food.state.phase;
           place(benny);
-          food.update(0.1);
+          api.update(0.1);
           const resultPhase = food.state.phase;
-          food.update(6);
+          for (let frame = 0; frame < 60 && api.busy(); frame++) api.update(0.1);
           const firstCleanup = !api.busy() && !food.active();
 
           place(krust);
           X.start(krust);
           const pubPhase = pubs.errand.state.phase;
+          let streamReady, cancellations = 0, moves = 0;
+          X.world.teleport = (_x, _z, ready) => {
+            streamReady = ready;
+            return () => { cancellations++; };
+          };
+          X.vehicle.teleport = () => { moves++; };
+          const pending = X.teleportRaceStart(krust.x, krust.z, 0);
           X.endEvent(false, true);
+          streamReady();
+          await pending;
           const secondCleanup = !api.busy() && !pubs.errand.active();
           const after = api.progress();
           const save = JSON.parse(localStorage.getItem('palermoDrive.events.v1'));
           return { phases: [firstPhase, returnPhase, resultPhase, pubPhase], firstCleanup, secondCleanup,
-            completed, rewards, foodProgress: after.food.done - before.food.done, pubProgress: after.pubs.done - before.pubs.done,
-            fareCount: after.fares - before.fares, save: { food: save.food.benny, pub: save.pubs[krust.id] ?? null, done: save.done[benny.id] } };
+            cancellations, moves, completed, rewards, foodProgress: after.food.done - before.food.done, pubProgress: after.pubs.done - before.pubs.done,
+            fareCount: after.fares - before.fares, writes: writes.length,
+            save: { food: save.food.benny, pub: save.pubs[krust.id] ?? null, done: save.done[benny.id] } };
         } finally {
+          Storage.prototype.setItem = write;
+          X.world.teleport = streamTeleport;
+          X.vehicle.teleport = vehicleTeleport;
           removeEventListener('pd-event-end', end);
           removeEventListener('pd-fare', reward);
           Object.assign(X.car, { x, z, vx, vz });
@@ -125,9 +220,56 @@ try {
       const fullReward = Math.round(count * payPerItem * economy.PAY_X * 2) / 2 + allItemsBonus * economy.PAY_X;
       assert.deepEqual(hunts, {
         phases: ['hunt', 'return', 'done', 'hunt'], firstCleanup: true, secondCleanup: true,
+        cancellations: 1, moves: 0,
         completed: [{ id: 'food:benny', ok: true }, { id: 'pub:krust', ok: false }], rewards: [fullReward],
-        foodProgress: 1, pubProgress: 0, fareCount: 0, save: { food: 1, pub: null, done: { n: 1, best: fullReward } },
+        foodProgress: 1, pubProgress: 0, fareCount: 0, writes: 1, save: { food: 1, pub: null, done: { n: 1, best: fullReward } },
       });
+      const penna = await page.evaluate(() => {
+        const { X, pennas, slots, S } = window.__missions;
+        const choiceTimes = [], setHud = X.hud.set.bind(X.hud);
+        X.hud.set = state => { if (pennas.state?.phase === 'choice') choiceTimes.push(state.time); setHud(state); };
+        X.car.vf = X.car.vx = X.car.vz = 0;
+        const slot = slots.find(item => item.kind === 'penna');
+        X.start(slot);
+        const run = pennas.state;
+        let frames = 0;
+        while (run.phase !== 'choice' && frames++ < 200) pennas.update(0.1);
+        const enteredChoice = run.phase;
+        while (run.phase === 'choice' && frames++ < 500) pennas.update(0.1);
+        const result = { enteredChoice, phase: run.phase, publishedPhase: S.phase, resultLeft: run.resultLeft, choiceTime: choiceTimes.find(Boolean) };
+        X.hud.set = setHud;
+        X.endEvent(false);
+        return result;
+      });
+      assert.equal(penna.enteredChoice, 'choice');
+      assert.equal(penna.phase, 'paid');
+      assert.equal(penna.publishedPhase, 'done');
+      assert.ok(penna.resultLeft > 0, 'Penna starts its shared result timer when payment completes');
+      assert.notEqual(penna.choiceTime, '0:00', 'Penna displays the objective countdown instead of a zero global timer');
+      const pennaChases = await page.evaluate(() => {
+        const { X, pennas, slots, S } = window.__missions;
+        const outcomes = [];
+        for (const outcome of ['caught', 'escaped']) {
+          X.car.vf = X.car.vx = X.car.vz = 0;
+          const slot = slots.find(item => item.kind === 'penna');
+          X.start(slot);
+          const run = pennas.state;
+          let frames = 0;
+          while (run.phase !== 'choice' && frames++ < 200) pennas.update(0.1);
+          Object.assign(X.car, { x: X.car.x + 200, z: X.car.z });
+          pennas.update(0);
+          const actor = X.pedestrians.info(run.bros[0].id);
+          Object.assign(X.car, outcome === 'caught' ? { x: actor.x, z: actor.z } : { x: actor.x + 1000, z: actor.z });
+          run.t = 1000;
+          pennas.update(0);
+          outcomes.push({ expected: outcome, phase: run.phase, publishedPhase: S.phase, resultLeft: run.resultLeft });
+          X.endEvent(false);
+        }
+        return outcomes;
+      });
+      assert.deepEqual(pennaChases.map(({ expected, phase, publishedPhase }) => [expected, phase, publishedPhase]),
+        [['caught', 'caught', 'done'], ['escaped', 'escaped', 'done']]);
+      assert.ok(pennaChases.every(outcome => outcome.resultLeft > 0), 'caught and escaped outcomes start result timers');
       assert.deepEqual(errors, []);
       if (mode === 'source') {
         assert.deepEqual(dataResponses.map(entry => entry.path).sort(), sourceDataPaths);
@@ -135,6 +277,27 @@ try {
       } else {
         assert.deepEqual(dataResponses, [], 'production embeds gameplay JSON in the bundle');
       }
+      const shutdown = await page.evaluate(async () => {
+        const { api, X } = window.__missions;
+        await api.preloadJobs();
+        const beacon = X.makeBeacon('#ffffff', 8);
+        const disposed = [];
+        beacon.ring.geometry.addEventListener('dispose', () => disposed.push('geometry'));
+        beacon.ring.material.addEventListener('dispose', () => disposed.push('material'));
+        const card = document.querySelector('#pd-call');
+        const hud = document.querySelector('#ev-hud'), secret = document.querySelector('.pd-secret');
+        api.stop();
+        dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+        const reusable = card.isConnected && !!beacon.group.parent;
+        dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }));
+        const time = api.state.t;
+        const released = !card.isConnected && !beacon.group.parent && !hud.isConnected && !secret.isConnected;
+        api.dispose();
+        api.update(0.1);
+        return { reusable, released,
+          disposed, stopped: time === api.state.t, debugReleased: !window.__missions };
+      });
+      assert.deepEqual(shutdown, { reusable: true, released: true, disposed: ['geometry', 'material'], stopped: true, debugReleased: true });
       console.log(mode, JSON.stringify(state), dataResponses.length, 'gameplay JSON files requested');
     } catch (error) {
       console.error(mode, JSON.stringify({ errors, failedResponses, dataResponses }));

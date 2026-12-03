@@ -13,6 +13,7 @@ import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
 import { missionDistanceTo, timedRouteCard } from './hud.js';
+import { takeMissionCallers, createRouteEncounter, setMissionPhase, updateMissionResult } from './mission-engine.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { getStreetLandmarkPackage as getLandmarkPackage } from './landmarks/package-lookup.js';
@@ -51,6 +52,10 @@ export function createHornsEvents(X, opts = {}) {
   const { scene, car, pedestrians, T, hud, eur, speed, say, groundAt, vehicle } = X;
   const game = opts.game;
   let e = null;
+  const mission = createRouteEncounter({
+    id: 'horns-arch', titleIt: 'U Sinnacu a primavera', titleEn: 'The Mayor in Spring',
+    arrival: 'cross-arch', action: 'clear-arch', onArrival: crossed, onOutcome: finish,
+  });
   const hornsMesh = new THREE.Mesh(hornsGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 })); hornsMesh.visible = false; hornsMesh.frustumCulled = false;
   const rig = new THREE.Group(); rig.add(hornsMesh); rig.visible = false; scene.add(rig);
   // sparks: one Points object, a ring of particles
@@ -129,9 +134,8 @@ export function createHornsEvents(X, opts = {}) {
   // ------------------------------------------------------------------ the mission
   function start(slot) {
     const R = X.ROUTES.horns[0], G = SNAP['horns:arch'], limit = R[1] / 5 + 90;
-    e = { slot, phase: 'give', len: R[1], limit, left: limit, t: 0, cit: slot.callers[0] !== undefined ? slot.callers[0] : -1, pass: null, passT: 0, armed: false, prevS: null, wrongT: 0, thanks: 0, pay: 0, kind: '', fx: 0,
+    e = { slot, phase: 'give', len: R[1], limit, left: limit, t: 0, cit: takeMissionCallers(slot)[0] ?? -1, pass: null, passT: 0, armed: false, prevS: null, wrongT: 0, resultLeft: 0, pay: 0, kind: '', fx: 0,
       gate: CUTO_PASSAGE ? { x: CUTO_PASSAGE.x, z: CUTO_PASSAGE.z, ux: Math.sin(CUTO_PASSAGE.thIn), uz: Math.cos(CUTO_PASSAGE.thIn) } : { x: G[0], z: G[1], ux: G[2], uz: G[3] }, crowd: [], crowdMade: false, passer: -1, gave: false, laughed: false };
-    slot.callers = [];
     if (e.cit < 0 || !pedestrians.info(e.cit)) e.cit = pedestrians.spawnScripted('nonno', car.x + Math.cos(car.th) * 2.6, car.z - Math.sin(car.th) * 2.6);
     if (e.cit >= 0) { pedestrians.face(e.cit, car.x, car.z); pedestrians.setBounce?.(e.cit, true); }
     e.passer = pedestrians.spawnScripted('signora2', car.x - Math.cos(car.th) * 6, car.z + Math.sin(car.th) * 6); if (e.passer >= 0) pedestrians.face(e.passer, car.x, car.z);
@@ -142,7 +146,8 @@ export function createHornsEvents(X, opts = {}) {
   }
   function begin() {
     const R = X.ROUTES.horns[0], g = e.gate;
-    e.phase = 'go'; e.left = e.limit; X.setPhase('go'); X.guide.path(R[2]);
+    e.left = e.limit;
+    mission.start(e.limit); setMissionPhase(X, e, 'go'); X.guide.path(R[2]);
     X.destMarker = showMissionTarget(X, g.x, g.z, '#ffb02e');
     hud.toast(T('Va’ ô Cutò', 'Go to the Cutò arch'), T('Pi Via Maqueda', 'By Via Maqueda'));
   }
@@ -165,12 +170,11 @@ export function createHornsEvents(X, opts = {}) {
       return;
     }
     if (e.phase === 'go') {
-      e.left -= dt;
       const g = e.gate, dx = car.x - g.x, dz = car.z - g.z, s = dx * g.ux + dz * g.uz, lat = -dx * g.uz + dz * g.ux, near = Math.hypot(dx, dz);
       if (!e.crowdMade && near < 160) makeCrowd();
       if (s < -2 && near < 80) e.armed = true;   // the lapa is on the Maqueda side, in front of the arch (the street turns off Via Maqueda only a few metres before it)
       if (e.prevS !== null && Math.abs(lat) < GATE_HALF) {
-        if (e.prevS < 0 && s >= 0 && e.armed && (car.vx * g.ux + car.vz * g.uz) > 0.3) { crossed(); return; }
+        if (e.prevS < 0 && s >= 0 && e.armed && (car.vx * g.ux + car.vz * g.uz) > 0.3) { e.left = mission.remainingAfter(dt); mission.arrive(); return; }
         if (e.prevS >= 0 && s < 0 && e.wrongT <= 0) { e.wrongT = 6; hud.toast(T('Ri ddà un vali!', 'Not from that side!'), T('Trasi ri via Maqueda', 'Come in from Via Maqueda')); }
       }
       e.wrongT -= dt; e.prevS = s;
@@ -180,7 +184,8 @@ export function createHornsEvents(X, opts = {}) {
         const p = pedestrians.personNear?.(car.x, car.z, 4, 34);
         if (p) { say(randomChoice(HL.bip), () => p, 0); if ((e.bipN = (e.bipN || 0) + 1) % 3 === 1) beep(); }
       }
-      if (e.left <= 0) { finish(false, 'late'); return; }
+      e.left = mission.step(dt);
+      if (e.phase !== 'go') return;
       X.aim(g.x, g.z, true);
       hud.set(timedRouteCard(T('U Sinnacu a primavera', 'The Mayor in Spring'), T('Arcu ri Cutò', 'Arco di Cutò'), missionDistanceTo(car, g.x, g.z), g, e.left, e.limit));
       return;
@@ -191,17 +196,17 @@ export function createHornsEvents(X, opts = {}) {
       rig_.rollV += (Math.sin(e.passT * 38) * 12) * dt;
       if (e.passT > 0.1 && !e.said1) { e.said1 = true; say(randomChoice(HL.scrape), X.driverPos, 0); }
       if (e.passT > 1.0 && !e.said2) { e.said2 = true; say(randomChoice(HL.head), X.driverPos, 0); }
-      if (e.passT > PASS_T) finish(true);
+      if (e.passT > PASS_T) mission.complete();
       return;
     }
     // done: the card; the people beyond the arch laugh; then the mission ends
     X.aim(0, 0, false);
     hud.set({ label: e.pay > 0 ? T('Bravu!', 'Well done!') : T('Finiu', 'Over'), title: T('Arcu ri Cutò', 'Arco di Cutò') });
-    if ((e.thanks -= dt) <= 0) X.endEvent(e.pay > 0);
+    updateMissionResult(X, e, dt, e.pay > 0);
   }
   function crossed() {
     const v = speed(), kind = v < SLOW ? 'careful' : v > FAST ? 'careless' : 'good';
-    e.kind = kind; e.phase = 'pass'; e.passT = 0; e.pass = v; X.setPhase('pass');
+    e.kind = kind; e.passT = 0; e.pass = v; setMissionPhase(X, e, 'pass');
     // the horns squeeze through: the lapa slows, flies sparks, screeches; flat out they break
     const k = kind === 'careless' ? 0.3 : kind === 'careful' ? 0.8 : 0.5; car.vx *= k; car.vz *= k;
     screech(kind === 'careless' ? 0.8 : kind === 'careful' ? 1.9 : 1.3, kind !== 'careful');
@@ -215,15 +220,15 @@ export function createHornsEvents(X, opts = {}) {
     laugh(7, 0.9);
     stopMissionRoute(X, true);
   }
-  function finish(ok, why) {
-    e.phase = 'done'; X.setPhase('done'); stopMissionRoute(X);
+  function finish(ok) {
+    setMissionPhase(X, e, 'done'); stopMissionRoute(X);
     if (!ok) {
-      e.thanks = 3.6; rig_.broken = 1; hornsMesh.visible = false; burst(car.x, groundAt(car.x, car.z) + roofY() + 0.6, car.z, 14, 4);
+      e.resultLeft = 3.6; rig_.broken = 1; hornsMesh.visible = false; burst(car.x, groundAt(car.x, car.z) + roofY() + 0.6, car.z, 14, 4);
       hud.result(T('Taiddu assai!', 'Far too late!'), [[T('I cuainna si li pigghiau n’autru', 'Somebody else took the horns')]], 3);
       say(randomChoice(HL.fail), X.driverPos, 0.4); return;
     }
     const base = (e.kind === 'good' ? 10 : 7) * PAY_X, bonus = e.kind === 'good' ? Math.round(6 * PAY_X * clamp(e.left / e.limit, 0, 1) * 2) / 2 : 0, total = base + bonus;
-    e.pay = total; e.thanks = 5; X.addFare(total, 'food');
+    e.pay = total; e.resultLeft = 5; X.addFare(total, 'food');
     dispatchEvent(new CustomEvent('pd-horns', { detail: { kind: e.kind } }));   // the secret of src/achievements.js
     const what = e.kind === 'good' ? T('Pulitu, cû cuainna!', 'Clean, with the horns!') : e.kind === 'careful' ? T('Truappu araciu', 'Far too slow') : T('Truappu prestu: cuainna rutti', 'Far too fast: broken horns');
     hud.result(T('U Sinnacu a primavera', 'The Mayor in Spring'), [
@@ -241,6 +246,7 @@ export function createHornsEvents(X, opts = {}) {
   }
   function stop() {
     if (!e) return;
+    mission.stop();
     for (const id of e.crowd) pedestrians.remove(id);
     if (e.cit >= 0) pedestrians.remove(e.cit);
     if (e.passer >= 0) pedestrians.remove(e.passer);

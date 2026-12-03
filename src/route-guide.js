@@ -12,6 +12,7 @@
 // The minimap reads mapRoute (array of [x, z]) plus mapRoute.i0 (first vertex ahead of the car), .px/.pz (the car's projection on the route),
 // so only the part ahead is drawn, from the car. Nothing here allocates per frame (a reroute allocates its arrays, at most about once a second).
 
+import { releaseMissionPassengers } from './mission-engine.js';
 import { clamp } from './math.js';
 import { showRaceResult } from './hud.js';
 
@@ -27,9 +28,20 @@ export function hideMissionTarget(X, marker, alwaysDrop = false) {
   return null;
 }
 
-export function stopMissionRoute(X, alwaysDrop) {
-  X.destMarker = hideMissionTarget(X, X.destMarker, alwaysDrop);
-  X.guide.off();
+export function stopMissionRoute(X, alwaysDrop, owner = X, markerKey = 'destMarker', guideFirst = false) {
+  if (guideFirst) X.guide.off();
+  owner[markerKey] = hideMissionTarget(X, owner[markerKey], alwaysDrop);
+  if (!guideFirst) X.guide.off();
+}
+
+// Keep the route and passenger teardown in the same order for both ride types.
+export function finishPassengerRide(X, ride, ok, { phase = 'drop', clearAim = false } = {}) {
+  ride.phase = 'drop';
+  ride.resultLeft = ok ? 5.5 : 4;
+  X.setPhase(phase);
+  stopMissionRoute(X, true);
+  if (clearAim) X.aim(0, 0, false);
+  releaseMissionPassengers(X.pedestrians, ride.chars, X.car, ride.dest, ok);
 }
 
 export function createRacePhases({ hud, vehicle, T }, { moveRivals, checkFinish, leave }) {
@@ -69,6 +81,12 @@ export function updateRacePosition(state, track, car, hint, maxDistance) {
   }
   state.total += delta;
   state.prevS = progress;
+}
+
+export function advanceRaceCheckpoints(state, distances, count, onPassed) {
+  while (state.cpi < count && state.total >= distances[state.cpi]) {
+    onPassed(state, ++state.cpi);
+  }
 }
 
 export function advanceRaceRival(rival, state, dt, go, finish, acceleration, brake, coast, track) {

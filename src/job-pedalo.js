@@ -21,10 +21,11 @@
 //   Words are [Italian, English] pairs; the first is Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026 (the document "new mission lines to rewrite"); the countdown and result words are the land races' own.
 import { createMissionSlot } from './event-calls.js';
 import { randomBetween } from './rng.js';
-import { advanceRaceRival, completeRace, createRacingLine, createRacePhases, updateRacePosition } from './route-guide.js';
+import { advanceRaceCheckpoints, advanceRaceRival, completeRace, createRacingLine, createRacePhases, updateRacePosition } from './route-guide.js';
 import * as THREE from 'three';
 import { createRaceCheckpoint, formatClock } from './hud.js';
 import { createCourseMaterial, createCourseModelBuilder, SEA_Y } from './sea.js';
+import { runMissionCleanup } from './mission-engine.js';
 import { SPEED_SCALE as SS } from './vehicles/vehicle.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 
@@ -88,11 +89,12 @@ export default function setup(X) {
   // ---- the boats: ten of them, built near Mondello only
   let mats = null, geoA = null, geoB = null, geoBuoy = null, meshes = null, buoyMesh = null, built = false, ring = null;
   const boats = [], racers = [];
-  let clk = 0, stopT = 0, dbgT = 0, dbgDone = false, dbgGo = 0, R = null;
+  let clk = 0, stopT = 0, dbgT = 0, dbgDone = false, dbgGo = 0, R = null, disposed = false, cancelDebugTeleport = null;
   const night = () => X.isNight() && !DBG;
   const setCol = (mesh, i, hex) => { mesh.setColorAt(i, _c.set(hex)); mesh.instanceColor.needsUpdate = true; };
 
   function build() {
+    if (disposed || built) return;
     if (!mats) { mats = createCourseMaterial(); geoA = buildCourseModel('pedalo'); geoB = buildCourseModel('slide'); geoBuoy = buildCourseModel('buoy'); }
     const mk = (g, n) => { const m = new THREE.InstancedMesh(g, mats, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; scene.add(m); return m; };
     meshes = [mk(geoA, 7), mk(geoB, 3)]; buoyMesh = mk(geoBuoy, BUOYS.length);
@@ -117,9 +119,12 @@ export default function setup(X) {
   }
   function unbuild() {
     if (!built) return;
-    for (const m of meshes) { scene.remove(m); m.dispose(); }
-    scene.remove(buoyMesh); buoyMesh.dispose(); meshes = buoyMesh = null; boats.length = racers.length = 0; built = false;
-    ring.show(false);
+    const activeMeshes = [...(meshes || []), buoyMesh].filter(Boolean);
+    meshes = buoyMesh = null; boats.length = racers.length = 0; built = false;
+    runMissionCleanup([
+      ...activeMeshes.flatMap(mesh => [() => scene.remove(mesh), () => mesh.dispose()]),
+      () => ring?.show(false),
+    ]);
   }
   function markNext(k) { for (let i = 0; i < BUOYS.length; i++) setCol(buoyMesh, i, i === k ? NEXT_COL : BUOY_COLS[i % 2]); }
   // the grid: two abreast, rows 6.5 m behind the line; the lapa takes one of the five places
@@ -150,7 +155,7 @@ export default function setup(X) {
   // ---- the race
   const floatY = () => SEA_Y + 0.1 - X.groundAt(car.x, car.z);
   function start(s) {
-    if (R) return;
+    if (disposed || R) return;
     if (!built) build();
     R = { slot: s, state: 'prep', t: 0, clock: 0, total: 0, prevS: 0, cpi: 0, rank: 1, hudT: 0, hudO: null, resultT: 0, place: 0, prize: 0, leaving: false, restored: false, was: !!car.floats, k0: 0, lastCount: 4, preview: false };
     car.floats = true; vehicle.lockSwap(true);
@@ -161,14 +166,15 @@ export default function setup(X) {
     R.k0 = Math.floor(Math.random() * (racers.length + 1));
     let k = 0; racers.forEach(b => { if (k === R.k0) k++; gridPlace(k, _g); b.s = b.total = _g.s; b.lat = _g.lat; b.v = 0; b.done = false; b.vmax = VM * randomBetween(0.93, 1.0); b.wob = randomBetween(0, 6); b.kind = 'race'; k++; });
     const g0 = gridPlace(R.k0, { s: 0, lat: 0 }); R.total = g0.s; R.prevS = 0;
+    const race = R;
     X.transition(async () => {
-      if (!R || R.slot !== s) return;
+      if (R !== race) return;
       for (const b of racers) { const a = path.at(b.s); b.x = a.x - a.tz * b.lat; b.z = a.z + a.tx * b.lat; b.yaw = Math.atan2(a.tx, a.tz); }
       const a = path.at(g0.s);
       await X.teleportRaceStart(a.x - a.tz * g0.lat, a.z + a.tx * g0.lat, Math.atan2(a.tx, a.tz));
-      if (!R || R.slot !== s) return;
+      if (R !== race) return;
       vehicle.holdSim(true); car.wet = 1; car.lift = floatY();
-    }, { hold: 500 }).then(() => { if (R && R.slot === s) { R.state = 'count'; R.t = 0; } });
+    }, { hold: 500 }).then(() => { if (R === race) { race.state = 'count'; race.t = 0; } });
     hud.toast(T('Galleggianti muntati: si va supra l’acqua!', 'Floats fitted: out on the water!'), '');
   }
 
@@ -185,14 +191,14 @@ export default function setup(X) {
     const buoy = buoyW[ci];
     checkpoint.render(S, dt, buoy ? buoy[0] : a.x, buoy ? buoy[1] : a.z, a.tx, a.tz);
   }
+  const checkpointPassed = (state, next) => {
+    hud.toast(T('Boa ', 'Buoy ') + next + '/' + BUOYS.length, formatClock(state.t, true));
+    markNext(next < BUOYS.length ? next : -1);
+  };
   const updatePhase = createRacePhases(X, {
     moveRivals: rivals, leave,
     checkFinish(S) {
-      while (S.cpi < BUOYS.length && S.total >= cps[S.cpi]) {
-        hud.toast(T('Boa ', 'Buoy ') + (S.cpi + 1) + '/' + BUOYS.length, formatClock(S.t, true));
-        S.cpi++;
-        markNext(S.cpi < BUOYS.length ? S.cpi : -1);
-      }
+      advanceRaceCheckpoints(S, cps, BUOYS.length, checkpointPassed);
       if (S.total >= path.L - 6 || (S.cpi >= BUOYS.length && Math.hypot(car.x - path.x[path.N - 1], car.z - path.z[path.N - 1]) < 16)) endRace(true);
       else if (S.t > 50 + path.L / 6) endRace(false);
     },
@@ -216,22 +222,56 @@ export default function setup(X) {
   }
   async function leave() {   // back to the sand with the lapa as it was
     const S = R; if (!S || S.leaving) return; S.leaving = true;
-    await X.transition(async () => { restore(); await X.teleportRaceStart(START[0], START[1], TH0); }, { hold: 350 });
+    await X.transition(async () => { if (R !== S) return; restore(); await X.teleportRaceStart(START[0], START[1], TH0); }, { hold: 350 });
     if (R === S) X.endEvent(true);
   }
   // everything the race borrowed goes back: the floats, the swap lock, the simulation. A lapa still on the water goes to the sand first, or it would drown the moment the floats go.
   function restore() {
     const S = R; if (!S || S.restored) return; S.restored = true;
-    if (isWater(car.x, car.z)) vehicle.teleport(START[0], START[1], TH0);
-    car.floats = S.was; car.wet = 0;
-    vehicle.holdSim(false); vehicle.lockSwap(false); if (S.preview) vehicle.preview(null);
-    checkpoint.hide();
-    if (built) { markNext(-1); gridIdle(); }
+    const actions = [
+      () => { if (isWater(car.x, car.z)) vehicle.teleport(START[0], START[1], TH0); },
+      () => { car.floats = S.was; car.wet = 0; },
+      () => vehicle.holdSim(false),
+      () => vehicle.lockSwap(false),
+      () => { if (S.preview) vehicle.preview(null); },
+      () => checkpoint.hide(),
+    ];
+    if (built) actions.push(() => markNext(-1), gridIdle);
+    runMissionCleanup(actions);
   }
-  function stop() { if (R) { restore(); R = null; } stopT = 0; }
+  function stop() {
+    const active = R;
+    try { if (active) restore(); }
+    finally { if (R === active) R = null; stopT = 0; }
+  }
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    const checkpointToDispose = checkpoint;
+    const ringToDispose = ring; ring = null;
+    const marker = slot.marker; slot.marker = null;
+    const geometries = [geoA, geoB, geoBuoy].filter(Boolean), material = mats;
+    geoA = geoB = geoBuoy = mats = null;
+    const cancelTeleport = cancelDebugTeleport; cancelDebugTeleport = null;
+    dbgGo = 0; dbgDone = true;
+    const index = X.slots?.indexOf(slot) ?? -1;
+    runMissionCleanup([
+      stop,
+      () => cancelTeleport?.(),
+      unbuild,
+      () => checkpointToDispose.dispose(),
+      () => ringToDispose?.dispose(),
+      () => { if (index >= 0) X.slots.splice(index, 1); },
+      () => { if (marker) X.dropMarker?.(marker); },
+      ...geometries.map(geometry => () => geometry.dispose()),
+      () => material?.dispose(),
+    ]);
+  }
 
   // ---- the encounter: the boats, the ring on the sand, the join
   function tick(dt, idle) {
+    if (disposed) return;
     clk += dt;
     const d = Math.hypot(car.x - O.x, car.z - O.z), day = !night();
     if (!built) { if (d < BUILD_R && day && isWater(...at(0, 40))) build(); }
@@ -250,10 +290,15 @@ export default function setup(X) {
     // the test link: ?debug&pedalo=1 puts the lapa on the sand, &auto starts the race a few seconds later
     if (DBG && !dbgDone && X.game && X.game.state === 'play' && (dbgT += dt) > 1.5) {
       dbgDone = true; dbgGo = 3;
-      const put = () => vehicle.teleport(START[0], START[1], TH0);
-      if (X.world) X.world.teleport(START[0], START[1], put); else put();
+      const put = () => { cancelDebugTeleport = null; if (!disposed) vehicle.teleport(START[0], START[1], TH0); };
+      if (X.world) {
+        let settled = false;
+        const cancel = X.world.teleport(START[0], START[1], () => { settled = true; put(); });
+        if (!settled && !disposed) cancelDebugTeleport = cancel;
+        else cancel?.();
+      } else put();
     }
     if (dbgGo > 0 && (dbgGo -= dt) <= 0 && params.has('auto') && idle && !R) X.start(slot);
   }
-  X.kinds.pedalo = { start, stop, update(dt) { if (R) raceUpdate(dt); }, tick, get R() { return R; }, path, boats, slot };
+  X.kinds.pedalo = { start, stop, dispose, update(dt) { if (!disposed && R) raceUpdate(dt); }, tick, get R() { return R; }, path, boats, slot };
 }

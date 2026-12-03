@@ -30,15 +30,17 @@ export function createCallCard({ T, eur }) {
   const pay = q('.pc-pay'), payAmount = document.createTextNode(''), note = createElement('small');
   pay.appendChild(payAmount);
   const answer = () => { if (on && !said) said = 'yes'; };
-  el.addEventListener('click', e => { e.stopPropagation(); answer(); });
-  addEventListener('keydown', e => { if (on && e.code === 'KeyQ' && !e.defaultPrevented && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA/.test(e.target?.tagName || '')) answer(); });
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
+  el.addEventListener('click', e => { e.stopPropagation(); answer(); }, { signal });
+  addEventListener('keydown', e => { if (on && e.code === 'KeyQ' && !e.defaultPrevented && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA/.test(e.target?.tagName || '')) answer(); }, { signal });
 
   // the faces: the atlas index, fetched once, the first time a call rings
   let index = null, asked = false, wantPed = null;
   const base = new URL('../assets/peds/lpc/', import.meta.url).href;
   function paint(ped) {
     wantPed = ped;
-    if (!index) { if (!asked) { asked = true; fetch(base + 'index.json').then(r => r.json()).then(j => { index = j; paint(wantPed); }).catch(() => {}); } face.style.backgroundImage = 'none'; return; }
+    if (!index) { if (!asked) { asked = true; fetch(base + 'index.json', { signal }).then(r => r.json()).then(j => { if (!signal.aborted) { index = j; paint(wantPed); } }).catch(() => {}); } face.style.backgroundImage = 'none'; return; }
     const e = (typeof ped === 'number' ? index.entries[ped] : index.entries.find(x => x.id === ped)) || index.entries.find(x => x.id === 'suit'), cell = e && e.cells[0];   // a number: that very person of the cast (the entries are in the cast's order)
     if (cell === undefined) { face.style.backgroundImage = 'none'; return; }
     const k = face.offsetWidth / FACE_PX || 2, cx = (cell % index.cols) * index.cell[0] + FACE_LEFT * index.cell[0] / CELL_W, cy = Math.floor(cell / index.cols) * index.cell[1] + FACE_TOP;
@@ -67,5 +69,5 @@ export function createCallCard({ T, eur }) {
     if (left <= 0) { hide(); return 'gone'; }
     return null;
   }
-  return { show, hide, update, on: () => on };
+  return { show, hide, update, on: () => on, dispose() { hide(); lifetime.abort(); el.remove(); } };
 }

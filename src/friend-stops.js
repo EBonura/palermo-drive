@@ -8,7 +8,7 @@
 // Each kind of stop registers KIND[kind] = { build(s), update(s, dt) } below. A stop is built when the lapa comes within BUILD_R of it (they are all in the whole-city tiles); the pins are there from the
 // start. createFriendStops(h) -> { update(dt), stops, debug }
 import * as THREE from 'three';
-import { createSolidBatch as Bin, vendorMaterial } from './food-vendors.js';
+import { createSolidBatch as Bin, createVendorStopUpdater, vendorMaterial } from './food-vendors.js';
 import { trouble } from './danger.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import friendPlacesData from '../assets/missions/friend-places.json' with { type: 'json' };
@@ -51,12 +51,11 @@ export function createFriendStops(h) {
   function stopRing(s, front, col, R = 4.5) { s.sx = s.x + s.vx0 * front; s.sz = s.z + s.vz0 * front; s.ring = makeBeacon(col, R, { beam: false }); s.ring.set(s.sx, s.sz); s.ring.show(true); }
   const dist = s => Math.hypot(s.sx - car.x, s.sz - car.z);
   // the nitro treat of a vendor-like stop: stop within 4.5 m of the ring at under 2.2 m/s, then 50 s before the next one; its cries are heard from `hear` m (the same rules as the stigghiola)
-  function vendorUpdate(s, dt, d_) {
-    s.cd = Math.max(0, s.cd - dt); const d = dist(s);
-    s.ring.u.uAlpha.value = s.cd > 0 ? 0.25 : 1; if (s.marker) s.marker.color = s.cd > 0 ? '#8a6a44' : d_.pin;
-    if (s.cd <= 0 && d < 4.5 && speed() < 2.2) { nitroTreat(s, d_.title, T(d_.L.toast[0], d_.L.toast[1]), d_.L.serve); say(pick(d_.L.driver), driverPos, 2.0); }
-    s.shoutT -= dt; if (s.shoutT <= 0 && d < d_.hear) { s.shoutT = rand(7, 13); say(pick(d_.L.cry), headAt(s), 0); }
-  }
+  const vendorUpdater = d_ => createVendorStopUpdater({
+    car, velocity: speed, pin: d_.pin, hear: d_.hear, cry: d_.L.cry,
+    eat: vendor => { nitroTreat(vendor, d_.title, T(d_.L.toast[0], d_.L.toast[1]), d_.L.serve); say(pick(d_.L.driver), driverPos, 2.0); },
+    say, head: headAt, randomBetween: rand, randomChoice: pick,
+  });
 
   // ---------------------------------------------------------------------------------------------------- Ganci: a shopfront on the kerb with a sign
   function placeStorefront(s) {
@@ -69,7 +68,7 @@ export function createFriendStops(h) {
     wallBox(s.x, s.z, s.wl, [x0, x1], [z0, z1]);
     stopRing(s, interaction.offset, interaction.color);
   }
-  KIND.ganci = { build: placeStorefront, update: (s, dt) => vendorUpdate(s, dt, { pin: '#ff5a36', title: 'PEZZO NNI GANCI!', L: GANCI, hear: 40 }) };
+  KIND.ganci = { build: placeStorefront, update: vendorUpdater({ pin: '#ff5a36', title: 'PEZZO NNI GANCI!', L: GANCI, hear: 40 }) };
   for (const o of GANCI_SITES) stops.push(frame(o, 'ganci', { marker: addMarker(...env.proj(o.lat, o.lon), '#ff5a36', 5, 'triangle', 'ganci'), label: 'ganci:' + o.id }));
 
   // ---------------------------------------------------------------------------------------------------- a statue of Santa Rosalia: robe, head, a crown of roses, arms open with roses in the hands
@@ -181,17 +180,18 @@ export function createFriendStops(h) {
       if (id >= 0) { pedestrians.face(id, k.x + k.vx0 * 1.0, k.z + k.vz0 * 1.0); s.queue.push(id); }
     }
   }
-  function updateCornetto(s, dt) {
+  function updateCornettoHours(s, dt) {
     s.slowT = (s.slowT || 0) - dt; if (s.slowT <= 0) { s.slowT = 1; setOpen(s, inHours(hourNow(), CORNETTO_HOURS)); }   // the hours are looked at once a second
-    if (s.open && s.built) vendorUpdate(s, dt, { pin: '#ffb347', title: 'CORNETTU!', L: CORNETTO, hear: 45 });
+    if (s.open && s.built) updateCornetto(s, dt);
   }
-  KIND.cornetto = { build: buildCornetto, update: updateCornetto, always: true };
+  const updateCornetto = vendorUpdater({ pin: '#ffb347', title: 'CORNETTU!', L: CORNETTO, hear: 45 });
+  KIND.cornetto = { build: buildCornetto, update: updateCornettoHours, always: true };
   for (const o of CORNETTI) stops.push(frame(o, 'cornetto', { marker: null, open: false, queue: [], label: 'cornetto:' + o.id }));
 
   // ---------------------------------------------------------------------------------------------------- update
   // On a Festino night the carro is out in the procession (src/job-festino.js says so with 'pd-festino', detail true or false): the one on the lawn is away, with its ring and its pin.
   // There is one carro: the owner's ruling of 22 Nov 2026.
-  let carroOut = false; addEventListener('pd-festino', e => { carroOut = !!e.detail; });
+  let carroOut = false; addEventListener('pd-festino', e => { carroOut = !!e.detail; }, { signal: h.signal });
   let slowT = 0;
   function update(dt) {
     const nk = nightK();

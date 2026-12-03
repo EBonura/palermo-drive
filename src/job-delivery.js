@@ -13,10 +13,10 @@ import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
 import { formatClock, missionDistance } from './hud.js';
-import { createMissionEngine } from './mission-engine.js';
+import { takeMissionCallers, beginMissionResult, createMissionObjectives, createMissionSession, setMissionPhase, updateMissionResult } from './mission-engine.js';
 import { deliveryParcel } from './item-art.js';
 import { JOBS, KIND_COLOR, createMissionSlot } from './event-calls.js';
-import { showMissionTarget, hideMissionTarget } from './route-guide.js';
+import { showMissionTarget, stopMissionRoute } from './route-guide.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { farePrice, fareTip } from './event-fares.js';
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
@@ -81,18 +81,16 @@ export default function setup(X) {
     const dest = customer(s), d = Math.hypot(dest.x - s.x, dest.z - s.z), len = d * ROAD_K, it = ITEMS[s.item];
     s.quoted = { dest, d, len, pay: farePrice(len) };
     const f = { items: X.lang() === 'en' ? it.en : it.it, shop: s.name, dest: dest.name };
-    return { slot: s, ped: X.director.face(s), col: COL, tag: tx(['Cunsigna', 'Delivery']), who: 'Tekkamancia', line: fill(tx(randomChoice(CARD)), f), pay: s.quoted.pay, note: tx(L.note), where: '→ ' + dest.name, drop: () => { s.quoted = null; s.offerPed = null; s.offerV = -1; } };
-  });
+    return { slot: s, ped: X.director.face(s), col: COL, tag: tx(['Cunsigna', 'Delivery']), who: 'Tekkamancia', line: fill(tx(randomChoice(CARD)), f), pay: s.quoted.pay, note: tx(L.note), where: '→ ' + dest.name };
+  }, 5);
 
   // ---- the event
   const beacon = X.destBeacon, hudO = { label: '', title: '', sub: '', time: '', low: false, frac: 0, target: null, ledger: null };
-
-  const missionEngine = createMissionEngine({
+  const session = createMissionSession({
     wallet: {
       add: baseAmount => {
         if (!run) return;
-        const rem = missionEngine.getRemainingTime();
-        const left = rem !== null ? rem : run.left;
+        const left = missionEngine.getRemainingTime();
         const bonus = fareTip(baseAmount, 0.9, clamp(left / run.limit, 0, 1));
         run.bonus = bonus;
         run.total = baseAmount + bonus;
@@ -101,7 +99,7 @@ export default function setup(X) {
     },
     onObjectiveComplete: ({ objective }) => {
       if (!run || objective.id !== 'pickup-order' || run.phase !== 'load') return;
-      run.phase = 'ride'; run.t = 0; X.setPhase('ride');
+      run.t = 0; setMissionPhase(X, run, 'ride');
       X.guide.to(run.dest.x, run.dest.z); run.marker = showMissionTarget(X, run.dest.x, run.dest.z, COL);
       run.ledger = [tx(L.base) + ' ' + eur(run.base)];
     },
@@ -109,7 +107,9 @@ export default function setup(X) {
       if (!run || run.phase === 'drop') return;
       finish(run, ok);
     },
+    events: { 'pd-drowned': (delivery, _event, engine) => { if (delivery.phase === 'ride') engine.fail('drowned'); } },
   });
+  const missionEngine = session.engine;
 
   X.kinds.delivery = {
     engine: missionEngine,
@@ -119,24 +119,26 @@ export default function setup(X) {
       const g = deliveryParcel(ITEMS[slot.item].c), m = new THREE.MeshBasicMaterial({ vertexColors: true }), mesh = new THREE.Mesh(g, m);
       mesh.frustumCulled = false; mesh.rotation.order = 'YXZ'; mesh.scale.setScalar(0.001); mesh.visible = true; X.scene.add(mesh);
       const limit = q.len / V_AVG + SLACK;
-      run = { slot, dest: q.dest, d: q.d, len: q.len, base: q.pay, limit, left: limit, phase: 'load', t: 0, mesh, g, m, owner: slot.callers.slice(), customer: -1, marker: null, bonus: 0, total: 0, ok: false, said: false };
-      slot.callers = [];   // the owner stays in the world until the job is over (src/event-fares.js does the same with its passengers)
-      missionEngine.registerMission({
+      run = { slot, dest: q.dest, d: q.d, len: q.len, base: q.pay, limit, phase: 'load', t: 0, mesh, g, m, owner: takeMissionCallers(slot), customer: -1, marker: null, bonus: 0, total: 0, ok: false, said: false };
+      session.start(run, {
         id: 'job-delivery',
         titleIt: q.dest.name,
         titleEn: q.dest.name,
         timeLimit: limit,
         reward: q.pay,
         startPosition: { x: car.x, z: car.z },
-        objectives: [
-          { id: 'pickup-order', type: 'complete-interaction', interactionId: 'load-parcel', target: { x: slot.x, z: slot.z }, labelIt: tx(L.loaded), labelEn: L.loaded[1] },
-          { id: 'deliver-order', type: 'deliver-item', itemId: slot.item, target: { x: q.dest.x, z: q.dest.z }, distanceThreshold: beacon.R, labelIt: tx(L.label), labelEn: L.label[1] },
-        ],
+        objectives: createMissionObjectives('delivery', [
+          { target: { x: slot.x, z: slot.z }, labelIt: tx(L.loaded), labelEn: L.loaded[1] },
+          { itemId: slot.item, target: { x: q.dest.x, z: q.dest.z }, distanceThreshold: beacon.R, labelIt: tx(L.label), labelEn: L.label[1] },
+        ]),
       });
-      missionEngine.start('job-delivery');
       X.calls.hideBeacon(); X.setPhase('board');
       for (const id of run.owner) pedestrians.face(id, car.x, car.z);
-      if (run.owner.length) say(tx(randomChoice(HAND)), () => { const i = pedestrians.info(run.owner[0]); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: groundAt(car.x, car.z) + 2.4, z: car.z }; }, 0.2);
+      const owner = run.owner[0];
+      if (owner !== undefined) say(tx(randomChoice(HAND)), () => {
+        const i = pedestrians.info(owner);
+        return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: groundAt(car.x, car.z) + 2.4, z: car.z };
+      }, 0.2);
       hud.toast(tx(L.loaded), run.dest.name);
     },
     update(dt) {
@@ -158,26 +160,23 @@ export default function setup(X) {
         }
         missionEngine.step(dt, v < 2.0 ? { position: { x: car.x, z: car.z } } : {});
         if (!run || r.phase !== 'ride') return;
-        const rem = missionEngine.getRemainingTime();
-        r.left = rem !== null ? rem : Math.max(0, r.left - dt);
-        const m = Math.max(0, r.left);
+        const left = missionEngine.getRemainingTime();
         hudO.label = tx(L.label); hudO.title = r.dest.name; hudO.sub = ITEMS[r.slot.item][X.lang()] + '  ·  ' + missionDistance(d);
-        hudO.time = formatClock(m); hudO.low = m < 12; hudO.frac = r.left / r.limit; hudO.target = r.dest; hudO.ledger = r.ledger; hud.set(hudO);
+        hudO.time = formatClock(left); hudO.low = left < 12; hudO.frac = left / r.limit; hudO.target = r.dest; hudO.ledger = r.ledger; hud.set(hudO);
         X.aim(r.dest.x, r.dest.z, true);
         return;
       }
-      if ((r.drop -= dt) <= 0) X.endEvent(r.ok);   // the result card is up
+      updateMissionResult(X, r, dt, r.ok);
     },
     stop() {
-      missionEngine.cancel('stopped');
+      session.stop();
       const r = run; if (!r) return; run = null;
       X.scene.remove(r.mesh); r.g.dispose(); r.m.dispose();
       for (const id of r.owner) pedestrians.remove(id);
       if (r.customer >= 0) pedestrians.remove(r.customer);
-      hideMissionTarget(X, r.marker); X.guide.off();
+      stopMissionRoute(X, false, r, 'marker');
     },
   };
-  addEventListener('pd-drowned', () => { if (run && run.phase === 'ride') missionEngine.fail('drowned'); });   // the sea ends the run like the clock
 
   // the parcel rides behind the seat, yaw and lift as the passengers do (src/missions.js seatFn)
   function place(r) {
@@ -185,8 +184,8 @@ export default function setup(X) {
     r.mesh.position.set(car.x + sn * sz, groundAt(car.x, car.z) + car.lift + sy, car.z + cs * sz); r.mesh.rotation.y = car.th;
   }
   function finish(r, ok) {
-    r.phase = 'drop'; r.ok = ok; r.drop = ok ? DROP_T : 3.2; X.setPhase('drop');
-    r.marker = hideMissionTarget(X, r.marker); X.guide.off(); X.aim(0, 0, false);
+    r.ok = ok; beginMissionResult(X, r, ok ? DROP_T : 3.2, 'drop');
+    stopMissionRoute(X, false, r, 'marker'); X.aim(0, 0, false);
     if (!ok) {
       r.mesh.visible = false;
       hud.result(tx(L.late), [[tx(L.cold)]], 3);

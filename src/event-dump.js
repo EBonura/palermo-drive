@@ -10,6 +10,7 @@
 import { showMissionTarget, stopMissionRoute } from './route-guide.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
+import { takeMissionCallers, createRouteEncounter, setMissionPhase, updateMissionResult } from './mission-engine.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { missionDistanceTo, timedRouteCard } from './hud.js';
 import { PIT, YARD, FLOOR_D, dumpDepth } from './discarica-ground.js';
@@ -27,14 +28,17 @@ const GIVE_T = 3.4, MOMENT_T = 0.5, STAY_T = 1.3, FALL_MAX = 6.5, CARD_T = 4.6, 
 export function createDumpEvents(X, dump) {
   const { car, pedestrians, T, hud, eur, speed, say, vehicle } = X;
   let e = null, token = 0;
+  const mission = createRouteEncounter({
+    id: 'dump-landfill', titleIt: DUMP_TITLE, titleEn: DUMP_TITLE,
+    arrival: 'enter-pit', action: 'survive-fall', onArrival: win, onOutcome: finish,
+  });
   const rim = () => { const s = SNAP['dump:rim']; return s ? { x: s[0], z: s[1] } : { x: PIT.x - 48, z: PIT.z }; };
   const inYard = () => car.x > YARD.x0 - 6 && car.x < YARD.x1 + 6 && car.z > YARD.z0 - 6 && car.z < YARD.z1 + 6;
   const moment = k => { if (vehicle && vehicle.camMoment) vehicle.camMoment(k); };
 
   function start(slot) {
     const R = X.ROUTES.dump[0], limit = R[1] / 9 + 55;   // the same pace as the rave: length / 9 m/s and 55 s over
-    e = { slot, phase: 'give', len: R[1], limit, left: limit, t: 0, cit: slot.callers[0] !== undefined ? slot.callers[0] : -1, told: false, atYard: false, fallT: 0, mom: 0, pay: 0, thanks: 0, base: 0, bonus: 0, jump: 0, floorSaid: false, recovering: false };
-    slot.callers = [];
+    e = { slot, phase: 'give', len: R[1], limit, left: limit, t: 0, cit: takeMissionCallers(slot)[0] ?? -1, told: false, atYard: false, fallT: 0, mom: 0, pay: 0, resultLeft: 0, base: 0, bonus: 0, jump: 0, floorSaid: false, recovering: false };
     if (e.cit < 0 || !pedestrians.info(e.cit)) e.cit = pedestrians.spawnScripted('tuta', car.x + Math.cos(car.th) * 2.6, car.z - Math.sin(car.th) * 2.6);
     if (e.cit >= 0) { pedestrians.face(e.cit, car.x, car.z); pedestrians.setBounce?.(e.cit, true); }
     X.calls.hideBeacon(); X.setPhase('give'); dump.hold(true); dump.state.lip = 0; token++;
@@ -42,12 +46,13 @@ export function createDumpEvents(X, dump) {
   }
   function begin() {
     const R = X.ROUTES.dump[0], r = rim();
-    e.phase = 'go'; e.left = e.limit; X.setPhase('go'); X.guide.path(R[2]);
+    e.left = e.limit;
+    mission.start(e.limit); setMissionPhase(X, e, 'go'); X.guide.path(R[2]);
     X.destMarker = showMissionTarget(X, r.x, r.z, '#8a6a3a');
     hud.toast(T('Â discarica!', 'To the landfill!'), T('Pi Via Bellolampo', 'Up Via Bellolampo'));
   }
   function win() {   // the lapa is in the pit
-    e.phase = 'fall'; e.fallT = 0; X.setPhase('done');   // 'done': no leash, no arrow
+    e.fallT = 0; setMissionPhase(X, e, 'fall', 'done');   // 'done': no leash, no arrow
     stopMissionRoute(X); X.aim(0, 0, false);
     hud.toast(T('Bbaiecca!', 'Throw yourself!'), '');
     say(randomChoice(DL.fall), X.driverPos, 0.1);
@@ -63,11 +68,11 @@ export function createDumpEvents(X, dump) {
       return;
     }
     if (e.phase === 'go') {
-      e.left -= dt;
       const r = rim();
-      if (dump.inPit()) { win(); return; }
+      if (dump.inPit()) { e.left = mission.remainingAfter(dt); mission.arrive(); return; }
       if (!e.atYard && inYard()) { e.atYard = true; hud.toast(T('Bbaiecca!', 'Throw yourself in!'), T('Ddà ’n funnu', 'Down there')); say(randomChoice(DL.rim), X.driverPos, 0.6); }
-      if (e.left <= 0) { finish(false, 'late'); return; }
+      e.left = mission.step(dt);
+      if (e.phase !== 'go') return;
       if (e.atYard) X.aim(PIT.x, PIT.z, true); else X.aim(r.x, r.z, true);
       hud.set(timedRouteCard(DUMP_TITLE, e.atYard ? T('A vasca', 'The cell') : T('Discarica ri Bellolampo', 'Bellolampo landfill'), missionDistanceTo(car, e.atYard ? PIT.x : r.x, e.atYard ? PIT.z : r.z), e.atYard ? { x: PIT.x, z: PIT.z } : r, e.left, e.limit));
       return;
@@ -79,28 +84,29 @@ export function createDumpEvents(X, dump) {
       hud.set({ label: DUMP_TITLE, title: T('Bbaiecca!', 'Throw yourself!') });
       const dep = dumpDepth(car.x, car.z), onFloor = dep >= FLOOR_D - 2 && !F.air;
       if (onFloor) { e.floorT = (e.floorT || 0) + dt; if (!e.floorSaid) { e.floorSaid = true; say(randomChoice(DL.land), X.driverPos, 0.7); } }
-      if ((onFloor && e.floorT > STAY_T) || e.fallT > FALL_MAX || (e.fallT > 3.4 && !F.air && dep >= dump.IN_PIT)) finish(true);
+      if ((onFloor && e.floorT > STAY_T) || e.fallT > FALL_MAX || (e.fallT > 3.4 && !F.air && dep >= dump.IN_PIT)) mission.complete();
       return;
     }
     // done: the card, then the screen is covered while the lapa is put back on the road, then the mission ends
     X.aim(0, 0, false);
     if (e.pay > 0) hud.set({ label: DUMP_TITLE, title: T('Bravu!', 'Well done!') });
-    if ((e.thanks -= dt) <= 0 && !e.recovering) {
-      e.recovering = true; const my = token, ok = e.pay > 0; moment(0);
+    if (updateMissionResult(X, e, dt, e.pay > 0, ok => {
+      if (e.recovering) return;
+      e.recovering = true; const my = token; moment(0);
       if (ok || dump.inPit()) dump.recover().then(() => { if (my === token && e) X.endEvent(ok); });
       else X.endEvent(ok);
-    }
+    })) return;
   }
-  function finish(ok, why) {
+  function finish(ok) {
     const F = dump.state;
-    e.phase = 'done'; X.setPhase('done'); stopMissionRoute(X);
+    setMissionPhase(X, e, 'done'); stopMissionRoute(X);
     if (!ok) {
-      e.thanks = 3.6;
+      e.resultLeft = 3.6;
       hud.result(T('Taiddu assai!', 'Far too late!'), [[T('A munnizza s’a pigghiau n’autru', 'Somebody else took the rubbish')]], 3);
       say(randomChoice(DL.fail), X.driverPos, 0.4); return;
     }
     const jumped = F.lip >= JUMP_V, base = (10 + Math.round(e.len / 500)) * PAY_X, bonus = Math.round(6 * PAY_X * clamp(e.left / e.limit, 0, 1) * 2) / 2, jump = jumped ? 3 * PAY_X : 0, total = base + bonus + jump;
-    e.pay = total; e.thanks = CARD_T; e.base = base; e.bonus = bonus; e.jump = jump; X.addFare(total, 'food');
+    e.pay = total; e.resultLeft = CARD_T; e.base = base; e.bonus = bonus; e.jump = jump; X.addFare(total, 'food');
     const what = jumped ? T('Sautu ri classi nta vasca!', 'A proper jump into the cell!') : T('Ti rruzzuliasti nta vasca', 'You rolled into the cell');
     hud.result(DUMP_TITLE, [
       [what, ''],
@@ -115,6 +121,7 @@ export function createDumpEvents(X, dump) {
   function update(dt) { if (!e) return; updateE(dt); }
   function stop() {
     if (!e) return;
+    mission.stop();
     if (e.cit >= 0) pedestrians.remove(e.cit);
     stopMissionRoute(X); moment(0); dump.hold(false); token++; e = null;
   }

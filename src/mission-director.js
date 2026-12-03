@@ -3,7 +3,7 @@
 // until it is empty, then shuffled again: every type comes up as often as any other however many places it has, and never twice in a row), looks for a place of that type near
 // the lapa and rings: the call card (src/call-card.js) says who it is, where, and what it pays. Answer, and the caller is at their place, with the route to them; ignore it and
 // nothing is lost. The encounters (the pen sellers, the races, the rave, the landfill, the pubs) are not jobs: they stay at their places and never ring.
-// createDirector(X, { slots, fares, card }) -> { update(dt, idle), taken(), cancel(), add(type, find), place(kind, far, ok), face(slot), state }
+// createDirector(X, { slots, fares, card }) -> { update(dt, idle), taken(), cancel(), add(type, find, order), place(kind, far, ok), face(slot), state }
 //   A new job type is one module that calls director.add (and, when it runs its own event, sets X.kinds[kind] = { start(slot), update(dt), stop(), tick(dt) }): see docs/missions-director.md.
 //   X.offer is the slot whose call was answered: src/event-calls.js puts a caller on a job's kerb only for that one.
 // Test link: ?call rings 3 s after the start instead of FIRST (and ?call=<type> asks for that type first: food, fare, urgent or one a module added; &street makes every ride one from anywhere).
@@ -95,13 +95,28 @@ export function createDirector(X, { slots, fares, card }) {
   //   { slot, tag (the type's name: the small coloured pill of the card), who, line, pay, note (small words beside the pay), where (shown before the distance), ped (a cast id or a cast number), col (the pill's colour), instant, drop() }
   //   slot: { id, kind, x, z, ... } the event slot that src/missions.js starts. A slot with a caller (one of the slots of src/event-calls.js, its kind in JOBS) starts when the lapa
   //   stops next to them, as ever. instant: true starts it the moment the call is answered (a job with nobody to meet: X.start(slot), handled by X.kinds[slot.kind]).
-  //   drop(): the call was not answered or was lost, undo what find() prepared.
-  const makers = [];
-  const add = (type, find) => { makers.push({ type, find }); };
+  //   drop(): the call was not answered or was lost, undo what find() prepared. order: stable catalog order for asynchronously loaded jobs.
+  const makers = [], makerByType = new Map(), pendingTypes = new Set();
+  let nextMakerOrder = 0;
+  const add = (type, find, order = nextMakerOrder) => {
+    const existing = makerByType.get(type);
+    if (existing) { existing.find = find; return; }
+    nextMakerOrder = Math.max(nextMakerOrder, order + 1);
+    const maker = { type, find, order };
+    makerByType.set(type, maker);
+    makers.push(maker);
+    makers.sort((a, b) => a.order - b.order);
+    if (deck.length) pendingTypes.add(type);
+  };
   let deck = [];
   const dist = s => Math.hypot(car.x - s.x, car.z - s.z);
+  function appendLateMakers() {
+    if (!deck.length || !pendingTypes.size) return;
+    for (const { type } of makers) if (pendingTypes.delete(type)) deck.unshift(type);
+  }
   function deal() {   // the next type: the deck, shuffled, the first card never the one just played
     if (ask) { const a = ask; ask = null; if (makers.some(m => m.type === a)) return a; }
+    appendLateMakers();
     if (!deck.length) { deck = makers.map(m => m.type); for (let i = deck.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [deck[i], deck[j]] = [deck[j], deck[i]]; } if (deck.length > 1 && deck[deck.length - 1] === st.last) deck.unshift(deck.pop()); }
     return deck.pop();
   }
@@ -118,7 +133,6 @@ export function createDirector(X, { slots, fares, card }) {
   }
   // the face on the card is the very person who will stand on the kerb: face(slot) chooses them (slot.offerPed the cast id, slot.offerV the cast number) and returns what the card wants
   function face(s) { s.offerPed = X.calls.variantFor(s); const vs = X.pedestrians.variantsOf?.(s.offerPed) || []; s.offerV = vs.length ? vs[(Math.random() * vs.length) | 0] : -1; return s.offerV >= 0 ? s.offerV : s.offerPed; }
-  const unface = s => { s.offerPed = null; s.offerV = -1; s.quoted = null; };
   const streets = createStreetFares(X);
   // the three jobs that were callers on fixed kerbs: a taxi ride, an urgent run, a lost food hunt
   // A ride (taxi or urgent) is also made from anywhere: a passenger put on a road near the lapa, when no fixed kerb is within reach and now and then when one is.
@@ -128,7 +142,7 @@ export function createDirector(X, { slots, fares, card }) {
     if (type !== 'food' && (!s || X.params.has('street') || Math.random() < STREET)) s = (type === 'fare' ? streets.taxi() : streets.urgent()) || s;
     if (!s) return null;
     const q = type === 'food' ? { pay: FOOD_MAX, note: T('ô massimu', 'at most') } : fares.quote(s); if (!q) return null;
-    return { slot: s, ped: face(s), col: KIND_COLOR[s.kind], tag: TAG[type] ? T(TAG[type][0], TAG[type][1]) : '', pay: q.pay, note: q.note || T('cchiù i manci', 'plus tips'), where: q.dest ? '→ ' + q.dest : '', drop: () => unface(s),
+    return { slot: s, ped: face(s), col: KIND_COLOR[s.kind], tag: TAG[type] ? T(TAG[type][0], TAG[type][1]) : '', pay: q.pay, note: q.note || T('cchiù i manci', 'plus tips'), where: q.dest ? '→ ' + q.dest : '',
       who: type === 'food' ? s.who : s.title || (type === 'urgent' ? s.name : T('Un passiggeri', 'A passenger')), line: X.calls.lineFor(s) };
   });
   function ring() {
@@ -141,7 +155,21 @@ export function createDirector(X, { slots, fares, card }) {
     }
     return false;
   }
-  const drop = () => { st.offer?.drop?.(); if (X.offer) { X.offer = null; X.guide.off(); } st.offer = st.slot = null; st.mode = 'wait'; st.t = 0; };
+  function releaseOffer(acceptedSlot, taken = false) {
+    const accepted = taken && st.slot === acceptedSlot;
+    if (!accepted) st.offer?.drop?.();
+    if (st.slot) {
+      st.slot.offerPed = null; st.slot.offerV = -1;
+      if (!accepted) st.slot.quoted = null;
+    }
+    if (X.offer) {
+      if (!taken) X.offer = null;
+      X.guide.off();
+    }
+    X.offer = null;
+    st.offer = st.slot = null; st.mode = 'wait'; st.t = 0;
+  }
+  const drop = () => releaseOffer(null);
   function update(dt, idle) {
     if (!idle) { if (st.mode !== 'wait') { card.hide(); drop(); } st.beat = AFTER; return; }
     if (st.mode === 'wait') {
@@ -163,6 +191,12 @@ export function createDirector(X, { slots, fares, card }) {
     }
   }
   // a job or an encounter starts: the call, answered or still ringing, is over (the slot keeps what was quoted if it is the one that starts)
-  function taken(slot) { card.hide(); if (st.offer && st.slot !== slot) st.offer.drop?.(); else if (st.slot) { st.slot.offerPed = null; st.slot.offerV = -1; } if (X.offer) X.guide.off(); X.offer = null; st.offer = st.slot = null; st.mode = 'wait'; st.t = 0; }
-  return { update, taken, add, place, face, streets, cancel: () => { card.hide(); drop(); }, state: st };
+  function taken(slot) { card.hide(); releaseOffer(slot, true); }
+  function dispose() {
+    card.dispose();
+    makers.length = deck.length = 0;
+    makerByType.clear();
+    pendingTypes.clear();
+  }
+  return { update, taken, add, place, face, streets, cancel: () => { card.hide(); drop(); }, dispose, state: st };
 }

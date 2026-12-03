@@ -2,6 +2,7 @@
 import { randomChoice } from './rng.js';
 import * as THREE from 'three';
 import { formatClock } from './hud.js';
+import { createMissionCollection, beginMissionResult, setMissionPhase, updateMissionResult } from './mission-engine.js';
 import { buildCollectible, FOOD_ART } from './item-art.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 import missionLines from '../assets/missions/lines.json' with { type: 'json' };
@@ -30,7 +31,7 @@ function huntGeometry(group, { shape, c }) {
 }
 
 export function createHuntItems(X, color) {
-  const { car, groundAt, scene } = X;
+  const { car, groundAt, scene, speed, vehicle } = X;
   const beamGeo = new THREE.CylinderGeometry(0.3, 0.5, 60, 8, 1, true).translate(0, 30, 0);
   const beamMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.4, depthWrite: false,
     blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, fog: false });
@@ -71,16 +72,21 @@ export function createHuntItems(X, color) {
     mesh.instanceMatrix.needsUpdate = beams.instanceMatrix.needsUpdate = true;
   }
 
-  function collect(state, onPickup, vehicle) {
+  function update(state, onPickup) {
     for (const it of state.items) {
       if (it.got || !((it.x - car.x) ** 2 + (it.z - car.z) ** 2 < pickupDistanceSquared)) continue;
       it.got = true;
-      state.got++;
-      if (state.huntGot !== undefined) state.huntGot++;
       if (it.marker) { X.dropMarker(it.marker); it.marker = null; }
-      onPickup();
+      onPickup(it);
       for (let k = 0; k < 3; k++) vehicle.puff(it.x + (Math.random() - 0.5), it.y + 0.8, it.z + (Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5), 0.5);
     }
+    updateMatrices(state);
+  }
+
+  function aimAtNext(items, fallback) {
+    const target = X.seekAt() || nearest(items, fallback);
+    X.aim(target.x, target.z, true);
+    return target;
   }
 
   function nearest(items, fallback) {
@@ -92,77 +98,111 @@ export function createHuntItems(X, color) {
     return best;
   }
 
-  function dispose({ mesh, beams, items }) {
-    for (const it of items ?? []) if (it.marker) X.dropMarker(it.marker);
-    if (mesh) { scene.remove(mesh, beams); mesh.geometry.dispose(); mesh.dispose?.(); beams.dispose?.(); }
+  function clearMarkers(items) {
+    for (const it of items ?? []) if (it.marker) { X.dropMarker(it.marker); it.marker = null; }
   }
 
-  return { spawn, updateMatrices, collect, nearest, dispose, home };
+  function dispose(state) {
+    clearMarkers(state.items);
+    const { mesh, beams } = state;
+    state.mesh = state.beams = null;
+    if (mesh) { scene.remove(mesh, beams); mesh.geometry.dispose(); mesh.dispose?.(); beams?.dispose?.(); }
+  }
+
+  function showReturn(state, x, z) {
+    home.set(x, z);
+    home.show(true);
+    state.homeMarker = X.addMarker(x, z, '#6bbf59', 8, 'target');
+  }
+
+  function hideReturn(state, alwaysDrop = false) {
+    home.show(false);
+    if (state.homeMarker || alwaysDrop) X.dropMarker(state.homeMarker);
+    state.homeMarker = null;
+  }
+
+  function canHandOff({ x, z }) {
+    return Math.hypot(car.x - x, car.z - z) < home.R && speed() < handoffSpeed;
+  }
+
+  return { spawn, updateMatrices, update, aimAtNext, clearMarkers, dispose, showReturn, hideReturn, canHandOff };
 }
 
 function createReturnHunt(X, isPub) {
-  const { car, vehicle, T, hud, eur, speed, say, groundAt } = X;
+  const { T, hud, eur, say, groundAt } = X;
   const pickups = createHuntItems(X, isPub ? '#ffb02e' : '#ffd24a');
-  const { home } = pickups;
   let e = null;
+  const collection = createMissionCollection();
   const iname = it => T(it.it, it.en);
-  const tookItem = () => hud.toast('+1', iname(e.item) + ' ' + e.got + '/' + e.total);
+  const tookItem = () => {
+    collection.pickup();
+    hud.toast('+1', iname(e.item) + ' ' + e.got + '/' + e.total);
+  };
 
-  function callerHead() {
+  function callerHead(state) {
     if (!isPub) {
-      const { x, z } = e.slot.kerb;
+      const { x, z } = state.slot.kerb;
       return { x, y: groundAt(x, z) + 2, z };
     }
-    const { caller, door, n } = e.venue;
+    const { caller, door, n } = state.venue;
     const p = caller ? X.pedestrians.info(caller) : null;
     return p ? { x: p.x, y: p.y + 1.95, z: p.z } : { x: door.x + n.x * 1.7, y: groundAt(door.x, door.z) + 2.2, z: door.z + n.z * 1.7 };
   }
 
   function start(subject) {
+    if (e) { if (e.phase === 'hunt') X.seek(null); stop(); }
+    collection.stop();
     if (isPub) {
       const { def, route } = subject, E = def.errand, item = pubPlaces.ITEMS[E.item];
-      const time = Math.max(pub.minSeconds, Math.min(pub.maxSeconds, Math.round(route.tourLen / pub.tourSpeed + pub.extraSeconds)));
-      e = { venue: subject, E, item, phase: 'hunt', got: 0, items: [], total: route.items.length / 2, t: 0, thanks: 0, pay: 0, time, left: time };
+      const limit = Math.max(pub.minSeconds, Math.min(pub.maxSeconds, Math.round(route.tourLen / pub.tourSpeed + pub.extraSeconds)));
+      e = { venue: subject, E, item, phase: 'hunt', items: [], total: route.items.length / 2, t: 0, resultLeft: 0, pay: 0, limit, left: limit };
       pickups.spawn(e, huntGeometry('pub', item), route.items, e.total);
     } else {
       const item = X.ITEMS[subject.item], H = X.HUNT[subject.pid];
-      e = { slot: subject, P: subject.food, item, phase: 'hunt', left: food.seconds, items: [], got: 0, huntGot: 0, cap: food.count, t: 0, thanks: 0, restT: 0 };
+      e = { slot: subject, item, phase: 'hunt', left: food.seconds, items: [], t: 0, resultLeft: 0, limit: food.seconds };
       pickups.spawn(e, FOOD_ART[subject.item] ? FOOD_ART[subject.item]() : huntGeometry('food', item), H.hunt, food.count, true);
       e.total = e.items.length;
     }
+    Object.defineProperty(e, 'got', { enumerable: true, get: () => collection.count() });
+    if (!isPub) Object.defineProperty(e, 'huntGot', { enumerable: true, get: () => collection.count() });
+    const id = isPub ? 'pub-collection' : 'food-collection';
+    collection.start(id, e.left, isPub ? e.total : food.count);
     X.calls.hideBeacon(); X.setPhase('hunt'); X.seek(e.items);
     if (isPub) {
       hud.toast(T(e.E.start[0], e.E.start[1]), subject.def.name);
-      say(randomChoice(e.E.call), callerHead, 0);
+      const state = e;
+      say(randomChoice(e.E.call), () => callerHead(state), 0);
     } else hud.toast(T('Attruova ' + e.item.it + '!', 'Find the ' + e.item.en + '!'), subject.name);
   }
 
   function startReturn(slot, who) {
-    e.phase = 'return'; X.setPhase('return'); X.seek(null);
+    setMissionPhase(X, e, 'return'); X.seek(null);
     if (!isPub) X.guide.off();
-    for (const it of e.items) if (!it.got && it.marker) { X.dropMarker(it.marker); it.marker = null; }
+    pickups.clearMarkers(e.items);
     for (const it of e.items) it.got = true;
     pickups.updateMatrices(e);
     if (e.got === 0) {
-      say(isPub ? randomChoice(e.E.none) : randomChoice(FOOD.none)[0], callerHead, 0);
+      const state = e;
+      say(isPub ? randomChoice(e.E.none) : randomChoice(FOOD.none)[0], () => callerHead(state), 0);
       finish(false);
       return;
     }
     X.guide.to(slot.x, slot.z);
-    home.set(slot.x, slot.z); home.show(true); e.homeMarker = X.addMarker(slot.x, slot.z, '#6bbf59', 8, 'target');
+    pickups.showReturn(e, slot.x, slot.z);
     const verb = isPub ? (e.item.art === 'le' ? 'Riportale da ' : 'Riportali da ') : 'Puaittali a ';
     hud.toast(T(verb + who, 'Take them back to ' + who), e.got + ' ' + iname(e.item));
   }
 
   function finish(ok) {
-    e.phase = 'done'; e.thanks = 5.5; X.setPhase('done'); X.guide.off();
-    home.show(false); X.dropMarker(e.homeMarker); e.homeMarker = null;
+    beginMissionResult(X, e, 5.5); X.guide.off();
+    pickups.hideReturn(e, true);
     if (!ok) { hud.result(T('Nianti ri puaittari', 'Nothing to bring back'), [], 3); e.pay = 0; return; }
     const rate = isPub ? e.E.pay : food.payPerItem, allItemsBonus = isPub ? e.E.bonus : food.allItemsBonus;
     const base = Math.round(e.got * rate * PAY_X * 2) / 2, bonus = e.got >= e.total ? allItemsBonus * PAY_X : 0;
     const total = base + bonus; e.pay = total;
     X.addFare(total, 'food');
-    say(isPub ? randomChoice(e.E.thanks) : randomChoice(FOOD.thanks)[0], callerHead, 0.6);
+    const state = e;
+    say(isPub ? randomChoice(e.E.thanks) : randomChoice(FOOD.thanks)[0], () => callerHead(state), 0.6);
     if (isPub) X.pubs?.cheer(e.venue);
     hud.result(isPub ? e.venue.def.name : e.slot.name, [
       [`${isPub ? T('Puaittati narrè', 'Brought back') : T('Attruvati', 'Found')} ${iname(e.item)}`, `${e.got} / ${e.total}`],
@@ -176,36 +216,31 @@ function createReturnHunt(X, isPub) {
   function update(dt) {
     if (!e) return;
     e.t += dt;
-    if (e.phase !== 'done') {
-      if (!isPub) speed();
-      pickups.collect(e, tookItem, vehicle); pickups.updateMatrices(e);
-    }
     const slot = isPub ? e.venue.slot : e.slot, who = isPub ? e.venue.def.name : slot.who;
     if (e.phase === 'hunt') {
-      e.left -= dt;
-      const complete = isPub ? e.got >= e.total : e.huntGot >= food.count && !e.items.some(item => !item.got);
-      if (e.left <= 0 || complete) { startReturn(slot, who); return; }
-      const target = X.seekAt() || pickups.nearest(e.items, isPub ? slot : { x: slot.x, z: slot.z });
-      X.aim(target.x, target.z, true);
-      const remaining = Math.max(0, e.left), limit = isPub ? e.time : food.seconds, count = isPub ? e.total : food.count;
+      pickups.update(e, tookItem);
+      if (collection.update(e, dt)) { startReturn(slot, who); return; }
+      const target = pickups.aimAtNext(e.items, isPub ? slot : { x: slot.x, z: slot.z });
+      const remaining = Math.max(0, e.left), limit = e.limit, count = isPub ? e.total : food.count;
       const time = formatClock(remaining);
       hud.set({ label: T('Attruova ' + e.item.it, 'Find the ' + e.item.en), title: iname(e.item) + '  ' + e.got + ' / ' + count,
         sub: isPub ? who : slot.name, time, low: remaining < 15, frac: e.left / limit, target });
     } else if (e.phase === 'return') {
       X.aim(slot.x, slot.z, true);
       hud.set({ label: T('Puaittali narrè', 'Take them back'), title: who, sub: e.got + ' ' + iname(e.item), target: slot });
-      if (Math.hypot(car.x - slot.x, car.z - slot.z) < home.R && speed() < handoffSpeed) finish(true);
+      if (pickups.canHandOff(slot)) finish(true);
     } else {
       X.aim(0, 0, false);
       hud.set({ label: T('Grazzi!', 'Thank you!'), title: who });
-      if ((e.thanks -= dt) <= 0) X.endEvent(e.pay > 0);
+      updateMissionResult(X, e, dt, e.pay > 0);
     }
   }
 
   function stop() {
+    collection.stop();
     if (!e) return;
     pickups.dispose(e);
-    home.show(false); if (e.homeMarker) X.dropMarker(e.homeMarker);
+    pickups.hideReturn(e);
     if (!isPub) X.guide.off();
     e = null;
   }

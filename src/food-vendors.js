@@ -99,6 +99,24 @@ export function vendorMaterial({ kind, doubleSided, ...props }) {
   return new Material({ ...props, ...(doubleSided ? { side: THREE.DoubleSide } : {}) });
 }
 
+export function createVendorStopUpdater({
+  car, velocity, pin, hear, cry, eat, say, head, randomBetween, randomChoice,
+}) {
+  return (vendor, dt, currentVelocity = velocity) => {
+    vendor.cd = Math.max(0, vendor.cd - dt);
+    const distance = Math.hypot(vendor.sx - car.x, vendor.sz - car.z);
+    vendor.ring.u.uAlpha.value = vendor.cd > 0 ? 0.25 : 1;
+    if (vendor.marker) vendor.marker.color = vendor.cd > 0 ? '#8a6a44' : pin;
+    if (vendor.cd <= 0 && distance < 4.5 && (typeof currentVelocity === 'function' ? currentVelocity() : currentVelocity) < 2.2) eat(vendor);
+    vendor.shoutT -= dt;
+    if (vendor.shoutT <= 0 && distance < hear) {
+      vendor.shoutT = randomBetween(7, 13);
+      say(randomChoice(cry), head(vendor), 0);
+    }
+    return distance;
+  };
+}
+
 function canopyGeometry({ size, colors }) {
   const geometry = new THREE.ConeGeometry(...size).toNonIndexed(), p = geometry.attributes.position;
   const [a, b] = colors.map(color => new THREE.Color(color));

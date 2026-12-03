@@ -18,7 +18,7 @@
 //   env: { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, shout, game, vehicle, pedestrians, traffic, mapMarkers, mapRoute, world, placeAt, proj }
 // Test links: ?event=food:benny | fare:qc | urgent:u-stadio | race:olimpo | penna:massimo puts the lapa at that event (add &auto to accept at once; race:corse forces night).
 // Speech uses env.shout (src/shouts.js). Lines live in assets/missions/lines.json (review copy: lines.md).
-import { createFoodVendorBuilder } from './food-vendors.js';
+import { createFoodVendorBuilder, createVendorStopUpdater } from './food-vendors.js';
 import { randomBetween, randomChoice } from './rng.js';
 import { clamp, distanceToSegment } from './math.js';
 import { lifeFor } from './shouts.js';
@@ -46,6 +46,7 @@ import { createAchievements } from './achievements.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
 import { createGuide, GUIDE } from './route-guide.js';
 import { transition } from './transition.js';
+import { disposeOwnedMeshTree, requestMissionWorldPosition, runMissionCleanup } from './mission-engine.js';
 import { sfx } from './sfx.js';
 import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
@@ -57,22 +58,23 @@ const { ITEMS, FOOD_PLACES, HUNT_PLACES: huntPlaces, TAXI_DESTS, FARE_SPOTS, PUL
 const HUNT_PLACES = new Set(huntPlaces);
 
 // Jobs register independently after the director is available.
-const jobModules = [
-  () => import('./job-hit.js'),         // hit so many people
-  () => import('./job-quiet.js'),       // the quiet job, by night in the worst quarters
-  () => import('./job-delivery.js'),    // Tekkamancia deliveries
-  () => import('./job-roadworks.js'),   // streets closed for works
-  () => import('./job-pedalo.js'),      // the pedalò of Mondello
-  () => import('./job-festino.js'),     // the Festino di Santa Rosalia
-  () => import('./job-wanderer.js'),    // the Sicilian Wanderer: a drive for his video, and back to do it again
-];
+// Offer order follows this list after the three built-in call types; the modules can finish loading in any order.
+const jobModules = {
+  hit: () => import('./job-hit.js'),         // hit so many people
+  quiet: () => import('./job-quiet.js'),       // the quiet job, by night in the worst quarters
+  delivery: () => import('./job-delivery.js'),    // Tekkamancia deliveries
+  roadworks: () => import('./job-roadworks.js'),   // streets closed for works
+  pedalo: () => import('./job-pedalo.js'),      // the pedalò of Mondello
+  festino: () => import('./job-festino.js'),     // the Festino di Santa Rosalia
+  wanderer: () => import('./job-wanderer.js'),    // the Sicilian Wanderer: a drive for his video, and back to do it again
+};
 
 const TAU = Math.PI * 2;
 const eur = v => (v < 0 ? '−€ ' : '€ ') + Math.abs(v).toFixed(2).replace('.', ',');   // below zero (a wallet in debt, src/event-penna.js): a minus sign in front
 const PROG_KEY = 'palermoDrive.events.v1';
 
 export function createMissions(env) {
-  const api = { mode: 'free', setMode() {}, update() {}, stop() {}, events: () => [], progress: () => ({ food: { done: 0, total: 0 }, races: { won: 0, total: 0 }, fares: 0 }), busy: () => false };
+  const api = { mode: 'free', setMode() {}, update() {}, stop() {}, dispose() {}, events: () => [], progress: () => ({ food: { done: 0, total: 0 }, races: { won: 0, total: 0 }, fares: 0 }), busy: () => false };
   try { return build(env); } catch (e) { console.error('[missions] disabled:', e); return api; }
 }
 
@@ -128,7 +130,9 @@ function build(env) {
   };
 
   // ------------------------------------------------------------------------------------ the event overlay (src/event-hud.js)
-  const hud = createEventHud({ camera, car, groundY });
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
+  const hud = createEventHud({ camera, car, groundY, signal });
   let hudUsed = false;
   const hudSetRaw = hud.set; hud.set = o => { hudUsed = true; hudSetRaw(o); };   // a module that wants the card calls set() every frame, otherwise it is hidden
   const toast = hud.toast, burst = hud.burst;
@@ -181,7 +185,7 @@ function build(env) {
       gl_FragColor = vec4(uCol, a * uAlpha);
       #include <colorspace_fragment>
     }`;
-  const beacons = [];
+  const beacons = new Set();
   function makeBeacon(col, R, opt = {}) {
     const group = new THREE.Group(); group.visible = false; scene.add(group);
     const seg = 44, fr = [0, 0.35, 0.7, 0.88, 0.96, 1.0, 1.06, 1.2, 1.4], nv = 1 + (fr.length - 1) * seg;
@@ -218,9 +222,14 @@ function build(env) {
         if (beam) beam.position.set(x, groundAt(x, z), z);
       },
       show(on) { group.visible = on; },
+      dispose() {
+        if (!beacons.delete(b)) return;
+        scene.remove(group);
+        disposeOwnedMeshTree(group);
+      },
     };
     ring.onBeforeRender = () => { u.uTime.value = now() % 1000; };
-    beacons.push(b);
+    beacons.add(b);
     return b;
   }
 
@@ -296,8 +305,18 @@ function build(env) {
     arrow3d.quaternion.setFromRotationMatrix(_am).multiply(_arrowTilt); // small roll shows the extruded thickness
   }
   // ------------------------------------------------------------------------------------ minimap markers
-  const addMarker = (x, z, color, size, shape, icon) => { const m = { x, z, color, size, shape, icon }; mapMarkers.push(m); return m; };   // icon: which picture of src/map-icons.js the maps draw for it
-  const dropMarker = m => { if (!m) return; const i = mapMarkers.indexOf(m); if (i >= 0) mapMarkers.splice(i, 1); };
+  const ownedMarkers = new Set();
+  const addMarker = (x, z, color, size, shape, icon) => {
+    const marker = { x, z, color, size, shape, icon };
+    mapMarkers.push(marker); ownedMarkers.add(marker);
+    return marker;
+  };
+  const dropMarker = marker => {
+    if (!marker) return;
+    ownedMarkers.delete(marker);
+    const index = mapMarkers.indexOf(marker);
+    if (index >= 0) mapMarkers.splice(index, 1);
+  };
 
   // ------------------------------------------------------------------------------------ stigghiulari
   const vendors = [];
@@ -495,11 +514,14 @@ function build(env) {
   const dline = (key, delay = 1.4) => say(randomChoice(DRIVER[key]), driverPos, delay);
   const charHead = id => () => { const i = pedestrians.info(id); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: groundAt(car.x, car.z) + 2.4, z: car.z }; };
   async function teleportRaceStart(x, z, heading) {
-    if (env.world) await new Promise(resolve => {
-      const timeout = setTimeout(resolve, 9000);
-      env.world.teleport(x, z, () => { clearTimeout(timeout); resolve(); });
-    });
-    vehicle.teleport(x, z, heading);
+    const event = S.ev;
+    if (!event || event.ending) return;
+    event.cancelTeleport?.();
+    const request = requestMissionWorldPosition(env.world, x, z);
+    event.cancelTeleport = request.cancel;
+    const ready = await request.ready;
+    if (event.cancelTeleport === request.cancel) event.cancelTeleport = null;
+    if (ready && S.ev === event && !event.ending) vehicle.teleport(x, z, heading);
   }
   const SEAT_X = [-0.26, 0.26], SEAT_Z = -1.1, SEAT_Y = 1.04;
   const seatFn = i => out => {
@@ -542,7 +564,7 @@ function build(env) {
   mkSlot({ id: 'penna:' + PENNA.id, kind: 'penna', sub: 'penna', name: PENNA.name, title: PENNA_TITLE, day: true, cool: PENNA_COOL }, 'penna:' + PENNA.id);   // the usual 520 m leash round the spot
   for (const r of RACES) if (TRACKS[r.id]) mkSlot({ id: 'race:' + r.id, kind: 'race', sub: 'race', def: r, name: r.name, night: !!r.night }, 'race:' + r.id);
   // the shell asks for the pins in the language it shows
-  const secrets = createAchievements({ game, car, groundY });   // secret achievements (src/achievements.js), listed in Collezioni through progress().secrets
+  const secrets = createAchievements({ game, car, groundY, signal });   // secret achievements (src/achievements.js), listed in Collezioni through progress().secrets
   let pubs = null;   // the pubs and their night errands (src/pubs.js), made below once X exists
   const pins = [];   // live map pins that jobs add and remove (X.pins)
   const events = () => [...slots.filter(s => !s.street).map(s => ({ id: s.id, kind: s.kind, name: s.kind === 'race' ? T(s.def.name, s.def.en) : s.name, ...(s.title ? { title: s.title } : {}), x: s.x, z: s.z, ...(s.night ? { night: true } : {}), ...(s.day ? { day: true } : {}), ...(JOBS.has(s.kind) ? { call: true } : {}) })),   // call: a job that comes as a call (no pin on the map, no Vai)
@@ -610,51 +632,89 @@ function build(env) {
   hooks.plunge = dump.plunge;
   { const [px, pz] = env.proj(DUMP.site.lat, DUMP.site.lon); addMarker(px, pz, '#8a6a3a', 6, 'triangle', 'dump'); }   // the landfill on the minimap, always: brown, like the callers of its mission
   const pennas = createPennaEvents(X);
-  X.kinds = {}; X.slots = slots; X.start = slot => startEvent(slot); X.snapRoad = snapRoad; X.findSpot = findSpot; X.walls2d = walls2d; X.game = game; X.proj = env.proj;   // for the job modules
+  X.kinds = {}; X.slots = slots; X.start = slot => startEvent(slot); X.snapRoad = snapRoad; X.findSpot = findSpot; X.walls2d = walls2d; X.game = game; X.proj = env.proj;   // the shared event-controller registry and job setup surface
   const director = X.director = createDirector(X, { slots, fares, card: createCallCard({ T, eur }) });   // the jobs come as calls (src/mission-director.js)
   pubs = createPubs(X, { game });
-  const builtInEvents = new Map(Object.entries({
+  Object.assign(X.kinds, {
     fare: fares, urgent: fares, food,
     pub: { start: pubs.start, update: pubs.updateEvent, stop: pubs.stop },
     rave: raves, leaf: raves, horns, dump: dumps, penna: pennas,
-  }));
-  // Aliases share a controller. The first entry sets its update and cleanup order.
-  const eventControllers = new Set(builtInEvents.values());
-  let jobsReady, jobsLoaded = false;
+    race: { start: races.start, stop: aborted => { if (aborted) races.stop(); } },
+  });
+  const ambientJobs = [];
+  let jobsReady, jobsLoaded = false, disposed = false;
   function preloadJobs() {
-    return jobsReady ??= Promise.all(jobModules.map(load => load().then(module => module.default(X)).catch(error => {
-      if (params.has('debug')) console.warn('[missions] job module not loaded:', error && error.message);
-    }))).then(() => { jobsLoaded = true; });
+    if (disposed) return Promise.resolve();
+    const loadJob = async ([kind, load]) => {
+      try {
+        const { default: setup } = await load();
+        if (disposed) return;
+        setup(X);
+        if (X.kinds[kind]?.tick) ambientJobs.push(X.kinds[kind]);
+      } catch (error) { if (params.has('debug')) console.warn('[missions] job module not loaded:', error?.message); }
+    };
+    return jobsReady ??= Promise.all(Object.entries(jobModules).map(loadJob)).then(() => { jobsLoaded = true; });
   }
   races.buildSlots(slots.filter(s => s.kind === 'race'));
   for (const s of slots) if (s.kind === 'race') s.coolUntil = 0;
 
   function startEvent(slot) {
-    if (S.ev) return;
+    if (disposed || S.ev) return;
+    const controller = X.kinds[slot.kind];
+    if (!controller) return;
     director.taken(slot);
     calls.release(slot);
-    S.ev = { slot, s0: session };
+    const event = S.ev = { slot, controller, s0: session };
     sfx('start');
     dispatchEvent(new CustomEvent('pd-event-busy', { detail: true }));   // src/vehicle-events.js: the ZEN gag waits
+    if (S.ev !== event) return;
     talkQ.length = 0;
-    (builtInEvents.get(slot.kind) ?? X.kinds[slot.kind] ?? races).start(slot);
+    try {
+      controller.start(slot);
+    } catch (error) {
+      if (S.ev === event) {
+        try { endEvent(false, true); }
+        catch (cleanupError) { throw new AggregateError([error, cleanupError], 'Mission start and cleanup failed'); }
+      }
+      throw error;
+    }
   }
   function endEvent(ok, aborted) {
-    const ev = S.ev; if (!ev) return;
-    seek(null);
-    for (const controller of eventControllers) controller.stop();
-    for (const k in X.kinds) X.kinds[k].stop?.();
-    if (aborted && ev.slot.kind === 'race') races.stop();
-    if (ev.slot.kind === 'food' && ok) { prog.food[ev.slot.pid] = 1; saveProg(); }
-    if (ev.slot.kind === 'pub' && ok) { prog.pubs[ev.slot.id] = 1; saveProg(); }
-    if (ok && ev.slot.kind !== 'race') { const d = prog.done[ev.slot.id] || (prog.done[ev.slot.id] = { n: 0, best: 0 }); d.n++; d.best = Math.max(d.best, Math.round((session - ev.s0) * 100) / 100); saveProg(); }   // a race is told by prog.races (won or tried)
+    const ev = S.ev; if (!ev || ev.ending) return;
+    ev.ending = true;
+    const kind = ev.slot.kind;
+    try {
+      runMissionCleanup([
+        () => ev.cancelTeleport?.(),
+        () => seek(null),
+        () => kind === 'race' ? ev.controller.stop(aborted) : ev.controller.stop?.(),
+        // Reset the join indicators for the other ambient encounters.
+        () => { if (kind !== 'pub') pubs.stop(); },
+        () => { if (kind !== 'pedalo') X.kinds.pedalo?.stop(); },
+      ]);
+    } catch (error) {
+      publishEnd(ev, false);
+      throw error;
+    }
+    if (ok && ev.slot.kind !== 'race') {
+      const { kind, id, pid } = ev.slot;
+      if (kind === 'food') prog.food[pid] = 1;
+      if (kind === 'pub') prog.pubs[id] = 1;
+      const completion = prog.done[id] ??= { n: 0, best: 0 };
+      completion.n++;
+      completion.best = Math.max(completion.best, Math.round((session - ev.s0) * 100) / 100);
+      saveProg();
+    }
+    publishEnd(ev, ok);
+  }
+  function publishEnd(ev, ok) {
     ev.slot.coolUntil = now() + (ev.slot.cool || (ok ? (ev.slot.kind === 'race' ? 12 : 150) : 40));
     dispatchEvent(new CustomEvent('pd-event-end', { detail: { id: ev.slot.id, ok: !!ok } }));   // src/playlog.js counts how events end (the id and the result, nothing else)
     dispatchEvent(new CustomEvent('pd-event-busy', { detail: false }));
     calls.disarm(); S.ev = null; S.phase = 'off'; aim.on = false; guide.off(); hud.clear(); hud.leash(false); leash.out = false; leash.t = LEASH_T; destBeacon.show(false);
   }
   // Driving into the sea (src/sea.js) ends the current ride like running out of time: no fare.
-  addEventListener('pd-drowned', () => fares.drowned());
+  addEventListener('pd-drowned', () => fares.drowned(), { signal });
 
   // ------------------------------------------------------------------------------------ stigghiola
   // the nitro treat of the stigghiola and the granita is the same: 0.8 on top of what you have, past a full bar (an overcharge, src/vehicle.js), then 50 s before the next one
@@ -684,21 +744,17 @@ function build(env) {
     pollanche: { pin: '#e8b92e', hear: 80, cry: POLLANCHE.cry, eat: eatPollanche },
     granita: { pin: '#59c9e8', hear: 45, cry: GRANITA.cry, eat: eatGranita },
   };
+  const vendorHead = vendor => () => ({ x: vendor.x, y: vendor.gy + 0.3, z: vendor.z });
+  const updateVendor = Object.fromEntries(Object.entries(KINDS).map(([kind, K]) => [kind, createVendorStopUpdater({
+    car, pin: K.pin, hear: K.hear, cry: K.cry, eat: K.eat, say, head: vendorHead, randomBetween, randomChoice,
+  })]));
   function updateVendors(dt) {
     const sp = speed();
     for (const v of vendors) {
-      v.cd = Math.max(0, v.cd - dt);
       v.seed += dt;
-      const d = Math.hypot(v.sx - car.x, v.sz - car.z);
       // coals breathe
       if (v.glow) v.glow.material.opacity = 0.75 + 0.2 * Math.sin(v.seed * 7) * Math.sin(v.seed * 2.3);
-      v.ring.u.uAlpha.value = v.cd > 0 ? 0.25 : 1;
-      const K = KINDS[v.kind];
-      v.marker.color = v.cd > 0 ? '#8a6a44' : K.pin;
-      if (v.cd <= 0 && d < 4.5 && sp < 2.2) K.eat(v);
-      // street cries when the lapa is close
-      v.shoutT -= dt;
-      if (v.shoutT <= 0 && d < K.hear) { v.shoutT = randomBetween(7, 13); say(randomChoice(K.cry), () => ({ x: v.x, y: v.gy + 0.3, z: v.z }), 0); }
+      updateVendor[v.kind](v, dt, sp);
     }
     coalPulse();
   }
@@ -724,7 +780,8 @@ function build(env) {
     const ev = S.ev; if (!ev || ev.failT > 0) return;
     ev.failT = 3.6; leash.t = LEASH_T; leash.out = false; hud.leash(false); aim.on = false; S.phase = 'done';
     hud.result(T('Finiu a missioni', 'Mission over'), [[T("Ma runni stai iennu? Cos’inutili!", 'Where are you going? You useless thing!')]], 3.2);
-    say(randomChoice(LEASH_LINES), driverPos, 0.2); raves.leashed(); horns.leashed(); dumps.leashed();   // a friend riding along (src/event-rave.js) gets out
+    say(randomChoice(LEASH_LINES), driverPos, 0.2);
+    ev.controller.leashed?.();
   }
   const LEASH_LINES = [['Unni stai iennu?! Era ri dda banna!', 'Where are you going?! It was somewhere else!'], ['Vabbè, lassamu piaiddiri. Un mi puazzu firari i nuddu.', 'Fine, I give up. You cannot count on anyone.']];
   function updateLeash(dt) {
@@ -740,15 +797,20 @@ function build(env) {
 
   // ------------------------------------------------------------------------------------ test links: ?event=kind:id
   const wantEv = params.get('event');
-  let evSlot = null, evPlaced = false;
+  let evSlot = null, evPlaced = false, placement = null;
   async function placeAtEvent(slot) {
     const th = Math.atan2(slot.dx, slot.dz);
-    await new Promise(res => { const t = setTimeout(res, 15000); if (env.world) env.world.teleport(slot.x, slot.z, () => { clearTimeout(t); res(); }); else res(); });
+    const request = requestMissionWorldPosition(env.world, slot.x, slot.z, 15000);
+    placement = request;
+    if (!await request.ready || placement !== request) return;
+    placement = null;
     vehicle.teleport(slot.x - slot.dz * slot.w * 0.18, slot.z + slot.dx * slot.w * 0.18, th);
+    slot.testReady = S.t + 2.5;
   }
 
   // ------------------------------------------------------------------------------------ main update
   function update(dt) {
+    if (disposed) return;
     if (!jobsReady) preloadJobs();
     dt = clamp(dt, 0, 0.1);
     S.t += dt; hudUsed = false; aim.on = false;
@@ -758,7 +820,7 @@ function build(env) {
       if (evSlot) {
         evPlaced = true;
         if (JOBS.has(evSlot.kind)) { director.cancel(); X.offer = evSlot; }
-        placeAtEvent(evSlot).then(() => { evSlot.testReady = S.t + 2.5; });
+        placeAtEvent(evSlot);
       } else if (jobsLoaded) {
         evPlaced = true;
         console.warn('[missions] ?event=', wantEv, 'is not an event; ids:', slots.map(s => s.id).join(' '));
@@ -768,16 +830,17 @@ function build(env) {
     night.update(dt, !S.ev);
     const idle = !S.ev;
     const accepted = calls.update(dt, idle), raceGo = races.update(dt, idle), pubGo = pubs.update(dt, idle);
-    director.update(dt, idle); for (const k in X.kinds) X.kinds[k].tick?.(dt, idle);
+    director.update(dt, idle); for (const controller of ambientJobs) controller.tick(dt, idle);
     if (idle) {
       if (evSlot && evSlot.testReady && S.t > evSlot.testReady && params.has('auto') && (evSlot.kind === 'race' || evSlot.kind === 'pub' || evSlot.callers.length)) { const s = evSlot; evSlot = null; startEvent(s); }
       else if (accepted) startEvent(accepted);
       else if (raceGo) startEvent(raceGo);
       else if (pubGo) startEvent(pubGo);
-    } else if (S.ev.failT > 0) { if ((S.ev.failT -= dt) <= 0) endEvent(false, S.ev.slot.kind === 'race'); }
-    else {
-      for (const controller of eventControllers) controller.update(dt);
-      for (const k in X.kinds) X.kinds[k].update?.(dt);
+    } else if (S.ev?.failT > 0) { if ((S.ev.failT -= dt) <= 0) endEvent(false, S.ev.slot.kind === 'race'); }
+    else if (S.ev) {
+      // Horn effects also advance outside their own controller's active phase.
+      if (S.ev.controller !== horns) horns.update(dt);
+      S.ev.controller.update?.(dt);
       updateLeash(dt);
     }
     updateTalk(dt);
@@ -790,18 +853,41 @@ function build(env) {
   function setMode() { /* no modes any more: kept so older callers keep working */ }
   // stop(): end whatever runs (the shell calls it when leaving the game or changing the start point)
   function stop() {
-    if (S.ev) endEvent(false, true);
-    else { races.stop(); }
-    director.cancel(); calls.clear(); guide.off(); aim.on = false; hud.clear(); talkQ.length = 0;
+    runMissionCleanup([
+      () => { placement?.cancel(); placement = null; },
+      () => S.ev ? endEvent(false, true) : races.stop(),
+      director.cancel,
+      calls.clear,
+      () => guide.off(),
+      () => { aim.on = false; },
+      () => hud.clear(),
+      () => { talkQ.length = 0; },
+    ]);
   }
 
-  const night = createNightLife({ env, say, groundAt, findSpot, isNight, driverPos, charHead });
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    runMissionCleanup([
+      stop,
+      () => lifetime.abort(),
+      ...Object.keys(jobModules).map(kind => () => X.kinds[kind]?.dispose?.()),
+      () => races.dispose(),
+      () => director.dispose(),
+      () => runMissionCleanup(Array.from(beacons, beacon => () => beacon.dispose())),
+      () => { for (const marker of ownedMarkers) dropMarker(marker); },
+      () => { ambientJobs.length = 0; },
+      () => { if (window.__missions?.X === X) delete window.__missions; },
+    ]);
+  }
+
+  const night = createNightLife({ env, signal, say, groundAt, findSpot, isNight, driverPos, charHead });
   // Ganci, the shrines of Santa Rosalia and the night cornetto kiosks (src/friend-stops.js); they share the drawing helpers and the nitro treat of the vendors above
-  const friend = createFriendStops({ env, scene, car, game, pedestrians, walls2d, groundAt, hud, toast, burst, T, say, isNight, busy: () => !!S.ev, speed, driverPos, makeBeacon, addMarker, dropMarker, buildKiosk, nitroTreat, std, glowTex, vendorArt });
+  const friend = createFriendStops({ env, signal, scene, car, game, pedestrians, walls2d, groundAt, hud, toast, burst, T, say, isNight, busy: () => !!S.ev, speed, driverPos, makeBeacon, addMarker, dropMarker, buildKiosk, nitroTreat, std, glowTex, vendorArt });
   const wanderer = createWanderer({ env, car, pedestrians, params, scene });   // the Sicilian Wanderer, a likeness cameo standing in the Vucciria (src/wanderer.js)
   X.wanderer = wanderer;   // src/job-wanderer.js
   if (params.has('debug') || params.has('event') || params.has('pedalo') || params.has('works')) preloadJobs();
-  const api = { mode: 'free', setMode, update, stop, events, progress, busy: () => !!S.ev, state: S, pubs, rave, status, describe, ready, stand, arrive, preloadJobs };   // pubs and rave: src/drunk.js reads their doors and the stage
+  const api = { mode: 'free', setMode, update, stop, dispose, events, progress, busy: () => !!S.ev, state: S, pubs, rave, status, describe, ready, stand, arrive, preloadJobs };   // pubs and rave: src/drunk.js reads their doors and the stage
   if (params.has('debug')) window.__missions = { wanderer, S, slots, prog, polls, api, night, friend, vendors, calls, fares, food, races, pubs, secrets, X, director, rave, raves, horns, dump, dumps, pennas };
   return api;
 }

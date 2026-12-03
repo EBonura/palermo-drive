@@ -53,6 +53,20 @@ export class SegmentBuckets {
         a.push(seg); keys?.add(k);
       }
   }
+  removeSegments(segments, keys) {
+    for (const key of keys) {
+      const bucket = this.m.get(key);
+      if (!bucket) continue;
+      for (const segment of segments) {
+        let index;
+        while ((index = bucket.indexOf(segment)) >= 0) {
+          bucket[index] = bucket[bucket.length - 1];
+          bucket.pop();
+        }
+      }
+      if (!bucket.length) this.m.delete(key);
+    }
+  }
   query(x0, z0, x1, z1, fn) {
     const c = this.cell;
     for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)

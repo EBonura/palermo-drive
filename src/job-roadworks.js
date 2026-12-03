@@ -251,14 +251,7 @@ export default function setup(X) {
   }
 
   // ------------------------------------------------------------------------------------ the walls across the street
-  const addWall = seg => walls2d.addSeg(seg, seg[0], seg[1], seg[2], seg[3]);
-  function removeWall(seg) {   // splice the segment out of the cells addSeg put it in
-    const c = walls2d.cell, x0 = Math.min(seg[0], seg[2]), x1 = Math.max(seg[0], seg[2]), z0 = Math.min(seg[1], seg[3]), z1 = Math.max(seg[1], seg[3]);
-    for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++) for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) {
-      const k = walls2d.key(ix, iz), a = walls2d.m.get(k); if (!a) continue;
-      const p = a.indexOf(seg); if (p >= 0) { a[p] = a[a.length - 1]; a.pop(); } if (!a.length) walls2d.m.delete(k);
-    }
-  }
+  const addWall = (seg, keys) => walls2d.addSeg(seg, seg[0], seg[1], seg[2], seg[3], keys);
   // the nearest long wall along a ray from (x, z) in the unit direction (ax, az): distance, or max + 1 when there is none. Fences (seg.fn) and the walls of other levels are not walls here.
   let rx0 = 0, rz0 = 0, rax = 0, raz = 0, rbest = 0;
   const rayCb = s => {
@@ -281,11 +274,17 @@ export default function setup(X) {
 
   // ------------------------------------------------------------------------------------ the road graph: close an edge, open it again
   let aliveRef = G.alive, aliveChanged = 0;
+  const edgeClosures = new Map();
+  let disposed = false;
   function closeEdges(site, e) {
     site.edges = []; site.saved = [];
     for (const q of [e, e.rev >= 0 ? EDGES[e.rev] : null]) {
-      if (!q || q.dead) continue;
-      site.edges.push(q); site.saved.push({ ped: q.ped, transit: q.transit, alive: [G.alive[0][q.id], G.alive[1][q.id], G.alive[2][q.id], G.alive[3][q.id]], ea: q.alive });
+      if (!q || q.dead || site.edges.includes(q)) continue;
+      let saved = edgeClosures.get(q);
+      if (saved) { saved.owners++; site.edges.push(q); site.saved.push(saved); continue; }
+      saved = { ped: q.ped, transit: q.transit, alive: [G.alive[0][q.id], G.alive[1][q.id], G.alive[2][q.id], G.alive[3][q.id]], ea: q.alive, aliveAt: aliveChanged, owners: 1 };
+      edgeClosures.set(q, saved);
+      site.edges.push(q); site.saved.push(saved);
       q.ped = true; q.transit = false;
       for (const v of q.veh) v.hide = true;
     }
@@ -299,11 +298,14 @@ export default function setup(X) {
   function openEdges(site) {
     let redo = false;
     site.edges.forEach((q, i) => {
+      const sv = site.saved[i];
+      if (--sv.owners > 0) return;
+      edgeClosures.delete(q);
       if (q.dead || EDGES[q.id] !== q) return;
-      const sv = site.saved[i]; q.ped = sv.ped; q.transit = sv.transit;
-      if (aliveChanged !== site.aliveAt) redo = true; else { for (let k = 0; k < 4; k++) if (q.id < G.alive[k].length) G.alive[k][q.id] = sv.alive[k]; q.alive = sv.ea; }
+      q.ped = sv.ped; q.transit = sv.transit;
+      if (aliveChanged !== sv.aliveAt) redo = true; else { for (let k = 0; k < 4; k++) if (q.id < G.alive[k].length) G.alive[k][q.id] = sv.alive[k]; q.alive = sv.ea; }
     });
-    site.edges = [];
+    site.edges.length = site.saved.length = 0;
     if (redo) G.recomputeAlive();   // the judgement was made again while the street was shut: do it once more now that it is open
   }
 
@@ -313,11 +315,11 @@ export default function setup(X) {
   function openSite(o) {   // o: { cx, cz, ax, az, vx, vz, hw, lines, edge (or null), auto, seconds, workers }
     const slot = takeSlot(); if (!slot) return null;
     drawAtlas();
-    const site = { ...o, slot, edges: [], saved: [], walls: [], ids: [], fine: false, seed: (Math.random() * 1e9) | 0, ac: 0, tw: 0, tl: 3, farT: 0, slowT: 0, t0: now(), until: o.seconds > 0 ? now() + o.seconds : 0, aliveAt: aliveChanged, gone: false };
+    const site = { ...o, slot, edges: [], saved: [], walls: [], wallKeys: new Set(), ids: [], fine: false, seed: (Math.random() * 1e9) | 0, ac: 0, tw: 0, tl: 3, farT: 0, slowT: 0, t0: now(), until: o.seconds > 0 ? now() + o.seconds : 0, gone: false };
     sites.push(site);
     for (let li = 0; li < 2; li++) {   // the walls, from wall to wall and a little into them
       const sd = li ? 1 : -1, ln = site.lines[li], v = sd * VOFF, seg = [wx2(site, ln.aMin - 0.5, v), wz2(site, ln.aMin - 0.5, v), wx2(site, ln.aMax + 0.5, v), wz2(site, ln.aMax + 0.5, v)];
-      addWall(seg); site.walls.push(seg);
+      addWall(seg, site.wallKeys); site.walls.push(seg);
     }
     if (o.edge) closeEdges(site, o.edge);
     write(site);
@@ -328,7 +330,7 @@ export default function setup(X) {
   const wx2 = (s, a, v) => s.cx + s.ax * a + s.vx * v, wz2 = (s, a, v) => s.cz + s.az * a + s.vz * v;
   function closeSite(site) {
     if (site.gone) return; site.gone = true;
-    for (const w of site.walls) removeWall(w); site.walls.length = 0;
+    walls2d.removeSegments(new Set(site.walls), site.wallKeys); site.walls.length = 0; site.wallKeys.clear();
     openEdges(site);
     for (const id of site.ids) pedestrians.remove?.(id); site.ids.length = 0;
     release(site.slot);
@@ -435,6 +437,7 @@ export default function setup(X) {
 
   // ------------------------------------------------------------------------------------ the helper for other modules
   function close(x, z, o) {
+    if (disposed) return null;
     if (!G.tileLoaded(x, z)) return null;
     const sn = X.snapRoad(x, z); if (!sn || sn.d > 25) return null;
     let vx = sn.dx, vz = sn.dz; if (o.dx || o.dz) { const l = Math.hypot(o.dx, o.dz) || 1; vx = o.dx / l; vz = o.dz / l; }
@@ -450,6 +453,7 @@ export default function setup(X) {
 
   // ------------------------------------------------------------------------------------ every frame
   function tick(dt) {
+    if (disposed) return;
     const t = now();
     if (G.alive !== aliveRef) { aliveChanged++; zeroAlive(); }
     if (sites.length) {
@@ -463,15 +467,42 @@ export default function setup(X) {
         s.farT = d > FAR_OUT ? s.farT + 0.5 : 0;
         if ((s.auto && s.farT >= FAR_T) || (s.until && t >= s.until)) { closeSite(s); continue; }
         for (let k2 = 0; k2 < s.edges.length; k2++) if (s.edges[k2].dead || EDGES[s.edges[k2].id] !== s.edges[k2]) {   // its tile was dropped and came back: the street is a new edge
-          if (G.tileLoaded(s.cx, s.cz) && G.edgeFor(s.cx, s.cz, s.vx, s.vz, 8, EF)) { s.edges.length = s.saved.length = 0; closeEdges(s, EF.e); s.aliveAt = aliveChanged; }
+          if (G.tileLoaded(s.cx, s.cz) && G.edgeFor(s.cx, s.cz, s.vx, s.vz, 8, EF)) { openEdges(s); closeEdges(s, EF.e); }
           break;
         }
       }
     }
     step(t);
   }
-  X.kinds.roadworks = { tick };
-  api = { close, sites, pool, state: S };
-  X.roadworks = { closeRoadAt, sites, state: S };
-  if (dbg) window.__works = { sites, pool, S, G, close, soon: () => { nextAt = 0; }, drop: i => closeSite(sites[i]) };
+  function stop() {
+    if (disposed) return false;
+    if (G.alive !== aliveRef) { aliveChanged++; aliveRef = G.alive; }
+    for (const site of [...sites]) closeSite(site);
+    S.mode = 'wait'; S.at = 0; S.i = 0; S.tries = 0; S.auto = 0; S.firstDone = false;
+    nextAt = now() + randomBetween(FIRST[0], FIRST[1]);
+    return true;
+  }
+  const debugApi = { sites, pool, S, G, close, soon: () => { if (!disposed) nextAt = 0; }, drop: i => { if (!disposed) closeSite(sites[i]); } };
+  const controller = { tick, stop, dispose };
+  const instanceCloseRoadAt = (x, z, options) => close(x, z, options || {});
+  const publicApi = { closeRoadAt: instanceCloseRoadAt, close, sites, pool, state: S, stop, dispose };
+  function dispose() {
+    if (disposed) return false;
+    stop();
+    disposed = true;
+    for (const slot of pool) {
+      scene.remove(slot.mesh, slot.lampMesh);
+      slot.mesh.geometry.dispose(); slot.lampMesh.geometry.dispose();
+    }
+    pool.length = 0;
+    solidMat.dispose(); lampMat.dispose(); atlas.dispose(); colCache.clear();
+    if (api === publicApi) api = null;
+    if (X.roadworks === publicApi) delete X.roadworks;
+    if (dbg && window.__works === debugApi) delete window.__works;
+    return true;
+  }
+  X.kinds.roadworks = controller;
+  api = publicApi;
+  X.roadworks = publicApi;
+  if (dbg) window.__works = debugApi;
 }

@@ -156,7 +156,7 @@ const propsApi = buildProps(ctx) || {};
 
 // ---------- spatial grids ----------
 class Grid extends SegmentBuckets {
-  addSeg(seg, x0, z0, x1, z1) { this.insertSegment(seg, x0, z0, x1, z1); }
+  addSeg(seg, x0, z0, x1, z1, keys) { this.insertSegment(seg, x0, z0, x1, z1, keys); }
   query(x0, z0, x1, z1, fn) {
     if (this.ext) this.ext.query(x0, z0, x1, z1, fn); // world: per-tile segments (src/world.js)
     super.query(x0, z0, x1, z1, fn);
@@ -969,6 +969,7 @@ if (['spot', 'campos', 'debug', 'play', 'bench'].some(k => params.has(k))) game.
 // Both get the world, the player and the shell state. update(dt) runs every frame (missions only while
 // playing); they draw their own DOM and push minimap markers into mapMarkers.
 const missions = createMissions({ ...worldEnv, game, vehicle, pedestrians, traffic, mapMarkers, mapRoute, placeAt, proj });
+addEventListener('pagehide', event => { if (!event.persisted) missions.dispose(); });
 // Multiplayer goes through one relay (src/online/online.js, docs/ONLINE.md), and nothing connects until the player says yes on its name card. ?p2p=off leaves it out: the game then has no multiplayer UI at all.
 let net = {};
 const onlineEnabled = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off';

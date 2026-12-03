@@ -6,6 +6,140 @@ import MISSION_OBJECTIVE_SCHEMA from '../assets/gameplay/mission-objectives.json
 
 export { MISSION_OBJECTIVE_SCHEMA };
 
+export function runMissionCleanup(actions) {
+  const errors = [];
+  for (const action of actions) {
+    try { action(); } catch (error) { errors.push(error); }
+  }
+  if (errors.length === 1) throw errors[0];
+  if (errors.length) throw new AggregateError(errors, 'Mission cleanup failed');
+}
+
+export function createMissionObjectives(profileId, overrides = []) {
+  const profile = MISSION_OBJECTIVE_SCHEMA.missionProfiles?.[profileId];
+  if (!profile) throw new Error(`Unknown mission objective profile: "${profileId}"`);
+  if (!Array.isArray(overrides)) throw new TypeError('Mission objective overrides must be an array');
+  return profile.map((objective, index) => ({ ...objective, ...overrides[index] }));
+}
+
+// Only use for trees whose geometries and materials are owned by the caller.
+export function disposeOwnedMeshTree(root) {
+  const resources = new Set();
+  root.traverse(({ geometry, material }) => {
+    if (geometry) resources.add(geometry);
+    if (Array.isArray(material)) {
+      for (const entry of material) if (entry) resources.add(entry);
+    } else if (material) resources.add(material);
+  });
+  for (const resource of resources) resource.dispose();
+}
+
+// Transfer the actor list to the activity so the call system cannot despawn it.
+export function takeMissionCallers(slot) {
+  const callers = slot.callers;
+  slot.callers = [];
+  return callers;
+}
+
+export function setMissionPhase(X, state, phase, publishedPhase = phase) {
+  state.phase = phase;
+  X.setPhase(publishedPhase);
+}
+
+export function beginMissionResult(X, state, duration, phase = 'done', publishedPhase = phase) {
+  state.resultLeft = duration;
+  setMissionPhase(X, state, phase, publishedPhase);
+}
+
+export function requestMissionWorldPosition(world, x, z, timeoutMs = 9000) {
+  if (!world) return { ready: Promise.resolve(true), cancel() {} };
+  let settled = false;
+  let timer;
+  let cancelStreaming;
+  let resolveReady;
+  const ready = new Promise(resolve => { resolveReady = resolve; });
+  const finish = loaded => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    cancelStreaming?.();
+    resolveReady(loaded);
+  };
+  timer = setTimeout(() => finish(true), timeoutMs);
+  cancelStreaming = world.teleport(x, z, () => finish(true));
+  if (settled) cancelStreaming?.();
+  return { ready, cancel: () => finish(false) };
+}
+
+export function updateMissionResult(X, state, dt, ok, onExpiry = X.endEvent) {
+  if (state.resultLeft <= 0) return true;
+  state.resultLeft -= dt;
+  if (state.resultLeft > 0) return false;
+  onExpiry(ok);
+  return true;
+}
+
+// Move one passenger to the nearest side of the vehicle. Callers decide what
+// happens when the passenger reaches the door or the vehicle drives away.
+export function approachMissionVehicle(pedestrians, car, actor, info, dt, timerKey = 'next') {
+  const sn = Math.sin(car.th), cs = Math.cos(car.th);
+  const side = ((info.x - car.x) * cs - (info.z - car.z) * sn) >= 0 ? 1 : -1;
+  const x = car.x - sn + cs * side, z = car.z - cs - sn * side;
+  actor[timerKey] = (timerKey === 'nx' ? (actor[timerKey] || 0) : actor[timerKey]) - dt;
+  if (actor[timerKey] <= 0) { pedestrians.walkTo(actor.id, x, z, 2.8); actor[timerKey] = 0.25; }
+  return Math.hypot(info.x - x, info.z - z) < 0.6;
+}
+
+export function createPassengerBoarding({ car, pedestrians, speed, seatFn, endEvent }, onBoard) {
+  return (ride, dt, depart) => {
+    const velocity = speed();
+    for (const passenger of ride.chars) {
+      if (passenger.seated) continue;
+      const info = pedestrians.info(passenger.id);
+      if (!info || !approachMissionVehicle(pedestrians, car, passenger, info, dt)) continue;
+      passenger.seated = true;
+      pedestrians.attachTo(passenger.id, seatFn(passenger.slot), { seated: true, blend: 0.4 });
+      onBoard?.(passenger);
+    }
+    if (ride.chars.length && ride.chars.every(passenger => passenger.seated)) {
+      ride.doorT += dt;
+      if (ride.doorT > 0.3) depart();
+    } else if (velocity > 3.5 && Math.hypot(car.x - ride.slot.x, car.z - ride.slot.z) > 12) {
+      const boarded = retainBoardedPassengers(pedestrians, ride.chars);
+      if (!boarded) { endEvent(false, true); return false; }
+      ride.chars = boarded;
+      depart();
+    }
+    return true;
+  };
+}
+
+export function retainBoardedPassengers(pedestrians, passengers) {
+  if (!passengers.some(passenger => passenger.seated)) return null;
+  for (const passenger of passengers) if (!passenger.seated) pedestrians.remove(passenger.id);
+  return passengers.filter(passenger => passenger.seated);
+}
+
+export function releaseMissionPassengers(pedestrians, passengers, car, destination, ok) {
+  const dx = destination.vx - destination.x, dz = destination.vz - destination.z;
+  const distance = Math.hypot(dx, dz) || 1, step = ok ? Math.min(distance, 7) : 9;
+  passengers.forEach((passenger, i) => {
+    pedestrians.detach(passenger.id); passenger.seated = false;
+    const x = ok ? destination.x + dx / distance * step + i * 0.8 : car.x + Math.sin(car.th + 1.2 + i) * 9;
+    const z = ok ? destination.z + dz / distance * step : car.z + Math.cos(car.th + 1.2 + i) * 9;
+    pedestrians.walkTo(passenger.id, x, z, ok ? 2.2 : 3.2);
+  });
+}
+
+// Activities own subscriptions and may start or stop more than once.
+export function createMissionSubscription(subscribe, listener) {
+  let unsubscribe = null;
+  return {
+    start() { this.stop(); unsubscribe = subscribe?.(listener) || null; },
+    stop() { const release = unsubscribe; unsubscribe = null; release?.(); },
+  };
+}
+
 const VALID_STATES = new Set(MISSION_OBJECTIVE_SCHEMA.states);
 const RUNNING_STATES = new Set(['starting', 'active', 'paused']);
 const DISTANCE_OBJECTIVES = new Set(['reach-location', 'deliver-item', 'return-to-start', 'timed-objective']);
@@ -65,6 +199,7 @@ function normalizeObjective(raw, index) {
       : defaults.distanceThreshold,
     timed: typeof raw.timed === 'boolean' ? raw.timed : (defaults.timed || timeLimit !== null),
     timeLimit,
+    completeOnTimeout: raw.completeOnTimeout === true,
     target: clonePoint(raw.target),
     requiredCount,
     itemId: raw.itemId ?? null,
@@ -113,6 +248,7 @@ function snapshotObjective(obj) {
     distanceThreshold: obj.distanceThreshold,
     timed: obj.timed,
     timeLimit: obj.timeLimit,
+    completeOnTimeout: obj.completeOnTimeout,
     remainingTime: obj.remainingTime,
     target: clonePoint(obj.target),
     requiredCount: obj.requiredCount,
@@ -145,11 +281,15 @@ function snapshotMission(mission) {
   };
 }
 
-export function createMissionEngine({ wallet, onTransition, onObjectiveComplete, onOutcome } = {}) {
+export function createMissionEngine(options) {
+  return createMissionRuntime(options);
+}
+
+function createMissionRuntime({ wallet, onTransition, onObjectiveComplete, onOutcome } = {}, onStateChange) {
   const registry = new Map();
   let state = 'available';
   let activeMission = null;
-  let lastRemainingTime = null;
+  let lastMission = null;
   let disposed = false;
   const isRunning = () => !disposed && activeMission && RUNNING_STATES.has(state);
 
@@ -160,6 +300,7 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete,
     const prevState = state;
     if (prevState === nextState) return;
     state = nextState;
+    onStateChange?.(nextState);
     if (typeof onTransition === 'function') {
       onTransition({ from: prevState, to: nextState, reason, mission: snapshotMission(missionForEvent) });
     }
@@ -194,8 +335,8 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete,
     return normalized;
   }
 
-  function endMission(mission, nextState, reason, remainingTime = mission.remainingTime) {
-    lastRemainingTime = remainingTime;
+  function endMission(mission, nextState, reason) {
+    lastMission = mission;
     activeMission = null;
     transition(nextState, reason, mission);
     return true;
@@ -211,28 +352,31 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete,
         wallet.add(payout);
       }
     }
+    if (activeMission !== mission) return true;
     return endMission(mission, 'completed', 'objectives-complete');
   }
 
   function completeCurrentObjective() {
     if (!activeMission || state !== 'active') return false;
-    const index = activeMission.currentObjectiveIndex;
-    const obj = activeMission.objectives[index];
+    const mission = activeMission;
+    const index = mission.currentObjectiveIndex;
+    const obj = mission.objectives[index];
     if (!obj || obj.completed) return false;
 
     obj.completed = true;
-    obj.completedAt = activeMission.elapsedTime;
+    obj.completedAt = mission.elapsedTime;
 
     if (typeof onObjectiveComplete === 'function') {
       onObjectiveComplete({
-        mission: snapshotMission(activeMission),
+        mission: snapshotMission(mission),
         objective: snapshotObjective(obj),
         index,
       });
     }
 
-    activeMission.currentObjectiveIndex += 1;
-    if (activeMission.currentObjectiveIndex >= activeMission.objectives.length) {
+    if (activeMission !== mission) return true;
+    mission.currentObjectiveIndex += 1;
+    if (mission.currentObjectiveIndex >= mission.objectives.length) {
       completeMission();
     }
     return true;
@@ -275,12 +419,13 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete,
     };
 
     activeMission = runtimeMission;
-    lastRemainingTime = runtimeMission.remainingTime;
+    lastMission = null;
 
     if (state !== 'available') {
       state = 'available';
     }
     transition('starting', 'start', runtimeMission);
+    if (activeMission !== runtimeMission || state !== 'starting' || disposed) return false;
     transition('active', 'started', runtimeMission);
     return true;
   }
@@ -298,7 +443,7 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete,
   }
 
   function cancel(reason = 'cancelled') {
-    return isRunning() ? endMission(activeMission, 'cancelled', reason, null) : false;
+    return isRunning() ? endMission(activeMission, 'cancelled', reason) : false;
   }
 
   function fail(reason = 'failed') {
@@ -312,6 +457,7 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete,
         wallet.add(-mission.penalty);
       }
     }
+    if (activeMission !== mission) return true;
     return endMission(mission, 'failed', reason);
   }
 
@@ -343,17 +489,16 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete,
     if (disposed || state !== 'active' || !activeMission) return state;
 
     const stepDt = Number.isFinite(dt) && dt > 0 ? dt : 0;
-    const pos = extractPosition(context);
-
-    if (!activeMission.startOrigin && pos) {
-      activeMission.startOrigin = clonePoint(pos);
+    let position;
+    if (!activeMission.startOrigin) {
+      position = extractPosition(context);
+      if (position) activeMission.startOrigin = clonePoint(position);
     }
 
     activeMission.elapsedTime += stepDt;
 
     if (activeMission.remainingTime !== null) {
       activeMission.remainingTime = Math.max(0, activeMission.remainingTime - stepDt);
-      lastRemainingTime = activeMission.remainingTime;
       if (activeMission.remainingTime <= 0) {
         fail('timeout');
         return state;
@@ -369,6 +514,10 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete,
     if (obj.remainingTime !== null) {
       obj.remainingTime = Math.max(0, obj.remainingTime - stepDt);
       if (obj.remainingTime <= 0) {
+        if (obj.completeOnTimeout) {
+          completeCurrentObjective();
+          return state;
+        }
         fail('objective-timeout');
         return state;
       }
@@ -379,9 +528,12 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete,
       if (obj.type === 'timed-objective' && context?.completed === true) {
         obj.progress = obj.requiredCount;
         completeCurrentObjective();
-      } else if (pos && target && distanceXZ(pos, target) <= obj.distanceThreshold) {
-        obj.progress = 1;
-        completeCurrentObjective();
+      } else if (target) {
+        position ??= extractPosition(context);
+        if (position && distanceXZ(position, target) <= obj.distanceThreshold) {
+          obj.progress = 1;
+          completeCurrentObjective();
+        }
       }
     } else if (obj.type === 'collect-item') {
       if (Number.isFinite(context?.collectedCount)) {
@@ -411,10 +563,19 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete,
     return isRunning() ? snapshotMission(activeMission) : null;
   }
 
+  function getObjectiveProgress(id) {
+    const mission = activeMission || lastMission;
+    return mission?.objectives.find(objective => objective.id === id)?.progress ?? 0;
+  }
+
   function getRemainingTime() {
     if (disposed) return null;
     if (activeMission) return activeMission.remainingTime;
-    return lastRemainingTime;
+    return state === 'cancelled' ? null : lastMission?.remainingTime ?? null;
+  }
+
+  function getObjectiveRemainingTime() {
+    return activeMission?.objectives[activeMission.currentObjectiveIndex]?.remainingTime ?? null;
   }
 
   function dispose() {
@@ -422,7 +583,7 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete,
     if (isRunning()) cancel('disposed');
     registry.clear();
     activeMission = null;
-    lastRemainingTime = null;
+    lastMission = null;
     disposed = true;
   }
 
@@ -437,51 +598,154 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete,
     recordEvent,
     getState,
     getActiveMission,
+    getObjectiveProgress,
     getRemainingTime,
+    getObjectiveRemainingTime,
     dispose,
   };
 }
 
-// Instant jobs share engine timing and keep their own objectives and HUD content.
-export function createTimedJob(X, id, { advance, render, result, afterResult }) {
-  const { car } = X;
-  let run = null;
-  const engine = createMissionEngine({
-    wallet: { add: amount => X.addFare(amount) },
-    onTransition({ to, reason }) {
-      if (run?.phase !== 'run' || (to !== 'completed' && to !== 'failed')) return;
-      const ok = to === 'completed', hold = ok ? 4.2 : 3.4;
-      run.phase = 'done'; run.t = 0; run.ok = ok; run.hold = hold; run.reason = reason;
-      X.setPhase('done');
-      result(run, ok, reason, hold);
+export function createMissionCollection(mission = createMissionEngine()) {
+  const itemId = 'pickup';
+  return {
+    start(id, timeLimit, requiredCount) {
+      mission.registerMission({ id, timeLimit, objectives: [
+        { id: itemId, type: 'collect-item', itemId, requiredCount },
+      ] });
+      mission.start(id);
     },
+    pickup() { mission.recordEvent('collect', { itemId }); },
+    count() { return mission.getObjectiveProgress(itemId); },
+    update(run, dt) {
+      // Pickups are processed first, so the final pickup wins on the deadline frame.
+      if (mission.getState() === 'completed') {
+        run.left = Math.max(0, (mission.getRemainingTime() ?? run.left) - dt);
+        return true;
+      }
+      const state = mission.step(dt);
+      run.left = mission.getRemainingTime() ?? run.left;
+      return state === 'failed';
+    },
+    stop() { mission.cancel('stopped'); },
+  };
+}
+
+export function startMissionRoute(mission, { id, titleIt, titleEn, arrival, timeLimit, action }) {
+  const objectives = [{ id: arrival, type: 'complete-interaction', interactionId: arrival, timeLimit }];
+  if (action) objectives.push({ id: action, type: 'complete-interaction', interactionId: action });
+  mission.registerMission({ id, titleIt, titleEn, objectives });
+  mission.start(id);
+}
+
+// Route encounters allow arrival on the deadline frame, then run an untimed action.
+export function createRouteEncounter({ id, titleIt, titleEn, arrival = 'arrival', action, onArrival, onOutcome }) {
+  const mission = createMissionEngine({
+    onObjectiveComplete: ({ index }) => { if (index === 0) onArrival?.(); },
+    onOutcome: ({ ok }) => onOutcome(ok),
+  });
+  return {
+    start(timeLimit, destination) {
+      startMissionRoute(mission, { id, titleIt: destination ?? titleIt, titleEn: destination ?? titleEn, arrival, timeLimit, action });
+    },
+    remainingAfter(dt) { return Math.max(0, (mission.getObjectiveRemainingTime() ?? 0) - dt); },
+    arrive() { mission.recordEvent('interact', { interactionId: arrival }); },
+    step(dt) {
+      mission.step(dt);
+      return mission.getObjectiveRemainingTime() ?? 0;
+    },
+    complete() { mission.recordEvent('interact', { interactionId: action }); },
+    fail: mission.fail,
+    stop() { mission.cancel('stopped'); },
+  };
+}
+
+// Own one mission engine run and its temporary event subscriptions. Both short timed jobs and
+// multi-stage jobs use this lifecycle so cancellation always detaches listeners before cleanup.
+export function createMissionSession({ wallet, onObjectiveComplete, onOutcome, events = {} } = {}) {
+  let data = null, listening = false;
+  const subscriptions = Object.entries(events).map(([type, handler]) => [type, event => {
+    if (data) handler(data, event, engine);
+  }]);
+  const listen = () => {
+    if (listening) return;
+    listening = true;
+    for (const [type, handler] of subscriptions) addEventListener(type, handler);
+  };
+  const unlisten = () => {
+    if (!listening) return;
+    listening = false;
+    for (const [type, handler] of subscriptions) removeEventListener(type, handler);
+  };
+  const engine = createMissionRuntime({
+    wallet,
+    onObjectiveComplete,
+    onOutcome(event) {
+      onOutcome?.({ ...event, data });
+    },
+  }, state => {
+    if (state === 'cancelled') data = null;
+    if (state === 'cancelled' || state === 'completed' || state === 'failed') unlisten();
   });
   return {
     engine,
-    get active() { return run?.phase === 'run' ? run : null; },
-    start(data, { titleIt, titleEn, objective }) {
-      run = data; run.phase = 'run'; run.t = 0;
-      engine.registerMission({
+    get data() { return data; },
+    start(nextData, definition) {
+      if (engine.getState() === 'active' || engine.getState() === 'paused' || engine.getState() === 'starting') engine.cancel('replaced');
+      data = nextData;
+      engine.registerMission(definition);
+      const started = engine.start(definition.id);
+      if (started && engine.getState() === 'active') listen();
+      return started;
+    },
+    stop(reason = 'stopped') {
+      unlisten();
+      engine.cancel(reason);
+      data = null;
+    },
+  };
+}
+
+// Instant jobs share engine timing and keep their own objectives and HUD content.
+export function createTimedJob(X, id, { advance, render, result, afterResult, events = {} }) {
+  const { car } = X;
+  const context = { position: { x: 0, z: 0 } };
+  const session = createMissionSession({
+    wallet: { add: amount => X.addFare(amount) },
+    events,
+    onOutcome({ ok, reason, data: run }) {
+      if (run?.phase !== 'run') return;
+      const hold = ok ? 4.2 : 3.4;
+      run.ok = ok; run.reason = reason;
+      beginMissionResult(X, run, hold);
+      result(run, ok, reason, hold);
+    },
+  });
+  const engine = session.engine;
+  return {
+    engine,
+    get active() { return session.data?.phase === 'run' ? session.data : null; },
+    start(run, { titleIt, titleEn, objective }) {
+      run.phase = 'run';
+      if (session.start(run, {
         id, titleIt, titleEn, timeLimit: run.secs, reward: run.pay,
         startPosition: { x: car.x, z: car.z }, objectives: [objective],
-      });
-      engine.start(id);
-      X.setPhase('run');
+      })) X.setPhase('run');
     },
     update(dt) {
+      const run = session.data;
       if (!run) return;
-      run.t += dt;
       if (run.phase === 'run') {
         if (advance?.(run, dt) === false) return;
-        engine.step(dt, { position: { x: car.x, z: car.z } });
-        if (run?.phase === 'run') render(run, engine.getRemainingTime() ?? Math.max(0, run.secs - run.t));
-      } else if (run.t >= run.hold) {
-        const { ok, reason } = run;
-        run = null;
+        context.position.x = car.x;
+        context.position.z = car.z;
+        engine.step(dt, context);
+        if (session.data === run && run.phase === 'run') render(run, engine.getRemainingTime());
+      } else updateMissionResult(X, run, dt, run.ok, ok => {
+        session.stop();
         X.endEvent(ok);
-        afterResult?.(reason);
-      }
+        afterResult?.(run.reason);
+      });
     },
-    stop() { engine.cancel('stopped'); run = null; },
+    stop: session.stop,
   };
 }

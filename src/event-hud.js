@@ -13,7 +13,7 @@ import { createElement, setText, setStyle } from './ui/components.js';
 
 
 
-export function createEventHud({ camera, car, groundY }) {
+export function createEventHud({ camera, car, groundY, signal }) {
   const mk = (cls, html, parent = document.body, tag = 'div') => { const e = createElement(tag, cls); if (html != null) e.innerHTML = html; parent.appendChild(e); return e; };
   const root = mk('', `<div class="ev-card"><div class="ev-r1"><span class="ev-lab"></span><span class="ev-time"></span></div><div class="ev-title"></div><div class="ev-sub"></div><div class="ev-bar off"><i></i></div></div>
     <div class="ev-ledger"></div>`, zone('obj'));
@@ -72,7 +72,16 @@ export function createEventHud({ camera, car, groundY }) {
   }
   function nextLine() { const m = lineQ.shift(); if (m) showLine(m.text, m.sub, m.neg, m.ms); else { live = null; toast.remove(); } }
 
-  addEventListener('pd-toast', e => { const d = e.detail || {}; api.toast(d.text, d.sub, d.neg, d.ms); });   // other modules (src/danger.js) show a toast without owning the HUD
+  addEventListener('pd-toast', e => { const d = e.detail || {}; api.toast(d.text, d.sub, d.neg, d.ms); }, { signal });   // other modules (src/danger.js) show a toast without owning the HUD
+
+  const burstTimers = new Set();
+  signal?.addEventListener('abort', () => {
+    clearTimeout(lineTimer);
+    lineQ.length = 0;
+    for (const timer of burstTimers) clearTimeout(timer);
+    burstTimers.clear();
+    for (const node of [root, edge, toasts, result, conf, flash, count, leashEl]) node.remove();
+  }, { once: true });
 
   const api = {
     // text is written only when it changed (called a few times per second at most)
@@ -131,12 +140,18 @@ export function createEventHud({ camera, car, groundY }) {
     burst() {
       sfx('win');
       const cols = ['#e8559a', '#f5a9c9', '#ffd24a', '#fff4e0', '#6bbf59', '#ff8a3a'];
+      const particles = [];
       for (let i = 0; i < 30; i++) {
         const e = mk('', '', conf, 'i'), a = randomBetween(0, Math.PI * 2), d = randomBetween(90, 260);
         e.style.background = cols[(Math.random() * cols.length) | 0];
         e.style.setProperty('--dx', Math.cos(a) * d + 'px'); e.style.setProperty('--dy', (Math.sin(a) * d * 0.7 - 80) + 'px'); e.style.setProperty('--rot', randomBetween(-540, 540) + 'deg');
-        setTimeout(() => e.remove(), 1300);
+        particles.push(e);
       }
+      const timer = setTimeout(() => {
+        for (const particle of particles) particle.remove();
+        burstTimers.delete(timer);
+      }, 1300);
+      burstTimers.add(timer);
       flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
     },
     update(dt) {

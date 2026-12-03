@@ -8,7 +8,7 @@
 // createRaces(X) -> { slots, update(dt, allowed) -> slot to start | null, start(slot), stop(), active(), stageOf() }
 import { randomBetween, randomChoice } from './rng.js';
 import { clamp } from './math.js';
-import { advanceRaceRival, completeRace, createRacingLine, createRacePhases, updateRacePosition } from './route-guide.js';
+import { advanceRaceCheckpoints, advanceRaceRival, completeRace, createRacingLine, createRacePhases, updateRacePosition } from './route-guide.js';
 import * as THREE from 'three';
 import { createRaceCheckpoint, formatClock } from './hud.js';
 import { Kit, box, sph } from './vehicles/vehicle-kit.js';
@@ -220,12 +220,16 @@ export function createRaces(X) {
     // the grid: the player takes slot k0, the rivals fill the others in order
     let k = 0; R.rivals.forEach(r => { if (k === k0) k++; const g = gridSlot(k, trk); r.s = g.s; r.lat = g.lat; r.total = g.s; k++; });
     R.total = g0.s; R.prevS = trk.closed ? ((g0.s % trk.L) + trk.L) % trk.L : g0.s;
+    const race = R;
     X.transition(async () => {
-      for (const r of R.rivals) place(r, r.s, r.lat);
+      if (R !== race) return;
+      for (const r of race.rivals) place(r, r.s, r.lat);
       const a = trk.at(g0.s), x = a.x - a.tz * g0.lat, z = a.z + a.tx * g0.lat;
       await X.teleportRaceStart(x, z, Math.atan2(a.tx, a.tz));
-      vehicle.holdSim(true);
-    }, { hold: 500 }).then(() => { if (R) { R.state = 'count'; R.t = 0; R.lastCount = 4; } });
+      if (R === race) vehicle.holdSim(true);
+    }, { hold: 500 }).then(() => {
+      if (R === race) { race.state = 'count'; race.t = 0; race.lastCount = 4; }
+    });
   }
 
   function raceUpdate(dt) {
@@ -242,13 +246,11 @@ export function createRaces(X) {
     checkpoint.render(S, dt, a.x, a.z, a.tx, a.tz);
   }
 
+  const checkpointPassed = state => hud.toast(T('Checkpoint', 'Checkpoint'), formatClock(state.t, true));
   const updatePhase = createRacePhases(X, {
     moveRivals: rivalsUpdate, leave,
     checkFinish(S) {
-      while (S.cpi < S.cps.length - 1 && S.total >= S.cps[S.cpi]) {
-        hud.toast(T('Checkpoint', 'Checkpoint'), formatClock(S.t, true));
-        S.cpi++;
-      }
+      advanceRaceCheckpoints(S, S.cps, S.cps.length - 1, checkpointPassed);
       if (S.total >= S.finishS) endRace(true);
       else if (S.t > 40 + S.finishS / 9) endRace(false);
     },
@@ -283,14 +285,15 @@ export function createRaces(X) {
     const S = R; if (!S || S.leaving) return; S.leaving = true;
     // put the player back on the line, with their own vehicle
     await X.transition(async () => {
+      if (R !== S) return;
       if (S.sulky) { vehicle.lockSwap(false); vehicle.preview(null); }
       vehicle.holdSim(false);
       const a = S.trk.at(-12);
       await X.teleportRaceStart(a.x, a.z, Math.atan2(a.tx, a.tz));
+      if (R !== S) return;
       for (let i = 0; i < 8; i++) vehicle.puff(car.x + (Math.random() - 0.5) * 2, groundAt(car.x, car.z) + 0.5, car.z + (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, 0.8);
     }, { hold: 350 });
-    S.slot.coolUntil = X.now() + 12;
-    if (R === S) { cleanRace(); X.endEvent(true); }
+    if (R === S) { S.slot.coolUntil = X.now() + 12; cleanRace(); X.endEvent(true); }
   }
   function cleanRace() {
     if (!R) return;
@@ -322,5 +325,10 @@ export function createRaces(X) {
     startRing.show(false);
     return null;
   }
-  return { slots: () => slots, buildSlots, update, start, stop, active: () => !!R, staged: () => !!stage, get R() { return R; }, get stage() { return stage; } };
+  function dispose() {
+    stageDown();
+    checkpoint.dispose();
+    startRing?.dispose();
+  }
+  return { slots: () => slots, buildSlots, update, start, stop, dispose, active: () => !!R, staged: () => !!stage, get R() { return R; }, get stage() { return stage; } };
 }
