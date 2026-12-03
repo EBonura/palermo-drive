@@ -128,6 +128,7 @@ function snapshot(landmark, allowEmpty) {
 async function selectedLandmarkFingerprints() {
   verifyTeatroArchitecture();
   await verifyFountainArchitecture();
+  await verifySanCataldoArchitecture();
   const { R2_P1 } = await import('../../src/lmc-r2.js');
   const landmarks = [
     ...BATCH_I, ...BATCH_J,
@@ -138,6 +139,52 @@ async function selectedLandmarkFingerprints() {
   ];
   return { ...Object.fromEntries(landmarks.map(landmark => [landmark.name, fingerprint(landmark)])), passage: CUTO_PASSAGE };
 }
+async function verifySanCataldoArchitecture() {
+  const definition = getLandmarkPackage('landmark-san-cataldo');
+  const { groups, centre, normal, footprint } = definition.centro;
+  const { validateCentroPackage } = await import('../../src/landmarks/centro-schema.js');
+  const invalid = structuredClone(definition.centro);
+  invalid.groups.find(group => group.linear).linear.count = 1;
+  assert.throws(() => validateCentroPackage(invalid, (field, reason) => { throw Error(field + ' ' + reason); }), /linear/);
+
+  const polygon = window.PALERMO_DATA.buildings.find(site => site.id === footprint).p;
+  const datum = Math.min(...polygon.flatMap((x, i) => i % 2 ? [] : [hooks.ground(x, polygon[i + 1])]));
+  const centres = new Set();
+  let total = 0;
+  for (const { name } of groups) {
+    const group = buildCentroPackage(definition, { terrain: hooks.ground, onlyGroup: name });
+    assert.ok(group.userData.tris > 0, name);
+    total += group.userData.tris;
+    for (const { geometry, userData } of group.children) {
+      const { position, normal: normals, uv, color } = geometry.attributes;
+      assert.equal(position.count, normals.count);
+      assert.equal(position.count, uv.count);
+      assert.equal(position.count, color.count);
+      for (const attribute of [position, normals, uv, color]) assert.ok(attribute.array.every(Number.isFinite), name);
+      assert.ok(geometry.index.array.every(i => i < position.count));
+      geometry.computeBoundingBox();
+      if (name === 'stereobate') assert.ok(geometry.boundingBox.min.y >= datum - 0.801);
+      if (name === 'three-domes') {
+        const crown = geometry.boundingBox.max.y;
+        assert.ok(Math.abs(crown - datum - 15.28) < 0.001);
+        for (let i = 0; i < position.count; i++) {
+          if (crown - position.getY(i) > 0.001) continue;
+          const x = position.getX(i) - centre[0], z = position.getZ(i) - centre[1];
+          centres.add(Math.round(x * normal[1] - z * normal[0]) || 0);
+        }
+      }
+      geometry.dispose();
+      userData.releaseMaterial();
+    }
+  }
+  assert.deepEqual([...centres].sort((a, b) => a - b), [-4, 0, 4], 'three separate roof crowns on the long axis');
+  const ctx = { skip: new Set() };
+  const model = CENTRO_LANDMARKS.find(site => site.name === definition.placement.name).build(ctx);
+  assert.deepEqual([...ctx.skip], [footprint]);
+  assert.equal(model.userData.tris, total, 'streamed and isolated architecture agree');
+  for (const mesh of model.children) { mesh.geometry.dispose(); mesh.userData.releaseMaterial(); }
+}
+
 async function verifyFountainArchitecture() {
   const definition = getLandmarkPackage('landmark-fontana-pretoria');
   const { groups, fountain } = definition.centro;
@@ -383,6 +430,14 @@ if (process.argv.includes('--snapshot')) {
   const expected = palaceChurchMonumentReference || JSON.parse(readFileSync(urbanFamilies
     ? new URL('./fixtures/urban-families-78ffa66.json', import.meta.url)
     : new URL('./fixtures/' + fixture, import.meta.url), 'utf8'));
+  if (urbanFamilies) {
+    // The historical first build painted every central texture. Keep the exact original paint trace
+    // for every surface used by the gate, now that textures are acquired by their visible mesh.
+    const gate = expected.scenes.slope['Porta Nuova'];
+    const originalPainterOrder = ['ashlar', 'rustic', 'plaster', 'marble', 'lead', 'tile', 'red', 'balus', 'rail', 'majolica'];
+    assert.equal(gate.canvases.length, originalPainterOrder.length);
+    gate.canvases = gate.canvases.filter((_, i) => Object.hasOwn(gate.meshes, 'landmarks-' + originalPainterOrder[i]));
+  }
   if (!packages && !urbanFamilies && !geography && !palaceChurchMonument) {
     const updated = JSON.parse(readFileSync(new URL('./fixtures/teatro-massimo-modernization.json', import.meta.url), 'utf8'));
     // Keep the historical placement, material ordering, wing masonry and front inscription hash checks.

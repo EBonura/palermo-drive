@@ -143,13 +143,22 @@ export function validateCentroPackage(model, fail) {
   const names = new Set();
   for (const [i, group] of model.groups.entries()) {
     const field = 'centro.groups.' + i;
-    validateFields(group, ['name', 'yaw', 'parts', 'component', 'instances', 'radial'], field, fail);
+    validateFields(group, ['name', 'yaw', 'parts', 'component', 'instances', 'radial', 'linear'], field, fail);
     if (!identifier(group.name) || names.has(group.name) || (group.yaw !== undefined && !finite(group.yaw))) {
       fail(field + '.name', 'invalid or duplicate group');
     }
     names.add(group.name);
+    if ([group.instances, group.radial, group.linear].filter(value => value !== undefined).length > 1) {
+      fail(field, 'expected a single placement layout');
+    }
+    if (group.linear !== undefined) {
+      const { start, end, count, yaw } = group.linear;
+      validateFields(group.linear, ['start', 'end', 'count', 'yaw'], field + '.linear', fail);
+      if (!tuple(start, 3) || !tuple(end, 3) || start.every((v, i) => v === end[i]) ||
+        !boundedCount(count) || count < 2 || (yaw !== undefined && !finite(yaw))) fail(field + '.linear', 'invalid row of repeated parts');
+    }
     if (group.instances !== undefined) {
-      if (group.radial || !arrayOf(group.instances, instance => {
+      if (!arrayOf(group.instances, instance => {
         validateFields(instance, ['at', 'yaw', 'scale'], field + '.instances', fail);
         return tuple(instance.at, 3) && (instance.yaw === undefined || finite(instance.yaw)) &&
           (instance.scale === undefined || isPositive(instance.scale));

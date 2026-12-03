@@ -42,7 +42,14 @@ function footprintColonnade(recipe, outline, order, base, kit) {
 }
 
 function* placements(group, root, { tr, mul, rotY }) {
-  if (group.instances) {
+  if (group.linear) {
+    const { start, end, count, yaw = 0 } = group.linear;
+    const rotation = rotY(yaw);
+    for (let i = 0; i < count; i++) {
+      const at = start.map((value, axis) => value + (end[axis] - value) * i / (count - 1));
+      yield mul(mul(root, tr(...at)), rotation);
+    }
+  } else if (group.instances) {
     for (const { at, yaw, scale } of group.instances) {
       let matrix = mul(root, tr(...at));
       if (yaw) matrix = mul(matrix, rotY(yaw));
@@ -99,7 +106,12 @@ function archedSpandrel({ span: [left, right], bottom, top, archCentre, archY, r
 
 export function createCentroPartEmitter(kit) {
   const { slab, box, cyl, lathe, sphere, part, archPath, archRing, arched, coarse, rectShape, shapeGeo,
-    ledge, winP, plate, disc, pil, segPed, balus, mul, tr, rotY } = kit;
+    ledge, winP, disc, pil, segPed, balus, mul, tr, rotY } = kit;
+  const templateBuilders = {
+    plate: r => kit.plateGeometry(r.outline, r.depth),
+    tube: r => tubeGeometry(r.path, r.radius),
+    'fluted-shaft': flutedShaft,
+  };
   const emitGeometry = (material, geometry, options) => {
     part(material, geometry, options);
     geometry.dispose();
@@ -116,7 +128,6 @@ export function createCentroPartEmitter(kit) {
     'arch-ring': (r, M) => archRing(r.material, M, r.origin[0], r.origin[1], r.width, r.height, r.edge, r.origin[2], r.depth, r.tint),
     arched: (r, M) => arched(r.material, M, r.origin[0], r.origin[1], r.width, r.height, r.origin[2], r.depth, r.tint),
     window: (r, M) => winP(M, r.origin[0], r.origin[1], r.width, r.height, r.origin[2], r.pediment, r.tint, r.material),
-    plate: (r, M) => plate(r.material, M, r.outline, r.z, r.depth, r.tint),
     disc: (r, M) => disc(r.material, M, ...r.origin.slice(0, 2), r.radius, r.origin[2], r.depth, r.tint, r.segments),
     pilaster: (r, M) => pil(r.material, M, r.x, r.bottom, r.top, r.width, r.depth, r.tint),
     pediment: (r, M) => segPed(r.material, M, r.origin[0], r.origin[1], r.width, r.height, r.origin[2], r.depth, r.tint),
@@ -160,8 +171,9 @@ export function createCentroPartEmitter(kit) {
           if (recipe.uvOffset) o.uvo = recipe.uvOffset;
           if (recipe.kind === 'footprint-colonnade') {
             footprintColonnade(recipe, outline, model.orders[recipe.order], root.elements[13], kit);
-          } else if (recipe.kind === 'tube' || recipe.kind === 'fluted-shaft') {
-            if (!templates.has(recipe)) templates.set(recipe, recipe.kind === 'tube' ? tubeGeometry(recipe.path, recipe.radius) : flutedShaft(recipe));
+          } else if (templateBuilders[recipe.kind]) {
+            if (!templates.has(recipe)) templates.set(recipe, templateBuilders[recipe.kind](recipe));
+            if (recipe.kind === 'plate') o.M = mul(M, tr(0, 0, recipe.z));
             part(recipe.material, templates.get(recipe), o);
           } else emission[recipe.kind](recipe, M, o);
         }

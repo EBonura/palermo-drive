@@ -1218,10 +1218,13 @@ function merlons(key, L, R, y, c, step = 1.4, w = 0.7, h = 0.9, d = 0.55) {
 // a box from its bounds in the frame M (in either order: a negative size would turn the faces inside out)
 function slab(key, M, x0, x1, y0, y1, z0, z1, c, o) { box(key, Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), { M, p: [(x0 + x1) / 2, Math.min(y0, y1), (z0 + z1) / 2], c, ...o }); }
 // a flat shape standing in the frame M, from depth z0 outwards by d. pts: [x, y] straight to, [cx, cy, x, y] a curve to
-function plate(key, M, pts, z0, d, c, o) {
+function plateGeometry(pts, depth) {
   const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]);
   for (const q of pts.slice(1)) { if (q.length === 4) s.quadraticCurveTo(q[0], q[1], q[2], q[3]); else s.lineTo(q[0], q[1]); }
-  part(key, new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 4 }), { M: mul(M, tr(0, 0, z0)), c, ...o });
+  return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 4 });
+}
+function plate(key, M, pts, z0, d, c, o) {
+  part(key, plateGeometry(pts, d), { M: mul(M, tr(0, 0, z0)), c, ...o });
 }
 const disc = (key, M, x, y, r, z0, d, c, n = 10) => cyl(key, r, r, d, n, { M: mul(M, tr(x, y, z0)), rx: PI / 2, c });
 // a round headed panel (w wide, h to the crown) and the moulding round such an opening (t wide); eight steps round the head are enough at their size
@@ -1561,12 +1564,13 @@ function paintMajolica(g, w, h) {   // one side of the Porta Nuova roof: small g
   g.fillRect(w / 2 - w * 0.06, h * 0.23, w * 0.12, h * 0.045);
 }
 const TEATRO_PACKAGE = getLandmarkPackage('landmark-teatro-massimo');
+const SAN_CATALDO_PACKAGE = getLandmarkPackage('landmark-san-cataldo');
 const FOUNTAIN_PACKAGE = getLandmarkPackage('landmark-fontana-pretoria');
 const fountainKit = { quadSet, box, cyl, lathe, part, geo, taper, blob, figureP, flushStamps, wallQuad, bins: BINS };
 const PORTA_NUOVA_PACKAGE = getLandmarkPackage('landmark-porta-nuova');
 const emitCentroParts = createCentroPartEmitter({
   slab, box, cyl, lathe, sphere, part, archPath, archRing, arched, coarse, rectShape, shapeGeo,
-  ledge, winP, plate, disc, pil, segPed, balus, mul, tr, rotY, triPed, hip, roofTris, panel, statue,
+  ledge, winP, plateGeometry, disc, pil, segPed, balus, mul, tr, rotY, triPed, hip, roofTris, panel, statue,
   frame, centroid, edgeLR, wallQuad, roofPoly,
 });
 
@@ -1619,6 +1623,7 @@ export function centroPackageFrames({ centro }, { terrain = groundY } = {}) {
     let pivot = matrix;
     if (group.radial) pivot = mul(pivot, tr(...group.radial.centre));
     else if (group.instances) pivot = mul(pivot, tr(...group.instances[0].at));
+    else if (group.linear) pivot = mul(mul(pivot, tr(...group.linear.start)), rotY(group.linear.yaw ?? 0));
     if (group.yaw !== undefined) pivot = mul(pivot, rotY(group.yaw));
     return { name: group.name, matrix: pivot.toArray(), materials: [...materials] };
   });
@@ -1763,9 +1768,7 @@ function buildPortaFelice(ctx) {
 // ====================================================================================================
 // 6. San Cataldo
 // ====================================================================================================
-// Reference photos (Wikimedia Commons, looked at, nothing copied or stored): "Chiesa di San Cataldo in Palermo - 2007" (with the audit's renders for what was there).
-// Built from it: the shallow stepped blind arches, their small grilled windows set high, the dark weathered foot, the arched door in the western bay of the side towards Piazza Bellini, the openwork cresting,
-// the three red domes with their round grilled windows. Not verified: the other three sides repeat the same bay; the garden terrace is not modelled.
+// One wall bay of weathered calcarenite with the existing inset lattice. The package supplies its raised stone orders.
 function paintScBay(g, w, h) {   // one bay, 4.3 x 12 m
   const Wm = 4.3, Hm = 12, sx = w / Wm, sy = h / Hm, X = (s) => s * sx, Y = (y) => h - y * sy;
   paintAshlar(g, w, h, Wm, Hm, 0.42, 0.8, '#b4a17c', '#776649', 151, 1.5, 0.11);
@@ -1782,41 +1785,6 @@ function paintScBay(g, w, h) {   // one bay, 4.3 x 12 m
   const r_ = R_(153); for (let i = 0; i < 90; i++) { const y = r_() * r_() * 4.6; g.fillStyle = `rgba(30,24,16,${0.12 + r_() * 0.22 * (1 - y / 5)})`; g.fillRect(r_() * w, Y(y), 8 + r_() * 30, 6 + r_() * 18); }
   streaks(g, w, h, 18, 152, 0.18, 130);
 }
-function buildSanCataldo(ctx) {
-  CUR = 'San Cataldo';
-  const b = byId('w86870896'); if (!b) return;
-  const pts = pairsOf(b.p), cen = centroid(pts), gy = minGround(pts); BASEY = gy;
-  defMat('scWall', mkTex(256, 640, paintScBay), [4.3, 12]);
-  const WH = 11.2, STC = '#b09c76';
-  const ring = [pts[0], pts[2], pts[3], pts[4]];   // the four corners (the footprint's second point lies on the north side)
-  for (let i = 0; i < ring.length; i++) {
-    const e = edgeLR(ring, i), n = Math.max(1, Math.round(e.len / 4.3));
-    wallQuad('scWall', e.L, e.R, gy - 0.8, gy + WH, [0, -0.8 / 12, n, WH / 12], '#ffffff');
-    const M = frame((e.L[0] + e.R[0]) / 2, gy + WH, (e.L[1] + e.R[1]) / 2, e.nx, e.nz), h = e.len / 2;
-    slab('ashlar', M, -h - 0.2, h + 0.2, -0.45, -0.2, -0.1, 0.22, STC); slab('ashlar', M, -h - 0.3, h + 0.3, -0.2, 0.15, -0.3, 0.32, '#bca882');
-    balus(mul(M, tr(0, 0.15, 0.12)), e.len, 0.7, { c: '#9c8a68' });
-    const k = Math.max(1, Math.round(e.len / 0.7));
-    for (let q = 0; q <= k; q++) { const x = -h + q * e.len / k; cyl('ashlar', 0.02, 0.2, 0.36, 4, { M: mul(M, tr(x, 0.84, 0.12)), ry: PI / 4, c: STC }); }
-  }
-  roofPoly('flat', pts, gy + WH + 0.05, '#8a8478', { noao: true });
-  // the door in the western bay of the side towards Piazza Bellini
-  { const e = edgeLR(ring, 0), M = frame((e.L[0] + e.R[0]) / 2, gy, (e.L[1] + e.R[1]) / 2, e.nx, e.nz), x = e.len / 3;
-    archRing('ashlar', M, x, 1.4, 1.5, 2.9, 0.3, 0, 0.16, '#c4b08a'); arched('flat', M, x, 1.4, 1.5, 2.9, 0.02, 0.06, '#5a3a26'); }
-  // three red domes in a row along the long axis
-  let ax = [1, 0], best = 0;
-  for (let i = 0; i < pts.length; i++) { const e = edgeLR(pts, i); if (e.len > best) { best = e.len; ax = [(e.R[0] - e.L[0]) / e.len, (e.R[1] - e.L[1]) / e.len]; } }
-  const ry = Math.atan2(-ax[1], ax[0]);
-  for (let i = -1; i <= 1; i++) {
-    const x = cen[0] + ax[0] * i * 3.9, z = cen[1] + ax[1] * i * 3.9, y = gy + WH;
-    cyl('ashlar', 1.9, 1.95, 0.9, 12, { p: [x, y, z], c: '#a8946e' });
-    lathe('red', [[1.92, 0], [1.97, 0.7], [1.85, 1.5], [1.45, 2.3], [0.85, 2.82], [0.25, 3.02], [0, 3.05]], 12, { p: [x, y + 0.9, z], c: '#ffffff' });
-    for (let k = 0; k < 4; k++) { const R = mul(tr(x, y + 1.75, z), mul(rotY(ry + k * PI / 2 + PI / 4), tr(0, 0, 1.8))); disc('ashlar', R, 0, 0, 0.46, 0, 0.26, '#c4ac86', 10); disc('flat', R, 0, 0, 0.29, 0.26, 0.04, '#3a2e28', 8); }
-    sphere('flat', 0.18, { p: [x, y + 4.05, z], c: '#8a7a5a', seg: 5, noao: true });
-  }
-  ctx.skip.add(b.id);
-}
-
-
 // ====================================================================================================
 // 7. Santa Caterina: the front with the double stair on Piazza Bellini, the flank on Piazza Pretoria, the ribbed grey dome
 // ====================================================================================================
@@ -2115,12 +2083,12 @@ const BUILDERS = [
   ['Cattedrale', buildCattedrale],
   [PORTA_NUOVA_PACKAGE.placement.name, ctx => emitCentroPackage(PORTA_NUOVA_PACKAGE, ctx), PORTA_NUOVA_PACKAGE.placement],
   ['Porta Felice', buildPortaFelice],
-  ['San Cataldo', buildSanCataldo],
+  cachedCentroEntry(SAN_CATALDO_PACKAGE),
   ['Santa Caterina', buildSantaCaterina],
   ['Palazzo dei Normanni', buildNormanni],
 ];
 
-const SKIP_IDS = ['w28002543', TEATRO_PACKAGE.centro.footprint, 'w49750033', PORTA_NUOVA_PACKAGE.centro.footprint, 'r6309453.0', 'r6309453.1', 'w86870896', 'w49750065'];
+const SKIP_IDS = ['w28002543', TEATRO_PACKAGE.centro.footprint, 'w49750033', PORTA_NUOVA_PACKAGE.centro.footprint, 'r6309453.0', 'r6309453.1', SAN_CATALDO_PACKAGE.centro.footprint, 'w49750065'];
 export function prepareLandmarks(ctx) { for (const id of SKIP_IDS) ctx.skip.add(id); }
 
 // The centro landmarks are built like the city landmarks (src/landmarks-city.js): by the streamer, once the tile they stand on (and the tiles their footprint reaches
@@ -2169,7 +2137,7 @@ const COLLISION = (() => {
 })();
 const BUILD_AT = {
   'Quattro Canti': [0, 0, 60], 'Palazzo delle Aquile': [85, 65, 50], 'Cattedrale': [-456, 151, 110],
-  'Porta Felice': [875, -436, 50], 'San Cataldo': [105, 106, 30], 'Santa Caterina': [119, 27, 42], 'Palazzo dei Normanni': [-700, 502, 120],
+  'Porta Felice': [875, -436, 50], 'Santa Caterina': [119, 27, 42], 'Palazzo dei Normanni': [-700, 502, 120],
 };
 export const CENTRO_LANDMARKS = BUILDERS.map(([name, fn, placement]) => ({
   name, x: (placement?.origin ?? BUILD_AT[name])[0], z: (placement?.origin ?? BUILD_AT[name])[1],
