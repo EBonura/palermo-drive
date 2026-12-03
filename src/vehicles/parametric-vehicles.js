@@ -13,16 +13,9 @@ import {
   buildAerodynamicMirrorGeometry,
 } from './vehicle-construction.js';
 import { TRAFFIC_PANEL_SLOTS } from './appearance-engine.js';
-import { createMaterialRegistry } from '../texture-engine.js';
+import { createMaterialRegistry, deepFreeze, resolveSurfaceMaterial } from '../texture-engine.js';
+import { createMovingPartsController } from './moving-parts.js';
 import rawVehicleData from '../../assets/vehicles/vehicle-families.json' with { type: 'json' };
-
-function deepFreeze(value) {
-  if (!value || typeof value !== 'object') return value;
-  for (const key of Object.keys(value)) {
-    deepFreeze(value[key]);
-  }
-  return Object.freeze(value);
-}
 
 export const VEHICLE_FAMILIES = deepFreeze(rawVehicleData.families);
 export const RIM_PROFILES = deepFreeze(rawVehicleData.rimProfiles);
@@ -67,39 +60,11 @@ function acquireMaterial(registry, acquiredKeys, key, factory) {
   return mat;
 }
 
-function createPaintMaterial(colorHex, { roughness = 0.42, metalness = 0.15 } = {}) {
-  return new THREE.MeshStandardMaterial({
-    color: new THREE.Color(colorHex),
-    roughness,
-    metalness,
-  });
-}
-
-function createMetalMaterial(colorHex, { roughness = 0.32, metalness = 0.76 } = {}) {
-  return new THREE.MeshStandardMaterial({
-    color: new THREE.Color(colorHex),
-    roughness,
-    metalness,
-  });
-}
-
-function createRubberMaterial(colorHex = '#1e2024') {
-  return new THREE.MeshStandardMaterial({
-    color: new THREE.Color(colorHex),
-    roughness: 0.88,
-    metalness: 0.04,
-  });
-}
-
-function createGlassMaterial(colorHex = '#1b2a38') {
-  return new THREE.MeshStandardMaterial({
-    color: new THREE.Color(colorHex),
-    roughness: 0.12,
-    metalness: 0.25,
-    transparent: true,
-    opacity: 0.76,
-    side: THREE.DoubleSide,
-  });
+function createSurfaceMaterial(family, colorHex, overrides = {}) {
+  return resolveSurfaceMaterial(
+    { family, color: colorHex, ignoreVertexColors: true, ...overrides },
+    { THREE },
+  ).material;
 }
 
 function createPaneGeometry(corners) {
@@ -328,48 +293,6 @@ function createWheelArchFlare(archRadius, flareWidth, thickness = 0.045) {
   return geo;
 }
 
-/** A closed lower shell with actual wheel-well openings, instead of a solid box
- * intersecting the tires. The section is extruded across the vehicle so that
- * the openings also remain visible from beneath and through the wheel spokes.
- */
-function createWheelWellHull(width, height, length, wheelbase, wheelRadius, groundClearance, taperFront, taperRear) {
-  const halfLength = length * 0.5;
-  const bottom = -height * 0.5;
-  const top = height * 0.5;
-  const wheelCenterY = wheelRadius - groundClearance - height * 0.5;
-  const wellRadius = wheelRadius + 0.045;
-  const bottomAngle = Math.asin(THREE.MathUtils.clamp((bottom - wheelCenterY) / wellRadius, -1, 1));
-  const shape = new THREE.Shape();
-  shape.moveTo(-halfLength, bottom);
-  for (const center of [-wheelbase * 0.5, wheelbase * 0.5]) {
-    for (let i = 0; i <= 12; i++) {
-      const angle = Math.PI - bottomAngle - (Math.PI - 2 * bottomAngle) * i / 12;
-      shape.lineTo(center + Math.cos(angle) * wellRadius, wheelCenterY + Math.sin(angle) * wellRadius);
-    }
-  }
-  shape.lineTo(halfLength, bottom);
-  shape.lineTo(halfLength, top - 0.03);
-  shape.lineTo(halfLength * 0.72, top);
-  shape.lineTo(-halfLength * 0.72, top - 0.03);
-  shape.lineTo(-halfLength, top - 0.08);
-  shape.closePath();
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false });
-  geo.translate(0, 0, -width * 0.5);
-  geo.rotateY(Math.PI / 2);
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const heightFactor = THREE.MathUtils.clamp((y - bottom) / height, 0, 1);
-    const endFactor = Math.min(1, Math.abs(z) / halfLength);
-    const taper = z >= 0 ? taperFront : taperRear;
-    pos.setX(i, x * (1 - 0.06 * heightFactor) * (1 - taper * endFactor * endFactor));
-  }
-  geo.computeVertexNormals();
-  return geo;
-}
-
 /**
  * Builds a parametric 3D wheel (contoured tire, recessed rim barrel, spokes/hubcap,
  * center hub, and optional brake disc + stationary caliper mount).
@@ -393,16 +316,16 @@ export function buildParametricWheel(rimProfileId = 'steel-standard', radius = 0
   const caliperColorHex = normalizeColorHex(options.caliperColor, '#b8252a');
 
   const tireMat = acquireMaterial(registry, acquiredKeys, `wheel:tire:${tireColorHex}`, () =>
-    createRubberMaterial(tireColorHex));
+    createSurfaceMaterial('rubber', tireColorHex, { roughness: 0.88, metalness: 0.04 }));
   const rimMat = acquireMaterial(registry, acquiredKeys, `wheel:rim:${profile.style}:${rimColorHex}`, () =>
-    createMetalMaterial(rimColorHex, {
+    createSurfaceMaterial('metal', rimColorHex, {
       roughness: profile.style === 'steel' || profile.style === 'scooter' ? 0.55 : 0.28,
       metalness: profile.style === 'scooter' ? 0.2 : 0.78,
     }));
   const darkMetalMat = acquireMaterial(registry, acquiredKeys, 'wheel:dark-metal', () =>
-    createMetalMaterial('#2a2e34', { roughness: 0.5, metalness: 0.65 }));
+    createSurfaceMaterial('metal', '#2a2e34', { roughness: 0.5, metalness: 0.65 }));
   const hubCapMat = acquireMaterial(registry, acquiredKeys, 'wheel:hub-cap', () =>
-    createMetalMaterial('#1c2026', { roughness: 0.35, metalness: 0.55 }));
+    createSurfaceMaterial('metal', '#1c2026', { roughness: 0.35, metalness: 0.55 }));
 
   const contour = TIRE_CONTOURS[profile.tireProfile] || TIRE_CONTOURS.standard;
   const rimRadius = safeRadius * contour.beadRatio;
@@ -567,9 +490,9 @@ export function buildParametricWheel(rimProfileId = 'steel-standard', radius = 0
     const discOffsetX = side === 0 ? -safeWidth * 0.16 : -side * safeWidth * 0.12;
 
     const rotorMat = acquireMaterial(registry, acquiredKeys, 'wheel:brake-rotor', () =>
-      createMetalMaterial('#8a9099', { roughness: 0.36, metalness: 0.82 }));
+      createSurfaceMaterial('metal', '#8a9099', { roughness: 0.36, metalness: 0.82 }));
     const caliperMat = acquireMaterial(registry, acquiredKeys, `wheel:brake-caliper:${caliperColorHex}`, () =>
-      createPaintMaterial(caliperColorHex, { roughness: 0.42, metalness: 0.3 }));
+      createSurfaceMaterial('metal', caliperColorHex, { roughness: 0.42, metalness: 0.3 }));
 
     const discGeo = new THREE.CylinderGeometry(discRadius, discRadius, discThickness, 18);
     discGeo.rotateZ(Math.PI / 2);
@@ -717,7 +640,7 @@ export function buildParametricCar(familyId, appearance = {}) {
     const roughness = opts.roughness ?? family.paintFinish?.roughness ?? 0.42;
     const metalness = opts.metalness ?? family.paintFinish?.metalness ?? 0.15;
     return acquireMaterial(registry, acquiredKeys, `car:paint:${hex}:${roughness}:${metalness}`, () =>
-      createPaintMaterial(hex, { roughness, metalness }));
+      createSurfaceMaterial('metal', hex, { roughness, metalness }));
   };
 
   const bodyMat = paintFor('body', baseBodyColor);
@@ -731,11 +654,11 @@ export function buildParametricCar(familyId, appearance = {}) {
   const mirrorsMat = paintFor('mirrors', baseBodyColor);
 
   const trimMat = acquireMaterial(registry, acquiredKeys, `car:trim:${trimColor}`, () =>
-    createPaintMaterial(trimColor, { roughness: 0.68, metalness: 0.12 }));
+    createSurfaceMaterial('plastic', trimColor, { roughness: 0.68, metalness: 0.12 }));
   const chromeMat = acquireMaterial(registry, acquiredKeys, 'car:chrome', () =>
-    createMetalMaterial('#d7dde4', { roughness: 0.2, metalness: 0.88 }));
+    createSurfaceMaterial('metal', '#d7dde4', { roughness: 0.2, metalness: 0.88 }));
   const glassMat = acquireMaterial(registry, acquiredKeys, `car:glass:${glassColor}`, () =>
-    createGlassMaterial(glassColor));
+    createSurfaceMaterial('glass', glassColor, { roughness: 0.12, metalness: 0.25, opacity: 0.76, doubleSided: true }));
   const headlightMat = acquireMaterial(registry, acquiredKeys, 'car:headlight', () =>
     createEmissiveMaterial('#f6f8ff', '#fff6dc', 0.9));
   const rearLightMat = acquireMaterial(registry, acquiredKeys, 'car:rearlight', () =>
@@ -1219,10 +1142,34 @@ export function buildParametricCar(familyId, appearance = {}) {
   const stats = computeStats(root);
   const capabilities = { ...family.capabilities };
 
+  const movingParts = createMovingPartsController();
+  const groupMap = { body, frontLeftDoor, frontRightDoor, hood, trunk, frontBumper, rearBumper, roof, mirrors, wheels };
+  movingParts.bind('frontLeftDoor', frontLeftDoor);
+  movingParts.bind('frontRightDoor', frontRightDoor);
+  movingParts.bind('hood', hood);
+  movingParts.bind('trunk', trunk);
+
+  const part = (id) => {
+    const resolved = id === 'front-left' || id === 'left' ? 'frontLeftDoor'
+      : id === 'front-right' || id === 'right' ? 'frontRightDoor'
+        : id;
+    return {
+      id: resolved,
+      group: groupMap[resolved] || null,
+      open: () => { movingParts.open(resolved); movingParts.step(1); },
+      close: () => { movingParts.close(resolved); movingParts.step(1); },
+      toggle: () => { movingParts.toggle(resolved); movingParts.step(1); },
+      setTarget: (open) => { open ? movingParts.open(resolved) : movingParts.close(resolved); },
+      isOpen: () => movingParts.getState(resolved) === 'open',
+      state: () => movingParts.getState(resolved) || 'static',
+    };
+  };
+
   let disposed = false;
   function dispose() {
     if (disposed) return;
     disposed = true;
+    movingParts.dispose();
     for (const wheel of builtWheels) {
       if (typeof wheel.dispose === 'function') {
         wheel.dispose();
@@ -1248,23 +1195,16 @@ export function buildParametricCar(familyId, appearance = {}) {
 
   return {
     root,
-    groups: {
-      body,
-      frontLeftDoor,
-      frontRightDoor,
-      hood,
-      trunk,
-      frontBumper,
-      rearBumper,
-      roof,
-      mirrors,
-      wheels,
-    },
+    groups: groupMap,
     capabilities,
     chassisRef,
     cockpitEnvelope,
     collider: compoundCollider,
     stats,
+    movingParts,
+    part,
+    door: (side = 'front-left') => part(side),
+    step: (dt) => movingParts.step(dt),
     dispose,
   };
 }

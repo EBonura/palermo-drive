@@ -1,7 +1,7 @@
 import rawProfiles from '../assets/textures/texture-profiles.json' with { type: 'json' };
 import rawPhysicalSurfaces from '../assets/textures/physical-surfaces.json' with { type: 'json' };
 
-function deepFreeze(value) {
+export function deepFreeze(value) {
   if (!value || typeof value !== 'object') return value;
   for (const key of Object.keys(value)) {
     deepFreeze(value[key]);

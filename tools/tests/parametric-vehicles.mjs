@@ -193,6 +193,11 @@ for (const familyId of EXPECTED_FAMILIES) {
   assert.ok(!silhouetteKeys.has(sig), `duplicate bounding box signature ${sig} for ${familyId}`);
   silhouetteKeys.add(sig);
 
+  car.door('front-left').open();
+  assert.ok(Math.abs(car.groups.frontLeftDoor.rotation.y) > 0.5, `${familyId} door('front-left').open()`);
+  car.door('front-left').close();
+  assert.equal(car.groups.frontLeftDoor.rotation.y, 0, `${familyId} door('front-left').close()`);
+
   car.dispose();
 }
 

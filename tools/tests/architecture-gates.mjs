@@ -90,4 +90,28 @@ for (const rel of ['src/geometry/parametric-geometry.js', 'src/vehicles/vehicle-
   assert.equal(/\b(window|document)\./.test(text), false, `Headless purity violation in ${rel}`);
 }
 
-console.log(`architecture-gates: verified ${byRel.size} runtime modules (0 cycles, boundaries intact, headless-pure builders).`);
+// 4) Zero empty catch blocks, duplicate math helpers (outside math.js / startmap.js), or unused named imports in non-monument src/
+const singleLineImpRe = /^import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/;
+for (const [rel, text] of byRel) {
+  if (!rel.startsWith('src/')) continue;
+  assert.equal(/catch\s*(?:\([^)]*\))?\s*\{\s*\}/.test(text), false, `Empty catch block in ${rel}`);
+  if (rel !== 'src/math.js' && rel !== 'src/startmap.js') {
+    assert.equal(/(?:^|\n)\s*const\s+clamp\s*=/.test(text), false, `Duplicate clamp helper in ${rel} (use src/math.js)`);
+    assert.equal(/(?:^|\n)\s*const\s+wrapPi\s*=/.test(text), false, `Duplicate wrapPi helper in ${rel} (use src/math.js)`);
+  }
+  if (!rel.startsWith('src/lmc-')) {
+    const bodyWithoutImports = text.replace(/^import\b[^;\n]*[;\n]?/gm, '');
+    for (const line of text.split(/\r?\n/)) {
+      const m = singleLineImpRe.exec(line.trim());
+      if (!m) continue;
+      for (const spec of m[1].split(',')) {
+        const localName = spec.trim().split(/\s+as\s+/).pop().trim();
+        if (!localName) continue;
+        const wordRe = new RegExp(`\\b${localName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+        assert.equal(wordRe.test(bodyWithoutImports), true, `Unused import "${localName}" in ${rel}`);
+      }
+    }
+  }
+}
+
+console.log(`architecture-gates: verified ${byRel.size} runtime modules (0 cycles, boundaries intact, headless-pure, 0 duplicate math/unused imports).`);

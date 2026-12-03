@@ -23,6 +23,7 @@ import * as workPool from './work-pool.js';
 import { PALETTE, PV_C, PV_M, RF_M, chamfer, inFlat, paintRoadEdge, pavingRaster, roadAt, sampleField, smooth, terrainBuffers, wallDensity } from './terrain-task.js';
 import { slice, sliceOver, frameBudget } from './slice.js';
 import { buildBuildingsIter, warmBuildings } from './buildings.js';
+import { buildParametricCar } from './vehicles/parametric-vehicles.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
 import { treeGeo as makeTreeGeo } from './treegeo.js';
 import { treeDetail } from './tree-detail.js';
@@ -1862,6 +1863,21 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     },
     peek(o) { o[0] = stat.built; o[1] = tasks.length; o[2] = pending.length; o[3] = inflight; o[4] = visPending; },   // ?rec reads the streaming state every frame without allocating (src/rec.js)
     resetStats() { stat.frames = 0; stat.workSum = 0; stat.workMax = 0; stat.hitches = 0; },
+    spawn(familyId, { position = [0, null, 0], rotationY = 0, color, plateText, parent = root, ...rest } = {}) {
+      const car = buildParametricCar(familyId, { bodyColor: color, plateText, ...rest });
+      const [x = 0, yArg = null, z = 0] = position;
+      const y = yArg === null || yArg === undefined ? groundY(x, z) : yArg;
+      car.root.position.set(x, y, z);
+      car.root.rotation.y = rotationY;
+      if (parent) parent.add(car.root);
+      return {
+        ...car,
+        destroy() {
+          car.root.removeFromParent();
+          car.dispose();
+        },
+      };
+    },
     tiles, cfg: CFG,
   };
 
