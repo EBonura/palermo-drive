@@ -44,6 +44,32 @@ import { createBoundedCache, createResourceManager, createScreenGate } from '../
   assert.equal(calls, 1, 'cached value is reused without re-fetching');
 }
 
+// Cache policy follows each subscriber even when they share a request.
+{
+  const rm = createResourceManager();
+  let resolveLoad, calls = 0;
+  const loader = () => { calls++; return new Promise(resolve => { resolveLoad = resolve; }); };
+  const first = rm.acquire('mixed-cache', loader);
+  const second = rm.acquire('mixed-cache', loader, { cache: true });
+  resolveLoad('shared');
+  assert.deepEqual(await Promise.all([first, second]), ['shared', 'shared']);
+  assert.equal(await rm.acquire('mixed-cache', loader, { cache: true }), 'shared');
+  assert.equal(calls, 1, 'a later caching subscriber must populate the shared cache');
+}
+
+{
+  const rm = createResourceManager(), controller = new AbortController();
+  let resolveLoad;
+  const loader = () => new Promise(resolve => { resolveLoad = resolve; });
+  const uncached = rm.acquire('cancelled-cache', loader);
+  const cached = rm.acquire('cancelled-cache', loader, { cache: true, signal: controller.signal });
+  controller.abort();
+  await assert.rejects(cached, { name: 'AbortError' });
+  resolveLoad('shared');
+  assert.equal(await uncached, 'shared');
+  assert.equal(rm.get('cancelled-cache'), undefined, 'a cancelled caching subscriber must not populate the cache');
+}
+
 // 3. Underlying request aborts only once all subscribers cancel
 {
   const rm = createResourceManager();
@@ -84,6 +110,21 @@ import { createBoundedCache, createResourceManager, createScreenGate } from '../
 }
 
 // 5. Screen gate invalidates previous screen transitions
+{
+  const rm = createResourceManager();
+  const cancelled = new AbortController();
+  cancelled.abort();
+  let calls = 0;
+  const loader = () => { calls++; return Promise.resolve('loaded'); };
+  await assert.rejects(rm.acquire('tile', loader, { signal: cancelled.signal, cache: true }), { name: 'AbortError' });
+  assert.equal(calls, 0, 'an already cancelled subscriber must not start work');
+  assert.equal(await rm.acquire('tile', loader, { cache: true }), 'loaded');
+  await assert.rejects(rm.acquire('tile', loader, { signal: cancelled.signal, cache: true }), { name: 'AbortError' });
+  assert.equal(calls, 1, 'a cancelled subscriber must not consume or invalidate a cached value');
+  assert.equal(await rm.acquire('tile', loader, { cache: true }), 'loaded');
+}
+
+// 6. Screen gate invalidates previous screen transitions
 {
   const gate = createScreenGate();
   const first = gate.begin();

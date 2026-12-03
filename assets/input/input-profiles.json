@@ -1,0 +1,296 @@
+{
+  "version": 1,
+  "devices": {
+    "keyboard": {
+      "holdMs": 420,
+      "repeatMs": 90
+    },
+    "mouse": {
+      "sensitivity": 1.0,
+      "invertY": false,
+      "doubleClickMs": 320
+    },
+    "touch": {
+      "sensitivity": 1.0,
+      "invertY": false,
+      "tapMaxMs": 260,
+      "doubleTapMs": 320,
+      "longPressMs": 480,
+      "swipeMinPx": 36,
+      "dragThresholdPx": 6
+    },
+    "gamepad": {
+      "deadZone": 0.14,
+      "triggerThreshold": 0.08,
+      "buttonThreshold": 0.5,
+      "responseCurve": 1.6,
+      "sensitivity": 1.0,
+      "invertY": false,
+      "rumbleEnabled": true
+    }
+  },
+  "contexts": {
+    "dialog": {
+      "priority": 100,
+      "propagate": false,
+      "actions": ["confirm", "back", "navUp", "navDown", "navLeft", "navRight"]
+    },
+    "diagnostics": {
+      "priority": 90,
+      "propagate": true,
+      "actions": ["diagnosticsToggle", "back"]
+    },
+    "menu": {
+      "priority": 80,
+      "propagate": false,
+      "actions": ["confirm", "back", "pause", "navUp", "navDown", "navLeft", "navRight", "tabPrev", "tabNext", "map", "controls"]
+    },
+    "map": {
+      "priority": 70,
+      "propagate": false,
+      "actions": ["confirm", "back", "map", "events", "zoomIn", "zoomOut", "navUp", "navDown", "navLeft", "navRight"]
+    },
+    "garage": {
+      "priority": 65,
+      "propagate": false,
+      "actions": ["confirm", "back", "tabPrev", "tabNext", "navUp", "navDown", "navLeft", "navRight", "camera"]
+    },
+    "multiplayer": {
+      "priority": 60,
+      "propagate": true,
+      "actions": ["players", "talkWheel", "confirm", "back", "navUp", "navDown", "navLeft", "navRight"]
+    },
+    "missions": {
+      "priority": 50,
+      "propagate": true,
+      "actions": ["confirm", "back", "events"]
+    },
+    "camera": {
+      "priority": 40,
+      "propagate": true,
+      "actions": ["camera", "freeCam", "filmCam"]
+    },
+    "onFoot": {
+      "priority": 30,
+      "propagate": true,
+      "actions": ["moveForward", "moveBackward", "moveLeft", "moveRight", "sprint", "jump", "interact", "enterCar", "vehiclePart", "punch", "camera", "pause", "map", "controls", "radioToggle", "radioNext", "talk", "drink"]
+    },
+    "drive": {
+      "priority": 20,
+      "propagate": true,
+      "actions": ["accelerate", "brake", "steerLeft", "steerRight", "handbrake", "nitro", "horn", "fly", "wheelie", "resetCar", "interact", "camera", "pause", "map", "controls", "radioToggle", "radioNext", "talk", "drink", "players"]
+    }
+  },
+  "actions": {
+    "accelerate": {
+      "label": { "it": "Accelera", "en": "Accelerate" },
+      "keys": ["KeyW", "ArrowUp"],
+      "gamepad": ["RT"]
+    },
+    "brake": {
+      "label": { "it": "Frena / Retromarcia", "en": "Brake / Reverse" },
+      "keys": ["KeyS", "ArrowDown"],
+      "gamepad": ["LT"]
+    },
+    "steerLeft": {
+      "label": { "it": "Sterza a sinistra", "en": "Steer Left" },
+      "keys": ["KeyA", "ArrowLeft"],
+      "gamepad": ["LS_LEFT", "DPAD_LEFT"]
+    },
+    "steerRight": {
+      "label": { "it": "Sterza a destra", "en": "Steer Right" },
+      "keys": ["KeyD", "ArrowRight"],
+      "gamepad": ["LS_RIGHT", "DPAD_RIGHT"]
+    },
+    "handbrake": {
+      "label": { "it": "Freno a mano", "en": "Handbrake" },
+      "keys": ["Space"],
+      "gamepad": ["A"]
+    },
+    "nitro": {
+      "label": { "it": "Nitro", "en": "Nitro" },
+      "keys": ["ShiftLeft", "ShiftRight"],
+      "gamepad": ["A"]
+    },
+    "horn": {
+      "label": { "it": "Clacson", "en": "Horn" },
+      "keys": ["KeyH"],
+      "gamepad": ["B"]
+    },
+    "fly": {
+      "label": { "it": "Vola", "en": "Fly" },
+      "keys": ["KeyF"],
+      "gamepad": ["RB"]
+    },
+    "wheelie": {
+      "label": { "it": "Impenna", "en": "Wheelie" },
+      "keys": ["KeyX"],
+      "gamepad": ["RS_UP"]
+    },
+    "resetCar": {
+      "label": { "it": "Rimetti in strada", "en": "Reset Car" },
+      "keys": ["KeyR"],
+      "gamepad": ["L3"]
+    },
+    "moveForward": {
+      "label": { "it": "Avanti", "en": "Move Forward" },
+      "keys": ["KeyW", "ArrowUp"],
+      "gamepad": ["LS_UP"]
+    },
+    "moveBackward": {
+      "label": { "it": "Indietro", "en": "Move Backward" },
+      "keys": ["KeyS", "ArrowDown"],
+      "gamepad": ["LS_DOWN"]
+    },
+    "moveLeft": {
+      "label": { "it": "Sinistra", "en": "Move Left" },
+      "keys": ["KeyA", "ArrowLeft"],
+      "gamepad": ["LS_LEFT"]
+    },
+    "moveRight": {
+      "label": { "it": "Destra", "en": "Move Right" },
+      "keys": ["KeyD", "ArrowRight"],
+      "gamepad": ["LS_RIGHT"]
+    },
+    "sprint": {
+      "label": { "it": "Corri", "en": "Sprint" },
+      "keys": ["ShiftLeft", "ShiftRight"],
+      "gamepad": ["L3"]
+    },
+    "jump": {
+      "label": { "it": "Salta", "en": "Jump" },
+      "keys": ["Space"],
+      "gamepad": ["A"]
+    },
+    "interact": {
+      "label": { "it": "Interagisci / Scinni", "en": "Interact / Exit" },
+      "keys": ["KeyE"],
+      "gamepad": ["X"]
+    },
+    "enterCar": {
+      "label": { "it": "Sali in macchina", "en": "Enter Vehicle" },
+      "keys": ["KeyQ"],
+      "gamepad": ["Y"]
+    },
+    "vehiclePart": {
+      "label": { "it": "Apri / Chiudi parte", "en": "Toggle Vehicle Part" },
+      "keys": ["KeyO"],
+      "gamepad": ["X"]
+    },
+    "punch": {
+      "label": { "it": "Futti a lignati", "en": "Throw Hands" },
+      "keys": ["KeyF"],
+      "gamepad": ["B"]
+    },
+    "camera": {
+      "label": { "it": "Cambia visuale", "en": "Cycle Camera" },
+      "keys": ["KeyC"],
+      "gamepad": ["Y"]
+    },
+    "pause": {
+      "label": { "it": "Menu / Pausa", "en": "Menu / Pause" },
+      "keys": ["Escape", "KeyP"],
+      "gamepad": ["START"]
+    },
+    "confirm": {
+      "label": { "it": "Conferma", "en": "Confirm" },
+      "keys": ["Enter", "Space"],
+      "gamepad": ["A"]
+    },
+    "back": {
+      "label": { "it": "Indietro", "en": "Back" },
+      "keys": ["Escape", "Backspace"],
+      "gamepad": ["B"]
+    },
+    "map": {
+      "label": { "it": "Mappa", "en": "Map" },
+      "keys": ["KeyM"],
+      "gamepad": ["SELECT"]
+    },
+    "events": {
+      "label": { "it": "Eventi", "en": "Events" },
+      "keys": ["KeyV"],
+      "gamepad": ["X"]
+    },
+    "controls": {
+      "label": { "it": "Comandi", "en": "Controls" },
+      "keys": ["Slash", "F1"],
+      "gamepad": []
+    },
+    "players": {
+      "label": { "it": "Giocatori", "en": "Players" },
+      "keys": ["Tab"],
+      "gamepad": ["R3"]
+    },
+    "talkWheel": {
+      "label": { "it": "Ruota messaggi", "en": "Talk Wheel" },
+      "keys": ["KeyT"],
+      "gamepad": ["DPAD_UP"]
+    },
+    "radioToggle": {
+      "label": { "it": "Radio on/off", "en": "Radio Toggle" },
+      "keys": ["KeyN"],
+      "gamepad": ["DPAD_LEFT"]
+    },
+    "radioNext": {
+      "label": { "it": "Prossima canzone", "en": "Next Song" },
+      "keys": ["KeyB"],
+      "gamepad": ["DPAD_RIGHT"]
+    },
+    "talk": {
+      "label": { "it": "Parla", "en": "Talk" },
+      "keys": ["KeyT"],
+      "gamepad": ["DPAD_UP"]
+    },
+    "drink": {
+      "label": { "it": "Bevi", "en": "Drink" },
+      "keys": ["KeyK"],
+      "gamepad": ["DPAD_DOWN"]
+    },
+    "navUp": {
+      "label": { "it": "Su", "en": "Up" },
+      "keys": ["ArrowUp", "KeyW"],
+      "gamepad": ["DPAD_UP", "LS_UP"]
+    },
+    "navDown": {
+      "label": { "it": "Giù", "en": "Down" },
+      "keys": ["ArrowDown", "KeyS"],
+      "gamepad": ["DPAD_DOWN", "LS_DOWN"]
+    },
+    "navLeft": {
+      "label": { "it": "Sinistra", "en": "Left" },
+      "keys": ["ArrowLeft", "KeyA"],
+      "gamepad": ["DPAD_LEFT", "LS_LEFT"]
+    },
+    "navRight": {
+      "label": { "it": "Destra", "en": "Right" },
+      "keys": ["ArrowRight", "KeyD"],
+      "gamepad": ["DPAD_RIGHT", "LS_RIGHT"]
+    },
+    "tabPrev": {
+      "label": { "it": "Scheda precedente", "en": "Previous Tab" },
+      "keys": ["BracketLeft"],
+      "gamepad": ["LB"]
+    },
+    "tabNext": {
+      "label": { "it": "Scheda successiva", "en": "Next Tab" },
+      "keys": ["BracketRight"],
+      "gamepad": ["RB"]
+    },
+    "zoomIn": {
+      "label": { "it": "Zoom avanti", "en": "Zoom In" },
+      "keys": ["Equal"],
+      "gamepad": ["RT"]
+    },
+    "zoomOut": {
+      "label": { "it": "Zoom indietro", "en": "Zoom Out" },
+      "keys": ["Minus"],
+      "gamepad": ["LT"]
+    },
+    "diagnosticsToggle": {
+      "label": { "it": "Diagnostica input", "en": "Input Diagnostics" },
+      "keys": ["F9"],
+      "gamepad": []
+    }
+  }
+}

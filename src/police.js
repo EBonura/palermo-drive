@@ -17,12 +17,9 @@ import { li as langIdx } from './lang.js';   // one language at a time (src/lang
 import { sfx } from './sfx.js';
 import { createElement, setText } from './ui/components.js';
 import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+import { clamp, wrapPi, hyp2 as hyp } from './math.js';
 
 const { FINE_PER_LEVEL } = economyData;
-
-const hyp = (a, b) => Math.sqrt(a * a + b * b);   // Math.hypot boxes a number per call (docs/PERF.md)
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-const wrapPi = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
 // ---------- glow points: light bars, hazard lights. One draw call, additive, depth-tested ----------
 export function createBeacons(scene, camera) {

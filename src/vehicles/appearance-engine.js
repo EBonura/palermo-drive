@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import rawAppearanceData from '../../assets/vehicles/appearance-palettes.json' with { type: 'json' };
 import { drawRoundedRect, drawFittedText } from '../texture-engine.js';
 import { hashString, rng as seededRandom } from '../rng.js';
-import { PLAYER_PLATE_TEXTS } from './plate-generator.js';
+import { PLAYER_PLATE_TEXTS, generatePlateText } from './plate-generator.js';
 
 function deepFreeze(value) {
   if (!value || typeof value !== 'object') return value;
@@ -148,12 +148,11 @@ export function generateVehicleAppearance({
     };
   }
 
-  const plateList = PLAYER_PLATE_TEXTS;
-  const plateIndex = Math.min(plateList.length - 1, Math.floor(rng() * plateList.length));
-  let plateText = plateList[plateIndex];
+  let plateText = generatePlateText(effectiveSeed);
 
   let livery = null;
-  let decals = [];
+  const defaultDecals = APPEARANCE_DATA.vehicleDefaults?.[vehicleId]?.decals;
+  let decals = Array.isArray(defaultDecals) ? defaultDecals.map(resolveDecalSpec).filter(Boolean) : [];
 
   if (overrides && typeof overrides === 'object') {
     if (typeof overrides.livery === 'string' && Object.prototype.hasOwnProperty.call(APPEARANCE_DATA.commercialLiveries, overrides.livery)) {

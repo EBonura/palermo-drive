@@ -62,14 +62,16 @@ try {
       const ok = game.vehicle.takeStreetVehicle('lapa50', v);
       const root = scene.getObjectByName('player-street-vehicle');
       const body = root.children.find(child => child.isInstancedMesh && child.geometry.attributes.wheelSpin);
-      const hasGlass = root.children.some(child => child.geometry === gb.geometry && child.material === gb.material) && root.children.length === 3;
+      const hasGlass = root.children.some(child => child.geometry === gb.geometry && child.material === gb.material) &&
+        root.children.filter(child => child.name !== 'license-plates').length === 3;
+      const hasPlates = !!root.getObjectByName('license-plates');
       const wheelPhase = [body.geometry.attributes.wheelSpin.array[0], body.geometry.attributes.wheelSteer.array[0]];
       const parked = game.vehicle.detachParked({ x: v.x, y: v.y, z: v.z, th: v.rot });
       const parkedGlass = parked.root.children.some(child => child.geometry === gb.geometry && child.material === gb.material);
       const attached = game.vehicle.attachParked(parked);
       const restored = scene.getObjectByName('player-street-vehicle');
       const restoredBody = restored.children.find(child => child.isInstancedMesh && child.geometry.attributes.wheelSpin);
-      return { ok, hasGlass, parkedGlass, attached,
+      return { ok, hasGlass, hasPlates, parkedGlass, attached,
         restoredGlass: restored.children.some(child => child.geometry === gb.geometry && child.material === gb.material),
         wheelPhase, restoredWheelPhase: [restoredBody.geometry.attributes.wheelSpin.array[0], restoredBody.geometry.attributes.wheelSteer.array[0]] };
     });
@@ -90,7 +92,7 @@ try {
   assert.ok(result.wheelState.spin.every((v, i) => Math.abs(v - [0.4, -0.75][i]) < 1e-6));
   assert.ok(result.wheelState.steer.every((v, i) => Math.abs(v - [0.2, -0.3][i]) < 1e-6));
   assert.deepEqual(result.wheelState.colors, ['e47724', '356f9f']);
-  assert.ok(result.takeover.every(v => v.ok && v.hasGlass && v.parkedGlass && v.attached && v.restoredGlass));
+  assert.ok(result.takeover.every(v => v.ok && v.hasGlass && v.hasPlates && v.parkedGlass && v.attached && v.restoredGlass));
   const wheelPhases = [...result.takeover.map(v => v.wheelPhase), ...result.takeover.map(v => v.restoredWheelPhase)];
   for (const [i, actual] of wheelPhases.entries()) {
     const expected = i % 2 === 0 ? [0.4, 0.2] : [0, 0];

@@ -3,6 +3,8 @@
 // origin on the ground (y = 0) under the middle of the vehicle, +z forward, +x left, +y up.
 import * as THREE from 'three';
 import { advanceWheelSpin } from './moving-parts.js';
+import { attachLicensePlatePair, generatePlateText } from './plate-generator.js';
+import { getWheelieProfile } from './two-wheel-dynamics.js';
 import rawTwoWheelers from '../../assets/vehicles/two-wheelers.json' with { type: 'json' };
 
 const PI = Math.PI;
@@ -101,6 +103,7 @@ function createBuilderContext(model, options) {
     headlight: makeMat('#fff8dc', { roughness: 0.15, metalness: 0.1, emissive: '#ffefc2', emissiveIntensity: 0.65 }),
     taillight: makeMat('#d62424', { roughness: 0.2, metalness: 0.1, emissive: '#ff2b2b', emissiveIntensity: 0.55 }),
     display: makeMat('#183642', { roughness: 0.2, metalness: 0.1, emissive: '#3ee6c8', emissiveIntensity: 0.5 }),
+    indicator: makeMat('#e89a26', { roughness: 0.28, metalness: 0.08, emissive: '#ff8a16', emissiveIntensity: 0.35 }),
   };
 
   // Every primitive is immutable after attachment. Keep identical parts within
@@ -311,6 +314,17 @@ function buildScooter(ctx, rig, model) {
     // Exhaust & taillight
     addCyl(lean, 0.038, 0.042, 0.40, 10, mats.dark, [-0.16, r + 0.02, -halfWb + 0.12], [PI / 2 - 0.06, 0, 0]);
     addBox(lean, 0.12, 0.06, 0.04, mats.taillight, [0, 0.64, -L / 2 + 0.16]);
+  }
+
+  // Small amber lenses make the front and rear ends read clearly in traffic.
+  const rearSignalZ = model.id === 'delivery-scooter' ? -halfWb - 0.30 : -L / 2 - 0.025;
+  const rearSignalY = model.id === 'delivery-scooter' ? 0.86 : 0.66;
+  for (const side of [-1, 1]) {
+    const suffix = side > 0 ? 'L' : 'R';
+    addBox(lean, 0.045, 0.035, 0.035, mats.indicator,
+      [side * W * 0.31, deckY + 0.30, halfWb - 0.08]).name = `frontIndicator${suffix}`;
+    addBox(lean, 0.04, 0.035, 0.035, mats.indicator,
+      [side * (model.id === 'delivery-scooter' ? 0.24 : 0.14), rearSignalY, rearSignalZ]).name = `rearIndicator${suffix}`;
   }
 
   // Front fork & mudguard (children of fork, centered at z = +wheelbase/2)
@@ -755,8 +769,20 @@ export function buildTwoWheeler(modelId, options = {}) {
     buildEScooter(ctx, rigGroups, model);
   }
 
+  const plateWidth = model.category === 'motorcycle' || model.category === 'scooter' ? 0.2 : 0.14;
+  const plateHeight = model.category === 'motorcycle' || model.category === 'scooter' ? 0.06 : 0.05;
+  const plateText = options.plateText || generatePlateText(options.vehicleId || model.id);
+  const plates = attachLicensePlatePair(lean, plateText, {
+    width: plateWidth, height: plateHeight,
+    front: { x: 0, y: Math.max(0.42, model.dimensions[1] * 0.48), z: model.wheelbase * 0.5 + 0.14 },
+    rear: { x: 0, y: Math.max(0.38, model.dimensions[1] * 0.3), z: -model.dimensions[2] * 0.5 - 0.035 },
+  });
+
   const stats = computeStats(root);
   const { maxLean, maxSteer } = model.movement;
+  const wheelie = getWheelieProfile(modelId), rearContactY = model.wheelRadius, rearContactZ = -model.wheelbase / 2;
+  const wheelieEuler = new THREE.Euler(), wheelieRotation = new THREE.Quaternion();
+  const rearContact = new THREE.Vector3(0, rearContactY, rearContactZ), rotatedContact = new THREE.Vector3();
 
   let wheelSpin = 0;
   let crankSpin = 0;
@@ -775,7 +801,14 @@ export function buildTwoWheeler(modelId, options = {}) {
     fork.rotation.y = steer;
 
     const leanAngle = clamp(state.leanAngle || 0, -maxLean, maxLean);
-    lean.rotation.z = leanAngle;
+    lean.rotation.set(0, 0, leanAngle);
+    const wheelieAngle = wheelie.enabled ? clamp(state.wheelieAngle || 0, 0, wheelie.maxAngle) : 0;
+    lean.rotation.x = -wheelieAngle;
+    if (wheelieAngle > 1e-5) {
+      wheelieEuler.copy(lean.rotation); wheelieRotation.setFromEuler(wheelieEuler);
+      rotatedContact.copy(rearContact).applyQuaternion(wheelieRotation);
+      lean.position.set(rearContact.x - rotatedContact.x, rearContact.y - rotatedContact.y, rearContact.z - rotatedContact.z);
+    } else lean.position.set(0, 0, 0);
 
     if (crankset && state.pedaling && speed > 0.1) {
       const crankTravel = travel !== 0 ? travel : speed * dt;
@@ -789,6 +822,7 @@ export function buildTwoWheeler(modelId, options = {}) {
   function dispose() {
     if (disposed) return;
     disposed = true;
+    plates?.userData.dispose?.();
     root.traverse(node => {
       if (node.isInstancedMesh) node.dispose();
     });
@@ -813,6 +847,7 @@ export function buildTwoWheeler(modelId, options = {}) {
     riderAnchors: model.riderAnchors,
     posture: model.posture,
     stats,
+    plates,
     pose,
     dispose,
   };

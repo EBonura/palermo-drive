@@ -133,6 +133,13 @@ for (const [index, key] of quayKeys.entries()) {
   quay.unregisterQuays(key);
 }
 assert.deepEqual(bridge.structStats(), { n: 0, levels: 0, chans: 0 });
+assert.equal(bridge.disposeStructs(), true);
+bridge.initStructs({ wallGrid, ground: terrain, hasTile: () => true });
+bridge.setStructRoot(worldMesh);
+for (const key of bridgeKeys) bridge.registerStructs(tile(key), key);
+assert.ok(bridge.structStats().n > 0, 'Bridge registry can be initialized after disposal');
+for (const key of bridgeKeys) bridge.unregisterStructs(key);
+assert.equal(bridge.disposeStructs(), true);
 assert.equal(worldMesh.children.length, 0);
 assert.equal(collisions.size, 0);
 assert.equal(counts.material, 0, 'Shared materials survive tile removal');

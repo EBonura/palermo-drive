@@ -381,7 +381,36 @@
       "accent": "#df6e22",
       "text": "OFFICINA SERVICE",
       "compatibleFamilies": ["commercial", "civilian", "motorcycle", "player"]
+    },
+    "tascia-door-left": {
+      "id": "tascia-door-left",
+      "label": "Tascia Sicilian Sport Mark",
+      "category": "racing",
+      "targetComponent": "frontLeftDoor",
+      "anchor": { "position": [0.014, 0, -0.52], "rotation": [0, 1.5707963267948966, 0] },
+      "size": [0.72, 0.16],
+      "background": "#24262b",
+      "foreground": "#f3f2ee",
+      "accent": "#e3b928",
+      "text": "TASCIA",
+      "compatibleFamilies": ["player"]
+    },
+    "tascia-door-right": {
+      "id": "tascia-door-right",
+      "label": "Tascia Sicilian Sport Mark",
+      "category": "racing",
+      "targetComponent": "frontRightDoor",
+      "anchor": { "position": [-0.014, 0, -0.52], "rotation": [0, -1.5707963267948966, 0] },
+      "size": [0.72, 0.16],
+      "background": "#24262b",
+      "foreground": "#f3f2ee",
+      "accent": "#e3b928",
+      "text": "TASCIA",
+      "compatibleFamilies": ["player"]
     }
+  },
+  "vehicleDefaults": {
+    "tascia": { "decals": ["tascia-door-left", "tascia-door-right"] }
   },
   "commercialLiveries": {
     "plain-white": {

@@ -1,4 +1,4 @@
-import { hasOwn, isPositive as positive, isHexColor as color, isRecord as record, checkedFields, optionalField as optional } from '../engine/assets/validation.js';
+import { isPositive as positive, isHexColor as color, isRecord as record, checkedFields, optionalField as optional } from '../engine/assets/validation.js';
 
 export const SPECIES_DISTRIBUTION_ID = 'palermo-species';
 

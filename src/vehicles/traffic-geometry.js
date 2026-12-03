@@ -26,12 +26,13 @@ export function uploadTrafficInstances(attribute, count) {
 }
 
 // Bake the rig into the instanced traffic shader's attribute layout.
-export function bakeTrafficGeometry(root, describeMesh, { generateNormals = false, missingAttributes } = {}) {
+export function bakeTrafficGeometry(root, describeMesh, { generateNormals = false, missingAttributes, skipMesh } = {}) {
   root.updateMatrixWorld(true);
   const positions = [], normals = [], colors = [], tints = [], slots = [], pivots = [];
   const point = new THREE.Vector3(), normal = new THREE.Vector3(), normalMatrix = new THREE.Matrix3();
+  const instanceMatrix = new THREE.Matrix4(), worldMatrix = new THREE.Matrix4();
   root.traverse(node => {
-    if (!node.isMesh || !node.geometry) return;
+    if (!node.isMesh || !node.geometry || skipMesh?.(node)) return;
     const material = Array.isArray(node.material) ? node.material[0] : node.material;
     const { color, tint, slot = 0, pivot = FIXED_PIVOT } = describeMesh(node, material);
     const source = node.geometry;
@@ -44,10 +45,16 @@ export function bakeTrafficGeometry(root, describeMesh, { generateNormals = fals
       const { index } = geometry;
       const count = index?.count ?? position.count;
       const r = color?.r ?? 1, g = color?.g ?? 1, b = color?.b ?? 1;
-      normalMatrix.getNormalMatrix(node.matrixWorld);
-      for (let i = 0; i < count; i++) {
+      const instances = node.isInstancedMesh ? node.count : 1;
+      for (let j = 0; j < instances; j++) {
+        if (node.isInstancedMesh) {
+          node.getMatrixAt(j, instanceMatrix);
+          worldMatrix.multiplyMatrices(node.matrixWorld, instanceMatrix);
+        } else worldMatrix.copy(node.matrixWorld);
+        normalMatrix.getNormalMatrix(worldMatrix);
+        for (let i = 0; i < count; i++) {
         const vertex = index ? index.getX(i) : i;
-        point.fromBufferAttribute(position, vertex).applyMatrix4(node.matrixWorld);
+        point.fromBufferAttribute(position, vertex).applyMatrix4(worldMatrix);
         normal.fromBufferAttribute(normalAttribute, vertex).applyMatrix3(normalMatrix).normalize();
         positions.push(point.x, point.y, point.z);
         normals.push(normal.x, normal.y, normal.z);
@@ -55,6 +62,7 @@ export function bakeTrafficGeometry(root, describeMesh, { generateNormals = fals
         tints.push(tint);
         slots.push(slot);
         pivots.push(pivot[0], pivot[1], pivot[2], pivot[3]);
+        }
       }
     } finally {
       if (geometry !== source) geometry.dispose();
@@ -103,6 +111,6 @@ export function buildTwoWheelTrafficGeometry(modelId) {
       else if (belongsTo(node, rig.fork)) pivot = forkPivot;
       const paint = material?.color?.getHex() === PAINT_HEX;
       return { pivot, tint: paint ? 1 : 0, color: paint ? null : material?.color };
-    }, { missingAttributes: `Missing geometry attributes in ${modelId}` });
+    }, { missingAttributes: `Missing geometry attributes in ${modelId}`, skipMesh: node => node.userData?.licensePlate });
   } finally { rig.dispose(); }
 }

@@ -71,6 +71,7 @@ const wrapCell = (ix, iz) => (ix & 63) | ((iz & 63) << 6);
 export class TerrainBuckets {
   constructor(cell) { this.cell = cell; this.buckets = new Map(); this.hits = new Uint16Array(4096); }
   get size() { return this.buckets.size; }
+  clear() { this.buckets.clear(); this.hits.fill(0); }
   at(ix, iz) { return this.buckets.get(cellKey(ix, iz)); }
   mayContain(ix, iz) { return this.hits[wrapCell(ix, iz)] !== 0; }
   add(x0, z0, x1, z1, item) {

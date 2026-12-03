@@ -106,6 +106,7 @@ export function buildTram(tr, key) {
   // catenary poles
   if (tr.o && tr.o.length) {
     const im = new THREE.InstancedMesh(poleGeo, poleMat, tr.o.length);
+    im.userData.sharedGeometry = true;
     tr.o.forEach(([x, z, yaw], i) => { _e.set(0, yaw + Math.PI / 2, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(x, groundY(x, z) + (raisedFn(x, z) ? 0.15 : 0), z); im.setMatrixAt(i, _m.compose(_p, _q, _s)); });
     im.instanceMatrix.needsUpdate = true; im.castShadow = true; im.computeBoundingSphere(); g.add(im);
   }
@@ -119,6 +120,7 @@ const { count: MODULES, length: MOD_LEN, gap: GAP } = tram.module;
 const { speed: SPEED, acceleration: ACC, deceleration: DEC, stopSeconds: DWELL } = tram.motion;
 const trams = [];
 let meshes = null;
+let removeHooks = null;
 function pathOf(pt) {
   if (pt.cum) return pt;
   const p = pt.path, n = p.length / 2, cum = new Float32Array(n);
@@ -179,9 +181,26 @@ function startTrams() {
   meshes.userData.leanMover = { box: [0, 0, 0, 0, 0, 0], parts: new Float32Array(trams.length * 6) };
   const other = pi => pats.findIndex((q, j) => j !== pi && q.line === pats[pi].line);
   const tick = dt => { stepTrams(dt, pats, other); };
-  const prevTick = hooks.tick; hooks.tick = dtt => { if (prevTick) prevTick(dtt); tick(dtt); };
-  const prevFall = hooks.fall; hooks.fall = (car, ball) => { if (prevFall) prevFall(car, ball); collideTrams(car); };
+  const prevTick = hooks.tick, prevFall = hooks.fall;
+  const tickHook = dtt => { prevTick?.(dtt); tick(dtt); };
+  const fallHook = (car, ball) => { prevFall?.(car, ball); collideTrams(car); };
+  hooks.tick = tickHook; hooks.fall = fallHook;
+  removeHooks = () => {
+    if (hooks.tick === tickHook) hooks.tick = prevTick;
+    if (hooks.fall === fallHook) hooks.fall = prevFall;
+  };
   writeInstances();
+}
+
+export function disposeTrams(scene) {
+  if (!meshes || (scene && meshes.parent !== scene)) return false;
+  removeHooks?.(); removeHooks = null;
+  meshes.removeFromParent(); meshes.geometry.dispose(); meshes.material.dispose(); meshes.dispose();
+  meshes = null; trams.length = 0; car0 = null; root = null; raisedFn = () => false;
+  poleGeo?.dispose(); poleMat?.dispose(); poleGeo = poleMat = null;
+  railMat?.map?.dispose(); railMat?.dispose(); railMat = null;
+  solidMat?.dispose(); solidMat = null; wireMat?.dispose(); wireMat = null;
+  return true;
 }
 
 let car0 = null;

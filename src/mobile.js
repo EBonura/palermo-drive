@@ -18,7 +18,7 @@ export const QUALITY = { mobile: touch, pixelRatio: 2 };
 
 // Bulb-horn shape for the CLACSON pad.
 const HORN_ICON = '<svg viewBox="0 0 24 24"><path d="M3 10v4h3l7 5V5L6 10H3z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
-const KEYS = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'ShiftLeft', 'KeyH', 'KeyF', 'KeyX'];
+const KEYS = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'ShiftLeft', 'ControlLeft', 'KeyH', 'KeyF', 'KeyX'];
 
 const ICON = {
   left: '<svg viewBox="0 0 48 48"><path d="M28 10 14 24l14 14" /></svg>',
@@ -30,7 +30,7 @@ const ICON = {
   wing: '<svg viewBox="0 0 48 48"><path d="M6 30c4-1 8-5 10-10 2 3 3 6 3 9 2-2 4-6 4-10 3 3 4 7 3 11 4-1 7-4 9-9 1 5-1 11-5 14-5 3-14 3-24-5z" /></svg>',
 };
 
-export function setupMobile({ keys, camState, renderer, camera }) {
+export function setupMobile({ keys, input, camState, renderer, camera }) {
   const root = document.documentElement;
   let enabled = false;
 
@@ -119,11 +119,13 @@ export function setupMobile({ keys, camState, renderer, camera }) {
   });
   steer.append(wheeliePad);
   const drive = createElement('div', 'tc-drive');
+  const runPad = pad('p-nos', 'ShiftLeft', ICON.nos, 'NOS');
+  const sprintPad = pad('p-sprint', 'ControlLeft', ICON.nos, 'SPRINT');
   drive.append(
     pad('p-hb', 'Space', ICON.brake, 'FRENO'),
     pad('p-brake', 'KeyS', ICON.down, 'RETRO'),
     pad('p-gas', 'KeyW', ICON.up, 'GAS'),
-    pad('p-nos', 'ShiftLeft', ICON.nos, 'NOS'),
+    runPad, sprintPad,
     pad('p-horn', 'KeyH', HORN_ICON, 'CLACSON'),
     pad('p-fly', 'KeyF', ICON.wing, 'VOLA'));   // only shown with wings fitted (html.pd-wings, src/vehicle.js)
   ui.append(steer, drive);
@@ -131,11 +133,25 @@ export function setupMobile({ keys, camState, renderer, camera }) {
   // pointerId -> key currently under that finger (null while it is over nothing)
   const fingers = new Map();
   const applied = {};
+  let lastFootContext = null;
+  function updateFootLabels() {
+    const walking = root.classList.contains('pd-on-foot');
+    if (walking === lastFootContext) return;
+    lastFootContext = walking;
+    const label = walking ? T('CORRI', 'RUN') : 'NOS';
+    runPad.querySelector('b').textContent = label;
+    runPad.setAttribute('aria-label', label);
+  }
   function sync() {
     const down = new Set(fingers.values());
     for (const k of KEYS) {
       const want = down.has(k);
-      if (!!applied[k] !== want) { applied[k] = want; keys[k] = want; pads.get(k)?.classList.toggle('on', want); }
+      if (!!applied[k] !== want) {
+        applied[k] = want;
+        if (input) input.setVirtualInput(k, want ? 1 : 0);
+        else keys[k] = want;
+        pads.get(k)?.classList.toggle('on', want);
+      }
     }
   }
   function padAt(x, y) {
@@ -187,5 +203,5 @@ export function setupMobile({ keys, camState, renderer, camera }) {
   else addEventListener('pointerdown', e => { if (e.pointerType === 'touch') enable(); }, { once: false, capture: true, passive: true });
   // true while the "turn your phone" prompt covers the screen (touch UI on, portrait): src/main.js holds the game while it shows
   const portraitMQ = matchMedia('(orientation: portrait)');
-  return { rotatePrompt: () => enabled && !rotate.hidden && portraitMQ.matches };
+  return { rotatePrompt: () => { if (enabled) updateFootLabels(); return enabled && !rotate.hidden && portraitMQ.matches; } };
 }

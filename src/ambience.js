@@ -19,7 +19,7 @@ const RING = [[40, 0.75], [110, 0.42], [220, 0.2]], DIRS = 8, BELL_HOURS = [8, 1
 
 export function createAmbience({ camera, car, game, traffic, groundY, getWorld }) {
   const tram = { d: 1e9, x: 0, z: 0, v: 0, bell: false };
-  let acc = 0, sea = 0, seaPan = 0, gullT = 12, lastHour = -1, clopT = 0, time = 0;
+  let acc = 0, sea = 0, seaPan = 0, gullT = 12, lastHour = -1, clopT = 0;
   const L = { rain: 0, wind: 0, sea: 0, cicada: 0, cricket: 0, air: 0, rails: 0 };   // what was last asked for (the debug readout)
 
   function lookForSea() {
@@ -68,7 +68,7 @@ export function createAmbience({ camera, car, game, traffic, groundY, getWorld }
 
   return {
     update(dt) {
-      time += dt; acc += dt;
+      acc += dt;
       if (acc >= 0.2) { slow(acc); acc = 0; }
       hooves(dt);
     },

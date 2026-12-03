@@ -104,6 +104,11 @@ c2.destroy();
 
 // 3. UI primitives
 const root = new MockElement();
+const keyHint = UI.keyHint({ keys: ['W', '<X>'], text: 'Drive <safely>', doc: mockDoc });
+assert.equal(keyHint.element.className, 'pd-ui-container pd-ctlr');
+assert.deepEqual(keyHint.keyElement.children.map(key => key.textContent), ['W', '<X>']);
+assert.equal(keyHint.textElement.textContent, 'Drive <safely>');
+keyHint.destroy();
 const card = UI.card({ doc: mockDoc, gap: 12, theme: 'midnight' }).mount(root);
 assert.equal(root.children.length, 1);
 assert.equal(card.element.dataset.pdTheme, 'midnight');

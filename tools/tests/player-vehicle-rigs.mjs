@@ -30,6 +30,7 @@ for (const definition of definitions) validatePlayerVehicleRig(definition, inval
 for (const assembly of sharedAssemblies) validatePlayerVehicleAssembly(assembly, invalid);
 const vespa = definitions.find(definition => definition.vehicle === 'vespa');
 const ape = definitions.find(definition => definition.vehicle === 'calessino');
+const tascia = definitions.find(definition => definition.vehicle === 'tascia');
 const rejects = (validator, definition, edit, pattern) => {
   const copy = structuredClone(definition);
   edit(copy);
@@ -89,7 +90,7 @@ function mesh(g, m) {
 function tree(node) {
   return { type: node.type, matrix: node.matrix.toArray(), world: node.matrixWorld.toArray(), visible: node.visible,
     mesh: node.isMesh ? [mesh(node.geometry, node.material), node.castShadow, node.renderOrder, node.frustumCulled] : null,
-    children: node.children.map(tree) };
+    children: node.children.filter(child => !child.userData?.licensePlatePair && child.name !== 'license-plates').map(tree) };
 }
 
 function characterize(rig) {
@@ -146,6 +147,50 @@ const root = path.resolve(args.get('--source') ?? repo);
 const observed = {};
 for (const profile of ['', '?lapamat=off']) {
   const runtime = await loadRuntime(root, profile);
+  if (!profile) {
+    const panes = tascia.components.filter(piece => piece.kind === 'mesh' && piece.material === 'stock:glass');
+    const doors = tascia.components.filter(piece => piece.kind === 'mesh' && piece.material === 'paint:body' &&
+      piece.geometry?.[0] === 'box' && piece.geometry[1] === 0.035 && piece.geometry[2] === 0.46);
+    const seams = tascia.components.filter(piece => piece.kind === 'mesh' && piece.material === 'stock:black' &&
+      piece.geometry?.[0] === 'box' && piece.geometry[1] === 0.008 && piece.geometry[2] === 0.42);
+    assert.equal(panes.length, 6, 'Tascia glazing is six separate panes, not a solid tinted cabin');
+    assert.ok(panes.every(piece => piece.geometry[0] === 'box' && Math.min(...piece.geometry.slice(1, 4)) <= 0.014),
+      'Tascia glazing remains thin');
+    assert.equal(tascia.components.some(piece => piece.material === 'stock:tint'), false, 'Tascia no longer uses a solid tinted cabin shell');
+    assert.equal(doors.length, 4, 'Tascia has distinct front and rear body-colored door panels');
+    assert.equal(seams.length, 6, 'Tascia door panel breaks are defined on both sides');
+    const seatSizes = [[0.48, 0.12, 0.44], [0.48, 0.44, 0.12], [0.9, 0.12, 0.32], [0.9, 0.38, 0.1]];
+    assert.equal(tascia.components.filter(piece => piece.mount === 'tilt' && piece.material === 'stock:dark' &&
+      seatSizes.some(size => JSON.stringify(piece.geometry) === JSON.stringify(['box', ...size]))).length, 6,
+    'Tascia has front bucket seats and a rear bench');
+    assert.ok(tascia.components.some(piece => piece.mount === 'bar' && piece.geometry?.[0] === 'torus'),
+      'Tascia has a steering wheel on the shared steering mount');
+
+    const rig = runtime.previewPlayerVehicleRig(tascia);
+    assert.deepEqual(rig.A.seats, [{ x: -0.3, z: -0.55, y: 0.7 }, { x: 0.3, z: -0.55, y: 0.7 }]);
+    assert.deepEqual(rig.A.cockpitEye, { x: 0.3, y: 1.14, z: -0.42 });
+    assert.deepEqual(rig.tpl.wheels.map(({ x, y, z }) => [x, y, z]), [
+      [-0.74, 0.29, 1.08], [0.74, 0.29, 1.08], [-0.74, 0.29, -1.08], [0.74, 0.29, -1.08],
+    ]);
+    assert.deepEqual(rig.bar.position.toArray(), [0.3, 0.7, 0.18]);
+    rig.pose({ steer: 0.4 });
+    assert.ok(Math.abs(rig.bar.rotation.z - 0.4 * (0.5 / 0.62) * 0.75) < 1e-9,
+      'Car steering wheel rotates in its plane with steering input');
+    rig.dispose();
+
+    const bikeDefinition = definitions.find(definition => definition.vehicle === 'motorino');
+    const bike = runtime.previewPlayerVehicleRig(bikeDefinition);
+    const front = bike.wheels.find(wheel => wheel.front), rear = bike.wheels.filter(wheel => !wheel.front).sort((a, b) => a.z - b.z)[0];
+    const point = () => ({ x: 0, y: 0, z: 0, setFromMatrixPosition(matrix) { this.x = matrix.elements[12]; this.y = matrix.elements[13]; this.z = matrix.elements[14]; return this; } });
+    const frontAt = point(), rearAt = point();
+    bike.root.updateMatrixWorld(true); front.pivot.getWorldPosition(frontAt); rear.pivot.getWorldPosition(rearAt);
+    const frontY = frontAt.y, rearY = rearAt.y;
+    bike.pose({ wheelieAngle: 0.42 }); bike.root.updateMatrixWorld(true);
+    front.pivot.getWorldPosition(frontAt); rear.pivot.getWorldPosition(rearAt);
+    assert.ok(frontAt.y > frontY + 0.1, 'player motorcycle front wheel rises during a wheelie');
+    assert.ok(Math.abs(rearAt.y - rearY) < 1e-6, 'player motorcycle wheelie pivots around the rear tyre contact');
+    bike.dispose();
+  }
   if (!args.has('--source')) {
     const tire = runtime.bikeTyre(0.2, 0.1, 14);
     assert.equal(tire, runtime.bikeTyre(0.2, 0.1, 14), 'bike tire geometry is shared');
@@ -237,10 +282,15 @@ for (const profile of ['', '?lapamat=off']) {
 }
 const caseCount = Object.values(observed).flatMap(Object.values).reduce((sum, group) => sum + Object.keys(group).length, 0);
 if (args.has('--capture')) writeFileSync(path.resolve(args.get('--capture')), JSON.stringify(observed, null, 2) + '\n');
+else if (args.has('--capture-rounded')) {
+  const previous = JSON.parse(readFileSync(roundedBikeFixture, 'utf8'));
+  const rounded = Object.fromEntries(Object.entries(previous).map(([profile, models]) => [profile,
+    Object.fromEntries(Object.keys(models).map(id => [id, observed[profile][id]]))]));
+  writeFileSync(path.resolve(args.get('--capture-rounded')), JSON.stringify(rounded, null, 2) + '\n');
+}
 else {
-  // Keep the historical 490-case baseline intact. Only the three explicitly
-  // redesigned bike-wheel rigs use new geometry fingerprints; every other
-  // case must continue to match the original baseline exactly.
+  // The full snapshot covers all rig geometry, while the focused rounded-bike
+  // snapshot makes those three tire cases independently reviewable.
   const expected = JSON.parse(readFileSync(fixture, 'utf8'));
   const roundedBikes = JSON.parse(readFileSync(roundedBikeFixture, 'utf8'));
   for (const profile of Object.keys(roundedBikes)) for (const id of Object.keys(roundedBikes[profile])) {

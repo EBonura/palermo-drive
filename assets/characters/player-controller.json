@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "actor": {
+    "width": 0.62,
+    "height": 1.72,
+    "massKg": 68,
+    "colliderRadius": 0.28
+  },
+  "movement": {
+    "walkSpeed": 2.1,
+    "runSpeed": 7.2,
+    "sprintSpeed": 9.4,
+    "acceleration": 11,
+    "deceleration": 13,
+    "turnRate": 8.5,
+    "maxStepHeight": 0.65,
+    "maxSlope": 0.85
+  },
+  "camera": {
+    "distance": 4.2,
+    "minDistance": 2.5,
+    "maxDistance": 6.2,
+    "height": 2.15,
+    "eyeHeight": 1.12,
+    "lookAhead": 5.5,
+    "minPitch": -0.32,
+    "maxPitch": 0.68,
+    "pitchSensitivity": 0.004,
+    "mouseSensitivity": 0.006,
+    "keyboardYawSensitivity": 2.4,
+    "gamepadYawSensitivity": 2.7,
+    "gamepadPitchSensitivity": 1.5,
+    "wheelZoomStep": 0.32,
+    "transitionRate": 6
+  },
+  "interaction": {
+    "distance": 1.65,
+    "personalSpace": 0.78
+  },
+  "collision": {
+    "maxCorrection": 0.12,
+    "maxObjectImpulse": 0
+  },
+  "animation": {
+    "walkRate": 1.4,
+    "runRate": 2.2,
+    "sprintRate": 2.8,
+    "transitionRate": 8
+  }
+}

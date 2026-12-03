@@ -13,6 +13,9 @@ import { buildBusPreviewGeometry, busGlassGeometry, buildParkedModels, makeMater
 import { accessoryPreviewOptions, buildRuntimePreview } from './asset-inspector-runtime.js';
 import { APPEARANCE_DATA, generateVehicleAppearance, attachDecalToTarget } from '../src/vehicles/appearance-engine.js';
 import { Component, createElement, setText } from '../src/ui/components.js';
+import { validateAssetGeometry, formatValidationReport } from '../src/baking/geometry-validator.js';
+import { classifyAssetRole } from '../src/engine/assets/entity-schema.js';
+import { resolveSurfaceMaterial } from '../src/texture-engine.js';
 
 const el = id => document.getElementById(id);
 const select = el('asset'), variant = el('variant');
@@ -98,7 +101,89 @@ light.position.set(3, 5, 2);
 scene.add(light, new THREE.GridHelper(12, 24, '#627374', '#405052'), new THREE.AxesHelper(0.5));
 const colliderMaterial = new THREE.LineBasicMaterial({ color: '#ffc16b' });
 const colliders = new THREE.Group();
-scene.add(colliders);
+const wireframeMaterial = new THREE.LineBasicMaterial({ color: '#9cf5ff', opacity: 0.45, transparent: true });
+const normalOverlayMaterial = new THREE.LineBasicMaterial({ color: '#6bffb8' });
+const wireframeGroup = new THREE.Group();
+const normalsGroup = new THREE.Group();
+scene.add(colliders, wireframeGroup, normalsGroup);
+
+function clearOverlayGroup(group) {
+  for (const child of [...group.children]) {
+    group.remove(child);
+    child.geometry?.dispose?.();
+  }
+}
+
+function rebuildMeshOverlays(rootObject) {
+  clearOverlayGroup(wireframeGroup);
+  clearOverlayGroup(normalsGroup);
+  if (!rootObject) return;
+  const targets = [];
+  rootObject.traverse(node => {
+    if (node.isMesh && node.geometry?.attributes?.position) targets.push(node);
+  });
+  for (const node of targets) {
+    node.updateWorldMatrix(true, false);
+    const wire = new THREE.LineSegments(new THREE.WireframeGeometry(node.geometry), wireframeMaterial);
+    wire.applyMatrix4(node.matrixWorld);
+    wireframeGroup.add(wire);
+
+    const pos = node.geometry.attributes.position;
+    const norm = node.geometry.attributes.normal;
+    if (norm && pos.count <= 12000) {
+      const segs = new Float32Array(pos.count * 6);
+      const scaleLen = 0.08;
+      for (let i = 0; i < pos.count; i++) {
+        const px = pos.array[i * 3], py = pos.array[i * 3 + 1], pz = pos.array[i * 3 + 2];
+        const nx = norm.array[i * 3], ny = norm.array[i * 3 + 1], nz = norm.array[i * 3 + 2];
+        segs[i * 6] = px;
+        segs[i * 6 + 1] = py;
+        segs[i * 6 + 2] = pz;
+        segs[i * 6 + 3] = px + nx * scaleLen;
+        segs[i * 6 + 4] = py + ny * scaleLen;
+        segs[i * 6 + 5] = pz + nz * scaleLen;
+      }
+      const nGeo = new THREE.BufferGeometry();
+      nGeo.setAttribute('position', new THREE.BufferAttribute(segs, 3));
+      const nLines = new THREE.LineSegments(nGeo, normalOverlayMaterial);
+      nLines.applyMatrix4(node.matrixWorld);
+      normalsGroup.add(nLines);
+    }
+  }
+  wireframeGroup.visible = Boolean(el('wireframe')?.checked);
+  normalsGroup.visible = Boolean(el('normals')?.checked);
+}
+
+function updateValidationPanel(target, key) {
+  const panel = el('wcf-validation');
+  if (!panel) return;
+  if (!target?.geometry) {
+    panel.hidden = true;
+    panel.textContent = '';
+    return;
+  }
+  try {
+    const asset = target.asset || {};
+    const report = validateAssetGeometry(target.geometry, {
+      allowOpenBottom: true,
+      allowOpenSurface: target.allowOpenSurface,
+      allowNoCollider: true,
+      allowDisconnected: true,
+      collider: target.collider,
+    });
+    const role = classifyAssetRole(asset, target.collider);
+    const surface = resolveSurfaceMaterial(asset.material || 'concrete').descriptor;
+    const header = [
+      `Role: ${role} | Physical surface: ${surface.family} (mu=${surface.friction}, e=${surface.restitution})`,
+      `Collider: ${target.collider ? (target.collider.kind || target.collider.type || 'defined') : 'none'}`,
+    ].join('\n');
+    panel.textContent = header + '\n' + formatValidationReport(report, key);
+    panel.hidden = false;
+  } catch (err) {
+    panel.textContent = `Validation unavailable: ${err.message}`;
+    panel.hidden = false;
+  }
+}
 function addCircles(circles = []) {
   for (const [x, z, radius] of circles) {
     const points = Array.from({ length: 48 }, (_, index) => {
@@ -511,6 +596,9 @@ function show() {
     colliders.remove(child);
     child.geometry.dispose();
   }
+  clearOverlayGroup(wireframeGroup);
+  clearOverlayGroup(normalsGroup);
+  updateValidationPanel(null, '');
   const component = asset.category === 'component';
   const physicalModel = asset.category === 'prop' || asset.category === 'parked';
   el('bounds').disabled = !physicalModel && !component;
@@ -655,6 +743,9 @@ function show() {
   const triangles = counted.reduce((total, item) => total + (item.index?.count ?? item.attributes.position.count) / 3, 0);
   for (const batchGeometry of new Set(previewBatches.map(batch => batch.geometry))) batchGeometry.dispose();
   const sharedBy = model ? [...models.values()].filter(candidate => candidate.geometry === model.geometry).length : 0;
+  rebuildMeshOverlays(mesh);
+  if (mesh && el('mesh-visible')) mesh.visible = el('mesh-visible').checked;
+  if (model) updateValidationPanel({ geometry: model.geometry, collider: asset.collider, asset }, key);
   metadata.textContent = [
     source, key + ' | ' + vertices + ' vertices | ' + triangles + ' triangles',
     size.toArray().map(value => value.toFixed(2)).join(' × ') + ' m (X/Y/Z)',
@@ -714,9 +805,21 @@ el('export').addEventListener('click', () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
+el('mesh-visible')?.addEventListener('change', event => {
+  if (mesh) mesh.visible = event.target.checked;
+  render();
+});
 el('colliders').addEventListener('change', event => { colliders.visible = event.target.checked; render(); });
 el('bounds').addEventListener('change', event => {
   if (bounds) bounds.visible = event.target.checked;
+  render();
+});
+el('wireframe')?.addEventListener('change', event => {
+  wireframeGroup.visible = event.target.checked;
+  render();
+});
+el('normals')?.addEventListener('change', event => {
+  normalsGroup.visible = event.target.checked;
   render();
 });
 selectAsset();

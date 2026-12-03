@@ -21,7 +21,6 @@
 //   Words are [Italian, English] pairs; the first is Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026 (the document "new mission lines to rewrite"); the countdown and result words are the land races' own.
 import { createMissionSlot } from './event-calls.js';
 import { randomBetween } from './rng.js';
-import { clamp } from './math.js';
 import { advanceRaceRival, completeRace, createRacingLine, createRacePhases, updateRacePosition } from './route-guide.js';
 import * as THREE from 'three';
 import { createRaceCheckpoint, formatClock } from './hud.js';

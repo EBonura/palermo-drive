@@ -43,19 +43,22 @@ const context = new Proxy({}, {
 globalThis.document = { createElement: () => ({ getContext: () => context }) };
 const groundY = (x, z) => 4 + x * 0.1 + z * (z > 20 ? 0.6 : 0.2);
 const wallTextureSteps = function* () {};
-const wallMaterial = () => new THREE.MeshBasicMaterial();
+const acquireWallMaterial = () => ({ material: new THREE.MeshBasicMaterial(), release() {} });
 const dressWalls = list => list;
 const hooks = {};
 const build = new Function('THREE', 'Buf', 'Grow', 'buildFencePanels', 'groundY', 'hooks', 'sliceOver', 'wallTextureSteps',
-  'wallMaterial', 'LAYER', 'dressWalls', 'assetDefinition', 'FENCE_PROFILE_ID', 'prepareFenceProfile', 'resamplePolyline',
+  'acquireWallMaterial', 'LAYER', 'dressWalls', 'assetDefinition', 'FENCE_PROFILE_ID', 'prepareFenceProfile', 'resamplePolyline',
   read('src/fences.js').replace(/^import .*$/gm, '').replace(/^export /gm, '') +
-  '\nreturn { initFences, buildFences, breakSpeed, fenceStats };');
+  '\nreturn { initFences, disposeFences, buildFences, breakSpeed, fenceStats };');
 const runtime = build(THREE, Buf, Grow, buildFencePanels, groundY, hooks, () => false, wallTextureSteps,
-  wallMaterial, LAYER, dressWalls, assetDefinition, FENCE_PROFILE_ID, prepareFenceProfile, resamplePolyline);
+  acquireWallMaterial, LAYER, dressWalls, assetDefinition, FENCE_PROFILE_ID, prepareFenceProfile, resamplePolyline);
 
 const segments = [];
 const wall = { addSeg: (_, segment) => segments.push(segment) };
-runtime.initFences({ wall, scene: new THREE.Group() });
+const scene = new THREE.Group();
+const previousTick = hooks.tick;
+runtime.initFences({ wall, scene });
+assert.notEqual(hooks.tick, previousTick);
 const rows = [
   ...[0, 1, 2, 3, 4].map(s => ({ k: s < 3 ? 'f' : 'g', s, ex: s === 4, h: 1.2, p: [0, -s - 2, 5, -s - 2] })),
   { k: 'w', h: 1.6, p: [0, 1, 9, 1], rail: { s: 2, h: 0.8 } },
@@ -92,4 +95,33 @@ assert.equal(runtime.breakSpeed('unknown', 0, 0), 0);
 const digest = createHash('sha256').update(JSON.stringify({ meshes, contacts, paint, stats: runtime.fenceStats() })).digest('hex');
 // Legacy fixture at eee84a2. Includes panel textures, wall atlas layers, geometry and physics segments.
 assert.equal(digest, 'a79cbcb627fade34c7acdbe0a451153c03098f4b7fcbfe93959622b872df27aa');
+const panelMeshes = result.children.filter(mesh => mesh.isInstancedMesh);
+assert.ok(panelMeshes.length > 1);
+assert.ok(panelMeshes.every(mesh => mesh.userData.sharedGeometry === true));
+const second = runtime.buildFences(rows, 'second');
+let another = second.next();
+while (!another.done) another = second.next();
+const secondPanels = another.value.children.filter(mesh => mesh.isInstancedMesh);
+assert.equal(secondPanels.length, panelMeshes.length);
+for (let i = 0; i < panelMeshes.length; i++) {
+  assert.equal(secondPanels[i].geometry, panelMeshes[i].geometry);
+  assert.equal(secondPanels[i].userData.sharedGeometry, true);
+}
+const geometries = new Set(panelMeshes.map(mesh => mesh.geometry));
+const disposals = new Map([...geometries].map(geometry => [geometry, 0]));
+for (const geometry of geometries) geometry.addEventListener('dispose', () => disposals.set(geometry, disposals.get(geometry) + 1));
+assert.equal(runtime.disposeFences(new THREE.Group()), false);
+assert.ok([...disposals.values()].every(count => count === 0));
+assert.equal(runtime.disposeFences(scene), true);
+assert.equal(hooks.tick, previousTick);
+assert.equal(runtime.disposeFences(scene), false);
+assert.ok([...disposals.values()].every(count => count === 1));
+runtime.initFences({ wall, scene });
+assert.notEqual(hooks.tick, previousTick);
+const third = runtime.buildFences(rows, 'third');
+let rebuilt = third.next();
+while (!rebuilt.done) rebuilt = third.next();
+assert.ok(rebuilt.value.children.filter(mesh => mesh.isInstancedMesh).every(mesh => !geometries.has(mesh.geometry)));
+assert.equal(runtime.disposeFences(scene), true);
+assert.equal(hooks.tick, previousTick);
 console.log('Fence profile preserves panel paint, wall geometry and collision thresholds.');

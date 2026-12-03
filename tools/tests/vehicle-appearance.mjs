@@ -22,6 +22,7 @@ const {
   writeTrafficPanelOverride,
   TRAFFIC_PANEL_SLOTS,
 } = await import('../../src/vehicles/appearance-engine.js');
+const { generatePlateText, PLATE_TEXT_PROFILE, LICENSE_PLATE_WORDS } = await import('../../src/vehicles/plate-generator.js');
 
 {
   const data = new Float32Array(8).fill(1);
@@ -42,6 +43,13 @@ const {
     assert.equal(app.componentColors[app.mismatchedPanel.component], app.mismatchedPanel.color);
   }
   assert.ok(mismatches > 0);
+}
+
+{
+  const tascia = generateVehicleAppearance({ vehicleId: 'tascia', seed: 'player:tascia', family: 'player' });
+  assert.deepEqual(tascia.decals.map(decal => decal.id), ['tascia-door-left', 'tascia-door-right']);
+  assert.ok(tascia.decals.every(decal => ['frontLeftDoor', 'frontRightDoor'].includes(decal.targetComponent)));
+  assert.equal(tascia.plateText, generatePlateText('player:tascia'), 'Tascia default registration is stable');
 }
 
 // 1. Schema & immutability checks
@@ -93,6 +101,7 @@ assert.deepEqual(
 const EXPECTED_DECALS = [
   'sicilian-trinacria', 'palermo-rosanero', 'sport-stripes', 'retro-band',
   'delivery-arancine', 'commercial-panificio', 'commercial-frutta', 'garage-custom',
+  'tascia-door-left', 'tascia-door-right',
 ];
 assert.deepEqual(Object.keys(APPEARANCE_DATA.decals).sort(), [...EXPECTED_DECALS].sort());
 for (const id of EXPECTED_DECALS) {
@@ -120,8 +129,13 @@ for (const id of EXPECTED_LIVERIES) {
   }
 }
 
-// 2. Determinism & Sicilian license plates
-const ALLOWED_PLATES = new Set(['pigghia stu nummari i targa', '800A', 'SUCA', 'Cuinnutu']);
+// 2. Deterministic fictional Sicilian plates
+assert.equal(generatePlateText('stable-vehicle'), generatePlateText('stable-vehicle'));
+assert.notEqual(generatePlateText('stable-vehicle'), generatePlateText('other-vehicle'));
+assert.ok(LICENSE_PLATE_WORDS.includes(generatePlateText('stable-vehicle')));
+assert.equal(PLATE_TEXT_PROFILE.background, '#ffffff');
+assert.equal(PLATE_TEXT_PROFILE.ink, '#111111');
+assert.equal(PLATE_TEXT_PROFILE.fontWeight, 900);
 const a1 = generateVehicleAppearance({ vehicleId: 'veh-palermo-042', family: 'civilian', palette: 'civilian' });
 const a2 = generateVehicleAppearance({ vehicleId: 'veh-palermo-042', family: 'civilian', palette: 'civilian' });
 assert.deepEqual(a1, a2, 'Same vehicleId must produce identical appearance');
@@ -146,7 +160,7 @@ for (let i = 0; i < SAMPLES; i++) {
     palette: 'civilian',
   });
   tierCounts[app.colorTier] += 1;
-  assert.ok(ALLOWED_PLATES.has(app.plateText), `Unexpected plate: ${app.plateText}`);
+  assert.ok(LICENSE_PLATE_WORDS.includes(app.plateText));
   plateSeen.add(app.plateText);
 
   const compKeys = Object.keys(app.componentColors);
@@ -165,7 +179,7 @@ for (let i = 0; i < SAMPLES; i++) {
   }
 }
 
-assert.equal(plateSeen.size, 4, 'All 4 Sicilian license plates should appear across 10,000 samples');
+assert.ok(plateSeen.size >= LICENSE_PLATE_WORDS.length * 0.8, `Expected the fictional catalog to be sampled, got ${plateSeen.size}`);
 
 const commonRatio = tierCounts.common / SAMPLES;
 const uncommonRatio = tierCounts.uncommon / SAMPLES;

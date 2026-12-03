@@ -9,7 +9,7 @@ function resolveHornProfile(profileId) {
     || getAudioProfile('horns', 'compact');
 }
 
-export function createHorn({ keys, car, getVolume, profileId = 'lapa' }) {
+export function createHorn({ keys, input, car, getVolume, profileId = 'lapa' }) {
   let ctx = null, gain = null, oscs = [], pulse = 0, held = 0, latched = false;
   let activeProfile = resolveHornProfile(car?.hornProfile || profileId);
 
@@ -75,7 +75,7 @@ export function createHorn({ keys, car, getVolume, profileId = 'lapa' }) {
   }
 
   function update(dt, playing) {
-    const want = playing && !!keys.KeyH;
+    const want = playing && (input ? input.isPressed('horn') : !!keys.KeyH);
     if (!want) {
       latched = false;
       if (handle.isPlaying()) stop();

@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
-import { parkingBayFits, parkingBays, parkingLotBays, parkingPaint } from '../../src/signage/parking.js';
+import { parkingBayFits, parkingBays, parkingLotBays, parkingPaint, projectedBounds } from '../../src/signage/parking.js';
+
+const extentBuffer = [];
+assert.equal(projectedBounds([[10, 20], [12, 20], [12, 23], [10, 23]], 1, 0, 10, 20, extentBuffer), extentBuffer);
+assert.deepEqual(extentBuffer, [0, 2, 0, 3]);
+assert.deepEqual(projectedBounds([[0, 0], [0, 2], [3, 2], [3, 0]], 0, 1), [0, 2, -3, 0]);
 
 const p = [0, 0, 5, 0, 5, 2.5, 0, 2.5, 0, 0];
 const bays = parkingBays([

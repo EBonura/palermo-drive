@@ -1,3 +1,5 @@
+import { smoothstep } from './math.js';
+
 // The number work of a terrain tile's vertices (src/world.js terrainMesh): slope and normal from the ground heights, the colour (height, slope, road bench, land cover, paving, yards, the orthophoto's tint) and the
 // pavement, yard and road weights of each vertex of the grid. It runs in a pool worker (src/work-pool.js), so it uses no THREE and reads no game state: everything it needs comes in the payload, and it is the same
 // arithmetic, in the same order, as the loop it replaced (a THREE.Color is three numbers and lerp, copy and multiplyScalar are one line each), so the arrays it returns are the same bytes.
@@ -8,7 +10,7 @@
 export const PALETTE = ['shore', 'sand', 'plain', 'grove', 'dry', 'scrub', 'rockLo', 'rock', 'cut', 'urban', 'garden', 'pave', 'yard', 'shoulder'];
 export const PV_C = 5, PV_M = 50;
 const RF_M = 30;
-export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const smooth = smoothstep;
 export const inFlat = (f, x, z) => { let c = false; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) { const xi = f[i], zi = f[i + 1], xj = f[j], zj = f[j + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 export const sampleField = (f, a, x, z) => {
   const fx = Math.min(f.n - 1.001, Math.max(0, (x - f.x0) / PV_C)), fz = Math.min(f.n - 1.001, Math.max(0, (z - f.z0) / PV_C)), i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, q = j * f.n + i;
@@ -154,7 +156,7 @@ function terrainVertexWriter(p, ground, lowerGround) {
   const _c = col();
   const { terrainColor, cutBank, scratch: _r } = terrainPalette(C);
   const outskirtsGrade = (c, k) => { if (k > 0) { const l = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; scale(c, 1 - 0.4 * k); c.r += (l * 0.86 - c.r) * 0.4 * k; c.g += (l * 1.04 - c.g) * 0.4 * k; c.b += (l * 0.76 - c.b) * 0.4 * k; } return c; };
-  const histW = (x, z) => { const t = Math.min(1, Math.max(0, (Math.hypot(x, z) - hist[0]) / (hist[1] - hist[0]))); return 1 - t * t * (3 - 2 * t); };
+  const histW = (x, z) => 1 - smoothstep(hist[0], hist[1], Math.hypot(x, z));
   const inGR = (x, z) => x > gr.x0 && x < gr.x1 && z > gr.z0 && z < gr.z1;
   const tintAt = gt ? orthophotoTint(gt, x0, z0, gtSt) : null;
   const rowTint = [];

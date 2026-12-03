@@ -279,10 +279,10 @@ const versionName = `${fs.readFileSync(path.join(ROOT, 'VERSION'), 'utf8').trim(
 mustReplace(/<head>/, `<head>\n<meta name="pd-version" content="${version}" data-name="${versionName}">`, 'the <head> tag');
 // Content-Security-Policy as a <meta> (GitHub Pages cannot send headers): the published page runs only its own bundle (no inline script, no eval), takes images, audio and fonts from itself
 // (plus data: and blob: pictures), and may talk to itself. Style is 'unsafe-inline' because the modules add their own <style> blocks.
-// Checked on the built site: title, play, Garage, a race event and the credits raise no violation. The dev tree has no policy. If a new feature loads something from elsewhere, widen it here.
+// Checked on the built site: title, play, Garage, a race event and the credits raise no violation. The dev tree has no policy. If a new feature loads something from elsewhere, widen it here. Note Three.js r187 KTX2Loader spawns a blob: worker running Emscripten embind (requires blob: + 'unsafe-eval' + 'wasm-unsafe-eval').
 // The multiplayer client (docs/ONLINE.md) talks to one host, the relay in assets/online/endpoints.json: the socket (wss) and the one GET /status it asks after a failed connect (https, named too so that it never depends on a browser matching wss to https). Its origin is added only when that constant is set, so with it empty the policy allows no relay at all. --test-relay also allows a relay on this machine (tools/online), for a build that is only run in tests.
 // The play log (src/playlog.js) needs its one service host, the origin of playLog in assets/online/endpoints.json: added only when that constant is set, so with it empty the policy allows no extra host.
-const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:" + (MUSIC_BASE ? ' ' + new URL(MUSIC_BASE).origin : '') + "; font-src 'self'; connect-src 'self'" + (flag('online', true) !== 'false' && RELAY_URL ? ' ' + new URL(RELAY_URL).origin + ' https://' + new URL(RELAY_URL).host : '') + (flag('test-relay', false) ? ' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*' : '') + (PLAYLOG ? ' ' + new URL(PLAYLOG).origin : '') + "; object-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'self'";
+const CSP = "default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:" + (MUSIC_BASE ? ' ' + new URL(MUSIC_BASE).origin : '') + "; font-src 'self'; connect-src 'self'" + (flag('online', true) !== 'false' && RELAY_URL ? ' ' + new URL(RELAY_URL).origin + ' https://' + new URL(RELAY_URL).host : '') + (flag('test-relay', false) ? ' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*' : '') + (PLAYLOG ? ' ' + new URL(PLAYLOG).origin : '') + "; object-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'self' blob:";
 mustReplace(/<head>/, `<head>\n<meta http-equiv="Content-Security-Policy" content="${CSP}">\n<meta name="referrer" content="strict-origin-when-cross-origin">`, 'the <head> tag (policy)');
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ v: version, name: versionName }));
@@ -306,9 +306,49 @@ for (const f of ['favicon.ico', 'robots.txt', 'sitemap.xml']) fs.copyFileSync(pa
 // the static content pages (stampa, monumenti, radio, come-si-gioca, novita): plain HTML with their own images and the PDF, one stylesheet in assets/ui/pagine.css. They never load the game.
 for (const dir of ['stampa', 'monumenti', 'radio', 'come-si-gioca', 'novita']) fs.cpSync(path.join(ROOT, dir), path.join(OUT, dir), { recursive: true, filter: s => !path.basename(s).startsWith('.') });
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
+// Copy active runtime baking assets only (vegetation-lod.pdp, active KTX2 arrays, and lazy Basis transcoder);
+// pass --baking-all to also include opt-in/diagnostic fallback assets. Never include offline encoders (libktx, lab.html, quant-proto).
+const BAKING_SRC = path.join(ROOT, 'tools/baking/out');
+if (fs.existsSync(BAKING_SRC)) {
+  const BAKING_FILES = [
+    'pack-proto/vegetation-lod.pdp',
+    'ktx2/wall_array_13.etc1s.ktx2',
+    'ktx2/buildings_atlas_239.uastc.ktx2',
+  ];
+  if (flag('baking-all', false)) {
+    BAKING_FILES.push(
+      'unified-manifest.json',
+      'ktx2/wall_array_13.uastc.ktx2',
+      'ktx2/buildings_atlas_239.etc1s.ktx2',
+      'bollard.pdg', 'bench.pdg', 'bin_big.pdg', 'busstop.pdg',
+      'ficus.pdg', 'palm_date_a.pdg', 'pine.pdg', 'orange.pdg', 'shrub.pdg',
+      'pack-proto/props.pdp', 'pack-proto/vegetation.pdp',
+      'colliders/colliders.json',
+      ...['ficus', 'palm_date_a', 'palm_date_b', 'pine', 'pine_b', 'holm'].flatMap(s => [`lod-proto/${s}.lod2.pdg`, `lod-proto/${s}.lod3.pdg`]),
+      ...['w', 'c', 't', 'r'].map(k => `wall-textures/wall_${k}.pdt`),
+    );
+  }
+  for (const rel of BAKING_FILES) {
+    const srcFile = path.join(BAKING_SRC, rel);
+    if (!fs.existsSync(srcFile)) continue;
+    const dstFile = path.join(OUT, 'baking', rel);
+    fs.mkdirSync(path.dirname(dstFile), { recursive: true });
+    fs.copyFileSync(srcFile, dstFile);
+  }
+}
+const BASIS_SRC = path.join(HERE, 'node_modules/three/examples/jsm/libs/basis');
+if (fs.existsSync(BASIS_SRC)) {
+  for (const f of ['basis_transcoder.js', 'basis_transcoder.wasm']) {
+    const srcFile = path.join(BASIS_SRC, f);
+    if (!fs.existsSync(srcFile)) continue;
+    const dstFile = path.join(OUT, 'baking/basis', f);
+    fs.mkdirSync(path.dirname(dstFile), { recursive: true });
+    fs.copyFileSync(srcFile, dstFile);
+  }
+}
 if (DATA_MODE === 'raw') for (const f of ['palermo-data.js', 'props-data.js', 'context-data.js']) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
 
 // ---------- report ----------
 let total = 0, totalGz = 0, n = 0;
-(function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { const b = fs.readFileSync(p); n++; total += b.length; totalGz += /\.(js|css|json|html|bin|svg|md|webmanifest)$/.test(p) ? zlib.gzipSync(b, { level: 6 }).length : b.length; } } })(OUT);
+(function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { const b = fs.readFileSync(p); n++; total += b.length; totalGz += /\.(js|css|json|html|bin|svg|md|webmanifest|pdg|pdp|pdt)$/.test(p) ? zlib.gzipSync(b, { level: 6 }).length : b.length; } } })(OUT);
 console.log(`dist: ${n} files, ${kb(total)} raw, ~${kb(totalGz)} on the wire (gzip 6 for text types), data=${DATA_MODE}`);

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "encoder": "Khronos KTX-Software v4.4.2 (Web-libktx WASM)",
+  "arrays": {
+    "wall_array_13": {
+      "width": 512,
+      "height": 512,
+      "layers": 13,
+      "mipLevels": 10,
+      "sourceHash": "8769934e47cfda150f6c70ad441056f418901ceb07d72b48b1ddc699e74cb20b",
+      "variants": {
+        "etc1s": {
+          "file": "wall_array_13.etc1s.ktx2",
+          "bytes": 551823,
+          "encodeMs": 13670.2,
+          "sha256": "b74ab054079ef8e737f51ff151be0217b8d94bde291fb2e7705d52f2a5813763"
+        },
+        "uastc": {
+          "file": "wall_array_13.uastc.ktx2",
+          "bytes": 2097657,
+          "encodeMs": 30146.7,
+          "sha256": "1611e11561e2a5d65a166044e172ef2f22ba096bc0f85df90c97c5705d73a853"
+        }
+      }
+    },
+    "buildings_atlas_239": {
+      "width": 256,
+      "height": 256,
+      "layers": 239,
+      "mipLevels": 9,
+      "sourceHash": "eeff868e689d3c185e0315ef2c79fb8c7c34eceabe56fb15b252521f4bbeb4db",
+      "variants": {
+        "etc1s": {
+          "file": "buildings_atlas_239.etc1s.ktx2",
+          "bytes": 1872354,
+          "encodeMs": 78263,
+          "sha256": "3551752e5de03aa76ffc7b6172fbc4a7fa6fb3fbf7404c5d0a5933594ab41316"
+        },
+        "uastc": {
+          "file": "buildings_atlas_239.uastc.ktx2",
+          "bytes": 4955659,
+          "encodeMs": 75200.9,
+          "sha256": "1b495132989a73b6b020feecfc8f413ff5ce55dd0986ec62e50a44080d83cdc5"
+        }
+      }
+    }
+  }
+}

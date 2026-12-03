@@ -18,7 +18,6 @@ import { deliveryParcel } from './item-art.js';
 import { JOBS, KIND_COLOR, createMissionSlot } from './event-calls.js';
 import { showMissionTarget, hideMissionTarget } from './route-guide.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
-import { esc } from './esc.js';
 import { farePrice, fareTip } from './event-fares.js';
 import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
 import profile from '../assets/missions/job-delivery.json' with { type: 'json' };
@@ -106,10 +105,9 @@ export default function setup(X) {
       X.guide.to(run.dest.x, run.dest.z); run.marker = showMissionTarget(X, run.dest.x, run.dest.z, COL);
       run.ledger = [tx(L.base) + ' ' + eur(run.base)];
     },
-    onTransition: ({ to }) => {
+    onOutcome: ({ ok }) => {
       if (!run || run.phase === 'drop') return;
-      if (to === 'completed') finish(run, true);
-      else if (to === 'failed') finish(run, false);
+      finish(run, ok);
     },
   });
 

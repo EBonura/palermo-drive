@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Palermo Drive — Input Engine Playground</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 16px; background: #111318; color: #e8ecf2; }
+    h1 { margin: 0 0 12px; font-size: 18px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .card { background: #1a1d24; border: 1px solid #2b303b; border-radius: 10px; padding: 12px; }
+    .card h2 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #9aa4b2; }
+    .pill { display: inline-block; padding: 3px 8px; border-radius: 99px; background: #262b36; font-size: 12px; margin: 2px; }
+    .pill.on { background: #e8559a; color: #fff; font-weight: 600; }
+    .pad { height: 140px; border: 1px dashed #3d4554; border-radius: 8px; display: flex; align-items: center; justify-content: center; user-select: none; touch-action: none; color: #9aa4b2; }
+    pre { margin: 0; font-size: 12px; white-space: pre-wrap; color: #b8c2d0; }
+  </style>
+</head>
+<body>
+  <h1>Palermo Drive — Input Engine Playground</h1>
+  <div class="grid">
+    <div class="card">
+      <h2>Status &amp; Contexts</h2>
+      <div id="status"></div>
+      <div style="margin-top:8px">
+        <button data-ctx="drive">drive</button>
+        <button data-ctx="onFoot">onFoot</button>
+        <button data-ctx="menu">menu</button>
+        <button data-ctx="garage">garage</button>
+        <button data-ctx="map">map</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Active Actions</h2>
+      <div id="actions"></div>
+    </div>
+    <div class="card">
+      <h2>Gamepad Axes</h2>
+      <pre id="axes">No gamepad active</pre>
+    </div>
+    <div class="card">
+      <h2>Gesture Surface (Tap / Drag / Swipe / Pinch)</h2>
+      <div class="pad" id="gesture-pad">Touch or drag here</div>
+      <pre id="gesture-log" style="margin-top:8px"></pre>
+    </div>
+  </div>
+  <script type="module">
+    import { InputEngine, GestureRecognizer } from '../src/input/index.js';
+
+    const input = new InputEngine().mount(window);
+    input.setContext('drive');
+
+    const statusEl = document.getElementById('status');
+    const actionsEl = document.getElementById('actions');
+    const axesEl = document.getElementById('axes');
+    const gestureLog = document.getElementById('gesture-log');
+
+    for (const btn of document.querySelectorAll('[data-ctx]')) {
+      btn.addEventListener('click', () => input.setContext(btn.dataset.ctx));
+    }
+
+    const gr = new GestureRecognizer(document.getElementById('gesture-pad'), { preventDefault: true }).mount();
+    for (const ev of ['tap', 'doubleTap', 'longPress', 'swipe', 'pinch', 'wheel']) {
+      gr.on(ev, (payload) => {
+        gestureLog.textContent = `${ev}: ${JSON.stringify(payload, (k, v) => k === 'originalEvent' ? undefined : v)}`;
+      });
+    }
+
+    const actionNames = [...input.config.getAllBindings().keys()];
+    function loop() {
+      input.tick(16.67);
+      statusEl.textContent = `Device: ${input.activeDevice} | Contexts: ${input.getActiveContexts().join(', ')}`;
+      actionsEl.innerHTML = '';
+      for (const name of actionNames) {
+        const on = input.isPressed(name);
+        if (!on && actionsEl.childElementCount > 18) continue;
+        const span = document.createElement('span');
+        span.className = 'pill' + (on ? ' on' : '');
+        span.textContent = `${name} (${input.getBindingHint(name) || '-'})`;
+        actionsEl.appendChild(span);
+      }
+      if (input.gamepad.connected) {
+        const a = input.gamepad.axes;
+        axesEl.textContent = `LS(${a.lx.toFixed(2)}, ${a.ly.toFixed(2)}) RS(${a.rx.toFixed(2)}, ${a.ry.toFixed(2)}) LT:${a.lt.toFixed(2)} RT:${a.rt.toFixed(2)}`;
+      }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

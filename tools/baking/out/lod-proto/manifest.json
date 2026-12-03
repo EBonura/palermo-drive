@@ -1,0 +1,378 @@
+{
+  "version": 2,
+  "method": "spatial-vertex-clustering",
+  "families": {
+    "ficus": [
+      {
+        "id": "ficus",
+        "lod": "lod0",
+        "experimental": false,
+        "distM": 0,
+        "file": "ficus.lod0.pdg",
+        "vertices": 5289,
+        "triangles": 1763,
+        "rawBytes": 190528,
+        "brotliBytes": 56389,
+        "sha256": "bf8d0e84b09ea9dd0b404f73496eca2c4fa519ed75f9132e026f447b76f0e947"
+      },
+      {
+        "id": "ficus",
+        "lod": "lod1",
+        "experimental": true,
+        "distM": 35,
+        "file": "ficus.lod1.pdg",
+        "vertices": 904,
+        "triangles": 1334,
+        "rawBytes": 40680,
+        "brotliBytes": 32137,
+        "sha256": "cf6bd9be8ec8ce781b2c7e0f63f5484f151d6acc8c2e6ae2d2cbc79724bdfdd3"
+      },
+      {
+        "id": "ficus",
+        "lod": "lod2",
+        "experimental": true,
+        "distM": 70,
+        "file": "ficus.lod2.pdg",
+        "vertices": 355,
+        "triangles": 888,
+        "rawBytes": 18240,
+        "brotliBytes": 14127,
+        "sha256": "b5a14aa90b8cdb728e076ba8cde4948c75a735e00596d8e649586a3ae4465c18"
+      },
+      {
+        "id": "ficus",
+        "lod": "lod3",
+        "experimental": true,
+        "distM": 120,
+        "file": "ficus.lod3.pdg",
+        "vertices": 137,
+        "triangles": 437,
+        "rawBytes": 7688,
+        "brotliBytes": 5781,
+        "sha256": "9ef9c08d9780f2c1c77b023089af79474c97d2eb35b6a2d2e9d24880fb2cd8de"
+      },
+      {
+        "id": "ficus",
+        "lod": "lod4",
+        "experimental": true,
+        "distM": 200,
+        "file": "ficus.lod4.pdg",
+        "vertices": 37,
+        "triangles": 171,
+        "rawBytes": 2492,
+        "brotliBytes": 1732,
+        "sha256": "93ca7003e183b24423688acc69abd4372bc729e82638bb4c5de03edf7adcade4"
+      }
+    ],
+    "palm_date_a": [
+      {
+        "id": "palm_date_a",
+        "lod": "lod0",
+        "experimental": false,
+        "distM": 0,
+        "file": "palm_date_a.lod0.pdg",
+        "vertices": 3417,
+        "triangles": 1139,
+        "rawBytes": 123136,
+        "brotliBytes": 44226,
+        "sha256": "4a028ab46bdcd9f1937d22a24e9cd090733efee292883256ae8958d2f4d0222d"
+      },
+      {
+        "id": "palm_date_a",
+        "lod": "lod1",
+        "experimental": true,
+        "distM": 35,
+        "file": "palm_date_a.lod1.pdg",
+        "vertices": 1034,
+        "triangles": 862,
+        "rawBytes": 42528,
+        "brotliBytes": 34349,
+        "sha256": "d844e8013d1ed71a830089b7149ca2c94596d1789b2cf82f3c21b3271b3104c2"
+      },
+      {
+        "id": "palm_date_a",
+        "lod": "lod2",
+        "experimental": true,
+        "distM": 70,
+        "file": "palm_date_a.lod2.pdg",
+        "vertices": 594,
+        "triangles": 574,
+        "rawBytes": 24960,
+        "brotliBytes": 20934,
+        "sha256": "d7063af37d41a5e48407f5952869c1d57290cddfd9d0572a3ae0566e8efa40f8"
+      },
+      {
+        "id": "palm_date_a",
+        "lod": "lod3",
+        "experimental": true,
+        "distM": 120,
+        "file": "palm_date_a.lod3.pdg",
+        "vertices": 173,
+        "triangles": 290,
+        "rawBytes": 8100,
+        "brotliBytes": 6607,
+        "sha256": "dda291bf0dddf5f84537148f80df786ac0254744ca4dfc39f2e491612572a6f9"
+      },
+      {
+        "id": "palm_date_a",
+        "lod": "lod4",
+        "experimental": true,
+        "distM": 200,
+        "file": "palm_date_a.lod4.pdg",
+        "vertices": 54,
+        "triangles": 110,
+        "rawBytes": 2736,
+        "brotliBytes": 2216,
+        "sha256": "304245325a3b6efab08638d68e9fd9e446ed1ca137f9b5b6f97fe3fe78da1e09"
+      }
+    ],
+    "palm_date_b": [
+      {
+        "id": "palm_date_b",
+        "lod": "lod0",
+        "experimental": false,
+        "distM": 0,
+        "file": "palm_date_b.lod0.pdg",
+        "vertices": 3669,
+        "triangles": 1223,
+        "rawBytes": 132208,
+        "brotliBytes": 46518,
+        "sha256": "afabc808ab8284be476a3501c397c12242486c69ff485581f7f374a224737d52"
+      },
+      {
+        "id": "palm_date_b",
+        "lod": "lod1",
+        "experimental": true,
+        "distM": 35,
+        "file": "palm_date_b.lod1.pdg",
+        "vertices": 1198,
+        "triangles": 921,
+        "rawBytes": 48788,
+        "brotliBytes": 39550,
+        "sha256": "8b961b43de4341648ed25a187d2cd23a0a4993ed6676712a9b94011f993927e9"
+      },
+      {
+        "id": "palm_date_b",
+        "lod": "lod2",
+        "experimental": true,
+        "distM": 70,
+        "file": "palm_date_b.lod2.pdg",
+        "vertices": 725,
+        "triangles": 620,
+        "rawBytes": 29952,
+        "brotliBytes": 25038,
+        "sha256": "646d3dbb5babf0e464bb62096ca94c305710486b5e9ddfc0bd3fe4f58e61038f"
+      },
+      {
+        "id": "palm_date_b",
+        "lod": "lod3",
+        "experimental": true,
+        "distM": 120,
+        "file": "palm_date_b.lod3.pdg",
+        "vertices": 305,
+        "triangles": 324,
+        "rawBytes": 13056,
+        "brotliBytes": 11112,
+        "sha256": "80f50a479bfe0e3d5b37f9a62b7303fc2fa940729a20e97fb479189add161989"
+      },
+      {
+        "id": "palm_date_b",
+        "lod": "lod4",
+        "experimental": true,
+        "distM": 200,
+        "file": "palm_date_b.lod4.pdg",
+        "vertices": 68,
+        "triangles": 121,
+        "rawBytes": 3308,
+        "brotliBytes": 2746,
+        "sha256": "6d930eece1811a17f34c133a6e69c8395e793fe3c2c6b82db0b965625fbf1989"
+      }
+    ],
+    "pine": [
+      {
+        "id": "pine",
+        "lod": "lod0",
+        "experimental": false,
+        "distM": 0,
+        "file": "pine.lod0.pdg",
+        "vertices": 969,
+        "triangles": 323,
+        "rawBytes": 35008,
+        "brotliBytes": 11529,
+        "sha256": "ba50f58dbab89541d65ae170d0a9faee6c1e0f932731eb4f4839df2d415544b2"
+      },
+      {
+        "id": "pine",
+        "lod": "lod1",
+        "experimental": true,
+        "distM": 35,
+        "file": "pine.lod1.pdg",
+        "vertices": 162,
+        "triangles": 242,
+        "rawBytes": 7416,
+        "brotliBytes": 6090,
+        "sha256": "689c1d51f82deaf7ada14c528eceb41efa8d71a9e6e687e1a4069e04e8120fbf"
+      },
+      {
+        "id": "pine",
+        "lod": "lod2",
+        "experimental": true,
+        "distM": 70,
+        "file": "pine.lod2.pdg",
+        "vertices": 73,
+        "triangles": 153,
+        "rawBytes": 3680,
+        "brotliBytes": 3007,
+        "sha256": "6ae04985fe79008e19c8bf8c6039d5237125127a7676f2130968dd64e3c16543"
+      },
+      {
+        "id": "pine",
+        "lod": "lod3",
+        "experimental": true,
+        "distM": 120,
+        "file": "pine.lod3.pdg",
+        "vertices": 30,
+        "triangles": 86,
+        "rawBytes": 1728,
+        "brotliBytes": 1355,
+        "sha256": "a9df0b8e2a20d59c486126400a373a8a38b0ae12c82fb6cd223c54905b9886ae"
+      },
+      {
+        "id": "pine",
+        "lod": "lod4",
+        "experimental": true,
+        "distM": 200,
+        "file": "pine.lod4.pdg",
+        "vertices": 15,
+        "triangles": 30,
+        "rawBytes": 852,
+        "brotliBytes": 708,
+        "sha256": "37de752c32f4e23520092be1cc661cf815d0f44ea2b195b69888a117597b7308"
+      }
+    ],
+    "pine_b": [
+      {
+        "id": "pine_b",
+        "lod": "lod0",
+        "experimental": false,
+        "distM": 0,
+        "file": "pine_b.lod0.pdg",
+        "vertices": 744,
+        "triangles": 248,
+        "rawBytes": 26908,
+        "brotliBytes": 8566,
+        "sha256": "0089d08261486dda1ac538d19ac86adf7471212ea8f99d77f0edfa8416c8e03c"
+      },
+      {
+        "id": "pine_b",
+        "lod": "lod1",
+        "experimental": true,
+        "distM": 35,
+        "file": "pine_b.lod1.pdg",
+        "vertices": 125,
+        "triangles": 182,
+        "rawBytes": 5724,
+        "brotliBytes": 4754,
+        "sha256": "3a2d95e96dae84064fd03c6a5e2ce6ec6c85ba54feb3f80b09734fc13d6af018"
+      },
+      {
+        "id": "pine_b",
+        "lod": "lod2",
+        "experimental": true,
+        "distM": 70,
+        "file": "pine_b.lod2.pdg",
+        "vertices": 64,
+        "triangles": 126,
+        "rawBytes": 3192,
+        "brotliBytes": 2626,
+        "sha256": "018a74edb555e837dd07897879a7f65871c949f866048d321282a115f6bd6a6b"
+      },
+      {
+        "id": "pine_b",
+        "lod": "lod3",
+        "experimental": true,
+        "distM": 120,
+        "file": "pine_b.lod3.pdg",
+        "vertices": 32,
+        "triangles": 64,
+        "rawBytes": 1668,
+        "brotliBytes": 1380,
+        "sha256": "a5afbf6c6810eb19d3dffe4be7d1553ca610792f0dfa86ccb65727473bc72b64"
+      },
+      {
+        "id": "pine_b",
+        "lod": "lod4",
+        "experimental": true,
+        "distM": 200,
+        "file": "pine_b.lod4.pdg",
+        "vertices": 14,
+        "triangles": 24,
+        "rawBytes": 780,
+        "brotliBytes": 650,
+        "sha256": "d49db70a2f0e3febe6b55130490d7b1bef3976dad1973e1214153b82c29c7239"
+      }
+    ],
+    "holm": [
+      {
+        "id": "holm",
+        "lod": "lod0",
+        "experimental": false,
+        "distM": 0,
+        "file": "holm.lod0.pdg",
+        "vertices": 1044,
+        "triangles": 348,
+        "rawBytes": 37708,
+        "brotliBytes": 11580,
+        "sha256": "c323cfce8d3b92b130c71d2e55c2c72c7403a027ebae6d374c71d98c4bbea785"
+      },
+      {
+        "id": "holm",
+        "lod": "lod1",
+        "experimental": true,
+        "distM": 35,
+        "file": "holm.lod1.pdg",
+        "vertices": 152,
+        "triangles": 264,
+        "rawBytes": 7188,
+        "brotliBytes": 5852,
+        "sha256": "f702cbb3998220de0384ce0304dd1a35d85a57a0d779f0eb887480d7ccb8aee9"
+      },
+      {
+        "id": "holm",
+        "lod": "lod2",
+        "experimental": true,
+        "distM": 70,
+        "file": "holm.lod2.pdg",
+        "vertices": 75,
+        "triangles": 179,
+        "rawBytes": 3908,
+        "brotliBytes": 3164,
+        "sha256": "b2af4a066902a6e127a0759cec306af739e98de7a63cffe94627e829e7877dd1"
+      },
+      {
+        "id": "holm",
+        "lod": "lod3",
+        "experimental": true,
+        "distM": 120,
+        "file": "holm.lod3.pdg",
+        "vertices": 31,
+        "triangles": 87,
+        "rawBytes": 1772,
+        "brotliBytes": 1402,
+        "sha256": "7f634607fb9de5be94f4020628a38836ca06f3bb8f16e7f22268998507d45408"
+      },
+      {
+        "id": "holm",
+        "lod": "lod4",
+        "experimental": true,
+        "distM": 200,
+        "file": "holm.lod4.pdg",
+        "vertices": 17,
+        "triangles": 61,
+        "rawBytes": 1112,
+        "brotliBytes": 849,
+        "sha256": "09d2823f9ada6fdefe23234742d09e74082e1e075d28c182284f12aef202d621"
+      }
+    ]
+  }
+}

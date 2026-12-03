@@ -16,6 +16,7 @@ import { WET_GRIP } from './vehicle-water.js';
 import { entries } from '../engine/assets/compiled-street.js';
 import { getPlayerDrivingTuning } from './vehicle-tuning.js';
 
+
 const PI = Math.PI;
 const wrap = a => a - 2 * PI * Math.floor((a + PI) / (2 * PI));
 
@@ -152,12 +153,13 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
       if (up > 0) { const k = Math.min(1, 14 * dt * clamp(ex / 0.15, 0, 1)); car.vx -= ux * up * k; car.vz -= uz * up * k; }
     }
 
-    // ----- move in sub-steps of at most 0.35 m, then collide -----
-    const v = Math.hypot(car.vx, car.vz), n = Math.min(10, Math.ceil(v * dt / 0.35)), sdt = dt / n;
+    // ----- move in sub-steps of at most 0.28 m, passing previous position for swept anti-tunneling -----
+    const v = Math.hypot(car.vx, car.vz), n = Math.max(1, Math.min(14, Math.ceil(v * dt / 0.28))), sdt = dt / n;
     let touched = false;
     for (let i = 0; i < n; i++) {
+      const ox = car.x, oz = car.z;
       car.x += car.vx * sdt; car.z += car.vz * sdt;
-      if (collide()) touched = true;
+      if (collide(ox, oz)) touched = true;
     }
     car.scrape = touched ? Math.hypot(car.vx, car.vz) : 0;
     sn = Math.sin(car.th); cs = Math.cos(car.th);

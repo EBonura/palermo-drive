@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { hash3 } from '../geometry/mesh-builder.js';
 
 const PFAR = 0.85;
+const LOD_SPECIES = new Set(['ficus', 'palm_date_a', 'palm_date_b', 'pine', 'pine_b', 'holm']);
 const SHADOW_D = { panda: 60, punto: 60, smart: 60, van: 60,
   utility_pole: 60, bollard: 60, hydrant: 60, phone: 60, postbox: 60, cabinet: 60, bin_small: 60, fontanella: 60, litter0: 60, litter1: 60, litter_cafe: 60, cardboard: 60, mwaste0: 60, mwaste1: 60, mcrates: 60, busstop: 60,
   bag_pile0: 80, bag_pile1: 80, bag_pile2: 80, bag_pile3: 80, bin_big: 80, bin_over: 80, scooter: 80, cafe_set: 80, cafe_set_b: 80, bench: 80, stall_table: 80, planter0: 60, planter1: 60, planter2: 60, pot0: 50, pot1: 50, pot2: 60, pot3: 60 };
@@ -28,7 +29,8 @@ export function* buildPropBatches(res, parent, BUD, { models, materials, signMat
     const M = models[name], per = M.geo.attributes.position.count / 3;
     for (const [ckey, e] of cells.entries()) {
       const n = e.m.length / 5;
-      const im = new THREE.InstancedMesh(M.geo, materials[M.mat], n); im.name = 'prop_' + name; im.matrixAutoUpdate = false;   // [perf pass] a cell never moves (its instances do, through the instance matrices); a frozen matrix is not composed and multiplied every frame
+      const im = new THREE.InstancedMesh(M.geo, materials[M.mat], n); im.name = 'prop_' + name; im.matrixAutoUpdate = false;
+      if (M.lod2 || M.lod3 || LOD_SPECIES.has(M.base || name)) im.userData.lodModel = M;   // [perf pass] a cell never moves (its instances do, through the instance matrices); a frozen matrix is not composed and multiplied every frame
       for (let i = 0; i < n; i++) {
         q4.setFromAxisAngle(up, e.m[i * 5 + 3]);
         if (M.mat === 'tree') { const k = e.m[i * 5 + 4], px = e.m[i * 5], pz = e.m[i * 5 + 2]; s3.set(k * (0.86 + 0.28 * hash3(px, pz, 1.7)), k * (0.82 + 0.36 * hash3(px, pz, 5.9)), k * (0.86 + 0.28 * hash3(px, pz, 3.3))); }   // no two trees of one species are one shape: wider or narrower, taller or squatter
@@ -48,8 +50,8 @@ export function* buildPropBatches(res, parent, BUD, { models, materials, signMat
         im.userData.lampPts = new Float32Array(lp);
       }
       meshes.push(im); meshOf[name + '|' + ckey] = im; parent.add(im); tris += per * n; total += n;
+      if (BUD.over()) yield;
     }
-    if (BUD.over()) yield;
   }
   function append(geometry, material, { name = '', castShadow = false, receiveShadow = true, cull } = {}) {
     const mesh = new THREE.Mesh(geometry, material);

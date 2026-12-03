@@ -11,12 +11,11 @@
 //
 // createAchievements({ game, car, groundY }) -> { update(dt), unlock(id), has(id), list() }
 //   list() -> [{ id, on, title, note, at }] in the order of SECRETS; locked entries still carry title and note (the UI must not show them).
-import * as THREE from 'three';
+import { clamp } from './math.js';
 import { zone } from './hud.js';
 import { createElement, setText } from './ui/components.js';
 
 const KEY = 'palermoDrive.secrets.v1';
-const clamp = THREE.MathUtils.clamp;
 // Baby Luna: src/bridges.js (the bridge model) fires the window event 'pd-landmark' { id: 'baby-luna-jump', x, z, fall } when the lapa falls off the Ponte Corleone.
 // A first version of this module guessed it from the ground height under the lapa near the bridge; with a modelled deck that guess would fire on every crossing
 // (the terrain is carved under the deck), so it was removed.

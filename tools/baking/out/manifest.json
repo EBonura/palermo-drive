@@ -1,0 +1,280 @@
+{
+  "version": 1,
+  "assets": {
+    "bollard": {
+      "id": "bollard",
+      "category": "prop",
+      "file": "bollard.pdg",
+      "format": "PDG1",
+      "codec": "brotli-11 / gzip-9",
+      "sourceHash": "ead84fb435fcde6ab39f64c92b088b709589c4c1f44716074f845cc29bba0bf0",
+      "binarySha256": "ca7615d9b0b656e34b63cbd9566ec58e04df9789b38f02b10381bd26f032b0f8",
+      "byteLength": 1528,
+      "gzipBytes": 397,
+      "brotliBytes": 363,
+      "gzCompressMs": 0.732,
+      "brCompressMs": 3.329,
+      "gzDecompressMs": 0.084,
+      "brDecompressMs": 0.121,
+      "vertexCount": 39,
+      "triangleCount": 13,
+      "attributes": [
+        "position",
+        "color",
+        "normal"
+      ],
+      "indexed": false,
+      "material": "prop-standard",
+      "appearance": {
+        "dbl": false,
+        "tint": false
+      },
+      "bakeMs": 0.27
+    },
+    "bench": {
+      "id": "bench",
+      "category": "prop",
+      "file": "bench.pdg",
+      "format": "PDG1",
+      "codec": "brotli-11 / gzip-9",
+      "sourceHash": "2c063e82edd2640bc08810cc3432f15def044d51719403a5f6368e464343a5ce",
+      "binarySha256": "adbdd432020e87e478cb60ee9e2394ce30042b88033d41db0b3be1ba5bc8a738",
+      "byteLength": 7036,
+      "gzipBytes": 589,
+      "brotliBytes": 504,
+      "gzCompressMs": 0.353,
+      "brCompressMs": 7.111,
+      "gzDecompressMs": 0.095,
+      "brDecompressMs": 0.078,
+      "vertexCount": 192,
+      "triangleCount": 64,
+      "attributes": [
+        "position",
+        "color",
+        "normal"
+      ],
+      "indexed": false,
+      "material": "prop-standard",
+      "appearance": {
+        "dbl": false,
+        "tint": false
+      },
+      "bakeMs": 0.072
+    },
+    "bin_big": {
+      "id": "bin_big",
+      "category": "prop",
+      "file": "bin_big.pdg",
+      "format": "PDG1",
+      "codec": "brotli-11 / gzip-9",
+      "sourceHash": "09268eaf7939f492ce562f5f29eac503046fcb1200d84c19e2789e5e2b0b0033",
+      "binarySha256": "14b0f75ebdb3deea078cd1b9cf63fd479c71aba3c15f4701917bafc084826b66",
+      "byteLength": 3364,
+      "gzipBytes": 571,
+      "brotliBytes": 499,
+      "gzCompressMs": 0.354,
+      "brCompressMs": 5.595,
+      "gzDecompressMs": 0.063,
+      "brDecompressMs": 0.078,
+      "vertexCount": 90,
+      "triangleCount": 30,
+      "attributes": [
+        "position",
+        "color",
+        "normal"
+      ],
+      "indexed": false,
+      "material": "prop-double-sided",
+      "appearance": {
+        "dbl": true,
+        "tint": false
+      },
+      "bakeMs": 0.065
+    },
+    "busstop": {
+      "id": "busstop",
+      "category": "prop",
+      "file": "busstop.pdg",
+      "format": "PDG1",
+      "codec": "brotli-11 / gzip-9",
+      "sourceHash": "3ac82ca45e6b41b7ceab208673d7dcefd4b5c3e0798b63ca55f8a708bc9b1518",
+      "binarySha256": "08971470e8588c635bad041d9057ec9ac564de8823a17c8c3427e5131198b42a",
+      "byteLength": 3364,
+      "gzipBytes": 514,
+      "brotliBytes": 447,
+      "gzCompressMs": 0.295,
+      "brCompressMs": 4.501,
+      "gzDecompressMs": 0.046,
+      "brDecompressMs": 0.059,
+      "vertexCount": 90,
+      "triangleCount": 30,
+      "attributes": [
+        "position",
+        "color",
+        "normal"
+      ],
+      "indexed": false,
+      "material": "prop-standard",
+      "appearance": {
+        "dbl": false,
+        "tint": false
+      },
+      "bakeMs": 0.063
+    },
+    "pine": {
+      "id": "pine",
+      "category": "vegetation",
+      "file": "pine.pdg",
+      "format": "PDG1",
+      "codec": "brotli-11 / gzip-9",
+      "sourceHash": "4207e8826886f39d4ee888739b7c5bf4d455f1cc7ea07c2697d54ff6fe9ef0d3",
+      "binarySha256": "24d3f8210f3076ed95a956eb7284fdc223d317b2ec6be8a228d23f8180290038",
+      "byteLength": 35008,
+      "gzipBytes": 12692,
+      "brotliBytes": 11540,
+      "gzCompressMs": 2.059,
+      "brCompressMs": 52.536,
+      "gzDecompressMs": 0.321,
+      "brDecompressMs": 0.523,
+      "vertexCount": 969,
+      "triangleCount": 323,
+      "attributes": [
+        "position",
+        "color",
+        "normal"
+      ],
+      "indexed": false,
+      "material": "prop-double-sided-tinted",
+      "appearance": {
+        "dbl": true,
+        "tint": true,
+        "detailShading": true
+      },
+      "bakeMs": 0.418
+    },
+    "palm_date_a": {
+      "id": "palm_date_a",
+      "category": "vegetation",
+      "file": "palm_date_a.pdg",
+      "format": "PDG1",
+      "codec": "brotli-11 / gzip-9",
+      "sourceHash": "a0d316d62bd2f9761b68d9c6d479b88d3e7fa201d48abe2042790f9a4b6dfeb7",
+      "binarySha256": "d14926aacacff9baf95578cd7933cae68d7f93fb95099f8cbb9303a066d9a06e",
+      "byteLength": 123136,
+      "gzipBytes": 48066,
+      "brotliBytes": 44187,
+      "gzCompressMs": 1.64,
+      "brCompressMs": 217.854,
+      "gzDecompressMs": 0.368,
+      "brDecompressMs": 0.65,
+      "vertexCount": 3417,
+      "triangleCount": 1139,
+      "attributes": [
+        "position",
+        "color",
+        "normal"
+      ],
+      "indexed": false,
+      "material": "prop-double-sided-tinted",
+      "appearance": {
+        "dbl": true,
+        "tint": true,
+        "detailShading": true
+      },
+      "bakeMs": 0.148
+    },
+    "ficus": {
+      "id": "ficus",
+      "category": "vegetation",
+      "file": "ficus.pdg",
+      "format": "PDG1",
+      "codec": "brotli-11 / gzip-9",
+      "sourceHash": "4aec3c6d6b05318c925f1ff4be331fab4a3ddda7522b720d8764ba2f48933b9d",
+      "binarySha256": "a5f5c0d30f8427ada1fef8acc188373fe661200b2f3d2726f68e5929eec872fd",
+      "byteLength": 190528,
+      "gzipBytes": 62794,
+      "brotliBytes": 56445,
+      "gzCompressMs": 2.228,
+      "brCompressMs": 374.547,
+      "gzDecompressMs": 0.47,
+      "brDecompressMs": 0.881,
+      "vertexCount": 5289,
+      "triangleCount": 1763,
+      "attributes": [
+        "position",
+        "color",
+        "normal"
+      ],
+      "indexed": false,
+      "material": "prop-double-sided-tinted",
+      "appearance": {
+        "dbl": true,
+        "tint": true,
+        "detailShading": true
+      },
+      "bakeMs": 0.122
+    },
+    "shrub": {
+      "id": "shrub",
+      "category": "vegetation",
+      "file": "shrub.pdg",
+      "format": "PDG1",
+      "codec": "brotli-11 / gzip-9",
+      "sourceHash": "e910893513c3dd8f1182d7f2e232c5e71250a82e146ef77c023f5295d0711605",
+      "binarySha256": "38af840567206a0ed0ee68067213a31c963382f5202d647405396d8ef0042c51",
+      "byteLength": 6820,
+      "gzipBytes": 2759,
+      "brotliBytes": 2609,
+      "gzCompressMs": 0.312,
+      "brCompressMs": 8.885,
+      "gzDecompressMs": 0.296,
+      "brDecompressMs": 0.164,
+      "vertexCount": 186,
+      "triangleCount": 62,
+      "attributes": [
+        "position",
+        "color",
+        "normal"
+      ],
+      "indexed": false,
+      "material": "prop-double-sided",
+      "appearance": {
+        "dbl": true,
+        "tint": false,
+        "detailShading": false
+      },
+      "bakeMs": 0.085
+    },
+    "orange": {
+      "id": "orange",
+      "category": "vegetation",
+      "file": "orange.pdg",
+      "format": "PDG1",
+      "codec": "brotli-11 / gzip-9",
+      "sourceHash": "6f4d2470022122aad4372f8b871a9b37bcec1b629376e415aee13c573ef5d746",
+      "binarySha256": "bc0ff1a1fef4aff7646d13dffbb8ea4b27c9f337488e691407cb6b29629bf3a0",
+      "byteLength": 33064,
+      "gzipBytes": 11852,
+      "brotliBytes": 10857,
+      "gzCompressMs": 1.221,
+      "brCompressMs": 45.864,
+      "gzDecompressMs": 0.303,
+      "brDecompressMs": 0.578,
+      "vertexCount": 915,
+      "triangleCount": 305,
+      "attributes": [
+        "position",
+        "color",
+        "normal"
+      ],
+      "indexed": false,
+      "material": "prop-double-sided-tinted",
+      "appearance": {
+        "dbl": true,
+        "tint": true,
+        "detailShading": true
+      },
+      "bakeMs": 0.123
+    }
+  }
+}

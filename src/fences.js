@@ -20,7 +20,7 @@
 import * as THREE from 'three';
 import { Buf, Grow, groundY, hooks, rasterMaskIter, resamplePolyline } from './core.js';
 import { sliceOver } from './slice.js';
-import { wallMaterial, wallTextureSteps, LAYER } from './wall-tex.js';
+import { acquireWallMaterial, wallTextureSteps, LAYER } from './wall-tex.js';
 import { roadsideWalls } from './fence-walls.js';
 import { dressWalls } from './wall-looks.js';
 import { expresswayRails, isFastRoad } from './expressway.js';
@@ -46,7 +46,16 @@ const rnd01 = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5
 
 let wallGrid = null, root = null;
 const broken = new Set();          // ids of smashed panels, for the session
-export function initFences({ wall, scene }) { wallGrid = wall; root = scene; }
+let fenceHooks = null;
+export function initFences({ wall, scene }) {
+  wallGrid = wall; root = scene;
+  if (!fenceHooks) {
+    const previousBreakFence = hooks.breakFence, previousTick = hooks.tick;
+    const tick = dt => { previousTick?.(dt); tickFences(dt); };
+    hooks.breakFence = breakFence; hooks.tick = tick;
+    fenceHooks = { previousBreakFence, previousTick, tick };
+  }
+}
 
 // ---------- panel textures and geometry ----------
 const STYLE = profile.panelStyles;
@@ -59,6 +68,7 @@ function panelAssets() { panels ??= buildFencePanels(THREE, profile); }
 // ---------- smashed panels in flight ----------
 const flyers = [];                 // { st, x, y, z, vx, vy, vz, yaw, wy, tilt, wt, len, h, age }
 let pools = null;
+let debrisWallLease = null;
 function flyPool() {
   if (pools) return pools;
   panelAssets();
@@ -90,7 +100,8 @@ function debrisPools() {
   g.setAttribute('aUv', new THREE.BufferAttribute(au, 2)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
   chunkLayer = new THREE.InstancedBufferAttribute(new Float32Array(chunks.capacity), 1); g.setAttribute('aLayer', chunkLayer);
   g.deleteAttribute('uv');
-  chunks.mesh = new THREE.InstancedMesh(g, wallMaterial(), chunks.capacity);
+  debrisWallLease = acquireWallMaterial();
+  chunks.mesh = new THREE.InstancedMesh(g, debrisWallLease.material, chunks.capacity);
   leafs.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide }), leafs.capacity);
   _m.makeScale(0, 0, 0);
   for (const { mesh, capacity, name } of debris) {
@@ -209,8 +220,13 @@ function breakFence(seg, vs, nx, nz, car) {
   try { dispatchEvent(new CustomEvent('pd-fence', { detail: { x: f.x, z: f.z, kind: 'fence' } })); } catch (e) { /* no events */ }
   return true;
 }
-hooks.breakFence = breakFence;
-hooks.tick = tickFences;
+export function detachFenceHooks() {
+  if (!fenceHooks) return;
+  const { previousBreakFence, previousTick, tick } = fenceHooks;
+  if (hooks.tick === tick) hooks.tick = previousTick;
+  if (hooks.breakFence === breakFence) hooks.breakFence = previousBreakFence;
+  fenceHooks = null;
+}
 
 // ---------- building a tile ----------
 const hh = Math.hypot;
@@ -385,13 +401,16 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
   const rec = { mesh: STYLE.map(() => null), wall: null };
   for (const f of wallPieces) f.tile = rec;
   if (wall.p.length) {
-    const m = wall.mesh(wallMaterial());
+    const lease = acquireWallMaterial();
+    const m = wall.mesh(lease.material);
+    m.userData.releaseMaterial = lease.release;
     m.castShadow = true; m.receiveShadow = true; group.add(m); rec.wall = m;
   }
 
   for (let s = 0; s < STYLES; s++) {
     const L = panels[s]; if (!L.length) continue;
     const m = new THREE.InstancedMesh(geoOf(s), materialOf(s), L.length); m.receiveShadow = true; m.frustumCulled = true;
+    m.userData.sharedGeometry = true; // Panel assets also belong to other tiles and the debris pool.
     L.forEach((f, i) => {
       _e.set(0, f.yaw, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(f.x, f.y, f.z); _s.set(f.len / PANEL, f.h, 1);
       m.setMatrixAt(i, _m.compose(_p, _q, _s)); f.tile = rec;
@@ -407,4 +426,31 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
 const totals = { breakM: 0, solidM: 0 };
 
 export function dropFences(key) { if (wallGrid) wallGrid.removeTile('f' + key); }
+// Call only after this world's tile meshes have been removed.
+export function disposeFences(scene) {
+  if (!root || root !== scene) return false;
+  detachFenceHooks();
+  for (const mesh of pools || []) { mesh.removeFromParent(); mesh.dispose(); }
+  pools = null;
+  debrisWallLease?.release(); debrisWallLease = null;
+  for (const pool of debris) {
+    if (pool.mesh) {
+      pool.mesh.removeFromParent();
+      pool.mesh.geometry.dispose();
+      if (pool === leafs) pool.mesh.material.dispose();
+      pool.mesh.dispose();
+      pool.mesh = null;
+    }
+    pool.pieces.length = 0; pool.next = 0;
+  }
+  if (panels) {
+    for (const geometry of new Set(panels.map(panel => panel.geometry))) geometry.dispose();
+    for (const { material } of panels) { material.map?.dispose(); material.dispose(); }
+    panels = null;
+  }
+  chunkLayer = null; poolsDirty = false; flyers.length = 0; broken.clear();
+  totals.breakM = totals.solidM = 0;
+  wallGrid = root = null;
+  return true;
+}
 export const fenceStats = () => ({ broken: broken.size, flying: flyers.length, breakableMetres: Math.round(totals.breakM), solidMetres: Math.round(totals.solidM) });

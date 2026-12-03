@@ -1,4 +1,8 @@
 import { clamp } from '../math.js';
+import { PLAYER_CONTROLLER } from '../player-controller.js';
+import { resolveCircleObb2D, createCollisionScratch, resolveVehicleWallContact2D } from '../physics/collision-foundation.js';
+
+const footScratch = createCollisionScratch();
 
 // Road-plane contact against vehicle footprints. Position and velocity are
 // projected onto the separating axis; vertical placement stays with the world.
@@ -51,8 +55,8 @@ export function resolveParkedContact(actor, length, width, parked, y) {
 // Two-dimensional pedestrian capsule against vehicle footprints. Coordinates
 // are metres; the player's vertical placement is handled by the world terrain.
 // The cap limits depenetration from a vehicle that has just driven into a player.
-export const FOOT_RADIUS = 0.3;
-export const FOOT_MAX_PUSH = 0.18;
+export const FOOT_RADIUS = PLAYER_CONTROLLER.actor.colliderRadius;
+export const FOOT_MAX_PUSH = PLAYER_CONTROLLER.collision.maxCorrection;
 
 // Sample the short vehicle step in relative space, including its steering.
 // The caller only invokes this for a nearby pedestrian on the same road level.
@@ -74,20 +78,12 @@ export function footBlocksVehicleStep(p, v, x, z, heading) {
 // Returns true on overlap. In query mode the point is left untouched; otherwise
 // it is projected out along the nearest face or corner, allowing wall sliding.
 export function footBox(p, x, z, heading, length, width, radius = FOOT_RADIUS, query = false, maxPush = FOOT_MAX_PUSH) {
-  const sn = Math.sin(heading), cs = Math.cos(heading), dx = p.x - x, dz = p.z - z;
-  const lx = project(dx, dz, cs, -sn), lz = project(dx, dz, sn, cs);
-  const hx = Math.max(0, width * 0.5), hz = Math.max(0, length * 0.5);
-  const qx = Math.max(-hx, Math.min(hx, lx)), qz = Math.max(-hz, Math.min(hz, lz));
-  let nx = lx - qx, nz = lz - qz, d = Math.hypot(nx, nz), penetration;
-  if (d > 1e-9) {
-    if (d >= radius) return false;
-    nx /= d; nz /= d; penetration = radius - d;
-  } else {
-    const sideX = hx - Math.abs(lx), sideZ = hz - Math.abs(lz);
-    if (sideX < sideZ) { nx = lx < 0 ? -1 : 1; nz = 0; penetration = radius + sideX; }
-    else { nx = 0; nz = lz < 0 ? -1 : 1; penetration = radius + sideZ; }
+  if (!resolveCircleObb2D(p.x, p.z, radius, x, z, heading, length, width, footScratch)) return false;
+  if (!query) {
+    const push = Math.min(maxPush, footScratch.pen);
+    p.x += footScratch.nx * push;
+    p.z += footScratch.nz * push;
   }
-  if (!query) { const push = Math.min(maxPush, penetration); p.x += (nx * cs + nz * sn) * push; p.z += (-nx * sn + nz * cs) * push; }
   return true;
 }
 
@@ -119,44 +115,38 @@ export function collideFootTraffic(p, vehicles, radius = FOOT_RADIUS, query = fa
 // Both driving models use the same axle probes. Each supplies its level,
 // roof clearance, vault calculation and impulse response.
 export function createWallCollision({ car, T, walls2d, closestOnSeg, groundY, hooks }, {
-  levelY, airborne, flightY = levelY, vault, respond, beforeBounds,
+  levelY, airborne, flightY = levelY, vault, respond, beforeBounds, contactKind = 'veh-wall',
 }) {
-  let sin, cos, axle, cx, cz, px, pz, touched;
+  const scratch = createCollisionScratch();
+  let sin, cos, axle, cx, cz, pcx, pcz, px, pz, touched;
   function probe(segment) {
     if (segment.lv !== undefined) {
       if (Math.abs(levelY() - segment.lv) > MAX_LEVEL_GAP || airborne()) return;
     } else if (car.flying && flightY() > (segment.top !== undefined ? segment.top : groundY(
       (segment[0] + segment[2]) * 0.5, (segment[1] + segment[3]) * 0.5) + 4) - 1.2) return;
-    const [qx, qz] = closestOnSeg(cx + px, cz + pz, segment);
-    const dx = cx + px - qx, dz = cz + pz - qz, distance = Math.hypot(dx, dz);
-    if (distance >= T.R) return;
-
-    const outward = distance > 1e-4;
-    let nx = outward ? dx / distance : 0, nz = outward ? dz / distance : 0;
+    const currentX = cx + px, currentZ = cz + pz;
+    if (!resolveVehicleWallContact2D(pcx, pcz, currentX, currentZ, T.R, segment, scratch)) return;
+    const nx = scratch.nx, nz = scratch.nz, push = scratch.pen;
     if (segment.fn && hooks.breakFence) {
       const speed = -(car.vx * nx + car.vz * nz);
       if (speed > 0 && hooks.breakFence(segment, speed, nx, nz, car)) return;
     }
-    if (!outward) {
-      const ex = segment[2] - segment[0], ez = segment[3] - segment[1];
-      const length = Math.hypot(ex, ez) || 1;
-      nx = -ez / length; nz = ex / length;
-    }
-    if (segment.jump && Math.hypot(car.vx, car.vz) > 11 && vault(dx, dz, distance, nx, nz)) return;
+    if (segment.jump && Math.hypot(car.vx, car.vz) > 11 && vault(nx, nz, 1, nx, nz)) return;
 
-    const push = T.R - distance;
     px += nx * push; pz += nz * push;
     touched = true;
+    hooks.onContact?.(contactKind, currentX, levelY(), currentZ, nx, nz, push);
     respond(nx, nz, axle, sin, cos);
   }
-  return function collide() {
+  return function collide(prevX = car.x, prevZ = car.z) {
     sin = Math.sin(car.th); cos = Math.cos(car.th);
     touched = false;
     for (let side = 1; side >= -1; side -= 2) {
       axle = T.AXLE * side;
       cx = car.x + sin * axle; cz = car.z + cos * axle;
+      pcx = prevX + sin * axle; pcz = prevZ + cos * axle;
       px = pz = 0;
-      walls2d.query(cx - T.R, cz - T.R, cx + T.R, cz + T.R, probe);
+      walls2d.query(Math.min(pcx, cx) - T.R, Math.min(pcz, cz) - T.R, Math.max(pcx, cx) + T.R, Math.max(pcz, cz) + T.R, probe);
       car.x += px; car.z += pz;
     }
     beforeBounds?.();

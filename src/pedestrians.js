@@ -38,6 +38,7 @@ import { createLpcAtlas, createPedAtlas } from '../assets/peds/atlas.js';
 import { LK } from '../assets/peds/model.js';
 import { sfx } from './sfx.js';
 import { CHARACTER_ANIMATION_PROFILES, evaluateCharacterAnimation, selectMovementAnimation } from './character-engine.js';
+import { pedestrianPersonalSpacePush } from './player-controller.js';
 
 const animScratch = { profile: 'idle', frameIndex: 0, frame: 0, normalizedPhase: 0 };
 
@@ -63,7 +64,7 @@ export function createPedestrians(env) {
   if (params.has('peds')) quality = { cap: Math.max(0, +params.get('peds') | 0), R: quality.R };
   const CAP = 1000;
   const stats = { ms: 0, avgMs: 0, maxMs: 0, count: 0, target: 0, tileMs: 0, tiles: 0 };
-  if (!world) return { update() {}, draw() {}, collidePlayer() {}, setQuality() {}, stats, spawnScripted: () => -1, spawnCrowd: () => [], removeCrowd() {}, crowdFamilies: () => [], walkTo() {}, face() {}, attachTo() {}, detach() {}, remove() {}, info: () => null, setBounce() {}, near: () => 0, onKnock() {}, night: () => ({ night: false, k: 0, hour: null }) };
+  if (!world) return { update() {}, draw() {}, collidePlayer() {}, setQuality() {}, stats, spawnScripted: () => -1, spawnCrowd: () => [], removeCrowd() {}, crowdFamilies: () => [], walkTo() {}, face() {}, attachTo() {}, detach() {}, remove() {}, info: () => null, setBounce() {}, near: () => 0, onKnock: () => () => {}, night: () => ({ night: false, k: 0, hour: null }) };
 
   // ======================================================================== walkability mask (per world tile)
   // One mask per full-detail world tile (500 m), made from that tile's own street polygons (paving, raised sidewalks, green, sand, water to
@@ -809,7 +810,7 @@ export function createPedestrians(env) {
   let agents = [], carSpd = 0;
   function trafficNear(x, z, rad) {
     for (let k = 0; k < agents.length; k++) { const a = agents[k], r = (a.r || 1.2) + rad, dx = a.x - x, dz = a.z - z; if (dx * dx + dz * dz < r * r) return true; }
-    if (carSpd > 2 && (car.x - x) ** 2 + (car.z - z) ** 2 < (rad + 3.5) ** 2) return true;
+    if (!car.onFoot && carSpd > 2 && (car.x - x) ** 2 + (car.z - z) ** 2 < (rad + 3.5) ** 2) return true;
     return false;
   }
   function steer(i, dt10) {
@@ -875,7 +876,7 @@ export function createPedestrians(env) {
   function stepDodgeChecks(dt) {
     // car heading towards a pedestrian: hop out of the way after a short reaction time
     const cvx = car.vx, cvz = car.vz, c2 = cvx * cvx + cvz * cvz;
-    if (c2 < 12) return;
+    if (car.onFoot || c2 < 12) return;
     const cs = Math.sqrt(c2), ux = cvx / cs, uz = cvz / cs;
     for (let i = 0; i < N.n; i++) {
       const st = ST[i]; if (st >= DODGE) continue;
@@ -1120,8 +1121,11 @@ export function createPedestrians(env) {
           if (X[i] > xb && Z[i] < za) apart(i, (a2 ^ b0) & M, dti); if (X[i] > xb) apart(i, (a2 ^ b1) & M, dti); if (X[i] > xb && Z[i] > zb) apart(i, (a2 ^ b2) & M, dti);
         }
         const cdx = X[i] - car.x, cdz = Z[i] - car.z;
-        if (cdx * cdx + cdz * cdz < 16) {
-          // distance to the lapa's centre line (3.2 m long)
+        if (car.onFoot) {
+          const d = hyp2(cdx, cdz), push = pedestrianPersonalSpacePush(d, dti);
+          if (push) pushOut(i, cdx / d, cdz / d, push);
+        } else if (cdx * cdx + cdz * cdz < 16) {
+          // Apply the larger evasive buffer to a driven vehicle, never to a person on foot.
           const al = clamp(cdx * sfx + cdz * sfz, -1.2, 1.2), qx = cdx - sfx * al, qz = cdz - sfz * al, qd = hyp2(qx, qz);
           if (qd < 1.7 && qd > 1e-4) pushOut(i, qx / qd, qz / qd, (1.7 - qd) * (1.5 + carSpd * 0.25) * dti * (carSpd > 0.3 ? 1 : 0.3));
         }
@@ -1627,7 +1631,10 @@ export function createPedestrians(env) {
       show(count) { g.instanceCount = count; mesh.visible = count > 0; p.needsUpdate = a.needsUpdate = b.needsUpdate = true; },
       dispose() { scene.remove(mesh); g.dispose(); } };
   }
-  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, strikeNearest, miracle, onKnock: f => { knockCbs.push(f); }, animationProfiles: CHARACTER_ANIMATION_PROFILES };
+  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, strikeNearest, miracle, onKnock: f => {
+    knockCbs.push(f); let active = true;
+    return () => { if (!active) return; active = false; const i = knockCbs.indexOf(f); if (i >= 0) knockCbs.splice(i, 1); };
+  }, animationProfiles: CHARACTER_ANIMATION_PROFILES };
   if (params.has('debug')) { window.__peds.beach = { bathers, splashes, beachAll, waterAt, nearBeach, sandDist, knockBather, k: () => beachK }; window.__peds.api = api; window.__peds.dbg = { sSprites, sPos, sA, sB, atlas, spriteMat, sprites }; }
   env.traffic?.bindPedestrians?.(api);   // police, lookouts, the team bus and the double-parking quarrels (src/police.js, src/gags.js) use this API
   return api;

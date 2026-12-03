@@ -1,4 +1,4 @@
-import { applyPreset, applyTheme, applyThemeConfig, applyTokens } from './theme.js';
+import { applyPreset, applyTheme, applyThemeConfig } from './theme.js';
 
 function getDoc(doc) {
   if (doc) return doc;
@@ -392,6 +392,23 @@ export const UI = {
     el.appendChild(icon);
     el.appendChild(label);
     const comp = new Component(el, opts);
+    comp.textElement = label;
+    return comp;
+  },
+  keyHint: ({ keys = [], text = '', doc = null } = {}) => {
+    const el = createEl('div', 'pd-ui-container pd-ctlr', doc);
+    const keyList = createEl('span', 'pd-ctlk', doc);
+    for (const key of keys) {
+      const hint = createEl('kbd', '', doc);
+      hint.textContent = String(key);
+      keyList.appendChild(hint);
+    }
+    const label = createEl('span', 'pd-ctlt', doc);
+    label.textContent = text == null ? '' : String(text);
+    el.appendChild(keyList);
+    el.appendChild(label);
+    const comp = new Component(el, { keys: [...keys], text });
+    comp.keyElement = keyList;
     comp.textElement = label;
     return comp;
   },

@@ -305,22 +305,18 @@ function createMockCtx({ withRoundRect = true } = {}) {
   assert.equal(reg.has('a'), true);
   assert.deepEqual(disposed, []);
 
-  // Releasing 'a' again drops refCount to 0 (floored at 0), without immediate disposal
+  // The registry was over capacity while all entries were active. Once an
+  // owner releases, it must return to the limit without another insertion.
   reg.release('a');
   assert.equal(reg.refCount('a'), 0);
   reg.release('a');
   assert.equal(reg.refCount('a'), 0);
-  assert.equal(reg.has('a'), true);
-  assert.deepEqual(disposed, []);
+  assert.equal(reg.has('a'), false);
+  assert.equal(reg.has('d'), false);
+  assert.equal(reg.size(), 2);
+  assert.deepEqual(disposed, ['a', 'd']);
 
-  // Re-acquiring a released-but-cached entry reuses it cleanly
-  assert.equal(reg.acquire('a', () => makeMat('a-recreated')), matA1);
-  assert.equal(reg.refCount('a'), 1);
-  reg.release('a');
-  assert.equal(reg.refCount('a'), 0);
-
-  // Next overflow evicts unreferenced entries ('d' and 'a') and cleanly disposes them,
-  // while keeping active 'b' and 'c' untouched
+  // Overflow still keeps active 'b' and 'c' untouched.
   const matE = reg.acquire('e', () => makeMat('e'));
   assert.equal(matE.id, 'e');
   assert.equal(reg.has('b'), true);
@@ -328,15 +324,35 @@ function createMockCtx({ withRoundRect = true } = {}) {
   assert.equal(reg.has('e'), true);
   assert.equal(reg.has('d'), false);
   assert.equal(reg.has('a'), false);
-  assert.deepEqual(disposed, ['d', 'a']);
+  assert.deepEqual(disposed, ['a', 'd']);
 
-  // dispose() cleans up all remaining entries including active ones
+  // Explicit deletion and teardown cannot dispose materials while leased.
+  assert.equal(reg.delete('b'), false);
+  assert.equal(reg.refCount('b'), 1);
+  assert.deepEqual(disposed, ['a', 'd']);
   reg.dispose();
+  assert.equal(reg.size(), 3);
+  assert.equal(reg.refCount('b'), 1);
+  assert.deepEqual(disposed, ['a', 'd']);
+  reg.release('b'); reg.release('c'); reg.release('e');
   assert.equal(reg.size(), 0);
-  assert.equal(reg.refCount('b'), 0);
-  assert.deepEqual(disposed, ['d', 'a', 'b', 'c', 'e']);
+  assert.deepEqual(disposed, ['a', 'd', 'b', 'c', 'e']);
   assert.equal(matB.id, 'b');
   assert.equal(matC.id, 'c');
+}
+
+// Reacquisition cancels deferred disposal; repeated releases cannot double-dispose.
+{
+  let disposed = 0;
+  const reg = createMaterialRegistry({ maxEntries: 1 });
+  const material = reg.acquire('shared', () => ({ dispose() { disposed++; } }));
+  assert.equal(reg.delete('shared'), false);
+  assert.equal(reg.acquire('shared', () => { throw new Error('must reuse'); }), material);
+  reg.release('shared'); reg.release('shared');
+  assert.equal(disposed, 0);
+  assert.equal(reg.delete('shared'), true);
+  reg.release('shared'); reg.dispose();
+  assert.equal(disposed, 1);
 }
 
 // 5. src/wall-tex.js syntax check and integration verification
@@ -344,10 +360,18 @@ const wallTexPath = path.join(repoRoot, 'src/wall-tex.js');
 execFileSync(process.execPath, ['--check', wallTexPath], { stdio: 'pipe' });
 
 const wallTexSource = fs.readFileSync(wallTexPath, 'utf8');
+const wallPaintPath = path.join(repoRoot, 'src/wall-paint.js');
+const wallPaintSource = fs.readFileSync(wallPaintPath, 'utf8');
+const taskSource = fs.readFileSync(path.join(repoRoot, 'src/tasks.js'), 'utf8');
+assert.match(wallPaintSource, /export function wallsTask\(p\)/);
+assert.match(taskSource, /import \{ wallsTask \} from '\.\/wall-paint\.js'/);
+assert.equal(fs.existsSync(path.join(repoRoot, 'src/wall-task.js')), false);
 assert.match(wallTexSource, /from '\.\/texture-engine\.js'/);
 assert.match(wallTexSource, /getTextureProfile\('plaster-wall'\)/);
 assert.match(wallTexSource, /getTextureProfile\('tufo-stone'\)/);
 assert.match(wallTexSource, /createMaterialRegistry\(/);
+assert.equal((wallTexSource.match(/wallMaterials\.getOrCreate\(/g) || []).length, 2);
+assert.doesNotMatch(wallTexSource, /wallMaterials\.acquire\(/);
 assert.match(wallTexSource, /export \{ LAYER \}/);
 assert.match(wallTexSource, /export function\* wallTextureSteps\(\)/);
 assert.match(wallTexSource, /export function wallTexture\(\)/);

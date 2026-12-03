@@ -10,10 +10,10 @@
 import * as THREE from 'three';
 
 export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(mesh): src/daynight.js, what a material gets at its first draw before its program is chosen
-  const seen = new WeakMap(), depthMats = new Map(), keep = [];   // material > the kinds of object already compiled with it; depth variant key > its MeshDepthMaterial (kept, so the programs stay cached)
-  const stats = { main: 0, depth: 0, ms: 0, busy: 0 };   // busy: inside a compile of ours (tools/perf/shaders.mjs reads it to tell a program linked ahead from one linked at its first draw)
+  const seen = new WeakMap(), depthMats = new Map(), keep = [], pendingQueue = [];   // material > the kinds of object already compiled with it; depth variant key > its MeshDepthMaterial (kept, so the programs stay cached)
+  const stats = { main: 0, depth: 0, ms: 0, busy: 0, queued: 0, pumped: 0 };   // busy: inside a compile of ours (tools/perf/shaders.mjs reads it to tell a program linked ahead from one linked at its first draw)
   globalThis.__pdWarm = stats;
-  let rt = null, on = true;
+  let rt = null, mirrorRt = null, on = true, asyncPrepare = false;
   const SHADOW_SIDE = [THREE.BackSide, THREE.FrontSide, THREE.DoubleSide];   // three: shadowSide[FrontSide] = BackSide, and so on
   const kind = o => {
     const g = o.geometry, a = g && g.attributes;
@@ -29,19 +29,53 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     renderer.setRenderTarget(rt); scene.fog = null;
     try { fn(); } finally { scene.fog = fog; renderer.setRenderTarget(prev); }
   }
-  function compile(o) { stats.busy++; try { renderer.compile(o, camera, scene); } finally { stats.busy--; } }
+  function inMirrorPass(fn) {
+    const prev = renderer.getRenderTarget();
+    if (!mirrorRt) mirrorRt = new THREE.WebGLRenderTarget(1, 1, { generateMipmaps: false, depthBuffer: true, stencilBuffer: false });
+    renderer.setRenderTarget(mirrorRt);
+    try { fn(); } finally { renderer.setRenderTarget(prev); }
+  }
+  function compile(o, allowAsync = false) {
+    stats.busy++;
+    try {
+      if (allowAsync && typeof renderer.compileAsync === 'function') {
+        renderer.compileAsync(o, camera, scene).catch(() => {});
+      } else {
+        renderer.compile(o, camera, scene);
+      }
+    } finally { stats.busy--; }
+  }
+  function compileMirrorVariant(o) {
+    stats.busy++;
+    try {
+      inMirrorPass(() => {
+        if (typeof renderer.compileAsync === 'function') {
+          renderer.compileAsync(o, camera, scene).catch(() => {});
+        } else {
+          renderer.compile(o, camera, scene);
+        }
+      });
+      stats.mirror = (stats.mirror || 0) + 1;
+    } catch (e) { /* ignore fallback */ } finally { stats.busy--; }
+  }
   function depthKey(o, m) {
     if (m.displacementMap || m.alphaMap || m.alphaToCoverage || (m.clippingPlanes && m.clippingPlanes.length) || o.customDepthMaterial || o.isSkinnedMesh || o.isBatchedMesh || o.isPoints || o.isLine || o.isSprite) return -1;
     const side = m.shadowSide !== null && m.shadowSide !== undefined ? m.shadowSide : SHADOW_SIDE[m.side];
     return side | (m.map ? 4 : 0) | (m.map && m.alphaTest > 0 ? 8 : 0) | (o.isInstancedMesh ? 16 : 0) | (o.instanceColor ? 32 : 0);
   }
-  function depth(o, m) {
+  function depth(o, m, allowAsync = false) {
     if (!renderer.shadowMap.enabled || !o.castShadow || !m.visible) return;
     const k = depthKey(o, m); if (k < 0 || depthMats.has(k)) return;
     const d = new THREE.MeshDepthMaterial(); depthMats.set(k, d);
     d.side = k & 3; d.map = m.map; d.alphaTest = m.alphaTest;
     const mat = o.material; o.material = d;
-    try { inShadowPass(() => compile(o)); stats.depth++; } catch (e) { /* the first draw will do it */ } finally { o.material = mat; }
+    try { inShadowPass(() => compile(o, allowAsync)); stats.depth++; } catch (e) { /* the first draw will do it */ } finally { o.material = mat; }
+  }
+
+  function compileQueuedEntry(o, list, allowAsync) {
+    try { compile(o, allowAsync); stats.main++; } catch (e) { /* the first draw will do it */ }
+    compileMirrorVariant(o);
+    for (const m of list) depth(o, m, allowAsync);
   }
 
   function prepare(root) {
@@ -54,10 +88,30 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
       for (const m of list) { let set = seen.get(m); if (!set) seen.set(m, set = new Set()); if (!set.has(k)) { set.add(k); fresh = true; } }
       if (!fresh) return;   // every material of this mesh has been through here as this kind of object
       if (prewash) prewash(o);
-      try { compile(o); stats.main++; } catch (e) { /* the first draw will do it */ }
-      for (const m of list) depth(o, m);
+      if (asyncPrepare) {
+        pendingQueue.push({ o, list });
+        stats.queued = pendingQueue.length;
+      } else {
+        compileQueuedEntry(o, list, false);
+      }
     });
     stats.ms += performance.now() - t0;
+  }
+
+  function pump(budgetMs = 1.5, maxItems = 2) {
+    if (!on || !pendingQueue.length) return 0;
+    const t0 = performance.now();
+    let count = 0;
+    while (pendingQueue.length && count < maxItems) {
+      const { o, list } = pendingQueue.shift();
+      compileQueuedEntry(o, list, true);
+      count++;
+      stats.pumped++;
+      if (performance.now() - t0 >= budgetMs) break;
+    }
+    stats.queued = pendingQueue.length;
+    stats.ms += performance.now() - t0;
+    return count;
   }
 
   // The programs that only a few places need, linked while the loading screen is up instead of in the middle of a drive: a phone without KHR_parallel_shader_compile stops for a third of a second at each
@@ -77,7 +131,8 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
       [new B({ vertexColors: true, side: THREE.DoubleSide }), geoC, false],                                          // and their unlit parts
     ];
     const t0 = performance.now();
-    for (const [m, g, rs] of list) { const o = new THREE.Mesh(g, m); o.receiveShadow = rs; if (prewash) prewash(o); try { compile(o); stats.late = (stats.late || 0) + 1; } catch (e) { /* the first draw will do it */ } keep.push(m); }
+    for (const [m, g, rs] of list) { const o = new THREE.Mesh(g, m); o.receiveShadow = rs; if (prewash) prewash(o); try { compile(o); stats.late = (stats.late || 0) + 1; } catch (e) { /* the first draw will do it */ } compileMirrorVariant(o); keep.push(m); }
+    inMirrorPass(() => { try { renderer.compile(scene, camera); } catch (e) { /* deferred to first draw */ } });
     keep.push(tex, geo, geoC); stats.ms += performance.now() - t0;
   }
 
@@ -100,5 +155,5 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     queueMicrotask(() => { for (const o of objs) prepare(o); });
     return r;
   };
-  return { prepare, warmDepth, warmLate, stats, seen, kind, off() { on = false; } };
+  return { prepare, pump, warmDepth, warmLate, stats, seen, kind, setAsync(v) { asyncPrepare = !!v; }, pendingCount: () => pendingQueue.length, off() { on = false; pendingQueue.length = 0; } };
 }

@@ -20,13 +20,14 @@ try {
   await page.waitForFunction(() => window.game?.traffic && game.world?.manifest && !document.getElementById('loading'), { timeout: 120000 });
 
   const results = await page.evaluate(async legacyIds => {
-    const { vehicle, car, keys } = game;
+    const { vehicle, car } = game;
+    const setKey = (code, pressed) => window.dispatchEvent(new KeyboardEvent(pressed ? 'keydown' : 'keyup', { code, bubbles: true }));
     const { listTwoWheelModels } = await import('/src/vehicles/two-wheel-builder.js');
     const { x, z, th } = car;
     const reset = () => {
       vehicle.teleport(x, z, th);
       Object.assign(car, { thr: 0, wet: 0 });
-      keys.KeyW = keys.KeyX = false;
+      setKey('KeyW', false); setKey('KeyX', false);
     };
     // Step the live controller at its fixed rate so host frame timing does not set the result.
     const run = frames => {
@@ -40,10 +41,10 @@ try {
     for (const id of legacyIds) {
       const mounted = vehicle.takeStreetVehicle(id);
       reset();
-      keys.KeyW = keys.KeyX = true;
+      setKey('KeyW', true); setKey('KeyX', true);
       run(72);
       const raised = car.wheelie, speed = car.vf;
-      keys.KeyW = keys.KeyX = false;
+      setKey('KeyW', false); setKey('KeyX', false);
       run(96);
       legacy.push({ id, mounted, speed, raised, settled: car.wheelie });
     }
@@ -55,9 +56,9 @@ try {
       const front = rig?.getObjectByName('frontWheel'), rear = rig?.getObjectByName('rearWheel');
       const crank = rig?.getObjectByName('crankset');
       reset();
-      keys.KeyW = true;
+      setKey('KeyW', true);
       run(36);
-      keys.KeyW = false;
+      setKey('KeyW', false);
       procedural.push({ id: model.id, mounted, speed: car.vf, frontSpin: front?.rotation.x, rearSpin: rear?.rotation.x,
         crankSpin: crank?.rotation.x, pedaling: model.capabilities.supportsPedaling });
     }

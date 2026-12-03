@@ -1,33 +1,29 @@
 import * as THREE from 'three';
 import { bakeTrafficGeometry } from './traffic-geometry.js';
+import {
+  defineChassisReference,
+  buildClosedGasketGeometry,
+  buildDoorUpperFrameGeometry,
+  buildMiteredPillarGeometry,
+  buildCabinInteriorAndEngineBayGeometry,
+  buildSculptedLowerBodyGeometry,
+  buildWheelWellLinersGeometry,
+  buildVehicleCockpitEnvelope,
+  buildVehicleCompoundCollider,
+  buildWrapBumperGeometry,
+  buildAerodynamicMirrorGeometry,
+} from './vehicle-construction.js';
 import { TRAFFIC_PANEL_SLOTS } from './appearance-engine.js';
-import { createMaterialRegistry } from '../texture-engine.js';
+import { createMaterialRegistry, deepFreeze, resolveSurfaceMaterial } from '../texture-engine.js';
+import { createMovingPartsController } from './moving-parts.js';
 import rawVehicleData from '../../assets/vehicles/vehicle-families.json' with { type: 'json' };
-
-function deepFreeze(value) {
-  if (!value || typeof value !== 'object') return value;
-  for (const key of Object.keys(value)) {
-    deepFreeze(value[key]);
-  }
-  return Object.freeze(value);
-}
 
 export const VEHICLE_FAMILIES = deepFreeze(rawVehicleData.families);
 export const RIM_PROFILES = deepFreeze(rawVehicleData.rimProfiles);
 
 const DEFAULT_WHEEL_REGISTRY = createMaterialRegistry({ maxEntries: 96 });
 
-const TIRE_CONTOURS = Object.freeze({
-  standard: { beadRatio: 0.62, shoulderRound: 0.14, bulge: 0.05, treadRatio: 0.78 },
-  classic: { beadRatio: 0.56, shoulderRound: 0.18, bulge: 0.07, treadRatio: 0.72 },
-  suv: { beadRatio: 0.58, shoulderRound: 0.15, bulge: 0.06, treadRatio: 0.8 },
-  'low-profile': { beadRatio: 0.72, shoulderRound: 0.1, bulge: 0.03, treadRatio: 0.86 },
-  commercial: { beadRatio: 0.6, shoulderRound: 0.12, bulge: 0.04, treadRatio: 0.84 },
-  'heavy-bus': { beadRatio: 0.58, shoulderRound: 0.11, bulge: 0.04, treadRatio: 0.86 },
-  moto: { beadRatio: 0.68, shoulderRound: 0.28, bulge: 0.08, treadRatio: 0.44 },
-  bicycle: { beadRatio: 0.84, shoulderRound: 0.34, bulge: 0.06, treadRatio: 0.34 },
-  'solid-scooter': { beadRatio: 0.56, shoulderRound: 0.18, bulge: 0.02, treadRatio: 0.74 },
-});
+const TIRE_CONTOURS = deepFreeze(rawVehicleData.tireContours);
 
 export function listVehicleFamilies() {
   return Object.keys(VEHICLE_FAMILIES);
@@ -65,38 +61,50 @@ function acquireMaterial(registry, acquiredKeys, key, factory) {
   return mat;
 }
 
-function createPaintMaterial(colorHex, { roughness = 0.34, metalness = 0.22 } = {}) {
-  return new THREE.MeshStandardMaterial({
-    color: new THREE.Color(colorHex),
-    roughness,
-    metalness,
+function createSurfaceMaterial(family, colorHex, overrides = {}) {
+  return resolveSurfaceMaterial(
+    { family, color: colorHex, ignoreVertexColors: true, ...overrides },
+    { THREE },
+  ).material;
+}
+
+function createPaneGeometry(corners) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([
+    ...corners[0], ...corners[1], ...corners[2],
+    ...corners[0], ...corners[2], ...corners[3],
+  ], 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function createPaneFrameGeometry(corners, thickness = 0.018) {
+  return buildClosedGasketGeometry(THREE, corners, {
+    rimWidthM: thickness,
+    depthM: 0.012,
   });
 }
 
-function createMetalMaterial(colorHex, { roughness = 0.32, metalness = 0.76 } = {}) {
-  return new THREE.MeshStandardMaterial({
-    color: new THREE.Color(colorHex),
-    roughness,
-    metalness,
-  });
+function addGlazing(parent, name, corners, glassMaterial, gasketMaterial) {
+  const pane = new THREE.Mesh(createPaneGeometry(corners), glassMaterial);
+  pane.name = name;
+  parent.add(pane);
+  const gasket = new THREE.Mesh(createPaneFrameGeometry(corners), gasketMaterial);
+  gasket.name = name + 'Gasket';
+  parent.add(gasket);
+  return pane;
 }
 
-function createRubberMaterial(colorHex = '#1e2024') {
-  return new THREE.MeshStandardMaterial({
-    color: new THREE.Color(colorHex),
-    roughness: 0.88,
-    metalness: 0.04,
-  });
-}
-
-function createGlassMaterial(colorHex = '#1b2a38') {
-  return new THREE.MeshStandardMaterial({
-    color: new THREE.Color(colorHex),
-    roughness: 0.12,
-    metalness: 0.25,
-    transparent: true,
-    opacity: 0.76,
-  });
+function roundProfilePair(a, b, radius) {
+  const core = 1 - radius;
+  const da = Math.max(0, Math.abs(a) - core);
+  const db = Math.max(0, Math.abs(b) - core);
+  const distance = Math.hypot(da, db);
+  if (distance === 0) return [a, b];
+  return [
+    Math.sign(a) * (core + radius * da / distance),
+    Math.sign(b) * (core + radius * db / distance),
+  ];
 }
 
 function createEmissiveMaterial(colorHex, emissiveHex, intensity = 0.85) {
@@ -115,6 +123,7 @@ function createEmissiveMaterial(colorHex, emissiveHex, intensity = 0.85) {
  */
 function buildTireGeometry(radius, width, tireProfileName, radialSegments = 24) {
   const contour = TIRE_CONTOURS[tireProfileName] || TIRE_CONTOURS.standard;
+  const treadCount = Math.max(0, Math.floor(contour.treadCount || 0));
   const halfW = width * 0.5;
   const innerR = radius * contour.beadRatio;
   const sidewallH = radius - innerR;
@@ -139,8 +148,25 @@ function buildTireGeometry(radius, width, tireProfileName, radialSegments = 24) 
     new THREE.Vector2(innerR, beadW),
   ];
 
-  const geo = new THREE.LatheGeometry(points, Math.max(12, radialSegments));
+  const geo = new THREE.LatheGeometry(points, Math.max(12, radialSegments, treadCount * 2));
   geo.rotateZ(Math.PI / 2);
+  if (treadCount && contour.treadDepth > 0) {
+    const position = geo.attributes.position;
+    const halfGroove = (contour.grooveWidth || 0.18) * 0.5;
+    for (let i = 0; i < position.count; i++) {
+      const axial = position.getX(i);
+      const outerRadius = Math.hypot(position.getY(i), position.getZ(i));
+      if (Math.abs(axial) > 1e-6 || outerRadius < radius * 0.999) continue;
+      const angle = (Math.atan2(position.getY(i), position.getZ(i)) + Math.PI * 2) % (Math.PI * 2);
+      const phase = angle / (Math.PI * 2) * treadCount;
+      const distance = Math.abs(phase - Math.round(phase));
+      if (distance >= halfGroove) continue;
+      const groove = 1 - distance / halfGroove;
+      const scale = 1 - contour.treadDepth * groove;
+      position.setY(i, position.getY(i) * scale);
+      position.setZ(i, position.getZ(i) * scale);
+    }
+  }
   geo.computeVertexNormals();
   return geo;
 }
@@ -185,6 +211,7 @@ function createSculptedBox(width, height, length, {
   rearTaperX = 0,
   crownY = 0,
   windshieldLean = 0,
+  edgeRound = 0.1,
 } = {}) {
   const geo = new THREE.BoxGeometry(width, height, length, segX, segY, segZ);
   const pos = geo.attributes.position;
@@ -233,6 +260,13 @@ function createSculptedBox(width, height, length, {
       y += crownY * (1 - nx * nx) * ny;
     }
 
+    if (edgeRound > 0) {
+      [x, y] = roundProfilePair(x / halfW, y / halfH, edgeRound)
+        .map((value, index) => value * (index === 0 ? halfW : halfH));
+      [x, z] = roundProfilePair(x / halfW, z / halfL, edgeRound * 0.65)
+        .map((value, index) => value * (index === 0 ? halfW : halfL));
+    }
+
     pos.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
@@ -260,48 +294,6 @@ function createWheelArchFlare(archRadius, flareWidth, thickness = 0.045) {
   return geo;
 }
 
-/** A closed lower shell with actual wheel-well openings, instead of a solid box
- * intersecting the tires. The section is extruded across the vehicle so that
- * the openings also remain visible from beneath and through the wheel spokes.
- */
-function createWheelWellHull(width, height, length, wheelbase, wheelRadius, groundClearance, taperFront, taperRear) {
-  const halfLength = length * 0.5;
-  const bottom = -height * 0.5;
-  const top = height * 0.5;
-  const wheelCenterY = wheelRadius - groundClearance - height * 0.5;
-  const wellRadius = wheelRadius + 0.045;
-  const bottomAngle = Math.asin(THREE.MathUtils.clamp((bottom - wheelCenterY) / wellRadius, -1, 1));
-  const shape = new THREE.Shape();
-  shape.moveTo(-halfLength, bottom);
-  for (const center of [-wheelbase * 0.5, wheelbase * 0.5]) {
-    for (let i = 0; i <= 12; i++) {
-      const angle = Math.PI - bottomAngle - (Math.PI - 2 * bottomAngle) * i / 12;
-      shape.lineTo(center + Math.cos(angle) * wellRadius, wheelCenterY + Math.sin(angle) * wellRadius);
-    }
-  }
-  shape.lineTo(halfLength, bottom);
-  shape.lineTo(halfLength, top - 0.03);
-  shape.lineTo(halfLength * 0.72, top);
-  shape.lineTo(-halfLength * 0.72, top - 0.03);
-  shape.lineTo(-halfLength, top - 0.08);
-  shape.closePath();
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false });
-  geo.translate(0, 0, -width * 0.5);
-  geo.rotateY(Math.PI / 2);
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const heightFactor = THREE.MathUtils.clamp((y - bottom) / height, 0, 1);
-    const endFactor = Math.min(1, Math.abs(z) / halfLength);
-    const taper = z >= 0 ? taperFront : taperRear;
-    pos.setX(i, x * (1 - 0.06 * heightFactor) * (1 - taper * endFactor * endFactor));
-  }
-  geo.computeVertexNormals();
-  return geo;
-}
-
 /**
  * Builds a parametric 3D wheel (contoured tire, recessed rim barrel, spokes/hubcap,
  * center hub, and optional brake disc + stationary caliper mount).
@@ -325,16 +317,16 @@ export function buildParametricWheel(rimProfileId = 'steel-standard', radius = 0
   const caliperColorHex = normalizeColorHex(options.caliperColor, '#b8252a');
 
   const tireMat = acquireMaterial(registry, acquiredKeys, `wheel:tire:${tireColorHex}`, () =>
-    createRubberMaterial(tireColorHex));
+    createSurfaceMaterial('rubber', tireColorHex, { roughness: 0.88, metalness: 0.04 }));
   const rimMat = acquireMaterial(registry, acquiredKeys, `wheel:rim:${profile.style}:${rimColorHex}`, () =>
-    createMetalMaterial(rimColorHex, {
+    createSurfaceMaterial('metal', rimColorHex, {
       roughness: profile.style === 'steel' || profile.style === 'scooter' ? 0.55 : 0.28,
       metalness: profile.style === 'scooter' ? 0.2 : 0.78,
     }));
   const darkMetalMat = acquireMaterial(registry, acquiredKeys, 'wheel:dark-metal', () =>
-    createMetalMaterial('#2a2e34', { roughness: 0.5, metalness: 0.65 }));
+    createSurfaceMaterial('metal', '#2a2e34', { roughness: 0.5, metalness: 0.65 }));
   const hubCapMat = acquireMaterial(registry, acquiredKeys, 'wheel:hub-cap', () =>
-    createMetalMaterial('#1c2026', { roughness: 0.35, metalness: 0.55 }));
+    createSurfaceMaterial('metal', '#1c2026', { roughness: 0.35, metalness: 0.55 }));
 
   const contour = TIRE_CONTOURS[profile.tireProfile] || TIRE_CONTOURS.standard;
   const rimRadius = safeRadius * contour.beadRatio;
@@ -471,9 +463,9 @@ export function buildParametricWheel(rimProfileId = 'steel-standard', radius = 0
     const discOffsetX = side === 0 ? -safeWidth * 0.16 : -side * safeWidth * 0.12;
 
     const rotorMat = acquireMaterial(registry, acquiredKeys, 'wheel:brake-rotor', () =>
-      createMetalMaterial('#8a9099', { roughness: 0.36, metalness: 0.82 }));
+      createSurfaceMaterial('metal', '#8a9099', { roughness: 0.36, metalness: 0.82 }));
     const caliperMat = acquireMaterial(registry, acquiredKeys, `wheel:brake-caliper:${caliperColorHex}`, () =>
-      createPaintMaterial(caliperColorHex, { roughness: 0.42, metalness: 0.3 }));
+      createSurfaceMaterial('metal', caliperColorHex, { roughness: 0.42, metalness: 0.3 }));
 
     const discGeo = new THREE.CylinderGeometry(discRadius, discRadius, discThickness, 18);
     discGeo.rotateZ(Math.PI / 2);
@@ -616,10 +608,10 @@ export function buildParametricCar(familyId, appearance = {}) {
   const paintFor = (componentName, fallbackColor = baseBodyColor, opts = {}) => {
     const override = componentColors[componentName];
     const hex = normalizeColorHex(override, fallbackColor);
-    const roughness = opts.roughness ?? 0.34;
-    const metalness = opts.metalness ?? 0.24;
+    const roughness = opts.roughness ?? family.paintFinish?.roughness ?? 0.42;
+    const metalness = opts.metalness ?? family.paintFinish?.metalness ?? 0.15;
     return acquireMaterial(registry, acquiredKeys, `car:paint:${hex}:${roughness}:${metalness}`, () =>
-      createPaintMaterial(hex, { roughness, metalness }));
+      createSurfaceMaterial('metal', hex, { roughness, metalness }));
   };
 
   const bodyMat = paintFor('body', baseBodyColor);
@@ -633,11 +625,11 @@ export function buildParametricCar(familyId, appearance = {}) {
   const mirrorsMat = paintFor('mirrors', baseBodyColor);
 
   const trimMat = acquireMaterial(registry, acquiredKeys, `car:trim:${trimColor}`, () =>
-    createPaintMaterial(trimColor, { roughness: 0.68, metalness: 0.12 }));
+    createSurfaceMaterial('plastic', trimColor, { roughness: 0.68, metalness: 0.12 }));
   const chromeMat = acquireMaterial(registry, acquiredKeys, 'car:chrome', () =>
-    createMetalMaterial('#d7dde4', { roughness: 0.2, metalness: 0.88 }));
+    createSurfaceMaterial('metal', '#d7dde4', { roughness: 0.2, metalness: 0.88 }));
   const glassMat = acquireMaterial(registry, acquiredKeys, `car:glass:${glassColor}`, () =>
-    createGlassMaterial(glassColor));
+    createSurfaceMaterial('glass', glassColor, { roughness: 0.12, metalness: 0.25, opacity: 0.76, doubleSided: true }));
   const headlightMat = acquireMaterial(registry, acquiredKeys, 'car:headlight', () =>
     createEmissiveMaterial('#f6f8ff', '#fff6dc', 0.9));
   const rearLightMat = acquireMaterial(registry, acquiredKeys, 'car:rearlight', () =>
@@ -664,6 +656,8 @@ export function buildParametricCar(familyId, appearance = {}) {
   const cabinFrontZ = cabinCenterZ + cabinLen * 0.5;
   const cabinRearZ = cabinCenterZ - cabinLen * 0.5;
   const windshieldLean = Math.min(0.45, family.windshieldSlope * cabinH * 0.85);
+  const sculptedPanel = (panelWidth, panelHeight, panelLength, options) => createSculptedBox(
+    panelWidth, panelHeight, panelLength, { edgeRound: family.bodyRoundness ?? 0.1, ...options });
 
   const root = new THREE.Group();
   root.name = `car_${family.id}`;
@@ -691,115 +685,155 @@ export function buildParametricCar(familyId, appearance = {}) {
 
   root.add(body, frontLeftDoor, frontRightDoor, hood, trunk, frontBumper, rearBumper, roof, mirrors, wheels);
 
-  // --- 1. MAIN BODY CHASSIS & GREENHOUSE ---
-  const coreLength = length - 0.34;
-  const lowerHullGeo = createWheelWellHull(width * 0.96, lowerH, coreLength,
-    family.wheelbase, wheelR, gc, family.taperFront, family.taperRear);
+  // --- 1. MAIN BODY CHASSIS & GREENHOUSE (Unified WCF Reference Geometry) ---
+  const chassisRef = defineChassisReference(family);
+  const cockpitEnvelope = buildVehicleCockpitEnvelope(chassisRef);
+  const compoundCollider = buildVehicleCompoundCollider(chassisRef, wheelR, wheelW);
+
+  const lowerHullGeo = buildSculptedLowerBodyGeometry(THREE, family, chassisRef);
   const lowerHull = new THREE.Mesh(lowerHullGeo, bodyMat);
   lowerHull.name = 'lowerHull';
-  lowerHull.position.set(0, gc + lowerH * 0.5, 0);
+  lowerHull.position.set(0, 0, 0);
   body.add(lowerHull);
 
-  // Dark underbody floor pan
-  const underbodyWidth = Math.min(width * 0.82, family.trackWidth - wheelW - 0.04);
-  const underbodyGeo = new THREE.BoxGeometry(underbodyWidth, 0.06, coreLength * 0.88);
-  const underbody = new THREE.Mesh(underbodyGeo, trimMat);
-  underbody.position.set(0, gc + 0.03, 0);
-  body.add(underbody);
+  const lodLevel = Number(appearance.lodLevel || 0);
+  // Dark cabin interior tub (floor, tunnel, dash, steering ring, shifter, seats, engine bay)
+  const cabinInterior = new THREE.Mesh(
+    buildCabinInteriorAndEngineBayGeometry(THREE, chassisRef, { isLod: lodLevel > 0 }),
+    trimMat,
+  );
+  cabinInterior.name = 'cabinInterior';
+  body.add(cabinInterior);
 
-  // Side rocker sills / SUV cladding
-  const sillH = family.hasCladding ? 0.14 : 0.07;
-  const sillGeo = new THREE.BoxGeometry(0.06, sillH, family.wheelbase - wheelR * 2.1);
-  for (const sign of [1, -1]) {
-    const sill = new THREE.Mesh(sillGeo, trimMat);
-    sill.position.set(sign * (halfW - 0.02), gc + sillH * 0.5, 0);
-    body.add(sill);
-  }
+  // Dark wheelhouse splash-guard liners behind wheels
+  const wheelWellLiners = new THREE.Mesh(buildWheelWellLinersGeometry(THREE, chassisRef), trimMat);
+  wheelWellLiners.name = 'wheelWellLiners';
+  body.add(wheelWellLiners);
 
-  // Wheel arches around all 4 wheels
-  const archRadius = wheelR + (family.hasCladding ? 0.075 : 0.05);
-  const archThickness = family.hasCladding ? 0.065 : 0.04;
-  const archGeo = createWheelArchFlare(archRadius, 0.07, archThickness);
+  // Wheel arches around all 4 wheels flush with sculpted fender outer skin
+  const archRadius = chassisRef.archRadius + (family.hasCladding ? 0.015 : 0.0);
+  const archThickness = family.hasCladding ? 0.055 : 0.032;
+  const archGeo = createWheelArchFlare(archRadius, 0.052, archThickness);
   const archMat = family.hasCladding ? trimMat : bodyMat;
   for (const zPos of [halfWB, -halfWB]) {
     for (const sign of [1, -1]) {
       const arch = new THREE.Mesh(archGeo, archMat);
-      arch.position.set(sign * (halfW - 0.03), wheelR, zPos);
+      arch.name = `wheelArch_${sign > 0 ? 'L' : 'R'}_${zPos > 0 ? 'F' : 'R'}`;
+      arch.position.set(sign * (chassisRef.bodySideHalfW - 0.014), wheelR, zPos);
       body.add(arch);
     }
   }
 
-  // Upper cabin greenhouse (structural pillars + glazing)
-  const cabinTopScaleX = family.id === 'delivery-minivan' ? 0.92 : family.id === 'urban-coupe' ? 0.78 : 0.84;
-  const cabinTopScaleZ = family.id === 'delivery-minivan' ? 0.96 : family.id === 'station-wagon' ? 0.9 : 0.8;
-  const greenhouseGeo = createSculptedBox(width * 0.88, cabinH * 0.92, cabinLen, {
-    topScaleX: cabinTopScaleX,
-    topScaleZ: cabinTopScaleZ,
-    windshieldLean,
-    rearDropY: family.id === 'urban-coupe' ? 0.12 : 0.02,
-    crownY: 0.02,
-  });
-  const greenhouse = new THREE.Mesh(greenhouseGeo, glassMat);
-  greenhouse.name = 'greenhouse';
-  greenhouse.position.set(0, beltY + cabinH * 0.44, cabinCenterZ);
-  body.add(greenhouse);
+  // Shared greenhouse profile derived from chassisRef so glazing, gaskets, pillars, and doors match <= 1 mm.
+  const cabinTopScaleX = chassisRef.topScaleX;
+  const cabinTopScaleZ = chassisRef.topScaleZ;
+  const roofLen = chassisRef.roofLen;
+  const roofW = chassisRef.roofW;
+  const roofCenterZ = chassisRef.roofCenterZ;
+  const roofFrontZ = chassisRef.roofFrontZ;
+  const roofRearZ = chassisRef.roofRearZ;
 
-  // Align each pillar with the corresponding greenhouse and roof corners.
-  // A fixed rotation leaves visible gaps when the cabin slope or length changes.
-  const roofLen = (cabinLen * cabinTopScaleZ - windshieldLean) * 0.98;
-  const roofW = width * 0.86 * cabinTopScaleX;
-  const roofCenterZ = cabinCenterZ - windshieldLean * 0.5;
-  const pillarGeo = new THREE.BoxGeometry(0.065, 1, 0.075);
+  const windshield = addGlazing(body, 'windshield', chassisRef.apertures.windshield, glassMat, trimMat);
+  const rearWindshield = addGlazing(body, 'rearWindshield', chassisRef.apertures.rearWindshield, glassMat, trimMat);
+
+  const doorLen = chassisRef.doorLength;
+  const doorFrontZ = chassisRef.doorHingeZ;
+  const greenhousePoint = (sideSign, heightFraction, longitudinalRatio) => {
+    const ny = (heightFraction + 0.02) / 0.92;
+    const halfAtHeight = cabinLen * 0.5 * (1 + (cabinTopScaleZ - 1) * ny);
+    const rear = cabinCenterZ - halfAtHeight;
+    const front = cabinCenterZ + halfAtHeight - windshieldLean * ny;
+    const x = sideSign * (width * 0.44 * (1 + (cabinTopScaleX - 1) * ny) + 0.008);
+    return [x, beltY + cabinH * heightFraction, THREE.MathUtils.lerp(rear, front, longitudinalRatio)];
+  };
+
+  const paneFront = Math.min(doorFrontZ - 0.03, cabinFrontZ - 0.06);
+  const paneRear = Math.max(cabinRearZ + (family.doorCount >= 4 ? 0.34 : 0.14), doorFrontZ - doorLen + 0.03);
+  const rearRatio = THREE.MathUtils.clamp((paneRear - cabinRearZ) / cabinLen, 0.12, 0.9);
+  const frontRatio = THREE.MathUtils.clamp((paneFront - cabinRearZ) / cabinLen, rearRatio + 0.16, 0.97);
+
+  // Align each mitered pillar cleanly along the exact shared glazing & roof header aperture.
+  const aPillarGeo = buildMiteredPillarGeometry(THREE, { widthX: 0.056, depthZ: 0.058, topShearZ: -0.18, bottomShearZ: -0.18 });
+  const bPillarGeo = buildMiteredPillarGeometry(THREE, { widthX: 0.052, depthZ: 0.06, topShearZ: 0, bottomShearZ: 0 });
   const vertical = new THREE.Vector3(0, 1, 0);
-  const top = new THREE.Vector3();
-  const span = new THREE.Vector3();
+  const makePillar = (name, bottom, top, geo = aPillarGeo) => {
+    const pillar = new THREE.Mesh(geo, bodyMat);
+    const span = new THREE.Vector3().subVectors(top, bottom);
+    pillar.name = name;
+    pillar.position.copy(bottom).add(top).multiplyScalar(0.5);
+    pillar.scale.y = span.length();
+    pillar.quaternion.setFromUnitVectors(vertical, span.normalize());
+    body.add(pillar);
+  };
   for (const sign of [1, -1]) {
     const side = sign > 0 ? 'L' : 'R';
-    for (const end of [1, -1]) {
-      const pillar = new THREE.Mesh(pillarGeo, bodyMat);
-      pillar.name = `${end > 0 ? 'front' : 'rear'}Pillar_${side}`;
-      pillar.position.set(sign * width * 0.44, beltY, end > 0 ? cabinFrontZ : cabinRearZ);
-      top.set(sign * roofW * 0.49, roofY - 0.04, roofCenterZ + end * (roofLen * 0.49));
-      span.subVectors(top, pillar.position);
-      pillar.position.add(top).multiplyScalar(0.5);
-      pillar.scale.y = span.length() + 0.06;
-      pillar.quaternion.setFromUnitVectors(vertical, span.normalize());
-      body.add(pillar);
+    const pA = sign > 0 ? chassisRef.pillars.frontL : chassisRef.pillars.frontR;
+    const pC = sign > 0 ? chassisRef.pillars.rearL : chassisRef.pillars.rearR;
+    makePillar(`frontPillar_${side}`, new THREE.Vector3(...pA.bottom), new THREE.Vector3(...pA.top));
+    makePillar(`rearPillar_${side}`, new THREE.Vector3(...pC.bottom), new THREE.Vector3(...pC.top));
+    if (family.doorCount >= 4) {
+      const bBot = greenhousePoint(sign, 0.0, rearRatio);
+      const bTopZ = THREE.MathUtils.clamp(greenhousePoint(sign, 0.90, rearRatio)[2], roofRearZ + 0.06, roofFrontZ - 0.06);
+      const bTop = [sign * roofW * 0.49, roofY - 0.04, bTopZ];
+      makePillar(`bPillar_${side}`, new THREE.Vector3(...bBot), new THREE.Vector3(...bTop), bPillarGeo);
     }
+    // Continuous painted roof side header connecting A-pillar top -> C-pillar top (eliminates roof-side slit)
+    makePillar(`roofSideRail_${side}`, new THREE.Vector3(...pA.top), new THREE.Vector3(...pC.top), bPillarGeo);
   }
 
   // Delivery minivan sliding side door track & panel
   if (family.hasSlidingDoor) {
     const trackGeo = new THREE.BoxGeometry(0.025, 0.03, 1.35);
-    const panelGeo = new THREE.BoxGeometry(0.03, lowerH * 0.82, 1.05);
+    const panelGeo = new THREE.BoxGeometry(0.03, lowerH * 0.72, Math.max(0.5, doorFrontZ - doorLen - (chassisRef.rearAxleZ + archRadius)));
     for (const sign of [1, -1]) {
       const track = new THREE.Mesh(trackGeo, trimMat);
-      track.position.set(sign * (halfW - 0.01), beltY - 0.04, -0.58);
+      track.position.set(sign * (chassisRef.bodySideHalfW - 0.008), beltY - 0.04, -0.58);
       body.add(track);
 
       const slidingPanel = new THREE.Mesh(panelGeo, bodyMat);
-      slidingPanel.position.set(sign * (halfW - 0.015), gc + lowerH * 0.52, -0.45);
+      slidingPanel.position.set(sign * (chassisRef.bodySideHalfW - 0.015), gc + lowerH * 0.56, -0.45);
       body.add(slidingPanel);
     }
   } else if (family.doorCount >= 4) {
-    // Rear side door handles for 4/5-door cars
-    const rearHandleGeo = new THREE.BoxGeometry(0.035, 0.028, 0.11);
+    // Rear side door handles placed cleanly near trailing edge of rear door
+    const rearHandleGeo = new THREE.BoxGeometry(0.03, 0.026, 0.11);
+    const rearHandleZ = Math.max(chassisRef.rearAxleZ + archRadius + 0.1, doorFrontZ - doorLen - 0.34);
     for (const sign of [1, -1]) {
       const handle = new THREE.Mesh(rearHandleGeo, trimMat);
-      handle.position.set(sign * (halfW - 0.005), beltY - 0.09, -0.58);
+      handle.position.set(sign * (chassisRef.bodySideHalfW + 0.002), beltY - 0.09, rearHandleZ);
       body.add(handle);
     }
   }
 
-  // Headlights & Front Grille on body front face
-  const lightY = gc + lowerH * 0.68;
-  addLightPair(body, family.headlightShape, width * 0.34, lightY, frontZ - 0.14, headlightMat, false);
-  addLightPair(body, family.rearLightShape, width * 0.34, lightY + 0.03, rearZ + 0.14, rearLightMat, true);
+  // Headlights & Front Grille mounted cleanly proud of sloped fascia nose (frontClipEndZ = frontZ - 0.15)
+  const lightY = gc + lowerH * 0.63;
+  const bezelGeo = new THREE.BoxGeometry(0.27, 0.125, 0.036);
+  for (const sign of [1, -1]) {
+    const fBezel = new THREE.Mesh(bezelGeo, trimMat);
+    fBezel.position.set(sign * width * 0.33, lightY, frontZ - 0.145);
+    body.add(fBezel);
+    const rBezel = new THREE.Mesh(bezelGeo, trimMat);
+    rBezel.position.set(sign * width * 0.33, lightY + 0.03, rearZ + 0.145);
+    body.add(rBezel);
+  }
+  addLightPair(body, family.headlightShape, width * 0.33, lightY, frontZ - 0.132, headlightMat, false);
+  addLightPair(body, family.rearLightShape, width * 0.33, lightY + 0.03, rearZ + 0.132, rearLightMat, true);
 
-  const grilleGeo = new THREE.BoxGeometry(width * 0.46, lowerH * 0.28, 0.05);
+  const grilleGeo = new THREE.BoxGeometry(width * 0.44, lowerH * 0.24, 0.04);
   const grille = new THREE.Mesh(grilleGeo, trimMat);
-  grille.position.set(0, gc + lowerH * 0.56, frontZ - 0.13);
+  grille.position.set(0, gc + lowerH * 0.52, frontZ - 0.134);
   body.add(grille);
+
+  // Twin windshield wipers resting flush along lower windshield cowl (LOD0 detail)
+  if (lodLevel === 0) {
+    const wiperGeo = new THREE.BoxGeometry(Math.min(0.42, width * 0.23), 0.016, 0.018);
+    for (const wx of [width * 0.16, -width * 0.12]) {
+      const wiper = new THREE.Mesh(wiperGeo, trimMat);
+      wiper.position.set(wx, beltY + 0.025, cabinFrontZ + 0.016);
+      wiper.rotation.z = 0.06;
+      body.add(wiper);
+    }
+  }
 
   // Exhaust Pipe(s)
   const [exX, exY, exZ] = family.exhaust.position;
@@ -819,81 +853,121 @@ export function buildParametricCar(familyId, appearance = {}) {
     body.add(pipe);
   }
 
-  // --- 2. FRONT DOORS (independent hinge pivots & paintable panels) ---
-  const doorLen = family.doorCount <= 2 ? 1.08 : 0.88;
-  const doorH = lowerH * 0.84;
-  const doorFrontZ = Math.min(halfWB - wheelR * 0.95, cabinFrontZ + 0.05);
+  // --- 2. FRONT DOORS (independent hinge pivots & paintable panels with structural upper frame) ---
+  const sillTopY = gc + Math.min(0.125, lowerH * 0.22);
+  const doorH = Math.max(0.32, beltY - sillTopY + 0.004);
+  const doorCenterY = (beltY + sillTopY) * 0.5;
+  const toDoorLocal = (pt, group) => [
+    pt[0] - group.position.x,
+    pt[1] - group.position.y,
+    pt[2] - group.position.z,
+  ];
 
   const buildDoor = (group, sideSign, doorMat) => {
-    group.position.set(sideSign * (halfW - 0.01), gc + lowerH * 0.5, doorFrontZ);
+    group.position.set(sideSign * chassisRef.bodySideHalfW, doorCenterY, doorFrontZ);
 
-    const panelGeo = createSculptedBox(0.055, doorH, doorLen, {
-      topScaleX: 0.85,
-      crownY: 0.01,
+    const panelGeo = sculptedPanel(0.044, doorH, doorLen, {
+      topScaleX: 0.9,
+      crownY: 0.006,
     });
     const panel = new THREE.Mesh(panelGeo, doorMat);
     panel.name = 'doorPanel';
-    panel.position.set(0, 0, -doorLen * 0.5);
+    panel.position.set(-sideSign * 0.022, 0, -doorLen * 0.5);
     group.add(panel);
 
-    // Fit the door pane to the tapered greenhouse instead of projecting a
-    // rectangular box through the windshield and beyond the side of the car.
-    // Its coordinates are local to the hinge so it still opens with the door.
-    const paneFront = Math.min(doorFrontZ - 0.03, cabinFrontZ - 0.08);
-    const paneRear = Math.max(cabinRearZ + 0.08, paneFront - doorLen * 0.8);
-    const rearRatio = THREE.MathUtils.clamp((paneRear - cabinRearZ) / cabinLen, 0, 1);
-    const frontRatio = THREE.MathUtils.clamp((paneFront - cabinRearZ) / cabinLen, 0, 1);
-    const panePoint = (heightFraction, longitudinalRatio) => {
-      const ny = (heightFraction + 0.02) / 0.92;
-      const halfAtHeight = cabinLen * 0.5 * (1 + (cabinTopScaleZ - 1) * ny);
-      const rear = cabinCenterZ - halfAtHeight;
-      const front = cabinCenterZ + halfAtHeight - windshieldLean * ny;
-      const x = sideSign * (width * 0.44 * (1 + (cabinTopScaleX - 1) * ny) + 0.008);
-      return [x - group.position.x, beltY + cabinH * heightFraction - group.position.y,
-        THREE.MathUtils.lerp(rear, front, longitudinalRatio) - group.position.z];
-    };
-    const corners = [panePoint(0.04, frontRatio), panePoint(0.04, rearRatio),
-      panePoint(0.77, rearRatio), panePoint(0.77, frontRatio)];
-    const order = sideSign > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
-    const winGeo = new THREE.BufferGeometry();
-    winGeo.setAttribute('position', new THREE.Float32BufferAttribute(order.flatMap(i => corners[i]), 3));
-    winGeo.computeVertexNormals();
-    const win = new THREE.Mesh(winGeo, glassMat);
-    win.name = 'doorWindow';
-    group.add(win);
+    // Interior door trim panel + armrest so open doors display finished interior surface
+    const innerTrimGeo = new THREE.BoxGeometry(0.022, doorH * 0.84, doorLen * 0.88);
+    const innerTrim = new THREE.Mesh(innerTrimGeo, trimMat);
+    innerTrim.name = 'doorInnerTrim';
+    innerTrim.position.set(-sideSign * 0.046, -doorH * 0.02, -doorLen * 0.5);
+    group.add(innerTrim);
 
-    // Door handle
-    const handleGeo = new THREE.BoxGeometry(0.036, 0.028, 0.11);
+    const winFrontRatio = Math.min(frontRatio - 0.004, 0.96);
+    const winRearRatio = family.doorCount >= 4
+      ? Math.min(winFrontRatio - 0.14, rearRatio + 0.026)
+      : rearRatio;
+    const outerFrontRatio = Math.min(0.99, frontRatio + 0.024);
+    const outerRearRatio = Math.max(0.08, Math.min(winRearRatio - 0.022, rearRatio));
+
+    const innerCorners = [
+      toDoorLocal(greenhousePoint(sideSign, 0.04, winFrontRatio), group),
+      toDoorLocal(greenhousePoint(sideSign, 0.04, winRearRatio), group),
+      toDoorLocal(greenhousePoint(sideSign, 0.82, winRearRatio), group),
+      toDoorLocal(greenhousePoint(sideSign, 0.82, winFrontRatio), group),
+    ];
+    const outerFrameCorners = [
+      toDoorLocal(greenhousePoint(sideSign, -0.01, outerFrontRatio), group),
+      toDoorLocal(greenhousePoint(sideSign, -0.01, outerRearRatio), group),
+      toDoorLocal(greenhousePoint(sideSign, 0.90, outerRearRatio), group),
+      toDoorLocal(greenhousePoint(sideSign, 0.90, outerFrontRatio), group),
+    ];
+
+    const upperFrameGeo = buildDoorUpperFrameGeometry(THREE, outerFrameCorners, innerCorners, {
+      depthM: 0.032,
+      normalHint: [sideSign, 0.12, 0],
+    });
+    const upperFrame = new THREE.Mesh(upperFrameGeo, doorMat);
+    upperFrame.name = 'doorUpperFrame';
+    group.add(upperFrame);
+
+    addGlazing(group, 'doorWindow', innerCorners, glassMat, trimMat);
+
+    if (family.doorCount >= 4) {
+      const rWinFrontRatio = Math.max(0.08, rearRatio - 0.026);
+      const rearCorners = [
+        greenhousePoint(sideSign, 0.03, 0.025),
+        greenhousePoint(sideSign, 0.03, rWinFrontRatio),
+        greenhousePoint(sideSign, 0.85, rWinFrontRatio),
+        greenhousePoint(sideSign, 0.85, 0.025),
+      ];
+      addGlazing(body, `rearDoorWindow_${sideSign > 0 ? 'L' : 'R'}`, rearCorners, glassMat, trimMat);
+    }
+
+    // Door handle flush on exterior skin
+    const handleGeo = new THREE.BoxGeometry(0.028, 0.026, 0.11);
     const handle = new THREE.Mesh(handleGeo, trimMat);
     handle.name = 'doorHandle';
-    handle.position.set(sideSign * 0.032, doorH * 0.24, -doorLen * 0.78);
+    handle.position.set(sideSign * 0.008, doorH * 0.24, -doorLen * 0.78);
     group.add(handle);
   };
 
   buildDoor(frontLeftDoor, 1, frontLeftDoorMat);
   buildDoor(frontRightDoor, -1, frontRightDoorMat);
 
-  // --- 3. HOOD (hinged at base of windshield) ---
-  const hoodPivotZ = frontZ - 0.16 - hoodLen;
-  hood.position.set(0, beltY - 0.02, hoodPivotZ);
-  const hoodGeo = createSculptedBox(width * 0.86, 0.08, hoodLen, {
+  const seamHeight = doorH * 0.94;
+  const doorSeamGeo = new THREE.BoxGeometry(0.008, seamHeight, 0.009);
+  const rearQuarterSeamZ = Math.max(chassisRef.rearAxleZ + archRadius + 0.015, doorFrontZ - doorLen - 0.72);
+  const doorSeamZ = [doorFrontZ - 0.003, doorFrontZ - doorLen + 0.003];
+  if (family.doorCount >= 4 && rearQuarterSeamZ < doorFrontZ - doorLen - 0.12) doorSeamZ.push(rearQuarterSeamZ);
+  else if (family.doorCount >= 4) doorSeamZ.push(cabinRearZ + 0.08);
+  for (const sign of [1, -1]) for (const [index, z] of doorSeamZ.entries()) {
+    const seam = new THREE.Mesh(doorSeamGeo, trimMat);
+    seam.name = `doorSeam_${sign > 0 ? 'L' : 'R'}_${index}`;
+    seam.position.set(sign * (chassisRef.bodySideHalfW + 0.001), doorCenterY, z);
+    body.add(seam);
+  }
+
+  // --- 3. HOOD (hinged at base of windshield cowl, flush onto sloped front fenders) ---
+  const hoodPivotZ = Math.min(cabinFrontZ + 0.01, frontZ - 0.16 - hoodLen);
+  const fittedHoodLen = Math.max(hoodLen, frontZ - 0.155 - hoodPivotZ);
+  hood.position.set(0, beltY - 0.03, hoodPivotZ);
+  const hoodGeo = sculptedPanel(width * 0.84, 0.068, fittedHoodLen, {
     topScaleX: 0.92,
-    frontDropY: 0.065,
-    frontTaperX: family.taperFront * 0.9,
-    crownY: 0.028,
+    frontDropY: 0.036,
+    frontTaperX: family.taperFront * 0.88,
+    crownY: 0.02,
   });
   const hoodPanel = new THREE.Mesh(hoodGeo, hoodMat);
   hoodPanel.name = 'hoodPanel';
-  hoodPanel.position.set(0, 0.01, hoodLen * 0.5);
+  hoodPanel.position.set(0, -0.004, fittedHoodLen * 0.5);
   hood.add(hoodPanel);
 
   // --- 4. TRUNK / TAILGATE / REAR DOUBLE DOORS ---
-  const trunkH = family.hasDoubleRearDoors ? (lowerH + cabinH) * 0.82 : lowerH * 0.72;
+  const trunkH = family.hasDoubleRearDoors ? (lowerH + cabinH) * 0.82 : lowerH * 0.62;
   const trunkPivotZ = rearZ + 0.16;
-  trunk.position.set(0, beltY, trunkPivotZ);
+  trunk.position.set(0, beltY - 0.03, trunkPivotZ);
 
   if (family.hasDoubleRearDoors) {
-    // Delivery minivan split rear double doors
     const leafW = width * 0.44;
     const leafGeo = new THREE.BoxGeometry(leafW, trunkH, 0.07);
     for (const sign of [1, -1]) {
@@ -907,22 +981,22 @@ export function buildParametricCar(familyId, appearance = {}) {
       trunk.add(handle);
     }
   } else {
-    const trunkGeo = createSculptedBox(width * 0.82, trunkH, 0.16, {
+    const trunkGeo = sculptedPanel(width * 0.82, trunkH, 0.12, {
       topScaleX: 0.88,
       rearTaperX: family.taperRear,
-      crownY: 0.02,
+      crownY: 0.014,
     });
     const trunkPanel = new THREE.Mesh(trunkGeo, trunkMat);
     trunkPanel.name = 'trunkPanel';
-    trunkPanel.position.set(0, -trunkH * 0.22, 0.04);
-    trunkPanel.rotation.x = family.id === 'urban-coupe' ? 0.34 : 0.14;
+    trunkPanel.position.set(0, -trunkH * 0.42, 0.04);
+    trunkPanel.rotation.x = family.id === 'urban-coupe' ? 0.26 : 0.08;
     trunk.add(trunkPanel);
 
     if (family.hasSpoiler) {
-      const spoilerGeo = new THREE.BoxGeometry(width * 0.78, 0.045, 0.16);
+      const spoilerGeo = new THREE.BoxGeometry(width * 0.78, 0.04, 0.15);
       const spoiler = new THREE.Mesh(spoilerGeo, trimMat);
       spoiler.name = 'rearSpoiler';
-      spoiler.position.set(0, 0.08, 0.02);
+      spoiler.position.set(0, 0.05, 0.02);
       trunk.add(spoiler);
     }
   }
@@ -930,10 +1004,10 @@ export function buildParametricCar(familyId, appearance = {}) {
   // --- 5. ROOF (independent roof panel + optional roof rails) ---
   roof.position.set(0, roofY - 0.04, roofCenterZ);
 
-  const roofGeo = createSculptedBox(roofW, 0.07, roofLen, {
+  const roofGeo = sculptedPanel(roofW, 0.065, roofLen, {
     topScaleX: 0.94,
     topScaleZ: 0.95,
-    crownY: 0.035,
+    crownY: 0.032,
   });
   const roofPanel = new THREE.Mesh(roofGeo, roofMat);
   roofPanel.name = 'roofPanel';
@@ -949,60 +1023,66 @@ export function buildParametricCar(familyId, appearance = {}) {
     }
   }
 
-  // --- 6. FRONT & REAR BUMPERS ---
-  const bumperH = family.id === 'delivery-minivan' ? 0.28 : 0.22;
-  const frontBumperGeo = createSculptedBox(width * 0.96, bumperH, 0.24, {
-    topScaleX: 0.94,
-    frontTaperX: family.taperFront * 1.1,
-    frontDropY: 0.025,
-  });
+  // --- 6. FRONT & REAR WRAP-AROUND CHAMFERED BUMPERS ---
+  const bumperH = family.id === 'delivery-minivan' ? 0.25 : 0.2;
+  const frontBumperGeo = buildWrapBumperGeometry(
+    THREE, chassisRef.bodySideHalfW * 2, bumperH, 0.21, family.taperFront * 1.1, false,
+  );
   const frontBumperMesh = new THREE.Mesh(frontBumperGeo, frontBumperMat);
   frontBumperMesh.name = 'frontBumperMain';
-  frontBumper.position.set(0, gc + bumperH * 0.52, frontZ - 0.12);
+  frontBumper.position.set(0, gc + bumperH * 0.5, frontZ - 0.125);
   frontBumper.add(frontBumperMesh);
 
   // Lower intake grille on front bumper
-  const intakeGeo = new THREE.BoxGeometry(width * 0.56, bumperH * 0.46, 0.05);
+  const intakeGeo = new THREE.BoxGeometry(width * 0.52, bumperH * 0.42, 0.042);
   const intake = new THREE.Mesh(intakeGeo, trimMat);
-  intake.position.set(0, -bumperH * 0.12, 0.11);
+  intake.position.set(0, -bumperH * 0.1, 0.102);
   frontBumper.add(intake);
 
   if (family.id === 'urban-coupe') {
-    const splitter = new THREE.Mesh(new THREE.BoxGeometry(width * 0.92, 0.035, 0.16), trimMat);
-    splitter.position.set(0, -bumperH * 0.48, 0.07);
+    const splitter = new THREE.Mesh(new THREE.BoxGeometry(width * 0.86, 0.032, 0.14), trimMat);
+    splitter.position.set(0, -bumperH * 0.46, 0.06);
     frontBumper.add(splitter);
   } else if (family.hasCladding) {
-    const skid = new THREE.Mesh(new THREE.BoxGeometry(width * 0.5, 0.06, 0.12), chromeMat);
-    skid.position.set(0, -bumperH * 0.36, 0.08);
+    const skid = new THREE.Mesh(new THREE.BoxGeometry(width * 0.46, 0.052, 0.1), chromeMat);
+    skid.position.set(0, -bumperH * 0.34, 0.07);
     frontBumper.add(skid);
   }
 
-  const rearBumperGeo = createSculptedBox(width * 0.96, bumperH, 0.22, {
-    topScaleX: 0.95,
-    rearTaperX: family.taperRear * 1.1,
-  });
+  const rearBumperGeo = buildWrapBumperGeometry(
+    THREE, chassisRef.bodySideHalfW * 2, bumperH, 0.2, family.taperRear * 1.1, true,
+  );
   const rearBumperMesh = new THREE.Mesh(rearBumperGeo, rearBumperMat);
   rearBumperMesh.name = 'rearBumperMain';
-  rearBumper.position.set(0, gc + bumperH * 0.52, rearZ + 0.11);
+  rearBumper.position.set(0, gc + bumperH * 0.5, rearZ + 0.12);
   rearBumper.add(rearBumperMesh);
 
-  // --- 7. SIDE MIRRORS ---
-  const mirrorZ = doorFrontZ - 0.18;
-  const mirrorY = beltY + 0.07;
-  const stalkGeo = new THREE.BoxGeometry(0.08, 0.03, 0.045);
-  const housingGeo = createSculptedBox(0.13, 0.09, 0.08, { topScaleX: 0.82, frontTaperX: 0.2 });
+  // --- 7. SIDE MIRRORS (aerodynamic chamfered wing caps anchored cleanly at A-pillar cowl corner) ---
+  const mirrorZ = doorFrontZ - 0.04;
+  const mirrorY = beltY + 0.04;
+  const sailGeo = new THREE.BoxGeometry(0.036, 0.055, 0.07);
+  const stalkGeo = new THREE.BoxGeometry(0.055, 0.022, 0.036);
+  const mirrorGlassGeo = new THREE.BoxGeometry(0.105, 0.058, 0.008);
   for (const sign of [1, -1]) {
     const mirrorUnit = new THREE.Group();
     mirrorUnit.name = `mirror_${sign > 0 ? 'L' : 'R'}`;
-    mirrorUnit.position.set(sign * (halfW - 0.02), mirrorY, mirrorZ);
+    mirrorUnit.position.set(sign * (chassisRef.bodySideHalfW - 0.01), mirrorY, mirrorZ);
+
+    const sail = new THREE.Mesh(sailGeo, trimMat);
+    sail.position.set(-sign * 0.014, 0.0, 0.018);
+    mirrorUnit.add(sail);
 
     const stalk = new THREE.Mesh(stalkGeo, trimMat);
-    stalk.position.set(sign * 0.035, -0.01, 0);
+    stalk.position.set(sign * 0.018, 0.01, -0.005);
     mirrorUnit.add(stalk);
 
-    const housing = new THREE.Mesh(housingGeo, mirrorsMat);
-    housing.position.set(sign * 0.085, 0.01, 0);
+    const housing = new THREE.Mesh(buildAerodynamicMirrorGeometry(THREE, sign), mirrorsMat);
+    housing.position.set(sign * 0.028, 0.022, -0.015);
     mirrorUnit.add(housing);
+
+    const mirrorFace = new THREE.Mesh(mirrorGlassGeo, chromeMat);
+    mirrorFace.position.set(sign * 0.09, 0.022, -0.044);
+    mirrorUnit.add(mirrorFace);
 
     mirrors.add(mirrorUnit);
   }
@@ -1033,10 +1113,34 @@ export function buildParametricCar(familyId, appearance = {}) {
   const stats = computeStats(root);
   const capabilities = { ...family.capabilities };
 
+  const movingParts = createMovingPartsController();
+  const groupMap = { body, frontLeftDoor, frontRightDoor, hood, trunk, frontBumper, rearBumper, roof, mirrors, wheels };
+  movingParts.bind('frontLeftDoor', frontLeftDoor);
+  movingParts.bind('frontRightDoor', frontRightDoor);
+  movingParts.bind('hood', hood);
+  movingParts.bind('trunk', trunk);
+
+  const part = (id) => {
+    const resolved = id === 'front-left' || id === 'left' ? 'frontLeftDoor'
+      : id === 'front-right' || id === 'right' ? 'frontRightDoor'
+        : id;
+    return {
+      id: resolved,
+      group: groupMap[resolved] || null,
+      open: () => { movingParts.open(resolved); movingParts.step(1); },
+      close: () => { movingParts.close(resolved); movingParts.step(1); },
+      toggle: () => { movingParts.toggle(resolved); movingParts.step(1); },
+      setTarget: (open) => { open ? movingParts.open(resolved) : movingParts.close(resolved); },
+      isOpen: () => movingParts.getState(resolved) === 'open',
+      state: () => movingParts.getState(resolved) || 'static',
+    };
+  };
+
   let disposed = false;
   function dispose() {
     if (disposed) return;
     disposed = true;
+    movingParts.dispose();
     for (const wheel of builtWheels) {
       if (typeof wheel.dispose === 'function') {
         wheel.dispose();
@@ -1050,20 +1154,16 @@ export function buildParametricCar(familyId, appearance = {}) {
 
   return {
     root,
-    groups: {
-      body,
-      frontLeftDoor,
-      frontRightDoor,
-      hood,
-      trunk,
-      frontBumper,
-      rearBumper,
-      roof,
-      mirrors,
-      wheels,
-    },
+    groups: groupMap,
     capabilities,
+    chassisRef,
+    cockpitEnvelope,
+    collider: compoundCollider,
     stats,
+    movingParts,
+    part,
+    door: (side = 'front-left') => part(side),
+    step: (dt) => movingParts.step(dt),
     dispose,
   };
 }
@@ -1097,13 +1197,15 @@ function isTrafficPaintable(mat, topGroupName) {
  * THREE.BufferGeometry compatible with assets/traffic/models.js's makeMaterial()
  * and src/traffic.js's InstancedMesh wheel spin/steer animation.
  */
-export function buildParametricTrafficGeometry(familyId) {
+export function buildParametricTrafficGeometry(familyId, options = {}) {
   const family = getVehicleFamily(familyId);
   if (!family) {
     throw new RangeError(`Unknown vehicle family: ${familyId}`);
   }
 
+  const lodLevel = Number(options.lodLevel ?? 1);
   const car = buildParametricCar(familyId, {
+    lodLevel,
     bodyColor: '#ffffff',
     roofColor: '#ffffff',
     bumperColor: family.defaultPalette.trim,
@@ -1133,4 +1235,8 @@ export function buildParametricTrafficGeometry(familyId) {
   } finally {
     car.dispose();
   }
+}
+
+export function buildParametricTrafficLodGeometry(familyId, lodLevel = 1) {
+  return buildParametricTrafficGeometry(familyId, { lodLevel });
 }

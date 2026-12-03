@@ -20,7 +20,7 @@
 import * as THREE from 'three';
 import { Buf, detachOwnedGeometry, hooks, TerrainBuckets } from './core.js';
 import { TEX } from './streets.js';
-import { concreteMaterial } from './wall-tex.js';
+import { acquireConcreteMaterial } from './wall-tex.js';
 import profiles from '../assets/roads/structures.json' with { type: 'json' };
 
 export const LANDMARK_ZONES = [
@@ -51,6 +51,13 @@ const levelGrid = new TerrainBuckets(CELL), chanGrid = new TerrainBuckets(CELL);
 // mouth's portal stood alone on the slope). A deck with a vertex out there is not built, nor are the pieces of a tunnel out there, and a tunnel's cutting is not
 // cut out of the ground there (its walls would not be drawn, and the next tile's terrain had a hole where a cutting just beyond its edge reached into it).
 export function initStructs({ wallGrid, ground, hasTile }) { walls = wallGrid; rawGround = ground; if (hasTile) inTiles = hasTile; }
+export function disposeStructs() {
+  if (byTile.size || S.size) throw new Error('Unregister every structure tile before disposing bridges');
+  levelGrid.clear(); chanGrid.clear(); cutGrid.clear();
+  walls = rawGround = null; inTiles = () => true; root = null;
+  track.zone = null; track.on = 0; track.y = 0; track.fired = false;
+  return true;
+}
 
 // y along the centreline (vertex k, cumulative length s)
 function profile(st) {
@@ -730,7 +737,8 @@ function buildTunnel(st) {
   }
   if (!matLamp) matLamp = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   mats();
-  const mt = buf.mesh(concreteMaterial()), mr = road.mesh(matAsph); mt.castShadow = true; mt.receiveShadow = true; mr.receiveShadow = true;
+  const concreteLease = acquireConcreteMaterial();
+  const mt = buf.mesh(concreteLease.material), mr = road.mesh(matAsph); mt.userData.releaseMaterial = concreteLease.release; mt.castShadow = true; mt.receiveShadow = true; mr.receiveShadow = true;
   mt.geometry.setAttribute('aConc', new THREE.BufferAttribute(new Float32Array(cc), 4));
   g.add(mt, mr);
   if (lamps.p.length) g.add(lamps.mesh(matLamp));
@@ -744,6 +752,10 @@ function chanBed(st, rv, k) {
 
 function disposeMeshes(st) {
   if (!st.meshes) return;
+  st.meshes.traverse?.(mesh => {
+    const release = mesh.userData?.releaseMaterial;
+    if (release) { mesh.userData.releaseMaterial = null; release(); }
+  });
   detachOwnedGeometry(st.meshes);
   st.meshes = null;
 }

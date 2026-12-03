@@ -8,7 +8,7 @@ globalThis.window = { PALERMO_DATA: { bounds: [-10_000, -10_000, 10_000, 10_000]
 globalThis.document = { getElementById: () => null };
 const THREE = await import(three.href);
 const { hooks } = await import('../../src/core.js');
-const { initTrams, tramStats, tramDebug, tramNear, drawTrams } = await import('../../src/trams.js');
+const { initTrams, tramStats, tramDebug, tramNear, drawTrams, disposeTrams } = await import('../../src/trams.js');
 const scene = new THREE.Scene();
 hooks.ground = (x, z) => 12 + x / 1024 - z / 2048;
 initTrams({ raised: x => x > 0, scene });
@@ -45,4 +45,14 @@ assert.notEqual(initial.placement, final.placement);
 
 // Captured before extracting the tram vehicle profile.
 assert.equal(hash(JSON.stringify({ assets, initial, collision, over, car, final })), '12112d69989b83d205a988a2adec997222ecb53d77329845ad95c9e769424753');
+let geometryDisposals = 0;
+mesh.geometry.addEventListener('dispose', () => geometryDisposals++);
+assert.equal(disposeTrams(scene), true);
+assert.equal(disposeTrams(scene), false);
+assert.equal(geometryDisposals, 1);
+assert.equal(scene.getObjectByName('trams'), undefined);
+initTrams({ raised: x => x > 0, scene });
+assert.ok(scene.getObjectByName('trams'));
+assert.equal(tramStats().trams, 12);
+assert.equal(disposeTrams(scene), true);
 console.log('Tram geometry, materials, module transforms, motion and contacts match the baseline.');

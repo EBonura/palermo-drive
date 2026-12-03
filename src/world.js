@@ -17,21 +17,25 @@
 // so the loading screen and the start transition lift as soon as the view is complete instead of waiting for the whole ring.
 import * as THREE from 'three';
 import { D, hooks, groundY, inNear, boundedRing, pairs, resamplePolyline, signedArea, inPoly, canvasTex, weld, SegmentBuckets } from './core.js';
+import { distanceToSegment } from './math.js';
+import { signedAreaFlat2D, SpatialQueryAdapter } from './physics/collision-foundation.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, HIST_R0, HIST_R1 } from './streets.js';
 import * as workPool from './work-pool.js';
 import { sharedResources } from './resource-manager.js';
 import { PALETTE, PV_C, PV_M, inFlat, orthophotoTint, paveField, roadField, sampleField, smooth, terrainPalette, terrainVertices } from './terrain-task.js';
-import { slice, sliceOver } from './slice.js';
-import { buildBuildingsIter, warmBuildings } from './buildings.js';
+import { slice, sliceOver, frameBudget } from './slice.js';
+import { buildBuildingsIter, warmBuildings, disposeBuildingAtlas } from './buildings.js';
+import { buildParametricCar } from './vehicles/parametric-vehicles.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
 import { treeGeo as makeTreeGeo } from './props/vegetation-data.js';
 import { treeDetail } from './tree-detail.js';
 import { createFarCity, createHills } from './context.js';
 import { GARDEN_REGION as GR } from './gardens.js';
 import { fastIndex } from './expressway.js';   // where the fast roads are: the pavements along them are shoulders
-import { initFences, buildFences, dropFences } from './fences.js';   // walls and fences
-import { initTrams, buildTram, drawTrams } from './trams.js';   // tram tracks, poles, platforms and the trams
-import { initStructs, registerStructs, unregisterStructs, carve, levelY, carTick, setStructRoot, onTileFull, onTileDrop, tileCarved, cutTouches, cutPieces, inCut } from './bridges.js'; // bridges, viaducts, tunnels
+import { initFences, buildFences, dropFences, disposeFences } from './fences.js';   // walls and fences
+import { disposeWallTextures } from './wall-tex.js';
+import { initTrams, buildTram, drawTrams, disposeTrams } from './trams.js';   // tram tracks, poles, platforms and the trams
+import { initStructs, registerStructs, unregisterStructs, disposeStructs, carve, levelY, carTick, setStructRoot, onTileFull, onTileDrop, tileCarved, cutTouches, cutPieces, inCut } from './bridges.js'; // bridges, viaducts, tunnels
 import { pitchGround, pitchDepth } from './stadium-ground.js';
 import { dumpGround, dumpSurf } from './discarica-ground.js';   // the pit and the pad of the landfill mission (src/discarica.js)
 import { raveGround, raveSurf, raveWood, raveWoodTile } from './rave-ground.js';   // the dance floor of the rave in the woods of Monte Pellegrino and its track (src/rave.js)
@@ -247,12 +251,13 @@ const _lr = new THREE.Color();
 const ROOFS = ['#b4aa9c', '#a69d90', '#bdb4a4', '#9d958a'].map(c => new THREE.Color(c)), TERRACOTTA = new THREE.Color('#a8654c');
 
 export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, roadVerts, DRIVABLE, isViewHidden }) {
+  const previousHooks = { bounds: hooks.bounds, ground: hooks.ground, level: hooks.level, fall: hooks.fall, cutPieces: hooks.cutPieces, inCut: hooks.inCut };
   const root = new THREE.Group(); root.name = 'world'; scene.add(root);
   const tiles = new Map(), cache = new Map(); // tiles: nk -> Tile; cache: parsed JSON of tiles that are not resident (LRU by insertion)
   const wallGrid = new SegGrid(16), nameGrid = new SegGrid(30);
   walls2d.ext = wallGrid; streets.ext = nameGrid;
   initStructs({ wallGrid, ground: (x, z) => tileGround(x, z), hasTile: (x, z) => !M || !!M.tiles[Math.floor(x / T) + '_' + Math.floor(z / T)] }); initQuays({ wallGrid }); setStructRoot(root); initFences({ wall: wallGrid, scene: root });
-  let M = null, farM = () => 0, world = null, landPoly = null, farCity = null, farTask = null, wantedOnce = false, visPending = 1, farMissing = 0;
+  let M = null, farM = () => 0, world = null, landPoly = null, farCity = null, farTask = null, wantedOnce = false, visPending = 1, farMissing = 0, worldBounds = null, worldGround = null;
   let tasks = [], pending = [], inflight = 0;
   // City landmarks (src/landmarks-city.js, written by the landmarks work): CITY_LANDMARKS = [{ name, x, z, radius, skipIds, build(ctx) -> Object3D }].
   // Instantiated with the full-detail tile that contains (x, z), their skipIds left out of that tile's generic buildings, disposed with the tile.
@@ -289,7 +294,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // ---------- manifest and far terrain ----------
   const far = { chunks: new Map(), hidden: new Set(), holeVer: 0 };
   let hills = null, hillsVer = -1;
-  let unloading = false, prefetchKey = null, queuedPrefetch = null;
+  let unloading = false, streamingStopped = false, released = false, deferredManifest = null, prefetchKey = null, queuedPrefetch = null;
+  const manifestSubscription = new AbortController();
   const url = p => new URL(CFG.base + p, document.baseURI).href;
   // The opaque 2D picker uses the manifest, while a covered spawn, early drive, or context rebuild still needs the city.
   const scenerySuspended = () => unloading || (isViewHidden?.() && world.hurry !== true && !tele && !earlyDrive);
@@ -326,20 +332,31 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     for (const t of tiles.values()) abortTileFetch(t);
   }
+  function resumeFromPageCache(event) {
+    if (streamingStopped || !event.persisted || !unloading) return;
+    unloading = false;
+    wantedTimer = 99;
+    if (deferredManifest) {
+      const manifest = deferredManifest;
+      deferredManifest = null;
+      applyManifest(manifest);
+    }
+  }
   if (typeof addEventListener === 'function') {
     addEventListener('pagehide', abortAllFetches);
-    addEventListener('beforeunload', abortAllFetches);
+    addEventListener('pageshow', resumeFromPageCache);
   }
 
   const manifestPromise = sharedResources.acquire('world:manifest:' + CFG.base, signal =>
     fetch(url('manifest.json'), { signal }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
-  { cache: true });
-  manifestPromise.then(m => {
-    if (unloading) return;
+  { cache: true, signal: manifestSubscription.signal });
+  function applyManifest(m) {
+    if (streamingStopped) return;
+    if (unloading) { deferredManifest = m; return; }
     M = m;
     farM = gridSampler(M.far);
-    hooks.bounds = [M.bbox[0], M.bbox[1], M.bbox[2], M.bbox[3]];
-    hooks.ground = (x, z) => { const y = tileGround(x, z); return y === undefined ? y : dumpGround(x, z, raveGround(x, z, pitchGround(x, z, carveQuay(x, z, carve(x, z, y))))); }; // + the river trenches and tunnel cuttings (src/bridges.js), then the platform of the stadium's playing area (src/stadium-ground.js) and the dance floor of the rave (src/rave-ground.js), then the pad and the pit of the landfill (src/discarica-ground.js)
+    hooks.bounds = worldBounds = [M.bbox[0], M.bbox[1], M.bbox[2], M.bbox[3]];
+    hooks.ground = worldGround = (x, z) => { const y = tileGround(x, z); return y === undefined ? y : dumpGround(x, z, raveGround(x, z, pitchGround(x, z, carveQuay(x, z, carve(x, z, y))))); }; // + the river trenches and tunnel cuttings (src/bridges.js), then the platform of the stadium's playing area (src/stadium-ground.js) and the dance floor of the rave, then the pad and pit of the landfill
     hooks.level = levelY; hooks.fall = carTick; hooks.cutPieces = cutPieces; hooks.inCut = inCut;   // (the street layers and the fences split along / are cut short at the walls of a tunnel's cutting, src/streets.js, src/fences.js)
     landPoly = boundedRing(M.land);
     landPoly.islands = (M.islands || []).map(pairs);
@@ -349,7 +366,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       queuedPrefetch = null;
       prefetchDestinationTile(target.x, target.z);
     }
-  }).catch(e => { if (!unloading) console.error('[world] manifest failed', e); });
+  }
+  manifestPromise.then(applyManifest).catch(e => { if (!unloading) console.error('[world] manifest failed', e); });
 
   function startScenery() {
     initTrams({ raised: (x, z) => raised(x, z), scene: root });   // after hooks.fall: the trams wrap it
@@ -436,11 +454,22 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     farUpdate();
   }
-  function farUpdate() {
+  function clearFar() {
+    for (const { mesh } of far.chunks.values()) {
+      mesh.userData.worldReleased = true;
+      root.remove(mesh);
+      mesh.geometry.dispose();
+    }
+    far.chunks.clear();
+  }
+  function farUpdate(maxChunks = Infinity) {
     if (!M) return;
     const F = M.far, s = F.s;
+    let built = 0;
     for (const c of far.chunks.values()) {
       if (!c.dirty) continue;
+      if (built >= maxChunks) break;
+      if (built > 0 && frameBudget.over(3.5)) break;
       c.dirty = false;
       let n = 0; const idx = c.idx;
       for (let j = 0; j < c.vz - 1; j++) for (let i = 0; i < c.vx - 1; i++) {
@@ -453,6 +482,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       c.mesh.geometry.setDrawRange(0, n);
       c.mesh.geometry.index.needsUpdate = true;
       c.mesh.visible = n > 0;
+      built++;
     }
   }
   function farHole(t, on) {
@@ -486,9 +516,12 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     o.removeFromParent();
     o.traverse(c => {
       c.visible = false;
-      if (c.geometry) c.geometry.dispose();
+      c.userData.worldReleased = true;
+      if (c.geometry && !c.userData.sharedGeometry) c.geometry.dispose();
       const rel = c.userData?.releaseMaterial;
       if (rel) { c.userData.releaseMaterial = null; rel(); }
+      const releaseAtlas = c.userData?.releaseBuildingAtlas;
+      if (releaseAtlas) { c.userData.releaseBuildingAtlas = null; releaseAtlas(); }
     });   // (not visible: the static shadow job of src/engine-lean.js holds a list of meshes for a few frames, and drawing a disposed one uploads it again)
   }
   // The JavaScript copy of the geometry. Tile terrain, streets and buildings never change once built, and collisions, masks and the minimap read the tile data, not the meshes (the fences edit theirs, the camera reads the landmarks and bridges,
@@ -502,13 +535,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const g = m.geometry, all = Object.values(g.attributes); if (g.index && !keepIndex) all.push(g.index);
       m.userData.keepIndex = keepIndex;
       let left = all.length;
-      const up = () => { if (--left === 0) onGPU.push(m); };
+      const up = () => { if (--left === 0 && !m.userData.worldReleased) onGPU.push(m); };
       for (const a of all) { if (a.isInterleavedBufferAttribute) return; a.onUpload(up); }
     });
   }
   function freeStep() {
     for (let i = onGPU.length - 1; i >= 0; i--) {
       const m = onGPU[i], u = m.userData;
+      if (u.worldReleased) { onGPU[i] = onGPU[onGPU.length - 1]; onGPU.pop(); continue; }
       const lean = hooks.occ && !m.matrixAutoUpdate && u.leanSub === undefined;   // src/engine-lean.js works out its boxes from the arrays of the frozen meshes (one it never takes as a leaf keeps them: after 20 s or so we stop asking)
       if (lean && (u.leanWait = (u.leanWait || 0) + 1) < 1200) continue;
       onGPU[i] = onGPU[onGPU.length - 1]; onGPU.pop();
@@ -524,9 +558,11 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // setPart from inside a tile job: the bounding spheres of the new meshes are worked out first, a slice at a time. Left to three they were computed
   // in the first frame that draws the tile, all at once (Box3.setFromBufferAttribute was a fifth of the worst frames while driving).
   function* place(t, name, obj, tris) {
+    t.pendingPart = obj;
     if (obj) { const ms = []; obj.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.boundingSphere && o.geometry.attributes.position?.array) ms.push(o.geometry); });
       for (const g of ms) { g.computeBoundingSphere(); if (sliceOver()) yield; } }
     setPart(t, name, obj, tris);
+    t.pendingPart = null;
   }
   function setPart(t, name, obj, tris) {
     const old = t.parts[name];
@@ -892,27 +928,40 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function* registerPhysics(t) {
     const d = t.data;
     const roofs = t.roofs = new Map(), tops = new Map();   // roofs: cell -> records; tops: building id -> highest roof
-    const addRing = (flat, top) => {
-      for (let i = 0; i < flat.length; i += 2) {
-        const j = (i + 2) % flat.length;
-        const seg = [flat[i], flat[i + 1], flat[j], flat[j + 1]];
+    const addRing = (flat, top, isHole = false, buildingId = null) => {
+      if (!flat || flat.length < 6) return;
+      const sa = signedAreaFlat2D(flat);
+      if (Math.abs(sa) < 1e-4) return;
+      const sign = (sa >= 0 ? 1 : -1) * (isHole ? -1 : 1);
+      const p = pairs(flat);
+      for (let i = 0; i < p.length; i++) {
+        const a = p[i], b = p[(i + 1) % p.length];
+        const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+        if (len < 0.01) continue;
+        const seg = [a[0], a[1], b[0], b[1]];
         seg.top = top;
-        wallGrid.addSeg(t.k, seg, ...seg);
+        seg.nx = (dz / len) * sign;
+        seg.nz = (-dx / len) * sign;
+        seg.bld = buildingId;
+        wallGrid.addSeg(t.k, seg, a[0], a[1], b[0], b[1]);
       }
     };
     // city landmarks may swap a footprint's walls for their own (the stadium's gate, the Politeama railing)
     const lms = cityIn(t).concat(CENTRO_LANDMARKS.filter(l => Math.floor(l.x / T) === t.i && Math.floor(l.z / T) === t.j)), drop = new Set(lms.flatMap(l => l.dropWalls || []));   // (the centro landmarks only bring walls: their models are built by lmJob)
     for (const b of d.buildings) {
+      const solidWall = !drop.has(b.id) && !b.yb;
       const rt = b.yb ? [] : roofTops(b, d);
       let top = -1e9; for (const [flat, h] of rt) {
         top = Math.max(top, h);
         let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < flat.length; i += 2) { x0 = Math.min(x0, flat[i]); x1 = Math.max(x1, flat[i]); z0 = Math.min(z0, flat[i + 1]); z1 = Math.max(z1, flat[i + 1]); }
-        const rec = { x0, z0, x1, z1, flat, holes: b.holes, h: h - 0.9 };   // 0.9: the parapet; a flat roof is walked on under it
+        const rec = { x0, z0, x1, z1, flat, holes: b.holes, h: h - 0.9, top: h, solid: solidWall, id: b.id };   // 0.9: the parapet; a flat roof is walked on under it
         for (let ix = Math.floor(x0 / RC); ix <= Math.floor(x1 / RC); ix++) for (let iz = Math.floor(z0 / RC); iz <= Math.floor(z1 / RC); iz++) { const k = rk(ix, iz); let a = roofs.get(k); if (!a) roofs.set(k, a = []); a.push(rec); }
       }
       tops.set(b.id, top);
-      if (drop.has(b.id) || b.yb) { if (sliceOver()) yield; continue; }
-      addRing(b.p, top); if (b.holes) b.holes.forEach(h => addRing(h, top)); if (sliceOver()) yield;
+      if (!solidWall) { if (sliceOver()) yield; continue; }
+      addRing(b.p, top, false, b.id);
+      if (b.holes) b.holes.forEach(h => addRing(h, top, true, b.id));
+      if (sliceOver()) yield;
     }
     for (const l of lms) { let top = -1e9; for (const id of l.dropWalls || []) top = Math.max(top, tops.get(id) ?? -1e9); for (const w of l.walls || []) { w.top = top > -1e9 ? top : groundY(w[0], w[1]) + 25; wallGrid.addSeg(t.k, w, w[0], w[1], w[2], w[3]); } }
     for (const r of d.roads) {
@@ -928,7 +977,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
   function unregisterPhysics(t) {
     t.driveReady = false;
-    if (!t.phys) return;
+    const hasPendingSegs = wallGrid.byTile.has(t.k) || nameGrid.byTile.has(t.k);
+    if (!t.phys && t.roofs == null && !hasPendingSegs) return;
     t.roofs = null;
     wallGrid.removeTile(t.k); nameGrid.removeTile(t.k);
     let w = 0; for (let r = 0; r < roadVerts.length; r++) if (roadVerts[r].t !== t.k) roadVerts[w++] = roadVerts[r];
@@ -1038,8 +1088,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const g = t.gsegs; if (!g) return false;
     for (let i = 0; i < g.length; i++) {
       const s = g[i]; if (x < s[5] || x > s[7] || z < s[6] || z > s[8]) continue;
-      const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz, u = l2 > 0 ? Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / l2)) : 0;
-      if (Math.hypot(x - s[0] - dx * u, z - s[1] - dz * u) < s[4]) return true;
+      if (distanceToSegment(x, z, s[0], s[1], s[2], s[3]) < s[4]) return true;
     }
     return false;
   }
@@ -1266,6 +1315,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (const [name, ms, cs, road] of [['aleppo_lo', mats, cols], ['stone_lo', smats, scols], ['holm_lo', hmats, hcols], ['aleppo', ...rows.aleppo, 1], ['stone', ...rows.stone, 1], ['holm', ...rows.holm, 1], ['holm_b', ...rows.holm_b, 1]]) {   // the woods in the cheaper shapes, the trees along the roads in the full ones
       if (!ms.length) continue;
       const geo = makeTreeGeo(name), mesh = new THREE.InstancedMesh(geo, treeMat, ms.length); if (road) mesh.castShadow = mesh.receiveShadow = true;   // the trees along the roads shade them (the woods behind do not cast: that is a lot of triangles for a shadow nobody sees)
+      mesh.userData.sharedGeometry = true;
       for (let i = 0; i < ms.length; i++) { mesh.setMatrixAt(i, ms[i]); mesh.setColorAt(i, cs[i]); if (sliceOver()) yield; }
       mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; mesh.name = (road ? 'roadtrees_' : 'trees_') + name;
       if (mesh.computeBoundingSphere) mesh.computeBoundingSphere(); else mesh.frustumCulled = false;
@@ -1588,7 +1638,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (t.want < 2) return;
     t.stage = 'trees'; { const tg = yield* buildTrees(t); if (tg) yield* place(t, 'trees', tg); }
     if (t.want < 2) return;
-    t.stage = 'bldFull'; const bg = new THREE.Group(), lms = cityIn(t);
+    t.stage = 'bldFull'; const bg = t.buildingGroup = new THREE.Group(), lms = cityIn(t);
     const occ = hooks.occ?.begin(t);   // the lean renderer: the building solids of this tile become its occluder grid (src/engine-lean.js)
     const tctx = lms.length || occ ? { ...ctx, skip: new Set([...ctx.skip, ...lms.flatMap(l => l.skipIds || [])]), onSolid: occ?.add } : ctx;
     yield* buildBuildingsIter(tctx, t.data, bg);
@@ -1598,8 +1648,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       for (let t0 = performance.now(); t.want >= 2 && performance.now() - t0 < 8000 && lmNeighboursPending(l);) yield new Promise(r => setTimeout(r, 200));
       try { const o = l.build(ctx); if (o) { bg.add(o); if (occ) for (const s of o.userData.solids || []) occ.add(...s); yield; } } catch (e) { console.error('[world] landmark', l.name, e); }   // userData.solids: [flat, holes, roofY] the model stands solid up to, so it hides what is behind it as the generic building did (src/engine-lean.js)
     }
-    if (t.want < 2) { disposeObj(bg); return; }
+    if (t.want < 2) { disposeObj(bg); t.buildingGroup = null; return; }
     yield* place(t, 'bldFull', bg);
+    t.buildingGroup = null;
     setPart(t, 'bldLow', null);
     t.lod = 2;
     onTileFull(t.k); emit('full', t, roadLayout);
@@ -1625,6 +1676,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (const l of CENTRO_LANDMARKS) if (t.parts['lm:' + l.name]) lmPending.add(l);   // built again when the tile comes back
     onTileDrop(t.k); unregisterStructs(t.k); unregisterQuays(t.k); dropFences(t.k); emit('drop', t);
     for (const n of Object.keys(t.parts)) setPart(t, n, null);
+    const transient = new Set([t.pendingPart, t.buildingGroup]);
+    t.pendingPart = t.buildingGroup = null;
+    for (const obj of transient) if (obj) disposeObj(obj);
     unregisterPhysics(t); t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null;
     stash(t);
     t.dead = true; t.nearS = null; t.nearStep = 0; t.benched = false; t.lod = 0; t.hasFull = false; t.nb = null; t.masked = false; maskKick();
@@ -1754,12 +1808,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const a = lmAnchor(l); if (!a || a.dead || a.lod < 1) return 0;   // 0: its tile is not there yet
     if (!lmSince.has(l)) lmSince.set(l, now);
     if (now - lmSince.get(l) > 8000) return 2;
-    for (let i = Math.floor((l.x - l.radius) / T); i <= Math.floor((l.x + l.radius) / T); i++) for (let j = Math.floor((l.z - l.radius) / T); j <= Math.floor((l.z + l.radius) / T); j++) {
-      if (!M.tiles[i + '_' + j]) continue;
-      const n = tiles.get(nk(i, j));
-      if (n && n.lod < 1 && n.want > 0 && !n.failed) return 1;   // a neighbour is on its way
-    }
-    return 2;
+    return lmNeighboursPending(l) ? 1 : 2;
   }
   function* lmJob() {
     for (;;) {
@@ -1915,6 +1964,39 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       return best;
     },
     detailAt(x, z) { const t = tiles.get(nk(Math.floor(x / T), Math.floor(z / T))); return t !== undefined && t.lod === 2 && t.phys ? 2 : t !== undefined ? t.lod : 0; },
+    // True when (x, z, yRef) lies strictly inside a registered solid building footprint below roof deck elevation (excludes courtyards & portals).
+    insideSolidBuilding(x, z, yRef = -1e9) {
+      const ti0 = Math.floor(x / T), tj0 = Math.floor(z / T);
+      const lx = x - ti0 * T, lz = z - tj0 * T;
+      const dti = lx < 28 ? -1 : lx > T - 28 ? 1 : 0;
+      const dtj = lz < 28 ? -1 : lz > T - 28 ? 1 : 0;
+      const cellKey = rk(Math.floor(x / RC), Math.floor(z / RC));
+      for (let ox = 0; ox <= Math.abs(dti); ox++) {
+        for (let oz = 0; oz <= Math.abs(dtj); oz++) {
+          const t = tiles.get(nk(ti0 + ox * dti, tj0 + oz * dtj));
+          if (t === undefined || !t.phys || !t.roofs) continue;
+          const a = t.roofs.get(cellKey);
+          if (a === undefined) continue;
+          for (let i = 0; i < a.length; i++) {
+            const r = a[i];
+            if (!r.solid || x < r.x0 || x > r.x1 || z < r.z0 || z > r.z1) continue;
+            if (yRef >= r.h - 0.35) continue;
+            if (!inFlat(r.flat, x, z)) continue;
+            if (r.holes) { let hole = false; for (const h of r.holes) if (inFlat(h, x, z)) { hole = true; break; } if (hole) continue; }
+            return true;
+          }
+        }
+      }
+      return false;
+    },
+    wallGrid,
+    createSpatialQuery: (propGrid = null) => new SpatialQueryAdapter({
+      segmentBuckets: wallGrid,
+      cellGrid: propGrid,
+      cellSize: 8,
+      cellKeyFn: (ix, iz) => (ix + 4096) * 8192 + (iz + 4096),
+      terrainSampler: groundY,
+    }),
     // Dry land per the manifest coastline (the baked D.land only covers the centro). False until the manifest is in.
     isLand(x, z) {
       if (!landPoly) return false;
@@ -1926,6 +2008,60 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     freeAfterUpload,   // for src/roadwear.js
     onTile(fn) { tileFns.add(fn); for (const t of fullSet) fn('full', t); return () => tileFns.delete(fn); },
     onDriveTile(fn) { driveFns.add(fn); return () => driveFns.delete(fn); },
+    // Stop only the streaming owner. Tile and global owners are released by
+    // their respective lifecycle steps after consumers have detached.
+    stopStreaming() {
+      if (streamingStopped) return;
+      streamingStopped = true;
+      tele = null;
+      if (earlyDrive) closeEarlyDrive(true);
+      cancelPrefetch();
+      abortAllFetches();
+      manifestSubscription.abort();
+      deferredManifest = null;
+      if (typeof removeEventListener === 'function') {
+        removeEventListener('pagehide', abortAllFetches);
+        removeEventListener('pageshow', resumeFromPageCache);
+      }
+      for (const task of tasks) {
+        task.done = true;
+        try { task.gen.return?.(); } catch (error) { console.warn('[world] task cleanup', error); }
+      }
+      tasks = [];
+      farTask = null;
+      hills?.dispose(); farCity?.dispose();
+    },
+    // Drop tile consumers before shared resources are released. This is a
+    // separate step from stopping requests because subscribers need drop events.
+    releaseTiles() {
+      if (!streamingStopped) throw new Error('Stop streaming before releasing tiles');
+      if (released) return false;
+      for (const tile of [...tiles.values()]) release(tile);
+      disposeStructs();
+      if (!disposeBuildingAtlas()) throw new Error('Building atlas still has live consumers');
+      disposeTrams(root);
+      if (!disposeFences(root)) throw new Error('Fence resources are not owned by this world');
+      if (!disposeWallTextures()) throw new Error('Wall materials still have live consumers');
+      clearFar();
+      cache.clear();
+      onGPU.length = 0;
+      fullSet.clear(); earlyDriveTiles.clear();
+      tileFns.clear(); driveFns.clear();
+      if (walls2d.ext === wallGrid) walls2d.ext = null;
+      if (streets.ext === nameGrid) streets.ext = null;
+      clearTimeout(atTimer);
+      overlay?.remove();
+      if (window.__pdHurry === hurryState) delete window.__pdHurry;
+      if (hooks.bounds === worldBounds) hooks.bounds = previousHooks.bounds;
+      if (hooks.ground === worldGround) hooks.ground = previousHooks.ground;
+      if (hooks.level === levelY) hooks.level = previousHooks.level;
+      if (hooks.fall === carTick) hooks.fall = previousHooks.fall;
+      if (hooks.cutPieces === cutPieces) hooks.cutPieces = previousHooks.cutPieces;
+      if (hooks.inCut === inCut) hooks.inCut = previousHooks.inCut;
+      root.removeFromParent();
+      released = true;
+      return true;
+    },
     fullTiles() { return [...fullSet]; },
     // Parsed data of tile (i, j) if it is resident or in the parsed-tile LRU (full or low detail), else null. Read-only (minimap).
     // How many in-view tiles and far chunks still need building (markView above); 0 = everything the camera can see is built.
@@ -1942,6 +2078,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       for (const [t, record] of earlyDriveTiles) updateEarlyDriveTile(t, record);
     },
     teleport(x, z, done, { driveOnly = false } = {}) {
+      if (streamingStopped) return () => {};
       const request = { x, z, done, driveOnly };
       tele = request; wantedTimer = 99;
       if (earlyDrive) closeEarlyDrive(true);
@@ -1954,21 +2091,23 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     },
     // A lost GL context took the buffers, and the meshes that gave up their arrays cannot upload again: they leave the frame now (before the next render), and their tiles are released and streamed in again, nearest first.
     contextRestored() {
+      if (streamingStopped) return;
       for (const t of tiles.values()) {
         let lost = false;
         for (const n in t.parts) t.parts[n].traverse(m => { if (m.userData.freed) { m.visible = false; lost = true; } });
         if (lost || t.task) { t.lost = true; ensureTask(t); }
       }
       onGPU.length = 0; wantedTimer = 99;
-      for (const c of far.chunks.values()) { root.remove(c.mesh); c.mesh.geometry.dispose(); }
-      far.chunks.clear(); if (farCity) buildFar();
+      clearFar(); if (farCity) buildFar();
       hills?.contextRestored(); farCity?.contextRestored();
     },
     update(dt, cam) {
+      if (streamingStopped) return;
       if (earlyDrive && !tele && !world.hurry) closeEarlyDrive(false);
       if (scenerySuspended()) return;
       drawTrams();   // first, on the ground as the physics steps of this frame saw it
-      if (!M) { if (tasks.length) runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs); return; }
+      const baseBudget = world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs;
+      if (!M) { if (tasks.length) runTasks(world.hurry ? baseBudget : frameBudget.claim(baseBudget, 0.4, 4.5)); return; }
       if (!farCity) startScenery();
       const t0 = performance.now();
       const f = tele || earlyDrive || cam.position;
@@ -1981,16 +2120,16 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       }
       markView(refreshWanted);
       pump();
-      runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs);
+      runTasks(world.hurry ? baseBudget : frameBudget.claim(baseBudget, 0.4, 4.5));
       freeStep();
       for (const t of tiles.values()) if (!t.task && !t.dead) ensureTask(t);
       if (tele) {
         const t = tiles.get(nk(Math.floor(tele.x / T), Math.floor(tele.z / T)));
-        if (tele.driveOnly ? canDrive(t) : t?.lod === 2) { const d = tele.done; tele = null; d && d(); }
+        if (tele.driveOnly ? canDrive(t) : t?.lod === 2 && t.phys) { const d = tele.done; tele = null; d && d(); }
       }
       if (hills) { hills.refresh(far.hidden, far.holeVer); if (hills.ver !== hillsVer) { hillsVer = hills.ver; for (const c of far.chunks.values()) c.dirty = true; } }
-      farUpdate();
-      if (contextDirty) refreshContext();
+      farUpdate(world.hurry ? Infinity : 1);
+      if (contextDirty && (world.hurry || !frameBudget.over(3.5))) refreshContext();
       visPending = countPending();
       const w = performance.now() - t0;
       stat.frames++; stat.work = w; stat.workSum += w; if (w > stat.workMax) stat.workMax = w; if (w > 8) stat.hitches++;
@@ -2006,15 +2145,33 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     },
     peek(o) { o[0] = stat.built; o[1] = tasks.length; o[2] = pending.length; o[3] = inflight; o[4] = visPending; },   // ?rec reads the streaming state every frame without allocating (src/rec.js)
     resetStats() { stat.frames = 0; stat.workSum = 0; stat.workMax = 0; stat.hitches = 0; },
+    spawn(familyId, { position = [0, null, 0], rotationY = 0, color, plateText, parent = root, ...rest } = {}) {
+      const car = buildParametricCar(familyId, { bodyColor: color, plateText, ...rest });
+      const [x = 0, yArg = null, z = 0] = position;
+      const y = yArg === null || yArg === undefined ? groundY(x, z) : yArg;
+      car.root.position.set(x, y, z);
+      car.root.rotation.y = rotationY;
+      if (parent) parent.add(car.root);
+      return {
+        ...car,
+        destroy() {
+          car.root.removeFromParent();
+          car.dispose();
+        },
+      };
+    },
     tiles, cfg: CFG,
   };
 
-  window.__pdHurry = () => world.hurry;   // the tile decoding in the production build (tools/build/runtime/loader.js)
+  const hurryState = () => world.hurry;
+  window.__pdHurry = hurryState;   // the tile decoding in the production build (tools/build/runtime/loader.js)
   // ?at=x,z puts the car somewhere once the world around it has streamed in
+  let atTimer = null;
   function applyAt() {
+    if (streamingStopped) return;
     const at = Q.get('at'); if (!at || !binding) return;
     const [x, z, th] = at.split(',').map(Number);   // a third number: exactly there, facing that way (radians), not on the nearest road
-    if (M) world.teleport(x, z, () => binding.placeAt(x, z, th)); else setTimeout(applyAt, 200);
+    if (M) world.teleport(x, z, () => binding.placeAt(x, z, th)); else atTimer = setTimeout(applyAt, 200);
   }
 
   // ?wstats overlay

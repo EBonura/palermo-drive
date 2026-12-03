@@ -8,16 +8,18 @@ import * as THREE from 'three';
 
 // The far layers own one asset request and the meshes built from its contents.
 function farSource(url, label, decode, onFailure) {
-  let loaded = false, failed = false, loading;
-  const load = () => loading ??= fetch(url).then(response => {
+  let loaded = false, failed = false, loading, disposed = false;
+  const controller = new AbortController();
+  const load = () => disposed ? Promise.resolve() : loading ??= fetch(url, { signal: controller.signal }).then(response => {
     if (!response.ok) throw new Error('HTTP ' + response.status);
     return response.arrayBuffer();
-  }).then(data => { decode(data); loaded = true; }).catch(error => {
+  }).then(data => { if (!disposed) { decode(data); loaded = true; } }).catch(error => {
+    if (disposed) return;
     failed = true;
     onFailure?.();
     console.warn(label, error);
   });
-  return { load, get loaded() { return loaded; }, get failed() { return failed; }, get loading() { return loading; } };
+  return { load, dispose() { if (!disposed) { disposed = true; loaded = false; controller.abort(); } }, get disposed() { return disposed; }, get loaded() { return loaded; }, get failed() { return failed; }, get loading() { return loading; } };
 }
 
 function disposeFarMesh(mesh) {
@@ -50,7 +52,7 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
   const byChunk = new Map();  // chunk key -> [tile entries]
   const chunks = new Map();   // chunk key -> built chunk
   const hidden = new Set();
-  let cols = null, pal = null, buildMs = 0, built = 0;
+  let cols = null, pal = null, buildMs = 0, built = 0, boxCount = 0;
   const ck = (ci, cj) => (ci + 100) * 1000 + (cj + 100);
 
   const source = farSource(url, '[far city]', ab => {
@@ -66,6 +68,8 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
       off += n; dir.set(e.k, e);
       let a = byChunk.get(e.c); if (!a) byChunk.set(e.c, a = []); a.push(e);
     }
+    boxCount = 0;
+    for (const e of dir.values()) boxCount += e.n;
     cols = {}; for (const name of ['x', 'z', 'w', 'd', 'q', 'c', 'm']) { cols[name] = u8.subarray(o, o + nb); o += nb; }
     cols.cell = cell;
     for (const e of dir.values()) { let tr = 0; for (let b = e.off; b < e.off + e.n; b++) { const m = cols.m[b]; tr += 2 + 2 * ((m & 1) + (m >> 1 & 1) + (m >> 2 & 1) + (m >> 3 & 1)); } e.tris = tr; }
@@ -101,6 +105,7 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
       }
       ranges.push({ k: e.k, start, count: ii - start });
     }
+    if (source.disposed) return;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
@@ -133,6 +138,7 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
     if (!source.loaded) return;
     for (const [key, ch] of chunks) if (dist(key, fx, fz) > R + 1500) { disposeFarMesh(ch.mesh); chunks.delete(key); }
     for (;;) {
+      if (source.disposed) return;
       let best = -1, bs = Infinity;
       for (const key of byChunk.keys()) {
         if (chunks.has(key)) continue;
@@ -153,17 +159,19 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
   }
   return {
     load: source.load, sync, hide, missing,
+    dispose() { source.dispose(); for (const ch of chunks.values()) disposeFarMesh(ch.mesh); chunks.clear(); dir.clear(); byChunk.clear(); hidden.clear(); cols = pal = null; },
     get loaded() { return source.loaded; }, get failed() { return source.failed; },
     // triangles the tile's boxes cost while they are shown (0 where the tile has no buildings or the file is not in)
     tris(k) { const e = dir.get(k); return e ? e.tris : 0; },
     // all far triangles within R of the point that are not in `skip` (a Set of tile keys): the part of the budget the far ring holds
     trisAround(fx, fz, R, skip) {
       let n = 0;
-      for (const e of dir.values()) { if (skip.has(e.k)) continue; const x = (e.i + 0.5) * T - fx, z = (e.j + 0.5) * T - fz; if (x * x + z * z < R * R) n += e.tris; }
+      const radiusSquared = R * R;
+      for (const e of dir.values()) { if (skip.has(e.k)) continue; const x = (e.i + 0.5) * T - fx, z = (e.j + 0.5) * T - fz; if (x * x + z * z < radiusSquared) n += e.tris; }
       return n;
     },
     contextRestored() { for (const ch of chunks.values()) { disposeFarMesh(ch.mesh); } chunks.clear(); },   // the meshes gave up their arrays: the next sync builds them again
-    stats() { let tris = 0, boxes = 0; for (const ch of chunks.values()) tris += ch.tris; for (const e of dir.values()) boxes += e.n; return { loaded: source.loaded, chunks: chunks.size, built, buildMs: +buildMs.toFixed(0), tris, boxes, tiles: dir.size }; },
+    stats() { let tris = 0; for (const ch of chunks.values()) tris += ch.tris; return { loaded: source.loaded, chunks: chunks.size, built, buildMs: +buildMs.toFixed(0), tris, boxes: boxCount, tiles: dir.size }; },
   };
 }
 
@@ -245,6 +253,7 @@ export function createHills({ root, url, mat, farM, colour, free }) {
       const k = edgeNode(tu, tv, e, q, c, nn) * 3, w = s * 3;
       pos[w] = pos[k]; pos[w + 1] = pos[k + 1] - HILL_SKIRT; pos[w + 2] = pos[k + 2]; nor[w] = nor[k]; nor[w + 1] = nor[k + 1]; nor[w + 2] = nor[k + 2]; col[w] = col[k]; col[w + 1] = col[k + 1]; col[w + 2] = col[k + 2];
     }
+    if (source.disposed) return;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -300,6 +309,7 @@ export function createHills({ root, url, mat, farM, colour, free }) {
     pendingVis = want.filter(w => w.vis && (chunks.get(w.a * 1000 + w.b) || { level: 0 }).level !== w.lv).length;
     const keep = new Set();
     for (const w of want) {
+      if (source.disposed) return;
       const key = w.a * 1000 + w.b; keep.add(key);
       let ch = chunks.get(key);
       if (!ch) { ch = { a: w.a, b: w.b, mesh: null, level: 0, act: null, ver: -1, tris: 0 }; chunks.set(key, ch); }
@@ -312,6 +322,7 @@ export function createHills({ root, url, mat, farM, colour, free }) {
   // cheap, every frame: index again the chunks whose tiles changed (terrain streamed in or out), and tell the coarse far mesh which tiles a fine mesh covers
   let lastVer = -1, dirty = false;
   function refresh(hidden, hiddenVer) {
+    if (source.disposed) return;
     const visibilityChanged = hiddenVer !== lastVer;
     if (!visibilityChanged && !dirty) return;
     lastVer = hiddenVer;
@@ -332,5 +343,5 @@ export function createHills({ root, url, mat, farM, colour, free }) {
     for (const ch of chunks.values()) disposeFarMesh(ch.mesh);
     chunks.clear(); fine.clear(); fineVer++; pendingVis = 1; lastVer = undefined;
   }
-  return { load: source.load, sync, refresh, contextRestored, fine, get ver() { return fineVer; }, get loaded() { return source.loaded; }, get failed() { return source.failed; }, missing: () => (source.loaded || source.failed ? Math.max(0, pendingVis) : source.loading ? 1 : 0), tris: () => trisNow, stats: () => ({ chunks: chunks.size, tiles: tiles.size, tris: trisNow, fine: fine.size }) };
+  return { load: source.load, sync, refresh, contextRestored, dispose() { source.dispose(); for (const ch of chunks.values()) disposeFarMesh(ch.mesh); chunks.clear(); tiles.clear(); fine.clear(); }, fine, get ver() { return fineVer; }, get loaded() { return source.loaded; }, get failed() { return source.failed; }, missing: () => (source.disposed ? 0 : source.loaded || source.failed ? Math.max(0, pendingVis) : source.loading ? 1 : 0), tris: () => trisNow, stats: () => ({ chunks: chunks.size, tiles: tiles.size, tris: trisNow, fine: fine.size }) };
 }

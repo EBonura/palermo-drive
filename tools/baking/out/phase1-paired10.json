@@ -1,0 +1,1187 @@
+{
+  "mode": "paired",
+  "generatedAt": "2026-12-02T21:00:26.150Z",
+  "runs": [
+    {
+      "run": 1,
+      "cfg": "A",
+      "wire": {
+        "requests": 41,
+        "bytes": 4900682,
+        "rawBytes": 10629083
+      },
+      "loadingMs": 12232.6,
+      "heapMB": 270.2,
+      "scenes": {
+        "C": {
+          "gpuP50": 4.958,
+          "gpuP95": 9.597,
+          "renderP95": 28.8,
+          "renderP99": 29.9,
+          "submitP95": 6.9,
+          "fps": 60.1,
+          "glTris": 1133380,
+          "glCalls": 389,
+          "heapAfterMB": 121.5,
+          "builtDelta": 18
+        },
+        "F": {
+          "gpuP50": 3.75,
+          "gpuP95": 4.506,
+          "renderP95": 29.2,
+          "renderP99": 31.5,
+          "submitP95": 7.5,
+          "fps": 60.2,
+          "glTris": 693513,
+          "glCalls": 225,
+          "heapAfterMB": 92.5,
+          "builtDelta": 10
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 1,
+      "cfg": "B",
+      "wire": {
+        "requests": 42,
+        "bytes": 5019034,
+        "rawBytes": 10747435
+      },
+      "loadingMs": 12003.3,
+      "heapMB": 348.6,
+      "scenes": {
+        "C": {
+          "gpuP50": 3.909,
+          "gpuP95": 4.569,
+          "renderP95": 29.4,
+          "renderP99": 32.1,
+          "submitP95": 7,
+          "fps": 60.4,
+          "glTris": 1143792,
+          "glCalls": 384,
+          "heapAfterMB": 91.7,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 3.992,
+          "gpuP95": 5.911,
+          "renderP95": 30,
+          "renderP99": 33.4,
+          "submitP95": 6.8,
+          "fps": 60.3,
+          "glTris": 688720,
+          "glCalls": 224,
+          "heapAfterMB": 71.1,
+          "builtDelta": 9
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 1,
+      "cfg": "C",
+      "wire": {
+        "requests": 47,
+        "bytes": 11084787,
+        "rawBytes": 16871228
+      },
+      "loadingMs": 11297.7,
+      "heapMB": 379,
+      "scenes": {
+        "C": {
+          "gpuP50": 4.608,
+          "gpuP95": 5.908,
+          "renderP95": 29,
+          "renderP99": 30.1,
+          "submitP95": 6,
+          "fps": 60.3,
+          "glTris": 1156839,
+          "glCalls": 390,
+          "heapAfterMB": 90.7,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 3.884,
+          "gpuP95": 6.829,
+          "renderP95": 29.3,
+          "renderP99": 30.5,
+          "submitP95": 9.2,
+          "fps": 59.9,
+          "glTris": 732093,
+          "glCalls": 230,
+          "heapAfterMB": 125.8,
+          "builtDelta": 9
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 2,
+      "cfg": "B",
+      "wire": {
+        "requests": 42,
+        "bytes": 5019034,
+        "rawBytes": 10747435
+      },
+      "loadingMs": 11402.2,
+      "heapMB": 413.4,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.235,
+          "gpuP95": 72.086,
+          "renderP95": 27.9,
+          "renderP99": 29.3,
+          "submitP95": 6.2,
+          "fps": 60.4,
+          "glTris": 1171997,
+          "glCalls": 382,
+          "heapAfterMB": 112.3,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 3.566,
+          "gpuP95": 5.558,
+          "renderP95": 28.6,
+          "renderP99": 31.1,
+          "submitP95": 5.8,
+          "fps": 60.6,
+          "glTris": 703424,
+          "glCalls": 221,
+          "heapAfterMB": 101.3,
+          "builtDelta": 8
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 2,
+      "cfg": "C",
+      "wire": {
+        "requests": 47,
+        "bytes": 11084787,
+        "rawBytes": 16871228
+      },
+      "loadingMs": 9623.8,
+      "heapMB": 338.3,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.737,
+          "gpuP95": 11.265,
+          "renderP95": 28.8,
+          "renderP99": 33.8,
+          "submitP95": 6.3,
+          "fps": 60.2,
+          "glTris": 1188942,
+          "glCalls": 387,
+          "heapAfterMB": 91.6,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 3.799,
+          "gpuP95": 8.692,
+          "renderP95": 29.2,
+          "renderP99": 49.4,
+          "submitP95": 7.7,
+          "fps": 60.4,
+          "glTris": 685893,
+          "glCalls": 226,
+          "heapAfterMB": 141.7,
+          "builtDelta": 10
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 2,
+      "cfg": "A",
+      "wire": {
+        "requests": 42,
+        "bytes": 4916451,
+        "rawBytes": 10660532
+      },
+      "loadingMs": 12032.5,
+      "heapMB": 223.8,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.164,
+          "gpuP95": 6.493,
+          "renderP95": 27.6,
+          "renderP99": 30.3,
+          "submitP95": 6.4,
+          "fps": 60.3,
+          "glTris": 1142628,
+          "glCalls": 379,
+          "heapAfterMB": 115.6,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 3.141,
+          "gpuP95": 5.462,
+          "renderP95": 30.3,
+          "renderP99": 41.2,
+          "submitP95": 6.9,
+          "fps": 60.5,
+          "glTris": 681977,
+          "glCalls": 220,
+          "heapAfterMB": 104.7,
+          "builtDelta": 9
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 3,
+      "cfg": "C",
+      "wire": {
+        "requests": 47,
+        "bytes": 11084787,
+        "rawBytes": 16871228
+      },
+      "loadingMs": 9875.8,
+      "heapMB": 335.9,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.521,
+          "gpuP95": 7.203,
+          "renderP95": 29.3,
+          "renderP99": 31.2,
+          "submitP95": 5.9,
+          "fps": 60.4,
+          "glTris": 1191742,
+          "glCalls": 388,
+          "heapAfterMB": 94.4,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 3.566,
+          "gpuP95": 4.541,
+          "renderP95": 27.7,
+          "renderP99": 52.5,
+          "submitP95": 5.8,
+          "fps": 60.4,
+          "glTris": 745812,
+          "glCalls": 230,
+          "heapAfterMB": 80.1,
+          "builtDelta": 7
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 3,
+      "cfg": "A",
+      "wire": {
+        "requests": 42,
+        "bytes": 4916451,
+        "rawBytes": 10660532
+      },
+      "loadingMs": 11845.2,
+      "heapMB": 237.1,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.084,
+          "gpuP95": 11.864,
+          "renderP95": 31.9,
+          "renderP99": 37.9,
+          "submitP95": 8.6,
+          "fps": 60.3,
+          "glTris": 1149855,
+          "glCalls": 387,
+          "heapAfterMB": 123.9,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 2.885,
+          "gpuP95": 4.216,
+          "renderP95": 28.8,
+          "renderP99": 33.6,
+          "submitP95": 7.1,
+          "fps": 60.1,
+          "glTris": 669341,
+          "glCalls": 217,
+          "heapAfterMB": 107.2,
+          "builtDelta": 9
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 3,
+      "cfg": "B",
+      "wire": {
+        "requests": 42,
+        "bytes": 5019034,
+        "rawBytes": 10747435
+      },
+      "loadingMs": 11844.3,
+      "heapMB": 234.1,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.758,
+          "gpuP95": 7.549,
+          "renderP95": 28.9,
+          "renderP99": 31.2,
+          "submitP95": 6.3,
+          "fps": 59.8,
+          "glTris": 1141331,
+          "glCalls": 391,
+          "heapAfterMB": 124.3,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 3.975,
+          "gpuP95": 5.538,
+          "renderP95": 30.6,
+          "renderP99": 48.5,
+          "submitP95": 7.1,
+          "fps": 60.3,
+          "glTris": 731634,
+          "glCalls": 219,
+          "heapAfterMB": 94.5,
+          "builtDelta": 10
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 4,
+      "cfg": "C",
+      "wire": {
+        "requests": 47,
+        "bytes": 11084787,
+        "rawBytes": 16871228
+      },
+      "loadingMs": 9809.6,
+      "heapMB": 342.5,
+      "scenes": {
+        "C": {
+          "gpuP50": 6.313,
+          "gpuP95": 8.147,
+          "renderP95": 28.4,
+          "renderP99": 29.7,
+          "submitP95": 6.4,
+          "fps": 60.1,
+          "glTris": 1126621,
+          "glCalls": 378,
+          "heapAfterMB": 87.6,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 4.101,
+          "gpuP95": 5.531,
+          "renderP95": 30.4,
+          "renderP99": 51.3,
+          "submitP95": 7.2,
+          "fps": 60.2,
+          "glTris": 725089,
+          "glCalls": 225,
+          "heapAfterMB": 73.8,
+          "builtDelta": 10
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 4,
+      "cfg": "B",
+      "wire": {
+        "requests": 42,
+        "bytes": 5019034,
+        "rawBytes": 10747435
+      },
+      "loadingMs": 11653.3,
+      "heapMB": 226.5,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.566,
+          "gpuP95": 6.804,
+          "renderP95": 28.8,
+          "renderP99": 31.7,
+          "submitP95": 6.4,
+          "fps": 60.4,
+          "glTris": 1189692,
+          "glCalls": 389,
+          "heapAfterMB": 129.5,
+          "builtDelta": 20
+        },
+        "F": {
+          "gpuP50": 3.841,
+          "gpuP95": 5.859,
+          "renderP95": 29.1,
+          "renderP99": 34,
+          "submitP95": 9,
+          "fps": 60.1,
+          "glTris": 718293,
+          "glCalls": 221,
+          "heapAfterMB": 95.6,
+          "builtDelta": 9
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 4,
+      "cfg": "A",
+      "wire": {
+        "requests": 41,
+        "bytes": 4900682,
+        "rawBytes": 10629083
+      },
+      "loadingMs": 11518.8,
+      "heapMB": 221.3,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.982,
+          "gpuP95": 8.523,
+          "renderP95": 28.9,
+          "renderP99": 30.3,
+          "submitP95": 6.4,
+          "fps": 60,
+          "glTris": 1142998,
+          "glCalls": 386,
+          "heapAfterMB": 117.7,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 3.683,
+          "gpuP95": 4.72,
+          "renderP95": 28.7,
+          "renderP99": 53.5,
+          "submitP95": 6.6,
+          "fps": 59.9,
+          "glTris": 693762,
+          "glCalls": 225,
+          "heapAfterMB": 97.9,
+          "builtDelta": 9
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 5,
+      "cfg": "B",
+      "wire": {
+        "requests": 42,
+        "bytes": 5019034,
+        "rawBytes": 10747435
+      },
+      "loadingMs": 11562.5,
+      "heapMB": 213,
+      "scenes": {
+        "C": {
+          "gpuP50": 4.833,
+          "gpuP95": 5.774,
+          "renderP95": 28.1,
+          "renderP99": 33.2,
+          "submitP95": 7,
+          "fps": 53.5,
+          "glTris": 1190813,
+          "glCalls": 392,
+          "heapAfterMB": 116.5,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 3.626,
+          "gpuP95": 5.159,
+          "renderP95": 28.5,
+          "renderP99": 46.7,
+          "submitP95": 6.3,
+          "fps": 60.4,
+          "glTris": 706163,
+          "glCalls": 228,
+          "heapAfterMB": 94.2,
+          "builtDelta": 8
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 5,
+      "cfg": "A",
+      "wire": {
+        "requests": 42,
+        "bytes": 4916451,
+        "rawBytes": 10660532
+      },
+      "loadingMs": 10663.8,
+      "heapMB": 249.8,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.605,
+          "gpuP95": 6.748,
+          "renderP95": 27.3,
+          "renderP99": 29.4,
+          "submitP95": 5.8,
+          "fps": 60.4,
+          "glTris": 1192291,
+          "glCalls": 389,
+          "heapAfterMB": 133,
+          "builtDelta": 16
+        },
+        "F": {
+          "gpuP50": 4.407,
+          "gpuP95": 8.869,
+          "renderP95": 28.7,
+          "renderP99": 30.8,
+          "submitP95": 6.9,
+          "fps": 60.1,
+          "glTris": 653831,
+          "glCalls": 223,
+          "heapAfterMB": 103.8,
+          "builtDelta": 10
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 5,
+      "cfg": "C",
+      "wire": {
+        "requests": 47,
+        "bytes": 11084787,
+        "rawBytes": 16871228
+      },
+      "loadingMs": 9410.1,
+      "heapMB": 387.1,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.57,
+          "gpuP95": 6.926,
+          "renderP95": 28.8,
+          "renderP99": 33.7,
+          "submitP95": 5.9,
+          "fps": 60.6,
+          "glTris": 1203919,
+          "glCalls": 391,
+          "heapAfterMB": 87.5,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 3.825,
+          "gpuP95": 6.44,
+          "renderP95": 30,
+          "renderP99": 35.4,
+          "submitP95": 6.3,
+          "fps": 60.1,
+          "glTris": 701874,
+          "glCalls": 225,
+          "heapAfterMB": 106.4,
+          "builtDelta": 8
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 6,
+      "cfg": "A",
+      "wire": {
+        "requests": 41,
+        "bytes": 4900682,
+        "rawBytes": 10629083
+      },
+      "loadingMs": 11180.4,
+      "heapMB": 243.5,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.456,
+          "gpuP95": 6.265,
+          "renderP95": 28.7,
+          "renderP99": 30.1,
+          "submitP95": 5.3,
+          "fps": 60.4,
+          "glTris": 1146338,
+          "glCalls": 377,
+          "heapAfterMB": 123.4,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 3.877,
+          "gpuP95": 7.408,
+          "renderP95": 29.8,
+          "renderP99": 31.7,
+          "submitP95": 8.5,
+          "fps": 59.1,
+          "glTris": 783789,
+          "glCalls": 221,
+          "heapAfterMB": 114.7,
+          "builtDelta": 11
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 6,
+      "cfg": "C",
+      "wire": {
+        "requests": 47,
+        "bytes": 11084787,
+        "rawBytes": 16871228
+      },
+      "loadingMs": 9262.8,
+      "heapMB": 369.7,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.655,
+          "gpuP95": 7.923,
+          "renderP95": 28.4,
+          "renderP99": 29.7,
+          "submitP95": 5.2,
+          "fps": 60.2,
+          "glTris": 1193849,
+          "glCalls": 383,
+          "heapAfterMB": 83.8,
+          "builtDelta": 20
+        },
+        "F": {
+          "gpuP50": 3.24,
+          "gpuP95": 4.325,
+          "renderP95": 28.1,
+          "renderP99": 50.2,
+          "submitP95": 6.2,
+          "fps": 60.4,
+          "glTris": 762855,
+          "glCalls": 221,
+          "heapAfterMB": 81.2,
+          "builtDelta": 7
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 6,
+      "cfg": "B",
+      "wire": {
+        "requests": 43,
+        "bytes": 5034803,
+        "rawBytes": 10778884
+      },
+      "loadingMs": 11422.2,
+      "heapMB": 224.4,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.061,
+          "gpuP95": 6.245,
+          "renderP95": 28.3,
+          "renderP99": 31.3,
+          "submitP95": 5.4,
+          "fps": 60.2,
+          "glTris": 1139828,
+          "glCalls": 379,
+          "heapAfterMB": 117.5,
+          "builtDelta": 20
+        },
+        "F": {
+          "gpuP50": 3.411,
+          "gpuP95": 4.975,
+          "renderP95": 27.7,
+          "renderP99": 30.3,
+          "submitP95": 6,
+          "fps": 60.3,
+          "glTris": 717425,
+          "glCalls": 229,
+          "heapAfterMB": 100.3,
+          "builtDelta": 7
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 7,
+      "cfg": "B",
+      "wire": {
+        "requests": 42,
+        "bytes": 5019034,
+        "rawBytes": 10747435
+      },
+      "loadingMs": 11425.5,
+      "heapMB": 291.3,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.759,
+          "gpuP95": 7.013,
+          "renderP95": 28.4,
+          "renderP99": 30.2,
+          "submitP95": 6.1,
+          "fps": 60.3,
+          "glTris": 1238478,
+          "glCalls": 394,
+          "heapAfterMB": 143.5,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 3.03,
+          "gpuP95": 4.165,
+          "renderP95": 29.3,
+          "renderP99": 34.7,
+          "submitP95": 9.8,
+          "fps": 59.9,
+          "glTris": 690629,
+          "glCalls": 221,
+          "heapAfterMB": 112.4,
+          "builtDelta": 8
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 7,
+      "cfg": "C",
+      "wire": {
+        "requests": 47,
+        "bytes": 11084787,
+        "rawBytes": 16871228
+      },
+      "loadingMs": 9221.7,
+      "heapMB": 349.4,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.761,
+          "gpuP95": 7.328,
+          "renderP95": 28.8,
+          "renderP99": 30.1,
+          "submitP95": 5.7,
+          "fps": 60,
+          "glTris": 1198574,
+          "glCalls": 385,
+          "heapAfterMB": 94.4,
+          "builtDelta": 17
+        },
+        "F": {
+          "gpuP50": 3.456,
+          "gpuP95": 4.22,
+          "renderP95": 29.1,
+          "renderP99": 36.1,
+          "submitP95": 5.2,
+          "fps": 60.4,
+          "glTris": 725023,
+          "glCalls": 225,
+          "heapAfterMB": 74.8,
+          "builtDelta": 7
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 7,
+      "cfg": "A",
+      "wire": {
+        "requests": 41,
+        "bytes": 4900682,
+        "rawBytes": 10629083
+      },
+      "loadingMs": 11750.7,
+      "heapMB": 377.2,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.478,
+          "gpuP95": 6.647,
+          "renderP95": 27.2,
+          "renderP99": 29.1,
+          "submitP95": 6,
+          "fps": 60,
+          "glTris": 1176614,
+          "glCalls": 379,
+          "heapAfterMB": 142.7,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 4.018,
+          "gpuP95": 5.468,
+          "renderP95": 30.6,
+          "renderP99": 32.6,
+          "submitP95": 7.5,
+          "fps": 60.1,
+          "glTris": 676511,
+          "glCalls": 223,
+          "heapAfterMB": 102.9,
+          "builtDelta": 9
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 8,
+      "cfg": "C",
+      "wire": {
+        "requests": 47,
+        "bytes": 11084787,
+        "rawBytes": 16871228
+      },
+      "loadingMs": 10115.5,
+      "heapMB": 321,
+      "scenes": {
+        "C": {
+          "gpuP50": 6.225,
+          "gpuP95": 7.503,
+          "renderP95": 29.5,
+          "renderP99": 30.6,
+          "submitP95": 7.5,
+          "fps": 60.1,
+          "glTris": 1184389,
+          "glCalls": 384,
+          "heapAfterMB": 68.2,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 3.641,
+          "gpuP95": 6.499,
+          "renderP95": 30.4,
+          "renderP99": 55.1,
+          "submitP95": 7.3,
+          "fps": 60.8,
+          "glTris": 688486,
+          "glCalls": 223,
+          "heapAfterMB": 95.7,
+          "builtDelta": 9
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 8,
+      "cfg": "A",
+      "wire": {
+        "requests": 41,
+        "bytes": 4900682,
+        "rawBytes": 10629083
+      },
+      "loadingMs": 12215.5,
+      "heapMB": 264.9,
+      "scenes": {
+        "C": {
+          "gpuP50": 6.42,
+          "gpuP95": 8.334,
+          "renderP95": 28.9,
+          "renderP99": 31.4,
+          "submitP95": 6.7,
+          "fps": 60.4,
+          "glTris": 1174459,
+          "glCalls": 388,
+          "heapAfterMB": 121.1,
+          "builtDelta": 17
+        },
+        "F": {
+          "gpuP50": 3.54,
+          "gpuP95": 6.888,
+          "renderP95": 28.9,
+          "renderP99": 46.3,
+          "submitP95": 5.7,
+          "fps": 60,
+          "glTris": 729107,
+          "glCalls": 220,
+          "heapAfterMB": 118.4,
+          "builtDelta": 8
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 8,
+      "cfg": "B",
+      "wire": {
+        "requests": 42,
+        "bytes": 5019034,
+        "rawBytes": 10747435
+      },
+      "loadingMs": 11524.7,
+      "heapMB": 388,
+      "scenes": {
+        "C": {
+          "gpuP50": 6.316,
+          "gpuP95": 8.377,
+          "renderP95": 27.8,
+          "renderP99": 29.4,
+          "submitP95": 5.7,
+          "fps": 60,
+          "glTris": 1178152,
+          "glCalls": 389,
+          "heapAfterMB": 106.2,
+          "builtDelta": 18
+        },
+        "F": {
+          "gpuP50": 3.946,
+          "gpuP95": 6.431,
+          "renderP95": 29,
+          "renderP99": 51.4,
+          "submitP95": 6.8,
+          "fps": 60.3,
+          "glTris": 727096,
+          "glCalls": 226,
+          "heapAfterMB": 82,
+          "builtDelta": 8
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 9,
+      "cfg": "A",
+      "wire": {
+        "requests": 41,
+        "bytes": 4900682,
+        "rawBytes": 10629083
+      },
+      "loadingMs": 11637.6,
+      "heapMB": 220.4,
+      "scenes": {
+        "C": {
+          "gpuP50": 3.155,
+          "gpuP95": 3.918,
+          "renderP95": 28.2,
+          "renderP99": 30.8,
+          "submitP95": 6.2,
+          "fps": 60.2,
+          "glTris": 1180818,
+          "glCalls": 384,
+          "heapAfterMB": 114.4,
+          "builtDelta": 18
+        },
+        "F": {
+          "gpuP50": 3.498,
+          "gpuP95": 6.671,
+          "renderP95": 28.4,
+          "renderP99": 38.6,
+          "submitP95": 5.8,
+          "fps": 60.5,
+          "glTris": 659886,
+          "glCalls": 222,
+          "heapAfterMB": 73.7,
+          "builtDelta": 8
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 9,
+      "cfg": "B",
+      "wire": {
+        "requests": 43,
+        "bytes": 5034803,
+        "rawBytes": 10778884
+      },
+      "loadingMs": 11123.3,
+      "heapMB": 224.9,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.493,
+          "gpuP95": 6.653,
+          "renderP95": 27.4,
+          "renderP99": 28.3,
+          "submitP95": 6.1,
+          "fps": 60.1,
+          "glTris": 1261319,
+          "glCalls": 389,
+          "heapAfterMB": 124.1,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 3.987,
+          "gpuP95": 7.637,
+          "renderP95": 28.3,
+          "renderP99": 39.8,
+          "submitP95": 6.7,
+          "fps": 61.1,
+          "glTris": 712751,
+          "glCalls": 225,
+          "heapAfterMB": 108.1,
+          "builtDelta": 9
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 9,
+      "cfg": "C",
+      "wire": {
+        "requests": 47,
+        "bytes": 11084787,
+        "rawBytes": 16871228
+      },
+      "loadingMs": 9592.2,
+      "heapMB": 349.9,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.722,
+          "gpuP95": 7.372,
+          "renderP95": 28.1,
+          "renderP99": 29.5,
+          "submitP95": 5.9,
+          "fps": 60.4,
+          "glTris": 1240533,
+          "glCalls": 384,
+          "heapAfterMB": 101.9,
+          "builtDelta": 18
+        },
+        "F": {
+          "gpuP50": 3.452,
+          "gpuP95": 4.883,
+          "renderP95": 30.5,
+          "renderP99": 32.6,
+          "submitP95": 6.4,
+          "fps": 60.3,
+          "glTris": 694405,
+          "glCalls": 226,
+          "heapAfterMB": 72.2,
+          "builtDelta": 8
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 10,
+      "cfg": "C",
+      "wire": {
+        "requests": 47,
+        "bytes": 11084787,
+        "rawBytes": 16871228
+      },
+      "loadingMs": 9485,
+      "heapMB": 377.5,
+      "scenes": {
+        "C": {
+          "gpuP50": 5.538,
+          "gpuP95": 6.119,
+          "renderP95": 27.8,
+          "renderP99": 28.9,
+          "submitP95": 5.6,
+          "fps": 60.3,
+          "glTris": 1178829,
+          "glCalls": 385,
+          "heapAfterMB": 82.7,
+          "builtDelta": 18
+        },
+        "F": {
+          "gpuP50": 3.419,
+          "gpuP95": 4.515,
+          "renderP95": 29.2,
+          "renderP99": 32.1,
+          "submitP95": 6.4,
+          "fps": 59.6,
+          "glTris": 662007,
+          "glCalls": 221,
+          "heapAfterMB": 69.2,
+          "builtDelta": 10
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 10,
+      "cfg": "B",
+      "wire": {
+        "requests": 42,
+        "bytes": 5019034,
+        "rawBytes": 10747435
+      },
+      "loadingMs": 10755.6,
+      "heapMB": 216.1,
+      "scenes": {
+        "C": {
+          "gpuP50": 6.175,
+          "gpuP95": 8.363,
+          "renderP95": 29.1,
+          "renderP99": 31.7,
+          "submitP95": 6.4,
+          "fps": 60,
+          "glTris": 1239201,
+          "glCalls": 389,
+          "heapAfterMB": 128.3,
+          "builtDelta": 19
+        },
+        "F": {
+          "gpuP50": 3.559,
+          "gpuP95": 5.116,
+          "renderP95": 29.7,
+          "renderP99": 52.4,
+          "submitP95": 6.2,
+          "fps": 60.3,
+          "glTris": 675325,
+          "glCalls": 224,
+          "heapAfterMB": 115.2,
+          "builtDelta": 7
+        }
+      },
+      "errors": 0
+    },
+    {
+      "run": 10,
+      "cfg": "A",
+      "wire": {
+        "requests": 41,
+        "bytes": 4900682,
+        "rawBytes": 10629083
+      },
+      "loadingMs": 11854.3,
+      "heapMB": 228.8,
+      "scenes": {
+        "C": {
+          "gpuP50": 3.607,
+          "gpuP95": 7.095,
+          "renderP95": 28.2,
+          "renderP99": 29.6,
+          "submitP95": 7.1,
+          "fps": 59.9,
+          "glTris": 1154923,
+          "glCalls": 382,
+          "heapAfterMB": 138.6,
+          "builtDelta": 18
+        },
+        "F": {
+          "gpuP50": 4.164,
+          "gpuP95": 5.175,
+          "renderP95": 32.2,
+          "renderP99": 41.9,
+          "submitP95": 7.8,
+          "fps": 60,
+          "glTris": 768889,
+          "glCalls": 229,
+          "heapAfterMB": 110.8,
+          "builtDelta": 10
+        }
+      },
+      "errors": 0
+    }
+  ],
+  "summary": {
+    "A": {
+      "n": 10,
+      "loadingMedMs": 11797.95,
+      "wireMedBytes": 4900682,
+      "heapMedMB": 240.3,
+      "C_gpuP50_med": 5.3100000000000005,
+      "C_renderP95_med": 28.45,
+      "C_tris_med": 1152389,
+      "F_gpuP50_med": 3.7165,
+      "F_renderP95_med": 29.049999999999997,
+      "F_tris_med": 687745,
+      "totalErrors": 0
+    },
+    "B": {
+      "n": 10,
+      "loadingMedMs": 11475.1,
+      "wireMedBytes": 5019034,
+      "heapMedMB": 230.3,
+      "C_gpuP50_med": 5.5295000000000005,
+      "C_renderP95_med": 28.35,
+      "C_tris_med": 1183922,
+      "F_gpuP50_med": 3.7335000000000003,
+      "F_renderP95_med": 29.05,
+      "F_tris_med": 709457,
+      "totalErrors": 0
+    },
+    "C": {
+      "n": 10,
+      "loadingMedMs": 9608,
+      "wireMedBytes": 11084787,
+      "heapMedMB": 349.65,
+      "C_gpuP50_med": 5.6885,
+      "C_renderP95_med": 28.8,
+      "C_tris_med": 1190342,
+      "F_gpuP50_med": 3.6035,
+      "F_renderP95_med": 29.25,
+      "F_tris_med": 713448.5,
+      "totalErrors": 0
+    }
+  }
+}

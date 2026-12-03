@@ -33,7 +33,9 @@ const { count: LEAF_COUNT, huntSeconds: HUNT_TIME, handoffSeconds: HAND_TIME } =
 export function createRaveEvents(X, rave) {
   const { scene, car, pedestrians, T, hud, eur, speed, say, groundAt, seatPos, seatFn } = X;
   let e = null, pedHit = false;
-  if (pedestrians.onKnock) pedestrians.onKnock(() => { pedHit = true; });
+  let removePedKnock = null;
+  const clearPedKnocks = () => { removePedKnock?.(); removePedKnock = null; };
+  const watchPedKnocks = () => { clearPedKnocks(); pedHit = false; removePedKnock = pedestrians.onKnock?.(() => { pedHit = true; }) || null; };
   const pickups = createHuntItems(X, '#7ad65a'), homeBeacon = pickups.home;
   const headAt = (x, z, h = 2.4) => () => ({ x, y: groundAt(x, z) + h, z });
 
@@ -110,6 +112,7 @@ export function createRaveEvents(X, rave) {
     const R = X.ROUTES['rave:leaf'][0], L = SNAP['rave:leaf'], limit = R[1] / 9 + 60;
     e = { kind: 'leaf', slot, phase: 'board', len: R[1], limit, left: limit, anchor: { x: L[0], z: L[1], name: RAVE.leaf.name }, items: [], got: 0, total: 0, t: 0, thanks: 0, pay: 0, contact: -1,
       fr: { id: slot.callers[0] !== undefined ? slot.callers[0] : -1, seated: false, next: 0, t: 0, chat: 12, prevScrape: 0, prevSpeed: 0, cool: 0, fast: 0 }, leave: 0 };
+    watchPedKnocks();
     slot.callers = [];
     if (e.fr.id < 0 || !pedestrians.info(e.fr.id)) e.fr.id = pedestrians.spawnScripted('nightboy2', car.x + Math.cos(car.th) * 2.4, car.z - Math.sin(car.th) * 2.4);
     X.calls.hideBeacon(); X.setPhase('board');
@@ -208,6 +211,7 @@ export function createRaveEvents(X, rave) {
     if (c) pedestrians.walkTo(e.contact, x, z, 1.6); if (f) pedestrians.walkTo(e.fr.id, x + 0.8, z + 0.3, 1.7);
   }
   function finishLeaf(ok, why) {
+    clearPedKnocks();
     e.phase = 'done'; e.thanks = ok ? 5 : 3.6; X.setPhase('done'); X.guide.off(); X.destMarker = hideMissionTarget(X, X.destMarker, true); homeBeacon.show(false); X.dropMarker(e.homeMarker); e.homeMarker = null;
     if (!ok) { friendOff(false); fsay('fail', 0.5); hud.result(why === 'none' ? T('Nianti da purtari', 'Nothing to bring') : T('Taiddu assai!', 'Far too late!'), [], 3); if (why === 'none') say(randomChoice(RL.leafNone), X.driverPos, 2.6); return; }
     friendOff(true); fsay('off', 0.6);
@@ -226,6 +230,7 @@ export function createRaveEvents(X, rave) {
   function start(slot) { if (slot.kind === 'rave') startRave(slot); else startLeaf(slot); }
   function update(dt) { if (!e) return; e.t += dt; if (e.kind === 'rave') updateRave(dt); else updateLeaf(dt); }
   function stop() {
+    clearPedKnocks();
     if (!e) return;
     pickups.dispose(e);
     if (e.cargo) { scene.remove(e.cargo); e.cargo.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }

@@ -8,25 +8,49 @@ import * as THREE from 'three';
 import * as workPool from './work-pool.js';
 import { S, LAYER, N_LAYERS, KINDS, seedOf, pixels } from './wall-paint.js';
 import { getTextureProfile, createMaterialRegistry } from './texture-engine.js';
+import { isWallBakingEnabled, prefetchWallTextures, getBakedWallPixels, isKtx2Enabled, getKtx2Mode, acquireBakedKtx2Texture, leaseBakedKtx2Texture } from './baking/baking-runtime.js';
+
+if (isWallBakingEnabled() && typeof document !== 'undefined' && typeof fetch === 'function') {
+  prefetchWallTextures({ baseUrl: './baking', THREE });
+}
 export { LAYER };
 
 const PLASTER_PROFILE = getTextureProfile('plaster-wall');
 const TUFO_PROFILE = getTextureProfile('tufo-stone');
 const WALL_ROUGHNESS = PLASTER_PROFILE?.roughness ?? 0.95;
 const CONCRETE_ROUGHNESS = TUFO_PROFILE?.roughness ?? 0.95;
-const wallMaterials = createMaterialRegistry({ maxEntries: 8 });
+const wallMaterials = createMaterialRegistry({ maxEntries: 8 });   // the two materials below are application-lifetime and shared by streamed tiles
 
 const GLSL = `
 float wtH( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float wtN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( wtH( i ), wtH( i + vec2( 1.0, 0.0 ) ), f.x ), mix( wtH( i + vec2( 0.0, 1.0 ) ), wtH( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }`;
 
-let TEX = null, DATA = null;
+let TEX = null, DATA = null, wallTextureLease = null;
+const restoreHandlers = new Set();
+let textureGeneration = 0;
+function onTextureRestore(handler) {
+  const canvas = document.getElementById('view');
+  if (!canvas) return;
+  canvas.addEventListener('webglcontextrestored', handler);
+  restoreHandlers.add([canvas, handler]);
+}
+export function disposeWallTextures() {
+  if (wallMaterials.refCount('wall-array-v1') || wallMaterials.refCount('conc-array-v1')) return false;
+  textureGeneration++;
+  for (const [canvas, handler] of restoreHandlers) canvas.removeEventListener('webglcontextrestored', handler);
+  restoreHandlers.clear();
+  for (const key of ['wall-array-v1', 'conc-array-v1']) wallMaterials.delete(key);
+  if (wallTextureLease) wallTextureLease.release(); else TEX?.dispose();
+  wallTextureLease = TEX = DATA = null;
+  have.clear(); away.clear(); asked = waiting = force = false;
+  return true;
+}
 // The layers are painted one per call, so the first tile with walls can spread the work (a generator step between layers) instead of stalling a frame for all of them. With a pool they are painted in the workers
-// (src/wall-task.js) once the pool confirms worker canvases match the page; what a worker leaves (text, clip) and what has not come back when the texture is wanted at once (wallTexture) is
+// (src/wall-paint.js) once the pool confirms worker canvases match the page; what a worker leaves (text, clip) and what has not come back when the texture is wanted at once (wallTexture) is
 // painted here. The pixels are seeded: the same ones come back wherever a layer is drawn.
 const have = new Set(), away = new Set();   // kinds whose pixels are in DATA; kinds a worker is painting
 let asked = false, waiting = false, force = false;
-const paintHere = k => { DATA.set(pixels(k, seedOf(k)), LAYER[k].i * S * S * 4); have.add(k); };
+const paintHere = k => { DATA.set(getBakedWallPixels(k) || pixels(k, seedOf(k)), LAYER[k].i * S * S * 4); have.add(k); };
 function sendToWorkers() {
   asked = true;
   if (!workPool.usesWorkers()) return;
@@ -42,6 +66,41 @@ function sendToWorkers() {
 }
 export function* wallTextureSteps() {
   if (TEX) return;
+  if (!force && isKtx2Enabled() && typeof document !== 'undefined') {
+    const ktxOpts = {
+      colorSpace: THREE.SRGBColorSpace,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      anisotropy: 4,
+    };
+    const file = `ktx2/wall_array_13.${getKtx2Mode('walls')}.ktx2`;
+    let ktxTex = null;
+    yield acquireBakedKtx2Texture('./baking', file, ktxOpts).then((t) => { ktxTex = t; });
+    if (TEX) return;
+    const lease = ktxTex && leaseBakedKtx2Texture(ktxTex);
+    if (lease) {
+      wallTextureLease = lease;
+      TEX = ktxTex;
+      const generation = textureGeneration;
+      onTextureRestore(() => {
+        acquireBakedKtx2Texture('./baking', file, { ...ktxOpts, forceReload: true }).then((fresh) => {
+          if (fresh) {
+            if (generation !== textureGeneration || TEX !== ktxTex) { fresh.dispose(); return; }
+            TEX.mipmaps = fresh.mipmaps;
+            TEX.format = fresh.format;
+            TEX.type = fresh.type;
+            if (TEX.source) TEX.source.dataReady = true;
+            TEX.needsUpdate = true;
+            fresh.mipmaps = [];
+            fresh.dispose();
+          }
+        });
+      });
+      return;
+    }
+  }
   if (!DATA) DATA = new Uint8Array(S * S * 4 * N_LAYERS);
   if (!asked && !force) sendToWorkers();
   for (;;) {
@@ -61,13 +120,12 @@ export function wallTexture() {
   TEX.anisotropy = 4; TEX.colorSpace = THREE.SRGBColorSpace; TEX.needsUpdate = true;
   // the pixels (13 MB) go once they are on the GPU; a lost GL context paints them again (they are seeded: the same ones)
   TEX.onUpdate = () => { TEX.image.data = null; DATA = null; };
-  document.getElementById('view')?.addEventListener('webglcontextrestored', () => { const d = new Uint8Array(S * S * 4 * N_LAYERS); KINDS.forEach(k => d.set(pixels(k, seedOf(k)), LAYER[k].i * S * S * 4)); TEX.image.data = d; TEX.needsUpdate = true; });
+  const generation = textureGeneration;
+  onTextureRestore(() => { if (generation !== textureGeneration || !TEX) return; const d = new Uint8Array(S * S * 4 * N_LAYERS); KINDS.forEach(k => d.set(pixels(k, seedOf(k)), LAYER[k].i * S * S * 4)); TEX.image.data = d; TEX.needsUpdate = true; });
   return TEX;
 }
 // the one material of every wall mesh and of the flying chunks: attributes aUv (metres over the layer's size) and aLayer (the layer index)
-export function wallMaterial() {
-  return wallMaterials.acquire('wall-array-v1', () => {
-    const tex = wallTexture();
+function createWallMaterial(tex) {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: WALL_ROUGHNESS, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.wallTex = { value: tex };
@@ -80,7 +138,11 @@ export function wallMaterial() {
     };
     mat.customProgramCacheKey = () => 'wall-array-v1';
     return mat;
-  });
+}
+export function acquireWallMaterial() {
+  const key = 'wall-array-v1';
+  const material = wallMaterials.acquire(key, () => createWallMaterial(wallTexture()));
+  return { material, release: () => wallMaterials.release(key) };
 }
 // The concrete of the tunnel cuttings and portals (src/bridges.js buildTunnel): the same texture array, layer t, and one attribute aConc per vertex, in metres:
 // x along the wall, y above the wall's foot, z below its top (the coping), w how dirty (1 a retaining wall, less on the portal and the coping). The layer repeats in x and y,
@@ -89,9 +151,8 @@ export function wallMaterial() {
 // 1.2 m lift) with a slow drift along the wall, so a long wall does not repeat. One material for every tunnel, so no draw call is added.
 const CGLSL = `
 float cN( float x ) { float i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f ); return mix( wtH( vec2( i, 0.5 ) ), wtH( vec2( i + 1.0, 0.5 ) ), f ); }`;
-export function concreteMaterial() {
-  return wallMaterials.acquire('conc-array-v1', () => {
-    const tex = wallTexture(), L = LAYER.t, f = v => v.toFixed(6);
+function createConcreteMaterial(tex) {
+    const L = LAYER.t, f = v => v.toFixed(6);
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: CONCRETE_ROUGHNESS, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.wallTex = { value: tex };
@@ -110,5 +171,9 @@ export function concreteMaterial() {
     };
     mat.customProgramCacheKey = () => 'conc-array-v1';
     return mat;
-  });
+}
+export function acquireConcreteMaterial() {
+  const key = 'conc-array-v1';
+  const material = wallMaterials.acquire(key, () => createConcreteMaterial(wallTexture()));
+  return { material, release: () => wallMaterials.release(key) };
 }

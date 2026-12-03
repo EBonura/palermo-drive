@@ -1,8 +1,8 @@
 ﻿import STATIONS from '../../assets/audio/radio-stations.json' with { type: 'json' };
 import { setPressed, setText } from './components.js';
+import { clamp } from '../math.js';
 
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 export const DEFAULT_SETTINGS = Object.freeze({ quality: 'high', drawDistance: 1, volume: 0.8, units: 'kmh', camera: 0 });
 
 export function readSavedSettings() {

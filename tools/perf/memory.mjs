@@ -266,20 +266,31 @@ async function drive(v) {
 
 // one start as a player makes it: menu (from the play state: the sea's Menu event), then Drive, the list, a start point
 async function start(spotIndex) {
-  const tryClick = async (sel, done, what) => {   // the shell ignores clicks while a transition covers it
+  const tryClick = async (sel, done, what, { requireClick = false } = {}) => {   // the shell ignores clicks while a transition covers it
+    let clicked = false;
     for (let i = 0; i < 80; i++) {
-      if (await page.evaluate(done)) return true;
-      await page.evaluate(s => { const b = document.querySelector(s); if (b && b.offsetParent !== null) b.click(); }, sel);
+      if ((!requireClick || clicked) && await page.evaluate(done)) return true;
+      clicked = await page.evaluate(s => {
+        const b = document.querySelector(s);
+        if (!b || b.offsetParent === null || b.disabled) return false;
+        b.click(); return true;
+      }, sel) || clicked;
       await sleep(500);
     }
     errors.push('stuck: ' + what); return false;
   };
   await page.evaluate(() => { dispatchEvent(new Event('pd-quit-to-title', { cancelable: true })); });
   await sleep(2000);
-  await tryClick('[data-do=drive]', () => document.querySelector('.pd-screen.on')?.dataset.name === 'start' || !!document.querySelector('.pd-startlist')?.offsetParent, 'the menu never reached the picker');
-  await tryClick('[data-do=viewList]', () => !!document.querySelector('[data-pt]')?.offsetParent, 'the list never showed');
+  if (!await tryClick('[data-do=drive]', () => ['welcome', 'start'].includes(document.querySelector('.pd-screen.on')?.dataset.name) || !!document.querySelector('.pd-startlist')?.offsetParent, 'the menu never reached the welcome screen or picker')) return null;
+  if (await page.evaluate(() => document.querySelector('.pd-screen.on')?.dataset.name === 'welcome')) {
+    // Both historical builds show Online by default on every visit. Choosing
+    // Offline avoids requiring a player name and keeps this benchmark local.
+    if (!await tryClick('.pd-screen.on [data-wnet=off]', () => document.querySelector('.pd-screen.on [data-wnet=off]')?.getAttribute('aria-pressed') === 'true', 'the welcome screen never selected offline', { requireClick: true })) return null;
+    if (!await tryClick('.pd-screen.on [data-do=welGo]', () => document.querySelector('.pd-screen.on')?.dataset.name === 'start' || !!document.querySelector('.pd-startlist')?.offsetParent, 'the welcome screen never reached the picker')) return null;
+  }
+  if (!await tryClick('[data-do=viewList]', () => !!document.querySelector('[data-pt]')?.offsetParent, 'the list never showed')) return null;
   const name = await page.evaluate(i => document.querySelector(`[data-pt="s:${i}"]`)?.textContent, spotIndex);
-  await tryClick(`[data-pt="s:${spotIndex}"]`, () => !document.querySelector('.pd-screen.on'), 'the start never happened');
+  if (!await tryClick(`[data-pt="s:${spotIndex}"]`, () => !document.querySelector('.pd-screen.on'), 'the start never happened')) return null;
   await page.waitForFunction(() => window.game.world.visiblePending() === 0, { timeout: 60000, polling: 250 }).catch(() => errors.push('view never built after a start'));
   await sleep(5000);
   return name;
@@ -330,6 +341,7 @@ R.starts = [];
 for (let n = 0; n < STARTS; n++) {
   const k = n === STARTS - 1 ? 0 : order[n % order.length];
   const nm = await start(k);
+  if (nm == null) break;
   await gc();
   const hu = await cdp.send('Runtime.getHeapUsage'), t = await page.evaluate(tally);
   const row = { n: n + 1, spot: nm, heap: hu.usedSize, arrayBuffers: hu.backingStorageSize || 0, canvas2d: t.canvas.canvas2d, gpu: t.gpu.total, geometry: t.geometry.total, tiles: `${t.world.full}/${t.world.low}/${t.world.far}`, audio: t.audio.bytes, dom: t.dom };
@@ -341,4 +353,4 @@ if (SNAP === 'starts') R.snapStarts = await snapshot('starts');
 R.errors = errors;
 console.log('errors:', errors.length ? errors.length + ' x\n  ' + [...new Set(errors)].join('\n  ') : 'none');
 if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify(R, null, 1));
-await bye(0);
+await bye(errors.length ? 1 : 0);

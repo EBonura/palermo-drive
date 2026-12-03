@@ -2,6 +2,8 @@
   "tablet": {
     "name": "cockpit-radio-tablet",
     "canvas": [768, 432],
+    "texture": { "minFilter": "linear", "magFilter": "linear", "generateMipmaps": false },
+    "screenStyle": { "background": "#141d2a", "accent": "#f5a9c9", "primary": "#ffffff", "secondary": "#c9d6e5" },
     "positions": { "car": [0.34, -0.32, -1.32], "bus": [0.56, -0.42, -1.50] },
     "materials": { "case": { "color": "#141820" } },
     "parts": [
@@ -12,6 +14,9 @@
   "phone": {
     "name": "cockpit-navigation-phone",
     "canvas": [448, 832],
+    "refreshHz": 12,
+    "texture": { "minFilter": "linear", "magFilter": "linear", "generateMipmaps": false },
+    "screenStyle": { "background": "#131922", "accent": "#f5a9c9", "primary": "#ffffff", "secondary": "#c9d6e5" },
     "rotation": [0, 0, -0.035],
     "positions": {
       "car": { "plain": [0.51, -0.31, -1.38], "displays": [0.81, -0.31, -1.38] },
@@ -31,11 +36,12 @@
   "mirrors": {
     "name": "cockpit-mirrors",
     "target": [512, 160],
+    "refreshHz": 15,
     "materials": { "backing": { "color": "#242631" } },
     "frame": {
       "padding": [0.04, 0.035],
       "backing": { "geometry": "plane", "position": [0, 0, -0.01], "material": "backing", "order": 1010 },
-      "view": { "geometry": "plane", "material": "feed", "order": 1011 },
+      "view": { "geometry": "plane", "material": "feed", "order": 1011, "uniqueGeometry": true },
       "uvCenterY": 0.47
     },
     "car": {

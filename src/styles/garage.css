@@ -123,3 +123,4 @@ html.pd-in-garage .tc { visibility: hidden !important; }   /* the street HUD and
 .vz-fade.on { opacity: 1; }
 .vz-fade b { font: 400 clamp(34px, 9vh, 70px)/1 'Racing Sans One','Barlow Condensed',Impact,sans-serif; letter-spacing: .3em; color: #f5a9c9; opacity: 0; transition: opacity .3s; }
 .vz-fade.dots b { opacity: .85; }
+.gx-diagnostic-select { width: 100%; padding: 6px; color: var(--pd-cream); background: var(--pd-ui-surface-alt); border: 1px solid var(--pd-ui-border); }

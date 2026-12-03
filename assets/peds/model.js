@@ -199,7 +199,7 @@ function drawHat(c, sp, f, hy, hz) {
 // ---------- the figure ----------
 function pitchDir(p, side, ab) { const r = p * rad; return [side * Math.sin(ab * rad), -Math.cos(r), Math.sin(r)]; }
 
-export function drawCharacter(c, sp, pose) {
+export function drawCharacter(c, sp, pose, riderPose = null) {
   const S = c.S, f = sp.face, run = !!sp.run, bounce = !!sp.bounce;
   const leg = D(sp.leg, 19) * LK, tor = D(sp.tor, 14) * TK, hh = sp.hhU, tw = D(sp.tw, 12), stoop = D(sp.stoop, 0);
   const skin = ci(sp.skin), top = ci(sp.top), B = sp.bottom, isRobe = B.type === 'robe', isSkirt = B.type === 'skirt', isShorts = B.type === 'shorts';
@@ -221,7 +221,11 @@ export function drawCharacter(c, sp, pose) {
     kne[i] = [side * (hx + spl * 0.5), ky, kz]; ank[i] = [side * (hx + spl), ay, az];
   }
   const reach = Math.min(ank[0][1], ank[1][1]);
-  const bob = (pose === 2 || pose === 4) && !sp.chair ? (run ? 0.9 : 0.35) : 0, hipY = 2.1 - reach + bob + (sp.chair ? 2.4 : 0);   // the lowest ankle stands on the ground
+  const bob = (pose === 2 || pose === 4) && !sp.chair ? (run ? 0.9 : 0.35) : 0, hipY = riderPose ? riderPose.hipY : 2.1 - reach + bob + (sp.chair ? 2.4 : 0);   // the lowest ankle stands on the ground
+  if (riderPose) for (let i = 0; i < 2; i++) {
+    kne[i] = riderPose.legs[i].joint.map((value, axis) => value - (axis === 1 ? hipY : 0));
+    ank[i] = riderPose.legs[i].end.map((value, axis) => value - (axis === 1 ? hipY : 0));
+  }
   const shY = hipY + tor - 1, zl = y => stoop * 0.5 * Math.max(0, (y - hipY) / tor) * 3.2 + (run ? 0.35 * Math.max(0, y - hipY) / 3 : 0);   // forward lean
 
   // ----- legs
@@ -314,8 +318,10 @@ export function drawCharacter(c, sp, pose) {
   const hands = [];
   for (const side of [-1, 1]) {
     const [p1, elb] = armPose(side), ab = 9, s0 = [side * aw, sY, zl(sY) + (c.dir === 2 ? 0 : 0)];
-    const d1 = pitchDir(p1, side, ab), el = [s0[0] + d1[0] * Lu, s0[1] + d1[1] * Lu, s0[2] + d1[2] * Lu];
-    const d2 = pitchDir(p1 + elb, side, ab * 0.5), wr = [el[0] + d2[0] * Lf, el[1] + d2[1] * Lf, el[2] + d2[2] * Lf];
+    const d1 = pitchDir(p1, side, ab), solved = riderPose?.arms[side > 0 ? 0 : 1];
+    const el = solved ? solved.joint : [s0[0] + d1[0] * Lu, s0[1] + d1[1] * Lu, s0[2] + d1[2] * Lu];
+    const d2 = solved ? solved.end.map((value, i) => (value - el[i]) / Lf) : pitchDir(p1 + elb, side, ab * 0.5);
+    const wr = solved ? solved.end : [el[0] + d2[0] * Lf, el[1] + d2[1] * Lf, el[2] + d2[2] * Lf];
     const sc = ci(sp.sleeveCol || sp.top);
     const tattoo = sp.tattoo ? ci(sp.tattoo) : -1, braceletC = sp.bracelet;
     const armPart = side > 0 ? 30 : 32;

@@ -29,7 +29,10 @@ assert.equal(mesh.count, 1); assert.equal(frame.getX(0), 2, 'Camera behind uses 
 batch.update([riders[0]], { x: 30, z: 20 });
 assert.equal(frame.getX(0), 1, 'Side view uses the side cell');
 batch.update([{ modelId: 'city-bike', x: 0, y: 0, z: 0, heading: 0 }], { x: 0, z: 1 });
-assert.equal(mesh.count, 0, 'Bicycles are excluded until pedal-synchronized rider art exists');
+assert.equal(mesh.count, 1, 'Bicycles use the shared rider batch');
+const bikeMatrix = new THREE.Matrix4(); mesh.getMatrixAt(0, bikeMatrix);
+const bikeOrigin = new THREE.Vector3().setFromMatrixPosition(bikeMatrix), bikeSeat = getTwoWheelModel('city-bike').riderAnchors.seat;
+assert.ok(bikeOrigin.distanceTo(new THREE.Vector3(...bikeSeat)) < 1e-5, 'Bicycle rider remains anchored to the seat while the bike is pedaling');
 const shader = { vertexShader: '#include <common>\n#include <uv_vertex>' };
 mesh.material.onBeforeCompile(shader);
 assert.match(shader.vertexShader, /riderFrame/); assert.match(shader.vertexShader, /vMapUv\.x/);

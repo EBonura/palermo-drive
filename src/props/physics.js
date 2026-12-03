@@ -1,6 +1,9 @@
 import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from '../vehicles/vehicle-contact.js';
+import { resolveCircleObb2D, createCollisionScratch } from '../physics/collision-foundation.js';
 import { sfx } from '../sfx.js';
 import debrisProfiles from '../../assets/props/debris-profiles.json' with { type: 'json' };
+
+const _obbScratch = createCollisionScratch();
 
 // Parked cars retain their moved or taken state when the source tile is streamed out.
 export const PARKED_MOVED = new Map();
@@ -12,9 +15,11 @@ const twoWheelKey = c => `${Math.round(c.x0 * 10)},${Math.round(c.z0 * 10)}`;
 //   near(x, z, r, out)  fills `out` (the caller's own scratch array) with the parked cars (standing, not flying) in the grid cells within r and returns how many: car.x, car.z, car.rot (nose direction), car.sp.L / W / m / c
 //   bump(car, nx, nz, pen, rel, vx, vz, mv, quiet)  a vehicle of mass mv overlaps `car` by pen, (nx, nz) pointing from the parked car to the vehicle, closing at rel m/s
 //     with velocity (vx, vz): 0 nothing, 1 the car was pushed (share of the overlap by mass), 2 it was launched (quiet: raises no police chaos)
-export const parked = { near() { return 0; }, bump() { return 0; }, take() { return false; }, nearbyScooters() { return 0; }, showScooter() {}, takeScooter() { return false; } };
+const parkedDefaults = { near() { return 0; }, bump() { return 0; }, take() { return false; }, nearbyScooters() { return 0; }, showScooter() {}, takeScooter() { return false; } };
+export const parked = { ...parkedDefaults };
 
-export const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes a heap number per call; this runs thousands of times per frame
+import { clamp, wrapPi, hyp2 } from '../math.js';
+export { hyp2 };
 
 // which recording a metal thing makes when the lapa hits it (src/sfx.js: one for each kind of metal). A metal thing not listed here sounds like a sign, the lightest and most general of the four.
 const METAL = {
@@ -23,13 +28,11 @@ const METAL = {
   lamp_pole: 'metal-pole', candelabra: 'metal-pole', utility_pole: 'metal-pole', signal: 'metal-pole', signal_arm: 'metal-pole', bollard: 'metal-pole', fontanella: 'metal-pole',
 };
 
-export function makePhysics(env, { THREE, models, specs, scaledModels, playSound = sfx, math: Math = globalThis.Math }) {
+export function makePhysics(env, { THREE, models, specs, scaledModels, obbs = null, playSound = sfx, math: Math = globalThis.Math }) {
   const { inB, gy, scene } = env;
   let nColl = 0;
   const PR = 0.74, PAX = 0.72, I_YAW = 1.7, E = 0.25, G = 9.8;
   const up = new THREE.Vector3(0, 1, 0), mA = new THREE.Matrix4(), mB = new THREE.Matrix4(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), vA = new THREE.Vector3(), vB = new THREE.Vector3(), sA = new THREE.Vector3();
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const wrapPi = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
   const cellIJ = (i, j) => (i + 4096) * 8192 + (j + 4096);   // whole city: x within +-6.7 km, z within -12 .. +5.6 km
   const cellK = (x, z) => cellIJ(Math.floor(x / 8), Math.floor(z / 8));
   const grid = new Map();
@@ -492,15 +495,33 @@ export function makePhysics(env, { THREE, models, specs, scaledModels, playSound
         for (let q = lst.length - 1; q >= 0; q--) {
           const c = lst[q]; if (!c || c.dead || c.st === 'down' || c.st === 'fall' || c.st === 'fly' || c.st === 'pfly' || c.st === 'gone') continue;
           const cr = Math.cos(c.rot), sr = Math.sin(c.rot), ss = c.s;
-          for (const [ox, oz, r0] of c.circ) {
-            const r = scaledModels.has(c.model) ? r0 * ss : r0;
-            const wx = c.x + (ox * cr + oz * sr) * (c.st === 'rest' ? 0 : 1), wz = c.z + (-ox * sr + oz * cr) * (c.st === 'rest' ? 0 : 1);
-            let nx = px - wx, nz = pz - wz, d = hyp2(nx, nz); const rs = PR + r;
-            if (d >= rs) continue;
-            if (d < 1e-4) { nx = sn; nz = cs; d = 1e-4; } else { nx /= d; nz /= d; }
-            const arm = a * (cs * nx - sn * nz);
-            hit(pc, c, nx, nz, rs - d, arm);
-            break;
+          const obbList = c.st === 0 ? (obbs?.[c.model] || (c.sp?.kind === 'park' && c.sp.L && c.sp.W ? [{ ox: 0, oz: 0, W: c.sp.W, L: c.sp.L }] : null)) : null;
+          if (obbList) {
+            const propScale = (c.sp?.kind === 'park' || scaledModels.has(c.model)) ? ss : 1;
+            let hitProp = false;
+            for (let oi = 0; oi < obbList.length; oi++) {
+              const ob = obbList[oi];
+              const wx = c.x + (ob.ox * cr + ob.oz * sr) * propScale;
+              const wz = c.z + (-ob.ox * sr + ob.oz * cr) * propScale;
+              if (!resolveCircleObb2D(px, pz, PR, wx, wz, c.rot, ob.L * propScale, ob.W * propScale, _obbScratch)) continue;
+              const nx = _obbScratch.nx, nz = _obbScratch.nz, pen = _obbScratch.pen;
+              const arm = a * (cs * nx - sn * nz);
+              hit(pc, c, nx, nz, pen, arm);
+              hitProp = true;
+              break;
+            }
+            if (hitProp) continue;
+          } else {
+            for (const [ox, oz, r0] of c.circ) {
+              const r = scaledModels.has(c.model) ? r0 * ss : r0;
+              const wx = c.x + (ox * cr + oz * sr) * (c.st === 'rest' ? 0 : 1), wz = c.z + (-ox * sr + oz * cr) * (c.st === 'rest' ? 0 : 1);
+              let nx = px - wx, nz = pz - wz, d = hyp2(nx, nz); const rs = PR + r;
+              if (d >= rs) continue;
+              if (d < 1e-4) { nx = sn; nz = cs; d = 1e-4; } else { nx /= d; nz /= d; }
+              const arm = a * (cs * nx - sn * nz);
+              hit(pc, c, nx, nz, rs - d, arm);
+              break;
+            }
           }
         }
       }
@@ -614,6 +635,16 @@ export function makePhysics(env, { THREE, models, specs, scaledModels, playSound
           continue;
         }
         const cr = Math.cos(c.rot), sr = Math.sin(c.rot);
+        const propObbList = c.st === 0 ? obbs?.[c.model] : null;
+        if (propObbList) {
+          const propScale = scaledModels.has(c.model) ? c.s : 1;
+          for (let oi = 0; oi < propObbList.length; oi++) {
+            const ob = propObbList[oi];
+            const wx = c.x + (ob.ox * cr + ob.oz * sr) * propScale, wz = c.z + (-ob.ox * sr + ob.oz * cr) * propScale;
+            if (footBox(p, wx, wz, c.rot, ob.L * propScale, ob.W * propScale, radius, query)) { hit = true; if (query) return true; }
+          }
+          continue;
+        }
         for (const [ox, oz, r0] of c.circ) {
           const scale = c.st === 'rest' ? 0 : 1, wx = c.x + (ox * cr + oz * sr) * scale, wz = c.z + (-ox * sr + oz * cr) * scale;
           const dx = p.x - wx, dz = p.z - wz, d = Math.hypot(dx, dz), r = radius + r0 * (scaledModels.has(c.model) ? c.s : 1);
@@ -644,9 +675,32 @@ export function makePhysics(env, { THREE, models, specs, scaledModels, playSound
           continue;
         }
         const cr = Math.cos(c.rot), sr = Math.sin(c.rot), k = c.st === 'rest' ? 0 : 1;
+        const propObbList = c.st === 0 ? obbs?.[c.model] : null;
+        if (propObbList) {
+          const propScale = scaledModels.has(c.model) ? c.s : 1;
+          for (let oi = 0; oi < propObbList.length; oi++) {
+            const ob = propObbList[oi];
+            emit('box', c.x + (ob.ox * cr + ob.oz * sr) * propScale, c.z + (-ob.ox * sr + ob.oz * cr) * propScale, c.rot, ob.L * propScale, ob.W * propScale, c);
+          }
+          continue;
+        }
         for (const [ox, oz, r0] of c.circ) emit('circle', c.x + (ox * cr + oz * sr) * k, c.z + (-ox * sr + oz * cr) * k, 0, scaledModels.has(c.model) ? r0 * c.s : r0, 0, c);
       }
     }
   }
-  return { collidePlayer, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel };
+  const parkedBindings = { ...parked };
+  let disposed = false;
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    for (const pool of [leafPool, ...Object.values(DEB).map(item => item.im)]) {
+      pool.removeFromParent();
+      pool.dispose();
+      pool.geometry.dispose();
+      pool.material.dispose();
+    }
+    grid.clear(); pgrid.clear(); dirty.clear(); broken.clear(); dyn.length = 0;
+    for (const key of Object.keys(parkedDefaults)) if (parked[key] === parkedBindings[key]) parked[key] = parkedDefaults[key];
+  }
+  return { collidePlayer, collideFoot, debugFootNear, flush, stats, add, remove, dispose, count: () => nColl, grid, occlude, throwPiece, lump, nearModel };
 }

@@ -7,7 +7,8 @@ import { weightedChoice } from './rng.js';
 // alpha-tested mesh (balcony railings).
 import { sliceOver } from './slice.js';
 import * as THREE from 'three';
-import { D, HAS_NEAR, groundY, proj, boundedRing, pairs, signedArea, rng, inPoly } from './core.js';
+import { D, groundY, boundedRing, pairs, signedArea, rng, inPoly } from './core.js';
+import { clamp, distanceToSegment } from './math.js';
 import { NIGHT } from './daynight.js'; // [day/night] shared uniform: share of lit windows (0 by day)
 import { ZONES, zoneAt, floorsAt, applyDistrictHeights } from './districts.js';
 import PUB_ROUTES from '../assets/missions/pub-routes.json' with { type: 'json' };
@@ -18,6 +19,7 @@ import { assetDefinition } from './engine/assets/compiled-street.js';
 import { BUILDING_PROFILE_ID, prepareBuildingProfile } from './building-profile.js';
 import { BUILDING_PROFILES, resolveBuildingProfile } from './building-engine.js';
 import { buildingRoof } from './architecture/building-roofs.js';
+import { isKtx2Enabled, getKtx2Mode, acquireBakedKtx2Texture, leaseBakedKtx2Texture } from './baking/baking-runtime.js';
 export const buildingProfiles = BUILDING_PROFILES;
 export { BUILDING_PROFILES, resolveBuildingProfile };
 import BALCONY_PROFILES from '../assets/buildings/balcony-profiles.json' with { type: 'json' };
@@ -25,6 +27,28 @@ const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' han
 
 const RC = new THREE.Color();   // the orthophoto color used to tint the roof texture
 const GRPV = Array.from({ length: 32 }, () => new THREE.Vector2(0, 1));
+// The atlas and its materials are shared for the lifetime of the app.
+let sharedAtlasLease = null;
+let buildingUsers = 0;
+const atlasRestoreHandlers = new Set();
+let atlasGeneration = 0;
+function onAtlasRestore(handler) {
+  const canvas = document.getElementById('view');
+  if (!canvas) return;
+  canvas.addEventListener('webglcontextrestored', handler);
+  atlasRestoreHandlers.add([canvas, handler]);
+}
+export function disposeBuildingAtlas() {
+  if (buildingUsers) return false;
+  atlasGeneration++;
+  for (const [canvas, handler] of atlasRestoreHandlers) canvas.removeEventListener('webglcontextrestored', handler);
+  atlasRestoreHandlers.clear();
+  if (!SHARED) return false;
+  SHARED.matMain.dispose(); SHARED.matRail.dispose();
+  if (sharedAtlasLease) sharedAtlasLease.release(); else SHARED.atlas.dispose();
+  sharedAtlasLease = null; SHARED = null; sharing = null;
+  return true;
+}
 GROUP_SPAN.forEach((s, i) => GRPV[i].set(s[0], s[1]));   // uGrp[index] = (first layer, count)
 // Build the 2D-array texture once (a generator that yields per layer, so the world streamer can warm it up in slices).
 // Its pixels (61 MB of JavaScript memory, 20 more for the mipmaps) are dropped once they are on the GPU; a lost GL context takes them with it (phones can do this in the background), so they are drawn again on restore. The layers are seeded: the same pixels come back.
@@ -68,6 +92,45 @@ function* paintAtlasInPool(data, mips) {
   return true;
 }
 function* buildAtlasIter() {
+  if (isKtx2Enabled() && !/[?&]atlas=1/.test(location.search)) {
+    const ktxOpts = {
+      colorSpace: THREE.SRGBColorSpace,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      anisotropy: 8,
+    };
+    const file = `ktx2/buildings_atlas_239.${getKtx2Mode('buildings')}.ktx2`;
+    // Prefetch the wall array alongside buildings so both share the lazy Basis worker pool without waiting sequentially.
+    acquireBakedKtx2Texture('./baking', `ktx2/wall_array_13.${getKtx2Mode('walls')}.ktx2`, {
+      ...ktxOpts,
+      anisotropy: 4,
+    });
+    let ktxTex = null;
+    yield acquireBakedKtx2Texture('./baking', file, ktxOpts).then((t) => { ktxTex = t; });
+    if (!ktxTex) return null;
+    const lease = ktxTex && leaseBakedKtx2Texture(ktxTex);
+    if (lease) {
+      sharedAtlasLease = lease;
+      const generation = atlasGeneration;
+      onAtlasRestore(() => {
+        acquireBakedKtx2Texture('./baking', file, { ...ktxOpts, forceReload: true }).then((fresh) => {
+          if (fresh) {
+            if (generation !== atlasGeneration || SHARED?.atlas !== ktxTex) { fresh.dispose(); return; }
+            ktxTex.mipmaps = fresh.mipmaps;
+            ktxTex.format = fresh.format;
+            ktxTex.type = fresh.type;
+            if (ktxTex.source) ktxTex.source.dataReady = true;
+            ktxTex.needsUpdate = true;
+            fresh.mipmaps = [];
+            fresh.dispose();
+          }
+        });
+      });
+      return ktxTex;
+    }
+  }
   const data = new Uint8Array(T * T * 4 * LAYERS.length); let mips = newMips(LAYERS.length);
   let pooled = workPool.usesWorkers() && !/[?&]atlas=1/.test(location.search);
   if (pooled) yield workPool.workersDrawLikePage().then(v => { pooled = v; }, () => { pooled = false; });
@@ -86,7 +149,8 @@ function* buildAtlasIter() {
     }
     tex.image.data = null; mips = null;
   };
-  document.getElementById('view')?.addEventListener('webglcontextrestored', () => { const d = new Uint8Array(T * T * 4 * LAYERS.length), m = newMips(LAYERS.length); for (const _ of paintAtlas(d, m)); tex.image.data = d; mips = m; tex.needsUpdate = true; });
+  const generation = atlasGeneration;
+  onAtlasRestore(() => { if (generation !== atlasGeneration) return; const d = new Uint8Array(T * T * 4 * LAYERS.length), m = newMips(LAYERS.length); for (const _ of paintAtlas(d, m)); tex.image.data = d; mips = m; tex.needsUpdate = true; });
   return tex;
 }
 
@@ -136,7 +200,11 @@ function* sharedIter() {
   }
   return SHARED;
 }
-export function* warmBuildings() { yield* sharedIter(); } // world.js: build the facade atlas ahead of the first tile
+export function* warmBuildings() {
+  buildingUsers++;
+  try { yield* sharedIter(); }
+  finally { buildingUsers = Math.max(0, buildingUsers - 1); }
+} // world.js: build the facade atlas ahead of the first tile
 
 // =====================================================================================
 // Geometry buffers
@@ -219,13 +287,6 @@ const TPAL = new Map();   // the plaster palette of a town zone as colours, for 
 // =====================================================================================
 // Spatial lookups
 // =====================================================================================
-function segmentDistance(x, z, ax, az, bx, bz) {
-  const dx = bx - ax, dz = bz - az, length2 = dx * dx + dz * dz;
-  const along = length2 > 0 ? ((x - ax) * dx + (z - az) * dz) / length2 : 0;
-  const t = along < 0 ? 0 : along > 1 ? 1 : along;
-  return Math.hypot(x - ax - dx * t, z - az - dz * t);
-}
-
 function* buildLookupsIter(data = D) {
   const BC = 30, bgrid = new Map(), binfo = [];
   for (let i = 0; i < data.buildings.length; i++) {
@@ -260,7 +321,7 @@ function* buildLookupsIter(data = D) {
     const l = rgrid.get(Math.floor(x / RC) * 100003 + Math.floor(z / RC)); let best = 1e9, br = null;
     if (!l) return { d: best, r: br };
     for (const s of l) {
-      const d = segmentDistance(x, z, s.x1, s.z1, s.x2, s.z2) - s.hw;
+      const d = distanceToSegment(x, z, s.x1, s.z1, s.x2, s.z2) - s.hw;
       if (d < best) { best = d; br = s.r; }
     }
     return { d: best, r: br };
@@ -316,7 +377,7 @@ function chooseStyle(b, H, area, zone, r, o = {}) {
   if (Z.elig) {
     const f = o.fl || Math.max(1, Math.round((H - 1.7) / (Z.fh || 3.2)));
     const ks = [], ws = []; let tot = 0;
-    const pe = PWH[zone] === undefined ? 0 : Math.min(1, Math.max(0, (H - PWH[zone] + 2) / 5)), mid = Z.mid ? Math.min(1, Math.max(0, (f - 2) / 2)) : 0;   // era ramp of old-prior zones; apartments from 3 to 4 storeys up in the modern belts
+    const pe = PWH[zone] === undefined ? 0 : clamp((H - PWH[zone] + 2) / 5, 0, 1), mid = Z.mid ? clamp((f - 2) / 2, 0, 1) : 0;   // era ramp of old-prior zones; apartments from 3 to 4 storeys up in the modern belts
     for (const k of STYLE_KEYS) {
       let w0 = ZW[k] || 0;
       if (PWH[zone] !== undefined) { if (OLDSTY.has(k)) w0 *= 1 - 0.9 * pe; else if (PWB[k] !== undefined) w0 = (k === 'pal' ? w0 : w0 * pe) + PWB[k] * pe; }
@@ -330,7 +391,7 @@ function chooseStyle(b, H, area, zone, r, o = {}) {
   let w = H >= 17 && zone !== 'corso' ? { ...ZW, pw: ZW.pw + .1, res: Math.max(0.05, ZW.res - .1) } : ZW;
   const u = r();
   if (OLDZ.has(zone)) w = { ...w, pw: w.pw * 0.5 };   // the old town is mostly 19th c. palazzi; the 1950s blocks are the exception
-  const pe = PWH[zone] === undefined ? 0 : Math.min(1, Math.max(0, (H - PWH[zone] + 2) / 5));
+  const pe = PWH[zone] === undefined ? 0 : clamp((H - PWH[zone] + 2) / 5, 0, 1);
   if (pe && area > 100 && o.u2 < pe) return u < .6 ? 'pw' : u < .88 ? 'blk' : 'pal';   // old-prior zone, tall enough: a post-war block
   let t = u * (w.bar + w.n19 + w.res + w.pw);
   for (const k of ['bar', 'n19', 'res', 'pw']) { t -= w[k]; if (t <= 0) { if (k !== 'pw' || !PWH[zone]) return k; const v = o.u2 * (w.bar + w.n19 + w.res); return v < w.bar ? 'bar' : v < w.bar + w.n19 ? 'n19' : 'res'; } }   // where a block would be drawn but the height says old: one of the old kinds
@@ -353,6 +414,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
   const tile = data !== D, scene = tile ? null : ctx.scene;
   if (scene) scene.add(group);
   const { matMain, matRail } = yield* sharedIter();
+  let released = false;
+  const release = () => { if (released) return; released = true; buildingUsers = Math.max(0, buildingUsers - 1); };
+  buildingUsers++;
+  group.userData.releaseBuildingAtlas = release;
   if (tile) applyDistrictHeights(data); // district-typical storeys where the baked height is only the generic estimate (idempotent; world.js may call it on tile load)
   const { inBuilding, roadNear, dupIds } = yield* buildLookupsIter(data);
   const white = new THREE.Color(1, 1, 1);
@@ -393,7 +458,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
       let m = 1e9;
       for (const ring of rings) for (let i = 0; i < ring.length; i++) {
         const a = ring[i], b = ring[(i + 1) % ring.length];
-        m = Math.min(m, segmentDistance(x, z, a[0], a[1], b[0], b[1]));
+        m = Math.min(m, distanceToSegment(x, z, a[0], a[1], b[0], b[1]));
       }
       return m;
     };
@@ -820,7 +885,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group()) {
     } else {
       const { ax, az, ua, ub, vm } = ridge, lay = B.pitchLay ?? (B.greyRoof ? ROOF_SURFACES.greyTiles : ROOF_SURFACES.tiles), k = B.roofK;
       const scale = ROOF_SURFACES.pitchUvScale;
-      const RP = p => { const u = p[0] * ax + p[1] * az, uc = Math.min(ub, Math.max(ua, u)); return [uc * ax - vm * az, uc * az + vm * ax, uc]; };
+      const RP = p => { const u = p[0] * ax + p[1] * az, uc = clamp(u, ua, ub); return [uc * ax - vm * az, uc * az + vm * ax, uc]; };
       const Eave = p => { const u = p[0] * ax + p[1] * az, v = -p[0] * az + p[1] * ax; return [p[0], yTop, p[1], u / scale, Math.abs(v - vm) * 1.15 / scale, k]; };   // the texture is laid on the plan (along the ridge, across it), so a hip end is not stretched into streaks
       const Rid = q => [q[0], roofY, q[1], q[2] / scale, 0, k];
       const N = outerPts.length;

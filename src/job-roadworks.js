@@ -41,7 +41,7 @@
 //
 // Test link: ?works=1 puts a site about 150 m ahead a few seconds into the drive. ?debug gives window.__works (the sites, the search state, the pool).
 // Words: the signs, as [italian, english] pairs, are plain Italian on purpose: they are road signs, and the real ones are in Italian (the owner passed them so on 22 Nov 2026).
-import { clamp } from './math.js';
+import { distanceToSegment } from './math.js';
 import * as THREE from 'three';
 import { rng, randomBetween } from './rng.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
@@ -322,11 +322,10 @@ export default function setup(X) {
     if (o.edge) closeEdges(site, o.edge);
     write(site);
     // a running job whose route passes the works asks for a way round
-    if (guide.has()) { const p = guide.route(); let hit = false; for (let i = 0; i + 3 < p.length && !hit; i += 2) hit = segDist(site.cx, site.cz, p[i], p[i + 1], p[i + 2], p[i + 3]) < 14; if (hit) guide.replan('works'); }
+    if (guide.has()) { const p = guide.route(); let hit = false; for (let i = 0; i + 3 < p.length && !hit; i += 2) hit = distanceToSegment(site.cx, site.cz, p[i], p[i + 1], p[i + 2], p[i + 3]) < 14; if (hit) guide.replan('works'); }
     return site;
   }
   const wx2 = (s, a, v) => s.cx + s.ax * a + s.vx * v, wz2 = (s, a, v) => s.cz + s.az * a + s.vz * v;
-  function segDist(px, pz, x0, z0, x1, z1) { const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz, t = l2 ? clamp(((px - x0) * dx + (pz - z0) * dz) / l2, 0, 1) : 0; return Math.hypot(px - x0 - dx * t, pz - z0 - dz * t); }
   function closeSite(site) {
     if (site.gone) return; site.gone = true;
     for (const w of site.walls) removeWall(w); site.walls.length = 0;
@@ -362,7 +361,7 @@ export default function setup(X) {
     }
     return false;
   }
-  const tracksNear = (x, z, r) => { for (const k in TRACKS) { const p = TRACKS[k].pts; for (let i = 0; i + 3 < p.length; i += 2) if (segDist(x, z, p[i], p[i + 1], p[i + 2], p[i + 3]) < r) return true; } return false; };
+  const tracksNear = (x, z, r) => { for (const k in TRACKS) { const p = TRACKS[k].pts; for (let i = 0; i + 3 < p.length; i += 2) if (distanceToSegment(x, z, p[i], p[i + 1], p[i + 2], p[i + 3]) < r) return true; } return false; };
   function placesNear(x, z) {
     for (const s of X.slots || []) if (Math.hypot(s.x - x, s.z - z) < SLOT_D) return true;
     for (const v of X.vendors || []) if (Math.hypot(v.x - x, v.z - z) < SLOT_D) return true;

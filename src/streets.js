@@ -2,6 +2,7 @@
 // Moved out of main.js so the centro map (D.streets) and the streamed world tiles (src/world.js) build the same way.
 // The world streamer advances streetsIter over several frames.
 import * as THREE from 'three';
+import { smoothstep } from './math.js';
 import { groundY, FBuf, weld, pairs, canvasTex, rnd, rng, signedArea, speckle, rasterMaskIter, hooks } from './core.js';
 import { sliceOver } from './slice.js';
 import { gardenDraw, gardenPatch, GARDEN_REGION as GR } from './gardens.js';
@@ -144,7 +145,7 @@ export const TEX = {
 // polygon: YARD_WIDTH.paving), few walls stand within 45 m of it (opts.density: a wide pavement in front of a row of buildings is a pavement), and it is not a kerbed island between two carriageways (kerbs all round it
 // and under ISLAND_WIDTH wide: the median of Viale Regione Siciliana, su09). Mondello (the garden region, src/gardens.js) is left alone: its piazza and promenade are real. The terrain does the same with its own inferred paving (src/world.js).
 export const { fadeStart: HIST_R0, fadeEnd: HIST_R1, slabRadius: OLD_R } = yard.historic;
-export const histW = (x, z) => { const t = Math.min(1, Math.max(0, (Math.hypot(x, z) - HIST_R0) / (HIST_R1 - HIST_R0))); return 1 - t * t * (3 - 2 * t); };
+export const histW = (x, z) => 1 - smoothstep(HIST_R0, HIST_R1, Math.hypot(x, z));
 const { width: YARD_WIDTH, islandWidth: ISLAND_WIDTH, sparseWallDensity: SPARSE, portBounds: PORT } = yard;
 
 const CHUNK_M = 62.5;
@@ -324,19 +325,57 @@ export function* streetsIter(streets, group, opts = {}) {
     yield; GROUND = g0; FINE = f0;
   }
   TINT = null; FINE = false;
-  // Curbs: the road is on the left of each line. Vertical face plus a stone top strip.
+  // Curbs: the road is on the left of each line. Vertical face plus mitered stone top strip draped on ground.
   if (opts.curbs !== false && streets.curbs && streets.curbs.length) {
     const curb = new FBuf(), stone = new THREE.Color(curbProfile.color), TOP = curbProfile.topWidth;
+    const TOP_Y = CURB + curbProfile.topClearance;
     for (const flat of streets.curbs) {
-      const p = pairs(flat);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+      const raw = pairs(flat);
+      if (raw.length < 2) continue;
+      // Subdivide long curb runs on undulating ground so curbs never hover or slice terrain
+      const p = [raw[0]];
+      for (let i = 0; i < raw.length - 1; i++) {
+        const a = raw[i], b = raw[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (len > DRAPE_MAX) {
+          const ga = GROUND(a[0], a[1]), gb = GROUND(b[0], b[1]), midX = (a[0] + b[0]) * 0.5, midZ = (a[1] + b[1]) * 0.5;
+          if (len > SPLIT_ANYWAY || Math.abs(GROUND(midX, midZ) - (ga + gb) * 0.5) > FLAT_TOL) {
+            const steps = Math.min(16, Math.ceil(len / DRAPE_MAX));
+            for (let s = 1; s < steps; s++) {
+              const t = s / steps;
+              p.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+            }
+          }
+        }
+        p.push(b);
+      }
+      const m = p.length;
+      const closed = Math.hypot(p[0][0] - p[m - 1][0], p[0][1] - p[m - 1][1]) < 0.05;
+      const segNorm = [];
+      for (let i = 0; i < m - 1; i++) {
+        const dx = p[i + 1][0] - p[i][0], dz = p[i + 1][1] - p[i][1], len = Math.hypot(dx, dz);
+        segNorm.push(len >= 0.01 ? [-dz / len, dx / len, len] : [0, 0, 0]);
+      }
+      const miter = [];
+      for (let i = 0; i < m; i++) {
+        const prev = i > 0 ? segNorm[i - 1] : (closed ? segNorm[m - 2] : null);
+        const next = i < m - 1 ? segNorm[i] : (closed ? segNorm[0] : null);
+        const n0 = prev && prev[2] > 0 ? prev : next;
+        const n1 = next && next[2] > 0 ? next : prev;
+        if (!n0 || !n1 || !n0[2]) { miter.push([0, 0]); continue; }
+        let mx = n0[0] + n1[0], mz = n0[1] + n1[1], ml = Math.hypot(mx, mz);
+        if (ml < 1e-4) { miter.push([n0[0] * TOP, n0[1] * TOP]); continue; }
+        mx /= ml; mz /= ml;
+        const scale = TOP / Math.max(0.55, mx * n1[0] + mz * n1[1]);
+        miter.push([mx * scale, mz * scale]);
+      }
+      for (let i = 0; i < m - 1; i++) {
+        const [nx, nz, len] = segNorm[i];
         if (len < 0.01) continue;
-        const nx = -dz / len, nz = dx / len; // towards the road
+        const a = p[i], b = p[i + 1], [amx, amz] = miter[i], [bmx, bmz] = miter[i + 1];
         const ga = GROUND(a[0], a[1]), gb = GROUND(b[0], b[1]);
-        const A0 = [a[0], ga, a[1]], B0 = [b[0], gb, b[1]], A1 = [a[0], ga + CURB + curbProfile.topClearance, a[1]], B1 = [b[0], gb + CURB + curbProfile.topClearance, b[1]];
+        const A0 = [a[0], ga, a[1]], B0 = [b[0], gb, b[1]], A1 = [a[0], ga + TOP_Y, a[1]], B1 = [b[0], gb + TOP_Y, b[1]];
         for (const q of [A0, B0, A1, B0, B1, A1]) curb.v(q[0], q[1], q[2], nx, 0, nz, stone, 0, 0, 0.8);
-        const Ai = [a[0] - nx * TOP, ga + CURB + curbProfile.topClearance, a[1] - nz * TOP], Bi = [b[0] - nx * TOP, gb + CURB + curbProfile.topClearance, b[1] - nz * TOP];
+        const Ai = [a[0] - amx, ga + TOP_Y, a[1] - amz], Bi = [b[0] - bmx, gb + TOP_Y, b[1] - bmz];
         for (const q of [A1, B1, Ai, B1, Bi, Ai]) curb.v(q[0], q[1], q[2], 0, 1, 0, stone);
       }
       if (sliceOver()) { yield; GROUND = g0; }

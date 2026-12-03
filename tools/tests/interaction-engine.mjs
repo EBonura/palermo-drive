@@ -233,7 +233,7 @@ for (const token of [
   'createInteractionEngine',
   'getNearestPartPrompt',
   'interactNearestPart',
-  'KeyO',
+  "input.on('vehiclePart'",
   'Apri portiera',
   'Chiudi portiera',
   'Apri cofano',
@@ -243,5 +243,7 @@ for (const token of [
 ]) {
   assert.ok(mainSource.includes(token), `main.js must include ${token}`);
 }
+const inputProfiles = JSON.parse(readFileSync(fileURLToPath(new URL('../../assets/input/input-profiles.json', import.meta.url)), 'utf8'));
+assert.ok(inputProfiles.actions.vehiclePart.keys.includes('KeyO'), 'vehiclePart must retain the KeyO binding');
 
 console.log('Interaction engine tests passed: definitions, registration, priority, state guards, dispatch re-validation, independent vehicle parts, main.js wiring, dispose.');

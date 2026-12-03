@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { canvasTex } from './vehicle-art.js';
 import { rng } from '../rng.js';
-import { clamp, smoothstep as smooth } from '../math.js';
+import { smoothstep as smooth } from '../math.js';
 import { Bake, surface, disposeTree, blot, soft } from './garage-kit.js';
 import { createFriends } from './garage-friends.js';
 import { entries } from '../engine/assets/compiled-garage.js';

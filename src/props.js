@@ -1,4 +1,5 @@
 import { weightedChoice } from './rng.js';
+import { frameBudget } from './slice.js';
 import { createMeshBuilder, hash3 } from './geometry/mesh-builder.js';
 import { createBuildingCoverage } from './streets.js';
 import placement from '../assets/props/placement.json' with { type: 'json' };
@@ -7,8 +8,10 @@ import placement from '../assets/props/placement.json' with { type: 'json' };
 // Owned by the props work. Everything is vertex-coloured low-poly in shared InstancedMeshes,
 // bucketed into 250 m cells so frustum culling still works.
 import * as THREE from 'three';
+import { isBakingEnabled, prefetchRuntimeAssets, leaseBakedGeometry } from './baking/baking-runtime.js';
 import { hyp2, makePhysics, PARKED_MOVED, PARKED_TAKEN } from './props/physics.js';
 import { buildPropBatches, disposePropBatches } from './props/tile-batches.js';
+import { SegmentGrid2D, PointGrid2D, forEachSeg, forEachWallEdge, makeSurfaceElevation, buildBuildingIndexIter } from './props/spatial-context.js';
 import { createFurnitureCatalog, createFurnitureMaterial } from './props/street-furniture.js';
 import { entries as assetEntries } from './engine/assets/compiled-street.js';
 import { groundY, boundedRing, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas, SegmentBuckets } from './core.js';
@@ -30,12 +33,15 @@ import { placed as rampZones } from './ramps.js';   // no parked cars inside the
 import { signalSites, legPoint, signalMaterial, createSignalLamps, STOP_BACK, clock as signalClock, light as signalLight } from './signals.js';   // the traffic signals: where they stand, which road each head faces, the lamp it shows
 import { isFastRoad, isLane, builtAt, fastAt, isJunctionRoad, junctionKey, collectRoadJunctions, junctionPointIndex } from './road-class.js';   // the fast roads (the Viale's carriageways, and its lanes where nothing is built beside them): no parked cars, bins or crossings
 import { crossingHasPaint, paintZebraCrossing, zebraLengthForRoad } from './signage/markings.js';
-import { parkingBayFits, parkingBays, parkingLotBays } from './signage/parking.js';
+import { parkingBayFits, parkingBays, parkingLotBays, projectedBounds } from './signage/parking.js';
 import { reservedCorridors, carIntersectsReservedCorridors } from './signage/reserved-lanes.js';
 
 export { parked } from './props/physics.js';
 
 const { BUS_STOPS } = busData;
+const MARKET_STALL_RE = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraffello|Cassari|Argenteria/;
+const MARKET_RE = new RegExp(`${MARKET_STALL_RE.source}|Capo\\b|Carini|Beati Paoli`);
+const POOR_RE = /Albergheria|Casa Professa|Divisi|Lattarini|Biscottari|Bandiera|Alloro|Cala\b|Sant'Agostino|Schioppettieri|Ponticello|Sant'Anna|Collegio di Maria|Marina/;
 const signageParams = new URLSearchParams(location.search);
 const SIGNAGE_BAYS = signageParams.get('signageBays') !== 'off';
 const SIGNAGE_VERTICAL = signageParams.get('signageVertical') !== 'off';
@@ -59,6 +65,44 @@ const MB = createMeshBuilder(THREE);
 
 // ------------------------------------------------------------------ models
 const MODELS = {}; // name -> { geo, mat: 'std'|'dbl', tint }
+// Tiles from all live props instances share the catalog and its baked geometry.
+const BAKED_MODEL_LEASES = new Map();
+let propsOwners = 0;
+const sceneRenderOwners = new WeakMap();
+
+function addPropsRender(scene, render) {
+  let state = sceneRenderOwners.get(scene);
+  if (!state) {
+    state = { previous: scene.onBeforeRender, renders: [] };
+    state.hook = function (...args) {
+      for (let i = state.renders.length - 1; i >= 0; i--) state.renders[i](...args);
+      state.previous.apply(this, args);
+    };
+    sceneRenderOwners.set(scene, state);
+    scene.onBeforeRender = state.hook;
+  }
+  state.renders.push(render);
+  return () => {
+    const index = state.renders.indexOf(render);
+    if (index >= 0) state.renders.splice(index, 1);
+    if (state.renders.length) return;
+    if (scene.onBeforeRender === state.hook) scene.onBeforeRender = state.previous;
+    sceneRenderOwners.delete(scene);
+  };
+}
+
+function releasePropModels() {
+  for (const entry of Object.values(MODELS)) {
+    if (entry.proceduralGeo) {
+      entry.geo = entry.proceduralGeo;
+      delete entry.proceduralGeo;
+    }
+    delete entry.lod2;
+    delete entry.lod3;
+  }
+  for (const lease of BAKED_MODEL_LEASES.values()) lease.release();
+  BAKED_MODEL_LEASES.clear();
+}
 const furniture = createFurnitureCatalog(assetEntries);
 const parkedColliders = registerParkedVehicles(furniture.registry, buildParkedModels, (model, geo) => {
   MODELS[model] = { geo, mat: 'veh', tint: true };
@@ -67,6 +111,35 @@ furniture.register(MB, C, (key, geo, material) => {
   MODELS[key] = { geo, mat: material.surface ?? (material.detailShading ? 'tree' : material.dbl ? 'dbl' : 'std'), tint: material.tint, base: key.split(':')[0] };
 });
 
+// Non-destructive runtime OBB / compound OBB footprints derived from model bounds for rotated & elongated street props.
+const PROP_OBBS = Object.create(null);
+const OBB_ELIGIBLE_KINDS = new Set(['solid', 'object', 'bin', 'bend']);
+// Shelters preserve walkable interior front space while solidifying back glass + bench cleanly.
+PROP_OBBS.shelter = [
+  { ox: 0, oz: -0.475, W: 2.74, L: 0.08 },
+  { ox: 0, oz: -0.225, W: 1.62, L: 0.36 },
+];
+for (const [key, m] of Object.entries(MODELS)) {
+  if (PROP_OBBS[key]) continue;
+  const sp = furniture.colliders[key];
+  if (!sp || !OBB_ELIGIBLE_KINDS.has(sp.kind)) continue;
+  const geo = m?.geo;
+  if (!geo?.attributes?.position) continue;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  if (!bb) continue;
+  const w = bb.max.x - bb.min.x, l = bb.max.z - bb.min.z;
+  const aspect = Math.max(w, l) / Math.max(0.05, Math.min(w, l));
+  if (aspect >= 1.45 && Math.max(w, l) >= 0.75) {
+    PROP_OBBS[key] = [{
+      ox: (bb.min.x + bb.max.x) * 0.5,
+      oz: (bb.min.z + bb.max.z) * 0.5,
+      W: Math.max(0.12, w),
+      L: Math.max(0.12, l),
+    }];
+  }
+}
+
 const billboardModel = furniture.registry.get('billboard').geometry;
 
 // ------------------------------------------------------------------ materials / instancing
@@ -74,73 +147,46 @@ const billboardModel = furniture.registry.get('billboard').geometry;
 // textures. The instance colour's red channel is the advert (posterCol); uv says the part (poster 0..1, frame -1, lamp lens -2). At night (NIGHT.win, daynight.js) the lamps
 // glow and the poster takes a soft light, stronger at the top under them. No extra draw: one InstancedMesh per props cell, as before.
 const posterCol = k => new THREE.Color((k + 0.5) / 16, 0, 0);
-function posterMaterial() {
-  const cv = document.createElement('canvas'); cv.width = POSTER_COLS * CELL_W; cv.height = POSTER_ROWS * CELL_H;
+function createAtlasMaterial(w, h, paintFn, roughness, cacheKey, { lazyFonts = false, vertexAtlas = false, emissiveGlsl }) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  const paint = () => { paintAtlas(cv.getContext('2d'), cv.width, cv.height); map.needsUpdate = true; freeCanvas(map, (g, w, h) => paintAtlas(g, w, h)); };
-  // Painted and uploaded when the first billboard is placed (userData.need, called where a tile's props put one), not at the start: the billboards stand along the fast
-  // roads only, and until one is near the atlas would hold 11 MB of the GPU's memory for nothing. A tile is built over many frames, so the atlas
-  // is there before its billboards are drawn.
+  const paint = () => { paintFn(cv.getContext('2d'), cv.width, cv.height); map.needsUpdate = true; freeCanvas(map, paintFn); };
   let asked = false;
   const need = () => {
     if (asked) return; asked = true;
-    // the headlines are Impact; a device without it uses Barlow Condensed, which the page loads (src/ui.css): wait for it there, a little
     const pc = document.createElement('canvas'); pc.width = pc.height = 1;
     const probe = pc.getContext('2d'); probe.font = '40px monospace'; const a = probe.measureText('MWMWiiii').width; probe.font = '40px Impact, monospace';
     if (probe.measureText('MWMWiiii').width !== a || !document.fonts?.load) paint();
     else Promise.race([document.fonts.load('700 40px "Barlow Condensed"'), new Promise(r => setTimeout(r, 4000))]).then(paint, paint);
   };
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 0.75, metalness: 0.0 });
-  m.userData.need = need;
+  if (!lazyFonts) paint();
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness, metalness: 0.0 });
+  if (lazyFonts) m.userData.need = need;
   m.onBeforeCompile = sh => {
     sh.uniforms.uWin = NIGHT.win;
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vPart;')
-      .replace('#include <color_vertex>', `vColor = vec4( 1.0 );
-#ifdef USE_COLOR
-vColor.rgb *= color;
-#endif`)
-      .replace('#include <uv_vertex>', `#include <uv_vertex>
-{ float k = floor( instanceColor.r * 16.0 ); vec2 cell = vec2( mod( k, ${POSTER_COLS}.0 ), floor( k / ${POSTER_COLS}.0 ) );
-  vPart = uv.x < -1.5 ? -2.0 : uv.x < -0.5 ? -1.0 : uv.y;
-  vMapUv = uv.x < -0.5 ? vec2( -1.0 ) : vec2( ( cell.x + 0.002 + uv.x * 0.996 ) / ${POSTER_COLS}.0, 1.0 - ( cell.y + 0.004 + ( 1.0 - uv.y ) * 0.992 ) / ${POSTER_ROWS}.0 ); }`);
+    if (vertexAtlas) {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying float vPart;')
+        .replace('#include <color_vertex>', 'vColor = vec4( 1.0 );\n#ifdef USE_COLOR\nvColor.rgb *= color;\n#endif')
+        .replace('#include <uv_vertex>', `#include <uv_vertex>\n{ float k = floor( instanceColor.r * 16.0 ); vec2 cell = vec2( mod( k, ${POSTER_COLS}.0 ), floor( k / ${POSTER_COLS}.0 ) );\n  vPart = uv.x < -1.5 ? -2.0 : uv.x < -0.5 ? -1.0 : uv.y;\n  vMapUv = uv.x < -0.5 ? vec2( -1.0 ) : vec2( ( cell.x + 0.002 + uv.x * 0.996 ) / ${POSTER_COLS}.0, 1.0 - ( cell.y + 0.004 + ( 1.0 - uv.y ) * 0.992 ) / ${POSTER_ROWS}.0 ); }`);
+    }
+    const mapCond = vertexAtlas ? 'vPart >= 0.0' : 'vMapUv.x >= 0.0';
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uWin;\nvarying float vPart;')
-      .replace('#include <map_fragment>', `vec4 sampledDiffuseColor = texture2D( map, max( vMapUv, 0.0 ) );
-if ( vPart >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-{ float nk = smoothstep( 0.0, 0.08, uWin );
-  if ( vPart < -1.5 ) totalEmissiveRadiance += vec3( 1.0, 0.86, 0.62 ) * 2.5 * nk;
-  else if ( vPart >= 0.0 ) totalEmissiveRadiance += diffuseColor.rgb * ( 0.25 + 0.35 * vPart ) * nk; }`);
+      .replace('#include <common>', `#include <common>\nuniform float uWin;${vertexAtlas ? '\nvarying float vPart;' : ''}`)
+      .replace('#include <map_fragment>', `vec4 sampledDiffuseColor = texture2D( map, max( vMapUv, 0.0 ) );\nif ( ${mapCond} ) diffuseColor *= sampledDiffuseColor;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{ float nk = smoothstep( 0.0, 0.08, uWin );\n${emissiveGlsl} }`);
   };
-  m.customProgramCacheKey = () => 'billboard-poster';
+  m.customProgramCacheKey = () => cacheKey;
   return m;
 }
-// The supermarkets' material (generate, 2b): the atlas of the sixteen parody signs (src/supermarkets.js, 1024 x 1024, 5.6 MB with its mipmaps), made with the first tile that
-// has a store and freed after upload like the posters. uv inside 0..1 reads the atlas; uv.x -1 is a part in its vertex colour that glows warm by uv.y at night (the shop
-// windows), uv.x -2 one that glows in its own colour by uv.y (the bands, the sign boxes). The sign faces glow as a backlit sign does.
+const posterMaterial = () => createAtlasMaterial(POSTER_COLS * CELL_W, POSTER_ROWS * CELL_H, paintAtlas, 0.75, 'billboard-poster', {
+  lazyFonts: true, vertexAtlas: true,
+  emissiveGlsl: '  if ( vPart < -1.5 ) totalEmissiveRadiance += vec3( 1.0, 0.86, 0.62 ) * 2.5 * nk;\n  else if ( vPart >= 0.0 ) totalEmissiveRadiance += diffuseColor.rgb * ( 0.25 + 0.35 * vPart ) * nk;',
+});
 let SIGN_MAT = null;
-function signMat() {
-  if (SIGN_MAT) return SIGN_MAT;
-  const cv = document.createElement('canvas'); cv.width = SIGN_COLS * SIGN_W; cv.height = SIGN_ROWS * SIGN_H;
-  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  paintSigns(cv.getContext('2d'), cv.width, cv.height); map.needsUpdate = true; freeCanvas(map, (g, w, h) => paintSigns(g, w, h));   // (the fonts are the page's own by the time a tile builds)
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 0.6, metalness: 0.0 });
-  m.onBeforeCompile = sh => {
-    sh.uniforms.uWin = NIGHT.win;
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uWin;')
-      .replace('#include <map_fragment>', `vec4 sampledDiffuseColor = texture2D( map, max( vMapUv, 0.0 ) );
-if ( vMapUv.x >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-{ float nk = smoothstep( 0.0, 0.08, uWin );
-  if ( vMapUv.x >= 0.0 ) totalEmissiveRadiance += diffuseColor.rgb * 0.55 * nk;
-  else if ( vMapUv.x > -1.5 ) totalEmissiveRadiance += vec3( 1.0, 0.82, 0.58 ) * vMapUv.y * nk;
-  else totalEmissiveRadiance += diffuseColor.rgb * vMapUv.y * nk; }`);
-  };
-  m.customProgramCacheKey = () => 'supermarket-sign';
-  return SIGN_MAT = m;
-}
+const signMat = () => SIGN_MAT || (SIGN_MAT = createAtlasMaterial(SIGN_COLS * SIGN_W, SIGN_ROWS * SIGN_H, paintSigns, 0.6, 'supermarket-sign', {
+  emissiveGlsl: '  if ( vMapUv.x >= 0.0 ) totalEmissiveRadiance += diffuseColor.rgb * 0.55 * nk;\n  else if ( vMapUv.x > -1.5 ) totalEmissiveRadiance += vec3( 1.0, 0.82, 0.58 ) * vMapUv.y * nk;\n  else totalEmissiveRadiance += diffuseColor.rgb * vMapUv.y * nk;',
+}));
 const MATS = {
   std: createFurnitureMaterial(THREE, false),
   dbl: createFurnitureMaterial(THREE, true),
@@ -163,90 +209,12 @@ const SCALE_R = new Set(Object.keys(vegetationModels));
 const { districts, roadClasses, treeMixes, palettes, parking, planting } = placement;
 
 // ------------------------------------------------------------------ building index (exact point test + nearest wall)
-function makeSegment(ax, az, bx, bz) {
-  const dx = bx - ax, dz = bz - az;
-  return { ax, az, dx, dz, lengthSquared: dx * dx + dz * dz };
-}
-
-function segmentFraction(x, z, { ax, az, dx, dz, lengthSquared }) {
-  return Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (lengthSquared || 1)));
-}
-
-function updateClosest(result, x, z, segment) {
-  const t = segmentFraction(x, z, segment);
-  const px = segment.ax + segment.dx * t, pz = segment.az + segment.dz * t;
-  const distance = hyp2(x - px, z - pz);
-  if (distance < result.d) {
-    result.d = distance;
-    result.px = px;
-    result.pz = pz;
-    result.dx = segment.dx;
-    result.dz = segment.dz;
-    result.lengthSquared = segment.lengthSquared;
-    result.road = segment.road;
-  }
-}
-
-function makeIndex(buildings) {
-  const cell = 32, buckets = new SegmentBuckets(cell), bl = [];
-  for (const b of buildings) {
-    const { pts: outer, x0, z0, x1, z1 } = boundedRing(b.p);
-    const o = { outer, holes: (b.holes || []).map(pairs), x0, z0, x1, z1, h: b.h || 0, visit: 0 };
-    bl.push(o);
-    if (outer.length) buckets.insertSegment(o, x0, z0, x1, z1);
-  }
-  function bAt(x, z) {
-    const a = buckets.m.get(buckets.key(Math.floor(x / cell), Math.floor(z / cell)));
-    if (!a) return null;
-    for (const o of a) {
-      if (x < o.x0 || x > o.x1 || z < o.z0 || z > o.z1) continue;
-      if (inPoly(o.outer, x, z) && !o.holes.some(hole => inPoly(hole, x, z))) return o;
-    }
-    return null;
-  }
-  const inB = (x, z) => bAt(x, z) !== null;
-  const edge = makeSegment(0, 0, 0, 0), closest = {};
-  let wallVisit = 0;
-  function nearWall(x, z, radius) {
-    const visit = ++wallVisit;
-    closest.d = radius;
-    closest.lengthSquared = 0;
-    buckets.query(x - radius, z - radius, x + radius, z + radius, building => {
-      if (building.visit === visit) return;
-      building.visit = visit;
-      if (x < building.x0 - radius || x > building.x1 + radius ||
-          z < building.z0 - radius || z > building.z1 + radius) return;
-      const ring = building.outer;
-      for (let i = 0; i < ring.length; i++) {
-        const a = ring[i], b = ring[(i + 1) % ring.length];
-        edge.ax = a[0];
-        edge.az = a[1];
-        edge.dx = b[0] - a[0];
-        edge.dz = b[1] - a[1];
-        edge.lengthSquared = edge.dx * edge.dx + edge.dz * edge.dz;
-        if (edge.lengthSquared < 0.01) continue;
-        updateClosest(closest, x, z, edge);
-      }
-    });
-    const { d, px, pz, dx, dz, lengthSquared } = closest;
-    if (!lengthSquared) return null;
-    const length = Math.sqrt(lengthSquared);
-    let nx = dz / length, nz = -dx / length;
-    if (inB(px + nx * 0.4, pz + nz * 0.4)) { nx = -nx; nz = -nz; }
-    return { d, px, pz, nx, nz };
-  }
-  return { bl, inB, bAt, nearWall };
-}
-
 // Parked cars use 100 m cells to keep distance culling fine in a 500 m tile.
 const CELL_OF = { panda: 100, punto: 100, smart: 100, van: 100 };
 // beyond this distance (m, to the cell's nearest instance) a mesh stops drawing into the shadow map (the shadow pass doubles what it draws). Parked cars at 60 m; [perf pass] so do the
 // things narrower than about a metre (their shadow is one to three texels of the 1024 map there, 0.31 m each, and the cell is still drawn), and the ones up to two metres at 80 m.
 
-function nearPoint(points, x, z, radius) {
-  for (const point of points) if (hyp2(point[0] - x, point[1] - z) < radius) return true;
-  return false;
-}
+const hasPoint = (grid, x, z, radius) => grid ? grid.find(x, z, radius) !== null : false;
 
 function clippedPlantingArea(path, tile) {
   const { pts, x0, x1, z0, z1 } = boundedRing(path);
@@ -258,23 +226,13 @@ function clippedPlantingArea(path, tile) {
   return { pts, x0: left, x1: right, z0: front, z1: back, area: Math.abs(signedArea(pts)), ratio };
 }
 
-function segmentDistance(x, z, segment) {
-  const t = segmentFraction(x, z, segment);
-  return hyp2(x - segment.ax - segment.dx * t, z - segment.az - segment.dz * t);
-}
-
-function nearSegment(segments, x, z, radius) {
-  for (const segment of segments) if (segmentDistance(x, z, segment) < radius) return true;
-  return false;
-}
-
 function tramSegments(S, margin) {
-  const segments = [];
+  const segments = new SegmentGrid2D(margin);
   for (const line of S.tram || []) for (let i = 0; i + 3 < line.length; i += 2) {
     const ax = line[i], az = line[i + 1], bx = line[i + 2], bz = line[i + 3];
     if (Math.max(ax, bx) > S.x0 - margin && Math.min(ax, bx) < S.x1 + margin &&
         Math.max(az, bz) > S.z0 - margin && Math.min(az, bz) < S.z1 + margin) {
-      segments.push(makeSegment(ax, az, bx, bz));
+      segments.addSegment(ax, az, bx, bz);
     }
   }
   return segments;
@@ -327,7 +285,7 @@ function* generate(S, BUD) {
   const pick = arr => arr[Math.floor(rand() * arr.length)];
   const wpick = items => weightedChoice(items, rand());
   const inBounds = S.inBounds, DEN = S.den;
-  const gy = (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0);
+  const gy = makeSurfaceElevation(raisedMask, CURB);
 
   // ---------- instance buckets
   const colls = [];
@@ -350,6 +308,7 @@ function* generate(S, BUD) {
     if (sp) colls.push({ model, key, i: e.m.length / 5 - 1, x, y, z, rot, s, sp, st: 0, im: null, circ: sp.c, x0: x, z0: z, y0: y, rot0: rot, slot });
   }
 
+  S.idx = yield* buildBuildingIndexIter(S.bdata, BUD);
   const bl = S.idx.bl, own = bl.slice(0, S.ownCount), inB = S.idx.inB, nearWall = S.idx.nearWall;
   const wallClear = (x, z, r) => !inB(x, z) && !nearWall(x, z, r);
 
@@ -360,18 +319,9 @@ function* generate(S, BUD) {
   const road = (x, z) => asphalt(x, z) && !inB(x, z);
 
   // ---------- roads
-  const roads = new SegmentBuckets(24), junctionGrid = new SegmentBuckets(24);
+  const roads = new SegmentGrid2D(24), junctionGrid = new SegmentBuckets(24);
   for (const road of S.roads) {
-    if (!isJunctionRoad(road)) continue;
-    const path = road.p;
-    for (let i = 0; i + 3 < path.length; i += 2) {
-      const ax = path[i], az = path[i + 1], bx = path[i + 2], bz = path[i + 3];
-      const segment = makeSegment(ax, az, bx, bz);
-      if (segment.lengthSquared < 1e-6) continue;
-      segment.road = road;
-      segment.visit = 0;
-      roads.insertSegment(segment, ax, az, bx, bz);
-    }
+    if (isJunctionRoad(road)) roads.addFlatPolyline(road.p, road);
   }
   const junctions = S.roadJunctions ?? collectRoadJunctions(S.roads);
   S.roadJunctions = undefined;
@@ -385,23 +335,9 @@ function* generate(S, BUD) {
     });
     return junction;
   }
-  let roadVisit = 0;
-  const closestRoad = {};
   function nearRoad(x, z, radius, accept = null) {
-    const visit = ++roadVisit;
-    closestRoad.d = radius;
-    closestRoad.lengthSquared = 0;
-    roads.query(x - radius, z - radius, x + radius, z + radius, segment => {
-      // The first cell visit preserves the existing tie order for shared segments.
-      if (segment.visit === visit) return;
-      segment.visit = visit;
-      if (accept && !accept(segment.road)) return;
-      updateClosest(closestRoad, x, z, segment);
-    });
-    const { d, px, pz, dx, dz, lengthSquared, road } = closestRoad;
-    if (!lengthSquared) return null;
-    const length = Math.sqrt(lengthSquared);
-    return { d, px, pz, tx: dx / length, tz: dz / length, road };
+    const hit = roads.nearest(x, z, radius, accept);
+    return hit ? { d: hit.d, px: hit.px, pz: hit.pz, tx: hit.tx, tz: hit.tz, road: hit.payload } : null;
   }
   const march = (cx, cz, nx, nz, maxd, pred) => { let d = 0; for (let s = 0.3; s <= maxd; s += 0.3) { if (!pred(cx + nx * s, cz + nz * s)) break; d = s; } return d; };
 
@@ -439,35 +375,26 @@ function* generate(S, BUD) {
     const zn = zoneOf(x, z); return OLD_ZONES.has(zn) && !(zn === 'avenue' && d > 4500 && /Regione Siciliana/.test(n));   // (the far ends of the Viale Regione Siciliana are the outskirts)
   };
   // the tile's mapped fences and walls (their pieces are built and collided in src/fences.js; the line is the same whatever the style): a tree or a pole does not stand in one
-  const fences = new SegmentBuckets(16);
+  const fences = new SegmentGrid2D(16);
   for (let fi = 0; fi < S.fences.length; fi++) {
     if ((fi & 63) === 63 && BUD.over()) yield;
-    const p = S.fences[fi].p;
-    if (!p) continue;
-    for (let i = 0; i + 3 < p.length; i += 2) {
-      const ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3];
-      fences.insertSegment(makeSegment(ax, az, bx, bz), ax, az, bx, bz);
-    }
+    fences.addFlatPolyline(S.fences[fi].p);
   }
-  const nearFence = (x, z, r) => fences.some(x - r, z - r, x + r, z + r, segment => segmentDistance(x, z, segment) < r);
-  // Under or beside a bridge deck, a pole or tree would stand through it.
-  const bridges = [];
-  for (const road of S.roads) if (road.br) {
-    const p = road.p, radius = (road.w || 8) / 2 + 6;
-    for (let i = 0; i + 3 < p.length; i += 2) {
-      const segment = makeSegment(p[i], p[i + 1], p[i + 2], p[i + 3]);
-      bridges.push({ segment, radius });
-    }
+  const nearFence = (x, z, r) => fences.anyWithin(x, z, r);
+  const bridges = new SegmentGrid2D(32);
+  let maxBridgeRadius = 0;
+  for (const road of S.roads) if (road.br && road.p?.length >= 4) {
+    const radius = (road.w || 8) / 2 + 6;
+    maxBridgeRadius = Math.max(maxBridgeRadius, radius);
+    bridges.addFlatPolyline(road.p, radius);
   }
-  const nearBridge = (x, z) => bridges.some(({ segment, radius }) => segmentDistance(x, z, segment) < radius);
+  const nearBridge = (x, z) => maxBridgeRadius > 0 && bridges.anyWithin(x, z, null, maxBridgeRadius);
 
   // the steepest fall of the ground within 2 m of a spot (m per m): a trunk or a pole on a bank stands on the drawn terrain only roughly
   const fall = (x, z) => Math.max(Math.abs(groundY(x + 2, z) - groundY(x - 2, z)), Math.abs(groundY(x, z + 2) - groundY(x, z - 2))) / 4;
 
   // ---------- squalor: how run-down / market-busy a spot is (0..1). Markets and the old poor quarters are
   // found from street names; elsewhere it follows the road class (grand roads stay clean).
-  const MARKET_RE = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraffello|Cassari|Argenteria|Capo\b|Carini|Beati Paoli/;
-  const POOR_RE = /Albergheria|Casa Professa|Divisi|Lattarini|Biscottari|Bandiera|Alloro|Cala\b|Sant'Agostino|Schioppettieri|Ponticello|Sant'Anna|Collegio di Maria|Marina/;
   const hotGrid = new Map(), hk = (i, j) => (i + 512) * 1024 + (j + 512);
   const hotAdd = (x, z, v) => { const k = hk(Math.floor(x / 100), Math.floor(z / 100)); let a = hotGrid.get(k); if (!a) hotGrid.set(k, a = []); a.push(x, z, v); };
   for (const r of S.hotRoads) {
@@ -490,16 +417,9 @@ function* generate(S, BUD) {
   const binSites = [];
 
   // ---------- occupancy (avoid stacking props)
-  const occ = new Map();
-  const okey = (i, j) => (i + 8192) * 16384 + (j + 8192);
-  const occAdd = (x, z, r) => { const k = okey(Math.floor(x / 4), Math.floor(z / 4)); let a = occ.get(k); if (!a) occ.set(k, a = []); a.push(x, z, r); };
-  function occHit(x, z, r) {
-    for (let i = Math.floor((x - r - 3) / 4); i <= Math.floor((x + r + 3) / 4); i++) for (let j = Math.floor((z - r - 3) / 4); j <= Math.floor((z + r + 3) / 4); j++) {
-      const a = occ.get(okey(i, j)); if (!a) continue;
-      for (let q = 0; q < a.length; q += 3) if (hyp2(a[q] - x, a[q + 1] - z) < a[q + 2] + r) return true;
-    }
-    return false;
-  }
+  const occGrid = new PointGrid2D(4, 3);
+  const occAdd = (x, z, r) => occGrid.add(x, z, r);
+  const occHit = (x, z, r) => occGrid.hitsRadius(x, z, r);
 
   // pavement furniture: nudge off the carriageway onto the nearest bit of non-asphalt
   function snapOff(x, z) {
@@ -526,9 +446,8 @@ function* generate(S, BUD) {
 
   // ---------- 1. real OSM furniture
   const osm = P.items.filter(i => inBounds(i.x, i.z));
-  const taken = (it, r) => { occAdd(it.x, it.z, r); };
-  const nearAny = (list, x, z, r) => list.some(q => hyp2(q.x - x, q.z - z) < r);
-  const lampsReal = [];
+  let lampGrid = null;
+  const addRealLamp = (x, z) => (lampGrid ||= new PointGrid2D(24)).add(x, z, true);
   // n4: the species of a tree from where it stands (src/species.js): explicit OSM / register species first, then the crown kind, then the mix of the place
   const landList = (S.areas || []).filter(a => a.k === 'orchard' || a.k === 'olive' || a.k === 'farm' || a.k === 'forest' || a.k === 'scrub').map(a => {
     const ring = boundedRing(a.p);
@@ -538,7 +457,7 @@ function* generate(S, BUD) {
   const landAt = (x, z) => { for (const a of landList) if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inPoly(a.pts, x, z)) return a.k; return ''; };
   const TINTS = {}, tintOf = hex => hex ? (TINTS[hex] ||= new THREE.Color(hex)) : null;
   // the planes of Piazza Indipendenza (photo ce12, February) stand bare, like those of Via Ernesto Basile and Viale Michelangelo (CANOPY below): a bare plane is a real thing here for four months of the year, and the survey photos are of all seasons
-  const bareAt = (x, z) => Math.hypot(x + 795.7, z - 576.4) < 140;
+  const bareAt = (x, z) => hyp2(x + 795.7, z - 576.4) < 140;
   const treeSpec = (x, z, it = null) => {
     const code = speciesFor(x, z, groundY(x, z), zoneOf(x, z), it, landList.length ? landAt(x, z) : '');
     const [model, hex] = SP[code];
@@ -552,7 +471,7 @@ function* generate(S, BUD) {
     for (let d = 0.5; d <= max; d += 0.5) for (let k = 0; k < 12; k++) { const a = k * 0.5236, ca = Math.cos(a), sa = Math.sin(a); if (asphalt(x + ca * d, z + sa * d)) return [d - 0.25, ca, sa]; }
     return [max, 0, 0];
   };
-  const treePts = [];   // where the trees stand (the street trees of 13 keep their distance)
+  const treeGrid = new PointGrid2D(8);   // trees keep their distance without scanning every earlier planting
   const hushed = (x, z) => { for (let i = OWN_CLEARS; i < TREE_CLEAR.length; i++) { const c = TREE_CLEAR[i]; if (hyp2(x - c[0], z - c[1]) < c[2]) return true; } return false; };
   const placeTree = (x, z, kind, canopy = 0.95, tc = null) => {
     const hush = hushed(x, z);
@@ -578,7 +497,7 @@ function* generate(S, BUD) {
     const tint = C('#ffffff').multiplyScalar(R(0.85, 1.12)); if (tc) tint.multiply(tc);
     const rot = R(0, TAU);
     if (!hush) put(kind, x, gy(x, z), z, rot, s, tint);
-    occAdd(x, z, Math.min(r, 1.6) * 0.6); treePts.push([x, z]);
+    occAdd(x, z, Math.min(r, 1.6) * 0.6); treeGrid.add(x, z, true);
     return true;
   };
   // Traffic signals: one head on its pole (or mast arm) per road that arrives at a mapped signal, at the right kerb by the stop line (src/streets.js), facing the
@@ -616,8 +535,8 @@ function* generate(S, BUD) {
     }
     if (k === 'lamp') {
       const w = nearWall(it.x, it.z, 3), drawn = DRAWN_LAMPS.some(q => hyp2(it.x - q[0], it.z - q[1]) < 0.5);
-      if (w && (it.mount === 'wall' || w.d < 1.5)) { const y = groundY(w.px, w.pz) + (raisedMask(w.px + w.nx, w.pz + w.nz) ? CURB : 0); if (!drawn) put('lamp_wall', w.px, y, w.pz, Math.atan2(w.nx, w.nz)); lampsReal.push(it); }
-      else { const sp = snapOff(it.x, it.z); if (sp && !occHit(sp[0], sp[1], 0.3)) { const rot = R(0, TAU); if (!drawn) put('lamp_pole', sp[0], gy(sp[0], sp[1]), sp[1], rot); occAdd(sp[0], sp[1], 0.4); lampsReal.push(it); } }
+      if (w && (it.mount === 'wall' || w.d < 1.5)) { const y = groundY(w.px, w.pz) + (raisedMask(w.px + w.nx, w.pz + w.nz) ? CURB : 0); if (!drawn) put('lamp_wall', w.px, y, w.pz, Math.atan2(w.nx, w.nz)); addRealLamp(it.x, it.z); }
+      else { const sp = snapOff(it.x, it.z); if (sp && !occHit(sp[0], sp[1], 0.3)) { const rot = R(0, TAU); if (!drawn) put('lamp_pole', sp[0], gy(sp[0], sp[1]), sp[1], rot); occAdd(sp[0], sp[1], 0.4); addRealLamp(it.x, it.z); } }
       continue;
     }
     if (k === 'signal') continue;   // placed per approach before this loop
@@ -632,8 +551,8 @@ function* generate(S, BUD) {
     if (k === 'monument') {
       if (it.tour === 'artwork' && it.support === 'ground' && !it.mem) continue;   // mosaics and the like
       if (inB(it.x, it.z) || road(it.x, it.z)) continue;
-      if (BRONZES.some(q => Math.hypot(it.x - q[0], it.z - q[1]) < 4)) continue;   // Nautica, I Senzatetto and Lavoro in Piazza Castelnuovo are modelled (src/lmc-piazza.js)
-      const dp = it.art === 'statue' ? Math.hypot(it.x - 71.5, it.z - 25.8) : 99;   // Fontana Pretoria (src/landmarks.js): the statues of its precinct are figures; the one in the middle of the basin is in the model, behind a fence
+      if (BRONZES.some(q => hyp2(it.x - q[0], it.z - q[1]) < 4)) continue;   // Nautica, I Senzatetto and Lavoro in Piazza Castelnuovo are modelled (src/lmc-piazza.js)
+      const dp = it.art === 'statue' ? hyp2(it.x - 71.5, it.z - 25.8) : 99;   // Fontana Pretoria (src/landmarks.js): the statues of its precinct are figures; the one in the middle of the basin is in the model, behind a fence
       if (dp < 10) continue;
       const rot = R(0, TAU);
       if (!MODELLED.some(q => hyp2(it.x - q[0], it.z - q[1]) < 4)) put(dp < 24 ? 'monument_s' : 'monument', it.x, gy(it.x, it.z), it.z, rot, it.mem === 'bust' ? 0.7 : 1);
@@ -796,11 +715,11 @@ function* generate(S, BUD) {
   }
 
   // ---------- 3. zebra crossings (decals) from OSM nodes plus junction arms
-  const zebras = [];   // where they are: no car parks on a crossing (6b)
-  const zebraFootprints = [];
+  const zebraGrid = new PointGrid2D(8);   // crossings reserve parking clearance even without paint
+  let zebraFootprintGrid = null;
   {
     const zb = new MB(), col = C('#d9d7cc'), colw = C('#bdbcb2');
-    let nz = 0, mapped = 0; const done = [];
+    let nz = 0, mapped = 0, done = null;
     const paintable = (x, z) => road(x, z) && !raisedMask(x, z);
     const crossingRoad = r => !r.br && !r.tn;
     const zebra = (cx, cz, tx, tz, rnd = rand, ext = null, mappedRoad = null) => {   // (rnd: the side-street zebras below draw from their own stream, so that adding them moves nothing else in the tile; ext: their measured width)
@@ -838,15 +757,16 @@ function* generate(S, BUD) {
         if (!measured) for (const fragment of fragments) emit(fragment.corners, fragment.bar);
         nz++;
         if (mappedRoad) mapped++;
-        zebraFootprints.push({ x: cx, z: cz, tx, tz, e1, e2, length });
+        const footprint = { x: cx, z: cz, tx, tz, e1, e2, length };
+        (zebraFootprintGrid ||= new PointGrid2D(24)).add(cx, cz, footprint);
       }
-      done.push([cx, cz]); zebras.push([cx, cz]);
+      (done ||= new PointGrid2D(12)).add(cx, cz, true); zebraGrid.add(cx, cz, true);
     };
     for (const it of osm) {
       if (it.k !== 'crossing') continue;
-      zebras.push([it.x, it.z]);   // marked or not: nobody parks on a crossing
-      if (!crossingHasPaint(it)) { done.push([it.x, it.z]); continue; }
-      if (done.some(d => hyp2(d[0] - it.x, d[1] - it.z) < 10)) continue;
+      zebraGrid.add(it.x, it.z, true);   // marked or not: nobody parks on a crossing
+      if (!crossingHasPaint(it)) { (done ||= new PointGrid2D(12)).add(it.x, it.z, true); continue; }
+      if (done && done.find(it.x, it.z, 10) !== null) continue;
       const nr = nearRoad(it.x, it.z, 5, crossingRoad); if (!nr) continue;
       if (nr.road.k === 'service' && rand() < 0.5 || fastAt(nr.road, nr.px, nr.pz)) continue;
       zebra(nr.px, nr.pz, nr.tx, nr.tz, rand, null, nr.road);
@@ -868,7 +788,7 @@ function* generate(S, BUD) {
         const dx = path[next] - j.x, dz = path[next + 1] - j.z, L = hyp2(dx, dz);
         if (L < 14) continue;
         const tx = dx / L, tz = dz / L, cx = j.x + tx * 6.5, cz = j.z + tz * 6.5;
-        if (done.some(d => hyp2(d[0] - cx, d[1] - cz) < 12) || !road(cx, cz) || rand() < 0.35 || fastAt(r, j.x, j.z)) continue;
+        if ((done && done.find(cx, cz, 12) !== null) || !road(cx, cz) || rand() < 0.35 || fastAt(r, j.x, j.z)) continue;
         zebra(cx, cz, tx, tz);
       }
     }
@@ -882,10 +802,10 @@ function* generate(S, BUD) {
 
   const QC5 = proj(38.1151, 13.3622);
   // ---------- 4. procedural street lamps
-  const lampNear = (x, z, r) => lampsReal.some(q => hyp2(q.x - x, q.z - z) < r) || occHit(x, z, r * 0.5);
+  const lampNear = (x, z, r) => (lampGrid && lampGrid.find(x, z, r) !== null) || occHit(x, z, r * 0.5);
   {
     // tall pole lamps along the curbs of the wide streets
-    const lampPts = [];
+    let lampPts = null, lampCount = 0;
     for (const flat of S.curbs) {
       if (BUD.over()) yield;
       let acc = R(0, 25);
@@ -897,15 +817,15 @@ function* generate(S, BUD) {
           if (!inBounds(x, z) || !raisedMask(x, z) || inB(x, z)) continue;
           const nr = nearRoad(x, z, 14); if (!nr || !(nr.road.k === 'primary' || nr.road.k === 'secondary' || nr.road.k === 'tertiary')) continue;
           if (nr.road.k === 'tertiary' && rand() < 0.45) continue;
-          if (lampNear(x, z, 20) || lampPts.some(q => hyp2(q[0] - x, q[1] - z) < 22) || nearWall(x, z, 0.5)) continue;
+          if (lampNear(x, z, 20) || (lampPts && lampPts.find(x, z, 22) !== null) || nearWall(x, z, 0.5)) continue;
           if (nearJunction(x, z, 4) || hyp2(x, z) < 45 || hyp2(x - QC5[0], z - QC5[1]) < 50) continue;
-          lampPts.push([x, z]);
+          (lampPts ||= new PointGrid2D(24)).add(x, z, true); lampCount++;
           put('lamp_pole', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5);
         }
         acc = Math.max(0, acc);
       }
     }
-    stats.lamp_poles_proc = lampPts.length;
+    stats.lamp_poles_proc = lampCount;
   }
   {
     // the fast roads (src/expressway.js) stand under tall double-arm poles beside the rail, every 40 m on the right of the carriageway (photos nw29, nw30, zs12); where a mapped lamp is near, that one is the pole
@@ -947,10 +867,9 @@ function* generate(S, BUD) {
           if (!inBounds(x, z) || march(x, z, -nx, -nz, BB_OFF - 1.5, (qx, qz) => !road(qx, qz)) < BB_OFF - 1.8 || road(x + nx * 2, z + nz * 2) || road(x + tx * 3.5, z + tz * 3.5) || road(x - tx * 3.5, z - tz * 3.5) || inB(x, z) || nearWall(x, z, 4) || occHit(x, z, 3.2) || nearJunction(x, z, 25)) continue;
           if (Math.abs(gy(x, z) - gy(cx, cz)) > 1.5 || bbs.some(q => hyp2(q[0] - x, q[1] - z) < 40)) continue;
           const fx = -tx * 0.85 - nx * 0.53, fz = -tz * 0.85 - nz * 0.53;   // facing the oncoming traffic, turned 32 degrees to the road
-          // the advert: a fixed hash of the position (the same for everyone), stepped on past the ones the billboards of this tile within 800 m already show
           const near = bbs.filter(q => hyp2(q[0] - x, q[1] - z) < 800).map(q => q[2]);
           let k = Math.floor(hash3(x, z, 1.7) * POSTERS) % POSTERS;
-          for (let j = 0; j < POSTERS && near.includes(k); j++) k = (k + 5) % POSTERS;   // (5 and 13 are coprime: the steps visit every advert)
+          for (let j = 0; j < POSTERS && near.includes(k); j++) k = (k + 5) % POSTERS;
           MATS.poster.userData.need(); put('billboard', x, gy(x, z), z, Math.atan2(fx, fz), 1, posterCol(k)); occAdd(x, z, 3.2); bbs.push([x, z, k]); n++;
         }
       }
@@ -966,6 +885,7 @@ function* generate(S, BUD) {
       for (let q = 0; q < ring.length; q++) {
         if (!setFacadeEdge(facadeEdge, ring, q, 7)) continue;
         const { A, dx, dz, L, mx: cxm, mz: czm } = facadeEdge;
+        const tx = dx / L, tz = dz / L;
         if (!inBounds(cxm, czm)) continue;
         const dist = distEff(cxm, czm), pk = Math.max(0.04, 0.5 - dist / 1700) * DEN;
         const { nx, nz } = outward(facadeEdge);
@@ -994,16 +914,14 @@ function* generate(S, BUD) {
       if (area < 600 || area > 25000) continue;
       const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
       if (!inBounds(cx, cz)) continue;
-      for (let i = 0; i < pts.length; i++) {
-        const A = pts[i], B = pts[(i + 1) % pts.length], L = hyp2(B[0] - A[0], B[1] - A[1]); if (L < 5) continue;
-        const ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L;
+      forEachWallEdge(pts, 5, null, (A, B, dx, dz, L, ux, uz) => {
         const inward = inPoly(pts, A[0] + (-uz) * 1.5, A[1] + ux * 1.5) ? 1 : -1;
         for (let s = 3; s < L - 2; s += 24) {
           const x = A[0] + ux * s + (-uz) * inward * 1.4, z = A[1] + uz * s + ux * inward * 1.4;
           if (!inBounds(x, z) || inB(x, z) || road(x, z) || nearWall(x, z, 0.8) || lampNear(x, z, 16)) continue;
           put('candelabra', x, gy(x, z), z, R(0, TAU)); occAdd(x, z, 6); n++;
         }
-      }
+      });
     }
     stats.candelabra = n;
   }
@@ -1012,23 +930,21 @@ function* generate(S, BUD) {
   {
     let n = 0, cap = 260;
     for (const poly of S.paving) {
-      const ring = pairs(poly[0]);
-      for (let i = 0; i < ring.length && n < cap; i++) {
-        const A = ring[i], B = ring[(i + 1) % ring.length], L = hyp2(B[0] - A[0], B[1] - A[1]); if (L < 1) continue;
-        const ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L;
+      if (n >= cap) break;
+      forEachWallEdge(pairs(poly[0]), 1, null, (A, B, dx, dz, L, ux, uz) => {
+        if (n >= cap) return;
         for (let s = 0.5; s < L; s += 6.5) {
           const x = A[0] + ux * s, z = A[1] + uz * s;
           if (!inBounds(x, z)) continue;
-          // road must be on one side only, within a metre
           const a1 = asphalt(x - uz * 0.9, z + ux * 0.9), a2 = asphalt(x + uz * 0.9, z - ux * 0.9);
           const hush = hushed(x, z);
-          if (a1 === a2 || inB(x, z) || (!hush && treeCleared(x, z))) continue;   // (the access road of the stadium crosses a pavement here: no bollards across it)
+          if (a1 === a2 || inB(x, z) || (!hush && treeCleared(x, z))) continue;
           const sx = x + (a1 ? -uz : uz) * 0.1, sz = z + (a1 ? ux : -ux) * 0.1;
           if (road(sx, sz) || occHit(sx, sz, 0.3) || nearWall(sx, sz, 0.4)) continue;
           if (!hush) put('bollard', sx, groundY(sx, sz) + (raisedMask(sx, sz) ? CURB : 0.01), sz);
           occAdd(sx, sz, 0.3); n++;
         }
-      }
+      });
     }
     stats.bollards_proc = n;
   }
@@ -1041,12 +957,20 @@ function* generate(S, BUD) {
   const nearbyBays = parkingBays(SIGNAGE_BAYS ? S.nearbyBays : undefined);
   const inferredBays = parkingLotBays(SIGNAGE_BAYS ? S.signage?.lots : undefined, mappedBays.concat(nearbyBays), inPoly, parkingSurfaceAt);
   const allBays = mappedBays.concat(inferredBays);
-  const reservedBayFootprints = allBays.concat(nearbyBays);
-  const mappedSignPosts = SIGNAGE_VERTICAL ? (S.signage?.signs || []).concat(S.nearbySigns || [])
-    .filter(sign => sign.mount !== 'wall' && Number.isFinite(sign.x) && Number.isFinite(sign.z)) : [];
+  const nearbyBayGrid = nearbyBays.length ? new PointGrid2D(12) : null;
+  for (const bay of nearbyBays) nearbyBayGrid.add(bay.x, bay.z, bay);
+  const reservedBayGrid = allBays.length || nearbyBays.length ? new PointGrid2D(12) : null;
+  for (const bay of allBays) reservedBayGrid.add(bay.x, bay.z, bay);
+  for (const bay of nearbyBays) reservedBayGrid.add(bay.x, bay.z, bay);
+  const signData = SIGNAGE_VERTICAL ? (S.signage?.signs || []).concat(S.nearbySigns || []) : [];
+  const signGrid = signData.some(sign => sign.mount !== 'wall' && Number.isFinite(sign.x) && Number.isFinite(sign.z)) ? new PointGrid2D(12) : null;
+  if (signGrid) for (const sign of signData) {
+    if (sign.mount !== 'wall' && Number.isFinite(sign.x) && Number.isFinite(sign.z)) signGrid.add(sign.x, sign.z, sign);
+  }
   const laneCorridors = reservedCorridors(S.signage?.busCorridors, 'bus')
     .concat(reservedCorridors(S.signage?.cycleCorridors, 'cycle'));
-  const reservedLaneMarks = S.signage?.laneMarks?.filter(mark => mark.k === 'cycle') || [];
+  const laneMarkGrid = S.signage?.laneMarks?.some(mark => mark.k === 'cycle') ? new PointGrid2D(12) : null;
+  for (const mark of S.signage?.laneMarks || []) if (mark.k === 'cycle') laneMarkGrid.add(mark.x, mark.z, mark);
   const allowsBayCar = (x, z, hx, hz, spec, bay) => {
     for (const end of [-1, 1]) for (const side of [-1, 1]) {
       const px = x + hx * end * spec.L / 2 - hz * side * spec.W / 2;
@@ -1061,31 +985,33 @@ function* generate(S, BUD) {
     const sp = SPECS[model], L = sp.L, W = sp.W;
     if (mappedBay && !allowsBayCar(x, z, hx, hz, sp, mappedBay)) return false;
     if (laneCorridors.length && carIntersectsReservedCorridors(laneCorridors, x, z, hx, hz, L, W)) return false;
-    for (const crossing of zebraFootprints) {
-      const dx = x - crossing.x, dz = z - crossing.z;
-      if (Math.abs(dx) > 15 || Math.abs(dz) > 15) continue;
+    if (zebraFootprintGrid?.find(x, z, 21.214, (crossingX, crossingZ, crossing) => {
+      const dx = x - crossingX, dz = z - crossingZ;
+      if (Math.abs(dx) > 15 || Math.abs(dz) > 15) return false;
       const { tx, tz, e1, e2, length } = crossing;
       const along = dx * tx + dz * tz, across = -dx * tz + dz * tx;
       const alignment = Math.abs(hx * tx + hz * tz), perpendicular = Math.abs(-hx * tz + hz * tx);
       const carAlong = (L * alignment + W * perpendicular) / 2;
       const carAcross = (L * perpendicular + W * alignment) / 2;
-      if (Math.abs(along) < length / 2 + carAlong + 0.35 &&
-          across > -e2 - carAcross - 0.2 && across < e1 + carAcross + 0.2) return false;
-    }
-    for (const bay of mappedBay ? nearbyBays : reservedBayFootprints) {
-      if (Math.abs(bay.x - x) > 8 || Math.abs(bay.z - z) > 8) continue;
-      if (Math.hypot(bay.x - x, bay.z - z) < Math.hypot(bay.length, bay.width) / 2 + L / 2) return false;
-    }
-    for (const sign of mappedSignPosts) if (Math.abs(sign.x - x) < L && Math.abs(sign.z - z) < L) {
-      const dx = sign.x - x, dz = sign.z - z;
-      if (Math.abs(dx * hx + dz * hz) < L / 2 + 0.3 && Math.abs(-dx * hz + dz * hx) < W / 2 + 0.3) return false;
-    }
-    for (const mark of reservedLaneMarks) {
-      const dx = x - mark.x, dz = z - mark.z;
-      if (Math.abs(dx) > 10 || Math.abs(dz) > 10) continue;
-      if (Math.abs(dx * mark.dx + dz * mark.dz) < 6 + L / 2 &&
-          Math.abs(dx * mark.dz - dz * mark.dx) < 0.75 + W / 2) return false;
-    }
+      return Math.abs(along) < length / 2 + carAlong + 0.35 &&
+          across > -e2 - carAcross - 0.2 && across < e1 + carAcross + 0.2;
+    })) return false;
+    const bayGrid = mappedBay ? nearbyBayGrid : reservedBayGrid;
+    if (bayGrid?.find(x, z, 11.314, (bayX, bayZ, bay) => {
+      if (Math.abs(bayX - x) > 8 || Math.abs(bayZ - z) > 8) return false;
+      return hyp2(bayX - x, bayZ - z) < hyp2(bay.length, bay.width) / 2 + L / 2;
+    })) return false;
+    if (signGrid?.find(x, z, L * 1.415, (signX, signZ, sign) => {
+      const dx = signX - x, dz = signZ - z;
+      return Math.abs(dx) < L && Math.abs(dz) < L &&
+        Math.abs(dx * hx + dz * hz) < L / 2 + 0.3 && Math.abs(-dx * hz + dz * hx) < W / 2 + 0.3;
+    })) return false;
+    if (laneMarkGrid?.find(x, z, 14.143, (markX, markZ, mark) => {
+      const dx = x - markX, dz = z - markZ;
+      return Math.abs(dx) <= 10 && Math.abs(dz) <= 10 &&
+        Math.abs(dx * mark.dx + dz * mark.dz) < 6 + L / 2 &&
+        Math.abs(dx * mark.dz - dz * mark.dx) < 0.75 + W / 2;
+    })) return false;
     const fx = hx * L / 2, fz = hz * L / 2, wx = -hz * (W / 2 + 0.08 - inset), wz = hx * (W / 2 + 0.08 - inset);
     for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const px = x + fx * a + wx * b, pz = z + fz * a + wz * b;
@@ -1097,13 +1023,12 @@ function* generate(S, BUD) {
     occAdd(x, z, L * 0.36); occAdd(x + hx * L * 0.3, z + hz * L * 0.3, 0.9); occAdd(x - hx * L * 0.3, z - hz * L * 0.3, 0.9);
     carCount++; return true;
   };
-  const MARKET = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraffello|Cassari|Argenteria/;
   {
     let bins = 0, stalls = 0;
     for (let ri = 0; ri < S.roads.length; ri++) {
       const r = S.roads[ri]; if (BUD.over()) yield;
       const base = roadClasses.parkedCarChance[r.k] * zoneCars(r); if (!base) continue;
-      const market = MARKET.test(r.n || '');
+      const market = MARKET_STALL_RE.test(r.n || '');
       let carry = R(0, 5);
       let binGap = R(10, 40);
       for (const { ax, az, length: L, tx, tz } of placementSegments(r.p, 0.5)) {
@@ -1158,14 +1083,15 @@ function* generate(S, BUD) {
   // reaches was counted as countryside (a third of the cars), and at the kerb a footprint that fits the asphalt by a hand's width often failed the 0.5 m cells of its mask.
   {
     const PK_CAP = Math.round(900 * S.den / 0.8);
-    const stops = P.items.filter(i => i.k === 'busstop').map(i => [i.x, i.z]);
-    for (let i = 0; i + 1 < BUS_STOPS.length; i += 2) { const x = BUS_STOPS[i], z = BUS_STOPS[i + 1]; if (x > S.x0 - 40 && x < S.x1 + 40 && z > S.z0 - 40 && z < S.z1 + 40) stops.push([x, z]); }
+    let stopGrid = null;
+    for (const item of P.items) if (item.k === 'busstop') (stopGrid ||= new PointGrid2D(12)).add(item.x, item.z, true);
+    for (let i = 0; i + 1 < BUS_STOPS.length; i += 2) { const x = BUS_STOPS[i], z = BUS_STOPS[i + 1]; if (x > S.x0 - 40 && x < S.x1 + 40 && z > S.z0 - 40 && z < S.z1 + 40) (stopGrid ||= new PointGrid2D(12)).add(x, z, true); }
     const rails = tramSegments(S, 20);
     const RZ = rampZones(), inRampZone = (x, z) => { for (const q of RZ) if (hyp2(q.zx - x, q.zz - z) < q.zl / 2 + 4) return true; return false; };
     const blocked = (x, z, hx, hz, L) => {   // the car's centre and its two ends
       for (const k of [0, -0.45, 0.45]) {
         const px = x + hx * L * k, pz = z + hz * L * k;
-        if (nearJunction(px, pz, 6) || nearPoint(zebras, px, pz, 3.2) || nearPoint(stops, px, pz, 12) || inRampZone(px, pz) || (nearSegment(rails, px, pz, 2.7))) return true;
+        if (nearJunction(px, pz, 6) || hasPoint(zebraGrid, px, pz, 3.2) || hasPoint(stopGrid, px, pz, 12) || inRampZone(px, pz) || (rails.anyWithin(px, pz, 2.7))) return true;
       }
       return false;
     };
@@ -1286,14 +1212,15 @@ function* generate(S, BUD) {
       for (let q = 0; q < ring.length; q++) {
         if (!setFacadeEdge(facadeEdge, ring, q, 6)) continue;
         const { A, dx, dz, L, mx: cxm, mz: czm } = facadeEdge;
+        const tx = dx / L, tz = dz / L;
         if (!inBounds(cxm, czm, 10)) continue;
         const { nx, nz } = outward(facadeEdge);
         const dist = distEff(cxm, czm), pk = 0.075 * Math.max(0.2, 1 - dist / 1500) * DEN;
         for (let s = R(1, 10); s < L - 1.5; s += R(18, 40)) {
           if (rand() > pk) continue;
-          const x = A[0] + dx * s / L + nx * 0.62, z = A[1] + dz * s / L + nz * 0.62;
+          const x = A[0] + tx * s + nx * 0.62, z = A[1] + tz * s + nz * 0.62;
           if (nearJunction(x, z, 5)) continue;
-          park(x, z, dx / L, dz / L, 1 + Math.floor(rand() * rand() * 6));
+          park(x, z, tx, tz, 1 + Math.floor(rand() * rand() * 6));
         }
       }
     }
@@ -1404,10 +1331,7 @@ function* generate(S, BUD) {
       const inRun = (x, z) => { const t = ((x - ax) * abx + (z - az) * abz) / ab2; if (t < 0.02 || t > 0.98) return false; const qx = ax + abx * t - x, qz = az + abz * t - z; return qx * qx + qz * qz < 45 * 45; };
       S.roads.forEach(r => {
         if (!r.n || !/maqueda/i.test(r.n)) return;
-        const p = pairs(r.p);
-        for (let i = 0; i < p.length - 1; i++) {
-          const A = p[i], B = p[i + 1], dx = B[0] - A[0], dz = B[1] - A[1], L = hyp2(dx, dz); if (L < 3) continue;
-          const tx = dx / L, tz = dz / L;
+        forEachSeg(pairs(r.p), 3, (A, B, dx, dz, L, tx, tz) => {
           for (let s = 2 + 3 * hash3(A[0], A[1], 4.4); s < L - 1; s += 5) {
             const cx = A[0] + tx * s, cz = A[1] + tz * s; if (!inBounds(cx, cz) || !inRun(cx, cz) || nearJunction(cx, cz, 7)) continue;
             for (const side of [-1, 1]) {
@@ -1416,7 +1340,7 @@ function* generate(S, BUD) {
               put('planter' + Math.floor(hash3(x, z, 1.9) * 3), x, gy(x, z), z, Math.atan2(-tz, tx), 1); occAdd(x, z, 0.8); pots++;
             }
           }
-        }
+        });
       });
     }
     stats.pots = pots;
@@ -1434,8 +1358,7 @@ function* generate(S, BUD) {
       let best = 0, ang = 0;
       for (let i = 0; i < pts.length - 1; i++) { const l = hyp2(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); if (l > best) { best = l; ang = Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]); } }
       const ca = Math.cos(ang), sa = Math.sin(ang);
-      const u = pts.map(p => p[0] * ca + p[1] * sa), v = pts.map(p => -p[0] * sa + p[1] * ca);
-      const u0 = Math.min(...u), u1 = Math.max(...u), v0 = Math.min(...v), v1 = Math.max(...v);
+      const [u0, u1, v0, v1] = projectedBounds(pts, ca, sa);
       const wide = (v1 - v0) > 9;   // two rows of nose-in cars, else parallel
       for (let uu = u0 + 1.3; uu < u1; uu += wide ? 2.5 : 5.3) for (let vv = v0 + 2.3; vv < v1; vv += wide ? 5.2 : 2.6) {
         const rEmpty = rl(), rm = rl(), rcol = rl(), rshade = rl(), rf1 = rl(), rf2 = rl();
@@ -1612,10 +1535,10 @@ function* generate(S, BUD) {
       globalThis.__megaTap?.(px, pz, nx, nz, name);   // tools/film: where the big heaps are
       return true;
     };
-    const free = (x, z) => !inB(x, z) && !occHit(x, z, 0.55);
     // a pile or dump must leave the carriageway passable: on a pavement, or at least 3 m of street across from it
     const passable = (x, z, nx, nz) => raisedMask(x, z) || paving(x, z) || march(x, z, nx, nz, 5, (a, b) => !inB(a, b)) >= 3.1;
     const lane = (x, z) => road(x, z) || raisedMask(x, z) || paving(x, z);
+    const freeLane = (x, z) => !inB(x, z) && !occHit(x, z, 0.55) && lane(x, z);
     const wallSpot = (A, nx, nz, s, L, dx, dz, off) => { const x = A[0] + dx * s / L + nx * off, z = A[1] + dz * s / L + nz * off; return [x, z]; };
     // piles beside the real and procedural cassonetti
     for (const [x, z, nx, nz, tx, tz, over] of binSites) {
@@ -1624,12 +1547,12 @@ function* generate(S, BUD) {
       const nn = 1 + (rt() < 0.3 * sq ? 1 : 0) + (over && rt() < 0.4 ? 1 : 0);
       for (let q = 0; q < nn; q++) {
         const px = x + tx * (q ? RT(-1.7, 1.7) : RT(-0.9, 0.9)) + nx * RT(-0.15, 0.35), pz = z + tz * (q ? RT(-1.7, 1.7) : RT(-0.9, 0.9)) + nz * RT(-0.15, 0.35);
-        if (!free(px, pz) || !lane(px, pz) || !passable(px, pz, nx, nz)) continue;
+        if (!freeLane(px, pz) || !passable(px, pz, nx, nz)) continue;
         put(pileName(), px, gy(px, pz), pz, RT(0, TAU), RT(0.85, 1.15)); occAdd(px, pz, 0.5); st.piles++;
       }
     }
     for (const it of osm) {
-      if (it.k === 'bin_big' && !inB(it.x, it.z) && rt() < 0.6) { const px = it.x + RT(-1.2, 1.2), pz = it.z + RT(-1.2, 1.2); if (free(px, pz) && lane(px, pz)) { put(pileName(), px, gy(px, pz), pz, RT(0, TAU)); occAdd(px, pz, 0.5); st.piles++; } }
+      if (it.k === 'bin_big' && !inB(it.x, it.z) && rt() < 0.6) { const px = it.x + RT(-1.2, 1.2), pz = it.z + RT(-1.2, 1.2); if (freeLane(px, pz)) { put(pileName(), px, gy(px, pz), pz, RT(0, TAU)); occAdd(px, pz, 0.5); st.piles++; } }
     }
     // along building walls: loose piles, dumped junk, litter
     for (const o of own) {
@@ -1638,6 +1561,7 @@ function* generate(S, BUD) {
       for (let q = 0; q < ring.length; q++) {
         if (!setFacadeEdge(facadeEdge, ring, q, 5)) continue;
         const { A, dx, dz, L, mx: cxm, mz: czm } = facadeEdge;
+        const tx = dx / L, tz = dz / L;
         if (!inBounds(cxm, czm, 8)) continue;
         const { nx, nz } = outward(facadeEdge);
         const sq = squalor(cxm, czm);
@@ -1646,7 +1570,7 @@ function* generate(S, BUD) {
           const u = rt();
           if (u > 0.55 * sq * sq + 0.02) continue;
           const [x, z] = wallSpot(A, nx, nz, s, L, dx, dz, 0.5);
-          if (!free(x, z) || !lane(x, z) || nearJunction(x, z, 3.5) || !passable(x, z, nx, nz)) continue;
+          if (!freeLane(x, z) || nearJunction(x, z, 3.5) || !passable(x, z, nx, nz)) continue;
           const kind = rt();
           if (kind < 0.55) { put(pileName(), x, gy(x, z), z, RT(0, TAU), RT(1.0, 1.5)); st.piles++; occAdd(x, z, 0.6); }
           else if (kind < 0.62) {
@@ -1664,7 +1588,7 @@ function* generate(S, BUD) {
       if (it.k !== 'shop' || rt() > 0.05 + 0.1 * squalor(it.x, it.z)) continue;
       const w = nearWall(it.x, it.z, 8); if (!w) continue;
       const x = w.px + w.nx * 0.55 + (-w.nz) * RT(-1.5, 1.5), z = w.pz + w.nz * 0.55 + w.nx * RT(-1.5, 1.5);
-      if (!free(x, z) || !lane(x, z) || !passable(x, z, w.nx, w.nz)) continue;
+      if (!freeLane(x, z) || !passable(x, z, w.nx, w.nz)) continue;
       put('cardboard', x, gy(x, z), z, Math.atan2(w.nx, w.nz) + RT(-0.3, 0.3), RT(0.8, 1.1)); occAdd(x, z, 0.7); st.cardboard++;
     }
     // kerb litter in the gutter, thicker in the poor quarters
@@ -1693,10 +1617,10 @@ function* generate(S, BUD) {
             if (e < 1.4 || e + e2 < 4) continue;
             if (rt() < 0.3) { if (tryMega(cx + nx * e, cz + nz * e, -nx, -nz)) continue; }
             const d = e - 0.55, x = cx + nx * d, z = cz + nz * d;
-            if (!free(x, z) || !lane(x, z)) continue;
+            if (!freeLane(x, z)) continue;
             const rot = Math.atan2(-nx, -nz) + RT(-0.4, 0.4), k = rt();
             put(k < 0.45 ? 'mwaste' + Math.floor(rt() * 2) : k < 0.7 ? 'mcrates' : k < 0.85 ? 'cardboard' : pileName(), x, gy(x, z) + (k < 0.45 ? 0.012 : 0), z, rot, RT(0.85, 1.15)); occAdd(x, z, 0.7); st.market++;
-            if (k < 0.45 && rt() < 0.6) { const x2 = x + tx * RT(-1.5, 1.5), z2 = z + tz * RT(-1.5, 1.5); if (free(x2, z2) && lane(x2, z2)) { put('mwaste' + Math.floor(rt() * 2), x2, gy(x2, z2) + 0.012, z2, RT(0, TAU), RT(0.8, 1.2)); st.market++; } }
+            if (k < 0.45 && rt() < 0.6) { const x2 = x + tx * RT(-1.5, 1.5), z2 = z + tz * RT(-1.5, 1.5); if (freeLane(x2, z2)) { put('mwaste' + Math.floor(rt() * 2), x2, gy(x2, z2) + 0.012, z2, RT(0, TAU), RT(0.8, 1.2)); st.market++; } }
           }
         }
       }
@@ -1805,7 +1729,7 @@ function* generate(S, BUD) {
             const o = nearRoad(cx + nx * (e + g + 1.5), cz + nz * (e + g + 1.5), 6);
             if (!o || o.road === r || !VIALE.test(o.road.n || '') || Math.abs(o.tx * tx + o.tz * tz) < 0.8) continue;
             const d = g < SEP_RAIL ? e + g / 2 + ROW_RAIL : g <= SEP_ONE ? e + g / 2 : e + SEP_EDGE, x = cx + nx * d, z = cz + nz * d;
-            if (!inBounds(x, z) || nearPoint(treePts, x, z, ROW_GAP) || nearJunction(x, z, 9)) continue;
+            if (!inBounds(x, z) || hasPoint(treeGrid, x, z, ROW_GAP) || nearJunction(x, z, 9)) continue;
             const u = hash3(x * 0.61, z * 0.37, 2.9), kind = u < 0.12 ? 'palm_fan_a' : u < 0.2 ? 'palm_date_a' : 'pine';
             if (placeTree(x, z, kind, kind === 'pine' ? 1.15 : 1.0, null)) sn++;
           }
@@ -1833,7 +1757,7 @@ function* generate(S, BUD) {
     }
 
     // c) street lamps on the residential grid (the procedural poles above only follow the primary to tertiary roads)
-    const rl = [];
+    let rl = null;
     for (const r of S.roads) {
       if (r.k !== 'residential' && r.k !== 'unclassified' && r.k !== 'living_street') continue;
       if (BUD.over()) yield;
@@ -1845,8 +1769,8 @@ function* generate(S, BUD) {
           const e = march(cx, cz, nx, nz, 9, road); if (e < 1) continue;
           const x = cx + nx * (e + 0.55), z = cz + nz * (e + 0.55);
           if (!inBounds(x, z) || !(raisedMask(x, z) || paving(x, z)) || inB(x, z) || nearWall(x, z, 0.6) || nearJunction(x, z, 5)) continue;
-          if (lampNear(x, z, 24) || rl.some(q => hyp2(q[0] - x, q[1] - z) < 24)) continue;
-          rl.push([x, z]); put('lamp_pole', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5); st.lamps++;
+          if (lampNear(x, z, 24) || (rl && rl.find(x, z, 24) !== null)) continue;
+          (rl ||= new PointGrid2D(24)).add(x, z, true); put('lamp_pole', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5); st.lamps++;
         }
       }
     }
@@ -1920,12 +1844,12 @@ function* generate(S, BUD) {
       for (const { ax, az, length: L, tx, tz } of placementSegments(r.p, 3)) {
         for (let s = cl[0] * (0.3 + 0.7 * tspot(ax, az, 7)); s < L; s += cl[0]) {
           const cx = ax + tx * s, cz = az + tz * s;
-          if (!inBounds(cx, cz) || nearJunction(cx, cz, 8) || nearPoint(zebras, cx, cz, 5)) continue;
+          if (!inBounds(cx, cz) || nearJunction(cx, cz, 8) || hasPoint(zebraGrid, cx, cz, 5)) continue;
           for (const sg of [1, -1]) {
             if (tspot(cx, cz, sg + 11) > cl[1] * f * scale) continue;
             const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) continue;
             const x = cx + nx * (e + (fast ? 3.5 : 1.7)), z = cz + nz * (e + (fast ? 3.5 : 1.7));
-            if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 1.7) || (!hushed(x, z) && treeCleared(x, z)) || nearJunction(x, z, 8) || nearPoint(zebras, x, z, 4) || nearPoint(treePts, x, z, 6) || lampNear(x, z, 2.5) || nearFence(x, z, 1.3) || nearBridge(x, z)) continue;
+            if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 1.7) || (!hushed(x, z) && treeCleared(x, z)) || nearJunction(x, z, 8) || hasPoint(zebraGrid, x, z, 4) || hasPoint(treeGrid, x, z, 6) || lampNear(x, z, 2.5) || nearFence(x, z, 1.3) || nearBridge(x, z)) continue;
             const y = groundY(x, z); if (y < 1.0 || Math.abs(y - groundY(cx, cz)) > 1.5 || fall(x, z) > 0.3) continue;
             const sp = spOf(weightedChoice(mix, tspot(x, z, 5)), x, z);
             if (placeTree(x, z, sp.m, 1.05 + 0.25 * tspot(x, z, 9), sp.t)) tn++;
@@ -1957,11 +1881,13 @@ function* generate(S, BUD) {
         px = x; py = y; pz = z;
       }
     };
-    const lampHere = (x, z, r) => {   // a lamp pole of any of the rows so far (the real ones, the kerb rows of 4 and 12 c, these)
-      if (lampsReal.some(q => hyp2(q.x - x, q.z - z) < r)) return true;
-      const b = buckets.lamp_pole; if (b) for (const e of b.values()) for (let i = 0; i < e.m.length; i += 5) if (hyp2(e.m[i] - x, e.m[i + 2] - z) < r) return true;
-      return false;
-    };
+    let poleGrid = null;
+    const poles = buckets.lamp_pole;
+    if (poles) {
+      poleGrid = new PointGrid2D(24);
+      for (const e of poles.values()) for (let i = 0; i < e.m.length; i += 5) poleGrid.add(e.m[i], e.m[i + 2], true);
+    }
+    const lampHere = (x, z, r) => (lampGrid && lampGrid.find(x, z, r) !== null) || (poleGrid && poleGrid.find(x, z, r) !== null);
     let np = 0, nl = 0, nw = 0;
     const POLE_CAP = Math.round(120 * DEN), LAMP_CAP = Math.round(60 * DEN);
     for (const r of S.roads) {
@@ -1982,10 +1908,10 @@ function* generate(S, BUD) {
         let s = carry;
         for (; s < L2; s += 38 + 8 * pspot(ax + s, az, 4)) {
           const cx = ax + tx * s, cz = az + tz * s;
-          if (!inBounds(cx, cz) || nearJunction(cx, cz, 5) || nearPoint(zebras, cx, cz, 3)) { prev = null; continue; }
+          if (!inBounds(cx, cz) || nearJunction(cx, cz, 5) || hasPoint(zebraGrid, cx, cz, 3)) { prev = null; continue; }
           const e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) { prev = null; continue; }
           const x = cx + nx * (e + 1.0), z = cz + nz * (e + 1.0);
-          if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 0.9) || occHit(x, z, 0.5) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z) || (nearSegment(trams, x, z, 35))) { prev = null; continue; }
+          if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 0.9) || occHit(x, z, 0.5) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z) || (trams.anyWithin(x, z, 35))) { prev = null; continue; }
           const y = groundY(x, z); if (y < 0.8 || Math.abs(y - groundY(cx, cz)) > 1.8 || fall(x, z) > 0.4) { prev = null; continue; }
           if (np >= POLE_CAP) break;
           const conc = pspot(x, z, 6) < 0.45;   // concrete poles in the new quarters, wood elsewhere
@@ -2018,9 +1944,9 @@ function* generate(S, BUD) {
             if (!inBounds(cx, cz) || pspot(cx, cz, 12) > 0.5 + 0.5 * bu) continue;
             const e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) continue;
             const x = cx + nx * (e + 0.7), z = cz + nz * (e + 0.7);
-            if (!inBounds(x, z) || road(x, z) || raisedMask(x, z) || inB(x, z) || nearWall(x, z, 0.8) || nearJunction(x, z, 6) || nearPoint(zebras, x, z, 3) || lampHere(x, z, 30) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z)) continue;
+            if (!inBounds(x, z) || road(x, z) || raisedMask(x, z) || inB(x, z) || nearWall(x, z, 0.8) || nearJunction(x, z, 6) || hasPoint(zebraGrid, x, z, 3) || lampHere(x, z, 30) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z)) continue;
             const y = groundY(x, z); if (y < 0.8 || Math.abs(y - groundY(cx, cz)) > 1.8 || fall(x, z) > 0.4) continue;
-            put('lamp_pole', x, y, z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5); nl++;
+            put('lamp_pole', x, y, z, Math.atan2(nx, nz) + Math.PI / 2); (poleGrid ||= new PointGrid2D(24)).add(x, z, true); occAdd(x, z, 0.5); nl++;
           }
         }
       }
@@ -2054,7 +1980,6 @@ function* generate(S, BUD) {
             const lx = cx + nx * (fl[0] - 0.35), lz = cz + nz * (fl[0] - 0.35), rx = cx - nx * (fr[0] - 0.35), rz = cz - nz * (fr[0] - 0.35);
             const y = Math.max(groundY(lx, lz), groundY(rx, rz), groundY(cx, cz)) + Math.min(7.4, Math.min(fl[1].h, fr[1].h) - 1.5), span = fl[0] + fr[0], sag = 0.012 * span + 0.15;
             wire(lx, y, lz, rx, y, rz, sag);
-            // the lamp: a short stem from the lowest point of the wire and a flat shade with a pale lens under it
             const mx = (lx + rx) / 2, mz = (lz + rz) / 2, my = y - sag, hs = 0.28;
             wm.box(mx - 0.03, my - 0.45, mz - 0.03, mx + 0.03, my, mz + 0.03, lampCol);
             wm.frust(my - 0.62, [mx - hs, mz - hs, mx + hs, mz + hs], my - 0.45, [mx - 0.1, mz - 0.1, mx + 0.1, mz + 0.1], lampCol, 0.7, 1, false);
@@ -2078,7 +2003,7 @@ function* generate(S, BUD) {
 const PDEN = 0.8, PBUD = 3;
 
 // ------------------------------------------------------------------ the module
-const MARKET_OR_POOR = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraffello|Cassari|Argenteria|Capo\b|Carini|Beati Paoli|Albergheria|Casa Professa|Divisi|Lattarini|Biscottari|Bandiera|Alloro|Cala\b|Sant'Agostino|Schioppettieri|Ponticello|Sant'Anna|Collegio di Maria|Marina/;
+const MARKET_OR_POOR = new RegExp(`${MARKET_RE.source}|${POOR_RE.source}`);
 
 // ctx: { scene, raisedMask, CURB }. Props now exist per tile only: call api.attachWorld(world) once the streamer exists; every tile that
 // reaches full detail gets its props (parked cars, bins, rubbish, scooters, trees, lamps, benches, kiosks, stalls ...), built in slices of a few
@@ -2086,13 +2011,14 @@ const MARKET_OR_POOR = /Ballar|Vucciria|Caracciolo|Chiappara|Maccheronai|Garraff
 export function buildProps(ctx) {
   const { scene, raisedMask, CURB } = ctx;
   const T = 500;
-  let W = null, cull = [];
+  let W = null, cull = [], detachWorld = null, worldGeneration = 0, detached = false;
   const jobs = new Map();       // tile key -> job
   const tileIdx = new Map();    // tile (i * 4096 + j) -> building index of a built tile
   const tkey = (i, j) => i * 4096 + j;
   const inBAny = (x, z) => { const t = tileIdx.get(tkey(Math.floor(x / T), Math.floor(z / T))); return t ? t.inB(x, z) : false; };
-  const gy = (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0);
-  const phys = makePhysics({ inB: inBAny, gy, scene }, { THREE, models: MODELS, specs: SPECS, scaledModels: SCALE_R });
+  const gy = makeSurfaceElevation(raisedMask, CURB);
+  const phys = makePhysics({ inB: inBAny, gy, scene }, { THREE, models: MODELS, specs: SPECS, scaledModels: SCALE_R, obbs: PROP_OBBS });
+  propsOwners++;
   const lamps = createSignalLamps();   // the lit lens of every signal head in the scene
   const tstats = { tiles: 0, built: 0, instances: 0, tris: 0, ms: 0, msMax: 0, lamps: 0, stepMax: 0, cpu: 0, queued: () => [...jobs.values()].filter(j => j.phase < 3).length };
 
@@ -2125,7 +2051,7 @@ export function buildProps(ctx) {
       ctx, tk: t.k, tram, P, seed: 1868 + k, seed2: 7011 + k, seed3: 4242 + k, cell: 250,
       signage: d.signage, nearbyBays, nearbySigns, parkingSurfaceAt: W?.parkingSurfaceAt,
       x0, z0, x1, z1, aoi: [x0, z0, x1, z1], inBounds: (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1,
-      idx: makeIndex(blds), bdata: blds, ownCount: d.buildings.length,   // (bdata[i] is the building of idx.bl[i]: its name and heights)
+      idx: null, bdata: blds, ownCount: d.buildings.length,   // (bdata[i] is the building of idx.bl[i]: its name and heights; idx built yieldably in generate())
       sideZebras: t.sideZebras || [],   // the zebras at the mouths of side streets (src/streets.js sideZebrasIter, made with the tile's paint)
       roadJunctions: job.roadLayout?.roads === d.roads ? job.roadLayout.junctions : undefined,
       roads: d.roads, hotRoads: d.roads.concat(nroads), curbs: st.curbs || [], asphalt: st.asphalt || [], paving: st.paving || [], green: (st.green || []).concat(st.verge || []),
@@ -2135,6 +2061,30 @@ export function buildProps(ctx) {
   }
 
   const batchResources = { models: MODELS, materials: MATS, signMaterial: signMat, billboardModel };
+  const prefetchController = new AbortController();
+  if (isBakingEnabled() && typeof document !== 'undefined' && typeof fetch === 'function') {
+    prefetchRuntimeAssets({
+      baseUrl: './baking',
+      THREE,
+      signal: prefetchController.signal,
+      onPropModel: (id, geo, lod) => {
+        if (detached) return;
+        const entry = MODELS[id];
+        if (!entry) return;
+        if (!BAKED_MODEL_LEASES.has(geo)) {
+          const lease = leaseBakedGeometry(geo);
+          if (!lease) return;
+          BAKED_MODEL_LEASES.set(geo, lease);
+        }
+        if (lod === 'lod0') {
+          if (!entry.proceduralGeo) entry.proceduralGeo = entry.geo;
+          entry.geo = geo;
+        } else {
+          entry[lod] = geo;
+        }
+      },
+    }).catch(error => { if (error?.name !== 'AbortError') console.warn('[props] prefetch', error); });
+  }
 
   // ---------- job steps
   const BUD = { t: 0, over: () => performance.now() > BUD.t };
@@ -2173,7 +2123,7 @@ export function buildProps(ctx) {
   function pump(now) {
     if (now - lastPump < 2) return;
     lastPump = now;
-    BUD.t = now + PBUD;
+    BUD.t = now + frameBudget.claim(PBUD, 0.35, 3.5);
     for (;;) {
       let best = null, bd = 1e18;
       for (const j of jobs.values()) if (j.phase < 3) { const dx = j.cx - cp.x, dz = j.cz - cp.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } }
@@ -2209,23 +2159,67 @@ export function buildProps(ctx) {
     if (job.lamps) lampsChanged();
   }
   function attachWorld(world) {
+    if (detached) return;
+    if (W === world) return;
+    const generation = ++worldGeneration;
+    // Invalidate callbacks before unsubscribing: a queued event from the old
+    // streamer must not recreate its tiles during or after detachment.
+    W = null;
+    if (detachWorld) {
+      detachWorld(); detachWorld = null;
+      for (const job of [...jobs.values()]) dropTile(job.t);
+    }
     W = world;
-    world.onTile((kind, t, roadLayout) => { if (kind === 'full') startTile(t, roadLayout); else dropTile(t); });
-    world.onDriveTile((kind, t, roadLayout) => { if (kind === 'drive') startTile(t, roadLayout); else dropTile(t); });
+    if (!world) return;
+    const detachTile = world.onTile((kind, t, roadLayout) => { if (generation !== worldGeneration) return; if (kind === 'full') startTile(t, roadLayout); else dropTile(t); });
+    const detachDriveTile = world.onDriveTile?.((kind, t, roadLayout) => { if (generation !== worldGeneration) return; if (kind === 'drive') startTile(t, roadLayout); else dropTile(t); });
+    detachWorld = () => { detachTile?.(); detachDriveTile?.(); };
   }
 
   // Distance culling per cell mesh, decided before each render (shadow pass included); also where the tile jobs get their slice of time.
-  const prev = scene.onBeforeRender;
-  scene.onBeforeRender = function (r, sc, camera, ...rest) {
-    if (camera.userData.cockpitMirror) { prev.call(this, r, sc, camera, ...rest); return; }
+  const renderProps = function (r, sc, camera, ...rest) {
+    if (camera.userData.cockpitMirror) return;
     camera.getWorldPosition(cp);
-    pump(performance.now());
     // [perf pass] sqrt instead of Math.hypot: hypot boxed a heap number per cell mesh per frame
-    for (let i = 0; i < cull.length; i++) { const im = cull[i], b = im.boundingSphere, dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius; im.visible = d < im.userData.maxd; if (im.userData.shadowd) im.castShadow = d < im.userData.shadowd; }
+    for (let i = 0; i < cull.length; i++) {
+      const im = cull[i], b = im.boundingSphere, dx = b.center.x - cp.x, dy = b.center.y - cp.y, dz = b.center.z - cp.z;
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - b.radius;
+      const vis = d < im.userData.maxd;
+      im.visible = vis;
+      if (im.userData.shadowd) im.castShadow = d < im.userData.shadowd;
+      const lm = im.userData.lodModel;
+      if (vis && lm) {
+        let tier = im.userData.lodTier || 0;
+        if (tier === 0) {
+          if (d >= 125 && lm.lod3) tier = 3;
+          else if (d >= 73 && lm.lod2) tier = 2;
+        } else if (tier === 2) {
+          if (d >= 125 && lm.lod3) tier = 3;
+          else if (d < 67 || !lm.lod2) tier = 0;
+        } else {
+          if (d < 115 || !lm.lod3) tier = (d >= 73 && lm.lod2) ? 2 : (d < 67 || !lm.lod2) ? 0 : 2;
+        }
+        im.userData.lodTier = tier;
+        const nextGeo = tier === 3 ? lm.lod3 : tier === 2 ? lm.lod2 : lm.geo;
+        if (im.geometry !== nextGeo) im.geometry = nextGeo;
+      }
+    }
     phys.flush(cp); lamps.update();
-    prev.call(this, r, sc, camera, ...rest);
   };
-  const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/markets.js
+  const removeRender = addPropsRender(scene, renderProps);
+  const api = { pump: cam => { if (!detached) { cam.getWorldPosition(cp); pump(performance.now()); } }, collidePlayer: phys.collidePlayer, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/markets.js
+  api.detach = () => {
+    if (detached) return;
+    attachWorld(null);
+    detached = true;
+    prefetchController.abort();
+    removeRender();
+    clearTimeout(lampTimer);
+    phys.dispose();
+    if (globalThis.window?.__props === api) delete window.__props;
+    if (globalThis.window?.__signals?.lamps === lamps) delete window.__signals;
+    if (--propsOwners === 0) releasePropModels();
+  };
   api.grid = phys.grid;
   if (location.search.includes('debug')) { window.__props = Object.assign(api, { jobs, phys }); window.__signals = { clock: signalClock, lamps, light: signalLight }; }
   return api;

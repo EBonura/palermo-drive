@@ -28,7 +28,6 @@ import { missionDistance, timedRouteCard } from './hud.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, rng } from './core.js';
 import { JOBS, KIND_COLOR, createMissionSlot } from './event-calls.js';
-import { esc } from './esc.js';
 import { farePrice, fareTip } from './event-fares.js';
 
 

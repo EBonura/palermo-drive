@@ -97,9 +97,7 @@ function computeFinalReward(mission) {
       total += Math.floor(mission.remainingTime * preset.timeBonusPerSecond);
     }
     if (Number.isFinite(preset.perItemReward) && preset.perItemReward > 0) {
-      const collected = mission.objectives
-        .filter(o => o.type === 'collect-item')
-        .reduce((sum, o) => sum + o.progress, 0);
+      const collected = mission.objectives.reduce((sum, objective) => sum + (objective.type === 'collect-item' ? objective.progress : 0), 0);
       total += collected * preset.perItemReward;
     }
   }
@@ -147,7 +145,7 @@ function snapshotMission(mission) {
   };
 }
 
-export function createMissionEngine({ wallet, onTransition, onObjectiveComplete } = {}) {
+export function createMissionEngine({ wallet, onTransition, onObjectiveComplete, onOutcome } = {}) {
   const registry = new Map();
   let state = 'available';
   let activeMission = null;
@@ -163,13 +161,10 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete 
     if (prevState === nextState) return;
     state = nextState;
     if (typeof onTransition === 'function') {
-      onTransition({
-        from: prevState,
-        to: nextState,
-        reason,
-        mission: snapshotMission(missionForEvent),
-      });
+      onTransition({ from: prevState, to: nextState, reason, mission: snapshotMission(missionForEvent) });
     }
+    if ((nextState === 'completed' || nextState === 'failed') && typeof onOutcome === 'function')
+      onOutcome({ ok: nextState === 'completed', reason, mission: snapshotMission(missionForEvent) });
   }
 
   function registerMission(def) {
@@ -324,6 +319,7 @@ export function createMissionEngine({ wallet, onTransition, onObjectiveComplete 
     if (disposed || state !== 'active' || !activeMission) return false;
     const obj = activeMission.objectives[activeMission.currentObjectiveIndex];
     if (!obj || obj.completed) return false;
+    if ((eventType === 'collect' || eventType === 'deliver') && obj.itemId && payload?.itemId && payload.itemId !== obj.itemId) return false;
 
     const event = OBJECTIVE_EVENTS.get(eventType);
     if (!event || (obj.type !== event.type && obj.type !== 'timed-objective')) return false;

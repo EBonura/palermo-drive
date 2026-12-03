@@ -1,4 +1,5 @@
 import { Component, UI, createElement, setText } from '../ui/components.js';
+import { clamp } from '../math.js';
 // Online multiplayer, on by default (?p2p=off turns it off; the ?p2p name is the test and debug switch, kept from the first version): one WebSocket to the game's relay (relay-worker/), nothing else.
 // The relay forwards each player's state to the players near them and tells us who they are (ENTER, LEAVE); players never learn each other's address.
 // Write-up, protocol and numbers: docs/ONLINE.md. Frames: src/online/wire.js. The socket and its reconnecting: src/online/link.js. The address of the relay: assets/online/endpoints.json.
@@ -54,7 +55,6 @@ const KEEP_MOVING = 1000, KEEP_PARKED = 4000, KEEP_MOVING_NOBODY = 4000, KEEP_PA
 const DR_POS = 0.3, DR_TH = 0.05, DR_V = 0.75, DR_STEER = 0.1, DR_ROLL = 0.075, DR_LEAN = 0.1, DR_H = 0.2, DR_SCALE = 25;
 const DRAW_R = 400, DRAW_OUT = 480, SAY_R = 1000;   // SAY_R: how far a phrase is heard (the owner's 1 km, 21 Nov 2026); past DRAW_R it comes as a line with the name, no bubble (IN.SAY_FAR)   // DRAW_R, DRAW_OUT: metres, a player farther than this is a dot with a name on the maps, not a car (fades in again inside DRAW_R)
 
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const wrapPI = a => a - TAU * Math.floor((a + Math.PI) / TAU);
 
 export function createOnline(env) {

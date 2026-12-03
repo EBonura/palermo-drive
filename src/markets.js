@@ -16,6 +16,7 @@ import { createMeshBuilder } from './geometry/mesh-builder.js';
 import { CompositionModelBuilder } from './geometry/composition-model.js';
 import { AssetRegistry } from './engine/assets/registry.js';
 import { assetDefinition, entries } from './engine/assets/compiled-street.js';
+import { PointGrid2D } from './props/spatial-context.js';
 
 const stallModels = assetDefinition('market-stalls');
 
@@ -106,6 +107,8 @@ export function createMarkets(env) {
 
   const markets = MARKETS.map(M => {
     const n = M.s.length, S = M.s;
+    const vendorGrid = new PointGrid2D(24);
+    S.forEach((s, i) => vendorGrid.add(s[0], s[1], i));
     // which stalls go to which mesh
     const byBody = [[], [], [], [], []], byAw = [[], [], [], []], tarps = [], cr = [];
     S.forEach((s, i) => { byBody[s[3]].push(i); if (s[4] < 4) byAw[s[4]].push(i); else tarps.push(i); if (s[5]) cr.push(i); });
@@ -135,7 +138,7 @@ export function createMarkets(env) {
       box({ mk: null, i, part: 1, thr: THR_STALL, segs: [], gone: false }, s[0], s[1], s[2], -1.1, -0.45, 1.1, 0.45);
       if (s[5]) { const [px, pz] = cratePos(s); box({ mk: null, i, part: 2, thr: THR_CRATES, segs: [], gone: false }, px, pz, s[2], -0.3, -0.22, 0.92, 0.27); }
     });
-    const m = { M, n, S, parts, bulb, meshes, where, ent, dead: new Uint8Array(n), on: false, y: new Float32Array(n), ids: new Int32Array(n).fill(-1), t0: 0, again: false };
+    const m = { M, n, S, parts, bulb, meshes, where, ent, dead: new Uint8Array(n), on: false, y: new Float32Array(n), ids: new Int32Array(n).fill(-1), vendorGrid, vendorSlots: [], vendorCandidates: [], vendorCandidatePool: [], t0: 0, again: false };
     for (const e of ent) e.mk = m;
     return m;
   });
@@ -210,32 +213,44 @@ export function createMarkets(env) {
   };
 
   let peds = null, tick = 0, t = 0, open = true, hour = 12;
-  function vendors(mk, cx, cz) {
-    const S = mk.S, near = [];
-    for (let i = 0; i < mk.n; i++) { const d = Math.hypot(S[i][0] - cx, S[i][1] - cz); if (mk.ids[i] >= 0) { if (d > FAR_V || !open) { peds.remove(mk.ids[i]); mk.ids[i] = -1; } } else if (open && d < NEAR_V && !(mk.dead[i] & 1)) near.push([d, i]); }   // (no new vendor for a smashed stall; the one standing there stays until they are far)
-    near.sort((a, b) => a[0] - b[0]);
+  function vendors(mk, cx, cz, activeCount) {
+    const S = mk.S, near = mk.vendorCandidates, pool = mk.vendorCandidatePool, active = mk.vendorSlots; let candidateCount = 0;
+    near.length = 0;
+    for (let j = 0; j < active.length;) {
+      const i = active[j], s = S[i];
+      if (!open || Math.hypot(s[0] - cx, s[1] - cz) > FAR_V) { peds.remove(mk.ids[i]); mk.ids[i] = -1; active.splice(j, 1); activeCount--; }
+      else j++;
+    }
+    if (open) mk.vendorGrid.forEachWithin(cx, cz, NEAR_V, (_x, _z, i, d) => {
+      if (mk.ids[i] < 0 && !(mk.dead[i] & 1)) {
+        const candidate = pool[candidateCount] || (pool[candidateCount] = [0, 0]);
+        candidate[0] = d; candidate[1] = i; near.push(candidate); candidateCount++;
+      }
+    });
+    near.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     for (const [, i] of near) {
-      if (vendorCount() >= MAX_V) break;
+      if (activeCount >= MAX_V) break;
       const s = S[i], r = s[2], x = s[0] - Math.sin(r) * 0.78, z = s[1] - Math.cos(r) * 0.78;   // behind the table
       const id = peds.spawnScripted(VEND[s[3]], x, z); if (id < 0) break;
-      peds.face(id, s[0] + Math.sin(r) * 3, s[1] + Math.cos(r) * 3); mk.ids[i] = id;
+      peds.face(id, s[0] + Math.sin(r) * 3, s[1] + Math.cos(r) * 3); mk.ids[i] = id; active.push(i); activeCount++;
     }
+    return activeCount;
   }
-  const vendorCount = () => { let n = 0; for (const mk of markets) for (let i = 0; i < mk.n; i++) if (mk.ids[i] >= 0) n++; return n; };
   function update(dt) {
     t += dt; tick += dt; if (tick < 0.5) return; tick = 0;
     const cx = camera.position.x, cz = camera.position.z;
     if (peds && peds.night) { const nt = peds.night(); hour = nt.hour; open = hour > 6.5 && hour < 20.5; }
     const lit = open ? Math.min(1, NIGHT.win.value * 3) : 0;
     bulbMat.emissiveIntensity = 0.15 + 3.2 * lit;
-    let any = false;
+    let any = false, activeCount = 0;
+    if (peds) for (const mk of markets) activeCount += mk.vendorSlots.length;
     for (const mk of markets) {
       const d = Math.hypot(mk.M.cx - cx, mk.M.cz - cz), near = !off && open && d < mk.M.r + SEE;
       if (near && !mk.on) { place(mk); mk.t0 = t; mk.again = false; }
       else if (near && !mk.again && t - mk.t0 > 4) { place(mk); mk.again = true; }   // once more after the ground tiles around have had a moment
       if (near !== mk.on) { for (const im of mk.meshes) im.visible = near; mk.on = near; wake(mk, near); }
       if (near) any = true;
-      if (peds && (near || mk.ids.some(v => v >= 0))) vendors(mk, cx, cz);
+      if (peds && (near || mk.vendorSlots.length)) activeCount = vendors(mk, cx, cz, activeCount);
     }
     for (const im of wreckMeshes) im.visible = any;
   }

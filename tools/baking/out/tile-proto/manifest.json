@@ -1,0 +1,29 @@
+{
+  "0_0": {
+    "tileJsonBytes": 455835,
+    "distBinBytes": 108738,
+    "instanceCount": 295,
+    "uniqueKinds": 14,
+    "soaNumericBytes": 6490,
+    "combinedRawBytes": 15075,
+    "combinedBrBytes": 3515
+  },
+  "-1_-1": {
+    "tileJsonBytes": 514770,
+    "distBinBytes": 109800,
+    "instanceCount": 237,
+    "uniqueKinds": 18,
+    "soaNumericBytes": 5214,
+    "combinedRawBytes": 12815,
+    "combinedBrBytes": 3455
+  },
+  "2_0": {
+    "tileJsonBytes": 320792,
+    "distBinBytes": 68817,
+    "instanceCount": 509,
+    "uniqueKinds": 15,
+    "soaNumericBytes": 11198,
+    "combinedRawBytes": 21266,
+    "combinedBrBytes": 3947
+  }
+}

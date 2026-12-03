@@ -1,7 +1,8 @@
-// The painters of the baked walls' texture array (src/wall-tex.js): one 512 px layer per kind, drawn with canvas 2D and a seeded generator. No THREE and no game data, so the same file runs on the main thread and in a
-// pool worker (src/wall-task.js, which gives the worker a document that makes OffscreenCanvas, as src/worker.js does for the buildings' atlas).
+// The painters of the baked walls' texture array (src/wall-tex.js): one 512 px layer per kind, drawn with canvas 2D and a seeded generator. No THREE and no game data, so this module runs on the main thread and in a
+// pool worker (src/worker.js provides a document backed by OffscreenCanvas, as it does for the buildings' atlas).
 import { rng } from './rng.js';
 import streaks from '../assets/textures/wall-streaks.json' with { type: 'json' };
+import { taint } from './taint.js';
 
 
 export const S = 512;
@@ -31,7 +32,7 @@ function wrap(x, y, w, h, fn) {
     fn(X, Y);
   }
 }
-const speckles = (g, r, n, cols, a = 1) => { for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; const s = 1 + r() * 2; g.fillStyle = cols[i % cols.length]; wrap(r() * S, r() * S, s, s, (X, Y) => g.fillRect(X, Y, s, s)); } };
+const speckles = (g, r, n, cols) => { for (let i = 0; i < n; i++) { const s = 1 + r() * 2; g.fillStyle = cols[i % cols.length]; wrap(r() * S, r() * S, s, s, (X, Y) => g.fillRect(X, Y, s, s)); } };
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const jit = (c, k) => c.map(v => Math.max(0, Math.min(255, Math.round(v * k))));
 
@@ -322,5 +323,17 @@ export function pixels(kind, seed) {
   if (MASK[kind]) { g.globalAlpha = 1; MASK[kind](g, rng(seed + 1), S / L.pw, S / L.ph); const m = g.getImageData(0, 0, S, S).data; for (let i = 3; i < px.length; i += 4) px[i] = m[i - 3]; }
   cv.width = cv.height = 0;   // (on iOS a canvas nobody holds still counts until the collector finds it)
   return px;
+}
+
+/** Paint wall layers in a pool worker and return transferable pixel buffers. */
+export function wallsTask(p) {
+  const layers = [], transfer = [];
+  for (const kind of p.kinds) {
+    taint.hit = false;
+    const px = pixels(kind, seedOf(kind));
+    if (taint.hit) continue;
+    layers.push([kind, px]); transfer.push(px.buffer);
+  }
+  return { value: { layers }, transfer };
 }
 

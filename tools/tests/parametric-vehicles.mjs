@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import vehicleData from '../../assets/vehicles/vehicle-families.json' with { type: 'json' };
 
 const threeUrl = new URL('../build/node_modules/three/build/three.module.js', import.meta.url);
 registerHooks({
@@ -59,6 +60,7 @@ const EXPECTED_GROUPS = [
   'mirrors',
   'wheels',
 ];
+const wheelTreadCounts = new Set();
 
 // 1. Verify catalogs & immutability
 assert.deepEqual(listVehicleFamilies().sort(), [...EXPECTED_FAMILIES].sort());
@@ -76,6 +78,7 @@ assert.throws(() => buildParametricWheel('nonexistent', 0.3, 0.2), RangeError);
 // 2. Verify all 6 car families build cleanly with distinct bounds, silhouettes, stats & capabilities
 const boundsByFamily = new Map();
 const silhouetteKeys = new Set();
+let carVerticesTotal = 0, carTrianglesTotal = 0, wheelVerticesTotal = 0, wheelTrianglesTotal = 0;
 
 for (const familyId of EXPECTED_FAMILIES) {
   const family = getVehicleFamily(familyId);
@@ -84,6 +87,8 @@ for (const familyId of EXPECTED_FAMILIES) {
   assert.equal(family.dimensions.length, 3);
   assert.ok(family.wheelbase > 0 && family.trackWidth > 0 && family.groundClearance > 0);
   assert.ok(family.hoodLength > 0 && family.roofHeight > 0 && family.windshieldSlope > 0);
+  assert.ok(family.bodyRoundness >= 0.08 && family.bodyRoundness <= 0.15);
+  assert.ok(family.paintFinish.roughness >= 0.38 && family.paintFinish.metalness <= 0.2);
   assert.ok(family.doorCount >= 2);
   assert.ok(family.exhaust && typeof family.exhaust.style === 'string' && family.exhaust.position.length === 3);
   assert.ok(typeof family.headlightShape === 'string' && typeof family.rearLightShape === 'string');
@@ -91,6 +96,27 @@ for (const familyId of EXPECTED_FAMILIES) {
 
   const car = buildParametricCar(familyId);
   assert.ok(car.root instanceof THREE.Group);
+  assert.equal(car.groups.body.getObjectByName('lowerHull').material.roughness, family.paintFinish.roughness);
+  assert.equal(car.groups.body.getObjectByName('lowerHull').material.metalness, family.paintFinish.metalness);
+  assert.ok(car.groups.hood.getObjectByName('hoodPanel').geometry.attributes.position.count > 60,
+    `${familyId} sculpted panels should retain enough facets for the rounded profile`);
+  const seamCount = car.groups.body.children.filter(child => child.name.startsWith('doorSeam_')).length;
+  assert.equal(seamCount, family.doorCount >= 4 ? 6 : 4, `${familyId} door jamb seams`);
+  const windshield = car.groups.body.getObjectByName('windshield');
+  const rearWindshield = car.groups.body.getObjectByName('rearWindshield');
+  assert.ok(windshield?.isMesh && rearWindshield?.isMesh, `${familyId} needs separate front and rear glazing`);
+  assert.equal(windshield.material.transparent, true);
+  assert.equal(windshield.material.side, THREE.DoubleSide);
+  assert.ok(car.groups.body.getObjectByName('windshieldGasket'), `${familyId} windshield perimeter gasket`);
+  const windshieldPositions = windshield.geometry.attributes.position;
+  assert.ok(windshieldPositions.getY(2) > windshieldPositions.getY(0), `${familyId} windshield should rise to the roof`);
+  assert.ok(windshieldPositions.getZ(2) < windshieldPositions.getZ(0), `${familyId} windshield should rake rearward`);
+  assert.equal(car.groups.body.getObjectByName('greenhouse'), undefined, `${familyId} should not use a solid glass cabin box`);
+  if (family.doorCount >= 4) {
+    assert.ok(car.groups.body.getObjectByName('rearDoorWindow_L'), `${familyId} needs a left rear side window`);
+    assert.ok(car.groups.body.getObjectByName('rearDoorWindow_R'), `${familyId} needs a right rear side window`);
+    assert.ok(car.groups.body.getObjectByName('rearDoorWindow_LGasket'), `${familyId} rear side glass has a gasket`);
+  }
 
   for (const groupName of EXPECTED_GROUPS) {
     assert.ok(car.groups[groupName] instanceof THREE.Group, `${familyId} missing group ${groupName}`);
@@ -114,6 +140,8 @@ for (const familyId of EXPECTED_FAMILIES) {
   // Validate stats
   assert.ok(Number.isInteger(car.stats.triangles) && car.stats.triangles > 500, `${familyId} triangles`);
   assert.ok(Number.isInteger(car.stats.vertices) && car.stats.vertices > 300, `${familyId} vertices`);
+  carVerticesTotal += car.stats.vertices;
+  carTrianglesTotal += car.stats.triangles;
 
   // Validate bounding box
   car.root.updateMatrixWorld(true);
@@ -126,6 +154,7 @@ for (const familyId of EXPECTED_FAMILIES) {
   }
   for (const group of [car.groups.frontLeftDoor, car.groups.frontRightDoor]) {
     const pane = group.getObjectByName('doorWindow');
+    assert.ok(group.getObjectByName('doorWindowGasket'), `${familyId} door glass gasket should follow the hinged door`);
     const pos = pane.geometry.attributes.position;
     const topScaleX = familyId === 'delivery-minivan' ? 0.92 : familyId === 'urban-coupe' ? 0.78 : 0.84;
     const topScaleZ = familyId === 'delivery-minivan' ? 0.96 : familyId === 'station-wagon' ? 0.9 : 0.8;
@@ -164,6 +193,11 @@ for (const familyId of EXPECTED_FAMILIES) {
   assert.ok(!silhouetteKeys.has(sig), `duplicate bounding box signature ${sig} for ${familyId}`);
   silhouetteKeys.add(sig);
 
+  car.door('front-left').open();
+  assert.ok(Math.abs(car.groups.frontLeftDoor.rotation.y) > 0.5, `${familyId} door('front-left').open()`);
+  car.door('front-left').close();
+  assert.equal(car.groups.frontLeftDoor.rotation.y, 0, `${familyId} door('front-left').close()`);
+
   car.dispose();
 }
 
@@ -190,13 +224,28 @@ for (const rimId of EXPECTED_RIMS) {
   const testWidth = rimId === 'bicycle-spoked' ? 0.04 : rimId === 'kick-scooter' ? 0.035 : 0.2;
   const wheel = buildParametricWheel(rimId, testRadius, testWidth);
   assert.ok(wheel instanceof THREE.Group);
+  const treadProfile = vehicleData.tireContours[profile.tireProfile];
+  const tirePositions = wheel.getObjectByName('tire').geometry.attributes.position;
+  const treadRadii = [];
+  for (let i = 0; i < tirePositions.count; i++) {
+    if (Math.abs(tirePositions.getX(i)) < 1e-6) {
+      treadRadii.push(Math.hypot(tirePositions.getY(i), tirePositions.getZ(i)));
+    }
+  }
+  assert.ok(treadRadii.length >= Math.max(24, treadProfile.treadCount * 2 + 1),
+    `${rimId} tread ring has enough low-poly samples`);
+  assert.ok(Math.max(...treadRadii) - Math.min(...treadRadii) >= testRadius * treadProfile.treadDepth * 0.9,
+    `${rimId} has molded groove relief in the tire surface`);
+  wheelTreadCounts.add(treadProfile.treadCount);
 
   let meshCount = 0;
   let vertexCount = 0;
+  let triangleCount = 0;
   wheel.traverse((obj) => {
     if (obj.isMesh && obj.geometry?.attributes?.position) {
       meshCount += 1;
       vertexCount += obj.geometry.attributes.position.count;
+      triangleCount += obj.geometry.index ? obj.geometry.index.count / 3 : obj.geometry.attributes.position.count / 3;
     }
   });
   assert.ok(meshCount >= 4, `${rimId} should have multiple meshes (got ${meshCount})`);
@@ -221,8 +270,11 @@ for (const rimId of EXPECTED_RIMS) {
     assert.equal(caliper, undefined, `${rimId} should not have brakeCaliper`);
   }
 
+  wheelVerticesTotal += vertexCount;
+  wheelTrianglesTotal += triangleCount;
   wheel.dispose();
 }
+assert.ok(wheelTreadCounts.size >= 6, 'tire categories keep distinct tread pitches');
 
 // 4. Verify independent componentColors override without mutating immutable profiles
 const originalPaletteSnapshot = JSON.stringify(VEHICLE_FAMILIES['modern-hatch'].defaultPalette);
@@ -283,7 +335,8 @@ const sharedRegistry = createMaterialRegistry({ maxEntries: 64 });
 const sharedCarA = buildParametricCar('city-micro', { materialRegistry: sharedRegistry });
 const sharedCarB = buildParametricCar('city-micro', { materialRegistry: sharedRegistry });
 assert.ok(sharedRegistry.size() > 0);
-const paintKey = `car:paint:${VEHICLE_FAMILIES['city-micro'].defaultPalette.body}:0.34:0.24`;
+const cityPaintFinish = VEHICLE_FAMILIES['city-micro'].paintFinish;
+const paintKey = `car:paint:${VEHICLE_FAMILIES['city-micro'].defaultPalette.body}:${cityPaintFinish.roughness}:${cityPaintFinish.metalness}`;
 assert.ok(sharedRegistry.refCount(paintKey) > 0, 'shared registry should track paint refCount');
 sharedCarA.dispose();
 assert.ok(sharedRegistry.refCount(paintKey) > 0, 'shared material stays referenced while car B is alive');
@@ -291,4 +344,5 @@ sharedCarB.dispose();
 assert.equal(sharedRegistry.refCount(paintKey), 0, 'shared material refCount returns to 0 after all cars dispose');
 sharedRegistry.dispose();
 
+console.log(`Parametric totals: cars ${carVerticesTotal} vertices / ${carTrianglesTotal} triangles; wheels ${wheelVerticesTotal} vertices / ${Math.round(wheelTrianglesTotal)} triangles.`);
 console.log(`Parametric vehicles verified: ${EXPECTED_FAMILIES.length} car families, ${EXPECTED_RIMS.length} rim profiles, componentColors overrides, and dispose() lifecycle.`);

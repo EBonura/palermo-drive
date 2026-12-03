@@ -6,6 +6,7 @@
 // The mixes are design values read off the aerials and the street photos (Via della Liberta is planes, the Foro Italico palms and ficus, the Favorita stone and Aleppo pines and
 // holm oak, the Conca d'Oro citrus, the hills olive and carob and Aleppo pine); the weights are not measurements. Pure functions, deterministic per position.
 import { vegetationDistribution } from './props/vegetation-data.js';
+import { distanceToSegment } from './math.js';
 
 export const SP = Object.freeze(Object.fromEntries(vegetationDistribution.species));
 
@@ -19,12 +20,10 @@ const OLD_AV = new Set(zones.oldAvenues);
 const CENTRO = new Set(zones.centre);
 const SUBURB = new Set(zones.suburbs);
 
-const segDist = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
-
 // the weights for a place: zone is the districts.js zone, y the ground height, land the land use around ('orchard', 'farm', 'forest', 'scrub', 'green' or '')
 function mixAt(x, z, y, zone, land) {
   let m = null;
-  if (segDist(x, z, FORO[0], FORO[1], FORO[2], FORO[3]) < FORO[4]) m = MIX.foro;
+  if (distanceToSegment(x, z, FORO[0], FORO[1], FORO[2], FORO[3]) < FORO[4]) m = MIX.foro;
   else for (const [k, list] of GARDENS) { for (const [gx, gz, r] of list) if (Math.hypot(x - gx, z - gz) < r) { m = MIX[k]; break; } if (m) break; }
   const hill = sstep(45, 130, y);
   if (!m) {

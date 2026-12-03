@@ -54,20 +54,22 @@ export function createTwoWheelRiderBatch(scene, texture, capacity) {
   const position = new THREE.Vector3(), origin = new THREE.Vector3(), scale = new THREE.Vector3(1, 1, 1);
   const white = new THREE.Color(1, 1, 1), instanceColor = new THREE.Color();
   let disposed = false;
-  function update(riders, cameraPosition) {
+  function update(riders, cameraPosition, count = riders.length) {
     if (disposed) throw new Error('Rider batch is disposed');
-    if (!Array.isArray(riders) || !cameraPosition) throw new TypeError('Riders and camera position are required');
+    if (!Array.isArray(riders) || !cameraPosition || !Number.isInteger(count) || count < 0) throw new TypeError('Riders, camera position, and a valid count are required');
     let n = 0;
-    for (const rider of riders) {
+    for (let i = 0; i < Math.min(count, riders.length); i++) {
+      const rider = riders[i];
       if (n >= capacity) break;
       const model = getTwoWheelModel(rider.modelId);
-      if (!model || (model.category !== 'scooter' && model.category !== 'motorcycle')) continue;
+      if (!model || !['bicycle', 'e-scooter', 'scooter', 'motorcycle'].includes(model.category)) continue;
       if (![rider.x, rider.y, rider.z, rider.heading, cameraPosition.x, cameraPosition.z].every(Number.isFinite)) continue;
       const lean = THREE.MathUtils.clamp(Number.isFinite(rider.lean) ? rider.lean : 0, -model.movement.maxLean, model.movement.maxLean);
       yawQ.setFromAxisAngle(UP, rider.heading);
       rollQ.setFromAxisAngle(Z, lean);
       vehicleQ.copy(yawQ).multiply(rollQ);
-      position.fromArray(model.riderAnchors.seat).applyQuaternion(vehicleQ).add(origin.set(rider.x, rider.y, rider.z));
+      const anchor = model.riderAnchors.seat || model.riderAnchors.deck;
+      position.fromArray(anchor).applyQuaternion(vehicleQ).add(origin.set(rider.x, rider.y + (model.riderAnchors.deck ? 0.82 : 0), rider.z));
       const angle = Math.atan2(cameraPosition.x - position.x, cameraPosition.z - position.z);
       const relative = Math.atan2(Math.sin(angle - rider.heading), Math.cos(angle - rider.heading));
       const side = Math.abs(relative) >= Math.PI / 4 && Math.abs(relative) <= Math.PI * 3 / 4;

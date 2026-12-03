@@ -37,7 +37,9 @@ export default function setup(X) {
     if (!home && X.wanderer) { const sn = X.snapRoad(X.wanderer.x, X.wanderer.z); home = { name: 'Piazza Garraffello', x: sn.x, z: sn.z }; }
   };
   let run = null, hits = 0;
-  if (pedestrians.onKnock) pedestrians.onKnock(() => { hits++; });
+  let removePedKnock = null;
+  const clearPedKnock = () => { removePedKnock?.(); removePedKnock = null; };
+  const watchPedKnocks = () => { clearPedKnock(); hits = 0; removePedKnock = pedestrians.onKnock?.(() => { hits++; }) || null; };
   const slot = createMissionSlot({ id: 'wanderer:garraffello', kind: 'wanderer', sub: 'wanderer', name: WANDERER_NAME, x: 0, z: 0, dx: 0, dz: 1, w: 6 }, { cool: COOL,
     leash: () => { const r = run; if (!r) return { a: [car.x, car.z], b: [car.x, car.z], r: 520 }; return r.leg === 0 ? { a: r.s0, b: [home.x, home.z], r: 520 } : { a: [home.x, home.z], b: [dest.x, dest.z], r: Math.max(520, r.d * 0.35 + 250) }; } });
   const quote = () => { const len = run ? run.len : (roads(), Math.hypot(dest.x - home.x, dest.z - home.z) * ROAD_K); return farePrice(2 * len); };
@@ -70,10 +72,10 @@ export default function setup(X) {
       if (!run || objective.id !== 'drive-to-castle' || run.phase !== 'ride' || run.leg !== 1) return;
       arriveCastle(run);
     },
-    onTransition: ({ to }) => {
+    onOutcome: ({ ok }) => {
       if (!run) return;
-      if (to === 'completed' && run.phase !== 'drop') finishSuccess(run);
-      else if (to === 'failed') X.endEvent(false);
+      if (ok && run.phase !== 'drop') finishSuccess(run);
+      else if (!ok) { clearPedKnock(); X.endEvent(false); }
     },
   });
 
@@ -83,7 +85,7 @@ export default function setup(X) {
     start() {
       roads(); const len = Math.hypot(dest.x - home.x, dest.z - home.z) * ROAD_K;
       run = { phase: 'goto', leg: 0, t: 0, s0: [car.x, car.z], id: -1, len, d: len / ROAD_K, base: 0, bumps: 0, bumpCd: 0, prevSp: 0, prevScr: 0, chat: 12, hold: 0, marker: null, script: null, homed: false, bonus: 0, total: 0, ok: false, drop: 0 };
-      run.base = quote(); hits = 0;
+      run.base = quote(); watchPedKnocks();
       missionEngine.registerMission({
         id: 'job-wanderer',
         titleIt: WANDERER_NAME,
@@ -126,6 +128,7 @@ export default function setup(X) {
       if (r.phase === 'drop') { hudO.title = tx(L.bye); hudO.sub = ''; hud.set(hudO); if ((r.drop -= dt) <= 0) X.endEvent(r.ok); }
     },
     stop() {
+      clearPedKnock();
       missionEngine.cancel('stopped');
       const r = run; if (!r) return; run = null;
       unmark(r); X.guide.off();
@@ -167,6 +170,7 @@ export default function setup(X) {
       s(15.8, () => { r.phase = 'board'; X.setPhase('board'); r.nx = 0; })];
   }
   function finishSuccess(r) {   // back at the start: it came out well this time
+    clearPedKnock();
     unmark(r); X.guide.off();
     r.phase = 'drop'; X.setPhase('drop');
     pedestrians.detach(r.id); r.homed = true; X.wanderer.give(true);

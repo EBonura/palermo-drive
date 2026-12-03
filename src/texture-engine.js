@@ -1,4 +1,5 @@
 import rawProfiles from '../assets/textures/texture-profiles.json' with { type: 'json' };
+import rawPhysicalSurfaces from '../assets/textures/physical-surfaces.json' with { type: 'json' };
 
 // Procedural canvases can release their pixels after upload and repaint on
 // context recovery. Garage and street rendering use the same upload queue.
@@ -72,7 +73,7 @@ export function releaseCanvas(texture) {
   texture.dispose();
 }
 
-function deepFreeze(value) {
+export function deepFreeze(value) {
   if (!value || typeof value !== 'object') return value;
   for (const key of Object.keys(value)) {
     deepFreeze(value[key]);
@@ -81,6 +82,127 @@ function deepFreeze(value) {
 }
 
 export const TEXTURE_PROFILES = deepFreeze(rawProfiles);
+export const PHYSICAL_SURFACES = deepFreeze(rawPhysicalSurfaces);
+
+export const SURFACE_ALIASES = Object.freeze({
+  plaster: 'concrete',
+  stucco: 'concrete',
+  sidewalk: 'concrete',
+  tufo: 'stone',
+  marble: 'stone',
+  cobble: 'stone',
+  basalt: 'stone',
+  tarmac: 'asphalt',
+  road: 'asphalt',
+  timber: 'wood',
+  shutter: 'wood',
+  steel: 'metal',
+  iron: 'metal',
+  aluminum: 'metal',
+  chrome: 'metal',
+  windshield: 'glass',
+  glazing: 'glass',
+  acrylic: 'plastic',
+  polycarbonate: 'plastic',
+  tire: 'rubber',
+  dirt: 'soil',
+  earth: 'soil',
+  foliage: 'grass',
+  hedge: 'grass',
+});
+
+export function getPhysicalSurface(id) {
+  if (typeof id !== 'string') return null;
+  const normalized = id.trim().toLowerCase();
+  const key = Object.prototype.hasOwnProperty.call(PHYSICAL_SURFACES, normalized)
+    ? normalized
+    : SURFACE_ALIASES[normalized];
+  if (!key || !Object.prototype.hasOwnProperty.call(PHYSICAL_SURFACES, key)) return null;
+  return PHYSICAL_SURFACES[key];
+}
+
+export function listPhysicalSurfaces() {
+  return Object.keys(PHYSICAL_SURFACES);
+}
+
+export function resolveSurfaceMaterial(spec = {}, options = {}) {
+  const familyName = typeof spec === 'string'
+    ? spec
+    : (spec?.family || spec?.surface || 'concrete');
+  const base = getPhysicalSurface(familyName) || PHYSICAL_SURFACES.concrete;
+  const overrides = typeof spec === 'object' && spec ? spec : {};
+  const opacity = overrides.opacity ?? base.opacity;
+  const transparent = overrides.transparent ?? (opacity < 0.999);
+  const roughness = overrides.roughness ?? base.roughness;
+  const metalness = overrides.metalness ?? base.metalness;
+  const color = overrides.color ?? base.color;
+  const vertexColors = overrides.vertexColors ?? (overrides.color === undefined && !overrides.ignoreVertexColors);
+  const doubleSided = Boolean(overrides.doubleSided);
+  const flatShading = Boolean(overrides.flatShading);
+
+  const descriptor = Object.freeze({
+    id: overrides.id || base.family,
+    family: base.family,
+    friction: overrides.friction ?? base.friction,
+    restitution: overrides.restitution ?? base.restitution,
+    densityKgM3: overrides.densityKgM3 ?? base.densityKgM3,
+    roughness,
+    metalness,
+    opacity,
+    transparent,
+    tireGrip: overrides.tireGrip ?? base.tireGrip,
+    audioProfile: overrides.audioProfile || base.audioProfile,
+    textureProfile: overrides.textureProfile ?? base.textureProfile,
+    penetrable: overrides.penetrable ?? base.penetrable,
+    color,
+    doubleSided,
+    flatShading,
+    vertexColors,
+    materialKey: `surface:${base.family}:c=${color}:r=${roughness.toFixed(2)}:m=${metalness.toFixed(2)}:o=${opacity.toFixed(2)}:ds=${doubleSided ? 1 : 0}:vc=${vertexColors ? 1 : 0}`,
+  });
+
+  const { THREE = null, registry = null } = options;
+  if (!THREE) {
+    return { descriptor, material: null };
+  }
+
+  const createMaterial = () => {
+    const matOptions = {
+      color: vertexColors ? 0xffffff : color,
+      roughness,
+      metalness,
+      transparent,
+      opacity,
+      vertexColors,
+      flatShading,
+    };
+    if (doubleSided && THREE.DoubleSide !== undefined) {
+      matOptions.side = THREE.DoubleSide;
+    }
+    if (transparent) {
+      matOptions.depthWrite = overrides.depthWrite ?? false;
+    }
+    return new THREE.MeshStandardMaterial(matOptions);
+  };
+
+  const material = registry
+    ? registry.acquire(descriptor.materialKey, createMaterial)
+    : createMaterial();
+
+  return { descriptor, material };
+}
+
+export function computeContactSurfacePair(surfaceA, surfaceB) {
+  const a = getPhysicalSurface(typeof surfaceA === 'string' ? surfaceA : surfaceA?.family) || PHYSICAL_SURFACES.concrete;
+  const b = getPhysicalSurface(typeof surfaceB === 'string' ? surfaceB : surfaceB?.family) || PHYSICAL_SURFACES.concrete;
+  return {
+    friction: Math.sqrt(Math.max(0, a.friction) * Math.max(0, b.friction)),
+    restitution: Math.min(1, Math.max(a.restitution, b.restitution)),
+    tireGrip: Math.min(a.tireGrip, b.tireGrip),
+    audioProfiles: [a.audioProfile, b.audioProfile],
+    penetrable: Boolean(a.penetrable && b.penetrable),
+  };
+}
 
 export function getTextureProfile(id) {
   if (typeof id !== 'string') return null;
@@ -225,7 +347,7 @@ export function createMaterialRegistry({ maxEntries = 64 } = {}) {
     }
     const created = factory(key);
     evictEligible(limit - 1);
-    const entry = { material: created, refCount: 0 };
+    const entry = { material: created, refCount: 0, pendingDelete: false };
     entries.set(key, entry);
     return entry;
   };
@@ -235,8 +357,9 @@ export function createMaterialRegistry({ maxEntries = 64 } = {}) {
       return getOrCreateEntry(key, factory).material;
     },
 
-    acquire(key, factory) {
+    acquire(key, factory, { preservePendingDelete = false } = {}) {
       const entry = getOrCreateEntry(key, factory);
+      if (!preservePendingDelete) entry.pendingDelete = false;
       entry.refCount += 1;
       return entry.material;
     },
@@ -245,6 +368,13 @@ export function createMaterialRegistry({ maxEntries = 64 } = {}) {
       if (!entries.has(key)) return 0;
       const entry = entries.get(key);
       entry.refCount = Math.max(0, entry.refCount - 1);
+      if (entry.refCount === 0 && entry.pendingDelete) {
+        entries.delete(key);
+        disposeMaterial(entry.material);
+      }
+      // Entries may have exceeded the limit while every resource was held.
+      // Evict as owners release them even if no later insertion occurs.
+      evictEligible(limit);
       return entry.refCount;
     },
 
@@ -263,16 +393,23 @@ export function createMaterialRegistry({ maxEntries = 64 } = {}) {
     delete(key) {
       if (!entries.has(key)) return false;
       const entry = entries.get(key);
+      if (entry.refCount > 0) {
+        entry.pendingDelete = true;
+        return false;
+      }
       entries.delete(key);
       disposeMaterial(entry.material);
       return true;
     },
 
     dispose() {
-      for (const entry of entries.values()) {
-        disposeMaterial(entry.material);
+      for (const [key, entry] of entries) {
+        if (entry.refCount > 0) entry.pendingDelete = true;
+        else {
+          entries.delete(key);
+          disposeMaterial(entry.material);
+        }
       }
-      entries.clear();
     },
   };
 }

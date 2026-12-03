@@ -4,7 +4,7 @@
 // Everything is built from boxes, cylinders and spheres in car-frame coordinates (origin on the ground under the middle of the
 // vehicle, +z forward, +x left, y up) by src/vehicles/vehicle-kit.js, one merged mesh per material per group. A few thousand triangles each.
 import * as THREE from 'three';
-import { Kit, box, cyl, cylX, cylZ, bikeTyre, sph, tor, plane, hexa, prism, PI, TAU } from './vehicle-kit.js';
+import { Kit, box, cyl, cylX, cylZ, bikeTyre, sph, tor, plane, prism, PI } from './vehicle-kit.js';
 import { MAT, colMat, paintedSet, paintSet, acquirePaintedSet, releasePaintedSet, neonMats, stkUV, plainMat, makePalette, dropPalette, paintMaterial } from './vehicle-art.js';
 import customization from '../../assets/vehicles/customization.json' with { type: 'json' };
 import wheelProfiles from '../../assets/vehicles/wheels.json' with { type: 'json' };
@@ -13,6 +13,7 @@ import { accessoryArithmetic } from '../../assets/traffic/garage-schema.js';
 import { driver } from './driver.js';
 import { entries } from '../engine/assets/compiled-garage.js';
 import { validatePlayerVehicleRig, PLAYER_VEHICLE_RIG, PLAYER_VEHICLE_ASSEMBLY } from './vehicle-rig-data.js';
+import { attachLicensePlatePair, generatePlateText } from './plate-generator.js';
 
 // ---------- shared assemblies ----------
 // One wheel: tyre + rim, in the wheel's own frame (the axle is the origin). style: 'lapa' whitewall, 'bike' alloy, 'car' flashy.
@@ -354,6 +355,12 @@ function instantiate(tpl, livery, local) {
   const P = tpl.pal.length ? makePalette(tpl.pal.map(mat)) : null, paint = P && paintMaterial(P);   // one material for the plain surfaces
   const fill = (parent, list) => { if (!list) return; for (const b of list) { const m = new THREE.Mesh(b.geom, b.pal ? paint : mat(b.mat)); m.castShadow = b.shadow; if (b.pal && !b.shadow) m.renderOrder = -1; parent.add(m); meshes.push(m); } };
   const Pm = { tilt }, stripObjs = [];
+  const plateWidth = A.kind === 'car' ? 0.46 : 0.28, plateHeight = A.kind === 'car' ? 0.12 : 0.075;
+  const plates = attachLicensePlatePair(tilt, generatePlateText(`player:${tpl.type}`), {
+    width: plateWidth, height: plateHeight,
+    front: { x: 0, y: (A.front?.y ?? (A.kind === 'car' ? 0.5 : 0.64)) - tp[1], z: Math.max(A.front?.z ?? 0, (A.len || 2) * 0.5 + 0.012) - tp[2] },
+    rear: { x: 0, y: (A.back?.y ?? A.tails?.[0]?.[1] ?? 0.52) - tp[1], z: Math.min(A.back?.z ?? A.tails?.[0]?.[2] ?? 0, -(A.len || 2) * 0.5 - 0.012) - tp[2] },
+  });
   const driver = Pm.driver = new THREE.Group(); tilt.add(driver);
   const bar = Pm.bar = new THREE.Group(); bar.position.set(sp.barPos[0] - tp[0], sp.barPos[1] - tp[1], sp.barPos[2] - tp[2]); tilt.add(bar);
   let sub = null, cone = null;
@@ -363,8 +370,12 @@ function instantiate(tpl, livery, local) {
     const pivot = Pm['w' + i] = new THREE.Group(), spin = Pm['w' + i + 's'] = new THREE.Group(), spinner = Pm['w' + i + 'x'] = new THREE.Group();
     if (sp.wheelsIn === 'tilt') { pivot.position.set(w.x - tp[0], w.y - tp[1], w.z - tp[2]); tilt.add(pivot); } else { pivot.position.set(w.x, w.y, w.z); lean.add(pivot); }
     pivot.add(spin); pivot.add(spinner);
-    return { pivot, spin, spinner, front: w.front, r: w.r };
+    return { pivot, spin, spinner, front: w.front, r: w.r, x: w.x, y: w.y, z: w.z };
   });
+  const rearWheel = tpl.wheels.filter(w => !w.front).reduce((best, wheel) => !best || wheel.z < best.z ? wheel : best, null);
+  const rearContactY = rearWheel?.y ?? A.wheelR ?? 0.3, rearContactZ = rearWheel?.z ?? -(A.AXLE || A.len * 0.3);
+  const pivotEuler = new THREE.Euler(), pivotRotation = new THREE.Quaternion();
+  const pivotContact = new THREE.Vector3(rearWheel?.x || 0, rearContactY, rearContactZ), pivotCenter = new THREE.Vector3(), pivotWorldContact = new THREE.Vector3(), pivotWorldCenter = new THREE.Vector3();
   // animated limbs (the horse)
   const anims = (tpl.anims || []).map(a => { const g = Pm['a:' + a.name] = new THREE.Group(); g.position.set(a.origin[0] - tp[0], a.origin[1] - tp[1], a.origin[2] - tp[2]); tilt.add(g); return { g, oy: g.position.y, ...a }; });
   for (const name in tpl.groups) {
@@ -383,16 +394,30 @@ function instantiate(tpl, livery, local) {
   const tipMax = A.tipMax, steerK = A.steerMax / 0.62, track = A.track, bank = sp.leanMode === 'bank';
   let disposed = false;
   const rig = {
-    root, lean, tilt, bar, wheels, meshes, driver, sub, cone, glow, A, PIV: tp[1], tipMax, kind: A.kind, type: tpl.type, livery, tpl, stripped: false,
+    root, lean, tilt, bar, wheels, meshes, driver, sub, cone, glow, plates, A, PIV: tp[1], tipMax, kind: A.kind, type: tpl.type, livery, tpl, stripped: false,
     // pose({ pitch, roll, lean (-1..1, sign = side), steer (rad), spin (rad), t (seconds, for spinners), speed (m/s, for the horse's gait), lockRear })
     pose(p) {
-      tilt.rotation.set(p.pitch || 0, 0, p.roll || 0);
+      const wheelieAngle = A.kind === 'bike' ? Math.max(0, Math.min(0.9, p.wheelieAngle || 0)) : 0;
+      tilt.rotation.set((p.pitch || 0) - wheelieAngle, 0, p.roll || 0);
+      if (wheelieAngle > 1e-5) {
+        pivotEuler.copy(tilt.rotation); pivotRotation.setFromEuler(pivotEuler);
+        pivotContact.set(rearWheel?.x || 0, rearContactY, rearContactZ).applyQuaternion(pivotRotation);
+        pivotCenter.set(tp[0], tp[1] - (A.drop || 0), tp[2]).applyQuaternion(pivotRotation);
+        tilt.position.set((rearWheel?.x || 0) - pivotContact.x + pivotCenter.x,
+          rearContactY - pivotContact.y + pivotCenter.y,
+          rearContactZ - pivotContact.z + pivotCenter.z);
+      } else tilt.position.set(tp[0], tp[1] - (A.drop || 0), tp[2]);
+      const wheelieSin = Math.sin(wheelieAngle), wheelieCos = Math.cos(wheelieAngle);
+      if (sp.wheelsIn !== 'tilt') for (const wheel of wheels) if (wheel.front) {
+        const span = wheel.z - rearContactZ;
+        wheel.pivot.position.set(wheel.x, wheel.y + span * wheelieSin, wheel.z + span * (wheelieCos - 1));
+      }
       const l = p.lean || 0;
       if (bank) { lean.rotation.z = -l * tipMax; lean.position.set(0, 0, 0); }
       else if (tipMax) { const th = l * tipMax, px = -track * Math.sign(l); lean.rotation.z = th; lean.position.set(px * (1 - Math.cos(th)), -px * Math.sin(th), 0); }
       const st = (p.steer || 0) * steerK;
       for (const w of wheels) { if (w.front) w.pivot.rotation.y = st; if (!(p.lockRear && !w.front)) w.spin.rotation.x = p.spin || 0; w.spinner.rotation.x = (p.spin || 0) * 0.45 + (p.t || 0) * 2.4; }
-      bar.rotation.y = st * A.barK * (bank ? 1.3 : 1);
+      bar.rotation[A.kind === 'car' ? 'z' : 'y'] = st * A.barK * (bank ? 1.3 : 1);
       if (anims.length) {
         const gp = (p.spin || 0) * 0.4, sa = p.speed == null ? 1 : cl01(p.speed / 4), tt = p.t || 0;
         for (const a of anims) {
@@ -408,6 +433,7 @@ function instantiate(tpl, livery, local) {
     dispose() {
       if (disposed) return;
       disposed = true;
+      plates?.userData.dispose?.();
       tpl.users--;
       if (P) { dropPalette(P); paint.dispose(); }
       if (root.parent) root.parent.remove(root);

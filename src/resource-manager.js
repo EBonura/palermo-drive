@@ -69,10 +69,7 @@ export function createResourceManager() {
       let started;
       try { started = Promise.resolve(loader(controller.signal)); }
       catch (error) { started = Promise.reject(error); }
-      const promise = started.then(value => {
-        if (cache && !controller.signal.aborted) cached.set(key, value);
-        return value;
-      }).finally(() => {
+      const promise = started.finally(() => {
         if (inflight.get(key) === entry) inflight.delete(key);
       });
       entry = { controller, subscribers, promise };
@@ -81,12 +78,15 @@ export function createResourceManager() {
 
     return new Promise((resolve, reject) => {
       const sub = {};
+      let settled = false;
       const cleanup = () => {
         entry.subscribers.delete(sub);
         if (signal && sub.onAbort) signal.removeEventListener('abort', sub.onAbort);
       };
       if (signal) {
         sub.onAbort = () => {
+          if (settled) return;
+          settled = true;
           cleanup();
           if (entry.subscribers.size === 0) {
             if (inflight.get(key) === entry) inflight.delete(key);
@@ -99,8 +99,14 @@ export function createResourceManager() {
       }
       entry.subscribers.add(sub);
       entry.promise.then(
-        value => { cleanup(); resolve(value); },
-        error => { cleanup(); reject(error); },
+        value => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          if (cache && !entry.controller.signal.aborted) cached.set(key, value);
+          resolve(value);
+        },
+        error => { if (!settled) { settled = true; cleanup(); reject(error); } },
       );
     });
   }

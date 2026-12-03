@@ -28,6 +28,7 @@ import { KIND_COLOR } from './event-calls.js';   // the colour of each kind of m
 import { getLang, setLang } from './lang.js';   // the one language at a time (src/lang.js)
 import { sfx } from './sfx.js';
 import STATIONS from '../assets/audio/radio-stations.json' with { type: 'json' };
+import { clamp } from './math.js';
 import { formatWallet } from './wallet-hud.js';
 
 // ---------------------------------------------------------------------------------------------
@@ -39,7 +40,6 @@ function h(tag, cls, html, attrs) {
   for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
   return e;
 }
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ICON_MENU = '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
 const ICON_CAM = '<svg viewBox="0 0 48 48"><path d="M8 17h8l3-5h10l3 5h8v21H8z" /><circle cx="24" cy="26" r="6" /></svg>';
 const ICON_RESET = '<svg viewBox="0 0 48 48"><path d="M12 24a12 12 0 1 0 4-9" /><path d="M10 8v9h9" /></svg>';

@@ -20,14 +20,14 @@
 // Speech uses env.shout (src/shouts.js). Lines live in assets/missions/lines.json (review copy: lines.md).
 import { createFoodVendorBuilder } from './food-vendors.js';
 import { randomBetween, randomChoice } from './rng.js';
-import { clamp } from './math.js';
+import { clamp, distanceToSegment } from './math.js';
 import { lifeFor } from './shouts.js';
 import * as THREE from 'three';
 import { SHARE } from './mat-share.js';
 import { hooks } from './core.js';
 import { createNightLife } from './missions-night.js';
 import { createEventHud } from './event-hud.js';
-import { createCalls, KIND_COLOR, JOBS, createMissionSlot } from './event-calls.js';
+import { createCalls, JOBS, createMissionSlot } from './event-calls.js';
 import { createDirector } from './mission-director.js';
 import { createCallCard } from './call-card.js';
 import { createFares } from './event-fares.js';
@@ -529,7 +529,7 @@ function build(env) {
   // the baked route strays from the line plus 300 m, never under the 650 and 700 m of a plain city run (the same rule as the fares, `leashArea`).
   const raveLeash = (id, from, to, base) => { let r = 0; return () => {
     const a = SNAP[from], b = SNAP[to], p = ROUTES[id] && ROUTES[id][0] && ROUTES[id][0][2] || [];
-    if (!r) { r = base; for (let i = 0; i + 1 < p.length; i += 2) r = Math.max(r, segDist(p[i], p[i + 1], a, b) + 300); }
+    if (!r) { r = base; for (let i = 0; i + 1 < p.length; i += 2) r = Math.max(r, distanceToSegment(p[i], p[i + 1], a[0], a[1], b[0], b[1]) + 300); }
     return { a: [a[0], a[1]], b: [b[0], b[1]], r };
   }; };
   mkSlot({ id: 'rave:karcere', kind: 'rave', sub: 'rave', name: RAVE.karcere.name, night: true, leash: raveLeash('rave:karcere', 'rave:karcere', 'rave:site', 650) }, 'rave:karcere');
@@ -710,12 +710,11 @@ function build(env) {
   // Leave it by more than the radius and the HUD tells you to come back, with a countdown; the countdown runs out and the mission is over (a failure: no pay, the usual result card).
   const LEASH_T = 20, LEASH_BACK = 45;   // seconds to come back; metres of margin to be counted as back inside
   const leash = { t: LEASH_T, out: false };
-  const segDist = (px, pz, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, t = l2 ? clamp(((px - a[0]) * dx + (pz - a[1]) * dz) / l2, 0, 1) : 0; return Math.hypot(px - a[0] - dx * t, pz - a[1] - dz * t); };
   function leashArea(s) {
     if (s.leash) return s.leash();
     if (s.kind === 'fare' || s.kind === 'urgent') {   // the corridor from the pick-up to the destination, wide enough for the baked road, which can bend far from the straight line
       const f = fares.state, d = f && f.dest, A = [s.x, s.z], B = d ? [d.x, d.z] : A;
-      if (f && f.pts && !f.leashR) { let m = 0; for (let i = 0; i + 1 < f.pts.length; i += 2) m = Math.max(m, segDist(f.pts[i], f.pts[i + 1], A, B)); f.leashR = Math.max(520, m + 300); }
+      if (f && f.pts && !f.leashR) { let m = 0; for (let i = 0; i + 1 < f.pts.length; i += 2) m = Math.max(m, distanceToSegment(f.pts[i], f.pts[i + 1], A[0], A[1], B[0], B[1])); f.leashR = Math.max(520, m + 300); }
       return { a: A, b: B, r: f && f.leashR || 520 };
     }
     if (s.kind === 'race') { const T0 = TRACKS[s.def.id], p = T0 && T0.pts; if (p && p.length > 1) { let cx = 0, cz = 0; for (let i = 0; i < p.length; i += 2) { cx += p[i]; cz += p[i + 1]; } cx /= p.length / 2; cz /= p.length / 2; let r = 0; for (let i = 0; i < p.length; i += 2) r = Math.max(r, Math.hypot(p[i] - cx, p[i + 1] - cz)); return { a: [cx, cz], b: [cx, cz], r: r + 320 }; } }
@@ -730,7 +729,7 @@ function build(env) {
   const LEASH_LINES = [['Unni stai iennu?! Era ri dda banna!', 'Where are you going?! It was somewhere else!'], ['Vabbè, lassamu piaiddiri. Un mi puazzu firari i nuddu.', 'Fine, I give up. You cannot count on anyone.']];
   function updateLeash(dt) {
     const ev = S.ev; if (!ev || S.phase === 'done' || ev.failT > 0) { if (leash.out) { leash.out = false; leash.t = LEASH_T; hud.leash(false); } return; }
-    const A = leashArea(ev.slot), d = segDist(car.x, car.z, A.a, A.b);
+    const A = leashArea(ev.slot), d = distanceToSegment(car.x, car.z, A.a[0], A.a[1], A.b[0], A.b[1]);
     if (!leash.out && d > A.r) { leash.out = true; leash.t = LEASH_T; }
     else if (leash.out && d < A.r - LEASH_BACK) { leash.out = false; leash.t = LEASH_T; hud.leash(false); }
     if (!leash.out) return;
