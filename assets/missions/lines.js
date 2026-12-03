@@ -621,6 +621,48 @@ export const CORNETTO = {
   toast: ['Nitro ’n cchiù, cavuru, puru oltri u chinu', 'Extra nitro, hot, even past full'],
 };
 
+// ---- The "Tour della Morte" (src/job-tour.js), a player's suggestion: zio Fabrì of the Tabaccheria Anzaloni (Piazza Olivella) says that at the player's age he did it: a mafalda cu a meusa at the
+// chiosco on Corso dei Mille, a triplo at the friggitoria by the Stazione Centrale, and a brioscia cu gelato at Cicciu's, next to the chiosco. The names are changed on purpose (the owner's rule) and the
+// shops have plain signs. Every line is a DRAFT in the owner's Palermitan spelling, for the owner to correct; [Palermitan, English] pairs.
+export const TOUR = {
+  title: ['Tour ra Morti', 'The Tour of Death'],
+  door: { title: ['Tabaccheria Anzaloni', 'Tabaccheria Anzaloni'], sub: ['Fiaimmati ccà: zio Fabrì ti runa na sfida', 'Stop here: zio Fabrì has a challenge for you'] },
+  challenge: [   // zio Fabrì at the door, when you stop
+    ['A to età iu mi fici u Tour ra Morti: mafalda cu a meusa, triplo e brioscia cu gelato. Tu un ci arrivi mancu ô secunnu!', 'At your age I did the Tour of Death: mafalda with spleen, triplo and brioche with gelato. You will not even make the second!'],
+    ['Talìa u picciuttieddu! A to età iu mi mangiavu tuttu u Tour ra Morti e puru u cannolu. Vaiu a viriri si t’abbasta u stomucu.', 'Look at the little lad! At your age I ate the whole Tour of Death and the cannolo too. Let us see if your stomach is up to it.'],
+    ['Ô to postu iu u facia ntô tiempu ri n’aperitivu. Amunì, curri, ca u meusaru un t’aspetta!', 'In your place I did it in the time of an aperitif. Come on, run, the meusa man will not wait for you!'],
+  ],
+  eating: ['Stai manciannu…', 'Eating…'], stopHere: ['Fiaimmati ntô cerchiu pi manciari', 'Stop in the ring to eat'],
+  stops: [   // in the order of the tour
+    { name: ['CHIOSCO ’n Corsu ri Milli', 'The kiosk on Corso dei Mille'], item: ['Mafalda cu a meusa', 'Mafalda with spleen'],
+      arrive: [['Mafalda cu a meusa! Schietta o maritata? Ccà un si scappa.', 'Mafalda with spleen! Plain or married? There is no escape here.'], ['Ah, u Tour ra Morti! Chistu è u primu, u cchiù facili.', 'Ah, the Tour of Death! This is the first, the easiest one.']],
+      serve: [['Teni, cavura cavura: manciala prima ca ti ripenti.', 'Here, piping hot: eat it before you change your mind.'], ['Eccuti a mafalda. Ti ricumannu u limuni.', 'Here is your mafalda. I recommend the lemon.']],
+      driver: [['Una ri tri. U stomucu ancora ci cridi.', 'One of three. The stomach still believes in it.'], ['Mafalda fatta. Uora u triplo, e s’avi a vidiri.', 'Mafalda done. Now the triplo, and we shall see.']] },
+    { name: ['FRIGGITORIA ra Stazioni', 'The friggitoria at the station'], item: ['Triplo', 'Triplo'],
+      arrive: [['Un triplo! Panella, crocchè e muddica: u cuntu u fai doppu.', 'A triplo! Panelle, croquette and breadcrumbs: do the maths afterwards.'], ['Cu veni ri u Tour ra Morti mancia ccà ô secunnu pizzuddu.', 'Whoever comes on the Tour of Death eats here at the second leg.']],
+      serve: [['Ecculu, unto e cavuru. Un lu sbagghiari ri via.', 'There it is, greasy and hot. Do not drop it on the way.'], ['Triplo pi tia. Tantu u stomucu è to.', 'A triplo for you. The stomach is yours anyway.']],
+      driver: [['Du’ ri tri. Un mi sentu cchiù i gammi.', 'Two of three. I cannot feel my legs.'], ['Triplo fattu. Â gilateria ci vaiu ’n carrozza.', 'Triplo done. I will go to the gelateria by carriage.']] },
+    { name: ['GELATERIA CICCIU', 'Gelateria Cicciu'], item: ['Brioscia cu gelato', 'Brioche with gelato'],
+      arrive: [['Brioscia cu gelato, ultima tappa! Ci mettu puru a panna.', 'Brioche with gelato, the last stop! I will add whipped cream too.'], ['Veni chiddu ru Tour ra Morti! Cu u tuppu o senza?', 'Here comes the Tour of Death guy! With the tuppo or without?']],
+      serve: [['Teni, cu tuttu u tuppu. Brava, ci arrivasti.', 'Here, with the whole tuppo. Well done, you made it.'], ['Brioscia e gelato: u dolci ca ti fa cumpagnia ô stomucu.', 'Brioche and gelato: the sweet that keeps your stomach company.']],
+      driver: [['Fattu! Uora mi runa cuarcunu na cutra?', 'Done! Will someone give me a blanket now?'], ['Tri ri tri. Un mi cunsidirati cchiù n’omu vivu.', 'Three of three. Do not count me among the living any more.']] },
+  ],
+  win: [   // zio Fabrì, after the third
+    ['Bravu! Ora si’ unu ri nuavutri. Certu, a mia a to età mi ristava puru u postu pû cannolu.', 'Well done! Now you are one of us. Of course, at your age I still had room for the cannolo.'],
+    ['Finiu u Tour ra Morti! A to età iu u facia cu na manu darrè e tinia a cuntu ra tabaccheria.', 'The Tour of Death is done! At your age I did it with one hand behind my back, keeping the shop books.'],
+  ],
+  fail: [   // the driver, when the time is up
+    ['Mi mancau u tiempu e u stomucu. A to età, iu… ah, lassamu piaiddiri.', 'I ran out of time and of stomach. At your age, I… ah, forget it.'],
+    ['Zio Fabrì avia ragiuni: un ci arrivu mancu ô secunnu pizzuddu.', 'Zio Fabrì was right: I do not even make the second stop.'],
+  ],
+  card: {
+    time: ['Tiempu', 'Time'], base: ['Tour finutu', 'Tour done'], bonus: ['Bonus pû tiempu', 'Time bonus'], total: ['Tutali', 'Total'],
+    zio: ['Zio Fabrì: “Bravu, picciuttieddu. A to età iu u facia ântra tri uri.”', 'Zio Fabrì: “Well done, lad. At your age I did it in three hours.”'],
+    failTitle: ['Tour ancora ’n corsu…', 'The Tour is not done…'], stops: ['Tappi', 'Stops'], noPay: ['Nianti picciuli, ritenta', 'No pay, try again'],
+    zioFail: ['Zio Fabrì: “Ti l’avia dittu. A to età…”', 'Zio Fabrì: “I told you so. At your age…”'],
+  },
+};
+
 // ---- "Appartati": parked cars with steamed-up windows at Monte Pellegrino's lookouts and in quiet corners of the Favorita.
 // Strictly innuendo: a fogged car gently rocking, nobody visible. Flash the headlights or honk and the rocking stops,
 // the windows flash and a balloon yells. Lookouts from OpenStreetMap (tourism=viewpoint, amenity=parking), each snapped to the nearest

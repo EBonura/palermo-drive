@@ -41,6 +41,11 @@ pairs('### what the driver says while praying', L.PREGHIERA.pray); pairs('### af
 pairs('### the toast when there was something to forgive', [[L.PREGHIERA.toastDone[0], L.PREGHIERA.toastDone[1][0] + ' / ' + L.PREGHIERA.toastDone[1][1]]]); pairs('### the toast when there was nothing', [[L.PREGHIERA.toastNone[0], L.PREGHIERA.toastNone[1][0] + ' / ' + L.PREGHIERA.toastNone[1][1]]]);
 out.push('## "Cornetto i menzannuatti" (the night kiosks; drafts)', '');
 pairs('### cries', L.CORNETTO.cry); pairs('### when serving', L.CORNETTO.serve); pairs('### the driver after the cornetto', L.CORNETTO.driver); pairs('### the toast', [L.CORNETTO.toast]);
+out.push('## The "Tour della Morte" (zio Fabrì, Tabaccheria Anzaloni; src/job-tour.js; drafts)', '');
+pairs('### zio Fabrì at the door: the challenge', L.TOUR.challenge);
+L.TOUR.stops.forEach((st, i) => { pairs(`### stop ${i + 1}: ${st.name[0]} (${st.item[0]}): the seller on arrival`, st.arrive); pairs(`### stop ${i + 1}: the seller when you eat`, st.serve); pairs(`### stop ${i + 1}: what the driver says`, st.driver); });
+pairs('### zio Fabrì when you win', L.TOUR.win); pairs('### the driver when the time is up', L.TOUR.fail);
+pairs('### the HUD and the cards', [L.TOUR.title, L.TOUR.door.title, L.TOUR.door.sub, L.TOUR.eating, L.TOUR.stopHere, ...Object.values(L.TOUR.card), ...L.TOUR.stops.map(s => s.name), ...L.TOUR.stops.map(s => s.item)]);
 out.push('## Appartati (parked cars with steamed windows, Pellegrino and Favorita, needs ?world=1)', '');
 pairs('### what they yell when the headlights or the horn hit them', L.APPARTATI.yell);
 out.push('## Free roam events: callers, "a pulle" tourists, urgent passengers, food sellers', '');

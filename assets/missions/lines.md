@@ -1142,6 +1142,137 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 - Nitro ’n cchiù, cavuru, puru oltri u chinu  
   _Extra nitro, hot, even past full_
 
+## The "Tour della Morte" (zio Fabrì, Tabaccheria Anzaloni; src/job-tour.js; drafts)
+
+### zio Fabrì at the door: the challenge
+
+- A to età iu mi fici u Tour ra Morti: mafalda cu a meusa, triplo e brioscia cu gelato. Tu un ci arrivi mancu ô secunnu!  
+  _At your age I did the Tour of Death: mafalda with spleen, triplo and brioche with gelato. You will not even make the second!_
+- Talìa u picciuttieddu! A to età iu mi mangiavu tuttu u Tour ra Morti e puru u cannolu. Vaiu a viriri si t’abbasta u stomucu.  
+  _Look at the little lad! At your age I ate the whole Tour of Death and the cannolo too. Let us see if your stomach is up to it._
+- Ô to postu iu u facia ntô tiempu ri n’aperitivu. Amunì, curri, ca u meusaru un t’aspetta!  
+  _In your place I did it in the time of an aperitif. Come on, run, the meusa man will not wait for you!_
+
+### stop 1: CHIOSCO ’n Corsu ri Milli (Mafalda cu a meusa): the seller on arrival
+
+- Mafalda cu a meusa! Schietta o maritata? Ccà un si scappa.  
+  _Mafalda with spleen! Plain or married? There is no escape here._
+- Ah, u Tour ra Morti! Chistu è u primu, u cchiù facili.  
+  _Ah, the Tour of Death! This is the first, the easiest one._
+
+### stop 1: the seller when you eat
+
+- Teni, cavura cavura: manciala prima ca ti ripenti.  
+  _Here, piping hot: eat it before you change your mind._
+- Eccuti a mafalda. Ti ricumannu u limuni.  
+  _Here is your mafalda. I recommend the lemon._
+
+### stop 1: what the driver says
+
+- Una ri tri. U stomucu ancora ci cridi.  
+  _One of three. The stomach still believes in it._
+- Mafalda fatta. Uora u triplo, e s’avi a vidiri.  
+  _Mafalda done. Now the triplo, and we shall see._
+
+### stop 2: FRIGGITORIA ra Stazioni (Triplo): the seller on arrival
+
+- Un triplo! Panella, crocchè e muddica: u cuntu u fai doppu.  
+  _A triplo! Panelle, croquette and breadcrumbs: do the maths afterwards._
+- Cu veni ri ’u Tour ra Morti mancia ccà ô secunnu pizzuddu.  
+  _Whoever comes on the Tour of Death eats here at the second leg._
+
+### stop 2: the seller when you eat
+
+- Ecculu, unto e cavuru. Un lu sbagghiari ri via.  
+  _There it is, greasy and hot. Do not drop it on the way._
+- Triplo pi tia. Tantu u stomucu è to.  
+  _A triplo for you. The stomach is yours anyway._
+
+### stop 2: what the driver says
+
+- Du’ ri tri. Un mi sentu cchiù i gammi.  
+  _Two of three. I cannot feel my legs._
+- Triplo fattu. Â gilateria ci vaiu ’n carrozza.  
+  _Triplo done. I will go to the gelateria by carriage._
+
+### stop 3: GELATERIA CICCIU (Brioscia cu gelato): the seller on arrival
+
+- Brioscia cu gelato, ultima tappa! Ci mettu puru a panna.  
+  _Brioche with gelato, the last stop! I will add whipped cream too._
+- Veni chiddu ru Tour ra Morti! Cu u tuppu o senza?  
+  _Here comes the Tour of Death guy! With the tuppo or without?_
+
+### stop 3: the seller when you eat
+
+- Teni, cu tuttu u tuppu. Brava, ci arrivasti.  
+  _Here, with the whole tuppo. Well done, you made it._
+- Brioscia e gelato: u dolci ca ti fa cumpagnia ô stomucu.  
+  _Brioche and gelato: the sweet that keeps your stomach company._
+
+### stop 3: what the driver says
+
+- Fattu! Uora mi runa cuarcunu na cutra?  
+  _Done! Will someone give me a blanket now?_
+- Tri ri tri. Un mi cunsidirati cchiù n’omu vivu.  
+  _Three of three. Do not count me among the living any more._
+
+### zio Fabrì when you win
+
+- Bravu! Ora si’ unu ri nuavutri. Certu, a mia a to età mi ristava puru u postu pû cannolu.  
+  _Well done! Now you are one of us. Of course, at your age I still had room for the cannolo._
+- Finiu u Tour ra Morti! A to età iu u facia cu na manu darrè e tinia a cuntu ra tabaccheria.  
+  _The Tour of Death is done! At your age I did it with one hand behind my back, keeping the shop books._
+
+### the driver when the time is up
+
+- Mi mancau u tiempu e u stomucu. A to età, iu… ah, lassamu piaiddiri.  
+  _I ran out of time and of stomach. At your age, I… ah, forget it._
+- Zio Fabrì avia ragiuni: un ci arrivu mancu ô secunnu pizzuddu.  
+  _Zio Fabrì was right: I do not even make the second stop._
+
+### the HUD and the cards
+
+- Tour ra Morti  
+  _The Tour of Death_
+- Tabaccheria Anzaloni  
+  _Tabaccheria Anzaloni_
+- Fiaimmati ccà: zio Fabrì ti runa na sfida  
+  _Stop here: zio Fabrì has a challenge for you_
+- Stai manciannu…  
+  _Eating…_
+- Fiaimmati ntô cerchiu pi manciari  
+  _Stop in the ring to eat_
+- Tiempu  
+  _Time_
+- Tour finutu  
+  _Tour done_
+- Bonus pû tiempu  
+  _Time bonus_
+- Tutali  
+  _Total_
+- Zio Fabrì: “Bravu, picciuttieddu. A to età iu u facia ântra tri uri.”  
+  _Zio Fabrì: “Well done, lad. At your age I did it in three hours.”_
+- Tour ancora ’n corsu…  
+  _The Tour is not done…_
+- Tappi  
+  _Stops_
+- Nianti picciuli, ritenta  
+  _No pay, try again_
+- Zio Fabrì: “Ti l’avia dittu. A to età…”  
+  _Zio Fabrì: “I told you so. At your age…”_
+- CHIOSCO ’n Corsu ri Milli  
+  _The kiosk on Corso dei Mille_
+- FRIGGITORIA ra Stazioni  
+  _The friggitoria at the station_
+- GELATERIA CICCIU  
+  _Gelateria Cicciu_
+- Mafalda cu a meusa  
+  _Mafalda with spleen_
+- Triplo  
+  _Triplo_
+- Brioscia cu gelato  
+  _Brioche with gelato_
+
 ## Appartati (parked cars with steamed windows, Pellegrino and Favorita, needs ?world=1)
 
 ### what they yell when the headlights or the horn hit them
