@@ -1,7 +1,17 @@
 ﻿import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { createMissionEngine, createMissionSubscription, approachMissionVehicle, retainBoardedPassengers, releaseMissionPassengers, requestMissionWorldPosition, beginMissionResult, setMissionPhase, updateMissionResult, createRouteEncounter, createMissionObjectives, MISSION_OBJECTIVE_SCHEMA } from '../../src/mission-engine.js';
+import { createMissionEngine, createMissionSubscription, approachMissionVehicle, retainBoardedPassengers, releaseMissionPassengers, requestMissionWorldPosition, beginMissionResult, setMissionPhase, updateMissionResult, createMissionLeg, createRouteEncounter, createMissionObjectives, MISSION_OBJECTIVE_SCHEMA } from '../../src/mission-engine.js';
 import { stopMissionRoute } from '../../src/route-guide.js';
+
+for (const arrivalFirst of [true, false]) {
+  const mission = createMissionEngine();
+  const leg = createMissionLeg(mission, { id: 'deadline-leg', title: 'Route', arrival: 'destination', arrivalFirst });
+  const state = { left: 1 };
+  leg.start(1);
+  assert.equal(leg.update(state, 1, true), false);
+  assert.equal(state.left, 0);
+  assert.equal(mission.getState(), arrivalFirst ? 'completed' : 'failed');
+}
 
 const three = new URL('../build/node_modules/three/', import.meta.url);
 {

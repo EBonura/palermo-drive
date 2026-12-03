@@ -6,7 +6,7 @@
 // The text is Palermitan, written by an agent: it is all in assets/missions/lines.json (RAVE_LINES, CALL.rave, CALL.leaf) and in the T(...) calls below, for the owner to correct.
 // createRaveEvents(X, rave) -> { start(slot), update(dt), stop(), active() }
 import { showMissionTarget, stopMissionRoute } from './route-guide.js';
-import { disposeOwnedMeshTree, takeMissionCallers, createMissionCollection, createMissionEngine, startMissionRoute, createMissionSubscription, approachMissionVehicle, beginMissionResult, updateMissionResult, setMissionPhase } from './mission-engine.js';
+import { disposeOwnedMeshTree, takeMissionCallers, createMissionCollection, createMissionEngine, createMissionLeg, createMissionSubscription, approachMissionVehicle, beginMissionResult, updateMissionResult, setMissionPhase } from './mission-engine.js';
 import { randomChoice } from './rng.js';
 import { clamp } from './math.js';
 import * as THREE from 'three';
@@ -41,6 +41,15 @@ export function createRaveEvents(X, rave) {
       else if (e?.kind === 'leaf' && e.phase === 'hand') finishLeaf(ok, ok ? null : 'late');
     },
   });
+  const delivery = createMissionLeg(missionEngine, {
+    id: 'rave-delivery', title: RAVE.site.name, arrival: 'rave-arrival', arrivalFirst: false,
+  });
+  const approach = createMissionLeg(missionEngine, {
+    id: 'rave-leaf-route', title: RAVE.leaf.name, arrival: 'leaf-hunt-arrival',
+  });
+  const handoff = createMissionLeg(missionEngine, {
+    id: 'rave-leaf-handoff', title: RAVE.leaf.name, arrival: 'leaf-handoff',
+  });
   const collection = createMissionCollection(missionEngine);
   const knocks = createMissionSubscription(fn => pedestrians.onKnock?.(fn), () => { pedHit = true; });
   const clearPedKnocks = () => knocks.stop();
@@ -72,7 +81,7 @@ export function createRaveEvents(X, rave) {
   function startRave(slot) {
     const R = X.ROUTES['rave:karcere'][0], S = SNAP['rave:site'], limit = R[1] / 9 + 55;
     e = { kind: 'rave', slot, phase: 'drive', len: R[1], limit, left: limit, integ: 100, prevV: 0, cool: 0, dest: { x: S[0], z: S[1], name: RAVE.site.name }, cargo: makeCargo(), t: 0, resultLeft: 0, pay: 0 };
-    startMissionRoute(missionEngine, { id: 'rave-delivery', titleIt: RAVE.site.name, titleEn: RAVE.site.name, timeLimit: limit, arrival: 'rave-arrival' });
+    delivery.start(limit);
     X.calls.hideBeacon(); X.setPhase('drive'); X.guide.path(R[2]);
     X.destMarker = showMissionTarget(X, S[0], S[1], '#b16bff');
     hud.toast(T('Carica i casse!', 'Load the speakers!'), RAVE.karcere.name);
@@ -86,9 +95,7 @@ export function createRaveEvents(X, rave) {
         hud.toast(T('Crac!', 'Crack!'), T('Attientu a i casse', 'Mind the speakers'), true); say(randomChoice(RL.hit), X.driverPos, 0.2);
       }
       if (e.integ <= 0) { missionEngine.fail('broken'); return; }
-      missionEngine.step(dt); e.left = missionEngine.getObjectiveRemainingTime() ?? 0;
-      if (e.phase !== 'drive') return;
-      if (Math.hypot(car.x - e.dest.x, car.z - e.dest.z) < 12 && v < 7) { missionEngine.recordEvent('interact', { interactionId: 'rave-arrival' }); return; }
+      if (!delivery.update(e, dt, Math.hypot(car.x - e.dest.x, car.z - e.dest.z) < 12 && v < 7)) return;
       X.aim(e.dest.x, e.dest.z, true);
       hud.set(timedRouteCard(T('Casse pû rave', 'Speakers for the rave'), e.dest.name, missionDistanceTo(car, e.dest.x, e.dest.z), e.dest, e.left, e.limit, 40, [T('Casse ', 'Speakers ') + Math.round(e.integ) + '%']));
     } else {
@@ -143,7 +150,7 @@ export function createRaveEvents(X, rave) {
   }
   function startLeafRoute() {
     e.left = e.limit; setMissionPhase(X, e, 'go', 'ride'); showLeafRoute();
-    startMissionRoute(missionEngine, { id: 'rave-leaf-route', titleIt: RAVE.leaf.name, titleEn: RAVE.leaf.name, timeLimit: e.limit, arrival: 'leaf-hunt-arrival' });
+    approach.start(e.limit);
   }
   // the friend gets out and walks (ok: to the pal; else away from the lapa)
   function friendOff(ok) {
@@ -185,7 +192,7 @@ export function createRaveEvents(X, rave) {
     const L = SNAP['rave:leaf'];
     e.collectionCount = e.got;
     e.phase = 'hand'; e.left = HAND_TIME;
-    startMissionRoute(missionEngine, { id: 'rave-leaf-handoff', titleIt: RAVE.leaf.name, titleEn: RAVE.leaf.name, timeLimit: HAND_TIME, arrival: 'leaf-handoff' });
+    handoff.start(HAND_TIME);
     pickups.clearMarkers(e.items);
     X.seek(null); for (const it of e.items) if (!it.got) it.got = true; pickups.updateMatrices(e);
     const sp = X.sideSpot({ x: L[0], z: L[1], dx: L[2], dz: L[3], w: L[4] }, L[4] / 2 + 1.6);
@@ -205,13 +212,7 @@ export function createRaveEvents(X, rave) {
     friendTick(dt);
     if (e.phase === 'go') {
       X.aim(A.x, A.z, true);
-      if (Math.hypot(car.x - A.x, car.z - A.z) < 140) {
-        e.left = Math.max(0, e.left - dt);
-        missionEngine.recordEvent('interact', { interactionId: 'leaf-hunt-arrival' });
-        return;
-      }
-      missionEngine.step(dt); e.left = missionEngine.getObjectiveRemainingTime() ?? 0;
-      if (e.phase !== 'go') return;
+      if (!approach.update(e, dt, Math.hypot(car.x - A.x, car.z - A.z) < 140)) return;
       hud.set(timedRouteCard(T('I fuogghi allegri', 'The happy leaves'), A.name, missionDistanceTo(car, A.x, A.z), A, e.left, e.limit));
     } else if (e.phase === 'hunt') {
       pickups.update(e, tookLeaf);
@@ -223,9 +224,7 @@ export function createRaveEvents(X, rave) {
       hud.set(timedRouteCard(T('Attruova i fuogghi allegri', 'Find the happy leaves'), T('Fuogghi ', 'Leaves ') + e.got + ' / ' + e.total, A.name, nl, e.left, HUNT_TIME, 15));
     } else if (e.phase === 'hand') {
       X.aim(A.x, A.z, true);
-      if (pickups.canHandOff(A)) { e.left = Math.max(0, e.left - dt); missionEngine.recordEvent('interact', { interactionId: 'leaf-handoff' }); return; }
-      missionEngine.step(dt); e.left = missionEngine.getObjectiveRemainingTime() ?? 0;
-      if (e.phase !== 'hand') return;
+      if (!handoff.update(e, dt, pickups.canHandOff(A))) return;
       hud.set(timedRouteCard(T('Puaittali ô cumpari', 'Take them to the pal'), A.name, e.got + ' ' + T('fuogghi', 'leaves'), A, e.left, HAND_TIME, 15));
     } else {
       X.aim(0, 0, false); hud.set({ label: e.pay > 0 ? T('Grazzi!', 'Thank you!') : T('Finiu', 'Over'), title: A.name });

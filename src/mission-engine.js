@@ -637,6 +637,31 @@ export function startMissionRoute(mission, { id, titleIt, titleEn, arrival, time
   mission.start(id);
 }
 
+// Route phases share an engine while retaining their own deadline precedence.
+export function createMissionLeg(mission, { id, title, arrival, arrivalFirst = true }) {
+  const arrive = () => mission.recordEvent('interact', { interactionId: arrival });
+  return {
+    start(timeLimit) {
+      startMissionRoute(mission, { id, titleIt: title, titleEn: title, timeLimit, arrival });
+    },
+    update(state, dt, reached) {
+      if (arrivalFirst && reached) {
+        state.left = Math.max(0, state.left - dt);
+        arrive();
+        return false;
+      }
+      mission.step(dt);
+      state.left = mission.getObjectiveRemainingTime() ?? 0;
+      if (mission.getState() !== 'active') return false;
+      if (reached) {
+        arrive();
+        return false;
+      }
+      return true;
+    },
+  };
+}
+
 // Route encounters allow arrival on the deadline frame, then run an untimed action.
 export function createRouteEncounter({ id, titleIt, titleEn, arrival = 'arrival', action, onArrival, onOutcome }) {
   const mission = createMissionEngine({

@@ -1,5 +1,11 @@
 # Mission and event consolidation progress
 
+## Rave and Leaf route progression
+
+The speaker delivery, drive to the Leaf collection area and Leaf handoff now delegate objective startup, countdown and arrival to one Mission Engine behavior. Speaker damage remains ahead of the timer and the speaker timer remains ahead of arrival. Each Leaf route checks arrival before expiry. All three keep the same engine instance across phases and preserve the original objective IDs.
+
+The two runtime files gained 24 physical lines net, with no module added. The Mission Engine fixture confirms both deadline orders on the same frame. The Collection fixture matched all 14 baseline traces and exercised Rave delivery success, expiry and cargo damage. Architecture gates passed across 365 modules. Python ran 88 tests with one skip. The production build passed with 1,516 files and 66 additional chunks. Compare the remaining waypoint placement and guide ownership across fares, Festino and route encounters before migrating further consumers.
+
 ## Roadside route encounter outcomes
 
 Horns and Dump now share the result phase, route teardown, result hold, payout channel and timed bonus calculation. The controllers still choose their own result cards and bonus eligibility. Horns dispatches its achievement after credit and Dump keeps the jump supplement and vehicle recovery after the card. The runtime changes add 23 physical lines across three existing modules. The production build emitted 1,516 files and 66 additional chunks. Horns, Dump, Mission Engine, architecture and diff checks passed. Python ran 88 tests with one skip.
