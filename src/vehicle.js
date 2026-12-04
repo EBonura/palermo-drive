@@ -1231,6 +1231,10 @@ export function createVehicle(env) {
     previewing = false; stripped = record.stripped; borrowed = !!data;
     mount(data ? look : savedLook); if (data) borrowedLook = curLook;   // your own vehicle comes back as the Garage has it now (it may have changed while you were on foot)
     setStreetVisual(data); parkedPose = null;
+    // wings and floats go with the vehicle: taking a street car took them off (takeStreetVehicle), so your own gets them back here
+    car.wings = !data && !!savedLook.parts.fly; car.floats = !data && !!savedLook.parts.swim;
+    document.documentElement.classList.toggle('pd-wings', car.wings);
+    if (!car.wings) air.reset();
     activeVehicleId = record.id;
     api.disposeParked(record); applyVehicleVisibility();
     return true;
