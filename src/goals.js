@@ -118,17 +118,20 @@ export function createGoals({ game, car, proj, quartieri }) {
     const goal = queue.shift(); if (!goal) { busy = false; return; }
     busy = true;
     if (game.state !== 'play') { queue.unshift(goal); setTimeout(tell, 1000); return; }
-    dispatchEvent(new CustomEvent('pd-toast', { detail: { text: (lang() ? 'Goal: ' : 'Obiettivo: ') + goal.name[lang()], sub: '+ ' + goal.prize + ' €', ms: 3200 } }));
+    dispatchEvent(new CustomEvent('pd-toast', { detail: { text: goal.back ? goal.name[lang()] : (lang() ? 'Goal: ' : 'Obiettivo: ') + goal.name[lang()], sub: '+ ' + goal.prize + ' €', ms: goal.back ? 5200 : 3200 } }));
     setTimeout(tell, 3800);
   }
+  // seed: the first load of a save from before the goals. What that save already proves is done is paid there and then, all at once and with one
+  // line instead of one per goal (the owner, 4 Dec 2026: pay the prize at first load). done[] is written in the same save, so it is paid once.
   function check(seed) {
-    const c = ctx(); let changed = false;
+    const c = ctx(); let changed = false, back = 0, backN = 0;
     for (const goal of GOALS) {
       if (st.done[goal.id] || goal.now(c) < target(goal, c)) continue;
       st.done[goal.id] = Date.now(); changed = true;
-      if (seed) continue;
+      if (seed) { back += goal.prize; backN++; continue; }
       garage.credit(goal.prize); queue.push(goal);
     }
+    if (back > 0) { garage.credit(back); queue.push({ back: true, prize: back, name: [backN + ' obiettivi già fatti', backN + ' goals already done'] }); }
     if (changed) { if (seed) for (const k of CATS) st.seen[k.id] = GOALS.filter(x => x.cat === k.id && st.done[x.id]).length; save(); }
     if (!busy && queue.length) tell();
   }
