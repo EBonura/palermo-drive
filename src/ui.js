@@ -12,7 +12,7 @@
 
 import { setupGarageUI, cleanName, readName, writeName } from './garage-ui.js';
 import { vp } from './viewport.js';   // the one measured size of the page (menus scale from it)
-import { garage, VEHICLES } from './garage.js';   // the welcome screen shows the wallet and the ride   // the Garage screen (vehicles, paint, tamarro parts) lives in its own module
+import { garage, VEHICLES, PARTS } from './garage.js';   // the menu and the welcome screen show the wallet, what is owned and the ride
 import { createGarageScene } from './garage-scene.js';   // the place it happens in: its own scene, not the street
 import { transition } from './transition.js';     // rosanero squares + spinning lapa, covers loading
 import { createStartMap } from './startmap.js';   // the illustrated city map of the start picker
@@ -40,6 +40,8 @@ const S = {
   welFermo: ['Ogni quaittiari talìa: si fai truappu buiddiellu ti fannu u fiermu e ti futtinu i picciuli. Quannu parti a barra, sutta u nomu, in avutu a destra, niesci ru quaittiari prima ca finisci.', 'Every quarter is watching: cause too much chaos and you get stopped and robbed. When a bar starts under its name, top right, leave the quarter before it runs out.'], welGo: ['Parti', 'Drive'], welNeedName: ['Scrivi un nome per guidare online, o scegli Offline.', 'Type a name to drive online, or pick Offline.'], welEarn: ['Guadagni euro con le missioni in città, e ti sblocchi mezzi, vernici e pezzi.', 'Earn euros from missions around town to unlock rides, paint and parts.'],
   options: ['Opzioni', 'Options'],
   credits: ['Crediti', 'Credits'],
+  hubDriver: ['Autista', 'Driver'],
+  hubGo: ['Amunì', 'Drive'],
   back: ['Arrieri', 'Back'],
   menu: ['Menu', 'Menu'],
   quit: ['Menu principale', 'Main menu'],
@@ -379,15 +381,13 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   const igLink = (h, k) => `<a class="pd-ig" href="https://www.instagram.com/${h}/" target="_blank" rel="noopener noreferrer"><b>@${h}</b><small data-k="${k}"></small></a>`;
   const igHandle = h => `<a href="https://www.instagram.com/${h}/" target="_blank" rel="noopener noreferrer">${IG}@${h}</a>`;   // the menu's neon handles
   const NOTE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.2l12-2.2v13.5a3 3 0 1 1-2-2.83V7.4L9 8.87z"/></svg>';
-  mk('menu', '', `<div class="pd-mbody"><div class="pd-mleft"><div class="pd-logo">${logoSVG('m')}${SPLASH}</div>
-      <div class="pd-msoc"><div class="pd-msh">${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="https://ig.me/m/izzy88izzy" target="_blank" rel="noopener noreferrer"><b>${NOTE}<span data-k="igHead"></span></b><span data-k="igMusic"></span></a></div></div>
-    <nav class="pd-menu">
-      <button class="pd-btn drive" data-nav data-do="drive" type="button" style="font-size:clamp(22px,calc(var(--vh, 1vh) * 5.4),34px)">${two('drive')}${CHEV}</button>
-      <button class="pd-btn" data-nav data-do="garage" data-garage type="button" hidden>${two('garageName')}${CHEV}</button>
-      <button class="pd-btn" data-nav data-do="missions" type="button">${two('missions')}${CHEV}</button>
-      <button class="pd-btn" data-nav data-do="options" type="button">${two('options')}${CHEV}</button>
-      <button class="pd-btn" data-nav data-do="credits" type="button">${two('credits')}${CHEV}</button>
-    </nav></div>
+  const hubCard = (cls, act, key, art, extra = '', count = false) => `<button class="pd-hcard ${cls}" data-nav data-do="${act}" ${extra} type="button"><i style="background-image:url(assets/ui/menu/${art}.jpg)"></i><span class="pd-hname" data-k="${key}"></span>${count ? '<small></small>' : ''}</button>`;
+  mk('menu', '', `<div class="pd-hlogo pd-logo">${logoSVG('m')}${SPLASH}</div>
+    <div class="pd-hrow">${hubCard('go', 'drive', 'hubGo', 'amuni')}${hubCard('gar', 'garage', 'garageName', 'garage', 'data-garage', true)}${hubCard('aut', 'welDriver', 'hubDriver', 'autista')}${hubCard('mis', 'missions', 'missions', 'missioni', '', true)}</div>
+    <div class="pd-hside"><div class="pd-hmoney"></div>
+      <div class="pd-hlinks"><button data-nav data-do="options" type="button"><span data-k="options"></span></button><button data-nav data-do="credits" type="button"><span data-k="credits"></span></button></div>
+      <div class="pd-menu"></div>
+      <div class="pd-msoc"><div class="pd-msh">${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="https://ig.me/m/izzy88izzy" target="_blank" rel="noopener noreferrer"><b>${NOTE}<span data-k="igHead"></span></b></a></div></div>
     <div class="pd-mfoot"><div class="pd-vslot"></div></div>
 `);
   // options
@@ -605,7 +605,30 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     if (typeof kickBars === 'function') kickBars();   // the bar may have come on screen
   }
   function focusables(name = cur) { return name ? [...screens[name].querySelectorAll('[data-nav]')].filter(e => e.offsetParent !== null) : []; }
+  // the main menu: the wallet and how much of the garage and of the missions is yours
+  function renderHub() {
+    const M = screens.menu, parts = PARTS.flatMap(p => p.opts.map(o => garage.ownsPart(p.id, o.id)));
+    const owned = [...VEHICLES.map(v => garage.ownsVehicle(v.id)), ...parts];
+    const ms = (missions?.events?.() || []).filter(e => !e.plain);
+    M.querySelector('.pd-hmoney').textContent = welEur(garage.cash);
+    M.querySelector('.gar small').textContent = `${owned.filter(Boolean).length} / ${owned.length}`;
+    M.querySelector('.mis small').textContent = ms.length ? `${ms.filter(e => missions?.status?.(e.id)?.done).length} / ${ms.length}` : '';
+  }
+  // The tap on the title: the logo flies from the middle of the screen to its corner of the menu while the cards come up (src/ui.css, .pd-opening)
+  let openingT = 0;
+  function openMenu(from) {
+    const M = screens.menu, logo = M.querySelector('.pd-hlogo');
+    clearTimeout(openingT); M.classList.add('pd-opening');
+    const to = logo.getBoundingClientRect(), k = from.width / to.width;
+    if (to.width && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      logo.animate([{ transform: `translate(${(from.left - to.left) / vp.z}px, ${(from.top - to.top) / vp.z}px) scale(${k})` },
+        { transform: `translate(${(from.left - to.left) / vp.z * .45}px, ${(from.top - to.top) / vp.z * .45 - 14}px) scale(${1 + (k - 1) * .45}) rotate(-4deg)`, offset: .55 },
+        { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.45,0,.2,1)' });
+    }
+    openingT = setTimeout(() => M.classList.remove('pd-opening'), 1000);
+  }
   function go(name, { push = false, back = false } = {}) {
+    const titleLogo = cur === 'title' && name === 'menu' ? screens.title.querySelector('.pd-logo').getBoundingClientRect() : null;
     if (cur && push) stack.push(cur);
     if (!push && !back) stack = [];
     if (cur) { const a = document.activeElement; if (a && screens[cur].contains(a)) lastFocus[cur] = a; }
@@ -621,6 +644,8 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     lockUntil = now() + 260;
     game.noRender = false; // the start map is opaque: main.js skips drawing the world under it
     syncState();
+    if (name === 'menu') renderHub();
+    if (titleLogo) openMenu(titleLogo);
     if (name) {
       if (name === 'options') { if (game.time) st.timeNow = Math.round(game.time.hour * 2) / 2 % 24; syncOptions(); syncName(); } // the time slider opens on the current game time
       if (name === 'start') openStart();
