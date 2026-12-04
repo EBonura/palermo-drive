@@ -80,22 +80,29 @@ const KINDS = {
   missions: { draw: missions, at: 1100, end: 1400 },
 };
 const SLIDE = { options: 'translateX(100%)', credits: 'translateY(100%)' };
+const QUICK = { garage: 1.35, welDriver: 1.9, missions: 1.9 };   // the way out is the same moment, quicker
 
 let busy = false;
+// the 844 x 390 stage of the drawings, laid over the whole screen; toCard gives an element's box in the stage's own units
+function makeStage(ui) {
+  const stage = document.createElement('div'), box0 = ui.getBoundingClientRect(), s = Math.max(box0.width / W, box0.height / H);
+  const ox = (box0.width - W * s) / 2, oy = (box0.height - H * s) / 2, k1 = box0.width / ui.offsetWidth || 1;   // the interface may be laid out on a scaled virtual screen (src/viewport.js)
+  stage.style.cssText = `position:absolute;left:${ox / k1}px;top:${oy / k1}px;width:${W}px;height:${H}px;transform-origin:0 0;transform:scale(${s / k1});z-index:60;font-family:var(--pd-race);color:#fff9f6;pointer-events:auto`;
+  ui.append(stage);
+  const toCard = el => {
+    if (!el) return { done: 0, total: 0, name: '', x: W / 2, y: H / 2, w: 0, h: 0 };
+    const r = el.getBoundingClientRect(), counts = (el.querySelector('small')?.textContent || '').match(/\d+/g) || [0, 0];
+    return { done: +counts[0], total: +counts[1], name: el.querySelector('.pd-hname')?.textContent || '', x: (r.left - box0.left - ox) / s, y: (r.top - box0.top - oy) / s, w: r.width / s, h: r.height / s };
+  };
+  return { stage, toCard };
+}
 export function menuAnim(ui, name, el, run, screenOf) {
   if (busy) return true;   // a second tap while it plays is not a second action
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
   if (SLIDE[name]) { run(); screenOf(name)?.animate([{ transform: SLIDE[name] }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' }); return true; }
   const k = KINDS[name]; if (!k) return false;
   busy = true;
-  const stage = document.createElement('div'), r = el.getBoundingClientRect(), box0 = ui.getBoundingClientRect(), s = Math.max(box0.width / W, box0.height / H);
-  const ox = (box0.width - W * s) / 2, oy = (box0.height - H * s) / 2;
-  stage.style.cssText = `position:absolute;left:${ox}px;top:${oy}px;width:${W}px;height:${H}px;transform-origin:0 0;transform:scale(${s});z-index:60;font-family:var(--pd-race);color:#fff9f6;pointer-events:auto`;
-  ui.append(stage);
-  const k1 = box0.width / ui.offsetWidth || 1;   // the interface may be laid out on a scaled virtual screen (src/viewport.js)
-  stage.style.left = ox / k1 + 'px'; stage.style.top = oy / k1 + 'px'; stage.style.transform = `scale(${s / k1})`;
-  const counts = (el.querySelector('small')?.textContent || '').match(/\d+/g) || [0, 0];
-  const card = { done: +counts[0], total: +counts[1], name: el.querySelector('.pd-hname')?.textContent || '', x: (r.left - box0.left - ox) / s, y: (r.top - box0.top - oy) / s, w: r.width / s, h: r.height / s };
+  const { stage, toCard } = makeStage(ui), card = toCard(el);
   el.animate([{ transform: 'scale(1)' }, { transform: 'scale(.93)' }, { transform: 'scale(1.05)' }, { transform: 'scale(1)' }], { duration: 230 });
   let t0 = null, done = false, wait = false;
   const finish = () => { stage.remove(); busy = false; };
@@ -118,15 +125,47 @@ export function menuAnim(ui, name, el, run, screenOf) {
   return true;
 }
 
-// back on the menu: the screen you leave folds into its card
-export function foldBack(ui, el) {
-  if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const r = el.getBoundingClientRect(), o = ui.getBoundingClientRect(), k = o.width / ui.offsetWidth || 1;
-  const sheet = document.createElement('div');
-  sheet.style.cssText = 'position:absolute;inset:0;z-index:60;pointer-events:none;background:#1a1016';
-  ui.append(sheet);
-  const end = `inset(${(r.top - o.top) / k}px ${(o.right - r.right) / k}px ${(o.bottom - r.bottom) / k}px ${(r.left - o.left) / k}px round 4px)`;
-  const a = sheet.animate([{ clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }, { clipPath: end, opacity: .9, offset: .8 }, { clipPath: end, opacity: 0 }], { duration: 320, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' });
-  a.onfinish = a.oncancel = () => sheet.remove();
-  setTimeout(() => sheet.remove(), 1500);
+// Back to the menu. `run` shows the menu; `card()` is the card the screen came from; `screen` is the screen being left.
+// Options and Credits slide out the way they came; the Garage's shutter comes down and goes up on the menu; Autista and Missioni play their moment backwards, into their card.
+export function menuExit(ui, name, run, card, screen) {
+  if (busy) return true;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  if (SLIDE[name]) {
+    const copy = screen.cloneNode(true);
+    copy.style.pointerEvents = 'none'; copy.style.zIndex = 60;
+    run(); screen.parentNode.append(copy);
+    const a = copy.animate([{ transform: 'none' }, { transform: SLIDE[name] }], { duration: 260, easing: 'cubic-bezier(.4,0,.8,.4)', fill: 'forwards' });
+    a.onfinish = a.oncancel = () => copy.remove(); setTimeout(() => copy.remove(), 1500);
+    return true;
+  }
+  const k = KINDS[name]; if (!k) return false;
+  busy = true;
+  const { stage, toCard } = makeStage(ui), speed = FAST * QUICK[name], shut = name === 'garage';
+  let r = toCard(null), t0 = null, done = false, wait = false;
+  const finish = () => { stage.remove(); busy = false; };
+  const act = () => {
+    if (done) return; done = true;
+    const after = () => { r = toCard(card()); wait = false; t0 = null; };
+    try { const p = run(); if (p?.then) { wait = true; p.then(after, after); } else after(); } catch (e) { console.warn(e); }
+  };
+  const step = now => {
+    if (!busy) return;
+    if (wait) return requestAnimationFrame(step);
+    if (t0 === null) t0 = now;
+    const t = (now - t0) * speed;
+    if (shut) {   // forwards: the shutter drops over the Garage and rises on the menu
+      if (t >= k.at && !done) { stage.innerHTML = k.draw(k.at, r); act(); return requestAnimationFrame(step); }
+      const at = done ? k.at + t : t;
+      if (at >= k.end) return finish();
+      stage.innerHTML = k.draw(at, r);
+    } else {   // backwards, from the moment it covers the screen: the menu is already underneath
+      if (!done) { stage.innerHTML = k.draw(k.at, r); act(); return requestAnimationFrame(step); }
+      if (t >= k.at) return finish();
+      stage.innerHTML = k.draw(k.at - t, r);
+    }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+  setTimeout(() => { if (busy && stage.isConnected) { act(); finish(); } }, 6000);
+  return true;
 }

@@ -12,7 +12,7 @@
 
 import { driver } from './driver.js';
 import { CATS } from './goals.js';
-import { menuAnim, foldBack, readyCrew } from './menu-anim.js';
+import { menuAnim, menuExit, readyCrew } from './menu-anim.js';
 import { setupGarageUI, cleanName, readName, writeName, onboardDone } from './garage-ui.js';
 import { vp } from './viewport.js';   // the one measured size of the page (menus scale from it)
 import { garage, VEHICLES, PARTS } from './garage.js';   // the menu and the welcome screen show the wallet, what is owned and the ride
@@ -655,8 +655,6 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
       if (name === 'options') screens.options.querySelector('.pd-topcash').textContent = welEur(garage.cash);
       if (name === 'menu') {
         readyCrew(driver.spec());
-        const from = { garage: '.gar', missions: '.mis', options: '[data-do=options]', credits: '[data-do=credits]' }[cur];
-        if (from) requestAnimationFrame(() => foldBack(ui, screens.menu.querySelector(from)));
       }
       if (name === 'controls') renderControls();
       let want = lastFocus[name];
@@ -674,6 +672,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
   }
   function goBack() {
     if (cur === 'garage') return leaveGarage();
+    if (stack.length === 1 && exitToMenu(() => go(stack.pop(), { back: true }))) return;
     if (stack.length) go(stack.pop(), { back: true });
     else if (game.state === 'pause') closePause();   // the big map, opened from the minimap: straight back to the street
   }
@@ -710,7 +709,9 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     transition(async () => { go('start', {}); stack = ['menu']; await startMap.whenReady(4000); await garageFrames(2); }).catch(() => {}).then(() => { busy = false; });
   }
   function leaveGarage() {
-    if (busy) return; busy = true;
+    if (busy) return;
+    if (exitToMenu(async () => { go(stack.pop(), { back: true }); await garageFrames(2); })) return;
+    busy = true;
     transition(async () => { if (stack.length) go(stack.pop(), { back: true }); await garageFrames(2); }).catch(() => {}).then(() => { busy = false; });
   }
 
@@ -838,9 +839,18 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
       else (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
     } catch (e) { /* refused */ }
   }
-  let playing = false;
+  let playing = false, fromCard = null;   // the card of the main menu the open screen came from
+  // back from a screen a card opened: that card's own way out (src/menu-anim.js)
+  const CARD_SEL = { garage: '.gar', welDriver: '.aut', missions: '.mis', options: '[data-do=options]', credits: '[data-do=credits]' };
+  const exitToMenu = run => {
+    const name = fromCard;
+    if (!name || game.state !== 'title' || stack[stack.length - 1] !== 'menu') return false;
+    if (!menuExit(ui, name, run, () => screens.menu.querySelector(CARD_SEL[name]), screens[cur])) return false;
+    fromCard = null; return true;
+  };
   function act(name, el) {
     // a card of the main menu plays its moment first (src/menu-anim.js), then does what it does
+    if (cur === 'menu' && el?.closest?.('.pd-s-menu') && !playing) fromCard = CARD_SEL[name] ? name : null;
     if (cur === 'menu' && el?.closest?.('.pd-s-menu') && !playing && menuAnim(ui, name, el, () => { playing = true; try { return act(name, el); } finally { playing = false; } }, n => screens[n])) return;
     switch (name) {
       case 'optTab': return setOptTab(el.dataset.tab);
