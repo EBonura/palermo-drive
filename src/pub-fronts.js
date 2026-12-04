@@ -119,8 +119,8 @@ function krustSign() {
   g.stroke(); g.restore();
   // KRUST in rough brush capitals
   g.fillStyle = '#141414'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const L = 'KRUST', xs = [58, 92, 128, 164, 198];
-  for (let i = 0; i < 5; i++) { g.save(); g.translate(xs[i], 198 + (i % 2 ? 3 : -3)); g.rotate((i - 2) * 0.05); g.font = '900 ' + (i === 2 ? 66 : 62) + 'px Impact, "Arial Black", sans-serif'; g.scale(0.88, 1); g.fillText(L[i], 0, 0); g.restore(); }
+  const L = 'KRUST', xs = [42, 85, 128, 173, 215];
+  for (let i = 0; i < 5; i++) { g.save(); g.translate(xs[i], 198 + (i % 2 ? 3 : -3)); g.rotate((i - 2) * 0.05); g.font = '900 ' + (i === 2 ? 82 : 78) + 'px Impact, "Arial Black", sans-serif'; g.scale(0.88, 1); g.fillText(L[i], 0, 0); g.restore(); }
   g.strokeStyle = '#141414'; g.lineWidth = 3; g.beginPath(); g.moveTo(40, 232); g.lineTo(216, 229); g.stroke();
   speck(g, 256, 256, 500, 0.35, '#555', '#fff');
   return texOf(c, 8);
@@ -225,7 +225,7 @@ function wdLightbox() {
   const [c, g] = canvas(320, 140);
   g.fillStyle = '#f4f2ea'; g.fillRect(0, 0, 320, 140); g.strokeStyle = '#b8b4a8'; g.lineWidth = 6; g.strokeRect(3, 3, 314, 134);
   g.fillStyle = '#16120e'; g.fillRect(20, 20, 280, 100);
-  g.fillStyle = '#f4f2ea'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 30px Georgia, "Times New Roman", serif'; g.fillText('WHISKY AND DRINK', 160, 56);
+  g.fillStyle = '#f4f2ea'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 30px Georgia, "Times New Roman", serif'; g.fillText('WHISKY AND DRINK', 160, 56, 264);
   g.font = '600 14px Arial, sans-serif'; g.fillText('B I R R E R I A  /  D R I N K E R I A', 160, 92);
   return texOf(c, 4);
 }
@@ -249,8 +249,8 @@ function* buildWhisky() {
   F.quad(wall, 0, 0, 0.03, 7.0, 4.8, { offset: 2, glow: 0.08 });
   F.box(-1.65, 0.95, 0.07, 1.7, 0.06, 0.12, '#8c877f');                                      // window sill
   F.box(0.95, 3.0, 0.12, 1.9, 0.06, 0.2, '#2a2420');                                         // a short dark canopy over the entrance
-  F.quad(yield* P(wdNeon), -2.05, 2.55, 0.1, 0.55, 0.44, { glow: 0.9, offset: 1 });
-  F.quad(yield* P(wdLightbox), 0.95, 3.25, 0.1, 1.5, 0.66, { glow: 0.9, offset: 1 });
+  F.quad(yield* P(wdNeon), -2.2, 2.3, 0.1, 1.05, 0.84, { glow: 0.9, offset: 1 });
+  F.quad(yield* P(wdLightbox), 0.4, 3.08, 0.12, 2.3, 1.01, { glow: 0.9, offset: 1 });
   for (const lx of [-0.3, 2.2]) { F.box(lx, 2.1, 0.12, 0.08, 0.4, 0.08, '#151515'); F.box(lx, 2.2, 0.2, 0.18, 0.28, 0.18, '#151515'); F.box(lx, 2.24, 0.3, 0.12, 0.2, 0.02, '#ffcf7a'); F.light(lx, 2.35, 0.4, 1.7, '#ffb15a', 0.85); }
   // balconies above, purple uplight under each
   for (const bx of [-1.6, 1.9]) { F.box(bx, 3.9, 0.4, 1.7, 0.08, 0.8, '#1a1a1c'); F.box(bx, 3.98, 0.78, 1.7, 0.5, 0.03, '#1a1a1c'); F.light(bx, 3.8, 0.5, 2.2, '#a64cf0', 0.8); }
@@ -273,8 +273,8 @@ function* tavWall() {
   // the sign band: cream plate, MAGGIORE in big carved serif capitals, TAVERNA TA AZZURRA in blue-grey under it
   rectM(P, -3.3, 4.3, 6.6, 1.15, '#cdc4ae'); rectM(P, -3.3, 4.3, 6.6, 0.05, '#7a7260'); rectM(P, -3.3, 5.4, 6.6, 0.05, '#7a7260');
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-  g.font = '700 ' + 0.62 * P.PX + 'px Georgia, "Times New Roman", serif'; g.fillStyle = 'rgba(60,56,48,.85)'; g.fillText('M A G G I O R E', P.x(0), P.y(4.78));
-  g.fillStyle = '#4c6a86'; g.font = '600 ' + 0.3 * P.PX + 'px Georgia, serif'; g.fillText('TAVERNA', P.x(-1.9), P.y(4.42)); g.fillText('AZZURRA', P.x(1.9), P.y(4.42));
+  g.font = '700 ' + 0.52 * P.PX + 'px Georgia, "Times New Roman", serif'; g.fillStyle = 'rgba(60,56,48,.85)'; g.fillText('M A G G I O R E', P.x(0), P.y(4.95));
+  g.fillStyle = '#4c6a86'; g.font = '700 ' + 0.5 * P.PX + 'px Georgia, serif'; g.fillText('TAVERNA', P.x(-1.85), P.y(4.4)); g.fillText('AZZURRA', P.x(1.85), P.y(4.4));
   g.strokeStyle = '#4c6a86'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(P.x(-0.28), P.y(4.38)); g.lineTo(P.x(0), P.y(4.62)); g.lineTo(P.x(0.28), P.y(4.38)); g.lineTo(P.x(0), P.y(4.46)); g.closePath(); g.stroke();   // TA monogram in a diamond
   g.font = '700 ' + 0.2 * P.PX + 'px Georgia, serif'; g.fillStyle = '#4c6a86'; g.fillText('TA', P.x(0), P.y(4.45));
   // left bay: the shop window, shelves of bottles lit blue
@@ -354,7 +354,7 @@ function* buildPunkfunk() {
   // black steel frame of the doorway and the two door leaves' mullions
   F.box(-1.3, 0, 0.1, 0.12, 3.1, 0.14, '#0c0c0c'); F.box(1.3, 0, 0.1, 0.12, 3.1, 0.14, '#0c0c0c'); F.box(0, 3.0, 0.1, 2.72, 0.12, 0.14, '#0c0c0c'); F.box(0, 0, 0.1, 0.06, 3.0, 0.1, '#0c0c0c');
   // the black box sign with the white text, and the banner on the left
-  F.box(0, 3.25, 0.1, 2.3, 0.85, 0.1, '#0a0a0a'); F.quad(yield* P(pfSign), 0, 3.3, 0.16, 2.1, 0.65, { glow: 0.3, offset: 1 });
+  F.box(0, 3.2, 0.1, 3.4, 1.18, 0.1, '#0a0a0a'); F.quad(yield* P(pfSign), 0, 3.29, 0.16, 3.2, 0.99, { glow: 0.3, offset: 1 });
   F.quad(yield* P(pfBanner), -2.05, 0.85, 0.07, 0.5, 2.3, { glow: 0.2, offset: 1 });
   // two black spheres on the pavement
   F.sphere(2.6, 0, 1.1, 0.46, '#202226'); F.sphere(-1.5, 0, 0.55, 0.2, '#202226');
@@ -399,7 +399,7 @@ function* wdmWall() {
 function* buildWdMagione() {
   const F = new Front();
   F.quad(yield* wdmWall(), 0, 0, 0.03, 6.0, 5.6, { offset: 2, glow: 0.12 });
-  F.quad(yield* P(wdmSign), 0.55, 2.55, 0.12, 2.1, 0.9, { glow: 0.5, offset: 1 });
+  F.quad(yield* P(wdmSign), 0.55, 2.55, 0.12, 2.8, 1.2, { glow: 0.5, offset: 1 });
   // brown double doors folded back against the wall on both sides of the arch
   F.box(-0.52, 0, 0.08, 0.1, 2.5, 0.8, '#5a3820'); F.box(1.62, 0, 0.08, 0.1, 2.5, 0.8, '#5a3820');
   for (const lx of [-0.75, 1.85]) { F.box(lx, 2.55, 0.1, 0.03, 0.4, 0.03, '#161616'); F.box(lx, 2.2, 0.16, 0.18, 0.34, 0.18, '#141414'); F.box(lx, 2.24, 0.26, 0.12, 0.24, 0.02, '#ffcf7a'); F.light(lx, 2.35, 0.36, 1.6, '#ffb15a', 0.85); }
@@ -455,7 +455,7 @@ function* buildLizard() {
   F.quad(yield* lizWall(), 0, 0, 0.03, 5.6, 5.4, { offset: 2, glow: 0.08 });
   F.quad(yield* P(lizDoor), 0, 0, 0.1, 2.2, 2.65, { basic: true });
   F.box(-1.15, 0, 0.1, 0.1, 2.7, 0.12, '#0e0e0e'); F.box(1.15, 0, 0.1, 0.1, 2.7, 0.12, '#0e0e0e'); F.box(0, 2.62, 0.1, 2.4, 0.1, 0.12, '#0e0e0e');
-  F.box(0, 2.7, 0.08, 3.1, 0.64, 0.1, '#0c0a08'); F.quad(yield* P(lizSign), 0, 2.74, 0.14, 2.95, 0.6, { glow: 0.5, offset: 1 });
+  F.box(0, 2.68, 0.08, 4.35, 0.92, 0.1, '#0c0a08'); F.quad(yield* P(lizSign), 0, 2.71, 0.14, 4.2, 0.85, { glow: 0.5, offset: 1 });
   // the floodlight over the door and the warm spill from the opening
   F.box(0, 4.2, 0.12, 0.3, 0.22, 0.3, '#2a2a2a'); F.light(0, 4.0, 0.4, 2.6, '#fff2d0', 0.95); F.light(0, 1.3, 0.4, 3.2, '#ffd8a0', 0.55);
   // cream square parasols with the beer brand on the valance, round tables, red and blue folding chairs on the lane
@@ -492,11 +492,11 @@ function* buildMonkey() {
   const F = new Front();
   F.quad(yield* monkeyWall(), 0, 0, 0.03, 4.8, 4.8, { offset: 2, glow: 0.06 });
   F.box(0, 2.6, 0.09, 1.5, 0.08, 0.14, '#6a5a44');
-  F.quad(yield* P(monkeySign), 0, 2.72, 0.1, 1.2, 0.48, { glow: 0.45, offset: 1 });
+  F.quad(yield* P(monkeySign), 0, 2.7, 0.11, 2.3, 0.92, { glow: 0.45, offset: 1 });
   F.box(-0.78, 0, 0.1, 0.08, 2.6, 0.14, '#2a2a2a'); F.box(0.78, 0, 0.1, 0.08, 2.6, 0.14, '#2a2a2a');
   F.box(-1.1, 0.9, 0.12, 1.5, 0.05, 0.3, '#8a8478');                                      // a stone sill under the white panel
   // a wall lantern, and the warm light of the doorway
-  F.box(1.0, 3.0, 0.1, 0.08, 0.3, 0.08, '#202020'); F.box(1.0, 2.75, 0.17, 0.16, 0.26, 0.16, '#202020'); F.box(1.0, 2.78, 0.26, 0.1, 0.2, 0.02, '#ffcf7a'); F.light(1.0, 2.9, 0.4, 1.8, '#ffb15a', 0.9);
+  F.box(1.55, 3.0, 0.1, 0.08, 0.3, 0.08, '#202020'); F.box(1.55, 2.75, 0.17, 0.16, 0.26, 0.16, '#202020'); F.box(1.55, 2.78, 0.26, 0.1, 0.2, 0.02, '#ffcf7a'); F.light(1.55, 2.9, 0.4, 1.8, '#ffb15a', 0.9);
   F.light(0, 1.3, 0.4, 2.6, '#ff9050', 0.55);
   // half-barrel tables on pallet benches along the wall, a closed parasol, potted plants
   for (const [bx, bz] of [[-1.5, 1.0], [1.7, 1.2], [0.2, 2.6]]) {
@@ -553,7 +553,7 @@ function* buildSanlorenzo() {
   F.quad(yield* P(slGlass), 0, 0.4, 0.07, 8.4, 3.2, { basic: true });
   for (let i = -3; i <= 3; i++) F.box(i * 1.2, 0.35, 0.1, 0.07, 3.35, 0.1, '#1a1a1c');            // mullions
   F.box(0, 3.65, 0.1, 8.6, 0.08, 0.1, '#1a1a1c'); F.box(0, 0.32, 0.1, 8.6, 0.08, 0.1, '#1a1a1c');
-  F.box(0, 3.95, 0.08, 4.4, 1.0, 0.1, '#0c0c0e'); F.quad(yield* P(slSign), 0, 4.0, 0.14, 4.2, 0.9, { glow: 0.45, offset: 1 });
+  F.box(0, 3.78, 0.08, 6.2, 1.38, 0.1, '#0c0c0e'); F.quad(yield* P(slSign), 0, 3.83, 0.14, 6.0, 1.29, { glow: 0.45, offset: 1 });
   F.quad(yield* P(slBunting), 0, 3.1, 1.0, 8.4, 0.74, { alpha: true, rough: 1 });
   // string lights along the front, a warm halo for the glass
   for (let i = -4; i <= 4; i++) F.light(i * 1.0, 3.35 - Math.abs(i) * 0.02, 0.9, 0.7, '#ffd890', 0.75);
@@ -635,7 +635,7 @@ function* buildPolacco() {
   F.quad(yield* polWall(), 0, 0, 0.03, 7.0, 3.8, { offset: 2, glow: 0.08 });
   const room = F.quad(yield* P(polInside), 0, 0, 0.08, 2.7, 2.45, { basic: true }), shut = F.quad(yield* P(polShutter), 0, 0, 0.11, 2.7, 2.45, { offset: 1 });
   F.box(-1.4, 0, 0.09, 0.1, 2.5, 0.12, '#3a3a3c'); F.box(1.4, 0, 0.09, 0.1, 2.5, 0.12, '#3a3a3c');
-  F.box(0, 2.8, 0.08, 3.3, 0.72, 0.08, '#6a665e'); F.quad(yield* P(polSign), 0, 2.83, 0.13, 3.2, 0.66, { glow: 0.55, offset: 1 });   // under the tile's first-floor balconies
+  F.box(0, 2.67, 0.08, 4.4, 0.97, 0.08, '#6a665e'); F.quad(yield* P(polSign), 0, 2.7, 0.13, 4.3, 0.89, { glow: 0.55, offset: 1 });   // under the tile's first-floor balconies
   F.box(-2.5, 2.58, 0.08, 1.4, 0.05, 0.12, '#bfb6a0');                                       // travertine lintel over the portone
   // a wall lamp beside the door and the warm spill of the room
   F.box(1.65, 2.35, 0.1, 0.06, 0.2, 0.06, '#202020'); F.box(1.65, 2.2, 0.18, 0.2, 0.17, 0.18, '#202020'); F.box(1.65, 2.22, 0.28, 0.14, 0.11, 0.02, '#ffd890'); F.light(1.65, 2.3, 0.38, 1.6, '#ffbf6a', 0.9);
@@ -706,12 +706,12 @@ function* buildDrunks() {
   F.quad(yield* drunksWall(), 0, 0, 0.03, 6.0, 5.2, { offset: 2, glow: 0.06 });
   const room = F.quad(yield* P(drunksInside), 0, 0, 0.08, 3.2, 2.4, { basic: true }), shut = F.quad(yield* P(drunksShutter), 0, 0, 0.11, 3.2, 2.4, { offset: 1 });
   F.box(-1.65, 0, 0.09, 0.1, 2.45, 0.12, '#2a2a2a'); F.box(1.65, 0, 0.09, 0.1, 2.45, 0.12, '#2a2a2a');
-  F.quad(yield* P(drunksSign), 0, 2.6, 0.12, 1.8, 0.6, { glow: 0.6, offset: 1 }); F.box(0, 2.56, 0.08, 1.9, 0.68, 0.06, '#0e0e0e');   // the board between the awning and the balcony
+  F.quad(yield* P(drunksSign), 0, 2.58, 0.12, 2.55, 0.85, { glow: 0.6, offset: 1 }); F.box(0, 2.54, 0.08, 2.65, 0.93, 0.06, '#0e0e0e');   // the board between the awning and the balcony
   // the cream scalloped awning, tilted out over the pavement
   const aw = F.quad(yield* P(drunksAwning), 0, 1.95, 0.6, 6.0, 0.7, { alpha: true, offset: 1 }); aw.rotation.x = -0.5; aw.position.z = 0.7;
   // the first-floor balcony: a stone slab and an iron railing
-  F.box(0, 3.25, 0.45, 5.4, 0.12, 0.9, '#b8ab94'); F.box(0, 3.37, 0.88, 5.4, 0.04, 0.03, '#1a1a1a'); F.box(0, 4.15, 0.88, 5.4, 0.04, 0.04, '#1a1a1a');
-  for (let u = -2.65, k = 0; u <= 2.65; u += 0.15, k++) { F.box(u, 3.37, 0.88, 0.02, 0.8, 0.02, '#1a1a1a'); if (k % 12 === 11) yield; }
+  F.box(0, 3.45, 0.45, 5.4, 0.12, 0.9, '#b8ab94'); F.box(0, 3.57, 0.88, 5.4, 0.04, 0.03, '#1a1a1a'); F.box(0, 4.35, 0.88, 5.4, 0.04, 0.04, '#1a1a1a');
+  for (let u = -2.65, k = 0; u <= 2.65; u += 0.15, k++) { F.box(u, 3.57, 0.88, 0.02, 0.8, 0.02, '#1a1a1a'); if (k % 12 === 11) yield; }
   // glass windbreak screens either side of the entry, high stools and two tall tables on the cobbles
   for (const sx of [-2.3, 2.3]) { F.box(sx, 0, 1.4, 0.06, 1.3, 1.6, '#c8d8e0'); F.box(sx, 1.3, 1.4, 0.08, 0.05, 1.62, '#2a2a2a'); }
   for (const [tx, tz] of [[-1.0, 1.9], [1.1, 2.1]]) {
@@ -769,7 +769,7 @@ function* buildMindhouse() {
   F.quad(yield* mindWall(), 0, 0, 0.03, 8.0, 4.6, { offset: 2, glow: 0.05 });
   const room = F.quad(yield* P(mindInside), 0, 0, 0.08, 4.0, 3.0, { basic: true }), shut = F.quad(yield* P(mindShutter), 0, 0, 0.11, 4.0, 3.0, { offset: 1 });
   F.box(-2.05, 0, 0.09, 0.1, 3.05, 0.14, '#3a3c3e'); F.box(2.05, 0, 0.09, 0.1, 3.05, 0.14, '#3a3c3e'); F.box(0, 3.0, 0.1, 4.2, 0.3, 0.2, '#4a4c4e');   // steel frame and shutter box
-  F.box(0, 3.35, 0.08, 4.6, 1.0, 0.08, '#0c0c0e'); F.quad(yield* P(mindSign), 0, 3.38, 0.13, 4.4, 1.0, { glow: 0.6, offset: 1 });
+  F.box(0, 3.33, 0.08, 5.8, 1.3, 0.08, '#0c0c0e'); F.quad(yield* P(mindSign), 0, 3.35, 0.13, 5.6, 1.27, { glow: 0.6, offset: 1 });
   F.box(0, 3.3, 0.2, 4.6, 0.04, 0.06, '#e0358a'); F.light(-1.5, 3.3, 0.3, 1.6, '#ff4aa0', 0.7); F.light(1.5, 3.3, 0.3, 1.6, '#ff4aa0', 0.7);   // the magenta strip
   // flight cases, a stack of amps and a cable reel by the door
   F.box(-3.0, 0, 0.7, 1.0, 0.6, 0.6, '#1a1a1c'); F.box(-3.0, 0.6, 0.7, 0.8, 0.5, 0.55, '#202022'); for (const y of [0.05, 0.5]) F.box(-3.0, y, 1.01, 1.02, 0.04, 0.02, '#a8aaac');
@@ -827,7 +827,7 @@ function* buildCastigamatti() {
   F.quad(yield* cgWall(), 0, 0, 0.03, 7.0, 5.2, { offset: 2, glow: 0.06 });
   const room = F.quad(yield* P(cgInside), 0, 0, 0.08, 3.0, 3.1, { basic: true }), shut = F.quad(yield* P(cgGate), 0, 0, 0.11, 3.0, 3.1, { offset: 1 });
   F.box(-1.55, 0, 0.09, 0.1, 3.15, 0.14, '#3a2e2a'); F.box(1.55, 0, 0.09, 0.1, 3.15, 0.14, '#3a2e2a'); F.box(0, 3.1, 0.09, 3.2, 0.12, 0.14, '#3a2e2a');   // the frame
-  F.quad(yield* P(cgBadge), 0, 3.5, 0.12, 1.0, 1.0, { alpha: true, glow: 0.5, offset: 1 });   // the round badge over the door
+  F.quad(yield* P(cgBadge), 0, 3.3, 0.16, 1.85, 1.85, { alpha: true, glow: 0.5, offset: 1 });   // the round badge over the door
   F.light(-1.1, 2.9, 0.4, 1.6, '#ff6a50', 0.6); F.light(1.1, 2.9, 0.4, 1.6, '#c070ff', 0.5); F.light(0, 1.5, 0.4, 3.0, '#ff7a60', 0.45);
   // a mustard cantilever parasol on the left, vintage armchairs and round café tables, a lemon tree in a pot
   F.cyl(-3.3, 0, 1.6, 0.04, 2.6, '#3a3a3a', 6); F.push(new THREE.ConeGeometry(1.7, 0.4, 4).rotateY(Math.PI / 4).translate(-3.3, 2.75, 1.6), '#d9a92a');
