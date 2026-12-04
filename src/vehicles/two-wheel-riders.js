@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { entries } from '../engine/assets/compiled-street.js';
 import { readDriverProfile } from '../../assets/peds/people.js';
 import { renderRiderAtlas } from '../../assets/peds/rider-atlas.js';
+import { VARIANTS, variantsOf } from '../../assets/peds/sprites.js';
 import { getTwoWheelModel } from './two-wheel-builder.js';
 import { trafficAttribute, trafficBatch } from './traffic-geometry.js';
 
@@ -16,7 +17,9 @@ const UP = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 // the handlebar and feet rest on the footpegs/deck instead of a generic car seat.
 export function createTrafficRiderTexture(modelId = 'urban-scooter') {
   const model = getTwoWheelModel(modelId) || getTwoWheelModel('urban-scooter');
-  const atlas = renderRiderAtlas({ leg: 19, tor: 14, tw: 12 }, model.riderAnchors, { scale: 2, unitsPerMetre: 12 });
+  // a whole person of the crowd (the raster needs their colours and face), at the build the seat anchors were drawn for
+  const person = { ...VARIANTS[variantsOf('motorino')[0]], leg: 19, tor: 14, tw: 12 };
+  const atlas = renderRiderAtlas(person, model.riderAnchors, { scale: 2, unitsPerMetre: 12 });
   const texture = new THREE.DataTexture(atlas.pixels, atlas.width, atlas.height, THREE.RGBAFormat, THREE.UnsignedByteType);
   texture.flipY = true;
   texture.colorSpace = THREE.SRGBColorSpace;
