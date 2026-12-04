@@ -100,6 +100,7 @@ export function createVehicle(env) {
 
   // ---------- the rig: the vehicle model currently driven (rebuilt when the vehicle or a geometry part changes) ----------
   // rig.root (world position and yaw) > lean (tips or banks) > tilt (pitch, roll) > [driver, bar, wheels, parts]. See vehicle-models.js.
+  let borrowed = false, borrowedLook = null;   // driving a vehicle taken from the street (or one left on the street and taken back): the Garage's own choice stays in the save, untouched
   let rig = null, curLook = null, savedLook = null, previewing = false, vehicleVisible = true, streetVisual = null, streetData = null, parkedPose = null;
   function applyVehicleVisibility() {
     if (rig?.root) rig.root.visible = vehicleVisible && (!streetVisual || previewing) && !interiorActive;
@@ -972,8 +973,10 @@ export function createVehicle(env) {
     // Cash and ownership changes also notify garage listeners. Only an actual
     // change of the selected look should replace a stolen street vehicle.
     const lookChanged = savedLook && JSON.stringify(savedLook) !== JSON.stringify(nextLook);
-    if (lookChanged) clearStreetVisual();
-    savedLook = nextLook; if (!previewing) mount(savedLook);
+    if (lookChanged) { clearStreetVisual(); borrowed = false; }
+    savedLook = nextLook;
+    if (borrowed) { applyVehicleVisibility(); return; }   // a cash or ownership change while driving a borrowed vehicle keeps it
+    if (!previewing) mount(savedLook);
     if (streetVisual) { applyVehicleVisibility(); return; }
     car.wings = !!savedLook.parts.fly; car.floats = !!savedLook.parts.swim;   // what the lapa on the road wears (not the look the Garage previews)
     document.documentElement.classList.toggle('pd-wings', car.wings);          // the touch pad VOLA shows only with wings (src/mobile.css)
@@ -981,7 +984,7 @@ export function createVehicle(env) {
   }
   garage.onChange(syncSaved);
   // The garage shows unsaved looks while you browse (and unowned parts): preview(look) shows one, preview(null) goes back to the saved look.
-  function preview(look) { if (look) { previewing = true; mount(look); } else { previewing = false; mount(savedLook); } applyVehicleVisibility(); }
+  function preview(look) { if (look) { previewing = true; mount(look); } else { previewing = false; mount(borrowed && borrowedLook || savedLook); } applyVehicleVisibility(); }
 
   // The default horn lives in src/horn.js and polls keys.KeyH. When a bought horn is fitted this module plays it instead, so KeyH
   // reads false for the default horn while the real key state is kept here (the touch CLACSON pad and the keyboard both write keys.KeyH).
@@ -1225,7 +1228,8 @@ export function createVehicle(env) {
   api.attachParked = record => {
     if (!record?.root) return false;
     const look = record.look, data = record.streetData;
-    previewing = false; stripped = record.stripped; garage.setVehicle(look.type); mount(look);
+    previewing = false; stripped = record.stripped; borrowed = !!data;
+    mount(data ? look : savedLook); if (data) borrowedLook = curLook;   // your own vehicle comes back as the Garage has it now (it may have changed while you were on foot)
     setStreetVisual(data); parkedPose = null;
     activeVehicleId = record.id;
     api.disposeParked(record); applyVehicleVisibility();
@@ -1234,12 +1238,13 @@ export function createVehicle(env) {
   api.takeStreetVehicle = (type, street = null) => {
     if (!VEHICLES.some(v => v.id === type)) return false;
     activeVehicleId = ++parkedId;
-    // A stolen street car becomes the active vehicle. Persist the selected base
-    // so a later sync (or re-entry after walking) cannot restore the old garage car.
+    // A stolen street car becomes the active vehicle for now: the save keeps your Garage vehicle (it used to be overwritten by the nearest
+    // garage type, so a stolen car came back after a reload as a tascia you never bought); syncSaved leaves a borrowed vehicle alone.
     previewing = false;
     stripped = false;
-    garage.setVehicle(type);
+    borrowed = true;
     if (curLook.type !== type) mount(cleanLook({ type, livery: ALL_LIVERIES[type]?.[0]?.id, parts: {} }));
+    borrowedLook = curLook;
     applyStrip();
     car.wings = false; car.floats = false; air.reset(); water.reset();
     document.documentElement.classList.remove('pd-wings');
@@ -1247,6 +1252,9 @@ export function createVehicle(env) {
     applyVehicleVisibility();
     return true;
   };
+  // back in your own Garage vehicle, as the Garage has it now (a teleport, or the call for your vehicle when the last one was borrowed)
+  api.restoreOwn = () => { clearStreetVisual(); borrowed = false; previewing = false; stripped = false; activeVehicleId = ++parkedId; savedLook = null; syncSaved(); applyStrip(); applyVehicleVisibility(); };
+  api.borrowed = () => borrowed;
   // used by src/vehicle-events.js (the ZEN gag and the night race)
   api.holdSim = b => { holdSimFlag = !!b; if (b) { car.vx = car.vz = 0; } };
   api.setStripped = b => { stripped = !!b; applyStrip(); };

@@ -95,7 +95,7 @@ export function createDirector(X, { slots, fares, card }) {
     }
     if (!idle) { if (st.mode !== 'wait') { card.hide(); drop(); } st.beat = AFTER; return; }
     if (st.mode === 'wait') {
-      if (car.type === 'sulky') return;
+      if (car.type === 'sulky' || car.onFoot) return;   // no call rings on foot
       st.t += dt;
       if (st.t >= st.beat && speed() > 3) { if (ring()) st.beat = BEAT; else st.t = st.beat - 8; }   // nothing near: ask again in a moment
     } else if (st.mode === 'ring') {

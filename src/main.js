@@ -324,10 +324,10 @@ const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'KeyC' && !e.repeat) vehicle.cycleCamera();
-  if (e.code === 'KeyR') placeAt(car.x, car.z);
+  if (e.code === 'KeyR' && !e.repeat) { if (car.onFoot) { if (game.state === 'play') callVehicle(); } else placeAt(car.x, car.z); }
   if (e.code === 'Slash' || e.code === 'F1') { dispatchEvent(new Event('pd-controls')); e.preventDefault(); }   // the Controls screen of the menu (src/ui.js)
   const n = parseInt(e.key, 10);
-  if (n >= 1 && n <= SPOTS.length) { dispatchEvent(new Event('pd-drunk-reset')); const [x, z] = proj(SPOTS[n - 1][1], SPOTS[n - 1][2]); placeAt(x, z); world?.teleport(x, z, () => placeAt(x, z)); }
+  if (n >= 1 && n <= SPOTS.length) { dispatchEvent(new Event('pd-drunk-reset')); callVehicle({ own: true, here: false }); const [x, z] = proj(SPOTS[n - 1][1], SPOTS[n - 1][2]); placeAt(x, z); world?.teleport(x, z, () => placeAt(x, z)); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -519,6 +519,7 @@ function updateFootButton() {
   if (actionButton.hidden !== actionHidden) actionButton.hidden = actionHidden;
   jumpButton.hidden = !onFoot || game.state !== 'play';
   punchButton.hidden = !onFoot || game.state !== 'play';
+  callButton.hidden = !onFoot || game.state !== 'play';
   updateStealPrompt();
 }
 addEventListener('pd-lang', updateFootButton);
@@ -632,6 +633,18 @@ function punchOnFoot() {
   const dx = car.x - target.x, dz = car.z - target.z, d = Math.hypot(dx, dz) || 1;
   parked.bump(target, dx / d, dz / d, 0.24, 1.7, 0, 0, 8, false);
 }
+// Your vehicle back. callVehicle(): on foot, the vehicle you last got out of comes to the road beside you and you are in it (R, the pad's B, the
+// button on the touch screen). callVehicle({ own: true, here: false }): a teleport (the start map, the Missioni list, Raggiungi, the spots) puts you in
+// your own Garage vehicle, as the Garage has it now: off your feet, out of a stolen car, and your lapa left on the street goes away.
+function callVehicle({ own = false, here = true } = {}) {
+  if (onFoot) { lastVehiclePose = null; setOnFoot(false); stealTarget = stealPromptInfo = null; vehiclePrompt.show(null); }
+  if (own) {
+    if (vehicle.borrowed()) vehicle.restoreOwn();
+    for (let i = abandonedVehicles.length - 1; i >= 0; i--) if (!abandonedVehicles[i].streetData) { vehicle.disposeParked(abandonedVehicles[i]); abandonedVehicles.splice(i, 1); }
+  }
+  if (here) placeAt(car.x, car.z);   // the nearest road
+  updateFootButton();
+}
 function enterOwnCar() {
   if (!canEnterOwnVehicle()) return false;
   car.x = lastVehiclePose.x; car.z = lastVehiclePose.z; car.th = lastVehiclePose.th;
@@ -669,6 +682,12 @@ jumpButton.type = 'button'; jumpButton.className = 'pd-act pd-jump'; jumpButton.
 jumpButton.setAttribute('aria-label', T('Salta', 'Jump'));
 jumpButton.addEventListener('click', () => { if (game.state === 'play' && onFoot) footJumpRequested = true; });
 zone('act').appendChild(jumpButton);
+const callButton = document.createElement('button');
+callButton.type = 'button'; callButton.className = 'pd-act'; callButton.hidden = true;
+const labelCall = () => { callButton.replaceChildren(...keyed('B', T('R · CHIAMA U MEZZU', 'R · CALL YOUR RIDE'))); callButton.setAttribute('aria-label', T('Chiama u mezzu', 'Call your ride')); };   // DRAFT words for the owner
+labelCall(); addEventListener('pd-lang', labelCall);
+callButton.addEventListener('click', () => { if (game.state === 'play' && onFoot) callVehicle(); });
+zone('act').appendChild(callButton);
 function walkPhysics(dt) {
   const look = Number(!!keys.KeyX) - Number(!!keys.KeyZ);
   if (look) vehicle.turnFootView(look * 2.4 * dt);
@@ -877,6 +896,7 @@ const game = {
   pause() { if (this.state === 'play') this.state = 'pause'; },
   resume() { if (this.state === 'pause') { this.state = 'play'; last = performance.now(); } },
 };
+game.ownVehicleBack = () => callVehicle({ own: true, here: false });
 // One place where options touch the renderer; ui.js calls it after changing game.settings.
 // One look for everyone: every device gets the full graphics, the same on a phone and a desktop (the owner's decision, 4 Nov), and the work goes into making that run well.
 // ?gfx=auto|low|medium|high is left for the tests and the benchmarks, players have no choice to make.

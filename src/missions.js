@@ -848,7 +848,8 @@ function build(env) {
     const accepted = calls.update(dt, idle), raceGo = races.update(dt, idle), pubGo = pubs.update(dt, idle);
     director.update(dt, idle); for (const k in X.kinds) X.kinds[k].tick?.(dt, idle);
     if (idle) {
-      if (evSlot && evSlot.testReady && S.t > evSlot.testReady && params.has('auto') && (evSlot.kind === 'race' || evSlot.kind === 'pub' || evSlot.callers.length)) { const s = evSlot; evSlot = null; startEvent(s); }
+      if (car.onFoot) { /* a mission starts in whatever vehicle you drive, never on foot */ }
+      else if (evSlot && evSlot.testReady && S.t > evSlot.testReady && params.has('auto') && (evSlot.kind === 'race' || evSlot.kind === 'pub' || evSlot.callers.length)) { const s = evSlot; evSlot = null; startEvent(s); }
       else if (accepted) knock(accepted);
       else if (raceGo) knock(raceGo);
       else if (pubGo) knock(pubGo);

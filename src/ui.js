@@ -770,6 +770,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     dispatchEvent(new Event('pd-drunk-reset'));
     transition(() => hurried(async () => {
       if (!fromTitle) missions?.stop?.();
+      game.ownVehicleBack?.();   // a teleport puts you back in your own vehicle (src/main.js callVehicle)
       const at = how.id ? missions?.ready?.(how.id) : how.ask ? missions?.stand?.(how.ask.id) : (missions?.arrive?.(), null);   // the mission's own spot beside its caller
       await placeAt(x, z); // main.js: places the lapa and resolves once the start tile is at full detail
       if (at) vehicle.placeAt(...at);   // the nearest road vertex can be 30 m off on a long street: stand at the caller, facing along the road
