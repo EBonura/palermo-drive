@@ -18,7 +18,8 @@ const face = d => ({ w: 24, body: `<circle cx="12" cy="12" r="10.8" fill="#14090
 // a shoulder button: a pill with one or two letters
 const pill = (...c) => ({ w: 32, body: `<rect x="1" y="3" width="30" height="18" rx="9" fill="#14090e" stroke="#f5a9c9" stroke-width="1.6"/>`
   + c.map((k, i) => line(LETTER[k], `transform="translate(${c.length === 1 ? 4 : i ? 7.6 : .4} 0)"`)).join('') });
-const dpadDown = { w: 24, body: '<path d="M8.5 2h7v6.500h6.5v7h-6.500v6.500h-7v-6.500H2v-7h6.500z" fill="#14090e" stroke="#f5a9c9" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 20l-2.600-3.800h5.200z" fill="#fff"/>' };
+// the d-pad with its lower arm lit
+const dpadDown = { w: 24, body: '<path d="M8.5 2h7v6.5h6.5v7h-6.5V22h-7v-6.5H2v-7h6.5z" fill="#14090e" stroke="#f5a9c9" stroke-width="1.6" stroke-linejoin="round"/><rect x="9.6" y="13.6" width="4.8" height="7.3" rx="1" fill="#fff"/>' };
 const SIGNS = {
   xbox: { A: face(LETTER.A), B: face(LETTER.B), X: face(LETTER.X), Y: face(LETTER.Y), LB: pill('L', 'B'), RB: pill('R', 'B'), DD: dpadDown },
   ps: { A: face(SHAPE.cross), B: face(SHAPE.circle), X: face(SHAPE.square), Y: face(SHAPE.triangle), LB: pill('L', 1), RB: pill('R', 1), DD: dpadDown },
