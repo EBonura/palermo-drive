@@ -12,6 +12,7 @@
 // The rolling-ball model in src/vehicle-sphere.js is the default for the yaw, grip, movement and wall part (same inputs and car fields); ?physics=classic gets the bicycle model.
 // ?speed=N scales every vehicle's speed and acceleration (default 1.5, 1 is the original feel); see SPEED_SCALE.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, groundY, hooks, typing } from './core.js';
 import { garage, cleanLook, lookKey, LIVERIES as ALL_LIVERIES, VEHICLES } from './garage.js';
 import { buildVehicleModel, buildLocalRig, repaint, tickShared, geoKey } from './vehicle-models.js';
@@ -804,9 +805,27 @@ export function createVehicle(env) {
     return geometry;
   }
 
+  // The fixed small parts under one parent that share an opaque material are one mesh: each was a draw of its own, every frame. Only for parents holding nothing that is
+  // shown, hidden or moved by itself (a door or lid still swings, as its parent).
+  function mergeStill(parent) {
+    const by = new Map();
+    for (const m of parent.children) if (m.isMesh && m.visible && !m.children.length && !m.material.transparent) { const l = by.get(m.material); if (l) l.push(m); else by.set(m.material, [m]); }
+    for (const [material, meshes] of by) {
+      if (meshes.length < 2) continue;
+      const copies = meshes.map(m => { m.updateMatrix(); return m.geometry.clone().applyMatrix4(m.matrix); });
+      const geometry = mergeGeometries(copies);
+      for (const g of copies) g.dispose();
+      if (!geometry) continue;
+      runtimeDisposables.push(geometry);
+      parent.remove(...meshes);
+      parent.add(new THREE.Mesh(geometry, material));
+    }
+  }
+
   function mountLid(id, pivot, bodyMat, width, length, offset) {
     addMeshAt(pivot, runtimeBox(width, 0.032, length), bodyMat, 0, 0.01, offset);
     addMeshAt(pivot, runtimeBox(width - 0.08, 0.014, length - 0.08), panelTrimMat, 0, -0.008, offset);
+    mergeStill(pivot);
     rig.tilt.add(pivot);
     movingParts.bind(id, pivot);
   }
@@ -836,6 +855,7 @@ export function createVehicle(env) {
       const lamps = left ? leftIndLamps : rightIndLamps;
       lamps.push(addMeshAt(rig.tilt, IND_G, left ? leftIndMat : rightIndMat, x - tp[0], y - tp[1], z - tp[2], false));
     };
+    const fixed = new THREE.Group(); rig.tilt.add(fixed);   // lamp bodies and exhaust pipes: nothing switches them (mergeStill)
     const headPositions = A.heads?.length ? A.heads
       : A.kind === 'car' ? [[-Math.max(0.38, (A.track || 0.78) * 0.67), 0.55, (A.len || 3.6) * 0.488], [Math.max(0.38, (A.track || 0.78) * 0.67), 0.55, (A.len || 3.6) * 0.488]]
       : A.kind === 'lapa' ? [[0, (A.front?.y ?? 0.74) + 0.06, (A.front?.z ?? (A.len || 3.1) * 0.46) + 0.02]]
@@ -853,7 +873,7 @@ export function createVehicle(env) {
       const lensZ = hz + PLAYER_LIGHTING.front.housing[2] * 0.5 + PLAYER_LIGHTING.front.sectionGap * 2;
       const lens = new THREE.Mesh(HEAD_LENS_G, headLensMat);
       lens.position.set(x - tp[0], y - tp[1], lensZ - tp[2]); lens.scale.set(size, size, 1);
-      rig.tilt.add(housing, reflector, lens);
+      fixed.add(housing, reflector); rig.tilt.add(lens);
       const h = new THREE.Mesh(HEAD_G, headMat);
       h.position.set(x - tp[0], y - tp[1], lensZ - tp[2] + PLAYER_LIGHTING.front.sectionGap);
       h.scale.set(size, size, 1);
@@ -875,7 +895,7 @@ export function createVehicle(env) {
       housing.position.set(x - tp[0], y - tp[1], tz - tp[2]); housing.scale.set(size, size, 1); housing.rotation.y = PI;
       const lens = new THREE.Mesh(TAIL_LENS_G, tailLensMat);
       lens.position.set(x - tp[0], y - tp[1], tz - tp[2] - PLAYER_LIGHTING.rear.housing[2] * 0.5 - PLAYER_LIGHTING.rear.sectionGap); lens.scale.set(size, size, 1); lens.rotation.y = PI;
-      rig.tilt.add(housing, lens);
+      fixed.add(housing, lens);
       const dynamicZ = lens.position.z - PLAYER_LIGHTING.rear.sectionGap;
       const m = new THREE.Mesh(BRAKE_G, brakeMat); m.position.set(x - tp[0], y - tp[1], dynamicZ); m.scale.set(size, size, 1); m.rotation.y = PI; m.visible = brakeMat.opacity > 0; rig.tilt.add(m); brakeLamps.push(m);
       const r = new THREE.Mesh(REV_G, reverseMat); r.position.set((x - tp[0]) * 0.84, y - tp[1] - 0.01, dynamicZ - PLAYER_LIGHTING.rear.sectionGap); r.scale.set(size, size, 1); r.rotation.y = PI; r.visible = reverseMat.opacity > 0; rig.tilt.add(r); reverseLamps.push(r);
@@ -895,7 +915,7 @@ export function createVehicle(env) {
           bore.position.set(ex - tp[0], ey - tp[1], ez - tp[2] - 0.055);
           const rim = new THREE.Mesh(EXH_RIM_G, exhaustSteelMat);
           rim.position.set(ex - tp[0], ey - tp[1], ez - tp[2] - 0.066);
-          rig.tilt.add(pipe, bore, rim);
+          fixed.add(pipe, bore, rim);
         }
       }
     }
@@ -916,6 +936,7 @@ export function createVehicle(env) {
         addMeshAt(pivot, doorHandle, panelTrimMat, side * 0.018, doorH * 0.18, -doorLen * 0.72);
         addMeshAt(pivot, doorSeam, panelTrimMat, side * 0.014, 0, -doorLen * 0.04);
         addMeshAt(pivot, doorSeam, panelTrimMat, side * 0.014, 0, -doorLen * 0.96);
+        mergeStill(pivot);
         rig.tilt.add(pivot);
         movingParts.bind(id, pivot);
       }
@@ -932,6 +953,7 @@ export function createVehicle(env) {
       addMeshAt(engineBay, runtimeBox(0.46, 0.14, 0.42), engineBlockMat, 0, 0.06, -0.02);
       addMeshAt(engineBay, runtimeBox(0.32, 0.04, 0.34), engineAccentMat, 0, 0.135, -0.02);
       addMeshAt(engineBay, runtimeBox(hoodW - 0.18, 0.07, 0.06), engineBlockMat, 0, 0.05, hoodLen * 0.36);
+      mergeStill(engineBay);
       engineBay.visible = movingParts.getProgress('hood') > 0.01;
       rig.tilt.add(engineBay);
 
@@ -947,6 +969,7 @@ export function createVehicle(env) {
       const spare = new THREE.CylinderGeometry(0.18, 0.18, 0.07, 12);
       addMeshAt(cargoBay, spare, panelTrimMat, -0.18, 0.045, 0);
       runtimeDisposables.push(spare);
+      mergeStill(cargoBay);
       cargoBay.visible = movingParts.getProgress('trunk') > 0.01;
       rig.tilt.add(cargoBay);
     }
@@ -960,6 +983,7 @@ export function createVehicle(env) {
     const ez = Math.min(...ex.map(e => e[2])) - 0.35, ey = ex.reduce((s, e) => s + e[1], 0) / ex.length;
     glow.position.set(0, ey - tp[1], ez - tp[2]); rig.tilt.add(glow);
     }
+    mergeStill(fixed);
     scene.add(rig.root);
     applyVehicleVisibility();
     if (prev) prev.dispose();
