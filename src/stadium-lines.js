@@ -9,7 +9,7 @@ export const FANS = {
     ['Chi ci fa nta mienzu ô campu?!', 'What is he doing in the middle of the pitch?!'],
     ['Minchia, trasìu ô campu cû lapa!', 'Damn, he drove onto the pitch!'],
     ['Chiamati a pulizia!', 'Call the police!'],
-    ['Scinni râ ieiba, cuinnutu!', 'Get off the grass, you fool!'],
+    ['Scinni râ ieibba, cuinnutu!', 'Get off the grass, you fool!'],
     ['L’aibitru! Unni è l’aibitru?!', 'The referee! Where is the referee?!'],
     ['Cu fu ca lu fici tràsiri?!', 'Who let him in?!'],
     ['Ma chi è, u nuavu puaittieri?!', 'What, is he the new goalkeeper?!'],
