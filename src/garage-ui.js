@@ -200,7 +200,7 @@ const CSS = `
 .gx-have b { font: 400 calc(var(--u) * 24)/1 var(--pd-race); }
 .gx-card.gx-change { flex: 1 1 0; justify-content: center; align-items: center; font: 400 calc(var(--u) * 24)/1 var(--pd-race); }
 /* the vehicle's side of the Garage: the sections stand in a column on the left, a short drawer of choices lies under the vehicle, every section laid out as a line or a tree */
-.gx-root.side { --colw: calc(var(--pad-l) + var(--u) * 124); --bh: calc(var(--u) * 128 + var(--pad-b)); }
+.gx-root.side { --colw: calc(var(--pad-l) + var(--u) * 124); --bh: calc(var(--u) * 138 + var(--pad-b)); }
 #pd-ui .pd-screen .gx-root.side .gx-top { right: auto; bottom: 0; width: var(--colw); height: auto; flex-direction: column; box-sizing: border-box; padding: var(--pad-t) 0 var(--pad-b) var(--pad-l); border-right: 1px solid var(--ln); }
 .gx-root.side .gx-title { display: none; }
 #pd-ui .pd-hubbed .gx-root.side .gx-top [data-gx=back] { display: none; }
@@ -224,7 +224,7 @@ const CSS = `
 .gx-root.side .gx-sn small { display: block; margin: 0; }
 .gx-root.side .gx-chips { flex-wrap: nowrap; gap: calc(var(--u) * 6); }
 .gx-root.side .gx-chip { flex: 0 0 auto; width: calc(var(--u) * 24); height: calc(var(--u) * 24); }
-.gx-root.side .gx-tree { left: calc(var(--u) * 6); width: calc(var(--u) * 714); height: calc(var(--u) * 128); }
+.gx-root.side .gx-tree { top: calc(var(--u) * 5); left: calc(var(--u) * 6); width: calc(var(--u) * 714); height: calc(var(--u) * 128); }
 .gx-root.side .gx-node { height: calc(var(--u) * 38); }
 .gx-root.side .gx-node img { width: calc(var(--u) * 58); }
 .gx-root.side .gx-node small { font-size: calc(var(--u) * 11.5); }

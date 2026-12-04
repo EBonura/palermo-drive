@@ -330,11 +330,11 @@ export function buildOfficina({ vehicle, day = true } = {}) {
   const rim = new THREE.Mesh(new THREE.CylinderGeometry(RAD, RAD * 1.01, TOP, 48, 1, true), new THREE.MeshLambertMaterial({ color: '#2a2c30' })); rim.position.y = TOP / 2; plat.add(rim);
   tris += 96 + 96;
 
-  // real lights, for the vehicles (the room itself is baked)
-  const sun = new THREE.DirectionalLight(day ? '#ffddaa' : '#ff9a4a', day ? 2.6 : 0.9); sun.target.position.set(0, 0.6, 0); sun.position.copy(sun.target.position).addScaledVector(SUN, -12);
-  const hemi = new THREE.HemisphereLight(day ? '#f4e6cc' : '#6a78b0', day ? '#4a4034' : '#1c1a22', day ? 1.0 : 0.75);
-  const tube = new THREE.PointLight(day ? '#eaf3ff' : '#dbe8ff', day ? 26 : 34, 14, 1.6); tube.position.set(-0.4, 3.3, 2.2);
-  const fill = new THREE.PointLight('#ffbe80', day ? 8 : 14, 10, 1.8); fill.position.set(-3.5, 2.0, 0.5);
+  // real lights, for the vehicles (the room itself is baked). The same by day and by night: here you choose paint and parts, so the vehicle is always fully lit
+  const sun = new THREE.DirectionalLight('#ffddaa', 2.6); sun.target.position.set(0, 0.6, 0); sun.position.copy(sun.target.position).addScaledVector(SUN, -12);
+  const hemi = new THREE.HemisphereLight('#f4e6cc', '#4a4034', 1.0);
+  const tube = new THREE.PointLight('#eaf3ff', 26, 14, 1.6); tube.position.set(-0.4, 3.3, 2.2);
+  const fill = new THREE.PointLight('#ffbe80', 8, 10, 1.8); fill.position.set(-3.5, 2.0, 0.5);
   const lights = [sun, sun.target, hemi, tube, fill];
 
   // the Vespa in the corner (a real vehicle model, parked)
@@ -356,11 +356,10 @@ export function buildOfficina({ vehicle, day = true } = {}) {
     bounds: { x0: X0 + 0.4, x1: X1 - 0.5, z0: Z0 + 1, z1: Z1 - 0.4, y1: H - 0.5 },
     exposure: 1.0,
     env(x, y, z) {   // the colour of the room in a direction, for the reflections on the paint and chrome
-      const k = day ? 1 : 0.55;
-      if (y < -0.15) return [0.2 * k, 0.19 * k, 0.18 * k];
-      let r = 0.5 * k, g = 0.47 * k, b = 0.43 * k;
-      if (z < -0.5 && y < 0.55) { const a = smooth(0.5, 0.95, -z) * (1 - smooth(0.2, 0.55, y)); const s = day ? [2.4, 2.0, 1.4] : [1.6, 0.9, 0.35]; r += s[0] * a; g += s[1] * a; b += s[2] * a; }   // the open door
-      if (y > 0.7) { const a = smooth(0.7, 0.95, y); r += 0.9 * a * k; g += 1.0 * a * k; b += 1.1 * a * k; }   // tubes
+      if (y < -0.15) return [0.2, 0.19, 0.18];
+      let r = 0.5, g = 0.47, b = 0.43;
+      if (z < -0.5 && y < 0.55) { const a = smooth(0.5, 0.95, -z) * (1 - smooth(0.2, 0.55, y)); const s = [2.4, 2.0, 1.4]; r += s[0] * a; g += s[1] * a; b += s[2] * a; }   // the open door
+      if (y > 0.7) { const a = smooth(0.7, 0.95, y); r += 0.9 * a; g += 1.0 * a; b += 1.1 * a; }   // tubes
       return [r, g, b];
     },
     onLook(look) { if (corner) corner.root.visible = look.type !== 'vespa'; },
