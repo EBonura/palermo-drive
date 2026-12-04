@@ -6,10 +6,28 @@
 // is retried too. Modules with <audio> elements register a hook (onAudioRecover) to restart what they had playing. Import this before anything makes a context.
 const ctxs = new Set(), hooks = new Set();
 
+// Each context's `destination` is a gain of its own in front of the real output (kept as `pdOutput`), so the whole game can be turned down together
+// (duckGame, while a cassette plays). Only what is wired to `pdOutput` stays at full: the radio's own line (src/radio.js).
+const buses = new Map();
+let level = 1;
+function bus(c) {
+  try {
+    const out = c.destination, g = c.createGain();
+    g.gain.value = level; g.connect(out);
+    Object.defineProperty(c, 'destination', { value: g, configurable: true });
+    c.pdOutput = out; buses.set(c, g);
+  } catch (e) { /* a closed context: it makes no sound anyway */ }
+}
+export function duckGame(k) {   // 0..1 of the usual level; a short fade down, a slower one back up
+  if (k === level) return;
+  const tau = k < level ? 0.25 : 0.5; level = k;
+  for (const [c, g] of buses) g.gain.setTargetAtTime(k, c.currentTime, tau);
+}
+
 function track(c) {
-  ctxs.add(c);
+  ctxs.add(c); bus(c);
   c.addEventListener('statechange', () => {
-    if (c.state === 'closed') ctxs.delete(c);
+    if (c.state === 'closed') { ctxs.delete(c); buses.delete(c); }
     else if (c.state !== 'running' && !document.hidden) retrySoon();   // 'suspended' by the system or 'interrupted' (iOS): ask again
   });
 }

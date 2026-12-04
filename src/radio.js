@@ -19,7 +19,7 @@
 // - The radio has no widget of its own. What the player should read (the label, the title, the credits, and whether a pub or a scene has borrowed the line) is one small
 //   `view`, and a change of it is announced with the window event 'pd-radio' (detail: the view); src/ui.js draws it in the bar and in the menu panel.
 
-import { onAudioRecover } from './audio-recover.js';
+import { onAudioRecover, duckGame } from './audio-recover.js';
 import { musicUrl, musicCross } from './music-url.js';   // where the files are: next to the game, or a bucket
 
 const SETTINGS_KEY = 'palermoDrive.settings.v1';
@@ -118,6 +118,7 @@ const XFADE = 4;          // seconds of overlap when a track runs out
 const PRELOAD = 30;       // start loading the next track when this many seconds of the current one are left
 const SKIP_FADE = 1.2;    // seconds when the player skips or switches on
 const OFF_FADE = 0.5;
+const TAPE_DUCK = 0.25;   // the rest of the game's sound while a cassette plays (about 12 dB down)
 const DUCK = { play: 1, pause: 0.22, title: 0.6, over: 0.3 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -174,7 +175,7 @@ export function createRadio({ game, stations = STATIONS } = {}) {
     if (!AC) return;
     try {
       ctx = new AC();
-      master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+      master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.pdOutput || ctx.destination);   // past the game's bus: a cassette is not turned down with the rest
       for (const s of slots) {
         s.el.volume = 1;
         s.node = ctx.createMediaElementSource(s.el);
@@ -191,8 +192,11 @@ export function createRadio({ game, stations = STATIONS } = {}) {
     } catch (e) { ctx = null; useGain = false; analyser = null; freq = null; }   // fall back to element.volume (desktop browsers)
   }
 
+  const tapeOnAir = () => !!tape && !taken && enabled && !blocked && slots[cur].playing && slots[cur].track === tape;
   function applyGains(dt) {
-    const m = enabled ? volume * 0.9 * duck * outer * ambient : 0;
+    const onAir = tapeOnAir();
+    duckGame(onAir && volume > 0 ? TAPE_DUCK : 1);
+    const m = enabled ? volume * 0.9 * duck * (onAir ? 1 : outer * ambient) : 0;   // the street's other music does not turn a cassette down: it is turned down itself
     if (useGain) {
       const t = ctx.currentTime;
       master.gain.setTargetAtTime(m, t, 0.12);
