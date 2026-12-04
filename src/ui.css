@@ -1003,6 +1003,7 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 #pd-ui:not([data-st=none]) .pd-s-options .pd-otab::after { display: none; }
 #pd-ui:not([data-st=none]) .pd-s-options .pd-row[data-opt=camera] .pd-seg { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 #pd-ui:not([data-st=none]) .pd-s-options .pd-row[data-opt=camera] .pd-segb { font-size: calc(var(--u) * 13); }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-row[data-opt=camera] .pd-segb[hidden] { display: none; }   /* the views this vehicle does not have (src/ui.js syncCamRow) */
 #pd-ui:not([data-st=none]) .pd-s-options .pd-netseg .pd-segb { flex: 0 0 auto; padding: 0 calc(var(--u) * 12); }
 #pd-ui:not([data-st=none]) .pd-s-options .pd-thumb { width: calc(var(--u) * 28); height: calc(var(--u) * 28); margin: calc(var(--u) * -14) 0 0 calc(var(--u) * -14); top: 50%; transform: none; border-radius: 50%; background: #fff9f6 repeating-linear-gradient(90deg, transparent 0 2px, #9a8e94 2px 4px) center / 10px 10px no-repeat; box-shadow: 0 0 0 1px #f48fbc; }
 

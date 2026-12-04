@@ -1178,7 +1178,7 @@ export function createVehicle(env) {
   if (qs.has('strip')) stripped = true;   // test link: start stripped like after the ZEN
   syncSaved();
   const api = {
-    car, camState, placeAt, physics, updateVisual, updateCamera, cycleCamera, resetFootView, turnFootView, drawCockpitDisplays, hideCockpit,
+    car, camState, placeAt, physics, updateVisual, updateCamera, cycleCamera, cameraCar: isCameraCar, resetFootView, turnFootView, drawCockpitDisplays, hideCockpit,
     needsMirrorFrame(now) { return !!(cockpit?.visible && mirrors?.root.visible && mirrors.needsFrame(now)); },
     setVolume, buildLapa, buildVehicleModel, bump,
     get LIVERIES() { return ALL_LIVERIES[curLook.type] || ALL_LIVERIES.calessino; },

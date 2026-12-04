@@ -75,7 +75,8 @@ const S = {
   camera: ['Camera', 'Camera'],
   physics: ['Guida', 'Handling'], phClassic: ['Classica', 'Classic'], phSphere: ['Arcade', 'Arcade'],
   fov: ['Campo visivo', 'Field of view'], mapPos: ['Minimappa', 'Minimap'], mapTop: ['In alto', 'Top'], mapBottom: ['In basso', 'Bottom'],
-  cam0: ['Esterna', 'Chase'], cam1: ['Interna / distante', 'Cockpit / far'], cam2: ['Cofano', 'Hood'], cam3: ['Distante / dall’alto', 'Far / top-down'], cam4: ['Tablet', 'Tablet'], cam5: ['Specchi', 'Mirrors'], cam6: ['Dall’alto', 'Top-down'],
+  cam0: ['Esterna', 'Chase'], cam1: ['Interna', 'Cockpit'], cam2: ['Cofano', 'Hood'], cam3: ['Distante', 'Far chase'], cam4: ['Tablet', 'Tablet'], cam5: ['Specchi', 'Mirrors'], cam6: ['Dall’alto', 'Top-down'],
+  camo1: ['Distante', 'Far chase'], camo3: ['Dall’alto', 'Top-down'],   // a vehicle with no cabin to sit in has four views (src/vehicle.js otherCameraNames)
   language: ['Lingua', 'Language'],
   cloudH: ['Salvataggio cloud', 'Cloud save'],
   cloudNote: ['I tuoi progressi si salvano da soli sul nostro server (nell’UE) con questo codice casuale. Scrivilo da qualche parte: su un altro dispositivo, o se cancelli i dati del browser, serve per ritrovarli.', 'Your progress saves itself to our server (in the EU) under this random code. Write it down: on another device, or after you clear your browser data, you need it to get it back.'],
@@ -1219,6 +1220,18 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
         row.querySelector('.pd-val').textContent = o.fmt(v);
         const sl = row.querySelector('.pd-slider'); sl.setAttribute('aria-valuenow', v); sl.setAttribute('aria-valuetext', o.fmt(v));
       }
+    }
+    syncCamRow();
+  }
+  // The camera row offers the views the vehicle you are in really has, by their own names: seven in a car with a cabin, four in the others
+  // (it used to show seven with two meanings each, 'Interna / distante', and three of them did nothing in a lapa). The saved number is the
+  // same as ever; src/vehicle.js normalizeCameraMode reads it the same way.
+  function syncCamRow() {
+    const carViews = !!vehicle?.cameraCar?.(), c = st.camera, at = carViews ? c % 7 : c === 6 ? 3 : c < 4 ? c : 0;
+    for (const b of screens.options.querySelectorAll('[data-opt="camera"] .pd-segb')) {
+      const v = +b.dataset.v, sp = b.firstElementChild, k = !carViews && (v === 1 || v === 3) ? 'camo' + v : 'cam' + v;
+      b.hidden = !carViews && v > 3; b.setAttribute('aria-pressed', String(v === at));
+      if (sp.dataset.k !== k) { sp.dataset.k = k; applyLangTo(sp); }
     }
   }
   function sliderEvents(row, o) {
