@@ -586,6 +586,7 @@ function updateStealPrompt() {
     stealCheckAt = now + 120;
     const previous = stealTarget;
     stealTarget = closestStealableVehicle(stealTarget);
+    traffic.prepareNear(car.x, car.z);
     if (previous?.vehicle !== stealTarget?.vehicle || previous?.kind !== stealTarget?.kind) stealPromptInfo = describeStealTarget(stealTarget);
     if (footPerf) { footPerf.interactionMs += performance.now() - now; footPerf.interactionRefreshes++; }
   }

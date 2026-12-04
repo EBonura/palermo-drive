@@ -19,6 +19,7 @@ import { resolveParkedContact } from './vehicle-contact.js';
 import { createGraph, CLASS } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
 import { buildModels, makeMaterial, busSignGeometry } from '../assets/traffic/models.js';
+import { prebake } from './vehicles/car-prebake.js';
 import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from './vehicles/parametric-vehicles.js';   // Marco's car families: traffic draws only their outside (shell)
 import { BUS_ROUTES, BUS_STOPS } from '../assets/traffic/bus-routes.js';
 import { buildPoliceModels, makePoliceDecal } from '../assets/traffic/police-models.js';
@@ -228,8 +229,10 @@ export function createTraffic(env) {
   const MODELS = buildModels(), MAT = makeMaterial();
 Object.assign(MODELS, buildPoliceModels());
   for (const { id } of FAMILIES) MODELS[id] = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true });
-  const FULL = {};   // the stolen one is built whole (cabin, spokes, discs) the first time it is taken: the player sits in it
-  for (const { id } of FAMILIES) { let g = null; FULL[id] = () => g || (g = buildParametricTrafficGeometry(id, { lodLevel: 0 })); }
+  // The stolen one is built whole (cabin, spokes, discs): the player sits in it. Asked of a worker while the player on foot is near one (src/vehicles/car-prebake.js),
+  // and built here at the theft only if that answer is not in.
+  const FULL = {}, whole = {};
+  for (const { id } of FAMILIES) FULL[id] = () => whole[id] || (whole[id] = buildParametricTrafficGeometry(id, { lodLevel: 0 }));
   const CAP = MAXV + 16, MESH = {};
   for (const name of Object.keys(MODELS)) {
     const m = new THREE.InstancedMesh(MODELS[name], MAT, CAP);
@@ -1559,6 +1562,9 @@ Object.assign(MODELS, buildPoliceModels());
     update, draw: writeInstances, collidePlayer, slap,
     agents: () => agentsOut,
     vehicles: vs, vehicleY: baseY, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work from 07:30 to 20:00
+    prepareNear(x, z) {   // the player is on foot at (x, z): have the whole model ready for the families close by
+      for (const v of vs) { const id = v.ty.model; if (FULL[id] && !whole[id] && Math.abs(v.x - x) < 25 && Math.abs(v.z - z) < 25) prebake(id, g => { whole[id] ||= g; }); }
+    },
     takeVehicle(v) {
       const i = vs.indexOf(v); if (i < 0 || v.dead || v.fly || !MODELS[v.ty.model]) return null;
       const model = v.ty.model, extras = [];
