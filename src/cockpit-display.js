@@ -1,150 +1,342 @@
 import * as THREE from 'three';
+import displays from '../assets/vehicles/cockpit-displays.json' with { type: 'json' };
+import cabins from '../assets/vehicles/cockpit-cabins.json' with { type: 'json' };
+import { drawRoundedRect } from './texture-engine.js';
 
 const overlay = options => new THREE.MeshBasicMaterial({
   depthTest: false, depthWrite: false, transparent: true, toneMapped: false, ...options,
 });
 
-function panel(parent, width, height, x, y, z, material, order) {
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
-  mesh.position.set(x, y, z);
-  mesh.renderOrder = order;
-  mesh.frustumCulled = false;
-  parent.add(mesh);
-  return mesh;
+const geometries = {
+  box: THREE.BoxGeometry, plane: THREE.PlaneGeometry, cylinder: THREE.CylinderGeometry,
+  torus: THREE.TorusGeometry, circle: THREE.CircleGeometry, ring: THREE.RingGeometry,
+};
+
+const geometryCache = new Map();
+const materialCache = new Map();
+
+function acquireShared(cache, key, create) {
+  let entry = cache.get(key);
+  if (!entry) {
+    entry = { value: create(), refs: 0 };
+    cache.set(key, entry);
+  }
+  entry.refs++;
+  let released = false;
+  return {
+    value: entry.value,
+    release() {
+      if (released) return;
+      released = true;
+      if (--entry.refs === 0) {
+        cache.delete(key);
+        entry.value.dispose();
+      }
+    },
+  };
 }
 
-export function createRadioTablet(parent) {
-  const root = new THREE.Group();
-  root.name = 'cockpit-radio-tablet';
-  parent.add(root);
+// All composition coordinates are in cockpit (camera) space or local to a part's group.
+function composeOverlay(parent, definition, maps = {}) {
+  let root;
+  const materialLeases = new Map();
+  const geometryLeases = new Map();
+  const uniqueGeometries = [];
+
+  function materialFor(name) {
+    const map = maps[name] ?? null;
+    const props = definition.materials[name] ?? {};
+    const toneMapped = definition.toneMapped ?? false;
+    const key = JSON.stringify([toneMapped, props, map?.uuid ?? null]);
+    if (!materialLeases.has(key)) {
+      materialLeases.set(key, acquireShared(materialCache, key, () => overlay({ toneMapped, ...props, map })));
+    }
+    return materialLeases.get(key).value;
+  }
+
+  function geometryFor(name, size, unique) {
+    const create = () => new geometries[name](...size);
+    if (unique) {
+      const geometry = create();
+      uniqueGeometries.push(geometry);
+      return geometry;
+    }
+    const key = `${name}:${size.join(',')}`;
+    if (!geometryLeases.has(key)) geometryLeases.set(key, acquireShared(geometryCache, key, create));
+    return geometryLeases.get(key).value;
+  }
+
+  function add(group, { name, parts, geometry = 'box', size, position, rotation, material, order = 1000, uniqueGeometry = false }) {
+    let object;
+    if (parts) {
+      object = new THREE.Group();
+      for (const part of parts) add(object, part);
+    } else {
+      object = new THREE.Mesh(geometryFor(geometry, size, uniqueGeometry), materialFor(material));
+      object.renderOrder = order;
+      if (geometry === 'plane') object.frustumCulled = false;
+    }
+    if (name) object.name = name;
+    if (position) object.position.fromArray(position);
+    if (rotation) object.rotation.set(...rotation);
+    group.add(object);
+    return object;
+  }
+  root = add(parent, definition);
+  let disposed = false;
+  root.userData.dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    root.removeFromParent();
+    for (const lease of geometryLeases.values()) lease.release();
+    for (const lease of materialLeases.values()) lease.release();
+    for (const geometry of uniqueGeometries) geometry.dispose();
+    geometryLeases.clear();
+    materialLeases.clear();
+    uniqueGeometries.length = 0;
+  };
+  return root;
+}
+
+function createScreen([width, height], config = {}) {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 288;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  panel(root, 0.62, 0.36, 0, 0, -0.01, overlay({ color: 0x141820 }), 1010);
-  panel(root, 0.57, 0.32, 0, 0, 0, overlay({ map: texture }), 1011);
-  let dirty = true;
-  addEventListener('pd-radio', () => { dirty = true; });
-  addEventListener('pd-lang', () => { dirty = true; });
+  const filters = { nearest: THREE.NearestFilter, linear: THREE.LinearFilter, mipmap: THREE.LinearMipmapLinearFilter };
+  texture.minFilter = filters[config.minFilter] ?? THREE.LinearFilter;
+  texture.magFilter = filters[config.magFilter] ?? THREE.LinearFilter;
+  texture.generateMipmaps = config.generateMipmaps ?? false;
+  return { ctx, texture, width, height };
+}
+
+function releaseScreen(texture) {
+  const canvas = texture.image;
+  texture.dispose();
+  if (canvas) canvas.width = canvas.height = 0;
+}
+
+export function layoutCockpitDisplays(tablet, phone, variant, showDisplays) {
+  if (tablet) {
+    tablet.root.visible = showDisplays;
+    tablet.root.position.fromArray(displays.tablet.positions[variant]);
+  }
+  phone.root.position.fromArray(displays.phone.positions[variant][showDisplays ? 'displays' : 'plain']);
+}
+
+export function createRadioTablet(parent) {
+  const { ctx, texture, width, height } = createScreen(displays.tablet.canvas, displays.tablet.texture);
+  const root = composeOverlay(parent, displays.tablet, { screen: texture });
+  const s = width / 512, baseW = width / s, baseH = height / s;
+  const style = displays.tablet.screenStyle;
+  let dirty = true, disposed = false;
+  const onRadio = () => { dirty = true; };
+  const onLanguage = () => { dirty = true; };
+  addEventListener('pd-radio', onRadio);
+  addEventListener('pd-lang', onLanguage);
   return {
     root,
     update(view) {
-      if (!dirty) return;
+      if (disposed || !dirty) return;
       dirty = false;
       const { mode, title, label, artist, sub, loading } = view || {};
       const english = document.documentElement.lang === 'en';
-      ctx.fillStyle = '#141d2a';
-      ctx.fillRect(0, 0, 512, 288);
-      ctx.fillStyle = '#f5a9c9';
+      ctx.save();
+      ctx.scale(s, s);
+      ctx.fillStyle = style.background;
+      ctx.fillRect(0, 0, baseW, baseH);
+      ctx.fillStyle = style.accent;
       ctx.fillRect(26, 75, 460, 3);
       ctx.font = 'bold 22px system-ui';
       ctx.fillText('PALERMO DRIVE  /  RADIO', 26, 53);
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = style.primary;
       ctx.font = 'bold 38px system-ui';
       ctx.fillText(title || (english ? 'Car radio' : 'Autoradio'), 26, 142, 460);
       ctx.font = '25px system-ui';
-      ctx.fillStyle = '#c9d6e5';
+      ctx.fillStyle = style.secondary;
       ctx.fillText(artist || sub || '', 26, 186, 460);
-      ctx.fillStyle = '#f5a9c9';
+      ctx.fillStyle = style.accent;
       ctx.font = 'bold 22px system-ui';
       const status = mode === 'off' ? (english ? 'OFF' : 'SPENTA') : loading ? (english ? 'LOADING' : 'CARICAMENTO') : label;
       ctx.fillText(status || '', 26, 250, 460);
+      ctx.restore();
       texture.needsUpdate = true;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      removeEventListener('pd-radio', onRadio);
+      removeEventListener('pd-lang', onLanguage);
+      root.userData.dispose();
+      releaseScreen(texture);
     },
   };
 }
 
 export function createNavigationPhone(parent) {
-  const root = new THREE.Group();
-  root.name = 'cockpit-navigation-phone';
-  parent.add(root);
-  const canvas = document.createElement('canvas');
-  const width = canvas.width = 224, height = canvas.height = 416;
-  const ctx = canvas.getContext('2d');
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const mount = overlay({ color: 0x242631 });
-  panel(root, 0.272, 0.485, 0, 0, -0.005, overlay({ color: 0x11131a }), 1011);
-  panel(root, 0.06, 0.012, 0, 0.228, 0.001, overlay({ color: 0x1e222d }), 1013);
-  panel(root, 0.30, 0.075, 0, -0.115, -0.01, mount, 1010);
-  panel(root, 0.055, 0.11, 0, -0.245, -0.015, mount, 1010);
-  const screen = panel(root, 0.245, 0.455, 0, 0, 0, overlay({ map: texture }), 1012);
-  screen.name = 'cockpit-navigation-screen';
-  let lastFrame = -Infinity, revision = -1, lastStreet, lastLang;
+  const { ctx, texture, width, height } = createScreen(displays.phone.canvas, displays.phone.texture);
+  const root = composeOverlay(parent, displays.phone, { screen: texture });
+  const s = width / 224, baseW = width / s, baseH = height / s;
+  const style = displays.phone.screenStyle;
+  const refreshInterval = 1000 / displays.phone.refreshHz;
+  let lastFrame = -Infinity, revision = -1, lastStreet, lastLang, disposed = false;
   return {
     root,
-    update(map, street, now) {
-      if (!map || now - lastFrame < 1000 / 12) return;
+    update(map, street, now = performance.now()) {
+      if (disposed || !map || now - lastFrame < refreshInterval) return;
       const lang = document.documentElement.lang;
       if (revision === map.revision && street === lastStreet && lang === lastLang) return;
       lastFrame = now; revision = map.revision; lastStreet = street; lastLang = lang;
       const en = lang === 'en';
       ctx.clearRect(0, 0, width, height);
       ctx.save();
-      const r = 24;
-      ctx.beginPath(); ctx.moveTo(r, 0);
-      ctx.arcTo(width, 0, width, height, r);
-      ctx.arcTo(width, height, 0, height, r);
-      ctx.arcTo(0, height, 0, 0, r);
-      ctx.arcTo(0, 0, width, 0, r);
-      ctx.closePath(); ctx.clip();
-      ctx.fillStyle = '#131922'; ctx.fillRect(0, 0, width, height);
+      ctx.scale(s, s);
+      drawRoundedRect(ctx, 0, 0, baseW, baseH, 24);
+      ctx.clip();
+      ctx.fillStyle = style.background; ctx.fillRect(0, 0, baseW, baseH);
       ctx.save();
       ctx.translate(9, 52);
-      const guide = map.drawPortrait(ctx, width - 18, 296);
+      const guide = map.drawPortrait(ctx, baseW - 18, 296);
       ctx.restore();
-      ctx.fillStyle = '#f5a9c9'; ctx.font = 'bold 22px system-ui';
-      ctx.fillText(en ? 'NAVIGATION' : 'NAVIGAZIONE', 16, 34, width - 32);
+      ctx.fillStyle = style.accent; ctx.font = 'bold 22px system-ui';
+      ctx.fillText(en ? 'NAVIGATION' : 'NAVIGAZIONE', 16, 34, baseW - 32);
       const actions = en ? { left: 'Turn left', right: 'Turn right', straight: 'Keep straight', arrival: 'Destination' }
         : { left: 'Svolta a sinistra', right: 'Svolta a destra', straight: 'Prosegui dritto', arrival: 'Destinazione' };
       const glyphs = { left: '↰', right: '↱', straight: '↑', arrival: '◆' };
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 22px system-ui';
+      ctx.fillStyle = style.primary; ctx.font = 'bold 22px system-ui';
       const label = guide ? `${glyphs[guide.kind]}  ${actions[guide.kind]}` : en ? 'Free drive' : 'Guida libera';
-      ctx.fillText(label, 15, 375, width - 30);
-      ctx.fillStyle = '#c9d6e5'; ctx.font = '17px system-ui';
+      ctx.fillText(label, 15, 375, baseW - 30);
+      ctx.fillStyle = style.secondary; ctx.font = '17px system-ui';
       const detail = guide?.distance > 0 ? `${Math.max(1, Math.round(guide.distance))} m` : street || 'Palermo';
-      ctx.fillText(detail, 15, 398, width - 30);
+      ctx.fillText(detail, 15, 398, baseW - 30);
       ctx.restore();
       texture.needsUpdate = true;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      root.userData.dispose();
+      releaseScreen(texture);
+    },
+  };
+}
+
+export function createCarCabin(parent) {
+  const root = composeOverlay(parent, cabins.car);
+  const wheel = root.getObjectByName('cockpit-car-wheel');
+  let disposed = false;
+  return {
+    root,
+    update(car) { wheel.rotation.z = -car.steer * 1.5; },
+    dispose() { if (!disposed) { disposed = true; root.userData.dispose(); } },
+  };
+}
+
+export function createBusCabin(parent) {
+  const { ctx, texture, width, height } = createScreen(cabins.bus.canvas, cabins.bus.texture);
+  const root = composeOverlay(parent, cabins.bus, { screen: texture });
+  const wheel = root.getObjectByName('cockpit-bus-wheel');
+  const { background, primary, accent, speedFont, unitFont, driveFont } = cabins.bus.screenStyle;
+  const refreshInterval = 1000 / cabins.bus.refreshHz;
+  let lastFrame = -Infinity, lastSpeed, lastDrive, lastUnit, disposed = false;
+  return {
+    root,
+    update(car, units, now = performance.now()) {
+      if (disposed) return;
+      wheel.rotation.z = -car.steer * 2.2;
+      const mph = units === 'mph';
+      const speed = Math.round(Math.abs(car.vf) * (mph ? 2.237 : 3.6));
+      const drive = car.vf < -0.3 ? 'R' : 'D';
+      if (speed === lastSpeed && drive === lastDrive && units === lastUnit) return;
+      if (now - lastFrame < refreshInterval) return;
+      lastFrame = now;
+      lastSpeed = speed; lastDrive = drive; lastUnit = units;
+      ctx.fillStyle = background; ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = primary; ctx.font = speedFont; ctx.textAlign = 'right';
+      ctx.fillText(String(speed), 163, 81);
+      ctx.textAlign = 'left'; ctx.font = unitFont;
+      ctx.fillText(mph ? 'mph' : 'km/h', 176, 81);
+      ctx.fillStyle = accent; ctx.fillRect(260, 25, 2, 64);
+      ctx.font = driveFont; ctx.fillText(drive, 285, 76);
+      texture.needsUpdate = true;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      root.userData.dispose();
+      releaseScreen(texture);
     },
   };
 }
 
 export function createCockpitMirrors(parent) {
-  const root = new THREE.Group();
-  root.name = 'cockpit-mirrors';
-  parent.add(root);
-  const target = new THREE.WebGLRenderTarget(384, 128, { generateMipmaps: false });
-  const rear = new THREE.PerspectiveCamera(42, 3, 0.45, 115);
+  const { name, target: [width, height], materials, frame, car, bus } = displays.mirrors;
+  const target = new THREE.WebGLRenderTarget(width, height, {
+    generateMipmaps: false,
+    depthBuffer: true,
+    stencilBuffer: false,
+  });
+  const rear = new THREE.PerspectiveCamera(42, width / height, 0.45, 85);
   rear.userData.cockpitMirror = true;
-  const backing = overlay({ color: 0x242631 });
-  const glass = overlay({ map: target.texture });
-  const mirrors = [[0, 0.44, 0.43, 0.28, 0.72], [-0.83, 0.06, 0.34, 0.62, 1], [0.83, 0.06, 0.34, 0, 0.38]];
-  for (const [x, y, width, u0, u1] of mirrors) {
-    const frame = new THREE.Group();
-    frame.position.set(x, y, -1.42);
-    root.add(frame);
-    panel(frame, width + 0.04, 0.17, 0, 0, -0.01, backing, 1010);
-    const height = 0.135;
-    const view = panel(frame, width, height, 0, 0, 0, glass, 1011);
-    const uv = view.geometry.attributes.uv;
-    const spanY = rear.aspect * (u1 - u0) * height / width;
-    for (let i = 0; i < uv.count; i++) {
-      uv.setXY(i, u1 - uv.getX(i) * (u1 - u0), 0.47 + (uv.getY(i) - 0.5) * spanY);
-    }
+  const variants = [car, bus];
+  const parts = variants.map(({ name, frames }) => ({
+    name,
+    parts: frames.map(({ position, size }) => ({
+      position, parts: [{ ...frame.backing, size: size.map((n, i) => n + frame.padding[i]) }, { ...frame.view, size }],
+    })),
+  }));
+  const root = composeOverlay(parent, { name, materials, parts }, { feed: target.texture });
+  const [carMirrors, busMirrors] = root.children;
+  for (const [index, variant] of variants.entries()) {
+    variant.frames.forEach(({ size: [w, h], u: [u0, u1] }, i) => {
+      const uv = root.children[index].children[i].children[1].geometry.attributes.uv;
+      const spanY = rear.aspect * (u1 - u0) * h / w;
+      for (let j = 0; j < uv.count; j++) {
+        uv.setXY(j, u1 - uv.getX(j) * (u1 - u0), frame.uvCenterY + (uv.getY(j) - 0.5) * spanY);
+      }
+    });
   }
   let lastFrame = -Infinity;
-  const needsFrame = now => now - lastFrame >= 1000 / 15;
+  let rearOffset = 1.4;
+  let disposed = false;
+  let warmed = false;
+  const refreshInterval = 1000 / displays.mirrors.refreshHz;
+  const needsFrame = now => !disposed && now - lastFrame >= refreshInterval;
   return {
     root,
     needsFrame,
+    prewarm(renderer, scene) {
+      if (warmed || disposed || !renderer || !scene) return;
+      warmed = true;
+      const prev = renderer.getRenderTarget();
+      const visible = root.visible;
+      root.visible = false;
+      try {
+        renderer.setRenderTarget(target);
+        if (typeof renderer.compileAsync === 'function') {
+          renderer.compileAsync(scene, rear).catch(() => {});
+        } else if (typeof renderer.compile === 'function') {
+          renderer.compile(scene, rear);
+        }
+      } finally {
+        renderer.setRenderTarget(prev);
+        root.visible = visible;
+      }
+    },
+    setBusLength(length) {
+      const offset = length ? length / 2 + 0.2 : 1.4;
+      if (offset !== rearOffset) lastFrame = -Infinity;
+      rearOffset = offset;
+      carMirrors.visible = !length;
+      busMirrors.visible = !!length;
+    },
     render(renderer, scene, camera, car, cockpit, now, drawPedestrians) {
       if (!needsFrame(now)) return;
       lastFrame = now;
       const x = Math.sin(car.th), z = Math.cos(car.th);
-      rear.position.set(car.x - x * 1.4, camera.position.y + 0.15, car.z - z * 1.4);
+      rear.position.set(car.x - x * rearOffset, camera.position.y + 0.15, car.z - z * rearOffset);
       rear.lookAt(rear.position.x - x * 20, rear.position.y - 0.9, rear.position.z - z * 20);
       // Hide the cockpit from its own feed. Reuse the main view's shadow map.
       const previous = renderer.getRenderTarget();
@@ -163,6 +355,12 @@ export function createCockpitMirrors(parent) {
         cockpit.visible = visible;
         drawPedestrians?.(camera);
       }
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      root.userData.dispose();
+      target.dispose();
     },
   };
 }
