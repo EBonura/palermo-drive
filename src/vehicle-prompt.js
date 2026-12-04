@@ -16,7 +16,7 @@ export function createVehiclePrompt({ parent, onUse, language, isTouch }) {
   button.type = 'button';
   button.className = 'pd-context';
   button.tabIndex = -1;
-  button.innerHTML = '<span class="pd-context-copy"><strong></strong><small></small></span><kbd aria-hidden="true">E</kbd><span class="pd-context-arrow" aria-hidden="true">›</span>';
+  button.innerHTML = '<span class="pd-context-copy"><strong></strong><small></small></span><i class="pdk" data-k="LB"></i><kbd class="pd-nokey" aria-hidden="true">E</kbd><span class="pd-context-arrow" aria-hidden="true">›</span>';
   const action = button.querySelector('strong'), title = button.querySelector('small'), key = button.querySelector('kbd');
   let previous = null, previousLanguage, previousTouch, pressed = null;
   button.addEventListener('pointerdown', () => { pressed = previous; });

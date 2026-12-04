@@ -490,11 +490,19 @@ function setOnFoot(on) {
   camState.init = false;
   updateFootButton();
 }
+function keyed(pad, label) {   // 'KEY · WORDS' -> the pad's sign (hidden without a pad), the key (hidden with one), the words
+  const [key, words] = label.split(' · '), i = document.createElement('i'), k = document.createElement('span'), w = document.createElement('span');
+  i.className = 'pdk'; i.dataset.k = pad; k.className = 'pd-nokey'; k.textContent = key + ' · '; w.textContent = words;
+  return [i, k, w];
+}
 function updateFootButton() {
   const label = onFoot ? T('Q · ACCHIANA', 'Q · GET IN') : T('E · SCINNI', 'E · GET OUT');
   const aria = onFoot ? T('Acchiana in auto', 'Get into a car') : T('Scinni dalla macchina', 'Get out of the car');
   const disabled = !onFoot && (car.flying || car.wet > 0.05 || car.agl > 2 || Math.hypot(car.vx, car.vz) > 1);
-  if (actionButton.textContent !== label) actionButton.textContent = label;
+  if (actionButton.dataset.label !== label) {   // 'E · SCINNI': the key gives way to the pad's button while a pad is in use
+    actionButton.dataset.label = label;
+    actionButton.replaceChildren(...keyed(onFoot ? 'RB' : 'LB', label));
+  }
   if (actionButton.getAttribute('aria-label') !== aria) actionButton.setAttribute('aria-label', aria);
   if (actionButton.disabled !== disabled) actionButton.disabled = disabled;
   const title = disabled ? T('Aspetta di essere a terra', 'Wait until you are on the ground') : '';
@@ -652,12 +660,12 @@ const vehiclePrompt = createVehiclePrompt({
   onUse: () => { if (game.state === 'play' && onFoot) stealNearbyCar(); },
 });
 const punchButton = document.createElement('button');
-  punchButton.type = 'button'; punchButton.className = 'pd-act'; punchButton.textContent = T('F · FUTTI A LIGNATI', 'F · THROW HANDS'); punchButton.hidden = true;
+  punchButton.type = 'button'; punchButton.className = 'pd-act'; punchButton.replaceChildren(...keyed('X', T('F · FUTTI A LIGNATI', 'F · THROW HANDS'))); punchButton.hidden = true;
   punchButton.setAttribute('aria-label', T('Futti a lignati', 'Throw hands'));
 punchButton.addEventListener('click', () => { if (game.state === 'play' && onFoot) punchOnFoot(); });
 zone('act').appendChild(punchButton);
 const jumpButton = document.createElement('button');
-jumpButton.type = 'button'; jumpButton.className = 'pd-act pd-jump'; jumpButton.textContent = T('SPACE · SALTA', 'SPACE · JUMP'); jumpButton.hidden = true;
+jumpButton.type = 'button'; jumpButton.className = 'pd-act pd-jump'; jumpButton.replaceChildren(...keyed('A', T('SPACE · SALTA', 'SPACE · JUMP'))); jumpButton.hidden = true;
 jumpButton.setAttribute('aria-label', T('Salta', 'Jump'));
 jumpButton.addEventListener('click', () => { if (game.state === 'play' && onFoot) footJumpRequested = true; });
 zone('act').appendChild(jumpButton);
