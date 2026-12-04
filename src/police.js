@@ -389,7 +389,7 @@ export function createPolice(env, T) {
     }
     // busted?
     if (busted <= 0 && grace <= 0 && lv > 0) {
-      let n = 0; for (const v of ps) if (!v.fly && hyp(v.x - car.x, v.z - car.z) < 9.5) n++;
+      let n = 0; for (const v of ps) if (!v.fly && v.cop.los && hyp(v.x - car.x, v.z - car.z) < 9.5) n++;   // in sight: not through a wall from the next street
       n += canotti.near(9.5);   // stopped among the canotti on the water is the same
       if (n > 0 && sp < 3.5 && !(car.agl > 3)) { bustT += dt * (1 + 0.4 * (n - 1)); if (bustT >= 2.2) bust(); } else bustT = Math.max(0, bustT - dt * 0.5);
     }
