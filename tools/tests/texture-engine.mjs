@@ -370,13 +370,15 @@ assert.match(wallTexSource, /from '\.\/texture-engine\.js'/);
 assert.match(wallTexSource, /getTextureProfile\('plaster-wall'\)/);
 assert.match(wallTexSource, /getTextureProfile\('tufo-stone'\)/);
 assert.match(wallTexSource, /createMaterialRegistry\(/);
-assert.equal((wallTexSource.match(/wallMaterials\.getOrCreate\(/g) || []).length, 2);
-assert.doesNotMatch(wallTexSource, /wallMaterials\.acquire\(/);
+// Every wall material is handed out as a lease (acquire/release) that its mesh gives back when the tile drops it; an uncounted getOrCreate would let a shared material be disposed under a live mesh.
+assert.equal((wallTexSource.match(/wallMaterials\.acquire\(/g) || []).length, 2);
+assert.equal((wallTexSource.match(/release: \(\) => wallMaterials\.release\(key\)/g) || []).length, 2);
+assert.doesNotMatch(wallTexSource, /wallMaterials\.getOrCreate\(/);
 assert.match(wallTexSource, /export \{ LAYER \}/);
 assert.match(wallTexSource, /export function\* wallTextureSteps\(\)/);
 assert.match(wallTexSource, /export function wallTexture\(\)/);
-assert.match(wallTexSource, /export function wallMaterial\(\)/);
-assert.match(wallTexSource, /export function concreteMaterial\(\)/);
+assert.match(wallTexSource, /export function acquireWallMaterial\(\)/);
+assert.match(wallTexSource, /export function acquireConcreteMaterial\(\)/);
 
 // Canvas ownership survives early painting, context loss and renderer handoff.
 {
