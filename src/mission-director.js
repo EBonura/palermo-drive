@@ -61,7 +61,7 @@ export function createDirector(X, { slots, fares, card }) {
     let s = place(type, far, o => !o.street);
     if (type !== 'food' && (!s || X.params.has('street') || Math.random() < STREET)) s = (type === 'fare' ? streets.taxi() : streets.urgent()) || s;
     if (!s) return null;
-    const q = type === 'food' ? { pay: FOOD_MAX, note: T('ô massimu', 'at most') } : fares.quote(s); if (!q) return null;
+    const q = type === 'food' ? { pay: FOOD_MAX, note: T('ô màssimu', 'at most') } : fares.quote(s); if (!q) return null;
     return { slot: s, ped: face(s), col: KIND_COLOR[s.kind], tag: TAG[type] ? T(TAG[type][0], TAG[type][1]) : '', pay: q.pay, note: q.note || T('cchiù i manci', 'plus tips'), where: q.dest ? '→ ' + q.dest : '', drop: () => unface(s),
       who: type === 'food' ? s.who : s.title || (type === 'urgent' ? s.name : T('Un passiggeri', 'A passenger')), line: X.calls.lineFor(s) };
   });
@@ -107,7 +107,7 @@ export function createDirector(X, { slots, fares, card }) {
       } else if (r === 'gone') drop();
     } else {   // the call was answered: the way to the caller, until the lapa stops next to them (src/event-calls.js starts the job) or gives up
       const o = st.offer, s = o.slot, d = dist(s); st.t += dt;
-      if (d > st.d0 + LOST_D || st.t > LOST_T) { hud.toast(T('Si siddiò r’aspittari', 'Call lost'), '', true); drop(); return; }
+      if (d > st.d0 + LOST_D || st.t > LOST_T) { hud.toast(T('Si siḍḍiò r’aspittari', 'Call lost'), '', true); drop(); return; }
       X.aim(s.x, s.z, true);
       hud.set({ label: T('Chiamata', 'Call'), title: o.who, sub: Math.round(d) + ' m  ·  ' + X.eur(o.pay), time: '', frac: null, target: { x: s.x, z: s.z } });
     }

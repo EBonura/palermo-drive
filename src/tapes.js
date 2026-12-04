@@ -150,7 +150,7 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
   drawIcon(panel.querySelector('.to-ico').getContext('2d'), 'tape', 40, 28, 34);
   const style = document.createElement('style'); style.textContent = OFFER_CSS; document.head.appendChild(style);
   let offer = null, showing = false;   // offer: the tape asked about; showing: it is on the panel
-  const words = () => ({ yes: T_('Ascolta', 'Play'), no: T_('No mi siddia', 'Not now') });
+  const words = () => ({ yes: T_('Ascolta', 'Play'), no: T_('No mi siḍḍia', 'Not now') });
   function fill(t) {
     panel.querySelector('.to-tag').textContent = T_('Cassetta', 'Tape'); panel.querySelector('.to-who').textContent = t.title; panel.querySelector('.to-n').textContent = progress().found + '/' + progress().total;
     panel.setAttribute('aria-label', `${T_('Cassetta', 'Tape')}: ${t.title}`);

@@ -42,7 +42,7 @@ export const FOOD_PLACES = [
   { id: 'rocky', name: 'Rocky, u re ra Vucciria', who: 'Rocky', g: 'm', item: 'meusa', real: true, lat: 38.1173692, lon: 13.3636591, src: 'Piazza Caracciolo (Nominatim, way 86565285); balarm.it and doeatbetterexperience.com for the stall; the owner asked for him, 2026-11-02' },
   { id: 'nino', name: 'Nino u Ballerino', who: 'Nino u Ballerino', g: 'm', item: 'meusa', real: true, lat: 38.1187009, lon: 13.3490904, src: 'Corso Finocchiaro Aprile 76; owner confirmed the place, 2026-11-01' },
   { id: 'kepalle', name: 'Ke Palle', who: 'Ke Palle', g: 'm', item: 'arancine', real: true, lat: 38.11769, lon: 13.360081, src: OSM + ' (node 5476723060, Via Maqueda 270)' },
-  { id: 'franco', name: 'Nni Franco u Vastiddaru', who: 'Franco u Vastiddaru', g: 'm', item: 'crocche', real: true, lat: 38.11788, lon: 13.367101, src: OSM + ' (node 2498795220, Piazza Marina 2)' },
+  { id: 'franco', name: 'Nni Franco u Vastiḍḍaru', who: 'Franco u Vastiḍḍaru', g: 'm', item: 'crocche', real: true, lat: 38.11788, lon: 13.367101, src: OSM + ' (node 2498795220, Piazza Marina 2)' },
   { id: 'cappello', name: 'Pasticceria Cappello', who: 'La Pasticceria Cappello', g: 'f', item: 'setteveli', real: true, lat: 38.124743, lon: 13.353277, src: OSM + ' (node 1768879217, Via Niccolò Garzilli 19)' },
   { id: 'mazzara', name: 'Antica Pasticceria Mazzara', who: 'La Pasticceria Mazzara', g: 'f', item: 'cassatine', real: true, lat: 38.121702, lon: 13.356604, src: OSM + ' (node 1968976199)' },
   { id: 'spinnato', name: 'Antico Caffè Spinnato', who: 'Il Caffè Spinnato', g: 'm', item: 'iris', real: true, lat: 38.123809, lon: 13.356732, src: OSM + ' (node 5451557425, Piazza Castelnuovo 16)' },
@@ -116,15 +116,15 @@ export const FARE_SPOTS = [
   { id: 'pp', kind: 'tourist', title: 'A Funtana ra Virgogna', name: 'Piazza Pretoria', lat: 38.1151, lon: 13.3622, src: 'assets/missions/lines.js PICKUPS' },
   { id: 'cala', kind: 'tourist', title: 'Scinneru râ barca', name: 'La Cala', lat: 38.1203, lon: 13.3676, src: 'assets/missions/lines.js PICKUPS' },
   { id: 'stz', kind: 'tourist', title: 'Arancina o arancinu?', name: 'Stazione Centrale', lat: 38.1092, lon: 13.3655, src: 'assets/missions/lines.js PICKUPS' },
-  { id: 'tx-poli', kind: 'taxi', title: 'U spettaculu accumincia', name: 'Politeama', lat: 38.1247846, lon: 13.3559943, src: 'src/main.js SPOTS' },
+  { id: 'tx-poli', kind: 'taxi', title: 'U spettàculu accumincia', name: 'Politeama', lat: 38.1247846, lon: 13.3559943, src: 'src/main.js SPOTS' },
   { id: 'tx-notar', kind: 'taxi', title: 'U trenu un aspetta', name: 'Stazione Notarbartolo', lat: 38.1315626, lon: 13.3408256, src: 'src/main.js SPOTS' },
   { id: 'tx-lib', kind: 'taxi', title: 'Trenta buorsi', ped: 'shopper', name: 'Via della Libertà', lat: 38.1387821, lon: 13.3465045, src: 'src/main.js SPOTS' },
-  { id: 'tx-fiera', kind: 'taxi', title: 'Un ci u rissiru', name: 'Fiera del Mediterraneo', lat: 38.1445037, lon: 13.356549, src: 'src/main.js SPOTS' },
+  { id: 'tx-fiera', kind: 'taxi', title: 'Un ci u rìssiru', name: 'Fiera del Mediterraneo', lat: 38.1445037, lon: 13.356549, src: 'src/main.js SPOTS' },
   { id: 'tx-mondello', kind: 'taxi', title: 'U custumi sutta a giacca', ped: 'suit', name: 'Mondello', lat: 38.2077898, lon: 13.3266288, src: 'src/main.js SPOTS' },
   { id: 'tx-borgo', kind: 'taxi', title: 'A nanna ca fici a spisa', ped: 'signora', name: 'Borgo Nuovo', lat: 38.129106, lon: 13.294677, src: 'QUARTIERI in src/main.js' },
   { id: 'tx-brancaccio', kind: 'taxi', title: 'U cucinu râ festa', name: 'Brancaccio', lat: 38.095578, lon: 13.383682, src: 'QUARTIERI in src/main.js' },
   { id: 'tx-giardino', kind: 'taxi', title: 'U cani ci scappò', name: 'Via Libertà (Giardino Inglese)', lat: 38.1312509, lon: 13.3522947, src: 'src/main.js SPOTS' },
-  { id: 'tx-calatafimi', kind: 'taxi', title: 'U semaforu ca un cancia', name: 'Corso Calatafimi', lat: 38.1075791, lon: 13.3426146, src: 'src/main.js SPOTS (La Cuba, Corso Calatafimi)' },
+  { id: 'tx-calatafimi', kind: 'taxi', title: 'U semàforu ca un cancia', name: 'Corso Calatafimi', lat: 38.1075791, lon: 13.3426146, src: 'src/main.js SPOTS (La Cuba, Corso Calatafimi)' },
   { id: 'tx-resuttana', kind: 'taxi', title: 'U studenti un si susìu', ped: 'teen', name: 'Resuttana', lat: 38.154198, lon: 13.333469, src: 'QUARTIERI in src/main.js' },
   { id: 'pulle-marina', kind: 'pulle', title: 'Vabbè u sai', name: 'Piazza Marina', lat: 38.1177752, lon: 13.3686382, src: 'src/main.js SPOTS' },
   { id: 'pulle-lib', kind: 'pulle', title: 'Vabbè u sai, n’avutra vuata', name: 'Via della Libertà', lat: 38.1340, lon: 13.3485, src: 'on Via della Libertà, a bit south of the Giardino Inglese' },
@@ -169,7 +169,7 @@ export const RACES = [
   // Regione Siciliana: `track` is the start (hand points on Viale delle Scienze), `via` the places the baker then routes through on the roads, one-ways obeyed, always in the direction of travel
   // (snap-places.mjs). `finish` cuts the line at its nearest point: the finish stands on the level road 35 m before the foot of the bridge ramp (the ramp starts at -1890, 2366), so that the crowd
   // stands on the ground beside the road and the bridge rises ahead of the finish line.
-  { id: 'corse', name: 'La corsa illegale chi cavaddi', en: 'La corsa illegale chi cavaddi', kind: 'sprint', night: true, sulky: true, track: [[-815, 1000], [-868, 1057], [-910, 1106], [-1000, 1209], [-1108, 1336], [-1212, 1445]],
+  { id: 'corse', name: 'La corsa illegale chi cavaḍḍi', en: 'La corsa illegale chi cavaḍḍi', kind: 'sprint', night: true, sulky: true, track: [[-815, 1000], [-868, 1057], [-910, 1106], [-1000, 1209], [-1108, 1336], [-1212, 1445]],
     via: [[-1339, 1947], [-1434, 2062], [-1631, 2195], [-1890, 2366]], finish: [-1860, 2347],
     opp: ['sulky:sauro', 'sulky:morello', 'sulky:grigio', 'sulky:baio'], prize: [70, 30, 12], crowd: true },
 ];

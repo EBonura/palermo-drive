@@ -9,7 +9,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 - Acchianati, acchianati! Amunì!  
   _Climb in, climb in! Let's go!_
-- Biedda matri, quanti siti! Stringitivi, ca siemu supra a lapa!  
+- Bieḍḍa matri, quanti siti! Stringìtivi, ca siemu supra a lapa!  
   _Holy Mother, how many of you! Squeeze in, this is a lapa! (?)_
 
 ### depart
@@ -39,26 +39,26 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 - Talìa chi velocità! Sugnu u Shumaiker ri Bagheria!  
   _Look at that speed! I am the Schumacher of Bagheria!_
-- Chistu è u Gran Premiu ri Munnieddu!  
+- Chistu è u Gran Premiu ri Munnieḍḍu!  
   _This is the Mondello Grand Prix! (?)_
 
 ### drift
 
 - Mizzica, ri traversu comu un pisci!  
   _Damn, sideways like a fish!_
-- Nta stu vicolu si fa accussì!  
+- Nta stu vìcolu si fa accussì!  
   _In this alley this is how it is done! (?)_
 
 ### wheels
 
-- Du roti sunnu abbastanza, chi mi servunu tri?  
+- Du roti sunnu abbastanza, chi mi sèrvunu tri?  
   _Two wheels are enough, why would I need three? (?)_
 - Equilibrio sicilianu!  
   _Sicilian balance! (?)_
 
 ### miss
 
-- Pi un capiddu!  
+- Pi un capiḍḍu!  
   _By a hair!_
 - Talìa unni camina chistu!  
   _Look where this one is walking! (?)_
@@ -67,9 +67,9 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 - Ma unni ti metti, nta strata?!  
   _Where do you stand, in the street?!_
-- Scusa, biedda, un t’havia vistu!  
+- Scusa, bieḍḍa, un t’avìa vistu!  
   _Sorry, beautiful, I had not seen you!_
-- I pedoni a Paliaimmu sunnu comu i semafori: ci sunnu, ma nuddu ci fa casu.  
+- I pedoni a Paliaimmu sunnu comu i semafori: ci sunnu, ma nuḍḍu ci fa casu.  
   _Pedestrians in Palermo are like traffic lights: they exist, but nobody pays attention. (?)_
 
 ### hitWall
@@ -115,17 +115,17 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
   _What heat! It feels like we are in the focacceria's oven. (?)_
 - U parcheggiu? Doppu a Missa. In doppia fila, comu sempri.  
   _Parking? After Mass. Double parked, as always. (?)_
-- L’AMAT? Passa quannu voli iddu.  
+- L’AMAT? Passa quannu voli iḍḍu.  
   _The AMAT bus? It comes when it feels like it._
 - Arancina! Arancina, no arancinu! U sapi tuttu u munnu.  
   _Arancina, not arancino! The whole world knows that._
-- I sensi unici? Sunnu suggerimenti.  
+- I sensi ùnici? Sunnu suggerimenti.  
   _One-way streets? They are suggestions._
 - Viva Paliaimmu e Santa Rosalia!  
   _Long live Palermo and Santa Rosalia!_
-- U russu rû semaforu è un culuri, un un ordini.  
+- U russu rû semàforu è un culuri, un un òrdini.  
   _The red of a traffic light is a colour, not an order. (?)_
-- Talìa chi biedda iurnata!  
+- Talìa chi bieḍḍa jurnata!  
   _Look what a beautiful day!_
 
 ## Stigghiulari street cries
@@ -134,7 +134,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
   _Stigghiola! Stigghiolaaa!_
 - Stigghiola caura!  
   _Hot stigghiola! (?)_
-- Pigghiati a stigghiola, picciotti!  
+- Pìgghiati a stigghiola, picciotti!  
   _Get your stigghiola, kids! (?)_
 - Fumu e sapuri!  
   _Smoke and flavour! (?)_
@@ -348,22 +348,22 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### the driver answers (dismissive, no drugs mechanics: you can only drive off)
 
-- Nianti, nianti: sugnu fermu pi viriri u panorama.  
+- Nianti, nianti: sugnu fermu pi vìriri u panorama.  
   _Nothing, nothing: I am stopped to admire the view. (?)_
 - Curò, iu sugnu lapista, un sugnu cliente. Annamu.  
   _Buddy, I am a lapa driver, not a customer. Let us go. (?)_
 - Vossia sbagghiàu persona: iu vegnu ri missa.  
   _You have the wrong person: I am coming from Mass. (?)_
-- Grazzi, ma haiu già a me dosi ri guai: a patenti.  
+- Grazzi, ma aju già a me dosi ri guai: a patenti.  
   _Thanks, but I already have my dose of trouble: my licence. (?)_
-- Staiu aspittannu a me cummari. Idda un sapi ca ci sugnu iu.  
+- Staju aspittannu a me cummari. Iḍḍa un sapi ca ci sugnu iu.  
   _I am waiting for my girlfriend. She does not know I am here. (?)_
 
 ## Night mission "A Favorita" (needs ?world=1)
 
 ### client: flag
 
-- Psst! Lapista! Fermati... ma discretamente.  
+- Psst! Lapista! Fèrmati... ma discretamente.  
   _Psst! Driver! Stop... but discreetly. (?)_
 - Ehi! Tassista! Ccà, ccà. No, un guardari a mmia.  
   _Hey! Taxi! Here, here. No, do not look at me. (?)_
@@ -372,14 +372,14 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 - Bonasira. Sugnu... un ispettori. Ri... cosi. Pi lavoru.  
   _Good evening. I am... an inspector. Of... things. For work. (?)_
-- Chi biedda nuttata. Nuddu mi canusci, viaru?  
+- Chi bieḍḍa nuttata. Nuḍḍu mi canusci, viaru?  
   _What a lovely night. Nobody knows me, right? (?)_
 
 ### client: ask
 
-- Mi puaitti ai viali râ Favorita. Pi... na passiata. Salutari: u medicu m’ha ordinatu.  
+- Mi puaitti ai viali râ Favorita. Pi... na passiata. Salutari: u mèdicu m’ha ordinatu.  
   _Take me to the avenues of the Favorita. For... a walk. Healthy: the doctor ordered it. (?)_
-- Va ammirari i pini, ccà. Sunnu pini ri valuri storicu.  
+- Va ammirari i pini, ccà. Sunnu pini ri valuri stòricu.  
   _I go to admire the pines there. They are of historical value. (?)_
 - Na cosa riservata. Me muggheri pensa ca sugnu a na riunioni ri condominiu.  
   _Something confidential. My wife thinks I am at a condominium meeting. (?)_
@@ -394,12 +394,12 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
   _Do not look at me in the mirror, thanks. (?)_
 - Si mi ricanuscinu mi rovinu: sugnu... cunsigghieri.  
   _If they recognise me I am ruined: I am... a councillor. (?)_
-- Chistu è un impermeabili. Perché? Pi... a pioggia.  
+- Chistu è un impermeàbili. Perché? Pi... a pioggia.  
   _This is a raincoat. Why? For... the rain. (?) (it is not raining)_
 
 ### client: fast
 
-- Mi viniu u giramentu ri testa... o è u rimorsu?  
+- Mi vinìu u giramentu ri testa... o è u rimorsu?  
   _I feel dizzy... or is it remorse? (?)_
 
 ### client: drift
@@ -414,17 +414,17 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### client: miss
 
-- Un m’ammazzari, ca ancora haiu... tanti pini d’ammirari!  
+- Un m’ammazzari, ca ancora aju... tanti pini d’ammirari!  
   _Do not kill me, I still have... so many pines to admire! (?)_
 
 ### client: hitPed
 
-- Chi è, un testimoni? Un m’ha vistu nuddu, viaru?  
+- Chi è, un testimoni? Un m’ha vistu nuḍḍu, viaru?  
   _What, a witness? Nobody saw me, right? (?)_
 
 ### client: hitWall
 
-- Chi botta! Mi vagnu u... impermeabili.  
+- Chi botta! Mi vagnu u... impermeàbili.  
   _What a bump! I am wetting my... raincoat. (?)_
 
 ### client: late
@@ -434,9 +434,9 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### client: arrive
 
-- Ecco, ecco, grazzi. Teni, e un diri nianti a nuddu!  
+- Ecco, ecco, grazzi. Teni, e un diri nianti a nuḍḍu!  
   _Here, here, thanks. Keep it, and tell nobody! (?)_
-- Ti pregu, ti pregu: un lu diri a nuddu. Iu ccà un ci sugnu mai statu. Mai.  
+- Ti pregu, ti pregu: un lu diri a nuḍḍu. Iu ccà un ci sugnu mai statu. Mai.  
   _I beg you: tell nobody. I was never here. Never. (?)_
 
 ### client: fail
@@ -456,7 +456,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### driver: depart
 
-- Cinturi? Un serbi: ccà nuddu viri nianti.  
+- Cinturi? Un serbi: ccà nuḍḍu viri nianti.  
   _Seatbelts? No need: nobody sees anything here. (?)_
 
 ### driver: ask
@@ -488,12 +488,12 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 - Psst! Lapista! Ccà... ma sienza fari scena.  
   _Psst! Driver! Here... but no fuss._
-- Ehi! Pi favuri, cu discriziuni. Haiu a gghiri nta na stratuzza.  
+- Ehi! Pi favuri, cu discriziuni. Aju a gghiri nta na stratuzza.  
   _Hey! Please, discreetly. I have to go to a little street._
 
 ### lincoln client: board
 
-- Bonasira. Sugnu un... tecnicu ri... cosi. Pi lavoru.  
+- Bonasira. Sugnu un... tècnicu ri... cosi. Pi lavoru.  
   _Good evening. I am a... technician of... things. For work._
 - Mi raccumannu: un parrari, ca mi canusci tuttu u quartieri.  
   _Please do not talk, the whole neighbourhood knows me._
@@ -502,14 +502,14 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 - Via Lincoln. Vabbè, u sai... pi na cosa.  
   _Via Lincoln. Well, you know... for a thing._
-- Mi puaitti a via Lincoln. Haiu a... cuntrullari na cosa ri famigghia.  
+- Mi puaitti a via Lincoln. Aju a... cuntrullari na cosa ri famigghia.  
   _Take me to Via Lincoln. I have to... check a family matter._
 - Via Lincoln, e un ti scurdari: ccà un ci sugnu mai statu.  
   _Via Lincoln, and do not forget: I have never been there._
 
 ### lincoln client: ambient
 
-- Chi viernu ca fa... mi mettu u cappeddu nta facci.  
+- Chi viernu ca fa... mi mettu u cappeḍḍu nta facci.  
   _What a winter... I pull my hat over my face._
 - Cchiù araciu, ca mi talianu tutti.  
   _Slower, everyone is looking at me._
@@ -520,7 +520,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### lincoln client: fast
 
-- Mamma mia, mi scappa u cappeddu! E a cuscienza!  
+- Mamma mia, mi scappa u cappeḍḍu! E a cuscienza!  
   _Mamma mia, my hat is flying off! And my conscience!_
 
 ### lincoln client: drift
@@ -535,7 +535,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### lincoln client: miss
 
-- Araciu! Haiu ancora tanti cosi ri fari!  
+- Araciu! Aju ancora tanti cosi ri fari!  
   _Easy! I still have so many things to do!_
 
 ### lincoln client: hitPed
@@ -545,7 +545,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### lincoln client: hitWall
 
-- Chi botta! Mi cariu u cappeddu!  
+- Chi botta! Mi cariu u cappeḍḍu!  
   _What a bump! My hat fell off!_
 
 ### lincoln client: late
@@ -555,14 +555,14 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### lincoln client: arrive
 
-- Ecco, ecco. Teni, e... vabbè u sai: nuddu sapi nianti.  
+- Ecco, ecco. Teni, e... vabbè u sai: nuḍḍu sapi nianti.  
   _Here, here. Keep it, and... well, you know: nobody knows anything._
 - Grazzi, amicu. Tu un m’ha vistu. Mai.  
   _Thanks, friend. You did not see me. Never._
 
 ### lincoln client: fail
 
-- Un fa nianti, ci vaiu a pedi... cû cappeddu ’n testa.  
+- Un fa nianti, ci vaju a pedi... cû cappeḍḍu ’n testa.  
   _Never mind, I will go on foot... with my hat on._
 
 ### lincoln driver: board
@@ -577,7 +577,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### lincoln driver: ask
 
-- A mia nuddu m’ha ittu nianti.  
+- A mia nuḍḍu m’ha ittu nianti.  
   _Nobody told me anything._
 
 ### lincoln driver: arrive
@@ -589,7 +589,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 - Psst, lapista! Accustati, ma cu garbu.  
   _Psst, driver! Pull over, but gently._
-- Ehi! Ccà! Haiu a gghiri... vabbè u sai unni.  
+- Ehi! Ccà! Aju a gghiri... vabbè u sai unni.  
   _Hey! Here! I have to go... well, you know where._
 
 ### bandiera client: board
@@ -601,9 +601,9 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### bandiera client: ask
 
-- Via Bandiera, nni Nicoletta a Trimmutura. Vabbè u sai, no? Ci haiu a purtari i cannola.  
+- Via Bandiera, nni Nicoletta a Trimmutura. Vabbè u sai, no? Ci aju a purtari i cannola.  
   _Via Bandiera, to Nicoletta a Trimmutura’s. Well, you know, right? I have to bring her the cannoli._
-- Nni Nicoletta a Trimmutura, via Bandiera. Chi rici? Ca è n’autru seculu? Ma chi rici, mi spetta! Vabbè u sai.  
+- Nni Nicoletta a Trimmutura, via Bandiera. Chi rici? Ca è n’autru sèculu? Ma chi rici, mi spetta! Vabbè u sai.  
   _To Nicoletta a Trimmutura’s, Via Bandiera. What do you say? That it is another century? Come on, she is expecting me! Well, you know._
 - Un ti dugnu autri spiegazioni, vabbè u sai.  
   _I will give you no more explanations, well, you know._
@@ -612,11 +612,11 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 - Mi raccumannu: cu me muggheri nianti. Vabbè u sai.  
   _Not a word to my wife. Well, you know._
-- Nni Nicoletta ci vaiu pi... affari. Ricivi ancora, eh, iu u sacciu.  
+- Nni Nicoletta ci vaju pi... affari. Ricivi ancora, eh, iu u sacciu.  
   _I go to Nicoletta’s for... business. She is still receiving, eh, I know it._
 - Chi calurusa sta nuttata, eh? Mi senti u cori...  
   _Quite a warm night, eh? My heart..._
-- Talìa ca mi canuscinu: mi mettu u iurnali nta facci.  
+- Talìa ca mi canùscinu: mi mettu u jurnali nta facci.  
   _Look, they know me: I put the newspaper over my face._
 
 ### bandiera client: fast
@@ -641,7 +641,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### bandiera client: hitPed
 
-- Un fu curpa mia! Un m’ha vistu nuddu!  
+- Un fu curpa mia! Un m’ha vistu nuḍḍu!  
   _It was not my fault! Nobody saw me!_
 
 ### bandiera client: hitWall
@@ -658,19 +658,19 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 - Ecco, ecco: grazzi. Teni, e vabbè u sai: muto.  
   _Here, here: thanks. Keep it, and well, you know: mum._
-- Mi raccumannu: nuddu sapi nianti. Salutami... vabbè u sai.  
+- Mi raccumannu: nuḍḍu sapi nianti. Salùtami... vabbè u sai.  
   _Please: nobody knows anything. Say hello for me to... well, you know._
 
 ### bandiera client: fail
 
-- Un fa nianti, ci vaiu a pedi... cê cannola ’n manu.  
+- Un fa nianti, ci vaju a pedi... cê cannola ’n manu.  
   _Never mind, I will go on foot... with the cannoli in my hand._
 
 ### bandiera driver: board
 
 - Via Bandiera, vabbè u sai. Iu sugnu cieco e surdu.  
   _Via Bandiera, well, you know. I am blind and deaf._
-- Nni Nicoletta a Trimmutura? Cumpari, chidda un c’è cchiù ri na vita.  
+- Nni Nicoletta a Trimmutura? Cumpari, chiḍḍa un c’è cchiù ri na vita.  
   _To Nicoletta a Trimmutura’s? Pal, she has been gone for a lifetime._
 
 ### bandiera driver: depart
@@ -685,14 +685,14 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### bandiera driver: arrive
 
-- Ci siemu, cumpari. Salutami... nuddu. Ma u tassametru parla.  
+- Ci siemu, cumpari. Salùtami... nuḍḍu. Ma u tassametru parla.  
   _We are here, pal. Say hello to... nobody. But the meter talks._
 
 ### cuinnutu client: flag
 
-- Lapista! Runami un passaggiu, amunì! Sugnu calmissimu, eh!  
+- Lapista! Rùnami un passaggiu, amunì! Sugnu calmissimu, eh!  
   _Driver! Give me a lift, come on! I am very calm, eh!_
-- Ehi, tu! Fermati, ca haiu pressa... ma sugnu calmu!  
+- Ehi, tu! Fèrmati, ca aju pressa... ma sugnu calmu!  
   _Hey, you! Stop, I am in a hurry... but I am calm!_
 - Lapista! Ccà! Nianti ri gravi, mi ci vo sulu un passaggiu!  
   _Driver! Here! Nothing serious, I only need a lift!_
@@ -719,11 +719,11 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
   _One moment, I check the phone... nothing. Better that way._
 - Iu sugnu calmu, ma tu curri, eh? Cchiù lestu, amunì.  
   _I am calm, but you keep at it, eh? Faster, come on._
-- Cuntrollu n’autra vuata u cillulari. Nianti. Cchiù nianti c’è, cchiù mi preoccupu.  
+- Cuntrollu n’autra vuata u cillulari. Nianti. Cchiù nianti c’è, cchiù mi preòccupu.  
   _I check the phone again. Nothing. The more nothing there is, the more I worry._
 - Dimmi na cosa: si ti dicu ca sugnu tranquillu, ti pari ca è viaru?  
   _Tell me something: if I say I am calm, does it seem true to you?_
-- Iu un ci vaiu pi cuntrullari nianti, eh. Ci vaiu... pi ripusarimi.  
+- Iu un ci vaju pi cuntrullari nianti, eh. Ci vaju... pi ripusarimi.  
   _I am not going there to check anything, eh. I am going... to rest._
 - Cchiù prestu, pi favuri! No pirchì... sulu pirchì sì.  
   _Faster, please! Not for any reason... just because._
@@ -737,12 +737,12 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### cuinnutu client: near2
 
-- Rallenta... no, un rallintari. Sì, rallenta. Un mi puazzu firari i nuddu, mancu ri mia.  
+- Rallenta... no, un rallintari. Sì, rallenta. Un mi puazzu firari i nuḍḍu, mancu ri mia.  
   _Slow down... no, do not. Yes, slow down. I cannot trust anybody, not even myself._
 
 ### cuinnutu client: close
 
-- Fermati ccà... no, vai avanti... no, fermati. Aspettami, ci mettu ’nu minutu. Fuaissi.  
+- Fèrmati ccà... no, vai avanti... no, fèrmati. Aspèttami, ci mettu nu minutu. Fuaissi.  
   _Stop here... no, keep going... no, stop. Wait for me, I will be a minute. Maybe._
 
 ### cuinnutu client: fast
@@ -752,7 +752,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### cuinnutu client: drift
 
-- Ohi! Mi veni ’nu svinimiaintu! Ma sugnu calmu!  
+- Ohi! Mi veni nu svinimiaintu! Ma sugnu calmu!  
   _Ohi! I am going to faint! But I am calm!_
 
 ### cuinnutu client: wheels
@@ -762,12 +762,12 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### cuinnutu client: miss
 
-- Araciu, ca haiu già truappi pinsiari!  
+- Araciu, ca aju già truappi pinsiari!  
   _Easy, I already have too many thoughts!_
 
 ### cuinnutu client: hitPed
 
-- Chi fu? Un mi ci mettiri puru chistu, ca sugnu calmu!  
+- Chi fu? Un mi ci mèttiri puru chistu, ca sugnu calmu!  
   _What was that? Do not add this one too, I am calm!_
 
 ### cuinnutu client: hitWall
@@ -782,16 +782,16 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### cuinnutu client: arrive
 
-- Teni ’sti picciuli. Aspettami ccà... no, un aspittari. Anzi sì. Anzi... accumpagnami.  
+- Teni sti pìcciuli. Aspèttami ccà... no, un aspittari. Anzi sì. Anzi... accumpàgnami.  
   _Take this money. Wait for me here... no, do not wait. Actually yes. Actually... come with me._
-- Grazzi. Va beni, trasu. Tu aspetta ccà. O veni cu mia? Accumpagnami, va.  
+- Grazzi. Va beni, trasu. Tu aspetta ccà. O veni cu mia? Accumpàgnami, va.  
   _Thanks. Fine, I am going in. You wait here. Or come with me? Come with me, go on._
-- Teni i picciuli. Sugnu calmu, talìa: mi trema sulu a facci.  
+- Teni i pìcciuli. Sugnu calmu, talìa: mi trema sulu a facci.  
   _Keep the money. I am calm, look: only my face is shaking._
 
 ### cuinnutu client: fail
 
-- Un fa nianti, ci vaiu a pedi. Tantu sugnu calmu.  
+- Un fa nianti, ci vaju a pedi. Tantu sugnu calmu.  
   _Never mind, I will go on foot. I am calm anyway._
 
 ### cuinnutu driver: board
@@ -852,21 +852,21 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### call
 
-- Psst! Lapista! Vinni ccà, ca t’haiu a dari na cosa!  
+- Psst! Lapista! Vinni ccà, ca t’aju a dari na cosa!  
   _Psst! Driver! Come here, I have something to give you!_
 - Amunì, ca è na missioni ri paisi: i cuainna!  
   _Come on, it is a town mission: the horns!_
 
 ### give
 
-- Teni ’sti cuainna, mettitilli ncapu e vai ô Cutò.  
+- Teni sti cuainna, mettitilli ncapu e vai ô Cutò.  
   _Take these horns, put them on and go to the Cutò._
-- Sutta l’arcu ri Cutò nuddu passa sienza grattarisi a testa!  
+- Sutta l’arcu ri Cutò nuḍḍu passa sienza grattarisi a testa!  
   _Nobody passes under the arch of Cutò without scratching their head!_
 
 ### go
 
-- Camina, camina, ca l’arcu è ddà nfunnu.  
+- Camina, camina, ca l’arcu è ḍḍà nfunnu.  
   _Keep going, the arch is down there._
 - Attientu ca sunnu larghi, eh!  
   _Careful, they are wide, eh!_
@@ -913,7 +913,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### give
 
-- Acchiana â discarica ri Bellolampo e ieccati nta vasca!  
+- Acchiana â discarica ri Bellolampo e jeccati nta vasca!  
   _Go up to the Bellolampo landfill and throw yourself in the cell!_
 
 ### sendoff
@@ -942,7 +942,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### fail
 
-- Chi fa? Un ti ieccasti! Uora è taiddu!  
+- Chi fa? Un ti jeccasti! Uora è taiddu!  
   _What, you did not throw yourself in! Now it is too late!_
 
 ## Fratelli La Penna (Teatro Massimo; drafts, {price} is the price in euro)
@@ -954,14 +954,14 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### ask
 
-- Na pinna rû Teatru Massimu: {price} euru. Prezzu r’amicu!  
+- Na pinna rû Teatru Màssimu: {price} euru. Prezzu r’amicu!  
   _A Teatro Massimo pen: {price} euro. Friend price!_
-- Cu sta pinna scrivi sulu cosi bbeddi. {price} euru, cû scuantu.  
+- Cu sta pinna scrivi sulu cosi bbeḍḍi. {price} euru, cû scuantu.  
   _With this pen you only write nice things. {price} euro, with the discount._
 
 ### paid
 
-- Grazzi, cumpà! A pinna è a tia, a garanzia è a mia.  
+- Grazzi, cumpà! A pinna è a tia, a garanzìa è a mia.  
   _Thanks, pal! The pen is yours, the guarantee is mine._
 
 ### driverPaid
@@ -994,9 +994,9 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### escaped
 
-- Un haiu cchiù ciatu...  
+- Un aju cchiù ciatu...  
   _I am out of breath..._
-- Vabbè... a prossima vuata!  
+- Vabbè... a pròssima vuata!  
   _Fine... next time!_
 
 ## Pollanche (Santuario di Santa Rosalia, needs ?world=1)
@@ -1060,7 +1060,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### when serving
 
-- Teni, un pezzu: chiddu ca vo’ tu.  
+- Teni, un pezzu: chiḍḍu ca vo’ tu.  
   _Here, a piece: whichever you like._
 - Pi tia, ca a stati curri picca e mancia assai.  
   _For you: you drive little and eat a lot._
@@ -1083,7 +1083,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 - Santuzza, pirdunami i luci russi.  
   _Santuzza, forgive me the red lights._
-- Un fu curpa mia: u marciapieri era ddà.  
+- Un fu curpa mia: u marciapieri era ḍḍà.  
   _It was not my fault: the pavement was just there._
 - Giuru ca ri rumani cuntu fina a dui prima ri sorpassari.  
   _I swear that from tomorrow I count to two before overtaking._
@@ -1094,7 +1094,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 - Amen. E uora ripartu, ma cu giudiziu.  
   _Amen. And now I am off, but sensibly._
-- Grazzi, Santuzza. Ni viremu ô prossimu semaforu russu.  
+- Grazzi, Santuzza. Ni viremu ô pròssimu semàforu russu.  
   _Thank you, Santuzza. See you at the next red light._
 
 ### while the cooldown runs
@@ -1110,7 +1110,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 ### the toast when there was nothing
 
 - BENEDIZIONE!  
-  _Nuddu piccatu ri pirdunari: teni na picca ri nitro / No sins to forgive: here is a bit of nitro_
+  _Nuḍḍu piccatu ri pirdunari: teni na picca ri nitro / No sins to forgive: here is a bit of nitro_
 
 ## "Cornetto i menzannuatti" (the night kiosks; drafts)
 
@@ -1132,7 +1132,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### the driver after the cornetto
 
-- Cornettu cavuru a menzannuatti: a vita è biedda.  
+- Cornettu cavuru a menzannuatti: a vita è bieḍḍa.  
   _A hot cornetto at midnight: life is good._
 - Uora pozzu cuntinuari a notti.  
   _Now I can go on with the night._
@@ -1148,16 +1148,16 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 - A to età iu mi fici u Tour ra Morti: mafalda cu a meusa, triplo e brioscia cu gelato. Tu un ci arrivi mancu ô secunnu!  
   _At your age I did the Tour of Death: mafalda with spleen, triplo and brioche with gelato. You will not even make the second!_
-- Talìa u picciuttieddu! A to età iu mi mangiavu tuttu u Tour ra Morti e puru u cannolu. Vaiu a viriri si t’abbasta u stomucu.  
+- Talìa u picciuttieḍḍu! A to età iu mi mangiavu tuttu u Tour ra Morti e puru u cannolu. Vaju a vìriri si t’abbasta u stòmucu.  
   _Look at the little lad! At your age I ate the whole Tour of Death and the cannolo too. Let us see if your stomach is up to it._
-- Ô to postu iu u facia ntô tiempu ri n’aperitivu. Amunì, curri, ca u meusaru un t’aspetta!  
+- Ô to postu iu u facìa ntô tiempu ri n’aperitivu. Amunì, curri, ca u meusaru un t’aspetta!  
   _In your place I did it in the time of an aperitif. Come on, run, the meusa man will not wait for you!_
 
 ### stop 1: CHIOSCO ’n Corsu ri Milli (Mafalda cu a meusa): the seller on arrival
 
 - Mafalda cu a meusa! Schietta o maritata? Ccà un si scappa.  
   _Mafalda with spleen! Plain or married? There is no escape here._
-- Ah, u Tour ra Morti! Chistu è u primu, u cchiù facili.  
+- Ah, u Tour ra Morti! Chistu è u primu, u cchiù fàcili.  
   _Ah, the Tour of Death! This is the first, the easiest one._
 
 ### stop 1: the seller when you eat
@@ -1169,44 +1169,44 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### stop 1: what the driver says
 
-- Una ri tri. U stomucu ancora ci cridi.  
+- Una ri tri. U stòmucu ancora ci cridi.  
   _One of three. The stomach still believes in it._
-- Mafalda fatta. Uora u triplo, e s’avi a vidiri.  
+- Mafalda fatta. Uora u triplo, e s’avi a vìdiri.  
   _Mafalda done. Now the triplo, and we shall see._
 
 ### stop 2: FRIGGITORIA ra Stazioni (Triplo): the seller on arrival
 
 - Un triplo! Panella, crocchè e muddica: u cuntu u fai doppu.  
   _A triplo! Panelle, croquette and breadcrumbs: do the maths afterwards._
-- Cu veni ri u Tour ra Morti mancia ccà ô secunnu pizzuddu.  
+- Cu veni ri u Tour ra Morti mancia ccà ô secunnu pizzuḍḍu.  
   _Whoever comes on the Tour of Death eats here at the second leg._
 
 ### stop 2: the seller when you eat
 
 - Ecculu, unto e cavuru. Un lu sbagghiari ri via.  
   _There it is, greasy and hot. Do not drop it on the way._
-- Triplo pi tia. Tantu u stomucu è to.  
+- Triplo pi tia. Tantu u stòmucu è to.  
   _A triplo for you. The stomach is yours anyway._
 
 ### stop 2: what the driver says
 
 - Du’ ri tri. Un mi sentu cchiù i gammi.  
   _Two of three. I cannot feel my legs._
-- Triplo fattu. Â gilateria ci vaiu ’n carrozza.  
+- Triplo fattu. Â gilateria ci vaju ’n carrozza.  
   _Triplo done. I will go to the gelateria by carriage._
 
 ### stop 3: GELATERIA CICCIU (Brioscia cu gelato): the seller on arrival
 
-- Brioscia cu gelato, ultima tappa! Ci mettu puru a panna.  
+- Brioscia cu gelato, ùltima tappa! Ci mettu puru a panna.  
   _Brioche with gelato, the last stop! I will add whipped cream too._
-- Veni chiddu ru Tour ra Morti! Cu u tuppu o senza?  
+- Veni chiḍḍu ru Tour ra Morti! Cu u tuppu o senza?  
   _Here comes the Tour of Death guy! With the tuppo or without?_
 
 ### stop 3: the seller when you eat
 
 - Teni, cu tuttu u tuppu. Brava, ci arrivasti.  
   _Here, with the whole tuppo. Well done, you made it._
-- Brioscia e gelato: u dolci ca ti fa cumpagnia ô stomucu.  
+- Brioscia e gelato: u dolci ca ti fa cumpagnìa ô stòmucu.  
   _Brioche and gelato: the sweet that keeps your stomach company._
 
 ### stop 3: what the driver says
@@ -1220,14 +1220,14 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 - Bravu! Ora si’ unu ri nuavutri. Certu, a mia a to età mi ristava puru u postu pû cannolu.  
   _Well done! Now you are one of us. Of course, at your age I still had room for the cannolo._
-- Finiu u Tour ra Morti! A to età iu u facia cu na manu darrè e tinia a cuntu ra tabaccheria.  
+- Finiu u Tour ra Morti! A to età iu u facìa cu na manu darrè e tinìa a cuntu ra tabaccheria.  
   _The Tour of Death is done! At your age I did it with one hand behind my back, keeping the shop books._
 
 ### the driver when the time is up
 
-- Mi mancau u tiempu e u stomucu. A to età, iu… ah, lassamu piaiddiri.  
+- Mi mancau u tiempu e u stòmucu. A to età, iu… ah, lassamu piàiddiri.  
   _I ran out of time and of stomach. At your age, I… ah, forget it._
-- Zio Fabrì avia ragiuni: un ci arrivu mancu ô secunnu pizzuddu.  
+- Zio Fabrì avìa ragiuni: un ci arrivu mancu ô secunnu pizzuḍḍu.  
   _Zio Fabrì was right: I do not even make the second stop._
 
 ### the HUD and the cards
@@ -1250,15 +1250,15 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
   _Time bonus_
 - Tutali  
   _Total_
-- Zio Fabrì: “Bravu, picciuttieddu. A to età iu u facia ântra tri uri.”  
+- Zio Fabrì: “Bravu, picciuttieḍḍu. A to età iu u facìa ântra tri uri.”  
   _Zio Fabrì: “Well done, lad. At your age I did it in three hours.”_
 - Tiempu scadutu!  
   _Time is up!_
 - Tappi  
   _Stops_
-- Nianti picciuli, ritenta  
+- Nianti pìcciuli, ritenta  
   _No pay, try again_
-- Zio Fabrì: “Ti l’avia dittu. A to età…”  
+- Zio Fabrì: “Ti l’avìa dittu. A to età…”  
   _Zio Fabrì: “I told you so. At your age…”_
 - CHIOSCO ’n Corsu ri Milli  
   _The kiosk on Corso dei Mille_
@@ -1277,11 +1277,11 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### what they yell when the headlights or the horn hit them
 
-- Ma ti pari u modu?! Chista è na maccina privata!  
+- Ma ti pari u modu?! Chista è na màccina privata!  
   _Is that any way to behave?! This is a private car! (?)_
-- Eh! Stavamu... cuntannu i stiddi!  
+- Eh! Stavamu... cuntannu i stiḍḍi!  
   _Hey! We were... counting the stars! (?)_
-- Stavamu sulu... ripassannu u codici stradali!  
+- Stavamu sulu... ripassannu u còdici stradali!  
   _We were only... revising the highway code! (?)_
 - Talè chi maleducatu! Ccà c’è genti ca parla!  
   _Look at this rude guy! People are talking here! (?)_
@@ -1303,7 +1303,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 - Taxi! Ao, taxi!  
   __
-- Fermati, fermati!  
+- Fèrmati, fèrmati!  
   _Stop, stop!_
 - Lapista! Mi puaitti?  
   _Driver! Can you take me?_
@@ -1321,32 +1321,32 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### call: food
 
-- Aiutooo! Mi sunnu scappati i {items}!  
+- Ajutooo! Mi sunnu scappati i {items}!  
   _Heeelp! My {items} ran away!_
-- Fermati! I {items} sunnu vulati via!  
+- Fèrmati! I {items} sunnu vulati via!  
   _Stop! The {items} flew off!_
-- Ao! Aiutami! Haiu pirdutu i {items}!  
+- Ao! Ajùtami! Aju pirdutu i {items}!  
   _Hey! Help me! I lost the {items}!_
 
 ### call: rave
 
-- Ou! Amunì, ca i casse pû rave su ccà! Puaittali ’n cima ô Pellegrinu, ma araciu, ca sunnu dilicati!  
+- Ou! Amunì, ca i casse pû rave su ccà! Puàittali ’n cima ô Pellegrinu, ma araciu, ca sunnu dilicati!  
   _Hey! Come on, the speakers for the rave are here! Take them up on Pellegrino, but nice and slow, they are delicate!_
-- Talè, lapista, ci mittiemu i casse nta lapa e tu ti ni vai ô rave. Ti raccumannu, un li rumpiri!  
+- Talè, lapista, ci mittiemu i casse nta lapa e tu ti ni vai ô rave. Ti raccumannu, un li rùmpiri!  
   _Look, driver, we put the speakers on the lapa and you take them to the rave. Please, do not break them!_
 - Sienza casse u rave un paiti! Pigghia sta ruobba e curri, ma cu giudiziu!  
   _No speakers, no rave! Take this stuff and run, but carefully!_
 
 ### call: leaf
 
-- Psst cucì, a gghiri nni Cipressi p’accattari... vabbè u sai, runami un passaggiu amunì  
+- Psst cucì, a gghiri nni Cipressi p’accattari... vabbè u sai, rùnami un passaggiu amunì  
   _Psst cousin, I have to go to Cipressi to buy... well, you know, give me a lift, come on_
-- Nni mancunu ’nu para ri fuogghi allegri pâ serata. Va’ a via Cipressi e talìa ntô giru. Suarridi e un dari ’ntall’occhiu.  
+- Nni mancunu nu para ri fuogghi allegri pâ serata. Va’ a via Cipressi e talìa ntô giru. Suarridi e un dari ntall’occhiu.  
   _We are short of a couple of happy leaves for the night. Go to via Cipressi and look around. Smile and do not draw attention._
 
 ### call: dump
 
-- Bbaiecca a munnizza, ca ’ccà un c’è cchiù postu!  
+- Bbajecca a munnizza, ca ccà un c’è cchiù postu!  
   _Throw yourself in the rubbish, there is no room left here!_
 - Ou lapista! Â discarica ri Bellolampo c’è na vasca ca ti sta aspittannu!  
   _Hey driver! At the Bellolampo landfill there is a cell waiting for you!_
@@ -1362,7 +1362,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 - Cu vinci, paga! Amunì!  
   _Winner buys! Let's go!_
-- Fermati ccà e curri cu nuavutri!  
+- Fèrmati ccà e curri cu nuavutri!  
   _Stop here and race with us!_
 - Tri, dui, unu... cuasi!  
   _Three, two, one... almost!_
@@ -1380,7 +1380,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 - Ah! "A pulle"! Certu, certu... mi dispiaci ma iu sugnu na tomba.  
   _Ah! "A pulle"! Of course, of course... sorry, I am a tomb. (?)_
-- Viale Diana? Bona scelta pi vidiri i pini. Gli alberi, picciotti, solu gli alberi.  
+- Viale Diana? Bona scelta pi vìdiri i pini. Gli alberi, picciotti, solu gli alberi.  
   _Viale Diana? Good choice to see the pines. The trees, kids, only the trees. (?)_
 
 ### a pulle by day: arrive
@@ -1426,9 +1426,9 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 ### food: thanks
 
-- Grazzi, grazzi! Sì ’n’angilu cu tri ruoti!  
+- Grazzi, grazzi! Sì n’angilu cu tri ruoti!  
   _Thank you, thank you! You are an angel with three wheels!_
-- M’ha saibbatu a iurnata! Ti offru quarchi cosa!  
+- M’ha saibbatu a jurnata! Ti offru quarchi cosa!  
   _You saved my day! Let me treat you!_
 
 ### food: none
@@ -1452,13 +1452,13 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
   _cala, La Cala_
 - Arancina o arancinu?  
   _stz, Stazione Centrale_
-- U spettaculu accumincia  
+- U spettàculu accumincia  
   _tx-poli, Politeama_
 - U trenu un aspetta  
   _tx-notar, Stazione Notarbartolo_
 - Trenta buorsi  
   _tx-lib, Via della Libertà_
-- Un ci u rissiru  
+- Un ci u rìssiru  
   _tx-fiera, Fiera del Mediterraneo_
 - U custumi sutta a giacca  
   _tx-mondello, Mondello_
@@ -1468,7 +1468,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
   _tx-brancaccio, Brancaccio_
 - U cani ci scappò  
   _tx-giardino, Via Libertà (Giardino Inglese)_
-- U semaforu ca un cancia  
+- U semàforu ca un cancia  
   _tx-calatafimi, Corso Calatafimi_
 - U studenti un si susìu  
   _tx-resuttana, Resuttana_
@@ -1688,33 +1688,33 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 - (jp) Arancina, arancine, arancini... any is ok, just bring!
 - (fr) Arancina, arancine, arancini... peu importe, apportez-les!
 
-### U spettaculu accumincia (tx-poli)
+### U spettàculu accumincia (tx-poli)
 
 #### tx-poli: board
 
-- Amunì, ca u spettaculu accuminciàu! E i biglietti unni i misi?  
+- Amunì, ca u spettàculu accuminciàu! E i biglietti unni i misi?  
   _Hurry, the show has started! And where did I put the tickets?_
 
 #### tx-poli: ambient
 
-- I biglietti... ntâ giacca no... ntâ borsa no... fuaissi sunnu ntô frigurifiru.  
+- I biglietti... ntâ giacca no... ntâ borsa no... fuaissi sunnu ntô frigurìfiru.  
   _The tickets... not in the jacket... not in the bag... maybe they are in the fridge._
 
 #### tx-poli: arrive
 
-- Ecculi! Eranu ntâ sacchetta ri darrè! Uora spiramu ca ni fannu trasiri.  
+- Ecculi! Èranu ntâ sacchetta ri darrè! Uora spiramu ca ni fannu tràsiri.  
   _Here they are! They were in my back pocket! Now let us hope they let us in._
 
 #### tx-poli: hitWall
 
-- Bravu! U spettaculu u facisti tu.  
+- Bravu! U spettàculu u facisti tu.  
   _Bravo! You put on the show yourself._
 
 ### U trenu un aspetta (tx-notar)
 
 #### tx-notar: board
 
-- Curri, ca u trenu un aspetta a nuddu!  
+- Curri, ca u trenu un aspetta a nuḍḍu!  
   _Step on it, the train waits for nobody!_
 
 #### tx-notar: ambient
@@ -1724,7 +1724,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 #### tx-notar: arrive
 
-- U trenu è ancora ddà! Era in ritardu pi daveru. Ma iu un ci cridìa.  
+- U trenu è ancora ḍḍà! Era in ritardu pi daveru. Ma iu un ci cridìa.  
   _The train is still there! It really was late. But I did not believe it._
 
 #### tx-notar: hitWall
@@ -1736,7 +1736,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 #### tx-lib: board
 
-- Scusa, fammi spaziu: haiu trenta buorsi. Sì, trenta.  
+- Scusa, fammi spaziu: aju trenta buorsi. Sì, trenta.  
   _Sorry, make some room: I have thirty bags. Yes, thirty._
 
 #### tx-lib: ambient
@@ -1751,19 +1751,19 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 #### tx-lib: hitWall
 
-- Ahia! I buorsi! Chidda cê scarpi no!  
+- Ahia! I buorsi! Chiḍḍa cê scarpi no!  
   _Ouch! The bags! Not the one with the shoes!_
 
-### Un ci u rissiru (tx-fiera)
+### Un ci u rìssiru (tx-fiera)
 
 #### tx-fiera: board
 
-- Chiusa! E nuddu mi rissi nianti! Sugnu vinutu pi nianti!  
+- Chiusa! E nuḍḍu mi rissi nianti! Sugnu vinutu pi nianti!  
   _Closed! And nobody told me anything! I came for nothing!_
 
 #### tx-fiera: ambient
 
-- Tutti u sapianu ca a Fiera era chiusa. Tutti, tranni a mia.  
+- Tutti u sapìanu ca a Fiera era chiusa. Tutti, tranni a mia.  
   _Everybody knew the Fiera was closed. Everybody except me._
 
 #### tx-fiera: arrive
@@ -1773,19 +1773,19 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 #### tx-fiera: hitWall
 
-- Chiusu puru ccà! E nuddu mi rissi nianti!  
+- Chiusu puru ccà! E nuḍḍu mi rissi nianti!  
   _Closed here too! And nobody told me anything!_
 
 ### U custumi sutta a giacca (tx-mondello)
 
 #### tx-mondello: board
 
-- Un ti scantari: sutta a giacca haiu u custumi. Amunì â praia.  
+- Un ti scantari: sutta a giacca aju u custumi. Amunì â praia.  
   _Do not be shocked, I have trunks under my jacket. To the beach!_
 
 #### tx-mondello: ambient
 
-- Si mi telefuna u capu, iu sugnu ancora n’ufficiu. Capisti?  
+- Si mi telèfuna u capu, iu sugnu ancora n’ufficiu. Capisti?  
   _If the boss calls, I am still at the office. Understood?_
 
 #### tx-mondello: arrive
@@ -1795,29 +1795,29 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 #### tx-mondello: hitWall
 
-- Attientu ca mi sgualcisci a cammisa! Haiu na riunioni... nta l’acqua.  
+- Attientu ca mi sgualcisci a cammisa! Aju na riunioni... nta l’acqua.  
   _Careful, you will crease my shirt! I have a meeting... in the water._
 
 ### A nanna ca fici a spisa (tx-borgo)
 
 #### tx-borgo: board
 
-- Bongiornu, figghiu miu. Haiu sei buorsi: attientu a l’ova.  
+- Bongiornu, figghiu miu. Aju sei buorsi: attientu a l’ova.  
   _Good day, son. I have six bags: careful with the eggs._
 
 #### tx-borgo: ambient
 
-- Cchiù araciu! Me maritu, bonanima, guidava miegghiu, e un havia mancu a patenti.  
+- Cchiù araciu! Me maritu, bonanima, guidava miegghiu, e un avìa mancu a patenti.  
   _Slower! My husband, God rest him, drove better, and he did not even have a licence._
 
 #### tx-borgo: arrive
 
-- Bravu, pi sta vuata ci siemu. Teni, pigghiati n’aranciu pâ strata.  
+- Bravu, pi sta vuata ci siemu. Teni, pìgghiati n’aranciu pâ strata.  
   _Well done, this time we made it. Here, take an orange for the road._
 
 #### tx-borgo: hitWall
 
-- Maronna! Mi s’arruppiru l’ova! E u dannu u paghi tu, eh!  
+- Maronna! Mi s’arrùppiru l’ova! E u dannu u paghi tu, eh!  
   _Madonna! My eggs broke! And you pay for the damage, eh!_
 
 ### U cucinu râ festa (tx-brancaccio)
@@ -1834,7 +1834,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 #### tx-brancaccio: arrive
 
-- Siemu in ritardu, ma a torta è sana. Chistu è un miraculu.  
+- Siemu in ritardu, ma a torta è sana. Chistu è un miràculu.  
   _We are late, but the cake is whole. That is a miracle._
 
 #### tx-brancaccio: hitWall
@@ -1851,7 +1851,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 #### tx-giardino: ambient
 
-- Talìa ddà! No, chiddu è un gattu. Talìa ddocu! No, è un mutorinu.  
+- Talìa ḍḍà! No, chiḍḍu è un gattu. Talìa ḍḍocu! No, è un mutorinu.  
   _Look over there! No, that is a cat. Look there! No, that is a scooter._
 
 #### tx-giardino: arrive
@@ -1864,11 +1864,11 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 - Ecco, uora u cani si fa tri risati.  
   _There, now the dog is having a good laugh._
 
-### U semaforu ca un cancia (tx-calatafimi)
+### U semàforu ca un cancia (tx-calatafimi)
 
 #### tx-calatafimi: board
 
-- Finalmenti! Staiu fermu a stu semaforu ri stamatina.  
+- Finalmenti! Staju fermu a stu semàforu ri stamatina.  
   _Finally! I have been stuck at this light since this morning._
 
 #### tx-calatafimi: ambient
@@ -1883,7 +1883,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 #### tx-calatafimi: hitWall
 
-- Chistu è comu u semaforu: un si move mai.  
+- Chistu è comu u semàforu: un si move mai.  
   _This one is like the traffic light: it never moves._
 
 ### U studenti un si susìu (tx-resuttana)
@@ -1895,7 +1895,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 #### tx-resuttana: ambient
 
-- Spiramu ca u prufissuri si susìu taiddu puru iddu.  
+- Spiramu ca u prufissuri si susìu taiddu puru iḍḍu.  
   _Let us hope the professor got up late too._
 
 #### tx-resuttana: arrive
@@ -1905,24 +1905,24 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 
 #### tx-resuttana: hitWall
 
-- Perfettu: uora haiu na scusa. “Prufissuri, ci fu n’incidenti.”  
+- Perfettu: uora aju na scusa. “Prufissuri, ci fu n’incidenti.”  
   _Perfect: now I have an excuse. "Professor, there was an accident."_
 
 ## Vabbè u sai: variations of the night client of "a pulle"
 
 ### fare:pulle-lib: board
 
-- Bonasira. Iu sugnu chiddu ri sempri: a Favorita, vabbè u sai.  
+- Bonasira. Iu sugnu chiḍḍu ri sempri: a Favorita, vabbè u sai.  
   _Good evening. I am the usual one: the Favorita, well, you know._
 
 ### fare:pulle-lib: ask
 
-- A Favorita, n’avutra vuata. Vabbè u sai: l’ultima, eh!  
+- A Favorita, n’avutra vuata. Vabbè u sai: l’ùltima, eh!  
   _The Favorita, once again. Well, you know: the last time, eh!_
 
 ### fare:pulle-lib: arrive
 
-- Grazzi. A prossima vuata... ma chi dicu, u sai già.  
+- Grazzi. A pròssima vuata... ma chi dicu, u sai già.  
   _Thanks. Next time... what am I saying, you already know._
 
 ### fare:pulle-stz: board

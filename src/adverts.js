@@ -55,8 +55,8 @@ export const POSTERS = [
     const H = head(g), W = '#ffffff'; bg(g, '#c9271e');
     fit(g, 'U RUSSU È', H, [26, 48, 243, 100], W);
     fit(g, 'UN CUNSIGGHIU', H, [26, 108, 364, 153], W);
-    fit(g, 'Patente in tri iorna. Frenu facultativu.', SANS, [26, 171, 288, 185], W);
-    fit(g, 'AUTOSCUOLA U SEMAFORU', SANS, [288, 215, 489, 225], W, true);
+    fit(g, 'Patente in tri jorna. Frenu facultativu.', SANS, [26, 171, 288, 185], W);
+    fit(g, 'AUTOSCUOLA U SEMÀFORU', SANS, [288, 215, 489, 225], W, true);
     rrect(g, 431, 27, 50, 150, 6, '#141414');
     disc(g, 456, 52, 19.5, '#ff4b3a'); disc(g, 456, 96, 19.5, '#3b2b15'); disc(g, 456, 140, 19.5, '#143120');
   },
@@ -73,7 +73,7 @@ export const POSTERS = [
     const H = head(g), W = '#ffffff'; bg(g, '#0f426c');
     fit(g, 'UN EURU, CAPU?', H, [26, 64, 370, 114], W);
     fit(g, "Uora cu l’abbonamentu annuali", SANS, [26, 125, 388, 144], '#f8d22e');
-    fit(g, 'Ci talìu iu â machina. Cuasi sempri.', SANS, [25, 161, 276, 176], W);
+    fit(g, 'Ci talìu iu â màchina. Cuasi sempri.', SANS, [25, 161, 276, 176], W);
     fit(g, 'PARCHEGGI U CAPU S.P.A.', SANS, [298, 215, 488, 225], W, true);
   },
   // 4 arancina
@@ -103,8 +103,8 @@ export const POSTERS = [
   g => {
     const G = '#3dea82'; bg(g, '#0c1912');
     fit(g, '> TI FUTTIERU', MONO, [26, 60, 289, 85], G);
-    fit(g, 'U FRIGURIFERU?', MONO, [26, 96, 308, 122], G);
-    fit(g, 'Inchilu ri panelli. Chiddi un si', MONO, [26, 144, 390, 163], '#f6faf7');
+    fit(g, 'U FRIGURÌFERU?', MONO, [26, 96, 308, 122], G);
+    fit(g, 'Inchilu ri panelli. Chiḍḍi un si', MONO, [26, 144, 390, 163], '#f6faf7');
     fit(g, 'hàccanu.', MONO, [26, 166, 112, 182], '#f6faf7');
     fit(g, 'FRIGO ANTI-HACKER', SANS, [340, 216, 489, 224], '#52dc8f', true);
   },
@@ -113,7 +113,7 @@ export const POSTERS = [
     bg(g, '#191516');
     fit(g, 'Hotel Catacombe', SERIF, [61, 70, 447, 104], '#e8dfcc');
     fit(g, 'I clienti un si nni vannu cchiù.', SERIF_I, [104, 127, 401, 145], '#e6ddd0');
-    fit(g, 'Silenziu garantitu ra seculi. Colazioni un inclusa.', SANS, [76, 161, 431, 175], '#a39a8d');
+    fit(g, 'Silenziu garantitu ra sèculi. Colazioni un inclusa.', SANS, [76, 161, 431, 175], '#a39a8d');
   },
   // 9 Festa dei Morti
   g => {
@@ -127,15 +127,15 @@ export const POSTERS = [
   g => {
     const H = head(g), T = '#053c46'; bg(g, '#22b6c4');
     fit(g, 'OMBRELLONI', H, [27, 56, 291, 100], T);
-    fit(g, 'A MUNNIEDDU', H, [24, 109, 300, 153], T);
+    fit(g, 'A MUNNIEḌḌU', H, [24, 109, 300, 153], T);
     fit(g, 'Prenota uora pû 2031.', SANS, [27, 162, 269, 186], '#ffffff');
     fit(g, 'VIAGGI BALLARÒ', SANS, [364, 212, 489, 224], T, true);
   },
   // 11 meme: nobody, absolutely nobody
   g => {
     const H = head(g), K = '#0b0b0b'; bg(g, '#ffffff');
-    fit(g, 'NUDDU:', H, [26, 30, 106, 53], K);
-    fit(g, 'ASSOLUTAMENTI NUDDU:', H, [24, 64, 290, 87], K);
+    fit(g, 'NUḌḌU:', H, [26, 30, 106, 53], K);
+    fit(g, 'ASSOLUTAMENTI NUḌḌU:', H, [24, 64, 290, 87], K);
     fit(g, 'U PALERMITANU, 0,2 SICUNNI PRIMA', H, [26, 103, 471, 131], K);
     fit(g, 'RÛ VIEIDDI:', H, [26, 132, 164, 162], K);
     fit(g, 'PEEEEEEEEE', H, [26, 172, 202, 205], '#c6281f');
@@ -144,7 +144,7 @@ export const POSTERS = [
   g => {
     const H = head(g), K = '#2d2412', W = '#fdf8f2'; bg(g, '#ede6d0');
     g.fillStyle = '#a3331d'; g.fillRect(254, 0, DW - 254, DH);
-    fit(g, 'U miedicu:', SANS, [20, 21, 124, 37], K);
+    fit(g, 'U mièdicu:', SANS, [20, 21, 124, 37], K);
     fit(g, 'MANCIA', H, [20, 59, 125, 87], K);
     fit(g, 'LIGGERU', H, [20, 95, 128, 123], K);
     fit(g, 'Iu:', SANS, [273, 21, 296, 37], W);

@@ -92,12 +92,12 @@ try {
   await offer(A, 1); await until(() => cardText(B), 5000);
   await A.page.evaluate(() => window.__p2p.spend(1000));
   await press(B, 'Accetta');
-  ok('Anna is told she has no money', await has(A, /Sienza picciuli/), (await toasts(A)).join(' | '));
-  ok('Bob is told the drink did not come, and gets no drink', await has(B, /Anna un havi picciuli/) && (await drunk(B)).units <= u0 + 0.01, (await toasts(B)).join(' | '));
+  ok('Anna is told she has no money', await has(A, /Sienza pìcciuli/), (await toasts(A)).join(' | '));
+  ok('Bob is told the drink did not come, and gets no drink', await has(B, /Anna un havi pìcciuli/) && (await drunk(B)).units <= u0 + 0.01, (await toasts(B)).join(' | '));
 
   // 8. no money at all: refused on Anna's side before anything is sent
   await reset(A, B); await clear(A); await clear(B);
-  ok('with an empty wallet the offer is refused', (await offer(A, 1)) === false && await has(A, /Sienza picciuli/));
+  ok('with an empty wallet the offer is refused', (await offer(A, 1)) === false && await has(A, /Sienza pìcciuli/));
   ok('and Bob is not bothered', (await cardText(B)) === null);
 
   // 9. Bob is in the pause menu: busy
@@ -133,7 +133,7 @@ try {
   await reset(D, E); await clear(D); await offer(D, 0); await until(() => cardText(E), 5000); await press(E, 'Accetta');
   ok('the second one is the last free one', await has(D, /ultimu gratis/), (await toasts(D)).join(' | '));
   await reset(D, E); await clear(D);
-  ok('then she has to pay: refused with no money', (await offer(D, 1)) === false && await has(D, /Sienza picciuli/), (await toasts(D)).join(' | '));
+  ok('then she has to pay: refused with no money', (await offer(D, 1)) === false && await has(D, /Sienza pìcciuli/), (await toasts(D)).join(' | '));
   await D.page.reload({ waitUntil: 'domcontentloaded' }); await D.page.waitForFunction(() => window.__p2p && window.game && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
   ok('a reload does not bring a free round back', (await D.page.evaluate(() => window.__p2p.free())) === 0);
 

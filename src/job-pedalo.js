@@ -156,7 +156,7 @@ export default function setup(X) {
   let cx = 0, cz = 0; for (const b of buoyW) { cx += b[0] / buoyW.length; cz += b[1] / buoyW.length; }
   let leashR = 0; for (let i = 0; i < path.N; i++) leashR = Math.max(leashR, Math.hypot(path.x[i] - cx, path.z[i] - cz));
   leashR += 320;
-  const slot = { id: 'pedalo:mondello', kind: 'pedalo', sub: 'race', name: 'Pedalò ri Munnieddu', x: START[0], z: START[1], dx: NX, dz: NZ, w: 10, callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null, cool: 12,   // (Palermitan: the owner passed it on 22 Nov 2026)
+  const slot = { id: 'pedalo:mondello', kind: 'pedalo', sub: 'race', name: 'Pedalò ri Munnieḍḍu', x: START[0], z: START[1], dx: NX, dz: NZ, w: 10, callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null, cool: 12,   // (Palermitan: the owner passed it on 22 Nov 2026)
     leash: () => ({ a: [cx, cz], b: [cx, cz], r: leashR }) };
   slot.marker = X.addMarker(START[0], START[1], '#5ac8ff', 5);   // a pin on the minimap, like the landfill's
 
@@ -353,7 +353,7 @@ export default function setup(X) {
       if (ok && ds < 70) {
         const slow = Math.abs(car.vf) < 2.5 && ds < JOIN_R && X.calls.armed();
         stopT = slow ? stopT + dt : Math.max(0, stopT - dt * 2);
-        hud.set({ label: T('Pedalò', 'Pedalò'), title: T('Cuoisa ri pedalò a Munnieddu', 'Pedalò race at Mondello'), sub: T('Fiaimmati nnâ spiaggia pi curriri', 'Stop on the beach to join'), time: '', frac: stopT / 1.1, target: slot });
+        hud.set({ label: T('Pedalò', 'Pedalò'), title: T('Cuoisa ri pedalò a Munnieḍḍu', 'Pedalò race at Mondello'), sub: T('Fiaimmati nnâ spiaggia pi cùrriri', 'Stop on the beach to join'), time: '', frac: stopT / 1.1, target: slot });
         if (stopT >= 1.1) { stopT = 0; X.knock(slot); }
       } else if (!R) stopT = 0;
     }

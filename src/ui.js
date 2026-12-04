@@ -36,11 +36,11 @@ const S = {
   drive: ['Guida', 'Drive'],
   welTitle: ['Benvenutu m’Paliaimmu · cu guida?', 'Welcome to Palermo · who drives?'], welWho: ['Chi guida?', 'Who is driving?'], welNetOn: ['Guidi con gli altri giocatori in città.', 'You drive with the other players in town.'],
   welNetOff: ['Guidi da solo: nessuno ti vede.', 'You drive alone: nobody sees you.'], welCash: ['Portafoglio', 'Wallet'], welRide: ['Il tuo mezzo', 'Your ride'],
-  welCustom: ['Vernici, cerchi, neon, adesivi', 'Paint, rims, neon, stickers'], welDriver: ['Capiddi, occhiali, vestiti', 'Hair, glasses, clothes'], welDriverT: ['Il tuo autista', 'Your driver'], welEdit: ['Personalizza', 'Customise'],
-  welCops: ['Accura ca ci su sbirri: si fai danni t’assicutanu, e si ti fiaimmi cu iddi vicinu paghi a multa.', 'Mind the cops: cause damage and they chase you, stop with them close and you pay a fine.'],
+  welCustom: ['Vernici, cerchi, neon, adesivi', 'Paint, rims, neon, stickers'], welDriver: ['Capiḍḍi, occhiali, vestiti', 'Hair, glasses, clothes'], welDriverT: ['Il tuo autista', 'Your driver'], welEdit: ['Personalizza', 'Customise'],
+  welCops: ['Accura ca ci su sbirri: si fai danni t’assicutanu, e si ti fiaimmi cu iḍḍi vicinu paghi a multa.', 'Mind the cops: cause damage and they chase you, stop with them close and you pay a fine.'],
   welRadio: ['Radio', 'Radio'],
   welTips: ['Cunsigghi', 'Tips'],   // the small header over the two warnings; the loading screen's own tips are labelled Cunsigghiu / Tip (src/loading-tips.js)
-  welFermo: ['Ogni quaittiari talìa: si fai truappu buiddiellu ti fannu u fiermu e ti futtinu i picciuli. Quannu parti a barra, sutta u nomu, in avutu a destra, niesci ru quaittiari prima ca finisci.', 'Every quarter is watching: cause too much chaos and you get stopped and robbed. When a bar starts under its name, top right, leave the quarter before it runs out.'], welGo: ['Parti', 'Drive'], welNeedName: ['Scrivi un nome per guidare online, o scegli Offline.', 'Type a name to drive online, or pick Offline.'], welEarn: ['Guadagni euro con le missioni in città, e ti sblocchi mezzi, vernici e pezzi.', 'Earn euros from missions around town to unlock rides, paint and parts.'],
+  welFermo: ['Ogni quaittiari talìa: si fai truappu buiddiellu ti fannu u fiermu e ti futtinu i pìcciuli. Quannu parti a barra, sutta u nomu, in avutu a destra, niesci ru quaittiari prima ca finisci.', 'Every quarter is watching: cause too much chaos and you get stopped and robbed. When a bar starts under its name, top right, leave the quarter before it runs out.'], welGo: ['Parti', 'Drive'], welNeedName: ['Scrivi un nome per guidare online, o scegli Offline.', 'Type a name to drive online, or pick Offline.'], welEarn: ['Guadagni euro con le missioni in città, e ti sblocchi mezzi, vernici e pezzi.', 'Earn euros from missions around town to unlock rides, paint and parts.'],
   options: ['Opzioni', 'Options'],
   credits: ['Crediti', 'Credits'],
   hubDriver: ['Autista', 'Driver'],
@@ -56,7 +56,7 @@ const S = {
   colSuca: ['Graffiti SUCA e 800A', 'SUCA and 800A tags'], colTapes: ['Cassette', 'Tapes'], tapeLbl: ['Cassetta', 'Tape'], tapePlay: ['Ascolta', 'Play'], colSecrets: ['Segreti', 'Secrets'], colFood: ['Cibo ritrovato', 'Food found'], colRaces: ['Corse vinte', 'Races won'], colFares: ['Clienti portati', 'Fares driven'],
   colNone: ['Ancora niente', 'Nothing yet'],
   missions: ['Missioni', 'Missions'], mDone: ['completate', 'completed'], mGo: ['Amunì', 'Go'],
-  mKick: ['Missione', 'Mission'], mStart: ['Comincia missione', 'Start mission'], mNotNow: ['No mi siddia', 'Not now'],   // the card that asks whether to start (the owner's words)
+  mKick: ['Missione', 'Mission'], mStart: ['Comincia missione', 'Start mission'], mNotNow: ['No mi siḍḍia', 'Not now'],   // the card that asks whether to start (the owner's words)
   mFare: ['Clienti', 'Fares'], mUrgent: ['Corse urgenti', 'Urgent runs'], mFood: ['Cibo', 'Food'], mRace: ['Gare', 'Races'], mPub: ['Pub', 'Pubs'], mMalu: ['Maluchiffari', 'Shady Business'],   // the group of the rave, the happy leaves and the horns (the English title is a draft for the owner)
   mDoneRow: ['Fatta', 'Done'], mTodo: ['Da fare', 'To do'], mTried: ['Provata', 'Tried'], mBest: ['Migliore', 'Best'], mRunning: ['In corso', 'Running'],
   mNight: ['Di notte', 'At night'], mDay: ['Di giorno', 'By day'], mAny: ['Sempre', 'Any time'], mLeafNote: ['Ti chiama un amico al rave', 'A friend calls you at the rave'],
@@ -88,7 +88,7 @@ const S = {
   ctlDrink: ['Bevi (alla porta di un pub o al rave, dopo il tramonto)', 'Drink (at a pub door or the rave, after dark)'],
   ctlFly: ['Vola / F futti a lignati', 'Fly / F throw hands'],
   ctlSwap: ['Cambia mezzo', 'Swap vehicle'], ctlCam: ['Cambia visuale / centra la camera a piedi', 'Change view / centre camera on foot'], ctlReset: ['Torna in strada', 'Back on the road'],
-  ctlExitCar: ['Scinni dalla macchina e cammina', 'Get out and walk'], ctlEnterCar: ['Acchiana nella tua macchina', 'Get into your car'], ctlStealCar: ['Futti a machina vicina', 'Steal a nearby car'], ctlWalk: ['Scinni / acchiana (pulsante sullo schermo)', 'Get out / get in (on-screen button)'],
+  ctlExitCar: ['Scinni dalla macchina e cammina', 'Get out and walk'], ctlEnterCar: ['Acchiana nella tua macchina', 'Get into your car'], ctlStealCar: ['Futti a màchina vicina', 'Steal a nearby car'], ctlWalk: ['Scinni / acchiana (pulsante sullo schermo)', 'Get out / get in (on-screen button)'],
   ctlPadWalk: ['Muoviti a piedi con la levetta', 'Move on foot with the stick'], ctlPadRun: ['Corri a piedi', 'Run on foot'], ctlPadPunch: ['Futti a lignati a piedi', 'Throw hands on foot'],
   ctlFootLook: ['Guarda attorno a piedi', 'Look around on foot'],
   ctlPadEnter: ['Acchiana nel mezzo lasciato', 'Get back into your vehicle'],
@@ -104,7 +104,7 @@ const S = {
   ctlTapMap: ['Tocca la minimappa: mappa grande, cambia posto', 'Tap the minimap: big map, change place'], ctlTapMenu: ['Menu: camera, in strada, schermo intero', 'Menu: camera, back on the road, full screen'],
   ctlTapTalk: ['Parla con i giocatori vicini (online)', 'Talk to nearby players (online)'], ctlTapDrink: ['Bevi: il tasto compare ai pub e al rave', 'Drink: the button shows up at pubs and at the rave'],
   timeStart: ['Ora di partenza', 'Start time'], tMorning: ['Mattina', 'Morning'], tAfternoon: ['Pomeriggio', 'Afternoon'], tSunset: ['Tramonto', 'Sunset'], tNight: ['Notte', 'Night'],
-  igMe: ['Creatore del gioco', 'Game creator'], igStudio: ['Lo studio, giochi PS1', 'The studio, PS1 games'], igHead: ['Palermitani, la radio è vostra', 'Palermo musicians, the radio is yours'], igMusic: ['Sei di Palermo e vuoi la tua musica aggiunta alla radiu ri stu iocu? Mandami un messaggiu su IG ca nn’uigganizzamu', 'From Palermo and want your music on this game\'s radio? Message me on IG and we\'ll sort it out'],
+  igMe: ['Creatore del gioco', 'Game creator'], igStudio: ['Lo studio, giochi PS1', 'The studio, PS1 games'], igHead: ['Palermitani, la radio è vostra', 'Palermo musicians, the radio is yours'], igMusic: ['Sei di Palermo e vuoi la tua mùsica aggiunta alla radiu ri stu jocu? Màndami un messaggiu su IG ca nn’uigganizzamu', 'From Palermo and want your music on this game\'s radio? Message me on IG and we\'ll sort it out'],
   balloons: ['Fumetti', 'Speech balloons'], bS: ['Piccoli', 'Small'], bM: ['Medi', 'Medium'], bL: ['Grandi', 'Large'], balloonAlpha: ['Trasparenza fumetti', 'Balloon transparency'],
   coords: ['Debug', 'Debug'], cOff: ['Spente', 'Off'], cOn: ['Accese', 'On'],
   timeNow: ['Ora', 'Time'], timeSpeed: ['Scorrere del tempo', 'Time flow'], tOff: ['Fermo', 'Frozen'], tSlow: ['Lento', 'Slow'], tNormal: ['Normale', 'Normal'], tFast: ['Veloce', 'Fast'],
@@ -122,6 +122,7 @@ const S = {
   credAssets: ['Modelli e suoni', 'Models and sound'],
   credFonts: ['Caratteri', 'Fonts'],
   credWith: ['Con il contributo di', 'With contributions by'],
+  credLang: ['Supporto linguistico', 'Language support'],   // the Sicilian spelling follows their orthography (assets/ORTOGRAFIA.md)
   credPale: ['Grazie a {h} per l’idea di PaleMMO', 'Thanks to {h} for the PaleMMO idea'],   // the splash over the logo (PaleMMO!) is his line, from a comment of 3 Dec
   credThanks: ['Grazie per aver guidato', 'Thanks for driving'],
   credStreet: ['Palermo, centro storico (clacson incluso)', 'Palermo\'s historic centre (horn included)'],
@@ -254,7 +255,7 @@ function readSaved() {
 // credits.md -> html (assets/CREDITS.md is written by the driving agent and read at runtime)
 // ---------------------------------------------------------------------------------------------
 // the line under the author's name; also the first line of assets/CREDITS.md and README.md, which the roll skips
-const MOTTO = 'Stu iocu è gratis e open source, si u pagaisti ti futtiaru i picciuli';
+const MOTTO = 'Stu jocu è gratis e open source, si u pagaisti ti futtiaru i pìcciuli';
 // one pass over the raw text: the few markdown pieces we use become elements, every other character goes through esc()
 // (code, **bold**, <https://autolink>, [label](url), a bare URL, a backslash escape, an &amp; style entity); only http(s) addresses ever become links
 const MD_INLINE = /`([^`]*)`|\*\*(.+?)\*\*|<(https?:[^\s<>]+)>|\[([^\]]+)\]\(((?:[^\s()]|\([^\s()]*\))*)\)|(https?:\/\/[^\s<>"]+)|\\([\\`*_\[\]()|<>#])|&(amp|lt|gt|quot|apos|#39);/g;
@@ -1391,6 +1392,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
       <div class="pd-logo">${logoSVG('c')}</div>
       <h3>${T('credCreated')}</h3><div class="pd-big">Emanuele Bonura</div><p class="pd-motto">${esc(MOTTO)}</p>
       <h3>${T('credWith')}</h3><div class="pd-big">Marco Costanza</div>
+      <h3>${T('credLang')}</h3><div class="pd-big"><a href="https://cademiasiciliana.org" target="_blank" rel="noopener noreferrer">Cademia Siciliana</a></div>
       <h3>${T('credData')}</h3>
       <p><b>Map data © OpenStreetMap contributors</b>ODbL · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">openstreetmap.org/copyright</a></p>
       <p><b>Lidar DTM/DSM</b>© Ministero dell'Ambiente e della Sicurezza Energetica, Geoportale Nazionale (CC BY 4.0)</p>

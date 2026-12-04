@@ -500,11 +500,11 @@ export function createOnline(env) {
   function offer(kind) {
     const now = performance.now(); if (kind !== 0 && kind !== 1) return false;
     if (!(game.state === 'play')) return false;
-    if (myOffer || now - lastOfferAt < OFFER_GAP_MS) { toast(tr('Aspetta ’na picca', 'Wait a moment'), myOffer ? tr(`Aspettu a ${nameOf(myOffer.to)}`, `Waiting for ${nameOf(myOffer.to)}`) : '', true); return false; }
+    if (myOffer || now - lastOfferAt < OFFER_GAP_MS) { toast(tr('Aspetta na picca', 'Wait a moment'), myOffer ? tr(`Aspettu a ${nameOf(myOffer.to)}`, `Waiting for ${nameOf(myOffer.to)}`) : '', true); return false; }
     let best = null, bd = OFFER_R;
     for (const [id, rem] of rm.remotes) { const p = others.get(id); if (!p || !p.shown || !rem.snaps.length) continue; const d = Math.hypot(p.x - car.x, p.z - car.z); if (d < bd) { bd = d; best = id; } }
     if (!best) { toast(tr('Nessuno vicino', 'Nobody close enough'), '', true); return false; }
-    if (freeLeft() <= 0 && garage.cash < DRINK_PRICE) { toast(tr('Sienza picciuli!', 'Not enough money'), `${DRINK_PRICE} €`, true); return false; }
+    if (freeLeft() <= 0 && garage.cash < DRINK_PRICE) { toast(tr('Sienza pìcciuli!', 'Not enough money'), `${DRINK_PRICE} €`, true); return false; }
     const id = (offerSeq = (offerSeq + 1) & 255);
     if (!sendOffer(best, new Uint8Array([4, kind, id]))) { toast(tr(`${nameOf(best)} un c’è cchiù`, `${nameOf(best)} is gone`), '', true); return false; }
     dispatchEvent(new Event('pd-offered'));
@@ -559,7 +559,7 @@ export function createOnline(env) {
       const o = myOffer, name = nameOf(id); myOffer = null; note(null);
       if (!here(id) || dist(id) > FAR_R) { reply(id, o.id, R_WALKED); toast(tr(`${name} è truappu luntanu`, `${name} is too far`), '', true); return; }
       const free = useFree();
-      if (!free && !(garage.cash >= DRINK_PRICE && garage.debit(DRINK_PRICE) >= DRINK_PRICE)) { reply(id, o.id, R_BROKE); toast(tr('Sienza picciuli!', 'Not enough money'), `${DRINK_PRICE} €`, true); return; }
+      if (!free && !(garage.cash >= DRINK_PRICE && garage.debit(DRINK_PRICE) >= DRINK_PRICE)) { reply(id, o.id, R_BROKE); toast(tr('Sienza pìcciuli!', 'Not enough money'), `${DRINK_PRICE} €`, true); return; }
       sendOffer(id, new Uint8Array([6, o.kind, o.id]));
       const rem = rm.remotes.get(id); if (rem && TOAST_IDX >= 0) rm.say(rem, PHRASES[TOAST_IDX], now);
       const left = freeLeft();   // the line says it was free, and how many rounds are still free, so the first paid one is no surprise
@@ -584,7 +584,7 @@ export function createOnline(env) {
       } else {   // to the receiver, after their yes
         if (!incoming || incoming.from !== id || incoming.id !== b[2] || !incoming.accepted) { stats.rxDropped++; return; }
         const o = incoming; incoming = null;
-        toast(code === R_BROKE ? tr(`${o.name} un havi picciuli`, `${o.name} can’t pay for it`) : tr('Si’ truappu luntanu', 'You are too far away'), '', true);
+        toast(code === R_BROKE ? tr(`${o.name} un havi pìcciuli`, `${o.name} can’t pay for it`) : tr('Si’ truappu luntanu', 'You are too far away'), '', true);
       }
     }
   }

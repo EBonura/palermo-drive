@@ -42,20 +42,20 @@ const MAYOR = ['Viva Palermo e Santa Rosalia!', 'Long live Palermo and Santa Ros
 const ANSWER = ['Viva!', 'Hooray!'];
 const MIRACLE_R = 14, MIRACLE_S = 60, MIRACLE_COOL = 300;   // the Santuzza's miracle: the lapa within MIRACLE_R m of the carro gets MIRACLE_S seconds of free nitro (car.nosFreeT in src/vehicle.js), then MIRACLE_COOL seconds before the next (a design choice, to tune by playing)
 const L = {
-  miracle: ['A santuzza ti fici u miraculu!', 'Nitro infinito pi nu minutu', 'Infinite nitro for one minute'],   // the title is the owner's own words (23 Nov 2026); the subtitle is a draft
+  miracle: ['A santuzza ti fici u miràculu!', 'Nitro infinito pi nu minutu', 'Infinite nitro for one minute'],   // the title is the owner's own words (23 Nov 2026); the subtitle is a draft
   call: [   // what the sick person shouts, and the card says (Palermitan: the owner passed these on 22 Nov 2026)
-    ['Aiutu! Mmiazzu â fudda c’è un cristianu ca si sienti mali, puaittatilu ô spitali!', 'Help! A man feels sick in the crowd, take him to the hospital!'],
+    ['Ajutu! Mmiazzu â fuḍḍa c’è un cristianu ca si sienti mali, puaittàtilu ô spitali!', 'Help! A man feels sick in the crowd, take him to the hospital!'],
     ['Curri! Na signura sta mali cu stu cavuru, ô spitali!', 'Quick! A lady is ill in this heat, to the hospital!'],
-    ['A un picciottu ci vinni un sintomu, puaittatilu ô spitali, curri!', 'A boy has fainted, take him to the hospital, quick!'],
+    ['A un picciottu ci vinni un sìntomu, puaittàtilu ô spitali, curri!', 'A boy has fainted, take him to the hospital, quick!'],
   ],
-  who: ['Un sintomu ô Fistinu', 'Taken ill at the Festino'],
-  label: ['Un sintomu ô Fistinu', 'Taken ill at the Festino'],
+  who: ['Un sìntomu ô Fistinu', 'Taken ill at the Festino'],
+  label: ['Un sìntomu ô Fistinu', 'Taken ill at the Festino'],
   start: ['Curri, ô spitali!', 'Quick, to the hospital!'],
-  board: ['Aiutatilu a acchianari!', 'Help them in!'],
+  board: ['Ajutàtilu a acchianari!', 'Help them in!'],
   sick: [['Mi firria a testa...', 'My head is spinning...'], ['Chi cavuru, un puazzu ciatari...', 'So hot, I cannot breathe...'], ['Ahi, chi duluri...', 'Ow, it hurts...']],
   kin: [['Teni ruru, ci siemu quasi!', 'Hold on, nearly there!'], ['Cchiù lestu, pi favuri!', 'Faster, please!'], ['Ciata araciu, ciata.', 'Breathe slowly, breathe.']],
   arrive: ['Grazzi! A Santuzza ti binirici!', 'Thank you! May Santa Rosalia bless you!'],
-  late: ['Ma unni stai iennu?! Stamu muriennu!', 'Where are you going?! We are dying!'],
+  late: ['Ma unni stai jennu?! Stamu muriennu!', 'Where are you going?! We are dying!'],
   toast: ['U Fistinu râ Santuzza', 'Festino of Santa Rosalia'],
   toastSub: ['U carru camina pû Cassaru tutta a nuttata', 'The float walks the Cassaro all night'],
   fare: ['Cuoisa', 'Fare'], tipQ: ['Mancia lesta', 'Speed tip'], total: ['Tutali', 'Total'],   // the owner's words of src/event-fares.js

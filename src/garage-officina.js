@@ -148,7 +148,7 @@ function decorAtlas() {
     { const [x, y, sw, sh] = ATLAS.sign; g.save(); g.translate(x, y);
       g.fillStyle = '#d6c9ac'; g.fillRect(0, 0, sw, sh);
       g.strokeStyle = '#8a2a22'; g.lineWidth = 5; g.strokeRect(8, 8, sw - 16, sh - 16); g.lineWidth = 2; g.strokeRect(16, 16, sw - 32, sh - 32);
-      g.fillStyle = '#8a2a22'; g.textAlign = 'center'; g.font = `900 58px ${FONT}`; g.fillText('OFFICINA RU ZIU TURIDDU', sw / 2, 72, sw - 48);   // the last argument squeezes the text to fit inside the border
+      g.fillStyle = '#8a2a22'; g.textAlign = 'center'; g.font = `900 58px ${FONT}`; g.fillText('OFFICINA RU ZIU TURIḌḌU', sw / 2, 72, sw - 48);   // the last argument squeezes the text to fit inside the border
       g.font = `700 26px ${FONT}`; g.fillText('GOMME  ·  FRENI  ·  FRIZIONI  ·  SI RIPARA TUTTO', sw / 2, 104, sw - 48);
       for (let i = 0; i < 18; i++) { g.fillStyle = `rgba(214,201,172,${0.5 + R() * 0.4})`; g.beginPath(); g.ellipse(R() * sw, 18 + R() * (sh - 36), 3 + R() * 8, 2 + R() * 4, R() * 3, 0, TAU); g.fill(); }   // paint flaking off
       g.restore(); }

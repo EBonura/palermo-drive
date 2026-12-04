@@ -69,7 +69,7 @@ export default function setup(X) {
     job = { x: p.x, z: p.z, d: p.d, pay, secs, area };
     slot.x = car.x; slot.z = car.z;
     return { slot, instant: true, ped: 'nightboy', col: '#7d8cff', tag: T('Mutu e araciu', 'Quiet job'), pay, who: 'Gaetano',
-      line: T('Puaitta sta busta rintra ô quaittiari. Araciu araciu, sienza fari scrusciu: un s’avi a arruspigghiari nuddu.', 'Take this envelope into the quarter. Slowly, no noise: nobody must wake up.'),
+      line: T('Puaitta sta busta rintra ô quaittiari. Araciu araciu, sienza fari scrusciu: un s’avi a arruspigghiari nuḍḍu.', 'Take this envelope into the quarter. Slowly, no noise: nobody must wake up.'),
       note: T('araciu araciu', 'nice and slow'),
       where: area || T('quaittiari', 'quarter'),
       drop: () => { job = null; } };

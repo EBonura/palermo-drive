@@ -151,7 +151,7 @@ export function createHornsEvents(X, opts = {}) {
       if (!e.gave && e.t > 0.3) { e.gave = true; if (e.cit >= 0) { say(pick(HL.bip), headOf(e.cit), 0); beep(); say(pick(HL.give), headOf(e.cit), 1.6); say(pick(HL.notme), headOf(e.cit), 3.2); } }
       if (!e.laughed && e.t > 2.2) { e.laughed = true; if (e.passer >= 0) { pedestrians.setBounce?.(e.passer, true); say(pick(HL.passers), headOf(e.passer), 0.2); } laugh(5, 0.1); }
       X.aim(0, 0, false);
-      hud.set({ label: T('U Sinnacu a primavera', 'The Mayor in Spring'), title: T('Mittiti i cuainna', 'Put on the horns'), sub: '', time: '', frac: null, target: null });
+      hud.set({ label: T('U Sìnnacu a primavera', 'The Mayor in Spring'), title: T('Mìttiti i cuainna', 'Put on the horns'), sub: '', time: '', frac: null, target: null });
       if (e.t > GIVE_T) begin();
       return;
     }
@@ -162,7 +162,7 @@ export function createHornsEvents(X, opts = {}) {
       if (s < -2 && near < 80) e.armed = true;   // the lapa is on the Maqueda side, in front of the arch (the street turns off Via Maqueda only a few metres before it)
       if (e.prevS !== null && Math.abs(lat) < GATE_HALF) {
         if (e.prevS < 0 && s >= 0 && e.armed && (car.vx * g.ux + car.vz * g.uz) > 0.3) { crossed(); return; }
-        if (e.prevS >= 0 && s < 0 && e.wrongT <= 0) { e.wrongT = 6; hud.toast(T('Ri ddà un vali!', 'Not from that side!'), T('Trasi ri via Maqueda', 'Come in from Via Maqueda')); }
+        if (e.prevS >= 0 && s < 0 && e.wrongT <= 0) { e.wrongT = 6; hud.toast(T('Ri ḍḍà un vali!', 'Not from that side!'), T('Trasi ri via Maqueda', 'Come in from Via Maqueda')); }
       }
       e.wrongT -= dt; e.prevS = s;
       // the street has seen the horns: people along the way shout the line
@@ -173,7 +173,7 @@ export function createHornsEvents(X, opts = {}) {
       }
       if (e.left <= 0) { finish(false, 'late'); return; }
       X.aim(g.x, g.z, true);
-      hud.set({ label: T('U Sinnacu a primavera', 'The Mayor in Spring'), title: T('Arcu ri Cutò', 'Arco di Cutò'), sub: dist(g.x, g.z), time: mmss(Math.max(0, e.left)), low: e.left < 40, frac: e.left / e.limit, target: g });
+      hud.set({ label: T('U Sìnnacu a primavera', 'The Mayor in Spring'), title: T('Arcu ri Cutò', 'Arco di Cutò'), sub: dist(g.x, g.z), time: mmss(Math.max(0, e.left)), low: e.left < 40, frac: e.left / e.limit, target: g });
       return;
     }
     if (e.phase === 'pass') {
@@ -217,7 +217,7 @@ export function createHornsEvents(X, opts = {}) {
     e.pay = total; e.thanks = 5; X.addFare(total, 'food');
     dispatchEvent(new CustomEvent('pd-horns', { detail: { kind: e.kind } }));   // the secret of src/achievements.js
     const what = e.kind === 'good' ? T('Pulitu, cû cuainna!', 'Clean, with the horns!') : e.kind === 'careful' ? T('Truappu araciu', 'Far too slow') : T('Truappu prestu: cuainna rutti', 'Far too fast: broken horns');
-    hud.result(`<h3>${T('U Sinnacu a primavera', 'The Mayor in Spring')}</h3>
+    hud.result(`<h3>${T('U Sìnnacu a primavera', 'The Mayor in Spring')}</h3>
       <div class="row"><span>${what}</span><span></span></div>
       <div class="row"><span>${T('Paga', 'Pay')}</span><span>${eur(base)}</span></div>
       ${bonus ? `<div class="row"><span>${T('Priestu!', 'In good time!')}</span><span>+ ${eur(bonus)}</span></div>` : ''}

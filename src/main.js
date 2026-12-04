@@ -463,7 +463,7 @@ function setOnFoot(on) {
   if (on && (car.flying || car.wet > 0.05 || car.agl > 2)) return;
   if (on && Math.hypot(car.vx, car.vz) > 1) return;
   const exit = on ? safeExitPoint() : null;
-  if (on && !exit) { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: car.x, z: car.z, text: T('Un c\u2019è spazio pi scinniri!', 'No room to get out!') } })); return; }
+  if (on && !exit) { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: car.x, z: car.z, text: T('Un c\u2019è spazio pi scìnniri!', 'No room to get out!') } })); return; }
   onFoot = on;
   car.onFoot = on;
   car.vx = car.vz = car.vf = 0;

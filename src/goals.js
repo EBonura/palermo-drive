@@ -24,7 +24,7 @@ export const CATS = [
   { id: 'town', name: ['In giro', 'Out and about'], img: 'town' },
   { id: 'gar', name: ['Garage', 'Garage'], img: 'gar' },
   { id: 'radio', name: ['Radio', 'Radio'], img: 'radio' },
-  { id: 'net', name: ['Cumpagnia', 'Company'], img: 'net' },
+  { id: 'net', name: ['Cumpagnìa', 'Company'], img: 'net' },
   { id: 'sec', name: ['Segreti', 'Secrets'], img: '' },
 ];
 
@@ -49,7 +49,7 @@ export const GOALS = [
   g('work', 'quiet', 'Mutu e araciu', 'Quiet and slow', 'Di notte. Arriva con una telefonata.', 'At night. It comes as a phone call.', M, 1, done('quiet:1'), null),
   g('work', 'wanderer', 'Wanderer', 'Wanderer', ...phone, S, 1, done('wanderer:garraffello'), null),
   g('work', 'uni', 'Cinque lavori all’università', 'Five campus jobs', 'Chiamate da Viale delle Scienze.', 'Calls from Viale delle Scienze.', M, 5, c => c.ev.done?.['uni:1']?.n || 0, { at: [[38.1046, 13.3475]] }),
-  g('work', 'money', 'Picciuli veri', 'Real money', 'Guadagna 500 € lavorando.', 'Earn €500 on the job.', L, 500, c => Math.floor(c.n.money || 0), kind('fare')),
+  g('work', 'money', 'Pìcciuli veri', 'Real money', 'Guadagna 500 € lavorando.', 'Earn €500 on the job.', L, 500, c => Math.floor(c.n.money || 0), kind('fare')),
 
   g('malu', 'rave', 'Le casse al rave', 'Speakers to the rave', 'Di notte, dall’ex Karcere.', 'At night, from the ex Karcere.', M, 1, done('rave:karcere'), kind('rave')),
   g('malu', 'horns', 'I cuainna', 'The horns', 'Sotto l’Arco di Cutò.', 'Under the Cutò arch.', S, 1, done('horns:cuto'), kind('horns')),
@@ -79,7 +79,7 @@ export const GOALS = [
   g('town', 'pray', 'Santuzza mia', 'A prayer', 'Fermati a pregare la Santuzza.', 'Stop and pray to the Santuzza.', S, 1, count('pray'), { at: [[SANTUZZA.lat, SANTUZZA.lon], [CARRO.lat, CARRO.lon]] }),
   g('town', 'escape', 'Seminati', 'Lost them', 'Fatti inseguire e scappa.', 'Get chased and get away.', S, 1, count('escape'), null),
   g('town', 'quartieri', 'Tutti i quartieri', 'Every quarter', 'Passa da ogni quartiere.', 'Drive through every quarter.', L, c => c.quartieri.length, setSize('q'), { quartiere: true }),
-  g('town', 'miracle', 'U miraculu', 'The miracle', 'Vicino al carro del Festino.', 'Next to the Festino float.', M, 1, count('miracle'), null),
+  g('town', 'miracle', 'U miràculu', 'The miracle', 'Vicino al carro del Festino.', 'Next to the Festino float.', M, 1, count('miracle'), null),
 
   g('gar', 'vehicles', 'Tutti i mezzi', 'Every ride', 'Accatta tutti i mezzi.', 'Own every vehicle.', L, VEHICLES.length, () => VEHICLES.filter(v => garage.ownsVehicle(v.id)).length, { garage: true }),
   g('gar', 'parts', 'Tutti i pezzi di ricambio', 'Every part', 'Accatta tutti i pezzi.', 'Own every part.', L, PARTS.reduce((s, p) => s + p.opts.length, 0), () => PARTS.reduce((s, p) => s + p.opts.filter(o => garage.ownsPart(p.id, o.id)).length, 0), { garage: true }),
@@ -90,7 +90,7 @@ export const GOALS = [
   g('radio', 'lamiera', 'Radio Lamiera', 'Radio Lamiera', 'Ascoltala per un minuto.', 'Listen for a minute.', S, 60, count('r:lamiera'), null),
   g('radio', 'palifornia', 'Radio Palifornia', 'Radio Palifornia', 'Ascoltala per un minuto.', 'Listen for a minute.', S, 60, count('r:palifornia'), null),
 
-  g('net', 'online', 'Cumpagnia', 'Company', 'Gioca online.', 'Play online.', S, 1, count('online'), null),
+  g('net', 'online', 'Cumpagnìa', 'Company', 'Gioca online.', 'Play online.', S, 1, count('online'), null),
   g('net', 'say', 'Abbannìa', 'Shout', 'Di’ una frase a chi è vicino.', 'Say a phrase to someone nearby.', S, 1, count('say'), null),
   g('net', 'offer', 'Offro io', 'My round', 'Offri da bere a un giocatore.', 'Offer a player a drink.', S, 1, count('offer'), null),
   g('net', 'follow', 'Appresso', 'Tagging along', 'Segui un giocatore.', 'Follow a player.', S, 1, count('follow'), null),
