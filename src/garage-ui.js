@@ -199,6 +199,35 @@ const CSS = `
 .gx-have { flex: 2 1 0; display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 6); padding: 0 calc(var(--u) * 16); border-radius: calc(var(--u) * 4); background: #3a2330; box-shadow: inset 0 0 0 1px var(--p); font-weight: 700; font-size: calc(var(--u) * 15); }
 .gx-have b { font: 400 calc(var(--u) * 24)/1 var(--pd-race); }
 .gx-card.gx-change { flex: 1 1 0; justify-content: center; align-items: center; font: 400 calc(var(--u) * 24)/1 var(--pd-race); }
+/* the vehicle's side of the Garage: the sections stand in a column on the left, a short drawer of choices lies under the vehicle, every section laid out as a line or a tree */
+.gx-root.side { --colw: calc(var(--pad-l) + var(--u) * 124); --bh: calc(var(--u) * 128 + var(--pad-b)); }
+#pd-ui .pd-screen .gx-root.side .gx-top { right: auto; bottom: 0; width: var(--colw); height: auto; flex-direction: column; box-sizing: border-box; padding: var(--pad-t) 0 var(--pad-b) var(--pad-l); border-right: 1px solid var(--ln); }
+.gx-root.side .gx-title { display: none; }
+#pd-ui .pd-hubbed .gx-root.side .gx-top [data-gx=back] { display: none; }
+#pd-ui .gx-root.side .gx-top [data-gx=back] { width: 100%; min-height: calc(var(--u) * 34); }
+#pd-ui .pd-screen .gx-root.side .gx-tabs { flex: 0 0 auto; flex-direction: column; gap: calc(var(--u) * 3); padding: calc(var(--u) * 8) calc(var(--u) * 8); }
+#pd-ui .pd-screen .gx-root.side .gx-tabs button { flex-direction: row; justify-content: space-between; min-height: calc(var(--u) * 42); padding: 0 calc(var(--u) * 10); border: 0; border-radius: calc(var(--u) * 5); font-size: calc(var(--u) * 16); }
+#pd-ui .pd-screen .gx-root.side .gx-tabs button[aria-pressed=true] { background: #3b2431; box-shadow: inset 3px 0 0 var(--p); }
+#pd-ui .pd-screen .gx-root.side .gx-cash { margin: auto 0 calc(var(--u) * 10); align-self: center; }
+.gx-root.side .gx-band { left: var(--colw); height: var(--bh); }
+#pd-ui .pd-screen .gx-root.side .gx-view { left: var(--colw); bottom: var(--bh); }
+#pd-ui .pd-screen.pd-hubbed .gx-root.side .gx-view { top: var(--hubh); }
+.gx-root.side .gx-rail { left: calc(var(--u) * 12); right: var(--pad-r); top: calc(var(--u) * 6); bottom: auto; width: auto; height: calc(var(--u) * 30); flex-direction: row; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; }
+.gx-root.side .gx-rail button { min-height: 0; height: calc(var(--u) * 30); white-space: nowrap; font-size: calc(var(--u) * 14); }
+.gx-root.side .gx-body { left: calc(var(--u) * 12); right: var(--pad-r); top: calc(var(--u) * 42); bottom: var(--pad-b); gap: calc(var(--u) * 2); overflow: auto; touch-action: pan-x pan-y; scrollbar-width: none; }
+.gx-root.side .gx-grid { display: flex; align-items: center; gap: 0; width: max-content; padding: calc(var(--u) * 3) calc(var(--u) * 2); }
+.gx-root.side .gx-grid .gx-card { flex: 0 0 auto; width: calc(var(--u) * 124); height: calc(var(--u) * 70); }
+.gx-link { flex: 0 0 auto; width: calc(var(--u) * 18); height: 2px; background: rgba(255,249,246,.3); }
+.gx-link.on { background: var(--p); }
+.gx-root.side .gx-sec { flex-direction: row; align-items: center; gap: calc(var(--u) * 8); }
+.gx-root.side .gx-sh { flex: 0 0 calc(var(--u) * 84); line-height: 1.1; }
+.gx-root.side .gx-sn small { display: block; margin: 0; }
+.gx-root.side .gx-chips { flex-wrap: nowrap; gap: calc(var(--u) * 6); }
+.gx-root.side .gx-chip { flex: 0 0 auto; width: calc(var(--u) * 24); height: calc(var(--u) * 24); }
+.gx-root.side .gx-tree { left: calc(var(--u) * 6); width: calc(var(--u) * 714); height: calc(var(--u) * 128); }
+.gx-root.side .gx-node { height: calc(var(--u) * 38); }
+.gx-root.side .gx-node img { width: calc(var(--u) * 58); }
+.gx-root.side .gx-node small { font-size: calc(var(--u) * 11.5); }
 html.pd-in-garage .tc { visibility: hidden !important; }   /* the street HUD and the touch pads belong to the street */
 html.pd-in-garage-ui .pd-bar, html.pd-in-garage-ui .pd-fsbtn { visibility: hidden !important; }   /* the top bar is the whole top */
 `;
@@ -213,8 +242,8 @@ const FOCUS = {
 // the tabs along the top: the vehicles, then the parts in four groups ('paint' is the colour screen)
 const GROUPS = [['mezzi', 'gMezzi'], ['stile', 'gStile', ['rims', 'stance', 'chrome', 'exhaust', 'spoiler', 'neon', 'stickers']], ['sono', 'gSono', ['horn', 'sub']], ['roba', 'gRoba', ['roof', 'load', 'box', 'screen']], ['poteri', 'gPoteri', ['swim', 'fly', 'cafudda']]];
 const FOCUS_OF = { paint: 'paint', rims: 'wheels', stance: 'stance', chrome: 'trim', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', horn: 'horn', sub: 'extra', roof: 'extra', load: 'extra', box: 'extra', screen: 'extra', swim: 'upgrade', fly: 'upgrade', cafudda: 'upgrade' };
-// the tree: where each vehicle stands in the band (pixels of the 844 x 184 drawing) and which one it hangs from
-const TREE = { calessino: [20, 66], lapa50: [226, 7, 'calessino'], motorino: [226, 66, 'calessino'], tascia: [226, 125, 'calessino'], cassone: [430, 7, 'lapa50'], vespa: [430, 66, 'motorino'], scooterone: [634, 66, 'vespa'] };
+// the tree: where each vehicle stands in the band (pixels of the 714 x 128 drawing) and which one it hangs from
+const TREE = { calessino: [0, 44], lapa50: [176, 4, 'calessino'], motorino: [176, 44, 'calessino'], tascia: [176, 84, 'calessino'], cassone: [352, 4, 'lapa50'], vespa: [352, 44, 'motorino'], scooterone: [528, 44, 'vespa'] };
 // vehicles open in order along the tree: the one it hangs from must be yours first (what is already yours stays yours)
 const lockedBy = id => { const from = TREE[id][2]; return from && !garage.ownsVehicle(id) && !garage.ownsVehicle(from) ? from : null; };
 // the driver's sections, by tab: [id, name, kind, field]
@@ -237,7 +266,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
   const root = screen.querySelector('.gx-root'), card = screen.querySelector('.pd-garage');
   // the vehicle is framed in the middle of the screen, between the top bar and the band
-  scene.setPanel(() => { const t = root.querySelector('.gx-top'), d = root.querySelector('.gx-band'); return t && d ? { top: (t.offsetTop + t.offsetHeight) * vp.z, bottom: d.offsetHeight * vp.z } : 0; });
+  scene.setPanel(() => { const t = root.querySelector('.gx-top'), d = root.querySelector('.gx-band'); return t && d ? { top: (t.offsetTop + (root.classList.contains('side') ? 0 : t.offsetHeight)) * vp.z, bottom: d.offsetHeight * vp.z } : 0; });
   scene.setInput(screen, card);                          // drag to turn round the vehicle, pinch or wheel to zoom; not over the bar, the band or the buttons
   button.hidden = false;
   let wantDriver = false, fromMenu = false, wantOb = null, ob = null;   // ob: the first-run screens, while they run
@@ -341,12 +370,12 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   }
   function paintTree() {
     const wires = Object.entries(TREE).filter(([, t]) => t[2]).map(([id, [x, y, from]]) => {
-      const [px, py] = TREE[from], x1 = px + 164, y1 = py + 27, y2 = y + 27, m = (x1 + x) / 2;
+      const [px, py] = TREE[from], x1 = px + 164, y1 = py + 19, y2 = y + 19, m = (x1 + x) / 2;
       return `<path class="${garage.ownsVehicle(id) ? 'on' : ''}" d="M${x1} ${y1}H${m}V${y2}H${x}"/>`;
     }).sort((a, b) => a.includes('"on"') - b.includes('"on"')).join('');
     const at = n => `calc(var(--u) * ${n})`;
     elBand.dataset.key = 'tree';
-    elBand.innerHTML = `<div class="gx-tree"><svg viewBox="0 0 844 184" aria-hidden="true">${wires}</svg>${ORDER.map(id => {
+    elBand.innerHTML = `<div class="gx-tree"><svg viewBox="0 0 714 128" aria-hidden="true">${wires}</svg>${ORDER.map(id => {
       const v = vehicleById(id), [x, y] = TREE[id], tag = garage.ownsVehicle(id) ? (garage.type === id ? tr('inUse') : tr('mine')) : eur(v.price);
       return `<button class="gx-node${lockedBy(id) ? ' locked' : ''}" data-nav data-gx="base:${id}" aria-pressed="${sel === id}" style="left:${at(x)};top:${at(y)}" type="button"><img src="assets/ui/menu/v-${id}.jpg" alt=""><span>${esc(shortName(v))}<small>${esc(tag)}</small></span></button>`;
     }).join('')}</div>`;
@@ -469,7 +498,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     const opts = partOpts(pid, sel), P = partById(pid), eq = fitted(pid) || '', pend = pending && pending.part === pid ? pending.id : null;
     return `<div class="gx-grid"><button class="gx-card" data-nav data-gx="opt:${pid}:" aria-pressed="${eq === ''}" type="button"><span>${esc(pid === 'cafudda' ? 'Buaffa' : pid === 'sub' || pid === 'roof' || pid === 'load' || pid === 'box' || pid === 'screen' || pid === 'swim' || pid === 'fly' ? tr('none') : tr('stock'))}</span></button>${opts.map(o => {
       const own = garage.ownsPart(pid, o.id), dot = pid === 'neon' ? `<span class="gx-dot${o.id === 'arcobaleno' ? ' rb' : ''}" style="--dot:${esc(o.color || '#fff')}"></span>` : '';
-      return `<button class="gx-card${pend === o.id ? ' gx-pend' : ''}" data-nav data-gx="opt:${pid}:${o.id}" aria-pressed="${eq === o.id}" type="button"><span>${dot}${esc(nm(o))}</span>${priceTag(own, o.price)}</button>`;
+      return `<i class="gx-link${own ? ' on' : ''}"></i><button class="gx-card${pend === o.id ? ' gx-pend' : ''}" data-nav data-gx="opt:${pid}:${o.id}" aria-pressed="${eq === o.id}" type="button"><span>${dot}${esc(nm(o))}</span>${priceTag(own, o.price)}</button>`;
     }).join('')}</div>`;
   }
   // ---- the driver screen: one section at a time; every click edits the spec, then the pictures are composed again (src/driver-compose.js)
@@ -538,7 +567,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   function randomDrv() { if (!D.dc || !D.M) return; obChose('driver'); D.spec = D.dc.randomSpec(); paintAll(); composeDriver(); }
   function paintAll() {
     keep(() => {
-      root.classList.toggle('drv', step === 3); root.dataset.step = step; elTurn.hidden = step !== 3;
+      root.classList.toggle('drv', step === 3); root.classList.toggle('side', !ob && (step === 1 || step === 2)); root.dataset.step = step; elTurn.hidden = step !== 3;
       paintTop(); paintBand(); paintInfo(); if (step === 3) drawPortrait();
       if (ob) paintOb(); else { elOb.hidden = true; elOb.dataset.step = ''; }
     });
