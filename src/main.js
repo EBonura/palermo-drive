@@ -107,7 +107,7 @@ const SPOTS = [
   // outside the centro (Nominatim positions)
   ['Politeama (Piazza Ruggero Settimo)', 38.1247846, 13.3559943, 'Politeama / Libertà'],
   ['Via della Libertà', 38.1387821, 13.3465045, 'Politeama / Libertà'],
-  ['Porta Felice e Foro Italico', 38.1195699, 13.3713217],
+  ['Porta Felice e Foro Italico', 38.1196317, 13.3715234],   // on the Foro Italico in front of the gate (the old point was on the road between its two piers: the lapa stood inside them, the camera in the stone)
   ['Stadio Renzo Barbera', 38.1528194, 13.3420112],
   ['La Favorita (Palazzina Cinese)', 38.1667781, 13.3303513],
   ['Santuario di Santa Rosalia', 38.1680111, 13.3518430],
