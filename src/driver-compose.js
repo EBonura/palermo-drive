@@ -138,6 +138,13 @@ async function frames(sp, st, anim, idx) {
   return res;
 }
 
+// the CAFUḌḌA swing (src/slap.js): wind-up, reach and recovery of the generator's thrust sheet. null when a layer of this person has no such sheet, so nobody swings half dressed
+export async function composeSlap(spec) {
+  const sp = cleanSpec(spec), st = stackOf(sp);
+  if (!st.layers.every(L => manifest.layers[L.id].every(ly => !ly.rel[sp.body] || manifest.fileSet.has(ly.rel[sp.body] + 'thrust')))) return null;
+  return Promise.all([2, 5, 6].map(i => frames(sp, st, 'thrust', i)));
+}
+
 // everything the screen needs for a spec: the seated person for the lapa (sit sheet, frame 2), and the standing one for the portrait (idle sheet, frame 0)
 export async function compose(spec, { includeWalk = false } = {}) {
   const sp = cleanSpec(spec), st = stackOf(sp);

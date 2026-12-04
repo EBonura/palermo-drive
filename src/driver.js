@@ -131,7 +131,28 @@ async function ensureStreetSprite() {
   try { return await task; } finally { if (spritePending === task) spritePending = null; }
 }
 
+// the on-foot swing has its own small texture, composed the first time somebody walks: 3 poses x front, side, back
+let slapTex = null, slapFor = -1, slapPending = false;
+function ensureSlapSprite() {
+  if (slapPending || slapFor === spriteVersion) return;
+  slapPending = true; const version = spriteVersion;
+  (async () => {
+    const composer = await import('./driver-compose.js'); await composer.loadManifest();
+    const out = await composer.composeSlap(spec || composer.defaultSpec());
+    if (version !== spriteVersion) return;
+    slapFor = version;
+    if (!out) { slapTex?.dispose(); slapTex = null; return; }
+    const canvas = slapTex ? slapTex.image : Object.assign(document.createElement('canvas'), { width: FRAME * 9, height: FRAME });
+    const g = canvas.getContext('2d'); g.clearRect(0, 0, canvas.width, canvas.height);
+    out.forEach((pose, p) => ['front', 'left', 'back'].forEach((d, k) => g.putImageData(new ImageData(new Uint8ClampedArray(pose[d]), FRAME, FRAME), (p * 3 + k) * FRAME, 0)));
+    if (!slapTex) { slapTex = new THREE.CanvasTexture(canvas); slapTex.colorSpace = THREE.SRGBColorSpace; slapTex.magFilter = slapTex.minFilter = THREE.NearestFilter; slapTex.generateMipmaps = false; }
+    slapTex.needsUpdate = true;
+  })().catch(e => console.warn('[player] swing sprite failed', e)).finally(() => { slapPending = false; });
+}
+
 export const driver = {
+  ensureSlapSprite,
+  slapTexture: () => (slapFor === spriteVersion ? slapTex : null),
   has: () => made,
   spec: () => spec,
   streetTexture: () => streetSprite.tex,

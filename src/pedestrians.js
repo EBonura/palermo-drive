@@ -36,6 +36,7 @@ import { createLpcAtlas } from '../assets/peds/lpc/atlas.js';
 import { createPedAtlas } from '../assets/peds/atlas.js';
 import { LK } from '../assets/peds/model.js';
 import { sfx } from './sfx.js';
+const boing = k => sfx('boing', Math.min(1, k));   // (update() has a local called sfx)
 const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes a heap number per call; this runs thousands of times per frame
 
 const TAU = Math.PI * 2;
@@ -625,13 +626,13 @@ export function createPedestrians(env) {
   const F = n => new Float32Array(n), U = n => new Uint8Array(n);
   const X = F(CAP), Z = F(CAP), Y = F(CAP), TH = F(CAP), THT = F(CAP), NUDGE = F(CAP), V = F(CAP), V0 = F(CAP), PH = F(CAP), AGE = F(CAP);
   const VX = F(CAP), VZ = F(CAP), VY = F(CAP), HOP = F(CAP), ROLL = F(CAP), RD = F(CAP), TMR = F(CAP), STEER = F(CAP), TRAV = F(CAP), NEXTT = F(CAP);
-  const SHT = F(CAP), SHC = F(CAP), BRI = F(CAP), SIZE = F(CAP), REACT = F(CAP), WAITT = F(CAP), TFLY = F(CAP);
+  const SHT = F(CAP), SHC = F(CAP), BRI = F(CAP), SIZE = F(CAP), REACT = F(CAP), WAITT = F(CAP), TFLY = F(CAP), SLAPPED = F(CAP);
   const ST = U(CAP), VAR = U(CAP), ZN = U(CAP), CLS = U(CAP), TICK = U(CAP), NEARF = U(CAP);
   const LEAVE = F(CAP).fill(-1);                        // >= 0: fading out (a day crowd member going home at dusk, or the reverse at dawn)
   const MIR = F(CAP);                                   // team-bus miracle countdown (seconds left standing up), 0 when seated
   const BUS = U(CAP);                                   // 1: waiting at a bus stop (moans about the bus when the lapa drives by)
   const ACC = F(CAP);                                   // seconds since this one was last stepped (see "what the camera can see" below)
-  const copyArrs = [X, Z, Y, TH, THT, NUDGE, V, V0, PH, AGE, VX, VZ, VY, HOP, ROLL, RD, TMR, STEER, TRAV, NEXTT, SHT, SHC, BRI, SIZE, REACT, WAITT, TFLY, ST, VAR, ZN, CLS, TICK, NEARF, MIR, LEAVE, BUS, ACC];
+  const copyArrs = [X, Z, Y, TH, THT, NUDGE, V, V0, PH, AGE, VX, VZ, VY, HOP, ROLL, RD, TMR, STEER, TRAV, NEXTT, SHT, SHC, BRI, SIZE, REACT, WAITT, TFLY, SLAPPED, ST, VAR, ZN, CLS, TICK, NEARF, MIR, LEAVE, BUS, ACC];
   // ======================================================================== level of detail
   // The near atlas has three texels per design unit; it only helps when a near texel covers about a screen pixel or more, so the people close enough for that
   // (this depends on the screen: a phone at 1.25 pixel ratio gets about 8 m, a desktop at 1.5 about 17 m) ask for a near slot of their cast entry, and use it once built.
@@ -760,7 +761,7 @@ export function createPedestrians(env) {
     X[i] = x; Z[i] = z; Y[i] = groundY(x, z) + (raisedMask(x, z) ? CURB : 0); VAR[i] = vi; ZN[i] = zn; CLS[i] = cl; LEAVE[i] = -1; MIR[i] = 0;
     TH[i] = atIdle ? face : bestHeading(x, z, Math.random() * TAU, [0, 0.4, -0.4, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.1], 8, GP[zn]);
     THT[i] = TH[i]; NUDGE[i] = 0; V[i] = 0; V0[i] = (v.speed || 1.1) * rand(0.85, 1.15); PH[i] = Math.random(); AGE[i] = !started || jumpedNow ? 5 : 0;
-    VX[i] = VZ[i] = VY[i] = HOP[i] = ROLL[i] = 0; RD[i] = 1; TMR[i] = atIdle ? tmr : 0; STEER[i] = Math.random() * 0.1; TRAV[i] = 0; NEXTT[i] = rand(10, 35);
+    VX[i] = VZ[i] = VY[i] = HOP[i] = ROLL[i] = 0; RD[i] = 1; SLAPPED[i] = 0; TMR[i] = atIdle ? tmr : 0; STEER[i] = Math.random() * 0.1; TRAV[i] = 0; NEXTT[i] = rand(10, 35);
     SHC[i] = SHT[i] = inSun(x, z); BRI[i] = rand(0.92, 1.08); SIZE[i] = rand(0.96, 1.04); REACT[i] = -1; WAITT[i] = 0; TFLY[i] = 0;
     ST[i] = atIdle ? IDLE : WALK; TICK[i] = (Math.random() * 5) | 0; ACC[i] = Math.random() * 0.1;
     if (!atIdle) V[i] = V0[i];
@@ -931,13 +932,16 @@ export function createPedestrians(env) {
   function knock(i, nx, nz, punch = false) {
     for (const f of knockCbs) { try { f(X[i], Z[i], VAR[i]); } catch (e) { /* listener failed: keep playing */ } }
     if (VAR[i] === WCV) { heal(i, nx, nz); return; }
-    sfx('bonk', 1);
+    if (!punch) sfx('bonk', 1);   // the slap has its own sounds (src/main.js)
     ST[i] = FLY; TMR[i] = 0; env.shout?.(X[i], Y[i] + 1.9, Z[i], Math.random() < 0.4 ? FLEW : undefined, (() => { const id = i; return () => ({ x: X[id], y: Y[id] + 1.9, z: Z[id] }); })());
     // launched like a yeeted car (src/traffic.js): high, far and spinning, scaled by the lapa's speed
     const sp = Math.min(hyp2(car.vx, car.vz), 22);
-    const vy = punch ? 1.4 : Math.min(12.5, Math.max(5.5, 4.5 + sp * 0.55));
-    VX[i] = punch ? nx * 1.6 : car.vx * 0.9 + nx * 3; VZ[i] = punch ? nz * 1.6 : car.vz * 0.9 + nz * 3; VY[i] = vy; TFLY[i] = 2 * vy / 12;
-    RD[i] = (car.vx * nz - car.vz * nx) >= 0 ? 1 : -1; ROLL[i] = 0; HOP[i] = 0.05; V[i] = 0;
+    const vy = punch ? rand(7.8, 8.8) : Math.min(12.5, Math.max(5.5, 4.5 + sp * 0.55));
+    const reach = punch ? rand(5.5, 7) : 3;   // a slap sends them off in a big silly arc
+    if (punch) { const a = Math.atan2(nx, nz) + rand(0.55, 1.05); nx = Math.sin(a); nz = Math.cos(a); }   // the way the hand is going: off to the left of straight ahead, where the camera sees them turn
+    VX[i] = punch ? nx * reach : car.vx * 0.9 + nx * 3; VZ[i] = punch ? nz * reach : car.vz * 0.9 + nz * 3; VY[i] = vy; TFLY[i] = 2 * vy / 12;
+    RD[i] = punch ? (Math.random() < 0.5 ? 1 : -1) : (car.vx * nz - car.vz * nx) >= 0 ? 1 : -1; ROLL[i] = 0; HOP[i] = 0.05; V[i] = 0;
+    SLAPPED[i] = punch ? 1 : 0;
   }
 
   // ======================================================================== what the camera can see
@@ -1109,6 +1113,7 @@ export function createPedestrians(env) {
         ROLL[i] = RD[i] * Math.PI * (0.5 + 2 * Math.max(1, Math.round(1 + 1.5 * TFLY[i]))) * Math.min(1, TMR[i] / Math.max(0.2, TFLY[i]));   // whole turns, ending on the side (LIE)
         if (HOP[i] <= 0) {
           HOP[i] = 0;
+          if (SLAPPED[i] && VY[i] < -2) boing(-VY[i] / 8);
           if (VY[i] < -2) { VY[i] = -VY[i] * 0.3; VX[i] *= 0.5; VZ[i] *= 0.5; } // a bounce or two
           else { ST[i] = LIE; TMR[i] = rand(1.4, 2.4); ROLL[i] = RD[i] * Math.PI / 2; }
         }
@@ -1166,7 +1171,7 @@ export function createPedestrians(env) {
       }
       lodSee = dxc * camFwdX + dzc * camFwdZ < 0;
       lodPick(VAR[i], dir, pose, dist, SIZE[i], NEARF[i]); NEARF[i] = lodNear;
-      A[w * 4] = lodX; A[w * 4 + 1] = lodY; A[w * 4 + 2] = SIZE[i]; A[w * 4 + 3] = ROLL[i];
+      A[w * 4] = lodX; A[w * 4 + 1] = lodY; A[w * 4 + 2] = SLAPPED[i] && st === FLY ? SIZE[i] * (1.35 + 0.35 * Math.max(0, 1 - TMR[i] * 3)) : SIZE[i]; A[w * 4 + 3] = ROLL[i];
       const fade = clamp((fadeStart - dist) / 16, 0, 1) * clamp(AGE[i] / 0.8, 0, 1) * (LEAVE[i] >= 0 ? Math.max(0, LEAVE[i]) : 1);
       B[w * 4] = fade; B[w * 4 + 1] = SHC[i] * (1 - nightK); B[w * 4 + 2] = BRI[i]; B[w * 4 + 3] = 0;   // iB.w every frame: the slots shift as people come and go, and one a bather had last frame would sink this one to the neck (and clip it)
       w++;
@@ -1362,10 +1367,10 @@ export function createPedestrians(env) {
       if (d2 >= bd || dx * fx + dz * fz < 0.15) continue;
       bd = d2; best = i;
     }
-    if (best < 0) return false;
-    const dx = X[best] - x, dz = Z[best] - z, d = Math.hypot(dx, dz) || 1;
+    if (best < 0) return null;
+    const dx = X[best] - x, dz = Z[best] - z, d = Math.hypot(dx, dz) || 1, at = { x: X[best], y: Y[best] + 1.25, z: Z[best] };
     knock(best, dx / d, dz / d, true);
-    return true;
+    return at;
   }
   const attOut = { x: 0, y: 0, z: 0, th: 0 }, scriptOrder = [];
   function updateScripted(dt, cam) {

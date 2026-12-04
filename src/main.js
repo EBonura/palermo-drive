@@ -26,13 +26,14 @@ import { footBox, collideFootTraffic, FOOT_RADIUS } from './foot-collisions.js';
 import { createVehiclePrompt } from './vehicle-prompt.js';
 import { resolveParkedContact } from './vehicle-contact.js';
 import { createPedestrians } from './pedestrians.js';
+import { createSlap } from './slap.js';
 import { createDancers } from './dancers.js';
 import { createMissions } from './missions.js';
 import { createWarm } from './warm.js';   // shader programs linked before the first draw that needs them (src/warm.js)
 import { createDrunk } from './drunk.js';   // a drink at a pub's door or at the rave: the screen wobbles (src/drunk.js)
 import { createShouts } from './shouts.js';
 import { createAmbience } from './ambience.js';   // rain, the scirocco, the sea, gulls, cicadas, crickets, bells, trams and hooves
-import { setSfxSource } from './sfx.js';   // the game's short sounds and beds, on the radio's AudioContext
+import { setSfxSource, sfx } from './sfx.js';   // the game's short sounds and beds, on the radio's AudioContext
 import { createCityAudio } from './city-audio.js';   // traffic noise, horns, l'arrotino, the market voices
 import { createMarkets } from './markets.js';   // Ballaro, the Vucciria and the Capo as living markets: stall lines along the real streets, awnings, crates, vendors
 import { createCloudSave } from './cloud-save.js';   // progress saved to the server by itself, restored with a code (Options)
@@ -487,7 +488,8 @@ function setOnFoot(on) {
   vehicle.setVehicleVisible(true);
   pedestrian.sprite.visible = on && pedestrian.ready;
   pedestrian.shadow.visible = on;
-  if (on) driver.ensureStreetSprite().then(() => { pedestrian.ready = true; if (onFoot) pedestrian.sprite.visible = true; }).catch(e => console.warn('[player] sprite composition failed', e));
+  if (on) driver.ensureStreetSprite().then(() => { pedestrian.ready = true; if (onFoot) pedestrian.sprite.visible = true; driver.ensureSlapSprite(); }).catch(e => console.warn('[player] sprite composition failed', e));
+  slap.cancel();
   camState.init = false;
   updateFootButton();
 }
@@ -527,7 +529,7 @@ addEventListener('pd-lang', updateFootButton);
 driver.onChange(() => {
   if (!onFoot) return;
   pedestrian.ready = false; pedestrian.sprite.visible = false;
-  driver.ensureStreetSprite().then(() => { pedestrian.ready = true; if (onFoot) pedestrian.sprite.visible = true; }).catch(e => console.warn('[player] sprite update failed', e));
+  driver.ensureStreetSprite().then(() => { pedestrian.ready = true; if (onFoot) pedestrian.sprite.visible = true; driver.ensureSlapSprite(); }).catch(e => console.warn('[player] sprite update failed', e));
 });
 let stealTarget = null, stealPromptInfo = null, stealCheckAt = 0;
 function closestParkedCar(radius = 3.1) {
@@ -627,12 +629,20 @@ function stealNearbyCar() {
   setOnFoot(false);
   return true;
 }
+const slap = createSlap({ scene, camera });
 function punchOnFoot() {
+  if (slap.start(slapContact)) sfx('swish', 1);
+}
+function slapContact() {
+  if (!onFoot) return null;
   const fx = Math.sin(car.th), fz = Math.cos(car.th);
-  if (pedestrians.strikeNearest?.(car.x, car.z, fx, fz, 1.7)) return;
-  const target = closestParkedCar(1.9); if (!target) return;
+  const at = pedestrians.strikeNearest(car.x, car.z, fx, fz, 2);
+  if (at) { sfx('slap', 1); vehicle.camFx?.({ trauma: 0.28 }); return at; }
+  const target = closestParkedCar(1.9); if (!target) return null;
   const dx = car.x - target.x, dz = car.z - target.z, d = Math.hypot(dx, dz) || 1;
-  parked.bump(target, dx / d, dz / d, 0.24, 1.7, 0, 0, 8, false);
+  parked.bump(target, dx / d, dz / d, 0.24, 1.7, 0, 0, 8, false);   // the Buaffa only nudges a parked car (the cars fly from the Timpulata on)
+  sfx('slap', 0.7);
+  return { x: car.x + fx * 1.2, y: groundY(car.x, car.z) + (car.deck || 0) + 1, z: car.z + fz * 1.2 };
 }
 // Your vehicle back. callVehicle(): on foot, the vehicle you last got out of comes to the road beside you and you are in it (R, the pad's B, the
 // button on the touch screen). callVehicle({ own: true, here: false }): a teleport (the start map, the Missioni list, Raggiungi, the spots) puts you in
@@ -674,8 +684,8 @@ const vehiclePrompt = createVehiclePrompt({
   onUse: () => { if (game.state === 'play' && onFoot) stealNearbyCar(); },
 });
 const punchButton = document.createElement('button');
-  punchButton.type = 'button'; punchButton.className = 'pd-act'; punchButton.replaceChildren(...keyed('X', T('F · FUTTI A LIGNATI', 'F · THROW HANDS'))); punchButton.hidden = true;
-  punchButton.setAttribute('aria-label', T('Futti a lignati', 'Throw hands'));
+  punchButton.type = 'button'; punchButton.className = 'pd-act'; punchButton.replaceChildren(...keyed('X', 'F · CAFUḌḌA')); punchButton.hidden = true;
+  punchButton.setAttribute('aria-label', 'Cafuḍḍa');
 punchButton.addEventListener('click', () => { if (game.state === 'play' && onFoot) punchOnFoot(); });
 zone('act').appendChild(punchButton);
 const jumpButton = document.createElement('button');
@@ -1147,9 +1157,14 @@ function frame(now) {
     if (Math.abs(rel) < Math.PI / 4) dir = 0;
     else if (Math.abs(rel) > Math.PI * 3 / 4) dir = 2;
     else { dir = 1; flip = rel > 0; }
-    const phase = Math.floor(pedestrian.t * 4) % 4, cell = moving ? 3 + phase * 3 + dir : dir;
+    const phase = Math.floor(pedestrian.t * 4) % 4; let cell = moving ? 3 + phase * 3 + dir : dir;
+    slap.update(game.state === 'pause' ? 0 : dt, car.x, floorY + footJump, car.z, car.th);
+    // during a swing the sprite shows the swing sheet (when this person has one)
+    const swing = slap.pose(), swingTex = swing >= 0 ? driver.slapTexture() : null, map = swingTex || driver.streetTexture(), cells = swingTex ? 9 : 15;
+    if (swingTex) cell = swing * 3 + dir;
+    if (pedestrian.sprite.material.map !== map) { pedestrian.sprite.material.map = map; pedestrian.cell = -1; }
     if (cell !== pedestrian.cell || flip !== pedestrian.flip) {
-      const u0 = cell / 15, u1 = (cell + 1) / 15, l = flip ? u1 : u0, r = flip ? u0 : u1;
+      const u0 = cell / cells, u1 = (cell + 1) / cells, l = flip ? u1 : u0, r = flip ? u0 : u1;
       pedestrian.uv.setXY(0, l, 1); pedestrian.uv.setXY(1, r, 1); pedestrian.uv.setXY(2, l, 0); pedestrian.uv.setXY(3, r, 0); pedestrian.uv.needsUpdate = true;
       pedestrian.cell = cell; pedestrian.flip = flip;
     }

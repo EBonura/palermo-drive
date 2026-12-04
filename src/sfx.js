@@ -47,6 +47,18 @@ function hiss(out, t, dur, g, type, f, q = 0.8, f1 = 0, at = 0.005) {
   env(e, t, dur, g, at); s.connect(fl); fl.connect(e); e.connect(out); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.03);
 }
 
+// the CAFUḌḌA smacks, all synthesised here (no recording, nothing from anywhere): the crack of the hand is a very short burst of filtered noise, and what comes after it is the joke. One of the five at random, never the same twice running
+const crack = (o, t, g, f = 1800) => { hiss(o, t, 0.045, g, 'bandpass', f, 0.9, 0, 0.001); hiss(o, t, 0.018, g * 0.7, 'highpass', 4200, 0.7, 0, 0.001); tone(o, t, 190, 0.07, g * 0.5, 'sine', 70, 0.002); };
+const SMACKS = [
+  (o, t, k) => { crack(o, t, 0.9 * k); tone(o, t + 0.06, 500, 0.55, 0.16 * k, 'sine', 2100, 0.03); },                              // ciaf, and a slide whistle going up with them
+  (o, t, k) => { crack(o, t, 0.8 * k, 1500); crack(o, t + 0.11, 0.9 * k, 2300); },                                                  // a one-two, forehand and back
+  (o, t, k) => { crack(o, t, 0.9 * k, 1100); tone(o, t + 0.03, 130, 0.45, 0.35 * k, 'triangle', 390, 0.01); tone(o, t + 0.05, 262, 0.35, 0.12 * k, 'square', 180); },   // a wet one with a spring in it
+  (o, t, k) => { crack(o, t, 1 * k, 2600); tone(o, t + 0.04, 1568, 0.6, 0.15 * k, 'triangle'); tone(o, t + 0.04, 2349, 0.45, 0.08 * k, 'sine'); },   // a dry one and a little bell
+  (o, t, k) => { crack(o, t, 0.9 * k, 1700); tone(o, t + 0.07, 740, 0.16, 0.18 * k, 'square', 700); tone(o, t + 0.21, 520, 0.4, 0.2 * k, 'sawtooth', 300, 0.02); },   // and the trumpet that says poor thing
+];
+let lastSmack = -1;
+const smack = (o, t, k) => { let i = (Math.random() * (SMACKS.length - 1)) | 0; if (i >= lastSmack && lastSmack >= 0) i++; lastSmack = i; SMACKS[i](o, t, k); };
+
 // ---- one-shots: name -> [bus, minimum gap in seconds, (out, t, k) => void]. The owner chose each of these from three takes and some recordings (19 November 2026) ----
 const chord = (out, t, fs, dur, g, type) => fs.forEach(f => tone(out, t, f, dur, g, type));
 const CUES = {
@@ -90,6 +102,9 @@ const CUES = {
   bonk:   ['world', 0.08, (o, t, k) => sample(o, t, any('bonk1', 'bonk2'), 0.7 * k, 0.94 + Math.random() * 0.14)],   // somebody sent flying: a comic bonk or a body thud (both levelled to the same peak)
   thump:  ['world', 0.15, (o, t, k) => { for (const dt of [0, 0.1]) { tone(o, t + dt, 130, 0.2, 0.45 * k, 'sine', 50, 0.004); hiss(o, t + dt, 0.08, 0.25 * k, 'lowpass', 700); } }],   // landing: front wheels, then rear
   scatter: ['world', 0.5, (o, t, k) => { for (let i = 0; i < 4; i++) hiss(o, t + i * 0.09, 0.05, 0.3 * k, 'lowpass', 700); }],   // people jumping clear: slippers slapping
+  slap:   ['world', 0.1, smack],
+  swish:  ['world', 0.1, (o, t, k) => hiss(o, t, 0.13, 0.22 * k, 'bandpass', 600, 1.4, 3200, 0.07)],   // the arm through the air
+  boing:  ['world', 0.1, (o, t, k) => { tone(o, t, 150, 0.22, 0.28 * k, 'triangle', 340, 0.005); tone(o, t, 75, 0.12, 0.3 * k, 'sine', 45); }],   // somebody slapped, bouncing
   // traffic and the city
   clop:   ['world', 0.07, (o, t, k) => { tone(o, t, 950 + Math.random() * 250, 0.045, 0.25 * k, 'triangle', 600, 0.002); tone(o, t, 180, 0.07, 0.2 * k, 'sine', 90, 0.002); }],   // one hoof on stone
   tram:   ['world', 4, (o, t, k) => sample(o, t, 'tram-bell', 1.2 * k, 1)],   // a recording of a tram's bell

@@ -50,7 +50,7 @@ for (const id of [...layerIds].sort()) {
     const rel = {}; for (const bt of BODIES) if (ly[bt]) rel[bt] = ly[bt];
     if (!Object.keys(rel).length) continue;
     parts.push({ z: ly.zPos ?? 100, rel, mats: matsOf(def) });
-    for (const r of new Set(Object.values(rel))) for (const a of ['idle', 'walk', 'sit']) await copy(r, a);
+    for (const r of new Set(Object.values(rel))) for (const a of ['idle', 'walk', 'sit', 'thrust']) await copy(r, a);   // thrust: the CAFUḌḌA swing
   }
   if (def.variants && def.variants.length) throw new Error('layer with colour files, not for the creator: ' + id);
   layers[id] = parts; bodiesOf[id] = BODIES.filter(bt => parts.some(p => p.rel[bt]));
