@@ -752,17 +752,20 @@ function build(env) {
     toast(title, sub); burst(); sfx('treat');
     say(pick(serve), () => ({ x: v.x, y: v.gy + 0.2, z: v.z }), 0);
   }
+  const ate = kind => dispatchEvent(new CustomEvent('pd-food', { detail: { kind } }));   // src/goals.js counts them
   function eatStigghiola(v) {
+    ate('stigghiola');
     nitroTreat(v, 'STIGGHIOLA!', T('Nitro in più, anche oltre il pieno', 'Extra nitro, even past full'), VENDOR_SERVE);
     dline('stig', 2.0);
     fares.stigghiola();
   }
   function eatGranita(v) {
+    ate('granita');
     nitroTreat(v, 'GRANITA!', T(GRANITA.toast[0], GRANITA.toast[1]), GRANITA.serve);
     say(pick(GRANITA.driver), driverPos, 2.0);
   }
   function eatPollanche(v) {   // a small bonus: half a tank of nitro
-    v.cd = 45;
+    v.cd = 45; ate('pollanche');
     car.nos = Math.min(1, car.nos + 0.5); car.nosLock = false;
     toast('POLLANCHE!', T('Un po\' di nitro', 'A bit of nitro')); sfx('treat');
     say(pick(POLLANCHE.serve), () => ({ x: v.x, y: v.gy + 0.2, z: v.z }), 0);

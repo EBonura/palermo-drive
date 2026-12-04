@@ -156,7 +156,7 @@ export function createDrunk({ game, car, camera, missions }) {
         toast(pick(['Sienza picciuli!', 'No money!']), pick(BROKE[i]), true); return;
       }
     }
-    units += 1; count += 1;
+    units += 1; count += 1; dispatchEvent(new Event('pd-drink'));
     const n = Math.ceil(units), name = spot.id === 'rave' ? RAVE_DRINKS[(count - 1) % RAVE_DRINKS.length] : spot.name;
     if (n >= MAX) dispatchEvent(new Event('pd-pass-out'));
     let sub = drinkLine(n, pick);

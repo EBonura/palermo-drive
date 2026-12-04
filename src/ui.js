@@ -11,6 +11,7 @@
 // ?fakeevents stubs missions.events() with a few pins (and ?fakeprogress the progress calls, the Cassette list too) until the events work lands.
 
 import { driver } from './driver.js';
+import { CATS } from './goals.js';
 import { menuAnim, foldBack, readyCrew } from './menu-anim.js';
 import { setupGarageUI, cleanName, readName, writeName, onboardDone } from './garage-ui.js';
 import { vp } from './viewport.js';   // the one measured size of the page (menus scale from it)
@@ -323,7 +324,7 @@ function creditsMarkdown(md, base) {
 // ---------------------------------------------------------------------------------------------
 // The shell
 // ---------------------------------------------------------------------------------------------
-export function setupUI({ cloud, game, applySettings, missions, suca, tapes, mapMarkers, getRadio, world, net, camera, renderer, scene, vehicle, placeAt, SPOTS, QUARTIERI = [], proj, groundY, D }) {
+export function setupUI({ cloud, game, goals, applySettings, missions, suca, tapes, mapMarkers, getRadio, world, net, camera, renderer, scene, vehicle, placeAt, SPOTS, QUARTIERI = [], proj, groundY, D }) {
   const params = new URLSearchParams(location.search);
   const root = document.documentElement;
   if (params.get('layers') === '0') root.classList.add('pd-flat');   // test switch: the HUD's zones and the pads are not layers of their own (src/ui.css, .hz)
@@ -497,16 +498,12 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       <div class="pd-actions"><button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button></div>
     </div>`);
 
-  // missions: every mission of the game, grouped, each with a Vai button (the rows are made in renderMissions(), from missions.events())
-  mk('missions', '', `<div class="pd-card pd-ms">
-      <div class="pd-mshead"><button class="pd-btn sm pd-msback" data-nav data-do="back" type="button">${two('back')}</button><h2 class="pd-h" data-k="missions" data-two></h2></div>
-      <div class="pd-mscount"><b></b><span></span><i data-k="mDone"></i></div>
-      <div class="pd-colbar"><i></i></div>
-      <div class="pd-scrollwrap">
-        <div class="pd-grid pd-mslist"></div>
-        <div class="pd-rail" aria-hidden="true"><div class="pd-railthumb"></div></div>
-        <button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>
-      </div>
+  // missions: the journal of everything there is to do (src/goals.js): ten category tiles, then a category's goals with their prizes
+  mk('missions', '', `<div class="pd-j">
+      <div class="pd-jtop"><button class="pd-jback" data-nav data-do="back" type="button" aria-label="Indietro">\u2039</button><h2></h2><span class="pd-jcash"></span></div>
+      <div class="pd-jsum"><b></b><span></span><i><i></i></i></div>
+      <div class="pd-jgrid"></div>
+      <div class="pd-jlist"></div>
       <div class="pd-msask"></div>
     </div>`);
 
@@ -611,10 +608,10 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   function renderHub() {
     const M = screens.menu, parts = PARTS.flatMap(p => p.opts.map(o => garage.ownsPart(p.id, o.id)));
     const owned = [...VEHICLES.map(v => garage.ownsVehicle(v.id)), ...parts];
-    const ms = (missions?.events?.() || []).filter(e => !e.plain);
+    const sum = goals?.summary?.();
     M.querySelector('.pd-hmoney').textContent = welEur(garage.cash);
     M.querySelector('.gar small').textContent = `${owned.filter(Boolean).length} / ${owned.length}`;
-    M.querySelector('.mis small').textContent = ms.length ? `${ms.filter(e => missions?.status?.(e.id)?.done).length} / ${ms.length}` : '';
+    M.querySelector('.mis small').textContent = sum ? `${sum.done} / ${sum.total}` : '';
   }
   // The tap on the title: the logo flies from the middle of the screen to its corner of the menu while the cards come up (src/ui.css, .pd-opening)
   let openingT = 0;
@@ -654,7 +651,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       if (name === 'welcome') { renderWelcome(); setTimeout(fitWelcome, 30); }
       if (name === 'side') syncSide();
       if (name === 'collections') renderCollections();
-      if (name === 'missions') renderMissions();
+      if (name === 'missions') { if (!back) { jCat = null; jDealt = false; } renderMissions(); }
       if (name === 'options') screens.options.querySelector('.pd-topcash').textContent = welEur(garage.cash);
       if (name === 'menu') {
         readyCrew(driver.spec());
@@ -861,7 +858,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       case 'garage': return enterGarage();
       case 'collections': return go('collections', { push: true });
       case 'missions': return go('missions', { push: true });
-      case 'back': return goBack();
+      case 'back': if (cur === 'missions' && (closeAsk() || closeCat())) return; return goBack();
       case 'resume': return closePause();
       case 'map': delete lastFocus.start; return go('start', { push: true });
       case 'controls': return go('controls', { push: true });
@@ -1252,85 +1249,82 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   scrollRail(screens.options);
   syncCtlRail = scrollRail(screens.controls);
 
-  // ---- missions: every mission the game lists (missions.events()), grouped by kind, with its state and a Vai button ----
-  // Nothing about the missions is kept here: names, places and the night flag come from events(), done / best from missions.status(id). A kind this file has never heard of
-  // still gets its own group. Vai goes through startAt(), the path of the start map, so the lapa is placed on the nearest road and the world streams in under the transition.
-  const MKIND = { fare: 'mFare', urgent: 'mUrgent', food: 'mFood', race: 'mRace', pub: 'mPub', malu: 'mMalu' };
-  const MGROUP = { rave: 'malu', leaf: 'malu', horns: 'malu', dump: 'malu', penna: 'malu' };   // the rave, the happy leaves, the horns, the landfill and the pen sellers are one group
-  // the funny groups (Maluchiffari, then the pubs) sit in the middle of the list; the rest keeps its order around them
-  const MORDER = ['fare', 'urgent', 'malu', 'pub', 'food', 'race'];
-  const MCOL = { ...KIND_COLOR, pub: '#ffb02e', malu: KIND_COLOR.rave };
+  // ---- missions: the journal. Ten categories, their goals (src/goals.js: progress and prizes), and for a goal that can be gone to, a button: Amunì starts one of its missions, Truova puts the lapa
+  // by the nearest of its places, Garage opens the Garage. Going goes through startAt(), the path of the start map, so the lapa is placed on the nearest road and the world streams in under the transition.
   const NIGHT_HOUR = 22.5, DAY_HOUR = 12;   // where "skip to night / day" puts the clock (src/daynight.js START_HOURS.night is 22.5)
-  const ICON_MOON = '<svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';
-  const ICON_SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>';
-  const ICON_ANY = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>';
-  const ICON_TICK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l5 5 9-10.5"/></svg>';
-  const msScreen = screens.missions, msCard = msScreen.querySelector('.pd-ms'), msList = msScreen.querySelector('.pd-mslist'), msAsk = msScreen.querySelector('.pd-msask');
-  const syncMsRail = scrollRail(msScreen);
-  const msOpen = new Set();   // group keys the player has folded
-  let msRows = [], askFor = null;
+  const jScreen = screens.missions, jCard = jScreen.querySelector('.pd-j'), jGrid = jScreen.querySelector('.pd-jgrid'), jList = jScreen.querySelector('.pd-jlist'), msAsk = jScreen.querySelector('.pd-msask');
+  let jCat = null, jGoals = [], askFor = null, jDealt = false;
   const nightNow = () => game.state === 'title' ? st.timeStart === 'night' : !!(game.time && game.time.isNight);   // from the title the game opens at the chosen start time
   const eur = v => '€ ' + v.toFixed(2).replace('.', ',');
-  const qRank = new Map(QX.map(c => [c.name, c.x * c.x + c.z * c.z]));
   function nearestQ(x, z) { let q = '', bd = Infinity; for (const c of QX) { const d = (c.x - x) * (c.x - x) + (c.z - z) * (c.z - z); if (d < bd) { bd = d; q = c.name; } } return q; }
+  // the mission an "Amunì" starts: one not yet done if there is one, the nearest to the lapa
+  function missionFor(goal) {
+    const car = vehicle.car, all = (missions?.events?.() || []).filter(e => !e.plain && goal.go.missions(e.id)).map(e => ({ ...e, ...(missions?.status?.(e.id) || {}) }));
+    all.sort((a, b) => (!!a.done - !!b.done) || (Math.hypot(a.x - car.x, a.z - car.z) - Math.hypot(b.x - car.x, b.z - car.z)));
+    return all[0] || null;
+  }
+  const goalAction = goal => goal.done || !goal.go ? null : goal.go.missions ? (missionFor(goal) ? ['go', 'Amunì', 'Go'] : null) : goal.go.garage ? ['garage', 'Garage', 'Garage'] : ['find', 'Truova', 'Find'];
+  const ofCat = id => jGoals.filter(x => x.cat === id);
   function renderMissions() {
-    const i = lang === 'it' ? 0 : 1, run = missions?.state?.ev?.slot?.id;
-    msRows = (missions?.events?.() || []).filter(e => !e.plain).map((e, n) => ({ ...e, n, ...(missions?.status?.(e.id) || {}), q: nearestQ(e.x, e.z), g: MGROUP[e.kind] || e.kind }));
-    const groups = [...new Set(msRows.map(r => r.g))].sort((a, b) => ((MORDER.indexOf(a) + 1) || 99) - ((MORDER.indexOf(b) + 1) || 99));
-    const total = msRows.length, done = msRows.filter(r => r.done).length, pct = total ? Math.round(done / total * 100) : 0;
-    msScreen.querySelector('.pd-mscount b').textContent = `${done} / ${total}`;
-    msScreen.querySelector('.pd-mscount span').textContent = pct + '%';
-    msScreen.querySelector('.pd-colbar i').style.width = pct + '%';
-    const lab = k => S[MKIND[k]] ? S[MKIND[k]][i] : k.charAt(0).toUpperCase() + k.slice(1);
-    msList.innerHTML = total ? groups.map(g => {
-      const rows = msRows.filter(r => r.g === g).sort((a, b) => (qRank.get(a.q) - qRank.get(b.q)) || a.n - b.n), open = msOpen.has(g), l1 = lab(g), col = MCOL[g] || 'var(--pd-pink)';
-      return `<button class="pd-btn sm pd-qh pd-msgh" style="--k:${col}" data-nav data-grp="${esc(g)}" aria-expanded="${open}" type="button"><span class="pd-in"><span class="pd-l1">${esc(l1)}</span></span><b>${rows.filter(r => r.done).length} / ${rows.length}</b>${CHEV}</button>`
-        + (open ? rows.map(r => {
-          const when = r.night ? ['mNight', ICON_MOON] : r.day ? ['mDay', ICON_SUN] : ['mAny', ICON_ANY], off = r.night ? !nightNow() : r.day ? nightNow() : false;
-          // one row, one tap: the whole row goes there. The name on top (whole, never cut: fitMsNames() shrinks it if the row is too narrow), one line of where and when under it, the state as a tag on the right
-          const tag = r.done ? `<span class="pd-mstag ok">${ICON_TICK}${r.best ? esc(eur(r.best)) : S.mDoneRow[i]}</span>` : r.tried ? `<span class="pd-mstag">${S.mTried[i]}</span>` : `<span class="pd-mstag todo">${S.mTodo[i]}</span>`;
-          return `<button class="pd-msrow${r.done ? ' done' : ''}${run === r.id ? ' run' : ''}" data-nav data-go="${esc(r.id)}" type="button" style="--k:${MCOL[r.kind] || 'var(--pd-pink)'}" aria-label="${esc(S.mGo[i] + ': ' + (r.title || r.name))}"><span class="pd-msmain">
-              <span class="pd-msn">${esc(r.title || r.name)}</span>
-              <span class="pd-msm">${r.title && r.name !== r.q ? `<span>${esc(r.name)}</span>` : ''}<span>${esc(r.q)}</span><span class="${off ? 'off' : ''}">${when[1]}${S[when[0]][i]}</span>${run === r.id ? `<span class="ok">${S.mRunning[i]}</span>` : ''}</span>
-              ${r.kind === 'leaf' ? `<span class="pd-msm hint">${S.mLeafNote[i]}</span>` : ''}</span>${tag}${CHEV}</button>`;
-        }).join('') : '');
-    }).join('') : `<div class="pd-colnote">${S.colNone[i]}</div>`;
-    closeAsk(true);
-    syncMsRail();
-    setTimeout(fitMsNames, 0);
-  }
-  // A mission's name is never cut: when it is wider than its row it is set smaller, just enough to fit on one line
-  function fitMsNames() {
-    for (const el of msList.querySelectorAll('.pd-msn')) {
-      el.style.fontSize = '';
-      if (el.scrollWidth > el.clientWidth + 1) el.style.fontSize = Math.max(9, parseFloat(getComputedStyle(el).fontSize) * el.clientWidth / el.scrollWidth - 0.2).toFixed(1) + 'px';
+    const i = lang === 'it' ? 0 : 1;
+    jGoals = goals?.list?.() || [];
+    const cat = CATS.find(c => c.id === jCat), rows = cat ? ofCat(cat.id) : jGoals;
+    const n = rows.filter(x => x.done).length, pct = rows.length ? Math.round(n / rows.length * 100) : 0;
+    jScreen.querySelector('.pd-jtop h2').textContent = cat ? cat.name[i] : S.missions[i];
+    jScreen.querySelector('.pd-jcash').textContent = welEur(garage.cash);
+    jScreen.querySelector('.pd-jsum b').textContent = cat ? `${n} / ${rows.length}` : ['Tutto quello che puoi fare', 'Everything you can do'][i];
+    jScreen.querySelector('.pd-jsum span').textContent = cat ? pct + ' %' : `${n} / ${rows.length} · ${pct} %`;
+    jScreen.querySelector('.pd-jsum > i > i').style.width = pct + '%';
+    jCard.classList.toggle('cat', !!cat);
+    if (!cat) {
+      jList.innerHTML = '';
+      jGrid.innerHTML = CATS.map((c, k) => {
+        const l = ofCat(c.id), d = l.filter(x => x.done).length;
+        return `<button class="pd-jt${c.img ? '' : ' plain'}${jDealt ? '' : ' deal'}" style="--d:${(k % 5) * 55 + Math.floor(k / 5) * 90}ms" data-nav data-jcat="${c.id}" type="button">${c.img ? `<i style="background-image:url(assets/ui/journal/${c.img}.jpg)"></i>` : ''}${goals.isNew(c.id, d) ? '<em>Novu</em>' : ''}<b>${esc(c.name[i])}</b><small>${d} / ${l.length}</small><u><u style="width:${l.length ? d / l.length * 100 : 0}%"></u></u></button>`;
+      }).join('');
+      jDealt = true;
+    } else {
+      jGrid.innerHTML = '';
+      goals.see(cat.id, n);
+      // what can still be done first, the nearest to done on top; the done ones after it
+      jList.innerHTML = rows.slice().sort((a, b) => (a.done - b.done) || (b.have / b.of - a.have / a.of)).map(x => {
+        const act = goalAction(x), secret = x.secret && !x.done;
+        const name = secret ? '???' : x.name[i], line = x.secret ? (x.done ? x.note[i] : x.hint[i]) : x.hint[i];
+        const num = x.done ? ['Fatto', 'Done'][i] : x.of > 1 && x.cat !== 'radio' ? `${x.have} / ${x.of}` : '';
+        return `<button class="pd-jrow${x.done ? ' done' : ''}${act ? '' : ' still'}" data-nav data-goal="${x.id}" type="button"><span class="pd-jmain"><span class="pd-jline"><b>${esc(name)}</b><small>${esc(line)}</small><s>${num}</s></span><u><u style="width:${x.have / x.of * 100}%"></u></u></span><span class="pd-jprize">${x.done ? '✓' : '+' + x.prize + ' €'}</span>${act ? `<span class="pd-jgo">${act[1 + i]}</span>` : '<span class="pd-jgo none"></span>'}</button>`;
+      }).join('');
     }
+    closeAsk(true);
   }
-  addEventListener('pd-viewport', () => { if (cur === 'missions') setTimeout(fitMsNames, 50); });
-  function toggleGroup(g) {
-    const sc = msList.scrollTop;
-    msOpen.has(g) ? msOpen.delete(g) : msOpen.add(g);
-    renderMissions(); msList.scrollTop = sc;
-    msList.querySelector(`[data-grp="${CSS.escape(g)}"]`)?.focus({ preventScroll: true });
+  function openCat(id) { jCat = id; renderMissions(); jList.scrollTop = 0; (jList.querySelector('.pd-jrow') || jScreen.querySelector('.pd-jback'))?.focus({ preventScroll: true }); }
+  function closeCat() {   // true when a category was open: back goes to the tiles before it leaves the screen
+    if (!jCat) return false;
+    const id = jCat; jCat = null; renderMissions(); jGrid.querySelector(`[data-jcat="${id}"]`)?.focus({ preventScroll: true });
+    return true;
+  }
+  function goGoal(id) {
+    const x = jGoals.find(g => g.id === id), act = x && goalAction(x); if (!act) return;
+    if (act[0] === 'garage') return act('garage');
+    if (act[0] === 'go') { const m = missionFor(x); if (m) askGo({ ...m, goal: id }); return; }
+    const p = goals.places(x)[0]; if (p) askGo({ goal: id, name: x.name[lang === 'it' ? 0 : 1], x: p[0], z: p[1], night: x.go.night, day: x.go.day });
   }
   // Vai: straight there, unless a mission is running (the same warning as "Back to menu") or the mission only exists at the other time of day, which is offered as a clock skip.
-  function askGo(id) {
-    const e = msRows.find(r => r.id === id); if (!e) return;
+  function askGo(e) {
     const want = e.night ? true : e.day ? false : null, skip = want !== null && want !== nightNow(), drop = game.state === 'pause' && !!missions?.busy?.();
     if (!skip && !drop) return goMission(e);
     const i = lang === 'it' ? 0 : 1, msg = k => `<div class="pd-msq"><span class="pd-l1">${esc(S[k][i])}</span></div>`;
     const btn = (a, k, cls = '') => `<button class="pd-btn sm ${cls}" data-nav data-ask="${a}" type="button"><span class="pd-in"><span class="pd-l1">${esc(S[k][i])}</span></span></button>`;
     askFor = { e, hour: skip ? (want ? NIGHT_HOUR : DAY_HOUR) : undefined };
-    msAsk.innerHTML = `<div class="pd-msinfo" style="--k:${MCOL[e.kind] || 'var(--pd-pink)'}"><div class="pd-msmain"><div class="pd-msn">${esc(e.title || e.name)}</div><div class="pd-msm"><span>${esc(e.q)}</span></div></div></div>`
+    msAsk.innerHTML = `<div class="pd-msinfo"><div class="pd-msmain"><div class="pd-jname">${esc(e.title || e.name)}</div><div class="pd-msm"><span>${esc(nearestQ(e.x, e.z))}</span></div></div></div>`
       + (skip ? msg(want ? 'mOnlyNight' : 'mOnlyDay') : '') + (drop ? msg('quitBusy') : '')
       + (skip ? btn('skip', want ? 'mSkipNight' : 'mSkipDay', 'drive') + btn('asis', 'mGoAnyway') : btn('asis', 'mGo', 'drive')) + btn('cancel', 'back');
-    msCard.classList.add('asking');
+    jCard.classList.add('asking');
     msAsk.querySelector('[data-ask]')?.focus({ preventScroll: true });
   }
   function closeAsk(quiet) {   // true when an answer was open (Escape closes it before it leaves the screen)
     if (!askFor) return false;
-    const id = askFor.e.id; askFor = null; msAsk.innerHTML = ''; msCard.classList.remove('asking');
-    if (!quiet) { const b = msList.querySelector(`[data-go="${CSS.escape(id)}"]`); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView?.({ block: 'nearest' }); } }
+    const id = askFor.e.goal; askFor = null; msAsk.innerHTML = ''; jCard.classList.remove('asking');
+    if (!quiet) { const b = jList.querySelector(`[data-goal="${CSS.escape(id)}"]`); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView?.({ block: 'nearest' }); } }
     return true;
   }
   function answerAsk(a) {
@@ -1445,7 +1439,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     if (game.state === 'play') { if (arrived && (a === 'ok' || a === 'back')) return answerArrival(a === 'ok'); if (a === 'pause' || a === 'back') openPause(); else if (a === 'map') openMap(); return; }
     if (cur === 'title') { if (a === 'ok') go('menu'); return; }
     if (a === 'pause' && game.state === 'pause') return closePause();
-    if (a === 'back') { if (cur === 'garage' && garageUI.back()) return; if (cur === 'start' && startView === 'map' && startMap.closePop()) return; if (cur === 'missions' && closeAsk()) return; if (stack.length) goBack(); else if (game.state === 'pause') closePause(); return; }
+    if (a === 'back') { if (cur === 'garage' && garageUI.back()) return; if (cur === 'start' && startView === 'map' && startMap.closePop()) return; if (cur === 'missions' && (closeAsk() || closeCat())) return; if (stack.length) goBack(); else if (game.state === 'pause') closePause(); return; }
     if (a === 'ok') { const el = document.activeElement; if (cur && screens[cur] && el && el.closest && screens[cur].contains(el)) el.click(); return; }
     if (['up', 'down', 'left', 'right'].includes(a)) { if (cur === 'start' && startView === 'map') startMap.key(MAPKEY[a]); else move(a); }
   }
@@ -1494,8 +1488,8 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     if (t.dataset.v != null) { const o = OPTS.find(x => x.key === t.closest('[data-opt]').dataset.opt); return setOpt(o.key, typeof o.vals[0][0] === 'number' ? +t.dataset.v : t.dataset.v); }
     if (t.dataset.pt != null) return startFromList(t.dataset.pt);
     if (t.dataset.tape != null) return void tapes?.play?.(t.dataset.tape);   // the radio then announces the tape ('pd-radio') and the row is marked
-    if (t.dataset.go != null) return askGo(t.dataset.go);
-    if (t.dataset.grp != null) return toggleGroup(t.dataset.grp);
+    if (t.dataset.jcat != null) return openCat(t.dataset.jcat);
+    if (t.dataset.goal != null) return goGoal(t.dataset.goal);
     if (t.dataset.ask != null) return answerAsk(t.dataset.ask);
     if (t.dataset.do) return act(t.dataset.do, t);
   });

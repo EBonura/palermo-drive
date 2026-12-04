@@ -73,7 +73,7 @@ export function createFriendStops(h) {
   function vendorUpdate(s, dt, d_) {
     s.cd = Math.max(0, s.cd - dt); const d = dist(s);
     s.ring.u.uAlpha.value = s.cd > 0 ? 0.25 : 1; if (s.marker) s.marker.color = s.cd > 0 ? '#8a6a44' : d_.pin;
-    if (s.cd <= 0 && d < 4.5 && speed() < 2.2) { nitroTreat(s, d_.title, T(d_.L.toast[0], d_.L.toast[1]), d_.L.serve); say(pick(d_.L.driver), driverPos, 2.0); }
+    if (s.cd <= 0 && d < 4.5 && speed() < 2.2) { dispatchEvent(new CustomEvent('pd-food', { detail: { kind: String(s.label).split(':')[0], id: s.label } })); nitroTreat(s, d_.title, T(d_.L.toast[0], d_.L.toast[1]), d_.L.serve); say(pick(d_.L.driver), driverPos, 2.0); }
     s.shoutT -= dt; if (s.shoutT <= 0 && d < d_.hear) { s.shoutT = rand(7, 13); say(pick(d_.L.cry), headAt(s), 0); }
   }
 

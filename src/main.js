@@ -42,6 +42,7 @@ import { createStadium } from './stadium.js';   // the Barbera's crowd cheers wh
 import { createRoadWear } from './roadwear.js';
 import { createHorn } from './horn.js';
 import { createSuca } from './suca.js'; // SUCA wall tags to collect (src/suca.js)
+import { createGoals } from './goals.js';   // everything there is to do, with its prize (src/goals.js)
 import { createTapes } from './tapes.js'; // cassette tapes to collect, each plays a Short (src/tapes.js)
 import { createSea } from './sea.js';
 import { createRadio } from './radio.js';
@@ -959,6 +960,8 @@ let radio = null;   // (made below, after the UI)
 const dancers = createDancers({ pedestrians, props: propsApi, game, camera, scene, groundY, anchor: proj(SPOTS.find(s => s[0] === 'Piazza Bellini')[1], SPOTS.find(s => s[0] === 'Piazza Bellini')[2]) });   // the folk dancers of Piazza Bellini on summer evenings (src/dancers.js)
 const tapes = createTapes({ scene, car, groundY, proj, mapMarkers, getRadio: () => radio, getVolume: () => game.settings.volume ?? 0.8, QUARTIERI });
 if (window.game) window.game.tapes = tapes;
+const goals = createGoals({ game, car, proj, quartieri: QUARTIERI });
+if (window.game) window.game.goals = goals;
 const drunk = createDrunk({ game, car, camera, missions });
 if (window.game) window.game.drunk = drunk;
 if (window.game) window.game.traffic = traffic;
@@ -972,7 +975,7 @@ const placeStart = (x, z) => new Promise(done => {
   world.teleport(x, z, () => { placeAt(x, z); clearTimeout(t); done(); });
 });
 const cloud = createCloudSave(); cloud.start();
-setupUI({ cloud, game, applySettings, missions, suca, tapes, mapMarkers, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, SPOTS, QUARTIERI, proj, groundY, D });
+setupUI({ cloud, game, goals, applySettings, missions, suca, tapes, mapMarkers, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, SPOTS, QUARTIERI, proj, groundY, D });
 setupGamepad({ game, car, turnFootView: vehicle.turnFootView });
 let footLookDrag = null;
 const canLookOnFoot = () => game.state === 'play' && !game.garage && car.onFoot && !freeCam && !filmCam;
