@@ -227,7 +227,7 @@ export function createVehicle(env) {
     bank: 0, bankV: 0, wheelie: 0, hsT: 0, hsSgn: 0, hsCool: 0, spin: 0, bass: 0,   // bikes
     lightsOn: false, highBeam: false, lights, movingParts,
   };
-  let ticks = 0, seenTicks = 0, idleFrames = 99;
+  let ticks = 0, seenTicks = 0, idleFrames = 99, footTicks = 0, seenFoot = 0, footIdle = 99;   // footTicks: the walking steps (src/main.js calls api.footStep), so the gang and the drinks keep their clock on foot
   let hitMag = 0, hitId = 0, nosStartId = 0;
 
   function nearestRoad(x, z) {
@@ -1046,6 +1046,7 @@ export function createVehicle(env) {
     // is the simulation running (not on the title screen or paused)?
     if (ticks !== seenTicks) { seenTicks = ticks; idleFrames = 0; } else idleFrames++;
     const active = idleFrames < 4;
+    if (footTicks !== seenFoot) { seenFoot = footTicks; footIdle = 0; } else footIdle++;
     if (hitMag > 0) { lastHitMag = hitMag; hitMag = 0; hitId++; car.pitch += clamp(lastHitMag * 0.003, 0, 0.05) * (car.vf > 0 ? 1 : -1); }
 
     const g = rig.root, now = performance.now() / 1000;
@@ -1152,7 +1153,7 @@ export function createVehicle(env) {
     car.bass = bp;
     if (rig.cone) { rig.cone.scale.set(1 + 0.12 * bp, 1 + 0.12 * bp, 1 + 0.9 * bp); rig.sub.scale.setScalar(1 + 0.025 * bp); if (bp > 0.3) cam.trauma = Math.max(cam.trauma, 0.05 * bp); }
 
-    if (events) events.update(dt, active);
+    if (events) events.update(dt, active || footIdle < 4);
     trails.update(dt, car, rig, camera, air.state.rest);   // (resting on a roof is driving, not flying)
 
     // bar
@@ -1178,6 +1179,7 @@ export function createVehicle(env) {
   if (qs.has('strip')) stripped = true;   // test link: start stripped like after the ZEN
   syncSaved();
   const api = {
+    footStep: () => { footTicks++; },
     car, camState, placeAt, physics, updateVisual, updateCamera, cycleCamera, cameraCar: isCameraCar, resetFootView, turnFootView, drawCockpitDisplays, hideCockpit,
     needsMirrorFrame(now) { return !!(cockpit?.visible && mirrors?.root.visible && mirrors.needsFrame(now)); },
     setVolume, buildLapa, buildVehicleModel, bump,

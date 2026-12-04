@@ -41,6 +41,7 @@ function routeDirection(route, car) {
 }
 
 export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRoute, followRoute = [] }) {   // followRoute: the way to a player we follow (src/online/online.js), drawn in blue
+  const viewTh = () => (car.onFoot && car.footViewHeading != null ? car.footViewHeading : car.th);   // heading up means the way the camera looks: on foot that is the view, not the way the walker faces
   const mini = canvas.getContext('2d');
   const RES = 256, S = RES / T, CAP = 18; // px per tile side, px per metre, pieces kept
   let zoom = 0.75; // px per metre on screen; eased towards the speed-dependent target
@@ -222,7 +223,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
 
   function drawPortrait(ctx, w, h) {
     const cx = w / 2, cy = h * 0.6;
-    const k = zoom * 1.65, angle = car.th - Math.PI, ca = Math.cos(angle), sa = Math.sin(angle);
+    const k = zoom * 1.65, angle = viewTh() - Math.PI, ca = Math.cos(angle), sa = Math.sin(angle);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
     ctx.fillStyle = SEA; ctx.fillRect(0, 0, w, h);
@@ -255,7 +256,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
   const put = v => { if (drawn[n] !== v) { same = false; if (noting) drawn[n] = v; } n++; };
   function sameAsDrawn(note) {
     n = 0; same = true; noting = note;
-    put(car.x); put(car.z); put(car.th); put(zoom); put(paintStamp); put(stats.dead); put(landPath);
+    put(car.x); put(car.z); put(viewTh()); put(zoom); put(paintStamp); put(stats.dead); put(landPath);
     put(mapRoute.length); put(mapRoute.i0 || 0); put(mapRoute.px); put(mapRoute.pz); put(followRoute.length); put(followRoute.i0 || 0); put(followRoute.px); put(followRoute.pz);
     let rs = 0; for (let i = 0; i < mapRoute.length; i++) rs += (mapRoute[i][0] * 0.37 + mapRoute[i][1] * 0.11) * (i + 1);
     let fs = 0; for (let i = 0; i < followRoute.length; i++) fs += (followRoute[i][0] * 0.37 + followRoute[i][1] * 0.11) * (i + 1);
@@ -282,7 +283,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     // a heading up map turning at that rate looks the same; twice a second for what the sum below cannot see, such as a marker changing colour or a move smaller than its steps;
     // and not at all while the picture would come out the same to the pixel (standing still): sameAsDrawn compares everything the picture is made of with what is on the canvas.
     sinceDraw += dt || 0.016;
-    let sig = Math.round(car.x * 4) * 1.7 + Math.round(car.z * 4) * 2.3 + Math.round(car.th * 200) * 31 + Math.round(zoom * 500) * 97 + mapRoute.length + (mapRoute.i0 || 0) + followRoute.length * 7 + (followRoute.i0 || 0) * 13;
+    let sig = Math.round(car.x * 4) * 1.7 + Math.round(car.z * 4) * 2.3 + Math.round(viewTh() * 200) * 31 + Math.round(zoom * 500) * 97 + mapRoute.length + (mapRoute.i0 || 0) + followRoute.length * 7 + (followRoute.i0 || 0) * 13;
     for (const m of mapMarkers) sig += m.x * 0.7 + m.z * 1.3 + (m.size || 0);
     const tr = trouble(), zone = tr.score > TUNE.notice ? zoneOutline(car.x, car.z) : null;
     if (zone) sig += zone.id * 0.013 + (tr.stage >= 3 ? 5 : 3) + Math.round(performance.now() / 250) % 2 * 0.5;   // (the hunt's border blinks)
@@ -294,7 +295,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     mini.beginPath(); mini.arc(W / 2, W / 2, W / 2, 0, Math.PI * 2); mini.clip();
     mini.fillStyle = SEA; mini.fillRect(0, 0, W, W);
     mini.translate(W / 2, W / 2);
-    mini.rotate(car.th - Math.PI);
+    mini.rotate(viewTh() - Math.PI);
     mini.scale(zoom, zoom);
     if (stats.dead > 0 && landPath) { mini.translate(-car.x, -car.z); mini.fillStyle = LAND; mini.fill(landPath); mini.translate(car.x, car.z); }   // pieces that stay blank (see the top of this file): at least the land
     drawTiles(R);
@@ -302,7 +303,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     // Markers from other modules (missions, stigghiulari, other players), drawn after restore() in plain
     // screen space: rotate each offset by the same angle as the map (heading up), scale like the map.
     // Off-map markers are pinned to the rim so the direction still reads.
-    const a = car.th - Math.PI, ca = Math.cos(a), sa = Math.sin(a), k = zoom;
+    const a = viewTh() - Math.PI, ca = Math.cos(a), sa = Math.sin(a), k = zoom;
     const drawRoute = (route, color) => {
       if (route.length < 2) return;
       mini.save(); mini.beginPath(); mini.arc(W / 2, W / 2, W / 2, 0, Math.PI * 2); mini.clip();
