@@ -10,6 +10,7 @@
 //   A nitro       and handbrake     Start  close the menu                offer card: A accept, B refuse
 //   B horn        Y camera          Y  map or list (the picker)          X / LB accept / refuse a call or a tape          arrival card: A yes, B no
 //   RB fly        Select big map    X  events on the map
+//                                   LB RB  the screen's own tabs         LT RT  the menu's tabs (on the map, where the triggers zoom: LB RB)
 //   X doors (kept down: bonnet)      right stick: up lights, left / right indicators, down hazards      kept down: d-pad right station, L3 next vehicle
 //   Start menu    L3 reset car      The map: left stick pans, right stick moves a pointer, A clicks, LT / RT zoom
 //   R3 players    In menus: LB / RB turn the tabs (Garage, Options). d-pad up talk, down drink, left radio on or off, right next song
@@ -159,7 +160,7 @@ export function setupGamepad({ game, car, turnFootView }) {
     if (c !== 'drive') wasMode = '';
     if (c !== lastCtx) { for (const k in held) delete held[k]; if (c !== 'drive') releaseAll(); if (c !== 'wheel') { wheelSel = -1; wheelMark(-1); } lastCtx = c; }
     const dir = { up: b(12) || ay < -0.6, down: b(13) || ay > 0.6, left: b(14) || ax < -0.6, right: b(15) || ax > 0.6 };
-    const A = edge('a', b(0)), B = edge('b', b(1)), X = edge('x', b(2)), Y = edge('y', b(3)), LB = edge('lb', b(4)), RB = edge('rb', b(5)), SEL = edge('sel', b(8)), START = edge('start', b(9)), R3 = edge('r3', b(11));
+    const A = edge('a', b(0)), B = edge('b', b(1)), X = edge('x', b(2)), Y = edge('y', b(3)), LB = edge('lb', b(4)), RB = edge('rb', b(5)), SEL = edge('sel', b(8)), START = edge('start', b(9)), R3 = edge('r3', b(11)), LT = edge('lt', b(6)), RT = edge('rt', b(7));   // LT, RT: read every frame, so a trigger held from the road is not a fresh press in the menu
     const dUp = edge('du', b(12)), dDown = edge('dd', b(13)), dLeft = edge('dl', b(14)), dRight = edge('dr', b(15));
 
     if (c === 'drive') {
@@ -228,6 +229,7 @@ export function setupGamepad({ game, car, turnFootView }) {
       if (px || py || Math.abs(zoom - 1) > 1e-4) dispatchEvent(new CustomEvent('pd-map-drive', { detail: { dx: px * 900 * dt, dy: py * 900 * dt, zoom, x: cx, y: cy } }));
       if (A) clickAt(cx, cy);
       if (B) tap('Escape'); if (START) tap('KeyP'); if (Y) tap('KeyL'); if (X) tap('KeyE');
+      if (LB) hubStep(-1); if (RB) hubStep(1);   // the triggers zoom here, so the bumpers turn the menu's tabs
       return;
     }
     // the menus, the Garage, the title: the keys of the keyboard
@@ -240,6 +242,14 @@ export function setupGamepad({ game, car, turnFootView }) {
     if (B) tap('Escape'); if (START) tap('KeyP'); if (X) tap('KeyE');
     if (Y) { const rnd = document.querySelector('[data-name=garage].on [data-gx=rndlook], [data-name=garage].on [data-gx=drrnd]'); if (rnd) rnd.click(); else tap('KeyL'); }   // in the Garage, Y is Casuale
     if (LB) tabStep(-1); if (RB) tabStep(1);
+    if (LT) hubStep(-1); if (RT) hubStep(1);   // LT and RT turn the tabs of the menu itself (Missioni, Garage, Autista, Mappa, Opzioni)
+  }
+  // The bar of tabs the main menu and the pause share (src/ui.js, [data-hub]): one step left or right, from any control of the screen
+  function hubStep(d) {
+    const tabs = [...document.querySelectorAll('.pd-hubbar.on [data-hub]')].filter(e => e.offsetParent !== null);
+    if (tabs.length < 2) return;
+    const at = tabs.findIndex(e => e.getAttribute('aria-selected') === 'true'), n = tabs[Math.max(0, Math.min(tabs.length - 1, (at < 0 ? 0 : at) + d))];
+    if (n && n !== tabs[at]) n.click();
   }
   // LB and RB turn the tabs of a screen (the Garage's categories and the driver's, the tabs of Options), as on a console
   function tabStep(d) {
