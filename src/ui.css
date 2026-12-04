@@ -1059,3 +1059,39 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 @keyframes pd-hdown { from { transform: translateY(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (max-aspect-ratio: 1/1) { .pd-hrow { flex-wrap: wrap; height: auto; } .pd-hcard, .pd-hcard.go { flex: 1 1 40%; height: 96px; } .pd-hcard.go { flex-basis: 100%; height: 130px; } .pd-s-menu .pd-hlogo { width: 62%; top: 140px; } }
 @media (prefers-reduced-motion: reduce) { .pd-opening * { animation: none !important; } }
+
+/* ---------- Options from the main menu: a top bar, the categories down the left, one setting to a line (an 844 x 390 drawing; --u is one of its pixels). The side panel while driving keeps its own look. ---------- */
+.pd-topcash, .pd-ocomandi { display: none; }
+#pd-ui:not([data-st=pause]) .pd-s-options { --u: min(calc(var(--vh, 1vh) * 100 / 390), calc(var(--vw, 1vw) * 100 / 844)); padding: 0; display: block; }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-card { position: absolute; inset: 0; width: auto; max-height: none; display: grid; grid-template-columns: calc(var(--pad-l) + var(--u) * 232) minmax(0, 1fr); grid-template-rows: calc(var(--pad-t) + var(--u) * 54) auto minmax(0, 1fr); gap: 0; padding: 0; border-radius: 0; box-shadow: none; background: rgba(20,12,17,.9); }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-card::before { display: none; }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-head { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; justify-content: space-between; padding: var(--pad-t) calc(var(--pad-r) + var(--u) * 16) 0 calc(var(--pad-l) + var(--u) * 56); background: rgba(20,12,17,.96); border-bottom: 1px solid rgba(255,249,246,.2); }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-h { font-size: calc(var(--u) * 19); text-shadow: none; text-transform: none; }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-h .pd-l2 { display: none; }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-topcash { display: block; font: 400 calc(var(--u) * 19)/1 var(--pd-race); }
+#pd-ui:not([data-st=pause]) .pd-s-options [data-do=back] { position: fixed; left: var(--pad-l); right: auto; top: var(--pad-t); bottom: auto; min-width: 0; width: calc(var(--u) * 48); height: calc(var(--u) * 54); min-height: 0; padding: 0; background: none; box-shadow: none; transform: none; font-size: 0; color: #fff; }
+#pd-ui:not([data-st=pause]) .pd-s-options [data-do=back] > * { display: none; }
+#pd-ui:not([data-st=pause]) .pd-s-options [data-do=back]::before { content: '‹'; position: static; width: auto; height: auto; background: none; transform: none; font: 700 calc(var(--u) * 28)/1 var(--pd-cond); }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-actions { position: absolute; width: 0; height: 0; margin: 0; }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-otabs { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; gap: calc(var(--u) * 4); padding: calc(var(--u) * 10) calc(var(--u) * 16) 0 calc(var(--pad-l) + var(--u) * 20); margin: 0; background: none; border: 0; }
+#pd-ui:not([data-st=pause]) .pd-s-options :is(.pd-otab, .pd-ocomandi) { display: block; flex: 0 0 auto; width: 100%; min-height: calc(var(--u) * 40); padding: 0 calc(var(--u) * 10); text-align: left; border: 0; border-radius: calc(var(--u) * 5); background: none; box-shadow: none; transform: none; color: #fff; opacity: .75; cursor: pointer; font: 700 calc(var(--u) * 15)/1.1 var(--pd-cond); letter-spacing: 0; text-transform: none; }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-otab > span { transform: none; }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-otab[aria-selected=true] { background: #3b2431; opacity: 1; }
+.pd-kb .pd-s-options :is(.pd-otab, .pd-ocomandi):focus { outline: 3px solid #fff; }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-scrollwrap { grid-column: 2; grid-row: 2 / 4; min-height: 0; padding: 0 calc(var(--pad-r) + var(--u) * 20) var(--pad-b) 0; }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-grid { grid-template-columns: minmax(0, 1fr); gap: 0; align-content: start; padding: calc(var(--u) * 8) calc(var(--u) * 4); }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-row { flex-direction: row; align-items: center; gap: calc(var(--u) * 14); min-height: calc(var(--u) * 62); border-bottom: 1px solid rgba(255,249,246,.12); grid-column: auto; }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-row:is(.pd-name, .pd-cloud, .pd-pin) { align-items: flex-start; padding: calc(var(--u) * 10) 0; }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-row > .pd-lab { flex: 0 0 calc(var(--u) * 120); flex-direction: column; align-items: flex-start; gap: 2px; font-size: calc(var(--u) * 15); letter-spacing: 0; text-transform: none; color: #fff; }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-row > .pd-lab .pd-l2 { display: none; }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-row > :not(.pd-lab) { flex: 1 1 auto; min-width: 0; }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-seg { padding: calc(var(--u) * 3); gap: calc(var(--u) * 3); border-radius: calc(var(--u) * 9); background: rgba(255,249,246,.07); }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-segb { flex: 1 1 0; min-width: 0; min-height: calc(var(--u) * 38); transform: none; border-radius: calc(var(--u) * 7); background: none; box-shadow: none; letter-spacing: 0; text-transform: none; font-size: calc(var(--u) * 15); }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-segb > span { transform: none; }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-segb[aria-pressed=true] { background: #f48fbc; color: #140c11; }
+#pd-ui:not([data-st=pause])[data-screen=options] :is(.pd-bar, .pd-fsbtn) { visibility: hidden !important; }   /* the top bar is the whole top */
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-otab::after { display: none; }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-row[data-opt=camera] .pd-seg { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-row[data-opt=camera] .pd-segb { font-size: calc(var(--u) * 13); }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-netseg .pd-segb { flex: 0 0 auto; padding: 0 calc(var(--u) * 12); }
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-thumb { width: calc(var(--u) * 28); height: calc(var(--u) * 28); margin: calc(var(--u) * -14) 0 0 calc(var(--u) * -14); top: 50%; transform: none; border-radius: 50%; background: #fff9f6 repeating-linear-gradient(90deg, transparent 0 2px, #9a8e94 2px 4px) center / 10px 10px no-repeat; box-shadow: 0 0 0 1px #f48fbc; }
