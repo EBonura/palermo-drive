@@ -107,7 +107,7 @@ const SPOTS = [
   // outside the centro (Nominatim positions)
   ['Politeama (Piazza Ruggero Settimo)', 38.1247846, 13.3559943, 'Politeama / Libertà'],
   ['Via della Libertà', 38.1387821, 13.3465045, 'Politeama / Libertà'],
-  ['Porta Felice e Foro Italico', 38.1195699, 13.3713217],
+  ['Porta Felice e Foro Italico', 38.1196317, 13.3715234],   // on the Foro Italico in front of the gate (the old point was on the road between its two piers: the lapa stood inside them, the camera in the stone)
   ['Stadio Renzo Barbera', 38.1528194, 13.3420112],
   ['La Favorita (Palazzina Cinese)', 38.1667781, 13.3303513],
   ['Santuario di Santa Rosalia', 38.1680111, 13.3518430],
@@ -462,17 +462,13 @@ const pedestrian = (() => {
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.025; shadow.visible = false; shadow.renderOrder = 1; scene.add(shadow);
   return { sprite, shadow, uv, t: 0, cell: -1, flip: null, ready: false };
 })();
-// Jobs done in the vehicle: with one running you stay at the wheel (the passengers and the load ride on the vehicle, the clock and the
-// finish ring are the vehicle's). The university jobs have steps on foot and the pubs are places to stand in, so they are not here.
-const RIDE_JOBS = new Set(['fare', 'urgent', 'food', 'delivery', 'tour', 'festino', 'hit', 'quiet', 'wanderer', 'race', 'pedalo']);
 function setOnFoot(on) {
   if (on === onFoot) return;
   if (on && answerUp()) return;   // a call or a tape is asking: answer it first, by key, pad or tap alike (the keyboard's E already waited)
-  if (on && RIDE_JOBS.has(missions.state?.ev?.slot?.kind)) { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: car.x, z: car.z, text: T('Prima finisci u travagghiu!', 'Finish the job first!') } })); return; }   // DRAFT words for the owner
   if (on && (car.flying || car.wet > 0.05 || car.agl > 2)) return;
   if (on && Math.hypot(car.vx, car.vz) > 1) return;
   const exit = on ? safeExitPoint() : null;
-  if (on && !exit) { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: car.x, z: car.z, text: T('Un c\u2019è spazio pi scìnniri!', 'No room to get out!') } })); return; }
+  if (on && !exit) { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: car.x, z: car.z, text: T('Un c\u2019è spaziu pi scìnniri!', 'No room to get out!') } })); return; }
   onFoot = on;
   car.onFoot = on;
   car.vx = car.vz = car.vf = 0;
@@ -508,7 +504,7 @@ function keyed(pad, label) {   // 'KEY · WORDS' -> the pad's sign (hidden witho
 }
 function updateFootButton() {
   const label = onFoot ? T('Q · ACCHIANA', 'Q · GET IN') : T('E · SCINNI', 'E · GET OUT');
-  const aria = onFoot ? T('Acchiana in auto', 'Get into a car') : T('Scinni dalla macchina', 'Get out of the car');
+  const aria = onFoot ? T('Acchiana nta màchina', 'Get into a car') : T('Scinni râ màchina', 'Get out of the car');
   const disabled = !onFoot && (car.flying || car.wet > 0.05 || car.agl > 2 || Math.hypot(car.vx, car.vz) > 1);
   if (actionButton.dataset.label !== label) {   // 'E · SCINNI': the key gives way to the pad's button while a pad is in use
     actionButton.dataset.label = label;
@@ -516,7 +512,7 @@ function updateFootButton() {
   }
   if (actionButton.getAttribute('aria-label') !== aria) actionButton.setAttribute('aria-label', aria);
   if (actionButton.disabled !== disabled) actionButton.disabled = disabled;
-  const title = disabled ? T('Aspetta di essere a terra', 'Wait until you are on the ground') : '';
+  const title = disabled ? T('Aspetta ri èssiri nterra', 'Wait until you are on the ground') : '';
   if (actionButton.title !== title) actionButton.title = title;
   if (onFoot) {
     const now = performance.now();
@@ -700,7 +696,7 @@ addEventListener('keydown', e => {
 });
 const actionButton = document.createElement('button');
 actionButton.type = 'button'; actionButton.className = 'pd-act'; actionButton.textContent = 'E · SCINNI'; actionButton.hidden = true;
-actionButton.setAttribute('aria-label', 'Scinni dalla macchina');
+actionButton.setAttribute('aria-label', 'Scinni râ màchina');
 actionButton.addEventListener('click', () => { if (game.state !== 'play') return; if (onFoot) enterOwnCar(); else if (!actionButton.disabled) setOnFoot(true); });
 zone('act').appendChild(actionButton);
 const vehiclePrompt = createVehiclePrompt({
@@ -717,8 +713,8 @@ for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapt
 punchButton.addEventListener('click', e => { if (!e.detail && game.state === 'play' && onFoot) punchOnFoot(); });   // the keyboard's Enter on the button (a pointer's click has already slapped)
 zone('act').appendChild(punchButton);
 const jumpButton = document.createElement('button');
-jumpButton.type = 'button'; jumpButton.className = 'pd-act pd-jump'; jumpButton.replaceChildren(...keyed('A', T('SPACE · SALTA', 'SPACE · JUMP'))); jumpButton.hidden = true;
-jumpButton.setAttribute('aria-label', T('Salta', 'Jump'));
+jumpButton.type = 'button'; jumpButton.className = 'pd-act pd-jump'; jumpButton.replaceChildren(...keyed('A', T('SPACE · SAUTA', 'SPACE · JUMP'))); jumpButton.hidden = true;
+jumpButton.setAttribute('aria-label', T('Sauta', 'Jump'));
 jumpButton.addEventListener('click', () => { if (game.state === 'play' && onFoot) footJumpRequested = true; });
 zone('act').appendChild(jumpButton);
 const callButton = document.createElement('button');
@@ -989,7 +985,7 @@ function showKeyHint() {
   try { if (localStorage.getItem('palermoDrive.keyhint')) return; localStorage.setItem('palermoDrive.keyhint', '1'); } catch (e) { /* private mode: show it anyway */ }
   const el = document.createElement('div');
   el.id = 'keyhint';
-  el.textContent = T('Premi ? per i comandi', 'Press ? for controls');
+  el.textContent = T('Premi ? pi comandi', 'Press ? for controls');
   zone('act').appendChild(el);
   setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 700); }, 4500);
 }
