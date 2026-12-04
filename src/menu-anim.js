@@ -125,35 +125,12 @@ export function menuAnim(ui, name, el, run, screenOf) {
 }
 
 // Back to the menu. `run` shows the menu; `card()` is the card the screen came from; `screen` is the screen being left.
-// The Garage's shutter comes down and goes up on the menu. Every other screen shrinks back into its button, quickly; `scene` is the canvas to take along when the screen is drawn in 3D.
+// Every screen shrinks back into its button, quickly; `scene` is the canvas to take along when the screen is drawn in 3D (Garage and Autista).
 const SHRINK_MS = 190;
 export function menuExit(ui, name, run, card, screen, scene) {
   if (busy) return true;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-  if (name !== 'garage') { shrink(run, card, screen, name === 'welDriver' ? scene : null); return true; }
-  const k = KINDS.garage;
-  busy = true;
-  const { stage, toCard } = makeStage(ui), speed = FAST * 1.35;
-  let t0 = null, done = false, wait = false;
-  const finish = () => { stage.remove(); busy = false; };
-  const act = () => {
-    if (done) return; done = true;
-    const after = () => { wait = false; t0 = null; };
-    try { const p = run(); if (p?.then) { wait = true; p.then(after, after); } else after(); } catch (e) { console.warn(e); }
-  };
-  const step = now => {   // forwards: the shutter drops over the Garage and rises on the menu
-    if (!busy) return;
-    if (wait) return requestAnimationFrame(step);
-    if (t0 === null) t0 = now;
-    const t = (now - t0) * speed, r = toCard(null);
-    if (t >= k.at && !done) { stage.innerHTML = k.draw(k.at, r); act(); return requestAnimationFrame(step); }
-    const at = done ? k.at + t : t;
-    if (at >= k.end) return finish();
-    stage.innerHTML = k.draw(at, r);
-    requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-  setTimeout(() => { if (busy && stage.isConnected) { act(); finish(); } }, 6000);
+  shrink(run, card, screen, name === 'garage' || name === 'welDriver' ? scene : null);
   return true;
 }
 // A picture of the screen being left (its canvases and, for a 3D one, the scene behind) is laid over the menu and shrunk into the button.
