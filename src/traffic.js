@@ -1569,6 +1569,9 @@ Object.assign(MODELS, buildPoliceModels());
       const deckY = v.route[0]?.br ? topY(v.x, v.z) : NaN;
       const y = Number.isFinite(deckY) ? deckY : groundY(v.x, v.z);
       const stolen = { model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: FULL[model] ? FULL[model]() : MODELS[model], material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
+      // taking a patrol's car brings the police (at least three sirens); taking a picciotto's scooter counts with his quarter, not with them
+      if (v.cop && v.cop.mob) dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind: 'steal', amt: 8 } }));
+      else if (v.cop || model === 'polizia' || model === 'carab' || model === 'apePol') police.chaos('steal');
       removeAt(i);
       return stolen;
     },

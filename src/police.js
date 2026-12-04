@@ -75,7 +75,7 @@ export function createPolice(env, T) {
   addEventListener('pd-time', e => { night = !!(e.detail && e.detail.isNight); });
 
   // ---------- chaos in ----------
-  const GAIN = { yeet: 0.7, chain: 0.15, knock: 0.45, hitcop: 1.1, fence: 0.08, hedge: 0.06, wall: 0.2 }, LIMIT = { yeet: 0.3, chain: 0.3, knock: 0.12, hitcop: 0.5, fence: 0.4, hedge: 0.4, wall: 0.5 };   // fence, hedge and wall: smashed garden walls and fences (src/fences.js, src/props.js)
+  const GAIN = { yeet: 0.7, chain: 0.15, knock: 0.45, hitcop: 1.1, steal: 2, fence: 0.08, hedge: 0.06, wall: 0.2 }, LIMIT = { yeet: 0.3, chain: 0.3, knock: 0.12, hitcop: 0.5, fence: 0.4, hedge: 0.4, wall: 0.5 };   // fence, hedge and wall: smashed garden walls and fences (src/fences.js, src/props.js)
   // shaking them off (4 Dec 2026, the owner: it almost never goes down): out of sight for HIDE_S seconds, then the heat falls by COOL_RATE a second (five sirens in 20 s)
   const HIDE_S = 3, COOL_RATE = 0.25;
   const MINOR = new Set(['market', 'sidewalk', 'fence', 'hedge', 'wall']);   // mess that adds heat but does not give you away
@@ -88,6 +88,7 @@ export function createPolice(env, T) {
     try { dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind, amt: add } })); } catch (e) { /* no events */ }   // the neighbourhood score listens too (src/danger.js)
     heat = clamp(heat + add * HEAT_RATE, 0, 5);   // the level climbs slower than the chaos happens (the owner, 4 Nov); the neighbourhood score above still gets the full event
     if (kind === 'hitcop') heat = Math.max(heat, 1.6);
+    if (kind === 'steal') heat = Math.max(heat, 2.6);   // a patrol's own car taken from under it (src/traffic.js takeVehicle): three sirens at least
     if (!MINOR.has(kind)) { unseenT = 0; spotted(); }
     if (was <= 0 && heat > 0) { spotted(); startT = time + 4.5 + Math.random() * 3; engageAmbient(); }
   }
