@@ -1,9 +1,9 @@
 // Bounded billboard batch using the same stock seated driver atlas as player rigs.
 // The texture is borrowed; the batch owns its material, geometry and instance buffers.
 import * as THREE from 'three';
-import DEFAULT_DRIVER_PNG from './driver-default.json' with { type: 'json' };
 import { entries } from '../engine/assets/compiled-street.js';
 import { readDriverProfile } from '../../assets/peds/people.js';
+import { renderRiderAtlas } from '../../assets/peds/rider-atlas.js';
 import { getTwoWheelModel } from './two-wheel-builder.js';
 import { trafficAttribute, trafficBatch } from './traffic-geometry.js';
 
@@ -12,13 +12,18 @@ const { crop, frameSize, directions } = sprite;
 const px = seats.metersPerPixel;
 const UP = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 
-// Caller owns the returned texture. It uses the same default image as driver.js.
-export function createTrafficRiderTexture() {
-  const texture = new THREE.TextureLoader().load(DEFAULT_DRIVER_PNG);
+// Caller owns the returned texture. Built with renderRiderAtlas so hands reach
+// the handlebar and feet rest on the footpegs/deck instead of a generic car seat.
+export function createTrafficRiderTexture(modelId = 'urban-scooter') {
+  const model = getTwoWheelModel(modelId) || getTwoWheelModel('urban-scooter');
+  const atlas = renderRiderAtlas({ leg: 19, tor: 14, tw: 12 }, model.riderAnchors, { scale: 2, unitsPerMetre: 12 });
+  const texture = new THREE.DataTexture(atlas.pixels, atlas.width, atlas.height, THREE.RGBAFormat, THREE.UnsignedByteType);
+  texture.flipY = true;
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
+  texture.needsUpdate = true;
   return texture;
 }
 
