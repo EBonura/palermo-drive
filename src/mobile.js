@@ -47,8 +47,7 @@ export function setupMobile({ keys, camState, renderer, camera }) {
     if (!m) { m = el('meta'); m.name = 'viewport'; document.head.appendChild(m); }
     m.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content';
     const stop = e => e.preventDefault();
-    // Safari ignores user-scalable=no: block pinch gestures and rubber-banding explicitly.
-    for (const t of ['gesturestart', 'gesturechange', 'gestureend', 'contextmenu', 'selectstart', 'dragstart']) document.addEventListener(t, stop);
+    for (const t of ['contextmenu', 'selectstart', 'dragstart']) document.addEventListener(t, stop);
     document.addEventListener('touchmove', stop, { passive: false });
     let lastEnd = 0;
     document.addEventListener('touchend', e => { // double-tap zoom
@@ -154,6 +153,19 @@ export function setupMobile({ keys, camState, renderer, camera }) {
     if (fingers.get(e.pointerId) !== k) { fingers.set(e.pointerId, k); sync(); }
   }
   function onUp(e) { if (fingers.delete(e.pointerId)) sync(); }
+
+  // ---- no page zoom, on any device, from the first frame (players zoomed by accident mid-game) ----
+  // Safari ignores user-scalable=no, so: pinch gestures cancelled, two-finger moves cancelled on the way down
+  // (before the menus stop their touchmoves for list scrolling, so one finger still scrolls them), and on
+  // desktop ctrl or cmd with + - 0 and ctrl+wheel (a trackpad pinch). The start map zooms itself on the wheel.
+  // Browser menu zoom and the system's accessibility zoom are out of a page's reach.
+  (function noZoom() {
+    const stop = e => e.preventDefault();
+    for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, stop, { passive: false });
+    addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { capture: true, passive: false });
+    addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+    addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && /^(Equal|Minus|Digit0|NumpadAdd|NumpadSubtract|Numpad0)$/.test(e.code)) e.preventDefault(); });
+  })();
 
   function enable() {
     if (enabled) return;
