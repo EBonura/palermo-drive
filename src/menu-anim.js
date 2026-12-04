@@ -127,14 +127,14 @@ export function menuAnim(ui, name, el, run, screenOf) {
 // Back to the menu. `run` shows the menu; `card()` is the card the screen came from; `screen` is the screen being left.
 // Every screen shrinks back into its button, quickly; `scene` is the canvas to take along when the screen is drawn in 3D (Garage and Autista).
 const SHRINK_MS = 190;
-export function menuExit(ui, name, run, card, screen, scene) {
+export function menuExit(ui, name, run, card, screen, scene, bar) {
   if (busy) return true;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-  shrink(run, card, screen, name === 'garage' || name === 'welDriver' ? scene : null);
+  shrink(run, card, screen, name === 'garage' || name === 'welDriver' ? scene : null, bar);
   return true;
 }
 // A picture of the screen being left (its canvases and, for a 3D one, the scene behind) is laid over the menu and shrunk into the button.
-function shrink(run, card, screen, scene) {
+function shrink(run, card, screen, scene, bar) {
   busy = true;
   // the next frame, so that the 3D canvas still holds the picture the game has just drawn
   requestAnimationFrame(() => {
@@ -153,6 +153,7 @@ function shrink(run, card, screen, scene) {
     const scrolled = [...screen.querySelectorAll('*')].map((n, i) => [i, n.scrollTop]).filter(x => x[1]);
     for (const n of [copy, ...copy.querySelectorAll('*')]) { n.style.animation = 'none'; n.style.transition = 'none'; }   // a copy must not play the screen's entrance again
     wrap.append(copy);
+    if (bar) { const b = bar.cloneNode(true); b.style.transition = 'none'; wrap.append(b); }   // the tab bar goes with its screen
     const parent = screen.parentNode;
     const end = () => { wrap.remove(); busy = false; };
     screen.style.transition = 'none';   // the copy is the way out: the screen itself goes at once, no fade of its own underneath

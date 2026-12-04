@@ -236,7 +236,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
   const root = screen.querySelector('.gx-root'), card = screen.querySelector('.pd-garage');
   // the vehicle is framed in the middle of the screen, between the top bar and the band
-  scene.setPanel(() => { const t = root.querySelector('.gx-top'), d = root.querySelector('.gx-band'); return t && d ? { top: t.offsetHeight * vp.z, bottom: d.offsetHeight * vp.z } : 0; });
+  scene.setPanel(() => { const t = root.querySelector('.gx-top'), d = root.querySelector('.gx-band'); return t && d ? { top: (t.offsetTop + t.offsetHeight) * vp.z, bottom: d.offsetHeight * vp.z } : 0; });
   scene.setInput(screen, card);                          // drag to turn round the vehicle, pinch or wheel to zoom; not over the bar, the band or the buttons
   button.hidden = false;
   let wantDriver = false, fromMenu = false, wantOb = null, ob = null;   // ob: the first-run screens, while they run
@@ -534,7 +534,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   function originalDrv() { driver.clear(); D.spec = null; D.idle = null; if (fromMenu && onExit) onExit(); else toStep(1); }   // back to the default driver; the next visit starts again from the default person
   function paintAll() {
     keep(() => {
-      root.classList.toggle('drv', step === 3); elTurn.hidden = step !== 3;
+      root.classList.toggle('drv', step === 3); root.dataset.step = step; elTurn.hidden = step !== 3;
       paintTop(); paintBand(); paintInfo(); if (step === 3) drawPortrait();
       if (ob) paintOb(); else { elOb.hidden = true; elOb.dataset.step = ''; }
     });
@@ -714,6 +714,10 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     },
     onboardNext(o) { wantOb = o; },
     driverNext() { wantDriver = true; },
+    // the one menu's tabs (src/ui.js): Garage and Autista are the same place
+    view: () => (step === 3 ? 'driver' : 'garage'),
+    onboarding: () => !!ob,
+    show(which) { if (!entered || ob) return; if (which === 'driver') { fromMenu = true; toDriver(); } else { fromMenu = false; toStep(1); } },
     leave() { entered = false; ob = null; if (document.activeElement === elNameIn) elNameIn.blur(); pending = null; hv = null; scene.leave(); document.documentElement.classList.remove('pd-in-garage', 'pd-in-garage-ui'); },
     render() { if (entered) paintAll(); },
     applyLang() { if (entered) paintAll(); },

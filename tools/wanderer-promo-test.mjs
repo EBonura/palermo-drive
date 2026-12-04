@@ -15,7 +15,7 @@ for (const [tag, vp] of SIZES) {
   await p.waitForFunction(() => window.game?.car && window.__missions?.wanderer && window.__missions.X.kinds.wanderer, { timeout: 120000 }); await wait(3000);
   // 2. Options
   await p.keyboard.press('Escape'); await wait(1000);
-  await p.evaluate(() => document.querySelector('.pd-sidelist [data-do="options"]')?.click()); await wait(2500);
+  await p.evaluate(() => document.querySelector('.pd-hubbar [data-hub="options"]')?.click()); await wait(2500);
   await p.evaluate(() => { for (const e of document.querySelectorAll('.pd-s-options *')) if (e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY)) e.scrollTop = 99999; }); await wait(600); await shot('options');
   // 3. the mission's result card with the link
   await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.game?.car && window.__missions?.wanderer && window.__missions.X.kinds.wanderer, { timeout: 120000 }); await wait(3000);

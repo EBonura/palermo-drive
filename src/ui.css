@@ -148,8 +148,8 @@ html.pd-title :is(#hud, .tc) { visibility: hidden !important; }
 .pd-btn::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: linear-gradient(180deg, var(--pd-amber), var(--pd-pink)); transition: width .12s ease; }
 .pd-btn > .pd-in { display: flex; flex-direction: column; gap: 3px; transform: skewX(11deg); padding-left: 10px; min-width: 0; }
 /* the title menu, the side menu and the Back buttons: real padding above and below the text, and air between the label and its subtitle */
-.pd-menu .pd-btn, .pd-side .pd-btn, .pd-actions .pd-btn { padding-top: clamp(5px, calc(var(--vh, 1vh) * 1.1), 10px); padding-bottom: clamp(5px, calc(var(--vh, 1vh) * 1.1), 10px); }
-.pd-menu .pd-btn > .pd-in, .pd-side .pd-btn > .pd-in, .pd-actions .pd-btn > .pd-in { gap: clamp(3px, calc(var(--vh, 1vh) * .7), 6px); }
+.pd-menu .pd-btn, .pd-actions .pd-btn { padding-top: clamp(5px, calc(var(--vh, 1vh) * 1.1), 10px); padding-bottom: clamp(5px, calc(var(--vh, 1vh) * 1.1), 10px); }
+.pd-menu .pd-btn > .pd-in, .pd-actions .pd-btn > .pd-in { gap: clamp(3px, calc(var(--vh, 1vh) * .7), 6px); }
 .pd-l2 { display: block; font: 600 clamp(11px, calc(var(--vh, 1vh) * 2.5), 15px)/1 var(--pd-cond); letter-spacing: .2em; opacity: .72; }
 .pd-btn.sm { min-height: clamp(40px, calc(var(--vh, 1vh) * 9), 54px); font-size: clamp(18px, calc(var(--vh, 1vh) * 4.2), 26px); }
 .pd-btn:active { transform: skewX(-11deg) scale(.98); }
@@ -578,40 +578,8 @@ html.touch #pd-ui:is([data-screen=start], [data-screen=garage], [data-screen=opt
 .pd-mp-hint { position: absolute; z-index: 2; left: var(--pad-l); bottom: var(--pad-b); padding: 4px 10px; border-radius: 4px; background: rgba(11,7,9,.7); color: #fff; font: 600 12px/1.2 var(--pd-cond); letter-spacing: .08em; pointer-events: none; }
 html.touch .pd-mp-hint { display: none; }
 
-/* ---------- the menu panel (in game): slides in from the left, under the bar's corner, and the game keeps drawing beside it ---------- */
-.pd-s-side { padding: calc(var(--pad-t) + 54px) var(--pad-r) var(--pad-b) var(--pad-l); justify-content: flex-start; align-items: flex-start; transform: none; }
-/* a card like the Garage's and the start map's: rounded, bordered, as tall as its buttons (it scrolls inside itself when the screen is too short), under the radio bar. It slides in from the left when the game pauses and out when it resumes */
-.pd-side { width: min(calc(var(--vw, 1vw) * 88), 340px); max-height: 100%; display: flex; flex-direction: column; gap: clamp(6px, calc(var(--vh, 1vh) * 1.5), 12px); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; overscroll-behavior: contain;
-  padding: clamp(12px, calc(var(--vh, 1vh) * 2.6), 20px) clamp(12px, calc(var(--vh, 1vh) * 2.6), 20px); border-radius: 6px; background: linear-gradient(180deg, rgba(28,18,24,.92), rgba(11,7,10,.94));
-  box-shadow: inset 0 0 0 2px rgba(245,169,201,.4), inset 0 4px 0 -1px var(--pd-pink), 0 14px 50px rgba(8,2,20,.6);
-  opacity: 0; transform: translateX(calc(-100% - 40px)); transition: transform .26s cubic-bezier(.2,.8,.2,1), opacity .2s ease; touch-action: pan-y; }
-.pd-s-side.on .pd-side { transform: none; opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .pd-side { transition: none; } }
-#pd-ui[data-st=pause][data-screen=side] .pd-dim { background: linear-gradient(90deg, rgba(10,6,9,.38) 0%, rgba(10,6,9,.16) 36%, rgba(10,6,9,0) 62%); }   /* the card is its own panel now: the game behind is only a little dimmed at the left
-/* now playing, on top: play or pause, next, and the label, the title and the credits */
-.pd-side .pd-np { display: none; }   /* the radio bar is on every screen, in the same place: its twin here would sit under it */
-.pd-np { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 56px; padding: 6px 12px 6px 6px; border-radius: 30px; background: rgba(255,255,255,.07); }
-.pd-np .pd-bbtn { width: 40px; height: 40px; background: rgba(255,255,255,.14); }
-.pd-np .pd-bbtn svg { width: 20px; height: 20px; }
-.pd-np:is([data-theme=metal], [data-theme=match]) .pd-bbtn { display: none; }
-.pd-npt { flex: 1 1 0; min-width: 0; margin-left: 4px; display: flex; flex-direction: column; gap: 1px; }
-.pd-npt > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pd-npl { font: 600 9px/1.1 var(--pd-cond); letter-spacing: .16em; text-transform: uppercase; color: var(--pd-amber); }
-.pd-npn { font: 700 16px/1.1 var(--pd-cond); letter-spacing: .03em; }
-.pd-nps { font: 600 11px/1.15 var(--pd-cond); letter-spacing: .04em; opacity: .75; }
-.pd-sidelist { flex: 0 0 auto; gap: clamp(5px, calc(var(--vh, 1vh) * 1.3), 10px); padding-right: 0; }
-.pd-side .pd-btn.sm { flex: 0 0 auto; min-height: clamp(36px, calc(var(--vh, 1vh) * 8), 52px); font-size: clamp(17px, calc(var(--vh, 1vh) * 3.9), 24px); }
-.pd-side .pd-btn .pd-chev { flex: 0 0 auto; }
-.pd-side .pd-btn.drive.sm { min-height: clamp(40px, calc(var(--vh, 1vh) * 9), 60px); font-size: clamp(20px, calc(var(--vh, 1vh) * 4.6), 30px); }
-.pd-side .pd-grp { margin-top: clamp(4px, calc(var(--vh, 1vh) * 1.2), 12px); }
-.pd-side .pd-quit::before { background: linear-gradient(180deg, var(--pd-violet), var(--pd-pink)); }
-.pd-side .pd-quit:not(:hover):not(:focus):not(.pd-hot) { background: rgba(10,6,9,.5); box-shadow: inset 0 0 0 2px rgba(245,169,201,.2); color: rgba(255,255,255,.82); }
 .pd-quitsub { text-transform: none; letter-spacing: .08em; color: var(--pd-amber); }
 .pd-quitsub[hidden] { display: none; }
-.pd-sidepair { display: flex; gap: 6px; flex: 0 0 auto; }   /* Missioni and Collezioni share a row: the compact phone menu has no room for one more */
-.pd-side .pd-sidepair .pd-btn { flex: 1 1 0; width: auto; min-width: 0; padding-left: clamp(12px, calc(var(--vh, 1vh) * 2.4), 20px); padding-right: 6px; font-size: clamp(15px, calc(var(--vh, 1vh) * 3.5), 22px); }
-.pd-sidepair .pd-btn > .pd-in { padding-left: 8px; min-width: 0; max-width: 100%; }
-.pd-sidepair .pd-l1, .pd-sidepair .pd-l2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pd-quick { display: flex; gap: 6px; margin-top: auto; flex: 0 0 auto; }
 .pd-quick .pd-qbtn[hidden] { display: none; }
 .pd-qbtn { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: clamp(44px, calc(var(--vh, 1vh) * 10), 58px); padding: 4px 2px; border: 0; border-radius: 6px; cursor: pointer; color: #fff;
@@ -622,11 +590,11 @@ html.touch .pd-mp-hint { display: none; }
 @media (hover: hover) { .pd-qbtn:hover { background: linear-gradient(90deg, var(--pd-pink), var(--pd-amber)); color: var(--pd-ink); } }
 
 /* options, controls, collections and missions opened from the menu panel dock to the left too, so the game stays visible while you change things */
-#pd-ui[data-st=pause] :is(.pd-s-options, .pd-s-controls, .pd-s-missions) { justify-content: flex-start; align-items: stretch; padding: 0; }
+#pd-ui[data-st=pause] :is(.pd-s-controls, .pd-s-missions) { justify-content: flex-start; align-items: stretch; padding: 0; }
 #pd-ui[data-st=pause] .pd-s-collections { justify-content: flex-start; }
-#pd-ui[data-st=pause] :is(.pd-s-options, .pd-s-controls) .pd-card { width: min(calc(var(--vw, 1vw) * 92), 430px); height: 100%; max-height: none; border-radius: 0; padding: calc(var(--pad-t) + 54px) 22px var(--pad-b) max(14px, env(safe-area-inset-left)); }
-#pd-ui[data-st=pause] :is(.pd-s-options, .pd-s-controls) .pd-card::before, .pd-s-controls .pd-card::before { display: none; }
-#pd-ui[data-st=pause] :is(.pd-s-options, .pd-s-controls) .pd-grid { grid-template-columns: 1fr; flex: 1 1 auto; min-height: 0; }
+#pd-ui[data-st=pause] .pd-s-controls .pd-card { width: min(calc(var(--vw, 1vw) * 92), 430px); height: 100%; max-height: none; border-radius: 0; padding: calc(var(--pad-t) + 54px) 22px var(--pad-b) max(14px, env(safe-area-inset-left)); }
+#pd-ui[data-st=pause] .pd-s-controls .pd-card::before, .pd-s-controls .pd-card::before { display: none; }
+#pd-ui[data-st=pause] .pd-s-controls .pd-grid { grid-template-columns: 1fr; flex: 1 1 auto; min-height: 0; }
 /* the options list is a scroll area: a chunky rail you can drag, a fade and a bouncing arrow while there is more below */
 .pd-scrollwrap { position: relative; display: flex; flex: 1 1 auto; min-height: 0; gap: 6px; }
 .pd-scrollwrap .pd-grid { flex: 1 1 auto; min-width: 0; min-height: 0; padding-right: 8px; overscroll-behavior: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
@@ -649,8 +617,6 @@ html.touch .pd-mp-hint { display: none; }
 .pd-scrollwrap.more-below .pd-more { display: block; }
 @keyframes pd-more { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .pd-more { animation: none; } }
-#pd-ui[data-st=pause] .pd-s-options .pd-head { flex-direction: column; align-items: stretch; gap: 8px; }
-#pd-ui[data-st=pause] .pd-s-options .pd-lang { width: 100%; }
 .pd-s-collections { justify-content: flex-end; }
 .pd-coll { width: min(calc(var(--vw, 1vw) * 92), 430px); }
 .pd-colrows { display: flex; flex-direction: column; gap: clamp(10px, calc(var(--vh, 1vh) * 2.4), 18px); padding: 4px 6px 4px 4px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; scrollbar-width: thin; }   /* a short screen scrolls the rows, so the Arrieri (back) row under them stays on the screen */
@@ -660,19 +626,8 @@ html.touch .pd-mp-hint { display: none; }
 .pd-colnote { margin-top: 4px; font: 600 clamp(10px, calc(var(--vh, 1vh) * 2.2), 13px)/1 var(--pd-cond); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.62); }
 .pd-colbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--pd-pink), var(--pd-amber)); }
 @media (max-height: 460px) {
-  .pd-side { gap: 4px; padding: 8px 10px; }
   .pd-np { min-height: 48px; padding-top: 4px; padding-bottom: 4px; } .pd-np .pd-bbtn { width: 36px; height: 36px; } .pd-npn { font-size: 15px; } .pd-nps { font-size: 10px; }
-  .pd-sidelist { gap: 4px; }
-  .pd-side .pd-btn { padding-top: 4px; padding-bottom: 4px; }
-  .pd-side .pd-btn > .pd-in { gap: 3px; }
-  .pd-side .pd-btn.sm { min-height: 40px; font-size: 17px; }
-  .pd-side .pd-btn.drive.sm { min-height: 42px; font-size: 22px; }
-  .pd-side .pd-btn .pd-l2:not(.pd-quitsub) { display: none; }
-  .pd-side .pd-grp { margin-top: 2px; }
   .pd-quick { gap: 4px; } .pd-qbtn { min-height: 40px; padding-top: 3px; padding-bottom: 3px; } .pd-qbtn svg { width: 16px; height: 16px; }
-  #pd-ui[data-st=pause] .pd-s-options .pd-head { flex-direction: row; align-items: center; gap: 10px; }
-  #pd-ui[data-st=pause] .pd-s-options .pd-head .pd-h .pd-l2 { display: none; }
-  #pd-ui[data-st=pause] .pd-s-options .pd-lang { flex: 1 1 auto; width: auto; min-width: 0; }
   .pd-sbar .pd-h .pd-l2 { display: none; }
   .pd-sl .pd-btn { min-height: 34px; }
 }
@@ -888,9 +843,7 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 @keyframes pd-air { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .pd-stair::before { animation: none; } }
 /* narrow: the docked panel while paused, and phones held upright or small windows: the name above the control */
-#pd-ui[data-st=pause] .pd-s-options .pd-tabp .pd-row { grid-template-columns: 1fr; gap: 6px; }
 @media (max-width: 640px) { .pd-s-options .pd-tabp .pd-row { grid-template-columns: 1fr; gap: 6px; } }
-#pd-ui[data-st=pause] .pd-otab { font-size: 12px; letter-spacing: .06em; padding: 8px 2px; }
 /* a short screen (a phone held sideways): tighter rows, and the stations beside their name like the other rows, so each tab fits without scrolling */
 @media (max-height: 460px) {
   .pd-s-options .pd-tabp .pd-row { padding: 3px 2px; }
@@ -900,9 +853,6 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
   .pd-otab { padding: 5px 4px; }
   /* the docked panel while paused, on that short screen: the name beside its control too (it was above it, and the five rows of Guida e camera were one too many for the height:
      the last one was out of sight and the list had to be scrolled). Narrower than the title's: a smaller name column and smaller words in the choices. */
-  #pd-ui[data-st=pause] .pd-s-options .pd-tabp .pd-row, #pd-ui[data-st=pause] .pd-s-options .pd-tabp .pd-row.pd-strow { grid-template-columns: minmax(78px, 26%) minmax(0, 1fr); gap: 4px 10px; }
-  #pd-ui[data-st=pause] .pd-s-options .pd-tabp .pd-lab { font-size: 12px; letter-spacing: .08em; line-height: 1.15; flex-wrap: wrap; }
-  #pd-ui[data-st=pause] .pd-s-options .pd-tabp .pd-segb { font-size: 12.5px; letter-spacing: .04em; padding-left: 4px; padding-right: 4px; }
 }
 
 /* the cloud save row in Options (src/cloud-save.js): the label on the left, everything else in one column */
@@ -919,7 +869,7 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 /* ---------- text sized from the panel's own width ----------
    The panels below are size containers, so cqi is a hundredth of the panel's width: on a narrow panel (a phone upright, a short phone on its side) the text and the buttons in it shrink
    with the panel instead of folding onto extra lines. Each size keeps its height-based value as the ceiling, so nothing grows on a big screen. */
-.pd-ms, .pd-side, .pd-s-options .pd-card { container-type: inline-size; }
+.pd-ms, .pd-s-options .pd-card { container-type: inline-size; }
 /* the welcome panel scrolls as one column: its rows keep their own height (Safari let the tips shrink under Parti) and Parti, pinned to the bottom, covers what scrolls under it */
 .pd-wel > *, .pd-weltips > *, .pd-welsw > * { flex-shrink: 0; }
 .pd-msn { font-size: min(clamp(16px, calc(var(--vh, 1vh) * 3.7), 22px), 4.3cqi); letter-spacing: .04em; overflow-wrap: normal; }
@@ -1021,39 +971,39 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 
 /* ---------- Options from the main menu: a top bar, the categories down the left, one setting to a line (an 844 x 390 drawing; --u is one of its pixels). The side panel while driving keeps its own look. ---------- */
 .pd-topcash, .pd-ocomandi { display: none; }
-#pd-ui:not([data-st=pause]) .pd-s-options { --u: min(calc(var(--vh, 1vh) * 100 / 390), calc(var(--vw, 1vw) * 100 / 844)); padding: 0; display: block; }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-card { position: absolute; inset: 0; width: auto; max-height: none; display: grid; grid-template-columns: calc(var(--pad-l) + var(--u) * 232) minmax(0, 1fr); grid-template-rows: calc(var(--pad-t) + var(--u) * 54) auto minmax(0, 1fr); gap: 0; padding: 0; border-radius: 0; box-shadow: none; background: rgba(20,12,17,.9); }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-card::before { display: none; }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-head { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; justify-content: space-between; padding: var(--pad-t) calc(var(--pad-r) + var(--u) * 16) 0 calc(var(--pad-l) + var(--u) * 56); background: rgba(20,12,17,.96); border-bottom: 1px solid rgba(255,249,246,.2); }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-h { font-size: calc(var(--u) * 19); text-shadow: none; text-transform: none; }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-h .pd-l2 { display: none; }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-topcash { display: block; font: 400 calc(var(--u) * 19)/1 var(--pd-race); }
-#pd-ui:not([data-st=pause]) .pd-s-options [data-do=back] { position: fixed; left: var(--pad-l); right: auto; top: var(--pad-t); bottom: auto; min-width: 0; width: calc(var(--u) * 48); height: calc(var(--u) * 54); min-height: 0; padding: 0; background: none; box-shadow: none; transform: none; font-size: 0; color: #fff; }
-#pd-ui:not([data-st=pause]) .pd-s-options [data-do=back] > * { display: none; }
-#pd-ui:not([data-st=pause]) .pd-s-options [data-do=back]::before { content: '‹'; position: static; width: auto; height: auto; background: none; transform: none; font: 700 calc(var(--u) * 28)/1 var(--pd-cond); }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-actions { position: absolute; width: 0; height: 0; margin: 0; }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-otabs { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; gap: calc(var(--u) * 4); padding: calc(var(--u) * 10) calc(var(--u) * 16) 0 calc(var(--pad-l) + var(--u) * 20); margin: 0; background: none; border: 0; }
-#pd-ui:not([data-st=pause]) .pd-s-options :is(.pd-otab, .pd-ocomandi) { display: block; flex: 0 0 auto; width: 100%; min-height: calc(var(--u) * 40); padding: 0 calc(var(--u) * 10); text-align: left; border: 0; border-radius: calc(var(--u) * 5); background: none; box-shadow: none; transform: none; color: #fff; opacity: .75; cursor: pointer; font: 700 calc(var(--u) * 15)/1.1 var(--pd-cond); letter-spacing: 0; text-transform: none; }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-otab > span { transform: none; }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-otab[aria-selected=true] { background: #3b2431; opacity: 1; }
+#pd-ui:not([data-st=none]) .pd-s-options { --u: min(calc(var(--vh, 1vh) * 100 / 390), calc(var(--vw, 1vw) * 100 / 844)); padding: 0; display: block; }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-card { position: absolute; inset: 0; width: auto; max-height: none; display: grid; grid-template-columns: calc(var(--pad-l) + var(--u) * 232) minmax(0, 1fr); grid-template-rows: calc(var(--pad-t) + var(--u) * 54) auto minmax(0, 1fr); gap: 0; padding: 0; border-radius: 0; box-shadow: none; background: rgba(20,12,17,.9); }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-card::before { display: none; }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-head { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; justify-content: space-between; padding: var(--pad-t) calc(var(--pad-r) + var(--u) * 16) 0 calc(var(--pad-l) + var(--u) * 56); background: rgba(20,12,17,.96); border-bottom: 1px solid rgba(255,249,246,.2); }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-h { font-size: calc(var(--u) * 19); text-shadow: none; text-transform: none; }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-h .pd-l2 { display: none; }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-topcash { display: block; font: 400 calc(var(--u) * 19)/1 var(--pd-race); }
+#pd-ui:not([data-st=none]) .pd-s-options [data-do=back] { position: fixed; left: var(--pad-l); right: auto; top: var(--pad-t); bottom: auto; min-width: 0; width: calc(var(--u) * 48); height: calc(var(--u) * 54); min-height: 0; padding: 0; background: none; box-shadow: none; transform: none; font-size: 0; color: #fff; }
+#pd-ui:not([data-st=none]) .pd-s-options [data-do=back] > * { display: none; }
+#pd-ui:not([data-st=none]) .pd-s-options [data-do=back]::before { content: '‹'; position: static; width: auto; height: auto; background: none; transform: none; font: 700 calc(var(--u) * 28)/1 var(--pd-cond); }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-actions { position: absolute; width: 0; height: 0; margin: 0; }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-otabs { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; gap: calc(var(--u) * 4); padding: calc(var(--u) * 10) calc(var(--u) * 16) 0 calc(var(--pad-l) + var(--u) * 20); margin: 0; background: none; border: 0; }
+#pd-ui:not([data-st=none]) .pd-s-options :is(.pd-otab, .pd-ocomandi) { display: block; flex: 0 0 auto; width: 100%; min-height: calc(var(--u) * 40); padding: 0 calc(var(--u) * 10); text-align: left; border: 0; border-radius: calc(var(--u) * 5); background: none; box-shadow: none; transform: none; color: #fff; opacity: .75; cursor: pointer; font: 700 calc(var(--u) * 15)/1.1 var(--pd-cond); letter-spacing: 0; text-transform: none; }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-otab > span { transform: none; }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-otab[aria-selected=true] { background: #3b2431; opacity: 1; }
 .pd-kb .pd-s-options :is(.pd-otab, .pd-ocomandi):focus { outline: 3px solid #fff; }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-scrollwrap { grid-column: 2; grid-row: 2 / 4; min-height: 0; padding: 0 calc(var(--pad-r) + var(--u) * 20) var(--pad-b) 0; }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-grid { grid-template-columns: minmax(0, 1fr); gap: 0; align-content: start; padding: calc(var(--u) * 8) calc(var(--u) * 4); }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-row { flex-direction: row; align-items: center; gap: calc(var(--u) * 14); min-height: calc(var(--u) * 62); border-bottom: 1px solid rgba(255,249,246,.12); grid-column: auto; }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-row:is(.pd-name, .pd-cloud, .pd-pin) { align-items: flex-start; padding: calc(var(--u) * 10) 0; }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-row > .pd-lab { flex: 0 0 calc(var(--u) * 120); flex-direction: column; align-items: flex-start; gap: 2px; font-size: calc(var(--u) * 15); letter-spacing: 0; text-transform: none; color: #fff; }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-row > .pd-lab .pd-l2 { display: none; }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-row > :not(.pd-lab) { flex: 1 1 auto; min-width: 0; }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-seg { padding: calc(var(--u) * 3); gap: calc(var(--u) * 3); border-radius: calc(var(--u) * 9); background: rgba(255,249,246,.07); }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-segb { flex: 1 1 0; min-width: 0; min-height: calc(var(--u) * 38); transform: none; border-radius: calc(var(--u) * 7); background: none; box-shadow: none; letter-spacing: 0; text-transform: none; font-size: calc(var(--u) * 15); }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-segb > span { transform: none; }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-segb[aria-pressed=true] { background: #f48fbc; color: #140c11; }
-#pd-ui:not([data-st=pause])[data-screen=options] :is(.pd-bar, .pd-fsbtn) { visibility: hidden !important; }   /* the top bar is the whole top */
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-otab::after { display: none; }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-row[data-opt=camera] .pd-seg { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-row[data-opt=camera] .pd-segb { font-size: calc(var(--u) * 13); }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-netseg .pd-segb { flex: 0 0 auto; padding: 0 calc(var(--u) * 12); }
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-thumb { width: calc(var(--u) * 28); height: calc(var(--u) * 28); margin: calc(var(--u) * -14) 0 0 calc(var(--u) * -14); top: 50%; transform: none; border-radius: 50%; background: #fff9f6 repeating-linear-gradient(90deg, transparent 0 2px, #9a8e94 2px 4px) center / 10px 10px no-repeat; box-shadow: 0 0 0 1px #f48fbc; }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-scrollwrap { grid-column: 2; grid-row: 2 / 4; min-height: 0; padding: 0 calc(var(--pad-r) + var(--u) * 20) var(--pad-b) 0; }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-grid { grid-template-columns: minmax(0, 1fr); gap: 0; align-content: start; padding: calc(var(--u) * 8) calc(var(--u) * 4); }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-row { flex-direction: row; align-items: center; gap: calc(var(--u) * 14); min-height: calc(var(--u) * 62); border-bottom: 1px solid rgba(255,249,246,.12); grid-column: auto; }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-row:is(.pd-name, .pd-cloud, .pd-pin) { align-items: flex-start; padding: calc(var(--u) * 10) 0; }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-row > .pd-lab { flex: 0 0 calc(var(--u) * 120); flex-direction: column; align-items: flex-start; gap: 2px; font-size: calc(var(--u) * 15); letter-spacing: 0; text-transform: none; color: #fff; }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-row > .pd-lab .pd-l2 { display: none; }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-row > :not(.pd-lab) { flex: 1 1 auto; min-width: 0; }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-seg { padding: calc(var(--u) * 3); gap: calc(var(--u) * 3); border-radius: calc(var(--u) * 9); background: rgba(255,249,246,.07); }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-segb { flex: 1 1 0; min-width: 0; min-height: calc(var(--u) * 38); transform: none; border-radius: calc(var(--u) * 7); background: none; box-shadow: none; letter-spacing: 0; text-transform: none; font-size: calc(var(--u) * 15); }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-segb > span { transform: none; }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-segb[aria-pressed=true] { background: #f48fbc; color: #140c11; }
+#pd-ui:not([data-st=none])[data-screen=options] :is(.pd-bar, .pd-fsbtn) { visibility: hidden !important; }   /* the top bar is the whole top */
+#pd-ui:not([data-st=none]) .pd-s-options .pd-otab::after { display: none; }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-row[data-opt=camera] .pd-seg { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-row[data-opt=camera] .pd-segb { font-size: calc(var(--u) * 13); }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-netseg .pd-segb { flex: 0 0 auto; padding: 0 calc(var(--u) * 12); }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-thumb { width: calc(var(--u) * 28); height: calc(var(--u) * 28); margin: calc(var(--u) * -14) 0 0 calc(var(--u) * -14); top: 50%; transform: none; border-radius: 50%; background: #fff9f6 repeating-linear-gradient(90deg, transparent 0 2px, #9a8e94 2px 4px) center / 10px 10px no-repeat; box-shadow: 0 0 0 1px #f48fbc; }
 
 /* ------------------------------------------------------------------------------------------------ Missioni: the journal (src/ui.js, src/goals.js), the whole screen in the menu and in the pause */
 #pd-ui .pd-s-missions, #pd-ui[data-st=pause] .pd-s-missions { --u: min(calc(var(--vh, 1vh) * 100 / 390), calc(var(--vw, 1vw) * 100 / 844)); padding: 0; display: block; }
@@ -1100,6 +1050,58 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 #pd-ui[data-screen=missions] :is(.pd-bar, .pd-fsbtn) { visibility: hidden !important; }   /* the top bar is the whole top */
 .pd-msask .pd-jname { font: 400 22px/1.1 var(--pd-race); color: #fff9f6; }
 /* the top bars of Options and Missioni: what is in them sits in the middle of the whole bar, not of what is left under the top margin */
-#pd-ui:not([data-st=pause]) .pd-s-options .pd-head { padding-top: env(safe-area-inset-top, 0px); }
-#pd-ui:not([data-st=pause]) .pd-s-options [data-do=back] { top: env(safe-area-inset-top, 0px); height: calc(var(--u) * 54 + var(--pad-t) - env(safe-area-inset-top, 0px)); }
+#pd-ui:not([data-st=none]) .pd-s-options .pd-head { padding-top: env(safe-area-inset-top, 0px); }
+#pd-ui:not([data-st=none]) .pd-s-options [data-do=back] { top: env(safe-area-inset-top, 0px); height: calc(var(--u) * 54 + var(--pad-t) - env(safe-area-inset-top, 0px)); }
 .pd-j .pd-jtop { padding-top: env(safe-area-inset-top, 0px); }
+
+/* ------------------------------------------------------------------------------------------------ The one menu: the bar of tabs over Missioni, Garage, Autista, Mappa, Opzioni (src/ui.js) */
+#pd-ui { --hu: min(calc(var(--vh, 1vh) * 100 / 390), calc(var(--vw, 1vw) * 100 / 844)); --hubh: calc(var(--hu) * 52 + env(safe-area-inset-top, 0px)); }
+.pd-hubbar { position: absolute; z-index: 5; left: 0; right: 0; top: 0; height: var(--hubh); box-sizing: border-box; padding: env(safe-area-inset-top, 0px) var(--pad-r) 0 var(--pad-l); display: none; align-items: stretch; background: #170d12; border-bottom: 1px solid rgba(255,249,246,.18); color: #fff9f6; font-family: var(--pd-cond); pointer-events: auto; }
+.pd-hubbar.on { display: flex; }
+.pd-hubbar button { border: 0; margin: 0; background: none; color: inherit; font-family: inherit; cursor: pointer; touch-action: manipulation; }
+.pd-hubtabs { display: flex; }
+.pd-hubtabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--hu) * 2); padding: 0 calc(var(--hu) * 13); font-weight: 700; font-size: calc(var(--hu) * 13); line-height: 1; border-bottom: 2px solid transparent; opacity: .65; }
+.pd-hubtabs svg { width: calc(var(--hu) * 19); height: calc(var(--hu) * 19); fill: none; stroke: currentColor; stroke-width: 1.8; }
+.pd-hubtabs button[aria-selected=true] { opacity: 1; border-bottom-color: #f48fbc; }
+.pd-hubbar:not(.paused) [data-hub=map], .pd-hubbar:not(.paused) [data-do=resume], .pd-hubbar.paused .pd-hubback { display: none; }
+.pd-hubend { margin-left: auto; display: flex; align-items: center; gap: calc(var(--hu) * 10); }
+.pd-hubcash { font: 400 calc(var(--hu) * 18)/1 var(--pd-race); white-space: nowrap; }
+#pd-ui .pd-hubbar .pd-hubgo { height: calc(var(--hu) * 38); padding: 0 calc(var(--hu) * 16); border-radius: calc(var(--hu) * 4); background: #f48fbc; color: #140c11; font: 400 calc(var(--hu) * 16)/1 var(--pd-race); text-transform: uppercase; }
+.pd-kb .pd-hubbar button:focus { outline: 3px solid #fff; outline-offset: -2px; }
+#pd-ui[data-hub] :is(.pd-bar, .pd-fsbtn) { visibility: hidden !important; }
+#pd-ui[data-st=pause][data-hub] .pd-dim { opacity: 1; background: rgba(13,8,11,.82); }
+/* the screens under the bar give up their own top row */
+#pd-ui .pd-screen.pd-hubbed:not(.pd-s-garage) { top: var(--hubh); --pad-t: 0px; }
+#pd-ui .pd-hubbed :is(.pd-actions, .pd-head) { display: none; }
+#pd-ui .pd-hubbed .pd-j:not(.cat) .pd-jtop { display: none; }
+#pd-ui .pd-hubbed .pd-jcash { visibility: hidden; }
+#pd-ui .pd-hubbed .pd-jtop, #pd-ui .pd-hubbed .gx-top { padding-top: 0; }
+#pd-ui .pd-hubbed .pd-jtop { height: calc(var(--u) * 42); }
+#pd-ui .pd-hubbed .gx-root .gx-top { top: var(--hubh); height: calc(var(--u) * 40); }
+#pd-ui .pd-hubbed .gx-view { top: calc(var(--hubh) + var(--u) * 40); }
+#pd-ui .pd-hubbed .gx-title { width: 0; margin: 0; overflow: hidden; }
+#pd-ui .pd-hubbed .gx-root:not([data-step="2"]) .gx-top [data-gx=back] { display: none; }
+#pd-ui .pd-hubbed .gx-tabs button { flex-direction: row; gap: calc(var(--u) * 5); padding-top: 0; font-size: calc(var(--u) * 15); }
+#pd-ui .pd-hubbed .gx-cash { margin-left: auto; }
+/* camera, back on the road, full screen and the way out: at the foot of Options, only while paused */
+.pd-s-options .pd-quick { display: none; }
+#pd-ui[data-st=pause] .pd-s-options .pd-quick { display: flex; grid-column: 2; grid-row: 4; justify-content: flex-end; gap: 8px; padding: 4px var(--pad-r) var(--pad-b) 0; margin: 0; }
+#pd-ui[data-st=pause] .pd-s-options .pd-quick .pd-qbtn { flex: 0 0 auto; flex-direction: row; gap: 6px; min-height: 36px; padding: 4px 12px; }
+#pd-ui[data-st=pause] .pd-s-options .pd-scrollwrap { grid-row: 2 / 4; }
+#pd-ui .pd-hubbed.pd-s-options .pd-card { grid-template-rows: 0 auto minmax(0, 1fr) auto !important; }
+#pd-ui .pd-hubbed.pd-s-options .pd-otabs { padding-top: calc(var(--u) * 8); }
+#pd-ui .pd-hubbed :is(.pd-actions, .pd-head) { display: none !important; }
+#pd-ui[data-st=pause][data-screen=garage] .pd-dim { opacity: 0; }   /* the garage is the picture */
+#pd-ui .pd-s-start.pd-hubbed .pd-sbar [data-do=back], #pd-ui .pd-s-start.pd-hubbed [data-do=back] { display: none; }
+/* two rows of tabs over the garage leave it less height: the name and numbers beside it tighten */
+#pd-ui .pd-hubbed .gx-info { gap: calc(var(--u) * 2); }
+#pd-ui .pd-hubbed .gx-info h2 { font-size: calc(var(--u) * 18); }
+#pd-ui .pd-hubbed .gx-info p { font-size: calc(var(--u) * 11); line-height: 1.1; }
+#pd-ui .pd-hubbed :is(.gx-buy, .gx-need) { margin-top: calc(var(--u) * 3); min-height: calc(var(--u) * 28); font-size: calc(var(--u) * 14); }
+#pd-ui .pd-hubbar [data-do=back] { position: static; inset: auto; width: auto; min-width: 0; min-height: 0; margin: 0; transform: none; box-shadow: none; }   /* not the Arrieri of the screens' bottom corner */
+#pd-ui .pd-hubbar [data-do=back]::before { content: none; }
+#pd-ui .pd-hubbar:not(.paused) [data-do=back] { display: block; }
+#pd-ui .pd-hubbar.paused [data-do=back] { display: none; }
+/* Comandi and what you have found: one card in the middle, under the bar */
+#pd-ui[data-st] .pd-screen.pd-hubbed:is(.pd-s-controls, .pd-s-collections) { justify-content: center; align-items: stretch; padding: 8px var(--pad-r) var(--pad-b) var(--pad-l); }
+#pd-ui[data-st] .pd-hubbed:is(.pd-s-controls, .pd-s-collections) .pd-card { width: min(calc(var(--vw, 1vw) * 92), 620px); height: 100%; max-height: 100%; padding: 10px 18px; border-radius: 6px; }

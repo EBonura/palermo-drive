@@ -68,6 +68,7 @@ const S = {
   volume: ['Volume', 'Volume'],
   musicVolume: ['Musica', 'Music'],
   radio: ['Radio', 'Radio'],
+  hubDriver: ['Autista', 'Driver'], hubMap: ['Mappa', 'Map'], hubResume: ['Riprendi', 'Resume'],
   radioOn: ['Accesa', 'On'], radioOff: ['Spenta', 'Off'], station: ['Stazione', 'Station'], stationRights: ['Tutti i brani e gli audio restano di proprietà dei rispettivi artisti, autori e titolari dei diritti, e sono trasmessi senza scopo di lucro per far conoscere la musica e la lingua palermitana. Per un credito diverso o la rimozione di un brano o di un audio manda un’email a bonniestudiosdev@gmail.com. I dettagli sono nei Crediti.', 'All songs and recordings remain the property of their artists, authors and rights holders, played without profit to support the music and the language of Palermo. To have a song or recording credited differently or removed, send an email to bonniestudiosdev@gmail.com. Details are in the Credits.'], onAir: ['In onda', 'On air'],
   tabAudio: ['Audio e radio', 'Audio & radio'], tabDrive: ['Guida e camera', 'Driving & camera'], tabTime: ['Tempo', 'Time'], tabMore: ['Altro', 'More'], radioStation: ['Cambia stazione', 'Change station'], radioVideo: ['Talìa u video', 'Watch the video'], radioChannel: ['Talìa u canali', 'Watch the channel'],
   units: ['Unità', 'Units'],
@@ -458,6 +459,12 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
         <div class="pd-rail" aria-hidden="true"><div class="pd-railthumb"></div></div>
         <button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>
       </div>
+      <div class="pd-quick">
+        <button class="pd-qbtn" data-nav data-do="qCam" type="button">${ICON_CAM}<span data-k="qCam"></span></button>
+        <button class="pd-qbtn" data-nav data-do="qReset" type="button">${ICON_RESET}<span data-k="qReset"></span></button>
+        <button class="pd-qbtn pd-qfull" data-nav data-do="qFull" type="button">${ICON_FULL}<span data-k="qFull"></span></button>
+        <button class="pd-qbtn pd-quit" data-nav data-do="quit" type="button"><span data-k="quit"></span><small class="pd-quitsub" data-k="quitBusy" hidden></small></button>
+      </div>
       <div class="pd-actions"><button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button></div>
     </div>`);
   // the same two language buttons at the foot of the main menu's buttons, as wide as they are (the options screen, reached from the menu and from the side menu, has them too)
@@ -468,30 +475,13 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
   // credits
   mk('credits', '', `<div class="pd-roll"><div class="pd-rollin"></div></div>
     <div class="pd-actions"><button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button></div>`);
-  // in-game side menu: slides in from the right while the game keeps drawing behind it
-  mk('side', '', `<div class="pd-side" role="dialog">
-      <div class="pd-np">
-        <button class="pd-bbtn pd-bpow" data-nav data-do="radioPower" type="button"></button>
-        <button class="pd-bbtn pd-bnext" data-nav data-do="radioNext" type="button">${ICON_NEXT}</button>
-        <button class="pd-bbtn pd-bstation" data-nav data-do="radioStation" type="button">${ICON_STATION}</button>
-        ${YT_A}
-        <div class="pd-npt"><small class="pd-npl"></small><b class="pd-npn"></b><span class="pd-nps"></span></div>
-      </div>
-      <div class="pd-stack pd-sidelist">
-        <button class="pd-btn sm drive" data-nav data-do="resume" type="button">${two('toDrive')}${CHEV}</button>
-        <button class="pd-btn sm" data-nav data-do="map" type="button">${two('openMap')}${CHEV}</button>
-        <div class="pd-sidepair"><button class="pd-btn sm" data-nav data-do="missions" type="button">${two('missions')}</button><button class="pd-btn sm" data-nav data-do="collections" type="button">${two('collections')}</button></div>
-        <button class="pd-btn sm" data-nav data-do="garage" type="button">${two('garageName')}${CHEV}</button>
-        <button class="pd-btn sm" data-nav data-do="controls" type="button">${two('controls')}${CHEV}</button>
-        <button class="pd-btn sm" data-nav data-do="options" type="button">${two('options')}${CHEV}</button>
-        <button class="pd-btn sm pd-grp pd-quit" data-nav data-do="quit" type="button"><span class="pd-in"><span class="pd-l1" data-k="quit"></span><span class="pd-l2 pd-quitsub" data-k="quitBusy" hidden></span></span>${CHEV}</button>
-      </div>
-      <div class="pd-quick">
-        <button class="pd-qbtn" data-nav data-do="qCam" type="button">${ICON_CAM}<span data-k="qCam"></span></button>
-        <button class="pd-qbtn" data-nav data-do="qReset" type="button">${ICON_RESET}<span data-k="qReset"></span></button>
-        <button class="pd-qbtn pd-qfull" data-nav data-do="qFull" type="button">${ICON_FULL}<span data-k="qFull"></span></button>
-      </div>
-    </div>`);
+  // The one menu (the owner, 4 Dec 2026): the same bar of tabs from the main menu and in the pause, over the same screens. Map and Riprendi only in the pause.
+  const HUB = [['missions', 'missions', '<path d="M5 3v18M5 4h13l-3 4 3 4H5"/>'], ['garage', 'garageName', '<path d="M3 11l9-7 9 7v9H3zM7 20v-6h10v6"/>'], ['welDriver', 'hubDriver', '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>'],
+    ['map', 'hubMap', '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>'], ['options', 'options', '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>']];
+  const hub = h('div', 'pd-hubbar', `<div class="pd-hubtabs">${HUB.map(([t, k, icon]) => `<button data-nav data-hub="${t}" type="button"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span data-k="${k}"></span></button>`).join('')}</div>
+    <div class="pd-hubend"><button class="pd-bbtn pd-bpow" data-nav data-do="radioPower" type="button"></button><button class="pd-bbtn pd-bnext" data-nav data-do="radioNext" type="button">${ICON_NEXT}</button><span class="pd-hubcash"></span>
+      <button class="pd-hubgo" data-nav data-do="resume" type="button"><span data-k="hubResume"></span> →</button><button class="pd-hubgo pd-hubback" data-nav data-do="back" type="button"><span data-k="back"></span></button></div>`);
+  ui.append(hub);
   // collections: what the player has found or won so far
   mk('collections', '', `<div class="pd-card narrow pd-coll">
       <h2 class="pd-h" data-k="collections" data-two></h2>
@@ -604,7 +594,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     ui.dataset.screen = cur || '';
     if (typeof kickBars === 'function') kickBars();   // the bar may have come on screen
   }
-  function focusables(name = cur) { return name ? [...screens[name].querySelectorAll('[data-nav]')].filter(e => e.offsetParent !== null) : []; }
+  function focusables(name = cur) { return name ? [...screens[name].querySelectorAll('[data-nav]'), ...(hub.classList.contains('on') ? hub.querySelectorAll('[data-nav]') : [])].filter(e => e.offsetParent !== null) : []; }
   // the main menu: the wallet and how much of the garage and of the missions is yours
   function renderHub() {
     const M = screens.menu, parts = PARTS.flatMap(p => p.opts.map(o => garage.ownsPart(p.id, o.id)));
@@ -627,6 +617,41 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     }
     openingT = setTimeout(() => M.classList.remove('pd-opening'), 1000);
   }
+  const HUB_OF = { missions: 'missions', collections: 'missions', options: 'options', controls: 'options', garage: 'garage', start: 'map' };
+  let hubMap = false, lastHub = 'missions';   // hubMap: the big map was opened from its tab (from the minimap it is on its own); lastHub: the pause opens where it was left
+  const hubTab = () => (cur === 'garage' && garageUI.view() === 'driver' ? 'welDriver' : HUB_OF[cur]);
+  function syncHub(name) {
+    const on = !!HUB_OF[name] && (name !== 'start' || hubMap) && !(name === 'garage' && garageUI.onboarding()) && stack.every(x => x === 'menu' || (HUB_OF[x] && x !== 'start'));
+    if (name) screens[name].classList.toggle('pd-hubbed', on);   // kept by the screen when it is left, so that the way out is drawn as it was
+    hub.classList.toggle('on', on); ui.toggleAttribute('data-hub', on);
+    if (!on) return;
+    const paused = game.state === 'pause', tab = hubTab();
+    hub.classList.toggle('paused', paused);
+    for (const b of hub.querySelectorAll('[data-hub]')) b.setAttribute('aria-selected', String(b.dataset.hub === tab));
+    hub.querySelector('.pd-hubcash').textContent = name === 'garage' ? '' : welEur(garage.cash);   // the garage shows its own, which flashes what was just bought
+    if (paused) lastHub = tab;
+  }
+  function showTab(tab) {   // put a tab's screen up, with no way back but out of the menu
+    const paused = game.state === 'pause';
+    stack = paused ? [] : ['menu'];
+    if (!paused) fromCard = CARD_SEL[tab] ? tab : null;   // going back shrinks into this tab's card
+    hubMap = tab === 'map';
+    if (tab === 'garage' || tab === 'welDriver') {
+      if (cur === 'garage') { garageUI.show(tab === 'welDriver' ? 'driver' : 'garage'); syncHub(cur); return; }
+      if (tab === 'welDriver') garageUI.driverNext();
+      return go('garage', { back: true });
+    }
+    if (tab === 'map') { delete lastFocus.start; return go('start', { back: true }); }
+    if (tab === 'missions') { jCat = null; jDealt = true; }
+    go(tab, { back: true });
+  }
+  function hubGo(tab) {
+    if (busy || tab === hubTab() && (cur === tab || cur === 'garage' || cur === 'start')) return;
+    closeAsk(true);
+    const order = HUB.map(x => x[0]), dir = Math.sign(order.indexOf(tab) - order.indexOf(hubTab()));
+    showTab(tab);
+    if (dir && screens[cur]) screens[cur].animate([{ opacity: 0, translate: `${24 * dir}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 180, easing: 'ease-out' });
+  }
   function go(name, { push = false, back = false } = {}) {
     const titleLogo = cur === 'title' && name === 'menu' ? screens.title.querySelector('.pd-logo').getBoundingClientRect() : null;
     if (cur && push) stack.push(cur);
@@ -642,6 +667,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     cur = name;
     for (const k in screens) { screens[k].classList.toggle('on', k === name); if (k === name) screens[k].classList.toggle('pd-gone', false); }   // (.pd-gone comes back when it has faded out again)
     lockUntil = now() + 260;
+    syncHub(name);
     game.noRender = false; // the start map is opaque: main.js skips drawing the world under it
     syncState();
     if (name === 'menu') renderHub();
@@ -650,7 +676,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
       if (name === 'options') { if (game.time) st.timeNow = Math.round(game.time.hour * 2) / 2 % 24; syncOptions(); syncName(); } // the time slider opens on the current game time
       if (name === 'start') openStart();
       if (name === 'welcome') { renderWelcome(); setTimeout(fitWelcome, 30); }
-      if (name === 'side') syncSide();
+      if (name === 'options') quitSub.hidden = !missions?.busy?.();
       if (name === 'collections') renderCollections();
       if (name === 'missions') { if (!back) { jCat = null; jDealt = false; } renderMissions(); }
       if (name === 'options') screens.options.querySelector('.pd-topcash').textContent = welEur(garage.cash);
@@ -660,7 +686,6 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
       if (name === 'controls') renderControls();
       let want = lastFocus[name];
       if (!want || !want.isConnected || !want.offsetParent) want = focusables(name)[0];
-      if (name === 'side' && !lastFocus.side) want = screens.side.querySelector('[data-do=resume]') || want;
       if (name === 'garage') want = garageUI.focusEl() || want;   // the garage focuses the current base (step 1) or tab (step 2)
       if (want && name !== 'title') want.focus({ preventScroll: true });
       if (name === 'credits') startRoll();
@@ -672,6 +697,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     else if (game.state === 'pause' && game.titleCam) { game.titleCam = null; leaveTitleCam(); }
   }
   function goBack() {
+    if (game.state === 'pause' && !stack.length) return closePause();
     if (cur === 'garage') return leaveGarage();
     if (stack.length === 1 && exitToMenu(() => go(stack.pop(), { back: true }))) return;
     if (stack.length) go(stack.pop(), { back: true });
@@ -711,6 +737,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
   }
   function leaveGarage() {
     if (busy) return;
+    if (game.state === 'pause' && !stack.length) return closePause();
     if (exitToMenu(async () => { go(stack.pop(), { back: true }); await garageFrames(2); })) return;
     busy = true;
     transition(async () => { if (stack.length) go(stack.pop(), { back: true }); await garageFrames(2); }).catch(() => {}).then(() => { busy = false; });
@@ -794,17 +821,17 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
   game.goTo = (x, z) => startAt(x, z);   // the Online list's Raggiungi (src/online/online.js): the same cover, placing and streaming as the start map
   function openPause() {
     if (game.state !== 'play' || busy) return;
-    for (const k in screens) delete lastFocus[k];   // the panel opens on "Torna a guidare", not where the last visit left the focus
-    game.pause(); stack = []; go('side'); sfx('open');
+    for (const k in screens) delete lastFocus[k];
+    game.pause(); showTab(lastHub); sfx('open');
   }
   function closePause() {
-    if (game.state !== 'pause' || cur === 'garage') return;
-    game.resume(); go(null); gesture(); sfx('close');
+    if (game.state !== 'pause') return;
+    stack = []; hubMap = false; go(null); game.resume(); gesture(); sfx('close');
   }
   // The minimap opens the big map: that is how a player changes place. The game waits behind it (as under the side menu), Back goes straight back to the street.
   function openMap() {
     if (game.state !== 'play' || busy) return;
-    game.pause(); stack = []; delete lastFocus.start; go('start');
+    game.pause(); stack = []; hubMap = false; delete lastFocus.start; go('start');
   }
   const miniEl = document.getElementById('mini');
   // A tap opens the map from pointerup as well as click: while another finger holds a steering pad the browser sends the second finger's tap no click at all (pointerdown,
@@ -846,7 +873,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
   const exitToMenu = run => {
     const name = fromCard;
     if (!name || game.state !== 'title' || stack[stack.length - 1] !== 'menu') return false;
-    if (!menuExit(ui, name, run, () => screens.menu.querySelector(CARD_SEL[name]), screens[cur], renderer.domElement)) return false;
+    if (!menuExit(ui, name, run, () => screens.menu.querySelector(CARD_SEL[name]), screens[cur], renderer.domElement, hub.classList.contains('on') ? hub : null)) return false;
     fromCard = null; return true;
   };
   function act(name, el) {
@@ -881,7 +908,6 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
       case 'missions': return go('missions', { push: true });
       case 'back': if (cur === 'missions' && (closeAsk() || closeCat())) return; return goBack();
       case 'resume': return closePause();
-      case 'map': delete lastFocus.start; return go('start', { push: true });
       case 'controls': return go('controls', { push: true });
       case 'quit': return quit();
       case 'radioNext': getRadio?.()?.next(); return;
@@ -904,13 +930,13 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
   { const wc = screens.welcome.querySelector('.pd-wel'), own = garageScene.panel; garageScene.setPanel(() => (cur === 'welcome' ? (wc?.offsetWidth || 0) * vp.z : own?.())); }   // the turntable frames the ride left of whichever panel is up
 
   // ---- the radio on screen: the bar, the top of the menu panel (both fed by the radio's view, src/radio.js), the busy warning, the fullscreen button ----
-  const npL = screens.side.querySelector('.pd-npl'), npN = screens.side.querySelector('.pd-npn'), npS = screens.side.querySelector('.pd-nps');
   const barS = bar.querySelector('.pd-bt0'), barT = bar.querySelector('.pd-bt1'), barA = bar.querySelector('.pd-bt2'), barTitle = bar.querySelector('.pd-btitle');   // three lines: the station (or the pub that has the line), the song, the artist
   // a tap on the track name opens it to the right, so a long title shows whole. Another tap, or a few seconds, closes it.
   let barOpenT = 0;
   const openBar = on => { clearTimeout(barOpenT); bar.classList.toggle('open', on); barTitle.setAttribute('aria-expanded', String(on)); if (on) barOpenT = setTimeout(() => openBar(false), 5000); };
   barTitle.addEventListener('click', () => openBar(!bar.classList.contains('open')));
-  const quitSub = screens.side.querySelector('.pd-quitsub');
+  const quitSub = screens.options.querySelector('.pd-quitsub');
+  screens.options.querySelector('.pd-qfull').hidden = !canFull;
   let lastStation = '';
   // a line of the bar that changes (a new song, a new station) slides in from the right, the three lines one after the other
   const slideTo = (el, text, delay) => {
@@ -935,7 +961,6 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     if (v && v.station && lastStation && v.station !== lastStation && cur == null) openBar(true);   // a new station: the bar opens on it for a few seconds, its name under the title
     if (v && v.station) lastStation = v.station;
     slideTo(barS, label, 0); slideTo(barT, title, 70); slideTo(barA, v ? v.artist || '' : '', 140); bar.classList.toggle('loading', !!(v && v.loading)); bar.dataset.theme = v ? v.theme : ''; bar.dataset.mode = mode; bar.title = [label, title, sub].filter(Boolean).join(' · ');
-    npL.textContent = label; npN.textContent = title; npS.textContent = sub; screens.side.querySelector('.pd-np').dataset.theme = v ? v.theme : '';
     {   // the station switch in Options: the line under it is about the chosen station, in the language shown, with IN ONDA while it is the one playing
       const stn = STATIONS.find(x => x.id === st.radioStation) || STATIONS[0];   // the chosen one, by the setting (the radio may still be on its way to it)
       const d = screens.options.querySelector('.pd-stdesc'), air = screens.options.querySelector('.pd-stair');
@@ -971,11 +996,6 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
   function kickBars() { if (!barRaf && !document.hidden) barRaf = requestAnimationFrame(drawBars); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) kickBars(); });
   addEventListener('resize', () => { if ((window.devicePixelRatio || 1) !== barDpr) { sizeBars(); kickBars(); } });
-  function syncSide() {
-    syncRadio();
-    quitSub.hidden = !missions?.busy?.();
-    screens.side.querySelector('.pd-qfull').hidden = !canFull;
-  }
 
   // ---- the player's name (Options): the same store as the Garage, and the button that opens the name card of src/online/online.js ----
   const nameIn = screens.options.querySelector('.pd-namein');
@@ -1310,7 +1330,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
       jGrid.innerHTML = '';
       goals.see(cat.id, n);
       // what can still be done first, the nearest to done on top; the done ones after it
-      jList.innerHTML = rows.slice().sort((a, b) => (a.done - b.done) || (b.have / b.of - a.have / a.of)).map(x => {
+      jList.innerHTML = (cat.id === 'coll' ? `<button class="pd-jrow pd-jfound" data-nav data-do="collections" type="button"><span class="pd-jmain"><span class="pd-jline"><b>${['Quello che hai trovato', 'What you have found'][i]}</b><small></small><s>→</s></span></span></button>` : '') + rows.slice().sort((a, b) => (a.done - b.done) || (b.have / b.of - a.have / a.of)).map(x => {
         const act = goalAction(x), secret = x.secret && !x.done;
         const name = secret ? '???' : x.name[i], line = x.secret ? (x.done ? x.note[i] : x.hint[i]) : x.hint[i];
         const num = x.done ? ['Fatto', 'Done'][i] : x.of > 1 && x.cat !== 'radio' ? `${x.have} / ${x.of}` : '';
@@ -1425,7 +1445,6 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     if (cur === 'credits') { rollPause = now() + 3500; if (dir === 'up' || dir === 'down') { roll.scrollBy({ top: dir === 'up' ? -90 : 90 }); return; } }
     const items = focusables(), a = document.activeElement;
     if (!items.length) return;
-    if (cur === 'side' && items.includes(a) && sideMove(dir, a)) return;
     if (!items.includes(a)) { items[0].focus({ preventScroll: true }); return; }
     if (a.classList.contains('pd-slider') && (dir === 'left' || dir === 'right')) { stepSlider(a, dir === 'left' ? -1 : 1); return; }
     const r = a.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -1445,18 +1464,6 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     if (best) { best.focus({ preventScroll: true }); best.scrollIntoView?.({ block: 'nearest' }); }
     else if (dir === 'up' || dir === 'down') (cur === 'controls' ? ctlGrid : cur === 'collections' ? colRows : null)?.scrollBy({ top: dir === 'up' ? -90 : 90 });   // lists to read, with little or nothing to focus
   }
-  // The side menu is one column (Up/Down walk it in order); the radio buttons on top, the Missions and Collections pair and the quick buttons are rows for Left/Right.
-  function sideMove(dir, a) {
-    const side = screens.side, vis = list => list.filter(e => e.offsetParent !== null);
-    const col = vis([...side.querySelectorAll('.pd-bpow, .pd-sidelist > .pd-btn, .pd-sidepair > .pd-btn:first-child, .pd-qbtn:first-child')]);
-    const row = a.closest('.pd-quick') ? vis([...side.querySelectorAll('.pd-qbtn')]) : a.closest('.pd-np') ? [...side.querySelectorAll('.pd-np .pd-bbtn')] : a.closest('.pd-sidepair') ? [...a.parentNode.children] : null;
-    const i = row ? row.indexOf(a) : -1;
-    if (dir === 'left' || dir === 'right') { if (row) row[clamp(i + (dir === 'left' ? -1 : 1), 0, row.length - 1)].focus({ preventScroll: true }); return true; }
-    const at = a.closest('.pd-quick') ? col.length - 1 : a.closest('.pd-np') ? 0 : a.closest('.pd-sidepair') ? col.indexOf(a.parentNode.firstElementChild) : col.indexOf(a);
-    const n = col[clamp(at + (dir === 'up' ? -1 : 1), 0, col.length - 1)];
-    if (n) n.focus({ preventScroll: true });
-    return true;
-  }
   function input(a) {
     if (busy) return;
     if (game.state === 'over') return; // the sea's game-over overlay handles its own input
@@ -1464,7 +1471,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     if (cur === 'title') { if (a === 'ok') leaveTitle(); return; }
     if (a === 'pause' && game.state === 'pause') return closePause();
     if (a === 'back') { if (cur === 'garage' && garageUI.back()) return; if (cur === 'start' && startView === 'map' && startMap.closePop()) return; if (cur === 'missions' && (closeAsk() || closeCat())) return; if (stack.length) goBack(); else if (game.state === 'pause') closePause(); return; }
-    if (a === 'ok') { const el = document.activeElement; if (cur && screens[cur] && el && el.closest && screens[cur].contains(el)) el.click(); return; }
+    if (a === 'ok') { const el = document.activeElement; if (cur && screens[cur] && el && el.closest && (screens[cur].contains(el) || hub.contains(el))) el.click(); return; }
     if (['up', 'down', 'left', 'right'].includes(a)) { if (cur === 'start' && startView === 'map') startMap.key(MAPKEY[a]); else move(a); }
   }
   const MAPKEY = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
@@ -1493,16 +1500,9 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
 
   let idleAtDown = false;   // the radio had not started when this press began: the first gesture starts it (src/radio.js), and the press on the play button must not undo that
   addEventListener('pointerdown', () => { const r = getRadio?.(); idleAtDown = !!r && r.view.mode === 'idle'; if (idleAtDown) setTimeout(() => { idleAtDown = false; }, 700); }, true);
-  const DOCKED = new Set(['side', 'options', 'controls', 'collections', 'missions']);
-  let downOnBackdrop = false;
-  ui.addEventListener('pointerdown', e => { downOnBackdrop = game.state === 'pause' && !!(e.target.classList && e.target.classList.contains('pd-screen') && DOCKED.has(e.target.dataset.name)); }, true);
   // pointer: one delegated click handler (click, not pointerdown, so a tap never lands on the next screen)
   ui.addEventListener('click', e => {
     if (busy || (e.detail && now() < lockUntil)) return; // pointer taps right after a screen change are ignored; keyboard clicks (detail 0) are not
-    // a click or tap on the game, beside the panel (the backdrop of the menu panel or of a docked Comandi, Opzioni, Missioni, Collezioni), closes it and resumes, like Torna a guidare. Only when the press began there as
-    // well (a slider dragged past the panel's edge does not count), and never on the title screen's menus (the game is not paused then). Nothing reaches the game: the screens cover it.
-    const bd = e.target.classList && e.target.classList.contains('pd-screen') ? e.target.dataset.name : null;
-    if (bd && DOCKED.has(bd) && downOnBackdrop && game.state === 'pause') { downOnBackdrop = false; return closePause(); }
     const t = e.target.closest ? e.target.closest('button, .pd-s-title') : null;
     if (!t) return;
     if (t !== menuBtn && t.dataset.do !== 'resume' && !t.classList.contains('pd-s-title')) sfx(t.dataset.do === 'back' || t.dataset.do === 'quit' ? 'back' : 'tick');   // (the menu button and Torna a guidare have the pause menu's own two sounds)
@@ -1512,6 +1512,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     if (t.dataset.v != null) { const o = OPTS.find(x => x.key === t.closest('[data-opt]').dataset.opt); return setOpt(o.key, typeof o.vals[0][0] === 'number' ? +t.dataset.v : t.dataset.v); }
     if (t.dataset.pt != null) return startFromList(t.dataset.pt);
     if (t.dataset.tape != null) return void tapes?.play?.(t.dataset.tape);   // the radio then announces the tape ('pd-radio') and the row is marked
+    if (t.dataset.hub != null) return hubGo(t.dataset.hub);
     if (t.dataset.jcat != null) return openCat(t.dataset.jcat);
     if (t.dataset.goal != null) return goGoal(t.dataset.goal);
     if (t.dataset.ask != null) return answerAsk(t.dataset.ask);
@@ -1544,9 +1545,9 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
   if (game.state === 'play') {
     syncState(); lastState = 'play';
     if (want === 'pause') setTimeout(openPause, 50);
-    if (want === 'collections') setTimeout(() => { openPause(); go('collections', { push: true }); }, 50);
-    if (want === 'missions') setTimeout(() => { openPause(); go('missions', { push: true }); }, 50);
-    if (want === 'controls') setTimeout(() => { openPause(); go('controls', { push: true }); }, 50);
+    if (want === 'collections') setTimeout(() => { openPause(); showTab('missions'); go('collections', { push: true }); }, 50);
+    if (want === 'missions') setTimeout(() => { openPause(); showTab('missions'); }, 50);
+    if (want === 'controls') setTimeout(() => { openPause(); showTab('options'); go('controls', { push: true }); }, 50);
   } else {
     syncState();
     go(['menu', 'options', 'credits', 'garage', 'start', 'missions', 'welcome'].includes(want) ? want : want === 'none' ? null : 'title');
