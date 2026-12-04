@@ -33,7 +33,7 @@ const S = {
   obRadio: ['Chi radio senti?', 'Which radio?'], obListen: ['Tocca pi sèntiri', 'Tap to listen'], obOnAir: ['Sta sunannu', 'On air'], obNet: ['Sulu o ca genti?', 'Alone or with people?'],
   obOnline: ['Guidi cu l’avutri ca ghiuòcanu.', 'Drive with the other players in town.'], obOnline2: ['Vìrinu u tò nomu e unni si.', 'They see your name and where you are.'], obOffline: ['Guidi sulu: un ti viri nuḍḍu.', 'Drive alone: nobody sees you.'], obOffline2: ['U poi cangiari nta Opzioni.', 'You can change it in Options.'], obPriv: ['Privacy e dati', 'Privacy and data'],
   gMezzi: ['Mezzi', 'Rides'], gStile: ['Stili', 'Style'], gSono: ['Sonu', 'Sound'], gRoba: ['Roba', 'Gear'], gPoteri: ['Puteri', 'Powers'],
-  driver: ['U tò autista', 'Your driver'], who: ['Cu guida?', 'Who drives?'], driverBtn: ['Autista', 'Driver'], random: ['A casu', 'Random'], orig: ['Originale', 'Original'], loading: ['Un mumentu…', 'One moment…'],
+  driver: ['U tò autista', 'Your driver'], who: ['Cu guida?', 'Who drives?'], driverBtn: ['Autista', 'Driver'], random: ['A casu', 'Random'], loading: ['Un mumentu…', 'One moment…'],
   nameL: ['Nomu', 'Name'], nameP: ['Scrivi u tò nomu', 'Type your name'],
   tBody: ['Aspettu', 'Look'], tHair: ['Capiḍḍi', 'Hair'], tHead: ['Testa', 'Head'], tClothes: ['Vistiti', 'Clothes'],
   sBody: ['Corporatura', 'Build'], sAge: ['Età', 'Age'], sSkin: ['Peḍḍi', 'Skin'], sEye: ['Occhi', 'Eyes'], sHair: ['Tagghi', 'Style'], sHairCol: ['Culuri', 'Colour'], sBeard: ['Vaibba', 'Beard'],
@@ -121,6 +121,7 @@ const CSS = `
 .gx-rail button[aria-pressed=true] { background: #3b2431; opacity: 1; }
 .gx-body { position: absolute; left: calc(var(--pad-l) + var(--u) * 160); right: calc(var(--pad-r) + var(--u) * 20); top: calc(var(--u) * 6); bottom: calc(var(--pad-b) + var(--u) * 6); overflow-y: auto; overflow-x: hidden; touch-action: pan-y; scrollbar-width: thin; display: flex; flex-direction: column; gap: calc(var(--u) * 8); }
 .gx-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 6); grid-auto-rows: calc(var(--u) * 80); flex: 0 0 auto; }
+.gx-grid.gx-two { grid-template-columns: repeat(2, 1fr); grid-auto-rows: calc(var(--u) * 70); }
 .gx-card { position: relative; min-width: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: calc(var(--u) * 3); padding: calc(var(--u) * 6) calc(var(--u) * 8); text-align: left; border: 0; border-radius: calc(var(--u) * 4); background: #24171f; box-shadow: inset 0 0 0 1px var(--ln); font-weight: 700; font-size: calc(var(--u) * 13.5); line-height: 1.05; }
 .gx-card[aria-pressed=true] { background: #3b2431; box-shadow: inset 0 0 0 1.5px var(--p); }
 .gx-card.gx-pend { box-shadow: inset 0 0 0 1.5px #fff; }
@@ -336,7 +337,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     $('.gx-name label').textContent = tr('nameL'); elNameIn.placeholder = tr('nameP');
     if (document.activeElement !== elNameIn) elNameIn.value = readName();
     const act = (k, t) => `<button class="gx-act" data-nav data-gx="${k}" type="button">${esc(t)}</button>`;
-    elSide.innerHTML = `<span class="gx-hint">⟲ ${esc(tr('drag'))}</span>` + (step === 2 ? act('rndlook', tr('random')) : step === 3 ? act('drrnd', tr('random')) + (ob ? '' : act('drorig', tr('orig'))) : '');
+    elSide.innerHTML = `<span class="gx-hint">⟲ ${esc(tr('drag'))}</span>` + (step === 2 ? act('rndlook', tr('random')) : step === 3 ? act('drrnd', tr('random')) : '');
   }
   function paintTree() {
     const wires = Object.entries(TREE).filter(([, t]) => t[2]).map(([id, [x, y, from]]) => {
@@ -476,7 +477,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     if (!D.M || !D.spec) return `<div class="gx-wait">${esc(tr('loading'))}</div>`;
     const sp = D.spec, O = D.M.options, r = drvRail().find(x => x[0] === D.rail) || drvRail()[0], [, , kind, field] = r;
     const card = (key, label, on) => `<button class="gx-card" data-nav data-gx="${key}" aria-pressed="${on}" type="button"><span>${esc(label)}</span></button>`;
-    if (kind === 'build') return `<div class="gx-grid">${card('dsp:body:male', tr('man'), sp.body === 'male')}${card('dsp:body:female', tr('woman'), sp.body === 'female')}${card('dsp:old:young', tr('young'), !sp.old)}${card('dsp:old:old', tr('older'), sp.old)}</div>`;
+    if (kind === 'build') return `<div class="gx-grid gx-two">${card('dsp:body:male', tr('man'), sp.body === 'male')}${card('dsp:body:female', tr('woman'), sp.body === 'female')}</div><div class="gx-grid gx-two">${card('dsp:old:young', tr('young'), !sp.old)}${card('dsp:old:old', tr('older'), sp.old)}</div>`;
     if (kind === 'extra') { const fx = D.tab === 'head' ? ['earring'] : ['scarf', 'chain', 'tattoo', ...(/^(long|longpolo)$/.test(sp.top) ? ['leather'] : [])]; return `<div class="gx-grid">${fx.map(f => card('dtg:' + f, tr(f), !!sp[f])).join('')}</div>`; }
     if (kind === 'col') {
       const list = field === 'skin' ? O.skin : field === 'eye' ? O.eye : field === 'hairCol' ? O.hairCol : O.cloth, cur = list.find(o => o.id === sp[field]);
@@ -535,7 +536,6 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   }
   function toggleDrv(fx) { if (!D.spec) return; obChose('driver'); D.spec = D.dc.cleanSpec({ ...D.spec, [fx]: !D.spec[fx] }); paintAll(); composeDriver(); }
   function randomDrv() { if (!D.dc || !D.M) return; obChose('driver'); D.spec = D.dc.randomSpec(); paintAll(); composeDriver(); }
-  function originalDrv() { driver.clear(); D.spec = null; D.idle = null; if (fromMenu && onExit) onExit(); else toStep(1); }   // back to the default driver; the next visit starts again from the default person
   function paintAll() {
     keep(() => {
       root.classList.toggle('drv', step === 3); root.dataset.step = step; elTurn.hidden = step !== 3;
@@ -658,7 +658,6 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     else if (k === 'dtg') toggleDrv(a);
     else if (k === 'turn') turn(+a);
     else if (k === 'drrnd') randomDrv();
-    else if (k === 'drorig') originalDrv();
     else if (k === 'rndlook') randomLook();
     else if (k === 'back') { if (!goBack() && onExit) onExit(); }
     else if (k === 'buyv') buyVehicle();

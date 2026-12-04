@@ -73,6 +73,7 @@ export function createVehicleEvents({ scene, camera, car, groundY, roadVerts, ap
         const was = Z.t; Z.t += dt; const k = clamp(Z.t / FADE, 0, 1); zenVisual(k * k * (3 - 2 * k));
         if (Z.drunk && was < FADE * 0.5 && Z.t >= FADE * 0.5) toast(T('No ma vivitilla n’avutra', 'Sure, have another one'), '', true);   // the owner's line, as the screen closes in
         if (Z.t >= FADE) {
+          if (car.onFoot) dispatchEvent(new Event('pd-own-vehicle-back'));   // on foot: you wake up in your own vehicle (stripped), as from the driver's seat
           Z.state = 'black'; Z.t = 0; zenVisual(1, true); api.holdSim(true);
           Z.lost = garage.debit(cashLoss(Z.lv, garage.cash));
           zenTeleport(); api.setStripped(true); log('block black, woke at', Math.round(car.x), Math.round(car.z), 'th', car.th.toFixed(2), 'lost', Z.lost);

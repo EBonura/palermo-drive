@@ -947,6 +947,7 @@ const game = {
   resume() { if (this.state === 'pause') { this.state = 'play'; last = performance.now(); } },
 };
 game.ownVehicleBack = () => callVehicle({ own: true, here: false });
+addEventListener('pd-own-vehicle-back', () => { if (onFoot) callVehicle({ own: true, here: false }); });   // the gang block or the black-out caught you on foot (src/vehicle-events.js)
 game.backOnRoad = () => { if (onFoot) callVehicle(); else placeAt(car.x, car.z); };   // In strada in the pause: on foot it is the call for your vehicle, not the person snapped onto the road
 // One place where options touch the renderer; ui.js calls it after changing game.settings.
 // One look for everyone: every device gets the full graphics, the same on a phone and a desktop (the owner's decision, 4 Nov), and the work goes into making that run well.
@@ -1150,7 +1151,7 @@ function frame(now) {
       // every fixed step, which can cancel the small walking displacement.
       // Foot movement already has its own wall and map-boundary collision in
       // walkPhysics; keep the vehicle-only props response out of this branch.
-      if (onFoot) walkPhysics(STEP);
+      if (onFoot) { walkPhysics(STEP); vehicle.footStep(); }
       else physics(STEP);
       const high = car.agl > 3, wet = car.wet > 0.5;   // up in the air the street cannot touch the lapa (src/vehicle-air.js); on the water there are no potholes or sand
       if (!onFoot) {
