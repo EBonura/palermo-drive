@@ -62,7 +62,7 @@ export function createPedestrians(env) {
   if (params.has('peds')) quality = { cap: Math.max(0, +params.get('peds') | 0), R: quality.R };
   const CAP = 1000;
   const stats = { ms: 0, avgMs: 0, maxMs: 0, count: 0, target: 0, tileMs: 0, tiles: 0 };
-  if (!world) return { update() {}, draw() {}, collidePlayer() {}, setQuality() {}, stats, strikeNearest: () => null, spawnScripted: () => -1, spawnCrowd: () => [], removeCrowd() {}, crowdFamilies: () => [], walkTo() {}, face() {}, attachTo() {}, detach() {}, remove() {}, spawnRider: () => -1, spawnDancer: () => -1, dance() {}, setSolids() {}, walkAt: () => 0, info: () => null, setBounce() {}, near: () => 0, onKnock() {}, night: () => ({ night: false, k: 0, hour: null }) };
+  if (!world) return { update() {}, draw() {}, collidePlayer() {}, setQuality() {}, stats, strikeNearest: () => null, strikeAround: () => 0, spawnScripted: () => -1, spawnCrowd: () => [], removeCrowd() {}, crowdFamilies: () => [], walkTo() {}, face() {}, attachTo() {}, detach() {}, remove() {}, spawnRider: () => -1, spawnDancer: () => -1, dance() {}, setSolids() {}, walkAt: () => 0, info: () => null, setBounce() {}, near: () => 0, onKnock() {}, night: () => ({ night: false, k: 0, hour: null }) };
 
   // ======================================================================== walkability mask (per world tile)
   // One mask per full-detail world tile (500 m), made from that tile's own street polygons (paving, raised sidewalks, green, sand, water to
@@ -1372,6 +1372,17 @@ export function createPedestrians(env) {
     knock(best, dx / d, dz / d, true);
     return at;
   }
+  // the storm of slaps (src/tempiesta.js): up to `max` of whoever is within r fly straight away from (x, z). Returns how many did
+  function strikeAround(x, z, r, max) {
+    let n = 0;
+    for (let i = 0; i < N.n && n < max; i++) {
+      if (ST[i] >= FLY) continue;
+      const dx = X[i] - x, dz = Z[i] - z, d2 = dx * dx + dz * dz;
+      if (d2 >= r * r) continue;
+      const d = Math.sqrt(d2) || 1; knock(i, dx / d, dz / d, true); n++;
+    }
+    return n;
+  }
   const attOut = { x: 0, y: 0, z: 0, th: 0 }, scriptOrder = [];
   function updateScripted(dt, cam) {
     dt = clamp(dt, 0, 0.05); scriptClock += dt;
@@ -1667,7 +1678,7 @@ export function createPedestrians(env) {
       show(count) { g.instanceCount = count; mesh.visible = count > 0; p.needsUpdate = a.needsUpdate = b.needsUpdate = true; },
       dispose() { scene.remove(mesh); g.dispose(); } };
   }
-  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, spawnRider, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, miracle, onKnock: f => { knockCbs.push(f); } };
+  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, setQuality, stats, spawnScripted, spawnRider, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, miracle, onKnock: f => { knockCbs.push(f); } };
   if (params.has('debug')) { window.__peds.beach = { bathers, splashes, beachAll, waterAt, nearBeach, sandDist, knockBather, k: () => beachK }; window.__peds.api = api; window.__peds.dbg = { sSprites, sPos, sA, sB, atlas, spriteMat, sprites }; }
   env.traffic?.bindPedestrians?.(api);   // police, lookouts, the team bus and the double-parking quarrels (src/police.js, src/gags.js) use this API
   return api;

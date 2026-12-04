@@ -82,7 +82,7 @@ export const GOALS = [
   g('town', 'miracle', 'U miràculu', 'The miracle', 'Vicino al carro del Festino.', 'Next to the Festino float.', M, 1, count('miracle'), null),
 
   g('gar', 'vehicles', 'Tutti i mezzi', 'Every ride', 'Accatta tutti i mezzi.', 'Own every vehicle.', L, VEHICLES.length, () => VEHICLES.filter(v => garage.ownsVehicle(v.id)).length, { garage: true }),
-  g('gar', 'parts', 'Tutti i pezzi di ricambio', 'Every part', 'Accatta tutti i pezzi.', 'Own every part.', L, PARTS.reduce((s, p) => s + p.opts.length, 0), () => PARTS.reduce((s, p) => s + p.opts.filter(o => garage.ownsPart(p.id, o.id)).length, 0), { garage: true }),
+  g('gar', 'parts', 'Tutti i pezzi di ricambio', 'Every part', 'Accatta tutti i pezzi.', 'Own every part.', L, PARTS.filter(p => !p.power).reduce((s, p) => s + p.opts.length, 0), () => PARTS.filter(p => !p.power).reduce((s, p) => s + p.opts.filter(o => garage.ownsPart(p.id, o.id)).length, 0), { garage: true }),
   g('gar', 'driver', 'U tò autista', 'Your driver', 'Crea il tuo autista.', 'Make your own driver.', S, 1, c => c.driver, { garage: true }),
   g('gar', 'paint', 'Verniciata', 'A new coat', 'Cambia colore a un mezzo.', 'Repaint a vehicle.', S, 1, c => (VEHICLES.some(v => garage.liveryOf(v.id) !== defaultLivery(v.id)) ? 1 : count('paint')(c)), { garage: true }),
 

@@ -1302,6 +1302,22 @@ Object.assign(MODELS, buildPoliceModels());
       bounces: 0, phase: 0, t: 0, chain, hit: new Set() };
     v.v = 0; v.dwell = 0; v.filtO = null; v.stopT = 0; v.latT = 0; v.ot = null; v.rv = 0;
   }
+  // The Timpulata sends vehicles flying too (main.js): the nearest within reach of (x, z), in front of (fx, fz) or all round when they are 0. Returns where it was, or null.
+  function slap(x, z, fx, fz, reach) {
+    let best = null, bd = 1e9;
+    for (const o of vs) {
+      if (o.fly || o.dead || o.ty.mass > 5) continue;   // (not a bus)
+      const dx = o.x - x, dz = o.z - z, d = hyp2(dx, dz) - o.ty.L * 0.4;
+      if (d >= reach || d >= bd || dx * fx + dz * fz < 0) continue;
+      best = o; bd = d;
+    }
+    if (!best) return null;
+    const dx = best.x - x, dz = best.z - z, d = hyp2(dx, dz) || 1, hs = best.ty.mass <= 1.3 ? 13 : 10;
+    const at = { x: best.x, y: baseY(best) + 1.1, z: best.z };
+    launch(best, dx / d * hs, dz / d * hs, 8.5, 0);
+    shoutAt(best); best.honkAt = time + 0.5; if (!(best.cop && best.cop.mob)) police.chaos(best.cop ? 'hitcop' : 'yeet'); sfx('crunch', 0.5);
+    return at;
+  }
   function stepFly(v, dt) {
     const f = v.fly, ty = v.ty;
     f.t += dt;
@@ -1540,7 +1556,7 @@ Object.assign(MODELS, buildPoliceModels());
   arrotini = createArrotini(T, { NX, NZ, NOUT, nearestNode: G.nearestNode });
 
   const api = {
-    update, draw: writeInstances, collidePlayer,
+    update, draw: writeInstances, collidePlayer, slap,
     agents: () => agentsOut,
     vehicles: vs, vehicleY: baseY, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work from 07:30 to 20:00
     takeVehicle(v) {
