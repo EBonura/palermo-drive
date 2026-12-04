@@ -994,7 +994,9 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     const row = (keys, k) => `<div class="pd-ctlr"><span class="pd-ctlk">${keys.map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span><span class="pd-ctlt">${esc(S[k][i])}</span></div>`;
     const kb = [[['W', 'A', 'S', 'D', '←↑↓→'], 'ctlDrive'], [['E'], 'ctlExitCar'], [['Q'], 'ctlEnterCar'], [['E'], 'ctlStealCar'], [['Space'], 'ctlHand'], [['Shift'], 'ctlNitro'], [['H'], 'ctlHorn'], [['B'], 'ctlDrink'], [['F'], 'ctlFly'], [['V'], 'ctlSwap'], [['C'], 'ctlCam'], [['Z', 'X'], 'ctlFootLook'], [['R'], 'ctlReset'],
       [['G'], 'ctlMap'], [['1 - 9'], 'ctlJump'], [['M'], 'ctlNext'], [['N'], 'ctlRadio'], [['K'], 'ctlStation'], [['L'], 'ctlLights'], [['[', ']'], 'ctlBlink'], [['X'], 'ctlHazard'], [['O'], 'ctlDoors'], [['J'], 'ctlHood'], [['T'], 'ctlTalk'], [['Q'], 'ctlAnswer'], [['E'], 'ctlRefuse'], [['Y', 'N'], 'ctlOffer'], [['Esc', 'P'], 'ctlMenu'], [['?', 'F1'], 'ctlThis']];
+    const hold = k => (i ? 'hold ' : 'tinuto ') + k;
     const pad = [[['◎'], 'ctlPadSteer'], [['◎'], 'ctlPadWalk'], [['RS'], 'ctlFootLook'], [['RT'], 'ctlPadGas'], [['RT'], 'ctlPadRun'], [['LT'], 'ctlPadRev'], [['A'], 'ctlFootJump'], [['X'], 'ctlPadPunch'], [['B'], 'ctlHorn'], [['LB'], 'ctlPadExit'], [['RB'], 'ctlFly'], [['RB'], 'ctlPadEnter'], [['Y'], 'ctlCam'], [['L3'], 'ctlReset'], [['R3'], 'ctlPadPlayers'], [['X'], 'ctlAnswer'], [['LB'], 'ctlRefuse'], [['D-pad'], 'ctlPadMore'],
+      [['RS ↑'], 'ctlLights'], [['RS ← →'], 'ctlBlink'], [['RS ↓'], 'ctlHazard'], [['X'], 'ctlDoors'], [[hold('X')], 'ctlHood'], [[hold('D-pad →')], 'ctlStation'], [[hold('L3')], 'ctlSwap'],
       [['Start'], 'ctlStart'], [['Select'], 'ctlSelect'], [['D-pad', '◎'], 'ctlMove'], [['A'], 'ctlOk'], [['B'], 'ctlBack'], [['Y'], 'ctlPadMap'], [['◎ L'], 'ctlPadPan'], [['◎ R', 'A'], 'ctlPadPoint'], [['LT', 'RT'], 'ctlPadZoom']];
     const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['RETRO'], 'ctlRev'], [['FRENO'], 'ctlHand'], [['NOS'], 'ctlNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
       [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink']];
@@ -1366,6 +1368,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       if (s < bs) { bs = s; best = it; }
     }
     if (best) { best.focus({ preventScroll: true }); best.scrollIntoView?.({ block: 'nearest' }); }
+    else if (dir === 'up' || dir === 'down') (cur === 'controls' ? ctlGrid : cur === 'collections' ? colRows : null)?.scrollBy({ top: dir === 'up' ? -90 : 90 });   // lists to read, with little or nothing to focus
   }
   // The side menu is one column (Up/Down walk it in order); the radio buttons on top, the Missions and Collections pair and the quick buttons are rows for Left/Right.
   function sideMove(dir, a) {

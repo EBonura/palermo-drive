@@ -8,13 +8,15 @@
 //   left stick, steer               stick or d-pad  move                 stick or d-pad  choose (wheel), move (list, card)
 //   RT gas        LT brake, reverse A  confirm      B  back              A confirm, B back
 //   A nitro       and handbrake     Start  close the menu                offer card: A accept, B refuse
-//   B horn        Y camera          Y  map or list (the picker)          X / LB accept / refuse a call (driving)          arrival card: A yes, B no
+//   B horn        Y camera          Y  map or list (the picker)          X / LB accept / refuse a call or a tape          arrival card: A yes, B no
 //   RB fly        Select big map    X  events on the map
+//   X doors (kept down: bonnet)      right stick: up lights, left / right indicators, down hazards      kept down: d-pad right station, L3 next vehicle
 //   Start menu    L3 reset car      The map: left stick pans, right stick moves a pointer, A clicks, LT / RT zoom
 //   R3 players    In menus: LB / RB turn the tabs (Garage, Options). d-pad up talk, down drink, left radio on or off, right next song
 // The first press of a button on a page is what makes the browser announce a pad ('gamepadconnected'): the popup says so, and says so again when it goes.
 import { vp } from './viewport.js';
 import { T } from './lang.js';
+import { answerUp } from './answer.js';
 
 const root = document.documentElement;
 const KEYNAME = { Enter: 'Enter', Escape: 'Escape', Backspace: 'Backspace', Tab: 'Tab', Space: ' ', Equal: '=', Minus: '-', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', ShiftLeft: 'Shift' };
@@ -91,7 +93,7 @@ export function setupGamepad({ game, car, turnFootView }) {
     if (t - ctxAt < 90) return ctxVal;
     ctxAt = t;
     ctxVal = document.querySelector('[aria-modal="true"]') ? 'dialog'
-      : document.querySelector('.pd-online-bar') ? 'offer'
+      : game.state !== 'play' && document.querySelector('.pd-online-bar') ? 'offer'
       : game.state === 'play' && document.querySelector('.pd-mcard.on') ? 'arrive'
       : wheelEl() ? 'wheel'
       : document.querySelector('.mpx.list') ? 'list'
@@ -134,7 +136,14 @@ export function setupGamepad({ game, car, turnFootView }) {
     if (!on) { r.on = false; return; }
     if (!r.on) { r.on = true; r.t0 = r.t1 = t; fn(); } else if (t - r.t0 > 380 && t - r.t1 > 120) { r.t1 = t; fn(); }
   }
-  let lastCtx = '', lastT = 0, slide = false;
+  let lastCtx = '', lastT = 0, slide = false, eatA = false, eatB = false, eatRB = false, wasMode = '';
+  const held = {};   // a button with two uses: let go soon and it is the first, kept down it is the second
+  function shortLong(k, on, t, short, long) {
+    const h = held[k];
+    if (on && !h) held[k] = { t0: t, done: false };
+    else if (on && !h.done && t - h.t0 > 600) { h.done = true; tap(long); }
+    else if (!on && h) { delete held[k]; if (!h.done) tap(short); }
+  }
   function frame(t) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, Math.max(0, (t - lastT) / 1000)); lastT = t;
@@ -145,12 +154,21 @@ export function setupGamepad({ game, car, turnFootView }) {
     if (gp.buttons.some(x => x && (x.pressed || x.value > 0.4)) || gp.axes.some(v => Math.abs(v) > 0.5)) { if (!seen) { seen = true; root.classList.add('pd-gp-seen'); } setPadMode(true); }
     const c = context(t);
     cur.classList.toggle('on', c === 'map' && padMode);
-    if (c !== lastCtx) { if (c !== 'drive') releaseAll(); if (c !== 'wheel') { wheelSel = -1; wheelMark(-1); } lastCtx = c; }
+    if (c !== 'drive') wasMode = '';
+    if (c !== lastCtx) { for (const k in held) delete held[k]; if (c !== 'drive') releaseAll(); if (c !== 'wheel') { wheelSel = -1; wheelMark(-1); } lastCtx = c; }
     const dir = { up: b(12) || ay < -0.6, down: b(13) || ay > 0.6, left: b(14) || ax < -0.6, right: b(15) || ax > 0.6 };
-    const A = edge('a', b(0)), B = edge('b', b(1)), X = edge('x', b(2)), Y = edge('y', b(3)), LB = edge('lb', b(4)), RB = edge('rb', b(5)), SEL = edge('sel', b(8)), START = edge('start', b(9)), L3 = edge('l3', b(10)), R3 = edge('r3', b(11));
+    const A = edge('a', b(0)), B = edge('b', b(1)), X = edge('x', b(2)), Y = edge('y', b(3)), LB = edge('lb', b(4)), RB = edge('rb', b(5)), SEL = edge('sel', b(8)), START = edge('start', b(9)), R3 = edge('r3', b(11));
     const dUp = edge('du', b(12)), dDown = edge('dd', b(13)), dLeft = edge('dl', b(14)), dRight = edge('dr', b(15));
 
     if (c === 'drive') {
+      // a drink offered by another player: A takes it and B refuses it while the driving goes on
+      const offer = !!document.querySelector('.pd-online-bar');
+      if (offer && A) { eatA = true; tap('KeyY'); } else if (offer && B) { eatB = true; tap('KeyN'); }
+      // a button still down from the screen before (B that closed the menu, RB that got in) does nothing until let go: no horn, nitro or take-off by itself
+      const mode = car?.onFoot ? 'foot' : 'car';
+      if (mode !== wasMode) { wasMode = mode; eatA = b(0); eatB = b(1); eatRB = b(5); }
+      if (!b(0)) eatA = false; if (!b(1)) eatB = false; if (!b(5)) eatRB = false;
+      const a0 = b(0) && !offer && !eatA, b1 = b(1) && !offer && !eatB;
       if (car?.onFoot) {
         const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0;
         const lookX = Math.abs(rx) > 0.18 ? rx : 0, lookY = Math.abs(ry) > 0.18 ? ry : 0;
@@ -160,13 +178,21 @@ export function setupGamepad({ game, car, turnFootView }) {
       hold('KeyW', car?.onFoot ? ay < -0.3 : b(7)); hold('KeyS', car?.onFoot ? ay > 0.3 : b(6));
       // LT is the brake, reverse from a stop, and the handbrake: held while turning hard at speed it also locks the rear wheels, to slide the corner
       slide = b(6) && car && car.vf > 7 && Math.abs(ax) > (slide ? 0.35 : 0.55);
-      hold('Space', slide || (!!car?.onFoot && b(0)));
-      hold('ShiftLeft', car?.onFoot ? b(7) : b(0)); hold('KeyH', b(1)); hold('KeyF', b(5) && !car?.onFoot);   // RT runs on foot; A jumps
-      if (X) tap(car?.onFoot ? 'KeyF' : 'KeyQ');   // X punches on foot; while driving it answers a call
+      hold('Space', slide || (!!car?.onFoot && a0));
+      hold('ShiftLeft', car?.onFoot ? b(7) : a0); hold('KeyH', b1); hold('KeyF', b(5) && !car?.onFoot && !eatRB);   // RT runs on foot; A jumps
+      // X answers a call or a tape offer, in the car or on foot. With nothing asking it punches on foot, and in the car opens the doors (kept down: bonnet and boot)
+      if (X && answerUp()) tap('KeyQ'); else if (X && car?.onFoot) tap('KeyF');
+      if (car?.onFoot || answerUp()) delete held.x; else if (X || held.x) shortLong('x', b(2), t, 'KeyO', 'KeyJ');
       if (RB && car?.onFoot) tap('KeyQ'); // get back into the last vehicle
-      if (LB) tap('KeyE'); if (Y) tap('KeyC'); if (SEL) tap('KeyG'); if (START) tap('KeyP'); if (L3) tap('KeyR');
+      if (LB) tap('KeyE'); if (Y) tap('KeyC'); if (SEL) tap('KeyG'); if (START) tap('KeyP');
+      shortLong('l3', b(10), t, 'KeyR', 'KeyV');   // reset; kept down, the next vehicle owned
       if (R3) document.querySelector('.mpx.on .mpx-cap')?.click();
-      if (dUp) tap('KeyT'); if (dDown) tap('KeyB'); if (dLeft) tap('KeyN'); if (dRight) tap('KeyM');
+      if (dUp) tap('KeyT'); if (dDown) tap('KeyB'); if (dLeft) tap('KeyN');
+      shortLong('right', b(15), t, 'KeyM', 'KeyK');   // next song; kept down, the next station
+      // the right stick in the car (on foot it looks around): a push up turns the lights, left and right the indicators, down the hazards
+      const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0;
+      const flick = car?.onFoot || Math.max(Math.abs(rx), Math.abs(ry)) < (prev.rs ? 0.35 : 0.75) ? '' : Math.abs(rx) > Math.abs(ry) ? (rx < 0 ? 'BracketLeft' : 'BracketRight') : ry < 0 ? 'KeyL' : 'KeyX';
+      if (flick && !prev.rs) tap(flick); prev.rs = !!flick;
       return;
     }
     if (c === 'offer') { if (A) tap('KeyY'); if (B) tap('KeyN'); return; }
