@@ -80,7 +80,6 @@ const KINDS = {
   missions: { draw: missions, at: 1100, end: 1400 },
 };
 const SLIDE = { options: 'translateX(100%)', credits: 'translateY(100%)' };
-const QUICK = { garage: 1.35, welDriver: 1.9, missions: 1.9 };   // the way out is the same moment, quicker
 
 let busy = false;
 // the 844 x 390 stage of the drawings, laid over the whole screen; toCard gives an element's box in the stage's own units
@@ -126,46 +125,90 @@ export function menuAnim(ui, name, el, run, screenOf) {
 }
 
 // Back to the menu. `run` shows the menu; `card()` is the card the screen came from; `screen` is the screen being left.
-// Options and Credits slide out the way they came; the Garage's shutter comes down and goes up on the menu; Autista and Missioni play their moment backwards, into their card.
-export function menuExit(ui, name, run, card, screen) {
+// The Garage's shutter comes down and goes up on the menu. Every other screen shrinks back into its button, quickly; `scene` is the canvas to take along when the screen is drawn in 3D.
+const SHRINK_MS = 190;
+export function menuExit(ui, name, run, card, screen, scene) {
   if (busy) return true;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-  if (SLIDE[name]) {
-    const copy = screen.cloneNode(true);
-    copy.style.pointerEvents = 'none'; copy.style.zIndex = 60;
-    run(); screen.parentNode.append(copy);
-    const a = copy.animate([{ transform: 'none' }, { transform: SLIDE[name] }], { duration: 260, easing: 'cubic-bezier(.4,0,.8,.4)', fill: 'forwards' });
-    a.onfinish = a.oncancel = () => copy.remove(); setTimeout(() => copy.remove(), 1500);
-    return true;
-  }
-  const k = KINDS[name]; if (!k) return false;
+  if (name !== 'garage') { shrink(run, card, screen, name === 'welDriver' ? scene : null); return true; }
+  const k = KINDS.garage;
   busy = true;
-  const { stage, toCard } = makeStage(ui), speed = FAST * QUICK[name], shut = name === 'garage';
-  let r = toCard(null), t0 = null, done = false, wait = false;
+  const { stage, toCard } = makeStage(ui), speed = FAST * 1.35;
+  let t0 = null, done = false, wait = false;
   const finish = () => { stage.remove(); busy = false; };
   const act = () => {
     if (done) return; done = true;
-    const after = () => { r = toCard(card()); wait = false; t0 = null; };
+    const after = () => { wait = false; t0 = null; };
     try { const p = run(); if (p?.then) { wait = true; p.then(after, after); } else after(); } catch (e) { console.warn(e); }
   };
-  const step = now => {
+  const step = now => {   // forwards: the shutter drops over the Garage and rises on the menu
     if (!busy) return;
     if (wait) return requestAnimationFrame(step);
     if (t0 === null) t0 = now;
-    const t = (now - t0) * speed;
-    if (shut) {   // forwards: the shutter drops over the Garage and rises on the menu
-      if (t >= k.at && !done) { stage.innerHTML = k.draw(k.at, r); act(); return requestAnimationFrame(step); }
-      const at = done ? k.at + t : t;
-      if (at >= k.end) return finish();
-      stage.innerHTML = k.draw(at, r);
-    } else {   // backwards, from the moment it covers the screen: the menu is already underneath
-      if (!done) { stage.innerHTML = k.draw(k.at, r); act(); return requestAnimationFrame(step); }
-      if (t >= k.at) return finish();
-      stage.innerHTML = k.draw(k.at - t, r);
-    }
+    const t = (now - t0) * speed, r = toCard(null);
+    if (t >= k.at && !done) { stage.innerHTML = k.draw(k.at, r); act(); return requestAnimationFrame(step); }
+    const at = done ? k.at + t : t;
+    if (at >= k.end) return finish();
+    stage.innerHTML = k.draw(at, r);
     requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
   setTimeout(() => { if (busy && stage.isConnected) { act(); finish(); } }, 6000);
   return true;
+}
+// A picture of the screen being left (its canvases and, for a 3D one, the scene behind) is laid over the menu and shrunk into the button.
+function shrink(run, card, screen, scene) {
+  busy = true;
+  // the next frame, so that the 3D canvas still holds the picture the game has just drawn
+  requestAnimationFrame(() => {
+    const wrap = document.createElement('div');
+    wrap.inert = true;
+    wrap.style.cssText = 'position:absolute;inset:0;z-index:60;overflow:hidden;pointer-events:none;background:' + (scene ? '#1a1016' : 'rgba(26,16,22,.94)');
+    if (scene) {
+      const shot = document.createElement('canvas'); shot.width = scene.width; shot.height = scene.height;
+      shot.getContext('2d').drawImage(scene, 0, 0);
+      shot.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%';
+      wrap.append(shot);
+    }
+    const copy = screen.cloneNode(true), to = copy.querySelectorAll('canvas');
+    screen.querySelectorAll('canvas').forEach((c, i) => { if (c.width && c.height) to[i].getContext('2d')?.drawImage(c, 0, 0); });
+    for (const n of copy.querySelectorAll('*')) for (const a of ['id', 'data-nav']) n.removeAttribute(a);
+    const scrolled = [...screen.querySelectorAll('*')].map((n, i) => [i, n.scrollTop]).filter(x => x[1]);
+    for (const n of [copy, ...copy.querySelectorAll('*')]) { n.style.animation = 'none'; n.style.transition = 'none'; }   // a copy must not play the screen's entrance again
+    wrap.append(copy);
+    const parent = screen.parentNode;
+    const end = () => { wrap.remove(); busy = false; };
+    screen.style.transition = 'none';   // the copy is the way out: the screen itself goes at once, no fade of its own underneath
+    try { run(); } catch (e) { console.warn(e); }
+    setTimeout(() => { screen.style.transition = ''; }, 400);
+    parent.append(wrap);
+    const all = copy.querySelectorAll('*');
+    for (const [i, y] of scrolled) all[i].scrollTop = y;
+    const box = wrap.getBoundingClientRect(), r = card()?.getBoundingClientRect(), k = box.width / wrap.offsetWidth || 1;
+    const to2 = r && box.width ? `translate(${(r.left - box.left) / k}px,${(r.top - box.top) / k}px) scale(${r.width / box.width},${r.height / box.height})` : 'scale(.2)';
+    wrap.style.transformOrigin = '0 0';
+    const a = wrap.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: .6 }, { transform: to2, opacity: 0 }], { duration: SHRINK_MS, easing: 'cubic-bezier(.5,0,.75,.6)', fill: 'forwards' });
+    a.onfinish = a.oncancel = () => { end(); card()?.animate([{ transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 120 }); };
+    setTimeout(() => { if (wrap.isConnected) end(); }, 1500);
+  });
+}
+
+// The small moves inside a screen (a step, a tab, a section, a list): what comes in slides the last few pixels and fades up. `translate` leaves an element's own transform alone.
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export function slideIn(els, dx = 0, dy = 0, stagger = 0) {
+  if (calm()) return;
+  [...els].filter(Boolean).forEach((el, i) => el.animate([{ opacity: 0, translate: `${dx}px ${dy}px` }, { opacity: 1, translate: '0 0' }],
+    { duration: 240, delay: Math.min(i, 8) * stagger, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+}
+// A copy of what is about to be replaced, which slides off over what replaced it. Make it before the repaint; the call it returns plays it. It answers to no tap and no search.
+export function goingOut(el) {
+  if (calm()) return () => {};
+  const copy = el.cloneNode(true);
+  for (const n of [copy, ...copy.querySelectorAll('*')]) for (const a of ['id', 'data-nav']) n.removeAttribute(a);
+  copy.style.pointerEvents = 'none'; copy.inert = true;
+  return (dx = 0) => {
+    el.after(copy);
+    const a = copy.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: `${dx}px 0` }], { duration: 200, easing: 'ease-out', fill: 'forwards' });
+    a.onfinish = a.oncancel = () => copy.remove(); setTimeout(() => copy.remove(), 1000);
+  };
 }

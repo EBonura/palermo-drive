@@ -12,7 +12,7 @@
 
 import { driver } from './driver.js';
 import { CATS } from './goals.js';
-import { menuAnim, menuExit, readyCrew } from './menu-anim.js';
+import { menuAnim, menuExit, readyCrew, slideIn } from './menu-anim.js';
 import { setupGarageUI, cleanName, readName, writeName, onboardDone } from './garage-ui.js';
 import { vp } from './viewport.js';   // the one measured size of the page (menus scale from it)
 import { garage, VEHICLES, PARTS } from './garage.js';   // the menu and the welcome screen show the wallet, what is owned and the ride
@@ -845,7 +845,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
   const exitToMenu = run => {
     const name = fromCard;
     if (!name || game.state !== 'title' || stack[stack.length - 1] !== 'menu') return false;
-    if (!menuExit(ui, name, run, () => screens.menu.querySelector(CARD_SEL[name]), screens[cur])) return false;
+    if (!menuExit(ui, name, run, () => screens.menu.querySelector(CARD_SEL[name]), screens[cur], renderer.domElement)) return false;
     fromCard = null; return true;
   };
   function act(name, el) {
@@ -897,7 +897,8 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
   const garageUI = setupGarageUI({ screen: screens.garage, button: ui.querySelector('[data-garage]'), scene: garageScene, getLang: () => lang, onExit: () => goBack(),
     radio: {
       list: () => STATIONS.map(x => ({ id: x.id, name: x.name, genre: x.sub[lang === 'it' ? 0 : 1].split(' · ')[0] })),
-      rights: () => S.stationRights[lang === 'it' ? 0 : 1],
+      rights: () => (lang === 'it' ? S.stationRights[0].replace('scrivi su Instagram a @izzy88izzy', 'manda un’email a bonniestudiosdev@gmail.com')
+        : S.stationRights[1].replace('write on Instagram to @izzy88izzy', 'send an email to bonniestudiosdev@gmail.com')),
       play: id => { setOpt('radioStation', id); getRadio?.()?.unlock(); },
     } });
   { const wc = screens.welcome.querySelector('.pd-wel'), own = garageScene.panel; garageScene.setPanel(() => (cur === 'welcome' ? (wc?.offsetWidth || 0) * vp.z : own?.())); }   // the turntable frames the ride left of whichever panel is up
@@ -1178,9 +1179,11 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
   // the Options tabs: one panel shown at a time, the last one chosen kept for the session
   let optTab = 'audio';
   function setOptTab(t) {
+    const at = k => OPT_TABS.findIndex(x => x[0] === k), dir = Math.sign(at(t) - at(optTab));
     optTab = t;
     for (const b of screens.options.querySelectorAll('.pd-otab')) b.setAttribute('aria-selected', String(b.dataset.tab === t));
     for (const p of screens.options.querySelectorAll('.pd-tabp')) p.classList.toggle('on', p.dataset.tab === t);
+    if (dir) slideIn(screens.options.querySelectorAll('.pd-tabp.on'), 36 * dir);
     const g = screens.options.querySelector('.pd-grid'); if (g) { g.scrollTop = 0; g.dispatchEvent(new Event('scroll')); }
   }
   setOptTab(optTab);
@@ -1316,10 +1319,10 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     }
     closeAsk(true);
   }
-  function openCat(id) { jCat = id; renderMissions(); jList.scrollTop = 0; (jList.querySelector('.pd-jrow') || jScreen.querySelector('.pd-jback'))?.focus({ preventScroll: true }); }
+  function openCat(id) { jCat = id; renderMissions(); jList.scrollTop = 0; slideIn(jList.children, 36, 0, 30); (jList.querySelector('.pd-jrow') || jScreen.querySelector('.pd-jback'))?.focus({ preventScroll: true }); }
   function closeCat() {   // true when a category was open: back goes to the tiles before it leaves the screen
     if (!jCat) return false;
-    const id = jCat; jCat = null; renderMissions(); jGrid.querySelector(`[data-jcat="${id}"]`)?.focus({ preventScroll: true });
+    const id = jCat; jCat = null; renderMissions(); slideIn(jGrid.children, -36, 0, 15); jGrid.querySelector(`[data-jcat="${id}"]`)?.focus({ preventScroll: true });
     return true;
   }
   function goGoal(id) {
@@ -1338,13 +1341,13 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     msAsk.innerHTML = `<div class="pd-msinfo"><div class="pd-msmain"><div class="pd-jname">${esc(e.title || e.name)}</div><div class="pd-msm"><span>${esc(nearestQ(e.x, e.z))}</span></div></div></div>`
       + (skip ? msg(want ? 'mOnlyNight' : 'mOnlyDay') : '') + (drop ? msg('quitBusy') : '')
       + (skip ? btn('skip', want ? 'mSkipNight' : 'mSkipDay', 'drive') + btn('asis', 'mGoAnyway') : btn('asis', 'mGo', 'drive')) + btn('cancel', 'back');
-    jCard.classList.add('asking');
+    jCard.classList.add('asking'); slideIn(msAsk.children, 0, 24, 40);
     msAsk.querySelector('[data-ask]')?.focus({ preventScroll: true });
   }
   function closeAsk(quiet) {   // true when an answer was open (Escape closes it before it leaves the screen)
     if (!askFor) return false;
     const id = askFor.e.goal; askFor = null; msAsk.innerHTML = ''; jCard.classList.remove('asking');
-    if (!quiet) { const b = jList.querySelector(`[data-goal="${CSS.escape(id)}"]`); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView?.({ block: 'nearest' }); } }
+    if (!quiet) { slideIn(jList.children, 0, 14); const b = jList.querySelector(`[data-goal="${CSS.escape(id)}"]`); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView?.({ block: 'nearest' }); } }
     return true;
   }
   function answerAsk(a) {
