@@ -90,6 +90,7 @@ const S = {
   ctlDrink: ['Bevi (alla porta di un pub o al rave, dopo il tramonto)', 'Drink (at a pub door or the rave, after dark)'],
   ctlFly: ['Vola / F cafuḍḍa', 'Fly / F cafuḍḍa (slap)'],
   ctlSwap: ['Cambia mezzo', 'Swap vehicle'], ctlCam: ['Cambia visuale / centra la camera a piedi', 'Change view / centre camera on foot'], ctlReset: ['Torna in strada / a piedi: chiama il tuo mezzo', 'Back on the road / on foot: call your ride'], ctlPadCall: ['A piedi: chiama il tuo mezzo', 'On foot: call your ride'],
+  ctlTouchJump: ['Salta a piedi (a piedi si corre sempre)', 'Jump on foot (on foot you always run)'], ctlTouchNitro: ['Nitro', 'Nitro'],
   ctlExitCar: ['Scinni dalla macchina e cammina', 'Get out and walk'], ctlEnterCar: ['Acchiana nella tua macchina', 'Get into your car'], ctlStealCar: ['Futti a màchina vicina', 'Steal a nearby car'], ctlWalk: ['Scinni / acchiana (pulsante sullo schermo)', 'Get out / get in (on-screen button)'],
   ctlPadWalk: ['Muoviti a piedi con la levetta', 'Move on foot with the stick'], ctlPadRun: ['Corri a piedi', 'Run on foot'], ctlPadPunch: ['Cafuḍḍa a piedi', 'Cafuḍḍa (slap) on foot'],
   ctlFootLook: ['Guarda attorno a piedi', 'Look around on foot'],
@@ -106,7 +107,7 @@ const S = {
   ctlTapMap: ['Tocca la minimappa: mappa grande, cambia posto', 'Tap the minimap: big map, change place'], ctlTapMenu: ['Menu: missioni, garage, autista, mappa, opzioni', 'Menu: missions, garage, driver, map, options'],
   ctlTapTalk: ['Parla con i giocatori vicini (online)', 'Talk to nearby players (online)'], ctlTapDrink: ['Bevi: il tasto compare ai pub e al rave', 'Drink: the button shows up at pubs and at the rave'],
   timeStart: ['Ora di partenza', 'Start time'], tMorning: ['Mattina', 'Morning'], tAfternoon: ['Pomeriggio', 'Afternoon'], tSunset: ['Tramonto', 'Sunset'], tNight: ['Notte', 'Night'],
-  igMe: ['Creatore del gioco', 'Game creator'], igStudio: ['Lo studio, giochi PS1', 'The studio, PS1 games'], igHead: ['Palermitani, la radio è vostra', 'Palermo musicians, the radio is yours'], igMusic: ['Sei di Palermo e vuoi la tua mùsica aggiunta alla radiu ri stu jocu? Màndami un messaggiu su IG ca nn’uigganizzamu', 'From Palermo and want your music on this game\'s radio? Message me on IG and we\'ll sort it out'],
+  igMe: ['Creatore del gioco', 'Game creator'], igStudio: ['Lo studio, giochi PS1', 'The studio, PS1 games'], igHead: ['Palermitani, la radio è vostra', 'Palermo musicians, the radio is yours'], igMusic: ['Sei di Palermo e vuoi la tua mùsica aggiunta alla radiu ri stu jocu? Màndami n’email a bonniestudiosdev@gmail.com ca nn’uigganizzamu', 'From Palermo and want your music on this game\'s radio? Email bonniestudiosdev@gmail.com and we\'ll sort it out'],
   balloons: ['Fumetti', 'Speech balloons'], bS: ['Piccoli', 'Small'], bM: ['Medi', 'Medium'], bL: ['Grandi', 'Large'], balloonAlpha: ['Trasparenza fumetti', 'Balloon transparency'],
   coords: ['Debug', 'Debug'], cOff: ['Spente', 'Off'], cOn: ['Accese', 'On'],
   timeNow: ['Ora', 'Time'], timeSpeed: ['Scorrere del tempo', 'Time flow'], tOff: ['Fermo', 'Frozen'], tSlow: ['Lento', 'Slow'], tNormal: ['Normale', 'Normal'], tFast: ['Veloce', 'Fast'],
@@ -393,7 +394,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     <div class="pd-hside"><div class="pd-hmoney"></div>
       <div class="pd-hlinks"><button data-nav data-do="options" type="button"><span data-k="options"></span></button><button data-nav data-do="credits" type="button"><span data-k="credits"></span></button></div>
       <div class="pd-menu"></div>
-      <div class="pd-msoc"><div class="pd-msh">${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="https://ig.me/m/izzy88izzy" target="_blank" rel="noopener noreferrer"><b>${NOTE}<span data-k="igHead"></span></b></a></div></div>
+      <div class="pd-msoc"><div class="pd-msh">${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="mailto:bonniestudiosdev@gmail.com"><b>${NOTE}<span data-k="igHead"></span></b></a></div></div>
     <div class="pd-mfoot"><div class="pd-vslot"></div></div>
 `);
   // options
@@ -1093,7 +1094,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     const pad = [[['◎'], 'ctlPadSteer'], [['◎'], 'ctlPadWalk'], [['RS'], 'ctlFootLook'], [['RT'], 'ctlPadGas'], [['RT'], 'ctlPadRun'], [['LT'], 'ctlPadRev'], [['A'], 'ctlFootJump'], [['X'], 'ctlPadPunch'], [['B'], 'ctlHorn'], [['B'], 'ctlPadCall'], [['LB'], 'ctlPadExit'], [['RB'], 'ctlFly'], [['RB'], 'ctlPadEnter'], [['Y'], 'ctlCam'], [['L3'], 'ctlReset'], [['R3'], 'ctlPadPlayers'], [['X'], 'ctlAnswer'], [['LB'], 'ctlRefuse'], [['D-pad'], 'ctlPadMore'],
       [['RS ↑'], 'ctlLights'], [['RS ← →'], 'ctlBlink'], [['RS ↓'], 'ctlHazard'], [['X'], 'ctlDoors'], [[hold('X')], 'ctlHood'], [[hold('D-pad →')], 'ctlStation'], [[hold('L3')], 'ctlSwap'],
       [['Start'], 'ctlStart'], [['Select'], 'ctlSelect'], [['D-pad', '◎'], 'ctlMove'], [['A'], 'ctlOk'], [['B'], 'ctlBack'], [['Y'], 'ctlPadMap'], [['◎ L'], 'ctlPadPan'], [['◎ R', 'A'], 'ctlPadPoint'], [['LT', 'RT'], 'ctlPadZoom'], [['LB', 'RB'], 'ctlPadTabs'], [['LT', 'RT'], 'ctlPadHub']];
-    const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['RETRO'], 'ctlRev'], [['FRENO'], 'ctlHand'], [['NOS'], 'ctlNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
+    const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['FRENO'], 'ctlRev'], [['SALTA'], 'ctlTouchJump'], [['CAFUḌḌA'], 'ctlPadPunch'], [['NOS'], 'ctlTouchNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
       [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink']];
     const hasPad = document.documentElement.classList.contains('pd-gp-seen') || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
     ctlGrid.innerHTML = (touchUI ? sect('ctlTouch') + tc.map(r => row(...r)).join('') + row([''], 'ctlWalk') : sect('ctlKb') + kb.map(r => row(...r)).join('')) + (hasPad ? sect('ctlPad') + pad.map(r => row(...r)).join('') : '');

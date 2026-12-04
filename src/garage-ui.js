@@ -210,8 +210,8 @@ const FOCUS = {
 };
 
 // the tabs along the top: the vehicles, then the parts in four groups ('paint' is the colour screen)
-const GROUPS = [['mezzi', 'gMezzi'], ['stile', 'gStile', ['rims', 'stance', 'chrome', 'exhaust', 'spoiler', 'neon', 'stickers']], ['sono', 'gSono', ['horn', 'sub']], ['roba', 'gRoba', ['roof', 'load', 'box', 'screen']], ['poteri', 'gPoteri', ['swim', 'fly']]];
-const FOCUS_OF = { paint: 'paint', rims: 'wheels', stance: 'stance', chrome: 'trim', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', horn: 'horn', sub: 'extra', roof: 'extra', load: 'extra', box: 'extra', screen: 'extra', swim: 'upgrade', fly: 'upgrade' };
+const GROUPS = [['mezzi', 'gMezzi'], ['stile', 'gStile', ['rims', 'stance', 'chrome', 'exhaust', 'spoiler', 'neon', 'stickers']], ['sono', 'gSono', ['horn', 'sub']], ['roba', 'gRoba', ['roof', 'load', 'box', 'screen']], ['poteri', 'gPoteri', ['swim', 'fly', 'cafudda']]];
+const FOCUS_OF = { paint: 'paint', rims: 'wheels', stance: 'stance', chrome: 'trim', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', horn: 'horn', sub: 'extra', roof: 'extra', load: 'extra', box: 'extra', screen: 'extra', swim: 'upgrade', fly: 'upgrade', cafudda: 'upgrade' };
 // the tree: where each vehicle stands in the band (pixels of the 844 x 184 drawing) and which one it hangs from
 const TREE = { calessino: [20, 66], lapa50: [226, 7, 'calessino'], motorino: [226, 66, 'calessino'], tascia: [226, 125, 'calessino'], cassone: [430, 7, 'lapa50'], vespa: [430, 66, 'motorino'], scooterone: [634, 66, 'vespa'] };
 // vehicles open in order along the tree: the one it hangs from must be yours first (what is already yours stays yours)
@@ -308,6 +308,8 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       : groupsOf(step === 1 ? garage.type : sel).map(([id, k]) => tabBtn('tab:' + id, tr(k), id === (step === 1 ? 'mezzi' : group), countOf(id))).join('');
   }
   const payBox = (key, price) => (garage.cash >= price ? `<button class="gx-buy" data-nav data-gx="${key}" type="button">${esc(tr('buy'))} ${eur(price)}</button>` : `<div class="gx-need">${esc(tr('need'))}<b>${eur(price - garage.cash)}</b></div>`);
+  // what is on: the fitted part, or for the Cafuḍḍa the highest level owned
+  const fitted = pid => (pid === 'cafudda' ? ['', 'timpulata', 'tempiesta'][garage.cafuddaLevel()] : garage.partsOf(sel)[pid]);
   const catName = c => (c === 'paint' ? tr('livery') : nm(partById(c)));
   const drvRail = () => DRAIL[D.tab].filter(r => r[0] !== 'hatCol' || (D.spec && (D.spec.hat === 'coppola' || D.spec.hat === 'cap')));
   function paintInfo() {   // what is being looked at, and the one thing to do with it
@@ -320,9 +322,11 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       pay = from ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(shortName(vehicleById(from)))}</b></div>` : garage.ownsVehicle(sel) ? `<button class="gx-buy" data-nav data-gx="next" type="button">${esc(tr('next'))}</button>` : payBox('buyv', v.price);
     } else if (step === 2) {
       let title = catName(cat), line = shortName(vehicleById(sel));
-      if (cat !== 'paint') { const P = partById(cat), id = pending ? pending.id : garage.partsOf(sel)[cat], o = id && P.opts.find(x => x.id === id); title = o ? nm(o) : tr('stock'); line = `${nm(P)}${P.hint_it ? '. ' + (li() === 0 ? P.hint_it : P.hint_en) : ''}`; }
+      if (cat !== 'paint') { const P = partById(cat), id = pending ? pending.id : fitted(cat), o = id && P.opts.find(x => x.id === id); title = o ? nm(o) : cat === 'cafudda' ? 'Buaffa' : tr('stock'); line = `${nm(P)}${P.hint_it ? '. ' + (li() === 0 ? P.hint_it : P.hint_en) : ''}`; 
+        if (cat === 'cafudda') line = li() === 0 ? o?.desc_it || P.stock_it : o?.desc_en || P.stock_en;   // what each level does
+      }
       what = `<h2>${esc(title)}</h2><p>${esc(line)}</p>`;
-      if (pending) pay = payBox('buyp', garage.partPrice(pending.part, pending.id));
+      if (pending) pay = pending.id === 'tempiesta' && !garage.ownsPart('cafudda', 'timpulata') ? `<div class="gx-need">${esc(tr('first'))}<b>Timpulata</b></div>` : payBox('buyp', garage.partPrice(pending.part, pending.id));
     } else {
       const r = drvRail().find(x => x[0] === D.rail), o = r && r[2] === 'pic' && D.M && D.spec && D.M.options[r[3]].find(x => x.id === D.spec[r[3]]);
       what = `<h2>${esc(o ? o.name[li()] : r ? tr(r[1]) : '')}</h2>`;
@@ -461,8 +465,8 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
         <div class="gx-chips">${chip('tr:', '#2a1c23', tr('auto'), !!cu && !trimHex, ' none')}${trimPal.map(p => chip('tr:' + hex(p.color), p.color, nm(p), !!cu && trimHex === hex(p.color))).join('')}</div></div>`;
   }
   function paintParts(pid) {
-    const opts = partOpts(pid, sel), P = partById(pid), eq = garage.partsOf(sel)[pid] || '', pend = pending && pending.part === pid ? pending.id : null;
-    return `<div class="gx-grid"><button class="gx-card" data-nav data-gx="opt:${pid}:" aria-pressed="${eq === ''}" type="button"><span>${esc(pid === 'sub' || pid === 'roof' || pid === 'load' || pid === 'box' || pid === 'screen' || pid === 'swim' || pid === 'fly' ? tr('none') : tr('stock'))}</span></button>${opts.map(o => {
+    const opts = partOpts(pid, sel), P = partById(pid), eq = fitted(pid) || '', pend = pending && pending.part === pid ? pending.id : null;
+    return `<div class="gx-grid"><button class="gx-card" data-nav data-gx="opt:${pid}:" aria-pressed="${eq === ''}" type="button"><span>${esc(pid === 'cafudda' ? 'Buaffa' : pid === 'sub' || pid === 'roof' || pid === 'load' || pid === 'box' || pid === 'screen' || pid === 'swim' || pid === 'fly' ? tr('none') : tr('stock'))}</span></button>${opts.map(o => {
       const own = garage.ownsPart(pid, o.id), dot = pid === 'neon' ? `<span class="gx-dot${o.id === 'arcobaleno' ? ' rb' : ''}" style="--dot:${esc(o.color || '#fff')}"></span>` : '';
       return `<button class="gx-card${pend === o.id ? ' gx-pend' : ''}" data-nav data-gx="opt:${pid}:${o.id}" aria-pressed="${eq === o.id}" type="button"><span>${dot}${esc(nm(o))}</span>${priceTag(own, o.price)}</button>`;
     }).join('')}</div>`;
@@ -615,7 +619,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       garage.setLivery(customLivery(col(pick(BODY_IDS)), Math.random() < 0.3 ? null : col(pick(TRIM_IDS))), sel);
     }
     for (const pid of categoriesFor(sel).flatMap(c => c.parts || [])) {
-      if (pid === 'swim' || pid === 'fly') continue;
+      if (pid === 'swim' || pid === 'fly' || pid === 'cafudda') continue;
       const mine = partOpts(pid, sel).filter(o => garage.ownsPart(pid, o.id));
       if (!mine.length || Math.random() < 0.4) garage.setPart(pid, '', sel); else garage.setPart(pid, pick(mine).id, sel);
     }

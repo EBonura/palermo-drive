@@ -182,9 +182,9 @@ export function setupGamepad({ game, car, turnFootView }) {
       // LT is the brake, reverse from a stop, and the handbrake: held while turning hard at speed it also locks the rear wheels, to slide the corner
       slide = b(6) && car && car.vf > 7 && Math.abs(ax) > (slide ? 0.35 : 0.55);
       hold('Space', slide || (!!car?.onFoot && a0));
-      hold('ShiftLeft', car?.onFoot ? b(7) : a0); hold('KeyH', b1 && !car?.onFoot); hold('KeyF', b(5) && !car?.onFoot && !eatRB);   // RT runs on foot; A jumps
+      hold('ShiftLeft', car?.onFoot ? b(7) : a0); hold('KeyH', b1 && !car?.onFoot); hold('KeyF', car?.onFoot ? b(2) && !answerUp() : b(5) && !eatRB);   // RT runs on foot; A jumps
       // X answers a call or a tape offer, in the car or on foot. With nothing asking it punches on foot, and in the car opens the doors (kept down: bonnet and boot)
-      if (X && answerUp()) tap('KeyQ'); else if (X && car?.onFoot) tap('KeyF');
+      if (X && answerUp()) tap('KeyQ');
       if (car?.onFoot || answerUp()) delete held.x; else if (X || held.x) shortLong('x', b(2), t, 'KeyO', 'KeyJ');
       if (RB && car?.onFoot) tap('KeyQ'); // get back into the last vehicle
       if (B && car?.onFoot && !offer) tap('KeyR');   // on foot: call your vehicle to the road beside you

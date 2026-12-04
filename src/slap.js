@@ -8,7 +8,7 @@ function paint(size, draw) {
   const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'));
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-const handArt = () => paint(128, g => {   // an open hand, palm out, fingers up: the outline is drawn first and fat, then everything is filled over it
+export const handArt = () => paint(128, g => {   // an open hand, palm out, fingers up: the outline is drawn first and fat, then everything is filled over it
   const parts = [[44, 70, 44, 24], [57, 70, 57, 14], [70, 70, 72, 18], [82, 74, 88, 30], [44, 86, 20, 62]];
   g.lineCap = g.lineJoin = 'round';
   for (const [col, extra] of [['#3a1c12', 9], ['#f2b98c', 0]]) {

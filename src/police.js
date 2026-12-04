@@ -151,11 +151,12 @@ export function createPolice(env, T) {
   let mobArea = -1, nextMob = 0, caughtT = 0, huntT0 = 0;
   const BOX_S = 3;   // seconds stopped among them before the fermo (the bar fills meanwhile)
   const mobs = () => { const out = []; for (const v of vs) if (v.cop && v.cop.mob) out.push(v); return out; };
-  function mobLeave(v) { if (v.cop.mode === 'direct') toRoad(v); v.cop = null; v.boost = 1; v.drv = 0.9 + Math.random() * 0.15; }   // back to being a scooter in the traffic
+  function mobLeave(v) { if (v.cop.off) T.ride(v); if (v.cop.mode === 'direct') toRoad(v); v.cop = null; v.boost = 1; v.drv = 0.9 + Math.random() * 0.15; }   // back to being a scooter in the traffic
   function mobTick(dt, sp) {
     const tr = trouble(), hunt = tr.stage >= 3 && busted <= 0 && !covered() ? tr.id : -1;
     if (hunt !== mobArea) {   // the hunt ended (you got out, the fermo, a blessing) or another quarter took over: the ones still out go home
       for (const v of mobs()) { mobLeave(v); if (hunt < 0) { v.honkAt = time; T.shoutAt(v); } }
+      dispatchEvent(new Event('pd-mob-home'));
       mobArea = hunt; nextMob = time + 1.2; caughtT = 0; huntT0 = time; gang.box = 0; gang.close = false;
     }
     if (hunt < 0) return;
@@ -169,6 +170,12 @@ export function createPolice(env, T) {
     for (const v of ms) {
       const c = v.cop, d = hyp(v.x - car.x, v.z - car.z);
       if (v.fly) continue;
+      // you on foot (src/brawl.js): the one who reaches you gets off and fights, and his scooter waits where he left it; back at the wheel, they are riders again
+      if (c.off) { if (!car.onFoot) { T.ride(v); c.off = false; c.bestT = time; } else { close = true; continue; } }
+      if (car.onFoot && d < 11 && los(v.x, v.z, car.x, car.z) && ms.filter(o => o.cop && o.cop.off).length < 4) {
+        const variant = T.unride(v);
+        if (variant !== null) { c.off = true; c.mode = 'direct'; v.v = 0; dispatchEvent(new CustomEvent('pd-mob-off', { detail: { x: v.x - Math.cos(v.h) * 0.7, z: v.z + Math.sin(v.h) * 0.7, variant } })); continue; }
+      }
       c.los = d < 100 && los(v.x, v.z, car.x, car.z); c.noLosT = c.los ? 0 : c.noLosT + dt;
       if (c.mode === 'road') {   // on the roads: heading away, or out of the quarter, turn round (as the police do)
         c.awayT = d > (c.prevD ?? d) + 0.3 || areaId(v.x, v.z) !== c.area ? (c.awayT || 0) + dt : 0; c.prevD = d;
@@ -184,6 +191,7 @@ export function createPolice(env, T) {
       if (d < 18) close = true;
     }
     // boxed in: stopped (or crawling) with picciotti right by the lapa for a moment
+    if (car.onFoot) { caughtT = 0; return; }   // on foot it is the slapping that counts (src/brawl.js writes the gang's bar)
     if (near > 0 && sp < 3 && !(car.agl > 3)) { caughtT += dt * (near >= 2 ? 1.5 : 1); /* two or more on you: 2 s instead of 3 */ if (caughtT >= BOX_S) { caughtT = 0; dispatchEvent(new Event('pd-gang-catch')); } }
     else caughtT = Math.max(0, caughtT - dt * 0.7);
     gang.box = Math.min(1, caughtT / BOX_S); gang.close = close;
@@ -216,6 +224,7 @@ export function createPolice(env, T) {
   function drive(v, dt) {
     const c = v.cop, ty = v.ty;
     if (v.fly) { T.stepFly(v, dt); return; }
+    if (c.off) { v.v = 0; v.ex = v.ez = 0; v.stuck = 0; return; }   // left standing: its rider is busy
     if (c.mob) mobTarget(c); else slotTarget(c);
     const dx = c.tx - v.x, dz = c.tz - v.z, d = hyp(dx, dz);
     const err = wrapPi(Math.atan2(dx, dz) - v.h), maxYaw = Math.max(v.v, 1.6) / ty.rmin;

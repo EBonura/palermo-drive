@@ -119,6 +119,11 @@ export const PARTS = [
   // so they take real play to earn. Fitted like any part (per base), so "None" switches them off. hint_*: the line under the section name in the Garage.
   { id: 'swim', name_it: 'Mare', name_en: 'Sea', hint_it: 'Guida sull’acqua', hint_en: 'Drive on the sea', opts: [O('galleggianti', 'Galleggianti e fuoribordo', 'Floats and outboard', 250)] },
   { id: 'fly', name_it: 'Cielo', name_en: 'Sky', hint_it: 'Tieni F per salire', hint_en: 'Hold F to climb', opts: [O('ali', 'Ali', 'Wings', 600)] },
+  // The on-foot slap (the owner, 4 December 2026): Buaffa is everyone's, then Timpulata (cars fly too), then Tempiesta i timpulate (hold the button). A power of the person, not of a vehicle:
+  // never fitted to a base, only owned (cafuddaLevel below), and the two are bought in order.
+  { id: 'cafudda', name_it: 'Cafuḍḍa', name_en: 'Cafuḍḍa', power: true, hint_it: 'A piedi', hint_en: 'On foot', stock_it: 'Uno schiaffo a chi hai davanti, e vola.', stock_en: 'Slaps whoever is in front of you. They fly.', opts: [
+    O('timpulata', 'Timpulata', 'Timpulata', 150, { desc_it: 'Lo stesso schiaffo, ma volano pure le macchine.', desc_en: 'The same slap, and cars fly too.' }),
+    O('tempiesta', 'Tempiesta i timpulate', 'Tempiesta i timpulate', 400, { desc_it: 'Tieni premuto: tante mani schiaffeggiano tutto quello che hai intorno.', desc_en: 'Hold the button: many hands slap everything around you.' })] },
 ];
 export const partById = id => PARTS.find(p => p.id === id);
 const fits = (x, v) => (!x.kinds || x.kinds.includes(v.kind)) && (!x.only || x.only.includes(v.id)) && !(x.not && x.not.includes(v.id));
@@ -138,7 +143,7 @@ export const CATEGORIES = [
   { id: 'stickers', name_it: 'Adesivi', name_en: 'Stickers', parts: ['stickers'] },
   { id: 'horn', name_it: 'Clacson', name_en: 'Horn', parts: ['horn'] },
   { id: 'extra', name_it: 'Extra', name_en: 'Extras', parts: ['roof', 'load', 'box', 'screen', 'sub'] },
-  { id: 'upgrade', name_it: 'Mare e cielo', name_en: 'Sea and sky', parts: ['swim', 'fly'] },
+  { id: 'upgrade', name_it: 'Mare e cielo', name_en: 'Sea and sky', parts: ['swim', 'fly', 'cafudda'] },
 ];
 // the tabs a base shows: paint always, the others only when something fits
 export const categoriesFor = typeId => CATEGORIES.filter(c => c.paint || c.parts.some(p => partOpts(p, typeId).length));
@@ -153,7 +158,7 @@ const params = typeof location === 'object' ? new URLSearchParams(location.searc
 
 const cleanParts = (type, parts) => {
   const out = {};
-  if (parts && typeof parts === 'object') for (const p of PARTS) { const o = parts[p.id]; if (typeof o === 'string' && partApplies(type, p.id, o)) out[p.id] = o; }
+  if (parts && typeof parts === 'object') for (const p of PARTS) if (!p.power) { const o = parts[p.id]; if (typeof o === 'string' && partApplies(type, p.id, o)) out[p.id] = o; }
   return out;
 };
 const cfgOf = type => st.cfg[type] || (st.cfg[type] = { liv: defaultLivery(type), parts: {} });
@@ -220,14 +225,17 @@ export const garage = {
   // everything below changes the saved state and notifies listeners
   setVehicle(id) { if (!VEHICLES.some(v => v.id === id)) return; st.type = id; save(); emit(); },
   setLivery(id, type = st.type) { if (!validLivery(type, id)) return; cfgOf(type).liv = id; save(); emit(); },
-  setPart(part, opt, type = st.type) { if (opt && partApplies(type, part, opt)) cfgOf(type).parts[part] = opt; else delete cfgOf(type).parts[part]; save(); emit(); },
+  setPart(part, opt, type = st.type) { if (partById(part)?.power) return; if (opt && partApplies(type, part, opt)) cfgOf(type).parts[part] = opt; else delete cfgOf(type).parts[part]; save(); emit(); },
   buyVehicle(id) {
     const v = vehicleById(id); if (this.ownsVehicle(id)) return true;
     if (st.cash < v.price) return false;
     st.cash -= v.price; st.owned[ownedKey.v(id)] = 1; save(); emit(); return true;
   },
+  // 0 Buaffa, 1 Timpulata, 2 Tempiesta
+  cafuddaLevel() { return !this.ownsPart('cafudda', 'timpulata') ? 0 : this.ownsPart('cafudda', 'tempiesta') ? 2 : 1; },
   buyPart(part, opt) {
     if (this.ownsPart(part, opt)) return true;
+    if (part === 'cafudda' && opt === 'tempiesta' && !this.ownsPart(part, 'timpulata')) return false;   // in order
     const pr = this.partPrice(part, opt); if (st.cash < pr) return false;
     st.cash -= pr; st.owned[ownedKey.p(part, opt)] = 1; save(); emit(); return true;
   },
