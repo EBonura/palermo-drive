@@ -1559,6 +1559,16 @@ Object.assign(MODELS, buildPoliceModels());
     update, draw: writeInstances, collidePlayer, slap,
     agents: () => agentsOut,
     vehicles: vs, vehicleY: baseY, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work from 07:30 to 20:00
+    // what another player's stolen street vehicle looks like (src/remotes.js): the same geometry and material as the one taken, nothing removed from the street
+    streetLook(model) {
+      if (!MODELS[model]) return null;
+      const extras = [];
+      if (model === 'bus' && SIGN) extras.push({ geometry: SIGN.geometry, material: SIGN.material, row: 0 });
+      if (model === 'teamBus' && SIGN_T) extras.push({ geometry: SIGN_T.geometry, material: SIGN_T.material, row: TEAM_ROW });
+      if (model === 'apePol') extras.push({ geometry: DECAL.geometry, material: DECAL.material });
+      if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
+      return { model, geometry: MODELS[model], material: MAT, extras };
+    },
     takeVehicle(v) {
       const i = vs.indexOf(v); if (i < 0 || v.dead || v.fly || !MODELS[v.ty.model]) return null;
       const model = v.ty.model, extras = [];

@@ -1155,7 +1155,7 @@ function frame(now) {
       // every fixed step, which can cancel the small walking displacement.
       // Foot movement already has its own wall and map-boundary collision in
       // walkPhysics; keep the vehicle-only props response out of this branch.
-      if (onFoot) { walkPhysics(STEP); vehicle.footStep(); }
+      if (onFoot) { walkPhysics(STEP); vehicle.footStep(); net.pushWalker?.(car); }
       else physics(STEP);
       const high = car.agl > 3, wet = car.wet > 0.5;   // up in the air the street cannot touch the lapa (src/vehicle-air.js); on the water there are no potholes or sand
       if (!onFoot) {

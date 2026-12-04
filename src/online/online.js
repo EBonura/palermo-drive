@@ -22,6 +22,7 @@ import { RELAY_URL } from './relay-url.js';
 import { createReach, describe, TEXT } from './status.js';   // why there is nobody: the relay is full, over for today, or cannot be reached
 import { IN, AUDIENCE_LOW, packInfo, helloFrame, infoFrame, partsFrame, sayFrame, toFrame, rosterFrame, stateFrame, readState, parseFrame, toBytes, cleanName as clean } from './wire.js';
 import { garage, VEHICLES, LIVERIES, partCodes, partsFromCodes } from '../garage.js';
+import { FOOT, streetCode, streetModel, packColor, unpackColor } from './street-codes.js';   // on foot, or a street vehicle, in the info's vehicle byte
 import { townAt } from '../districts.js';
 import { createGuide } from '../route-guide.js';
 import { areaAt } from '../danger.js';
@@ -83,8 +84,10 @@ export function createOnline(env) {
   const urlName = !!params.get('name');
   const refreshName = () => { if (urlName) return; const n = stored().name, c = typeof n === 'string' ? clean(n) : ''; if (c && c !== myName) { myName = c; named = true; } };
   addEventListener('pd-name', refreshName);
-  const vehId = () => Math.max(0, VEHICLES.findIndex(v => v.id === car.type));   // the night race's sulky is not a garage vehicle: it goes out as the default
-  const livId = () => Math.max(0, (LIVERIES[VEHICLES[vehId()].id] || []).findIndex(l => l.id === car.livery));   // a custom colour is not in the list: the first one
+  const garageId = () => Math.max(0, VEHICLES.findIndex(v => v.id === car.type));   // the night race's sulky is not a garage vehicle: it goes out as the default
+  const street = () => { const s = !car.onFoot && env.vehicle?.streetInfo?.(); return s && streetCode(s.model) >= 0 ? s : null; };   // a stolen street vehicle we have a code for
+  const vehId = () => { if (car.onFoot) return FOOT; const s = street(); return s ? streetCode(s.model) : garageId(); };
+  const livId = () => { if (car.onFoot) return 0; const s = street(); if (s) return packColor(s.color ?? 0xffffff); return Math.max(0, (LIVERIES[VEHICLES[garageId()].id] || []).findIndex(l => l.id === car.livery)); };   // a custom colour is not in the list: the first one
 
   const rm = createRemotes(env);
   const others = new Map();   // handle -> { handle, name, vehicle, livery, lastRx, x, z, tokens, tokT, shown, held, far, near, fts, infoKey, infoAt, lastSay, lastOffer, mutedUntil, lastHello }
@@ -243,7 +246,7 @@ export function createOnline(env) {
     }
     if (f.type === IN.PARTS) {   // what a player we hold wears; kept as sent and cleaned for its vehicle whenever it is used
       const q = others.get(f.handle); if (!q) { stats.rxDropped++; return; }
-      q.codes = f.codes; q.parts = partsFromCodes(q.vehicle, q.codes);
+      q.codes = f.codes; q.parts = VEHICLES.some(v => v.id === q.vehicle) ? partsFromCodes(q.vehicle, q.codes) : {};   // on foot or in a street vehicle: no Garage parts
       if (q.shown) rm.setInfo(rm.remotes.get(q.handle), q.name || 'Player', q.livery, q.vehicle, q.parts);
       return;
     }
@@ -270,8 +273,11 @@ export function createOnline(env) {
     if (key === p.infoKey) return;
     if (p.infoKey && now - p.infoAt < INFO_GAP_MS * 0.4) { stats.rxDropped++; return; }   // faster than a real client changes its name
     p.infoKey = key; p.infoAt = now;
-    const v = VEHICLES[f.info.vehicle] || VEHICLES[0];   // untrusted: an unknown vehicle is the lapa, an unknown livery its first
-    p.vehicle = v.id; p.livery = f.info.livery < LIVERIES[v.id].length ? f.info.livery : 0; p.name = f.info.name || 'Player'; p.parts = partsFromCodes(p.vehicle, p.codes);
+    const sm = streetModel(f.info.vehicle), v = VEHICLES[f.info.vehicle] || VEHICLES[0];   // untrusted: an unknown vehicle is the lapa, an unknown livery its first
+    if (f.info.vehicle === FOOT) { p.vehicle = 'foot'; p.livery = 0; p.parts = {}; }   // on foot: a person (src/remotes.js)
+    else if (sm) { p.vehicle = 'street:' + sm; p.livery = unpackColor(f.info.livery); p.parts = {}; }   // a stolen street vehicle, its colour in the livery byte
+    else { p.vehicle = v.id; p.livery = f.info.livery < LIVERIES[v.id].length ? f.info.livery : 0; p.parts = partsFromCodes(p.vehicle, p.codes); }
+    p.name = f.info.name || 'Player';
     if (p.shown) rm.setInfo(rm.remotes.get(p.handle), p.name, p.livery, p.vehicle, p.parts);
   }
   function onLeave(handle) {
@@ -393,7 +399,7 @@ export function createOnline(env) {
       open: true,
       empty: roster || onlineCount <= 1 ? (en ? 'Nobody else is online right now.' : 'Nessun altro è online adesso.') : (en ? 'Asking who is online…' : 'Cerco chi è online…'),
       rows: ents.map(({ e, x, z, d }) => {
-        const near = d < DRAW_R, v = VEHICLES[e.info.vehicle] || VEHICLES[0];
+        const near = d < DRAW_R, v = e.info.vehicle === FOOT ? { name_it: 'A piedi', name_en: 'On foot' } : VEHICLES[e.info.vehicle] || VEHICLES[0];
         const fol = following === e.handle, go = fol || near || (!missionOn() && wait <= 0);
         return { h: e.handle, name: e.info.name || 'Player', veh: en ? v.name_en : v.name_it, place: placeOf(x, z), dist: near ? (en ? 'Near you' : 'Vicino a te') : distText(d), near,
           go, kind: fol ? 'stop' : near ? 'follow' : wait > 0 ? 'wait' : 'join', goLabel: fol ? (en ? 'Stop' : 'Smetti') : near ? (en ? 'Follow' : 'Segui') : wait > 0 ? `${wait} s` : (en ? 'Join' : 'Raggiungi'), fol };
@@ -829,7 +835,8 @@ export function createOnline(env) {
 
   const api = {
     enabled: true, update,
-    collidePlayer: c => { if (bumpOn && ready && game.state === 'play') bump.collide(c, rm.remotes, performance.now()); },   // called by the physics step (src/main.js)
+    collidePlayer: c => { if (bumpOn && ready && game.state === 'play') bump.collide(c, rm.remotes, performance.now()); },
+    pushWalker: c => { if (bumpOn && ready && game.state === 'play') bump.pushWalker(c, rm.remotes); },   // on foot: other players' cars push the walker aside (src/main.js)   // called by the physics step (src/main.js)
     players: () => rm.list(), mapPlayers, get online() { return others.size > 0; },   // the maps and the play log ask for these
     isOnline: online,
     statsName: () => named && agreed && ready ? myName : '',   // the play log (src/playlog.js) sends the name only while the player is online by their own yes; solo and unanswered send none
