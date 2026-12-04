@@ -24,7 +24,7 @@ const S = {
   stock: ['Di serie', 'Stock'], mine: ['Tuo', 'Owned'], inUse: ['In uso', 'In use'], none: ['Nessuno', 'None'],
   livery: ['Livrea', 'Livery'], body: ['Carrozzeria', 'Body colour'], trim: ['Dettagli', 'Details'], auto: ['Originale', 'Original'],
   earn: ['Guadagna euro con i Turisti affamati', 'Earn euros in Hungry tourists'],
-  set: ['montati', 'fitted'], drag: ['Trascina pi giriari', 'Drag to turn'],
+  set: ['montati', 'fitted'], drag: ['Trascina pi giriari', 'Drag to turn'], first: ['Prima accatta', 'First buy'],
   gMezzi: ['Mezzi', 'Rides'], gStile: ['Stile', 'Style'], gSono: ['Sono', 'Sound'], gRoba: ['Roba', 'Gear'], gPoteri: ['Poteri', 'Powers'],
   driver: ['Il tuo autista', 'Your driver'], who: ['Chi guida?', 'Who drives?'], driverBtn: ['Autista', 'Driver'], random: ['Casuale', 'Random'], orig: ['Originale', 'Original'], loading: ['Un attimo…', 'One moment…'],
   nameL: ['Nome', 'Name'], nameP: ['Scrivi il tuo nome', 'Type your name'],
@@ -104,6 +104,8 @@ const CSS = `
 .gx-node img { width: calc(var(--u) * 90); height: 100%; object-fit: cover; flex: 0 0 auto; }
 .gx-node span { min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 3); font-weight: 700; font-size: calc(var(--u) * 13.5); line-height: 1; white-space: nowrap; }
 .gx-node small { font-size: calc(var(--u) * 12.5); opacity: .75; }
+.gx-node.locked img { filter: grayscale(1) brightness(.5); }
+.gx-node.locked span { opacity: .6; }
 .gx-node[aria-pressed=true] { background: #3b2431; box-shadow: inset 0 0 0 1.5px var(--p); }
 
 /* the rail of sections and their choices */
@@ -160,8 +162,10 @@ const FOCUS = {
 // the tabs along the top: the vehicles, then the parts in four groups ('paint' is the colour screen)
 const GROUPS = [['mezzi', 'gMezzi'], ['stile', 'gStile', ['rims', 'stance', 'chrome', 'exhaust', 'spoiler', 'neon', 'stickers']], ['sono', 'gSono', ['horn', 'sub']], ['roba', 'gRoba', ['roof', 'load', 'box', 'screen']], ['poteri', 'gPoteri', ['swim', 'fly']]];
 const FOCUS_OF = { paint: 'paint', rims: 'wheels', stance: 'stance', chrome: 'trim', exhaust: 'exhaust', spoiler: 'spoiler', neon: 'neon', stickers: 'stickers', horn: 'horn', sub: 'extra', roof: 'extra', load: 'extra', box: 'extra', screen: 'extra', swim: 'upgrade', fly: 'upgrade' };
-// the tree: where each vehicle stands in the band (pixels of the 844 x 184 drawing) and which one it hangs from. A picture of how they relate: any of them can be bought at any time.
+// the tree: where each vehicle stands in the band (pixels of the 844 x 184 drawing) and which one it hangs from
 const TREE = { calessino: [20, 66], lapa50: [226, 7, 'calessino'], motorino: [226, 66, 'calessino'], tascia: [226, 125, 'calessino'], cassone: [430, 7, 'lapa50'], vespa: [430, 66, 'motorino'], scooterone: [634, 66, 'vespa'] };
+// vehicles open in order along the tree: the one it hangs from must be yours first (what is already yours stays yours)
+const lockedBy = id => { const from = TREE[id][2]; return from && !garage.ownsVehicle(id) && !garage.ownsVehicle(from) ? from : null; };
 // the driver's sections, by tab: [id, name, kind, field]
 const DRAIL = {
   body: [['build', 'sBody', 'build'], ['skin', 'sSkin', 'col', 'skin'], ['eye', 'sEye', 'col', 'eye']],
@@ -245,7 +249,8 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
     if (step === 1) {
       const v = vehicleById(sel);
       what = `<h2>${esc(shortName(v))}</h2>${[['speed', 0], ['accel', 1], ['grip', 2]].map(([k, i]) => `<p>${esc(tr(k))} ${v.stats[i]}</p>`).join('')}`;
-      pay = garage.ownsVehicle(sel) ? `<button class="gx-buy" data-nav data-gx="next" type="button">${esc(tr('next'))}</button>` : payBox('buyv', v.price);
+      const from = lockedBy(sel);
+      pay = from ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(shortName(vehicleById(from)))}</b></div>` : garage.ownsVehicle(sel) ? `<button class="gx-buy" data-nav data-gx="next" type="button">${esc(tr('next'))}</button>` : payBox('buyv', v.price);
     } else if (step === 2) {
       let title = catName(cat), line = shortName(vehicleById(sel));
       if (cat !== 'paint') { const P = partById(cat), id = pending ? pending.id : garage.partsOf(sel)[cat], o = id && P.opts.find(x => x.id === id); title = o ? nm(o) : tr('stock'); line = `${nm(P)}${P.hint_it ? '. ' + (li() === 0 ? P.hint_it : P.hint_en) : ''}`; }
@@ -271,7 +276,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
     elBand.dataset.key = 'tree';
     elBand.innerHTML = `<div class="gx-tree"><svg viewBox="0 0 844 184" aria-hidden="true">${wires}</svg>${ORDER.map(id => {
       const v = vehicleById(id), [x, y] = TREE[id], tag = garage.ownsVehicle(id) ? (garage.type === id ? tr('inUse') : tr('mine')) : eur(v.price);
-      return `<button class="gx-node" data-nav data-gx="base:${id}" aria-pressed="${sel === id}" style="left:${at(x)};top:${at(y)}" type="button"><img src="assets/ui/menu/v-${id}.jpg" alt=""><span>${esc(shortName(v))}<small>${esc(tag)}</small></span></button>`;
+      return `<button class="gx-node${lockedBy(id) ? ' locked' : ''}" data-nav data-gx="base:${id}" aria-pressed="${sel === id}" style="left:${at(x)};top:${at(y)}" type="button"><img src="assets/ui/menu/v-${id}.jpg" alt=""><span>${esc(shortName(v))}<small>${esc(tag)}</small></span></button>`;
     }).join('')}</div>`;
   }
   const DTABS = [['body', 'tBody'], ['hair', 'tHair'], ['head', 'tHead'], ['clothes', 'tClothes']];
@@ -417,6 +422,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
     return false;
   }
   function buyVehicle() {
+    if (lockedBy(sel)) { sfx('no'); return; }
     const had = garage.ownsVehicle(sel);
     if (!garage.buyVehicle(sel)) { sfx('no'); return; }
     if (!had) sfx('buy');
@@ -433,7 +439,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit }) {
     sel = id; pending = null;
     if (garage.ownsVehicle(id)) garage.setVehicle(id);
     paintAll(); showPreview();
-    if (!garage.ownsVehicle(id)) { if (garage.cash < vehicleById(id).price) denyBuy(); else if (e && !e.detail) elPay.querySelector('button')?.focus({ preventScroll: true }); }
+    if (!garage.ownsVehicle(id)) { if (lockedBy(id)) denyBuy(); else if (garage.cash < vehicleById(id).price) denyBuy(); else if (e && !e.detail) elPay.querySelector('button')?.focus({ preventScroll: true }); }
   }
   function pickOpt(part, id) {
     if (id === '' || garage.ownsPart(part, id)) { pending = null; garage.setPart(part, id, sel); } else pending = { k: 'part', part, id };

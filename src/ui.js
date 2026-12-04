@@ -10,6 +10,7 @@
 // card, ?ui=start the picker, &view=list its list), ?tt=SECONDS shifts the title flyover, ?lang=en|it, ?ui=garage (with ?fakeliv to stub vehicle.LIVERIES),
 // ?fakeevents stubs missions.events() with a few pins (and ?fakeprogress the progress calls, the Cassette list too) until the events work lands.
 
+import { menuAnim } from './menu-anim.js';
 import { setupGarageUI, cleanName, readName, writeName } from './garage-ui.js';
 import { vp } from './viewport.js';   // the one measured size of the page (menus scale from it)
 import { garage, VEHICLES, PARTS } from './garage.js';   // the menu and the welcome screen show the wallet, what is owned and the ride
@@ -447,8 +448,8 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     </div>`;
   const PIN_ROW = `<div class="pd-row pd-pin"${navigator.standalone === true ? ' hidden' : ''}><div class="pd-lab"><span data-k="pinH"></span></div><p class="pd-pint" data-k="${IOS ? 'pinIos' : 'pinDroid'}"></p></div>`;
   mk('options', '', `<div class="pd-card">
-      <div class="pd-head"><h2 class="pd-h" data-k="options" data-two></h2></div>
-      <div class="pd-otabs" role="tablist">${OPT_TABS.map(([t, k]) => `<button class="pd-otab" data-nav data-do="optTab" data-tab="${t}" role="tab" type="button" aria-selected="false"><span data-k="${k}"></span></button>`).join('')}</div>
+      <div class="pd-head"><h2 class="pd-h" data-k="options" data-two></h2><span class="pd-topcash"></span></div>
+      <div class="pd-otabs" role="tablist">${OPT_TABS.map(([t, k]) => `<button class="pd-otab" data-nav data-do="optTab" data-tab="${t}" role="tab" type="button" aria-selected="false"><span data-k="${k}"></span></button>`).join('')}<button class="pd-ocomandi" data-nav data-do="controls" type="button"><span data-k="controls"></span></button></div>
       <div class="pd-scrollwrap">
         <div class="pd-grid">${OPT_TABS.map(([t]) => `<div class="pd-tabp" data-tab="${t}">${t === 'more' ? rowHTML(LANG_OPT) : ''}${OPTS.filter(o => o.tab === t).map(rowHTML).join('')}${t === 'more' ? NAME_ROW + (cloud ? CLOUD_ROW : '') + PIN_ROW : ''}</div>`).join('')}</div>
         <div class="pd-rail" aria-hidden="true"><div class="pd-railthumb"></div></div>
@@ -653,6 +654,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       if (name === 'side') syncSide();
       if (name === 'collections') renderCollections();
       if (name === 'missions') renderMissions();
+      if (name === 'options') screens.options.querySelector('.pd-topcash').textContent = welEur(garage.cash);
       if (name === 'controls') renderControls();
       let want = lastFocus[name];
       if (!want || !want.isConnected || !want.offsetParent) want = focusables(name)[0];
@@ -816,7 +818,10 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       else (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
     } catch (e) { /* refused */ }
   }
+  let playing = false;
   function act(name, el) {
+    // a card of the main menu plays its moment first (src/menu-anim.js), then does what it does
+    if (cur === 'menu' && el?.closest?.('.pd-s-menu') && !playing && menuAnim(ui, name, el, () => { playing = true; try { act(name, el); } finally { playing = false; } }, n => screens[n])) return;
     switch (name) {
       case 'optTab': return setOptTab(el.dataset.tab);
       case 'drive': return game.state === 'title' ? enterWelcome() : go('start', { push: true });
