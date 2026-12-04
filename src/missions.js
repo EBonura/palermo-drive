@@ -44,7 +44,8 @@ import { createPennaEvents, PENNA_TITLE, PENNA_COOL } from './event-penna.js';
 import { createAchievements } from './achievements.js';
 import { ITEMS, FOOD_PLACES, HUNT_PLACES, TAXI_DESTS, FARE_SPOTS, PULLE_DEST, URGENT, RACES, RAVE, HORNS, DUMP, PENNA } from './event-places.js';
 import { SNAP, ROUTES, HUNT, TRACKS } from './event-routes.js';
-import { createGuide, GUIDE } from './route-guide.js';
+import { createGuide } from './route-guide.js';
+import { createTurnSign } from './turn-sign.js';
 import { transition } from './transition.js';
 import { sfx } from './sfx.js';
 
@@ -211,12 +212,12 @@ function build(env) {
 
   // ------------------------------------------------------------------------------------ guidance
   // The route (a baked polyline from src/event-routes.js, or one worked out from the car's place, guide.to) is followed and, when the car
-  // strays, recalculated by src/route-guide.js. The big arrow over the lapa points GUIDE.AHEAD m ahead along it, so it turns with the streets,
-  // and the minimap draws the part still to drive (mapRoute). Without a route the arrow points straight at the target.
+  // strays, recalculated by src/route-guide.js. The turn sign (src/turn-sign.js) says what the next turn is,
+  // and the minimap draws the part still to drive (mapRoute). Without a route the sign points straight at the target.
   const guide = createGuide({ car, mapRoute, graph: () => traffic && traffic.graph });
   // One guidance for everything there is to reach (the owner, 22 Nov 2026: "le frecce a terra ... usate ovunque dobbiamo raggiungere qualcosa, insieme alla segnalazione sulla mappa,
   // parte dello stesso sistema"). A place is led to by the guide: its route is the line on the minimap, the marks on the road (src/ground-guide.js draws them along mapRoute, as it
-  // does in blue for a player we follow) and what the big arrow over the lapa follows. Things to pick up in any order (the items of a hunt) are led to the same way, one at a time:
+  // does in blue for a player we follow) and what the turn sign reads. Things to pick up in any order (the items of a hunt) are led to the same way, one at a time:
   // seek(list) takes the list ({ x, z, got } each) and keeps the guide on the nearest one still there, moving on as they are picked up; seek(null) ends it. seekAt() is that one.
   const seeking = { list: null, cur: null, t: 0 };
   function seek(list) { if (!list && seeking.list) guide.off(); seeking.list = list || null; seeking.cur = null; seeking.t = 0; }
@@ -236,50 +237,8 @@ function build(env) {
   }
   const aim = { on: false, x: 0, z: 0 };
 
-  // 3D guide arrow hovering over the lapa. It points along the computed route ~32 m ahead (so it turns
-  // with the streets), or straight at the target until a route exists. Drawn on top of everything.
-  const arrow3d = new THREE.Group();
-  {
-    const sh = new THREE.Shape();
-    sh.moveTo(0, 1.25); sh.lineTo(0.95, 0.05); sh.lineTo(0.38, 0.05); sh.lineTo(0.38, -1.0);
-    sh.lineTo(-0.38, -1.0); sh.lineTo(-0.38, 0.05); sh.lineTo(-0.95, 0.05); sh.closePath();
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.28, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 1 });
-    geo.rotateX(-Math.PI / 2); geo.translate(0, 0, 0); // lies flat, tip towards -z after rotateX; flip to +z below
-    geo.rotateY(Math.PI);
-    // outline (inverted hull) first, pink body on top: with depthTest off, draw order decides
-    const mk = (color, scale, side, order) => {
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, side, depthTest: false, depthWrite: false, transparent: true, opacity: 0.95 }));
-      m.scale.setScalar(scale); m.renderOrder = order; return m;
-    };
-    arrow3d.add(mk('#120a0e', 1.14, THREE.BackSide, 50), mk('#ff4fa3', 1.0, THREE.FrontSide, 51));
-    arrow3d.scale.setScalar(0.36);
-  }
-  arrow3d.visible = false; arrow3d.renderOrder = 50; scene.add(arrow3d);
-  let arrowYaw = 0, arrowT = 0;
-  const _ad = new THREE.Vector3(), _an = new THREE.Vector3(), _ax = new THREE.Vector3(), _am = new THREE.Matrix4();
-  const _arrowTilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.42);
-  function updateArrow3d(dt, show, tx, tz) {
-    arrow3d.visible = show;
-    if (!show) return;
-    arrowT += dt;
-    let ax = tx, az = tz;
-    const rp = guide.ahead(GUIDE.AHEAD); if (rp) { ax = rp.x; az = rp.z; }
-    const want = Math.atan2(ax - car.x, az - car.z);
-    let d = want - arrowYaw; d = Math.atan2(Math.sin(d), Math.cos(d));
-    arrowYaw += clamp(d * Math.min(1, dt * 6), -dt * 5, dt * 5);   // eased, and never faster than 5 rad/s: a new route turns the arrow round, it does not whip it
-    arrow3d.position.set(car.x, groundY(car.x, car.z) + (car.lift || 0) + 3.1 + Math.sin(arrowT * 3) * 0.1, car.z);
-    // Face the camera (y axis = towards the eye) and turn the chevron within that plane towards the route
-    // heading projected onto it: straight on points up, a left turn points left, behind points down.
-    // A flat arrow pointing along the road is foreshortened to a bar from the chase camera; this never is.
-    _ad.set(Math.sin(arrowYaw), 0, Math.cos(arrowYaw));
-    _an.copy(camera.position).sub(arrow3d.position).normalize();
-    _ad.addScaledVector(_an, -_ad.dot(_an));
-    if (_ad.lengthSq() < 1e-6) _ad.set(0, 1, 0).addScaledVector(_an, -_an.y); // heading straight at the camera
-    _ad.normalize();
-    _ax.crossVectors(_an, _ad);
-    _am.makeBasis(_ax, _an, _ad);
-    arrow3d.quaternion.setFromRotationMatrix(_am).multiply(_arrowTilt); // small roll shows the extruded thickness
-  }
+  const turnSign = createTurnSign({ car, guide, T });   // what to do next, at the top of the screen; the way itself is the chevrons on the road (src/ground-guide.js)
+
   // ------------------------------------------------------------------------------------ minimap markers
   const addMarker = (x, z, color, size, shape, icon) => { const m = { x, z, color, size, shape, icon }; mapMarkers.push(m); return m; };   // icon: which picture of src/map-icons.js the maps draw for it
   const dropMarker = m => { if (!m) return; const i = mapMarkers.indexOf(m); if (i >= 0) mapMarkers.splice(i, 1); };
@@ -858,7 +817,7 @@ function build(env) {
     hud.update(dt);
     if (!hudUsed) hud.hide();
     updateSeek(dt); guide.update(dt);
-    updateArrow3d(dt, aim.on && S.phase !== 'board' && S.phase !== 'finish' && S.phase !== 'done', aim.x, aim.z);
+    turnSign.update(dt, aim.on && S.phase !== 'board' && S.phase !== 'finish' && S.phase !== 'done', aim.x, aim.z);
   }
 
   function setMode() { /* no modes any more: kept so older callers keep working */ }

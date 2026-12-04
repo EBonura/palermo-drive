@@ -166,7 +166,7 @@ export function createEventHud({ camera, car, groundY }) {
     update(dt) {
       if (resultT > 0 && (resultT -= dt) <= 0) result.classList.remove('on');
       if (countT > 0 && (countT -= dt) <= 0) count.classList.remove('on');
-      if (!target) setEdge(false); else edgeArrow();
+      if (!target || document.documentElement.classList.contains('pd-routed')) setEdge(false); else edgeArrow();   // with a route shown (src/turn-sign.js) an arrow straight at the target would say something else
     },
   };
   return api;
