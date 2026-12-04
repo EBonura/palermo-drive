@@ -10,6 +10,7 @@
 // card, ?ui=start the picker, &view=list its list), ?tt=SECONDS shifts the title flyover, ?lang=en|it, ?ui=garage (with ?fakeliv to stub vehicle.LIVERIES),
 // ?fakeevents stubs missions.events() with a few pins (and ?fakeprogress the progress calls, the Cassette list too) until the events work lands.
 
+import { menuAnim } from './menu-anim.js';
 import { setupGarageUI, cleanName, readName, writeName } from './garage-ui.js';
 import { vp } from './viewport.js';   // the one measured size of the page (menus scale from it)
 import { garage, VEHICLES, PARTS } from './garage.js';   // the menu and the welcome screen show the wallet, what is owned and the ride
@@ -817,7 +818,10 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       else (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
     } catch (e) { /* refused */ }
   }
+  let playing = false;
   function act(name, el) {
+    // a card of the main menu plays its moment first (src/menu-anim.js), then does what it does
+    if (cur === 'menu' && el?.closest?.('.pd-s-menu') && !playing && menuAnim(ui, name, el, () => { playing = true; try { act(name, el); } finally { playing = false; } }, n => screens[n])) return;
     switch (name) {
       case 'optTab': return setOptTab(el.dataset.tab);
       case 'drive': return game.state === 'title' ? enterWelcome() : go('start', { push: true });
