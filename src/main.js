@@ -444,6 +444,9 @@ function safeExitPoint() {
   return null;
 }
 let footJump = 0, footJumpV = 0, footJumpHeld = false, footJumpRequested = false, footFallVelocity = 0;
+// a jump pressed up to JUMP_BUFFER s before landing still happens on landing, and one pressed up to COYOTE_TIME s after stepping off an edge still takes off
+const COYOTE_TIME = 0.1, JUMP_BUFFER = 0.12;
+let footCoyote = 0, footBuffer = 0;
 const pedestrian = (() => {
   const geo = new THREE.PlaneGeometry(1.65, 1.65).translate(0, 0.825, 0), uv = geo.attributes.uv;
   const mat = new THREE.MeshBasicMaterial({ map: driver.streetTexture(), transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
@@ -466,6 +469,7 @@ function setOnFoot(on) {
   footFallVelocity = 0;
   footJumpHeld = !!keys.Space;
   footJumpRequested = false;
+  footCoyote = footBuffer = 0;
   if (on) {
     const dimensions = vehicle.getDimensions();
     lastVehiclePose = { x: car.x, z: car.z, y: groundY(car.x, car.z) + car.lift + car.hop, deck: car.deck || 0, th: car.th, exit, ...dimensions };
@@ -678,7 +682,10 @@ function walkPhysics(dt) {
   const blend = 1 - Math.exp(-(moveLen ? 12 : 18) * dt);
   car.vx += (targetX - car.vx) * blend; car.vz += (targetZ - car.vz) * blend;
   const jumpDown = !!keys.Space;
-  if ((footJumpRequested || (jumpDown && !footJumpHeld)) && footJump <= 0.02 && footFallVelocity === 0) footJumpV = 5.2;
+  const grounded = footJump <= 0.02 && footJumpV <= 0 && footFallVelocity === 0;
+  footCoyote = grounded ? COYOTE_TIME : Math.max(0, footCoyote - dt);
+  footBuffer = footJumpRequested || (jumpDown && !footJumpHeld) ? JUMP_BUFFER : Math.max(0, footBuffer - dt);
+  if (footBuffer > 0 && footCoyote > 0) { footJumpV = 5.2; footFallVelocity = 0; footCoyote = footBuffer = 0; }
   footJumpRequested = false;
   footJumpHeld = jumpDown;
   if (footJump > 0 || footJumpV > 0) {
@@ -719,9 +726,21 @@ function walkPhysics(dt) {
   const terrain = groundY(car.x, car.z);
   const level = hooks.level ? hooks.level(car.x, car.z, oldFloor + 0.3) : NaN;
   const destinationFloor = Number.isFinite(level) ? level : terrain;
-  if (destinationFloor > oldFloor + 0.65) {
-    car.x = ox; car.z = oz; footFallVelocity = 0;
+  let blocked = destinationFloor > oldFloor + 0.65;
+  if (blocked) {
+    // too high to step up: keep whichever part of the move along x or z stays low enough, so a diagonal walk into a kerb or a wall slides along it instead of stopping dead
+    const mx = car.x, mz = car.z, floorAt = (x, z) => { const l = hooks.level ? hooks.level(x, z, oldFloor + 0.3) : NaN; return Number.isFinite(l) ? l : groundY(x, z); };
+    const clear = (x, z) => { let ok = true; walls2d.query(x - 0.28, z - 0.28, x + 0.28, z + 0.28, sg => { if (!ok || (sg.lv !== undefined && Math.abs(oldFloor - sg.lv) > 2.6)) return; const [qx, qz] = closestOnSeg(x, z, sg); if (Math.hypot(x - qx, z - qz) < 0.28) ok = false; }); return ok; };
+    const okX = Math.abs(mx - ox) > 1e-6 && floorAt(mx, oz) <= oldFloor + 0.65 && clear(mx, oz), okZ = Math.abs(mz - oz) > 1e-6 && floorAt(ox, mz) <= oldFloor + 0.65 && clear(ox, mz);
+    car.x = ox; car.z = oz;
+    if (okX && (!okZ || Math.abs(mx - ox) >= Math.abs(mz - oz))) car.x = mx;
+    else if (okZ) car.z = mz;
+    blocked = car.x === ox && car.z === oz;
+  }
+  if (blocked) {
+    footFallVelocity = 0;
   } else {
+    const terrain = groundY(car.x, car.z), level = hooks.level ? hooks.level(car.x, car.z, oldFloor + 0.3) : NaN, destinationFloor = Number.isFinite(level) ? level : terrain;
     let floor = destinationFloor;
     if (destinationFloor < oldFloor - 0.04) {
       footFallVelocity = Math.min(20, footFallVelocity + 18 * dt);
@@ -827,7 +846,7 @@ placeAt(0, 0);
   // ?clean: the picture only, no HUD, menu, minimap or toasts (the share images, assets/ui/make-cover.sh)
   if (q.has('clean')) { const st = document.createElement('style'); st.textContent = 'body > :not(#view) { visibility: hidden !important; }'; document.head.appendChild(st); }
 }
-if (location.search.includes('debug')) window.game = { ramps, perf, world, car, keys, physics, renderer, scene, camera, placeAt, proj, updateCamera, groundY, walls2d, markets, shout: shouts.shout, props: propsApi, hooks, pedestrians, vehicle, get pedestrianState() { const target = stealTarget?.vehicle; let color = target?.col?.getHex?.() ?? null; if (stealTarget?.kind === 'parked' && target.im?.instanceColor) { const c = new THREE.Color(); target.im.getColorAt(target.i, c); color = c.getHex(); } return { onFoot, current: lastVehiclePose && { ...lastVehiclePose }, target: stealTarget?.kind || null, targetInfo: target ? { id: target.id ?? null, model: target.ty?.model || target.model || target.streetData?.model || target.look?.type, color } : null, abandoned: abandonedVehicles.map(v => ({ id: v.id, pose: { ...v.pose }, length: v.length, width: v.width, model: v.streetData?.model || v.look?.type })) }; }, set filmCam(f) { filmCam = typeof f === 'function' ? f : null; } };   // props, hooks: tools/route-check reads the solid props and the bridge levels
+if (location.search.includes('debug')) window.game = { ramps, perf, world, car, keys, physics, renderer, scene, camera, placeAt, proj, updateCamera, groundY, walls2d, markets, shout: shouts.shout, props: propsApi, hooks, pedestrians, vehicle, get pedestrianState() { const target = stealTarget?.vehicle; let color = target?.col?.getHex?.() ?? null; if (stealTarget?.kind === 'parked' && target.im?.instanceColor) { const c = new THREE.Color(); target.im.getColorAt(target.i, c); color = c.getHex(); } return { onFoot, jumpHeight: footJump, current: lastVehiclePose && { ...lastVehiclePose }, target: stealTarget?.kind || null, targetInfo: target ? { id: target.id ?? null, model: target.ty?.model || target.model || target.streetData?.model || target.look?.type, color } : null, abandoned: abandonedVehicles.map(v => ({ id: v.id, pose: { ...v.pose }, length: v.length, width: v.width, model: v.streetData?.model || v.look?.type })) }; }, set filmCam(f) { filmCam = typeof f === 'function' ? f : null; } };   // props, hooks: tools/route-check reads the solid props and the bridge levels
 // ---------- game state and settings (title screen, menus and options live in src/ui.js) ----------
 if (window.game) window.game.mapRoute = mapRoute;
 // state: 'title' (menus over a flyover, no driving), 'play', 'pause'. ui.js may set game.titleCam
