@@ -65,6 +65,8 @@ export function createPolice(env, T) {
   const MAXCOPS = 4;
   const vs = T.vs;
   let heat = 0, unseenT = 0, seen = false, startT = 0, time = 0, tickT = 0, nextSpawn = 0, nextPatrol = 12;
+  const last = { x: 0, z: 0 };   // where the police think you are: where they last saw you, or heard a crash
+  const spotted = () => { last.x = car.x; last.z = car.z; };
   let armed = false, bustT = 0, busted = 0, grace = 0, night = false, peds = null, toastT = 0, copId = 0;
   const lastAt = {};
   const PATROL = [1, 0.75, 0.45, 0.15, 0.03];   // chance that a calm-streets patrol check spawns a car, by danger level 1..5
@@ -74,6 +76,9 @@ export function createPolice(env, T) {
 
   // ---------- chaos in ----------
   const GAIN = { yeet: 0.7, chain: 0.15, knock: 0.45, hitcop: 1.1, fence: 0.08, hedge: 0.06, wall: 0.2 }, LIMIT = { yeet: 0.3, chain: 0.3, knock: 0.12, hitcop: 0.5, fence: 0.4, hedge: 0.4, wall: 0.5 };   // fence, hedge and wall: smashed garden walls and fences (src/fences.js, src/props.js)
+  // shaking them off (4 Dec 2026, the owner: it almost never goes down): out of sight for HIDE_S seconds, then the heat falls by COOL_RATE a second (five sirens in 20 s)
+  const HIDE_S = 3, COOL_RATE = 0.25;
+  const MINOR = new Set(['market', 'sidewalk', 'fence', 'hedge', 'wall']);   // mess that adds heat but does not give you away
   const HEAT_RATE = 0.15;   // halved on 22 Nov 2026 (the owner: a little mess and the sirens were full) and halved again on 2 Dec 2026 (the owner: the bars fill up too quickly)
   function chaos(kind, amt) {
     if (busted > 0 || grace > 0) return;
@@ -83,8 +88,8 @@ export function createPolice(env, T) {
     try { dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind, amt: add } })); } catch (e) { /* no events */ }   // the neighbourhood score listens too (src/danger.js)
     heat = clamp(heat + add * HEAT_RATE, 0, 5);   // the level climbs slower than the chaos happens (the owner, 4 Nov); the neighbourhood score above still gets the full event
     if (kind === 'hitcop') heat = Math.max(heat, 1.6);
-    unseenT = 0;
-    if (was <= 0 && heat > 0) { startT = time + 4.5 + Math.random() * 3; engageAmbient(); }
+    if (!MINOR.has(kind)) { unseenT = 0; spotted(); }
+    if (was <= 0 && heat > 0) { spotted(); startT = time + 4.5 + Math.random() * 3; engageAmbient(); }
   }
 
   // ---------- line of sight against the building walls ----------
@@ -359,15 +364,17 @@ export function createPolice(env, T) {
       if (c.los) any = true;
       c.noLosT = c.los ? 0 : c.noLosT + dt;
       if (c.mode === 'road') { // heading away down a long road: turn round
-        c.awayT = d > (c.prevD ?? d) + 0.3 ? (c.awayT || 0) + dt : 0; c.prevD = d;
+        const da = hyp(v.x - last.x, v.z - last.z);
+        c.awayT = da > (c.prevD ?? da) + 0.3 ? (c.awayT || 0) + dt : 0; c.prevD = da;
         if (c.awayT > 1.8 && d > 25 && time > (c.uCool || 0)) { c.awayT = 0; c.uCool = time + 6; T.uturn(v); }
-      } else c.prevD = d;
+      } else c.prevD = hyp(v.x - last.x, v.z - last.z);
     }
     if (canotti.look()) any = true;   // a canotto sees the lapa too
     seen = any;
+    if (any) spotted();
     if (mobArea >= 0) for (const v of ps) if (!v.fly && areaId(v.x, v.z) === mobArea) v.stopT = Math.max(v.stopT || 0, 0.4);   // inside the quarter that hunts you: the police stand and wait
     if (heat > 0) {
-      if (seen) { unseenT = 0; armed = true; } else if (mobArea >= 0) { /* the police wait at the border: the heat waits with them */ } else { unseenT += dt; if (unseenT > 4.5 && (armed || time > startT + 40)) heat -= dt * 0.1; } // cops that never found you let the heat go too
+      if (seen) { unseenT = 0; armed = true; } else if (mobArea >= 0) { /* the police wait at the border: the heat waits with them */ } else { unseenT += dt; if (unseenT > HIDE_S && (armed || time > startT + 15)) heat -= dt * COOL_RATE; } // cops that never found you let the heat go too
       if (heat <= 0) { heat = 0; armed = false; toastT = 2.6; sfx('cool'); for (const v of ps) disengage(v); }
     }
     // box in: close cops with a line of sight leave the road graph and take a slot around the lapa
@@ -387,7 +394,7 @@ export function createPolice(env, T) {
       if (n > 0 && sp < 3.5 && !(car.agl > 3)) { bustT += dt * (1 + 0.4 * (n - 1)); if (bustT >= 2.2) bust(); } else bustT = Math.max(0, bustT - dt * 0.5);
     }
     // reinforcements
-    if (lv > 0 && mobArea < 0 && !canotti.active() && time >= startT && time >= nextSpawn && ps.length < Math.min(MAXCOPS, lv)) {
+    if (lv > 0 && (seen || unseenT <= HIDE_S || (!armed && time < startT + 15)) && mobArea < 0 && !canotti.active() && time >= startT && time >= nextSpawn && ps.length < Math.min(MAXCOPS, lv)) {   // once they have lost you no new cars come
       let lapini = 0; for (const v of ps) if (v.ty.model === 'apePol') lapini++;
       const name = lv >= 2 && lapini === 0 && Math.random() < 0.28 ? 'apePol' : Math.random() < 0.5 ? 'polizia' : 'carab';
       const v = T.spawnCop(name, 70, 135, true);
@@ -454,7 +461,7 @@ export function createPolice(env, T) {
 
   if (location.search.includes('debug')) window.pdPolice = { stat, vs, chaos, level, mobs, canotti };   // test hook
   return {
-    update, drive, chaos, collide, isCop, makeCop, engage,
+    update, drive, chaos, aim: () => last, collide, isCop, makeCop, engage,
     stat, heat: () => heat, level, isNight: () => night,
     bindPedestrians(api) { peds = api; api.onKnock?.(() => chaos('knock')); },
     setVolume(v) { au.vol = clamp(+v || 0, 0, 1); if (au.master) au.master.gain.value = au.vol * 0.16; },
