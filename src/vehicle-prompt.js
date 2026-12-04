@@ -5,7 +5,7 @@ const NAMES = {
   vespa: 'Vispinu', vespaB: 'Vispinu', scooter: 'Scooter', motorino: 'Motorino',
   bus: 'Autobus', teamBus: 'Bus della squadra', van: 'Furgone',
   calessino: 'Calessino', lapa50: 'Lapa 50', tascia: 'Tascia', apetaxi: 'Ape Taxi',
-  apePick: 'Ape Pick-up', apeCrate: 'Ape', apeFrutta: 'Ape Frutta',
+  ape: 'Ape', monopattino: 'Monopattino', apePick: 'Ape Pick-up', apeCrate: 'Ape', apeFrutta: 'Ape Frutta',
   apeSfincione: 'Ape Sfincione', apeFood: 'Ape', apePol: 'Ape della polizia',
   carrozzaTour: 'Carrozza', carretto: 'Carretto', polizia: 'Polizia', carab: 'Carabinieri',
 };
@@ -36,7 +36,7 @@ export function createVehiclePrompt({ parent, onUse, language, isTouch }) {
       button.tabIndex = info ? 0 : -1;
       if (!info) return;
       const label = info.recover ? (english ? 'Get in' : 'Acchiana') : (english ? 'Steal vehicle' : 'Futti a màchina');
-      const model = (english && ENGLISH[info.model]) || NAMES[info.model] || (info.model ? info.model.replace(/([a-z])([A-Z])/g, '$1 $2') : english ? 'Nearby vehicle' : 'Mezzo vicino');
+      const model = (english && ENGLISH[info.model]) || NAMES[info.model] || (info.model ? info.model.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/-/g, ' ').replace(/^./, c => c.toUpperCase()) : english ? 'Nearby vehicle' : 'Mezzo vicino');
       action.textContent = label;
       title.textContent = model;
       key.hidden = touch;
