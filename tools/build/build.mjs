@@ -181,6 +181,10 @@ html = html.replace('</body>', `<script type="module" src="js/${appName}"></scri
 const tipsMin = esbuild.transformSync(fs.readFileSync(path.join(ROOT, 'src/loading-tips.js'), 'utf8'), { minify: true, target: ['chrome90', 'safari15'] }).code, tipsName = `tips.${hash(Buffer.from(tipsMin))}.js`;
 fs.writeFileSync(path.join(OUT, 'js', tipsName), tipsMin);
 mustReplace(/<script src="src\/loading-tips\.js" defer><\/script>/, `<script src="js/${tipsName}" defer></script>`, 'the loading tips script');
+// the early title (src/quick-title.js): a small module of its own that runs before the bundle, so the title is up while the city is built
+const qtMin = esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/quick-title.js')], bundle: true, format: 'esm', minify: true, charset: 'utf8', write: false, target: ['chrome90', 'safari15', 'firefox90'] }).outputFiles[0].contents;
+const qtName = `title.${hash(Buffer.from(qtMin))}.js`; fs.writeFileSync(path.join(OUT, 'js', qtName), qtMin);
+mustReplace(/<script type="module" src="src\/quick-title\.js"><\/script>/, `<script type="module" src="js/${qtName}"></script>`, 'the early title script');
 // minify the inline splash script
 html = html.replace(/<script>([\s\S]*?)<\/script>/, (m, code) => `<script>${esbuild.transformSync(code, { minify: true }).code.trim()}</script>`);
 html = html.replace(/\n\s*\n+/g, '\n');

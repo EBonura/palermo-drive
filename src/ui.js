@@ -14,6 +14,7 @@ import { driver } from './driver.js';
 import { CATS } from './goals.js';
 import { menuAnim, menuExit, readyCrew, slideIn } from './menu-anim.js';
 import { setupGarageUI, cleanName, readName, writeName, onboardDone } from './garage-ui.js';
+import { logoSVG, SPLASH, TAGLINE, BY } from './logo.js';
 import { vp } from './viewport.js';   // the one measured size of the page (menus scale from it)
 import { garage, VEHICLES, PARTS } from './garage.js';   // the menu and the welcome screen show the wallet, what is owned and the ride
 import { createGarageScene } from './garage-scene.js';   // the place it happens in: its own scene, not the street
@@ -128,100 +129,7 @@ const S = {
   credStreet: ['Palermo, centro storico (clacson incluso)', 'Palermo\'s historic centre (horn included)'],
 };
 
-// ---------------------------------------------------------------------------------------------
-// Logo: original artwork, built as inline SVG (also used by assets/ui/cover*.html).
-// Retro sunset disc with slats, a skyline of domes and palms, neon script plus a chrome racing sans.
-// `u` makes the gradient/filter ids unique when the logo appears more than once in a document.
-// ---------------------------------------------------------------------------------------------
-export function logoSVG(u = 'a') {
-  const id = n => `${n}-${u}`;
-  // sun disc: centre (360,136) radius 122, cut by slats that widen towards the horizon
-  const SY = 136, SR = 122;
-  const slats = [[SY + 18, 3], [SY + 36, 5], [SY + 55, 7], [SY + 76, 10], [SY + 100, 13]].map(([y, hh]) => `<rect x="200" y="${y}" width="320" height="${hh}" fill="#000"/>`).join('');
-  return `
-<svg viewBox="0 0 720 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Palermo Drive">
-  <defs>
-    <linearGradient id="${id('sun')}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffe3a0"/><stop offset=".42" stop-color="#ff9a6a"/><stop offset=".78" stop-color="#ee5a9a"/><stop offset="1" stop-color="#b83a82"/>
-    </linearGradient>
-    <mask id="${id('slats')}" maskUnits="userSpaceOnUse" x="200" y="0" width="320" height="320">
-      <rect x="200" y="0" width="320" height="320" fill="#fff"/>${slats}
-    </mask>
-    <radialGradient id="${id('halo')}" cx=".5" cy=".5" r=".5">
-      <stop offset="0" stop-color="#f5a9c9" stop-opacity=".45"/><stop offset=".6" stop-color="#e8559a" stop-opacity=".2"/><stop offset="1" stop-color="#e8559a" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="${id('sil')}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3a1a2a"/><stop offset=".7" stop-color="#170b12"/><stop offset="1" stop-color="#0b0709"/>
-    </linearGradient>
-    <linearGradient id="${id('neon')}" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#f5a9c9"/><stop offset=".5" stop-color="#f06fae"/><stop offset="1" stop-color="#e8559a"/>
-    </linearGradient>
-    <linearGradient id="${id('chrome')}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff"/><stop offset=".38" stop-color="#ffe3ef"/><stop offset=".5" stop-color="#f5a9c9"/>
-      <stop offset=".52" stop-color="#e8559a"/><stop offset="1" stop-color="#b8326f"/>
-    </linearGradient>
-    <linearGradient id="${id('streakL')}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e8559a" stop-opacity="0"/><stop offset="1" stop-color="#f5a9c9"/></linearGradient>
-    <linearGradient id="${id('streakR')}" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#e8559a" stop-opacity="0"/><stop offset="1" stop-color="#f5a9c9"/></linearGradient>
-    <linearGradient id="${id('hz')}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e8559a" stop-opacity="0"/><stop offset=".25" stop-color="#e8559a" stop-opacity=".8"/><stop offset=".75" stop-color="#e8559a" stop-opacity=".8"/><stop offset="1" stop-color="#e8559a" stop-opacity="0"/></linearGradient>
-    <filter id="${id('glow')}" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="9"/></filter>
-    <filter id="${id('soft')}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2"/></filter>
-    <symbol id="${id('palm')}" viewBox="-14 -30 140 206" overflow="visible">
-      <path d="M49 176 C53 132 45 92 56 42 L63 42 C56 92 64 132 64 176Z" fill="currentColor"/>
-      <g fill="currentColor" stroke="#f5a9c9" stroke-opacity=".5" stroke-width="1">
-        <path d="M58 40 Q20 6 -12 62 Q24 30 58 40Z"/><path d="M58 40 Q22 -6 -6 14 Q30 4 58 40Z"/>
-        <path d="M58 40 Q34 -22 14 -26 Q46 -12 58 40Z"/><path d="M58 40 Q50 -26 62 -34 Q72 -14 58 40Z"/>
-        <path d="M58 40 Q82 -22 102 -26 Q70 -12 58 40Z"/><path d="M58 40 Q94 -6 122 14 Q86 4 58 40Z"/>
-        <path d="M58 40 Q96 6 128 62 Q92 30 58 40Z"/>
-        <circle cx="55" cy="46" r="4.5"/><circle cx="63" cy="47" r="4.5"/>
-      </g>
-    </symbol>
-  </defs>
-
-  <ellipse cx="360" cy="170" rx="310" ry="160" fill="url(#${id('halo')})"/>
-  <circle cx="360" cy="${SY}" r="${SR}" fill="url(#${id('sun')})" mask="url(#${id('slats')})"/>
-
-  <!-- skyline: a great dome, the red domes of San Giovanni degli Eremiti, campanili, palms -->
-  <g fill="url(#${id('sil')})" stroke="#f5a9c9" stroke-width="1.4" stroke-opacity=".8">
-    <path d="M276 268 V226 H318 V198 H402 V226 H444 V268Z"/>
-    <path d="M318 198 C318 150 340 122 360 122 C380 122 402 150 402 198Z"/>
-    <path d="M352 124 H368 V102 H352Z"/><path d="M349 102 Q360 82 371 102Z"/><path d="M359 86 H361 V68 H359Z"/><circle cx="360" cy="66" r="3.6"/>
-    <path d="M300 226 V210 H312 V226Z" opacity=".0"/>
-    <path d="M178 268 V186 H196 V268Z"/><path d="M175 186 L187 160 L199 186Z"/>
-    <path d="M206 268 V222 H276 V268Z"/>
-    <path d="M210 222 Q226 186 242 222Z"/><path d="M244 222 Q256 196 268 222Z"/><path d="M225 192 H227 V178 H225Z"/><path d="M255 200 H257 V188 H255Z"/>
-    <path d="M120 268 V232 H178 V268Z"/>
-    <path d="M444 268 V230 H500 V268Z"/>
-    <path d="M450 230 Q470 192 490 230Z"/><path d="M469 196 H471 V182 H469Z"/>
-    <path d="M500 268 V196 H516 V268Z"/><path d="M498 196 L508 168 L518 196Z"/>
-    <path d="M516 268 V236 H586 V268Z"/>
-  </g>
-  <use href="#${id('palm')}" x="42" y="82" width="116" height="170" style="color:#1a0d14"/>
-  <use href="#${id('palm')}" x="126" y="152" width="70" height="104" style="color:#2c1722"/>
-  <use href="#${id('palm')}" x="566" y="92" width="112" height="164" style="color:#1a0d14"/>
-  <use href="#${id('palm')}" x="516" y="160" width="66" height="98" style="color:#2c1722"/>
-  <rect x="0" y="266" width="720" height="4" fill="url(#${id('hz')})"/>
-
-  <!-- PALERMO: neon script -->
-  <g transform="rotate(-5 360 300)" font-family="'Mr Dafoe','Brush Script MT',cursive" font-size="176" text-anchor="middle">
-    <text x="360" y="322" fill="none" stroke="url(#${id('neon')})" stroke-width="22" stroke-linejoin="round" filter="url(#${id('glow')})" opacity=".95">Palermo</text>
-    <text x="360" y="324" fill="#0b0709" stroke="#0b0709" stroke-width="14" stroke-linejoin="round" transform="translate(3 5)" opacity=".7" filter="url(#${id('soft')})">Palermo</text>
-    <text x="360" y="322" fill="none" stroke="url(#${id('neon')})" stroke-width="12" stroke-linejoin="round">Palermo</text>
-    <text x="360" y="322" fill="#ffffff">Palermo</text>
-  </g>
-
-  <!-- DRIVE: chrome racing sans with speed streaks -->
-  <g>
-    <path d="M18 352 H138 L130 359 H18Z" fill="url(#${id('streakL')})"/><path d="M40 370 H150 L143 376 H40Z" fill="url(#${id('streakL')})"/><path d="M70 388 H146 L141 393 H70Z" fill="url(#${id('streakL')})"/>
-    <path d="M702 352 H582 L590 359 H702Z" fill="url(#${id('streakR')})"/><path d="M680 370 H570 L577 376 H680Z" fill="url(#${id('streakR')})"/><path d="M650 388 H574 L579 393 H650Z" fill="url(#${id('streakR')})"/>
-    <g transform="translate(360 404) skewX(-12) translate(-360 -404)" font-family="'Racing Sans One','Barlow Condensed',Impact,sans-serif" font-size="108" text-anchor="middle" letter-spacing="26">
-      <text x="368" y="410" fill="#000" stroke="#000" stroke-width="16" stroke-linejoin="round" opacity=".85">DRIVE</text>
-      <text x="360" y="404" fill="none" stroke="#0b0709" stroke-width="13" stroke-linejoin="round">DRIVE</text>
-      <text x="360" y="404" fill="none" stroke="#e8559a" stroke-width="5" stroke-linejoin="round">DRIVE</text>
-      <text x="360" y="404" fill="url(#${id('chrome')})">DRIVE</text>
-    </g>
-  </g>
-</svg>`;
-}
+export { logoSVG };   // the title's logo, in a file of its own so the early title (src/quick-title.js) can draw it too
 
 // ---------------------------------------------------------------------------------------------
 // Small helpers
@@ -371,12 +279,10 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
   // it comes when the screen has finished fading out (the end of the visibility transition of .pd-screen) and goes when the screen is shown, so the fade looks as before.
   ui.addEventListener('transitionend', e => { const s = e.target; if (e.propertyName === 'visibility' && s.classList.contains('pd-screen')) s.classList.toggle('pd-gone', !s.classList.contains('on')); });
 
-  // a line slanted over the logo's top right corner, pulsing, in the manner of a game's splash text: the name a player suggested (3 Dec)
-  const SPLASH = '<div class="pd-splash" aria-hidden="true"><span>PaleMMO!</span></div>';
   // title
   mk('title', '', `<div class="pd-logo">${logoSVG('t')}${SPLASH}</div>
-    <div class="pd-tagline">3 ruote 2 frecce 1 clacson 0 dignità</div>
-    <div class="pd-by"><span>a game by</span><img src="assets/ui/bonnie-studios.png" alt="Bonnie Studios" width="512" height="512"></div>
+    ${TAGLINE}
+    ${BY}
     <div class="pd-tap" data-k="${coarse ? 'tapTouch' : 'tapKey'}" data-two></div>
     <div class="pd-vslot"></div>
 `);
