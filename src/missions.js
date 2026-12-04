@@ -662,6 +662,15 @@ function build(env) {
     }
     return null;
   };
+  // the card of a circle (director.knock): who is asking and what there is to do. A job already answered on the card, the pen sellers (they stop the lapa) and a
+  // mission confirmed on the Missioni screen's own card (X.sure) start without a second question.
+  const FACE = { race: 'ragazzo', pedalo: 'ragazzo2', tour: 'nonno' }, TAGS = { race: ['Gara', 'Race'], pedalo: ['Gara', 'Race'], pub: ['Pub', 'Pub'], rave: ['Rave', 'Rave'] };
+  function knock(s) {
+    if (JOBS.has(s.kind) || s.kind === 'penna' || X.sure === s.id) { X.sure = null; startEvent(s); return; }
+    const d = describe(s.id), v = s.venue, tag = TAGS[s.kind] || ['Missione', 'Mission'];
+    director.knock(s, { ped: v ? v.def.caller || 'nightboy' : s.offerPed || FACE[s.kind] || calls.variantFor(s), col: v ? '#ffb02e' : KIND_COLOR[s.kind] || '#5ac8ff', tag: T(tag[0], tag[1]),
+      who: s.kind === 'race' && s.def ? T(s.def.name, s.def.en) : s.title || s.name, line: d ? T(d[0], d[1]) : '', where: '', pay: null });
+  }
   const arrive = () => { calls.disarm(); pubs?.disarm(); };
   const stand = id => {   // -> [x, z, th]: where the lapa stands, in the road at the caller's spot
     const s = slots.find(x => x.id === id) || (pubs && pubs.slots.find(x => x.id === id)); if (!s) return null;
@@ -669,7 +678,7 @@ function build(env) {
     for (const o of [...slots, ...(pubs ? pubs.slots : [])]) if (o !== s && o.kind !== 'race' && Math.hypot(o.x - s.x, o.z - s.z) < 30) o.coolUntil = Math.max(o.coolUntil, now() + 60);   // another caller on the same spot does not take the lapa first
     return [s.x, s.z, Math.atan2(s.dx, s.dz)];   // the middle of the road: at the lane offset of the ?event link a wall was 0.7 m away on a narrow street
   };
-  const ready = id => { const at = stand(id); X.held = null; calls.arm(); pubs?.arm(); return at; };
+  const ready = id => { const at = stand(id); X.held = null; X.sure = id; calls.arm(); pubs?.arm(); return at; };
   const progress = () => ({ secrets: secrets.list(), pubs: { done: pubs ? pubs.slots.filter(s => s.hours && prog.pubs[s.id]).length : 0, total: pubs ? pubs.slots.filter(s => s.hours).length : 0 }, food: { done: FOOD_PLACES.filter(p => HUNT_PLACES.has(p.id) && prog.food[p.id]).length, total: HUNT_PLACES.size }, races: { won: RACES.filter(r => prog.races[r.id] === 1).length, total: RACES.length }, fares: prog.fares });
 
   const X = {
@@ -693,6 +702,7 @@ function build(env) {
   hooks.plunge = dump.plunge;
   { const [px, pz] = env.proj(DUMP.site.lat, DUMP.site.lon); addMarker(px, pz, '#8a6a3a', 6, 'triangle', 'dump'); }   // the landfill on the minimap, always: brown, like the callers of its mission
   const pennas = createPennaEvents(X);
+  X.knock = knock;
   X.kinds = {}; X.slots = slots; X.start = slot => startEvent(slot); X.snapRoad = snapRoad; X.findSpot = findSpot; X.walls2d = walls2d; X.game = game; X.proj = env.proj;   // for the job modules
   const director = X.director = createDirector(X, { slots, fares, card: createCallCard({ T, eur }) });   // the jobs come as calls (src/mission-director.js)
   pubs = createPubs(X, { game });
@@ -839,9 +849,9 @@ function build(env) {
     director.update(dt, idle); for (const k in X.kinds) X.kinds[k].tick?.(dt, idle);
     if (idle) {
       if (evSlot && evSlot.testReady && S.t > evSlot.testReady && params.has('auto') && (evSlot.kind === 'race' || evSlot.kind === 'pub' || evSlot.callers.length)) { const s = evSlot; evSlot = null; startEvent(s); }
-      else if (accepted) startEvent(accepted);
-      else if (raceGo) startEvent(raceGo);
-      else if (pubGo) startEvent(pubGo);
+      else if (accepted) knock(accepted);
+      else if (raceGo) knock(raceGo);
+      else if (pubGo) knock(pubGo);
     } else if (S.ev.failT > 0) { if ((S.ev.failT -= dt) <= 0) endEvent(false, S.ev.slot.kind === 'race'); }
     else { fares.update(dt); food.update(dt); pubs.updateEvent(dt); raves.update(dt); horns.update(dt); dumps.update(dt); pennas.update(dt); for (const k in X.kinds) X.kinds[k].update?.(dt); updateLeash(dt); }
     updateTalk(dt);
