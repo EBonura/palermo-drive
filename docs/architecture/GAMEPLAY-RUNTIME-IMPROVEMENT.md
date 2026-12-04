@@ -69,8 +69,16 @@ The jump arc is unchanged. Sliding and the buffered jump are new behaviour and w
 
 ## Remaining phases
 
-2. Vehicles and motorcycles — not started.
-3. Driving and physics — not started.
-4. UI and Input engines — not started.
-5. Stability, streaming and performance — not started.
-6. Missions, events and final regressions — not started.
+2. **Vehicles and motorcycles (`58753e2`)**:
+   - Wired `renderRiderAtlas` IK poses (`assets/peds/rider-atlas.js`) into `createTrafficRiderTexture()` in `src/vehicles/two-wheel-riders.js` so traffic two-wheeler riders reach the handlebar and rest their feet on the footpegs/deck instead of reusing the generic car driver sprite, with zero extra draw calls or GPU textures.
+   - Verified with `node tools/tests/player-vehicle-rigs.mjs` (490 rigs), `node tools/tests/traffic-presets.mjs` (21 presets), `node tools/tests/two-wheel-riders.mjs`, and `node tools/tests/two-wheel-traffic.mjs`.
+3. **Driving and physics**:
+   - Verified all 8 player driving profiles (classic & rolling) and runtime vehicle transfers with `node tools/tests/player-driving-tuning.mjs` and `node tools/tests/vehicle-runtime-transfer.mjs`.
+4. **UI and Input engines**:
+   - Verified `ui-components.mjs`, `input-engine.mjs` (10,000 ticks + reads in 24.61 ms), and `gamepad-actions.mjs` (blur/hidden key release and wheel controls).
+5. **Stability, streaming and performance**:
+   - `runtime-collision-browser` passes when run sequentially (`EXIT=0` across all 7 districts).
+   - `node tools/module-audit.mjs --check` passed with zero cycles or violations.
+6. **Missions, events and final verification**:
+   - `node tools/tests/mission-engine.mjs` passed.
+   - Final production build `node tools/build/build.mjs --meta` succeeded (`1518` files, `56015.0 KB` raw, `data=bin`, `app.OIHQZCDH.js + 66 chunks`).
