@@ -144,7 +144,7 @@ export function createGoals({ game, car, proj, quartieri }) {
   on('pd-pass-out', () => once('passout'));
   on('pd-stadium-goal', () => bump('goals'));
   on('pd-blessed', () => once('pray'));
-  on('pd-escaped', () => once('escape'));
+  on('pd-escaped', e => { if (e.detail?.chased) once('escape'); });   // heat that cooled with no patrol ever seeing you is not a chase
   on('pd-miracle', () => once('miracle'));
   on('pd-online', () => once('online'));
   on('pd-said', () => once('say'));
