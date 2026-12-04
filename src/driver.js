@@ -57,13 +57,16 @@ function paint(frames) {
   g.putImageData(out, 0, 0); mine.tex.needsUpdate = true;
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ v: 2, spec, png: mine.canvas.toDataURL('image/png'), spritePng: spriteReady ? streetSprite.canvas.toDataURL('image/png') : undefined })); } catch (e) { /* private window or full: the driver lasts until the page is closed */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ v: 2, eyes: 1, spec, png: mine.canvas.toDataURL('image/png'), spritePng: spriteReady ? streetSprite.canvas.toDataURL('image/png') : undefined })); } catch (e) { /* private window or full: the driver lasts until the page is closed */ }
 }
 (function load() {   // a saved driver: its pictures come back from the data URL (a few KB), no layers are fetched
   let s = null; try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { return; }
   if (!s || (s.v !== 1 && s.v !== 2) || !s.spec || typeof s.png !== 'string' || !s.png.startsWith('data:image/png;base64,')) return;   // only our own kind of picture: a tampered save cannot make the page fetch an address
   const img = new Image();
-  img.onload = () => { if (made) return; spec = s.spec; made = true; draw(mine, img); for (const f of listeners) f(); };
+  img.onload = () => {
+    if (made) return; spec = s.spec; made = true; draw(mine, img); for (const f of listeners) f();
+    if (s.eyes !== 1 && spec.glasses && spec.glasses !== 'none') repaint();   // a picture made when the glasses sat on the forehead
+  };
   img.src = s.png;
   if (typeof s.spritePng === 'string' && s.spritePng.startsWith('data:image/png;base64,')) {
     const token = spriteVersion, spriteImage = new Image();
@@ -71,6 +74,15 @@ function save() {
     spriteImage.src = s.spritePng;
   }
 })();
+
+async function repaint() {
+  try {
+    const composer = await import('./driver-compose.js'); await composer.loadManifest();
+    const was = spec, out = await composer.compose(spec, { includeWalk: true });
+    if (spec !== was) return;
+    paint(out.idle); spriteVersion++; spritePending = null; paintStreetSprite(out.idle, out.walk); save(); for (const f of listeners) f();
+  } catch (e) { /* the saved picture stays */ }
+}
 
 // ---- the billboard in the seat
 function dressTo(rig, own) {
