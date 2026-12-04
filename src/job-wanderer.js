@@ -18,25 +18,25 @@ const ROAD_K = 1.45, BUMP_CD = 2.4, BUMP_DECEL = 14, DROP_T = 9, COOL = 420;   /
 const pick = a => a[(Math.random() * a.length) | 0];
 
 // ---- the words
-const CARD = [['Amunì, mi servi pi ’nu video! T’aspettu a Piazza Garraffello.', 'Come on, I need you for a video! I am waiting at Piazza Garraffello.'],
-  ['Ciao amici! Mi puaitti a girari ’nu video? Sugnu a Piazza Garraffello.', 'Hi friends! Will you take me to shoot a video? I am at Piazza Garraffello.']];
-const GREET = [['Ciao a tutti amici! Oggi vi puaittu a scupriri ’nu postu ncantatu!', 'Hi everyone, friends! Today I take you to discover an enchanted place!'],
-  ['Acchiana, ca fazzu ’nu video ca spacca!', 'Hop in, I am making a video that rocks!']];
+const CARD = [['Amunì, mi servi pi nu video! T’aspettu a Piazza Garraffello.', 'Come on, I need you for a video! I am waiting at Piazza Garraffello.'],
+  ['Ciao amici! Mi puaitti a girari nu video? Sugnu a Piazza Garraffello.', 'Hi friends! Will you take me to shoot a video? I am at Piazza Garraffello.']];
+const GREET = [['Ciao a tutti amici! Oggi vi puaittu a scùpriri nu postu ncantatu!', 'Hi everyone, friends! Today I take you to discover an enchanted place!'],
+  ['Acchiana, ca fazzu nu video ca spacca!', 'Hop in, I am making a video that rocks!']];
 const BOARD = [['Benvenuti nta sta lapa, amici! Rumuri cumpresu!', 'Welcome to this lapa, friends! Noise included!'],
-  ['Si c’è ’na scossa, un fa nenti: va tuttu ntô video!', 'If there is a jolt, never mind: it all goes in the video!']];
-const AMBIENT = [['Talìa, talìa quant’è biedda Paliaimmu! Qualità cinema, amici!', 'Look, look how beautiful Palermo is! Cinema quality, friends!'],
-  ['Mettiti ntô quatru, un fari u cafuni!', 'Get in the frame, do not be a lout!'],
-  ['Araciu, ca u telefunu un havi u stabilizzaturi!', 'Gently, my phone has no stabiliser!'],
-  ['Iscrivitivi ô canali, amici, e mittiti mi piaci!', 'Subscribe to the channel, friends, and hit like!']];
+  ['Si c’è na scossa, un fa nenti: va tuttu ntô video!', 'If there is a jolt, never mind: it all goes in the video!']];
+const AMBIENT = [['Talìa, talìa quant’è bieḍḍa Paliaimmu! Qualità cìnema, amici!', 'Look, look how beautiful Palermo is! Cinema quality, friends!'],
+  ['Mèttiti ntô quatru, un fari u cafuni!', 'Get in the frame, do not be a lout!'],
+  ['Araciu, ca u telèfunu un havi u stabilizzaturi!', 'Gently, my phone has no stabiliser!'],
+  ['Iscrivìtivi ô canali, amici, e mìttiti mi piaci!', 'Subscribe to the channel, friends, and hit like!']];
 const BUMP = [['Qualità terribbili! Ripresi pessimi!', 'Terrible quality! Awful footage!'], ['Mi trima tuttu u video!', 'My whole video is shaking!'],
   ['Mizzica, ma chi guidi? Un frullaturi?!', 'Damn, what are you driving? A blender?!'], ['Accura, ca mi ruvini a ripresa!', 'Careful, you are ruining my shot!']];
 const ARRIVE = [['Eccuci, amici! Chistu è u Castello ra Zisa, in tuttu u so splennuri…', 'Here we are, friends! This is the Zisa castle, in all its splendour…'],
   ['Aspetta… aspetta… Ma chi è sta luci?!', 'Wait… wait… What is this light?!'],
-  ['U video vinni ’nu schifiu! Un si vidi nenti, è tuttu scuru!', 'The video came out awful! You cannot see a thing, it is all dark!'],
+  ['U video vinni nu schifiu! Un si vidi nenti, è tuttu scuru!', 'The video came out awful! You cannot see a thing, it is all dark!'],
   ['Tuinnamu a Piazza Garraffello ca rifazzu a ripresa, amunì!', 'We go back to Piazza Garraffello and I redo the shot, come on!']];
 const AGAIN = [['Secunna ripresa, amici: ciak, si gira!', 'Second take, friends: action, rolling!'], ['Stavota a luci è bona, u sentu!', 'This time the light is good, I can feel it!']];
-const HOME = [['Perfettu! Ccà a luci è giusta, u video veni bieddu!', 'Perfect! The light is right here, the video will be great!'],
-  ['Grazzi amicu, sì ’n granni! Iscrivitivi ô canali!', 'Thanks my friend, you are great! Subscribe to the channel!']];
+const HOME = [['Perfettu! Ccà a luci è giusta, u video veni bieḍḍu!', 'Perfect! The light is right here, the video will be great!'],
+  ['Grazzi amicu, sì ’n granni! Iscrivìtivi ô canali!', 'Thanks my friend, you are great! Subscribe to the channel!']];
 const L = { label: [WANDERER_NAME, WANDERER_NAME], goto: ['Va’ a Piazza Garraffello', 'Go to Piazza Garraffello'], back: ['Tuinna ô principiu', 'Back to the start'],
   tag: ['Sicilian Wanderer', 'Sicilian Wanderer'], note: ['cchiù i manci', 'plus tips'], base: ['Cuoisa', 'Fare'], bonus: ['Video ca un trima', 'Steady footage'], total: ['Tutali', 'Total'], channel: ['Talìa u canali ri Dario ntô YouTube', 'Watch Dario’s channel on YouTube'], shaky: ['Video ca trima!', 'Shaky video!'], toast: ['Si va ô Castello ra Zisa', 'Off to the Zisa castle'], bye: ['Ripresa nova!', 'New take!'] };
 

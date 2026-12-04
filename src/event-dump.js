@@ -14,7 +14,7 @@ import { PIT, YARD, FLOOR_D, dumpDepth } from './discarica-ground.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const pick = a => a[(Math.random() * a.length) | 0];
-export const DUMP_TITLE = "Bbaiecca a munnizza, e a chi ci sì bbaieccati puru tu";   // the owner's title, exactly as written
+export const DUMP_TITLE = "Bbajecca a munnizza, e a chi ci sì bbajeccati puru tu";   // the owner's title, exactly as written
 const GIVE_T = 3.4, MOMENT_T = 0.5, STAY_T = 1.3, FALL_MAX = 6.5, CARD_T = 4.6, JUMP_V = 8;   // JUMP_V: m/s at the rim from which it is a jump and not a roll
 
 export function createDumpEvents(X, dump) {
@@ -34,7 +34,7 @@ export function createDumpEvents(X, dump) {
     if (e.cit < 0 || !pedestrians.info(e.cit)) e.cit = pedestrians.spawnScripted('tuta', car.x + Math.cos(car.th) * 2.6, car.z - Math.sin(car.th) * 2.6);
     if (e.cit >= 0) { pedestrians.face(e.cit, car.x, car.z); pedestrians.setBounce?.(e.cit, true); }
     X.calls.hideBeacon(); X.setPhase('give'); dump.hold(true); dump.state.lip = 0; token++;
-    hud.toast(T("Bbaiecca a munnizza!", 'Throw yourself in the rubbish!'), T('Discarica ri Bellolampo', 'Bellolampo landfill'));
+    hud.toast(T("Bbajecca a munnizza!", 'Throw yourself in the rubbish!'), T('Discarica ri Bellolampo', 'Bellolampo landfill'));
   }
   function begin() {
     const R = X.ROUTES.dump[0], r = rim();
@@ -46,7 +46,7 @@ export function createDumpEvents(X, dump) {
   function win() {   // the lapa is in the pit
     e.phase = 'fall'; e.fallT = 0; X.setPhase('done');   // 'done': no leash, no arrow
     X.destBeacon.show(false); if (X.destMarker) { X.dropMarker(X.destMarker); X.destMarker = null; } X.guide.off(); X.aim(0, 0, false);
-    hud.toast(T('Bbaiecca!', 'Throw yourself!'), '');
+    hud.toast(T('Bbajecca!', 'Throw yourself!'), '');
     say(pick(DL.fall), X.driverPos, 0.1);
   }
   function updateE(dt) {
@@ -63,7 +63,7 @@ export function createDumpEvents(X, dump) {
       e.left -= dt;
       const r = rim();
       if (dump.inPit()) { win(); return; }
-      if (!e.atYard && inYard()) { e.atYard = true; hud.toast(T('Bbaiecca!', 'Throw yourself in!'), T('Ddà ’n funnu', 'Down there')); say(pick(DL.rim), X.driverPos, 0.6); }
+      if (!e.atYard && inYard()) { e.atYard = true; hud.toast(T('Bbajecca!', 'Throw yourself in!'), T('Ḍḍà ’n funnu', 'Down there')); say(pick(DL.rim), X.driverPos, 0.6); }
       if (e.left <= 0) { finish(false, 'late'); return; }
       if (e.atYard) X.aim(PIT.x, PIT.z, true); else X.aim(r.x, r.z, true);
       hud.set({ label: label(), title: e.atYard ? T('A vasca', 'The cell') : T('Discarica ri Bellolampo', 'Bellolampo landfill'), sub: dist(e.atYard ? PIT.x : r.x, e.atYard ? PIT.z : r.z), time: mmss(Math.max(0, e.left)), low: e.left < 40, frac: e.left / e.limit, target: e.atYard ? { x: PIT.x, z: PIT.z } : r });
@@ -73,7 +73,7 @@ export function createDumpEvents(X, dump) {
       e.fallT += dt;
       e.mom += (1 - e.mom) * Math.min(1, dt / MOMENT_T * 3); moment(e.mom);
       X.aim(0, 0, false);
-      hud.set({ label: label(), title: T('Bbaiecca!', 'Throw yourself!'), sub: '', time: '', frac: null, target: null });
+      hud.set({ label: label(), title: T('Bbajecca!', 'Throw yourself!'), sub: '', time: '', frac: null, target: null });
       const dep = dumpDepth(car.x, car.z), onFloor = dep >= FLOOR_D - 2 && !F.air;
       if (onFloor) { e.floorT = (e.floorT || 0) + dt; if (!e.floorSaid) { e.floorSaid = true; say(pick(DL.land), X.driverPos, 0.7); } }
       if ((onFloor && e.floorT > STAY_T) || e.fallT > FALL_MAX || (e.fallT > 3.4 && !F.air && dep >= dump.IN_PIT)) finish(true);

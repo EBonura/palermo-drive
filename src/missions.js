@@ -576,7 +576,7 @@ function build(env) {
   mkSlot({ id: 'rave:karcere', kind: 'rave', sub: 'rave', name: RAVE.karcere.name, night: true, leash: raveLeash('rave:karcere', 'rave:karcere', 'rave:site', 650) }, 'rave:karcere');
   mkSlot({ id: 'leaf:rave', kind: 'leaf', sub: 'leaf', name: 'Fuogghi allegri', night: true, leash: raveLeash('rave:leaf', 'rave:site', 'rave:leaf', 700) }, 'rave:site');
   // the horns mission (day or night): the citizen in Piazza Pretoria, the arch of Cutò (docs/horns.md)
-  mkSlot({ id: 'horns:cuto', kind: 'horns', sub: 'horns', name: 'U Sinnacu a primavera', leash: () => { const a = SNAP['horns:start'], b = SNAP['horns:arch']; return { a: [a[0], a[1]], b: [b[0], b[1]], r: 330 }; } }, 'horns:start');
+  mkSlot({ id: 'horns:cuto', kind: 'horns', sub: 'horns', name: 'U Sìnnacu a primavera', leash: () => { const a = SNAP['horns:start'], b = SNAP['horns:arch']; return { a: [a[0], a[1]], b: [b[0], b[1]], r: 330 }; } }, 'horns:start');
   // the landfill mission (day or night): a caller on Via Bellolampo, the pit of the landfill of Bellolampo up the service road (docs/discarica.md); its area is the line from the caller to the rim and the baked road's own bends
   mkSlot({ id: 'dump:bellolampo', kind: 'dump', sub: 'dump', name: DUMP.site.name, title: DUMP_TITLE, leash: raveLeash('dump', 'dump:start', 'dump:rim', 650) }, 'dump:start');
   // Fratelli La Penna (by day): three pen sellers in front of the Teatro Massimo stop the lapa as it passes (src/event-penna.js); `cool`: the same long cooldown whatever the ending
@@ -600,20 +600,20 @@ function build(env) {
   const destName = id => (TAXI_DESTS.find(d => d.id === id) || {}).name || '';
   const describe = id => {
     const s = slots.find(x => x.id === id), v = !s && pubs && pubs.venues.find(x => x.slot.id === id);
-    if (v) { const st = v.def.errand.start; return [bare(st[0]) + ' e puaittali narrè.', bare(st[1]) + ' and take them back.']; }
+    if (v) { const st = v.def.errand.start; return [bare(st[0]) + ' e puàittali narrè.', bare(st[1]) + ' and take them back.']; }
     if (!s) return null;
     switch (s.kind) {
-      case 'food': return ['Attruova ' + ITEMS[s.item].it + ' e puaittali narrè.', 'Find the ' + ITEMS[s.item].en + ' and take them back.'];
-      case 'rave': return ['Carica i casse e puaittali ’n cima ô Pellegrinu, ma araciu, ca sunnu dilicati.', 'Load the speakers and take them up on Pellegrino, nice and slow: they are delicate.'];
-      case 'leaf': return ['Va’ a via Cipressi, attruova i fuogghi allegri e puaittali ô cumpari.', 'Go to via Cipressi, find the happy leaves and take them to the pal.'];
-      case 'dump': return ['Acchiana â discarica ri Bellolampo e ieccati nta vasca cû lapa.', 'Climb up to the Bellolampo landfill and throw the lapa and yourself into the cell.'];
-      case 'horns': return ['Mittiti i cuainna e passa sutta l’Arcu ri Cutò.', 'Put on the horns and drive under the Arch of Cutò.'];
-      case 'penna': return ['Passa ravanti ô Teatru Massimu. Si ti fiaimmanu, o paghi a pinna o scappi.', 'Drive past the Teatro Massimo. If they stop you, pay for the pen or get away.'];   // DRAFT
+      case 'food': return ['Attruova ' + ITEMS[s.item].it + ' e puàittali narrè.', 'Find the ' + ITEMS[s.item].en + ' and take them back.'];
+      case 'rave': return ['Carica i casse e puàittali ’n cima ô Pellegrinu, ma araciu, ca sunnu dilicati.', 'Load the speakers and take them up on Pellegrino, nice and slow: they are delicate.'];
+      case 'leaf': return ['Va’ a via Cipressi, attruova i fuogghi allegri e puàittali ô cumpari.', 'Go to via Cipressi, find the happy leaves and take them to the pal.'];
+      case 'dump': return ['Acchiana â discarica ri Bellolampo e jeccati nta vasca cû lapa.', 'Climb up to the Bellolampo landfill and throw the lapa and yourself into the cell.'];
+      case 'horns': return ['Mìttiti i cuainna e passa sutta l’Arcu ri Cutò.', 'Put on the horns and drive under the Arch of Cutò.'];
+      case 'penna': return ['Passa ravanti ô Teatru Màssimu. Si ti fiàimmanu, o paghi a pinna o scappi.', 'Drive past the Teatro Massimo. If they stop you, pay for the pen or get away.'];   // DRAFT
       case 'tour': return ['Mancia a mafalda, u triplo e a brioscia cu gelato prima ca finisci u tiempu.', 'Eat the mafalda, the triplo and the brioche with gelato before the time is up.'];   // DRAFT
-      case 'race': return ['Fermati ccà e curri cu nuavutri: i primi tri vincinu i picciuli.', 'Stop here and race: the first three win a prize.'];   // DRAFT; the first half is the line the racers shout
+      case 'race': return ['Fèrmati ccà e curri cu nuavutri: i primi tri vìncinu i pìcciuli.', 'Stop here and race: the first three win a prize.'];   // DRAFT; the first half is the line the racers shout
       case 'urgent': { const u = URGENT.find(x => 'urgent:' + x.id === id), d = u ? destName(u.to) : ''; return d ? ['Curri! Puaitta u passiggeri a ' + d + ' e un fari taiddu.', 'Hurry! Take the passenger to ' + d + ' and do not be late.'] : null; }   // DRAFT
       case 'fare': {
-        if (s.sub === 'tourist') return ['Puaittali a manciari e un fari taiddu.', 'Take the tourists to a place to eat, and do not be late.'];   // DRAFT; "Puaittali a manciari" is the label of the ride
+        if (s.sub === 'tourist') return ['Puàittali a manciari e un fari taiddu.', 'Take the tourists to a place to eat, and do not be late.'];   // DRAFT; "Puaittali a manciari" is the label of the ride
         const d = s.sub === 'pulle' ? PULLE_DEST.name.split(',')[0] : s.sub === 'nightc' ? ((FARE_SPOTS.find(f => 'fare:' + f.id === id) || {}).dest || {}).name : '';
         return d ? ['Puaitta u passiggeri a ' + d + ' e un fari taiddu.', 'Take the passenger to ' + d + ', and do not be late.']   // DRAFT
           : ['Puaitta u passiggeri unni voli annari e un fari taiddu.', 'Take the passenger where they want to go, and do not be late.'];   // DRAFT
@@ -774,10 +774,10 @@ function build(env) {
   function failEvent() {   // too far for too long: the card, a short pause, then the event is over like any failed one
     const ev = S.ev; if (!ev || ev.failT > 0) return;
     ev.failT = 3.6; leash.t = LEASH_T; leash.out = false; hud.leash(false); aim.on = false; S.phase = 'done';
-    hud.result(`<h3>${T('Finiu a missioni', 'Mission over')}</h3><div class="row"><span>${T("Ma runni stai iennu? Cos’inutili!", 'Where are you going? You useless thing!')}</span></div>`, 3.2);
+    hud.result(`<h3>${T('Finiu a missioni', 'Mission over')}</h3><div class="row"><span>${T("Ma runni stai jennu? Cos’inutili!", 'Where are you going? You useless thing!')}</span></div>`, 3.2);
     say(pick(LEASH_LINES), driverPos, 0.2); raves.leashed(); horns.leashed(); dumps.leashed();   // a friend riding along (src/event-rave.js) gets out
   }
-  const LEASH_LINES = [['Unni stai iennu?! Era ri dda banna!', 'Where are you going?! It was somewhere else!'], ['Vabbè, lassamu piaiddiri. Un mi puazzu firari i nuddu.', 'Fine, I give up. You cannot count on anyone.']];
+  const LEASH_LINES = [['Unni stai jennu?! Era ri ḍḍa banna!', 'Where are you going?! It was somewhere else!'], ['Vabbè, lassamu piàiddiri. Un mi puazzu firari i nuḍḍu.', 'Fine, I give up. You cannot count on anyone.']];
   function updateLeash(dt) {
     const ev = S.ev; if (!ev || S.phase === 'done' || ev.failT > 0) { if (leash.out) { leash.out = false; leash.t = LEASH_T; hud.leash(false); } return; }
     const A = leashArea(ev.slot), d = segDist(car.x, car.z, A.a, A.b);
@@ -785,7 +785,7 @@ function build(env) {
     else if (leash.out && d < A.r - LEASH_BACK) { leash.out = false; leash.t = LEASH_T; hud.leash(false); }
     if (!leash.out) return;
     leash.t -= dt;
-    hud.leash(true, T("Cosa ’nutile unni stai ieannu? ", 'Where are you going, you useless thing? ') + Math.max(0, Math.ceil(leash.t)), T('Tuinna ccà ai a finiri a missioni!!!', 'Come back, you have to finish the mission!!!') + ' · ' + Math.round(Math.max(0, d - A.r + LEASH_BACK) / 10) * 10 + ' m');
+    hud.leash(true, T("Cosa nùtile unni stai jeannu? ", 'Where are you going, you useless thing? ') + Math.max(0, Math.ceil(leash.t)), T('Tuinna ccà ai a finiri a missioni!!!', 'Come back, you have to finish the mission!!!') + ' · ' + Math.round(Math.max(0, d - A.r + LEASH_BACK) / 10) * 10 + ' m');
     if (leash.t <= 0) failEvent();
   }
 

@@ -71,7 +71,7 @@ export function createPennaEvents(X) {
     for (const b of e.bros) { pedestrians.face(b.id, car.x, car.z); b.crumb = 0; }
     if (e.bros[0]) say(PL.refuse[0], headOf(e.bros[0].id), 0);
     if (e.bros[1]) say(PL.refuse[1], headOf(e.bros[1].id), 0.7);
-    hud.toast(T('Scappa!', 'Get away!'), T('Si ti tuccanu, ti fiaimmanu', 'If they touch you, they stop you'), true);
+    hud.toast(T('Scappa!', 'Get away!'), T('Si ti tuccanu, ti fiàimmanu', 'If they touch you, they stop you'), true);
   }
 
   function pay() {
@@ -102,7 +102,7 @@ export function createPennaEvents(X) {
     let best = null, bd = 1e9; for (const b of e.bros) { const i = pedestrians.info(b.id); if (!i) continue; const d = Math.hypot(i.x - car.x, i.z - car.z); if (d < bd) { bd = d; best = b; } }
     if (best && bd < 70) say(pick(PL.escaped), headOf(best.id), 0.1);
     for (const b of e.bros) { const i = pedestrians.info(b.id); if (i) pedestrians.walkTo(b.id, i.x, i.z, 1); }   // they stop where they are, out of breath
-    hud.toast(T('Scappasti!', 'You got away!'), T('A pinna arresta a iddi', 'They keep their pen'));
+    hud.toast(T('Scappasti!', 'You got away!'), T('A pinna arresta a iḍḍi', 'They keep their pen'));
     hud.result(`<h3>${esc(T('Scappasti!', 'You got away!'))}</h3>
       <div class="row"><span>${esc(PENNA_TITLE)}</span><span>${esc(T('a mani vacanti', 'empty-handed'))}</span></div>
       <div class="row tot"><span>${esc(T('Purtafogghiu', 'Wallet'))}</span><span class="${garage.cash < 0 ? 'neg' : ''}">${eur(garage.cash)}</span></div>`, CARD_T);

@@ -31,7 +31,7 @@ export default function setup(X) {
     const n = MIN_N + ((Math.random() * (MAX_N - MIN_N + 1)) | 0), secs = Math.round(n * PER_PERSON * rnd(1 - JITTER, 1 + JITTER) + MARGIN), pay = BASE + n * PER_HEAD;
     job = { n, secs, pay };
     slot.x = car.x; slot.z = car.z;
-    return { slot, instant: true, ped: 'tuta', col: '#ff5a4a', tag: T('Travagghieddu', 'Job'), pay, who: 'Nino',
+    return { slot, instant: true, ped: 'tuta', col: '#ff5a4a', tag: T('Travagghieḍḍu', 'Job'), pay, who: 'Nino',
       line: T(`Pigghia ri piattu ${n} cristiani nta ${secs} sicunni. Nianti dumanni.`, `Knock ${n} people over in ${secs} seconds. No questions.`),
       note: T('si ci a fai', 'if you make it'),
       where: T('uora uora', 'right now'),
@@ -42,8 +42,8 @@ export default function setup(X) {
     const left = Math.max(0, Math.ceil(e.secs - e.t));
     if (left !== e.shownT || e.got !== e.shownN) {
       e.shownT = left; e.shownN = e.got;
-      hudO.label = T('Travagghieddu', 'Job');
-      hudO.title = T('Pigghiali ri piattu', 'Knock them over');
+      hudO.label = T('Travagghieḍḍu', 'Job');
+      hudO.title = T('Pìgghiali ri piattu', 'Knock them over');
       hudO.sub = `${Math.min(e.got, e.n)} / ${e.n}  ·  ${eur(e.pay)}`;
       hudO.time = left + ' s';
     }

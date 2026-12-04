@@ -154,7 +154,7 @@ export function createErrand(X) {
       }
     } else if (e.phase === 'return') {
       X.aim(v.slot.x, v.slot.z, true);
-      hud.set({ label: T('Puaittali narrè', 'Take them back'), title: v.def.name, sub: e.got + ' ' + iname(e.item), time: '', frac: null, target: v.slot });
+      hud.set({ label: T('Puàittali narrè', 'Take them back'), title: v.def.name, sub: e.got + ' ' + iname(e.item), time: '', frac: null, target: v.slot });
       if (Math.hypot(car.x - v.slot.x, car.z - v.slot.z) < homeBeacon.R && speed() < 6) finish(true);
     } else {
       X.aim(0, 0, false);

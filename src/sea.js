@@ -446,11 +446,11 @@ const LINES = [
   ['A mari ci vai câ barca, no câ lapa!', 'You go to sea in a boat, not in a lapa!'],
   ['Nemmeno il tempo di dire “cannolo” e sei già sott’acqua.', 'Not even time to say “cannolo” and you’re already under.'],
   ['Ti serviva una granita, ma questa è salata.', 'You wanted a granita, but this one is salty.'],
-  ['Talìa chi biaddu bagnu! puru foara staciuni.', 'Look at that swim! Out of season, too.'],
+  ['Talìa chi biaḍḍu bagnu! puru foara staciuni.', 'Look at that swim! Out of season, too.'],
   ['La lapa galleggia come un sasso. Lo sapevi? Ora sì.', 'The lapa floats like a rock. Did you know? Now you do.'],
   ['Mamma mia, che tuffo. Voto: sei e mezzo.', 'Mamma mia, what a dive. Score: six and a half.'],
 ];
-const SHOUTS = ['Minchia!', 'Mamma mia!', 'Biedda matri!', 'Aiuto!'];
+const SHOUTS = ['Minchia!', 'Mamma mia!', 'Bieḍḍa matri!', 'Aiuto!'];
 
 // ---------------------------------------------------------------------------------------------------------------
 // createSea

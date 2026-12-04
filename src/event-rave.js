@@ -166,7 +166,7 @@ export function createRaveEvents(X, rave) {
     e.contact = pedestrians.spawnScripted('nightboy2', sp.x, sp.z); if (e.contact >= 0) { pedestrians.face(e.contact, L[0], L[1]); pedestrians.setBounce?.(e.contact, true); }
     X.guide.to(L[0], L[1]);   // the way to the pal, worked out from where the car is
     homeBeacon.set(L[0], L[1]); homeBeacon.show(true); e.homeMarker = X.addMarker(L[0], L[1], '#6bbf59', 8, 'target');
-    hud.toast(T('Puaittali ô cumpari', 'Take them to the pal'), e.got + ' ' + T('fuogghi', 'leaves')); fsay('hand', 0.8);
+    hud.toast(T('Puàittali ô cumpari', 'Take them to the pal'), e.got + ' ' + T('fuogghi', 'leaves')); fsay('hand', 0.8);
   }
   function collectLeaf() {
     for (const it of e.items) {
@@ -196,7 +196,7 @@ export function createRaveEvents(X, rave) {
       e.left -= dt; X.aim(A.x, A.z, true);
       if (Math.hypot(car.x - A.x, car.z - A.z) < homeBeacon.R && speed() < 6) { finishLeaf(true); return; }
       if (e.left <= 0) { finishLeaf(false, 'late'); return; }
-      hud.set({ label: T('Puaittali ô cumpari', 'Take them to the pal'), title: A.name, sub: e.got + ' ' + T('fuogghi', 'leaves'), time: mmss(Math.max(0, e.left)), low: e.left < 15, frac: e.left / HAND_TIME, target: A });
+      hud.set({ label: T('Puàittali ô cumpari', 'Take them to the pal'), title: A.name, sub: e.got + ' ' + T('fuogghi', 'leaves'), time: mmss(Math.max(0, e.left)), low: e.left < 15, frac: e.left / HAND_TIME, target: A });
     } else {
       X.aim(0, 0, false); hud.set({ label: e.pay > 0 ? T('Grazzi!', 'Thank you!') : T('Finiu', 'Over'), title: A.name, sub: '', time: '', frac: null, target: null });
       if (e.pay > 0 && !e.leave && e.thanks < 2.2) { e.leave = 1; leaveTogether(); }

@@ -80,7 +80,7 @@ export function watchVersion(game, { busy: missionBusy = () => false, keys = nul
   let wall = null;
   function fillWall() {
     if (!wall) return;
-    wall.innerHTML = `<div><h2>${T('Nuova versione!', 'New version!')}</h2><p>${T('Pi cuntinuari a ghiucari aggiorna u ioco: ci voli un secunnu.', 'Update the game to keep playing: it takes a second.')}</p>${curName && latestName ? `<small>v${curName} \u2192 v${latestName}</small>` : ''}<button type="button"><span>${T('Aggiorna', 'Update')}</span></button></div>`;   // the Palermitan line is a draft for the owner
+    wall.innerHTML = `<div><h2>${T('Nuova versione!', 'New version!')}</h2><p>${T('Pi cuntinuari a ghiucari aggiorna u joco: ci voli un secunnu.', 'Update the game to keep playing: it takes a second.')}</p>${curName && latestName ? `<small>v${curName} \u2192 v${latestName}</small>` : ''}<button type="button"><span>${T('Aggiorna', 'Update')}</span></button></div>`;   // the Palermitan line is a draft for the owner
     wall.querySelector('button').addEventListener('click', reload);
   }
   addEventListener('pd-lang', fillWall);

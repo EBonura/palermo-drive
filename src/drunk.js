@@ -35,9 +35,9 @@ const RAVE_DRINKS = ['Vodka e Red Bull', 'Spritz', 'Amaro', 'Birra a canna'];
 const LINES = [
   ['Ah, accussì sì!', 'Ah, now we are talking!'],
   ['A strata accumincia ad abballari.', 'The road is starting to dance.'],
-  ['Dui strati? Pigghiu chidda ri mienzu.', 'Two roads? I will take the one in the middle.'],
+  ['Dui strati? Pigghiu chiḍḍa ri mienzu.', 'Two roads? I will take the one in the middle.'],
   ['A lapa va sula. Iu mi fidu.', 'The lapa drives itself. I trust it.'],
-  ['Chi è ’sta giuastra?', 'What is this merry-go-round?'],
+  ['Chi è sta giuastra?', 'What is this merry-go-round?'],
   ['Tuttu gira, ma iu mi siantu u rre.', 'Everything spins, but I feel like a king.'],
 ];
 // now and then, at any drink, instead of the line for that drink (owner's lines)
@@ -45,17 +45,17 @@ const BOAST = [["L’acqua fa ruggine!", 'Water makes you rust!'], ["E ppu gradi
 const drinkLine = (n, pick) => pick(Math.random() < 0.3 ? BOAST[(Math.random() * BOAST.length) | 0] : LINES[Math.min(LINES.length, n) - 1]);
 const CUT = ['Basta! Ti n’adduni ca parri cû lampiuni?', 'Enough! Do you realise you are talking to a lamp post?'];
 const BROKE = [
-  ['Sienza picciuli un si vivi. Va’ a travagghiari!', 'No money, no drink. Go and work!'],
-  ['Un hai picciuli? Talìa sutta u sidili.', 'No money? Look under the seat.'],
+  ['Sienza pìcciuli un si vivi. Va’ a travagghiari!', 'No money, no drink. Go and work!'],
+  ['Un hai pìcciuli? Talìa sutta u sidili.', 'No money? Look under the seat.'],
   ['Ci vonnu dui euru, un abbasta taliari.', 'It takes two euros, looking is not enough.'],
-  ['Acqua rû rubinettu? Chidda è gratis.', 'Tap water? That one is free.'],
+  ['Acqua rû rubinettu? Chiḍḍa è gratis.', 'Tap water? That one is free.'],
 ];
 const FREE = ['Gratis! I casse i puaittasti tu.', 'On the house! You brought the speakers.'];
 // A finished errand (src/event-pubs.js) pays in drinks too, as the thanks of the house promise (src/pub-places.js): how many are free for the rest of that night.
 // Krust says the beer is free tonight; Whisky, Taverna, PunkFunk, Monkey, Sanlorenzo and Dal polacco promise one (a shot, a glass, the first round, a Paulaner, the first beer); Magione and Lizard promise none.
 const FREE_ROUND = { krust: Infinity, whisky: 1, taverna: 1, punkfunk: 1, monkey: 1, sanlorenzo: 1, polacco: 1, drunks: 1 };   // Drunks promises the first shot; Mind House free entry, not a drink
 const FREE_PUB = ['Offri a casa, comu ti rissi!', 'On the house, as I told you!'];
-const GONE = ['Ti passàu!', 'It wore off!'], GONE_SUB = ['Tuinni a vidiri una strata sula.', 'You see just one road again.'];
+const GONE = ['Ti passàu!', 'It wore off!'], GONE_SUB = ['Tuinni a vìdiri una strata sula.', 'You see just one road again.'];
 
 // The picture of a drunk: ripples, a swirl and a breathing zoom (uWave), a blur in pulses (uBlur, a radius as a fraction of the picture height), a second image (uGhost, its offset) and a dimming
 // of the edges (uVig). The target wraps mirrored, so the edge of the picture never smears however far it is pushed.
@@ -153,7 +153,7 @@ export function createDrunk({ game, car, camera, missions }) {
     if (!spot.free) {
       if (!(garage.cash >= PRICE && garage.debit(PRICE) >= PRICE)) {
         let i = Math.floor(Math.random() * BROKE.length); if (i === lastBroke) i = (i + 1) % BROKE.length; lastBroke = i;
-        toast(pick(['Sienza picciuli!', 'No money!']), pick(BROKE[i]), true); return;
+        toast(pick(['Sienza pìcciuli!', 'No money!']), pick(BROKE[i]), true); return;
       }
     }
     units += 1; count += 1; dispatchEvent(new Event('pd-drink'));

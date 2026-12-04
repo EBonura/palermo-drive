@@ -87,7 +87,7 @@ export function createFood(X) {
     if (e.got === 0) { say(pick(FOOD.none)[0], () => ({ x: e.slot.kerb.x, y: groundAt(e.slot.kerb.x, e.slot.kerb.z) + 2, z: e.slot.kerb.z }), 0); finish(false); return; }
     X.guide.to(e.slot.x, e.slot.z);   // the way back to the vendor, worked out from where the car is (the hunt before it has no route)
     homeBeacon.set(e.slot.x, e.slot.z); homeBeacon.show(true); e.homeMarker = X.addMarker(e.slot.x, e.slot.z, '#6bbf59', 8, 'target');
-    hud.toast(T('Puaittali a ' + e.slot.who, 'Take them back to ' + e.slot.who), e.got + ' ' + iname(e.item));
+    hud.toast(T('Puàittali a ' + e.slot.who, 'Take them back to ' + e.slot.who), e.got + ' ' + iname(e.item));
   }
 
   function finish(ok) {
@@ -134,7 +134,7 @@ export function createFood(X) {
       hud.set({ label: T('Attruova ' + e.item.it, 'Find the ' + e.item.en), title: iname(e.item) + '  ' + e.got + ' / ' + HUNT_N, sub: e.slot.name, time: Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0'), low: m < 15, frac: e.left / HUNT_TIME, target: nl });
     } else if (e.phase === 'return') {
       X.aim(e.slot.x, e.slot.z, true);
-      hud.set({ label: T('Puaittali narrè', 'Take them back'), title: e.slot.who, sub: e.got + ' ' + iname(e.item), time: '', frac: null, target: e.slot });
+      hud.set({ label: T('Puàittali narrè', 'Take them back'), title: e.slot.who, sub: e.got + ' ' + iname(e.item), time: '', frac: null, target: e.slot });
       if (Math.hypot(car.x - e.slot.x, car.z - e.slot.z) < homeBeacon.R && speed() < 6) finish(true);
     } else if (e.phase === 'done') {
       X.aim(0, 0, false);

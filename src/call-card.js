@@ -82,7 +82,7 @@ export function createCallCard({ T, eur }) {
     q('.pc-pay').innerHTML = o.pay == null ? '' : esc(eur(o.pay)) + (o.note ? `<small>${esc(o.note)}</small>` : '');   // (a circle's card tells no pay)
     el.setAttribute('aria-label', `${o.who}: ${o.line}${o.pay == null ? '' : ' ' + eur(o.pay)}`);
     paint(o.ped);
-    ans.show({ yes: T('Arrispunni', 'Answer'), no: T('No mi siddia', 'Not now'), secs: o.secs || 9 }); on = true; el.classList.add('on'); sfx('ring');
+    ans.show({ yes: T('Arrispunni', 'Answer'), no: T('No mi siḍḍia', 'Not now'), secs: o.secs || 9 }); on = true; el.classList.add('on'); sfx('ring');
   }
   function hide() { on = false; ans.hide(); el.classList.remove('on'); }
   // -> 'yes' once when answered, 'gone' once when refused or the time ran out, else null
