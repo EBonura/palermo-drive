@@ -34,8 +34,8 @@ const S = {
   tapTouch: ['Tocca per iniziare', 'Tap to start'],
   tapKey: ['Premi per iniziare', 'Press to start'],
   drive: ['Guida', 'Drive'],
-  welTitle: ['Benvenutu m’Paliaimmu · cu guida?', 'Welcome to Palermo · who drives?'], welWho: ['Chi guida?', 'Who is driving?'], welNetOn: ['Guidi con gli altri giocatori in città.', 'You drive with the other players in town.'],
-  welNetOff: ['Guidi da solo: nessuno ti vede.', 'You drive alone: nobody sees you.'], welCash: ['Portafoglio', 'Wallet'], welRide: ['Il tuo mezzo', 'Your ride'],
+  welTitle: ['Benvenutu m’Paliaimmu · cu guida?', 'Welcome to Palermo · who drives?'], welWho: ['Cu guida?', 'Who is driving?'], welNetOn: ['Guidi cu l’avutri ca ghiuòcanu.', 'You drive with the other players in town.'],
+  welNetOff: ['Guidi sulu: un ti viri nuḍḍu.', 'You drive alone: nobody sees you.'], welCash: ['Portafoglio', 'Wallet'], welRide: ['Il tuo mezzo', 'Your ride'],
   welCustom: ['Vernici, cerchi, neon, adesivi', 'Paint, rims, neon, stickers'], welDriver: ['Capiḍḍi, occhiali, vestiti', 'Hair, glasses, clothes'], welDriverT: ['Il tuo autista', 'Your driver'], welEdit: ['Personalizza', 'Customise'],
   welCops: ['Accura ca ci su sbirri: si fai danni t’assicutanu, e si ti fiaimmi cu iḍḍi vicinu paghi a multa.', 'Mind the cops: cause damage and they chase you, stop with them close and you pay a fine.'],
   welRadio: ['Radio', 'Radio'],
@@ -54,7 +54,7 @@ const S = {
   radioNext: ['Cambia brano', 'Next track'], radioPower: ['Radio accesa o spenta', 'Radio on or off'],
   qCam: ['Camera', 'Camera'], qReset: ['In strada', 'On the road'], qFull: ['Schermo', 'Screen'],
   colSuca: ['Graffiti SUCA e 800A', 'SUCA and 800A tags'], colTapes: ['Cassette', 'Tapes'], tapeLbl: ['Cassetta', 'Tape'], tapePlay: ['Ascolta', 'Play'], colSecrets: ['Segreti', 'Secrets'], colFood: ['Cibo ritrovato', 'Food found'], colRaces: ['Corse vinte', 'Races won'], colFares: ['Clienti portati', 'Fares driven'],
-  colNone: ['Ancora niente', 'Nothing yet'],
+  colNone: ['Ancora nenti', 'Nothing yet'],
   missions: ['Missioni', 'Missions'], mDone: ['completate', 'completed'], mGo: ['Amunì', 'Go'],
   mKick: ['Missione', 'Mission'], mStart: ['Comincia missione', 'Start mission'], mNotNow: ['No mi siḍḍia', 'Not now'],   // the card that asks whether to start (the owner's words)
   mFare: ['Clienti', 'Fares'], mUrgent: ['Corse urgenti', 'Urgent runs'], mFood: ['Cibo', 'Food'], mRace: ['Gare', 'Races'], mPub: ['Pub', 'Pubs'], mMalu: ['Maluchiffari', 'Shady Business'],   // the group of the rave, the happy leaves and the horns (the English title is a draft for the owner)
@@ -1329,7 +1329,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     const n = rows.filter(x => x.done).length, pct = rows.length ? Math.round(n / rows.length * 100) : 0;
     jScreen.querySelector('.pd-jtop h2').textContent = cat ? cat.name[i] : S.missions[i];
     jScreen.querySelector('.pd-jcash').textContent = welEur(garage.cash);
-    jScreen.querySelector('.pd-jsum b').textContent = cat ? `${n} / ${rows.length}` : ['Tutto quello che puoi fare', 'Everything you can do'][i];
+    jScreen.querySelector('.pd-jsum b').textContent = cat ? `${n} / ${rows.length}` : ['Tuttu chiḍḍu ca poi fari', 'Everything you can do'][i];
     jScreen.querySelector('.pd-jsum span').textContent = cat ? pct + ' %' : `${n} / ${rows.length} · ${pct} %`;
     jScreen.querySelector('.pd-jsum > i > i').style.width = pct + '%';
     jCard.classList.toggle('cat', !!cat);
@@ -1344,10 +1344,10 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
       jGrid.innerHTML = '';
       goals.see(cat.id, n);
       // what can still be done first, the nearest to done on top; the done ones after it
-      jList.innerHTML = (cat.id === 'coll' ? `<button class="pd-jrow pd-jfound" data-nav data-do="collections" type="button"><span class="pd-jmain"><span class="pd-jline"><b>${['Quello che hai trovato', 'What you have found'][i]}</b><small></small><s>→</s></span></span></button>` : '') + rows.slice().sort((a, b) => (a.done - b.done) || (b.have / b.of - a.have / a.of)).map(x => {
+      jList.innerHTML = (cat.id === 'coll' ? `<button class="pd-jrow pd-jfound" data-nav data-do="collections" type="button"><span class="pd-jmain"><span class="pd-jline"><b>${['Chiḍḍu ca truvasti', 'What you have found'][i]}</b><small></small><s>→</s></span></span></button>` : '') + rows.slice().sort((a, b) => (a.done - b.done) || (b.have / b.of - a.have / a.of)).map(x => {
         const act = goalAction(x), secret = x.secret && !x.done;
         const name = secret ? '???' : x.name[i], line = x.secret ? (x.done ? x.note[i] : x.hint[i]) : x.hint[i];
-        const num = x.done ? ['Fatto', 'Done'][i] : x.of > 1 && x.cat !== 'radio' ? `${x.have} / ${x.of}` : '';
+        const num = x.done ? ['Fattu', 'Done'][i] : x.of > 1 && x.cat !== 'radio' ? `${x.have} / ${x.of}` : '';
         return `<button class="pd-jrow${x.done ? ' done' : ''}${act ? '' : ' still'}" data-nav data-goal="${x.id}" type="button"><span class="pd-jmain"><span class="pd-jline"><b>${esc(name)}</b><small>${esc(line)}</small><s>${num}</s></span><u><u style="width:${x.have / x.of * 100}%"></u></u></span><span class="pd-jprize">${x.done ? '✓' : '+' + x.prize + ' €'}</span>${act ? `<span class="pd-jgo">${act[1 + i]}</span>` : '<span class="pd-jgo none"></span>'}</button>`;
       }).join('');
     }
