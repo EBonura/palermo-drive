@@ -1072,7 +1072,7 @@ Object.assign(MODELS, buildPoliceModels());
     // the driver of a vehicle far away or out of view thinks at half the rate (it goes on moving on its last decision): nobody can see the difference, and this is most of the cost of the traffic
     for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.fly && !(v.cop && v.cop.mode === 'direct')) { if (!v.lazy) control(v, dt); else if ((v.id + stepN) & 1) control(v, dt * 2); } }
     for (let i = 0; i < vs.length; i++) integrate(vs[i], dt);
-    if (peds) for (let i = 0; i < vs.length; i++) if (vs[i].ty.scooter && !(vs[i].rid > 0)) giveRider(vs[i]);   // (retried while the riders' places are full)
+    if (peds) for (let i = 0; i < vs.length; i++) if (vs[i].ty.scooter && !vs[i].noRider && !(vs[i].rid > 0)) giveRider(vs[i]);   // (retried while the riders' places are full)
     for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.fly && (!v.lazy || ((v.id + stepN) & 1))) bumpParked(v); }
     if (stepN % 15 === 0) unjam();
   }
@@ -1521,7 +1521,10 @@ Object.assign(MODELS, buildPoliceModels());
     },
     spawnTeamBus() { rebuildBusCandidates(camera.position.x, camera.position.z); for (let k = 0; k < 12; k++) { const v = trySpawnBus('teamBus'); if (v) return v; } return null; },
     spawnTour, baseY,
-    removeVehicle(v) { const i = vs.indexOf(v); if (i >= 0) removeAt(i); } };
+    removeVehicle(v) { const i = vs.indexOf(v); if (i >= 0) removeAt(i); },
+    // a picciotto gets off his scooter (src/police.js): the rider's sprite goes, and who it was comes back so the same person walks on; ride() puts one back on
+    unride(v) { const r = peds && v.rid > 0 ? peds.puppet(v.rid) : null; if (!r) return null; peds.remove(v.rid); v.rid = -1; v.noRider = true; return r.v; },
+    ride(v) { v.noRider = false; } };
   police = createPolice(env, T);
   addEventListener('pd-yeet', e => police.chaos((e.detail && e.detail.kind) || 'yeet'));
   addEventListener('pd-fence', e => police.chaos((e.detail && e.detail.kind) || 'fence'));   // a smashed fence panel, garden wall or hedge (src/fences.js, src/props.js): a little chaos   // the lapa launched a parked car (src/props.js): the same chaos as launching a traffic car

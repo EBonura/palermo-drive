@@ -1,0 +1,100 @@
+// On foot while a quarter hunts you: the picciotti who reach you leave their scooter and slap you (the owner, 4 December 2026). src/police.js says who got off ('pd-mob-off') and when they
+// all go home ('pd-mob-home'). Each fighter is one of the crowd's scripted people (no new draw call), at most MAX of them, and nothing here runs while there are none.
+// Slapping one sends him flying and he comes back; three of theirs and it is the fermo, the same one as when the scooters box the lapa in.
+import { createSlap } from './slap.js';
+import { sfx } from './sfx.js';
+import { gang } from './danger.js';
+
+const MAX = 4, RUN = 3.4, REACH = 1.35, WINDUP = 0.4, BETWEEN = 1.5, STUN = 0.9, HITS = 3, FORGET = 9;
+const SAY = [['Ooooou cucììììì!', 'Oiiii, cousin!'], ['Fieimmati cos’inutile!', 'Stop, you useless thing!']];   // the owner's own lines, as shouted from the scooters (src/police.js)
+
+export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, cam, onFermo }) {
+  const list = [], hand = createSlap({ scene, camera });
+  let hits = 0, since = 0, next = 0, stun = 0, kx = 0, kz = 0, swinger = null;
+  const drop = f => pedestrians.remove(f.id);
+  function clear() { for (const f of list) drop(f); list.length = 0; hits = 0; stun = 0; swinger = null; hand.cancel(); gang.box = 0; }
+  addEventListener('pd-mob-home', clear);
+  addEventListener('pd-mob-off', e => {
+    const { x, z, variant } = e.detail;
+    if (list.length >= MAX) return;
+    const id = pedestrians.spawnScripted(variant, x, z); if (id < 0) return;
+    list.push({ id, c: pedestrians.puppet(id), air: 0, vx: 0, vz: 0, spin: 1 });
+    if (list.length === 1) next = 0.8;
+    shout(x, groundY(x, z) + 1.9, z, SAY[(Math.random() * SAY.length) | 0][document.documentElement.lang === 'en' ? 1 : 0]);
+  });
+
+  // the player's slap: the nearest fighter in front goes flying. Returns the point hit, or null
+  function strike(x, z, fx, fz, r = 2) {
+    let best = null, bd = r * r;
+    for (const f of list) {
+      const dx = f.c.x - x, dz = f.c.z - z, d2 = dx * dx + dz * dz;
+      if (f.air > 0 || d2 >= bd || dx * fx + dz * fz < 0.1) continue;
+      best = f; bd = d2;
+    }
+    if (!best) return null;
+    const at = { x: best.c.x, y: best.c.y + 1.25, z: best.c.z }, a = Math.atan2(best.c.x - x, best.c.z - z) + 0.8;
+    best.air = 0.001; best.vx = Math.sin(a) * 5.5; best.vz = Math.cos(a) * 5.5; best.spin = Math.random() < 0.5 ? 1 : -1; best.c.state = 'stand';
+    if (swinger === best) { swinger = null; hand.cancel(); }
+    return at;
+  }
+
+  const AIR = 1.3, LIE = 1.6;   // seconds in the air, then on the ground
+  function fall(f, dt) {
+    const c = f.c; f.air += dt;
+    if (f.air < AIR) {
+      const u = f.air / AIR; c.x += f.vx * dt; c.z += f.vz * dt; c.lift = 10.4 * u * (1 - u); c.roll = f.spin * u * Math.PI * 4.5; c.size = 1.35;
+    } else {
+      if (f.air - dt < AIR) sfx('boing', 0.9);
+      c.lift = 0; c.size = 1; c.roll = f.spin * Math.PI / 2;
+      if (f.air > AIR + LIE) { f.air = 0; c.roll = 0; }
+    }
+  }
+
+  function playerHit(f) {
+    const dx = car.x - f.c.x, dz = car.z - f.c.z, d = Math.hypot(dx, dz) || 1;
+    if (d > REACH + 0.7) return null;   // you got out of the way
+    stun = STUN; kx = dx / d * 4.5; kz = dz / d * 4.5; since = 0; hits++; next = BETWEEN;
+    sfx('slap', 1); cam({ trauma: 0.5 });
+    const at = { x: car.x, y: groundY(car.x, car.z) + 1.4, z: car.z };
+    if (hits >= HITS) { clear(); onFermo(); }
+    return at;
+  }
+
+  return {
+    strike, clear,
+    count: () => list.length,
+    // what the walker does while slapped: a velocity to carry them off and how far over they lean (radians), or null
+    stunned: () => (stun > 0 ? { vx: kx * stun / STUN, vz: kz * stun / STUN, lean: Math.sin((1 - stun / STUN) * Math.PI) * 1.2 * Math.sign(kx || 1) } : null),
+    update(dt, onFoot) {
+      if (stun > 0) stun -= dt;
+      if (!list.length) return;
+      if (!onFoot) { clear(); return; }
+      if (hits && (since += dt) > FORGET) hits = 0;
+      gang.box = hits / HITS; gang.close = true;
+      next -= dt;
+      for (const f of list) {
+        const c = f.c;
+        if (f.air > 0) { fall(f, dt); continue; }
+        const dx = car.x - c.x, dz = car.z - c.z, d = Math.hypot(dx, dz) || 1;
+        c.th = Math.atan2(dx, dz);
+        if (f === swinger) { c.state = 'stand'; continue; }
+        if (d > REACH) {   // straight at you; two of them never stand in the same spot
+          c.state = 'walk'; c.tx = car.x - dx / d * REACH * 0.9; c.tz = car.z - dz / d * REACH * 0.9; c.speed = RUN;
+          for (const o of list) { if (o === f || o.air > 0) continue; const ox = c.x - o.c.x, oz = c.z - o.c.z, od = Math.hypot(ox, oz); if (od > 0.01 && od < 0.7) { c.x += ox / od * (0.7 - od) * 0.5; c.z += oz / od * (0.7 - od) * 0.5; } }
+        } else {
+          c.state = 'stand';
+          if (next <= 0 && !swinger && stun <= 0) { swinger = f; next = BETWEEN; f.wind = WINDUP; }
+        }
+      }
+      if (swinger) {
+        const f = swinger;
+        if (f.wind > 0) {   // he leans back first: time to hit him or step away
+          f.wind -= dt; f.c.lift = 0.12 * Math.sin((1 - f.wind / WINDUP) * Math.PI);
+          if (f.wind <= 0) { f.c.lift = 0; if (hand.start(() => playerHit(f))) sfx('swish', 0.8); }
+        } else if (!hand.busy()) swinger = null;
+      }
+      const s = swinger || list[0];
+      if (s) hand.update(dt, s.c.x, s.c.y, s.c.z, s.c.th);
+    },
+  };
+}

@@ -27,6 +27,7 @@ import { createVehiclePrompt } from './vehicle-prompt.js';
 import { resolveParkedContact } from './vehicle-contact.js';
 import { createPedestrians } from './pedestrians.js';
 import { createSlap } from './slap.js';
+import { createBrawl } from './brawl.js';
 import { createDancers } from './dancers.js';
 import { createMissions } from './missions.js';
 import { createWarm } from './warm.js';   // shader programs linked before the first draw that needs them (src/warm.js)
@@ -636,7 +637,7 @@ function punchOnFoot() {
 function slapContact() {
   if (!onFoot) return null;
   const fx = Math.sin(car.th), fz = Math.cos(car.th);
-  const at = pedestrians.strikeNearest(car.x, car.z, fx, fz, 2);
+  const at = brawl.strike(car.x, car.z, fx, fz) || pedestrians.strikeNearest(car.x, car.z, fx, fz, 2);
   if (at) { sfx('slap', 1); vehicle.camFx?.({ trauma: 0.28 }); return at; }
   const target = closestParkedCar(1.9); if (!target) return null;
   const dx = car.x - target.x, dz = car.z - target.z, d = Math.hypot(dx, dz) || 1;
@@ -707,7 +708,9 @@ function walkPhysics(dt) {
   const moveLen = Math.hypot(forward, strafe), run = !!(keys.ShiftLeft || keys.ShiftRight);
   const speed = run ? 6.2 : 1.55;
   let targetX = 0, targetZ = 0;
-  if (moveLen > 0) {
+  const slapped = brawl.stunned();
+  if (slapped) { car.vx = targetX = slapped.vx; car.vz = targetZ = slapped.vz; }
+  else if (moveLen > 0) {
     // Move relative to the chase camera: W/S forward and A/D strafe, as expected on foot.
     const viewAngle = filmCam || freeCam
       ? Math.atan2(car.x - camera.position.x, car.z - camera.position.z)
@@ -818,6 +821,8 @@ const worldEnv = { scene, camera, car, groundY, raisedMask, CURB, walls2d, close
 const stadium = createStadium({ ...worldEnv, vehicle });
 const traffic = createTraffic({ ...worldEnv, abandonedVehicles, getLastVehiclePose: () => lastVehiclePose });
 const pedestrians = createPedestrians({ ...worldEnv, traffic, props: propsApi });   // props: the sunbeds and umbrellas, which the sunbathers keep off
+// the picciotti who get off to slap you (src/brawl.js). Their third slap is the fermo: the ride comes to you first, so it goes as it does at the wheel
+const brawl = createBrawl({ scene, camera, car, pedestrians, groundY, shout: shouts.shout, cam: o => vehicle.camFx?.(o), onFermo: () => { callVehicle(); dispatchEvent(new Event('pd-gang-catch')); } });
 const carretto = createCarrettoProp({ ...worldEnv, proj }); carretto.bindPedestrians(pedestrians);
 const markets = createMarkets({ ...worldEnv, proj, props: propsApi }); markets.bindPedestrians(pedestrians);
 // Potholes, patches and tyre marks on the asphalt; collidePlayer jolts the lapa over holes.
@@ -1125,6 +1130,7 @@ function frame(now) {
     }
   } else acc = 0;
   if (game.state !== 'pause') { traffic.update?.(dt, camera); pedestrians.update?.(dt, camera); }
+  brawl.update(game.state === 'play' ? dt : 0, onFoot);
   dancers.update(dt);   // after the crowd's step: the people it places are drawn by pedestrians.draw below; it holds still (and the song stops) while the game is paused
   cityAudio.update(dt, game.state === 'pause'); ambience.update(dt);
   if (game.state === 'play') missions.update?.(dt);
@@ -1169,6 +1175,7 @@ function frame(now) {
       pedestrian.cell = cell; pedestrian.flip = flip;
     }
     pedestrian.sprite.rotation.y = a;
+    pedestrian.sprite.rotation.z = brawl.stunned()?.lean || 0;   // knocked sideways by a slap
   }
   if (footDebug) footDebug.update({ actor: car, onFoot, traffic: traffic.vehicles, abandoned: abandonedVehicles, current: onFoot ? lastVehiclePose : { x: car.x, z: car.z, th: car.th, ...vehicle.getDimensions() }, selected: stealTarget, interactionRadius: INTERACTION_REACH, collision: footCollision });
   const sunY = car.flying ? Math.min(carPos.y, groundY(car.x, car.z) + 25) : carPos.y;   // up in the air the shadows stay on the city below (the shadow box is 320 m wide)
