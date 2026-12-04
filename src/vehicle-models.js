@@ -180,6 +180,8 @@ function buildLapa50(K, M, P, A) {
     kind: 'lapa', spoil: { y: 1.7 * k, z: -1.42 * k, w: 1.2, h: 0.14 }, neon: { x: 0.57, z0: -1.25, z1: 1.0, y: 0.22 }, glow: { w: 2.3, l: 3.4, z: -0.1 },
     roof: { y: 1.87, z: 0.34, w: 1.1 }, rack: { y: 1.65, z: -0.72, w: 1.1, l: 1.1 },   // the roof and rack anchors are in model units (the kit scales them)
     flank: { x: 0.675 * k, y: 1.06 * k, z: -0.72 * k, l: 1.0, h: 0.6 * k }, top: null, back: { y: 1.0 * k, z: -1.4 * k, w: 0.8, h: 0.5 * k }, front: { y: 0.74 * k, z: 1.43 * k, w: 0.3, h: 0.3 },
+    // the van box's own skin, in model units like all the geometry: under the side stripe and over the arches, and on the doors above their bars
+    decals: { flank: { x: 0.672, y: 0.8, z: -0.72, l: 1.2, h: 0.4 }, back: { y: 1.27, z: -1.395, w: 0.9, h: 0.3 }, front: { y: 0.74, z: 1.43, w: 0.34, h: 0.34 } },
     exh: [[0.28, 0.28, -1.3], [-0.28, 0.28, -1.3]], tails: [[-0.52 * k, 0.7 * k, -1.39 * k], [0.52 * k, 0.7 * k, -1.39 * k]], sub: { x: 0, y: 0.62, z: -1.6, w: 0.8, h: 0.36, d: 0.3 },
     seats: [{ x: -0.22, z: -0.4, y: 0.75 }, { x: 0.22, z: -0.4, y: 0.75 }], barK: 0.9, steerMax: 0.66, tipMax: 0.2, track: 0.66 * k, rearTrack: 0.66 * k, wheelR: 0.23 * k, len: 2.7,
     chrome(C, m) { C.add(m, box(0.06, 0.06, 2.0), 0.7, 0.3, -0.2); C.add(m, box(0.06, 0.06, 2.0), -0.7, 0.3, -0.2); C.add(m, box(1.0, 0.05, 0.05), 0, 1.95, 0.84); C.add(m, box(0.04, 0.5, 0.04), 0.36, 0.78, 1.43); C.add(m, box(0.04, 0.5, 0.04), -0.36, 0.78, 1.43); },
@@ -453,12 +455,12 @@ function addParts(K, M, P, A) {
     }
   }
   // --- stickers (original designs) ---
-  const F = A.flank;
+  const Q = A.decals || A, F = Q.flank;   // (decals: where a base's stickers go, when the anchors the other parts use are not on its skin)
   if (P.stickers && F) {
     const st = P.stickers;
     if (st === 'palermo') {
       D('palermo', F.x, F.y, F.z, Math.min(F.l, F.h * 5), Math.min(F.l, F.h * 5) / 5.12, 'x+'); D('palermo', -F.x, F.y, F.z, Math.min(F.l, F.h * 5), Math.min(F.l, F.h * 5) / 5.12, 'x-');
-      if (A.back) D('palermo', 0, A.back.y, A.back.z, A.back.w, A.back.w / 5.12, 'z-');
+      if (Q.back) D('palermo', 0, Q.back.y, Q.back.z, Q.back.w, Q.back.w / 5.12, 'z-');
       if (A.top) D('palermo', 0, A.top.y, A.top.z, A.top.l, A.top.l / 5.12, 'y+z');
     } else if (st === 'rosanero' || st === 'scacchi') {
       const key = st === 'scacchi' ? 'chequer' : 'stripe', l = F.l, h = l / 9.3;
@@ -470,12 +472,12 @@ function addParts(K, M, P, A) {
       const key = st === '800a' ? 'tag800' : 'invidia', as = st === '800a' ? 320 / 114 : 8, car = A.kind === 'car';
       const w = Math.min(F.l * (car ? 0.7 : 0.96), F.h * (st === '800a' ? 0.85 : 1.6) * as), y = F.y + (A.kind === 'lapa' ? F.h * 0.18 : 0);   // clear of the wheel arches
       D(key, F.x, y, F.z, w, w / as, 'x+'); D(key, -F.x, y, F.z, w, w / as, 'x-');
-      if (A.back) { const bw = st === '800a' ? Math.min(A.back.w * 0.7, 0.55) : A.back.w; D(key, 0, A.back.y, A.back.z, bw, bw / as, 'z-'); }
+      if (Q.back) { const bw = st === '800a' ? Math.min(Q.back.w * 0.7, 0.55) : Q.back.w; D(key, 0, Q.back.y, Q.back.z, bw, bw / as, 'z-'); }
     } else if (st === 'trinacria') {
       const hh = Math.min(F.h * 1.05, F.l / 1.42), ww = hh * 1.42;
       D('sun', F.x, F.y, F.z, ww, hh, 'x+'); D('sun', -F.x, F.y, F.z, ww, hh, 'x-');
       if (A.hood) D('sun', 0, A.hood.y, A.hood.z, 0.7, 0.7 / 1.42, 'y+');
-      if (A.front) D('sun', 0, A.front.y, A.front.z, A.front.w * 1.42, A.front.h, 'z+');
+      if (Q.front) D('sun', 0, Q.front.y, Q.front.z, Q.front.w * 1.42, Q.front.h, 'z+');
     } else if (st === 'fiamme') {
       const w = Math.min(F.l * 0.7, 1.3), hh = w * 0.24, z = F.z + F.l * 0.5 - w * 0.5 - 0.02;
       D('flames', F.x, F.y - F.h * 0.1, z, w, hh, 'x+'); D('flames', -F.x, F.y - F.h * 0.1, z, w, hh, 'x-', true);
@@ -483,7 +485,7 @@ function addParts(K, M, P, A) {
       const d = Math.min(F.h * 1.35, F.l * 0.55, 0.5);
       D('numero', F.x, F.y, F.z, d, d, 'x+'); D('numero', -F.x, F.y, F.z, d, d, 'x-');
       if (A.hood) D('numero', 0, A.hood.y, A.hood.z, 0.5, 0.5, 'y+');
-      if (A.back) D('numero', 0, A.back.y, A.back.z, Math.min(d, A.back.w * 0.5), Math.min(d, A.back.w * 0.5), 'z-');
+      if (Q.back) D('numero', 0, Q.back.y, Q.back.z, Math.min(d, Q.back.w * 0.5), Math.min(d, Q.back.w * 0.5), 'z-');
     }
   }
   // --- on the roof: loudspeaker horns, a lit taxi sign, or an aerial with a pink-and-black pennant ---
