@@ -1099,3 +1099,7 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 #pd-ui .pd-j .pd-jtop [data-do=back] { position: static !important; flex: 0 0 auto; min-width: 0; min-height: 0; width: calc(var(--u) * 40); height: calc(var(--u) * 40); padding: 0; transform: none; background: none; box-shadow: none; border: 0; font-size: calc(var(--u) * 32); line-height: 1; }
 #pd-ui[data-screen=missions] :is(.pd-bar, .pd-fsbtn) { visibility: hidden !important; }   /* the top bar is the whole top */
 .pd-msask .pd-jname { font: 400 22px/1.1 var(--pd-race); color: #fff9f6; }
+/* the top bars of Options and Missioni: what is in them sits in the middle of the whole bar, not of what is left under the top margin */
+#pd-ui:not([data-st=pause]) .pd-s-options .pd-head { padding-top: env(safe-area-inset-top, 0px); }
+#pd-ui:not([data-st=pause]) .pd-s-options [data-do=back] { top: env(safe-area-inset-top, 0px); height: calc(var(--u) * 54 + var(--pad-t) - env(safe-area-inset-top, 0px)); }
+.pd-j .pd-jtop { padding-top: env(safe-area-inset-top, 0px); }

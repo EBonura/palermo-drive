@@ -74,7 +74,7 @@ const CSS = `
 .pd-screen.on .gx-root :is(button, input, .gx-body, .gx-rail, .gx-turn) { pointer-events: auto; }
 .gx-root button:focus { outline: none; }
 .pd-kb .gx-root button:focus { outline: 3px solid #fff; outline-offset: -1px; }
-.gx-top { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--u) * 54 + var(--pad-t)); padding: var(--pad-t) var(--pad-r) 0 var(--pad-l); display: flex; align-items: stretch; background: var(--ink); }
+.gx-top { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--u) * 54 + var(--pad-t)); padding: env(safe-area-inset-top, 0px) var(--pad-r) 0 var(--pad-l); display: flex; align-items: stretch; background: var(--ink); }
 #pd-ui .gx-top [data-gx=back] { position: static; min-width: 0; min-height: 0; margin: 0; width: calc(var(--u) * 40); border: 0; background: none; box-shadow: none; padding: 0; font: 700 calc(var(--u) * 28)/1 var(--pd-cond); }
 .gx-title { align-self: center; margin: 0 calc(var(--u) * 20) 0 calc(var(--u) * 6); font: 400 calc(var(--u) * 19)/1 var(--pd-race); white-space: nowrap; }
 .gx-tabs { display: flex; min-width: 0; flex: 1 1 auto; }
