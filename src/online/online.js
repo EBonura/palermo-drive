@@ -73,7 +73,9 @@ export function createOnline(env) {
   // ?p2p skips the name card, so it works only on a page served from this machine. On the real site a link someone sends you must not put you online (your name and position visible to others, your address seen by the relay) without the card.
   const testing = params.has('p2p') && localPage;
   // nothing is joined until the player has a name and has answered the card. The card asks on every page open, online or solo: only the name is remembered, never the answer.
-  let agreed = testing;
+  // Once the first-run screens have asked (src/garage-ui.js), the answer is kept (Options changes it) and the card at the start does not ask again.
+  const asked = (() => { try { return localStorage.getItem('palermoDrive.onboard.v1') === '1' && typeof stored().offline === 'boolean'; } catch (e) { return false; } })();
+  let agreed = testing || (asked && named && stored().offline === false);
   const screenshots = !testing && ['clean', 'fixres'].some(k => params.has(k));   // the comparison shots and benches run with no card over the picture
   const saveStore = o => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...stored(), ...o })); } catch (e) { /* private mode: fine */ } };
   if (!myName) myName = 'Player';
@@ -727,7 +729,7 @@ export function createOnline(env) {
   }, true);
   // the name and the online choice live in Options (src/ui.js), which asks for the card with this event; html.pd-mp tells it that there is multiplayer to choose
   addEventListener('pd-open-name', () => openName());
-  let answered = false;   // the player chose online or alone on the welcome screen or in Options: the card at the start does not ask again
+  let answered = asked;   // the player chose online or alone on the welcome screen or in Options: the card at the start does not ask again
   addEventListener('pd-net-mode', e => {   // the toggle in Options (src/ui.js): the same two answers as the card
     refreshName();
     answered = true;

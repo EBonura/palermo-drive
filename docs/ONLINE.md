@@ -55,7 +55,7 @@ The relay gives each player a set of other players (the nearest 32 within 400 m 
 
 ## Connecting
 
-Nothing connects until the player has a name and has said yes on the name card ("Gioca online", or Online in Options). The card asks on every page open; only the name is remembered. "Gioca da solo" closes the socket and keeps it closed.
+Nothing connects until the player has a name and has said yes on the name card ("Gioca online", or Online in Options). A player who has been through the first-run screens answered there, and that answer is kept between visits (Options changes it); anyone else is asked by the card on every page open. "Gioca da solo" closes the socket and keeps it closed.
 
 The socket is open while the player is online and the game has been played in the last 30 s. A game paused or left in the Garage for longer, or a page in the background, lets go of the relay (it closes a silent socket after 60 s anyway), and the next frame back reopens it. When the socket drops, every other player is forgotten at once (the cars go), then the page asks again after 1 s, 2 s, 4 s, 8 s and 16 s, each wait cut at random to between half and all of its step, so a thousand pages that lost the relay together do not come back together. A relay that cannot be reached, is full (503) or is over its daily allowance all look the same to the socket, and every try is a request that comes out of the one daily allowance, so a page that cannot get in gives up politely (`src/online/link.js`):
 

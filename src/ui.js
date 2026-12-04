@@ -415,7 +415,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     { key: 'balloonAlpha', tab: 'more', label: 'balloonAlpha', type: 'slider', min: 0, max: 0.8, step: 0.1, fmt: v => Math.round(v * 100) + '%' }, // how see-through they are (src/shouts.js)
     { key: 'coords', tab: 'more', label: 'coords', type: 'seg', vals: [['off', 'cOff'], ['on', 'cOn']] }, // position on screen, for reporting a spot (src/coords.js)
   ];
-  const OPT_TABS = [['audio', 'tabAudio'], ['drive', 'tabDrive'], ['time', 'tabTime'], ['more', 'tabMore']];   // Options in four tabs, each fits on a screen
+  const OPT_TABS = [['audio', 'tabAudio'], ['drive', 'tabDrive'], ['time', 'tabTime'], ['more', 'tabMore'], ['controls', 'controls']];   // Options in tabs on the left; Comandi is one of them, a list that scrolls
   const LANG_OPT = { key: 'lang', label: 'language', type: 'seg', vals: [['it', null, 'Sicilianu'], ['en', null, 'English']] };   // each language is named in itself; 'Sicilianu' is a draft for the owner
   OPTS.push(LANG_OPT);
   // the stations as two cards: the name, its line, and IN ONDA on the one playing (src/radio.js STATIONS; the card is a .pd-segb so the click and aria-pressed work as for any choice)
@@ -455,9 +455,9 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
   const PIN_ROW = `<div class="pd-row pd-pin"${navigator.standalone === true ? ' hidden' : ''}><div class="pd-lab"><span data-k="pinH"></span></div><p class="pd-pint" data-k="${IOS ? 'pinIos' : 'pinDroid'}"></p></div>`;
   mk('options', '', `<div class="pd-card">
       <div class="pd-head"><h2 class="pd-h" data-k="options" data-two></h2><span class="pd-topcash"></span></div>
-      <div class="pd-otabs" role="tablist">${OPT_TABS.map(([t, k]) => `<button class="pd-otab" data-nav data-do="optTab" data-tab="${t}" role="tab" type="button" aria-selected="false"><span data-k="${k}"></span></button>`).join('')}<button class="pd-ocomandi" data-nav data-do="controls" type="button"><span data-k="controls"></span></button></div>
+      <div class="pd-otabs" role="tablist">${OPT_TABS.map(([t, k]) => `<button class="pd-otab" data-nav data-do="optTab" data-tab="${t}" role="tab" type="button" aria-selected="false"><span data-k="${k}"></span></button>`).join('')}</div>
       <div class="pd-scrollwrap">
-        <div class="pd-grid">${OPT_TABS.map(([t]) => `<div class="pd-tabp" data-tab="${t}">${t === 'more' ? rowHTML(LANG_OPT) : ''}${OPTS.filter(o => o.tab === t).map(rowHTML).join('')}${t === 'more' ? NAME_ROW + (cloud ? CLOUD_ROW : '') + PIN_ROW : ''}</div>`).join('')}</div>
+        <div class="pd-grid">${OPT_TABS.map(([t]) => `<div class="pd-tabp" data-tab="${t}">${t === 'more' ? rowHTML(LANG_OPT) : ''}${OPTS.filter(o => o.tab === t).map(rowHTML).join('')}${t === 'more' ? NAME_ROW + (cloud ? CLOUD_ROW : '') + PIN_ROW : ''}${t === 'controls' ? '<div class="pd-ctlgrid"></div>' : ''}</div>`).join('')}</div>
         <div class="pd-rail" aria-hidden="true"><div class="pd-railthumb"></div></div>
         <button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>
       </div>
@@ -500,16 +500,6 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
       <div class="pd-msask"></div>
     </div>`);
 
-  // controls: what the buttons do on this device (the rows are made in renderControls())
-  mk('controls', '', `<div class="pd-card pd-ctl">
-      <h2 class="pd-h" data-k="controls" data-two></h2>
-      <div class="pd-scrollwrap">
-        <div class="pd-grid pd-ctlgrid"></div>
-        <div class="pd-rail" aria-hidden="true"><div class="pd-railthumb"></div></div>
-        <button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>
-      </div>
-      <div class="pd-actions"><button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button></div>
-    </div>`);
 
   mk('garage', '', `<div class="pd-card pd-garage">
       <div class="gx-root"></div>
@@ -582,7 +572,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     miniEl.setAttribute('aria-label', S.whereQ[i]); miniEl.title = S.whereQ[i];
     menuBtn.setAttribute('aria-label', S.menuBtn[i]);
     for (const e of ui.querySelectorAll('.pd-namein')) e.placeholder = S.namePh[i];
-    buildCredits(); syncRadio(); if (cur === 'controls') renderControls(); startMap?.applyLang(); if (cur === 'missions') renderMissions();
+    buildCredits(); syncRadio(); renderControls(); startMap?.applyLang(); if (cur === 'missions') renderMissions();
   }
 
   // ---- state and screen management ----
@@ -619,7 +609,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     }
     openingT = setTimeout(() => M.classList.remove('pd-opening'), 1000);
   }
-  const HUB_OF = { missions: 'missions', collections: 'missions', options: 'options', controls: 'options', garage: 'garage', start: 'map' };
+  const HUB_OF = { missions: 'missions', collections: 'missions', options: 'options', garage: 'garage', start: 'map' };
   let hubMap = false, lastHub = 'missions';   // hubMap: the big map was opened from its tab (from the minimap it is on its own); lastHub: the pause opens where it was left
   const hubTab = () => (cur === 'garage' && garageUI.view() === 'driver' ? 'welDriver' : HUB_OF[cur]);
   function syncHub(name) {
@@ -685,7 +675,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
       if (name === 'menu') {
         readyCrew(driver.spec());
       }
-      if (name === 'controls') renderControls();
+      if (name === 'options') renderControls();
       let want = lastFocus[name];
       if (!want || !want.isConnected || !want.offsetParent) want = focusables(name)[0];
       if (name === 'garage') want = garageUI.focusEl() || want;   // the garage focuses the current base (step 1) or tab (step 2)
@@ -910,7 +900,6 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
       case 'missions': return go('missions', { push: true });
       case 'back': if (cur === 'missions' && (closeAsk() || closeCat())) return; return goBack();
       case 'resume': return closePause();
-      case 'controls': return go('controls', { push: true });
       case 'quit': return quit();
       case 'radioNext': getRadio?.()?.next(); return;
       case 'radioStation': { const r = getRadio?.(); if (!r) return; r.unlock(); r.setStation(); return; }   // the next station; a radio not started yet starts on it
@@ -1082,8 +1071,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
   }
 
   // ---- controls: what the buttons do on this device. The list is made again each time the screen opens (a phone gets its pads, a computer its keys and the gamepad) ----
-  const ctlGrid = screens.controls.querySelector('.pd-ctlgrid');
-  let syncCtlRail = () => {};   // set where scrollRail is made, below
+  const ctlGrid = screens.options.querySelector('.pd-ctlgrid');
   function renderControls() {
     const i = lang === 'it' ? 0 : 1, touchUI = root.classList.contains('touch');
     const sect = k => `<div class="pd-ctlh">${esc(S[k][i])}</div>`;
@@ -1098,9 +1086,9 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
       [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink']];
     const hasPad = document.documentElement.classList.contains('pd-gp-seen') || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
     ctlGrid.innerHTML = (touchUI ? sect('ctlTouch') + tc.map(r => row(...r)).join('') + row([''], 'ctlWalk') : sect('ctlKb') + kb.map(r => row(...r)).join('')) + (hasPad ? sect('ctlPad') + pad.map(r => row(...r)).join('') : '');
-    ctlGrid.scrollTop = 0; syncCtlRail();
   }
-  addEventListener('pd-controls', () => { if (game.state === 'play' && !busy) { openPause(); go('controls', { push: true }); } });   // the ? key (src/main.js)
+  addEventListener('pd-controls', () => { if (game.state === 'play' && !busy) { openPause(); showControls(); } });   // the ? key (src/main.js)
+  function showControls() { showTab('options'); setOptTab('controls'); }
 
   // ---- collections: SUCA / 800A tags, food events, races, fares ----
   const colRows = screens.collections.querySelector('.pd-colrows'), fakeProg = params.has('fakeprogress');
@@ -1304,7 +1292,6 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     return sync;
   };
   scrollRail(screens.options);
-  syncCtlRail = scrollRail(screens.controls);
 
   // ---- missions: the journal. Ten categories, their goals (src/goals.js: progress and prizes), and for a goal that can be gone to, a button: Amunì starts one of its missions, Truova puts the lapa
   // by the nearest of its places, Garage opens the Garage. Going goes through startAt(), the path of the start map, so the lapa is placed on the nearest road and the world streams in under the transition.
@@ -1476,7 +1463,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
       if (s < bs) { bs = s; best = it; }
     }
     if (best) { best.focus({ preventScroll: true }); best.scrollIntoView?.({ block: 'nearest' }); }
-    else if (dir === 'up' || dir === 'down') (cur === 'controls' ? ctlGrid : cur === 'collections' ? colRows : null)?.scrollBy({ top: dir === 'up' ? -90 : 90 });   // lists to read, with little or nothing to focus
+    else if (dir === 'up' || dir === 'down') (cur === 'options' && optTab === 'controls' ? screens.options.querySelector('.pd-grid') : cur === 'collections' ? colRows : null)?.scrollBy({ top: dir === 'up' ? -90 : 90 });   // lists to read, with little or nothing to focus
   }
   function input(a) {
     if (busy) return;
@@ -1561,7 +1548,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     if (want === 'pause') setTimeout(openPause, 50);
     if (want === 'collections') setTimeout(() => { openPause(); showTab('missions'); go('collections', { push: true }); }, 50);
     if (want === 'missions') setTimeout(() => { openPause(); showTab('missions'); }, 50);
-    if (want === 'controls') setTimeout(() => { openPause(); showTab('options'); go('controls', { push: true }); }, 50);
+    if (want === 'controls') setTimeout(() => { openPause(); showControls(); }, 50);
   } else {
     syncState();
     go(['menu', 'options', 'credits', 'garage', 'start', 'missions', 'welcome'].includes(want) ? want : want === 'none' ? null : 'title');
