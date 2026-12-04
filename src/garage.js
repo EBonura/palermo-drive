@@ -121,7 +121,9 @@ export const PARTS = [
   { id: 'fly', name_it: 'Cielo', name_en: 'Sky', hint_it: 'Tieni F per salire', hint_en: 'Hold F to climb', opts: [O('ali', 'Ali', 'Wings', 600)] },
   // The on-foot slap (the owner, 4 December 2026): Buaffa is everyone's, then Timpulata (cars fly too), then Tempiesta i timpulate (hold the button). A power of the person, not of a vehicle:
   // never fitted to a base, only owned (cafuddaLevel below), and the two are bought in order.
-  { id: 'cafudda', name_it: 'Cafuḍḍa', name_en: 'Cafuḍḍa', power: true, hint_it: 'A piedi', hint_en: 'On foot', opts: [O('timpulata', 'Timpulata', 'Timpulata', 150), O('tempiesta', 'Tempiesta i timpulate', 'Tempiesta i timpulate', 400)] },
+  { id: 'cafudda', name_it: 'Cafuḍḍa', name_en: 'Cafuḍḍa', power: true, hint_it: 'A piedi', hint_en: 'On foot', stock_it: 'Uno schiaffo a chi hai davanti, e vola.', stock_en: 'Slaps whoever is in front of you. They fly.', opts: [
+    O('timpulata', 'Timpulata', 'Timpulata', 150, { desc_it: 'Lo stesso schiaffo, ma volano pure le macchine.', desc_en: 'The same slap, and cars fly too.' }),
+    O('tempiesta', 'Tempiesta i timpulate', 'Tempiesta i timpulate', 400, { desc_it: 'Tieni premuto: tante mani schiaffeggiano tutto quello che hai intorno.', desc_en: 'Hold the button: many hands slap everything around you.' })] },
 ];
 export const partById = id => PARTS.find(p => p.id === id);
 const fits = (x, v) => (!x.kinds || x.kinds.includes(v.kind)) && (!x.only || x.only.includes(v.id)) && !(x.not && x.not.includes(v.id));
