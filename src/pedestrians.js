@@ -1353,6 +1353,7 @@ export function createPedestrians(env) {
       }
     }
     return best;
+  }
   function strikeNearest(x, z, fx, fz, r = 1.65) {
     let best = -1, bd = r * r;
     for (let i = 0; i < N.n; i++) {
