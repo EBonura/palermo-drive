@@ -7,13 +7,12 @@
 // hundred triangles a boat, built the first time one is needed) with the cheap heave, pitch and roll the pedalò of src/job-pedalo.js has, and a flat foam V behind each (a second
 // instanced mesh, longer the faster it goes); the blue light on the mast is a glow of the light-bar beacons (createBeacons in src/police.js). No allocation per frame.
 import * as THREE from 'three';
+import { clamp, wrapPi } from './math.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SEA_Y } from './sea.js';
 import { SPEED_SCALE as SS } from './vehicles/vehicle.js';
 
 const hyp = (a, b) => Math.sqrt(a * a + b * b);   // Math.hypot boxes a number per call (docs/PERF.md)
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-const wrapPi = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
 const MAXB = 3;
 const VMAX = 23.5 * SS / 1.5;   // m/s: the lapa on its floats holds 25 at SPEED_SCALE 1.5 (src/job-pedalo.js), so a little under that

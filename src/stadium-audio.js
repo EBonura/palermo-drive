@@ -42,7 +42,7 @@ export function createStadiumAudio({ getRadio }) {
     // the two channels: the stadium in the world (volume and distance) and the car radio (the crowd through a small speaker, music volume)
     const bus = audioGain(ctx, 1), wLP = audioFilter(ctx, 'lowpass', 8000, 0.4), wG = audioGain(ctx, 0), comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.01; comp.release.value = 0.25;
-    const wOut = gain(WORLD_OUT); bus.connect(wLP); wLP.connect(wG); wG.connect(comp); comp.connect(wOut); wOut.connect(ctx.destination);
+    const wOut = audioGain(ctx, WORLD_OUT); bus.connect(wLP); wLP.connect(wG); wG.connect(comp); comp.connect(wOut); wOut.connect(ctx.destination);
     const rHP = audioFilter(ctx, 'highpass', 380, 0.7), rLP = audioFilter(ctx, 'lowpass', 3200, 0.7), rS = ctx.createWaveShaper(), rG = audioGain(ctx, 0), an = ctx.createAnalyser();
     const curve = new Float32Array(256); for (let i = 0; i < 256; i++) curve[i] = Math.tanh((i / 127.5 - 1) * 2.4);
     rS.curve = curve; bus.connect(rHP); rHP.connect(rLP); rLP.connect(rS); rS.connect(rG); rG.connect(ctx.destination);

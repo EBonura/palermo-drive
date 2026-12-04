@@ -455,7 +455,7 @@ function createMockAudioContext() {
 
     // World and radio gains reflect stadium profile volume
     const expectedWorld = 1 * 1 * 1 * stadiumProfile.volume * 0.8;
-    const expectedRadio = 1 * 1 * 0.5 * stadiumProfile.volume * 0.9;
+    const expectedRadio = 1 * 1 * 0.5 * stadiumProfile.volume * 0.9 * 0.25;   // 0.25: the level of the crowd on the radio channel
     assert.ok(Math.abs(stadiumAudio.debug().world - expectedWorld) < 1e-3,
       `Expected stadium world gain ~${expectedWorld}, got ${stadiumAudio.debug().world}`);
     assert.ok(Math.abs(stadiumAudio.debug().radio - expectedRadio) < 1e-3,

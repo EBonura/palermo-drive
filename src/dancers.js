@@ -22,6 +22,7 @@
 // Sound: an <audio> element through a gain and a stereo pan on a context of its own (like the pubs' songs, src/pubs.js): full within NEAR metres, nothing beyond FAR, scaled by the music volume
 // of the Options, paused while the game is paused or the tab is hidden; the car radio is turned down by the same amount (radio.duckFor).
 import * as THREE from 'three';
+import { clamp } from './math.js';
 import { musicUrl, musicCross } from './music-url.js';
 import { getRadio } from './radio.js';
 import { onAudioRecover } from './audio-recover.js';
@@ -41,7 +42,6 @@ const PATTERN = 'UWWWWOWH' + 'UWWOWWWH' + 'UWWWHHOO' + 'WWWWOOUU';             /
 const POSE_UP = 5, POSE_OUT = 6, POSE_HIGH = 7;                                  // the dancers' cells (POSE_UP, POSE_JUMP, POSE_SIDE of assets/peds/sprites.js: leap, arms out, arms raised)
 const SPECTATORS = [3, 17, 31, 101, 72, 8, 45], HEAR = 45;                       // the onlookers: entries of the cast (an old man in a cap, a woman, another, a man with a dog's lead, an old woman, a tourist, a vendor); the player is near within HEAR metres
 const CALLS = ['Evviva cu balla', 'Evviva cu sona', 'Evviva PAF', 'Evviva Palermo Anima Folk'], FOUNDER_CALL = 'Suca mi truvò!';
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const smooth = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
 const ease = u => 0.4 * u + 0.6 * smooth(u);   // a ring that has slowed at the ends of a phrase but is never quite standing
 const rand = (a, b) => a + Math.random() * (b - a);

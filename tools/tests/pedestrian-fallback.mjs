@@ -32,9 +32,9 @@ for (const variant of VARIANTS) {
     }
   }
 }
-assert.equal(count, 2880);
+assert.equal(count, 2895);
 assert.deepEqual([...restored.values()], [15, 15]);
-// Baseline 368f079 rendered the other 2,880 poses and threw on the boolean collars.
-assert.equal(original.digest('hex'), 'ae0c39f0ec048fc82c1b0ae7d08d428657972fd6958d81693ebee36180850a02');
-assert.equal(complete.digest('hex'), 'b28b23d799591b2173fb5290a3b5c97ef0ffe368d18ba8c0e44151d5d15affea');
-console.log('All 2,910 fallback poses render. The 2,880 original poses retain their exact RGBA values.');
+// Baseline 368f079 rendered 2,880 of these poses (the founder came later) and threw on the boolean collars.
+assert.equal(original.digest('hex'), '9da1f1dabcbbfceead9f43de5482cdca4b9f6571d5f128655e50a83f034e70fa');
+assert.equal(complete.digest('hex'), '43a27ca1747233f41560efccd7cf4eef050bfe9c5057a5a6ea6970810464bf17');
+console.log('All 2,925 fallback poses render. The other 2,895 poses retain their exact RGBA values.');

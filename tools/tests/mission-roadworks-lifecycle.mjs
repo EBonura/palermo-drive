@@ -9,7 +9,9 @@ registerHooks({
   },
 });
 
-globalThis.window = {};
+globalThis.window = { PALERMO_DATA: { bounds: [0, 0, 0, 0] } };
+globalThis.requestAnimationFrame = () => 0;
+globalThis.location = { search: "", protocol: "http:" };
 globalThis.document = {
   createElement() {
     const ctx = new Proxy({}, { get: (target, key) => target[key] ?? (() => {}) });
