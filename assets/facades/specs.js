@@ -13,13 +13,28 @@
 //   walls[i].canopy: { k: [first bay, last bay + 1] (may be fractional), dy?: m above the first floor line (negative: below), dp?: depth m }   a glazed entrance canopy as geometry
 //   src: photo source note (not used by the game)
 export default {
-  // University, Ingegneria (Viale delle Scienze): long white blocks with rows of wide windows, no balconies (Wikimedia Commons "Facoltà di Ingegneria Palermo.JPG", reference only).
-  'w44331834': { name: 'Ingegneria', style: 'pw', balc: 'none', ground: 'blind', corn: 0.15, col: '#dedcd4', grime: 0.15 },
-  'w44333866': { name: 'Ingegneria', style: 'pw', balc: 'none', ground: 'blind', corn: 0.15, col: '#dedcd4', grime: 0.15 },
-  'r15682152.0': { name: 'Ingegneria', style: 'pw', balc: 'none', ground: 'blind', corn: 0.15, col: '#dedcd4', grime: 0.15 },
-  'w44335413': { name: 'Ingegneria', style: 'pw', balc: 'none', ground: 'blind', corn: 0.15, col: '#dedcd4', grime: 0.15 },
-  'w44335414': { name: 'Ingegneria', style: 'pw', balc: 'none', ground: 'blind', corn: 0.15, col: '#dedcd4', grime: 0.15 },
-  'w44335419': { name: 'Ingegneria', style: 'pw', balc: 'none', ground: 'blind', corn: 0.15, col: '#dedcd4', grime: 0.15 },
+  // University campus, Viale delle Scienze: the fronts of src/uni-facades.js, from street-level photos (reference only). A `bl` at the top level of a spec dresses every wall of the building.
+  // Edifici 3, 5 and the mensa have no usable photo of their fronts and keep the district's look.
+  'w44331864': { name: 'Residenza universitaria', style: 'pw', balc: 'none', ground: 'blind', floors: 7, g0: 3.6, bay: 5.0, corn: 0.1, col: '#ebe8e0', grime: 0.15, bl: { ground: ['un_res_g'], up: ['un_res'] }, walls: { 3: { bl: { ground: ['un_res_end'], up: ['un_res_end'] } }, 6: { bl: { ground: ['un_res_end'], up: ['un_res_end'] } } } },
+  'w44331869': { name: 'Edificio 2', style: 'pw', balc: 'none', ground: 'blind', floors: 5, g0: 3.8, bay: 4.2, corn: 0.1, col: '#e6dcc4', grime: 0.15, bl: { ground: ['un_pan_g'], up: ['un_pan'] } },
+  'w44331824': { name: 'Agraria', style: 'pw', balc: 'none', ground: 'blind', floors: 3, g0: 4.2, bay: 4.6, corn: 0.3, col: '#e2d8c0', grime: 0.15, bl: { ground: ['un_agr_g'], up: ['un_agr'] } },
+  'w44331834': { name: 'Ingegneria, Edificio 6', style: 'pw', balc: 'none', ground: 'blind', floors: 5, g0: 4.0, bay: 3.6, corn: 0.1, col: '#e4e1d8', grime: 0.15, bl: { ground: ['un_grid_g'], up: ['un_grid'] } },
+  'w44333866': { name: 'Ingegneria, Edificio 7', style: 'pw', balc: 'none', ground: 'blind', floors: 4, g0: 4.4, bay: 5.0, corn: 0.1, col: '#e2e0d8', grime: 0.15, bl: { ground: ['un_rib_g'], up: ['un_rib'] } },
+  'r15682152.0': { name: 'Ingegneria, Edificio 8', style: 'pw', balc: 'none', ground: 'blind', floors: 2, g0: 4.4, bay: 5.0, corn: 0.1, col: '#e2e0d8', grime: 0.15, bl: { ground: ['un_rib_g'], up: ['un_rib'] } },
+  'w44335413': { name: 'Ingegneria, Edificio 10', style: 'pw', balc: 'none', ground: 'blind', floors: 4, g0: 4.6, bay: 4.6, corn: 0.3, col: '#d8b36a', grime: 0.25, bl: { ground: ['un_ing_g'], up: ['un_ing'] } },
+  'w44335419': { name: 'Ingegneria, Edificio 10', style: 'pw', balc: 'none', ground: 'blind', floors: 1, g0: 4.5, bay: 4.6, corn: 0.1, col: '#d8b36a', grime: 0.25, bl: { ground: ['un_ing_g'], up: ['un_ing'] } },
+  'w44335414': { name: 'Ingegneria, Edificio 9', style: 'pw', balc: 'none', ground: 'blind', floors: 5, g0: 4.2, bay: 4.6, corn: 0.3, col: '#d6b06a', grime: 0.25, bl: { ground: ['un_ing_g'], up: ['un_ing'] } },
+  'w44335418': { name: 'Aula magna di Ingegneria', style: 'pw', balc: 'none', ground: 'blind', floors: 3, g0: 3.2, bay: 6.0, corn: 0.4, col: '#dcb970', grime: 0.15, bl: { ground: ['un_hall_g'], up: ['un_hall'] } },
+  'w44335431': { name: 'Edificio 11', style: 'pw', balc: 'none', ground: 'blind', floors: 2, g0: 4.5, bay: 4.2, corn: 0.1, col: '#e0c898', grime: 0.15, bl: { ground: ['un_frame_g'], up: ['un_frame'] } },
+  'w44335467': { name: 'Lettere', style: 'pw', balc: 'none', ground: 'blind', floors: 3, g0: 4.6, bay: 4.4, corn: 0.1, col: '#e0d2b2', grime: 0.15, bl: { ground: ['un_let_g'], up: ['un_let'] } },
+  'r324440.0': { name: 'Scienze economiche', style: 'pw', balc: 'none', ground: 'blind', floors: 4, g0: 3.8, bay: 4.6, corn: 0.1, col: '#e4d6b4', grime: 0.15, bl: { ground: ['un_eco_g'], up: ['un_eco'] }, walls: { 21: { bays: 6, bl: { ground: ['un_eco_g'], up: ['un_eco_fin'] } } } },
+  'w34356852': { name: 'Architettura', style: 'pw', balc: 'none', ground: 'blind', floors: 5, g0: 4.4, bay: 5.2, corn: 0.1, col: '#eeede8', grime: 0.1, bl: { ground: ['un_arch_g'], up: ['un_arch'] } },
+  'x70855': { name: 'Architettura, the glass block', style: 'pw', balc: 'none', ground: 'blind', floors: 6, g0: 3.8, bay: 4.0, corn: 0.1, col: '#d0d4d6', grime: 0.05, bl: { ground: ['un_curt'], up: ['un_curt'] } },
+  'w34356894': { name: 'Edificio 15', style: 'pw', balc: 'none', ground: 'blind', floors: 9, g0: 3.8, bay: 4.0, corn: 0.1, col: '#dccaa4', grime: 0.15, bl: { ground: ['un_frame_g'], up: ['un_slit'] }, walls: { 1: { bl: { ground: ['un_frame_g'], up: ['un_towr'] } }, 2: { bl: { ground: ['un_frame_g'], up: ['un_towr'] } } } },
+  'r324780.0': { name: 'Edificio 16', style: 'pw', balc: 'none', ground: 'blind', floors: 2, g0: 3.0, bay: 4.2, corn: 0, col: '#bbb6a8', grime: 0.3, bl: { ground: ['un_bet'], up: ['un_bet', 'un_bet_s', 'un_bet', 'un_bet', 'un_bet_w', 'un_bet'] } },
+  'r324777.0': { name: 'Edificio 17', style: 'pw', balc: 'none', ground: 'blind', floors: 2, g0: 4.2, bay: 4.4, corn: 0, col: '#a8977c', grime: 0.3, bl: { ground: ['un_bet'], up: ['un_bet', 'un_bet', 'un_bet_w', 'un_bet', 'un_bet_s', 'un_bet'] } },
+  'r324778.0': { name: 'Edificio 18', style: 'pw', balc: 'none', ground: 'blind', floors: 2, g0: 4.0, bay: 4.4, corn: 0, col: '#a8977c', grime: 0.3, bl: { ground: ['un_bet'], up: ['un_bet', 'un_bet_s', 'un_bet', 'un_bet', 'un_bet_w', 'un_bet'] } },
+  'w34356856': { name: 'Polididattico', style: 'pw', balc: 'none', ground: 'blind', floors: 3, g0: 5.0, bay: 4.8, corn: 0.1, col: '#e6e0d6', grime: 0.15, bl: { ground: ['un_pol_g'], up: ['un_pol'], top: ['un_pol_t'] } },
   // Piazza Marina: bare golden tufa, three storeys of pointed/round-arched windows, banded ground floor, crenellated cornice.
   'r4779985.0': { name: 'Palazzo Galletti', style: 'bar', floors: 3, g0: 4.8, win: 'arch', balc: 'none', ground: 'rustic', corn: 0.5, stone: true, col: '#b5a070', grime: 0.35,
     src: 'https://commons.wikimedia.org/wiki/File:Palazzo_Galletti_-_Piazza_Marina_-_Palermo_-_Italy_2015.JPG' },
