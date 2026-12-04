@@ -92,9 +92,9 @@ export default function setup(X) {
     e.phase = 'done'; e.t = 0; e.ok = ok; e.hold = ok ? CARD_T : FAIL_T; X.setPhase('done'); X.destBeacon.show(false); X.aim(0, 0, false);
     if (ok) {
       X.addFare(e.pay);
-      hud.result(`<h3>${T('Cunsignata, un s’arruspigghiò nuddu', 'Delivered, nobody woke up')}</h3>
+      hud.result(`<h3>${T('Cunsignata, un s’arruspigghiò nuḍḍu', 'Delivered, nobody woke up')}</h3>
         <div class="row"><span>${esc(e.area || '')}</span><span></span></div>
-        <div class="row tot"><span>${T('Picciuli', 'Pay')}</span><span>${esc(eur(e.pay))}</span></div>`, CARD_T);
+        <div class="row tot"><span>${T('Pìcciuli', 'Pay')}</span><span>${esc(eur(e.pay))}</span></div>`, CARD_T);
       hud.burst();
     } else if (why === 'noise') hud.result(`<h3>${T('U quaittiari s’arruspigghiò!', 'The quarter woke up!')}</h3>
         <div class="row"><span>${T('Truappu scrusciu. Scappa!', 'Too much noise. Run!')}</span><span></span></div>`, FAIL_T);

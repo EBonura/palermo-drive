@@ -69,7 +69,7 @@ export default function setup(X) {
     e.done = ok ? DONE_T : 3.4; e.ok = ok; X.setPhase('done'); X.destBeacon.show(false); X.guide.off(); X.aim(0, 0, false);
     if (ok) {
       X.addFare(e.job.pay);
-      hud.result(`<h3>${T(...e.job.win)}</h3><div class="row tot"><span>${T('Picciuli', 'Pay')}</span><span>${eur(e.job.pay)}</span></div>`, DONE_T);
+      hud.result(`<h3>${T(...e.job.win)}</h3><div class="row tot"><span>${T('Pìcciuli', 'Pay')}</span><span>${eur(e.job.pay)}</span></div>`, DONE_T);
       hud.burst();
     } else hud.result(`<h3>${T('Truappu taiddu', 'Too late')}</h3>`, 3.4);
   };

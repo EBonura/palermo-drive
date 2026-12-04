@@ -28,7 +28,7 @@ export const INSULTS = [
   "Ma u ciaivviaḍḍu l’hai pi spàittiri ’aricchi?",
   'Minchia ra niagghia',
   'Minchia ra cosa inùtili',
-  'Minchia sì na ccuasa ppi ghiccari',
+  'Minchia sì na ccuasa ppì ghiccari',
   "To matri sbatti l’uava chì minni",
   "T’annagghiù ti rugnu na timpulata ti fazzu a bbìriri u papa vistutu i comunioni",
   "A vo’ vìriri Paliaimmu illuminata?",

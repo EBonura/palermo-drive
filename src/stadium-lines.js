@@ -8,7 +8,7 @@ export const FANS = {
     ['Ma cu è chistu cû lapa?!', 'Who is this guy with the lapa?!'],
     ['Chi ci fa nta mienzu ô campu?!', 'What is he doing in the middle of the pitch?!'],
     ['Minchia, trasìu ô campu cû lapa!', 'Damn, he drove onto the pitch!'],
-    ['Chiamati a pulizia!', 'Call the police!'],
+    ['Chiamati a pulizzìa!', 'Call the police!'],
     ['Scinni râ ieibba, cuinnutu!', 'Get off the grass, you fool!'],
     ['L’aibitru! Unni è l’aibitru?!', 'The referee! Where is the referee?!'],
     ['Cu fu ca lu fici tràsiri?!', 'Who let him in?!'],

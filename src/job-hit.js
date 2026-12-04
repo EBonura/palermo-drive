@@ -57,7 +57,7 @@ export default function setup(X) {
       X.addFare(e.pay);
       hud.result(`<h3>${T('Fattu!', 'Done!')}</h3>
         <div class="row"><span>${T('Cristiani nterra', 'People down')}</span><span>${e.n}</span></div>
-        <div class="row tot"><span>${T('Picciuli', 'Pay')}</span><span>${esc(eur(e.pay))}</span></div>`, CARD_T);
+        <div class="row tot"><span>${T('Pìcciuli', 'Pay')}</span><span>${esc(eur(e.pay))}</span></div>`, CARD_T);
       hud.burst();
     } else hud.result(`<h3>${T('Truappu lientu', 'Too slow')}</h3>
         <div class="row"><span>${T('Cristiani nterra', 'People down')}</span><span>${e.got} / ${e.n}</span></div>

@@ -44,7 +44,7 @@ export const PUBS = [
     music: 'terrorage', musicInfo: { label: 'KRUST', title: 'DIY Violence', artist: 'Terrorage' },
     errand: {
       item: 'moretti', n: 8, window: [18, 6], who: 'Vincenzo', pay: 2.5, bonus: 12,
-      call: [['Ao! M’arrubbaru i casci ri Moretti! Ajùtami!', 'Hey! Someone stole my Moretti crates! Help me!'], ['Fermati! Ci vo a birra, a serata è longa!', 'Stop! We need beer, the night is long!'], ['Lapista! I casci ri Moretti sunnu scumparsi!', 'Driver! The Moretti crates are gone!']],
+      call: [['Ao! M’arrubbaru i casci ri Moretti! Ajùtami!', 'Hey! Someone stole my Moretti crates! Help me!'], ['Fèrmati! Ci vo a birra, a serata è longa!', 'Stop! We need beer, the night is long!'], ['Lapista! I casci ri Moretti sunnu scumparsi!', 'Driver! The Moretti crates are gone!']],
       start: ['Attruova i casci ri Moretti!', 'Find the Moretti crates!'],
       thanks: [['Sì nu mitu! Stasira a birra è gratis, pi tia!', 'You are a legend! Tonight the beer is on the house, for you!'], ['\\m/ Acchiana a vìviri, picciotto!', '\\m/ Come in and drink, kid!']],
       none: [['Nianti?! Sienza Moretti u metal è sulu rumuri.', 'Nothing?! Without Moretti metal is just noise.']],
