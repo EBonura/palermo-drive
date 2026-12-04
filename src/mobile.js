@@ -167,6 +167,23 @@ export function setupMobile({ keys, camState, renderer, camera }) {
     addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && /^(Equal|Minus|Digit0|NumpadAdd|NumpadSubtract|Numpad0)$/.test(e.code)) e.preventDefault(); });
   })();
 
+  // A button pressed with a second finger, the first still on the gas or the wheel: the browser sends that finger its pointer events but never a click, so one is made here for
+  // any button on the page (the call card, get out, the arrival card, the menu...). Only a tap: down and up on the same button, nearly still, short. Should a browser send its own
+  // click as well, the second one is dropped.
+  function secondFingerClicks() {
+    const taps = new Map();
+    let made = null, madeAt = 0;
+    const buttonOf = n => n && n.closest && n.closest('button');
+    addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || e.isPrimary) return; const b = buttonOf(e.target); if (b) taps.set(e.pointerId, { b, x: e.clientX, y: e.clientY, t: performance.now() }); }, true);
+    addEventListener('pointercancel', e => taps.delete(e.pointerId), true);
+    addEventListener('pointerup', e => {
+      const d = taps.get(e.pointerId); if (!d) return; taps.delete(e.pointerId);
+      if (performance.now() - d.t > 700 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 20 || buttonOf(document.elementFromPoint(e.clientX, e.clientY)) !== d.b || d.b.disabled) return;
+      setTimeout(() => { made = d.b; madeAt = performance.now(); d.b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, detail: 1 })); }, 0);   // (after the button's own pointerup)
+    }, true);
+    addEventListener('click', e => { if (e.isTrusted && made && buttonOf(e.target) === made && performance.now() - madeAt < 700) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  }
+
   function enable() {
     if (enabled) return;
     enabled = true;
@@ -174,6 +191,7 @@ export function setupMobile({ keys, camState, renderer, camera }) {
     document.body.append(ui, rotate);
     rotate.hidden = false;
     lockPage();
+    secondFingerClicks();
     addEventListener('pointerdown', onDown, { capture: true, passive: false });
     addEventListener('pointermove', onMove, { passive: false });
     addEventListener('pointerup', onUp);
