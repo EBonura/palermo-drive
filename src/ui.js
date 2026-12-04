@@ -117,7 +117,6 @@ const S = {
   credAssets: ['Modelli e suoni', 'Models and sound'],
   credFonts: ['Caratteri', 'Fonts'],
   credWith: ['Con il contributo di', 'With contributions by'],
-  credMarco: ['A piedi e furti d’auto, nuove famiglie di auto, segnaletica stradale, abitacoli, luci e portiere', 'On foot and car stealing, new car families, road signs, cockpits, lights and doors'],   // DRAFT for the owner: what of Marco's work went into the big update of Dec 2026
   credPale: ['Grazie a {h} per l’idea di PaleMMO', 'Thanks to {h} for the PaleMMO idea'],   // the splash over the logo (PaleMMO!) is his line, from a comment of 3 Dec
   credThanks: ['Grazie per aver guidato', 'Thanks for driving'],
   credStreet: ['Palermo, centro storico (clacson incluso)', 'Palermo\'s historic centre (horn included)'],
@@ -1320,8 +1319,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     rollIn.innerHTML = `
       <div class="pd-logo">${logoSVG('c')}</div>
       <h3>${T('credCreated')}</h3><div class="pd-big">Emanuele Bonura</div><p class="pd-motto">${esc(MOTTO)}</p>
-      <p class="pd-motto">${T('credPale').replace('{h}', '<a href="https://www.instagram.com/giulioaterno/" target="_blank" rel="noopener noreferrer">Giulio “Giù nel Dungeon” Aterno</a>')}</p>
-      <h3>${T('credWith')}</h3><div class="pd-big">Marco Costanza</div><p class="pd-motto">${T('credMarco')}</p>
+      <h3>${T('credWith')}</h3><div class="pd-big">Marco Costanza</div>
       <h3>${T('credData')}</h3>
       <p><b>Map data © OpenStreetMap contributors</b>ODbL · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">openstreetmap.org/copyright</a></p>
       <p><b>Lidar DTM/DSM</b>© Ministero dell'Ambiente e della Sicurezza Energetica, Geoportale Nazionale (CC BY 4.0)</p>
@@ -1331,6 +1329,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
       <div class="pd-assets">${assetsHTML}</div>
       <h3>${T('credFonts')}</h3>
       <p><b>Mr Dafoe, Racing Sans One, Barlow, Barlow Condensed</b>SIL Open Font License 1.1 · Google Fonts</p>
+      <p>${T('credPale').replace('{h}', '<a href="https://www.instagram.com/giulioaterno/" target="_blank" rel="noopener noreferrer">Giulio “Giù nel Dungeon” Aterno</a>')}</p>
       <div class="pd-end">${esc(S.credThanks[i])}</div>
       <p style="margin-top:calc(var(--vh, 1vh) * 2);opacity:.7"><small>${esc(S.credStreet[i])}</small></p>`;
   }
