@@ -228,6 +228,8 @@ export function createTraffic(env) {
   const MODELS = buildModels(), MAT = makeMaterial();
 Object.assign(MODELS, buildPoliceModels());
   for (const { id } of FAMILIES) MODELS[id] = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true });
+  const FULL = {};   // the stolen one is built whole (cabin, spokes, discs) the first time it is taken: the player sits in it
+  for (const { id } of FAMILIES) { let g = null; FULL[id] = () => g || (g = buildParametricTrafficGeometry(id, { lodLevel: 0 })); }
   const CAP = MAXV + 16, MESH = {};
   for (const name of Object.keys(MODELS)) {
     const m = new THREE.InstancedMesh(MODELS[name], MAT, CAP);
@@ -1547,7 +1549,7 @@ Object.assign(MODELS, buildPoliceModels());
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
       const deckY = v.route[0]?.br ? topY(v.x, v.z) : NaN;
       const y = Number.isFinite(deckY) ? deckY : groundY(v.x, v.z);
-      const stolen = { model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: MODELS[model], material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
+      const stolen = { model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: FULL[model] ? FULL[model]() : MODELS[model], material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
       removeAt(i);
       return stolen;
     },
