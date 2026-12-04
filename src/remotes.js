@@ -122,17 +122,62 @@ export function createRemotes(env) {
   }
   // liv indexes the livery list of `type` (a vehicle id); without a type it is the old relay call: the local vehicle's list, drawn as a lapa.
   // Both come from the network, so an unknown vehicle is a lapa and an unknown livery is the first one of its vehicle.
+  // On foot or in a stolen street vehicle (src/online/street-codes.js): a model with the few fields the rest of this file reads from a vehicle's
+  const fakeModel = (root, meshes, pose, dispose) => ({ root, tilt: root, A: {}, tpl: { spec: { tiltPivot: [0, 0, 0] } }, wheels: [], meshes, pose, dispose });
+  function streetModel(model, hex) {   // the traffic's own geometry and material for that model (src/traffic.js streetLook), in the colour the sender's one had
+    const look = env.traffic?.streetLook?.(model); if (!look) return null;
+    const root = new THREE.Group(), m4 = new THREE.Matrix4(), owned = [], parts = [];
+    const body = new THREE.InstancedMesh(look.geometry, look.material, 1); body.setMatrixAt(0, m4); body.setColorAt(0, new THREE.Color(hex)); body.frustumCulled = false; body.castShadow = true; root.add(body); parts.push(body);
+    for (const part of look.extras) {
+      let g = part.geometry;
+      if (part.row !== undefined) { g = g.clone(); g.setAttribute('row', new THREE.InstancedBufferAttribute(new Float32Array([part.row]), 1)); owned.push(g); }
+      const x = new THREE.InstancedMesh(g, part.material, 1); x.setMatrixAt(0, m4); x.frustumCulled = false; root.add(x); parts.push(x);
+    }
+    return fakeModel(root, [body], () => {}, () => { for (const x of parts) x.dispose(); for (const g of owned) g.dispose(); });
+  }
+  // a person: the on-foot sprite sheet of src/driver.js (idle front, side, back, then four walking steps of each), a look made up from the player's name so it stays the same
+  let composer = null;
+  const seeded = str => { let h = 2166136261; for (const c of String(str)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; };
+  function personModel(name) {
+    const FRAME = 64, CELLS = 15, canvas = Object.assign(document.createElement('canvas'), { width: FRAME * CELLS, height: FRAME });
+    const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+    const geo = new THREE.PlaneGeometry(1.65, 1.65).translate(0, 0.825, 0), uv = geo.attributes.uv;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
+    const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 3;
+    const root = new THREE.Group(); root.add(mesh);
+    let gone = false, walk = 0, lastT = 0, cell = -1, flip = null;
+    (async () => {
+      composer = composer || await import('./driver-compose.js'); await composer.loadManifest();
+      const out = await composer.compose(composer.randomSpec(seeded(name)), { includeWalk: true }); if (gone) return;
+      const g = canvas.getContext('2d'), put = (f, c) => { if (f) g.putImageData(new ImageData(new Uint8ClampedArray(f), FRAME, FRAME), c * FRAME, 0); };
+      ['front', 'left', 'back'].forEach((d, i) => { put(out.idle && out.idle[d], i); for (let ph = 0; ph < 4; ph++) put(out.walk && out.walk[ph] && out.walk[ph][d], 3 + ph * 3 + i); });
+      tex.needsUpdate = true;
+    })().catch(e => console.warn('[online] walker sprite', e));
+    const pose = ({ speed, t }) => {
+      const dt = lastT ? Math.min(0.1, Math.max(0, t - lastT)) : 0; lastT = t;
+      const moving = speed > 0.12; walk += dt * (moving ? Math.min(1.5, speed / 1.45) : 0);
+      const th = root.rotation.y, a = Math.atan2(camera.position.x - root.position.x, camera.position.z - root.position.z), rel = Math.atan2(Math.sin(a - th), Math.cos(a - th));
+      mesh.rotation.y = a - th;   // the picture faces the camera; which side of the person it shows follows the way they face
+      let dir = 1, fl = false; if (Math.abs(rel) < Math.PI / 4) dir = 0; else if (Math.abs(rel) > Math.PI * 3 / 4) dir = 2; else fl = rel > 0;
+      const c = moving ? 3 + (Math.floor(walk * 4) % 4) * 3 + dir : dir;
+      if (c !== cell || fl !== flip) { const u0 = c / CELLS, u1 = (c + 1) / CELLS, l = fl ? u1 : u0, rr = fl ? u0 : u1; uv.setXY(0, l, 1); uv.setXY(1, rr, 1); uv.setXY(2, l, 0); uv.setXY(3, rr, 0); uv.needsUpdate = true; cell = c; flip = fl; }
+    };
+    return fakeModel(root, [mesh], pose, () => { gone = true; geo.dispose(); mat.dispose(); tex.dispose(); });
+  }
+
   function setInfo(r, name, liv, type, parts) {
     r.info = [name, liv, type, parts];
     if (r.far) { r.name = name; r.marker.name = name; return; }   // a player far away is a dot with a name on the maps, not a car: nothing is built until setFar(r, false)
-    const vt = type && ALL_LIVERIES[type] && type !== 'sulky' ? type : 'calessino', list = type ? ALL_LIVERIES[vt] : vehicle.LIVERIES;
-    const lid = (list && list[liv] && list[liv].id) || ALL_LIVERIES[vt][0].id;
+    const special = type === 'foot' || (typeof type === 'string' && type.startsWith('street:'));
+    const vt = special ? type : type && ALL_LIVERIES[type] && type !== 'sulky' ? type : 'calessino', list = special ? null : type ? ALL_LIVERIES[vt] : vehicle.LIVERIES;
+    const lid = special ? '' : (list && list[liv] && list[liv].id) || ALL_LIVERIES[vt][0].id;
     const pk = parts ? Object.keys(parts).sort().map(k => k + parts[k]).join() : '';   // parts from the network were cleaned for this vehicle by the caller (garage.partsFromCodes)
     if (r.livery !== liv || r.type !== vt || r.pk !== pk || !r.model) {
       const old = r.model;
       if (old) { old.root.remove(...old.root.children.filter(c => c === r.tag || (r.bubble && c === r.bubble.sprite))); old.dispose(); r.fadeMats = null; }
       r.livery = liv; r.type = vt; r.pk = pk;
-      r.model = vehicle.buildVehicleModel ? vehicle.buildVehicleModel({ type: vt, livery: lid, parts: parts || {} }) : vehicle.buildLapa(lid);
+      const own = () => vehicle.buildVehicleModel ? vehicle.buildVehicleModel({ type: special ? 'calessino' : vt, livery: special ? ALL_LIVERIES.calessino[0].id : lid, parts: special ? {} : parts || {} }) : vehicle.buildLapa(lid);
+      r.model = vt === 'foot' ? personModel(name) : special ? streetModel(vt.slice(7), liv) || own() : own();   // a street model this game does not have: the lapa, as for any unknown vehicle
       if (r.model) {
         r.model.root.visible = r.shown; scene.add(r.model.root);   // a rebuilt model of a car that is already on the street stays on it
         const A = r.model.A, tp = r.model.tpl.spec.tiltPivot, ex = A.exh ? (A.kind === 'bike' ? A.exh.slice(0, 1) : A.exh) : [];

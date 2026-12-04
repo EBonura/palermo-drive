@@ -1565,6 +1565,16 @@ Object.assign(MODELS, buildPoliceModels());
     prepareNear(x, z) {   // the player is on foot at (x, z): have the whole model ready for the families close by
       for (const v of vs) { const id = v.ty.model; if (FULL[id] && !whole[id] && Math.abs(v.x - x) < 25 && Math.abs(v.z - z) < 25) prebake(id, g => { whole[id] ||= g; }); }
     },
+    // what another player's stolen street vehicle looks like (src/remotes.js): the same geometry and material as the one taken, nothing removed from the street
+    streetLook(model) {
+      if (!MODELS[model]) return null;
+      const extras = [];
+      if (model === 'bus' && SIGN) extras.push({ geometry: SIGN.geometry, material: SIGN.material, row: 0 });
+      if (model === 'teamBus' && SIGN_T) extras.push({ geometry: SIGN_T.geometry, material: SIGN_T.material, row: TEAM_ROW });
+      if (model === 'apePol') extras.push({ geometry: DECAL.geometry, material: DECAL.material });
+      if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
+      return { model, geometry: MODELS[model], material: MAT, extras };
+    },
     takeVehicle(v) {
       const i = vs.indexOf(v); if (i < 0 || v.dead || v.fly || !MODELS[v.ty.model]) return null;
       const model = v.ty.model, extras = [];
