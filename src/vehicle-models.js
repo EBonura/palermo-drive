@@ -337,6 +337,7 @@ function buildTascia(K, M, P, A) {
     banner: { y: 1.1, z: 0.36, w: 1.16, h: 0.22 },
     exh: [[0.5, 0.22, -1.97], [-0.5, 0.22, -1.97]], tails: [[-0.52, 0.72, -1.8], [0.52, 0.72, -1.8]], sub: { x: 0, y: 0.95, z: -1.1, w: 0.9, h: 0.3, d: 0.4, inCabin: true },
     seats: [{ x: -0.3, z: -0.5, y: 0.7 }, { x: 0.3, z: -0.5, y: 0.7 }], barK: 0, steerMax: 0.5, tipMax: 0, track: 0.78, rearTrack: 0.78, wheelR: 0.29, len: 3.6,
+    cockpitEye: { x: 0.30, y: 1.20, z: -0.40 },
     chrome(C, m) { C.add(m, box(0.8, 0.04, 0.05), 0, 0.46, 1.8); C.add(m, box(1.0, 0.03, 0.04), 0, 0.5, -1.81); for (const sx of [-1, 1]) { C.add(m, box(0.04, 0.03, 1.7), sx * 0.82, 0.34, 0); C.add(m, box(0.1, 0.08, 0.14), sx * 0.77, 0.9, 0.52, 0, 0.3 * sx); } C.add(m, box(0.5, 0.04, 0.04), 0, 0.57, 1.8); },
   });
 }

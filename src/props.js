@@ -3,6 +3,7 @@
 // Owned by the props work. Everything is vertex-coloured low-poly in shared InstancedMeshes,
 // bucketed into 250 m cells so frustum culling still works.
 import * as THREE from 'three';
+import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from './foot-collisions.js';
 import { groundY, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas } from './core.js';
 import { paintAtlas, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS, DW as POSTER_DW, DH as POSTER_DH } from './adverts.js';   // the thirteen adverts on the billboards
 import { NIGHT } from './daynight.js';   // (read only: its shared night uniform lights the billboards)
@@ -19,6 +20,13 @@ import { placed as rampZones } from './ramp-spots.js';   // the road works aroun
 import { signalSites, legPoint, signalMaterial, createSignalLamps, STOP_BACK, clock as signalClock, light as signalLight } from './signals.js';   // the traffic signals: where they stand, which road each head faces, the lamp it shows
 import { sfx } from './sfx.js';   // what a thing sounds like when the lapa knocks it over
 import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';   // the fast roads (the Viale's carriageways, and its lanes where nothing is built beside them): no parked cars, bins or crossings
+import { crossingHasPaint, paintZebraCrossing, zebraLengthForRoad } from './signage/markings.js';
+import { parkingBayFits, parkingBays, parkingLotBays } from './signage/parking.js';
+import { reservedCorridors, carIntersectsReservedCorridors } from './signage/reserved-lanes.js';
+
+const signageParams = new URLSearchParams(location.search);
+const SIGNAGE_BAYS = signageParams.get('signageBays') !== 'off';
+const SIGNAGE_VERTICAL = signageParams.get('signageVertical') !== 'off';
 const BRONZES = [[-568.7, -974.6], [-560.7, -960.7], [-552.2, -943.8]];
 // monuments modelled in src/lmc-monuments.js (Vittorio Emanuele II, the Caduti, Garibaldi, the Immacolata, the two Capaci stelae) and OSM nodes that are not obelisks: the mural at the Cala,
 // beside the north-east bound stele at Capaci a plaque and a mural, the two artworks in the south pond of the Giardino Inglese (its bronze children are in src/lmc-g.js), the two statues in the
@@ -225,6 +233,28 @@ ape('ape', false); ape('apetaxi', true);
   mb.box(-0.06, 8.72, -1.0, 0.06, 8.84, 1.0, arm, 0.9, 1);
   for (const z of [-0.8, 0, 0.8]) mb.box(-0.04, 8.84, z - 0.04, 0.04, 8.97, z + 0.04, ins, 1, 1, false);
   def('utility_pole', mb, { tint: true });
+}
+
+// A parking ticket meter, front +z. One shared vertex-coloured geometry for all mapped meters.
+{
+  const mb = new MB(), steel = C('#727d82'), blue = C('#28678f');
+  const dark = C('#20282b'), white = C('#e5e5d7');
+  mb.box(-0.20, 0, -0.16, 0.20, 0.055, 0.16, dark, 0.8, 1, false);
+  mb.box(-0.14, 0.055, -0.13, 0.14, 0.82, 0.13, steel, 0.75, 1, false);
+  mb.box(-0.21, 0.82, -0.18, 0.21, 1.44, 0.18, blue, 0.78, 1, false);
+  mb.frust(1.44, [-0.21, -0.18, 0.21, 0.18], 1.50, [-0.17, -0.14, 0.17, 0.14], steel, 0.9, 1, false);
+  const face = (left, bottom, right, top, color, z = 0.183) =>
+    mb.face(color, [[left, bottom, z], [right, bottom, z], [right, top, z], [left, top, z]]);
+  face(-0.17, 0.88, 0.17, 1.20, steel);
+  face(-0.132, 1.075, 0.132, 1.165, dark, 0.185);
+  face(-0.106, 1.099, 0.106, 1.143, C('#7f9f92'), 0.187);
+  face(-0.115, 0.932, 0.115, 0.977, dark, 0.185);
+  face(-0.09, 0.928, 0.09, 0.940, white, 0.187);
+  face(-0.073, 1.235, -0.037, 1.409, white);
+  face(-0.037, 1.371, 0.075, 1.409, white);
+  face(0.039, 1.329, 0.075, 1.371, white);
+  face(-0.037, 1.293, 0.075, 1.329, white);
+  def('meter', mb);
 }
 
 // Bollards, benches, hydrants, phone, post box, cabinet, signals, bus stop
@@ -734,6 +764,7 @@ const SPECS = {
   shelter: { kind: 'solid', c: [[-1.0, 0, 0.6], [0, 0, 0.6], [1.0, 0, 0.6]] },   // glazed bus shelter: heavy
   shrub: { kind: 'soft', c: [[0, 0, 0.6]], thr: 2.5, H: 1.2, crown: 0.9 },       // a bush: the lapa goes through it, slowed, in a puff of leaves
   hydrant: { kind: 'solid', c: [[0, 0, 0.18]] },
+  meter: { kind: 'solid', c: [[0, 0, 0.28]] },
   phone: { kind: 'solid', c: [[0, 0, 0.5]] },
   cabinet: { kind: 'solid', c: [[-0.3, 0, 0.3], [0.3, 0, 0.3]] },
   postbox: { kind: 'solid', c: [[0, 0, 0.28]] },
@@ -955,6 +986,15 @@ function makePhysics(env) {
       for (let q = 0; q < lst.length; q++) { const c = lst[q]; if (c.st === 0 && c.sp.kind === 'park' && !c.dead) out.push(c); }
     }
     return out.length;
+  };
+  parked.take = c => {
+    if (!c || c.dead || c.st !== 0 || c.sp?.kind !== 'park' || !c.im) return false;
+    const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), rotation = new THREE.Quaternion(), scale = new THREE.Vector3(), color = new THREE.Color(0xffffff);
+    c.im.getMatrixAt(c.i, matrix); matrix.decompose(position, rotation, scale); c.im.getColorAt(c.i, color);
+    const stolen = { model: c.model, x: c.x, y: c.y0, z: c.z, rot: c.rot, geometry: c.im.geometry, material: c.im.material, color, scale: [scale.x, scale.y, scale.z], length: c.sp.L * Math.abs(scale.z), width: c.sp.W * Math.abs(scale.x) };
+    PARKED_TAKEN.add(c.slot);
+    c.st = 'gone'; c.dead = true; gDel(c); poseInstance(c);
+    return stolen;
   };
   parked.bump = (c, nx, nz, pen, rel, vx, vz, mv, quiet) => {
     if (c.st !== 0 || c.dead) return 0;
@@ -1301,7 +1341,63 @@ function makePhysics(env) {
     }
     return false;
   }
-  return { collidePlayer, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin };
+  // Reuses the prop collision grid and simplified circles; parked vehicles use
+  // their full footprint so the gaps between their vehicle collision circles
+  // cannot be walked through. `query` tests exit points without moving them.
+  function collideFoot(p, radius = FOOT_RADIUS, query = false, ignore = null) {
+    let hit = false;
+    const i0 = Math.floor((p.x - 4) / 8), i1 = Math.floor((p.x + 4) / 8), j0 = Math.floor((p.z - 4) / 8), j1 = Math.floor((p.z + 4) / 8);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const list = grid.get(cellIJ(i, j)); if (!list) continue;
+      for (const c of list) {
+        if (!c || c === ignore || !c.sp || !c.circ || c.dead || c.st === 'gone' || c.st === 'down' || c.st === 'fly' || c.st === 'pfly' || c.st === 'fall') continue;
+        // y0 is the ground position used by baseMatrix and updated when a
+        // parked vehicle is moved; a settled airborne prop instead uses py.
+        // Only apply the floor filter when the caller provides a known height.
+        const propY = c.st === 'rest' && Number.isFinite(c.py) ? c.py : c.y0;
+        if (Number.isFinite(p.footY) && Number.isFinite(propY) && Math.abs(p.footY - propY) > 2.6) continue;
+        const kind = c.sp.kind;
+        if (kind === 'soft' || kind === 'bags' || kind === 'board' || kind === 'bits') continue;
+        if (kind === 'park' && c.st === 0 && c.sp.L && c.sp.W) {
+          if (footBox(p, c.x, c.z, c.rot, c.sp.L * c.s, c.sp.W * c.s, radius, query)) { hit = true; if (query) return true; }
+          continue;
+        }
+        const cr = Math.cos(c.rot), sr = Math.sin(c.rot);
+        for (const [ox, oz, r0] of c.circ) {
+          const scale = c.st === 'rest' ? 0 : 1, wx = c.x + (ox * cr + oz * sr) * scale, wz = c.z + (-ox * sr + oz * cr) * scale;
+          const dx = p.x - wx, dz = p.z - wz, d = Math.hypot(dx, dz), r = radius + r0 * (SCALE_R.has(c.model) ? c.s : 1);
+          if (d < r) {
+            hit = true; if (query) return true;
+            const push = Math.min(r - d, FOOT_MAX_PUSH);
+            if (d > 1e-6) { p.x += dx / d * push; p.z += dz / d * push; }
+            else p.x += push;
+          }
+        }
+      }
+    }
+    return hit;
+  }
+  // Debug only: the callback receives the same simplified colliders as the
+  // pedestrian solver. No objects are collected or allocated during gameplay.
+  function debugFootNear(x, z, range, emit) {
+    const r2 = range * range;
+    for (let i = Math.floor((x - range - 4) / 8); i <= Math.floor((x + range + 4) / 8); i++) for (let j = Math.floor((z - range - 4) / 8); j <= Math.floor((z + range + 4) / 8); j++) {
+      const list = grid.get(cellIJ(i, j)); if (!list) continue;
+      for (const c of list) {
+        if (!c || !c.sp || !c.circ || c.dead || c.st === 'gone' || c.st === 'down' || c.st === 'fly' || c.st === 'pfly' || c.st === 'fall') continue;
+        const kind = c.sp.kind;
+        if (kind === 'soft' || kind === 'bags' || kind === 'board' || kind === 'bits') continue;
+        if ((c.x - x) ** 2 + (c.z - z) ** 2 > r2) continue;
+        if (kind === 'park' && c.st === 0 && c.sp.L && c.sp.W) {
+          emit('box', c.x, c.z, c.rot, c.sp.L * c.s, c.sp.W * c.s, c);
+          continue;
+        }
+        const cr = Math.cos(c.rot), sr = Math.sin(c.rot), k = c.st === 'rest' ? 0 : 1;
+        for (const [ox, oz, r0] of c.circ) emit('circle', c.x + (ox * cr + oz * sr) * k, c.z + (-ox * sr + oz * cr) * k, 0, SCALE_R.has(c.model) ? r0 * c.s : r0, 0, c);
+      }
+    }
+  }
+  return { collidePlayer, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin };
 }
 
 // ------------------------------------------------------------------ district tables (zones come from src/districts.js zoneAt)
@@ -1375,11 +1471,12 @@ const SHADOW_D = { panda: 60, punto: 60, smart: 60, van: 60,
   utility_pole: 60, bollard: 60, hydrant: 60, phone: 60, postbox: 60, cabinet: 60, bin_small: 60, fontanella: 60, litter0: 60, litter1: 60, litter_cafe: 60, cardboard: 60, mwaste0: 60, mwaste1: 60, mcrates: 60, busstop: 60,
   bag_pile0: 80, bag_pile1: 80, bag_pile2: 80, bag_pile3: 80, bin_big: 80, bin_over: 80, scooter: 80, cafe_set: 80, cafe_set_b: 80, bench: 80, stall_table: 80, planter0: 60, planter1: 60, planter2: 60, pot0: 50, pot1: 50, pot2: 60, pot3: 60 };
 const PARKED_MOVED = new Map();
+const PARKED_TAKEN = new Set();
 // The traffic's side (src/traffic.js): parked cars as obstacles beside its lanes, and what happens when a vehicle runs into one.
 //   near(x, z, r, out)  fills `out` (the caller's own scratch array) with the parked cars (standing, not flying) in the grid cells within r and returns how many: car.x, car.z, car.rot (nose direction), car.sp.L / W / m / c
 //   bump(car, nx, nz, pen, rel, vx, vz, mv, quiet)  a vehicle of mass mv overlaps `car` by pen, (nx, nz) pointing from the parked car to the vehicle, closing at rel m/s
 //     with velocity (vx, vz): 0 nothing, 1 the car was pushed (share of the overlap by mass), 2 it was launched (quiet: raises no police chaos)
-export const parked = { near() { return 0; }, bump() { return 0; } };
+export const parked = { near() { return 0; }, bump() { return 0; }, take() { return false; } };
 
 // ------------------------------------------------------------------ one source of props = one 500 m tile
 // generate() is a generator: it yields now and then so the caller can spread the work over frames (BUD.over()).
@@ -1402,6 +1499,7 @@ function* generate(S, BUD) {
   function put(model, x, y, z, rot = 0, s = 1, col = null) {
     const m = MODELS[model]; if (!m) return;
     const sp = SPECS[model], park = sp && sp.kind === 'park', slot = park ? S.tk + ':' + Math.round(x) + ',' + Math.round(z) : null;
+    if (park && PARKED_TAKEN.has(slot)) return;
     if (park) {   // a parked car the lapa knocked somewhere stays there for the session, also when its tile is built again
       const mv = PARKED_MOVED.get(slot), my = mv ? gy(mv.x, mv.z) : NaN;
       if (mv && my === my) { x = mv.x; z = mv.z; y = my; rot = mv.h; }
@@ -1453,11 +1551,12 @@ function* generate(S, BUD) {
     return null;
   }
   // nearest drivable centreline: {d, px, pz, tx, tz, road}
-  function nearRoad(x, z, maxd) {
+  function nearRoad(x, z, maxd, accept = null) {
     let best = null;
     for (let i = Math.floor((x - maxd) / RC); i <= Math.floor((x + maxd) / RC); i++) for (let j = Math.floor((z - maxd) / RC); j <= Math.floor((z + maxd) / RC); j++) {
       const a = rgrid.get(rkey(i, j)); if (!a) continue;
       for (const s of a) {
+        if (accept && !accept(S.roads[s[4]])) continue;
         const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz; if (l2 < 1e-6) continue;
         const t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / l2)), px = s[0] + dx * t, pz = s[1] + dz * t, d = hyp2(x - px, z - pz);
         if (d < maxd && (!best || d < best.d)) { const l = Math.sqrt(l2); best = { d, px, pz, tx: dx / l, tz: dz / l, road: S.roads[s[4]] }; }
@@ -1696,6 +1795,19 @@ function* generate(S, BUD) {
       put('bench', sp[0], gy(sp[0], sp[1]), sp[1], rot); occAdd(sp[0], sp[1], 0.8); continue;
     }
     if (k === 'bin_small') { const sp = snapOff(it.x, it.z); if (sp) put('bin_small', sp[0], gy(sp[0], sp[1]), sp[1]); continue; }
+    if (k === 'meter') {
+      let sp;
+      if (it.placementBasis === 'baked-kerb') {
+        if (!raisedMask(it.x, it.z) || road(it.x, it.z) || !wallClear(it.x, it.z, 0.28)) continue;
+        sp = [it.x, it.z];
+      } else {
+        sp = snapOff(it.x, it.z);
+      }
+      if (!sp || !inBounds(sp[0], sp[1])) continue;
+      const nr = nearRoad(sp[0], sp[1], 20), dir = typeof it.dir === 'number' ? it.dir : typeof it.dir === 'string' && /^\s*\d+(?:\.\d+)?\s*$/.test(it.dir) ? Number(it.dir) : NaN;
+      const rot = Number.isFinite(dir) && dir >= 0 && dir <= 360 ? Math.PI - dir * Math.PI / 180 : nr ? Math.atan2(nr.px - sp[0], nr.pz - sp[1]) : 0;
+      put('meter', sp[0], gy(sp[0], sp[1]), sp[1], rot); occAdd(sp[0], sp[1], 0.3); continue;
+    }
     if (k === 'hydrant') { const sp = snapOff(it.x, it.z); if (sp) put('hydrant', sp[0], gy(sp[0], sp[1]), sp[1]); continue; }
     if (k === 'phone') { const sp = snapOff(it.x, it.z); if (sp) { const w = nearWall(sp[0], sp[1], 3); put('phone', sp[0], gy(sp[0], sp[1]), sp[1], w ? Math.atan2(w.nx, w.nz) : 0); } continue; }
     if (k === 'postbox') { const sp = snapOff(it.x, it.z); if (sp) put('postbox', sp[0], gy(sp[0], sp[1]), sp[1], R(0, TAU)); continue; }
@@ -1881,30 +1993,59 @@ function* generate(S, BUD) {
 
   // ---------- 3. zebra crossings (decals) from OSM nodes plus junction arms
   const zebras = [];   // where they are: no car parks on a crossing (6b)
+  const zebraFootprints = [];
   {
     const zb = new MB(), col = C('#d9d7cc'), colw = C('#bdbcb2');
-    let nz = 0; const done = [];
-    const zebra = (cx, cz, tx, tz, rnd = rand, ext = null) => {   // (rnd: the side-street zebras below draw from their own stream, so that adding them moves nothing else in the tile; ext: their measured width)
+    let nz = 0, mapped = 0; const done = [];
+    const paintable = (x, z) => road(x, z) && !raisedMask(x, z);
+    const crossingRoad = r => !r.br && !r.tn;
+    const zebra = (cx, cz, tx, tz, rnd = rand, ext = null, mappedRoad = null) => {   // (rnd: the side-street zebras below draw from their own stream, so that adding them moves nothing else in the tile; ext: their measured width)
       // stripes lie along the road (t) and are stacked across it (n)
       const nx = -tz, nzz = tx;
-      const e1 = ext ? ext.e1 : march(cx, cz, nx, nzz, 9, road), e2 = ext ? ext.e2 : march(cx, cz, -nx, -nzz, 9, road);
-      if (e1 + e2 < 4.5 || e1 + e2 > 16) return;
-      for (let u = -e2 + 0.45; u <= e1 - 0.45; u += 0.95) {
-        const k = rnd() < 0.2 ? 0.7 : 1, c = rnd() < 0.2 ? colw : col;
-        const hw = 0.25, hl = 1.6;
-        const q = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([a, b]) => { const x = cx + tx * a + nx * (u + b), z = cz + tz * a + nzz * (u + b); return [x, groundY(x, z) + 0.025, z]; });
-        zb.face(c, [q[0], q[3], q[2], q[1]], k); // CCW viewed from above
+      // Keep the old random draws so other sequentially seeded props retain their positions.
+      const wear = [];
+      let measured = true;
+      let e1 = ext ? ext.e1 : march(cx, cz, nx, nzz, 9, road), e2 = ext ? ext.e2 : march(cx, cz, -nx, -nzz, 9, road);
+      if (e1 + e2 >= 4.5 && e1 + e2 <= 16) {
+        for (let u = -e2 + 0.45; u <= e1 - 0.45; u += 0.95) wear.push([rnd() < 0.2 ? 0.79 : 1, rnd() < 0.2 ? colw : col]);
+      } else {
+        // A mapped crossing projected onto an island or a narrow street can lack a continuous
+        // asphalt span at its centre. Use only its road envelope, then clip every bar to the mask.
+        const roadWidth = mappedRoad?.cw || mappedRoad?.w;
+        if (!(roadWidth >= 3 && roadWidth <= 16)) return;
+        e1 = e2 = roadWidth / 2;
+        measured = false;
       }
-      nz++; done.push([cx, cz]); zebras.push([cx, cz]);
+      const length = zebraLengthForRoad(mappedRoad);
+      const fragments = [];
+      const emit = (corners, bar) => {
+        const [shade, color] = wear[bar] || [1, col];
+        zb.face(color, corners, shade);
+      };
+      const bars = paintZebraCrossing({ x: cx, z: cz, tx, tz, e1, e2 }, {
+        groundY, paintable, length,
+        emit: measured ? emit : (corners, bar, start, end) => fragments.push({ corners, bar, start, end }),
+      });
+      // When the real cross-section is unknown, two adjacent painted stripes must establish
+      // the crossing. An isolated stripe on each side of a pavement can look like lane paint.
+      const supported = measured || fragments.some(a => fragments.some(b =>
+        b.bar === a.bar + 1 && Math.min(a.end, b.end) - Math.max(a.start, b.start) >= 1.2));
+      if (bars && supported) {
+        if (!measured) for (const fragment of fragments) emit(fragment.corners, fragment.bar);
+        nz++;
+        if (mappedRoad) mapped++;
+        zebraFootprints.push({ x: cx, z: cz, tx, tz, e1, e2, length });
+      }
+      done.push([cx, cz]); zebras.push([cx, cz]);
     };
     for (const it of osm) {
       if (it.k !== 'crossing') continue;
       zebras.push([it.x, it.z]);   // marked or not: nobody parks on a crossing
-      if (it.cr === 'unmarked' || it.den === 'unmarked') continue;
+      if (!crossingHasPaint(it)) { done.push([it.x, it.z]); continue; }
       if (done.some(d => hyp2(d[0] - it.x, d[1] - it.z) < 10)) continue;
-      const nr = nearRoad(it.x, it.z, 5); if (!nr || !road(nr.px, nr.pz)) continue;
+      const nr = nearRoad(it.x, it.z, 5, crossingRoad); if (!nr) continue;
       if (nr.road.k === 'service' && rand() < 0.5 || fastAt(nr.road, nr.px, nr.pz)) continue;
-      zebra(nr.px, nr.pz, nr.tx, nr.tz);
+      zebra(nr.px, nr.pz, nr.tx, nr.tz, rand, null, nr.road);
     }
     // the mouth of a side street on a main road: a zebra across the side street just past the flare of its mouth (src/streets.js sideZebrasIter decides where, with the paint, which
     // leaves it clear); drawn here with the junction it belongs to, so the zebras placed after it see it as before
@@ -1916,7 +2057,7 @@ function* generate(S, BUD) {
       // junction arms on real streets
       if (j.roads.size < 3 && j.n < 3) continue;
       for (const ri of j.roads) {
-        const r = S.roads[ri]; if (!(r.k === 'primary' || r.k === 'secondary' || r.k === 'tertiary')) continue;
+        const r = S.roads[ri]; if (!crossingRoad(r) || !(r.k === 'primary' || r.k === 'secondary' || r.k === 'tertiary')) continue;
         const p = pairs(r.p); let idx = p.findIndex(v => Math.abs(v[0] - j.x) < 0.2 && Math.abs(v[1] - j.z) < 0.2); if (idx < 0) continue;
         const o = idx === 0 ? p[1] : idx === p.length - 1 ? p[p.length - 2] : p[idx + 1]; if (!o) continue;
         const L = hyp2(o[0] - j.x, o[1] - j.z); if (L < 14) continue;
@@ -1925,8 +2066,12 @@ function* generate(S, BUD) {
         zebra(cx, cz, tx, tz);
       }
     }
-    if (nz) res.decals.push(zb.geo());
-    stats.zebra_crossings = nz;;
+    if (nz) {
+      const geometry = zb.geo();
+      geometry.userData.crossings = { mapped, procedural: nz - mapped };
+      res.decals.push(geometry);
+    }
+    stats.zebra_crossings = nz;
   }
 
   const QC5 = proj(38.1151, 13.3622);
@@ -2090,14 +2235,62 @@ function* generate(S, BUD) {
 
   // ---------- 6. cars, cassonetti, market stalls along the carriageways
   let carCount = 0;
+  const parkingSurfaceAt = S.parkingSurfaceAt || ((x, z) => (road(x, z) || paving(x, z)) && !raisedMask(x, z) && !inB(x, z));
+  const mappedBays = parkingBays(SIGNAGE_BAYS ? S.signage?.bays : undefined)
+    .filter(bay => bay.provenance !== 'inferred' || parkingBayFits(bay, parkingSurfaceAt));
+  const nearbyBays = parkingBays(SIGNAGE_BAYS ? S.nearbyBays : undefined);
+  const inferredBays = parkingLotBays(SIGNAGE_BAYS ? S.signage?.lots : undefined, mappedBays.concat(nearbyBays), inPoly, parkingSurfaceAt);
+  const allBays = mappedBays.concat(inferredBays);
+  const reservedBayFootprints = allBays.concat(nearbyBays);
+  const mappedSignPosts = SIGNAGE_VERTICAL ? (S.signage?.signs || []).concat(S.nearbySigns || [])
+    .filter(sign => sign.mount !== 'wall' && Number.isFinite(sign.x) && Number.isFinite(sign.z)) : [];
+  const laneCorridors = reservedCorridors(S.signage?.busCorridors, 'bus')
+    .concat(reservedCorridors(S.signage?.cycleCorridors, 'cycle'));
+  const reservedLaneMarks = S.signage?.laneMarks?.filter(mark => mark.k === 'cycle') || [];
+  const allowsBayCar = (x, z, hx, hz, spec, bay) => {
+    for (const end of [-1, 1]) for (const side of [-1, 1]) {
+      const px = x + hx * end * spec.L / 2 - hz * side * spec.W / 2;
+      const pz = z + hz * end * spec.L / 2 + hx * side * spec.W / 2;
+      if (!inPoly(bay.points, px, pz)) return false;
+    }
+    return true;
+  };
   // one car, footprint (body and four corners) wholly on asphalt, off the walls and the other props; (hx, hz) is where its nose points
   // (inset: the sides are tested that far inside the body; the asphalt mask has 0.5 m cells, and a car at the kerb has its wheels on the very edge of the asphalt)
-  const placeCar = (x, z, hx, hz, model = wpick(CARS), paint = null, inset = 0) => {
+  const placeCar = (x, z, hx, hz, model = wpick(CARS), paint = null, inset = 0, mappedBay = null) => {
     const sp = SPECS[model], L = sp.L, W = sp.W;
+    if (mappedBay && !allowsBayCar(x, z, hx, hz, sp, mappedBay)) return false;
+    if (laneCorridors.length && carIntersectsReservedCorridors(laneCorridors, x, z, hx, hz, L, W)) return false;
+    for (const crossing of zebraFootprints) {
+      const dx = x - crossing.x, dz = z - crossing.z;
+      if (Math.abs(dx) > 15 || Math.abs(dz) > 15) continue;
+      const { tx, tz, e1, e2, length } = crossing;
+      const along = dx * tx + dz * tz, across = -dx * tz + dz * tx;
+      const alignment = Math.abs(hx * tx + hz * tz), perpendicular = Math.abs(-hx * tz + hz * tx);
+      const carAlong = (L * alignment + W * perpendicular) / 2;
+      const carAcross = (L * perpendicular + W * alignment) / 2;
+      if (Math.abs(along) < length / 2 + carAlong + 0.35 &&
+          across > -e2 - carAcross - 0.2 && across < e1 + carAcross + 0.2) return false;
+    }
+    for (const bay of mappedBay ? nearbyBays : reservedBayFootprints) {
+      if (Math.abs(bay.x - x) > 8 || Math.abs(bay.z - z) > 8) continue;
+      if (Math.hypot(bay.x - x, bay.z - z) < Math.hypot(bay.length, bay.width) / 2 + L / 2) return false;
+    }
+    for (const sign of mappedSignPosts) if (Math.abs(sign.x - x) < L && Math.abs(sign.z - z) < L) {
+      const dx = sign.x - x, dz = sign.z - z;
+      if (Math.abs(dx * hx + dz * hz) < L / 2 + 0.3 && Math.abs(-dx * hz + dz * hx) < W / 2 + 0.3) return false;
+    }
+    for (const mark of reservedLaneMarks) {
+      const dx = x - mark.x, dz = z - mark.z;
+      if (Math.abs(dx) > 10 || Math.abs(dz) > 10) continue;
+      if (Math.abs(dx * mark.dx + dz * mark.dz) < 6 + L / 2 &&
+          Math.abs(dx * mark.dz - dz * mark.dx) < 0.75 + W / 2) return false;
+    }
     const fx = hx * L / 2, fz = hz * L / 2, wx = -hz * (W / 2 + 0.08 - inset), wz = hx * (W / 2 + 0.08 - inset);
     for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const px = x + fx * a + wx * b, pz = z + fz * a + wz * b;
-      if (!road(px, pz) || nearWall(px, pz, 0.12)) return false;
+      const supportedSurface = road(px, pz) || (mappedBay && paving(px, pz) && !raisedMask(px, pz) && !inB(px, pz));
+      if (!supportedSurface || nearWall(px, pz, 0.12)) return false;
     }
     if (occHit(x, z, L * 0.4) || occHit(x + hx * L * 0.3, z + hz * L * 0.3, 1) || occHit(x - hx * L * 0.3, z - hz * L * 0.3, 1)) return false;
     put(model, x, groundY(x, z), z, Math.atan2(hx, hz), 1, paint || burntCar(x, z) || carPaint(model));
@@ -2196,6 +2389,23 @@ function* generate(S, BUD) {
       }
       return false;
     };
+    let bayCars = 0;
+    for (const bay of allBays) {
+      if (BUD.over()) yield;
+      if (bay.reserved || !inBounds(bay.x, bay.z) || blocked(bay.x, bay.z, bay.hx, bay.hz, bay.length)) continue;
+      const random = rng(S.seed3 + Math.round(bay.x * 17 + bay.z * 41));
+      if (random() < 0.28) continue;
+      const model = bay.length >= 4.3 && random() < 0.6 ? 'punto' : bay.length >= 3.9 ? 'panda' : 'smart';
+      let direction = 1;
+      const street = bay.parallel ? nearRoad(bay.x, bay.z, 9) : null;
+      if (street) {
+        const side = Math.sign(-(bay.x - street.px) * street.tz + (bay.z - street.pz) * street.tx) || 1;
+        const flow = street.road.o || side;
+        if ((bay.hx * street.tx + bay.hz * street.tz) * flow < 0) direction = -1;
+      }
+      if (placeCar(bay.x, bay.z, bay.hx * direction, bay.hz * direction, model, paintBy(model, random(), random()), 0, bay)) bayCars++;
+    }
+    stats.cars_signage_bays = bayCars;
     // The tile's budget (PK_CAP) used to be spent in the order the roads come in the tile, so in a dense tile the last streets got no car at all (zs22: the cap of 900
     // was reached at road 84 of 92 and both kerbs of Via Guadagna stayed empty). A first pass adds up what the streets would ask for (occupancy x kerb length / a car's
     // pitch, both sides where the mapped carriageway is wide enough, PK_YIELD of the slots ending up as cars) and, when that is over the budget, every street's occupancy
@@ -3131,7 +3341,7 @@ const FAR = { bag_pile3: 260, mega0: 420, mega1: 420, mega2: 420, mega_burnt0: 4
   beach_umbrella: 420, sunbed: 220, kiosk: 450, hedge: 260 };
 const WHITE_IC = new THREE.Color(1, 1, 1);
 let ZEBRA_MAT = null, PANEL_MAT = null;
-const zebraMat = () => ZEBRA_MAT ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+const zebraMat = () => ZEBRA_MAT ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
 const panelMat = () => {
   if (PANEL_MAT) return PANEL_MAT;
   const cv = document.createElement('canvas'); cv.width = 8; cv.height = 8; const g = cv.getContext('2d');
@@ -3175,7 +3385,7 @@ function* instantiate(res, parent, BUD) {
     if (BUD.over()) yield;
   }
   for (const g of res.decals) {
-    const m = new THREE.Mesh(g, zebraMat()); m.matrixAutoUpdate = false; m.receiveShadow = true; parent.add(m); geos.push(g); tris += g.attributes.position.count / 3;
+    const m = new THREE.Mesh(g, zebraMat()); m.name = 'road_zebras'; m.matrixAutoUpdate = false; m.receiveShadow = true; parent.add(m); geos.push(g); tris += g.attributes.position.count / 3;
   }
   if (res.wires) {   // the wires between the poles of the tile: one mesh, culled by distance like the cells
     const w = new THREE.Mesh(res.wires, MATS.dbl); w.name = 'prop_wires'; w.matrixAutoUpdate = false; w.castShadow = false; w.receiveShadow = false;
@@ -3219,11 +3429,15 @@ export function buildProps(ctx) {
   const sandRings = d => { const a = (d.areas || []).filter(q => q.k === 'sand').map(q => q.p); return a.length ? a : ((d.streets && d.streets.sand) || []).map(p => p[0]); };
   function tileSource(job) {
     const t = job.t, d = t.data, x0 = t.i * T, z0 = t.j * T, x1 = x0 + T, z1 = z0 + T;
-    const nb = [], nroads = [], tram = (d.tram && d.tram.r ? d.tram.r.map(q => q.p) : []);
+    const nb = [], nroads = [], nearbyBays = [], nearbySigns = [], tram = (d.tram && d.tram.r ? d.tram.r.map(q => q.p) : []);
     // the data of the tiles round it: the copy its full detail was built from (src/world.js neighbourGround), in the order the tiles are made in. Without one (a tile the world did not build that way), whatever
     // of them happens to hold its data now, as before
     const round = job.nb ? job.nb.filter((o, q) => o && q !== 4).map(data => ({ data })) : W ? [...W.tiles.values()].filter(o => o !== t && o.data && Math.abs(o.i - t.i) <= 1 && Math.abs(o.j - t.j) <= 1) : [];
     for (const o of round) {
+      if (o.data.signage?.bays) nearbyBays.push(...o.data.signage.bays);
+      if (SIGNAGE_VERTICAL) for (const sign of o.data.signage?.signs || []) {
+        if (sign.x > x0 - 8 && sign.x < x1 + 8 && sign.z > z0 - 8 && sign.z < z1 + 8) nearbySigns.push(sign);
+      }
       for (const b of o.data.buildings) {   // neighbours' houses that reach over the border keep cars out of them
         const p = b.p; let a0 = 1e9, a1 = -1e9, c0 = 1e9, c1 = -1e9;
         for (let i = 0; i < p.length; i += 2) { if (p[i] < a0) a0 = p[i]; if (p[i] > a1) a1 = p[i]; if (p[i + 1] < c0) c0 = p[i + 1]; if (p[i + 1] > c1) c1 = p[i + 1]; }
@@ -3234,8 +3448,11 @@ export function buildProps(ctx) {
     }
     const k = t.i * 7919 + t.j * 104729, den = PDEN, blds = d.buildings.concat(nb);
     const st = d.streets || {};
+    const props = d.props || { items: [], areas: [], counts: {} };
+    const P = d.signage?.crossings?.length ? { ...props, items: props.items.concat(d.signage.crossings) } : props;
     return {
-      ctx, tk: t.k, tram, P: d.props || { items: [], areas: [], counts: {} }, seed: 1868 + k, seed2: 7011 + k, seed3: 4242 + k, cell: 250,
+      ctx, tk: t.k, tram, P, seed: 1868 + k, seed2: 7011 + k, seed3: 4242 + k, cell: 250,
+      signage: d.signage, nearbyBays, nearbySigns, parkingSurfaceAt: W?.parkingSurfaceAt,
       x0, z0, x1, z1, aoi: [x0, z0, x1, z1], inBounds: (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1,
       idx: makeIndex(blds), bdata: blds, ownCount: d.buildings.length,   // (bdata[i] is the building of idx.bl[i]: its name and heights)
       sideZebras: t.sideZebras || [],   // the zebras at the mouths of side streets (src/streets.js sideZebrasIter, made with the tile's paint)
@@ -3324,6 +3541,7 @@ export function buildProps(ctx) {
   // Distance culling per cell mesh, decided before each render (shadow pass included); also where the tile jobs get their slice of time.
   const prev = scene.onBeforeRender;
   scene.onBeforeRender = function (r, sc, camera, ...rest) {
+    if (camera.userData.cockpitMirror) { prev.call(this, r, sc, camera, ...rest); return; }
     camera.getWorldPosition(cp);
     pump(performance.now());
     // [perf pass] sqrt instead of Math.hypot: hypot boxed a heap number per cell mesh per frame
@@ -3331,7 +3549,7 @@ export function buildProps(ctx) {
     phys.flush(cp); lamps.update();
     prev.call(this, r, sc, camera, ...rest);
   };
-  const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/markets.js
+  const api = { pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/markets.js
   api.grid = phys.grid;
   if (location.search.includes('debug')) { window.__props = Object.assign(api, { jobs, phys }); window.__signals = { clock: signalClock, lamps, light: signalLight }; }
   return api;

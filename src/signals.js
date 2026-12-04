@@ -112,12 +112,12 @@ export function createSignalLamps() {
 
 // The material of the heads: the housing is vertex-coloured like every prop, and the lens vertices (attribute lamp 1 red, 2 amber, 3 green; lampC their centre) glow when
 // their colour is the one the instance shows. The lit lens also grows with the distance (up to 6 times, from 30 m on) so that a 25 cm lamp still reads at a hundred metres;
-// that is a vertex shader line, not geometry. Unlit lenses are almost black glass.
+// that is a vertex shader line, not geometry. Unlit lenses are dark tinted glass; matte housing and visors keep day/night contrast sharp without extra dynamic lights.
 export function signalMaterial() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.0 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.05 });
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float lamp;\nattribute vec3 lampC;\nvarying float vLit;\nvarying float vLens;')
+      .replace('#include <common>', '#include <common>\nattribute float lamp;\nattribute vec3 lampC;\nvarying float vLit;\nvarying float vLens;\nvarying float vLensR;')
       .replace('#include <color_vertex>', `vColor = vec4( 1.0 );
 #ifdef USE_COLOR
 vColor.rgb *= color;
@@ -125,17 +125,27 @@ vColor.rgb *= color;
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vLens = lamp > 0.5 ? 1.0 : 0.0;
 vLit = ( lamp > 0.5 && abs( lamp - instanceColor.r ) < 0.5 ) ? 1.0 : 0.0;
+vLensR = vLens > 0.5 ? clamp( length( position.xy - lampC.xy ) / 0.125, 0.0, 1.0 ) : 0.0;
 if ( vLit > 0.5 ) {
   float dl = length( ( modelViewMatrix * instanceMatrix * vec4( lampC, 1.0 ) ).xyz );
-  transformed.xy = lampC.xy + ( position.xy - lampC.xy ) * clamp( dl / 30.0, 1.0, 6.0 );
+  float grow = clamp( dl / 30.0, 1.0, 6.0 );
+  transformed.xy = lampC.xy + ( position.xy - lampC.xy ) * grow;
+  transformed.z += ( grow - 1.0 ) * 0.03;
 }`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vLit;\nvarying float vLens;')
+      .replace('#include <common>', '#include <common>\nvarying float vLit;\nvarying float vLens;\nvarying float vLensR;')
       .replace('#include <color_fragment>', `#include <color_fragment>
 vec3 lensCol = diffuseColor.rgb;
-if ( vLens > 0.5 ) diffuseColor.rgb *= vLit > 0.5 ? 0.12 : 0.07;`)
+if ( vLens > 0.5 ) diffuseColor.rgb *= vLit > 0.5 ? 0.10 : 0.05;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+if ( vLens > 0.5 ) roughnessFactor = vLit > 0.5 ? 0.2 : 0.18;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance += lensCol * vLit * 1.5;`);
+if ( vLit > 0.5 ) {
+  float core = 1.0 - smoothstep( 0.0, 0.92, vLensR );
+  float rim = 1.0 - smoothstep( 0.86, 1.0, vLensR ) * 0.35;
+  vec3 litCol = mix( lensCol, vec3( 1.0 ), 0.26 * core );
+  totalEmissiveRadiance += litCol * ( 2.2 + 0.9 * core ) * rim;
+}`);
   };
   m.customProgramCacheKey = () => 'signal-lens';
   return m;

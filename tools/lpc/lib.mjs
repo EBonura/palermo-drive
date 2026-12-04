@@ -6,14 +6,14 @@ export const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.re
 const sharp = createRequire(path.join(ROOT, 'tools/build/package.json'))('sharp');
 export { sharp };
 export const PIN = '86160e7507d6841259cff624a51a63c1d4847ee3';
-export const CLONE = process.env.LPC_CLONE || '/private/tmp/claude-501/palermo-npc/lpc-src/repo';
-export const DEFS = fs.existsSync(CLONE) ? CLONE : path.join(HERE, 'defs'), LAYERS = path.join(HERE, 'layers');
+export const CLONE = process.env.LPC_CLONE;
+export const DEFS = CLONE && fs.existsSync(CLONE) ? CLONE : path.join(HERE, 'defs'), LAYERS = path.join(HERE, 'layers');
 const RAW = `https://raw.githubusercontent.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator/${PIN}/spritesheets/`;
 export const FRAME = 64, ROW = { back: 0, left: 1, front: 2, right: 3 };
 
 // ---------- definitions and palettes ----------
 const defs = new Map();
-(function walk(dir) { for (const f of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, f.name); if (f.isDirectory()) walk(p); else if (f.name.endsWith('.json') && !f.name.startsWith('meta_')) { try { const j = JSON.parse(fs.readFileSync(p, 'utf8')); if (j.layer_1) defs.set(path.relative(path.join(DEFS, 'sheet_definitions'), p).replace(/\.json$/, ''), j); } catch { /* not a sheet definition */ } } } })(path.join(DEFS, 'sheet_definitions'));
+(function walk(dir) { for (const f of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, f.name); if (f.isDirectory()) walk(p); else if (f.name.endsWith('.json') && !f.name.startsWith('meta_')) { try { const j = JSON.parse(fs.readFileSync(p, 'utf8')); if (j.layer_1) defs.set(path.relative(path.join(DEFS, 'sheet_definitions'), p).replace(/\\/g, '/').replace(/\.json$/, ''), j); } catch { /* not a sheet definition */ } } } })(path.join(DEFS, 'sheet_definitions'));
 export const getDef = id => { const d = defs.get(id); if (!d) throw new Error('no sheet definition ' + id); return d; };
 export const defFile = id => path.join(DEFS, 'sheet_definitions', id + '.json');
 const pal = {}; for (const m of ['body', 'hair', 'cloth', 'eye', 'metal']) pal[m] = JSON.parse(fs.readFileSync(path.join(DEFS, 'palette_definitions', m, `${m}_ulpc.json`), 'utf8'));

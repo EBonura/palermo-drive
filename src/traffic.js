@@ -14,9 +14,12 @@ import * as THREE from 'three';
 import { proj, freeCanvas } from './core.js';
 import { topY } from './bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
 import { parked } from './props.js';   // the cars parked along the kerbs: obstacles to steer round, and to run into
+import { footBlocksVehicleStep, FOOT_RADIUS } from './foot-collisions.js';
+import { resolveParkedContact } from './vehicle-contact.js';
 import { createGraph, CLASS } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
 import { buildModels, makeMaterial, busSignGeometry } from '../assets/traffic/models.js';
+import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from './vehicles/parametric-vehicles.js';   // Marco's car families: traffic draws only their outside (shell)
 import { BUS_ROUTES, BUS_STOPS } from '../assets/traffic/bus-routes.js';
 import { buildPoliceModels, makePoliceDecal } from '../assets/traffic/police-models.js';
 import { makeCarrettoDecal } from '../assets/traffic/carretto-art.js';   // the painted boards of the Sicilian cart
@@ -73,6 +76,9 @@ TYPES.monopattino = { model: 'monopattino', L: 1.2, W: 0.55, mass: 0.2, circ: [[
   cols: [['#c23b3b', 2], ['#2f6f9a', 2], ['#2a2a2c', 2], ['#d8c36a', 1], ['#5a7a4a', 1], ['#e8559a', 1]] };
 TYPES.teamBus = { ...TYPES.bus, model: 'teamBus', cols: [['#ee6aa6', 1]] };
 TYPES.arrotino = { ...TYPES.apeCrate, cols: [['#c2362c', 1]], vcap: 7 };   // l'arrotino, the knife-grinder (src/arrotini.js, his loudspeaker is src/city-audio.js): an Ape that goes round a loop of its own
+// Marco's six car families (assets/vehicles/vehicle-families.json), with the same paint choices as the hatchbacks
+const FAMILIES = Object.values(VEHICLE_FAMILIES).filter(f => f.traffic);
+for (const { id, dimensions: [W, hy, L], traffic } of FAMILIES) TYPES[id] = { ...traffic, model: id, W, hy, L, cols: hatchCols };
 for (const t of Object.values(TYPES)) {
   Object.assign(t, { vf: 1, a: 2.6, b: 3.2, T: 0.95, s0: 1.6, rmin: 4.2, vcap: 99, minW: 0 }, { ...t });
   t.cls = t.bus ? 2 : t.ped ? (t.vcap < 15 || t.scooter ? 3 : 1) : 0; // 0 cars (no pedestrian streets), 1 walking-pace capable (vans), 2 buses, 3 slow ones (apes, scooters, carts: no motorways)
@@ -93,6 +99,47 @@ const wrapPi = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI)
 
 export function createTraffic(env) {
   const { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D } = env;
+  const { abandonedVehicles = [], getLastVehiclePose } = env;
+  const parkedContact = { x: 0, z: 0, th: 0, vx: 0, vz: 0 };
+  const lastParked = { pose: null, length: 0, width: 0 };
+  function nearParkedPose(v, p, length, width) {
+    const reach = (v.ty.L + v.ty.W + length + width) / 2;
+    return Math.abs(v.x - p.x) < reach && Math.abs(v.z - p.z) < reach;
+  }
+  function collideAbandoned(v) {
+    const last = getLastVehiclePose?.();
+    if (!last && !abandonedVehicles.length) return;
+    const nearLast = last && nearParkedPose(v, last, last.length, last.width);
+    if (!nearLast) {
+      let near = false;
+      for (const parkedVehicle of abandonedVehicles) {
+        if (nearParkedPose(v, parkedVehicle.pose, parkedVehicle.length, parkedVehicle.width)) { near = true; break; }
+      }
+      if (!near) return;
+    }
+    const y = baseY(v);
+    const sin = Math.sin(v.h), cos = Math.cos(v.h), speed = v.v - v.rv;
+    Object.assign(parkedContact, { x: v.x, z: v.z, th: v.h, vx: sin * speed + v.ex, vz: cos * speed + v.ez });
+    let hit = false;
+    if (nearLast) {
+      lastParked.pose = last;
+      lastParked.length = last.length;
+      lastParked.width = last.width;
+      hit = resolveParkedContact(parkedContact, v.ty.L, v.ty.W, lastParked, y);
+    }
+    for (const parkedVehicle of abandonedVehicles) {
+      if (resolveParkedContact(parkedContact, v.ty.L, v.ty.W, parkedVehicle, y)) hit = true;
+    }
+    if (!hit) return;
+    v.x = parkedContact.x;
+    v.z = parkedContact.z;
+    const forward = parkedContact.vx * sin + parkedContact.vz * cos;
+    v.v = Math.max(0, forward);
+    v.rv = Math.max(0, -forward);
+    v.ex = parkedContact.vx - forward * sin;
+    v.ez = parkedContact.vz - forward * cos;
+    v.stopT = Math.max(v.stopT, 0.3);
+  }
   // one profile for every device (docs/PERF.md): same traffic on desktop and phone
   const MAXV = 60;
   let densK = 1;   // graphics setQuality(): a share of MAXV (src/perf.js lowers it last, on a device that cannot hold the frame rate)
@@ -180,6 +227,9 @@ export function createTraffic(env) {
   // ---------- instanced meshes ----------
   const MODELS = buildModels(), MAT = makeMaterial();
 Object.assign(MODELS, buildPoliceModels());
+  for (const { id } of FAMILIES) MODELS[id] = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true });
+  const FULL = {};   // the stolen one is built whole (cabin, spokes, discs) the first time it is taken: the player sits in it
+  for (const { id } of FAMILIES) { let g = null; FULL[id] = () => g || (g = buildParametricTrafficGeometry(id, { lodLevel: 0 })); }
   const CAP = MAXV + 16, MESH = {};
   for (const name of Object.keys(MODELS)) {
     const m = new THREE.InstancedMesh(MODELS[name], MAT, CAP);
@@ -331,9 +381,9 @@ Object.assign(MODELS, buildPoliceModels());
       if (e.transit) return pickW([['apePick', 2], ['van', 1], ['vespa', 2]]);
       return pickW([['apeCrate', 2], ['apeFrutta', 2], ['apePick', 2], ['van', 3], ['apeFood', 1.3], ['apeSfincione', 1.3], ['vespa', 2], ['monopattino', MONOPATTINO_PED_STREET]]);
     }
-    if (e.fast) return pickW([['panda', 24], ['punto', 22], ['smart', 4], ['taxi', 4], ['van', 8]]);
+    if (e.fast) return pickW([['panda', 12], ['punto', 11], ['smart', 3], ['taxi', 4], ['van', 4], ['city-micro', 4], ['modern-hatch', 9], ['compact-suv', 6], ['station-wagon', 5], ['urban-coupe', 4], ['delivery-minivan', 4]]);
     const near = nearSite(NX[e.a], NZ[e.a]);
-    const opts = [['panda', 24], ['punto', 22], ['smart', 8], ['taxi', 5], ['van', e.w >= 3.5 ? 7 : 0], ['vespa', 14], ['vespaB', 7], ['monopattino', MONOPATTINO_ROAD],
+    const opts = [['panda', 12], ['punto', 11], ['smart', 6], ['taxi', 5], ['van', e.w >= 3.5 ? 4 : 0], ['city-micro', 6], ['modern-hatch', 9], ['compact-suv', 5], ['station-wagon', 4], ['urban-coupe', 3], ['delivery-minivan', e.w >= 3.5 ? 3 : 0], ['vespa', 14], ['vespaB', 7], ['monopattino', MONOPATTINO_ROAD],
       ['apePick', 2.2], ['apeCrate', 1.4], ['apeFrutta', 1.6], ['apeFood', 1.1], ['apeSfincione', 1.1]];   // the carrozze are not here: they run their own loop (tourPlan below)
     return pickW(opts);
   }
@@ -751,8 +801,13 @@ Object.assign(MODELS, buildPoliceModels());
         const al = dx * fx + dz * fz;
         if (al > 0 && al < reach + L2 + 2) {
           const pfx = Math.sin(car.th), pfz = Math.cos(car.th), cj = pfx * fx + pfz * fz, sj = Math.abs(pfx * rx + pfz * rz), acj = Math.abs(cj);
-          const hl = acj * 1.5 + sj * 0.75, hw = sj * 1.5 + acj * 0.75, lt = dx * rx + dz * rz;
-          if (Math.abs(lt) < hw + ty.W / 2 + 0.2) interact(ot && ot.includes('player') ? swingGap(v, 'player') + ty.s0 - 0.2 : al - L2 - hl, (car.vx * fx + car.vz * fz), 'player');
+          const hl = car.onFoot ? FOOT_RADIUS : acj * 1.5 + sj * 0.75;
+          const hw = car.onFoot ? FOOT_RADIUS : sj * 1.5 + acj * 0.75, lt = dx * rx + dz * rz;
+          if (Math.abs(lt) < hw + ty.W / 2 + 0.2 &&
+              (!car.onFoot || Math.abs(baseY(v) - (groundY(car.x, car.z) + (car.deck || 0))) <= 2.6)) {
+            const gap = !car.onFoot && ot && ot.includes('player') ? swingGap(v, 'player') + ty.s0 - 0.2 : al - L2 - hl;
+            interact(gap, car.vx * fx + car.vz * fz, 'player');
+          }
         }
       }
     }
@@ -883,7 +938,7 @@ Object.assign(MODELS, buildPoliceModels());
 
   function integrate(v, dt) {
     if (v.fly) { stepFly(v, dt); return; }
-    if (v.cop && v.cop.mode === 'direct') { police.drive(v, dt); return; }   // boxing the lapa in, off the road graph
+    if (v.cop && v.cop.mode === 'direct') { police.drive(v, dt); collideAbandoned(v); return; }   // boxing the lapa in, off the road graph
     const ty = v.ty, route = v.route;
     v.stopT = Math.max(0, v.stopT - dt);
     v.v = Math.max(0, v.v + (v.acc || 0) * dt);
@@ -903,8 +958,21 @@ Object.assign(MODELS, buildPoliceModels());
     }
     const err = wrapPi(Math.atan2(tx - v.x, tz - v.z) - v.h), maxYaw = v.v / ty.rmin;
     v.yaw = clamp(err * 3.5, -maxYaw, maxYaw);
-    v.h += v.yaw * dt;
-    v.x += (Math.sin(v.h) * (v.v - v.rv) + v.ex) * dt; v.z += (Math.cos(v.h) * (v.v - v.rv) + v.ez) * dt;   // (rv: backing off a little before going round, stepOt)
+    const heading = v.h + v.yaw * dt;
+    // rv is the small reverse speed while going round an obstruction.
+    const x = v.x + (Math.sin(heading) * (v.v - v.rv) + v.ex) * dt;
+    const z = v.z + (Math.cos(heading) * (v.v - v.rv) + v.ez) * dt;
+    const pedestrianReach = (ty.L + ty.W) / 2 + FOOT_RADIUS;
+    if (car.onFoot && Math.abs(car.x - x) <= pedestrianReach + Math.abs(x - v.x) &&
+        Math.abs(car.z - z) <= pedestrianReach + Math.abs(z - v.z) &&
+        Math.abs(baseY(v) - (groundY(car.x, car.z) + (car.deck || 0))) <= 2.6 &&
+        footBlocksVehicleStep(car, v, x, z, heading)) {
+      v.v = v.ex = v.ez = v.rv = v.yaw = 0;
+      v.stopT = Math.max(v.stopT, 0.35);
+    } else {
+      v.x = x; v.z = z; v.h = heading;
+    }
+    collideAbandoned(v);
     const damp = Math.exp(-4 * dt); v.ex *= damp; v.ez *= damp;
     // progress along the route
     let t = (v.x - NX[e0.a]) * e0.dx + (v.z - NZ[e0.a]) * e0.dz;
@@ -1471,7 +1539,20 @@ Object.assign(MODELS, buildPoliceModels());
   const api = {
     update, draw: writeInstances, collidePlayer,
     agents: () => agentsOut,
-    vehicles: vs, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work from 07:30 to 20:00
+    vehicles: vs, vehicleY: baseY, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work from 07:30 to 20:00
+    takeVehicle(v) {
+      const i = vs.indexOf(v); if (i < 0 || v.dead || v.fly || !MODELS[v.ty.model]) return null;
+      const model = v.ty.model, extras = [];
+      if (model === 'bus' && SIGN) extras.push({ geometry: SIGN.geometry, material: SIGN.material, row: v.plan ? v.plan.row : v.row || 0 });
+      if (model === 'teamBus' && SIGN_T) extras.push({ geometry: SIGN_T.geometry, material: SIGN_T.material, row: TEAM_ROW });
+      if (model === 'apePol') extras.push({ geometry: DECAL.geometry, material: DECAL.material });
+      if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
+      const deckY = v.route[0]?.br ? topY(v.x, v.z) : NaN;
+      const y = Number.isFinite(deckY) ? deckY : groundY(v.x, v.z);
+      const stolen = { model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: FULL[model] ? FULL[model]() : MODELS[model], material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
+      removeAt(i);
+      return stolen;
+    },
     setQuality(q) { densK = q === 'low' ? 0.5 : 1; },   // 'low' halves the cap on cars (the cars already there leave as they pass out of range); low / medium / high from main.js applySettings
     setVolume(v) { audio.vol = clamp(+v || 0, 0, 1); if (audio.master) audio.master.gain.value = audio.vol * 0.12; police.setVolume(v); },
     bindPedestrians(api) { peds = api; police.bindPedestrians(api); gags.bindPedestrians(api); carrozze.bindPedestrians(api); },   // called by pedestrians.js once it is built

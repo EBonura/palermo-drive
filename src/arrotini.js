@@ -60,7 +60,7 @@ export function createArrotini(T, graph) {
       if (dx * dx + dz * dz < 16) { E.sKnown = r.cum[b] + Math.min(Math.max(v.t, 0), e0.len); return; }
       rt.lost = true; v.hide = true;   // off his loop (a launch, a detour round a closed road): he goes when nobody sees him, and the point carries on at its pace
     }
-    E.sKnown += PACE * dt; if (E.sKnown >= r.L) E.sKnown -= r.L;
+    E.sKnown += PACE * dt; if (E.sKnown >= r.L) E.sKnown %= r.L;
   }
 
   function update(dt) {
@@ -76,7 +76,7 @@ export function createArrotini(T, graph) {
         if (!E.v.dead) { follow(E, dt); continue; }
         E.v = null; E.s = E.sKnown;   // gone (culled, a tile dropped): the point goes on from where he was
       }
-      E.s += PACE * dt; if (E.s >= E.r.L) E.s -= E.r.L;
+      E.s += PACE * dt; if (E.s >= E.r.L) E.s %= E.r.L;
       place(E, E.s);
       if (E.s < 0 || (E.cd -= dt) > 0) continue;
       const dx = E.x - cx, dz = E.z - cz, d = Math.sqrt(dx * dx + dz * dz);

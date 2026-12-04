@@ -5,7 +5,7 @@
 // (src/driver.js keeps the three seated pictures).
 //   const M = await loadManifest();            M.options.hair ...: what the screen offers
 //   spec = cleanSpec(saved or {})              fills in and corrects every field; defaultSpec(), randomSpec()
-//   const out = await compose(spec);           { sit: { front, left, back }, idle: { front, left, back } }: 64x64 RGBA frames (idle: standing, sit: seated in a seat)
+//   const out = await compose(spec);           { sit, idle, walk[4] }: front/side/back 64x64 RGBA frames for the seat, idle portrait and walk cycle
 import * as X from '../assets/peds/lpc/extras.js';
 import { setPalettes, ramp } from '../assets/peds/lpc/ramps.js';
 
@@ -138,8 +138,10 @@ async function frames(sp, st, anim, idx) {
 }
 
 // everything the screen needs for a spec: the seated person for the lapa (sit sheet, frame 2), and the standing one for the portrait (idle sheet, frame 0)
-export async function compose(spec) {
+export async function compose(spec, { includeWalk = false } = {}) {
   const sp = cleanSpec(spec), st = stackOf(sp);
   const [sit, idle] = await Promise.all([frames(sp, st, 'sit', 2), frames(sp, st, 'idle', 0)]);
-  return { spec: sp, sit, idle };
+  if (!includeWalk) return { spec: sp, sit, idle };
+  const walk = await Promise.all([1, 3, 5, 7].map(i => frames(sp, st, 'walk', i)));
+  return { spec: sp, sit, idle, walk };
 }

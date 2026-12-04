@@ -7,6 +7,7 @@ import { groundY, FBuf, weld, pairs, canvasTex, rnd, rng, signedArea, speckle, r
 import { sliceOver } from './slice.js';
 import { gardenDraw, gardenPatch, GARDEN_REGION as GR } from './gardens.js';
 import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';
+import { crossingHasPaint, paintRoadStrip, zebraLengthForRoad } from './signage/markings.js';
 
 export const CURB = 0.15;
 
@@ -402,7 +403,7 @@ export function* sideZebrasIter(roads, tile) {
     }
   });
   yield;
-  const done = (tile.crossings || []).filter(c => !(c.cr === 'unmarked' || c.den === 'unmarked')).map(c => [c.x, c.z]);   // the marked OSM crossings are zebras already
+  const done = (tile.crossings || []).map(c => [c.x, c.z]); // preserve both marked and explicitly unmarked crossings
   const zr = rng(tile.seed || 0);
   for (const j of juncs.values()) {
     if (j.roads.size < 2 && j.n < 3) continue;
@@ -463,43 +464,51 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
   };
   const P = [], N = [], Cc = [];
   let nq = 0;
-  const quad = (x0, z0, x1, z1, hw, shade) => { // a strip from (x0,z0) to (x1,z1), 2*hw wide
-    const dx = x1 - x0, dz = z1 - z0, l = Math.sqrt(dx * dx + dz * dz); if (l < 0.01) return;
-    const nx = -dz / l * hw, nz = dx / l * hw, c = PAINT, k = shade;
-    const A = [x0 + nx, z0 + nz], B = [x0 - nx, z0 - nz], C2 = [x1 - nx, z1 - nz], D = [x1 + nx, z1 + nz];
-    for (const q of [A, C2, B, A, D, C2]) { P.push(q[0], groundY(q[0], q[1]) + 0.035, q[1]); N.push(0, 1, 0); Cc.push(c.r * k, c.g * k, c.b * k); }
+  const quad = (x0, z0, x1, z1, hw, shade) => paintRoadStrip(x0, z0, x1, z1, hw, groundY, 0.035, corners => {
+    for (const index of [0, 1, 2, 0, 2, 3]) {
+      P.push(...corners[index]);
+      N.push(0, 1, 0);
+      Cc.push(PAINT.r * shade, PAINT.g * shade, PAINT.b * shade);
+    }
     nq++;
-  };
+  });
   const mask = tile && tile.streets && tile.streets.aoi && !NOEXP && roads.some(fastRoad) ? yield* rasterMaskIter([tile.streets.asphalt || []], tile.streets.aoi, 2) : null;
   // the same asphalt mask (src/props.js asks for it next, so it is made once) for the width of the ordinary streets: see `thin` below
   const amask = mask || (tile && tile.streets && tile.streets.aoi && tile.streets.asphalt && tile.streets.asphalt.length ? yield* rasterMaskIter([tile.streets.asphalt], tile.streets.aoi, 2) : null);
   let seed = 12345; const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  // The zebras on the tile's roads: the OSM crossings painted at the end, and the side streets' (tile.zebras, drawn by src/props.js). No line runs through one: the lines stop
+  // The zebras on the tile's roads: mapped crossings and the side streets' (tile.zebras), all painted by the props tile stage. No line runs through one: the lines stop
   // ZB_CLEAR m short of its middle, so a solid approach line ends at it as it does at a junction, and a stop line is put beside it, never on it.
-  const ZB_CLEAR = 2.2, zgrid = new Map(), osmZ = [];
+  const ZB_CLEAR = 2.2, zgrid = new Map();
   const addZ = z => { const k = Math.floor(z.x / cell) * 100003 + Math.floor(z.z / cell); let a = zgrid.get(k); if (!a) zgrid.set(k, a = []); a.push(z); };
   for (const c of crossings || []) {   // zebra crossings at OSM crossing nodes, snapped onto the nearest road's centre line
+    if (!crossingHasPaint(c)) continue;
     let best = null, bd = 6;
-    const a = grid.get(Math.floor(c.x / cell) * 100003 + Math.floor(c.z / cell)) || [];
-    for (const s of a) { const d = distSeg(c.x, c.z, s); if (d < bd && s.hw >= 2.5 && !(roads[s.id].br || roads[s.id].j === 'roundabout')) { bd = d; best = s; } }
+    const ci = Math.floor(c.x / cell), cj = Math.floor(c.z / cell);
+    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
+      for (const s of grid.get(i * 100003 + j) || []) { const d = distSeg(c.x, c.z, s); if (d < bd && s.hw >= 2.5 && !(roads[s.id].br || roads[s.id].j === 'roundabout')) { bd = d; best = s; } }
+    }
     if (!best || fastAt(roads[best.id], c.x, c.z) || (skip && skip(c.x, c.z))) continue;   // (a fast road has no zebra in the middle of its carriageway)
     const dx = best.x1 - best.x0, dz = best.z1 - best.z0, L = Math.sqrt(dx * dx + dz * dz) || 1, tx = dx / L, tz = dz / L;
-    const t0 = Math.max(0, Math.min(L, (c.x - best.x0) * tx + (c.z - best.z0) * tz)), z = { x: best.x0 + tx * t0, z: best.z0 + tz * t0, tx, tz, e1: best.hw, e2: best.hw };
-    osmZ.push(z); addZ(z);
+    const t0 = Math.max(0, Math.min(L, (c.x - best.x0) * tx + (c.z - best.z0) * tz));
+    const z = { x: best.x0 + tx * t0, z: best.z0 + tz * t0, tx, tz, e1: best.hw, e2: best.hw,
+      extraClearance: Math.max(0, zebraLengthForRoad(roads[best.id]) / 2 - 1.6) };
+    addZ(z);
   }
   for (const z of (tile && tile.zebras) || []) addZ(z);
   const zebraAt = (x, z, along = ZB_CLEAR) => {   // the zebra this spot is on (within `along` m of its middle along its road, across it to its edges and a little), or null
     const ci = Math.floor(x / cell), cj = Math.floor(z / cell);
     for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const q of zgrid.get(i * 100003 + j) || []) {
       const dx = x - q.x, dz = z - q.z, u = dx * q.tx + dz * q.tz, v = -dx * q.tz + dz * q.tx;
-      if (Math.abs(u) < along && v < q.e1 + 0.6 && v > -q.e2 - 0.6) return q;
+      if (Math.abs(u) < along + (q.extraClearance || 0) && v < q.e1 + 0.6 && v > -q.e2 - 0.6) return q;
     }
     return null;
   };
   let n = 0;
   for (let id = 0; id < roads.length; id++) {
     const r = roads[id], w = cw(r);
-    if (!w || r.tn || r.br || r.j === 'roundabout' || w < 5.5 || r.p.length < 4) continue;
+    const roundabout = r.j === 'roundabout';
+    const markedRing = roundabout && r.o && r.l >= 2 && r.l <= 4;
+    if (!w || r.tn || r.br || (roundabout && !markedRing) || w < 5.5 || r.p.length < 4) continue;
     // samples every SAMPLE m along the line: position, direction, arc length, blocked (a junction here, or the centro) and the offsets of the left and right edge lines
     const S = []; let base = 0, at = 0;
     for (let i = 0; i + 3 < r.p.length; i += 2) {
@@ -524,9 +533,10 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     }
     const lanes = Math.max(1, r.l || Math.round((Lx[0] - Rx[0]) / 3.2)), wide = (mask && fastRoad(r)) ? Math.min(4, Math.max(lanes, Math.round((Lx[Math.floor(m / 2)] - Rx[Math.floor(m / 2)]) / 3.6))) : lanes;
     const offAt = (i, f) => Lx[i] + (Rx[i] - Lx[i]) * f;   // f: 0 the left edge line, 1 the right
-    const pos = (a, f) => { // the point at arc a, fraction f across the carriageway
+    const pos = (a, f, lateral = 0) => { // the point at arc a, fraction f across the carriageway
       const i = Math.min(m - 2, Math.max(0, Math.floor((a - S[0].a) / SAMPLE))), s0 = S[i], s1 = S[i + 1], u = Math.min(1, Math.max(0, (a - s0.a) / SAMPLE));
-      const o = offAt(i, f) * (1 - u) + offAt(i + 1, f) * u, tx = s0.tx + (s1.tx - s0.tx) * u, tz = s0.tz + (s1.tz - s0.tz) * u, l = Math.hypot(tx, tz) || 1;
+      const o = offAt(i, f) * (1 - u) + offAt(i + 1, f) * u + lateral;
+      const tx = s0.tx + (s1.tx - s0.tx) * u, tz = s0.tz + (s1.tz - s0.tz) * u, l = Math.hypot(tx, tz) || 1;
       return [s0.x + (s1.x - s0.x) * u - tz / l * o, s0.z + (s1.z - s0.z) * u + tx / l * o];
     };
     // A lane narrower than THIN m of asphalt has no centre line and no lane dividers (zw22, Via Cannolicchio: 4.4 m of asphalt between two walls, painted as a two-lane
@@ -556,14 +566,14 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     const freeAt = a => { const i = Math.min(m - 1, Math.max(0, Math.round((a - S[0].a) / SAMPLE))); return !blocked[i]; };
     // f across the carriageway; mode 'dash' | 'solid' | 'centre' (dashed, solid for the last APPROACH m before a junction)
     const openAt = a => !fastOpen || fastOpen[Math.min(m - 1, Math.max(0, Math.round((a - S[0].a) / SAMPLE)))];
-    const line = (f, mode, hw, onlyOpen) => {   // onlyOpen: a solid line only where a lane is a fast road
+    const line = (f, mode, hw, onlyOpen, lateral = 0) => {   // onlyOpen: a solid line only where a lane is a fast road
       const a0 = S[0].a, a1 = S[m - 1].a;
-      if (mode === 'solid') {   // continuous in 6 m pieces
-        for (let a = a0; a < a1 - 0.6; a += 6) {
-          const b = Math.min(a1, a + 6); if (!(freeAt(a) && freeAt((a + b) / 2) && freeAt(b))) continue;
+      if (mode === 'solid') {   // continuous in 3 m pieces so solid lines follow curves and slopes cleanly
+        for (let a = a0; a < a1 - 0.6; a += 3) {
+          const b = Math.min(a1, a + 3); if (!(freeAt(a) && freeAt((a + b) / 2) && freeAt(b))) continue;
           if (onlyOpen && !(openAt(a) && openAt(b))) continue;
           if (bareAt((a + b) / 2)) continue;
-          const p = pos(a, f), q = pos(b, f); if (rng() < 0.04) continue;
+          const p = pos(a, f, lateral), q = pos(b, f, lateral);
           quad(p[0], p[1], q[0], q[1], hw, 0.8 + 0.2 * rng());
         }
         return;
@@ -582,16 +592,23 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
       if (mode === 'centre') {   // the approach: solid from the junction back APPROACH m
         for (let i = 0; i + 1 < m;) {
           if (blocked[i] || near[i] >= APPROACH || (thin && thin[i]) || (bare && bare[i])) { i++; continue; }
-          let j = i; while (j + 1 < m && !blocked[j + 1] && near[j + 1] < APPROACH && !(thin && thin[j + 1]) && !(bare && bare[j + 1]) && S[j + 1].a - S[i].a < 6) j++;
+          let j = i; while (j + 1 < m && !blocked[j + 1] && near[j + 1] < APPROACH && !(thin && thin[j + 1]) && !(bare && bare[j + 1]) && S[j + 1].a - S[i].a < 3.6) j++;
           if (j > i) { const p = pos(S[i].a, f), q = pos(S[j].a, f); quad(p[0], p[1], q[0], q[1], hw, 0.8 + 0.2 * rng()); }
-          i = j + 1;
+          i = j > i ? j : i + 1;
         }
       }
     };
     if (r.o) {
-      for (let i = 1; i < wide; i++) line(i / wide, 'dash', 0.075);   // lane dividers, dashed
+      const count = markedRing ? r.l : wide;
+      for (let i = 1; i < count; i++) line(i / count, 'dash', 0.075);
+    } else if (w >= 11 && r.l >= 4 && r.l <= 8 && r.l % 2 === 0) {
+      // Reconstruct a symmetric two-way carriageway only when the mapped lane count supports it.
+      // Two 15 cm stripes with a 15 cm gap. See D.P.R. 495/1992, art. 139.
+      line(0.5, 'solid', 0.075, false, -0.15);
+      line(0.5, 'solid', 0.075, false, 0.15);
+      for (let lane = 1; lane < r.l; lane++) if (lane !== r.l / 2) line(lane / r.l, 'dash', 0.075);
     } else if (w >= 11) {
-      line(0.5, 'solid', 0.09);   // four lanes or more: solid centre line, dashed lane lines either side
+      line(0.5, 'solid', 0.09);
       line(0.25, 'dash', 0.075); line(0.75, 'dash', 0.075);
     } else {
       line(0.5, 'centre', 0.075);   // two lanes: dashed white centre line, solid on the way to a junction
@@ -599,14 +616,15 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     const edgeOld = EDGE_LINED.has(r.k) || (EDGE_IF_FAST.has(r.k) && (r.ms || 0) >= 50 && !r.pk);
     // (a lane has them only where it is a fast road). A fast road's lines are put at the asphalt it really has (the mask above), so a carriageway the data gives 6 m (the A29
     // at Isola, two lanes and a shoulder: nw13) has them too; before, anything under 7 m mapped had none.
-    if ((w >= 7 || (mask && fastRoad(r))) && (edgeOld || isFastRoad(r))) { line(0, 'solid', 0.06, !edgeOld); line(1, 'solid', 0.06, !edgeOld); }
+    if (!roundabout && (w >= 7 || (mask && fastRoad(r))) && (edgeOld || isFastRoad(r))) { line(0, 'solid', 0.06, !edgeOld); line(1, 'solid', 0.06, !edgeOld); }
     if (sliceOver()) yield;
   }
   // stop lines: a bar across the lanes that approach a traffic signal, STOP_BACK m before it, on every road that meets it
   for (const sg of (tile && tile.signals) || []) {
     if (skip && skip(sg.x, sg.z)) continue;
     const seen = new Set();
-    for (const s of grid.get(Math.floor(sg.x / cell) * 100003 + Math.floor(sg.z / cell)) || []) {
+    const ci = Math.floor(sg.x / cell), cj = Math.floor(sg.z / cell);
+    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const s of grid.get(i * 100003 + j) || []) {
       const r = roads[s.id]; if (seen.has(s.id) || r.br || r.j === 'roundabout' || cw(r) < 5.5 || distSeg(sg.x, sg.z, s) > 5) continue;
       seen.add(s.id);
       const p = r.p, hwr = cw(r) / 2;
@@ -630,7 +648,21 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
         if (!free) continue;
         // (tx, tz) points away from the node; the traffic travels along (-tx, -tz); its right is (tz, -tx) ... in game metres (x east, z south) the right of travel (a, b) is (-b, a)
         const ax = -tx, az = -tz, rx = -az, rz = ax;
-        const c0 = r.o ? -hwr + 0.3 : 0.3, c1 = hwr - 0.3;   // a two-way road: the right half only
+        let c0 = r.o ? -hwr + 0.3 : 0.3, c1 = hwr - 0.3;   // a two-way road: the right half only
+        if (amask) {
+          // Keep the entire stroke in the connected portion of asphalt at the approach.
+          const paved = lateral => {
+            const px = x + lateral * rx, pz = z + lateral * rz;
+            return amask(px - tx * 0.2, pz - tz * 0.2) && amask(px + tx * 0.2, pz + tz * 0.2);
+          };
+          const center = r.o ? 0 : c0;
+          if (!paved(center)) continue;
+          c0 = center;
+          while (r.o && c0 - 0.2 >= -hwr + 0.3 && paved(c0 - 0.2)) c0 -= 0.2;
+          let edge = center;
+          while (edge + 0.2 <= c1 && paved(edge + 0.2)) edge += 0.2;
+          c1 = edge;
+        }
         if (c1 - c0 < 1) continue;
         quad(x + rx * c0, z + rz * c0, x + rx * c1, z + rz * c1, 0.2, 0.85 + 0.15 * rng());
         n++;
@@ -684,16 +716,6 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     }
     if (sliceOver()) yield;
   }
-  // zebra crossings at OSM crossing nodes (found above): bars 0.5 m wide, 3 m long, along the road, across its whole width
-  for (const zc of osmZ) {
-    const { tx, tz } = zc, nx = -tz, nz = tx, cx = zc.x, cz = zc.z, half = zc.e1, bars = Math.max(2, Math.floor(half * 2 / 1.0));
-    for (let b = 0; b < bars; b++) {
-      const off = -half + 0.5 + b * ((half * 2 - 1) / Math.max(1, bars - 1));
-      const sx = cx + nx * off, sz = cz + nz * off;
-      quad(sx - tx * 1.6, sz - tz * 1.6, sx + tx * 1.6, sz + tz * 1.6, 0.25, 0.82 + 0.18 * rng());
-    }
-    if (sliceOver()) yield;
-  }
   if (!nq) return null;
   const idx = new Uint32Array(P.length / 3); for (let i = 0; i < idx.length; i++) idx[i] = i;
   const geo = new THREE.BufferGeometry();
@@ -701,8 +723,8 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(Cc), 3));
   geo.setIndex(new THREE.BufferAttribute(idx.length < 65536 ? new Uint16Array(idx) : idx, 1));
-  paintMat = paintMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3.5, polygonOffsetUnits: -3.5 });
-  const m = new THREE.Mesh(geo, paintMat); m.name = 'road_paint'; m.receiveShadow = true;
+  paintMat = paintMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  const m = new THREE.Mesh(geo, paintMat); m.name = 'road_paint'; m.castShadow = false; m.receiveShadow = true; m.renderOrder = 2;
   const g = new THREE.Group(); g.add(m); g.userData.tris = P.length / 9;
   return g;
 }
