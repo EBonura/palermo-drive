@@ -85,6 +85,7 @@ const LAMIERA = [   // [id, title, artist]
   ['stesso-sporco-sangue-no-work', 'No Work', 'Stesso Sporco Sangue'],
   ['inside-the-hole-beer-sex-and-fuckin-roll', "Beer! Sex!... And Fuckin' Roll!!!", 'Inside The Hole'],
   ['lemmerde-playboy', 'Playboy', 'Lemmerde'],
+  ['cerberus-heads-mind-eulogy', 'Mind Eulogy', 'Cerberus Heads'],
 ].map(([id, title, by]) => ({ id, title, by }));
 // Radio Palifornia: the owner adds tracks as they arrive (21 Nov 2026). Sources and permissions: assets/music/CREDITS.md.
 const PALIFORNIA = [   // [id, title, artist]

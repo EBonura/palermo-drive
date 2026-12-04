@@ -186,6 +186,7 @@ Rock and metal from Palermo bands. Re-encoded for the web and loudness normalise
 | No Work | Stesso Sporco Sangue |  | Audio file sent by WhatsApp |
 | Beer! Sex!... And Fuckin' Roll!!! | Inside The Hole | ℗ 2011 Rosalino Zappia | Album Impressions (2011) |
 | Playboy | Lemmerde |  | Album Catarsiaddosso |
+| Mind Eulogy | Cerberus Heads |  | WAV sent by email |
 
 ## Car radio: Radio Palifornia
 
