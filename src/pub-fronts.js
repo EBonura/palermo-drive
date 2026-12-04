@@ -781,7 +781,66 @@ function* buildMindhouse() {
   return F.finish();
 }
 
-const BUILDERS = { krust: buildKrust, whisky: buildWhisky, taverna: buildTaverna, punkfunk: buildPunkfunk, wdmagione: buildWdMagione, lizard: buildLizard, monkey: buildMonkey, sanlorenzo: buildSanlorenzo, polacco: buildPolacco, drunks: buildDrunks, mindhouse: buildMindhouse };
+// ---------------------------------------------------------------------------------------------------------------------------------- Castigamatti
+// Piazza Aragona 5-6 (docs/pubs.md section 14; photos of the Restaurant Guru and Vinyl World listings, looking only): a faded salmon-pink plaster wall with grey patches, one wide dark
+// square-headed doorway with an iron trellis gate, a ceiling of stacked wooden crates inside under red and purple light, a round badge sign ("DOWNTOWN PALERMO, CASTIGAMATTI, 2015", the logo of the
+// listings; no photo shows it on the wall, so its place over the door is a guess), a mustard cantilever parasol, vintage armchairs and café tables on the cobbles, a lemon tree in a pot, string lights.
+function cgBadge() {
+  const [c, g] = canvas(256, 256), cx = 128, cy = 128;
+  g.fillStyle = '#f2efe6'; g.beginPath(); g.arc(cx, cy, 124, 0, TAU); g.fill(); g.strokeStyle = '#2b2b2b'; g.lineWidth = 8; g.beginPath(); g.arc(cx, cy, 120, 0, TAU); g.stroke();
+  g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, 100, 0, TAU); g.stroke();
+  g.fillStyle = '#2b2b2b'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 20px "Helvetica Neue", Arial, sans-serif'; g.fillText('DOWNTOWN', cx, 62); g.fillText('PALERMO', cx, 84); g.fillText('2015', cx, 204);
+  g.fillStyle = '#7fb89a'; g.fillRect(14, 104, 228, 48); g.fillStyle = '#5e9a7c'; g.fillRect(14, 104, 228, 5); g.fillRect(14, 147, 228, 5);
+  g.fillStyle = '#1f2a24'; g.font = '700 31px "Helvetica Neue", Arial, sans-serif'; g.fillText('CASTIGAMATTI', cx, 130);
+  return texOf(c, 4);
+}
+function* cgWall() {
+  const P = yield* wallPaint(7.0, 5.2, { base: '#d3a083', courses: 0, plinth: 0.45, plinthColor: '#6c665e', speck: 8000, dark: '#8a5a44', light: '#f2d2bc' }), { g } = P;
+  for (let k = 0; k < 16; k++) { const cx = -3.3 + rnd() * 6.6, cy = 0.8 + rnd() * 3.8, r = 0.15 + rnd() * 0.4; g.fillStyle = rnd() < 0.6 ? 'rgba(150,140,126,.8)' : 'rgba(176,118,92,.7)'; g.beginPath(); for (let a = 0; a < 7; a++) { const rr = r * (0.6 + rnd() * 0.6), ang = a / 7 * TAU; g.lineTo(P.x(cx + Math.cos(ang) * rr), P.y(cy + Math.sin(ang) * rr)); } g.closePath(); g.fill(); }
+  rectM(P, -1.5, 0, 3.0, 3.1, '#171011');                                                 // the doorway (room and gate cover it)
+  for (const u of [-3.2, 2.5]) { rectM(P, u, 0.7, 0.7, 1.0, '#3a2c2a'); rectM(P, u + 0.05, 0.75, 0.6, 0.9, ['#e8d8b0', '#c8dcd0'][u < 0 ? 0 : 1]); }   // two posters
+  return texOf(P.c);
+}
+function cgInside() {   // the doorway open: crate ceiling, patchy dark wall, a wooden bar with the decks, red and purple light
+  const [c, g] = canvas(400, 300), gr = g.createLinearGradient(0, 0, 0, 300);
+  gr.addColorStop(0, '#2a1410'); gr.addColorStop(0.5, '#3a1626'); gr.addColorStop(1, '#4a2030'); g.fillStyle = gr; g.fillRect(0, 0, 400, 300);
+  for (let y = 0; y < 70; y += 14) for (let x = (y / 14 & 1) * 20; x < 400; x += 40) { g.fillStyle = ['#8a6a42', '#a27c4c', '#74583a'][((x + y) / 7 | 0) % 3]; g.fillRect(x, y, 36, 11); }   // stacked crates
+  for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(210,200,190,.3)'; g.beginPath(); g.arc(rnd() * 400, 90 + rnd() * 120, 6 + rnd() * 18, 0, TAU); g.fill(); }   // the peeling patches
+  g.fillStyle = 'rgba(255,60,50,.25)'; g.fillRect(0, 70, 400, 150);
+  g.fillStyle = '#b88a52'; g.fillRect(60, 190, 280, 50); g.fillStyle = '#d8a868'; g.fillRect(60, 186, 280, 6);   // the wooden bar
+  g.fillStyle = '#1a1a1c'; g.fillRect(150, 172, 44, 14); g.fillRect(206, 172, 44, 14);   // two decks
+  g.fillStyle = '#e8e8dc'; g.beginPath(); g.arc(300, 40, 12, 0, TAU); g.fill();   // the mirror ball
+  g.strokeStyle = '#0c0c0e'; g.lineWidth = 3; for (let x = 6; x < 400; x += 22) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 300); g.stroke(); }   // the trellis
+  return texOf(c);
+}
+function cgGate() {   // closed: a dark steel shutter with stickers and a sprayed tag
+  const [c, g] = canvas(400, 300);
+  g.fillStyle = '#4e4a48'; g.fillRect(0, 0, 400, 300);
+  for (let m = 0; m < 300; m += 9) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, m + 5, 400, 4); g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(0, m, 400, 2); }
+  g.fillStyle = '#7fb89a'; g.beginPath(); g.arc(200, 130, 36, 0, TAU); g.fill(); g.fillStyle = '#1f2a24'; g.font = '700 14px Arial'; g.textAlign = 'center'; g.fillText('CASTIGAMATTI', 200, 135);
+  for (let i = 0; i < 9; i++) { g.fillStyle = ['#e8e2d0', '#e0a050', '#8a5ad0', '#d86a6a'][i % 4]; g.fillRect(rnd() * 370, 190 + rnd() * 90, 14 + rnd() * 20, 10 + rnd() * 14); }
+  speck(g, 400, 300, 800, 0.25, '#000', '#c8c4c0');
+  return texOf(c);
+}
+function* buildCastigamatti() {
+  const F = new Front();
+  F.quad(yield* cgWall(), 0, 0, 0.03, 7.0, 5.2, { offset: 2, glow: 0.06 });
+  const room = F.quad(yield* P(cgInside), 0, 0, 0.08, 3.0, 3.1, { basic: true }), shut = F.quad(yield* P(cgGate), 0, 0, 0.11, 3.0, 3.1, { offset: 1 });
+  F.box(-1.55, 0, 0.09, 0.1, 3.15, 0.14, '#3a2e2a'); F.box(1.55, 0, 0.09, 0.1, 3.15, 0.14, '#3a2e2a'); F.box(0, 3.1, 0.09, 3.2, 0.12, 0.14, '#3a2e2a');   // the frame
+  F.quad(yield* P(cgBadge), 0, 3.5, 0.12, 1.0, 1.0, { alpha: true, glow: 0.5, offset: 1 });   // the round badge over the door
+  F.light(-1.1, 2.9, 0.4, 1.6, '#ff6a50', 0.6); F.light(1.1, 2.9, 0.4, 1.6, '#c070ff', 0.5); F.light(0, 1.5, 0.4, 3.0, '#ff7a60', 0.45);
+  // a mustard cantilever parasol on the left, vintage armchairs and round café tables, a lemon tree in a pot
+  F.cyl(-3.3, 0, 1.6, 0.04, 2.6, '#3a3a3a', 6); F.push(new THREE.ConeGeometry(1.7, 0.4, 4).rotateY(Math.PI / 4).translate(-3.3, 2.75, 1.6), '#d9a92a');
+  for (const [tx, tz] of [[-2.6, 2.4], [1.8, 2.0], [3.0, 3.0]]) { F.table(tx, tz, 0.4, 0.72, '#4a3a2c', '#9a7448'); F.chair(tx - 0.7, tz + 0.1, Math.PI / 2, '#6a4a30'); F.chair(tx + 0.7, tz + 0.1, -Math.PI / 2, '#6a4a30'); yield; }
+  for (const [ax, az, ry] of [[-0.9, 3.0, 0.3], [0.5, 3.4, -0.4]]) { F.box(ax, 0.25, az, 0.8, 0.5, 0.75, '#ece3d0'); F.box(ax, 0.75, az - 0.3, 0.8, 0.55, 0.14, '#ece3d0'); F.box(ax - 0.45, 0.4, az, 0.1, 0.25, 0.75, '#5a3c24'); F.box(ax + 0.45, 0.4, az, 0.1, 0.25, 0.75, '#5a3c24'); }
+  F.cyl(3.6, 0, 0.9, 0.3, 0.45, '#a8643c', 10, 0.22); F.cyl(3.6, 0.4, 0.9, 0.04, 1.2, '#5a4026', 5); F.push(new THREE.SphereGeometry(0.62, 9, 7).translate(3.6, 1.9, 0.9), '#4f8a3a'); F.push(new THREE.SphereGeometry(0.07, 5, 4).translate(3.4, 1.75, 1.15), '#f0d040');
+  F.pool(0, 2.0, 3.6, '#ff8060', 0.45);
+  F.hooks.push((night, open) => { room.visible = open; shut.visible = !open; });
+  yield;
+  return F.finish();
+}
+
+const BUILDERS = { castigamatti: buildCastigamatti, krust: buildKrust, whisky: buildWhisky, taverna: buildTaverna, punkfunk: buildPunkfunk, wdmagione: buildWdMagione, lizard: buildLizard, monkey: buildMonkey, sanlorenzo: buildSanlorenzo, polacco: buildPolacco, drunks: buildDrunks, mindhouse: buildMindhouse };
 
 export function* buildFrontIter(kind) {
   const b = BUILDERS[kind]; if (!b) return null;
