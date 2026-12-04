@@ -697,17 +697,21 @@ function walkPhysics(dt) {
   const collisionStart = footPerf ? performance.now() : 0;
   const ox = car.x, oz = car.z;
   const oldFloor = groundY(ox, oz) + (car.deck || 0);
-  const nx = car.x + car.vx * dt, nz = car.z + car.vz * dt;
-  let px = nx, pz = nz;
-  walls2d.query(nx - 0.28, nz - 0.28, nx + 0.28, nz + 0.28, s => {
-    if (s.lv !== undefined && Math.abs(oldFloor - s.lv) > 2.6) return;
-    const [qx, qz] = closestOnSeg(px, pz, s), dx = px - qx, dz = pz - qz, d = Math.hypot(dx, dz);
-    if (d < 0.28) {
-      const ex = s[2] - s[0], ez = s[3] - s[1], el = Math.hypot(ex, ez) || 1;
-      const ux = d > 1e-4 ? dx / d : -ez / el, uz = d > 1e-4 ? dz / d : ex / el, push = 0.28 - d;
-      px += ux * push; pz += uz * push;
-    }
-  });
+  // the move is taken in steps of at most 0.16 m, under the walker's 0.28 m radius, so a sprint on a slow frame cannot step clean through a thin wall (Marco's substeps)
+  const stepDx = car.vx * dt, stepDz = car.vz * dt, substeps = Math.max(1, Math.min(8, Math.ceil(Math.hypot(stepDx, stepDz) / 0.16)));
+  let px = ox, pz = oz;
+  for (let sub = 0; sub < substeps; sub++) {
+    px += stepDx / substeps; pz += stepDz / substeps;
+    walls2d.query(px - 0.28, pz - 0.28, px + 0.28, pz + 0.28, s => {
+      if (s.lv !== undefined && Math.abs(oldFloor - s.lv) > 2.6) return;
+      const [qx, qz] = closestOnSeg(px, pz, s), dx = px - qx, dz = pz - qz, d = Math.hypot(dx, dz);
+      if (d < 0.28) {
+        const ex = s[2] - s[0], ez = s[3] - s[1], el = Math.hypot(ex, ez) || 1;
+        const ux = d > 1e-4 ? dx / d : -ez / el, uz = d > 1e-4 ? dz / d : ex / el, push = 0.28 - d;
+        px += ux * push; pz += uz * push;
+      }
+    });
+  }
   let leavingLand = false;
   if (world?.manifest && !world.isLand(px, pz)) {
     const level = hooks.level?.(px, pz, oldFloor + 0.3);
