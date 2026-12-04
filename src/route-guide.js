@@ -236,6 +236,11 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
     if (!R.pts || R.len <= 0) return null;
     return at(R, Math.min(R.len, R.s0 + dist * clamp(1 - (R.d - 25) / 40, 0, 1)), P);
   }
+  // metres still to drive to (x, z), for the mission cards: along the route when it ends there (so a card and the turn sign say the same), else in a straight line
+  function left(x, z) {
+    const p = R.pts, n = p ? p.length : 0;
+    return n && Math.hypot(p[n - 2] - x, p[n - 1] - z) < GUIDE.NAV_FAR ? Math.max(0, R.len - R.s0) : Math.hypot(x - car.x, z - car.z);
+  }
   const state = () => ({ mode, fixed, dest, rIsB, bS, bMax, s0: R.s0, d: R.d, len: R.len, pts: R.pts ? R.pts.length / 2 : 0, mapN: mapRoute.length, i0: mapRoute.i0, offT, awayN, wrongT, turnT, parT, hold, clk, nav: !!navGraph(), ...st });
-  return { path, to, off, update, ahead, state, has: () => !!R.pts, replan, route: () => R.pts, base: () => B.pts };
+  return { path, to, off, update, ahead, left, state, has: () => !!R.pts, replan, route: () => R.pts, base: () => B.pts };
 }
