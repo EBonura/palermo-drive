@@ -1,3 +1,4 @@
+import { createFacadePainter } from './architecture/facade-painter.js';
 // City landmarks, batch G: Oratorio del Rosario di Santa Cita, Oratori di Porto e Riporto, Madonna dei Rimedi, Chiesa e Collegio di Santa Maria della Sapienza (Palermo). Registered in src/landmarks-city.js.
 // Each replaces its OSM footprint (skipIds). Frame F per monument: origin on the ground in the middle of the front, +z out of the front, local x along the front. The real front was chosen from the footprint edge that faces the named street.
 // Reference photos (Wikimedia Commons, looked at, nothing copied):
@@ -8,7 +9,8 @@
 //   a stone cartouche with two putti and two crown finials on a plain plaster panel, a carved frieze band at the top, a stone corner pilaster, steps up to the door, iron door in dark brown, weathered paint and damp. The photo shows only about 5 m of the front: the rest of the 13 m front is plain weathered wall by assumption.
 //  Oratori di Porto e Riporto and Santa Maria della Sapienza (Collegio, Piazza Magione): no photo of either exists on Commons (category search and file search found none), so both are kept simple and are NOT portraits: weathered plaster blocks in the palette of the other Kalsa photos, a stone portal, rows of windows.
 import * as THREE from 'three';
-import { PI, bx, cyl, cone, sphere, extrude, prism, shell, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, paintAshlar, RNG } from './lmc-kit.js';
+import { PI, bx, cyl, cone, sphere, extrude, cappedPrism, shell, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable, statue, paintAshlar, RNG } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 
 // ---- shared helpers ----
 const mkFrame = (mid, n) => ({
@@ -34,13 +36,6 @@ function fitNave(loc, hwMax, minLen) {   // the widest straight box behind the f
   return null;
 }
 // a canvas toolbox in metres: x from the left edge, y up from the bottom
-function tools(g, w, h, mw, mh, x0 = 0) {
-  const sx = w / mw, sy = h / mh, X = x => (x - x0) * sx, Y = y => h - y * sy;
-  const R = (a, b, c, d, col) => { g.fillStyle = col; g.fillRect(X(a), Y(d), (c - a) * sx, (d - b) * sy); };
-  const arch = (x, y0, y1, ww, col) => { const r = ww / 2; g.fillStyle = col; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const tri = (a, c, y, hh, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(X(a), Y(y)); g.lineTo(X((a + c) / 2), Y(y + hh)); g.lineTo(X(c), Y(y)); g.fill(); };
-  return { sx, sy, X, Y, R, arch, tri };
-}
 // wear: mottled stains, rain streaks, soot under ledges, damp at the foot and patches where the plaster has fallen and the stone shows through
 function weather(g, w, h, T, seed, o = {}) {
   const r = RNG(seed), { sx, sy, X, Y } = T, mw = w / sx, mh = h / sy;
@@ -67,7 +62,7 @@ function weather(g, w, h, T, seed, o = {}) {
 }
 // side wall bay (4.5 m wide, hm high): plaster, plinth, a cornice, one arched window per row, worn
 function paintBay(g, w, h, hm, o) {
-  const T = tools(g, w, h, 4.5, hm), { R, arch } = T;
+  const T = createFacadePainter(g, w, h, 4.5, hm, { originX: 0 }), { R, arch } = T;
   g.fillStyle = o.base; g.fillRect(0, 0, w, h); noiseDots(g, w, h, w * h / 60, 2, o.seed, ['rgba(150,110,60,0.09)', 'rgba(255,245,215,0.08)']);
   R(0, 0, 4.5, 0.9, o.plinth); R(0, hm - 0.7, 4.5, hm, o.cornice); R(0, hm - 1.0, 4.5, hm - 0.7, 'rgba(50,30,15,0.30)');
   for (const y of o.rows) { arch(2.25, y, y + o.wh, 1.5, o.frame); arch(2.25, y + 0.2, y + o.wh - 0.15, 1.1, '#2b3238'); R(2.2, y + 0.2, 2.3, y + o.wh - 0.5, '#6b5a44'); R(0.8, y - 0.12, 3.7, y, o.frame); }
@@ -77,15 +72,14 @@ function paintBay(g, w, h, hm, o) {
 // one church or oratory: body clipped behind the front, gable nave where it fits, the painted front slab, then trims(env)
 function build(C) {
   initShared();
-  const { toW, toL } = mkFrame(C.mid, C.n), pts = pairsOf(C.p), loc = pts.map(toL), gr = groundRange(pts);
+  const { toW, toL } = mkFrame(C.origin, C.face), pts = pairsOf(C.p), loc = pts.map(toL), gr = groundRange(pts);
   const y0 = Math.min(groundY(...toW(-C.FW / 2, 1)), groundY(...toW(C.FW / 2, 1)), groundY(...toW(0, 1)));
-  const F = frame(C.mid[0], y0, C.mid[1], C.n[0], C.n[1]), at = (x, y, z) => mul(F, tr(x, y, z)), K = C.k;
+  const F = frame(C.origin[0], y0, C.origin[1], C.face[0], C.face[1]), at = (x, y, z) => mul(F, tr(x, y, z)), K = C.k;
   defMat(K + 'F', C.tw, C.th, [C.FW, C.FH], C.paint);
   defMat(K + 'W', 128, 256, [4.5, C.EAVE], (g, w, h) => paintBay(g, w, h, C.EAVE, C.wall));
   begin(y0);
   const body = clipFront(loc, -0.1, toW);
-  prism(K + 'W', body, Math.min(gr.lo, y0) - 1.5, y0 + C.EAVE, { uvo: [0, -y0 / C.EAVE] });
-  prism('flat', body, y0 + C.EAVE, y0 + C.EAVE + 0.12, { c: C.roof });
+  cappedPrism(K + 'W', body, Math.min(gr.lo, y0) - 1.5, y0 + C.EAVE, { roof: C.roof, uvo: [0, -y0 / C.EAVE] });
   const solids = [[C.p, null, y0 + C.EAVE]];
   const nave = C.nave ? fitNave(loc, C.nave[0], C.nave[1]) : null;
   if (nave) {
@@ -101,11 +95,11 @@ function build(C) {
 // =====================================================================================================
 // Madonna dei Rimedi (w1185704646): front on the 21.1 m edge onto Piazza Indipendenza
 // =====================================================================================================
-const RM = { id: 'w1185704646', p: [-1010.7, 665.5, -996.7, 688.2, -983.1, 680.1, -968.2, 670.9, -970.1, 668, -949.4, 655.1, -948.9, 652.6, -959.9, 634.6, -961.7, 635.7], mid: [-954.4, 643.6], n: [0.853, -0.521] };
+const RM = FP.osmW1185704646;
 const RFW = 21.1, RLOW = 8.6, RUPC = 15.0, RPED = 2.8, RFH = 19.2;
 const PINK = '#c4806a', PINKD = '#9f6552', PINKL = '#d99b86', WHT = '#ebe6de';
 function paintRimedi(g, w, h) {
-  const T = tools(g, w, h, RFW, RFH, -RFW / 2), { R, arch, tri, X, Y, sx, sy } = T;
+  const T = createFacadePainter(g, w, h, RFW, RFH, { originX: -RFW / 2 }), { R, arch, tri, X, Y, sx, sy } = T;
   g.fillStyle = WHT; g.fillRect(0, 0, w, h); noiseDots(g, w, h, w * h / 60, 2, 8101, ['rgba(120,130,150,0.07)', 'rgba(255,255,255,0.10)', 'rgba(150,120,90,0.06)']);
   const pil = (x, y0, y1, ww) => { R(x - ww / 2, y0, x + ww / 2, y1, PINK); R(x - ww / 2, y0, x - ww / 2 + 0.1, y1, 'rgba(255,225,205,0.4)'); R(x + ww / 2 - 0.14, y0, x + ww / 2, y1, 'rgba(70,30,20,0.32)'); R(x - ww / 2 - 0.12, y1 - 0.55, x + ww / 2 + 0.12, y1, PINKL); R(x - ww / 2 - 0.1, y0, x + ww / 2 + 0.1, y0 + 0.45, PINKL); for (let k = 0; k < 4; k++) R(x - ww / 2 + 0.05, y1 - 0.5, x + ww / 2 - 0.05, y1 - 0.5 + 0.05 + k * 0.0, 'rgba(70,30,20,0.0)'); };
   R(-RFW / 2, 0, RFW / 2, 1.0, PINKD); R(-RFW / 2, 1.0, RFW / 2, 1.15, PINKL);
@@ -169,10 +163,10 @@ const MADONNA_REMEDI = {
 // =====================================================================================================
 // Oratorio del Rosario di Santa Cita (w143736591): front on the 13.1 m edge onto Via Valverde
 // =====================================================================================================
-const OR = { id: 'w143736591', p: [142.3, -584.6, 159, -591.1, 167.4, -569.8, 163, -568.1, 170.7, -548.8, 158.5, -544], mid: [164.6, -546.4], n: [0.366, 0.931] };
+const OR = FP.osmW143736591;
 const OFW = 13.1, OFH = 8.6, OSTN = '#c3a276', OSTD = '#a98a60', OPAN = '#cbbd9c';
 function paintOratorio(g, w, h) {
-  const T = tools(g, w, h, OFW, OFH, -OFW / 2), { R, arch, X, Y, sx, sy } = T;
+  const T = createFacadePainter(g, w, h, OFW, OFH, { originX: -OFW / 2 }), { R, arch, X, Y, sx, sy } = T;
   paintAshlar(g, w, h, OFW, OFH, 0.42, 1.1, OSTN, '#917852', 8201, 2, 0.08);
   // the plaster panel of the middle and right, over the stone
   R(-2.4, 5.6, 6.3, 8.0, OPAN); R(-6.55, 0, -2.7, 8.6, 'rgba(0,0,0,0)');
@@ -213,10 +207,10 @@ const ORATORIO_SANTA_CITA = {
 // =====================================================================================================
 // Oratori di Porto e Riporto (w223122620): no photo found, simple: front on the 14.1 m edge onto Via Merlo
 // =====================================================================================================
-const PR = { id: 'w223122620', p: [546.6, -116.4, 551.3, -118.3, 548, -128.9, 541.9, -146.8, 536.3, -144.7, 523.8, -139.8, 533.2, -111.9], mid: [539.9, -114.2], n: [0.318, 0.948] };
+const PR = FP.osmW223122620;
 const PFW = 14.1, PFH = 9.2, PPL = '#d3bb8a', PST = '#bfa07a';
 function paintPorto(g, w, h) {
-  const T = tools(g, w, h, PFW, PFH, -PFW / 2), { R, arch, tri } = T;
+  const T = createFacadePainter(g, w, h, PFW, PFH, { originX: -PFW / 2 }), { R, arch, tri } = T;
   g.fillStyle = PPL; g.fillRect(0, 0, w, h); noiseDots(g, w, h, w * h / 60, 2, 8301, ['rgba(150,110,60,0.09)', 'rgba(255,245,215,0.08)']);
   R(-PFW / 2, 0, PFW / 2, 0.9, '#a98a62');
   for (const s of [-1, 1]) { R(s * 6.8 - 0.35, 0.9, s * 6.8 + 0.35, 7.4, PST); R(s * 2.9 - 0.3, 0.9, s * 2.9 + 0.3, 7.4, PST); arch(s * 4.85, 2.6, 6.0, 1.4, PST); arch(s * 4.85, 2.8, 5.8, 1.0, '#2b3238'); R(s * 4.85 - 0.8, 2.5, s * 4.85 + 0.8, 2.7, PST); }
@@ -237,10 +231,10 @@ const ORATORI_PORTO = {
 // =====================================================================================================
 // Chiesa e Collegio di Santa Maria della Sapienza (r6201052.0): no photo found. A plain college block round a court, a stone portal in the middle of the 29 m edge on the open side.
 // =====================================================================================================
-const SA = { id: 'r6201052.0', p: [717.9, 116.8, 744, 97.9, 762, 120.6, 764.4, 123.7, 767.2, 127.3, 761.2, 132.4, 754.3, 138.3, 745.9, 145.5], holes: [[732.4, 113.5, 748.6, 130.7, 755, 126.2, 738.7, 108.6]], mid: [753, 109.3], n: [0.784, -0.621] };
+const SA = FP.osmR6201052Part0;
 const SH = 12.4, SW = 9, SPH = 10.2;
 function paintSapienzaFront(g, w, h) {
-  const T = tools(g, w, h, SW, SPH, -SW / 2), { R, arch, tri } = T, ST = '#c2a47a', STD = '#a6875f';
+  const T = createFacadePainter(g, w, h, SW, SPH, { originX: -SW / 2 }), { R, arch, tri } = T, ST = '#c2a47a', STD = '#a6875f';
   g.fillStyle = ST; g.fillRect(0, 0, w, h); noiseDots(g, w, h, w * h / 60, 2, 8401, ['rgba(150,110,60,0.10)', 'rgba(255,245,215,0.08)']);
   paintAshlar(g, w, h, SW, SPH, 0.4, 1.0, ST, '#8f7550', 8402, 1.5, 0.07);
   R(-1.6, 0.0, 1.6, 4.8, STD); R(-1.35, 0.0, 1.35, 4.6, ST); arch(0, 0.0, 4.0, 2.2, '#1e1612'); R(-1.9, 4.8, 1.9, 5.2, '#b6986c'); tri(-2.1, 2.1, 5.2, 0.9, STD);
@@ -252,9 +246,9 @@ const SAPIENZA = {
   name: 'Chiesa e Collegio di Santa Maria della Sapienza', x: 742, z: 122, radius: 42, skipIds: [SA.id],
   build: () => {
     initShared();
-    const { toW } = mkFrame(SA.mid, SA.n), pts = pairsOf(SA.p), holes = [pairsOf(SA.holes[0])], gr = groundRange(pts);
+    const { toW } = mkFrame(SA.origin, SA.face), pts = pairsOf(SA.p), holes = [pairsOf(SA.holes[0])], gr = groundRange(pts);
     const y0 = Math.min(groundY(...toW(-4, 1)), groundY(...toW(4, 1)), groundY(...toW(0, 1)));
-    const F = frame(SA.mid[0], y0, SA.mid[1], SA.n[0], SA.n[1]), at = (x, y, z) => mul(F, tr(x, y, z));
+    const F = frame(SA.origin[0], y0, SA.origin[1], SA.face[0], SA.face[1]), at = (x, y, z) => mul(F, tr(x, y, z));
     defMat('saF', 384, 384, [SW, SPH], paintSapienzaFront);
     defMat('saW', 128, 256, [4.5, SH], (g, w, h) => paintBay(g, w, h, SH, { base: '#d6b98c', plinth: '#a98a62', cornice: '#dcc79e', frame: '#c4a77c', patch: '#b59870', rows: [2.0, 6.6], wh: 2.8, seed: 8421 }));
     begin(y0);

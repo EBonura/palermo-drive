@@ -10,7 +10,7 @@ const clear = P => P.page.evaluate(() => { window.__t.length = 0; });
 const until = async (fn, ms = 8000) => { for (let t = 0; t < ms; t += 150) { const v = await fn(); if (v) return v; await sleep(150); } return null; };
 const has = async (P, re, ms = 6000) => !!(await until(async () => (await toasts(P)).some(t => re.test(t)), ms));
 const card = P => P.page.evaluate(() => { const c = document.querySelector('[role=alertdialog]'); return c ? c.textContent : null; });
-const pill = P => P.page.evaluate(() => { const d = [...document.querySelectorAll('.pd-online')].find(x => x.style.bottom === '90px'); return d && d.style.display !== 'none' ? d.textContent : ''; });
+const pill = P => P.page.evaluate(() => document.querySelector('.pd-online-notice:not([hidden])')?.textContent ?? '');
 const reset = (...Ps) => Promise.all(Ps.map(P => P.page.evaluate(() => window.__p2p.resetOffers())));
 try {
   const A = await player(h, { name: 'Anna', x: 137, z: -212, extra: 'cash=20', size: [900, 500], isolated: true });

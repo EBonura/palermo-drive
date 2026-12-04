@@ -1,6 +1,6 @@
 # Lines to review
 
-Generated from `lines.js` (edit there, then run `node assets/missions/make-lines-md.mjs`).
+Generated from `lines.json` (edit there, then run `node assets/missions/make-lines-md.mjs`).
 Driver and vendor lines are Palermitan/Italian with an English gloss. Please correct spelling and idiom: anything marked (?) is one I am less sure of.
 
 ## Driver (Palermitan)
@@ -1047,7 +1047,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 - Nitro ’n cchiù, fridda, puru oltri u chinu  
   _Extra nitro, ice cold, even past full_
 
-## "Pezzo nni Manci" (the branches shown as Manci, src/friend-places.js; drafts for the owner)
+## "Pezzo nni Manci" (the Manci branches, assets/missions/friend-places.json; drafts for the owner)
 
 ### cries
 
@@ -1436,7 +1436,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 - Nianti?! Pacienza... tuinna quannu hai cchiù furtuna.  
   _Nothing?! Never mind... come back when you are luckier._
 
-## The clienti: mission titles (src/event-places.js FARE_SPOTS, `title`)
+## The clienti: mission titles (assets/missions/event-places.json FARE_SPOTS, `title`)
 
 - Quattru Canti, zeru idee  
   _qc, Quattro Canti_

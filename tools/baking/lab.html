@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Palermo Drive — Asset Baking Laboratory</title>
+  <script type="importmap">
+    { "imports": { "three": "../build/node_modules/three/build/three.module.js" } }
+  </script>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; display: grid; grid-template-columns: 340px 1fr; height: 100vh; background: #111318; color: #e8ecf2; }
+    @media (max-width: 820px) { body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } aside { max-height: 44vh; } }
+    aside { padding: 14px; border-right: 1px solid #2b303b; overflow: auto; }
+    main { position: relative; min-height: 260px; }
+    canvas { width: 100%; height: 100%; display: block; }
+    select, button { width: 100%; margin: 4px 0; padding: 7px 9px; background: #1c212b; color: #e8ecf2; border: 1px solid #303746; border-radius: 6px; cursor: pointer; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    pre { font-size: 11px; white-space: pre-wrap; color: #b8c2d0; line-height: 1.45; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <aside>
+    <h2 style="margin:0 0 8px;font-size:15px">Asset Baking Laboratory</h2>
+    <select id="category-select">
+      <option value="all">Geometry: All Pilots</option>
+      <option value="prop">Props (PDG1)</option>
+      <option value="vegetation">Vegetation (PDG1)</option>
+      <option value="texture">Textures (PDT1 / wall-paint)</option>
+      <option value="ktx2">GPU Compression (KTX2)</option>
+      <option value="lod">LODs (Vertex Clustering)</option>
+      <option value="stress">LOD Stress Test (Instanced)</option>
+      <option value="collider">Colliders (Wireframe)</option>
+      <option value="diag">Device Diagnostics &amp; Export</option>
+    </select>
+    <select id="asset-select"></select>
+    <div class="row">
+      <button id="toggle-wire">Wireframe</button>
+      <button id="toggle-overlay">Side / Overlay</button>
+    </div>
+    <div id="diag-controls" style="display:none;margin-top:6px">
+      <select id="bench-tier">
+        <option value="quick">Benchmark: Quick</option>
+        <option value="standard">Benchmark: Standard</option>
+        <option value="extended">Benchmark: Extended</option>
+      </select>
+      <button id="run-bench">Run Device Benchmark</button>
+      <div class="row">
+        <button id="export-json">Export JSON</button>
+        <button id="export-csv">Export CSV</button>
+      </div>
+      <label style="display:block;margin-top:6px;font-size:11px;color:#9aa4b2">
+        Compare imported report (JSON):
+        <input id="import-json" type="file" accept=".json" style="width:100%;margin-top:2px" />
+      </label>
+    </div>
+    <pre id="metrics">Loading...</pre>
+  </aside>
+  <main id="viewport"></main>
+  <script type="module">
+    import * as THREE from 'three';
+    import { KTX2Loader } from '../build/node_modules/three/examples/jsm/loaders/KTX2Loader.js';
+    import { entries } from '../../src/engine/assets/compiled.js';
+    import { createFurnitureCatalog, createFurnitureMaterial } from '../../src/props/street-furniture.js';
+    import { createMeshBuilder } from '../../src/geometry/mesh-builder.js';
+    import { vegetationGeometry } from '../../src/props/vegetation-geometry.js';
+    import { deserializeGeometry } from '../../src/baking/pdg-format.js';
+    import { deserializeTexture } from '../../src/baking/pdt-format.js';
+    import { PILOT_TEXTURES } from './texture-generators.js';
+    import { pixels as wallPixels, seedOf as wallSeedOf, S as WALL_S } from '../../src/wall-paint.js';
+
+    const vp = document.getElementById('viewport');
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setSize(vp.clientWidth, vp.clientHeight);
+    vp.appendChild(renderer.domElement);
+
+    const ktx2Loader = new KTX2Loader()
+      .setTranscoderPath('../build/node_modules/three/examples/jsm/libs/basis/')
+      .detectSupport(renderer);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x161922);
+    const camera = new THREE.PerspectiveCamera(45, vp.clientWidth / vp.clientHeight, 0.1, 350);
+    camera.position.set(4.5, 3.2, 6.5);
+    camera.lookAt(0, 1.2, 0);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.1));
+    const dir = new THREE.DirectionalLight(0xffffff, 1.2);
+    dir.position.set(6, 10, 6);
+    scene.add(dir);
+
+    const catalog = createFurnitureCatalog(entries);
+    const procGeos = new Map();
+    const mb = createMeshBuilder(THREE);
+    catalog.register(mb, c => new THREE.Color(c), (k, g) => procGeos.set(k, g));
+
+    const manifest = await fetch('./out/manifest.json').then(r => r.json()).catch(() => ({ assets: {} }));
+    const texManifest = await fetch('./out/textures/manifest.json').then(r => r.json()).catch(() => ({ textures: {} }));
+    const ktxManifest = await fetch('./out/ktx2/manifest.json').then(r => r.json()).catch(() => ({ textures: {} }));
+    const lodManifest = await fetch('./out/lod-proto/manifest.json').then(r => r.json()).catch(() => ({ families: {} }));
+    const colJson = await fetch('./out/colliders/colliders.json').then(r => r.json()).catch(() => ({ colliders: {} }));
+
+    const catSelect = document.getElementById('category-select');
+    const assetSelect = document.getElementById('asset-select');
+    const diagControls = document.getElementById('diag-controls');
+    const metricsEl = document.getElementById('metrics');
+
+    const mat = createFurnitureMaterial(THREE, false);
+    let activeObjs = [], overlay = false, lastReport = null, loadEpoch = 0;
+
+    window.__labStats = () => ({
+      geometries: renderer.info.memory.geometries,
+      textures: renderer.info.memory.textures,
+      programs: renderer.info.programs?.length ?? 0,
+      jsHeap: performance.memory?.usedJSHeapSize ?? null,
+    });
+
+    function clearScene() {
+      const disposedGeos = new Set();
+      const disposedTex = new Set();
+      for (const obj of activeObjs) {
+        scene.remove(obj);
+        if (obj.geometry && !obj.userData.isProcGeo && !disposedGeos.has(obj.geometry)) {
+          disposedGeos.add(obj.geometry);
+          obj.geometry.dispose?.();
+        }
+        if (obj.material) {
+          if (obj.material.map && !disposedTex.has(obj.material.map)) {
+            disposedTex.add(obj.material.map);
+            obj.material.map.dispose?.();
+          }
+          if (obj.material !== mat) obj.material.dispose?.();
+        }
+      }
+      activeObjs = [];
+    }
+
+    function getDeviceCapabilities() {
+      const gl = renderer.getContext();
+      return {
+        threeRevision: THREE.REVISION,
+        webgl2: typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext,
+        maxTextureSize: gl.getParameter(gl.MAX_TEXTURE_SIZE),
+        maxArrayLayers: gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS || 0x88FF),
+        exts: {
+          s3tc_BC1_BC3: !!gl.getExtension('WEBGL_compressed_texture_s3tc'),
+          bptc_BC7: !!gl.getExtension('EXT_texture_compression_bptc'),
+          etc2: !!gl.getExtension('WEBGL_compressed_texture_etc'),
+          astc: !!gl.getExtension('WEBGL_compressed_texture_astc'),
+          rgtc: !!gl.getExtension('EXT_texture_compression_rgtc'),
+        },
+        cores: navigator.hardwareConcurrency || null,
+        dpr: window.devicePixelRatio || 1,
+        viewport: `${vp.clientWidth}x${vp.clientHeight}`,
+        wasm: typeof WebAssembly === 'object',
+        worker: typeof Worker === 'function',
+        offscreenCanvas: typeof OffscreenCanvas === 'function',
+        imageBitmap: typeof createImageBitmap === 'function',
+      };
+    }
+
+    function populateAssets() {
+      const cat = catSelect.value;
+      assetSelect.innerHTML = '';
+      diagControls.style.display = cat === 'diag' ? 'block' : 'none';
+
+      if (cat === 'diag') {
+        loadEpoch++;
+        metricsEl.textContent = JSON.stringify(getDeviceCapabilities(), null, 2);
+        clearScene();
+        return;
+      }
+      if (cat === 'stress') {
+        for (const n of [100, 500, 1000, 5000]) {
+          for (const lv of ['lod0', 'lod2', 'lod4']) {
+            const opt = document.createElement('option');
+            opt.value = `${n}:${lv}`;
+            opt.textContent = `ficus x${n} (${lv})`;
+            assetSelect.appendChild(opt);
+          }
+        }
+      } else if (cat === 'collider') {
+        for (const id of Object.keys(colJson.colliders || {})) {
+          const opt = document.createElement('option');
+          opt.value = id;
+          opt.textContent = `collider: ${id}`;
+          assetSelect.appendChild(opt);
+        }
+      } else if (cat === 'ktx2') {
+        for (const [k, info] of Object.entries(ktxManifest.textures || {})) {
+          for (const mode of Object.keys(info.variants || {})) {
+            const opt = document.createElement('option');
+            opt.value = `${k}:${mode}`;
+            opt.textContent = `wall_${k} (${mode})`;
+            assetSelect.appendChild(opt);
+          }
+        }
+      } else if (cat === 'lod') {
+        for (const [fam, levels] of Object.entries(lodManifest.families || {})) {
+          for (const lv of levels) {
+            const opt = document.createElement('option');
+            opt.value = `lod:${lv.file}`;
+            opt.textContent = `${fam} ${lv.lod} (${lv.triangles} tris)`;
+            assetSelect.appendChild(opt);
+          }
+        }
+      } else if (cat === 'texture') {
+        for (const [id, info] of Object.entries(texManifest.textures || {})) {
+          const opt = document.createElement('option');
+          opt.value = id;
+          opt.textContent = `${id} (${info.width}x${info.height})`;
+          assetSelect.appendChild(opt);
+        }
+        for (const k of ['w', 'c', 't', 'd', 'r']) {
+          const opt = document.createElement('option');
+          opt.value = `wall:${k}`;
+          opt.textContent = `wall-paint:${k} (${WALL_S}x${WALL_S} prod)`;
+          assetSelect.appendChild(opt);
+        }
+      } else {
+        for (const [id, info] of Object.entries(manifest.assets || {})) {
+          if (cat !== 'all' && info.category !== cat) continue;
+          const opt = document.createElement('option');
+          opt.value = id;
+          opt.textContent = `${id} (${info.category})`;
+          assetSelect.appendChild(opt);
+        }
+      }
+      if (assetSelect.value) loadAsset(assetSelect.value);
+    }
+
+    async function loadAsset(id) {
+      const myEpoch = ++loadEpoch;
+      clearScene();
+      camera.position.set(4.5, 3.2, 6.5);
+      camera.lookAt(0, 1.2, 0);
+      const cat = catSelect.value;
+
+      if (cat === 'stress') {
+        const [cntStr, lv] = id.split(':');
+        const count = parseInt(cntStr, 10);
+        const res = await fetch(`./out/lod-proto/ficus.${lv}.pdg`);
+        const geo = deserializeGeometry(await res.arrayBuffer(), THREE);
+        if (myEpoch !== loadEpoch) { geo.dispose(); return; }
+        const im = new THREE.InstancedMesh(geo, mat, count);
+        const m4 = new THREE.Matrix4();
+        const side = Math.ceil(Math.sqrt(count));
+        for (let i = 0; i < count; i++) {
+          m4.makeTranslation(((i % side) - side / 2) * 8, 0, (Math.floor(i / side) - side / 2) * 8);
+          im.setMatrixAt(i, m4);
+        }
+        im.instanceMatrix.needsUpdate = true;
+        scene.add(im);
+        activeObjs.push(im);
+        camera.position.set(0, 35, 70);
+        camera.lookAt(0, 0, 0);
+        const t0 = performance.now();
+        renderer.render(scene, camera);
+        const renderMs = performance.now() - t0;
+        const tris = (geo.index ? geo.index.count / 3 : geo.attributes.position.count / 3) * count;
+        metricsEl.textContent =
+          `LOD Stress Test: ficus.${lv} x ${count}\n` +
+          `Triangles: ${tris.toLocaleString()}\nDraw Calls: ${renderer.info.render.calls}\n` +
+          `First Render: ${renderMs.toFixed(2)} ms`;
+        return;
+      }
+
+      if (cat === 'collider') {
+        const c = colJson.colliders[id];
+        const geo = procGeos.get(id);
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.userData.isProcGeo = true;
+        scene.add(mesh);
+        activeObjs.push(mesh);
+        const wireMat = new THREE.MeshBasicMaterial({ color: 0x00ff88, wireframe: true });
+        for (const [cx, cz, cr] of (c.c || [])) {
+          const cg = new THREE.CylinderGeometry(cr, cr, c.H || 1.5, 16);
+          const cm = new THREE.Mesh(cg, wireMat);
+          cm.position.set(cx, (c.H || 1.5) * 0.5, cz);
+          scene.add(cm);
+          activeObjs.push(cm);
+        }
+        metricsEl.textContent = `Collider: ${id}\n` + JSON.stringify(c, null, 2);
+        return;
+      }
+
+      if (cat === 'ktx2') {
+        const [kind, mode] = id.split(':');
+        const origPx = wallPixels(kind, wallSeedOf(kind));
+        const origTex = new THREE.DataTexture(origPx, WALL_S, WALL_S, THREE.RGBAFormat);
+        origTex.colorSpace = THREE.SRGBColorSpace;
+        origTex.needsUpdate = true;
+
+        const t0 = performance.now();
+        const ktxTex = await ktx2Loader.loadAsync(`./out/ktx2/wall_${kind}.${mode}.ktx2`);
+        if (myEpoch !== loadEpoch) { origTex.dispose(); ktxTex.dispose(); return; }
+        const loadMs = performance.now() - t0;
+
+        const planeGeo = new THREE.PlaneGeometry(2.4, 2.4);
+        const pMesh = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ map: origTex, transparent: true }));
+        const bMesh = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ map: ktxTex, transparent: true }));
+        pMesh.position.set(overlay ? 0 : -1.35, 1.2, 0);
+        bMesh.position.set(overlay ? 0 : 1.35, 1.2, 0);
+        scene.add(pMesh, bMesh);
+        activeObjs.push(pMesh, bMesh);
+        const info = ktxManifest.textures?.[kind]?.variants?.[mode] || {};
+        metricsEl.textContent =
+          `KTX2: wall_${kind}.${mode}\nBytes: ${info.byteLength ?? '?'} B\n` +
+          `Load+Transcode: ${loadMs.toFixed(2)} ms\nGPU Format: ${ktxTex.format}\nMipmaps: ${ktxTex.mipmaps.length}`;
+        return;
+      }
+
+      if (cat === 'lod' && id.startsWith('lod:')) {
+        const file = id.slice(4);
+        const fam = file.split('.')[0];
+        const procGeo = procGeos.get(fam);
+        const res = await fetch(`./out/lod-proto/${file}`);
+        const buf = await res.arrayBuffer();
+        const lodGeo = deserializeGeometry(buf, THREE);
+        if (myEpoch !== loadEpoch) { lodGeo.dispose(); return; }
+        const pMesh = new THREE.Mesh(procGeo, mat);
+        const bMesh = new THREE.Mesh(lodGeo, mat);
+        pMesh.userData.isProcGeo = true;
+        pMesh.position.x = overlay ? 0 : -2.2;
+        bMesh.position.x = overlay ? 0 : 2.2;
+        scene.add(pMesh, bMesh);
+        activeObjs.push(pMesh, bMesh);
+        const origTris = procGeo.index ? procGeo.index.count / 3 : procGeo.attributes.position.count / 3;
+        const lodTris = lodGeo.index ? lodGeo.index.count / 3 : lodGeo.attributes.position.count / 3;
+        metricsEl.textContent =
+          `LOD: ${file}\nLOD0: ${origTris} tris\nSelected: ${lodTris} tris (${((lodTris / origTris) * 100).toFixed(1)}%)\nRaw PDG1: ${buf.byteLength} B`;
+        return;
+      }
+
+      if (cat === 'texture') {
+        if (id.startsWith('wall:')) {
+          const kind = id.slice(5);
+          const t0 = performance.now();
+          const origPx = wallPixels(kind, wallSeedOf(kind));
+          const procMs = performance.now() - t0;
+          const procTex = new THREE.DataTexture(origPx, WALL_S, WALL_S, THREE.RGBAFormat);
+          procTex.colorSpace = THREE.SRGBColorSpace;
+          procTex.needsUpdate = true;
+
+          const t1 = performance.now();
+          const res = await fetch(`./out/wall-textures/wall_${kind}.pdt`);
+          const buf = await res.arrayBuffer();
+          if (myEpoch !== loadEpoch) { procTex.dispose(); return; }
+          const t2 = performance.now();
+          const bakedTex = deserializeTexture(buf, THREE);
+          const parseMs = performance.now() - t2;
+
+          let diffPixels = 0;
+          const bp = bakedTex.image.data;
+          for (let i = 0; i < origPx.length; i++) if (origPx[i] !== bp[i]) { diffPixels++; break; }
+          const planeGeo = new THREE.PlaneGeometry(2.4, 2.4);
+          const pMesh = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ map: procTex, transparent: true, wireframe: mat.wireframe }));
+          const bMesh = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ map: bakedTex, transparent: true, wireframe: mat.wireframe }));
+          pMesh.position.set(overlay ? 0 : -1.35, 1.2, 0);
+          bMesh.position.set(overlay ? 0 : 1.35, 1.2, 0);
+          scene.add(pMesh, bMesh);
+          activeObjs.push(pMesh, bMesh);
+          metricsEl.textContent =
+            `Prod Wall Texture: ${kind} (${WALL_S}x${WALL_S})\nDiff Pixels: ${diffPixels}\n` +
+            `PDT1 Raw: ${buf.byteLength} B\nwall-paint.js: ${procMs.toFixed(2)} ms | Parse: ${parseMs.toFixed(3)} ms`;
+          return;
+        }
+        const spec = PILOT_TEXTURES[id];
+        if (!spec) return;
+        const origPx = spec.generate(spec.seed);
+        const procTex = new THREE.DataTexture(origPx, spec.width, spec.height, THREE.RGBAFormat);
+        procTex.needsUpdate = true;
+        const res = await fetch(`./out/textures/${id}.pdt`);
+        const arrBuf = await res.arrayBuffer();
+        if (myEpoch !== loadEpoch) { procTex.dispose(); return; }
+        const bakedTex = deserializeTexture(arrBuf, THREE);
+        const planeGeo = new THREE.PlaneGeometry(2.4, 2.4);
+        const pMesh = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ map: procTex }));
+        const bMesh = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ map: bakedTex }));
+        pMesh.position.set(overlay ? 0 : -1.35, 1.2, 0);
+        bMesh.position.set(overlay ? 0 : 1.35, 1.2, 0);
+        scene.add(pMesh, bMesh);
+        activeObjs.push(pMesh, bMesh);
+        metricsEl.textContent = `Exp Texture: ${id} (${spec.width}x${spec.height})`;
+        return;
+      }
+
+      const def = catalog.registry.get(id);
+      const t0 = performance.now();
+      const procGeo = def.generator === 'vegetation' ? vegetationGeometry(THREE, { ...def.geometry }) : procGeos.get(id);
+      const procMs = performance.now() - t0;
+      const t1 = performance.now();
+      const buf = await fetch(`./out/${id}.pdg`).then(r => r.arrayBuffer());
+      if (myEpoch !== loadEpoch) { if (def.generator === 'vegetation') procGeo.dispose(); return; }
+      const t2 = performance.now();
+      const bakedGeo = deserializeGeometry(buf, THREE);
+      const parseMs = performance.now() - t2;
+
+      const pMesh = new THREE.Mesh(procGeo, mat);
+      const bMesh = new THREE.Mesh(bakedGeo, mat);
+      pMesh.userData.isProcGeo = def.generator !== 'vegetation';
+      const box = new THREE.Box3().setFromObject(pMesh);
+      const size = new THREE.Vector3(); box.getSize(size);
+      const offset = Math.max(1.0, size.x * 0.75);
+      pMesh.position.x = overlay ? 0 : -offset;
+      bMesh.position.x = overlay ? 0 : offset;
+      scene.add(pMesh, bMesh);
+      activeObjs.push(pMesh, bMesh);
+
+      const info = manifest.assets[id] || {};
+      metricsEl.textContent =
+        `Asset: ${id} (${info.category || 'prop'})\n` +
+        `PDG1 Raw: ${buf.byteLength} B | Gzip: ${info.gzipBytes ?? '?'} B | Brotli: ${info.brotliBytes ?? '?'} B\n` +
+        `Proc Gen: ${procMs.toFixed(3)} ms | PDG1 Parse: ${parseMs.toFixed(3)} ms`;
+    }
+
+    document.getElementById('run-bench').addEventListener('click', async () => {
+      const tier = document.getElementById('bench-tier').value;
+      const iter = tier === 'quick' ? 10 : tier === 'standard' ? 30 : 60;
+      const buf = await fetch('./out/ficus.pdg').then(r => r.arrayBuffer());
+      const times = [];
+      for (let i = 0; i < iter; i++) {
+        const t0 = performance.now();
+        deserializeGeometry(buf, THREE).dispose();
+        times.push(performance.now() - t0);
+      }
+      times.sort((a, b) => a - b);
+      lastReport = {
+        suite: 'palermo-drive-baking-lab',
+        tier,
+        capabilities: getDeviceCapabilities(),
+        ficusPdgMedianMs: times[Math.floor(iter / 2)],
+        ficusPdgP95Ms: times[Math.floor(iter * 0.95)],
+      };
+      metricsEl.textContent = JSON.stringify(lastReport, null, 2);
+    });
+
+    function download(name, text, mime) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+      a.download = name;
+      a.click();
+    }
+    document.getElementById('export-json').addEventListener('click', () => {
+      download('baking-diagnostics.json', JSON.stringify(lastReport || getDeviceCapabilities(), null, 2), 'application/json');
+    });
+    document.getElementById('export-csv').addEventListener('click', () => {
+      const d = lastReport || { capabilities: getDeviceCapabilities() };
+      const rows = [['key', 'value'], ['threeRevision', d.capabilities.threeRevision], ['webgl2', d.capabilities.webgl2], ['bptc_BC7', d.capabilities.exts.bptc_BC7], ['etc2', d.capabilities.exts.etc2], ['astc', d.capabilities.exts.astc], ['ficusPdgMedianMs', d.ficusPdgMedianMs ?? '']];
+      download('baking-diagnostics.csv', rows.map(r => r.join(',')).join('\n'), 'text/csv');
+    });
+    document.getElementById('import-json').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const imported = JSON.parse(await file.text());
+        const local = lastReport || { capabilities: getDeviceCapabilities() };
+        metricsEl.textContent = JSON.stringify({ local, imported }, null, 2);
+      } catch (err) {
+        metricsEl.textContent = 'Invalid JSON report: ' + err.message;
+      }
+    });
+
+    catSelect.addEventListener('change', populateAssets);
+    assetSelect.addEventListener('change', e => loadAsset(e.target.value));
+    document.getElementById('toggle-wire').addEventListener('click', () => { mat.wireframe = !mat.wireframe; });
+    document.getElementById('toggle-overlay').addEventListener('click', () => { overlay = !overlay; if (assetSelect.value) loadAsset(assetSelect.value); });
+
+    populateAssets();
+    function animate() {
+      for (const obj of activeObjs) if (!obj.isInstancedMesh) obj.rotation.y += 0.008;
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

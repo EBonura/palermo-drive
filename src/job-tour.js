@@ -12,9 +12,12 @@
 // Test link: ?debug&tour=1 puts the lapa at the tabaccheria's ring, with &auto the tour starts 3 s later.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PAY_X } from './economy.js';
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
 import { ICON_COLOR } from './map-icons.js';
-import { TOUR } from '../assets/missions/lines.js';
+import MISSION_LINES from '../assets/missions/lines.json';
+
+const { TOUR } = MISSION_LINES;
+const { PAY_X } = economyData;
 import { esc } from './esc.js';
 
 const COL = ICON_COLOR.tour;

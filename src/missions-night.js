@@ -6,30 +6,36 @@
 //      the car gently rocking on its suspension. Strictly innuendo: the fog hides the glass, nobody is visible. Only the horn sounding
 //      nearby disturbs them (the rocking stops, the windows flash and somebody yells); the headlights do nothing. They need the whole-city
 //      tiles, so they are built only when the lapa gets near.
-// createNightLife(h) -> { update(dt, allowed), inZone() }. h = { env, say, groundAt, findSpot, isNight, worldOn, driverPos }
-// (helpers from src/missions.js). Lines and places: assets/missions/lines.js (SPACCIA, SPACCIA_ZONES, APPARTATI).
+// createNightLife(h) -> { update(dt, allowed), inZone() }. h = { env, say, groundAt, findSpot, isNight, driverPos, charHead }
+// (helpers from src/missions.js). Lines and places: assets/missions/lines.json (SPACCIA, SPACCIA_ZONES, APPARTATI).
+import { randomChoice } from './rng.js';
 import * as THREE from 'three';
 import { createNotes } from './pub-notes.js';
-import { SPACCIA, SPACCIA_ZONES, APPARTATI } from '../assets/missions/lines.js';
+import { disposeOwnedMeshTree } from './mission-engine.js';
+import { createVenueFootprints } from './food-vendors.js';
+import missionLinesData from '../assets/missions/lines.json' with { type: 'json' };
+
+const { SPACCIA, SPACCIA_ZONES, APPARTATI } = missionLinesData;
 
 const TAU = Math.PI * 2;
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const rand = (a, b) => a + Math.random() * (b - a);
-const pick = a => a[(Math.random() * a.length) | 0];
 
 export function createNightLife(h) {
-  const { env, say, groundAt, findSpot, isNight, worldOn, driverPos } = h;
+  const { env, say, groundAt, findSpot, isNight, driverPos, charHead } = h;
   const { scene, car, walls2d, pedestrians } = env;
+  const footprints = createVenueFootprints(walls2d);
 
   // ==================================================================================== u spacciaturi
   const zones = SPACCIA_ZONES.map(zn => { const [x, z] = env.proj(zn.lat, zn.lon); return { ...zn, x, z }; });
   const inZone = () => zones.find(zn => Math.hypot(car.x - zn.x, car.z - zn.z) < zn.r) || null;
   const sp = { phase: 'idle', stopT: 0, armed: true, cool: 8, id: -1, t: 0, from: null };
-  const headOf = id => () => { const i = pedestrians.info(id); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: groundAt(car.x, car.z) + 2.4, z: car.z }; };
+  let disposed = false;
   function endSpaccia() { if (sp.id >= 0) pedestrians.remove(sp.id); sp.id = -1; sp.phase = 'idle'; sp.cool = 75; sp.stopT = 0; }
   function leave() {
     sp.phase = 'leave'; sp.t = 0;
-    if (sp.from) pedestrians.walkTo(sp.id, sp.from.x, sp.from.z, 2.0, endSpaccia); else endSpaccia();   // back the way he came
+    const id = sp.id, origin = sp.from;
+    if (origin) pedestrians.walkTo(id, origin.x, origin.z, 2.0, () => {
+      if (sp.from === origin && sp.id === id && sp.phase === 'leave') endSpaccia();
+    }); else endSpaccia();   // back the way he came
   }
   function updateSpaccia(dt, allowed) {
     const spd = Math.hypot(car.vx, car.vz);
@@ -42,12 +48,14 @@ export function createNightLife(h) {
       if (!spot) { sp.stopT = 2.5; return; }                                   // nowhere to stand: look again in a second
       const id = pedestrians.spawnScripted('hooded', spot.x, spot.z); if (id < 0) return;
       const d = Math.hypot(spot.x - car.x, spot.z - car.z) || 1, tx = car.x + (spot.x - car.x) / d * 2.3, tz = car.z + (spot.z - car.z) / d * 2.3;
-      sp.id = id; sp.from = { x: spot.x, z: spot.z }; sp.phase = 'come'; sp.t = 0; sp.armed = false;
+      const origin = sp.from = { x: spot.x, z: spot.z };
+      sp.id = id; sp.phase = 'come'; sp.t = 0; sp.armed = false;
       pedestrians.face(id, car.x, car.z);
       pedestrians.walkTo(id, tx, tz, 1.8, () => {
+        if (sp.from !== origin || sp.id !== id || sp.phase !== 'come') return;
         sp.phase = 'talk'; sp.t = 0; pedestrians.face(id, car.x, car.z);
-        say(SPACCIA.hail, headOf(id), 0);                                       // the owner's line, as written
-        say(pick(SPACCIA.driver), driverPos, 2.2);
+        say(SPACCIA.hail, charHead(id), 0);                                     // the owner's line, as written
+        say(randomChoice(SPACCIA.driver), driverPos, 2.2);
       });
       return;
     }
@@ -71,12 +79,12 @@ export function createNightLife(h) {
   };
   let texPlain = null, texHeart = null;
   const sites = [];
-  if (worldOn()) for (const o of APPARTATI.sites) { const [x, z] = env.proj(o.lat, o.lon); sites.push({ o, x, z, built: false, near: false }); }
+  for (const o of APPARTATI.sites) { const [x, z] = env.proj(o.lat, o.lon); sites.push({ o, x, z, built: false, near: false }); }
 
   function buildCar(s) {
     texPlain = texPlain || fogTex(false); texHeart = texHeart || fogTex(true);
     const o = s.o, gy = groundAt(s.x, s.z), th = Math.atan2(o.dx, o.dz) + (Math.random() < 0.5 ? 0 : Math.PI);
-    const g = new THREE.Group(); g.position.set(s.x, gy, s.z); g.rotation.y = th; scene.add(g);
+    const g = s.g = new THREE.Group(); g.position.set(s.x, gy, s.z); g.rotation.y = th; scene.add(g);
     const body = new THREE.Group(); g.add(body);
     const paint = new THREE.MeshStandardMaterial({ color: o.col, roughness: 0.5, metalness: 0.25 }), dark = new THREE.MeshStandardMaterial({ color: '#1a1b1f', roughness: 0.9 });
     const lampF = new THREE.MeshBasicMaterial({ color: '#f4efe0' }), lampR = new THREE.MeshBasicMaterial({ color: '#8a1b1b' });
@@ -96,11 +104,12 @@ export function createNightLife(h) {
     pane(1.62, 0.4, 0.745, 1.2, -0.2, Math.PI / 2, texPlain); pane(1.62, 0.4, -0.745, 1.2, -0.2, -Math.PI / 2, texHeart);
     pane(1.25, 0.4, 0, 1.2, 0.782, 0, texPlain); pane(1.25, 0.4, 0, 1.2, -1.182, Math.PI, texPlain);
     // collision: the car is a solid box on the verge
-    const cs = Math.cos(th), sn = Math.sin(th), W = (a, b) => [s.x + a * cs + b * sn, s.z - a * sn + b * cs], c = [W(-0.85, -1.8), W(0.85, -1.8), W(0.85, 1.8), W(-0.85, 1.8)];
-    for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; walls2d.addSeg([a[0], a[1], b[0], b[1]], a[0], a[1], b[0], b[1]); }
+    const cs = Math.cos(th), sn = Math.sin(th);
+    footprints.add([-0.85, -1.8, 0.85, 1.8], (a, b) => [s.x + a * cs + b * sn, s.z - a * sn + b * cs]);
     Object.assign(s, { g, body, glass, gy, built: true, fog: 0, state: 'rock', at: 0, cd: 0, horn: false, ph: Math.random() * TAU, amp: 0, flash: 0, gT: 0, th });
   }
-  addEventListener('pd-horn', e => { const d = e.detail; if (!d) return; for (const s of sites) if (s.built && isNight() && Math.hypot(s.x - d.x, s.z - d.z) < 45) s.horn = true; });
+  const onHorn = e => { const d = e.detail; if (!d) return; for (const s of sites) if (s.built && isNight() && Math.hypot(s.x - d.x, s.z - d.z) < 45) s.horn = true; };
+  addEventListener('pd-horn', onHorn, { signal: h.signal });
 
   // hearts floating out of a rocking car, seen from nearby: the notes effect of src/pub-notes.js with a heart in its first atlas cell
   const heartAtlas = () => {
@@ -114,15 +123,15 @@ export function createNightLife(h) {
   function disturb(s) {
     s.state = 'angry'; s.at = 0; s.cd = 40; s.horn = false;
     const head = () => ({ x: s.x, y: s.gy + 2.1, z: s.z });
-    say(pick(APPARTATI.yell), head, 0.35);
-    if (Math.random() < 0.6) say(pick(APPARTATI.yell), head, 2.6);
+    say(randomChoice(APPARTATI.yell), head, 0.35);
+    if (Math.random() < 0.6) say(randomChoice(APPARTATI.yell), head, 2.6);
   }
   function updateAppartati(dt) {
     if (!sites.length) return;
     const night = isNight();
     for (const s of sites) {
       const dx = s.x - car.x, dz = s.z - car.z, d = Math.hypot(dx, dz);
-      if (!s.built) { if (d < 600) { try { buildCar(s); } catch (e) { console.warn('[missions] appartati', s.o.id, e); s.built = true; s.g = null; } } continue; }
+      if (!s.built) { if (d < 600) { try { buildCar(s); } catch (e) { console.warn('[missions] appartati', s.o.id, e); s.built = true; if (s.g) { s.g.removeFromParent(); disposeOwnedMeshTree(s.g); s.g = null; } } } continue; }
       if (!s.g) continue;
       s.gT -= dt; if (s.gT <= 0) { s.gT = 2; const gy = groundAt(s.x, s.z); if (Math.abs(gy - s.gy) > 0.1) { s.gy = gy; s.g.position.y = gy; } }   // terrain refines as tiles stream in
       s.cd = Math.max(0, s.cd - dt);
@@ -145,5 +154,19 @@ export function createNightLife(h) {
     }
   }
 
-  return { update(dt, allowed) { updateSpaccia(dt, allowed); updateAppartati(dt); }, inZone, sites };
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    removeEventListener('pd-horn', onHorn);
+    endSpaccia();
+    footprints.dispose();
+    for (const site of sites) {
+      site.hearts?.dispose();
+      if (site.g) { site.g.removeFromParent(); disposeOwnedMeshTree(site.g); }
+    }
+    texPlain?.dispose();
+    texHeart?.dispose();
+    sites.length = 0;
+  }
+  return { update(dt, allowed) { if (!disposed) { updateSpaccia(dt, allowed); updateAppartati(dt); } }, dispose, inZone, sites };
 }

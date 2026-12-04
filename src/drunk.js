@@ -13,14 +13,15 @@
 //   Test links: ?debug puts it on window.game.drunk (setUnits(n) stacks n drinks at once). Reduced motion (prefers-reduced-motion) keeps a much gentler version: a slow soft blur and a slight, slow roll,
 //   with no rippling, no zoom, no sway and no double vision.
 import * as THREE from 'three';
-import { garage } from './garage.js';
+import { garage } from './vehicles/garage.js';
 import { zone } from './hud.js';
+import { createElement, setText } from './ui/components.js';
 
 const PRICE = 2;            // euro per drink at a pub (garage.debit takes whole euro)
 const COOL = 1.4;           // seconds before the next drink can be asked for
 const MAX = 6;              // drinks that can be stacked; the sixth and you pass out (src/vehicle-events.js)
 const WEAR = 75;            // seconds of play for one drink to wear off (a stack of three takes a bit under four minutes)
-// Where a pub pours: near its door (a little more than the 7 m of the 'pd-pub-stop' event of src/pubs.js) or near the road point that its errand ends at (src/pub-routes.js).
+// Where a pub pours: near its door (a little more than the 7 m of the 'pd-pub-stop' event of src/pubs.js) or near the road point that its errand ends at (assets/missions/pub-routes.json).
 // Some doors sit in pedestrian piazzas with buildings between them and the road, so the lapa gets only so close (measured by driving at each door from eight sides): they have a wider reach.
 const DOOR_R = 9, ROAD_R = 12, REACH = { taverna: 14, magione: 16, monkey: 16 };
 const RAVE_R = 55;          // metres from the middle of the dance floor: its rim is 15 m out, the place where the speakers are delivered 7 m, the track to it leaves the service road 38 m away
@@ -51,7 +52,7 @@ const BROKE = [
   ['Acqua rû rubinettu? Chidda è gratis.', 'Tap water? That one is free.'],
 ];
 const FREE = ['Gratis! I casse i puaittasti tu.', 'On the house! You brought the speakers.'];
-// A finished errand (src/event-pubs.js) pays in drinks too, as the thanks of the house promise (src/pub-places.js): how many are free for the rest of that night.
+// A finished errand (src/event-hunts.js) pays in drinks too, as the thanks of the house promise (assets/missions/pub-places.json): how many are free for the rest of that night.
 // Krust says the beer is free tonight; Whisky, Taverna, PunkFunk, Monkey, Sanlorenzo and Dal polacco promise one (a shot, a glass, the first round, a Paulaner, the first beer); Magione and Lizard promise none.
 const FREE_ROUND = { krust: Infinity, whisky: 1, taverna: 1, punkfunk: 1, monkey: 1, sanlorenzo: 1, polacco: 1, drunks: 1 };   // Drunks promises the first shot; Mind House free entry, not a drink
 const FREE_PUB = ['Offri a casa, comu ti rissi!', 'On the house, as I told you!'];
@@ -88,19 +89,6 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
-const CSS = `
-#pd-drink { display: none; }
-#pd-drink.on { display: block; pointer-events: auto; }
-#pd-drink button { display: flex; align-items: center; gap: 10px; min-width: 150px; min-height: 48px; padding: 6px 22px 6px 12px; margin: 0; border: 0; border-radius: 24px; cursor: pointer;
-  background: rgba(13,7,10,.84); box-shadow: 0 0 18px rgba(232,85,154,.4), 0 2px 10px rgba(0,0,0,.4); color: #fff; text-align: left;
-  font-family: 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; text-transform: uppercase; -webkit-tap-highlight-color: transparent; touch-action: none; }
-#pd-drink.wait button { opacity: .55; }
-#pd-drink kbd { flex: 0 0 auto; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 5px; background: #e8559a; color: #0b0709; font: 700 15px/1 system-ui, sans-serif; }
-html.touch #pd-drink kbd { display: none; }
-#pd-drink b { display: block; font: 400 clamp(20px, 5.4vh, 30px)/1 'Racing Sans One','Barlow Condensed',Impact,sans-serif; letter-spacing: .06em; text-shadow: 0 0 12px #e8559a; }
-#pd-drink small { display: block; margin-top: 2px; font-weight: 700; font-size: clamp(10px, 2.3vh, 13px); letter-spacing: .12em; color: #f5a9c9; white-space: nowrap; }
-`;
-
 export function createDrunk({ game, car, camera, missions }) {
   const lang = () => (document.documentElement.lang === 'en' ? 1 : 0);
   const pick = a => a[lang()];
@@ -109,14 +97,13 @@ export function createDrunk({ game, car, camera, missions }) {
   let calm = !!(rm && rm.matches);
   rm?.addEventListener?.('change', e => { calm = e.matches; });
 
-  let units = 0, shown = 0, clock = 0, cool = 0, count = 0, still = 0, spot = null, visible = false, key = '', lastBroke = -1, noted = '', nightNo = 0, wasDark = false;
+  let units = 0, shown = 0, clock = 0, cool = 0, count = 0, still = 0, spot = null, visible = false, waiting = false, key = '', lastBroke = -1, noted = '', nightNo = 0, wasDark = false;
   const perks = {}, paid = new WeakSet();   // perks[pub id] = { night, left }: free drinks earned by an errand, valid in the night they were earned
   const sp = new THREE.Vector3(), rt = new THREE.Vector3(), sq = new THREE.Quaternion(), qq = new THREE.Quaternion(), ee = new THREE.Euler(0, 0, 0, 'YXZ');
   let sf = 0, saved = false;
 
   // ------------------------------------------------------------------ the button
-  const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
-  const box = document.createElement('div'); box.id = 'pd-drink'; box.setAttribute('aria-hidden', 'true');
+  const box = createElement('div'); box.id = 'pd-drink'; box.setAttribute('aria-hidden', 'true');
   box.innerHTML = '<button type="button" tabindex="-1"><kbd>B</kbd><span><b></b><small></small></span></button>';
   zone('act').appendChild(box);
   const elB = box.querySelector('b'), elS = box.querySelector('small');
@@ -176,7 +163,7 @@ export function createDrunk({ game, car, camera, missions }) {
     return true;
   }
 
-  function reset() { units = 0; shown = 0; count = 0; cool = 0; still = 0; noted = ''; visible = false; spot = null; for (const k in perks) delete perks[k]; dispatchEvent(new Event('pd-sober')); }
+  function reset() { units = 0; shown = 0; count = 0; cool = 0; still = 0; noted = ''; visible = false; waiting = false; spot = null; box.classList.remove('on', 'wait'); box.setAttribute('aria-hidden', 'true'); for (const k in perks) delete perks[k]; dispatchEvent(new Event('pd-sober')); }
   addEventListener('pd-drunk-reset', reset);   // a teleport from the map or a jump to a start, and the way back to the menu: the drink stays behind (src/ui.js, src/main.js)
   addEventListener('pd-woke-sober', () => { units = 0; shown = 0; count = 0; });   // passed out: the wake-up is sober (src/vehicle-events.js)
 
@@ -187,7 +174,7 @@ export function createDrunk({ game, car, camera, missions }) {
     const dark = !!(game.time && game.time.night > 0.5);
     if (dark && !wasDark) nightNo++;   // a new night: the free drinks of the last one are used up
     wasDark = dark;
-    const er = missions?.pubs?.errand?.state;   // an errand that has just been brought home (src/event-pubs.js finish(true) sets pay)
+    const er = missions?.pubs?.errand?.state;   // an errand that has just been brought home (src/event-hunts.js finish(true) sets pay)
     if (er && er.phase === 'done' && er.pay > 0 && !paid.has(er)) { paid.add(er); const n = FREE_ROUND[er.venue.def.id]; if (n) perks[er.venue.def.id] = { night: nightNo, left: n }; }
     if (play) {
       clock += dt; cool = Math.max(0, cool - dt);
@@ -203,12 +190,12 @@ export function createDrunk({ game, car, camera, missions }) {
     const want = !!spot && still >= 0.4;
     if (want !== visible) { visible = want; box.classList.toggle('on', want); box.setAttribute('aria-hidden', want ? 'false' : 'true'); if (!want && !spot) noted = ''; }
     if (!visible) return;
-    box.classList.toggle('wait', cool > 0);
+    if ((cool > 0) !== waiting) { waiting = cool > 0; box.classList.toggle('wait', waiting); }
     const price = spot.free ? pick(['Gratis', 'Free']) : '€ ' + PRICE, k = [lang(), spot.id, spot.free].join('~');
     if (k !== key) {
       key = k;
-      elB.textContent = pick(['Vivi', 'Drink']);
-      elS.textContent = spot.id === 'rave' ? price : spot.name + ' · ' + price;   // the place and the price: the button's word is the only one in a language
+      setText(elB, pick(['Vivi', 'Drink']));
+      setText(elS, spot.id === 'rave' ? price : spot.name + ' · ' + price);   // the place and the price: the button's word is the only one in a language
     }
   }
 

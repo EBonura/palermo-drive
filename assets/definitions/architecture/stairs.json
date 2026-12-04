@@ -1,0 +1,48 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "stairs-cattive-loggia",
+    "category": "component",
+    "generator": "stairs",
+    "dependencies": ["architecture-flat"],
+    "anchors": {"entrance":[0,0,5.6],"landing":[0,5.52,-13.8]},
+    "profile": {
+      "material": "architecture-flat",
+      "base": -0.5,
+      "flights": [
+        {"left":-5.1,"right":5,"startY":0,"startZ":5.6,"rise":0.165,"run":0.7,"count":8},
+        {"left":-5.2,"right":3.9,"startY":1.32,"startZ":0,"rise":0.21,"run":0.63,"count":20}
+      ],
+      "landing": {"left":-5.2,"right":3.9,"top":5.52,"near":-13.8,"far":-12.6},
+      "tints": ["#c2beb3", "#b4b0a6"]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "stairs-poste-front",
+    "category": "component",
+    "generator": "stairs",
+    "dependencies": ["architecture-stone"],
+    "profile": {
+      "material": "architecture-stone",
+      "base": -1.5,
+      "noAo": true,
+      "tints": ["#bdb9af"],
+      "layered": {"left":-22.2,"right":22.2,"top":2.4,"lip":0.1,"startZ":0,"run":0.62,"spread":0.9,"count":14}
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "stairs-santa-rosalia-terrace",
+    "category": "component",
+    "generator": "stairs",
+    "dependencies": ["architecture-flat"],
+    "profile": {
+      "material": "architecture-flat",
+      "base": -1.5,
+      "noAo": true,
+      "flights": [{"left":2.4,"right":5.6,"startY":1.4,"startZ":-1.15,"rise":-0.26,"run":-0.21,"count":5}],
+      "tints": ["#a69c89", "#7d7565"]
+    }
+  }
+]

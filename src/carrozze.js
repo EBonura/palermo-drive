@@ -3,12 +3,13 @@
 // and one to three tourists on the seat. Owned by the traffic work; driven by src/traffic.js (createCarrozze(env, T)). The carriage is an ordinary traffic vehicle (type 'carrozza',
 // model 'carrozzaTour', which follows the closed plan T.spawnTour makes); the people are scripted pedestrians (src/pedestrians.js) attached to its seats, so they are the same
 // LPC sprites as the crowd. Their balloons ("Giru in carrozza, signuri!") are src/vendors.js.
+import { HORSE_DRAWN_SEATS } from '../assets/traffic/models.js';
+
 const rand = (a, b) => a + Math.random() * (b - a);
 const TOURISTS = ['tourist', 'tourist2'];
 // seats in the carriage's own frame: x to its left (the model's +x), z forward, y the hip height (the coachman's box top, the seat cushion)
-const BOX = { x: 0, z: -1.05, y: 1.5 }, BENCH = [{ x: 0.25, z: -2.25, y: 1.45 }, { x: -0.25, z: -2.25, y: 1.45 }];
+const { driver: BOX, passengers: BENCH, cartDriver: CART_BOX, scale } = HORSE_DRAWN_SEATS;
 const MAX_CARRIAGES = 2, MAX_CARTS = 1;
-const CART_BOX = { x: 0, z: -1.05, y: 1.14 };   // the carrettiere's plank on the Sicilian cart (the model's frame: CARRETTO in assets/traffic/models.js, centred by SH)
 
 export function createCarrozze(env, T) {
   const { camera } = env, vs = T.vs;
@@ -26,7 +27,7 @@ export function createCarrozze(env, T) {
   function crew(v) {
     if (!peds) return;
     const ids = [];
-    const add = (variant, seat, look) => { const id = peds.spawnScripted(variant, v.x, v.z); if (id >= 0) { peds.setSize?.(id, 0.84); peds.attachTo(id, seatFn(v, seat, look), { seated: true }); ids.push(id); } };
+    const add = (variant, seat, look) => { const id = peds.spawnScripted(variant, v.x, v.z); if (id >= 0) { peds.setSize?.(id, scale); peds.attachTo(id, seatFn(v, seat, look), { seated: true }); ids.push(id); } };
     add('cocchiere', BOX, 0);
     const n = 1 + (Math.random() < 0.75 ? 1 : 0);
     for (let i = 0; i < n; i++) add(TOURISTS[(Math.random() * TOURISTS.length) | 0], BENCH[i], rand(1, 6));
@@ -35,7 +36,7 @@ export function createCarrozze(env, T) {
   function crewCart(v) {
     if (!peds) return;
     const id = peds.spawnScripted('carrettiere', v.x, v.z); if (id < 0) return;
-    peds.setSize?.(id, 0.84); peds.attachTo(id, seatFn(v, CART_BOX, 0), { seated: true }); crews.set(v, [id]);
+    peds.setSize?.(id, scale); peds.attachTo(id, seatFn(v, CART_BOX, 0), { seated: true }); crews.set(v, [id]);
   }
   function drop(v) { for (const id of crews.get(v) || []) peds.remove(id); crews.delete(v); }
 

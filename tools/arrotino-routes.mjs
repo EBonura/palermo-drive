@@ -1,9 +1,11 @@
-// Bakes the loops of the knife-grinders (l'arrotino, src/arrotini.js) into src/arrotino-routes.js: for each quarter a few streets in a ring, joined by the shortest way a three-wheeler may take
+// Bakes the loops of the knife-grinders (l'arrotino, src/arrotini.js) into assets/gameplay/arrotino-routes.json: for each quarter a few streets in a ring, joined by the shortest way a three-wheeler may take
 // on the game's own road graph (src/traffic-graph.js fed with the baked tiles: class 3, no fast roads, pedestrian streets only when there is no other way), the way back avoiding the way out where it can.
 // A stop is "Street name" or "Street name@dx,dz" (the vertex of that street nearest to the quarter's centre c, moved by dx, dz metres). Run: node tools/arrotino-routes.mjs [id] (prints each loop and writes the file when all of them work).
-import fs from 'fs'; import vm from 'vm';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
 import { createGraph } from '../src/traffic-graph.js';
-const root = new URL('../', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../', import.meta.url));
 const QUARTERS = [
   { id: 'kalsa', name: 'Kalsa', c: [38.1150, 13.3695], stops: ['Via Magione', 'Piazza della Kalsa', 'Foro Italico Umberto I', 'Piazza Marina'] },
   { id: 'zisa', name: 'Zisa', c: [38.1150, 13.3440], stops: ['Via Zisa@-80,-76', 'Via Cipressi@-72,174', 'Via Colonna Rotta@320,118', 'Via Marco Polo@325,-207', 'Via Guglielmo il Buono@56,-186'] },
@@ -85,8 +87,6 @@ for (const Q of QUARTERS) {
   baked.push({ id: Q.id, name: Q.name, len: Math.round(len), pts: pts.map(v => +v.toFixed(1)) });
 }
 if (!only) {
-  const head = `// The loops of the knife-grinders (l'arrotino, src/arrotini.js), one per quarter: the vertices (x, z) of a closed route along real streets, out and back to where it started, for a three-wheeler (the road graph
-// of src/traffic-graph.js, no fast roads, no pedestrian streets). Baked by tools/arrotino-routes.mjs from the world tiles: edit the stops there and run it, not this file.\n`;
-  fs.writeFileSync(root + 'src/arrotino-routes.js', head + 'export const ARROTINO_ROUTES = [\n' + baked.map(r => `  { id: '${r.id}', name: '${r.name}', len: ${r.len}, pts: [${r.pts.join(',')}] },`).join('\n') + '\n];\n');
-  console.log('written src/arrotino-routes.js');
+  fs.writeFileSync(root + 'assets/gameplay/arrotino-routes.json', '[\n' + baked.map(route => '  ' + JSON.stringify(route)).join(',\n') + '\n]\n');
+  console.log('written assets/gameplay/arrotino-routes.json');
 }

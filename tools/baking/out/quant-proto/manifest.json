@@ -1,0 +1,57 @@
+{
+  "bench": {
+    "pdgRawBytes": 7036,
+    "pdgBrotliBytes": 504,
+    "quantRawBytes": 2144,
+    "quantBrotliBytes": 296,
+    "brSavingPct": 41.3,
+    "maxPosErrMm": 0.012,
+    "maxNormalDeg": 0,
+    "maxUvErr": 0,
+    "decodeMs": 0.32
+  },
+  "bin_big": {
+    "pdgRawBytes": 3364,
+    "pdgBrotliBytes": 499,
+    "quantRawBytes": 1022,
+    "quantBrotliBytes": 310,
+    "brSavingPct": 37.9,
+    "maxPosErrMm": 0.012,
+    "maxNormalDeg": 0.37,
+    "maxUvErr": 0,
+    "decodeMs": 0.1
+  },
+  "pine": {
+    "pdgRawBytes": 35008,
+    "pdgBrotliBytes": 11540,
+    "quantRawBytes": 10691,
+    "quantBrotliBytes": 3617,
+    "brSavingPct": 68.7,
+    "maxPosErrMm": 0.165,
+    "maxNormalDeg": 0.77,
+    "maxUvErr": 0,
+    "decodeMs": 0.977
+  },
+  "palm_date_a": {
+    "pdgRawBytes": 123136,
+    "pdgBrotliBytes": 44187,
+    "quantRawBytes": 37619,
+    "quantBrotliBytes": 16629,
+    "brSavingPct": 62.4,
+    "maxPosErrMm": 0.099,
+    "maxNormalDeg": 0.68,
+    "maxUvErr": 0,
+    "decodeMs": 1.263
+  },
+  "ficus": {
+    "pdgRawBytes": 190528,
+    "pdgBrotliBytes": 56445,
+    "quantRawBytes": 58211,
+    "quantBrotliBytes": 17122,
+    "brSavingPct": 69.7,
+    "maxPosErrMm": 0.181,
+    "maxNormalDeg": 0.91,
+    "maxUvErr": 0,
+    "decodeMs": 0.754
+  }
+}

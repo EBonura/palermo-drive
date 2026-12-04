@@ -1,0 +1,323 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "garage-catalog",
+    "category": "vehicle",
+    "generator": "garage-catalog",
+    "vehicles": [
+      {"id":"calessino","kind":"lapa","name_it":"Calessino","name_en":"Calessino","sub_it":"Il taxi dei turisti","sub_en":"The tourist taxi","price":0,"stats":[6,6,5],"desc_it":"Scarrozza i turisti da Quattro Canti al Foro Italico, musica a palla.","desc_en":"Carries tourists from Quattro Canti to Foro Italico, music blasting."},
+      {"id":"cassone","kind":"lapa","name_it":"Lapa Cassone","name_en":"Cargo lapa","sub_it":"Cassoni di arance","sub_en":"Crates of oranges","price":30,"stats":[4,4,4],"desc_it":"Cassoni di arance e limoni: lenta, carica e pronta a ribaltarsi.","desc_en":"Crates of oranges and lemons: slow, loaded and ready to tip over."},
+      {"id":"lapa50","kind":"lapa","name_it":"Lapa 50","name_en":"Lapa 50","sub_it":"Il furgoncino","sub_en":"The little van","price":20,"stats":[4,5,4],"desc_it":"Il furgoncino di Ballarò: piccolo, svelto e sempre in ritardo.","desc_en":"The Ballarò market van: small, quick and always late."},
+      {"id":"vespa","kind":"bike","name_it":"Vespa","name_en":"Vespa","sub_it":"Classica, rotonda","sub_en":"Classic and round","price":60,"stats":[6,7,6],"desc_it":"Mezza Palermo ci va al mare: rotonda, scattante, pronta all’impennata.","desc_en":"Half of Palermo rides one to the beach: round, nippy, ready to wheelie."},
+      {"id":"scooterone","kind":"bike","name_it":"Scooterone","name_en":"Big-wheel scooter","sub_it":"Ruote grandi, bauletto","sub_en":"Big wheels, top box","price":80,"stats":[8,4,7],"desc_it":"Ruote grandi e bauletto: si mangia le buche e non si ferma mai.","desc_en":"Big wheels and a top box: eats potholes and never slows down."},
+      {"id":"motorino","kind":"bike","name_it":"Motorino","name_en":"Little motorbike","sub_it":"Nudo, nervoso","sub_en":"Naked and twitchy","price":50,"stats":[9,9,7],"desc_it":"Il cinquantino nervoso: due ruote, zero pazienza, mille impennate.","desc_en":"The twitchy little bike: two wheels, zero patience, a thousand wheelies."},
+      {"id":"tascia","kind":"car","name_it":"Macchina tascia","name_en":"Tamarro hatchback","sub_it":"Bassa, rumorosa, tutta adesivi","sub_en":"Low, loud, all stickers","price":120,"stats":[9,8,9],"desc_it":"La tamarra: bassa, rumorosa, bassi nel baule e adesivi ovunque.","desc_en":"The tamarro special: low, loud, bass in the boot and stickers everywhere."}
+    ],
+    "eventVehicles": [
+      {"id":"sulky","kind":"horse","name_it":"Calesse da corsa","name_en":"Racing sulky","price":0}
+    ],
+    "sharedLiveries": {"rosanero":{"id":"rosanero","name_it":"Rosanero","name_en":"Pink and black","color":"#f08cb4"}},
+    "liveries": {
+      "calessino": [{"id":"blu","name_it":"Blu reale","name_en":"Royal blue","color":"#1d4fd0"},{"id":"bianco","name_it":"Bianco e bordeaux","name_en":"White and burgundy","color":"#f1efe8"},{"id":"carretto","name_it":"Carretto siciliano","name_en":"Sicilian cart","color":"#f0c000"},"rosanero",{"id":"verde","name_it":"Verde Conca d'Oro","name_en":"Conca d'Oro green","color":"#2f7a52"},{"id":"rosso","name_it":"Rosso ciliegia","name_en":"Cherry red","color":"#c42f2a"},{"id":"nero","name_it":"Nero e oro","name_en":"Black and tan","color":"#25262a"}],
+      "cassone": [{"id":"verde","name_it":"Verde fruttivendolo","name_en":"Greengrocer green","color":"#4f8a55"},{"id":"azzurro","name_it":"Azzurro","name_en":"Sky blue","color":"#6aa7d8"},{"id":"giallo","name_it":"Giallo limone","name_en":"Lemon yellow","color":"#f0c92a"},"rosanero",{"id":"rosso","name_it":"Rosso","name_en":"Red","color":"#c9342a"},{"id":"arancio","name_it":"Arancio","name_en":"Orange","color":"#ee7a1e"},{"id":"crema","name_it":"Crema","name_en":"Cream","color":"#efe2bf"}],
+      "lapa50": [{"id":"bianco","name_it":"Bianco","name_en":"White","color":"#f1efe8"},{"id":"rosso","name_it":"Rosso pomodoro","name_en":"Tomato red","color":"#c9342a"},{"id":"azzurro","name_it":"Azzurro","name_en":"Sky blue","color":"#6aa7d8"},"rosanero",{"id":"verde","name_it":"Verde","name_en":"Green","color":"#4f8a55"},{"id":"giallo","name_it":"Giallo","name_en":"Yellow","color":"#f0c92a"},{"id":"nero","name_it":"Nero e oro","name_en":"Black and gold","color":"#25262a"}],
+      "vespa": [{"id":"menta","name_it":"Verde menta","name_en":"Mint green","color":"#8fd0b0"},{"id":"crema","name_it":"Crema","name_en":"Cream","color":"#efe2bf"},{"id":"rosso","name_it":"Rosso","name_en":"Red","color":"#c42f2a"},{"id":"azzurro","name_it":"Azzurro","name_en":"Sky blue","color":"#5aa0d8"},"rosanero",{"id":"nero","name_it":"Nero","name_en":"Black","color":"#25262a"},{"id":"giallo","name_it":"Giallo","name_en":"Yellow","color":"#f0c92a"},{"id":"bianco","name_it":"Bianco","name_en":"White","color":"#f2f0ea"}],
+      "scooterone": [{"id":"grigio","name_it":"Grigio metallo","name_en":"Metal grey","color":"#8e949b"},{"id":"nero","name_it":"Nero","name_en":"Black","color":"#25262a"},{"id":"perla","name_it":"Bianco perla","name_en":"Pearl white","color":"#f2f0ea"},{"id":"rosso","name_it":"Rosso","name_en":"Red","color":"#c42f2a"},"rosanero",{"id":"blu","name_it":"Blu notte","name_en":"Night blue","color":"#1d3f8a"},{"id":"verde","name_it":"Verde bosco","name_en":"Forest green","color":"#2f6b4a"},{"id":"oro","name_it":"Oro","name_en":"Gold","color":"#c9a23a"}],
+      "motorino": [{"id":"nero","name_it":"Nero opaco","name_en":"Matt black","color":"#2a2b2e"},{"id":"rosso","name_it":"Rosso","name_en":"Red","color":"#c42f2a"},{"id":"arancio","name_it":"Arancio","name_en":"Orange","color":"#ee7a1e"},{"id":"verde","name_it":"Verde acido","name_en":"Acid green","color":"#9ad12e"},"rosanero",{"id":"bianco","name_it":"Bianco","name_en":"White","color":"#f2f0ea"},{"id":"blu","name_it":"Blu","name_en":"Blue","color":"#1d4fd0"},{"id":"viola","name_it":"Viola","name_en":"Violet","color":"#7a3bc0"}],
+      "sulky": [{"id":"baio","name_it":"Baio","name_en":"Bay","color":"#7a4a2a"},{"id":"sauro","name_it":"Sauro","name_en":"Chestnut","color":"#a8582a"},{"id":"morello","name_it":"Morello","name_en":"Black","color":"#26262a"},{"id":"grigio","name_it":"Grigio","name_en":"Grey","color":"#aaaaaa"}],
+      "tascia": [{"id":"viola","name_it":"Viola metallizzato","name_en":"Metallic purple","color":"#7a3bc0"},{"id":"arancio","name_it":"Arancio sole","name_en":"Sun orange","color":"#f07a14"},{"id":"giallo","name_it":"Giallo","name_en":"Yellow","color":"#f2d020"},{"id":"nero","name_it":"Nero lucido","name_en":"Gloss black","color":"#1b1b20"},"rosanero",{"id":"rosso","name_it":"Rosso","name_en":"Red","color":"#c9342a"},{"id":"azzurro","name_it":"Azzurro elettrico","name_en":"Electric blue","color":"#2aa6e0"},{"id":"bianco","name_it":"Bianco","name_en":"White","color":"#f2f0ea"}]
+    },
+    "palette": [
+      {"id":"rosso","name_it":"Rosso","name_en":"Red","color":"#c42f2a"},
+      {"id":"arancio","name_it":"Arancio","name_en":"Orange","color":"#ee7a1e"},
+      {"id":"giallo","name_it":"Giallo","name_en":"Yellow","color":"#f2d020"},
+      {"id":"lime","name_it":"Lime","name_en":"Lime","color":"#9ad12e"},
+      {"id":"verde","name_it":"Verde","name_en":"Green","color":"#2f7a52"},
+      {"id":"turchese","name_it":"Turchese","name_en":"Teal","color":"#17a398"},
+      {"id":"azzurro","name_it":"Azzurro","name_en":"Sky blue","color":"#3aa0e0"},
+      {"id":"blu","name_it":"Blu","name_en":"Blue","color":"#1d4fd0"},
+      {"id":"viola","name_it":"Viola","name_en":"Violet","color":"#7a3bc0"},
+      {"id":"fucsia","name_it":"Fucsia","name_en":"Fuchsia","color":"#e8559a"},
+      {"id":"rosa","name_it":"Rosa","name_en":"Pink","color":"#f08cb4"},
+      {"id":"bordeaux","name_it":"Bordeaux","name_en":"Burgundy","color":"#7a1830"},
+      {"id":"bianco","name_it":"Bianco","name_en":"White","color":"#f2f0ea"},
+      {"id":"grigio","name_it":"Grigio","name_en":"Grey","color":"#8e949b"},
+      {"id":"nero","name_it":"Nero","name_en":"Black","color":"#1b1b20"},
+      {"id":"oro","name_it":"Oro","name_en":"Gold","color":"#c9a23a"}
+    ],
+    "parts": [
+      {"id":"rims","name_it":"Cerchi","name_en":"Rims","opts":[{"id":"neri","name_it":"Cerchi neri","name_en":"Black rims","price":15},{"id":"cromati","name_it":"Cerchi cromati","name_en":"Chrome rims","price":18},{"id":"oro","name_it":"Cerchi dorati","name_en":"Gold rims","price":30},{"id":"spinner","name_it":"Spinner","name_en":"Spinners","price":45},{"id":"rosa","name_it":"Cerchi rosa","name_en":"Pink rims","price":20},{"id":"bianchi","name_it":"Cerchi bianchi","name_en":"White rims","price":16}]},
+      {"id":"stance","name_it":"Assetto","name_en":"Suspension","kinds":["lapa","car"],"opts":[{"id":"basso","name_it":"Ribassato","name_en":"Lowered","price":20},{"id":"raso","name_it":"Rasoterra","name_en":"Slammed","price":35},{"id":"alto","name_it":"Rialzato","name_en":"Lifted","price":25}]},
+      {"id":"chrome","name_it":"Cromature","name_en":"Trim","opts":[{"id":"cromo","name_it":"Cromature","name_en":"Chrome trim","price":22},{"id":"oro","name_it":"Dorature","name_en":"Gold trim","price":40},{"id":"nero","name_it":"Nero lucido","name_en":"Gloss black","price":18},{"id":"rosa","name_it":"Rosa Palermo","name_en":"Palermo pink","price":20}]},
+      {"id":"exhaust","name_it":"Scarico","name_en":"Exhaust","opts":[{"id":"marmitta","name_it":"Marmitta sportiva","name_en":"Sport exhaust","price":18},{"id":"doppio","name_it":"Doppio scarico","name_en":"Twin exhaust","price":35},{"id":"tromba","name_it":"Tromba","name_en":"Trumpet","price":38},{"id":"oro","name_it":"Doppio dorato","name_en":"Gold twin","price":55}]},
+      {"id":"spoiler","name_it":"Alettone","name_en":"Spoiler","opts":[{"id":"basso","name_it":"Alettone basso","name_en":"Lip spoiler","price":12},{"id":"gt","name_it":"Alettone GT","name_en":"GT wing","price":25},{"id":"gigante","name_it":"Alettone gigante","name_en":"Giant wing","price":40},{"id":"anatra","name_it":"Coda d’anatra","name_en":"Ducktail","price":18},{"id":"biplano","name_it":"Biplano","name_en":"Biplane","price":48}]},
+      {"id":"neon","name_it":"Neon sotto","name_en":"Underglow","opts":[{"id":"rosa","name_it":"Rosa Palermo","name_en":"Palermo pink","price":15,"color":"#ff2f9e"},{"id":"ciano","name_it":"Ciano","name_en":"Cyan","price":15,"color":"#18e6ff"},{"id":"verde","name_it":"Verde acido","name_en":"Acid green","price":15,"color":"#37ff6a"},{"id":"viola","name_it":"Viola","name_en":"Violet","price":15,"color":"#9b4dff"},{"id":"ambra","name_it":"Ambra","name_en":"Amber","price":15,"color":"#ffb020"},{"id":"arcobaleno","name_it":"Arcobaleno","name_en":"Rainbow","price":45,"color":"#ffffff"}]},
+      {"id":"stickers","name_it":"Adesivi","name_en":"Stickers","opts":[{"id":"palermo","name_it":"Palermo","name_en":"Palermo","price":10},{"id":"rosanero","name_it":"Strisce rosanero","name_en":"Pink-black stripes","price":10},{"id":"trinacria","name_it":"Trinacria","name_en":"Trinacria","price":15},{"id":"fiamme","name_it":"Fiamme","name_en":"Flames","price":15},{"id":"scacchi","name_it":"Scacchi","name_en":"Chequers","price":12},{"id":"numero","name_it":"Numero da corsa","name_en":"Race number","price":12}]},
+      {"id":"horn","name_it":"Clacson","name_en":"Horn","opts":[{"id":"tarantella","name_it":"Tarantella","name_en":"Tarantella","price":15},{"id":"fanfara","name_it":"Fanfara","name_en":"Fanfare","price":15},{"id":"camion","name_it":"Camion","name_en":"Truck horn","price":20},{"id":"mandolino","name_it":"Mandolino","name_en":"Mandolin","price":18},{"id":"bip","name_it":"Bip bip","name_en":"Beep beep","price":12}]},
+      {"id":"roof","name_it":"Sul tetto","name_en":"On the roof","opts":[{"id":"megafono","name_it":"Megafono","name_en":"Loudspeaker","price":30,"kinds":["lapa","car"]},{"id":"insegna","name_it":"Insegna taxi","name_en":"Taxi sign","price":25,"kinds":["lapa","car"]},{"id":"antenna","name_it":"Antenna e bandierina","name_en":"Aerial and pennant","price":14}]},
+      {"id":"load","name_it":"Carico","name_en":"Load","kinds":["lapa","car"],"opts":[{"id":"casse","name_it":"Casse","name_en":"Crates","price":22},{"id":"valigie","name_it":"Valigie","name_en":"Suitcases","price":20},{"id":"materasso","name_it":"Materasso","name_en":"Mattress","price":16}]},
+      {"id":"box","name_it":"Borse","name_en":"Luggage","kinds":["bike"],"opts":[{"id":"bauletto","name_it":"Bauletto","name_en":"Top box","price":25,"not":["scooterone"]},{"id":"borse","name_it":"Borse laterali","name_en":"Saddlebags","price":28}]},
+      {"id":"screen","name_it":"Cupolino","name_en":"Windscreen","kinds":["bike"],"opts":[{"id":"basso","name_it":"Cupolino basso","name_en":"Flyscreen","price":14},{"id":"alto","name_it":"Cupolino alto","name_en":"Tall screen","price":20}]},
+      {"id":"sub","name_it":"Subwoofer","name_en":"Subwoofer","opts":[{"id":"sub","name_it":"Subwoofer","name_en":"Subwoofer","price":35}]},
+      {"id":"swim","name_it":"Mare","name_en":"Sea","hint_it":"Guida sull’acqua","hint_en":"Drive on the sea","opts":[{"id":"galleggianti","name_it":"Galleggianti e fuoribordo","name_en":"Floats and outboard","price":250}]},
+      {"id":"fly","name_it":"Cielo","name_en":"Sky","hint_it":"Tieni F per salire","hint_en":"Hold F to climb","opts":[{"id":"ali","name_it":"Ali","name_en":"Wings","price":600}]}
+    ],
+    "tabs": [
+      {"id":"paint","name_it":"Colore","name_en":"Paint","paint":true},
+      {"id":"wheels","name_it":"Ruote","name_en":"Wheels","parts":["rims"]},
+      {"id":"stance","name_it":"Assetto","name_en":"Stance","parts":["stance"]},
+      {"id":"trim","name_it":"Cromi","name_en":"Trim","parts":["chrome"]},
+      {"id":"exhaust","name_it":"Scarico","name_en":"Exhaust","parts":["exhaust"]},
+      {"id":"spoiler","name_it":"Alettone","name_en":"Spoiler","parts":["spoiler"]},
+      {"id":"neon","name_it":"Neon","name_en":"Neon","parts":["neon"]},
+      {"id":"stickers","name_it":"Adesivi","name_en":"Stickers","parts":["stickers"]},
+      {"id":"horn","name_it":"Clacson","name_en":"Horn","parts":["horn"]},
+      {"id":"extra","name_it":"Extra","name_en":"Extras","parts":["roof","load","box","screen","sub"]},
+      {"id":"upgrade","name_it":"Mare e cielo","name_en":"Sea and sky","parts":["swim","fly"]}
+    ],
+    "accessoryProfiles": {
+      "assemblies": {
+        "wing": [
+          {"geometry":["box","wingWidth",0.045,"wingDepth"],"material":"stock:black","transform":[0,["add","y","wingHeight"],"z",-0.14]},
+          {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.035,"plateHeight",["add","wingDepth",0.04]],"material":"paint:body","transform":[["div",["mul","side","wingWidth"],2],["add","y","wingHeight"],"z"]},{"kind":"limb","material":"stock:black","points":[[["mul",["mul","side","wingWidth"],0.32],"y",["add","z",0.03]],[["mul",["mul","side","wingWidth"],0.32],["add","y","wingHeight"],"z"],"braceWidth"]}]}
+        ],
+        "giantWing": [
+          {"geometry":["box","wingWidth",0.045,"wingDepth"],"material":"stock:black","transform":[0,["add","y","wingHeight"],"z",-0.14]},
+          {"geometry":["box","wingWidth",0.03,0.16],"material":{"color":["#f27aa8",0.45,0.1]},"transform":[0,["add",["add","y","wingHeight"],0.13],["sub","z",0.08],-0.5]},
+          {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.035,"plateHeight",["add","wingDepth",0.04]],"material":"paint:body","transform":[["div",["mul","side","wingWidth"],2],["add","y","wingHeight"],"z"]},{"kind":"limb","material":"stock:black","points":[[["mul",["mul","side","wingWidth"],0.32],"y",["add","z",0.03]],[["mul",["mul","side","wingWidth"],0.32],["add","y","wingHeight"],"z"],"braceWidth"]}]}
+        ],
+        "biplane": [
+          {"geometry":["box","wingWidth",0.04,0.3],"material":"stock:black","transform":[0,["add","y",0.14],"z",-0.1]},
+          {"geometry":["box","wingWidth",0.035,0.26],"material":{"color":["#f27aa8",0.45,0.1]},"transform":[0,["add","y",0.42],["sub","z",0.03],-0.18]},
+          {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.035,0.5,0.36],"material":"paint:body","transform":[["div",["mul","side","wingWidth"],2],["add","y",0.28],"z"]},{"kind":"limb","material":"stock:black","points":[[["mul",["mul","side","wingWidth"],0.3],"y",["add","z",0.03]],[["mul",["mul","side","wingWidth"],0.3],["add","y",0.4],"z"],0.04]}]}
+        ],
+        "exhaustPipe": [
+          {"geometry":["cylinder-z",["mul",0.075,"exhaustScale"],["mul",0.095,"exhaustScale"],["mul",0.5,"exhaustScale"],12],"material":"exhaust-shell","transform":["x","y",["add",["add","z",["mul",0.12,"exhaustScale"]],"exhaustOffset"]]},
+          {"geometry":["cylinder-z",["mul",0.055,"exhaustScale"],["mul",0.055,"exhaustScale"],["add",["mul",0.5,"exhaustScale"],0.02],10],"material":"stock:dark","transform":["x","y",["add",["sub",["add","z",["mul",0.12,"exhaustScale"]],0.1],"exhaustOffset"]]}
+        ],
+        "crate": [
+          {"geometry":["box",["mul","crateW","rackScale"],["mul",0.28,"rackScale"],["mul","crateD","rackScale"]],"material":"stock:wood","transform":[["mul","crateX","rackScale"],"crateY","crateZ"]},
+          {"geometry":["box",["mul",["add","crateW",0.01],"rackScale"],0.03,["mul",["add","crateD",0.01],"rackScale"]],"material":"stock:dark","transform":[["mul","crateX","rackScale"],["sub",["add","crateY",["div",["mul",0.28,"rackScale"],2]],0.02],"crateZ"]}
+        ],
+        "windscreen": [
+          {"geometry":["box","w","screenHeight",0.012],"material":"stock:glass","transform":[0,["add","y",["mul",["div","screenHeight",2],0.9]],"z",-0.4],"mount":"bar"},
+          {"geometry":["box",["add","w",0.02],0.015,0.02],"material":"stock:chrome","transform":[0,"y",["add","z",0.005]],"mount":"bar"},
+          {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.012,"screenHeight",0.016],"material":"stock:chrome","transform":[["div",["mul","side","w"],2],["add","y",["mul",["div","screenHeight",2],0.9]],"z",-0.4],"mount":"bar"}]}
+        ]
+      },
+      "parts": {
+        "stickers": {
+          "palermo": {"anchor":"flank","components":[
+            {"kind":"decal","decal":"palermo","face":"x+","transform":["x","y","z"],"size":[["min","l",["mul","h",5]],["div",["min","l",["mul","h",5]],5.12]]},
+            {"kind":"decal","decal":"palermo","face":"x-","transform":[["mul",-1,"x"],"y","z"],"size":[["min","l",["mul","h",5]],["div",["min","l",["mul","h",5]],5.12]]},
+            {"kind":"decal","decal":"palermo","face":"z-","transform":[0,"y","z"],"size":["w",["div","w",5.12]],"attachment":"back"},
+            {"kind":"decal","decal":"palermo","face":"y+z","transform":[0,"y","z"],"size":["l",["div","l",5.12]],"attachment":"top"}
+          ]},
+          "rosanero": {"anchor":"flank","components":[
+            {"kind":"decal","decal":"stripe","face":"x+","transform":["x",["sub","y",["mul","h",0.1]],"z"],"size":["l",["mul",["div","l",9.3],1.3]]},
+            {"kind":"decal","decal":"stripe","face":"x-","transform":[["mul",-1,"x"],["sub","y",["mul","h",0.1]],"z"],"size":["l",["mul",["div","l",9.3],1.3]]},
+            {"kind":"decal","decal":"stripe","face":"x+","transform":["x",["add","y",["mul","h",0.12]],"z"],"size":["l",["mul",["div","l",9.3],0.8]]},
+            {"kind":"decal","decal":"stripe","face":"x-","transform":[["mul",-1,"x"],["add","y",["mul","h",0.12]],"z"],"size":["l",["mul",["div","l",9.3],0.8]]},
+            {"repeat":{"stripeX":[-0.14,0.14]},"components":[{"kind":"decal","decal":"stripe","face":"y+z","transform":["stripeX","y","z"],"size":["l",0.12],"attachment":"top"}]},
+            {"repeat":{"stripeX":[-0.14,0.14]},"components":[{"kind":"decal","decal":"stripe","face":"y+z","transform":["stripeX","y","z"],"size":["l",0.12],"attachment":"hood"}]}
+          ]},
+          "scacchi": {"anchor":"flank","components":[
+            {"kind":"decal","decal":"chequer","face":"x+","transform":["x",["sub","y",["mul","h",0.1]],"z"],"size":["l",["mul",["div","l",9.3],1.3]]},
+            {"kind":"decal","decal":"chequer","face":"x-","transform":[["mul",-1,"x"],["sub","y",["mul","h",0.1]],"z"],"size":["l",["mul",["div","l",9.3],1.3]]},
+            {"kind":"decal","decal":"chequer","face":"x+","transform":["x",["add","y",["mul","h",0.12]],"z"],"size":["l",["mul",["div","l",9.3],0.8]]},
+            {"kind":"decal","decal":"chequer","face":"x-","transform":[["mul",-1,"x"],["add","y",["mul","h",0.12]],"z"],"size":["l",["mul",["div","l",9.3],0.8]]},
+            {"repeat":{"stripeX":[-0.14,0.14]},"components":[{"kind":"decal","decal":"chequer","face":"y+z","transform":["stripeX","y","z"],"size":["l",0.12],"attachment":"top"}]},
+            {"repeat":{"stripeX":[-0.14,0.14]},"components":[{"kind":"decal","decal":"chequer","face":"y+z","transform":["stripeX","y","z"],"size":["l",0.12],"attachment":"hood"}]}
+          ]},
+          "trinacria": {"anchor":"flank","components":[
+            {"kind":"decal","decal":"sun","face":"x+","transform":["x","y","z"],"size":[["mul",["min",["mul","h",1.05],["div","l",1.42]],1.42],["min",["mul","h",1.05],["div","l",1.42]]]},
+            {"kind":"decal","decal":"sun","face":"x-","transform":[["mul",-1,"x"],"y","z"],"size":[["mul",["min",["mul","h",1.05],["div","l",1.42]],1.42],["min",["mul","h",1.05],["div","l",1.42]]]},
+            {"kind":"decal","decal":"sun","face":"y+","transform":[0,"y","z"],"size":[0.7,["div",0.7,1.42]],"attachment":"hood"},
+            {"kind":"decal","decal":"sun","face":"z+","transform":[0,"y","z"],"size":[["mul","w",1.42],"h"],"attachment":"front"}
+          ]},
+          "fiamme": {"anchor":"flank","components":[
+            {"kind":"decal","decal":"flames","face":"x+","transform":["x",["sub","y",["mul","h",0.1]],["sub",["sub",["add","z",["mul","l",0.5]],["mul",["min",["mul","l",0.7],1.3],0.5]],0.02]],"size":[["min",["mul","l",0.7],1.3],["mul",["min",["mul","l",0.7],1.3],0.24]]},
+            {"kind":"decal","decal":"flames","face":"x-","transform":[["mul",-1,"x"],["sub","y",["mul","h",0.1]],["sub",["sub",["add","z",["mul","l",0.5]],["mul",["min",["mul","l",0.7],1.3],0.5]],0.02]],"size":[["min",["mul","l",0.7],1.3],["mul",["min",["mul","l",0.7],1.3],0.24]],"flip":true}
+          ]},
+          "numero": {"anchor":"flank","components":[
+            {"kind":"decal","decal":"numero","face":"x+","transform":["x","y","z"],"size":[["min",["min",["mul","flankH",1.35],["mul","flankL",0.55]],0.5],["min",["min",["mul","flankH",1.35],["mul","flankL",0.55]],0.5]]},
+            {"kind":"decal","decal":"numero","face":"x-","transform":[["mul",-1,"x"],"y","z"],"size":[["min",["min",["mul","flankH",1.35],["mul","flankL",0.55]],0.5],["min",["min",["mul","flankH",1.35],["mul","flankL",0.55]],0.5]]},
+            {"kind":"decal","decal":"numero","face":"y+","transform":[0,"y","z"],"size":[0.5,0.5],"attachment":"hood"},
+            {"kind":"decal","decal":"numero","face":"z-","transform":[0,"y","z"],"size":[["min",["min",["min",["mul","flankH",1.35],["mul","flankL",0.55]],0.5],["mul","w",0.5]],["min",["min",["min",["mul","flankH",1.35],["mul","flankL",0.55]],0.5],["mul","w",0.5]]],"attachment":"back"}
+          ]}
+        },
+        "spoiler": {
+          "basso": {
+            "anchor": "spoil",
+            "components": [
+              {"geometry":["box","w",0.035,0.14],"material":"paint:body","transform":[0,["add","y",0.03],"z",-0.1]},
+              {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.03,0.07,0.16],"material":"stock:black","transform":[["div",["mul","side","w"],2],["add","y",0.04],"z"]}]}
+            ]
+          },
+          "anatra": {
+            "anchor": "spoil",
+            "components": [
+              {"geometry":["box",["mul","w",0.96],0.04,0.2],"material":"paint:body","transform":[0,["add","y",0.07],["sub","z",0.03],0.4]},
+              {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.03,0.1,0.2],"material":"stock:black","transform":[["mul",["mul","side","w"],0.48],["add","y",0.05],["sub","z",0.03],0.4]}]}
+            ]
+          },
+          "biplano": {
+            "anchor": "spoil",
+            "components": [
+              {"assembly":"biplane","instances":[{"wingWidth":["mul","w",1.1]}]}
+            ]
+          },
+          "gt": {
+            "anchor": "spoil",
+            "components": [
+              {"assembly":"wing","instances":[{"wingWidth":["mul","w",1],"wingHeight":["add","h",0.1],"wingDepth":0.26,"plateHeight":0.16,"braceWidth":0.035}]}
+            ]
+          },
+          "gigante": {
+            "anchor": "spoil",
+            "components": [
+              {"assembly":"giantWing","instances":[{"wingWidth":["mul","w",1.14],"wingHeight":["add","h",0.32],"wingDepth":0.4,"plateHeight":0.28,"braceWidth":0.05}]}
+            ]
+          }
+        },
+        "exhaust": {
+          "marmitta": {
+            "anchor": "exh",
+            "count": 1,
+            "components": [
+              {"assembly":"exhaustPipe","instances":[{}]}
+            ],
+            "shell": "stock:chrome"
+          },
+          "doppio": {
+            "anchor": "exh",
+            "count": 2,
+            "components": [
+              {"assembly":"exhaustPipe","instances":[{}]},
+              {"geometry":["torus",["mul",0.092,"exhaustScale"],0.012,4,12],"material":"stock:gold","transform":["x","y","z",0,0,0]}
+            ],
+            "shell": "stock:chrome"
+          },
+          "oro": {
+            "anchor": "exh",
+            "count": 2,
+            "components": [
+              {"assembly":"exhaustPipe","instances":[{}]},
+              {"geometry":["torus",["mul",0.092,"exhaustScale"],0.012,4,12],"material":"stock:chrome","transform":["x","y","z",0,0,0]}
+            ],
+            "shell": "stock:gold"
+          },
+          "tromba": {
+            "anchor": "exh",
+            "count": 1,
+            "components": [
+              {"geometry":["cylinder-z",["mul",0.06,"exhaustScale"],["mul",0.21,"exhaustScale"],["mul",0.62,"exhaustScale"],14],"material":"stock:chrome","transform":["x",["add","y",0.02],["add",["add","z",["mul",0.2,"exhaustScale"]],"exhaustOffset"]]},
+              {"geometry":["cylinder-z",["mul",0.17,"exhaustScale"],["mul",0.17,"exhaustScale"],0.03,12],"material":"stock:dark","transform":["x",["add","y",0.02],["sub",["sub",["add",["add","z",["mul",0.2,"exhaustScale"]],"exhaustOffset"],["mul",0.31,"exhaustScale"]],0.005]]},
+              {"geometry":["torus",["mul",0.2,"exhaustScale"],0.012,4,14],"material":"stock:gold","transform":["x",["add","y",0.02],["sub",["add",["add","z",["mul",0.2,"exhaustScale"]],"exhaustOffset"],["mul",0.28,"exhaustScale"]]]}
+            ]
+          }
+        },
+        "roof": {
+          "antenna": {
+            "anchor": "roof",
+            "components": [
+              {"kind":"tube","material":"stock:chrome","points":[["aerialX","y","z"],["aerialX",["add","y",1],"z"],0.009,5]},
+              {"geometry":["sphere",0.02,6,5],"material":"stock:chrome","transform":["aerialX",["add","y",1],"z"]},
+              {"geometry":["box",0.012,0.08,0.2],"material":{"color":["#f27aa8",0.45,0.1]},"transform":["aerialX",["sub",["add","y",1],0.06],["sub","z",0.11]]},
+              {"geometry":["box",0.012,0.08,0.12],"material":"stock:black","transform":["aerialX",["sub",["add","y",1],0.06],["sub","z",0.27]]},
+              {"geometry":["cylinder",0.03,0.03,0.04,8],"material":"stock:dark","transform":["aerialX",["add","y",0.02],"z"]}
+            ]
+          },
+          "megafono": {
+            "anchor": "roof",
+            "components": [
+              {"geometry":["box",0.62,0.03,0.24],"material":"stock:dark","transform":[0,["add","y",0.015],"z"]},
+              {"repeat":{"side":[-1,1]},"components":[{"geometry":["cylinder-z",0.13,0.05,0.34,12],"material":"stock:alu","transform":[["mul","side",0.22],["add","y",0.17],["add","z",0.08]]},{"geometry":["cylinder-z",0.11,0.11,0.02,12],"material":"stock:dark","transform":[["mul","side",0.22],["add","y",0.17],["add",["add","z",0.08],0.172]]},{"geometry":["cylinder-z",0.06,0.06,0.14,10],"material":"stock:black","transform":[["mul","side",0.22],["add","y",0.17],["sub",["add","z",0.08],0.2]]},{"geometry":["box",0.04,0.15,0.04],"material":"stock:dark","transform":[["mul","side",0.22],["add","y",0.09],"z"]}]}
+            ]
+          },
+          "insegna": {
+            "anchor": "roof",
+            "components": [
+              {"geometry":["box",0.56,0.17,0.2],"material":"stock:lamp","transform":[0,["add","y",0.115],"z"]},
+              {"geometry":["box",0.58,0.02,0.22],"material":"stock:dark","transform":[0,["add","y",0.215],"z"]},
+              {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.05,0.03,0.18],"material":"stock:dark","transform":[["mul","side",0.2],["add","y",0.015],"z"]}]},
+              {"kind":"decal","decal":"taxi","face":"z+","transform":[0,["add","y",0.115],["add","z",0.102]],"size":[0.42,["mul",["div",["mul",0.42,110],300],1.1]]},
+              {"kind":"decal","decal":"taxi","face":"z-","transform":[0,["add","y",0.115],["sub","z",0.102]],"size":[0.42,["mul",["div",["mul",0.42,110],300],1.1]]}
+            ]
+          }
+        },
+        "load": {
+          "casse": {
+            "anchor": "rack",
+            "components": [
+              {"assembly":"crate","instances":[{"crateX":-0.27,"crateY":["add","y",["mul",0.14,"rackScale"]],"crateZ":["add","z","crateSpacing"],"crateW":0.5,"crateD":0.4},{"crateX":0.27,"crateY":["add","y",["mul",0.14,"rackScale"]],"crateZ":["add","z","crateSpacing"],"crateW":0.5,"crateD":0.4},{"crateX":-0.27,"crateY":["add","y",["mul",0.14,"rackScale"]],"crateZ":["sub","z","crateSpacing"],"crateW":0.5,"crateD":0.4},{"crateX":0.27,"crateY":["add","y",["mul",0.14,"rackScale"]],"crateZ":["sub","z","crateSpacing"],"crateW":0.5,"crateD":0.4},{"crateX":0,"crateY":["add","y",["mul",0.42,"rackScale"]],"crateZ":"z","crateW":0.56,"crateD":0.46}]}
+            ]
+          },
+          "valigie": {
+            "anchor": "rack",
+            "components": [
+              {"geometry":["box",["mul",0.66,"rackScale"],["mul",0.2,"rackScale"],["mul",0.44,"rackScale"]],"material":{"color":["#7a3b2a",0.7]},"transform":[0,["add","y",["mul",0.1,"rackScale"]],["add","z",0.12]]},
+              {"geometry":["box",["mul",0.54,"rackScale"],["mul",0.18,"rackScale"],["mul",0.38,"rackScale"]],"material":{"color":["#2d4a6b",0.7]},"transform":[["mul",0.04,"rackScale"],["add","y",["mul",0.29,"rackScale"]],["add","z",0.1],0,0.2]},
+              {"geometry":["box",["mul",0.16,"rackScale"],["mul",0.4,"rackScale"],["mul",0.44,"rackScale"]],"material":{"color":["#c9a23a",0.7]},"transform":[["mul",-0.28,"rackScale"],["add","y",["mul",0.2,"rackScale"]],["sub","z",0.26]]},
+              {"geometry":["box",0.16,0.025,0.05],"material":"stock:dark","transform":[0,["add","y",["mul",0.205,"rackScale"]],["add","z",0.12]]},
+              {"geometry":["box",0.16,0.025,0.05],"material":"stock:dark","transform":[["mul",0.04,"rackScale"],["add","y",["mul",0.385,"rackScale"]],["add","z",0.1]]},
+              {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.03,0.1,["add",["mul","l",0.92],0.02]],"material":"stock:dark","transform":[["mul",["mul","side",0.34],"rackScale"],["add","y",0.02],"z"]}]}
+            ]
+          },
+          "materasso": {
+            "anchor": "rack",
+            "components": [
+              {"geometry":["box",["mul",0.84,"rackScale"],0.16,"mattressLength"],"material":{"color":["#d7e0f2",0.95]},"transform":[0,["add","y",0.1],"z"]},
+              {"repeat":{"band":[-0.36,-0.12,0.12,0.36]},"components":[{"geometry":["box",["mul",0.85,"rackScale"],0.162,0.035],"material":{"color":["#8fa9d8",0.95]},"transform":[0,["add","y",0.1],["add","z",["div",["mul","band","mattressLength"],1.1]]]}]},
+              {"repeat":{"band":[-0.3,0.3]},"components":[{"geometry":["box",["mul",0.88,"rackScale"],0.185,0.035],"material":"stock:dark","transform":[0,["add","y",0.1],["add","z",["div",["mul","band","mattressLength"],1.1]]]}]},
+              {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.03,0.03,["mul","l",0.95]],"material":"stock:dark","transform":[["mul",["mul","side",0.38],"rackScale"],["add","y",0.01],"z"]}]}
+            ]
+          }
+        },
+        "box": {
+          "bauletto": {
+            "anchor": "tail",
+            "components": [
+              {"geometry":["box",["add","w",0.08],0.3,0.44],"material":"paint:body","transform":[0,["add","y",0.17],"z"]},
+              {"geometry":["box",["add",["add","w",0.08],0.012],0.03,0.452],"material":"trim-or-dark","transform":[0,["add","y",0.31],"z"]},
+              {"geometry":["box",["add",["add","w",0.08],0.01],0.03,0.45],"material":"stock:dark","transform":[0,["add","y",0.03],"z"]},
+              {"geometry":["box",0.16,0.04,0.012],"material":"stock:chrome","transform":[0,["add","y",0.21],["sub","z",0.225]]}
+            ]
+          },
+          "borse": {
+            "anchor": "bag",
+            "components": [
+              {"repeat":{"side":[-1,1]},"components":[{"geometry":["box",0.14,"h","l"],"material":{"color":["#4a3226",0.85]},"transform":[["mul","side","x"],"y","z"]},{"geometry":["box",0.145,0.03,0.06],"material":"stock:chrome","transform":[["mul","side","x"],["add","y",["mul","h",0.2]],["add","z",["mul","l",0.3]]]},{"geometry":["box",0.145,0.03,0.06],"material":"stock:chrome","transform":[["mul","side","x"],["add","y",["mul","h",0.2]],["sub","z",["mul","l",0.3]]]}]}
+            ]
+          }
+        },
+        "screen": {
+          "basso": {
+            "anchor": "screen",
+            "components": [
+              {"assembly":"windscreen","instances":[{"screenHeight":0.17}]}
+            ]
+          },
+          "alto": {
+            "anchor": "screen",
+            "components": [
+              {"assembly":"windscreen","instances":[{"screenHeight":0.34}]}
+            ]
+          }
+        },
+        "sub": {
+          "sub": {
+            "anchor": "sub",
+            "components": [
+              {"geometry":["box","w","h","d"],"material":"stock:black","transform":[0,0,0],"mount":"sub"},
+              {"geometry":["box",["add","w",0.01],0.03,["add","d",0.01]],"material":{"color":["#f27aa8",0.45,0.1]},"transform":[0,["div","h",2],0],"mount":"sub"},
+              {"geometry":["cylinder-z","coneRadius",["mul","coneRadius",0.5],0.07,14,false],"material":"stock:dark","transform":["x","y",["sub","coneZ",0.02]],"mount":"cone"},
+              {"geometry":["torus","coneRadius",["mul","coneRadius",0.1],4,16],"material":"stock:chrome","transform":["x","y",["sub","coneZ",0.052]],"mount":"cone"},
+              {"geometry":["cylinder-z",["mul","coneRadius",0.28],["mul","coneRadius",0.28],0.05,8],"material":"stock:chrome","transform":["x","y",["sub","coneZ",0.045]],"mount":"cone"}
+            ]
+          }
+        }
+      }
+    }
+  }
+]

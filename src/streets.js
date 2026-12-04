@@ -1,27 +1,58 @@
 // Street surfaces: asphalt, stone paving, raised sidewalks with curbs, road verges, grass, sand and water, draped on the terrain.
 // Moved out of main.js so the centro map (D.streets) and the streamed world tiles (src/world.js) build the same way.
-// buildStreets(streets, opts) returns a Group; streetsIter is the same thing as a generator that yields every few polygons,
-// so the world streamer can spread a tile over several frames.
+// The world streamer advances streetsIter over several frames.
 import * as THREE from 'three';
+import { smoothstep } from './math.js';
 import { groundY, FBuf, weld, pairs, canvasTex, rnd, rng, signedArea, speckle, rasterMaskIter, hooks } from './core.js';
 import { sliceOver } from './slice.js';
 import { gardenDraw, gardenPatch, GARDEN_REGION as GR } from './gardens.js';
-import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';
+import { isFastRoad, isLane, builtAt, fastAt, collectRoadJunctions, junctionPointIndex } from './road-class.js';
+import { crossingHasPaint, paintRoadStrip, zebraLengthForRoad } from './signage/markings.js';
 
-export const CURB = 0.15;
+import streetPaint from '../assets/textures/street-paint.json' with { type: 'json' };
+import { assetDefinition } from './engine/assets/compiled-street.js';
+import { CARRIAGEWAY_WIDTHS_ID, STREET_SURFACE_PROFILE_ID } from './engine/assets/road-profile-schema.js';
+
+const surface = assetDefinition(STREET_SURFACE_PROFILE_ID);
+const roadWidths = assetDefinition(CARRIAGEWAY_WIDTHS_ID);
+if (!surface || !roadWidths) throw new Error('Missing compiled street profiles. Regenerate the asset catalog.');
+const { curb: curbProfile, yard } = surface;
+const surfaceLayers = new Map(surface.layers.map(layer => [layer.kind, layer]));
+surfaceLayers.set('yard', yard);
+export const CURB = curbProfile.height;
+
+// Paint order and random draws are part of the seeded texture recipes.
+function paintBlotches(g, size, { count, colors, chance, opacity, width, height, angle }) {
+  for (let i = 0; i < count; i++) {
+    const color = colors.length === 1 || Math.random() < chance ? colors[0] : colors[1];
+    g.fillStyle = `rgba(${color},${rnd(...opacity)})`;
+    g.beginPath();
+    g.ellipse(rnd(0, size), rnd(0, size), rnd(...width), rnd(...height), angle ? rnd(...angle) : 0, 0, 7);
+    g.fill();
+  }
+}
+
+function groundTexture({ size, metres, base, slabs, blotches, speckle: grain, speckleFirst }) {
+  return canvasTex(size, (g, S) => {
+    g.fillStyle = base;
+    g.fillRect(0, 0, S, S);
+    if (slabs) {
+      const { columns, rows, color, variation } = slabs, w = S / columns, h = S / rows;
+      for (let i = 0; i < columns; i++) for (let j = 0; j < rows; j++) {
+        const shift = rnd(-variation, variation);
+        g.fillStyle = `rgb(${color.map(c => Math.round(c + shift))})`;
+        g.fillRect(i * w + 2, j * h + 2, w - 4, h - 4);
+      }
+    }
+    if (!speckleFirst) paintBlotches(g, S, blotches);
+    speckle(g, S, grain.count, grain.colors, ...grain.size);
+    if (speckleFirst) paintBlotches(g, S, blotches);
+  }, metres);
+}
 
 // ---------- tiled ground materials (procedural, world-space UVs) ----------
 export const TEX = {
-  asphalt: canvasTex(512, (g, S) => {
-    // Palermo asphalt is sun-bleached, never black (style guide: base #7e7c76). Repair patches and cracks are not painted here: this tile repeats every 6 m, so anything
-    // drawn on it comes back as a grid of equal shapes (src/roadwear.js lays the patches and cracks, each in its own place).
-    g.fillStyle = '#7e7c76'; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 12; i++) { // stains
-      g.fillStyle = `rgba(${Math.random() < 0.6 ? '70,68,64' : '150,147,138'},${rnd(0.08, 0.2)})`;
-      g.beginPath(); g.ellipse(rnd(0, S), rnd(0, S), rnd(20, 90), rnd(15, 60), rnd(0, 3), 0, 7); g.fill();
-    }
-    speckle(g, S, 9000, ['#8c8a83', '#6c6a65', '#9a978f', '#74726c'], 1, 3);
-  }, 6),
+  asphalt: groundTexture(streetPaint.asphalt),
   balate: canvasTex(512, (g, S) => { // worn limestone slabs in running courses of irregular length
     g.fillStyle = '#4f4a43'; g.fillRect(0, 0, S, S);
     const rows = 5, h = S / rows;
@@ -39,29 +70,11 @@ export const TEX = {
       }
     }
     speckle(g, S, 5000, ['rgba(255,255,255,0.10)', 'rgba(0,0,0,0.09)'], 1, 3);
-    for (let i = 0; i < 5; i++) { g.fillStyle = `rgba(60,55,48,${rnd(0.06, 0.14)})`; g.beginPath(); g.ellipse(rnd(0, S), rnd(0, S), rnd(10, 35), rnd(8, 25), 0, 0, 7); g.fill(); }
+    paintBlotches(g, S, streetPaint.balate.blotches);
   }, 3),
-  sidewalk: canvasTex(512, (g, S) => { // pale grey stone slabs
-    g.fillStyle = '#8d8e86'; g.fillRect(0, 0, S, S);
-    const n = 4, w = S / n;
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      const v = rnd(-9, 9); g.fillStyle = `rgb(${[193, 195, 184].map(x => Math.round(x + v))})`;
-      g.fillRect(i * w + 2, j * w + 2, w - 4, w - 4);
-    }
-    speckle(g, S, 6000, ['rgba(0,0,0,0.12)', 'rgba(255,255,255,0.10)'], 1, 2);
-    for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(40,35,30,${rnd(0.05, 0.12)})`; g.beginPath(); g.ellipse(rnd(0, S), rnd(0, S), rnd(10, 40), rnd(8, 30), 0, 0, 7); g.fill(); }
-  }, 2),
-  median: canvasTex(256, (g, S) => { // the concrete strip between the two roadways of a dual carriageway: cast slabs, grey, not a pavement
-    g.fillStyle = '#6f706b'; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const v = rnd(-7, 7); g.fillStyle = `rgb(${[132, 133, 128].map(c => Math.round(c + v))})`; g.fillRect(i * (S / 4) + 2, j * (S / 2) + 2, S / 4 - 4, S / 2 - 4); }
-    speckle(g, S, 5000, ['rgba(0,0,0,0.14)', 'rgba(255,255,255,0.07)'], 1, 2);
-    for (let i = 0; i < 5; i++) { g.fillStyle = `rgba(30,28,25,${rnd(0.06, 0.14)})`; g.beginPath(); g.ellipse(rnd(0, S), rnd(0, S), rnd(10, 36), rnd(6, 20), 0, 0, 7); g.fill(); }
-  }, 2),
-  verge: canvasTex(256, (g, S) => { // the strip between kerb-less asphalt and the fields: trodden dry grass, grit and dust
-    g.fillStyle = '#8a8372'; g.fillRect(0, 0, S, S);   // dusty grey-brown urban dirt, not beach sand-yellow: it reads as the trodden ground beside a kerb
-    for (let i = 0; i < 14; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '104,98,84' : '140,131,112'},${rnd(0.12, 0.3)})`; g.beginPath(); g.ellipse(rnd(0, S), rnd(0, S), rnd(14, 46), rnd(8, 28), rnd(0, 3), 0, 7); g.fill(); }
-    speckle(g, S, 7000, ['#9a937f', '#736c5a', '#a39c88', '#675f4e', '#8a8370'], 1, 3);
-  }, 3),
+  sidewalk: groundTexture(streetPaint.sidewalk),
+  median: groundTexture(streetPaint.median),
+  verge: groundTexture(streetPaint.verge),
   yard: canvasTex(512, (g, S) => { // forecourts, lots and wide verges of the outskirts: cracked sun-bleached asphalt, packed dirt, dust, tufts of dry weeds (seamless: every blob is drawn at its nine wrapped positions)
     const all = fn => { for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) { g.save(); g.translate(dx, dy); fn(); g.restore(); } };
     g.fillStyle = '#a19e92'; g.fillRect(0, 0, S, S);
@@ -97,14 +110,7 @@ export const TEX = {
     for (let i = 0; i < 16; i++) { const x = rnd(0, S), y = rnd(0, S), r = rnd(3, 8); g.fillStyle = `rgba(${Math.random() < 0.7 ? '46,58,32' : '84,72,40'},${rnd(0.35, 0.6)})`; for (const dx of [0, -S]) for (const dy of [0, -S]) { g.beginPath(); g.ellipse(x + dx, y + dy, r, r * rnd(0.6, 0.9), rnd(0, 3), 0, 7); g.fill(); } }   // scrub and bramble clumps
     speckle(g, S, 7000, ['#7c7a48', '#5e5f36', '#8f8a52', '#675f3a', '#9a945c', '#4e4a2e'], 1, 3);
   }, 3),
-  sand: canvasTex(256, (g, S) => { // beaches of the world tiles (Mondello: pale, fine, slightly rippled sand)
-    g.fillStyle = '#ddd3b9'; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 26; i++) { // wind ripples and footprints-sized dimples
-      g.fillStyle = `rgba(${Math.random() < 0.5 ? '190,172,132' : '236,226,196'},${rnd(0.08, 0.2)})`;
-      g.beginPath(); g.ellipse(rnd(0, S), rnd(0, S), rnd(14, 46), rnd(3, 8), rnd(-0.3, 0.3), 0, 7); g.fill();
-    }
-    speckle(g, S, 3600, ['#e6dab6', '#c9ba90', '#d3c49a', '#ece2c2', '#bfae84'], 1, 2);
-  }, 6),
+  sand: groundTexture(streetPaint.sand),
   // Detail multiplied over the vertex-coloured terrain of the world tiles (world-space UVs, 48 m repeat). Near white on purpose:
   // the land cover colour comes from the vertices, this only breaks the flat colour up with rock flecks, scrub clumps and tufts.
   // On steep faces the world UVs stretch along the fall line, which reads as limestone weathering streaks.
@@ -138,10 +144,10 @@ export const TEX = {
 // A raised polygon of the streets beyond OLD_R is drawn with TEX.yard when all of this holds: its mean width (2 area / perimeter, the cuts along the 62.5 m chunk grid not counted) is YARD_WIDTH.raised or more (a paving
 // polygon: YARD_WIDTH.paving), few walls stand within 45 m of it (opts.density: a wide pavement in front of a row of buildings is a pavement), and it is not a kerbed island between two carriageways (kerbs all round it
 // and under ISLAND_WIDTH wide: the median of Viale Regione Siciliana, su09). Mondello (the garden region, src/gardens.js) is left alone: its piazza and promenade are real. The terrain does the same with its own inferred paving (src/world.js).
-export const HIST_R0 = 2200, HIST_R1 = 3000;
-export const histW = (x, z) => { const t = Math.min(1, Math.max(0, (Math.hypot(x, z) - HIST_R0) / (HIST_R1 - HIST_R0))); return 1 - t * t * (3 - 2 * t); };
-const YARD_WIDTH = { raised: 4.6, paving: 9 }, ISLAND_WIDTH = 6.5, SPARSE = 0.10, OLD_R = 1800;   // OLD_R: inside it every polygon keeps its slabs
-const PORT = { x0: 0, x1: 1500, z0: -3500, z1: 0 };   // the port's quays keep their slabs: few walls stand near them, so the density test would make yards of them, piece by piece
+export const { fadeStart: HIST_R0, fadeEnd: HIST_R1, slabRadius: OLD_R } = yard.historic;
+export const histW = (x, z) => 1 - smoothstep(HIST_R0, HIST_R1, Math.hypot(x, z));
+const { width: YARD_WIDTH, islandWidth: ISLAND_WIDTH, sparseWallDensity: SPARSE, portBounds: PORT } = yard;
+
 const CHUNK_M = 62.5;
 function curbIndex(curbs) {   // the kerb lines as points every 1.5 m in 2 m cells
   const g = new Map();
@@ -157,10 +163,10 @@ function nearCurb(g, x, z) {
 }
 const isCut = (ax, az, bx, bz) => (Math.abs(ax - bx) < 0.2 && Math.abs(ax - Math.round(ax / CHUNK_M) * CHUNK_M) < 0.2) || (Math.abs(az - bz) < 0.2 && Math.abs(az - Math.round(az / CHUNK_M) * CHUNK_M) < 0.2);
 // A pavement polygon (its outer ring) along a fast road (src/expressway.js fastIndex): half of its corners within FAST_PAVE m of the carriageway's edge and nearer to it than to any other road
-const FAST_PAVE = 9;
+const { fastRoadDistance: FAST_PAVE, fastRoadMargin } = yard;
 const besideFast = (fi, ring) => {
   const n = ring.length >> 1, st = Math.max(1, Math.floor(n / 16)); let k = 0, hit = 0;
-  for (let i = 0; i < n; i += st) { const x = ring[2 * i], z = ring[2 * i + 1], f = fi.fast(x, z); k++; if (f < FAST_PAVE && fi.other(x, z) > f + 4) hit++; }
+  for (let i = 0; i < n; i += st) { const x = ring[2 * i], z = ring[2 * i + 1], f = fi.fast(x, z); k++; if (f < FAST_PAVE && fi.other(x, z) > f + fastRoadMargin) hit++; }
   return hit * 2 >= k;
 };
 function isYard(poly, minWidth, ctx) {
@@ -214,58 +220,71 @@ function bends(a, b, c, tol = FLAT_TOL) {
     || Math.abs(GROUND((c.x + a.x) / 2, (c.y + a.y) / 2) - (gc + ga) / 2) > tol
     || Math.abs(GROUND((a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3) - (ga + gb + gc) / 3) > tol;
 }
-function drape(buf, a, b, c, lift, col, m, max, depth = 0) {
+function drape(buf, a, b, c, lift, col, m, max, scratch, depth = 0) {
   const ab = a.distanceTo(b), bc = b.distanceTo(c), ca = c.distanceTo(a), longest = Math.max(ab, bc, ca);
   if (depth < 8 && ((longest > max && (longest > SPLIT_ANYWAY || bends(a, b, c))) || (FINE && longest > FINE_MIN && bends(a, b, c, FINE_TOL)))) {
-    // split the longest edge; winding is preserved in both halves
-    if (longest === ab) { const d = a.clone().lerp(b, 0.5); drape(buf, a, d, c, lift, col, m, max, depth + 1); drape(buf, d, b, c, lift, col, m, max, depth + 1); }
-    else if (longest === bc) { const d = b.clone().lerp(c, 0.5); drape(buf, a, b, d, lift, col, m, max, depth + 1); drape(buf, a, d, c, lift, col, m, max, depth + 1); }
-    else { const d = c.clone().lerp(a, 0.5); drape(buf, a, b, d, lift, col, m, max, depth + 1); drape(buf, d, b, c, lift, col, m, max, depth + 1); }
+    // The parent midpoint remains live until both children have completed.
+    const d = scratch[depth] ??= new THREE.Vector2();
+    if (longest === ab) { d.copy(a).lerp(b, 0.5); drape(buf, a, d, c, lift, col, m, max, scratch, depth + 1); drape(buf, d, b, c, lift, col, m, max, scratch, depth + 1); }
+    else if (longest === bc) { d.copy(b).lerp(c, 0.5); drape(buf, a, b, d, lift, col, m, max, scratch, depth + 1); drape(buf, a, d, c, lift, col, m, max, scratch, depth + 1); }
+    else { d.copy(c).lerp(a, 0.5); drape(buf, a, b, d, lift, col, m, max, scratch, depth + 1); drape(buf, d, b, c, lift, col, m, max, scratch, depth + 1); }
     return;
   }
   if (NUDGE) {   // a piece cut along a tunnel's cutting: its corners on the wall line read the ground on their own side of it (a hair towards the middle)
     const cx = (a.x + b.x + c.x) / 3, cy = (a.y + b.y + c.y) / 3;
-    for (const p of [a, b, c]) buf.v(p.x, GROUND(p.x + (cx - p.x) * 0.02, p.y + (cy - p.y) * 0.02) + lift, p.y, 0, 1, 0, TINT ? TINT(p.x, p.y) : col, p.x / m, p.y / m);
+    for (let i = 0; i < 3; i++) {
+      const p = i === 0 ? a : i === 1 ? b : c;
+      buf.v(p.x, GROUND(p.x + (cx - p.x) * 0.02, p.y + (cy - p.y) * 0.02) + lift, p.y, 0, 1, 0, TINT ? TINT(p.x, p.y) : col, p.x / m, p.y / m);
+    }
     return;
   }
-  for (const p of [a, b, c]) buf.v(p.x, GROUND(p.x, p.y) + lift, p.y, 0, 1, 0, TINT ? TINT(p.x, p.y) : col, p.x / m, p.y / m);
+  for (let i = 0; i < 3; i++) {
+    const p = i === 0 ? a : i === 1 ? b : c;
+    buf.v(p.x, GROUND(p.x, p.y) + lift, p.y, 0, 1, 0, TINT ? TINT(p.x, p.y) : col, p.x / m, p.y / m);
+  }
 }
 let NUDGE = false;
 // drape a triangle, split first along the walls of any tunnel cutting it crosses (src/bridges.js cutPieces): draped whole it hung from the top of the wall to the floor
-function drapeCut(buf, a, b, c, lift, col, m, max) {
+function drapeCut(buf, a, b, c, lift, col, m, max, scratch) {
   const pc = hooks.cutPieces ? hooks.cutPieces(a.x, a.y, b.x, b.y, c.x, c.y) : null;
-  if (!pc) { drape(buf, a, b, c, lift, col, m, max); return; }
+  if (!pc) { drape(buf, a, b, c, lift, col, m, max, scratch); return; }
   NUDGE = true;
-  for (const P of pc.out.concat(pc.in)) for (let q = 2; q + 3 < P.length; q += 2) drape(buf, new THREE.Vector2(P[0], P[1]), new THREE.Vector2(P[q], P[q + 1]), new THREE.Vector2(P[q + 2], P[q + 3]), lift, col, m, max);
+  for (const P of pc.out.concat(pc.in)) for (let q = 2; q + 3 < P.length; q += 2) drape(buf, new THREE.Vector2(P[0], P[1]), new THREE.Vector2(P[q], P[q + 1]), new THREE.Vector2(P[q + 2], P[q + 3]), lift, col, m, max, scratch);
   NUDGE = false;
 }
 let TINT = null;   // opts.tint(layer) -> (x, z) -> THREE.Color: the colours of the orthophotos relative to the layer's own texture (tile.gt, src/world.js)
-export const LAYERS = { asphalt: 0.0, paving: 0.01, sand: 0.005, verge: 0.004, water: -0.25, raised: CURB, median: CURB, green: CURB + 0.01 };
-// World tiles are seen from far away: pull each layer towards the camera in depth so 0.15 m of lift doesn't z-fight at 1 km.
-const POLY_OFFSET = { asphalt: [-2, -2], sand: [-1, -1], verge: [-1, -1], paving: [-3, -3], water: [0, 0], raised: [-4, -4], median: [-4, -4], green: [-5, -5], yard: [-4, -4] };
+export const LAYERS = Object.fromEntries(surface.layers.map(({ kind, lift, relativeToCurb }) => [
+  kind, relativeToCurb ? CURB + lift : lift,
+]));
 
 const matCache = new Map();
 function layerMaterial(layer, offset) {
   const key = layer + (offset ? '+' : '');
   let mat = matCache.get(key);
   if (mat) return mat;
-  const tex = { asphalt: TEX.asphalt, paving: TEX.balate, raised: TEX.sidewalk, median: TEX.median, green: TEX.grass, sand: TEX.sand, verge: TEX.verge, yard: TEX.yard }[layer];
-  mat = layer === 'water'
-    ? new THREE.MeshStandardMaterial({ color: '#2a6f8c', roughness: 0.1 })
-    : new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: layer === 'asphalt' ? 0.85 : 0.95 });
-  if (layer === 'yard') mat.color.setRGB(1.8, 1.78, 1.72);   // the texture is drawn dark so it can hold dark cracks; this brings the dust and asphalt to the grey of the photos
+  const { texture, roughness, color, polygonOffset } = surfaceLayers.get(layer);
+  mat = texture === null
+    ? new THREE.MeshStandardMaterial({ color, roughness })
+    : new THREE.MeshStandardMaterial({ map: TEX[texture], vertexColors: true, roughness });
+  if (layer === 'yard') mat.color.setRGB(...yard.colorScale);
   if (offset && layer === 'raised') gardenPatch(mat, TEX.grass);   // Mondello's villa yards are gardens, see src/gardens.js
-  if (offset) { const [f, u] = POLY_OFFSET[layer]; mat.polygonOffset = true; mat.polygonOffsetFactor = f; mat.polygonOffsetUnits = u; }
+  if (offset) { const [f, u] = polygonOffset; mat.polygonOffset = true; mat.polygonOffsetFactor = f; mat.polygonOffsetUnits = u; }
   matCache.set(key, mat);
   return mat;
 }
 let curbMat = null;
 const WHITE = new THREE.Color(1, 1, 1);
+function contourOf(flat) {
+  const ring = [];
+  for (let i = 0; i < flat.length; i += 2) ring.push(new THREE.Vector2(flat[i], flat[i + 1]));
+  return ring;
+}
 
 // opts: layers (names to build, default all of LAYERS), curbs (default true), offset (depth offset for streamed tiles).
 export function* streetsIter(streets, group, opts = {}) {
   const layers = opts.layers || Object.keys(LAYERS), offset = !!opts.offset, dmax = opts.drape || DRAPE_MAX, chunk = opts.chunk === undefined ? 250 : opts.chunk; // opts.drape: longest triangle edge (m); streamed tiles use more
   let tris = 0;
+  const scratch = [];
   const yctx = { density: opts.density, curbs: offset ? curbIndex(streets.curbs) : null, fast: offset ? opts.fast : null };
   const g0 = opts.ground || groundY, f0 = !!opts.fine;   // (set again after every yield: another tile's build may have run in between)
   GROUND = g0; FINE = f0;
@@ -273,23 +292,24 @@ export function* streetsIter(streets, group, opts = {}) {
   for (const layer of layers) {
     const polys = streets[layer];
     if (!polys || !polys.length) continue;
-    const tex = { asphalt: TEX.asphalt, paving: TEX.balate, raised: TEX.sidewalk, median: TEX.median, green: TEX.grass, sand: TEX.sand, verge: TEX.verge }[layer];
-    const m = tex ? tex.metres : 1, lift = LAYERS[layer], bufs = new Map(), ybufs = new Map(), ym = TEX.yard.metres, yw = offset && YARD_WIDTH[layer];
+    const tex = TEX[surfaceLayers.get(layer).texture];
+    const m = tex ? tex.metres : 1, lift = LAYERS[layer], bufs = new Map(), ybufs = new Map(), ym = TEX[yard.texture].metres, yw = offset && YARD_WIDTH[layer];
     TINT = opts.tint ? opts.tint(layer) : null;
     for (const poly of polys) {
       // one mesh per chunk (opts.chunk metres, default 250; 0 = a single mesh, as the streamed world tiles want) so frustum culling helps
       const ck = chunk ? Math.floor(poly[0][0] / chunk) * 100003 + Math.floor(poly[0][1] / chunk) : 0;
       const yard = yw && isYard(poly, yw, yctx), bm = yard ? ybufs : bufs;
       let buf = bm.get(ck); if (!buf) bm.set(ck, buf = new FBuf());
-      const contour = pairs(poly[0]).map(p => new THREE.Vector2(p[0], p[1]));
-      const holes = poly.slice(1).map(h => pairs(h).map(p => new THREE.Vector2(p[0], p[1])));
+      const contour = contourOf(poly[0]);
+      const holes = poly.slice(1).map(contourOf);
       let tris3;
       try { tris3 = THREE.ShapeUtils.triangulateShape(contour, holes); } catch (e) { continue; }
       const all = contour.concat(...holes);
       for (const t of tris3) {
-        let [a, b, c] = t.map(i => all[i]);
+        const a = all[t[0]];
+        let b = all[t[1]], c = all[t[2]];
         if ((b.y - a.y) * (c.x - a.x) - (b.x - a.x) * (c.y - a.y) < 0) [b, c] = [c, b];
-        drapeCut(buf, a, b, c, lift, WHITE, yard ? ym : m, dmax);
+        drapeCut(buf, a, b, c, lift, WHITE, yard ? ym : m, dmax, scratch);
         if (sliceOver()) { const tt = TINT; yield; GROUND = g0; FINE = f0; TINT = tt; }
       }
     }
@@ -305,25 +325,63 @@ export function* streetsIter(streets, group, opts = {}) {
     yield; GROUND = g0; FINE = f0;
   }
   TINT = null; FINE = false;
-  // Curbs: the road is on the left of each line. Vertical face plus a stone top strip.
+  // Curbs: the road is on the left of each line. Vertical face plus mitered stone top strip draped on ground.
   if (opts.curbs !== false && streets.curbs && streets.curbs.length) {
-    const curb = new FBuf(), stone = new THREE.Color('#d6d1cb'), TOP = 0.28;
+    const curb = new FBuf(), stone = new THREE.Color(curbProfile.color), TOP = curbProfile.topWidth;
+    const TOP_Y = CURB + curbProfile.topClearance;
     for (const flat of streets.curbs) {
-      const p = pairs(flat);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+      const raw = pairs(flat);
+      if (raw.length < 2) continue;
+      // Subdivide long curb runs on undulating ground so curbs never hover or slice terrain
+      const p = [raw[0]];
+      for (let i = 0; i < raw.length - 1; i++) {
+        const a = raw[i], b = raw[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (len > DRAPE_MAX) {
+          const ga = GROUND(a[0], a[1]), gb = GROUND(b[0], b[1]), midX = (a[0] + b[0]) * 0.5, midZ = (a[1] + b[1]) * 0.5;
+          if (len > SPLIT_ANYWAY || Math.abs(GROUND(midX, midZ) - (ga + gb) * 0.5) > FLAT_TOL) {
+            const steps = Math.min(16, Math.ceil(len / DRAPE_MAX));
+            for (let s = 1; s < steps; s++) {
+              const t = s / steps;
+              p.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+            }
+          }
+        }
+        p.push(b);
+      }
+      const m = p.length;
+      const closed = Math.hypot(p[0][0] - p[m - 1][0], p[0][1] - p[m - 1][1]) < 0.05;
+      const segNorm = [];
+      for (let i = 0; i < m - 1; i++) {
+        const dx = p[i + 1][0] - p[i][0], dz = p[i + 1][1] - p[i][1], len = Math.hypot(dx, dz);
+        segNorm.push(len >= 0.01 ? [-dz / len, dx / len, len] : [0, 0, 0]);
+      }
+      const miter = [];
+      for (let i = 0; i < m; i++) {
+        const prev = i > 0 ? segNorm[i - 1] : (closed ? segNorm[m - 2] : null);
+        const next = i < m - 1 ? segNorm[i] : (closed ? segNorm[0] : null);
+        const n0 = prev && prev[2] > 0 ? prev : next;
+        const n1 = next && next[2] > 0 ? next : prev;
+        if (!n0 || !n1 || !n0[2]) { miter.push([0, 0]); continue; }
+        let mx = n0[0] + n1[0], mz = n0[1] + n1[1], ml = Math.hypot(mx, mz);
+        if (ml < 1e-4) { miter.push([n0[0] * TOP, n0[1] * TOP]); continue; }
+        mx /= ml; mz /= ml;
+        const scale = TOP / Math.max(0.55, mx * n1[0] + mz * n1[1]);
+        miter.push([mx * scale, mz * scale]);
+      }
+      for (let i = 0; i < m - 1; i++) {
+        const [nx, nz, len] = segNorm[i];
         if (len < 0.01) continue;
-        const nx = -dz / len, nz = dx / len; // towards the road
+        const a = p[i], b = p[i + 1], [amx, amz] = miter[i], [bmx, bmz] = miter[i + 1];
         const ga = GROUND(a[0], a[1]), gb = GROUND(b[0], b[1]);
-        const A0 = [a[0], ga, a[1]], B0 = [b[0], gb, b[1]], A1 = [a[0], ga + CURB + 0.005, a[1]], B1 = [b[0], gb + CURB + 0.005, b[1]];
+        const A0 = [a[0], ga, a[1]], B0 = [b[0], gb, b[1]], A1 = [a[0], ga + TOP_Y, a[1]], B1 = [b[0], gb + TOP_Y, b[1]];
         for (const q of [A0, B0, A1, B0, B1, A1]) curb.v(q[0], q[1], q[2], nx, 0, nz, stone, 0, 0, 0.8);
-        const Ai = [a[0] - nx * TOP, ga + CURB + 0.005, a[1] - nz * TOP], Bi = [b[0] - nx * TOP, gb + CURB + 0.005, b[1] - nz * TOP];
+        const Ai = [a[0] - amx, ga + TOP_Y, a[1] - amz], Bi = [b[0] - bmx, gb + TOP_Y, b[1] - bmz];
         for (const q of [A1, B1, Ai, B1, Bi, Ai]) curb.v(q[0], q[1], q[2], 0, 1, 0, stone);
       }
       if (sliceOver()) { yield; GROUND = g0; }
     }
     if (curb.n) {
-      curbMat = curbMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+      curbMat = curbMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: curbProfile.roughness });
       const curbMesh = curb.mesh(curbMat);
       weld(curbMesh.geometry);
       curbMesh.receiveShadow = true;
@@ -337,13 +395,6 @@ export function* streetsIter(streets, group, opts = {}) {
   return group;
 }
 
-export function buildStreets(streets, opts) {
-  const group = new THREE.Group();
-  const it = streetsIter(streets, group, opts);
-  while (!it.next().done);
-  return group;
-}
-
 // ---------- road paint outside the centro: lane lines, edge lines, approach lines, stop lines, gore hatching and zebra crossings (world tiles) ----------
 // Palermo's surfaced roads outside the centro storico carry white paint (worn, never fresh). Roads under 5.5 m wide (vicoli, service roads) get none. What it is built from:
 //   * the pattern of Palermo's dashed lines, measured on the photographs: a 2.2 m dash every 6 m (the game used 3 m every 9);
@@ -353,8 +404,6 @@ export function buildStreets(streets, opts) {
 //   * the dashes stop where another road crosses or joins (junctions stay clear); the last 15 m of a dashed centre line before one is solid (the approach line).
 // Design values, not data: the 1.3 m shoulder, the 15 m approach, the 6.5 m stop line setback, the hatching of the gores. Not in the tiles, so not painted: cycle lanes, bus lanes and
 // parking bays (OSM tags them on a few dozen ways here, mostly as "no"), stop signs (props do not carry highway=stop), the hatched areas beside the tram (no polygon for them).
-const CAR_W = { motorway: 8, motorway_link: 4.5, trunk: 9, trunk_link: 4.5, primary: 10, primary_link: 4.5, secondary: 9, secondary_link: 4.5,
-  tertiary: 8, tertiary_link: 4.5, unclassified: 6, residential: 5.5, living_street: 4.5, service: 3.5 };
 const EDGE_LINED = new Set(['motorway', 'trunk', 'primary', 'motorway_link', 'trunk_link', 'primary_link', 'secondary', 'secondary_link']);
 const EDGE_IF_FAST = new Set(['tertiary', 'tertiary_link', 'unclassified']);   // these too when OSM gives them a limit of 50 or more
 const PAINT = new THREE.Color('#dedbd0');
@@ -363,57 +412,64 @@ const NOEXP = typeof location !== 'undefined' && new URLSearchParams(location.se
 const fastRoad = isFastRoad;   // (src/road-class.js: the motorways, the expressways and their slip roads, and the Viale's carriageways whatever the data says their class is)
 let paintMat = null;
 
+const coverageKey = (i, j) => i * 4096 + j;
+// Footprint coverage in the 120 m square around a point, clipped to known tile bounds.
+export function createBuildingCoverage({ x0, z0, x1, z1 }, densitySpan) {
+  const areas = new Map(), cellSize = 40;
+  return {
+    add(points, left, bottom, right, top) {
+      const cell = coverageKey(Math.floor((left + right) / 2 / cellSize), Math.floor((bottom + top) / 2 / cellSize));
+      areas.set(cell, (areas.get(cell) || 0) + Math.abs(signedArea(points)));
+    },
+    at(x, z) {
+      const ci = Math.floor(x / cellSize), cj = Math.floor(z / cellSize); let area = 0;
+      for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) area += areas.get(coverageKey(i, j)) || 0;
+      const fx = (Math.min((ci + 2) * cellSize, x1 + 6) - Math.max((ci - 1) * cellSize, x0 - 6)) / (3 * cellSize);
+      const fz = (Math.min((cj + 2) * cellSize, z1 + 6) - Math.max((cj - 1) * cellSize, z0 - 6)) / (3 * cellSize);
+      return Math.max(0, Math.min(1, (area / (9 * cellSize * cellSize * Math.max(0.35, fx * fz)) - 0.05) / densitySpan));
+    },
+  };
+}
+
 // The zebra across the mouth of a side street on a main road (zw18, Via Bronte at Via Castellana; the survey's "a zebra at the corner" all over the west), just past the flare of
 // its mouth. Decided here, before the paint, so the paint leaves it clear and puts the side street's stop line beside it; src/props.js draws the stripes (tile.sideZebras).
 // A side street that ends on a main road running through is a junction of two ways and three arms. Its own random stream, seeded by the tile, so these change nothing else.
 // tile: { streets, buildings, crossings (the tile's OSM crossing items), raised(x, z), seed }. Returns [{ x, z, tx, tz, e1, e2, jx, jz, ri, inbound, oneway }]: the centre,
 // (tx, tz) along the side street away from the junction, e1 / e2 the asphalt either side ((-tz, tx) and back), the junction, the road, and whether traffic arrives along it.
 const ZB_MAIN = new Set(['primary', 'secondary', 'tertiary']), ZB_SIDE = new Set(['residential', 'unclassified', 'living_street']);
-const ZB_DRIVE = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service']);
-export function* sideZebrasIter(roads, tile) {
+export function* sideZebrasIter(roads, tile, onJunctions) {
   const st = tile && tile.streets, out = [];
   if (!st || !st.aoi || !st.asphalt || !st.asphalt.length) return out;
   const road = yield* rasterMaskIter([st.asphalt], st.aoi, 2);   // (the mask the paint and src/props.js use: made once)
   const [x0, z0, x1, z1] = st.aoi, inBounds = (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1, hyp = (a, b) => Math.sqrt(a * a + b * b);
   const march = (cx, cz, nx, nz, maxd) => { let d = 0; for (let s = 0.3; s <= maxd; s += 0.3) { if (!road(cx + nx * s, cz + nz * s)) break; d = s; } return d; };
-  // how built-up a spot is (src/props.js builtUp: the share of the 120 m square round it covered by the tile's buildings)
-  const BU = 40, bCov = new Map();
+  const { add: addCoverage, at: builtUp } = createBuildingCoverage({ x0, z0, x1, z1 }, 0.1);
   for (const b of tile.buildings || []) {
     const q = pairs(b.p); let a0 = 1e9, a1 = -1e9, c0 = 1e9, c1 = -1e9;
     for (const [x, z] of q) { if (x < a0) a0 = x; if (x > a1) a1 = x; if (z < c0) c0 = z; if (z > c1) c1 = z; }
-    const k = Math.floor((a0 + a1) / 2 / BU) * 4096 + Math.floor((c0 + c1) / 2 / BU); bCov.set(k, (bCov.get(k) || 0) + Math.abs(signedArea(q)));
+    addCoverage(q, a0, c0, a1, c1);
   }
-  const builtUp = (x, z) => {
-    const ci = Math.floor(x / BU), cj = Math.floor(z / BU); let a = 0;
-    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) a += bCov.get(i * 4096 + j) || 0;
-    const fx = (Math.min((ci + 2) * BU, x1 + 6) - Math.max((ci - 1) * BU, x0 - 6)) / (3 * BU), fz = (Math.min((cj + 2) * BU, z1 + 6) - Math.max((cj - 1) * BU, z0 - 6)) / (3 * BU);
-    return Math.max(0, Math.min(1, (a / (9 * BU * BU * Math.max(0.35, fx * fz)) - 0.05) / 0.1));
-  };
   const raised = tile.raised || (() => false);
-  // the junctions, in the order src/props.js finds them
-  const juncs = new Map();
-  roads.forEach((r, ri) => {
-    if (!ZB_DRIVE.has(r.k)) return;
-    const p = pairs(r.p);
-    for (const v of [p[0], p[p.length - 1], ...p.slice(1, -1)]) {
-      const key = Math.round(v[0] * 10) + ',' + Math.round(v[1] * 10); let j = juncs.get(key);
-      if (!j) juncs.set(key, j = { x: v[0], z: v[1], roads: new Set(), n: 0 });
-      j.roads.add(ri); j.n++;
-    }
-  });
+  const junctions = collectRoadJunctions(roads);
+  onJunctions?.(junctions);
   yield;
-  const done = (tile.crossings || []).filter(c => !(c.cr === 'unmarked' || c.den === 'unmarked')).map(c => [c.x, c.z]);   // the marked OSM crossings are zebras already
+  const done = (tile.crossings || []).map(c => [c.x, c.z]); // preserve both marked and explicitly unmarked crossings
   const zr = rng(tile.seed || 0);
-  for (const j of juncs.values()) {
-    if (j.roads.size < 2 && j.n < 3) continue;
+  for (const j of junctions) {
     let arms = 0, main = false;
-    for (const ri of j.roads) { const r = roads[ri], q = r.p, last = q.length - 2; let ix = -1; for (let i = 0; i < q.length; i += 2) if (Math.abs(q[i] - j.x) < 0.2 && Math.abs(q[i + 1] - j.z) < 0.2) { ix = i; break; } arms += ix === 0 || ix === last ? 1 : 2; if (ZB_MAIN.has(r.k)) main = true; }
+    for (const ri of j.roads) {
+      const r = roads[ri], index = junctionPointIndex(r.p, j);
+      arms += index === 0 || index === r.p.length - 2 ? 1 : 2;
+      if (ZB_MAIN.has(r.k)) main = true;
+    }
     if (!main || arms < 3) continue;
     for (const ri of j.roads) {
       const r = roads[ri]; if (!ZB_SIDE.has(r.k) || r.br || r.tn) continue;
-      const p = pairs(r.p), idx = p.findIndex(v => Math.abs(v[0] - j.x) < 0.2 && Math.abs(v[1] - j.z) < 0.2); if (idx !== 0 && idx !== p.length - 1) continue;   // (the street has to end here)
-      const o = idx === 0 ? p[1] : p[p.length - 2], L = hyp(o[0] - j.x, o[1] - j.z), pick = zr(); if (L < 9) continue;
-      const tx = (o[0] - j.x) / L, tz = (o[1] - j.z) / L, wAt = d => { const x = j.x + tx * d, z = j.z + tz * d; return march(x, z, -tz, tx, 9) + march(x, z, tz, -tx, 9); };
+      const path = r.p, index = junctionPointIndex(path, j);
+      if (index !== 0 && index !== path.length - 2) continue;   // The street has to end at the junction.
+      const next = index === 0 ? 2 : path.length - 4;
+      const dx = path[next] - j.x, dz = path[next + 1] - j.z, L = hyp(dx, dz), pick = zr(); if (L < 9) continue;
+      const tx = dx / L, tz = dz / L, wAt = d => { const x = j.x + tx * d, z = j.z + tz * d; return march(x, z, -tz, tx, 9) + march(x, z, tz, -tx, 9); };
       const wref = Math.min(15, wAt(Math.min(L - 1, 30)));   // the street's own width, well in
       let cx = 0, cz = 0, ok = false;
       for (let d = 4; d <= Math.min(24, L - 3); d += 0.5) {   // past the flare of the mouth (a street meeting the main road at a slant is wide there, zw18 for 20 m): the first spot where it is its own width, and a step further
@@ -426,7 +482,7 @@ export function* sideZebrasIter(roads, tile) {
       const e1 = march(cx, cz, -tz, tx, 9), e2 = march(cx, cz, tz, -tx, 9);
       if (e1 + e2 < 4.5 || e1 + e2 > 16) continue;
       // traffic arrives at the junction along it unless it is one way out of the junction (o 1: along the line's own order)
-      const inbound = !(r.o === 1 && idx === 0) && !(r.o === -1 && idx === p.length - 1);
+      const inbound = !(r.o === 1 && index === 0) && !(r.o === -1 && index === path.length - 2);
       out.push({ x: cx, z: cz, tx, tz, e1, e2, jx: j.x, jz: j.z, ri, inbound, oneway: !!r.o });
       done.push([cx, cz]);
     }
@@ -438,7 +494,7 @@ export function* sideZebrasIter(roads, tile) {
 // tile: { streets, signals, zebras } for the asphalt raster, the traffic signals and the side-street zebras (sideZebrasIter) (all optional). Returns a Group (or null when there is nothing to paint).
 export function* roadMarksIter(roads, crossings, skip, tile) {
   const cell = 24, grid = new Map(), segs = [];
-  const cw = r => r.cw || CAR_W[r.k] || 0;
+  const cw = r => r.cw || (r.k === 'track' ? 0 : roadWidths.widths[r.k]) || 0;
   roads.forEach((r, id) => {
     const w = cw(r); if (!w || r.tn) return;
     const p = r.p;
@@ -463,43 +519,51 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
   };
   const P = [], N = [], Cc = [];
   let nq = 0;
-  const quad = (x0, z0, x1, z1, hw, shade) => { // a strip from (x0,z0) to (x1,z1), 2*hw wide
-    const dx = x1 - x0, dz = z1 - z0, l = Math.sqrt(dx * dx + dz * dz); if (l < 0.01) return;
-    const nx = -dz / l * hw, nz = dx / l * hw, c = PAINT, k = shade;
-    const A = [x0 + nx, z0 + nz], B = [x0 - nx, z0 - nz], C2 = [x1 - nx, z1 - nz], D = [x1 + nx, z1 + nz];
-    for (const q of [A, C2, B, A, D, C2]) { P.push(q[0], groundY(q[0], q[1]) + 0.035, q[1]); N.push(0, 1, 0); Cc.push(c.r * k, c.g * k, c.b * k); }
+  const quad = (x0, z0, x1, z1, hw, shade) => paintRoadStrip(x0, z0, x1, z1, hw, groundY, 0.035, corners => {
+    for (const index of [0, 1, 2, 0, 2, 3]) {
+      P.push(...corners[index]);
+      N.push(0, 1, 0);
+      Cc.push(PAINT.r * shade, PAINT.g * shade, PAINT.b * shade);
+    }
     nq++;
-  };
+  });
   const mask = tile && tile.streets && tile.streets.aoi && !NOEXP && roads.some(fastRoad) ? yield* rasterMaskIter([tile.streets.asphalt || []], tile.streets.aoi, 2) : null;
   // the same asphalt mask (src/props.js asks for it next, so it is made once) for the width of the ordinary streets: see `thin` below
   const amask = mask || (tile && tile.streets && tile.streets.aoi && tile.streets.asphalt && tile.streets.asphalt.length ? yield* rasterMaskIter([tile.streets.asphalt], tile.streets.aoi, 2) : null);
   let seed = 12345; const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  // The zebras on the tile's roads: the OSM crossings painted at the end, and the side streets' (tile.zebras, drawn by src/props.js). No line runs through one: the lines stop
+  // The zebras on the tile's roads: mapped crossings and the side streets' (tile.zebras), all painted by the props tile stage. No line runs through one: the lines stop
   // ZB_CLEAR m short of its middle, so a solid approach line ends at it as it does at a junction, and a stop line is put beside it, never on it.
-  const ZB_CLEAR = 2.2, zgrid = new Map(), osmZ = [];
+  const ZB_CLEAR = 2.2, zgrid = new Map();
   const addZ = z => { const k = Math.floor(z.x / cell) * 100003 + Math.floor(z.z / cell); let a = zgrid.get(k); if (!a) zgrid.set(k, a = []); a.push(z); };
   for (const c of crossings || []) {   // zebra crossings at OSM crossing nodes, snapped onto the nearest road's centre line
+    if (!crossingHasPaint(c)) continue;
     let best = null, bd = 6;
-    const a = grid.get(Math.floor(c.x / cell) * 100003 + Math.floor(c.z / cell)) || [];
-    for (const s of a) { const d = distSeg(c.x, c.z, s); if (d < bd && s.hw >= 2.5 && !(roads[s.id].br || roads[s.id].j === 'roundabout')) { bd = d; best = s; } }
+    const ci = Math.floor(c.x / cell), cj = Math.floor(c.z / cell);
+    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
+      for (const s of grid.get(i * 100003 + j) || []) { const d = distSeg(c.x, c.z, s); if (d < bd && s.hw >= 2.5 && !(roads[s.id].br || roads[s.id].j === 'roundabout')) { bd = d; best = s; } }
+    }
     if (!best || fastAt(roads[best.id], c.x, c.z) || (skip && skip(c.x, c.z))) continue;   // (a fast road has no zebra in the middle of its carriageway)
     const dx = best.x1 - best.x0, dz = best.z1 - best.z0, L = Math.sqrt(dx * dx + dz * dz) || 1, tx = dx / L, tz = dz / L;
-    const t0 = Math.max(0, Math.min(L, (c.x - best.x0) * tx + (c.z - best.z0) * tz)), z = { x: best.x0 + tx * t0, z: best.z0 + tz * t0, tx, tz, e1: best.hw, e2: best.hw };
-    osmZ.push(z); addZ(z);
+    const t0 = Math.max(0, Math.min(L, (c.x - best.x0) * tx + (c.z - best.z0) * tz));
+    const z = { x: best.x0 + tx * t0, z: best.z0 + tz * t0, tx, tz, e1: best.hw, e2: best.hw,
+      extraClearance: Math.max(0, zebraLengthForRoad(roads[best.id]) / 2 - 1.6) };
+    addZ(z);
   }
   for (const z of (tile && tile.zebras) || []) addZ(z);
   const zebraAt = (x, z, along = ZB_CLEAR) => {   // the zebra this spot is on (within `along` m of its middle along its road, across it to its edges and a little), or null
     const ci = Math.floor(x / cell), cj = Math.floor(z / cell);
     for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const q of zgrid.get(i * 100003 + j) || []) {
       const dx = x - q.x, dz = z - q.z, u = dx * q.tx + dz * q.tz, v = -dx * q.tz + dz * q.tx;
-      if (Math.abs(u) < along && v < q.e1 + 0.6 && v > -q.e2 - 0.6) return q;
+      if (Math.abs(u) < along + (q.extraClearance || 0) && v < q.e1 + 0.6 && v > -q.e2 - 0.6) return q;
     }
     return null;
   };
   let n = 0;
   for (let id = 0; id < roads.length; id++) {
     const r = roads[id], w = cw(r);
-    if (!w || r.tn || r.br || r.j === 'roundabout' || w < 5.5 || r.p.length < 4) continue;
+    const roundabout = r.j === 'roundabout';
+    const markedRing = roundabout && r.o && r.l >= 2 && r.l <= 4;
+    if (!w || r.tn || r.br || (roundabout && !markedRing) || w < 5.5 || r.p.length < 4) continue;
     // samples every SAMPLE m along the line: position, direction, arc length, blocked (a junction here, or the centro) and the offsets of the left and right edge lines
     const S = []; let base = 0, at = 0;
     for (let i = 0; i + 3 < r.p.length; i += 2) {
@@ -524,9 +588,10 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     }
     const lanes = Math.max(1, r.l || Math.round((Lx[0] - Rx[0]) / 3.2)), wide = (mask && fastRoad(r)) ? Math.min(4, Math.max(lanes, Math.round((Lx[Math.floor(m / 2)] - Rx[Math.floor(m / 2)]) / 3.6))) : lanes;
     const offAt = (i, f) => Lx[i] + (Rx[i] - Lx[i]) * f;   // f: 0 the left edge line, 1 the right
-    const pos = (a, f) => { // the point at arc a, fraction f across the carriageway
+    const pos = (a, f, lateral = 0) => { // the point at arc a, fraction f across the carriageway
       const i = Math.min(m - 2, Math.max(0, Math.floor((a - S[0].a) / SAMPLE))), s0 = S[i], s1 = S[i + 1], u = Math.min(1, Math.max(0, (a - s0.a) / SAMPLE));
-      const o = offAt(i, f) * (1 - u) + offAt(i + 1, f) * u, tx = s0.tx + (s1.tx - s0.tx) * u, tz = s0.tz + (s1.tz - s0.tz) * u, l = Math.hypot(tx, tz) || 1;
+      const o = offAt(i, f) * (1 - u) + offAt(i + 1, f) * u + lateral;
+      const tx = s0.tx + (s1.tx - s0.tx) * u, tz = s0.tz + (s1.tz - s0.tz) * u, l = Math.hypot(tx, tz) || 1;
       return [s0.x + (s1.x - s0.x) * u - tz / l * o, s0.z + (s1.z - s0.z) * u + tx / l * o];
     };
     // A lane narrower than THIN m of asphalt has no centre line and no lane dividers (zw22, Via Cannolicchio: 4.4 m of asphalt between two walls, painted as a two-lane
@@ -556,14 +621,14 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     const freeAt = a => { const i = Math.min(m - 1, Math.max(0, Math.round((a - S[0].a) / SAMPLE))); return !blocked[i]; };
     // f across the carriageway; mode 'dash' | 'solid' | 'centre' (dashed, solid for the last APPROACH m before a junction)
     const openAt = a => !fastOpen || fastOpen[Math.min(m - 1, Math.max(0, Math.round((a - S[0].a) / SAMPLE)))];
-    const line = (f, mode, hw, onlyOpen) => {   // onlyOpen: a solid line only where a lane is a fast road
+    const line = (f, mode, hw, onlyOpen, lateral = 0) => {   // onlyOpen: a solid line only where a lane is a fast road
       const a0 = S[0].a, a1 = S[m - 1].a;
-      if (mode === 'solid') {   // continuous in 6 m pieces
-        for (let a = a0; a < a1 - 0.6; a += 6) {
-          const b = Math.min(a1, a + 6); if (!(freeAt(a) && freeAt((a + b) / 2) && freeAt(b))) continue;
+      if (mode === 'solid') {   // continuous in 3 m pieces so solid lines follow curves and slopes cleanly
+        for (let a = a0; a < a1 - 0.6; a += 3) {
+          const b = Math.min(a1, a + 3); if (!(freeAt(a) && freeAt((a + b) / 2) && freeAt(b))) continue;
           if (onlyOpen && !(openAt(a) && openAt(b))) continue;
           if (bareAt((a + b) / 2)) continue;
-          const p = pos(a, f), q = pos(b, f); if (rng() < 0.04) continue;
+          const p = pos(a, f, lateral), q = pos(b, f, lateral);
           quad(p[0], p[1], q[0], q[1], hw, 0.8 + 0.2 * rng());
         }
         return;
@@ -582,16 +647,23 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
       if (mode === 'centre') {   // the approach: solid from the junction back APPROACH m
         for (let i = 0; i + 1 < m;) {
           if (blocked[i] || near[i] >= APPROACH || (thin && thin[i]) || (bare && bare[i])) { i++; continue; }
-          let j = i; while (j + 1 < m && !blocked[j + 1] && near[j + 1] < APPROACH && !(thin && thin[j + 1]) && !(bare && bare[j + 1]) && S[j + 1].a - S[i].a < 6) j++;
+          let j = i; while (j + 1 < m && !blocked[j + 1] && near[j + 1] < APPROACH && !(thin && thin[j + 1]) && !(bare && bare[j + 1]) && S[j + 1].a - S[i].a < 3.6) j++;
           if (j > i) { const p = pos(S[i].a, f), q = pos(S[j].a, f); quad(p[0], p[1], q[0], q[1], hw, 0.8 + 0.2 * rng()); }
-          i = j + 1;
+          i = j > i ? j : i + 1;
         }
       }
     };
     if (r.o) {
-      for (let i = 1; i < wide; i++) line(i / wide, 'dash', 0.075);   // lane dividers, dashed
+      const count = markedRing ? r.l : wide;
+      for (let i = 1; i < count; i++) line(i / count, 'dash', 0.075);
+    } else if (w >= 11 && r.l >= 4 && r.l <= 8 && r.l % 2 === 0) {
+      // Reconstruct a symmetric two-way carriageway only when the mapped lane count supports it.
+      // Two 15 cm stripes with a 15 cm gap. See D.P.R. 495/1992, art. 139.
+      line(0.5, 'solid', 0.075, false, -0.15);
+      line(0.5, 'solid', 0.075, false, 0.15);
+      for (let lane = 1; lane < r.l; lane++) if (lane !== r.l / 2) line(lane / r.l, 'dash', 0.075);
     } else if (w >= 11) {
-      line(0.5, 'solid', 0.09);   // four lanes or more: solid centre line, dashed lane lines either side
+      line(0.5, 'solid', 0.09);
       line(0.25, 'dash', 0.075); line(0.75, 'dash', 0.075);
     } else {
       line(0.5, 'centre', 0.075);   // two lanes: dashed white centre line, solid on the way to a junction
@@ -599,14 +671,15 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     const edgeOld = EDGE_LINED.has(r.k) || (EDGE_IF_FAST.has(r.k) && (r.ms || 0) >= 50 && !r.pk);
     // (a lane has them only where it is a fast road). A fast road's lines are put at the asphalt it really has (the mask above), so a carriageway the data gives 6 m (the A29
     // at Isola, two lanes and a shoulder: nw13) has them too; before, anything under 7 m mapped had none.
-    if ((w >= 7 || (mask && fastRoad(r))) && (edgeOld || isFastRoad(r))) { line(0, 'solid', 0.06, !edgeOld); line(1, 'solid', 0.06, !edgeOld); }
+    if (!roundabout && (w >= 7 || (mask && fastRoad(r))) && (edgeOld || isFastRoad(r))) { line(0, 'solid', 0.06, !edgeOld); line(1, 'solid', 0.06, !edgeOld); }
     if (sliceOver()) yield;
   }
   // stop lines: a bar across the lanes that approach a traffic signal, STOP_BACK m before it, on every road that meets it
   for (const sg of (tile && tile.signals) || []) {
     if (skip && skip(sg.x, sg.z)) continue;
     const seen = new Set();
-    for (const s of grid.get(Math.floor(sg.x / cell) * 100003 + Math.floor(sg.z / cell)) || []) {
+    const ci = Math.floor(sg.x / cell), cj = Math.floor(sg.z / cell);
+    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const s of grid.get(i * 100003 + j) || []) {
       const r = roads[s.id]; if (seen.has(s.id) || r.br || r.j === 'roundabout' || cw(r) < 5.5 || distSeg(sg.x, sg.z, s) > 5) continue;
       seen.add(s.id);
       const p = r.p, hwr = cw(r) / 2;
@@ -630,7 +703,21 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
         if (!free) continue;
         // (tx, tz) points away from the node; the traffic travels along (-tx, -tz); its right is (tz, -tx) ... in game metres (x east, z south) the right of travel (a, b) is (-b, a)
         const ax = -tx, az = -tz, rx = -az, rz = ax;
-        const c0 = r.o ? -hwr + 0.3 : 0.3, c1 = hwr - 0.3;   // a two-way road: the right half only
+        let c0 = r.o ? -hwr + 0.3 : 0.3, c1 = hwr - 0.3;   // a two-way road: the right half only
+        if (amask) {
+          // Keep the entire stroke in the connected portion of asphalt at the approach.
+          const paved = lateral => {
+            const px = x + lateral * rx, pz = z + lateral * rz;
+            return amask(px - tx * 0.2, pz - tz * 0.2) && amask(px + tx * 0.2, pz + tz * 0.2);
+          };
+          const center = r.o ? 0 : c0;
+          if (!paved(center)) continue;
+          c0 = center;
+          while (r.o && c0 - 0.2 >= -hwr + 0.3 && paved(c0 - 0.2)) c0 -= 0.2;
+          let edge = center;
+          while (edge + 0.2 <= c1 && paved(edge + 0.2)) edge += 0.2;
+          c1 = edge;
+        }
         if (c1 - c0 < 1) continue;
         quad(x + rx * c0, z + rz * c0, x + rx * c1, z + rz * c1, 0.2, 0.85 + 0.15 * rng());
         n++;
@@ -684,16 +771,6 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     }
     if (sliceOver()) yield;
   }
-  // zebra crossings at OSM crossing nodes (found above): bars 0.5 m wide, 3 m long, along the road, across its whole width
-  for (const zc of osmZ) {
-    const { tx, tz } = zc, nx = -tz, nz = tx, cx = zc.x, cz = zc.z, half = zc.e1, bars = Math.max(2, Math.floor(half * 2 / 1.0));
-    for (let b = 0; b < bars; b++) {
-      const off = -half + 0.5 + b * ((half * 2 - 1) / Math.max(1, bars - 1));
-      const sx = cx + nx * off, sz = cz + nz * off;
-      quad(sx - tx * 1.6, sz - tz * 1.6, sx + tx * 1.6, sz + tz * 1.6, 0.25, 0.82 + 0.18 * rng());
-    }
-    if (sliceOver()) yield;
-  }
   if (!nq) return null;
   const idx = new Uint32Array(P.length / 3); for (let i = 0; i < idx.length; i++) idx[i] = i;
   const geo = new THREE.BufferGeometry();
@@ -701,8 +778,8 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(Cc), 3));
   geo.setIndex(new THREE.BufferAttribute(idx.length < 65536 ? new Uint16Array(idx) : idx, 1));
-  paintMat = paintMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3.5, polygonOffsetUnits: -3.5 });
-  const m = new THREE.Mesh(geo, paintMat); m.name = 'road_paint'; m.receiveShadow = true;
+  paintMat = paintMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  const m = new THREE.Mesh(geo, paintMat); m.name = 'road_paint'; m.castShadow = false; m.receiveShadow = true; m.renderOrder = 2;
   const g = new THREE.Group(); g.add(m); g.userData.tris = P.length / 9;
   return g;
 }

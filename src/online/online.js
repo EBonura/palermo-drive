@@ -1,6 +1,8 @@
+import { Component, UI, createElement, setText } from '../ui/components.js';
+import { clamp } from '../math.js';
 // Online multiplayer, on by default (?p2p=off turns it off; the ?p2p name is the test and debug switch, kept from the first version): one WebSocket to the game's relay (relay-worker/), nothing else.
 // The relay forwards each player's state to the players near them and tells us who they are (ENTER, LEAVE); players never learn each other's address.
-// Write-up, protocol and numbers: docs/ONLINE.md. Frames: src/online/wire.js. The socket and its reconnecting: src/online/link.js. The address of the relay: src/online/relay-url.js.
+// Write-up, protocol and numbers: docs/ONLINE.md. Frames: src/online/wire.js. The socket and its reconnecting: src/online/link.js. The address of the relay: assets/online/endpoints.json.
 // Nothing connects until the player says yes on the name card, which says what others can see. ?p2p in the address is the test mode: the debug box shows and a name is enough to join.
 //
 // The relay sends us the players within 400 m (the nearest 32 of them, and two beyond that so the maps are not empty) and tells us when the set changes. We hold up to maxTracked of them by handle (a number the
@@ -13,21 +15,23 @@
 import { createRemotes } from '../remotes.js';
 import { predict } from '../predict.js';
 import { getLang as lang } from '../lang.js';   // the language shown, 'it' | 'en' (src/lang.js)
-import { PHRASES, CATEGORIES } from './phrases.js';
 import { createWheel } from './wheel.js';
 import { createPanel } from './panel.js';
 import { zone } from '../hud.js';
 import { createLink } from './link.js';
-import { RELAY_URL } from './relay-url.js';
+import endpoints from '../../assets/online/endpoints.json' with { type: 'json' };
 import { createReach, describe, TEXT } from './status.js';   // why there is nobody: the relay is full, over for today, or cannot be reached
 import { IN, AUDIENCE_LOW, packInfo, helloFrame, infoFrame, partsFrame, sayFrame, toFrame, rosterFrame, stateFrame, readState, parseFrame, toBytes, cleanName as clean } from './wire.js';
-import { garage, VEHICLES, LIVERIES, partCodes, partsFromCodes } from '../garage.js';
+import { garage, VEHICLES, LIVERIES, partCodes, partsFromCodes } from '../vehicles/garage.js';
 import { townAt } from '../districts.js';
 import { createGuide } from '../route-guide.js';
 import { areaAt } from '../danger.js';
 import { createBump, HIT as HIT_TYPE } from './bump.js';   // other players' cars bump ours (docs/ONLINE.md)
 import { sfx } from '../sfx.js';
-import { PLAYLOG_ON } from '../playlog.js';   // true once src/playlog-url.js has an address: the wording below then says what is saved
+import { PLAYLOG_ON } from '../playlog.js';   // true once assets/online/endpoints.json has an address: the wording below then says what is saved
+import onlinePhrasesData from '../../assets/online/phrases.json' with { type: 'json' };
+
+const { PHRASES, CATEGORIES } = onlinePhrasesData;
 
 const TAU = Math.PI * 2;
 const TRACK_SLACK = 8;         // players held at once: what the relay said it sends (K) and this much more, the room for an ENTER that comes before the LEAVE that makes space for it (16 for a relay that said 8)
@@ -51,17 +55,16 @@ const KEEP_MOVING = 1000, KEEP_PARKED = 4000, KEEP_MOVING_NOBODY = 4000, KEEP_PA
 const DR_POS = 0.3, DR_TH = 0.05, DR_V = 0.75, DR_STEER = 0.1, DR_ROLL = 0.075, DR_LEAN = 0.1, DR_H = 0.2, DR_SCALE = 25;
 const DRAW_R = 400, DRAW_OUT = 480, SAY_R = 1000;   // SAY_R: how far a phrase is heard (the owner's 1 km, 21 Nov 2026); past DRAW_R it comes as a line with the name, no bubble (IN.SAY_FAR)   // DRAW_R, DRAW_OUT: metres, a player farther than this is a dot with a name on the maps, not a car (fades in again inside DRAW_R)
 
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const wrapPI = a => a - TAU * Math.floor((a + Math.PI) / TAU);
 
 export function createOnline(env) {
   const { car, game, vehicle } = env;
   const params = new URLSearchParams(location.search);
   const num = (k, d, lo, hi) => { const v = parseFloat(params.get(k)); return Number.isFinite(v) ? clamp(v, lo, hi) : d; };
-  // ?relay=wss://... points a test at another relay (a local one). Only a page served from this machine listens to it: on the real site the address in src/online/relay-url.js is the only one.
+  // ?relay=wss://... points a test at another relay (a local one). Only a page served from this machine listens to it: on the real site the address in assets/online/endpoints.json is the only one.
   const localPage = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   const override = localPage ? params.get('relay') : null;
-  const relayUrl = override && /^wss?:\/\/[\w.:-]+(\/[\w./-]*)?$/.test(override) ? override : RELAY_URL;
+  const relayUrl = override && /^wss?:\/\/[\w.:-]+(\/[\w./-]*)?$/.test(override) ? override : endpoints.relay;
   const IDLE = num('idlems', IDLE_MS, 1000, 600000);   // ?idlems=N: for the tests
   const log = [];   // timing events for the measurements: { t, ev, ... }
   const ev = (name, o) => { const e = { t: Math.round(performance.now()), ev: name, ...o }; log.push(e); if (log.length > 2000) log.shift(); };
@@ -101,12 +104,14 @@ export function createOnline(env) {
 
   // ---------- HUD (debug) ----------
   // In the HUD's status zone, under the slim music bar top left (src/hud.js), so the bar never covers it; the body if that zone is missing.
-  const hud = document.createElement('div');
-  hud.style.cssText = 'padding:4px 8px;border-radius:6px;background:rgba(13,7,9,.8);color:#fff;font:11px/1.35 ui-monospace,monospace;pointer-events:none;white-space:pre-wrap;max-width:min(560px,92vw)';
-  if (testing) { const z = zone('status'); if (z) z.appendChild(hud); else { hud.style.cssText += ';position:fixed;z-index:30;left:8px;top:60px'; document.body.appendChild(hud); } }
+  const hud = createElement('div', 'pd-online-diagnostics');
+  if (testing) {
+    const mount = zone('status');
+    hud.classList.toggle('is-floating', !mount);
+    (mount || document.body).append(hud);
+  }
 
   // the Garage draws its own screen and the main loop skips the frame (so update() below does not run): the buttons are hidden by a rule that follows the page, not by a frame
-  const css = document.createElement('style'); css.textContent = 'html.pd-in-garage .pd-online{display:none!important}@keyframes pd-online-bar{from{width:100%}to{width:0}}.pd-online-bar{animation:pd-online-bar ' + OFFER_TTL_MS + 'ms linear forwards}'; document.head.appendChild(css);
 
   // ---------- the link ----------
   // After a socket fails the relay may be asked why, at most once per attempt (src/online/status.js): never while connected, never while the link is stopped, never for a daily reason already known. A daily reason
@@ -323,7 +328,7 @@ export function createOnline(env) {
     return true;
   }
   // the talk wheel (src/online/wheel.js): the talk button of the multiplayer section (src/online/panel.js) or the T key opens it; categories first, then the phrases of one. The wheel is built from the
-  // fixed lists in src/online/phrases.js, so what it can send is exactly what the receiver accepts.
+  // fixed lists in assets/online/phrases.json, so what it can send is exactly what the receiver accepts.
   const wheelLang = () => lang() === 'en' ? 'en' : 'it';
   const wheel = createWheel({
     categories: [],   // filled by buildWheel (the language and the offers are read when it opens)
@@ -492,8 +497,9 @@ export function createOnline(env) {
   const reply = (id, offerId, code) => sendOffer(id, new Uint8Array([7, code, offerId]));
   // what the giver waits for: a line under the buttons until the answer comes (a toast only lasts two seconds)
   function note(text) {
-    if (!pill) { pill = document.createElement('div'); pill.className = 'pd-online'; pill.style.cssText = 'position:fixed;z-index:40;left:50%;bottom:90px;transform:translateX(-50%);max-width:calc(100vw - 24px);box-sizing:border-box;padding:8px 14px;border-radius:12px;background:rgba(13,7,9,.92);border:2px solid #e8559a;color:#fff;font:600 14px system-ui,sans-serif;text-align:center'; document.body.appendChild(pill); }
-    pill.textContent = text || ''; pill.style.display = text ? '' : 'none';
+    if (!pill) { pill = createElement('div', 'pd-online pd-online-notice'); document.body.appendChild(pill); }
+    setText(pill, text || '');
+    if (pill.hidden !== !text) pill.hidden = !text;
   }
   const drunkOf = () => env.getDrunk && env.getDrunk();
   function offer(kind) {
@@ -516,19 +522,17 @@ export function createOnline(env) {
   }
   function showCard(name, kind) {
     const what = KIND_TXT[lang()][kind], { n, max } = dizzy();
-    closeCard(); card = document.createElement('div'); card.className = 'pd-online'; card.setAttribute('role', 'alertdialog');
-    card.style.cssText = 'position:fixed;z-index:60;left:50%;bottom:120px;transform:translateX(-50%);width:min(320px,calc(100vw - 24px));box-sizing:border-box;padding:12px 12px 14px;border-radius:14px;background:rgba(13,7,9,.94);border:2px solid #e8559a;color:#fff;font:14px/1.35 system-ui,sans-serif;overflow:hidden';
-    if (window.matchMedia('(max-height:500px)').matches) card.style.bottom = '12px';
-    const q = document.createElement('div'); q.style.cssText = 'font-weight:700;margin-bottom:4px'; q.textContent = tr(`${name} ti offre ${what}`, `${name} offers you ${what}`);
-    const dz = document.createElement('div'); dz.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;color:#ffb3d4';
-    const dl = document.createElement('span'); dl.textContent = tr('Ti gira a testa', 'Your head will spin'); dz.append(dl);
-    const pips = document.createElement('span'); pips.setAttribute('aria-label', `${n}/${max}`); pips.style.cssText = 'display:inline-flex;gap:3px;align-items:center';
-    for (let i = 1; i <= max; i++) { const s = document.createElement('i'); s.style.cssText = `display:block;width:9px;height:9px;border-radius:99px;border:1.5px solid #e8559a;background:${i <= n ? '#e8559a' : 'transparent'}`; pips.append(s); }
-    const x = document.createElement('b'); x.textContent = `×${n}`; x.style.color = '#fff'; dz.append(pips, x);
-    const mk = (txt, yes) => { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = txt; bt.style.cssText = 'min-height:40px;margin-right:8px;padding:6px 14px;border-radius:9px;border:1.5px solid #e8559a;background:' + (yes ? '#e8559a' : 'transparent') + ';color:' + (yes ? '#0d0709' : '#fff') + ';font:700 14px system-ui,sans-serif;cursor:pointer';
+    closeCard(); card = createElement('div', 'pd-online pd-online-offer'); card.setAttribute('role', 'alertdialog');
+    const q = createElement('div', 'pd-online-offer-title', tr(`${name} ti offre ${what}`, `${name} offers you ${what}`));
+    const dz = createElement('div', 'pd-online-offer-level');
+    dz.append(createElement('span', '', tr('Ti gira a testa', 'Your head will spin')));
+    const pips = createElement('span', 'pd-online-offer-pips'); pips.setAttribute('aria-label', `${n}/${max}`);
+    for (let i = 1; i <= max; i++) pips.append(createElement('i', i <= n ? 'is-filled' : ''));
+    dz.append(pips, createElement('b', '', `×${n}`));
+    const mk = (txt, yes) => { const bt = createElement('button', 'pd-online-action' + (yes ? ' is-primary' : ''), txt); bt.type = 'button';
       bt.dataset.act = yes ? 'yes' : 'no';
       bt.addEventListener('click', () => { bt.blur(); answer(yes); }); return bt; };
-    const bar = document.createElement('div'); bar.className = 'pd-online-bar'; bar.style.cssText = 'position:absolute;left:0;bottom:0;height:3px;background:#e8559a';
+    const bar = createElement('div', 'pd-online-bar');
     card.append(q, dz, mk(tr('Accetta', 'Accept'), true), mk(tr('Un mi va', 'No thanks'), false), bar); document.body.appendChild(card);
   }
   function answer(yes) {
@@ -656,46 +660,46 @@ export function createOnline(env) {
   const NAME_TXT = { it: { ask: 'Come ti chiami?', again: 'Online o da solo?', sub: 'Guida online con altri giocatori. Puoi cambiarlo quando vuoi.', edit: 'Il tuo nome', ph: 'Nome', join: 'Gioca online', save: 'Salva', close: 'Chiudi', solo: 'Gioca da solo', info: 'Privacy e dati', back: 'Arrieri' },
     en: { ask: "What's your name?", again: 'Online or solo?', sub: 'Drive online with other players. You can change it any time.', edit: 'Your name', ph: 'Name', join: 'Play online', save: 'Save', close: 'Close', solo: 'Play alone', info: 'Privacy and data', back: 'Back' } };
   const privParts = l => [KEPT[l], PLAYLOG_ON ? STATS[l] : NONE[l], WHO_SEES[l]];
-  let nameCard = null, submitName = null, closeName = null, nameFit = null;
+  let nameCard = null, nameModal = null, nameFocus = null, submitName = null, closeName = null, nameFit = null, nameViewport = null;
   // The card sits in the middle of the screen with the game dimmed behind it. nameCard is that full-screen layer (it takes every touch, so nothing reaches the game
   // underneath), the dialog is its child. It follows the visible area (visualViewport) so an on-screen keyboard that does not resize the page cannot cover it.
   function dropName() {
-    if (nameFit && window.visualViewport) { visualViewport.removeEventListener('resize', nameFit); visualViewport.removeEventListener('scroll', nameFit); }
+    if (nameViewport) { nameViewport.destroy(); nameViewport = null; }
     nameFit = null; if (nameCard) nameCard.remove(); nameCard = null;
+    if (nameModal) { nameModal.destroy(); nameModal = null; }
+    if (nameFocus && nameFocus.isConnected) nameFocus.focus({ preventScroll: true });
+    nameFocus = null;
   }
   function openName() {
     refreshName();
     dropName();
     const tx = NAME_TXT[lang()], editing = named && agreed;
-    nameCard = document.createElement('div');
-    nameCard.style.cssText = 'position:fixed;inset:0;z-index:599;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:rgba(4,2,3,.72);touch-action:none';
-    const dlg = document.createElement('div'); dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true');
-    dlg.style.cssText = 'position:relative;width:min(460px,100%);max-height:100%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;box-sizing:border-box;padding:14px;border-radius:14px;background:rgba(13,7,9,.97);border:2px solid #e8559a;color:#fff;font:14px/1.35 system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.6)';
+    nameFocus = document.activeElement;
+    nameModal = UI.modal({ className: 'pd-online-name' });
+    nameCard = nameModal.element;
+    const dlg = nameModal.dialogElement;
     // the page's touch lockdown (src/mobile.js) would cancel a scroll inside the card; the same two lines as the menu (src/ui.js)
     for (const t of ['touchstart', 'touchmove', 'touchend']) dlg.addEventListener(t, e => e.stopPropagation(), { passive: true });
-    const h = document.createElement('b'); h.style.cssText = 'display:block;font-size:17px;color:#ff6fae;padding-right:36px'; const head = editing ? tx.edit : named ? tx.again : tx.ask; h.textContent = head;
-    const sub = document.createElement('small'); sub.style.cssText = 'display:block;opacity:.7;margin:2px 0 10px;font-size:12px'; sub.textContent = editing ? '' : tx.sub;
+    const h = nameModal.titleElement; const head = editing ? tx.edit : named ? tx.again : tx.ask; h.textContent = head;
+    const sub = createElement('small', 'pd-online-name-subtitle', editing ? '' : tx.sub);
     // what happens to your data: behind the i, opened by a tap or a click. It takes the place of the form while it is open (so it is never cut off on a short screen), with a Back button under it.
-    const priv = document.createElement('div'); priv.id = 'p2p-priv'; priv.style.cssText = 'display:none;margin-top:8px';
-    const note = document.createElement('div'); note.setAttribute('role', 'note'); note.style.cssText = 'margin-bottom:8px;padding:8px 10px;border-radius:10px;background:rgba(232,85,154,.12);border:1px solid rgba(232,85,154,.5);font:500 12.5px/1.38 system-ui,sans-serif';
-    privParts(lang()).forEach((t, i) => { const p = document.createElement('p'); p.style.cssText = i ? 'margin:6px 0 0' : 'margin:0'; p.textContent = t; note.appendChild(p); });
-    const back = document.createElement('button'); back.type = 'button'; back.textContent = tx.back;
+    const priv = createElement('div'); priv.id = 'p2p-priv'; priv.hidden = true;
+    const note = createElement('div'); note.setAttribute('role', 'note');
+    for (const text of privParts(lang())) note.appendChild(createElement('p', '', text));
+    const back = createElement('button', '', tx.back); back.type = 'button';
     priv.append(note, back);
-    const info = document.createElement('button'); info.type = 'button'; info.className = 'p2p-info'; info.textContent = 'i'; info.setAttribute('aria-label', tx.info); info.setAttribute('aria-expanded', 'false'); info.setAttribute('aria-controls', 'p2p-priv');
-    info.style.cssText = 'position:absolute;right:10px;top:10px;width:30px;height:30px;padding:0;border-radius:99px;border:1.5px solid #e8559a;background:transparent;color:#fff;font:700 14px Georgia,serif;cursor:pointer';
-    const form = document.createElement('div');   // the sub line, the name box and the buttons
-    let shown = false;
+    const info = createElement('button', 'p2p-info', 'i'); info.type = 'button'; info.setAttribute('aria-label', tx.info); info.setAttribute('aria-expanded', 'false'); info.setAttribute('aria-controls', 'p2p-priv');
+    const form = createElement('div');   // the sub line, the name box and the buttons
     const showInfo = on => {
-      shown = on; priv.style.display = on ? 'block' : 'none'; form.style.display = on ? 'none' : '';
-      info.setAttribute('aria-expanded', String(on)); info.style.background = on ? '#e8559a' : 'transparent'; info.style.color = on ? '#0d0709' : '#fff'; h.textContent = on ? tx.info : head;
+      priv.hidden = !on; form.hidden = on;
+      info.setAttribute('aria-expanded', String(on)); h.textContent = on ? tx.info : head;
       dlg.scrollTop = 0; if (on) back.focus({ preventScroll: true }); else if (window.matchMedia('(pointer:fine)').matches) input.focus();
     };
-    info.addEventListener('click', () => showInfo(!shown)); back.addEventListener('click', () => showInfo(false));
-    const input = document.createElement('input'); input.maxLength = 16; input.placeholder = tx.ph; input.value = named ? myName : ''; input.autocomplete = 'off'; input.spellcheck = false;
-    input.style.cssText = 'display:block;width:100%;box-sizing:border-box;font:600 16px system-ui,sans-serif;padding:9px 11px;margin-bottom:8px;border-radius:9px;border:1.5px solid #5a4a50;background:#1b1115;color:#fff;outline:none';
-    const ok = document.createElement('button'), no = document.createElement('button'), solo = document.createElement('button');
-    for (const b of [ok, no, solo, back]) { b.type = 'button'; b.style.cssText = 'min-height:40px;margin-right:8px;padding:6px 14px;border-radius:9px;border:1.5px solid #e8559a;background:transparent;color:#fff;font:700 14px system-ui,sans-serif;cursor:pointer'; }
-    ok.style.background = '#e8559a'; ok.style.color = '#0d0709'; ok.textContent = editing ? tx.save : tx.join; no.textContent = tx.close; solo.textContent = tx.solo;
+    info.addEventListener('click', () => showInfo(priv.hidden)); back.addEventListener('click', () => showInfo(false));
+    const input = createElement('input', 'pd-online-name-input'); input.maxLength = 16; input.placeholder = tx.ph; input.value = named ? myName : ''; input.autocomplete = 'off'; input.spellcheck = false;
+    const ok = createElement('button'), no = createElement('button'), solo = createElement('button');
+    for (const b of [ok, no, solo, back]) { b.type = 'button'; b.className = 'pd-online-action'; }
+    ok.classList.add('is-primary'); ok.textContent = editing ? tx.save : tx.join; no.textContent = tx.close; solo.textContent = tx.solo;
     const submit = () => {
       const n = clean(input.value); if (!n) { input.focus(); return; }
       myName = n; named = true; agreed = true; saveStore({ name: n, offline: false });
@@ -706,12 +710,18 @@ export function createOnline(env) {
     // a press on the dim does nothing to the game; with a mouse it keeps the keyboard in the box so that Enter and Escape still reach the card
     nameCard.addEventListener('pointerdown', e => { if (e.target === nameCard && e.pointerType === 'mouse') { e.preventDefault(); input.focus(); } });
     form.append(sub, input, ok); if (editing) form.append(no); form.append(solo);
-    dlg.append(info, h, form, priv);
-    nameCard.appendChild(dlg);
+    dlg.append(info); nameModal.add(form, priv);
     // keep the layer on the part of the page that can be seen
     const vv = window.visualViewport;
-    nameFit = () => { if (!nameCard || !vv) return; const s = nameCard.style; s.inset = 'auto'; s.left = vv.offsetLeft + 'px'; s.top = vv.offsetTop + 'px'; s.width = vv.width + 'px'; s.height = vv.height + 'px'; };
-    if (vv) { vv.addEventListener('resize', nameFit); vv.addEventListener('scroll', nameFit); }
+    nameFit = () => {
+      if (!nameCard || !vv) return;
+      const style = nameCard.style;
+      style.setProperty('--pd-name-left', vv.offsetLeft + 'px');
+      style.setProperty('--pd-name-top', vv.offsetTop + 'px');
+      style.setProperty('--pd-name-width', vv.width + 'px');
+      style.setProperty('--pd-name-height', vv.height + 'px');
+    };
+    if (vv) nameViewport = new Component(vv).listen('resize', nameFit).listen('scroll', nameFit);
     document.body.appendChild(nameCard); if (window.matchMedia('(pointer:fine)').matches) input.focus();
   }
   // Typing a name must not drive the car or open the pause menu (P and Escape): the game's own key handler (src/ui.js) is a window capture listener

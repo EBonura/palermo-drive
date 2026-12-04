@@ -1,13 +1,15 @@
-// Cassette tapes: 31 collectible audio cassettes, one for each Sessanta SeCunti Short of Dario Cascio (The Sicilian Wanderer), placed at the place the Short talks about (src/tapes-data.js).
+// Cassette tapes: 31 collectible audio cassettes, one for each Sessanta SeCunti Short of Dario Cascio (The Sicilian Wanderer), placed at the place the Short talks about (assets/missions/tapes.json).
 // A tape floats a little over the road, turning slowly in a soft glow. Driving through it collects it: a chime, a short burst and a panel under the player asking whether to play it (the title, n/31): answered, its audio plays on the
 // car radio (radio.playTape, src/radio.js); refused or ignored, nothing plays. Collected tapes are saved in localStorage (palermoDrive.tapes.v1, a list of ids, also in the cloud save) and can be played again from the menu through play(id).
-// The place is a lat/lon, not a road point: tools/tapes-bake.mjs bakes the nearest drivable road point (x, z) of every tape into src/tapes-data.js, so everyone finds a tape in the same spot (never
+// The place is a lat/lon, not a road point: tools/tapes-bake.mjs bakes the nearest drivable road point (x, z) of every tape into assets/missions/tapes.json, so everyone finds a tape in the same spot (never
 // within 40 m of another tape); here only the ground height is read, once the ground is there. A tape is a landmark: a big cassette turning to face the lapa, with a tall soft beam of light over it.
 // Only an uncollected tape within SHOW_R has anything in the scene; one geometry, one canvas texture and one beam texture serve them all.
 // progress() is { found, total }; list() the tapes in order for the menu; the same picture on every device (no quality switch).
 import * as THREE from 'three';
 import { freeCanvas } from './core.js';
-import { TAPES } from './tapes-data.js';
+import { createCollectionChime } from './audio-profiles.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
+import TAPES from '../assets/missions/tapes.json' with { type: 'json' };
 import { SESSANTA_BY } from './radio.js';
 import { T as T_, onLang } from './lang.js';
 import { createAnswer } from './answer.js';
@@ -39,7 +41,10 @@ html.touch:has(#pd-call.on) .pd-tapeoffer .pa-no::before { content: '\\2715'; fo
 `;
 
 const KEY = 'palermoDrive.tapes.v1';
-const SHOW_R = 320, MAP_R = 150, R_COLLECT = 5.5, HOVER = 3.3, W = 3.6, H = W * 0.64, THICK = 0.44, GLOW = 13, BEAM_H = 40, BEAM_W = 10, POP = 0.55, OFFER = 9;   // OFFER: seconds the panel asks, the same as a call
+const CASSETTE = assetDefinition('mission-cassette');
+const SHOW_R = 320, MAP_R = 150, R_COLLECT = 5.5, POP = 0.55, OFFER = 9;   // OFFER: seconds the panel asks, the same as a call
+const HOVER = CASSETTE.hover, W = CASSETTE.width, H = W * CASSETTE.aspect, THICK = CASSETTE.thickness;
+const GLOW = CASSETTE.glowSize, BEAM_H = CASSETTE.beamHeight, BEAM_W = CASSETTE.beamWidth;
 
 // ---------- the look: one cassette face and one glow, painted once ----------
 const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
@@ -95,19 +100,24 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
   const T = TAPES.map(t => { const [px, pz] = proj(t.lat, t.lon); return { ...t, px, pz, quartiere: nearestQ(px, pz), node: null, pop: -1 }; });
   const credit = t => ({ id: t.id, title: t.title, by: SESSANTA_BY, link: 'https://www.youtube.com/shorts/' + t.short });
 
-  // ---------- the cassette in the world ----------
-  const geo = new THREE.BoxGeometry(W, H, THICK);
-  const uv = geo.attributes.uv;   // the two big faces show the whole texture; the four thin sides sample one dark corner of it
-  for (let i = 0; i < 16; i++) uv.setXY(i, .01, .01);   // box vertices: +x, -x, +y, -y sides (0 to 15), then the +z and -z faces (16 to 23), each reading right from outside
-  const face = mkTex(512, 328, paintFace); face.anisotropy = 4;
-  const mat = new THREE.MeshBasicMaterial({ map: face });
-  const glowTex = mkTex(128, 128, paintGlow);
-  const beamGeo = new THREE.BufferGeometry();   // two crossed quads, so the beam shows from every side
-  beamGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0, 0, 0, -1, 0, 0, 1, 0, 1, 1, 0, 1, -1].map((v, i) => i % 3 === 0 ? v * BEAM_W / 2 : i % 3 === 2 ? v * BEAM_W / 2 : v * BEAM_H)), 3));
-  beamGeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1]), 2));
-  beamGeo.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
-  const beamMat = new THREE.MeshBasicMaterial({ map: mkTex(64, 256, paintBeam), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false });   // one pass: three.js draws a two-sided see-through material twice, back then front, choosing its program again each time (two lookups and a second draw per beam in view, every frame). Added light is the same in either order
+  // ---------- the cassette in the world (textures and shared geometry created on first visible tape) ----------
+  let geo = null, mat = null, glowTex = null, beamGeo = null, beamMat = null;
+  function ensureAssets() {
+    if (geo) return;
+    geo = new THREE.BoxGeometry(W, H, THICK);
+    const uv = geo.attributes.uv;   // the two big faces show the whole texture; the four thin sides sample one dark corner of it
+    for (let i = 0; i < 16; i++) uv.setXY(i, CASSETTE.sideUv[0], CASSETTE.sideUv[1]);   // box vertices: +x, -x, +y, -y sides (0 to 15), then the +z and -z faces (16 to 23), each reading right from outside
+    const face = mkTex(512, 328, paintFace); face.anisotropy = 4;
+    mat = new THREE.MeshBasicMaterial({ map: face });
+    glowTex = mkTex(128, 128, paintGlow);
+    beamGeo = new THREE.BufferGeometry();   // two crossed quads, so the beam shows from every side
+    beamGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0, 0, 0, -1, 0, 0, 1, 0, 1, 1, 0, 1, -1].map((v, i) => i % 3 === 0 ? v * BEAM_W / 2 : i % 3 === 2 ? v * BEAM_W / 2 : v * BEAM_H)), 3));
+    beamGeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1]), 2));
+    beamGeo.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+    beamMat = new THREE.MeshBasicMaterial({ map: mkTex(64, 256, paintBeam), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false });   // one pass: three.js draws a two-sided see-through material twice, back then front, choosing its program again each time (two lookups and a second draw per beam in view, every frame). Added light is the same in either order
+  }
   function build(t) {
+    ensureAssets();
     const g = new THREE.Group(), m = new THREE.Mesh(geo, mat), bm = new THREE.Mesh(beamGeo, beamMat);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, opacity: .8 }));
     s.scale.set(GLOW, GLOW, 1); s.renderOrder = 3; bm.renderOrder = 2;
@@ -116,28 +126,7 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
   const show = t => { if (!t.node) build(t); if (!t.node.parent) scene.add(t.node); };
   const hide = t => { if (t.node && t.node.parent) scene.remove(t.node); };
 
-  // ---------- the chime: a click of the tape going in, then two rising notes (own AudioContext, made on the first collect) ----------
-  let au = null, noise = null;
-  function chime() {
-    try {
-      if (!au) {
-        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-        au = new AC(); noise = au.createBuffer(1, au.sampleRate * .08, au.sampleRate);
-        const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
-      }
-      const v = getVolume(); if (!(v > 0)) return;
-      if (au.state === 'suspended') { au.resume().then(chime, () => {}); return; }
-      const t = au.currentTime, out = au.createGain(); out.gain.value = .2 * v; out.connect(au.destination);
-      const click = au.createBufferSource(), band = au.createBiquadFilter(), env = au.createGain();
-      click.buffer = noise; band.type = 'bandpass'; band.frequency.value = 1800; band.Q.value = 1.2; env.gain.value = .6;
-      click.connect(band); band.connect(env); env.connect(out); click.start(t);
-      [[659, .05], [988, .14]].forEach(([f, dt]) => {
-        const o = au.createOscillator(), e = au.createGain(); o.type = 'triangle'; o.frequency.value = f;
-        e.gain.setValueAtTime(0, t + dt); e.gain.linearRampToValueAtTime(.7, t + dt + .012); e.gain.exponentialRampToValueAtTime(.001, t + dt + .5);
-        o.connect(e); e.connect(out); o.start(t + dt); o.stop(t + dt + .55);
-      });
-    } catch (e) { /* no audio */ }
-  }
+  const chime = createCollectionChime('tape', getVolume);
 
   // ---------- the offer: a collected tape is not played by itself. The player (the bar top left, src/ui.js) grows a panel under it that asks: the cassette, the title, the count and the two answer buttons
   // (src/answer.js). The refuse button runs out in 9 seconds, like a job's call, and left alone nothing plays and the radio is never touched; the radio does not have to be on, or even started.

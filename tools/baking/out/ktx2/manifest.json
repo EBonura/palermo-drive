@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "encoder": "Khronos KTX-Software v4.4.2 (Web-libktx WASM)",
+  "license": "Apache-2.0",
+  "textures": {
+    "w": {
+      "width": 512,
+      "height": 512,
+      "mipLevels": 10,
+      "variants": {
+        "etc1s": {
+          "file": "wall_w.etc1s.ktx2",
+          "byteLength": 51156,
+          "gzipBytes": 50844,
+          "encodeMs": 694.9,
+          "sha256": "239a0df3a1841205a496024edcf41f6bdeb161d82c11c2c191a07f482094f0ed"
+        },
+        "uastc": {
+          "file": "wall_w.uastc.ktx2",
+          "byteLength": 161023,
+          "gzipBytes": 160606,
+          "encodeMs": 2096.6,
+          "sha256": "9c560edadf314e017b2a405fc9dce07cc5ce650d76efc51ddff0bd8a4b405f2e"
+        },
+        "uastc_hq": {
+          "file": "wall_w.uastc_hq.ktx2",
+          "byteLength": 244455,
+          "gzipBytes": 244216,
+          "encodeMs": 142.6,
+          "sha256": "37d99becd5e9034caa4023d528ae69bf2cd34b99918986f596705ed96cbc08d8"
+        }
+      }
+    },
+    "c": {
+      "width": 512,
+      "height": 512,
+      "mipLevels": 10,
+      "variants": {
+        "etc1s": {
+          "file": "wall_c.etc1s.ktx2",
+          "byteLength": 39775,
+          "gzipBytes": 39458,
+          "encodeMs": 689.9,
+          "sha256": "0c7fa13cafbbc2258eb0e7dcd6c4ac112602e2b172613e19a8a5fd0a1260ab26"
+        },
+        "uastc": {
+          "file": "wall_c.uastc.ktx2",
+          "byteLength": 114850,
+          "gzipBytes": 114567,
+          "encodeMs": 1901.9,
+          "sha256": "914ea218938fa3a6590454dbccccd3c1003b11431ff15eb274d87d61c4aab27b"
+        },
+        "uastc_hq": {
+          "file": "wall_c.uastc_hq.ktx2",
+          "byteLength": 146426,
+          "gzipBytes": 146106,
+          "encodeMs": 159.5,
+          "sha256": "2a6c5ce109b7a05382117fe10977a03537bd1bcc4dec39dece987d07a4476a09"
+        }
+      }
+    },
+    "t": {
+      "width": 512,
+      "height": 512,
+      "mipLevels": 10,
+      "variants": {
+        "etc1s": {
+          "file": "wall_t.etc1s.ktx2",
+          "byteLength": 82994,
+          "gzipBytes": 82534,
+          "encodeMs": 1057.5,
+          "sha256": "baac021de81a00871ee03fb79ac39a8126764b5d7684b81413b3621e216172e5"
+        },
+        "uastc": {
+          "file": "wall_t.uastc.ktx2",
+          "byteLength": 216932,
+          "gzipBytes": 216569,
+          "encodeMs": 4008.1,
+          "sha256": "06e54029dca6f9a09670b604292f2c1a377d95f19b899ce04f231a2f1804adc5"
+        },
+        "uastc_hq": {
+          "file": "wall_t.uastc_hq.ktx2",
+          "byteLength": 251401,
+          "gzipBytes": 250911,
+          "encodeMs": 422.5,
+          "sha256": "53b96391ca28d2c54032e23b0adc89b72864db5571ef599974c0f6c4323c5cdb"
+        }
+      }
+    },
+    "d": {
+      "width": 512,
+      "height": 512,
+      "mipLevels": 10,
+      "variants": {
+        "etc1s": {
+          "file": "wall_d.etc1s.ktx2",
+          "byteLength": 34121,
+          "gzipBytes": 33801,
+          "encodeMs": 801.2,
+          "sha256": "fbaf4ed2ee2c1dc266832a39f935c62307b1246702e44ea3771bd9c0117650f9"
+        },
+        "uastc": {
+          "file": "wall_d.uastc.ktx2",
+          "byteLength": 93552,
+          "gzipBytes": 93334,
+          "encodeMs": 1539.2,
+          "sha256": "4b9491370d900f13bb82a20e13e05b705192af47e45a600cf2b2a719b8b14d1a"
+        },
+        "uastc_hq": {
+          "file": "wall_d.uastc_hq.ktx2",
+          "byteLength": 109041,
+          "gzipBytes": 108872,
+          "encodeMs": 139.8,
+          "sha256": "521e486d51948f140075d1b97b2d035412a50270424b9418be59bccc9f97177b"
+        }
+      }
+    },
+    "r": {
+      "width": 512,
+      "height": 512,
+      "mipLevels": 10,
+      "variants": {
+        "etc1s": {
+          "file": "wall_r.etc1s.ktx2",
+          "byteLength": 49667,
+          "gzipBytes": 49357,
+          "encodeMs": 595,
+          "sha256": "c2fefa12a7862ca4ee9ae80037fbd7b4083d61a730fa2b884fb981e0a2e2e3ec"
+        },
+        "uastc": {
+          "file": "wall_r.uastc.ktx2",
+          "byteLength": 147516,
+          "gzipBytes": 147216,
+          "encodeMs": 2006.3,
+          "sha256": "e2502f47c3b37b0fdb93f937a0821391f9d56307aab77e0bd67dca0f58854357"
+        },
+        "uastc_hq": {
+          "file": "wall_r.uastc_hq.ktx2",
+          "byteLength": 182412,
+          "gzipBytes": 182189,
+          "encodeMs": 146.2,
+          "sha256": "6c45194e36bc50baa3a123c9693f86d49c028be599e6b51aedafdd7ce03e5f15"
+        }
+      }
+    }
+  },
+  "arrayProto": {
+    "file": "wall_array_3.uastc.ktx2",
+    "layers": [
+      "w",
+      "c",
+      "t"
+    ],
+    "width": 512,
+    "height": 512,
+    "mipLevels": 10,
+    "byteLength": 492054,
+    "encodeMs": 8181.2,
+    "sha256": "4d9e395c14d2f9c87d25ccefcb14033c64927017b1d774111948bd73a91a7bd9"
+  }
+}

@@ -7,37 +7,27 @@
 //   react (src/stadium.js, all optional): hit(speed) the lapa struck the ball, goal(side) side 0 = the +u end, 1 = the other, miss(kind) 'post', 'near' (hit the end line close to the posts), 'wide', 'bar' (over it).
 //   tension: 0..1, how close the ball is to a goal and how fast it is going there (the crowd's sound rises with it).
 import * as THREE from 'three';
-import { FP } from './landmarks-city-data.js';
+import { FP } from './landmark-footprints.js';
 import { PITCH_Y } from './stadium-ground.js';
 import { obb } from './lmc-kit.js';
 import { zone } from './hud.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
+import { createElement, setText } from './ui/components.js';
 
-const R = 0.5, SURF = PITCH_Y + 0.2, G = 24, MOUTH = 3.7, BAR = 2.44, LINE = 52.5;
+const BALL_DEF = assetDefinition('mission-stadium-ball');
+const R = BALL_DEF.radius, SURF = PITCH_Y + 0.2, G = 24, MOUTH = 3.7, BAR = 2.44, LINE = 52.5;
 const BEST_KEY = 'palermoDrive.stadium.best.v1', PAY = 2, PAY_COOLDOWN = 20, STREAK_WINDOW = 45;
 const lang = () => (document.documentElement.lang === 'en' ? 1 : 0);
 const GOL_CHANTS = ['GOOOOL!', 'Gol! Gol! Gol!', 'Alé alé rosanero!', 'FORZA PALERMO!'];
 
-const CSS = `
-.st-card { display: none; padding: 4px 16px 5px; border-radius: 15px; pointer-events: none;
-  background: var(--capsule, rgba(13,7,10,.8)); box-shadow: 0 2px 10px rgba(0,0,0,.3); color: #fff; text-transform: uppercase; white-space: nowrap;
-  font: 600 clamp(11px, 2.4vh, 14px)/1.1 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; letter-spacing: .14em; }
-.st-card.on { display: block; } .st-card > * { display: inline-block; } .st-card b { font: 400 1.5em/1 'Racing Sans One','Barlow Condensed',Impact,sans-serif; letter-spacing: .04em; color: #ffcf4a; margin: 0 .5em 0 .25em; }
-.st-card .best { opacity: .72; }
-.st-gol { position: fixed; z-index: 64; left: 50%; top: 45%; pointer-events: none; display: none; text-align: center; text-transform: uppercase; transform: translate(-50%, -50%) skewX(-8deg);
-  font: 400 clamp(64px, 24vh, 190px)/1 'Racing Sans One','Barlow Condensed',Impact,sans-serif; color: #fff; -webkit-text-stroke: 3px #0b0709; paint-order: stroke fill; letter-spacing: .04em;
-  text-shadow: 0 0 30px #e8559a, 0 0 60px rgba(255,207,74,.8), 0 6px 10px rgba(0,0,0,.6); }
-.st-gol small { display: block; font: 700 clamp(14px, 4vh, 28px)/1.1 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; letter-spacing: .24em; -webkit-text-stroke: 0; text-shadow: 0 0 14px #e8559a, 0 2px 4px rgba(0,0,0,.7); }
-.st-gol.on { display: block; animation: st-gol 2.6s ease-out forwards; }
-@keyframes st-gol { 0% { opacity: 0; transform: translate(-50%, -50%) scale(2.2) skewX(-8deg); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1) skewX(-8deg); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -62%) scale(1.08) skewX(-8deg); } }
-html.pd-title .st-gol { display: none !important; }
-`;
-
 export function createBall({ scene, car, shout, seat, boost, react = {} }) {
   const ob = obb((() => { const f = FP.stadio.holes[0], o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i], f[i + 1]]); return o; })());
   const ux = ob.ux, uz = ob.uz, vx_ = ob.vx, vz_ = ob.vz, cx = ob.cx, cz = ob.cz;
-  const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
-  const card = document.createElement('div'); card.className = 'st-card'; zone('obj').appendChild(card);
-  const banner = document.createElement('div'); banner.className = 'st-gol'; document.body.appendChild(banner);
+  const card = createElement('div', 'st-card'); zone('obj').appendChild(card);
+  const goalLabel = createElement('span'), goalValue = createElement('b'), pointLabel = createElement('span'), pointValue = createElement('b'), bestValue = createElement('span', 'best');
+  card.append(goalLabel, goalValue, pointLabel, pointValue, bestValue);
+  const banner = createElement('div', 'st-gol'), goalDetail = createElement('small');
+  banner.append(document.createTextNode('GOL!'), goalDetail); document.body.appendChild(banner);
   let best = 0; try { best = +localStorage.getItem(BEST_KEY) || 0; } catch (e) { /* storage unavailable */ }
 
   // the ball: a sphere with a rosanero-and-black panel pattern, and a flat dark disc as its shadow
@@ -45,9 +35,9 @@ export function createBall({ scene, car, shout, seat, boost, react = {} }) {
     for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#e8559a' : '#16101a'; g.fillRect(i * 32, 0, 16, 128); }
     g.fillStyle = '#f6f1e6'; g.fillRect(0, 54, 256, 20); g.fillStyle = '#16101a'; for (let i = 0; i < 8; i++) { g.beginPath(); g.arc(i * 32 + 16, 64, 8, 0, 7); g.fill(); } }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(R, 20, 14), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 })); mesh.visible = false; scene.add(mesh);
-  const ghost = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ color: 0xffb0d0, transparent: true, opacity: 0.55, depthWrite: false, depthFunc: THREE.GreaterDepth })); ghost.renderOrder = 3; mesh.add(ghost);   // drawn only where something stands in front of the ball (the lapa, a post), so a ball straight ahead of the chase camera never disappears behind the cabin
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 18), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(R, BALL_DEF.segments[0], BALL_DEF.segments[1]), new THREE.MeshStandardMaterial({ map: tex, roughness: BALL_DEF.roughness })); mesh.visible = false; scene.add(mesh);
+  const ghost = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ color: BALL_DEF.ghostColor, transparent: true, opacity: BALL_DEF.ghostOpacity, depthWrite: false, depthFunc: THREE.GreaterDepth })); ghost.renderOrder = 3; mesh.add(ghost);   // drawn only where something stands in front of the ball (the lapa, a post), so a ball straight ahead of the chase camera never disappears behind the cabin
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(BALL_DEF.shadowRadius, BALL_DEF.shadowSegments), new THREE.MeshBasicMaterial({ color: BALL_DEF.shadowColor, transparent: true, opacity: BALL_DEF.shadowOpacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   shadow.rotation.x = -Math.PI / 2; shadow.visible = false; scene.add(shadow);
   const axis = new THREE.Vector3();
 
@@ -104,7 +94,7 @@ export function createBall({ scene, car, shout, seat, boost, react = {} }) {
     const add = 10 + streak * 5; points += add; if (points > best) { best = points; try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) { /* ignore */ } }
     let pay = 0; if (clock - lastPayT >= PAY_COOLDOWN) { lastPayT = clock; pay = PAY; dispatchEvent(new CustomEvent('pd-fare', { detail: { amount: PAY } })); }
     const it = lang() === 0;
-    banner.innerHTML = `GOL!<small>+${add} ${it ? 'punti' : 'points'}${pay ? ' · +€ ' + pay : ''}${streak ? ' · ' + (it ? 'serie ' : 'streak ') + (streak + 1) : ''}</small>`; banner.classList.remove('on'); void banner.offsetWidth; banner.classList.add('on');
+    setText(goalDetail, `+${add} ${it ? 'punti' : 'points'}${pay ? ' · +€ ' + pay : ''}${streak ? ' · ' + (it ? 'serie ' : 'streak ') + (streak + 1) : ''}`); banner.classList.remove('on'); void banner.offsetWidth; banner.classList.add('on');
     boost(7); react.goal?.(side);
     const s = seat(); if (s) shout(s[0], s[1], s[2], GOL_CHANTS[(Math.random() * GOL_CHANTS.length) | 0]);
     dispatchEvent(new CustomEvent('pd-stadium-goal', { detail: { n: goals, points, add, side } }));
@@ -114,7 +104,7 @@ export function createBall({ scene, car, shout, seat, boost, react = {} }) {
   function showCard() {
     const it = lang() === 0, k = goals + '|' + points + '|' + best + '|' + it;
     if (k === cardKey) return; cardKey = k;
-    card.innerHTML = `<span>${it ? 'Gol' : 'Goals'}</span><b>${goals}</b><span>${it ? 'Punti' : 'Points'}</span><b>${points}</b><span class="best">${it ? 'Record' : 'Best'} ${best}</span>`;
+    setText(goalLabel, it ? 'Gol' : 'Goals'); setText(goalValue, goals); setText(pointLabel, it ? 'Punti' : 'Points'); setText(pointValue, points); setText(bestValue, `${it ? 'Record' : 'Best'} ${best}`);
   }
 
   function step(h) {

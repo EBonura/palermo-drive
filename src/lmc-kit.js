@@ -4,17 +4,18 @@
 // only geometry is created per build (world.js disposes geometry with the tile).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundY, rng, freeCanvas, weld } from './core.js';
+import { groundY, rng, freeCanvas, releaseCanvas, weld } from './core.js';
+import { archInfillShape, archOpeningPath, emitGableRoof, gableEndShape } from './architecture/generators.js';
 
 export { groundY };
 export const PI = Math.PI;
-const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 
 // ====================================================================================================
 // material registry and part collector
 // ====================================================================================================
 const DEFS = {};   // key -> { w, h, texM, paint, opts }
 const CACHE = {};  // key -> THREE.MeshStandardMaterial
+const REFS = {};   // key -> active mesh reference count
 let BINS = {}, TRIS = 0, BASEY = 0;
 
 // A shared weathering coat for the painted stone fronts and walls of the monuments: soot and damp that streak down from the ledges, big soft stains, grime thickening towards the foot, and a fine grain,
@@ -59,6 +60,15 @@ function getMat(key) {
   const { noShadow, ...mo } = d.opts;
   return CACHE[key] = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.92, metalness: 0, ...mo });
 }
+function releaseMat(key) {
+  if (!REFS[key] || --REFS[key] > 0) return;
+  delete REFS[key];
+  const mat = CACHE[key];
+  if (!mat) return;
+  delete CACHE[key];
+  if (mat.map) releaseCanvas(mat.map);
+  mat.dispose();
+}
 export function begin(baseY = 0) { BINS = {}; TRIS = 0; BASEY = baseY; }
 export function setBase(y) { BASEY = y; }
 export function end(name) {
@@ -67,6 +77,8 @@ export function end(name) {
     if (!BINS[k].length) continue;
     const merged = mergeGeometries(BINS[k], false);
     const mesh = new THREE.Mesh(merged, getMat(k));
+    REFS[k] = (REFS[k] || 0) + 1;
+    mesh.userData.releaseMaterial = () => releaseMat(k);
     mesh.castShadow = !DEFS[k].opts.noShadow; mesh.receiveShadow = true; mesh.name = name + ':' + k;
     weld(merged);
     g.add(mesh);
@@ -80,6 +92,8 @@ const UB = new THREE.BoxGeometry(1, 1, 1); UB.translate(0, 0.5, 0);   // base-ce
 const GEO = {};
 const geo = (k, f) => GEO[k] || (GEO[k] = f());
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color();
+const _position = new THREE.Vector3(), _scale = new THREE.Vector3();
+const origin = [0, 0, 0], unitScale = [1, 1, 1];
 
 // swaps the second and third corner of every triangle of a non-indexed geometry
 function rewind(g) {
@@ -90,18 +104,17 @@ function rewind(g) {
 }
 
 // o: p [x,y,z], ry/rx/rz (YXZ), s [sx,sy,sz], M parent matrix, c tint, uv 'world' | 'keep' (uvk, uvo), noao
-export function part(key, g0, o = {}) {
-  if (!DEFS[key]) throw new Error('no material ' + key);
-  const bin = BINS[key] || (BINS[key] = []);
-  const g = g0.index ? g0.toNonIndexed() : g0.clone();
+export function prepareLandmarkGeometry(geometry, o, tm, baseY, fixWinding = true) {
+  const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
   _e.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'); _q.setFromEuler(_e);
-  _m.compose(V3(o.p || [0, 0, 0]), _q, V3(o.s || [1, 1, 1]));
+  _position.fromArray(o.p || origin);
+  _scale.fromArray(o.s || unitScale);
+  _m.compose(_position, _q, _scale);
   if (o.M) _m.premultiply(o.M);
   g.applyMatrix4(_m);
-  if (_m.determinant() < 0) rewind(g);   // a mirrored transform (a negative scale, which bx() gives for a range written from the high end) turns the triangles inside out; applyMatrix4 gets the normals right
+  if (fixWinding && _m.determinant() < 0) rewind(g);   // a mirrored transform (a negative scale, which bx() gives for a range written from the high end) turns the triangles inside out; applyMatrix4 gets the normals right
   const pos = g.attributes.position, nor = g.attributes.normal, n = pos.count;
   const uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
-  const tm = DEFS[key].texM;
   _c.set(o.c || '#ffffff');
   const keep = o.uv === 'keep', uk = o.uvk || [1, 1], uo = o.uvo || [0, 0];
   for (let i = 0; i < n; i++) {
@@ -113,41 +126,108 @@ export function part(key, g0, o = {}) {
       else { uv[i * 2] = (x * nz - z * nx) / tm[0]; uv[i * 2 + 1] = y / tm[1]; }
       uv[i * 2] += uo[0]; uv[i * 2 + 1] += uo[1];
     }
-    const ao = o.noao ? 1 : 0.74 + 0.26 * Math.min(1, Math.max(0, (y - BASEY) / 5));
+    const ao = o.noao ? 1 : 0.74 + 0.26 * Math.min(1, Math.max(0, (y - baseY) / 5));
     col[i * 3] = _c.r * ao; col[i * 3 + 1] = _c.g * ao; col[i * 3 + 2] = _c.b * ao;
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.deleteAttribute('uv1');
+  return g;
+}
+
+export function part(key, geometry, o = {}) {
+  if (!DEFS[key]) throw new Error('no material ' + key);
+  const bin = BINS[key] || (BINS[key] = []);
+  const g = prepareLandmarkGeometry(geometry, o, DEFS[key].texM, BASEY);
   bin.push(g);
-  TRIS += n / 3;
+  TRIS += g.attributes.position.count / 3;
 }
 
 // ---------- primitives ----------
-export const box = (key, sx, sy, sz, o = {}) => part(key, UB, { ...o, s: [sx, sy, sz] });
+const emptyTriangleUV = new THREE.BufferAttribute(new Float32Array(0), 2);
+export function landmarkTriangleGeometry(triangles, winding = 'preserve', uvFirst = false) {
+  const positions = new Float32Array(triangles.length * 9);
+  let offset = 0;
+  for (const [a, b, c] of triangles) {
+    positions.set(a, offset);
+    const flip = winding === 'up' &&
+      (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) < 0;
+    positions.set(flip ? c : b, offset + 3);
+    positions.set(flip ? b : c, offset + 6);
+    offset += 9;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  // The city batches reserve the UV slot before normals. The part writer fills the slot.
+  if (uvFirst) geometry.setAttribute('uv', emptyTriangleUV);
+  geometry.computeVertexNormals();
+  // Some local-frame roofs use their first Float32 normal to orient the batch.
+  if (winding === 'first-up' && geometry.attributes.normal.getY(0) < 0) {
+    rewind(geometry);
+    geometry.computeVertexNormals();
+  }
+  return geometry;
+}
+
+export function emitLandmarkTriangles(key, M, triangles, c, winding) {
+  part(key, landmarkTriangleGeometry(triangles, winding, winding !== 'first-up'), { M, c, noao: true });
+}
+
+export const splitQuad = (a, b, c, d) => [[a, b, c], [a, c, d]];
+
+export function emitHipRoofAlongX(M, x0, x1, z0, z1, y, rise, c, key = 'tile', clearance) {
+  const centre = (z0 + z1) / 2, depth = (z1 - z0) / 2;
+  const run = clearance === undefined ? depth : Math.min(depth, (x1 - x0) / 2 - clearance);
+  const a = [x0, y, z1], b = [x1, y, z1], c0 = [x1, y, z0], d = [x0, y, z0];
+  const r0 = [x0 + run, y + rise, centre], r1 = [x1 - run, y + rise, centre];
+  emitLandmarkTriangles(key, M, [...splitQuad(a, b, r1, r0), ...splitQuad(c0, d, r0, r1), [b, c0, r1], [d, a, r0]], c);
+}
+
+export const basePanel = () => geo('plane', () => {
+  const panel = new THREE.PlaneGeometry(1, 1);
+  panel.translate(0, 0.5, 0);
+  return panel;
+});
+
+export function createLandmarkPrimitives(part, textureMetres) {
+  const box = (key, sx, sy, sz, o = {}) => part(key, UB, { ...o, s: [sx, sy, sz] });
+  const balus = (M, len, h, o = {}) => part('balus', basePanel(), { M, s: [len, h, 1], uv: 'keep', uvk: [len / h, 1], noao: true, ...o });
+  const rail = (M, len, h, o = {}) => part('rail', basePanel(), { M, s: [len, h, 1], uv: 'keep', uvk: [len / 0.5 * 0.5, 1], noao: true, ...o });
+  function cyl(key, rt, rb, h, seg, o = {}) {
+    const g = new THREE.CylinderGeometry(rt, rb, h, seg, 1, !!o.open, o.t0 || 0, o.tl || 2 * PI); g.translate(0, h / 2, 0);
+    const tm = textureMetres(key);
+    part(key, g, { uv: 'keep', uvk: [(o.tl || 2 * PI) * Math.max(rt, rb) / tm[0], h / tm[1]], ...o });
+  }
+  function lathe(key, prof, seg, o = {}) {
+    part(key, new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), seg, o.t0 || 0, o.tl || 2 * PI), o);
+  }
+  function sphere(key, r, o = {}) {
+    const g = geo('sph' + (o.seg || 8), () => new THREE.SphereGeometry(1, o.seg || 8, Math.max(4, (o.seg || 8) >> 1)));
+    part(key, g, { ...o, s: [r, r * (o.ky || 1), r * (o.kz || 1)] });
+  }
+  function panel(key, w, h, o = {}) {
+    part(key, basePanel(), { ...o, s: [w, h, 1], uv: 'keep', noao: o.noao !== false });
+  }
+  function statue(key, M, h, o = {}) {
+    const c = o.c || '#d6d2c4', k = h, na = !!o.noao;
+    lathe(key, [[0, 0], [0.23 * k, 0], [0.24 * k, 0.12 * k], [0.19 * k, 0.45 * k], [0.15 * k, 0.62 * k], [0.19 * k, 0.7 * k], [0.08 * k, 0.74 * k], [0.04 * k, 0.77 * k]], 8, { M, c, noao: na });
+    box(key, 0.42 * k, 0.1 * k, 0.17 * k, { M, p: [0, 0.62 * k, 0], c, noao: na });
+    sphere(key, 0.075 * k, { M, p: [0, 0.84 * k, 0.005 * k], c, seg: 6, noao: na });
+    box(key, 0.07 * k, 0.3 * k, 0.08 * k, { M, p: [0.22 * k, 0.4 * k, 0.04 * k], rz: 0.12, c, noao: na });
+    box(key, 0.07 * k, 0.3 * k, 0.08 * k, { M, p: [-0.22 * k, 0.4 * k, 0.04 * k], rz: -0.12, c, noao: na });
+  }
+  return { box, cyl, lathe, sphere, panel, balus, rail, statue };
+}
+
+export const { box, cyl, lathe, sphere, panel, balus, rail, statue } =
+  createLandmarkPrimitives(part, key => DEFS[key].texM);
 // axis-aligned box in the frame M, from (x0,y0,z0) to (x1,y1,z1), each range written either way round
 export const bx = (key, M, x0, x1, y0, y1, z0, z1, o = {}) => box(key, x1 - x0, y1 - y0, z1 - z0, { M, p: [(x0 + x1) / 2, y0, (z0 + z1) / 2], ...o });
-export function cyl(key, rt, rb, h, seg, o = {}) {
-  const g = new THREE.CylinderGeometry(rt, rb, h, seg, 1, !!o.open, o.t0 || 0, o.tl || 2 * PI); g.translate(0, h / 2, 0);
-  const tm = DEFS[key].texM;
-  part(key, g, { uv: 'keep', uvk: [(o.tl || 2 * PI) * Math.max(rt, rb) / tm[0], h / tm[1]], ...o });
-}
-export function lathe(key, prof, seg, o = {}) {
-  part(key, new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), seg, o.t0 || 0, o.tl || 2 * PI), o);
-}
-export function sphere(key, r, o = {}) {
-  const g = geo('sph' + (o.seg || 8), () => new THREE.SphereGeometry(1, o.seg || 8, Math.max(4, (o.seg || 8) >> 1)));
-  part(key, g, { ...o, s: [r, r * (o.ky || 1), r * (o.kz || 1)] });
-}
 export function cone(key, r, h, seg, o = {}) {
   const g = new THREE.ConeGeometry(r, h, seg, 1); g.translate(0, h / 2, 0);
   part(key, g, o);
 }
 // flat panel on its base-centre, facing +z, w x h metres; texture region via uvk/uvo (default the whole canvas)
-export function panel(key, w, h, o = {}) {
-  const g = geo('plane', () => { const p = new THREE.PlaneGeometry(1, 1); p.translate(0, 0.5, 0); return p; });
-  part(key, g, { ...o, s: [w, h, 1], uv: 'keep', noao: o.noao !== false });
-}
 export function extrude(key, shape, depth, o = {}) {
   part(key, new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: o.cs || 8 }), o);
 }
@@ -155,25 +235,53 @@ export function extrude(key, shape, depth, o = {}) {
 export function archBay(key, W, H, ow, oh, d, o = {}) {
   const s = new THREE.Shape(); s.moveTo(-W / 2, 0); s.lineTo(W / 2, 0); s.lineTo(W / 2, H); s.lineTo(-W / 2, H); s.lineTo(-W / 2, 0);
   if (ow > 0) {
-    const r = ow / 2, y0 = o.oy0 || 0, h = Math.max(oh, r + y0 + 0.1), p = new THREE.Path();
-    p.moveTo(-r, y0); p.lineTo(-r, h - r);
-    if (o.pointed) { p.quadraticCurveTo(-r, h - r + r * 0.75, 0, h + r * 0.45); p.quadraticCurveTo(r, h - r + r * 0.75, r, h - r); } else p.absarc(0, h - r, r, PI, 0, true);
-    p.lineTo(r, y0); p.lineTo(-r, y0);
-    s.holes.push(p);
+    const r = ow / 2, y0 = o.oy0 || 0, h = Math.max(oh, r + y0 + 0.1);
+    s.holes.push(archOpeningPath(new THREE.Path(), r, h - r, 0, y0, Boolean(o.pointed), h));
   }
   extrude(key, s, d, o);
 }
-export const archShape = (w, h, shape = new THREE.Shape()) => {
-  const r = w / 2; shape.moveTo(-r, 0); shape.lineTo(r, 0); shape.lineTo(r, h - r); shape.absarc(0, h - r, r, 0, PI, false); shape.lineTo(-r, 0); return shape;
-};
+export const archShape = (w, h, shape = new THREE.Shape()) => archInfillShape(shape, w, h);
 export function rectShape(w, h) { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h); s.lineTo(-w / 2, h); s.lineTo(-w / 2, 0); return s; }
-// polygon (array of [x,z]) extruded upward from y0 to y1 (walls and flat top); winding independent
-export function prism(key, pts, y0, y1, o = {}) {
-  const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], -p[1])));
-  for (const h of o.holes || []) s.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], -p[1]))));
-  const g = new THREE.ExtrudeGeometry(s, { depth: y1 - y0, bevelEnabled: false });
+function footprintShape(points, holes = []) {
+  const shape = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z)));
+  for (const hole of holes || []) shape.holes.push(new THREE.Path(hole.map(([x, z]) => new THREE.Vector2(x, -z))));
+  return shape;
+}
+
+function emitPrismShape(key, shape, y0, y1, o) {
+  const g = new THREE.ExtrudeGeometry(shape, { depth: y1 - y0, bevelEnabled: false });
   g.rotateX(-PI / 2); g.translate(0, y0, 0); // shape y = -z; extrusion +z becomes up
   part(key, g, { ...o, holes: undefined });
+}
+
+// Extrude a polygon of [x, z] points upward, independent of winding.
+export function prism(key, pts, y0, y1, o = {}) {
+  emitPrismShape(key, footprintShape(pts, o.holes), y0, y1, o);
+}
+
+export function cappedPrism(key, pts, bottom, top, {
+  roof, thickness = 0.12, roofTop = top + thickness, roofNoAo, ...wall
+}) {
+  const shape = footprintShape(pts, wall.holes);
+  emitPrismShape(key, shape, bottom, top, wall);
+  emitPrismShape('flat', shape, top, roofTop, { c: roof, noao: roofNoAo });
+}
+
+export const flatRoof = (points, y, color = '#9a948a', holes) =>
+  prism('flat', points, y, y + 0.14, { c: color, noao: true, holes });
+
+// Clip a facade footprint against z <= maxZ in the monument's own frame.
+export function clipFacadeFront(points, maxZ, toLocal, toWorld) {
+  const local = points.map(toLocal), clipped = [];
+  for (let i = 0; i < local.length; i++) {
+    const a = local[i], b = local[(i + 1) % local.length], da = maxZ - a[1], db = maxZ - b[1];
+    if (da >= 0) clipped.push(a);
+    if ((da >= 0) !== (db >= 0)) {
+      const t = da / (da - db);
+      clipped.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+  }
+  return clipped.map(([x, z]) => toWorld(x, z));
 }
 // pyramid roof on a w x d base (base-centred at p)
 export function pyramid(key, w, d, h, o = {}) {
@@ -182,10 +290,23 @@ export function pyramid(key, w, d, h, o = {}) {
 }
 // gable roof: two slabs (roofKey) plus the end triangles (wallKey), ridge along local z, base centred at the origin of M at height y
 export function gable(roofKey, wallKey, M, w, d, y, rise, o = {}) {
-  const ov = o.ov === undefined ? 0.5 : o.ov, run = w / 2 + ov, len = Math.hypot(run, rise), ang = Math.atan2(rise, run), th = o.th || 0.25;
-  for (const sg of [-1, 1]) box(roofKey, len, th, d + ov * 2, { M, p: [sg * run / 2 + 0, y + rise / 2, -d / 2 * 0], rz: -sg * ang, c: o.c, noao: true, uv: 'world' });
-  const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(0, rise); sh.lineTo(-w / 2, 0);
-  for (const zz of [-d / 2, d / 2 - 0.3]) extrude(wallKey, sh, 0.3, { M, p: [0, y, zz], c: o.wc });
+  emitGableRoof({
+    width: w, depth: d, eave: y, rise, overhang: o.ov === undefined ? 0.5 : o.ov,
+    thickness: o.th || 0.25, endThickness: 0.3,
+    roof: { material: roofKey, tint: o.c }, wall: { material: wallKey, tint: o.wc },
+  }, roofPartSink(M));
+}
+
+export function roofPartSink(M, keyOf = key => key) {
+  return {
+    roofSlab(key, width, height, depth, options) {
+      box(keyOf(key), width, height, depth, { M, ...options });
+    },
+    gableEnd(key, width, rise, depth, options) {
+      const shape = gableEndShape(new THREE.Shape(), width, rise);
+      extrude(keyOf(key), shape, depth, { M, ...options });
+    },
+  };
 }
 
 
@@ -289,17 +410,18 @@ export function streaks(g, w, h, n, seed, alpha, len, col = '30,22,14') {
     g.fillStyle = gr; g.fillRect(x, y, ww, l);
   }
 }
-const shade = (hex, k) => { _c.set(hex); return '#' + new THREE.Color(Math.min(1, _c.r * k), Math.min(1, _c.g * k), Math.min(1, _c.b * k)).getHexString(); };
 // ashlar blocks; the canvas covers tw x th metres
 export function paintAshlar(g, w, h, tw, th, course, block, base, joint, seed, jointW = 2, vary = 0.07) {
   const r_ = rng(seed), pm = w / tw, rows = Math.max(1, Math.round(th / course));
+  const color = new THREE.Color(base), shade = new THREE.Color();
   g.fillStyle = joint; g.fillRect(0, 0, w, h);
   for (let j = 0; j < rows; j++) {
     const y0 = j * course * (h / th), hh = course * (h / th);
     let x = -r_() * block * pm;
     while (x < w) {
       const bw = block * pm * (0.7 + r_() * 0.6), k = 1 + (r_() - 0.5) * 2 * vary;
-      g.fillStyle = shade(base, k); g.fillRect(x + jointW / 2, y0 + jointW / 2, bw - jointW, hh - jointW);
+      shade.setRGB(Math.min(1, color.r * k), Math.min(1, color.g * k), Math.min(1, color.b * k));
+      g.fillStyle = '#' + shade.getHexString(); g.fillRect(x + jointW / 2, y0 + jointW / 2, bw - jointW, hh - jointW);
       x += bw;
     }
   }
@@ -396,8 +518,7 @@ export function initShared() {
 // o.lo adds a stone foundation down to that level, o.cornice false skips the cornice, o.roof sets the cap colour, o.cc the cornice colour.
 export function shell(wallKey, pts, holes, y0, H, o = {}) {
   if (o.lo !== undefined && o.lo < y0) prism('stone', pts, o.lo, y0, { holes, c: '#a89c88' });
-  prism(wallKey, pts, y0, y0 + H, { holes });
-  prism('flat', pts, y0 + H, y0 + H + 0.15, { holes, c: o.roof || '#8f8a82' });
+  cappedPrism(wallKey, pts, y0, y0 + H, { roof: o.roof || '#8f8a82', thickness: 0.15, holes });
   if (o.cornice === false) return;
   for (let i = 0; i < pts.length; i++) {
     const A = pts[i], B = pts[(i + 1) % pts.length], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz); if (l < 1.2) continue;
@@ -408,17 +529,7 @@ export function shell(wallKey, pts, holes, y0, H, o = {}) {
 // ---------- ornaments ----------
 // crenellation panel along local x (centred), standing on y=0 of M, len x 0.8 m tall
 export function crenel(M, len, o = {}) { panel('cren', len, 0.8, { M, uvk: [len / 1.6, 1], ...o }); }
-export function balus(M, len, h, o = {}) { panel('balus', len, h, { M, uvk: [len / h, 1], ...o }); }
-export function rail(M, len, h, o = {}) { panel('rail', len, h, { M, uvk: [len / 0.5 * 0.5, 1], ...o }); }
 // small robed statue standing on y=0 in frame M; total height h
-export function statue(key, M, h, o = {}) {
-  const c = o.c || '#d6d2c4', k = h, na = !!o.noao;
-  lathe(key, [[0, 0], [0.23 * k, 0], [0.24 * k, 0.12 * k], [0.19 * k, 0.45 * k], [0.15 * k, 0.62 * k], [0.19 * k, 0.7 * k], [0.08 * k, 0.74 * k], [0.04 * k, 0.77 * k]], 8, { M, c, noao: na });
-  box(key, 0.42 * k, 0.1 * k, 0.17 * k, { M, p: [0, 0.62 * k, 0], c, noao: na });
-  sphere(key, 0.075 * k, { M, p: [0, 0.84 * k, 0.005 * k], c, seg: 6, noao: na });
-  box(key, 0.07 * k, 0.3 * k, 0.08 * k, { M, p: [0.22 * k, 0.4 * k, 0.04 * k], rz: 0.12, c, noao: na });
-  box(key, 0.07 * k, 0.3 * k, 0.08 * k, { M, p: [-0.22 * k, 0.4 * k, 0.04 * k], rz: -0.12, c, noao: na });
-}
 // bronze horse in profile facing +z, 1 unit ~ body length 2.2 m at s=1
 export function horse(M, s = 1, o = {}) {
   const k = 'bronze', c = o.c || '#4d5a45', n = true;

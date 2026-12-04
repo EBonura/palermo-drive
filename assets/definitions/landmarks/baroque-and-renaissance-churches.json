@@ -1,0 +1,827 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "landmark-church-san-giorgio-genovesi",
+    "category": "landmark",
+    "generator": "package",
+    "placement": {
+      "name": "Chiesa di San Giorgio dei Genovesi",
+      "renderName": "Chiesa di San Giorgio dei Genovesi",
+      "origin": [277, -666],
+      "radius": 40,
+      "skipIds": ["w86877286"]
+    },
+    "church": {
+      "key": "gv",
+      "facade": {
+        "painter": "san-giorgio-genovesi",
+        "texture": [384, 384],
+        "width": 18.6,
+        "height": 18.4,
+        "path": [
+          ["moveTo", -9.3, 0],
+          ["lineTo", 9.3, 0],
+          ["lineTo", 9.3, 11.6],
+          ["lineTo", 6.9, 11.6],
+          ["bezierCurveTo", 5.5, 11.75, 4.5, 13.2, 4.4, 16.1],
+          ["lineTo", 4.4, 16.1],
+          ["lineTo", 5.3, 16.1],
+          ["lineTo", 5.3, 18],
+          ["lineTo", -5.3, 18],
+          ["lineTo", -5.3, 16.1],
+          ["lineTo", -4.4, 16.1],
+          ["lineTo", -4.4, 16.1],
+          ["bezierCurveTo", -4.5, 13.2, -5.5, 11.75, -6.9, 11.6],
+          ["lineTo", -9.3, 11.6],
+          ["lineTo", -9.3, 0]
+        ],
+        "depth": 1.4,
+        "z": -1.45
+      },
+      "outline": [266.3, -653.2, 294.9, -662.8, 289, -680.4, 260.3, -670.9],
+      "origin": [263.3, -662.05],
+      "normal": [-0.947, 0.321],
+      "terrainSamples": [
+        [-5.58, 2],
+        [5.58, 2],
+        [0, 3]
+      ],
+      "eaves": 11.4,
+      "clip": -0.1,
+      "wall": {
+        "style": "ashlar-bay",
+        "width": 5,
+        "height": 14,
+        "ashlar": true,
+        "base": "#cfb485",
+        "joint": "#9a835f",
+        "trim": "#c4a978",
+        "windowTrim": "#d6bf93",
+        "cornice": "#d2ba8e",
+        "windows": [
+          {
+            "w": 1.2,
+            "y0": 6.3,
+            "y1": 9.2
+          }
+        ]
+      },
+      "seed": 7121,
+      "beforeFacade": [
+        {"kind": "bounds", "material": "gvWall", "bounds": [-6, 6, 11.4, 14, -1.5, -29.8], "uvHeight": 14},
+        {"kind": "gable", "material": "tile", "wall": "gvWall", "width": 12, "depth": 8.5, "top": 14, "rise": 3.2, "overhang": 0.35, "tint": "#b8744f", "wallTint": "#cfb485", "frame": [["translate", 0, 0, -5.75]]},
+        {"kind": "gable", "material": "tile", "wall": "gvWall", "width": 12, "depth": 8.8, "top": 14, "rise": 3.2, "overhang": 0.35, "tint": "#b8744f", "wallTint": "#cfb485", "frame": [["translate", 0, 0, -25.4]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.3, 6.3, 14, 14.2, -21, -10], "tint": "#a39a8c"}
+      ],
+      "ornaments": [
+        {"kind": "bounds", "material": "flat", "bounds": [-9.55, 9.55, 11.2, 11.7, -1.45, 0.5], "tint": "#c8ad80", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-9.4, 9.4, 10, 10.2, -1.45, 0.25], "tint": "#c0a574", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.7, 5.7, 17.15, 18.15, -1.45, 0.55], "tint": "#c8ad80", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-9.25, -7.149999999999999, 0, 1.6, -0.05, 0.4], "tint": "#bfa371", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-9.1, -7.299999999999999, 1.6, 10.049999999999999, -0.05, 0.3], "tint": "#c4a978", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-9.219999999999999, -7.179999999999999, 9.55, 10.049999999999999, -0.05, 0.4], "tint": "#d5bd90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-4.65, -3.15, 0, 1.6, -0.05, 0.4], "tint": "#bfa371", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-4.5, -3.3, 1.6, 10.049999999999999, -0.05, 0.3], "tint": "#c4a978", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-4.62, -3.1799999999999997, 9.55, 10.049999999999999, -0.05, 0.4], "tint": "#d5bd90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-4.05, -3.15, 11.6, 16.05, -0.05, 0.25], "tint": "#c4a978", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-7.55, -4.55, 9.75, 10.1, -0.05, 0.35], "tint": "#d1b98c", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-7.4, -4.699999999999999, 5.2, 5.5, -0.05, 0.3], "tint": "#cfb589", "noAo": true},
+        {"kind": "sphere", "material": "flat", "radius": 0.42, "segments": 6, "at": [0, 0, 0], "tint": "#cdb48a", "frame": [["translate", -7.1, 12.1, -0.4]]},
+        {"kind": "bounds", "material": "flat", "bounds": [7.149999999999999, 9.25, 0, 1.6, -0.05, 0.4], "tint": "#bfa371", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [7.299999999999999, 9.1, 1.6, 10.049999999999999, -0.05, 0.3], "tint": "#c4a978", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [7.179999999999999, 9.219999999999999, 9.55, 10.049999999999999, -0.05, 0.4], "tint": "#d5bd90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [3.15, 4.65, 0, 1.6, -0.05, 0.4], "tint": "#bfa371", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [3.3, 4.5, 1.6, 10.049999999999999, -0.05, 0.3], "tint": "#c4a978", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [3.1799999999999997, 4.62, 9.55, 10.049999999999999, -0.05, 0.4], "tint": "#d5bd90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [3.15, 4.05, 11.6, 16.05, -0.05, 0.25], "tint": "#c4a978", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [4.55, 7.55, 9.75, 10.1, -0.05, 0.35], "tint": "#d1b98c", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [4.699999999999999, 7.4, 5.2, 5.5, -0.05, 0.3], "tint": "#cfb589", "noAo": true},
+        {"kind": "sphere", "material": "flat", "radius": 0.42, "segments": 6, "at": [0, 0, 0], "tint": "#cdb48a", "frame": [["translate", 7.1, 12.1, -0.4]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.8, 1.8, 4.8, 5.3, -0.05, 0.35], "tint": "#d2ba8e", "noAo": true},
+        {"kind": "bounds", "material": "stone", "bounds": [-2, 2, -0.3, 0.51, -0.05, 0.4], "tint": "#d6c9a8"},
+        {"kind": "bounds", "material": "stone", "bounds": [-2.2, 2.2, -0.3, 0.34, -0.05, 0.8], "tint": "#d6c9a8"},
+        {"kind": "bounds", "material": "stone", "bounds": [-2.4, 2.4, -0.3, 0.17, -0.05, 1.2000000000000002], "tint": "#d6c9a8"},
+        {"kind": "cylinder", "material": "gvWall", "upper": 4.6, "lower": 4.6, "height": 4.8, "segments": 8, "tint": "#e0c9a0", "frame": [["translate", 0, 13.5, -15.5], ["yaw", 0.39269908169872414]], "at": [0, 0, 0]},
+        {"kind": "cylinder", "material": "flat", "upper": 5, "lower": 5, "height": 0.5, "segments": 8, "tint": "#c8ad80", "frame": [["translate", 0, 13.5, -15.5], ["compose", ["translate", 0, 4.8, 0], ["yaw", 0.39269908169872414]]], "at": [0, 0, 0]},
+        {"kind": "cone", "material": "tile", "radius": 5.1, "height": 2.3, "segments": 8, "tint": "#b8744f", "noAo": true, "frame": [["translate", 0, 13.5, -15.5], ["compose", ["translate", 0, 5.3, 0], ["yaw", 0.39269908169872414]]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.5, "segments": 8, "at": [0, 0, 0], "tint": "#bfa87e", "frame": [["translate", 0, 13.5, -15.5], ["translate", 0, 7.8, 0]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.06, 0.06, 8.2, 9.6, -0.06, 0.06], "tint": "#3e3a36", "noAo": true, "frame": [["translate", 0, 13.5, -15.5]]},
+        {"kind": "bounds", "material": "dark", "bounds": [-0.5, 0.5, 1.3, 3.7, -0.05, 0.1], "tint": "#2a2f34", "noAo": true, "frame": [["translate", 0, 13.5, -15.5], ["compose", ["yaw", 0], ["translate", 0, 0, 4.2703999999999995]]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.75, 0.75, 3.6, 3.9, -0.05, 0.2], "tint": "#d2ba8e", "noAo": true, "frame": [["translate", 0, 13.5, -15.5], ["compose", ["yaw", 0], ["translate", 0, 0, 4.2703999999999995]]]},
+        {"kind": "bounds", "material": "dark", "bounds": [-0.5, 0.5, 1.3, 3.7, -0.05, 0.1], "tint": "#2a2f34", "noAo": true, "frame": [["translate", 0, 13.5, -15.5], ["compose", ["yaw", 1.5707963267948966], ["translate", 0, 0, 4.2703999999999995]]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.75, 0.75, 3.6, 3.9, -0.05, 0.2], "tint": "#d2ba8e", "noAo": true, "frame": [["translate", 0, 13.5, -15.5], ["compose", ["yaw", 1.5707963267948966], ["translate", 0, 0, 4.2703999999999995]]]},
+        {"kind": "bounds", "material": "dark", "bounds": [-0.5, 0.5, 1.3, 3.7, -0.05, 0.1], "tint": "#2a2f34", "noAo": true, "frame": [["translate", 0, 13.5, -15.5], ["compose", ["yaw", 3.141592653589793], ["translate", 0, 0, 4.2703999999999995]]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.75, 0.75, 3.6, 3.9, -0.05, 0.2], "tint": "#d2ba8e", "noAo": true, "frame": [["translate", 0, 13.5, -15.5], ["compose", ["yaw", 3.141592653589793], ["translate", 0, 0, 4.2703999999999995]]]},
+        {"kind": "bounds", "material": "dark", "bounds": [-0.5, 0.5, 1.3, 3.7, -0.05, 0.1], "tint": "#2a2f34", "noAo": true, "frame": [["translate", 0, 13.5, -15.5], ["compose", ["yaw", 4.71238898038469], ["translate", 0, 0, 4.2703999999999995]]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.75, 0.75, 3.6, 3.9, -0.05, 0.2], "tint": "#d2ba8e", "noAo": true, "frame": [["translate", 0, 13.5, -15.5], ["compose", ["yaw", 4.71238898038469], ["translate", 0, 0, 4.2703999999999995]]]}
+      ],
+      "extraSolids": [
+        {
+          "outline": [289.5946, -677.2977999999999, 293.4466, -665.9337999999999, 266.6465, -656.8494999999999, 262.7945, -668.2135],
+          "height": [14, 3.2]
+        },
+        {
+          "outline": [280.8581, -672.8582999999999, 283.8113, -664.1459, 275.0989, -661.1927000000001, 272.1457, -669.9051],
+          "height": [14, 7.2]
+        }
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-church-santa-maria-nova",
+    "category": "landmark",
+    "generator": "package",
+    "placement": {
+      "name": "Chiesa di Santa Maria la Nova",
+      "renderName": "Chiesa di Santa Maria la Nova",
+      "origin": [368, -399],
+      "radius": 45,
+      "skipIds": ["w86886700"]
+    },
+    "church": {
+      "key": "sm",
+      "facade": {
+        "painter": "santa-maria-nova",
+        "texture": [384, 384],
+        "width": 16.9,
+        "height": 18,
+        "path": [
+          ["moveTo", -8.45, 0],
+          ["lineTo", 8.45, 0],
+          ["lineTo", 8.45, 18],
+          ["lineTo", -8.45, 18],
+          ["lineTo", -8.45, 0]
+        ],
+        "holes": [
+          [
+            ["moveTo", -5.75, 0.35],
+            ["lineTo", -5.75, 5],
+            ["absarc", -4.125, 5, 1.625, 3.141592653589793, 0, true],
+            ["lineTo", -2.5, 0.35],
+            ["lineTo", -5.75, 0.35]
+          ],
+          [
+            ["moveTo", -1.9, 0.35],
+            ["lineTo", -1.9, 5.2],
+            ["absarc", 0, 5.2, 1.9, 3.141592653589793, 0, true],
+            ["lineTo", 1.9, 0.35],
+            ["lineTo", -1.9, 0.35]
+          ],
+          [
+            ["moveTo", 2.5, 0.35],
+            ["lineTo", 2.5, 5],
+            ["absarc", 4.125, 5, 1.625, 3.141592653589793, 0, true],
+            ["lineTo", 5.75, 0.35],
+            ["lineTo", 2.5, 0.35]
+          ]
+        ],
+        "depth": 1,
+        "z": -1.05
+      },
+      "outline": [343.4, -397.5, 349, -381.8, 393.7, -396.1, 389.9, -408.3, 386.9, -407.6, 385.7, -410],
+      "origin": [346.2, -389.65],
+      "normal": [-0.942, 0.336],
+      "terrainSamples": [
+        [-5.069999999999999, 2],
+        [5.069999999999999, 2],
+        [0, 3]
+      ],
+      "eaves": 11,
+      "clip": -9,
+      "wall": {
+        "style": "ashlar-bay",
+        "width": 5,
+        "height": 18,
+        "ashlar": true,
+        "base": "#c4a97c",
+        "joint": "#8d7655",
+        "trim": "#bfa574",
+        "windowTrim": "#d3b98d",
+        "cornice": "#d2b98e",
+        "windows": [
+          {
+            "w": 1,
+            "y0": 6,
+            "y1": 8.4
+          },
+          {
+            "w": 1,
+            "y0": 12.5,
+            "y1": 15
+          }
+        ]
+      },
+      "seed": 7221,
+      "ornaments": [
+        {"kind": "bounds", "material": "smWall", "bounds": [-8.45, 8.45, 0, 18, -9, -3.6], "uvHeight": 18},
+        {"kind": "bounds", "material": "smWall", "bounds": [-8.45, 8.45, 7.4, 18, -3.6, -1], "uvHeight": 18},
+        {"kind": "bounds", "material": "smWall", "bounds": [-8.45, -5.7, 0, 7.4, -3.6, -1], "uvHeight": 18},
+        {"kind": "bounds", "material": "smWall", "bounds": [5.7, 8.45, 0, 7.4, -3.6, -1], "uvHeight": 18},
+        {"kind": "bounds", "material": "flat", "bounds": [-8.45, 8.45, 18, 18.12, -9, 0], "tint": "#a39a8c"},
+        {"kind": "bounds", "material": "dark", "bounds": [-0.75, 0.75, 0, 3.2, -3.62, -3.5], "tint": "#3a2a1e", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-1, 1, 3.2, 3.5, -3.65, -3.45], "tint": "#cdb893", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-8.75, 8.75, 17.5, 18.1, -9, 0.5], "tint": "#d0b78c", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-8.6, 8.6, 9.3, 9.65, -1.05, 0.25], "tint": "#d5bd94", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-8.6, 8.6, 16.05, 16.400000000000002, -1.05, 0.3], "tint": "#c9ae80", "noAo": true},
+        {"kind": "cylinder", "material": "marble", "upper": 0.29, "lower": 0.31, "height": 4.6, "segments": 10, "tint": "#e8e2d2", "frame": [["translate", -2.2, 0.35, -0.3]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.6500000000000004, -1.7500000000000002, 4.95, 5.45, -0.75, 0.15], "tint": "#ddd2b8", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.62, -1.7800000000000002, 0.3, 0.6, -0.72, 0.12], "tint": "#ddd2b8", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.6, -6, 9.85, 15.750000000000002, -0.05, 0.18], "tint": "#d9bf91", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-7.8, -7.2, 9.85, 15.750000000000002, -0.05, 0.18], "tint": "#d9bf91", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.5, -1.9000000000000001, 9.85, 15.750000000000002, -0.05, 0.18], "tint": "#d9bf91", "noAo": true},
+        {"kind": "cylinder", "material": "marble", "upper": 0.29, "lower": 0.31, "height": 4.6, "segments": 10, "tint": "#e8e2d2", "frame": [["translate", 2.2, 0.35, -0.3]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [1.7500000000000002, 2.6500000000000004, 4.95, 5.45, -0.75, 0.15], "tint": "#ddd2b8", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [1.7800000000000002, 2.62, 0.3, 0.6, -0.72, 0.12], "tint": "#ddd2b8", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [6, 6.6, 9.85, 15.750000000000002, -0.05, 0.18], "tint": "#d9bf91", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [7.2, 7.8, 9.85, 15.750000000000002, -0.05, 0.18], "tint": "#d9bf91", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [1.9000000000000001, 2.5, 9.85, 15.750000000000002, -0.05, 0.18], "tint": "#d9bf91", "noAo": true},
+        {"kind": "bounds", "material": "stone", "bounds": [-2, 2, -0.2, 0.2, -0.3, 0.9], "tint": "#d6c9a8"},
+        {"kind": "bounds", "material": "smWall", "bounds": [-5, 5, 11, 13.6, -9, -44.5], "frame": [["yaw", -0.0745]], "uvHeight": 18},
+        {"kind": "gable", "material": "tile", "wall": "smWall", "width": 10, "depth": 35.5, "top": 13.6, "rise": 3.2, "overhang": 0.35, "tint": "#b8744f", "wallTint": "#c4a97c", "frame": [["yaw", -0.0745], ["translate", 0, 0, -26.75]]}
+      ],
+      "extraSolids": [
+        {
+          "outline": [351.8388, -400.6339, 357.5172, -384.7141, 349.0392, -381.6901, 343.3608, -397.6099],
+          "height": 18
+        }
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-church-sant-eulalia-catalani",
+    "category": "landmark",
+    "generator": "package",
+    "placement": {
+      "name": "Chiesa di Sant'Eulalia dei Catalani",
+      "renderName": "Chiesa di Sant'Eulalia dei Catalani",
+      "origin": [247, -244],
+      "radius": 40,
+      "skipIds": ["w86886724"]
+    },
+    "church": {
+      "key": "eu",
+      "facade": {
+        "painter": "sant-eulalia-catalani",
+        "texture": [320, 384],
+        "width": 10.8,
+        "height": 13.6,
+        "path": [
+          ["moveTo", -5.4, 0],
+          ["lineTo", 5.4, 0],
+          ["lineTo", 5.4, 13.6],
+          ["lineTo", -5.4, 13.6],
+          ["lineTo", -5.4, 0]
+        ],
+        "depth": 1.2,
+        "z": -1.25
+      },
+      "outline": [238.3, -232.6, 245.2, -236.6, 250, -228.6, 252.6, -230.2, 254, -231, 255.5, -231.8, 259.4, -234.1, 254.7, -242, 261.6, -246.1, 255.6, -256.3, 249.1, -252.6, 244.6, -260.2, 234.5, -254.3, 239.1, -246.6, 232.3, -242.7],
+      "origin": [254.7, -231.35],
+      "normal": [0.505, 0.863],
+      "terrainSamples": [
+        [-3.24, 2],
+        [3.24, 2],
+        [0, 3]
+      ],
+      "eaves": 12.2,
+      "clip": -0.1,
+      "wall": {
+        "style": "ashlar-bay",
+        "width": 5,
+        "height": 12.2,
+        "ashlar": true,
+        "base": "#c8b08a",
+        "joint": "#8f7a5a",
+        "trim": "#bda47a",
+        "cornice": "#c4ab80"
+      },
+      "seed": 7321,
+      "ornaments": [
+        {"kind": "gable", "material": "flat", "wall": "euWall", "width": 10.9, "depth": 28.3, "top": 12.299999999999999, "rise": 1.35, "overhang": 0.2, "tint": "#b4765a", "wallTint": "#c8b08a", "frame": [["translate", 0, 0, -15.65], ["yaw", 0]]},
+        {"kind": "gable", "material": "flat", "wall": "euWall", "width": 11.45, "depth": 26.549999999999997, "top": 12.299999999999999, "rise": 1.35, "overhang": 0.2, "tint": "#b4765a", "wallTint": "#c8b08a", "frame": [["translate", -0.07500000000000018, 0, -15.174999999999999], ["yaw", 1.5707963267948966]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.9877938763180727, 3.9877938763180727, -0.25, 0.22, -0.22, 0.22], "tint": "#c0a67c", "noAo": true, "frame": [["world", 241.75, -234.6, 0.5015304356318935, 0.8651400014650134]], "height": 12.2},
+        {"kind": "bounds", "material": "flat", "bounds": [-4.664761515876243, 4.664761515876243, -0.25, 0.22, -0.22, 0.22], "tint": "#c0a67c", "noAo": true, "frame": [["world", 247.6, -232.6, -0.8574929257125437, 0.5144957554275273]], "height": 12.2},
+        {"kind": "bounds", "material": "flat", "bounds": [-4.596194077712559, 4.596194077712559, -0.25, 0.22, -0.22, 0.22], "tint": "#c0a67c", "noAo": true, "frame": [["world", 257.04999999999995, -238.05, 0.8594067032882661, -0.5112925956271946]], "height": 12.2},
+        {"kind": "bounds", "material": "flat", "bounds": [-4.013103537164237, 4.013103537164237, -0.25, 0.22, -0.22, 0.22], "tint": "#c0a67c", "noAo": true, "frame": [["world", 258.15, -244.05, 0.5108265911944501, 0.8596837754248117]], "height": 12.2},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.9169248769948215, 5.9169248769948215, -0.25, 0.22, -0.22, 0.22], "tint": "#c0a67c", "noAo": true, "frame": [["world", 258.6, -251.2, 0.8619342151577687, -0.5070201265633949]], "height": 12.2},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.739652390263035, 3.739652390263035, -0.25, 0.22, -0.22, 0.22], "tint": "#c0a67c", "noAo": true, "frame": [["world", 252.35, -254.45, -0.49469838555499684, -0.8690647313803959]], "height": 12.2},
+        {"kind": "bounds", "material": "flat", "bounds": [-4.416163493350306, 4.416163493350306, -0.25, 0.22, -0.22, 0.22], "tint": "#c0a67c", "noAo": true, "frame": [["world", 246.85, -256.4, 0.8604753890389012, -0.5094920066677708]], "height": 12.2},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.8485040822418775, 5.8485040822418775, -0.25, 0.22, -0.22, 0.22], "tint": "#c0a67c", "noAo": true, "frame": [["world", 239.55, -257.25, -0.5044024862626376, -0.8634686629241791]], "height": 12.2},
+        {"kind": "bounds", "material": "flat", "bounds": [-4.484696199298237, 4.484696199298237, -0.25, 0.22, -0.22, 0.22], "tint": "#c0a67c", "noAo": true, "frame": [["world", 236.8, -250.45, -0.8584750959501904, 0.5128552521260861]], "height": 12.2},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.9195025194531965, 3.9195025194531965, -0.25, 0.22, -0.22, 0.22], "tint": "#c0a67c", "noAo": true, "frame": [["world", 235.7, -244.64999999999998, -0.4975121180103347, -0.8674570262744262]], "height": 12.2},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.873882872512864, 5.873882872512864, -0.25, 0.22, -0.22, 0.22], "tint": "#c0a67c", "noAo": true, "frame": [["world", 235.3, -237.64999999999998, -0.8597379467050205, 0.5107354138841709]], "height": 12.2},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.680000000000001, 5.680000000000001, 13.2, 13.7, -1.25, 0.45], "tint": "#c2a97e", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.5, 5.5, 12.95, 13.2, -0.15, 0.25], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.4, 5.4, 12.2, 12.45, -0.15, 0.15000000000000002], "tint": "#c2a97e", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.5, 5.5, 9.72, 9.95, -0.15, 0.31], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.4, 5.4, 9.4, 9.72, -0.15, 0.09000000000000001], "tint": "#c2a97e", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.48, 5.48, 5.52, 5.75, -0.15, 0.21000000000000002], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.4, 5.4, 5.3, 5.52, -0.15, 0.06999999999999999], "tint": "#c2a97e", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.6100000000000003, -1.7900000000000003, 0.55, 0.8900000000000001, -0.15, 0.5299999999999999], "tint": "#a38b65", "noAo": true},
+        {"kind": "cylinder", "material": "flat", "upper": 0.2064, "lower": 0.24, "height": 3.9699999999999998, "segments": 6, "tint": "#d3bc90", "noAo": true, "frame": [["translate", -2.2, 0.8900000000000001, 0.24]], "at": [0, 0, 0]},
+        {"kind": "cylinder", "material": "flat", "upper": 0.41000000000000003, "lower": 0.2064, "height": 0.3, "segments": 6, "tint": "#c2a97e", "noAo": true, "frame": [["translate", -2.2, 4.859999999999999, 0.24]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.6400000000000006, -1.7600000000000002, 5.14, 5.3, -0.15, 0.57], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.6, -1.8000000000000003, 5.75, 6.09, -0.15, 0.5], "tint": "#a38b65", "noAo": true},
+        {"kind": "cylinder", "material": "flat", "upper": 0.1978, "lower": 0.23, "height": 2.87, "segments": 6, "tint": "#d3bc90", "noAo": true, "frame": [["translate", -2.2, 6.09, 0.22]], "at": [0, 0, 0]},
+        {"kind": "cylinder", "material": "flat", "upper": 0.4, "lower": 0.1978, "height": 0.3, "segments": 6, "tint": "#c2a97e", "noAo": true, "frame": [["translate", -2.2, 8.96, 0.22]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.6300000000000003, -1.7700000000000002, 9.24, 9.4, -0.15, 0.54], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.5500000000000003, -1.85, 9.95, 10.29, -0.15, 0.41], "tint": "#a38b65", "noAo": true},
+        {"kind": "cylinder", "material": "flat", "upper": 0.1548, "lower": 0.18, "height": 1.5199999999999998, "segments": 6, "tint": "#d3bc90", "noAo": true, "frame": [["translate", -2.2, 10.29, 0.18]], "at": [0, 0, 0]},
+        {"kind": "cylinder", "material": "flat", "upper": 0.35, "lower": 0.1548, "height": 0.3, "segments": 6, "tint": "#c2a97e", "noAo": true, "frame": [["translate", -2.2, 11.81, 0.18]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.5800000000000005, -1.82, 12.09, 12.25, -0.15, 0.45], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.48, -4.76, 5.75, 6.09, -0.15, 0.39999999999999997], "tint": "#a38b65", "noAo": true},
+        {"kind": "cylinder", "material": "flat", "upper": 0.1634, "lower": 0.19, "height": 2.87, "segments": 6, "tint": "#d3bc90", "noAo": true, "frame": [["translate", -5.12, 6.09, 0.16]], "at": [0, 0, 0]},
+        {"kind": "cylinder", "material": "flat", "upper": 0.36, "lower": 0.1634, "height": 0.3, "segments": 6, "tint": "#c2a97e", "noAo": true, "frame": [["translate", -5.12, 8.96, 0.16]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.510000000000001, -4.7299999999999995, 9.24, 9.4, -0.15, 0.44], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.45, -4.79, 9.95, 10.29, -0.15, 0.35000000000000003], "tint": "#a38b65", "noAo": true},
+        {"kind": "cylinder", "material": "flat", "upper": 0.1376, "lower": 0.16, "height": 1.5199999999999998, "segments": 6, "tint": "#d3bc90", "noAo": true, "frame": [["translate", -5.12, 10.29, 0.14]], "at": [0, 0, 0]},
+        {"kind": "cylinder", "material": "flat", "upper": 0.33, "lower": 0.1376, "height": 0.3, "segments": 6, "tint": "#c2a97e", "noAo": true, "frame": [["translate", -5.12, 11.81, 0.14]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.48, -4.76, 12.09, 12.25, -0.15, 0.39000000000000007], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.430000000000001, -4.87, 0.6, 5.3, -0.15, 0.15000000000000002], "tint": "#c2a97e", "noAo": true},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", 1.67, 0],
+            ["absarc", 0, 0, 1.67, 0, 3.141592653589793, false],
+            ["lineTo", -1.5, 0],
+            ["absarc", 0, 0, 1.5, 3.141592653589793, 0, true],
+            ["lineTo", 1.67, 0]
+          ],
+          "depth": 0.2,
+          "tint": "#d3bc90",
+          "noAo": true,
+          "frame": [
+            ["translate", -3.7, 3.15, -0.08]
+          ],
+          "curveSegments": 5
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", 1.77, 0],
+            ["absarc", 0, 0, 1.77, 0, 3.141592653589793, false],
+            ["lineTo", -1.67, 0],
+            ["absarc", 0, 0, 1.67, 3.141592653589793, 0, true],
+            ["lineTo", 1.77, 0]
+          ],
+          "depth": 0.13,
+          "tint": "#a38b65",
+          "noAo": true,
+          "frame": [
+            ["translate", -3.7, 3.15, -0.08]
+          ],
+          "curveSegments": 5
+        },
+        {"kind": "bounds", "material": "flat", "bounds": [-5.390000000000001, -5.15, 0.6, 3.15, -0.15, 0.09000000000000001], "tint": "#c2a97e", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.45, -5.090000000000001, 3.03, 3.21, -0.15, 0.16999999999999998], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.25, -2.01, 0.6, 3.15, -0.15, 0.09000000000000001], "tint": "#c2a97e", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.31, -1.95, 3.03, 3.21, -0.15, 0.16999999999999998], "tint": "#d3bc90", "noAo": true},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", 1.65, 0],
+            ["absarc", 0, 0, 1.65, 0, 3.141592653589793, false],
+            ["lineTo", -1.48, 0],
+            ["absarc", 0, 0, 1.48, 3.141592653589793, 0, true],
+            ["lineTo", 1.65, 0]
+          ],
+          "depth": 0.2,
+          "tint": "#d3bc90",
+          "noAo": true,
+          "frame": [
+            ["translate", -3.7, 7.45, -0.08]
+          ],
+          "curveSegments": 5
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", 1.75, 0],
+            ["absarc", 0, 0, 1.75, 0, 3.141592653589793, false],
+            ["lineTo", -1.65, 0],
+            ["absarc", 0, 0, 1.65, 3.141592653589793, 0, true],
+            ["lineTo", 1.75, 0]
+          ],
+          "depth": 0.13,
+          "tint": "#a38b65",
+          "noAo": true,
+          "frame": [
+            ["translate", -3.7, 7.45, -0.08]
+          ],
+          "curveSegments": 5
+        },
+        {"kind": "bounds", "material": "flat", "bounds": [-5.37, -5.13, 5.75, 7.45, -0.15, 0.09000000000000001], "tint": "#c2a97e", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.43, -5.07, 7.33, 7.51, -0.15, 0.16999999999999998], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.2700000000000005, -2.0300000000000002, 5.75, 7.45, -0.15, 0.09000000000000001], "tint": "#c2a97e", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.3300000000000005, -1.9700000000000004, 7.33, 7.51, -0.15, 0.16999999999999998], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.7, -1.3, 0.6, 4.45, -0.15, 0.15000000000000002], "tint": "#c2a97e", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.8900000000000001, -1.6099999999999999, 4.45, 4.9, -0.15, 0.29000000000000004], "tint": "#a38b65", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [1.7900000000000003, 2.6100000000000003, 0.55, 0.8900000000000001, -0.15, 0.5299999999999999], "tint": "#a38b65", "noAo": true},
+        {"kind": "cylinder", "material": "flat", "upper": 0.2064, "lower": 0.24, "height": 3.9699999999999998, "segments": 6, "tint": "#d3bc90", "noAo": true, "frame": [["translate", 2.2, 0.8900000000000001, 0.24]], "at": [0, 0, 0]},
+        {"kind": "cylinder", "material": "flat", "upper": 0.41000000000000003, "lower": 0.2064, "height": 0.3, "segments": 6, "tint": "#c2a97e", "noAo": true, "frame": [["translate", 2.2, 4.859999999999999, 0.24]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [1.7600000000000002, 2.6400000000000006, 5.14, 5.3, -0.15, 0.57], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [1.8000000000000003, 2.6, 5.75, 6.09, -0.15, 0.5], "tint": "#a38b65", "noAo": true},
+        {"kind": "cylinder", "material": "flat", "upper": 0.1978, "lower": 0.23, "height": 2.87, "segments": 6, "tint": "#d3bc90", "noAo": true, "frame": [["translate", 2.2, 6.09, 0.22]], "at": [0, 0, 0]},
+        {"kind": "cylinder", "material": "flat", "upper": 0.4, "lower": 0.1978, "height": 0.3, "segments": 6, "tint": "#c2a97e", "noAo": true, "frame": [["translate", 2.2, 8.96, 0.22]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [1.7700000000000002, 2.6300000000000003, 9.24, 9.4, -0.15, 0.54], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [1.85, 2.5500000000000003, 9.95, 10.29, -0.15, 0.41], "tint": "#a38b65", "noAo": true},
+        {"kind": "cylinder", "material": "flat", "upper": 0.1548, "lower": 0.18, "height": 1.5199999999999998, "segments": 6, "tint": "#d3bc90", "noAo": true, "frame": [["translate", 2.2, 10.29, 0.18]], "at": [0, 0, 0]},
+        {"kind": "cylinder", "material": "flat", "upper": 0.35, "lower": 0.1548, "height": 0.3, "segments": 6, "tint": "#c2a97e", "noAo": true, "frame": [["translate", 2.2, 11.81, 0.18]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [1.82, 2.5800000000000005, 12.09, 12.25, -0.15, 0.45], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [4.76, 5.48, 5.75, 6.09, -0.15, 0.39999999999999997], "tint": "#a38b65", "noAo": true},
+        {"kind": "cylinder", "material": "flat", "upper": 0.1634, "lower": 0.19, "height": 2.87, "segments": 6, "tint": "#d3bc90", "noAo": true, "frame": [["translate", 5.12, 6.09, 0.16]], "at": [0, 0, 0]},
+        {"kind": "cylinder", "material": "flat", "upper": 0.36, "lower": 0.1634, "height": 0.3, "segments": 6, "tint": "#c2a97e", "noAo": true, "frame": [["translate", 5.12, 8.96, 0.16]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [4.7299999999999995, 5.510000000000001, 9.24, 9.4, -0.15, 0.44], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [4.79, 5.45, 9.95, 10.29, -0.15, 0.35000000000000003], "tint": "#a38b65", "noAo": true},
+        {"kind": "cylinder", "material": "flat", "upper": 0.1376, "lower": 0.16, "height": 1.5199999999999998, "segments": 6, "tint": "#d3bc90", "noAo": true, "frame": [["translate", 5.12, 10.29, 0.14]], "at": [0, 0, 0]},
+        {"kind": "cylinder", "material": "flat", "upper": 0.33, "lower": 0.1376, "height": 0.3, "segments": 6, "tint": "#c2a97e", "noAo": true, "frame": [["translate", 5.12, 11.81, 0.14]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [4.76, 5.48, 12.09, 12.25, -0.15, 0.39000000000000007], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [4.87, 5.430000000000001, 0.6, 5.3, -0.15, 0.15000000000000002], "tint": "#c2a97e", "noAo": true},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", 1.67, 0],
+            ["absarc", 0, 0, 1.67, 0, 3.141592653589793, false],
+            ["lineTo", -1.5, 0],
+            ["absarc", 0, 0, 1.5, 3.141592653589793, 0, true],
+            ["lineTo", 1.67, 0]
+          ],
+          "depth": 0.2,
+          "tint": "#d3bc90",
+          "noAo": true,
+          "frame": [
+            ["translate", 3.7, 3.15, -0.08]
+          ],
+          "curveSegments": 5
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", 1.77, 0],
+            ["absarc", 0, 0, 1.77, 0, 3.141592653589793, false],
+            ["lineTo", -1.67, 0],
+            ["absarc", 0, 0, 1.67, 3.141592653589793, 0, true],
+            ["lineTo", 1.77, 0]
+          ],
+          "depth": 0.13,
+          "tint": "#a38b65",
+          "noAo": true,
+          "frame": [
+            ["translate", 3.7, 3.15, -0.08]
+          ],
+          "curveSegments": 5
+        },
+        {"kind": "bounds", "material": "flat", "bounds": [2.01, 2.25, 0.6, 3.15, -0.15, 0.09000000000000001], "tint": "#c2a97e", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [1.95, 2.31, 3.03, 3.21, -0.15, 0.16999999999999998], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [5.15, 5.390000000000001, 0.6, 3.15, -0.15, 0.09000000000000001], "tint": "#c2a97e", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [5.090000000000001, 5.45, 3.03, 3.21, -0.15, 0.16999999999999998], "tint": "#d3bc90", "noAo": true},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", 1.65, 0],
+            ["absarc", 0, 0, 1.65, 0, 3.141592653589793, false],
+            ["lineTo", -1.48, 0],
+            ["absarc", 0, 0, 1.48, 3.141592653589793, 0, true],
+            ["lineTo", 1.65, 0]
+          ],
+          "depth": 0.2,
+          "tint": "#d3bc90",
+          "noAo": true,
+          "frame": [
+            ["translate", 3.7, 7.45, -0.08]
+          ],
+          "curveSegments": 5
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", 1.75, 0],
+            ["absarc", 0, 0, 1.75, 0, 3.141592653589793, false],
+            ["lineTo", -1.65, 0],
+            ["absarc", 0, 0, 1.65, 3.141592653589793, 0, true],
+            ["lineTo", 1.75, 0]
+          ],
+          "depth": 0.13,
+          "tint": "#a38b65",
+          "noAo": true,
+          "frame": [
+            ["translate", 3.7, 7.45, -0.08]
+          ],
+          "curveSegments": 5
+        },
+        {"kind": "bounds", "material": "flat", "bounds": [2.0300000000000002, 2.2700000000000005, 5.75, 7.45, -0.15, 0.09000000000000001], "tint": "#c2a97e", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [1.9700000000000004, 2.3300000000000005, 7.33, 7.51, -0.15, 0.16999999999999998], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [5.13, 5.37, 5.75, 7.45, -0.15, 0.09000000000000001], "tint": "#c2a97e", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [5.07, 5.43, 7.33, 7.51, -0.15, 0.16999999999999998], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [1.3, 1.7, 0.6, 4.45, -0.15, 0.15000000000000002], "tint": "#c2a97e", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [1.6099999999999999, 1.8900000000000001, 4.45, 4.9, -0.15, 0.29000000000000004], "tint": "#a38b65", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.7, 1.7, 4.4, 4.62, -0.15, 0.16999999999999998], "tint": "#d3bc90", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.75, 2.75, 4.88, 5.1, -0.15, 0.35000000000000003], "tint": "#c2a97e", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.95, 2.95, 5.1, 5.34, -0.15, 0.51], "tint": "#d3bc90", "noAo": true},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", 1.92, 0],
+            ["absarc", 0, 0, 1.92, 0, 3.141592653589793, false],
+            ["lineTo", -1.72, 0],
+            ["absarc", 0, 0, 1.72, 3.141592653589793, 0, true],
+            ["lineTo", 1.92, 0]
+          ],
+          "depth": 0.26,
+          "tint": "#d3bc90",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 7.3, -0.08]
+          ],
+          "curveSegments": 5
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", 2.05, 0],
+            ["absarc", 0, 0, 2.05, 0, 3.141592653589793, false],
+            ["lineTo", -1.92, 0],
+            ["absarc", 0, 0, 1.92, 3.141592653589793, 0, true],
+            ["lineTo", 2.05, 0]
+          ],
+          "depth": 0.15,
+          "tint": "#a38b65",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 7.3, -0.08]
+          ],
+          "curveSegments": 5
+        },
+        {"kind": "bounds", "material": "flat", "bounds": [-1.96, -1.6800000000000002, 5.75, 7.3, -0.15, 0.13], "tint": "#c2a97e", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [1.6800000000000002, 1.96, 5.75, 7.3, -0.15, 0.13], "tint": "#c2a97e", "noAo": true},
+        {"kind": "sphere", "material": "flat", "radius": 0.26, "segments": 4, "stretchY": 0.7, "stretchZ": 0.6, "at": [0, 0, 0], "tint": "#aa9878", "noAo": true, "frame": [["translate", -1.05, 6.05, -0.03]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.32, "segments": 4, "stretchY": 0.7, "stretchZ": 0.6, "at": [0, 0, 0], "tint": "#aa9878", "noAo": true, "frame": [["translate", -0.55, 6.15, -0.03]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.34, "segments": 4, "stretchY": 0.7, "stretchZ": 0.6, "at": [0, 0, 0], "tint": "#aa9878", "noAo": true, "frame": [["translate", 0, 6.2, -0.03]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.3, "segments": 4, "stretchY": 0.7, "stretchZ": 0.6, "at": [0, 0, 0], "tint": "#aa9878", "noAo": true, "frame": [["translate", 0.55, 6.12, -0.03]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.25, "segments": 4, "stretchY": 0.7, "stretchZ": 0.6, "at": [0, 0, 0], "tint": "#aa9878", "noAo": true, "frame": [["translate", 1.05, 6.05, -0.03]]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", 0, -0.55],
+            ["quadraticCurveTo", 0.55, -0.2, 0.45, 0.5],
+            ["lineTo", -0.45, 0.5],
+            ["quadraticCurveTo", -0.55, -0.2, 0, -0.55]
+          ],
+          "depth": 0.18,
+          "tint": "#cfc3a6",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 7.2, -0.08]
+          ],
+          "curveSegments": 6
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.22, "segments": 6, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#cfc3a6", "noAo": true, "frame": [["translate", 0, 8, 0.02]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.35, 0.35, 8.1, 8.28, -0.15, 0.11], "tint": "#cfc3a6", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.81, -0.69, 6.35, 7.8999999999999995, -0.15, 0.08], "tint": "#cfc3a6", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.97, -0.53, 7.4799999999999995, 7.6, -0.15, 0.08], "tint": "#cfc3a6", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.21, -1.0899999999999999, 6.35, 7.5, -0.15, 0.08], "tint": "#cfc3a6", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.3699999999999999, -0.9299999999999999, 7.08, 7.2, -0.15, 0.08], "tint": "#cfc3a6", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.09, 0.09, -0.4, 0.4, -0.1, 0.06], "tint": "#cfc3a6", "noAo": true, "frame": [["translate", -0.58, 7.55, 0], ["roll", -0.7]]},
+        {"kind": "bounds", "material": "flat", "bounds": [0.69, 0.81, 6.35, 7.8999999999999995, -0.15, 0.08], "tint": "#cfc3a6", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [0.53, 0.97, 7.4799999999999995, 7.6, -0.15, 0.08], "tint": "#cfc3a6", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [1.0899999999999999, 1.21, 6.35, 7.5, -0.15, 0.08], "tint": "#cfc3a6", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [0.9299999999999999, 1.3699999999999999, 7.08, 7.2, -0.15, 0.08], "tint": "#cfc3a6", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.09, 0.09, -0.4, 0.4, -0.1, 0.06], "tint": "#cfc3a6", "noAo": true, "frame": [["translate", 0.58, 7.55, 0], ["roll", 0.7]]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.82, 0, 6.283185307179586, false]
+          ],
+          "holes": [
+            [
+              ["absarc", 0, 0, 0.55, 0, 6.283185307179586, true]
+            ]
+          ],
+          "depth": 0.2,
+          "tint": "#c2a97e",
+          "noAo": true,
+          "frame": [
+            ["translate", -3.75, 11.2, -0.08]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#b39c74", "noAo": true, "frame": [["translate", -3.06, 11.2, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#d3bc90", "noAo": true, "frame": [["translate", -3.262096320981282, 11.687903679018717, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#b39c74", "noAo": true, "frame": [["translate", -3.75, 11.889999999999999, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#d3bc90", "noAo": true, "frame": [["translate", -4.237903679018718, 11.687903679018717, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#b39c74", "noAo": true, "frame": [["translate", -4.4399999999999995, 11.2, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#d3bc90", "noAo": true, "frame": [["translate", -4.237903679018718, 10.712096320981281, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#b39c74", "noAo": true, "frame": [["translate", -3.75, 10.51, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#d3bc90", "noAo": true, "frame": [["translate", -3.2620963209812825, 10.712096320981281, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.2, "segments": 6, "stretchY": 1.15, "at": [0, 0, 0], "tint": "#e0d6bd", "noAo": true, "frame": [["translate", -3.71, 11.36, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.34, "segments": 6, "stretchY": 0.7, "stretchZ": 0.6, "at": [0, 0, 0], "tint": "#d3c8ae", "noAo": true, "frame": [["translate", -3.75, 10.94, -0.04]]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.82, 0, 6.283185307179586, false]
+          ],
+          "holes": [
+            [
+              ["absarc", 0, 0, 0.55, 0, 6.283185307179586, true]
+            ]
+          ],
+          "depth": 0.2,
+          "tint": "#c2a97e",
+          "noAo": true,
+          "frame": [
+            ["translate", -1.05, 11.2, -0.08]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#b39c74", "noAo": true, "frame": [["translate", -0.39081782250333197, 11.403908942596324, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#d3bc90", "noAo": true, "frame": [["translate", -0.728073208309231, 11.810297583799647, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#b39c74", "noAo": true, "frame": [["translate", -1.2539089425963243, 11.859182177496667, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#d3bc90", "noAo": true, "frame": [["translate", -1.6602975837996476, 11.521926791690769, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#b39c74", "noAo": true, "frame": [["translate", -1.7091821774966682, 10.996091057403675, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#d3bc90", "noAo": true, "frame": [["translate", -1.3719267916907694, 10.589702416200351, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#b39c74", "noAo": true, "frame": [["translate", -0.846091057403676, 10.540817822503332, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#d3bc90", "noAo": true, "frame": [["translate", -0.43970241620035233, 10.87807320830923, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.2, "segments": 6, "stretchY": 1.15, "at": [0, 0, 0], "tint": "#e0d6bd", "noAo": true, "frame": [["translate", -1.09, 11.36, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.34, "segments": 6, "stretchY": 0.7, "stretchZ": 0.6, "at": [0, 0, 0], "tint": "#d3c8ae", "noAo": true, "frame": [["translate", -1.05, 10.94, -0.04]]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.82, 0, 6.283185307179586, false]
+          ],
+          "holes": [
+            [
+              ["absarc", 0, 0, 0.55, 0, 6.283185307179586, true]
+            ]
+          ],
+          "depth": 0.2,
+          "tint": "#c2a97e",
+          "noAo": true,
+          "frame": [
+            ["translate", 1.05, 11.2, -0.08]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#b39c74", "noAo": true, "frame": [["translate", 1.619481574287678, 11.589603306642573, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#d3bc90", "noAo": true, "frame": [["translate", 1.1771931428399416, 11.878175423039274, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#b39c74", "noAo": true, "frame": [["translate", 0.6603966933574257, 11.769481574287678, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#d3bc90", "noAo": true, "frame": [["translate", 0.3718245769607261, 11.32719314283994, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#b39c74", "noAo": true, "frame": [["translate", 0.48051842571232206, 10.810396693357426, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#d3bc90", "noAo": true, "frame": [["translate", 0.9228068571600582, 10.521824576960725, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#b39c74", "noAo": true, "frame": [["translate", 1.4396033066425742, 10.63051842571232, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#d3bc90", "noAo": true, "frame": [["translate", 1.728175423039274, 11.072806857160057, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.2, "segments": 6, "stretchY": 1.15, "at": [0, 0, 0], "tint": "#e0d6bd", "noAo": true, "frame": [["translate", 1.09, 11.36, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.34, "segments": 6, "stretchY": 0.7, "stretchZ": 0.6, "at": [0, 0, 0], "tint": "#d3c8ae", "noAo": true, "frame": [["translate", 1.05, 10.94, -0.04]]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.82, 0, 6.283185307179586, false]
+          ],
+          "holes": [
+            [
+              ["absarc", 0, 0, 0.55, 0, 6.283185307179586, true]
+            ]
+          ],
+          "depth": 0.2,
+          "tint": "#c2a97e",
+          "noAo": true,
+          "frame": [
+            ["translate", 3.75, 11.2, -0.08]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#b39c74", "noAo": true, "frame": [["translate", 4.178910878106758, 11.740495567642963, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#d3bc90", "noAo": true, "frame": [["translate", 3.671097709352354, 11.885473871515577, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#b39c74", "noAo": true, "frame": [["translate", 3.2095044323570363, 11.628910878106758, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#d3bc90", "noAo": true, "frame": [["translate", 3.0645261284844225, 11.121097709352354, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#b39c74", "noAo": true, "frame": [["translate", 3.321089121893242, 10.659504432357036, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#d3bc90", "noAo": true, "frame": [["translate", 3.8289022906476458, 10.514526128484421, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#b39c74", "noAo": true, "frame": [["translate", 4.290495567642964, 10.77108912189324, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16, "segments": 4, "stretchZ": 0.7, "at": [0, 0, 0], "tint": "#d3bc90", "noAo": true, "frame": [["translate", 4.435473871515577, 11.278902290647645, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.2, "segments": 6, "stretchY": 1.15, "at": [0, 0, 0], "tint": "#e0d6bd", "noAo": true, "frame": [["translate", 3.71, 11.36, 0.12]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.34, "segments": 6, "stretchY": 0.7, "stretchZ": 0.6, "at": [0, 0, 0], "tint": "#d3c8ae", "noAo": true, "frame": [["translate", 3.75, 10.94, -0.04]]},
+        {"kind": "bounds", "material": "stone", "bounds": [-1.9, 1.9, -0.2, 0.2, -0.05, 0.7], "tint": "#d6c9a8"}
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-church-san-sebastiano",
+    "category": "landmark",
+    "generator": "package",
+    "placement": {
+      "name": "Chiesa di San Sebastiano",
+      "renderName": "Chiesa di San Sebastiano",
+      "origin": [439, -434],
+      "radius": 35,
+      "skipIds": ["w86886706"]
+    },
+    "church": {
+      "key": "sb",
+      "facade": {
+        "painter": "san-sebastiano",
+        "texture": [384, 384],
+        "width": 16.6,
+        "height": 17.7,
+        "path": [
+          ["moveTo", -8.3, 0],
+          ["lineTo", 8.3, 0],
+          ["lineTo", 8.3, 11.9],
+          ["lineTo", 7.5, 11.9],
+          ["bezierCurveTo", 6, 12, 4.2, 13, 3.9, 14.8],
+          ["lineTo", 3.9, 16],
+          ["lineTo", 4.15, 16],
+          ["lineTo", 0, 17.5],
+          ["lineTo", -4.15, 16],
+          ["lineTo", -3.9, 16],
+          ["lineTo", -3.9, 14.8],
+          ["bezierCurveTo", -4.2, 13, -6, 12, -7.5, 11.9],
+          ["lineTo", -8.3, 11.9],
+          ["lineTo", -8.3, 0]
+        ],
+        "depth": 1.3,
+        "z": -1.35
+      },
+      "outline": [421.6, -439.4, 425.1, -423.1, 456.8, -429.8, 453.3, -446.1, 423.2, -439.9],
+      "origin": [455.05, -437.95],
+      "normal": [0.976, -0.21],
+      "terrainSamples": [
+        [-4.98, 2],
+        [4.98, 2],
+        [0, 3]
+      ],
+      "eaves": 10.8,
+      "clip": -0.1,
+      "wall": {
+        "style": "ashlar-bay",
+        "width": 5,
+        "height": 13.4,
+        "ashlar": false,
+        "base": "#dcbca2",
+        "trim": "#c9b090",
+        "cornice": "#b4a086"
+      },
+      "seed": 7421,
+      "beforeFacade": [
+        {"kind": "bounds", "material": "sbWall", "bounds": [-5.2, 5.2, 10.8, 13.4, -1.3, -31.5], "uvHeight": 13.4},
+        {"kind": "gable", "material": "tile", "wall": "sbWall", "width": 10.4, "depth": 30.2, "top": 13.4, "rise": 3, "overhang": 0.35, "tint": "#b8744f", "wallTint": "#dcbca2", "frame": [["translate", 0, 0, -16.4]]}
+      ],
+      "ornaments": [
+        {"kind": "bounds", "material": "flat", "bounds": [-8.55, 8.55, 10.5, 11.1, -1.35, 0.5], "tint": "#9d8d79", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-8.350000000000001, 8.350000000000001, 11.8, 12.05, -1.35, 0.3], "tint": "#a89478", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-4.3, 4.3, 15.95, 16.35, -1.35, 0.4], "tint": "#a89478", "noAo": true},
+        {"kind": "box", "material": "flat", "size": [4.412765572744603, 0.28, 0.65], "tint": "#a89478", "noAo": true, "at": [-2.07, 16.95, -0.45], "roll": 0.34683489758100755},
+        {"kind": "bounds", "material": "flat", "bounds": [-8.4, -7, 0, 1.2, -0.05, 0.4], "tint": "#c2a47a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-8.2, -7.2, 1.2, 9.7, -0.05, 0.3], "tint": "#d9a851", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.95, -2.8499999999999996, 0, 1.2, -0.05, 0.4], "tint": "#b8a387", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.8, -3, 1.2, 9.7, -0.05, 0.3], "tint": "#bfa88a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.7199999999999998, -2.88, 11.9, 15.2, -0.05, 0.28], "tint": "#bfa88a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.9, -4.199999999999999, 7.5, 7.85, -0.05, 0.35], "tint": "#b9a58a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.75, -4.35, 4.95, 5.25, -0.05, 0.35], "tint": "#b9a58a", "noAo": true},
+        {"kind": "cylinder", "material": "flat", "upper": 0.17, "lower": 0.19, "height": 3.7, "segments": 8, "tint": "#c5b08e", "frame": [["translate", -1.5, 0.2, 0.05]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.36, "segments": 6, "at": [0, 0, 0], "tint": "#c8b496", "frame": [["translate", -4.2, 16.55, -0.3]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.4, "segments": 6, "at": [0, 0, 0], "tint": "#c8b496", "frame": [["translate", -8, 12.3, -0.5]]},
+        {"kind": "box", "material": "flat", "size": [1.8, 0.3, 0.6], "tint": "#b9a58a", "noAo": true, "at": [-1.2, 4.5, 0], "roll": 0.45},
+        {"kind": "box", "material": "flat", "size": [4.412765572744603, 0.28, 0.65], "tint": "#a89478", "noAo": true, "at": [2.07, 16.95, -0.45], "roll": -0.34683489758100755},
+        {"kind": "bounds", "material": "flat", "bounds": [7, 8.4, 0, 1.2, -0.05, 0.4], "tint": "#c2a47a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [7.2, 8.2, 1.2, 9.7, -0.05, 0.3], "tint": "#d9a851", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [2.8499999999999996, 3.95, 0, 1.2, -0.05, 0.4], "tint": "#b8a387", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [3, 3.8, 1.2, 9.7, -0.05, 0.3], "tint": "#bfa88a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [2.88, 3.7199999999999998, 11.9, 15.2, -0.05, 0.28], "tint": "#bfa88a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [4.199999999999999, 6.9, 7.5, 7.85, -0.05, 0.35], "tint": "#b9a58a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [4.35, 6.75, 4.95, 5.25, -0.05, 0.35], "tint": "#b9a58a", "noAo": true},
+        {"kind": "cylinder", "material": "flat", "upper": 0.17, "lower": 0.19, "height": 3.7, "segments": 8, "tint": "#c5b08e", "frame": [["translate", 1.5, 0.2, 0.05]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.36, "segments": 6, "at": [0, 0, 0], "tint": "#c8b496", "frame": [["translate", 4.2, 16.55, -0.3]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.4, "segments": 6, "at": [0, 0, 0], "tint": "#c8b496", "frame": [["translate", 8, 12.3, -0.5]]},
+        {"kind": "box", "material": "flat", "size": [1.8, 0.3, 0.6], "tint": "#b9a58a", "noAo": true, "at": [1.2, 4.5, 0], "roll": -0.45},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.15, 2.15, 4.1, 4.9, -0.05, 0.4], "tint": "#b9a58a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.07, 0.07, 17.5, 19.2, -0.7, -0.55], "tint": "#3e3a36", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.5, 0.5, 18.4, 18.55, -0.7, -0.55], "tint": "#3e3a36", "noAo": true},
+        {"kind": "bounds", "material": "stone", "bounds": [-2.2, 2.2, -0.2, 0.2, -0.05, 0.6], "tint": "#d6c9a8"},
+        {"kind": "bounds", "material": "stone", "bounds": [-2, 2, 0.2, 0.4, -0.05, 0.3], "tint": "#d6c9a8"}
+      ],
+      "extraSolids": [
+        {
+          "outline": [425.398, -426.2598, 423.21400000000006, -436.4102, 452.6892, -442.75219999999996, 454.8732, -432.60179999999997],
+          "height": [13.4, 3]
+        }
+      ]
+    }
+  }
+]

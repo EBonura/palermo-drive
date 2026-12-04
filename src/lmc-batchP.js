@@ -13,21 +13,17 @@
 // with bells on the front, a low triangular pediment on top with a cross. Long plain side wall, a row of square windows high up, one low annexe block with an iron gate on the south side.
 // Heights relative to the front width (17.6 m): wing eave about 0.40, nave eave about 0.52, gable apex about 0.66. Not known and not drawn: the roof (tiles are assumed, hidden behind the gable), the interior.
 import * as THREE from 'three';
-import { PI, bx, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, gable } from './lmc-kit.js';
+import { PI, bx, extrude, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, clipFacadeFront } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
+import { emitLandmarkGable, landmarkPart } from './architecture/landmark-parts.js';
 
-const SA = { id: 'w81202236', p: [40.5, 850.8, 41.2, 868.4, 65.1, 865.5, 64.4, 862.7, 71.7, 863.8, 68.6, 848] };
+const naveRoof = landmarkPart('roof-sant-agata');
+const towerRoof = landmarkPart('roof-sant-agata', 'bell-tower');
+
+const SA = FP.osmW81202236;
 const N = [-0.9992, 0.0397], O = [40.85, 859.6];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-function clipFront(pts, zmax) {
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 const FW = 17.6, LOW = 7.0, NE = 9.2, RISE = 2.4, FH = NE + RISE, NX0 = -1.6, NX1 = 6.0, NXC = (NX0 + NX1) / 2, NZ1 = -20;
 const PLAS = '#e3c8a0', WHITE = '#efe6d4', PLINTH = '#8c8982', DARK = '#1c1815', IRON = '#272b2f';
 
@@ -82,11 +78,10 @@ function buildSantAgata() {
   defMat('bpSABody', 128, 192, [4.5, LOW], paintBody);
   defMat('bpSANave', 128, 64, [4.5, NE - LOW], paintNave);
   begin(y0);
-  const body = clipFront(pts, -0.1);
-  prism('bpSABody', body, Math.min(gr.lo, y0) - 1.5, y0 + LOW, { uvo: [0, -y0 / LOW] });
-  prism('flat', body, y0 + LOW, y0 + LOW + 0.12, { c: '#a39a8c' });
+  const body = clipFacadeFront(pts, -0.1, toLocal, toWorld);
+  cappedPrism('bpSABody', body, Math.min(gr.lo, y0) - 1.5, y0 + LOW, { roof: '#a39a8c', uvo: [0, -y0 / LOW] });
   bx('bpSANave', F, NX0, NX1, LOW, NE, -1.05, NZ1, { uvo: [0, -(y0 + LOW) / (NE - LOW)] });   // (from the back of the front slab: inside it the two share their side faces and flicker)
-  gable('tile', 'bpSANave', at(NXC, 0, (-0.1 + NZ1) / 2), NX1 - NX0, -0.1 - NZ1, NE, RISE, { ov: 0.3, c: '#b8744f', wc: '#e5ccaa' });
+  emitLandmarkGable(naveRoof, at(NXC, 0, (-0.1 + NZ1) / 2));
   const hw = FW / 2, s = new THREE.Shape();
   s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, LOW); s.lineTo(NX1, LOW); s.lineTo(NX1, NE); s.lineTo(NXC, FH); s.lineTo(NX0, NE); s.lineTo(NX0, LOW); s.lineTo(-hw, LOW); s.lineTo(-hw, 0);
   extrude('bpSAFront', s, 1.0, { M: at(0, 0, -1.05), uv: 'keep', uvk: [1 / FW, 1 / FH], uvo: [0.5, 0], cs: 8, noao: true });
@@ -98,7 +93,7 @@ function buildSantAgata() {
   const TW = 2.6, TZ0 = -4.6, TZ1 = TZ0 - TW, TB = NE + 0.9, TT = FH + 3.4;
   bx('bpSANave', F, NXC - TW / 2, NXC + TW / 2, TB, TT, TZ1, TZ0, { uvo: [0, 0] });
   for (const zz of [TZ0 + 0.03, TZ1 - 0.03]) for (const k of [-1, 0, 1]) { bx('dark', F, NXC + k * 0.78 - 0.26, NXC + k * 0.78 + 0.26, TT - 2.0, TT - 0.5, zz, zz, { c: '#1c1815', noao: true }); }
-  gable('tile', 'bpSANave', at(NXC, 0, (TZ0 + TZ1) / 2), TW + 0.4, TW + 0.2, TT, 0.9, { ov: 0.1, c: '#b8744f', wc: '#e5ccaa' });
+  emitLandmarkGable(towerRoof, at(NXC, 0, (TZ0 + TZ1) / 2));
   bx('flat', F, NXC - 0.04, NXC + 0.04, TT + 0.9, TT + 1.7, (TZ0 + TZ1) / 2 - 0.04, (TZ0 + TZ1) / 2 + 0.04, { c: '#3e3a36', noao: true });
   const o = end("Chiesa di Sant'Agata la Pedata");
   const ring = (x0, x1, z0, z1) => [W(x0, z0), W(x1, z0), W(x1, z1), W(x0, z1)].flat();

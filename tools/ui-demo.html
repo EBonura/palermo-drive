@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Palermo Drive — UI Inspector &amp; Component Playground</title>
+  <link rel="stylesheet" href="../src/styles/themes.css">
+  <link rel="stylesheet" href="../src/styles/foundation.css">
+  <link rel="stylesheet" href="../src/styles/components.css">
+  <link rel="stylesheet" href="./ui-demo.css">
+</head>
+<body>
+  <header id="topbar"></header>
+  <aside id="sidebar"></aside>
+  <main id="stage"></main>
+  <aside id="inspector" class="inspector"></aside>
+
+  <script type="module">
+    import { UI } from '../src/ui/components.js';
+    import { THEMES, applyTheme } from '../src/ui/theme.js';
+
+    const topbar = document.getElementById('topbar');
+    const sidebar = document.getElementById('sidebar');
+    const stage = document.getElementById('stage');
+    const inspector = document.getElementById('inspector');
+
+    const title = UI.heading('Palermo Drive UI Inspector').mount(topbar);
+    const themeSelect = UI.select({
+      items: Object.values(THEMES).map(t => ({ value: t.name, label: t.label })),
+      value: 'rosanero',
+      onChange: (name) => applyTheme(document.documentElement, name),
+    }).mount(topbar);
+
+    const presets = {
+      button: { type: 'button', opts: { text: 'Race Now', variant: 'primary', disabled: false } },
+      itemCard: { type: 'itemCard', opts: { title: 'Lancia Delta HF', subtitle: 'Class A • Palermo', state: 'available' } },
+      progress: { type: 'progress', opts: { value: 65 } },
+      price: { type: 'price', opts: { value: 12500, prefix: '$' } },
+      badge: { type: 'badge', opts: { text: 'NEW' } },
+      toggle: { type: 'toggle', opts: { value: true } },
+    };
+
+    let currentKey = 'button';
+    let currentOpts = { ...presets[currentKey].opts };
+    let activeComp = null;
+
+    const inspectorStage = document.createElement('div');
+    const gameplayHost = document.createElement('div');
+    gameplayHost.classList.add('ui-demo-gameplay');
+    stage.append(inspectorStage, gameplayHost);
+
+    function renderStage() {
+      inspectorStage.textContent = '';
+      if (activeComp) activeComp.destroy();
+      const spec = presets[currentKey];
+      const previewCard = UI.card({ gap: 12 }).mount(inspectorStage);
+      previewCard.add(UI.label(`Preview: UI.${spec.type}`));
+      activeComp = UI[spec.type]({ ...currentOpts });
+      previewCard.add(activeComp);
+
+      const codeBox = UI.section({ gap: 8 }).mount(inspectorStage);
+      codeBox.add(UI.label('Copyable JS / JSON Config'));
+      const pre = document.createElement('pre');
+      pre.textContent = `UI.${spec.type}(${JSON.stringify(currentOpts, null, 2)})`;
+      codeBox.element.appendChild(pre);
+    }
+
+    function renderGameplayPreview() {
+      const section = UI.section({ gap: 12 }).mount(gameplayHost);
+      section.add(UI.heading('Gameplay & Mission Preview'));
+
+      let progressValue = 60;
+      let remainingSec = 84;
+      const formatTime = (sec) => {
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      };
+
+      const promptCard = UI.card({ gap: 8 });
+      const promptRow = UI.row({ gap: 10, align: 'center', justify: 'space-between' });
+      const promptInfo = UI.row({ gap: 8, align: 'center' });
+      const promptStatus = UI.caption('Panda · Via Maqueda');
+      promptInfo.add(UI.badge('E'), UI.text('Apri portiera'), promptStatus);
+      const openDoorBtn = UI.button({
+        text: 'Apri portiera',
+        variant: 'primary',
+        onClick: () => {
+          promptStatus.setText('Portiera aperta · Pronto a partire');
+          rewardToast.setText('Portiera aperta: Panda').show();
+        },
+      });
+      promptRow.add(promptInfo, openDoorBtn);
+      promptCard.add(UI.label('Contextual Interaction Prompt'), promptRow);
+
+      const missionCard = UI.card({ gap: 8 });
+      const missionHeader = UI.row({ gap: 8, align: 'center', justify: 'space-between' });
+      const missionTimer = UI.timer({ text: formatTime(remainingSec) });
+      missionHeader.add(UI.label('Missione: Consegna a Ballarò'), missionTimer);
+      const missionProgress = UI.progress({ value: progressValue });
+      const missionActions = UI.row({ gap: 8, align: 'center' });
+      const rewardToast = UI.toast({
+        text: '+€250 Missione completata!',
+        duration: 0,
+        state: 'available',
+      });
+
+      missionActions.add(
+        UI.button({
+          text: '+20% Obiettivo',
+          variant: 'ghost',
+          onClick: () => {
+            progressValue = Math.min(100, progressValue + 20);
+            remainingSec = Math.max(0, remainingSec - 12);
+            missionProgress.setValue(progressValue);
+            missionTimer.setText(formatTime(remainingSec));
+            if (progressValue >= 100) {
+              rewardToast.setText('+€250 Missione completata!').show();
+            }
+          },
+        }),
+        UI.button({
+          text: 'Mostra Toast',
+          variant: 'ghost',
+          onClick: () => rewardToast.setText('+€250 Missione completata!').show(),
+        }),
+      );
+      missionCard.add(missionHeader, missionProgress, missionActions);
+
+      section.add(promptCard, missionCard, rewardToast);
+    }
+
+    function renderInspector() {
+      inspector.textContent = '';
+      const panel = UI.column({ gap: 10 }).mount(inspector);
+      panel.add(UI.heading('Properties'));
+
+      if ('text' in currentOpts) {
+        panel.add(UI.label('Text'), UI.input({
+          value: currentOpts.text,
+          onChange: (v) => { currentOpts.text = v; renderStage(); },
+        }));
+      }
+      if ('title' in currentOpts) {
+        panel.add(UI.label('Title'), UI.input({
+          value: currentOpts.title,
+          onChange: (v) => { currentOpts.title = v; renderStage(); },
+        }));
+      }
+      if ('value' in currentOpts && typeof currentOpts.value === 'number') {
+        panel.add(UI.label('Value'), UI.slider({
+          min: 0, max: currentKey === 'price' ? 50000 : 100, value: currentOpts.value,
+          onChange: (v) => { currentOpts.value = v; renderStage(); },
+        }));
+      }
+      if ('state' in currentOpts) {
+        panel.add(UI.label('State'), UI.select({
+          items: ['empty', 'available', 'locked', 'purchased', 'selected', 'disabled', 'equipped'],
+          value: currentOpts.state,
+          onChange: (v) => { currentOpts.state = v; renderStage(); },
+        }));
+      }
+      if ('disabled' in currentOpts) {
+        panel.add(UI.checkbox({
+          text: 'Disabled',
+          value: currentOpts.disabled,
+          onChange: (v) => { currentOpts.disabled = v; renderStage(); },
+        }));
+      }
+    }
+
+    const nav = UI.column({ gap: 6 }).mount(sidebar);
+    nav.add(UI.label('Components'));
+    for (const key of Object.keys(presets)) {
+      nav.add(UI.button({
+        text: key,
+        variant: 'ghost',
+        onClick: () => {
+          currentKey = key;
+          currentOpts = { ...presets[key].opts };
+          renderInspector();
+          renderStage();
+        },
+      }));
+    }
+
+    applyTheme(document.documentElement, 'rosanero');
+    renderInspector();
+    renderStage();
+    renderGameplayPreview();
+  </script>
+</body>
+</html>

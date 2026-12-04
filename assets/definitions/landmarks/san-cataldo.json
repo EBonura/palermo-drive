@@ -1,0 +1,636 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "landmark-san-cataldo",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": [],
+    "placement": {
+      "name": "San Cataldo",
+      "renderName": "landmark San Cataldo",
+      "origin": [105, 106],
+      "radius": 30,
+      "walls": [],
+      "dropWalls": []
+    },
+    "centro": {
+      "footprint": "w86870896",
+      "centre": [106, 107],
+      "normal": [-0.10104, 0.99488],
+      "ground": "footprint-min",
+      "textures": [
+        {
+          "key": "scWall",
+          "size": [256, 640],
+          "scale": [4.3, 12]
+        }
+      ],
+      "frames": {},
+      "components": {
+        "long-wall": [
+          {
+            "kind": "panel",
+            "material": "scWall",
+            "width": 11.95,
+            "height": 9.51,
+            "at": [0, 1.54, 0],
+            "uvScale": [3, 0.7925],
+            "uvOffset": [0, 0.1283]
+          },
+          {
+            "kind": "slab",
+            "material": "ashlar",
+            "bounds": [-6.055, 6.055, 10.57, 10.77, -0.15, 0.12],
+            "tint": "#917f61"
+          },
+          {
+            "kind": "slab",
+            "material": "ashlar",
+            "bounds": [-6.125, 6.125, 10.78, 11.03, -0.2, 0.2],
+            "tint": "#c4b38e"
+          }
+        ],
+        "end-wall": [
+          {
+            "kind": "panel",
+            "material": "scWall",
+            "width": 9.354,
+            "height": 9.51,
+            "at": [0, 1.54, 0],
+            "uvScale": [3, 0.7925],
+            "uvOffset": [0, 0.1283]
+          },
+          {
+            "kind": "slab",
+            "material": "ashlar",
+            "bounds": [-4.757, 4.757, 10.57, 10.77, -0.15, 0.12],
+            "tint": "#917f61"
+          },
+          {
+            "kind": "slab",
+            "material": "ashlar",
+            "bounds": [-4.827, 4.827, 10.78, 11.03, -0.2, 0.2],
+            "tint": "#c4b38e"
+          }
+        ],
+        "side-arch-order": [
+          {
+            "kind": "plate",
+            "material": "ashlar",
+            "outline": [
+              [-1.5933, 0],
+              [-1.5933, 5],
+              [-1.5933, 6.5, 0, 7.02],
+              [1.5933, 6.5, 1.5933, 5],
+              [1.5933, 0],
+              [1.4733, 0],
+              [1.4733, 5],
+              [1.4733, 6.35, 0, 6.83],
+              [-1.4733, 6.35, -1.4733, 5],
+              [-1.4733, 0]
+            ],
+            "z": 0.004,
+            "depth": 0.095,
+            "tint": "#bfac86"
+          },
+          {
+            "kind": "plate",
+            "material": "ashlar",
+            "outline": [
+              [-1.2547, 0],
+              [-1.2547, 4.91],
+              [-1.2547, 5.9, 0, 6.42],
+              [1.2547, 5.9, 1.2547, 4.91],
+              [1.2547, 0],
+              [1.1547, 0],
+              [1.1547, 4.91],
+              [1.1547, 5.75, 0, 6.23],
+              [-1.1547, 5.75, -1.1547, 4.91],
+              [-1.1547, 0]
+            ],
+            "z": 0.004,
+            "depth": 0.052,
+            "tint": "#af9b77"
+          }
+        ],
+        "end-arch-order": [
+          {
+            "kind": "plate",
+            "material": "ashlar",
+            "outline": [
+              [-1.2472, 0],
+              [-1.2472, 5],
+              [-1.2472, 6.5, 0, 7.02],
+              [1.2472, 6.5, 1.2472, 5],
+              [1.2472, 0],
+              [1.1272, 0],
+              [1.1272, 5],
+              [1.1272, 6.35, 0, 6.83],
+              [-1.1272, 6.35, -1.1272, 5],
+              [-1.1272, 0]
+            ],
+            "z": 0.004,
+            "depth": 0.095,
+            "tint": "#bfac86"
+          },
+          {
+            "kind": "plate",
+            "material": "ashlar",
+            "outline": [
+              [-0.9822, 0],
+              [-0.9822, 4.91],
+              [-0.9822, 5.9, 0, 6.42],
+              [0.9822, 5.9, 0.9822, 4.91],
+              [0.9822, 0],
+              [0.8822, 0],
+              [0.8822, 4.91],
+              [0.8822, 5.75, 0, 6.23],
+              [-0.8822, 5.75, -0.8822, 4.91],
+              [-0.8822, 0]
+            ],
+            "z": 0.004,
+            "depth": 0.052,
+            "tint": "#af9b77"
+          }
+        ],
+        "portal": [
+          {
+            "kind": "arch-ring",
+            "material": "ashlar",
+            "origin": [0, 1.53, 0.01],
+            "width": 1.5,
+            "height": 3.1,
+            "edge": 0.24,
+            "depth": 0.17,
+            "tint": "#c4b38e"
+          },
+          {
+            "kind": "arched",
+            "material": "flat",
+            "origin": [0, 1.53, 0.025],
+            "width": 1.5,
+            "height": 3.1,
+            "depth": 0.055,
+            "tint": "#63452f"
+          },
+          {
+            "kind": "slab",
+            "material": "flat",
+            "bounds": [-0.014, 0.014, 1.55, 4.58, 0.08, 0.094],
+            "tint": "#3f3026"
+          }
+        ],
+        "pierced-crest": [
+          {
+            "kind": "plate",
+            "material": "ashlar",
+            "outline": [
+              [-0.28, 0],
+              [0.28, 0],
+              [0.15, 0.19],
+              [0.24, 0.31],
+              [0.1, 0.31],
+              [0.1, 0.4],
+              [0, 0.51],
+              [-0.1, 0.4],
+              [-0.1, 0.31],
+              [-0.24, 0.31],
+              [-0.15, 0.19]
+            ],
+            "z": -0.075,
+            "depth": 0.15,
+            "tint": "#baa783"
+          }
+        ],
+        "lancet": [
+          {
+            "kind": "plate",
+            "material": "ashlar",
+            "outline": [
+              [-0.39, 0],
+              [0.39, 0],
+              [0.39, 0.9],
+              [0.39, 1.2038, 0, 1.39],
+              [-0.39, 1.2038, -0.39, 0.9]
+            ],
+            "z": 0,
+            "depth": 0.085,
+            "tint": "#c4b38e"
+          },
+          {
+            "kind": "plate",
+            "material": "flat",
+            "outline": [
+              [-0.285, 0],
+              [0.285, 0],
+              [0.285, 0.84],
+              [0.285, 1.0756, 0, 1.22],
+              [-0.285, 1.0756, -0.285, 0.84]
+            ],
+            "z": 0.086,
+            "depth": 0.026,
+            "tint": "#413c32"
+          },
+          {
+            "kind": "slab",
+            "material": "ashlar",
+            "bounds": [-0.024, 0.024, 0, 1.18, 0.114, 0.135],
+            "tint": "#917f61"
+          },
+          {
+            "kind": "slab",
+            "material": "ashlar",
+            "bounds": [-0.26, 0.26, 0.56, 0.61, 0.114, 0.136],
+            "tint": "#917f61"
+          }
+        ],
+        "raised-dome": [
+          {
+            "kind": "lathe",
+            "material": "red",
+            "profile": [
+              [1.78, 0],
+              [1.84, 0.17],
+              [1.85, 0.61],
+              [1.81, 0.94],
+              [1.66, 1.38],
+              [1.4, 1.77],
+              [1.04, 2.07],
+              [0.63, 2.28],
+              [0.28, 2.39],
+              [0, 2.42]
+            ],
+            "segments": 20,
+            "tint": "#ffffff"
+          }
+        ],
+        "oculus": [
+          {
+            "kind": "disc",
+            "material": "ashlar",
+            "origin": [0, 0, 0],
+            "radius": 0.315,
+            "depth": 0.136,
+            "segments": 12,
+            "tint": "#bea984"
+          },
+          {
+            "kind": "disc",
+            "material": "flat",
+            "origin": [0, 0, 0.137],
+            "radius": 0.215,
+            "depth": 0.022,
+            "segments": 12,
+            "tint": "#463c30"
+          },
+          {
+            "kind": "slab",
+            "material": "ashlar",
+            "bounds": [-0.018, 0.018, -0.205, 0.205, 0.157, 0.18],
+            "tint": "#917f61"
+          },
+          {
+            "kind": "slab",
+            "material": "ashlar",
+            "bounds": [-0.205, 0.205, -0.018, 0.018, 0.157, 0.18],
+            "tint": "#917f61"
+          }
+        ]
+      },
+      "groups": [
+        {
+          "name": "stereobate",
+          "parts": [
+            {
+              "kind": "slab",
+              "material": "ashlar",
+              "bounds": [-6.43, 6.43, -0.8, 1.4, -4.677, 4.677],
+              "tint": "#ab9872"
+            },
+            {
+              "kind": "slab",
+              "material": "ashlar",
+              "bounds": [-6.45, 6.45, 1.4, 1.54, -4.69, 4.69],
+              "tint": "#c4b38e"
+            },
+            {
+              "kind": "slab",
+              "material": "flat",
+              "bounds": [-6.43, 5.52, 10.94, 11.06, -4.677, 4.677],
+              "tint": "#908776"
+            }
+          ]
+        },
+        {
+          "name": "lateral-elevations",
+          "component": "long-wall",
+          "instances": [
+            {
+              "at": [-0.455, 0, -4.677],
+              "yaw": 3.1416
+            },
+            {
+              "at": [-0.455, 0, 4.677]
+            }
+          ]
+        },
+        {
+          "name": "end-elevations",
+          "component": "end-wall",
+          "instances": [
+            {
+              "at": [-6.43, 0, 0],
+              "yaw": -1.5708
+            },
+            {
+              "at": [5.52, 0, 0],
+              "yaw": 1.5708
+            }
+          ]
+        },
+        {
+          "name": "north-blind-arcade",
+          "component": "side-arch-order",
+          "linear": {
+            "start": [-4.4383, 3.6, -4.677],
+            "end": [3.5283, 3.6, -4.677],
+            "count": 3,
+            "yaw": 3.1416
+          }
+        },
+        {
+          "name": "south-blind-arcade",
+          "component": "side-arch-order",
+          "linear": {
+            "start": [-4.4383, 3.6, 4.677],
+            "end": [3.5283, 3.6, 4.677],
+            "count": 3,
+            "yaw": 0
+          }
+        },
+        {
+          "name": "west-blind-arcade",
+          "component": "end-arch-order",
+          "linear": {
+            "start": [-6.43, 3.6, -3.118],
+            "end": [-6.43, 3.6, 3.118],
+            "count": 3,
+            "yaw": -1.5708
+          }
+        },
+        {
+          "name": "central-apse",
+          "parts": [
+            {
+              "kind": "cylinder",
+              "material": "ashlar",
+              "at": [4.41, 1.52, 0],
+              "upper": 2.01,
+              "lower": 2.01,
+              "height": 9.24,
+              "segments": 24,
+              "tint": "#ab9872"
+            },
+            {
+              "kind": "cylinder",
+              "material": "ashlar",
+              "at": [4.41, 10.57, 0],
+              "upper": 2.07,
+              "lower": 2.07,
+              "height": 0.2,
+              "segments": 24,
+              "tint": "#917f61"
+            },
+            {
+              "kind": "cylinder",
+              "material": "ashlar",
+              "at": [4.41, 10.77, 0],
+              "upper": 2.17,
+              "lower": 2.17,
+              "height": 0.26,
+              "segments": 24,
+              "tint": "#c4b38e"
+            }
+          ]
+        },
+        {
+          "name": "entrances",
+          "component": "portal",
+          "instances": [
+            {
+              "at": [-6.43, 0, 0],
+              "yaw": -1.5708
+            },
+            {
+              "at": [-4.4383, 0, -4.677],
+              "yaw": 3.1416
+            }
+          ]
+        },
+        {
+          "name": "north-parapet",
+          "component": "pierced-crest",
+          "linear": {
+            "start": [-6.26, 11.03, -4.677],
+            "end": [5.35, 11.03, -4.677],
+            "count": 22,
+            "yaw": 3.1416
+          }
+        },
+        {
+          "name": "south-parapet",
+          "component": "pierced-crest",
+          "linear": {
+            "start": [-6.26, 11.03, 4.677],
+            "end": [5.35, 11.03, 4.677],
+            "count": 22,
+            "yaw": 0
+          }
+        },
+        {
+          "name": "west-parapet",
+          "component": "pierced-crest",
+          "linear": {
+            "start": [-6.43, 11.03, -4.45],
+            "end": [-6.43, 11.03, 4.45],
+            "count": 17,
+            "yaw": -1.5708
+          }
+        },
+        {
+          "name": "east-north-parapet",
+          "component": "pierced-crest",
+          "linear": {
+            "start": [5.52, 11.03, -1.78],
+            "end": [5.52, 11.03, -4.45],
+            "count": 6,
+            "yaw": 1.5708
+          }
+        },
+        {
+          "name": "east-south-parapet",
+          "component": "pierced-crest",
+          "linear": {
+            "start": [5.52, 11.03, 1.78],
+            "end": [5.52, 11.03, 4.45],
+            "count": 6,
+            "yaw": 1.5708
+          }
+        },
+        {
+          "name": "apse-parapet",
+          "component": "pierced-crest",
+          "instances": [
+            {
+              "at": [5.6223, 11.03, 1.6283],
+              "yaw": 0.64
+            },
+            {
+              "at": [6.0076, 11.03, 1.2524],
+              "yaw": 0.9059
+            },
+            {
+              "at": [6.2806, 11.03, 0.7885],
+              "yaw": 1.1719
+            },
+            {
+              "at": [6.4221, 11.03, 0.2691],
+              "yaw": 1.4378
+            },
+            {
+              "at": [6.4221, 11.03, -0.2691],
+              "yaw": 1.7038
+            },
+            {
+              "at": [6.2806, 11.03, -0.7885],
+              "yaw": 1.9697
+            },
+            {
+              "at": [6.0076, 11.03, -1.2524],
+              "yaw": 2.2357
+            },
+            {
+              "at": [5.6223, 11.03, -1.6283],
+              "yaw": 2.5016
+            }
+          ]
+        },
+        {
+          "name": "nave-drum",
+          "parts": [
+            {
+              "kind": "slab",
+              "material": "ashlar",
+              "bounds": [-5.98, 5.98, 11.04, 12.76, -2.14, 2.14],
+              "tint": "#ab9872"
+            },
+            {
+              "kind": "slab",
+              "material": "ashlar",
+              "bounds": [-6.05, 6.05, 12.69, 12.86, -2.21, 2.21],
+              "tint": "#c4b38e"
+            }
+          ]
+        },
+        {
+          "name": "north-clerestory",
+          "component": "lancet",
+          "linear": {
+            "start": [-4, 11.19, -2.14],
+            "end": [4, 11.19, -2.14],
+            "count": 3,
+            "yaw": 3.1416
+          }
+        },
+        {
+          "name": "south-clerestory",
+          "component": "lancet",
+          "linear": {
+            "start": [-4, 11.19, 2.14],
+            "end": [4, 11.19, 2.14],
+            "count": 3,
+            "yaw": 0
+          }
+        },
+        {
+          "name": "end-clerestory",
+          "component": "lancet",
+          "instances": [
+            {
+              "at": [-5.98, 11.19, 0],
+              "yaw": -1.5708
+            },
+            {
+              "at": [5.98, 11.19, 0],
+              "yaw": 1.5708
+            }
+          ]
+        },
+        {
+          "name": "three-domes",
+          "component": "raised-dome",
+          "linear": {
+            "start": [-4, 12.86, 0],
+            "end": [4, 12.86, 0],
+            "count": 3,
+            "yaw": 0
+          }
+        },
+        {
+          "name": "dome-eyelets",
+          "component": "oculus",
+          "instances": [
+            {
+              "at": [-2.7413, 13.56, 1.2587],
+              "yaw": 0.7854
+            },
+            {
+              "at": [-2.7413, 13.56, -1.2587],
+              "yaw": 2.3562
+            },
+            {
+              "at": [-5.2587, 13.56, -1.2587],
+              "yaw": 3.927
+            },
+            {
+              "at": [-5.2587, 13.56, 1.2587],
+              "yaw": 5.4978
+            },
+            {
+              "at": [1.2587, 13.56, 1.2587],
+              "yaw": 0.7854
+            },
+            {
+              "at": [1.2587, 13.56, -1.2587],
+              "yaw": 2.3562
+            },
+            {
+              "at": [-1.2587, 13.56, -1.2587],
+              "yaw": 3.927
+            },
+            {
+              "at": [-1.2587, 13.56, 1.2587],
+              "yaw": 5.4978
+            },
+            {
+              "at": [5.2587, 13.56, 1.2587],
+              "yaw": 0.7854
+            },
+            {
+              "at": [5.2587, 13.56, -1.2587],
+              "yaw": 2.3562
+            },
+            {
+              "at": [2.7413, 13.56, -1.2587],
+              "yaw": 3.927
+            },
+            {
+              "at": [2.7413, 13.56, 1.2587],
+              "yaw": 5.4978
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

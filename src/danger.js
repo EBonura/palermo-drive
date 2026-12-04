@@ -1,5 +1,5 @@
 // Danger zones: every place in the city has a level 1 (quiet) to 5 (the ZEN), looked up by position from the grid baked by tools/danger.py
-// (src/danger-data.js, from the ISTAT UPL outlines; docs/danger.md). It is a game-design call: IDISE measures hardship, not crime.
+// (assets/gameplay/danger-zones.json, from the ISTAT UPL outlines; docs/danger.md). It is a game-design call: IDISE measures hardship, not crime.
 //   dangerAt(x, z) -> 1..5, areaAt(x, z) -> the area's name ('' where there is no data), wakeSpot(roadVerts, x, z) -> [x, z, th] just outside the area
 //   createDanger({ car }) -> { update(dt, busy) -> true when a gang blocks the road now, level() }, cashLoss(level, cash), trouble() -> the state the HUD draws (src/danger-hud.js)
 // THE NEIGHBOURHOOD SCORE. Nothing is random: every area keeps a score (0..100) that only goes up when the player does damage in it, with the very events that feed the
@@ -12,10 +12,13 @@
 // Police patrols still read dangerAt() in src/police.js: a rough area draws the gang, a quiet one draws the police.
 // Test links: ?danger=1..5 forces the level everywhere; ?dangerscore=N starts with N points in the area you start in; ?dangerfast shortens the bar to 5 s and plays the
 // block sequence fast; with ?debug, window.pdDanger = { add(points), set(points), state(), areas }.
-import { CELL, X0, Z0, W, H, ALPHA, NAMES, LEVELS, GRID } from './danger-data.js';
 import { T } from './lang.js';
-import { GANG_LOSS } from './economy.js';
 import { covering } from './transition.js';
+import dangerZonesData from '../assets/gameplay/danger-zones.json' with { type: 'json' };
+import economyData from '../assets/gameplay/economy.json' with { type: 'json' };
+
+const { CELL, X0, Z0, W, H, ALPHA, NAMES, LEVELS, GRID } = dangerZonesData;
+const { GANG_LOSS } = economyData;
 
 const Q = new URLSearchParams(location.search);
 const FORCED = Math.min(5, Math.max(0, Math.round(+Q.get('danger')) || 0)), FAST = Q.has('dangerfast'), SEED = Math.max(0, +Q.get('dangerscore') || 0);
@@ -84,7 +87,7 @@ export const TUNE = {
   safe: 2.6,         // seconds the "safe" words stay after you left an area in time
 };
 // Cash lost in a block: a share of the wallet, at least MIN and at most MAX, never more than the wallet holds. Level 1 loses nothing (it never happens).
-const LOSS = GANG_LOSS;   // share, min, max (euro) by level (src/economy.js)
+const LOSS = GANG_LOSS;   // share, min, max (euro) by level (assets/gameplay/economy.json)
 export const cashLoss = (lv, cash) => { const [k, lo, hi] = LOSS[lv - 1]; return Math.max(0, Math.min(Math.floor(cash), Math.min(hi, Math.max(lo, Math.round(cash * k))))); };
 
 // What the lookouts shout from their scooters once you are told to get out. DRAFT Palermitan for the owner to correct; [Palermitan, English].

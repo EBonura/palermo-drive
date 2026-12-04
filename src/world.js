@@ -16,33 +16,36 @@
 // close) are built before the rest of the ring, and visiblePending() counts what those tiles and the far city chunks in view still need,
 // so the loading screen and the start transition lift as soon as the view is complete instead of waiting for the whole ring.
 import * as THREE from 'three';
-import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, weld } from './core.js';
-import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from './streets.js';
+import { D, hooks, groundY, inNear, boundedRing, pairs, resamplePolyline, signedArea, inPoly, canvasTex, weld, SegmentBuckets } from './core.js';
+import { distanceToSegment } from './math.js';
+import { signedAreaFlat2D, SpatialQueryAdapter } from './physics/collision-foundation.js';
+import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, HIST_R0, HIST_R1 } from './streets.js';
 import * as workPool from './work-pool.js';
-import { PALETTE } from './terrain-task.js';
-import { slice, sliceOver } from './slice.js';
-import { buildBuildingsIter, warmBuildings } from './buildings.js';
+import { sharedResources } from './resource-manager.js';
+import { PALETTE, PV_C, PV_M, inFlat, orthophotoTint, paveField, roadField, sampleField, smooth, terrainPalette, terrainVertices } from './terrain-task.js';
+import { slice, sliceOver, frameBudget } from './slice.js';
+import { buildBuildingsIter, warmBuildings, disposeBuildingAtlas } from './buildings.js';
+import { buildParametricCar } from './vehicles/parametric-vehicles.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
-import { treeGeo as makeTreeGeo } from './treegeo.js';
+import { treeGeo as makeTreeGeo } from './props/vegetation-data.js';
 import { treeDetail } from './tree-detail.js';
-import { createFarCity } from './context.js';
-import { createHills } from './hills.js';   // finer far mesh for the hill tiles (assets/world/hills.bin)
+import { createFarCity, createHills } from './context.js';
 import { GARDEN_REGION as GR } from './gardens.js';
 import { fastIndex } from './expressway.js';   // where the fast roads are: the pavements along them are shoulders
-import { initFences, buildFences, dropFences } from './fences.js';   // walls and fences
-import { initTrams, buildTram, drawTrams } from './trams.js';   // tram tracks, poles, platforms and the trams
-import { initStructs, registerStructs, unregisterStructs, carve, levelY, carTick, setStructRoot, onTileFull, onTileDrop, tileCarved, cutTouches, cutPieces, inCut } from './bridges.js'; // bridges, viaducts, tunnels
+import { initFences, buildFences, dropFences, disposeFences } from './fences.js';   // walls and fences
+import { disposeWallTextures } from './wall-tex.js';
+import { initTrams, buildTram, drawTrams, disposeTrams } from './trams.js';   // tram tracks, poles, platforms and the trams
+import { initStructs, registerStructs, unregisterStructs, disposeStructs, carve, levelY, carTick, setStructRoot, onTileFull, onTileDrop, tileCarved, cutTouches, cutPieces, inCut } from './bridges.js'; // bridges, viaducts, tunnels
 import { pitchGround, pitchDepth } from './stadium-ground.js';
 import { dumpGround, dumpSurf } from './discarica-ground.js';   // the pit and the pad of the landfill mission (src/discarica.js)
 import { raveGround, raveSurf, raveWood, raveWoodTile } from './rave-ground.js';   // the dance floor of the rave in the woods of Monte Pellegrino and its track (src/rave.js)
 import { treeCleared } from './tree-clear.js';
-import { initQuays, registerQuays, unregisterQuays, carve as carveQuay, tileQuays, buildQuayMeshes, disposeQuayMeshes } from './quays.js';   // the harbour's quays (board item n10)
+import { initQuays, registerQuays, unregisterQuays, carve as carveQuay, tileQuays, buildQuayMeshes, clearQuayMeshRegistration } from './quays.js';   // the harbour's quays (board item n10)
 import { CENTRO_LANDMARKS } from './landmarks.js';   // the centro landmark models: built here, when the tiles under them have loaded
+import { clearLandmarkRebuilds } from './landmarks/rebuild-cache.js';
 
 const T = 500;
 const nk = (i, j) => (i + 200) * 1000 + (j + 200);
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-function inFlat(f, x, z) { let c = false; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) { const zi = f[i + 1], zj = f[j + 1]; if ((zi > z) !== (zj > z) && x < (f[j] - f[i]) * (z - zi) / (zj - zi) + f[i]) c = !c; } return c; }   // point in a flat [x, z, ...] ring, no allocation (roofAt)
 
 // ---------- configuration (URL overrides for tuning: rfull, rlow, tricap) ----------
 const Q = new URLSearchParams(location.search);
@@ -56,7 +59,7 @@ const CFG = {
   budgetMs: +Q.get('wbudget') || 2,
   sliceMs: +Q.get('wslice') || 1.5,       // one build step (src/slice.js)
   loadMs: +Q.get('wload') || 40,         // ...and while the first loading screen is up (world.hurry === 2): nothing moves behind it, so a frame can be long
-  hurryMs: +Q.get('whurry') || 12,        // per-frame build budget while a loading screen or the start transition covers the game (world.hurry)
+  hurryMs: +Q.get('whurry') || 32,        // per-frame build budget while a loading screen or the start transition covers the game (world.hurry)
   viewMargin: 80,                         // metres the camera frustum is widened by when deciding what is in view (the car may turn)
   viewNear: 220,                          // tiles this close to the focus count as in view whichever way the camera points
   keepData: 6,
@@ -75,15 +78,12 @@ function gridSampler(g, h = Float32Array.from(g.h)) {
 }
 
 // ---------- segment grid with per-tile removal (walls and street names) ----------
-class SegGrid {
-  constructor(cell) { this.cell = cell; this.m = new Map(); this.byTile = new Map(); }
+class SegGrid extends SegmentBuckets {
+  constructor(cell) { super(cell); this.byTile = new Map(); }
   addSeg(tile, seg, x0, z0, x1, z1) {
-    const c = this.cell; seg.t = tile;
+    seg.t = tile;
     let keys = this.byTile.get(tile); if (!keys) this.byTile.set(tile, keys = new Set());
-    for (let ix = Math.floor(Math.min(x0, x1) / c); ix <= Math.floor(Math.max(x0, x1) / c); ix++)
-      for (let iz = Math.floor(Math.min(z0, z1) / c); iz <= Math.floor(Math.max(z0, z1) / c); iz++) {
-        const k = ix * 100003 + iz; let a = this.m.get(k); if (!a) this.m.set(k, a = []); a.push(seg); keys.add(k);
-      }
+    this.insertSegment(seg, x0, z0, x1, z1, keys);
   }
   removeTile(tile) {
     const keys = this.byTile.get(tile); if (!keys) return;
@@ -93,17 +93,6 @@ class SegGrid {
       if (w) a.length = w; else this.m.delete(k);
     }
     this.byTile.delete(tile);
-  }
-  query(x0, z0, x1, z1, fn) {
-    const c = this.cell;
-    for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
-      for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) { const a = this.m.get(ix * 100003 + iz); if (a) for (const s of a) fn(s); }
-  }
-  some(x0, z0, x1, z1, fn) {   // query that stops at the first segment fn says yes to
-    const c = this.cell;
-    for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
-      for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) { const a = this.m.get(ix * 100003 + iz); if (a) for (let i = 0; i < a.length; i++) if (fn(a[i])) return true; }
-    return false;
   }
 }
 
@@ -121,32 +110,12 @@ const COVER = {
   green: [C.green, 0.85, 5], scrub: [C.scrub, 0.85, 6], cemetery: [C.cemetery, 0.7, 7], farm: [C.farm, 0.8, 8], dirt: [C.dirt, 0.85, 9],
   rail: [C.rail, 0.8, 10], grass: [C.dry, 0.8, 11],
 };
-const _c = new THREE.Color(), _r = new THREE.Color(), HAZE = new THREE.Color('#7297b4');
+const _c = new THREE.Color(), HAZE = new THREE.Color('#7297b4');
 const PAL = Float64Array.from(PALETTE.flatMap(k => [C[k].r, C[k].g, C[k].b]));   // the terrain palette as numbers, for the pool's terrain task (src/terrain-task.js)
 const u32eq = (a, b) => { if (a.length !== b.length) return false; const A = new Uint32Array(a.buffer, a.byteOffset, a.length), B = new Uint32Array(b.buffer, b.byteOffset, b.length); for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) return false; return true; };
 const TERRCHECK = /[?&]terrcheck(&|$)/.test(location.search);
 const memoised = f => { const M = new Map(); return (x, z) => { const k = x + ',' + z; let y = M.get(k); if (y === undefined) { y = f(x, z); M.set(k, y); } return y; }; };   // ?terrcheck: every tile's vertices are made both ways and compared (window.__terrCheck)
-// h: ground height (m), slope: |gradient|, noise 0..1 (low frequency), n2 0..1 (a second, finer pattern), road 0..1 (how close to a carriageway the ground is, roadField below: the bench a road is cut into
-// is a cut or a fill of earth and scrub, not limestone, wherever it is steep)
-function terrainColor(out, h, slope, noise, n2 = 0.5, road = 0) {
-  if (h < 1.6) { out.copy(C.shore).lerp(C.sand, 0.25 * noise); return out; } // rocky or built-up shore; beaches are OSM sand polygons
-  const hill = smooth(55, 130, h), steep = smooth(0.14, 0.4, slope);
-  // lowland: dry grass, straw and ochre patches; hills: khaki scrub with dry tan clearings (nothing here is lawn green: that is the OSM and Comune green set)
-  out.copy(C.plain).lerp(C.grove, noise * 0.5).lerp(C.dry, n2 * 0.4);
-  _r.copy(C.scrub).lerp(C.dry, n2 * 0.4).lerp(C.grove, noise * 0.2);
-  out.lerp(_r, Math.max(hill, steep * 0.8));
-  // limestone: grey-ochre, paler on the high ledges, with faint strata bands
-  const rock = smooth(0.38, 0.85, slope) * (1 - 0.9 * road);
-  if (rock > 0) {
-    _r.copy(C.rockLo).lerp(C.rock, Math.min(1, 0.35 + noise * 0.5 + smooth(120, 420, h) * 0.3)).multiplyScalar(0.94 + 0.06 * Math.sin(h * 0.9));
-    out.lerp(_r, rock);
-  }
-  return road > 0 ? cutBank(out, road, steep, noise) : out;
-}
-function cutBank(out, road, steep, noise) { _r.copy(C.cut).lerp(C.scrub, 0.2 + noise * 0.5); return out.lerp(_r, road * steep * 0.85); }   // the bank of a cut or a fill beside a carriageway: earth and scrub
-// The ground away from the old city, graded: the orthophotos' summer colours (dirt, farmland, dry grass, bare scrub, boosted by the tile's own tint) read as pale ochre sand beside every outskirts road,
-// where Mapillary shows scrub, dry grass and a hard shoulder, darker and greener (k 0 in the old city, half in the built-up tiles, 1 well out in the open; beaches, pitches, paved plazas, the villa quarters of Mondello and the shore are left alone)
-function outskirtsGrade(c, k) { if (k > 0) { const l = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; c.multiplyScalar(1 - 0.4 * k); c.r += (l * 0.86 - c.r) * 0.4 * k; c.g += (l * 1.04 - c.g) * 0.4 * k; c.b += (l * 0.76 - c.b) * 0.4 * k; } return c; }
+const { terrainColor } = terrainPalette(C);
 
 // Terrain detail texture, triplanar on steep faces: the world-space (x, z) UVs smear along the fall line on cliffs (Monte Pellegrino), so
 // once the slope passes ~45 degrees the detail is also projected on the x/y and z/y planes and blended in by the normal.
@@ -282,20 +251,40 @@ const PLASTER = ['#dccfb2', '#d2c2a2', '#c9b79c', '#d0b49c', '#c4a288', '#e0d5bd
 const _lr = new THREE.Color();
 const ROOFS = ['#b4aa9c', '#a69d90', '#bdb4a4', '#9d958a'].map(c => new THREE.Color(c)), TERRACOTTA = new THREE.Color('#a8654c');
 
-export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, roadVerts, DRIVABLE }) {
+export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, roadVerts, DRIVABLE, isViewHidden }) {
+  const previousHooks = { bounds: hooks.bounds, ground: hooks.ground, level: hooks.level, fall: hooks.fall, cutPieces: hooks.cutPieces, inCut: hooks.inCut };
   const root = new THREE.Group(); root.name = 'world'; scene.add(root);
   const tiles = new Map(), cache = new Map(); // tiles: nk -> Tile; cache: parsed JSON of tiles that are not resident (LRU by insertion)
   const wallGrid = new SegGrid(16), nameGrid = new SegGrid(30);
   walls2d.ext = wallGrid; streets.ext = nameGrid;
   initStructs({ wallGrid, ground: (x, z) => tileGround(x, z), hasTile: (x, z) => !M || !!M.tiles[Math.floor(x / T) + '_' + Math.floor(z / T)] }); initQuays({ wallGrid }); setStructRoot(root); initFences({ wall: wallGrid, scene: root });
-  let M = null, farM = () => 0, world = null, landPoly = null, farCity = null, farTask = null, wantedOnce = false, visPending = 1, farMissing = 0;
+  let M = null, farM = () => 0, world = null, landPoly = null, farCity = null, farTask = null, wantedOnce = false, visPending = 1, farMissing = 0, worldBounds = null, worldGround = null;
   let tasks = [], pending = [], inflight = 0;
   // City landmarks (src/landmarks-city.js, written by the landmarks work): CITY_LANDMARKS = [{ name, x, z, radius, skipIds, build(ctx) -> Object3D }].
   // Instantiated with the full-detail tile that contains (x, z), their skipIds left out of that tile's generic buildings, disposed with the tile.
   // per-tile hooks for the modules that live on full-detail tiles (traffic, pedestrians, props, road wear, minimap):
   // fn('full', t) once a tile is at full detail (t.i, t.j, t.k, t.data), fn('drop', t) just before it leaves full detail
-  const tileFns = new Set(), fullSet = new Set();
-  const emit = (kind, t) => { if (kind === 'full') { if (fullSet.has(t)) return; fullSet.add(t); } else if (!fullSet.delete(t)) return; for (const f of tileFns) { try { f(kind, t); } catch (e) { console.error('[world] tile hook', e); } } };
+  const tileFns = new Set(), fullSet = new Set(), driveFns = new Set(), earlyDriveTiles = new Map();
+  function notifyTile(fns, kind, t, roadLayout) {
+    for (const f of fns) {
+      try { f(kind, t, roadLayout); } catch (e) { console.error('[world] tile hook', e); }
+    }
+  }
+  function dropEarlyDrive(t) {
+    const record = earlyDriveTiles.get(t);
+    earlyDriveTiles.delete(t);
+    if (record?.started) notifyTile(driveFns, 'drop', t);
+  }
+  function emit(kind, t, roadLayout) {
+    if (kind === 'full') {
+      if (fullSet.has(t)) return;
+      fullSet.add(t); earlyDriveTiles.delete(t);
+    } else if (!fullSet.delete(t)) {
+      dropEarlyDrive(t);
+      return;
+    }
+    notifyTile(tileFns, kind, t, roadLayout);
+  }
   let CITY = [];
   import('./landmarks-city.js').then(m => { CITY = m.CITY_LANDMARKS || []; PAVEZ = CITY.flatMap(l => (l.pave || []).map(pts => { const xs = pts.map(q => q[0]), zs = pts.map(q => q[1]); return { pts, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; })); }).catch(e => console.warn('city landmarks', e));
   let PAVEZ = [];   // ground polygons the landmarks ask to have paved (their `pave` lists)
@@ -306,27 +295,98 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // ---------- manifest and far terrain ----------
   const far = { chunks: new Map(), hidden: new Set(), holeVer: 0 };
   let hills = null, hillsVer = -1;
+  let unloading = false, streamingStopped = false, released = false, deferredManifest = null, prefetchKey = null, queuedPrefetch = null;
+  const manifestSubscription = new AbortController();
   const url = p => new URL(CFG.base + p, document.baseURI).href;
+  // The opaque 2D picker uses the manifest, while a covered spawn, early drive, or context rebuild still needs the city.
+  const scenerySuspended = () => unloading || (isViewHidden?.() && world.hurry !== true && !tele && !earlyDrive);
 
-  fetch(url('manifest.json')).then(r => r.json()).then(m => {
+  function abortTileFetch(t) {
+    if (!t?.fetchCtrl) return;
+    const ctrl = t.fetchCtrl;
+    t.fetchCtrl = null;
+    ctrl.abort();
+  }
+  function cancelPrefetch() {
+    queuedPrefetch = null;
+    if (prefetchKey === null) return;
+    const key = prefetchKey;
+    prefetchKey = null;
+    const t = tiles.get(key);
+    if (!t || t.want > 0) return;
+    const idx = pending.indexOf(t);
+    if (idx >= 0) {
+      pending.splice(idx, 1);
+      t.fetchP = null;
+      const res = t.fetchRes; t.fetchRes = null; res?.();
+    }
+    abortTileFetch(t);
+  }
+  function abortAllFetches() {
+    unloading = true;
+    queuedPrefetch = null;
+    prefetchKey = null;
+    while (pending.length) {
+      const t = pending.pop();
+      t.fetchP = null;
+      const res = t.fetchRes; t.fetchRes = null; res?.();
+    }
+    for (const t of tiles.values()) abortTileFetch(t);
+  }
+  function resumeFromPageCache(event) {
+    if (streamingStopped || !event.persisted || !unloading) return;
+    unloading = false;
+    wantedTimer = 99;
+    if (deferredManifest) {
+      const manifest = deferredManifest;
+      deferredManifest = null;
+      applyManifest(manifest);
+    }
+  }
+  if (typeof addEventListener === 'function') {
+    addEventListener('pagehide', abortAllFetches);
+    addEventListener('pageshow', resumeFromPageCache);
+  }
+
+  const manifestPromise = sharedResources.acquire('world:manifest:' + CFG.base, signal =>
+    fetch(url('manifest.json'), { signal }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
+  { cache: true, signal: manifestSubscription.signal });
+  function applyManifest(m) {
+    if (streamingStopped) return;
+    if (unloading) { deferredManifest = m; return; }
     M = m;
     farM = gridSampler(M.far);
-    hooks.bounds = [M.bbox[0], M.bbox[1], M.bbox[2], M.bbox[3]];
-    hooks.ground = (x, z) => { const y = tileGround(x, z); return y === undefined ? y : dumpGround(x, z, raveGround(x, z, pitchGround(x, z, carveQuay(x, z, carve(x, z, y))))); }; // + the river trenches and tunnel cuttings (src/bridges.js), then the platform of the stadium's playing area (src/stadium-ground.js) and the dance floor of the rave (src/rave-ground.js), then the pad and the pit of the landfill (src/discarica-ground.js)
+    hooks.bounds = worldBounds = [M.bbox[0], M.bbox[1], M.bbox[2], M.bbox[3]];
+    hooks.ground = worldGround = (x, z) => { const y = tileGround(x, z); return y === undefined ? y : dumpGround(x, z, raveGround(x, z, pitchGround(x, z, carveQuay(x, z, carve(x, z, y))))); }; // + the river trenches and tunnel cuttings (src/bridges.js), then the platform of the stadium's playing area (src/stadium-ground.js) and the dance floor of the rave, then the pad and pit of the landfill
     hooks.level = levelY; hooks.fall = carTick; hooks.cutPieces = cutPieces; hooks.inCut = inCut;   // (the street layers and the fences split along / are cut short at the walls of a tunnel's cutting, src/streets.js, src/fences.js)
+    landPoly = boundedRing(M.land);
+    landPoly.islands = (M.islands || []).map(pairs);
+    world.manifest = M;
+    if (queuedPrefetch) {
+      const target = queuedPrefetch;
+      queuedPrefetch = null;
+      prefetchDestinationTile(target.x, target.z);
+    }
+  }
+  manifestPromise.then(applyManifest).catch(e => { if (!unloading) console.error('[world] manifest failed', e); });
+
+  function startScenery() {
     initTrams({ raised: (x, z) => raised(x, z), scene: root });   // after hooks.fall: the trams wrap it
-    { const pts = pairs(M.land); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-      for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-      landPoly = { pts, x0, z0, x1, z1, islands: (M.islands || []).map(pairs) }; }
     buildFar();
     hills = createHills({ root, url: new URL('assets/world/hills.bin', document.baseURI).href, mat: getLowMats().far, farM, colour: hillColour, free: m => freeAfterUpload(m, true) }); hills.load();
     farCity = createFarCity({ root, F: M.far, T, nk, url: new URL('assets/world/far.bin', document.baseURI).href, mat: getLowMats().roof, free: m => freeAfterUpload(m, true) });
     farCity.load().then(() => { wantedTimer = 99; }); // the budget needs the far triangle counts
-    // warm the facade atlas in slices while the first tiles download
-    const warm = warmBuildings(); tasks.push({ t: { pd: -1 }, gen: warm, wait: null, name: 'atlas' });
+    // warm the facade atlas in slices while the first tiles download; during earlyDrive wait until the cover lifts so guard terrain and colliders finish first
+    const warm = (function* () {
+      while (earlyDrive) {
+        if (!earlyDriveGateP) earlyDriveGateP = new Promise(res => { earlyDriveGateGo = res; });
+        yield earlyDriveGateP;
+      }
+      yield* warmBuildings();
+    })();
+    tasks.push({ t: { pd: earlyDrive ? 5e3 : -1 }, gen: warm, wait: null, name: 'atlas' });
     wantedTimer = 99;
-    world.manifest = M;
-  }).catch(e => console.error('[world] manifest failed', e));
+  }
 
   // ground: loaded tile near grid, else the manifest far grid; the centro keeps its baked grid until its tile is in
   let lastG = null;
@@ -354,7 +414,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // the road a tile drapes along its edge is the same whether or not the neighbour has loaded (else it drapes on the coarse far grid, metres off).
   const groundFor = t => (x, z) => { const y = tileGround(x, z, t); return y === undefined ? groundY(x, z) : dumpGround(x, z, raveGround(x, z, pitchGround(x, z, carveQuay(x, z, carve(x, z, y))))); };
 
-  // vertex colour of a fine hill node (src/hills.js): the same ground colours as the far grid, by height and slope
+  // vertex colour of a fine hill node (src/context.js): the same ground colours as the far grid, by height and slope
   function hillColour(col, k, x, y, z, dx, dz) {
     const noise = (Math.sin(x * 0.013 + z * 0.009) + Math.sin(x * 0.0037 - z * 0.013)) * 0.25 + 0.5, n2 = (Math.sin(x * 0.061 + z * 0.043) + Math.sin(x * 0.027 - z * 0.071 + 1.7)) * 0.25 + 0.5;
     terrainColor(_c, y, Math.hypot(dx, dz), noise, n2);
@@ -395,11 +455,22 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     farUpdate();
   }
-  function farUpdate() {
+  function clearFar() {
+    for (const { mesh } of far.chunks.values()) {
+      mesh.userData.worldReleased = true;
+      root.remove(mesh);
+      mesh.geometry.dispose();
+    }
+    far.chunks.clear();
+  }
+  function farUpdate(maxChunks = Infinity) {
     if (!M) return;
     const F = M.far, s = F.s;
+    let built = 0;
     for (const c of far.chunks.values()) {
       if (!c.dirty) continue;
+      if (built >= maxChunks) break;
+      if (built > 0 && frameBudget.over(3.5)) break;
       c.dirty = false;
       let n = 0; const idx = c.idx;
       for (let j = 0; j < c.vz - 1; j++) for (let i = 0; i < c.vx - 1; i++) {
@@ -412,6 +483,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       c.mesh.geometry.setDrawRange(0, n);
       c.mesh.geometry.index.needsUpdate = true;
       c.mesh.visible = n > 0;
+      built++;
     }
   }
   function farHole(t, on) {
@@ -426,7 +498,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const k = nk(i, j); let t = tiles.get(k);
     if (!t) {
       t = { i, j, k, id: i + '_' + j, cx: (i + 0.5) * T, cz: (j + 0.5) * T, meta: M.tiles[i + '_' + j], want: 0, lod: 0, d: 1e9, data: null, nearS: null, parts: {}, tris: {}, task: null,
-        nb: null, masked: false, fetchP: null, fetchRes: null, failed: false, hasFull: false, vis: false, pd: 1e9, top: -1, raised: null, hard: undefined, shape: null, shaped: false, tint: null, dead: false, urban: 0 };
+        nb: null, masked: false, driveReady: false, propCollidersReady: false, fetchP: null, fetchRes: null, failed: false, hasFull: false, vis: false, pd: 1e9, top: -1, raised: null, hard: undefined, shape: null, shaped: false, tint: null, dead: false, urban: 0 };
       tiles.set(k, t);
     }
     return t;
@@ -443,7 +515,15 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
 
   function disposeObj(o) {
     o.removeFromParent();
-    o.traverse(c => { c.visible = false; if (c.geometry) c.geometry.dispose(); });   // (not visible: the static shadow job of src/engine-lean.js holds a list of meshes for a few frames, and drawing a disposed one uploads it again)
+    o.traverse(c => {
+      c.visible = false;
+      c.userData.worldReleased = true;
+      if (c.geometry && !c.userData.sharedGeometry) c.geometry.dispose();
+      const rel = c.userData?.releaseMaterial;
+      if (rel) { c.userData.releaseMaterial = null; rel(); }
+      const releaseAtlas = c.userData?.releaseBuildingAtlas;
+      if (releaseAtlas) { c.userData.releaseBuildingAtlas = null; releaseAtlas(); }
+    });   // (not visible: the static shadow job of src/engine-lean.js holds a list of meshes for a few frames, and drawing a disposed one uploads it again)
   }
   // The JavaScript copy of the geometry. Tile terrain, streets and buildings never change once built, and collisions, masks and the minimap read the tile data, not the meshes (the fences edit theirs, the camera reads the landmarks and bridges,
   // the instanced parts move: those keep their arrays). So a mesh's arrays go once it is on the GPU and the lean renderer has its boxes. Three.js would upload them again after a lost GL context: the tile is rebuilt then (contextRestored below).
@@ -456,13 +536,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const g = m.geometry, all = Object.values(g.attributes); if (g.index && !keepIndex) all.push(g.index);
       m.userData.keepIndex = keepIndex;
       let left = all.length;
-      const up = () => { if (--left === 0) onGPU.push(m); };
+      const up = () => { if (--left === 0 && !m.userData.worldReleased) onGPU.push(m); };
       for (const a of all) { if (a.isInterleavedBufferAttribute) return; a.onUpload(up); }
     });
   }
   function freeStep() {
     for (let i = onGPU.length - 1; i >= 0; i--) {
       const m = onGPU[i], u = m.userData;
+      if (u.worldReleased) { onGPU[i] = onGPU[onGPU.length - 1]; onGPU.pop(); continue; }
       const lean = hooks.occ && !m.matrixAutoUpdate && u.leanSub === undefined;   // src/engine-lean.js works out its boxes from the arrays of the frozen meshes (one it never takes as a leaf keeps them: after 20 s or so we stop asking)
       if (lean && (u.leanWait = (u.leanWait || 0) + 1) < 1200) continue;
       onGPU[i] = onGPU[onGPU.length - 1]; onGPU.pop();
@@ -478,9 +559,11 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // setPart from inside a tile job: the bounding spheres of the new meshes are worked out first, a slice at a time. Left to three they were computed
   // in the first frame that draws the tile, all at once (Box3.setFromBufferAttribute was a fifth of the worst frames while driving).
   function* place(t, name, obj, tris) {
+    t.pendingPart = obj;
     if (obj) { const ms = []; obj.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.boundingSphere && o.geometry.attributes.position?.array) ms.push(o.geometry); });
       for (const g of ms) { g.computeBoundingSphere(); if (sliceOver()) yield; } }
     setPart(t, name, obj, tris);
+    t.pendingPart = null;
   }
   function setPart(t, name, obj, tris) {
     const old = t.parts[name];
@@ -499,115 +582,48 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     contextDirty = true;
   }
 
-  // ---------- paving of built-up ground (board item 4) ----------
-  // Where the tile data has no paving polygon, the terrain between blocks (a square, a courtyard, the yard of a housing estate) was drawn as the pale blotchy ground of the open country.
-  // A 5 m field over the tile and 50 m beyond it (the neighbours' buildings count, so a tile border shows no seam) gives the distance to the nearest wall and how crowded the walls are
-  // within 45 m; terrainMesh paves the ground that is both close to walls and in a built-up quarter, unless a land cover polygon (park, wood, sand, field) says otherwise.
-  const PV_C = 5, PV_M = 50, PV_N = Math.round((T + 2 * PV_M) / PV_C) + 1;
-  function* paveFieldIter(t, ds) {   // ds: the data of the tile and its eight neighbours (neighbourData), when the caller has fixed them
-    const x0 = t.i * T - PV_M, z0 = t.j * T - PV_M, n = PV_N, seed = new Uint8Array(n * n), seedR = new Uint8Array(n * n), x1 = x0 + (n - 1) * PV_C, z1 = z0 + (n - 1) * PV_C;   // seedR: the edges of the raised and paving polygons
-    let any = 0;
-    const mark = (ax, az, bx, bz, seed) => {
-      const len = Math.hypot(bx - ax, bz - az), k = Math.max(1, Math.ceil(len / (PV_C * 0.5)));
-      for (let q = 0; q <= k; q++) {
-        const x = ax + (bx - ax) * q / k, z = az + (bz - az) * q / k, i = Math.round((x - x0) / PV_C), j = Math.round((z - z0) / PV_C);
-        if (i >= 0 && j >= 0 && i < n && j < n) { seed[j * n + i] = 1; any++; }
-      }
-    };
-    const ring = (p, sd = seed) => {
-      const m = p.length >> 1; if (m < 3) return;
-      let lx = 1e9, hx = -1e9, lz = 1e9, hz = -1e9;
-      for (let q = 0; q < m; q++) { const x = p[2 * q], z = p[2 * q + 1]; if (x < lx) lx = x; if (x > hx) hx = x; if (z < lz) lz = z; if (z > hz) hz = z; }
-      if (hx < x0 || lx > x1 || hz < z0 || lz > z1) return;
-      for (let q = 0; q < m; q++) { const r = (q + 1) % m; mark(p[2 * q], p[2 * q + 1], p[2 * r], p[2 * r + 1], sd); }
-    };
-    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
-      const o = di === 0 && dj === 0 ? t : tiles.get(nk(t.i + di, t.j + dj)), d = ds ? ds[(di + 1) * 3 + dj + 1] : (o && o.data) || cache.get(nk(t.i + di, t.j + dj));
-      if (d && d.buildings) for (const b of d.buildings) { if (b.yb) continue; ring(b.p); if (b.holes) for (const h of b.holes) ring(h); if (sliceOver()) yield; }
-      if (d && d.streets) for (const l of ['raised', 'paving']) for (const poly of d.streets[l] || []) { ring(poly[0], seedR); if (sliceOver()) yield; }
-    }
-    if (!any) return null;
-    // distance to the nearest wall cell, and to the nearest edge of a pavement or square polygon (chamfer, metres)
-    const D2 = PV_C * Math.SQRT2;
-    const chamfer = function* (sd) {
-      const dist = new Float32Array(n * n).fill(1e4);
-      for (let q = 0; q < n * n; q++) if (sd[q]) dist[q] = 0;
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        const q = j * n + i; let v = dist[q];
-        if (i > 0) v = Math.min(v, dist[q - 1] + PV_C); if (j > 0) { v = Math.min(v, dist[q - n] + PV_C); if (i > 0) v = Math.min(v, dist[q - n - 1] + D2); if (i < n - 1) v = Math.min(v, dist[q - n + 1] + D2); }
-        dist[q] = v;
-        if (i === 0 && sliceOver()) yield;
-      }
-      for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) {
-        const q = j * n + i; let v = dist[q];
-        if (i < n - 1) v = Math.min(v, dist[q + 1] + PV_C); if (j < n - 1) { v = Math.min(v, dist[q + n] + PV_C); if (i < n - 1) v = Math.min(v, dist[q + n + 1] + D2); if (i > 0) v = Math.min(v, dist[q + n - 1] + D2); }
-        dist[q] = v;
-        if (i === 0 && sliceOver()) yield;
-      }
-      return dist;
-    };
-    const dist = yield* chamfer(seed), dr = yield* chamfer(seedR);
-    // crowding: share of the cells within 45 m that hold a wall (summed-area table)
-    const S = new Int32Array((n + 1) * (n + 1)), dens = new Float32Array(n * n), R = 9;
-    for (let j = 0; j < n; j++) { let row = 0; for (let i = 0; i < n; i++) { row += seed[j * n + i]; S[(j + 1) * (n + 1) + i + 1] = S[j * (n + 1) + i + 1] + row; } }
-    for (let j = 0; j < n; j++) { for (let i = 0; i < n; i++) {
-      const a = Math.max(0, i - R), b = Math.min(n, i + R + 1), c = Math.max(0, j - R), e = Math.min(n, j + R + 1);
-      dens[j * n + i] = (S[e * (n + 1) + b] - S[c * (n + 1) + b] - S[e * (n + 1) + a] + S[c * (n + 1) + a]) / ((b - a) * (e - c));
-    } if (sliceOver()) yield; }
-    return { x0, z0, n, dist, dens, dr };
+  // Read each neighbour when its turn starts. Low detail can see arrivals
+  // during a time slice, while full detail uses the snapshot taken before building.
+  function tileData(t, q) {
+    if (q === 4) return t.data || cache.get(t.k) || null;
+    const k = nk(t.i + Math.floor(q / 3) - 1, t.j + q % 3 - 1);
+    return tiles.get(k)?.data || cache.get(k) || null;
   }
-  const paveAt = (f, a, x, z) => {   // bilinear sample of one of the field arrays
-    const fx = Math.min(f.n - 1.001, Math.max(0, (x - f.x0) / PV_C)), fz = Math.min(f.n - 1.001, Math.max(0, (z - f.z0) / PV_C)), i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, q = j * f.n + i;
-    return (a[q] * (1 - tx) + a[q + 1] * tx) * (1 - tz) + (a[q + f.n] * (1 - tx) + a[q + f.n + 1] * tx) * tz;
-  };
 
-  // ---------- the ground beside a carriageway ----------
-  // A 5 m field over the tile and 30 m beyond it: the distance (m) to the nearest drivable road centre line (bridges and tunnels do not count; the neighbours' roads do, so a tile border shows no seam).
-  // terrainMesh paints the bank of a road bench as earth and scrub instead of limestone, and the first metres of flat ground beside the asphalt as a worn shoulder (photos of the outskirts: scrub,
-  // dry grass and a hard shoulder up to the kerb, where the terrain was pale ochre limestone all the way).
-  const RF_M = 30, RF_N = Math.round((T + 2 * RF_M) / PV_C) + 1;
-  function* roadFieldIter(t, ds) {
-    const x0 = t.i * T - RF_M, z0 = t.j * T - RF_M, n = RF_N, x1 = x0 + (n - 1) * PV_C, z1 = z0 + (n - 1) * PV_C, dist = new Float32Array(n * n).fill(1e4);
-    let any = 0;
-    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
-      const o = di === 0 && dj === 0 ? t : tiles.get(nk(t.i + di, t.j + dj)), d = ds ? ds[(di + 1) * 3 + dj + 1] : (o && o.data) || cache.get(nk(t.i + di, t.j + dj));
-      if (!d || !d.roads) continue;
-      for (const r of d.roads) {
-        if (r.tn || r.br || !DRIVABLE.has(r.k) || r.k === 'service' || !r.p) continue;
-        const p = r.p;
-        for (let q = 0; q + 3 < p.length; q += 2) {
-          const ax = p[q], az = p[q + 1], bx = p[q + 2], bz = p[q + 3];
-          if (Math.max(ax, bx) < x0 || Math.min(ax, bx) > x1 || Math.max(az, bz) < z0 || Math.min(az, bz) > z1) continue;
-          const k = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / (PV_C * 0.5)));
-          for (let u = 0; u <= k; u++) { const i = Math.round((ax + (bx - ax) * u / k - x0) / PV_C), j = Math.round((az + (bz - az) * u / k - z0) / PV_C); if (i >= 0 && j >= 0 && i < n && j < n) { dist[j * n + i] = 0; any++; } }
-        }
+  const PAVEMENT_LAYERS = ['raised', 'paving'];
+  const hasSurfaceRoad = r => !r.tn && !r.br && DRIVABLE.has(r.k) && r.k !== 'service' && r.p;
+  const PV_N = Math.round((T + 2 * PV_M) / PV_C) + 1;
+
+  function* paintPaving(t, neighbours, paint) {
+    for (let q = 0; q < 9; q++) {
+      const data = neighbours ? neighbours[q] : tileData(t, q);
+      if (data?.buildings) for (const building of data.buildings) {
+        if (building.yb) continue;
+        paint(building.p, 0, building.p.length);
+        if (building.holes) for (const hole of building.holes) paint(hole, 0, hole.length);
+        if (sliceOver()) yield;
+      }
+      if (data?.streets) for (const layer of PAVEMENT_LAYERS) for (const [outer] of data.streets[layer] || []) {
+        paint(outer, 0, outer.length, true);
         if (sliceOver()) yield;
       }
     }
-    if (!any) return null;
-    const D2 = PV_C * Math.SQRT2;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {   // chamfer, as paveField
-      const q = j * n + i; let v = dist[q];
-      if (i > 0) v = Math.min(v, dist[q - 1] + PV_C); if (j > 0) { v = Math.min(v, dist[q - n] + PV_C); if (i > 0) v = Math.min(v, dist[q - n - 1] + D2); if (i < n - 1) v = Math.min(v, dist[q - n + 1] + D2); }
-      dist[q] = v;
-      if (i === 0 && sliceOver()) yield;
-    }
-    for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) {
-      const q = j * n + i; let v = dist[q];
-      if (i < n - 1) v = Math.min(v, dist[q + 1] + PV_C); if (j < n - 1) { v = Math.min(v, dist[q + n] + PV_C); if (i < n - 1) v = Math.min(v, dist[q + n + 1] + D2); if (i > 0) v = Math.min(v, dist[q + n - 1] + D2); }
-      dist[q] = v;
-      if (i === 0 && sliceOver()) yield;
-    }
-    return { x0, z0, n, dist };
   }
-  const roadAt = (f, x, z) => {   // metres to the nearest road centre line (bilinear)
-    if (!f) return 1e4;
-    const fx = Math.min(f.n - 1.001, Math.max(0, (x - f.x0) / PV_C)), fz = Math.min(f.n - 1.001, Math.max(0, (z - f.z0) / PV_C)), i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, q = j * f.n + i, a = f.dist;
-    return (a[q] * (1 - tx) + a[q + 1] * tx) * (1 - tz) + (a[q + f.n] * (1 - tx) + a[q + f.n + 1] * tx) * tz;
-  };
+
+  function* paintRoads(t, neighbours, paint) {
+    for (let q = 0; q < 9; q++) {
+      const data = neighbours ? neighbours[q] : tileData(t, q);
+      if (!data?.roads) continue;
+      for (const road of data.roads) {
+        if (!hasSurfaceRoad(road)) continue;
+        paint(road.p, 0, road.p.length);
+        if (sliceOver()) yield;
+      }
+    }
+  }
 
   // how crowded with walls the ground is within 45 m (0 to 1), asked for by the street layers that may turn a wide pavement into a yard (src/streets.js); the field is the one terrainMesh has just made for this stage
-  const densOf = t => { const f = t.pvf; return (x, z) => f ? paveAt(f, f.dens, x, z) : 0; };
+  const densOf = t => { const f = t.pvf; return (x, z) => f ? sampleField(f, f.dens, x, z) : 0; };
 
   // ---------- terrain mesh of a tile ----------
   function* terrainMesh(t, stride) {
@@ -619,15 +635,23 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const clip = stride === 1 && cutTouches(x0, z0, x0 + T, z0 + T);
     const g0 = clip ? (x, z) => { const y = tileGround(x, z); return y === undefined ? groundY(x, z) : dumpGround(x, z, raveGround(x, z, pitchGround(x, z, carveQuay(x, z, carve(x, z, y, true))))); } : groundY;
     const g = TERRCHECK ? memoised(g0) : g0;   // ?terrcheck: one answer for one place
-    let pvf = null, rdf = null;   // the paving and road fields: made by the pool's task with the vertices, else here (below)
-    const nb = n * n, total = nb + 4 * n;   // the grid, then the skirt (below): one set of arrays, sized for both
-    const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), col = new Float32Array(total * 3), uv = new Float32Array(total * 2), pav = new Float32Array(total), yar = new Float32Array(total), rda = new Float32Array(total);
-    const tint = t.tint, urban = t.urban, UVS = 1 / GROUND_TEX.terrain.metres;
-    const gtT = tintFn(t, 't');   // the orthophoto's ground colours, relative
+    const nb = n * n, total = nb + 4 * n;   // the grid, then the skirt (below)
+    const urban = t.urban;
+    const vertexInput = () => ({
+      n, capacity: total, step, x0, z0, urban, uvs: 1 / GROUND_TEX.terrain.metres,
+      tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: t.gt?.t || null,
+      gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL,
+    });
     // Low detail cells cannot follow a road bench: on a steep hillside a coarse cell would cover the road for hundreds of metres (the
     // owner saw hidden roads under Monte Pellegrino). On benched tiles each low detail vertex drops to the lowest ground within 5 m,
     // so the terrain never rises above a road beside it; the notch this leaves is far below what is visible at that distance.
-    const lowEnv = t.benched && stride > 1;
+    const lowerGround = t.benched && stride > 1 ? (x, z, y) => {
+      for (let q = 0; q < 8; q++) {
+        const angle = q * 0.7853982, height = g(x + Math.cos(angle) * 5, z + Math.sin(angle) * 5);
+        if (height < y) y = height;
+      }
+      return y;
+    } : null;
     // The ground is asked for the vertex and a step to each side of it: those are the grid's own points, so the grid (and one ring round it) is sampled once, a fifth of the calls. Exact only when the
     // steps add up without rounding (x0 and z0 are multiples of 500, so any step that is a multiple of 0.5 does): otherwise each point asks as before.
     const NL = n + 2; let lat = step * 2 === Math.round(step * 2) ? new Float64Array(NL * NL) : null;
@@ -638,70 +662,46 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const held = t.nb ? t.nb.map((d, q) => q === 4 ? t.data : d) : null, nbData = held || (pooled || TERRCHECK ? neighbourData(t) : null);   // the full detail's own (neighbourGround), else fixed now, for the task and (?terrcheck) for the fields made here
     if (pooled) {
       let lowY = null;
-      if (lowEnv) { lowY = new Float64Array(nb); for (let j = 0; j < n; j++) { for (let i = 0; i < n; i++) { const x = x0 + i * step, z = z0 + j * step; let y = lat[(j + 1) * NL + i + 1]; for (let q = 0; q < 8; q++) { const a = q * 0.7853982, m = g(x + Math.cos(a) * 5, z + Math.sin(a) * 5); if (m < y) y = m; } lowY[j * n + i] = y; } if (sliceOver()) yield; } }
+      if (lowerGround) {
+        lowY = new Float64Array(nb);
+        for (let j = 0; j < n; j++) {
+          for (let i = 0; i < n; i++) lowY[j * n + i] = lowerGround(x0 + i * step, z0 + j * step, lat[(j + 1) * NL + i + 1]);
+          if (sliceOver()) yield;
+        }
+      }
       const fld = yield* fieldsPayload(t, nbData);
       let res = null;
       const latSent = TERRCHECK ? lat.slice() : lat;
-      yield workPool.run('terrain', { n, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings.js)
-      if (res) { pos.set(res.pos); nor.set(res.nor); col.set(res.col); uv.set(res.uv); pav.set(res.pav); yar.set(res.yar); rda.set(res.rda); }
+      const transfer = [];
+      if (!TERRCHECK) {
+        transfer.push(lat.buffer);
+        if (lowY) transfer.push(lowY.buffer);
+        // The clipped rings belong to this task. Tile caches and colour tables remain on the main thread.
+        for (const f of fld.rings) if (f) transfer.push(f.b.xy.buffer, f.s.xy.buffer);
+        for (const f of fld.roads) if (f) transfer.push(f.xy.buffer);
+      }
+      const priority = t.d < CFG.guard ? 0 : t.vis ? 5 : 10;
+      yield workPool.run('terrain', { ...vertexInput(), capacity: TERRCHECK ? nb : total, lat: latSent, lowY, fld }, transfer, null, priority).then(r => { res = r; }, () => {});
       if (!res && !lat.length) { lat = new Float64Array(NL * NL); yield* fillLat(); }   // the task failed with the lattice already handed over to it (its buffer went with the message and is empty here): made again for the loop below, which read heights that were not numbers
       pooledRes = res; pooled = !!res;
-      if (res) { pvf = t.pvf = res.pvf; rdf = res.rdf; }
+      if (res) t.pvf = res.pvf;
     }
+    // The worker attributes already have room for the skirt and are owned by this tile.
+    let attributes = pooledRes;
     if (!pooled || TERRCHECK) {
-      const ds = held || (TERRCHECK && pooledRes ? nbData : undefined), pv = yield* paveFieldIter(t, ds), rd = yield* roadFieldIter(t, ds);
+      const ds = held || (TERRCHECK && pooledRes ? nbData : undefined);
+      const pvf = yield* paveField(T, t.i, t.j, paint => paintPaving(t, ds, paint), sliceOver);
+      const rdf = yield* roadField(T, t.i, t.j, paint => paintRoads(t, ds, paint), sliceOver);
       if (TERRCHECK && pooledRes) {   // ?terrcheck: the pool's fields against these
         const eq = (A, B, ks) => A === null ? B === null : B !== null && ks.every(k => u32eq(A[k], B[k]) && A.x0 === B.x0 && A.z0 === B.z0 && A.n === B.n);
         const chk = window.__terrCheck || (window.__terrCheck = { tiles: 0, vertices: 0, bad: [] });
-        if (!eq(pv, pooledRes.pvf, ['dist', 'dens', 'dr']) || !eq(rd, pooledRes.rdf, ['dist'])) chk.bad.push(t.id + ' stride ' + stride + ': the paving or road field differs');
+        if (!eq(pvf, pooledRes.pvf, ['dist', 'dens', 'dr']) || !eq(rdf, pooledRes.rdf, ['dist'])) chk.bad.push(t.id + ' stride ' + stride + ': the paving or road field differs');
         (chk.fields || (chk.fields = { tiles: 0 })).tiles++;
       }
-      pvf = t.pvf = pv; rdf = rd;
+      t.pvf = pvf;
+      attributes = yield* terrainVertices({ ...vertexInput(), lat, pvf, rdf }, sliceOver, g, lowerGround, pavezFlat);
     }
-    for (let j = 0; j < (pooled && !TERRCHECK ? 0 : n); j++) {
-      for (let i = 0; i < n; i++) {
-        const x = x0 + i * step, z = z0 + j * step, k = (j * n + i) * 3, lk = (j + 1) * NL + i + 1;
-        let y = lat ? lat[lk] : g(x, z);
-        if (lowEnv) for (let q = 0; q < 8; q++) { const a = q * 0.7853982, m = g(x + Math.cos(a) * 5, z + Math.sin(a) * 5); if (m < y) y = m; }
-        const e = step;
-        const dx = ((lat ? lat[lk + 1] : g(x + e, z)) - (lat ? lat[lk - 1] : g(x - e, z))) / (2 * e), dz = ((lat ? lat[lk + NL] : g(x, z + e)) - (lat ? lat[lk - NL] : g(x, z - e))) / (2 * e), l = Math.hypot(dx, 1, dz);
-        pos[k] = x; pos[k + 1] = y - 0.2; pos[k + 2] = z; nor[k] = -dx / l; nor[k + 1] = 1 / l; nor[k + 2] = -dz / l;
-        const noise = (Math.sin(x * 0.013 + z * 0.009) + Math.sin(x * 0.0037 - z * 0.013)) * 0.25 + 0.5;
-        const n2 = (Math.sin(x * 0.061 + z * 0.043) + Math.sin(x * 0.027 - z * 0.071 + 1.7)) * 0.25 + 0.5, slope = Math.hypot(dx, dz);
-        const road = rdf ? 1 - smooth(8, 26, roadAt(rdf, x, z)) : 0;
-        rda[j * n + i] = road;
-        terrainColor(_c, y, slope, noise, n2, road);
-        if (urban > 0) _c.lerp(x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1 ? C.garden : C.urban, urban); // the villa quarters of Mondello read green from afar (src/gardens.js)
-        let covered = false, coverK = '';
-        if (tint) for (const a of tint) {
-          if (x < a.x0 || x > a.x1 || z < a.z0 || z > a.z1 || !inPoly(a.pts, x, z)) continue;
-          covered = true;
-          _c.lerp(a.col, a.s); // woods, scrub and lawns give way to bare limestone where the ground is steep (but not on a road bench: that is earth, see cutBank)
-          if (a.cover !== 'sand' && slope > 0.45) { _r.copy(C.rockLo).lerp(C.rock, noise); _c.lerp(_r, smooth(0.45, 0.9, slope) * 0.8 * (1 - 0.9 * road)); if (road > 0) cutBank(_c, road, smooth(0.14, 0.4, slope), noise); }
-          coverK = a.cover;
-          break;
-        }
-        let zoned = false;
-        for (const pz of PAVEZ) if (x > pz.x0 - step && x < pz.x1 + step && z > pz.z0 - step && z < pz.z1 + step && inPoly(pz.pts, x, z)) { zoned = true; break; }
-        if (zoned) { pav[j * n + i] = 1; _c.lerp(C.pave, 0.9); }
-        else if (pvf && !covered && y > 1.6 && !(x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1)) {   // built-up ground with no paving polygon and no land cover over it
-          const dw = paveAt(pvf, pvf.dist, x, z), dp = paveAt(pvf, pvf.dr, x, z);
-          const w = (1 - smooth(28, 70, dw)) * smooth(0.06, 0.16, paveAt(pvf, pvf.dens, x, z)) * (1 - smooth(0.16, 0.34, slope)), h = histW(x, z);
-          // the first 3 m of ground beside the edge of a pavement or square polygon with a wall near (the apron of a row of shops or garages) is part of that pavement wherever it is; open ground further out is not
-          const sl = Math.max(h, (1 - smooth(2.5, 4.5, dp)) * (1 - smooth(5, 8, dw)));
-          if (w * sl > 0.004) { pav[j * n + i] = w * sl; _c.lerp(C.pave, w * sl * 0.9); }   // old town, or a strip: stone slabs
-          if (w * (1 - sl) > 0.004) { yar[j * n + i] = w * (1 - sl); _c.lerp(C.yard, Math.min(1, w * (1 - sl) * 1.15)); }   // elsewhere: a yard (see histW)
-        }
-        if (gtT) { const m = gtT(x, z); _c.r *= m.r; _c.g *= m.g; _c.b *= m.b; }
-        if (y > 1.6 && coverK !== 'sand' && coverK !== 'pitch' && pav[j * n + i] < 0.3) {
-          if (rdf) _c.lerp(C.shoulder, (1 - smooth(4.5, 10, roadAt(rdf, x, z))) * (1 - smooth(0.1, 0.35, slope)) * 0.55);   // worn hard shoulder beside the asphalt, on flat ground only
-          outskirtsGrade(_c, (1 - histW(x, z)) * (x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1 ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)));   // half as much in the built-up tiles (their yards and open lots were the same pale tan), none in the villa quarters of Mondello
-        }
-        col[k] = _c.r; col[k + 1] = _c.g; col[k + 2] = _c.b;
-        const q = (j * n + i) * 2; uv[q] = x * UVS; uv[q + 1] = z * UVS;
-        if (sliceOver()) yield;
-      }
-    }
+    const { pos, nor, col, uv, pav, yar, rda } = attributes;
     if (TERRCHECK && pooledRes) {   // the pool's arrays against the loop's
       const chk = window.__terrCheck || (window.__terrCheck = { tiles: 0, vertices: 0, bad: [], poolBad: [] }), bad = [];
       for (const [name, a, b, len] of [['pos', pos, pooledRes.pos, nb * 3], ['nor', nor, pooledRes.nor, nb * 3], ['col', col, pooledRes.col, nb * 3], ['uv', uv, pooledRes.uv, nb * 2], ['pav', pav, pooledRes.pav, nb], ['yar', yar, pooledRes.yar, nb], ['rda', rda, pooledRes.rda, nb]]) {
@@ -820,6 +820,17 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     wu[v * 2 + lo * 2] = uu; wu[v * 2 + lo * 2 + 1] = vv; wu[v * 2 + hi * 2] = uu;
   }
 
+  // The visual and collision passes must select the same authored roof solids.
+  // Reuse the caller's array to avoid allocating a new list for each building.
+  function buildingSolids(b, d, solids) {
+    solids.length = 0;
+    let sh = d.near ? 0 : -b.g;
+    if (b.e) { let lo = Infinity; for (let i = 0; i < b.p.length; i += 2) lo = Math.min(lo, groundY(b.p[i], b.p[i + 1])); sh = lo - b.g; }
+    if (b.r === undefined) solids.push([b.p, null]);
+    else if (!b.split) solids.push([b.p, b.r + sh]);
+    else for (const [poly, rr] of b.parts || []) solids.push([poly, rr + sh]);
+  }
+
   // ---------- low-detail buildings: plain extrusions ----------
   function* lowBuildings(t) {
     const d = t.data, skip = ctx.skip;
@@ -831,12 +842,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (const b of d.buildings) {
       if (skip.has(b.id)) continue;
       if (sliceOver()) yield;
-      solids.length = 0;
-      let sh = d.near ? 0 : -b.g; // survey heights (e): eave above the lowest ground under the building, see buildings.js
-      if (b.e) { let lo = Infinity; for (let i = 0; i < b.p.length; i += 2) lo = Math.min(lo, groundY(b.p[i], b.p[i + 1])); sh = lo - b.g; }
-      if (b.r === undefined) solids.push([b.p, null]);
-      else if (!b.split) solids.push([b.p, b.r + sh]);
-      else for (const [poly, rr] of b.parts || []) solids.push([poly, rr + sh]);
+      buildingSolids(b, d, solids);
       for (const [flat, roofAbs] of solids) {
         const pts = pairs(flat); if (pts.length < 3) continue;
         let area = signedArea(pts); if (Math.abs(area) < 12) continue;
@@ -889,13 +895,18 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     yield;
     if (rv) {
-      const geo = new THREE.BufferGeometry(), nor = new Float32Array(rv * 3), idx = rv < 65536 ? new Uint16Array(rv) : new Uint32Array(rv);
-      for (let i = 0; i < rv; i++) { nor[i * 3 + 1] = 1; idx[i] = i; }
+      const geo = new THREE.BufferGeometry(), color = new THREE.BufferAttribute(rc.slice(0, rv * 3), 3);
       geo.setAttribute('position', new THREE.BufferAttribute(rp.slice(0, rv * 3), 3));
-      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(rc.slice(0, rv * 3), 3));
-      geo.setIndex(new THREE.BufferAttribute(idx, 1));
-      weld(geo);   // the roofs: walls share nothing
+      geo.setAttribute('color', color);
+      // Roof normals are constant. They neither affect vertex identity nor need a pre-weld buffer.
+      weld(geo);
+      const vertices = geo.attributes.position.count, normals = new Float32Array(vertices * 3);
+      for (let i = 0; i < vertices; i++) normals[i * 3 + 1] = 1;
+      const roofColor = geo.attributes.color;
+      geo.deleteAttribute('color');
+      geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+      geo.setAttribute('color', roofColor);
+      if (!geo.index) geo.setIndex(Array.from({ length: rv }, (_, i) => i));
       mk(geo, getLowMats().roof, 'low_roofs');
     }
     g.userData.tris = (nwi + rv) / 3;
@@ -907,9 +918,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // The height is the one lowBuildings extrudes to; a wall segment carries it as seg.top, so a flying car clears a wall only above its roof.
   const RC = 24, rk = (ix, iz) => ix * 100003 + iz;
   function roofTops(b, d) {   // [[flat ring, top]] of one building: its roof elevation per solid
-    let sh = d.near ? 0 : -b.g;
-    if (b.e) { let lo = Infinity; for (let i = 0; i < b.p.length; i += 2) lo = Math.min(lo, groundY(b.p[i], b.p[i + 1])); sh = lo - b.g; }
-    const solids = b.r === undefined ? [[b.p, null]] : !b.split ? [[b.p, b.r + sh]] : (b.parts || []).map(([poly, rr]) => [poly, rr + sh]), out = [];
+    const solids = [], out = [];
+    buildingSolids(b, d, solids);
     for (const [flat, roofAbs] of solids) {
       let gmax = -1e9; for (let i = 0; i < flat.length; i += 2) gmax = Math.max(gmax, groundY(flat[i], flat[i + 1]));
       out.push([flat, Math.max(roofAbs === null ? gmax + b.h : roofAbs, gmax + 2.5)]);
@@ -919,38 +929,57 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function* registerPhysics(t) {
     const d = t.data;
     const roofs = t.roofs = new Map(), tops = new Map();   // roofs: cell -> records; tops: building id -> highest roof
-    const addRing = (flat, top) => {
+    const addRing = (flat, top, isHole = false, buildingId = null) => {
+      if (!flat || flat.length < 6) return;
+      const sa = signedAreaFlat2D(flat);
+      if (Math.abs(sa) < 1e-4) return;
+      const sign = (sa >= 0 ? 1 : -1) * (isHole ? -1 : 1);
       const p = pairs(flat);
-      for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], seg = [a[0], a[1], b[0], b[1]]; seg.top = top; wallGrid.addSeg(t.k, seg, a[0], a[1], b[0], b[1]); }
+      for (let i = 0; i < p.length; i++) {
+        const a = p[i], b = p[(i + 1) % p.length];
+        const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+        if (len < 0.01) continue;
+        const seg = [a[0], a[1], b[0], b[1]];
+        seg.top = top;
+        seg.nx = (dz / len) * sign;
+        seg.nz = (-dx / len) * sign;
+        seg.bld = buildingId;
+        wallGrid.addSeg(t.k, seg, a[0], a[1], b[0], b[1]);
+      }
     };
     // city landmarks may swap a footprint's walls for their own (the stadium's gate, the Politeama railing)
     const lms = cityIn(t).concat(CENTRO_LANDMARKS.filter(l => Math.floor(l.x / T) === t.i && Math.floor(l.z / T) === t.j)), drop = new Set(lms.flatMap(l => l.dropWalls || []));   // (the centro landmarks only bring walls: their models are built by lmJob)
     for (const b of d.buildings) {
+      const solidWall = !drop.has(b.id) && !b.yb;
       const rt = b.yb ? [] : roofTops(b, d);
       let top = -1e9; for (const [flat, h] of rt) {
         top = Math.max(top, h);
         let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < flat.length; i += 2) { x0 = Math.min(x0, flat[i]); x1 = Math.max(x1, flat[i]); z0 = Math.min(z0, flat[i + 1]); z1 = Math.max(z1, flat[i + 1]); }
-        const rec = { x0, z0, x1, z1, flat, holes: b.holes, h: h - 0.9 };   // 0.9: the parapet; a flat roof is walked on under it
+        const rec = { x0, z0, x1, z1, flat, holes: b.holes, h: h - 0.9, top: h, solid: solidWall, id: b.id };   // 0.9: the parapet; a flat roof is walked on under it
         for (let ix = Math.floor(x0 / RC); ix <= Math.floor(x1 / RC); ix++) for (let iz = Math.floor(z0 / RC); iz <= Math.floor(z1 / RC); iz++) { const k = rk(ix, iz); let a = roofs.get(k); if (!a) roofs.set(k, a = []); a.push(rec); }
       }
       tops.set(b.id, top);
-      if (drop.has(b.id) || b.yb) { if (sliceOver()) yield; continue; }
-      addRing(b.p, top); if (b.holes) b.holes.forEach(h => addRing(h, top)); if (sliceOver()) yield;
+      if (!solidWall) { if (sliceOver()) yield; continue; }
+      addRing(b.p, top, false, b.id);
+      if (b.holes) b.holes.forEach(h => addRing(h, top, true, b.id));
+      if (sliceOver()) yield;
     }
     for (const l of lms) { let top = -1e9; for (const id of l.dropWalls || []) top = Math.max(top, tops.get(id) ?? -1e9); for (const w of l.walls || []) { w.top = top > -1e9 ? top : groundY(w[0], w[1]) + 25; wallGrid.addSeg(t.k, w, w[0], w[1], w[2], w[3]); } }
     for (const r of d.roads) {
-      const p = pairs(r.p);
-      for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i], b = p[i + 1];
-        if (r.n) nameGrid.addSeg(t.k, [a[0], a[1], b[0], b[1], r.n, r.w], a[0], a[1], b[0], b[1]);
-        if (DRIVABLE.has(r.k) || r.k === 'track') { const v = [a[0], a[1], Math.atan2(b[0] - a[0], b[1] - a[1])]; v.t = t.k; roadVerts.push(v); }
+      const p = r.p, spawnable = DRIVABLE.has(r.k) || r.k === 'track';
+      for (let i = 2; i < p.length; i += 2) {
+        const ax = p[i - 2], az = p[i - 1], bx = p[i], bz = p[i + 1];
+        if (r.n) nameGrid.addSeg(t.k, [ax, az, bx, bz, r.n, r.w], ax, az, bx, bz);
+        if (spawnable) { const v = [ax, az, Math.atan2(bx - ax, bz - az)]; v.t = t.k; roadVerts.push(v); }
       }
       if (sliceOver()) yield;
     }
     t.phys = true;
   }
   function unregisterPhysics(t) {
-    if (!t.phys) return;
+    t.driveReady = false;
+    const hasPendingSegs = wallGrid.byTile.has(t.k) || nameGrid.byTile.has(t.k);
+    if (!t.phys && t.roofs == null && !hasPendingSegs) return;
     t.roofs = null;
     wallGrid.removeTile(t.k); nameGrid.removeTile(t.k);
     let w = 0; for (let r = 0; r < roadVerts.length; r++) if (roadVerts[r].t !== t.k) roadVerts[w++] = roadVerts[r];
@@ -962,23 +991,37 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // 0.5 m cells, bit-packed, drawn band by band into one canvas: raised+green in the red channel, asphalt+paving+raised in green.
   // Anything not hard (park ground, dirt, hillside) is off-road for drivePlayer().
   const RK = 2, RW = T * RK, BAND = 50;
+  const maskLayers = [
+    ['asphalt', '#0f0'], ['paving', '#0f0'], ['raised', '#ff0'], ['median', '#ff0'],
+    ['green', '#f00'], ['verge', '#0f0'], ['sand', '#00f'],
+  ];
   let rcv = null, rg = null;
   function* buildRaised(t) {
-    const st = t.data.streets, ext = poly => { let lo = 1e9, hi = -1e9; const r0 = poly[0]; for (let i = 1; i < r0.length; i += 2) { lo = Math.min(lo, r0[i]); hi = Math.max(hi, r0[i]); } return [lo, hi]; };
-    const x0 = t.i * T, z0 = t.j * T, info = [];
-    for (const [layers, col] of [[['raised', 'median', 'green'], '#f00'], [['asphalt', 'paving', 'raised', 'median', 'verge'], '#0f0'], [['sand'], '#00f']])
-      for (const l of layers) for (const poly of st[l] || []) { const [lo, hi] = ext(poly); info.push({ poly, col, lo: (lo - z0) * RK, hi: (hi - z0) * RK }); }
-    if (!info.length) { t.raised = null; t.hard = null; t.sandb = null; buildGravel(t); return; }
+    const st = t.data.streets;
+    const x0 = t.i * T, z0 = t.j * T, bands = Array.from({ length: RW / BAND }, () => []);
+    let any = false;
+    for (const [layer, col] of maskLayers) for (const poly of st[layer] || []) {
+      any = true;
+      const outer = poly[0];
+      let lo = 1e9, hi = -1e9;
+      for (let i = 1; i < outer.length; i += 2) {
+        lo = Math.min(lo, outer[i]); hi = Math.max(hi, outer[i]);
+      }
+      const first = Math.max(0, Math.ceil((lo - z0) * RK / BAND) - 1);
+      const last = Math.min(bands.length - 1, Math.floor((hi - z0) * RK / BAND));
+      const entry = { poly, col };
+      for (let band = first; band <= last; band++) bands[band].push(entry);
+    }
+    if (!any) { t.raised = t.hard = t.sandb = null; buildGravel(t); return; }
     if (!rcv) { rcv = document.createElement('canvas'); rcv.width = RW; rcv.height = BAND; rg = rcv.getContext('2d', { willReadFrequently: true }); }
     const bitsR = new Uint8Array(RW * RW / 8), bitsH = new Uint8Array(RW * RW / 8);
     let bitsS = null;   // e6: beach sand, the third channel (null while the tile has none)
     if ((st.sand || []).length) bitsS = new Uint8Array(RW * RW / 8);
-    for (let band = 0; band < RW / BAND; band++) {
+    for (let band = 0; band < bands.length; band++) {
       const y0 = band * BAND;
       rg.setTransform(1, 0, 0, 1, 0, 0); rg.globalCompositeOperation = 'source-over'; rg.fillStyle = '#000'; rg.fillRect(0, 0, RW, BAND);
       rg.globalCompositeOperation = 'lighter';
-      for (const { poly, col, lo, hi } of info) {
-        if (hi < y0 || lo > y0 + BAND) continue;
+      for (const { poly, col } of bands[band]) {
         rg.fillStyle = col; rg.beginPath();
         for (const ring of poly) for (let i = 0; i < ring.length; i += 2) rg[i ? 'lineTo' : 'moveTo']((ring[i] - x0) * RK, (ring[i + 1] - z0) * RK - y0);
         rg.fill('evenodd');
@@ -1046,8 +1089,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const g = t.gsegs; if (!g) return false;
     for (let i = 0; i < g.length; i++) {
       const s = g[i]; if (x < s[5] || x > s[7] || z < s[6] || z > s[8]) continue;
-      const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz, u = l2 > 0 ? Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / l2)) : 0;
-      if (Math.hypot(x - s[0] - dx * u, z - s[1] - dz * u) < s[4]) return true;
+      if (distanceToSegment(x, z, s[0], s[1], s[2], s[3]) < s[4]) return true;
     }
     return false;
   }
@@ -1088,20 +1130,25 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // The target height depends only on position, so it is continuous across tile borders.
   const SHAPE_ROADS = new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link', 'unclassified', 'residential', 'living_street', 'service', 'track']);
   const SHAPE_EASE = 11, SHAPE_S = 2;
+  const blurOffsets = [20, 45].flatMap(radius => Array.from({ length: 8 }, (_, k) => {
+    const angle = k * Math.PI / 4;
+    return [Math.cos(angle) * radius, Math.sin(angle) * radius];
+  }));
   function* computeShape(t) {
     if (t.shaped) return;
     t.shaped = true;
+    if (t.nearS) return;   // near grids already carry the bench baked by tools/tiles.py
     const roads = t.data.roads.filter(r => SHAPE_ROADS.has(r.k) && !r.tn && !r.br);
     if (!roads.length) return;
     // unshaped ground at any position, from whichever tile owns it (a tile's own grid clamps at its edge, which would put a step in the bench at tile borders)
     const base = (x, z) => { const o = tiles.get(nk(Math.floor(x / T), Math.floor(z / T))); return o && o.nearS ? o.nearS(x, z) : farM(x, z); };
     let lo = 1e9, hi = -1e9;
     for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) { const y = base(t.i * T + i * T / 8, t.j * T + j * T / 8); lo = Math.min(lo, y); hi = Math.max(hi, y); }
-    if (t.nearS || hi - lo < 12) return; // near grids carry the bench baked by tools/tiles.py; only tiles without one are shaped here
+    if (hi - lo < 12) return;
     const blur = (x, z) => {
-      let sum = base(x, z), n = 1;
-      for (const r of [20, 45]) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; sum += base(x + Math.cos(a) * r, z + Math.sin(a) * r); n++; }
-      return sum / n;
+      let sum = base(x, z);
+      for (const [dx, dz] of blurOffsets) sum += base(x + dx, z + dz);
+      return sum / (blurOffsets.length + 1);
     };
     let bx0 = 1e9, bz0 = 1e9, bx1 = -1e9, bz1 = -1e9;
     const R = r => Math.max(r.w, 3) / 2 + 1.5 + SHAPE_EASE;
@@ -1152,9 +1199,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const out = [[], []].map(() => ({ P: [], N: [], Cc: [], UV: [], I: [] })), MS = [GROUND_TEX.verge.metres, GROUND_TEX.asphalt.metres];   // 0 earth, 1 the paved mouths
     const hard = (x, z, tx, tz) => maskAt(x, z, 'hard') === true || maskAt(x + tz * 2.5, z - tx * 2.5, 'hard') === true || maskAt(x - tz * 2.5, z + tx * 2.5, 'hard') === true;
     for (const r of roads) {
-      const q = pairs(r.p), hw = Math.max(r.w || 3.5, 2.2) * 0.34;
-      const p = [q[0]];   // resampled every MOUTH_STEP m, keeping the corners
-      for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / MOUTH_STEP)); for (let k = 1; k <= n; k++) p.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
+      const p = resamplePolyline(r.p, MOUTH_STEP), hw = Math.max(r.w || 3.5, 2.2) * 0.34;
       const tan = [], hd = [], arc = [0];
       for (let i = 0; i < p.length; i++) {
         const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)];
@@ -1205,23 +1250,22 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
 
   // ---------- trees: cheap instanced pines in forest areas, a few in parks (full-detail tiles only) ----------
-  // n4: the woods are Aleppo pines (light olive, irregular) with stone pines (dark umbrellas) among them, mostly in the Favorita and at Mondello (src/treegeo.js); one instanced mesh each
+  // n4: Aleppo and stone pines in the Favorita and at Mondello, one instanced mesh per species.
   const STONE_SHARE = { favorita: 0.22, mondello: 0.4, valdesi: 0.4, lido: 0.4, sferra: 0.25 }, HOLM_SHARE = { favorita: 0.45 };   // the Favorita is mostly holm oak and the other dark broadleaves, with stone and Aleppo pines among them (src/species.js MIX.favorita)
-  const treeMat = treeDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }));   // (the leaf sprays of src/treegeo.js are open sheets)
+  const treeMat = treeDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }));   // The leaf sprays are open sheets.
   const hash2 = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
   function* buildTrees(t) {
     const d = t.data, areas = (d.areas || []).filter(a => a.k === 'forest' || a.k === 'green').map(a => {
-      const pts = pairs(a.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-      for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-      return { pts, x0, z0, x1, z1, p: a.k === 'forest' ? 0.72 : Math.min(x1 - x0, z1 - z0) > 400 ? 0.36 : 0 }; // only a really big park (the Favorita) is a wood; the town parks (Foro Italico, the villas) get their trees from src/props.js, by species (n4)
+      const bounds = boundedRing(a.p);
+      // The woods have their own trees. The town parks use the props species selection.
+      bounds.p = a.k === 'forest' ? 0.72 : Math.min(bounds.x1 - bounds.x0, bounds.z1 - bounds.z0) > 400 ? 0.36 : 0;
+      return bounds;
     });
     if (!areas.length) return null;
     // building footprints (bbox grid), so no tree grows through a house
     const BC = 30, bg = new Map();
     for (const b of d.buildings) {
-      const pts = pairs(b.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-      for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-      const e = { pts, x0, z0, x1, z1 };
+      const e = boundedRing(b.p), { x0, z0, x1, z1 } = e;
       for (let cx = Math.floor(x0 / BC); cx <= Math.floor(x1 / BC); cx++) for (let cz = Math.floor(z0 / BC); cz <= Math.floor(z1 / BC); cz++) { const k = cx * 100003 + cz; let l = bg.get(k); if (!l) bg.set(k, l = []); l.push(e); }
       if (sliceOver()) yield;
     }
@@ -1232,13 +1276,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const wooded = (x, z) => { for (const a of areas) if (a.p > 0 && x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inPoly(a.pts, x, z)) return true; return false; };
     for (const r of d.roads || []) {
       if (r.k !== 'tertiary' && r.k !== 'secondary' && r.k !== 'primary' && r.k !== 'unclassified' && r.k !== 'residential' && r.k !== 'service') continue;
-      const rp = pairs(r.p), half = (r.w || 6) / 2;
-      for (let i = 0; i < rp.length - 1; i++) {
-        const a = rp[i], b = rp[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 1) continue;
+      const p = r.p, half = (r.w || 6) / 2;
+      for (let i = 2; i < p.length; i += 2) {
+        const ax = p[i - 2], az = p[i - 1], dx = p[i] - ax, dz = p[i + 1] - az;
+        const L = Math.hypot(dx, dz); if (L < 1) continue;
         const nx = -dz / L, nz = dx / L;
-        for (let qd = hash2(a[0], a[1]) * 7; qd < L; qd += 6.8 + hash2(a[0] + qd, a[1]) * 2.6) {
+        for (let qd = hash2(ax, az) * 7; qd < L; qd += 6.8 + hash2(ax + qd, az) * 2.6) {
           for (const sd of [-1, 1]) {
-            const off = half + 2.2 + hash2(qd * 1.7 + sd, a[1] * 0.3) * 2.6, x = a[0] + dx * qd / L + nx * sd * off, z = a[1] + dz * qd / L + nz * sd * off;
+            const off = half + 2.2 + hash2(qd * 1.7 + sd, az * 0.3) * 2.6, x = ax + dx * qd / L + nx * sd * off, z = az + dz * qd / L + nz * sd * off;
             if (x < t.i * T || x >= (t.i + 1) * T || z < t.j * T || z >= (t.j + 1) * T || !wooded(x, z)) continue;
             if (maskAt(x, z, 'hard') === true || inBld(x, z) || treeCleared(x, z) || nTrees() >= MAX) continue;
             const u = hash2(x * 0.7 + 3.3, z * 1.3 - 8.1), kind = HOLM_SHARE[zoneAt(x, z, '', 1e9)] && u < 0.62 ? (hash2(x * 1.9 + 5.1, z * 0.6 - 2.7) < 0.5 ? 'holm' : 'holm_b') : u < (STONE_SHARE[zoneAt(x, z, '', 1e9)] ?? 0.08) + 0.3 ? 'stone' : 'aleppo', s = (kind.startsWith('holm') ? 1.5 : 1.15) + hash2(x + 1.9, z + 4.2) * 0.45;
@@ -1271,6 +1316,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (const [name, ms, cs, road] of [['aleppo_lo', mats, cols], ['stone_lo', smats, scols], ['holm_lo', hmats, hcols], ['aleppo', ...rows.aleppo, 1], ['stone', ...rows.stone, 1], ['holm', ...rows.holm, 1], ['holm_b', ...rows.holm_b, 1]]) {   // the woods in the cheaper shapes, the trees along the roads in the full ones
       if (!ms.length) continue;
       const geo = makeTreeGeo(name), mesh = new THREE.InstancedMesh(geo, treeMat, ms.length); if (road) mesh.castShadow = mesh.receiveShadow = true;   // the trees along the roads shade them (the woods behind do not cast: that is a lot of triangles for a shadow nobody sees)
+      mesh.userData.sharedGeometry = true;
       for (let i = 0; i < ms.length; i++) { mesh.setMatrixAt(i, ms[i]); mesh.setColorAt(i, cs[i]); if (sliceOver()) yield; }
       mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; mesh.name = (road ? 'roadtrees_' : 'trees_') + name;
       if (mesh.computeBoundingSphere) mesh.computeBoundingSphere(); else mesh.frustumCulled = false;
@@ -1287,20 +1333,79 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     pending.push(t);
     return t.fetchP;
   }
-  function pump() {
-    for (let i = pending.length - 1; i >= 0; i--) if (pending[i].want === 0) { const t = pending[i]; pending.splice(i, 1); t.fetchP = null; t.fetchRes(); }
-    while (inflight < CFG.conc && pending.length) {
-      let bi = 0; for (let i = 1; i < pending.length; i++) if (pending[i].pd < pending[bi].pd) bi = i;
+  function pump(destination) {
+    if (unloading) return;
+    if (!destination) {
+      if (scenerySuspended()) return;
+      for (let i = pending.length - 1; i >= 0; i--) {
+        if (pending[i].want === 0 && pending[i].k !== prefetchKey) {
+          const t = pending[i]; pending.splice(i, 1); t.fetchP = null;
+          const res = t.fetchRes; t.fetchRes = null; res?.();
+        }
+      }
+    }
+    const maxConc = world.hurry ? Math.max(CFG.conc, 6) : CFG.conc;
+    while (inflight < maxConc && pending.length) {
+      let bi = 0;
+      if (destination) {
+        bi = pending.indexOf(destination);
+        if (bi < 0) return;
+      } else {
+        for (let i = 1; i < pending.length; i++) if (pending[i].pd < pending[bi].pd) bi = i;
+      }
       const t = pending.splice(bi, 1)[0]; inflight++;
+      const ctrl = new AbortController();
+      t.fetchCtrl = ctrl;
+      // Claim any tile already prefetched by the startup shell before issuing a network fetch.
+      const preKey = 'world:tile:' + t.id;
+      const preloaded = sharedResources.take(preKey) ?? sharedResources.peekInflight(preKey);
+      const tilePromise = preloaded
+        ? Promise.resolve(preloaded).then(d => { sharedResources.delete(preKey); return d; })
+        : fetch(url('tiles/' + t.id + '.json'), { signal: ctrl.signal }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); stat.bytes += +r.headers.get('content-length') || 0; return r.json(); });
       // (the production build serves the .bin twin through a fetch shim, tools/build/runtime/loader.js: always go through r.json())
-      fetch(url('tiles/' + t.id + '.json')).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); stat.bytes += +r.headers.get('content-length') || 0; return r.json(); }).then(d => {
+      tilePromise.then(d => {
+        if (unloading || ctrl.signal.aborted || t.dead) return;
+        // Verified paved parking joins the existing street geometry and surface masks.
+        if (d.signage?.asphalt?.length && d.streets) {
+          d.streets.asphalt = (d.streets.asphalt || []).concat(d.signage.asphalt);
+        }
         t.data = d; stat.fetched++;
         dropTwins(d);   // before anything is built from it
         applyDistrictHeights(d); // low and full detail agree on storeys, no height pop on LOD swap
-        prepareTile(t);
-      }).catch(e => { t.failed = true; stat.errors++; console.warn('[world] tile', t.id, e); })
-        .finally(() => { inflight--; t.fetchP = null; t.fetchRes(); pump(); });
+        if (!t.want) stash(t);
+        else prepareTile(t);
+      }).catch(e => {
+        if (unloading || ctrl.signal.aborted || e?.name === 'AbortError') return;
+        if (!destination || t.want) t.failed = true;
+        stat.errors++; console.warn('[world] tile', t.id, e);
+      }).finally(() => {
+        if (t.fetchCtrl === ctrl) t.fetchCtrl = null;
+        if (prefetchKey === t.k) prefetchKey = null;
+        inflight--; t.fetchP = null;
+        const res = t.fetchRes; t.fetchRes = null; res?.();
+        if (!unloading && !scenerySuspended()) pump();
+      });
+      if (destination) return;
     }
+  }
+  function prefetchDestinationTile(x, z) {
+    if (unloading || farCity || !scenerySuspended()) return;
+    if (!M) { queuedPrefetch = { x, z }; return; }
+    queuedPrefetch = null;
+    const i = Math.floor(x / T), j = Math.floor(z / T);
+    if (!M.tiles[i + '_' + j]) return;
+    const k = nk(i, j), existing = tiles.get(k);
+    if (prefetchKey !== null && prefetchKey !== k) cancelPrefetch();
+    if (cache.has(k) || existing?.data || existing?.fetchP || existing?.lod || existing?.failed) {
+      if (existing?.fetchP) prefetchKey = k;
+      return;
+    }
+    if (inflight >= CFG.conc) return;
+    const tile = getTile(i, j);
+    prefetchKey = k;
+    // Let the selected tile use a normal fetch slot while the covered teleport is pending.
+    fetchTile(tile);
+    pump(tile);
   }
   // ---------- ground colours relative to the city's own (tile.gt): two 25 x 25 grids of 20 m cells, two hex digits a cell: lightness, warmth ----------
   const GT_STEP = { t: 0.04, a: 0.015 }, _gt = new THREE.Color();
@@ -1318,53 +1423,64 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   const tintFlat = t => t.tintFlat || (t.tintFlat = t.tint.map(a => ({ x0: a.x0, z0: a.z0, x1: a.x1, z1: a.z1, s: a.s, cover: a.cover, col: { r: a.col.r, g: a.col.g, b: a.col.b }, poly: flatPoly(a.pts) })));
   let pavezFlatOf = null, pavezFlatList = null;
   const pavezFlat = () => pavezFlatOf === PAVEZ ? pavezFlatList : (pavezFlatOf = PAVEZ, pavezFlatList = PAVEZ.map(p => ({ x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, poly: flatPoly(p.pts) })));
-  // The rings of a tile's buildings, its pavement and square polygons and its drivable roads, as flat arrays for the pool's field maker (src/terrain-task.js): made once for a tile's data and kept
-  // (made again if the list of buildings has been replaced since, see dropTwins). The tile and its eight neighbours go in a task.
-  const flatRings = list => {
-    let m = 0; for (const p of list) m += p.length;
-    const xy = new Float64Array(m), off = new Int32Array(list.length + 1), bb = new Float64Array(list.length * 4); let k = 0;   // bb: low x, high x, low z, high z of each
-    list.forEach((p, q) => {
+  // The tile already owns the coordinates. Cache just the path references
+  // and bounds, then copy only the paths intersecting the worker's field.
+  const indexRings = paths => {
+    const bounds = new Float64Array(paths.length * 4);
+    paths.forEach((p, q) => {
       let lx = 1e9, hx = -1e9, lz = 1e9, hz = -1e9;
-      for (let i = 0; i < p.length; i += 2) { const x = p[i], z = p[i + 1]; if (x < lx) lx = x; if (x > hx) hx = x; if (z < lz) lz = z; if (z > hz) hz = z; xy[k++] = x; xy[k++] = z; }
-      off[q + 1] = k; bb[q * 4] = lx; bb[q * 4 + 1] = hx; bb[q * 4 + 2] = lz; bb[q * 4 + 3] = hz;
+      for (let i = 0; i < p.length; i += 2) {
+        const x = p[i], z = p[i + 1];
+        if (x < lx) lx = x; if (x > hx) hx = x;
+        if (z < lz) lz = z; if (z > hz) hz = z;
+      }
+      bounds[q * 4] = lx; bounds[q * 4 + 1] = hx;
+      bounds[q * 4 + 2] = lz; bounds[q * 4 + 3] = hz;
     });
-    return { xy, off, bb };
+    return { paths, bounds };
   };
-  // the rings (or road lines) whose box touches a box: all the field maker looks at (it drops the others at once), so a task carries the strip of each neighbour that matters, not the neighbour
-  const ringsIn = (o, x0, x1, z0, z1) => {
-    const keep = []; let m = 0;
-    for (let r = 0; r + 1 < o.off.length; r++) { const q = r * 4; if (o.bb[q + 1] < x0 || o.bb[q] > x1 || o.bb[q + 3] < z0 || o.bb[q + 2] > z1) continue; keep.push(r); m += o.off[r + 1] - o.off[r]; }
-    const xy = new Float64Array(m), off = new Int32Array(keep.length + 1); let k = 0;
-    keep.forEach((r, q) => { xy.set(o.xy.subarray(o.off[r], o.off[r + 1]), k); k += o.off[r + 1] - o.off[r]; off[q + 1] = k; });
+  const ringsIn = ({ paths, bounds }, x0, x1, z0, z1) => {
+    const selected = [];
+    let length = 0;
+    for (let r = 0; r < paths.length; r++) {
+      const q = r * 4;
+      if (bounds[q + 1] < x0 || bounds[q] > x1 || bounds[q + 3] < z0 || bounds[q + 2] > z1) continue;
+      selected.push(paths[r]);
+      length += paths[r].length;
+    }
+    const coordinateBytes = length * Float64Array.BYTES_PER_ELEMENT;
+    const buffer = new ArrayBuffer(coordinateBytes + (selected.length + 1) * Int32Array.BYTES_PER_ELEMENT);
+    const xy = new Float64Array(buffer, 0, length), off = new Int32Array(buffer, coordinateBytes);
+    let cursor = 0;
+    for (let i = 0; i < selected.length; i++) {
+      const path = selected[i];
+      xy.set(path, cursor);
+      cursor += path.length;
+      off[i + 1] = cursor;
+    }
     return { xy, off };
   };
-  const flatData = new WeakMap();
-  function* flatOf(d) {   // a step between rings: a tile's lists are a few milliseconds of work, nine of them at once were a frame of a quarter of a second on a slow phone
-    let f = flatData.get(d); if (f && f.bref === d.buildings) return f;
+  const ringIndices = new WeakMap();
+  function* ringIndex(d) {   // a step between rings: a tile's lists are a few milliseconds of work, nine of them at once were a frame of a quarter of a second on a slow phone
+    let f = ringIndices.get(d); if (f && f.bref === d.buildings) return f;
     const b = [], st = [], rd = [];
     if (d.buildings) { let q = 0; for (const bd of d.buildings) { if (bd.yb) continue; b.push(bd.p); if (bd.holes) for (const h of bd.holes) b.push(h); if ((++q & 127) === 0 && sliceOver()) yield; } }
-    if (d.streets) for (const l of ['raised', 'paving']) for (const poly of d.streets[l] || []) st.push(poly[0]);
-    if (d.roads) for (const r of d.roads) { if (r.tn || r.br || !DRIVABLE.has(r.k) || r.k === 'service' || !r.p) continue; rd.push(r.p); }
-    f = { bref: d.buildings, b: flatRings(b), s: flatRings(st), r: flatRings(rd) }; flatData.set(d, f); return f;
+    if (d.streets) for (const l of PAVEMENT_LAYERS) for (const poly of d.streets[l] || []) st.push(poly[0]);
+    if (d.roads) for (const r of d.roads) if (hasSurfaceRoad(r)) rd.push(r.p);
+    f = { bref: d.buildings, b: indexRings(b), s: indexRings(st), r: indexRings(rd) }; ringIndices.set(d, f); return f;
   }
-  const neighbourData = t => { const ds = []; for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const o = di === 0 && dj === 0 ? t : tiles.get(nk(t.i + di, t.j + dj)); ds.push((o && o.data) || cache.get(nk(t.i + di, t.j + dj)) || null); } return ds; };
+  const neighbourData = t => Array.from({ length: 9 }, (_, q) => tileData(t, q));
   function* fieldsPayload(t, ds) {
     const rings = [], roads = [], bx0 = t.i * T - PV_M, bz0 = t.j * T - PV_M, bx1 = bx0 + (PV_N - 1) * PV_C, bz1 = bz0 + (PV_N - 1) * PV_C;   // the box of the paving field (the road field's is inside it)
     for (const d of ds) {
-      const f = d ? yield* flatOf(d) : null;
+      const f = d ? yield* ringIndex(d) : null;
       rings.push(f ? { b: ringsIn(f.b, bx0, bx1, bz0, bz1), s: ringsIn(f.s, bx0, bx1, bz0, bz1) } : null); roads.push(f && d.roads ? ringsIn(f.r, bx0, bx1, bz0, bz1) : null);
     }
     return { T, i: t.i, j: t.j, rings, roads };
   }
-  function tintFn(t, grp) { // -> (x, z) -> Color multiplier (shared object), or null
-    const g = t.gt && t.gt[grp]; if (!g) return null;
-    const x0 = t.i * T, z0 = t.j * T, st = GT_STEP[grp];
-    return (x, z) => {
-      const fx = Math.max(0, Math.min(23.999, (x - x0) / 20 - 0.5)), fz = Math.max(0, Math.min(23.999, (z - z0) / 20 - 0.5)), i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, k = (j * 25 + i) * 2;
-      const l = (g[k] * (1 - tx) + g[k + 2] * tx) * (1 - tz) + (g[k + 50] * (1 - tx) + g[k + 52] * tx) * tz, w = (g[k + 1] * (1 - tx) + g[k + 3] * tx) * (1 - tz) + (g[k + 51] * (1 - tx) + g[k + 53] * tx) * tz;
-      const f = Math.exp((l - 8) * 0.045), dw = (w - 8) * st;
-      return _gt.setRGB(Math.min(1.45, f * Math.exp(dw / 2)), f, Math.min(1.45, f * Math.exp(-dw / 2)));
-    };
+  function tintFn(t, grp) {
+    const grid = t.gt?.[grp];
+    return grid ? orthophotoTint(grid, t.i * T, t.j * T, GT_STEP[grp], _gt) : null;
   }
   // Some footprints come twice in the map data (two OSM ways for one building: the same corners and height, often starting from another corner):
   // drawn twice, every wall of the pair fights for the same pixels and flickers. The richer copy (more fields: type, levels) stays.
@@ -1397,9 +1513,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.gt = d.gt ? { t: decodeTint(d.gt.t), a: decodeTint(d.gt.a) } : null;   // relative ground colours from the orthophotos (tools/colours.py)
     t.urban = Math.min(1, (d.buildings.length) / 160) * 0.8;
     t.tint = (d.areas || []).filter(a => COVER[a.k]).sort((a, b) => COVER[a.k][2] - COVER[b.k][2]).map(a => {
-      const pts = pairs(a.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-      for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-      return { pts, x0, z0, x1, z1, col: COVER[a.k][0], s: COVER[a.k][1], cover: a.k };
+      const bounds = boundedRing(a.p), cover = COVER[a.k];
+      bounds.col = cover[0]; bounds.s = cover[1]; bounds.cover = a.k;
+      return bounds;
     });
   }
   function* ensureData(t) {
@@ -1461,6 +1577,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
   function* buildFull(t) {
     t.hasFull = true;
+    if (!t.shaped) { t.stage = 'shape'; yield* computeShape(t); }
     t.stage = 'physics'; yield* registerPhysics(t);
     if (t.want < 2) return;
     t.stage = 'masks'; yield* buildRaised(t); t.masked = true; maskKick();
@@ -1470,28 +1587,59 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.stage = 'terrainFull'; yield* place(t, 'terrain', yield* terrainMesh(t, 1));
     onTileFull(t.k);   // (the tunnels' walls and portals at once: this terrain is cut away under them)
     yield;
+    if (!t.parts.streets) {
+      const gl = new THREE.Group(); t.stage = 'streetsLow';
+      yield* streetsIter(t.data.streets, gl, { layers: ['asphalt', 'paving', 'sand', 'water'], curbs: false, offset: true, drape: 18, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'asphalt' ? asphaltTint(tintFn(t, 'a')) : l === 'paving' ? tintFn(t, 'a') : null });
+      if (t.want < 2) { disposeObj(gl); t.pvf = null; return; }
+      yield* place(t, 'streets', gl);
+    }
     const g = new THREE.Group(); t.stage = 'streetsHi';
     yield* streetsIter(t.data.streets, g, { layers: ['raised', 'median', 'verge', 'green'], curbs: true, offset: true, drape: 9, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'green' ? tintFn(t, 't') : l === 'raised' ? tintFn(t, 'a') : null });
     t.pvf = null;
     if (t.want < 2) { disposeObj(g); return; }
     yield* place(t, 'streetsHi', g);
+    let roadLayout;
     t.stage = 'paint'; {
       const aoi = D.streets && D.streets.aoi, inC = aoi ? (x, z) => x > aoi[0] && x < aoi[2] && z > aoi[1] && z < aoi[3] : null; // the centro's paint is src/roadwear.js
-      const items = (t.data.props || {}).items || [], crossings = items.filter(i => i.k === 'crossing');
+      const items = (t.data.props || {}).items || [];
+      const crossings = items.filter(i => i.k === 'crossing').concat(t.data.signage?.crossings || []);
       // the zebras at the mouths of side streets: decided before the paint, which leaves them clear; src/props.js draws them (its tile seed, seed3 + 4241)
-      t.sideZebras = yield* sideZebrasIter(t.data.roads, { streets: t.data.streets, buildings: t.data.buildings, crossings, raised, seed: 4242 + t.i * 7919 + t.j * 104729 + 4241 });
+      const roads = t.data.roads;
+      t.sideZebras = yield* sideZebrasIter(roads, { streets: t.data.streets, buildings: t.data.buildings, crossings, raised, seed: 4242 + t.i * 7919 + t.j * 104729 + 4241 },
+        junctions => { roadLayout = { roads, junctions }; });
       const mk = yield* roadMarksIter(t.data.roads, crossings, inC, { streets: t.data.streets, signals: items.filter(i => i.k === 'signal'), zebras: t.sideZebras });
       if (t.want < 2) { if (mk) disposeObj(mk); return; }
       if (mk) yield* place(t, 'paint', mk);
     }
     t.stage = 'quays'; { const qg = buildQuayMeshes(t.k); if (qg) yield* place(t, 'quays', qg); }
     t.stage = 'fences'; { const fg = yield* buildFences(cityIn(t).reduce((f, l) => l.clearFences ? l.clearFences(f) : f, t.data.fences), t.k, t.data); if (t.want < 2) { if (fg) disposeObj(fg); dropFences(t.k); return; } if (fg) yield* place(t, 'fences', fg); }   // (a landmark may leave out the fences across its way in: the stadium's gate)
+    if (!t.parts.bldLow) {
+      t.stage = 'bldLow'; const low = yield* lowBuildings(t);
+      if (t.want < 2) { disposeObj(low); return; }
+      yield* place(t, 'bldLow', low);
+      if (t.lod === 0) { t.lod = 1; stat.built++; }
+    }
+    t.driveReady = t.want === 2;
+    // The usual full-detail listeners keep their established ordering. During a
+    // covered first drive the prop job can start from the completed static data.
+    if (earlyDrive && t.driveReady && driveFns.size) {
+      const record = { roadLayout, started: false };
+      earlyDriveTiles.set(t, record);
+      updateEarlyDriveTile(t, record);
+    }
+    // During an early-drive spawn, yield full-detail buildings/trees/landmarks until the
+    // cover lifts so every guard tile reaches driveReady and prop colliders finish first.
+    while (earlyDrive && t.want === 2) {
+      if (!earlyDriveGateP) earlyDriveGateP = new Promise(res => { earlyDriveGateGo = res; });
+      yield earlyDriveGateP;
+    }
+    if (t.want < 2) return;
     t.stage = 'tram'; { const tg = buildTram(t.data.tram, t.k); if (tg) yield* place(t, 'tram', tg); }
     t.stage = 'tracks'; { const tr = yield* buildTracks(t); if (tr) yield* place(t, 'tracks', tr); }
     if (t.want < 2) return;
     t.stage = 'trees'; { const tg = yield* buildTrees(t); if (tg) yield* place(t, 'trees', tg); }
     if (t.want < 2) return;
-    t.stage = 'bldFull'; const bg = new THREE.Group(), lms = cityIn(t);
+    t.stage = 'bldFull'; const bg = t.buildingGroup = new THREE.Group(), lms = cityIn(t);
     const occ = hooks.occ?.begin(t);   // the lean renderer: the building solids of this tile become its occluder grid (src/engine-lean.js)
     const tctx = lms.length || occ ? { ...ctx, skip: new Set([...ctx.skip, ...lms.flatMap(l => l.skipIds || [])]), onSolid: occ?.add } : ctx;
     yield* buildBuildingsIter(tctx, t.data, bg);
@@ -1501,17 +1649,18 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       for (let t0 = performance.now(); t.want >= 2 && performance.now() - t0 < 8000 && lmNeighboursPending(l);) yield new Promise(r => setTimeout(r, 200));
       try { const o = l.build(ctx); if (o) { bg.add(o); if (occ) for (const s of o.userData.solids || []) occ.add(...s); yield; } } catch (e) { console.error('[world] landmark', l.name, e); }   // userData.solids: [flat, holes, roofY] the model stands solid up to, so it hides what is behind it as the generic building did (src/engine-lean.js)
     }
-    if (t.want < 2) { disposeObj(bg); return; }
+    if (t.want < 2) { disposeObj(bg); t.buildingGroup = null; return; }
     yield* place(t, 'bldFull', bg);
+    t.buildingGroup = null;
     setPart(t, 'bldLow', null);
     t.lod = 2;
-    onTileFull(t.k); emit('full', t);
+    onTileFull(t.k); emit('full', t, roadLayout);
     if (occ) hooks.occ.end(t, occ);
   }
   function* downgrade(t) {
     hooks.occ?.drop(t);
     onTileDrop(t.k); emit('drop', t);
-    setPart(t, 'bldFull', null); setPart(t, 'quays', null); disposeQuayMeshes(t.k); setPart(t, 'fences', null); setPart(t, 'tram', null); dropFences(t.k); setPart(t, 'streetsHi', null); setPart(t, 'paint', null); setPart(t, 'tracks', null); setPart(t, 'trees', null);
+    setPart(t, 'bldFull', null); setPart(t, 'quays', null); clearQuayMeshRegistration(t.k); setPart(t, 'fences', null); setPart(t, 'tram', null); dropFences(t.k); setPart(t, 'streetsHi', null); setPart(t, 'paint', null); setPart(t, 'tracks', null); setPart(t, 'trees', null);
     unregisterPhysics(t); t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null; t.hasFull = false; t.masked = false;
     if (t.lod === 2 || !t.parts.bldLow || t.parts.terrain?.userData.cut) {
       if (yield* ensureData(t)) {
@@ -1524,9 +1673,13 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     stash(t);
   }
   function release(t) {
+    hooks.occ?.drop(t);
     for (const l of CENTRO_LANDMARKS) if (t.parts['lm:' + l.name]) lmPending.add(l);   // built again when the tile comes back
     onTileDrop(t.k); unregisterStructs(t.k); unregisterQuays(t.k); dropFences(t.k); emit('drop', t);
     for (const n of Object.keys(t.parts)) setPart(t, n, null);
+    const transient = new Set([t.pendingPart, t.buildingGroup]);
+    t.pendingPart = t.buildingGroup = null;
+    for (const obj of transient) if (obj) disposeObj(obj);
     unregisterPhysics(t); t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null;
     stash(t);
     t.dead = true; t.nearS = null; t.nearStep = 0; t.benched = false; t.lod = 0; t.hasFull = false; t.nb = null; t.masked = false; maskKick();
@@ -1544,17 +1697,50 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (!(yield* ensureData(t))) { if (t.want === 0) continue; return; }
       if (t.want !== want) continue;
       if (want === 2 && !t.nb) { yield* neighbourGround(t); if (t.want !== want) { t.nb = null; continue; } }   // before the low detail too: its street layers stay under the full detail
-      if (t.lod === 0) { yield* buildLow(t); if (t.want !== 2) t.nb = null; continue; }
-      if (want === 2 && t.lod < 2) { yield* buildFull(t); t.nb = null; continue; }
+      if (t.lod === 0 && want === 1) { yield* buildLow(t); if (t.want !== 2) t.nb = null; continue; }
+      if (want === 2 && t.lod < 2) {
+        yield* buildFull(t);
+        if (t.lod !== 2) { t.driveReady = false; dropEarlyDrive(t); }
+        t.nb = null; continue;
+      }
       if (want === 1 && (t.lod === 2 || t.hasFull)) { yield* downgrade(t); continue; }
       return;
     }
   }
 
   // ---------- which tile wants which lod ----------
-  function rectDist(x, z, t) {
-    const x0 = t.i * T, z0 = t.j * T, dx = Math.max(x0 - x, 0, x - (x0 + T)), dz = Math.max(z0 - z, 0, z - (z0 + T));
+  function rectDist(x, z, i, j) {
+    const x0 = i * T, z0 = j * T, dx = Math.max(x0 - x, 0, x - (x0 + T)), dz = Math.max(z0 - z, 0, z - (z0 + T));
     return Math.hypot(dx, dz);
+  }
+  const canDrive = tile => !!tile?.driveReady && tile.want === 2 && !tile.dead && !tile.failed && !tile.lost;
+  const driveTileReady = tile => canDrive(tile) && tile.propCollidersReady;
+  function updateEarlyDriveTile(t, record) {
+    const inGuard = canDrive(t) && rectDist(earlyDrive.x, earlyDrive.z, t.i, t.j) < CFG.guard;
+    if (inGuard && !record.started) {
+      record.started = true;
+      notifyTile(driveFns, 'drive', t, record.roadLayout);
+    } else if (!inGuard && record.started && !t.propCollidersReady) {
+      record.started = false;
+      notifyTile(driveFns, 'drop', t);
+    }
+  }
+  let earlyDriveGateP = null, earlyDriveGateGo = null;
+  const earlyDriveKick = () => { if (earlyDriveGateGo) { const go = earlyDriveGateGo; earlyDriveGateP = earlyDriveGateGo = null; go(); } };
+  function closeEarlyDrive(cancel) {
+    earlyDrive = null; wantedTimer = 99;
+    earlyDriveKick();
+    for (const [t, record] of earlyDriveTiles) if (cancel || !record.started) dropEarlyDrive(t);
+  }
+  function driveReadyAt(x, z, radius = CFG.guard) {
+    if (!M || !driveTileReady(tiles.get(nk(Math.floor(x / T), Math.floor(z / T))))) return false;
+    for (let i = Math.floor((x - radius) / T); i <= Math.floor((x + radius) / T); i++) {
+      for (let j = Math.floor((z - radius) / T); j <= Math.floor((z + radius) / T); j++) {
+        if (!M.tiles[i + '_' + j]) continue;
+        if (rectDist(x, z, i, j) < radius && !driveTileReady(tiles.get(nk(i, j)))) return false;
+      }
+    }
+    return true;
   }
   // Budget allocation. Every tile in range is always covered: the baked far boxes cost a few hundred triangles and never go away, so
   // a tile that gets nothing better is not a hole. Order of grants: (1) tiles within `guard` of the camera get full detail whatever it
@@ -1564,21 +1750,22 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // make them flap. The far boxes outside the list count against the budget too (the ring that is not in the list, within the fog).
   function updateWanted(fx, fz) {
     const R = Math.ceil((CFG.rLow + CFG.hyst) / T) + 1, ci = Math.floor(fx / T), cj = Math.floor(fz / T);
-    const list = [];
+    const list = [], inKeys = new Set();
     for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) {
       if (!M.tiles[i + '_' + j]) continue;
-      const t = getTile(i, j); t.d = rectDist(fx, fz, t); list.push(t);
+      const t = getTile(i, j); t.d = rectDist(fx, fz, i, j); list.push(t); inKeys.add(t.k);
     }
     list.sort((a, b) => a.d - b.d);
-    const inList = new Set(list), inKeys = new Set();
     wantedOnce = true;
-    for (const t of tiles.values()) if (!inList.has(t)) { t.want = 0; t.d = rectDist(fx, fz, t); }
-    // overview (the title flyover): only the tile under the camera gets full detail, so the budget goes to the low detail ring
-    const rFull = world.overview ? 1 : CFG.rFull, guard = world.overview ? 1 : CFG.guard;
+    for (const t of tiles.values()) if (!inKeys.has(t.k)) { t.want = 0; t.d = rectDist(fx, fz, t.i, t.j); }
+    // overview (the title flyover): only the tile under the camera gets full detail, so the budget goes to the low detail ring.
+    // During an early-drive covered spawn, focus full-detail work on the guard radius first so collisions and roads finish ASAP.
+    const rFull = earlyDrive ? CFG.guard : (world.overview ? 1 : CFG.rFull), guard = world.overview ? 1 : CFG.guard;
+    const rLow = earlyDrive ? CFG.guard + T : CFG.rLow;
     let est = 0;
     for (const t of list) {
-      inKeys.add(t.k); t.want = 0;
-      t.dw = t.d < rFull + (t.lod === 2 ? CFG.hyst : 0) ? 2 : t.d < CFG.rLow + (t.lod >= 1 ? CFG.hyst : 0) ? 1 : 0;
+      t.want = 0;
+      t.dw = t.d < rFull + (t.lod === 2 ? CFG.hyst : 0) ? 2 : t.d < rLow + (t.lod >= 1 ? CFG.hyst : 0) ? 1 : 0;
       est += estimate(t, 0);
     }
     if (farCity) est += farCity.trisAround(fx, fz, farRadius(), inKeys);
@@ -1597,12 +1784,13 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     // The tiles round one that gets full detail get low detail whatever the budget says: its border is built from their ground and their data (neighbourGround). Settled, the budget gives them that
     // anyway, being the nearest; while the first screen loads it could refuse one for a moment, and what the border came out as hung on that moment.
-    for (const t of list) if (t.want === 2) for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const n = (di || dj) && tiles.get(nk(t.i + di, t.j + dj)); if (n && n.want === 0 && inList.has(n)) { n.want = 1; est += estimate(n, 1) - estimate(n, 0); } }
-    markView();
-    for (const t of tiles.values()) ensureTask(t);
+    for (const t of list) if (t.want === 2) for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const n = (di || dj) && tiles.get(nk(t.i + di, t.j + dj)); if (n && n.want === 0 && inKeys.has(n.k)) { n.want = 1; est += estimate(n, 1) - estimate(n, 0); } }
+    for (const t of tiles.values()) {
+      if (t.want === 0 && t.k !== prefetchKey) abortTileFetch(t);
+      ensureTask(t);
+    }
     maskKick();
     ensureFarTask(fx, fz); ensureLmTask();
-    pump();
     world.estTris = est;
   }
   const farRadius = () => Math.min(14000, CFG.farFog / Math.max(1e-6, scene.fog ? scene.fog.density : 0.00014));
@@ -1621,12 +1809,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const a = lmAnchor(l); if (!a || a.dead || a.lod < 1) return 0;   // 0: its tile is not there yet
     if (!lmSince.has(l)) lmSince.set(l, now);
     if (now - lmSince.get(l) > 8000) return 2;
-    for (let i = Math.floor((l.x - l.radius) / T); i <= Math.floor((l.x + l.radius) / T); i++) for (let j = Math.floor((l.z - l.radius) / T); j <= Math.floor((l.z + l.radius) / T); j++) {
-      if (!M.tiles[i + '_' + j]) continue;
-      const n = tiles.get(nk(i, j));
-      if (n && n.lod < 1 && n.want > 0 && !n.failed) return 1;   // a neighbour is on its way
-    }
-    return 2;
+    return lmNeighboursPending(l) ? 1 : 2;
   }
   function* lmJob() {
     for (;;) {
@@ -1679,15 +1862,15 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // that are not built (and 1 until the manifest, the first allocation and the far city file are in): 0 means everything on screen is built.
   const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _bb = new THREE.Box3(), _v0 = new THREE.Vector3(), _v1 = new THREE.Vector3();
   function seenBox(x0, z0, x1, z1, top = 200) { _v0.set(x0, -10, z0); _v1.set(x1, top, z1); return _fr.intersectsBox(_bb.set(_v0, _v1)); }
-  function markView() {
+  function markView(distancesReady) {
     camera.updateMatrixWorld();
     _fr.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const p of _fr.planes) p.constant += CFG.viewMargin;
     for (const t of tiles.values()) {
       if (t.top < 0) t.top = Math.max(farM(t.cx, t.cz), farM(t.cx - 250, t.cz - 250), farM(t.cx + 250, t.cz - 250), farM(t.cx - 250, t.cz + 250), farM(t.cx + 250, t.cz + 250)) + 80;
-      t.d = rectDist(focus.x, focus.z, t);
+      if (!distancesReady) t.d = rectDist(focus.x, focus.z, t.i, t.j);
       t.vis = t.d < CFG.viewNear || seenBox(t.i * T, t.j * T, (t.i + 1) * T, (t.j + 1) * T, t.top);
-      t.pd = t.vis ? t.d : t.d + 1e4;
+      t.pd = (earlyDrive && t.want === 2 && !t.driveReady ? -1e4 : 0) + (t.vis ? t.d : t.d + 1e4);
     }
     if (farTask && !farTask.done) farTask.t.pd = farMissing > 0 ? 4e3 : 5e4; // the far chunks in view go before the tiles out of view
   }
@@ -1734,7 +1917,21 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
 
   // ---------- public ----------
-  let binding = null, tele = null, overviewOn = false;
+  let binding = null, tele = null, earlyDrive = null, overviewOn = false;
+  function streetSurfaceContains(x, z, layer) {
+    const key = nk(Math.floor(x / T), Math.floor(z / T));
+    const data = tiles.get(key)?.data || cache.get(key);
+    for (const polygon of data?.streets?.[layer] || []) {
+      if (!polygon.length || !inFlat(polygon[0], x, z)) continue;
+      let insideHole = false;
+      for (let i = 1; i < polygon.length; i++) {
+        if (inFlat(polygon[i], x, z)) { insideHole = true; break; }
+      }
+      if (!insideHole) return true;
+    }
+    return false;
+  }
+
   world = {
     manifest: null,
     estTris: 0,
@@ -1742,8 +1939,16 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     get overview() { return overviewOn; }, set overview(v) { if (v !== overviewOn) { overviewOn = v; wantedTimer = 99; } },
     hurry: 2,    // (from the start, 2: until main.js lifts the loading screen; true or 1 under the start transition) set while a loading screen or the start transition covers the game: the build budget goes up to cfg.hurryMs a frame
     get farCity() { return farCity; },
+    get sceneryStarted() { return farCity !== null; },
     raised,
     drivePlayer, surfaceAt,
+    asphaltAt: (x, z) => streetSurfaceContains(x, z, 'asphalt'),
+    cyclePaintSurfaceAt: (x, z) => raised(x, z) || streetSurfaceContains(x, z, 'asphalt') ||
+      streetSurfaceContains(x, z, 'paving'),
+    parkingSurfaceAt(x, z) {
+      return !raised(x, z) && !Number.isFinite(levelY(x, z, 1e9)) && !Number.isFinite(world.roofAt(x, z)) &&
+        (streetSurfaceContains(x, z, 'asphalt') || streetSurfaceContains(x, z, 'paving'));
+    },
     // For the flying lapa (src/vehicle-air.js). roofAt: height of the roof you can land on at (x, z) (the highest one, courtyards excluded), or NaN when there is none or the tile is not at full detail.
     // detailAt: 2 when the tile under (x, z) is at full detail with its walls registered (landing is safe there), else lower.
     roofAt(x, z) {
@@ -1760,6 +1965,39 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       return best;
     },
     detailAt(x, z) { const t = tiles.get(nk(Math.floor(x / T), Math.floor(z / T))); return t !== undefined && t.lod === 2 && t.phys ? 2 : t !== undefined ? t.lod : 0; },
+    // True when (x, z, yRef) lies strictly inside a registered solid building footprint below roof deck elevation (excludes courtyards & portals).
+    insideSolidBuilding(x, z, yRef = -1e9) {
+      const ti0 = Math.floor(x / T), tj0 = Math.floor(z / T);
+      const lx = x - ti0 * T, lz = z - tj0 * T;
+      const dti = lx < 28 ? -1 : lx > T - 28 ? 1 : 0;
+      const dtj = lz < 28 ? -1 : lz > T - 28 ? 1 : 0;
+      const cellKey = rk(Math.floor(x / RC), Math.floor(z / RC));
+      for (let ox = 0; ox <= Math.abs(dti); ox++) {
+        for (let oz = 0; oz <= Math.abs(dtj); oz++) {
+          const t = tiles.get(nk(ti0 + ox * dti, tj0 + oz * dtj));
+          if (t === undefined || !t.phys || !t.roofs) continue;
+          const a = t.roofs.get(cellKey);
+          if (a === undefined) continue;
+          for (let i = 0; i < a.length; i++) {
+            const r = a[i];
+            if (!r.solid || x < r.x0 || x > r.x1 || z < r.z0 || z > r.z1) continue;
+            if (yRef >= r.h - 0.35) continue;
+            if (!inFlat(r.flat, x, z)) continue;
+            if (r.holes) { let hole = false; for (const h of r.holes) if (inFlat(h, x, z)) { hole = true; break; } if (hole) continue; }
+            return true;
+          }
+        }
+      }
+      return false;
+    },
+    wallGrid,
+    createSpatialQuery: (propGrid = null) => new SpatialQueryAdapter({
+      segmentBuckets: wallGrid,
+      cellGrid: propGrid,
+      cellSize: 8,
+      cellKeyFn: (ix, iz) => (ix + 4096) * 8192 + (iz + 4096),
+      terrainSampler: groundY,
+    }),
     // Dry land per the manifest coastline (the baked D.land only covers the centro). False until the manifest is in.
     isLand(x, z) {
       if (!landPoly) return false;
@@ -1770,48 +2008,130 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     // Move the player somewhere far: stream the destination in first, then place the car (placeAt snaps to the nearest road vertex).
     freeAfterUpload,   // for src/roadwear.js
     onTile(fn) { tileFns.add(fn); for (const t of fullSet) fn('full', t); return () => tileFns.delete(fn); },
+    onDriveTile(fn) { driveFns.add(fn); return () => driveFns.delete(fn); },
+    // Stop only the streaming owner. Tile and global owners are released by
+    // their respective lifecycle steps after consumers have detached.
+    stopStreaming() {
+      if (streamingStopped) return;
+      streamingStopped = true;
+      clearLandmarkRebuilds(ctx);
+      tele = null;
+      if (earlyDrive) closeEarlyDrive(true);
+      cancelPrefetch();
+      abortAllFetches();
+      manifestSubscription.abort();
+      deferredManifest = null;
+      if (typeof removeEventListener === 'function') {
+        removeEventListener('pagehide', abortAllFetches);
+        removeEventListener('pageshow', resumeFromPageCache);
+      }
+      for (const task of tasks) {
+        task.done = true;
+        try { task.gen.return?.(); } catch (error) { console.warn('[world] task cleanup', error); }
+      }
+      tasks = [];
+      farTask = null;
+      hills?.dispose(); farCity?.dispose();
+    },
+    // Drop tile consumers before shared resources are released. This is a
+    // separate step from stopping requests because subscribers need drop events.
+    releaseTiles() {
+      if (!streamingStopped) throw new Error('Stop streaming before releasing tiles');
+      if (released) return false;
+      for (const tile of [...tiles.values()]) release(tile);
+      disposeStructs();
+      if (!disposeBuildingAtlas()) throw new Error('Building atlas still has live consumers');
+      disposeTrams(root);
+      if (!disposeFences(root)) throw new Error('Fence resources are not owned by this world');
+      if (!disposeWallTextures()) throw new Error('Wall materials still have live consumers');
+      clearFar();
+      cache.clear();
+      onGPU.length = 0;
+      fullSet.clear(); earlyDriveTiles.clear();
+      tileFns.clear(); driveFns.clear();
+      if (walls2d.ext === wallGrid) walls2d.ext = null;
+      if (streets.ext === nameGrid) streets.ext = null;
+      clearTimeout(atTimer);
+      overlay?.remove();
+      if (window.__pdHurry === hurryState) delete window.__pdHurry;
+      if (hooks.bounds === worldBounds) hooks.bounds = previousHooks.bounds;
+      if (hooks.ground === worldGround) hooks.ground = previousHooks.ground;
+      if (hooks.level === levelY) hooks.level = previousHooks.level;
+      if (hooks.fall === carTick) hooks.fall = previousHooks.fall;
+      if (hooks.cutPieces === cutPieces) hooks.cutPieces = previousHooks.cutPieces;
+      if (hooks.inCut === inCut) hooks.inCut = previousHooks.inCut;
+      root.removeFromParent();
+      released = true;
+      return true;
+    },
     fullTiles() { return [...fullSet]; },
     // Parsed data of tile (i, j) if it is resident or in the parsed-tile LRU (full or low detail), else null. Read-only (minimap).
     // How many in-view tiles and far chunks still need building (markView above); 0 = everything the camera can see is built.
     // Computed at the end of update(), so call it after a frame or two when the camera has just moved.
     visiblePending() { return visPending; },
+    driveReadyAt,
     tileData(i, j) { const k = nk(i, j), t = tiles.get(k); return (t && t.data) || cache.get(k) || null; },
-    teleport(x, z, done) { tele = { x, z, done }; wantedTimer = 99; },
+    prefetchDestinationTile,
+    cancelPrefetch,
+    focusDriveAt(x, z) {
+      if (!earlyDrive || tele === earlyDrive) return;
+      earlyDrive.x = x; earlyDrive.z = z;
+      wantedTimer = 99;
+      for (const [t, record] of earlyDriveTiles) updateEarlyDriveTile(t, record);
+    },
+    teleport(x, z, done, { driveOnly = false } = {}) {
+      if (streamingStopped) return () => {};
+      const request = { x, z, done, driveOnly };
+      tele = request; wantedTimer = 99;
+      if (earlyDrive) closeEarlyDrive(true);
+      earlyDrive = driveOnly ? request : null;
+      return () => {
+        if (earlyDrive === request) closeEarlyDrive(true);
+        if (tele !== request) return;
+        tele = null; wantedTimer = 99;
+      };
+    },
     // A lost GL context took the buffers, and the meshes that gave up their arrays cannot upload again: they leave the frame now (before the next render), and their tiles are released and streamed in again, nearest first.
     contextRestored() {
+      if (streamingStopped) return;
       for (const t of tiles.values()) {
         let lost = false;
         for (const n in t.parts) t.parts[n].traverse(m => { if (m.userData.freed) { m.visible = false; lost = true; } });
         if (lost || t.task) { t.lost = true; ensureTask(t); }
       }
       onGPU.length = 0; wantedTimer = 99;
-      for (const c of far.chunks.values()) { root.remove(c.mesh); c.mesh.geometry.dispose(); }
-      far.chunks.clear(); if (M) buildFar();
+      clearFar(); if (farCity) buildFar();
       hills?.contextRestored(); farCity?.contextRestored();
     },
     update(dt, cam) {
+      if (streamingStopped) return;
+      if (earlyDrive && !tele && !world.hurry) closeEarlyDrive(false);
+      if (scenerySuspended()) return;
       drawTrams();   // first, on the ground as the physics steps of this frame saw it
-      if (!M) { if (tasks.length) runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs); return; }
+      const baseBudget = world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs;
+      if (!M) { if (tasks.length) runTasks(world.hurry ? baseBudget : frameBudget.claim(baseBudget, 0.4, 4.5)); return; }
+      if (!farCity) startScenery();
       const t0 = performance.now();
-      const f = tele || cam.position;
+      const f = tele || earlyDrive || cam.position;
       focus.x = f.x; focus.z = f.z;
       wantedTimer += dt;
-      if (wantedTimer > 0.5 || Math.hypot(focus.x - lastWanted.x, focus.z - lastWanted.z) > 30) {
+      const refreshWanted = wantedTimer > 0.5 || Math.hypot(focus.x - lastWanted.x, focus.z - lastWanted.z) > 30;
+      if (refreshWanted) {
         wantedTimer = 0; lastWanted.x = focus.x; lastWanted.z = focus.z;
         updateWanted(focus.x, focus.z);
       }
-      markView();
+      markView(refreshWanted);
       pump();
-      runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs);
+      runTasks(world.hurry ? baseBudget : frameBudget.claim(baseBudget, 0.4, 4.5));
       freeStep();
       for (const t of tiles.values()) if (!t.task && !t.dead) ensureTask(t);
       if (tele) {
         const t = tiles.get(nk(Math.floor(tele.x / T), Math.floor(tele.z / T)));
-        if (t && t.lod === 2) { const d = tele.done; tele = null; d && d(); }
+        if (tele.driveOnly ? canDrive(t) : t?.lod === 2 && t.phys) { const d = tele.done; tele = null; d && d(); }
       }
       if (hills) { hills.refresh(far.hidden, far.holeVer); if (hills.ver !== hillsVer) { hillsVer = hills.ver; for (const c of far.chunks.values()) c.dirty = true; } }
-      farUpdate();
-      if (contextDirty) refreshContext();
+      farUpdate(world.hurry ? Infinity : 1);
+      if (contextDirty && (world.hurry || !frameBudget.over(3.5))) refreshContext();
       visPending = countPending();
       const w = performance.now() - t0;
       stat.frames++; stat.work = w; stat.workSum += w; if (w > stat.workMax) stat.workMax = w; if (w > 8) stat.hitches++;
@@ -1827,15 +2147,33 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     },
     peek(o) { o[0] = stat.built; o[1] = tasks.length; o[2] = pending.length; o[3] = inflight; o[4] = visPending; },   // ?rec reads the streaming state every frame without allocating (src/rec.js)
     resetStats() { stat.frames = 0; stat.workSum = 0; stat.workMax = 0; stat.hitches = 0; },
+    spawn(familyId, { position = [0, null, 0], rotationY = 0, color, plateText, parent = root, ...rest } = {}) {
+      const car = buildParametricCar(familyId, { bodyColor: color, plateText, ...rest });
+      const [x = 0, yArg = null, z = 0] = position;
+      const y = yArg === null || yArg === undefined ? groundY(x, z) : yArg;
+      car.root.position.set(x, y, z);
+      car.root.rotation.y = rotationY;
+      if (parent) parent.add(car.root);
+      return {
+        ...car,
+        destroy() {
+          car.root.removeFromParent();
+          car.dispose();
+        },
+      };
+    },
     tiles, cfg: CFG,
   };
 
-  window.__pdHurry = () => world.hurry;   // the tile decoding in the production build (tools/build/runtime/loader.js)
+  const hurryState = () => world.hurry;
+  window.__pdHurry = hurryState;   // the tile decoding in the production build (tools/build/runtime/loader.js)
   // ?at=x,z puts the car somewhere once the world around it has streamed in
+  let atTimer = null;
   function applyAt() {
+    if (streamingStopped) return;
     const at = Q.get('at'); if (!at || !binding) return;
     const [x, z, th] = at.split(',').map(Number);   // a third number: exactly there, facing that way (radians), not on the nearest road
-    if (M) world.teleport(x, z, () => binding.placeAt(x, z, th)); else setTimeout(applyAt, 200);
+    if (M) world.teleport(x, z, () => binding.placeAt(x, z, th)); else atTimer = setTimeout(applyAt, 200);
   }
 
   // ?wstats overlay

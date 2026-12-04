@@ -23,7 +23,7 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ?
 const ROOT = path.resolve(arg('root', path.join(REPO, 'dist'))), CPU = +arg('cpu', 6), BLOCKS = +arg('blocks', 24), N = +arg('n', 12), TOP = +arg('top', 40), LABEL = arg('label', 'run'), OUT = arg('out', '');
 const LAT0 = 38.11572, LON0 = 13.36126, KX = Math.cos(LAT0 * Math.PI / 180) * 111320, KZ = 110540;
 const ll = (lat, lon) => [((lon - LON0) * KX).toFixed(1), (-(lat - LAT0) * KZ).toFixed(1), 0].join(',');
-const SPOTS = { qc: '15,5,0', vucciria: '210,-182,0', regione: ll(38.090479, 13.343314), mondello: '-3033.1,-10177.4,-1.07', ballaro: '24.9,488.6,-2.01', viaroma: ll(38.1183, 13.3632), monreale: '-6125,3752,1.25' };   // the places of src/bench.js
+const SPOTS = { qc: '15,5,0', vucciria: '210,-182,0', regione: ll(38.090479, 13.343314), mondello: '-3033.1,-10177.4,-1.07', ballaro: '24.9,488.6,-2.01', viaroma: ll(38.1183, 13.3632), monreale: '-6125,3752,1.25' };   // the places of src/diagnostics/bench.js
 const spots = String(arg('spots', 'qc')).split(','), times = String(arg('times', '12,22.5')).split(',');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const med = a => a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : 0, mean = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);

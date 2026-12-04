@@ -1,0 +1,1288 @@
+{
+  "reference": "72811c11c05984675d9902d7679746db2693df08",
+  "method": "One first construction in fixed registry order and six complete rebuilds on the same sloped terrain, Node with Three.js and a simulated Canvas2D context. Painter JS excludes native rasterization. Geometry includes layout; assembly includes material binding, merge and weld, excluding painter JS. Scene insertion is Object3D.add. Array bytes include the index. GPU estimate adds RGBA texture storage with mipmaps; shared texture bytes are non-additive across sites. Cold measurements are per model within one process, not per-process boot. Constructor size counts physical lines of the named entry function, excluding supporting painters and helpers. Whole-world time to tile and measured upload appear separately for the selected landmarks.",
+  "models": {
+    "Quattro Canti": {
+      "constructor": {
+        "file": "src/landmarks.js",
+        "firstLine": 525,
+        "physicalLines": 251
+      },
+      "cold": {
+        "buildMS": 127.0611,
+        "painterJS": 13.0143,
+        "geometryAndLayout": 92.5304,
+        "assemblyExcludingPaint": 21.5164,
+        "sceneAddMS": 0.0074
+      },
+      "rebuilds": [
+        {
+          "buildMS": 131.0813,
+          "painterJS": 11.019,
+          "geometryAndLayout": 100.5595,
+          "assemblyExcludingPaint": 19.5028,
+          "sceneAddMS": 0.0117
+        },
+        {
+          "buildMS": 119.87,
+          "painterJS": 11.173,
+          "geometryAndLayout": 86.6343,
+          "assemblyExcludingPaint": 22.0627,
+          "sceneAddMS": 0.0044
+        },
+        {
+          "buildMS": 102.5027,
+          "painterJS": 9.8227,
+          "geometryAndLayout": 75.9789,
+          "assemblyExcludingPaint": 16.7011,
+          "sceneAddMS": 0.0059
+        },
+        {
+          "buildMS": 90.013,
+          "painterJS": 6.5469,
+          "geometryAndLayout": 65.2584,
+          "assemblyExcludingPaint": 18.2077,
+          "sceneAddMS": 0.0048
+        },
+        {
+          "buildMS": 104.627,
+          "painterJS": 7.6458,
+          "geometryAndLayout": 78.3188,
+          "assemblyExcludingPaint": 18.6624,
+          "sceneAddMS": 0.0046
+        },
+        {
+          "buildMS": 112.1639,
+          "painterJS": 7.0017,
+          "geometryAndLayout": 91.987,
+          "assemblyExcludingPaint": 13.1752,
+          "sceneAddMS": 0.0061
+        }
+      ],
+      "medians": {
+        "buildMS": 108.395,
+        "painterJS": 8.734,
+        "geometryAndLayout": 82.477,
+        "assemblyExcludingPaint": 18.435,
+        "sceneAddMS": 0.005
+      },
+      "meshes": 7,
+      "draws": 7,
+      "vertices": 39769,
+      "triangles": 29316,
+      "materials": 7,
+      "textures": 5,
+      "attributeCounts": {
+        "position": 39769,
+        "normal": 39769,
+        "uv": 39769,
+        "color": 39769,
+        "index": 87948
+      },
+      "cpuAttributeBytes": 1925732,
+      "estimatedGpuBytes": 10008505,
+      "productionRoute": {
+        "anchor": [
+          0,
+          0
+        ],
+        "first": {
+          "leg": "Via Maqueda / Piazza Pretoria",
+          "pass": 1,
+          "elapsedGroupMs": 18666.89999985695,
+          "buildMs": 112,
+          "geometry": {
+            "vertices": 39769,
+            "triangles": 29316,
+            "meshes": 7,
+            "materials": 7,
+            "attributeBytes": 1925732
+          }
+        },
+        "afterRemoval": {
+          "leg": "Verified direct reentry at Quattro Canti",
+          "pass": 3,
+          "elapsedGroupMs": 24922.300000190735,
+          "buildMs": 101,
+          "geometry": {
+            "vertices": 39769,
+            "triangles": 29316,
+            "meshes": 7,
+            "materials": 7,
+            "attributeBytes": 1925732
+          }
+        },
+        "observedRemoval": true,
+        "independentObject": true
+      }
+    },
+    "Fontana Pretoria": {
+      "constructor": {
+        "file": "src/landmarks.js",
+        "firstLine": 973,
+        "physicalLines": 230
+      },
+      "cold": {
+        "buildMS": 79.1439,
+        "painterJS": 2.963,
+        "geometryAndLayout": 64.8641,
+        "assemblyExcludingPaint": 11.3168,
+        "sceneAddMS": 0.0052
+      },
+      "rebuilds": [
+        {
+          "buildMS": 46.54,
+          "painterJS": 0.4925,
+          "geometryAndLayout": 35.9229,
+          "assemblyExcludingPaint": 10.1246,
+          "sceneAddMS": 0.0045
+        },
+        {
+          "buildMS": 40.7377,
+          "painterJS": 0.4442,
+          "geometryAndLayout": 30.5552,
+          "assemblyExcludingPaint": 9.7383,
+          "sceneAddMS": 0.0048
+        },
+        {
+          "buildMS": 40.0637,
+          "painterJS": 0.4525,
+          "geometryAndLayout": 30.3148,
+          "assemblyExcludingPaint": 9.2964,
+          "sceneAddMS": 0.0038
+        },
+        {
+          "buildMS": 45.4565,
+          "painterJS": 0.4423,
+          "geometryAndLayout": 35.6069,
+          "assemblyExcludingPaint": 9.4073,
+          "sceneAddMS": 0.0036
+        },
+        {
+          "buildMS": 46.5538,
+          "painterJS": 0.4344,
+          "geometryAndLayout": 35.3718,
+          "assemblyExcludingPaint": 10.7476,
+          "sceneAddMS": 0.004
+        },
+        {
+          "buildMS": 38.8722,
+          "painterJS": 0.4509,
+          "geometryAndLayout": 29.4496,
+          "assemblyExcludingPaint": 8.9717,
+          "sceneAddMS": 0.0034
+        }
+      ],
+      "medians": {
+        "buildMS": 43.097,
+        "painterJS": 0.448,
+        "geometryAndLayout": 32.963,
+        "assemblyExcludingPaint": 9.573,
+        "sceneAddMS": 0.004
+      },
+      "meshes": 3,
+      "draws": 3,
+      "vertices": 34402,
+      "triangles": 23248,
+      "materials": 3,
+      "textures": 2,
+      "attributeCounts": {
+        "position": 34402,
+        "normal": 34402,
+        "uv": 34402,
+        "color": 34402,
+        "index": 69744
+      },
+      "cpuAttributeBytes": 1653176,
+      "estimatedGpuBytes": 2090083
+    },
+    "Palazzo delle Aquile": {
+      "constructor": {
+        "file": "src/landmarks.js",
+        "firstLine": 1277,
+        "physicalLines": 111
+      },
+      "cold": {
+        "buildMS": 28.1623,
+        "painterJS": 10.5723,
+        "geometryAndLayout": 13.9915,
+        "assemblyExcludingPaint": 3.5985,
+        "sceneAddMS": 0.0056
+      },
+      "rebuilds": [
+        {
+          "buildMS": 35.439,
+          "painterJS": 8.8657,
+          "geometryAndLayout": 15.0966,
+          "assemblyExcludingPaint": 11.4767,
+          "sceneAddMS": 0.0067
+        },
+        {
+          "buildMS": 25.848,
+          "painterJS": 7.2524,
+          "geometryAndLayout": 13.4096,
+          "assemblyExcludingPaint": 5.186,
+          "sceneAddMS": 0.0043
+        },
+        {
+          "buildMS": 18.9088,
+          "painterJS": 7.1186,
+          "geometryAndLayout": 9.1101,
+          "assemblyExcludingPaint": 2.6801,
+          "sceneAddMS": 0.0038
+        },
+        {
+          "buildMS": 21.5005,
+          "painterJS": 6.3201,
+          "geometryAndLayout": 12.588,
+          "assemblyExcludingPaint": 2.5924,
+          "sceneAddMS": 0.004
+        },
+        {
+          "buildMS": 16.7248,
+          "painterJS": 6.8833,
+          "geometryAndLayout": 7.2815,
+          "assemblyExcludingPaint": 2.56,
+          "sceneAddMS": 0.004
+        },
+        {
+          "buildMS": 20.0726,
+          "painterJS": 6.3655,
+          "geometryAndLayout": 11.61,
+          "assemblyExcludingPaint": 2.0971,
+          "sceneAddMS": 0.0042
+        }
+      ],
+      "medians": {
+        "buildMS": 20.787,
+        "painterJS": 7.001,
+        "geometryAndLayout": 12.099,
+        "assemblyExcludingPaint": 2.636,
+        "sceneAddMS": 0.004
+      },
+      "meshes": 6,
+      "draws": 6,
+      "vertices": 12354,
+      "triangles": 6094,
+      "materials": 6,
+      "textures": 4,
+      "attributeCounts": {
+        "position": 12354,
+        "normal": 12354,
+        "uv": 12354,
+        "color": 12354,
+        "index": 18276
+      },
+      "cpuAttributeBytes": 580128,
+      "estimatedGpuBytes": 16308768,
+      "productionRoute": {
+        "anchor": [
+          85,
+          65
+        ],
+        "first": {
+          "leg": "Via Maqueda / Piazza Pretoria",
+          "pass": 1,
+          "elapsedGroupMs": 18836.099999904633,
+          "buildMs": 22,
+          "geometry": {
+            "vertices": 12354,
+            "triangles": 6094,
+            "meshes": 6,
+            "materials": 6,
+            "attributeBytes": 580128
+          }
+        },
+        "afterRemoval": {
+          "leg": "Verified direct reentry at Quattro Canti",
+          "pass": 3,
+          "elapsedGroupMs": 25064.10000014305,
+          "buildMs": 20,
+          "geometry": {
+            "vertices": 12354,
+            "triangles": 6094,
+            "meshes": 6,
+            "materials": 6,
+            "attributeBytes": 580128
+          }
+        },
+        "observedRemoval": true,
+        "independentObject": true
+      }
+    },
+    "Teatro Massimo": {
+      "constructor": {
+        "file": "src/landmarks.js",
+        "firstLine": 1559,
+        "physicalLines": 116
+      },
+      "cold": {
+        "buildMS": 38.6401,
+        "painterJS": 3.1051,
+        "geometryAndLayout": 28.4433,
+        "assemblyExcludingPaint": 7.0917,
+        "sceneAddMS": 0.0081
+      },
+      "rebuilds": [
+        {
+          "buildMS": 40.2657,
+          "painterJS": 2.6969,
+          "geometryAndLayout": 25.2337,
+          "assemblyExcludingPaint": 12.3351,
+          "sceneAddMS": 0.0048
+        },
+        {
+          "buildMS": 36.4935,
+          "painterJS": 2.432,
+          "geometryAndLayout": 24.6682,
+          "assemblyExcludingPaint": 9.3933,
+          "sceneAddMS": 0.0047
+        },
+        {
+          "buildMS": 25.9531,
+          "painterJS": 2.1597,
+          "geometryAndLayout": 17.8518,
+          "assemblyExcludingPaint": 5.9416,
+          "sceneAddMS": 0.0104
+        },
+        {
+          "buildMS": 36.77,
+          "painterJS": 2.1227,
+          "geometryAndLayout": 29.0745,
+          "assemblyExcludingPaint": 5.5728,
+          "sceneAddMS": 0.0049
+        },
+        {
+          "buildMS": 32.3233,
+          "painterJS": 2.1748,
+          "geometryAndLayout": 25.1543,
+          "assemblyExcludingPaint": 4.9942,
+          "sceneAddMS": 0.0267
+        },
+        {
+          "buildMS": 28.1765,
+          "painterJS": 2.0241,
+          "geometryAndLayout": 21.2645,
+          "assemblyExcludingPaint": 4.8879,
+          "sceneAddMS": 0.0037
+        }
+      ],
+      "medians": {
+        "buildMS": 34.408,
+        "painterJS": 2.167,
+        "geometryAndLayout": 24.911,
+        "assemblyExcludingPaint": 5.757,
+        "sceneAddMS": 0.005
+      },
+      "meshes": 7,
+      "draws": 7,
+      "vertices": 20873,
+      "triangles": 13734,
+      "materials": 7,
+      "textures": 5,
+      "attributeCounts": {
+        "position": 20873,
+        "normal": 20873,
+        "uv": 20873,
+        "color": 20873,
+        "index": 41196
+      },
+      "cpuAttributeBytes": 1000804,
+      "estimatedGpuBytes": 4583439
+    },
+    "Cattedrale": {
+      "constructor": {
+        "file": "src/landmarks.js",
+        "firstLine": 1778,
+        "physicalLines": 123
+      },
+      "cold": {
+        "buildMS": 37.0405,
+        "painterJS": 6.571,
+        "geometryAndLayout": 24.8804,
+        "assemblyExcludingPaint": 5.5891,
+        "sceneAddMS": 0.0036
+      },
+      "rebuilds": [
+        {
+          "buildMS": 32.1755,
+          "painterJS": 3.4685,
+          "geometryAndLayout": 23.6394,
+          "assemblyExcludingPaint": 5.0676,
+          "sceneAddMS": 0.007
+        },
+        {
+          "buildMS": 33.751,
+          "painterJS": 3.8329,
+          "geometryAndLayout": 24.9791,
+          "assemblyExcludingPaint": 4.939,
+          "sceneAddMS": 0.0034
+        },
+        {
+          "buildMS": 30.3476,
+          "painterJS": 3.2838,
+          "geometryAndLayout": 22.6649,
+          "assemblyExcludingPaint": 4.3989,
+          "sceneAddMS": 0.0044
+        },
+        {
+          "buildMS": 48.5916,
+          "painterJS": 3.8604,
+          "geometryAndLayout": 29.8235,
+          "assemblyExcludingPaint": 14.9077,
+          "sceneAddMS": 0.0033
+        },
+        {
+          "buildMS": 32.4699,
+          "painterJS": 3.4648,
+          "geometryAndLayout": 24.3172,
+          "assemblyExcludingPaint": 4.6879,
+          "sceneAddMS": 0.0026
+        },
+        {
+          "buildMS": 31.6232,
+          "painterJS": 3.81,
+          "geometryAndLayout": 23.1956,
+          "assemblyExcludingPaint": 4.6176,
+          "sceneAddMS": 0.0031
+        }
+      ],
+      "medians": {
+        "buildMS": 32.323,
+        "painterJS": 3.639,
+        "geometryAndLayout": 23.978,
+        "assemblyExcludingPaint": 4.813,
+        "sceneAddMS": 0.003
+      },
+      "meshes": 13,
+      "draws": 13,
+      "vertices": 21513,
+      "triangles": 13825,
+      "materials": 13,
+      "textures": 11,
+      "attributeCounts": {
+        "position": 21513,
+        "normal": 21513,
+        "uv": 21513,
+        "color": 21513,
+        "index": 41463
+      },
+      "cpuAttributeBytes": 1029498,
+      "estimatedGpuBytes": 8729978,
+      "productionRoute": {
+        "anchor": [
+          -456,
+          151
+        ],
+        "first": {
+          "leg": "Via Maqueda / Piazza Pretoria",
+          "pass": 1,
+          "elapsedGroupMs": 18836.099999904633,
+          "buildMs": 43,
+          "geometry": {
+            "vertices": 21513,
+            "triangles": 13825,
+            "meshes": 13,
+            "materials": 13,
+            "attributeBytes": 1029498
+          }
+        },
+        "afterRemoval": {
+          "leg": "Verified direct reentry at Quattro Canti",
+          "pass": 3,
+          "elapsedGroupMs": 24922.300000190735,
+          "buildMs": 44,
+          "geometry": {
+            "vertices": 21513,
+            "triangles": 13825,
+            "meshes": 13,
+            "materials": 13,
+            "attributeBytes": 1029498
+          }
+        },
+        "observedRemoval": true,
+        "independentObject": true
+      }
+    },
+    "Porta Felice": {
+      "constructor": {
+        "file": "src/landmarks.js",
+        "firstLine": 2079,
+        "physicalLines": 15
+      },
+      "cold": {
+        "buildMS": 20.2958,
+        "painterJS": 0.7092,
+        "geometryAndLayout": 17.0995,
+        "assemblyExcludingPaint": 2.4871,
+        "sceneAddMS": 0.0039
+      },
+      "rebuilds": [
+        {
+          "buildMS": 27.3595,
+          "painterJS": 1.1756,
+          "geometryAndLayout": 15.8566,
+          "assemblyExcludingPaint": 10.3273,
+          "sceneAddMS": 0.0046
+        },
+        {
+          "buildMS": 16.5904,
+          "painterJS": 0.9679,
+          "geometryAndLayout": 12.9271,
+          "assemblyExcludingPaint": 2.6954,
+          "sceneAddMS": 0.0033
+        },
+        {
+          "buildMS": 18.2516,
+          "painterJS": 0.9525,
+          "geometryAndLayout": 15.1101,
+          "assemblyExcludingPaint": 2.189,
+          "sceneAddMS": 0.0033
+        },
+        {
+          "buildMS": 17.931,
+          "painterJS": 1.0446,
+          "geometryAndLayout": 14.2409,
+          "assemblyExcludingPaint": 2.6455,
+          "sceneAddMS": 0.0037
+        },
+        {
+          "buildMS": 14.3019,
+          "painterJS": 0.958,
+          "geometryAndLayout": 11.2272,
+          "assemblyExcludingPaint": 2.1167,
+          "sceneAddMS": 0.0033
+        },
+        {
+          "buildMS": 19.1771,
+          "painterJS": 1.1676,
+          "geometryAndLayout": 15.5156,
+          "assemblyExcludingPaint": 2.4939,
+          "sceneAddMS": 0.0035
+        }
+      ],
+      "medians": {
+        "buildMS": 18.091,
+        "painterJS": 1.006,
+        "geometryAndLayout": 14.675,
+        "assemblyExcludingPaint": 2.57,
+        "sceneAddMS": 0.003
+      },
+      "meshes": 5,
+      "draws": 5,
+      "vertices": 10868,
+      "triangles": 7292,
+      "materials": 5,
+      "textures": 4,
+      "attributeCounts": {
+        "position": 10868,
+        "normal": 10868,
+        "uv": 10868,
+        "color": 10868,
+        "index": 21876
+      },
+      "cpuAttributeBytes": 521944,
+      "estimatedGpuBytes": 2640941,
+      "productionRoute": {
+        "anchor": [
+          875,
+          -436
+        ],
+        "first": {
+          "leg": "Via Maqueda / Piazza Pretoria",
+          "pass": 1,
+          "elapsedGroupMs": 18992.599999904633,
+          "buildMs": 23,
+          "geometry": {
+            "vertices": 10868,
+            "triangles": 7292,
+            "meshes": 5,
+            "materials": 5,
+            "attributeBytes": 521944
+          }
+        },
+        "afterRemoval": {
+          "leg": "Verified direct reentry at Quattro Canti",
+          "pass": 3,
+          "elapsedGroupMs": 24628.900000095367,
+          "buildMs": 29,
+          "geometry": {
+            "vertices": 10868,
+            "triangles": 7292,
+            "meshes": 5,
+            "materials": 5,
+            "attributeBytes": 521944
+          }
+        },
+        "observedRemoval": true,
+        "independentObject": true
+      }
+    },
+    "San Cataldo": {
+      "constructor": {
+        "file": "src/landmarks.js",
+        "firstLine": 2117,
+        "physicalLines": 33
+      },
+      "cold": {
+        "buildMS": 10.5135,
+        "painterJS": 1.4036,
+        "geometryAndLayout": 6.932,
+        "assemblyExcludingPaint": 2.1779,
+        "sceneAddMS": 0.0031
+      },
+      "rebuilds": [
+        {
+          "buildMS": 10.7535,
+          "painterJS": 1.6242,
+          "geometryAndLayout": 6.6847,
+          "assemblyExcludingPaint": 2.4446,
+          "sceneAddMS": 0.0041
+        },
+        {
+          "buildMS": 11.8054,
+          "painterJS": 1.6771,
+          "geometryAndLayout": 8.8482,
+          "assemblyExcludingPaint": 1.2801,
+          "sceneAddMS": 0.0041
+        },
+        {
+          "buildMS": 8.8847,
+          "painterJS": 1.5511,
+          "geometryAndLayout": 6.199,
+          "assemblyExcludingPaint": 1.1346,
+          "sceneAddMS": 0.0028
+        },
+        {
+          "buildMS": 10.34,
+          "painterJS": 1.5236,
+          "geometryAndLayout": 7.7879,
+          "assemblyExcludingPaint": 1.0285,
+          "sceneAddMS": 0.0038
+        },
+        {
+          "buildMS": 9.5446,
+          "painterJS": 1.4753,
+          "geometryAndLayout": 7.1078,
+          "assemblyExcludingPaint": 0.9615,
+          "sceneAddMS": 0.0031
+        },
+        {
+          "buildMS": 8.3849,
+          "painterJS": 1.4922,
+          "geometryAndLayout": 5.9609,
+          "assemblyExcludingPaint": 0.9318,
+          "sceneAddMS": 0.0029
+        }
+      ],
+      "medians": {
+        "buildMS": 9.942,
+        "painterJS": 1.537,
+        "geometryAndLayout": 6.896,
+        "assemblyExcludingPaint": 1.082,
+        "sceneAddMS": 0.003
+      },
+      "meshes": 5,
+      "draws": 5,
+      "vertices": 3209,
+      "triangles": 2829,
+      "materials": 5,
+      "textures": 4,
+      "attributeCounts": {
+        "position": 3209,
+        "normal": 3209,
+        "uv": 3209,
+        "color": 3209,
+        "index": 8487
+      },
+      "cpuAttributeBytes": 158170,
+      "estimatedGpuBytes": 2801455
+    },
+    "Santa Caterina": {
+      "constructor": {
+        "file": "src/landmarks.js",
+        "firstLine": 2173,
+        "physicalLines": 173
+      },
+      "cold": {
+        "buildMS": 25.0993,
+        "painterJS": 1.5207,
+        "geometryAndLayout": 19.7471,
+        "assemblyExcludingPaint": 3.8315,
+        "sceneAddMS": 0.0032
+      },
+      "rebuilds": [
+        {
+          "buildMS": 22.6757,
+          "painterJS": 1.253,
+          "geometryAndLayout": 17.8413,
+          "assemblyExcludingPaint": 3.5814,
+          "sceneAddMS": 0.0035
+        },
+        {
+          "buildMS": 24.9203,
+          "painterJS": 1.254,
+          "geometryAndLayout": 20.2352,
+          "assemblyExcludingPaint": 3.4311,
+          "sceneAddMS": 0.004
+        },
+        {
+          "buildMS": 25.1316,
+          "painterJS": 1.3252,
+          "geometryAndLayout": 20.02,
+          "assemblyExcludingPaint": 3.7864,
+          "sceneAddMS": 0.0036
+        },
+        {
+          "buildMS": 24.789,
+          "painterJS": 1.2319,
+          "geometryAndLayout": 20.1956,
+          "assemblyExcludingPaint": 3.3615,
+          "sceneAddMS": 0.0026
+        },
+        {
+          "buildMS": 26.0946,
+          "painterJS": 1.2001,
+          "geometryAndLayout": 21.607,
+          "assemblyExcludingPaint": 3.2875,
+          "sceneAddMS": 0.0029
+        },
+        {
+          "buildMS": 24.3059,
+          "painterJS": 1.221,
+          "geometryAndLayout": 19.828,
+          "assemblyExcludingPaint": 3.2569,
+          "sceneAddMS": 0.0048
+        }
+      ],
+      "medians": {
+        "buildMS": 24.855,
+        "painterJS": 1.242,
+        "geometryAndLayout": 20.108,
+        "assemblyExcludingPaint": 3.396,
+        "sceneAddMS": 0.004
+      },
+      "meshes": 5,
+      "draws": 5,
+      "vertices": 18657,
+      "triangles": 11201,
+      "materials": 5,
+      "textures": 4,
+      "attributeCounts": {
+        "position": 18657,
+        "normal": 18657,
+        "uv": 18657,
+        "color": 18657,
+        "index": 33603
+      },
+      "cpuAttributeBytes": 888114,
+      "estimatedGpuBytes": 2832349,
+      "productionRoute": {
+        "anchor": [
+          119,
+          27
+        ],
+        "first": {
+          "leg": "Via Maqueda / Piazza Pretoria",
+          "pass": 1,
+          "elapsedGroupMs": 18992.599999904633,
+          "buildMs": 39,
+          "geometry": {
+            "vertices": 18657,
+            "triangles": 11201,
+            "meshes": 5,
+            "materials": 5,
+            "attributeBytes": 888114
+          }
+        },
+        "afterRemoval": {
+          "leg": "Verified direct reentry at Quattro Canti",
+          "pass": 3,
+          "elapsedGroupMs": 25064.10000014305,
+          "buildMs": 31,
+          "geometry": {
+            "vertices": 18657,
+            "triangles": 11201,
+            "meshes": 5,
+            "materials": 5,
+            "attributeBytes": 888114
+          }
+        },
+        "observedRemoval": true,
+        "independentObject": true
+      }
+    },
+    "Palazzo dei Normanni": {
+      "constructor": {
+        "file": "src/landmarks.js",
+        "firstLine": 2356,
+        "physicalLines": 68
+      },
+      "cold": {
+        "buildMS": 5.1041,
+        "painterJS": 3.0683,
+        "geometryAndLayout": 1.7298,
+        "assemblyExcludingPaint": 0.306,
+        "sceneAddMS": 0.0019
+      },
+      "rebuilds": [
+        {
+          "buildMS": 5.4842,
+          "painterJS": 2.2744,
+          "geometryAndLayout": 1.357,
+          "assemblyExcludingPaint": 1.8528,
+          "sceneAddMS": 0.0035
+        },
+        {
+          "buildMS": 4.4171,
+          "painterJS": 2.2681,
+          "geometryAndLayout": 1.3877,
+          "assemblyExcludingPaint": 0.7613,
+          "sceneAddMS": 0.003
+        },
+        {
+          "buildMS": 4.5086,
+          "painterJS": 2.2848,
+          "geometryAndLayout": 1.4359,
+          "assemblyExcludingPaint": 0.7879,
+          "sceneAddMS": 0.0028
+        },
+        {
+          "buildMS": 4.4854,
+          "painterJS": 2.2695,
+          "geometryAndLayout": 1.4077,
+          "assemblyExcludingPaint": 0.8082,
+          "sceneAddMS": 0.0032
+        },
+        {
+          "buildMS": 4.812,
+          "painterJS": 2.1891,
+          "geometryAndLayout": 2.0845,
+          "assemblyExcludingPaint": 0.5384,
+          "sceneAddMS": 0.0026
+        },
+        {
+          "buildMS": 6.7717,
+          "painterJS": 3.3158,
+          "geometryAndLayout": 1.1937,
+          "assemblyExcludingPaint": 2.2622,
+          "sceneAddMS": 0.0039
+        }
+      ],
+      "medians": {
+        "buildMS": 4.66,
+        "painterJS": 2.272,
+        "geometryAndLayout": 1.398,
+        "assemblyExcludingPaint": 0.798,
+        "sceneAddMS": 0.003
+      },
+      "meshes": 3,
+      "draws": 3,
+      "vertices": 1027,
+      "triangles": 712,
+      "materials": 3,
+      "textures": 2,
+      "attributeCounts": {
+        "position": 1027,
+        "normal": 1027,
+        "uv": 1027,
+        "color": 1027,
+        "index": 2136
+      },
+      "cpuAttributeBytes": 49460,
+      "estimatedGpuBytes": 2845663,
+      "productionRoute": {
+        "anchor": [
+          -700,
+          502
+        ],
+        "first": {
+          "leg": "Via Maqueda / Piazza Pretoria",
+          "pass": 1,
+          "elapsedGroupMs": 18992.599999904633,
+          "buildMs": 6,
+          "geometry": {
+            "vertices": 1027,
+            "triangles": 712,
+            "meshes": 3,
+            "materials": 3,
+            "attributeBytes": 49460
+          }
+        },
+        "afterRemoval": {
+          "leg": "Via Maqueda / Piazza Pretoria",
+          "pass": 2,
+          "elapsedGroupMs": 3496.2999999523163,
+          "buildMs": 6,
+          "geometry": {
+            "vertices": 1027,
+            "triangles": 712,
+            "meshes": 3,
+            "materials": 3,
+            "attributeBytes": 49460
+          }
+        },
+        "observedRemoval": true,
+        "independentObject": true
+      }
+    },
+    "Politeama Garibaldi": {
+      "constructor": {
+        "file": "src/lmc-a.js",
+        "firstLine": 221,
+        "physicalLines": 141
+      },
+      "cold": {
+        "buildMS": 30.0924,
+        "painterJS": 5.7439,
+        "geometryAndLayout": 17.8544,
+        "assemblyExcludingPaint": 6.4941,
+        "sceneAddMS": 0.0022
+      },
+      "rebuilds": [
+        {
+          "buildMS": 37.6215,
+          "painterJS": 5.0388,
+          "geometryAndLayout": 19.5411,
+          "assemblyExcludingPaint": 13.0416,
+          "sceneAddMS": 0.0039
+        },
+        {
+          "buildMS": 19.8124,
+          "painterJS": 4.9165,
+          "geometryAndLayout": 10.8297,
+          "assemblyExcludingPaint": 4.0662,
+          "sceneAddMS": 0.0035
+        },
+        {
+          "buildMS": 28.2766,
+          "painterJS": 4.5012,
+          "geometryAndLayout": 19.8292,
+          "assemblyExcludingPaint": 3.9462,
+          "sceneAddMS": 0.0036
+        },
+        {
+          "buildMS": 28.2196,
+          "painterJS": 4.5508,
+          "geometryAndLayout": 18.925,
+          "assemblyExcludingPaint": 4.7438,
+          "sceneAddMS": 0.0017
+        },
+        {
+          "buildMS": 26.7766,
+          "painterJS": 4.5668,
+          "geometryAndLayout": 18.4568,
+          "assemblyExcludingPaint": 3.753,
+          "sceneAddMS": 0.002
+        },
+        {
+          "buildMS": 27.1329,
+          "painterJS": 4.5486,
+          "geometryAndLayout": 18.5742,
+          "assemblyExcludingPaint": 4.0101,
+          "sceneAddMS": 0.0018
+        }
+      ],
+      "medians": {
+        "buildMS": 27.676,
+        "painterJS": 4.559,
+        "geometryAndLayout": 18.75,
+        "assemblyExcludingPaint": 4.038,
+        "sceneAddMS": 0.003
+      },
+      "meshes": 16,
+      "draws": 16,
+      "vertices": 16843,
+      "triangles": 12808,
+      "materials": 16,
+      "textures": 13,
+      "attributeCounts": {
+        "position": 16843,
+        "normal": 16843,
+        "uv": 16843,
+        "color": 16843,
+        "index": 38424
+      },
+      "cpuAttributeBytes": 817940,
+      "estimatedGpuBytes": 8857023,
+      "productionRoute": {
+        "anchor": [
+          -409,
+          -1039
+        ],
+        "first": {
+          "leg": "Piazza Ruggero Settimo",
+          "pass": 1,
+          "elapsedGroupMs": 3646.7999999523163,
+          "buildMs": 44.799999952316284,
+          "geometry": {
+            "vertices": 16843,
+            "triangles": 12808,
+            "meshes": 16,
+            "materials": 16,
+            "attributeBytes": 817940
+          }
+        },
+        "afterRemoval": {
+          "leg": "Piazza Ruggero Settimo",
+          "pass": 2,
+          "elapsedGroupMs": 2379.7999999523163,
+          "buildMs": 29,
+          "geometry": {
+            "vertices": 16843,
+            "triangles": 12808,
+            "meshes": 16,
+            "materials": 16,
+            "attributeBytes": 817940
+          }
+        },
+        "observedRemoval": true,
+        "independentObject": true
+      }
+    },
+    "La Zisa": {
+      "constructor": {
+        "file": "src/lmc-f.js",
+        "firstLine": 130,
+        "physicalLines": 74
+      },
+      "cold": {
+        "buildMS": 10.6042,
+        "painterJS": 5.5098,
+        "geometryAndLayout": 4.3736,
+        "assemblyExcludingPaint": 0.7208,
+        "sceneAddMS": 0.0018
+      },
+      "rebuilds": [
+        {
+          "buildMS": 8.5944,
+          "painterJS": 4.8646,
+          "geometryAndLayout": 3.0196,
+          "assemblyExcludingPaint": 0.7102,
+          "sceneAddMS": 0.0008
+        },
+        {
+          "buildMS": 9.3527,
+          "painterJS": 4.8247,
+          "geometryAndLayout": 3.8612,
+          "assemblyExcludingPaint": 0.6668,
+          "sceneAddMS": 0.0019
+        },
+        {
+          "buildMS": 8.6867,
+          "painterJS": 4.8687,
+          "geometryAndLayout": 3.1238,
+          "assemblyExcludingPaint": 0.6942,
+          "sceneAddMS": 0.0019
+        },
+        {
+          "buildMS": 9.7318,
+          "painterJS": 5.1359,
+          "geometryAndLayout": 3.8797,
+          "assemblyExcludingPaint": 0.7162,
+          "sceneAddMS": 0.0013
+        },
+        {
+          "buildMS": 8.5576,
+          "painterJS": 5.0463,
+          "geometryAndLayout": 2.8547,
+          "assemblyExcludingPaint": 0.6566,
+          "sceneAddMS": 0.0018
+        },
+        {
+          "buildMS": 8.9878,
+          "painterJS": 4.7968,
+          "geometryAndLayout": 3.3065,
+          "assemblyExcludingPaint": 0.8845,
+          "sceneAddMS": 0.0013
+        }
+      ],
+      "medians": {
+        "buildMS": 8.837,
+        "painterJS": 4.867,
+        "geometryAndLayout": 3.215,
+        "assemblyExcludingPaint": 0.702,
+        "sceneAddMS": 0.002
+      },
+      "meshes": 11,
+      "draws": 11,
+      "vertices": 1814,
+      "triangles": 1046,
+      "materials": 11,
+      "textures": 9,
+      "attributeCounts": {
+        "position": 1814,
+        "normal": 1814,
+        "uv": 1814,
+        "color": 1814,
+        "index": 3120
+      },
+      "cpuAttributeBytes": 86056,
+      "estimatedGpuBytes": 4520659,
+      "productionRoute": {
+        "anchor": [
+          -1770,
+          -116
+        ],
+        "first": {
+          "leg": "Piazza Zisa",
+          "pass": 1,
+          "elapsedGroupMs": 3223.9000000953674,
+          "buildMs": 22.100000143051147,
+          "geometry": {
+            "vertices": 1814,
+            "triangles": 1046,
+            "meshes": 11,
+            "materials": 11,
+            "attributeBytes": 86056
+          }
+        },
+        "afterRemoval": {
+          "leg": "Piazza Zisa",
+          "pass": 2,
+          "elapsedGroupMs": 2443.7999999523163,
+          "buildMs": 12.900000095367432,
+          "geometry": {
+            "vertices": 1814,
+            "triangles": 1046,
+            "meshes": 11,
+            "materials": 11,
+            "attributeBytes": 86056
+          }
+        },
+        "observedRemoval": true,
+        "independentObject": true
+      }
+    },
+    "Palazzina Cinese": {
+      "constructor": {
+        "file": "src/lmc-f.js",
+        "firstLine": 224,
+        "physicalLines": 87
+      },
+      "cold": {
+        "buildMS": 6.4992,
+        "painterJS": 1.2625,
+        "geometryAndLayout": 4.2394,
+        "assemblyExcludingPaint": 0.9973,
+        "sceneAddMS": 0.0019
+      },
+      "rebuilds": [
+        {
+          "buildMS": 5.0565,
+          "painterJS": 0.8517,
+          "geometryAndLayout": 3.4182,
+          "assemblyExcludingPaint": 0.7866,
+          "sceneAddMS": 0.0018
+        },
+        {
+          "buildMS": 5.0517,
+          "painterJS": 0.8495,
+          "geometryAndLayout": 3.3736,
+          "assemblyExcludingPaint": 0.8286,
+          "sceneAddMS": 0.0016
+        },
+        {
+          "buildMS": 4.8033,
+          "painterJS": 0.8617,
+          "geometryAndLayout": 3.0926,
+          "assemblyExcludingPaint": 0.849,
+          "sceneAddMS": 0.0009
+        },
+        {
+          "buildMS": 5.9262,
+          "painterJS": 1.3006,
+          "geometryAndLayout": 3.0756,
+          "assemblyExcludingPaint": 1.55,
+          "sceneAddMS": 0.0024
+        },
+        {
+          "buildMS": 6.0688,
+          "painterJS": 0.9704,
+          "geometryAndLayout": 3.812,
+          "assemblyExcludingPaint": 1.2864,
+          "sceneAddMS": 0.0019
+        },
+        {
+          "buildMS": 6.4404,
+          "painterJS": 1.0666,
+          "geometryAndLayout": 4.1336,
+          "assemblyExcludingPaint": 1.2402,
+          "sceneAddMS": 0.0016
+        }
+      ],
+      "medians": {
+        "buildMS": 5.491,
+        "painterJS": 0.916,
+        "geometryAndLayout": 3.396,
+        "assemblyExcludingPaint": 1.045,
+        "sceneAddMS": 0.002
+      },
+      "meshes": 15,
+      "draws": 15,
+      "vertices": 2328,
+      "triangles": 1732,
+      "materials": 15,
+      "textures": 11,
+      "attributeCounts": {
+        "position": 2328,
+        "normal": 2328,
+        "uv": 2328,
+        "color": 2328,
+        "index": 5196
+      },
+      "cpuAttributeBytes": 112824,
+      "estimatedGpuBytes": 1879565,
+      "productionRoute": {
+        "anchor": [
+          -2707,
+          -5644
+        ],
+        "first": {
+          "leg": "Viale Duca degli Abruzzi",
+          "pass": 1,
+          "elapsedGroupMs": 2474.2000000476837,
+          "buildMs": 12.899999856948853,
+          "geometry": {
+            "vertices": 2328,
+            "triangles": 1732,
+            "meshes": 15,
+            "materials": 15,
+            "attributeBytes": 112824
+          }
+        },
+        "afterRemoval": {
+          "leg": "Viale Duca degli Abruzzi",
+          "pass": 2,
+          "elapsedGroupMs": 2136.5,
+          "buildMs": 6,
+          "geometry": {
+            "vertices": 2328,
+            "triangles": 1732,
+            "meshes": 15,
+            "materials": 15,
+            "attributeBytes": 112824
+          }
+        },
+        "observedRemoval": true,
+        "independentObject": true
+      }
+    }
+  },
+  "productionRoute": {
+    "conditions": "One live baseline-production game with the low preset, clear noon, pedestrians and P2P off, fixed 960 x 600. Arrivals use the real streaming teleport with normal readiness callback and game.placeAt. Two circuits after an initially distant Mondello spawn. Nearby central landmarks are measured on the same streaming pass. Single leave/return sample per site; these are route observations, not comparative percentiles.",
+    "observation": "Six central synchronous construction timings are native rounded lmstats console measurements. Three city descriptor build methods are timed with performance.now() around the unmodified method on the actual production registry object. Polling observes first attached scene groups and disposal/replacement by UUID every 200ms. A group can finish construction while its parent building batch is still detached. Arrival times include competition with neighboring tile and model construction. Network cancellation records Chromium request failures, independently of teleport completion.",
+    "browser": "Chrome/158.0.8127.38",
+    "completed": true,
+    "legCount": 14,
+    "pageErrors": [],
+    "failedRequestReasons": [
+      "net::ERR_ABORTED",
+      "net::ERR_ABORTED",
+      "net::ERR_ABORTED",
+      "net::ERR_ABORTED",
+      "net::ERR_ABORTED",
+      "net::ERR_ABORTED"
+    ]
+  }
+}

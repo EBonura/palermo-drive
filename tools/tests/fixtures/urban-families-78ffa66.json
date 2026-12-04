@@ -1,0 +1,1175 @@
+{
+  "order": [
+    "Giardino Inglese",
+    "Piazza Mondello",
+    "Mondello cabins north",
+    "Mondello cabins centre",
+    "Mondello cabins Valdesi 1",
+    "Mondello cabins Valdesi 2",
+    "Mondello lamps north",
+    "Mondello lamps middle",
+    "Mondello lamps south",
+    "Mondello harbour and tower",
+    "Mondello harbour front",
+    "Hotel La Torre",
+    "Palazzo on Piazza Mondello",
+    "Porta Nuova (passage)",
+    "Porta dei Greci",
+    "Porta Sant'Agata",
+    "Porta Carini, west pylon",
+    "Porta Carini, east pylon",
+    "Arco di Cutò",
+    "Porta di Vicari",
+    "Porta Mazzara",
+    "Porta dei Leoni",
+    "Porta Reale",
+    "Mura delle Cattive",
+    "Mura di Palermo, Corso Alberto Amedeo",
+    "La Cubula",
+    "Castellaccio di Monreale",
+    "Castello dell'Uscibene",
+    "Torre dell'Addaura",
+    "Torre del Rotolo",
+    "Torre della Tonnara di Vergine Maria",
+    "Torre di Fuori",
+    "Torre di Dentro",
+    "Porta Nuova"
+  ],
+  "scenes": {
+    "slope": {
+      "Giardino Inglese": {
+        "placement": "00b5e158968549f48f30cab69b617b32dee179a8b584ce5f92db9363b109769d",
+        "userData": "9f73b12832d0591dcf5539545c74d57422cd715398e082db4444ecb0d94d7e8b",
+        "batchOrder": "f0b72b917559f6a56bce35e09571c79dd3ef99e85186340635c286db61fe1ea0",
+        "meshes": {
+          "Giardino Inglese:g_gravel": "ea719741c7d5fa855e0e1a62e03e6cd1ff7c9f538997f271090ca822d6d2b060",
+          "Giardino Inglese:flat": "5b8f5e7b8a306545698b8c87d7fd3484a48325c63bb07504889b84d4e8d14903",
+          "Giardino Inglese:giPav": "173f263af3db7525cfd75b520353b1e9ef97ee19f3c5ae69382ad005f4c2d98d",
+          "Giardino Inglese:g_bed": "d3e545098faeb3f6f1fd74c09c78df4ab27d62f1f89aebd260f5b7fe4bdc3afb",
+          "Giardino Inglese:trunk": "6000c66ca96ce8cbea94885eda127e962644a6d2d950e8b71a4bc3733d3fec63",
+          "Giardino Inglese:palm": "fa5d180a52d83258ce7ffed146e739c9305df403a9012270cbc545767cc64c86",
+          "Giardino Inglese:g_bark": "66ca1b3ba905f157c6cffbaf61db2a2db87213678a7cd95c513d88998430206d",
+          "Giardino Inglese:g_leaf": "0074c72c7ad61e7395f59f06864243edc4af2995d843cf751f24051240587642",
+          "Giardino Inglese:g_card": "a8dfdc618f692e5c365d9c7f66c91a2a1cd9fc3c26c017da1a7412a2225041a2",
+          "Giardino Inglese:g_wood": "0c4cf36bcdf9e0c8080b90dbd24049f25b1e09788a9770eafd238307358c10e4"
+        },
+        "canvases": [
+          [
+            128,
+            128,
+            1802,
+            "4ebb9d83b190e7e394649b53ad181c70386d01d9cdaab9df03bf91bf2fabb6a1"
+          ],
+          [
+            192,
+            192,
+            726,
+            "bb58369e658c077848fd7346c185e5d44c2b42ee13764e06c4a5489216255b47"
+          ],
+          [
+            128,
+            128,
+            2042,
+            "bc20eeb464c641f3ef605a6e8a7b7494d46ddc2053839f1ec4808179f437791b"
+          ],
+          [
+            32,
+            32,
+            10,
+            "238970977dcec08460ad64f9420b0a6f529e0709c54c3d888e803ba4d2bad558"
+          ],
+          [
+            64,
+            64,
+            36,
+            "48aa79c5739d1dd3722bfbfadff5aa274c8c246bb825e61ddb4ac40ea8a29d00"
+          ],
+          [
+            64,
+            128,
+            532,
+            "c93556ed8f94f24fa3c3f62d513b493c2cdff129e3419d6b219d72d933d6f1db"
+          ],
+          [
+            128,
+            128,
+            3602,
+            "9992eb28fce33d6a2102b85359b66ffb19a1f4f8674bae6b22165bd2db2f45a8"
+          ],
+          [
+            128,
+            96,
+            681,
+            "7a026dfd6898acf3784b101a37fc4c68f8b4e45cc667ec2e021f1854c11018ec"
+          ],
+          [
+            64,
+            64,
+            11,
+            "5285790906ede7657186fd0d467a9609384f3052e432ad8c5a415c2f7f077313"
+          ]
+        ]
+      },
+      "Piazza Mondello": {
+        "placement": "0a0a4109b5ccae5724aaac1953591739b5cd0496748cfa8146a42a5f26baebec",
+        "userData": "d1da045ae8a45e7162476a6b2e87d155bd8f654a2cb4ed2dd4370b2a305fa618",
+        "batchOrder": "9c06212038451e5cbb54edecd95b1b3cdd7211a221c325b29b9cb8665023c983",
+        "meshes": {
+          "Piazza Mondello:flat": "b7c6388062e47a6a0e58e36e5c2407db1ae87194f166fda844514338c666198d",
+          "Piazza Mondello:g_stone": "7148f3e3b3980d7ec33967713f3a2ab72339a35dd95dedc195af402ab141dd62",
+          "Piazza Mondello:rail": "ff218bd6216ec68fa9e2b0c546122df992e1cfefbc089140fec9722ff0bd4f40",
+          "Piazza Mondello:trunk": "eaa9031843bc2095dff86e28fbea168952aa4d3958dc0a7e081211a4f55d2812",
+          "Piazza Mondello:palm": "7975e3770f9bb83165a846886ff28b11207946740e288e45937378519cedd3cd"
+        },
+        "canvases": [
+          [
+            128,
+            128,
+            284,
+            "a7c3005f291e6b2d0d91de9598dc25f2011156234e007749489aa48081e8c3d4"
+          ],
+          [
+            64,
+            64,
+            8,
+            "3a2bd18560f3492046e376ef01966bee0203e645889f55224a69e8b8c3832466"
+          ]
+        ]
+      },
+      "Mondello cabins north": {
+        "placement": "63c1f418f033c2dafecb40fdf9f27645d3de24d2ec29bc20797c5b777724cb51",
+        "userData": "b66c41aface307e29d97af893595d066309143f084f6a0cdb8486212fc0b7017",
+        "batchOrder": "838af98d035945d9fe670beaeed1e21a86f15aa9d9d83d1c81ad1fdabc486a0e",
+        "meshes": {
+          "Mondello cabins north:mnCabW": "bd7f555821f4c621857def324f29c246af6cc66528e774eb6de01bdb0d067052",
+          "Mondello cabins north:mnCabR": "1b5bdb60adfde051d4d708f7a3f6c9ab81d245a0610cdd94a4426bb0cb2624e7"
+        },
+        "canvases": [
+          [
+            256,
+            256,
+            2281,
+            "02db4accccc2ea54a2fb787a0227457e771845941ff1e9ef0af6a7cfd39d714d"
+          ],
+          [
+            256,
+            256,
+            511,
+            "4336e27ec0691326edbfc727562c0e91b87a5807cc2ae4b73c77d052e3e4d868"
+          ]
+        ]
+      },
+      "Mondello cabins centre": {
+        "placement": "d072fa013e057ed6f059d506a2898cf6d1f3bc2a175997f0901c876c56964cf9",
+        "userData": "b66c41aface307e29d97af893595d066309143f084f6a0cdb8486212fc0b7017",
+        "batchOrder": "e0fd221c57157f60139858779c3436d10d792cc71f0299a5112c1dcc6bfaea64",
+        "meshes": {
+          "Mondello cabins centre:mnCabW": "817686bc660d747d9b64e46db95d9878874c2d73d2b5433f49b7d8c383a5cca9",
+          "Mondello cabins centre:mnCabR": "f241eb74cab9b6e6acff5716bf2f84d57b689ebab1d39145c1ec149e08b317c3"
+        },
+        "canvases": []
+      },
+      "Mondello cabins Valdesi 1": {
+        "placement": "03f89f7a7bbadc93d9875b36f3944523d4014104cc8f43e0e22046608b51ec5c",
+        "userData": "f5a52b4e68a2478d5a3955b782dc2e3901419f16280e8cf247cd5f82aad4fd0d",
+        "batchOrder": "57de067f97d5e4c9df91296a6d9f0711077f3e48ab6062a69ae51916d467c45c",
+        "meshes": {
+          "Mondello cabins Valdesi 1:mnCabW": "e68fd0eb2be7d4943e19268962529d5e256e1e38335129e4bc9789ac3cd1abc9",
+          "Mondello cabins Valdesi 1:mnCabR": "30a61f7a3ade1f8e7393de84315347b465681b380fb1131f9290b69239368a2a"
+        },
+        "canvases": []
+      },
+      "Mondello cabins Valdesi 2": {
+        "placement": "71d18a02ea4e226d83aab979da2e6fd38f2b026aec5f33a664c69b283adc7f57",
+        "userData": "b66c41aface307e29d97af893595d066309143f084f6a0cdb8486212fc0b7017",
+        "batchOrder": "f91b6ed97bd9334c4e2472b3b81dceece120365ad4271ed554cf61230bd139d3",
+        "meshes": {
+          "Mondello cabins Valdesi 2:mnCabW": "3d7a390495184eef97b03b911a33aeee3accaa695cd72bb55fddd62822993759",
+          "Mondello cabins Valdesi 2:mnCabR": "b01179edd9c6cb9feb1ceff780f220086077bf89bd8e45ff981ebed9d1f931c0"
+        },
+        "canvases": []
+      },
+      "Mondello lamps north": {
+        "placement": "892dfef5e6d6e8214ccb07a4673bdf75ee60422c51ad96aaa042329eee32faa1",
+        "userData": "f8c45f60e1fab278c054c186dcd2a743d7701e9798eac3f9fd06e7619aadfc33",
+        "batchOrder": "239311e3ee2c83dea7e9ddd780cb721ec9e33991eb47ccfa26aa8d663495f9ec",
+        "meshes": {
+          "Mondello lamps north:flat": "75906eb57b6479e875775c72ebf4e41a2369a4ec38d1d4ebd94478b8d9e52938"
+        },
+        "canvases": []
+      },
+      "Mondello lamps middle": {
+        "placement": "a9512f37b8f67fc14987610844cf5094cd325480e0e946001b2bc72e69611929",
+        "userData": "86c33d4d4fefc491fb3e1532d32fd9a0a660e61506c1dfd7e1d9a0f9d2d9acaa",
+        "batchOrder": "94505bd5dc90fa29f500c2338cdfdba215b50e358ad11b03dde24ac268050ca4",
+        "meshes": {
+          "Mondello lamps middle:flat": "2c28fcb23adf9eee9721c56ba543c89191de9c454d6214f2820f82b70958a162"
+        },
+        "canvases": []
+      },
+      "Mondello lamps south": {
+        "placement": "91b15712f552ff1033c90f0a8609a9f6a7d2867375863cd64e861e9e51fd877e",
+        "userData": "d5728471accded05929247e9b7971bc51a8f4cc17576de3a24af12c9a6175431",
+        "batchOrder": "7321db29972293c1984fb0a05f0cc47cdf40c919ea981467ebbc62a8c86fb220",
+        "meshes": {
+          "Mondello lamps south:flat": "f2abe90a67637d75e01ecbd6bfe422f54a210044106c4687fc0ecd488b3e312c"
+        },
+        "canvases": []
+      },
+      "Mondello harbour and tower": {
+        "placement": "c5b6dd2576d3b7beb7b79612d10d5fd5c7283d8fecba4c6e540759aaa56ba64c",
+        "userData": "48c3355b07c408f63f97419992bde83aa176a85fe256f178cb385f40368f0605",
+        "batchOrder": "d48df5632a32deeca6310f02d7efc97fdea9222e7934367d1e514c007f9e4f0d",
+        "meshes": {
+          "Mondello harbour:mdlStone": "03e244f33ed9763fa95da0324244c88452e1493afcdeed5562bddc832b683874",
+          "Mondello harbour:dark": "6e5daf3a4b83d96be38d115bdfea63c73929544719bd8fd95b1d6b9efda4ade9",
+          "Mondello harbour:mnHull": "745c3e82c5137e64dfce11a60637f48aeea11391382dd9133faa70979d7d71e9",
+          "Mondello harbour:flat": "e5ecd8fc86fa5524bfa9a0029c0c9b46d4a8ec2fdf02a3a2bb39d409d1012dbd",
+          "Mondello harbour:mnTerra": "e611a68a61e4817a90db40e2318e08867c72e9d4210e61c7984d1814a10ee8df",
+          "Mondello harbour:marble": "c18d7f5634cba51aff5f23356389d7b6a5e097877489741f584f854abba0802d"
+        },
+        "canvases": [
+          [
+            128,
+            128,
+            1844,
+            "b66515708af184e6c5f6a2f8b806cc5177b6caca1b40cacf030017f09306a6e6"
+          ],
+          [
+            64,
+            64,
+            162,
+            "872be6ec6763c5fe0253e64efcd4cea5fbc682916320d18cda3bc6a27df3199b"
+          ],
+          [
+            128,
+            128,
+            602,
+            "ab6b289f0ef3933ff369990a2e9b481317700eb9fe62df6b3472d8b76de3a541"
+          ]
+        ]
+      },
+      "Mondello harbour front": {
+        "placement": "5ffd9bb0a3a3230b29b855669481d4f0eae9533e8fd52eb308dda0a23f758746",
+        "userData": "5680f6d6e553a9eceec53c02ca7caac8d57812787618c89003534f921d8ee475",
+        "batchOrder": "4a1b1863bfa2a6e6c7488457a44c73a6106b4ee869ed0afd0fbe1f05b7dc1307",
+        "meshes": {
+          "Mondello harbour front:stone": "8d7d50e0120041e6095b6e815ba1708437eb405ea668c62a6040e626ecacb0e1",
+          "Mondello harbour front:mqWall": "7cf93ea265ac1c1a265762bbd167f9575e56f67d95e30e2ebf579193a2f5a5cb",
+          "Mondello harbour front:flat": "bf45e2e7edae8389bc0b3e4f23522527a89d7e243a8b482fb33de587b94a65e9",
+          "Mondello harbour front:mqFacade": "764f7ae38bde8c4662f5ad95899a7a13d0f8d1ec343083e3579bce9725c89a94",
+          "Mondello harbour front:mnTerra": "bc15c5bff50a4b2fddf0bdc3887333d1a96b937dc8390b6a1bfaaed93f156640"
+        },
+        "canvases": [
+          [
+            256,
+            256,
+            1000,
+            "d26e1881b2096d6583b1c81a6f5751918ed3762adb779b131704519bcbf66774"
+          ],
+          [
+            128,
+            128,
+            1002,
+            "97913224d3a9ea2fe4314b3dfbc1a819b96c1aa7821503ad77c9b0f873be834b"
+          ],
+          [
+            192,
+            576,
+            706,
+            "e8aaa99f7604a374487e8454f3b21afe759e7de49ca13fc48a27c2e0423eb776"
+          ]
+        ]
+      },
+      "Hotel La Torre": {
+        "placement": "aafb898168c9c1a6217554f6db4ba1a3bae5644fe58ec04c8fc58ba59c11eb64",
+        "userData": "ba86808fe2112b6c95517a38103f06c6c13079d438ab778fc4390438a67cad77",
+        "batchOrder": "d6db1776376eb0d1cd0f42bd9f9c911e6e3253fa56e97b229e17add20865cdd5",
+        "meshes": {
+          "Hotel La Torre:mdlStone": "bdceb40114a13104481eb44b8f65ccbdedfdaaf9e7f93011039a9dd7d38e2a57",
+          "Hotel La Torre:hoWall": "526cef1792ec1a3efe1a32fe4fc3fa21ae6cc4478809eae7ee9e4ae5831779ce",
+          "Hotel La Torre:flat": "829bd35d6ecfd2d05809df0a02062aaa042f76a0ef38404219e6bdd09e284f38",
+          "Hotel La Torre:mqWall": "191c2f4eb89a00f12a8247a833505ecb7613a570b38e3fa61177b0209f1235a7",
+          "Hotel La Torre:dark": "14ca52473ebf671792bef6b211de26f4638a449a0724afaee14b3592fb419b1e"
+        },
+        "canvases": [
+          [
+            192,
+            416,
+            719,
+            "cc602a5f894a4d22388efb7a93fa88d84a6c1f1499769af6cb060b4153ed35f7"
+          ]
+        ]
+      },
+      "Palazzo on Piazza Mondello": {
+        "placement": "f0d5e5cb0de85bfbdaffe162eb5abe0b374ee4c51c26842319afa7de06472674",
+        "userData": "04d728f07c388e4bb71823b4c0b7dfb84d1db6e711806fc5e39a5236c2709da2",
+        "batchOrder": "dbdeaca8bb77d226d9e96d76d8f56a33ce92aabb80f95914db3ce159b701a1a9",
+        "meshes": {
+          "Palazzo on Piazza Mondello:stone": "d24eb2b1e4259aa349f3b85d1d5d1855342e9baecadc121f34689dd226c06033",
+          "Palazzo on Piazza Mondello:mqWall": "8426301f1d7416142d13cf4d5abb738585bdd9ab2744a269de0446d5a781283e",
+          "Palazzo on Piazza Mondello:flat": "784ab97575d470b6f114558488d512ad8c09849a60043d6b3b8a2952442a8b2e",
+          "Palazzo on Piazza Mondello:mqFacade": "a5d8bd0e96a7080fdc149e5d9498a4198a6802a356f5f214a5bf829c4f6aff70",
+          "Palazzo on Piazza Mondello:mqPink": "52844b12a6d1e794ce93588c4eff7bd782693f111decbd433dd01ed9f1a01c38",
+          "Palazzo on Piazza Mondello:rail": "6062fa218f767d586bfe68466ba0ea5163a928bfcca396db550fc4504593e700",
+          "Palazzo on Piazza Mondello:mqSign": "a6135e2f2382b2b882231bbbdaf253a5048bcb19332752ba71f101e636fa44f2"
+        },
+        "canvases": [
+          [
+            128,
+            392,
+            1119,
+            "dad3c31df8f8db337a6072cb818d5f59b48c108ed1e1225be15d8ec984410e92"
+          ],
+          [
+            128,
+            24,
+            10,
+            "7e8b153334ee6fab6edccf3a54d7c7b385889b7989beb2446175e4a9002d8dbd"
+          ]
+        ]
+      },
+      "Porta Nuova (passage)": {
+        "placement": "4cc9fd07c2bcfbaa117417a3c792100c61faa1080d3d43bcb9b28add94dc70c4",
+        "userData": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "batchOrder": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "meshes": {},
+        "canvases": []
+      },
+      "Porta dei Greci": {
+        "placement": "adc8d7841e1f97ea2cf90cba05762316c88aada7ae18be5ab585b5eab77dfcd8",
+        "userData": "0e8c6d65feb98dad016e9e92a6e02fd1e8f4f1a3079993c8b158035bafa9b30a",
+        "batchOrder": "192310ce27c05913acfb12c38bef17d70cdd35391552e0e624511498229135ec",
+        "meshes": {
+          "Porta dei Greci:grWing": "fc7189c08ecb87a70de67db02f22ca43c56b0a70c249b5d157bb7aa8ad3f0051",
+          "Porta dei Greci:stone": "a9b84d3357fc91ae52b716119f07064e15e6c8d65e71ca1de092ae5ee6fdc412",
+          "Porta dei Greci:flat": "9b07eff919a62da3dc5a410e86739141656718a477aef237ee9b15bb2e56e668",
+          "Porta dei Greci:grFront": "234df7446d99a2d95878494a176654ce728d87ddc9fb22b4615509d5057ea626",
+          "Porta dei Greci:grVault": "cdab904e8eb233d8df822b59f4d412c5006a45e36a51696747700de53c385554"
+        },
+        "canvases": [
+          [
+            256,
+            256,
+            3954,
+            "c70c12b653ae9dd72b609b1f32fddfa003fb4bb225db1d44338846f69026e926"
+          ],
+          [
+            512,
+            512,
+            11454,
+            "21de30c6d58196144450b734b18b9dd4b084569b44cb694b57121622afb3066c"
+          ],
+          [
+            128,
+            128,
+            294,
+            "1fd0c0b02076a485b95fe9e6599cba705c1fe191dbc401374ded9c8788486388"
+          ]
+        ]
+      },
+      "Porta Sant'Agata": {
+        "placement": "00b3431184debdc69271d8742ce67399eff45e7e3b768f4dcad329ce181a8ec1",
+        "userData": "46cd463463fa12e2bfa14e2de8e8c365576f2de98d5f8caa794814fa9df7aa0d",
+        "batchOrder": "f8355d49eaa189786acf893060a1438f83ccfd3ab62e2989e00b26852ff7527d",
+        "meshes": {
+          "Porta Sant'Agata:saWall": "2a107603f65045f17dec8e49cf5552268c7506dcbdb8a9b0231adf4534f068c6",
+          "Porta Sant'Agata:stone": "f7cfaf282878e4518070855c3febd71d2b3edba1bc19988889f06e6b565532b8",
+          "Porta Sant'Agata:saVault": "9a3f05591046a7ba73f9011343ce9b65fb1d2916e81c0c47c3196ab6dcc3c8fa"
+        },
+        "canvases": [
+          [
+            256,
+            256,
+            5086,
+            "8d7d6ffa1116b2f3c295795726796f51e2a1a07624809e7148fe09cc347e689b"
+          ],
+          [
+            128,
+            128,
+            282,
+            "7b45652eba9f01278f80447e7d3a9e39f309a438e9f1cc6454a806641fccc5a1"
+          ]
+        ]
+      },
+      "Porta Carini, west pylon": {
+        "placement": "353fc1bac7c3a9dc97304bfbb7bd9ca0d7458b46dbc4108b86964629553f82df",
+        "userData": "8489a727da8a3af19886060590b62918b1d418523bf15d4f598ecd42db47b73e",
+        "batchOrder": "308c11c91502ae711707a7218a868277a6038a71a80eacd0886d3bd189973206",
+        "meshes": {
+          "Porta Carini pylon:stone": "9624bbc846239f88f0668383b9bd9486f007a2510a1741256a2bf8b085d61ace",
+          "Porta Carini pylon:caWall": "3304807f7130587a12d6938b835b9b5ba9256dea8c152681fb5c8ffca289f6fb",
+          "Porta Carini pylon:flat": "318a43e9ad3a4e5f720b1bb5dcbd622755f382f0125be3159ef13a9ebc3e9b54"
+        },
+        "canvases": [
+          [
+            128,
+            256,
+            2197,
+            "276cff9db0d7b8b6051aa1b45439e1b80e83294dd42741c7fe1e7596550a9f06"
+          ]
+        ]
+      },
+      "Porta Carini, east pylon": {
+        "placement": "df16a819fb8ae2c78cc55b3afc8bb42a360612b677fbb29e612151fee1866b43",
+        "userData": "8489a727da8a3af19886060590b62918b1d418523bf15d4f598ecd42db47b73e",
+        "batchOrder": "308c11c91502ae711707a7218a868277a6038a71a80eacd0886d3bd189973206",
+        "meshes": {
+          "Porta Carini pylon:stone": "13e3ae4c1a1937768267a616cd5a7a4b6af27cf7f4ea1d9715f4809c8efbd75c",
+          "Porta Carini pylon:caWall": "7e63c67180593830e86b94d616ebab8b69794ccbfbc11dbeb42c33434ecf8782",
+          "Porta Carini pylon:flat": "7925057406eb2e8ccb3c0ebbdc5904e1c46ba6c92e79bf532a68db2112cc0da4"
+        },
+        "canvases": []
+      },
+      "Arco di Cutò": {
+        "placement": "27a6ade45ffb230ec0c5313e32d0b5f08e5e3dc4990f12f8cd7e16fab7d40903",
+        "userData": "286d90eec40d3e94e82fa79f3c756c83dadb6cec36a4f77c19b266494a52bfe8",
+        "batchOrder": "3b20888e25284c21b908922821ec45ad363c3764ea593e44e17671716138ce76",
+        "meshes": {
+          "Arco di Cutò:cuCentre": "0497cd866afd63145195e6190f6e31d1e650c43f2f66e095e7190cab07b101fc",
+          "Arco di Cutò:cuWing": "24b451e3579ffb434b1a359b8ee4fd379f55476bedd410de7ce10bcc7bc49589",
+          "Arco di Cutò:stone": "6f46dcd632c402fcda80537920e2e4ddbc19b0b0ac521142a635d5c0b1ec549a",
+          "Arco di Cutò:dark": "3c7da4ddabeb261141a085597b30b970da88530f67a2fc226b64379e148ea50c",
+          "Arco di Cutò:flat": "d7045b8fd2cdb1891c6e2a3a1be17cb7f8a55140fc854f6007ae66f3996f2911",
+          "Arco di Cutò:cuCol": "fc805eac2233c0f20a2b66f50087141fcbb8a0ecd72f761c15379ad2e92b5c37",
+          "Arco di Cutò:cuRail": "f4b42660a179ccd2c43efc017b1d6cd7cc59b36b2f74b3927a60ebb730d9c537",
+          "Arco di Cutò:cuLamp": "27939862108af9e5c75c1368cb8605cfdebbc4b5cfe114bedeb430d8b533d8b5",
+          "Arco di Cutò:cuLining": "498db9d27fa96b5ae4e29a435d28ec0d0763f5fed28fedfa7cfec8d11c91c2f4",
+          "Arco di Cutò:cuFloor": "cceb07cc3d88bf4e2b3b8263635c1a28d6cf3a5eef4d82949b51935151184528",
+          "Arco di Cutò:cuSide": "37b0be9037b0191bf540cd27e578d84998541517d2317ef868b2af1c80000915"
+        },
+        "canvases": [
+          [
+            768,
+            768,
+            25747,
+            "5c978a27dc87a98b4761ac9c8c9382bc511f93a99c1b32e29df4c5dda7558b45"
+          ],
+          [
+            512,
+            768,
+            18096,
+            "2bab1899dafe2674c9f5a50c376c250cd6310122327cee72aea29707e616f714"
+          ],
+          [
+            128,
+            256,
+            1961,
+            "d71b5b3dab18b3b75063fef621770e60e124f6c47db6346de151fd25f9cd9322"
+          ],
+          [
+            128,
+            128,
+            23,
+            "82ca2d2e76c3fb3a4b86077cf16f7bbcb1990bb21869902e448f2ca3f597495f"
+          ],
+          [
+            384,
+            576,
+            3976,
+            "5afb11760f5ee6d85644d7fc83b929b27793220ee16a53dfbddeb3383d6977f3"
+          ],
+          [
+            128,
+            128,
+            1270,
+            "8576f1ceec4c19529f5ccdc5c59761d9626c8b59704d488ceb557af6086a5c72"
+          ],
+          [
+            256,
+            256,
+            2882,
+            "395420aabc066f41ab84e25ccaca1af4a7106b74e15e3c1da29cc1a4dbc01ab7"
+          ]
+        ]
+      },
+      "Porta di Vicari": {
+        "placement": "643ff593eaaa66f6f590955c1ce21d0a6345fb9118533a1a938015b2219572a7",
+        "userData": "e7445e7471486a317bdf2a426fbef81306f97a64c8760afaba26ff265d38f330",
+        "batchOrder": "2a8bc7fd27fa2adfca8d2959540b7fdcfbc94629a84d7505425bbbbaf5449bb8",
+        "meshes": {
+          "Porta di Vicari:flat": "f7500f0e2dfd45061ea5c63929a332d3d322f7ab6bab3f3baa1ea8b9eb49ba92",
+          "Porta di Vicari:g1VicF": "566055e2cd784c7a8ab19dd77fe80a85dcf157f414316653d5dec46ef03495c5",
+          "Porta di Vicari:plaster": "0d6eaf8b45bbf691db6a3de83a49879b2814a0e9ed493a1cbb3e88395995d1fe"
+        },
+        "canvases": [
+          [
+            160,
+            512,
+            2383,
+            "b063cd47177a37ad4074b8dfab8d86eaec57009a34cb95421ac9cb3ce4057ad7"
+          ],
+          [
+            128,
+            128,
+            872,
+            "2da41ea74c07ad71d56777e01a4dcabe9495eff1ed1d48a7734f0d43e51890e3"
+          ]
+        ]
+      },
+      "Porta Mazzara": {
+        "placement": "254bed556c561f7ac2067fb38060ffceeb48e5f0bccc35fddc927735ff24a79f",
+        "userData": "2da1fb20fa7a069dd56ae3d0ff79816c84c8fe062272526ef9b53ee4612b7f82",
+        "batchOrder": "4f444876a581bbf29279b4b33c2d7153821fa9c69903ffba61a890fd4c3ec065",
+        "meshes": {
+          "Porta Mazzara:stone": "4b2b404e0adf9d999b5815915d08fe40c89c0195252e10d3257e117310ea8198",
+          "Porta Mazzara:g1MazF": "6ffd07497c9c9b8603445b58d91a51ce8a6ff845cf9a5e6605bdb975778afb0a",
+          "Porta Mazzara:rail": "7564a5a15cbcef6753b3ce1be7334a538b5408e0d216fc03f28a021cdf7e77be"
+        },
+        "canvases": [
+          [
+            288,
+            168,
+            8955,
+            "0af82c0d0dd9294d3d20e271d7070cb3d21d6e7dedbdd384baf4212f5afa9b2f"
+          ]
+        ]
+      },
+      "Porta dei Leoni": {
+        "placement": "fb3c78cd1252d6e51fe2c39e16d8eb8c5bb13f5ddbecda5ee23f50de0e27b0f0",
+        "userData": "5df79daaf3bc247352a38639fc9860f4d0e3968f61b555e89c329ea4a94c4ed8",
+        "batchOrder": "0270faf32a34a2739cc8007be7c69e6421f492effc306336b3f0c55a4704e3c2",
+        "meshes": {
+          "Porta dei Leoni:plaster": "20ccb84a77f66aec0feced123b66bd50207cda19ded3a08e97f1a47f98b6f026",
+          "Porta dei Leoni:g1LeoF": "f1ce8b64e50bfaf2cbe6748698fedcd20938323ef3c794d7c95d7f2fd854f05a",
+          "Porta dei Leoni:flat": "f1476ffcc9d8795676213190a6cbb74db307c9ca20f858165fbb54e4728ed2d1"
+        },
+        "canvases": [
+          [
+            288,
+            128,
+            3210,
+            "5c1af47389e8f2e536e1d72434dbdbc4419b09c7498d0711b588cbf328bee8d7"
+          ]
+        ]
+      },
+      "Porta Reale": {
+        "placement": "8c076ac12654d635d6bf7b294eca3579387c2eb13ca621593c07ce72b5a6f20d",
+        "userData": "90228e18d6e5b822ea5606537cdc3a48cb05ba221f12443e7df75ceb99330159",
+        "batchOrder": "9d55810006812e5ae3a4fb9b4e5079bda75a8979d1cc5cd64236f507c2827677",
+        "meshes": {
+          "Porta Reale:plaster": "cfaf88c6da3d1009d1e31a03a1f7920ffa6483aa76a9143653c3d69059b864df",
+          "Porta Reale:flat": "087e9d27719f58684e727242b5287bc8276ff7784954b7a704f1fb5bf12e4f5e"
+        },
+        "canvases": []
+      },
+      "Mura delle Cattive": {
+        "placement": "93c2a2dba4085ef6a9a3fb596cb59831525aa963db7b7c29333c1b35c565a548",
+        "userData": "7264ded08f01f7930ddf2cbd2c4679f6a423051e841d76f4fff547ea0442adce",
+        "batchOrder": "dc37140f35bbaf38f51481766d0a66b1083c99add9df5b92e992a5756ff5e5f7",
+        "meshes": {
+          "Mura delle Cattive:tufa": "909a4fd523aa00b61265de81c0d0d4763a5d1f1c25b1fcde0e08a185eb4bbd34",
+          "Mura delle Cattive:flat": "b9489fb6f52ad063e1581c1a096b0fc6155c8d5a9c9287fdc3f49473dfb807c7"
+        },
+        "canvases": [
+          [
+            256,
+            256,
+            982,
+            "c6e789c474ff1dd7bb529748466f6208bb541051d6abd15e43e799e3305d242d"
+          ]
+        ]
+      },
+      "Mura di Palermo, Corso Alberto Amedeo": {
+        "placement": "6efb3efb184d52651cf38c47176a086b0ee434b624566d9a0f181a47d486c74b",
+        "userData": "192f3cadb54013db87fec70d17e53cac06115b6d87a1aa64da655e5553c1a77c",
+        "batchOrder": "0c9ae737bdcec9e62ae649313a7fbb20f92ac9725453ce984a8aedd26f6143ab",
+        "meshes": {
+          "Mura di Palermo, Corso Alberto Amedeo:stone": "2868685fca9589bf8ff31371be0bbce6c9724314263826f3a60652c6ba6c7173",
+          "Mura di Palermo, Corso Alberto Amedeo:flat": "0573c003b6ebf2098e773c748be8d0c057f2d9030a2b6f89dc1348ca8c97d4ac"
+        },
+        "canvases": []
+      },
+      "La Cubula": {
+        "placement": "4f293b842bf9d0e2b5dc54245b2b95e04d18c987fff69b1a20734d951dd29e3e",
+        "userData": "045ac3bd28961d90e76715204931e03189ca5f91147a122e96ba5cfa7df4922b",
+        "batchOrder": "0cbaa01e24300378f886fd23c74e9085ce704382bb2f5246a4aeef7dfe13728d",
+        "meshes": {
+          "La Cubula:g2Cubula": "f4a57852b6bcf4d9b19c0627763488bcfe700a77c255aa24148eb55fc56e5405",
+          "La Cubula:flat": "bec3f401cdcb24ffd802f95b84ddfc5cd719c840df1949e6f0d96d79a969e235"
+        },
+        "canvases": [
+          [
+            256,
+            232,
+            2848,
+            "c481c43b3e9b9cf755dfc96d93bd5991b55865a934f051b65deecf46796e56e2"
+          ]
+        ]
+      },
+      "Castellaccio di Monreale": {
+        "placement": "bee18035fd6b3b3f9b7f23f3f3d24664c90e79052c55154576ecc5db4230d675",
+        "userData": "7d7d44312254dffd59c92c6ff5137d0636d002513d5e4af7bf37bfb84431a2a4",
+        "batchOrder": "63e05018c51848708c280554f648df2421ce177802830b3d30043aea7555b90a",
+        "meshes": {
+          "Castellaccio di Monreale:g2Rubble": "491f7adca970ffe965ed55136fbf049483b8709ed3c309f22d2d0fd589e78db3",
+          "Castellaccio di Monreale:flat": "c1626b64172bac15d1f189724c165a79b4ef0e489c8478284f321a919bd3492a"
+        },
+        "canvases": [
+          [
+            128,
+            128,
+            2086,
+            "83ee46734c5a18f1cb5dfe3c76f4ebc26457ce5a423847fa72c4a3c5c93061ab"
+          ]
+        ]
+      },
+      "Castello dell'Uscibene": {
+        "placement": "3edbb1f8281cbcb2c87d9743490986eb5d5ca500a80cde37071a1ad769e12922",
+        "userData": "5325b5c480bc5ac7a50a2e99e0355c8531a769f8baed8f1511fdb9d97b8f87c6",
+        "batchOrder": "59907eb9298f72b478bb36583478f08ab08b95df953b179c5b94fda70e1d07cc",
+        "meshes": {
+          "Castello dell'Uscibene:g2Usc": "89dbf97c0dc6e5a318bd92df98163c5468c8120d5d7bff42dabd5376c339e241",
+          "Castello dell'Uscibene:g2Rubble": "62cbd9342589059e2c54fd8c090b907a034b73fd50efb8804ff86680e8364fb4",
+          "Castello dell'Uscibene:flat": "f6d0010ce93b1e32d80896eb004ee81b770269615ed1e2cabf30b3531487d9e4"
+        },
+        "canvases": [
+          [
+            320,
+            128,
+            6713,
+            "8b681487e1f14c80b512e608814adff995578a0d711bf84c44197cf0b9e3e332"
+          ]
+        ]
+      },
+      "Torre dell'Addaura": {
+        "placement": "54305c2c21dccfa4c84644e766a658320f85cad240c359cadf09834a0d8a420e",
+        "userData": "9cb80aa1d290eab6f30854f501e24977d7f7dbbe0d9886f02276726582b6c037",
+        "batchOrder": "858eff8cdf04d2b4979d31ad93fc3e63262cc00d5b52192a5d916bf25af05041",
+        "meshes": {
+          "Torre dell'Addaura:plaster": "431bb9e8d95f5a31379b7fcd8370a007a1fe6feaa17045cb4e043d45635282ef",
+          "Torre dell'Addaura:flat": "7cd4b7f5a939b10be6dbd2ed9df7758da9df94c4bc8946a4306266b5fc131163"
+        },
+        "canvases": []
+      },
+      "Torre del Rotolo": {
+        "placement": "fd9e95be32a6682d908a1d50237cbf52e1769ccd0e3d771fa82244f9dfa2d0ba",
+        "userData": "9f89b006fdac1735ea911be1d4f6a8cc79011a9ac30dbb6b3aab06b1e9cb39a1",
+        "batchOrder": "d3e85a6835a087c9a293bf2f2e8320f60646d7a2c7c7e2d29bac45a96e245dd8",
+        "meshes": {
+          "Torre del Rotolo:rock": "99ccf80a1725d41facdadecbcb6431aa901949614d21fc37b4c4bacdbf3d14b3",
+          "Torre del Rotolo:flat": "1d915e89c34fc6c2168036a4e61de2dd360ece645360098c2d5693668bbd17e5",
+          "Torre del Rotolo:g2Rubble": "4ba0ef9540b7acdba78fa8967756410e0ce46af060977bc8b08a368dd4879cf2"
+        },
+        "canvases": [
+          [
+            256,
+            256,
+            3316,
+            "af66d88074229dfe89c193419daf9c0e952ca8c6bdc951452fdbd353d7651fa4"
+          ]
+        ]
+      },
+      "Torre della Tonnara di Vergine Maria": {
+        "placement": "871ff532f59c1f05f8d35160ec77c38f2b4be47da242c8be02eb34586d1b241b",
+        "userData": "c342bb8bce10d0bd9fcaf6fee3d528c23784075b9211eb7778b1ee3da1a67e94",
+        "batchOrder": "cc21d623e34439601fd3d7ed7f35a272628423f2a72b4e4a91364c3963d52949",
+        "meshes": {
+          "Torre della Tonnara di Vergine Maria:plaster": "742e102140658620f613bb394edf039cba0e22eef82bfb876c583362b1543836",
+          "Torre della Tonnara di Vergine Maria:g2VM": "a2160d2088fe69dfb77fdb77971dd28d79dbd0b8b743a30df03dccef519d4e72",
+          "Torre della Tonnara di Vergine Maria:flat": "79c3dc632806d9270185067bd3de1806f1f6f27ed54becfffd03838b5d8d701f"
+        },
+        "canvases": [
+          [
+            512,
+            192,
+            5440,
+            "618b920bd451b2b50f703a358889fa4f2e1b4d02f228b470708f5fcdc97fc78d"
+          ]
+        ]
+      },
+      "Torre di Fuori": {
+        "placement": "a525ffb32e9c0f78c58a21a33909566cf1374e7676ff74aa836ba131f9cf8adb",
+        "userData": "53c90772bfa7e8d6c6ea238f74ad35865aef9bb7c83f6364712a98c2290dc08f",
+        "batchOrder": "a33a09bd378a2f3c7f070390a55aa2b0ffcc6ca44ff08cfa296b7e49c35ef604",
+        "meshes": {
+          "Torre di Fuori:g2Rubble": "175fd6ef1992d179cd26f69d211c005a54697c9306c7ee3d82e3f85eb0958526"
+        },
+        "canvases": []
+      },
+      "Torre di Dentro": {
+        "placement": "1e6ab4ca48df5d63ee8379cddef54034ff73d97898f8a082e84e44ff41945695",
+        "userData": "dafd4dbbe5d498d039804e4a5a8261b408fcdbc364744c54dc5f002140104a2b",
+        "batchOrder": "88af56e57936bf4b8b3af4bb1889dfb5da4519c60a8db1eb5554bef30d9cd0ca",
+        "meshes": {
+          "Torre di Dentro:rock": "c2fe1effbfd189416030cf5cbedebd0ba2a670d01400afbdf76778ce4d1c5fb8",
+          "Torre di Dentro:g2Rubble": "24f3f1392eacb17fe196ef86852911152c27867e046c9153484cd3599eb9a115",
+          "Torre di Dentro:flat": "92e1c939fa3b41e966ec05232250378a63f375156e403eb985336a6e3bdf2af2"
+        },
+        "canvases": []
+      },
+      "Porta Nuova": {
+        "placement": "56b8b794d4fdfcf454d1f3dd5060c0ee4dbd5e950a9d58b69eeb69af62588149",
+        "userData": "230b865c0cbd2a3e630f986ceb149289fda75680236ad567cb4d6c6504c5207e",
+        "batchOrder": "49457112313a5faf4e7b0640087ee38fb97d7c490fa6372d1cf110ec25befda2",
+        "meshes": {
+          "landmarks-ashlar": "e75398e6d5a05af6ec97bcf4d3fef914c407c0f1274cfb03a7f678850f406787",
+          "landmarks-rustic": "c815a81d0a6dbf93c57550d078101f74cb707b13cec9dc184a3b55d037fd49a5",
+          "landmarks-marble": "43778b8a52bb53d716e684c8b42a5bfab5088b46c52db4639b6abd408afcafc9",
+          "landmarks-balus": "f70ec60f202e27856c28f0f439c57fbeda777cab3cff04019f56957ed7858e73",
+          "landmarks-flat": "a3f3842c9df62fa781b70d11d5f3c325a93217c038df78188f6f5c2579a44892",
+          "landmarks-majolica": "bb16b0dee9116bde1991c4180219b0454810c1fcfb38a30f423fd8571ca404f0"
+        },
+        "canvases": [
+          [
+            512,
+            512,
+            3820,
+            "86ad1745db051c3b1c9ed2cc567fbbc6c56b3dabafb7682d84c464cc54fc364f"
+          ],
+          [
+            512,
+            512,
+            3798,
+            "2bf83fdc976e6e0d776100683eae96a57ed06359f333467f2b5250f7653e9c95"
+          ],
+          [
+            256,
+            256,
+            2002,
+            "85217b6c7bde5ad170e9713bd784271e101d7f98fb7290340d858008b5ef982c"
+          ],
+          [
+            256,
+            256,
+            1502,
+            "b1495a97f01db7ece236a7173897dce49915b41499cf9373b61af9f8265234ab"
+          ],
+          [
+            256,
+            256,
+            1811,
+            "44b2b58575894d20f88edc671e70ac747f10872dd05602b1c2ac17153b141a3c"
+          ],
+          [
+            256,
+            256,
+            546,
+            "36e2be820157c41dccaec057b468aff8648ca5ac6b648c4aef03dddc2e27b6d1"
+          ],
+          [
+            256,
+            256,
+            2982,
+            "41beeedb1fbbf3b04fb829be670541dbc9f080821a849c097e275d5bed095803"
+          ],
+          [
+            64,
+            64,
+            16,
+            "3d3cc9fc902033fe03db6fca7cedce4c95a5249f58fab073e85c93a6c61a7b8a"
+          ],
+          [
+            64,
+            64,
+            8,
+            "3a2bd18560f3492046e376ef01966bee0203e645889f55224a69e8b8c3832466"
+          ],
+          [
+            256,
+            256,
+            2106,
+            "29641b92c33233e21db20fc75655b392f3aa76542f176fb5f2999d4e81f5dd86"
+          ]
+        ]
+      }
+    },
+    "intertidal": {
+      "Giardino Inglese": {
+        "placement": "00b5e158968549f48f30cab69b617b32dee179a8b584ce5f92db9363b109769d",
+        "userData": "9f73b12832d0591dcf5539545c74d57422cd715398e082db4444ecb0d94d7e8b",
+        "batchOrder": "f0b72b917559f6a56bce35e09571c79dd3ef99e85186340635c286db61fe1ea0",
+        "meshes": {
+          "Giardino Inglese:g_gravel": "ea719741c7d5fa855e0e1a62e03e6cd1ff7c9f538997f271090ca822d6d2b060",
+          "Giardino Inglese:flat": "5b8f5e7b8a306545698b8c87d7fd3484a48325c63bb07504889b84d4e8d14903",
+          "Giardino Inglese:giPav": "173f263af3db7525cfd75b520353b1e9ef97ee19f3c5ae69382ad005f4c2d98d",
+          "Giardino Inglese:g_bed": "d3e545098faeb3f6f1fd74c09c78df4ab27d62f1f89aebd260f5b7fe4bdc3afb",
+          "Giardino Inglese:trunk": "6000c66ca96ce8cbea94885eda127e962644a6d2d950e8b71a4bc3733d3fec63",
+          "Giardino Inglese:palm": "fa5d180a52d83258ce7ffed146e739c9305df403a9012270cbc545767cc64c86",
+          "Giardino Inglese:g_bark": "66ca1b3ba905f157c6cffbaf61db2a2db87213678a7cd95c513d88998430206d",
+          "Giardino Inglese:g_leaf": "0074c72c7ad61e7395f59f06864243edc4af2995d843cf751f24051240587642",
+          "Giardino Inglese:g_card": "a8dfdc618f692e5c365d9c7f66c91a2a1cd9fc3c26c017da1a7412a2225041a2",
+          "Giardino Inglese:g_wood": "0c4cf36bcdf9e0c8080b90dbd24049f25b1e09788a9770eafd238307358c10e4"
+        },
+        "canvases": []
+      },
+      "Piazza Mondello": {
+        "placement": "0a0a4109b5ccae5724aaac1953591739b5cd0496748cfa8146a42a5f26baebec",
+        "userData": "d1da045ae8a45e7162476a6b2e87d155bd8f654a2cb4ed2dd4370b2a305fa618",
+        "batchOrder": "9c06212038451e5cbb54edecd95b1b3cdd7211a221c325b29b9cb8665023c983",
+        "meshes": {
+          "Piazza Mondello:flat": "7a1d10f5c1d17c061dd55926a5dafa6b8edf8d94d4cf9cc33ad475c656ca5a68",
+          "Piazza Mondello:g_stone": "5d8e9c2a9b64017831e6f9611331db5040bd2231a85ed4c1451fd99f6072f9c2",
+          "Piazza Mondello:rail": "1bfa236eab852811538056296e668a539602d1043a8f50b738cd168e86809178",
+          "Piazza Mondello:trunk": "3ca1750380239dec442ef2939d895b0c6ad8e96d7ed844331fef41e28d065487",
+          "Piazza Mondello:palm": "75344a14f55cedf76d356696a893669288ec9ee5402ccd5f9a087fb4b973c29c"
+        },
+        "canvases": []
+      },
+      "Mondello cabins north": {
+        "placement": "63c1f418f033c2dafecb40fdf9f27645d3de24d2ec29bc20797c5b777724cb51",
+        "userData": "689402f1218de545934bca37903bb20d10de9f7aeefd6f7380281e41a623bc1a",
+        "batchOrder": "838af98d035945d9fe670beaeed1e21a86f15aa9d9d83d1c81ad1fdabc486a0e",
+        "meshes": {
+          "Mondello cabins north:mnCabW": "8ecc3b4082ecf65332a46e229d26ba2790fdb5d97183a325dd65bcbe1700d04d",
+          "Mondello cabins north:mnCabR": "74db9715b1579793c5bdf71279d270907f57f7d12e314dbc9961bf8e5ef37572"
+        },
+        "canvases": []
+      },
+      "Mondello cabins centre": {
+        "placement": "d072fa013e057ed6f059d506a2898cf6d1f3bc2a175997f0901c876c56964cf9",
+        "userData": "651a704974a80af453ee12668568a5b30cfefa4d2f1f95d203fea29cc807f9d9",
+        "batchOrder": "e0fd221c57157f60139858779c3436d10d792cc71f0299a5112c1dcc6bfaea64",
+        "meshes": {
+          "Mondello cabins centre:mnCabW": "0b68a9d33f1983c0ca2a316d208c1b582216a29f5655f9b7cd4b6f51209b744d",
+          "Mondello cabins centre:mnCabR": "08140a3810c252add21c69aa0486e1f7293e846b4eeff9afe7aeb4740f2e76fe"
+        },
+        "canvases": []
+      },
+      "Mondello cabins Valdesi 1": {
+        "placement": "03f89f7a7bbadc93d9875b36f3944523d4014104cc8f43e0e22046608b51ec5c",
+        "userData": "38ba8b49b382cc71b84540658b892dcba00d897107932dbce84dedec54ec4744",
+        "batchOrder": "57de067f97d5e4c9df91296a6d9f0711077f3e48ab6062a69ae51916d467c45c",
+        "meshes": {
+          "Mondello cabins Valdesi 1:mnCabW": "a1a8947bdf2284fea3f6dd448c6c7a7c1fd2316736c24a8aae819cff0a85b5ef",
+          "Mondello cabins Valdesi 1:mnCabR": "cd0b46fab513b5adb4b441bd44bf7a4591ee84b84639b35ad2e727f5004641e3"
+        },
+        "canvases": []
+      },
+      "Mondello cabins Valdesi 2": {
+        "placement": "71d18a02ea4e226d83aab979da2e6fd38f2b026aec5f33a664c69b283adc7f57",
+        "userData": "a26e3c8061b589809c776f6fc0b6365d6b60e6644291fb7722cf81bcec073634",
+        "batchOrder": "f91b6ed97bd9334c4e2472b3b81dceece120365ad4271ed554cf61230bd139d3",
+        "meshes": {
+          "Mondello cabins Valdesi 2:mnCabW": "e55c2b197f74f5b0a2e3a85087cd4e0cf5dbe2787773e49e927038dc29f0db3b",
+          "Mondello cabins Valdesi 2:mnCabR": "581be55bf81ecbb993aeaf03ad1cd63eb5fca48ba87652160274c2dd26e602b2"
+        },
+        "canvases": []
+      },
+      "Mondello lamps north": {
+        "placement": "892dfef5e6d6e8214ccb07a4673bdf75ee60422c51ad96aaa042329eee32faa1",
+        "userData": "f8c45f60e1fab278c054c186dcd2a743d7701e9798eac3f9fd06e7619aadfc33",
+        "batchOrder": "239311e3ee2c83dea7e9ddd780cb721ec9e33991eb47ccfa26aa8d663495f9ec",
+        "meshes": {
+          "Mondello lamps north:flat": "bb31cff44a5723cdbf1aa120f5772eedea8eac3d9c139f3bef273841815b0289"
+        },
+        "canvases": []
+      },
+      "Mondello lamps middle": {
+        "placement": "a9512f37b8f67fc14987610844cf5094cd325480e0e946001b2bc72e69611929",
+        "userData": "86c33d4d4fefc491fb3e1532d32fd9a0a660e61506c1dfd7e1d9a0f9d2d9acaa",
+        "batchOrder": "94505bd5dc90fa29f500c2338cdfdba215b50e358ad11b03dde24ac268050ca4",
+        "meshes": {
+          "Mondello lamps middle:flat": "55e6c7287c6dda60d1ad78bb13c0190a0cc78f258452318540f27c2b1a239d04"
+        },
+        "canvases": []
+      },
+      "Mondello lamps south": {
+        "placement": "91b15712f552ff1033c90f0a8609a9f6a7d2867375863cd64e861e9e51fd877e",
+        "userData": "d5728471accded05929247e9b7971bc51a8f4cc17576de3a24af12c9a6175431",
+        "batchOrder": "7321db29972293c1984fb0a05f0cc47cdf40c919ea981467ebbc62a8c86fb220",
+        "meshes": {
+          "Mondello lamps south:flat": "ef5abdbee148cbf82b308036ea1f1a9f47bb9f09066cbac0566525ab35efa079"
+        },
+        "canvases": []
+      },
+      "Mondello harbour and tower": {
+        "placement": "c5b6dd2576d3b7beb7b79612d10d5fd5c7283d8fecba4c6e540759aaa56ba64c",
+        "userData": "83ec8f46e30ec12cffaae9ba15a820c3f7563ea68156ad03d90fce9a451803b9",
+        "batchOrder": "d48df5632a32deeca6310f02d7efc97fdea9222e7934367d1e514c007f9e4f0d",
+        "meshes": {
+          "Mondello harbour:mdlStone": "614e1e2c74e2814622ee4f2c963ec3f4b23e1b059958d95a5cb246d668830754",
+          "Mondello harbour:dark": "d96347ad5389b27368d3e09cfeafd33a7fa236ac81c64d58e17ea39d057d1c5f",
+          "Mondello harbour:mnHull": "14bdc9183d927c28534ce94ae856a6e62fc6798ad645cbe4213ba383376f6d41",
+          "Mondello harbour:flat": "23654e4fa7b65b97b960de558cfd56a064c0bdba118b748b4718b3a2f1d149a4",
+          "Mondello harbour:mnTerra": "c4a71761ad2dc04395ec3745582641a430e36b2081f5d3747843dcc5300247a1",
+          "Mondello harbour:marble": "c18d7f5634cba51aff5f23356389d7b6a5e097877489741f584f854abba0802d"
+        },
+        "canvases": []
+      },
+      "Mondello harbour front": {
+        "placement": "5ffd9bb0a3a3230b29b855669481d4f0eae9533e8fd52eb308dda0a23f758746",
+        "userData": "5680f6d6e553a9eceec53c02ca7caac8d57812787618c89003534f921d8ee475",
+        "batchOrder": "4a1b1863bfa2a6e6c7488457a44c73a6106b4ee869ed0afd0fbe1f05b7dc1307",
+        "meshes": {
+          "Mondello harbour front:stone": "c7cfc17e56fc914f1dc375390c3cc17968e72b9fac1ff82c4e4534c6d88e330e",
+          "Mondello harbour front:mqWall": "40b71f598e54b362dfc49840011c4ddbc5cee23a05ecfbdc9c9e1309bbebd6b0",
+          "Mondello harbour front:flat": "ec7806b9b2a5440075d69d10ab9b45333e846188391fef19f5ee545bd5cff565",
+          "Mondello harbour front:mqFacade": "d259c8eb4c69d0cf8b1e5e28d4debbc24e4ccc9474004555ec51c9d9ecc9d527",
+          "Mondello harbour front:mnTerra": "53e4cb58bd5082f575a97f05211c4e00d7d26f2195c4f9f09a68169871e19e2f"
+        },
+        "canvases": []
+      },
+      "Hotel La Torre": {
+        "placement": "aafb898168c9c1a6217554f6db4ba1a3bae5644fe58ec04c8fc58ba59c11eb64",
+        "userData": "ba86808fe2112b6c95517a38103f06c6c13079d438ab778fc4390438a67cad77",
+        "batchOrder": "d6db1776376eb0d1cd0f42bd9f9c911e6e3253fa56e97b229e17add20865cdd5",
+        "meshes": {
+          "Hotel La Torre:mdlStone": "bdceb40114a13104481eb44b8f65ccbdedfdaaf9e7f93011039a9dd7d38e2a57",
+          "Hotel La Torre:hoWall": "526cef1792ec1a3efe1a32fe4fc3fa21ae6cc4478809eae7ee9e4ae5831779ce",
+          "Hotel La Torre:flat": "829bd35d6ecfd2d05809df0a02062aaa042f76a0ef38404219e6bdd09e284f38",
+          "Hotel La Torre:mqWall": "191c2f4eb89a00f12a8247a833505ecb7613a570b38e3fa61177b0209f1235a7",
+          "Hotel La Torre:dark": "14ca52473ebf671792bef6b211de26f4638a449a0724afaee14b3592fb419b1e"
+        },
+        "canvases": []
+      },
+      "Palazzo on Piazza Mondello": {
+        "placement": "f0d5e5cb0de85bfbdaffe162eb5abe0b374ee4c51c26842319afa7de06472674",
+        "userData": "04d728f07c388e4bb71823b4c0b7dfb84d1db6e711806fc5e39a5236c2709da2",
+        "batchOrder": "dbdeaca8bb77d226d9e96d76d8f56a33ce92aabb80f95914db3ce159b701a1a9",
+        "meshes": {
+          "Palazzo on Piazza Mondello:stone": "1039ef7c6561aa6164840a31c9170a521b5072d54564f191f275e481214c3356",
+          "Palazzo on Piazza Mondello:mqWall": "0a525a9717bf85574e1200a98b8adb27164aef0ee374492f5164612354c4e98e",
+          "Palazzo on Piazza Mondello:flat": "5e66ce5ebd7529882d72a6cb429e335bfee24002fe21e0206909f420858556cf",
+          "Palazzo on Piazza Mondello:mqFacade": "6d08ff6f85b751c07218a8c3b03e8ec7ab7aa64fa1ec8c65dd7abaef64574508",
+          "Palazzo on Piazza Mondello:mqPink": "c17a230fa72ec18bfa04550c2b0d11d90d3d08cf4be5976f4f2729e61570e58d",
+          "Palazzo on Piazza Mondello:rail": "caf2b0a866cdd2521ab873afb3afb7ab79a62479339e3208065c31e39885c5af",
+          "Palazzo on Piazza Mondello:mqSign": "ddf9b3e729f9262d111bd8f0403ff847dcf13230090a262088f0d66e54ba3954"
+        },
+        "canvases": []
+      },
+      "Porta Nuova (passage)": {
+        "placement": "4cc9fd07c2bcfbaa117417a3c792100c61faa1080d3d43bcb9b28add94dc70c4",
+        "userData": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "batchOrder": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "meshes": {},
+        "canvases": []
+      },
+      "Porta dei Greci": {
+        "placement": "adc8d7841e1f97ea2cf90cba05762316c88aada7ae18be5ab585b5eab77dfcd8",
+        "userData": "0e8c6d65feb98dad016e9e92a6e02fd1e8f4f1a3079993c8b158035bafa9b30a",
+        "batchOrder": "192310ce27c05913acfb12c38bef17d70cdd35391552e0e624511498229135ec",
+        "meshes": {
+          "Porta dei Greci:grWing": "fc7189c08ecb87a70de67db02f22ca43c56b0a70c249b5d157bb7aa8ad3f0051",
+          "Porta dei Greci:stone": "a9b84d3357fc91ae52b716119f07064e15e6c8d65e71ca1de092ae5ee6fdc412",
+          "Porta dei Greci:flat": "9b07eff919a62da3dc5a410e86739141656718a477aef237ee9b15bb2e56e668",
+          "Porta dei Greci:grFront": "234df7446d99a2d95878494a176654ce728d87ddc9fb22b4615509d5057ea626",
+          "Porta dei Greci:grVault": "cdab904e8eb233d8df822b59f4d412c5006a45e36a51696747700de53c385554"
+        },
+        "canvases": []
+      },
+      "Porta Sant'Agata": {
+        "placement": "00b3431184debdc69271d8742ce67399eff45e7e3b768f4dcad329ce181a8ec1",
+        "userData": "46cd463463fa12e2bfa14e2de8e8c365576f2de98d5f8caa794814fa9df7aa0d",
+        "batchOrder": "f8355d49eaa189786acf893060a1438f83ccfd3ab62e2989e00b26852ff7527d",
+        "meshes": {
+          "Porta Sant'Agata:saWall": "2a107603f65045f17dec8e49cf5552268c7506dcbdb8a9b0231adf4534f068c6",
+          "Porta Sant'Agata:stone": "f7cfaf282878e4518070855c3febd71d2b3edba1bc19988889f06e6b565532b8",
+          "Porta Sant'Agata:saVault": "9a3f05591046a7ba73f9011343ce9b65fb1d2916e81c0c47c3196ab6dcc3c8fa"
+        },
+        "canvases": []
+      },
+      "Porta Carini, west pylon": {
+        "placement": "353fc1bac7c3a9dc97304bfbb7bd9ca0d7458b46dbc4108b86964629553f82df",
+        "userData": "8489a727da8a3af19886060590b62918b1d418523bf15d4f598ecd42db47b73e",
+        "batchOrder": "308c11c91502ae711707a7218a868277a6038a71a80eacd0886d3bd189973206",
+        "meshes": {
+          "Porta Carini pylon:stone": "9624bbc846239f88f0668383b9bd9486f007a2510a1741256a2bf8b085d61ace",
+          "Porta Carini pylon:caWall": "3304807f7130587a12d6938b835b9b5ba9256dea8c152681fb5c8ffca289f6fb",
+          "Porta Carini pylon:flat": "318a43e9ad3a4e5f720b1bb5dcbd622755f382f0125be3159ef13a9ebc3e9b54"
+        },
+        "canvases": []
+      },
+      "Porta Carini, east pylon": {
+        "placement": "df16a819fb8ae2c78cc55b3afc8bb42a360612b677fbb29e612151fee1866b43",
+        "userData": "8489a727da8a3af19886060590b62918b1d418523bf15d4f598ecd42db47b73e",
+        "batchOrder": "308c11c91502ae711707a7218a868277a6038a71a80eacd0886d3bd189973206",
+        "meshes": {
+          "Porta Carini pylon:stone": "13e3ae4c1a1937768267a616cd5a7a4b6af27cf7f4ea1d9715f4809c8efbd75c",
+          "Porta Carini pylon:caWall": "7e63c67180593830e86b94d616ebab8b69794ccbfbc11dbeb42c33434ecf8782",
+          "Porta Carini pylon:flat": "7925057406eb2e8ccb3c0ebbdc5904e1c46ba6c92e79bf532a68db2112cc0da4"
+        },
+        "canvases": []
+      },
+      "Arco di Cutò": {
+        "placement": "27a6ade45ffb230ec0c5313e32d0b5f08e5e3dc4990f12f8cd7e16fab7d40903",
+        "userData": "286d90eec40d3e94e82fa79f3c756c83dadb6cec36a4f77c19b266494a52bfe8",
+        "batchOrder": "3b20888e25284c21b908922821ec45ad363c3764ea593e44e17671716138ce76",
+        "meshes": {
+          "Arco di Cutò:cuCentre": "0497cd866afd63145195e6190f6e31d1e650c43f2f66e095e7190cab07b101fc",
+          "Arco di Cutò:cuWing": "24b451e3579ffb434b1a359b8ee4fd379f55476bedd410de7ce10bcc7bc49589",
+          "Arco di Cutò:stone": "6f46dcd632c402fcda80537920e2e4ddbc19b0b0ac521142a635d5c0b1ec549a",
+          "Arco di Cutò:dark": "3c7da4ddabeb261141a085597b30b970da88530f67a2fc226b64379e148ea50c",
+          "Arco di Cutò:flat": "d7045b8fd2cdb1891c6e2a3a1be17cb7f8a55140fc854f6007ae66f3996f2911",
+          "Arco di Cutò:cuCol": "fc805eac2233c0f20a2b66f50087141fcbb8a0ecd72f761c15379ad2e92b5c37",
+          "Arco di Cutò:cuRail": "f4b42660a179ccd2c43efc017b1d6cd7cc59b36b2f74b3927a60ebb730d9c537",
+          "Arco di Cutò:cuLamp": "27939862108af9e5c75c1368cb8605cfdebbc4b5cfe114bedeb430d8b533d8b5",
+          "Arco di Cutò:cuLining": "498db9d27fa96b5ae4e29a435d28ec0d0763f5fed28fedfa7cfec8d11c91c2f4",
+          "Arco di Cutò:cuFloor": "cceb07cc3d88bf4e2b3b8263635c1a28d6cf3a5eef4d82949b51935151184528",
+          "Arco di Cutò:cuSide": "37b0be9037b0191bf540cd27e578d84998541517d2317ef868b2af1c80000915"
+        },
+        "canvases": []
+      },
+      "Porta di Vicari": {
+        "placement": "643ff593eaaa66f6f590955c1ce21d0a6345fb9118533a1a938015b2219572a7",
+        "userData": "e7445e7471486a317bdf2a426fbef81306f97a64c8760afaba26ff265d38f330",
+        "batchOrder": "2a8bc7fd27fa2adfca8d2959540b7fdcfbc94629a84d7505425bbbbaf5449bb8",
+        "meshes": {
+          "Porta di Vicari:flat": "f7500f0e2dfd45061ea5c63929a332d3d322f7ab6bab3f3baa1ea8b9eb49ba92",
+          "Porta di Vicari:g1VicF": "566055e2cd784c7a8ab19dd77fe80a85dcf157f414316653d5dec46ef03495c5",
+          "Porta di Vicari:plaster": "0d6eaf8b45bbf691db6a3de83a49879b2814a0e9ed493a1cbb3e88395995d1fe"
+        },
+        "canvases": []
+      },
+      "Porta Mazzara": {
+        "placement": "254bed556c561f7ac2067fb38060ffceeb48e5f0bccc35fddc927735ff24a79f",
+        "userData": "2da1fb20fa7a069dd56ae3d0ff79816c84c8fe062272526ef9b53ee4612b7f82",
+        "batchOrder": "4f444876a581bbf29279b4b33c2d7153821fa9c69903ffba61a890fd4c3ec065",
+        "meshes": {
+          "Porta Mazzara:stone": "4b2b404e0adf9d999b5815915d08fe40c89c0195252e10d3257e117310ea8198",
+          "Porta Mazzara:g1MazF": "6ffd07497c9c9b8603445b58d91a51ce8a6ff845cf9a5e6605bdb975778afb0a",
+          "Porta Mazzara:rail": "7564a5a15cbcef6753b3ce1be7334a538b5408e0d216fc03f28a021cdf7e77be"
+        },
+        "canvases": []
+      },
+      "Porta dei Leoni": {
+        "placement": "fb3c78cd1252d6e51fe2c39e16d8eb8c5bb13f5ddbecda5ee23f50de0e27b0f0",
+        "userData": "5df79daaf3bc247352a38639fc9860f4d0e3968f61b555e89c329ea4a94c4ed8",
+        "batchOrder": "0270faf32a34a2739cc8007be7c69e6421f492effc306336b3f0c55a4704e3c2",
+        "meshes": {
+          "Porta dei Leoni:plaster": "20ccb84a77f66aec0feced123b66bd50207cda19ded3a08e97f1a47f98b6f026",
+          "Porta dei Leoni:g1LeoF": "f1ce8b64e50bfaf2cbe6748698fedcd20938323ef3c794d7c95d7f2fd854f05a",
+          "Porta dei Leoni:flat": "f1476ffcc9d8795676213190a6cbb74db307c9ca20f858165fbb54e4728ed2d1"
+        },
+        "canvases": []
+      },
+      "Porta Reale": {
+        "placement": "8c076ac12654d635d6bf7b294eca3579387c2eb13ca621593c07ce72b5a6f20d",
+        "userData": "90228e18d6e5b822ea5606537cdc3a48cb05ba221f12443e7df75ceb99330159",
+        "batchOrder": "9d55810006812e5ae3a4fb9b4e5079bda75a8979d1cc5cd64236f507c2827677",
+        "meshes": {
+          "Porta Reale:plaster": "cfaf88c6da3d1009d1e31a03a1f7920ffa6483aa76a9143653c3d69059b864df",
+          "Porta Reale:flat": "087e9d27719f58684e727242b5287bc8276ff7784954b7a704f1fb5bf12e4f5e"
+        },
+        "canvases": []
+      },
+      "Mura delle Cattive": {
+        "placement": "93c2a2dba4085ef6a9a3fb596cb59831525aa963db7b7c29333c1b35c565a548",
+        "userData": "7264ded08f01f7930ddf2cbd2c4679f6a423051e841d76f4fff547ea0442adce",
+        "batchOrder": "dc37140f35bbaf38f51481766d0a66b1083c99add9df5b92e992a5756ff5e5f7",
+        "meshes": {
+          "Mura delle Cattive:tufa": "909a4fd523aa00b61265de81c0d0d4763a5d1f1c25b1fcde0e08a185eb4bbd34",
+          "Mura delle Cattive:flat": "b9489fb6f52ad063e1581c1a096b0fc6155c8d5a9c9287fdc3f49473dfb807c7"
+        },
+        "canvases": []
+      },
+      "Mura di Palermo, Corso Alberto Amedeo": {
+        "placement": "6efb3efb184d52651cf38c47176a086b0ee434b624566d9a0f181a47d486c74b",
+        "userData": "192f3cadb54013db87fec70d17e53cac06115b6d87a1aa64da655e5553c1a77c",
+        "batchOrder": "0c9ae737bdcec9e62ae649313a7fbb20f92ac9725453ce984a8aedd26f6143ab",
+        "meshes": {
+          "Mura di Palermo, Corso Alberto Amedeo:stone": "2868685fca9589bf8ff31371be0bbce6c9724314263826f3a60652c6ba6c7173",
+          "Mura di Palermo, Corso Alberto Amedeo:flat": "0573c003b6ebf2098e773c748be8d0c057f2d9030a2b6f89dc1348ca8c97d4ac"
+        },
+        "canvases": []
+      },
+      "La Cubula": {
+        "placement": "4f293b842bf9d0e2b5dc54245b2b95e04d18c987fff69b1a20734d951dd29e3e",
+        "userData": "045ac3bd28961d90e76715204931e03189ca5f91147a122e96ba5cfa7df4922b",
+        "batchOrder": "0cbaa01e24300378f886fd23c74e9085ce704382bb2f5246a4aeef7dfe13728d",
+        "meshes": {
+          "La Cubula:g2Cubula": "f4a57852b6bcf4d9b19c0627763488bcfe700a77c255aa24148eb55fc56e5405",
+          "La Cubula:flat": "bec3f401cdcb24ffd802f95b84ddfc5cd719c840df1949e6f0d96d79a969e235"
+        },
+        "canvases": []
+      },
+      "Castellaccio di Monreale": {
+        "placement": "bee18035fd6b3b3f9b7f23f3f3d24664c90e79052c55154576ecc5db4230d675",
+        "userData": "7d7d44312254dffd59c92c6ff5137d0636d002513d5e4af7bf37bfb84431a2a4",
+        "batchOrder": "63e05018c51848708c280554f648df2421ce177802830b3d30043aea7555b90a",
+        "meshes": {
+          "Castellaccio di Monreale:g2Rubble": "491f7adca970ffe965ed55136fbf049483b8709ed3c309f22d2d0fd589e78db3",
+          "Castellaccio di Monreale:flat": "c1626b64172bac15d1f189724c165a79b4ef0e489c8478284f321a919bd3492a"
+        },
+        "canvases": []
+      },
+      "Castello dell'Uscibene": {
+        "placement": "3edbb1f8281cbcb2c87d9743490986eb5d5ca500a80cde37071a1ad769e12922",
+        "userData": "5325b5c480bc5ac7a50a2e99e0355c8531a769f8baed8f1511fdb9d97b8f87c6",
+        "batchOrder": "59907eb9298f72b478bb36583478f08ab08b95df953b179c5b94fda70e1d07cc",
+        "meshes": {
+          "Castello dell'Uscibene:g2Usc": "89dbf97c0dc6e5a318bd92df98163c5468c8120d5d7bff42dabd5376c339e241",
+          "Castello dell'Uscibene:g2Rubble": "62cbd9342589059e2c54fd8c090b907a034b73fd50efb8804ff86680e8364fb4",
+          "Castello dell'Uscibene:flat": "f6d0010ce93b1e32d80896eb004ee81b770269615ed1e2cabf30b3531487d9e4"
+        },
+        "canvases": []
+      },
+      "Torre dell'Addaura": {
+        "placement": "54305c2c21dccfa4c84644e766a658320f85cad240c359cadf09834a0d8a420e",
+        "userData": "9cb80aa1d290eab6f30854f501e24977d7f7dbbe0d9886f02276726582b6c037",
+        "batchOrder": "858eff8cdf04d2b4979d31ad93fc3e63262cc00d5b52192a5d916bf25af05041",
+        "meshes": {
+          "Torre dell'Addaura:plaster": "431bb9e8d95f5a31379b7fcd8370a007a1fe6feaa17045cb4e043d45635282ef",
+          "Torre dell'Addaura:flat": "7cd4b7f5a939b10be6dbd2ed9df7758da9df94c4bc8946a4306266b5fc131163"
+        },
+        "canvases": []
+      },
+      "Torre del Rotolo": {
+        "placement": "fd9e95be32a6682d908a1d50237cbf52e1769ccd0e3d771fa82244f9dfa2d0ba",
+        "userData": "9f89b006fdac1735ea911be1d4f6a8cc79011a9ac30dbb6b3aab06b1e9cb39a1",
+        "batchOrder": "d3e85a6835a087c9a293bf2f2e8320f60646d7a2c7c7e2d29bac45a96e245dd8",
+        "meshes": {
+          "Torre del Rotolo:rock": "99ccf80a1725d41facdadecbcb6431aa901949614d21fc37b4c4bacdbf3d14b3",
+          "Torre del Rotolo:flat": "1d915e89c34fc6c2168036a4e61de2dd360ece645360098c2d5693668bbd17e5",
+          "Torre del Rotolo:g2Rubble": "4ba0ef9540b7acdba78fa8967756410e0ce46af060977bc8b08a368dd4879cf2"
+        },
+        "canvases": []
+      },
+      "Torre della Tonnara di Vergine Maria": {
+        "placement": "871ff532f59c1f05f8d35160ec77c38f2b4be47da242c8be02eb34586d1b241b",
+        "userData": "c342bb8bce10d0bd9fcaf6fee3d528c23784075b9211eb7778b1ee3da1a67e94",
+        "batchOrder": "cc21d623e34439601fd3d7ed7f35a272628423f2a72b4e4a91364c3963d52949",
+        "meshes": {
+          "Torre della Tonnara di Vergine Maria:plaster": "742e102140658620f613bb394edf039cba0e22eef82bfb876c583362b1543836",
+          "Torre della Tonnara di Vergine Maria:g2VM": "a2160d2088fe69dfb77fdb77971dd28d79dbd0b8b743a30df03dccef519d4e72",
+          "Torre della Tonnara di Vergine Maria:flat": "79c3dc632806d9270185067bd3de1806f1f6f27ed54becfffd03838b5d8d701f"
+        },
+        "canvases": []
+      },
+      "Torre di Fuori": {
+        "placement": "a525ffb32e9c0f78c58a21a33909566cf1374e7676ff74aa836ba131f9cf8adb",
+        "userData": "53c90772bfa7e8d6c6ea238f74ad35865aef9bb7c83f6364712a98c2290dc08f",
+        "batchOrder": "a33a09bd378a2f3c7f070390a55aa2b0ffcc6ca44ff08cfa296b7e49c35ef604",
+        "meshes": {
+          "Torre di Fuori:g2Rubble": "175fd6ef1992d179cd26f69d211c005a54697c9306c7ee3d82e3f85eb0958526"
+        },
+        "canvases": []
+      },
+      "Torre di Dentro": {
+        "placement": "1e6ab4ca48df5d63ee8379cddef54034ff73d97898f8a082e84e44ff41945695",
+        "userData": "dafd4dbbe5d498d039804e4a5a8261b408fcdbc364744c54dc5f002140104a2b",
+        "batchOrder": "88af56e57936bf4b8b3af4bb1889dfb5da4519c60a8db1eb5554bef30d9cd0ca",
+        "meshes": {
+          "Torre di Dentro:rock": "c2fe1effbfd189416030cf5cbedebd0ba2a670d01400afbdf76778ce4d1c5fb8",
+          "Torre di Dentro:g2Rubble": "24f3f1392eacb17fe196ef86852911152c27867e046c9153484cd3599eb9a115",
+          "Torre di Dentro:flat": "92e1c939fa3b41e966ec05232250378a63f375156e403eb985336a6e3bdf2af2"
+        },
+        "canvases": []
+      },
+      "Porta Nuova": {
+        "placement": "56b8b794d4fdfcf454d1f3dd5060c0ee4dbd5e950a9d58b69eeb69af62588149",
+        "userData": "230b865c0cbd2a3e630f986ceb149289fda75680236ad567cb4d6c6504c5207e",
+        "batchOrder": "49457112313a5faf4e7b0640087ee38fb97d7c490fa6372d1cf110ec25befda2",
+        "meshes": {
+          "landmarks-ashlar": "e75398e6d5a05af6ec97bcf4d3fef914c407c0f1274cfb03a7f678850f406787",
+          "landmarks-rustic": "c815a81d0a6dbf93c57550d078101f74cb707b13cec9dc184a3b55d037fd49a5",
+          "landmarks-marble": "43778b8a52bb53d716e684c8b42a5bfab5088b46c52db4639b6abd408afcafc9",
+          "landmarks-balus": "f70ec60f202e27856c28f0f439c57fbeda777cab3cff04019f56957ed7858e73",
+          "landmarks-flat": "a3f3842c9df62fa781b70d11d5f3c325a93217c038df78188f6f5c2579a44892",
+          "landmarks-majolica": "bb16b0dee9116bde1991c4180219b0454810c1fcfb38a30f423fd8571ca404f0"
+        },
+        "canvases": []
+      }
+    }
+  },
+  "passage": {
+    "x": 272.3,
+    "z": 530.5,
+    "thIn": -1.094839419181049,
+    "thOut": 2.0467532344087442,
+    "len": 11.7,
+    "width": 3.9,
+    "crown": 5.8
+  },
+  "treeClear": "82dd30f9298042c4b19a3e2151dce6afa945c023b99bc043b2e495388db6a808"
+}

@@ -1,0 +1,900 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "landmark-floating-dock",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": [
+      "landmark-footprints"
+    ],
+    "footprint": "osmW1349488887",
+    "placement": {
+      "name": "Floating dock",
+      "renderName": "Floating dock",
+      "origin": "footprint-centroid",
+      "radius": 80
+    },
+    "elevation": {
+      "height": 0
+    },
+    "materials": [
+      {
+        "key": "fdHull",
+        "scale": [4, 4],
+        "texture": {
+          "size": [128, 128],
+          "fill": "#7a3b2c",
+          "noise": {
+            "count": 400,
+            "radius": 2.5,
+            "seed": 1301,
+            "colors": [
+              "rgba(40,20,14,0.3)",
+              "rgba(200,120,90,0.18)"
+            ]
+          },
+          "marks": {
+            "y": [8, 32, 0],
+            "height": 2,
+            "color": "rgba(30,22,18,0.35)"
+          }
+        }
+      },
+      {
+        "key": "fdWing",
+        "scale": [4, 8],
+        "texture": {
+          "size": [128, 256],
+          "fill": "#c8c4b8",
+          "noise": {
+            "count": 500,
+            "radius": 2.5,
+            "seed": 1302,
+            "colors": [
+              "rgba(60,50,40,0.18)",
+              "rgba(255,255,250,0.16)"
+            ]
+          },
+          "marks": {
+            "x": [14, 38, 14],
+            "y": [40, 52, 20],
+            "width": 20,
+            "height": 26,
+            "color": "rgba(50,60,70,0.55)"
+          },
+          "streaks": {
+            "count": 8,
+            "seed": 1303,
+            "opacity": 0.2,
+            "length": 100
+          }
+        }
+      }
+    ],
+    "groups": [
+      {
+        "name": "pontoon",
+        "frame": "footprint-obb",
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "fdHull",
+            "bounds": [-58.7785565876481, 58.7785565876481, -1.4, 1.1, -15.31842701491371, 15.31842701491371],
+            "tint": "#ffffff"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-58.578556587648094, 58.578556587648094, 1.1, 1.18, -15.11842701491371, 15.11842701491371],
+            "tint": "#a8a49a",
+            "noAo": true
+          }
+        ]
+      },
+      {
+        "name": "east-wing",
+        "frame": "footprint-obb",
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "fdWing",
+            "bounds": [-58.2785565876481, 58.2785565876481, 1.1, 10.4, -15.31842701491371, -12.91842701491371],
+            "tint": "#ffffff"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-58.4785565876481, 58.4785565876481, 10.4, 10.7, -15.61842701491371, -12.61842701491371],
+            "tint": "#8f8b82",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-54.8785565876481, -54.678556587648096, 10.7, 11.7, -12.71842701491371, -15.51842701491371],
+            "tint": "#2d2f33",
+            "noAo": true,
+            "repeat": {
+              "count": 10,
+              "dx": 12
+            }
+          }
+        ]
+      },
+      {
+        "name": "west-wing",
+        "frame": "footprint-obb",
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "fdWing",
+            "bounds": [-58.2785565876481, 58.2785565876481, 1.1, 10.4, 12.91842701491371, 15.31842701491371],
+            "tint": "#ffffff"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-58.4785565876481, 58.4785565876481, 10.4, 10.7, 12.61842701491371, 15.61842701491371],
+            "tint": "#8f8b82",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-54.8785565876481, -54.678556587648096, 10.7, 11.7, 12.71842701491371, 15.51842701491371],
+            "tint": "#2d2f33",
+            "noAo": true,
+            "repeat": {
+              "count": 10,
+              "dx": 12
+            }
+          }
+        ]
+      },
+      {
+        "name": "cranes",
+        "frame": "footprint-obb",
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-27.062564898565164, -24.662564898565165, 10.7, 13.2, -15.11842701491371, 15.11842701491371],
+            "tint": "#d4a02a",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-28.062564898565164, -23.662564898565165, 13.2, 15.4, -2.4, 2.4],
+            "tint": "#3a3d42",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [22.31142263505924, 24.71142263505924, 10.7, 13.2, -15.11842701491371, 15.11842701491371],
+            "tint": "#d4a02a",
+            "noAo": true
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [21.31142263505924, 25.71142263505924, 13.2, 15.4, -2.4, 2.4],
+            "tint": "#3a3d42",
+            "noAo": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-hotel-eufemia-sign",
+    "category": "landmark",
+    "generator": "package",
+    "placement": {
+      "name": "Hotel Eufemia (sign)",
+      "renderName": "Hotel Eufemia sign",
+      "origin": [-9631.75, -8586.75],
+      "radius": 40
+    },
+    "elevation": {
+      "terrain": [-9648, -8584]
+    },
+    "materials": [
+      {
+        "key": "euSign",
+        "scale": [1, 1],
+        "roughness": 0.6,
+        "texture": {
+          "size": [1024, 180],
+          "fill": "#22385c",
+          "label": {
+            "text": "HOTEL EUFEMIA",
+            "color": "#e9e2cf",
+            "borderInset": 10,
+            "lineWidth": 6,
+            "maximumSize": 150,
+            "shrinkStep": 4,
+            "widthMargin": 90,
+            "verticalOffset": 4
+          }
+        }
+      },
+      {
+        "key": "euPost",
+        "scale": [1, 1],
+        "roughness": 0.8
+      }
+    ],
+    "groups": [
+      {
+        "name": "wall-backing",
+        "frame": {
+          "origin": [-9647.831267702453, -8583.892624901562],
+          "normal": [0.8436614877321075, 0.5368754921931592],
+          "elevation": {
+            "terrain": [-9648, -8584],
+            "offset": 12
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "euPost",
+            "bounds": [-5.9, 5.9, 0, 2.1, -0.1, 0.1],
+            "tint": "#1a1e26",
+            "noAo": true
+          }
+        ]
+      },
+      {
+        "name": "wall-sign",
+        "frame": {
+          "origin": [-9647.730028323926, -8583.828199842499],
+          "normal": [0.8436614877321075, 0.5368754921931592],
+          "elevation": {
+            "terrain": [-9648, -8584],
+            "offset": 12.1
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "euSign",
+            "size": [11.4, 1.9],
+            "noAo": true
+          }
+        ]
+      },
+      {
+        "name": "roadside-posts",
+        "frame": {
+          "origin": [0, 0],
+          "normal": [0, 1],
+          "elevation": {
+            "terrain": [-9615.5, -8589.5]
+          }
+        },
+        "parts": [
+          {
+            "kind": "box",
+            "material": "euPost",
+            "size": [0.14, 2.7, 0.14],
+            "at": [-9613.642175413253, 0, -8589.101894731411],
+            "tint": "#2b2d33",
+            "noAo": true
+          },
+          {
+            "kind": "box",
+            "material": "euPost",
+            "size": [0.14, 2.7, 0.14],
+            "at": [-9617.357824586747, 0, -8589.898105268589],
+            "tint": "#2b2d33",
+            "noAo": true
+          }
+        ]
+      },
+      {
+        "name": "roadside-backing",
+        "frame": {
+          "origin": [-9615.5, -8589.5],
+          "normal": [-0.20952908873087348, 0.9778024140774096],
+          "elevation": {
+            "terrain": [-9615.5, -8589.5],
+            "offset": 2
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "euPost",
+            "bounds": [-2.2, 2.2, 0, 0.8, -0.06, 0.06],
+            "tint": "#1a1e26",
+            "noAo": true
+          }
+        ]
+      },
+      {
+        "name": "roadside-front",
+        "frame": {
+          "origin": [-9615.514667036212, -8589.431553831015],
+          "normal": [-0.20952908873087348, 0.9778024140774096],
+          "elevation": {
+            "terrain": [-9615.5, -8589.5],
+            "offset": 2.03
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "euSign",
+            "size": [4.2, 0.74],
+            "noAo": true
+          }
+        ]
+      },
+      {
+        "name": "roadside-back",
+        "frame": {
+          "origin": [-9615.485332963788, -8589.568446168985],
+          "normal": [0.20952908873087348, -0.9778024140774096],
+          "elevation": {
+            "terrain": [-9615.5, -8589.5],
+            "offset": 2.03
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "euSign",
+            "size": [4.2, 0.74],
+            "noAo": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-capaci-memorial",
+    "category": "landmark",
+    "generator": "package",
+    "materialLibrary": "monument-atlas",
+    "materials": [],
+    "placement": {
+      "name": "Stele di Capaci",
+      "renderName": "Stele di Capaci",
+      "origin": [-10157.7, -7434.5],
+      "radius": 20,
+      "clearTrees": [
+        [-10157.7, -7434.5, 8],
+        [-10211.7, -7425.2, 8]
+      ],
+      "walls": [
+        [-10158.1, -7436, -10156.4, -7434],
+        [-10156.4, -7434, -10157.4, -7433.2],
+        [-10157.4, -7433.2, -10159.1, -7435.1],
+        [-10159.1, -7435.1, -10158.1, -7436],
+        [-10211.4, -7423.7, -10213, -7425.7],
+        [-10213, -7425.7, -10211.9, -7426.5],
+        [-10211.9, -7426.5, -10210.3, -7424.5],
+        [-10210.3, -7424.5, -10211.4, -7423.7]
+      ]
+    },
+    "elevation": {
+      "terrain": [-10157.7, -7434.5]
+    },
+    "components": {
+      "stele": [
+        {
+          "kind": "bounds",
+          "material": "mnStone",
+          "bounds": [-1.5, 1.25, -2.5, 0.35, -0.75, 0.75],
+          "tint": "#bdb6a4",
+          "noAo": true
+        },
+        {
+          "kind": "triangles",
+          "material": "mnDec",
+          "vertices": [-1.18, 0.35, 0.4, 0.9, 0.35, 0.4, 0.78, 9.45, 0.4, -1.18, 0.35, 0.4, 0.78, 9.45, 0.4, -0.46, 9.05, 0.4, 0.9, 0.35, -0.48, -1.18, 0.35, -0.48, -0.46, 9.05, 0.02, 0.9, 0.35, -0.48, -0.46, 9.05, 0.02, 0.78, 9.45, 0.02, -1.18, 0.35, -0.48, -1.18, 0.35, 0.4, -0.46, 9.05, 0.4, -1.18, 0.35, -0.48, -0.46, 9.05, 0.4, -0.46, 9.05, 0.02, 0.9, 0.35, 0.4, 0.9, 0.35, -0.48, 0.78, 9.45, 0.02, 0.9, 0.35, 0.4, 0.78, 9.45, 0.02, 0.78, 9.45, 0.4, -0.46, 9.05, 0.4, 0.78, 9.45, 0.4, 0.78, 9.45, 0.02, -0.46, 9.05, 0.4, 0.78, 9.45, 0.02, -0.46, 9.05, 0.02],
+          "uvScale": [0, 0],
+          "uvOffset": [0.0078125, 0.4921875],
+          "noAo": true
+        },
+        {
+          "kind": "panel",
+          "material": "mnDec",
+          "size": [0.86, 0.86],
+          "at": [0.2, 7.75, 0.415],
+          "uvScale": [0.248046875, 0.248046875],
+          "uvOffset": [0.5009765625, 0.2509765625]
+        },
+        {
+          "kind": "panel",
+          "material": "mnDec",
+          "size": [1.56, 1.95],
+          "at": [-0.02, 1, 0.415],
+          "uvScale": [0.498046875, 0.498046875],
+          "uvOffset": [0.0009765625, 0.0009765625]
+        }
+      ]
+    },
+    "groups": [
+      {
+        "name": "south-stele",
+        "frame": {
+          "origin": [-10157.7, -7434.5],
+          "normal": [-0.7599620028497625, 0.6499675024372968],
+          "elevation": {
+            "terrain": [-10157.7, -7434.5]
+          }
+        },
+        "component": "stele"
+      },
+      {
+        "name": "north-stele",
+        "frame": {
+          "origin": [-10211.7, -7425.2],
+          "normal": [0.7866637535694462, -0.6173816800165274],
+          "elevation": {
+            "terrain": [-10211.7, -7425.2]
+          }
+        },
+        "component": "stele"
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-porta-carini",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": [
+      "landmark-footprints"
+    ],
+    "footprint": "osmW566758785",
+    "placement": {
+      "name": "Porta Carini, west pylon",
+      "renderName": "Porta Carini pylon",
+      "origin": [-665.8, -384.6],
+      "radius": 20
+    },
+    "groups": [
+      {
+        "name": "body",
+        "parts": [
+          {
+            "kind": "box",
+            "material": "stone",
+            "size": [6.147812379909953, 1, 4.981016951566107],
+            "at": [-665.6999999999999, -0.5, -384.69999999999993],
+            "yaw": -1.4489538897749754,
+            "tint": "#b39569"
+          },
+          {
+            "kind": "prism",
+            "material": "caWall",
+            "vertical": [0, 13],
+            "uvHeight": 13
+          },
+          {
+            "kind": "prism",
+            "material": "flat",
+            "vertical": [13, 13.25],
+            "tint": "#d6bb90"
+          }
+        ]
+      },
+      {
+        "name": "cornice-1",
+        "frame": {
+          "origin": [-663.5999999999999, -384.6],
+          "normal": [-0.9916004111862211, 0.12933918406777384],
+          "elevation": {
+            "base": true,
+            "offset": 12.5
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-2.519482700948625, 2.519482700948625, 0, 0.7, -0.4, 0.4],
+            "tint": "#dcc298"
+          }
+        ]
+      },
+      {
+        "name": "cornice-2",
+        "frame": {
+          "origin": [-665.4, -382.25],
+          "normal": [-0.023802777946294106, -0.999716673744136],
+          "elevation": {
+            "base": true,
+            "offset": 12.5
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-2.3005951537600238, 2.3005951537600238, 0, 0.7, -0.4, 0.4],
+            "tint": "#dcc298"
+          }
+        ]
+      },
+      {
+        "name": "cornice-3",
+        "frame": {
+          "origin": [-667.8, -384.65],
+          "normal": [0.9925863886954064, -0.1215411904525025],
+          "elevation": {
+            "base": true,
+            "offset": 12.5
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-2.668299009439515, 2.668299009439515, 0, 0.7, -0.4, 0.4],
+            "tint": "#dcc298"
+          }
+        ]
+      },
+      {
+        "name": "cornice-4",
+        "frame": {
+          "origin": [-666, -387],
+          "normal": [-0.04756514941545968, 0.998868137724437],
+          "elevation": {
+            "base": true,
+            "offset": 12.5
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-2.302379604162888, 2.302379604162888, 0, 0.7, -0.4, 0.4],
+            "tint": "#dcc298"
+          }
+        ]
+      },
+      {
+        "name": "parapet",
+        "parts": [
+          {
+            "kind": "box",
+            "material": "stone",
+            "size": [4.447812379909953, 0.9, 3.2810169515661074],
+            "at": [-665.6999999999999, 13.25, -384.69999999999993],
+            "yaw": -1.4489538897749754,
+            "tint": "#d6bb90"
+          }
+        ]
+      },
+      {
+        "name": "urn-1",
+        "frame": {
+          "origin": [-667.1451546976441, -382.18177887510626],
+          "normal": [0, 1],
+          "elevation": {
+            "base": true,
+            "offset": 13.35
+          }
+        },
+        "component": "urn"
+      },
+      {
+        "name": "urn-2",
+        "frame": {
+          "origin": [-667.7100553472983, -386.7951341806149],
+          "normal": [0, 1],
+          "elevation": {
+            "base": true,
+            "offset": 13.35
+          }
+        },
+        "component": "urn"
+      },
+      {
+        "name": "urn-3",
+        "frame": {
+          "origin": [-664.2548453023558, -387.2182211248936],
+          "normal": [0, 1],
+          "elevation": {
+            "base": true,
+            "offset": 13.35
+          }
+        },
+        "component": "urn"
+      },
+      {
+        "name": "urn-4",
+        "frame": {
+          "origin": [-663.6899446527016, -382.60486581938494],
+          "normal": [0, 1],
+          "elevation": {
+            "base": true,
+            "offset": 13.35
+          }
+        },
+        "component": "urn"
+      }
+    ],
+    "elevation": {
+      "footprint": "highest",
+      "offset": 0.1
+    },
+    "materials": [
+      {
+        "key": "caWall",
+        "scale": [4.6, 13],
+        "texture": {
+          "size": [128, 256],
+          "fill": "#c9a97c",
+          "noise": {
+            "count": 500,
+            "radius": 2.5,
+            "seed": 441,
+            "colors": [
+              "rgba(110,80,50,0.12)",
+              "rgba(240,215,170,0.12)"
+            ]
+          },
+          "bands": [
+            [
+              "#b39569",
+              [0, 230.4, 128, 25.6]
+            ],
+            [
+              "#dcc298",
+              [4.173913043478262, 0, 16.695652173913043, 256]
+            ],
+            [
+              "rgba(50,35,20,0.25)",
+              [20.869565217391305, 0, 2, 256]
+            ],
+            [
+              "#dcc298",
+              [37.56521739130435, 0, 16.695652173913043, 256]
+            ],
+            [
+              "rgba(50,35,20,0.25)",
+              [54.2608695652174, 0, 2, 256]
+            ],
+            [
+              "#dcc298",
+              [73.73913043478262, 0, 16.695652173913043, 256]
+            ],
+            [
+              "rgba(50,35,20,0.25)",
+              [90.43478260869566, 0, 2, 256]
+            ],
+            [
+              "#dcc298",
+              [107.13043478260872, 0, 16.695652173913043, 256]
+            ],
+            [
+              "rgba(50,35,20,0.25)",
+              [123.82608695652176, 0, 2, 256]
+            ],
+            [
+              "#d6bb90",
+              [0, 33.47692307692304, 128, 19.692307692307693],
+              [0, 15.753846153846155, 128, 9.846153846153847]
+            ],
+            [
+              "rgba(40,28,16,0.28)",
+              [0, 53.16923076923075, 128, 2]
+            ]
+          ],
+          "streaks": {
+            "count": 12,
+            "seed": 442,
+            "opacity": 0.2,
+            "length": 100,
+            "color": "60,40,20"
+          }
+        }
+      }
+    ],
+    "components": {
+      "urn": [
+        {
+          "kind": "lathe",
+          "material": "stone",
+          "profile": [
+            [0, 0],
+            [0.36, 0],
+            [0.44, 0.32],
+            [0.65, 0.98],
+            [0.47, 1.56],
+            [0.29, 1.82],
+            [0.42, 2],
+            [0, 2.1]
+          ],
+          "segments": 8,
+          "tint": "#d6bb90"
+        }
+      ]
+    },
+    "variants": {
+      "east": {
+        "footprint": "osmW279884676",
+        "placement": {
+          "name": "Porta Carini, east pylon",
+          "renderName": "Porta Carini pylon",
+          "origin": [-654, -387.6],
+          "radius": 20
+        },
+        "groups": [
+          {
+            "name": "body",
+            "parts": [
+              {
+                "kind": "box",
+                "material": "stone",
+                "size": [5.924451190127615, 1, 4.968251234620243],
+                "at": [-653.9428408225439, -0.5, -387.7399466869764],
+                "yaw": 1.8678605391359373,
+                "tint": "#b39569"
+              },
+              {
+                "kind": "prism",
+                "material": "caWall",
+                "vertical": [0, 13],
+                "uvHeight": 13
+              },
+              {
+                "kind": "prism",
+                "material": "flat",
+                "vertical": [13, 13.25],
+                "tint": "#d6bb90"
+              }
+            ]
+          },
+          {
+            "name": "cornice-1",
+            "frame": {
+              "origin": [-651.95, -388.35],
+              "normal": [-0.9561999555074322, 0.2927142720941099],
+              "elevation": {
+                "base": true,
+                "offset": 12.5
+              }
+            },
+            "parts": [
+              {
+                "kind": "bounds",
+                "material": "flat",
+                "bounds": [-2.762225595063808, 2.762225595063808, 0, 0.7, -0.4, 0.4],
+                "tint": "#dcc298"
+              }
+            ]
+          },
+          {
+            "name": "cornice-2",
+            "frame": {
+              "origin": [-653.2, -385.45],
+              "normal": [-0.21951219512194592, -0.9756097560975621],
+              "elevation": {
+                "base": true,
+                "offset": 12.5
+              }
+            },
+            "parts": [
+              {
+                "kind": "bounds",
+                "material": "flat",
+                "bounds": [-2.249999999999998, 2.249999999999998, 0, 0.7, -0.4, 0.4],
+                "tint": "#dcc298"
+              }
+            ]
+          },
+          {
+            "name": "cornice-3",
+            "frame": {
+              "origin": [-655.9000000000001, -387.15],
+              "normal": [0.9508714314867216, -0.3095860474607872],
+              "elevation": {
+                "base": true,
+                "offset": 12.5
+              }
+            },
+            "parts": [
+              {
+                "kind": "bounds",
+                "material": "flat",
+                "bounds": [-2.4610838109190047, 2.4610838109190047, 0, 0.7, -0.4, 0.4],
+                "tint": "#dcc298"
+              }
+            ]
+          },
+          {
+            "name": "cornice-4",
+            "frame": {
+              "origin": [-654.6500000000001, -390.05],
+              "normal": [0.35897907930887085, 0.9333456062030588],
+              "elevation": {
+                "base": true,
+                "offset": 12.5
+              }
+            },
+            "parts": [
+              {
+                "kind": "bounds",
+                "material": "flat",
+                "bounds": [-2.2892582415776075, 2.2892582415776075, 0, 0.7, -0.4, 0.4],
+                "tint": "#dcc298"
+              }
+            ]
+          },
+          {
+            "name": "parapet",
+            "parts": [
+              {
+                "kind": "box",
+                "material": "stone",
+                "size": [4.224451190127615, 0.9, 3.268251234620243],
+                "at": [-653.9428408225439, 13.25, -387.7399466869764],
+                "yaw": 1.8678605391359373,
+                "tint": "#d6bb90"
+              }
+            ]
+          },
+          {
+            "name": "urn-1",
+            "frame": {
+              "origin": [-652.9322199891947, -390.3628800203395],
+              "normal": [0, 1],
+              "elevation": {
+                "base": true,
+                "offset": 13.35
+              }
+            },
+            "component": "urn"
+          },
+          {
+            "name": "urn-2",
+            "frame": {
+              "origin": [-651.6371199796606, -386.13221998919465],
+              "normal": [0, 1],
+              "elevation": {
+                "base": true,
+                "offset": 13.35
+              }
+            },
+            "component": "urn"
+          },
+          {
+            "name": "urn-3",
+            "frame": {
+              "origin": [-654.9534616558931, -385.1170133536133],
+              "normal": [0, 1],
+              "elevation": {
+                "base": true,
+                "offset": 13.35
+              }
+            },
+            "component": "urn"
+          },
+          {
+            "name": "urn-4",
+            "frame": {
+              "origin": [-656.2485616654271, -389.34767338475814],
+              "normal": [0, 1],
+              "elevation": {
+                "base": true,
+                "offset": 13.35
+              }
+            },
+            "component": "urn"
+          }
+        ]
+      }
+    }
+  }
+]

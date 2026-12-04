@@ -1,0 +1,50 @@
+{
+  "river": { "dig": 0.9, "waterLift": 0.4 },
+  "flyover": {
+    "rise": 5.4,
+    "rampLength": 28,
+    "dipDepth": 2.7,
+    "dipFlatLength": 6,
+    "dipRampLength": 42,
+    "clearParapetLength": 12,
+    "clearParapetRise": 1,
+    "crossingPlateau": 9,
+    "crossingRampLength": 36,
+    "groundClearanceLength": 12
+  },
+  "deck": {
+    "slabThickness": 0.9,
+    "kerbHeight": 0.15,
+    "parapetHeight": 1,
+    "parapetWidth": 0.5,
+    "sidewalkWidth": 1.2,
+    "apronLength": 1.5,
+    "apronSink": 0.35,
+    "apronClearance": 0.6,
+    "palette": { "concrete": "#b4afa3", "concreteTrim": "#9d988c", "paving": "#c4c1b6", "dark": "#58564f" }
+  },
+  "tunnel": {
+    "clearanceHeight": 5.2,
+    "roofThickness": 0.8,
+    "maximumSlope": 0.1,
+    "coverMargin": 0.6,
+    "crossingApproach": 1.5,
+    "crossingDepthMargin": 0.5,
+    "retainingWallThickness": 0.5,
+    "parapetHeight": 1,
+    "palette": {
+      "wall": "#d6d2c8",
+      "portal": "#dedad1",
+      "coping": "#c8c4ba",
+      "band": "#aaa69b",
+      "ceiling": "#9c988f",
+      "lamp": "#ffe2a8"
+    }
+  },
+  "materials": {
+    "concrete": { "vertexColors": true, "roughness": 0.92 },
+    "asphalt": { "vertexColors": true, "roughness": 0.85, "polygonOffset": true, "polygonOffsetFactor": -1, "polygonOffsetUnits": -1 },
+    "water": { "color": "#4c7c78", "roughness": 0.15, "metalness": 0, "transparent": true, "opacity": 0.82 },
+    "riverbed": { "color": "#7a7260", "roughness": 1 }
+  }
+}

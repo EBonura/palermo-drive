@@ -1,3 +1,4 @@
+import { createFacadePainter } from './architecture/facade-painter.js';
 // City landmarks, batch J: Santa Maria di Porto Salvo, Chiesa dei Santi Pietro e Paolo, Santa Croce (the Anglican church of the Holy Cross). Registered in src/landmarks-city.js.
 // Santa Caterina da Siena (w279882644) is not in this batch: no photo of its exterior had been found then. It was built later in src/lmc-batchR.js.
 // Each church: frame F with the origin on the ground in the middle of the real front, +z out of the front, local x along the front (right as seen from the street).
@@ -14,29 +15,25 @@
 //  Santa Croce (Holy Cross, Via Roma): "Palermo-Chiesa-Anglicana-bjs2007-01.jpg" (front from the street), "Holy_Cross_Palermo.jpg" (interior, striped arches, honey stone).
 //   Read: cream-yellow ashlar, a steep gable with a big rose window, three round-arched windows under it, a small arched door at the right, a square tower on the left with a slim stone spire, red tile roofs, round-arched side windows.
 // Not known and not drawn: the roofs behind the fronts beyond what the photos show, the back walls, the side doors of Santa Croce and the porch at its front-left corner.
+import { FP } from './landmark-footprints.js';
+import { facadeFootprint } from './architecture/footprints.js';
 import * as THREE from 'three';
-import { PI, bx, box, cyl, panel, extrude, prism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, paintAshlar, pairsOf, groundRange, gable, cone, RNG } from './lmc-kit.js';
+import { PI, bx, box, cyl, panel, extrude, cappedPrism, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, paintAshlar, groundRange, gable, cone, RNG } from './lmc-kit.js';
 
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
-function setup(flat, mid, n) {
-  const toW = (x, z) => [mid[0] + x * n[1] + z * n[0], mid[1] - x * n[0] + z * n[1]];
-  const toL = (p) => { const dx = p[0] - mid[0], dz = p[1] - mid[1]; return [dx * n[1] - dz * n[0], dx * n[0] + dz * n[1]]; };
-  const loc = pairsOf(flat).map(toL);
-  const clip = (zmax) => { const out = []; for (let i = 0; i < loc.length; i++) { const a = loc[i], b = loc[(i + 1) % loc.length], fa = zmax - a[1], fb = zmax - b[1]; if (fa >= 0) out.push(a); if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); } } return out.map(q => toW(q[0], q[1])); };
+function setup(footprint) {
+  const { origin: mid, face: n } = footprint;
+  const { points: pts, local: loc, toWorld: toW, clip, ring } = facadeFootprint(footprint);
   const fit = (x0, x1) => { let len = 0; for (let z = -1.5; z > -60; z -= 1) { if (inPoly(loc, x0, z) && inPoly(loc, x1, z) && inPoly(loc, (x0 + x1) / 2, z)) len = -z; else break; } return len; };
   const y0 = Math.min(groundY(...toW(-4, 1)), groundY(...toW(4, 1)), groundY(...toW(0, 1)));
-  return { toW, clip, fit, y0, F: frame(mid[0], y0, mid[1], n[0], n[1]), pts: pairsOf(flat), ring: (x0, x1, z0, z1) => [toW(x0, z0), toW(x1, z0), toW(x1, z1), toW(x0, z1)].flat() };
+  return { toW, clip, fit, y0, F: frame(mid[0], y0, mid[1], n[0], n[1]), pts, ring };
 }
 const centre = (flat) => { let x = 0, z = 0; const n = flat.length / 2; for (let i = 0; i < n; i++) { x += flat[2 * i]; z += flat[2 * i + 1]; } return [x / n, z / n]; };
 // painting helpers: a canvas covering FW x FH metres, x centred, y up from the ground
 function tools(g, w, h, FW, FH) {
-  const sx = w / FW, sy = h / FH, X = x => (x + FW / 2) * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const arch = (x, y0, y1, ww, c) => { const r = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(y1 - r)); g.arc(X(x), Y(y1 - r), r * sx, PI, 0); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const pnt = (x, y0, y1, ww, c) => { const r = ww / 2, ys = y1 - 1.3 * r; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(ys)); g.quadraticCurveTo(X(x - r), Y(ys + r * 1.05), X(x), Y(y1)); g.quadraticCurveTo(X(x + r), Y(ys + r * 1.05), X(x + r), Y(ys)); g.lineTo(X(x + r), Y(y0)); g.fill(); };
-  const circ = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(X(x), Y(y), r * sx, 0, 2 * PI); g.fill(); };
-  const poly = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.closePath(); g.fill(); };
-  return { sx, sy, X, Y, R, arch, pnt, circ, poly };
+  const painter = createFacadePainter(g, w, h, FW, FH, { originX: -FW / 2 });
+  const pnt = (x, base, top, width, color) => { const radius = width / 2, spring = top - 1.3 * radius; painter.pointed(x, base, top, width, color, spring, spring + radius * 1.05); };
+  return { ...painter, pnt };
 }
 // stone with real wear: ashlar, big blotches of damp and sun, streaks from the ledges, grime at the foot
 function stone(g, w, h, tw, th, base, joint, seed, course = 0.5, block = 1.1) {
@@ -61,8 +58,8 @@ function paintBay(g, w, h, hm, base, joint, seed, wins, trim) {
 
 // ======================================================================================================
 // Santa Maria di Porto Salvo: front = the 16.2 m run (w49772133 outline edge from (577.8,-289.1) to (562,-292.7)), looking onto the street; the return to the east turns away
-const PS = { id: 'w49772133', p: [562, -292.7, 564.9, -302.8, 566.1, -307.2, 567.7, -313.6, 579.5, -310.6, 583.5, -309.6, 591.2, -296.1, 577.8, -289.1], mid: [569.9, -290.9], n: [-0.222, 0.975] };
-const PS_W = 16.2, PS_H = 15.2, PS_E = 14.75;
+const PS = FP.portoSalvo;
+const PS_W = 16.2, PS_H = PS.h, PS_E = 14.75;
 const PS_PIL = [-7.35, -2.75, 2.75, 7.5], PS_BAY = [-5.05, 0, 5.1];
 // weathered tuff: ashlar of uneven blocks, patches of dark crust and of paler repairs, soot hanging under every ledge
 function psStone(g, w, h, tw, th, seed) {
@@ -106,12 +103,11 @@ function paintPsSide(g, w, h) {
 }
 function buildPs() {
   initShared();
-  const S = setup(PS.p, PS.mid, PS.n), { F, y0 } = S, gr = groundRange(S.pts), hw = PS_W / 2;
+  const S = setup(PS), { F, y0 } = S, gr = groundRange(S.pts), hw = PS_W / 2;
   defMat('bjPsFront', 384, 352, [PS_W, PS_H], paintPsFront);
   defMat('bjPsWall', 128, 256, [5, PS_E], paintPsSide);
   begin(y0);
-  prism('bjPsWall', S.clip(-0.1), Math.min(gr.lo, y0) - 1.5, y0 + PS_E, { uvo: [0, -y0 / PS_E] });
-  prism('flat', S.clip(-0.1), y0 + PS_E, y0 + PS_E + 0.12, { c: '#9a8670' });
+  cappedPrism('bjPsWall', S.clip(-0.1), Math.min(gr.lo, y0) - 1.5, y0 + PS_E, { roof: '#9a8670', uvo: [0, -y0 / PS_E] });
   const sh = new THREE.Shape(); sh.moveTo(-hw, 0); sh.lineTo(hw, 0); sh.lineTo(hw, PS_H); sh.lineTo(-hw, PS_H); sh.lineTo(-hw, 0);
   extrude('bjPsFront', sh, 0.9, { M: mul(F, tr(0, 0, -0.95)), uv: 'keep', uvk: [1 / PS_W, 1 / PS_H], uvo: [0.5, 0], noao: true });
   // relief in the same stone: a plain colour a shade off the painted wall, lighter on top faces' edges, dark for the deep ledges
@@ -162,8 +158,8 @@ function buildPs() {
 
 // ======================================================================================================
 // Chiesa dei Santi Pietro e Paolo: front = the 16.1 m run on the street to the north-west (w278802914)
-const PP = { id: 'w278802914', p: [-127.4, -778.4, -119.2, -762.8, -115.3, -755.2, -129.5, -747.8, -131.4, -751.4, -141.7, -771], mid: [-134.6, -774.7], n: [-0.46, -0.888] };
-const PP_W = 16.1, PP_H = 15.6, PP_AE = 8.2, PP_AI = 10.8, PP_NH = 12.8, PP_NW = 4.3, PP_E = 8.0;
+const PP = FP.santiPietroPaolo;
+const PP_W = 16.1, PP_H = PP.h, PP_AE = 8.2, PP_AI = 10.8, PP_NH = 12.8, PP_NW = 4.3, PP_E = 8.0;
 function paintPpFront(g, w, h) {
   const { R, pnt, circ, poly, X, Y, sx, sy } = tools(g, w, h, PP_W, PP_H), HONEY = '#d0a25c', LT = '#e6d8b8', MID = '#dcc08a';
   stone(g, w, h, PP_W, PP_H, HONEY, '#b0824a', 9201, 0.45, 1.0);
@@ -195,12 +191,11 @@ function paintPpFront(g, w, h) {
 }
 function buildPp() {
   initShared();
-  const S = setup(PP.p, PP.mid, PP.n), { F, y0 } = S, gr = groundRange(S.pts), hw = PP_W / 2;
+  const S = setup(PP), { F, y0 } = S, gr = groundRange(S.pts), hw = PP_W / 2;
   defMat('bjPpFront', 384, 372, [PP_W, PP_H], paintPpFront);
   defMat('bjPpWall', 128, 256, [4.5, PP_NH], (g, w, h) => paintBay(g, w, h, PP_NH, '#c99c58', '#a97c46', 9211, [[2.8, 6.2, true], [9.0, 12.0, true]], '#dcc08a'));
   begin(y0);
-  prism('bjPpWall', S.clip(-0.1), Math.min(gr.lo, y0) - 1.5, y0 + PP_E, { uvo: [0, -y0 / PP_NH] });
-  prism('flat', S.clip(-0.1), y0 + PP_E, y0 + PP_E + 0.12, { c: '#a6552f' });
+  cappedPrism('bjPpWall', S.clip(-0.1), Math.min(gr.lo, y0) - 1.5, y0 + PP_E, { roof: '#a6552f', uvo: [0, -y0 / PP_NH] });
   const len = Math.min(S.fit(-PP_NW, PP_NW), 40), top = [];
   if (len > 8) {
     bx('bjPpWall', F, -PP_NW, PP_NW, PP_E, PP_NH, -len, -1.0, { uvo: [0, -y0 / PP_NH] });
@@ -220,8 +215,8 @@ function buildPp() {
 
 // ======================================================================================================
 // Santa Croce (the Anglican church of the Holy Cross, Via Roma): front = the 11.5 m gable end on the west side (w49786083), tower at the left
-const CR = { id: 'w49786083', p: [-128.2, -880.7, -106.9, -891.5, -101.6, -881.3, -123, -870.4], mid: [-125.6, -875.5], n: [-0.893, 0.451] };
-const CR_W = 11.5, CR_H = 13.2, CR_TX = -3.35, CR_GX = 1.2, CR_EV = 6.4, CR_AP = 12.0, CR_E = 4.6, CR_SP = 3.8;
+const CR = FP.santaCroceAnglicana;
+const CR_W = 11.5, CR_H = CR.h, CR_TX = -3.35, CR_GX = 1.2, CR_EV = 6.4, CR_AP = 12.0, CR_E = 4.6, CR_SP = 3.8;
 function paintCrFront(g, w, h) {
   const { R, arch, circ, poly, X, Y, sx, sy } = tools(g, w, h, CR_W, CR_H), LT = '#e6d09c', DK = '#b8985a';
   stone(g, w, h, CR_W, CR_H, '#d8b878', '#b4945a', 9301, 0.4, 0.9);
@@ -243,12 +238,11 @@ function paintCrFront(g, w, h) {
 }
 function buildCr() {
   initShared();
-  const S = setup(CR.p, CR.mid, CR.n), { F, y0 } = S, gr = groundRange(S.pts), hw = CR_W / 2, WH = CR_EV;
+  const S = setup(CR), { F, y0 } = S, gr = groundRange(S.pts), hw = CR_W / 2, WH = CR_EV;
   defMat('bjCrFront', 320, 352, [CR_W, CR_H], paintCrFront);
   defMat('bjCrWall', 128, 192, [4.5, WH], (g, w, h) => paintBay(g, w, h, WH, '#d4b574', '#b09056', 9311, [[1.9, 4.5, true]], '#e0c88e'));
   begin(y0);
-  prism('bjCrWall', S.clip(-0.1), Math.min(gr.lo, y0) - 1.5, y0 + CR_E, { uvo: [0, -y0 / WH] });
-  prism('flat', S.clip(-0.1), y0 + CR_E, y0 + CR_E + 0.12, { c: '#a6552f' });
+  cappedPrism('bjCrWall', S.clip(-0.1), Math.min(gr.lo, y0) - 1.5, y0 + CR_E, { roof: '#a6552f', uvo: [0, -y0 / WH] });
   const top = [], len = Math.min(S.fit(CR_TX, hw), 40), hn = (hw - CR_TX) / 2;
   if (len > 8) {
     bx('bjCrWall', F, CR_TX, hw, CR_E, CR_EV, -len, -1.0, { uvo: [0, -y0 / WH] });

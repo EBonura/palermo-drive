@@ -1,0 +1,3018 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "landmark-palace-bonocore",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": ["landmark-footprints"],
+    "footprint": "osmW86870881",
+    "placement": {
+      "name": "Palazzo Bonocore",
+      "renderName": "Palazzo Bonocore",
+      "origin": [79, -13],
+      "radius": 32
+    },
+    "palace": {
+      "ground": {
+        "samples": null,
+        "offset": 0,
+        "foundation": {
+          "reference": "base",
+          "offset": -1.5
+        }
+      },
+      "material": {
+        "key": "p2rBono",
+        "texture": [768, 384],
+        "size": [4, 4],
+        "painter": "boPaint",
+        "drawingScale": 0.75
+      },
+      "frames": {
+        "side-1": {
+          "origin": [80.35, -2],
+          "normal": [0.12619156222428277, 0.9920058919297784]
+        },
+        "side-2": {
+          "origin": [75.85, -19.75],
+          "normal": [-0.45872463007519637, -0.8885784792365694]
+        },
+        "side-3": {
+          "origin": [63.15, -9.25],
+          "normal": [-0.9458221364244433, 0.3246852110113757]
+        },
+        "side-4": {
+          "origin": [65.25, -3.0500000000000003],
+          "normal": [-0.9486832980505135, 0.3162277660168388]
+        },
+        "side-5": {
+          "origin": [93.3, -9.55],
+          "normal": [0.9789095432779937, -0.20429416555366875]
+        },
+        "side-6": {
+          "origin": [91.75, -16.9],
+          "normal": [0.9769000173962624, -0.21369687880542898]
+        },
+        "side-7": {
+          "origin": [90.55000000000001, -22.7],
+          "normal": [0.980129331152909, -0.19835950749523193]
+        }
+      },
+      "solids": [
+        {
+          "outline": "osmW86870881",
+          "height": 19.7
+        }
+      ],
+      "groups": [
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "p2rBono", "edge": [66.2, -0.2, 94.5, -3.8], "bottom": 0, "top": 19.7, "uv": [0, 0.5, 0.556640625, 1]},
+            {"kind": "survey-wall", "material": "flat", "edge": [66.2, -0.2, 94.5, -3.8], "bottom": "foundation", "top": 0.01, "uv": [0, 7.1320140914050345], "tint": "#8c867c"}
+          ],
+          "frame": "side-1"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "p2rBono", "edge": [89.7, -26.9, 62, -12.6], "bottom": 0, "top": 19.7, "uv": [0, 0, 0.609375, 0.5]},
+            {"kind": "survey-wall", "material": "flat", "edge": [89.7, -26.9, 62, -12.6], "bottom": "foundation", "top": 0.01, "uv": [0, 7.79334652123207], "tint": "#8c867c"}
+          ],
+          "frame": "side-2"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "p2rBono", "edge": [62, -12.6, 64.3, -5.8999999999999995], "bottom": 0, "top": 19.7, "uv": [0.56640625, 0.5, 0.705078125, 1]},
+            {"kind": "survey-wall", "material": "flat", "edge": [62, -12.6, 64.3, -5.8999999999999995], "bottom": "foundation", "top": 0.01, "uv": [0, 1.7709460748424835], "tint": "#8c867c"}
+          ],
+          "frame": "side-3"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "p2rBono", "edge": [64.3, -5.9, 66.2, -0.20000000000000018], "bottom": 0, "top": 19.7, "uv": [0.712890625, 0.5, 0.830078125, 1]},
+            {"kind": "survey-wall", "material": "flat", "edge": [64.3, -5.9, 66.2, -0.20000000000000018], "bottom": "foundation", "top": 0.01, "uv": [0, 1.5020818885799807], "tint": "#8c867c"}
+          ],
+          "frame": "side-4"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [94.5, -3.8, 92.1, -15.3], "bottom": "foundation", "top": 19.7, "uv": [0, 2.9369414362564332], "tint": "#bd9d6c"},
+            {"kind": "bounds", "material": "flat", "bounds": [-5.8738828725128664, 5.8738828725128664, 7.7, 8.05, -0.05, 0.12], "tint": "#d6ba86", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-5.8738828725128664, 5.8738828725128664, 16.3, 16.8, -0.05, 0.25], "tint": "#d6ba86", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-5.8738828725128664, 5.8738828725128664, 19.4, 19.75, -0.05, 0.18], "tint": "#d6ba86", "noAo": true}
+          ],
+          "frame": "side-5"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [92.1, -15.3, 91.4, -18.5], "bottom": "foundation", "top": 19.7, "uv": [0, 0.8189169677079592], "tint": "#bd9d6c"},
+            {"kind": "bounds", "material": "flat", "bounds": [-1.6378339354159184, 1.6378339354159184, 7.7, 8.05, -0.05, 0.12], "tint": "#d6ba86", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-1.6378339354159184, 1.6378339354159184, 16.3, 16.8, -0.05, 0.25], "tint": "#d6ba86", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-1.6378339354159184, 1.6378339354159184, 19.4, 19.75, -0.05, 0.18], "tint": "#d6ba86", "noAo": true}
+          ],
+          "frame": "side-6"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [91.4, -18.5, 89.7, -26.9], "bottom": "foundation", "top": 19.7, "uv": [0, 2.142574386106583], "tint": "#bd9d6c"},
+            {"kind": "bounds", "material": "flat", "bounds": [-4.285148772213166, 4.285148772213166, 7.7, 8.05, -0.05, 0.12], "tint": "#d6ba86", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-4.285148772213166, 4.285148772213166, 16.3, 16.8, -0.05, 0.25], "tint": "#d6ba86", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-4.285148772213166, 4.285148772213166, 19.4, 19.75, -0.05, 0.18], "tint": "#d6ba86", "noAo": true}
+          ],
+          "frame": "side-7"
+        },
+        {
+          "parts": [
+            {"kind": "bounds", "material": "flat", "bounds": [-14.264028182810069, 14.264028182810069, 0, 1.4, -0.05, 0.07], "tint": "#a8a298", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-14.264028182810069, -8.214028182810068, 1.38, 1.46, -0.02, 0.1], "tint": "#c2bcae", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-5.514028182810069, -1.4640281828100683, 1.38, 1.46, -0.02, 0.1], "tint": "#c2bcae", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [1.1859718171899303, 5.535971817189932, 1.38, 1.46, -0.02, 0.1], "tint": "#c2bcae", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [8.485971817189931, 14.235971817189931, 1.38, 1.46, -0.02, 0.1], "tint": "#c2bcae", "noAo": true},
+            {"kind": "iron-balcony", "span": [0.35, 27.25], "y": 8.1, "depth": 0.95, "sideLength": 28.528056365620138, "spacing": 1.3, "drop": 0.5, "railHeight": 1.1, "tint": "#c7a977", "corbelTint": "#c2a16c"},
+            {"kind": "bounds", "material": "flat", "bounds": [-12.644028182810068, -9.88402818281007, 12.35, 12.65, -0.02, 0.22], "tint": "#d6ba86", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-12.464028182810068, -10.06402818281007, 12.22, 12.36, -0.02, 0.12], "tint": "#caa974", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-8.49402818281007, -5.734028182810068, 12.35, 12.65, -0.02, 0.22], "tint": "#d6ba86", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-8.31402818281007, -5.914028182810069, 12.22, 12.36, -0.02, 0.12], "tint": "#caa974", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-5.194028182810069, -2.4340281828100707, 12.35, 12.65, -0.02, 0.22], "tint": "#d6ba86", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-5.014028182810069, -2.6140281828100704, 12.22, 12.36, -0.02, 0.12], "tint": "#caa974", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-1.7440281828100694, 1.0159718171899321, 12.35, 12.65, -0.02, 0.22], "tint": "#d6ba86", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-1.564028182810068, 0.8359718171899306, 12.22, 12.36, -0.02, 0.12], "tint": "#caa974", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [1.9059718171899327, 4.665971817189931, 12.35, 12.65, -0.02, 0.22], "tint": "#d6ba86", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [2.0859718171899324, 4.485971817189931, 12.22, 12.36, -0.02, 0.12], "tint": "#caa974", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [5.355971817189932, 8.11597181718993, 12.35, 12.65, -0.02, 0.22], "tint": "#d6ba86", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [5.535971817189932, 7.93597181718993, 12.22, 12.36, -0.02, 0.12], "tint": "#caa974", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [9.75597181718993, 12.515971817189929, 12.35, 12.65, -0.02, 0.22], "tint": "#d6ba86", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [9.93597181718993, 12.335971817189929, 12.22, 12.36, -0.02, 0.12], "tint": "#caa974", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-14.06402818281007, -13.464028182810068, 9.2, 15.2, -0.02, 0.07], "tint": "#cbad7a", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-14.184028182810069, -13.344028182810069, 15.25, 15.75, -0.02, 0.14], "tint": "#ae8a58", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-13.31402818281007, -12.714028182810068, 9.2, 15.2, -0.02, 0.07], "tint": "#cbad7a", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-13.434028182810069, -12.594028182810069, 15.25, 15.75, -0.02, 0.14], "tint": "#ae8a58", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-9.914028182810068, -9.31402818281007, 9.2, 15.2, -0.02, 0.07], "tint": "#cbad7a", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-10.034028182810069, -9.194028182810069, 15.25, 15.75, -0.02, 0.14], "tint": "#ae8a58", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-9.164028182810068, -8.56402818281007, 9.2, 15.2, -0.02, 0.07], "tint": "#cbad7a", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-9.284028182810069, -8.444028182810069, 15.25, 15.75, -0.02, 0.14], "tint": "#ae8a58", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-5.81402818281007, -5.214028182810068, 9.2, 15.2, -0.02, 0.07], "tint": "#cbad7a", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-5.934028182810069, -5.094028182810069, 15.25, 15.75, -0.02, 0.14], "tint": "#ae8a58", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-2.46402818281007, -1.8640281828100687, 9.2, 15.2, -0.02, 0.07], "tint": "#cbad7a", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-2.5840281828100693, -1.7440281828100694, 15.25, 15.75, -0.02, 0.14], "tint": "#ae8a58", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [1.1859718171899303, 1.7859718171899317, 9.2, 15.2, -0.02, 0.07], "tint": "#cbad7a", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [1.065971817189931, 1.9059718171899327, 15.25, 15.75, -0.02, 0.14], "tint": "#ae8a58", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [4.735971817189931, 5.335971817189932, 9.2, 15.2, -0.02, 0.07], "tint": "#cbad7a", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [4.61597181718993, 5.455971817189933, 15.25, 15.75, -0.02, 0.14], "tint": "#ae8a58", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [8.235971817189931, 8.835971817189932, 9.2, 15.2, -0.02, 0.07], "tint": "#cbad7a", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [8.11597181718993, 8.955971817189933, 15.25, 15.75, -0.02, 0.14], "tint": "#ae8a58", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [9.035971817189932, 9.635971817189933, 9.2, 15.2, -0.02, 0.07], "tint": "#cbad7a", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [8.91597181718993, 9.755971817189934, 15.25, 15.75, -0.02, 0.14], "tint": "#ae8a58", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [12.535971817189932, 13.135971817189933, 9.2, 15.2, -0.02, 0.07], "tint": "#cbad7a", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [12.41597181718993, 13.255971817189934, 15.25, 15.75, -0.02, 0.14], "tint": "#ae8a58", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [13.38597181718993, 13.985971817189931, 9.2, 15.2, -0.02, 0.07], "tint": "#cbad7a", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [13.265971817189929, 14.105971817189932, 15.25, 15.75, -0.02, 0.14], "tint": "#ae8a58", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-14.264028182810069, 14.264028182810069, 16.45, 16.8, -0.05, 0.36], "tint": "#d6ba86", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-14.264028182810069, 14.264028182810069, 16.3, 16.45, -0.05, 0.18], "tint": "#c8a974", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -6.514028182810069, 16.75],
+                ["lineTo", -5.714028182810068, 16.75],
+                ["lineTo", -0.514028182810069, 19.12],
+                ["lineTo", -0.514028182810069, 19.5],
+                ["closePath"]
+              ],
+              "depth": 0.32,
+              "at": [0, 0, -0.02],
+              "tint": "#d6ba86",
+              "noAo": true
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 5.485971817189931, 16.75],
+                ["lineTo", -0.514028182810069, 19.5],
+                ["lineTo", -0.514028182810069, 19.12],
+                ["lineTo", 4.68597181718993, 16.75],
+                ["closePath"]
+              ],
+              "depth": 0.32,
+              "at": [0, 0, -0.02],
+              "tint": "#d6ba86",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-14.264028182810069, 14.264028182810069, 19.45, 19.75, -0.05, 0.2], "tint": "#d6ba86", "noAo": true}
+          ],
+          "frame": "side-1"
+        },
+        {
+          "parts": [
+            {"kind": "iron-balcony", "span": [0.6, 30.6], "y": 6, "depth": 0.65, "sideLength": 31.17338608492828, "spacing": 1.95, "drop": 0.55, "tint": "#c9b095", "corbelTint": "#bda286"},
+            {"kind": "iron-balcony", "span": [0.3, 30.9], "y": 10.2, "depth": 0.85, "sideLength": 31.17338608492828, "spacing": 1.55, "drop": 0.7, "tint": "#c9b095", "corbelTint": "#bda286"},
+            {"kind": "iron-balcony", "span": [0.8999999999999999, 3], "y": 14.9, "depth": 0.5, "sideLength": 31.17338608492828, "spacing": 1.8, "drop": 0.35, "tint": "#c9b095"},
+            {"kind": "bounds", "material": "flat", "bounds": [-14.83669304246414, -12.436693042464139, 13.85, 14.05, -0.02, 0.18], "tint": "#dcc6aa", "noAo": true},
+            {"kind": "iron-balcony", "span": [4.8, 6.8999999999999995], "y": 14.9, "depth": 0.5, "sideLength": 31.17338608492828, "spacing": 1.8, "drop": 0.35, "tint": "#c9b095"},
+            {"kind": "bounds", "material": "flat", "bounds": [-10.936693042464139, -8.53669304246414, 13.85, 14.05, -0.02, 0.18], "tint": "#dcc6aa", "noAo": true},
+            {"kind": "iron-balcony", "span": [8.7, 10.8], "y": 14.9, "depth": 0.5, "sideLength": 31.17338608492828, "spacing": 1.8, "drop": 0.35, "tint": "#c9b095"},
+            {"kind": "bounds", "material": "flat", "bounds": [-7.0366930424641385, -4.63669304246414, 13.85, 14.05, -0.02, 0.18], "tint": "#dcc6aa", "noAo": true},
+            {"kind": "iron-balcony", "span": [12.599999999999998, 14.7], "y": 14.9, "depth": 0.5, "sideLength": 31.17338608492828, "spacing": 1.8, "drop": 0.35, "tint": "#c9b095"},
+            {"kind": "bounds", "material": "flat", "bounds": [-3.13669304246414, -0.7366930424641414, 13.85, 14.05, -0.02, 0.18], "tint": "#dcc6aa", "noAo": true},
+            {"kind": "iron-balcony", "span": [16.5, 18.6], "y": 14.9, "depth": 0.5, "sideLength": 31.17338608492828, "spacing": 1.8, "drop": 0.35, "tint": "#c9b095"},
+            {"kind": "bounds", "material": "flat", "bounds": [0.7633069575358622, 3.1633069575358608, 13.85, 14.05, -0.02, 0.18], "tint": "#dcc6aa", "noAo": true},
+            {"kind": "iron-balcony", "span": [20.4, 22.5], "y": 14.9, "depth": 0.5, "sideLength": 31.17338608492828, "spacing": 1.8, "drop": 0.35, "tint": "#c9b095"},
+            {"kind": "bounds", "material": "flat", "bounds": [4.663306957535861, 7.063306957535859, 13.85, 14.05, -0.02, 0.18], "tint": "#dcc6aa", "noAo": true},
+            {"kind": "iron-balcony", "span": [24.299999999999997, 26.4], "y": 14.9, "depth": 0.5, "sideLength": 31.17338608492828, "spacing": 1.8, "drop": 0.35, "tint": "#c9b095"},
+            {"kind": "bounds", "material": "flat", "bounds": [8.56330695753586, 10.963306957535858, 13.85, 14.05, -0.02, 0.18], "tint": "#dcc6aa", "noAo": true},
+            {"kind": "iron-balcony", "span": [28.2, 30.3], "y": 14.9, "depth": 0.5, "sideLength": 31.17338608492828, "spacing": 1.8, "drop": 0.35, "tint": "#c9b095"},
+            {"kind": "bounds", "material": "flat", "bounds": [12.463306957535861, 14.86330695753586, 13.85, 14.05, -0.02, 0.18], "tint": "#dcc6aa", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-15.58669304246414, 15.58669304246414, 18.7, 19.15, -0.05, 0.35], "tint": "#dcc6aa", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-15.58669304246414, 15.58669304246414, 19.15, 19.75, -0.05, 0.55], "tint": "#d3bda2", "noAo": true}
+          ],
+          "frame": "side-2"
+        },
+        {
+          "parts": [
+            {"kind": "iron-balcony", "span": [2.05, 5.05], "y": 6, "depth": 0.55, "sideLength": 7.083784299369934, "spacing": 1.3, "tint": "#c9b095"},
+            {"kind": "iron-balcony", "span": [2.25, 4.85], "y": 10.2, "depth": 0.55, "sideLength": 7.083784299369934, "spacing": 1.2, "tint": "#c9b095"},
+            {"kind": "iron-balcony", "span": [2.55, 4.55], "y": 14.9, "depth": 0.4, "sideLength": 7.083784299369934, "spacing": 1.7, "drop": 0.3, "tint": "#c9b095"},
+            {"kind": "bounds", "material": "flat", "bounds": [-3.541892149684967, 3.541892149684967, 18.7, 19.75, -0.05, 0.35], "tint": "#dcc6aa", "noAo": true}
+          ],
+          "frame": "side-3"
+        },
+        {
+          "parts": [
+            {"kind": "iron-balcony", "span": [1.5, 4.5], "y": 6, "depth": 0.55, "sideLength": 6.008327554319923, "spacing": 1.3, "tint": "#c9b095"},
+            {"kind": "iron-balcony", "span": [1.7, 4.3], "y": 10.2, "depth": 0.55, "sideLength": 6.008327554319923, "spacing": 1.2, "tint": "#c9b095"},
+            {"kind": "iron-balcony", "span": [2, 4], "y": 14.9, "depth": 0.4, "sideLength": 6.008327554319923, "spacing": 1.7, "drop": 0.3, "tint": "#c9b095"},
+            {"kind": "bounds", "material": "flat", "bounds": [-3.0041637771599614, 3.0041637771599614, 18.7, 19.75, -0.05, 0.35], "tint": "#dcc6aa", "noAo": true}
+          ],
+          "frame": "side-4"
+        },
+        {
+          "parts": [
+            {"kind": "roof-cap", "top": 19.7, "tint": "#8f8478", "outline": "osmW86870881"}
+          ],
+          "frame": "world"
+        }
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-palace-costantino",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": ["landmark-footprints"],
+    "footprint": "osmW279883469",
+    "placement": {
+      "name": "Palazzo Costantino di Napoli",
+      "renderName": "Palazzo Costantino di Napoli",
+      "origin": [30, -24],
+      "radius": 35
+    },
+    "palace": {
+      "ground": {
+        "samples": [
+          [49, -18.3],
+          [28.1, -7.2],
+          [16.1, -11.1],
+          [7.8, -25.9]
+        ],
+        "offset": 0,
+        "foundation": {
+          "reference": "lowest",
+          "offset": -1.5
+        }
+      },
+      "material": {
+        "key": "p2rNapo",
+        "texture": [576, 288],
+        "size": [4, 4],
+        "painter": "naPaint",
+        "drawingScale": 0.75
+      },
+      "frames": {
+        "side-1": {
+          "origin": [38.55, -12.75],
+          "normal": [0.46905223551633357, 0.8831704254316549]
+        },
+        "side-2": {
+          "origin": [11.950000000000001, -18.5],
+          "normal": [-0.87220436696347, 0.4891416382295137]
+        },
+        "side-3": {
+          "origin": [26.450000000000003, -8.25],
+          "normal": [-0.5368754921931593, 0.8436614877321075]
+        },
+        "side-4": {
+          "origin": [23.700000000000003, -9.75],
+          "normal": [-0.3786328457205037, 0.925546956205677]
+        },
+        "side-5": {
+          "origin": [21.450000000000003, -10.5],
+          "normal": [-0.25242189714700325, 0.9676172723968438]
+        },
+        "side-6": {
+          "origin": [18.200000000000003, -10.95],
+          "normal": [-0.07124704998790939, 0.9974586998307349]
+        },
+        "side-7": {
+          "origin": [18.1, -26.45],
+          "normal": [0.9503971290446889, -0.3110390604146256]
+        },
+        "side-8": {
+          "origin": [23.8, -26.25],
+          "normal": [-0.46915522596174947, -0.8831157194574106]
+        },
+        "side-9": {
+          "origin": [27.9, -30.15],
+          "normal": [-0.887754531448929, 0.4603171644550011]
+        },
+        "side-10": {
+          "origin": [29.75, -32.7],
+          "normal": [-0.42579703632987953, -0.9048187022009943]
+        },
+        "side-11": {
+          "origin": [29.65, -39],
+          "normal": [-0.8873591957255554, 0.4610787977789647]
+        },
+        "side-12": {
+          "origin": [27.5, -44.35],
+          "normal": [-0.4472135954999579, -0.8944271909999159]
+        },
+        "side-13": {
+          "origin": [29.6, -45.45],
+          "normal": [-0.4691552259617485, -0.883115719457411]
+        },
+        "side-14": {
+          "origin": [32.35, -44.099999999999994],
+          "normal": [0.8862254439618368, -0.4632542093436877]
+        },
+        "side-15": {
+          "origin": [34.65, -42.55],
+          "normal": [-0.4920572566679037, -0.8705628387201333]
+        },
+        "side-16": {
+          "origin": [42.4, -30.75],
+          "normal": [0.8835288503845, -0.46837673996286755]
+        },
+        "side-17": {
+          "origin": [12.5, -27.549999999999997],
+          "normal": [-0.33124450473080713, -0.9435449528695715]
+        }
+      },
+      "solids": [
+        {
+          "outline": "osmW279883469",
+          "height": 22
+        }
+      ],
+      "groups": [
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "p2rNapo", "edge": [28.1, -7.2, 49, -18.3], "bottom": 0, "top": 22, "uv": [0, 0, 0.5690104166666666, 1]},
+            {"kind": "survey-wall", "material": "flat", "edge": [28.1, -7.2, 49, -18.3], "bottom": "foundation", "top": 0.01, "uv": [0, 5.91618542643822], "tint": "#8d7f6c"}
+          ],
+          "frame": "side-1"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "p2rNapo", "edge": [7.8, -25.9, 16.1, -11.1], "bottom": 0, "top": 22, "uv": [0.5794270833333334, 0, 0.9869791666666666, 1]},
+            {"kind": "survey-wall", "material": "flat", "edge": [7.8, -25.9, 16.1, -11.1], "bottom": "foundation", "top": 0.01, "uv": [0, 4.24212505709108], "tint": "#77746a"}
+          ],
+          "frame": "side-2"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [24.8, -9.3, 28.1, -7.2], "bottom": "foundation", "top": 22, "uv": [0, 0.9778803607803975], "tint": "#9c875f"}
+          ],
+          "frame": "side-3"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [22.6, -10.2, 24.8, -9.3], "bottom": "foundation", "top": 22, "uv": [0, 0.5942432162002353], "tint": "#9c875f"}
+          ],
+          "frame": "side-4"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [20.3, -10.8, 22.6, -10.2], "bottom": "foundation", "top": 22, "uv": [0, 0.5942432162002359], "tint": "#9c875f"}
+          ],
+          "frame": "side-5"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [16.1, -11.1, 20.3, -10.8], "bottom": "foundation", "top": 22, "uv": [0, 1.052675163571365], "tint": "#9c875f"}
+          ],
+          "frame": "side-6"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [16.17, -10.9, 16.1, -11.1], "bottom": "ground-foundation", "top": 22, "uv": [0, 0, 0, 0], "tint": "#9c875f"},
+            {"kind": "survey-wall", "material": "flat", "edge": [16.1, -11.1, 16.17, -10.9], "bottom": "ground-foundation", "top": 22, "uv": [0, 0, 0, 0], "tint": "#9c875f"},
+            {"kind": "survey-wall", "material": "flat", "edge": [28.1, -7.2, 27.73, -6.89], "bottom": "ground-foundation", "top": 22, "uv": [0, 0, 0, 0], "tint": "#9c875f"},
+            {"kind": "survey-wall", "material": "flat", "edge": [27.73, -6.89, 28.1, -7.2], "bottom": "ground-foundation", "top": 22, "uv": [0, 0, 0, 0], "tint": "#9c875f"}
+          ],
+          "frame": "world"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [19, -23.7, 17.2, -29.2], "bottom": "foundation", "top": 22, "uv": [0, 1.4467636296230286], "tint": "#a99478"}
+          ],
+          "frame": "side-7"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [28.6, -28.8, 19, -23.7], "bottom": "foundation", "top": 22, "uv": [0, 2.717650639799016], "tint": "#a99478"}
+          ],
+          "frame": "side-8"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [27.2, -31.5, 28.6, -28.8], "bottom": "foundation", "top": 22, "uv": [0, 0.7603453162872775], "tint": "#a99478"}
+          ],
+          "frame": "side-9"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [32.3, -33.9, 27.2, -31.5], "bottom": "foundation", "top": 22, "uv": [0, 1.4091220671041944], "tint": "#a99478"}
+          ],
+          "frame": "side-10"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [27, -44.1, 32.3, -33.9], "bottom": "foundation", "top": 22, "uv": [0, 2.873695356157295], "tint": "#a99478"}
+          ],
+          "frame": "side-11"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [28, -44.6, 27, -44.1], "bottom": "foundation", "top": 22, "uv": [0, 0.2795084971874737], "tint": "#a99478"}
+          ],
+          "frame": "side-12"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [31.2, -46.3, 28, -44.6], "bottom": "foundation", "top": 22, "uv": [0, 0.9058835465996713], "tint": "#a99478"}
+          ],
+          "frame": "side-13"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [33.5, -41.9, 31.2, -46.3], "bottom": "foundation", "top": 22, "uv": [0, 1.2412191587306407], "tint": "#a99478"}
+          ],
+          "frame": "side-14"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [35.8, -43.2, 33.5, -41.9], "bottom": "foundation", "top": 22, "uv": [0, 0.6604922406811452], "tint": "#a99478"}
+          ],
+          "frame": "side-15"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [49, -18.3, 35.8, -43.2], "bottom": "foundation", "top": 22, "uv": [0, 7.045610335520977], "tint": "#bd8a58"}
+          ],
+          "frame": "side-16"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [17.2, -29.2, 7.800000000000001, -25.9], "bottom": "foundation", "top": 22, "uv": [0, 2.4906073556464094], "tint": "#a99478"}
+          ],
+          "frame": "side-17"
+        },
+        {
+          "parts": [
+            {"kind": "iron-balcony", "span": [5.1000000000000005, 7.2], "y": 4.4, "depth": 0.55, "sideLength": 23.66474170575288, "spacing": 1.7, "drop": 0.45, "tint": "#b98a58", "corbelTint": "#5a3c28"},
+            {"kind": "iron-balcony", "span": [9, 11.100000000000001], "y": 4.4, "depth": 0.55, "sideLength": 23.66474170575288, "spacing": 1.7, "drop": 0.45, "tint": "#b98a58", "corbelTint": "#5a3c28"},
+            {"kind": "iron-balcony", "span": [12.899999999999999, 15], "y": 4.4, "depth": 0.55, "sideLength": 23.66474170575288, "spacing": 1.7, "drop": 0.45, "tint": "#b98a58", "corbelTint": "#5a3c28"},
+            {"kind": "iron-balcony", "span": [16.8, 18.900000000000002], "y": 4.4, "depth": 0.55, "sideLength": 23.66474170575288, "spacing": 1.7, "drop": 0.45, "tint": "#b98a58", "corbelTint": "#5a3c28"},
+            {"kind": "iron-balcony", "span": [20.55, 22.650000000000002], "y": 4.4, "depth": 0.55, "sideLength": 23.66474170575288, "spacing": 1.7, "drop": 0.45, "tint": "#b98a58", "corbelTint": "#5a3c28"},
+            {"kind": "iron-balcony", "span": [0.15, 23.5], "y": 7.95, "depth": 0.95, "sideLength": 23.66474170575288, "spacing": 0.98, "drop": 0.9, "railHeight": 1.1, "tint": "#b5834f", "corbelTint": "#9c6c40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -8.452370852876442, 12.35],
+                ["lineTo", -8.610460876410803, 12.94],
+                ["lineTo", -9.042370852876441, 13.371909976465638],
+                ["lineTo", -9.632370852876441, 13.53],
+                ["lineTo", -10.222370852876441, 13.371909976465638],
+                ["lineTo", -10.654280829342078, 12.94],
+                ["lineTo", -10.812370852876441, 12.35],
+                ["lineTo", -10.58237085287644, 12.35],
+                ["lineTo", -10.455094986471657, 12.825],
+                ["lineTo", -10.10737085287644, 13.172724133595217],
+                ["lineTo", -9.632370852876441, 13.299999999999999],
+                ["lineTo", -9.15737085287644, 13.172724133595217],
+                ["lineTo", -8.809646719281224, 12.825],
+                ["lineTo", -8.68237085287644, 12.35],
+                ["closePath"]
+              ],
+              "depth": 0.22,
+              "at": [0, 0, -0.02],
+              "tint": "#ddb57c",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-10.85237085287644, -8.41237085287644, 11.72, 11.92, -0.02, 0.24], "tint": "#ddb57c", "noAo": true},
+            {"kind": "sphere", "material": "flat", "radius": 0.24, "segments": 6, "at": [-9.632370852876441, 12.62, 0.04], "tint": "#e2c9a0", "noAo": true},
+            {"kind": "iron-balcony", "span": [1.0500000000000003, 3.35], "y": 14.9, "depth": 0.7, "sideLength": 23.66474170575288, "spacing": 1.9, "drop": 0.6, "tint": "#b5834f", "corbelTint": "#5a3c28"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -4.502370852876441, 12.35],
+                ["lineTo", -4.660460876410802, 12.94],
+                ["lineTo", -5.09237085287644, 13.371909976465638],
+                ["lineTo", -5.68237085287644, 13.53],
+                ["lineTo", -6.27237085287644, 13.371909976465638],
+                ["lineTo", -6.704280829342078, 12.94],
+                ["lineTo", -6.86237085287644, 12.35],
+                ["lineTo", -6.6323708528764405, 12.35],
+                ["lineTo", -6.505094986471657, 12.825],
+                ["lineTo", -6.15737085287644, 13.172724133595217],
+                ["lineTo", -5.68237085287644, 13.299999999999999],
+                ["lineTo", -5.207370852876441, 13.172724133595217],
+                ["lineTo", -4.859646719281224, 12.825],
+                ["lineTo", -4.73237085287644, 12.35],
+                ["closePath"]
+              ],
+              "depth": 0.22,
+              "at": [0, 0, -0.02],
+              "tint": "#ddb57c",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-6.90237085287644, -4.4623708528764405, 11.72, 11.92, -0.02, 0.24], "tint": "#ddb57c", "noAo": true},
+            {"kind": "sphere", "material": "flat", "radius": 0.24, "segments": 6, "at": [-5.68237085287644, 12.62, 0.04], "tint": "#e2c9a0", "noAo": true},
+            {"kind": "iron-balcony", "span": [5, 7.300000000000001], "y": 14.9, "depth": 0.7, "sideLength": 23.66474170575288, "spacing": 1.9, "drop": 0.6, "tint": "#b5834f", "corbelTint": "#5a3c28"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -0.6023708528764402, 12.35],
+                ["lineTo", -0.7604608764108018, 12.94],
+                ["lineTo", -1.19237085287644, 13.371909976465638],
+                ["lineTo", -1.78237085287644, 13.53],
+                ["lineTo", -2.37237085287644, 13.371909976465638],
+                ["lineTo", -2.804280829342078, 12.94],
+                ["lineTo", -2.9623708528764396, 12.35],
+                ["lineTo", -2.732370852876439, 12.35],
+                ["lineTo", -2.6050949864716575, 12.825],
+                ["lineTo", -2.2573708528764396, 13.172724133595217],
+                ["lineTo", -1.78237085287644, 13.299999999999999],
+                ["lineTo", -1.3073708528764403, 13.172724133595217],
+                ["lineTo", -0.9596467192812224, 12.825],
+                ["lineTo", -0.8323708528764406, 12.35],
+                ["closePath"]
+              ],
+              "depth": 0.22,
+              "at": [0, 0, -0.02],
+              "tint": "#ddb57c",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-3.0023708528764406, -0.5623708528764393, 11.72, 11.92, -0.02, 0.24], "tint": "#ddb57c", "noAo": true},
+            {"kind": "sphere", "material": "flat", "radius": 0.24, "segments": 6, "at": [-1.78237085287644, 12.62, 0.04], "tint": "#e2c9a0", "noAo": true},
+            {"kind": "iron-balcony", "span": [8.9, 11.200000000000001], "y": 14.9, "depth": 0.7, "sideLength": 23.66474170575288, "spacing": 1.9, "drop": 0.6, "tint": "#b5834f", "corbelTint": "#5a3c28"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 3.2976291471235584, 12.35],
+                ["lineTo", 3.1395391235891967, 12.94],
+                ["lineTo", 2.7076291471235585, 13.371909976465638],
+                ["lineTo", 2.1176291471235587, 13.53],
+                ["lineTo", 1.5276291471235588, 13.371909976465638],
+                ["lineTo", 1.0957191706579206, 12.94],
+                ["lineTo", 0.9376291471235589, 12.35],
+                ["lineTo", 1.1676291471235594, 12.35],
+                ["lineTo", 1.294905013528341, 12.825],
+                ["lineTo", 1.642629147123559, 13.172724133595217],
+                ["lineTo", 2.1176291471235587, 13.299999999999999],
+                ["lineTo", 2.5926291471235583, 13.172724133595217],
+                ["lineTo", 2.940353280718776, 12.825],
+                ["lineTo", 3.067629147123558, 12.35],
+                ["closePath"]
+              ],
+              "depth": 0.22,
+              "at": [0, 0, -0.02],
+              "tint": "#ddb57c",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [0.897629147123558, 3.3376291471235593, 11.72, 11.92, -0.02, 0.24], "tint": "#ddb57c", "noAo": true},
+            {"kind": "sphere", "material": "flat", "radius": 0.24, "segments": 6, "at": [2.1176291471235587, 12.62, 0.04], "tint": "#e2c9a0", "noAo": true},
+            {"kind": "iron-balcony", "span": [12.799999999999999, 15.1], "y": 14.9, "depth": 0.7, "sideLength": 23.66474170575288, "spacing": 1.9, "drop": 0.6, "tint": "#b5834f", "corbelTint": "#5a3c28"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 7.1976291471235605, 12.35],
+                ["lineTo", 7.039539123589197, 12.94],
+                ["lineTo", 6.607629147123561, 13.371909976465638],
+                ["lineTo", 6.017629147123561, 13.53],
+                ["lineTo", 5.427629147123561, 13.371909976465638],
+                ["lineTo", 4.9957191706579245, 12.94],
+                ["lineTo", 4.837629147123561, 12.35],
+                ["lineTo", 5.0676291471235615, 12.35],
+                ["lineTo", 5.194905013528345, 12.825],
+                ["lineTo", 5.542629147123559, 13.172724133595217],
+                ["lineTo", 6.017629147123561, 13.299999999999999],
+                ["lineTo", 6.492629147123562, 13.172724133595217],
+                ["lineTo", 6.840353280718777, 12.825],
+                ["lineTo", 6.96762914712356, 12.35],
+                ["closePath"]
+              ],
+              "depth": 0.22,
+              "at": [0, 0, -0.02],
+              "tint": "#ddb57c",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [4.797629147123562, 7.23762914712356, 11.72, 11.92, -0.02, 0.24], "tint": "#ddb57c", "noAo": true},
+            {"kind": "sphere", "material": "flat", "radius": 0.24, "segments": 6, "at": [6.017629147123561, 12.62, 0.04], "tint": "#e2c9a0", "noAo": true},
+            {"kind": "iron-balcony", "span": [16.700000000000003, 19], "y": 14.9, "depth": 0.7, "sideLength": 23.66474170575288, "spacing": 1.9, "drop": 0.6, "tint": "#b5834f", "corbelTint": "#5a3c28"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 10.94762914712356, 12.35],
+                ["lineTo", 10.789539123589197, 12.94],
+                ["lineTo", 10.35762914712356, 13.371909976465638],
+                ["lineTo", 9.76762914712356, 13.53],
+                ["lineTo", 9.177629147123561, 13.371909976465638],
+                ["lineTo", 8.745719170657924, 12.94],
+                ["lineTo", 8.587629147123561, 12.35],
+                ["lineTo", 8.817629147123561, 12.35],
+                ["lineTo", 8.944905013528345, 12.825],
+                ["lineTo", 9.29262914712356, 13.172724133595217],
+                ["lineTo", 9.76762914712356, 13.299999999999999],
+                ["lineTo", 10.242629147123562, 13.172724133595217],
+                ["lineTo", 10.590353280718777, 12.825],
+                ["lineTo", 10.71762914712356, 12.35],
+                ["closePath"]
+              ],
+              "depth": 0.22,
+              "at": [0, 0, -0.02],
+              "tint": "#ddb57c",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [8.547629147123562, 10.98762914712356, 11.72, 11.92, -0.02, 0.24], "tint": "#ddb57c", "noAo": true},
+            {"kind": "sphere", "material": "flat", "radius": 0.24, "segments": 6, "at": [9.76762914712356, 12.62, 0.04], "tint": "#e2c9a0", "noAo": true},
+            {"kind": "iron-balcony", "span": [20.450000000000003, 22.75], "y": 14.9, "depth": 0.7, "sideLength": 23.66474170575288, "spacing": 1.9, "drop": 0.6, "tint": "#b5834f", "corbelTint": "#5a3c28"},
+            {"kind": "bounds", "material": "flat", "bounds": [-11.83237085287644, 11.83237085287644, 20.75, 21.35, -0.05, 0.4], "tint": "#ddb57c", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-11.83237085287644, 11.83237085287644, 21.35, 22.15, -0.05, 0.7], "tint": "#c9925c", "noAo": true}
+          ],
+          "frame": "side-1"
+        },
+        {
+          "parts": [
+            {"kind": "iron-balcony", "span": [1, 3.3], "y": 4.6, "depth": 0.6, "sideLength": 16.96850022836432, "spacing": 1.8, "drop": 0.55, "tint": "#9a9284", "corbelTint": "#4a443c"},
+            {"kind": "bounds", "material": "flat", "bounds": [-7.48425011418216, -5.18425011418216, 11.75, 12.1, -0.02, 0.2], "tint": "#e6d0a2", "noAo": true},
+            {"kind": "iron-balcony", "span": [1, 3.3], "y": 14.9, "depth": 0.65, "sideLength": 16.96850022836432, "spacing": 1.9, "drop": 0.55, "tint": "#bfa57c", "corbelTint": "#4a443c"},
+            {"kind": "iron-balcony", "span": [5.25, 7.550000000000001], "y": 4.6, "depth": 0.6, "sideLength": 16.96850022836432, "spacing": 1.8, "drop": 0.55, "tint": "#9a9284", "corbelTint": "#4a443c"},
+            {"kind": "bounds", "material": "flat", "bounds": [-3.23425011418216, -0.9342501141821593, 11.75, 12.1, -0.02, 0.2], "tint": "#e6d0a2", "noAo": true},
+            {"kind": "iron-balcony", "span": [5.25, 7.550000000000001], "y": 14.9, "depth": 0.65, "sideLength": 16.96850022836432, "spacing": 1.9, "drop": 0.55, "tint": "#bfa57c", "corbelTint": "#4a443c"},
+            {"kind": "iron-balcony", "span": [9.5, 11.8], "y": 4.6, "depth": 0.6, "sideLength": 16.96850022836432, "spacing": 1.8, "drop": 0.55, "tint": "#9a9284", "corbelTint": "#4a443c"},
+            {"kind": "bounds", "material": "flat", "bounds": [1.01574988581784, 3.3157498858178407, 11.75, 12.1, -0.02, 0.2], "tint": "#e6d0a2", "noAo": true},
+            {"kind": "iron-balcony", "span": [9.5, 11.8], "y": 14.9, "depth": 0.65, "sideLength": 16.96850022836432, "spacing": 1.9, "drop": 0.55, "tint": "#bfa57c", "corbelTint": "#4a443c"},
+            {"kind": "iron-balcony", "span": [13.75, 16.05], "y": 4.6, "depth": 0.6, "sideLength": 16.96850022836432, "spacing": 1.8, "drop": 0.55, "tint": "#9a9284", "corbelTint": "#4a443c"},
+            {"kind": "bounds", "material": "flat", "bounds": [5.26574988581784, 7.565749885817841, 11.75, 12.1, -0.02, 0.2], "tint": "#e6d0a2", "noAo": true},
+            {"kind": "iron-balcony", "span": [13.75, 16.05], "y": 14.9, "depth": 0.65, "sideLength": 16.96850022836432, "spacing": 1.9, "drop": 0.55, "tint": "#bfa57c", "corbelTint": "#4a443c"},
+            {"kind": "iron-balcony", "span": [0.15, 16.85], "y": 7.95, "depth": 0.8, "sideLength": 16.96850022836432, "spacing": 1.05, "drop": 0.75, "railHeight": 1.1, "tint": "#a89472", "corbelTint": "#6a5a44"},
+            {"kind": "bounds", "material": "flat", "bounds": [-8.48425011418216, 8.48425011418216, 20.75, 21.35, -0.05, 0.35], "tint": "#e6d0a2", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-8.48425011418216, 8.48425011418216, 21.35, 22.15, -0.05, 0.6], "tint": "#d2b585", "noAo": true}
+          ],
+          "frame": "side-2"
+        },
+        {
+          "parts": [
+            {"kind": "roof-cap", "top": 22, "tint": "#97887a", "outline": "osmW279883469"}
+          ],
+          "frame": "world"
+        }
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-palace-lanza-tomasi",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": ["landmark-footprints"],
+    "footprint": "osmW279883620",
+    "placement": {
+      "name": "Palazzo Lanza Tomasi",
+      "renderName": "Palazzo Lanza Tomasi",
+      "origin": [937, -229],
+      "radius": 40,
+      "skipIds": ["w279883620", "w279883350"],
+      "walls": [
+        [915.88, -234.3, 915.6, -234.15],
+        [915.6, -234.15, 915.89, -233.62],
+        [915.89, -233.62, 916.17, -233.78],
+        [917.36, -231.64, 917.08, -231.49],
+        [917.08, -231.49, 917.37, -230.96],
+        [917.37, -230.96, 917.65, -231.12]
+      ]
+    },
+    "palace": {
+      "ground": {
+        "samples": [
+          [928.8, -213.4],
+          [920, -226.9],
+          [912.1, -241.1]
+        ],
+        "offset": 0,
+        "foundation": {
+          "reference": "lowest",
+          "offset": -1.5
+        }
+      },
+      "material": {
+        "key": "p2rLanza",
+        "texture": [480, 384],
+        "size": [4, 4],
+        "painter": "ltPaint",
+        "drawingScale": 0.75
+      },
+      "frames": {
+        "side-1": {
+          "origin": [916.05, -234],
+          "normal": [-0.8738668373296855, 0.48616535316228876]
+        },
+        "side-2": {
+          "origin": [924.4, -220.15],
+          "normal": [-0.8377340257925899, 0.5460784760722039]
+        },
+        "side-3": {
+          "origin": [915.8499999999999, -245.75],
+          "normal": [-0.880471099922172, 0.4740998230350236]
+        },
+        "side-4": {
+          "origin": [917.95, -249],
+          "normal": [-0.3814876551096718, -0.9243739335349759]
+        },
+        "side-5": {
+          "origin": [922.1, -251.05],
+          "normal": [-0.6, -0.8]
+        },
+        "side-6": {
+          "origin": [925.2, -247.95],
+          "normal": [0.877895572914388, -0.4788521306805665]
+        },
+        "side-7": {
+          "origin": [928.45, -242.39999999999998],
+          "normal": [0.8282834131279558, -0.5603093677042211]
+        },
+        "side-8": {
+          "origin": [934.3, -244.3],
+          "normal": [-0.6080768777884922, -0.7938781460016388]
+        },
+        "side-9": {
+          "origin": [941, -249.2],
+          "normal": [-0.5449883505954133, -0.8384436163006377]
+        },
+        "side-10": {
+          "origin": [944.65, -247.85],
+          "normal": [0.8488969089540953, -0.5285584527449944]
+        },
+        "side-11": {
+          "origin": [938.8499999999999, -239.5],
+          "normal": [0.6076479362534264, 0.7942065131733383]
+        },
+        "side-12": {
+          "origin": [934.55, -228.7],
+          "normal": [0.8507979973592903, -0.5254928807219194]
+        },
+        "side-13": {
+          "origin": [935.1500000000001, -222.1],
+          "normal": [0.5070201265633922, 0.8619342151577706]
+        },
+        "side-14": {
+          "origin": [934.5, -217.75],
+          "normal": [0.8320502943378463, -0.5547001962252254]
+        },
+        "side-15": {
+          "origin": [937.8, -215.8],
+          "normal": [-0.5407575913134857, -0.8411784753765618]
+        },
+        "side-16": {
+          "origin": [938.75, -217.55],
+          "normal": [-0.8837879163470442, 0.46788772041906596]
+        },
+        "side-17": {
+          "origin": [939.3499999999999, -218.95],
+          "normal": [-0.4640069946705517, -0.8858315352801583]
+        },
+        "side-18": {
+          "origin": [942.15, -216.95],
+          "normal": [0.824513352643803, -0.5658424969124144]
+        },
+        "side-19": {
+          "origin": [941.8499999999999, -212.4],
+          "normal": [0.6983238520753257, 0.7157819483772128]
+        },
+        "side-20": {
+          "origin": [941.45, -208.05],
+          "normal": [0.818413024526348, -0.5746304214759562]
+        },
+        "side-21": {
+          "origin": [941.1, -204.1],
+          "normal": [0.6246950475544228, 0.7808688094430314]
+        },
+        "side-22": {
+          "origin": [934.85, -208.45],
+          "normal": [-0.8137334712067351, 0.5812381937190962]
+        },
+        "side-23": {
+          "origin": [929.7, -213.9],
+          "normal": [0.48564293117861795, 0.8741572761215455]
+        },
+        "side-24": {
+          "origin": [914.5, -242.45],
+          "normal": [-0.4902612396325648, -0.8715755371245458]
+        },
+        "side-25": {
+          "origin": [955.3, -229.39999999999998],
+          "normal": [0.8689191942722242, -0.4949539714208873]
+        },
+        "side-26": {
+          "origin": [934.85, -208.45],
+          "normal": [0.8137334712067351, -0.5812381937190962]
+        },
+        "side-27": {
+          "origin": [941.1, -204.1],
+          "normal": [-0.6246950475544228, -0.7808688094430314]
+        },
+        "side-28": {
+          "origin": [941.45, -208.05],
+          "normal": [-0.818413024526348, 0.5746304214759562]
+        },
+        "side-29": {
+          "origin": [941.8499999999999, -212.4],
+          "normal": [-0.6983238520753257, -0.7157819483772128]
+        },
+        "side-30": {
+          "origin": [942.15, -216.95],
+          "normal": [-0.824513352643803, 0.5658424969124144]
+        },
+        "side-31": {
+          "origin": [939.05, -221.55],
+          "normal": [-0.8351708648198843, 0.5499905695155205]
+        },
+        "side-32": {
+          "origin": [934.55, -228.7],
+          "normal": [-0.8507979973592903, 0.5254928807219194]
+        },
+        "side-33": {
+          "origin": [938.8499999999999, -239.5],
+          "normal": [-0.6076479362534264, -0.7942065131733383]
+        },
+        "side-34": {
+          "origin": [958.65, -210.1],
+          "normal": [0.5266135804839746, 0.8501047799241269]
+        },
+        "side-35": {
+          "origin": [946.7, -201.85],
+          "normal": [0.6020259492451424, 0.7984765221567166]
+        },
+        "side-36": {
+          "origin": [934.5999999999999, -205.25],
+          "normal": [-0.8147454318226198, 0.5798188349167117]
+        },
+        "side-37": {
+          "origin": [929.7, -213.9],
+          "normal": [-0.48564293117861795, -0.8741572761215455]
+        }
+      },
+      "solids": [
+        {
+          "outline": "osmW279883620",
+          "height": 20.6
+        },
+        {
+          "outline": "osmW279883350",
+          "height": 17.9
+        }
+      ],
+      "groups": [
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "p2rLanza", "edge": [912.1, -241.1, 920, -226.9], "bottom": 0, "top": 20.6, "uv": [0, 0.5, 0.5020812213794316, 1]},
+            {"kind": "survey-wall", "material": "flat", "edge": [912.1, -241.1, 920, -226.9], "bottom": "foundation", "top": 0.01, "uv": [0, 4.062403845015899], "tint": "#a8a092"}
+          ],
+          "frame": "side-1"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "p2rLanza", "edge": [920, -226.9, 928.8, -213.4], "bottom": 0, "top": 20.6, "uv": [0.5020812213794316, 0.5, 1, 1]},
+            {"kind": "survey-wall", "material": "flat", "edge": [920, -226.9, 928.8, -213.4], "bottom": "foundation", "top": 0.01, "uv": [0, 4.028724984408832], "tint": "#a8a092"}
+          ],
+          "frame": "side-2"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [914.8, -247.7, 916.9, -243.8], "bottom": "foundation", "top": 20.6, "uv": [0, 1.1073617295175027], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-3"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [921.1, -250.3, 914.8, -247.7], "bottom": "foundation", "top": 20.6, "uv": [0, 1.7038559211388917], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-4"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [923.1, -251.8, 921.1, -250.3], "bottom": "foundation", "top": 20.6, "uv": [0, 0.625], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-5"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [927.3, -244.1, 923.1, -251.8], "bottom": "foundation", "top": 20.6, "uv": [0, 2.1927437150747875], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-6"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [929.6, -240.7, 927.3, -244.1], "bottom": "foundation", "top": 20.6, "uv": [0, 1.0262187875887003], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-7"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [939, -247.9, 929.6, -240.7], "bottom": "foundation", "top": 20.6, "uv": [0, 2.960152023123135], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-8"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [943, -250.5, 939, -247.9], "bottom": "foundation", "top": 20.6, "uv": [0, 1.1926860441876554], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-9"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [946.3, -245.2, 943, -250.5], "bottom": "foundation", "top": 20.6, "uv": [0, 1.560849127878793], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-10"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [931.4, -233.8, 946.3, -245.2], "bottom": "foundation", "top": 20.6, "uv": [0, 4.690215879892942], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-11"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [937.7, -223.6, 931.4, -233.8], "bottom": "foundation", "top": 20.6, "uv": [0, 2.997186180403225], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-12"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [932.6, -220.6, 937.7, -223.6], "bottom": "foundation", "top": 20.6, "uv": [0, 1.4792312192487063], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-13"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [936.4, -214.9, 932.6, -220.6], "bottom": "foundation", "top": 20.6, "uv": [0, 1.7126368558453862], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-14"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [939.2, -216.7, 936.4, -214.9], "bottom": "foundation", "top": 20.6, "uv": [0, 0.832165848854674], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-15"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [938.3, -218.4, 939.2, -216.7], "bottom": "foundation", "top": 20.6, "uv": [0, 0.480884601541798], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-16"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [940.4, -219.5, 938.3, -218.4], "bottom": "foundation", "top": 20.6, "uv": [0, 0.5926634795564893], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-17"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [943.9, -214.4, 940.4, -219.5], "bottom": "foundation", "top": 20.6, "uv": [0, 1.5463667094192104], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-18"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [939.8, -210.4, 943.9, -214.4], "bottom": "foundation", "top": 20.6, "uv": [0, 1.4320003491619726], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-19"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [943.1, -205.7, 939.8, -210.4], "bottom": "foundation", "top": 20.6, "uv": [0, 1.4357054015361363], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-20"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [939.1, -202.5, 943.1, -205.7], "bottom": "foundation", "top": 20.6, "uv": [0, 1.280624847486568], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-21"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [930.6, -214.4, 939.1, -202.5], "bottom": "foundation", "top": 20.6, "uv": [0, 3.6559882384931175], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-22"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [928.8, -213.4, 930.6, -214.4], "bottom": "foundation", "top": 20.6, "uv": [0, 0.514781507049365], "tint": "#e6d5ab"}
+          ],
+          "frame": "side-23"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [916.9, -243.8, 912.1, -241.1], "bottom": "foundation", "top": 20.6, "uv": [0, 1.3768169813014288], "tint": "#cdbf9e"}
+          ],
+          "frame": "side-24"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "p2rLanza", "edge": [964.3, -213.6, 946.3, -245.2], "bottom": 0, "top": 17.9, "uv": [0, 0, 1, 0.5]},
+            {"kind": "survey-wall", "material": "flat", "edge": [964.3, -213.6, 946.3, -245.2], "bottom": "foundation", "top": 0.01, "uv": [0, 9.091754506144564], "tint": "#b3a68c"}
+          ],
+          "frame": "side-25"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [939.1, -202.5, 930.6, -214.4], "bottom": "foundation", "top": 17.9, "uv": [0, 3.6559882384931175], "tint": "#d3c9b2"}
+          ],
+          "frame": "side-26"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [943.1, -205.7, 939.1, -202.5], "bottom": "foundation", "top": 17.9, "uv": [0, 1.280624847486568], "tint": "#d3c9b2"}
+          ],
+          "frame": "side-27"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [939.8, -210.4, 943.1, -205.7], "bottom": "foundation", "top": 17.9, "uv": [0, 1.4357054015361363], "tint": "#d3c9b2"}
+          ],
+          "frame": "side-28"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [943.9, -214.4, 939.8, -210.4], "bottom": "foundation", "top": 17.9, "uv": [0, 1.4320003491619726], "tint": "#d3c9b2"}
+          ],
+          "frame": "side-29"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [940.4, -219.5, 943.9, -214.4], "bottom": "foundation", "top": 17.9, "uv": [0, 1.5463667094192104], "tint": "#d3c9b2"}
+          ],
+          "frame": "side-30"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [937.7, -223.6, 940.4, -219.5], "bottom": "foundation", "top": 17.9, "uv": [0, 1.2272937708633471], "tint": "#d3c9b2"}
+          ],
+          "frame": "side-31"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [931.4, -233.8, 937.7, -223.6], "bottom": "foundation", "top": 17.9, "uv": [0, 2.997186180403225], "tint": "#d3c9b2"}
+          ],
+          "frame": "side-32"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [946.3, -245.2, 931.4, -233.8], "bottom": "foundation", "top": 17.9, "uv": [0, 4.690215879892942], "tint": "#d3c9b2"}
+          ],
+          "frame": "side-33"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [953, -206.6, 964.3, -213.6], "bottom": "foundation", "top": 17.9, "uv": [0, 3.323119769132605], "tint": "#d3c9b2"}
+          ],
+          "frame": "side-34"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [940.4, -197.1, 953, -206.6], "bottom": "foundation", "top": 17.9, "uv": [0, 3.945012674250874], "tint": "#d3c9b2"}
+          ],
+          "frame": "side-35"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [928.8, -213.4, 940.4, -197.1], "bottom": "foundation", "top": 17.9, "uv": [0, 5.001562255935644], "tint": "#dccca6"}
+          ],
+          "frame": "side-36"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [930.6, -214.4, 928.8, -213.4], "bottom": "foundation", "top": 17.9, "uv": [0, 0.514781507049365], "tint": "#d3c9b2"}
+          ],
+          "frame": "side-37"
+        },
+        {
+          "parts": [
+            {"kind": "iron-balcony", "span": [1.7999999999999998, 5], "y": 5.9, "depth": 0.7, "sideLength": 16.249615380063595, "spacing": 1, "drop": 0.55, "tint": "#d8d0bc", "corbelTint": "#6a5a46"},
+            {"kind": "iron-balcony", "span": [1.7999999999999998, 5], "y": 10.3, "depth": 0.62, "sideLength": 16.249615380063595, "spacing": 1, "drop": 0.55, "tint": "#d8d0bc", "corbelTint": "#6a5a46"},
+            {"kind": "iron-balcony", "span": [1.7999999999999998, 5], "y": 14.5, "depth": 0.55, "sideLength": 16.249615380063595, "spacing": 1, "drop": 0.55, "tint": "#d8d0bc", "corbelTint": "#6a5a46"},
+            {"kind": "iron-balcony", "span": [8, 11.2], "y": 5.9, "depth": 0.7, "sideLength": 16.249615380063595, "spacing": 1, "drop": 0.55, "tint": "#d8d0bc", "corbelTint": "#6a5a46"},
+            {"kind": "iron-balcony", "span": [8, 11.2], "y": 10.3, "depth": 0.62, "sideLength": 16.249615380063595, "spacing": 1, "drop": 0.55, "tint": "#d8d0bc", "corbelTint": "#6a5a46"},
+            {"kind": "iron-balcony", "span": [8, 11.2], "y": 14.5, "depth": 0.55, "sideLength": 16.249615380063595, "spacing": 1, "drop": 0.55, "tint": "#d8d0bc", "corbelTint": "#6a5a46"},
+            {"kind": "iron-balcony", "span": [12.8, 16], "y": 5.9, "depth": 0.7, "sideLength": 16.249615380063595, "spacing": 1, "drop": 0.55, "tint": "#d8d0bc", "corbelTint": "#6a5a46"},
+            {"kind": "iron-balcony", "span": [12.8, 16], "y": 10.3, "depth": 0.62, "sideLength": 16.249615380063595, "spacing": 1, "drop": 0.55, "tint": "#d8d0bc", "corbelTint": "#6a5a46"},
+            {"kind": "iron-balcony", "span": [12.8, 16], "y": 14.5, "depth": 0.55, "sideLength": 16.249615380063595, "spacing": 1, "drop": 0.55, "tint": "#d8d0bc", "corbelTint": "#6a5a46"}
+          ],
+          "frame": "side-1"
+        },
+        {
+          "parts": [
+            {"kind": "iron-balcony", "span": [4.550384619936404, 7.750384619936403], "y": 5.9, "depth": 0.7, "sideLength": 16.11489993763533, "spacing": 1, "drop": 0.55, "tint": "#d8d0bc", "corbelTint": "#6a5a46"},
+            {"kind": "iron-balcony", "span": [4.550384619936404, 7.750384619936403], "y": 10.3, "depth": 0.62, "sideLength": 16.11489993763533, "spacing": 1, "drop": 0.55, "tint": "#d8d0bc", "corbelTint": "#6a5a46"},
+            {"kind": "iron-balcony", "span": [4.550384619936404, 7.750384619936403], "y": 14.5, "depth": 0.55, "sideLength": 16.11489993763533, "spacing": 1, "drop": 0.55, "tint": "#d8d0bc", "corbelTint": "#6a5a46"},
+            {"kind": "iron-balcony", "span": [10.950384619936406, 14.150384619936405], "y": 5.9, "depth": 0.7, "sideLength": 16.11489993763533, "spacing": 1, "drop": 0.55, "tint": "#d8d0bc", "corbelTint": "#6a5a46"},
+            {"kind": "iron-balcony", "span": [10.950384619936406, 14.150384619936405], "y": 10.3, "depth": 0.62, "sideLength": 16.11489993763533, "spacing": 1, "drop": 0.55, "tint": "#d8d0bc", "corbelTint": "#6a5a46"},
+            {"kind": "iron-balcony", "span": [10.950384619936406, 14.150384619936405], "y": 14.5, "depth": 0.55, "sideLength": 16.11489993763533, "spacing": 1, "drop": 0.55, "tint": "#d8d0bc", "corbelTint": "#6a5a46"}
+          ],
+          "frame": "side-2"
+        },
+        {
+          "parts": [
+            {"kind": "cylinder", "material": "flat", "upper": 0.2, "lower": 0.23, "height": 3.5500000000000003, "segments": 8, "at": [-0.04480769003179752, 0.75, 0.07], "tint": "#a5a39c", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-0.3448076900317975, 0.25519230996820247, -0.5, 0.75, -0.02, 0.32], "tint": "#bdb7a8", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-0.3448076900317975, 0.25519230996820247, 4.300000000000001, 4.65, -0.02, 0.34], "tint": "#c4bfb2", "noAo": true},
+            {"kind": "cylinder", "material": "flat", "upper": 0.2, "lower": 0.23, "height": 3.5500000000000003, "segments": 8, "at": [2.9951923099682016, 0.75, 0.07], "tint": "#a5a39c", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [2.695192309968202, 3.2951923099682014, -0.5, 0.75, -0.02, 0.32], "tint": "#bdb7a8", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [2.695192309968202, 3.2951923099682014, 4.300000000000001, 4.65, -0.02, 0.34], "tint": "#c4bfb2", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-0.3748076900317976, 3.3251923099682017, 4.65, 4.95, -0.02, 0.34], "tint": "#c4bfb2", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-8.124807690031798, 8.124807690031798, 19.45, 19.95, -0.05, 0.3], "tint": "#f0e3c2", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-8.124807690031798, 8.124807690031798, 19.95, 20.65, -0.05, 0.5], "tint": "#dfcda2", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-8.124807690031798, 8.124807690031798, 5.2, 5.38, -0.02, 0.1], "tint": "#f0e3c2", "noAo": true}
+          ],
+          "frame": "side-1"
+        },
+        {
+          "parts": [
+            {"kind": "bounds", "material": "flat", "bounds": [-8.057449968817664, 8.057449968817664, 19.45, 19.95, -0.05, 0.3], "tint": "#f0e3c2", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-8.057449968817664, 8.057449968817664, 19.95, 20.65, -0.05, 0.5], "tint": "#dfcda2", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-8.057449968817664, 8.057449968817664, 5.2, 5.38, -0.02, 0.1], "tint": "#f0e3c2", "noAo": true}
+          ],
+          "frame": "side-2"
+        },
+        {
+          "parts": [
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -17.48350901228913, 14.25],
+                ["lineTo", -14.883509012289128, 14.25],
+                ["lineTo", -16.18350901228913, 15.3],
+                ["closePath"]
+              ],
+              "depth": 0.22,
+              "at": [0, 0, -0.02],
+              "tint": "#c89d60",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-17.53350901228913, -14.833509012289129, 14.12, 14.28, -0.02, 0.24], "tint": "#d9b478", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -13.883509012289128, 14.25],
+                ["lineTo", -11.28350901228913, 14.25],
+                ["lineTo", -11.491509012289129, 14.88],
+                ["lineTo", -12.011509012289128, 15.216],
+                ["lineTo", -12.583509012289129, 15.3],
+                ["lineTo", -13.15550901228913, 15.216],
+                ["lineTo", -13.67550901228913, 14.88],
+                ["closePath"]
+              ],
+              "depth": 0.22,
+              "at": [0, 0, -0.02],
+              "tint": "#c89d60",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-13.933509012289129, -11.23350901228913, 14.12, 14.28, -0.02, 0.24], "tint": "#d9b478", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -10.28350901228913, 14.25],
+                ["lineTo", -7.683509012289129, 14.25],
+                ["lineTo", -8.98350901228913, 15.3],
+                ["closePath"]
+              ],
+              "depth": 0.22,
+              "at": [0, 0, -0.02],
+              "tint": "#c89d60",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-10.333509012289129, -7.63350901228913, 14.12, 14.28, -0.02, 0.24], "tint": "#d9b478", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -6.683509012289129, 14.25],
+                ["lineTo", -4.083509012289127, 14.25],
+                ["lineTo", -4.2915090122891275, 14.88],
+                ["lineTo", -4.811509012289129, 15.216],
+                ["lineTo", -5.383509012289128, 15.3],
+                ["lineTo", -5.955509012289127, 15.216],
+                ["lineTo", -6.475509012289129, 14.88],
+                ["closePath"]
+              ],
+              "depth": 0.22,
+              "at": [0, 0, -0.02],
+              "tint": "#c89d60",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-6.733509012289128, -4.033509012289128, 14.12, 14.28, -0.02, 0.24], "tint": "#d9b478", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -3.083509012289131, 14.25],
+                ["lineTo", -0.48350901228912946, 14.25],
+                ["lineTo", -1.7835090122891302, 15.3],
+                ["closePath"]
+              ],
+              "depth": 0.22,
+              "at": [0, 0, -0.02],
+              "tint": "#c89d60",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-3.13350901228913, -0.43350901228912875, 14.12, 14.28, -0.02, 0.24], "tint": "#d9b478", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0.5164909877108705, 14.25],
+                ["lineTo", 3.116490987710872, 14.25],
+                ["lineTo", 2.90849098771087, 14.88],
+                ["lineTo", 2.3884909877108704, 15.216],
+                ["lineTo", 1.8164909877108713, 15.3],
+                ["lineTo", 1.244490987710872, 15.216],
+                ["lineTo", 0.7244909877108725, 14.88],
+                ["closePath"]
+              ],
+              "depth": 0.22,
+              "at": [0, 0, -0.02],
+              "tint": "#c89d60",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [0.46649098771086983, 3.1664909877108727, 14.12, 14.28, -0.02, 0.24], "tint": "#d9b478", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 4.116490987710872, 14.25],
+                ["lineTo", 6.716490987710873, 14.25],
+                ["lineTo", 5.416490987710873, 15.3],
+                ["closePath"]
+              ],
+              "depth": 0.22,
+              "at": [0, 0, -0.02],
+              "tint": "#c89d60",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [4.066490987710871, 6.766490987710874, 14.12, 14.28, -0.02, 0.24], "tint": "#d9b478", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 7.71649098771087, 14.25],
+                ["lineTo", 10.316490987710871, 14.25],
+                ["lineTo", 10.10849098771087, 14.88],
+                ["lineTo", 9.58849098771087, 15.216],
+                ["lineTo", 9.01649098771087, 15.3],
+                ["lineTo", 8.444490987710871, 15.216],
+                ["lineTo", 7.924490987710872, 14.88],
+                ["closePath"]
+              ],
+              "depth": 0.22,
+              "at": [0, 0, -0.02],
+              "tint": "#c89d60",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [7.666490987710869, 10.366490987710872, 14.12, 14.28, -0.02, 0.24], "tint": "#d9b478", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 11.316490987710871, 14.25],
+                ["lineTo", 13.916490987710873, 14.25],
+                ["lineTo", 12.616490987710872, 15.3],
+                ["closePath"]
+              ],
+              "depth": 0.22,
+              "at": [0, 0, -0.02],
+              "tint": "#c89d60",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [11.26649098771087, 13.96649098771087, 14.12, 14.28, -0.02, 0.24], "tint": "#d9b478", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 14.916490987710873, 14.25],
+                ["lineTo", 17.516490987710867, 14.25],
+                ["lineTo", 17.30849098771087, 14.88],
+                ["lineTo", 16.788490987710873, 15.216],
+                ["lineTo", 16.21649098771087, 15.3],
+                ["lineTo", 15.644490987710867, 15.216],
+                ["lineTo", 15.124490987710871, 14.88],
+                ["closePath"]
+              ],
+              "depth": 0.22,
+              "at": [0, 0, -0.02],
+              "tint": "#c89d60",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [14.866490987710868, 17.56649098771087, 14.12, 14.28, -0.02, 0.24], "tint": "#d9b478", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-18.18350901228913, -17.333509012289127, 0, 16.4, -0.02, 0.1], "tint": "#c89d60", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [17.333509012289127, 18.18350901228913, 0, 16.4, -0.02, 0.1], "tint": "#c89d60", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-18.18350901228913, 18.18350901228913, 16.35, 16.75, -0.05, 0.25], "tint": "#c89d60", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-18.18350901228913, 18.18350901228913, 16.75, 17.15, -0.05, 0.45], "tint": "#d0a668", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-18.18350901228913, 18.18350901228913, 17.7, 17.98, -0.05, 0.15], "tint": "#c89d60", "noAo": true}
+          ],
+          "frame": "side-25"
+        },
+        {
+          "parts": [
+            {"kind": "roof-cap", "top": 20.6, "tint": "#a08d7c", "outline": "osmW279883620"},
+            {"kind": "roof-cap", "top": 17.9, "tint": "#a9684c", "outline": "osmW279883350"}
+          ],
+          "frame": "world"
+        }
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-palace-alliata",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": ["landmark-footprints"],
+    "footprint": "osmW279887923",
+    "placement": {
+      "name": "Palazzo Alliata di Pietratagliata",
+      "renderName": "Palazzo Alliata di Pietratagliata",
+      "origin": [76, -296],
+      "radius": 28,
+      "skipIds": ["w279887923", "w279884877"]
+    },
+    "palace": {
+      "ground": {
+        "samples": [
+          [64.2, -301.5],
+          [79.6, -300.6],
+          [64.2, -292.9],
+          [87.4, -300.1]
+        ],
+        "offset": 0,
+        "foundation": {
+          "reference": "lowest",
+          "offset": -1.5
+        }
+      },
+      "material": {
+        "key": "p2rAlli",
+        "texture": [480, 288],
+        "size": [4, 4],
+        "painter": "apPaint",
+        "drawingScale": 0.75
+      },
+      "frames": {
+        "side-1": {
+          "origin": [71.9, -301.05],
+          "normal": [0.05834201225315204, -0.9982966541095152]
+        },
+        "side-2": {
+          "origin": [64.2, -297.2],
+          "normal": [-1, 0]
+        },
+        "side-3": {
+          "origin": [79.3, -296.15],
+          "normal": [0.9977352764083365, 0.06726305234213414]
+        },
+        "side-4": {
+          "origin": [80.35, -291.6],
+          "normal": [0.07387168551530753, -0.9972677544567092]
+        },
+        "side-5": {
+          "origin": [81.45, -290.35],
+          "normal": [0.9771763639228013, 0.2124296443310427]
+        },
+        "side-6": {
+          "origin": [75.85, -289.4],
+          "normal": [-0.03735708338485957, 0.9993019805449085]
+        },
+        "side-7": {
+          "origin": [70.65, -291],
+          "normal": [-0.9943091539198089, -0.10653312363426595]
+        },
+        "side-8": {
+          "origin": [67.5, -292.65],
+          "normal": [-0.07554111272939021, 0.9971426880279499]
+        },
+        "side-9": {
+          "origin": [83.5, -300.35],
+          "normal": [0.06397126544334295, -0.9979517409161514]
+        },
+        "side-10": {
+          "origin": [79.3, -296.15],
+          "normal": [-0.9977352764083365, -0.06726305234213414]
+        },
+        "side-11": {
+          "origin": [86.75, -295.65],
+          "normal": [0.9894998799196184, 0.14453369032533822]
+        },
+        "side-12": {
+          "origin": [83.9, -291.35],
+          "normal": [-0.06802388813738043, 0.9976836926815399]
+        },
+        "side-13": {
+          "origin": [80.35, -291.6],
+          "normal": [-0.07387168551530753, 0.9972677544567092]
+        }
+      },
+      "solids": [
+        {
+          "outline": "osmW279887923",
+          "height": 15.2
+        },
+        {
+          "outline": "osmW279884877",
+          "height": 22.9
+        }
+      ],
+      "groups": [
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "p2rAlli", "edge": [79.6, -300.6, 64.2, -301.5], "bottom": 0, "top": 15.2, "uv": [0, 0, 0.525, 1]},
+            {"kind": "survey-wall", "material": "flat", "edge": [79.6, -300.6, 64.2, -301.5], "bottom": "foundation", "top": 0.01, "uv": [0, 3.8565690710785905], "tint": "#6f6556"}
+          ],
+          "frame": "side-1"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "p2rAlli", "edge": [64.2, -301.5, 64.2, -292.9], "bottom": 0, "top": 15.2, "uv": [0.53125, 0, 0.7875, 1]},
+            {"kind": "survey-wall", "material": "flat", "edge": [64.2, -301.5, 64.2, -292.9], "bottom": "foundation", "top": 0.01, "uv": [0, 2.1500000000000057], "tint": "#6f6556"}
+          ],
+          "frame": "side-2"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [79, -291.7, 79.6, -300.6], "bottom": "foundation", "top": 15.2, "uv": [0, 2.2300504478598766], "tint": "#8d826f"}
+          ],
+          "frame": "side-3"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [81.7, -291.5, 79, -291.7], "bottom": "foundation", "top": 15.2, "uv": [0, 0.6768493185340447], "tint": "#8d826f"}
+          ],
+          "frame": "side-4"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [81.2, -289.2, 81.7, -291.5], "bottom": "foundation", "top": 15.2, "uv": [0, 0.5884301147969937], "tint": "#8d826f"}
+          ],
+          "frame": "side-5"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [70.5, -289.6, 81.2, -289.2], "bottom": "foundation", "top": 15.2, "uv": [0, 2.6768685062961173], "tint": "#8d826f"}
+          ],
+          "frame": "side-6"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [70.8, -292.4, 70.5, -289.6], "bottom": "foundation", "top": 15.2, "uv": [0, 0.7040063920164248], "tint": "#8d826f"}
+          ],
+          "frame": "side-7"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [64.2, -292.9, 70.8, -292.4], "bottom": "foundation", "top": 15.2, "uv": [0, 1.6547280743372899], "tint": "#8d826f"}
+          ],
+          "frame": "side-8"
+        },
+        {
+          "parts": [
+            {"kind": "roof-cap", "top": 15.2, "tint": "#8a7a68", "outline": "osmW279887923", "offset": -0.05}
+          ],
+          "frame": "world"
+        },
+        {
+          "parts": [
+            {"kind": "bounds", "material": "flat", "bounds": [-7.813138142157181, 7.813138142157181, 14.95, 15.3, -0.05, 0.14], "tint": "#5e5547", "noAo": true}
+          ],
+          "frame": "side-1"
+        },
+        {
+          "parts": [
+            {"kind": "bounds", "material": "flat", "bounds": [-4.300000000000011, 4.300000000000011, 14.95, 15.3, -0.05, 0.14], "tint": "#5e5547", "noAo": true}
+          ],
+          "frame": "side-2"
+        },
+        {
+          "parts": [
+            {"kind": "bounds", "material": "flat", "bounds": [-6.7331381421571805, -4.293138142157181, 8.5, 8.75, -0.02, 0.22], "tint": "#5a5143", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -6.61313814215718, 11.7],
+                ["lineTo", -6.569138142157181, 12.170800000000002],
+                ["lineTo", -6.437138142157181, 12.5712],
+                ["lineTo", -6.2171381421571805, 12.9012],
+                ["lineTo", -5.909138142157181, 13.160800000000002],
+                ["lineTo", -5.513138142157181, 13.35],
+                ["lineTo", -5.117138142157181, 13.160800000000002],
+                ["lineTo", -4.809138142157181, 12.9012],
+                ["lineTo", -4.589138142157181, 12.5712],
+                ["lineTo", -4.457138142157181, 12.1708],
+                ["lineTo", -4.413138142157181, 11.7],
+                ["lineTo", -4.588138142157181, 11.662500000000001],
+                ["lineTo", -4.625138142157181, 12.0584],
+                ["lineTo", -4.736138142157181, 12.3951],
+                ["lineTo", -4.921138142157181, 12.6726],
+                ["lineTo", -5.180138142157181, 12.890900000000002],
+                ["lineTo", -5.513138142157181, 13.05],
+                ["lineTo", -5.84613814215718, 12.890900000000002],
+                ["lineTo", -6.10513814215718, 12.672600000000001],
+                ["lineTo", -6.290138142157181, 12.395100000000001],
+                ["lineTo", -6.40113814215718, 12.058400000000004],
+                ["lineTo", -6.438138142157181, 11.662500000000001],
+                ["closePath"]
+              ],
+              "depth": 0.15,
+              "at": [0, 0, -0.02],
+              "tint": "#ad9f85",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-6.70313814215718, -6.423138142157181, 11.3, 11.65, -0.02, 0.2], "tint": "#8f8370", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-4.603138142157181, -4.323138142157181, 11.3, 11.65, -0.02, 0.2], "tint": "#8f8370", "noAo": true},
+            {"kind": "cylinder", "material": "flat", "upper": 0.055, "lower": 0.07, "height": 2.75, "segments": 6, "at": [-5.513138142157181, 8.75, 0.07], "tint": "#d6c9ac", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-3.833138142157181, -1.3931381421571816, 8.5, 8.75, -0.02, 0.22], "tint": "#5a5143", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -3.713138142157181, 11.7],
+                ["lineTo", -3.6691381421571805, 12.170800000000002],
+                ["lineTo", -3.537138142157181, 12.5712],
+                ["lineTo", -3.317138142157181, 12.9012],
+                ["lineTo", -3.0091381421571812, 13.160800000000002],
+                ["lineTo", -2.6131381421571813, 13.35],
+                ["lineTo", -2.2171381421571805, 13.160800000000002],
+                ["lineTo", -1.9091381421571816, 12.9012],
+                ["lineTo", -1.6891381421571818, 12.5712],
+                ["lineTo", -1.5571381421571813, 12.1708],
+                ["lineTo", -1.5131381421571817, 11.7],
+                ["lineTo", -1.6881381421571815, 11.662500000000001],
+                ["lineTo", -1.7251381421571814, 12.0584],
+                ["lineTo", -1.836138142157182, 12.3951],
+                ["lineTo", -2.021138142157181, 12.6726],
+                ["lineTo", -2.280138142157181, 12.890900000000002],
+                ["lineTo", -2.6131381421571813, 13.05],
+                ["lineTo", -2.9461381421571815, 12.890900000000002],
+                ["lineTo", -3.205138142157181, 12.672600000000001],
+                ["lineTo", -3.3901381421571815, 12.395100000000001],
+                ["lineTo", -3.5011381421571803, 12.058400000000004],
+                ["lineTo", -3.538138142157181, 11.662500000000001],
+                ["closePath"]
+              ],
+              "depth": 0.15,
+              "at": [0, 0, -0.02],
+              "tint": "#ad9f85",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-3.8031381421571813, -3.523138142157181, 11.3, 11.65, -0.02, 0.2], "tint": "#8f8370", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-1.7031381421571816, -1.4231381421571814, 11.3, 11.65, -0.02, 0.2], "tint": "#8f8370", "noAo": true},
+            {"kind": "cylinder", "material": "flat", "upper": 0.055, "lower": 0.07, "height": 2.75, "segments": 6, "at": [-2.6131381421571813, 8.75, 0.07], "tint": "#d6c9ac", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-0.9331381421571807, 1.5068618578428197, 8.5, 8.75, -0.02, 0.22], "tint": "#5a5143", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -0.8131381421571806, 11.7],
+                ["lineTo", -0.7691381421571784, 12.170800000000002],
+                ["lineTo", -0.6371381421571813, 12.5712],
+                ["lineTo", -0.4171381421571807, 12.9012],
+                ["lineTo", -0.10913814215717998, 13.160800000000002],
+                ["lineTo", 0.28686185784281903, 13.35],
+                ["lineTo", 0.6828618578428216, 13.160800000000002],
+                ["lineTo", 0.9908618578428179, 12.9012],
+                ["lineTo", 1.2108618578428185, 12.5712],
+                ["lineTo", 1.34286185784282, 12.1708],
+                ["lineTo", 1.3868618578428187, 11.7],
+                ["lineTo", 1.2118618578428197, 11.662500000000001],
+                ["lineTo", 1.1748618578428207, 12.0584],
+                ["lineTo", 1.06386185784282, 12.3951],
+                ["lineTo", 0.8788618578428196, 12.6726],
+                ["lineTo", 0.619861857842821, 12.890900000000002],
+                ["lineTo", 0.28686185784281903, 13.05],
+                ["lineTo", -0.04613814215718026, 12.890900000000002],
+                ["lineTo", -0.3051381421571806, 12.672600000000001],
+                ["lineTo", -0.4901381421571811, 12.395100000000001],
+                ["lineTo", -0.6011381421571791, 12.058400000000004],
+                ["lineTo", -0.6381381421571808, 11.662500000000001],
+                ["closePath"]
+              ],
+              "depth": 0.15,
+              "at": [0, 0, -0.02],
+              "tint": "#ad9f85",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-0.9031381421571808, -0.6231381421571808, 11.3, 11.65, -0.02, 0.2], "tint": "#8f8370", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [1.1968618578428196, 1.4768618578428199, 11.3, 11.65, -0.02, 0.2], "tint": "#8f8370", "noAo": true},
+            {"kind": "cylinder", "material": "flat", "upper": 0.055, "lower": 0.07, "height": 2.75, "segments": 6, "at": [0.28686185784281903, 8.75, 0.07], "tint": "#d6c9ac", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [1.9668618578428188, 4.40686185784282, 8.5, 8.75, -0.02, 0.22], "tint": "#5a5143", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 2.0868618578428197, 11.7],
+                ["lineTo", 2.130861857842822, 12.170800000000002],
+                ["lineTo", 2.262861857842818, 12.5712],
+                ["lineTo", 2.4828618578428188, 12.9012],
+                ["lineTo", 2.7908618578428204, 13.160800000000002],
+                ["lineTo", 3.1868618578428194, 13.35],
+                ["lineTo", 3.582861857842822, 13.160800000000002],
+                ["lineTo", 3.8908618578428182, 12.9012],
+                ["lineTo", 4.110861857842821, 12.5712],
+                ["lineTo", 4.2428618578428186, 12.1708],
+                ["lineTo", 4.286861857842819, 11.7],
+                ["lineTo", 4.11186185784282, 11.662500000000001],
+                ["lineTo", 4.074861857842821, 12.0584],
+                ["lineTo", 3.9638618578428204, 12.3951],
+                ["lineTo", 3.77886185784282, 12.6726],
+                ["lineTo", 3.519861857842823, 12.890900000000002],
+                ["lineTo", 3.1868618578428194, 13.05],
+                ["lineTo", 2.853861857842819, 12.890900000000002],
+                ["lineTo", 2.594861857842819, 12.672600000000001],
+                ["lineTo", 2.4098618578428184, 12.395100000000001],
+                ["lineTo", 2.2988618578428213, 12.058400000000004],
+                ["lineTo", 2.2618618578428187, 11.662500000000001],
+                ["closePath"]
+              ],
+              "depth": 0.15,
+              "at": [0, 0, -0.02],
+              "tint": "#ad9f85",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [1.9968618578428186, 2.276861857842819, 11.3, 11.65, -0.02, 0.2], "tint": "#8f8370", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [4.09686185784282, 4.37686185784282, 11.3, 11.65, -0.02, 0.2], "tint": "#8f8370", "noAo": true},
+            {"kind": "cylinder", "material": "flat", "upper": 0.055, "lower": 0.07, "height": 2.75, "segments": 6, "at": [3.1868618578428194, 8.75, 0.07], "tint": "#d6c9ac", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [4.886861857842819, 7.953138142157181, 8.5, 8.8, -0.02, 0.24], "tint": "#5a5143", "noAo": true}
+          ],
+          "frame": "side-1"
+        },
+        {
+          "parts": [
+            {"kind": "bounds", "material": "flat", "bounds": [-4.300000000000011, -1.5000000000000115, 8.5, 8.8, -0.02, 0.24], "tint": "#5a5143", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-0.5000000000000115, 1.8999999999999888, 8.5, 8.75, -0.02, 0.22], "tint": "#5a5143", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -0.400000000000011, 11.7],
+                ["lineTo", -0.35600000000000964, 12.170800000000002],
+                ["lineTo", -0.22400000000001086, 12.5712],
+                ["lineTo", -0.004000000000011106, 12.9012],
+                ["lineTo", 0.3039999999999896, 13.160800000000002],
+                ["lineTo", 0.6999999999999886, 13.35],
+                ["lineTo", 1.0959999999999894, 13.160800000000002],
+                ["lineTo", 1.4039999999999884, 12.9012],
+                ["lineTo", 1.6239999999999881, 12.5712],
+                ["lineTo", 1.7559999999999878, 12.1708],
+                ["lineTo", 1.7999999999999883, 11.7],
+                ["lineTo", 1.6249999999999885, 11.662500000000001],
+                ["lineTo", 1.5879999999999885, 12.0584],
+                ["lineTo", 1.4769999999999888, 12.3951],
+                ["lineTo", 1.2919999999999892, 12.6726],
+                ["lineTo", 1.0329999999999897, 12.890900000000002],
+                ["lineTo", 0.6999999999999886, 13.05],
+                ["lineTo", 0.36699999999998845, 12.890900000000002],
+                ["lineTo", 0.1079999999999881, 12.672600000000001],
+                ["lineTo", -0.0770000000000115, 12.395100000000001],
+                ["lineTo", -0.18800000000001038, 12.058400000000004],
+                ["lineTo", -0.2250000000000112, 11.662500000000001],
+                ["closePath"]
+              ],
+              "depth": 0.15,
+              "at": [0, 0, -0.02],
+              "tint": "#ad9f85",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-0.4900000000000112, -0.21000000000001118, 11.3, 11.65, -0.02, 0.2], "tint": "#8f8370", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [1.6099999999999883, 1.8899999999999886, 11.3, 11.65, -0.02, 0.2], "tint": "#8f8370", "noAo": true}
+          ],
+          "frame": "side-2"
+        },
+        {
+          "parts": [
+            {"kind": "cylinder", "material": "flat", "upper": 0.08, "lower": 0.1, "height": 3.45, "segments": 7, "at": [64.13408394085772, 8.8, -301.5698807657877], "tint": "#ded1b4", "noAo": true},
+            {"kind": "box", "material": "flat", "size": [0.36, 0.28, 0.36], "at": [64.13408394085772, 12.2, -301.5698807657877], "tint": "#c9bb9e", "noAo": true}
+          ],
+          "frame": "world"
+        },
+        {
+          "parts": [
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 5.863138142157181, 11.8],
+                ["lineTo", 6.263138142157182, 13],
+                ["lineTo", 7.013138142157182, 13.75],
+                ["lineTo", 7.713138142157181, 14.3],
+                ["lineTo", 7.713138142157181, 14.05],
+                ["lineTo", 7.063138142157181, 13.55],
+                ["lineTo", 6.443138142157181, 12.88],
+                ["lineTo", 6.08313814215718, 11.8],
+                ["closePath"]
+              ],
+              "depth": 0.15,
+              "at": [0, 0, -0.02],
+              "tint": "#ad9f85",
+              "noAo": true
+            },
+            {"kind": "sphere", "material": "flat", "radius": 0.22, "segments": 6, "at": [5.963138142157181, 11.65, 0.1], "tint": "#6f6454", "noAo": true}
+          ],
+          "frame": "side-1"
+        },
+        {
+          "parts": [
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -2.4500000000000113, 11.8],
+                ["lineTo", -2.850000000000011, 13],
+                ["lineTo", -3.600000000000011, 13.75],
+                ["lineTo", -4.300000000000011, 14.3],
+                ["lineTo", -4.300000000000011, 14.05],
+                ["lineTo", -3.6500000000000115, 13.55],
+                ["lineTo", -3.0300000000000114, 12.88],
+                ["lineTo", -2.6700000000000115, 11.8],
+                ["closePath"]
+              ],
+              "depth": 0.15,
+              "at": [0, 0, -0.02],
+              "tint": "#ad9f85",
+              "noAo": true
+            },
+            {"kind": "sphere", "material": "flat", "radius": 0.22, "segments": 6, "at": [-2.5500000000000114, 11.65, 0.1], "tint": "#6f6454", "noAo": true}
+          ],
+          "frame": "side-2"
+        },
+        {
+          "parts": [
+            {"kind": "bounds", "material": "flat", "bounds": [-0.8631381421571813, 0.6368618578428187, 4.3, 4.52, -0.02, 0.16], "tint": "#b5a88e", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [3.3368618578428197, 4.83686185784282, 4.3, 4.52, -0.02, 0.16], "tint": "#b5a88e", "noAo": true}
+          ],
+          "frame": "side-1"
+        },
+        {
+          "parts": [
+            {"kind": "cylinder", "material": "flat", "upper": 0.17, "lower": 0.19, "height": 3.2, "segments": 8, "at": [64.2, 0, -301.5], "tint": "#b6a990", "noAo": true},
+            {"kind": "box", "material": "flat", "size": [0.55, 0.42, 0.55], "at": [64.2, 3.2, -301.5], "tint": "#8f826c", "noAo": true}
+          ],
+          "frame": "world"
+        },
+        {
+          "parts": [
+            {"kind": "bounds", "material": "flat", "bounds": [-1.1631381421571811, -1.083138142157181, 0.4, 14.9, 0, 0.1], "tint": "#9a9488", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [5.236861857842818, 5.316861857842818, 0.4, 8.5, 0, 0.1], "tint": "#9a9488", "noAo": true}
+          ],
+          "frame": "side-1"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "p2rAlli", "edge": [87.4, -300.1, 79.6, -300.6], "bottom": 0, "top": 22.9, "uv": [0.79375, 1.1102230246251565e-16, 1, 0.9541666666666666]},
+            {"kind": "survey-wall", "material": "flat", "edge": [87.4, -300.1, 79.6, -300.6], "bottom": "foundation", "top": 0.01, "uv": [0, 1.954002302966916], "tint": "#6f6556"}
+          ],
+          "frame": "side-9"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "p2rAlli", "edge": [79.6, -300.6, 79, -291.7], "bottom": 14.799999999999999, "top": 22.9, "uv": [0.79375, 0.6166666666666667, 1, 0.9541666666666666]},
+            {"kind": "survey-wall", "material": "flat", "edge": [79.6, -300.6, 79, -291.7], "bottom": "foundation", "top": 14.799999999999999, "uv": [0, 2.2300504478598766], "tint": "#8d826f"}
+          ],
+          "frame": "side-10"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [86.1, -291.2, 87.4, -300.1], "bottom": "foundation", "top": 22.9, "uv": [0, 2.2486106821768947], "tint": "#a09379"}
+          ],
+          "frame": "side-11"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [81.7, -291.5, 86.1, -291.2], "bottom": "foundation", "top": 22.9, "uv": [0, 1.1025538535599952], "tint": "#a09379"}
+          ],
+          "frame": "side-12"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [79, -291.7, 81.7, -291.5], "bottom": "foundation", "top": 22.9, "uv": [0, 0.6768493185340447], "tint": "#a09379"}
+          ],
+          "frame": "side-13"
+        },
+        {
+          "parts": [
+            {"kind": "roof-cap", "top": 22.9, "tint": "#7f7260", "outline": "osmW279884877"}
+          ],
+          "frame": "world"
+        },
+        {
+          "parts": [
+            {"kind": "bounds", "material": "flat", "bounds": [-3.968004605933832, 3.9680046059338316, 22.549999999999997, 22.9, -0.05, 0.12], "tint": "#8a7e68", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-3.908004605933832, -2.7914318613813087, 22.9, 24, -0.38, 0.06], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-3.908004605933832, -3.5730327825680748, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-3.1264036847470655, -2.7914318613813087, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-1.674859116828785, -0.5582863722762612, 22.9, 24, -0.38, 0.06], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-1.674859116828785, -1.3398872934630282, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-0.8932581956420185, -0.5582863722762612, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [0.5582863722762621, 1.6748591168287854, 22.9, 24, -0.38, 0.06], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [0.5582863722762621, 0.8932581956420194, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [1.3398872934630282, 1.6748591168287854, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [2.7914318613813096, 3.908004605933833, 22.9, 24, -0.38, 0.06], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [2.7914318613813096, 3.126403684747067, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [3.5730327825680757, 3.908004605933833, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true}
+          ],
+          "frame": "side-9"
+        },
+        {
+          "parts": [
+            {"kind": "bounds", "material": "flat", "bounds": [-4.557221364353789, 4.55722136435379, 22.549999999999997, 22.9, -0.05, 0.12], "tint": "#8a7e68", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-4.4972213643537895, -3.4978388389418362, 22.9, 24, -0.38, 0.06], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-4.4972213643537895, -4.197406606730204, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-3.7976535965654223, -3.4978388389418362, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-2.498456313529883, -1.4990737881179297, 22.9, 24, -0.38, 0.06], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-2.498456313529883, -2.198641555906297, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-1.7988885457415158, -1.4990737881179297, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-0.4996912627059764, 0.4996912627059764, 22.9, 24, -0.38, 0.06], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-0.4996912627059764, -0.19987650508239074, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [0.19987650508239074, 0.4996912627059764, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [1.4990737881179301, 2.498456313529884, 22.9, 24, -0.38, 0.06], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [1.4990737881179301, 1.7988885457415158, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [2.1986415559062973, 2.498456313529884, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [3.4978388389418367, 4.4972213643537895, 22.9, 24, -0.38, 0.06], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [3.4978388389418367, 3.7976535965654232, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [4.197406606730205, 4.4972213643537895, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true}
+          ],
+          "frame": "side-11"
+        },
+        {
+          "parts": [
+            {"kind": "bounds", "material": "flat", "bounds": [-2.2651077071199905, 2.26510770711999, 22.549999999999997, 22.9, -0.05, 0.12], "tint": "#8a7e68", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-2.2051077071199905, -1.3230646242719943, 22.9, 24, -0.38, 0.06], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-2.2051077071199905, -1.9404947822655916, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-1.5876775491263933, -1.3230646242719943, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-0.4410215414239982, 0.44102154142399774, 22.9, 24, -0.38, 0.06], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-0.4410215414239982, -0.17640861656959927, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [0.17640861656959883, 0.44102154142399774, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [1.3230646242719941, 2.2051077071199905, 22.9, 24, -0.38, 0.06], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [1.3230646242719941, 1.587677549126393, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [1.9404947822655916, 2.2051077071199905, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true}
+          ],
+          "frame": "side-12"
+        },
+        {
+          "parts": [
+            {"kind": "bounds", "material": "flat", "bounds": [-4.520100895719753, 4.520100895719754, 22.549999999999997, 22.9, -0.05, 0.12], "tint": "#8a7e68", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-4.460100895719753, -3.468967363337586, 22.9, 24, -0.38, 0.06], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-4.460100895719753, -4.162760836005103, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-3.766307423052236, -3.468967363337586, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-2.4778338309554186, -1.486700298573251, 22.9, 24, -0.38, 0.06], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-2.4778338309554186, -2.1804937712407684, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-1.7840403582879012, -1.486700298573251, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-0.49556676619108364, 0.4955667661910841, 22.9, 24, -0.38, 0.06], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-0.49556676619108364, -0.1982267064764338, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [0.1982267064764338, 0.4955667661910841, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [1.4867002985732514, 2.4778338309554186, 22.9, 24, -0.38, 0.06], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [1.4867002985732514, 1.7840403582879016, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [2.1804937712407684, 2.4778338309554186, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [3.468967363337586, 4.460100895719753, 22.9, 24, -0.38, 0.06], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [3.468967363337586, 3.766307423052236, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [4.162760836005104, 4.460100895719753, 24, 24.28, -0.36, 0.04], "tint": "#aa9c80", "noAo": true}
+          ],
+          "frame": "side-10"
+        },
+        {
+          "parts": [
+            {"kind": "bounds", "material": "flat", "bounds": [-0.908004605933832, 1.2919953940661681, 16.2, 16.5, -0.02, 0.24], "tint": "#5a5143", "noAo": true}
+          ],
+          "frame": "side-9"
+        }
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-palace-francavilla",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": ["landmark-footprints"],
+    "footprint": "osmW230569846",
+    "placement": {
+      "name": "Palazzo Francavilla",
+      "renderName": "Palazzo Francavilla",
+      "origin": [-337, -623],
+      "radius": 40,
+      "walls": [
+        [-316.43, -631.08, -316.15, -631.23],
+        [-316.15, -631.23, -315.82, -630.62],
+        [-315.82, -630.62, -316.11, -630.47],
+        [-317.98, -634, -317.69, -634.15],
+        [-317.69, -634.15, -317.37, -633.53],
+        [-317.37, -633.53, -317.65, -633.38]
+      ]
+    },
+    "palace": {
+      "ground": {
+        "samples": [
+          [-308.1, -615.3],
+          [-350.4, -593.4],
+          [-326, -649.2]
+        ],
+        "offset": 0,
+        "foundation": {
+          "reference": "lowest",
+          "offset": -1.5
+        }
+      },
+      "material": {
+        "key": "p2rFran",
+        "texture": [768, 432],
+        "size": [4, 4],
+        "painter": "frPaint",
+        "drawingScale": 0.75
+      },
+      "frames": {
+        "side-1": {
+          "origin": [-329.25, -604.3499999999999],
+          "normal": [0.45976556121705947, 0.8880403305699367]
+        },
+        "side-2": {
+          "origin": [-317.05, -632.25],
+          "normal": [0.8842950039932673, -0.46692863042712157]
+        },
+        "side-3": {
+          "origin": [-353, -598.3499999999999],
+          "normal": [-0.8853058756173683, 0.46500914678892585]
+        },
+        "side-4": {
+          "origin": [-341.1, -610.8],
+          "normal": [-0.4594229188737666, -0.8882176431559488]
+        },
+        "side-5": {
+          "origin": [-330.1, -625],
+          "normal": [-0.8863488482048353, 0.46301805503237353]
+        },
+        "side-6": {
+          "origin": [-347.70000000000005, -624.4000000000001],
+          "normal": [0.45976556121706014, 0.8880403305699364]
+        },
+        "side-7": {
+          "origin": [-364.6, -622.4000000000001],
+          "normal": [-0.8841933840737254, 0.4671210330955492]
+        },
+        "side-8": {
+          "origin": [-346.7, -638.45],
+          "normal": [-0.4608802089425335, -0.8874623558242268]
+        }
+      },
+      "solids": [
+        {
+          "outline": "osmW230569846",
+          "height": 13.8
+        }
+      ],
+      "groups": [
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "p2rFran", "edge": [-350.4, -593.4, -308.1, -615.3], "bottom": 0, "top": 13.8, "uv": [0, 0.5, 1, 1]},
+            {"kind": "survey-wall", "material": "flat", "edge": [-350.4, -593.4, -308.1, -615.3], "bottom": "foundation", "top": 0.01, "uv": [0, 11.908242943440467], "tint": "#968c78"}
+          ],
+          "frame": "side-1"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "p2rFran", "edge": [-308.1, -615.3, -326, -649.2], "bottom": 0, "top": 13.8, "uv": [0, 0, 0.75, 0.5]},
+            {"kind": "survey-wall", "material": "flat", "edge": [-308.1, -615.3, -326, -649.2], "bottom": "foundation", "top": 0.01, "uv": [0, 9.583905780004326], "tint": "#968c78"}
+          ],
+          "frame": "side-2"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "p2rFran", "edge": [-355.6, -603.3, -350.4, -593.4], "bottom": 0, "top": 13.8, "uv": [0.751953125, 0, 0.97265625, 0.5]},
+            {"kind": "survey-wall", "material": "flat", "edge": [-355.6, -603.3, -350.4, -593.4], "bottom": "foundation", "top": 0.01, "uv": [0, 2.7956439329785905], "tint": "#968c78"}
+          ],
+          "frame": "side-3"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [-326.6, -618.3, -355.6, -603.3], "bottom": "foundation", "top": 4.2, "uv": [0, 8.162413858657255], "tint": "#bfb5a0"},
+            {"kind": "survey-wall", "material": "flat", "edge": [-326.6, -618.3, -355.6, -603.3], "bottom": 4.2, "top": 13.8, "uv": [0, 8.162413858657255], "tint": "#a95c48"},
+            {"kind": "bounds", "material": "flat", "bounds": [-16.32482771731451, 16.32482771731451, 4.05, 4.35, -0.05, 0.12], "tint": "#d5b278", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-16.32482771731451, 16.32482771731451, 12.55, 13.05, -0.05, 0.25], "tint": "#8d7048", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-16.32482771731451, 16.32482771731451, 13.4, 13.8, -0.05, 0.5], "tint": "#a8895a", "noAo": true}
+          ],
+          "frame": "side-4"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [-333.6, -631.7, -326.6, -618.3], "bottom": "foundation", "top": 4.2, "uv": [0, 3.779550237792871], "tint": "#bfb5a0"},
+            {"kind": "survey-wall", "material": "flat", "edge": [-333.6, -631.7, -326.6, -618.3], "bottom": 4.2, "top": 13.8, "uv": [0, 3.779550237792871], "tint": "#a95c48"},
+            {"kind": "bounds", "material": "flat", "bounds": [-7.559100475585742, 7.559100475585742, 4.05, 4.35, -0.05, 0.12], "tint": "#d5b278", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-7.559100475585742, 7.559100475585742, 12.55, 13.05, -0.05, 0.25], "tint": "#8d7048", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-7.559100475585742, 7.559100475585742, 13.4, 13.8, -0.05, 0.5], "tint": "#a8895a", "noAo": true}
+          ],
+          "frame": "side-5"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [-361.8, -617.1, -333.6, -631.7], "bottom": "foundation", "top": 4.2, "uv": [0, 7.93882862896032], "tint": "#bfb5a0"},
+            {"kind": "survey-wall", "material": "flat", "edge": [-361.8, -617.1, -333.6, -631.7], "bottom": 4.2, "top": 13.8, "uv": [0, 7.93882862896032], "tint": "#a95c48"},
+            {"kind": "bounds", "material": "flat", "bounds": [-15.87765725792064, 15.87765725792064, 4.05, 4.35, -0.05, 0.12], "tint": "#d5b278", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-15.87765725792064, 15.87765725792064, 12.55, 13.05, -0.05, 0.25], "tint": "#8d7048", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-15.87765725792064, 15.87765725792064, 13.4, 13.8, -0.05, 0.5], "tint": "#a8895a", "noAo": true}
+          ],
+          "frame": "side-6"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [-367.4, -627.7, -361.8, -617.1], "bottom": "foundation", "top": 4.2, "uv": [0, 2.997081914129143], "tint": "#bfb5a0"},
+            {"kind": "survey-wall", "material": "flat", "edge": [-367.4, -627.7, -361.8, -617.1], "bottom": 4.2, "top": 13.8, "uv": [0, 2.997081914129143], "tint": "#a95c48"},
+            {"kind": "bounds", "material": "flat", "bounds": [-5.994163828258286, 5.994163828258286, 4.05, 4.35, -0.05, 0.12], "tint": "#d5b278", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-5.994163828258286, 5.994163828258286, 12.55, 13.05, -0.05, 0.25], "tint": "#8d7048", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-5.994163828258286, 5.994163828258286, 13.4, 13.8, -0.05, 0.5], "tint": "#a8895a", "noAo": true}
+          ],
+          "frame": "side-7"
+        },
+        {
+          "parts": [
+            {"kind": "survey-wall", "material": "flat", "edge": [-326, -649.2, -367.4, -627.7], "bottom": "foundation", "top": 4.2, "uv": [0, 11.662466505846862], "tint": "#bfb5a0"},
+            {"kind": "survey-wall", "material": "flat", "edge": [-326, -649.2, -367.4, -627.7], "bottom": 4.2, "top": 13.8, "uv": [0, 11.662466505846862], "tint": "#a95c48"},
+            {"kind": "bounds", "material": "flat", "bounds": [-23.324933011693723, 23.324933011693723, 4.05, 4.35, -0.05, 0.12], "tint": "#d5b278", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-23.324933011693723, 23.324933011693723, 12.55, 13.05, -0.05, 0.25], "tint": "#8d7048", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-23.324933011693723, 23.324933011693723, 13.4, 13.8, -0.05, 0.5], "tint": "#a8895a", "noAo": true}
+          ],
+          "frame": "side-8"
+        },
+        {
+          "parts": [
+            {"kind": "bounds", "material": "flat", "bounds": [-23.816485886880933, 23.816485886880933, 4.05, 4.35, -0.05, 0.16], "tint": "#d5b278", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-23.916485886880935, 23.916485886880935, 12.86, 13.05, -0.05, 0.3], "tint": "#8d7048", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-24.116485886880934, 24.11648588688093, 13.05, 13.45, -0.05, 0.72], "tint": "#7e6440", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-24.266485886880933, 24.266485886880936, 13.45, 13.82, -0.05, 0.88], "tint": "#a8895a", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-21.916485886880935, -19.316485886880933, 9.75, 10.1, -0.02, 0.26], "tint": "#d5b278", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -21.996485886880933, 10.1],
+                ["lineTo", -21.996485886880933, 10.22],
+                ["lineTo", -20.616485886880934, 11.22],
+                ["lineTo", -19.236485886880935, 10.22],
+                ["lineTo", -19.236485886880935, 10.1],
+                ["lineTo", -20.616485886880934, 11.02],
+                ["closePath"]
+              ],
+              "depth": 0.30000000000000004,
+              "at": [0, 0, -0.02],
+              "tint": "#cfa86e",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-22.016485886880933, -19.216485886880932, 6.12, 6.38, -0.02, 0.8], "tint": "#b08a54", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-21.936485886880934, -19.296485886880934, 6.38, 7.34, -0.02, 0.72], "tint": "#c29a5e", "noAo": true},
+            {"kind": "survey-wall", "material": "flat", "edge": [-348.1639648328919, -593.7356288596884, -346.2813193320836, -594.7103318494686], "bottom": 6.55, "top": 7.14, "uv": [0.535, 1.065], "tint": "#8a6a40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [-21.586485886880936, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [-19.486485886880935, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-15.416485886880935, -12.816485886880933, 9.75, 10.1, -0.02, 0.26], "tint": "#d5b278", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -15.416485886880935, 10.1],
+                ["lineTo", -15.066485886880933, 10.88],
+                ["lineTo", -14.116485886880934, 11.26],
+                ["lineTo", -13.166485886880935, 10.88],
+                ["lineTo", -12.816485886880933, 10.1],
+                ["lineTo", -13.116485886880934, 10.1],
+                ["lineTo", -13.396485886880933, 10.73],
+                ["lineTo", -14.116485886880934, 11.02],
+                ["lineTo", -14.836485886880935, 10.73],
+                ["lineTo", -15.116485886880934, 10.1],
+                ["closePath"]
+              ],
+              "depth": 0.30000000000000004,
+              "at": [0, 0, -0.02],
+              "tint": "#cfa86e",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-15.516485886880934, -12.716485886880934, 6.12, 6.38, -0.02, 0.8], "tint": "#b08a54", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-15.436485886880934, -12.796485886880934, 6.38, 7.34, -0.02, 0.72], "tint": "#c29a5e", "noAo": true},
+            {"kind": "survey-wall", "material": "flat", "edge": [-342.3917026841873, -596.7241050075993, -340.509057183379, -597.6988079973795], "bottom": 6.55, "top": 7.14, "uv": [2.1599999999999997, 2.69], "tint": "#8a6a40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [-15.086485886880935, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [-12.986485886880933, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-10.716485886880934, -8.116485886880932, 9.75, 10.1, -0.02, 0.26], "tint": "#d5b278", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -10.796485886880934, 10.1],
+                ["lineTo", -10.796485886880934, 10.22],
+                ["lineTo", -9.416485886880933, 11.22],
+                ["lineTo", -8.036485886880932, 10.22],
+                ["lineTo", -8.036485886880932, 10.1],
+                ["lineTo", -9.416485886880933, 11.02],
+                ["closePath"]
+              ],
+              "depth": 0.30000000000000004,
+              "at": [0, 0, -0.02],
+              "tint": "#cfa86e",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-10.816485886880933, -8.016485886880933, 6.12, 6.38, -0.02, 0.8], "tint": "#b08a54", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-10.736485886880933, -8.096485886880933, 6.38, 7.34, -0.02, 0.72], "tint": "#c29a5e", "noAo": true},
+            {"kind": "survey-wall", "material": "flat", "edge": [-338.2179131305086, -598.8850031453195, -336.33526762970035, -599.8597061350996], "bottom": 6.55, "top": 7.14, "uv": [3.335, 3.865], "tint": "#8a6a40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [-10.386485886880934, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [-8.286485886880932, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-6.0164858868809326, -3.416485886880931, 9.75, 10.1, -0.02, 0.26], "tint": "#d5b278", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -6.0164858868809326, 10.1],
+                ["lineTo", -5.666485886880931, 10.88],
+                ["lineTo", -4.716485886880932, 11.26],
+                ["lineTo", -3.7664858868809326, 10.88],
+                ["lineTo", -3.416485886880931, 10.1],
+                ["lineTo", -3.716485886880932, 10.1],
+                ["lineTo", -3.996485886880933, 10.73],
+                ["lineTo", -4.716485886880932, 11.02],
+                ["lineTo", -5.436485886880931, 10.73],
+                ["lineTo", -5.716485886880932, 10.1],
+                ["closePath"]
+              ],
+              "depth": 0.30000000000000004,
+              "at": [0, 0, -0.02],
+              "tint": "#cfa86e",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-6.11648588688093, -3.3164858868809333, 6.12, 6.38, -0.02, 0.8], "tint": "#b08a54", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-6.036485886880932, -3.3964858868809316, 6.38, 7.34, -0.02, 0.72], "tint": "#c29a5e", "noAo": true},
+            {"kind": "survey-wall", "material": "flat", "edge": [-334.04412357682986, -601.0459012830397, -332.16147807602164, -602.0206042728198], "bottom": 6.55, "top": 7.14, "uv": [4.510000000000001, 5.04], "tint": "#8a6a40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [-5.6864858868809325, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [-3.586485886880931, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-1.3164858868809333, 1.2835141131190682, 9.75, 10.1, -0.02, 0.26], "tint": "#d5b278", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -1.3964858868809316, 10.1],
+                ["lineTo", -1.3964858868809316, 10.22],
+                ["lineTo", -0.016485886880932554, 11.22],
+                ["lineTo", 1.3635141131190665, 10.22],
+                ["lineTo", 1.3635141131190665, 10.1],
+                ["lineTo", -0.016485886880932554, 11.02],
+                ["closePath"]
+              ],
+              "depth": 0.30000000000000004,
+              "at": [0, 0, -0.02],
+              "tint": "#cfa86e",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-1.4164858868809311, 1.383514113119066, 6.12, 6.38, -0.02, 0.8], "tint": "#b08a54", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-1.3364858868809328, 1.3035141131190677, 6.38, 7.34, -0.02, 0.72], "tint": "#c29a5e", "noAo": true},
+            {"kind": "survey-wall", "material": "flat", "edge": [-329.8703340231512, -603.2067994207598, -327.9876885223429, -604.18150241054], "bottom": 6.55, "top": 7.14, "uv": [5.6850000000000005, 6.215], "tint": "#8a6a40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [-0.9864858868809333, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [1.1135141131190682, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [3.383514113119066, 5.9835141131190674, 9.75, 10.1, -0.02, 0.26], "tint": "#d5b278", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 3.383514113119066, 10.1],
+                ["lineTo", 3.7335141131190674, 10.88],
+                ["lineTo", 4.683514113119067, 11.26],
+                ["lineTo", 5.633514113119066, 10.88],
+                ["lineTo", 5.9835141131190674, 10.1],
+                ["lineTo", 5.683514113119067, 10.1],
+                ["lineTo", 5.403514113119066, 10.73],
+                ["lineTo", 4.683514113119067, 11.02],
+                ["lineTo", 3.963514113119068, 10.73],
+                ["lineTo", 3.6835141131190667, 10.1],
+                ["closePath"]
+              ],
+              "depth": 0.30000000000000004,
+              "at": [0, 0, -0.02],
+              "tint": "#cfa86e",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [3.283514113119068, 6.083514113119065, 6.12, 6.38, -0.02, 0.8], "tint": "#b08a54", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [3.3635141131190665, 6.003514113119067, 6.38, 7.34, -0.02, 0.72], "tint": "#c29a5e", "noAo": true},
+            {"kind": "survey-wall", "material": "flat", "edge": [-325.6965444694725, -605.36769755848, -323.8138989686642, -606.3424005482602], "bottom": 6.55, "top": 7.14, "uv": [6.86, 7.39], "tint": "#8a6a40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [3.713514113119066, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [5.8135141131190675, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [8.083514113119069, 10.683514113119067, 9.75, 10.1, -0.02, 0.26], "tint": "#d5b278", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 8.00351411311907, 10.1],
+                ["lineTo", 8.00351411311907, 10.22],
+                ["lineTo", 9.38351411311907, 11.22],
+                ["lineTo", 10.763514113119072, 10.22],
+                ["lineTo", 10.763514113119072, 10.1],
+                ["lineTo", 9.38351411311907, 11.02],
+                ["closePath"]
+              ],
+              "depth": 0.30000000000000004,
+              "at": [0, 0, -0.02],
+              "tint": "#cfa86e",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [7.983514113119071, 10.783514113119068, 6.12, 6.38, -0.02, 0.8], "tint": "#b08a54", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [8.06351411311907, 10.70351411311907, 6.38, 7.34, -0.02, 0.72], "tint": "#c29a5e", "noAo": true},
+            {"kind": "survey-wall", "material": "flat", "edge": [-321.52275491579377, -607.5285956962002, -319.6401094149855, -608.5032986859803], "bottom": 6.55, "top": 7.14, "uv": [8.035, 8.565000000000001], "tint": "#8a6a40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [8.413514113119072, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [10.513514113119067, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [12.783514113119068, 15.383514113119062, 9.75, 10.1, -0.02, 0.26], "tint": "#d5b278", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 12.783514113119068, 10.1],
+                ["lineTo", 13.133514113119062, 10.88],
+                ["lineTo", 14.083514113119065, 11.26],
+                ["lineTo", 15.033514113119068, 10.88],
+                ["lineTo", 15.383514113119062, 10.1],
+                ["lineTo", 15.083514113119065, 10.1],
+                ["lineTo", 14.803514113119064, 10.73],
+                ["lineTo", 14.083514113119065, 11.02],
+                ["lineTo", 13.363514113119066, 10.73],
+                ["lineTo", 13.083514113119065, 10.1],
+                ["closePath"]
+              ],
+              "depth": 0.30000000000000004,
+              "at": [0, 0, -0.02],
+              "tint": "#cfa86e",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [12.683514113119067, 15.483514113119064, 6.12, 6.38, -0.02, 0.8], "tint": "#b08a54", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [12.763514113119065, 15.403514113119066, 6.38, 7.34, -0.02, 0.72], "tint": "#c29a5e", "noAo": true},
+            {"kind": "survey-wall", "material": "flat", "edge": [-317.3489653621151, -609.6894938339203, -315.46631986130683, -610.6641968237005], "bottom": 6.55, "top": 7.14, "uv": [9.209999999999999, 9.74], "tint": "#8a6a40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [13.113514113119068, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [15.213514113119063, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [19.283514113119068, 21.883514113119062, 9.75, 10.1, -0.02, 0.26], "tint": "#d5b278", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 19.203514113119063, 10.1],
+                ["lineTo", 19.203514113119063, 10.22],
+                ["lineTo", 20.583514113119065, 11.22],
+                ["lineTo", 21.963514113119068, 10.22],
+                ["lineTo", 21.963514113119068, 10.1],
+                ["lineTo", 20.583514113119065, 11.02],
+                ["closePath"]
+              ],
+              "depth": 0.30000000000000004,
+              "at": [0, 0, -0.02],
+              "tint": "#cfa86e",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [19.183514113119067, 21.983514113119064, 6.12, 6.38, -0.02, 0.8], "tint": "#b08a54", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [19.263514113119065, 21.903514113119066, 6.38, 7.34, -0.02, 0.72], "tint": "#c29a5e", "noAo": true},
+            {"kind": "survey-wall", "material": "flat", "edge": [-311.5767032134105, -612.6779699818312, -309.6940577126022, -613.6526729716114], "bottom": 6.55, "top": 7.14, "uv": [10.834999999999999, 11.365], "tint": "#8a6a40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [19.613514113119066, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [21.71351411311906, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            }
+          ],
+          "frame": "side-1"
+        },
+        {
+          "parts": [
+            {"kind": "bounds", "material": "flat", "bounds": [-19.16781156000865, 19.16781156000865, 4.05, 4.35, -0.05, 0.16], "tint": "#d5b278", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-19.267811560008653, 19.267811560008653, 12.86, 13.05, -0.05, 0.3], "tint": "#8d7048", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-19.467811560008652, 19.46781156000865, 13.05, 13.45, -0.05, 0.72], "tint": "#7e6440", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-19.61781156000865, 19.617811560008654, 13.45, 13.82, -0.05, 0.88], "tint": "#a8895a", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-17.267811560008653, -14.667811560008651, 9.75, 10.1, -0.02, 0.26], "tint": "#d5b278", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -17.34781156000865, 10.1],
+                ["lineTo", -17.34781156000865, 10.22],
+                ["lineTo", -15.967811560008652, 11.22],
+                ["lineTo", -14.587811560008651, 10.22],
+                ["lineTo", -14.587811560008651, 10.1],
+                ["lineTo", -15.967811560008652, 11.02],
+                ["closePath"]
+              ],
+              "depth": 0.30000000000000004,
+              "at": [0, 0, -0.02],
+              "tint": "#cfa86e",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-17.36781156000865, -14.567811560008652, 6.12, 6.38, -0.02, 0.8], "tint": "#b08a54", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-17.287811560008652, -14.647811560008652, 6.38, 7.34, -0.02, 0.72], "tint": "#c29a5e", "noAo": true},
+            {"kind": "survey-wall", "material": "flat", "edge": [-308.453691916199, -617.5332492087573, -309.44358061270447, -619.407954617223], "bottom": 6.55, "top": 7.14, "uv": [0.535, 1.065], "tint": "#8a6a40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [-16.937811560008655, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [-14.837811560008651, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-10.717811560008652, -8.11781156000865, 9.75, 10.1, -0.02, 0.26], "tint": "#d5b278", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -10.717811560008652, 10.1],
+                ["lineTo", -10.36781156000865, 10.88],
+                ["lineTo", -9.417811560008651, 11.26],
+                ["lineTo", -8.467811560008652, 10.88],
+                ["lineTo", -8.11781156000865, 10.1],
+                ["lineTo", -8.417811560008651, 10.1],
+                ["lineTo", -8.69781156000865, 10.73],
+                ["lineTo", -9.417811560008651, 11.02],
+                ["lineTo", -10.137811560008652, 10.73],
+                ["lineTo", -10.417811560008651, 10.1],
+                ["closePath"]
+              ],
+              "depth": 0.30000000000000004,
+              "at": [0, 0, -0.02],
+              "tint": "#cfa86e",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-10.817811560008652, -8.017811560008651, 6.12, 6.38, -0.02, 0.8], "tint": "#b08a54", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-10.737811560008652, -8.097811560008651, 6.38, 7.34, -0.02, 0.72], "tint": "#c29a5e", "noAo": true},
+            {"kind": "survey-wall", "material": "flat", "edge": [-311.51207444549664, -623.3253814849132, -312.5019631420021, -625.200086893379], "bottom": 6.55, "top": 7.14, "uv": [2.1725, 2.7025], "tint": "#8a6a40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [-10.387811560008652, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [-8.28781156000865, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-6.017811560008653, -3.4178115600086514, 9.75, 10.1, -0.02, 0.26], "tint": "#d5b278", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -6.097811560008651, 10.1],
+                ["lineTo", -6.097811560008651, 10.22],
+                ["lineTo", -4.717811560008652, 11.22],
+                ["lineTo", -3.337811560008653, 10.22],
+                ["lineTo", -3.337811560008653, 10.1],
+                ["lineTo", -4.717811560008652, 11.02],
+                ["closePath"]
+              ],
+              "depth": 0.30000000000000004,
+              "at": [0, 0, -0.02],
+              "tint": "#cfa86e",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-6.1178115600086524, -3.3178115600086517, 6.12, 6.38, -0.02, 0.8], "tint": "#b08a54", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-6.037811560008652, -3.397811560008652, 6.38, 7.34, -0.02, 0.72], "tint": "#c29a5e", "noAo": true},
+            {"kind": "survey-wall", "material": "flat", "edge": [-313.7066390085041, -627.4815680036816, -314.6965277050096, -629.3562734121473], "bottom": 6.55, "top": 7.14, "uv": [3.3474999999999997, 3.8775], "tint": "#8a6a40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [-5.687811560008653, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [-3.5878115600086513, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-1.3178115600086535, 1.282188439991348, 9.75, 10.1, -0.02, 0.26], "tint": "#d5b278", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", -1.3178115600086535, 10.1],
+                ["lineTo", -0.9678115600086521, 10.88],
+                ["lineTo", -0.017811560008652805, 11.26],
+                ["lineTo", 0.9321884399913465, 10.88],
+                ["lineTo", 1.282188439991348, 10.1],
+                ["lineTo", 0.9821884399913472, 10.1],
+                ["lineTo", 0.7021884399913461, 10.73],
+                ["lineTo", -0.017811560008652805, 11.02],
+                ["lineTo", -0.7378115600086517, 10.73],
+                ["lineTo", -1.0178115600086528, 10.1],
+                ["closePath"]
+              ],
+              "depth": 0.30000000000000004,
+              "at": [0, 0, -0.02],
+              "tint": "#cfa86e",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [-1.4178115600086514, 1.3821884399913458, 6.12, 6.38, -0.02, 0.8], "tint": "#b08a54", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-1.337811560008653, 1.3021884399913475, 6.38, 7.34, -0.02, 0.72], "tint": "#c29a5e", "noAo": true},
+            {"kind": "survey-wall", "material": "flat", "edge": [-315.9012035715116, -631.6377545224499, -316.8910922680171, -633.5124599309156], "bottom": 6.55, "top": 7.14, "uv": [4.5225, 5.052499999999999], "tint": "#8a6a40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [-0.9878115600086536, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [1.112188439991348, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [3.3821884399913493, 5.982188439991351, 9.75, 10.1, -0.02, 0.26], "tint": "#d5b278", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 3.302188439991351, 10.1],
+                ["lineTo", 3.302188439991351, 10.22],
+                ["lineTo", 4.68218843999135, 11.22],
+                ["lineTo", 6.062188439991349, 10.22],
+                ["lineTo", 6.062188439991349, 10.1],
+                ["lineTo", 4.68218843999135, 11.02],
+                ["closePath"]
+              ],
+              "depth": 0.30000000000000004,
+              "at": [0, 0, -0.02],
+              "tint": "#cfa86e",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [3.2821884399913515, 6.082188439991349, 6.12, 6.38, -0.02, 0.8], "tint": "#b08a54", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [3.3621884399913498, 6.00218843999135, 6.38, 7.34, -0.02, 0.72], "tint": "#c29a5e", "noAo": true},
+            {"kind": "survey-wall", "material": "flat", "edge": [-318.09576813451906, -635.7939410412183, -319.08565683102455, -637.6686464496839], "bottom": 6.55, "top": 7.14, "uv": [5.697500000000001, 6.2275], "tint": "#8a6a40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [3.7121884399913494, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [5.812188439991351, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [8.082188439991349, 10.68218843999135, 9.75, 10.1, -0.02, 0.26], "tint": "#d5b278", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 8.082188439991349, 10.1],
+                ["lineTo", 8.43218843999135, 10.88],
+                ["lineTo", 9.38218843999135, 11.26],
+                ["lineTo", 10.332188439991349, 10.88],
+                ["lineTo", 10.68218843999135, 10.1],
+                ["lineTo", 10.38218843999135, 10.1],
+                ["lineTo", 10.102188439991348, 10.73],
+                ["lineTo", 9.38218843999135, 11.02],
+                ["lineTo", 8.66218843999135, 10.73],
+                ["lineTo", 8.38218843999135, 10.1],
+                ["closePath"]
+              ],
+              "depth": 0.30000000000000004,
+              "at": [0, 0, -0.02],
+              "tint": "#cfa86e",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [7.982188439991351, 10.782188439991348, 6.12, 6.38, -0.02, 0.8], "tint": "#b08a54", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [8.062188439991349, 10.70218843999135, 6.38, 7.34, -0.02, 0.72], "tint": "#c29a5e", "noAo": true},
+            {"kind": "survey-wall", "material": "flat", "edge": [-320.2903326975265, -639.9501275599866, -321.280221394032, -641.8248329684524], "bottom": 6.55, "top": 7.14, "uv": [6.8725000000000005, 7.4025], "tint": "#8a6a40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [8.412188439991349, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [10.51218843999135, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [14.632188439991353, 17.232188439991347, 9.75, 10.1, -0.02, 0.26], "tint": "#d5b278", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 14.552188439991347, 10.1],
+                ["lineTo", 14.552188439991347, 10.22],
+                ["lineTo", 15.93218843999135, 11.22],
+                ["lineTo", 17.312188439991353, 10.22],
+                ["lineTo", 17.312188439991353, 10.1],
+                ["lineTo", 15.93218843999135, 11.02],
+                ["closePath"]
+              ],
+              "depth": 0.30000000000000004,
+              "at": [0, 0, -0.02],
+              "tint": "#cfa86e",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [14.532188439991351, 17.33218843999135, 6.12, 6.38, -0.02, 0.8], "tint": "#b08a54", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [14.61218843999135, 17.25218843999135, 6.38, 7.34, -0.02, 0.72], "tint": "#c29a5e", "noAo": true},
+            {"kind": "survey-wall", "material": "flat", "edge": [-323.34871522682414, -645.7422598361425, -324.33860392332963, -647.6169652446082], "bottom": 6.55, "top": 7.14, "uv": [8.51, 9.040000000000001], "tint": "#8a6a40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [14.962188439991353, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [17.062188439991345, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            }
+          ],
+          "frame": "side-2"
+        },
+        {
+          "parts": [
+            {"kind": "bounds", "material": "flat", "bounds": [-5.591287865957181, 5.591287865957181, 4.05, 4.35, -0.05, 0.16], "tint": "#d5b278", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-5.691287865957181, 5.691287865957181, 12.86, 13.05, -0.05, 0.3], "tint": "#8d7048", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-5.891287865957181, 5.891287865957182, 13.05, 13.45, -0.05, 0.72], "tint": "#7e6440", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-6.041287865957181, 6.04128786595718, 13.45, 13.82, -0.05, 0.88], "tint": "#a8895a", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-4.191287865957181, -1.9912878659571809, 9.85, 10.1, -0.02, 0.2], "tint": "#d5b278", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [0.3087121340428194, 2.908712134042819, 9.75, 10.1, -0.02, 0.26], "tint": "#d5b278", "noAo": true},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0.22871213404281932, 10.1],
+                ["lineTo", 0.22871213404281932, 10.22],
+                ["lineTo", 1.6087121340428192, 11.22],
+                ["lineTo", 2.988712134042819, 10.22],
+                ["lineTo", 2.988712134042819, 10.1],
+                ["lineTo", 1.6087121340428192, 11.02],
+                ["closePath"]
+              ],
+              "depth": 0.30000000000000004,
+              "at": [0, 0, -0.02],
+              "tint": "#cfa86e",
+              "noAo": true
+            },
+            {"kind": "bounds", "material": "flat", "bounds": [0.20871213404281974, 3.0087121340428187, 6.12, 6.38, -0.02, 0.8], "tint": "#b08a54", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [0.2887121340428189, 2.9287121340428186, 6.38, 7.34, -0.02, 0.72], "tint": "#c29a5e", "noAo": true},
+            {"kind": "survey-wall", "material": "flat", "edge": [-353.3911171279167, -597.5247652465534, -352.40529773672415, -595.6479167902446], "bottom": 6.55, "top": 7.14, "uv": [1.5350000000000001, 2.065], "tint": "#8a6a40"},
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [0.6387121340428193, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            },
+            {
+              "kind": "extrude",
+              "material": "flat",
+              "path": [
+                ["moveTo", 0, 0],
+                ["lineTo", 0.7, 0],
+                ["lineTo", 0, -0.75],
+                ["closePath"]
+              ],
+              "depth": 0.16,
+              "at": [2.738712134042819, 6.14, -0.02],
+              "tint": "#a8824e",
+              "noAo": true,
+              "yaw": -1.5707963267948966
+            }
+          ],
+          "frame": "side-3"
+        },
+        {
+          "parts": [
+            {"kind": "cylinder", "material": "flat", "upper": 0.2, "lower": 0.23, "height": 3.1, "segments": 8, "at": [-1.6678115600086514, 0.5, 0.07], "tint": "#8f877a", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-2.0178115600086515, -1.3178115600086513, -0.6, 0.5, -0.02, 0.32], "tint": "#aaa292", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-2.0078115600086512, -1.3278115600086513, 3.6, 3.85, -0.02, 0.32], "tint": "#c4b498", "noAo": true},
+            {"kind": "cylinder", "material": "flat", "upper": 0.2, "lower": 0.23, "height": 3.1, "segments": 8, "at": [1.6321884399913458, 0.5, 0.07], "tint": "#8f877a", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [1.2821884399913457, 1.9821884399913459, -0.6, 0.5, -0.02, 0.32], "tint": "#aaa292", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [1.2921884399913457, 1.9721884399913459, 3.6, 3.85, -0.02, 0.32], "tint": "#c4b498", "noAo": true},
+            {"kind": "bounds", "material": "flat", "bounds": [-2.1178115600086542, 2.0821884399913486, 3.85, 4.3, -0.02, 0.36], "tint": "#c9a96e", "noAo": true}
+          ],
+          "frame": "side-2"
+        },
+        {
+          "parts": [
+            {"kind": "roof-cap", "top": 13.8, "tint": "#97806a", "outline": "osmW230569846", "offset": -0.05}
+          ],
+          "frame": "world"
+        }
+      ]
+    }
+  }
+]

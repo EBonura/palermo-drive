@@ -1,0 +1,126 @@
+{
+  "food:full": {
+    "trace": "750c64e5a18f930a92def2af38507467452020753e4bc52544f980258b7a826a",
+    "frames": "995e4899c6a9312baf2db7877b8a367d571dd687f8bf164e7108ded399142f64",
+    "rolls": 227,
+    "rewards": [
+      [
+        75,
+        "food"
+      ]
+    ]
+  },
+  "food:partial": {
+    "trace": "466ddb0a38af7b4d882028c11cbb34b92da82174678fc42ea9f60449f90b37b2",
+    "frames": "f0d951103e23ea5c16ea7757731bc6b000a4fb33c2a4edf56d1a4ab77aa76c08",
+    "rolls": 131,
+    "rewards": [
+      [
+        9,
+        "food"
+      ]
+    ]
+  },
+  "food:empty": {
+    "trace": "50d7cf92ea004ec16a5989cbddc34595e232606e979123dee09bd9128c908c82",
+    "frames": "ebdefdf1c44ce3c84c76f1a33ddaa88732551e0e264ef2fbde18b5f8beb4b662",
+    "rolls": 107,
+    "rewards": []
+  },
+  "food:cancel": {
+    "trace": "387fd758dd3fbe40ddafc32f0555f0338d459694a6bb244fcc666656411ca764",
+    "frames": "0451e0772d4fcbb124485985a52f1908aca349cd0b52c780849358cd94ea6b7f",
+    "rolls": 106,
+    "rewards": []
+  },
+  "food:short-route": {
+    "trace": "672c50265c6f0ca5248bed156ea1dca522b5bc4818735fcda31e6cc60d927980",
+    "frames": "283dab748a7dc1b2e1e5c532dd5e3f14ab2e125ecf8a8aa404d4d174e879add9",
+    "rolls": 123,
+    "rewards": [
+      [
+        39,
+        "food"
+      ]
+    ]
+  },
+  "food:fallback-art": {
+    "trace": "43eddf1bb076e19a9444e4820d07bc0e527682a25e44833008228ca950a91130",
+    "frames": "8c19b5bc4c02a3178fad6b791d19d21740c1362354ffbbc2535b052dbac9ad68",
+    "rolls": 171,
+    "rewards": [
+      [
+        75,
+        "food"
+      ]
+    ]
+  },
+  "pub:full": {
+    "trace": "6c6898009e4ccfcdc76e7a8a6e696a8e19799bc174895b837c6e98688a24305f",
+    "frames": "705a4dfac79b34cb3f3253d28aea448c421cccca89b5a0fd99332c0298670d4f",
+    "rolls": 290,
+    "rewards": [
+      [
+        96,
+        "food"
+      ]
+    ]
+  },
+  "pub:partial": {
+    "trace": "2bc1c936235e0d19129c29c6d5fb6254b6c7f24583acae343d4113ba8dd33e16",
+    "frames": "d2e5660066e36ef5d80b8918a1d3b73bdf98274f244f1521b608e40d10f6eab4",
+    "rolls": 218,
+    "rewards": [
+      [
+        15,
+        "food"
+      ]
+    ]
+  },
+  "pub:empty": {
+    "trace": "f894b26c56306171db321d5e8506f940dbf375f75b15613d41cadf608d599d2d",
+    "frames": "ec24253502d5787cb50e525e37d3ff935dc68d96cc7d7937f1f236193426d5cc",
+    "rolls": 194,
+    "rewards": []
+  },
+  "pub:cancel": {
+    "trace": "354bbd1b92a1f45b9bd6d3a463bb5a542b1fb595f9e9970b824f280a714e139b",
+    "frames": "475a961f58f1e7127880810c1687411c88af51ad6375092179e13306311a6cbf",
+    "rolls": 193,
+    "rewards": []
+  },
+  "leaf:full": {
+    "trace": "4971a2ca9a725fff2391f9457654626d9a12e2b883843f6f0f2ab7d4edf0a6ae",
+    "frames": "1c95881da21219db36ece88a4ea8cbbc7250113e147e6a781bb11b484ba66ec2",
+    "rolls": 213,
+    "rewards": [
+      [
+        121.5,
+        "food"
+      ]
+    ]
+  },
+  "leaf:partial": {
+    "trace": "f5c5fe9870e76a29045758395cb4b055cfeb42ea1a410dd7efa64075942f0f5b",
+    "frames": "004c1b782214262e3ac131dbc72b01618ce10dba75627bd01578556ee44a99e3",
+    "rolls": 152,
+    "rewards": [
+      [
+        39,
+        "food"
+      ]
+    ]
+  },
+  "leaf:empty": {
+    "trace": "0dd298a84e1d70af010fdfe7f2fbe0342db032fc348d79cc1156589b0a350f51",
+    "frames": "92e396175c4aa1847f3ed2c3d688b051077f1228fe992ed85fd104f3f2414706",
+    "rolls": 126,
+    "rewards": []
+  },
+  "leaf:cancel": {
+    "trace": "a4bba3a1df4714e2a955e28eee0c8eca3e3603c1b8de3711ad613126f5275f51",
+    "frames": "83f46e2514a0c47adcbf9215fae7cdfc609aed68e961f318fde68b6e6ac28ffc",
+    "rolls": 121,
+    "rewards": []
+  }
+}

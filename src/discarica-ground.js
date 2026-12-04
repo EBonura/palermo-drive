@@ -1,4 +1,4 @@
-// The ground of the landfill mission (src/discarica.js, src/event-dump.js, the site in src/event-places.js DUMP, notes in docs/discarica.md): a level pad cut into the open ground of the
+// The ground of the landfill mission (src/discarica.js, src/event-dump.js, the site in assets/missions/event-places.json DUMP, notes in docs/discarica.md): a level pad cut into the open ground of the
 // landfill of Bellolampo, a stepped pit (a vasca: three terraces, 18 m from the rim to the floor) in the middle of it, and a track of packed gravel from the service road to the rim. The tiles
 // have no landfill, so this is the game's own earthwork: src/world.js passes the terrain through dumpGround() when it answers hooks.ground (like the rave's dance floor, src/rave-ground.js),
 // so the terrain mesh, the lapa, the trees and the street layers all see the same ground, and the pit is a real hole in it: the lapa falls into it.
@@ -6,7 +6,9 @@
 // src/world.js terrainMesh), so the surface the lapa drives on is exactly the one that is drawn, however steep the terraces are. Everything is one comparison away from the site: this
 // costs nothing anywhere else.
 import { proj } from './core.js';
-import { DUMP } from './event-places.js';
+import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
+
+const { DUMP } = eventPlacesData;
 
 const [cx, cz] = proj(DUMP.site.lat, DUMP.site.lon), [mx, mz] = proj(DUMP.access.lat, DUMP.access.lon);
 export const HA = 42, HB = 36, CR = 14;   // the rim of the pit: half length (along x, east, the way the track runs), half width, corner radius, metres

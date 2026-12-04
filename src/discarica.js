@@ -8,18 +8,23 @@
 // service road under the transition of src/transition.js; a lapa that is left in the pit for a few seconds with nothing else going on is recovered by itself.
 // createDiscarica(env) -> { update(dt), plunge(car, ball), recover(), state, site, built(), inPit(), hold(on), burst(x, y, z, n, speed) }
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { rng } from './rng.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
+import { buildCollectible as buildFixtureGeometry } from './item-art.js';
 import { transition } from './transition.js';
 import { PIT, YARD, TRACK, HA, HB, RIM_Y, FLOOR_D, pitSd, dumpDepth } from './discarica-ground.js';
-import { SNAP } from './event-routes.js';
+import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
+import { clamp } from './math.js';
+import { disposeOwnedMeshTree } from './mission-engine.js';
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const { SNAP } = eventRoutes;
+const fixture = id => assetDefinition('landfill-' + id);
+const fixtureMaterial = ({ surface }) => new THREE.MeshStandardMaterial({ vertexColors: true, ...surface });
+
 const TAU = Math.PI * 2, FAR = 1e7;
 const BUILD_R = 520, SMOKE_R = 900, GULL_R = 260, ZONE = 100, IN_PIT = 5.5, HAUL_T = 7;   // metres from the camera; the plunge zone round the pit; depth (m under the rim) that counts as being in the pit; seconds in it before the lapa is recovered
 const BAGS = [0x16161a, 0x16161a, 0x1c1c22, 0x1c1c22, 0x23232b, 0xe8e6de, 0xd8d6cc, 0x3b78c8, 0x4f9a4a, 0xd9c23a, 0xd9513a, 0xc86a9a, 0x9a9aa4];   // bin bags (mostly black), a few of every colour
 const JUNK = [0xe9ecef, 0xd9d4c4, 0xc8a46e, 0xb88a52, 0x7aa6d8, 0xe27a9a, 0xd9b85a, 0x8a5a3a];   // fridges and white goods, cardboard, a mattress, a crate
-// mulberry32: the same landfill every time
-const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 export function createDiscarica(env) {
   const { scene, camera, car, game, groundY, isNight, walls2d, vehicle } = env;
@@ -27,12 +32,24 @@ export function createDiscarica(env) {
   const site = { x: PIT.x, z: PIT.z };
   const gy = (x, z) => groundY(x, z);
   const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, ...o });
-  const dropGroup = g => { scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); };
-  let built = null, tick = 0, t = 0, wasNight = false, hold = false, inPitT = 0, recovering = false;
+  const ownedTextures = new Set();
+  const dropGroup = g => {
+    if (!g) return;
+    scene.remove(g);
+    const textures = new Set();
+    g.traverse(o => {
+      o.dispose?.();
+      for (const material of Array.isArray(o.material) ? o.material : [o.material]) if (material)
+        for (const value of Object.values(material)) if (ownedTextures.has(value)) textures.add(value);
+    });
+    disposeOwnedMeshTree(g);
+    for (const texture of textures) { texture.dispose(); ownedTextures.delete(texture); }
+  };
+  let built = null, tick = 0, t = 0, wasNight = false, hold = false, inPitT = 0, recovering = false, disposed = false, recovery = null, recoveryId = 0;
   const F = { air: false, y0: 0, took: 0, landings: 0, lastFall: 0, lastLandT: -9, airT: 0, maxFall: 0, depth: 0, floorT: 0, lip: 0 };   // the plunge: what the mission reads (src/event-dump.js)
 
   // ------------------------------------------------------------------ the fence: the yard, with the gate where the track comes in; solid while it is drawn
-  const fence = [];
+  const fence = [], fenceKeys = new Set();
   const yardLoop = () => {   // the posts of the fence in five runs, clockwise from the north end of the gate, the gate gap left open
     const { x0, x1, z0, z1, gate } = YARD, zc = TRACK.z;
     const side = (ax, az, bx, bz) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 3.5)), a = []; for (let i = 0; i <= n; i++) a.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]); return a; };
@@ -40,7 +57,7 @@ export function createDiscarica(env) {
   };
   const addWalls = () => {
     for (const run of yardLoop()) for (let i = 0; i + 1 < run.length; i++) {
-      const a = run[i], b = run[i + 1], seg = [a[0], a[1], b[0], b[1]]; seg.o = seg.slice(); fence.push(seg); walls2d.addSeg(seg, a[0], a[1], b[0], b[1]); seg[0] = seg[1] = seg[2] = seg[3] = FAR;
+      const a = run[i], b = run[i + 1], seg = [a[0], a[1], b[0], b[1]]; seg.o = seg.slice(); fence.push(seg); walls2d.addSeg(seg, a[0], a[1], b[0], b[1], fenceKeys); seg[0] = seg[1] = seg[2] = seg[3] = FAR;
     }
   };
   addWalls();
@@ -49,7 +66,7 @@ export function createDiscarica(env) {
   // ------------------------------------------------------------------ textures
   function canvasTex(w, h, draw, repeat) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; if (repeat) { tx.wrapS = tx.wrapT = THREE.RepeatWrapping; } return tx;
+    const tx = new THREE.CanvasTexture(c); ownedTextures.add(tx); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; if (repeat) { tx.wrapS = tx.wrapT = THREE.RepeatWrapping; } return tx;
   }
   const rubbleTex = () => canvasTex(256, 256, (g, w, h) => {   // a quilt of rubbish seen from above: grey-brown litter, dark bags, bright bits
     const r = rng(7); g.fillStyle = '#d9d3c8'; g.fillRect(0, 0, w, h);
@@ -68,29 +85,6 @@ export function createDiscarica(env) {
     g.font = "700 82px 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif"; g.fillText('DISCARICA', w / 2, h / 2 - 22);
     g.font = "600 33px 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif"; g.fillText("DIVIETO D’ACCESSO AI NON ADDETTI", w / 2, h / 2 + 46);
   }, false);
-
-  // ------------------------------------------------------------------ small geometry helpers: coloured, merged
-  const paint = (g, hex) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-  const box = (w, h, d, x, y, z, hex, rx = 0, ry = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); g.translate(x, y, z); return paint(g, hex); };
-  const cyl = (r, l, x, y, z, hex, axis = 'x', seg = 12) => { const g = new THREE.CylinderGeometry(r, r, l, seg); if (axis === 'x') g.rotateZ(Math.PI / 2); else if (axis === 'z') g.rotateX(Math.PI / 2); g.translate(x, y, z); return paint(g, hex); };
-  const vmat = (o = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.1, ...o });
-  // a bulldozer (+z is the blade): yellow, black tracks, a cab with dark glass
-  const dozerGeo = () => mergeGeometries([
-    box(0.9, 1.1, 3.6, -1.3, 0.6, 0, 0x1d1d20), box(0.9, 1.1, 3.6, 1.3, 0.6, 0, 0x1d1d20), box(1.7, 0.5, 2.6, 0, 0.7, 0, 0x2a2a2e),
-    box(2.1, 1.0, 3.0, 0, 1.6, -0.1, 0xf2b705), box(1.7, 0.8, 1.5, 0, 2.3, 1.1, 0xf2b705), box(1.6, 1.5, 1.5, 0, 2.7, -0.8, 0xf2b705), box(1.62, 0.7, 1.52, 0, 2.95, -0.8, 0x1a2230),
-    box(1.9, 0.12, 1.8, 0, 3.55, -0.8, 0xd9a000), cyl(0.1, 1.0, 0.55, 3.2, 1.0, 0x2a2a2e, 'y', 6),
-    box(3.8, 1.3, 0.3, 0, 1.0, 2.9, 0x6a6e74), box(0.18, 0.25, 1.9, -1.4, 0.95, 1.9, 0xd9a000), box(0.18, 0.25, 1.9, 1.4, 0.95, 1.9, 0xd9a000), box(0.45, 1.0, 0.45, 0, 1.0, -2.2, 0x3a3a40),
-  ]);
-  // a landfill compactor: four steel wheels with teeth, an articulated yellow body, a cab
-  const compactorGeo = () => {
-    const P = [box(2.5, 1.3, 2.6, 0, 2.1, -2.1, 0xe5a400), box(2.2, 1.1, 2.4, 0, 1.9, 1.6, 0xe5a400), box(1.9, 1.7, 1.9, 0, 3.4, -2.5, 0xe5a400), box(1.92, 0.8, 1.92, 0, 3.7, -2.5, 0x1a2230), box(2.1, 0.12, 2.1, 0, 4.35, -2.5, 0xc98f00), box(2.2, 0.8, 0.5, 0, 1.1, 3.1, 0x6a6e74)];
-    for (const wz of [-2.1, 1.6]) for (const sx of [-1.75, 1.75]) {
-      P.push(cyl(1.15, 1.2, sx, 1.15, wz, 0x8a9096, 'x', 14));
-      for (let k = 0; k < 14; k++) { const a = k * TAU / 14; P.push(box(1.2, 0.34, 0.22, sx, 1.15 + Math.sin(a) * 1.25, wz + Math.cos(a) * 1.25, 0x5a5f66, -a)); }
-    }
-    return mergeGeometries(P);
-  };
-  const mastGeo = () => mergeGeometries([cyl(0.16, 11, 0, 5.5, 0, 0x5a5f66, 'y', 6), box(2.4, 0.5, 0.4, 0, 11.2, 0, 0x2a2a2e), cyl(0.5, 0.2, 0, 0.1, 0, 0x3a3a40, 'y', 6)]);
 
   // ------------------------------------------------------------------ the scene
   let builds = 0;
@@ -157,10 +151,10 @@ export function createDiscarica(env) {
     const drums = place(cnt(40), new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 8), mat(0xffffff, { roughness: 0.5 }), cnt(40)), (rr, s, e, col) => { s.set(1, 1, 1); col.setHex([0x2f6bd0, 0xd0402f, 0x3a8a4a, 0xd9a020][(rr() * 4) | 0]); e.set((rr() - 0.5) * 1.2, 0, rr() < 0.3 ? 1.4 : 0); });
     for (const m of [bags, boxes, tyres, drums]) { m.castShadow = false; m.receiveShadow = false; g.add(m); }
     // the machines: a bulldozer on the first berm, a compactor on the floor
-    const mach = [], put = (geo, a, b, y, th) => { const m = new THREE.Mesh(geo, vmat()); m.position.set(PIT.x + a, y, PIT.z + b); m.rotation.y = th; m.castShadow = true; g.add(m); mach.push(m); return m; };
+    const mach = [], put = (definition, a, b, y, th) => { const m = new THREE.Mesh(buildFixtureGeometry(definition), fixtureMaterial(definition)); m.position.set(PIT.x + a, y, PIT.z + b); m.rotation.y = th; m.castShadow = true; g.add(m); mach.push(m); return m; };
     const bz = HB - 8, dz = PIT.z - bz, dzy = RIM_Y - dumpDepth(PIT.x + 6, dz);
-    put(dozerGeo(), 6, -bz, dzy, Math.PI / 2 + 0.12);
-    put(compactorGeo(), 3, 1.5, RIM_Y - dumpDepth(PIT.x + 3, PIT.z + 1.5), -0.5);
+    put(fixture('bulldozer'), 6, -bz, dzy, Math.PI / 2 + 0.12);
+    put(fixture('compactor'), 3, 1.5, RIM_Y - dumpDepth(PIT.x + 3, PIT.z + 1.5), -0.5);
     const beacons = []; for (const [m, y, a] of [[mach[0], 3.8, 0], [mach[1], 4.7, 0]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff9a1a })); b.position.set(0, y, a); m.add(b); beacons.push(b); }
     // the fence: posts and a chain-link strip, the gate open with its two leaves swung back, and the sign
     { const posts = [], FP = [], FU = [], FI = []; let u = 0;
@@ -180,15 +174,16 @@ export function createDiscarica(env) {
       const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 2.7, 0.13), mat(0x6a6e74, { metalness: 0.2 }), posts.length), mm = new THREE.Matrix4();
       posts.forEach((p, i) => { mm.makeTranslation(p[0], p[1] + 1.2, p[2]); pm.setMatrixAt(i, mm); }); g.add(pm);
       // the gate: two posts, two leaves opened inwards along the edge of the track
-      const gz = TRACK.z, gx = YARD.x0, gh = (z) => gy(gx, z), leaf = (sg) => { const lg = mergeGeometries([box(0.1, 2.3, 3.4, 0, 1.15, 1.7 * sg, 0x8a9096), box(0.1, 0.1, 3.4, 0, 0.3, 1.7 * sg, 0x6a6e74), box(0.1, 0.1, 3.4, 0, 1.15, 1.7 * sg, 0x6a6e74), box(0.1, 0.1, 3.4, 0, 2.2, 1.7 * sg, 0x6a6e74)]); return lg; };
-      for (const sg of [-1, 1]) { const m = new THREE.Mesh(leaf(sg), vmat({ roughness: 0.6 })); m.position.set(gx, gh(gz + sg * YARD.gate / 2), gz + sg * YARD.gate / 2); m.rotation.y = sg * (Math.PI / 2 - 0.15); g.add(m); }
+      const gz = TRACK.z, gx = YARD.x0, gh = (z) => gy(gx, z);
+      for (const sg of [-1, 1]) { const definition = fixture(sg < 0 ? 'gate-leaf-negative' : 'gate-leaf-positive'); const m = new THREE.Mesh(buildFixtureGeometry(definition), fixtureMaterial(definition)); m.position.set(gx, gh(gz + sg * YARD.gate / 2), gz + sg * YARD.gate / 2); m.rotation.y = sg * (Math.PI / 2 - 0.15); g.add(m); }
       for (const sg of [-1, 1]) { const pst = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3, 0.3), mat(0x4a4e54)); pst.position.set(gx, gh(gz + sg * YARD.gate / 2) + 1.5, gz + sg * YARD.gate / 2); g.add(pst); }
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.2), new THREE.MeshStandardMaterial({ map: signTex(), emissive: 0xffffff, emissiveMap: null, emissiveIntensity: 0.0, roughness: 0.6, side: THREE.DoubleSide })); sign.material.emissiveMap = sign.material.map;
       sign.position.set(gx - 0.2, gh(gz - 5.6) + 3.9, gz - 5.6); sign.rotation.y = -Math.PI / 2; g.add(sign);
       for (const dz of [-2, 2]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 4.2, 0.16), mat(0x4a4e54)); sp.position.set(gx - 0.2, gh(gz - 5.6) + 2.1, gz - 5.6 + dz); g.add(sp); }
       built_sign = sign; }
     // floodlights: three masts with lit heads and, at night, a cone of light each over the pit
-    const masts = new THREE.Group(), beams = [], mg = mastGeo(), mmat = vmat();
+    const mast = fixture('floodlight-mast');
+    const masts = new THREE.Group(), beams = [], mg = buildFixtureGeometry(mast), mmat = fixtureMaterial(mast);
     for (const [a, b] of [[-46, -50], [58, -44], [20, 44]]) {
       const x = PIT.x + a, z = PIT.z + b, y = gy(x, z), m = new THREE.Mesh(mg, mmat); m.position.set(x, y, z); m.rotation.y = Math.atan2(PIT.x - x, PIT.z - z); masts.add(m);
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.34, 0.1), new THREE.MeshBasicMaterial({ color: 0xfff3d0 })); lamp.position.set(0, 11.15, 0.3); m.add(lamp);
@@ -203,7 +198,11 @@ export function createDiscarica(env) {
   let built_sign = null;
   // the ground under the track and the pad: when the tiles stream in it changes (it is draped when built), and the ground is drawn again
   function sig() { let s = 0; for (const [a, b] of [[TRACK.x0, TRACK.z], [(TRACK.x0 + TRACK.x1) / 2, TRACK.z], [TRACK.x1, TRACK.z], [PIT.x, PIT.z - HB - 16], [PIT.x - HA - 16, PIT.z + 20], [PIT.x + HA + 16, PIT.z]]) s += gy(a, b); return s; }
-  function dispose() { if (!built) return; dropGroup(built.g); wakeFence(false); built = null; }
+  function disposeBuilt() {
+    if (!built) { wakeFence(false); return; }
+    const group = built.g; built = null; built_sign = null;
+    dropGroup(group); wakeFence(false);
+  }
 
   // ------------------------------------------------------------------ the haze over the pit and the gulls: both from the far distance, cheap
   let plume = null, gulls = null;
@@ -280,6 +279,7 @@ export function createDiscarica(env) {
     deb.im = im; deb.life.fill(0); scene.add(im); return im;
   }
   function burst(x, y, z, n, speed = 8) {
+    if (disposed) return;
     debris();
     for (let i = 0; i < n; i++) {
       const k = deb.k = (deb.k + 1) % POOL, a = Math.random() * TAU, s = speed * (0.35 + Math.random() * 0.9);
@@ -309,6 +309,7 @@ export function createDiscarica(env) {
   const LOOK = 1.0, STEEP = 0.5, SLOW = 1.8;   // metres ahead that the ground is read, the slope (rise per metre) that the ball does not follow down, and the speed under which the slope pushes it over by itself
   let landT = 0;
   function plunge(c, S) {
+    if (disposed) return;
     const dx = c.x - PIT.x, dz = c.z - PIT.z;
     if (dx > ZONE || dx < -ZONE || dz > ZONE || dz < -ZONE) { if (F.air) { F.air = false; } return; }
     F.depth = dumpDepth(c.x, c.z);
@@ -338,23 +339,32 @@ export function createDiscarica(env) {
 
   // ------------------------------------------------------------------ recovery: back on the service road, facing away from the pit, under the transition
   function recover(opts = {}) {
-    if (recovering) return Promise.resolve();
+    if (disposed) return Promise.resolve(false);
+    if (recovery) return recovery;
     recovering = true;
+    const id = ++recoveryId;
     const M = SNAP['dump:mouth'] || [PIT.x - 140, PIT.z, -1, 0];
-    return transition(async () => {
+    const pending = transition(async () => {
+      if (disposed || id !== recoveryId) return false;
       if (vehicle) { vehicle.camMoment && vehicle.camMoment(0); vehicle.teleport(M[0], M[1], Math.atan2(M[2], M[3])); }
       F.air = false; F.floorT = 0; inPitT = 0; deb.life.fill(0);
-    }, { hold: opts.hold ?? 500 }).finally(() => { recovering = false; });
+      return true;
+    }, { hold: opts.hold ?? 500 }).finally(() => {
+      if (recovery === pending) { recovering = false; recovery = null; }
+    });
+    recovery = pending;
+    return pending;
   }
 
   // ------------------------------------------------------------------ every frame
   function update(dt) {
+    if (disposed) return;
     const d = Math.hypot(camera.position.x - site.x, camera.position.z - site.z);
     if (d > SMOKE_R + 100 && !built && !deb.live && !(plume && plume.visible) && !(gulls && gulls.im.visible)) { if (inPitT) inPitT = 0; return; }   // nowhere near: one distance and out
     t += dt; tick -= dt;
     if (!built && d < BUILD_R) built = build();
-    else if (built && d > BUILD_R + 120) dispose();
-    else if (built && tick <= 0 && Math.abs(sig() - built.g.userData.sig) > 0.3) { dispose(); built = build(); }   // the tiles under the track and the pad streamed in
+    else if (built && d > BUILD_R + 120) disposeBuilt();
+    else if (built && tick <= 0 && Math.abs(sig() - built.g.userData.sig) > 0.3) { disposeBuilt(); built = build(); }   // the tiles under the track and the pad streamed in
     const night = !!isNight();
     if (built) {
       if (tick <= 0 || night !== wasNight) {
@@ -374,5 +384,17 @@ export function createDiscarica(env) {
     const dep = dumpDepth(car.x, car.z);
     if (dep >= IN_PIT && !hold && !recovering && game.state === 'play') { inPitT += 0.4; if (inPitT >= HAUL_T) recover(); } else if (dep < IN_PIT) inPitT = 0;
   }
-  return { update, plunge, recover, state: F, site, built: () => !!built, get parts() { return built; }, get builds() { return builds; }, inPit: () => dumpDepth(car.x, car.z) >= IN_PIT, hold(on) { hold = !!on; inPitT = 0; }, burst, IN_PIT, FLOOR_D };
+  function dispose() {
+    if (disposed) return recovery;
+    disposed = true; recoveryId++; recovering = false; hold = false; inPitT = 0;
+    audioStop(); disposeBuilt();
+    if (plume) { const points = plume; plume = null; dropGroup(points); }
+    if (gulls) { const birds = gulls.im; gulls = null; dropGroup(birds); }
+    if (deb.im) { const instances = deb.im; deb.im = null; dropGroup(instances); }
+    deb.life.fill(0); deb.live = 0;
+    F.air = false; F.floorT = 0; F.lip = 0;
+    wakeFence(false); walls2d.removeSegments?.(new Set(fence), fenceKeys); fenceKeys.clear(); fence.length = 0;
+    return recovery;
+  }
+  return { update, plunge, recover, dispose, state: F, site, built: () => !!built, get parts() { return built; }, get builds() { return builds; }, inPit: () => !disposed && dumpDepth(car.x, car.z) >= IN_PIT, hold(on) { if (!disposed) { hold = !!on; inPitT = 0; } }, burst, IN_PIT, FLOOR_D };
 }

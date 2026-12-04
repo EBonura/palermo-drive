@@ -1,0 +1,11 @@
+{
+  "share": 0.3,
+  "models": [
+    "city-micro",
+    "modern-hatch",
+    "compact-suv",
+    "station-wagon",
+    "urban-coupe",
+    "delivery-minivan"
+  ]
+}

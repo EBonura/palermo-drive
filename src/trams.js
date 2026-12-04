@@ -5,13 +5,15 @@
 //     (st.w the half width of an island platform OSM maps as an area, else 1.3 m),
 //     the dark red catenary poles (instanced) and the wire (one line mesh). Catenary pole spacing is a design value (30 m): nothing says where the real
 //     poles stand.
-//   * the trams: assets/traffic/tram-lines.js has the seven line patterns (path along the OSM tracks, stops with their chainage, the timetable headway).
+//   * the trams: assets/traffic/tram-lines.json has the seven line patterns (path along the OSM tracks, stops with their chainage, the timetable headway).
 //     Every pattern gets a few trams (as many as the headway asks for, at most five), each of three articulated modules following the path; they
 //     slow to every stop, wait, and at the end of the line start on the other direction. They are solid: the lapa bounces off a module, and a tram
 //     stops for a car on the track ahead. Trams run from the physics step (hooks.tick) and collide from hooks.fall, wrapped here; the world draws them once a frame (drawTrams).
 import * as THREE from 'three';
 import { Buf, groundY, hooks } from './core.js';
-import { TRAM_PATTERNS } from '../assets/traffic/tram-lines.js';
+import TRAM_PATTERNS from '../assets/traffic/tram-lines.json' with { type: 'json' };
+import { assetDefinition } from './engine/assets/compiled-street.js';
+import { TRAM_VEHICLE_ID } from '../assets/traffic/car-body-schema.js';
 
 let raisedFn = () => false, root = null;
 export function initTrams({ raised, scene }) { raisedFn = raised; root = scene; startTrams(); }
@@ -104,6 +106,7 @@ export function buildTram(tr, key) {
   // catenary poles
   if (tr.o && tr.o.length) {
     const im = new THREE.InstancedMesh(poleGeo, poleMat, tr.o.length);
+    im.userData.sharedGeometry = true;
     tr.o.forEach(([x, z, yaw], i) => { _e.set(0, yaw + Math.PI / 2, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(x, groundY(x, z) + (raisedFn(x, z) ? 0.15 : 0), z); im.setMatrixAt(i, _m.compose(_p, _q, _s)); });
     im.instanceMatrix.needsUpdate = true; im.castShadow = true; im.computeBoundingSphere(); g.add(im);
   }
@@ -112,9 +115,12 @@ export function buildTram(tr, key) {
 }
 
 // ---------- the trams ----------
-const MODULES = 3, MOD_LEN = 8.6, GAP = 0.4, SPEED = 9.0, ACC = 0.9, DEC = 1.1, DWELL = 9;
+const tram = assetDefinition(TRAM_VEHICLE_ID);
+const { count: MODULES, length: MOD_LEN, gap: GAP } = tram.module;
+const { speed: SPEED, acceleration: ACC, deceleration: DEC, stopSeconds: DWELL } = tram.motion;
 const trams = [];
 let meshes = null;
+let removeHooks = null;
 function pathOf(pt) {
   if (pt.cum) return pt;
   const p = pt.path, n = p.length / 2, cum = new Float32Array(n);
@@ -131,20 +137,28 @@ function at(pt, s) { // position and heading at chainage s
   return _a;
 }
 function moduleGeo() {
-  const b = new Buf(), W = 1.2, L = MOD_LEN / 2, white = new THREE.Color('#e9e8e2'), dark = new THREE.Color('#25292d'), grey = new THREE.Color('#8b8f92'), skirt = new THREE.Color('#3a3d40'), band = new THREE.Color('#ffffff');
+  const { body, windows, skirt, band, roof } = tram.shell;
+  const b = new Buf(), W = tram.module.halfWidth, L = MOD_LEN / 2;
   const f = (a, bb, c, d, nx, ny, nz, col, k = 1) => { for (const q of facing(a, bb, c, d, [nx, ny, nz])) b.v(q[0], q[1], q[2], nx, ny, nz, col, 0, 0, k); };
-  const wall = (z, y0, y1, col, sgn, k = 1) => f([-W, y0, z * sgn], [W, y0, z * sgn], [W, y1, z * sgn], [-W, y1, z * sgn], 0, 0, sgn, col, k);
+  const wall = (z, y0, y1, col, sgn) => f([-W, y0, z * sgn], [W, y0, z * sgn], [W, y1, z * sgn], [-W, y1, z * sgn], 0, 0, sgn, col);
   const side = (x, y0, y1, col, k = 1) => { const s = Math.sign(x); f([x, y0, -L], [x, y0, L], [x, y1, L], [x, y1, -L], s, 0, 0, col, k); };
-  for (const sx of [-W, W]) { side(sx, 0.45, 3.1, white); side(sx * 1.01, 1.25, 2.55, dark); side(sx * 1.005, 0.45, 0.9, skirt); side(sx * 1.003, 0.9, 1.25, band, 0.95); }
-  f([-W, 3.1, -L], [-W, 3.1, L], [W, 3.1, L], [W, 3.1, -L], 0, 1, 0, grey);                                    // roof
-  f([-W, 3.1, L], [W, 3.1, L], [W, 3.1, L - 0.01], [-W, 3.1, L - 0.01], 0, 1, 0, grey);
-  wall(L, 0.45, 3.1, white, 1); wall(L + 0.01, 1.25, 2.55, dark, 1, 1); wall(L, 0.45, 3.1, white, -1);   // the windscreen just proud of the front wall, not in it
+  const roofColor = new THREE.Color(roof.color);
+  const sides = [body, windows, skirt, band].map(({ color, height, sideScale = 1, brightness = 1 }) =>
+    ({ height, sideScale, brightness, color: new THREE.Color(color) }));
+  for (const x of [-W, W]) for (const layer of sides) side(x * layer.sideScale, ...layer.height, layer.color, layer.brightness);
+  const top = body.height[1], trim = L - roof.frontTrimDepth;
+  f([-W, top, -L], [-W, top, L], [W, top, L], [W, top, -L], 0, 1, 0, roofColor);
+  f([-W, top, L], [W, top, L], [W, top, trim], [-W, top, trim], 0, 1, 0, roofColor);
+  wall(L, ...body.height, sides[0].color, 1);
+  wall(L + windows.frontOffset, ...windows.height, sides[1].color, 1);
+  wall(L, ...body.height, sides[0].color, -1);
   return b.mesh(new THREE.MeshStandardMaterial()).geometry;
 }
 function startTrams() {
   if (meshes || !root) return;
   const pats = TRAM_PATTERNS.map(p => pathOf({ ...p }));
-  const geo = moduleGeo(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 });
+  const { roughness, metalness, lineFade } = tram.material;
+  const geo = moduleGeo(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness });
   const total = pats.reduce((n, p) => n + Math.max(1, Math.min(5, Math.round(p.L / (p.head * 60 * SPEED)))), 0) * MODULES;
   meshes = new THREE.InstancedMesh(geo, mat, total); meshes.frustumCulled = false; meshes.castShadow = true; meshes.receiveShadow = true; meshes.name = 'trams';
   meshes.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(total * 3), 3);
@@ -152,7 +166,7 @@ function startTrams() {
   let mi = 0;
   pats.forEach((pt, pi) => {
     const n = Math.max(1, Math.min(5, Math.round(pt.L / (pt.head * 60 * SPEED))));
-    const col = new THREE.Color(pt.color).lerp(new THREE.Color('#ffffff'), 0.82);
+    const col = new THREE.Color(pt.color).lerp(new THREE.Color('#ffffff'), lineFade);
     for (let k = 0; k < n; k++) {
       const T = { pi, pt, s: (pt.L / n) * k + 30, v: SPEED * (k % 2 ? 0.6 : 1), dwell: 0, hold: 0, next: 0, idx: mi, px: new Float64Array(MODULES), pz: new Float64Array(MODULES), pyaw: new Float64Array(MODULES) };
       T.next = pt.stops.findIndex(st => st.s > T.s);
@@ -167,9 +181,26 @@ function startTrams() {
   meshes.userData.leanMover = { box: [0, 0, 0, 0, 0, 0], parts: new Float32Array(trams.length * 6) };
   const other = pi => pats.findIndex((q, j) => j !== pi && q.line === pats[pi].line);
   const tick = dt => { stepTrams(dt, pats, other); };
-  const prevTick = hooks.tick; hooks.tick = dtt => { if (prevTick) prevTick(dtt); tick(dtt); };
-  const prevFall = hooks.fall; hooks.fall = (car, ball) => { if (prevFall) prevFall(car, ball); collideTrams(car); };
+  const prevTick = hooks.tick, prevFall = hooks.fall;
+  const tickHook = dtt => { prevTick?.(dtt); tick(dtt); };
+  const fallHook = (car, ball) => { prevFall?.(car, ball); collideTrams(car); };
+  hooks.tick = tickHook; hooks.fall = fallHook;
+  removeHooks = () => {
+    if (hooks.tick === tickHook) hooks.tick = prevTick;
+    if (hooks.fall === fallHook) hooks.fall = prevFall;
+  };
   writeInstances();
+}
+
+export function disposeTrams(scene) {
+  if (!meshes || (scene && meshes.parent !== scene)) return false;
+  removeHooks?.(); removeHooks = null;
+  meshes.removeFromParent(); meshes.geometry.dispose(); meshes.material.dispose(); meshes.dispose();
+  meshes = null; trams.length = 0; car0 = null; root = null; raisedFn = () => false;
+  poleGeo?.dispose(); poleMat?.dispose(); poleGeo = poleMat = null;
+  railMat?.map?.dispose(); railMat?.dispose(); railMat = null;
+  solidMat?.dispose(); solidMat = null; wireMat?.dispose(); wireMat = null;
+  return true;
 }
 
 let car0 = null;
@@ -223,7 +254,7 @@ function writeInstances() {
   }
   meshes.instanceMatrix.needsUpdate = true;
 }
-const R_CAR = 0.78, R_TRAM = 1.5;
+const { carRadius, tramRadius, carOffsets, tramOffsets } = tram.collision;
 function collideTrams(car) {
   car0 = car;
   if (car.agl > 3) return;   // flying over it (src/vehicle-air.js)
@@ -234,11 +265,11 @@ function collideTrams(car) {
     for (let m = 0; m < MODULES; m++) {
       if (m) place(T, m);
       const yaw = T.pyaw[m], fx = Math.sin(yaw), fz = Math.cos(yaw);
-      for (const o of [-3, 0, 3]) {
+      for (const o of tramOffsets) {
         const cx = T.px[m] + fx * o, cz = T.pz[m] + fz * o;
-        for (const a of [0.72, -0.72]) {
+        for (const a of carOffsets) {
           const px = car.x + sn * a, pz = car.z + cs * a;
-          let nx = px - cx, nz = pz - cz, d = hh(nx, nz); const rs = R_CAR + R_TRAM;
+          let nx = px - cx, nz = pz - cz, d = hh(nx, nz); const rs = carRadius + tramRadius;
           if (d >= rs) continue;
           if (d < 1e-4) { nx = 0; nz = 1; d = 1e-4; } else { nx /= d; nz /= d; }
           car.x += nx * (rs - d); car.z += nz * (rs - d);

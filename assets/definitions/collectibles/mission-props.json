@@ -1,0 +1,47 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "mission-cassette",
+    "category": "component",
+    "generator": "mission-prop-template",
+    "width": 3.6,
+    "aspect": 0.64,
+    "thickness": 0.44,
+    "hover": 3.3,
+    "glowSize": 13,
+    "beamWidth": 10,
+    "beamHeight": 40,
+    "sideUv": [0.01, 0.01]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "mission-stadium-ball",
+    "category": "component",
+    "generator": "mission-prop-template",
+    "radius": 0.5,
+    "segments": [20, 14],
+    "roughness": 0.55,
+    "ghostColor": "#ffb0d0",
+    "ghostOpacity": 0.55,
+    "shadowRadius": 1,
+    "shadowSegments": 18,
+    "shadowColor": "#000000",
+    "shadowOpacity": 0.35
+  },
+  {
+    "schemaVersion": 1,
+    "id": "mission-rave-cargo",
+    "category": "component",
+    "generator": "mission-prop-template",
+    "cabinetMaterial": { "color": "#1a1a20", "roughness": 0.8 },
+    "driverMaterial": { "color": "#55555e", "roughness": 0.7 },
+    "stackOffsetsX": [-0.32, 0.32],
+    "cabinetSize": [0.5, 0.85, 0.46],
+    "cabinetY": 0.42,
+    "driverRadius": 0.14,
+    "driverDepth": 0.04,
+    "driverSegments": 10,
+    "driverZ": -0.24,
+    "driverOffsetsY": [0.25, 0.62]
+  }
+]

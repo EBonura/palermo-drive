@@ -1,0 +1,17 @@
+/* Title screen, menus, options, credits, start picker, side menu. Owned by the game-shell work.
+   Fonts are self-hosted from assets/ui/fonts (Google Fonts, SIL OFL 1.1): Mr Dafoe, Racing Sans One,
+   Barlow, Barlow Condensed. Everything below is scoped to #pd-ui or to the loading screen. */
+
+@font-face { font-family: 'Mr Dafoe'; font-weight: 400; font-display: block; src: url(../../assets/ui/fonts/mr-dafoe.woff2) format('woff2'); }
+@font-face { font-family: 'Racing Sans One'; font-weight: 400; font-display: block; src: url(../../assets/ui/fonts/racing-sans-one.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-display: swap; src: url(../../assets/ui/fonts/barlow-condensed-600.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url(../../assets/ui/fonts/barlow-condensed-700.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 400; font-display: swap; src: url(../../assets/ui/fonts/barlow-400.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 600; font-display: swap; src: url(../../assets/ui/fonts/barlow-600.woff2) format('woff2'); }
+
+:root {
+  --pd-sans: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --pd-cond: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --pd-race: 'Racing Sans One', 'Barlow Condensed', Impact, sans-serif;
+  --pd-script: 'Mr Dafoe', 'Brush Script MT', cursive;
+}

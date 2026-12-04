@@ -1,0 +1,224 @@
+{
+  "generation": {
+    "skins": [
+      ["#f1cdb0", 1],
+      ["#ecc2a4", 2],
+      ["#e3b99a", 4],
+      ["#dcac8c", 5],
+      ["#d6a284", 5],
+      ["#cf9d7c", 5],
+      ["#c99872", 4],
+      ["#c2916c", 3],
+      ["#bf8a66", 3],
+      ["#b8744c", 1.5],
+      ["#9a6a48", 1.2],
+      ["#7a4e34", 0.8],
+      ["#5e3a28", 0.5]
+    ],
+    "eyes": [
+      ["#2a1a10", 6],
+      ["#4a3424", 5],
+      ["#5a6a4a", 1.5],
+      ["#4a6a8a", 1.5],
+      ["#6a7a82", 1]
+    ],
+    "hairPalette": ["#17120f", "#2a1c14", "#4a2a1a", "#6b4426", "#8a6a3a", "#c8a03a", "#d8b058", "#a8452a", "#b8763e", "#9a9690", "#dcd8d0", "#e8559a", "#3a7ad0"],
+    "hairStyles": ["bald", "buzz", "short", "fade", "quiff", "fringe", "comb", "bun", "ponytail", "bob", "long", "wavy", "curly", "monk", "swept", "curlylong"],
+    "beardStyles": ["", "stubble", "moustache", "goatee", "chinstrap", "full"],
+    "glassesStyles": ["", "rect", "round", "big"],
+    "topStyles": ["tee", "polo", "shirt", "jacket", "hoodie"],
+    "hairGroups": {
+      "dark": ["#17120f", "#1c1614", "#2a1c14", "#2a1a14", "#3a2418"],
+      "brown": ["#4a2a1a", "#5a3a28", "#6b4426", "#8a5a32"],
+      "light": ["#8a6a3a", "#c8a03a", "#d4a050", "#d8b058"],
+      "ginger": ["#a8452a", "#b8763e", "#b5532c"],
+      "grey": ["#9a9690", "#8c8c8c", "#b8b4ac", "#c8c4bc", "#dcd8d0", "#bdb8b0"],
+      "dye": ["#e8559a", "#3a7ad0", "#7a3ab8", "#2fa34a"]
+    },
+    "stylesByAge": {
+      "m": {
+        "kid": [
+          ["short", 3],
+          ["fringe", 2],
+          ["curly", 1],
+          ["buzz", 1]
+        ],
+        "teen": [
+          ["short", 2],
+          ["fade", 3],
+          ["quiff", 2],
+          ["fringe", 2],
+          ["curly", 1],
+          ["buzz", 1]
+        ],
+        "young": [
+          ["short", 2],
+          ["fade", 3],
+          ["quiff", 3],
+          ["fringe", 1],
+          ["curly", 1.2],
+          ["buzz", 1],
+          ["comb", 1]
+        ],
+        "adult": [
+          ["short", 4],
+          ["fade", 2],
+          ["comb", 2],
+          ["bald", 1.2],
+          ["buzz", 1],
+          ["quiff", 1]
+        ],
+        "old": [
+          ["bald", 3],
+          ["monk", 2],
+          ["comb", 3],
+          ["short", 2]
+        ]
+      },
+      "f": {
+        "kid": [
+          ["bob", 2],
+          ["ponytail", 2],
+          ["long", 2],
+          ["bun", 1]
+        ],
+        "teen": [
+          ["long", 3],
+          ["ponytail", 3],
+          ["bun", 1.5],
+          ["wavy", 2],
+          ["bob", 1]
+        ],
+        "young": [
+          ["long", 3],
+          ["wavy", 2.5],
+          ["ponytail", 2],
+          ["bun", 2],
+          ["bob", 1.5],
+          ["curly", 1]
+        ],
+        "adult": [
+          ["bob", 3],
+          ["long", 3],
+          ["bun", 2],
+          ["wavy", 2],
+          ["short", 1],
+          ["curly", 1]
+        ],
+        "old": [
+          ["bun", 3],
+          ["bob", 2],
+          ["short", 3],
+          ["wavy", 1]
+        ]
+      }
+    },
+    "tops": [
+      ["#f0eee8", 3],
+      ["#3f9ab8", 2],
+      ["#d9443c", 2],
+      ["#2f6b49", 2],
+      ["#e0b42f", 2],
+      ["#4a4f5a", 2],
+      ["#e87aa0", 1.5],
+      ["#4fa9a0", 2],
+      ["#3f6bb0", 3],
+      ["#c8b78e", 1.5],
+      ["#17151a", 2],
+      ["#c43c36", 1.5],
+      ["#7a8a62", 1],
+      ["#6a7a98", 1.5]
+    ],
+    "bottomColors": ["#2a2e38", "#35527d", "#4b6a96", "#26324a", "#3a3a44", "#c9b99a", "#4a4640"],
+    "shoeColors": ["#eeeeee", "#2c2622", "#6b4a30", "#17151a", "#c43c36", "#3a4a63"],
+    "face": {
+      "options": {
+        "fw": [4.1, 5.1, 4.6],
+        "jaw": [0, 1, 0.5],
+        "cheek": [0, 1, 0.55],
+        "chinW": [0, 0.9, 0.45],
+        "eyeGap": [2, 2.9, 2.4],
+        "eyeSize": [1.1, 1.7, 1.4],
+        "eyeTilt": [-0.25, 0.3, 0.05],
+        "eyeY": [-0.5, 0.6, -0.1],
+        "browThick": [0.3, 0.85, 0.5],
+        "browTilt": [-0.25, 0.3, 0.05],
+        "browArch": [0, 0.35, 0.12],
+        "browY": [-0.3, 0.4, 0],
+        "noseLen": [0.5, 1.4, 0.85],
+        "noseW": [0.6, 1.1, 0.85],
+        "noseY": [-0.4, 0.4, 0],
+        "mouthW": [1.8, 3.4, 2.5],
+        "mouthY": [-0.4, 0.4, 0],
+        "lip": [0.1, 0.8, 0.3],
+        "smile": [-0.4, 1, 0.25],
+        "earSize": [0.8, 1.3, 1],
+        "earOut": [0, 1, 0.4]
+      },
+      "defaults": {
+        "eyeShape": "almond",
+        "eyeCol": "#3a2a1c",
+        "age": 0.2,
+        "stubbleD": 0.5
+      }
+    }
+  },
+  "raster": {
+    "scale": {
+      "head": 1.45,
+      "leg": 0.58,
+      "torso": 0.64
+    },
+    "poses": {
+      "idle": {
+        "l": [0, 0],
+        "r": [0, 0],
+        "al": 3,
+        "ar": -3
+      },
+      "walking": [
+        {
+          "l": [26, 3],
+          "r": [-20, 16],
+          "al": -24,
+          "ar": 26
+        },
+        {
+          "l": [-3, 0],
+          "r": [14, 52],
+          "al": -6,
+          "ar": 6
+        },
+        {
+          "l": [-20, 16],
+          "r": [26, 3],
+          "al": 26,
+          "ar": -24
+        },
+        {
+          "l": [14, 52],
+          "r": [-3, 0],
+          "al": 6,
+          "ar": -6
+        }
+      ],
+      "chair": {
+        "l": [86, 86],
+        "r": [86, 86],
+        "al": 20,
+        "ar": 20
+      },
+      "seated": {
+        "l": [100, 50],
+        "r": [113, 57],
+        "al": 12,
+        "ar": 12
+      }
+    },
+    "stride": {
+      "running": 1.75,
+      "bouncing": 0.85,
+      "slow": 0.7
+    }
+  }
+}

@@ -16,7 +16,7 @@
 //   gpu           WebGL buffers and textures as allocated (hooks on bufferData / texStorage / texImage / renderbufferStorage), with mip chains
 //   geometry      the JavaScript copy of the geometry in the scene (BufferAttribute arrays, instance arrays)
 //   audio         decoded AudioBuffers still alive (length x channels x 4)
-//   process       physical footprint of the renderer and GPU processes (macOS footprint): the closest thing here to what iOS counts against a tab
+//   process       largest renderer and GPU process: macOS physical footprint or Windows private bytes, not a per-tab total
 //   lost    with --lose: WEBGL_lose_context after the load, restored 2 s later (a phone can do this in the background): tiles must come back, no errors; screenshots before and after in --shots <dir>
 // --snap: a heap snapshot at the end of that phase (streamed and parsed in memory, nothing written to disk), retained sizes by category (src objects the page points
 // at: tile JSON, tile grids, geometry arrays, baked data, ...), by constructor, and the biggest dominator subtrees that belong to no category, with their paths.
@@ -27,13 +27,13 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { snapshotParser, analyse } from './heapsnap.mjs';
+import { CHROME, GPU_ARGS } from '../build/browser.mjs';
+import { startServer } from '../build/serve.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '../..');
 const puppeteer = createRequire(path.join(REPO, 'tools/build/package.json'))('puppeteer-core');
-const { startServer } = await import(path.join(REPO, 'tools/build/serve.mjs'));
 const arg = (k, d) => { const A = process.argv, i = A.findIndex(x => x === '--' + k || x.startsWith('--' + k + '=')); if (i < 0) return d; if (A[i].includes('=')) return A[i].split('=').slice(1).join('='); return A[i + 1] && !A[i + 1].startsWith('--') ? A[i + 1] : true; };
 const ROOT = path.resolve(arg('root', path.join(REPO, 'dist'))), PHONE = !!arg('phone', false), STARTS = +arg('starts', 6), SNAP = String(arg('snap', 'drive')), Q = arg('q', ''), JSON_OUT = arg('json', '');
-const CHROME = process.env.PD_CHROME; if (!CHROME) { console.error('PD_CHROME is not set: run through tools/release/withbrowser.sh'); process.exit(2); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MB = b => +(b / 1048576).toFixed(1);
 
@@ -137,8 +137,8 @@ function probe() {
 
 // ---------- browser side ----------
 const { server, port } = await startServer(ROOT, ROOT);
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'shell', protocolTimeout: 900000,
-  args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: process.platform === 'win32' ? true : 'shell', protocolTimeout: 900000,
+  args: [...GPU_ARGS, '--enable-precise-memory-info', '--autoplay-policy=no-user-gesture-required'] });
 browser.on('disconnected', () => console.log('  [browser disconnected]', new Date().toISOString(), 'exit', browser.process()?.exitCode, browser.process()?.signalCode));
 const bye = async c => { clearInterval(poll); await browser.close().catch(() => {}); server.close(); process.exit(c); };
 process.on('uncaughtException', e => { console.error(e); bye(1); });
@@ -153,15 +153,25 @@ await page.evaluateOnNewDocument(install);
 const cdp = await page.createCDPSession();
 await cdp.send('HeapProfiler.enable');
 
-async function procs() {   // physical footprint (MB) of the renderer of this page and of the GPU process, macOS `footprint`
+async function procs() {   // Largest renderer and GPU process, not necessarily this page alone.
+  if (process.platform !== 'darwin' && process.platform !== 'win32') return null;
   const c = await browser.target().createCDPSession(); const { processInfo } = await c.send('SystemInfo.getProcessInfo'); await c.detach();
   const out = {};
   for (const p of processInfo) {
     if (p.type !== 'renderer' && p.type !== 'GPU') continue;
-    let fp = 0; try { const t = execFileSync('footprint', ['-p', String(p.id), '--noCategories', '-f', 'bytes'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); const m = t.match(/Footprint:\s*([\d.]+)\s*B/); fp = m ? +m[1] : 0; } catch (e) { /* not allowed */ }
-    out[p.type] = Math.max(out[p.type] || 0, fp);
+    let fp = 0;
+    try {
+      if (process.platform === 'win32') {
+        const command = `(Get-Process -Id ${Number(p.id)} -ErrorAction Stop).PrivateMemorySize64`;
+        fp = Number(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()) || 0;
+      } else {
+        const t = execFileSync('footprint', ['-p', String(p.id), '--noCategories', '-f', 'bytes'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+        const m = t.match(/Footprint:\s*([\d.]+)\s*B/); fp = m ? +m[1] : 0;
+      }
+    } catch (e) { /* not allowed or process exited */ }
+    if (fp > 0) out[p.type] = Math.max(out[p.type] || 0, fp);
   }
-  return out;
+  return Object.keys(out).length ? out : null;
 }
 // the high water mark since the last measure: V8 heap + ArrayBuffers, garbage included, read every second (a tab is killed at its peak, not at its settled size)
 let peak = 0, poll = null;
@@ -173,7 +183,8 @@ async function measure(label) {
   const hu = await cdp.send('Runtime.getHeapUsage');
   const t = await page.evaluate(tally), pr = await procs();
   const r = { label, peak: pk, heapPreGC: pre, heap: hu.usedSize, heapTotal: hu.totalSize, arrayBuffers: hu.backingStorageSize || 0, embedder: hu.embedderHeapUsedSize || 0, process: pr, ...t };
-  const row = `${label.padEnd(12)} peak ${MB(pk)} | heap pre-GC ${MB(pre)} | heap ${MB(hu.usedSize)} + ArrayBuffers ${MB(r.arrayBuffers)} MB | canvas2d ${MB(t.canvas.canvas2d)} (${t.canvas.n2d}) | geometry JS ${MB(t.geometry.total)} | GPU ${MB(t.gpu.total)} (buf ${MB(t.gpu.buffers)}, tex ${MB(t.gpu.textures)}, rb ${MB(t.gpu.renderbuffers)}, fb ${MB(t.gpu.drawingBuffer)}) | audio ${MB(t.audio.bytes)} | renderer ${MB(pr.renderer || 0)} GPU proc ${MB(pr.GPU || 0)} MB | tiles ${t.world.full}/${t.world.low}/${t.world.far} data ${t.world.withData} lru ${t.world.cache}`;
+  const footprint = pr ? `${process.platform === 'win32' ? 'private bytes' : 'footprint'}: renderer ${MB(pr.renderer || 0)} GPU proc ${MB(pr.GPU || 0)} MB` : 'process memory unavailable';
+  const row = `${label.padEnd(12)} peak ${MB(pk)} | heap pre-GC ${MB(pre)} | heap ${MB(hu.usedSize)} + ArrayBuffers ${MB(r.arrayBuffers)} MB | canvas2d ${MB(t.canvas.canvas2d)} (${t.canvas.n2d}) | geometry JS ${MB(t.geometry.total)} | GPU ${MB(t.gpu.total)} (buf ${MB(t.gpu.buffers)}, tex ${MB(t.gpu.textures)}, rb ${MB(t.gpu.renderbuffers)}, fb ${MB(t.gpu.drawingBuffer)}) | audio ${MB(t.audio.bytes)} | ${footprint} | tiles ${t.world.full}/${t.world.low}/${t.world.far} data ${t.world.withData} lru ${t.world.cache}`;
   console.log(row);
   console.log(`             geometry by owner (MB): ${t.geometry.byOwner.join(', ')}\n             big canvases:\n               ${t.canvas.big.join('\n               ')}\n             big textures (MB): ${t.gpu.bigTextures.join(', ')}`);
   return r;
@@ -255,20 +266,31 @@ async function drive(v) {
 
 // one start as a player makes it: menu (from the play state: the sea's Menu event), then Drive, the list, a start point
 async function start(spotIndex) {
-  const tryClick = async (sel, done, what) => {   // the shell ignores clicks while a transition covers it
+  const tryClick = async (sel, done, what, { requireClick = false } = {}) => {   // the shell ignores clicks while a transition covers it
+    let clicked = false;
     for (let i = 0; i < 80; i++) {
-      if (await page.evaluate(done)) return true;
-      await page.evaluate(s => { const b = document.querySelector(s); if (b && b.offsetParent !== null) b.click(); }, sel);
+      if ((!requireClick || clicked) && await page.evaluate(done)) return true;
+      clicked = await page.evaluate(s => {
+        const b = document.querySelector(s);
+        if (!b || b.offsetParent === null || b.disabled) return false;
+        b.click(); return true;
+      }, sel) || clicked;
       await sleep(500);
     }
     errors.push('stuck: ' + what); return false;
   };
   await page.evaluate(() => { dispatchEvent(new Event('pd-quit-to-title', { cancelable: true })); });
   await sleep(2000);
-  await tryClick('[data-do=drive]', () => document.querySelector('.pd-screen.on')?.dataset.name === 'start' || !!document.querySelector('.pd-startlist')?.offsetParent, 'the menu never reached the picker');
-  await tryClick('[data-do=viewList]', () => !!document.querySelector('[data-pt]')?.offsetParent, 'the list never showed');
+  if (!await tryClick('[data-do=drive]', () => ['welcome', 'start'].includes(document.querySelector('.pd-screen.on')?.dataset.name) || !!document.querySelector('.pd-startlist')?.offsetParent, 'the menu never reached the welcome screen or picker')) return null;
+  if (await page.evaluate(() => document.querySelector('.pd-screen.on')?.dataset.name === 'welcome')) {
+    // Both historical builds show Online by default on every visit. Choosing
+    // Offline avoids requiring a player name and keeps this benchmark local.
+    if (!await tryClick('.pd-screen.on [data-wnet=off]', () => document.querySelector('.pd-screen.on [data-wnet=off]')?.getAttribute('aria-pressed') === 'true', 'the welcome screen never selected offline', { requireClick: true })) return null;
+    if (!await tryClick('.pd-screen.on [data-do=welGo]', () => document.querySelector('.pd-screen.on')?.dataset.name === 'start' || !!document.querySelector('.pd-startlist')?.offsetParent, 'the welcome screen never reached the picker')) return null;
+  }
+  if (!await tryClick('[data-do=viewList]', () => !!document.querySelector('[data-pt]')?.offsetParent, 'the list never showed')) return null;
   const name = await page.evaluate(i => document.querySelector(`[data-pt="s:${i}"]`)?.textContent, spotIndex);
-  await tryClick(`[data-pt="s:${spotIndex}"]`, () => !document.querySelector('.pd-screen.on'), 'the start never happened');
+  if (!await tryClick(`[data-pt="s:${spotIndex}"]`, () => !document.querySelector('.pd-screen.on'), 'the start never happened')) return null;
   await page.waitForFunction(() => window.game.world.visiblePending() === 0, { timeout: 60000, polling: 250 }).catch(() => errors.push('view never built after a start'));
   await sleep(5000);
   return name;
@@ -319,6 +341,7 @@ R.starts = [];
 for (let n = 0; n < STARTS; n++) {
   const k = n === STARTS - 1 ? 0 : order[n % order.length];
   const nm = await start(k);
+  if (nm == null) break;
   await gc();
   const hu = await cdp.send('Runtime.getHeapUsage'), t = await page.evaluate(tally);
   const row = { n: n + 1, spot: nm, heap: hu.usedSize, arrayBuffers: hu.backingStorageSize || 0, canvas2d: t.canvas.canvas2d, gpu: t.gpu.total, geometry: t.geometry.total, tiles: `${t.world.full}/${t.world.low}/${t.world.far}`, audio: t.audio.bytes, dom: t.dom };
@@ -330,4 +353,4 @@ if (SNAP === 'starts') R.snapStarts = await snapshot('starts');
 R.errors = errors;
 console.log('errors:', errors.length ? errors.length + ' x\n  ' + [...new Set(errors)].join('\n  ') : 'none');
 if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify(R, null, 1));
-await bye(0);
+await bye(errors.length ? 1 : 0);

@@ -1,0 +1,170 @@
+{
+  "lmc-batchA": {
+    "siteCount": 4,
+    "hash": "ec710a32dca66e362217517a2803b31bec8188901ddb3f539f1ffb04a0acc1fc"
+  },
+  "lmc-batchB": {
+    "siteCount": 4,
+    "hash": "c04488ba75a44f025b6cde7348f9e790f1a5391cd1db21f1b60a73c36f51a530"
+  },
+  "lmc-batchC": {
+    "siteCount": 4,
+    "hash": "b0c94ca989126da5913de672dbddbcd5826f29a2e23058a160170766bace34f6"
+  },
+  "lmc-batchD": {
+    "siteCount": 4,
+    "hash": "207d9ceba3914e4cc4531421c74c51febf368ffa9f9c4f296e76c64179de98d4"
+  },
+  "lmc-batchE": {
+    "siteCount": 4,
+    "hash": "50c9e7b7021698bb3c38bd46d9de61d1efc66b68b74a0a05b84761197b7c47a0"
+  },
+  "lmc-batchF": {
+    "siteCount": 4,
+    "hash": "3fae8f3e0ad34e251bf4b14523669846105a54264dfd22ccce1ba4ccf134325a"
+  },
+  "lmc-batchG": {
+    "siteCount": 2,
+    "hash": "8b0c2289a0bd02d977b7228e92966c4ec6662897f1f71b1ebfec940ceb042496"
+  },
+  "lmc-batchH": {
+    "siteCount": 4,
+    "hash": "c181fe509cf01e53f5db264f760065f42a1553c2e2184a2cd94345accfea1764"
+  },
+  "lmc-batchK": {
+    "siteCount": 4,
+    "hash": "5293f3dd25c9d8d0fe027107ed18e87dcda171f743c15d49e3683932cbb6f462"
+  },
+  "lmc-batchL": {
+    "siteCount": 3,
+    "hash": "5afb2f3439c7356f7ecbd43334618fb4ac867fe1bc2e31666a5deaead541f501"
+  },
+  "lmc-batchM": {
+    "siteCount": 4,
+    "hash": "a59b4753e47e2118feb6424d68da2314449780300b6a48bdf08e3499404aa8b1"
+  },
+  "lmc-batchN": {
+    "siteCount": 3,
+    "hash": "ee8ea8e8e028e5b4da719cfa90d01391539e4f67f96560bca3450a848ae14c41"
+  },
+  "lmc-batchO": {
+    "siteCount": 3,
+    "hash": "b13696d8906c276fd6ac98b534adc217fe50c259df8e574f451474192d4f8b37"
+  },
+  "lmc-batchP": {
+    "siteCount": 1,
+    "hash": "7370595e266ffe16b210322be9f6928e6710f37504dbd5fd8a0978ea4e78fee6"
+  },
+  "lmc-batchQ": {
+    "siteCount": 5,
+    "hash": "59c7eb1be3a7fbc1185544b525ac0df9eae7049acb371a1b5d30d89b41bf8805"
+  },
+  "lmc-batchR": {
+    "siteCount": 6,
+    "hash": "75161a7e4cdbaeae774706da0f56b9678b7f2322ff3c12781ca99e294e85cac9"
+  },
+  "lmc-batchT": {
+    "siteCount": 8,
+    "hash": "952d00b61e1cda4306ba91ef2ebf5cd53b809bd4f96b1f057da3e2d22cd6a897"
+  },
+  "lmc-carmine": {
+    "siteCount": 1,
+    "hash": "393543b00d251b36853f405faafa1550c0d124a6a65dfc0137db00fcd917f2dd"
+  },
+  "lmc-gesu": {
+    "siteCount": 1,
+    "hash": "d2e0dff5375917602f90c047eef179e22d55a3d45b6f565a9cbdd4fad78a2b6f"
+  },
+  "lmc-magione": {
+    "siteCount": 1,
+    "hash": "0902ba69dbda028de987436d1e5aa8172ebcca22139feee44a80061c38038b2f"
+  },
+  "lmc-martorana": {
+    "siteCount": 1,
+    "hash": "f2009b8b20b66b6a2a4a0ff30624e0e5e4ba948aeb426ce67244932bc3a3f10c"
+  },
+  "lmc-pieta": {
+    "siteCount": 1,
+    "hash": "0e21147a848f41f3f070d21f58a9e10d74b5c50d314facbceb78f208109e0222"
+  },
+  "lmc-port": {
+    "siteCount": 1,
+    "hash": "b19206aa8e56b83f0e14cd3854f25c6fc55f0402758556bf334b235542787147"
+  },
+  "lmc-poste": {
+    "siteCount": 1,
+    "hash": "49d2868542f0d52b7deb3f664f4400d075ef4f5619d6889e4710d3e0c0e1479d"
+  },
+  "lmc-r2-c1": {
+    "siteCount": 6,
+    "hash": "a625d706ae9baa75d324940d66e6b1721ab8346c85ab32145fa1ae7d41bffc0b"
+  },
+  "lmc-r2-g2": {
+    "siteCount": 8,
+    "hash": "e99c5defd1d13cc16b270fd6be5c6e2fb75caa9979ee1beaaf77580c24770857"
+  },
+  "lmc-r2-p1": {
+    "siteCount": 5,
+    "hash": "ee9d427d8b7dbb20560c89faed9cd158c7ba7c99f10411f1a6c4b5af872c7d16"
+  },
+  "lmc-r2-p2": {
+    "siteCount": 5,
+    "hash": "0f39e959dc5e95ef1cec4a27eaa0dcbf25a14b7120f2c9738e96eddca4150e8e"
+  },
+  "lmc-r2-v1": {
+    "siteCount": 6,
+    "hash": "299f3540b453079a77979c4519746514a44acde64de2532c82e39338bef8e65c"
+  },
+  "lmc-r2-v2": {
+    "siteCount": 7,
+    "hash": "74fca61d3654f094fb558ea4ac8b035fe937288476b756a7da88905a274cfe65"
+  },
+  "lmc-r2-x1": {
+    "siteCount": 5,
+    "hash": "8688d3e056588b107547aa73cf40ce44078779178e720b8ab9888e2f730c55c2"
+  },
+  "lmc-r2-x2": {
+    "siteCount": 10,
+    "hash": "60f0519ad35c4bebfdc46929f84c72a71d2833c1244400cab28934f3d9de3b1d"
+  },
+  "lmc-r2-c2": {
+    "siteCount": 6,
+    "hash": "6e9915d4a9238732aa5e4645e0c68a4f5d993ff07ee90f0f38a38e47e7d64f7c"
+  },
+  "lmc-salvatore": {
+    "siteCount": 1,
+    "hash": "77aacd9505178d6306914056ba4f238b55248ec5dfe034368312ec8bd004d74a"
+  },
+  "lmc-sandomenico": {
+    "siteCount": 1,
+    "hash": "a50607dacc47ace6e539770f1b88683dd785c73772caf558685e8951cffddcba"
+  },
+  "lmc-sanfrancesco": {
+    "siteCount": 1,
+    "hash": "3395073331ba2f57eef0bc067349a157e9acec5db69d8b2f06c419b4eda8d91a"
+  },
+  "lmc-santacita": {
+    "siteCount": 1,
+    "hash": "3b29db0041fb02c6bc78211ba512c81a8e210ea1bb8dc435526624715877b67b"
+  },
+  "lmc-santagostino": {
+    "siteCount": 1,
+    "hash": "6aee167da3045f6d19381838c99e220a4c493446a50cbd50af7695bf138f7f88"
+  },
+  "lmc-santateresa": {
+    "siteCount": 1,
+    "hash": "d09d3b537d68476de60c8984379acb0a661c1a0eebf680acd65cb5c0a23df8e9"
+  },
+  "lmc-santignazio": {
+    "siteCount": 1,
+    "hash": "b3181385dca3c92efb18cd7191af3f5b7f0788538b1ce1347f60e1ce92886699"
+  },
+  "lmc-teatini": {
+    "siteCount": 1,
+    "hash": "09aa54a2987ed8c8efe77276219bc11c90946c3bdcdaa44098522673261348fb"
+  },
+  "lmc-towns": {
+    "siteCount": 6,
+    "hash": "779ff89f0450ddb587410fcb32ffa74780abaf00915026f7d611b94841b083d1"
+  }
+}

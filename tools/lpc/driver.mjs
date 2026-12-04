@@ -1,7 +1,7 @@
-// Builds what the driver creator ("Il tuo autista", src/driver-compose.js) needs in the browser: assets/peds/lpc/driver/driver.json (the options, which LPC layers each one stacks, the colour
-// ramps) and a copy of exactly those layer sheets, idle and sit only (the layers are the generator's art, see CREDITS.md and LICENSE.md of assets/peds/lpc). The layers are fetched by the
+// Builds what the driver creator ("Il tuo autista", src/vehicles/driver-compose.js) needs in the browser: assets/peds/lpc/driver/driver.json (the options, which LPC layers each one stacks, the colour
+// ramps) and a copy of exactly those layer sheets, idle, walk and sit (the layers are the generator's art, see CREDITS.md and LICENSE.md of assets/peds/lpc). The layers are fetched by the
 // game one by one, when the Garage's driver screen needs them. node tools/lpc/driver.mjs   (downloads missing layers from the pinned generator commit, as build.mjs does)
-import fs from 'fs'; import path from 'path';
+import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 import { ROOT, getDef, layerFile, ramp, creditsOf } from './lib.mjs';
 const OUT = process.argv[2] || path.join(ROOT, 'assets/peds/lpc/driver'), LAYERS = path.join(ROOT, 'tools/lpc/layers');
 const BODIES = ['male', 'female'], BASE = { body: 'light', hair: 'orange', cloth: 'white', eye: 'blue' };
@@ -37,8 +37,9 @@ const layerIds = new Set(); const addIds = o => o.forEach(x => (x.layers || []).
 [HAIR, BEARD, TOP, BOTTOM, SHOES].forEach(addIds); layerIds.add('body/body'); for (const a of Object.values(HEADS)) Object.values(a).forEach(id => layerIds.add(id));
 const matsOf = def => { const r = def.recolors; if (!r) return []; if (r.material) return [r.material]; return [...new Set(Object.values(r).filter(v => v && v.material).map(v => v.material))]; };
 const layers = {}, bodiesOf = {}, files = new Set(), used = [], copy = async (rel, anim) => {
-  let f = await layerFile(rel, anim); let name = anim;
+  let f = await layerFile(rel, anim);
   if (!f && anim === 'idle') f = await layerFile(rel, 'walk');
+  if (!f && anim === 'walk') f = await layerFile(rel, 'idle');
   if (!f) return false;
   const dst = path.join(OUT, rel, anim + '.png'); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(f, dst); files.add(rel + anim); return true;
 };
@@ -49,7 +50,7 @@ for (const id of [...layerIds].sort()) {
     const rel = {}; for (const bt of BODIES) if (ly[bt]) rel[bt] = ly[bt];
     if (!Object.keys(rel).length) continue;
     parts.push({ z: ly.zPos ?? 100, rel, mats: matsOf(def) });
-    for (const r of new Set(Object.values(rel))) for (const a of ['idle', 'sit']) await copy(r, a);
+    for (const r of new Set(Object.values(rel))) for (const a of ['idle', 'walk', 'sit']) await copy(r, a);
   }
   if (def.variants && def.variants.length) throw new Error('layer with colour files, not for the creator: ' + id);
   layers[id] = parts; bodiesOf[id] = BODIES.filter(bt => parts.some(p => p.rel[bt]));
@@ -59,7 +60,7 @@ for (const id of [...layerIds].sort()) {
 const avail = o => ({ ...o, bodies: o.layers.length ? BODIES.filter(bt => o.layers.every(id => bodiesOf[id].includes(bt))) : BODIES });
 const palettes = {}; for (const m of ['body', 'hair', 'cloth', 'eye']) { palettes[m] = {}; }
 const allNames = m => { const fs2 = require_names(m); return fs2; };
-function require_names(m) { return JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), 'defs/palette_definitions', m, `${m}_ulpc.json`), 'utf8')); }
+function require_names(m) { return JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'defs/palette_definitions', m, `${m}_ulpc.json`), 'utf8')); }
 for (const m of ['body', 'hair', 'cloth', 'eye']) for (const n of Object.keys(require_names(m))) { try { palettes[m][n] = ramp(m, n).map(hexOf); } catch (e) { /* not a ramp of this material */ } }
 palettes.cloth.rosanero = ramp('cloth', 'rosanero').map(hexOf);   // Palermo FC's pink and black, a ramp of our own (tools/lpc/lib.mjs)
 for (const m of Object.keys(palettes)) if (BASE[m] && !palettes[m][BASE[m]]) throw new Error('no base ramp ' + m);

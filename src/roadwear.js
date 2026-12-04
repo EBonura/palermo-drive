@@ -25,12 +25,11 @@ import * as THREE from 'three';
 import { pairs, rng, rasterMaskIter } from './core.js';
 import { zoneAt } from './districts.js';
 import { isFastRoad } from './expressway.js';
-const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes a heap number per call; this runs thousands of times per frame
+import { clamp, hyp2 } from './math.js';
 
 const MINHIT = 0.11;   // holes smaller than this are only drawn: a wheel does not feel a hole under a hand's width
 const TAU = Math.PI * 2, CELL = 100, TS = 500, LIFT = 0.04, UVM = 2.2, MARK_LIFT = 0.041;
 const SUNH = [-0.924, 0.381];   // horizontal direction towards the sun (WSW), as set in main.js
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const hash = (a, b, c = 0) => {
   let h = Math.imul(Math.round(a * 100) ^ 0x9e3779b1, 0x85ebca6b) ^ Math.imul(Math.round(b * 100) + c, 0xc2b2ae35);
   h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); h ^= h >>> 15;
@@ -70,6 +69,9 @@ class Mb {
     return this.nv++;
   }
   t(a, b, c) { this.i.push(a, b, c); }
+  fan(ring, centre) {
+    for (let i = 0; i < ring.length; i++) this.t(ring[i], centre, ring[(i + 1) % ring.length]);
+  }
   get tris() { return this.i.length / 3; }
   mesh(mat) {
     if (!this.i.length) return null;
@@ -483,8 +485,8 @@ export function createRoadWear(env) {
     if (!full) {   // a speck: the lip fades into a dark middle
       const ring = []; for (let i = 0; i < n; i++) ring.push(pt(X[i], Z[i], 0, 1, 0, COL.crumbIn, 0.92 + 0.16 * R()));
       const cc = pt(h.x, h.z, 0, 1, 0, COL.floor, 1);
-      for (let i = 0; i < n; i++) B.t(ring[i], cc, ring[(i + 1) % n]);
-      if (h.water) { const wat = []; for (let i = 0; i < n; i++) wat.push(W.v(h.x + (X[i] - h.x) * 0.9, gy(X[i], Z[i]) + 0.004, h.z + (Z[i] - h.z) * 0.9, 0, 1, 0, COL.water, 1)); const wc = W.v(h.x, gy(h.x, h.z) + 0.004, h.z, 0, 1, 0, COL.water, 1); for (let i = 0; i < n; i++) W.t(wat[i], wc, wat[(i + 1) % n]); }
+      B.fan(ring, cc);
+      if (h.water) { const wat = []; for (let i = 0; i < n; i++) wat.push(W.v(h.x + (X[i] - h.x) * 0.9, gy(X[i], Z[i]) + 0.004, h.z + (Z[i] - h.z) * 0.9, 0, 1, 0, COL.water, 1)); const wc = W.v(h.x, gy(h.x, h.z) + 0.004, h.z, 0, 1, 0, COL.water, 1); W.fan(wat, wc); }
       return;
     }
     const C0 = [], C1 = [], R1 = [], R2 = [], F2 = [], wat = [], mx = h.x + (R() - 0.5) * h.r * 0.3, mz = h.z + (R() - 0.5) * h.r * 0.3;   // the floor's middle sits a little off the outline's middle
@@ -508,19 +510,32 @@ export function createRoadWear(env) {
     }
     if (h.water) {
       const wc = W.v(mx, gy(mx, mz) + 0.004, mz, 0, 1, 0, COL.water, 1);
-      for (let i = 0; i < n; i++) W.t(wat[i], wc, wat[(i + 1) % n]);
+      W.fan(wat, wc);
     }
   }
 
-  function ribbonMesh(B, pts, grow, c0, c1, y, R, taper) {   // [x, z, half width left, half width right] points: quads along the polyline, colour c0 to c1 along it, grow widens both edges
-    const n = pts.length / 4, ids = [];
+  function stripPairs(B, pts, step, emit) {
+    const n = pts.length / step, first = B.nv;
     for (let i = 0; i < n; i++) {
-      const j0 = Math.max(0, i - 1), j1 = Math.min(n - 1, i + 1);
-      let dx = pts[j1 * 4] - pts[j0 * 4], dz = pts[j1 * 4 + 1] - pts[j0 * 4 + 1]; const l = hyp2(dx, dz) || 1; dx /= l; dz /= l;
-      const e = i === 0 || i === n - 1 ? taper : 1, hl = pts[i * 4 + 2] * e + grow, hr = pts[i * 4 + 3] * e + grow, x = pts[i * 4], z = pts[i * 4 + 1], c = n > 1 ? mix(c0, c1, i / (n - 1)) : c0;
-      ids.push(B.v(x - dz * hl, gy(x - dz * hl, z + dx * hl) + y, z + dx * hl, 0, 1, 0, c, 0.95 + 0.1 * R()), B.v(x + dz * hr, gy(x + dz * hr, z - dx * hr) + y, z - dx * hr, 0, 1, 0, c, 0.95 + 0.1 * R()));
+      const lo = Math.max(0, i - 1) * step, hi = Math.min(n - 1, i + 1) * step;
+      const dx = pts[hi] - pts[lo], dz = pts[hi + 1] - pts[lo + 1], length = hyp2(dx, dz) || 1;
+      emit(i, n, pts[i * step], pts[i * step + 1], dx / length, dz / length);
     }
-    for (let i = 0; i < n - 1; i++) { const a = ids[i * 2], b = ids[i * 2 + 1], c = ids[i * 2 + 2], d = ids[i * 2 + 3]; B.t(a, c, b); B.t(b, c, d); }
+    // Each emitter appends one consecutive left/right pair per sample.
+    for (let i = 0; i < n - 1; i++) {
+      const a = first + i * 2;
+      B.t(a, a + 2, a + 1); B.t(a + 1, a + 2, a + 3);
+    }
+  }
+  function ribbonMesh(B, pts, grow, c0, c1, y, R, taper) {   // [x, z, half width left, half width right] points
+    stripPairs(B, pts, 4, (i, n, x, z, dx, dz) => {
+      const e = i === 0 || i === n - 1 ? taper : 1;
+      const hl = pts[i * 4 + 2] * e + grow, hr = pts[i * 4 + 3] * e + grow;
+      const c = n > 1 ? mix(c0, c1, i / (n - 1)) : c0;
+      const lx = x - dz * hl, lz = z + dx * hl, rx = x + dz * hr, rz = z - dx * hr;
+      B.v(lx, gy(lx, lz) + y, lz, 0, 1, 0, c, 0.95 + 0.1 * R());
+      B.v(rx, gy(rx, rz) + y, rz, 0, 1, 0, c, 0.95 + 0.1 * R());
+    });
   }
   function blobMesh(B, p, grow, c, y, R) {   // a ragged patch: a fan round its middle
     const { rot, ax, az, k } = p.blob, m = k.length, cr = Math.cos(rot), sr = Math.sin(rot), ids = [];
@@ -529,19 +544,17 @@ export function createRoadWear(env) {
       ids.push(B.v(x, gy(x, z) + y, z, 0, 1, 0, c, 0.95 + 0.1 * R()));
     }
     const cc = B.v(p.x, gy(p.x, p.z) + y, p.z, 0, 1, 0, c, 1);
-    for (let i = 0; i < m; i++) B.t(ids[i], cc, ids[(i + 1) % m]);
+    B.fan(ids, cc);
   }
 
   function strip(B, pts, step, width, col, alphaFn) {   // ribbon along x, z[, w] triples; used for cracks, marks, polish
-    const n = pts.length / step, ids = [];
-    for (let i = 0; i < n; i++) {
-      const j0 = Math.max(0, i - 1), j1 = Math.min(n - 1, i + 1);
-      let dx = pts[j1 * step] - pts[j0 * step], dz = pts[j1 * step + 1] - pts[j0 * step + 1]; const l = hyp2(dx, dz) || 1; dx /= l; dz /= l;
-      const w = typeof width === 'function' ? width(i, pts) : width, x = pts[i * step], z = pts[i * step + 1], a = alphaFn ? alphaFn(i, pts) : 1;
-      const yl = groundY(x - dz * w, z + dx * w) + (alphaFn ? MARK_LIFT : LIFT + 0.004), yr = groundY(x + dz * w, z - dx * w) + (alphaFn ? MARK_LIFT : LIFT + 0.004);
-      ids.push(B.v(x - dz * w, yl, z + dx * w, 0, 1, 0, col, 1, a), B.v(x + dz * w, yr, z - dx * w, 0, 1, 0, col, 1, a));
-    }
-    for (let i = 0; i < n - 1; i++) { const a = ids[i * 2], b = ids[i * 2 + 1], c = ids[i * 2 + 2], d = ids[i * 2 + 3]; B.t(a, c, b); B.t(b, c, d); }
+    const lift = alphaFn ? MARK_LIFT : LIFT + 0.004;
+    stripPairs(B, pts, step, (i, _n, x, z, dx, dz) => {
+      const w = typeof width === 'function' ? width(i, pts) : width, a = alphaFn ? alphaFn(i, pts) : 1;
+      const lx = x - dz * w, lz = z + dx * w, rx = x + dz * w, rz = z - dx * w;
+      const yl = groundY(lx, lz) + lift, yr = groundY(rx, rz) + lift;
+      B.v(lx, yl, lz, 0, 1, 0, col, 1, a); B.v(rx, yr, rz, 0, 1, 0, col, 1, a);
+    });
   }
 
   function quad(B, cx, cz, rot, hl, hw, c0, c1, jit, R, k = 1, y = 0) {   // rectangle with jittered corners, colour fades c0 -> c1 along its length
@@ -590,7 +603,7 @@ export function createRoadWear(env) {
         ids.push(B.v(x, gy(x, z) - 0.008, z, 0, 1, 0, col, 0.95 + 0.1 * R()));
       }
       const cc = B.v(b.x, gy(b.x, b.z) - 0.008, b.z, 0, 1, 0, col, 1);
-      for (let i = 0; i < n; i++) B.t(ids[i], cc, ids[(i + 1) % n]);
+      B.fan(ids, cc);
     }
     for (const m of cell.marks) if (m.q < qf) strip(M, m.pts, 3, m.w * 0.5, MARK_COL, (i, p) => p[i * 3 + 2] * 0.32);   // baked skids at a third of full strength
     for (const p of cell.polish) if (p.q < qf) strip(M, p.pts, 2, p.w, MARK_COL, () => p.a * 0.7);

@@ -1,16 +1,18 @@
-// The rave in the woods of Monte Pellegrino (the clearing of src/rave-ground.js, the site in src/event-places.js RAVE): a round slab of a dance floor you drive onto along a gravel track
+// The rave in the woods of Monte Pellegrino (the clearing of src/rave-ground.js, the site in assets/missions/event-places.json RAVE): a round slab of a dance floor you drive onto along a gravel track
 // through the pines, a stage with two speaker stacks and a DJ booth on the far side of it, six coloured searchlight beams and two flashing floor discs that follow the beat, a ring
 // of lamps, a crowd of dancing people that scatters from the lapa, and a thumping house loop made with the Web Audio oscillators (a kick, a clap, an off-beat hat and a bass line:
 // nothing recorded, nothing copyrighted). The slab and the track are there day and night; the rest exists at night (src/event-rave.js adds the delivery of the speakers: once they
 // are in, the stage is "powered": louder, brighter, more people). Built when the lapa is near, thrown away when it is far; the beams are four to six additive meshes and the
 // crowd is the pedestrians' own scripted slots, so a night at the rave costs a few draws and a dozen scripted people. Only the stage is solid.
 // createRave(env) -> { update(dt), setPowered(on), site: { x, z } (the middle of the floor), stage: { x, z }, live(), powered() }
+import { createNoiseBuffer } from './audio-profiles.js';
+import { disposeOwnedMeshTree } from './mission-engine.js';
+import { clamp } from './math.js';
 import * as THREE from 'three';
 import { createRadio } from './radio.js';
 import { CURB } from './streets.js';
 import { FLOOR, FLOOR_R, TRACK } from './rave-ground.js';
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const BPM = 138, BUILD_R = 560, CROWD_R = 300, CROWD_DROP = 380, HEAR_R = 360, FAR = 1e7;
 const COLS = [0xff2fa0, 0x32e0ff, 0x7dff3a, 0xffb02e, 0xb16bff, 0xff4a3a];
 const TAU = Math.PI * 2;
@@ -23,29 +25,38 @@ export function createRave(env) {
   // the frame of the site: a along the track towards the stage, b across it; W(a, b) is the world x, z
   const ux = FLOOR.ux, uz = FLOOR.uz, vx = -uz, vz = ux, W = (a, b) => [site.x + ux * a + vx * b, site.z + uz * a + vz * b];
   // the stage is solid (a box round the platform, the truss poles and the speaker stacks): its four walls are in play while it is drawn and sit out of play (at FAR) the rest of the time
-  const stageWalls = [];
+  const stageWalls = [], stageKeys = new Set();
   { const k = [W(7.6, -4.8), W(12.4, -4.8), W(12.4, 4.8), W(7.6, 4.8)];
-    for (let i = 0; i < 4; i++) { const a = k[i], b = k[(i + 1) % 4], seg = [a[0], a[1], b[0], b[1]]; seg.o = seg.slice(); stageWalls.push(seg); walls2d.addSeg(seg, a[0], a[1], b[0], b[1]); seg[0] = seg[1] = seg[2] = seg[3] = FAR; } }
+    for (let i = 0; i < 4; i++) { const a = k[i], b = k[(i + 1) % 4], seg = [a[0], a[1], b[0], b[1]]; seg.o = seg.slice(); stageWalls.push(seg); walls2d.addSeg(seg, a[0], a[1], b[0], b[1], stageKeys); seg[0] = seg[1] = seg[2] = seg[3] = FAR; } }
   const wakeStage = on => { for (const s of stageWalls) { const a = on ? s.o : [FAR, FAR, FAR, FAR]; s[0] = a[0]; s[1] = a[1]; s[2] = a[2]; s[3] = a[3]; } };
   let floor = null, built = null, crowd = [], crowdKind = '', powered = false, wasLive = false, tick = 0, t = 0, dtF = 0.016;
   const radio = () => { try { return createRadio({ game }); } catch (e) { return null; } };
   const mv = () => Number.isFinite(game?.settings?.musicVolume) ? game.settings.musicVolume : 0.5;
-  const live = () => !!isNight();
+  let disposed = false;
+  const live = () => !disposed && !!isNight();
 
   // ------------------------------------------------------------------ the music: a four-on-the-floor loop, scheduled a little ahead of the audio clock
   let ac = null, master = null, timer = 0, nextT = 0, step = 0, noiseBuf = null;
   function audioStart() {
+    if (disposed) return;
     if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     try {
       ac = new AC(); master = ac.createGain(); master.gain.value = 0;
       const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; master.connect(comp); comp.connect(ac.destination);
-      noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.4, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      noiseBuf = createNoiseBuffer(ac, ac.sampleRate * 0.4);
       nextT = ac.currentTime + 0.1; step = 0;
       timer = setInterval(schedule, 30);
-    } catch (e) { ac = null; }
+    } catch (e) {
+      const context = ac; ac = null; master = null; noiseBuf = null;
+      if (context) { try { context.close()?.catch?.(() => {}); } catch (closeError) { /* ignore */ } }
+    }
   }
-  function audioStop() { if (timer) { clearInterval(timer); timer = 0; } if (ac) { try { ac.close(); } catch (e) { /* ignore */ } ac = null; master = null; } }
+  function audioStop() {
+    if (timer) { clearInterval(timer); timer = 0; }
+    const context = ac; ac = null; master = null; noiseBuf = null;
+    if (context) { try { context.close()?.catch?.(() => {}); } catch (e) { /* ignore */ } }
+  }
   const BASS = [55, 55, 82.4, 55, 65.4, 55, 73.4, 82.4];   // A1 line, one note per eighth
   function schedule() {
     if (!ac) return;
@@ -79,7 +90,12 @@ export function createRave(env) {
 
   // ------------------------------------------------------------------ the scene
   const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
-  const dropGroup = g => { scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); };
+  const dropGroup = g => {
+    if (!g) return;
+    scene.remove(g);
+    g.traverse(o => o.dispose?.());
+    disposeOwnedMeshTree(g);
+  };
   // the slab of the dance floor (its top a hair over the grass layer; the ground is level inside it, src/rave-ground.js) and the gravel track to the road: day and night
   function buildFloor() {
     const g = new THREE.Group(); g.name = 'RaveFloor'; const top = FLOOR.y + LIFT;
@@ -129,10 +145,10 @@ export function createRave(env) {
     wakeStage(true);
     return { g, st, screen, beams, discs, cones, top, lamps };
   }
-  function dispose() {
-    if (!built) return;
-    dropGroup(built.g); wakeStage(false);
-    built = null;
+  function disposeBuilt() {
+    if (!built) { wakeStage(false); return; }
+    const group = built.g; built = null;
+    dropGroup(group); wakeStage(false);
   }
 
   // ------------------------------------------------------------------ the crowd: scripted people (src/pedestrians.js) placed on the floor every frame (attachTo), jumping on the beat
@@ -181,16 +197,17 @@ export function createRave(env) {
   const beatK = () => Math.pow(1 - (beatNow() % 1), 3);
 
   function update(dt) {
+    if (disposed) return;
     t += dt; tick -= dt; dtF = clamp(dt, 0, 0.05);
     const d = Math.hypot(camera.position.x - site.x, camera.position.z - site.z), on = live();
-    if (on !== wasLive) { wasLive = on; if (!on) { powered = false; audioStop(); dropPeople(); dispose(); radio()?.duckFor?.(0); } }
+    if (on !== wasLive) { wasLive = on; if (!on) { powered = false; audioStop(); dropPeople(); disposeBuilt(); radio()?.duckFor?.(0); } }
     // build / drop with the distance: the slab and the track by day and by night, the stage at night
     if (!floor && d < BUILD_R) floor = buildFloor();
     else if (floor && d > BUILD_R + 120) { dropGroup(floor); floor = null; }
     else if (floor && Math.abs(trackSig() - floor.userData.sig) > 0.3) { dropGroup(floor); floor = buildFloor(); }   // the ground under the track changed: the tiles there streamed in (the strip is draped on it when built, and the mountain is far from the coarse far grid)
     if (!on) return;
     if (!built && d < BUILD_R) built = build();
-    else if (built && d > BUILD_R + 120) { dispose(); }
+    else if (built && d > BUILD_R + 120) { disposeBuilt(); }
     // the beat (from the audio clock when it runs, else the wall clock), the beams and the discs
     if (built) {
       const beat = beatNow(), ph = beat % 1, k = Math.pow(1 - ph, 3), lv = powered ? 1 : 0.55;
@@ -208,5 +225,12 @@ export function createRave(env) {
     if (att > 0.01) { audioStart(); if (master && ac) master.gain.setTargetAtTime(level * 0.9, ac.currentTime, 0.25); radio()?.duckFor?.(clamp(level * 1.3, 0, 1)); }
     else if (ac) { master && master.gain.setTargetAtTime(0, ac.currentTime, 0.2); if (d > HEAR_R + 80) { audioStop(); radio()?.duckFor?.(0); } }
   }
-  return { update, setPowered(on) { powered = !!on; tick = 0; }, site, stage: { x: W(10, 0)[0], z: W(10, 0)[1] }, live, powered: () => powered, get built() { return built; }, get crowdSize() { return crowd.length; }, get flying() { return crowd.filter(c => c.fly > 0 || c.daze > 0).length; } };
+  return { update, setPowered(on) { if (!disposed) { powered = !!on; tick = 0; } }, dispose() {
+    if (disposed) return;
+    disposed = true; powered = false; wasLive = false;
+    audioStop(); dropPeople(); disposeBuilt();
+    if (floor) { const group = floor; floor = null; dropGroup(group); }
+    wakeStage(false); walls2d.removeSegments?.(new Set(stageWalls), stageKeys); stageKeys.clear();
+    radio()?.duckFor?.(0);
+  }, site, stage: { x: W(10, 0)[0], z: W(10, 0)[1] }, live, powered: () => !disposed && powered, get built() { return built; }, get crowdSize() { return crowd.length; }, get flying() { return crowd.filter(c => c.fly > 0 || c.daze > 0).length; } };
 }

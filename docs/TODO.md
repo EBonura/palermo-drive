@@ -55,7 +55,7 @@
 
 ## Waiting on the owner
 
-- **Deploy the multiplayer relay** (relay-worker/, a Cloudflare Worker, docs/ONLINE.md) and put its address in src/online/relay-url.js. Until then "Gioca online" connects to nothing and nobody is ever there. The old relay in relay/ is not the game's any more.
+- **Deploy the multiplayer relay** (relay-worker/, a Cloudflare Worker, docs/ONLINE.md) and put its address in assets/online/endpoints.json. Until then "Gioca online" connects to nothing and nobody is ever there. The old relay in relay/ is not the game's any more.
 - **More photo facades**: a Mapillary access token and/or the owner's own frontal photos of key buildings.
 
 ## Next up (owner + friends' ideas)

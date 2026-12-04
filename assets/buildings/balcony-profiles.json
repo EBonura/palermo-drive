@@ -1,0 +1,22 @@
+{
+  "historic": {
+    "offset": 0.05,
+    "thickness": 0.2,
+    "minimumWidth": 0.6,
+    "stoneBrackets": true,
+    "faces": ["front", "soffit", "ends"]
+  },
+  "postwar": {
+    "offset": 0.08,
+    "thickness": 0.17,
+    "minimumWidth": 0.8,
+    "tintStoneRail": true,
+    "faces": ["front", "soffit", "top"]
+  },
+  "standard": {
+    "offset": 0.09,
+    "thickness": 0.16,
+    "cappedWidth": 2.5,
+    "faces": ["top", "soffit", "front", "ends"]
+  }
+}

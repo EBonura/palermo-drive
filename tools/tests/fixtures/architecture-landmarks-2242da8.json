@@ -1,0 +1,227 @@
+{
+  "Chiesa del Santo Spirito (dei Vespri)": {
+    "placement": "17b99ee64b03b09e4816908739c3180d673e010330b00a1c26b844966643b60a",
+    "userData": "490fd4a8f78e55fc2bb28249309e05e2c052abee1bc619135f9992826bd04559",
+    "batchOrder": "9943bf47cd950587105aaf93fad0dc7d8d3deec99cce02c983054dbd06fc32e7",
+    "meshes": {
+      "Chiesa del Santo Spirito (dei Vespri):bissW": "835c0b6957b57c6fe50af1a039e582c3e91d2956144d0cd9ebedfb29ca0e1dd0",
+      "Chiesa del Santo Spirito (dei Vespri):flat": "059c71b86c21a3cee2d2dd9e3d501041f01480a773e4da26ea589aefa4db9b5c",
+      "Chiesa del Santo Spirito (dei Vespri):tile": "3d0d5936f46a6cd359032f50f8adf23c9bd22c77636cb4da514d1a5ac5762c67",
+      "Chiesa del Santo Spirito (dei Vespri):plaster": "52bb1d6057516bf52fccad81c43041e3559cf4f7a13537362bdbf055d8aae569",
+      "Chiesa del Santo Spirito (dei Vespri):bissF": "de9c85149555015e0bb59cfcc78e19c1d8000c2a90c78c52cab1d22ac3e155c4",
+      "Chiesa del Santo Spirito (dei Vespri):bissN": "a789c47f74dfbb2ef8efba3d3c230abec5cbcd78852dcab3f360db8faefdfd69"
+    }
+  },
+  "Chiesa di Santa Maria di Monserrato": {
+    "placement": "2d3897c8cf14298deca3725eadd65a5511595c6622cb1d6c5fd1cb83c7acbb38",
+    "userData": "e4661271b450ff074a7055456959cf11af389b471469b3cbb8e759244bfc1177",
+    "batchOrder": "71301d72ff13d0dfaa6c40033ea2753ac8ecdc2893fb74a897a2f458174a9cc3",
+    "meshes": {
+      "Chiesa di Santa Maria di Monserrato:biMoW": "50a64617db333ac06ca1a5b3cebe551747ee492080a29996690ffb11c49a165a",
+      "Chiesa di Santa Maria di Monserrato:flat": "5c2a430cfca007ef285a41bf91620cf4ed46c45d1120e9db0c119b6920e3d672",
+      "Chiesa di Santa Maria di Monserrato:tile": "d397388350db8332fe6c3c7280d78c517255f1afd5fd8318f7a98a171dcd7333",
+      "Chiesa di Santa Maria di Monserrato:plaster": "230036d4955e851c5f5eaf099a3ade86bbc6f64d351cc04e4badfbea14501efc",
+      "Chiesa di Santa Maria di Monserrato:biMoF": "2302239c7d16721473184c0fee7382f90c5c1f2492bf0d4fa59a6d1f738cf78b",
+      "Chiesa di Santa Maria di Monserrato:dark": "6281e852b7fe03e97fa6c8ddba8358153bacb1fc8e7d54bdd4e7860dcdbceb86"
+    }
+  },
+  "Chiesa di San Carlo Borromeo": {
+    "placement": "c3d33c28ebeb379dd65c688c0da60f71aa11646c8b5f07f2a5c8eeeae5c1e058",
+    "userData": "e1656d5453d139ede586abcaa615b53dfaf7375179cb275c4b48edef31313ab5",
+    "batchOrder": "2c7f599fd06c625ef2e4e9d42bf2f9c9550d61de625b459d8cd5453f6b4ec954",
+    "meshes": {
+      "Chiesa di San Carlo Borromeo:biScW": "c5059b490809213a6b02c3e0bb15f9aa3e1f22cd643b35bca3d0e11862fbf458",
+      "Chiesa di San Carlo Borromeo:flat": "4a8bd0da131cf3ea1518be5900e59eddaed59824db6a74d6e82dd27acf847dc5",
+      "Chiesa di San Carlo Borromeo:tile": "808434833ce3a5a3d58c22b5e08643348477c70e47d6b22af2bfbf0b19bf8d34",
+      "Chiesa di San Carlo Borromeo:plaster": "bc97a42b10f3fb36ca4b95ca7873abd0c08a19b37edfd959188a9d46232f8a93",
+      "Chiesa di San Carlo Borromeo:biScF": "384e017ffb854ab132ed9df841ddc4ad8fbe14d9581e2a79ef0da745e460c211",
+      "Chiesa di San Carlo Borromeo:stone": "b6a8dc9b8e8a3316f346d6fcf3e420fdbbd6205aabbfc10bea7158d26733e223"
+    }
+  },
+  "Chiesa di Santa Lucia al Monte": {
+    "placement": "e46cdf7799d9587e95cb7a1323f2e3941977c8056bbd69007478206e7927c4fa",
+    "userData": "dfb9c0f79f2fcea9b028026f246fdba2141fa981ed44db485d0951e9b3e22b1b",
+    "batchOrder": "5025d5223ddcf35979a6b61f37d950bec8084b037d739d2d2ccaaaad77a3897d",
+    "meshes": {
+      "Chiesa di Santa Lucia al Monte:biSlW": "b7ccc5eaf6dd1e866c30e1da674b0c11525443190cffe35572a108a6e9b8c425",
+      "Chiesa di Santa Lucia al Monte:flat": "3f413407e71ff8cd84cc3d99d9deda5d11f9786fd33b636a76f427d6a9338b75",
+      "Chiesa di Santa Lucia al Monte:tile": "64d3562b4cea8003a2fb9e9d84c712f970b06a8eed7d04bbf229e3590abbc0fb",
+      "Chiesa di Santa Lucia al Monte:plaster": "796bb8b6af19d4a676869f5c40d74118fe9d5b5fa28c0e0e019f497660dd8d1b",
+      "Chiesa di Santa Lucia al Monte:biSlF": "2d3efc69a38692395eae476575f1797b6b494f8e9bb09de56c98dcb351d469b4",
+      "Chiesa di Santa Lucia al Monte:stone": "dde22b191f2c7d2becda16e1107da903ccad268154caa2ec118a22313adbe57b"
+    }
+  },
+  "Santa Maria di Porto Salvo": {
+    "placement": "18a5605be74273dabff93f5e973deac1e5bc171aac1b038de9583d6f6d24d0a7",
+    "userData": "accc9022ae99da06b4a7d2744776296f276769164a92a90ab2b823cf32a6a354",
+    "batchOrder": "152587c7410e0f62e85c8f644070e58fbec00df48bc754a8255e7a83c31f8dd6",
+    "meshes": {
+      "Santa Maria di Porto Salvo:bjPsWall": "da20a5a84b92228a45b6f6e144b0652178c0ce41d5c445e30679ad2249ad0474",
+      "Santa Maria di Porto Salvo:flat": "f248a755dcd2d77f8f90c4aa4a7770e3c5ac46d642f2202967d4e058390b2c39",
+      "Santa Maria di Porto Salvo:bjPsFront": "dd7a9fea219668b8d769b2d1eaafb2c9038d6f3a6f1649f2741d8ca9db7dc1be"
+    }
+  },
+  "Chiesa dei Santi Pietro e Paolo": {
+    "placement": "0528fd72d027e009855580b4b54b7ef480db01bcc25fbfd50cdb6ab3e4969cf1",
+    "userData": "ce2a29f4ac25a00ad7428a26b881d913c90947a22556bd456bc8f1e013469664",
+    "batchOrder": "9e18d420751b6fcb4ea596aee81b53f17fa2b9cca6bb2cfa53f2bcefce7834fc",
+    "meshes": {
+      "Chiesa dei Santi Pietro e Paolo:bjPpWall": "069784859a6e5abccd2c1e539519422f728e7188915ffa2dd26b527805801932",
+      "Chiesa dei Santi Pietro e Paolo:flat": "0f39aa39041f890332e4d48762ff806abe177068f1a37444cc6269e2c4269ff7",
+      "Chiesa dei Santi Pietro e Paolo:tile": "e2fab49c3c68b850b5ceeaade5b578add3cb5d4c3ce937586f7b59f1838e9130",
+      "Chiesa dei Santi Pietro e Paolo:bjPpFront": "ac2fcec76c947e1870d24a93efaf831f2f99128b363f340589a54f7a5038f36e"
+    }
+  },
+  "Santa Croce (chiesa anglicana)": {
+    "placement": "21e355cd27bb4063493203c85af913ae7ca3b3f15b1f2aaccbc243d0ff6892e7",
+    "userData": "5acdde5afc73dd2ce3312c81e25a40377483e20ea11f9887ed0df0d3a3b8d74b",
+    "batchOrder": "2de8aefb0cec9e795be809e7e8aecb2f43a0a0c262c7e23e1ae6884fb88c9e2d",
+    "meshes": {
+      "Santa Croce (chiesa anglicana):bjCrWall": "f304d49e3dc5d7accf97b52e5829e89b0fac3cfad68e23eb442b0004a0e128c2",
+      "Santa Croce (chiesa anglicana):flat": "ff1c30c6fbb9a680177fc9144ac0201d6e02b11e93ec47df930a2ba824565ca0",
+      "Santa Croce (chiesa anglicana):bjCrFront": "b130fddbbf643e11ff05e66eebb85425b0140cdb6f1b0958bdea073df2ff1bc6",
+      "Santa Croce (chiesa anglicana):tufa": "522dda669907f8607841bca118269d3bfcbd1e72da301dd63d52be395f7dfff7"
+    }
+  },
+  "Arco di Cutò": {
+    "placement": "27a6ade45ffb230ec0c5313e32d0b5f08e5e3dc4990f12f8cd7e16fab7d40903",
+    "userData": "286d90eec40d3e94e82fa79f3c756c83dadb6cec36a4f77c19b266494a52bfe8",
+    "batchOrder": "3b20888e25284c21b908922821ec45ad363c3764ea593e44e17671716138ce76",
+    "meshes": {
+      "Arco di Cutò:cuCentre": "0497cd866afd63145195e6190f6e31d1e650c43f2f66e095e7190cab07b101fc",
+      "Arco di Cutò:cuWing": "24b451e3579ffb434b1a359b8ee4fd379f55476bedd410de7ce10bcc7bc49589",
+      "Arco di Cutò:stone": "6f46dcd632c402fcda80537920e2e4ddbc19b0b0ac521142a635d5c0b1ec549a",
+      "Arco di Cutò:dark": "3c7da4ddabeb261141a085597b30b970da88530f67a2fc226b64379e148ea50c",
+      "Arco di Cutò:flat": "d7045b8fd2cdb1891c6e2a3a1be17cb7f8a55140fc854f6007ae66f3996f2911",
+      "Arco di Cutò:cuCol": "fc805eac2233c0f20a2b66f50087141fcbb8a0ecd72f761c15379ad2e92b5c37",
+      "Arco di Cutò:cuRail": "f4b42660a179ccd2c43efc017b1d6cd7cc59b36b2f74b3927a60ebb730d9c537",
+      "Arco di Cutò:cuLamp": "27939862108af9e5c75c1368cb8605cfdebbc4b5cfe114bedeb430d8b533d8b5",
+      "Arco di Cutò:cuLining": "498db9d27fa96b5ae4e29a435d28ec0d0763f5fed28fedfa7cfec8d11c91c2f4",
+      "Arco di Cutò:cuFloor": "cceb07cc3d88bf4e2b3b8263635c1a28d6cf3a5eef4d82949b51935151184528",
+      "Arco di Cutò:cuSide": "37b0be9037b0191bf540cd27e578d84998541517d2317ef868b2af1c80000915"
+    }
+  },
+  "Ponte dell'Ammiraglio": {
+    "placement": "2b3ea5fe2e8a6befa846facf0e44e4b8dc5c11f8909cd5302cf37d169dbcabf6",
+    "userData": "0bf8ff54eaca43249dbfe9a14766a6f2d8ed86e410071d523c25e57f2565a9ab",
+    "batchOrder": "e963a435c953c445a806770b36a6540da8801b7215a59f674aaae9c4ac86b5e8",
+    "meshes": {
+      "Ponte dell'Ammiraglio:g_rubble": "55787c333bb4d43483d1d3ba822f269448a6a1fd5144d9b4dd3c33031ec14d12",
+      "Ponte dell'Ammiraglio:g_stone": "7224efbf384f2d797693380d66640d55194d6504404b49603bc27799fa7fba9e",
+      "Ponte dell'Ammiraglio:g_gravel": "eaa61e0b2f865a093bcc48e703e2a0ea4630db7ef6dab46f4ab5353aeea0b2b0",
+      "Ponte dell'Ammiraglio:palm": "f91430add4bc92e94ac5e9eaa356022022efc3b02adf541bc590f633f23dd110"
+    }
+  },
+  "Politeama Garibaldi": {
+    "placement": "27a35330a8d10152f56ab8260041b227efc229b73b294989c448ed0cb62c1692",
+    "userData": "d858ba7492e40bdc6f22b58398e2a848c72141f68597e4c8493ae46f4220bee4",
+    "batchOrder": "e0ceee7e61974c8ee947ad0c02b6303178c854b871b5c7e44ea10ebb8a44b793",
+    "meshes": {
+      "Politeama Garibaldi:tufa": "e777f80bef1d5b3239bb977267bed9812971d3182fc2eeb90d1e2b47567ea56f",
+      "Politeama Garibaldi:pgtPlast": "f83f31f3ed722bb966d4bcd59ef62cbf39e46cef6be274b32c68b2e6079ff114",
+      "Politeama Garibaldi:pgtPompG": "958bb4eddb3c7369baa68647971eaa78640fbd80bc10620255762a438a157ef6",
+      "Politeama Garibaldi:pgtCol": "28df37ac1ffebff9d59b5eaab105b78175dccdc9fcc9561cb5fbf8e9aa083851",
+      "Politeama Garibaldi:pgtFrieze": "b907af27bdc8e033163803428a476b1e6992852802264ca97b70ee23e0bf90b3",
+      "Politeama Garibaldi:pgtPomp": "657969ffa30ca4d4e0a6b7e14af8414b12208a131de9b6035201ac2cfd8866a2",
+      "Politeama Garibaldi:pgtRelief": "b38bfb291478be54469721fd68a2d2a12bd697ac23ae2087388f3f2fd9783c81",
+      "Politeama Garibaldi:pgtStone": "aa00dbecd39f4f4ef27bd3183a1b65830b4573e81b36501c159981d7b94eaedd",
+      "Politeama Garibaldi:dark": "8013e6d9a9ed433922a5ae7e051ce562c86ac0a0291bbf8d55b1490cc340803a",
+      "Politeama Garibaldi:flat": "6ac27979230251da544bfa371beadfd9f121786404e061d8b0d2da0d13fa07ff",
+      "Politeama Garibaldi:lead": "d8df86b97389e98c42ac41a623c58f88f8201a7aee248e0d8626e4b81654d9b3",
+      "Politeama Garibaldi:pgtGlass": "42ad3122ad7129d1688e01f034f81cc524c061ff830d82bea3f77051e15a42e3",
+      "Politeama Garibaldi:bronze": "3321b4f2e6676657d3f4a815ee291418754b0092da75831a66459d67b5126929",
+      "Politeama Garibaldi:tile": "955b3bd3480ecbc7f89d38c2bf01d97f4288ba347878cc30729a43e635f24cb2",
+      "Politeama Garibaldi:polBack": "70491698a854be378006772cd85c3d0f963aafa256de330dbb0577f6182878d7",
+      "Politeama Garibaldi:pgtPav": "e68cf49476c96e70b14034bb02f1704a4afcc627fa83affcaf4923af5af84219"
+    }
+  },
+  "Palazzo delle Poste": {
+    "placement": "72826c44c9e415d07537de7b615fe21b4c0e6e41d12098d33c2c3615a500322b",
+    "userData": "09a25a285dc151b4da132b1c86d4e779e8c5d974cc0f0f52867f0351a0e87873",
+    "batchOrder": "d709831282947bf8647a1db9c52d97bdfa313d7f8bfb025ac1532ee87921f5a7",
+    "meshes": {
+      "Palazzo delle Poste:poWall": "30e66bf0f90fe0b75ca67b8ce813531f851a2442919b012e124c6cb2b873b9af",
+      "Palazzo delle Poste:flat": "3ecc6dc84532a707af85ae79690fe8f389622dc25e83a7dae63d64650c16d3db",
+      "Palazzo delle Poste:stone": "72a6679f5f63db952f5927a50d1626606e4ca521fc1ed0ab1df1b9163fd09ed6",
+      "Palazzo delle Poste:poRed": "6e32214175de59208cad203315b240f35618a705fa31afde2c653b2dc9fea6ef",
+      "Palazzo delle Poste:marble": "5e332eec7740ca65231c569b249f71499fe304ee3256cf71903a04d004f3ac44",
+      "Palazzo delle Poste:poFrieze": "f5cda8c2025cbffe157b241657157f0278b2bd0f9d0beec7b332a4a129bb62b2"
+    }
+  },
+  "Santuario di Santa Rosalia": {
+    "placement": "945c8ce2fe182428d32ab0661c4521c279cc38a4383060626b861e10635eb97f",
+    "userData": "a92095700ae5ec4314157ef00b6d77a6f69d0ef18d6ae91bc7ab245fff087407",
+    "batchOrder": "127f7ddf378995f81d88cfb311bfa76438620dbbe1af8a7311c3120b34073fd8",
+    "meshes": {
+      "Santuario di Santa Rosalia:sanSide": "58493527cbfb698faee85fa26f9e021d608bd7969086ade9e1f3b2bf85948f1a",
+      "Santuario di Santa Rosalia:sanFront": "0ed2f4dfdca62603bf5f84112908c5689dae1df96ff1f821668012cfb1c21ef4",
+      "Santuario di Santa Rosalia:flat": "e41fb718970db132b3794eec349652379736b2d06d696dfb503119e8d13f5af6",
+      "Santuario di Santa Rosalia:rail": "cb2b26e46370999fa0cc73163c9087941d82c14484e4ea87216c58ea96f76a09",
+      "Santuario di Santa Rosalia:balus": "b3e4d6795b0be76a3d947efe1d1df16c5c84260c0d3d1de6bf53d9d4d448f664",
+      "Santuario di Santa Rosalia:palm": "fe2c71fea6f1c122fc0e280102fd2cf8a4dd7898af72c315827e36222507aa20",
+      "Santuario di Santa Rosalia:sanRock": "9bb41404ace06833c13a33e6673a5600b3f1953efc17411aa8253f61a93747d4"
+    }
+  },
+  "Mura delle Cattive": {
+    "placement": "93c2a2dba4085ef6a9a3fb596cb59831525aa963db7b7c29333c1b35c565a548",
+    "userData": "7264ded08f01f7930ddf2cbd2c4679f6a423051e841d76f4fff547ea0442adce",
+    "batchOrder": "dc37140f35bbaf38f51481766d0a66b1083c99add9df5b92e992a5756ff5e5f7",
+    "meshes": {
+      "Mura delle Cattive:tufa": "909a4fd523aa00b61265de81c0d0d4763a5d1f1c25b1fcde0e08a185eb4bbd34",
+      "Mura delle Cattive:flat": "b9489fb6f52ad063e1581c1a096b0fc6155c8d5a9c9287fdc3f49473dfb807c7"
+    }
+  },
+  "Teatro Massimo": {
+    "placement": "f1b06b6aa2321d5c800f9c39e53705c3f747d53e39e04297008fdffd688e31f1",
+    "userData": "5da5197f40905f060e949035130413704d3e121adff8c66582a5b0fc701f77ae",
+    "batchOrder": "a9998c3b884ae9c34411f6b083b670593a7b0a187eee21c40eefd2486aec1e2f",
+    "meshes": {
+      "landmarks-ashlar": "765048d24d81f009fa9ba2acb03bd3655ae7f7318dea44a0a815976220e04917",
+      "landmarks-tile": "582f6ca2ca332a59f5de5c55ee0a60ec2c7ee3b6c4726e41b457932e03aa57b8",
+      "landmarks-flat": "514c6dbbd9722868fa57d368cee5ed8c0ac0b85d7262ec820ed1edf2c53b230b",
+      "landmarks-bronze": "95fb543c58fa74095cd88cbf9801052987fe4c33d851a37f261786e203cd8763",
+      "landmarks-teWing": "a4878e95e1518065d9ab62efa253b5c503ee419f76c2e721193b1a2a3b9cd992",
+      "landmarks-teDome": "e86ff2b92e57d9fd113242b7af5e9f360a0511312fdef90bb664b3f80fa7849c",
+      "landmarks-teInscr": "97c8c095406757a9db5080240db40c2f4b8d905d5f5cee5a3876757e2fe4bedc"
+    }
+  },
+  "Palazzo Utveggio": {
+    "placement": "b5a477d1e5fa211a9bcc1e24aa607ab6ad2f639a87bebdf27865db549cc3185a",
+    "userData": "e9c6da6eb0fdfb31e7e85c290662b080c400c4f9a37896d361c5463109561a81",
+    "batchOrder": "42935bb12c41e88a0abda93e96e20bed8dbe4254c15961003deab4533a499545",
+    "meshes": {
+      "Palazzo Utveggio:flat": "7d5d2326b4c99e185036686ea974e7d31329a4b981c8654ddccfe76eb82ad149",
+      "Palazzo Utveggio:r2p1Ut": "e67134d69b59087bb3a05777821069906ab8c6259922f31a53cceb0c1a6c7e38",
+      "Palazzo Utveggio:rail": "ec1b112dde2f9713d9e3fa184b4c385f52e3ad4e5fb3550f4ad6be76a69d898d"
+    }
+  },
+  "Palazzo Dato": {
+    "placement": "bc3d65d2dc80da1be9ed1a0786a4949e5b0fd705bfd2057d0fcd07ce3a4d9745",
+    "userData": "7028a8aea30f6a05e809d5fa9d07c94f70f322b50f642bfebd8862d9e0d0ffd3",
+    "batchOrder": "05720e719c107e123f8a04820f6032b17f2ce9fb2c7ff77ef48b359cbeb44d62",
+    "meshes": {
+      "Palazzo Dato:flat": "918eca279b65c211a3ccef34d8cd462c60fa9c9c4341b399343859f6990a5148",
+      "Palazzo Dato:r2p1Da": "281e0127b3bdde29bbf038b7d3e1ba1867fe8adec0976fa8c07f9668a51ed91f",
+      "Palazzo Dato:rail": "b13c1d625e75bcdda5e7543a30e5244936936712688a2127c9ccf3dc9e6c8ceb"
+    }
+  },
+  "Palazzo Ziino": {
+    "placement": "f63116ad7f456e024c60b094cc6307c7fab3307f7ad1fd3580cfb83fd1397ca1",
+    "userData": "b177575f509d20918935be5fd0f04e02e941323c32158c31dbc383f3f198a1d3",
+    "batchOrder": "3f1b764b54240c81d0a5446f65c6cecfc56575753d1cdb954c75a1b333a5090c",
+    "meshes": {
+      "Palazzo Ziino:flat": "d64d49d9161f6c2c7831bdc933a0c3a5b1236913519020eefc6525f1cfe9bc31",
+      "Palazzo Ziino:r2p1Zi": "a06f14921ade7ed930661215d90793b82f1e8902a476644652f144997d89c4ea",
+      "Palazzo Ziino:rail": "ad51846ae6e24ac9b92654d5303e0b0fd6efe78bf92945f025598e2d7c9ce5f3"
+    }
+  },
+  "passage": {
+    "x": 272.3,
+    "z": 530.5,
+    "thIn": -1.094839419181049,
+    "thOut": 2.0467532344087442,
+    "len": 11.7,
+    "width": 3.9,
+    "crown": 5.8
+  }
+}

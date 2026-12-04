@@ -22,7 +22,7 @@ export const BUILT = {
 // Road segments that the tiles show as built but that a drive of the real game showed the lapa cannot follow (tools/route-check/check.mjs --drive): a bend in a lane that is too tight for
 // the car, bridge parapets across the line, a street the footprints run along. Each is one segment of one tile road: its two ends, flat x,z as snap-unbuilt.mjs writes them
 // (one decimal; matched within 0.3 m either way round), and why. BUILT.built() says no to these, so the baked routes (snap-places.mjs, snap-pubs.mjs) and the traffic graph
-// with the runtime guide (src/unbuilt-roads.js, baked by snap-unbuilt.mjs; the graph skips tunnel roads on its own) leave them out. Hand kept: add a line when a check shows another.
+// with the runtime guide (src/roads/unbuilt-segments.json, baked by snap-unbuilt.mjs; the graph skips tunnel roads on its own) leave them out. Hand kept: add a line when a check shows another.
 export const BLOCKED = [
   [168.2, -94.2, 154.6, -102.2, "Salita Sant'Antonio: a tight bend in a 2.8 m street (fare:cat>focacceria, 165,-96)"],
   [300.7, -830.5, 339.2, -751.3, 'Foro Italico bridge: the parapets stand across the line (fare:tx-giardino>foroitalico, 300,-831)'],
@@ -114,7 +114,7 @@ export function loadNet(opts = {}) {   // opts.extra: a RegExp of street names t
 export function snap(net, x, z, opts = {}) {
   let best = null, bd = Infinity;
   for (const e of net.edges) {
-    if (!opts.anyComp && !net.main(e.a)) continue;   // opts.anyComp: also the roads of a piece of the network that the built roads cut off from the city (Via Bellolampo, src/event-places.js DUMP)
+    if (!opts.anyComp && !net.main(e.a)) continue;   // opts.anyComp: also the roads of a piece of the network that the built roads cut off from the city (Via Bellolampo, assets/missions/event-places.json DUMP)
     const nm = e.r.n || '';
     if (opts.name && !nm.includes(opts.name)) continue;
     const A = net.nodes[e.a], B = net.nodes[e.b], dx = B[0] - A[0], dz = B[1] - A[1], l2 = dx * dx + dz * dz;

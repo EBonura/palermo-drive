@@ -9,14 +9,13 @@
 //   poll   (dt, env) => boolean     checked every frame while driving; env = { car, groundY, speed, game }
 // Any other module can also unlock a secret directly: dispatchEvent(new CustomEvent('pd-secret', { detail: { id } })).
 //
-// createAchievements({ game, car, groundY }) -> { update(dt), unlock(id), has(id), list() }
+// createAchievements({ game, car, groundY, signal }) -> { update(dt), unlock(id), has(id), list() }
 //   list() -> [{ id, on, title, note, at }] in the order of SECRETS; locked entries still carry title and note (the UI must not show them).
-import * as THREE from 'three';
-import { esc } from './esc.js';
+import { clamp } from './math.js';
 import { zone } from './hud.js';
+import { createElement, setText } from './ui/components.js';
 
 const KEY = 'palermoDrive.secrets.v1';
-const clamp = THREE.MathUtils.clamp;
 // Baby Luna: src/bridges.js (the bridge model) fires the window event 'pd-landmark' { id: 'baby-luna-jump', x, z, fall } when the lapa falls off the Ponte Corleone.
 // A first version of this module guessed it from the ground height under the lapa near the bridge; with a modelled deck that guess would fire on every crossing
 // (the terrain is carved under the deck), so it was removed.
@@ -38,27 +37,7 @@ export const SECRETS = [
 ];
 
 // ------------------------------------------------------------------------------------------------ banner and chime
-const CSS = `
-.pd-secret { position: relative; display: none; box-sizing: border-box; width: var(--wide); transform: skewX(-5deg); pointer-events: none;
-  text-align: center; color: #fff; text-transform: uppercase; font-family: 'Barlow Condensed','Arial Narrow',system-ui,sans-serif; padding: 10px 18px 12px;
-  background: linear-gradient(180deg, rgba(11,7,9,.94), rgba(70,14,44,.92)); border: 2px solid #ffcf4a; box-shadow: 0 0 34px rgba(255,207,74,.55), 0 0 60px rgba(232,85,154,.4); }
-.pd-secret.on { display: block; animation: pd-secret-in .55s cubic-bezier(.2,1.5,.4,1) forwards; }
-.pd-secret.off { display: block; animation: pd-secret-out .5s ease-in forwards; }
-.pd-secret > * { transform: skewX(5deg); }
-.pd-secret small { display: block; font-weight: 700; font-size: clamp(11px, calc(var(--rvh, 1vh) * 2.4), 14px); letter-spacing: .3em; color: #ffcf4a; }
-.pd-secret b { display: block; margin: 3px 0 2px; font: 400 clamp(22px, calc(var(--rvh, 1vh) * 6), 40px)/1.05 'Racing Sans One','Barlow Condensed',Impact,sans-serif; letter-spacing: .05em; text-shadow: 0 0 14px #e8559a, 0 3px 6px rgba(0,0,0,.6); -webkit-text-stroke: 1px #0b0709; paint-order: stroke fill; text-transform: none; }
-.pd-secret span { display: block; font-weight: 600; font-size: clamp(11px, calc(var(--rvh, 1vh) * 2.5), 15px); letter-spacing: .08em; opacity: .88; text-transform: none; }
-.pd-secret i { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4px; background: #ffcf4a; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); opacity: 0;
-  animation: pd-secret-spark 1.1s ease-out forwards; animation-delay: var(--d); transform: skewX(5deg); }
-@keyframes pd-secret-in { 0% { opacity: 0; transform: scale(.6) skewX(-5deg); } 100% { opacity: 1; transform: scale(1) skewX(-5deg); } }
-@keyframes pd-secret-out { to { opacity: 0; transform: translateY(-18px) scale(.96) skewX(-5deg); } }
-@keyframes pd-secret-spark { 0% { opacity: 1; transform: translate(0, 0) scale(.4) skewX(5deg); } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1.5) skewX(5deg); } }
-.pd-sec .pd-colh b { color: #ffcf4a; }
-.pd-sec.lock { opacity: .7; } .pd-sec.lock .pd-colh span { letter-spacing: .4em; }
-.pd-sech { margin-top: 6px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.18); }
-`;
-
-export function createAchievements({ game, car, groundY }) {
+export function createAchievements({ game, car, groundY, signal }) {
   const speed = () => Math.hypot(car.vx, car.vz);
   const lang = () => (document.documentElement.lang === 'en' ? 1 : 0);
   let saved = {};
@@ -67,8 +46,10 @@ export function createAchievements({ game, car, groundY }) {
   const byId = new Map(SECRETS.map(s => [s.id, s]));
   const has = id => !!saved[id];
 
-  const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
-  const box = document.createElement('div'); box.className = 'pd-secret'; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite'); zone('moment').appendChild(box);
+  const box = createElement('div', 'pd-secret'); box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite'); zone('moment').appendChild(box);
+  const sparks = Array.from({ length: 14 }, () => createElement('i'));
+  const heading = createElement('small'), title = createElement('b'), note = createElement('span');
+  box.append(...sparks, heading, title, note);
   const queue = []; let showing = false;
 
   let ac = null;
@@ -87,14 +68,15 @@ export function createAchievements({ game, car, groundY }) {
     } catch (e) { /* no audio: the banner is enough */ }
   }
 
+  let bannerTimer;
   function next() {
-    if (queue.length && document.querySelector('.ev-result.on, #pd-busted.on')) { showing = true; setTimeout(next, 500); return; }   // one moment at a time (src/hud.js): a secret waits for the mission's result
+    if (queue.length && document.querySelector('.ev-result.on, #pd-busted.on')) { showing = true; bannerTimer = setTimeout(next, 500); return; }   // one moment at a time (src/hud.js): a secret waits for the mission's result
     const s = queue.shift(); if (!s) { showing = false; return; }
     showing = true; const l = lang();
-    let sparks = ''; for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + Math.random() * 0.3, r = 110 + Math.random() * 90; sparks += `<i style="--x:${Math.round(Math.cos(a) * r * 1.5)}px;--y:${Math.round(Math.sin(a) * r * 0.6)}px;--d:${(0.1 + Math.random() * 0.25).toFixed(2)}s"></i>`; }
-    box.innerHTML = `${sparks}<small>${l ? 'SECRET UNLOCKED' : 'SEGRETO SBLOCCATO'}</small><b>${esc(s.title[l])}</b><span>${esc(s.note[l])}</span>`;
+    sparks.forEach((spark, k) => { const a = k / 14 * Math.PI * 2 + Math.random() * 0.3, r = 110 + Math.random() * 90; spark.style.setProperty('--x', Math.round(Math.cos(a) * r * 1.5) + 'px'); spark.style.setProperty('--y', Math.round(Math.sin(a) * r * 0.6) + 'px'); spark.style.setProperty('--d', (0.1 + Math.random() * 0.25).toFixed(2) + 's'); });
+    setText(heading, l ? 'SECRET UNLOCKED' : 'SEGRETO SBLOCCATO'); setText(title, s.title[l]); setText(note, s.note[l]);
     box.className = 'pd-secret'; void box.offsetWidth; box.className = 'pd-secret on'; chime();
-    setTimeout(() => { box.className = 'pd-secret off'; setTimeout(next, 650); }, 5200);
+    bannerTimer = setTimeout(() => { box.className = 'pd-secret off'; bannerTimer = setTimeout(next, 650); }, 5200);
   }
   function unlock(id) {
     const s = byId.get(id); if (!s || saved[id]) return false;
@@ -102,8 +84,14 @@ export function createAchievements({ game, car, groundY }) {
     return true;
   }
   // window events
-  for (const s of SECRETS) if (s.on) addEventListener(s.on.event, e => { if (!s.on.when || s.on.when(e.detail || {})) unlock(s.id); });
-  addEventListener('pd-secret', e => { if (e.detail && e.detail.id) unlock(e.detail.id); });
+  for (const s of SECRETS) if (s.on) addEventListener(s.on.event, e => { if (!s.on.when || s.on.when(e.detail || {})) unlock(s.id); }, { signal });
+  addEventListener('pd-secret', e => { if (e.detail && e.detail.id) unlock(e.detail.id); }, { signal });
+  signal?.addEventListener('abort', () => {
+    clearTimeout(bannerTimer);
+    queue.length = 0;
+    box.remove();
+    ac?.close().catch(() => {});
+  }, { once: true });
 
   const env = { car, groundY, speed, game };
   function update(dt) { for (const s of SECRETS) if (s.poll && !saved[s.id] && s.poll(dt, env)) unlock(s.id); }

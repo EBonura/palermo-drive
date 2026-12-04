@@ -1,0 +1,2100 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "landmark-hotel-la-torre",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": [
+      "landmark-footprints"
+    ],
+    "footprint": "osmW73395786",
+    "placement": {
+      "name": "Hotel La Torre",
+      "renderName": "Hotel La Torre",
+      "origin": [-2770, -10560],
+      "radius": 100,
+      "skipIds": [
+        "w73395786",
+        "w285428887"
+      ]
+    },
+    "materialLibrary": "coastal-facades",
+    "materials": [],
+    "terrainRegions": {
+      "hotel": "footprint",
+      "watchtower": [
+        [-2740.9, -10640.7],
+        [-2732.9, -10640.7],
+        [-2736.9, -10644.7],
+        [-2736.9, -10636.7]
+      ]
+    },
+    "elevation": {
+      "region": "hotel",
+      "fraction": 0.6,
+      "offset": 0.2
+    },
+    "groups": [
+      {
+        "name": "hotel",
+        "parts": [
+          {
+            "kind": "prism",
+            "material": "mdlStone",
+            "vertical": [
+              {
+                "region": "hotel",
+                "fraction": 0,
+                "offset": -2
+              },
+              0
+            ],
+            "tint": "#cbb995"
+          },
+          {
+            "kind": "shell",
+            "material": "hoWall",
+            "height": 13,
+            "roofTint": "#cfcbc2",
+            "corniceTint": "#f1eee6"
+          }
+        ]
+      },
+      {
+        "name": "plant-room",
+        "frame": {
+          "origin": [-2776.7296296296286, -10500.957407407408],
+          "normal": [0, 1],
+          "elevation": {
+            "base": true,
+            "offset": [13, 0.15]
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "mqWall",
+            "bounds": [-3.5, 3.5, 0, 2.6, -2.2, 2.2],
+            "tint": "#f4f2ec"
+          }
+        ]
+      },
+      {
+        "name": "watchtower",
+        "parts": [
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 4.2,
+            "lower": 4.9,
+            "height": 9.8,
+            "segments": 16,
+            "at": [-2736.9, 0, -10640.7],
+            "atElevation": {
+              "region": "watchtower",
+              "fraction": 0,
+              "offset": -1.5
+            },
+            "stretch": {
+              "region": "watchtower",
+              "padding": 1.5
+            }
+          },
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 4.7,
+            "lower": 4.3,
+            "height": 0.8,
+            "segments": 16,
+            "at": [-2736.9, 0, -10640.7],
+            "atElevation": {
+              "region": "watchtower",
+              "fraction": 1,
+              "offset": 9.4
+            },
+            "noAo": true
+          },
+          {
+            "kind": "box",
+            "material": "mdlStone",
+            "size": [0.9, 1.2, 0.55],
+            "at": [-2736.9, 0, -10640.7],
+            "atElevation": {
+              "region": "watchtower",
+              "fraction": 1,
+              "offset": 10.2
+            },
+            "ring": {
+              "count": 14,
+              "radius": 4.35,
+              "omit": [2, 3, 9]
+            },
+            "noAo": true
+          },
+          {
+            "kind": "box",
+            "material": "dark",
+            "size": [1, 1.8, 0.3],
+            "at": [-2732.7000000000003, 0, -10640.7],
+            "atElevation": {
+              "region": "watchtower",
+              "fraction": 1,
+              "offset": 3.4
+            },
+            "yaw": 1.5707963267948966,
+            "noAo": true
+          },
+          {
+            "kind": "box",
+            "material": "dark",
+            "size": [0.3, 1, 0.3],
+            "at": [-2738.3386385725425, 0, -10636.48896460979],
+            "atElevation": {
+              "region": "watchtower",
+              "fraction": 1,
+              "offset": 6.4
+            },
+            "yaw": -0.32920367320510335,
+            "noAo": true
+          },
+          {
+            "kind": "box",
+            "material": "dark",
+            "size": [0.3, 1, 0.3],
+            "at": [-2738.267631271404, 0, -10644.934629228808],
+            "atElevation": {
+              "region": "watchtower",
+              "fraction": 1,
+              "offset": 6.4
+            },
+            "yaw": -2.829203673205104,
+            "noAo": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-mondello-harbour",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": [
+      "landmark-mondello-shore"
+    ],
+    "placement": {
+      "name": "Mondello harbour and tower",
+      "renderName": "Mondello harbour",
+      "origin": [-3010, -10090],
+      "radius": 130,
+      "skipIds": []
+    },
+    "materialLibrary": "coastal-facades",
+    "materials": [],
+    "elevation": {
+      "height": 0
+    },
+    "groups": [
+      {
+        "name": "tower",
+        "parts": [
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 4.25,
+            "lower": 4.9,
+            "height": 12.5,
+            "segments": 16,
+            "at": [-3070, 0, -10109.5],
+            "noAo": false,
+            "atElevation": {
+              "terrain": [-3070, -10109.5],
+              "offset": -0.3
+            }
+          },
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 4.65,
+            "lower": 4.65,
+            "height": 1.05,
+            "segments": 16,
+            "at": [-3070, 0, -10109.5],
+            "noAo": true,
+            "atElevation": {
+              "terrain": [-3070, -10109.5],
+              "offset": [-0.3, 12.85]
+            }
+          },
+          {
+            "kind": "box",
+            "material": "mdlStone",
+            "size": [0.42, 0.55, 0.62],
+            "at": [-3070, 0, -10109.5],
+            "noAo": true,
+            "atElevation": {
+              "terrain": [-3070, -10109.5],
+              "offset": [-0.3, 12.35]
+            },
+            "ring": {
+              "radius": 4.4,
+              "count": 28
+            }
+          },
+          {
+            "kind": "box",
+            "material": "mdlStone",
+            "size": [0.8, 0.45, 0.42],
+            "at": [-3070, 0, -10109.5],
+            "noAo": true,
+            "atElevation": {
+              "terrain": [-3070, -10109.5],
+              "offset": [-0.3, 13.9]
+            },
+            "ring": {
+              "radius": 4.42,
+              "count": 20
+            }
+          },
+          {
+            "kind": "box",
+            "material": "dark",
+            "size": [0.55, 0.75, 0.3],
+            "at": [-3070, 0, -10105.1],
+            "noAo": true,
+            "atElevation": {
+              "terrain": [-3070, -10109.5],
+              "offset": [-0.3, 7.4]
+            }
+          },
+          {
+            "kind": "cylinder",
+            "material": "dark",
+            "upper": 0.275,
+            "lower": 0.275,
+            "height": 0.3,
+            "segments": 8,
+            "at": [-3070, 0, -10105.25],
+            "noAo": true,
+            "atElevation": {
+              "terrain": [-3070, -10109.5],
+              "offset": [-0.3, 8.15]
+            },
+            "axis": "z"
+          },
+          {
+            "kind": "box",
+            "material": "dark",
+            "size": [1.1, 2, 0.5],
+            "at": [-3074.5, 0, -10109],
+            "noAo": true,
+            "atElevation": {
+              "terrain": [-3070, -10109.5],
+              "offset": [-0.3, 0.4]
+            },
+            "yaw": 0.2
+          }
+        ]
+      },
+      {
+        "name": "boats",
+        "coastal": "boat-field"
+      },
+      {
+        "name": "quay-furnishings",
+        "coastal": "alternating-furnishings"
+      },
+      {
+        "name": "jetty",
+        "frame": {
+          "origin": [-3004, -10122],
+          "normal": [0.44, 0.9],
+          "elevation": {
+            "height": 0
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "marble",
+            "bounds": [-1.8, 1.8, 0.2, 0.9, 0, 42],
+            "tint": "#bdb8a8",
+            "noAo": true
+          },
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 0.22,
+            "lower": 0.26,
+            "height": 3.2,
+            "segments": 5,
+            "at": [-1.6, -2.6, 2],
+            "noAo": true
+          },
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 0.22,
+            "lower": 0.26,
+            "height": 3.2,
+            "segments": 5,
+            "at": [1.6, -2.6, 2],
+            "noAo": true
+          },
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 0.22,
+            "lower": 0.26,
+            "height": 3.2,
+            "segments": 5,
+            "at": [-1.6, -2.6, 8],
+            "noAo": true
+          },
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 0.22,
+            "lower": 0.26,
+            "height": 3.2,
+            "segments": 5,
+            "at": [1.6, -2.6, 8],
+            "noAo": true
+          },
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 0.22,
+            "lower": 0.26,
+            "height": 3.2,
+            "segments": 5,
+            "at": [-1.6, -2.6, 14],
+            "noAo": true
+          },
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 0.22,
+            "lower": 0.26,
+            "height": 3.2,
+            "segments": 5,
+            "at": [1.6, -2.6, 14],
+            "noAo": true
+          },
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 0.22,
+            "lower": 0.26,
+            "height": 3.2,
+            "segments": 5,
+            "at": [-1.6, -2.6, 20],
+            "noAo": true
+          },
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 0.22,
+            "lower": 0.26,
+            "height": 3.2,
+            "segments": 5,
+            "at": [1.6, -2.6, 20],
+            "noAo": true
+          },
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 0.22,
+            "lower": 0.26,
+            "height": 3.2,
+            "segments": 5,
+            "at": [-1.6, -2.6, 26],
+            "noAo": true
+          },
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 0.22,
+            "lower": 0.26,
+            "height": 3.2,
+            "segments": 5,
+            "at": [1.6, -2.6, 26],
+            "noAo": true
+          },
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 0.22,
+            "lower": 0.26,
+            "height": 3.2,
+            "segments": 5,
+            "at": [-1.6, -2.6, 32],
+            "noAo": true
+          },
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 0.22,
+            "lower": 0.26,
+            "height": 3.2,
+            "segments": 5,
+            "at": [1.6, -2.6, 32],
+            "noAo": true
+          },
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 0.22,
+            "lower": 0.26,
+            "height": 3.2,
+            "segments": 5,
+            "at": [-1.6, -2.6, 38],
+            "noAo": true
+          },
+          {
+            "kind": "cylinder",
+            "material": "mdlStone",
+            "upper": 0.22,
+            "lower": 0.26,
+            "height": 3.2,
+            "segments": 5,
+            "at": [1.6, -2.6, 38],
+            "noAo": true
+          }
+        ]
+      }
+    ],
+    "coastalGroups": {
+      "boat-field": {
+        "seed": 951,
+        "palette": [
+          [
+            "#2c4f94",
+            "#f2eee2",
+            "#c8342c"
+          ],
+          [
+            "#8b3a2c",
+            "#f2eee2",
+            "#2c61a8"
+          ],
+          [
+            "#2c61a8",
+            "#efe9d6",
+            "#e0b52c"
+          ],
+          [
+            "#c8342c",
+            "#f4f0e6",
+            "#2c61a8"
+          ],
+          [
+            "#2f6f87",
+            "#f0ead8",
+            "#c8342c"
+          ],
+          [
+            "#1f3f7a",
+            "#eadfc6",
+            "#d6402e"
+          ],
+          [
+            "#a8442c",
+            "#f2eee2",
+            "#e0b52c"
+          ]
+        ],
+        "boat": {
+          "material": "mnHull",
+          "halfWidth": 0.19,
+          "plan": [0.78, 0.32, 0.7, 0.55, 0.35],
+          "sections": [
+            {
+              "plan": [0.62, 0.88, 0.9, 0.4],
+              "vertical": [-0.32, 0.05]
+            },
+            {
+              "plan": [0.98, 1, 1, 0.45],
+              "vertical": [0.05, 0.42]
+            },
+            {
+              "plan": [1, 1, 1, 0.45],
+              "vertical": [0.42, 0.52]
+            },
+            {
+              "plan": [0.72, 0.8, 0.8, 0.5],
+              "vertical": [0.46, 0.55],
+              "tint": "#b98a55"
+            }
+          ],
+          "stem": {
+            "bounds": [-0.07, 0.07, 0.4, 1.05, 0.84, 0.9]
+          },
+          "cabin": [
+            {
+              "bounds": [-0.55, 0.55, 0.5, 1.7, -0.2, 0.15],
+              "tint": "#f1ece0"
+            },
+            {
+              "bounds": [-0.6, 0.6, 1.7, 1.78, -0.25, 0.2],
+              "tint": "#2c61a8"
+            }
+          ]
+        },
+        "dry": {
+          "origin": [-3090, -10044],
+          "rows": 2,
+          "count": 6,
+          "rowOffset": [7, -1.8],
+          "spacing": 4.6,
+          "jitter": 1.5,
+          "minimumGround": 0.3,
+          "lift": 0.2,
+          "yaw": [1.5707963267948966, 0.5],
+          "length": [5.4, 1.6]
+        },
+        "moorings": {
+          "origin": [-3052, -10084],
+          "vectors": [0.884, -0.468, 0.468, 0.884],
+          "start": 6,
+          "limit": 128,
+          "spacing": [3.4, 1.4],
+          "singleRowChance": 0.5,
+          "offset": 3.8,
+          "rowSpacing": 6.2,
+          "jitter": 0.8,
+          "water": -0.1,
+          "yawJitter": 0.5,
+          "length": [5, 2],
+          "cabinChance": 0.18
+        },
+        "anchor": {
+          "count": 9,
+          "x": [-2985, 70],
+          "z": [-10060, 55],
+          "water": -0.1,
+          "length": [5, 2.5],
+          "cabinChance": 0.3
+        }
+      },
+      "alternating-furnishings": {
+        "origin": [-3052, -10084],
+        "vectors": [0.884, -0.468, 0.468, 0.884],
+        "start": 4,
+        "limit": 132,
+        "spacing": 9,
+        "setback": 2.2,
+        "lampAsset": "landmark-mondello-shore",
+        "lampComponent": "double",
+        "planter": [
+          {
+            "kind": "cylinder",
+            "material": "mnTerra",
+            "upper": 0.5,
+            "lower": 0.36,
+            "height": 0.7,
+            "segments": 8,
+            "at": [0, 0, 0],
+            "noAo": true
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.7,
+            "segments": 6,
+            "at": [0, 1.1, 0],
+            "tint": "#4f7d3a",
+            "noAo": true
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.22,
+            "segments": 4,
+            "at": [0.3, 1.55, 0.2],
+            "tint": "#e07a96",
+            "noAo": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-mondello-harbour-front",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": [
+      "landmark-footprints"
+    ],
+    "footprint": "osmW73411051",
+    "placement": {
+      "name": "Mondello harbour front",
+      "renderName": "Mondello harbour front",
+      "origin": [-3120, -10100],
+      "radius": 90,
+      "skipIds": [
+        "w73411051"
+      ]
+    },
+    "materialLibrary": "coastal-facades",
+    "materials": [],
+    "terrainRegions": {
+      "quay": "footprint"
+    },
+    "elevation": {
+      "region": "quay",
+      "fraction": 1,
+      "offset": 0.1
+    },
+    "groups": [
+      {
+        "name": "masonry",
+        "parts": [
+          {
+            "kind": "shell",
+            "material": "mqWall",
+            "height": 9.4,
+            "foundation": {
+              "region": "quay",
+              "fraction": 0,
+              "offset": -1.5
+            },
+            "roofTint": "#9b948a",
+            "corniceTint": "#efe5cc"
+          }
+        ]
+      },
+      {
+        "name": "frontage",
+        "coastal": "perimeter-bays"
+      }
+    ],
+    "coastalGroups": {
+      "perimeter-bays": {
+        "walls": {
+          "seed": 981,
+          "height": 9.4,
+          "minimumEdge": 3.2,
+          "bayWidth": 9.2,
+          "wallOffset": 0.03,
+          "uvWidth": 3,
+          "material": "mqFacade",
+          "palette": [
+            "#f4efe4",
+            "#f1e2bd",
+            "#f6f2e6",
+            "#f8f5ee",
+            "#e9cf9c",
+            "#efd2bd",
+            "#f3e6c4",
+            "#f5eee0"
+          ]
+        },
+        "excluded": [-3070, -10109.5, 7.5],
+        "roof": {
+          "chance": 0.4,
+          "setback": 2.3,
+          "lift": 0.15,
+          "parts": [
+            {
+              "kind": "bounds",
+              "material": "mqWall",
+              "bounds": [-1.6, 1.6, 0, 2.7, -1.4, 1.4]
+            },
+            {
+              "kind": "bounds",
+              "material": "flat",
+              "bounds": [-1.8, 1.8, 2.7, 2.9, -1.6, 1.6],
+              "tint": "#d8d2c4",
+              "noAo": true
+            }
+          ]
+        },
+        "terrace": {
+          "direction": [0.63, 0.78, 0.55],
+          "maxDistance": 95,
+          "canopyOffset": 3.4,
+          "planterOffset": [1.5, 2.6],
+          "lift": 0.02,
+          "canopy": [
+            {
+              "kind": "cylinder",
+              "material": "flat",
+              "upper": 0.03,
+              "lower": 0.04,
+              "height": 2.5,
+              "segments": 4,
+              "at": [0, 0, 0],
+              "noAo": true,
+              "tint": "#7b7468"
+            },
+            {
+              "kind": "cylinder",
+              "material": "flat",
+              "upper": 0.05,
+              "lower": 1.6,
+              "height": 0.5,
+              "segments": 8,
+              "at": [0, 2.3, 0],
+              "noAo": true,
+              "tint": "#f3f0e6"
+            },
+            {
+              "kind": "cylinder",
+              "material": "flat",
+              "upper": 0.5,
+              "lower": 0.5,
+              "height": 0.05,
+              "segments": 6,
+              "at": [0, 0.75, 0.9],
+              "noAo": true,
+              "tint": "#e9e4d6"
+            }
+          ],
+          "planter": [
+            {
+              "kind": "cylinder",
+              "material": "mnTerra",
+              "upper": 0.4,
+              "lower": 0.3,
+              "height": 0.6,
+              "segments": 6,
+              "at": [0, 0.02, 0],
+              "noAo": true
+            },
+            {
+              "kind": "sphere",
+              "material": "flat",
+              "radius": 0.55,
+              "segments": 5,
+              "at": [0, 0.95, 0],
+              "tint": "#4f7d3a",
+              "noAo": true
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-mondello-palazzo",
+    "category": "landmark",
+    "generator": "package",
+    "dependencies": [
+      "landmark-footprints"
+    ],
+    "footprint": "osmW73395733",
+    "placement": {
+      "name": "Palazzo on Piazza Mondello",
+      "renderName": "Palazzo on Piazza Mondello",
+      "origin": [-2995, -10178],
+      "radius": 30,
+      "skipIds": [
+        "w73395733"
+      ],
+      "walls": [
+        [-3001.3, -10159.3, -2987.8, -10166.7]
+      ]
+    },
+    "materialLibrary": "coastal-facades",
+    "materials": [],
+    "terrainRegions": {
+      "block": "footprint"
+    },
+    "elevation": {
+      "region": "block",
+      "fraction": 0,
+      "offset": 0.1
+    },
+    "components": {
+      "turret-window": [
+        {
+          "kind": "arch-relief",
+          "material": "flat",
+          "width": 1.5,
+          "height": 2.2,
+          "depth": 0.07,
+          "segments": 5,
+          "tint": "#f2dfba"
+        },
+        {
+          "kind": "arch-relief",
+          "material": "flat",
+          "width": 1.04,
+          "height": 1.95,
+          "depth": 0.11,
+          "segments": 5,
+          "tint": "#43301f"
+        }
+      ],
+      "turret-rail": [
+        {
+          "kind": "rail",
+          "material": "rail",
+          "size": [3.1, 0.7],
+          "tint": "#2a2a2e"
+        }
+      ]
+    },
+    "groups": [
+      {
+        "name": "masonry-1",
+        "parts": [
+          {
+            "kind": "shell",
+            "material": "mqWall",
+            "height": 10.4,
+            "foundation": {
+              "region": "block",
+              "fraction": 0,
+              "offset": -1.5
+            },
+            "roofTint": "#9b948a",
+            "corniceTint": "#e9d9b4"
+          }
+        ]
+      },
+      {
+        "name": "background-facade-2",
+        "frame": {
+          "origin": [-3007.275291873213, -10171.683865529158],
+          "normal": [-0.8430624404339291, 0.5378156947594478],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "mqFacade",
+            "size": [6.8796802251275695, 10.4],
+            "tint": "#e9cf9c",
+            "noAo": false,
+            "uvScale": [2, 1]
+          }
+        ]
+      },
+      {
+        "name": "background-facade-3",
+        "frame": {
+          "origin": [-2986.424020526263, -10173.565002231311],
+          "normal": [0.865982457891503, -0.5000743770922397],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "mqFacade",
+            "size": [8.198780397108122, 10.4],
+            "tint": "#e9cf9c",
+            "noAo": false,
+            "uvScale": [3, 1]
+          }
+        ]
+      },
+      {
+        "name": "background-facade-4",
+        "frame": {
+          "origin": [-2986.98079446801, -10178.326953361613],
+          "normal": [0.6401843996644797, 0.7682212795973757],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "mqFacade",
+            "size": [3.905124837953328, 10.4],
+            "tint": "#e9cf9c",
+            "noAo": false,
+            "uvScale": [1, 1]
+          }
+        ]
+      },
+      {
+        "name": "background-facade-5",
+        "frame": {
+          "origin": [-2979.8845989445604, -10182.924254952102],
+          "normal": [0.5133685146598012, 0.8581682633120322],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "mqFacade",
+            "size": [13.051053597314713, 10.4],
+            "tint": "#e9cf9c",
+            "noAo": false,
+            "uvScale": [4, 1]
+          }
+        ]
+      },
+      {
+        "name": "background-facade-6",
+        "frame": {
+          "origin": [-2977.573980598175, -10192.064932874091],
+          "normal": [0.8673133941933747, -0.4977624697109734],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "mqFacade",
+            "size": [13.25933633331619, 10.4],
+            "tint": "#e9cf9c",
+            "noAo": false,
+            "uvScale": [4, 1]
+          }
+        ]
+      },
+      {
+        "name": "background-facade-7",
+        "frame": {
+          "origin": [-2982.766325733153, -10196.62516883861],
+          "normal": [-0.5441911050989825, -0.838961287027684],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "mqFacade",
+            "size": [4.410215414239639, 10.4],
+            "tint": "#e9cf9c",
+            "noAo": false,
+            "uvScale": [1, 1]
+          }
+        ]
+      },
+      {
+        "name": "background-facade-8",
+        "frame": {
+          "origin": [-2986.078786796564, -10196.921213203435],
+          "normal": [0.7071067811865475, -0.7071067811865475],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "mqFacade",
+            "size": [4.242640687119286, 10.4],
+            "tint": "#e9cf9c",
+            "noAo": false,
+            "uvScale": [1, 1]
+          }
+        ]
+      },
+      {
+        "name": "background-facade-9",
+        "frame": {
+          "origin": [-2990.211233891488, -10197.377817255112],
+          "normal": [-0.37446304960132215, -0.9272418371079237],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "mqFacade",
+            "size": [5.608029957124371, 10.4],
+            "tint": "#e9cf9c",
+            "noAo": false,
+            "uvScale": [2, 1]
+          }
+        ]
+      },
+      {
+        "name": "background-facade-10",
+        "frame": {
+          "origin": [-2995.177384547557, -10194.287749018198],
+          "normal": [-0.9128182518949804, 0.40836606005811976],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "mqFacade",
+            "size": [4.162931659300652, 10.4],
+            "tint": "#e9cf9c",
+            "noAo": false,
+            "uvScale": [1, 1]
+          }
+        ]
+      },
+      {
+        "name": "background-facade-11",
+        "frame": {
+          "origin": [-3001.259195940983, -10190.378555816735],
+          "normal": [-0.30653136608942044, -0.951860557856745],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "mqFacade",
+            "size": [6.1983868869242364, 10.4],
+            "tint": "#e9cf9c",
+            "noAo": false,
+            "uvScale": [2, 1]
+          }
+        ]
+      },
+      {
+        "name": "background-facade-12",
+        "frame": {
+          "origin": [-3006.822830452733, -10186.369462025279],
+          "normal": [-0.7610150910932049, -0.6487341760138748],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "mqFacade",
+            "size": [8.015609770941152, 10.4],
+            "tint": "#e9cf9c",
+            "noAo": false,
+            "uvScale": [3, 1]
+          }
+        ]
+      },
+      {
+        "name": "background-facade-13",
+        "frame": {
+          "origin": [-3007.870862642826, -10181.778441935747],
+          "normal": [-0.6954214275160661, 0.7186021417665805],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "mqFacade",
+            "size": [4.313930922024533, 10.4],
+            "tint": "#e9cf9c",
+            "noAo": false,
+            "uvScale": [1, 1]
+          }
+        ]
+      },
+      {
+        "name": "background-facade-14",
+        "frame": {
+          "origin": [-3002.684883869234, -10182.374086632974],
+          "normal": [0.5038710255241371, 0.8637789008984038],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "mqFacade",
+            "size": [8.335466393670485, 10.4],
+            "tint": "#e9cf9c",
+            "noAo": false,
+            "uvScale": [3, 1]
+          }
+        ]
+      },
+      {
+        "name": "background-facade-15",
+        "frame": {
+          "origin": [-3003.61764515093, -10178.624262082529],
+          "normal": [-0.5881716976750462, -0.8087360843031884],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "mqFacade",
+            "size": [13.601470508735444, 10.4],
+            "tint": "#e9cf9c",
+            "noAo": false,
+            "uvScale": [5, 1]
+          }
+        ]
+      },
+      {
+        "name": "raised-volume-16",
+        "parts": [
+          {
+            "kind": "prism",
+            "material": "flat",
+            "plan": [
+              [-3006.049857671218, -10166.7329506732],
+              [-3001.487899874616, -10159.455749075993],
+              [-2987.894252267101, -10166.90708183863],
+              [-2991.8357586751713, -10174.097667853353],
+              [-3001.6206186288014, -10169.643593472503]
+            ],
+            "vertical": [10.4, 12.2],
+            "tint": "#e6cca0"
+          }
+        ]
+      },
+      {
+        "name": "front-17",
+        "frame": {
+          "origin": [-3003.804382169569, -10162.951742012581],
+          "normal": [-0.8357054797012791, 0.5491778866608297],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-4.393142288118481, 4.393142288118481, -1, 12.2, -0.5, -0.02],
+            "bottomElevation": {
+              "region": "block",
+              "fraction": 0
+            },
+            "tint": "#e6cca0"
+          },
+          {
+            "kind": "panel",
+            "material": "mqPink",
+            "size": [8.786284576236962, 12.2],
+            "uvScale": [2, 1]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-4.413142288118481, -3.973142288118481, 0, 12.2, 0, 0.1],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [3.973142288118481, 4.413142288118481, 0, 12.2, 0, 0.1],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-4.5431422881184815, 4.5431422881184815, 12.2, 12.45, -0.4, 0.45],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-4.393142288118481, 4.393142288118481, 12.45, 13.1, -0.2, 0.05],
+            "tint": "#e9d0a6"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-4.343142288118481, -4.043142288118481, 13.1, 13.45, -0.22, 0.08],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.17,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [-4.193142288118481, 13.6, -0.07]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-2.2465711440592404, -1.9465711440592406, 13.1, 13.45, -0.22, 0.08],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.17,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [-2.0965711440592405, 13.6, -0.07]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-0.15, 0.15, 13.1, 13.45, -0.22, 0.08],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.17,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [0, 13.6, -0.07]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [1.946571144059241, 2.246571144059241, 13.1, 13.45, -0.22, 0.08],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.17,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [2.096571144059241, 13.6, -0.07]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [4.043142288118481, 4.343142288118481, 13.1, 13.45, -0.22, 0.08],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.17,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [4.193142288118481, 13.6, -0.07]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-3.793142288118481, 3.793142288118481, 4.3, 4.4799999999999995, 0, 0.75],
+            "tint": "#f2dfba"
+          }
+        ]
+      },
+      {
+        "name": "balcony-rail-18",
+        "frame": {
+          "origin": [-3003.804382169569, -10162.951742012581],
+          "normal": [-0.8357054797012791, 0.5491778866608297],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 4.4799999999999995, 0.72]
+          }
+        },
+        "parts": [
+          {
+            "kind": "rail",
+            "material": "rail",
+            "size": [7.586284576236962, 0.95],
+            "tint": "#2a2a2e"
+          }
+        ]
+      },
+      {
+        "name": "front-19",
+        "frame": {
+          "origin": [-3003.804382169569, -10162.951742012581],
+          "normal": [-0.8357054797012791, 0.5491778866608297],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-3.663142288118481, -3.423142288118481, 3.9, 4.3, 0, 0.45],
+            "tint": "#dfc49a"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [3.423142288118481, 3.663142288118481, 3.9, 4.3, 0, 0.45],
+            "tint": "#dfc49a"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-3.793142288118481, 3.793142288118481, 8.2, 8.379999999999999, 0, 0.75],
+            "tint": "#f2dfba"
+          }
+        ]
+      },
+      {
+        "name": "balcony-rail-20",
+        "frame": {
+          "origin": [-3003.804382169569, -10162.951742012581],
+          "normal": [-0.8357054797012791, 0.5491778866608297],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 8.379999999999999, 0.72]
+          }
+        },
+        "parts": [
+          {
+            "kind": "rail",
+            "material": "rail",
+            "size": [7.586284576236962, 0.95],
+            "tint": "#2a2a2e"
+          }
+        ]
+      },
+      {
+        "name": "front-21",
+        "frame": {
+          "origin": [-3003.804382169569, -10162.951742012581],
+          "normal": [-0.8357054797012791, 0.5491778866608297],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-3.663142288118481, -3.423142288118481, 7.799999999999999, 8.2, 0, 0.45],
+            "tint": "#dfc49a"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [3.423142288118481, 3.663142288118481, 7.799999999999999, 8.2, 0, 0.45],
+            "tint": "#dfc49a"
+          }
+        ]
+      },
+      {
+        "name": "shop-sign-22",
+        "frame": {
+          "origin": [-3003.804382169569, -10162.951742012581],
+          "normal": [-0.8357054797012791, 0.5491778866608297],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 3.2, 0.06]
+          }
+        },
+        "parts": [
+          {
+            "kind": "panel",
+            "material": "mqSign",
+            "size": [5, 0.9]
+          }
+        ]
+      },
+      {
+        "name": "front-23",
+        "frame": {
+          "origin": [-2994.5949417682223, -10163.006035310611],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-7.750961476114544, 7.750961476114544, -1, 12.2, -0.5, -0.02],
+            "bottomElevation": {
+              "region": "block",
+              "fraction": 0
+            },
+            "tint": "#e6cca0"
+          },
+          {
+            "kind": "panel",
+            "material": "mqPink",
+            "size": [15.501922952229087, 12.2],
+            "uvScale": [4, 1]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-7.770961476114543, -7.330961476114544, 0, 12.2, 0, 0.1],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [7.330961476114544, 7.770961476114543, 0, 12.2, 0, 0.1],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-7.900961476114544, 7.900961476114544, 12.2, 12.45, -0.4, 0.45],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-7.750961476114544, 7.750961476114544, 12.45, 13.1, -0.2, 0.05],
+            "tint": "#e9d0a6"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-7.700961476114544, -7.400961476114543, 13.1, 13.45, -0.22, 0.08],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.17,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [-7.550961476114543, 13.6, -0.07]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-5.813221107085908, -5.513221107085907, 13.1, 13.45, -0.22, 0.08],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.17,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [-5.663221107085907, 13.6, -0.07]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-3.9254807380572716, -3.625480738057272, 13.1, 13.45, -0.22, 0.08],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.17,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [-3.7754807380572717, 13.6, -0.07]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-2.037740369028636, -1.7377403690286362, 13.1, 13.45, -0.22, 0.08],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.17,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [-1.887740369028636, 13.6, -0.07]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-0.15, 0.15, 13.1, 13.45, -0.22, 0.08],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.17,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [0, 13.6, -0.07]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [1.7377403690286353, 2.037740369028635, 13.1, 13.45, -0.22, 0.08],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.17,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [1.8877403690286352, 13.6, -0.07]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [3.6254807380572713, 3.925480738057271, 13.1, 13.45, -0.22, 0.08],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.17,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [3.7754807380572712, 13.6, -0.07]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [5.513221107085907, 5.813221107085908, 13.1, 13.45, -0.22, 0.08],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.17,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [5.663221107085907, 13.6, -0.07]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [7.400961476114543, 7.700961476114544, 13.1, 13.45, -0.22, 0.08],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.17,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [7.550961476114543, 13.6, -0.07]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-7.150961476114544, -4.275480738057272, 4.3, 4.4799999999999995, 0, 0.75],
+            "tint": "#f2dfba"
+          }
+        ]
+      },
+      {
+        "name": "balcony-rail-24",
+        "frame": {
+          "origin": [-2994.5949417682223, -10163.006035310611],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [-5.713221107085908, 4.4799999999999995, 0.72]
+          }
+        },
+        "parts": [
+          {
+            "kind": "rail",
+            "material": "rail",
+            "size": [2.875480738057272, 0.95],
+            "tint": "#2a2a2e"
+          }
+        ]
+      },
+      {
+        "name": "front-25",
+        "frame": {
+          "origin": [-2994.5949417682223, -10163.006035310611],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-7.020961476114544, -6.780961476114544, 3.9, 4.3, 0, 0.45],
+            "tint": "#dfc49a"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-4.645480738057272, -4.405480738057272, 3.9, 4.3, 0, 0.45],
+            "tint": "#dfc49a"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-3.475480738057272, 3.475480738057272, 4.3, 4.4799999999999995, 0, 0.75],
+            "tint": "#f2dfba"
+          }
+        ]
+      },
+      {
+        "name": "balcony-rail-26",
+        "frame": {
+          "origin": [-2994.5949417682223, -10163.006035310611],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 4.4799999999999995, 0.72]
+          }
+        },
+        "parts": [
+          {
+            "kind": "rail",
+            "material": "rail",
+            "size": [6.950961476114544, 0.95],
+            "tint": "#2a2a2e"
+          }
+        ]
+      },
+      {
+        "name": "front-27",
+        "frame": {
+          "origin": [-2994.5949417682223, -10163.006035310611],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-3.345480738057272, -3.1054807380572718, 3.9, 4.3, 0, 0.45],
+            "tint": "#dfc49a"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [3.1054807380572718, 3.345480738057272, 3.9, 4.3, 0, 0.45],
+            "tint": "#dfc49a"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [4.275480738057272, 7.150961476114544, 4.3, 4.4799999999999995, 0, 0.75],
+            "tint": "#f2dfba"
+          }
+        ]
+      },
+      {
+        "name": "balcony-rail-28",
+        "frame": {
+          "origin": [-2994.5949417682223, -10163.006035310611],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [5.713221107085908, 4.4799999999999995, 0.72]
+          }
+        },
+        "parts": [
+          {
+            "kind": "rail",
+            "material": "rail",
+            "size": [2.875480738057272, 0.95],
+            "tint": "#2a2a2e"
+          }
+        ]
+      },
+      {
+        "name": "front-29",
+        "frame": {
+          "origin": [-2994.5949417682223, -10163.006035310611],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [4.405480738057272, 4.645480738057272, 3.9, 4.3, 0, 0.45],
+            "tint": "#dfc49a"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [6.780961476114544, 7.020961476114544, 3.9, 4.3, 0, 0.45],
+            "tint": "#dfc49a"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-7.150961476114544, -4.275480738057272, 8.2, 8.379999999999999, 0, 0.75],
+            "tint": "#f2dfba"
+          }
+        ]
+      },
+      {
+        "name": "balcony-rail-30",
+        "frame": {
+          "origin": [-2994.5949417682223, -10163.006035310611],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [-5.713221107085908, 8.379999999999999, 0.72]
+          }
+        },
+        "parts": [
+          {
+            "kind": "rail",
+            "material": "rail",
+            "size": [2.875480738057272, 0.95],
+            "tint": "#2a2a2e"
+          }
+        ]
+      },
+      {
+        "name": "front-31",
+        "frame": {
+          "origin": [-2994.5949417682223, -10163.006035310611],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-7.020961476114544, -6.780961476114544, 7.799999999999999, 8.2, 0, 0.45],
+            "tint": "#dfc49a"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-4.645480738057272, -4.405480738057272, 7.799999999999999, 8.2, 0, 0.45],
+            "tint": "#dfc49a"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-3.475480738057272, 3.475480738057272, 8.2, 8.379999999999999, 0, 0.75],
+            "tint": "#f2dfba"
+          }
+        ]
+      },
+      {
+        "name": "balcony-rail-32",
+        "frame": {
+          "origin": [-2994.5949417682223, -10163.006035310611],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [0, 8.379999999999999, 0.72]
+          }
+        },
+        "parts": [
+          {
+            "kind": "rail",
+            "material": "rail",
+            "size": [6.950961476114544, 0.95],
+            "tint": "#2a2a2e"
+          }
+        ]
+      },
+      {
+        "name": "front-33",
+        "frame": {
+          "origin": [-2994.5949417682223, -10163.006035310611],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-3.345480738057272, -3.1054807380572718, 7.799999999999999, 8.2, 0, 0.45],
+            "tint": "#dfc49a"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [3.1054807380572718, 3.345480738057272, 7.799999999999999, 8.2, 0, 0.45],
+            "tint": "#dfc49a"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [4.275480738057272, 7.150961476114544, 8.2, 8.379999999999999, 0, 0.75],
+            "tint": "#f2dfba"
+          }
+        ]
+      },
+      {
+        "name": "balcony-rail-34",
+        "frame": {
+          "origin": [-2994.5949417682223, -10163.006035310611],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "at": [5.713221107085908, 8.379999999999999, 0.72]
+          }
+        },
+        "parts": [
+          {
+            "kind": "rail",
+            "material": "rail",
+            "size": [2.875480738057272, 0.95],
+            "tint": "#2a2a2e"
+          }
+        ]
+      },
+      {
+        "name": "front-35",
+        "frame": {
+          "origin": [-2994.5949417682223, -10163.006035310611],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [4.405480738057272, 4.645480738057272, 7.799999999999999, 8.2, 0, 0.45],
+            "tint": "#dfc49a"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [6.780961476114544, 7.020961476114544, 7.799999999999999, 8.2, 0, 0.45],
+            "tint": "#dfc49a"
+          }
+        ]
+      },
+      {
+        "name": "front-36",
+        "frame": {
+          "origin": [-2990.5528853798614, -10167.388402907909],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-1.75, 1.75, 12.2, 16.2, -1.75, 1.75],
+            "tint": "#ecd3a8"
+          }
+        ]
+      },
+      {
+        "name": "turret-window-37",
+        "frame": {
+          "origin": [-2990.5528853798614, -10167.388402907909],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "yaw": 0,
+            "at": [0, 13.4, 1.72]
+          }
+        },
+        "component": "turret-window"
+      },
+      {
+        "name": "turret-window-38",
+        "frame": {
+          "origin": [-2990.5528853798614, -10167.388402907909],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "yaw": 1.5707963267948966,
+            "at": [0, 13.4, 1.72]
+          }
+        },
+        "component": "turret-window"
+      },
+      {
+        "name": "turret-window-39",
+        "frame": {
+          "origin": [-2990.5528853798614, -10167.388402907909],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "yaw": 3.141592653589793,
+            "at": [0, 13.4, 1.72]
+          }
+        },
+        "component": "turret-window"
+      },
+      {
+        "name": "turret-window-40",
+        "frame": {
+          "origin": [-2990.5528853798614, -10167.388402907909],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "yaw": 4.71238898038469,
+            "at": [0, 13.4, 1.72]
+          }
+        },
+        "component": "turret-window"
+      },
+      {
+        "name": "front-41",
+        "frame": {
+          "origin": [-2990.5528853798614, -10167.388402907909],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          }
+        },
+        "parts": [
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-2, 2, 16.2, 16.5, -2, 2],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-1.97, -1.53, 16.5, 17.1, -1.97, -1.53],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.2,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [-1.75, 17.28, -1.75]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [-1.97, -1.53, 16.5, 17.1, 1.53, 1.97],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.2,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [-1.75, 17.28, 1.75]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [1.53, 1.97, 16.5, 17.1, -1.97, -1.53],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.2,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [1.75, 17.28, -1.75]
+          },
+          {
+            "kind": "bounds",
+            "material": "flat",
+            "bounds": [1.53, 1.97, 16.5, 17.1, 1.53, 1.97],
+            "tint": "#f2dfba"
+          },
+          {
+            "kind": "sphere",
+            "material": "flat",
+            "radius": 0.2,
+            "segments": 4,
+            "tint": "#f2dfba",
+            "at": [1.75, 17.28, 1.75]
+          }
+        ]
+      },
+      {
+        "name": "turret-rail-42",
+        "frame": {
+          "origin": [-2990.5528853798614, -10167.388402907909],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "yaw": 0,
+            "at": [0, 16.5, 1.75]
+          }
+        },
+        "component": "turret-rail"
+      },
+      {
+        "name": "turret-rail-43",
+        "frame": {
+          "origin": [-2990.5528853798614, -10167.388402907909],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "yaw": 1.5707963267948966,
+            "at": [0, 16.5, 1.75]
+          }
+        },
+        "component": "turret-rail"
+      },
+      {
+        "name": "turret-rail-44",
+        "frame": {
+          "origin": [-2990.5528853798614, -10167.388402907909],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "yaw": 3.141592653589793,
+            "at": [0, 16.5, 1.75]
+          }
+        },
+        "component": "turret-rail"
+      },
+      {
+        "name": "turret-rail-45",
+        "frame": {
+          "origin": [-2990.5528853798614, -10167.388402907909],
+          "normal": [0.48067151317933315, 0.8769007335028807],
+          "elevation": {
+            "base": true
+          },
+          "local": {
+            "yaw": 4.71238898038469,
+            "at": [0, 16.5, 1.75]
+          }
+        },
+        "component": "turret-rail"
+      }
+    ]
+  }
+]

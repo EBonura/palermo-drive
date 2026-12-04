@@ -1,4 +1,5 @@
 // Car radio: shuffled Sicilian / southern-Italian tracks with crossfades. Owned by the music work.
+import { clamp } from './math.js';
 //
 //   import { createRadio } from './radio.js';
 //   createRadio({ game });          // once, after setupUI(); everything else is automatic
@@ -19,6 +20,7 @@
 // - The radio has no widget of its own. What the player should read (the label, the title, the credits, and whether a pub or a scene has borrowed the line) is one small
 //   `view`, and a change of it is announced with the window event 'pd-radio' (detail: the view); src/ui.js draws it in the bar and in the menu panel.
 
+import stationInfo from '../assets/audio/radio-stations.json' with { type: 'json' };
 import { onAudioRecover } from './audio-recover.js';
 import { musicUrl, musicCross } from './music-url.js';   // where the files are: next to the game, or a bucket
 
@@ -104,21 +106,17 @@ const PALIFORNIA = [   // [id, title, artist]
   ['sidera-cara-ninfa', 'Cara Ninfa', 'Sidéra'],
   ['adamel333-wont-make-a-sound', "won't make a sound", 'adamel333'],
 ].map(([id, title, by]) => ({ id, title, by }));
-// The credit line of the tapes (src/tapes-data.js): the Sessanta SeCunti YouTube Shorts of Dario Cascio (The Sicilian Wanderer), used with his authorization (23 Nov 2026). Credits: assets/music/CREDITS.md.
+// The credit line of the tapes (assets/missions/tapes.json): the Sessanta SeCunti YouTube Shorts of Dario Cascio (The Sicilian Wanderer), used with his authorization (23 Nov 2026). Credits: assets/music/CREDITS.md.
 export const SESSANTA_BY = 'Dario Cascio - Sicilian Wanderer';
 // The stations, in the order the station button goes through them. name: what the bar and the menu panel show before a track starts.
-export const STATIONS = [
-  { id: 'abbanniata', name: 'Radio Abbanniata', sub: ['Musica popolare', 'Folk and popular'], tracks: TRACKS },
-  { id: 'lamiera', name: 'Radio Lamiera', sub: ['Rock & metal', 'Rock & metal'], tracks: LAMIERA },   // sub: draft
-  { id: 'palifornia', name: 'Radio Palifornia', sub: ['Rap, funk & rock', 'Rap, funk & rock'], tracks: PALIFORNIA },   // sub: draft
-];
+const stationTracks = { abbanniata: TRACKS, lamiera: LAMIERA, palifornia: PALIFORNIA };
+export const STATIONS = stationInfo.map(({ id, name, sub }) => ({ id, name, sub, tracks: stationTracks[id] }));
 
 const XFADE = 4;          // seconds of overlap when a track runs out
 const PRELOAD = 30;       // start loading the next track when this many seconds of the current one are left
 const SKIP_FADE = 1.2;    // seconds when the player skips or switches on
 const OFF_FADE = 0.5;
 const DUCK = { play: 1, pause: 0.22, title: 0.6, over: 0.3 };
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 const T = {   // [italiano, english]
   now: ['In onda', 'Now playing'],

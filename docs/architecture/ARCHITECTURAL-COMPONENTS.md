@@ -1,0 +1,57 @@
+# Architectural components
+
+The asset registry compiles architectural profiles and their dependencies from [assets/definitions/architecture](../../assets/definitions/architecture). It dispatches `column`, `arch`, `balcony`, `stairs` and `moulding` through [one generator module](../../src/architecture/generators.js). The landmark sink sends geometry to the existing world-space material bins so tile geometry, canvas materials, texture projection, batching and shadows remain under the landmark renderer's ownership. The inspector uses the same generator commands in model space. Its material swatches represent the asset references while the game uses the existing landmark canvas painters. [Landmark sink](../../src/architecture/landmark-parts.js), [Inspector geometry](../../src/architecture/preview.js)
+
+## Authoring
+
+| Family | Editable definition | Runtime contract |
+| --- | --- | --- |
+| Columns | Rectangular or tapered round sections for base, shaft and capital. Each section carries dimensions, material and tint. Round sections accept the actual radial segment count and yaw. | Named column rows have facade-local X positions. Their placement stays in the existing facade frame. A box section marked as a collision base supplies the exact local plinth footprint to runtime wall construction and the inspector. |
+| Arches | Circular or pointed aperture, width from the radius, spring height, bottom, wall extents, depth, material and curve segments. | The original wall projection is part of the monument. The Cutò base profile supplies the main vault's spring and radius. Its rear variant fits the existing rear aperture and should be updated alongside the main one if the physical passage dimensions change. The vault itself retains the custom inward-facing mesh and camera behavior. The established city `archBay` helper reuses the same aperture path, preserving its original extrusion and pointed crown arithmetic. |
+| Balconies | Slab, moulding, optional evenly spaced corbels and three ironwork panels. The parameters include dimensions, offsets, repetition spacing and material references. | Cutò supplies the span, elevation, depth, rail height and support choice for each facade slot. The inspector's standalone component uses its profile's baseline span and dimensions. Geometry of stone detail and ironwork comes from the same profile in both cases. |
+| Stairs | Local flights with signed rise and direction, tread width, count, landing, tint and material. Layered steps describe overlapping platforms with diminishing rise and widening extents. | The landmark supplies the terrain base where required. Adjacent walls, fence rules, navigation and collision remain under the landmark descriptor. |
+| Mouldings and cornices | Ordered horizontal sections with overhangs, depths, material and tint, and optional repeated triangular brackets. | A facade supplies its local span and offset. The generator preserves both the ordered edges of each slab and the bracket spacing. |
+
+The [Cutò front colonnade](../../assets/definitions/architecture/columns.json) is a working data-only assembly. Its `cuto-front-colonnade` definition references the same Doric column for every position and groups the placements into the named north portal, south portal and central arch rows. Change the number of columns or their facade-local X positions by adding, removing or editing a leaf reference in a row. Change the section dimensions or material reference in `column-cuto-doric`. The catalog compiler validates row structure, dependencies and the optional plinth section. Then regenerate the catalog with `node tools/build/assets.mjs`. The two central lanterns retain their original separately authored attachment points.
+
+The existing generic composition evaluator supports full transforms, anchors, repeats, mirrors and variant references for architectural profiles. The landmark `column-rows` layout deliberately validates an X-only subset so its inspector layout agrees with the legacy material-binned sink. This lets the sink preserve the facade-local arithmetic that drove the original UVs. Portal rows bind by their stable names. Full landmark transforms require a compatible world-space sink and corresponding collision projection.
+
+## First architectural migration
+
+| Site | Migrated asset use |
+| --- | --- |
+| Arco di Cutò | Six Doric columns in three rows, four facade openings (central, two outer portals and rear), and 26 balcony instances with the existing railing and corbel placements. |
+| Palazzo delle Poste | Twelve marble columns from a second profile and a named row. Their different proportions and material treatment remain in the authored data. |
+| Mura delle Cattive | Two stair flights with eight and twenty steps and one landing. |
+
+The first architectural migration added **seven model definitions** (five architectural generator profiles and two column compositions), including **two variants** of the arch profile, and **seven architectural material references**. Three landmarks use the new authored assets directly. The shared `archBay` aperture path is also used at 17 existing JavaScript call sites, including the pointed spans at Ponte dell'Ammiraglio and the main portal at Politeama. Five Cutò geometry helpers were removed (`column`, `balcony`, `archHole`, `wallShape` and `shapePart`). The Poste column loop and the loggia's inline tread function and loops were replaced by the shared generators. The existing `bx`, `cyl`, `panel`, `part`, and material merge remain the renderer's primitives.
+
+Run `node tools/tests/architecture-landmarks.mjs` to compare against the original [2242da8 fixture](../../tools/tests/fixtures/architecture-landmarks-2242da8.json). It runs the normal landmark builders on a deterministic sloped terrain hook with the original area data and compares SHA-256 digests of all mesh index and attribute bytes, world matrices, bounds, material and texture metadata, complete batch order and shadow flags. It separately compares collision walls, placement and the Cutò passage metadata. A rebuild checks shared material identity, per-build geometry ownership and disposal events. The original six fixture cases cover the three authored migrations, Ponte dell'Ammiraglio and Politeama as the pointed and round `archBay` cases, and Teatro Massimo as a reference. Browser QA covers actual canvas and lighting output.
+
+In that first migration, the three directly edited monument modules and the landmark kit moved from 1,398 to 1,393 physical lines (52 added, 57 removed) relative to `2242da8`. Figures exclude the shared architecture modules, inspector, test code and generated catalog. The four authoring files add 159 physical lines. The footprint definitions remain in their separate catalog.
+
+## Iron balconies and church footprints
+
+The iron balcony profile in [openings-and-balconies.json](../../assets/definitions/architecture/openings-and-balconies.json) supplies the slab, triangular brackets and three rail panels for 33 balconies at Palazzo Utveggio, 12 at Palazzo Dato and 20 at Palazzo Ziino. The base profile and five variants specify width, projection, slab tint, bracket size and additional supports. The landmark builders retain facade placement and the original painted material.
+
+Seven churches in batches I and J now read their footprints, heights and facade frames from the [landmark catalog](../../assets/definitions/landmarks/footprints.json). They share the world-to-facade projection, clipping and solid outline calculation in [footprints.js](../../src/architecture/footprints.js). The regression fixture now checks all sixteen landmarks.
+
+## Mouldings and entrance stairs
+
+- Five [moulding profiles](../../assets/definitions/architecture/mouldings.json) drive the cornices of Arco di Cutò, Palazzo Dato, Palazzo Ziino and Palazzo Branciforte and the projecting bands of the Palazzo delle Poste entablature. Dato, Ziino and Branciforte use the same triangular bracket shape as the iron balconies, with the original spacing and facade offsets. Branciforte has a separate side profile.
+- Palazzo delle Poste now uses a shared [layered stair flight](../../assets/definitions/architecture/stairs.json) for all 14 entrance steps. The landmark supplies the terrain base and uses the authored flight extent for the side supports. The Santuario di Santa Rosalia terrace uses a descending five-tread flight in the same generator, preserving its alternating tints and orientation.
+- `node tools/tests/architecture-components.mjs` checks isolated previews, bracket repetition and the terrain base of layered steps. The standard landmark fixture includes the Santuario. The geographic fixture covers all active descriptors in the affected batches, including their adjacent masonry and placement.
+
+## Complete landmark packages
+
+[Landmark packages](../../assets/definitions/landmarks/packages.json) describe the Floating dock, the Hotel Eufemia sign, the Stele di Capaci and both Porta Carini pylons. Four definitions cover five registered landmarks through the Porta Carini east variant. Ordered named groups describe placement frames, material paints, geometry and repetitions. The Capaci package also owns the collision segments and vegetation clearance circles. The pylons use the existing geographic footprint keys and place their recesses relative to the terrain.
+
+The [package builder](../../src/landmarks/package-builder.js) uses the landmark kit for boxes, panels, footprint prisms and lathe profiles and supports explicit triangles for the asymmetric Capaci stele. It supplies the existing registry descriptor shape and also builds isolated groups for the Inspector with the same transforms and painter dependencies. The Floating dock and Hotel Eufemia renderer modules were removed. The Capaci and Porta Carini constructors were removed from their shared modules. Across those landmark modules and their registry, 129 physical lines were removed and 11 added. The reusable builder and schema add 370 physical lines.
+
+Run `node tools/tests/architecture-landmarks.mjs --packages` to compare all five packages with the original renderers. The fixture checks mesh attributes and indices, material parameters, canvas draw commands, transforms, bounds, collisions, culling metadata, descriptor order and tree clearance.
+
+## Mondello landmark family
+
+All eleven Mondello descriptors use the same [landmark package builder](../../src/landmarks/package-builder.js), and the dedicated renderer module has been removed. Four cabin stretches and three lamp stretches share the [shoreline definition](../../assets/definitions/landmarks/mondello-shore.json). The [seafront definitions](../../assets/definitions/landmarks/mondello-buildings.json) assemble the harbour and tower, harbour front, Hotel La Torre with its watchtower, and Palazzo on Piazza Mondello. Piazza Mondello also reuses the double lamp component.
+
+Named terrain regions preserve the original sample locations for foundations and tower bases. The coastal layout functions retain the seeded boat distribution, shoreline sampling, facade subdivision and terrace placement. The geometric recipes, layouts, colours and stream descriptors live in the catalog. Existing canvas painters retain the cabin, stone and painted facade textures. The `--urban-families` regression compares the registered sites across both slope and intertidal terrain against the pre-migration renderers.

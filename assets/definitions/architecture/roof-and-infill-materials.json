@@ -1,0 +1,7 @@
+[
+  {"schemaVersion":1,"id":"architecture-dark-kit","category":"material","generator":"architectural-material","key":"dark","color":"#332a26"},
+  {"schemaVersion":1,"id":"architecture-clay-roof-kit","category":"material","generator":"architectural-material","key":"tile","color":"#b8744f"},
+  {"schemaVersion":1,"id":"architecture-mercede-wall","category":"material","generator":"architectural-material","key":"bkMeWall","color":"#c3a784"},
+  {"schemaVersion":1,"id":"architecture-sant-andrea-wall","category":"material","generator":"architectural-material","key":"bkAnWall","color":"#e6dcc4"},
+  {"schemaVersion":1,"id":"architecture-sant-agata-nave","category":"material","generator":"architectural-material","key":"bpSANave","color":"#e5ccaa"}
+]

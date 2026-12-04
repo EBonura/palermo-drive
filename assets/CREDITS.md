@@ -2,7 +2,7 @@
 
 **Stu gioco è gratis e open source, si u pagaisti ti futtiaru i picciuli**
 
-The player vehicles (three lape, three two-wheelers and a tamarro hatchback, with all tuning parts and sticker designs) are built procedurally in code<!-- src/vehicle-models.js and src/vehicle-art.js; the Calessino lapa is in src/vehicle.js -->; the Calessino "lapa" was the first, including the
+The player vehicles (three lape, three two-wheelers and a tamarro hatchback, with all tuning parts and sticker designs) are built procedurally in code<!-- src/vehicles/vehicle-models.js and src/vehicles/vehicle-art.js; the Calessino lapa is in src/vehicles/vehicle.js -->; the Calessino "lapa" was the first, including the
 three livery textures (royal blue, white and burgundy, and the hand-painted Sicilian cart folk-art pattern, all
 drawn on canvases in code). No external model or texture is used for it.
 
@@ -21,7 +21,7 @@ No attribution is required, credit is given anyway.
 
 ## Audio
 
-The engine, horn melodies and subwoofer beat are synthesised in code<!-- Web Audio, src/vehicle-audio.js --> (no sample), and so are the traffic rumble, the cars passing by and the beeps of the traffic's horns<!-- src/city-audio.js -->. The recordings are: The short game sounds (menus, fares, missions, races, the police, things knocked over) and the wind, crickets, gulls, hooves and the tram's rumble are synthesised too<!-- src/sfx.js -->; the recordings among them are in the table.
+The engine, horn melodies and subwoofer beat are synthesised in code<!-- Web Audio, src/vehicles/vehicle-audio.js --> (no sample), and so are the traffic rumble, the cars passing by and the beeps of the traffic's horns<!-- src/city-audio.js -->. The recordings are: The short game sounds (menus, fares, missions, races, the police, things knocked over) and the wind, crickets, gulls, hooves and the tram's rumble are synthesised too<!-- src/sfx.js -->; the recordings among them are in the table.
 
 | File | Author | Source | Licence | Changes |
 | --- | --- | --- | --- | --- |
@@ -51,7 +51,7 @@ The engine, horn melodies and subwoofer beat are synthesised in code<!-- Web Aud
 
 All vehicle models are built in code<!-- assets/traffic/models.js -->; no external model or texture is used.
 
-The AMAT bus lines<!-- assets/traffic/bus-routes.js --> (line numbers, destinations, route geometry and the
+The AMAT bus lines<!-- assets/traffic/bus-routes.json --> (line numbers, destinations, route geometry and the
 stops attached to each route) are derived from OpenStreetMap bus route relations<!-- fetched with Overpass and
 cached in data/bus_routes_osm.json; baked by assets/traffic/bake-bus.cjs -->; bus stop positions also come from OpenStreetMap<!-- data/props_osm.json -->.
 Map data © OpenStreetMap contributors, available under the Open Database
@@ -94,7 +94,7 @@ The ground heights of the whole-city tiles come from three open datasets. Nothin
 | Urban Atlas Street Tree Layer 2018 | Copernicus Land Monitoring Service, European Environment Agency (EEA) | https://land.copernicus.eu/local/urban-atlas | free, full and open, source acknowledged | canopy polygons turned into thinned tree positions |
 | Perimetrazione aree verdi (medians, islands, verges, flowerbeds) | Comune di Palermo | https://opendata.comune.palermo.it/opendata-dataset.php?dataset=278 | CC BY 4.0 | polygons reprojected and drawn as grass over the street layers |
 
-## Buses, trams and fountains (assets/traffic/bus-routes.js, assets/traffic/tram-lines.js, world/)
+## Buses, trams and fountains (assets/traffic/bus-routes.json, assets/traffic/tram-lines.json, world/)
 
 | Data | Author | Source | Licence | Changes |
 | --- | --- | --- | --- | --- |

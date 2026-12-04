@@ -6,16 +6,17 @@
 //   What the compositor draws per frame, from its own description of the frame: render passes, quads, and the area it has to blend against the area it can lay down opaque, in screens (1 = the whole window once);
 //   and every layer with its size, where it sits and why it is a layer.
 // --q clean (every page layer hidden) is the floor: the canvas alone.
-// Counts and areas are exact and are what to compare. Times are this Mac's with only the page's main thread slowed down: never a phone's. Chrome's emulation keeps the compositor at scale 1, so a layer's size here is
+// Counts and areas are exact and are what to compare. Times are this host's with only the page's main thread slowed down: never a phone's. Chrome's emulation keeps the compositor at scale 1, so a layer's size here is
 // in CSS pixels: the phone holds DPR x DPR times as many.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { CHROME, GPU_ARGS } from '../build/browser.mjs';
+import { startServer } from '../build/serve.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '../..');
 const puppeteer = createRequire(path.join(REPO, 'tools/build/package.json'))('puppeteer-core');
-const { startServer } = await import(path.join(REPO, 'tools/build/serve.mjs'));
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const ROOT = path.resolve(arg('root', path.join(REPO, 'dist'))), OUT = path.resolve(arg('out', '.')), LABEL = arg('label', 'run'), SECS = +arg('secs', 4), CPU = +arg('cpu', 4), EXTRA = arg('q', '');
 const [VW, VH, DPR] = arg('size', '680x277x3').split('x').map(Number), RAW = arg('raw'), SHOTS = arg('shots');
@@ -28,7 +29,7 @@ const SCENES = {
   parked: { q: 'time=13&at=17.5,0,0' },
   night: { q: 'time=22&at=17.5,0,0' },
   drive: { q: 'time=13&at=133,229,-2.66', drive: [MAQUEDA, 12] },
-  mission: { q: 'time=13&event=fare:qc&auto', pre: async page => { await page.waitForFunction(() => window.__missions?.S?.ev, { timeout: 90000, polling: 250 }).catch(() => {}); } },
+  mission: { q: 'time=13&event=fare:qc&auto', pre: async page => { await page.waitForFunction(() => document.querySelector('#ev-hud.on'), { timeout: 90000, polling: 250 }); } },
   balloons: { q: 'time=13&at=17.5,0,0', pre: async page => { await page.evaluate(() => { const G = window.game, c = G.car; window.__bal = setInterval(() => { for (let i = 0; i < 2; i++) G.shout(c.x + (Math.random() - 0.5) * 14, 2.2, c.z + 6 + Math.random() * 14); }, 500); }); } },
 };
 SCENES.arrow = { q: 'time=13&at=17.5,0,0', pre: async page => { await page.evaluate(() => { const e = document.querySelector('.ev-edge'); e.classList.add('on'); e.style.transform = 'translate(340px, 150px)'; }); } };   // parked, with a mission's arrow at the edge shown by hand: its pulse alone
@@ -70,7 +71,7 @@ const CATS = ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'dis
 const COLS = [['UpdateLayoutTree', 'style'], ['Layout', 'layout'], ['Paint', 'paint'], ['RasterTask', 'raster'], ['PictureLayer::Update', 'layers updated'], ['Commit', 'commit'], ['TextureLayer::PushPropertiesTo', 'canvas textures']];
 
 const { server, port } = await startServer(ROOT, '');
-const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--enable-gpu-rasterization', '--ignore-gpu-blocklist'] });
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: [...GPU_ARGS, '--enable-gpu-rasterization'] });
 const report = { label: LABEL, root: ROOT, size: [VW, VH, DPR], cpu: CPU, secs: SECS, q: EXTRA, scenes: {} };
 const md = [`## ${LABEL} (${VW} x ${VH} at ratio ${DPR}, CPU ${CPU}x, ${SECS} s${EXTRA ? ', ?' + EXTRA : ''})`, ''];
 const VIEW = VW * VH, lname = l => String(l.layer_name || '').replace(/^Layout\w+ ?(\([^)]*\))? ?/, '').replace(/^DIV /, 'div ').replace(/^CANVAS /, 'canvas ').slice(0, 48);
@@ -134,7 +135,7 @@ for (const name of names) {
   md.push(`### ${name}: ${frames} frames in ${real.toFixed(1)} s (${S.fps} a second)${errs.length ? ', ERRORS ' + errs.join(' | ') : ''}`, '',
     `context alpha ${info.attr.alpha}, antialias ${info.attr.antialias}, desynchronized ${info.attr.desynchronized}, powerPreference ${info.attr.powerPreference}; buffer ${info.buf.join(' x ')}, canvas ${info.css.join(' x ')} CSS px at ratio ${info.dpr}`, '',
     '| per frame | ' + COLS.map(c => c[1]).join(' | ') + ' | style elements | DOM writes |', '| --- | ' + COLS.map(() => '---').join(' | ') + ' | --- | --- |',
-    '| count | ' + COLS.map(c => S.per[c[1]]).join(' | ') + ` | ${S.styleEls} | ${S.writes} |`, '| ms (this Mac) | ' + COLS.map(c => S.ms[c[1]]).join(' | ') + ' | | |', '',
+    '| count | ' + COLS.map(c => S.per[c[1]]).join(' | ') + ` | ${S.styleEls} | ${S.writes} |`, '| ms (this host) | ' + COLS.map(c => S.ms[c[1]]).join(' | ') + ' | | |', '',
     `the compositor's frame: ${F.passes} passes (most ${F.maxPasses}), ${F.quads} quads, ${F.blended} screens blended, ${F.opaque} opaque`, '',
     'DOM writes: ' + (Object.entries(info.by).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => `${k} ${(v / frames).toFixed(2)}`).join(', ') || 'none'), '',
     'painted: ' + (Object.entries(paintBy).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k} ${(v / frames).toFixed(2)}`).join(', ') || 'nothing'), '',

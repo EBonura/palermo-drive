@@ -1,0 +1,1255 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "landmark-church-sant-orsola",
+    "category": "landmark",
+    "generator": "package",
+    "placement": {
+      "name": "Chiesa di Sant'Orsola",
+      "renderName": "Chiesa di Sant'Orsola",
+      "origin": [143, 305],
+      "radius": 50,
+      "skipIds": ["w279886914"]
+    },
+    "church": {
+      "key": "so",
+      "facade": {
+        "painter": "sant-orsola",
+        "width": 12.8,
+        "height": 15.8,
+        "texture": [304, 376],
+        "path": [
+          ["moveTo", -6.4, 0],
+          ["lineTo", 6.4, 0],
+          ["lineTo", 6.4, 14.2],
+          ["lineTo", 4.4, 14.2],
+          ["lineTo", 0, 15.799999999999999],
+          ["lineTo", -4.4, 14.2],
+          ["lineTo", -6.4, 14.2],
+          ["lineTo", -6.4, 0]
+        ]
+      },
+      "outline": [158.6, 289.9, 160.5, 293.5, 166.3, 304.9, 141.4, 317.4, 139.9, 314.4, 136.9, 315.1, 134.5, 313.9, 132.9, 310.1, 133.3, 308, 134.8, 306.4, 133.2, 303.6, 137.3, 301.3, 141.8, 298.8, 154.6, 291.9],
+      "origin": [163.4, 299.2],
+      "normal": [0.891, -0.453],
+      "terrainSamples": [
+        [-5.120000000000001, 2],
+        [5.120000000000001, 2],
+        [0, 3]
+      ],
+      "eaves": 9.3,
+      "nave": {
+        "top": 12.8,
+        "bounds": [-5.9, 5.9, -1, -27],
+        "rise": 2.9,
+        "reverseDepth": true
+      },
+      "wall": {
+        "style": "banded-bay",
+        "base": "#e6dcc4",
+        "trim": "#c7a064",
+        "highlight": "#d4b078"
+      },
+      "seed": 7121,
+      "ornaments": [
+        {"kind": "bounds", "material": "flat", "bounds": [-6.6, 6.6, 8, 9.350000000000001, -1.35, 0.5], "tint": "#c9a468", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.6, 6.6, 13.299999999999999, 14.25, -1.35, 0.5], "tint": "#c9a468", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.1, -1.9, 1, 8, -0.05, 0.28], "tint": "#c7a064", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.4, -3.6, 1, 8, -0.05, 0.28], "tint": "#c7a064", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.58, -2.8200000000000003, 10.600000000000001, 13.299999999999999, -0.05, 0.2], "tint": "#c7a064", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.35, -5.65, 10.600000000000001, 13.299999999999999, -0.05, 0.2], "tint": "#c7a064", "noAo": true},
+        {"kind": "panel", "material": "balus", "size": [1.2, 0.9], "frame": [["translate", -4.65, 10.8, 0.12]], "uvScale": [1.3333333333333333, 1]},
+        {"kind": "bounds", "material": "flat", "bounds": [1.9, 3.1, 1, 8, -0.05, 0.28], "tint": "#c7a064", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [3.6, 5.4, 1, 8, -0.05, 0.28], "tint": "#c7a064", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [2.8200000000000003, 3.58, 10.600000000000001, 13.299999999999999, -0.05, 0.2], "tint": "#c7a064", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [5.65, 6.35, 10.600000000000001, 13.299999999999999, -0.05, 0.2], "tint": "#c7a064", "noAo": true},
+        {"kind": "panel", "material": "balus", "size": [1.2, 0.9], "frame": [["translate", 4.65, 10.8, 0.12]], "uvScale": [1.3333333333333333, 1]},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.3, 2.3, 5.9, 6.6, -0.05, 0.55], "tint": "#aaa597", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2, -1.1, 1, 5.9, -0.05, 0.25], "tint": "#b9b3a6", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [1.1, 2, 1, 5.9, -0.05, 0.25], "tint": "#b9b3a6", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2, 2, 5.5, 5.9, -0.05, 0.25], "tint": "#b9b3a6", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.4909399821439253, 2.4909399821439253, -0.17, 0.17, 0, 0.5], "tint": "#c9a468", "noAo": true, "frame": [["translate", -2.2, 15, -1], ["roll", 0.348771003583907]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.4909399821439253, 2.4909399821439253, -0.17, 0.17, 0, 0.5], "tint": "#c9a468", "noAo": true, "frame": [["translate", 2.2, 15, -1], ["roll", -0.348771003583907]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.4, 0.4, 15.7, 16.2, -0.9, -0.4], "tint": "#c9a468", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.06, 0.06, 16.2, 17.599999999999998, -0.7, -0.6], "tint": "#3e3a36", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.5, 0.5, 17, 17.119999999999997, -0.7, -0.6], "tint": "#3e3a36", "noAo": true},
+        {"kind": "sphere", "material": "flat", "radius": 0.32, "segments": 6, "tint": "#c9a468", "frame": [["translate", -4.7, 14.549999999999999, -0.6]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.32, "segments": 6, "tint": "#c9a468", "frame": [["translate", 4.7, 14.549999999999999, -0.6]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "tufa", "bounds": [6.6, 10.3, 8.8, 17.9, -4.5, -0.3], "tint": "#dcb97e"},
+        {"kind": "bounds", "material": "flat", "bounds": [6.3999999999999995, 10.5, 17.9, 18.45, -4.7, -0.09999999999999998], "tint": "#c9a468", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [6.449999999999999, 10.450000000000001, 14.299999999999999, 14.6, -4.65, -0.15], "tint": "#c9a468", "noAo": true},
+        {
+          "kind": "extrude",
+          "material": "dark",
+          "path": [
+            ["moveTo", -0.75, 0],
+            ["lineTo", 0.75, 0],
+            ["lineTo", 0.75, 2.05],
+            ["absarc", 0, 2.05, 0.75, 0, 3.141592653589793, false],
+            ["lineTo", -0.75, 0]
+          ],
+          "depth": 0.1,
+          "noAo": true,
+          "frame": [
+            ["translate", 8.45, 14.799999999999999, -0.32],
+            ["yaw", 0]
+          ],
+          "at": [0, 0, -0.08]
+        },
+        {"kind": "bounds", "material": "flat", "bounds": [-0.9, 0.9, -0.12, 0, -0.1, 0.1], "tint": "#c9a468", "noAo": true, "frame": [["translate", 8.45, 14.799999999999999, -0.32], ["yaw", 0]]},
+        {
+          "kind": "extrude",
+          "material": "dark",
+          "path": [
+            ["moveTo", -0.75, 0],
+            ["lineTo", 0.75, 0],
+            ["lineTo", 0.75, 2.05],
+            ["absarc", 0, 2.05, 0.75, 0, 3.141592653589793, false],
+            ["lineTo", -0.75, 0]
+          ],
+          "depth": 0.1,
+          "noAo": true,
+          "frame": [
+            ["translate", 10.32, 14.799999999999999, -2.4],
+            ["yaw", 1.5707963267948966]
+          ],
+          "at": [0, 0, -0.08]
+        },
+        {"kind": "bounds", "material": "flat", "bounds": [-0.9, 0.9, -0.12, 0, -0.1, 0.1], "tint": "#c9a468", "noAo": true, "frame": [["translate", 10.32, 14.799999999999999, -2.4], ["yaw", 1.5707963267948966]]},
+        {"kind": "bounds", "material": "flat", "bounds": [6.38, 6.819999999999999, 14.6, 17.9, -0.52, -0.07999999999999999], "tint": "#c9a468", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [10.08, 10.520000000000001, 14.6, 17.9, -0.52, -0.07999999999999999], "tint": "#c9a468", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [6.38, 6.819999999999999, 14.6, 17.9, -4.72, -4.28], "tint": "#c9a468", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [10.08, 10.520000000000001, 14.6, 17.9, -4.72, -4.28], "tint": "#c9a468", "noAo": true},
+        {"kind": "pyramid", "material": "lead", "size": [4.300000000000001, 4.8, 1.3], "tint": "#b9b8ae", "at": [8.45, 18.45, -2.4]},
+        {"kind": "bounds", "material": "flat", "bounds": [8.399999999999999, 8.5, 19.75, 20.9, -2.4499999999999997, -2.35], "tint": "#3e3a36", "noAo": true}
+      ],
+      "extraSolids": [
+        {
+          "outline": [156.4007, 295.3579, 154.6793, 291.9721, 158.68880000000001, 289.9336, 160.4102, 293.3194],
+          "height": 18.5
+        }
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-church-madonna-del-lume",
+    "category": "landmark",
+    "generator": "package",
+    "placement": {
+      "name": "Chiesa della Madonna del Lume",
+      "renderName": "Chiesa della Madonna del Lume",
+      "origin": [386, -303],
+      "radius": 50,
+      "skipIds": ["w86886719"]
+    },
+    "church": {
+      "key": "lu",
+      "facade": {
+        "painter": "madonna-del-lume",
+        "width": 11.2,
+        "height": 14.2,
+        "texture": [300, 380],
+        "path": [
+          ["moveTo", -5.6, 0],
+          ["lineTo", 5.6, 0],
+          ["lineTo", 5.6, 7.6],
+          ["lineTo", 5.4, 7.6],
+          ["lineTo", 5.4, 9],
+          ["bezierCurveTo", 4.6, 9.1, 3.5, 10, 3.3, 11.6],
+          ["lineTo", 3.3, 12.2],
+          ["lineTo", 3.7, 12.2],
+          ["lineTo", 0, 14.2],
+          ["lineTo", -3.7, 12.2],
+          ["lineTo", -3.3, 12.2],
+          ["lineTo", -3.3, 11.6],
+          ["bezierCurveTo", -3.5, 10, -4.6, 9.1, -5.4, 9],
+          ["lineTo", -5.4, 7.6],
+          ["lineTo", -5.6, 7.6],
+          ["lineTo", -5.6, 0]
+        ]
+      },
+      "outline": [380.7, -313, 391.4, -316.2, 404, -290.3, 385.5, -281.6, 378.5, -305.6, 377.3, -309.8],
+      "origin": [386, -314.6],
+      "normal": [-0.287, -0.958],
+      "terrainSamples": [
+        [-4.4799999999999995, 2],
+        [4.4799999999999995, 2],
+        [0, 3]
+      ],
+      "eaves": 7.6,
+      "nave": {
+        "top": 12.4,
+        "bounds": [-5, 5, -1, -27],
+        "rise": 3,
+        "reverseDepth": true
+      },
+      "wall": {
+        "style": "banded-bay",
+        "base": "#d2b98f",
+        "trim": "#a89680",
+        "highlight": "#b9a68a"
+      },
+      "seed": 7221,
+      "ornaments": [
+        {"kind": "bounds", "material": "flat", "bounds": [-5.8, 5.8, 6.199999999999999, 7.6499999999999995, -1.35, 0.5], "tint": "#b9a68a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.55, 3.55, 11.649999999999999, 12.25, -1.35, 0.5], "tint": "#b9a68a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.4499999999999997, -1.65, 1.7, 6.199999999999999, -0.05, 0.2], "tint": "#b9a68a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.65, -2.85, 1.7, 6.199999999999999, -0.05, 0.2], "tint": "#b9a68a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.6, -5, 1.7, 6.199999999999999, -0.05, 0.2], "tint": "#b9a68a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.37, -1.83, 9, 11.6, -0.05, 0.16], "tint": "#b9a68a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.17, -2.63, 9, 11.6, -0.05, 0.16], "tint": "#b9a68a", "noAo": true},
+        {"kind": "cylinder", "material": "flat", "upper": 0.18, "lower": 0.3, "height": 0.5, "segments": 6, "tint": "#c0ad8e", "frame": [["translate", -4.1, 12.799999999999999, -0.6]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.3, "segments": 6, "stretchY": 1.1, "tint": "#c0ad8e", "frame": [["translate", -4.1, 13.399999999999999, -0.6]], "at": [0, 0, 0]},
+        {"kind": "cylinder", "material": "flat", "upper": 0.15, "lower": 0.25, "height": 0.4, "segments": 6, "tint": "#c0ad8e", "frame": [["translate", -3.15, 13.799999999999999, -0.6]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.25, "segments": 6, "stretchY": 1.1, "tint": "#c0ad8e", "frame": [["translate", -3.15, 14.25, -0.6]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [1.65, 2.4499999999999997, 1.7, 6.199999999999999, -0.05, 0.2], "tint": "#b9a68a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [2.85, 3.65, 1.7, 6.199999999999999, -0.05, 0.2], "tint": "#b9a68a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [5, 5.6, 1.7, 6.199999999999999, -0.05, 0.2], "tint": "#b9a68a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [1.83, 2.37, 9, 11.6, -0.05, 0.16], "tint": "#b9a68a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [2.63, 3.17, 9, 11.6, -0.05, 0.16], "tint": "#b9a68a", "noAo": true},
+        {"kind": "cylinder", "material": "flat", "upper": 0.18, "lower": 0.3, "height": 0.5, "segments": 6, "tint": "#c0ad8e", "frame": [["translate", 4.1, 12.799999999999999, -0.6]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.3, "segments": 6, "stretchY": 1.1, "tint": "#c0ad8e", "frame": [["translate", 4.1, 13.399999999999999, -0.6]], "at": [0, 0, 0]},
+        {"kind": "cylinder", "material": "flat", "upper": 0.15, "lower": 0.25, "height": 0.4, "segments": 6, "tint": "#c0ad8e", "frame": [["translate", 3.15, 13.799999999999999, -0.6]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.25, "segments": 6, "stretchY": 1.1, "tint": "#c0ad8e", "frame": [["translate", 3.15, 14.25, -0.6]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.6, 1.6, 4, 4.15, -0.05, 0.55], "tint": "#b9a68a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.2047511554864492, 1.2047511554864492, -0.17, 0.17, 0, 0.3], "tint": "#b9a68a", "noAo": true, "frame": [["translate", -0.9, 4.55, 0.2], ["roll", 0.5485494024505281]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.2047511554864492, 1.2047511554864492, -0.17, 0.17, 0, 0.3], "tint": "#b9a68a", "noAo": true, "frame": [["translate", 0.9, 4.55, 0.2], ["roll", -0.5485494024505281]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.3, -1, 0, 4, -0.05, 0.14], "tint": "#b9a68a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [1, 1.3, 0, 4, -0.05, 0.14], "tint": "#b9a68a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.3, 1.3, 3.6, 4, -0.05, 0.14], "tint": "#b9a68a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.252974084481309, 2.252974084481309, -0.17, 0.17, 0, 0.5], "tint": "#b9a68a", "noAo": true, "frame": [["translate", -1.85, 13.2, -1], ["roll", 0.49555167348582846]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.252974084481309, 2.252974084481309, -0.17, 0.17, 0, 0.5], "tint": "#b9a68a", "noAo": true, "frame": [["translate", 1.85, 13.2, -1], ["roll", -0.49555167348582846]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.45, 0.45, 14.1, 15, -0.9, -0.3], "tint": "#b9a68a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.07, 0.07, 15, 16.6, -0.7, -0.6], "tint": "#3e3a36", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.55, 0.55, 15.899999999999999, 16.02, -0.7, -0.6], "tint": "#3e3a36", "noAo": true}
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-church-sant-antonio-padova",
+    "category": "landmark",
+    "generator": "package",
+    "placement": {
+      "name": "Chiesa di Sant'Antonio di Padova",
+      "renderName": "Chiesa di Sant'Antonio di Padova",
+      "origin": [290, 660],
+      "radius": 50,
+      "skipIds": ["w49772130"]
+    },
+    "church": {
+      "key": "an",
+      "facade": {
+        "painter": "sant-antonio-padova",
+        "width": 17.1,
+        "height": 16.8,
+        "texture": [380, 376],
+        "path": [
+          ["moveTo", -8.55, 0],
+          ["lineTo", 8.55, 0],
+          ["lineTo", 8.55, 9.6],
+          ["lineTo", 4.7, 9.6],
+          ["lineTo", 4.7, 14.2],
+          ["lineTo", 0, 16.8],
+          ["lineTo", -4.7, 14.2],
+          ["lineTo", -4.7, 9.6],
+          ["lineTo", -8.55, 9.6],
+          ["lineTo", -8.55, 0]
+        ]
+      },
+      "outline": [307.8, 640.1, 301, 644.9, 271.9, 666.5, 266.1, 670.8, 276, 684, 317.5, 654.2],
+      "origin": [312.65, 647.15],
+      "normal": [0.822, -0.569],
+      "terrainSamples": [
+        [-6.840000000000001, 2],
+        [6.840000000000001, 2],
+        [0, 3]
+      ],
+      "eaves": 9.6,
+      "nave": {
+        "top": 13,
+        "bounds": [-4.6, 4.6, -1, -42],
+        "rise": 2.6,
+        "reverseDepth": true
+      },
+      "wall": {
+        "style": "banded-bay",
+        "base": "#ece4d2",
+        "trim": "#d4a65a",
+        "highlight": "#d4a65a"
+      },
+      "seed": 7321,
+      "ornaments": [
+        {"kind": "bounds", "material": "flat", "bounds": [-8.75, 8.75, 8.6, 9.65, -1.35, 0.4], "tint": "#d4a65a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-4.9, 4.9, 13, 14.25, -1.35, 0.5], "tint": "#d4a65a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-4.7, -3.4, 1.1, 12.7, -0.05, 0.3], "tint": "#d4a65a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-8.55, -7.45, 1.1, 8.6, -0.05, 0.2], "tint": "#d4a65a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [3.4, 4.7, 1.1, 12.7, -0.05, 0.3], "tint": "#d4a65a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [7.45, 8.55, 1.1, 8.6, -0.05, 0.2], "tint": "#d4a65a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.4, 2.4, 5.6, 6.3, -0.05, 0.5], "tint": "#c39648", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.9, -1.2, 1.1, 5.6, -0.05, 0.22], "tint": "#d4a65a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [1.2, 1.9, 1.1, 5.6, -0.05, 0.22], "tint": "#d4a65a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.9, 1.9, 5.199999999999999, 5.6, -0.05, 0.22], "tint": "#d4a65a", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.35, 1.35, 10.95, 11.4, -0.05, 0.4], "tint": "#c39648", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.835609800399157, 2.835609800399157, -0.17, 0.17, 0, 0.5], "tint": "#d4a65a", "noAo": true, "frame": [["translate", -2.35, 15.5, -1], ["roll", 0.5052901880993945]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.835609800399157, 2.835609800399157, -0.17, 0.17, 0, 0.5], "tint": "#d4a65a", "noAo": true, "frame": [["translate", 2.35, 15.5, -1], ["roll", -0.5052901880993945]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.07, 0.07, 17, 18.8, -0.7, -0.6], "tint": "#3e3a36", "noAo": true},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.55, 0.55, 18.1, 18.22, -0.7, -0.6], "tint": "#3e3a36", "noAo": true}
+      ]
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "id": "landmark-church-santa-maria-grotta-cassaro",
+    "category": "landmark",
+    "generator": "package",
+    "placement": {
+      "name": "Chiesa di Santa Maria della Grotta al Cassaro",
+      "renderName": "Chiesa di Santa Maria della Grotta al Cassaro",
+      "origin": [-321, 152],
+      "radius": 50,
+      "skipIds": ["w926581675"]
+    },
+    "church": {
+      "key": "gr",
+      "facade": {
+        "painter": "santa-maria-grotta-cassaro",
+        "width": 13,
+        "height": 19.4,
+        "texture": [320, 448],
+        "path": [
+          ["moveTo", -6.5, 0],
+          ["lineTo", 6.5, 0],
+          ["lineTo", 6.5, 12],
+          ["lineTo", 5.35, 12],
+          ["bezierCurveTo", 5.45, 14.2, 3.9, 13.4, 3.75, 15.6],
+          ["lineTo", 3.75, 16.9],
+          ["lineTo", 3.95, 16.9],
+          ["quadraticCurveTo", 3, 18.75, 1.35, 18.8],
+          ["quadraticCurveTo", 0.8, 19.1, 0.55, 18.75],
+          ["lineTo", 0, 19.4],
+          ["lineTo", -0.55, 18.75],
+          ["quadraticCurveTo", -0.8, 19.1, -1.35, 18.8],
+          ["quadraticCurveTo", -3, 18.75, -3.95, 16.9],
+          ["lineTo", -3.75, 16.9],
+          ["lineTo", -3.75, 15.6],
+          ["bezierCurveTo", -3.9, 13.4, -5.45, 14.2, -5.35, 12],
+          ["lineTo", -6.5, 12],
+          ["lineTo", -6.5, 0]
+        ]
+      },
+      "outline": [-337, 139.9, -317.1, 170.3, -305.6, 164.3, -322.7, 133.3],
+      "origin": [-311.4, 167.3],
+      "normal": [0.463, 0.887],
+      "terrainSamples": [
+        [-5.2, 2],
+        [5.2, 2],
+        [0, 3]
+      ],
+      "eaves": 20.8,
+      "wall": {
+        "style": "banded-bay",
+        "base": "#d6c4a2",
+        "trim": "#9a8c72",
+        "highlight": "#c4b496"
+      },
+      "sidePainter": "grotta-side",
+      "terrace": {
+        "setback": 0.55,
+        "lift": 0
+      },
+      "seed": 7421,
+      "ornaments": [
+        {"kind": "bounds", "material": "flat", "bounds": [-3.09, -2.1500000000000004, 0, 1.6, -0.1, 0.4], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.14, -2.1, 1.6, 1.82, -0.1, 0.46], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.98, -2.2600000000000002, 1.82, 7.85, -0.1, 0.22], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.79, -2.45, 2.15, 7.55, -0.1, 0.3], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.0300000000000002, -2.21, 7.85, 8.45, -0.1, 0.34], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.12, -2.12, 8.45, 8.66, -0.1, 0.44], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16720000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -2.8400000000000003, 8.18, -0.19000000000000006]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16720000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -2.4, 8.18, -0.19000000000000006]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1936, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -2.62, 8.98, -0.41000000000000003]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.9699999999999998, -3.0300000000000002, 0, 1.6, -0.1, 0.4], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-4.02, -2.98, 1.6, 1.82, -0.1, 0.46], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.86, -3.14, 1.82, 7.85, -0.1, 0.22], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.67, -3.33, 2.15, 7.55, -0.1, 0.3], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.91, -3.09, 7.85, 8.45, -0.1, 0.34], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-4, -3, 8.45, 8.66, -0.1, 0.44], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16720000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -3.72, 8.18, -0.19000000000000006]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16720000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -3.28, 8.18, -0.19000000000000006]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1936, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -3.5, 8.98, -0.41000000000000003]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.59, -5.65, 0, 1.6, -0.1, 0.4], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.640000000000001, -5.6, 1.6, 1.82, -0.1, 0.46], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.48, -5.76, 1.82, 7.85, -0.1, 0.22], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.29, -5.95, 2.15, 7.55, -0.1, 0.3], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.53, -5.71, 7.85, 8.45, -0.1, 0.34], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.62, -5.62, 8.45, 8.66, -0.1, 0.44], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16720000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -6.34, 8.18, -0.19000000000000006]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16720000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -5.9, 8.18, -0.19000000000000006]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1936, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -6.12, 8.98, -0.41000000000000003]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.98, -2.14, 9.649999999999999, 10.239999999999998, -0.1, 0.55], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.92, -2.2, 11.74, 12.02, -0.1, 0.34], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.5, -5.64, 9.649999999999999, 10.239999999999998, -0.1, 0.55], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.44, -5.699999999999999, 11.74, 12.02, -0.1, 0.34], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.67, -5.449999999999999, 3.35, 6.45, -0.1, 0.18], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-4.15, -3.93, 3.35, 6.45, -0.1, 0.18], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.779999999999999, -3.82, 6.3, 6.56, -0.1, 0.28], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-5.779999999999999, -3.82, 3.22, 3.46, -0.1, 0.3], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -0.7, 0],
+            ["quadraticCurveTo", 0, -0.68, 0.7, 0],
+            ["quadraticCurveTo", 0, -0.20400000000000001, -0.7, 0]
+          ],
+          "depth": 0.15,
+          "tint": "#a39477",
+          "noAo": true,
+          "frame": [
+            ["translate", -4.8, 3.2, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -0.75, 0],
+            ["quadraticCurveTo", 0, -0.6, 0.75, 0],
+            ["quadraticCurveTo", 0, -0.18, -0.75, 0]
+          ],
+          "depth": 0.15,
+          "tint": "#a39477",
+          "noAo": true,
+          "frame": [
+            ["translate", -4.8, 7.15, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.22, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.2,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", -5.46, 6.78, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.1628, 0, 6.283185307179586, false]
+          ],
+          "holes": [
+            [
+              ["absarc", 0, 0, 0.1012, 0, 6.283185307179586, true]
+            ]
+          ],
+          "depth": 0.07,
+          "tint": "#b3a387",
+          "noAo": true,
+          "frame": [
+            ["translate", -5.46, 6.78, -0.4]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.046464, "segments": 4, "stretchZ": 0.6, "tint": "#b3a387", "noAo": true, "frame": [["translate", -5.46, 6.78, -0.33000000000000007]], "at": [0, 0, 0]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.22, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.2,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", -4.14, 6.78, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.1628, 0, 6.283185307179586, false]
+          ],
+          "holes": [
+            [
+              ["absarc", 0, 0, 0.1012, 0, 6.283185307179586, true]
+            ]
+          ],
+          "depth": 0.07,
+          "tint": "#b3a387",
+          "noAo": true,
+          "frame": [
+            ["translate", -4.14, 6.78, -0.4]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.046464, "segments": 4, "stretchZ": 0.6, "tint": "#b3a387", "noAo": true, "frame": [["translate", -4.14, 6.78, -0.33000000000000007]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.17600000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -4.8, 7.45, -0.47000000000000003]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1496, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -4.8, 2.75, -0.49000000000000005]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.62, -1.28, 0.9, 6.45, -0.1, 0.24], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.36, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.3,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", -1.98, 4.95, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.26639999999999997, 0, 6.283185307179586, false]
+          ],
+          "holes": [
+            [
+              ["absarc", 0, 0, 0.1656, 0, 6.283185307179586, true]
+            ]
+          ],
+          "depth": 0.07,
+          "tint": "#b3a387",
+          "noAo": true,
+          "frame": [
+            ["translate", -1.98, 4.95, -0.30000000000000004]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.07603199999999999, "segments": 4, "stretchZ": 0.6, "tint": "#b3a387", "noAo": true, "frame": [["translate", -1.98, 4.95, -0.23000000000000004]], "at": [0, 0, 0]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -0.24, 0],
+            ["quadraticCurveTo", -0.42, -1.4, 0, -2.9],
+            ["quadraticCurveTo", 0.34, -1.4, 0.24, 0],
+            ["lineTo", -0.24, 0]
+          ],
+          "depth": 0.14,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", -1.98, 4.7, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.1496, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -1.98, 4.25, -0.45000000000000007]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.12320000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -1.98, 3.63, -0.45000000000000007]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.09680000000000001, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -1.98, 3.01, -0.45000000000000007]], "at": [0, 0, 0]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.2, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.26,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", -1.72, 6.2, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.148, 0, 6.283185307179586, false]
+          ],
+          "holes": [
+            [
+              ["absarc", 0, 0, 0.09200000000000001, 0, 6.283185307179586, true]
+            ]
+          ],
+          "depth": 0.07,
+          "tint": "#b3a387",
+          "noAo": true,
+          "frame": [
+            ["translate", -1.72, 6.2, -0.34]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.04224, "segments": 4, "stretchZ": 0.6, "tint": "#b3a387", "noAo": true, "frame": [["translate", -1.72, 6.2, -0.27]], "at": [0, 0, 0]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -0.78, 0],
+            ["quadraticCurveTo", 0, -0.8, 0.78, 0],
+            ["quadraticCurveTo", 0, -0.24, -0.78, 0]
+          ],
+          "depth": 0.2,
+          "tint": "#a39477",
+          "noAo": true,
+          "frame": [
+            ["translate", -0.98, 7.25, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.17600000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -0.98, 7.2, -0.33000000000000007]], "at": [0, 0, 0]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -0.85, 0],
+            ["quadraticCurveTo", 0, -0.96, 0.85, 0],
+            ["quadraticCurveTo", 0, -0.288, -0.85, 0]
+          ],
+          "depth": 0.15,
+          "tint": "#a39477",
+          "noAo": true,
+          "frame": [
+            ["translate", -4.85, 11.35, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.132, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -4, 11.35, -0.45000000000000007]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.132, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -5.7, 11.35, -0.45000000000000007]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.34, 0.34, -0.34, 0.34, -0.1, 0.12], "tint": "#968669", "noAo": true, "frame": [["translate", -2.65, 10.98, -0.55], ["roll", 0.7853981633974483]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1496, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -2.65, 10.98, -0.41000000000000003]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.61, -1.9899999999999998, 12, 15.2, -0.1, 0.2], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.67, -1.9299999999999997, 15.2, 15.35, -0.1, 0.34], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.34, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.36,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", -2.3, 15.66, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.1408, "segments": 4, "stretchZ": 0.6, "tint": "#b3a387", "noAo": true, "frame": [["translate", -2.3, 15.5, -0.19000000000000006]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1496, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -2.3, 14.75, -0.33000000000000007]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1056, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -2.3, 14.35, -0.33000000000000007]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.36, -2.7399999999999998, 12, 15.2, -0.1, 0.2], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.42, -2.6799999999999997, 15.2, 15.35, -0.1, 0.34], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.34, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.36,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", -3.05, 15.66, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.1408, "segments": 4, "stretchZ": 0.6, "tint": "#b3a387", "noAo": true, "frame": [["translate", -3.05, 15.5, -0.19000000000000006]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1496, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -3.05, 14.75, -0.33000000000000007]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1056, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -3.05, 14.35, -0.33000000000000007]], "at": [0, 0, 0]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -3.4, 12],
+            ["lineTo", -5.3, 12],
+            ["bezierCurveTo", -5.35, 14, -3.9, 13.4, -3.72, 15.4],
+            ["lineTo", -3.4, 15.4],
+            ["lineTo", -3.4, 12]
+          ],
+          "depth": 0.2,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 0, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.76, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.3,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", -4.42, 12.95, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.5624, 0, 6.283185307179586, false]
+          ],
+          "holes": [
+            [
+              ["absarc", 0, 0, 0.3496, 0, 6.283185307179586, true]
+            ]
+          ],
+          "depth": 0.07,
+          "tint": "#b3a387",
+          "noAo": true,
+          "frame": [
+            ["translate", -4.42, 12.95, -0.30000000000000004]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.16051200000000002, "segments": 4, "stretchZ": 0.6, "tint": "#b3a387", "noAo": true, "frame": [["translate", -4.42, 12.95, -0.23000000000000004]], "at": [0, 0, 0]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -3.98, 16.9],
+            ["quadraticCurveTo", -3, 18.78, -1.35, 18.82],
+            ["lineTo", -1.35, 18.38],
+            ["quadraticCurveTo", -2.75, 18.3, -3.55, 16.9],
+            ["lineTo", -3.98, 16.9]
+          ],
+          "depth": 0.5,
+          "tint": "#b3a387",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 0, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.46, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.58,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", -1.15, 18.28, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.34040000000000004, 0, 6.283185307179586, false]
+          ],
+          "holes": [
+            [
+              ["absarc", 0, 0, 0.2116, 0, 6.283185307179586, true]
+            ]
+          ],
+          "depth": 0.07,
+          "tint": "#b3a387",
+          "noAo": true,
+          "frame": [
+            ["translate", -1.15, 18.28, -0.02000000000000013]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.097152, "segments": 4, "stretchZ": 0.6, "tint": "#b3a387", "noAo": true, "frame": [["translate", -1.15, 18.28, 0.04999999999999993]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.4, -2, 16.1, 16.6, -0.1, 0.4], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [2.1500000000000004, 3.09, 0, 1.6, -0.1, 0.4], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [2.1, 3.14, 1.6, 1.82, -0.1, 0.46], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [2.2600000000000002, 2.98, 1.82, 7.85, -0.1, 0.22], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [2.45, 2.79, 2.15, 7.55, -0.1, 0.3], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [2.21, 3.0300000000000002, 7.85, 8.45, -0.1, 0.34], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [2.12, 3.12, 8.45, 8.66, -0.1, 0.44], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16720000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 2.4, 8.18, -0.19000000000000006]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16720000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 2.8400000000000003, 8.18, -0.19000000000000006]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1936, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 2.62, 8.98, -0.41000000000000003]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [3.0300000000000002, 3.9699999999999998, 0, 1.6, -0.1, 0.4], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [2.98, 4.02, 1.6, 1.82, -0.1, 0.46], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [3.14, 3.86, 1.82, 7.85, -0.1, 0.22], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [3.33, 3.67, 2.15, 7.55, -0.1, 0.3], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [3.09, 3.91, 7.85, 8.45, -0.1, 0.34], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [3, 4, 8.45, 8.66, -0.1, 0.44], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16720000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 3.28, 8.18, -0.19000000000000006]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16720000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 3.72, 8.18, -0.19000000000000006]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1936, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 3.5, 8.98, -0.41000000000000003]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [5.65, 6.59, 0, 1.6, -0.1, 0.4], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [5.6, 6.640000000000001, 1.6, 1.82, -0.1, 0.46], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [5.76, 6.48, 1.82, 7.85, -0.1, 0.22], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [5.95, 6.29, 2.15, 7.55, -0.1, 0.3], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [5.71, 6.53, 7.85, 8.45, -0.1, 0.34], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [5.62, 6.62, 8.45, 8.66, -0.1, 0.44], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16720000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 5.9, 8.18, -0.19000000000000006]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.16720000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 6.34, 8.18, -0.19000000000000006]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1936, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 6.12, 8.98, -0.41000000000000003]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [2.14, 3.98, 9.649999999999999, 10.239999999999998, -0.1, 0.55], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [2.2, 3.92, 11.74, 12.02, -0.1, 0.34], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [5.64, 6.5, 9.649999999999999, 10.239999999999998, -0.1, 0.55], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [5.699999999999999, 6.44, 11.74, 12.02, -0.1, 0.34], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [3.93, 4.15, 3.35, 6.45, -0.1, 0.18], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [5.449999999999999, 5.67, 3.35, 6.45, -0.1, 0.18], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [3.82, 5.779999999999999, 6.3, 6.56, -0.1, 0.28], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [3.82, 5.779999999999999, 3.22, 3.46, -0.1, 0.3], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -0.7, 0],
+            ["quadraticCurveTo", 0, -0.68, 0.7, 0],
+            ["quadraticCurveTo", 0, -0.20400000000000001, -0.7, 0]
+          ],
+          "depth": 0.15,
+          "tint": "#a39477",
+          "noAo": true,
+          "frame": [
+            ["translate", 4.8, 3.2, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -0.75, 0],
+            ["quadraticCurveTo", 0, -0.6, 0.75, 0],
+            ["quadraticCurveTo", 0, -0.18, -0.75, 0]
+          ],
+          "depth": 0.15,
+          "tint": "#a39477",
+          "noAo": true,
+          "frame": [
+            ["translate", 4.8, 7.15, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.22, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.2,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", 4.14, 6.78, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.1628, 0, 6.283185307179586, false]
+          ],
+          "holes": [
+            [
+              ["absarc", 0, 0, 0.1012, 0, 6.283185307179586, true]
+            ]
+          ],
+          "depth": 0.07,
+          "tint": "#b3a387",
+          "noAo": true,
+          "frame": [
+            ["translate", 4.14, 6.78, -0.4]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.046464, "segments": 4, "stretchZ": 0.6, "tint": "#b3a387", "noAo": true, "frame": [["translate", 4.14, 6.78, -0.33000000000000007]], "at": [0, 0, 0]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.22, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.2,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", 5.46, 6.78, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.1628, 0, 6.283185307179586, false]
+          ],
+          "holes": [
+            [
+              ["absarc", 0, 0, 0.1012, 0, 6.283185307179586, true]
+            ]
+          ],
+          "depth": 0.07,
+          "tint": "#b3a387",
+          "noAo": true,
+          "frame": [
+            ["translate", 5.46, 6.78, -0.4]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.046464, "segments": 4, "stretchZ": 0.6, "tint": "#b3a387", "noAo": true, "frame": [["translate", 5.46, 6.78, -0.33000000000000007]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.17600000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 4.8, 7.45, -0.47000000000000003]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1496, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 4.8, 2.75, -0.49000000000000005]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [1.28, 1.62, 0.9, 6.45, -0.1, 0.24], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.36, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.3,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", 1.98, 4.95, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.26639999999999997, 0, 6.283185307179586, false]
+          ],
+          "holes": [
+            [
+              ["absarc", 0, 0, 0.1656, 0, 6.283185307179586, true]
+            ]
+          ],
+          "depth": 0.07,
+          "tint": "#b3a387",
+          "noAo": true,
+          "frame": [
+            ["translate", 1.98, 4.95, -0.30000000000000004]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.07603199999999999, "segments": 4, "stretchZ": 0.6, "tint": "#b3a387", "noAo": true, "frame": [["translate", 1.98, 4.95, -0.23000000000000004]], "at": [0, 0, 0]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -0.24, 0],
+            ["quadraticCurveTo", -0.42, -1.4, 0, -2.9],
+            ["quadraticCurveTo", 0.34, -1.4, 0.24, 0],
+            ["lineTo", -0.24, 0]
+          ],
+          "depth": 0.14,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", 1.98, 4.7, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.1496, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 1.98, 4.25, -0.45000000000000007]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.12320000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 1.98, 3.63, -0.45000000000000007]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.09680000000000001, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 1.98, 3.01, -0.45000000000000007]], "at": [0, 0, 0]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.2, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.26,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", 1.72, 6.2, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.148, 0, 6.283185307179586, false]
+          ],
+          "holes": [
+            [
+              ["absarc", 0, 0, 0.09200000000000001, 0, 6.283185307179586, true]
+            ]
+          ],
+          "depth": 0.07,
+          "tint": "#b3a387",
+          "noAo": true,
+          "frame": [
+            ["translate", 1.72, 6.2, -0.34]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.04224, "segments": 4, "stretchZ": 0.6, "tint": "#b3a387", "noAo": true, "frame": [["translate", 1.72, 6.2, -0.27]], "at": [0, 0, 0]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -0.78, 0],
+            ["quadraticCurveTo", 0, -0.8, 0.78, 0],
+            ["quadraticCurveTo", 0, -0.24, -0.78, 0]
+          ],
+          "depth": 0.2,
+          "tint": "#a39477",
+          "noAo": true,
+          "frame": [
+            ["translate", 0.98, 7.25, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.17600000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 0.98, 7.2, -0.33000000000000007]], "at": [0, 0, 0]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -0.85, 0],
+            ["quadraticCurveTo", 0, -0.96, 0.85, 0],
+            ["quadraticCurveTo", 0, -0.288, -0.85, 0]
+          ],
+          "depth": 0.15,
+          "tint": "#a39477",
+          "noAo": true,
+          "frame": [
+            ["translate", 4.85, 11.35, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.132, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 4, 11.35, -0.45000000000000007]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.132, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 5.7, 11.35, -0.45000000000000007]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.34, 0.34, -0.34, 0.34, -0.1, 0.12], "tint": "#968669", "noAo": true, "frame": [["translate", 2.65, 10.98, -0.55], ["roll", 0.7853981633974483]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1496, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 2.65, 10.98, -0.41000000000000003]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [1.9899999999999998, 2.61, 12, 15.2, -0.1, 0.2], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [1.9299999999999997, 2.67, 15.2, 15.35, -0.1, 0.34], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.34, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.36,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", 2.3, 15.66, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.1408, "segments": 4, "stretchZ": 0.6, "tint": "#b3a387", "noAo": true, "frame": [["translate", 2.3, 15.5, -0.19000000000000006]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1496, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 2.3, 14.75, -0.33000000000000007]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1056, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 2.3, 14.35, -0.33000000000000007]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [2.7399999999999998, 3.36, 12, 15.2, -0.1, 0.2], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [2.6799999999999997, 3.42, 15.2, 15.35, -0.1, 0.34], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.34, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.36,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", 3.05, 15.66, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.1408, "segments": 4, "stretchZ": 0.6, "tint": "#b3a387", "noAo": true, "frame": [["translate", 3.05, 15.5, -0.19000000000000006]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1496, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 3.05, 14.75, -0.33000000000000007]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.1056, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 3.05, 14.35, -0.33000000000000007]], "at": [0, 0, 0]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", 3.4, 12],
+            ["lineTo", 5.3, 12],
+            ["bezierCurveTo", 5.35, 14, 3.9, 13.4, 3.72, 15.4],
+            ["lineTo", 3.4, 15.4],
+            ["lineTo", 3.4, 12]
+          ],
+          "depth": 0.2,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 0, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.76, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.3,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", 4.42, 12.95, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.5624, 0, 6.283185307179586, false]
+          ],
+          "holes": [
+            [
+              ["absarc", 0, 0, 0.3496, 0, 6.283185307179586, true]
+            ]
+          ],
+          "depth": 0.07,
+          "tint": "#b3a387",
+          "noAo": true,
+          "frame": [
+            ["translate", 4.42, 12.95, -0.30000000000000004]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.16051200000000002, "segments": 4, "stretchZ": 0.6, "tint": "#b3a387", "noAo": true, "frame": [["translate", 4.42, 12.95, -0.23000000000000004]], "at": [0, 0, 0]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", 3.98, 16.9],
+            ["quadraticCurveTo", 3, 18.78, 1.35, 18.82],
+            ["lineTo", 1.35, 18.38],
+            ["quadraticCurveTo", 2.75, 18.3, 3.55, 16.9],
+            ["lineTo", 3.98, 16.9]
+          ],
+          "depth": 0.5,
+          "tint": "#b3a387",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 0, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.46, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.58,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", 1.15, 18.28, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.34040000000000004, 0, 6.283185307179586, false]
+          ],
+          "holes": [
+            [
+              ["absarc", 0, 0, 0.2116, 0, 6.283185307179586, true]
+            ]
+          ],
+          "depth": 0.07,
+          "tint": "#b3a387",
+          "noAo": true,
+          "frame": [
+            ["translate", 1.15, 18.28, -0.02000000000000013]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.097152, "segments": 4, "stretchZ": 0.6, "tint": "#b3a387", "noAo": true, "frame": [["translate", 1.15, 18.28, 0.04999999999999993]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [2, 3.4, 16.1, 16.6, -0.1, 0.4], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.55, 6.55, 9.78, 10.08, -0.1, 0.34], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.55, 6.55, 10.08, 10.239999999999998, -0.1, 0.46], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-6.55, 6.55, 8.6, 8.72, -0.1, 0.26], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-3.8, 3.8, 16.58, 16.95, -0.1, 0.5], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.9, 1.9, 6.2, 6.45, -0.1, 0.34], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.2, 0.2, 6.2, 7.45, -0.1, 0.3], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "sphere", "material": "flat", "radius": 0.2112, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 0, 6.95, -0.25000000000000006]], "at": [0, 0, 0]},
+        {"kind": "bounds", "material": "flat", "bounds": [-2.35, 2.35, 7.46, 7.72, -0.1, 0.55], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", -2.35, 0],
+            ["lineTo", 0, 1.55],
+            ["lineTo", 2.35, 0],
+            ["lineTo", 1.75, 0],
+            ["lineTo", 0, 1.14],
+            ["lineTo", -1.75, 0],
+            ["lineTo", -2.35, 0]
+          ],
+          "depth": 0.58,
+          "tint": "#b3a387",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 7.68, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "panel", "material": "balus", "size": [2.95, 1.3], "tint": "#b9aa8c", "frame": [["translate", 0, 10.35, -0.39]], "uvScale": [2.269230769230769, 1]},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.62, 1.62, 11.6, 11.84, -0.1, 0.3], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.62, 1.62, 10.219999999999999, 10.36, -0.1, 0.3], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["moveTo", 1.62, 0],
+            ["absarc", 0, 0, 1.62, 0, 3.141592653589793, false],
+            ["lineTo", -1.2, 0],
+            ["absarc", 0, 0, 1.2, 3.141592653589793, 0, true],
+            ["lineTo", 1.62, 0]
+          ],
+          "depth": 0.3,
+          "tint": "#b3a387",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 14.6, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "bounds", "material": "flat", "bounds": [-1.6199999999999999, -1.2, 12, 14.45, -0.1, 0.22], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-1.71, -1.1099999999999999, 14.42, 14.64, -0.1, 0.36], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [1.2, 1.6199999999999999, 12, 14.45, -0.1, 0.22], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [1.1099999999999999, 1.71, 14.42, 14.64, -0.1, 0.36], "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {"kind": "bounds", "material": "flat", "bounds": [-0.17, 0.17, 15.9, 16.55, -0.1, 0.44], "tint": "#968669", "noAo": true, "frame": [["translate", 0, 0, -0.55]]},
+        {
+          "kind": "extrude",
+          "material": "flat",
+          "path": [
+            ["absarc", 0, 0, 0.78, 0, 6.283185307179586, false]
+          ],
+          "depth": 0.3,
+          "tint": "#968669",
+          "noAo": true,
+          "frame": [
+            ["translate", 0, 18.05, -0.6000000000000001]
+          ],
+          "curveSegments": 4
+        },
+        {"kind": "sphere", "material": "flat", "radius": 0.48, "segments": 8, "stretchY": 1.3, "stretchZ": 0.45, "tint": "#b3a387", "noAo": true, "frame": [["translate", 0, 18.05, -0.30000000000000004]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.17600000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -0.55, 18.7, -0.27]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.17600000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 0.55, 18.7, -0.27]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.17600000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", -0.62, 17.45, -0.27]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.17600000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 0.62, 17.45, -0.27]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.17600000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 0, 18.95, -0.27]], "at": [0, 0, 0]},
+        {"kind": "sphere", "material": "flat", "radius": 0.17600000000000002, "segments": 4, "stretchZ": 0.6, "tint": "#a89879", "noAo": true, "frame": [["translate", 0, 17.25, -0.27]], "at": [0, 0, 0]},
+        {"kind": "panel", "material": "rail", "size": [11, 1], "tint": "#6c675e", "frame": [["translate", 0, 20.92, -1.85]], "uvScale": [11, 1]}
+      ]
+    }
+  }
+]

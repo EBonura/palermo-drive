@@ -7,12 +7,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { CHROME, GPU_ARGS } from '../build/browser.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '../..');
 const puppeteer = createRequire(path.join(REPO, 'tools/build/package.json'))('puppeteer-core');
-const { startServer } = await import(path.join(REPO, 'tools/build/serve.mjs'));
+const { startServer } = await import('../build/serve.mjs');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-const A = path.resolve(arg('a')), B = path.resolve(arg('b')), OUT = path.resolve(arg('out', '.')), ONLY = arg('only') ? arg('only').split(',') : null, QA = arg('qa', ''), QB = arg('qb', '');
+const A = path.resolve(arg('a')), B = path.resolve(arg('b')), OUT = path.resolve(arg('out', '.')), ONLY = arg('only') ? arg('only').split(',') : null, QA = arg('qa', ''), QB = arg('qb', ''), PROFILE = arg('profile', 'desktop');
 fs.mkdirSync(OUT, { recursive: true });
 // time, where the lapa stands (x, z, heading), and the camera and what it looks at as offsets from the ground under the lapa
 const SHOTS = {
@@ -28,8 +29,8 @@ const SHOTS = {
   cart_far: { time: 12, at: [290, -245, 0], cam: [-8, 4, 0], look: [40, 1, 0] },
 };
 const seed = () => { let s = 12345; Math.random = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
-const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
-const openPage = async () => { const page = await browser.newPage(); await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); return page; };
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: GPU_ARGS });
+const openPage = async () => { const page = await browser.newPage(); if (PROFILE === 'desktop') await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1 }); else await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); return page; };
 const ready = page => page.waitForFunction(() => window.game && !document.getElementById('loading'), { timeout: 300000, polling: 250 });
 async function groundUnder(root, S) {
   const { server, port } = await startServer(root, ''), page = await openPage();
@@ -43,14 +44,25 @@ async function shot(root, q, file) {
   await page.evaluateOnNewDocument(seed);
   await page.goto(`http://127.0.0.1:${port}/?help=0&play&fixres&debug&p2p=off&peds=0&${q}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await ready(page);
+  await page.keyboard.press('p');
+  await page.evaluate(() => {
+    const game = window.game, at = new URLSearchParams(location.search).get('at')?.split(',').map(Number);
+    if (at?.length === 3) game.placeAt(...at);
+    game.car.vx = game.car.vz = game.car.vf = 0;
+    document.getElementById('pd-ui')?.style.setProperty('display', 'none', 'important');
+  });
   await new Promise(r => setTimeout(r, 12000));
   await page.waitForFunction(() => window.game.world.visiblePending() === 0, { timeout: 60000, polling: 250 }).catch(() => {});
   await new Promise(r => setTimeout(r, 1500));
   // the 3D canvas alone, drawn right now (no HUD)
   const url = await page.evaluate(() => new Promise(res => { requestAnimationFrame(() => { window.game.renderer.render(window.game.scene, window.game.camera); res(document.querySelector('canvas#view, #view canvas, canvas').toDataURL('image/png')); }); }));
   fs.writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));
+  const state = await page.evaluate(() => {
+    const g = window.game, c = g.car, at = new URLSearchParams(location.search).get('at').split(',').map(Number);
+    return { groundY: g.groundY(at[0], at[1]), car: { x: c.x, z: c.z, th: c.th, vx: c.vx, vz: c.vz, vf: c.vf, deck: c.deck, hop: c.hop, pitch: c.pitch, roll: c.roll } };
+  });
   await page.close(); server.close();
-  return url;
+  return { url, state };
 }
 const cmp = await browser.newPage();
 let bad = 0;
@@ -66,9 +78,9 @@ for (const [name, S] of Object.entries(SHOTS)) {
     let over2 = 0, over8 = 0, max = 0;
     for (let i = 0; i < da.data.length; i += 4) { const d = Math.max(Math.abs(da.data[i] - db.data[i]), Math.abs(da.data[i + 1] - db.data[i + 1]), Math.abs(da.data[i + 2] - db.data[i + 2])); if (d > 2) over2++; if (d > 8) over8++; if (d > max) max = d; o.data[i] = o.data[i + 1] = o.data[i + 2] = Math.min(255, d * 8); o.data[i + 3] = 255; }
     g.putImageData(o, 0, 0); return { w, h, over2, over8, max, diff: c.toDataURL('image/png') };
-  }, ua, ub);
+  }, ua.url, ub.url);
   fs.writeFileSync(path.join(OUT, name + '-diff.png'), Buffer.from(r.diff.split(',')[1], 'base64'));
-  console.log(name.padEnd(16), `${r.w}x${r.h}`, 'over 2:', r.over2, 'over 8:', r.over8, 'max', r.max);
+  console.log(name.padEnd(16), `${r.w}x${r.h}`, 'over 2:', r.over2, 'over 8:', r.over8, 'max', r.max, 'state', JSON.stringify({ a: ua.state, b: ub.state }));
   if (r.over8) bad++;
 }
 await browser.close(); process.exit(bad ? 1 : 0);

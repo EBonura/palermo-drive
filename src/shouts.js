@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { vp } from './viewport.js';
 import { areaAt } from './danger.js';
-import { MARKETS } from './markets-data.js';
+import MARKETS from '../assets/commerce/markets.json' with { type: 'json' };
 
 // Supplied by the owner, born in Palermo: keep them exactly as written.
 export const INSULTS = [
@@ -73,11 +73,6 @@ export function createShouts(camera) {
   const live = [], v = new THREE.Vector3();
   const spare = [];   // balloon elements of the crowd, kept for the next one
   let last = -1, lastAt = -Infinity, clock = 0, focused = false;
-  // the passenger's balloon: rosanero, so it stands out from the street's insults
-  const style = document.createElement('style');
-  style.textContent = '.shout.left { transform-origin: 100% 100%; } .shout.right { transform-origin: 0 100%; } .shout.pax { background: rgba(232,85,154,.94); color: #fff; } .shout.pax::after { border-top-color: rgba(232,85,154,.94); }'
-    + ' .shout.crowd { max-width: min(24vw, 128px); padding: 2px 5px 3px; border-width: 1.5px; font-size: clamp(9px, 1.4vw, 11px); box-shadow: 1px 1px 0 rgba(232,85,154,.7); backdrop-filter: none; -webkit-backdrop-filter: none; }';
-  document.head.appendChild(style);
 
   function pick(x, z) {
     if (Math.random() < RARE_CHANCE) return RARE;

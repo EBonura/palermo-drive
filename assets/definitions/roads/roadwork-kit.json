@@ -1,0 +1,44 @@
+[{
+  "schemaVersion": 1,
+  "id": "roadwork-kit",
+  "category": "road",
+  "generator": "roadwork-kit",
+  "trestle": {
+    "boardY": 0.78,
+    "boardHeight": 0.3,
+    "boardDepth": 0.05,
+    "boardGap": 0.05,
+    "boardColor": "#ffffff",
+    "legWidth": 0.05,
+    "legHeight": 0.8,
+    "legDepth": 0.46,
+    "legInset": 0.14,
+    "legColor": "#cfcfcf"
+  },
+  "warningBoard": {
+    "closedPostOffset": 0.5,
+    "closedPostSize": 0.05,
+    "closedPostHeight": 1.2,
+    "closedBoardSize": [1.3, 0.62, 0.04],
+    "closedBoardY": 1.2,
+    "approachPostSize": 0.07,
+    "approachPostHeight": 2.1,
+    "approachBoardSize": [0.9, 0.62, 0.04],
+    "approachBoardY": 1.65,
+    "postColor": "#8a8a86",
+    "boardColor": "#ffffff"
+  },
+  "cone": {
+    "baseSize": [0.34, 0.03, 0.34],
+    "baseColor": "#2a2826",
+    "radiusBottom": 0.15,
+    "radiusTop": 0.04,
+    "height": 0.68,
+    "color": "#ffffff"
+  },
+  "lamp": {
+    "size": [0.2, 0.2, 0.2],
+    "yOffset": 1.08,
+    "color": "#ffffff"
+  }
+}]

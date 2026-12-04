@@ -11,14 +11,25 @@
 // ring) is broken by unjam(); a vehicle that has stood in one place too long is taken away once nobody sees it (cull). tools/perf/gridlock.mjs counts gridlocks.
 // A vehicle stopped behind something that is not going to move (the lapa standing still, a double-parked car, a bus at its stop) goes round it when there is room (planOt).
 import * as THREE from 'three';
+import { assetDefinition } from './engine/assets/compiled-street.js';
+import { resolveTrafficPresets, TRAFFIC_PRESETS_ID } from '../assets/traffic/preset-schema.js';
+import { clamp, wrapPi } from './math.js';
 import { proj, freeCanvas } from './core.js';
 import { topY } from './bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
 import { parked } from './props.js';   // the cars parked along the kerbs: obstacles to steer round, and to run into
-import { createGraph, CLASS } from './traffic-graph.js';
+import { footBlocksVehicleStep, FOOT_RADIUS, resolveParkedContact } from './vehicles/vehicle-contact.js';
+import { advanceWheelSpin } from './vehicles/moving-parts.js';
+import { APPEARANCE_DATA, generateVehicleAppearance, writeTrafficPanelOverride } from './vehicles/appearance-engine.js';
+import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from './vehicles/parametric-vehicles.js';
+import { createTrafficDecalBatches } from './vehicles/traffic-decals.js';
+import { listTwoWheelModels } from './vehicles/two-wheel-builder.js';
+import { buildTwoWheelTrafficGeometry, trafficAttribute, trafficBatch, uploadTrafficInstances } from './vehicles/traffic-geometry.js';
+import { createTrafficRiderTexture, createTwoWheelRiderBatch } from './vehicles/two-wheel-riders.js';
+import { createTrafficLicensePlateGeometry, createTrafficLicensePlateMaterial, generatePlateText, getLicensePlateIndex } from './vehicles/plate-generator.js';
+import { createGraph } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
-import { buildModels, makeMaterial, busSignGeometry } from '../assets/traffic/models.js';
-import { BUS_ROUTES, BUS_STOPS } from '../assets/traffic/bus-routes.js';
-import { buildPoliceModels, makePoliceDecal } from '../assets/traffic/police-models.js';
+import { buildModels, makeMaterial, busSignGeometry, busGlassGeometry, buildPoliceModels, makePoliceDecal } from '../assets/traffic/models.js';
+import busData from '../assets/traffic/bus-routes.json' with { type: 'json' };
 import { makeCarrettoDecal } from '../assets/traffic/carretto-art.js';   // the painted boards of the Sicilian cart
 import { createPolice, createBeacons } from './police.js';   // wanted system, police chase, siren, HUD
 import { createGags } from './gags.js';                         // lookouts, the team bus, double-parking quarrels
@@ -28,71 +39,115 @@ import { sfx } from './sfx.js';                                 // a hit car mak
 import { createArrotini } from './arrotini.js';             // the knife-grinders: several, each on a loop of his own in a quarter of the city, by day only
 
 // ---------- tuning ----------
+const { BUS_ROUTES, BUS_STOPS } = busData;
 const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes a heap number per call; this runs thousands of times per frame
 const R_SPAWN_MIN = 35, R_SPAWN_MAX = 215, R_FAR = 125, R_DESPAWN = 235, R_KEEP_UNSEEN = 150; // out of view: spawn within R_KEEP_UNSEEN, despawn beyond it
 const STEP = 1 / 30;
 const LANE_PER_CAR = 36; // metres of drivable lane (weighted by road class) per vehicle within 140 m of the camera
+const COMMERCIAL_LIVERIES = Object.keys(APPEARANCE_DATA.commercialLiveries);
 
-// Vehicle types. L, W in metres, circ = collision circles [z offset, radius], mass relative to the player (1).
-const hatchCols = [['#f2f2f0', 30], ['#c3c6cb', 22], ['#6e7378', 16], ['#1f2124', 12], ['#b3241e', 9], ['#8fb3cc', 6], ['#3d5a45', 3]];
-const TYPES = {
-  panda: { model: 'panda', L: 3.65, W: 1.64, mass: 0.95, circ: [[1.0, 0.85], [-1.0, 0.85]], cols: hatchCols },
-  punto: { model: 'punto', L: 4.06, W: 1.69, mass: 1.1, circ: [[1.2, 0.9], [-1.2, 0.9]], cols: hatchCols },
-  smart: { model: 'smart', L: 2.69, W: 1.56, mass: 0.8, circ: [[0.55, 0.8], [-0.55, 0.8]], cols: hatchCols, rmin: 3.2 },
-  taxi: { model: 'taxi', L: 4.5, W: 1.78, mass: 1.3, circ: [[1.4, 0.95], [0, 0.95], [-1.4, 0.95]], cols: [['#ffffff', 1]], rmin: 4.8 },
-  van: { model: 'van', L: 4.45, W: 1.82, mass: 2.0, circ: [[1.3, 0.95], [0, 0.95], [-1.3, 0.95]], vf: 0.92, a: 2.0, rmin: 5.5, ped: true, minW: 3.5,
-    cols: [['#f2f2f0', 70], ['#c3c6cb', 12], ['#8fb3cc', 8], ['#d8d2b8', 10]] },
-  bus: { model: 'bus', L: 11.8, W: 2.5, mass: 11, circ: [[4.4, 1.3], [2.2, 1.3], [0, 1.3], [-2.2, 1.3], [-4.4, 1.3]], vf: 0.85, a: 1.4, b: 3.0, T: 1.3, s0: 2.5,
-    rmin: 9.5, vcap: 11, bus: true, transit: true, minW: 6, cols: [['#f2c316', 5], ['#e9b80d', 3], ['#f5cf3b', 2]],
-    yeetV: 14, yeetK: 0.3, yeetJ: 0.5 },   // heavy: pushed like the rest (it barely budges), but only knocked over (tipped, a short hop) above 14 m/s of closing speed; the lapa loses 0.5 of it
-  vespa: { model: 'vespa', L: 1.8, W: 0.7, mass: 0.28, circ: [[0.5, 0.45], [-0.4, 0.45]], vf: 1.08, a: 3.4, T: 0.7, s0: 1.2, rmin: 2.8, scooter: true, ped: true,
-    cols: [['#c8301f', 3], ['#2f6f9a', 3], ['#e6e2d0', 3], ['#2a2a2c', 3], ['#5a7a4a', 1], ['#d9a21f', 1], ['#bcbcbc', 2]] },
-  apePick: { model: 'apePick', L: 3.2, W: 1.4, mass: 0.8, circ: [[0.8, 0.78], [-0.7, 0.78]], vf: 0.75, a: 1.5, rmin: 3.6, vcap: 9, ped: true,
-    cols: [['#e9e4d2', 3], ['#7fa3c0', 3], ['#c2362c', 2], ['#4e7a4c', 2], ['#f4f4f0', 3]] },
-  apeCrate: { model: 'apeCrate', L: 3.2, W: 1.4, mass: 0.9, circ: [[0.8, 0.78], [-0.7, 0.78]], vf: 0.7, a: 1.4, rmin: 3.6, vcap: 8.5, ped: true,
-    cols: [['#e9e4d2', 3], ['#d6a24a', 2], ['#7fa3c0', 2], ['#4e7a4c', 2]] },
-  apeFrutta: { model: 'apeFrutta', hy: 2.1, L: 3.2, W: 1.4, mass: 0.9, circ: [[0.8, 0.78], [-0.7, 0.78]], vf: 0.7, a: 1.4, rmin: 3.6, vcap: 8.5, ped: true,
-    cols: [['#e9e4d2', 3], ['#d6a24a', 2], ['#7fa3c0', 2], ['#4e7a4c', 2], ['#c2362c', 1]] },
-  apeSfincione: { model: 'apeSfincione', hy: 2.7, L: 3.2, W: 1.4, mass: 1.0, circ: [[0.8, 0.78], [-0.7, 0.78]], vf: 0.65, a: 1.3, rmin: 3.6, vcap: 8, ped: true,
-    cols: [['#efe3c8', 3], ['#e8c46a', 2], ['#8fb3a0', 1]] },
-  apeFood: { model: 'apeFood', hy: 2.7, L: 3.2, W: 1.4, mass: 1.0, circ: [[0.8, 0.78], [-0.7, 0.78]], vf: 0.65, a: 1.3, rmin: 3.6, vcap: 8, ped: true,
-    cols: [['#efe3c8', 3], ['#e8c46a', 2], ['#c2362c', 1]] },
-  carrozza: { model: 'carrozzaTour', hy: 2.5, L: 6.7, W: 1.3, mass: 1.5, circ: [[2.6, 0.7], [0.8, 0.8], [-0.8, 0.8]], vf: 0.4, vcap: 2.7, a: 0.8, b: 2.2, T: 1.4, s0: 2.0, rmin: 6, ped: true,
-    cols: [['#5a3a24', 4], ['#2a2220', 2], ['#8a5a34', 3], ['#a9a49a', 1]] },
-  carretto: { model: 'carretto', hy: 2.9, L: 5.9, W: 1.9, mass: 1.2, circ: [[1.9, 0.7], [0.0, 0.85], [-0.85, 0.85]], vf: 0.4, vcap: 2.3, a: 0.8, b: 2.2, T: 1.4, s0: 2.0, rmin: 5, ped: true,
-    cols: [['#2e2a26', 2], ['#6a4a30', 2]] },
-};
-TYPES.vespaB = { ...TYPES.vespa, model: 'vespaB' };
-TYPES.bus.hy = 3.6;
-// Police (src/police.js): copV is the speed they reach when boxing the lapa in off the road graph.
-TYPES.polizia = { model: 'polizia', L: 4.5, W: 1.78, mass: 1.3, circ: [[1.4, 0.95], [0, 0.95], [-1.4, 0.95]], cols: [['#f2f2f0', 1]], rmin: 4.8, copV: 25 };
-TYPES.carab = { ...TYPES.polizia, model: 'carab', cols: [['#1f2f5c', 1]] };
-TYPES.apePol = { model: 'apePol', L: 3.2, W: 1.4, mass: 0.9, circ: [[0.8, 0.78], [-0.7, 0.78]], vf: 0.75, a: 1.8, rmin: 3.6, vcap: 12, ped: true, copV: 12, cols: [['#e3ebf3', 1]] };
-// Lookouts and the team bus (src/gags.js)
-TYPES.monopattino = { model: 'monopattino', L: 1.2, W: 0.55, mass: 0.2, circ: [[0.3, 0.4], [-0.2, 0.4]], vf: 1.15, a: 3.0, T: 0.7, s0: 1.0, rmin: 2.2, scooter: true, ped: true, hy: 1.95,
-  cols: [['#c23b3b', 2], ['#2f6f9a', 2], ['#2a2a2c', 2], ['#d8c36a', 1], ['#5a7a4a', 1], ['#e8559a', 1]] };
-TYPES.teamBus = { ...TYPES.bus, model: 'teamBus', cols: [['#ee6aa6', 1]] };
-TYPES.arrotino = { ...TYPES.apeCrate, cols: [['#c2362c', 1]], vcap: 7 };   // l'arrotino, the knife-grinder (src/arrotini.js, his loudspeaker is src/city-audio.js): an Ape that goes round a loop of its own
-for (const t of Object.values(TYPES)) {
-  Object.assign(t, { vf: 1, a: 2.6, b: 3.2, T: 0.95, s0: 1.6, rmin: 4.2, vcap: 99, minW: 0 }, { ...t });
-  t.cls = t.bus ? 2 : t.ped ? (t.vcap < 15 || t.scooter ? 3 : 1) : 0; // 0 cars (no pedestrian streets), 1 walking-pace capable (vans), 2 buses, 3 slow ones (apes, scooters, carts: no motorways)
+const trafficProfile = assetDefinition(TRAFFIC_PRESETS_ID);
+if (!trafficProfile) throw new Error('Missing compiled traffic presets. Regenerate the asset catalog.');
+const TYPES = resolveTrafficPresets(trafficProfile);
+
+const PARAMETRIC_CAR_FAMILIES = Object.values(VEHICLE_FAMILIES).filter(family => family.traffic);
+const TRAFFIC_TWO_WHEELERS = listTwoWheelModels().filter(model => model.traffic);
+const twoWheelChoices = models => models.map(({ id, traffic }) => [id, traffic.spawnWeight]);
+const TWO_WHEEL_CHOICES = twoWheelChoices(TRAFFIC_TWO_WHEELERS);
+const weightTotals = new WeakMap();
+function weighted(items) {
+  weightTotals.set(items, items.reduce((sum, item) => sum + item[1], 0));
+  return items;
+}
+const CYCLEWAY_CHOICES = weighted(twoWheelChoices(TRAFFIC_TWO_WHEELERS.filter(model => model.category === 'bicycle' || model.category === 'e-scooter')));
+const FAST_MOTORCYCLE_CHOICES = twoWheelChoices(TRAFFIC_TWO_WHEELERS.filter(model => model.category === 'motorcycle'));
+
+for (const model of TRAFFIC_TWO_WHEELERS) {
+  const { id, category, wheelbase, wheelRadius, frameColor, movement, traffic } = model;
+  const [W, hy, L] = model.dimensions;
+  const bicycle = category === 'bicycle', standing = category === 'e-scooter';
+  const halfAxle = wheelbase / 2, contactRadius = Math.max(0.2, wheelRadius * 0.88);
+  TYPES[id] = {
+    model: id, W, hy, L, mass: traffic.mass, circ: [[halfAxle, contactRadius], [-halfAxle, contactRadius]],
+    cols: [[frameColor, 1]], vf: 1, a: movement.accel, b: movement.brake,
+    T: bicycle ? 0.95 : 0.75, s0: bicycle ? 1.1 : 0.8, rmin: bicycle ? 2.1 : standing ? 1.6 : 2.6,
+    vcap: movement.maxSpeed, minW: 0, cls: bicycle ? 4 : standing ? 5 : 0, scooter: !bicycle && !standing,
+    twoWheel: true, appearancePalette: category, spawnWeight: traffic.spawnWeight,
+  };
 }
 
-// The ambient monopattini (the owner tunes these): their weight in the spawn lottery on ordinary roads (vespa has 14) and on pedestrian streets (vespa has 2), the share of them
-// that ride on the pavement where there is one, the speed they keep up there, and the slower one at which they go round a person (m/s).
-const MONOPATTINO_ROAD = 28, MONOPATTINO_PED_STREET = 10, PAVEMENT_SHARE = 1 / 3, PAVEMENT_SPEED = 3, PAVEMENT_PASS_SPEED = 1.5;
+for (const { id, dimensions: [W, hy, L], traffic } of PARAMETRIC_CAR_FAMILIES) {
+  TYPES[id] = {
+    vf: 1, a: 2.6, b: 3.2, T: 0.95, s0: 1.6, rmin: 4.2, vcap: 99, minW: 0,
+    ...traffic, model: id, W, hy, L, cols: TYPES.panda.cols, cls: traffic.ped ? 1 : 0,
+  };
+}
 
-const pickW = list => {
-  let t = 0; for (const e of list) t += e[1];
-  let r = Math.random() * t;
-  for (const e of list) if ((r -= e[1]) <= 0) return e[0];
-  return list[0][0];
+// The ambient monopattini (the owner tunes these; their spawn weights are in assets/definitions/vehicles/traffic-presets.json): the share of them that ride on the pavement where there is one,
+// the speed they keep up there, and the slower one at which they go round a person (m/s).
+const PAVEMENT_SHARE = 1 / 3, PAVEMENT_SPEED = 3, PAVEMENT_PASS_SPEED = 1.5;
+
+const INSTITUTIONAL_MODELS = new Set([
+  'polizia', 'carab', 'apePol', 'taxi', 'bus', 'teamBus',
+  'carrozza', 'carrozzaTour', 'carretto',
+]);
+
+const pickW = items => {
+  let r = Math.random() * weightTotals.get(items);
+  for (const item of items) if ((r -= item[1]) <= 0) return item[0];
+  return items[0][0];
 };
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-const wrapPi = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+const { road, street, transit, pedestrian } = trafficProfile.spawnWeights;
+const streetVehicles = street.concat(TWO_WHEEL_CHOICES);
+const streetChoices = narrow => weighted(road.map(([id, weight]) =>
+  [id, narrow && (id === 'van' || id === 'delivery-minivan') ? 0 : weight]).concat(streetVehicles));
+const STREET_WIDE = streetChoices(false), STREET_NARROW = streetChoices(true);
+const FAST_CHOICES = weighted(road.map(([id, , weight]) => [id, weight]).concat(FAST_MOTORCYCLE_CHOICES));
+const TRANSIT_CHOICES = weighted(transit), PEDESTRIAN_CHOICES = weighted(pedestrian);
 
 export function createTraffic(env) {
   const { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D } = env;
+  const { abandonedVehicles = [], getLastVehiclePose } = env;
+  const parkedContact = { x: 0, z: 0, th: 0, vx: 0, vz: 0 };
+  const lastParked = { pose: null, length: 0, width: 0 };
+  function nearParkedPose(v, p, length, width) {
+    const reach = (v.ty.L + v.ty.W + length + width) / 2;
+    return Math.abs(v.x - p.x) < reach && Math.abs(v.z - p.z) < reach;
+  }
+  function collideAbandoned(v) {
+    const last = getLastVehiclePose?.();
+    if (!last && !abandonedVehicles.length) return;
+    const nearLast = last && nearParkedPose(v, last, last.length, last.width);
+    if (!nearLast) {
+      let near = false;
+      for (const parkedVehicle of abandonedVehicles) {
+        if (nearParkedPose(v, parkedVehicle.pose, parkedVehicle.length, parkedVehicle.width)) { near = true; break; }
+      }
+      if (!near) return;
+    }
+    const y = baseY(v);
+    const sin = Math.sin(v.h), cos = Math.cos(v.h), speed = v.v - v.rv;
+    Object.assign(parkedContact, { x: v.x, z: v.z, th: v.h, vx: sin * speed + v.ex, vz: cos * speed + v.ez });
+    let hit = false;
+    if (nearLast) {
+      lastParked.pose = last;
+      lastParked.length = last.length;
+      lastParked.width = last.width;
+      hit = resolveParkedContact(parkedContact, v.ty.L, v.ty.W, lastParked, y);
+    }
+    for (const parkedVehicle of abandonedVehicles) {
+      if (resolveParkedContact(parkedContact, v.ty.L, v.ty.W, parkedVehicle, y)) hit = true;
+    }
+    if (!hit) return;
+    v.x = parkedContact.x;
+    v.z = parkedContact.z;
+    const forward = parkedContact.vx * sin + parkedContact.vz * cos;
+    v.v = Math.max(0, forward);
+    v.rv = Math.max(0, -forward);
+    v.ex = parkedContact.vx - forward * sin;
+    v.ez = parkedContact.vz - forward * cos;
+    v.stopT = Math.max(v.stopT, 0.3);
+  }
   // one profile for every device (docs/PERF.md): same traffic on desktop and phone
   const MAXV = 60;
   let densK = 1;   // graphics setQuality(): a share of MAXV (src/perf.js lowers it last, on a device that cannot hold the frame rate)
@@ -107,7 +162,7 @@ export function createTraffic(env) {
   const baseAllowed = G.baseAllowed;
   const addQ = [], building = new Set();   // tiles waiting for their roads / being built
   let graphDirty = false, dirtyAt = 0, stepping = null;
-  // ---------- AMAT bus lines (OSM route relations, baked in assets/traffic/bus-routes.js) ----------
+  // ---------- AMAT bus lines (OSM route relations, baked in assets/traffic/bus-routes.json) ----------
   // Each route piece is matched onto the graph into a plan: the directed edges in travel order, plus the stops that lie on it.
   // Buses only run these plans. Plans are rebuilt whenever tiles under the routes come or go; a route that runs into a tile that
   // is not loaded just ends there (the bus stops and is removed once nobody sees it). The routes are baked for the centro only.
@@ -117,7 +172,7 @@ export function createTraffic(env) {
     const prev = new Map([[a, null]]); let front = [a];
     for (let h = 0; h < 12 && front.length; h++) {
       const nf = [];
-      for (const n of front) for (const c of NOUT[n]) if (!prev.has(c.b)) { prev.set(c.b, c); if (c.b === b) { const out = []; for (let e = c; e; e = prev.get(e.a)) out.unshift(e); return out; } nf.push(c.b); }
+      for (const n of front) for (const c of NOUT[n]) if (baseAllowed(c, 2) && !prev.has(c.b)) { prev.set(c.b, c); if (c.b === b) { const out = []; for (let e = c; e; e = prev.get(e.a)) out.unshift(e); return out; } nf.push(c.b); }
       front = nf;
     }
     return null;
@@ -178,69 +233,113 @@ export function createTraffic(env) {
   }
 
   // ---------- instanced meshes ----------
+  const WHEEL_ANIM_MODELS = {
+    panda: { radius: 0.28, wheelbase: 2.3 },
+    punto: { radius: 0.28, wheelbase: 2.5 },
+    smart: { radius: 0.28, wheelbase: 1.8 },
+    taxi: { radius: 0.28, wheelbase: 2.65 },
+    polizia: { radius: 0.28, wheelbase: 2.65 },
+    carab: { radius: 0.28, wheelbase: 2.65 },
+    van: { radius: 0.34, wheelbase: 2.68 },
+    bus: { radius: 0.5, wheelbase: 7.1 },
+    teamBus: { radius: 0.5, wheelbase: 7.1 },
+  };
   const MODELS = buildModels(), MAT = makeMaterial();
-Object.assign(MODELS, buildPoliceModels());
-  const CAP = MAXV + 16, MESH = {};
-  for (const name of Object.keys(MODELS)) {
-    const m = new THREE.InstancedMesh(MODELS[name], MAT, CAP);
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
-    m.instanceColor.setUsage(THREE.DynamicDrawUsage);
-    m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true;
-    m.name = 'traffic_' + name; scene.add(m); MESH[name] = m;   // named for the measuring tools (src/bench.js hides the traffic by it)
+  Object.assign(MODELS, buildPoliceModels());
+  const catalogs = [[TRAFFIC_TWO_WHEELERS, buildTwoWheelTrafficGeometry], [PARAMETRIC_CAR_FAMILIES, buildParametricTrafficGeometry]];
+  for (const [models, bake] of catalogs) for (const { id, wheelRadius: radius, wheelbase } of models) {
+    MODELS[id] = bake(id);
+    WHEEL_ANIM_MODELS[id] = { radius, wheelbase };
   }
-  const DECAL = makePoliceDecal(MESH.apePol, CAP); scene.add(DECAL);   // the word POLIZIA on the lapino
-  const CART_DECAL = makeCarrettoDecal(MESH.carretto, CAP); scene.add(CART_DECAL);   // the painted boards of the Sicilian cart
-  DECAL.name = CART_DECAL.name = 'traffic_decal';
+  const CAP = MAXV + 16, MESH = {};
+  const plateMaterial = createTrafficLicensePlateMaterial(), trafficPlateBatches = [];
+  if (plateMaterial) for (const [width, height] of [[0.46, 0.12], [0.16, 0.05]]) {
+    const index = trafficAttribute(CAP);
+    const geometry = createTrafficLicensePlateGeometry(width, height).clone().setAttribute('plateIndex', index);
+    const mesh = trafficBatch(geometry, plateMaterial, CAP, width < 0.2 ? 'traffic_plate_small' : 'traffic_plate');
+    scene.add(mesh);
+    trafficPlateBatches.push({ mesh, index, count: 0 });
+  }
+  const riderBatch = createTwoWheelRiderBatch(scene, createTrafficRiderTexture(), CAP);
+  const riderInstances = [];
+  for (let i = 0; i < CAP; i++) riderInstances.push({ modelId: '', x: 0, y: 0, z: 0, heading: 0, lean: 0, color: '#ffffff' });
+  const trafficDecals = createTrafficDecalBatches(scene, CAP);
+  const wheelAttrs = ['wheelSpin', 'wheelSteer'];
+  for (const [name, geometry] of Object.entries(MODELS)) {
+    if (geometry.attributes.panelSlot) geometry.setAttribute('panelOverride', trafficAttribute(CAP, 4));
+    if (WHEEL_ANIM_MODELS[name]) for (const attr of wheelAttrs) geometry.setAttribute(attr, trafficAttribute(CAP));
+    const mesh = trafficBatch(geometry, MAT, CAP, 'traffic_' + name);
+    mesh.instanceColor = trafficAttribute(CAP, 3);
+    mesh.castShadow = mesh.receiveShadow = true;
+    scene.add(mesh); MESH[name] = mesh;
+  }
+  // Linked layers share pose and count, and follow the same model into the player's rig.
+  const linked = [];
+  function addLayer(model, mesh, row) {
+    const layer = { body: MESH[model], mesh, row };
+    if (row) linked.unshift(layer); else linked.push(layer);
+    scene.add(mesh);
+  }
+  const policeDecal = makePoliceDecal(MESH.apePol, CAP); addLayer('apePol', policeDecal);
+  const cartDecal = makeCarrettoDecal(MESH.carretto, CAP); addLayer('carretto', cartDecal);
+  policeDecal.name = cartDecal.name = 'traffic_decal';
+  const glassGeometry = busGlassGeometry();
+  const glassMaterial = new THREE.MeshStandardMaterial({ color: '#b8d1d9', transparent: true, opacity: 0.24,
+    roughness: 0.3, metalness: 0, depthWrite: false, side: THREE.FrontSide,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  for (const name of ['bus', 'teamBus']) {
+    const mesh = trafficBatch(glassGeometry, glassMaterial, CAP, 'traffic_' + name + '_glass', MESH[name].instanceMatrix);
+    mesh.renderOrder = 2;
+    addLayer(name, mesh);
+  }
   const TEAM_ROW = ROWS.length; if (BUS_ROUTES.length) ROWS.push({ ref: '', to: 'ROSANERO' });   // the team bus's LED board
   // LED destination boards: one atlas row per line, picked per instance
-  const SIGN_ROW = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1);
-  let SIGN = null, SIGN_T = null;
+  const SIGN_ROW = trafficAttribute(CAP), routeRow = v => v.plan ? v.plan.row : v.row || 0;
   if (ROWS.length) {
-    const cv = document.createElement('canvas'), W = 128, H = 16;
-    cv.width = W * 2; cv.height = H * 2 * ROWS.length;
-    const g = cv.getContext('2d'), tmp = document.createElement('canvas'), tg = tmp.getContext('2d');
-    tmp.width = W; tmp.height = H; g.imageSmoothingEnabled = false;
-    const paintRows = () => { g.imageSmoothingEnabled = false; ROWS.forEach((r, i) => {
-      tg.fillStyle = '#080604'; tg.fillRect(0, 0, W, H);
-      const text = (r.ref + ' ' + r.to).trim().toUpperCase().replace(/^(PARCHEGGIO|PIAZZALE|STAZIONE) /, m => m.slice(0, 4) + '. ');
-      let px = 11; tg.textBaseline = 'middle';
-      do { tg.font = `bold ${px}px monospace`; px--; } while (tg.measureText(text).width > W - 6 && px > 6);
-      tg.fillStyle = '#ffae1a'; tg.fillText(text, 3, H / 2 + 1);
-      g.drawImage(tmp, 0, i * H * 2, W * 2, H * 2);
+    // WebGL guarantees at least 2048 pixels per texture dimension. Pack rows into
+    // columns rather than making an atlas taller than the device can upload.
+    const cv = document.createElement('canvas'), W = 512, cols = Math.min(4, Math.ceil(ROWS.length / 64));
+    const perCol = Math.ceil(ROWS.length / cols), H = Math.min(32, Math.floor(2048 / perCol));
+    if (H < 1) throw new Error('Too many bus destination rows for the texture atlas');
+    cv.width = W * cols; cv.height = H * perCol;
+    const g = cv.getContext('2d');
+    const paintRows = () => { ROWS.forEach((r, i) => {
+      const x = Math.floor(i / perCol) * W, y = (i % perCol) * H;
+      g.fillStyle = '#080604'; g.fillRect(x, y, W, H);
+      const text = (r.ref + ' ' + r.to).trim().toUpperCase();
+      g.font = `bold ${Math.max(1, Math.floor(H * 0.78))}px monospace`;
+      g.textBaseline = 'middle'; g.fillStyle = '#ffae1a';
+      const stretch = Math.min(3, (W - 16) / Math.max(1, g.measureText(text).width));
+      g.save(); g.translate(x + 8, y + H / 2); g.scale(stretch, 1); g.fillText(text, 0, 0); g.restore();
     }); };
     paintRows();
     const tex = freeCanvas(new THREE.CanvasTexture(cv), paintRows); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
     const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
     mat.onBeforeCompile = sh => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float row;')
-        .replace('#include <uv_vertex>', `#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.y = ( ${ROWS.length}.0 - row - 1.0 + uv.y ) / ${ROWS.length}.0;\n#endif`);
+        .replace('#include <uv_vertex>', `#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.x = (floor(row / ${perCol}.0) + (0.5 + uv.x * ${W - 1}.0) / ${W}.0) / ${cols}.0;\nvMapUv.y = (${perCol}.0 - mod(row, ${perCol}.0) - 1.0 + (0.5 + uv.y * ${H - 1}.0) / ${H}.0) / ${perCol}.0;\n#endif`);
     };
-    mat.customProgramCacheKey = () => 'bus-led-' + ROWS.length;
-    const geo = busSignGeometry(); geo.setAttribute('row', SIGN_ROW);
-    SIGN = new THREE.InstancedMesh(geo, mat, CAP);
-    SIGN.instanceMatrix = MESH.bus.instanceMatrix; SIGN.count = 0; SIGN.frustumCulled = false;
-    SIGN_ROW.setUsage(THREE.DynamicDrawUsage); scene.add(SIGN);
-    const geoT = busSignGeometry(); geoT.setAttribute('row', new THREE.InstancedBufferAttribute(new Float32Array(CAP).fill(TEAM_ROW), 1));
-    SIGN_T = new THREE.InstancedMesh(geoT, mat, CAP);
-    SIGN_T.instanceMatrix = MESH.teamBus.instanceMatrix; SIGN_T.count = 0; SIGN_T.frustumCulled = false; scene.add(SIGN_T);
-    SIGN.name = SIGN_T.name = 'traffic_sign';
+    mat.customProgramCacheKey = () => `bus-led-${cols}-${perCol}`;
+    const teamRows = new THREE.InstancedBufferAttribute(new Float32Array(CAP).fill(TEAM_ROW), 1);
+    for (const [model, attribute, row] of [['bus', SIGN_ROW, routeRow], ['teamBus', teamRows, () => TEAM_ROW]]) {
+      const geometry = busSignGeometry().setAttribute('row', attribute);
+      addLayer(model, trafficBatch(geometry, mat, CAP, 'traffic_sign', MESH[model].instanceMatrix), row);
+    }
   }
-  for (const t of Object.values(TYPES)) t.colObjs = t.cols.map(([h, w]) => [new THREE.Color(h), w]);
+  for (const t of Object.values(TYPES)) t.colObjs = weighted(t.cols.map(([h, w]) => [new THREE.Color(h), w]));
 
   // ---------- state ----------
   const vs = [];
   let time = 0, nextCand = 0, candCum = [], candEdges = [], candX = 1e9, candZ = 1e9, frames = 0;
   const frustum = new THREE.Frustum(), fm = new THREE.Matrix4(), fs = new THREE.Sphere(new THREE.Vector3(), 5), inv = new THREE.Matrix4();
-  const SITES = [proj(38.1146, 13.3558), proj(38.1199, 13.3573), proj(38.115684, 13.361460)];
-  const nearSite = (x, z) => SITES.some(s => hyp2(s[0] - x, s[1] - z) < 280);
+  const plateMatrix = new THREE.Matrix4(), plateScale = new THREE.Matrix4();
   const counts = {};
   let nextId = 0;
   const agentsOut = [];
   const PK_OBS = [], PK_NEAR = [], PK_NEAR2 = [];   // scratch: the parked cars beside a vehicle's lane
   let police = null, gags = null, arrotini = null, peds = null;   // created at the end of createTraffic (peds: src/pedestrians.js, bound later)
 
-  const allowed = (c, ty) => baseAllowed(c, ty.cls) && G.alive[ty.cls][c.id] === 1 && (c.ped || c.w >= ty.minW);
+  const allowed = (c, ty) => baseAllowed(c, ty.cls) && G.isAlive(ty.cls, c.id) && (c.ped || c.w >= ty.minW);
   function pickNext(e, ty, v) {
     const outs = NOUT[e.b]; let tot = 0, any = null;
     const ws = [], guided = v && v.rt && !v.rt.lost;   // a knife-grinder on his loop may take any road of it that the class allows, alive or not: near the edge of the resident tiles the graph has dead ends that are not real
@@ -307,14 +406,14 @@ Object.assign(MODELS, buildPoliceModels());
     }
     v.row = old.row; v.plan = null;
   }
-  const laneOff = (e, v) => e.oneLane !== undefined ? e.oneLane : e.ow ? (e.w < 7 ? 0.55 : v.pref * Math.min(e.w / 4, 2.6)) : Math.min(e.w / 4, 2.6);
+  const laneOff = (e, pref) => e.oneLane !== undefined ? e.oneLane : e.ow ? (e.w < 7 ? 0.55 : pref * Math.min(e.w / 4, 2.6)) : Math.min(e.w / 4, 2.6);
 
   // ---------- spawning ----------
   let candAcc = 0, candLane = 0, candCx = 0, candCz = 0;
   const candVisit = e => { // one edge near the camera: counts towards the traffic target and the spawn lottery
     if (!e.alive) return;
     const mx = (NX[e.a] + NX[e.b]) / 2 - candCx, mz = (NZ[e.a] + NZ[e.b]) / 2 - candCz, d2 = mx * mx + mz * mz;
-    if (!e.ped && d2 < 140 * 140) candLane += e.len * e.den;
+    if (!e.ped && !e.cycleway && d2 < 140 * 140) candLane += e.len * e.den;
     if (d2 < R_SPAWN_MIN * R_SPAWN_MIN || d2 > R_SPAWN_MAX * R_SPAWN_MAX) return;
     candAcc += e.len * e.pw; candEdges.push(e); candCum.push(candAcc);
   };
@@ -325,54 +424,101 @@ Object.assign(MODELS, buildPoliceModels());
     target = clamp(Math.round(candLane / LANE_PER_CAR), 6, Math.max(6, Math.round(MAXV * densK)));
   }
   function chooseType(e) {
-    const c = counts;
-    const room = k => (c[k] || 0) < CAPS[k];
-    if (e.ped) {
-      if (e.transit) return pickW([['apePick', 2], ['van', 1], ['vespa', 2]]);
-      return pickW([['apeCrate', 2], ['apeFrutta', 2], ['apePick', 2], ['van', 3], ['apeFood', 1.3], ['apeSfincione', 1.3], ['vespa', 2], ['monopattino', MONOPATTINO_PED_STREET]]);
-    }
-    if (e.fast) return pickW([['panda', 24], ['punto', 22], ['smart', 4], ['taxi', 4], ['van', 8]]);
-    const near = nearSite(NX[e.a], NZ[e.a]);
-    const opts = [['panda', 24], ['punto', 22], ['smart', 8], ['taxi', 5], ['van', e.w >= 3.5 ? 7 : 0], ['vespa', 14], ['vespaB', 7], ['monopattino', MONOPATTINO_ROAD],
-      ['apePick', 2.2], ['apeCrate', 1.4], ['apeFrutta', 1.6], ['apeFood', 1.1], ['apeSfincione', 1.1]];   // the carrozze are not here: they run their own loop (tourPlan below)
-    return pickW(opts);
+    if (e.ped) return pickW(e.transit ? TRANSIT_CHOICES : PEDESTRIAN_CHOICES);
+    if (e.cycleway) return pickW(CYCLEWAY_CHOICES);
+    return pickW(e.fast ? FAST_CHOICES : e.w >= 3.5 ? STREET_WIDE : STREET_NARROW);
   }
   function inView(x, y, z, r) { fs.center.set(x, y, z); fs.radius = r; return frustum.intersectsSphere(fs); }
+  function pickCandidateEdge() {
+    let lo = 0, hi = candCum.length - 1;
+    const r = Math.random() * candCum[hi];
+    while (lo < hi) {
+      const m = (lo + hi) >> 1;
+      if (candCum[m] < r) lo = m + 1; else hi = m;
+    }
+    return candEdges[lo];
+  }
+  function createAgent(name, e, t, x, z, pref, driverBase, driverSpread) {
+    const ty = TYPES[name];
+    return {
+      id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
+      lat: 0, latT: 0, drv: driverBase + Math.random() * driverSpread, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false,
+      rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0, wheelSpin: 0, wheelSteer: 0,
+      col: pickW(ty.colObjs), age: 0, blocker: null,
+    };
+  }
+  function addAgent(v, name = v.name) {
+    if (!INSTITUTIONAL_MODELS.has(v.ty.model) && name !== 'arrotino') {
+      const palette = v.ty.appearancePalette || (v.ty.scooter ? 'scooter'
+        : (v.ty.model === 'van' || v.ty.model === 'delivery-minivan') ? 'commercial'
+        : 'civilian');
+      const appearance = generateVehicleAppearance({
+        vehicleId: v.id,
+        seed: v.id,
+        family: v.ty.model,
+        palette,
+        overrides: v.ty.model === 'delivery-minivan'
+          ? { livery: COMMERCIAL_LIVERIES[v.id % COMMERCIAL_LIVERIES.length] }
+          : null,
+      });
+      if (appearance?.mainColor) {
+        v.col = new THREE.Color(appearance.mainColor);
+      }
+      v.appearance = appearance;
+    }
+    vs.push(v);
+    counts[name] = (counts[name] || 0) + 1;
+    return v;
+  }
+  function planCandidate(e, cx, cz) {
+    if (e.dead || !(e.len > 14)) return false;
+    const dx = (NX[e.a] + NX[e.b]) / 2 - cx, dz = (NZ[e.a] + NZ[e.b]) / 2 - cz, d2 = dx * dx + dz * dz;
+    return d2 > R_SPAWN_MIN * R_SPAWN_MIN && d2 < R_SPAWN_MAX * R_SPAWN_MAX;
+  }
+  const spawnPoint = { x: 0, z: 0, pref: 0 };
+  const spawnDistance = (e, ty) => Math.min(e.len - 0.5, ty.L * 0.5 + 0.5 + Math.random() * Math.max(0, e.len - ty.L - 1));
+  function placeSpawn(e, t, pref = Math.random() < 0.55 ? 1 : -1, off = laneOff(e, pref)) {
+    spawnPoint.x = NX[e.a] + e.dx * t + e.rx * off;
+    spawnPoint.z = NZ[e.a] + e.dz * t + e.rz * off;
+    spawnPoint.pref = pref;
+    return spawnPoint;
+  }
+  function spawnOccupied(x, z, length, gap, bounded = false) {
+    for (const other of vs) {
+      const dx = other.x - x, dz = other.z - z;
+      if ((!bounded || Math.abs(dx) < 14 && Math.abs(dz) < 14) && hyp2(dx, dz) < (length + other.ty.L) * 0.5 + gap) return true;
+    }
+    return false;
+  }
+  const spawnInView = (x, z, y, radius) => inView(x, groundY(x, z) + y, z, radius);
+  function spawnCameraBlocked(x, z, distance, height, radius) {
+    if (distance < R_FAR && spawnInView(x, z, height, radius)) return true;
+    return distance > R_KEEP_UNSEEN - 10 && !spawnInView(x, z, height, radius);
+  }
   function trySpawn() {
     if (!candEdges.length) return false;
-    const tot = candCum[candCum.length - 1];
-    let lo = 0, hi = candCum.length - 1; const r = Math.random() * tot;
-    while (lo < hi) { const m = (lo + hi) >> 1; if (candCum[m] < r) lo = m + 1; else hi = m; }
-    const e = candEdges[lo], name = chooseType(e), ty = TYPES[name];
+    const e = pickCandidateEdge(), name = chooseType(e), ty = TYPES[name];
     if (!allowed(e, ty)) return false;
-    const t = Math.min(e.len - 0.5, ty.L * 0.5 + 0.5 + Math.random() * Math.max(0, e.len - ty.L - 1));
-    const pref = Math.random() < 0.55 ? 1 : -1;
-    const stub = { pref, ty };
-    const off = laneOff(e, stub);
-    const x = NX[e.a] + e.dx * t + e.rx * off, z = NZ[e.a] + e.dz * t + e.rz * off;
+    const t = spawnDistance(e, ty), { x, z, pref } = placeSpawn(e, t);
     const dc = hyp2(x - camera.position.x, z - camera.position.z);
     if (dc < R_SPAWN_MIN) return false;
-    if (dc < R_FAR && inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3)) return false;
-    if (dc > R_KEEP_UNSEEN - 10 && !inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3)) return false; // would be culled at once
+    if (spawnCameraBlocked(x, z, dc, 1, ty.L * 0.6 + 3)) return false;
     if (hyp2(x - car.x, z - car.z) < 18) return false;
-    for (const o of vs) if (Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14 && hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 4) return false;
-    const v = {
-      id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
-      lat: 0, latT: 0, drv: 0.88 + Math.random() * 0.26, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9,
-      yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null,
-    };
+    if (spawnOccupied(x, z, ty.L, 4, true)) return false;
+    const v = createAgent(name, e, t, x, z, pref, 0.88, 0.26);
     if (name === 'monopattino') Object.assign(v, { amb: true, pavy: Math.random() < PAVEMENT_SHARE, pavO: 0, pavD: 0, pavDT: 0, pavNext: 0, sideT: 0, walkNo: 0, ky: 0 });   // (not a lookout of the gags: those are v.look)
     extendRoute(v);
     if (v.route.length < 2 && e.len < 40) return false;
-    vs.push(v); counts[name] = (counts[name] || 0) + 1;
+    addAgent(v);
     return true;
   }
   let busCand = [], busStopCand = [], nextBus = 0, target = 30;
   function rebuildBusCandidates(cx, cz) {
     busCand.length = 0; busStopCand.length = 0;
     for (const pl of PLANS) for (let i = 0; i < pl.edges.length; i++) {
-      const e = pl.edges[i], dx = (NX[e.a] + NX[e.b]) / 2 - cx, dz = (NZ[e.a] + NZ[e.b]) / 2 - cz, d2 = dx * dx + dz * dz;
-      if (!e.dead && d2 > R_SPAWN_MIN * R_SPAWN_MIN && d2 < R_SPAWN_MAX * R_SPAWN_MAX && e.len > 14) { busCand.push([pl, i]); if (pl.stops.some(st => st.i > i && st.i <= i + 2)) busStopCand.push([pl, i]); }
+      if (!planCandidate(pl.edges[i], cx, cz)) continue;
+      busCand.push([pl, i]);
+      if (pl.stops.some(st => st.i > i && st.i <= i + 2)) busStopCand.push([pl, i]);
     }
   }
   function trySpawnBus(name = 'bus', cands = null) {   // cands: [plan, edge index] pairs to choose from instead of the bus lines (the tourist carrozze)
@@ -380,20 +526,15 @@ Object.assign(MODELS, buildPoliceModels());
     const list = cands || (name === 'bus' && busStopCand.length && Math.random() < 0.7 ? busStopCand : busCand); // most buses start a little before a stop
     const [pl, i] = list[(Math.random() * list.length) | 0], e = pl.edges[i], ty = TYPES[name];
     const t = ty.L * 0.5 + 1 + Math.random() * Math.max(0, e.len - ty.L - 2);
-    const x = NX[e.a] + e.dx * t + e.rx * Math.min(e.w / 4, 2.6), z = NZ[e.a] + e.dz * t + e.rz * Math.min(e.w / 4, 2.6);
+    const { x, z } = placeSpawn(e, t, 1, Math.min(e.w / 4, 2.6));
     const dc = hyp2(x - camera.position.x, z - camera.position.z);
     if (dc < R_SPAWN_MIN || hyp2(x - car.x, z - car.z) < 25) return false;
-    if (dc < R_FAR && inView(x, groundY(x, z) + 1.5, z, 9)) return false;
-    if (dc > R_KEEP_UNSEEN - 10 && !inView(x, groundY(x, z) + 1.5, z, 9)) return false;
-    for (const o of vs) if (hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 5) return false;
+    if (spawnCameraBlocked(x, z, dc, 1.5, 9) || spawnOccupied(x, z, ty.L, 5)) return false;
     let si = 0; while (si < pl.stops.length && (pl.stops[si].i < i || (pl.stops[si].i === i && pl.stops[si].t < t + 8))) si++;
-    const v = {
-      id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref: 1,
-      lat: 0, latT: 0, drv: 0.92 + Math.random() * 0.16, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0,
-      col: pickW(ty.colObjs), age: 0, blocker: null, plan: pl, cur: i, pidx: i, si: name === 'bus' ? si : pl.stops.length, dwell: 0,
-    };
-    extendRoute(v); vs.push(v); counts[name] = (counts[name] || 0) + 1;
-    return v;
+    const v = createAgent(name, e, t, x, z, 1, 0.92, 0.16);
+    Object.assign(v, { plan: pl, cur: i, pidx: i, si: name === 'bus' ? si : pl.stops.length, dwell: 0 });
+    extendRoute(v);
+    return addAgent(v);
   }
   // The person on a monopattino is a sprite of the crowd (src/pedestrians.js spawnRider), standing on the deck with its feet at the deck's height, placed each frame where writeInstances puts the scooter
   // (the same look-ahead of the step, the kerb lift, a bridge deck, the height of a flight) and facing the way it points; it goes with the scooter, flying included, and is gone when the scooter is.
@@ -512,7 +653,7 @@ Object.assign(MODELS, buildPoliceModels());
   }
   function planOt(v, e0, o0) {
     OT.tried++;
-    const ty = v.ty, L2 = ty.L / 2, ax = NX[e0.a], az = NZ[e0.a], dx = e0.dx, dz = e0.dz, rx = e0.rx, rz = e0.rz, own = laneOff(e0, v), tv = v.t;
+    const ty = v.ty, L2 = ty.L / 2, ax = NX[e0.a], az = NZ[e0.a], dx = e0.dx, dz = e0.dz, rx = e0.rx, rz = e0.rz, own = laneOff(e0, v.pref), tv = v.t;
     // back in before the next junction and its stop line (or the one after, when the road only bends at a vertex)
     const n = e0.b, e1 = v.route[1];
     let lim = e0.len - Math.max(NBOX[n], 2) - 2 - (e0.sg ? STOP_BACK : 0);
@@ -644,7 +785,7 @@ Object.assign(MODELS, buildPoliceModels());
   };
   function pavementLine(v, e0) {
     if (e0.br || e0.ped || !peds) return 0;   // (a pedestrian street is all pavement: the rider is among the people in its lane)
-    const side = laneOff(e0, v) < 0 ? -1 : 1, ax = NX[e0.a] + e0.dx * v.t, az = NZ[e0.a] + e0.dz * v.t;
+    const side = laneOff(e0, v.pref) < 0 ? -1 : 1, ax = NX[e0.a] + e0.dx * v.t, az = NZ[e0.a] + e0.dz * v.t;
     let a = 0, o = 0;   // where the nearest pavement on that side starts, and where it ends
     for (let l = 0.5; l <= PAVE_REACH && !a; l += 0.5) if (peds.pavementAt(ax + e0.rx * side * l, az + e0.rz * side * l)) a = l;
     if (a) {
@@ -751,8 +892,13 @@ Object.assign(MODELS, buildPoliceModels());
         const al = dx * fx + dz * fz;
         if (al > 0 && al < reach + L2 + 2) {
           const pfx = Math.sin(car.th), pfz = Math.cos(car.th), cj = pfx * fx + pfz * fz, sj = Math.abs(pfx * rx + pfz * rz), acj = Math.abs(cj);
-          const hl = acj * 1.5 + sj * 0.75, hw = sj * 1.5 + acj * 0.75, lt = dx * rx + dz * rz;
-          if (Math.abs(lt) < hw + ty.W / 2 + 0.2) interact(ot && ot.includes('player') ? swingGap(v, 'player') + ty.s0 - 0.2 : al - L2 - hl, (car.vx * fx + car.vz * fz), 'player');
+          const hl = car.onFoot ? FOOT_RADIUS : acj * 1.5 + sj * 0.75;
+          const hw = car.onFoot ? FOOT_RADIUS : sj * 1.5 + acj * 0.75, lt = dx * rx + dz * rz;
+          if (Math.abs(lt) < hw + ty.W / 2 + 0.2 &&
+              (!car.onFoot || Math.abs(baseY(v) - (groundY(car.x, car.z) + (car.deck || 0))) <= 2.6)) {
+            const gap = !car.onFoot && ot && ot.includes('player') ? swingGap(v, 'player') + ty.s0 - 0.2 : al - L2 - hl;
+            interact(gap, car.vx * fx + car.vz * fz, 'player');
+          }
         }
       }
     }
@@ -782,7 +928,7 @@ Object.assign(MODELS, buildPoliceModels());
         psh = clamp(lb > ub ? (lb + ub) / 2 : clamp(0, lb, ub), -2.4, 2.4);
         if (cg < 6) v0 = Math.min(v0, 4.5);
       }
-      if (psh !== 0 && !e0.ow) psh = Math.max(psh, ty.W / 2 + 0.1 - (laneOff(e0, v) + v.lat));   // a two-way road: keep to its own half, the oncoming traffic needs the other
+      if (psh !== 0 && !e0.ow) psh = Math.max(psh, ty.W / 2 + 0.1 - (laneOff(e0, v.pref) + v.lat));   // a two-way road: keep to its own half, the oncoming traffic needs the other
     }
     if (v.pav && psh !== 0) { v.pavO = 0; v.pavNext = time + 6; v.pav = false; }   // a parked car in the way on the pavement: the road's way round it, and the pavement again later
     if (v.amb && (v.pav || e0.ped) && time >= v.walkNo) {   // people on foot ahead, on the pavement or in a pedestrian street: the crowd does not step aside for a rider, so the rider goes round them where the pavement has room, else slows
@@ -844,18 +990,18 @@ Object.assign(MODELS, buildPoliceModels());
     v.blocker = blocker; v.hold = hold; v.gap = minGap;
     v.qP = blocker === 'player' || !!(blocker && (blocker.qP || blocker.hold2));   // in a queue behind the lapa or a double-parked car: the ones behind do not give up on it and drive through
     if (!v.filtO) { // make room for a honking lapa: edge towards the kerb where the road allows
-      let room = 0; if (v.hornT > 0) room = clamp(e0.w / 2 - 0.45 - ty.W / 2 - laneOff(e0, v), 0, 1.3);
+      let room = 0; if (v.hornT > 0) room = clamp(e0.w / 2 - 0.45 - ty.W / 2 - laneOff(e0, v.pref), 0, 1.3);
       v.latT = room;
     }
     if (psh !== 0) v.latT = clamp(v.lat + psh, -2.4, 2.4);
-    if (v.pavO) v.latT = (v.pavD || v.pavO) - laneOff(e0, v);   // out to the pavement line, or to the line round a person
+    if (v.pavO) v.latT = (v.pavD || v.pavO) - laneOff(e0, v.pref);   // out to the pavement line, or to the line round a person
     // scooters slip past slow traffic where the road is wide enough
     if (ty.scooter && !v.pavO) {
       const fo = v.filtO;
       if (fo) {
         if ((fo.x - v.x) * fx + (fo.z - v.z) * fz < -(fo.ty.L / 2 + 1.5) || fo.dead) { v.filtO = null; v.latT = 0; }
       } else if (blocker && blocker !== 'player' && !blocker.ty.scooter && minGap < 12 && blocker.v < 0.65 * v0 && e0.w >= 6) {
-        const off = laneOff(e0, v), half = e0.w / 2 - 0.5;
+        const off = laneOff(e0, v.pref), half = e0.w / 2 - 0.5;
         let want = 0;
         if (Math.abs(off + 1.75) < half && (e0.ow || e0.w >= 8)) want = 1.75;
         else if (e0.ow && Math.abs(off - 1.75) < half) want = -1.75;
@@ -867,7 +1013,7 @@ Object.assign(MODELS, buildPoliceModels());
       const p = v.ot;
       if (!stepOt(v, p)) v.ot = null;
       else if (p.ph === 0) v0 = 0.6;
-      else { v.filtO = null; v.latT = p.ph === 1 ? clamp(p.lat - laneOff(e0, v), -5, 5) : 0; if (p.ph === 1) v0 = Math.min(v0, p.vmax); }
+      else { v.filtO = null; v.latT = p.ph === 1 ? clamp(p.lat - laneOff(e0, v.pref), -5, 5) : 0; if (p.ph === 1) v0 = Math.min(v0, p.vmax); }
     } else if (blocker && minGap < 9 && sp < 1 && !hold && !lit && !v.cop && !v.hold2 && !v.dp && !v.filtO && !e0.br && e0.oneLane === undefined && stopped(blocker)) {
       v.otW = (v.otW || 0) + dt;   // the beat: 1.2 to 2.8 s, longer behind a double-parker (time for the quarrel of src/gags.js)
       if (v.otW > 1.2 + (v.id % 5) * 0.4 + (blocker.dp ? 3.5 : 0) && time >= (v.otNext || 0)) {
@@ -883,8 +1029,20 @@ Object.assign(MODELS, buildPoliceModels());
 
   function integrate(v, dt) {
     if (v.fly) { stepFly(v, dt); return; }
-    if (v.cop && v.cop.mode === 'direct') { police.drive(v, dt); return; }   // boxing the lapa in, off the road graph
-    const ty = v.ty, route = v.route;
+    if (v.cop && v.cop.mode === 'direct') {
+      const oldX = v.x, oldZ = v.z, oldH = v.h;
+      police.drive(v, dt); collideAbandoned(v);
+      const wheelAnim = WHEEL_ANIM_MODELS[v.ty.model];
+      if (wheelAnim) {
+        const dist = (v.x - oldX) * Math.sin(v.h) + (v.z - oldZ) * Math.cos(v.h);
+        v.wheelSpin = advanceWheelSpin(v.wheelSpin, dist, wheelAnim.radius);
+        const speed = dt > 0 ? dist / dt : 0;
+        const yaw = dt > 0 ? wrapPi(v.h - oldH) / dt : 0;
+        v.wheelSteer = Math.abs(speed) > 0.2 ? clamp(Math.atan(wheelAnim.wheelbase * yaw / speed), -0.55, 0.55) : 0;
+      }
+      return;
+    }   // boxing the lapa in, off the road graph
+    const ty = v.ty, route = v.route, oldX = v.x, oldZ = v.z;
     v.stopT = Math.max(0, v.stopT - dt);
     v.v = Math.max(0, v.v + (v.acc || 0) * dt);
     if (v.v < 0.25) v.stuck += dt; else if (v.v > 1) v.stuck = 0;
@@ -895,16 +1053,36 @@ Object.assign(MODELS, buildPoliceModels());
     const Ld = v.ot && v.ot.ph === 1 && !v.ot.com ? 1.6 : Math.max(2.5, 2.0 + v.v * 0.55), s = v.t + Ld;   // (pulling out round an obstacle: a sharper turn)
     let tx, tz;
     if (s <= e0.len || !route[1]) {
-      const o = laneOff(e0, v) + v.lat;
+      const o = laneOff(e0, v.pref) + v.lat;
       tx = NX[e0.a] + e0.dx * s + e0.rx * o; tz = NZ[e0.a] + e0.dz * s + e0.rz * o;
     } else {
-      const e1 = route[1], s2 = Math.min(s - e0.len, e1.len), o = laneOff(e1, v) + v.lat;
+      const e1 = route[1], s2 = Math.min(s - e0.len, e1.len), o = laneOff(e1, v.pref) + v.lat;
       tx = NX[e1.a] + e1.dx * s2 + e1.rx * o; tz = NZ[e1.a] + e1.dz * s2 + e1.rz * o;
     }
     const err = wrapPi(Math.atan2(tx - v.x, tz - v.z) - v.h), maxYaw = v.v / ty.rmin;
     v.yaw = clamp(err * 3.5, -maxYaw, maxYaw);
-    v.h += v.yaw * dt;
-    v.x += (Math.sin(v.h) * (v.v - v.rv) + v.ex) * dt; v.z += (Math.cos(v.h) * (v.v - v.rv) + v.ez) * dt;   // (rv: backing off a little before going round, stepOt)
+    const wheelAnim = WHEEL_ANIM_MODELS[ty.model];
+    if (wheelAnim) {
+      const speed = v.v - v.rv;
+      v.wheelSteer = Math.abs(speed) > 0.2 ? clamp(Math.atan(wheelAnim.wheelbase * v.yaw / speed), -0.55, 0.55) : 0;
+    }
+    const heading = v.h + v.yaw * dt;
+    // rv is the small reverse speed while going round an obstruction.
+    const x = v.x + (Math.sin(heading) * (v.v - v.rv) + v.ex) * dt;
+    const z = v.z + (Math.cos(heading) * (v.v - v.rv) + v.ez) * dt;
+    const pedestrianReach = (ty.L + ty.W) / 2 + FOOT_RADIUS;
+    if (car.onFoot && Math.abs(car.x - x) <= pedestrianReach + Math.abs(x - v.x) &&
+        Math.abs(car.z - z) <= pedestrianReach + Math.abs(z - v.z) &&
+        Math.abs(baseY(v) - (groundY(car.x, car.z) + (car.deck || 0))) <= 2.6 &&
+        footBlocksVehicleStep(car, v, x, z, heading)) {
+      v.v = v.ex = v.ez = v.rv = v.yaw = 0;
+      v.stopT = Math.max(v.stopT, 0.35);
+    } else {
+      v.x = x; v.z = z; v.h = heading;
+    }
+    if (wheelAnim) v.wheelSpin = advanceWheelSpin(v.wheelSpin,
+      (v.x - oldX) * Math.sin(heading) + (v.z - oldZ) * Math.cos(heading), wheelAnim.radius);
+    collideAbandoned(v);
     const damp = Math.exp(-4 * dt); v.ex *= damp; v.ez *= damp;
     // progress along the route
     let t = (v.x - NX[e0.a]) * e0.dx + (v.z - NZ[e0.a]) * e0.dz;
@@ -917,7 +1095,7 @@ Object.assign(MODELS, buildPoliceModels());
     if (!(Math.abs(v.x - v.jx) < 6 && Math.abs(v.z - v.jz) < 6)) { v.jx = v.x; v.jz = v.z; v.jamT = 0; }
     else if (!(v.sigHold || v.hold2 || v.dwell > 0)) v.jamT += dt;
     if (v.amb) v.ky += ((raisedMask(v.x, v.z) ? CURB : 0) - v.ky) * Math.min(1, 14 * dt);   // up the kerb, eased: the ground under a rider on the pavement is the kerb's height above the road
-    if (ty.scooter) v.roll += (clamp(-v.yaw * v.v * 0.05, -0.38, 0.38) - v.roll) * Math.min(1, 6 * dt);
+    if (ty.twoWheel) v.roll += (clamp(-v.yaw * v.v * 0.05, -ty.rmin * 0.13, ty.rmin * 0.13) - v.roll) * Math.min(1, 6 * dt);
     v.age += dt;
     // honks: the player is in the way, or a delayed one after a bump
     if (v.v < 0.5 && !v.hold2 && (v.blocker === 'player' || (v.blocker && v.blocker.dp))) { // stuck behind the lapa or behind a double-parker
@@ -964,7 +1142,7 @@ Object.assign(MODELS, buildPoliceModels());
     const d = hyp2(v.x - camera.position.x, v.z - camera.position.z), g = Math.max(0, 1 - d / 90);
     if (g < 0.05) return;
     a.last = now;
-    const f0 = v.ty.bus ? 185 : v.ty.scooter ? 520 : 330 + Math.random() * 70, beeps = Math.random() < 0.4 ? 2 : 1;
+    const f0 = v.ty.bus ? 185 : v.ty.twoWheel ? 520 : 330 + Math.random() * 70, beeps = Math.random() < 0.4 ? 2 : 1;
     for (let k = 0; k < beeps; k++) {
       const t0 = now + k * 0.3, dur = beeps === 2 ? 0.14 : 0.26 + Math.random() * 0.12;
       const out = ctx.createGain(), lp = ctx.createBiquadFilter();
@@ -1094,7 +1272,10 @@ Object.assign(MODELS, buildPoliceModels());
   // left out: the shadow is the vehicle's sphere swept along the light down to the ground (the longest it can reach: 80 m), tested against the same view. loose (a wobbling camera, src/drunk.js) keeps all.
   const dFr = new THREE.Frustum(), dFm = new THREE.Matrix4(), dInv = new THREE.Matrix4(), dSp = new THREE.Sphere(), dSw = new THREE.Sphere();
   function writeInstances(cam, sunDir, loose) {
+    trafficDecals.begin();
     for (const k in MESH) MESH[k].count = 0;
+    for (const batch of trafficPlateBatches) batch.count = 0;
+    let riderCount = 0;
     const cull = !!cam && !loose;
     let lx = 0, ly = 0, lz = 0, sinE = 1;
     if (cull) {
@@ -1122,13 +1303,51 @@ Object.assign(MODELS, buildPoliceModels());
       A[o + 8] = s * cp; A[o + 9] = -sp; A[o + 10] = c * cp; A[o + 11] = 0;
       // the simulation steps 30 times a second: on a faster screen the vehicle is drawn where it has got to since the last step, or it would judder against the camera
       A[o + 12] = px; A[o + 13] = py; A[o + 14] = pz; A[o + 15] = 1;
-      if (v.name === 'bus') SIGN_ROW.array[n] = v.plan ? v.plan.row : v.row || 0;
+      trafficDecals.add(v.ty.model, v.appearance, A, o);
+      if (trafficPlateBatches.length) {
+        const small = !!v.ty.twoWheel || v.ty.W < 1, batch = trafficPlateBatches[small ? 1 : 0], plateSlot = batch.count++;
+        const text = v.appearance?.plateText || (v.plateText ||= generatePlateText(`traffic:${v.id}`));
+        batch.index.array[plateSlot] = getLicensePlateIndex(text);
+        plateScale.makeScale(1, 1, v.ty.L);
+        plateMatrix.fromArray(A, o).multiply(plateScale);
+        batch.mesh.setMatrixAt(plateSlot, plateMatrix);
+      }
+      if (v.ty.twoWheel) {
+        const rider = riderInstances[riderCount++];
+        rider.modelId = v.ty.model; rider.x = px; rider.y = py; rider.z = pz;
+        rider.heading = v.h; rider.lean = v.roll; rider.color = v.col;
+      }
+      const wheelAnim = WHEEL_ANIM_MODELS[v.ty.model];
+      if (wheelAnim) {
+        m.geometry.attributes.wheelSpin.array[n] = advanceWheelSpin(v.wheelSpin, (v.v - (v.rv || 0)) * acc, wheelAnim.radius);
+        m.geometry.attributes.wheelSteer.array[n] = v.wheelSteer || 0;
+      }
+      if (v.name === 'bus') SIGN_ROW.array[n] = routeRow(v);
       const O = m.userData.owner || (m.userData.owner = new Int32Array(CAP));   // (a colour only goes to the GPU when another vehicle takes the slot)
-      if (O[n] !== v.id) { O[n] = v.id; const C = m.instanceColor.array; C[n * 3] = v.col.r; C[n * 3 + 1] = v.col.g; C[n * 3 + 2] = v.col.b; m.instanceColor.needsUpdate = true; }
+      if (O[n] !== v.id) {
+        O[n] = v.id; const C = m.instanceColor.array; C[n * 3] = v.col.r; C[n * 3 + 1] = v.col.g; C[n * 3 + 2] = v.col.b; m.instanceColor.needsUpdate = true;
+        const panel = m.geometry.attributes.panelOverride;
+        if (panel) { writeTrafficPanelOverride(v.appearance, panel.array, n * 4); panel.needsUpdate = true; }
+      }
     }
-    for (const k in MESH) { const m = MESH[k]; if (!m.count) continue; const q = m.instanceMatrix; q.clearUpdateRanges(); q.addUpdateRange(0, m.count * 16); q.needsUpdate = true; }   // only the slots in use, and nothing for a model with no vehicle on the road
-    if (SIGN) { SIGN.count = MESH.bus.count; if (SIGN.count) SIGN_ROW.needsUpdate = true; SIGN_T.count = MESH.teamBus.count; }
-    DECAL.count = MESH.apePol.count; CART_DECAL.count = MESH.carretto.count;
+    trafficDecals.end();
+    riderBatch.update(riderInstances, (cam || camera).position, riderCount);
+    for (const batch of trafficPlateBatches) {
+      const { mesh, count, index } = batch;
+      mesh.count = count;
+      uploadTrafficInstances(mesh.instanceMatrix, count);
+      uploadTrafficInstances(index, count);
+    }
+    for (const k in MESH) {
+      const m = MESH[k]; if (!m.count) continue;
+      uploadTrafficInstances(m.instanceMatrix, m.count);
+      for (const name of wheelAttrs) {
+        const attribute = m.geometry.attributes[name];
+        if (attribute) uploadTrafficInstances(attribute, m.count);
+      }
+    }   // only the slots in use, and nothing for a model with no vehicle on the road
+    for (const { body, mesh } of linked) mesh.count = body.count;
+    if (ROWS.length && MESH.bus.count) SIGN_ROW.needsUpdate = true;
   }
 
   // ---------- tiles: roads in as tiles reach full detail, out when they drop ----------
@@ -1321,7 +1540,8 @@ Object.assign(MODELS, buildPoliceModels());
             launch(v, ux * hs, uz * hs, clamp(4.5 + rel * 0.55, 5.5, 12.5) * sc, 0, heavy ? 0.35 : 1);
             v.x -= nx * pen; v.z -= nz * pen;
             const j = (ty.yeetJ || 0.1) * rel; pc.vx += nx * j; pc.vz += nz * j; pc.vf = pc.vx * sn + pc.vz * cs;
-            shoutAt(v); v.honkAt = time + 0.5; if (!(v.cop && v.cop.mob)) police.chaos(v.cop ? 'hitcop' : 'yeet');   // a picciotto sent flying is self-defence: no chaos sfx('crunch', clamp(0.6 + rel / 16, 0.6, 1.4));
+            shoutAt(v); v.honkAt = time + 0.5; if (!(v.cop && v.cop.mob)) police.chaos(v.cop ? 'hitcop' : 'yeet');   // a picciotto sent flying is self-defence: no chaos
+            sfx('crunch', clamp(0.6 + rel / 16, 0.6, 1.4));
             return;
           }
           const shP = mv / (mp + mv), shV = mp / (mp + mv);
@@ -1382,10 +1602,7 @@ Object.assign(MODELS, buildPoliceModels());
   function spawnTour(kind = 'carrozza') {   // a carrozza (or the Sicilian cart) on its loop, out of view
     const pl = tourPlan(kind); if (!pl) return null;
     const cands = [], cx = camera.position.x, cz = camera.position.z;
-    for (let i = 0; i < pl.edges.length; i++) {
-      const e = pl.edges[i], dx = (NX[e.a] + NX[e.b]) / 2 - cx, dz = (NZ[e.a] + NZ[e.b]) / 2 - cz, d2 = dx * dx + dz * dz;
-      if (!e.dead && e.len > 14 && d2 > R_SPAWN_MIN * R_SPAWN_MIN && d2 < R_SPAWN_MAX * R_SPAWN_MAX) cands.push([pl, i]);
-    }
+    for (let i = 0; i < pl.edges.length; i++) if (planCandidate(pl.edges[i], cx, cz)) cands.push([pl, i]);
     if (!cands.length) return null;
     for (let k = 0; k < 8; k++) { const v = trySpawnBus(kind, cands); if (v) { v.tour = true; return v; } }
     return null;
@@ -1395,38 +1612,31 @@ Object.assign(MODELS, buildPoliceModels());
   // ---------- police, lookouts, team bus, double parking: they steer ordinary vehicles through this small interface ----------
   function spawnOffscreen(name, dmin, dmax, edgeOk) { // a new vehicle out of view, dmin..dmax metres from the lapa, on an edge edgeOk(midX, midZ, edge) accepts
     if (!candEdges.length) return null;
-    const ty = TYPES[name], tot = candCum[candCum.length - 1];
+    const ty = TYPES[name];
     for (let k = 0; k < 40; k++) {
-      let lo = 0, hi = candCum.length - 1; const r = Math.random() * tot;
-      while (lo < hi) { const m = (lo + hi) >> 1; if (candCum[m] < r) lo = m + 1; else hi = m; }
-      const e = candEdges[lo]; if (!allowed(e, ty) || (ty.copV && e.ped)) continue;
+      const e = pickCandidateEdge(); if (!allowed(e, ty) || (ty.copV && e.ped)) continue;
       if (edgeOk && !edgeOk((NX[e.a] + NX[e.b]) / 2, (NZ[e.a] + NZ[e.b]) / 2, e)) continue;
-      const t = Math.min(e.len - 0.5, ty.L * 0.5 + 0.5 + Math.random() * Math.max(0, e.len - ty.L - 1)), pref = Math.random() < 0.55 ? 1 : -1;
-      const off = laneOff(e, { pref, ty }), x = NX[e.a] + e.dx * t + e.rx * off, z = NZ[e.a] + e.dz * t + e.rz * off;
+      const t = spawnDistance(e, ty), { x, z, pref } = placeSpawn(e, t);
       const dp = hyp2(x - car.x, z - car.z); if (dp < dmin || dp > dmax) continue;
-      if (hyp2(x - camera.position.x, z - camera.position.z) < R_SPAWN_MIN || inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3)) continue;
-      let clear = true; for (const o of vs) if (hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 4) { clear = false; break; }
-      if (!clear) continue;
-      const v = { id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
-        lat: 0, latT: 0, drv: 0.9 + Math.random() * 0.15, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null };
+      if (hyp2(x - camera.position.x, z - camera.position.z) < R_SPAWN_MIN || spawnInView(x, z, 1, ty.L * 0.6 + 3)) continue;
+      if (spawnOccupied(x, z, ty.L, 4)) continue;
+      const v = createAgent(name, e, t, x, z, pref, 0.9, 0.15);
       extendRoute(v);
       if (v.route.length < 2 && e.len < 40) continue;
-      vs.push(v); counts[name] = (counts[name] || 0) + 1;
-      return v;
+      return addAgent(v);
     }
     return null;
   }
   function spawnAt(name, e, t, init) { // a new vehicle on edge e, t metres along it, not in the lapa's way nor in view close by (the knife-grinders take shape on their loops, src/arrotini.js); init(v) runs before its route is built
     const ty = TYPES[name]; if (!allowed(e, ty)) return null;
-    const pref = Math.random() < 0.55 ? 1 : -1, off = laneOff(e, { pref, ty }), x = NX[e.a] + e.dx * t + e.rx * off, z = NZ[e.a] + e.dz * t + e.rz * off;
+    const { x, z, pref } = placeSpawn(e, t);
     const dc = hyp2(x - camera.position.x, z - camera.position.z);
-    if (dc < R_SPAWN_MIN || hyp2(x - car.x, z - car.z) < 18 || (dc < R_FAR && inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3))) return null;
-    for (const o of vs) if (Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14 && hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 4) return null;
-    const v = { id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
-      lat: 0, latT: 0, drv: 0.9 + Math.random() * 0.15, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null };
+    if (dc < R_SPAWN_MIN || hyp2(x - car.x, z - car.z) < 18 || (dc < R_FAR && spawnInView(x, z, 1, ty.L * 0.6 + 3))) return null;
+    if (spawnOccupied(x, z, ty.L, 4, true)) return null;
+    const v = createAgent(name, e, t, x, z, pref, 0.9, 0.15);
     if (init) init(v);
-    extendRoute(v); vs.push(v); counts[name] = (counts[name] || 0) + 1;
-    return v;
+    extendRoute(v);
+    return addAgent(v, name);
   }
   // put a vehicle that left the graph (police boxing in) back on the nearest edge pointing its way
   function snap(v) {
@@ -1436,7 +1646,7 @@ Object.assign(MODELS, buildPoliceModels());
       const ax = NX[e.a], az = NZ[e.a], t = (v.x - ax) * e.dx + (v.z - az) * e.dz;
       if (t < 0 || t > e.len) return;
       const cs = e.dx * fx + e.dz * fz; if (cs < 0.2) return;
-      const al = Math.abs((v.x - ax) * e.rx + (v.z - az) * e.rz - laneOff(e, v)); if (al > 14) return;
+      const al = Math.abs((v.x - ax) * e.rx + (v.z - az) * e.rz - laneOff(e, v.pref)); if (al > 14) return;
       const sc = al + (1 - cs) * 8; if (sc < bs) { bs = sc; best = e; bt = t; }
     });
     if (!best) return false;
@@ -1471,7 +1681,29 @@ Object.assign(MODELS, buildPoliceModels());
   const api = {
     update, draw: writeInstances, collidePlayer,
     agents: () => agentsOut,
-    vehicles: vs, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work from 07:30 to 20:00
+    vehicles: vs, vehicleY: baseY, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work from 07:30 to 20:00
+    takeVehicle(v) {
+      const i = vs.indexOf(v); if (i < 0 || v.dead || v.fly || !MODELS[v.ty.model]) return null;
+      const model = v.ty.model, extras = [];
+      for (const { body, mesh: { geometry, material }, row } of linked) {
+        if (body !== MESH[model]) continue;
+        extras.push(row ? { geometry, material, row: row(v) } : { geometry, material });
+      }
+      const deckY = v.route[0]?.br ? topY(v.x, v.z) : NaN;
+      const y = Number.isFinite(deckY) ? deckY : groundY(v.x, v.z);
+      const plateText = v.appearance?.plateText || v.plateText || generatePlateText(`traffic:${v.id}`);
+      const appearance = v.appearance ? { ...v.appearance, plateText } : null;
+      const twoWheel = v.ty.twoWheel ? {
+        modelId: model,
+        options: { frameColor: v.appearance?.mainColor || `#${v.col.getHexString()}`, vehicleId: v.id, plateText },
+        appearance, id: v.id, trafficId: v.id, plateText,
+      } : null;
+      const stolen = { id: v.id, trafficId: v.id, seed: v.id, model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W,
+        geometry: MODELS[model], wheelRadius: v.ty.bus ? 0.5 : WHEEL_ANIM_MODELS[model]?.radius ?? VEHICLE_FAMILIES[model]?.wheelRadius, wheelSpin: v.wheelSpin || 0, wheelSteer: v.wheelSteer || 0,
+        material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras, appearance, plateText, twoWheeler: twoWheel };
+      removeAt(i);
+      return stolen;
+    },
     setQuality(q) { densK = q === 'low' ? 0.5 : 1; },   // 'low' halves the cap on cars (the cars already there leave as they pass out of range); low / medium / high from main.js applySettings
     setVolume(v) { audio.vol = clamp(+v || 0, 0, 1); if (audio.master) audio.master.gain.value = audio.vol * 0.12; police.setVolume(v); },
     bindPedestrians(api) { peds = api; police.bindPedestrians(api); gags.bindPedestrians(api); carrozze.bindPedestrians(api); },   // called by pedestrians.js once it is built
@@ -1483,7 +1715,7 @@ Object.assign(MODELS, buildPoliceModels());
     //   plan(x, z, hx, hz, targets, opts), edgeFor(x, z, hx, hz, maxd, out), tileLoaded(x, z): the guidance queries of src/route-guide.js (see traffic-graph.js)
     //   ready(x, z, r = 120) -> true when drivable roads are resident within r metres
     //   version: bumps whenever tiles are added or dropped; stats() -> { nodes, edges, tiles, vehicles, tileMs }
-    debug: { vs, police, gags, carrozze, vendors, arrotini, tourPlan, TYPES, G, TOURS, shortest, OT },   // ?debug probes
+    debug: { vs, police, gags, carrozze, vendors, arrotini, tourPlan, TYPES, G, TOURS, shortest, OT, plateBatches: trafficPlateBatches },   // ?debug probes
     graph: {
       nearestNode: G.nearestNode, path: G.path, nodePos: n => [NX[n], NZ[n]],
       plan: G.plan, edgeFor: G.edgeFor, tileLoaded: G.tileLoaded,   // route guidance (src/route-guide.js): the way on from the car to several targets, with a head start each

@@ -1,0 +1,211 @@
+import { stampLetters } from './controls.js';
+
+const RESERVED_LETTERS = {
+  A: ['010', '101', '111', '101', '101'],
+  C: ['111', '100', '100', '100', '111'],
+  E: ['111', '100', '111', '100', '111'],
+  I: ['111', '010', '010', '010', '111'],
+  M: ['101', '111', '111', '101', '101'],
+  O: ['111', '101', '101', '101', '111'],
+  R: ['110', '101', '110', '101', '101'],
+  T: ['111', '010', '010', '010', '010'],
+  X: ['101', '101', '010', '101', '101'],
+};
+const RESERVED_LABELS = new Map([
+  ['taxi', 'TAXI'], ['motorcycle', 'MOTO'], ['loading', 'MERCI'],
+]);
+
+export function projectedBounds(points, hx, hz, ox = 0, oz = 0, out = []) {
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const [x, z] of points) {
+    const dx = x - ox, dz = z - oz, u = dx * hx + dz * hz, v = -dx * hz + dz * hx;
+    u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+  }
+  out[0] = u0; out[1] = u1; out[2] = v0; out[3] = v1;
+  return out;
+}
+
+// Mapped bay outlines and parking poses share the same footprint.
+export function parkingBays(records = []) {
+  const bays = [], bounds = [];
+  for (const record of records || []) {
+    if (!record) continue;
+    const p = record.p;
+    if (!Array.isArray(p) || p.length < 8 || p.length % 2 || !p.every(Number.isFinite)) continue;
+    const points = [];
+    for (let i = 0; i < p.length; i += 2) {
+      if (i === p.length - 2 && p[i] === p[0] && p[i + 1] === p[1]) break;
+      points.push([p[i], p[i + 1]]);
+    }
+    if (points.length < 4) continue;
+    let longest = 0, hx = 0, hz = 0;
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i], b = points[(i + 1) % points.length];
+      const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
+      if (length > longest) { longest = length; hx = dx / length; hz = dz / length; }
+    }
+    if (!longest) continue;
+    const [ox, oz] = points[0];
+    const [u0, u1, v0, v1] = projectedBounds(points, hx, hz, ox, oz, bounds);
+    const u = (u0 + u1) / 2, v = (v0 + v1) / 2;
+    const kind = record.kind || 'general';
+    const specialUse = kind === 'accessible' || kind === 'disabled' || kind === 'charging' || RESERVED_LABELS.has(kind);
+    const reserved = !['general', 'car', 'marking'].includes(kind) ||
+      (record.access != null && !['yes', 'public', 'permissive'].includes(record.access));
+    const color = reserved ? (specialUse || record.access === 'reserved' ? 'reserved' : null)
+      : record.fee === 'yes' ? 'paid' : record.fee === 'no' ? 'free' : null;
+    bays.push({ points, x: ox + u * hx - v * hz, z: oz + u * hz + v * hx,
+      hx, hz, length: u1 - u0, width: v1 - v0, kind, reserved, color,
+      provenance: record.prov || 'mapped', sourceKind: record.sourceKind, parallel: record.parallel === true });
+  }
+  return bays;
+}
+
+// For lots with an explicit tariff but no stall positions, reserve access
+// space and fit rows inside the mapped boundary. These poses are inferred.
+export function parkingLotBays(lots, mappedBays, contains, supports) {
+  const bays = [];
+  for (const lot of lots || []) {
+    if (!['yes', 'no'].includes(lot.fee) || (lot.access && !['yes', 'public', 'permissive'].includes(lot.access))) continue;
+    const [bounds] = parkingBays([{ p: lot.p }]);
+    if (!bounds || bounds.length < 10 || bounds.length * bounds.width > 8000) continue;
+    const { points, hx, hz, x, z, width, length } = bounds;
+    if ((mappedBays || []).some(bay => contains(points, bay.x, bay.z))) continue;
+    const point = (along, side) => [x + along * hx - side * hz, z + along * hz + side * hx];
+    const color = lot.fee === 'yes' ? 'paid' : 'free';
+    const append = (target, along, side, corners, directionX, directionZ, length, width, parallel = false) => {
+      const [px, pz] = point(along, side);
+      if (!corners.every(([cx, cz]) => contains(points, cx, cz)) || !contains(points, px, pz)) return;
+      const bay = { points: corners, x: px, z: pz, hx: directionX, hz: directionZ, length, width,
+        kind: 'general', reserved: false, color, provenance: 'inferred', parallel };
+      if (!supports || parkingBayFits(bay, supports)) target.push(bay);
+    };
+    if (width >= 2.1 && width <= 4.5 && length >= width * 3.5) {
+      const halfWidth = Math.min(1.16, width / 2 - 0.1);
+      for (let along = -length / 2 + 3; along < length / 2 - 2.8; along += 5.3) {
+        append(bays, along, 0, [point(along - 2.65, -halfWidth), point(along + 2.65, -halfWidth),
+          point(along + 2.65, halfWidth), point(along - 2.65, halfWidth)], hx, hz, 5.3, halfWidth * 2, true);
+      }
+      continue;
+    }
+    if (width < 11.5 || length < 12) continue;
+    const rows = width >= 17 ? [[-3.1, -8.15], [3.1, 8.15]] : [[width / 2 - 5.3, width / 2 - 0.25]];
+    let best = [];
+    for (const offset of supports ? [0, 1.25, -1.25, 2.5, -2.5] : [0]) {
+      const candidate = [];
+      for (const [rowInner, rowOuter] of rows) {
+        const inner = rowInner + offset, outer = rowOuter + offset;
+        const side = Math.sign(outer - inner);
+        for (let along = -length / 2 + 3.8; along < length / 2 - 3.8; along += 2.48) {
+          const corners = [point(along - 1.24, inner), point(along + 1.24, inner),
+            point(along + 1.24, outer), point(along - 1.24, outer)];
+          append(candidate, along, (inner + outer) / 2, corners, -hz * side, hx * side, 5.05, 2.48);
+        }
+      }
+      if (candidate.length > best.length) best = candidate;
+    }
+    bays.push(...best);
+  }
+  return bays;
+}
+
+export function parkingBayFits(bay, supports) {
+  if (!supports(bay.x, bay.z)) return false;
+  for (let i = 0; i < bay.points.length; i++) {
+    const [x, z] = bay.points[i], [ex, ez] = bay.points[(i + 1) % bay.points.length];
+    const steps = Math.ceil(Math.hypot(ex - x, ez - z) / 1.25);
+    for (let j = 0; j < steps; j++) {
+      const px = x + (ex - x) * j / steps, pz = z + (ez - z) * j / steps;
+      if (!supports(px, pz) || !supports((px + bay.x) / 2, (pz + bay.z) / 2)) return false;
+    }
+  }
+  return true;
+}
+
+function appendStroke(vertices, x, z, ex, ez, halfWidth, surfaceY) {
+  const dx = ex - x, dz = ez - z, length = Math.hypot(dx, dz);
+  if (length < 0.02) return;
+  const nx = -dz / length * halfWidth, nz = dx / length * halfWidth;
+  const corners = [[x + nx, z + nz], [ex + nx, ez + nz], [ex - nx, ez - nz], [x - nx, z - nz]]
+    .map(([px, pz]) => [px, surfaceY(px, pz), pz]);
+  if (!corners.every(point => Number.isFinite(point[1]))) return;
+  for (const j of [0, 1, 2, 0, 2, 3]) vertices.push(...corners[j]);
+}
+
+function accessibilityMark(vertices, bay, surfaceY) {
+  const scale = Math.min(1, bay.width / 2);
+  const point = (side, forward) => [bay.x + (forward * bay.hx - side * bay.hz) * scale,
+    bay.z + (forward * bay.hz + side * bay.hx) * scale];
+  const stroke = (a, b, width = 0.045) => appendStroke(vertices, ...point(...a), ...point(...b), width * scale, surfaceY);
+  const arc = (x, z, radius, from, to, steps, width) => {
+    const at = i => { const angle = from + (to - from) * i / steps; return [x + Math.cos(angle) * radius, z + Math.sin(angle) * radius]; };
+    for (let i = 0; i < steps; i++) stroke(at(i), at(i + 1), width);
+  };
+  arc(-0.15, -0.18, 0.36, Math.PI * 0.23, Math.PI * 1.99, 14, 0.044);
+  arc(-0.24, 0.48, 0.058, 0, Math.PI * 2, 8, 0.055);
+  stroke([-0.24, 0.33], [-0.17, -0.05], 0.06);
+  stroke([-0.17, -0.05], [0.23, -0.05], 0.06);
+  stroke([0.23, -0.05], [0.47, -0.43]);
+  stroke([0.47, -0.43], [0.59, -0.4]);
+}
+
+function chargingMark(vertices, bay, surfaceY) {
+  const scale = Math.min(1, bay.width / 1.45, bay.length / 2.2);
+  const point = ([side, forward]) => [bay.x + (forward * bay.hx - side * bay.hz) * scale,
+    bay.z + (forward * bay.hz + side * bay.hx) * scale];
+  for (const [a, b] of [
+    [[-0.31, 0.37], [0.31, 0.37]], [[-0.27, 0.37], [-0.27, 0.01]],
+    [[0.27, 0.37], [0.27, 0.01]], [[-0.27, 0.01], [0, -0.17]], [[0.27, 0.01], [0, -0.17]],
+    [[-0.13, 0.37], [-0.13, 0.70]], [[0.13, 0.37], [0.13, 0.70]],
+    [[0, -0.17], [0, -0.52]], [[0, -0.52], [-0.13, -0.65]], [[-0.13, -0.65], [-0.37, -0.65]],
+  ]) appendStroke(vertices, ...point(a), ...point(b), 0.046 * scale, surfaceY);
+}
+
+function reservedLabel(vertices, bay, label, surfaceY) {
+  const width = Math.min(0.13, (bay.width - 0.2) / (label.length * 4 - 1));
+  const height = Math.min(0.17, (bay.length - 0.2) / 5);
+  if (width <= 0.025 || height <= 0.025) return;
+  const point = (side, forward) => [bay.x + forward * bay.hx - side * bay.hz, bay.z + forward * bay.hz + side * bay.hx];
+  const rect = (left, right, back, ahead) => {
+    const forward = (back + ahead) / 2;
+    appendStroke(vertices, ...point(left, forward), ...point(right, forward), height / 2, surfaceY);
+  };
+  stampLetters(rect, [...label].map(letter => RESERVED_LETTERS[letter]), 2.5 * height, width, height);
+}
+
+export function parkingPaint(bays = [], surfaceY) {
+  const result = new Map();
+  const edges = new Set();
+  const pointKey = (x, z) => `${Math.round(x * 1000)},${Math.round(z * 1000)}`;
+  let count = 0, official = 0;
+  for (const bay of bays || []) {
+    if (!bay.color) continue;
+    if (bay.provenance === 'inferred' && !parkingBayFits(bay, (x, z) => Number.isFinite(surfaceY(x, z)))) continue;
+    let vertices = result.get(bay.color);
+    if (!vertices) result.set(bay.color, vertices = []);
+    const start = vertices.length;
+    const { points } = bay;
+    for (let i = 0; i < points.length; i++) {
+      const [x, z] = points[i], [ex, ez] = points[(i + 1) % points.length];
+      const a = pointKey(x, z), b = pointKey(ex, ez);
+      const key = `${bay.color}:${a < b ? a + ':' + b : b + ':' + a}`;
+      if (edges.has(key)) continue;
+      const before = vertices.length;
+      const sections = Math.ceil(Math.hypot(ex - x, ez - z) / 1.25);
+      for (let section = 0; section < sections; section++) {
+        const from = section / sections, to = (section + 1) / sections;
+        appendStroke(vertices, x + (ex - x) * from, z + (ez - z) * from,
+          x + (ex - x) * to, z + (ez - z) * to, 0.045, surfaceY);
+      }
+      if (vertices.length !== before) edges.add(key);
+    }
+    if (vertices.length === start) continue;
+    count++;
+    if (bay.sourceKind === 'amat-curb') official++;
+    if (bay.kind === 'accessible' || bay.kind === 'disabled') accessibilityMark(vertices, bay, surfaceY);
+    if (bay.kind === 'charging') chargingMark(vertices, bay, surfaceY);
+    const label = RESERVED_LABELS.get(bay.kind);
+    if (label) reservedLabel(vertices, bay, label, surfaceY);
+  }
+  return { batches: result, count, official };
+}

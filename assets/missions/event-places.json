@@ -1,0 +1,1130 @@
+{
+  "ITEMS": {
+    "pizzette": {
+      "it": "pizzette",
+      "en": "pizzettes",
+      "g": "f",
+      "shape": "disc",
+      "c": ["#c43c2a", "#f0d27a"]
+    },
+    "arancine": {
+      "it": "arancine",
+      "en": "arancine",
+      "g": "f",
+      "shape": "cone",
+      "c": ["#d99a2b", "#8a4a1c"]
+    },
+    "panelle": {
+      "it": "panelle",
+      "en": "panelle",
+      "g": "f",
+      "shape": "slab",
+      "c": ["#e3c34a", "#c9a232"]
+    },
+    "crocche": {
+      "it": "crocchè",
+      "en": "crocchè",
+      "g": "f",
+      "shape": "log",
+      "c": ["#c88a3a", "#9a6224"]
+    },
+    "setteveli": {
+      "it": "fette di setteveli",
+      "en": "Setteveli cake slices",
+      "g": "f",
+      "shape": "slab",
+      "c": ["#3b2216", "#7a4a2a"]
+    },
+    "cannoli": {
+      "it": "cannoli",
+      "en": "cannoli",
+      "g": "m",
+      "shape": "tube",
+      "c": ["#d8a35c", "#f4efe2"]
+    },
+    "cassatine": {
+      "it": "cassatine",
+      "en": "cassatine",
+      "g": "f",
+      "shape": "dome",
+      "c": ["#8fc27a", "#d9443c"]
+    },
+    "iris": {
+      "it": "iris",
+      "en": "iris",
+      "g": "f",
+      "shape": "ball",
+      "c": ["#c98a3a", "#7a4a1e"]
+    },
+    "sfincioni": {
+      "it": "sfincioni",
+      "en": "sfincioni",
+      "g": "m",
+      "shape": "slab",
+      "c": ["#e0702a", "#f0e0a8"]
+    },
+    "meusa": {
+      "it": "pani ca meusa",
+      "en": "spleen sandwiches",
+      "g": "m",
+      "shape": "bun",
+      "c": ["#e2c08a", "#8a5a2a"]
+    },
+    "stigghiole": {
+      "it": "stigghiole",
+      "en": "stigghiole",
+      "g": "f",
+      "shape": "log",
+      "c": ["#6b8f4a", "#9a6a3a"]
+    },
+    "brioche": {
+      "it": "brioche col tuppo",
+      "en": "brioches",
+      "g": "f",
+      "shape": "bun",
+      "c": ["#d9923a", "#e8b05a"]
+    }
+  },
+  "HUNT_PLACES": [
+    "benny",
+    "focacceria",
+    "rocky",
+    "nino",
+    "kepalle",
+    "franco",
+    "cappello",
+    "mazzara",
+    "spinnato",
+    "frida",
+    "poldo",
+    "golfo",
+    "montepellegrino",
+    "davide",
+    "sanlorenzo",
+    "amedeo",
+    "calo",
+    "zunino",
+    "ninetta",
+    "pina",
+    "ciaculli"
+  ],
+  "FOOD_PLACES": [
+    {
+      "id": "benny",
+      "name": "Pizzeria da Benny",
+      "who": "Benny",
+      "g": "m",
+      "item": "pizzette",
+      "real": true,
+      "lat": 38.119748,
+      "lon": 13.350613,
+      "onStreet": "Via Goethe",
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (node 4617236492 \"Pizza Goethe\", Via Goethe); owner confirmed it is Benny's, 2026-11-01"
+    },
+    {
+      "id": "focacceria",
+      "name": "Antica Focacceria San Francesco",
+      "who": "La Focacceria San Francesco",
+      "g": "f",
+      "item": "panelle",
+      "real": true,
+      "lat": 38.116333,
+      "lon": 13.366144,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (node 269456078)"
+    },
+    {
+      "id": "rocky",
+      "name": "Rocky, u re ra Vucciria",
+      "who": "Rocky",
+      "g": "m",
+      "item": "meusa",
+      "real": true,
+      "lat": 38.1173692,
+      "lon": 13.3636591,
+      "src": "Piazza Caracciolo (Nominatim, way 86565285); balarm.it and doeatbetterexperience.com for the stall; the owner asked for him, 2026-11-02"
+    },
+    {
+      "id": "nino",
+      "name": "Nino u Ballerino",
+      "who": "Nino u Ballerino",
+      "g": "m",
+      "item": "meusa",
+      "real": true,
+      "lat": 38.1187009,
+      "lon": 13.3490904,
+      "src": "Corso Finocchiaro Aprile 76; owner confirmed the place, 2026-11-01"
+    },
+    {
+      "id": "kepalle",
+      "name": "Ke Palle",
+      "who": "Ke Palle",
+      "g": "m",
+      "item": "arancine",
+      "real": true,
+      "lat": 38.11769,
+      "lon": 13.360081,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (node 5476723060, Via Maqueda 270)"
+    },
+    {
+      "id": "franco",
+      "name": "Nni Franco u Vastiddaru",
+      "who": "Franco u Vastiddaru",
+      "g": "m",
+      "item": "crocche",
+      "real": true,
+      "lat": 38.11788,
+      "lon": 13.367101,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (node 2498795220, Piazza Marina 2)"
+    },
+    {
+      "id": "cappello",
+      "name": "Pasticceria Cappello",
+      "who": "La Pasticceria Cappello",
+      "g": "f",
+      "item": "setteveli",
+      "real": true,
+      "lat": 38.124743,
+      "lon": 13.353277,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (node 1768879217, Via Niccolò Garzilli 19)"
+    },
+    {
+      "id": "mazzara",
+      "name": "Antica Pasticceria Mazzara",
+      "who": "La Pasticceria Mazzara",
+      "g": "f",
+      "item": "cassatine",
+      "real": true,
+      "lat": 38.121702,
+      "lon": 13.356604,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (node 1968976199)"
+    },
+    {
+      "id": "spinnato",
+      "name": "Antico Caffè Spinnato",
+      "who": "Il Caffè Spinnato",
+      "g": "m",
+      "item": "iris",
+      "real": true,
+      "lat": 38.123809,
+      "lon": 13.356732,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (node 5451557425, Piazza Castelnuovo 16)"
+    },
+    {
+      "id": "frida",
+      "name": "Pizzeria Frida",
+      "who": "La Pizzeria Frida",
+      "g": "f",
+      "item": "sfincioni",
+      "real": true,
+      "lat": 38.117283,
+      "lon": 13.359128,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (node 3397092105, Piazza Sant'Onofrio)"
+    },
+    {
+      "id": "poldo",
+      "name": "Friggitoria Poldo",
+      "who": "Poldo",
+      "g": "m",
+      "item": "panelle",
+      "real": true,
+      "lat": 38.207905,
+      "lon": 13.3266,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (node 4727233493, Piazza Mondello)"
+    },
+    {
+      "id": "golfo",
+      "name": "Bar Pasticceria del Golfo",
+      "who": "Il Bar del Golfo",
+      "g": "m",
+      "item": "cannoli",
+      "real": true,
+      "lat": 38.197849,
+      "lon": 13.27433,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (node 2284861949, Via Torretta 68, Sferracavallo)"
+    },
+    {
+      "id": "montepellegrino",
+      "name": "Friggitoria di Via Montepellegrino",
+      "who": "La Friggitoria di Via Montepellegrino",
+      "g": "f",
+      "item": "crocche",
+      "real": true,
+      "lat": 38.136243,
+      "lon": 13.358795,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (node 8897922306, Via Montepellegrino 13)"
+    },
+    {
+      "id": "davide",
+      "name": "Da Davide Friggitoria",
+      "who": "Davide",
+      "g": "m",
+      "item": "panelle",
+      "real": true,
+      "lat": 38.153787,
+      "lon": 13.337176,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (node 11623123524)"
+    },
+    {
+      "id": "sanlorenzo",
+      "name": "Pasticceria San Lorenzo",
+      "who": "La Pasticceria San Lorenzo",
+      "g": "f",
+      "item": "iris",
+      "real": true,
+      "lat": 38.166838,
+      "lon": 13.315684,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (node 9199837320)"
+    },
+    {
+      "id": "amedeo",
+      "name": "Friggitoria Amedeo",
+      "who": "Amedeo",
+      "g": "m",
+      "item": "crocche",
+      "real": true,
+      "lat": 38.125929,
+      "lon": 13.313103,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (node 13283730248)"
+    },
+    {
+      "id": "toto",
+      "name": "Panelleria da Totò",
+      "who": "Totò",
+      "g": "m",
+      "item": "panelle",
+      "real": false,
+      "lat": 38.1219509,
+      "lon": 13.3334578,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Noce"
+    },
+    {
+      "id": "gaspare",
+      "name": "Panificio da Gaspare",
+      "who": "Gaspare",
+      "g": "m",
+      "item": "sfincioni",
+      "real": false,
+      "lat": 38.129106,
+      "lon": 13.294677,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Borgo Nuovo"
+    },
+    {
+      "id": "concetta",
+      "name": "Pasticceria Nonna Concetta",
+      "who": "Nonna Concetta",
+      "g": "f",
+      "item": "cassatine",
+      "real": false,
+      "lat": 38.126318,
+      "lon": 13.313429,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Passo di Rigano"
+    },
+    {
+      "id": "calo",
+      "name": "Stigghiolaro Don Calò",
+      "who": "Don Calò",
+      "g": "m",
+      "item": "stigghiole",
+      "real": false,
+      "lat": 38.095578,
+      "lon": 13.383682,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Brancaccio"
+    },
+    {
+      "id": "zunino",
+      "name": "Crocchè da Zu Nino",
+      "who": "Zu Nino",
+      "g": "m",
+      "item": "crocche",
+      "real": false,
+      "lat": 38.098424,
+      "lon": 13.368817,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Guadagna"
+    },
+    {
+      "id": "trinacria",
+      "name": "Arancineria La Trinacria",
+      "who": "La Trinacria",
+      "g": "f",
+      "item": "arancine",
+      "real": false,
+      "lat": 38.143188,
+      "lon": 13.320218,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Cruillas"
+    },
+    {
+      "id": "cannolodoro",
+      "name": "Cannolo d'Oro",
+      "who": "Il Cannolo d'Oro",
+      "g": "m",
+      "item": "cannoli",
+      "real": false,
+      "lat": 38.154198,
+      "lon": 13.333469,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Resuttana"
+    },
+    {
+      "id": "gattopardo",
+      "name": "Rosticceria Il Gattopardo",
+      "who": "Il Gattopardo",
+      "g": "m",
+      "item": "arancine",
+      "real": false,
+      "lat": 38.089746,
+      "lon": 13.357153,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Falsomiele"
+    },
+    {
+      "id": "calogero",
+      "name": "Panificio San Calogero",
+      "who": "San Calogero",
+      "g": "m",
+      "item": "sfincioni",
+      "real": false,
+      "lat": 38.110381,
+      "lon": 13.324993,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Altarello"
+    },
+    {
+      "id": "peppe",
+      "name": "Pani ca Meusa da Peppe",
+      "who": "Peppe",
+      "g": "m",
+      "item": "meusa",
+      "real": false,
+      "lat": 38.145398,
+      "lon": 13.367408,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Acquasanta"
+    },
+    {
+      "id": "mimmo",
+      "name": "Brioscheria da Mimmo",
+      "who": "Mimmo",
+      "g": "m",
+      "item": "brioche",
+      "real": false,
+      "lat": 38.114102,
+      "lon": 13.297628,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Baida"
+    },
+    {
+      "id": "nene",
+      "name": "Tavola Calda da Nenè",
+      "who": "Nenè",
+      "g": "m",
+      "item": "arancine",
+      "real": false,
+      "lat": 38.10056,
+      "lon": 13.38309,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Settecannoli"
+    },
+    {
+      "id": "totuccio",
+      "name": "Bottega da Totuccio",
+      "who": "Totuccio",
+      "g": "m",
+      "item": "sfincioni",
+      "real": false,
+      "lat": 38.089992,
+      "lon": 13.331153,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Pagliarelli"
+    },
+    {
+      "id": "arenella",
+      "name": "Friggitoria all'Arenella",
+      "who": "La Friggitoria all'Arenella",
+      "g": "f",
+      "item": "panelle",
+      "real": false,
+      "lat": 38.152782,
+      "lon": 13.375014,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Arenella"
+    },
+    {
+      "id": "ninetta",
+      "name": "Rosticceria da Ninetta",
+      "who": "Ninetta",
+      "g": "f",
+      "item": "crocche",
+      "real": false,
+      "lat": 38.077792,
+      "lon": 13.335862,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Villagrazia"
+    },
+    {
+      "id": "natale",
+      "name": "Cannoleria Tommaso Natale",
+      "who": "La Cannoleria",
+      "g": "f",
+      "item": "cannoli",
+      "real": false,
+      "lat": 38.190099,
+      "lon": 13.287014,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Tommaso Natale"
+    },
+    {
+      "id": "valdesi",
+      "name": "Bar Gelo e Cannolo",
+      "who": "Il Bar Gelo e Cannolo",
+      "g": "m",
+      "item": "cannoli",
+      "real": false,
+      "lat": 38.196173,
+      "lon": 13.330951,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Valdesi"
+    },
+    {
+      "id": "pina",
+      "name": "Sfincione di Zia Pina",
+      "who": "Zia Pina",
+      "g": "f",
+      "item": "sfincioni",
+      "real": false,
+      "lat": 38.165799,
+      "lon": 13.367677,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Vergine Maria"
+    },
+    {
+      "id": "matteotti",
+      "name": "Panelleria Matteotti",
+      "who": "La Panelleria Matteotti",
+      "g": "f",
+      "item": "panelle",
+      "real": false,
+      "lat": 38.141886,
+      "lon": 13.342916,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Quartiere Matteotti"
+    },
+    {
+      "id": "gino",
+      "name": "Rosticceria da Gino",
+      "who": "Gino",
+      "g": "m",
+      "item": "arancine",
+      "real": false,
+      "lat": 38.171209,
+      "lon": 13.319675,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Patti"
+    },
+    {
+      "id": "ciaculli",
+      "name": "Panineria Ciaculli",
+      "who": "La Panineria",
+      "g": "f",
+      "item": "brioche",
+      "real": false,
+      "lat": 38.078302,
+      "lon": 13.401197,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Ciaculli"
+    },
+    {
+      "id": "roccella",
+      "name": "Pizzeria Mare e Monti",
+      "who": "La Pizzeria Mare e Monti",
+      "g": "f",
+      "item": "pizzette",
+      "real": false,
+      "lat": 38.092384,
+      "lon": 13.410641,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Roccella"
+    },
+    {
+      "id": "zen",
+      "name": "Arancineria San Filippo Neri",
+      "who": "San Filippo Neri",
+      "g": "f",
+      "item": "arancine",
+      "real": false,
+      "lat": 38.17907,
+      "lon": 13.31403,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): ZEN, Via Gino Zappa (road point from the world tiles)"
+    },
+    {
+      "id": "borgo",
+      "name": "Stigghiole del Borgo",
+      "who": "Don Mimì",
+      "g": "m",
+      "item": "stigghiole",
+      "real": false,
+      "lat": 38.12747,
+      "lon": 13.35905,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Borgo Vecchio, Via Principe di Scordia (road point from the world tiles)"
+    },
+    {
+      "id": "uditore",
+      "name": "Stigghiole da Cola",
+      "who": "Cola",
+      "g": "m",
+      "item": "stigghiole",
+      "real": false,
+      "lat": 38.132088,
+      "lon": 13.325215,
+      "src": "invented place, put on a real street near the quartiere centre (QUARTIERI in src/main.js): Uditore"
+    }
+  ],
+  "TAXI_DESTS": [
+    {
+      "id": "stazione",
+      "name": "Stazione Centrale",
+      "lat": 38.10926,
+      "lon": 13.36748,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (node 418376059)"
+    },
+    {
+      "id": "notarbartolo",
+      "name": "Stazione Notarbartolo",
+      "lat": 38.13233,
+      "lon": 13.34159,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (node 676314933)"
+    },
+    {
+      "id": "politeama",
+      "name": "Teatro Politeama",
+      "lat": 38.1247846,
+      "lon": 13.3559943,
+      "src": "Nominatim, as the start point in src/main.js"
+    },
+    {
+      "id": "porto",
+      "name": "Porto di Palermo (Molo Santa Lucia)",
+      "lat": 38.12802,
+      "lon": 13.36376,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (node 1868630098, ferry terminal)"
+    },
+    {
+      "id": "mondello",
+      "name": "Mondello, la piazza",
+      "lat": 38.2077898,
+      "lon": 13.3266288,
+      "src": "Nominatim, as the start point in src/main.js"
+    },
+    {
+      "id": "cuba",
+      "name": "La Cuba (Corso Calatafimi)",
+      "lat": 38.1075791,
+      "lon": 13.3426146,
+      "src": "src/main.js SPOTS (La Cuba, Corso Calatafimi); the earlier point, OSM way 549232864, is near Notarbartolo and is not La Cuba"
+    },
+    {
+      "id": "liberta",
+      "name": "Via della Libertà",
+      "lat": 38.1387821,
+      "lon": 13.3465045,
+      "src": "Nominatim, as the start point in src/main.js"
+    },
+    {
+      "id": "foroitalico",
+      "name": "Foro Italico",
+      "lat": 38.117082,
+      "lon": 13.372988,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (Antica Gelateria Ilardo, Foro Italico, node 12879477401)"
+    },
+    {
+      "id": "fiera",
+      "name": "Fiera del Mediterraneo",
+      "lat": 38.1445037,
+      "lon": 13.356549,
+      "src": "Nominatim, as the start point in src/main.js"
+    },
+    {
+      "id": "zisa",
+      "name": "Castello della Zisa",
+      "lat": 38.1161147,
+      "lon": 13.3411786,
+      "src": "Nominatim, as the start point in src/main.js"
+    },
+    {
+      "id": "sferracavallo",
+      "name": "Sferracavallo",
+      "lat": 38.198467,
+      "lon": 13.277152,
+      "src": "OSM place node (QUARTIERI in src/main.js)"
+    },
+    {
+      "id": "cattedrale",
+      "name": "Cattedrale",
+      "lat": 38.1146,
+      "lon": 13.3558,
+      "src": "src/main.js SPOTS"
+    },
+    {
+      "id": "ospedale",
+      "name": "Ospedale Civico",
+      "lat": 38.10321,
+      "lon": 13.35825,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (way 24623403)"
+    },
+    {
+      "id": "policlinico",
+      "name": "Policlinico Paolo Giaccone",
+      "lat": 38.1047,
+      "lon": 13.36053,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (way 24623368)"
+    },
+    {
+      "id": "villasofia",
+      "name": "Ospedale Villa Sofia",
+      "lat": 38.15471,
+      "lon": 13.33604,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (way 24747811)"
+    },
+    {
+      "id": "cervello",
+      "name": "Ospedale Cervello",
+      "lat": 38.15518,
+      "lon": 13.31302,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (way 35630832)"
+    },
+    {
+      "id": "stadio",
+      "name": "Stadio Renzo Barbera",
+      "lat": 38.15282,
+      "lon": 13.34183,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (way 353225089)"
+    },
+    {
+      "id": "aeroporto",
+      "name": "Aeroporto di Boccadifalco",
+      "lat": 38.11563,
+      "lon": 13.3142,
+      "src": "OpenStreetMap, Overpass, 2026-11-01 (way 35543327, aerodrome)"
+    }
+  ],
+  "FARE_SPOTS": [
+    {
+      "id": "qc",
+      "kind": "tourist",
+      "title": "Quattru Canti, zeru idee",
+      "name": "Quattro Canti",
+      "lat": 38.115684,
+      "lon": 13.36146,
+      "src": "assets/missions/lines.json PICKUPS"
+    },
+    {
+      "id": "tm",
+      "kind": "tourist",
+      "title": "Tri uri ri Verdi",
+      "name": "Teatro Massimo",
+      "lat": 38.1199,
+      "lon": 13.3573,
+      "src": "assets/missions/lines.json PICKUPS"
+    },
+    {
+      "id": "cat",
+      "kind": "tourist",
+      "title": "Prima a Cattedrali, poi a meusa",
+      "name": "Cattedrale",
+      "lat": 38.1146,
+      "lon": 13.3558,
+      "src": "assets/missions/lines.json PICKUPS"
+    },
+    {
+      "id": "pn",
+      "kind": "tourist",
+      "title": "U rre havi fami",
+      "name": "Palazzo dei Normanni",
+      "lat": 38.1112,
+      "lon": 13.354,
+      "src": "assets/missions/lines.json PICKUPS"
+    },
+    {
+      "id": "pp",
+      "kind": "tourist",
+      "title": "A Funtana ra Virgogna",
+      "name": "Piazza Pretoria",
+      "lat": 38.1151,
+      "lon": 13.3622,
+      "src": "assets/missions/lines.json PICKUPS"
+    },
+    {
+      "id": "cala",
+      "kind": "tourist",
+      "title": "Scinneru râ barca",
+      "name": "La Cala",
+      "lat": 38.1203,
+      "lon": 13.3676,
+      "src": "assets/missions/lines.json PICKUPS"
+    },
+    {
+      "id": "stz",
+      "kind": "tourist",
+      "title": "Arancina o arancinu?",
+      "name": "Stazione Centrale",
+      "lat": 38.1092,
+      "lon": 13.3655,
+      "src": "assets/missions/lines.json PICKUPS"
+    },
+    {
+      "id": "tx-poli",
+      "kind": "taxi",
+      "title": "U spettaculu accumincia",
+      "name": "Politeama",
+      "lat": 38.1247846,
+      "lon": 13.3559943,
+      "src": "src/main.js SPOTS"
+    },
+    {
+      "id": "tx-notar",
+      "kind": "taxi",
+      "title": "U trenu un aspetta",
+      "name": "Stazione Notarbartolo",
+      "lat": 38.1315626,
+      "lon": 13.3408256,
+      "src": "src/main.js SPOTS"
+    },
+    {
+      "id": "tx-lib",
+      "kind": "taxi",
+      "title": "Trenta buorsi",
+      "ped": "shopper",
+      "name": "Via della Libertà",
+      "lat": 38.1387821,
+      "lon": 13.3465045,
+      "src": "src/main.js SPOTS"
+    },
+    {
+      "id": "tx-fiera",
+      "kind": "taxi",
+      "title": "Un ci u rissiru",
+      "name": "Fiera del Mediterraneo",
+      "lat": 38.1445037,
+      "lon": 13.356549,
+      "src": "src/main.js SPOTS"
+    },
+    {
+      "id": "tx-mondello",
+      "kind": "taxi",
+      "title": "U custumi sutta a giacca",
+      "ped": "suit",
+      "name": "Mondello",
+      "lat": 38.2077898,
+      "lon": 13.3266288,
+      "src": "src/main.js SPOTS"
+    },
+    {
+      "id": "tx-borgo",
+      "kind": "taxi",
+      "title": "A nanna ca fici a spisa",
+      "ped": "signora",
+      "name": "Borgo Nuovo",
+      "lat": 38.129106,
+      "lon": 13.294677,
+      "src": "QUARTIERI in src/main.js"
+    },
+    {
+      "id": "tx-brancaccio",
+      "kind": "taxi",
+      "title": "U cucinu râ festa",
+      "name": "Brancaccio",
+      "lat": 38.095578,
+      "lon": 13.383682,
+      "src": "QUARTIERI in src/main.js"
+    },
+    {
+      "id": "tx-giardino",
+      "kind": "taxi",
+      "title": "U cani ci scappò",
+      "name": "Via Libertà (Giardino Inglese)",
+      "lat": 38.1312509,
+      "lon": 13.3522947,
+      "src": "src/main.js SPOTS"
+    },
+    {
+      "id": "tx-calatafimi",
+      "kind": "taxi",
+      "title": "U semaforu ca un cancia",
+      "name": "Corso Calatafimi",
+      "lat": 38.1075791,
+      "lon": 13.3426146,
+      "src": "src/main.js SPOTS (La Cuba, Corso Calatafimi)"
+    },
+    {
+      "id": "tx-resuttana",
+      "kind": "taxi",
+      "title": "U studenti un si susìu",
+      "ped": "teen",
+      "name": "Resuttana",
+      "lat": 38.154198,
+      "lon": 13.333469,
+      "src": "QUARTIERI in src/main.js"
+    },
+    {
+      "id": "pulle-marina",
+      "kind": "pulle",
+      "title": "Vabbè u sai",
+      "name": "Piazza Marina",
+      "lat": 38.1177752,
+      "lon": 13.3686382,
+      "src": "src/main.js SPOTS"
+    },
+    {
+      "id": "pulle-lib",
+      "kind": "pulle",
+      "title": "Vabbè u sai, n’avutra vuata",
+      "name": "Via della Libertà",
+      "lat": 38.134,
+      "lon": 13.3485,
+      "src": "on Via della Libertà, a bit south of the Giardino Inglese"
+    },
+    {
+      "id": "pulle-stz",
+      "kind": "pulle",
+      "title": "Vabbè u sai, ma di cursa",
+      "name": "Stazione Centrale",
+      "lat": 38.1092,
+      "lon": 13.3655,
+      "src": "assets/missions/lines.json PICKUPS"
+    },
+    {
+      "id": "nc-lincoln",
+      "kind": "nightc",
+      "title": "Affari a via Lincoln",
+      "nc": "lincoln",
+      "name": "Piazza Politeama",
+      "lat": 38.1283,
+      "lon": 13.357,
+      "dest": {
+        "id": "lincoln",
+        "name": "Via Lincoln",
+        "lat": 38.1139815,
+        "lon": 13.3736383,
+        "onStreet": "Lincoln",
+        "src": "Nominatim: Via Abramo Lincoln, Kalsa, Palermo"
+      },
+      "src": "Politeama, the old A Favorita district of taxis"
+    },
+    {
+      "id": "nc-bandiera",
+      "kind": "nightc",
+      "title": "Nicoletta a Trimmutura",
+      "nc": "bandiera",
+      "name": "Via della Libertà (Giardino Inglese)",
+      "lat": 38.1312509,
+      "lon": 13.3522947,
+      "dest": {
+        "id": "bandiera",
+        "name": "Via Bandiera",
+        "lat": 38.1185029,
+        "lon": 13.3611735,
+        "onStreet": "Via Bandiera",
+        "ped": "^Via Bandiera$",
+        "src": "Nominatim: Via Bandiera, I Circoscrizione, Palermo (a pedestrian way in the tiles, so the baker adds it to the network for this route)"
+      },
+      "src": "src/main.js SPOTS"
+    },
+    {
+      "id": "nc-cuinnutu",
+      "kind": "nightc",
+      "nc": "cuinnutu",
+      "day": true,
+      "name": "U cuinnutu",
+      "lat": 38.1982151,
+      "lon": 13.276741,
+      "dest": {
+        "id": "cuinnutu",
+        "name": "Hotel Eufemia",
+        "addr": "Via Nazionale, Isola delle Femmine",
+        "lat": 38.19337,
+        "lon": 13.25114,
+        "onStreet": "Via Nazionale",
+        "src": "kayak.com listing of the Hotel Eufemia (the coordinate), the OSM hotel footprint next to it; Nominatim: Piazza Sferracavallo for the pickup"
+      },
+      "src": "Nominatim: Piazza Sferracavallo, Sferracavallo, Palermo"
+    }
+  ],
+  "PULLE_DEST": {
+    "id": "diana",
+    "name": "Viale Diana, Favorita",
+    "lat": 38.148519,
+    "lon": 13.346399,
+    "src": "Nominatim, as the old A Favorita mission"
+  },
+  "URGENT": [
+    {
+      "id": "u-aereo",
+      "name": "Aeroporto!",
+      "from": {
+        "name": "Piazza Verdi",
+        "lat": 38.1205,
+        "lon": 13.3578
+      },
+      "to": "aeroporto",
+      "tight": 1,
+      "say": ["Devo prendere l’aereo! Quello vero, quello piccolo, quello di Boccadifalco!", "I have a plane to catch! The real one, the little one, at Boccadifalco!"]
+    },
+    {
+      "id": "u-ospedale",
+      "name": "All’ospedale!",
+      "from": {
+        "name": "Mondello",
+        "lat": 38.204,
+        "lon": 13.327
+      },
+      "to": "villasofia",
+      "tight": 1,
+      "say": ["Corri a Villa Sofia! Mia moglie... no, il cugino... insomma, corri!", "To Villa Sofia hospital! My wife... no, my cousin... just drive!"]
+    },
+    {
+      "id": "u-stadio",
+      "name": "Prima del fischio!",
+      "from": {
+        "name": "Stazione Centrale",
+        "lat": 38.1092,
+        "lon": 13.3655
+      },
+      "to": "stadio",
+      "tight": 1,
+      "say": ["Il Palermo gioca fra poco! Al Barbera, prima del fischio d’inizio!", "Palermo kick off soon! To the Barbera, before the whistle!"]
+    },
+    {
+      "id": "u-treno",
+      "name": "Il treno!",
+      "from": {
+        "name": "Sferracavallo",
+        "lat": 38.1985,
+        "lon": 13.2772
+      },
+      "to": "notarbartolo",
+      "tight": 1,
+      "say": ["Il treno parte fra poco! Notarbartolo, presto presto!", "My train leaves any minute! Notarbartolo, quick quick!"]
+    }
+  ],
+  "RACES": [
+    {
+      "id": "regione",
+      "name": "Sprint sulla Regione Siciliana",
+      "en": "Regione Siciliana sprint",
+      "kind": "sprint",
+      "road": "Viale Regione Siciliana Nord Ovest",
+      "near": [-2850, -1500],
+      "dir": [0, 1],
+      "len": 1900,
+      "opp": ["car:viola", "car:arancio", "car:nero", "lapa:rosanero", "scooter:rosso"],
+      "prize": [70, 30, 12]
+    },
+    {
+      "id": "scienze",
+      "name": "Giri al Campus",
+      "en": "Campus laps",
+      "kind": "laps",
+      "laps": 2,
+      "road": "Viale delle Scienze",
+      "start": [-815, 1000],
+      "loopA": [-666, 825],
+      "loopB": [-1108, 1336],
+      "opp": ["scooter:verde", "scooter:rosanero", "lapa:rosso", "carrozza", "car:azzurro"],
+      "prize": [60, 25, 10]
+    },
+    {
+      "id": "olimpo",
+      "name": "Giro dell'Olimpo",
+      "en": "Olimpo laps",
+      "kind": "laps",
+      "laps": 2,
+      "road": "Viale dell'Olimpo",
+      "start": [-4705, -8106],
+      "loopA": [-4705, -8106],
+      "loopB": [-4683, -8088],
+      "opp": ["car:giallo", "car:rosanero", "carrozza", "scooter:arancio", "lapa:blu"],
+      "prize": [80, 35, 15]
+    },
+    {
+      "id": "corse",
+      "name": "La corsa illegale chi cavaddi",
+      "en": "La corsa illegale chi cavaddi",
+      "kind": "sprint",
+      "night": true,
+      "sulky": true,
+      "track": [
+        [-815, 1000],
+        [-868, 1057],
+        [-910, 1106],
+        [-1000, 1209],
+        [-1108, 1336],
+        [-1212, 1445]
+      ],
+      "via": [
+        [-1339, 1947],
+        [-1434, 2062],
+        [-1631, 2195],
+        [-1890, 2366]
+      ],
+      "finish": [-1860, 2347],
+      "opp": ["sulky:sauro", "sulky:morello", "sulky:grigio", "sulky:baio"],
+      "prize": [70, 30, 12],
+      "crowd": true
+    }
+  ],
+  "HORNS": {
+    "start": {
+      "id": "start",
+      "name": "Piazza Pretoria",
+      "lat": 38.1151,
+      "lon": 13.3622,
+      "onStreet": "Maqueda"
+    },
+    "arch": {
+      "id": "arch",
+      "name": "Arco di Cutò",
+      "lat": 38.110918,
+      "lon": 13.364388,
+      "onStreet": "Chiappara",
+      "toLat": 38.11,
+      "toLon": 13.362
+    }
+  },
+  "RAVE": {
+    "karcere": {
+      "id": "karcere",
+      "name": "Centro sociale",
+      "lat": 38.1188723,
+      "lon": 13.3610391,
+      "onStreet": "San Basilio",
+      "who": "Il tecnico delle casse"
+    },
+    "site": {
+      "id": "site",
+      "name": "Rave sul Pellegrino",
+      "lat": 38.1564654,
+      "lon": 13.3558708
+    },
+    "access": {
+      "lat": 38.1561387,
+      "lon": 13.3559892,
+      "onStreet": "Pintacuda"
+    },
+    "leaf": {
+      "id": "leaf",
+      "name": "Via Cipressi",
+      "lat": 38.1115405,
+      "lon": 13.3394977,
+      "onStreet": "Cipressi"
+    }
+  },
+  "DUMP": {
+    "start": {
+      "id": "start",
+      "name": "Bellolampo",
+      "lat": 38.1389785,
+      "lon": 13.2728065,
+      "onStreet": "Bellolampo"
+    },
+    "site": {
+      "id": "site",
+      "name": "Discarica di Bellolampo",
+      "lat": 38.1448045,
+      "lon": 13.2813927
+    },
+    "access": {
+      "lat": 38.1448135,
+      "lon": 13.2798741
+    }
+  },
+  "PENNA": {
+    "id": "massimo",
+    "name": "Teatro Massimo",
+    "lat": 38.1205156,
+    "lon": 13.3580675,
+    "onStreet": "Piazza Giuseppe Verdi"
+  }
+}

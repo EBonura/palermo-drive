@@ -1,3 +1,4 @@
+import { createFacadePainter } from './architecture/facade-painter.js';
 // City landmark: Santa Maria dell'Ammiraglio, "La Martorana" (Piazza Bellini, Palermo). Registered in src/landmarks-city.js.
 // It replaces the OSM footprint w86870886: the concave baroque front across the western block, the Norman bell tower behind it to the west, and the Norman body with its small dome to the east.
 // Frame F: origin on the ground in the middle of the north edge of the western block of the footprint, +z out of the front (north, onto Piazza Bellini), local +x to the right seen from the piazza (west).
@@ -11,20 +12,12 @@
 // a two-light window, and two stages of arches on colonnettes with round corner turrets; the Norman wall with tall stepped blind arches round small windows; an eight sided drum with a red dome.
 // Not verified and not drawn: the carving and mosaic inlay beyond a pattern, the south side, the east end beyond a plain wall and its low roof, the terrace wall and railing in front (the map's own).
 import * as THREE from 'three';
-import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, pyramid, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, archShape } from './lmc-kit.js';
-const MA = { id: 'w86870886', p: [126.3, 99.3, 139.4, 98, 139.8, 101.6, 156.4, 99.9, 156.7, 102.4, 162.8, 101.8, 163.6, 109.5, 157.4, 110.1, 157.7, 113, 141, 114.7, 141.3, 117.3, 127.8, 118.6, 127.1, 111.7, 122.8, 112.1, 122.6, 109.9, 122.4, 108.2, 127.2, 107.7] };
+import { PI, bx, cyl, lathe, sphere, panel, extrude, prism, cappedPrism, pyramid, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, archShape, clipFacadeFront } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
+const MA = FP.osmW86870886;
 const O = [132.85, 98.65], N = [-0.0988, -0.9951];
 const toWorld = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
 const toLocal = (p) => { const dx = p[0] - O[0], dz = p[1] - O[1]; return [dx * N[1] - dz * N[0], dx * N[0] + dz * N[1]]; };
-function clipFront(pts, zmax) {
-  const L = pts.map(toLocal), out = [];
-  for (let i = 0; i < L.length; i++) {
-    const a = L[i], b = L[(i + 1) % L.length], fa = zmax - a[1], fb = zmax - b[1];
-    if (fa >= 0) out.push(a);
-    if ((fa >= 0) !== (fb >= 0)) { const k = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  }
-  return out.map(q => toWorld(q[0], q[1]));
-}
 const FW = 13.15, FH = 12.6, TX = 9.2, TZ = -10.7, TW = 4.6, TH = 18.0, TKY = 1.07, BODY = 8.4, WEST = 10.2, BAY = 3.9;
 const ARCHES = [-8.9, -12.8, -16.7, -20.6], WALLZ = -3.6;   // the blind arches of the north wall
 const DARK = '#1c1610', GLASS = '#233047', STONE = '#c7a671', STONEL = '#dabd8a', MARB = '#c4c4c2';
@@ -36,15 +29,14 @@ const XS = [-6.55, -4.61, -4.6, -4.0, -3.3, -2.6, -2.2, 0, 2.2, 2.6, 3.3, 4.0, 4
 const MA_WALLS = [[[-6.65, 0], [-6.65, 0.48], [-4.5, 0.48], [-4.5, 0]], [[4.5, 0], [4.5, 0.48], [6.65, 0.48], [6.65, 0]], [[-6.6, WALLZ], [-6.9, WALLZ + 0.3], [-22.5, WALLZ + 0.3], [-22.8, WALLZ]]]
   .flatMap(r => r.slice(1).map((q, i) => [...toWorld(...r[i]), ...toWorld(...q)]));
 
-function painter(g, w, h, wm, hm, x0 = 0) {   // drawing helpers in metres
-  const sx = w / wm, sy = h / hm, X = x => (x - x0) * sx, Y = y => h - y * sy;
-  const R = (a, b, c, d, col) => { g.fillStyle = col; g.fillRect(X(a), Y(d), (c - a) * sx, (d - b) * sy); };
-  const arch = (x, y0, y1, ww, col, point) => {
-    const r = ww / 2, ys = y1 - r * (point ? 1.25 : 1); g.fillStyle = col; g.beginPath(); g.moveTo(X(x - r), Y(y0)); g.lineTo(X(x - r), Y(ys));
-    if (point) { g.quadraticCurveTo(X(x - r), Y(y1 - r * 0.25), X(x), Y(y1)); g.quadraticCurveTo(X(x + r), Y(y1 - r * 0.25), X(x + r), Y(ys)); } else g.arc(X(x), Y(ys), r * sx, PI, 0);
-    g.lineTo(X(x + r), Y(y0)); g.fill();
+function painter(g, w, h, wm, hm, x0 = 0) {
+  const facade = createFacadePainter(g, w, h, wm, hm, { originX: x0 });
+  const arch = (x, base, top, width, color, pointed) => {
+    const radius = width / 2;
+    if (pointed) facade.pointed(x, base, top, width, color, top - radius * 1.25, top - radius * 0.25);
+    else facade.arch(x, base, top, width, color);
   };
-  return { sx, sy, X, Y, R, arch };
+  return { ...facade, arch };
 }
 function paintFront(g, w, h) {   // 13.15 m wide, 12.6 m tall
   const { sx, sy, X, Y, R, arch } = painter(g, w, h, FW, FH, -FW / 2);
@@ -184,9 +176,8 @@ function buildMartorana() {
   defMat('maWall', 128, 256, [BAY, BODY], paintWall);
   begin(y0);
   // the body: the whole footprint up to the Norman eaves, a flat roof; the baroque front stands in front of the western block. The painted arches line up with the real ones on the north wall.
-  const body = clipFront(pts, -1.5), a0 = W(ARCHES[0], WALLZ), u0 = (a0[0] * N[1] - a0[1] * N[0]) / BAY;
-  prism('maWall', body, Math.min(gr.lo, y0) - 1.5, y0 + BODY, { uvo: [0.5 - u0 - Math.floor(0.5 - u0), -y0 / BODY] });
-  prism('flat', body, y0 + BODY, y0 + BODY + 0.14, { c: '#c2ab88' });
+  const body = clipFacadeFront(pts, -1.5, toLocal, toWorld), a0 = W(ARCHES[0], WALLZ), u0 = (a0[0] * N[1] - a0[1] * N[0]) / BAY;
+  cappedPrism('maWall', body, Math.min(gr.lo, y0) - 1.5, y0 + BODY, { roof: '#c2ab88', thickness: 0.14, uvo: [0.5 - u0 - Math.floor(0.5 - u0), -y0 / BODY] });
   // the western block rises behind the front, under a low tiled roof
   prism('maWall', [W(-6.5, -1.5), W(6.5, -1.5), W(6.8, -19.2), W(-6.5, -19.2)], y0 + BODY, y0 + WEST, { uvo: [0, -(y0 + BODY - 6.4) / BODY] });
   pyramid('flat', 13.5, 18.0, 2.3, { M: at(0.05, WEST, -10.35), c: '#a8805c', noao: true });

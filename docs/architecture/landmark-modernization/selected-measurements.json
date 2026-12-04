@@ -1,0 +1,1517 @@
+{
+  "description": "Measured browser and Node runs on one Windows machine. Times in milliseconds and sizes in bytes.",
+  "models": {
+    "teatro": {
+      "arms": {
+        "before": {
+          "name": "Teatro Massimo",
+          "meshes": 7,
+          "draws": 7,
+          "materials": 7,
+          "vertices": 20873,
+          "triangles": 13734,
+          "attributes": {
+            "position": 20873,
+            "normal": 20873,
+            "uv": 20873,
+            "color": 20873,
+            "index": 41196
+          },
+          "attributeBytes": 1000804,
+          "worldAtLaunchMs": 15672.714,
+          "captureBytes": 13257010,
+          "firstBuild": {
+            "buildMS": 124.9507,
+            "painterJS": 10.1347,
+            "geometryAndLayout": 94.1698,
+            "assemblyExcludingPaint": 20.6462,
+            "sceneAddMS": 0.0144
+          },
+          "rebuilds": [
+            {
+              "buildMS": 43.1602,
+              "painterJS": 4.0666,
+              "geometryAndLayout": 27.885,
+              "assemblyExcludingPaint": 11.2086,
+              "sceneAddMS": 0.0098
+            },
+            {
+              "buildMS": 29.0952,
+              "painterJS": 2.941,
+              "geometryAndLayout": 18.9769,
+              "assemblyExcludingPaint": 7.1773,
+              "sceneAddMS": 0.0046
+            },
+            {
+              "buildMS": 36.5588,
+              "painterJS": 2.7603,
+              "geometryAndLayout": 22.1281,
+              "assemblyExcludingPaint": 11.6704,
+              "sceneAddMS": 0.0039
+            },
+            {
+              "buildMS": 50.9182,
+              "painterJS": 3.6059,
+              "geometryAndLayout": 34.4157,
+              "assemblyExcludingPaint": 12.8966,
+              "sceneAddMS": 0.0036
+            },
+            {
+              "buildMS": 39.031,
+              "painterJS": 2.8741,
+              "geometryAndLayout": 26.5499,
+              "assemblyExcludingPaint": 9.607,
+              "sceneAddMS": 0.0037
+            },
+            {
+              "buildMS": 35.5656,
+              "painterJS": 1.8499,
+              "geometryAndLayout": 20.1473,
+              "assemblyExcludingPaint": 13.5684,
+              "sceneAddMS": 0.0041
+            }
+          ],
+          "medianRebuildMs": 37.795,
+          "cameraViews": [
+            "front",
+            "side",
+            "rear",
+            "close",
+            "detail",
+            "medium",
+            "distant",
+            "night",
+            "car",
+            "on-foot"
+          ],
+          "errors": [],
+          "stream": {
+            "graphics": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+            "teleportSite": [
+              -2111,
+              1035
+            ],
+            "textureBytes": 3582684,
+            "buildLog": [
+              "landmark Teatro Massimo build ms 120 triangles 13734",
+              "landmark Teatro Massimo build ms 47 triangles 13734",
+              "landmark Teatro Massimo build ms 28 triangles 13734"
+            ],
+            "aggregate": {
+              "teleportToGroupMs": 19027.3,
+              "returnToGroupMs": 12113.9,
+              "uploadCpuMs": 0.5,
+              "uploadGpuMs": 0.000208,
+              "responseBytes": 820582,
+              "frameP50P95P99": [
+                16.8,
+                33.5,
+                50
+              ]
+            },
+            "sampleCount": 3,
+            "individualMeasurements": "teatro-browser.json"
+          },
+          "frontIsolatedRenderCalls": 7,
+          "frontIsolatedRenderedTriangles": 13734
+        },
+        "after": {
+          "name": "Teatro Massimo",
+          "meshes": 7,
+          "draws": 7,
+          "materials": 7,
+          "vertices": 27589,
+          "triangles": 24822,
+          "attributes": {
+            "position": 27589,
+            "normal": 27589,
+            "uv": 27589,
+            "color": 27589,
+            "index": 74460
+          },
+          "attributeBytes": 1362836,
+          "worldAtLaunchMs": 14907.948,
+          "captureBytes": 13101247,
+          "firstBuild": {
+            "buildMS": 77.9091,
+            "painterJS": 3.7129,
+            "geometryAndLayout": 60.2519,
+            "assemblyExcludingPaint": 13.9443,
+            "sceneAddMS": 0.0074
+          },
+          "rebuilds": [
+            {
+              "buildMS": 8.3826,
+              "painterJS": 2.4719,
+              "geometryAndLayout": 5.9107,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.0069
+            },
+            {
+              "buildMS": 6.4226,
+              "painterJS": 2.8632,
+              "geometryAndLayout": 3.5594,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.0036
+            },
+            {
+              "buildMS": 4.3784,
+              "painterJS": 3.3012,
+              "geometryAndLayout": 1.0772,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.0046
+            },
+            {
+              "buildMS": 4.8118,
+              "painterJS": 3.4333,
+              "geometryAndLayout": 1.3785,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.0035
+            },
+            {
+              "buildMS": 4.288,
+              "painterJS": 3.1987,
+              "geometryAndLayout": 1.0893,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.0039
+            },
+            {
+              "buildMS": 5.3999,
+              "painterJS": 3.875,
+              "geometryAndLayout": 1.5249,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.0041
+            }
+          ],
+          "medianRebuildMs": 5.106,
+          "cameraViews": [
+            "front",
+            "side",
+            "rear",
+            "close",
+            "detail",
+            "medium",
+            "distant",
+            "night",
+            "car",
+            "on-foot"
+          ],
+          "errors": [],
+          "stream": {
+            "graphics": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+            "teleportSite": [
+              -2111,
+              1035
+            ],
+            "textureBytes": 3582684,
+            "buildLog": [
+              "landmark Teatro Massimo build ms 79 triangles 24822",
+              "landmark Teatro Massimo build ms 10 triangles 24822",
+              "landmark Teatro Massimo build ms 4 triangles 24822"
+            ],
+            "aggregate": {
+              "teleportToGroupMs": 12633.9,
+              "returnToGroupMs": 13598.05,
+              "uploadCpuMs": 0.7,
+              "uploadGpuMs": 0.000208,
+              "responseBytes": 820582,
+              "frameP50P95P99": [
+                31.3,
+                33.6,
+                132.9
+              ]
+            },
+            "sampleCount": 3,
+            "individualMeasurements": "teatro-browser.json"
+          },
+          "frontIsolatedRenderCalls": 7,
+          "frontIsolatedRenderedTriangles": 24822
+        }
+      },
+      "flatBake": {
+        "method": "Node, dummy canvas, flat terrain, material owner live, 5 warmup then 20 samples, build and pack decode order alternated. Compression and scene/material binding excluded from binary decode time.",
+        "raw": 1364108,
+        "gzip9": 373848,
+        "brotli11": 222574,
+        "definitionMinified": 22564,
+        "definitionBrotli11": 3629,
+        "perMaterial": [
+          {
+            "name": "landmarks-ashlar",
+            "vertices": 21908,
+            "triangles": 18536,
+            "bytes": 1075168
+          },
+          {
+            "name": "landmarks-tile",
+            "vertices": 124,
+            "triangles": 46,
+            "bytes": 5732
+          },
+          {
+            "name": "landmarks-flat",
+            "vertices": 1776,
+            "triangles": 992,
+            "bytes": 84096
+          },
+          {
+            "name": "landmarks-bronze",
+            "vertices": 3233,
+            "triangles": 4460,
+            "bytes": 169012
+          },
+          {
+            "name": "landmarks-teWing",
+            "vertices": 132,
+            "triangles": 66,
+            "bytes": 6204
+          },
+          {
+            "name": "landmarks-teDome",
+            "vertices": 410,
+            "triangles": 720,
+            "bytes": 22360
+          },
+          {
+            "name": "landmarks-teInscr",
+            "vertices": 6,
+            "triangles": 2,
+            "bytes": 264
+          }
+        ],
+        "times": {
+          "encode": {
+            "p50": 1.611399999999776,
+            "p95": 7.148800000000847,
+            "n": 20
+          },
+          "decode": {
+            "p50": 1.0328999999992448,
+            "p95": 5.399999999999636,
+            "n": 20
+          },
+          "build": {
+            "p50": 86.23300000000017,
+            "p95": 248.59599999999955,
+            "n": 20
+          },
+          "brotliDecode": {
+            "p50": 10.132799999999406,
+            "p95": 21.764100000000326,
+            "n": 20
+          }
+        }
+      },
+      "coldVsHit": {
+        "slug": "teatro-massimo",
+        "method": "Node, fixed sloped terrain, dummy canvas; same world, clear snapshot before cold build, release geometry and material after each sample, 2 warm-ups + 6 measured pairs.",
+        "stats": [
+          [
+            "landmarks-ashlar",
+            55608
+          ],
+          [
+            "landmarks-tile",
+            138
+          ],
+          [
+            "landmarks-flat",
+            2976
+          ],
+          [
+            "landmarks-bronze",
+            13380
+          ],
+          [
+            "landmarks-teWing",
+            198
+          ],
+          [
+            "landmarks-teDome",
+            2160
+          ],
+          [
+            "landmarks-teInscr",
+            6
+          ]
+        ],
+        "signatures": [
+          "0179624511dd41be3ba57f4c4ab57472769308d680182a029c61aaaf9685234e"
+        ],
+        "timings": {
+          "cold": {
+            "samples": [
+              31.690699999999993,
+              27.45939999999996,
+              33.047500000000014,
+              34.805300000000045,
+              31.899999999999977,
+              37.856700000000046
+            ],
+            "median": 32.473749999999995
+          },
+          "warm": {
+            "samples": [
+              2.455600000000004,
+              2.7087000000000216,
+              2.5135999999999967,
+              2.355699999999956,
+              4.77049999999997,
+              3.5061999999999216
+            ],
+            "median": 2.611150000000009
+          }
+        }
+      }
+    },
+    "pretoria": {
+      "arms": {
+        "before": {
+          "name": "Fontana Pretoria",
+          "meshes": 3,
+          "draws": 3,
+          "materials": 3,
+          "vertices": 34514,
+          "triangles": 23304,
+          "attributes": {
+            "position": 34514,
+            "normal": 34514,
+            "uv": 34514,
+            "color": 34514,
+            "index": 69912
+          },
+          "attributeBytes": 1658440,
+          "worldAtLaunchMs": 9494.151,
+          "captureBytes": 11505986,
+          "firstBuild": {
+            "buildMS": 76.8922,
+            "painterJS": 4.6181,
+            "geometryAndLayout": 60.6543,
+            "assemblyExcludingPaint": 11.6198,
+            "sceneAddMS": 0.0058
+          },
+          "rebuilds": [
+            {
+              "buildMS": 48.0373,
+              "painterJS": 0.4679,
+              "geometryAndLayout": 36.4454,
+              "assemblyExcludingPaint": 11.124,
+              "sceneAddMS": 0.0061
+            },
+            {
+              "buildMS": 37.1623,
+              "painterJS": 0.529,
+              "geometryAndLayout": 25.7973,
+              "assemblyExcludingPaint": 10.836,
+              "sceneAddMS": 0.0096
+            },
+            {
+              "buildMS": 46.1464,
+              "painterJS": 1.0159,
+              "geometryAndLayout": 31.4856,
+              "assemblyExcludingPaint": 13.6449,
+              "sceneAddMS": 0.0069
+            },
+            {
+              "buildMS": 46.5038,
+              "painterJS": 0.7609,
+              "geometryAndLayout": 35.3139,
+              "assemblyExcludingPaint": 10.429,
+              "sceneAddMS": 0.0038
+            },
+            {
+              "buildMS": 40.9763,
+              "painterJS": 0.5152,
+              "geometryAndLayout": 29.9038,
+              "assemblyExcludingPaint": 10.5573,
+              "sceneAddMS": 0.0042
+            },
+            {
+              "buildMS": 36.7535,
+              "painterJS": 0.4226,
+              "geometryAndLayout": 25.5388,
+              "assemblyExcludingPaint": 10.7921,
+              "sceneAddMS": 0.005
+            }
+          ],
+          "medianRebuildMs": 43.561,
+          "cameraViews": [
+            "front",
+            "side",
+            "rear",
+            "close",
+            "detail",
+            "medium",
+            "distant",
+            "night",
+            "car",
+            "on-foot"
+          ],
+          "errors": [],
+          "stream": {
+            "graphics": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+            "teleportSite": [
+              -2111,
+              1035
+            ],
+            "textureBytes": 436904,
+            "buildLog": [
+              "landmark Fontana Pretoria build ms 78 triangles 23304",
+              "landmark Fontana Pretoria build ms 45 triangles 23304",
+              "landmark Fontana Pretoria build ms 63 triangles 23304"
+            ],
+            "aggregate": {
+              "teleportToGroupMs": 11396.4,
+              "returnToGroupMs": 10704.25,
+              "uploadCpuMs": 0.6,
+              "uploadGpuMs": 0.000312,
+              "responseBytes": 911165,
+              "frameP50P95P99": [
+                16.7,
+                16.8,
+                17.7
+              ]
+            },
+            "sampleCount": 3,
+            "individualMeasurements": "pretoria-browser.json"
+          },
+          "frontIsolatedRenderCalls": 3,
+          "frontIsolatedRenderedTriangles": 23304
+        },
+        "after": {
+          "name": "Fontana Pretoria",
+          "meshes": 3,
+          "draws": 3,
+          "materials": 3,
+          "vertices": 36436,
+          "triangles": 26520,
+          "attributes": {
+            "position": 36436,
+            "normal": 36436,
+            "uv": 36436,
+            "color": 36436,
+            "index": 79560
+          },
+          "attributeBytes": 1762304,
+          "worldAtLaunchMs": 12489.897,
+          "captureBytes": 11673934,
+          "firstBuild": {
+            "buildMS": 84.5392,
+            "painterJS": 0.7605,
+            "geometryAndLayout": 71.6613,
+            "assemblyExcludingPaint": 12.1174,
+            "sceneAddMS": 0.0099
+          },
+          "rebuilds": [
+            {
+              "buildMS": 6.5914,
+              "painterJS": 0.5471,
+              "geometryAndLayout": 6.0443,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.0042
+            },
+            {
+              "buildMS": 1.7606,
+              "painterJS": 0.5281,
+              "geometryAndLayout": 1.2325,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.0084
+            },
+            {
+              "buildMS": 2.3002,
+              "painterJS": 0.8455,
+              "geometryAndLayout": 1.4547,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.0049
+            },
+            {
+              "buildMS": 2.2732,
+              "painterJS": 0.7561,
+              "geometryAndLayout": 1.5171,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.0043
+            },
+            {
+              "buildMS": 3.0667,
+              "painterJS": 0.7571,
+              "geometryAndLayout": 2.3096,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.0064
+            },
+            {
+              "buildMS": 1.6091,
+              "painterJS": 0.4461,
+              "geometryAndLayout": 1.163,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.0034
+            }
+          ],
+          "medianRebuildMs": 2.287,
+          "cameraViews": [
+            "front",
+            "side",
+            "rear",
+            "close",
+            "detail",
+            "medium",
+            "distant",
+            "night",
+            "car",
+            "on-foot"
+          ],
+          "errors": [],
+          "stream": {
+            "graphics": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+            "teleportSite": [
+              -2111,
+              1035
+            ],
+            "textureBytes": 436904,
+            "buildLog": [
+              "landmark Fontana Pretoria build ms 77 triangles 26520",
+              "landmark Fontana Pretoria build ms 2 triangles 26520",
+              "landmark Fontana Pretoria build ms 5 triangles 26520"
+            ],
+            "aggregate": {
+              "teleportToGroupMs": 9898.6,
+              "returnToGroupMs": 9804.8,
+              "uploadCpuMs": 0.5,
+              "uploadGpuMs": 0.000208,
+              "responseBytes": 911165,
+              "frameP50P95P99": [
+                16.7,
+                16.8,
+                16.9
+              ]
+            },
+            "sampleCount": 3,
+            "individualMeasurements": "pretoria-browser.json"
+          },
+          "frontIsolatedRenderCalls": 3,
+          "frontIsolatedRenderedTriangles": 26520
+        }
+      },
+      "flatBake": {
+        "method": "Node, dummy canvas, flat terrain, material owner live, 5 warmup then 20 samples, build and pack decode order alternated. Compression and scene/material binding excluded from binary decode time.",
+        "raw": 1757596,
+        "gzip9": 472923,
+        "brotli11": 310391,
+        "definitionMinified": 21128,
+        "definitionBrotli11": 3592,
+        "perMaterial": [
+          {
+            "name": "landmarks-dark",
+            "vertices": 1760,
+            "triangles": 1220,
+            "bytes": 84760
+          },
+          {
+            "name": "landmarks-pret",
+            "vertices": 34360,
+            "triangles": 25142,
+            "bytes": 1662692
+          },
+          {
+            "name": "landmarks-pretrail",
+            "vertices": 204,
+            "triangles": 102,
+            "bytes": 9588
+          }
+        ],
+        "times": {
+          "encode": {
+            "p50": 1.9609000000000378,
+            "p95": 3.682799999999588,
+            "n": 20
+          },
+          "decode": {
+            "p50": 1.0817999999999302,
+            "p95": 2.0625999999992928,
+            "n": 20
+          },
+          "build": {
+            "p50": 69.01829999999973,
+            "p95": 133.25910000000022,
+            "n": 20
+          },
+          "brotliDecode": {
+            "p50": 9.326600000000326,
+            "p95": 15.822300000000723,
+            "n": 20
+          }
+        }
+      },
+      "coldVsHit": {
+        "slug": "fontana-pretoria",
+        "method": "Node, fixed sloped terrain, dummy canvas; same world, clear snapshot before cold build, release geometry and material after each sample, 2 warm-ups + 6 measured pairs.",
+        "stats": [
+          [
+            "landmarks-dark",
+            3660
+          ],
+          [
+            "landmarks-pret",
+            75426
+          ],
+          [
+            "landmarks-pretrail",
+            306
+          ]
+        ],
+        "signatures": [
+          "ea912c4e2a9f698fde96564b7c68640d5b8c9e6b2f9c256da4ea08c61f37c573"
+        ],
+        "timings": {
+          "cold": {
+            "samples": [
+              86.26589999999993,
+              49.421100000000024,
+              53.77609999999993,
+              49.85590000000002,
+              45.41760000000011,
+              133.25580000000002
+            ],
+            "median": 51.815999999999974
+          },
+          "warm": {
+            "samples": [
+              1.7631999999999834,
+              1.0755999999998949,
+              1.4323000000000548,
+              1.6855999999999085,
+              1.9315000000000282,
+              13.553399999999897
+            ],
+            "median": 1.724399999999946
+          }
+        }
+      }
+    },
+    "cataldo": {
+      "arms": {
+        "before": {
+          "name": "San Cataldo",
+          "meshes": 5,
+          "draws": 5,
+          "materials": 5,
+          "vertices": 3209,
+          "triangles": 2829,
+          "attributes": {
+            "position": 3209,
+            "normal": 3209,
+            "uv": 3209,
+            "color": 3209,
+            "index": 8487
+          },
+          "attributeBytes": 158170,
+          "worldAtLaunchMs": 10437.925,
+          "captureBytes": 11558653,
+          "firstBuild": {
+            "buildMS": 25.8766,
+            "painterJS": 4.8698,
+            "geometryAndLayout": 16.5437,
+            "assemblyExcludingPaint": 4.4631,
+            "sceneAddMS": 0.0053
+          },
+          "rebuilds": [
+            {
+              "buildMS": 16.3952,
+              "painterJS": 3.042,
+              "geometryAndLayout": 10.7387,
+              "assemblyExcludingPaint": 2.6145,
+              "sceneAddMS": 0.0062
+            },
+            {
+              "buildMS": 13.3775,
+              "painterJS": 3.1543,
+              "geometryAndLayout": 7.9427,
+              "assemblyExcludingPaint": 2.2805,
+              "sceneAddMS": 0.0045
+            },
+            {
+              "buildMS": 12.8334,
+              "painterJS": 2.1785,
+              "geometryAndLayout": 8.1351,
+              "assemblyExcludingPaint": 2.5198,
+              "sceneAddMS": 0.0033
+            },
+            {
+              "buildMS": 13.4817,
+              "painterJS": 2.151,
+              "geometryAndLayout": 7.8699,
+              "assemblyExcludingPaint": 3.4608,
+              "sceneAddMS": 0.0035
+            },
+            {
+              "buildMS": 11.2984,
+              "painterJS": 2.0499,
+              "geometryAndLayout": 7.534,
+              "assemblyExcludingPaint": 1.7145,
+              "sceneAddMS": 0.0035
+            },
+            {
+              "buildMS": 13.4653,
+              "painterJS": 2.4363,
+              "geometryAndLayout": 6.8391,
+              "assemblyExcludingPaint": 4.1899,
+              "sceneAddMS": 0.0038
+            }
+          ],
+          "medianRebuildMs": 13.421,
+          "cameraViews": [
+            "front",
+            "side",
+            "rear",
+            "close",
+            "detail",
+            "medium",
+            "distant",
+            "night",
+            "car",
+            "on-foot"
+          ],
+          "errors": [],
+          "stream": {
+            "graphics": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+            "teleportSite": [
+              -2111,
+              1035
+            ],
+            "textureBytes": 2643284,
+            "buildLog": [
+              "landmark San Cataldo build ms 7 triangles 2829",
+              "landmark San Cataldo build ms 13 triangles 2829",
+              "landmark San Cataldo build ms 8 triangles 2829"
+            ],
+            "aggregate": {
+              "teleportToGroupMs": 10216.4,
+              "returnToGroupMs": 9430.85,
+              "uploadCpuMs": 0.1,
+              "uploadGpuMs": 0.000312,
+              "responseBytes": 911165,
+              "frameP50P95P99": [
+                16.7,
+                16.9,
+                17.1
+              ]
+            },
+            "sampleCount": 3,
+            "individualMeasurements": "cataldo-browser.json"
+          },
+          "frontIsolatedRenderCalls": 5,
+          "frontIsolatedRenderedTriangles": 2829
+        },
+        "after": {
+          "name": "San Cataldo",
+          "meshes": 4,
+          "draws": 4,
+          "materials": 4,
+          "vertices": 13131,
+          "triangles": 8836,
+          "attributes": {
+            "position": 13131,
+            "normal": 13131,
+            "uv": 13131,
+            "color": 13131,
+            "index": 26508
+          },
+          "attributeBytes": 630780,
+          "worldAtLaunchMs": 14179.775,
+          "captureBytes": 11936755,
+          "firstBuild": {
+            "buildMS": 43.7797,
+            "painterJS": 3.0185,
+            "geometryAndLayout": 33.6294,
+            "assemblyExcludingPaint": 7.1318,
+            "sceneAddMS": 0.0062
+          },
+          "rebuilds": [
+            {
+              "buildMS": 6.6791,
+              "painterJS": 2.4851,
+              "geometryAndLayout": 4.194,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.0066
+            },
+            {
+              "buildMS": 4.9654,
+              "painterJS": 2.5895,
+              "geometryAndLayout": 2.3759,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.0038
+            },
+            {
+              "buildMS": 4.4613,
+              "painterJS": 3.1324,
+              "geometryAndLayout": 1.3289,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.0045
+            },
+            {
+              "buildMS": 6.7169,
+              "painterJS": 4.9662,
+              "geometryAndLayout": 1.7507,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.0053
+            },
+            {
+              "buildMS": 4.9124,
+              "painterJS": 3.6372,
+              "geometryAndLayout": 1.2752,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.004
+            },
+            {
+              "buildMS": 6.7828,
+              "painterJS": 5.4711,
+              "geometryAndLayout": 1.3117,
+              "assemblyExcludingPaint": 0,
+              "sceneAddMS": 0.0273
+            }
+          ],
+          "medianRebuildMs": 5.822,
+          "cameraViews": [
+            "front",
+            "side",
+            "rear",
+            "close",
+            "detail",
+            "medium",
+            "distant",
+            "night",
+            "apse",
+            "car",
+            "on-foot"
+          ],
+          "errors": [],
+          "stream": {
+            "graphics": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+            "teleportSite": [
+              -2111,
+              1035
+            ],
+            "textureBytes": 2621440,
+            "buildLog": [
+              "landmark San Cataldo build ms 26 triangles 8836",
+              "landmark San Cataldo build ms 3 triangles 8836",
+              "landmark San Cataldo build ms 2 triangles 8836"
+            ],
+            "aggregate": {
+              "teleportToGroupMs": 10496,
+              "returnToGroupMs": 10186.75,
+              "uploadCpuMs": 0.2,
+              "uploadGpuMs": 0.00026,
+              "responseBytes": 911165,
+              "frameP50P95P99": [
+                16.7,
+                16.9,
+                17
+              ]
+            },
+            "sampleCount": 3,
+            "individualMeasurements": "cataldo-browser.json"
+          },
+          "frontIsolatedRenderCalls": 4,
+          "frontIsolatedRenderedTriangles": 8836
+        }
+      },
+      "flatBake": {
+        "method": "Node, dummy canvas, flat terrain, material owner live, 5 warmup then 20 samples, build and pack decode order alternated. Compression and scene/material binding excluded from binary decode time.",
+        "raw": 631512,
+        "gzip9": 139467,
+        "brotli11": 86209,
+        "definitionMinified": 7920,
+        "definitionBrotli11": 1713,
+        "perMaterial": [
+          {
+            "name": "landmarks-ashlar",
+            "vertices": 11114,
+            "triangles": 6736,
+            "bytes": 529432
+          },
+          {
+            "name": "landmarks-red",
+            "vertices": 600,
+            "triangles": 1080,
+            "bytes": 32880
+          },
+          {
+            "name": "landmarks-flat",
+            "vertices": 1401,
+            "triangles": 1012,
+            "bytes": 67716
+          },
+          {
+            "name": "landmarks-scWall",
+            "vertices": 16,
+            "triangles": 8,
+            "bytes": 752
+          }
+        ],
+        "times": {
+          "encode": {
+            "p50": 0.9071000000003551,
+            "p95": 1.6045999999996639,
+            "n": 20
+          },
+          "decode": {
+            "p50": 0.5776000000005297,
+            "p95": 0.8831999999993059,
+            "n": 20
+          },
+          "build": {
+            "p50": 29.628600000000006,
+            "p95": 55.72279999999955,
+            "n": 20
+          },
+          "brotliDecode": {
+            "p50": 4.490600000000086,
+            "p95": 8.436599999999999,
+            "n": 20
+          }
+        }
+      },
+      "coldVsHit": {
+        "slug": "san-cataldo",
+        "method": "Node, fixed sloped terrain, dummy canvas; same world, clear snapshot before cold build, release geometry and material after each sample, 2 warm-ups + 6 measured pairs.",
+        "stats": [
+          [
+            "landmarks-ashlar",
+            20208
+          ],
+          [
+            "landmarks-red",
+            3240
+          ],
+          [
+            "landmarks-flat",
+            3036
+          ],
+          [
+            "landmarks-scWall",
+            24
+          ]
+        ],
+        "signatures": [
+          "db632819725bf60030170f5a6be71649a76e2cda3f23ddb7f63919c6b90a3e38"
+        ],
+        "timings": {
+          "cold": {
+            "samples": [
+              64.56189999999992,
+              273.3098,
+              52.09130000000005,
+              46.09090000000015,
+              44.97389999999996,
+              32.865800000000036
+            ],
+            "median": 49.0911000000001
+          },
+          "warm": {
+            "samples": [
+              6.192599999999857,
+              3.872100000000046,
+              14.246500000000196,
+              3.4515000000001237,
+              3.1277000000000044,
+              6.265600000000177
+            ],
+            "median": 5.032349999999951
+          }
+        }
+      }
+    }
+  },
+  "build": {
+    "baseline": {
+      "files": 1516,
+      "fullDistributionBytes": 57027334,
+      "javascriptFiles": 71,
+      "javascriptBytes": 5975166,
+      "javascriptGzipBytes": 2047906
+    },
+    "modernized": {
+      "files": 1516,
+      "fullDistributionBytes": 57071690,
+      "javascriptFiles": 71,
+      "javascriptBytes": 6019522,
+      "javascriptGzipBytes": 2057237
+    }
+  },
+  "texturePilot": {
+    "method": "Exact painter functions and helpers extracted from current source, including Three Color and seeded RNG, evaluated on native Chrome Canvas2D in an empty document. Full sRGB mip chains are generated with the existing bake-ktx2.mjs routine. Khronos libktx v4.4.2 single-thread ETC1S quality 192 or UASTC flags 2/RDO scalar 1 + Zstd level 18. Level 0 is transcoded to RGBA32 with libktx (not a device-specific BC/ASTC transcode). Input and output use 8-bit channels; visible RGB statistics use source alpha >= 115 (game railing alpha test 0.45). PNG is the lossless browser reference, not a game download. Timings are intentionally excluded.",
+    "browser": "Chrome/158.0.8127.38",
+    "encoderSourceSha256": "77a9d402a06b9d96cfeead3b517a6f2f88f4d6b69212545f53ce98fce51b13dd",
+    "maps": {
+      "teInscr": {
+        "size": [
+          1024,
+          64
+        ],
+        "rawBytes": 262144,
+        "fullMipRgbaBytes": 349564,
+        "losslessPngBytes": 31745,
+        "sourcePixelSha256": "6dc4a4dd5df6008c7ccd3fab8fe56c09a03e69c38c62b3af873ab2bffd1a2ddd",
+        "roiXYXY": [
+          24,
+          7,
+          1000,
+          58
+        ],
+        "profiles": {
+          "etc1s": {
+            "ktx2Bytes": 10634,
+            "full": {
+              "pixels": 65536,
+              "visiblePixels": 65536,
+              "visibleRgbRMSE": 4.72624,
+              "visibleRgbMAE": 2.73111,
+              "visibleLumaRMSE": 3.17101,
+              "maxVisibleRgbError": 41,
+              "alphaRMSE": 0,
+              "maxAlphaError": 0,
+              "alphaCutoffFlips": 0
+            },
+            "featureRegion": {
+              "pixels": 49776,
+              "visiblePixels": 49776,
+              "visibleRgbRMSE": 5.26107,
+              "visibleRgbMAE": 3.14608,
+              "visibleLumaRMSE": 3.62274,
+              "maxVisibleRgbError": 41,
+              "alphaRMSE": 0,
+              "maxAlphaError": 0,
+              "alphaCutoffFlips": 0
+            }
+          },
+          "uastc": {
+            "ktx2Bytes": 23229,
+            "full": {
+              "pixels": 65536,
+              "visiblePixels": 65536,
+              "visibleRgbRMSE": 1.46544,
+              "visibleRgbMAE": 0.35158,
+              "visibleLumaRMSE": 1.50334,
+              "maxVisibleRgbError": 35,
+              "alphaRMSE": 0,
+              "maxAlphaError": 0,
+              "alphaCutoffFlips": 0
+            },
+            "featureRegion": {
+              "pixels": 49776,
+              "visiblePixels": 49776,
+              "visibleRgbRMSE": 1.66065,
+              "visibleRgbMAE": 0.43932,
+              "visibleLumaRMSE": 1.70545,
+              "maxVisibleRgbError": 35,
+              "alphaRMSE": 0,
+              "maxAlphaError": 0,
+              "alphaCutoffFlips": 0
+            }
+          }
+        }
+      },
+      "pretrail": {
+        "size": [
+          128,
+          128
+        ],
+        "rawBytes": 65536,
+        "fullMipRgbaBytes": 87380,
+        "losslessPngBytes": 2771,
+        "sourcePixelSha256": "bf97e648fbe3d342a95389a819237e0773765d8fb7b5d849f75e6e183ec28bb6",
+        "roiXYXY": [
+          0,
+          0,
+          128,
+          128
+        ],
+        "profiles": {
+          "etc1s": {
+            "ktx2Bytes": 2969,
+            "full": {
+              "pixels": 16384,
+              "visiblePixels": 7272,
+              "visibleRgbRMSE": 1.24784,
+              "visibleRgbMAE": 1.01219,
+              "visibleLumaRMSE": 0.85583,
+              "maxVisibleRgbError": 6,
+              "alphaRMSE": 4.4943,
+              "maxAlphaError": 49,
+              "alphaCutoffFlips": 104
+            },
+            "featureRegion": {
+              "pixels": 16384,
+              "visiblePixels": 7272,
+              "visibleRgbRMSE": 1.24784,
+              "visibleRgbMAE": 1.01219,
+              "visibleLumaRMSE": 0.85583,
+              "maxVisibleRgbError": 6,
+              "alphaRMSE": 4.4943,
+              "maxAlphaError": 49,
+              "alphaCutoffFlips": 104
+            }
+          },
+          "uastc": {
+            "ktx2Bytes": 1626,
+            "full": {
+              "pixels": 16384,
+              "visiblePixels": 7272,
+              "visibleRgbRMSE": 1.12533,
+              "visibleRgbMAE": 0.76664,
+              "visibleLumaRMSE": 0.67028,
+              "maxVisibleRgbError": 4,
+              "alphaRMSE": 4.73736,
+              "maxAlphaError": 37,
+              "alphaCutoffFlips": 72
+            },
+            "featureRegion": {
+              "pixels": 16384,
+              "visiblePixels": 7272,
+              "visibleRgbRMSE": 1.12533,
+              "visibleRgbMAE": 0.76664,
+              "visibleLumaRMSE": 0.67028,
+              "maxVisibleRgbError": 4,
+              "alphaRMSE": 4.73736,
+              "maxAlphaError": 37,
+              "alphaCutoffFlips": 72
+            }
+          }
+        }
+      },
+      "scWall": {
+        "size": [
+          256,
+          640
+        ],
+        "rawBytes": 655360,
+        "fullMipRgbaBytes": 873812,
+        "losslessPngBytes": 89926,
+        "sourcePixelSha256": "134a9bfc3de95d5c5376c90c396533603045a1c42fd29163886c87d838e2ecc4",
+        "roiXYXY": [
+          90,
+          167,
+          166,
+          273
+        ],
+        "profiles": {
+          "etc1s": {
+            "ktx2Bytes": 27981,
+            "full": {
+              "pixels": 163840,
+              "visiblePixels": 163840,
+              "visibleRgbRMSE": 3.70324,
+              "visibleRgbMAE": 2.53127,
+              "visibleLumaRMSE": 2.58704,
+              "maxVisibleRgbError": 38,
+              "alphaRMSE": 0,
+              "maxAlphaError": 0,
+              "alphaCutoffFlips": 0
+            },
+            "featureRegion": {
+              "pixels": 8056,
+              "visiblePixels": 8056,
+              "visibleRgbRMSE": 7.91342,
+              "visibleRgbMAE": 5.54982,
+              "visibleLumaRMSE": 4.59381,
+              "maxVisibleRgbError": 38,
+              "alphaRMSE": 0,
+              "maxAlphaError": 0,
+              "alphaCutoffFlips": 0
+            }
+          },
+          "uastc": {
+            "ktx2Bytes": 75372,
+            "full": {
+              "pixels": 163840,
+              "visiblePixels": 163840,
+              "visibleRgbRMSE": 1.71447,
+              "visibleRgbMAE": 0.64405,
+              "visibleLumaRMSE": 1.73147,
+              "maxVisibleRgbError": 33,
+              "alphaRMSE": 0,
+              "maxAlphaError": 0,
+              "alphaCutoffFlips": 0
+            },
+            "featureRegion": {
+              "pixels": 8056,
+              "visiblePixels": 8056,
+              "visibleRgbRMSE": 2.37207,
+              "visibleRgbMAE": 0.96665,
+              "visibleLumaRMSE": 2.43946,
+              "maxVisibleRgbError": 33,
+              "alphaRMSE": 0,
+              "maxAlphaError": 0,
+              "alphaCutoffFlips": 0
+            }
+          }
+        }
+      }
+    }
+  },
+  "cameraCoverage": {
+    "teatro": {
+      "front": {
+        "silhouetteIoU": 0.9984,
+        "fractionForegroundColorChanged": 0.0246
+      },
+      "side": {
+        "silhouetteIoU": 0.9968,
+        "fractionForegroundColorChanged": 0.014
+      },
+      "rear": {
+        "silhouetteIoU": 0.9986,
+        "fractionForegroundColorChanged": 0.0023
+      },
+      "medium": {
+        "silhouetteIoU": 0.998,
+        "fractionForegroundColorChanged": 0.0288
+      },
+      "distant": {
+        "silhouetteIoU": 0.9967,
+        "fractionForegroundColorChanged": 0.025
+      }
+    },
+    "pretoria": {
+      "front": {
+        "silhouetteIoU": 0.9971,
+        "fractionForegroundColorChanged": 0.0053
+      },
+      "side": {
+        "silhouetteIoU": 0.9943,
+        "fractionForegroundColorChanged": 0.0061
+      },
+      "rear": {
+        "silhouetteIoU": 0.9969,
+        "fractionForegroundColorChanged": 0.0065
+      },
+      "medium": {
+        "silhouetteIoU": 0.9934,
+        "fractionForegroundColorChanged": 0.0054
+      },
+      "distant": {
+        "silhouetteIoU": 0.9924,
+        "fractionForegroundColorChanged": 0.0069
+      }
+    },
+    "cataldo": {
+      "front": {
+        "silhouetteIoU": 0.9256,
+        "fractionForegroundColorChanged": 0.6681
+      },
+      "side": {
+        "silhouetteIoU": 0.9345,
+        "fractionForegroundColorChanged": 0.7545
+      },
+      "rear": {
+        "silhouetteIoU": 0.9095,
+        "fractionForegroundColorChanged": 0.6722
+      },
+      "medium": {
+        "silhouetteIoU": 0.9255,
+        "fractionForegroundColorChanged": 0.687
+      },
+      "distant": {
+        "silhouetteIoU": 0.9436,
+        "fractionForegroundColorChanged": 0.7027
+      },
+      "apse": {
+        "silhouetteIoU": 0.911,
+        "fractionForegroundColorChanged": 0.8494
+      }
+    }
+  },
+  "contextAndCollision": {
+    "method": "Both gameplay sweep solvers exercised each live registered wall segment in both directions. Forced WEBGL_lose_context followed by resumed camera updates, rebuilt vertex batches and draw submission at each site.",
+    "sites": [
+      {
+        "id": "teatro",
+        "name": "landmark Teatro Massimo",
+        "detail": 2,
+        "extraSegments": 12,
+        "buildingSegments": 36,
+        "sweepCount": 192,
+        "model": [
+          [
+            "landmarks-ashlar",
+            21908
+          ],
+          [
+            "landmarks-tile",
+            124
+          ],
+          [
+            "landmarks-flat",
+            1776
+          ],
+          [
+            "landmarks-bronze",
+            3233
+          ],
+          [
+            "landmarks-teWing",
+            132
+          ],
+          [
+            "landmarks-teDome",
+            410
+          ],
+          [
+            "landmarks-teInscr",
+            6
+          ]
+        ],
+        "triangles": 24822,
+        "context": {
+          "supported": true,
+          "wasLost": true,
+          "restored": true
+        },
+        "after": {
+          "model": [
+            [
+              "landmarks-ashlar",
+              21908
+            ],
+            [
+              "landmarks-tile",
+              124
+            ],
+            [
+              "landmarks-flat",
+              1776
+            ],
+            [
+              "landmarks-bronze",
+              3233
+            ],
+            [
+              "landmarks-teWing",
+              132
+            ],
+            [
+              "landmarks-teDome",
+              410
+            ],
+            [
+              "landmarks-teInscr",
+              6
+            ]
+          ],
+          "triangles": 24822,
+          "errors": 0,
+          "draws": 8
+        }
+      },
+      {
+        "id": "pretoria",
+        "name": "landmark Fontana Pretoria",
+        "detail": 2,
+        "extraSegments": 79,
+        "buildingSegments": 0,
+        "sweepCount": 316,
+        "model": [
+          [
+            "landmarks-dark",
+            1760
+          ],
+          [
+            "landmarks-pret",
+            34472
+          ],
+          [
+            "landmarks-pretrail",
+            204
+          ]
+        ],
+        "triangles": 26520,
+        "context": {
+          "supported": true,
+          "wasLost": true,
+          "restored": true
+        },
+        "after": {
+          "model": [
+            [
+              "landmarks-dark",
+              1760
+            ],
+            [
+              "landmarks-pret",
+              34472
+            ],
+            [
+              "landmarks-pretrail",
+              204
+            ]
+          ],
+          "triangles": 26520,
+          "errors": 0,
+          "draws": 9
+        }
+      },
+      {
+        "id": "cataldo",
+        "name": "landmark San Cataldo",
+        "detail": 2,
+        "extraSegments": 0,
+        "buildingSegments": 5,
+        "sweepCount": 20,
+        "model": [
+          [
+            "landmarks-ashlar",
+            11114
+          ],
+          [
+            "landmarks-red",
+            600
+          ],
+          [
+            "landmarks-flat",
+            1401
+          ],
+          [
+            "landmarks-scWall",
+            16
+          ]
+        ],
+        "triangles": 8836,
+        "context": {
+          "supported": true,
+          "wasLost": true,
+          "restored": true
+        },
+        "after": {
+          "model": [
+            [
+              "landmarks-ashlar",
+              11114
+            ],
+            [
+              "landmarks-red",
+              600
+            ],
+            [
+              "landmarks-flat",
+              1401
+            ],
+            [
+              "landmarks-scWall",
+              16
+            ]
+          ],
+          "triangles": 8836,
+          "errors": 0,
+          "draws": 8
+        }
+      }
+    ],
+    "cancellation": {
+      "aborted": true,
+      "remotePath": "/world/tiles/-7_-21.json",
+      "awayCompleted": false,
+      "worldErrors": 0,
+      "restoredTileDetail": 2
+    }
+  }
+}

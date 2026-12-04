@@ -32,6 +32,10 @@ export function tonesOf(base, style = 0) {
   else t = [pack(R * 0.48, G * 0.48, B * 0.64), pack(R * 0.74, G * 0.72, B * 0.88), base, pack(R * 1.2 + 24, G * 1.2 + 22, B * 1.08 + 12)];
   toneCache.set(key, t); return t;
 }
+export function pack5551(rgba, out, n) {
+  for (let i = 0, k = 0; i < n; i++, k += 4) out[i] = rgba[k + 3] > 127 ? ((rgba[k] >> 3) << 11) | ((rgba[k + 1] >> 3) << 6) | ((rgba[k + 2] >> 3) << 1) | 1 : (rgba[k] >> 6 << 11) | (rgba[k + 1] >> 6 << 6) | (rgba[k + 2] >> 6 << 1);
+}
+
 const EDGE = 0x14101a;
 
 // light from the upper left, in front (view space: x right, y up, z towards the viewer)

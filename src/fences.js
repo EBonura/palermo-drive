@@ -18,110 +18,61 @@
 //     in a tile that had no panel of that style yet).
 // Everything is baked at full detail only (like the building walls); the draw cost is four calls per tile at most.
 import * as THREE from 'three';
-import { Buf, Grow, groundY, hooks, rasterMaskIter } from './core.js';
+import { Buf, Grow, groundY, hooks, rasterMaskIter, resamplePolyline } from './core.js';
 import { sliceOver } from './slice.js';
-import { wallMaterial, wallTextureSteps, LAYER } from './wall-tex.js';
+import { acquireWallMaterial, wallTextureSteps, LAYER } from './wall-tex.js';
 import { roadsideWalls } from './fence-walls.js';
 import { dressWalls } from './wall-looks.js';
 import { expresswayRails, isFastRoad } from './expressway.js';
 import { buildSigns } from './direction-signs.js';
 import { sfx } from './sfx.js';
+import { assetDefinition } from './engine/assets/compiled-street.js';
+import { FENCE_PROFILE_ID, prepareFenceProfile, buildFencePanels } from './fence-profile.js';
 
-const BREAK_SPEED = 2.6, PANEL = 2.5, MAX_PANELS = 1400, MAX_RAILS = 2400, POOL = 10;
-const EX_BREAK = 5;       // m/s (effective): the rails the fast-road rule builds (src/expressway.js: the median and the sides of Viale Regione Siciliana and the like) give way to a firm push, so a player can cross from one carriageway to the other
-const GUARD_BREAK = 15;   // m/s (effective, see breakFence): a steel guard rail holds a scrape and a bump, and gives way to a car that hits it head on at about 55 km/h or more
-const KIND = {
-  w: { th: 0.35, col: ['#d6caa8', '#cdbe98', '#c4b594', '#ddd2b6', '#c9bba0', '#d3c3a4'] },
-  d: { th: 0.55, col: ['#b0a995', '#a39c88', '#b5ae98', '#9f9985'] },
-  r: { th: 0.5, col: ['#b4afa2', '#a8a396', '#bcb6a6', '#a29d90'] },
-  c: { th: 1.3, col: ['#d6bd8e', '#cdb486', '#dcc597'] },
-  j: { th: 0.55, col: ['#c2c0b6', '#b8b6ac'] },
-  h: { th: 0.95, col: ['#4c6b34', '#44622f', '#55723a', '#3e5c2d'] },   // hedges: leafy clumps (the texture), a green block
-  // the street walls that replace the mapped fences beside a carriageway (src/fence-walls.js); they carry `fence`, so they collide and break as the fence did
-  x: { th: 0.35, col: ['#e2dccd', '#d6cdb6', '#cfc8b8', '#dcd0b4', '#c9c3b4', '#e6ddc8', '#d3bfa0'] },        // worn plaster: patched, posters, tags
-  s: { th: 0.5, col: ['#bcb39d', '#c8bea5', '#aca38d', '#d0c7ae', '#b6a98d'] },                    // rough stone (the rubble layer, at any height)
-  q: { th: 0.22, col: ['#cbc8bd', '#bfbcb2', '#d2cfc4', '#b7b4aa'] },                              // precast concrete or bare block (the concrete layer)
-  n: { th: 0.3, col: ['#ece6d6', '#e4dac0', '#e8d9c4', '#dcc9a8', '#e6d3cb', '#d8d4c4', '#e9dfa8'] },        // lime wash, plain: village, garden and parapet walls (no fallen patch)
-  o: { th: 0.5, col: ['#d6d0bc', '#cdc7b2', '#ddd6c0', '#c6c1ae', '#d2c9b0'] },                    // old rubble grown over (moss and ivy are in the texture, so the colours stay near neutral)
-  m: { th: 0.3, col: ['#d8d4c6', '#cfcab8', '#e0d9c4', '#c9c6ba'] },                               // old render, grey and mossy
-  p: { th: 0.1, col: ['#8a9a86', '#b8b2a0', '#7f8c9a', '#a8654b', '#93928b', '#c9c1a8'] },       // hoarding: faded green, cream, blue-grey, rust, grey, beige
+const profile = prepareFenceProfile(assetDefinition(FENCE_PROFILE_ID));
+const { wallKinds: KIND, layers: LAYER_OF, dimensions, breakage } = profile;
+const { panelLength: PANEL, panelMinLength, panelSink, wallPieceLength, wallMinLength, wallDepth, retaining } = dimensions;
+const { panel: BREAK_SPEED, expressway: EX_BREAK, guard: GUARD_BREAK, loss: LOSS, tallWallAt } = breakage;
+const MAX_PANELS = 1400, MAX_RAILS = 2400, POOL = 10;
+
+// Thresholds are effective speed in m/s. City walls and retaining walls holding up ground stay solid.
+const { heights: gardenHeights, speeds: gardenSpeeds } = breakage.garden;
+const breakSpeed = (k, h, drop) => {
+  if (k === 'w') return gardenSpeeds[h < gardenHeights[0] ? 0 : h < gardenHeights[1] ? 1 : 2];
+  if (k === 'r') return drop < breakage.retaining.holds ? breakage.retaining.speed : 0;
+  return Object.prototype.hasOwnProperty.call(breakage.fixed, k) ? breakage.fixed[k] : 0;
 };
-const LAYER_OF = { s: LAYER.r, q: LAYER.j };   // kinds that borrow a texture layer
-// the speed (m/s, effective, see below) at which a piece breaks. Hedge lightest, dry-stone and a low wall next, a taller wall more, a concrete barrier the most; a retaining wall that holds up
-// real ground (a drop of 0.8 m or more between its two sides) and a city wall do not break at all (0)
-const breakSpeed = (k, h, drop) => k === 'h' ? 1.8 : k === 'd' ? 3.6 : k === 'w' ? (h < 1.6 ? 4.0 : h < 2.2 ? 5.2 : 6.6) : k === 'r' ? (drop < 0.8 ? 5.4 : 0) : k === 'j' ? 9.0 : 0;
-const HOLDS = 0.8;   // metres of ground between the two sides of a retaining wall that make it hold something up
-const LOSS = { hedge: 0.12, low: 0.26, wall: 0.38, barrier: 0.5 };            // share of the closing speed the car loses to a broken piece
 const rnd01 = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 
 let wallGrid = null, root = null;
 const broken = new Set();          // ids of smashed panels, for the session
-export function initFences({ wall, scene }) { wallGrid = wall; root = scene; }
+let fenceHooks = null;
+export function initFences({ wall, scene }) {
+  wallGrid = wall; root = scene;
+  if (!fenceHooks) {
+    const previousBreakFence = hooks.breakFence, previousTick = hooks.tick;
+    const tick = dt => { previousTick?.(dt); tickFences(dt); };
+    hooks.breakFence = breakFence; hooks.tick = tick;
+    fenceHooks = { previousBreakFence, previousTick, tick };
+  }
+}
 
 // ---------- panel textures and geometry ----------
-const STYLE = [
-  { name: 'railing', draw: (g, W, H) => { g.fillStyle = '#2d2f2e'; for (let x = 6; x < W; x += 9) g.fillRect(x, 6, 3, H - 8); g.fillRect(0, 4, W, 5); g.fillRect(0, H * 0.55, W, 3); } },
-  { name: 'wooden', draw: (g, W, H) => { for (let x = 6; x < W; x += 15) { g.fillStyle = (x / 15 | 0) % 2 ? '#7d5c3b' : '#6e5033'; g.fillRect(x, 2, 11, H - 2); } g.fillStyle = '#5a4128'; g.fillRect(0, H * 0.25, W, 4); g.fillRect(0, H * 0.7, W, 4); } },
-  { name: 'mesh', draw: (g, W, H) => { g.strokeStyle = '#7d8286'; g.lineWidth = 1.6; for (let k = -H; k < W + H; k += 10) { g.beginPath(); g.moveTo(k, H); g.lineTo(k + H, 0); g.stroke(); g.beginPath(); g.moveTo(k, 0); g.lineTo(k + H, H); g.stroke(); } g.fillStyle = '#5b6064'; g.fillRect(0, 0, W, 4); g.fillRect(0, H - 3, W, 3); } },
-  // steel guard rails (kind g): a W-beam, single (slip roads, mapped rails) or double (the main carriageway and the median of the fast roads, src/expressway.js)
-  { name: 'wbeam', rail: 1, draw: (g, W, H) => wbeam(g, W, H, 1) },
-  { name: 'wbeam2', rail: 1, draw: (g, W, H) => wbeam(g, W, H, 2) },
-];
+const STYLE = profile.panelStyles;
 const STYLES = STYLE.length;
-// one galvanised beam: a lit top edge, two dark grooves of the corrugation, a pale lower edge; weathered by rust at the bottom and dust
-function wbeam(g, W, H, beams) {
-  const beam = (y0, y1) => {
-    const h = y1 - y0; g.fillStyle = '#c4c6c0'; g.fillRect(0, y0, W, h);
-    g.fillStyle = '#e6e7e1'; g.fillRect(0, y0, W, h * 0.14);                      // the lit top edge
-    g.fillStyle = '#9a9c97'; g.fillRect(0, y0 + h * 0.3, W, h * 0.16); g.fillRect(0, y0 + h * 0.66, W, h * 0.14);   // grooves
-    g.fillStyle = '#d4d5cf'; g.fillRect(0, y0 + h * 0.48, W, h * 0.16); g.fillRect(0, y1 - h * 0.1, W, h * 0.1);
-    g.fillStyle = 'rgba(120,84,52,0.28)'; for (let x = 0; x < W; x += 11 + ((x * 7) % 9)) g.fillRect(x, y0 + h * 0.5, 2 + (x % 3), h * 0.5);   // rust runs
-  };
-  if (beams === 1) beam(H * 0.1, H * 0.46); else { beam(H * 0.05, H * 0.42); beam(H * 0.5, H * 0.87); }
-}
-let GEO = null, GEO_RAIL = null, MAT = null;
-const geoOf = st => STYLE[st].rail ? GEO_RAIL : GEO;
-function panelAssets() {
-  if (GEO) return;
-  MAT = STYLE.map(s => {
-    const W = 128, H = 64, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    const g = cv.getContext('2d'); g.clearRect(0, 0, W, H); s.draw(g, W, H);
-    g.fillStyle = '#4a4d4c'; g.fillRect(0, 0, 3, H);                       // an opaque column: the posts sample it
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    return new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85, userData: { keepOrder: true } });   // keepOrder: drawn just before the walls, as three orders them, not with the other cut-outs (src/engine-lean.js): a rail's panel is sunk 4 cm into the cap of its wall, and on the line where they cross the later draw wins the odd pixel
-  });
-  const p = [], uv = [], idx = [];
-  const quad = (a, b, c, d, u) => { const o = p.length / 3; p.push(...a, ...b, ...c, ...d); uv.push(...u); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
-  const h = PANEL / 2;
-  quad([-h, 0, 0], [h, 0, 0], [h, 1, 0], [-h, 1, 0], [0.04, 0, 1, 0, 1, 1, 0.04, 1]);
-  for (const x of [-h + 0.04, h - 0.04]) {   // posts: two thin crossed slabs each
-    quad([x - 0.04, 0, 0], [x + 0.04, 0, 0], [x + 0.04, 1.04, 0], [x - 0.04, 1.04, 0], [0.01, 0.5, 0.01, 0.5, 0.01, 0.5, 0.01, 0.5]);
-    quad([x, 0, -0.04], [x, 0, 0.04], [x, 1.04, 0.04], [x, 1.04, -0.04], [0.01, 0.5, 0.01, 0.5, 0.01, 0.5, 0.01, 0.5]);
-  }
-  GEO = new THREE.BufferGeometry();
-  GEO.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  GEO.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  GEO.setIndex(idx); GEO.computeVertexNormals();
-  { // a guard rail panel: the beam over its whole length and one post at its start (the next panel's beam covers the far end): 6 triangles
-    const p = [], uv = [], idx = [];
-    const quad = (a, b, c, d, u) => { const o = p.length / 3; p.push(...a, ...b, ...c, ...d); uv.push(...u); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
-    quad([-h, 0, 0], [h, 0, 0], [h, 1, 0], [-h, 1, 0], [0.04, 0, 1, 0, 1, 1, 0.04, 1]);
-    const x = -h + 0.06;
-    quad([x - 0.05, 0, 0.02], [x + 0.05, 0, 0.02], [x + 0.05, 0.92, 0.02], [x - 0.05, 0.92, 0.02], [0.01, 0.5, 0.01, 0.5, 0.01, 0.5, 0.01, 0.5]);
-    quad([x, 0, -0.05], [x, 0, 0.09], [x, 0.92, 0.09], [x, 0.92, -0.05], [0.01, 0.5, 0.01, 0.5, 0.01, 0.5, 0.01, 0.5]);
-    GEO_RAIL = new THREE.BufferGeometry();
-    GEO_RAIL.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); GEO_RAIL.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    GEO_RAIL.setIndex(idx); GEO_RAIL.computeVertexNormals();
-  }
-}
+let panels;
+const geoOf = st => panels[st].geometry;
+const materialOf = st => panels[st].material;
+function panelAssets() { panels ??= buildFencePanels(THREE, profile); }
 
 // ---------- smashed panels in flight ----------
 const flyers = [];                 // { st, x, y, z, vx, vy, vz, yaw, wy, tilt, wt, len, h, age }
 let pools = null;
+let debrisWallLease = null;
 function flyPool() {
   if (pools) return pools;
   panelAssets();
-  pools = STYLE.map((s, i) => { const m = new THREE.InstancedMesh(geoOf(i), MAT[i], POOL); m.count = 0; m.frustumCulled = false; m.name = 'fence_debris_' + s.name; root.add(m); return m; });
+  pools = STYLE.map((s, i) => { const m = new THREE.InstancedMesh(geoOf(i), materialOf(i), POOL); m.count = 0; m.frustumCulled = false; m.name = 'fence_debris_' + s.name; root.add(m); return m; });
   return pools;
 }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
@@ -135,53 +86,71 @@ function writeFlyers() {
   for (let i = 0; i < STYLES; i++) { P[i].count = n[i]; P[i].instanceMatrix.needsUpdate = true; }
 }
 // chunks of a broken wall and leaves of a broken hedge: two small instanced pools shared by the whole world
-const CH = 150, LF = 240;
-let chunkIM = null, leafIM = null;
-const chunks = [], leafs = []; let chunkN = 0, leafN = 0, poolsDirty = false;
+const debris = [
+  { capacity: 150, pieces: [], next: 0, mesh: null, name: 'wall_debris', spin: 12, gravity: 9.8, bounce: 0.3, friction: 0.65, spinLoss: 0.5 },
+  { capacity: 240, pieces: [], next: 0, mesh: null, name: 'hedge_debris', spin: 14, gravity: 4.5, bounce: 0, friction: 0.6, spinLoss: 0.4 },
+];
+const [chunks, leafs] = debris;
+let poolsDirty = false;
 let chunkLayer = null;
 function debrisPools() {
-  if (chunkIM) return;
+  if (chunks.mesh) return;
   const g = new THREE.BoxGeometry(1, 1, 1), n = g.attributes.position.count, uv = g.attributes.uv, au = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) { au[i * 2] = uv.getX(i) * 0.16; au[i * 2 + 1] = uv.getY(i) * 0.16; }   // a chunk shows a hand-sized piece of the layer
   g.setAttribute('aUv', new THREE.BufferAttribute(au, 2)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
-  chunkLayer = new THREE.InstancedBufferAttribute(new Float32Array(CH), 1); g.setAttribute('aLayer', chunkLayer);
+  chunkLayer = new THREE.InstancedBufferAttribute(new Float32Array(chunks.capacity), 1); g.setAttribute('aLayer', chunkLayer);
   g.deleteAttribute('uv');
-  chunkIM = new THREE.InstancedMesh(g, wallMaterial(), CH); chunkIM.count = CH; chunkIM.frustumCulled = false; chunkIM.name = 'wall_debris'; chunkIM.castShadow = false;
-  leafIM = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide }), LF); leafIM.count = LF; leafIM.frustumCulled = false; leafIM.name = 'hedge_debris';
+  debrisWallLease = acquireWallMaterial();
+  chunks.mesh = new THREE.InstancedMesh(g, debrisWallLease.material, chunks.capacity);
+  leafs.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide }), leafs.capacity);
   _m.makeScale(0, 0, 0);
-  for (let i = 0; i < CH; i++) { chunkIM.setMatrixAt(i, _m); chunkIM.setColorAt(i, _c.set('#ffffff')); }
-  for (let i = 0; i < LF; i++) { leafIM.setMatrixAt(i, _m); leafIM.setColorAt(i, _c.set('#ffffff')); }
-  root.add(chunkIM); root.add(leafIM);
+  for (const { mesh, capacity, name } of debris) {
+    mesh.count = capacity; mesh.frustumCulled = false; mesh.name = name;
+    for (let i = 0; i < capacity; i++) { mesh.setMatrixAt(i, _m); mesh.setColorAt(i, _c.set('#ffffff')); }
+  }
+  root.add(chunks.mesh); root.add(leafs.mesh);
 }
 const _c = new THREE.Color();
-function spawnChunk(x, y, z, vx, vy, vz, sx, sy, sz, col, life, layer) {
-  const i = chunkN++ % CH; chunks[i] = { i, x, y, z, vx, vy, vz, rx: Math.random() * 6, ry: Math.random() * 6, wx: (Math.random() - 0.5) * 12, wy: (Math.random() - 0.5) * 12, sx, sy, sz, age: 0, life, on: true };
-  chunkIM.setColorAt(i, col); chunkIM.instanceColor.needsUpdate = true; chunkLayer.setX(i, layer); chunkLayer.needsUpdate = true; poolsDirty = true;
+function spawnDebris(pool, x, y, z, vx, vy, vz, sx, sy, sz, col, life, layer) {
+  const { capacity, mesh, spin } = pool, i = pool.next++ % capacity;
+  const piece = { i, x, y, z, vx, vy, vz, rx: Math.random() * 6, ry: Math.random() * 6,
+    wx: (Math.random() - 0.5) * spin, wy: (Math.random() - 0.5) * spin, sx, age: 0, life, on: true };
+  pool.pieces[i] = piece;
+  mesh.setColorAt(i, col); mesh.instanceColor.needsUpdate = true;
+  if (pool === chunks) {
+    piece.sy = sy; piece.sz = sz;
+    chunkLayer.setX(i, layer); chunkLayer.needsUpdate = true;
+  }
+  poolsDirty = true;
 }
-function spawnLeaf(x, y, z, vx, vy, vz, s, col, life) {
-  const i = leafN++ % LF; leafs[i] = { i, x, y, z, vx, vy, vz, rx: Math.random() * 6, ry: Math.random() * 6, wx: (Math.random() - 0.5) * 14, wy: (Math.random() - 0.5) * 14, s, age: 0, life, on: true };
-  leafIM.setColorAt(i, col); leafIM.instanceColor.needsUpdate = true; poolsDirty = true;
-}
+const spawnLeaf = (x, y, z, vx, vy, vz, s, col, life) => spawnDebris(leafs, x, y, z, vx, vy, vz, s, 0, 0, col, life);
 function stepDebris(dt) {
-  if (!chunkIM) return;
+  if (!chunks.mesh) return;
   let any = false;
-  for (const f of chunks) {
-    if (!f || !f.on) continue; any = true;
-    f.age += dt; f.vy -= 9.8 * dt; f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt; f.rx += f.wx * dt; f.ry += f.wy * dt;
-    const g = groundY(f.x, f.z) + f.sy * 0.5;
-    if (f.y < g) { f.y = g; f.vy *= -0.3; f.vx *= 0.65; f.vz *= 0.65; f.wx *= 0.5; f.wy *= 0.5; }
-    if (f.age > f.life) { f.on = false; _m.makeScale(0, 0, 0); } else { _e.set(f.rx, f.ry, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(f.x, f.y, f.z); const k = Math.min(1, (f.life - f.age) * 2); _s.set(f.sx * k, f.sy * k, f.sz * k); _m.compose(_p, _q, _s); }
-    chunkIM.setMatrixAt(f.i, _m);
+  const drag = 1 - 0.8 * dt;
+  for (const pool of debris) {
+    const leaf = pool === leafs, { pieces, mesh, gravity, bounce, friction, spinLoss } = pool;
+    for (const f of pieces) {
+      if (!f || !f.on) continue;
+      any = true;
+      f.age += dt; f.vy -= gravity * dt;
+      if (leaf) { f.vx *= drag; f.vz *= drag; }
+      f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt; f.rx += f.wx * dt; f.ry += f.wy * dt;
+      const g = groundY(f.x, f.z) + (leaf ? 0.03 : f.sy * 0.5);
+      if (f.y < g) {
+        f.y = g; f.vy = leaf ? 0 : f.vy * -bounce;
+        f.vx *= friction; f.vz *= friction; f.wx *= spinLoss; f.wy *= spinLoss;
+      }
+      if (f.age > f.life) { f.on = false; _m.makeScale(0, 0, 0); }
+      else {
+        _e.set(f.rx, f.ry, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(f.x, f.y, f.z);
+        const k = Math.min(1, (f.life - f.age) * 2);
+        _s.set(f.sx * k, (leaf ? f.sx : f.sy) * k, (leaf ? f.sx : f.sz) * k); _m.compose(_p, _q, _s);
+      }
+      mesh.setMatrixAt(f.i, _m);
+    }
   }
-  for (const f of leafs) {
-    if (!f || !f.on) continue; any = true;
-    f.age += dt; f.vy -= 4.5 * dt; f.vx *= 1 - 0.8 * dt; f.vz *= 1 - 0.8 * dt; f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt; f.rx += f.wx * dt; f.ry += f.wy * dt;
-    const g = groundY(f.x, f.z) + 0.03;
-    if (f.y < g) { f.y = g; f.vy = 0; f.vx *= 0.6; f.vz *= 0.6; f.wx *= 0.4; f.wy *= 0.4; }
-    if (f.age > f.life) { f.on = false; _m.makeScale(0, 0, 0); } else { _e.set(f.rx, f.ry, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(f.x, f.y, f.z); const k = Math.min(1, (f.life - f.age) * 2); _s.set(f.s * k, f.s * k, f.s * k); _m.compose(_p, _q, _s); }
-    leafIM.setMatrixAt(f.i, _m);
-  }
-  if (any || poolsDirty) { chunkIM.instanceMatrix.needsUpdate = true; leafIM.instanceMatrix.needsUpdate = true; poolsDirty = false; }
+  if (any || poolsDirty) { chunks.mesh.instanceMatrix.needsUpdate = true; leafs.mesh.instanceMatrix.needsUpdate = true; poolsDirty = false; }
 }
 export function tickFences(dt) {
   stepDebris(dt);
@@ -198,8 +167,8 @@ export function tickFences(dt) {
 }
 
 // a broken wall piece or hedge piece: the quads are collapsed in the tile mesh, chunks or leaves fly
-const LEAFCOL = ['#4a7a30', '#5f8a3a', '#7aa04a', '#3f6a2a'].map(h => new THREE.Color(h));
-const HEDGECOL = ['#4c6b34', '#44622f', '#55723a', '#3e5c2d'].map(h => new THREE.Color(h));   // the hedge's own greens, for the chunks (the leaf texture lightens them as on the wall)
+const LEAFCOL = profile.leafColors.map(h => new THREE.Color(h));
+const HEDGECOL = KIND.h.col.map(h => new THREE.Color(h));   // the hedge's own greens, for the chunks
 function breakWall(f, vs, nx, nz, car, vsIn) {
   f.gone = true; broken.add(f.id);
   const m = f.tile && f.tile.wall; if (m) { const pos = m.geometry.attributes.position; for (let i = f.v0; i < f.v1; i++) pos.setXYZ(i, f.x, f.y, f.z); pos.needsUpdate = true; }
@@ -208,13 +177,13 @@ function breakWall(f, vs, nx, nz, car, vsIn) {
   const k = 2 + vs * 0.45, hedge = f.kind === 'hedge', n = hedge ? 5 : 9;
   for (let q = 0; q < n; q++) {   // chunks (a hedge: green clumps of twigs)
     const t = (q + Math.random()) / n - 0.5, x = f.x + f.dx * t * f.len, z = f.z + f.dz * t * f.len, y = f.y + 0.2 + Math.random() * Math.max(0.5, f.h - 0.3), sz = hedge ? 0.5 + Math.random() * 0.5 : 0.22 + Math.random() * 0.4;
-    const col = (hedge ? HEDGECOL[(Math.random() * 4) | 0] : f.col).clone().multiplyScalar(0.85 + Math.random() * 0.25);
-    spawnChunk(x, y, z, -nx * k * (0.4 + Math.random() * 0.8) + car.vx * 0.35 + (Math.random() - 0.5) * 3, 2 + Math.random() * 4 + vs * 0.15, -nz * k * (0.4 + Math.random() * 0.8) + car.vz * 0.35 + (Math.random() - 0.5) * 3,
+    const col = (hedge ? HEDGECOL[(Math.random() * HEDGECOL.length) | 0] : f.col).clone().multiplyScalar(0.85 + Math.random() * 0.25);
+    spawnDebris(chunks, x, y, z, -nx * k * (0.4 + Math.random() * 0.8) + car.vx * 0.35 + (Math.random() - 0.5) * 3, 2 + Math.random() * 4 + vs * 0.15, -nz * k * (0.4 + Math.random() * 0.8) + car.vz * 0.35 + (Math.random() - 0.5) * 3,
       sz * (0.8 + Math.random() * 0.6), sz * (0.6 + Math.random() * 0.6), sz * (0.8 + Math.random() * 0.6), col, hedge ? 3.2 + Math.random() * 1.5 : 3.8 + Math.random() * 2, f.layer);
   }
   if (hedge) for (let q = 0; q < 26; q++) {   // a puff of leaves
     const t = Math.random() - 0.5, x = f.x + f.dx * t * f.len, z = f.z + f.dz * t * f.len;
-    spawnLeaf(x, f.y + 0.3 + Math.random() * f.h, z, -nx * k * Math.random() * 0.7 + (Math.random() - 0.5) * 4, 1 + Math.random() * 3.5, -nz * k * Math.random() * 0.7 + (Math.random() - 0.5) * 4, 0.22 + Math.random() * 0.2, LEAFCOL[(Math.random() * 4) | 0], 2.4 + Math.random() * 2);
+    spawnLeaf(x, f.y + 0.3 + Math.random() * f.h, z, -nx * k * Math.random() * 0.7 + (Math.random() - 0.5) * 4, 1 + Math.random() * 3.5, -nz * k * Math.random() * 0.7 + (Math.random() - 0.5) * 4, 0.22 + Math.random() * 0.2, LEAFCOL[(Math.random() * LEAFCOL.length) | 0], 2.4 + Math.random() * 2);
   }
   else for (let q = 0; q < 8; q++) {   // and dust-coloured flakes
     spawnLeaf(f.x + (Math.random() - 0.5) * f.len, f.y + Math.random() * f.h, f.z + (Math.random() - 0.5) * f.len, -nx * k * Math.random() * 0.5 + (Math.random() - 0.5) * 3, 0.5 + Math.random() * 2.5, -nz * k * Math.random() * 0.5 + (Math.random() - 0.5) * 3, 0.14 + Math.random() * 0.14, f.col, 1.4 + Math.random());
@@ -251,30 +220,26 @@ function breakFence(seg, vs, nx, nz, car) {
   try { dispatchEvent(new CustomEvent('pd-fence', { detail: { x: f.x, z: f.z, kind: 'fence' } })); } catch (e) { /* no events */ }
   return true;
 }
-hooks.breakFence = breakFence;
-hooks.tick = tickFences;
+export function detachFenceHooks() {
+  if (!fenceHooks) return;
+  const { previousBreakFence, previousTick, tick } = fenceHooks;
+  if (hooks.tick === tick) hooks.tick = previousTick;
+  if (hooks.breakFence === breakFence) hooks.breakFence = previousBreakFence;
+  fenceHooks = null;
+}
 
 // ---------- building a tile ----------
 const hh = Math.hypot;
 // a wall or fence that runs into a tunnel's open cutting (src/bridges.js) stood on the ground the cutting took away: it was drawn from the top of the
 // retaining wall down to the floor, a tilted slab. It keeps the parts outside the cutting.
 function outOfCuts(r) {
-  const pts = resample(r.p, 1), runs = []; let run = [];
+  const pts = resamplePolyline(r.p, 1), runs = []; let run = [];
   for (const q of pts) { if (hooks.inCut(q[0], q[1])) { if (run.length >= 4) runs.push(run); run = []; } else run.push(q[0], q[1]); }
   if (run.length === pts.length * 2) return [r];
   if (run.length >= 4) runs.push(run);
   return runs.map(p => ({ ...r, p }));
 }
-const stepOf = r => r.k === 'f' || r.k === 'g' || r.fence ? PANEL : 4;   // the length of the pieces a record is built in
-function resample(p, step) { // flat polyline -> points about `step` apart (at most 20 % longer), keeping the corners
-  const out = [[p[0], p[1]]];
-  for (let k = 2; k < p.length; k += 2) {
-    const ax = p[k - 2], az = p[k - 1], bx = p[k], bz = p[k + 1], n = Math.max(1, Math.round(hh(bx - ax, bz - az) / step));
-    for (let i = 1; i <= n; i++) out.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]);
-  }
-  return out;
-}
-
+const stepOf = r => r.k === 'f' || r.k === 'g' || r.fence ? PANEL : wallPieceLength;
 // the wall mesh: Buf plus a texture layer per vertex; uvs are in layer units (src/wall-tex.js), attributes aUv and aLayer
 class WBuf extends Buf {
   constructor() { super(); this.ly = new Grow(); this.layer = 0; }
@@ -348,7 +313,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
   if ((!list || !list.length) && !signs) return null;
   list = (list || []).map(lowPrecinct);
   if (hooks.inCut) list = list.flatMap(outOfCuts);
-  list = dressWalls(list, r => resample(r.p, stepOf(r)));   // the named stretches with their real look (src/wall-looks.js)
+  list = dressWalls(list, r => resamplePolyline(r.p, stepOf(r)));   // the named stretches with their real look (src/wall-looks.js)
   panelAssets();
   yield* wallTextureSteps();   // the wall textures, a layer per step, the first time only
   const group = new THREE.Group(); group.name = 'fences';
@@ -357,15 +322,15 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
   const tk = 'f' + key;
   const addSeg = (ax, az, bx, bz, fn) => { const s = [ax, az, bx, bz]; if (fn) s.fn = fn; wallGrid.addSeg(tk, s, ax, az, bx, bz); };
   for (let li = 0; li < list.length; li++) {
-    const r = list[li], pts = resample(r.p, stepOf(r));
+    const r = list[li], pts = resamplePolyline(r.p, stepOf(r));
     if (sliceOver()) yield;
     if (r.k === 'f' || r.k === 'g') {
       const st = r.k === 'g' ? (r.s >= 3 ? r.s : 3) : r.s || 0, rail = r.k === 'g';   // a guard rail is a W-beam, single unless it says double
       for (let i = 0; i + 1 < pts.length && (rail ? nRail < MAX_RAILS : nPanels < MAX_PANELS); i++) {
-        const a = pts[i], b = pts[i + 1], len = hh(b[0] - a[0], b[1] - a[1]); if (len < 0.6) continue;
+        const a = pts[i], b = pts[i + 1], len = hh(b[0] - a[0], b[1] - a[1]); if (len < panelMinLength) continue;
         const id = key + ':' + li + ':' + i; if (broken.has(id)) continue;
         const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, yaw = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
-        const f = { id, st, x: mx, z: mz, y: groundY(mx, mz) - 0.04, yaw, len, h: r.h, i: panels[st].length, tile: null, gone: false };
+        const f = { id, st, x: mx, z: mz, y: groundY(mx, mz) - panelSink, yaw, len, h: r.h, i: panels[st].length, tile: null, gone: false };
         if (rail) { f.thr = r.ex ? EX_BREAK : GUARD_BREAK; nRail++; } else nPanels++;
         panels[st].push(f);
         addSeg(a[0], a[1], b[0], b[1], f);
@@ -381,8 +346,15 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = hh(dx, dz) || 1, nx = -dz / l, nz = dx / l;
       if (i) sAcc += hh(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]);
       const g = groundY(q[0], q[1]);
-      let y0 = g - 0.45, y1 = g + (L0 ? L0.h : r.vh ?? r.h), drop = 0;
-      if (r.k === 'r') { const gl = groundY(q[0] + nx * 1.6, q[1] + nz * 1.6), gr = groundY(q[0] - nx * 1.6, q[1] - nz * 1.6); drop = Math.abs(gl - gr); y0 = Math.min(gl, gr, g) - 0.4; if (!L0) { y1 = Math.max(gl, gr, g) + 0.3; if (y1 - y0 < 1.4) y1 = y0 + 1.4; } }
+      let y0 = g - wallDepth, y1 = g + (L0 ? L0.h : r.vh ?? r.h), drop = 0;
+      if (r.k === 'r') {
+        const { sampleOffset, baseDepth, capHeight, minHeight } = retaining;
+        const gl = groundY(q[0] + nx * sampleOffset, q[1] + nz * sampleOffset);
+        const gr = groundY(q[0] - nx * sampleOffset, q[1] - nz * sampleOffset);
+        drop = Math.abs(gl - gr);
+        y0 = Math.min(gl, gr, g) - baseDepth;
+        if (!L0) { y1 = Math.max(gl, gr, g) + capHeight; if (y1 - y0 < minHeight) y1 = y0 + minHeight; }
+      }
       return { x: q[0], z: q[1], nx, nz, y0, y1, s: sAcc, drop };
     });
     for (let i = 0; i + 1 < V.length; i++) {
@@ -410,16 +382,16 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
       }
       if (L0) dressing(wall, L0, a, b, i, V.length - 2, base);
       const len = hh(b.x - a.x, b.z - a.z);
-      if (len > 0.3) {
+      if (len > wallMinLength) {
         let fn = null, rails = null;
         const onTop = L0 ? L0.rail : r.rail;
         if (onTop && nPanels < MAX_PANELS) {   // a rail on the wall: a panel on top of this piece, gone with it
-          const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, st = onTop.s, rp = { id: wid + 'r', st, x: mx, z: mz, y: (a.y1 + b.y1) / 2 - 0.04 + (L0?.coping ? 0.13 : 0), yaw: Math.atan2(-(b.z - a.z), b.x - a.x), len, h: onTop.h, i: panels[st].length, tile: null, gone: false };
+          const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, st = onTop.s, rp = { id: wid + 'r', st, x: mx, z: mz, y: (a.y1 + b.y1) / 2 - panelSink + (L0?.coping ? 0.13 : 0), yaw: Math.atan2(-(b.z - a.z), b.x - a.x), len, h: onTop.h, i: panels[st].length, tile: null, gone: false };
           panels[st].push(rp); nPanels++; rails = [rp];
         }
         if (breakable) {
           const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, y0 = Math.min(a.y0, b.y0);
-          fn = { id: wid, wk: true, kind: r.k === 'h' ? 'hedge' : r.k === 'j' ? 'barrier' : (r.k === 'd' || r.k === 'r' || hgt < 1.9) ? 'low' : 'wall', fence: !!r.fence, rails, thr, layer: LY.i, v0: vStart, v1: wall.p.length / 3, x: mx, z: mz, y: y0 + 0.45, h: hgt, len, dx: (b.x - a.x) / len, dz: (b.z - a.z) / len, col: base, tile: null, gone: false };
+          fn = { id: wid, wk: true, kind: r.k === 'h' ? 'hedge' : r.k === 'j' ? 'barrier' : (r.k === 'd' || r.k === 'r' || hgt < tallWallAt) ? 'low' : 'wall', fence: !!r.fence, rails, thr, layer: LY.i, v0: vStart, v1: wall.p.length / 3, x: mx, z: mz, y: y0 + wallDepth, h: hgt, len, dx: (b.x - a.x) / len, dz: (b.z - a.z) / len, col: base, tile: null, gone: false };
           wallPieces.push(fn); nBreak += len;
         } else nSolid += len;
         addSeg(a.x, a.z, b.x, b.z, fn);
@@ -429,13 +401,16 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
   const rec = { mesh: STYLE.map(() => null), wall: null };
   for (const f of wallPieces) f.tile = rec;
   if (wall.p.length) {
-    const m = wall.mesh(wallMaterial());
+    const lease = acquireWallMaterial();
+    const m = wall.mesh(lease.material);
+    m.userData.releaseMaterial = lease.release;
     m.castShadow = true; m.receiveShadow = true; group.add(m); rec.wall = m;
   }
 
   for (let s = 0; s < STYLES; s++) {
     const L = panels[s]; if (!L.length) continue;
-    const m = new THREE.InstancedMesh(geoOf(s), MAT[s], L.length); m.receiveShadow = true; m.frustumCulled = true;
+    const m = new THREE.InstancedMesh(geoOf(s), materialOf(s), L.length); m.receiveShadow = true; m.frustumCulled = true;
+    m.userData.sharedGeometry = true; // Panel assets also belong to other tiles and the debris pool.
     L.forEach((f, i) => {
       _e.set(0, f.yaw, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(f.x, f.y, f.z); _s.set(f.len / PANEL, f.h, 1);
       m.setMatrixAt(i, _m.compose(_p, _q, _s)); f.tile = rec;
@@ -451,4 +426,31 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
 const totals = { breakM: 0, solidM: 0 };
 
 export function dropFences(key) { if (wallGrid) wallGrid.removeTile('f' + key); }
+// Call only after this world's tile meshes have been removed.
+export function disposeFences(scene) {
+  if (!root || root !== scene) return false;
+  detachFenceHooks();
+  for (const mesh of pools || []) { mesh.removeFromParent(); mesh.dispose(); }
+  pools = null;
+  debrisWallLease?.release(); debrisWallLease = null;
+  for (const pool of debris) {
+    if (pool.mesh) {
+      pool.mesh.removeFromParent();
+      pool.mesh.geometry.dispose();
+      if (pool === leafs) pool.mesh.material.dispose();
+      pool.mesh.dispose();
+      pool.mesh = null;
+    }
+    pool.pieces.length = 0; pool.next = 0;
+  }
+  if (panels) {
+    for (const geometry of new Set(panels.map(panel => panel.geometry))) geometry.dispose();
+    for (const { material } of panels) { material.map?.dispose(); material.dispose(); }
+    panels = null;
+  }
+  chunkLayer = null; poolsDirty = false; flyers.length = 0; broken.clear();
+  totals.breakM = totals.solidM = 0;
+  wallGrid = root = null;
+  return true;
+}
 export const fenceStats = () => ({ broken: broken.size, flying: flyers.length, breakableMetres: Math.round(totals.breakM), solidMetres: Math.round(totals.solidM) });

@@ -1,0 +1,28 @@
+{
+  "shutters": {
+    "krust": { "size": [220, 280], "background": "#2f4a38", "pitch": 7, "shadow": [4, 3, "rgba(0,0,0,.35)"], "highlight": [1.5, "rgba(190,230,200,.12)"] },
+    "polacco": { "size": [270, 275], "background": "#9a9c9e", "pitch": 7, "shadow": [4, 3, "rgba(0,0,0,.3)"], "highlight": [1.5, "rgba(255,255,255,.15)"] },
+    "drunks": { "size": [320, 270], "background": "#5e6064", "pitch": 7, "shadow": [4, 3, "rgba(0,0,0,.3)"], "highlight": [1.5, "rgba(255,255,255,.12)"] },
+    "mindhouse": { "size": [400, 300], "background": "#7a7e82", "pitch": 9, "shadow": [5, 4, "rgba(0,0,0,.32)"], "highlight": [2, "rgba(255,255,255,.14)"] }
+  },
+  "interiors": {
+    "krust": { "size": [220, 280], "stops": [[0, "#120808"], [0.55, "#2a0e0c"], [0.85, "#7a3a14"], [1, "#d28a3a"]] },
+    "punkfunk": { "size": [256, 300], "stops": [[0, "#0e0a0e"], [0.7, "#1c0e18"], [1, "#3a2418"]] },
+    "sanlorenzo": { "size": [840, 320], "stops": [[0, "#3a2a1a"], [0.5, "#a8743a"], [1, "#d8a460"]] },
+    "polacco": { "size": [270, 275], "stops": [[0, "#3a2414"], [0.6, "#8a5a2a"], [1, "#c8904a"]] },
+    "drunks": { "size": [320, 270], "stops": [[0, "#2a1608"], [0.6, "#8a4a1a"], [1, "#d08a3a"]] },
+    "mindhouse": { "size": [400, 300], "stops": [[0, "#0a0610"], [0.55, "#2a0e2a"], [1, "#4a1a3a"]] }
+  },
+  "walls": {
+    "whisky": { "size": [7, 4.8], "base": "#d9b25f", "courses": 0.5, "plinth": 0.95, "top": 3.7, "dark": "#6e5428" },
+    "taverna": { "size": [6.6, 5.6], "base": "#b8ae9a", "courses": 0, "plinth": 0, "speck": 7000, "dark": "#5a5244", "light": "#e8e0cc" },
+    "punkfunk": { "size": [6.4, 4.8], "base": "#d8c8a8", "courses": 0.5, "plinth": 0.6, "top": 4.3, "dark": "#7a6840", "plinthColor": "#9a948a" },
+    "magione": { "size": [6, 5.6], "base": "#e8b33a", "courses": 0, "plinth": 0.5, "top": 3.5, "speck": 7000, "dark": "#9a6a14", "plinthColor": "#8c8478" },
+    "lizard": { "size": [5.6, 5.4], "base": "#8e8573", "courses": 0, "plinth": 0, "speck": 8000, "dark": "#40382c", "light": "#c8bfa8" },
+    "monkey": { "size": [4.8, 4.8], "base": "#d8b25a", "courses": 0, "plinth": 0.9, "plinthColor": "#5c5a56", "speck": 6000, "dark": "#8a6a24", "light": "#f4dc98" },
+    "sanlorenzo": { "size": [10, 5.6], "base": "#c9b79c", "courses": 0, "plinth": 0, "speck": 9000, "dark": "#6a5a40", "light": "#f0e6cc" },
+    "polacco": { "size": [7, 3.8], "base": "#dccdb0", "courses": 0, "plinth": 0, "speck": 6000, "dark": "#6a6458", "light": "#f4efe2" },
+    "drunks": { "size": [6, 5.2], "base": "#c98b4a", "courses": 0, "plinth": 0.6, "plinthColor": "#6a645c", "speck": 7000, "dark": "#7a4a1c", "light": "#f0c890" },
+    "mindhouse": { "size": [8, 4.6], "base": "#8e9092", "courses": 0, "plinth": 0.5, "plinthColor": "#6a6a68", "speck": 9000, "dark": "#4a4c4e", "light": "#c8cacc" }
+  }
+}

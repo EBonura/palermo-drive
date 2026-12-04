@@ -1,4 +1,4 @@
-> **Superseded by [danger.md](danger.md).** This was the draft the final levels started from; the owner's calls are in danger.md and the game reads src/danger-data.js.
+> **Superseded by [danger.md](danger.md).** This was the draft the final levels started from; the owner's calls are in danger.md and the game reads assets/gameplay/danger-zones.json.
 
 # Danger level draft per game area
 

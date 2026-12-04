@@ -20,6 +20,10 @@
 // The mural of Falcone and Borsellino at the Cala (n8543862917) is not painted: a hand drawn copy of two real faces would not be a fit likeness. Its wall stays as it is.
 import * as THREE from 'three';
 import { TREE_CLEAR } from './tree-clear.js';
+import { getLandmarkPackage, landmarkPackage } from './landmarks/package-builder.js';
+import { blob, limb, taper } from './landmarks/sculptural-parts.js';
+
+export { blob, limb, taper };
 import { PI, bx, box, cyl, lathe, panel, extrude, begin, end, defMat, part, mul, tr, rotY, frame, groundY, initShared, rail, noiseDots, streaks, paintAshlar, RNG } from './lmc-kit.js';
 
 // ---------------------------------------------------------------------------------------------------
@@ -98,23 +102,6 @@ function dec(k, M, w, h, x, y, z, ry = 0, o = {}) {
 // ---------------------------------------------------------------------------------------------------
 // solids
 // ---------------------------------------------------------------------------------------------------
-const UP = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion(), _v = new THREE.Vector3();
-// a tapered round limb from a to b (radius ra at a, rb at b)
-export function limb(M, a, b, ra, rb, c, seg = 5, key = 'mnStone') {
-  _v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = _v.length(); if (len < 1e-4) return;
-  const g = new THREE.CylinderGeometry(rb, ra, len, seg, 1, false); g.translate(0, len / 2, 0); g.applyQuaternion(_q.setFromUnitVectors(UP, _v.multiplyScalar(1 / len))); g.translate(a[0], a[1], a[2]);
-  part(key, g, { M, c, noao: true });
-}
-// an ellipsoid of few faces (det 0: 20 triangles, det 1: 80)
-export function blob(M, p, r, c, det = 0, rx = 0, rz = 0, key = 'mnStone') {
-  const g = new THREE.IcosahedronGeometry(1, det); g.scale(r[0], r[1], r[2]); g.rotateZ(rz); g.rotateX(rx); g.computeVertexNormals(); part(key, g, { M, p, c, noao: true });
-}
-// a square (or oblong) tapered block: half sizes a0 x b0 at y0, a1 x b1 at y1, centred on (x, z)
-export function taper(M, x, z, y0, y1, a0, b0, a1, b1, c, key = 'mnStone') {
-  const g = new THREE.CylinderGeometry(Math.SQRT2, Math.SQRT2, 1, 4, 1); g.rotateY(PI / 4);
-  const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const top = p.getY(i) > 0; p.setXYZ(i, x + p.getX(i) * (top ? a1 : a0), top ? y1 : y0, z + p.getZ(i) * (top ? b1 : b0)); }
-  const ng = g.toNonIndexed(); ng.computeVertexNormals(); part(key, ng, { M, c, noao: true });
-}
 const ball = (M, p, r, c) => blob(M, p, [r, r, r], c, 0);
 
 // ---------------------------------------------------------------------------------------------------
@@ -215,6 +202,14 @@ export function eagle(M, c) {
 // placement: a site is its centre O and the front normal N (local +z; local +x is (nz, -nx))
 // ---------------------------------------------------------------------------------------------------
 const r1 = (v) => Math.round(v * 10) / 10;
+export const monumentSite = (name, { O }, build, walls, more = {}) =>
+  ({ name, x: O[0], z: O[1], radius: 20, skipIds: [], build, walls, ...more });
+
+export function monumentAtlasUV([x, y, width, height], size) {
+  return { uvk: [(width - 1) / size, (height - 1) / size],
+    uvo: [(x + 0.5) / size, 1 - (y + height - 0.5) / size] };
+}
+
 export const unit = (x, z) => { const l = Math.hypot(x, z); return [x / l, z / l]; };
 export const wpt = (S, x, z) => [r1(S.O[0] + x * S.N[1] + z * S.N[0]), r1(S.O[1] - x * S.N[0] + z * S.N[1])];
 const lineSegs = (pts, closed = true) => { const o = []; for (let i = 0; i < pts.length - (closed ? 0 : 1); i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; o.push([a[0], a[1], b[0], b[1]]); } return o; };
@@ -393,46 +388,13 @@ function buildImmacolata() {
 // 5. Obelisk to the martyrs of independence, in the garden of Piazza Indipendenza: golden limestone on steps inside a low iron railing, a tall pedestal with a marble tablet on each face,
 //    a second block, the shaft with a bronze wreath on each face.
 // ====================================================================================================
-const OBE = { O: [-893.4, 560.1], N: unit(0.917, 0.4) };
-function buildObelisco() {
-  const { M, drop } = open(OBE, 4.2), Y = '#cbb48a', Y2 = '#b29c73', P = '#cdc7b8', S = 'mnStone';
-  for (let i = 0; i < 3; i++) SQ(M, S, 3.5 - i * 0.55, i ? i * 0.25 : -drop, 0.25 + i * 0.25, i % 2 ? '#bdb7a8' : P);
-  for (let k = 0; k < 4; k++) { const K = mul(M, rotY(k * PI / 2)); rail(at(K, 0, 0, 3.95), 7.9, 1.0); bx(S, K, 3.88, 4.02, -drop, 1.2, 3.88, 4.02, { c: '#2a2a2c', noao: true }); }
-  taper(M, 0, 0, 0.75, 1.35, 1.48, 1.48, 1.38, 1.38, Y); taper(M, 0, 0, 1.35, 1.6, 1.38, 1.38, 1.1, 1.1, Y2);
-  SQ(M, 'mnAsh', 1.05, 1.6, 3.8, Y); SQ(M, S, 1.2, 3.8, 3.96, Y2); SQ(M, S, 1.34, 3.96, 4.15, Y);
-  SQ(M, S, 0.92, 4.15, 4.95, Y); SQ(M, S, 1.1, 4.95, 5.15, Y2);
-  taper(M, 0, 0, 5.15, 16.45, 0.79, 0.79, 0.49, 0.49, Y, 'mnAsh'); taper(M, 0, 0, 16.45, 17.35, 0.49, 0.49, 0.02, 0.02, Y2);
-  for (let k = 0; k < 4; k++) {
-    const K = mul(M, rotY(k * PI / 2));
-    dec('plaque', K, 1.65, 1.15, 0, 2.15, 1.07); dec('plaque', K, 1.1, 0.55, 0, 4.28, 0.93);
-    part(S, new THREE.TorusGeometry(0.36, 0.075, 4, 10), { M: K, p: [0, 10.0, 0.67], rx: -0.027, c: '#4f5637', noao: true });
-  }
-  return end('Obelisco di Piazza Indipendenza');
-}
+const obelisk = getLandmarkPackage('landmark-obelisk-piazza-indipendenza');
 
 // ====================================================================================================
 // 6. The Capaci memorial on the A29: on each side of the motorway a tall tapering slab of rust red steel with the emblem of the Republic and the date and names, towards its own traffic.
 //    Local +x of both is away from the road, so the slanting edge is on the road side.
 // ====================================================================================================
-const CAPS = { O: [-10157.7, -7434.5], N: unit(-0.76, 0.65) };     // beside the north-east bound carriageway, facing south-west
-const CAPN = { O: [-10211.7, -7425.2], N: unit(0.79, -0.62) };     // beside the south-west bound carriageway, facing north-east
-function stele(S) {
-  const p = wpt(S, 0, 0), y = groundY(p[0], p[1]), M = frame(S.O[0], y, S.O[1], S.N[0], S.N[1]);
-  bx('mnStone', M, -1.5, 1.25, -2.5, 0.35, -0.75, 0.75, { c: '#bdb6a4', noao: true });
-  // eight corners: the front face stays upright, the back leans in towards the top, the road side edge slants, the top rises away from the road
-  const F = [[-1.18, 0.35, 0.4], [0.9, 0.35, 0.4], [0.78, 9.45, 0.4], [-0.46, 9.05, 0.4]], K = [[-1.18, 0.35, -0.48], [0.9, 0.35, -0.48], [0.78, 9.45, 0.02], [-0.46, 9.05, 0.02]];
-  const pos = [], q = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
-  q(F[0], F[1], F[2], F[3]); q(K[1], K[0], K[3], K[2]); q(K[0], F[0], F[3], K[3]); q(F[1], K[1], K[2], F[2]); q(F[3], F[2], K[2], K[3]);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2).fill(0), 2)); g.computeVertexNormals();
-  part('mnDec', g, { M, uv: 'keep', uvk: [0, 0], uvo: [4 / AT, 1 - 260 / AT], noao: true });   // one texel of the plain rust of the names panel
-  dec('emblem', M, 0.86, 0.86, 0.2, 7.75, 0.415);
-  dec('names', M, 1.56, 1.95, -0.02, 1.0, 0.415);
-}
-function buildCapaci() {
-  setup(); begin(groundY(CAPS.O[0], CAPS.O[1]));
-  stele(CAPS); stele(CAPN);
-  return end('Stele di Capaci');
-}
+const capaci = getLandmarkPackage('landmark-capaci-memorial');
 
 // ====================================================================================================
 // 7. Fontana d'Ercole, at the head of the Viale d'Ercole in the Favorita: a round basin with a low rim (the OSM outline, 28 m across; its water is the map's), a stone drum with four sphinx heads
@@ -473,7 +435,7 @@ function buildErcole() {
 // ====================================================================================================
 // No tree (the map's, the parks' scatter or the Favorita's wood) within these circles [x, z, radius]: it would stand in a model or hide it. The photos show open paving or a clearing round each.
 // (Added to the list of src/tree-clear.js, which both tree makers ask, as this module loads with the landmarks, before any tile is built in full.)
-TREE_CLEAR.push([VE.O[0], VE.O[1], 11], [CAD.O[0], CAD.O[1], 25], [GAR.O[0], GAR.O[1], 12], [IMM.O[0], IMM.O[1], 11], [OBE.O[0], OBE.O[1], 13], [CAPS.O[0], CAPS.O[1], 8], [CAPN.O[0], CAPN.O[1], 8],
+TREE_CLEAR.push([VE.O[0], VE.O[1], 11], [CAD.O[0], CAD.O[1], 25], [GAR.O[0], GAR.O[1], 12], [IMM.O[0], IMM.O[1], 11], ...obelisk.placement.clearTrees, ...capaci.placement.clearTrees,
   [ERC.O[0], ERC.O[1], 19], [ERC.O[0] + ERC.N[0] * 25, ERC.O[1] + ERC.N[1] * 25, 12]);
 TREE_CLEAR.push([-295, -513, 2]);   // the OSM tree that falls on the Teatro Massimo's front stair (src/landmarks.js): the generic one stood sunk in the steps
 
@@ -484,7 +446,7 @@ export const MONUMENTS = [
     { skipIds: ['w253675735'], dropWalls: ['w253675735'], radius: 40, clearFences: (f) => f.filter(o => !isColonnadeFence(o)) }),
   spec('Monumento a Giuseppe Garibaldi', GAR, buildGaribaldi, siteSegs(GAR, [[-2.2, -3.0], [2.2, -3.0], [2.8, 1.6], [1.4, 4.7], [-1.4, 4.7], [-2.8, 1.6]])),
   spec("Colonna dell'Immacolata", IMM, buildImmacolata, siteRect(IMM, -5.2, 5.2, -5.2, 5.2)),
-  spec('Obelisco di Piazza Indipendenza', OBE, buildObelisco, siteRect(OBE, -4.0, 4.0, -4.0, 4.0)),
-  spec('Stele di Capaci', CAPS, buildCapaci, [...siteRect(CAPS, -1.4, 1.2, -0.7, 0.65), ...siteRect(CAPN, -1.4, 1.2, -0.7, 0.65)]),
+  landmarkPackage(obelisk.id, { prepareMaterials: setup }),
+  landmarkPackage(capaci.id, { prepareMaterials: setup }),
   spec("Fontana d'Ercole", ERC, buildErcole, siteRing(ERC, 14.2, 24), { radius: 30 }),
 ];

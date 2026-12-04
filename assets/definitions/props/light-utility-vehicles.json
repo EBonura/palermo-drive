@@ -1,0 +1,49 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "scooter",
+    "category": "prop",
+    "generator": "primitive",
+    "dependencies": ["prop-tinted"],
+    "material": "prop-tinted",
+    "placement": null,
+    "collider": {"kind":"scooter","c":[[0,0.35,0.4],[0,-0.35,0.4]],"m":0.28,"thr":1.2,"fly":7.5,"he":[0.35,0.55,0.9],"hc":0.55},
+    "geometry": [
+      ["cylX",0,0.2,0.62,0.2,0.1,5,"#1a1a1c",1,1],
+      ["cylX",0,0.2,-0.62,0.2,0.12,5,"#1a1a1c",1,1],
+      ["box",-0.2,0.26,-0.95,0.2,0.78,-0.12,"#ffffff",0.75,1,false],
+      ["box",-0.19,0.24,-0.12,0.19,0.32,0.4,"#ffffff",0.8,1,false],
+      ["frust",0.3,[-0.2,0.34,0.2,0.42],1,[-0.17,0.5,0.17,0.56],"#ffffff",0.85,1,false],
+      ["box",-0.14,0.78,-0.62,0.14,0.86,-0.02,"#1d1d20",0.9,1,false],
+      ["box",-0.34,0.98,0.42,0.34,1.05,0.52,"#26262b",0.9,1,false]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "ape",
+    "category": "prop",
+    "generator": "composition",
+    "dependencies": ["prop-standard","utility-three-wheeler-chassis"],
+    "material": "prop-standard",
+    "placement": null,
+    "collider": {"kind":"park","c":[[0,0.8,0.78],[0,-0.7,0.78]],"m":0.8,"thr":4,"L":3.2,"W":1.4},
+    "components": [
+      {"name":"chassis","asset":"utility-three-wheeler-chassis"},
+      {"name":"deck","geometry":[["box",-0.5,0.85,-1,0.5,1.5,0,"#f0ede4",0.8,1]]}
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "apetaxi",
+    "category": "prop",
+    "generator": "composition",
+    "dependencies": ["prop-standard","utility-three-wheeler-chassis"],
+    "material": "prop-standard",
+    "placement": null,
+    "collider": {"kind":"park","c":[[0,0.8,0.78],[0,-0.7,0.78]],"m":0.8,"thr":4,"L":3.2,"W":1.4},
+    "components": [
+      {"name":"chassis","asset":"utility-three-wheeler-chassis","parameters":{"bodyColor":"#e9dfc4"}},
+      {"name":"canopy-and-seat","geometry":[["box",-0.5750000000000001,0.85,0.27499999999999997,-0.525,1.9,0.325,"#3a3436",1,1,false],["box",0.525,0.85,0.27499999999999997,0.5750000000000001,1.9,0.325,"#3a3436",1,1,false],["box",-0.5750000000000001,0.85,-0.925,-0.525,1.9,-0.875,"#3a3436",1,1,false],["box",0.525,0.85,-0.925,0.5750000000000001,1.9,-0.875,"#3a3436",1,1,false],["frust",1.9,[-0.7,-1.1,0.7,0.4],2.05,[-0.6,-1,0.6,0.3],"#7b2230",0.7,1],["box",-0.5,0.85,-0.2,0.5,1.05,0.15,"#7b2230",1,1,false]]}
+    ]
+  }
+]

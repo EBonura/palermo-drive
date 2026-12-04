@@ -6,10 +6,11 @@
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { CHROME, GPU_ARGS } from '../build/browser.mjs';
+import { startServer } from '../build/serve.mjs';
+import { startRelaySim } from './relaysim.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const puppeteer = createRequire(path.join(HERE, '../build/package.json'))('puppeteer-core');   // installed with tools/build (npm install there)
-const { startServer } = await import(path.join(HERE, '../build/serve.mjs'));
-const { startRelaySim } = await import('./relaysim.mjs');
 export const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const until = async (fn, ms = 8000, step = 150) => { for (let t = 0; t < ms; t += step) { const v = await fn(); if (v) return v; await sleep(step); } return null; };
@@ -18,8 +19,8 @@ export async function start({ root = arg('root'), headless = 'new', extraArgs = 
   const given = arg('relay', ''), relay = given ? null : await startRelaySim({ perAddress: 1000, ...sim });
   const relayUrl = given || relay.url;
   if (!/^wss?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(relayUrl)) throw new Error('the tools only talk to a relay on this machine: ' + relayUrl);
-  const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless, protocolTimeout: 600000,
-    args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--no-first-run', ...extraArgs] });
+  const browser = await puppeteer.launch({ executablePath: CHROME, headless, protocolTimeout: 600000,
+    args: [...GPU_ARGS, '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--no-first-run', ...extraArgs] });
   const more = [];   // newRelay(): another relay for a scenario that must not meet the players of an earlier one (the same spots are used again). With --relay there is only the one
   const newRelay = async (o = {}) => { if (given) return given; const r = await startRelaySim({ perAddress: 1000, ...sim, ...o }); more.push(r); return r.url; };
   return { server, port, browser, relay, relayUrl, newRelay, close: async () => { await browser.close().catch(() => {}); server.close(); if (relay) await relay.close(); for (const r of more) await r.close(); } };

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Palermo Drive Asset Inspector</title>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
+  </script>
+  <style>
+    :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #161a1c; color: #eef0ea; }
+    body { margin: 0 auto; padding: 1.5rem; max-width: 90rem; }
+    h1 { font-size: 1.4rem; margin: 0 0 1.5rem; }
+    label { display: inline-flex; gap: .45rem; align-items: center; margin: 0 1rem .75rem 0; }
+    select, button { font: inherit; padding: .3rem; }
+    main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(17rem, 2fr); gap: 1.25rem; }
+    #preview { background: #272e31; min-height: 28rem; position: relative; }
+    canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+    pre { max-height: 25rem; overflow: auto; overflow-wrap: anywhere; padding: 1rem; background: #212729; }
+    #metadata { line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+    @media (max-width: 48rem) { main { grid-template-columns: minmax(0, 1fr); } #preview { min-height: 21rem; } }
+  </style>
+</head>
+<body>
+  <h1>Palermo Drive Asset Inspector</h1>
+  <label>Asset <select id="asset"></select></label>
+  <label>Variant <select id="variant"></select></label>
+  <label><input id="mesh-visible" type="checkbox" checked> Mesh</label>
+  <label><input id="colliders" type="checkbox" checked> Colliders</label>
+  <label><input id="bounds" type="checkbox"> Bounds</label>
+  <label><input id="wireframe" type="checkbox"> Wireframe</label>
+  <label><input id="normals" type="checkbox"> Normals</label>
+  <button id="export" type="button">Export resolved JSON</button>
+  <main>
+    <div id="preview" aria-label="Interactive 3D asset preview"></div>
+    <section aria-label="Asset data">
+      <div id="metadata" role="status">Loading asset catalog</div>
+      <pre id="wcf-validation" aria-label="Geometry validation report" hidden></pre>
+      <form id="architecture-parameters" hidden>
+        <div id="parameter-fields" hidden>
+          <label for="parameter-values">Parameter defaults (JSON)</label>
+          <textarea id="parameter-values" rows="3" style="box-sizing:border-box;width:100%"></textarea>
+        </div>
+        <label for="profile">Architectural profile (JSON)</label>
+        <textarea id="profile" rows="8" style="box-sizing:border-box;width:100%"></textarea>
+        <button type="submit">Preview changes</button>
+        <button type="reset">Restore profile</button>
+        <output id="profile-error" role="status"></output>
+      </form>
+      <section id="composition" hidden aria-label="Model composition">
+        <h2>Components</h2>
+        <label>Isolate <select id="component"></select></label>
+        <pre id="component-details"></pre>
+      </section>
+      <pre id="definition"></pre>
+    </section>
+  </main>
+  <script type="module" src="./asset-inspector.js"></script>
+</body>
+</html>

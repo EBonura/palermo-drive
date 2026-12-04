@@ -1,83 +1,18 @@
 // The multiplayer section on the street: one dark capsule bottom left (the HUD zone "social", src/hud.js) that says how many players are connected and how many of them are
-// close enough to hear you, with the talk button that opens the wheel (src/p2p/wheel.js). Above it, the last few things said, each line as: name said "phrase", fading after a few seconds.
+// close enough to hear you, with the talk button that opens the wheel. Above it, recent messages fade after a few seconds.
 // It exists only while the player is online (the owner of the page calls set({ show })), so solo mode has no trace of it in the page's picture.
 // Names come from other players: every word here is set with textContent, never as HTML.
 //   const panel = createPanel({ zone, onTalk });
 //   panel.set({ show, title, sub, label, idle, open, tone, msg });   (strings are made by the page, in the language shown; tone: '' connected, or 'wait' | 'full' | 'done' | 'off' for the colour of the capsule when there is nobody to talk to, and msg the sentence that says why)
 //   panel.line(name, verb, text, mine);   panel.clear();   panel.talk is the button
+import { createElement as el, setText } from '../ui/components.js';
+
 const LINE_MS = 7000, FADE_MS = 900, MAX_LINES = 3;
-const CSS = `
-.mpx { display: none; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 100%; }
-.mpx.on { display: flex; }
-.mpx-feed { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: min(240px, 44vw); pointer-events: none; }
-.mpx-line { box-sizing: border-box; max-width: 100%; padding: 4px 10px 4px 8px; border-radius: 12px; border-left: 3px solid #e8559a; background: rgba(13,7,10,.8); box-shadow: 0 2px 10px rgba(0,0,0,.3);
-  color: #fff; font: 600 13px/1.25 var(--pd-sans, system-ui, sans-serif); overflow-wrap: anywhere; transition: opacity ${FADE_MS}ms ease; }
-.mpx-line.mine { border-left-color: rgba(255,255,255,.55); }
-.mpx-line.old { opacity: 0; }
-.mpx-n { display: inline-block; max-width: 8.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; color: #ff6fae; font-weight: 700; unicode-bidi: isolate; }   /* a long name gives way, the words stay */
-.mpx-line.mine .mpx-n { color: #fff; }
-.mpx-v { opacity: .72; font-weight: 500; }
-.mpx-box { box-sizing: border-box; border-radius: 20px; background: rgba(13,7,10,.8); box-shadow: 0 2px 10px rgba(0,0,0,.3); color: #fff; overflow: hidden; transition: border-radius .15s ease; }   /* the capsule and, when it opens, the list under it: one card that grows in place */
-.mpx.list .mpx-box { width: min(300px, 46vw); border-radius: 18px; background: rgba(13,7,10,.92); box-shadow: 0 8px 24px rgba(0,0,0,.45), inset 0 0 0 1px rgba(245,169,201,.22); }
-.mpx-cap { display: flex; align-items: center; gap: 8px; height: 40px; box-sizing: border-box; padding: 0 3px 0 12px; color: #fff; pointer-events: none; }
-.mpx.list .mpx-txt { flex: 1; }
-.mpx-ring { flex: none; width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; border: 2.5px solid #00e1ff; }
-.mpx-txt { display: flex; flex-direction: column; justify-content: center; min-width: 0; font: 700 14px/1.1 var(--pd-cond, system-ui, sans-serif); letter-spacing: .03em; white-space: nowrap; }
-.mpx-txt small { margin-top: 1px; font: 600 10.5px/1.1 var(--pd-cond, system-ui, sans-serif); letter-spacing: .06em; opacity: .72; }
-.mpx-msg { display: none; box-sizing: border-box; max-width: min(300px, 60vw); padding: 6px 10px 6px 8px; border-radius: 12px; border-left: 3px solid var(--mpx-tone, #8a949a); background: rgba(13,7,10,.88); box-shadow: 0 2px 10px rgba(0,0,0,.3);
-  color: #fff; font: 600 12.5px/1.3 var(--pd-sans, system-ui, sans-serif); pointer-events: none; }
-.mpx-msg.on { display: block; }
-.mpx.t-wait { --mpx-tone: #8a949a; } .mpx.t-full { --mpx-tone: #ffb020; } .mpx.t-done { --mpx-tone: #ff5a5a; } .mpx.t-off { --mpx-tone: #b5a0ff; }   /* waiting: grey, relay full: amber, finished for today: red, cannot reach it: violet */
-.mpx.t-wait .mpx-ring { border-color: rgba(138,148,154,.8); border-style: dotted; }
-.mpx.t-full .mpx-ring, .mpx.t-done .mpx-ring, .mpx.t-off .mpx-ring { background: var(--mpx-tone); border-color: var(--mpx-tone); }
-.mpx.t-wait .mpx-talk, .mpx.t-full .mpx-talk, .mpx.t-done .mpx-talk, .mpx.t-off .mpx-talk { display: none; }   /* nobody to talk to */
-.mpx.t-wait .mpx-cap, .mpx.t-full .mpx-cap, .mpx.t-done .mpx-cap, .mpx.t-off .mpx-cap { padding-right: 12px; }
-@media (max-height: 460px) { .mpx-msg { max-width: min(300px, 46vw); padding: 4px 8px 4px 7px; font-size: 12px; line-height: 1.25; } }
-.mpx-talk { width: auto; gap: 6px; margin-left: 2px; padding: 0 12px 0 9px; border-radius: 17px; pointer-events: auto; touch-action: manipulation; }   /* an icon and a word */
-.mpx-tw { font: 700 12px/1 var(--pd-cond, system-ui, sans-serif); letter-spacing: .08em; text-transform: uppercase; }
-.mpx-talk::before { inset: -8px !important; }   /* a bigger target for a thumb */
-.mpx-talk.idle { opacity: .55; }
-.mpx .mpx-talk { background: transparent; color: #f5c4da; box-shadow: inset 0 0 0 1.5px rgba(245,169,201,.3); transition: background .15s ease, color .15s ease; }   /* a quiet outlined pill: the capsule stays the loud part */
-.mpx .mpx-talk:active { background: rgba(245,169,201,.26); }
-@media (hover: hover) { .mpx .mpx-talk:hover { background: rgba(245,169,201,.14); color: #fff; } }
-.mpx .mpx-talk[aria-expanded=true] { background: #e8559a; color: #0d0709; box-shadow: none; }
-.mpx-talk::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; background: rgba(245,169,201,.14); box-shadow: inset 0 0 0 1.5px rgba(245,169,201,.8); }
-.mpx-talk.call::after { animation: mpx-breathe 3.6s ease-in-out infinite; }   /* somebody is within shouting range and the wheel is shut: a slow soft glow (class set when that changes, never per frame) */
-@keyframes mpx-breathe { 0%, 55%, 100% { opacity: 0; } 25% { opacity: 1; } }
-html.touch .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px; }   /* a thumb: at least 40 px high, filling the 40 px capsule so nothing under it moves */
-@media (pointer: coarse) { .mpx-talk { height: 40px; border-radius: 20px; padding: 0 14px 0 11px; } }
-@media (max-width: 720px) { .mpx.wheel .mpx-feed { opacity: 0; } }   /* the ring of the wheel reaches this far left on a small screen */
-@media (max-height: 460px) { .mpx-feed > :nth-last-child(n+3) { display: none; } .mpx, .mpx-feed { gap: 3px; } .mpx-line { padding-top: 3px; padding-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }   /* a short screen has room for two single lines, under the mission card and its messages */
-@media (prefers-reduced-motion: reduce) { .mpx-line { transition: none; } .mpx-talk.call::after { animation: none; } }
-.mpx-cap { pointer-events: auto; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }   /* manipulation: no wait for a double tap */
-.mpx-list, .mpx-go { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.mpx-chev { flex: none; width: 14px; height: 14px; margin-left: -2px; opacity: .6; transition: transform .15s ease; }
-.mpx.list .mpx-chev { transform: rotate(180deg); }
-.mpx-list { display: none; box-sizing: border-box; max-height: min(290px, calc(100vh - 190px)); overflow: auto; padding: 2px 6px 6px; border-top: 1px solid rgba(255,255,255,.09); pointer-events: auto; overscroll-behavior: contain; }
-.mpx.list .mpx-list { display: block; }
-.mpx-le { padding: 8px; font: 500 12px/1.3 var(--pd-sans, system-ui, sans-serif); opacity: .75; }
-.mpx-r { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 8px; }
-.mpx-r + .mpx-r { border-top: 1px solid rgba(255,255,255,.07); }
-.mpx-rt { flex: 1; min-width: 0; }
-.mpx-rn { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-.mpx-rn b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 14px/1.15 var(--pd-cond, system-ui, sans-serif); letter-spacing: .03em; color: #ff6fae; unicode-bidi: isolate; }
-.mpx-rn small { flex: none; font: 500 10.5px/1.2 var(--pd-sans, system-ui, sans-serif); opacity: .6; }
-.mpx-rl { margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 11px/1.25 var(--pd-sans, system-ui, sans-serif); opacity: .85; }
-.mpx-rl .near { color: #00e1ff; font-weight: 700; }
-.mpx-go { flex: none; display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px 0 8px; border: 0; border-radius: 13px; background: linear-gradient(90deg, #e8559a, #f5a9c9); color: #1a0b12; font: 700 11px/26px var(--pd-cond, system-ui, sans-serif); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
-.mpx-go svg { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.mpx-go.near { background: #00c8f0; color: #04161c; }   /* Segui: the blue of the way on the map */
-.mpx-go.fol { background: none; box-shadow: inset 0 0 0 1.5px #00c8f0; color: #00e1ff; }   /* Smetti */
-.mpx-go:disabled { background: rgba(255,255,255,.1); color: rgba(255,255,255,.5); cursor: default; }
-@media (max-height: 460px) { .mpx-list { max-height: calc(100vh - 170px); } .mpx-r { padding-top: 4px; padding-bottom: 4px; } }
-`;
 const GO = { follow: '<path d="M12 3l7 17-7-4-7 4z"/>', join: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.300"/>', stop: '<path d="M6 6l12 12M18 6L6 18"/>', wait: '<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>' };
 const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L15 5v14L3 13.5z"/><path d="M6 14.5l1.2 5h3L9.500 16"/><path d="M18 9l3-1.500M18.500 12H22M18 15l3 1.500"/></svg>';   // a megaphone with lines coming out: the button is for shouting
 
 export function createPanel({ zone, onTalk, onList, onGo }) {
-  const css = document.createElement('style'); css.textContent = CSS; document.head.appendChild(css);
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const root = el('div', 'mpx pd-p2p'); root.setAttribute('role', 'group');   // pd-p2p: hidden in the Garage by the page rule in src/p2p/p2p.js
+  const root = el('div', 'mpx pd-p2p'); root.setAttribute('role', 'group');
   const feed = el('div', 'mpx-feed'); feed.setAttribute('role', 'log'); feed.setAttribute('aria-live', 'polite');
   const cap = el('div', 'mpx-cap'), ring = el('span', 'mpx-ring'), txt = el('div', 'mpx-txt'), t1 = el('span'), t2 = el('small');
   txt.append(t1, t2);
@@ -100,13 +35,14 @@ export function createPanel({ zone, onTalk, onList, onGo }) {
   list.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });   // the touch UI cancels every touchmove on the document (src/mobile.js): stopped here, the list scrolls under a finger
   press(list, e => { const b = e.target.closest('.mpx-go'); if (b && !b.disabled) onGo?.(+b.dataset.h); }, e => !!e.target.closest('.mpx-go'));
   const timers = new Set();
-  let last = '';
+  let last = '', shown = false, listShown = false, tone = '';
   function set(s) {
-    root.classList.toggle('on', !!s.show);
+    if (!!s.show !== shown) { shown = !!s.show; root.classList.toggle('on', shown); }
     const sig = [s.title, s.sub, s.label, s.word, s.idle, s.open, s.tone, s.msg].join('|');
     if (sig !== last) {
-      last = sig; msg.textContent = s.msg || ''; msg.classList.toggle('on', !!s.msg);
-      root.className = root.className.replace(/ t-\w+/g, '') + (s.tone ? ' t-' + s.tone : ''); t1.textContent = s.title; t2.textContent = s.sub; tw.textContent = s.word || s.label || ''; talk.title = s.label; talk.setAttribute('aria-label', s.label); root.setAttribute('aria-label', s.title + ', ' + s.sub);
+      last = sig; setText(msg, s.msg || ''); msg.classList.toggle('on', !!s.msg);
+      if (tone !== (s.tone || '')) { if (tone) root.classList.remove('t-' + tone); tone = s.tone || ''; if (tone) root.classList.add('t-' + tone); }
+      setText(t1, s.title); setText(t2, s.sub); setText(tw, s.word || s.label || ''); talk.title = s.label; talk.setAttribute('aria-label', s.label); root.setAttribute('aria-label', s.title + ', ' + s.sub);
       talk.classList.toggle('idle', !!s.idle); talk.classList.toggle('call', !s.idle && !s.open); talk.setAttribute('aria-expanded', String(!!s.open)); root.classList.toggle('wheel', !!s.open);
     }
   }
@@ -123,21 +59,20 @@ export function createPanel({ zone, onTalk, onList, onGo }) {
     r = { row, name, veh, place, dist, b, bi, bt, ik: '' }; rowsBy.set(h, r); return r;
   }
   function setList(L) {
-    root.classList.toggle('list', !!L.open);
+    if (!!L.open !== listShown) { listShown = !!L.open; root.classList.toggle('list', listShown); }
     if (!L.open) { listSig = ''; return; }
     const sig = JSON.stringify(L); if (sig === listSig) return; listSig = sig;
     emptyEl.textContent = L.empty; emptyEl.hidden = L.rows.length > 0;
     const keep = new Set();
     L.rows.forEach((d, i) => {
       const r = rowFor(d.h); keep.add(d.h);
-      if (r.name.textContent !== d.name) r.name.textContent = d.name;
-      if (r.veh.textContent !== d.veh) r.veh.textContent = d.veh;
-      if (r.place.textContent !== d.place) r.place.textContent = d.place;
-      if (r.dist.textContent !== d.dist) r.dist.textContent = d.dist;
-      r.dist.className = d.near ? 'near' : '';
-      if (r.bt.textContent !== d.goLabel) r.bt.textContent = d.goLabel;
+      setText(r.name, d.name); setText(r.veh, d.veh); setText(r.place, d.place); setText(r.dist, d.dist);
+      const distClass = d.near ? 'near' : ''; if (r.dist.className !== distClass) r.dist.className = distClass;
+      setText(r.bt, d.goLabel);
       if (r.ik !== d.kind) { r.ik = d.kind; r.bi.innerHTML = GO[d.kind] || ''; }
-      r.b.className = 'mpx-go' + (d.fol ? ' fol' : d.near ? ' near' : ''); r.b.disabled = !d.go;
+      const buttonClass = 'mpx-go' + (d.fol ? ' fol' : d.near ? ' near' : '');
+      if (r.b.className !== buttonClass) r.b.className = buttonClass;
+      if (r.b.disabled !== !d.go) r.b.disabled = !d.go;
       if (list.children[i + 1] !== r.row) list.insertBefore(r.row, list.children[i + 1] || null);   // in order, moved only when the order changed
     });
     for (const [h, r] of rowsBy) if (!keep.has(h)) { r.row.remove(); rowsBy.delete(h); }

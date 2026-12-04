@@ -18,7 +18,7 @@
 // They carry `bk: 'w'` (src/fences.js breakSpeed) so they break at the speed a wall of their new height did, not as the stone and block kinds, which stay solid.
 import { sliceOver } from './slice.js';
 import { histW } from './streets.js';
-import { inPoly, groundY } from './core.js';
+import { inPoly, groundY, resamplePolyline } from './core.js';
 import { isFastRoad, fastParts } from './road-class.js';
 
 const NEAR = 8, STEP = 3, FAST = 6, RAIL_NEAR = 6, EDGE = 3.5, DROP = 0.3;
@@ -27,13 +27,20 @@ const DRIVE = new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link', 'prim
 const GREEN = new Set(['green', 'forest', 'orchard', 'olive', 'farm', 'cemetery', 'pitch']);
 const hash = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 const hh = Math.hypot;
-function resample(p, step) { // flat polyline -> points about `step` apart, keeping the corners
-  const out = [[p[0], p[1]]];
-  for (let k = 2; k < p.length; k += 2) {
-    const ax = p[k - 2], az = p[k - 1], bx = p[k], bz = p[k + 1], n = Math.max(1, Math.round(hh(bx - ax, bz - az) / step));
-    for (let i = 1; i <= n; i++) out.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]);
+// A stretch follows one property, with the final short remainder absorbed into it.
+function finishStretches(out, run, record, finish) {
+  let a = 0;
+  while (a < run.length - 1) {
+    let len = 0, b = a;
+    const want = 22 + 38 * hash(run[a][0] * 0.37, run[a][1] * 0.61);
+    while (b + 1 < run.length && len < want) {
+      len += hh(run[b + 1][0] - run[b][0], run[b + 1][1] - run[b][1]);
+      b++;
+    }
+    if (run.length - 1 - b < 3) b = run.length - 1;
+    out.push(...finish(run.slice(a, b + 1), len, record));
+    a = b;
   }
-  return out;
 }
 const C = 32;   // metres per cell of the grids below
 const cell = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C);
@@ -111,7 +118,7 @@ export function* roadsideWalls(list, roads, buildings, tram, areas, rails) {
     if (r.k === 'w' && !r.fence && r.p.length >= 4) { const o = mapped(r); if (o) { out.push(...o); changed = true; } else out.push(r); continue; }
     if (r.k !== 'f' || r.p.length < 4) { out.push(r); continue; }
     if (xg.size && r.s !== 2 && gap(r.p[0], r.p[1], xg) < 12 && gap(r.p[r.p.length - 2], r.p[r.p.length - 1], xg) < 12) { out.push({ ...r, s: 2 }); changed = true; continue; }
-    const pts = resample(r.p, STEP), road = pts.map(q => gap(q[0], q[1]) < NEAR && !tramNear(q[0], q[1]) && !underDeck(q[0], q[1]));
+    const pts = resamplePolyline(r.p, STEP), road = pts.map(q => gap(q[0], q[1]) < NEAR && !tramNear(q[0], q[1]) && !underDeck(q[0], q[1]));
     if (!road.some(Boolean)) { out.push(r); continue; }
     changed = true;
     const cls = []; for (let k = 0; k + 1 < pts.length; k++) cls.push(road[k] || road[k + 1]);   // a piece of fence is a street fence if either end is within reach
@@ -119,15 +126,7 @@ export function* roadsideWalls(list, roads, buildings, tram, areas, rails) {
       let j = i; while (j + 1 < cls.length && cls[j + 1] === cls[i]) j++;
       const run = pts.slice(i, j + 2), beside = cls[i]; i = j + 1;
       if (!beside || run.length < 4) { out.push({ k: 'f', s: r.s, h: r.h, p: flat(run) }); continue; }
-      // stretches of one property: 22 to 60 m, each its own kind of wall
-      let a = 0;
-      while (a < run.length - 1) {
-        let len = 0, b = a; const want = 22 + 38 * hash(run[a][0] * 0.37, run[a][1] * 0.61);
-        while (b + 1 < run.length && len < want) { len += hh(run[b + 1][0] - run[b][0], run[b + 1][1] - run[b][1]); b++; }
-        if (run.length - 1 - b < 3) b = run.length - 1;   // no stump of a stretch at the end
-        out.push(...stretch(run.slice(a, b + 1), len, r));
-        a = b;
-      }
+      finishStretches(out, run, r, stretch);
     }
   }
   return changed ? out : list;
@@ -135,7 +134,7 @@ export function* roadsideWalls(list, roads, buildings, tram, areas, rails) {
   // a mapped wall (kind w) beside a road: runs of it beside a fast road (a rail, or nothing where a rail stands), runs beside a street (finished by what stands round it, stretch by stretch), and the rest as mapped.
   // Returns the new pieces, or null when none of it is within reach of a road.
   function mapped(r) {
-    const pts = resample(r.p, STEP), n = pts.length - 1, cls = [];   // 0 as mapped, 1 beside a fast road, 2 beside a street
+    const pts = resamplePolyline(r.p, STEP), n = pts.length - 1, cls = [];   // 0 as mapped, 1 beside a fast road, 2 beside a street
     for (let k = 0; k < n; k++) {
       const a = pts[k], b = pts[k + 1], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       if (underDeck(mx, mz)) cls.push(0);
@@ -150,14 +149,7 @@ export function* roadsideWalls(list, roads, buildings, tram, areas, rails) {
       const run = pts.slice(i, j + 2), c = cls[i]; i = j + 1;
       if (c === 0 || run.length < 2) { res.push({ ...r, p: flat(run) }); continue; }
       if (c === 1) { res.push(...railRun(run)); continue; }
-      let a = 0;   // a street: stretches of one property, 22 to 60 m
-      while (a < run.length - 1) {
-        let len = 0, b = a; const want = 22 + 38 * hash(run[a][0] * 0.37, run[a][1] * 0.61);
-        while (b + 1 < run.length && len < want) { len += hh(run[b + 1][0] - run[b][0], run[b + 1][1] - run[b][1]); b++; }
-        if (run.length - 1 - b < 3) b = run.length - 1;
-        res.push(...wallStretch(run.slice(a, b + 1), len, r));
-        a = b;
-      }
+      finishStretches(res, run, r, wallStretch);
     }
     return res;
   }
@@ -202,12 +194,17 @@ export function* roadsideWalls(list, roads, buildings, tram, areas, rails) {
     }
     return fall / n > DROP;
   }
+  function hasGreenEdge(pts, x, z) {
+    if (!veg.length) return false;
+    const a = pts[0], e = pts[pts.length - 1], dx = e[0] - a[0], dz = e[1] - a[1];
+    const l = hh(dx, dz) || 1, nx = -dz / l * 5, nz = dx / l * 5;
+    return veg.some(a => inPoly(a, x + nx, z + nz) || inPoly(a, x - nx, z - nz));
+  }
   function wallStretch(pts, len, r) {
     const m = pts[pts.length >> 1], x = m[0], z = m[1], u = hash(pts[0][0], pts[0][1]), v = hash(pts[0][1] * 1.3, pts[0][0] * 0.7), w = hash(x * 0.19, z * 0.83), p = flat(pts);
     const open = isOpen(pts);
     const gy = groundY(x, z), old = histW(x, z) > 0.5;
-    let green = false;
-    if (veg.length) { const e = pts[pts.length - 1], dx = e[0] - pts[0][0], dz = e[1] - pts[0][1], l = hh(dx, dz) || 1, nx = -dz / l * 5, nz = dx / l * 5; green = veg.some(a => inPoly(a, x + nx, z + nz) || inPoly(a, x - nx, z - nz)); }
+    const green = hasGreenEdge(pts, x, z);
     const o = { p, ...(r.k === 'f' ? { fence: 1 } : { bk: 'w' }) }, H = (a, b) => Math.round((a + (b - a) * w) * 10) / 10;
     const piece = (k, h, extra) => ({ ...o, k, h, ...extra });
     if (!old && seaside(pts)) {   // a parapet over the water
@@ -250,8 +247,7 @@ export function* roadsideWalls(list, roads, buildings, tram, areas, rails) {
   function stretch(pts, len, r) {
     const m = pts[pts.length >> 1], x = m[0], z = m[1], u = hash(pts[0][0], pts[0][1]), v = hash(pts[0][1] * 1.3, pts[0][0] * 0.7), w = hash(x * 0.19, z * 0.83);
     const old = histW(x, z) > 0.5, open = isOpen(pts);
-    let green = false;   // a park, a field, a pitch or scrub on either side: railings and chain-link are what stands there
-    if (veg.length) { const e = pts[pts.length - 1], dx = e[0] - pts[0][0], dz = e[1] - pts[0][1], l = hh(dx, dz) || 1, nx = -dz / l * 5, nz = dx / l * 5; green = veg.some(a => inPoly(a, x + nx, z + nz) || inPoly(a, x - nx, z - nz)); }
+    const green = hasGreenEdge(pts, x, z);
     const p = flat(pts), keep = { k: 'f', s: r.s, h: r.h, p };
     let kind;
     if (old) kind = u < 0.6 ? 'keep' : u < 0.82 ? 'plaster' : u < 0.94 ? 'low' : 'stone';   // the old town's mapped fences are mostly real railings (gardens, Via della Liberta)

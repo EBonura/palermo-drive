@@ -1,0 +1,777 @@
+{
+  "method": {
+    "scope": "Isolated Teatro Massimo in a single final-production WebGL context. The original seven material batches were exported from the running baseline. Both versions use the same seven live materials, lighting, fog, output canvas and 960 × 600 projection.",
+    "cameras": "Near uses the front camera and far uses the distant camera in teatro-cameras.json. Shadow-map updates are disabled. The synchronous timed loop leaves gameplay updates and neighboring scenery outside the measurement.",
+    "sampling": "Eight warm renders per view. For each of 16 pairs per view the renderer alternates which version draws first. One sample is eight complete isolated renders. Quantiles are p25, p50, p75 and p95 of the 16 per-render batch averages. GPU time is from EXT_disjoint_timer_query_webgl2. Synchronized CPU wall includes rendering submission and gl.finish.",
+    "renderedVersion": "Current production geometry matched the visual-review SHA-256."
+  },
+  "baselineHash": "082396edfd4b7c5569251ee0575daeeac358c745c59f7ba88d1e5f03ae37e3f4",
+  "modernHash": "61ca6515da91f1baa9ee287715bc2d1a2313cf52a5e1aeb881acf8dee7b0ea57",
+  "summaries": {
+    "front": {
+      "before": {
+        "drawCalls": 7,
+        "triangles": 13734,
+        "synchronizedWallMs": [
+          0.05,
+          0.0625,
+          0.075,
+          0.1625
+        ],
+        "driverSubmitMs": [
+          0.05,
+          0.05,
+          0.075,
+          0.15
+        ],
+        "gpuTimerMs": [
+          0.4981,
+          0.5061,
+          0.5311,
+          0.8184
+        ]
+      },
+      "after": {
+        "drawCalls": 7,
+        "triangles": 24822,
+        "synchronizedWallMs": [
+          0.05,
+          0.05,
+          0.1,
+          0.275
+        ],
+        "driverSubmitMs": [
+          0.05,
+          0.05,
+          0.1,
+          0.275
+        ],
+        "gpuTimerMs": [
+          0.5199,
+          0.5518,
+          0.6597,
+          0.8323
+        ]
+      },
+      "pairedAfterMinusBeforeMs": {
+        "synchronizedWall": [
+          -0.025,
+          0,
+          0.0375,
+          0.1625
+        ],
+        "gpuTimer": [
+          -0.0059,
+          0.0392,
+          0.0526,
+          0.3012
+        ]
+      }
+    },
+    "distant": {
+      "before": {
+        "drawCalls": 7,
+        "triangles": 13734,
+        "synchronizedWallMs": [
+          0.0375,
+          0.05,
+          0.075,
+          0.1
+        ],
+        "driverSubmitMs": [
+          0.0375,
+          0.05,
+          0.075,
+          0.1
+        ],
+        "gpuTimerMs": [
+          0.1349,
+          0.144,
+          0.1564,
+          0.1709
+        ]
+      },
+      "after": {
+        "drawCalls": 7,
+        "triangles": 24822,
+        "synchronizedWallMs": [
+          0.05,
+          0.05,
+          0.075,
+          0.1625
+        ],
+        "driverSubmitMs": [
+          0.05,
+          0.05,
+          0.075,
+          0.1625
+        ],
+        "gpuTimerMs": [
+          0.1405,
+          0.1625,
+          0.1825,
+          0.2464
+        ]
+      },
+      "pairedAfterMinusBeforeMs": {
+        "synchronizedWall": [
+          -0.0125,
+          0.0125,
+          0.0125,
+          0.075
+        ],
+        "gpuTimer": [
+          0.0071,
+          0.0156,
+          0.0322,
+          0.0821
+        ]
+      }
+    }
+  },
+  "logs": [
+    {
+      "view": "front",
+      "pair": 0,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.09999999403953552,
+      "syncWallMs": 0.11249998211860657,
+      "gpuMs": 0.818378875
+    },
+    {
+      "view": "front",
+      "pair": 0,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.04999998211860657,
+      "syncWallMs": 0.04999998211860657,
+      "gpuMs": 0.765449125
+    },
+    {
+      "view": "front",
+      "pair": 1,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.2750000059604645,
+      "syncWallMs": 0.2750000059604645,
+      "gpuMs": 0.777799375
+    },
+    {
+      "view": "front",
+      "pair": 1,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.09999999403953552,
+      "syncWallMs": 0.11249998211860657,
+      "gpuMs": 0.709361875
+    },
+    {
+      "view": "front",
+      "pair": 2,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.0625,
+      "syncWallMs": 0.0625,
+      "gpuMs": 0.740117125
+    },
+    {
+      "view": "front",
+      "pair": 2,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.0625,
+      "syncWallMs": 0.0625,
+      "gpuMs": 0.780677
+    },
+    {
+      "view": "front",
+      "pair": 3,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.0625,
+      "syncWallMs": 0.0625,
+      "gpuMs": 0.832324125
+    },
+    {
+      "view": "front",
+      "pair": 3,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.07500001788139343,
+      "syncWallMs": 0.07500001788139343,
+      "gpuMs": 0.53110025
+    },
+    {
+      "view": "front",
+      "pair": 4,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.04999998211860657,
+      "syncWallMs": 0.04999998211860657,
+      "gpuMs": 0.512890625
+    },
+    {
+      "view": "front",
+      "pair": 4,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.09999999403953552,
+      "syncWallMs": 0.09999999403953552,
+      "gpuMs": 0.561360625
+    },
+    {
+      "view": "front",
+      "pair": 5,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.050000011920928955,
+      "syncWallMs": 0.050000011920928955,
+      "gpuMs": 0.551803375
+    },
+    {
+      "view": "front",
+      "pair": 5,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.04999998211860657,
+      "syncWallMs": 0.04999998211860657,
+      "gpuMs": 0.499192625
+    },
+    {
+      "view": "front",
+      "pair": 6,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.0625,
+      "syncWallMs": 0.0625,
+      "gpuMs": 0.574791625
+    },
+    {
+      "view": "front",
+      "pair": 6,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.125,
+      "syncWallMs": 0.125,
+      "gpuMs": 0.553085875
+    },
+    {
+      "view": "front",
+      "pair": 7,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.04999998211860657,
+      "syncWallMs": 0.04999998211860657,
+      "gpuMs": 0.4850065
+    },
+    {
+      "view": "front",
+      "pair": 7,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.050000011920928955,
+      "syncWallMs": 0.050000011920928955,
+      "gpuMs": 0.498072875
+    },
+    {
+      "view": "front",
+      "pair": 8,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.03749999403953552,
+      "syncWallMs": 0.03749999403953552,
+      "gpuMs": 0.508203125
+    },
+    {
+      "view": "front",
+      "pair": 8,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.050000011920928955,
+      "syncWallMs": 0.050000011920928955,
+      "gpuMs": 0.548678375
+    },
+    {
+      "view": "front",
+      "pair": 9,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.04999998211860657,
+      "syncWallMs": 0.04999998211860657,
+      "gpuMs": 0.65052075
+    },
+    {
+      "view": "front",
+      "pair": 9,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.050000011920928955,
+      "syncWallMs": 0.0625,
+      "gpuMs": 0.477623625
+    },
+    {
+      "view": "front",
+      "pair": 10,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.0625,
+      "syncWallMs": 0.0625,
+      "gpuMs": 0.51332675
+    },
+    {
+      "view": "front",
+      "pair": 10,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.050000011920928955,
+      "syncWallMs": 0.050000011920928955,
+      "gpuMs": 0.507454375
+    },
+    {
+      "view": "front",
+      "pair": 11,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.03750002384185791,
+      "syncWallMs": 0.03750002384185791,
+      "gpuMs": 0.538430875
+    },
+    {
+      "view": "front",
+      "pair": 11,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.04999998211860657,
+      "syncWallMs": 0.0625,
+      "gpuMs": 0.500299375
+    },
+    {
+      "view": "front",
+      "pair": 12,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.03749999403953552,
+      "syncWallMs": 0.03749999403953552,
+      "gpuMs": 0.50610675
+    },
+    {
+      "view": "front",
+      "pair": 12,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.11249998211860657,
+      "syncWallMs": 0.125,
+      "gpuMs": 0.51985025
+    },
+    {
+      "view": "front",
+      "pair": 13,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.125,
+      "syncWallMs": 0.13749998807907104,
+      "gpuMs": 0.659667875
+    },
+    {
+      "view": "front",
+      "pair": 13,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.15000000596046448,
+      "syncWallMs": 0.16249999403953552,
+      "gpuMs": 0.503066375
+    },
+    {
+      "view": "front",
+      "pair": 14,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.11250001192092896,
+      "syncWallMs": 0.11250001192092896,
+      "gpuMs": 0.4897135
+    },
+    {
+      "view": "front",
+      "pair": 14,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.050000011920928955,
+      "syncWallMs": 0.050000011920928955,
+      "gpuMs": 0.528893125
+    },
+    {
+      "view": "front",
+      "pair": 15,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.08749997615814209,
+      "syncWallMs": 0.08749997615814209,
+      "gpuMs": 0.495
+    },
+    {
+      "view": "front",
+      "pair": 15,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.050000011920928955,
+      "syncWallMs": 0.050000011920928955,
+      "gpuMs": 0.478203125
+    },
+    {
+      "view": "distant",
+      "pair": 0,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.03749999403953552,
+      "syncWallMs": 0.03749999403953552,
+      "gpuMs": 0.1515625
+    },
+    {
+      "view": "distant",
+      "pair": 0,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.050000011920928955,
+      "syncWallMs": 0.050000011920928955,
+      "gpuMs": 0.172285125
+    },
+    {
+      "view": "distant",
+      "pair": 1,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.03749999403953552,
+      "syncWallMs": 0.03749999403953552,
+      "gpuMs": 0.1825
+    },
+    {
+      "view": "distant",
+      "pair": 1,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.050000011920928955,
+      "syncWallMs": 0.050000011920928955,
+      "gpuMs": 0.170878875
+    },
+    {
+      "view": "distant",
+      "pair": 2,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.03749999403953552,
+      "syncWallMs": 0.03749999403953552,
+      "gpuMs": 0.159472625
+    },
+    {
+      "view": "distant",
+      "pair": 2,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.07499998807907104,
+      "syncWallMs": 0.07499998807907104,
+      "gpuMs": 0.175084625
+    },
+    {
+      "view": "distant",
+      "pair": 3,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.03749999403953552,
+      "syncWallMs": 0.03749999403953552,
+      "gpuMs": 0.216217375
+    },
+    {
+      "view": "distant",
+      "pair": 3,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.0625,
+      "syncWallMs": 0.0625,
+      "gpuMs": 0.156399625
+    },
+    {
+      "view": "distant",
+      "pair": 4,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.050000011920928955,
+      "syncWallMs": 0.050000011920928955,
+      "gpuMs": 0.142278625
+    },
+    {
+      "view": "distant",
+      "pair": 4,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.050000011920928955,
+      "syncWallMs": 0.050000011920928955,
+      "gpuMs": 0.150299375
+    },
+    {
+      "view": "distant",
+      "pair": 5,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.04999998211860657,
+      "syncWallMs": 0.04999998211860657,
+      "gpuMs": 0.13694
+    },
+    {
+      "view": "distant",
+      "pair": 5,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.03749999403953552,
+      "syncWallMs": 0.03749999403953552,
+      "gpuMs": 0.149772125
+    },
+    {
+      "view": "distant",
+      "pair": 6,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.050000011920928955,
+      "syncWallMs": 0.050000011920928955,
+      "gpuMs": 0.143554625
+    },
+    {
+      "view": "distant",
+      "pair": 6,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.03749999403953552,
+      "syncWallMs": 0.03749999403953552,
+      "gpuMs": 0.195983
+    },
+    {
+      "view": "distant",
+      "pair": 7,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.050000011920928955,
+      "syncWallMs": 0.050000011920928955,
+      "gpuMs": 0.171191375
+    },
+    {
+      "view": "distant",
+      "pair": 7,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.03749999403953552,
+      "syncWallMs": 0.03749999403953552,
+      "gpuMs": 0.140677
+    },
+    {
+      "view": "distant",
+      "pair": 8,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.025000005960464478,
+      "syncWallMs": 0.03750002384185791,
+      "gpuMs": 0.146490875
+    },
+    {
+      "view": "distant",
+      "pair": 8,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.04999998211860657,
+      "syncWallMs": 0.04999998211860657,
+      "gpuMs": 0.145716125
+    },
+    {
+      "view": "distant",
+      "pair": 9,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.08749997615814209,
+      "syncWallMs": 0.08749997615814209,
+      "gpuMs": 0.137942625
+    },
+    {
+      "view": "distant",
+      "pair": 9,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.07500001788139343,
+      "syncWallMs": 0.07500001788139343,
+      "gpuMs": 0.144016875
+    },
+    {
+      "view": "distant",
+      "pair": 10,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.08750000596046448,
+      "syncWallMs": 0.08750000596046448,
+      "gpuMs": 0.129759
+    },
+    {
+      "view": "distant",
+      "pair": 10,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.1625000238418579,
+      "syncWallMs": 0.1625000238418579,
+      "gpuMs": 0.14047525
+    },
+    {
+      "view": "distant",
+      "pair": 11,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.16249999403953552,
+      "syncWallMs": 0.16249999403953552,
+      "gpuMs": 0.132643125
+    },
+    {
+      "view": "distant",
+      "pair": 11,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.09999999403953552,
+      "syncWallMs": 0.09999999403953552,
+      "gpuMs": 0.12550125
+    },
+    {
+      "view": "distant",
+      "pair": 12,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.050000011920928955,
+      "syncWallMs": 0.0625,
+      "gpuMs": 0.130266875
+    },
+    {
+      "view": "distant",
+      "pair": 12,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.050000011920928955,
+      "syncWallMs": 0.050000011920928955,
+      "gpuMs": 0.162480375
+    },
+    {
+      "view": "distant",
+      "pair": 13,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.08750000596046448,
+      "syncWallMs": 0.08750000596046448,
+      "gpuMs": 0.200638
+    },
+    {
+      "view": "distant",
+      "pair": 13,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.07500001788139343,
+      "syncWallMs": 0.07500001788139343,
+      "gpuMs": 0.15738925
+    },
+    {
+      "view": "distant",
+      "pair": 14,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.09999999403953552,
+      "syncWallMs": 0.09999999403953552,
+      "gpuMs": 0.13490875
+    },
+    {
+      "view": "distant",
+      "pair": 14,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.0625,
+      "syncWallMs": 0.07499998807907104,
+      "gpuMs": 0.153164
+    },
+    {
+      "view": "distant",
+      "pair": 15,
+      "arm": "after",
+      "calls": 7,
+      "triangles": 24822,
+      "submitMs": 0.050000011920928955,
+      "syncWallMs": 0.050000011920928955,
+      "gpuMs": 0.24644525
+    },
+    {
+      "view": "distant",
+      "pair": 15,
+      "arm": "before",
+      "calls": 7,
+      "triangles": 13734,
+      "submitMs": 0.04999998211860657,
+      "syncWallMs": 0.04999998211860657,
+      "gpuMs": 0.164309875
+    }
+  ],
+  "disjoint": false,
+  "hasTimer": true,
+  "batchSize": 8
+}

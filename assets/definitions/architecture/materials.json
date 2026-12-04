@@ -1,0 +1,10 @@
+[
+  {"schemaVersion":1,"id":"architecture-stone","category":"material","generator":"architectural-material","key":"stone","color":"#bdb08f"},
+  {"schemaVersion":1,"id":"architecture-flat","category":"material","generator":"architectural-material","key":"flat","color":"#cdbf9a"},
+  {"schemaVersion":1,"id":"architecture-cuto-marble","category":"material","generator":"architectural-material","key":"cuCol","color":"#a8a49d"},
+  {"schemaVersion":1,"id":"architecture-cuto-centre","category":"material","generator":"architectural-material","key":"cuCentre","color":"#d3c7a6"},
+  {"schemaVersion":1,"id":"architecture-cuto-wing","category":"material","generator":"architectural-material","key":"cuWing","color":"#cbbd98"},
+  {"schemaVersion":1,"id":"architecture-cuto-ironwork","category":"material","generator":"architectural-material","key":"cuRail","color":"#332c24","doubleSided":true},
+  {"schemaVersion":1,"id":"architecture-marble","category":"material","generator":"architectural-material","key":"marble","color":"#d0d4da"},
+  {"schemaVersion":1,"id":"architecture-iron-rail","category":"material","generator":"architectural-material","key":"rail","color":"#2a2a30","doubleSided":true}
+]

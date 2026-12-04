@@ -1,6 +1,6 @@
 # joinlog: the play log
 
-A small Rust service on Cloud Run that appends anonymous play and performance reports from the game to a BigQuery table. The game side is `src/playlog.js`; it sends nothing while `src/playlog-url.js` is empty.
+A small Rust service on Cloud Run that appends anonymous play and performance reports from the game to a BigQuery table. The game side is `src/playlog.js`; it sends nothing while `playLog` in `assets/online/endpoints.json` is empty.
 
 ## What is saved
 
@@ -80,7 +80,7 @@ Project `palermo-drive-bonnie`, region `europe-west8`, always through the gcloud
 - A log exclusion `joinlog` on the `_Default` sink: no request logs, no container logs for this service.
 - A budget (GBP 5) on the existing `billing-budget-alerts` topic, whose function (`relay/killswitch/`) detaches billing from the project when cost passes the budget.
 
-Deploy: `./deploy.sh palermo-drive-bonnie europe-west8 bonniestudiosdev@gmail.com events 5`. To start sending, put the service URL plus `/e` in `src/playlog-url.js`; the next build adds its host to the Content-Security-Policy and switches the wording on the name card. Local test: `cargo build`, then `tools/build/playlogcheck.mjs` (see its header).
+Deploy: `./deploy.sh palermo-drive-bonnie europe-west8 bonniestudiosdev@gmail.com events 5`. To start sending, put the service URL plus `/e` in the `playLog` field of `assets/online/endpoints.json`. The next build adds its host to the Content-Security-Policy and switches the wording on the name card. Local test: `cargo build`, then `tools/build/playlogcheck.mjs` (see its header).
 
 ## Threat summary
 

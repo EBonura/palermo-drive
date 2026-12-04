@@ -27,29 +27,21 @@
 //  each, scrolls at the crowns; a ledge with an iron rail; a pale upper storey with stone strips and one framed window to a bay; the royal eagle, inscription and two shields in the middle; a cornice
 //  and a tiled hipped roof. Not verified: the east portal (taken as the twin of the west one), the doors in the arch fills, the ends and the north side (plain), the bay widths (fitted from one oblique view).
 import * as THREE from 'three';
-import { PI, bx, box, cyl, sphere, extrude, part, prism, lathe, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, panel, RNG } from './lmc-kit.js';
+import { paintTranslatedFacadeRegion } from './architecture/facade-painter.js';
+import { shapeFromOutline as shapeOf } from './architecture/facade-atlas.js';
+import { emitLandmarkTriangles as tris, splitQuad as quad, emitHipRoofAlongX as hip, ringSegs as ringWalls, PI, bx, box, cyl, sphere, extrude, part, cappedPrism, lathe, begin, end, defMat, mul, tr, frame, groundY, initShared, noiseDots, streaks, pairsOf, groundRange, panel, RNG } from './lmc-kit.js';
+import { FP } from './landmark-footprints.js';
 import { TREE_CLEAR } from './tree-clear.js';
 
+const region = (g, atlas, draw) => paintTranslatedFacadeRegion(g, atlas, draw, true);
+
 // ---- shared helpers
-const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
 // the frame of a place: origin O on the ground, outward normal N
 function site(O, N, probe = [[0, 0.6]]) {
   const W = (x, z) => [O[0] + x * N[1] + z * N[0], O[1] - x * N[0] + z * N[1]];
   const y0 = Math.min(...probe.map(q => groundY(...W(...q))));
   const F = frame(O[0], y0, O[1], N[0], N[1]);
   return { W, y0, F, at: (x, y, z) => mul(F, tr(x, y, z)) };
-}
-// painter for one region r = [px, py, pw, ph, Wm, Hm] of a canvas: metres, x centred, y up from the bottom of the region
-function region(g, r, draw) {
-  const [px, py, pw, ph, Wm, Hm] = r, sx = pw / Wm, sy = ph / Hm, X = x => (x + Wm / 2) * sx, Y = y => ph - y * sy;
-  g.save(); g.translate(px, py); g.beginPath(); g.rect(0, 0, pw, ph); g.clip();
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  const poly = (p, c) => { g.fillStyle = c; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); g.closePath(); g.fill(); };
-  const arch = (x, y0, y1, ww, c, pt = 0) => { const rr = ww / 2; g.fillStyle = c; g.beginPath(); g.moveTo(X(x - rr), Y(y0)); g.lineTo(X(x - rr), Y(y1 - rr)); if (pt) { g.quadraticCurveTo(X(x - rr), Y(y1 - rr * 0.15), X(x), Y(y1 + pt)); g.quadraticCurveTo(X(x + rr), Y(y1 - rr * 0.15), X(x + rr), Y(y1 - rr)); } else g.ellipse(X(x), Y(y1 - rr), rr * sx, rr * sy, 0, PI, 0); g.lineTo(X(x + rr), Y(y0)); g.closePath(); g.fill(); };
-  const circ = (x, y, rr, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(X(x), Y(y), rr * sx, rr * sy, 0, 0, 2 * PI); g.fill(); };
-  const line = (x0, y0, x1, y1, t, c) => { g.strokeStyle = c; g.lineWidth = Math.max(1, t * sx); g.beginPath(); g.moveTo(X(x0), Y(y0)); g.lineTo(X(x1), Y(y1)); g.stroke(); };
-  draw({ R, poly, arch, circ, line, X, Y, sx, sy, Wm, Hm, pw, ph });
-  g.restore();
 }
 // a flat textured face: the outline p (metres, in the frame M) at depth z, showing region r of a cw x ch canvas at the same metres, shifted by (ox, oy)
 function face(key, [cw, ch], r, M, p, z, ox = 0, oy = 0, holes = []) {
@@ -58,28 +50,15 @@ function face(key, [cw, ch], r, M, p, z, ox = 0, oy = 0, holes = []) {
   part(key, new THREE.ShapeGeometry(s), { M, p: [0, 0, z], uv: 'keep', uvk: [ku, kv], uvo: [(px + pw / 2) / cw + ox * ku, 1 - (py + ph) / ch + oy * kv], noao: true });
 }
 const rectP = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-// loose triangles (points in the frame M, anticlockwise seen from the side that shows)
-function tris(key, M, T, c) {
-  const pos = []; for (const t of T) for (const p of t) pos.push(p[0], p[1], p[2]);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2)); g.computeVertexNormals();
-  part(key, g, { M, c, noao: true });
-}
-const quad = (a, b, c, d) => [[a, b, c], [a, c, d]];
-// a hipped roof over x0..x1, z0..z1 from height y, ridge along x
-function hip(M, x0, x1, z0, z1, y, rise, c, key = 'tile') {
-  const zm = (z0 + z1) / 2, run = (z1 - z0) / 2, a = [x0, y, z1], b = [x1, y, z1], cc = [x1, y, z0], d = [x0, y, z0], r0 = [x0 + run, y + rise, zm], r1 = [x1 - run, y + rise, zm];
-  tris(key, M, [...quad(a, b, r1, r0), ...quad(cc, d, r0, r1), [b, cc, r1], [d, a, r0]], c);
-}
 const OCTA = new THREE.OctahedronGeometry(1);
 const ball = (M, x, y, z, r, c) => part('flat', OCTA, { M, p: [x, y + r, z], s: [r, r * 1.2, r], ry: PI / 4, c, noao: true });
 // wall collision for a box round the line a-b (world points), half width h
 const wallBox = (a, b, h = 0.3) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, ox = -dz / l * h, oz = dx / l * h, P = [[a[0] + ox, a[1] + oz], [b[0] + ox, b[1] + oz], [b[0] - ox, b[1] - oz], [a[0] - ox, a[1] - oz]]; return P.map((p, i) => [...p, ...P[(i + 1) % 4]]); };
-const ringWalls = (P) => P.map((p, i) => [...p, ...P[(i + 1) % P.length]]);
 
 // =====================================================================================================
 // Stand Florio
 // =====================================================================================================
-const ST = { id: 'w49706766', p: [1876.9, 936.6, 1880.3, 925.6, 1892.8, 929.3, 1889.4, 940.3] };
+const ST = FP.osmW49706766;
 const ST_O = [1883.15, 938.45], ST_N = [-0.284, 0.959];
 const STW = '#ebe6da', STWOOD = '#3a2c24', STTEAL = '#2f5f57';
 const ST_CV = [512, 384];
@@ -238,7 +217,7 @@ function buildStand() {
 // =====================================================================================================
 // Loggiato di San Bartolomeo
 // =====================================================================================================
-const LG = { id: 'w977504738', p: [826.6, -465.2, 834.9, -469.0, 848.4, -440.2, 833.9, -433.5, 830.2, -440.1, 831.9, -440.9, 827.8, -447.8, 834.0, -450.6] };
+const LG = FP.osmW977504738;
 const LG_O = [841.65, -454.6], LG_N = [0.9055, -0.4244];
 const LGW = 31.8, LGS = 13.75, LGB = 3.73, LGWHITE = '#e8e6e0', LGST = '#bea07c', LGLT = '#d2b995', LGDK = '#8a6c50';
 const LG_CV = [512, 256], lgR = [0, 0, 512, 256, 27.5, 13.0];   // the stone front from 8.4 m up
@@ -284,8 +263,7 @@ function buildLoggiato() {
   defMat('x1Logg', LG_CV[0], LG_CV[1], [1, 1], lgPaint, { alphaTest: 0.5, side: THREE.DoubleSide });
   begin(y0);
   const body = behind(pts, LG_O, LG_N, -0.75);
-  prism('flat', body, lo, y0 + 19.7, { c: '#dedbd4' });
-  prism('flat', body, y0 + 19.7, y0 + 19.82, { c: '#a39e95', noao: true });
+  cappedPrism('flat', body, lo, y0 + 19.7, { roof: '#a39e95', roofTop: y0 + 19.82, roofNoAo: true, c: '#dedbd4' });
   const H = LGW / 2;
   // the white plaster round the loggia: the side strips, the lower wall with its three small windows
   for (const s of [-1, 1]) bx('flat', F, s * LGS, s * H, lo - y0, 20.35, -0.74, 0.02, { c: LGWHITE });
@@ -317,7 +295,7 @@ const clampX = (x, m) => Math.max(-m, Math.min(m, x));
 // =====================================================================================================
 // Palchetto della Musica, Foro Italico
 // =====================================================================================================
-const PM = { id: 'w233807186', p: [1020.2, -191.5, 1025.1, -195.0, 1035.0, -181.7, 1030.1, -178.1] };
+const PM = FP.osmW233807186;
 const PM_O = [1027.6, -186.57], PM_N = [-0.804, 0.594];   // out of the south west side; local x towards the south east end
 const PMU = 8.3, PMD = 3.0, PMST = 1.15, PMCREAM = '#d9c39c', PMLT = '#e6d5b2', PMGREY = '#cfccc2';
 function eagle(M, y, s = 1) {   // the eagle with raised wings, looking along +x
@@ -440,7 +418,7 @@ function buildNautoscopio() {
 // =====================================================================================================
 // Arsenale della Real Marina
 // =====================================================================================================
-const AR = { id: 'w184347059', p: [484.2, -2306.5, 552.7, -2333.1, 558.0, -2320.1, 489.4, -2292.1] };
+const AR = FP.osmW184347059;
 const AR_O = [523.7, -2306.05], AR_N = [0.378, 0.926];
 const ARHW = 37, ARLO = 11.3, ARTOP = 17.9, ARBAY = 13.1, ARPORT = 10.8, ARST = '#b6946c', ARPL = '#e6dcc4', ARLT = '#cbac82', ARDK = '#7e603f';
 const AR_CV = [512, 256];
@@ -506,8 +484,7 @@ function buildArsenale() {
   defMat('x1Ars', AR_CV[0], AR_CV[1], [1, 1], arPaint);
   begin(y0);
   const body = behind(pts, AR_O, AR_N, -0.2);
-  prism('flat', body, lo, y0 + ARLO, { c: '#a68866' });
-  prism('flat', body, y0 + ARLO, y0 + ARTOP, { c: '#d9cdb2', noao: true });
+  cappedPrism('flat', body, lo, y0 + ARLO, { roof: '#d9cdb2', roofTop: y0 + ARTOP, roofNoAo: true, c: '#a68866' });
   // the front: two portal bays and four great arches between them
   const bays = [[arR.P, -ARHW + ARPORT / 2, ARPORT]]; for (const i of [-1.5, -0.5, 0.5, 1.5]) bays.push([arR.A, i * ARBAY, ARBAY]); bays.push([arR.P, ARHW - ARPORT / 2, ARPORT]);
   for (const [r, x, wd] of bays) {

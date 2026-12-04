@@ -28,6 +28,8 @@ addEventListener('keydown', e => {
   top?.press(k);
 });
 
+export const answerUp = () => live.size > 0;   // a call or a tape offer is asking: E and Q are its keys (src/main.js)
+
 export function createAnswer({ T, rank = 0 }) {
   if (!styled) { styled = true; const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); }
   const el = document.createElement('div'); el.className = 'pa';

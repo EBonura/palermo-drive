@@ -1,0 +1,106 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "market-striped-canopy",
+    "category": "component",
+    "generator": "composition",
+    "parameters": {"stripe":"#c4281f","canvas":"#f4f0e6"},
+    "variants": {"green":{"parameters":{"stripe":"#2b7a45","canvas":"#f4f0e6"}},"blue":{"parameters":{"stripe":"#2a5aa0","canvas":"#f4f0e6"}},"yellow":{"parameters":{"stripe":"#e0a820","canvas":"#f4f0e6"}}},
+    "dependencies": ["market-canopy-stripe"],
+    "components": [
+      {"name":"stripe-1","asset":"market-canopy-stripe","parameters":{"left":-1.3,"right":-1.04,"color":{"param":"stripe"}}},
+      {"name":"stripe-2","asset":"market-canopy-stripe","parameters":{"left":-1.04,"right":-0.78,"color":{"param":"canvas"}}},
+      {"name":"stripe-3","asset":"market-canopy-stripe","parameters":{"left":-0.78,"right":-0.52,"color":{"param":"stripe"}}},
+      {"name":"stripe-4","asset":"market-canopy-stripe","parameters":{"left":-0.52,"right":-0.26,"color":{"param":"canvas"}}},
+      {"name":"stripe-5","asset":"market-canopy-stripe","parameters":{"left":-0.26,"right":0,"color":{"param":"stripe"}}},
+      {"name":"stripe-6","asset":"market-canopy-stripe","parameters":{"left":0,"right":0.26,"color":{"param":"canvas"}}},
+      {"name":"stripe-7","asset":"market-canopy-stripe","parameters":{"left":0.26,"right":0.5199999999999998,"color":{"param":"stripe"}}},
+      {"name":"stripe-8","asset":"market-canopy-stripe","parameters":{"left":0.5199999999999998,"right":0.78,"color":{"param":"canvas"}}},
+      {"name":"stripe-9","asset":"market-canopy-stripe","parameters":{"left":0.78,"right":1.0400000000000003,"color":{"param":"stripe"}}},
+      {"name":"stripe-10","asset":"market-canopy-stripe","parameters":{"left":1.0400000000000003,"right":1.3,"color":{"param":"canvas"}}},
+      {"name":"side-ends","geometry":[["face",{"param":"stripe"},[[-1.3,2.6,-1.1],[-1.3,2.08,0.8],[-1.3,2.3000000000000003,-1.1]],0.6],["face",{"param":"stripe"},[[1.3,2.6,-1.1],[1.3,2.3000000000000003,-1.1],[1.3,2.08,0.8]],0.6]]}
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "market-tarp-canopy",
+    "category": "component",
+    "generator": "primitive",
+    "geometry": [
+      ["face","#ffffff",[[-1.35,2.62,-1.15],[0,2.5700000000000003,-1.15],[0,1.9,0.85],[-1.35,2,0.85]],1],
+      ["face","#ffffff",[[0,2.5700000000000003,-1.15],[1.35,2.66,-1.15],[1.35,2.06,0.85],[0,1.9,0.85]],0.92],
+      ["face","#ffffff",[[-1.35,2,0.85],[0,1.9,0.85],[0,1.66,0.85],[-1.35,1.76,0.85]],0.78],
+      ["face","#ffffff",[[0,1.9,0.85],[1.35,2.06,0.85],[1.35,1.84,0.85],[0,1.66,0.85]],0.74]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "market-lamp-string",
+    "category": "component",
+    "generator": "composition",
+    "dependencies": ["market-lamp-bulb"],
+    "components": [
+      {"name":"bulb-0","asset":"market-lamp-bulb","transform":{"translation":[-0.9,0,0]}},
+      {"name":"bulb-1","asset":"market-lamp-bulb","transform":{"translation":[-0.3,0,0]}},
+      {"name":"bulb-2","asset":"market-lamp-bulb","transform":{"translation":[0.3,0,0]}},
+      {"name":"bulb-3","asset":"market-lamp-bulb","transform":{"translation":[0.9,0,0]}},
+      {"name":"detail","geometry":[["face","#222222",[[-1,2.01,0.82],[1,2.01,0.82],[1,2.01,0.8],[-1,2.01,0.8]],1],["face","#222222",[[-1,2,0.82],[1,2,0.82],[1,2.01,0.82],[-1,2.01,0.82]],0.84],["face","#222222",[[-1,2.01,0.8],[1,2.01,0.8],[1,2,0.8],[-1,2,0.8]],0.7],["face","#222222",[[1,2.01,0.8],[1,2.01,0.82],[1,2,0.82],[1,2,0.8]],0.78],["face","#222222",[[-1,2,0.8],[-1,2,0.82],[-1,2.01,0.82],[-1,2.01,0.8]],0.74]]}
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "market-crate-pile",
+    "category": "component",
+    "generator": "composition",
+    "dependencies": ["market-crate-frame"],
+    "components": [
+      {"name":"crate-0","asset":"market-crate-frame","transform":{"translation":[0,0,0]}},
+      {"name":"crate-1","asset":"market-crate-frame","transform":{"translation":[0,0.2,0]},"parameters":{"wood":"#8f7448"}},
+      {"name":"crate-2","asset":"market-crate-frame","transform":{"translation":[0,0.4,0]}},
+      {"name":"crate-3","asset":"market-crate-frame","transform":{"translation":[0.62,0,0.05]}},
+      {"name":"crate-4","asset":"market-crate-frame","transform":{"translation":[0.62,0.2,0.05]},"parameters":{"wood":"#8f7448"}},
+      {"name":"detail","geometry":[["face","#e8841a",[[0.382,0.5,0.22000000000000003],[0.858,0.5,0.22000000000000003],[0.858,0.5,-0.12000000000000001],[0.382,0.5,-0.12000000000000001]],1.05],["face","#e8841a",[[0.382,0.5,-0.12000000000000001],[0.858,0.5,-0.12000000000000001],[0.9,0.4,-0.15],[0.34,0.4,-0.15]],0.9],["face","#e8841a",[[0.858,0.5,-0.12000000000000001],[0.858,0.5,0.22000000000000003],[0.9,0.4,0.25],[0.9,0.4,-0.15]],0.8],["face","#e8841a",[[0.858,0.5,0.22000000000000003],[0.382,0.5,0.22000000000000003],[0.34,0.4,0.25],[0.9,0.4,0.25]],0.9],["face","#e8841a",[[0.382,0.5,0.22000000000000003],[0.382,0.5,-0.12000000000000001],[0.34,0.4,-0.15],[0.34,0.4,0.25]],0.8]]}
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "market-lamp-bulb",
+    "category": "component",
+    "generator": "primitive",
+    "geometry": [
+      ["face","#fff0bc",[[0.05,1.92,0.82],[0,1.97,0.82],[0,1.92,0.87]],1],
+      ["face","#fff0bc",[[0,1.92,0.87],[0,1.97,0.82],[-0.05,1.92,0.82]],1],
+      ["face","#fff0bc",[[-0.05,1.92,0.82],[0,1.97,0.82],[0,1.92,0.7699999999999999]],1],
+      ["face","#fff0bc",[[0,1.92,0.7699999999999999],[0,1.97,0.82],[0.05,1.92,0.82]],1],
+      ["face","#fff0bc",[[0,1.92,0.87],[0,1.8699999999999999,0.82],[0.05,1.92,0.82]],1],
+      ["face","#fff0bc",[[-0.05,1.92,0.82],[0,1.8699999999999999,0.82],[0,1.92,0.87]],1],
+      ["face","#fff0bc",[[0,1.92,0.7699999999999999],[0,1.8699999999999999,0.82],[-0.05,1.92,0.82]],1],
+      ["face","#fff0bc",[[0.05,1.92,0.82],[0,1.8699999999999999,0.82],[0,1.92,0.7699999999999999]],1]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "market-crate-frame",
+    "category": "component",
+    "generator": "primitive",
+    "parameters": {"wood":"#a98a5a"},
+    "geometry": [
+      ["face",{"param":"wood"},[[-0.28,0.19,0.2],[0.28,0.19,0.2],[0.28,0.19,-0.2],[-0.28,0.19,-0.2]],1],
+      ["face",{"param":"wood"},[[-0.28,0,0.2],[0.28,0,0.2],[0.28,0.19,0.2],[-0.28,0.19,0.2]],0.84],
+      ["face",{"param":"wood"},[[-0.28,0.19,-0.2],[0.28,0.19,-0.2],[0.28,0,-0.2],[-0.28,0,-0.2]],0.7],
+      ["face",{"param":"wood"},[[0.28,0.19,-0.2],[0.28,0.19,0.2],[0.28,0,0.2],[0.28,0,-0.2]],0.78],
+      ["face",{"param":"wood"},[[-0.28,0,-0.2],[-0.28,0,0.2],[-0.28,0.19,0.2],[-0.28,0.19,-0.2]],0.74]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "market-canopy-stripe",
+    "category": "component",
+    "generator": "primitive",
+    "parameters": {"left":-1.3,"right":-1.04,"color":"#c4281f"},
+    "geometry": [
+      ["face",{"param":"color"},[[{"param":"left"},2.6,-1.1],[{"param":"right"},2.6,-1.1],[{"param":"right"},2.08,0.8],[{"param":"left"},2.08,0.8]],1],
+      ["face",{"param":"color"},[[{"param":"left"},2.08,0.8],[{"param":"right"},2.08,0.8],[{"param":"right"},1.86,0.8200000000000001],[{"param":"left"},1.86,0.8200000000000001]],0.82]
+    ]
+  }
+]

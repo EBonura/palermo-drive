@@ -1,9 +1,12 @@
-// Regenerates assets/missions/lines.md (review copy for the owner) from lines.js: node assets/missions/make-lines-md.mjs
+// Regenerates the owner's dialogue review from the authored JSON.
 import { writeFileSync } from 'node:fs';
-import * as L from './lines.js';
-import { FARE_SPOTS } from '../../src/event-places.js';
+import path from 'node:path';
+import L from './lines.json' with { type: 'json' };
+import eventPlacesData from './event-places.json' with { type: 'json' };
+
+const { FARE_SPOTS } = eventPlacesData;
 const out = [];
-out.push('# Lines to review', '', 'Generated from `lines.js` (edit there, then run `node assets/missions/make-lines-md.mjs`).',
+out.push('# Lines to review', '', 'Generated from `lines.json` (edit there, then run `node assets/missions/make-lines-md.mjs`).',
   'Driver and vendor lines are Palermitan/Italian with an English gloss. Please correct spelling and idiom: anything marked (?) is one I am less sure of.', '');
 out.push('## Driver (Palermitan)', '');
 for (const [k, arr] of Object.entries(L.DRIVER)) { out.push(`### ${k}`, ''); for (const [t, g] of arr) out.push(`- ${t}  \n  _${g}_`); out.push(''); }
@@ -34,7 +37,7 @@ out.push('## Pollanche (Santuario di Santa Rosalia, needs ?world=1)', '');
 pairs('### cries', L.POLLANCHE.cry); pairs('### when serving', L.POLLANCHE.serve);
 out.push('## U Barettu (granita kiosk, Piazza Valdesi in Mondello, needs ?world=1)', '');
 pairs('### cries', L.GRANITA.cry); pairs('### when serving', L.GRANITA.serve); pairs('### the driver after the granita', L.GRANITA.driver); pairs('### the toast', [L.GRANITA.toast]);
-out.push('## "Pezzo nni Manci" (the branches shown as Manci, src/friend-places.js; drafts for the owner)', '');
+out.push('## "Pezzo nni Manci" (the Manci branches, assets/missions/friend-places.json; drafts for the owner)', '');
 pairs('### cries', L.MANCI.cry); pairs('### when serving', L.MANCI.serve); pairs('### the driver after the pezzo', L.MANCI.driver); pairs('### the toast', [L.MANCI.toast]);
 out.push('## "A preghiera alla Santuzza" (the shrine of the Santuario and the Festino carro; drafts)', '');
 pairs('### what the driver says while praying', L.PREGHIERA.pray); pairs('### after the blessing', L.PREGHIERA.amen); pairs('### while the cooldown runs', [L.PREGHIERA.cool]);
@@ -53,7 +56,7 @@ for (const [k, arr] of Object.entries(L.CALL)) pairs(`### call: ${k}`, arr);
 for (const [k, arr] of Object.entries(L.PULLE)) pairs(`### a pulle by day: ${k}`, arr);
 for (const [k, arr] of Object.entries(L.URGENT_LINES)) pairs(`### urgent: ${k}`, arr);
 for (const [k, arr] of Object.entries(L.FOOD)) pairs(`### food: ${k}`, arr);
-out.push('## The clienti: mission titles (src/event-places.js FARE_SPOTS, `title`)', '');
+out.push('## The clienti: mission titles (assets/missions/event-places.json FARE_SPOTS, `title`)', '');
 for (const f of FARE_SPOTS) if (f.title) out.push(`- ${f.title}  \n  _${f.id}, ${f.name}_`);
 out.push('');
 out.push('## The clienti: a story each (draft, fare spot by fare spot)', '');
@@ -66,4 +69,5 @@ for (const [id, o] of Object.entries(L.STORIES)) {
 }
 out.push('## Vabbè u sai: variations of the night client of "a pulle"', '');
 for (const [id, o] of Object.entries(L.FAVORITA_VARIANTS)) for (const [k, arr] of Object.entries(o)) pairs(`### ${id}: ${k}`, arr);
-writeFileSync(new URL('./lines.md', import.meta.url), out.join('\n') + '\n');
+const output = process.argv[2] ? path.resolve(process.argv[2]) : new URL('./lines.md', import.meta.url);
+writeFileSync(output, out.join('\n') + '\n');

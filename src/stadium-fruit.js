@@ -6,29 +6,17 @@
 // Cheap: one InstancedMesh of squashed or round spheres for the fruit, the flecks and the splats on the ground (one draw call, 92 instances, no shadows), one for the stains, parented to the lapa's rig
 // (one more, only while there are stains); nothing is made per frame; nothing runs, and nothing is drawn, while the lapa is away from the pitch.
 // createFruit({ scene, camera, car, groundY, getRadio, seats, vehicle, onHit }) -> { update(dt, on), anger(k), reset(), debug }   seats(): [[x, y, z], ...]; vehicle: src/vehicle.js (its rig, for the stains); onHit(): a fruit landed on the lapa
+import { createNoiseBuffer } from './audio-profiles.js';
+import { clamp } from './math.js';
 import * as THREE from 'three';
 import { PITCH_Y } from './stadium-ground.js';
 
 const NF = 24, NK = 48, NG = 20, NS = 10, N = NF + NK + NG;   // fruit in the air, flecks of juice, splats on the grass, stains on the lapa
 const SURF = PITCH_Y + 0.2, G = 9.8, STAY_FULL = 80;           // the grass, gravity, seconds on the pitch until the stands are at full tilt
 const TOMATO = [0.74, 0.07, 0.05], ORANGE = [0.96, 0.48, 0.05];
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const UP = new THREE.Vector3(0, 1, 0);
 
-const CSS = `
-.st-splat { position: fixed; z-index: 54; left: var(--x); top: var(--y); width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); pointer-events: none; display: none; will-change: transform, opacity;
-  background: radial-gradient(circle at 50% 50%, var(--c) 0 31%, transparent 33%), radial-gradient(circle at 22% 30%, var(--c) 0 7%, transparent 8.5%), radial-gradient(circle at 80% 24%, var(--c) 0 5%, transparent 6.5%),
-    radial-gradient(circle at 74% 78%, var(--c) 0 8%, transparent 9.5%), radial-gradient(circle at 16% 72%, var(--c) 0 4%, transparent 5.5%), radial-gradient(circle at 50% 50%, var(--c) 0 44%, transparent 46%); filter: blur(.6px) drop-shadow(0 0 4px rgba(50,0,0,.45)); }
-.st-splat::after { content: ''; position: absolute; left: 44%; top: 46%; width: 12%; height: 62%; border-radius: 0 0 50% 50%; background: linear-gradient(var(--c) 55%, transparent); transform-origin: 50% 0; transform: scaleY(0); }
-.st-splat.on { display: block; animation: st-splat 4.4s cubic-bezier(.4,0,.9,.7) forwards; }
-.st-splat.on::after { animation: st-drip 4.4s ease-in forwards; }
-@keyframes st-splat { 0% { transform: scale(.25); opacity: 0; } 4% { transform: scale(1.18); opacity: .95; } 10% { transform: scale(1); opacity: .95; } 62% { opacity: .85; } 100% { transform: translateY(var(--slide)) scale(.9, 1.3); opacity: 0; } }
-@keyframes st-drip { 0% { transform: scaleY(0); } 15% { transform: scaleY(.2); } 100% { transform: scaleY(1.7); } }
-html.pd-title .st-splat { display: none !important; }
-`;
-
 export function createFruit({ scene, camera, car, groundY, getRadio, seats, vehicle, onHit }) {
-  const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   const splats = Array.from({ length: 3 }, () => { const e = document.createElement('div'); e.className = 'st-splat'; document.body.appendChild(e); return e; });
 
   // ---- one InstancedMesh: [0, NF) fruit, [NF, NF + NK) flecks, [NF + NK, N) splats on the grass
@@ -66,7 +54,7 @@ export function createFruit({ scene, camera, car, groundY, getRadio, seats, vehi
   function build() {
     const r = getRadio(), c = r && r.context; if (!c || c.state !== 'running') return false;
     ctx = c; master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
-    const nb = ctx.createBuffer(1, Math.round(ctx.sampleRate), ctx.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const nb = createNoiseBuffer(ctx, Math.round(ctx.sampleRate));
     voices = Array.from({ length: 2 }, () => {
       const o = ctx.createOscillator(), og = ctx.createGain(), n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain(), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
       o.type = 'sine'; o.frequency.value = 80; og.gain.value = 0; n.buffer = nb; n.loop = true; bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.8; ng.gain.value = 0;

@@ -1,0 +1,48 @@
+{
+  "signs": 36,
+  "lookupCount": 318,
+  "graphics": 427,
+  "dimensions": [
+    1024,
+    1024
+  ],
+  "descriptors": "91b22d597dffa7ecb05b5ec338d0b472e5a589df63df4d1d9ef8f8b259f6e066",
+  "lookups": "b6102253e912729e3371ce9d8f60f4310f4dfb50b0db4f572f614e637bd3c67f",
+  "canvas": "a3340734c626c2cb01e567d7fae0c064db2993c74af8a461cd41d4c148277f5b",
+  "atlas": "c246c032d16329e625b221d57dbd26ce2e7e903f22a216f6590c3e26286b28fe",
+  "boards": "6027c932e2db264ecc2d57c25b7a86c97f439ce2831dcb7cf29c8d9a84386681",
+  "material": [
+    16777215,
+    0.78,
+    0.04,
+    0
+  ],
+  "tile": "419fb4dc62d41d20fcbe3eeb22b0cdae77d8cb8afa4b76e2113ce976778c4475",
+  "stats": {
+    "tiles": 1,
+    "placed": 6,
+    "inferred": 0,
+    "bays": 0,
+    "kerbBays": 0,
+    "controls": 0,
+    "laneMarks": 0,
+    "cycleSymbols": 0,
+    "skipped": 0,
+    "unmapped": 0,
+    "unsupported": 0,
+    "previewSigns": 0,
+    "previewMarkings": 0,
+    "categories": {
+      "priority": 3,
+      "supplementary": 2,
+      "prohibition": 1
+    }
+  },
+  "markings": {
+    "laneLine": "9f94c23343d97a64bc6322ea4a087d8c3f87e5609f6214c0d79ab6158373335f",
+    "stopLine": "d631f579fef17e7c24c6962d9ef513d1c83b2aba45f1737ecc28dd8398b4e074",
+    "zebraCrossing": "b1f923e38c4f478da5ad97b4a3012c4ffdf60f99393db8440490f5aded2abaa9",
+    "directionalArrow": "c43867e9f8dfb5bd1f87017807f1d6578c97ef8de03380cd992622deb7743dd9",
+    "parkingBay": "72727b84bd5779715394206fe1a6f07404be5454d2122fdab9d324acf1957e92"
+  }
+}

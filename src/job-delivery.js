@@ -6,57 +6,39 @@
 //   pay: a taxi ride of the same length, plus a bonus for the time left (src/event-fares.js basePay and speedTip, without the small tips): base = (4 + len / 110) * PAY_X, to the half
 //   euro; bonus = base * 0.9 * (time left / time given). The card shows the base. Late is a clean failure: the food is cold, no pay.
 //   len is not baked for these rides (the baked routes are the fares'), so it is the straight line times ROAD_K, the same number gives the pay and the time (len / 8.4 + 25 seconds).
-// DELIVERY_SHOPS: the FOOD_PLACES that are delivery pickups. HUNT_PLACES (src/event-places.js): the ones that keep the lost food hunt (src/event-food.js); Rocky and Nino are both. The hunt used to be at 41
+// DELIVERY_SHOPS: the FOOD_PLACES that are delivery pickups. HUNT_PLACES (assets/missions/event-places.json): the ones that keep the lost food hunt (src/event-hunts.js); Rocky and Nino are both. The hunt used to be at 41
 // places and dominated the director; src/missions.js makes the hunt slots from HUNT_PLACES only. Nothing is built while the job is not running (setup makes plain slot records only).
 // Words are [italian, english] pairs; the first is Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026 (the document "new mission lines to rewrite").
+import { randomChoice } from './rng.js';
+import { clamp } from './math.js';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PAY_X } from './economy.js';
-import { JOBS, KIND_COLOR } from './event-calls.js';
-import { FOOD_PLACES, TAXI_DESTS, ITEMS, HUNT_PLACES } from './event-places.js';
-import { SNAP } from './event-routes.js';
-import { esc } from './esc.js';
+import { formatClock, missionDistance } from './hud.js';
+import { takeMissionCallers, beginMissionResult, createMissionObjectives, createMissionSession, removeMissionProps, runMissionCleanup, setMissionPhase, updateMissionResult } from './mission-engine.js';
+import { deliveryParcel } from './item-art.js';
+import { JOBS, KIND_COLOR, createMissionSlot } from './event-calls.js';
+import { startMissionRouteGuidance, stopMissionRoute } from './route-guide.js';
+import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
+import { farePrice, fareTip } from './event-fares.js';
+import eventPlacesData from '../assets/missions/event-places.json' with { type: 'json' };
+import profile from '../assets/missions/job-delivery.json' with { type: 'json' };
 
-const BOTH = ['rocky', 'nino'];                                                                               // and these two are delivery shops as well (pani ca meusa: the signature run)
-export const DELIVERY_SHOPS = FOOD_PLACES.map(p => p.id).filter(id => !HUNT_PLACES.has(id) || BOTH.includes(id));
+const { SNAP } = eventRoutes;
 
-const COL = '#19d3b2';                              // Tekkamancia teal: the call card, the box, the poster
-const GIUSTIZIA = { id: 'giustizia', name: 'Palazzo di Giustizia', lat: 38.1186, lon: 13.3519 };   // Piazza Vittorio Emanuele Orlando, 38.1186 N 13.3519 E (it.wikipedia, docs/faithfulness/landmarks.md; OSM relation r1241799); its road point is found with X.snapRoad
-const ROAD_K = 1.45, V_AVG = 8.4, SLACK = 25;       // straight line to road length; the average speed the time is given for; seconds on top
-const MIN_D = 350, MAX_D = 2600;                    // straight metres from the shop to the customer for an ordinary run
-const TRIB_MIN = 200, TRIB_MAX = 3000, TRIB_P = 0.85;   // the tribunale for a shop that sells meusa: this range, and this often
-const LOAD_T = 1.3, DROP_T = 4;                     // seconds at the shop before the clock; seconds of the result card
-const OWNER_POOL = ['vendor', 'vendor2', 'cameriere', 'fruttivendolo', 'vendor'];
+const { FOOD_PLACES, TAXI_DESTS, ITEMS, HUNT_PLACES } = eventPlacesData;
 
-// ---- the words
-const CARD = [   // the dispatcher on the call card: {items} {shop} {dest}
-  ['I rider su tutti accupati! Ci su {items} ri {shop} ri puaittari a {dest}.', 'Every rider is busy! Order: {items} from {shop}, for {dest}.'],
-  ['Ordini urgenti pi {dest}: {items}. Pigghiali nni {shop}.', 'Urgent order for {dest}: {items}. Pick up at {shop}.'],
-  ['Un c’è mancu un rider libiru. I puaitti tu {items}? Vannu a {dest}.', 'No rider is free. Can you deliver the {items}? Destination: {dest}.'],
-];
-const SHOUT = [   // the owner on the kerb, once the call is answered
-  ['Tekkamancia? Vuavutri siti? Haiu {items} pronti!', 'Tekkamancia? Is that you? I have the {items} ready!'],
-  ['Ccà pi Tekkamancia! {items} cavuri, un i fari arrifriddari!', 'Here for Tekkamancia! Hot {items}, do not let them go cold!'],
-];
-const HAND = [['Te’, su ancora cavuri! Curri!', 'Here, they are still hot! Run!']];   // the owner when the parcel goes on
-const THANKS = [['Finalmenti! Ancora cavuri, grazzi!', 'At last! Still hot, thank you!'], ['Giustu giustu, arrivasti a tiempu. Grazzi!', 'Perfect, just in time. Thank you!']];   // the customer
-const L = {
-  loaded: ['Ordini pigghiatu!', 'Order picked up!'], late: ['Truappu taiddu!', 'Too late!'], cold: ['U manciari s’arrifriddò: nianti picciuli', 'The food went cold: no pay'],
-  label: ['Cunsigna Tekkamancia', 'Tekkamancia delivery'], note: ['cchiù u bonus pû tiempu', 'plus a time bonus'], base: ['Cunsigna', 'Delivery'], bonus: ['Bonus pû tiempu', 'Time bonus'], total: ['Tutali', 'Total'],
-};   // Palermitan: the owner passed these on 22 Nov 2026
-const pick = a => a[(Math.random() * a.length) | 0];
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const {
+  additionalShops: BOTH, accentColor: COL, courthouse: GIUSTIZIA,
+  roadLengthFactor: ROAD_K, averageSpeed: V_AVG, extraSeconds: SLACK,
+  minimumDistance: MIN_D, maximumDistance: MAX_D, courthouseMinimumDistance: TRIB_MIN,
+  courthouseMaximumDistance: TRIB_MAX, courthouseChance: TRIB_P, loadingSeconds: LOAD_T,
+  resultSeconds: DROP_T, ownerPool: OWNER_POOL, callLines: CARD,
+  pickupLines: SHOUT, handoffLines: HAND, thanksLines: THANKS,
+  labels: L,
+} = profile;
+export const DELIVERY_SHOPS = FOOD_PLACES.map(p => p.id).filter(id => !HUNT_PLACES.includes(id) || BOTH.includes(id));
+
+
 const fill = (s, o) => s.replace('{items}', o.items).replace('{shop}', o.shop).replace('{dest}', o.dest);
-
-// the parcel: a Tekkamancia box with the place's own colours on it, one geometry, vertex colours (the shapes of src/event-food.js are not exported, so a box and a tray)
-function parcelGeo(c0, c1) {
-  const part = (w, h, d, x, y, z, hex) => {
-    let g = new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed(); g.deleteAttribute('uv'); g.deleteAttribute('normal');
-    const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; }
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
-  };
-  return mergeGeometries([part(0.9, 0.62, 0.8, 0, 0.31, 0, COL), part(0.94, 0.07, 0.84, 0, 0.62, 0, '#0b3a34'), part(0.5, 0.1, 0.42, 0.05, 0.71, 0, c0), part(0.38, 0.07, 0.3, 0.05, 0.79, 0, c1), part(0.9, 0.1, 0.02, 0, 0.3, 0.41, '#ffffff')]);
-}
 
 export default function setup(X) {
   const { car, T, hud, eur, speed, say, groundAt, pedestrians } = X;
@@ -69,9 +51,9 @@ export default function setup(X) {
     if (!DELIVERY_SHOPS.includes(p.id)) return;
     const s = SNAP['food:' + p.id]; if (!s) return;
     const it = ITEMS[p.item], callLine = SHOUT.map(l => [l[0].replace('{items}', it.it), l[1].replace('{items}', it.en)]);   // the owner's own item in both languages (src/event-calls.js only fills {items} for the hunt)
-    slots.push({ id: 'delivery:' + p.id, kind: 'delivery', sub: 'delivery', key: 'food:' + p.id, num: i, item: p.item, who: p.who, g: p.g, name: p.name, ped: OWNER_POOL[i % OWNER_POOL.length], callLine,
-      x: s[0], z: s[1], dx: s[2], dz: s[3], w: s[4], road: s[5], callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null,
-      leash: () => { const r = run; return r ? { a: [r.slot.x, r.slot.z], b: [r.dest.x, r.dest.z], r: Math.max(520, r.d * 0.35 + 250) } : { a: [car.x, car.z], b: [car.x, car.z], r: 520 }; } });
+    slots.push(createMissionSlot({ id: 'delivery:' + p.id, kind: 'delivery', sub: 'delivery', key: 'food:' + p.id, num: i, item: p.item, who: p.who, g: p.g, name: p.name, ped: OWNER_POOL[i % OWNER_POOL.length], callLine,
+      x: s[0], z: s[1], dx: s[2], dz: s[3], w: s[4], road: s[5] }, {
+      leash: () => { const r = run; return r ? { a: [r.slot.x, r.slot.z], b: [r.dest.x, r.dest.z], r: Math.max(520, r.d * 0.35 + 250) } : { a: [car.x, car.z], b: [car.x, car.z], r: 520 }; } }));
   });
   for (const s of slots) X.slots.push(s);
 
@@ -89,34 +71,74 @@ export default function setup(X) {
     if (s.item === 'meusa' && dt >= TRIB_MIN && dt <= TRIB_MAX && Math.random() < TRIB_P) return t;
     const c = []; for (const d of taxi) { const o = destOf(d), r = Math.hypot(o.x - s.x, o.z - s.z); if (r >= MIN_D && r <= MAX_D) c.push(o); }
     if (dt >= MIN_D && dt <= MAX_D) c.push(t);
-    return c.length ? pick(c) : null;
+    return c.length ? randomChoice(c) : null;
   }
-  const pay = len => Math.round((4 + len / 110) * PAY_X * 2) / 2;   // the taxi fare of that length (src/event-fares.js basePay)
 
   // ---- the call
   let run = null;   // the running job
   X.director.add('delivery', far => {
     const s = X.director.place('delivery', far, k => !!customer(k)); if (!s) return null;
     const dest = customer(s), d = Math.hypot(dest.x - s.x, dest.z - s.z), len = d * ROAD_K, it = ITEMS[s.item];
-    s.quoted = { dest, d, len, pay: pay(len) };
+    s.quoted = { dest, d, len, pay: farePrice(len) };
     const f = { items: X.lang() === 'en' ? it.en : it.it, shop: s.name, dest: dest.name };
-    return { slot: s, ped: X.director.face(s), col: COL, tag: tx(['Cunsigna', 'Delivery']), who: 'Tekkamancia', line: fill(tx(pick(CARD)), f), pay: s.quoted.pay, note: tx(L.note), where: '→ ' + dest.name, drop: () => { s.quoted = null; s.offerPed = null; s.offerV = -1; } };
-  });
+    return { slot: s, ped: X.director.face(s), col: COL, tag: tx(['Cunsigna', 'Delivery']), who: 'Tekkamancia', line: fill(tx(randomChoice(CARD)), f), pay: s.quoted.pay, note: tx(L.note), where: '→ ' + dest.name };
+  }, 5);
 
   // ---- the event
   const beacon = X.destBeacon, hudO = { label: '', title: '', sub: '', time: '', low: false, frac: 0, target: null, ledger: null };
+  const session = createMissionSession({
+    wallet: {
+      add: baseAmount => {
+        if (!run) return;
+        const left = missionEngine.getRemainingTime();
+        const bonus = fareTip(baseAmount, 0.9, clamp(left / run.limit, 0, 1));
+        run.bonus = bonus;
+        run.total = baseAmount + bonus;
+        X.addFare(run.total);
+      },
+    },
+    onObjectiveComplete: ({ objective }) => {
+      if (!run || objective.id !== 'pickup-order' || run.phase !== 'load') return;
+      run.t = 0; setMissionPhase(X, run, 'ride');
+      run.marker = startMissionRouteGuidance(X, run.dest.x, run.dest.z, COL);
+      run.ledger = [tx(L.base) + ' ' + eur(run.base)];
+    },
+    onOutcome: ({ ok }) => {
+      if (!run || run.phase === 'drop') return;
+      finish(run, ok);
+    },
+    events: { 'pd-drowned': (delivery, _event, engine) => { if (delivery.phase === 'ride') engine.fail('drowned'); } },
+  });
+  const missionEngine = session.engine;
+
   X.kinds.delivery = {
+    engine: missionEngine,
     start(slot) {
-      const q = slot.quoted || (() => { const dest = customer(slot) || tribunale(), d = Math.hypot(dest.x - slot.x, dest.z - slot.z); return { dest, d, len: d * ROAD_K, pay: pay(d * ROAD_K) }; })();
+      const q = slot.quoted || (() => { const dest = customer(slot) || tribunale(), d = Math.hypot(dest.x - slot.x, dest.z - slot.z); return { dest, d, len: d * ROAD_K, pay: farePrice(d * ROAD_K) }; })();
       slot.quoted = null;
-      const it = ITEMS[slot.item], g = parcelGeo(it.c[0], it.c[1]), m = new THREE.MeshBasicMaterial({ vertexColors: true }), mesh = new THREE.Mesh(g, m);
+      const g = deliveryParcel(ITEMS[slot.item].c), m = new THREE.MeshBasicMaterial({ vertexColors: true }), mesh = new THREE.Mesh(g, m);
       mesh.frustumCulled = false; mesh.rotation.order = 'YXZ'; mesh.scale.setScalar(0.001); mesh.visible = true; X.scene.add(mesh);
-      run = { slot, dest: q.dest, d: q.d, len: q.len, base: q.pay, limit: q.len / V_AVG + SLACK, left: 0, phase: 'load', t: 0, mesh, g, m, owner: slot.callers.slice(), customer: -1, marker: null, total: 0, ok: false, said: false };
-      slot.callers = [];   // the owner stays in the world until the job is over (src/event-fares.js does the same with its passengers)
-      run.left = run.limit;
+      const limit = q.len / V_AVG + SLACK;
+      run = { slot, dest: q.dest, d: q.d, len: q.len, base: q.pay, limit, phase: 'load', t: 0, mesh, owner: takeMissionCallers(slot), customer: -1, marker: null, bonus: 0, total: 0, ok: false, said: false };
+      session.start(run, {
+        id: 'job-delivery',
+        titleIt: q.dest.name,
+        titleEn: q.dest.name,
+        timeLimit: limit,
+        reward: q.pay,
+        startPosition: { x: car.x, z: car.z },
+        objectives: createMissionObjectives('delivery', [
+          { target: { x: slot.x, z: slot.z }, labelIt: tx(L.loaded), labelEn: L.loaded[1] },
+          { itemId: slot.item, target: { x: q.dest.x, z: q.dest.z }, distanceThreshold: beacon.R, labelIt: tx(L.label), labelEn: L.label[1] },
+        ]),
+      });
       X.calls.hideBeacon(); X.setPhase('board');
       for (const id of run.owner) pedestrians.face(id, car.x, car.z);
-      if (run.owner.length) say(tx(pick(HAND)), () => { const i = pedestrians.info(run.owner[0]); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: groundAt(car.x, car.z) + 2.4, z: car.z }; }, 0.2);
+      const owner = run.owner[0];
+      if (owner !== undefined) say(tx(randomChoice(HAND)), () => {
+        const i = pedestrians.info(owner);
+        return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: groundAt(car.x, car.z) + 2.4, z: car.z };
+      }, 0.2);
       hud.toast(tx(L.loaded), run.dest.name);
     },
     update(dt) {
@@ -126,32 +148,40 @@ export default function setup(X) {
         r.mesh.scale.setScalar(Math.min(1, r.t / 0.35) ** 0.6);   // the parcel pops onto the lapa
         hudO.label = tx(L.label); hudO.title = r.slot.name; hudO.sub = ''; hudO.time = ''; hudO.low = false; hudO.frac = null; hudO.target = null; hudO.ledger = null; hud.set(hudO); X.aim(0, 0, false);
         if (r.t >= LOAD_T) {
-          r.phase = 'ride'; r.t = 0; X.setPhase('ride');
-          X.guide.to(r.dest.x, r.dest.z); beacon.set(r.dest.x, r.dest.z); beacon.show(true); r.marker = X.addMarker(r.dest.x, r.dest.z, COL, 8, 'target');
-          r.ledger = [tx(L.base) + ' ' + eur(r.base)];
+          missionEngine.recordEvent('interact', { interactionId: 'load-parcel' });
         }
         return;
       }
       if (r.phase === 'ride') {
-        r.left -= dt;
-        const d = Math.hypot(car.x - r.dest.x, car.z - r.dest.z), m = Math.max(0, r.left);
-        hudO.label = tx(L.label); hudO.title = r.dest.name; hudO.sub = ITEMS[r.slot.item][X.lang()] + '  ·  ' + (d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m');
-        hudO.time = Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0'); hudO.low = m < 12; hudO.frac = r.left / r.limit; hudO.target = r.dest; hudO.ledger = r.ledger; hud.set(hudO);
+        const d = Math.hypot(car.x - r.dest.x, car.z - r.dest.z), v = speed();
+        if (d < beacon.R && v < 2.0) {
+          missionEngine.recordEvent('deliver', { itemId: r.slot.item });
+          return;
+        }
+        missionEngine.step(dt, v < 2.0 ? { position: { x: car.x, z: car.z } } : {});
+        if (!run || r.phase !== 'ride') return;
+        const left = missionEngine.getRemainingTime();
+        hudO.label = tx(L.label); hudO.title = r.dest.name; hudO.sub = ITEMS[r.slot.item][X.lang()] + '  ·  ' + missionDistance(d);
+        hudO.time = formatClock(left); hudO.low = left < 12; hudO.frac = left / r.limit; hudO.target = r.dest; hudO.ledger = r.ledger; hud.set(hudO);
         X.aim(r.dest.x, r.dest.z, true);
-        if (d < beacon.R && speed() < 2.0) finish(r, true); else if (r.left <= 0) finish(r, false);
         return;
       }
-      if ((r.drop -= dt) <= 0) X.endEvent(r.ok);   // the result card is up
+      updateMissionResult(X, r, dt, r.ok);
     },
     stop() {
-      const r = run; if (!r) return; run = null;
-      X.scene.remove(r.mesh); r.g.dispose(); r.m.dispose();
-      for (const id of r.owner) pedestrians.remove(id);
-      if (r.customer >= 0) pedestrians.remove(r.customer);
-      beacon.show(false); if (r.marker) X.dropMarker(r.marker); X.guide.off();
+      const r = run;
+      run = null;
+      runMissionCleanup([
+        session.stop,
+        ...(r ? [
+          () => removeMissionProps(X.scene, r.mesh),
+          ...r.owner.map(id => () => pedestrians.remove(id)),
+          () => { if (r.customer >= 0) pedestrians.remove(r.customer); },
+          () => stopMissionRoute(X, false, r, 'marker'),
+        ] : []),
+      ]);
     },
   };
-  addEventListener('pd-drowned', () => { if (run && run.phase === 'ride') finish(run, false); });   // the sea ends the run like the clock
 
   // the parcel rides behind the seat, yaw and lift as the passengers do (src/missions.js seatFn)
   function place(r) {
@@ -159,21 +189,18 @@ export default function setup(X) {
     r.mesh.position.set(car.x + sn * sz, groundAt(car.x, car.z) + car.lift + sy, car.z + cs * sz); r.mesh.rotation.y = car.th;
   }
   function finish(r, ok) {
-    r.phase = 'drop'; r.ok = ok; r.drop = ok ? DROP_T : 3.2; X.setPhase('drop');
-    beacon.show(false); if (r.marker) { X.dropMarker(r.marker); r.marker = null; } X.guide.off(); X.aim(0, 0, false);
+    r.ok = ok; beginMissionResult(X, r, ok ? DROP_T : 3.2, 'drop');
+    stopMissionRoute(X, false, r, 'marker'); X.aim(0, 0, false);
     if (!ok) {
       r.mesh.visible = false;
-      hud.result(`<h3>${esc(tx(L.late))}</h3><div class="row"><span>${esc(tx(L.cold))}</span></div>`, 3);
+      hud.result(tx(L.late), [[tx(L.cold)]], 3);
       return;
     }
-    const bonus = Math.round(r.base * 0.9 * clamp(r.left / r.limit, 0, 1) * 2) / 2, total = r.base + bonus; r.total = total; X.addFare(total);
+    const bonus = r.bonus, total = r.total;
     r.mesh.visible = false;
     const d = r.dest, sp = X.sideSpot({ x: d.x, z: d.z, dx: d.dx, dz: d.dz, w: d.w }, d.w / 2 + 1.5);   // the customer waits on the kerb and takes the parcel
-    if (sp) { r.customer = pedestrians.spawnScripted(pick(['suit', 'suit2', 'signora', 'ragazzo', 'shopper', 'nonno']), sp.x, sp.z); if (r.customer >= 0) { pedestrians.face(r.customer, car.x, car.z); say(tx(pick(THANKS)), () => { const i = pedestrians.info(r.customer); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: groundAt(car.x, car.z) + 2.4, z: car.z }; }, 0.4); } }
-    hud.result(`<h3>${esc(d.name)}</h3>
-      <div class="row"><span>${esc(tx(L.base))}</span><span>${eur(r.base)}</span></div>
-      <div class="row"><span>${esc(tx(L.bonus))}</span><span>+ ${eur(bonus)}</span></div>
-      <div class="row tot"><span>${esc(tx(L.total))}</span><span>${eur(total)}</span></div>`, 4.2);
+    if (sp) { r.customer = pedestrians.spawnScripted(randomChoice(['suit', 'suit2', 'signora', 'ragazzo', 'shopper', 'nonno']), sp.x, sp.z); if (r.customer >= 0) { pedestrians.face(r.customer, car.x, car.z); say(tx(randomChoice(THANKS)), X.charHead(r.customer), 0.4); } }
+    hud.result(d.name, [[tx(L.base), eur(r.base)], [tx(L.bonus), '+ ' + eur(bonus)], [tx(L.total), eur(total), true]], 4.2);
     if (bonus >= r.base * 0.5) hud.burst();
   }
 }

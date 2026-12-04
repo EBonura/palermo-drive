@@ -15,7 +15,7 @@ const REF = { land: [900, 480], port: [420, 760] };
 const root = document.documentElement;
 const probe = document.createElement('div');
 probe.setAttribute('aria-hidden', 'true');
-probe.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none;z-index:-1;contain:strict';
+probe.className = 'pd-viewport-probe';
 const fire = () => dispatchEvent(new CustomEvent('pd-viewport', { detail: vp }));
 function measure() {
   if (!probe.isConnected) (document.body || root).appendChild(probe);

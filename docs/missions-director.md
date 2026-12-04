@@ -9,22 +9,34 @@ Since 22 Nov 2026 the jobs reach the lapa as calls while it drives (`src/mission
 3. The call card shows who, the line, where, and the pay. Q, a tap, or X on a pad answers. Ignoring it costs nothing.
 4. An offer with a caller: the route leads to the slot, the caller stands on the kerb, stopping next to them starts the event. An `instant` offer starts at once.
 
+## Adding a food hunt
+
+For another location using an existing collectible, add a unique place to `FOOD_PLACES` in `assets/missions/event-places.json`, following the fields of Benny's entry. Add its ID to `HUNT_PLACES`. The item must exist in the same catalog's `ITEMS`. Run `node assets/missions/snap-places.mjs` to bake the road point and pickup tour, and review the generated changes. The dispatcher creates the slot and the Director can offer it. The Food controller supplies the timer, pickups, return trip, payment and completion record. Test the location through `?debug&event=food:<id>&auto`. Adding a place to the hunt list also affects its availability as a Tekkamancia pickup. Use the existing `additionalShops` list if the same shop should offer both activities.
+
 ## Adding a job type
 
-One file, `src/job-<name>.js`, with a default export `setup(X)`, listed in `src/jobs.js`. Keep everything of the job in that file, its words too (Italian or Palermitan first, English second, as `[it, en]` pairs or `X.T(it, en)`); Palermitan written by us is a DRAFT for the owner and is marked so in a comment.
+List the job setup module in the lazy catalog in `src/missions.js`. For an instant, single-objective timed job, follow Hit or Quiet. Put the objective ID and type in `missionProfiles` in `assets/gameplay/mission-objectives.json`. Supply per-run values when creating its objectives. For example, Hit sets the count from the accepted offer:
 
 ```js
-export default function setup(X) {
-  X.director.add('hit', far => {            // far: metres the search may reach (900, or 1800 on a second round)
-    return { slot: { id: 'hit:1', kind: 'hit', x: X.car.x, z: X.car.z }, instant: true,
-      who: 'Tanino', line: X.T('...', '...'), pay: 30, note: X.T('se ce la fai', 'if you make it'), ped: 'tuta', col: '#ff5a4a' };
-  });
-  X.kinds.hit = { start(slot) {}, update(dt) {}, stop() {}, tick(dt, idle) {} };
-}
+let controller;
+controller = createInstantTimedJob(X, 'job-hit', {
+  kind: 'hit', order: 3, slot, render, result,
+  find() {
+    const run = prepareRun();
+    return run && { data: run, offer: { ped, col, pay: run.pay, who, line } };
+  },
+  start(slot, run) {
+    const [objective] = createMissionObjectives('hit', [{ count: run.n }]);
+    controller.start(run, { titleIt, titleEn, objective });
+  },
+});
 ```
 
-- `X.kinds[kind]`: `start(slot)` when the event begins, `update(dt)` every frame while any event runs (return at once unless yours is the one), `stop()` when any event ends (clean up; called for every kind), `tick(dt, idle)` every frame always (for things that live in the world).
-- End your event with `X.endEvent(ok)`. Pay with `X.addFare(euro)` (multiply your base numbers by `PAY_X` from `src/economy.js`). Show progress with `X.hud.set({ label, title, sub, time, frac, target })` every frame, results with `X.hud.result(html, secs)`, short lines with `X.hud.toast(text, sub)`.
+`createInstantTimedJob(X, id, options)` composes the existing `createTimedJob` lifecycle with Director and `X.kinds` registration; `options` takes `kind`, stable `order`, `slot`, `find`, `start` and the timed controller options (`advance`, `render`, `result`, `afterResult`, `events`). `find()` returns `null` or `{ data, offer }`; the helper positions the shared slot, marks the offer instant, and scopes its prepared data to that offer so stale drops cannot clear a newer one. `start(slot, data)` receives the accepted prepared run. The controller returned by `createInstantTimedJob` retains the `createTimedJob` API. A direct start with no prepared offer still reaches the job's start callback, which can retain its test-link fallback behavior.
+
+- The dispatcher calls `start(slot)` on acceptance and `update(dt)` on the active controller. Supply `tick(dt, idle)` only for ambient work. Use `stop()` for ending a run and `dispose()` for releasing controller-owned lifetime resources.
+- Use `X.hud.set({ label, title, sub, time, frac, target })` for progress, `X.hud.result(title, rows, seconds)` for results and `X.hud.toast(text, sub)` for short lines. For a manually settled job, publish the payout once with `X.addFare(euro)` and the outcome with `X.endEvent(ok)`. Timed jobs already perform both operations.
+
 - The leash: an event is failed when the lapa strays 520 m from `slot.x, slot.z`. A job that moves gives its slot `leash: () => ({ a: [x, z], b: [x, z], r })`.
 - A job with a caller pushes a slot into `X.slots` shaped like the ones `mkSlot` makes in `src/missions.js` (`id, kind, sub, name, x, z, dx, dz, w, callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null`, plus `ped` for the look and `callLine` for what they shout), adds its kind to `JOBS` and a colour to `KIND_COLOR` (both from `src/event-calls.js`), and uses `X.director.place(kind, far)` and `X.director.face(slot)` in its `find`.
 - Useful on `X`: `car, vehicle, pedestrians, traffic, scene, camera, game, params, groundAt, now, isNight, speed, say, driverPos, seatPos, seatFn, guide, aim, makeBeacon, addMarker, dropMarker, destBeacon, snapRoad, sideSpot, findSpot, walls2d, proj(lat, lon), T, lang, eur, hud, toast`.

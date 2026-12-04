@@ -48,16 +48,25 @@ Stu gioco è gratis e open source, si u pagaisti ti futtiaru i picciuli.
 
 ## Controls
 
-| | Keyboard | Phone |
-| --- | --- | --- |
-| Drive | WASD or arrow keys | pads on both sides |
-| Handbrake | Space | FRENO |
-| Big map, change place | G, or click the minimap | tap the minimap |
-| Nitro | Shift | NOS |
-| Fly (hold to climb, needs the wings) | F | VOLA |
-| Horn | H | CLACSON |
-| Menu | Esc or P | the button top left |
-| Radio | M next track, N on/off | in the menu |
+| Action | Keyboard | Standard gamepad | Phone |
+| --- | --- | --- | --- |
+| Drive / steer | W/A/S/D or arrow keys | Left stick; RT gas, LT brake / reverse | Steering, GAS and RETRO pads |
+| Handbrake / jump on foot | Space | LT brakes; in a hard turn it also handbrakes. A jumps on foot | FRENO; on foot, the jump button |
+| Nitro / run / sprint on foot | Shift; Shift+Ctrl sprints | A nitro; RT runs, fully pressed RT sprints | NOS/Corri; hold CORRI and SPRINT together to sprint |
+| Horn | H | B | CLACSON |
+| Fly (requires wings) | Hold F | Hold RB | VOLA pad (shown with wings) |
+| Wheelie / hazard lights | On scooters, motorcycles and bicycles, hold W + X while accelerating; X toggles hazards on other vehicles | On two-wheelers, hold RT and pull the right stick down | IMPENNA pad while accelerating; X toggles hazards on other vehicles |
+| Exit, take a nearby vehicle, get back in | E exits or takes a nearby vehicle when its prompt is available; Q returns to your last vehicle on foot | LB exits / takes a nearby vehicle; RB returns to your vehicle on foot | Contextual exit / get-in button and nearby-vehicle prompt |
+| Change vehicle | V cycles owned vehicles when at least two are owned | Open the Garage from the menu | Open the Garage from the menu |
+| Big map / change start | G, or click the minimap; number keys jump to a start point | Select opens the map; in the picker, left stick pans, right stick moves the pointer, A clicks, LT/RT zoom | Tap the minimap |
+| Menu / camera | Esc or P / C | Start / Y | Menu button / Camera in the menu |
+| Radio | M next track, N on/off, K station | D-pad right next track, left radio on/off | Radio controls in the menu |
+| Walk / look around on foot | WASD or arrows; Shift runs; Shift+Ctrl sprints; Z/X look | Left stick moves; RT runs, RT above 92% sprints; right stick looks | Movement pads; hold CORRI and SPRINT together to sprint; drag to look |
+| Talk / drink | T opens the nearby-player talk wheel online; B drinks at a pub or the rave after dark | D-pad up talks online; down drinks | Talk button online; BERE appears at a pub or the rave after dark |
+| Headlights / indicators / in-seat vehicle parts | L headlights, [ / ] indicators, O doors and K hood / trunk when stopped (if fitted) | No direct gamepad binding | No direct in-seat binding; a nearby part prompt can be used on foot. The IMPENNA pad sends X, which toggles hazards in non-motorcycles |
+| Reset / back on the road | R | L3 | In the menu |
+
+Some inputs are context-sensitive: K also changes the radio station, F punches on foot, and X is used for hazards, two-wheel wheelies and looking right on foot. Doors and hood / trunk controls depend on the vehicle's capabilities and require it to be stopped. In a car or bus, C cycles through chase, interior, bonnet or front, distant chase, interior with tablet, interior with mirrors, and overhead. See the [gameplay audit](docs/gameplay-piedi/AUDIT.md) for the controls and verification details. These mappings describe current source paths; they are not a claim of testing every vehicle or physical controller.
 
 ## Run it locally
 
@@ -116,7 +125,7 @@ The game's code is under the MIT licence, see [LICENSE](LICENSE). That covers th
 - Terrain: AWS Terrain Tiles (Mapzen terrarium; sources include SRTM).
 - Radio music: Alamia e Sperandeo (Seamusica S.r.l.) and CC BY 4.0, CC0 and public domain tracks; Terrorage plays outside the Krust pub. Full attribution in `assets/music/CREDITS.md`.
 - Vehicles and textures are drawn in code. Sound effects are CC0, see `assets/CREDITS.md`.
-- Pedestrian sprites (the street crowd, the stadium's tifosi, the coachmen and the driver in every vehicle, the default one or the one you make in the Garage) are composed from layers of the Universal LPC Spritesheet Character Generator (Liberated Pixel Cup contributors) with our own painted details; authors, licences and links of every layer are in `assets/peds/lpc/CREDITS.md`, the licence note for that folder is `assets/peds/lpc/LICENSE.md`, and the atlas is rebuilt with `node tools/lpc/build.mjs`. The default driver is baked into `src/driver-default.js` by `node tools/lpc/default-driver.mjs` (run it again after changing `defaultSpec()` in `src/driver-compose.js`).
+- Pedestrian sprites (the street crowd, the stadium's tifosi, the coachmen and the driver in every vehicle, the default one or the one you make in the Garage) are composed from layers of the Universal LPC Spritesheet Character Generator (Liberated Pixel Cup contributors) with our own painted details; authors, licences and links of every layer are in `assets/peds/lpc/CREDITS.md`, the licence note for that folder is `assets/peds/lpc/LICENSE.md`, and the atlas is rebuilt with `node tools/lpc/build.mjs`. The default driver is baked into `src/driver-default.js` by `node tools/lpc/default-driver.mjs` (run it again after changing `defaultSpec()` in `src/vehicles/driver-compose.js`).
 - three.js (MIT). Fonts: SIL Open Font License.
 
 Design notes, faithfulness reviews, performance and security notes: `docs/` (`PERF.md`, `SECURITY.md`).

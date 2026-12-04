@@ -1,0 +1,187 @@
+{
+  "styles": {
+    "cart": {
+      "stock": {
+        "rings": [
+          [
+            0.93,
+            0.055,
+            5,
+            24,
+            "trim"
+          ],
+          [
+            0.995,
+            0.02,
+            4,
+            24,
+            "dark"
+          ]
+        ],
+        "spokes": {
+          "count": 4,
+          "length": 1.86,
+          "width": 0.06,
+          "widthScale": 0.7,
+          "material": "wood"
+        },
+        "hub": {
+          "radius": 0.12,
+          "extraWidth": 0.05,
+          "segments": 8,
+          "material": "trim"
+        }
+      }
+    },
+    "lapa": {
+      "tyreSegments": 16,
+      "rimRadius": 0.78,
+      "stock": [
+        {
+          "radius": 0.78,
+          "extraWidth": 0.012,
+          "segments": 14,
+          "material": "white"
+        },
+        {
+          "radius": 0.4,
+          "extraWidth": 0.026,
+          "segments": 10,
+          "material": "chrome"
+        },
+        {
+          "box": true,
+          "material": "dark",
+          "extraWidth": 0.03,
+          "height": 0.03,
+          "length": 0.5
+        }
+      ]
+    },
+    "bike": {
+      "tyreSegments": 14,
+      "rimRadius": 0.72,
+      "stock": [
+        {
+          "radius": 0.74,
+          "extraWidth": 0.01,
+          "segments": 14,
+          "material": "alu"
+        },
+        {
+          "radius": 0.2,
+          "extraWidth": 0.03,
+          "segments": 10,
+          "material": "chrome"
+        },
+        {
+          "count": 3,
+          "length": 1.3,
+          "width": 0.1,
+          "extraWidth": 0.03,
+          "material": "dark"
+        }
+      ]
+    },
+    "car": {
+      "tyreSegments": 16,
+      "rimRadius": 0.72,
+      "stock": [
+        {
+          "radius": 0.72,
+          "extraWidth": 0.012,
+          "segments": 16,
+          "material": "dark"
+        },
+        {
+          "count": 3,
+          "length": 1.4,
+          "width": 0.15,
+          "extraWidth": 0.03,
+          "material": "chrome"
+        },
+        {
+          "radius": 0.2,
+          "extraWidth": 0.036,
+          "segments": 10,
+          "material": "gold"
+        }
+      ]
+    }
+  },
+  "finishes": {
+    "oro": {
+      "dish": "gold",
+      "hub": "gold"
+    },
+    "neri": {
+      "dish": "dark",
+      "hub": "black",
+      "stripe": true
+    },
+    "cromati": {
+      "dish": "chrome",
+      "hub": "chrome"
+    },
+    "spinner": {
+      "dish": "chrome",
+      "hub": "chrome",
+      "spinner": true
+    },
+    "rosa": {
+      "dish": "pink",
+      "hub": "pink"
+    },
+    "bianchi": {
+      "dish": "white",
+      "hub": "chrome"
+    }
+  },
+  "tuned": {
+    "dish": {
+      "extraWidth": 0.012,
+      "segments": 14
+    },
+    "hub": {
+      "radius": 0.22,
+      "extraWidth": 0.034,
+      "segments": 10
+    },
+    "spokes": {
+      "count": 3,
+      "length": 1.36,
+      "width": 0.14,
+      "extraWidth": 0.03
+    },
+    "stripe": {
+      "color": [
+        "#f27aa8",
+        0.5,
+        0.2
+      ],
+      "radius": 0.7,
+      "tube": 0.03,
+      "segments": [
+        4,
+        18
+      ]
+    }
+  },
+  "spinner": {
+    "blades": {
+      "count": 3,
+      "length": 1.62,
+      "width": 0.17,
+      "extraWidth": 0.02,
+      "material": "chrome",
+      "offset": 0.02
+    },
+    "hub": {
+      "material": "gold",
+      "radius": 0.16,
+      "width": 0.04,
+      "segments": 8,
+      "offset": 0.03
+    }
+  }
+}

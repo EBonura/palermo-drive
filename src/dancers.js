@@ -27,7 +27,7 @@ import { getRadio } from './radio.js';
 import { onAudioRecover } from './audio-recover.js';
 import { DANCE_CAST } from '../assets/peds/sprites.js';
 import { MARTORANA } from './lmc-martorana.js';
-import { buildPolizia } from '../assets/traffic/police-models.js';
+import { buildPolizia } from '../assets/traffic/models.js';
 import { makeMaterial } from '../assets/traffic/models.js';
 
 // the beats of bushwick-tarantella.m4a in hundredths of a second (494 of them; the file is 202.34 s long)
