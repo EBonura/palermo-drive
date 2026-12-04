@@ -150,6 +150,7 @@ export function setupGamepad({ game, car, turnFootView }) {
   function frame(t) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, Math.max(0, (t - lastT) / 1000)); lastT = t;
+    if (car) car.footStick = 0;   // on foot the left stick turns in proportion; set again below only while walking
     const list = pads(); if (!list.length) return;
     const gp = list.find(g => g.buttons.some(b => b.pressed) || g.axes.some(a => Math.abs(a) > 0.5)) || list[0];
     const b = i => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4);
@@ -175,9 +176,10 @@ export function setupGamepad({ game, car, turnFootView }) {
       if (car?.onFoot) {
         const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0;
         const lookX = Math.abs(rx) > 0.18 ? rx : 0, lookY = Math.abs(ry) > 0.18 ? ry : 0;
-        if (lookX || lookY) turnFootView?.(lookX * dt * 2.7, lookY * dt * 1.5);
+        if (lookX || lookY) turnFootView?.(-lookX * dt * 2.7, lookY * dt * 1.5);   // a positive view turn is to the left
+        car.footStick = curve(ax);
       }
-      hold('KeyA', ax < -0.3); hold('KeyD', ax > 0.3);
+      hold('KeyA', !car?.onFoot && ax < -0.3); hold('KeyD', !car?.onFoot && ax > 0.3);
       hold('KeyW', car?.onFoot ? ay < -0.3 : b(7)); hold('KeyS', car?.onFoot ? ay > 0.3 : b(6));
       // LT is the brake, reverse from a stop, and the handbrake: held while turning hard at speed it also locks the rear wheels, to slide the corner
       slide = b(6) && car && car.vf > 7 && Math.abs(ax) > (slide ? 0.35 : 0.55);
