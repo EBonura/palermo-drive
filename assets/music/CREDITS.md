@@ -93,6 +93,7 @@ Changes made to every track: leading silence trimmed, loudness normalised to abo
 | No Work (`stesso-sporco-sangue-no-work`) | Stesso Sporco Sangue | Audio file sent by WhatsApp |
 | Beer! Sex!... And Fuckin' Roll!!! (`inside-the-hole-beer-sex-and-fuckin-roll`) | Inside The Hole (from Impressions, 2011) | https://www.youtube.com/watch?v=5CaJfw7rFS0 (Inside the Hole - Topic) |
 | Playboy (`lemmerde-playboy`) | Lemmerde (from Catarsiaddosso) | File shared by Francesco Less on Google Drive |
+| Mind Eulogy (`cerberus-heads-mind-eulogy`) | Cerberus Heads | WAV sent by email |
 
 ## Radio Palifornia
 
