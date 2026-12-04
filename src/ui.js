@@ -914,7 +914,7 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
       case 'radioStation': { const r = getRadio?.(); if (!r) return; r.unlock(); r.setStation(); return; }   // the next station; a radio not started yet starts on it
       case 'radioPower': { const r = getRadio?.(); if (!r) return; const first = idleAtDown; idleAtDown = false; if (first || r.view.mode === 'idle') r.unlock(); else r.toggle(); return; }   // the very first tap only starts the radio, it does not also switch it off
       case 'qCam': vehicle.cycleCamera?.(); return;
-      case 'qReset': return vehicle.placeAt(vehicle.car.x, vehicle.car.z);
+      case 'qReset': return game.backOnRoad ? game.backOnRoad() : vehicle.placeAt(vehicle.car.x, vehicle.car.z);
       case 'qFull': return fullscreen();
     }
   }
