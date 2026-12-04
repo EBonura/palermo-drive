@@ -58,6 +58,7 @@ import { PIAZZA2 } from './lmc-piazza2.js';
 import { SAN_DOMENICO } from './lmc-sandomenico.js';   // the Chiesa di San Domenico: front, two bell towers, nave (src/lmc-sandomenico.js)
 import { EUFEMIA } from './lmc-eufemia.js';   // the sign of the Hotel Eufemia in Isola delle Femmine, the destination of the U cuinnutu fare (src/lmc-eufemia.js)
 import { MONUMENTS } from './lmc-monuments.js';   // statues, columns, obelisks, the Capaci stelae and the Fontana d'Ercole (src/lmc-monuments.js)
+import { UNI } from './lmc-uni.js';   // the University campus (src/lmc-uni.js)
 
 export const CITY_LANDMARKS = [
   POLITEAMA, STADIO, UTVEGGIO, SANTUARIO, ZISA, CUBA, EREMITI, PONTE_AMM, NORMANNI,
@@ -80,4 +81,5 @@ export const CITY_LANDMARKS = [
   SAN_DOMENICO, SAN_FRANCESCO, SANT_AGOSTINO, SALVATORE, SANT_IGNAZIO, POSTE,
   ...TOWN_LANDMARKS,
   ...MONUMENTS,
+  ...UNI,
 ];

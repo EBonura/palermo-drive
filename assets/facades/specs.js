@@ -13,6 +13,13 @@
 //   walls[i].canopy: { k: [first bay, last bay + 1] (may be fractional), dy?: m above the first floor line (negative: below), dp?: depth m }   a glazed entrance canopy as geometry
 //   src: photo source note (not used by the game)
 export default {
+  // University, Ingegneria (Viale delle Scienze): long white blocks with rows of wide windows, no balconies (Wikimedia Commons "Facoltà di Ingegneria Palermo.JPG", reference only).
+  'w44331834': { name: 'Ingegneria', style: 'pw', balc: 'none', ground: 'blind', corn: 0.15, col: '#dedcd4', grime: 0.15 },
+  'w44333866': { name: 'Ingegneria', style: 'pw', balc: 'none', ground: 'blind', corn: 0.15, col: '#dedcd4', grime: 0.15 },
+  'r15682152.0': { name: 'Ingegneria', style: 'pw', balc: 'none', ground: 'blind', corn: 0.15, col: '#dedcd4', grime: 0.15 },
+  'w44335413': { name: 'Ingegneria', style: 'pw', balc: 'none', ground: 'blind', corn: 0.15, col: '#dedcd4', grime: 0.15 },
+  'w44335414': { name: 'Ingegneria', style: 'pw', balc: 'none', ground: 'blind', corn: 0.15, col: '#dedcd4', grime: 0.15 },
+  'w44335419': { name: 'Ingegneria', style: 'pw', balc: 'none', ground: 'blind', corn: 0.15, col: '#dedcd4', grime: 0.15 },
   // Piazza Marina: bare golden tufa, three storeys of pointed/round-arched windows, banded ground floor, crenellated cornice.
   'r4779985.0': { name: 'Palazzo Galletti', style: 'bar', floors: 3, g0: 4.8, win: 'arch', balc: 'none', ground: 'rustic', corn: 0.5, stone: true, col: '#b5a070', grime: 0.35,
     src: 'https://commons.wikimedia.org/wiki/File:Palazzo_Galletti_-_Piazza_Marina_-_Palermo_-_Italy_2015.JPG' },
