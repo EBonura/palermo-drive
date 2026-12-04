@@ -168,6 +168,8 @@ export function setupGamepad({ game, car, turnFootView }) {
       const offer = !!document.querySelector('.pd-online-bar');
       if (offer && A) { eatA = true; tap('KeyY'); } else if (offer && B) { eatB = true; tap('KeyN'); }
       // a button still down from the screen before (B that closed the menu, RB that got in) does nothing until let go: no horn, nitro or take-off by itself
+      const bustOk = document.querySelector('#pd-busted.on button');   // the police card: A sends it away
+      if (bustOk && A && !offer) { eatA = true; bustOk.click(); }
       const mode = car?.onFoot ? 'foot' : 'car';
       if (mode !== wasMode) { wasMode = mode; eatA = b(0); eatB = b(1); eatRB = b(5); }
       if (!b(0)) eatA = false; if (!b(1)) eatB = false; if (!b(5)) eatRB = false;
