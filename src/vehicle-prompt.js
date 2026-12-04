@@ -2,7 +2,7 @@
 // same interaction. It lives in the HUD and never takes focus by itself.
 const NAMES = {
   panda: 'Panda', punto: 'Punto', smart: 'Smart', taxi: 'Taxi',
-  vespa: 'Vespa', vespaB: 'Vespa', scooter: 'Scooter', motorino: 'Motorino',
+  vespa: 'Vispinu', vespaB: 'Vispinu', scooter: 'Scooter', motorino: 'Motorino',
   bus: 'Autobus', teamBus: 'Bus della squadra', van: 'Furgone',
   calessino: 'Calessino', lapa50: 'Lapa 50', tascia: 'Tascia', apetaxi: 'Ape Taxi',
   apePick: 'Ape Pick-up', apeCrate: 'Ape', apeFrutta: 'Ape Frutta',

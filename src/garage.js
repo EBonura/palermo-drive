@@ -26,7 +26,7 @@ export const VEHICLES = [
     'Cassoni di arance e limoni: lenta, carica e pronta a ribaltarsi.', 'Crates of oranges and lemons: slow, loaded and ready to tip over.'),
   V('lapa50', 'lapa', 'Lapa 50', 'Lapa 50', 'Il furgoncino', 'The little van', 20, [4, 5, 4],
     'Il furgoncino di Ballarò: piccolo, svelto e sempre in ritardo.', 'The Ballarò market van: small, quick and always late.'),
-  V('vespa', 'bike', 'Vespa', 'Vespa', 'Classica, rotonda', 'Classic and round', 60, [6, 7, 6],
+  V('vespa', 'bike', 'Vispinu', 'Vispinu', 'Classica, rotonda', 'Classic and round', 60, [6, 7, 6],
     'Mezza Palermo ci va al mare: rotonda, scattante, pronta all’impennata.', 'Half of Palermo rides one to the beach: round, nippy, ready to wheelie.'),
   V('scooterone', 'bike', 'Scooterone', 'Big-wheel scooter', 'Ruote grandi, bauletto', 'Big wheels, top box', 80, [8, 4, 7],
     'Ruote grandi e bauletto: si mangia le buche e non si ferma mai.', 'Big wheels and a top box: eats potholes and never slows down.'),
