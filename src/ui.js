@@ -1346,9 +1346,9 @@ export function setupUI({ cloud, game, goals, applySettings, missions, suca, tap
     return true;
   }
   function goGoal(id) {
-    const x = jGoals.find(g => g.id === id), act = x && goalAction(x); if (!act) return;
-    if (act[0] === 'garage') return act('garage');
-    if (act[0] === 'go') { const m = missionFor(x); if (m) askGo({ ...m, goal: id }); return; }
+    const x = jGoals.find(g => g.id === id), ga = x && goalAction(x); if (!ga) return;   // not 'act': that is the shell's own act(name, el)
+    if (ga[0] === 'garage') return act('garage');
+    if (ga[0] === 'go') { const m = missionFor(x); if (m) askGo({ ...m, goal: id }); return; }
     const p = goals.places(x)[0]; if (p) askGo({ goal: id, name: x.name[lang === 'it' ? 0 : 1], x: p[0], z: p[1], night: x.go.night, day: x.go.day });
   }
   // Vai: straight there, unless a mission is running (the same warning as "Back to menu") or the mission only exists at the other time of day, which is offered as a clock skip.
