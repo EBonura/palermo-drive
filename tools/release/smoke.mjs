@@ -24,7 +24,8 @@ for (const [tag, w, h] of [['garage', 1280, 720], ['garage phone', 844, 390]]) {
 }
 for (const [tag, w, h, at] of [['drive centre', 1280, 720, '15,5'], ['drive phone', 844, 390, '-1250,250'], ['drive coast', 1280, 720, '-3000,-10100']]) {
   const { p, errs } = await open(w, h, `debug&play&p2p=off&at=${at}`); await p.waitForFunction(() => window.game?.car, { timeout: 60000 }).catch(() => errs.push('no game')); await wait(4000);
-  const moved = await p.evaluate(() => new Promise(res => { const g = window.game, c = g.car, x = c.x, z = c.z; g.keys.ArrowUp = true; g.keys.KeyW = true; setTimeout(() => { g.keys.ArrowUp = false; g.keys.KeyW = false; res(Math.round(Math.hypot(c.x - x, c.z - z))); }, 6000); })).catch(() => -1);
+  const pos = () => p.evaluate(() => [window.game.car.x, window.game.car.z]);
+  const moved = await (async () => { const [x, z] = await pos(); await p.keyboard.down('ArrowUp'); await wait(6000); await p.keyboard.up('ArrowUp'); const [x1, z1] = await pos(); return Math.round(Math.hypot(x1 - x, z1 - z)); })().catch(() => -1);
   if (moved < 5) errs.push('the lapa did not move (' + moved + ' m)');
   say(tag, errs, moved + ' m'); await p.close();
 }
