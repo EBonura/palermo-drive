@@ -16,7 +16,9 @@ import { D, groundY, hooks } from './core.js';
 import { garage, cleanLook, lookKey, LIVERIES as ALL_LIVERIES, VEHICLES } from './garage.js';
 import { buildVehicleModel, buildLocalRig, repaint, tickShared, geoKey } from './vehicle-models.js';
 import { createVehicleAudio } from './vehicle-audio.js';
-import { createRadioTablet, createNavigationPhone, createCockpitMirrors } from './cockpit-display.js';
+import { createRadioTablet, createNavigationPhone, createCockpitMirrors, createCarCabin, layoutCockpitDisplays } from './cockpit-display.js';
+import { VEHICLE_FAMILIES } from './vehicles/parametric-vehicles.js';
+import { defineChassisReference } from './vehicles/vehicle-construction.js';
 import { createVehicleEvents } from './vehicle-events.js';
 import { createSphere } from './vehicle-sphere.js';
 import { createWater, WET_TOP, WET_GRIP } from './vehicle-water.js';   // floats: drive on the sea (src/vehicle-water.js)
@@ -525,7 +527,7 @@ export function createVehicle(env) {
 
   // ---------- camera ----------
   const camState = { mode: 0, init: false, pos: new THREE.Vector3(), lookY: 0, lookLag: false };
-  let cockpit = null, cockpitWheel = null, tablet = null, phone = null, mirrors = null, lastCameraMode = null, interiorActive = false;
+  let cockpit = null, carCabin = null, tablet = null, phone = null, mirrors = null, lastCameraMode = null, interiorActive = false;
   const carCameraNames = ['Esterna', 'Interna', 'Cofano', 'Distante', 'Interna con tablet', 'Interna con specchietti', 'Dall’alto'];
   const otherCameraNames = ['Esterna', 'Distante', 'Cofano', 'Dall’alto'];
   const carCameraEnglish = ['Chase', 'Cockpit', 'Hood', 'Far chase', 'Cockpit with tablet', 'Cockpit with mirrors', 'Top-down'];
@@ -538,55 +540,9 @@ export function createVehicle(env) {
     ['punto', { x: 0.32, y: 1.27, z: -0.22 }],
     ['smart', { x: 0.28, y: 1.34, z: 0.02 }],
     ['taxi', sedanEye], ['polizia', sedanEye], ['carab', sedanEye],
+    ...Object.entries(VEHICLE_FAMILIES).map(([id, family]) => { const [x, y, z] = defineChassisReference(family).cockpit.driverEye; return [id, { x, y, z }]; }),   // Marco's car families, stolen from traffic
   ]);
   function isCameraCar() { return streetData && !previewing ? streetCockpitEyes.has(streetData.model) : !!rig?.A?.cockpitEye; }
-  function makeCockpit() {
-    const root = new THREE.Group();
-    root.name = 'player-cockpit';
-    const material = color => new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, transparent: true });
-    const dark = material(0x34363c), trim = material(0x626267), rim = material(0x17181c);
-    const accent = material(0xf5a9c9);
-    const glass = new THREE.MeshBasicMaterial({ color: 0x9bc4e2, depthTest: false, depthWrite: false, transparent: true, opacity: 0.07 });
-    const sunStrip = new THREE.MeshBasicMaterial({ color: 0x12141a, depthTest: false, depthWrite: false, transparent: true, opacity: 0.42 });
-    const box = (w, h, d, x, y, z, mat, order = 1000) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); mesh.position.set(x, y, z); mesh.renderOrder = order; root.add(mesh); return mesh; };
-    // Positions are in camera space. Keeping the dashboard further away
-    // prevents perspective from cropping the wheel at common aspect ratios.
-    box(2.8, 0.35, 0.22, 0, -0.73, -1.65, dark);
-    box(2.8, 0.035, 0.18, 0, -0.55, -1.65, trim);
-    box(0.52, 0.23, 0.12, 0.29, -0.64, -1.53, rim, 1001);
-    for (const x of [0.17, 0.41]) {
-      box(0.18, 0.064, 0.02, x, -0.58, -1.455, dark, 1002);
-      box(0.14, 0.012, 0.015, x, -0.58, -1.438, trim, 1003);
-    }
-    // Windshield tint, top sun-strip, roof header, and A-pillars
-    box(2.3, 1.4, 0.01, 0, 0.15, -1.50, glass, 998);
-    box(2.3, 0.16, 0.012, 0, 0.78, -1.48, sunStrip, 999);
-    box(2.3, 0.08, 0.06, 0, 0.87, -1.45, dark, 1000);
-    box(0.055, 1.8, 0.045, -1.04, 0.0, -1.45, dark).rotation.z = -0.10;
-    box(0.055, 1.8, 0.045, 1.04, 0.0, -1.45, dark).rotation.z = 0.10;
-    // Instrument cluster hood + twin dial rings
-    box(0.48, 0.13, 0.05, -0.35, -0.52, -1.52, rim, 1001);
-    box(0.27, 0.025, 0.025, -0.35, -0.52, -1.48, trim, 1002);
-    for (const dx of [-0.42, -0.28]) {
-      const dial = new THREE.Mesh(new THREE.RingGeometry(0.032, 0.042, 20), trim);
-      dial.position.set(dx, -0.50, -1.46); dial.renderOrder = 1003; root.add(dial);
-    }
-    // 3-spoke steering wheel with 12-o'clock marker and Rosanero horn badge
-    const wheel = new THREE.Group(); wheel.position.set(-0.30, -0.38, -1.10); wheel.rotation.x = -0.15;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.018, 8, 24), rim); ring.renderOrder = 1003; wheel.add(ring);
-    const marker = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.036, 0.038), accent);
-    marker.position.set(0, 0.155, 0); marker.renderOrder = 1004; wheel.add(marker);
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.025, 0.025), trim);
-    spoke.renderOrder = 1004; wheel.add(spoke);
-    const spokeBottom = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.125, 0.024), trim);
-    spokeBottom.position.set(0, -0.075, 0); spokeBottom.renderOrder = 1004; wheel.add(spokeBottom);
-    const hub = new THREE.Mesh(new THREE.CircleGeometry(0.053, 16), rim);
-    hub.position.z = 0.017; hub.renderOrder = 1005; wheel.add(hub);
-    const badge = new THREE.Mesh(new THREE.CircleGeometry(0.016, 12), accent);
-    badge.position.z = 0.019; badge.renderOrder = 1006; wheel.add(badge);
-    root.add(wheel);
-    root.frustumCulled = false; root.visible = false; scene.add(root); cockpitWheel = wheel; return root;
-  }
   const camClear = createCameraClear({ scene, groundY });
   const cam = { pull: 1, ang: 0, fov: baseFov, trauma: 0, kick: 0, mom: 0, nosEnv: 0, roll: 0, t: 0, lastNosId: 0, lastHit: 0, look: new THREE.Vector3(), up: new THREE.Vector3() };
   function wallHit(x0, z0, x1, z1) {
@@ -625,6 +581,7 @@ export function createVehicle(env) {
     if (!cockpit?.visible) return;
     if (tablet?.root.visible) tablet.update(radioView);
     if (phone?.root.visible) phone.update(minimap, street, now);
+    if (mirrors) mirrors.prewarm?.(renderer, scene);   // compiles the mirror shaders off the frame the mirrors first show
     if (mirrors?.root.visible) mirrors.render(renderer, scene, camera, car, cockpit, now, drawPedestrians);
   }
   function hideCockpit() {
@@ -684,15 +641,14 @@ export function createVehicle(env) {
     cam.roll += (rollT - cam.roll) * Math.min(1, 8 * dt);
 
     if (interior) {
-      if (!cockpit) cockpit = makeCockpit();
+      if (!cockpit) { cockpit = new THREE.Group(); cockpit.name = 'player-cockpit'; cockpit.frustumCulled = false; scene.add(cockpit); }
+      if (!carCabin) carCabin = createCarCabin(cockpit);   // the cabin is data (assets/vehicles/cockpit-cabins.json): glass, pillars, door panels, side windows, dials, the three-spoke wheel
       if (showDisplays && !tablet) tablet = createRadioTablet(cockpit);
       if (!phone) phone = createNavigationPhone(cockpit);
-      if (showMirrors && !mirrors) mirrors = createCockpitMirrors(cockpit);
+      if (!mirrors) mirrors = createCockpitMirrors(cockpit);   // made with the cabin (hidden) so their shaders are compiled before they first show
       const horizontalScale = Math.min(1, camera.aspect / 1.55);
       cockpit.scale.x = horizontalScale;
-      if (tablet) { tablet.root.visible = showDisplays; tablet.root.position.set(0.34, -0.32, -1.32); }
-      phone.root.position.set(showDisplays ? 0.81 : 0.51, -0.31, -1.38);
-      phone.root.rotation.z = -0.035;
+      layoutCockpitDisplays(tablet, phone, 'car', showDisplays);
       if (mirrors) mirrors.root.visible = showMirrors;
       const street = previewing ? null : streetData;
       const anchor = street ? streetCockpitEyes.get(street.model) : rig.A.cockpitEye;
@@ -705,7 +661,7 @@ export function createVehicle(env) {
       camera.lookAt(_p.x + f.x * 24, _p.y - (showDisplays ? 1.2 : 0), _p.z + f.z * 24);
       camera.rotateZ(cam.roll * 0.5 + car.roll * 0.35);
       setNear(0.08); cockpit.position.copy(camera.position); cockpit.quaternion.copy(camera.quaternion); cockpit.visible = true;
-      cockpitWheel.rotation.z = -car.steer * 1.5; camState.init = true;
+      carCabin.update(car); camState.init = true;
       return;
     }
     if (m === 2 && !walking) { // bonnet
