@@ -1309,13 +1309,14 @@ export function createPedestrians(env) {
   function spawnDancer(v) { return spawnScripted(v, 0, 0, false, true); }
   function dance(id, x, z, th, pose, lift) { const c = scripted.get(id); if (!c) return; c.x = x; c.z = z; c.th = th; c.pose = pose; c.lift = lift; }
   let solids = [];
+  const CR = 0.72, PR = 0.3;   // metres: one of the lapa's circles, a person
   const setSolids = list => { solids = list; };
   // the lapa against the dancers, the onlookers and the other solids (runs at 120 Hz with the crowd's): its three circles against a circle of 0.3 m, the same push as a solid prop's (src/props.js solid)
   function bumpSolid(c, x, z, r, sfx2, sfz2) {
     const dx0 = x - c.x, dz0 = z - c.z;
     if (dx0 > 3 + r || dx0 < -3 - r || dz0 > 3 + r || dz0 < -3 - r) return;
     for (let k = 0; k < 3; k++) {
-      const dx = c.x + sfx2 * COFF[k] - x, dz = c.z + sfz2 * COFF[k] - z, d2 = dx * dx + dz * dz, rr = CR + r;
+      const dx = c.x + sfx2 * collisionOffsets[k] - x, dz = c.z + sfz2 * collisionOffsets[k] - z, d2 = dx * dx + dz * dz, rr = CR + r;
       if (d2 >= rr * rr) continue;
       const d = Math.sqrt(d2) || 0.01, nx = dx / d, nz = dz / d, pen = rr - d;
       c.x += nx * pen; c.z += nz * pen;

@@ -41,7 +41,7 @@
 //
 // Test link: ?works=1 puts a site about 150 m ahead a few seconds into the drive. ?debug gives window.__works (the sites, the search state, the pool).
 // Words: the signs, as [italian, english] pairs, are plain Italian on purpose: they are road signs, and the real ones are in Italian (the owner passed them so on 22 Nov 2026).
-import { distanceToSegment } from './math.js';
+import { clamp, distanceToSegment } from './math.js';
 import * as THREE from 'three';
 import { rng, randomBetween } from './rng.js';
 import eventRoutes from '../assets/missions/event-routes.json' with { type: 'json' };
@@ -462,7 +462,7 @@ export default function setup(X) {
   // because a tile that is dropped and comes back brings new edge objects.
   const CL_IDS = ['b81030484', 'b81030481'];   // south-east bound, north-west bound
   const CL_MID = [-1472, 2849], CL_NEAR = 520, CL_FAR = 700, CL_LANE = 3.4, CL_TAPER = 20, CL_CONES = 34, CL_V = 30 / 3.6, CL_V_IN = 45 / 3.6;
-  const cl = { on: false, mesh: null, lampMesh: null, buf: null, lamps: null, segs: [], decks: null, slowT: 0 };
+  const cl = { on: false, mesh: null, lampMesh: null, buf: null, lamps: null, segs: [], decks: null, slowT: 0, keys: new Set() };
   function clDeck(id) {   // the deck's centreline with its cumulative lengths, the asphalt's half width, and the barrier line's offset to the right of the centre
     const st = dbgStruct(id); if (!st || !st.rec || !st.rec.p || st.rec.p.length < 4) return null;
     const p = st.rec.p, n = p.length / 2, cum = [0];
@@ -508,14 +508,14 @@ export default function setup(X) {
         frame(P.dx, P.dz); b.box(x, z, y, 1.82, 0.82, 0.42, Math.atan2(o2 - o, 0.5), i % 2 ? 0xf2efe8 : 0xd8281f);
         if (i % 4 === 0) L.box(x, z, y + 0.84, 0.18, 0.18, 0.18, 0, 0xffffff);
         // the wall: a segment every three barriers, on the deck's level
-        if (i % 3 === 2) { if (last) { const seg = [last[0], last[1], x, z]; seg.lv = (last[2] + y) / 2; cl.segs.push(seg); addWall(seg); } last = [x, z, y]; }
+        if (i % 3 === 2) { if (last) { const seg = [last[0], last[1], x, z]; seg.lv = (last[2] + y) / 2; cl.segs.push(seg); addWall(seg, cl.keys); } last = [x, z, y]; }
       }
-      clAt(d, d.L, P); { const o = clOff(d, d.L), x = P.x + P.rx * o, z = P.z + P.rz * o; if (last) { const seg = [last[0], last[1], x, z]; seg.lv = last[2]; cl.segs.push(seg); addWall(seg); } }
+      clAt(d, d.L, P); { const o = clOff(d, d.L), x = P.x + P.rx * o, z = P.z + P.rz * o; if (last) { const seg = [last[0], last[1], x, z]; seg.lv = last[2]; cl.segs.push(seg); addWall(seg, cl.keys); } }
       // a row across each end, from the left parapet to the line, so the closed lanes are shut all round (the pavement by the parapet too)
       for (const s of [0.3, d.L - 0.3]) {
         clAt(d, s, P); frame(P.dx, P.dz); const o = clOff(d, s), w = o + d.edge, nb = Math.max(1, Math.round(w / 1.9)), bw = w / nb;
         for (let k = 0; k < nb; k++) { const v = -d.edge + bw * (k + 0.5), x = P.x + P.rx * v, z = P.z + P.rz * v; b.box(x, z, yAt(x, z, true), bw - 0.06, 0.82, 0.42, Math.PI / 2, k % 2 ? 0xd8281f : 0xf2efe8); }
-        const x0 = P.x - P.rx * d.edge, z0 = P.z - P.rz * d.edge, x1 = P.x + P.rx * o, z1 = P.z + P.rz * o, seg = [x0, z0, x1, z1]; seg.lv = yAt(x1, z1, true); cl.segs.push(seg); addWall(seg);
+        const x0 = P.x - P.rx * d.edge, z0 = P.z - P.rz * d.edge, x1 = P.x + P.rx * o, z1 = P.z + P.rz * o, seg = [x0, z0, x1, z1]; seg.lv = yAt(x1, z1, true); cl.segs.push(seg); addWall(seg, cl.keys);
       }
       // the works signs at the right kerb, facing the traffic that comes: on the approach, and where the barriers begin
       for (const s of [-CL_CONES - 26, -6]) {
@@ -534,7 +534,7 @@ export default function setup(X) {
     publish({ buf: b, lamps: L, mesh: cl.mesh, lampMesh: cl.lampMesh }); cl.lampMesh.visible = X.isNight();
     cl.decks = decks; cl.on = true; return true;
   }
-  function clDrop() { for (const seg of cl.segs) removeWall(seg); cl.segs.length = 0; if (cl.mesh) cl.mesh.visible = cl.lampMesh.visible = false; cl.on = false; }
+  function clDrop() { walls2d.removeSegments(new Set(cl.segs), cl.keys); cl.keys.clear(); cl.segs.length = 0; if (cl.mesh) cl.mesh.visible = cl.lampMesh.visible = false; cl.on = false; }
   // the edges: on a deck (a bridge edge of the viale that runs along it, the same way), and the one that leads onto it
   function clEdges() {
     if (!cl.decks) return;
