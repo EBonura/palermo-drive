@@ -33,6 +33,14 @@
     "wheelZoomStep": 0.32,
     "transitionRate": 6
   },
+  "vertical": {
+    "jumpSpeed": 5.2,
+    "gravity": 14,
+    "fallAcceleration": 18,
+    "maxFallSpeed": 20,
+    "coyoteTime": 0.1,
+    "jumpBuffer": 0.12
+  },
   "interaction": {
     "distance": 1.65,
     "personalSpace": 0.78

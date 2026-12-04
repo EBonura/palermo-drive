@@ -15,6 +15,10 @@ const LIMITS = {
     mouseSensitivity: [0.001, 0.02], keyboardYawSensitivity: [0.5, 6], gamepadYawSensitivity: [0.5, 6],
     gamepadPitchSensitivity: [0.3, 4], wheelZoomStep: [0.05, 1], transitionRate: [1, 20],
   },
+  vertical: {
+    jumpSpeed: [2, 9], gravity: [6, 30], fallAcceleration: [6, 40], maxFallSpeed: [6, 40],
+    coyoteTime: [0, 0.3], jumpBuffer: [0, 0.3],
+  },
   interaction: { distance: [0.7, 3.5], personalSpace: [0.4, 1.5] },
   collision: { maxCorrection: [0.02, 0.25], maxObjectImpulse: [0, 2] },
   animation: { walkRate: [0.2, 4], runRate: [0.5, 6], sprintRate: [0.5, 8], transitionRate: [1, 20] },
@@ -24,6 +28,7 @@ const FALLBACK = {
   actor: { width: 0.62, height: 1.72, massKg: 68, colliderRadius: 0.28 },
   movement: { walkSpeed: 2.1, runSpeed: 7.2, sprintSpeed: 9.4, acceleration: 11, deceleration: 13, turnRate: 8.5, maxStepHeight: 0.65, maxSlope: 0.85 },
   camera: { distance: 4.2, minDistance: 2.5, maxDistance: 6.2, height: 2.15, eyeHeight: 1.12, lookAhead: 5.5, minPitch: -0.32, maxPitch: 0.68, pitchSensitivity: 0.004, mouseSensitivity: 0.006, keyboardYawSensitivity: 2.4, gamepadYawSensitivity: 2.7, gamepadPitchSensitivity: 1.5, wheelZoomStep: 0.32, transitionRate: 6 },
+  vertical: { jumpSpeed: 5.2, gravity: 14, fallAcceleration: 18, maxFallSpeed: 20, coyoteTime: 0.1, jumpBuffer: 0.12 },
   interaction: { distance: 1.65, personalSpace: 0.78 },
   collision: { maxCorrection: 0.12, maxObjectImpulse: 0 },
   animation: { walkRate: 1.4, runRate: 2.2, sprintRate: 2.8, transitionRate: 8 },
@@ -74,6 +79,63 @@ export function advanceFootMotion(state, forward, strafe, run, sprint, viewHeadi
     const target = Math.atan2(tx, tz), delta = wrap(target - currentHeading);
     out.heading = currentHeading + clamp(delta, -cfg.turnRate * dt, cfg.turnRate * dt);
   }
+  return out;
+}
+
+// Vertical state of the walker: `height` is the jump offset over the floor, `fall` the speed at which the floor is followed down a drop.
+export const createFootVertical = () => ({ height: 0, velocity: 0, fall: 0, coyote: 0, buffer: 0, held: false });
+
+export function resetFootVertical(v, jumpHeld = false) {
+  v.height = v.velocity = v.fall = v.coyote = v.buffer = 0;
+  v.held = jumpHeld;
+  return v;
+}
+
+// A press is remembered for `jumpBuffer` seconds and a ledge for `coyoteTime` seconds, so a jump asked a moment early or late still happens.
+export function advanceFootVertical(v, jumpRequested, jumpDown, dt) {
+  const cfg = PLAYER_CONTROLLER.vertical, step = Math.max(0, dt);
+  const grounded = v.height <= 0.02 && v.velocity <= 0 && v.fall === 0;
+  v.coyote = grounded ? cfg.coyoteTime : Math.max(0, v.coyote - step);
+  v.buffer = jumpRequested || (jumpDown && !v.held) ? cfg.jumpBuffer : Math.max(0, v.buffer - step);
+  v.held = jumpDown;
+  if (v.buffer > 0 && v.coyote > 0) {
+    v.velocity = cfg.jumpSpeed; v.fall = 0; v.coyote = v.buffer = 0;
+  }
+  if (v.height > 0 || v.velocity > 0) {
+    v.height = Math.max(0, v.height + v.velocity * step);
+    v.velocity -= cfg.gravity * step;
+    if (v.height === 0) v.velocity = 0;
+  }
+  return v.height;
+}
+
+// The floor the walker stands on after this step: a drop is followed at an accelerating speed, a rise or a level step is taken at once.
+export function advanceFootFall(v, oldFloor, destinationFloor, dt) {
+  const cfg = PLAYER_CONTROLLER.vertical;
+  if (destinationFloor < oldFloor - 0.04) {
+    v.fall = Math.min(cfg.maxFallSpeed, v.fall + cfg.fallAcceleration * Math.max(0, dt));
+    return Math.max(destinationFloor, oldFloor - v.fall * dt);
+  }
+  v.fall = 0;
+  return destinationFloor;
+}
+
+// Accepts the step from (ox, oz) to (px, pz) unless it climbs too much; if it does, the part of the move that still can be made is kept, so a diagonal
+// walk into a kerb or a steep bank slides along it instead of stopping dead. `passable` vets only those partial moves (the full one is already resolved).
+export function resolveFootClimb(ox, oz, px, pz, oldFloor, floorAt, passable, out) {
+  const cfg = PLAYER_CONTROLLER.movement;
+  const climbs = (x, z) => {
+    const rise = floorAt(x, z, oldFloor + cfg.maxStepHeight) - oldFloor, run = Math.hypot(x - ox, z - oz);
+    return rise > cfg.maxStepHeight || (rise > 0.12 && run > 0.02 && rise / run > cfg.maxSlope);
+  };
+  out.x = px; out.z = pz;
+  if (!climbs(px, pz)) return out;
+  const dx = px - ox, dz = pz - oz;
+  const alongX = Math.abs(dx) > 1e-6 && !climbs(px, oz) && (!passable || passable(px, oz));
+  const alongZ = Math.abs(dz) > 1e-6 && !climbs(ox, pz) && (!passable || passable(ox, pz));
+  if (alongX && (!alongZ || Math.abs(dx) >= Math.abs(dz))) { out.z = oz; }
+  else if (alongZ) { out.x = ox; }
+  else { out.x = ox; out.z = oz; }
   return out;
 }
 

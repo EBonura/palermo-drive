@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { advanceFootMotion, pedestrianPersonalSpacePush, PLAYER_CONTROLLER, validatePlayerControllerProfile } from '../../src/player-controller.js';
+import {
+  advanceFootFall, advanceFootMotion, advanceFootVertical, createFootVertical, pedestrianPersonalSpacePush,
+  PLAYER_CONTROLLER, resolveFootClimb, validatePlayerControllerProfile,
+} from '../../src/player-controller.js';
 
 const close = (a, b, eps = 1e-8) => assert.ok(Math.abs(a - b) <= eps, `${a} differs from ${b}`);
 function simulate({ forward = 0, strafe = 0, run = false, sprint = false, seconds = 1, step = 1 / 120 } = {}) {
@@ -63,4 +66,83 @@ assert.equal(pedestrianPersonalSpacePush(0, 1 / 120), 0);
 assert.ok(pedestrianPersonalSpacePush(0.7, 1 / 120) < 0.002, 'ordinary proximity produces only a gentle sidestep');
 assert.ok(pedestrianPersonalSpacePush(0.3, 1 / 120) < 0.01, 'near-collision response remains bounded');
 
-console.log('player controller profile, movement response, normalization, and fixed-step checks passed');
+// Vertical profile: declarative values, clamped to safe limits.
+assert.equal(PLAYER_CONTROLLER.vertical.jumpSpeed, 5.2);
+assert.equal(PLAYER_CONTROLLER.vertical.gravity, 14);
+const wild = validatePlayerControllerProfile({ vertical: { jumpSpeed: 99, gravity: -3, coyoteTime: 5, jumpBuffer: -1 } });
+assert.equal(wild.vertical.jumpSpeed, 9);
+assert.equal(wild.vertical.gravity, 6);
+assert.equal(wild.vertical.coyoteTime, 0.3);
+assert.equal(wild.vertical.jumpBuffer, 0);
+
+// Jump: same arc at any fixed step, a single jump per press, and no double jump in the air.
+function jumpArc(step) {
+  const v = createFootVertical();
+  let peak = 0, airborne = 0, started = false;
+  for (let t = 0; t < 1.6 - 1e-9; t += step) {
+    const press = !started; started = true;
+    const h = advanceFootVertical(v, press, true, step);
+    peak = Math.max(peak, h);
+    if (h > 0) airborne += step;
+  }
+  return { peak, airborne };
+}
+const arcFine = jumpArc(1 / 240), arcCoarse = jumpArc(1 / 60);
+close(arcFine.peak, PLAYER_CONTROLLER.vertical.jumpSpeed ** 2 / (2 * PLAYER_CONTROLLER.vertical.gravity), 0.03);
+close(arcFine.peak, arcCoarse.peak, 0.06);
+close(arcFine.airborne, 2 * PLAYER_CONTROLLER.vertical.jumpSpeed / PLAYER_CONTROLLER.vertical.gravity, 0.05);
+
+const air = createFootVertical();
+advanceFootVertical(air, true, true, 1 / 60);
+for (let i = 0; i < 6; i++) advanceFootVertical(air, false, false, 1 / 60);
+const climbing = air.velocity;
+advanceFootVertical(air, true, true, 1 / 60);
+assert.ok(air.velocity < climbing, 'a second press in the air does not launch again');
+
+// A press just before landing is remembered and jumps on touchdown.
+const landing = createFootVertical();
+advanceFootVertical(landing, true, true, 1 / 60);
+let pressed = false;
+for (let i = 0; i < 200 && !pressed; i++) {
+  const h = advanceFootVertical(landing, false, false, 1 / 60);
+  if (landing.velocity < 0 && h < 0.12) { advanceFootVertical(landing, true, true, 1 / 60); pressed = true; }
+}
+assert.ok(pressed, 'the descent was reached');
+let relaunched = false;
+for (let i = 0; i < 30; i++) { advanceFootVertical(landing, false, false, 1 / 60); if (landing.velocity > 4) relaunched = true; }
+assert.ok(relaunched, 'a jump pressed shortly before landing is buffered');
+
+// Walking off a ledge keeps the jump available for the coyote time only.
+const ledge = createFootVertical();
+advanceFootVertical(ledge, false, false, 1 / 60);
+advanceFootFall(ledge, 1, 0, 1 / 60);
+advanceFootVertical(ledge, true, false, 1 / 60);
+assert.ok(ledge.velocity > 4, 'a jump just after leaving a ledge is allowed');
+const late = createFootVertical();
+advanceFootVertical(late, false, false, 1 / 60);
+advanceFootFall(late, 1, 0, 1 / 60);
+for (let i = 0; i < 12; i++) advanceFootVertical(late, false, false, 1 / 60);
+advanceFootVertical(late, true, false, 1 / 60);
+assert.ok(late.velocity <= 0, 'the coyote time runs out');
+
+// Falling follows a drop with growing speed and takes a rise at once.
+const fall = createFootVertical();
+let floor = 3;
+for (let i = 0; i < 20; i++) floor = advanceFootFall(fall, floor, 0, 1 / 60);
+assert.ok(floor < 3 && floor > 0 && fall.fall > 0 && fall.fall <= PLAYER_CONTROLLER.vertical.maxFallSpeed, 'a drop is followed gradually');
+assert.equal(advanceFootFall(fall, 0, 0.3, 1 / 60), 0.3);
+assert.equal(fall.fall, 0, 'a rise stops the fall');
+
+// Climbing: a kerb is stepped, a wall of rock slides the move along it instead of stopping dead.
+const heightAt = (x, z, rock) => (x > 1 ? rock : 0);
+const step = { x: 0, z: 0 };
+resolveFootClimb(0.9, 0, 0.95, 0.05, 0, (x, z) => heightAt(x, z, 0.3), null, step);
+assert.deepEqual(step, { x: 0.95, z: 0.05 }, 'a low kerb is taken as it is');
+resolveFootClimb(0.95, 0, 1.1, 0.1, 0, (x, z) => heightAt(x, z, 3), null, step);
+close(step.x, 0.95); close(step.z, 0.1);
+resolveFootClimb(0.95, 0, 1.1, 0, 0, (x, z) => heightAt(x, z, 3), null, step);
+assert.deepEqual(step, { x: 0.95, z: 0 }, 'a head-on move into the rock stops');
+resolveFootClimb(0.95, 0, 1.1, 0.1, 0, (x, z) => heightAt(x, z, 3), (x, z) => z < 0.05, step);
+close(step.x, 0.95); close(step.z, 0, 1e-9);
+
+console.log('player controller profile, movement response, vertical motion, climbing, normalization, and fixed-step checks passed');

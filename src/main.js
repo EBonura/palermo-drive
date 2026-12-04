@@ -37,7 +37,7 @@ import {
   segmentIntersect2D,
   closestPointOnSegment2D,
 } from './physics/collision-foundation.js';
-import { advanceFootMotion, updatePedestrianSprite, PLAYER_CONTROLLER } from './player-controller.js';
+import { advanceFootFall, advanceFootMotion, advanceFootVertical, createFootVertical, resetFootVertical, resolveFootClimb, updatePedestrianSprite, PLAYER_CONTROLLER } from './player-controller.js';
 import { setBakingRenderer, getBakingDiagnostics } from './baking/baking-runtime.js';
 import { createPedestrians } from './pedestrians.js';
 import { createDancers } from './dancers.js';
@@ -356,8 +356,9 @@ function safeExitPoint() {
   }
   return null;
 }
-let footJump = 0, footJumpV = 0, footJumpHeld = false, footJumpRequested = false, footFallVelocity = 0;
-const footMotion = { vx: 0, vz: 0, heading: 0 };
+const footVertical = createFootVertical();
+let footJumpRequested = false;
+const footMotion = { vx: 0, vz: 0, heading: 0 }, footClimb = { x: 0, z: 0 };
 const pedestrian = (() => {
   const h = PLAYER_CONTROLLER.actor.height;
   const geo = new THREE.PlaneGeometry(1.65, h).translate(0, h * 0.5, 0), uv = geo.attributes.uv;
@@ -380,9 +381,7 @@ function setOnFoot(on) {
   document.documentElement.classList.toggle('pd-on-foot', on);
   car.vx = car.vz = car.vf = 0;
   car.wheelie = 0;
-  footJump = footJumpV = 0;
-  footFallVelocity = 0;
-  footJumpHeld = input.isPressed('jump');
+  resetFootVertical(footVertical, input.isPressed('jump'));
   footJumpRequested = false;
   if (on) {
     const dimensions = vehicle.getDimensions();
@@ -719,27 +718,33 @@ wheelieHint.setAttribute('role', 'status');
 wheelieHint.setAttribute('aria-live', 'polite');
 wheelieHint.hidden = true;
 zone('act').appendChild(wheelieHint);
+const floorAtStep = (x, z, reach) => {
+  const level = hooks.level?.(x, z, reach);
+  return Number.isFinite(level) ? level : groundY(x, z) + (car.deck || 0);
+};
+// Only a partial move (the full one is resolved by the sweep) needs its own wall test; footFloorRef is the floor the step starts from.
+let footFloorRef = 0;
+const clearOfWalls = (x, z) => {
+  let clear = true;
+  walls2d.query(x - FOOT_RADIUS, z - FOOT_RADIUS, x + FOOT_RADIUS, z + FOOT_RADIUS, s => {
+    if (clear && !(s.lv !== undefined && Math.abs(footFloorRef - s.lv) > 2.6) && resolveCircleSegment2D(x, z, FOOT_RADIUS, s, _walkScratch)) clear = false;
+  });
+  return clear && !world?.insideSolidBuilding?.(x, z, footFloorRef);
+};
 function walkPhysics(dt) {
-  const look = Number(input.isPressed('wheelie')) - Number(!!keys.KeyZ);
+  const look = input.getAxis('lookLeft', 'lookRight');
   if (look) vehicle.turnFootView(look * PLAYER_CONTROLLER.camera.keyboardYawSensitivity * dt);
   const forward = input.getAxis('moveBackward', 'moveForward');
   const strafe = input.getAxis('moveLeft', 'moveRight');
   const viewAngle = filmCam || freeCam
     ? Math.atan2(car.x - camera.position.x, car.z - camera.position.z)
     : car.footViewHeading;
-  const run = input.isPressed('sprint'), sprint = run && !!(keys.ControlLeft || keys.ControlRight);
+  const run = input.isPressed('sprint'), sprint = run && input.isPressed('sprintBoost');
   advanceFootMotion(car, forward, strafe, run, sprint, viewAngle, dt, footMotion);
   car.vx = footMotion.vx; car.vz = footMotion.vz;
   car.th += Math.atan2(Math.sin(footMotion.heading - car.th), Math.cos(footMotion.heading - car.th));
-  const jumpDown = input.isPressed('jump');
-  if ((footJumpRequested || (jumpDown && !footJumpHeld)) && footJump <= 0.02 && footFallVelocity === 0) footJumpV = 5.2;
+  advanceFootVertical(footVertical, footJumpRequested, input.isPressed('jump'), dt);
   footJumpRequested = false;
-  footJumpHeld = jumpDown;
-  if (footJump > 0 || footJumpV > 0) {
-    footJump = Math.max(0, footJump + footJumpV * dt);
-    footJumpV -= 14 * dt;
-    if (footJump === 0) footJumpV = 0;
-  }
   const intendedSpeed = Math.hypot(car.vx, car.vz);
   const collisionStart = footPerf ? performance.now() : 0;
   const ox = car.x, oz = car.z;
@@ -793,15 +798,9 @@ function walkPhysics(dt) {
     }
     px = cx; pz = cz;
   }
-  const terrainAtCandidate = groundY(px, pz);
-  const candidateLevel = hooks.level?.(px, pz, oldFloor + PLAYER_CONTROLLER.movement.maxStepHeight);
-  const candidateFloor = Number.isFinite(candidateLevel) ? candidateLevel : terrainAtCandidate + (car.deck || 0);
-  const horizontalStep = Math.hypot(px - ox, pz - oz);
-  const rise = candidateFloor - oldFloor;
-  if (rise > PLAYER_CONTROLLER.movement.maxStepHeight ||
-      (rise > 0.12 && horizontalStep > 0.02 && rise / horizontalStep > PLAYER_CONTROLLER.movement.maxSlope)) {
-    px = ox; pz = oz;
-  }
+  footFloorRef = oldFloor;
+  resolveFootClimb(ox, oz, px, pz, oldFloor, floorAtStep, clearOfWalls, footClimb);
+  px = footClimb.x; pz = footClimb.z;
   let leavingLand = false;
   if (world?.manifest && !world.isLand(px, pz)) {
     const level = hooks.level?.(px, pz, oldFloor + 0.3);
@@ -821,13 +820,9 @@ function walkPhysics(dt) {
   const level = hooks.level ? hooks.level(car.x, car.z, oldFloor + 0.3) : NaN;
   const destinationFloor = Number.isFinite(level) ? level : terrain;
   if (destinationFloor > oldFloor + PLAYER_CONTROLLER.movement.maxStepHeight) {
-    car.x = ox; car.z = oz; footFallVelocity = 0;
+    car.x = ox; car.z = oz; footVertical.fall = 0;
   } else {
-    let floor = destinationFloor;
-    if (destinationFloor < oldFloor - 0.04) {
-      footFallVelocity = Math.min(20, footFallVelocity + 18 * dt);
-      floor = Math.max(destinationFloor, oldFloor - footFallVelocity * dt);
-    } else footFallVelocity = 0;
+    const floor = advanceFootFall(footVertical, oldFloor, destinationFloor, dt);
     car.deck = floor - terrain;
     car.lift = car.deck + (raisedMask(car.x, car.z) ? CURB : 0);
   }
@@ -933,7 +928,7 @@ const signage = createSignageEngine({ scene, world, car, groundY, raisedMask, cu
   preview: signageParams.has('signagePreview'), showStats: signageParams.has('signageStats'),
   vertical: signageParams.get('signageVertical') !== 'off', bays: signageParams.get('signageBays') !== 'off',
   controls: signageParams.get('signageControls') !== 'off' });
-if (location.search.includes('debug')) window.game = { ramps, perf, world, car, keys, physics, renderer, scene, camera, placeAt, proj, updateCamera, groundY, walls2d, markets, shout: shouts.shout, props: propsApi, signage, hooks, pedestrians, vehicle, get pedestrianState() { const target = stealTarget?.vehicle; let color = target?.col?.getHex?.() ?? null; if (stealTarget?.kind === 'parked' && target.im?.instanceColor) { const c = new THREE.Color(); target.im.getColorAt(target.i, c); color = c.getHex(); } return { onFoot, current: lastVehiclePose && { ...lastVehiclePose }, target: stealTarget?.kind || null, targetInfo: target ? { id: target.id ?? null, model: target.ty?.model || target.model || target.streetData?.model || target.look?.type, color } : null, abandoned: abandonedVehicles.map(v => ({ id: v.id, pose: { ...v.pose }, length: v.length, width: v.width, model: v.streetData?.model || v.look?.type })) }; }, set filmCam(f) { filmCam = typeof f === 'function' ? f : null; } };   // props, hooks: tools/route-check reads the solid props and the bridge levels
+if (location.search.includes('debug')) window.game = { ramps, perf, world, car, keys, physics, renderer, scene, camera, placeAt, proj, updateCamera, groundY, walls2d, markets, shout: shouts.shout, props: propsApi, signage, hooks, pedestrians, vehicle, get pedestrianState() { const target = stealTarget?.vehicle; let color = target?.col?.getHex?.() ?? null; if (stealTarget?.kind === 'parked' && target.im?.instanceColor) { const c = new THREE.Color(); target.im.getColorAt(target.i, c); color = c.getHex(); } return { onFoot, jumpHeight: footVertical.height, current: lastVehiclePose && { ...lastVehiclePose }, target: stealTarget?.kind || null, targetInfo: target ? { id: target.id ?? null, model: target.ty?.model || target.model || target.streetData?.model || target.look?.type, color } : null, abandoned: abandonedVehicles.map(v => ({ id: v.id, pose: { ...v.pose }, length: v.length, width: v.width, model: v.streetData?.model || v.look?.type })) }; }, set filmCam(f) { filmCam = typeof f === 'function' ? f : null; } };   // props, hooks: tools/route-check reads the solid props and the bridge levels
 // ---------- game state and settings (title screen, menus and options live in src/ui.js) ----------
 if (window.game) window.game.mapRoute = mapRoute;
 // state: 'title' (menus over a flyover, no driving), 'play', 'pause'. ui.js may set game.titleCam
@@ -1300,7 +1295,7 @@ function frame(now) {
   const carPos = vehicle.updateVisual(dt);
   if (onFoot) {
     const floorY = groundY(car.x, car.z) + (car.deck || 0) + (raisedMask(car.x, car.z) ? CURB : 0);
-    updatePedestrianSprite(pedestrian, car, camera.position, floorY, footJump, dt);
+    updatePedestrianSprite(pedestrian, car, camera.position, floorY, footVertical.height, dt);
   }
   if (footDebug) footDebug.update({ actor: car, onFoot, traffic: traffic.vehicles, abandoned: abandonedVehicles, current: onFoot ? lastVehiclePose : { x: car.x, z: car.z, th: car.th, ...vehicle.getDimensions() }, selected: stealTarget, interactionRadius: INTERACTION_REACH, collision: footCollision });
   const sunY = car.flying ? Math.min(carPos.y, groundY(car.x, car.z) + 25) : carPos.y;   // up in the air the shadows stay on the city below (the shadow box is 320 m wide)
