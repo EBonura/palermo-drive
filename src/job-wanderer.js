@@ -83,13 +83,13 @@ export default function setup(X) {
       hudO.label = WANDERER_NAME; hudO.target = null; hudO.time = ''; hudO.frac = null; hudO.low = false; hudO.ledger = null;
       if (r.phase === 'goto') {
         const i = w.id() >= 0 ? pedestrians.info(w.id()) : null, dh = i ? Math.hypot(car.x - i.x, car.z - i.z) : d;
-        hudO.title = tx(L.goto); hudO.sub = km(dh); hudO.target = home; hud.set(hudO); X.aim(home.x, home.z, true);
+        hudO.title = tx(L.goto); hudO.sub = km(X.guide.left(home.x, home.z)); hudO.target = home; hud.set(hudO); X.aim(home.x, home.z, true);
         if (i && dh < 14 && speed() < 2.2) { r.hold += dt; if (r.hold > 0.35) { r.id = w.grab(); r.phase = 'board'; r.t = 0; X.setPhase('board'); X.guide.off(); unmark(r); X.aim(0, 0, false); pedestrians.face(r.id, car.x, car.z); say(tx(pick(GREET)), head(r.id), 0.2); } } else r.hold = 0;
         return;
       }
       if (r.phase === 'board') { board(r, dt); return; }
       if (r.phase === 'ride') {
-        ride(r, dt); hudO.title = tgt.name; hudO.sub = (r.leg === 2 ? tx(L.back) + '  ·  ' : '') + km(d); hudO.target = tgt; hud.set(hudO); X.aim(tgt.x, tgt.z, true);
+        ride(r, dt); hudO.title = tgt.name; hudO.sub = (r.leg === 2 ? tx(L.back) + '  ·  ' : '') + km(X.guide.left(tgt.x, tgt.z)); hudO.target = tgt; hud.set(hudO); X.aim(tgt.x, tgt.z, true);
         if (d < X.destBeacon.R && speed() < 2.0) arrive(r);
         return;
       }

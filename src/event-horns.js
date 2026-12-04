@@ -47,7 +47,7 @@ export function createHornsEvents(X, opts = {}) {
   const sparks = new THREE.Points(sGeo, new THREE.PointsMaterial({ color: 0xffd24a, size: 0.15, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending })); sparks.frustumCulled = false; sparks.visible = false; scene.add(sparks);
   sp.pos.fill(-9999);
   const mmss = m => Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0');
-  const dist = (x, z) => { const d = Math.hypot(x - car.x, z - car.z); return d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m'; };
+  const dist = (x, z) => { const d = X.guide.left(x, z); return d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m'; };
   const headOf = id => () => { const i = pedestrians.info(id); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: groundAt(car.x, car.z) + 2.4, z: car.z }; };
 
   // ------------------------------------------------------------------ sound: a screech and a laugh, from Web Audio oscillators (nothing recorded)

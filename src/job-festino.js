@@ -495,7 +495,7 @@ export default function setup(X) {
       } else if (e.phase === 'ride') {
         e.left -= dt; e.t += dt; e.talkT -= dt;
         if (e.talkT <= 0) { e.talkT = rnd(10, 16); X.say(tx(pick(Math.random() < 0.5 ? L.sick : L.kin)), X.seatPos, 0); }
-        const d = Math.hypot(car.x - e.dest.x, car.z - e.dest.z), m = Math.max(0, e.left), ds = d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m';
+        const d = X.guide.left(e.dest.x, e.dest.z), m = Math.max(0, e.left), ds = d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m';
         hud.set({ label: tx(L.label), title: e.dest.name, sub: ds, time: Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0'), low: m < 12, frac: e.left / e.limit, target: e.dest, ledger: [tx(L.fare) + ' ' + eur(e.base + e.tips), ''] });
         X.aim(e.dest.x, e.dest.z, true);
         if (d < X.destBeacon.R && X.speed() < 2.0) fin(true); else if (e.left <= 0) fin(false);

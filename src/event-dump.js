@@ -21,7 +21,7 @@ export function createDumpEvents(X, dump) {
   const { car, pedestrians, T, hud, eur, speed, say, vehicle } = X;
   let e = null, token = 0;
   const mmss = m => Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0');
-  const dist = (x, z) => { const d = Math.hypot(x - car.x, z - car.z); return d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m'; };
+  const dist = (x, z) => { const d = X.guide.left(x, z); return d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m'; };
   const headOf = id => () => { const i = pedestrians.info(id); return i ? { x: i.x, y: i.y + 1.95, z: i.z } : { x: car.x, y: X.groundAt(car.x, car.z) + 2.4, z: car.z }; };
   const rim = () => { const s = SNAP['dump:rim']; return s ? { x: s[0], z: s[1] } : { x: PIT.x - 48, z: PIT.z }; };
   const inYard = () => car.x > YARD.x0 - 6 && car.x < YARD.x1 + 6 && car.z > YARD.z0 - 6 && car.z < YARD.z1 + 6;

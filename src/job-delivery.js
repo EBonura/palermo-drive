@@ -134,7 +134,7 @@ export default function setup(X) {
       }
       if (r.phase === 'ride') {
         r.left -= dt;
-        const d = Math.hypot(car.x - r.dest.x, car.z - r.dest.z), m = Math.max(0, r.left);
+        const d = X.guide.left(r.dest.x, r.dest.z), m = Math.max(0, r.left);
         hudO.label = tx(L.label); hudO.title = r.dest.name; hudO.sub = ITEMS[r.slot.item][X.lang()] + '  ·  ' + (d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m');
         hudO.time = Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0'); hudO.low = m < 12; hudO.frac = r.left / r.limit; hudO.target = r.dest; hudO.ledger = r.ledger; hud.set(hudO);
         X.aim(r.dest.x, r.dest.z, true);
