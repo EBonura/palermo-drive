@@ -111,6 +111,7 @@ const S = {
   credData: ['Dati e mappe', 'Data and maps'],
   credAssets: ['Modelli e suoni', 'Models and sound'],
   credFonts: ['Caratteri', 'Fonts'],
+  credPale: ['Grazie a {h} per l’idea di PaleMMO', 'Thanks to {h} for the PaleMMO idea'],   // the splash over the logo (PaleMMO!) is his line, from a comment of 3 Dec
   credThanks: ['Grazie per aver guidato', 'Thanks for driving'],
   credStreet: ['Palermo, centro storico (clacson incluso)', 'Palermo\'s historic centre (horn included)'],
 };
@@ -358,8 +359,10 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   // it comes when the screen has finished fading out (the end of the visibility transition of .pd-screen) and goes when the screen is shown, so the fade looks as before.
   ui.addEventListener('transitionend', e => { const s = e.target; if (e.propertyName === 'visibility' && s.classList.contains('pd-screen')) s.classList.toggle('pd-gone', !s.classList.contains('on')); });
 
+  // a line slanted over the logo's top right corner, pulsing, in the manner of a game's splash text: the name a player suggested (3 Dec)
+  const SPLASH = '<div class="pd-splash" aria-hidden="true"><span>PaleMMO!</span></div>';
   // title
-  mk('title', '', `<div class="pd-logo">${logoSVG('t')}</div>
+  mk('title', '', `<div class="pd-logo">${logoSVG('t')}${SPLASH}</div>
     <div class="pd-tagline">3 ruote 2 frecce 1 clacson 0 dignità</div>
     <div class="pd-by"><span>a game by</span><img src="assets/ui/bonnie-studios.png" alt="Bonnie Studios" width="512" height="512"></div>
     <div class="pd-tap" data-k="${coarse ? 'tapTouch' : 'tapKey'}" data-two></div>
@@ -370,7 +373,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
   const igLink = (h, k) => `<a class="pd-ig" href="https://www.instagram.com/${h}/" target="_blank" rel="noopener noreferrer"><b>@${h}</b><small data-k="${k}"></small></a>`;
   const igHandle = h => `<a href="https://www.instagram.com/${h}/" target="_blank" rel="noopener noreferrer">${IG}@${h}</a>`;   // the menu's neon handles
   const NOTE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.2l12-2.2v13.5a3 3 0 1 1-2-2.83V7.4L9 8.87z"/></svg>';
-  mk('menu', '', `<div class="pd-mbody"><div class="pd-mleft"><div class="pd-logo">${logoSVG('m')}</div>
+  mk('menu', '', `<div class="pd-mbody"><div class="pd-mleft"><div class="pd-logo">${logoSVG('m')}${SPLASH}</div>
       <div class="pd-msoc"><div class="pd-msh">${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="https://ig.me/m/izzy88izzy" target="_blank" rel="noopener noreferrer"><b>${NOTE}<span data-k="igHead"></span></b><span data-k="igMusic"></span></a></div></div>
     <nav class="pd-menu">
       <button class="pd-btn drive" data-nav data-do="drive" type="button" style="font-size:clamp(22px,calc(var(--vh, 1vh) * 5.4),34px)">${two('drive')}${CHEV}</button>
@@ -1310,6 +1313,7 @@ export function setupUI({ cloud, game, applySettings, missions, suca, tapes, map
     rollIn.innerHTML = `
       <div class="pd-logo">${logoSVG('c')}</div>
       <h3>${T('credCreated')}</h3><div class="pd-big">Emanuele Bonura</div><p class="pd-motto">${esc(MOTTO)}</p>
+      <p class="pd-motto">${T('credPale').replace('{h}', '<a href="https://www.instagram.com/giulioaterno/" target="_blank" rel="noopener noreferrer">@giulioaterno</a>')}</p>
       <h3>${T('credData')}</h3>
       <p><b>Map data © OpenStreetMap contributors</b>ODbL · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">openstreetmap.org/copyright</a></p>
       <p><b>Lidar DTM/DSM</b>© Ministero dell'Ambiente e della Sicurezza Energetica, Geoportale Nazionale (CC BY 4.0)</p>

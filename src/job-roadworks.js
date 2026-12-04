@@ -43,6 +43,7 @@
 // Words: the signs, as [italian, english] pairs, are plain Italian on purpose: they are road signs, and the real ones are in Italian (the owner passed them so on 22 Nov 2026).
 import * as THREE from 'three';
 import { TRACKS } from './event-routes.js';
+import { dbgStruct, topY } from './bridges.js';
 
 const MAX_AUTO = 2, POOL = 4;                 // automatic sites alive at once, and places in the pool (the rest for closeRoadAt)
 const FIRST = [70, 110], EVERY = [150, 270];  // seconds into the drive, then between two automatic sites
@@ -436,12 +437,122 @@ export default function setup(X) {
   }
 
   // ------------------------------------------------------------------------------------ every frame
+  // ------------------------------------------------------------------------------------ the Ponte Corleone: one lane each way, for works that never end
+  // The two decks of Viale Regione Siciliana over the Oreto (src/bridges.js structs, the same as the Baby Luna jump) keep only their right-hand lane: a line of red and white plastic barriers
+  // closes the lanes by the middle of the road from end to end, cones lead into it on the approach, works signs stand at the right kerb, the closed lanes hold rubble and pipes. The barriers
+  // are walls on the deck's level (seg.lv, as the parapets are: a car down in the river bed under the deck is not stopped by them), so the lapa has the one lane, and the parapet beside it
+  // for the jump. Traffic on the deck and on the stretch before it keeps to that lane (edge.oneLane, read by laneOff in src/traffic.js; no overtaking there) at works speed, so it queues.
+  // Built when the lapa comes within CL_NEAR of the bridge and both decks are registered; the mesh and the walls go beyond CL_FAR; the edges are marked again every half second while near,
+  // because a tile that is dropped and comes back brings new edge objects.
+  const CL_IDS = ['b81030484', 'b81030481'];   // south-east bound, north-west bound
+  const CL_MID = [-1472, 2849], CL_NEAR = 520, CL_FAR = 700, CL_LANE = 3.4, CL_TAPER = 20, CL_CONES = 34, CL_V = 30 / 3.6, CL_V_IN = 45 / 3.6;
+  const cl = { on: false, mesh: null, lampMesh: null, buf: null, lamps: null, segs: [], decks: null, slowT: 0 };
+  function clDeck(id) {   // the deck's centreline with its cumulative lengths, the asphalt's half width, and the barrier line's offset to the right of the centre
+    const st = dbgStruct(id); if (!st || !st.rec || !st.rec.p || st.rec.p.length < 4) return null;
+    const p = st.rec.p, n = p.length / 2, cum = [0];
+    for (let k = 1; k < n; k++) cum.push(cum[k - 1] + Math.hypot(p[2 * k] - p[2 * k - 2], p[2 * k + 1] - p[2 * k - 1]));
+    const half = (st.rec.cw > 0 ? st.rec.cw : st.rec.w - 3.4) / 2, bar = half - CL_LANE;
+    return { id, p, n, cum, L: cum[n - 1], half, bar, lane: half - CL_LANE / 2, edge: st.rec.w / 2 - 0.55 };   // edge: the inner face of the parapet, past the pavement
+  }
+  const clAt = (d, s, out) => {   // a point of the centreline at length s (straight on beyond either end), its direction and its right
+    const p = d.p; let k = 0; while (k < d.n - 2 && d.cum[k + 1] < s) k++;
+    const l = d.cum[k + 1] - d.cum[k] || 1, dx = (p[2 * k + 2] - p[2 * k]) / l, dz = (p[2 * k + 3] - p[2 * k + 1]) / l, t = s - d.cum[k];
+    out.x = p[2 * k] + dx * t; out.z = p[2 * k + 1] + dz * t; out.dx = dx; out.dz = dz; out.rx = -dz; out.rz = dx; return out;
+  };
+  // the closure line's offset from the centre: from the left kerb at -CL_CONES (cones) to the barrier line CL_TAPER m onto the deck, back to the kerb over the last CL_TAPER / 2
+  const clOff = (d, s) => s < CL_TAPER ? -d.half + (d.bar + d.half) * clamp((s + CL_CONES) / (CL_TAPER + CL_CONES), 0, 1) : s > d.L - CL_TAPER / 2 ? d.bar - (d.bar + d.half) * clamp((s - d.L + CL_TAPER / 2) / (CL_TAPER / 2), 0, 1) : d.bar;
+  const yAt = (x, z, deck) => deck ? Math.max(topY(x, z), groundAt(x, z)) : groundAt(x, z);
+  function clBuild() {
+    const decks = CL_IDS.map(clDeck); if (decks.some(d => !d)) return false;
+    drawAtlas();
+    if (!cl.mesh) {
+      cl.buf = new Buf(12000, 18000, true); cl.lamps = new Buf(1200, 1800, false);
+      const mk = (b, mat, name) => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(b.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(b.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(b.col, 3));
+        if (b.uv) g.setAttribute('uv', new THREE.BufferAttribute(b.uv, 2)); g.setIndex(new THREE.BufferAttribute(b.idx, 1)); g.boundingSphere = new THREE.Sphere(); g.setDrawRange(0, 0);
+        const m = new THREE.Mesh(g, mat); m.name = name; m.visible = false; scene.add(m); return m;
+      };
+      cl.mesh = mk(cl.buf, solidMat, 'roadworks_corleone'); cl.mesh.castShadow = cl.mesh.receiveShadow = true; cl.lampMesh = mk(cl.lamps, lampMat, 'roadworks_corleone_lamps');
+    }
+    const b = cl.buf, L = cl.lamps, P = {}, Q = {}; b.reset(); L.reset();
+    let sd0 = 81030484; const rr = (lo, hi) => { sd0 = (sd0 * 1103515245 + 12345) & 0x7fffffff; return lo + (sd0 / 0x7fffffff) * (hi - lo); };
+    const frame = (dx, dz) => { F.ax = dx; F.az = dz; F.vx = -dz; F.vz = dx; };   // a along the road, v to its right
+    for (const d of decks) {
+      // cones from the kerb into the taper, on the road before the deck
+      for (let s = -CL_CONES; s < 0; s += 3.4) {
+        const o = clOff(d, s); clAt(d, s, P); const x = P.x + P.rx * o, z = P.z + P.rz * o, y = yAt(x, z, false);
+        frame(P.dx, P.dz); b.box(x, z, y, 0.34, 0.03, 0.34, 0, 0x2a2826); b.cone(x, z, y + 0.03, 0.15, 0.04, 0.68, 0xffffff);
+      }
+      // the barriers along the closure line, red and white by turns, a lamp on every fourth
+      let i = 0, last = null;
+      { clAt(d, 0.3, P); const o = clOff(d, 0.3), x = P.x + P.rx * o, z = P.z + P.rz * o; last = [x, z, yAt(x, z, true)]; }   // the wall begins where the row across meets the line
+      for (let s = 0.95; s < d.L - 0.4; s += 1.9, i++) {
+        const o = clOff(d, s), o2 = clOff(d, s + 0.5); clAt(d, s, P); const x = P.x + P.rx * o, z = P.z + P.rz * o, y = yAt(x, z, true);
+        frame(P.dx, P.dz); b.box(x, z, y, 1.82, 0.82, 0.42, Math.atan2(o2 - o, 0.5), i % 2 ? 0xf2efe8 : 0xd8281f);
+        if (i % 4 === 0) L.box(x, z, y + 0.84, 0.18, 0.18, 0.18, 0, 0xffffff);
+        // the wall: a segment every three barriers, on the deck's level
+        if (i % 3 === 2) { if (last) { const seg = [last[0], last[1], x, z]; seg.lv = (last[2] + y) / 2; cl.segs.push(seg); addWall(seg); } last = [x, z, y]; }
+      }
+      clAt(d, d.L, P); { const o = clOff(d, d.L), x = P.x + P.rx * o, z = P.z + P.rz * o; if (last) { const seg = [last[0], last[1], x, z]; seg.lv = last[2]; cl.segs.push(seg); addWall(seg); } }
+      // a row across each end, from the left parapet to the line, so the closed lanes are shut all round (the pavement by the parapet too)
+      for (const s of [0.3, d.L - 0.3]) {
+        clAt(d, s, P); frame(P.dx, P.dz); const o = clOff(d, s), w = o + d.edge, nb = Math.max(1, Math.round(w / 1.9)), bw = w / nb;
+        for (let k = 0; k < nb; k++) { const v = -d.edge + bw * (k + 0.5), x = P.x + P.rx * v, z = P.z + P.rz * v; b.box(x, z, yAt(x, z, true), bw - 0.06, 0.82, 0.42, Math.PI / 2, k % 2 ? 0xd8281f : 0xf2efe8); }
+        const x0 = P.x - P.rx * d.edge, z0 = P.z - P.rz * d.edge, x1 = P.x + P.rx * o, z1 = P.z + P.rz * o, seg = [x0, z0, x1, z1]; seg.lv = yAt(x1, z1, true); cl.segs.push(seg); addWall(seg);
+      }
+      // the works signs at the right kerb, facing the traffic that comes: on the approach, and where the barriers begin
+      for (const s of [-CL_CONES - 26, -6]) {
+        clAt(d, s, P); const o = d.half - 0.4, x = P.x + P.rx * o, z = P.z + P.rz * o, y = yAt(x, z, s > 0); frame(P.dx, P.dz);
+        b.box(x, z, y, 0.07, 2.1, 0.07, 0, 0x8a8a86); b.box(x, z, y + 1.65, 0.9, 0.62, 0.04, Math.PI / 2, 0xffffff, UV_1, UV_WHITE);   // turned a quarter: its +e2 face looks back down the road
+      }
+      // the closed lanes: heaps of rubble, lengths of pipe, a few cones, spaced along the middle of the bridge
+      for (let s = CL_TAPER + 8; s < d.L - CL_TAPER; s += rr(16, 24)) {
+        const oc = (-d.half + d.bar) / 2; clAt(d, s, P); frame(P.dx, P.dz);
+        const kind = Math.floor(rr(0, 3));
+        if (kind === 0) for (let k = 0; k < 10; k++) { const a = rr(-1.4, 1.4), v = oc + rr(-0.9, 0.9), x = P.x + P.dx * a + P.rx * v, z = P.z + P.dz * a + P.rz * v, h = 0.1 + rr(0, 0.32 * (1 - Math.abs(a) / 1.6)), s2 = 0.2 + rr(0, 0.34); b.box(x, z, yAt(x, z, true), s2, h, s2 * rr(0.7, 1.3), rr(0, 3), [0x8a8782, 0x9b6a52, 0x6f6c68, 0xb7b0a2, 0x7e5a46][k % 5]); }
+        else if (kind === 1) for (let k = 0; k < 3; k++) { const v = oc - 0.5 + k * 0.32, x = P.x + P.rx * v, z = P.z + P.rz * v; b.box(x, z, yAt(x, z, true) + (k === 1 ? 0.28 : 0), 2.4, 0.28, 0.28, 0.04 * (k - 1), 0xd5701c); }
+        else for (let k = 0; k < 3; k++) { const a = (k - 1) * 1.6, x = P.x + P.dx * a + P.rx * oc, z = P.z + P.dz * a + P.rz * oc, y = yAt(x, z, true); b.box(x, z, y, 0.34, 0.03, 0.34, 0, 0x2a2826); b.cone(x, z, y + 0.03, 0.15, 0.04, 0.68, 0xffffff); }
+      }
+    }
+    publish({ buf: b, lamps: L, mesh: cl.mesh, lampMesh: cl.lampMesh }); cl.lampMesh.visible = X.isNight();
+    cl.decks = decks; cl.on = true; return true;
+  }
+  function clDrop() { for (const seg of cl.segs) removeWall(seg); cl.segs.length = 0; if (cl.mesh) cl.mesh.visible = cl.lampMesh.visible = false; cl.on = false; }
+  // the edges: on a deck (a bridge edge of the viale that runs along it, the same way), and the one that leads onto it
+  function clEdges() {
+    if (!cl.decks) return;
+    G.eachEdgeNear(CL_MID[0], CL_MID[1], 260, e => {
+      if (e.dead || !e.ow || !/Regione Siciliana/.test(e.name || '')) return;
+      for (const d of cl.decks) {
+        clAt(d, 0, P0); clAt(d, d.L, P1);
+        const ax = NXa[e.a], az = NZa[e.a], bx = NXa[e.b], bz = NZa[e.b];
+        const along = e.dx * P0.dx + e.dz * P0.dz > 0.85;
+        if (!along) continue;
+        const onDeck = e.br && clNear(d, ax, az) && clNear(d, bx, bz), feeds = !e.br && Math.hypot(bx - P0.x, bz - P0.z) < 6;
+        if (!onDeck && !feeds) continue;
+        if (e.oneLane === undefined) e.v0 = e.v;
+        e.oneLane = d.lane; e.v = Math.min(e.v0, onDeck ? CL_V : CL_V_IN); return;
+      }
+    });
+  }
+  const P0 = {}, P1 = {}, NXa = G.NX, NZa = G.NZ;
+  const clNear = (d, x, z) => { for (let k = 0; k + 1 < d.n; k++) { const p = d.p, ax = p[2 * k], az = p[2 * k + 1], ex = p[2 * k + 2] - ax, ez = p[2 * k + 3] - az, l2 = ex * ex + ez * ez, t = clamp(((x - ax) * ex + (z - az) * ez) / l2, 0, 1); if (Math.hypot(x - ax - ex * t, z - az - ez * t) < 6) return true; } return false; };
+  function clTick(dt) {
+    if (cl.on) { const lit = X.isNight(); if (cl.lampMesh.visible !== lit) cl.lampMesh.visible = lit; }
+    if ((cl.slowT -= dt) > 0) return; cl.slowT = 0.5;
+    const d = Math.hypot(car.x - CL_MID[0], car.z - CL_MID[1]);
+    if (!cl.on && d < CL_NEAR) clBuild();
+    else if (cl.on && d > CL_FAR) clDrop();
+    if (cl.on) clEdges();
+  }
+
   function tick(dt) {
     const t = now();
     if (G.alive !== aliveRef) { aliveChanged++; zeroAlive(); }
+    if (sites.length || cl.on) { const ph = (t * 1.6) % 1, k = ph < 0.45 ? 1 : 0.1 + 0.9 * Math.max(0, 1 - (ph - 0.45) * 6); lampMat.color.setRGB(1 * k, 0.62 * k, 0.1 * k); }
     if (sites.length) {
-      const night = X.isNight(), ph = (t * 1.6) % 1, k = ph < 0.45 ? 1 : 0.1 + 0.9 * Math.max(0, 1 - (ph - 0.45) * 6);
-      lampMat.color.setRGB(1 * k, 0.62 * k, 0.1 * k);
+      const night = X.isNight();
       for (const s of sites) s.slot.lampMesh.visible = night;
       for (let i = sites.length - 1; i >= 0; i--) {
         const s = sites[i]; s.slowT -= dt; if (s.slowT > 0) continue; s.slowT = 0.5;
@@ -455,10 +566,11 @@ export default function setup(X) {
         }
       }
     }
+    clTick(dt);
     step(t);
   }
   X.kinds.roadworks = { tick };
   api = { close, sites, pool, state: S };
   X.roadworks = { closeRoadAt, sites, state: S };
-  if (dbg) window.__works = { sites, pool, S, G, close, soon: () => { nextAt = 0; }, drop: i => closeSite(sites[i]) };
+  if (dbg) window.__works = { sites, pool, S, G, close, corleone: cl, soon: () => { nextAt = 0; }, drop: i => closeSite(sites[i]) };
 }

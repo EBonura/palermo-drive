@@ -147,7 +147,7 @@ SPOTS.push(
   ['Zen (Via Senocrate di Agrigento)', 38.180919, 13.317007],
   ['Tommaso Natale (Piazza Tommaso Natale)', 38.1895756, 13.2867191],
   ['Partanna (Via Partanna Mondello)', 38.1963279, 13.3108231],
-  ['Valdesi (Viale Italia)', 38.1958159, 13.3309481],
+  ['Valdesi (Piazza Valdesi)', 38.1969141, 13.3320944],   // the owner, 3 Dec: in the square in front of U Barettu (the granita kiosk), on the piazza's ring
   ['Addaura (Lungomare Cristoforo Colombo)', 38.1886384, 13.3514601],
   ['Villagrazia (Via Agnetta)', 38.0785335, 13.3355221],
   ['Molara (Via Molara)', 38.0813469, 13.310532],

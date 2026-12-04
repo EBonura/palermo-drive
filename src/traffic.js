@@ -307,7 +307,7 @@ Object.assign(MODELS, buildPoliceModels());
     }
     v.row = old.row; v.plan = null;
   }
-  const laneOff = (e, v) => e.ow ? (e.w < 7 ? 0.55 : v.pref * Math.min(e.w / 4, 2.6)) : Math.min(e.w / 4, 2.6);
+  const laneOff = (e, v) => e.oneLane !== undefined ? e.oneLane : e.ow ? (e.w < 7 ? 0.55 : v.pref * Math.min(e.w / 4, 2.6)) : Math.min(e.w / 4, 2.6);
 
   // ---------- spawning ----------
   let candAcc = 0, candLane = 0, candCx = 0, candCz = 0;
@@ -868,7 +868,7 @@ Object.assign(MODELS, buildPoliceModels());
       if (!stepOt(v, p)) v.ot = null;
       else if (p.ph === 0) v0 = 0.6;
       else { v.filtO = null; v.latT = p.ph === 1 ? clamp(p.lat - laneOff(e0, v), -5, 5) : 0; if (p.ph === 1) v0 = Math.min(v0, p.vmax); }
-    } else if (blocker && minGap < 9 && sp < 1 && !hold && !lit && !v.cop && !v.hold2 && !v.dp && !v.filtO && !e0.br && stopped(blocker)) {
+    } else if (blocker && minGap < 9 && sp < 1 && !hold && !lit && !v.cop && !v.hold2 && !v.dp && !v.filtO && !e0.br && e0.oneLane === undefined && stopped(blocker)) {
       v.otW = (v.otW || 0) + dt;   // the beat: 1.2 to 2.8 s, longer behind a double-parker (time for the quarrel of src/gags.js)
       if (v.otW > 1.2 + (v.id % 5) * 0.4 + (blocker.dp ? 3.5 : 0) && time >= (v.otNext || 0)) {
         v.otNext = time + 0.6;

@@ -99,6 +99,13 @@ html.pd-title :is(#hud, .tc) { visibility: hidden !important; }
 /* ---------- logo ---------- */
 .pd-logo { display: block; width: 100%; line-height: 0; filter: drop-shadow(0 6px 22px rgba(10,6,9,.55)); }
 .pd-logo svg { width: 100%; height: auto; display: block; overflow: visible; }
+.pd-logo { position: relative; }
+.pd-splash { position: absolute; right: -2%; top: 6%; transform: rotate(-17deg); transform-origin: 50% 50%; pointer-events: none; line-height: 1; }
+.pd-splash span { display: block; font: 400 clamp(15px, 6.2cqw, 46px) 'Racing Sans One', 'Barlow Condensed', Impact, sans-serif; color: #ffe94a; white-space: nowrap;
+  text-shadow: .09em .09em 0 #4a3a00, 0 0 .5em rgba(10,6,9,.45); animation: pd-splash .52s ease-in-out infinite alternate; }
+.pd-logo { container-type: inline-size; }
+@keyframes pd-splash { from { transform: scale(1); } to { transform: scale(1.09); } }
+@media (prefers-reduced-motion: reduce) { .pd-splash span { animation: none; } }
 
 /* title */
 .pd-s-title { flex-direction: column; gap: clamp(8px, calc(var(--vh, 1vh) * 3), 26px); cursor: pointer; }

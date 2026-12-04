@@ -9,6 +9,10 @@
 //   event(): 'enter' (the referee blows, the stands boo), 'goal', 'groan' (arg true: a wide shot, with whistling), 'cheer' (arg 0..1), 'whistle' (arg: blasts), 'jeer'.
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const BPM = 112;
+// The level of both channels. Measured 3 Dec 2026 on the pitch with the stands worked up: the world channel and the radio channel came out at about 0.2 RMS each (0.3 together, peaks over
+// 0.4 at a goal), while a radio track at the default volume comes out at about 0.05 (a track mastered at -19.6 dB RMS, the radio's master at 0.45). The crowd was some 16 dB over the music:
+// both are now scaled after the compressor so the stadium sits a little above the radio, as a real crowd heard from the pitch would.
+const WORLD_OUT = 0.22, RADIO_OUT = 0.25;
 const KICK = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];     // the big drum on every beat
 const CLAP = [1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 0];     // "ale ale ale ale ... ro-sa-ne-ro": eight hands' worth of claps in two groups
 
@@ -33,13 +37,13 @@ export function createStadiumAudio({ getRadio }) {
     // the two channels: the stadium in the world (volume and distance) and the car radio (the crowd through a small speaker, music volume)
     const bus = gain(1), wLP = filt('lowpass', 8000, 0.4), wG = gain(0), comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.01; comp.release.value = 0.25;
-    bus.connect(wLP); wLP.connect(wG); wG.connect(comp); comp.connect(ctx.destination);
+    const wOut = gain(WORLD_OUT); bus.connect(wLP); wLP.connect(wG); wG.connect(comp); comp.connect(wOut); wOut.connect(ctx.destination);
     const rHP = filt('highpass', 380, 0.7), rLP = filt('lowpass', 3200, 0.7), rS = ctx.createWaveShaper(), rG = gain(0), an = ctx.createAnalyser();
     const curve = new Float32Array(256); for (let i = 0; i < 256; i++) curve[i] = Math.tanh((i / 127.5 - 1) * 2.4);
     rS.curve = curve; bus.connect(rHP); rHP.connect(rLP); rLP.connect(rS); rS.connect(rG); rG.connect(ctx.destination);
     an.fftSize = 256; an.smoothingTimeConstant = 0.6; rS.connect(an); an.connect(mute);   // the card's bars: a dead-end tap before the radio volume
     let wM = null, rM = null;
-    if (debugOn) { wM = ctx.createAnalyser(); wM.fftSize = 1024; comp.connect(wM); wM.connect(mute); rM = ctx.createAnalyser(); rM.fftSize = 1024; rG.connect(rM); rM.connect(mute); }
+    if (debugOn) { wM = ctx.createAnalyser(); wM.fftSize = 1024; wOut.connect(wM); wM.connect(mute); rM = ctx.createAnalyser(); rM.fftSize = 1024; rG.connect(rM); rM.connect(mute); }
 
     // the beds: a murmur that swells slowly, and a roar
     const nA = noise(0), nB = noise(0.9);
@@ -67,7 +71,7 @@ export function createStadiumAudio({ getRadio }) {
     const cats = [2300, 2800].map(f => { const o = osc('sine', f), v = gain(0), l = osc('sine', 6.5), la = gain(60); l.connect(la); la.connect(o.frequency); o.connect(v); v.connect(bus); return { o, v, f }; });
     const jo = osc('triangle', 660), jg = gain(0); jo.connect(jg); jg.connect(rHP);   // the radio's jingle: only on the radio channel
 
-    g = { bus, wLP, wG, comp, rG, an, wM, rM, mur, roar, bu, fz, tens, vox, claps, bo, bg, hg, wV, cats, jo, jg, mute };
+    g = { bus, wLP, wG, comp, wOut, rG, an, wM, rM, mur, roar, bu, fz, tens, vox, claps, bo, bg, hg, wV, cats, jo, jg, mute };
     nextT = ctx.currentTime + 0.1; step = 0; applyT = 0; apply(); timer = setInterval(schedule, 40);
     return true;
   }
@@ -75,7 +79,7 @@ export function createStadiumAudio({ getRadio }) {
     if (timer) { clearInterval(timer); timer = 0; }
     if (!g) return;
     for (const s of srcs) { try { s.stop(); s.disconnect(); } catch (e) { /* already stopped */ } }
-    try { g.bus.disconnect(); g.wG.disconnect(); g.comp.disconnect(); g.rG.disconnect(); g.mute.disconnect(); } catch (e) { /* ignore */ }
+    try { g.bus.disconnect(); g.wG.disconnect(); g.comp.disconnect(); g.wOut.disconnect(); g.rG.disconnect(); g.mute.disconnect(); } catch (e) { /* ignore */ }
     srcs = []; g = null; ctx = null; quietT = 0;
   }
 
@@ -166,7 +170,7 @@ export function createStadiumAudio({ getRadio }) {
     g.tens.o.gain.setTargetAtTime(0.4 * Math.pow(tn, 1.5), t, 0.25);
     for (let i = 0; i < 3; i++) g.tens.os[i].frequency.setTargetAtTime((150 + 140 * tn) * g.tens.ks[i], t, 0.3);
     g.tens.f1.frequency.setTargetAtTime(520 + 300 * tn, t, 0.3); g.tens.f2.frequency.setTargetAtTime(1050 + 500 * tn, t, 0.3);
-    g.rG.gain.setTargetAtTime(L.inside && radioOn ? quiet * dk * mus * 0.9 : 0, t, tc);
+    g.rG.gain.setTargetAtTime(L.inside && radioOn ? quiet * dk * mus * 0.9 * RADIO_OUT : 0, t, tc);
   }
 
   // ---- called every frame while the lapa is anywhere near: what the stadium says now, and building / throwing away the voices

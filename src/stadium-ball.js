@@ -79,8 +79,24 @@ export function createBall({ scene, car, shout, seat, boost, react = {} }) {
     const nx = dx / (d || 1), nz = dz / (d || 1), sp = Math.hypot(car.vx, car.vz);
     bx = cxp + nx * m; bz = czp + nz * m;
     const rvn = (vx - car.vx) * nx + (vz - car.vz) * nz;
-    if (rvn < 0) { if (rvn < -2.5 && clock - hitT > 0.5) { hitT = clock; react.hit?.(-rvn); } vx += -1.9 * rvn * nx; vz += -1.9 * rvn * nz; vx += car.vx * 0.35; vz += car.vz * 0.35; vy = Math.max(vy, Math.min(7, 1.2 + sp * 0.22)); }
+    if (rvn < 0) { if (rvn < -2.5 && clock - hitT > 0.5) { hitT = clock; react.hit?.(-rvn); } vx += -1.9 * rvn * nx; vz += -1.9 * rvn * nz; vx += car.vx * 0.35; vz += car.vz * 0.35; vy = Math.max(vy, Math.min(7, 1.2 + sp * 0.22)); aim(sp); }
   }
+  // Aim assist (the owner, 3 Dec: "kinda auto aim at the goal"). The two circles throw the ball off along the line between their centre and the ball, so a touch off the middle sent it sideways.
+  // A ball struck in front goes mostly the way the lapa is going (FWD of the way), and when that is within AIM_ANG of the goal the lapa faces, it is bent towards the middle of the mouth, harder
+  // the better the aim already was (AIM at most). Speed is kept; only the direction on the ground changes.
+  const FWD = 0.6, AIM = 0.85, AIM_ANG = 55 * Math.PI / 180;
+  function aim(sp) {
+    const s2 = Math.hypot(vx, vz); if (s2 < 0.5) return;
+    let fx = Math.sin(car.th), fz = Math.cos(car.th);
+    if (sp > 2) { fx = car.vx / sp; fz = car.vz / sp; }   // reversing into the ball: the way the lapa moves
+    let dx = vx / s2, dz = vz / s2;
+    if (dx * fx + dz * fz > 0) { dx = dx * (1 - FWD) + fx * FWD; dz = dz * (1 - FWD) + fz * FWD; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
+    const sd = dx * ux + dz * uz > 0 ? 1 : -1, tx = cx + ux * LINE * sd - bx, tz = cz + uz * LINE * sd - bz, tl = Math.hypot(tx, tz) || 1, ax = tx / tl, az = tz / tl;
+    const ang = Math.acos(clamp1(dx * ax + dz * az));
+    if (ang < AIM_ANG) { const a = AIM * (1 - ang / AIM_ANG); dx = dx * (1 - a) + ax * a; dz = dz * (1 - a) + az * a; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
+    vx = dx * s2; vz = dz * s2;
+  }
+  const clamp1 = x => x < -1 ? -1 : x > 1 ? 1 : x;
 
   function scored() {
     gol = 3.4; goals++;
