@@ -1,4 +1,4 @@
-// Short game sounds and ambient beds, synthesised but for ten recordings, on the car radio's AudioContext (src/radio.js: it exists from the game's first tap, and
+// Short game sounds and ambient beds, synthesised but for some recordings, on the car radio's AudioContext (src/radio.js: it exists from the game's first tap, and
 // src/audio-recover.js brings it back after the page was in the background). One place for the cues that tell the player something happened, so a
 // module wanting a sound makes no context of its own:
 //
@@ -25,7 +25,7 @@ function ready() {
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     for (const k in beds) delete beds[k];
     for (const k in bufs) delete bufs[k]; for (const k in loads) delete loads[k];
-    for (const k of ['crash-light', 'crash-heavy1', 'crash-heavy2', 'glass1', 'glass2', 'wood-break', 'bags1', 'bags2', 'bonk1', 'bonk2', 'bin-metal', 'sign-metal', 'pole-metal', 'rail-metal', 'jingle-start', 'jingle-win', 'jingle-fail']) load(k);   // the short ones are wanted the moment something happens
+    for (const k of ['crash-light', 'crash-heavy1', 'crash-heavy2', 'glass1', 'glass2', 'wood-break', 'bags1', 'bags2', 'bonk1', 'bonk2', 'bin-metal', 'sign-metal', 'pole-metal', 'rail-metal', 'slap', 'jingle-start', 'jingle-win', 'jingle-fail']) load(k);   // the short ones are wanted the moment something happens
     vol0 = duck0 = -1;
   }
   if (c.state !== 'running') return false;   // a suspended context would queue the sound and play it late
@@ -46,18 +46,6 @@ function hiss(out, t, dur, g, type, f, q = 0.8, f1 = 0, at = 0.005) {
   fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t); if (f1) fl.frequency.exponentialRampToValueAtTime(f1, t + dur);
   env(e, t, dur, g, at); s.connect(fl); fl.connect(e); e.connect(out); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.03);
 }
-
-// the CAFUḌḌA smacks, all synthesised here (no recording, nothing from anywhere): the crack of the hand is a very short burst of filtered noise, and what comes after it is the joke. One of the five at random, never the same twice running
-const crack = (o, t, g, f = 1800) => { hiss(o, t, 0.045, g, 'bandpass', f, 0.9, 0, 0.001); hiss(o, t, 0.018, g * 0.7, 'highpass', 4200, 0.7, 0, 0.001); tone(o, t, 190, 0.07, g * 0.5, 'sine', 70, 0.002); };
-const SMACKS = [
-  (o, t, k) => { crack(o, t, 0.9 * k); tone(o, t + 0.06, 500, 0.55, 0.16 * k, 'sine', 2100, 0.03); },                              // ciaf, and a slide whistle going up with them
-  (o, t, k) => { crack(o, t, 0.8 * k, 1500); crack(o, t + 0.11, 0.9 * k, 2300); },                                                  // a one-two, forehand and back
-  (o, t, k) => { crack(o, t, 0.9 * k, 1100); tone(o, t + 0.03, 130, 0.45, 0.35 * k, 'triangle', 390, 0.01); tone(o, t + 0.05, 262, 0.35, 0.12 * k, 'square', 180); },   // a wet one with a spring in it
-  (o, t, k) => { crack(o, t, 1 * k, 2600); tone(o, t + 0.04, 1568, 0.6, 0.15 * k, 'triangle'); tone(o, t + 0.04, 2349, 0.45, 0.08 * k, 'sine'); },   // a dry one and a little bell
-  (o, t, k) => { crack(o, t, 0.9 * k, 1700); tone(o, t + 0.07, 740, 0.16, 0.18 * k, 'square', 700); tone(o, t + 0.21, 520, 0.4, 0.2 * k, 'sawtooth', 300, 0.02); },   // and the trumpet that says poor thing
-];
-let lastSmack = -1;
-const smack = (o, t, k) => { let i = (Math.random() * (SMACKS.length - 1)) | 0; if (i >= lastSmack && lastSmack >= 0) i++; lastSmack = i; SMACKS[i](o, t, k); };
 
 // ---- one-shots: name -> [bus, minimum gap in seconds, (out, t, k) => void]. The owner chose each of these from three takes and some recordings (19 November 2026) ----
 const chord = (out, t, fs, dur, g, type) => fs.forEach(f => tone(out, t, f, dur, g, type));
@@ -102,7 +90,7 @@ const CUES = {
   bonk:   ['world', 0.08, (o, t, k) => sample(o, t, any('bonk1', 'bonk2'), 0.7 * k, 0.94 + Math.random() * 0.14)],   // somebody sent flying: a comic bonk or a body thud (both levelled to the same peak)
   thump:  ['world', 0.15, (o, t, k) => { for (const dt of [0, 0.1]) { tone(o, t + dt, 130, 0.2, 0.45 * k, 'sine', 50, 0.004); hiss(o, t + dt, 0.08, 0.25 * k, 'lowpass', 700); } }],   // landing: front wheels, then rear
   scatter: ['world', 0.5, (o, t, k) => { for (let i = 0; i < 4; i++) hiss(o, t + i * 0.09, 0.05, 0.3 * k, 'lowpass', 700); }],   // people jumping clear: slippers slapping
-  slap:   ['world', 0.1, smack],
+  slap:   ['world', 0.1, (o, t, k) => sample(o, t, 'slap', 0.8 * k, 0.92 + Math.random() * 0.18)],   // the CAFUḌḌA: a slapstick's clack (the owner chose it, 4 December), never twice at the same pitch
   swish:  ['world', 0.1, (o, t, k) => hiss(o, t, 0.13, 0.22 * k, 'bandpass', 600, 1.4, 3200, 0.07)],   // the arm through the air
   boing:  ['world', 0.1, (o, t, k) => { tone(o, t, 150, 0.22, 0.28 * k, 'triangle', 340, 0.005); tone(o, t, 75, 0.12, 0.3 * k, 'sine', 45); }],   // somebody slapped, bouncing
   // traffic and the city
@@ -113,7 +101,7 @@ const CUES = {
 };
 
 // ---- recordings (assets/audio, credits in assets/CREDITS.md): fetched and decoded when first wanted; a one-shot asked for before its file is in plays as soon as it is, if that is within a second ----
-const FILES = { 'jingle-start': 'jingle-start.m4a', 'jingle-win': 'jingle-win.m4a', 'jingle-fail': 'jingle-fail.m4a', 'crash-light': 'crash-light.m4a', 'crash-heavy1': 'crash-heavy1.m4a', 'crash-heavy2': 'crash-heavy2.m4a', glass1: 'glass1.m4a', glass2: 'glass2.m4a', 'wood-break': 'wood-break.m4a', bags1: 'bags1.m4a', bags2: 'bags2.m4a', bonk1: 'bonk1.m4a', bonk2: 'bonk2.m4a', 'bin-metal': 'bin-metal.m4a', 'sign-metal': 'sign-metal.m4a', 'pole-metal': 'pole-metal.m4a', 'rail-metal': 'rail-metal.m4a', 'tram-bell': 'tram-bell.m4a', 'church-bell': 'church-bell.m4a', rain: 'rain.m4a', sea: 'sea.m4a', cicadas: 'cicadas.m4a' };
+const FILES = { 'jingle-start': 'jingle-start.m4a', 'jingle-win': 'jingle-win.m4a', 'jingle-fail': 'jingle-fail.m4a', 'crash-light': 'crash-light.m4a', 'crash-heavy1': 'crash-heavy1.m4a', 'crash-heavy2': 'crash-heavy2.m4a', glass1: 'glass1.m4a', glass2: 'glass2.m4a', 'wood-break': 'wood-break.m4a', bags1: 'bags1.m4a', bags2: 'bags2.m4a', bonk1: 'bonk1.m4a', bonk2: 'bonk2.m4a', 'bin-metal': 'bin-metal.m4a', 'sign-metal': 'sign-metal.m4a', 'pole-metal': 'pole-metal.m4a', 'rail-metal': 'rail-metal.m4a', slap: 'slap.m4a', 'tram-bell': 'tram-bell.m4a', 'church-bell': 'church-bell.m4a', rain: 'rain.m4a', sea: 'sea.m4a', cicadas: 'cicadas.m4a' };
 const any = (...a) => a[(Math.random() * a.length) | 0];
 const urlOf = file => new URL('../assets/audio/' + file, import.meta.url).href;
 const bufs = {}, loads = {};

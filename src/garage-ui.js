@@ -322,7 +322,9 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       pay = from ? `<div class="gx-need">${esc(tr('first'))}<b>${esc(shortName(vehicleById(from)))}</b></div>` : garage.ownsVehicle(sel) ? `<button class="gx-buy" data-nav data-gx="next" type="button">${esc(tr('next'))}</button>` : payBox('buyv', v.price);
     } else if (step === 2) {
       let title = catName(cat), line = shortName(vehicleById(sel));
-      if (cat !== 'paint') { const P = partById(cat), id = pending ? pending.id : fitted(cat), o = id && P.opts.find(x => x.id === id); title = o ? nm(o) : cat === 'cafudda' ? 'Buaffa' : tr('stock'); line = `${nm(P)}${P.hint_it ? '. ' + (li() === 0 ? P.hint_it : P.hint_en) : ''}`; }
+      if (cat !== 'paint') { const P = partById(cat), id = pending ? pending.id : fitted(cat), o = id && P.opts.find(x => x.id === id); title = o ? nm(o) : cat === 'cafudda' ? 'Buaffa' : tr('stock'); line = `${nm(P)}${P.hint_it ? '. ' + (li() === 0 ? P.hint_it : P.hint_en) : ''}`; 
+        if (cat === 'cafudda') line = li() === 0 ? o?.desc_it || P.stock_it : o?.desc_en || P.stock_en;   // what each level does
+      }
       what = `<h2>${esc(title)}</h2><p>${esc(line)}</p>`;
       if (pending) pay = pending.id === 'tempiesta' && !garage.ownsPart('cafudda', 'timpulata') ? `<div class="gx-need">${esc(tr('first'))}<b>Timpulata</b></div>` : payBox('buyp', garage.partPrice(pending.part, pending.id));
     } else {
