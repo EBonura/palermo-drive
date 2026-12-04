@@ -1,0 +1,84 @@
+{
+  "car": {
+    "frontLeftDoor": {
+      "id": "frontLeftDoor",
+      "mechanism": "hinged",
+      "axis": "y",
+      "maxAngle": -1.08,
+      "openDuration": 0.45,
+      "closeDuration": 0.38,
+      "pivot": [0.78, 0.56, 0.62],
+      "labelIt": "Sportello sinistro"
+    },
+    "frontRightDoor": {
+      "id": "frontRightDoor",
+      "mechanism": "hinged",
+      "axis": "y",
+      "maxAngle": 1.08,
+      "openDuration": 0.45,
+      "closeDuration": 0.38,
+      "pivot": [-0.78, 0.56, 0.62],
+      "labelIt": "Sportello destro"
+    },
+    "hood": {
+      "id": "hood",
+      "mechanism": "hinged",
+      "axis": "x",
+      "maxAngle": -0.72,
+      "openDuration": 0.55,
+      "closeDuration": 0.45,
+      "pivot": [0, 0.84, 0.85],
+      "labelIt": "Cofano"
+    },
+    "trunk": {
+      "id": "trunk",
+      "mechanism": "hinged",
+      "axis": "x",
+      "maxAngle": 0.85,
+      "openDuration": 0.5,
+      "closeDuration": 0.42,
+      "pivot": [0, 0.86, -1.15],
+      "labelIt": "Bagagliaio"
+    }
+  },
+  "bus": {
+    "frontDoor": {
+      "id": "frontDoor",
+      "mechanism": "sliding",
+      "axis": "z",
+      "maxOffset": 0.65,
+      "openDuration": 0.7,
+      "closeDuration": 0.65,
+      "labelIt": "Porta anteriore"
+    },
+    "centerDoor": {
+      "id": "centerDoor",
+      "mechanism": "sliding",
+      "axis": "z",
+      "maxOffset": 0.65,
+      "openDuration": 0.7,
+      "closeDuration": 0.65,
+      "labelIt": "Porta centrale"
+    },
+    "rearDoor": {
+      "id": "rearDoor",
+      "mechanism": "sliding",
+      "axis": "z",
+      "maxOffset": 0.65,
+      "openDuration": 0.7,
+      "closeDuration": 0.65,
+      "labelIt": "Porta posteriore"
+    }
+  },
+  "steering": {
+    "ackermann": {
+      "wheelbase": 2.4,
+      "trackWidth": 1.45,
+      "maxAngle": 0.55
+    }
+  },
+  "lighting": {
+    "blinkHz": 1.6,
+    "modes": ["off", "low", "high"]
+  }
+}
